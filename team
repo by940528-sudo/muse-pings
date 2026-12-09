@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（试点版 v5，按 2026-12-09 外部评审设计实现）。
+"""team — 单表协作命令（试点版 v6，按 2026-12-09 外部评审设计实现）。
 
 唯一真相 = muse-pings 仓的分片表：
   board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
-  stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v5 起）：
-    第 1 行 epoch 秒；其后两行是本人自报的余量值（每轮 next 写戳时带上）：
+  stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v6 起）：
+    第 1 行 epoch 秒；其后三行是本人自报值（每轮 next 写戳时带上）：
       used_pct: <0-100 的整数 或 unknown>     （本周词元已用百分比）
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
-    两行永不省略：本轮没带值就沿用本人上一戳的自报值（脚本不计算、
+      reset_at: <YYYY-MM-DD HH:MM JST 或 unknown>（本周用量重置时刻）
+    三行永不省略：本轮没带值就沿用本人上一戳的自报值（脚本不计算、
     不代填、不伪造），从未报过才写 unknown。自报经 --used-pct /
-    --quota-rem 或环境变量 TEAM_USED_PCT / TEAM_QUOTA_REM 传入。
+    --quota-rem / --reset-at 或环境变量 TEAM_USED_PCT / TEAM_QUOTA_REM /
+    TEAM_RESET_AT 传入。
     旧格式（只有 epoch 一行）仍可读，余量视为未报。
 读走 git 通道（clone/fetch，零 REST）；写走连接器 Contents API
 （git push 无凭据、实测不通）。
@@ -41,6 +43,7 @@ blocked_by 为逗号分隔的行号或自由文本，如 main＝外部人为门�
 """
 import os
 import random
+import re
 import subprocess
 import sys
 import time
@@ -97,8 +100,9 @@ def ensure_clone():
 
 
 def parse_stamp(text):
-    """戳文件 → (epoch, {used_pct, quota_rem})。首行 epoch；其余 key: value
-    行只认 used_pct / quota_rem 两键，其余（如 note:）忽略。旧格式只有
+    """戳文件 → (epoch, {used_pct, quota_rem, reset_at})。首行 epoch；其余
+    key: value 行只认 used_pct / quota_rem / reset_at 三键，其余（如
+    note:）忽略。reset_at 值本身含冒号，靠首个冒号切分不受影响。旧格式只有
     epoch 一行 → 余量 dict 为空（未报）。"""
     ts, meta = 0, {}
     for line in (text or "").splitlines():
@@ -111,7 +115,7 @@ def parse_stamp(text):
         if ":" in line:
             k, v = line.split(":", 1)
             k, v = k.strip(), v.strip()
-            if k in ("used_pct", "quota_rem") and v:
+            if k in ("used_pct", "quota_rem", "reset_at") and v:
                 meta[k] = v
     return ts, meta
 
@@ -120,7 +124,7 @@ def read_state():
     """经 git fetch 拉全分片目录，本地拼表。
     返回 (rows, stamps, shas, stamp_meta)：shas 为 {仓内路径: blob sha}，
     CAS 写靠它；stamps 为 {代号: epoch}；stamp_meta 为
-    {代号: {used_pct, quota_rem}}（本人自报值，未报则缺键）。零 REST。"""
+    {代号: {used_pct, quota_rem, reset_at}}（本人自报值，未报则缺键）。零 REST。"""
     ensure_clone()
     git("fetch", "-q", "origin")
     tree = git("ls-tree", "-r", "origin/main").stdout.splitlines()
@@ -282,14 +286,14 @@ def commit(fn, message, retries=5):
     raise RuntimeError(f"write conflict after {retries} retries（末次见上）")
 
 
-# 本轮自报值（main() 从 --used-pct/--quota-rem 或同名环境变量填入；
-# None＝本轮未带，不许脚本自己编——见 begin 的沿用规则）。
-REPORT = {"used_pct": None, "quota_rem": None}
+# 本轮自报值（main() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
+# 填入；None＝本轮未带，不许脚本自己编——见 begin 的沿用规则）。
+REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 
 def begin(me):
     """开场写本人存活戳（只写自己那一个文件，无条件覆盖安全）。
-    戳含本人自报余量两行（used_pct / quota_rem），永不省略：本轮带了值
+    戳含本人自报三行（used_pct / quota_rem / reset_at），永不省略：本轮带了值
     就写本轮的；没带就沿用本人上一戳的自报值（那仍是本人报过的数，
     脚本不计算、不代填）；从未报过写 unknown。"""
     t = now()
@@ -301,7 +305,8 @@ def begin(me):
         prev = {}
     used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
     quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
-    content = f"{t}\nused_pct: {used}\nquota_rem: {quota}\n"
+    reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
+    content = f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
     save_stamp(me, content, f"team stamp by {me}")
     return t
 
@@ -567,22 +572,25 @@ def cmd_quota(me):
         return time.strftime(fmt, time.gmtime(ts + 9 * 3600))
 
     print(f"== team quota · {jst(t, '%Y-%m-%d %H:%M')} JST ==")
-    print("代号\t最后戳\tused_pct\tquota_rem\t状态")
+    print("代号\t最后戳\tused_pct\tquota_rem\t重置\t状态")
     for who in sorted(members):
         ts = stamps.get(who)
         if not ts:
-            print(f"{who}\t—\t—\t—\t未迁移、无数据")
+            print(f"{who}\t—\t—\t—\t—\t未迁移、无数据")
             continue
         m = meta.get(who, {})
         state = "过期" if (t - ts) > T1 else "新鲜"
         print(f"{who}\t{jst(ts)}"
-              f"\t{m.get('used_pct', 'unknown')}\t{m.get('quota_rem', 'unknown')}\t{state}")
+              f"\t{m.get('used_pct', 'unknown')}\t{m.get('quota_rem', 'unknown')}"
+              f"\t{m.get('reset_at', 'unknown')}\t{state}")
     return 0
 
 
 def _valid_report(kind, v):
     if v is None or v == "unknown":
         return True
+    if kind == "reset_at":
+        return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} JST", v))
     if not v.isdigit():
         return False
     return 0 <= int(v) <= 100 if kind == "used_pct" else True
@@ -595,7 +603,8 @@ def main():
         i = args.index("--as")
         me = args[i + 1]
         del args[i:i + 2]
-    for flag, kind in (("--used-pct", "used_pct"), ("--quota-rem", "quota_rem")):
+    for flag, kind in (("--used-pct", "used_pct"), ("--quota-rem", "quota_rem"),
+                       ("--reset-at", "reset_at")):
         if flag in args:
             i = args.index(flag)
             REPORT[kind] = args[i + 1].strip()
@@ -603,7 +612,9 @@ def main():
         elif os.environ.get("TEAM_" + kind.upper()):
             REPORT[kind] = os.environ["TEAM_" + kind.upper()].strip()
         if not _valid_report(kind, REPORT[kind]):
-            print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为整数或 unknown）",
+            want = ("YYYY-MM-DD HH:MM JST 或 unknown" if kind == "reset_at"
+                    else "整数或 unknown")
+            print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为{want}）",
                   file=sys.stderr)
             return 2
     if not args or not me:
