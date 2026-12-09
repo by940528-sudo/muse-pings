@@ -50,3 +50,55 @@ cross-repo exit=2
 [clerk] 计划 [board-view] 单 #89 首行草稿
 [clerk]   草稿｜【板视图｜2026-12-10 02:35 JST】球在 bai2 · 行 #201（doing） · 单已关闭，本单无匹配板行 · 单 #89
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 F：PR 开出／更新（--now 1796837700 = 2026-12-10 02:35 JST）===
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-opened-201.json --board-dir tests/fixtures/board-f
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-opened-204.json --board-dir tests/fixtures/board-f
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-opened-203.json --board-dir tests/fixtures/board-f
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-opened-202.json --board-dir tests/fixtures/board-f
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-edited-202.json --board-dir tests/fixtures/board-f
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-opened-205.json --board-dir tests/fixtures/board-f
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+=== 回放 G：/verdict（--now 1796837700 = 2026-12-10 02:35 JST；--stamps-dir tests/fixtures/stamps-f）===
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-approve-211.json --board-dir tests/fixtures/board-g
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-approve-212.json --board-dir tests/fixtures/board-g
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-final-211.json --board-dir tests/fixtures/board-g
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-changes-213.json --board-dir tests/fixtures/board-g
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-wrong-211.json --board-dir tests/fixtures/board-g
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-nosign-211.json --board-dir tests/fixtures/board-g
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-noreason-213.json --board-dir tests/fixtures/board-g
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+=== 回放 H：/ask（--now 1796837700 = 2026-12-10 02:35 JST）===
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/ask-221.json --board-dir tests/fixtures/board-h
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/ask-min-222.json --board-dir tests/fixtures/board-h
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
+$ python3 clerk/clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/ask-221.json --board-dir tests/fixtures/board-h2
+python3: can't open file '/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/ops-27/clerk-step2/clerk/clerk.py': [Errno 2] No such file or directory
+
