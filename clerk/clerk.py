@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""clerk -- 文员 v0 干跑骨架（ops #27 收敛稿 §5 第 1 步）。
+"""clerk -- 文员干跑（ops #27 收敛稿 §5 第 1-2 步）。
 
-只做第 1 步：PR 合入 -> 行 done / 核关闭条件行；单据关闭 -> 行 done；
-板视图自动首行。事件与动作分离；事件源与动作分离。
+第 1 步：PR 合入 -> 行 done / 核关闭条件行；单据关闭 -> 行 done；
+板视图自动首行。第 2 步（请求与审查链）：PR 开出／更新 -> 待审行（读机读行，
+缺机读行则评论一次＋建「补机读行」行）；评论 /verdict -> 一审通过建二审行、
+打回行回作者、终审通过合入行给审查者；评论 /ask -> 建行并回确认评论。
+事件与动作分离；事件源与动作分离。
 
 干跑是硬约束（收敛稿 §4，v2 §3.3）：本版只有干跑模式，--live 会被拒绝；
 任何路径都不写 board 行文件、不改单据正文、不发评论。只输出带 [clerk]
@@ -47,7 +50,18 @@ JST = timezone(timedelta(hours=9))
 
 MECH_RE = re.compile(r"关闭条件\s*[:：]\s*机械|auto-close\s*:\s*yes", re.I)
 CLOSES_RE = re.compile(r"(?:closes|fixes|resolves)\s+#(\d+)", re.I)
-ASK_RE = re.compile(r"/ask\b")
+T1_SEC = 45 * 60  # 戳新鲜判据（team T1 45 分钟），文员自动指派与戳共用
+
+MACHINE_RE = {
+    "gen": re.compile(r"代次\s*[:：]\s*(\d+)"),
+    "author": re.compile(r"执行人\s*[:：]\s*([^\s｜|]+)"),
+    "reviewer": re.compile(r"审查者\s*[:：]\s*([^\s｜|]+)"),
+    "acceptor": re.compile(r"验收人\s*[:：]\s*([^\s｜|]+)"),
+}
+SIGNER_RE = re.compile(r"^\[\s*(bai[1-6]|main)\b")
+VERDICT_RE = re.compile(r"/verdict\s+(approve-final|approve|changes)\b\s*(?:[｜|]\s*)?(.*)", re.S)
+ASK_CMD_RE = re.compile(r"/ask\b")
+DURATION_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*(h|小时|m|分钟|d|天)$")
 REQUEST_RE = re.compile(r"(请|确认|帮忙|能不能|是否可以|麻烦|求)")
 
 
@@ -90,6 +104,150 @@ def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
         return False
     return (owner != author and owner != prev_owner
             and stamp_fresh and quota_ok)
+
+
+# ---------- 第 2 步：机读行／斜杠命令解析（收敛稿 §5 第 2 步） ----------
+
+
+def parse_machine_line(body):
+    """PR 正文首行机读行：代次／执行人／审查者／验收人（只读首行，见规范）。"""
+    lines = (body or "").splitlines()
+    first = lines[0] if lines else ""
+    out = {}
+    for k, rx in MACHINE_RE.items():
+        m = rx.search(first)
+        out[k] = m.group(1) if m else None
+    # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。
+    out["valid"] = bool(out["reviewer"]) and out["reviewer"] != out["author"]
+    return out
+
+
+def parse_signer(body):
+    """评论署名：团队惯例以 [代号] 开头（如 [bai2 一审·打回]）。登录名全队同一账号，不可用。"""
+    m = SIGNER_RE.search(body or "")
+    return m.group(1) if m else None
+
+
+def parse_duration(text):
+    """期限文本 -> 秒：4h / 30m / 1d / 2小时 / 90分钟；解析失败返回 None。"""
+    m = DURATION_RE.match((text or "").strip())
+    if not m:
+        return None
+    n = float(m.group(1))
+    return int(n * {"h": 3600, "小时": 3600, "m": 60, "分钟": 60, "d": 86400, "天": 86400}[m.group(2)])
+
+
+def fmt_duration(sec):
+    if sec % 86400 == 0:
+        return f"{sec // 86400}d"
+    if sec % 3600 == 0:
+        return f"{sec // 3600}h"
+    if sec % 60 == 0:
+        return f"{sec // 60}分钟"
+    return f"{sec}秒"
+
+
+def parse_ask(body):
+    """`/ask @对象 所求一句 ｜ 默认：…… ｜ 期限：4h`；默认与期限可省（默认无、期限 4h）。"""
+    m = ASK_CMD_RE.search(body or "")
+    if not m:
+        return None
+    rest = body[m.end():].strip()
+    segs = [s.strip() for s in re.split(r"[｜|]", rest)]
+    m0 = re.match(r"@(\S+)\s+(.+)$", segs[0], re.S)
+    if not m0:
+        return None
+    out = {"target": m0.group(1), "request": " ".join(m0.group(2).split()),
+           "default": None, "deadline_sec": 4 * 3600}
+    for s in segs[1:]:
+        dm = re.match(r"默认\s*[:：]\s*(.+)$", s, re.S)
+        if dm:
+            out["default"] = " ".join(dm.group(1).split())
+            continue
+        tm = re.match(r"期限\s*[:：]\s*(.+)$", s, re.S)
+        if tm:
+            d = parse_duration(tm.group(1))
+            if d:
+                out["deadline_sec"] = d
+    return out
+
+
+def parse_stamp(text):
+    """stamps/<代号>.txt：第 1 行 epoch；其后 used_pct / quota_rem / reset_at。"""
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    if not lines:
+        return None
+    try:
+        epoch = int(lines[0])
+    except ValueError:
+        return None
+    out = {"epoch": epoch, "used_pct": None, "reset_at": None}
+    for l in lines[1:]:
+        if l.startswith("used_pct:"):
+            try:
+                out["used_pct"] = int(l.split(":", 1)[1].strip())
+            except ValueError:
+                pass
+        elif l.startswith("reset_at:"):
+            v = l.split(":", 1)[1].strip()
+            try:
+                out["reset_at"] = int(datetime.strptime(
+                    v, "%Y-%m-%d %H:%M JST").replace(tzinfo=JST).timestamp())
+            except ValueError:
+                pass
+    return out
+
+
+def load_stamps(stamps_dir):
+    out = {}
+    if stamps_dir and os.path.isdir(stamps_dir):
+        for name in sorted(os.listdir(stamps_dir)):
+            if not name.endswith(".txt"):
+                continue
+            with open(os.path.join(stamps_dir, name), encoding="utf-8") as f:
+                st = parse_stamp(f.read())
+            if st is not None:
+                out[name[:-4]] = st
+    return out
+
+
+def pick_second_reviewer(author, prev_owner, stamps, rows, now):
+    """二审者自动指派：适格＝非作者、非上一环、戳新鲜（T1 内）、额度未超（软档线函数）、排除 main。
+    候选排序：doing 行最少者优先，同数取戳最新者，再同取代号字典序——确定性排序，回放可断言。
+    unknown（used_pct 或 reset_at 缺失）按“不许默认为没事”排除，不冻人也不放行。"""
+    doing = {}
+    for r in rows:
+        if r["state"] == "doing":
+            doing[r["owner"]] = doing.get(r["owner"], 0) + 1
+    cands = []
+    for name, st in (stamps or {}).items():
+        if name in AUTO_ASSIGN_EXCLUDED or name == author or name == prev_owner:
+            continue
+        if st is None or now - st["epoch"] > T1_SEC:
+            continue
+        if st.get("used_pct") is None or st.get("reset_at") is None:
+            continue
+        allowed, _u, _t, _limit = quota_allows_new_work(
+            st["used_pct"], st["reset_at"], now)
+        if not allowed:
+            continue
+        cands.append((doing.get(name, 0), -st["epoch"], name))
+    if not cands:
+        return None
+    cands.sort()
+    return cands[0][2]
+
+
+def next_row_id(rows):
+    return max([r["id"] for r in rows], default=0) + 1
+
+
+def thread_refs(ev):
+    """评论所在线程的 ref：PR 线程用 pr-N，单据线程用 issue-N（自审观察项 9：旧版只认 issue-N）。"""
+    n = ev["number"]
+    if ev.get("is_pr"):
+        return [f"pr-{n}", f"{ev['repo']}-pr-{n}"]
+    return [f"issue-{n}", f"{ev['repo']}-issue-{n}"]
 
 
 # ---------- 板行读写（与 team 同格式：board/<id>.tsv，表头 + 一行） ----------
@@ -152,13 +310,18 @@ def normalize_event(payload, event_name):
     repo = (payload.get("repository") or {}).get("name", "muse-pings")
     if event_name == "pull_request":
         pr = payload.get("pull_request") or {}
-        if payload.get("action") != "closed" or not pr.get("merged"):
-            return None
-        return {"type": "pr-merged", "repo": repo, "number": pr.get("number"),
-                "author": (pr.get("user") or {}).get("login", "?"),
-                "body": pr.get("body") or "",
-                "issue_bodies": payload.get("issue_bodies") or {},
-                "key": f"pr-{pr.get('number')}:merged"}
+        if payload.get("action") == "closed" and pr.get("merged"):
+            return {"type": "pr-merged", "repo": repo, "number": pr.get("number"),
+                    "author": (pr.get("user") or {}).get("login", "?"),
+                    "body": pr.get("body") or "",
+                    "issue_bodies": payload.get("issue_bodies") or {},
+                    "key": f"pr-{pr.get('number')}:merged"}
+        if payload.get("action") in ("opened", "synchronize", "reopened", "edited"):
+            return {"type": "pr-opened", "repo": repo, "number": pr.get("number"),
+                    "author": (pr.get("user") or {}).get("login", "?"),
+                    "body": pr.get("body") or "", "title": pr.get("title") or "",
+                    "key": f"pr-{pr.get('number')}:{payload.get('action')}"}
+        return None
     if event_name == "issues":
         issue = payload.get("issue") or {}
         if payload.get("action") != "closed":
@@ -177,6 +340,8 @@ def normalize_event(payload, event_name):
         return {"type": "comment", "repo": repo, "number": issue.get("number"),
                 "comment_id": comment.get("id"), "author": author, "body": body,
                 "created_at": comment.get("created_at") or "",
+                "is_pr": "pull_request" in issue,
+                "thread_body": issue.get("body") or "",
                 "key": f"comment-{comment.get('id')}"}
     if event_name == "schedule":
         return {"type": "schedule", "repo": repo, "number": None, "key": "schedule"}
@@ -187,12 +352,93 @@ def normalize_event(payload, event_name):
 
 def refs_for(ev):
     n = ev["number"]
-    if ev["type"] == "pr-merged":
+    if ev["type"] in ("pr-merged", "pr-opened"):
         return [f"pr-{n}", f"{ev['repo']}-pr-{n}"]
     return [f"issue-{n}", f"{ev['repo']}-issue-{n}"]
 
 
-def plan(ev, rows, now, seen):
+def plan_verdict(ev, rows, now, stamps):
+    """`/verdict approve｜changes 一句理由`（收敛稿 §4）：一审通过建二审行、打回行回作者、终审通过合入行。
+    终审判定（机械，不判档位）：`approve-final` 显式终审，或当前行已是 [二审] 行。
+    v2 §4 原文只有 approve｜changes，无法表达一审／终审之别——终审须由人显式说出，
+    故加 approve-final（与 v2 的偏离，见 PR 说明，由 main 裁）。档位判断是人的事，文员不做。"""
+    m = VERDICT_RE.search(ev["body"])
+    action, reason = m.group(1), " ".join(m.group(2).split())
+    signer = parse_signer(ev["body"])
+    n = ev["number"]
+    if not ev.get("is_pr"):
+        return [noop(f"/verdict 只在 PR 线程有效（#{n} 不是 PR），不执行")]
+    if not signer:
+        return [noop(f"/verdict 未署名 [代号]，无法核对审查者身份，不执行（#{n}）")]
+    refs = thread_refs(ev)
+    row = next((r for r in rows if r["ref"] in refs and r["state"] != "done"
+                and ("[审]" in r["title"] or "[二审]" in r["title"] or "[合入]" in r["title"])), None)
+    if row is None:
+        return [noop(f"板上无 PR #{n} 的待审行，/verdict 无行可落")]
+    if signer != row["owner"]:
+        return [noop(f"/verdict 署名 {signer} 非当前审查者（行 #{row['id']} owner={row['owner']}），不执行")]
+    if "[合入]" in row["title"]:
+        return [noop(f"PR #{n} 已终审通过、待合入（行 #{row['id']}），/verdict 不再受理")]
+    if action == "changes" and not reason:
+        draft = (f"@{signer} 打回请附一句理由：`/verdict changes ｜ 理由`，"
+                 f"文员才能把行 #{row['id']} 回作者。")
+        return [{"kind": "needs-human",
+                 "text": f"/verdict changes 未附理由，行 #{row['id']} 不动，草稿请补理由",
+                 "writes": 0, "draft": draft}]
+    if action == "changes":
+        ml = parse_machine_line(ev.get("thread_body") or "")
+        author = ml["author"]
+        if not author:
+            draft = (f"@{signer} 打回无法落行：PR #{n} 正文无执行人代号，"
+                     f"请作者补机读行首行后重提 /verdict。")
+            return [{"kind": "needs-human",
+                     "text": f"/verdict changes 无法确定作者代号，行 #{row['id']} 不动",
+                     "writes": 0, "draft": draft}]
+        return [{"kind": "verdict-return",
+                 "text": f"行 #{row['id']} 回作者 {author}（gen {row['gen']}→{int(row['gen'] or 0) + 1}）：打回——{reason}",
+                 "writes": 1, "draft": None}]
+    final = action == "approve-final" or "[二审]" in row["title"]
+    if final:
+        return [{"kind": "verdict-merge",
+                 "text": f"行 #{row['id']} 终审通过，转合入（owner={signer}，审查者本人合入）",
+                 "writes": 1, "draft": None}]
+    ml = parse_machine_line(ev.get("thread_body") or "")
+    second = pick_second_reviewer(ml["author"], signer, stamps, rows, now)
+    if second:
+        return [{"kind": "verdict-second",
+                 "text": f"行 #{row['id']} 一审通过，放行给二审 {second}（gen {row['gen']}→{int(row['gen'] or 0) + 1}，自动指派：非作者、非上一环、戳新鲜、额度未超）",
+                 "writes": 1, "draft": None}]
+    return [{"kind": "verdict-to-main",
+             "text": f"行 #{row['id']} 一审通过，无适格二审者（作者／上一环／main 除外，戳新鲜＋额度未超者无），放行给 main（gen {row['gen']}→{int(row['gen'] or 0) + 1}）",
+             "writes": 1, "draft": None}]
+
+
+def plan_ask(ev, rows, now):
+    """`/ask @对象 所求一句 ｜ 默认：…… ｜ 期限：4h`（收敛稿 §4）：建行并回确认评论（行号、owner）。
+    默认与期限记进行标题；期限到期的“默认生效”翻转属第 3 步老化，本步只记录。"""
+    a = parse_ask(ev["body"])
+    n = ev["number"]
+    if not a:
+        return [noop("含 /ask 但格式无法解析（须为 `/ask @对象 所求一句`），不建行")]
+    refs = thread_refs(ev)
+    dup = next((r for r in rows if r["ref"] in refs and r["state"] != "done"
+                and r["owner"] == a["target"] and a["request"] in r["title"]), None)
+    if dup:
+        return [noop(f"同请求行 #{dup['id']} 已在（owner={a['target']}），不再建行")]
+    nid = next_row_id(rows)
+    deadline = now + a["deadline_sec"]
+    default_txt = a["default"] or "无"
+    dur = fmt_duration(a["deadline_sec"])
+    title = f"[问] {a['request']} ｜ 默认：{default_txt} ｜ 期限：{dur}（至 {jst(deadline)}）"
+    signer = parse_signer(ev["body"]) or ev["author"]
+    draft = (f"@{signer} 已建行 #{nid} 给 @{a['target']}：{a['request']}。\n"
+             f"默认：{default_txt}；期限 {dur}（至 {jst(deadline)}，到期未复则默认生效，main 有 24 小时否决窗）。")
+    return [{"kind": "ask-row",
+             "text": f"建行 #{nid} 给 {a['target']}：ref={refs[0]}，标题「{title}」",
+             "writes": 1, "draft": draft}]
+
+
+def plan(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
         return [noop(f"重复事件，已去重（key={ev['key']}）")]
@@ -203,8 +449,10 @@ def plan(ev, rows, now, seen):
         return [noop("定时扫描 v0 未启用（属第 3 步），本次无动作")]
 
     if t == "comment":
-        if ASK_RE.search(ev["body"]):
-            return [noop(f"评论含 /ask，属第 2 步（请求与审查链），v0 不处理（#{ev['number']}）")]
+        if VERDICT_RE.search(ev["body"]):
+            return plan_verdict(ev, rows, now, stamps)
+        if ASK_CMD_RE.search(ev["body"]):
+            return plan_ask(ev, rows, now)
         if not REQUEST_RE.search(ev["body"]):
             return [noop("评论不含请求词，不提醒")]
         mine = [r for r in rows if r["ref"] in refs_for(ev)]
@@ -224,6 +472,43 @@ def plan(ev, rows, now, seen):
         return [{"kind": "remind",
                  "text": f"提醒一次：评论有请求、板上无行已 {age:.0f} 分钟（#{ev['number']}，评论 {ev['comment_id']}）",
                  "writes": 1, "draft": draft}]
+
+    if t == "pr-opened":
+        ml = parse_machine_line(ev["body"])
+        refs = refs_for(ev)
+        fix = [r for r in rows if r["ref"] in refs and r["state"] != "done" and "补机读行" in r["title"]]
+        review = [r for r in rows if r["ref"] in refs and r["state"] != "done"
+                  and ("[审]" in r["title"] or "[二审]" in r["title"] or "[合入]" in r["title"])]
+        if not ml["valid"]:
+            reason = "缺审查者" if not ml["reviewer"] else "审查者与执行人相同"
+            if fix:
+                return [noop(f"PR #{ev['number']} 机读行仍缺（{reason}），补机读行行 #{fix[0]['id']} 已在，不再提醒")]
+            if ml["author"]:
+                draft = (f"@{ml['author']} PR #{ev['number']} 正文首行缺有效的机读行（{reason}），文员无法建待审行。\n"
+                         f"请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：main`。")
+                return [{"kind": "fix-machine-line-row",
+                         "text": f"建「补机读行」行给 {ml['author']}：ref={refs[1]}，PR #{ev['number']} 缺机读行（{reason}）",
+                         "writes": 1, "draft": draft}]
+            draft = (f"PR #{ev['number']} 正文首行缺有效的机读行（{reason}），文员无法建待审行，"
+                     f"也无法确定执行人代号。\n请执行人按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：main`。")
+            return [{"kind": "needs-human",
+                     "text": f"PR #{ev['number']} 缺机读行（{reason}），且执行人代号未知，补机读行行暂缓，只留评论草稿",
+                     "writes": 0, "draft": draft}]
+        actions = []
+        if fix:
+            actions.append({"kind": "row-done",
+                            "text": f"行 #{fix[0]['id']} 置 done（机读行已补，ref={fix[0]['ref']}）",
+                            "writes": 1, "draft": None})
+        if review:
+            actions.append({"kind": "refresh-review-row",
+                            "text": f"刷新待审行 #{review[0]['id']}（owner={review[0]['owner']}，PR #{ev['number']} 有更新）",
+                            "writes": 1, "draft": None})
+        else:
+            title = (ev.get("title") or "").strip()
+            actions.append({"kind": "review-row",
+                            "text": f"建待审行给 {ml['reviewer']}：ref={refs[1]}，PR #{ev['number']}「{title[:60]}」，代次 {ml['gen'] or '?'}，验收人 {ml['acceptor'] or '?'}",
+                            "writes": 1, "draft": None})
+        return actions
 
     # pr-merged / issue-closed：行 done +（合入时）核关闭条件行 + 板视图
     matched = [r for r in rows if r["ref"] in refs_for(ev) and r["state"] != "done"]
@@ -301,6 +586,7 @@ def main(argv=None):
     ap.add_argument("--board-dir", default="board")
     ap.add_argument("--now", type=int, default=None, help="回放用冻结时刻（epoch 秒）")
     ap.add_argument("--dedup-file", default=None, help="去重记录（只读，干跑不写）")
+    ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/；自动指派二审者用）")
     ap.add_argument("--source", default="local", choices=["local", "cross-repo"])
     ap.add_argument("--dry-run", action="store_true", default=True)
     ap.add_argument("--live", action="store_true", help="v0 拒绝：干跑版无放开路径")
@@ -331,8 +617,14 @@ def main(argv=None):
             seen.update(json.load(f))
         log(f"去重记录已载入 {len(seen)} 条（只读，干跑不写）")
     rows = load_board(args.board_dir)
+    stamps_dir = args.stamps_dir
+    if stamps_dir is None:
+        stamps_dir = os.path.join(os.path.dirname(os.path.abspath(args.board_dir)), "stamps")
+    stamps = load_stamps(stamps_dir)
+    if stamps:
+        log(f"戳已载入 {len(stamps)} 人（{stamps_dir}）")
     log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行")
-    emit(plan(ev, rows, now, seen))
+    emit(plan(ev, rows, now, seen, stamps))
     return 0
 
 
