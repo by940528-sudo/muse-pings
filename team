@@ -562,7 +562,11 @@ def cmd_quota(me):
     t = now()
     members = set(stamps) | {r["owner"] for r in rows}
     members.discard("pool")
-    print(f"== team quota · {time.strftime('%Y-%m-%d %H:%M', time.localtime(t))} JST ==")
+
+    def jst(ts, fmt="%m-%d %H:%M"):
+        return time.strftime(fmt, time.gmtime(ts + 9 * 3600))
+
+    print(f"== team quota · {jst(t, '%Y-%m-%d %H:%M')} JST ==")
     print("代号\t最后戳\tused_pct\tquota_rem\t状态")
     for who in sorted(members):
         ts = stamps.get(who)
@@ -571,7 +575,7 @@ def cmd_quota(me):
             continue
         m = meta.get(who, {})
         state = "过期" if (t - ts) > T1 else "新鲜"
-        print(f"{who}\t{time.strftime('%m-%d %H:%M', time.localtime(ts))}"
+        print(f"{who}\t{jst(ts)}"
               f"\t{m.get('used_pct', 'unknown')}\t{m.get('quota_rem', 'unknown')}\t{state}")
     return 0
 
