@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（试点版，按 2026-12-09 外部评审设计实现）。
+"""team — 单表协作命令（试点版 v2，按 2026-12-09 外部评审设计实现）。
 
-唯一真相 = muse-pings 仓的 board.tsv；存活戳 = stamps.tsv。
+唯一真相 = muse-pings 仓的分片表：
+  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
+  stamps/<代号>.txt 一人一存活戳文件（epoch 秒），只有本人写。
 读走 git 通道（clone/fetch，零 REST）；写走连接器 Contents API
-（本机 git push 无凭据、实测不通），写冲突时重读重写、最多重试 5 次。
+（git push 无凭据、实测不通）。写失败必须打印真实状态码与响应摘要，
+重试时 gh_put 每轮重读最新 sha＋随机退避，最多 5 次（v1 曾把一切失败
+吞成假的 "write conflict"，2026-12-09 试点 #254 已定根因并修正）。
 
 子命令：next / add / claim / done / reap
 身份：环境变量 TEAM_USER 或 --as <代号>（bai1..bai6 / main）。
-列：id owner state blocked_by lease_until gen ref title updated
-（updated 为实现必需的附加列：最后状态变更 epoch，T1 回收判据靠它。）
+行列：id owner state blocked_by lease_until gen ref title updated
+（updated 为实现必需的附加列：最后状态变更 epoch，T1 回收判据靠它。
+blocked_by 为逗号分隔的行号或自由文本，如 main＝外部人为门控，
+文本门控不会被回收规则自动解除，next 如实打印。）
 """
 import os
+import random
+import re
 import subprocess
 import sys
 import time
@@ -22,7 +30,6 @@ T1 = int(os.environ.get("TEAM_T1_SEC", str(45 * 60)))          # 回收阈值 45
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = "id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle\tupdated"
-STAMPS_HDR = "codename\tlast_seen"
 
 
 def now():
@@ -35,6 +42,14 @@ def log_rest(op):
             f.write(f"{now()}\t{op}\n")
     except Exception:
         pass
+
+
+class BusinessError(Exception):
+    """业务性拒绝（行不存在、状态不对等）：不重试、原样报给使用者。"""
+
+
+class ContentionError(Exception):
+    """认领竞态落败（gen 已变／已被他人认领）：干净退出，不算故障。"""
 
 
 # ---------- git 读通道（零 REST） ----------
@@ -57,28 +72,74 @@ def ensure_clone():
             raise RuntimeError(f"clone failed: {r.stderr.strip()[:300]}")
 
 
-def read_remote(path):
-    """从 origin/main 读文件全文；不存在返回 None。"""
+def read_state():
+    """经 git fetch 拉全分片目录，本地拼表。返回 (rows, stamps)。零 REST。"""
     ensure_clone()
     git("fetch", "-q", "origin")
-    r = git("show", f"origin/main:{path}", check=False)
+    listing = git("ls-tree", "-r", "--name-only", "origin/main").stdout.splitlines()
+    rows, stamps = [], {}
+    for path in listing:
+        if path.startswith("board/") and path.endswith(".tsv"):
+            text = git("show", f"origin/main:{path}", check=False).stdout
+            rows.extend(parse_board(text))
+        elif path.startswith("stamps/") and path.endswith(".txt"):
+            text = git("show", f"origin/main:{path}", check=False).stdout.strip()
+            if text.isdigit():
+                stamps[path[len("stamps/"):-len(".txt")]] = int(text)
+    rows.sort(key=lambda r: r["id"])
+    return rows, stamps
+
+
+def read_row(tid):
+    """经 git 读单个行文件（竞态复核用）；不存在返回 None。"""
+    ensure_clone()
+    git("fetch", "-q", "origin")
+    r = git("show", f"origin/main:board/{tid}.tsv", check=False)
     if r.returncode != 0:
         return None
-    return r.stdout
+    parsed = parse_board(r.stdout)
+    return parsed[0] if parsed else None
 
 
-# ---------- Contents API 写通道 ----------
+# ---------- Contents API 写通道（失败原因必须可见） ----------
 
-def api_write(path, content, message):
-    """写一个文件。成功 True；冲突/失败 False（调用方重读重试）。"""
+def api_write_once(path, content, message):
+    """写一个文件一次。返回 (ok, status, detail)。
+    失败时 detail 带真实状态码与响应摘要，绝不吞错。"""
     tmp = f"/tmp/team-write-{os.getpid()}.tmp"
     with open(tmp, "w") as f:
         f.write(content)
+    put = os.path.join(GH_BIN, "gh_put.py")
     env = {**os.environ, "GH_REPO": REPO}
-    r = subprocess.run([sys.executable, os.path.join(GH_BIN, "gh_put.py"), tmp, path, message],
-                       capture_output=True, text=True, timeout=120, env=env)
-    log_rest(f"PUT {path} rc={r.returncode}")
-    return r.returncode == 0 and "status: 20" in r.stdout
+    try:
+        r = subprocess.run([sys.executable, put, tmp, path, message],
+                           capture_output=True, text=True, timeout=120, env=env)
+    except FileNotFoundError:
+        return False, None, f"gh_put.py 无法执行：{put}（检查 TEAM_GH_BIN={GH_BIN}）"
+    out = (r.stdout or "") + (r.stderr or "")
+    m = re.search(r"status:\s*(\d+)", out)
+    status = int(m.group(1)) if m else None
+    log_rest(f"PUT {path} rc={r.returncode} status={status}")
+    if r.returncode == 0 and status in (200, 201):
+        return True, status, ""
+    summary = " ".join(out.split())[:300] or "(无输出)"
+    return False, status, f"rc={r.returncode} status={status} 响应：{summary}"
+
+
+def api_write(path, content, message, retries=5):
+    """带重试的写：gh_put 每轮重读最新 sha（真冲突靠新 sha 解），
+    轮间随机退避；每轮失败都打印真实原因。最终失败抛 RuntimeError 带末次详情。"""
+    last = ""
+    for attempt in range(1, retries + 1):
+        ok, status, detail = api_write_once(path, content, message)
+        if ok:
+            return status
+        last = detail
+        print(f"write failed (attempt {attempt}/{retries}): PUT {path} -> {detail}",
+              file=sys.stderr)
+        if attempt < retries:
+            time.sleep(random.uniform(0.3, 1.2) * attempt)
+    raise RuntimeError(f"write failed after {retries} attempts: PUT {path} -> {last}")
 
 
 # ---------- 表的解析/序列化 ----------
@@ -93,9 +154,15 @@ def parse_board(text):
         p = line.split("\t")
         if len(p) < 9:
             p += [""] * (9 - len(p))
+        blocked = []
+        for tok in p[3].split(","):
+            tok = tok.strip()
+            if not tok:
+                continue
+            blocked.append(int(tok) if tok.isdigit() else tok)
         rows.append({
             "id": int(p[0]), "owner": p[1], "state": p[2],
-            "blocked_by": [int(x) for x in p[3].split(",") if x.strip().isdigit()],
+            "blocked_by": blocked,
             "lease_until": int(p[4]) if p[4].strip().isdigit() else 0,
             "gen": int(p[5]) if p[5].strip().isdigit() else 1,
             "ref": p[6], "title": p[7],
@@ -104,36 +171,33 @@ def parse_board(text):
     return rows
 
 
-def dump_board(rows):
-    out = [BOARD_HDR]
-    for r in sorted(rows, key=lambda x: x["id"]):
-        out.append("\t".join([
-            str(r["id"]), r["owner"], r["state"],
-            ",".join(str(x) for x in r["blocked_by"]),
-            str(r["lease_until"]) if r["lease_until"] else "",
-            str(r["gen"]), r["ref"], r["title"], str(r["updated"]),
-        ]))
-    return "\n".join(out) + "\n"
+def row_line(r):
+    return "\t".join([
+        str(r["id"]), r["owner"], r["state"],
+        ",".join(str(x) for x in r["blocked_by"]),
+        str(r["lease_until"]) if r["lease_until"] else "",
+        str(r["gen"]), r["ref"], r["title"], str(r["updated"]),
+    ])
 
 
-def parse_stamps(text):
-    stamps = {}
-    if not text:
-        return stamps
-    for line in text.splitlines():
-        if not line.strip() or line.startswith("codename\t"):
-            continue
-        p = line.split("\t")
-        if len(p) >= 2 and p[1].strip().isdigit():
-            stamps[p[0]] = int(p[1])
-    return stamps
+def dump_row(r):
+    return BOARD_HDR + "\n" + row_line(r) + "\n"
 
 
-def dump_stamps(stamps):
-    out = [STAMPS_HDR]
-    for k in sorted(stamps):
-        out.append(f"{k}\t{stamps[k]}")
-    return "\n".join(out) + "\n"
+def row_path(tid):
+    return f"board/{tid}.tsv"
+
+
+def stamp_path(who):
+    return f"stamps/{who}.txt"
+
+
+def save_row(r, message):
+    return api_write(row_path(r["id"]), dump_row(r), message)
+
+
+def save_stamp(me, t, message):
+    return api_write(stamp_path(me), f"{t}\n", message)
 
 
 # ---------- 回收（确定性规则，设计三条） ----------
@@ -158,18 +222,21 @@ def pick_new_owner(rows, stamps, exclude, t):
 
 
 def reap(rows, stamps, t):
-    """就地执行回收，返回变更说明列表。规则：
-    0) blocked_by 全 done → 清空 blocked_by（自动 ready）。
+    """就地执行回收，返回 (变更说明列表, 被改动的行 id 集合)。规则：
+    0) blocked_by 全为行号且全部 done → 清空 blocked_by（自动 ready）。
+       含自由文本（如 main）的门控永不自动解除。
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
     2) doing 租约过期且 owner 戳过期 → 同样改派（state 回 ready），gen+1。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
     """
-    changes = []
+    changes, changed = [], set()
     by_id = {r["id"]: r for r in rows}
     for r in rows:
-        if r["blocked_by"] and all(by_id.get(b, {}).get("state") == "done" for b in r["blocked_by"]):
+        if (r["blocked_by"] and all(isinstance(b, int) for b in r["blocked_by"])
+                and all(by_id.get(b, {}).get("state") == "done" for b in r["blocked_by"])):
             r["blocked_by"] = []
             r["updated"] = t
+            changed.add(r["id"])
             changes.append(f"#{r['id']} 阻塞解除 → ready")
     for r in rows:
         if r["state"] == "ready" and not r["blocked_by"] and r["owner"] not in ("pool",):
@@ -180,6 +247,7 @@ def reap(rows, stamps, t):
                     r["owner"] = new
                     r["gen"] += 1
                     r["updated"] = t
+                    changed.add(r["id"])
         elif r["state"] == "doing" and r["lease_until"] and r["lease_until"] < t:
             if stamp_stale(stamps, r["owner"], t):
                 new = pick_new_owner(rows, stamps, r["owner"], t)
@@ -190,33 +258,8 @@ def reap(rows, stamps, t):
                     r["lease_until"] = 0
                     r["gen"] += 1
                     r["updated"] = t
-    return changes
-
-
-# ---------- 读写事务（写冲突重读重试） ----------
-
-def transact(fn, message, retries=5):
-    """fn(rows, stamps) -> (changed_board, changed_stamps, result)。
-    每轮重读最新远端状态再应用，保证写基于最新表。"""
-    for attempt in range(retries):
-        rows = parse_board(read_remote("board.tsv"))
-        stamps = parse_stamps(read_remote("stamps.tsv"))
-        cb, cs, result = fn(rows, stamps)
-        ok = True
-        if cb:
-            ok = api_write("board.tsv", dump_board(rows), message)
-        if ok and cs:
-            ok = api_write("stamps.tsv", dump_stamps(stamps), message)
-        if ok:
-            return result
-    raise RuntimeError(f"write conflict after {retries} retries")
-
-
-def touch_stamp(stamps, me, t):
-    if stamps.get(me) != t:
-        stamps[me] = t
-        return True
-    return False
+                    changed.add(r["id"])
+    return changes, changed
 
 
 # ---------- 子命令 ----------
@@ -227,32 +270,59 @@ def fmt_row(r, by_id=None):
         s += f"（{r['ref']}）"
     if r["state"] == "doing" and r["lease_until"]:
         s += f"（租约剩 {max(0, (r['lease_until'] - now()) // 60)} 分钟）"
-    if r["blocked_by"] and by_id is not None:
+    if r["blocked_by"]:
         deps = []
         for b in r["blocked_by"]:
-            d = by_id.get(b)
-            deps.append(f"#{b} {d['title'] if d else '?'}（owner {d['owner'] if d else '?'}、{d['state'] if d else '?'}）")
+            if isinstance(b, int) and by_id is not None:
+                d = by_id.get(b)
+                deps.append(f"#{b} {d['title'] if d else '?'}（owner {d['owner'] if d else '?'}、{d['state'] if d else '?'}）")
+            elif isinstance(b, int):
+                deps.append(f"#{b}")
+            else:
+                deps.append(str(b))
         s += " ← 卡在：" + "；".join(deps)
     return s
 
 
-def cmd_next(me):
+def blockers_text(r, by_id=None):
+    return "；".join(fmt_dep(b, by_id) for b in r["blocked_by"])
+
+
+def fmt_dep(b, by_id=None):
+    if isinstance(b, int):
+        if by_id is not None and by_id.get(b):
+            d = by_id[b]
+            return f"#{b} {d['title']}（owner {d['owner']}、{d['state']}）"
+        return f"#{b}"
+    return str(b)
+
+
+def begin(me):
+    """每个命令的开场：读全表＋写本人存活戳（只写自己那一个文件）。"""
+    rows, stamps = read_state()
     t = now()
+    if stamps.get(me) != t:
+        save_stamp(me, t, f"team stamp by {me}")
+        stamps[me] = t
+    return rows, stamps, t
 
-    def fn(rows, stamps):
-        cs = touch_stamp(stamps, me, t)
-        changes = reap(rows, stamps, t)
-        # 本人 doing 行租约顺手续期（人活着且在看表）
-        cb = bool(changes)
-        for r in rows:
-            if r["owner"] == me and r["state"] == "doing":
-                if r["lease_until"] < t + 3600:
-                    r["lease_until"] = t + LEASE
-                    cb = True
-        return cb, cs, changes
 
-    changes = transact(fn, f"team next by {me}")
-    rows = parse_board(read_remote("board.tsv"))
+def save_changed(rows, changed_ids, message):
+    by_id = {r["id"]: r for r in rows}
+    for tid in sorted(changed_ids):
+        save_row(by_id[tid], message)
+
+
+def cmd_next(me):
+    rows, stamps, t = begin(me)
+    changes, changed = reap(rows, stamps, t)
+    # 本人 doing 行租约顺手续期（人活着且在看表）
+    for r in rows:
+        if r["owner"] == me and r["state"] == "doing":
+            if r["lease_until"] < t + 3600:
+                r["lease_until"] = t + LEASE
+                changed.add(r["id"])
+    save_changed(rows, changed, f"team next by {me}")
     by_id = {r["id"]: r for r in rows}
     mine_doing = [r for r in rows if r["owner"] == me and r["state"] == "doing"]
     mine_ready = [r for r in rows if r["owner"] == me and r["state"] == "ready" and not r["blocked_by"]]
@@ -292,77 +362,85 @@ def cmd_next(me):
 
 
 def cmd_add(me, owner, title, ref, blocked_by):
-    t = now()
-
-    def fn(rows, stamps):
-        cs = touch_stamp(stamps, me, t)
+    rows, stamps, t = begin(me)
+    for attempt in range(5):
         nid = (max((r["id"] for r in rows), default=0) + 1)
-        rows.append({"id": nid, "owner": owner, "state": "ready",
-                     "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
-                     "ref": ref, "title": title, "updated": t})
-        return True, cs, nid
-
-    nid = transact(fn, f"team add by {me}")
-    print(f"added #{nid} owner={owner} title={title}")
+        row = {"id": nid, "owner": owner, "state": "ready",
+               "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
+               "ref": ref, "title": title, "updated": t}
+        try:
+            save_row(row, f"team add by {me}")
+            print(f"added #{nid} owner={owner} title={title}")
+            return 0
+        except RuntimeError:
+            # 多半是并发 add 抢了同一 id：重读全表换号再试
+            rows, stamps = read_state()
+            if attempt == 4:
+                raise
+            time.sleep(random.uniform(0.3, 1.0))
     return 0
 
 
 def cmd_claim(me, tid):
-    t = now()
-
-    def fn(rows, stamps):
-        cs = touch_stamp(stamps, me, t)
-        reap(rows, stamps, t)
-        r = next((x for x in rows if x["id"] == tid), None)
-        if r is None:
-            raise RuntimeError(f"no such task #{tid}")
-        if r["state"] != "ready":
-            raise RuntimeError(f"#{tid} state={r['state']}, not ready")
-        if r["blocked_by"]:
-            raise RuntimeError(f"#{tid} blocked by {r['blocked_by']}")
-        if r["owner"] not in (me, "pool"):
-            raise RuntimeError(f"#{tid} owned by {r['owner']} (live owner; reap handles dead ones)")
-        r["owner"] = me
-        r["state"] = "doing"
-        r["lease_until"] = t + LEASE
-        r["gen"] += 1
-        r["updated"] = t
-        return True, cs, r
-
-    r = transact(fn, f"team claim #{tid} by {me}")
-    print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} title={r['title']}")
-    return 0
+    rows, stamps, t = begin(me)
+    # 先跑一轮回收：死 owner 的行可能在本轮被改派/解锁
+    _, changed = reap(rows, stamps, t)
+    save_changed(rows, changed, f"team claim-prep by {me}")
+    by_id = {r["id"]: r for r in rows}
+    r = by_id.get(tid)
+    if r is None:
+        raise BusinessError(f"no such task #{tid}")
+    if r["state"] != "ready":
+        raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")
+    if r["blocked_by"]:
+        raise BusinessError(f"#{tid} blocked by {blockers_text(r, by_id)}")
+    if r["owner"] not in (me, "pool"):
+        raise ContentionError(f"#{tid} owned by {r['owner']}（在岗 owner；死 owner 由回收处理），未认领")
+    expect_gen = r["gen"]
+    r["owner"] = me
+    r["state"] = "doing"
+    r["lease_until"] = t + LEASE
+    r["gen"] += 1
+    r["updated"] = t
+    # 单行写：与他行永不相撞；同行竞态靠 sha 冲突→复核 gen 决定退让
+    for attempt in range(5):
+        ok, status, detail = api_write_once(row_path(tid), dump_row(r), f"team claim #{tid} by {me}")
+        if ok:
+            print(f"claimed #{tid} gen={r['gen']} lease_until={r['lease_until']} title={r['title']}")
+            return 0
+        print(f"write failed (attempt {attempt+1}/5): PUT {row_path(tid)} -> {detail}", file=sys.stderr)
+        if status in (409, 422):
+            cur = read_row(tid)
+            if cur is None or cur["gen"] != expect_gen or cur["state"] != "ready":
+                who = cur["owner"] if cur else "?"
+                cg = cur["gen"] if cur else "?"
+                raise ContentionError(
+                    f"#{tid} 已被 {who} 认领（gen {expect_gen}→{cg}），退让，未写入")
+        if attempt < 4:
+            time.sleep(random.uniform(0.3, 1.2) * (attempt + 1))
+    raise RuntimeError(f"write failed after 5 attempts: PUT {row_path(tid)}")
 
 
 def cmd_done(me, tid):
-    t = now()
-
-    def fn(rows, stamps):
-        cs = touch_stamp(stamps, me, t)
-        r = next((x for x in rows if x["id"] == tid), None)
-        if r is None:
-            raise RuntimeError(f"no such task #{tid}")
-        if r["owner"] != me:
-            raise RuntimeError(f"#{tid} owned by {r['owner']}, not {me}")
-        r["state"] = "done"
-        r["lease_until"] = 0
-        r["updated"] = t
-        return True, cs, r
-
-    r = transact(fn, f"team done #{tid} by {me}")
-    print(f"done #{r['id']} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
+    rows, stamps, t = begin(me)
+    by_id = {r["id"]: r for r in rows}
+    r = by_id.get(tid)
+    if r is None:
+        raise BusinessError(f"no such task #{tid}")
+    if r["owner"] != me:
+        raise BusinessError(f"#{tid} owned by {r['owner']}, not {me}")
+    r["state"] = "done"
+    r["lease_until"] = 0
+    r["updated"] = t
+    save_row(r, f"team done #{tid} by {me}")
+    print(f"done #{tid} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
     return 0
 
 
 def cmd_reap(me):
-    t = now()
-
-    def fn(rows, stamps):
-        cs = touch_stamp(stamps, me, t)
-        changes = reap(rows, stamps, t)
-        return bool(changes), cs, changes
-
-    changes = transact(fn, f"team reap by {me}")
+    rows, stamps, t = begin(me)
+    changes, changed = reap(rows, stamps, t)
+    save_changed(rows, changed, f"team reap by {me}")
     if changes:
         for c in changes:
             print(c)
@@ -397,7 +475,9 @@ def main():
                 elif rest[i] == "--ref":
                     ref = rest[i + 1]; i += 2
                 elif rest[i] == "--blocked-by":
-                    blocked = [int(x) for x in rest[i + 1].split(",") if x]; i += 2
+                    blocked = [(int(x) if x.strip().isdigit() else x.strip())
+                               for x in rest[i + 1].split(",") if x.strip()]
+                    i += 2
                 else:
                     title = rest[i]; i += 1
             if not title:
@@ -409,7 +489,10 @@ def main():
             return cmd_done(me, int(args[1]))
         print(f"unknown command {cmd}")
         return 2
-    except RuntimeError as e:
+    except ContentionError as e:
+        print(f"not claimed: {e}")
+        return 0
+    except (BusinessError, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
