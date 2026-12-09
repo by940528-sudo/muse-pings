@@ -357,9 +357,22 @@ def refs_for(ev):
     return [f"issue-{n}", f"{ev['repo']}-issue-{n}"]
 
 
+REVIEW_TITLE_MARKS = ("[审]", "[一审]", "[二审]", "[复审]", "[合入]")
+
+
+def is_review_row(title):
+    """待审行标题谓词（一审打回 B）：spec 未规定待审行标题格式（只规定 owner＝审查者），
+    板上现行标题形不止 [审]。认：[审]/[一审]/[二审]/[复审]/[合入] 任一标记，
+    或以“审 ”开头的标题（如“审 PR #280 …”）。链位只按括号标记判定（见 plan_verdict）：
+    “审 PR …”形标题的链位默认按一审处理，“另一审”等自由文本不解析链位。"""
+    return any(m in title for m in REVIEW_TITLE_MARKS) or title.startswith("审 ")
+
+
 def plan_verdict(ev, rows, now, stamps):
     """`/verdict approve｜changes 一句理由`（收敛稿 §4）：一审通过建二审行、打回行回作者、终审通过合入行。
-    终审判定（机械，不判档位）：`approve-final` 显式终审，或当前行已是 [二审] 行。
+    理由对 approve 与 changes 都有（v2 §4 格式；一审打回 D：通过无理由只留草稿请补理由）。
+    终审判定（机械，不判档位）：`approve-final` 显式终审，或当前行已是 [二审]/[复审] 行——
+    [复审] 是打回后的再次审查，通过即终审（与第 1 步实测流程一致：复审通过→main 合入）。
     v2 §4 原文只有 approve｜changes，无法表达一审／终审之别——终审须由人显式说出，
     故加 approve-final（与 v2 的偏离，见 PR 说明，由 main 裁）。档位判断是人的事，文员不做。"""
     m = VERDICT_RE.search(ev["body"])
@@ -372,18 +385,19 @@ def plan_verdict(ev, rows, now, stamps):
         return [noop(f"/verdict 未署名 [代号]，无法核对审查者身份，不执行（#{n}）")]
     refs = thread_refs(ev)
     row = next((r for r in rows if r["ref"] in refs and r["state"] != "done"
-                and ("[审]" in r["title"] or "[二审]" in r["title"] or "[合入]" in r["title"])), None)
+                and is_review_row(r["title"])), None)
     if row is None:
         return [noop(f"板上无 PR #{n} 的待审行，/verdict 无行可落")]
     if signer != row["owner"]:
         return [noop(f"/verdict 署名 {signer} 非当前审查者（行 #{row['id']} owner={row['owner']}），不执行")]
     if "[合入]" in row["title"]:
         return [noop(f"PR #{n} 已终审通过、待合入（行 #{row['id']}），/verdict 不再受理")]
-    if action == "changes" and not reason:
-        draft = (f"@{signer} 打回请附一句理由：`/verdict changes ｜ 理由`，"
-                 f"文员才能把行 #{row['id']} 回作者。")
+    if not reason:
+        verb = "打回" if action == "changes" else "通过"
+        draft = (f"@{signer} {verb}请附一句理由：`/verdict {action} ｜ 理由`，"
+                 f"文员才能把行 #{row['id']} 落到下一步。")
         return [{"kind": "needs-human",
-                 "text": f"/verdict changes 未附理由，行 #{row['id']} 不动，草稿请补理由",
+                 "text": f"/verdict {action} 未附理由，行 #{row['id']} 不动，草稿请补理由",
                  "writes": 0, "draft": draft}]
     if action == "changes":
         ml = parse_machine_line(ev.get("thread_body") or "")
@@ -397,7 +411,7 @@ def plan_verdict(ev, rows, now, stamps):
         return [{"kind": "verdict-return",
                  "text": f"行 #{row['id']} 回作者 {author}（gen {row['gen']}→{int(row['gen'] or 0) + 1}）：打回——{reason}",
                  "writes": 1, "draft": None}]
-    final = action == "approve-final" or "[二审]" in row["title"]
+    final = action == "approve-final" or "[二审]" in row["title"] or "[复审]" in row["title"]
     if final:
         return [{"kind": "verdict-merge",
                  "text": f"行 #{row['id']} 终审通过，转合入（owner={signer}，审查者本人合入）",
@@ -478,7 +492,7 @@ def plan(ev, rows, now, seen, stamps=None):
         refs = refs_for(ev)
         fix = [r for r in rows if r["ref"] in refs and r["state"] != "done" and "补机读行" in r["title"]]
         review = [r for r in rows if r["ref"] in refs and r["state"] != "done"
-                  and ("[审]" in r["title"] or "[二审]" in r["title"] or "[合入]" in r["title"])]
+                  and is_review_row(r["title"])]
         if not ml["valid"]:
             reason = "缺审查者" if not ml["reviewer"] else "审查者与执行人相同"
             if fix:
