@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（试点版 v3，按 2026-12-09 外部评审设计实现）。
+"""team — 单表协作命令（试点版 v4，按 2026-12-09 外部评审设计实现）。
 
 唯一真相 = muse-pings 仓的分片表：
   board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
@@ -7,13 +7,20 @@
 读走 git 通道（clone/fetch，零 REST）；写走连接器 Contents API
 （git push 无凭据、实测不通）。
 
-写路纪律（v1/v2 两轮试点教训，#254）：
+写路纪律（v1–v3 三轮试点教训，#254）：
 - 行文件一律 CAS 写：PUT 携带「读快照时该文件的 blob sha」（git ls-tree
   取得），快照后文件被任何人改过 → GitHub 回 409 → 重读全表、重算再写。
   绝不拿新 sha 去写旧快照算出的内容（v2 的 gh_put 自动取新 sha 会把
   竞态覆盖成双认领，v3 已改）。
 - 一切失败打印真实状态码与响应摘要，绝不吞错（v1 曾把缺文件/404
   一律谎报 "write conflict"，已定根因并修正）。
+- 写传输只走随脚本分发的 team_transport.py（v4 起）：不再调用任何成员机
+  连接器 bin 里的文件（gh_put.py/gh_api.py 曾因各机文件不齐、两度让写路
+  全灭）。唯一每机配置点＝认证来源，环境变量 TEAM_AUTH（见该文件头）。
+- 回收带迁移护栏（v4 起）：owner 没有本人戳文件＝从未迁移上新系统，其行
+  永不回收（哪怕超 T1），next 回收段打印跳过行数。回收只对已迁移（落过
+  戳）而沉默的 owner 生效——试点期板上还有未迁移者的真实活，误划会让
+  板说谎（2026-12-09 晚 5 行误划已回滚）。
 
 子命令：next / add / claim / done / reap
 身份：环境变量 TEAM_USER 或 --as <代号>（bai1..bai6 / main）。
@@ -22,18 +29,17 @@
 blocked_by 为逗号分隔的行号或自由文本，如 main＝外部人为门控，
 文本门控不会被回收规则自动解除，next 如实打印。）
 """
-import base64
-import json
 import os
 import random
-import re
 import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import team_transport as transport
+
 REPO = "by940528-sudo/muse-pings"
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
-GH_BIN = os.environ.get("TEAM_GH_BIN", os.path.expanduser("~/workspace/custom-connectors/custom.github/bin"))
 T1 = int(os.environ.get("TEAM_T1_SEC", str(45 * 60)))          # 回收阈值 45 分钟
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
@@ -106,44 +112,29 @@ def read_state():
     return rows, stamps, shas
 
 
-# ---------- Contents API 写通道（失败原因必须可见） ----------
+# ---------- Contents API 写通道（经 team_transport，失败原因必须可见） ----------
 
-def _run_helper(argv, env_extra=None):
-    env = {**os.environ, **(env_extra or {})}
-    try:
-        return subprocess.run(argv, capture_output=True, text=True, timeout=120, env=env)
-    except FileNotFoundError:
-        return None
-    except subprocess.TimeoutExpired:
-        class R:  # 超时按失败处理，详情里写明
-            returncode = 124
-            stdout = ""
-            stderr = "helper timeout (120s)"
-        return R()
-
-
-def _status_of(out):
-    m = re.search(r"status:\s*(\d+)", out or "")
-    return int(m.group(1)) if m else None
+def _summarize(data):
+    if isinstance(data, dict):
+        import json
+        return " ".join(json.dumps(data, ensure_ascii=False).split())[:300]
+    return " ".join(str(data).split())[:300] or "(无响应)"
 
 
 def api_write_once(path, content, message):
-    """经 gh_put 写一个文件一次（gh_put 内部重读 sha——只用于本人戳文件
+    """无条件写一个文件一次（先 GET 现行 sha 再 PUT——只用于本人戳文件
     这类无条件覆盖安全的场景）。返回 (ok, status, detail)，失败不吞错。"""
-    tmp = f"/tmp/team-write-{os.getpid()}.tmp"
-    with open(tmp, "w") as f:
-        f.write(content)
-    put = os.path.join(GH_BIN, "gh_put.py")
-    r = _run_helper([sys.executable, put, tmp, path, message], {"GH_REPO": REPO})
-    if r is None:
-        return False, None, f"gh_put.py 无法执行：{put}（检查 TEAM_GH_BIN={GH_BIN}）"
-    out = (r.stdout or "") + (r.stderr or "")
-    status = _status_of(out)
-    log_rest(f"PUT {path} rc={r.returncode} status={status}")
-    if r.returncode == 0 and status in (200, 201):
+    try:
+        gstatus, sha = transport.get_sha(REPO, path)
+        log_rest(f"GET {path} status={gstatus}")
+        status, data = transport.put_contents(REPO, path, content, message, sha)
+    except Exception as e:
+        log_rest(f"PUT {path} transport-error {e}")
+        return False, None, f"transport error: {e}"
+    log_rest(f"PUT {path} status={status}")
+    if status in (200, 201):
         return True, status, ""
-    summary = " ".join(out.split())[:300] or "(无输出)"
-    return False, status, f"rc={r.returncode} status={status} 响应：{summary}"
+    return False, status, f"status={status} 响应：{_summarize(data)}"
 
 
 def api_write(path, content, message, retries=5):
@@ -164,22 +155,15 @@ def api_write(path, content, message, retries=5):
 def api_cas_write(path, content, message, expect_sha):
     """CAS 写：PUT 携带快照 blob sha（expect_sha=None 表示新建、文件须不存在）。
     文件自快照后被改过 → 409，调用方重读重算。返回 (ok, status, detail)。"""
-    body = {"message": message,
-            "content": base64.b64encode(content.encode()).decode()}
-    if expect_sha:
-        body["sha"] = expect_sha
-    api = os.path.join(GH_BIN, "gh_api.py")
-    r = _run_helper([sys.executable, api, "PUT",
-                     f"/repos/{REPO}/contents/{path}", "--json", json.dumps(body)])
-    if r is None:
-        return False, None, f"gh_api.py 无法执行：{api}（检查 TEAM_GH_BIN={GH_BIN}）"
-    out = (r.stdout or "") + (r.stderr or "")
-    status = _status_of(out)
-    log_rest(f"CAS-PUT {path} rc={r.returncode} status={status}")
-    if r.returncode == 0 and status in (200, 201):
+    try:
+        status, data = transport.put_contents(REPO, path, content, message, expect_sha)
+    except Exception as e:
+        log_rest(f"CAS-PUT {path} transport-error {e}")
+        return False, None, f"transport error: {e}"
+    log_rest(f"CAS-PUT {path} status={status}")
+    if status in (200, 201):
         return True, status, ""
-    summary = " ".join(out.split())[:300] or "(无输出)"
-    return False, status, f"rc={r.returncode} status={status} 响应：{summary}"
+    return False, status, f"status={status} 响应：{_summarize(data)}"
 
 
 # ---------- 表的解析/序列化 ----------
@@ -298,6 +282,10 @@ def reap(rows, stamps, t):
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
     2) doing 租约过期且 owner 戳过期 → 同样改派（state 回 ready），gen+1。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
+    护栏（v4）：owner 在 stamps 里根本没有条目＝从未落戳＝未迁移上新系统，
+    其行永不回收（哪怕时间条件满足），只计入跳过数并在输出里打印
+    「跳过未迁移 owner 行 N」。已迁移者的戳文件在首次 next 时即落盘，
+    故「无条目」与「戳过期」是两回事，不许混判。
     """
     changes, changed = [], set()
     by_id = {r["id"]: r for r in rows}
@@ -308,18 +296,25 @@ def reap(rows, stamps, t):
             r["updated"] = t
             changed.add(r["id"])
             changes.append(f"#{r['id']} 阻塞解除 → ready")
+    skipped = 0
     for r in rows:
         if r["state"] == "ready" and not r["blocked_by"] and r["owner"] not in ("pool",):
-            if (t - r["updated"]) > T1 and stamp_stale(stamps, r["owner"], t):
-                new = pick_new_owner(rows, stamps, r["owner"], t)
-                if new:
-                    changes.append(f"#{r['id']} ready 超 T1 且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
-                    r["owner"] = new
-                    r["gen"] += 1
-                    r["updated"] = t
-                    changed.add(r["id"])
+            if (t - r["updated"]) > T1:
+                if r["owner"] not in stamps:
+                    skipped += 1  # 护栏：未迁移 owner（从未落戳），永不回收
+                elif stamp_stale(stamps, r["owner"], t):
+                    new = pick_new_owner(rows, stamps, r["owner"], t)
+                    if new:
+                        changes.append(f"#{r['id']} ready 超 T1 且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
+                        r["owner"] = new
+                        r["gen"] += 1
+                        r["updated"] = t
+                        changed.add(r["id"])
         elif r["state"] == "doing" and r["lease_until"] and r["lease_until"] < t:
-            if stamp_stale(stamps, r["owner"], t):
+            if r["owner"] not in stamps:
+                if r["owner"] != "pool":
+                    skipped += 1  # 护栏同上
+            elif stamp_stale(stamps, r["owner"], t):
                 new = pick_new_owner(rows, stamps, r["owner"], t)
                 if new:
                     changes.append(f"#{r['id']} doing 租约过期且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
@@ -329,6 +324,8 @@ def reap(rows, stamps, t):
                     r["gen"] += 1
                     r["updated"] = t
                     changed.add(r["id"])
+    if skipped:
+        changes.append(f"跳过未迁移 owner 行 {skipped}（原主从未落戳，回收护栏不碰）")
     return changes, changed
 
 
