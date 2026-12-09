@@ -1,0 +1,34 @@
+=== 回放 A：#89 三个 PR 合入（--now 1796837700 = 2026-12-10 02:35 JST）===
+[clerk] 事件 pr-merged（#101，key=pr-101:merged），板行 3 行
+[clerk] 计划 [row-done] 行 #201 置 done（ref=pr-101，owner=bai2）
+[clerk] 计划 [check-closure-row] 建「核关闭条件」行给 bai2：ref=issue-89，待核 #89 关闭条件
+[clerk] 计划 [board-view] 单 #89 首行草稿
+[clerk]   草稿｜【板视图｜2026-12-10 02:35 JST】球在 bai3 · 行 #202（doing） · PR #101 已合入，待核关闭条件 · 单 #89
+[clerk] 干跑完成：计划写入 3 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+[clerk] 事件 pr-merged（#102，key=pr-102:merged），板行 3 行
+[clerk] 计划 [row-done] 行 #202 置 done（ref=pr-102，owner=bai3）
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+[clerk] 事件 pr-merged（#103，key=pr-103:merged），板行 3 行
+[clerk] 计划 [row-done] 行 #203 置 done（ref=pr-103，owner=bai4）
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 B：#230 只发评论请 main 确认（评论 01:50 JST，45 分钟前）===
+[clerk] 事件 comment（#230，key=comment-9001），板行 1 行
+[clerk] 计划 [remind] 提醒一次：评论有请求、板上无行已 45 分钟（#230，评论 9001）
+[clerk]   草稿｜@bai4 这条评论像是在提请求，但板上还没有对应的行，请求超过 30 分钟没落行会被当成沉默。
+[clerk]   草稿｜请用一行命令重提：`/ask @对象 所求一句 ｜ 默认：若无异议则…… ｜ 期限：4h`，文员会建行并回确认。
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 C：B 重放（去重记录已含 comment-9001）===
+[clerk] 去重记录已载入 1 条（只读，干跑不写）
+[clerk] 事件 comment（#230，key=comment-9001），板行 1 行
+[clerk] 计划 [noop] 重复事件，已去重（key=comment-9001）
+[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 拒绝项 ===
+[clerk] 拒绝：v0 只有干跑模式，--live 未启用（放开须另走验收，见收敛稿 §4）
+live exit=2
+[clerk] 拒绝：跨仓事件接入待 §6 令牌到位，v0 只接本仓事件
+cross-repo exit=2
