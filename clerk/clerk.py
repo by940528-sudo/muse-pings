@@ -252,9 +252,19 @@ def plan(ev, rows, now, seen):
                             "writes": 1,
                             "draft": board_view(no, projected, note, now)})
     if t == "issue-closed":
+        # S1：note 须按实际匹配情况措辞——旧版写死「全部板行 done」，
+        # 板上有遗留活行（同单 pr-N 行、他单行）或零匹配时与投影视图自相矛盾。
+        live_left = [r for r in projected if r["state"] != "done"]
+        if not matched:
+            note = "单已关闭，本单无匹配板行"
+        elif not live_left:
+            note = "单已关闭，全部板行 done"
+        else:
+            note = (f"单已关闭，本单 {len(matched)} 行 done，"
+                    f"板上仍有 {len(live_left)} 行未 done")
         actions.append({"kind": "board-view", "text": f"单 #{ev['number']} 首行草稿",
                         "writes": 1,
-                        "draft": board_view(ev["number"], projected, "单已关闭，全部板行 done", now)})
+                        "draft": board_view(ev["number"], projected, note, now)})
     if not actions:
         actions.append(noop(f"无匹配板行（refs={refs_for(ev)}），无动作"))
     return actions
