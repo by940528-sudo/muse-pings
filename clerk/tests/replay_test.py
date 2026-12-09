@@ -7,6 +7,8 @@
   B. #230 只发评论请 main 确认（无 /ask，45 分钟前）-> 提醒一次
   C. 幂等：B 重放一次（去重记录已含 comment-9001）-> 跳过，零草稿
   D. 额度线函数（纯函数单测）：用户原例三点＋bai4 实况＋自动指派排除 main
+  E. #89 单据关闭 -> 只置 ref=issue-89 的行 done；板视图 note 按实际匹配
+     情况措辞，不谎称「全部板行 done」（自审新发现 S1）
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
 
@@ -90,6 +92,44 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("重复事件，已去重（key=comment-9001）", r.stdout)
         self.assertNotIn("提醒一次", r.stdout)
         self.assertNotIn("草稿｜", r.stdout)
+
+    def test_e_89_issue_closed_note_matches_reality(self):
+        # E. #89 单据关闭 -> 只置 ref=issue-89 的行 done；板视图 note 按实际
+        # 匹配情况措辞，不谎称「全部板行 done」（自审新发现 S1）。
+        before = digest_tree(os.path.join(FIX, "board-e"))
+        r = run("--event-name", "issues",
+                "--event-file", os.path.join(FIX, "issue-89.json"),
+                "--board-dir", os.path.join(FIX, "board-e"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # 只 done issue-89 行；同单 pr-101 行与他单 issue-90 行不动
+        self.assertIn("行 #301 置 done", r.stdout)
+        self.assertNotIn("行 #302 置 done", r.stdout)
+        self.assertNotIn("行 #303 置 done", r.stdout)
+        # 板视图：球转给下一活行 #302 的 bai3；note 如实写 1 行 done、仍有 2 行未 done
+        self.assertIn("【板视图｜2026-12-10 02:35 JST】球在 bai3 · 行 #302（doing）", r.stdout)
+        self.assertIn("单已关闭，本单 1 行 done，板上仍有 2 行未 done", r.stdout)
+        self.assertNotIn("全部板行 done", r.stdout)
+        self.assertIn("实际写入 0 项", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-e")))
+        # 全 done 情形：板上只剩被关单的这一行时才称「全部板行 done」
+        before2 = digest_tree(os.path.join(FIX, "board-e2"))
+        r2 = run("--event-name", "issues",
+                 "--event-file", os.path.join(FIX, "issue-89.json"),
+                 "--board-dir", os.path.join(FIX, "board-e2"))
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertIn("行 #311 置 done", r2.stdout)
+        self.assertIn("单已关闭，全部板行 done", r2.stdout)
+        self.assertIn("球在 bai2 · 行 #311 已 done", r2.stdout)
+        self.assertEqual(before2, digest_tree(os.path.join(FIX, "board-e2")))
+        # 零匹配情形：板上只有 pr-N 行，零行 done，note 如实写无匹配
+        before3 = digest_tree(os.path.join(FIX, "board-a"))
+        r3 = run("--event-name", "issues",
+                 "--event-file", os.path.join(FIX, "issue-89.json"),
+                 "--board-dir", os.path.join(FIX, "board-a"))
+        self.assertEqual(r3.returncode, 0, r3.stderr)
+        self.assertNotIn("置 done", r3.stdout)
+        self.assertIn("单已关闭，本单无匹配板行", r3.stdout)
+        self.assertEqual(before3, digest_tree(os.path.join(FIX, "board-a")))
 
     def test_live_and_cross_repo_refused(self):
         r = run("--live", "--event-name", "schedule",
