@@ -1,6 +1,6 @@
 # 轮次简报（BRIEF）
 
-brief_ver: 3
+brief_ver: 4
 
 > 简报是 spec 的摘录不是第二正本，冲突以 spec 为准（正本：muse-ops `spec/`）。
 > 本文件由 `team next` 每轮自动带出：静态要点＋当轮动态（行／额度／数据来源时刻）。
@@ -15,6 +15,7 @@ brief_ver: 3
 5. 交件走 PR：正文带代次／审查者机读行／做了什么／证据／未决点；开 PR 同动作落池审查行（owner=pool）。
 6. 报状态前先读回：无读回证据只说「未核实」；凭据只走安全录入，不进聊天／评论／提交。
 7. 开单只开 muse-ops：新单、裁定、审计都开在 ops；实施与 PR 落到目标仓（TRPG-muse／muse-pings／muse-ops 等），板行 ref 写 <仓短名>#<号> 标明去向。
+8. 引用防误链：GitHub 裸 #N 只链本仓同号单。跨仓引用写 by940528-sudo/<仓>#N 或全 URL（如 by940528-sudo/muse-pings#21），不写「muse-pings PR #21」；活板行写「板行 N」不带 #，不写「行 #N」；同仓引用才裸 #N。
 
 ## 按场景提示
 
