@@ -201,7 +201,9 @@ def parse_blocked(body):
 
 
 def parse_stamp(text):
-    """stamps/<代号>.txt：第 1 行 epoch；其后 used_pct / quota_rem / reset_at。"""
+    """stamps/<代号>.txt：第 1 行 epoch；其后 used_pct / quota_rem / reset_at
+    （自报）＋ team_ver / brief_ver（team v7 起脚本自写；旧戳无此二行 -> None，
+    状态单标出）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines:
         return None
@@ -209,13 +211,20 @@ def parse_stamp(text):
         epoch = int(lines[0])
     except ValueError:
         return None
-    out = {"epoch": epoch, "used_pct": None, "reset_at": None}
+    out = {"epoch": epoch, "used_pct": None, "reset_at": None,
+           "team_ver": None, "brief_ver": None}
     for l in lines[1:]:
         if l.startswith("used_pct:"):
             try:
                 out["used_pct"] = int(l.split(":", 1)[1].strip())
             except ValueError:
                 pass
+        elif l.startswith("team_ver:"):
+            v = l.split(":", 1)[1].strip()
+            out["team_ver"] = v or None
+        elif l.startswith("brief_ver:"):
+            v = l.split(":", 1)[1].strip()
+            out["brief_ver"] = v or None
         elif l.startswith("reset_at:"):
             v = l.split(":", 1)[1].strip()
             try:
@@ -764,8 +773,15 @@ def plan_team_status(rows, now, stamps):
         doing = sum(1 for r in mine if r["state"] == "doing")
         ready = sum(1 for r in mine if r["state"] == "ready")
         blocked = sum(1 for r in mine if r["blocked_by"])
+        if st and st.get("team_ver"):
+            ver = f"；脚本 {st['team_ver']}" + (
+                f"／简报 {st['brief_ver']}" if st.get("brief_ver") else "")
+        elif st:
+            ver = "；脚本版本未报（旧版 team）"
+        else:
+            ver = ""
         lines.append(f"{name}：{fresh}；活行 {len(mine)}（doing {doing}／ready {ready}）；"
-                     f"合法等待 {blocked}；{quota}")
+                     f"合法等待 {blocked}；{quota}{ver}")
     mq = sorted((r for r in live if r["owner"] == "main"),
                 key=lambda r: (_epoch(r["updated"]), r["id"]))
     lines.append(f"main 队列 {len(mq)} 行（按龄排序）：")
