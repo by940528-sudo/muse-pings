@@ -68,7 +68,7 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v8"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+TEAM_VER = "v9"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
 
 
 def now():
@@ -518,20 +518,29 @@ def holder_conflict(r, me):
 
 
 def claim_quota_gate(me, t):
-    """池行认领的额度门（评审 §3-5）：软档线 √t（用户 2026-12-10
-    裁定维持根号口径）。试行期超线只提醒＋放行，提醒带四数；
-    unknown 走中间路径提示补报。点名行不经本门。"""
+    """池行认领的额度门（评审 §3-5；2026-12-10 起硬拦）：软档线 √t
+    （用户 2026-12-10 13:47 裁定维持根号口径）。超线当场拒绝认领，
+    拒绝信息带四数（本人 used、软线值、周期进度 t、重置时刻）；
+    unknown 沿用第 5 步中间路径（放行一次＋提醒补报），不硬拦；
+    软档内放行。点名行不经本门。无 --force 后门：停接新活由本门
+    机械执行（用户 2026-12-10 15:56 亲示，#349 停接裁定撤销后实测）。
+    返回 (verdict, message)：verdict ∈ {"block", "pass"}，block 时
+    message 即拒绝理由，由 cmd_claim 在落盘前上抛。"""
     rep_ = BEGIN_INFO.get("report") or {}
     qn = teamlib.quota_numbers(rep_, t)
     if qn is None:
-        return ("额度门：unknown（本人戳未报 used_pct/reset_at）——中间路径"
+        return ("pass",
+                "额度门：unknown（本人戳未报 used_pct/reset_at）——中间路径"
                 "放行一次，请用 team next --used-pct/--reset-at 补报")
     u, tt, limit, rem = qn
     if u > limit:
-        return (f"额度门提醒：已超软档（u={u:.2f} > √t={limit:.2f}，t={tt:.2f}，"
-                f"quota_rem={rem}）——试行期提醒＋放行，本行已认领；停接针对"
-                f"下一个池行（team claim --force 可跳过本提醒）")
-    return f"额度门：软档内（u={u:.2f} ≤ √t={limit:.2f}，t={tt:.2f}，quota_rem={rem}）"
+        return ("block",
+                f"额度门拒绝：已超软档（used_pct={rep_.get('used_pct')}，"
+                f"u={u:.2f} > √t={limit:.2f}，t={tt:.2f}，"
+                f"reset_at={rep_.get('reset_at')}，quota_rem={rem}）"
+                f"——超线停接池行；在办、点名行不受此门")
+    return ("pass",
+            f"额度门：软档内（u={u:.2f} ≤ √t={limit:.2f}，t={tt:.2f}，quota_rem={rem}）")
 
 
 def begin(me, write_stamp=False):
@@ -702,6 +711,71 @@ def fmt_row(r, by_id=None):
     return s
 
 
+# ---------- 池行呈现分段（next 输出层；用户 2026-12-10 15:57 亲示） ----------
+
+REVIEW_TITLE_PREFIXES = ("[审]", "[一审]", "[二审]", "[复审]", "[合入]")
+
+
+def is_review_row(r):
+    """审查行判定：kind 列为主，旧行无 kind 时用标题前缀兜底
+    （与 teamlib／文员的 kind 口径一致）。"""
+    if (r.get("kind") or "") == "review":
+        return True
+    return (r.get("title") or "").startswith(REVIEW_TITLE_PREFIXES)
+
+
+def row_author(r):
+    """审查行作者的本地机械推断（只用于 next 呈现分段，不作审查结论
+    依据）：1) meta 的 author= 键；2) 标题里「分支 <代号>/」；3) 标题里
+    [<代号>] 标签（PR 标题的作者前缀惯例）。推不出返回 None——未知不
+    挡行，宁可多呈现不可错杀。"""
+    a = teamlib.parse_meta(r.get("meta") or "").get("author")
+    if a in teamlib.MEMBERS:
+        return a
+    title = r.get("title") or ""
+    m = re.search(r"分支\s*(bai[1-6]|main)/", title)
+    if m:
+        return m.group(1)
+    m = re.search(r"\[(bai[1-6]|main)\]", title)
+    if m:
+        return m.group(1)
+    return None
+
+
+def wait_minutes(r, t):
+    """已等分钟数：行 updated（进入当前状态的时刻）到 t 的差，脚本
+    机械算，负值（时钟偏差）夹到 0。"""
+    return max(0, (t - int(r.get("updated") or t)) // 60)
+
+
+def pool_split(pool_rows, me, qn, t):
+    """池行按查看者适格分段（纯函数）：返回 (可接列表, [(行, 原因)])。
+    可接段按已等时长降序（等最久第一），同等时长按行号升序（确定性，
+    测试可断言）；接不了段同序。只影响呈现，不改任何行数据。
+    接不了判据（复用 teamlib 口径）：
+    - me 在 teamlib.AUTO_ASSIGN_EXCLUDED（main 不接池行，只走点名行）；
+    - 审查行且作者＝me（防自审，作者推断见 row_author）；
+    - 查看者已超 √t 软线（qn 为 teamlib.quota_numbers 的四数；
+      qn 为 None＝额度 unknown，按第 5 步中间路径放行，不挡）。"""
+    over = qn is not None and qn[0] > qn[2]
+    ok, no = [], []
+    for r in pool_rows:
+        reason = None
+        if me in teamlib.AUTO_ASSIGN_EXCLUDED:
+            reason = "main 不接池行（只走点名行）"
+        elif is_review_row(r) and row_author(r) == me:
+            reason = "自己 PR 的审查行（防自审）"
+        elif over:
+            reason = "你已超软档（停接池行新活）"
+        if reason:
+            no.append((r, reason))
+        else:
+            ok.append(r)
+    ok.sort(key=lambda r: (-wait_minutes(r, t), r["id"]))
+    no.sort(key=lambda p: (-wait_minutes(p[0], t), p[0]["id"]))
+    return ok, no
+
+
 def cmd_next(me):
     t = begin(me, write_stamp=True)
 
@@ -845,7 +919,7 @@ def cmd_add(me, owner, title, ref, blocked_by):
     return 0
 
 
-def cmd_claim(me, tid, takeover=False, force=False):
+def cmd_claim(me, tid, takeover=False):
     t = begin(me)
 
     def fn(rows, stamps, shas):
@@ -870,7 +944,7 @@ def cmd_claim(me, tid, takeover=False, force=False):
                 r["lease_until"] = t + LEASE
                 r["updated"] = t
                 changed.add(tid)
-            return writes_of(rows, shas, changed), (r, was_pool)
+            return writes_of(rows, shas, changed), (r, was_pool, None)
         if r["state"] != "ready":
             raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")
         if r["blocked_by"]:
@@ -881,6 +955,13 @@ def cmd_claim(me, tid, takeover=False, force=False):
             raise ContentionError(
                 f"#{tid} 由你另一会话持有（holder={conflict}），确认其已死用 "
                 f"team claim --takeover {tid}")
+        gate_msg = None
+        if r["owner"] == "pool":
+            # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
+            # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
+            verdict, gate_msg = claim_quota_gate(me, t)
+            if verdict == "block":
+                raise BusinessError(gate_msg)
         r["owner"] = me
         r["state"] = "doing"
         r["lease_until"] = t + LEASE
@@ -888,14 +969,12 @@ def cmd_claim(me, tid, takeover=False, force=False):
         r["updated"] = t
         r["holder"] = my_holder(me)
         changed.add(tid)
-        return writes_of(rows, shas, changed), (r, was_pool)
+        return writes_of(rows, shas, changed), (r, was_pool, gate_msg)
 
-    (r, was_pool), _, _ = commit(fn, f"team claim #{tid} by {me}")
+    (r, was_pool, gate_msg), _, _ = commit(fn, f"team claim #{tid} by {me}")
     print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} title={r['title']}")
-    if was_pool:
-        gate = claim_quota_gate(me, t)
-        if gate and not (force and gate.startswith("额度门提醒")):
-            print(gate)
+    if gate_msg:
+        print(gate_msg)
     print_task_brief(me, r)
     return 0
 
@@ -1035,8 +1114,7 @@ def main():
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
             return cmd_claim(me, int(rest[0]),
-                             takeover="--takeover" in args,
-                             force="--force" in args)
+                             takeover="--takeover" in args)
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
             return cmd_done(me, int(rest[0]),
