@@ -60,20 +60,92 @@ class SlaTest(unittest.TestCase):
 
 
 class QuotaGateTest(unittest.TestCase):
-    def test_gate_warns_over_soft_line_with_four_numbers(self):
-        team.BEGIN_INFO["report"] = {
-            "used_pct": "95", "quota_rem": "100",
-            "reset_at": "2026-12-16 20:06 JST"}
-        gate = team.claim_quota_gate("bai2", T)
-        self.assertTrue(gate.startswith("额度门提醒"))
-        self.assertIn("quota_rem=100", gate)
+    """额度门硬拦（2026-12-10，#349 撤销后工具实测）：超线 block、
+    unknown 中间路径放行一次＋提醒、线下 pass。"""
 
-    def test_gate_unknown(self):
-        team.BEGIN_INFO["report"] = {
-            "used_pct": "unknown", "quota_rem": "unknown",
-            "reset_at": "unknown"}
-        gate = team.claim_quota_gate("bai2", T)
+    OVER = {"used_pct": "95", "quota_rem": "100",
+            "reset_at": "2026-12-16 20:06 JST"}
+    UNDER = {"used_pct": "10", "quota_rem": "4000",
+             "reset_at": "2026-12-16 20:06 JST"}
+    UNKNOWN = {"used_pct": "unknown", "quota_rem": "unknown",
+               "reset_at": "unknown"}
+
+    def test_gate_blocks_over_soft_line_with_four_numbers(self):
+        team.BEGIN_INFO["report"] = dict(self.OVER)
+        verdict, gate = team.claim_quota_gate("bai2", T)
+        self.assertEqual(verdict, "block")
+        self.assertTrue(gate.startswith("额度门拒绝"))
+        for needle in ("used_pct=95", "√t=", "t=", "reset_at=2026-12-16 20:06 JST",
+                       "quota_rem=100", "超线停接池行；在办、点名行不受此门"):
+            self.assertIn(needle, gate)
+
+    def test_gate_unknown_passes_once_with_reminder(self):
+        team.BEGIN_INFO["report"] = dict(self.UNKNOWN)
+        verdict, gate = team.claim_quota_gate("bai2", T)
+        self.assertEqual(verdict, "pass")
         self.assertIn("额度门：unknown", gate)
+        self.assertIn("放行一次", gate)
+        self.assertIn("补报", gate)
+
+    def test_gate_within_line_passes(self):
+        team.BEGIN_INFO["report"] = dict(self.UNDER)
+        verdict, gate = team.claim_quota_gate("bai2", T)
+        self.assertEqual(verdict, "pass")
+        self.assertIn("软档内", gate)
+
+
+class ClaimGateTest(unittest.TestCase):
+    """cmd_claim 集成：mock begin/commit/brief，只验门在落盘前的行为。"""
+
+    def run_claim(self, rows, report, me="bai2", tid=1):
+        import contextlib
+        import io
+        orig = (team.begin, team.commit, team.print_task_brief)
+        out = io.StringIO()
+
+        def fake_begin(m, write_stamp=False):
+            team.BEGIN_INFO["report"] = report
+            return T
+
+        def fake_commit(fn, message):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.begin, team.commit = fake_begin, fake_commit
+        team.print_task_brief = lambda *a, **k: None
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = team.cmd_claim(me, tid)
+        finally:
+            team.begin, team.commit, team.print_task_brief = orig
+        return rc, out.getvalue()
+
+    def test_pool_claim_blocked_over_line_row_untouched(self):
+        row = mkrow(id=1, owner="pool")
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.OVER))
+        self.assertIn("超线停接池行", str(cm.exception))
+        self.assertEqual(row["owner"], "pool")
+        self.assertEqual(row["state"], "ready")
+
+    def test_pool_claim_allowed_under_line(self):
+        row = mkrow(id=1, owner="pool")
+        rc, _out = self.run_claim([row], dict(QuotaGateTest.UNDER))
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]), ("bai2", "doing"))
+
+    def test_named_row_bypasses_gate_over_line(self):
+        row = mkrow(id=1, owner="bai2")  # 点名行：owner 已是认领人
+        rc, _out = self.run_claim([row], dict(QuotaGateTest.OVER))
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]), ("bai2", "doing"))
+
+    def test_pool_claim_unknown_passes_once_with_reminder(self):
+        row = mkrow(id=1, owner="pool")
+        rc, out = self.run_claim([row], dict(QuotaGateTest.UNKNOWN))
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]), ("bai2", "doing"))
+        self.assertIn("放行一次", out)
 
 
 if __name__ == "__main__":
