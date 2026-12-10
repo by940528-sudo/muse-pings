@@ -25,6 +25,7 @@
   K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（main 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过
   L. 定时扫描·静默检出（第 3 步-3）：戳龄 >S=165 分钟且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日副裁／改派；全行被 blocked_by 覆盖或无行 -> 跳过；>=2 人静默先查共因（戳停相近／重置窗口）-> 疑似共因只告警，共因阴性 -> L2；戳整体缺失 -> 只发监控面告警（两条硬约束）
   M. 团队状态单（第 3 步-4）：每次扫描产出一份——逐人戳龄／活行／合法等待／额度自报，main 队列按龄排序并标注 /ask 默认生效时刻
+  N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1）＋回确认评论；缺交接说明 -> 草稿请补；对象即本人／本线程无署名者行 -> 不交接
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
 
@@ -532,6 +533,35 @@ class ReplayTest(unittest.TestCase):
         # 老化与静默在本夹具下均无动作（ask 未到期、戳新鲜）
         self.assertNotIn("到期翻转", r.stdout)
         self.assertNotIn("静默检出", r.stdout)
+
+    def test_n_handoff_full(self):
+        # N1. 完整 /handoff -> 取 doing 优先的 #701 交接给 bai3（gen 1->2）
+        before = digest_tree(os.path.join(FIX, "board-n"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "handoff-241.json"),
+                "--board-dir", os.path.join(FIX, "board-n"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #701 交接：owner bai4→bai3（gen 1→2）：驱动在本机跑，日志在 hidden 目录，断点在第 3 段", r.stdout)
+        self.assertIn("草稿｜@bai4 已把行 #701 交接给 @bai3", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-n")))
+
+    def test_n_handoff_guards(self):
+        # N2. 缺说明 -> 草稿请补；对象即本人 -> 不交接；本线程无署名者行 -> 不交接
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "handoff-nonote-242.json"),
+                "--board-dir", os.path.join(FIX, "board-n"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("/handoff 未附交接说明，行不动（#701）", r.stdout)
+        r2 = run("--event-name", "issue_comment",
+                 "--event-file", os.path.join(FIX, "handoff-self-244.json"),
+                 "--board-dir", os.path.join(FIX, "board-n"))
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertIn("/handoff 对象即署名者本人（bai4），不交接（#701）", r2.stdout)
+        r3 = run("--event-name", "issue_comment",
+                 "--event-file", os.path.join(FIX, "handoff-norow-243.json"),
+                 "--board-dir", os.path.join(FIX, "board-n"))
+        self.assertEqual(r3.returncode, 0, r3.stderr)
+        self.assertIn("本线程无 bai5 未 done 的行，/handoff 无行可交（#702）", r3.stdout)
 
 class QuotaTest(unittest.TestCase):
     """D 组：额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充）。"""
