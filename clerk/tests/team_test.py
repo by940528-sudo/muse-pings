@@ -76,8 +76,6 @@ class QuotaGateTest(unittest.TestCase):
         self.assertIn("额度门：unknown", gate)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
 
 
 class WritePathTest(unittest.TestCase):
@@ -152,3 +150,95 @@ class WritePathTest(unittest.TestCase):
             team.ensure_clone = orig_ensure
         self.assertEqual([r["id"] for r in rows], [1])
         self.assertEqual(stamps.get("bai2"), 100)
+
+
+class StampFreshnessTest(unittest.TestCase):
+    """v9 戳三数机械取数：数字只来自新鲜源或 unknown，绝不沿用旧戳。"""
+
+    T = 1796883600  # 任意当下时刻（与采集器条目 ts 对齐用）
+
+    def _usage_file(self, tmp, lines):
+        p = os.path.join(tmp, "usage.jsonl")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        return p
+
+    def test_fresh_usage_file_values_used(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._usage_file(tmp, [
+                '{"ts": %d, "pct": 50, "reset": 1797159960}' % (self.T - 3600),
+                '{"ts": %d, "pct": 91, "reset": 1797159960}' % (self.T - 120),
+            ])
+            pct, reset_at = team.usage_file_report(self.T, p)
+        self.assertEqual(pct, "91")
+        self.assertEqual(reset_at, "2026-12-13 20:06 JST")
+
+    def test_stale_usage_file_unknown(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._usage_file(tmp, [
+                '{"ts": %d, "pct": 82, "reset": 1797159960}' % (self.T - 601),
+            ])
+            pct, reset_at = team.usage_file_report(self.T, p)
+        self.assertIsNone(pct)
+        self.assertIsNone(reset_at)
+
+    def test_missing_usage_file_unknown(self):
+        pct, reset_at = team.usage_file_report(self.T, "/nonexistent/usage.jsonl")
+        self.assertIsNone(pct)
+        self.assertIsNone(reset_at)
+
+    def test_broken_usage_file_unknown(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._usage_file(tmp, ["not json"])
+            pct, _ = team.usage_file_report(self.T, p)
+        self.assertIsNone(pct)
+
+    def test_rate_limit_success_and_failure(self):
+        orig = team.transport.call_root
+        try:
+            team.transport.call_root = lambda m, p: (
+                200, {"resources": {"core": {"remaining": 4321}}})
+            self.assertEqual(team.rate_limit_remaining(), "4321")
+            team.transport.call_root = lambda m, p: (0, "network error")
+            self.assertIsNone(team.rate_limit_remaining())
+
+            def boom(m, p):
+                raise RuntimeError("boom")
+            team.transport.call_root = boom
+            self.assertIsNone(team.rate_limit_remaining())
+        finally:
+            team.transport.call_root = orig
+
+    def test_fresh_stamp_report_all_sources(self):
+        import tempfile
+        orig = team.transport.call_root
+        try:
+            team.transport.call_root = lambda m, p: (
+                200, {"resources": {"core": {"remaining": 3700}}})
+            with tempfile.TemporaryDirectory() as tmp:
+                p = self._usage_file(tmp, [
+                    '{"ts": %d, "pct": 91, "reset": 1797159960}' % (self.T - 60),
+                ])
+                report, _src = team.fresh_stamp_report(self.T, p)
+            self.assertEqual(report, {"used_pct": "91", "quota_rem": "3700",
+                                      "reset_at": "2026-12-13 20:06 JST"})
+        finally:
+            team.transport.call_root = orig
+
+    def test_fresh_stamp_report_no_fresh_source_all_unknown(self):
+        orig = team.transport.call_root
+        try:
+            team.transport.call_root = lambda m, p: (503, {})
+            report, _src = team.fresh_stamp_report(self.T, "/nonexistent/u.jsonl")
+            self.assertEqual(report, {"used_pct": "unknown",
+                                      "quota_rem": "unknown",
+                                      "reset_at": "unknown"})
+        finally:
+            team.transport.call_root = orig
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
