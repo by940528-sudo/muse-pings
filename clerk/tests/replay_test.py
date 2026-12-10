@@ -23,6 +23,7 @@
      （到期动作记入计划文本）；缺到期动作 -> 草稿请补，不登记；对象已在等 -> 不重复；
      本线程无署名者未 done 的行 -> 不登记
   K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（main 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过
+  L. 定时扫描·静默检出（第 3 步-3）：戳龄 >S=165 分钟且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日副裁／改派；全行被 blocked_by 覆盖或无行 -> 跳过；>=2 人静默先查共因（戳停相近／重置窗口）-> 疑似共因只告警，共因阴性 -> L2；戳整体缺失 -> 只发监控面告警（两条硬约束）
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
 
@@ -465,6 +466,52 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("行 #509 等待的 #505 已 done，但扫描载荷无本线程 /blocked 评论，到期动作回读不到", r.stdout)
         self.assertNotIn("行 #506 等待到期", r.stdout)
         self.assertNotIn("行 #507 等待到期", r.stdout)
+
+    def _scan(self, stamps_dir, board_dir):
+        return run("--stamps-dir", os.path.join(FIX, stamps_dir),
+                   "--event-name", "schedule",
+                   "--event-file", os.path.join(FIX, "scan-601.json"),
+                   "--board-dir", os.path.join(FIX, board_dir))
+
+    def test_l_silence_l1_ask_and_skips(self):
+        # L1. bai2 静默 200 分钟且有未阻塞行 -> /ask；bai3 全行合法等待、
+        # bai4 无行 -> 均跳过；单人静默无 L2
+        r = self._scan("stamps-l1", "board-l1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 静默检出：bai2 戳龄 200 分钟（>S=165 分钟）", r.stdout)
+        self.assertNotIn("L1 静默检出：bai3", r.stdout)
+        self.assertNotIn("L1 静默检出：bai4", r.stdout)
+        self.assertNotIn("L2 ", r.stdout)
+
+    def test_l_silence_escalate_after_two_rounds(self):
+        # L2. bai6 已被 /ask 且 70 分钟（>两轮）无应答 -> 升级，不再重复 /ask
+        r = self._scan("stamps-l2", "board-l2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 升级：bai6 静默 300 分钟，文员 /ask 已两轮", r.stdout)
+        self.assertIn("升级行给值日副裁", r.stdout)
+        self.assertNotIn("L1 静默检出：bai6", r.stdout)
+
+    def test_l_silence_common_cause_suspect(self):
+        # L3. 两人静默且戳停时刻相近（300 秒）-> 疑似共因，只告警不升级 L2
+        r = self._scan("stamps-l3", "board-l3")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L2 疑似共因：2 人同窗口静默", r.stdout)
+        self.assertIn("戳停时刻相近（疑似平台停摆）", r.stdout)
+        self.assertNotIn("L2 静默：", r.stdout)
+
+    def test_l_silence_l2_alert(self):
+        # L4. 两人静默、戳停时刻远、非重置窗口 -> L2 告警＋降级模式提示
+        r = self._scan("stamps-l4", "board-l4")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L2 静默：bai2、bai5 共 2 人同窗口静默且共因代理检查阴性", r.stdout)
+        self.assertNotIn("疑似共因", r.stdout)
+
+    def test_l_silence_monitor_alert_only(self):
+        # L5. 硬约束 1：戳整体缺失 -> 只发监控面告警，不点名成员
+        r = self._scan("stamps-none", "board-l1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("监控面告警：戳源数据整体缺失", r.stdout)
+        self.assertNotIn("L1 静默检出", r.stdout)
 
 class QuotaTest(unittest.TestCase):
     """D 组：额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充）。"""
