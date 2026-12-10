@@ -19,6 +19,14 @@ def stamp(epoch, used=None, reset=None):
     return d
 
 
+class T1Test(unittest.TestCase):
+    def test_t1_one_hour(self):
+        # 白 2026-12-10 亲示：戳龄 1 小时过期（配合 45m/15m 自适应周期）
+        self.assertEqual(teamlib.T1_SEC, 60 * 60)
+        self.assertTrue(teamlib.stamp_fresh({"bai5": stamp(NOW - 3599)}, "bai5", NOW))
+        self.assertFalse(teamlib.stamp_fresh({"bai5": stamp(NOW - 3601)}, "bai5", NOW))
+
+
 class RefTest(unittest.TestCase):
     def test_make_ref(self):
         self.assertEqual(teamlib.make_ref("muse-ops", 27), "ops#27")

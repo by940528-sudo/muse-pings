@@ -68,7 +68,7 @@ import teamlib
 
 REPO = "by940528-sudo/muse-pings"
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
-T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 45 分钟
+T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
@@ -902,7 +902,7 @@ def cmd_next(me):
         _zone = "软档内" if _u <= _lim else "已超软档：停接池行新活（在办／点名／已接审查照常）"
         print(f"  额度四数：u={_u:.2f} t={_tt:.2f} √t={_lim:.2f} quota_rem={_rem}（{_zone}）")
     else:
-        print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本取自采集器，持续 unknown 先查采集器；连续 90 分钟仍 unknown 应停接新活）")
+        print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本取自采集器，持续 unknown 先查采集器；连续 2 小时（2×T1）仍 unknown 应停接新活）")
     prev_epoch = BEGIN_INFO.get("prev_epoch")
     if prev_epoch:
         old_rows = board_at(prev_epoch)

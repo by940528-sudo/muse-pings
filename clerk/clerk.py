@@ -819,7 +819,7 @@ def _silence_esc_row(live, name):
 def plan_silence(rows, now, stamps):
     """静默检出（收敛稿 §5 第 3 步＋外部评审 P1-1..P1-4）。
 
-    存活判定按轮次周期：T1=45 分钟（15 分钟×3 轮，teamlib.T1_SEC），
+    存活判定按轮次周期：T1=1 小时（teamlib.T1_SEC；白 2026-12-10 亲示，配合超软档 45 分钟／未超 15 分钟自适应周期），
     对所有戳持有者一视同仁（P1-2：不再「先有活行才算静默」）；板行只
     决定严重度：有未阻塞活行 -> /ask 升级链；全在合法等待或无行 ->
     只留观察注记（writes=0）。S=165 分钟只用于单子无进展（P1-1）。
@@ -850,7 +850,7 @@ def plan_silence(rows, now, stamps):
                 and not _is_silence_row(r)]
         if not work:
             actions.append(noop(
-                f"静默观察：{name} 戳龄 {age // 60} 分钟（>T1=45 分钟），名下行"
+                f"静默观察：{name} 戳龄 {age // 60} 分钟（>T1=1 小时），名下行"
                 f"全在合法等待或无未完行，暂不 /ask（存活按戳龄判，行只定严重度）"))
             continue
         severe.append(name)
@@ -889,7 +889,7 @@ def plan_silence(rows, now, stamps):
             continue
         actions.append({
             "kind": "silence-ask",
-            "text": (f"L1 静默检出：{name} 戳龄 {age // 60} 分钟（>T1=45 分钟）"
+            "text": (f"L1 静默检出：{name} 戳龄 {age // 60} 分钟（>T1=1 小时）"
                      f"且有未阻塞行在办 -> 文员 /ask 本人确认，两轮无应答升级"),
             "writes": 1,
             "draft": (f"@{name} 文员静默检出：你的戳已 {age // 60} 分钟未更新，"
@@ -1012,7 +1012,7 @@ def plan_quota(rows, now, stamps, comments=()):
     硬档（试行）：剩余跑道 (100-u)% < R = doing×3%＋9% -> 「硬档将触发」
     提醒；试行期只提醒、不拦 claim，一周后凭数据决定是否上强制。
     unknown 中间路径：used_pct／reset_at 缺失 -> 放行一次并提醒补报
-    （不许默认为没事）；连续 90 分钟（2×T1）仍 unknown 应停接新活，
+    （不许默认为没事）；连续 2 小时（2×T1）仍 unknown 应停接新活，
     试行期同口径只提醒。跨轮抑制：每条提醒草稿带状态指纹
     （额度状态 <代号> <hash>），同指纹 6 小时内不重复发（P1-5）。"""
     actions = []
@@ -1032,12 +1032,12 @@ def plan_quota(rows, now, stamps, comments=()):
                 "kind": "quota-unknown",
                 "text": (f"额度 unknown 提醒：{name} 的戳未报 used_pct／reset_at"
                          f"（中间路径：放行一次，不许默认为没事）-> 请补报；"
-                         f"连续 90 分钟（2×T1）仍 unknown 应停接新活"
+                         f"连续 2 小时（2×T1）仍 unknown 应停接新活"
                          f"（试行期只提醒不拦）"),
                 "writes": 1,
                 "draft": (f"@{name} 文员额度提醒：你的戳未报额度（used_pct／"
                           f"reset_at 缺失），请用 team next --used-pct/--reset-at "
-                          f"补报；连续 90 分钟仍 unknown 将按中间路径停接新活。"
+                          f"补报；连续 2 小时仍 unknown 将按中间路径停接新活。"
                           f"\n（额度状态 {name} unknown：状态不变 6 小时内不重复提醒）")})
             continue
         allowed, u, tt, limit = quota_allows_new_work(
