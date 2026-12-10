@@ -158,13 +158,10 @@ def next_row_id(rows, archived_ids=()):
     return max(ids, default=0) + 1
 
 
-# ---------- done 行归档（用户 2026-12-10 21:01 定案：完成 1 天后归档） ----------
-# 活板增长太快：done 超 24h 的行由文员定时轮移 board-archive/。
-# 归档不是删除：文件原样保留、git 历史可查；id 不复用（next_row_id
-# 计入归档）；blocked_by 指向归档行视为已解（blocked_resolved）。
+# ---------- done 行归档 ----------
 
 ARCHIVE_AFTER_SEC = 24 * 3600
-ARCHIVE_PER_RUN = 10  # 单轮上限，余量下轮续移，不挤爆文员写入熔断
+ARCHIVE_PER_RUN = 10  # 单轮归档上限
 
 
 def archive_candidates(rows, now):
@@ -420,12 +417,8 @@ def checked_owner(name, fallback="main"):
     return fallback, True
 
 
-# ---------- 值日三人（1 值日 + 2 副值日；白 2026-12-10 17:06 定案） ----------
-# 轮值序以 muse-ops spec「值日」节公式为准：成员集＝戳 ∪ 板 owner
-# （剔 bai0/pool），字典序，序号＝(JST 日期 − 2026-12-08) 天数 mod N。
-# 没量者（used_pct 满格或超软档 u>√t）自动剔除并顺延；unknown 不剔
-# 但标注——取不到数不等于没量，剔了会把取数故障放大成名单故障，
-# 标注让指派人自行判断（与额度 unknown 中间路径同口径）。
+# ---------- 值日三人 ----------
+# unknown 不剔除只标注：取不到数不等于没量。
 
 DUTY_EPOCH_DATE = datetime(2026, 12, 8, tzinfo=JST).date()
 DUTY_EXCLUDED = frozenset({"bai0", "main", "pool"})
@@ -481,7 +474,7 @@ def duty_trio(rows, stamp_meta, now):
 
 
 def duty_lines(rows, stamp_meta, now):
-    """team next 头部两行：名单行＋路由行。不依赖记忆，工具机械给出。"""
+    """team next 头部两行：名单行＋路由行。"""
     d = duty_trio(rows, stamp_meta, now)
     if not d["roster"]:
         head = "值日三人：无可用（全员没量或成员集为空），请裁/改派行挂 pool 等重置"

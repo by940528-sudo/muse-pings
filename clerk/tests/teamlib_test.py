@@ -142,7 +142,6 @@ class AssignTest(unittest.TestCase):
 
 
 class DutyTrioTest(unittest.TestCase):
-    # 2026-12-10 JST：序号 (12-10 − 12-08)=2 mod 6 -> 轮值序 bai3 起
     NOW = 1796889600  # 2026-12-10 17:00 JST
     RESET = "2026-12-14 20:44 JST"
 
@@ -165,7 +164,7 @@ class DutyTrioTest(unittest.TestCase):
         self.assertEqual([n for n, _ in d["skipped"]], ["bai3", "bai4"])
 
     def test_over_soft_line_skipped(self):
-        # reset 在 4 天后 -> t≈3/7, √t≈0.65；used 80 超软档
+        # t≈3/7，√t≈0.65，used 80 超软档
         m = self.meta(bai1=10, bai2=10, bai3=80, bai4=10, bai5=10, bai6=10)
         d = teamlib.duty_trio([], m, self.NOW)
         self.assertEqual(d["roster"][0][1], "bai4")

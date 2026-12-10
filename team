@@ -148,8 +148,7 @@ def parse_stamp(text):
 
 
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
-ARCHIVED_IDS = set()  # board-archive/ 已归档行 id（read_state 填；id 不复用、
-# blocked_by 指向归档行视为已解，见 teamlib.blocked_resolved）
+ARCHIVED_IDS = set()  # board-archive/ 行 id（read_state 填）：不复用，blocked_by 指向视为已解
 
 
 def read_state():

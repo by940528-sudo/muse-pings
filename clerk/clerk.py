@@ -1121,8 +1121,7 @@ def plan_quota(rows, now, stamps, comments=()):
 
 
 def plan_archive(rows, now):
-    """done 超 24h 行归档（用户 2026-12-10 21:01 定案）：移 board-archive/，
-    单轮上限 ARCHIVE_PER_RUN，余量下轮续移。"""
+    """done 超 24h 行归档：移 board-archive/，单轮上限 ARCHIVE_PER_RUN。"""
     cands = teamlib.archive_candidates(rows, now)
     return [{"kind": "archive-row",
              "text": f"归档行 #{r['id']}（done 超 24h，移 board-archive/）",

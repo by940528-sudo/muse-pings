@@ -96,13 +96,12 @@ class BoardWriter:
                 if row is None or row["state"] != "done":
                     failed.append(a["archive"])
                     continue
-                # 先写归档副本、再删活板原件：任一步失败原件都还在，
-                # 下轮重试幂等（归档文件同名覆盖同内容）。
+                # 先写归档副本再删原件，任一步失败下轮重试幂等。
                 msg = f"{COMMIT_PREFIX} archive #{row['id']}"
                 st, _ = self.transport.put_contents(
                     self.repo, f"{self.archive_dir_name}/{row['id']}.tsv",
                     teamlib.dump_row(row), msg, None)
-                ok = st in (200, 201, 422)  # 422=归档副本已在（上轮半程）
+                ok = st in (200, 201, 422)  # 422：归档副本已存在
                 if ok:
                     dele = getattr(self.transport, "delete_contents", None)
                     if dele is None:

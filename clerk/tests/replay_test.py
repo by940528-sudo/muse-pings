@@ -880,7 +880,7 @@ class IoLiveTest(unittest.TestCase):
     def test_r_archive_moves_done_row_and_id_not_reused(self):
         w, ft = self._writer()
         done = {"id": 9, "owner": "bai1", "state": "done", "blocked_by": [],
-                "lease_until": 0, "gen": 1, "ref": "ops#53", "title": "旧行",
+                "lease_until": 0, "gen": 1, "ref": "ops#53", "title": "归档行",
                 "updated": NOW_I - 25 * 3600, "kind": "work", "src": "",
                 "due": 0, "holder": "", "meta": ""}
         act = {"kind": "archive-row", "text": "归档", "writes": 1,
@@ -890,7 +890,6 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(res["rows"], [])
         self.assertEqual([p[0] for p in ft.puts],
                          ["board-archive/9.tsv", "DELETE board/9.tsv"])
-        # 归档后新建行 id 不复用 9
         res2 = w.apply([self._ask_action()], res["rows"], {}, NOW_I)
         self.assertEqual(res2["written"], [10])
 
