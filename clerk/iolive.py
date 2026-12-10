@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""iolive — 文员 live 写路径（ops #27 外部评审 P0-6）。
+
+为什么存在：旧版 clerk 没有任何写板代码，emit() 的「每小时 20 项熔断」
+只统计单次运行（Actions 每次都是新进程，等于没有护栏）；去重靠
+--dedup-file 且 seen 在校验前就 add，失败事件会被去重吞掉。
+
+本模块是转正时才接线的执行器（当前干跑硬约束不变，clerk.py 的 --live
+仍被拒绝，本模块不被 main 调用）：
+
+- 写板复用 team_transport 的 CAS（PUT 携带快照 blob sha，冲突不覆盖）；
+- 幂等靠板上判据：新建行带 src（来源评论 id／请求人），同 kind＋src 的
+  未完行已存在就不再建——不靠 dedup 文件；
+- 熔断改为统计最近 60 分钟提交信息以 [clerk] 开头的提交数（仓内事实，
+  跨进程成立），与本轮计划数合计不超 MAX_WRITES_PER_HOUR；
+- seen 在写成功后才记：apply() 只把真正落盘的动作回报给调用方，
+  调用方据此记 seen；失败/被熔断丢弃的事件不进 seen，下轮可重试。
+
+行文件读写：读走调用方给的快照（rows＋shas，与 team read_state 同形），
+写走 transport.put_contents(REPO, board/<id>.tsv, dump_row, msg, sha)。
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import teamlib  # noqa: E402
+
+REPO = "by940528-sudo/muse-pings"
+MAX_WRITES_PER_HOUR = 20  # 与 clerk.emit 的计划上限同值，转正时以本处为准
+COMMIT_PREFIX = "[clerk]"
+
+
+def count_recent_clerk_commits(commits, now, window=3600):
+    """commits 为 (epoch, subject) 可迭代对象；数 window 秒内
+    subject 以 [clerk] 开头的提交（熔断的真实判据，纯函数可测）。"""
+    return sum(1 for ts, subj in commits
+               if now - window <= ts <= now
+               and str(subj).startswith(COMMIT_PREFIX))
+
+
+def recent_clerk_commits(clone_dir, now):
+    """从本地 clone 的 git log 取最近提交的 (epoch, subject) 列表。
+    取不到返回空列表（熔断退化为只看本轮计划数，不臆造）。"""
+    import subprocess
+    try:
+        out = subprocess.run(
+            ["git", "-C", clone_dir, "log", "-200", "--format=%ct%x09%s"],
+            capture_output=True, text=True, timeout=30)
+        res = []
+        for line in out.stdout.splitlines():
+            ts, _, subj = line.partition("\t")
+            if ts.isdigit():
+                res.append((int(ts), subj))
+        return res
+    except Exception:
+        return []
+
+
+class BoardWriter:
+    """CAS 写板执行器。transport 须有 put_contents(repo, path, content,
+    message, sha) -> (status, data)（team_transport 同形）。"""
+
+    def __init__(self, transport, repo=REPO):
+        self.transport = transport
+        self.repo = repo
+
+    def _put_row(self, row, expect_sha, message):
+        status, _data = self.transport.put_contents(
+            self.repo, f"board/{row['id']}.tsv",
+            teamlib.dump_row(row), message, expect_sha)
+        return status in (200, 201)
+
+    def apply(self, actions, rows, shas, now, recent_writes=0):
+        """执行 plan 动作里带结构化载荷的部分（row=新建行，update=改行）。
+
+        rows/shas 为快照（不就地改调用方的 list：内部复制）。
+        返回 {"written": [行 id], "skipped_dup": [src], "dropped": n,
+              "failed": [行 id], "rows": 执行后行表}。
+        熔断：recent_writes（最近 60 分钟 [clerk] 提交数）＋本轮已写
+        不超 MAX_WRITES_PER_HOUR，超额动作丢弃并计数（不算失败）。"""
+        rows = [dict(r) for r in rows]
+        by_id = {r["id"]: r for r in rows}
+        written, skipped_dup, failed = [], [], []
+        dropped = 0
+        used = recent_writes
+        for a in actions:
+            payload = a.get("row") or a.get("update")
+            if not payload or not a.get("writes"):
+                continue
+            if used + a["writes"] > MAX_WRITES_PER_HOUR:
+                dropped += 1
+                continue
+            if a.get("row"):
+                new = dict(a["row"])
+                src = new.get("src")
+                if src:
+                    dup = next((r for r in rows
+                                if r["state"] != "done"
+                                and r.get("src") == src
+                                and r.get("kind") == new.get("kind")), None)
+                    if dup is not None:
+                        skipped_dup.append(src)
+                        continue
+                if not teamlib.valid_owner(new.get("owner", "")):
+                    failed.append(new.get("id"))
+                    continue  # 写入边界校验：owner 不在成员集合拒写
+                new["id"] = teamlib.next_row_id(rows)
+                new.setdefault("state", "ready")
+                new.setdefault("blocked_by", [])
+                new.setdefault("lease_until", 0)
+                new.setdefault("gen", 1)
+                new["updated"] = now
+                msg = f"{COMMIT_PREFIX} add #{new['id']} ({new.get('kind') or 'work'})"
+                if self._put_row(new, None, msg):
+                    rows.append(new)
+                    by_id[new["id"]] = new
+                    written.append(new["id"])
+                    used += a["writes"]
+                else:
+                    failed.append(new["id"])
+            else:  # update
+                upd = a["update"]
+                row = by_id.get(upd["id"])
+                if row is None:
+                    failed.append(upd["id"])
+                    continue
+                for k, v in (upd.get("set") or {}).items():
+                    row[k] = v
+                row["updated"] = now
+                sha = shas.get(f"board/{row['id']}.tsv")
+                msg = f"{COMMIT_PREFIX} update #{row['id']}"
+                if self._put_row(row, sha, msg):
+                    written.append(row["id"])
+                    used += a["writes"]
+                else:
+                    failed.append(row["id"])
+        return {"written": written, "skipped_dup": skipped_dup,
+                "dropped": dropped, "failed": failed, "rows": rows}

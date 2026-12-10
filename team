@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（试点版 v6，按 2026-12-09 外部评审设计实现）。
+"""team — 单表协作命令（v7，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
 
 唯一真相 = muse-pings 仓的分片表：
   board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
-  stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v6 起）：
+  stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v6 起；v7 起戳尾追加脚本三行，见下）：
     第 1 行 epoch 秒；其后三行是本人自报值（每轮 next 写戳时带上）：
       used_pct: <0-100 的整数 或 unknown>     （本周词元已用百分比）
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
@@ -12,6 +12,11 @@
     不代填、不伪造），从未报过才写 unknown。自报经 --used-pct /
     --quota-rem / --reset-at 或环境变量 TEAM_USED_PCT / TEAM_QUOTA_REM /
     TEAM_RESET_AT 传入。
+    v7 起戳尾追加三行脚本自写（自报三行不动、顺序不变，人不许手填）：
+      team_ver: <脚本版本，如 v7>
+      brief_ver: <本轮所读 BRIEF.md 的版号，无简报文件写 none>
+      round_gap: <与本人上一戳的间隔秒数，无上一戳写 none>
+    文员按 team_ver / round_gap 标版本旧与间隔异常（收敛稿 §2 第 13 条）。
     旧格式（只有 epoch 一行）仍可读，余量视为未报。
 读走 git 通道（clone/fetch，零 REST）；写走连接器 Contents API
 （git push 无凭据、实测不通）。
@@ -37,12 +42,16 @@ quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，�
 无戳者显式列「未迁移、无数据」，不静默缺席。
 身份：环境变量 TEAM_USER 或 --as <代号>（bai1..bai6 / main）。
 行列：id owner state blocked_by lease_until gen ref title updated
+kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
+解析／序列化／ref／戳／额度的正本在 teamlib.py，两边共用一份）。
 （updated 为实现必需的附加列：最后状态变更 epoch，T1 回收判据靠它。
 blocked_by 为逗号分隔的行号或自由文本，如 main＝外部人为门控，
 文本门控不会被回收规则自动解除，next 如实打印。）
 """
+import calendar
 import os
 import random
+import secrets
 import re
 import subprocess
 import sys
@@ -50,23 +59,36 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import team_transport as transport
+import teamlib
 
 REPO = "by940528-sudo/muse-pings"
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
-T1 = int(os.environ.get("TEAM_T1_SEC", str(45 * 60)))          # 回收阈值 45 分钟
+T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 45 分钟
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
-BOARD_HDR = "id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle\tupdated"
+BOARD_HDR = teamlib.BOARD_HDR
+
+TEAM_VER = "v8"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
 
 
 def now():
     return int(time.time())
 
 
+_LOG_LAST = [None]
+
+
 def log_rest(op):
+    """本地调用日志（COUNT_LOG）：每行带与上一条的分段毫秒——评审第四节
+    写板慢排查的仪表：先量出分段耗时，再谈优化，不许靠感觉猜。"""
+    ft = time.time()
+    seg = ""
+    if _LOG_LAST[0] is not None:
+        seg = f"\t+{int((ft - _LOG_LAST[0]) * 1000)}ms"
+    _LOG_LAST[0] = ft
     try:
         with open(COUNT_LOG, "a") as f:
-            f.write(f"{now()}\t{op}\n")
+            f.write(f"{now()}\t{op}{seg}\n")
     except Exception:
         pass
 
@@ -100,24 +122,15 @@ def ensure_clone():
 
 
 def parse_stamp(text):
-    """戳文件 → (epoch, {used_pct, quota_rem, reset_at})。首行 epoch；其余
-    key: value 行只认 used_pct / quota_rem / reset_at 三键，其余（如
-    note:）忽略。reset_at 值本身含冒号，靠首个冒号切分不受影响。旧格式只有
-    epoch 一行 → 余量 dict 为空（未报）。"""
-    ts, meta = 0, {}
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        if not ts and line.isdigit():
-            ts = int(line)
-            continue
-        if ":" in line:
-            k, v = line.split(":", 1)
-            k, v = k.strip(), v.strip()
-            if k in ("used_pct", "quota_rem", "reset_at") and v:
-                meta[k] = v
-    return ts, meta
+    """戳文件 → (epoch, raw dict)。解析正本在 teamlib（外部评审第五节：
+    team 与 clerk 共用一份）；本包装只为兼容旧调用形状。"""
+    st = teamlib.parse_stamp(text)
+    if st is None:
+        return 0, {}
+    return st["epoch"], st["raw"]
+
+
+LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 
 
 def read_state():
@@ -126,8 +139,12 @@ def read_state():
     CAS 写靠它；stamps 为 {代号: epoch}；stamp_meta 为
     {代号: {used_pct, quota_rem, reset_at}}（本人自报值，未报则缺键）。零 REST。"""
     ensure_clone()
+    del LAST_BAD_FILES[:]
+    _t0 = time.time()
     git("fetch", "-q", "origin")
+    _t1 = time.time()
     tree = git("ls-tree", "-r", "origin/main").stdout.splitlines()
+    _t2 = time.time()
     shas, paths = {}, []
     for line in tree:
         meta, path = line.split("\t", 1)
@@ -136,18 +153,40 @@ def read_state():
             shas[path] = parts[2]
             paths.append(path)
     rows, stamps, stamp_meta = [], {}, {}
+    # 读路（评审第四节便宜事 1）：fetch 后 reset --hard 到 origin/main，
+    # 直接读盘——旧路 per-file `git show` 在本机实测约 44ms/文件、340 个
+    # 板+戳文件约 15 秒/次，是写板慢的主导项（2026-12-10 实测，见
+    # ops #27 批次 4 帖）。reset 失败才回退 git show。
+    disk_ok = git("reset", "--hard", "-q", "origin/main",
+                  check=False).returncode == 0
+
+    def _read(path):
+        if disk_ok:
+            try:
+                with open(os.path.join(CLONE, path), encoding="utf-8") as f:
+                    return f.read()
+            except OSError:
+                pass
+        return git("show", f"origin/main:{path}", check=False).stdout
+
     for path in paths:
         if path.startswith("board/") and path.endswith(".tsv"):
-            text = git("show", f"origin/main:{path}", check=False).stdout
-            rows.extend(parse_board(text))
+            text = _read(path)
+            got, bad = teamlib.parse_board_checked(text)
+            rows.extend(got)
+            if bad:
+                LAST_BAD_FILES.append(path)  # 坏文件跳过并记录，不炸全板（评审 §3-1）
         elif path.startswith("stamps/") and path.endswith(".txt"):
-            text = git("show", f"origin/main:{path}", check=False).stdout
+            text = _read(path)
             ts, meta = parse_stamp(text)
             if ts:
                 who = path[len("stamps/"):-len(".txt")]
                 stamps[who] = ts
                 stamp_meta[who] = meta
     rows.sort(key=lambda r: r["id"])
+    log_rest(f"read_state files={len(paths)} fetch={int((_t1 - _t0) * 1000)}ms "
+             f"tree={int((_t2 - _t1) * 1000)}ms read={int((time.time() - _t2) * 1000)}ms "
+             f"mode={'disk' if disk_ok else 'show'} bad={len(LAST_BAD_FILES)}")
     return rows, stamps, shas, stamp_meta
 
 
@@ -205,46 +244,11 @@ def api_cas_write(path, content, message, expect_sha):
     return False, status, f"status={status} 响应：{_summarize(data)}"
 
 
-# ---------- 表的解析/序列化 ----------
+# ---------- 表的解析/序列化（正本在 teamlib，本节只留别名） ----------
 
-def parse_board(text):
-    rows = []
-    if not text:
-        return rows
-    for line in text.splitlines():
-        if not line.strip() or line.startswith("id\t") or line.startswith("#"):
-            continue
-        p = line.split("\t")
-        if len(p) < 9:
-            p += [""] * (9 - len(p))
-        blocked = []
-        for tok in p[3].split(","):
-            tok = tok.strip()
-            if not tok:
-                continue
-            blocked.append(int(tok) if tok.isdigit() else tok)
-        rows.append({
-            "id": int(p[0]), "owner": p[1], "state": p[2],
-            "blocked_by": blocked,
-            "lease_until": int(p[4]) if p[4].strip().isdigit() else 0,
-            "gen": int(p[5]) if p[5].strip().isdigit() else 1,
-            "ref": p[6], "title": p[7],
-            "updated": int(p[8]) if p[8].strip().isdigit() else 0,
-        })
-    return rows
-
-
-def row_line(r):
-    return "\t".join([
-        str(r["id"]), r["owner"], r["state"],
-        ",".join(str(x) for x in r["blocked_by"]),
-        str(r["lease_until"]) if r["lease_until"] else "",
-        str(r["gen"]), r["ref"], r["title"], str(r["updated"]),
-    ])
-
-
-def dump_row(r):
-    return BOARD_HDR + "\n" + row_line(r) + "\n"
+parse_board = teamlib.parse_board
+row_line = teamlib.row_line
+dump_row = teamlib.dump_row
 
 
 def row_path(tid):
@@ -273,6 +277,19 @@ def commit(fn, message, retries=5):
         for row, expect in writes:
             ok, status, detail = api_cas_write(
                 row_path(row["id"]), dump_row(row), message, expect)
+            if not ok and expect is None and status in (422, 409):
+                # 新建行号被并发 add 抢先（评审第四节便宜事 3）：只把该行
+                # id 改为当前最大值+1 重试创建，不整笔重读全表——抢号是
+                # add 最高频的冲突形态，整笔重读要再付一遍读路成本。
+                for _bump in range(5):
+                    row["id"] = max((r["id"] for r in rows),
+                                    default=row["id"]) + 1
+                    ok, status, detail = api_cas_write(
+                        row_path(row["id"]), dump_row(row), message, None)
+                    if ok:
+                        print(f"note: 新行号冲突，已改用 #{row['id']} "
+                              f"重试创建成功（未整笔重读）", file=sys.stderr)
+                        break
             if not ok:
                 conflict = (row["id"], status, detail)
                 break
@@ -290,24 +307,268 @@ def commit(fn, message, retries=5):
 # 填入；None＝本轮未带，不许脚本自己编——见 begin 的沿用规则）。
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
+def brief_info():
+    """读 BRIEF.md（简报正本）-> (版号, 静态要点行, 场景提示行)。
+    先读 origin/main；尚无此文件（简报未合入前）时兜底读 clone 工作区
+    的 BRIEF.md。都读不到 -> (None, [], [])：简报缺失不许挡住命令本体。"""
+    text = ""
+    try:
+        text = git("show", "origin/main:BRIEF.md", check=False).stdout
+    except Exception:
+        text = ""
+    if not text:
+        try:
+            with open(os.path.join(CLONE, "BRIEF.md"), encoding="utf-8") as f:
+                text = f.read()
+        except Exception:
+            text = ""
+    if not text:
+        return None, [], []
+    ver, statics, scenes = None, [], []
+    section = ""
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("brief_ver:"):
+            ver = s.split(":", 1)[1].strip()
+        if s.startswith("## "):
+            section = s
+            continue
+        if "静态要点" in section and s:
+            statics.append(s)
+        elif "按场景提示" in section and s.startswith("- "):
+            scenes.append(s[2:])
+    return ver, statics, scenes
 
-def begin(me):
+
+def row_scene(r):
+    """行场景机械判读：标题带审查任务标记 -> review；其余 work。
+    只认任务标记（[审]/[复审]/待审/复核/审合 等），标题里 merely 提到
+    「审查行」三个字（如开 PR 时放审查行的实施行）不算审查任务。"""
+    title = r["title"] or ""
+    if any(k in title for k in ("[审]", "[一审]", "[二审]", "[复审]",
+                                "[审合]", "待审", "复核", "审合")):
+        return "review"
+    return "work"
+
+
+def row_note(r, by_id=None):
+    """行尾注意点（机械判据，零学习成本：注意点在使用点由工具灌入）：
+    无注意点返回空串；有则返回「｜注意：…」。"""
+    notes = []
+    if r["blocked_by"]:
+        notes.append(f"卡在 {blockers_text(r, by_id)}：先解阻塞或按登记的"
+                     f"到期动作推进，不要静默等")
+    if r["gen"] and r["gen"] >= 2:
+        notes.append(f"已第 {r['gen']} 代（转手／返工过）：先读单据最新评论再动手")
+    if r["state"] == "doing" and r["lease_until"]:
+        left = (r["lease_until"] - now()) // 60
+        if left < 60:
+            notes.append(f"租约剩 {max(0, left)} 分钟：继续干就再跑一次 next "
+                         f"续约，干不了就交接，不要让行烂在手里")
+    if row_scene(r) == "review":
+        notes.append("审查行：先留「接审」，只审当前头，新头一出旧审作废")
+    return "｜注意：" + "；".join(notes) if notes else ""
+
+
+def scene_hints_for(r, scenes):
+    """按行场景从 BRIEF 场景提示里挑行：审查行给审查＋关单两条。"""
+    out = []
+    for s in scenes or []:
+        label = s.split("：", 1)[0]
+        if row_scene(r) == "review" and ("审查" in label or "关单" in label):
+            out.append(s)
+    return out
+
+
+def quota_numbers(meta, t):
+    """本人额度四数（正本在 teamlib；本包装只为兼容旧调用点）。"""
+    return teamlib.quota_numbers(meta, t)
+
+
+def ref_target(ref):
+    """ref -> (repo, number)：统一 <仓短名>#<号>（teamlib.parse_ref，
+    旧式读入时规范化）；认不出返回 None。"""
+    pr = teamlib.parse_ref(ref)
+    if pr is None:
+        return None
+    return "by940528-sudo/" + teamlib.REPO_FULL[pr[0]], pr[1]
+
+
+def fetch_ref_status(ref):
+    """经 transport 只读 REST 读 ref 单据当前状态：成功返回
+    {state, first_line, head, merged}；读不到返回 None（调用方降级提示）。
+    ref 不分 issue/PR（同仓共用编号空间）：先读 issues 端点，是 PR 再
+    补读 pulls 端点取当前头与合入状态。"""
+    tgt = ref_target(ref)
+    if tgt is None:
+        return None
+    repo, num = tgt
+    try:
+        status, data = transport.call_api("GET", repo, f"issues/{num}")
+    except Exception:
+        return None
+    if status != 200 or not isinstance(data, dict):
+        return None
+    body = data.get("body") or ""
+    first = next((l.strip() for l in body.splitlines() if l.strip()), "")
+    out = {"state": data.get("state"), "first_line": first[:120],
+           "head": "", "merged": False}
+    if "pull_request" in data:
+        try:
+            ps, pdata = transport.call_api("GET", repo, f"pulls/{num}")
+        except Exception:
+            pdata = None
+        if ps == 200 and isinstance(pdata, dict):
+            out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
+            out["merged"] = bool(pdata.get("merged"))
+            out["state"] = pdata.get("state")
+    return out
+
+
+def print_task_brief(me, r):
+    """认领成功后的开工简报（第 4 步：在使用点灌入，拿到输出不查文档
+    就能正确开工）：干什么／单据现状（刚读回）／注意什么／办完怎么办。"""
+    print(f"-- 开工简报 #{r['id']} --")
+    print(f"  干什么：{r['title']}" + (f"（{r['ref']}）" if r["ref"] else ""))
+    st = fetch_ref_status(r["ref"]) if r["ref"] else None
+    if st:
+        extra = f"，当前头 {st['head']}（只认这个头）" if st["head"] else ""
+        print(f"  单据现状（刚读回）：state={st['state']}{extra}")
+        if st["first_line"]:
+            print(f"  单据正文首行：{st['first_line']}")
+    elif r["ref"]:
+        print(f"  单据现状：未读到（{r['ref']}）——开工前先亲读该单据最新"
+              f"正文与评论，不要凭标题动手")
+    hints = scene_hints_for(r, BEGIN_INFO.get("scenes"))
+    note = row_note(r)
+    if hints or note:
+        print("  注意什么：")
+        for h in hints:
+            print("  - " + h)
+        if note:
+            print("  - " + note[len("｜注意："):])
+    print(f"  办完：team done --as {me} {r['id']}；请别人做事必须同动作"
+          f"落行，评论不承载义务")
+
+
+def board_at(epoch):
+    """取 epoch 之前最近一次提交时的板快照（git 历史回读）-> rows；
+    取不到（无更早提交等）返回 None。只读 git 通道，与 read_state 同路。"""
+    try:
+        sha = git("rev-list", "-1", f"--before={epoch}",
+                  "origin/main").stdout.strip()
+        if not sha:
+            return None
+        rows = []
+        for line in git("ls-tree", "-r", sha).stdout.splitlines():
+            _meta, path = line.split("\t", 1)
+            if path.startswith("board/") and path.endswith(".tsv"):
+                text = git("show", f"{sha}:{path}", check=False).stdout
+                rows.extend(parse_board(text))
+        rows.sort(key=lambda r: r["id"])
+        return rows
+    except Exception:
+        return None
+
+
+def offline_diff(old_rows, new_rows, me):
+    """离线摘要（收敛稿 §2 第 14 条）：两份板快照间与我有关的变化。
+    纯函数。返回 {"new": [...], "in": [...], "out": [...], "done": [...]}：
+    新落我名下（旧快照无此行）／转给我的（owner 变为我）／被改派走的
+    （owner 自我变为他人且未办结）／期间办结的（曾是我的行变为 done）。"""
+    old = {r["id"]: r for r in old_rows}
+    out = {"new": [], "in": [], "out": [], "done": []}
+    for r in new_rows:
+        o = old.get(r["id"])
+        if (o is not None and o["owner"] == me and o["state"] != "done"
+                and r["state"] == "done"):
+            out["done"].append(r)
+            continue
+        if r["owner"] == me and r["state"] != "done":
+            if o is None:
+                out["new"].append(r)
+            elif o["owner"] != me:
+                out["in"].append(r)
+        elif o is not None and o["owner"] == me and r["owner"] != me:
+            out["out"].append(r)
+    return out
+
+
+
+BEGIN_INFO = {}
+
+
+# ---------- 会话锁（holder 列，评审 §3-4） ----------
+
+SESSION = os.environ.get("TEAM_SESSION") or secrets.token_hex(4)
+
+
+def my_holder(me):
+    return f"{me}/{SESSION}"
+
+
+def holder_conflict(r, me):
+    """行被我另一会话持有 -> 返回 holder 串；无冲突返回 None。
+    holder 为空（老行）或正是我本会话 -> 无冲突。同代号双开时靠它
+    拦下第二个会话的误认领，--takeover 是确认旧会话已死后的接管口。"""
+    h = (r.get("holder") or "").strip()
+    if not h or h == my_holder(me):
+        return None
+    return h
+
+
+def claim_quota_gate(me, t):
+    """池行认领的额度门（评审 §3-5）：软档线 √t（用户 2026-12-10
+    裁定维持根号口径）。试行期超线只提醒＋放行，提醒带四数；
+    unknown 走中间路径提示补报。点名行不经本门。"""
+    rep_ = BEGIN_INFO.get("report") or {}
+    qn = teamlib.quota_numbers(rep_, t)
+    if qn is None:
+        return ("额度门：unknown（本人戳未报 used_pct/reset_at）——中间路径"
+                "放行一次，请用 team next --used-pct/--reset-at 补报")
+    u, tt, limit, rem = qn
+    if u > limit:
+        return (f"额度门提醒：已超软档（u={u:.2f} > √t={limit:.2f}，t={tt:.2f}，"
+                f"quota_rem={rem}）——试行期提醒＋放行，本行已认领；停接针对"
+                f"下一个池行（team claim --force 可跳过本提醒）")
+    return f"额度门：软档内（u={u:.2f} ≤ √t={limit:.2f}，t={tt:.2f}，quota_rem={rem}）"
+
+
+def begin(me, write_stamp=False):
     """开场写本人存活戳（只写自己那一个文件，无条件覆盖安全）。
     戳含本人自报三行（used_pct / quota_rem / reset_at），永不省略：本轮带了值
     就写本轮的；没带就沿用本人上一戳的自报值（那仍是本人报过的数，
-    脚本不计算、不代填）；从未报过写 unknown。"""
+    脚本不计算、不代填）；从未报过写 unknown。
+    v7 起戳尾追加脚本自写三行（team_ver / brief_ver / round_gap，人不许
+    手填）：brief_ver 取本轮所读 BRIEF.md 版号，round_gap 为与本人上一戳
+    的间隔秒数；无上一戳／无简报文件写 none（收敛稿 §2 第 13 条）。
+    本轮开场信息（上一戳时刻／简报）存 BEGIN_INFO 供 next 的离线摘要用。"""
     t = now()
-    prev = {}
+    prev, prev_epoch = {}, None
     try:
-        _, _, _, meta = read_state()
+        rows_all, stamps_all, _, meta = read_state()
         prev = meta.get(me, {})
+        prev_epoch = stamps_all.get(me)
+        BEGIN_INFO["rows_at_begin"] = rows_all
     except Exception:
-        prev = {}
+        prev, prev_epoch = {}, None
     used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
     quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
     reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
-    content = f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
-    save_stamp(me, content, f"team stamp by {me}")
+    bver, statics, scenes = brief_info()
+    gap = str(t - prev_epoch) if prev_epoch else "none"
+    content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
+               f"team_ver: {TEAM_VER}\nbrief_ver: {bver or 'none'}\n"
+               f"round_gap: {gap}\n")
+    if write_stamp:
+        # 戳只在 next 写（评审 §3-2）：add/claim/done/reap 不再各写一遍戳，
+        # 每次命令少两次 REST（GET sha + PUT）。其余命令只在内存里把
+        # 本人视为新鲜（stamps[me]=t 在各 fn 内），不落盘。
+        save_stamp(me, content, f"team stamp by {me}")
+    BEGIN_INFO.update({"t": t, "prev_epoch": prev_epoch,
+                       "brief_ver": bver, "statics": statics, "scenes": scenes,
+                       "report": {"used_pct": used, "quota_rem": quota,
+                                  "reset_at": reset}})
     return t
 
 
@@ -325,10 +586,7 @@ def pick_new_owner(rows, stamps, exclude, t):
     if not cands:
         return None
 
-    def active(c):
-        return sum(1 for r in rows if r["owner"] == c and r["state"] in ("ready", "doing"))
-
-    cands.sort(key=lambda c: (active(c), t - stamps[c], c))
+    cands.sort(key=lambda c: (teamlib.load_count(rows, c), t - stamps[c], c))
     return cands[0]
 
 
@@ -366,6 +624,7 @@ def reap(rows, stamps, t):
                         r["owner"] = new
                         r["gen"] += 1
                         r["updated"] = t
+                        r["holder"] = ""
                         changed.add(r["id"])
         elif r["state"] == "doing" and r["lease_until"] and r["lease_until"] < t:
             if r["owner"] not in stamps:
@@ -380,7 +639,33 @@ def reap(rows, stamps, t):
                     r["lease_until"] = 0
                     r["gen"] += 1
                     r["updated"] = t
+                    r["holder"] = ""
                     changed.add(r["id"])
+    # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
+    # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
+    # 2×T1 仍无动作 -> 退回 pool（gen+1）。戳过期者走上面的改派规则。
+    for r in rows:
+        if r["state"] != "ready" or r["blocked_by"] or r["owner"] == "pool":
+            continue
+        if r["owner"] not in stamps or stamp_stale(stamps, r["owner"], t):
+            continue
+        meta_r = teamlib.parse_meta(r.get("meta", ""))
+        nudged = meta_r.get("sla_nudged", "")
+        if nudged.isdigit() and (t - int(nudged)) >= 2 * T1:
+            changes.append(f"#{r['id']} ready 超 SLA 且 nudge 后 2×T1 无动作 → 退回 pool（gen {r['gen']}→{r['gen']+1}）")
+            r["owner"] = "pool"
+            r["gen"] += 1
+            r["updated"] = t
+            r["holder"] = ""
+            meta_r.pop("sla_nudged", None)
+            r["meta"] = teamlib.fmt_meta(meta_r)
+            changed.add(r["id"])
+        elif not nudged and (t - r["updated"]) > 2 * T1:
+            meta_r["sla_nudged"] = str(t)
+            r["meta"] = teamlib.fmt_meta(meta_r)
+            r["updated"] = t
+            changed.add(r["id"])
+            changes.append(f"#{r['id']} ready 超 SLA（行龄 >2×T1，owner {r['owner']} 戳新鲜未接）→ 已 nudge，再 2×T1 无动作退 pool")
     if skipped:
         changes.append(f"跳过未迁移 owner 行 {skipped}（原主从未落戳，回收护栏不碰）")
     return changes, changed
@@ -418,20 +703,29 @@ def fmt_row(r, by_id=None):
 
 
 def cmd_next(me):
-    t = begin(me)
+    t = begin(me, write_stamp=True)
 
     def fn(rows, stamps, shas):
         stamps[me] = t
         changes, changed = reap(rows, stamps, t)
-        # 本人 doing 行租约顺手续期（人活着且在看表）
+        # 本人 doing 行租约顺手续期（人活着且在看表）；被我另一会话
+        # 持有（holder 不同）的行不续——那个会话自己会续（评审 §3-4）
         for r in rows:
             if r["owner"] == me and r["state"] == "doing":
+                if holder_conflict(r, me):
+                    continue
+                if not (r.get("holder") or ""):
+                    r["holder"] = my_holder(me)  # 老行顺手补 holder
+                    changed.add(r["id"])
                 if r["lease_until"] < t + 3600:
                     r["lease_until"] = t + LEASE
                     changed.add(r["id"])
         return writes_of(rows, shas, changed), changes
 
     changes, rows, stamps = commit(fn, f"team next by {me}")
+    if LAST_BAD_FILES:
+        print(f"⚠ 板文件解析失败已跳过 {len(LAST_BAD_FILES)} 个："
+              f"{', '.join(LAST_BAD_FILES)}（坏行暂不可见，请修文件）")
     by_id = {r["id"]: r for r in rows}
     mine_doing = [r for r in rows if r["owner"] == me and r["state"] == "doing"]
     mine_ready = [r for r in rows if r["owner"] == me and r["state"] == "ready" and not r["blocked_by"]]
@@ -439,35 +733,87 @@ def cmd_next(me):
     pool_ready = [r for r in rows if r["owner"] == "pool" and r["state"] == "ready" and not r["blocked_by"]]
     mine_review = [r for r in rows if r["owner"] == me and r["state"] == "review"]
     print(f"== team next · {me} · {time.strftime('%H:%M', time.localtime(t))} ==")
+    bver = BEGIN_INFO.get("brief_ver")
+    print(f"-- 简报（brief_ver: {bver or 'none'}；正本 BRIEF.md，摘录自 spec，冲突以 spec 为准）--")
+    for s in BEGIN_INFO.get("statics") or []:
+        print("  " + s)
+    if not BEGIN_INFO.get("statics"):
+        print("  （BRIEF.md 未读到：仓内无此文件或读取失败；规矩以 spec 正本为准）")
+    try:
+        _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
+        _snap = (f"origin/main {_h[0]}（提交于 "
+                 f"{time.strftime('%H:%M', time.localtime(int(_h[1])))})")
+    except Exception:
+        _snap = "origin/main（提交时刻未读到）"
+    print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
+    qn = quota_numbers(BEGIN_INFO.get("report") or {}, t)
+    if qn:
+        _u, _tt, _lim, _rem = qn
+        _zone = "软档内" if _u <= _lim else "已超软档：停接池行新活（在办／点名／已接审查照常）"
+        print(f"  额度四数：u={_u:.2f} t={_tt:.2f} √t={_lim:.2f} quota_rem={_rem}（{_zone}）")
+    else:
+        print("  额度四数：unknown（中间路径：放行一次，请补报；连续 90 分钟仍 unknown 应停接新活）")
+    prev_epoch = BEGIN_INFO.get("prev_epoch")
+    if prev_epoch:
+        old_rows = board_at(prev_epoch)
+        if old_rows is not None:
+            diff = offline_diff(old_rows,
+                                BEGIN_INFO.get("rows_at_begin") or rows, me)
+            if any(diff.values()):
+                print(f"-- 离线摘要（自上次落戳 {time.strftime('%H:%M', time.localtime(prev_epoch))} 以来）--")
+                for key, label in (("new", "新落我名下"), ("in", "转给我的"),
+                                   ("out", "被改派走的"), ("done", "期间办结的")):
+                    for r in diff[key][:10]:
+                        print(f"  [{label}] " + fmt_row(r, by_id))
+                    if len(diff[key]) > 10:
+                        print(f"  [{label}] ……另 {len(diff[key]) - 10} 行")
     if changes:
         print("-- 本轮回收 --")
         for c in changes:
             print("  " + c)
     print("-- 我在办的 --")
     for r in mine_doing:
-        print("  " + fmt_row(r, by_id))
+        print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not mine_doing:
         print("  （无）")
     print("-- 我名下 ready（按序） --")
     for r in mine_ready:
-        print("  " + fmt_row(r, by_id))
+        print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not mine_ready:
         print("  （无）")
     if mine_review:
         print("-- 等我审的 --")
         for r in mine_review:
-            print("  " + fmt_row(r, by_id))
+            print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     print("-- 我被卡住的 --")
     for r in mine_blocked:
-        print("  " + fmt_row(r, by_id))
+        print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not mine_blocked:
         print("  （无）")
     print("-- 池里可认领（新活入口） --")
     for r in pool_ready:
-        print("  " + fmt_row(r, by_id))
+        print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not pool_ready:
         print("  （无）")
+    others_doing = [r for r in rows if r["owner"] not in (me, "pool")
+                    and r["state"] == "doing"]
+    if others_doing:
+        print("-- 他人在办（占用呈现：动手前先看谁在干什么，防同活双开）--")
+        for r in others_doing[:15]:
+            print(f"  [{r['owner']}] " + fmt_row(r, by_id) + row_note(r, by_id))
+        if len(others_doing) > 15:
+            print(f"  ……另 {len(others_doing) - 15} 行")
     return 0
+
+
+def find_dup_rows(rows, owner, ref, title):
+    """落行去重判据（纯函数）：同 ref＋owner 的未完行里标题全同者为 exact
+    （当场拒绝），其余为 near（落行后提示）。返回 (exact 行或 None, [near ids])。"""
+    dup = [r for r in rows if r["state"] != "done" and r["ref"] == ref
+           and r["owner"] == owner]
+    exact = next((r for r in dup if r["title"] == title), None)
+    near = [r["id"] for r in dup if exact is None or r["id"] != exact["id"]]
+    return exact, near
 
 
 def cmd_add(me, owner, title, ref, blocked_by):
@@ -475,19 +821,31 @@ def cmd_add(me, owner, title, ref, blocked_by):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
+        exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref),
+                                    title)
+        if exact is not None:
+            raise BusinessError(
+                f"add refused: open row #{exact['id']} already has identical "
+                f"ref+owner+title (duplicate-row guard: differentiate the "
+                f"title, or close the old row first)")
         nid = (max((r["id"] for r in rows), default=0) + 1)
         row = {"id": nid, "owner": owner, "state": "ready",
                "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
-               "ref": ref, "title": title, "updated": t}
+               "ref": teamlib.normalize_ref(ref),
+               "title": teamlib.clean_field(title), "updated": t,
+               "kind": "", "src": "", "due": 0, "holder": "", "meta": ""}
         rows.append(row)
-        return [(row, None)], nid
+        return [(row, None)], (row, near)
 
-    nid, _, _ = commit(fn, f"team add by {me}")
-    print(f"added #{nid} owner={owner} title={title}")
+    (row, near), _, _ = commit(fn, f"team add by {me}")
+    print(f"added #{row['id']} owner={owner} title={title}")
+    for d in near:
+        print(f"notice: open row #{d} shares ref+owner with the new row "
+              f"(possible duplicate; close one if it is)")
     return 0
 
 
-def cmd_claim(me, tid):
+def cmd_claim(me, tid, takeover=False, force=False):
     t = begin(me)
 
     def fn(rows, stamps, shas):
@@ -498,29 +856,51 @@ def cmd_claim(me, tid):
         r = by_id.get(tid)
         if r is None:
             raise BusinessError(f"no such task #{tid}")
+        was_pool = r["owner"] == "pool"
+        conflict = holder_conflict(r, me)
         if r["owner"] == me and r["state"] == "doing":
-            # 已是我的 doing（含上一轮 CAS 部分成功后本轮重试的情形）：幂等成功
-            return writes_of(rows, shas, changed), r
+            # 已是我的 doing（含上一轮 CAS 部分成功后本轮重试的情形）：幂等成功；
+            # 但被我另一会话持有时拒绝（--takeover 才接管，评审 §3-4）
+            if conflict and not takeover:
+                raise ContentionError(
+                    f"#{tid} 由你另一会话在办（holder={conflict}），确认其已死用 "
+                    f"team claim --takeover {tid}")
+            if conflict:
+                r["holder"] = my_holder(me)
+                r["lease_until"] = t + LEASE
+                r["updated"] = t
+                changed.add(tid)
+            return writes_of(rows, shas, changed), (r, was_pool)
         if r["state"] != "ready":
             raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")
         if r["blocked_by"]:
             raise BusinessError(f"#{tid} blocked by {blockers_text(r, by_id)}")
         if r["owner"] not in (me, "pool"):
             raise ContentionError(f"#{tid} owned by {r['owner']}（在岗 owner；死 owner 由回收处理），未认领")
+        if conflict and not takeover:
+            raise ContentionError(
+                f"#{tid} 由你另一会话持有（holder={conflict}），确认其已死用 "
+                f"team claim --takeover {tid}")
         r["owner"] = me
         r["state"] = "doing"
         r["lease_until"] = t + LEASE
         r["gen"] += 1
         r["updated"] = t
+        r["holder"] = my_holder(me)
         changed.add(tid)
-        return writes_of(rows, shas, changed), r
+        return writes_of(rows, shas, changed), (r, was_pool)
 
-    r, _, _ = commit(fn, f"team claim #{tid} by {me}")
+    (r, was_pool), _, _ = commit(fn, f"team claim #{tid} by {me}")
     print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} title={r['title']}")
+    if was_pool:
+        gate = claim_quota_gate(me, t)
+        if gate and not (force and gate.startswith("额度门提醒")):
+            print(gate)
+    print_task_brief(me, r)
     return 0
 
 
-def cmd_done(me, tid):
+def cmd_done(me, tid, takeover=False):
     t = begin(me)
 
     def fn(rows, stamps, shas):
@@ -533,8 +913,14 @@ def cmd_done(me, tid):
             raise BusinessError(f"#{tid} owned by {r['owner']}, not {me}")
         if r["state"] == "done":
             return [], r
+        conflict = holder_conflict(r, me)
+        if conflict and not takeover:
+            raise BusinessError(
+                f"#{tid} 由你另一会话持有（holder={conflict}），确认其已死用 "
+                f"team done --takeover {tid}")
         r["state"] = "done"
         r["lease_until"] = 0
+        r["holder"] = ""
         r["updated"] = t
         return writes_of(rows, shas, {tid}), r
 
@@ -647,9 +1033,14 @@ def main():
                 print("add needs a title"); return 2
             return cmd_add(me, owner, title.replace("\t", " "), ref, blocked)
         if cmd == "claim":
-            return cmd_claim(me, int(args[1]))
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            return cmd_claim(me, int(rest[0]),
+                             takeover="--takeover" in args,
+                             force="--force" in args)
         if cmd == "done":
-            return cmd_done(me, int(args[1]))
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            return cmd_done(me, int(rest[0]),
+                            takeover="--takeover" in args)
         print(f"unknown command {cmd}")
         return 2
     except ContentionError as e:

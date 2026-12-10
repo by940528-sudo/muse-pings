@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""teamlib — team 与 clerk 的共享库（ops #27 外部评审第五节）。
+
+为什么存在：team 与 clerk.py 各有一套板行／戳／ref／额度逻辑，返回形状
+已经分歧（blocked_by 一边是整数一边是字符串、戳一边元组一边字典），
+补丁越打越散。本库是唯一正本：Row 解析与序列化、ref、戳、额度线、
+eligible／load、常量，两边都只 import，不许再各写一份。
+
+板行列（向后兼容，旧行缺列视为空）：
+  id owner state blocked_by lease_until gen ref title updated
+  kind src due holder meta
+- kind：work｜review｜ask｜veto｜silence｜check（状态机只认列，不认标题）
+- src：来源／请求人（代号或来源评论 id，幂等判据用）
+- due：到期时刻 epoch（ask、等待、否决窗统一用它）
+- holder：会话锁（代号/会话 id），空＝旧行未锁
+- meta：k=v;k=v（值百分号编码），如 default、tier、chain、head、stale
+标题只做展示；去重、到期、状态机全部用列。
+
+ref 统一为 <仓短名>#<号>（trpg#101、ops#27、pings#3）：GitHub 同仓内
+issue 与 PR 共用编号空间，号即唯一定位线程。存量旧式（pr-N、issue-N、
+<仓名>-pr-N 等）在读入时规范化；不带前缀的一律按 trpg（team 旧约）。
+匹配只比规范化后的全等，不再「两式任一」。
+"""
+import calendar
+import re
+import time
+from datetime import datetime, timezone, timedelta
+from urllib.parse import quote, unquote
+
+JST = timezone(timedelta(hours=9))
+
+MEMBERS = ("bai1", "bai2", "bai3", "bai4", "bai5", "bai6", "main")
+VALID_OWNERS = MEMBERS + ("pool",)
+ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
+
+T1_SEC = 45 * 60        # 成员存活／回收阈值：戳龄超此判静默（15 分钟一轮×3）
+SILENCE_SEC = 165 * 60  # S：单子无进展阈值（只用于单子与状态单标注，不判存活）
+SCAN_CYCLE_SEC = 30 * 60
+QUOTA_PERIOD_DAYS = 7
+AUTO_ASSIGN_EXCLUDED = frozenset({"main"})  # main 不自动接活，只走点名行
+
+BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
+             "\tupdated\tkind\tsrc\tdue\tholder\tmeta")
+ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check")
+
+
+# ---------- 板行 ----------
+
+def clean_field(s):
+    """写入边界清洗：列值不许含制表符与换行（会拆坏 TSV 列）。"""
+    return re.sub(r"[\t\r\n]+", " ", str(s or "")).strip()
+
+
+def parse_meta(s):
+    """meta 列 'k=v;k=v'（值百分号编码）-> dict。坏对跳过。"""
+    out = {}
+    for part in (s or "").split(";"):
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        k = k.strip()
+        if k:
+            out[k] = unquote(v.strip())
+    return out
+
+
+def fmt_meta(d):
+    """dict -> meta 列文本（键字典序，确定性；空 dict -> 空串）。"""
+    if not d:
+        return ""
+    return ";".join(f"{k}={quote(str(d[k]), safe='')}"
+                    for k in sorted(d) if d[k] not in (None, ""))
+
+
+def _int_or(s, default=0):
+    try:
+        return int(str(s).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def _parse_row_parts(p):
+    """一行 TSV 的字段列表 -> Row dict；字段数不对或 id 非法返回 None。"""
+    if len(p) < 9:
+        p = list(p) + [""] * (9 - len(p))
+    rid = _int_or(p[0], None)
+    if rid is None:
+        return None
+    blocked = []
+    for tok in p[3].split(","):
+        tok = tok.strip()
+        if tok:
+            blocked.append(int(tok) if tok.isdigit() else tok)
+    ext = list(p[9:14]) + [""] * (14 - len(p))
+    return {
+        "id": rid, "owner": p[1], "state": p[2], "blocked_by": blocked,
+        "lease_until": _int_or(p[4]), "gen": _int_or(p[5], 1),
+        "ref": normalize_ref(p[6]), "title": p[7],
+        "updated": _int_or(p[8]),
+        "kind": ext[0] if ext[0] in ROW_KINDS else (ext[0] or ""),
+        "src": ext[1], "due": _int_or(ext[2]), "holder": ext[3],
+        "meta": ext[4],
+    }
+
+
+def parse_board_checked(text):
+    """板文件文本 -> (rows, bad_lines)。表头与空行跳过；解析不了的非空行
+    进 bad_lines（调用方决定呈现方式），不许让一行坏数据炸掉全板。"""
+    rows, bad = [], []
+    for line in (text or "").splitlines():
+        if not line.strip() or line.startswith("id\t") or line.startswith("#"):
+            continue
+        r = _parse_row_parts(line.split("\t"))
+        if r is None:
+            bad.append(line)
+        else:
+            rows.append(r)
+    return rows, bad
+
+
+def parse_board(text):
+    return parse_board_checked(text)[0]
+
+
+def load_board_dir(board_dir):
+    """clerk 侧读板：目录内 *.tsv 全部解析，按 id 数值排序返回。"""
+    import os
+    rows = []
+    if board_dir and os.path.isdir(board_dir):
+        for name in sorted(os.listdir(board_dir)):
+            if not name.endswith(".tsv"):
+                continue
+            with open(os.path.join(board_dir, name), encoding="utf-8") as f:
+                rows.extend(parse_board(f.read()))
+    rows.sort(key=lambda r: r["id"])
+    return rows
+
+
+def row_line(r):
+    return "\t".join([
+        str(r["id"]), r["owner"], r["state"],
+        ",".join(str(x) for x in r["blocked_by"]),
+        str(r["lease_until"]) if r["lease_until"] else "",
+        str(r["gen"]), r["ref"], r["title"], str(r["updated"]),
+        r.get("kind", ""), r.get("src", ""),
+        str(r["due"]) if r.get("due") else "",
+        r.get("holder", ""), r.get("meta", ""),
+    ])
+
+
+def dump_row(r):
+    return BOARD_HDR + "\n" + row_line(r) + "\n"
+
+
+def next_row_id(rows):
+    return max([r["id"] for r in rows], default=0) + 1
+
+
+# ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------
+
+REPO_SHORT = {"TRPG-muse": "trpg", "muse-ops": "ops", "muse-pings": "pings"}
+REPO_FULL = {v: k for k, v in REPO_SHORT.items()}
+_LEGACY_PREFIX = {"muse-pings": "pings", "muse-ops": "ops",
+                  "TRPG-muse": "trpg", "ops": "ops", "trpg": "trpg",
+                  "pings": "pings"}
+_CANON_RE = re.compile(r"^(trpg|ops|pings)#(\d+)$")
+_LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
+
+
+def make_ref(repo, number):
+    """仓（全名或短名）+ 号 -> 规范 ref，如 make_ref('muse-ops', 27)='ops#27'。"""
+    short = REPO_SHORT.get(repo, _LEGACY_PREFIX.get(repo, repo))
+    return f"{short}#{int(number)}"
+
+
+def parse_ref(ref):
+    """ref -> (仓短名, 号)；认不出返回 None。旧式在读入时规范化：
+    pr-N / issue-N（无前缀）按 trpg；<仓名>-pr-N 按该仓。"""
+    s = (ref or "").strip()
+    m = _CANON_RE.match(s)
+    if m:
+        return m.group(1), int(m.group(2))
+    m = _LEGACY_RE.match(s)
+    if m:
+        short = _LEGACY_PREFIX.get(m.group(1) or "", "trpg")
+        return short, int(m.group(3))
+    return None
+
+
+def normalize_ref(ref):
+    """规范化 ref；认不出的原样返回（匹配时按全等比对）。"""
+    pr = parse_ref(ref)
+    if pr is None:
+        return ref or ""
+    return f"{pr[0]}#{pr[1]}"
+
+
+# ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
+
+_STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
+               "team_ver", "brief_ver", "round_gap")
+
+
+def _stamp_int(v):
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_stamp(text):
+    """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
+
+    返回 {epoch, used_pct, quota_rem, reset_at, team_ver, brief_ver,
+    round_gap, raw}：数值字段为 int 或 None（reset_at 为 epoch），
+    raw 为原文字符串 dict（team 回写沿用自报值时用）。"""
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    if not lines or not lines[0].isdigit():
+        return None
+    out = {"epoch": int(lines[0]), "used_pct": None, "quota_rem": None,
+           "reset_at": None, "team_ver": None, "brief_ver": None,
+           "round_gap": None, "raw": {}}
+    for line in lines[1:]:
+        if ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        k, v = k.strip(), v.strip()
+        if k not in _STAMP_KEYS or not v:
+            continue
+        out["raw"][k] = v
+        if k in ("used_pct", "quota_rem"):
+            out[k] = _stamp_int(v)
+        elif k == "reset_at":
+            try:
+                out[k] = int(datetime.strptime(
+                    v, "%Y-%m-%d %H:%M JST").replace(tzinfo=JST).timestamp())
+            except ValueError:
+                out[k] = None
+        else:
+            out[k] = v
+    return out
+
+
+def load_stamps_dir(stamps_dir):
+    import os
+    out = {}
+    if stamps_dir and os.path.isdir(stamps_dir):
+        for name in sorted(os.listdir(stamps_dir)):
+            if not name.endswith(".txt"):
+                continue
+            with open(os.path.join(stamps_dir, name), encoding="utf-8") as f:
+                st = parse_stamp(f.read())
+            if st is not None:
+                out[name[:-4]] = st
+    return out
+
+
+def stamp_fresh(stamps, who, now, within=T1_SEC):
+    st = (stamps or {}).get(who)
+    return st is not None and now - st["epoch"] <= within
+
+
+# ---------- 额度（唯一实现；公式口径用户 2026-12-10 13:47 裁定维持 √t） ----------
+
+def quota_allows_new_work(used_pct, reset_at, now):
+    """软档线函数：已用比例 u 超过已过时间比例 t 的平方根时，不主动接活。
+
+    u = used_pct / 100；t = (now - (reset_at - 7d)) / 7d，夹到 [0, 1]。
+    返回 (allowed, u, t, limit)。allowed 为 False 只停接池行新活；
+    已接、点名、在办的活不受此限（调用方只在 claim 池行新活前查）。
+    口径经用户 2026-12-10 13:47 JST 裁定维持，不加烧速外推停接线。"""
+    period = QUOTA_PERIOD_DAYS * 86400
+    t = (now - (reset_at - period)) / period
+    t = max(0.0, min(1.0, t))
+    u = used_pct / 100.0
+    limit = t ** 0.5
+    return (u <= limit, u, t, limit)
+
+
+def quota_numbers(meta, t):
+    """team 展示用额度四数：meta 为戳 raw dict（字符串值）。
+    缺值或非法返回 None（unknown 走中间路径口径，不许默认为没事）。"""
+    used, reset = (meta or {}).get("used_pct"), (meta or {}).get("reset_at")
+    if not used or not reset or used == "unknown" or reset == "unknown":
+        return None
+    try:
+        end = calendar.timegm(time.strptime(reset, "%Y-%m-%d %H:%M JST")) - 9 * 3600
+        u = int(used) / 100.0
+    except (ValueError, OverflowError):
+        return None
+    period = QUOTA_PERIOD_DAYS * 86400
+    tt = min(1.0, max(0.0, (t - (end - period)) / period))
+    return u, tt, tt ** 0.5, meta.get("quota_rem") or "unknown"
+
+
+def quota_report(stamp, doing, now):
+    """额度单规则分类（clerk plan_quota 用）：返回 dict 或 None（无戳）。
+    state: unknown（未报）｜ok｜soft（u>√t）｜hard（剩余跑道 < doing×3+9）。
+    soft 与 hard 可同时成立（两个布尔位分开报）。"""
+    if stamp is None:
+        return None
+    rep = {"used_pct": stamp.get("used_pct"), "reset_at": stamp.get("reset_at"),
+           "quota_rem": stamp.get("quota_rem"), "doing": doing,
+           "unknown": False, "soft": False, "hard": False,
+           "u": None, "t": None, "limit": None, "runway": None, "need": None}
+    if stamp.get("used_pct") is None or stamp.get("reset_at") is None:
+        rep["unknown"] = True
+        return rep
+    allowed, u, t, limit = quota_allows_new_work(
+        stamp["used_pct"], stamp["reset_at"], now)
+    rep.update({"u": u, "t": t, "limit": limit, "soft": not allowed,
+                "runway": 100 - stamp["used_pct"], "need": 3 * doing + 9})
+    rep["hard"] = rep["runway"] < rep["need"]
+    return rep
+
+
+def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
+    """自动指派适格（布尔版，D 组回放口径）：非作者、非上一环、戳新鲜、
+    额度未超、排除 main。"""
+    if owner in AUTO_ASSIGN_EXCLUDED:
+        return False
+    return (owner != author and owner != prev_owner
+            and stamp_fresh and quota_ok)
+
+
+def load_count(rows, who):
+    """负载口径（唯一）：ready＋doing 行数（审查行是 ready，也算负载）。"""
+    return sum(1 for r in rows
+               if r["owner"] == who and r["state"] in ("ready", "doing"))
+
+
+def eligible(name, author, prev_owner, stamps, now):
+    """自动指派适格（三态）：'ok' 可派；'once' 额度 unknown 走中间路径
+    「放行一次」（不许默认为没事，但也不冻人）；'no' 不可派。
+    排除：main、作者本人、上一环、戳缺失或过期（>T1）。"""
+    if name in AUTO_ASSIGN_EXCLUDED or name == author or name == prev_owner:
+        return "no"
+    st = (stamps or {}).get(name)
+    if st is None or now - st["epoch"] > T1_SEC:
+        return "no"
+    if st.get("used_pct") is None or st.get("reset_at") is None:
+        return "once"
+    allowed, _u, _t, _limit = quota_allows_new_work(
+        st["used_pct"], st["reset_at"], now)
+    return "ok" if allowed else "no"
+
+
+def pick_assignee(rows, stamps, author, prev_owner, now):
+    """自动指派选人：适格者中负载（ready＋doing）最少优先，其次戳最新，
+    再取代号字典序（确定性，回放可断言）。'ok' 优先于 'once'：
+    有正常适格者时不走 unknown 中间路径。返回 (name|None, status)。"""
+    cands = []
+    for name in (stamps or {}):
+        status = eligible(name, author, prev_owner, stamps, now)
+        if status == "no":
+            continue
+        st = stamps[name]
+        cands.append((0 if status == "ok" else 1,
+                      load_count(rows, name), -st["epoch"], name, status))
+    if not cands:
+        return None, "no"
+    cands.sort()
+    return cands[0][3], cands[0][4]
+
+
+# ---------- 身份与写入边界 ----------
+
+def valid_owner(name):
+    return name in VALID_OWNERS
+
+
+def checked_owner(name, fallback="main"):
+    """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不在
+    成员集合（含 pool）内 -> 落 fallback 并标身份缺失。返回 (owner, missing)。"""
+    if name in VALID_OWNERS:
+        return name, False
+    return fallback, True

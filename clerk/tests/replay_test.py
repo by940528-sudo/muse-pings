@@ -19,12 +19,22 @@
      打回 D）-> 不执行；变体标题行（一审指派二审、复审通过即终审）可落 verdict
   H. /ask（第 2 步）：完整格式 -> 建行（默认与期限记进行标题）＋回确认评论
      （行号、owner）；缺省默认无、期限 4h；同请求行已在 -> 不再建行
+  J. /blocked（第 3 步首件）：完整格式 -> 行 blocked_by＋对象＋回确认评论
+     （到期动作记入计划文本）；缺到期动作 -> 草稿请补，不登记；对象已在等 -> 不重复；
+     本线程无署名者未 done 的行 -> 不登记
+  K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（main 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过；已提醒（线程内有文员提醒评论）-> 跨轮抑制不再重复提醒
+  L. 定时扫描·静默检出（第 3 步-3）：戳龄 >S=165 分钟且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日副裁／改派；全行被 blocked_by 覆盖或无行 -> 跳过；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；>=2 人静默先查共因（戳停相近／重置窗口）-> 疑似共因只告警，共因阴性 -> L2；戳整体缺失 -> 只发监控面告警（两条硬约束）
+  M. 团队状态单（第 3 步-4）：每次扫描产出一份——逐人戳龄／活行／合法等待／额度自报，main 队列按龄排序并标注 /ask 默认生效时刻；戳的脚本版本由文员标出（第 4 步：team_ver／简报版号，旧戳标未报）
+  N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1）＋回确认评论；缺交接说明 -> 草稿请补；对象即本人／本线程无署名者行 -> 不交接
+  O. 额度单规则（第 5 步）：软档 u>√t -> 提醒停接池行新活（印四数，main 除外）；硬档试行：剩余跑道 <R=doing×3%＋9% -> 只提醒不拦；unknown -> 中间路径提醒补报
+  P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
 
 用法：python3 clerk/tests/replay_test.py [-v]
 """
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -34,6 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CLERK = os.path.join(HERE, "..", "clerk.py")
 FIX = os.path.join(HERE, "fixtures")
 NOW = "1796837700"  # 2026-12-10 02:35 JST
+NOW_I = 1796837700
 
 sys.path.insert(0, os.path.join(HERE, ".."))
 import clerk as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
@@ -74,7 +85,7 @@ class ReplayTest(unittest.TestCase):
         for rid in ("#201", "#202", "#203"):
             self.assertIn(f"行 {rid} 置 done", joined)
         # Closes #89：#89 无机械声明 -> 建核关闭条件行给首行 owner（bai2），不代关
-        self.assertIn("建「核关闭条件」行给 bai2：ref=issue-89", joined)
+        self.assertIn("建「核关闭条件」行给 bai2：ref=trpg#89", joined)
         self.assertNotIn("关单 #89", joined)
         # 板视图首行草稿（只由带 Closes 的 PR 触发一次）
         self.assertEqual(joined.count("单 #89 首行草稿"), 1)
@@ -93,7 +104,7 @@ class ReplayTest(unittest.TestCase):
                 "--board-dir", os.path.join(FIX, "board-b"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("提醒一次：评论有请求、板上无行已 45 分钟（#230，评论 9001）", r.stdout)
-        self.assertIn("草稿｜@bai4 这条评论像是在提请求", r.stdout)
+        self.assertIn("草稿｜@by940528-sudo 这条评论像是在提请求（出自 bai4）", r.stdout)
         self.assertIn("草稿｜请用一行命令重提：`/ask @对象 所求一句", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-b")))
@@ -163,7 +174,7 @@ class ReplayTest(unittest.TestCase):
                  "--event-file", os.path.join(FIX, "pr-opened-204.json"),
                  "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertIn("建待审行给 bai3：ref=muse-pings-pr-204，PR #204「新建待审行 PR」，代次 2，验收人 main", r2.stdout)
+        self.assertIn("建待审行给 bai3：ref=pings#204，PR #204「新建待审行 PR」，代次 2，验收人 main", r2.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
     def test_f_pr_opened_missing_machine_line(self):
@@ -173,7 +184,7 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "pr-opened-203.json"),
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("建「补机读行」行给 bai4：ref=muse-pings-pr-203，PR #203 缺机读行（缺审查者）", r.stdout)
+        self.assertIn("建「补机读行」行给 bai4：ref=pings#203，PR #203 缺机读行（缺审查者）", r.stdout)
         self.assertIn("草稿｜@bai4 PR #203 正文首行缺有效的机读行（缺审查者），文员无法建待审行。", r.stdout)
         self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：main`。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
@@ -202,8 +213,8 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "pr-edited-202.json"),
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #402 置 done（机读行已补，ref=muse-pings-pr-202）", r.stdout)
-        self.assertIn("建待审行给 bai3：ref=muse-pings-pr-202，PR #202「补机读行后的 PR」，代次 2，验收人 main", r.stdout)
+        self.assertIn("行 #402 置 done（机读行已补，ref=pings#202）", r.stdout)
+        self.assertIn("建待审行给 bai3：ref=pings#202，PR #202「补机读行后的 PR」，代次 2，验收人 main", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
@@ -335,7 +346,7 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "ask-221.json"),
                 "--board-dir", os.path.join(FIX, "board-h"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("建行 #422 给 bai3：ref=issue-221，标题「[问] 请确认 #221 的关闭条件 ｜ 默认：若无异议则按机械关闭 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
+        self.assertIn("建行 #422 给 bai3：ref=pings#221，标题「[问] 请确认 #221 的关闭条件 ｜ 默认：若无异议则按机械关闭 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
         self.assertIn("草稿｜@bai4 已建行 #422 给 @bai3：请确认 #221 的关闭条件。", r.stdout)
         self.assertIn("草稿｜默认：若无异议则按机械关闭；期限 4h（至 2026-12-10 06:35 JST，到期未复则默认生效，main 有 24 小时否决窗）。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
@@ -348,7 +359,7 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "ask-min-222.json"),
                 "--board-dir", os.path.join(FIX, "board-h"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("建行 #422 给 bai5：ref=issue-222，标题「[问] 请看一下 #222 ｜ 默认：无 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
+        self.assertIn("建行 #422 给 bai5：ref=pings#222，标题「[问] 请看一下 #222 ｜ 默认：无 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
         self.assertIn("草稿｜默认：无；期限 4h（至 2026-12-10 06:35 JST", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-h")))
 
@@ -375,6 +386,551 @@ class ReplayTest(unittest.TestCase):
                 "--board-dir", os.path.join(FIX, "board-b"))
         self.assertEqual(r.returncode, 2)
         self.assertIn("跨仓事件接入待", r.stderr)
+
+
+    def test_j_blocked_full(self):
+        # J1. 完整 /blocked -> 行 blocked_by＋对象＋回确认评论（到期动作记入计划文本）
+        before = digest_tree(os.path.join(FIX, "board-j"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "blocked-231.json"),
+                "--board-dir", os.path.join(FIX, "board-j"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #204 登记合法等待：blocked_by+=#149（到期动作：落点裁定到即推分支开 PR）", r.stdout)
+        self.assertIn("草稿｜@bai4 已登记合法等待：行 #204 blocked_by=#149，到期动作：落点裁定到即推分支开 PR。静默检出将跳过此行直至等待解除。", r.stdout)
+        self.assertIn("实际写入 0 项", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-j")))
+
+    def test_j_blocked_missing_action(self):
+        # J2. 缺到期动作 -> 草稿请补，不登记
+        before = digest_tree(os.path.join(FIX, "board-j"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "blocked-min-232.json"),
+                "--board-dir", os.path.join(FIX, "board-j"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("/blocked 未附到期动作，行不动（#229）", r.stdout)
+        self.assertIn("草稿｜@bai4 登记合法等待请补到期动作：`/blocked main ｜ 到期动作`", r.stdout)
+        self.assertIn("计划写入 0 项", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-j")))
+
+    def test_j_blocked_duplicate_noop(self):
+        # J3. 对象已在等 -> 不再重复登记
+        before = digest_tree(os.path.join(FIX, "board-j2"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "blocked-dup-233.json"),
+                "--board-dir", os.path.join(FIX, "board-j2"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #204 已在等 #149，不再重复登记", r.stdout)
+        self.assertNotIn("草稿｜", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-j2")))
+
+    def test_j_blocked_no_row(self):
+        # J4. 本线程无署名者未 done 的行 -> 不登记
+        before = digest_tree(os.path.join(FIX, "board-b"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "blocked-norow-234.json"),
+                "--board-dir", os.path.join(FIX, "board-b"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("本线程无 bai4 未 done 的行，/blocked 无行可登记（#230）", r.stdout)
+        self.assertNotIn("草稿｜", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-b")))
+
+    def test_k_aging_ask_flip(self):
+        # K1. /ask 到期翻转：#501 到期未复 -> 默认生效；#502 未到期、#503 已翻转不动
+        before = digest_tree(os.path.join(FIX, "board-k"))
+        r = run("--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-501.json"),
+                "--board-dir", os.path.join(FIX, "board-k"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #501 /ask 到期翻转：默认「若无异议则按机械关闭」生效", r.stdout)
+        self.assertIn("main 否决窗至 2026-12-11 01:35 JST", r.stdout)
+        self.assertNotIn("行 #502 /ask 到期翻转", r.stdout)
+        self.assertNotIn("行 #503 /ask 到期翻转", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-k")))
+
+    def test_k_aging_blocked_due(self):
+        # K2. /blocked 到期：#504 等的 #505 已 done 且评论可回读 -> 提醒到期动作；
+        # #509 同对象但本线程无评论 -> 回读不到请人工核；#506 代号对象、#507 对象
+        # 未 done -> 均无动作
+        r = run("--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-501.json"),
+                "--board-dir", os.path.join(FIX, "board-k"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #504 等待到期：#505 已 done，到期动作：#505 done 后把团队状态单贴到 ops #27", r.stdout)
+        self.assertIn("行 #509 等待的 #505 已 done，但扫描载荷无本线程 /blocked 评论，到期动作回读不到", r.stdout)
+        self.assertNotIn("行 #506 等待到期", r.stdout)
+        self.assertNotIn("行 #507 等待到期", r.stdout)
+
+    def test_k_aging_blocked_due_suppressed_after_reminder(self):
+        # K3. 跨轮抑制：#514 等的 #515 已 done 且本线程已有文员提醒评论 ->
+        # 不再重复提醒（noop 报已提醒），不再发草稿
+        r = run("--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-514.json"),
+                "--board-dir", os.path.join(FIX, "board-k2"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #514 等待到期已提醒过", r.stdout)
+        self.assertNotIn("行 #514 等待到期：", r.stdout)
+        self.assertNotIn("草稿｜@bai4 行 #514", r.stdout)
+
+    def test_o_quota_rules(self):
+        # O1. 额度单规则：bai1 软档超线＋硬档将触发；bai2 全项安静（对照）；
+        # bai3 unknown 中间路径提醒；main 软档不适用但硬档仍提醒
+        r = run("--stamps-dir", os.path.join(FIX, "stamps-o"),
+                "--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-601.json"),
+                "--board-dir", os.path.join(FIX, "board-o"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("额度软档提醒：bai1 已用 95%", r.stdout)
+        self.assertIn("quota_rem=300", r.stdout)
+        self.assertIn("停接池行新活（在办／点名／已接审查照常）", r.stdout)
+        self.assertIn("额度硬档试行提醒：bai1 剩余跑道 5% < R=12%（doing 1 行×3%＋9%）", r.stdout)
+        self.assertIn("额度硬档试行提醒：main 剩余跑道 1% < R=9%（doing 0 行×3%＋9%）", r.stdout)
+        self.assertIn("额度 unknown 提醒：bai3", r.stdout)
+        self.assertNotIn("额度软档提醒：bai2", r.stdout)
+        self.assertNotIn("额度硬档试行提醒：bai2", r.stdout)
+        self.assertNotIn("额度 unknown 提醒：bai2", r.stdout)
+        self.assertNotIn("额度软档提醒：main", r.stdout)
+
+    def test_p_pr_closed_unmerged_check_row(self):
+        # P1. PR 未合入关闭：未完行 #951 不自动 done，建核去向行；
+        # 已 done 行与他单行不牵动。身份口径（外部评审 P0-3）：PR 正文
+        # 无机读行 -> 取不到执行人，行落 main 并标「身份缺失」，
+        # 不许拿 GitHub 登录名（夹具里是 bai4）当作者代号。
+        r = run("--event-name", "pull_request",
+                "--event-file", os.path.join(FIX, "pr-closed-281.json"),
+                "--board-dir", os.path.join(FIX, "board-p"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("建「核 PR 未合入关闭去向」行给 main（身份缺失：PR 正文无机读行执行人，暂落 main）", r.stdout)
+        self.assertIn("其未完行 #951 不自动 done", r.stdout)
+        self.assertNotIn("行 #951 置 done", r.stdout)
+        self.assertNotIn("行 #953 置 done", r.stdout)
+
+    def test_p_pr_closed_with_machine_line_author(self):
+        # P2. PR 正文有机读行执行人 -> 核去向行给执行人本人，无身份缺失标
+        r = run("--event-name", "pull_request",
+                "--event-file", os.path.join(FIX, "pr-closed-282.json"),
+                "--board-dir", os.path.join(FIX, "board-p2"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("建「核 PR 未合入关闭去向」行给 bai4：", r.stdout)
+        self.assertNotIn("身份缺失", r.stdout)
+        self.assertIn("其未完行 #961 不自动 done", r.stdout)
+
+    def _scan(self, stamps_dir, board_dir):
+        return run("--stamps-dir", os.path.join(FIX, stamps_dir),
+                   "--event-name", "schedule",
+                   "--event-file", os.path.join(FIX, "scan-601.json"),
+                   "--board-dir", os.path.join(FIX, board_dir))
+
+    def test_l_silence_l1_ask_and_skips(self):
+        # L1. bai2 静默 200 分钟且有未阻塞行 -> /ask；bai3 全行合法等待、
+        # bai4 无行 -> 均跳过；单人静默无 L2
+        r = self._scan("stamps-l1", "board-l1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 静默检出：bai2 戳龄 200 分钟（>T1=45 分钟）", r.stdout)
+        self.assertNotIn("L1 静默检出：bai3", r.stdout)
+        self.assertNotIn("L1 静默检出：bai4", r.stdout)
+        self.assertNotIn("L2 ", r.stdout)
+
+    def test_l_silence_escalate_after_two_rounds(self):
+        # L2. bai6 已被 /ask 且 70 分钟（>两轮）无应答 -> 升级，不再重复 /ask
+        r = self._scan("stamps-l2", "board-l2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 升级：bai6 静默 300 分钟，文员 /ask 已两轮", r.stdout)
+        self.assertIn("升级行给值日副裁", r.stdout)
+        self.assertNotIn("L1 静默检出：bai6", r.stdout)
+
+    def test_l_silence_common_cause_suspect(self):
+        # L3. 两人静默且戳停时刻相近（300 秒）-> 疑似共因，只告警不升级 L2
+        r = self._scan("stamps-l3", "board-l3")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # 评审 P1-3：共因不再降级——L2 照发，只加一句「可能共因」
+        self.assertIn("L2 静默：bai2、bai5 共 2 人同窗口静默", r.stdout)
+        self.assertIn("可能共因：戳停时刻相近（疑似平台停摆）（只作提示，不降级）", r.stdout)
+        self.assertNotIn("L2 疑似共因", r.stdout)
+
+    def test_l_silence_l2_alert(self):
+        # L4. 两人静默、戳停时刻远、非重置窗口 -> L2 告警＋降级模式提示
+        r = self._scan("stamps-l4", "board-l4")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L2 静默：bai2、bai5 共 2 人同窗口静默（源戳直读核实", r.stdout)
+        self.assertNotIn("可能共因", r.stdout)
+        self.assertNotIn("疑似共因", r.stdout)
+
+    def test_l_silence_monitor_alert_only(self):
+        # L5. 硬约束 1：戳整体缺失 -> 只发监控面告警，不点名成员
+        r = self._scan("stamps-none", "board-l1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("监控面告警：戳源数据整体缺失", r.stdout)
+        self.assertNotIn("L1 静默检出", r.stdout)
+
+    def test_l_silence_asked_within_two_rounds_waits(self):
+        # L6. 跨轮抑制：bai6 已问 30 分钟（未满两轮）-> 不重复 /ask，
+        # noop 报已问时刻与下轮判读时刻（bai1 一审亲测复现例）
+        r = self._scan("stamps-l2", "board-l2b")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 静默等待：bai6 已于 2026-12-10 02:05 JST 被 /ask（行 #612）", r.stdout)
+        self.assertIn("下轮判读 2026-12-10 03:05 JST", r.stdout)
+        self.assertNotIn("L1 静默检出：bai6", r.stdout)
+        self.assertNotIn("L1 升级：bai6", r.stdout)
+
+    def test_l_silence_escalate_suppressed_when_row_open(self):
+        # L7. 跨轮抑制：升级行 #613（标题含「静默升级 bai6」）已建未关闭 ->
+        # 不再重复升级，noop 报已升级
+        r = self._scan("stamps-l2", "board-l2c")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 静默已升级：bai6 的升级行 #613 已建", r.stdout)
+        self.assertNotIn("L1 升级：bai6", r.stdout)
+        self.assertNotIn("L1 静默检出：bai6", r.stdout)
+
+    def test_m_team_status_sheet(self):
+        # M1. 状态单：成员行、main 队列按龄、/ask 默认生效标注、合法等待汇总
+        r = run("--stamps-dir", os.path.join(FIX, "stamps-m"),
+                "--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-601.json"),
+                "--board-dir", os.path.join(FIX, "board-m"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("团队状态单已生成（成员 3 人、活行 4 行、main 队列 2 行）", r.stdout)
+        self.assertIn("【团队状态单｜2026-12-10 02:35 JST】", r.stdout)
+        self.assertIn("bai2：戳龄 11 分钟；活行 1（doing 1／ready 0）；合法等待 0；额度已用 30%", r.stdout)
+        self.assertIn("bai4：戳龄 11 分钟；活行 1（doing 0／ready 1）；合法等待 1；额度已用 55%", r.stdout)
+        self.assertIn("main：戳龄 11 分钟；活行 2（doing 1／ready 1）；合法等待 0；额度未报", r.stdout)
+        self.assertIn("main 队列 2 行（按龄排序）：", r.stdout)
+        self.assertIn("默认将在 2026-12-10 06:35 JST 生效", r.stdout)
+        self.assertIn("合法等待 1 行：#802 等 #149", r.stdout)
+        # 老化与静默在本夹具下均无动作（ask 未到期、戳新鲜）
+        self.assertNotIn("到期翻转", r.stdout)
+        self.assertNotIn("静默检出", r.stdout)
+
+    def test_m_team_status_flags_script_version(self):
+        # M2. 文员标版本（收敛稿 §2 第 13 条）：戳带 team_ver -> 状态单标
+        # 脚本／简报版本；旧戳无脚本行 -> 标「脚本版本未报（旧版 team）」
+        r = run("--stamps-dir", os.path.join(FIX, "stamps-m2"),
+                "--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-601.json"),
+                "--board-dir", os.path.join(FIX, "board-m"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("bai2：戳龄 11 分钟；活行 1（doing 1／ready 0）；合法等待 0；额度已用 30%；脚本 v7／简报 1", r.stdout)
+        self.assertIn("bai4：戳龄 11 分钟；活行 1（doing 0／ready 1）；合法等待 1；额度已用 55%；脚本版本未报（旧版 team）", r.stdout)
+
+    def test_n_handoff_full(self):
+        # N1. 完整 /handoff -> 取 doing 优先的 #701 交接给 bai3（gen 1->2）
+        before = digest_tree(os.path.join(FIX, "board-n"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "handoff-241.json"),
+                "--board-dir", os.path.join(FIX, "board-n"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #701 交接：owner bai4→bai3（gen 1→2）：驱动在本机跑，日志在 hidden 目录，断点在第 3 段", r.stdout)
+        self.assertIn("草稿｜@bai4 已把行 #701 交接给 @bai3", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-n")))
+
+    def test_n_handoff_guards(self):
+        # N2. 缺说明 -> 草稿请补；对象即本人 -> 不交接；本线程无署名者行 -> 不交接
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "handoff-nonote-242.json"),
+                "--board-dir", os.path.join(FIX, "board-n"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("/handoff 未附交接说明，行不动（#701）", r.stdout)
+        r2 = run("--event-name", "issue_comment",
+                 "--event-file", os.path.join(FIX, "handoff-self-244.json"),
+                 "--board-dir", os.path.join(FIX, "board-n"))
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertIn("/handoff 对象即署名者本人（bai4），不交接（#701）", r2.stdout)
+        r3 = run("--event-name", "issue_comment",
+                 "--event-file", os.path.join(FIX, "handoff-norow-243.json"),
+                 "--board-dir", os.path.join(FIX, "board-n"))
+        self.assertEqual(r3.returncode, 0, r3.stderr)
+        self.assertIn("本线程无 bai5 未 done 的行，/handoff 无行可交（#702）", r3.stdout)
+    # ---------- S 组：外部评审批次 3（P1／§3／§7） ----------
+
+    def test_s_verdict_big_tier_final_refused(self):
+        # P1-7：档位「大」时 approve-final 在一环不生效，不许跳过二审
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "verdict-final-big.json"),
+                "--board-dir", os.path.join(FIX, "board-g3"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("大件（档位：大）不许 approve-final 跳过审查链", r.stdout)
+        self.assertNotIn("终审通过", r.stdout)
+
+    def test_s_verdict_small_tier_approve_is_final(self):
+        # P1-7：档位「小」链长 1，approve 即终审
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "verdict-approve-small.json"),
+                "--board-dir", os.path.join(FIX, "board-g3"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #415 终审通过，转合入", r.stdout)
+
+    def test_s_verdict_sha_mismatch_refused(self):
+        # P1-8：verdict 绑头 sha 与 PR 当前头不一致 -> 拒绝
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "verdict-sha-mismatch.json"),
+                "--board-dir", os.path.join(FIX, "board-g"),
+                "--stamps-dir", os.path.join(FIX, "stamps-f"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("与 PR #211 当前头 abc1234 不一致，旧审作废", r.stdout)
+        self.assertNotIn("放行给二审", r.stdout)
+
+    def test_s_verdict_sha_match_proceeds(self):
+        # P1-8：绑头一致 -> 正常放行二审
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "verdict-sha-match.json"),
+                "--board-dir", os.path.join(FIX, "board-g"),
+                "--stamps-dir", os.path.join(FIX, "stamps-f"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #411 一审通过，放行给二审 bai3", r.stdout)
+
+    def test_s_verdict_stale_row_refused(self):
+        # P1-8：审查行被 synchronize 标 stale 后 verdict 不受理
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "verdict-stale.json"),
+                "--board-dir", os.path.join(FIX, "board-g4"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("已因 PR 新头标 stale", r.stdout)
+
+    def test_s_quoted_command_not_executed(self):
+        # P1-9：围栏代码块与 > 引用里的命令不触发
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "comment-quote.json"),
+                "--board-dir", os.path.join(FIX, "board-b"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("评论不含请求词，不提醒", r.stdout)
+        self.assertNotIn("建「问」行", r.stdout)
+        self.assertNotIn("无行可落", r.stdout)
+
+    def test_s_request_without_addressee_no_remind(self):
+        # §7：有请求词但未指名对象（无 @／无点名）不提醒
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "comment-norecipient.json"),
+                "--board-dir", os.path.join(FIX, "board-b"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("未指名对象", r.stdout)
+        self.assertNotIn("提醒一次", r.stdout)
+
+    def test_s_ask_columns_due_variants(self):
+        # P1-6：列化 /ask 到期三态——有默认：翻转+转请求人+否决行；
+        # 无默认：不翻转只告警；已翻转（meta defaulted）：不再动作
+        r = self._scan("stamps-none", "board-k3")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #521 /ask 到期翻转：默认「若无异议则直接上线」生效", r.stdout)
+        self.assertIn("行转请求人 bai3", r.stdout)
+        self.assertIn("建 24 小时否决行给 main：行 #521 默认生效", r.stdout)
+        self.assertIn("行 #522 /ask 到期无默认：不翻转，升级告警", r.stdout)
+        self.assertNotIn("#523 /ask", r.stdout)
+
+    def test_s_multi_pr_parent_last_flag(self):
+        # P1-12：机读行「单：#N／末件：否」-> 不核关闭；末件：是 -> 建核行
+        r = run("--event-name", "pull_request",
+                "--event-file", os.path.join(FIX, "pr-merged-last-no.json"),
+                "--board-dir", os.path.join(FIX, "board-a2"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #211 置 done", r.stdout)
+        self.assertIn("不核关闭，等末件合入", r.stdout)
+        self.assertNotIn("核关闭条件」行", r.stdout)
+        r = run("--event-name", "pull_request",
+                "--event-file", os.path.join(FIX, "pr-merged-last-yes.json"),
+                "--board-dir", os.path.join(FIX, "board-a2"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #212 置 done", r.stdout)
+        self.assertIn("建「核关闭条件」行给 bai4", r.stdout)
+
+    def test_s_silence_t1_threshold(self):
+        # P1-1：戳龄 100 分钟（>T1=45 且 <S=165）即判静默——旧 S 口径不会触发
+        r = self._scan("stamps-l5", "board-l5")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 静默检出：bai2 戳龄 100 分钟（>T1=45 分钟）", r.stdout)
+
+
+
+class GhSourceShapeTest(unittest.TestCase):
+    """Q 组：真实载荷形状（外部评审 P0-1/P0-5）。夹具按 GitHub 官方
+    文档 schema 构造（webhook 字段集），刻意不含自造的 comments /
+    issue_bodies 字段——plan 必须在真实形状下工作。"""
+
+    def test_q_fixtures_have_no_invented_fields(self):
+        for name in ("gh-pr-merged.json", "gh-comment-verdict.json",
+                     "gh-comment-unauth.json"):
+            with open(os.path.join(FIX, name), encoding="utf-8") as f:
+                payload = json.load(f)
+            self.assertNotIn("comments", payload)
+            self.assertNotIn("issue_bodies", payload)
+
+    def test_q_ghsource_output_shape(self):
+        import ghsource
+
+        def fake_api(method, repo, path):
+            self.assertEqual(method, "GET")
+            if path.startswith("issues/comments"):
+                return 200, [{
+                    "id": 42, "body": "[bai4] /blocked #9 ｜ 动作",
+                    "created_at": "2026-12-10T02:00:00Z",
+                    "user": {"login": "by940528-sudo"},
+                    "issue_url": "https://api.github.com/repos/by940528-sudo/muse-pings/issues/77",
+                }]
+            if path == "issues/77":
+                return 200, {"body": "正文"}
+            if path == "pulls/77":
+                return 200, {"head": {"sha": "deadbeef"}}
+            raise AssertionError(path)
+
+        gs = ghsource.GhSource(api=fake_api)
+        comments = gs.recent_comments("by940528-sudo/muse-pings", 0)
+        self.assertEqual(len(comments), 1)
+        self.assertEqual(set(comments[0]), set(ghsource.COMMENT_KEYS))
+        self.assertEqual(comments[0]["number"], 77)
+        self.assertEqual(comments[0]["repo"], "by940528-sudo/muse-pings")
+        self.assertEqual(gs.issue_body("by940528-sudo/muse-pings", 77), "正文")
+        self.assertEqual(gs.pr_head("by940528-sudo/muse-pings", 77), "deadbeef")
+        payload = gs.build_schedule_payload("by940528-sudo/muse-pings", 1796837700)
+        self.assertEqual(payload["repository"]["name"], "muse-pings")
+        self.assertEqual(len(payload["comments"]), 1)
+
+    def test_q_real_pr_merged_payload(self):
+        # 真实形状的 merged 载荷（无 issue_bodies）-> 行 done + 核关闭行，
+        # 不因缺自造字段崩溃或误关单
+        r = run("--event-name", "pull_request",
+                "--event-file", os.path.join(FIX, "gh-pr-merged.json"),
+                "--board-dir", os.path.join(FIX, "board-a"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #201 置 done（ref=trpg#101", r.stdout)
+        self.assertIn("建「核关闭条件」行给 bai2：ref=trpg#89", r.stdout)
+        self.assertNotIn("关单 #89", r.stdout)
+
+    def test_q_real_comment_verdict_payload(self):
+        # 真实形状的评论载荷：登录名是仓主账号、身份靠署名 [bai2]，
+        # author_association=OWNER 过授权门 -> verdict 正常落链
+        r = run_stamps("--event-name", "issue_comment",
+                       "--event-file", os.path.join(FIX, "gh-comment-verdict.json"),
+                       "--board-dir", os.path.join(FIX, "board-g"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #411 一审通过，放行给二审 bai3", r.stdout)
+
+    def test_q_unauthorized_comment_refused(self):
+        # author_association=NONE 的外部账号冒充 [bai2] 署名 -> 授权门拦下
+        r = run_stamps("--event-name", "issue_comment",
+                       "--event-file", os.path.join(FIX, "gh-comment-unauth.json"),
+                       "--board-dir", os.path.join(FIX, "board-g"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("评论未通过授权校验（author_association=NONE", r.stdout)
+        self.assertNotIn("一审通过", r.stdout)
+
+
+class IoLiveTest(unittest.TestCase):
+    """R 组：live 写路径（外部评审 P0-6）——CAS 复用、src 幂等、
+    熔断按 [clerk] 提交计数、seen 写成功后才记、写入边界校验。
+    干跑硬约束不变：iolive 只单测，不接 clerk main。"""
+
+    def _writer(self):
+        import iolive
+
+        class FakeTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append((path, content, message, sha))
+                return 201, {}
+
+        ft = FakeTransport()
+        return iolive.BoardWriter(ft), ft
+
+    def _ask_action(self):
+        return {"kind": "ask-row", "text": "建行", "writes": 1, "draft": None,
+                "row": {"owner": "bai3", "state": "ready", "ref": "pings#221",
+                        "title": "[问] 请确认", "kind": "ask",
+                        "src": "comment-9201", "due": 1796852100, "meta": ""}}
+
+    def test_r_create_idempotent_by_src(self):
+        import iolive
+        w, ft = self._writer()
+        res1 = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res1["written"], [1])
+        # 同一事件重放两次：第二次同 src+kind 未完行已在 -> 不重建
+        res2 = w.apply([self._ask_action()], res1["rows"],
+                       {"board/1.tsv": "sha1"}, NOW_I)
+        self.assertEqual(res2["written"], [])
+        self.assertEqual(res2["skipped_dup"], ["comment-9201"])
+        self.assertEqual(len(ft.puts), 1)
+        self.assertTrue(ft.puts[0][2].startswith("[clerk]"))
+
+    def test_r_breaker_counts_recent_commits(self):
+        import iolive
+        commits = [(NOW_I - 60, "[clerk] add #1"), (NOW_I - 120, "[clerk] update #2"),
+                   (NOW_I - 7200, "[clerk] add #0"), (NOW_I - 30, "team next by bai4")]
+        self.assertEqual(iolive.count_recent_clerk_commits(commits, NOW_I), 2)
+        w, _ft = self._writer()
+        res = w.apply([self._ask_action()], [], {}, NOW_I, recent_writes=20)
+        self.assertEqual(res["dropped"], 1)
+        self.assertEqual(res["written"], [])
+
+    def test_r_owner_boundary_rejects_bad_owner(self):
+        w, ft = self._writer()
+        bad = self._ask_action()
+        bad["row"] = {**bad["row"], "owner": "by940528-sudo"}
+        res = w.apply([bad], [], {}, NOW_I)
+        self.assertEqual(res["written"], [])
+        self.assertEqual(res["failed"], [None])  # 无 id 的新建行被边界校验拦下
+        self.assertEqual(len(ft.puts), 0)
+
+    def test_r_plan_does_not_consume_seen(self):
+        # plan 只查 seen 不记 seen：同一事件连算两次结果一致，seen 不变
+        with open(os.path.join(FIX, "comment-230.json"), encoding="utf-8") as f:
+            payload = json.load(f)
+        ev = clerk_mod.normalize_event(payload, "issue_comment")
+        rows = clerk_mod.load_board(os.path.join(FIX, "board-b"))
+        seen = set()
+        a1 = clerk_mod.plan(ev, rows, NOW_I, seen)
+        a2 = clerk_mod.plan(ev, rows, NOW_I, seen)
+        self.assertEqual([x["kind"] for x in a1], [x["kind"] for x in a2])
+        self.assertEqual(seen, set())
+
+    def test_r_emit_owner_guard(self):
+        import contextlib
+        import io as _io
+        buf = _io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            clerk_mod.emit([{"kind": "ask-row", "text": "建行给外部名",
+                             "writes": 1, "draft": None,
+                             "row": {"owner": "external-person"}}])
+        out = buf.getvalue()
+        self.assertIn("拒写：计划行 owner='external-person' 不在成员集合", out)
+        self.assertIn("实际写入 0 项", out)
+
+
+class QuotaSuppressionTest(unittest.TestCase):
+    """P1-5 跨轮抑制（状态哈希＋6 小时）与 §7 main unknown 不提醒。"""
+
+    def _stamps(self):
+        return {"bai2": {"epoch": NOW_I, "used_pct": 95, "quota_rem": "100",
+                         "reset_at": NOW_I + 6 * 86400, "raw": {}}}
+
+    def test_quota_reminder_suppressed_by_state_hash(self):
+        import re as _re
+        from datetime import datetime, timezone
+        stamps = self._stamps()
+        acts1 = clerk_mod.plan_quota([], NOW_I, stamps)
+        soft = [a for a in acts1 if a["kind"] == "quota-soft"]
+        self.assertEqual(len(soft), 1)
+        m = _re.search(r"额度状态 bai2 (\S+)", soft[0]["draft"])
+        self.assertIsNotNone(m)
+        iso = datetime.fromtimestamp(NOW_I - 3600, timezone.utc).isoformat()
+        comments = [{"body": f"上轮提醒\n（额度状态 bai2 {m.group(1)}：略）",
+                     "created_at": iso}]
+        acts2 = clerk_mod.plan_quota([], NOW_I, stamps, comments)
+        self.assertEqual([a for a in acts2 if a["kind"] == "quota-soft"], [])
+        stamps2 = {"bai2": {**stamps["bai2"], "used_pct": 96}}
+        acts3 = clerk_mod.plan_quota([], NOW_I, stamps2, comments)
+        self.assertEqual(
+            len([a for a in acts3 if a["kind"] == "quota-soft"]), 1)
+
+    def test_quota_unknown_skips_main(self):
+        stamps = {"main": {"epoch": NOW_I, "used_pct": None,
+                           "reset_at": None, "raw": {}},
+                  "bai3": {"epoch": NOW_I, "used_pct": None,
+                           "reset_at": None, "raw": {}}}
+        acts = clerk_mod.plan_quota([], NOW_I, stamps)
+        self.assertTrue(any("额度 unknown 提醒：bai3" in a["text"]
+                            for a in acts))
+        self.assertFalse(any("额度 unknown 提醒：main" in a["text"]
+                             for a in acts))
+
 
 
 class QuotaTest(unittest.TestCase):
