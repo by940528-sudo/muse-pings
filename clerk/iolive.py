@@ -60,16 +60,20 @@ class BoardWriter:
     """CAS 写板执行器。transport 须有 put_contents(repo, path, content,
     message, sha) -> (status, data)（team_transport 同形）。"""
 
-    def __init__(self, transport, repo=REPO, board_dir_name="board"):
+    def __init__(self, transport, repo=REPO, board_dir_name="board",
+                 archive_dir_name="board-archive"):
         self.transport = transport
         self.repo = repo
         self.board_dir_name = board_dir_name
+        self.archive_dir_name = archive_dir_name
+        self.archived_ids = set()  # 调用方填：归档 id 集合，新 id 不复用
 
     def _put_row(self, row, expect_sha, message):
+        """返回 HTTP 状态码（调用方据此区分撞 id 与其他失败）。"""
         status, _data = self.transport.put_contents(
             self.repo, f"{self.board_dir_name}/{row['id']}.tsv",
             teamlib.dump_row(row), message, expect_sha)
-        return status in (200, 201)
+        return status
 
     def apply(self, actions, rows, shas, now, recent_writes=0):
         """执行 plan 动作里带结构化载荷的部分（row=新建行，update=改行）。
@@ -81,10 +85,43 @@ class BoardWriter:
         不超 MAX_WRITES_PER_HOUR，超额动作丢弃并计数（不算失败）。"""
         rows = [dict(r) for r in rows]
         by_id = {r["id"]: r for r in rows}
-        written, skipped_dup, failed = [], [], []
+        written, skipped_dup, failed, failed_detail = [], [], [], []
         dropped = 0
         used = recent_writes
         for a in actions:
+            if a.get("archive") and a.get("writes"):
+                if used + a["writes"] > MAX_WRITES_PER_HOUR:
+                    dropped += 1
+                    continue
+                row = by_id.get(a["archive"])
+                if row is None or row["state"] != "done":
+                    failed.append(a["archive"])
+                    continue
+                # 先写归档副本再删原件，任一步失败下轮重试幂等。
+                msg = f"{COMMIT_PREFIX} archive #{row['id']}"
+                st, _ = self.transport.put_contents(
+                    self.repo, f"{self.archive_dir_name}/{row['id']}.tsv",
+                    teamlib.dump_row(row), msg, None)
+                ok = st in (200, 201, 422)  # 422：归档副本已存在
+                if ok:
+                    dele = getattr(self.transport, "delete_contents", None)
+                    if dele is None:
+                        ok = False
+                    else:
+                        st2, _ = dele(
+                            self.repo,
+                            f"{self.board_dir_name}/{row['id']}.tsv", msg,
+                            shas.get(f"{self.board_dir_name}/{row['id']}.tsv"))
+                        ok = st2 in (200, 201)
+                if ok:
+                    rows.remove(row)
+                    del by_id[row["id"]]
+                    self.archived_ids.add(row["id"])
+                    written.append(row["id"])
+                    used += a["writes"]
+                else:
+                    failed.append(row["id"])
+                continue
             payload = a.get("row") or a.get("update")
             if not payload or not a.get("writes"):
                 continue
@@ -105,20 +142,40 @@ class BoardWriter:
                 if not teamlib.valid_owner(new.get("owner", "")):
                     failed.append(new.get("id"))
                     continue  # 写入边界校验：owner 不在成员集合拒写
-                new["id"] = teamlib.next_row_id(rows)
+                new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])
                 new.setdefault("lease_until", 0)
                 new.setdefault("gen", 1)
                 new["updated"] = now
-                msg = f"{COMMIT_PREFIX} add #{new['id']} ({new.get('kind') or 'work'})"
-                if self._put_row(new, None, msg):
+                # 快照可能陈旧（base=dev 时 board 只到旧 id）：创建撞
+                # 已存在 id（422）时顺延重试，不把整行丢成 failed
+                # （板行 508）。只对 422 顺延——403/401/500 等换 id
+                # 也不会好，盲目重试只放大限流/权限错误；上限 100
+                # 覆盖实测陈旧差 30（dev max 481 vs main 511）。
+                ok = False
+                status = None
+                for _attempt in range(100):
+                    msg = (f"{COMMIT_PREFIX} add #{new['id']} "
+                           f"({new.get('kind') or 'work'})")
+                    status = self._put_row(new, None, msg)
+                    if status in (200, 201):
+                        ok = True
+                        break
+                    if status != 422:
+                        break
+                    new["id"] += 1
+                if ok:
                     rows.append(new)
                     by_id[new["id"]] = new
                     written.append(new["id"])
                     used += a["writes"]
                 else:
-                    failed.append(new["id"])
+                    # 报真实尝试过的 id（422 耗尽时为最后一个尝试 id，
+                    # 循环已自增过头须回退一格）＋状态码明细。
+                    real_id = new["id"] - 1 if status == 422 else new["id"]
+                    failed.append(real_id)
+                    failed_detail.append((real_id, status))
             else:  # update
                 upd = a["update"]
                 row = by_id.get(upd["id"])
@@ -130,13 +187,16 @@ class BoardWriter:
                 row["updated"] = now
                 sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
                 msg = f"{COMMIT_PREFIX} update #{row['id']}"
-                if self._put_row(row, sha, msg):
+                status = self._put_row(row, sha, msg)
+                if status in (200, 201):
                     written.append(row["id"])
                     used += a["writes"]
                 else:
                     failed.append(row["id"])
+                    failed_detail.append((row["id"], status))
         return {"written": written, "skipped_dup": skipped_dup,
-                "dropped": dropped, "failed": failed, "rows": rows}
+                "dropped": dropped, "failed": failed,
+                "failed_detail": failed_detail, "rows": rows}
 
 
 class LocalTransport:
@@ -155,4 +215,12 @@ class LocalTransport:
         data = content.encode("utf-8") if isinstance(content, str) else content
         with open(dest, "wb") as f:
             f.write(data)
+        return 200, {}
+
+    def delete_contents(self, repo, path, message, sha=None):
+        dest = os.path.join(self.root, path)
+        try:
+            os.remove(dest)
+        except FileNotFoundError:
+            return 404, {}
         return 200, {}

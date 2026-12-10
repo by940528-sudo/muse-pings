@@ -141,5 +141,93 @@ class AssignTest(unittest.TestCase):
         self.assertEqual((name2, status2), ("bai3", "once"))
 
 
+class DutyTrioTest(unittest.TestCase):
+    NOW = 1796889600  # 2026-12-10 17:00 JST
+    RESET = "2026-12-14 20:44 JST"
+
+    def meta(self, **kw):
+        return {k: {"used_pct": str(v), "reset_at": self.RESET}
+                for k, v in kw.items()}
+
+    def test_trio_roles_and_order(self):
+        m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
+        d = teamlib.duty_trio([], m, self.NOW)
+        self.assertEqual([(r, n) for r, n, _ in d["roster"]],
+                         [("值日", "bai3"), ("副值日一", "bai4"),
+                          ("副值日二", "bai5")])
+
+    def test_no_quota_skipped_and_deferred(self):
+        m = self.meta(bai1=59, bai2=80, bai3=100, bai4=100, bai5=40, bai6=22)
+        d = teamlib.duty_trio([], m, self.NOW)
+        self.assertEqual([n for _, n, _ in d["roster"]],
+                         ["bai5", "bai6", "bai1"])
+        self.assertEqual([n for n, _ in d["skipped"]], ["bai3", "bai4"])
+
+    def test_over_soft_line_skipped(self):
+        # t≈3/7，√t≈0.65，used 80 超软档
+        m = self.meta(bai1=10, bai2=10, bai3=80, bai4=10, bai5=10, bai6=10)
+        d = teamlib.duty_trio([], m, self.NOW)
+        self.assertEqual(d["roster"][0][1], "bai4")
+        self.assertIn("超软档", d["skipped"][0][1])
+
+    def test_unknown_kept_and_labeled(self):
+        m = self.meta(bai1=10, bai2=10, bai4=10, bai5=10, bai6=10)
+        m["bai3"] = {"used_pct": "unknown", "reset_at": "unknown"}
+        d = teamlib.duty_trio([], m, self.NOW)
+        self.assertEqual(d["roster"][0][1], "bai3")
+        self.assertIn("unknown", d["roster"][0][2])
+
+    def test_all_no_quota(self):
+        m = self.meta(bai1=100, bai2=100, bai3=100, bai4=100, bai5=100,
+                      bai6=100)
+        lines = teamlib.duty_lines([], m, self.NOW)
+        self.assertIn("无可用", lines[0])
+        self.assertIn("挂 pool", lines[0])
+
+    def test_bai0_and_pool_excluded_members_from_board(self):
+        m = self.meta(bai1=10, bai2=10, bai3=10)
+        m["bai0"] = {"used_pct": "10", "reset_at": self.RESET}
+        rows = [{"owner": "bai4"}, {"owner": "pool"}]
+        d = teamlib.duty_trio(rows, m, self.NOW)
+        self.assertEqual(d["members"], ["bai1", "bai2", "bai3", "bai4"])
+
+    def test_routing_line(self):
+        m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
+        route = teamlib.duty_lines([], m, self.NOW)[1]
+        for kw in ("默认指值日", "涉事", "副值日二", "丢活板池子不指人",
+                   "pool 两审", "作者不自审", "两审不同人",
+                   "dev→main 同样丢池子两审后合并", "不用 bai0 审",
+                   "更新游戏空间", "统一向 dev", "origin/main"):
+            self.assertIn(kw, route)
+
+
+class ArchiveTest(unittest.TestCase):
+    NOW = 1_800_000_000
+
+    def row(self, rid, state="done", age=25 * 3600):
+        return {"id": rid, "owner": "bai1", "state": state,
+                "blocked_by": [], "updated": self.NOW - age}
+
+    def test_candidates_done_over_24h_only(self):
+        rows = [self.row(1), self.row(2, age=3600),
+                self.row(3, state="ready"), self.row(4, age=24 * 3600)]
+        got = [r["id"] for r in teamlib.archive_candidates(rows, self.NOW)]
+        self.assertEqual(got, [1])
+
+    def test_next_id_never_reuses_archived(self):
+        self.assertEqual(teamlib.next_row_id([self.row(3)], {9, 7}), 10)
+        self.assertEqual(teamlib.next_row_id([], {9}), 10)
+        self.assertEqual(teamlib.next_row_id([self.row(3)]), 4)
+
+    def test_blocked_by_archived_is_resolved(self):
+        by_id = {5: self.row(5), 6: self.row(6, state="ready")}
+        self.assertTrue(teamlib.blocked_resolved([9], by_id, {9}))
+        self.assertTrue(teamlib.blocked_resolved([5, 9], by_id, {9}))
+        self.assertFalse(teamlib.blocked_resolved([6], by_id, {9}))
+        self.assertFalse(teamlib.blocked_resolved([42], by_id, {9}))
+        self.assertFalse(teamlib.blocked_resolved(["bai0"], by_id, {9}))
+        self.assertFalse(teamlib.blocked_resolved([], by_id, {9}))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

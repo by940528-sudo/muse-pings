@@ -125,6 +125,50 @@ def has_command(body, name):
     return find_command(body, name) is not None
 
 
+# ---------- 跨仓引用误链 lint（用户 2026-12-10 指出 ops 单内裸 #N 误链） ----------
+# GitHub 裸 #N 只链本仓同号单：「muse-pings PR #21」写在 ops 单里会链到
+# ops 的 21 号；活板行不是 GitHub 单，「行 #492」同样误链。口径（BRIEF
+# 静态要点 8）：跨仓写 by940528-sudo/<仓>#N 或全 URL，板行写「板行 N」
+# 不带 #，同仓才裸 #N。本 lint 只产 needs-human 草稿提示，不拦不改原文。
+
+REPO_ALIASES = {
+    "muse-pings": "muse-pings", "pings": "muse-pings",
+    "muse-ops": "muse-ops", "ops": "muse-ops",
+    "trpg-muse": "TRPG-muse", "trpg": "TRPG-muse",
+    "muse-btc": "muse-btc", "btc": "muse-btc",
+}
+_CROSS_REF_RE = re.compile(
+    r"(?<![\w/-])(muse-pings|muse-ops|TRPG-muse|muse-btc|pings|ops|TRPG|btc)"
+    r"\b[^\n#]{0,12}?#(\d+)", re.I)
+_BOARD_ROW_RE = re.compile(r"(?:活板行|板行|行)\s*#(\d+)")
+_INLINE_CODE_RE = re.compile(r"(`+)[^`]*?\1")
+
+
+def cross_ref_lint(body, current_repo):
+    """扫描正文里的误链引用，返回提示字符串列表（去重、保序）。
+
+    仓名＋裸 #N 且目标仓不是本仓 -> 提示改 owner/repo#N；「行 #N」
+    -> 提示改「板行 N」。代码块/引用行不扫（clean_body），行内代码段
+    也不扫（作者引反例不误报，草稿引文进反引号防自触发）；已写
+    owner/repo#N 或 URL 的不命中（仓名前有 / 或 - 的被负向断言排除）。"""
+    text = _INLINE_CODE_RE.sub(" ", clean_body(body))
+    out = []
+    for m in _CROSS_REF_RE.finditer(text):
+        repo = REPO_ALIASES[m.group(1).lower()]
+        if repo == current_repo:
+            continue
+        tip = (f"「`{m.group(0).strip()}`」裸 # 号会误链到本仓同号单，"
+               f"请改 by940528-sudo/{repo}#{m.group(2)} 或全 URL")
+        if tip not in out:
+            out.append(tip)
+    for m in _BOARD_ROW_RE.finditer(text):
+        tip = (f"「`{m.group(0)}`」活板行不是 GitHub 单，裸 # 号会误链，"
+               f"请改「板行 {m.group(1)}」不带 #")
+        if tip not in out:
+            out.append(tip)
+    return out
+
+
 def parse_verdict(body):
     """`/verdict approve[@头sha7] ｜ 理由`（评审 P1-8：verdict 绑头）。
     返回 {"action", "sha", "reason"}；格式不对返回 None。"""
@@ -863,22 +907,22 @@ def plan_silence(rows, now, stamps):
                     actions.append(noop(
                         f"L1 静默已升级：{name} 的升级行 #{esc['id']} 已建"
                         f"（{jst(_epoch(esc['updated']))}）且未关闭，跨轮抑制"
-                        f"不重复升级；值日副裁处置前文员不再动作"))
+                        f"不重复升级；值日三人处置前文员不再动作"))
                     continue
                 ids = "、".join(f"#{r['id']}" for r in work)
                 actions.append({
                     "kind": "silence-escalate",
                     "text": (f"L1 升级：{name} 静默 {age // 60} 分钟，文员 /ask 已两轮"
-                             f"（>=60 分钟）无应答 -> 升级行给值日副裁（名单现算），"
+                             f"（>=60 分钟）无应答 -> 升级行给值日三人（名单由 team next 机械现算，没量顺延），"
                              f"或改派其未阻塞行 {ids}；升级行标题须含「静默升级 {name}」"
                              f"（跨轮去重键：未关闭的同键升级行在板则不再升级）"),
                     "writes": 1,
                     "draft": (f"@by940528-sudo 静默升级：{name} 静默超 {age // 60} 分钟"
-                              f"且两轮未应答，已升级值日副裁；未阻塞行 {ids} 待改派。"),
+                              f"且两轮未应答，已升级值日三人；未阻塞行 {ids} 待改派。"),
                     "row": {"owner": "pool", "state": "ready",
                             "ref": work[0]["ref"], "kind": "silence",
                             "src": "clerk-silence",
-                            "title": f"[静默升级] {name} 静默两轮无应答，请值日副裁判读／改派",
+                            "title": f"[静默升级] {name} 静默两轮无应答，请值日三人判读／改派",
                             "meta": teamlib.fmt_meta({"member": name, "esc": "1"})}})
                 continue
             actions.append(noop(
@@ -912,7 +956,7 @@ def plan_silence(rows, now, stamps):
         names = "、".join(severe)
         text = (f"L2 静默：{names} 共 {len(severe)} 人同窗口静默（源戳直读核实，"
                 f"戳龄均 >T1 且有未阻塞行）-> 最高级告警＋降级模式提示"
-                f"（值日接管在办行判读）")
+                f"（值日三人接管在办行判读）")
         if why:
             text += f"；可能共因：{why}（只作提示，不降级）"
         actions.append({"kind": "silence-l2", "text": text, "writes": 1,
@@ -1076,9 +1120,37 @@ def plan_quota(rows, now, stamps, comments=()):
     return actions
 
 
+def plan_archive(rows, now):
+    """done 超 24h 行归档：移 board-archive/，单轮上限 ARCHIVE_PER_RUN。"""
+    cands = teamlib.archive_candidates(rows, now)
+    return [{"kind": "archive-row",
+             "text": f"归档行 #{r['id']}（done 超 24h，移 board-archive/）",
+             "writes": 1, "draft": None, "archive": r["id"]}
+            for r in cands[:teamlib.ARCHIVE_PER_RUN]]
+
+
+def plan_lease_expired(rows, now):
+    """doing 租约过期回收：回 ready（owner 不变、gen+1、清 holder），
+    下一轮 team next 即以 ready 可行动项呈现。不要求戳过期——owner
+    活着但没续做正是要检出的情形。"""
+    out = []
+    for r in rows:
+        if r["state"] == "doing" and r.get("lease_until") and r["lease_until"] < now:
+            out.append({"kind": "lease-expired",
+                        "text": f"行 #{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{int(r['gen'] or 0) + 1}）",
+                        "writes": 1, "draft": None,
+                        "update": {"id": r["id"],
+                                   "set": {"state": "ready", "lease_until": 0,
+                                           "holder": "",
+                                           "gen": int(r["gen"] or 0) + 1}}})
+    return out
+
+
 def plan_scan(ev, rows, now, stamps):
-    """定时扫描（每 30 分钟）：老化 -> 静默检出 -> 额度提醒 -> 团队状态单。"""
+    """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出 -> 额度提醒 -> 状态单。"""
     actions = []
+    actions += plan_archive(rows, now)
+    actions += plan_lease_expired(rows, now)
     actions += plan_aging(rows, now, ev.get("comments") or [])
     actions += plan_silence(rows, now, stamps)
     actions += plan_quota(rows, now, stamps, ev.get("comments") or [])
@@ -1135,7 +1207,7 @@ def plan_handoff(ev, rows, now):
              "writes": 1, "draft": draft}]
 
 
-def plan(ev, rows, now, seen, stamps=None):
+def _plan_inner(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
         return [noop(f"重复事件，已去重（key={ev['key']}）")]
@@ -1292,6 +1364,31 @@ def plan(ev, rows, now, seen, stamps=None):
             if no0 not in linked:
                 linked.append(no0)  # 多 PR 父单：机读行「单：#N」也是关联（P1-12）
         for no in dict.fromkeys(linked):
+            parent_ref = teamlib.make_ref(ev["repo"], no)
+            parents = [r for r in rows if r["ref"] == parent_ref
+                       and r["state"] == "doing"
+                       and r.get("kind") not in ("review", "check")]
+            has_ready = any(r["ref"] == parent_ref and r["state"] == "ready"
+                            and r.get("kind") not in ("review", "check")
+                            for r in rows)
+            if parents and not has_ready and ml0.get("is_last") is False:
+                # 多步父单：PR 合入只闭审查行，父行仍 doing 且无 ready
+                # 后继 -> 自动放后继行，后续步不靠人记得续做。
+                owner = parents[0]["owner"]
+                actions.append({"kind": "successor-row",
+                                "text": f"建后继行给 {owner}：ref={parent_ref}，PR #{ev['number']} 合入后父行 #{parents[0]['id']} 仍 doing 且无 ready 后继",
+                                "writes": 1, "draft": None,
+                                "row": {"owner": owner, "state": "ready",
+                                        "ref": parent_ref, "kind": "work",
+                                        "src": f"pr-{ev['number']}:merged",
+                                        "title": f"[续] #{no} 下一步（PR #{ev['number']} 合入后）",
+                                        "meta": ""}})
+                actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
+                                "writes": 1,
+                                "draft": board_view(
+                                    no, projected,
+                                    f"PR #{ev['number']} 已合入，后继行已放给 {owner}", now)})
+                continue
             if ml0.get("is_last") is False:
                 actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
                                 "writes": 1,
@@ -1343,6 +1440,24 @@ def plan(ev, rows, now, seen, stamps=None):
                         "draft": board_view(ev["number"], projected, note, now)})
     if not actions:
         actions.append(noop(f"无匹配板行（ref={thread_ref(ev)}），无动作"))
+    return actions
+
+
+def plan(ev, rows, now, seen, stamps=None):
+    """plan 入口：内层规划 + 跨仓引用误链 lint（评论/PR 正文事件）。
+    lint 只追加 needs-human 草稿提示，不改变内层动作。"""
+    actions = _plan_inner(ev, rows, now, seen, stamps)
+    if ev.get("key") in seen:
+        return actions  # 去重命中不跑 lint，重放不反复产提醒草稿（P0-6）
+    if ev.get("type") in ("comment", "pr-opened"):
+        tips = cross_ref_lint(ev.get("body") or "", ev.get("repo") or "")
+        if tips:
+            actions.append({
+                "kind": "needs-human",
+                "text": "跨仓引用误链提示：" + "；".join(tips),
+                "writes": 0,
+                "draft": "引用格式提醒（裸 # 号只链本仓同号单）：\n"
+                         + "\n".join(f"- {t}" for t in tips)})
     return actions
 
 
@@ -1398,7 +1513,10 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
     返回 BoardWriter.apply 的结果 dict。"""
     import iolive
     writer = iolive.BoardWriter(iolive.LocalTransport(repo_root),
-                                board_dir_name="board-shadow")
+                                board_dir_name="board-shadow",
+                                archive_dir_name="board-shadow-archive")
+    writer.archived_ids = teamlib.archived_ids_in_dir(
+        os.path.join(repo_root, "board-shadow-archive"))
     result = writer.apply(actions, rows, {}, now, recent_writes=recent_writes)
     drafts_dir = os.path.join(repo_root, "clerk-drafts")
     os.makedirs(drafts_dir, exist_ok=True)
@@ -1419,7 +1537,7 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
     return result
 
 
-def main(argv=None):
+def bai0(argv=None):
     ap = argparse.ArgumentParser(description="文员 v0 干跑骨架（ops #27 §5 第 1 步）")
     ap.add_argument("--event-name", required=True,
                     choices=["pull_request", "issues", "issue_comment", "schedule"])
@@ -1514,6 +1632,9 @@ def main(argv=None):
             def put_contents(self, repo, path, content, message, sha=None):
                 return team_transport.put_contents(repo, path, content, message, sha)
 
+            def delete_contents(self, repo, path, message, sha=None):
+                return team_transport.delete_contents(repo, path, message, sha)
+
         repo_full = ((payload.get("repository") or {}).get("full_name")
                      or iolive.REPO)
         _st, tree = team_transport.call_api(
@@ -1521,6 +1642,8 @@ def main(argv=None):
         shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
                 if x.get("path", "").startswith("board/")}
         writer = iolive.BoardWriter(_RestTransport())
+        writer.archived_ids = teamlib.archived_ids_in_dir(
+            os.path.join(repo_root, "board-archive"))
         result = writer.apply(kept, rows, shas, now, recent_writes=recent)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"dropped={result['dropped']} failed={result['failed']}")
@@ -1533,4 +1656,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(bai0())

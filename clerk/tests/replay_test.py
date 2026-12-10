@@ -540,7 +540,7 @@ class ReplayTest(unittest.TestCase):
         r = self._scan("stamps-l2", "board-l2")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("L1 升级：bai6 静默 300 分钟，文员 /ask 已两轮", r.stdout)
-        self.assertIn("升级行给值日副裁", r.stdout)
+        self.assertIn("升级行给值日三人", r.stdout)
         self.assertNotIn("L1 静默检出：bai6", r.stdout)
 
     def test_l_silence_common_cause_suspect(self):
@@ -838,7 +838,7 @@ class GhSourceShapeTest(unittest.TestCase):
 class IoLiveTest(unittest.TestCase):
     """R 组：live 写路径（外部评审 P0-6）——CAS 复用、src 幂等、
     熔断按 [clerk] 提交计数、seen 写成功后才记、写入边界校验。
-    干跑硬约束不变：iolive 只单测，不接 clerk main。"""
+    干跑硬约束不变：iolive 只单测，不接 clerk bai0。"""
 
     def _writer(self):
         import iolive
@@ -850,6 +850,10 @@ class IoLiveTest(unittest.TestCase):
             def put_contents(self, repo, path, content, message, sha=None):
                 self.puts.append((path, content, message, sha))
                 return 201, {}
+
+            def delete_contents(self, repo, path, message, sha=None):
+                self.puts.append(("DELETE " + path, "", message, sha))
+                return 200, {}
 
         ft = FakeTransport()
         return iolive.BoardWriter(ft), ft
@@ -872,6 +876,82 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(res2["skipped_dup"], ["comment-9201"])
         self.assertEqual(len(ft.puts), 1)
         self.assertTrue(ft.puts[0][2].startswith("[clerk]"))
+
+    def test_r_archive_moves_done_row_and_id_not_reused(self):
+        w, ft = self._writer()
+        done = {"id": 9, "owner": "bai1", "state": "done", "blocked_by": [],
+                "lease_until": 0, "gen": 1, "ref": "ops#53", "title": "归档行",
+                "updated": NOW_I - 25 * 3600, "kind": "work", "src": "",
+                "due": 0, "holder": "", "meta": ""}
+        act = {"kind": "archive-row", "text": "归档", "writes": 1,
+               "draft": None, "archive": 9}
+        res = w.apply([act], [done], {"board/9.tsv": "sha9"}, NOW_I)
+        self.assertEqual(res["written"], [9])
+        self.assertEqual(res["rows"], [])
+        self.assertEqual([p[0] for p in ft.puts],
+                         ["board-archive/9.tsv", "DELETE board/9.tsv"])
+        res2 = w.apply([self._ask_action()], res["rows"], {}, NOW_I)
+        self.assertEqual(res2["written"], [10])
+
+    def test_r_create_collision_retries_next_id(self):
+        # 板行 508：快照陈旧分配到已存在 id，创建失败顺延重试不丢行
+        import iolive
+
+        class CollidingTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append(path)
+                return (422, {}) if path in ("board/1.tsv", "board/2.tsv") else (201, {})
+
+        ft = CollidingTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res["written"], [3])
+        self.assertEqual(res["failed"], [])
+        self.assertEqual(ft.puts, ["board/1.tsv", "board/2.tsv", "board/3.tsv"])
+
+    def test_r_create_non_collision_failure_no_retry(self):
+        # 板行 515：403 等非撞 id 失败不顺延，failed 报真实 id＋状态码
+        import iolive
+
+        class ForbiddenTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append(path)
+                return 403, {}
+
+        ft = ForbiddenTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res["written"], [])
+        self.assertEqual(res["failed"], [1])
+        self.assertEqual(res["failed_detail"], [(1, 403)])
+        self.assertEqual(ft.puts, ["board/1.tsv"])
+
+    def test_r_create_collision_stale_gap_30(self):
+        # 板行 515：实测陈旧差 30（dev max 481 vs main 511），
+        # 顺延上限须覆盖，30 次 422 后仍能落行
+        import iolive
+
+        class StaleTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append(path)
+                n = int(path.split("/")[1].split(".")[0])
+                return (422, {}) if n <= 30 else (201, {})
+
+        ft = StaleTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res["written"], [31])
+        self.assertEqual(res["failed"], [])
+        self.assertEqual(len(ft.puts), 31)
 
     def test_r_breaker_counts_recent_commits(self):
         import iolive
@@ -943,7 +1023,7 @@ class QuotaSuppressionTest(unittest.TestCase):
         self.assertEqual(
             len([a for a in acts3 if a["kind"] == "quota-soft"]), 1)
 
-    def test_quota_unknown_skips_bai0(self):
+    def test_quota_unknown_skips_main(self):
         stamps = {"bai0": {"epoch": NOW_I, "used_pct": None,
                            "reset_at": None, "raw": {}},
                   "bai3": {"epoch": NOW_I, "used_pct": None,
@@ -983,7 +1063,7 @@ class QuotaTest(unittest.TestCase):
         self.assertAlmostEqual(t, 0.467, places=3)
         self.assertAlmostEqual(limit, 0.683, places=3)
 
-    def test_d_auto_assign_excludes_bai0(self):
+    def test_d_auto_assign_excludes_main(self):
         ok = dict(author="bai5", prev_owner="bai2",
                   stamp_fresh=True, quota_ok=True)
         self.assertFalse(clerk_mod.auto_assign_eligible("bai0", **ok))
@@ -1060,6 +1140,117 @@ class ShadowModeTest(unittest.TestCase):
                          "--event-file", os.path.join(FIX, "gh-comment-verdict.json"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("影子板首次播种", r.stdout)
+
+
+class CrossRefLintTest(unittest.TestCase):
+    """跨仓引用误链 lint：裸 #N 只链本仓，仓名+裸号/行 #N 须提示。"""
+
+    def test_pings_ref_in_ops(self):
+        tips = clerk_mod.cross_ref_lint("pings 件双审已齐（muse-pings PR #21）",
+                                        "muse-ops")
+        self.assertEqual(len(tips), 1)
+        self.assertIn("by940528-sudo/muse-pings#21", tips[0])
+
+    def test_trpg_ref_in_ops(self):
+        tips = clerk_mod.cross_ref_lint("TRPG #295 双审在审", "muse-ops")
+        self.assertEqual(len(tips), 1)
+        self.assertIn("by940528-sudo/TRPG-muse#295", tips[0])
+
+    def test_board_row_ref(self):
+        tips = clerk_mod.cross_ref_lint("活板行 #492 已读回", "muse-ops")
+        self.assertEqual(len(tips), 1)
+        self.assertIn("板行 492", tips[0])
+
+    def test_correct_forms_pass(self):
+        body = ("by940528-sudo/muse-pings#21 与板行 492 已读回，"
+                "本仓单 #52 照常裸写；链接 https://github.com/"
+                "by940528-sudo/TRPG-muse/pull/295")
+        self.assertEqual(clerk_mod.cross_ref_lint(body, "muse-ops"), [])
+        # 同仓仓名+裸号不误链
+        self.assertEqual(
+            clerk_mod.cross_ref_lint("muse-pings PR #21", "muse-pings"), [])
+
+    def test_seen_hit_skips_lint(self):
+        # seen 命中（重复事件）只回 noop，不追加 needs-human 提醒
+        ev = {"key": "k1", "type": "comment", "repo": "muse-ops",
+              "number": 52, "body": "见 muse-pings PR #21 与行 #492"}
+        actions = clerk_mod.plan(ev, [], NOW_I, {"k1"})
+        self.assertEqual([a["kind"] for a in actions], ["noop"])
+        # 未去重时同一事件仍出提醒（对照）
+        actions = clerk_mod.plan(ev, [], NOW_I, set())
+        self.assertIn("needs-human", [a["kind"] for a in actions])
+
+    def test_inline_code_and_draft_do_not_self_trigger(self):
+        # 行内代码引反例不误报
+        self.assertEqual(clerk_mod.cross_ref_lint(
+            "反例写法 `muse-pings PR #21`、`行 #492` 不要这样写",
+            "muse-ops"), [])
+        # 提醒草稿全文贴回评论不再命中自己
+        tips = clerk_mod.cross_ref_lint(
+            "见 muse-pings PR #21 与行 #492", "muse-ops")
+        self.assertEqual(len(tips), 2)
+        draft = ("引用格式提醒（裸 # 号只链本仓同号单）：\n"
+                 + "\n".join(f"- {t}" for t in tips))
+        self.assertEqual(clerk_mod.cross_ref_lint(draft, "muse-ops"), [])
+
+
+class SuccessorRowTest(unittest.TestCase):
+    """多步父单 PR 合入后自动放后继行；doing 租约过期定时回收。"""
+
+    def _row(self, **kw):
+        r = {"id": 2, "owner": "bai5", "state": "doing", "blocked_by": [],
+             "lease_until": NOW_I + 3600, "gen": 3, "ref": "trpg#80",
+             "title": "LT-3", "updated": NOW_I, "kind": "", "src": "",
+             "due": "", "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def test_merged_nonlast_parent_doing_gets_successor(self):
+        # 机读行只读首行：单／末件须同处首行单行格式
+        ev = {"key": "pr-296:merged", "type": "pr-merged",
+              "repo": "TRPG-muse", "number": 296,
+              "body": "单：#80｜末件：否", "issue_bodies": {}}
+        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        succ = [a for a in actions if a["kind"] == "successor-row"]
+        self.assertEqual(len(succ), 1)
+        self.assertEqual(succ[0]["row"]["owner"], "bai5")
+        self.assertEqual(succ[0]["row"]["ref"], "trpg#80")
+        self.assertEqual(succ[0]["row"]["state"], "ready")
+
+    def test_no_successor_when_ready_exists_or_last(self):
+        ev = {"key": "pr-296:merged", "type": "pr-merged",
+              "repo": "TRPG-muse", "number": 296,
+              "body": "单：#80｜末件：否", "issue_bodies": {}}
+        rows = [self._row(), self._row(id=9, state="ready")]
+        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        self.assertNotIn("successor-row", [a["kind"] for a in actions])
+        # review/check ready 行不算已有后继，不抑制后继行
+        rows = [self._row(), self._row(id=9, state="ready", kind="review")]
+        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        self.assertIn("successor-row", [a["kind"] for a in actions])
+        # 末件：是 不放后继行
+        ev = dict(ev, body="单：#80｜末件：是")
+        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        self.assertNotIn("successor-row", [a["kind"] for a in actions])
+
+    def test_no_last_marker_no_successor_close_still_planned(self):
+        # 无末件标记（is_last=None）：不放后继行，关单照常规划不被吞
+        ev = {"key": "pr-296:merged", "type": "pr-merged",
+              "repo": "TRPG-muse", "number": 296,
+              "body": "Closes #80",
+              "issue_bodies": {"80": "关闭条件：机械"}}
+        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        kinds = [a["kind"] for a in actions]
+        self.assertNotIn("successor-row", kinds)
+        self.assertIn("close-issue", kinds)
+
+    def test_lease_expired_plan(self):
+        rows = [self._row(lease_until=NOW_I - 1),
+                self._row(id=3, lease_until=NOW_I + 3600)]
+        actions = clerk_mod.plan_lease_expired(rows, NOW_I)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["update"]["set"]["state"], "ready")
+        self.assertEqual(actions[0]["update"]["set"]["gen"], 4)
 
 
 if __name__ == "__main__":

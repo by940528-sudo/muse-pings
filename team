@@ -76,7 +76,7 @@ import teamlib
 REPO = "by940528-sudo/muse-pings"
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
 T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
-LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
+LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小时：team next 周期 15/45 分钟、戳过期 1 小时，1 小时覆盖至少一轮提醒不误伤在办
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
@@ -148,6 +148,7 @@ def parse_stamp(text):
 
 
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
+ARCHIVED_IDS = set()  # board-archive/ 行 id（read_state 填）：不复用，blocked_by 指向视为已解
 
 
 def read_state():
@@ -170,6 +171,12 @@ def read_state():
             shas[path] = parts[2]
             paths.append(path)
     rows, stamps, stamp_meta = [], {}, {}
+    ARCHIVED_IDS.clear()
+    for path in paths:
+        if path.startswith("board-archive/") and path.endswith(".tsv"):
+            stem = path[len("board-archive/"):-len(".tsv")]
+            if stem.isdigit():
+                ARCHIVED_IDS.add(int(stem))
     # 读路（评审第四节便宜事 1）：fetch 后 reset --hard 到 origin/main，
     # 直接读盘——旧路 per-file `git show` 在本机实测约 44ms/文件、340 个
     # 板+戳文件约 15 秒/次，是写板慢的主导项（2026-12-10 实测，见
@@ -299,8 +306,7 @@ def commit(fn, message, retries=5):
                 # id 改为当前最大值+1 重试创建，不整笔重读全表——抢号是
                 # add 最高频的冲突形态，整笔重读要再付一遍读路成本。
                 for _bump in range(5):
-                    row["id"] = max((r["id"] for r in rows),
-                                    default=row["id"]) + 1
+                    row["id"] = teamlib.next_row_id(rows, ARCHIVED_IDS)
                     ok, status, detail = api_cas_write(
                         row_path(row["id"]), dump_row(row), message, None)
                     if ok:
@@ -320,7 +326,7 @@ def commit(fn, message, retries=5):
     raise RuntimeError(f"write conflict after {retries} retries（末次见上）")
 
 
-# 旧自报值（main() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
+# 旧自报值（bai0() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
 # 填入）。v9 起写戳不再用它：三数由 fresh_stamp_report 机械取数，自报
 # 参数只保留解析兼容（旧轮次正文还带着），写戳时忽略并在 next 注明。
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
@@ -669,6 +675,7 @@ def begin(me, write_stamp=False):
         prev = meta.get(me, {})
         prev_epoch = stamps_all.get(me)
         BEGIN_INFO["rows_at_begin"] = rows_all
+        BEGIN_INFO["stamp_meta"] = meta
     except Exception:
         prev, prev_epoch = {}, None
     if write_stamp:
@@ -723,7 +730,7 @@ def reap(rows, stamps, t):
     0) blocked_by 全为行号且全部 done → 清空 blocked_by（自动 ready）。
        含自由文本（如 bai0）的门控永不自动解除。
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
-    2) doing 租约过期且 owner 戳过期 → 同样改派（state 回 ready），gen+1。
+    2) doing 租约过期 → 回 ready（owner 不变，gen+1），只是重新提醒 owner，不换人。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
     护栏（v4）：owner 在 stamps 里根本没有条目＝从未落戳＝未迁移上新系统，
     其行永不回收（哪怕时间条件满足），只计入跳过数并在输出里打印
@@ -733,8 +740,7 @@ def reap(rows, stamps, t):
     changes, changed = [], set()
     by_id = {r["id"]: r for r in rows}
     for r in rows:
-        if (r["blocked_by"] and all(isinstance(b, int) for b in r["blocked_by"])
-                and all(by_id.get(b, {}).get("state") == "done" for b in r["blocked_by"])):
+        if teamlib.blocked_resolved(r["blocked_by"], by_id, ARCHIVED_IDS):
             r["blocked_by"] = []
             r["updated"] = t
             changed.add(r["id"])
@@ -758,17 +764,17 @@ def reap(rows, stamps, t):
             if r["owner"] not in stamps:
                 if r["owner"] != "pool":
                     skipped += 1  # 护栏同上
-            elif stamp_stale(stamps, r["owner"], t):
-                new = pick_new_owner(rows, stamps, r["owner"], t)
-                if new:
-                    changes.append(f"#{r['id']} doing 租约过期且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
-                    r["owner"] = new
-                    r["state"] = "ready"
-                    r["lease_until"] = 0
-                    r["gen"] += 1
-                    r["updated"] = t
-                    r["holder"] = ""
-                    changed.add(r["id"])
+            else:
+                # 租约过期即回收为 ready（owner 不变）：owner 活着但
+                # 没续做时，doing 不许静默挂着；ready 在 next 输出
+                # 里是可行动项，认领即续租。
+                changes.append(f"#{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{r['gen']+1}）")
+                r["state"] = "ready"
+                r["lease_until"] = 0
+                r["gen"] += 1
+                r["updated"] = t
+                r["holder"] = ""
+                changed.add(r["id"])
     # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
     # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
     # 2×T1 仍无动作 -> 退回 pool（gen+1）。戳过期者走上面的改派规则。
@@ -901,17 +907,14 @@ def cmd_next(me):
     def fn(rows, stamps, shas):
         stamps[me] = t
         changes, changed = reap(rows, stamps, t)
-        # 本人 doing 行租约顺手续期（人活着且在看表）；被我另一会话
-        # 持有（holder 不同）的行不续——那个会话自己会续（评审 §3-4）
+        # doing 租约不因 next 自动续期：续租只发生在 claim（真动手）。
+        # 自动续期会让无人续做的 doing 永不过期、永不回收。
         for r in rows:
             if r["owner"] == me and r["state"] == "doing":
                 if holder_conflict(r, me):
                     continue
                 if not (r.get("holder") or ""):
                     r["holder"] = my_holder(me)  # 老行顺手补 holder
-                    changed.add(r["id"])
-                if r["lease_until"] < t + 3600:
-                    r["lease_until"] = t + LEASE
                     changed.add(r["id"])
         return writes_of(rows, shas, changed), changes
 
@@ -939,6 +942,10 @@ def cmd_next(me):
     except Exception:
         _snap = "origin/main（提交时刻未读到）"
     print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
+    _meta = dict(BEGIN_INFO.get("stamp_meta") or {})
+    _meta[me] = BEGIN_INFO.get("report") or {}
+    for _line in teamlib.duty_lines(rows, _meta, t):
+        print("  " + _line)
     qn = quota_numbers(BEGIN_INFO.get("report") or {}, t)
     if BEGIN_INFO.get("report_source"):
         print(f"  戳三数来源：{BEGIN_INFO['report_source']}")
@@ -1030,7 +1037,7 @@ def cmd_add(me, owner, title, ref, blocked_by):
                 f"add refused: open row #{exact['id']} already has identical "
                 f"ref+owner+title (duplicate-row guard: differentiate the "
                 f"title, or close the old row first)")
-        nid = (max((r["id"] for r in rows), default=0) + 1)
+        nid = teamlib.next_row_id(rows, ARCHIVED_IDS)
         row = {"id": nid, "owner": owner, "state": "ready",
                "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
                "ref": teamlib.normalize_ref(ref),
@@ -1067,11 +1074,11 @@ def cmd_claim(me, tid, takeover=False):
                 raise ContentionError(
                     f"#{tid} 由你另一会话在办（holder={conflict}），确认其已死用 "
                     f"team claim --takeover {tid}")
-            if conflict:
-                r["holder"] = my_holder(me)
-                r["lease_until"] = t + LEASE
-                r["updated"] = t
-                changed.add(tid)
+            # 显式 claim 即续租（真动手信号）；next 不自动续
+            r["holder"] = my_holder(me)
+            r["lease_until"] = t + LEASE
+            r["updated"] = t
+            changed.add(tid)
             return writes_of(rows, shas, changed), (r, was_pool, None)
         if r["state"] != "ready":
             raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")
@@ -1262,7 +1269,7 @@ def _valid_report(kind, v):
     return 0 <= int(v) <= 100 if kind == "used_pct" else True
 
 
-def main():
+def bai0():
     args = sys.argv[1:]
     me = os.environ.get("TEAM_USER", "")
     if "--as" in args:
@@ -1339,4 +1346,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(bai0())

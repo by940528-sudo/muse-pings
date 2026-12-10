@@ -164,3 +164,11 @@ def put_contents(repo, path, content, message, sha=None):
     if sha:
         body["sha"] = sha
     return call("PUT", repo, path, body)
+
+
+def delete_contents(repo, path, message, sha=None):
+    """删仓内文件（归档移行用）：Contents API DELETE 须带现行 blob sha。"""
+    body = {"message": message}
+    if sha:
+        body["sha"] = sha
+    return call("DELETE", repo, path, body)
