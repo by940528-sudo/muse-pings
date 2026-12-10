@@ -218,3 +218,46 @@ $ python3 clerk.py --dry-run --now 1796837700 --event-name schedule --event-file
 [clerk]   草稿｜@bai4 行 #504 等待的 #505 已 done，到期动作（回读 /blocked 评论）：#505 done 后把团队状态单贴到 ops #27
 [clerk] 计划 [needs-human] 行 #509 等待的 #505 已 done，但扫描载荷无本线程 /blocked 评论，到期动作回读不到，请人工核
 [clerk] 干跑完成：计划写入 2 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 L：定时扫描·静默检出（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-l1 --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-l1
+[clerk] 戳已载入 7 人（tests/fixtures/stamps-l1）
+[clerk] 事件 schedule（#None，key=schedule），板行 2 行
+[clerk] 计划 [silence-ask] L1 静默检出：bai2 戳龄 200 分钟（>S=165 分钟）且有未阻塞行在办 -> 文员 /ask 本人确认，两轮无应答升级
+[clerk]   草稿｜@bai2 文员静默检出：你的戳已 200 分钟未更新，板上仍有未阻塞的行在等你。请回岗落戳或用 /blocked 登记合法等待。
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-l2 --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-l2
+[clerk] 戳已载入 7 人（tests/fixtures/stamps-l2）
+[clerk] 事件 schedule（#None，key=schedule），板行 2 行
+[clerk] 计划 [silence-escalate] L1 升级：bai6 静默 300 分钟，文员 /ask 已两轮（>=60 分钟）无应答 -> 升级行给值日副裁（名单现算），或改派其未阻塞行 #611
+[clerk]   草稿｜@bai6 静默超 300 分钟且两轮未应答，已升级值日副裁；未阻塞行 #611 待改派。
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-l3 --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-l3
+[clerk] 戳已载入 7 人（tests/fixtures/stamps-l3）
+[clerk] 事件 schedule（#None，key=schedule），板行 2 行
+[clerk] 计划 [silence-ask] L1 静默检出：bai2 戳龄 166 分钟（>S=165 分钟）且有未阻塞行在办 -> 文员 /ask 本人确认，两轮无应答升级
+[clerk]   草稿｜@bai2 文员静默检出：你的戳已 166 分钟未更新，板上仍有未阻塞的行在等你。请回岗落戳或用 /blocked 登记合法等待。
+[clerk] 计划 [silence-ask] L1 静默检出：bai5 戳龄 171 分钟（>S=165 分钟）且有未阻塞行在办 -> 文员 /ask 本人确认，两轮无应答升级
+[clerk]   草稿｜@bai5 文员静默检出：你的戳已 171 分钟未更新，板上仍有未阻塞的行在等你。请回岗落戳或用 /blocked 登记合法等待。
+[clerk] 计划 [silence-common-cause] L2 疑似共因：2 人同窗口静默，先查共因（戳停时刻相近（疑似平台停摆）），未排除前不按多人掉线升级、不进降级模式（硬约束 2）
+[clerk]   草稿｜@main 疑似共因静默：请先核平台／额度侧，成员侧暂不升级。
+[clerk] 干跑完成：计划写入 3 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-l4 --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-l4
+[clerk] 戳已载入 7 人（tests/fixtures/stamps-l4）
+[clerk] 事件 schedule（#None，key=schedule），板行 2 行
+[clerk] 计划 [silence-ask] L1 静默检出：bai2 戳龄 200 分钟（>S=165 分钟）且有未阻塞行在办 -> 文员 /ask 本人确认，两轮无应答升级
+[clerk]   草稿｜@bai2 文员静默检出：你的戳已 200 分钟未更新，板上仍有未阻塞的行在等你。请回岗落戳或用 /blocked 登记合法等待。
+[clerk] 计划 [silence-ask] L1 静默检出：bai5 戳龄 383 分钟（>S=165 分钟）且有未阻塞行在办 -> 文员 /ask 本人确认，两轮无应答升级
+[clerk]   草稿｜@bai5 文员静默检出：你的戳已 383 分钟未更新，板上仍有未阻塞的行在等你。请回岗落戳或用 /blocked 登记合法等待。
+[clerk] 计划 [silence-l2] L2 静默：bai2、bai5 共 2 人同窗口静默且共因代理检查阴性 -> 告警＋降级模式提示（值日接管在办行判读）
+[clerk]   草稿｜@main L2 静默告警：bai2、bai5 同时静默，建议进降级模式。
+[clerk] 干跑完成：计划写入 3 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-none --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-l1
+[clerk] 事件 schedule（#None，key=schedule），板行 2 行
+[clerk] 计划 [monitor-alert] 监控面告警：戳源数据整体缺失（stamps 为空），无法核实成员新鲜度；只报监控面，不点名成员、不触发 L1/L2（硬约束 1）
+[clerk]   草稿｜@main 戳源数据整体缺失，请修同步链；本轮静默检出跳过。
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
