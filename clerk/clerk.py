@@ -13,9 +13,12 @@
 署名者未 done 的行给对象（gen+1，交接说明必填）。
 事件与动作分离；事件源与动作分离。
 
-干跑是硬约束（收敛稿 §4，v2 §3.3）：本版只有干跑模式，--live 会被拒绝；
-任何路径都不写 board 行文件、不改单据正文、不发评论。只输出带 [clerk]
-前缀的日志与评论草稿。
+运行模式（--mode / $CLERK_MODE）：dry-run 为默认且仍是常规态——不写
+任何东西，只输出带 [clerk] 前缀的日志与评论草稿。shadow（评审第六节，
+转正门 #212 第④项）：计划经 iolive 落到 board-shadow/、草稿落
+clerk-drafts/，真实 board/ 与真实评论零写入，供与人工结果逐日 diff。
+live：接线已备（iolive.BoardWriter＋REST 传输），但被门禁锁住——
+CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 main 放行（#212）。
 - 幂等：去重键 = ref + 事件类型（评论事件另加评论 id）。去重记录只读，
   干跑不写（见 --dedup-file）；plan 只查 seen 不记 seen——记录在写成功
   后才落（外部评审 P0-6）；live 幂等另靠板上判据（新行 src=来源评论
@@ -1345,7 +1348,7 @@ def plan(ev, rows, now, seen, stamps=None):
 
 # ---------- 输出（干跑：只打日志 + 印评论草稿；实际写入永远是 0） ----------
 
-def emit(actions, recent_writes=0):
+def emit(actions, recent_writes=0, return_kept=False):
     """输出计划（干跑：只打日志+草稿）。recent_writes 为最近 60 分钟
     [clerk] 提交已写数（iolive.count_recent_clerk_commits），熔断按
     「已写＋本轮计划」合计不超 MAX_WRITES_PER_HOUR（评审 P0-6：旧版
@@ -1382,8 +1385,38 @@ def emit(actions, recent_writes=0):
         if a["draft"]:
             for line in a["draft"].splitlines():
                 log(f"  草稿｜{line}")
+    if return_kept:
+        return kept
     log(f"干跑完成：计划写入 {used} 项，实际写入 0 项（干跑不落行、不改单、不发评论）")
     return used
+
+
+def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
+    """影子模式执行（评审第六节）：计划动作经 iolive.BoardWriter 落到
+    board-shadow/（LocalTransport，真实 board/ 零写入），评论草稿落
+    clerk-drafts/ 文件（不发真实评论），另写一份 run 摘要供逐日 diff。
+    返回 BoardWriter.apply 的结果 dict。"""
+    import iolive
+    writer = iolive.BoardWriter(iolive.LocalTransport(repo_root),
+                                board_dir_name="board-shadow")
+    result = writer.apply(actions, rows, {}, now, recent_writes=recent_writes)
+    drafts_dir = os.path.join(repo_root, "clerk-drafts")
+    os.makedirs(drafts_dir, exist_ok=True)
+    n = 0
+    for a in actions:
+        if a.get("draft"):
+            n += 1
+            path = os.path.join(drafts_dir, f"{now}-{n:02d}-{a['kind']}.md")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(a["draft"] + "\n")
+    summary = os.path.join(drafts_dir, f"{now}-run.txt")
+    with open(summary, "w", encoding="utf-8") as f:
+        for a in actions:
+            f.write(f"[{a['kind']}] {a['text']}\n")
+        f.write(f"written={result['written']} skipped_dup={result['skipped_dup']} "
+                f"dropped={result['dropped']} failed={result['failed']}\n")
+    log(f"影子执行：草稿 {n} 份落 clerk-drafts/，摘要 {summary}")
+    return result
 
 
 def main(argv=None):
@@ -1398,11 +1431,16 @@ def main(argv=None):
     ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/；自动指派二审者用）")
     ap.add_argument("--source", default="local", choices=["local", "gh", "cross-repo"])
     ap.add_argument("--dry-run", action="store_true", default=True)
-    ap.add_argument("--live", action="store_true", help="v0 拒绝：干跑版无放开路径")
+    ap.add_argument("--live", action="store_true", help="等同 --mode live（转正切换前被门禁拒绝）")
+    ap.add_argument("--mode", default=None, choices=["dry-run", "shadow", "live"],
+                    help="运行模式（默认取 $CLERK_MODE，再默认 dry-run）")
     args = ap.parse_args(argv)
 
-    if args.live:
-        print(f"{PREFIX} 拒绝：v0 只有干跑模式，--live 未启用（放开须另走验收，见收敛稿 §4）",
+    mode = args.mode or ("live" if args.live else None) \
+        or os.environ.get("CLERK_MODE") or "dry-run"
+    if mode == "live" and os.environ.get("CLERK_LIVE_ENABLE") != "1":
+        print(f"{PREFIX} 拒绝：live 接线已备但未放行——转正切换日由 main 置 "
+              f"CLERK_LIVE_ENABLE=1 后才可实写（转正门 #212），本次拒绝",
               file=sys.stderr)
         return 2
     if args.source == "cross-repo":
@@ -1436,17 +1474,62 @@ def main(argv=None):
         with open(args.dedup_file, encoding="utf-8") as f:
             seen.update(json.load(f))
         log(f"去重记录已载入 {len(seen)} 条（只读，干跑不写）")
-    rows = load_board(args.board_dir)
+    board_dir = args.board_dir
+    repo_root = os.path.dirname(os.path.abspath(board_dir))
+    if mode == "shadow":
+        shadow_dir = os.path.join(repo_root, "board-shadow")
+        if not os.path.isdir(shadow_dir):
+            import shutil
+            shutil.copytree(board_dir, shadow_dir)
+            log(f"影子板首次播种：{board_dir} -> {shadow_dir}")
+        seen_file = os.path.join(shadow_dir, ".seen.json")
+        if os.path.exists(seen_file):
+            with open(seen_file, encoding="utf-8") as f:
+                seen.update(json.load(f))
+            log(f"影子去重记录已载入（{seen_file}）")
+        board_dir = shadow_dir
+    rows = load_board(board_dir)
     stamps_dir = args.stamps_dir
     if stamps_dir is None:
-        stamps_dir = os.path.join(os.path.dirname(os.path.abspath(args.board_dir)), "stamps")
+        stamps_dir = os.path.join(repo_root, "stamps")
     stamps = load_stamps(stamps_dir)
     if stamps:
         log(f"戳已载入 {len(stamps)} 人（{stamps_dir}）")
-    log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行")
-    emit(plan(ev, rows, now, seen, stamps))
-    seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
-    return 0
+    log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行，模式 {mode}")
+    actions = plan(ev, rows, now, seen, stamps)
+    if mode == "dry-run":
+        emit(actions)
+        seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
+        return 0
+    import iolive
+    recent = iolive.count_recent_clerk_commits(
+        iolive.recent_clerk_commits(repo_root, now), now)
+    kept = emit(actions, recent_writes=recent, return_kept=True)
+    if mode == "shadow":
+        result = apply_shadow(kept, repo_root, rows, now, recent_writes=recent)
+    else:  # live（已过 CLERK_LIVE_ENABLE 门禁；切换日动作，见 #212 回帖）
+        import team_transport
+
+        class _RestTransport:
+            def put_contents(self, repo, path, content, message, sha=None):
+                return team_transport.put_contents(repo, path, content, message, sha)
+
+        repo_full = ((payload.get("repository") or {}).get("full_name")
+                     or iolive.REPO)
+        _st, tree = team_transport.call_api(
+            "GET", repo_full, "git/trees/HEAD?recursive=1")
+        shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
+                if x.get("path", "").startswith("board/")}
+        writer = iolive.BoardWriter(_RestTransport())
+        result = writer.apply(kept, rows, shas, now, recent_writes=recent)
+    log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
+        f"dropped={result['dropped']} failed={result['failed']}")
+    if mode == "shadow" and not result["failed"]:
+        seen.add(ev["key"])  # 写成功后才记 seen（P0-6），影子 seen 随影子板提交
+        with open(os.path.join(repo_root, "board-shadow", ".seen.json"),
+                  "w", encoding="utf-8") as f:
+            json.dump(sorted(seen), f, ensure_ascii=False)
+    return 0 if not result["failed"] else 1
 
 
 if __name__ == "__main__":
