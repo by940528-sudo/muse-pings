@@ -60,10 +60,13 @@ class BoardWriter:
     """CAS 写板执行器。transport 须有 put_contents(repo, path, content,
     message, sha) -> (status, data)（team_transport 同形）。"""
 
-    def __init__(self, transport, repo=REPO, board_dir_name="board"):
+    def __init__(self, transport, repo=REPO, board_dir_name="board",
+                 archive_dir_name="board-archive"):
         self.transport = transport
         self.repo = repo
         self.board_dir_name = board_dir_name
+        self.archive_dir_name = archive_dir_name
+        self.archived_ids = set()  # 调用方填：归档 id 集合，新 id 不复用
 
     def _put_row(self, row, expect_sha, message):
         """返回 HTTP 状态码（调用方据此区分撞 id 与其他失败）。"""
@@ -86,6 +89,39 @@ class BoardWriter:
         dropped = 0
         used = recent_writes
         for a in actions:
+            if a.get("archive") and a.get("writes"):
+                if used + a["writes"] > MAX_WRITES_PER_HOUR:
+                    dropped += 1
+                    continue
+                row = by_id.get(a["archive"])
+                if row is None or row["state"] != "done":
+                    failed.append(a["archive"])
+                    continue
+                # 先写归档副本再删原件，任一步失败下轮重试幂等。
+                msg = f"{COMMIT_PREFIX} archive #{row['id']}"
+                st, _ = self.transport.put_contents(
+                    self.repo, f"{self.archive_dir_name}/{row['id']}.tsv",
+                    teamlib.dump_row(row), msg, None)
+                ok = st in (200, 201, 422)  # 422：归档副本已存在
+                if ok:
+                    dele = getattr(self.transport, "delete_contents", None)
+                    if dele is None:
+                        ok = False
+                    else:
+                        st2, _ = dele(
+                            self.repo,
+                            f"{self.board_dir_name}/{row['id']}.tsv", msg,
+                            shas.get(f"{self.board_dir_name}/{row['id']}.tsv"))
+                        ok = st2 in (200, 201)
+                if ok:
+                    rows.remove(row)
+                    del by_id[row["id"]]
+                    self.archived_ids.add(row["id"])
+                    written.append(row["id"])
+                    used += a["writes"]
+                else:
+                    failed.append(row["id"])
+                continue
             payload = a.get("row") or a.get("update")
             if not payload or not a.get("writes"):
                 continue
@@ -106,7 +142,7 @@ class BoardWriter:
                 if not teamlib.valid_owner(new.get("owner", "")):
                     failed.append(new.get("id"))
                     continue  # 写入边界校验：owner 不在成员集合拒写
-                new["id"] = teamlib.next_row_id(rows)
+                new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])
                 new.setdefault("lease_until", 0)
@@ -179,4 +215,12 @@ class LocalTransport:
         data = content.encode("utf-8") if isinstance(content, str) else content
         with open(dest, "wb") as f:
             f.write(data)
+        return 200, {}
+
+    def delete_contents(self, repo, path, message, sha=None):
+        dest = os.path.join(self.root, path)
+        try:
+            os.remove(dest)
+        except FileNotFoundError:
+            return 404, {}
         return 200, {}

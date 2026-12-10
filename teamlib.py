@@ -152,8 +152,48 @@ def dump_row(r):
     return BOARD_HDR + "\n" + row_line(r) + "\n"
 
 
-def next_row_id(rows):
-    return max([r["id"] for r in rows], default=0) + 1
+def next_row_id(rows, archived_ids=()):
+    """新行 id：活板与归档取最大 +1，归档过的 id 永不复用。"""
+    ids = [r["id"] for r in rows] + [int(x) for x in archived_ids or ()]
+    return max(ids, default=0) + 1
+
+
+# ---------- done 行归档 ----------
+
+ARCHIVE_AFTER_SEC = 24 * 3600
+ARCHIVE_PER_RUN = 10  # 单轮归档上限
+
+
+def archive_candidates(rows, now):
+    """done 且 updated 距今超 24h 的行（updated 即置 done 时刻），按 id 序。"""
+    return sorted((r for r in rows or ()
+                   if r["state"] == "done"
+                   and r.get("updated")
+                   and now - r["updated"] > ARCHIVE_AFTER_SEC),
+                  key=lambda r: r["id"])
+
+
+def blocked_resolved(blocked_by, by_id, archived_ids=()):
+    """blocked_by 全为行号且每号或在板 done、或已归档 -> 已解。
+    含自由文本门控永不自动解；指向不存在行号不算解（防笔误误解）。"""
+    if not blocked_by:
+        return False
+    arch = {int(x) for x in archived_ids or ()}
+    return all(isinstance(b, int)
+               and (b in arch
+                    or (by_id.get(b) or {}).get("state") == "done")
+               for b in blocked_by)
+
+
+def archived_ids_in_dir(archive_dir):
+    """board-archive/ 目录内 <id>.tsv 文件名 -> id 集合（不读内容）。"""
+    import os
+    out = set()
+    if archive_dir and os.path.isdir(archive_dir):
+        for name in os.listdir(archive_dir):
+            if name.endswith(".tsv") and name[:-4].isdigit():
+                out.add(int(name[:-4]))
+    return out
 
 
 # ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------
@@ -375,3 +415,81 @@ def checked_owner(name, fallback="main"):
     if name in VALID_OWNERS:
         return name, False
     return fallback, True
+
+
+# ---------- 值日三人 ----------
+# unknown 不剔除只标注：取不到数不等于没量。
+
+DUTY_EPOCH_DATE = datetime(2026, 12, 8, tzinfo=JST).date()
+DUTY_EXCLUDED = frozenset({"bai0", "main", "pool"})
+
+
+def duty_members(rows, stamp_meta):
+    names = set(stamp_meta or ()) | {r["owner"] for r in rows or ()}
+    return sorted(n for n in names if n not in DUTY_EXCLUDED)
+
+
+def _duty_quota(name, stamp_meta, now):
+    """返回 (eligible, label)：label 为余量展示（used% 或 unknown）。"""
+    meta = (stamp_meta or {}).get(name) or {}
+    used = meta.get("used_pct")
+    if used is None or used == "unknown":
+        return True, "used unknown"
+    try:
+        used_i = int(used)
+    except (TypeError, ValueError):
+        return True, "used unknown"
+    if used_i >= 100:
+        return False, f"used {used_i}% 满格"
+    qn = quota_numbers(meta, now)
+    if qn is None:
+        return True, f"used {used_i}%（reset unknown）"
+    u, _t, limit, _rem = qn
+    if u > limit:
+        return False, f"used {used_i}% 超软档"
+    return True, f"used {used_i}%"
+
+
+def duty_trio(rows, stamp_meta, now):
+    """机械现算今日值日三人。返回 dict：
+    members 全集、roster [(角色, 代号, 余量label)] 至多 3 人、
+    skipped [(代号, 剔除原因)]（轮值序上被没量跳过者）。"""
+    members = duty_members(rows, stamp_meta)
+    if not members:
+        return {"members": [], "roster": [], "skipped": []}
+    today = datetime.fromtimestamp(now, JST).date()
+    idx = (today - DUTY_EPOCH_DATE).days % len(members)
+    order = members[idx:] + members[:idx]
+    roles = ("值日", "副值日一", "副值日二")
+    roster, skipped = [], []
+    for name in order:
+        if len(roster) >= 3:
+            break
+        ok, label = _duty_quota(name, stamp_meta, now)
+        if ok:
+            roster.append((roles[len(roster)], name, label))
+        else:
+            skipped.append((name, label))
+    return {"members": members, "roster": roster, "skipped": skipped}
+
+
+def duty_lines(rows, stamp_meta, now):
+    """team next 头部两行：名单行＋路由行。"""
+    d = duty_trio(rows, stamp_meta, now)
+    if not d["roster"]:
+        head = "值日三人：无可用（全员没量或成员集为空），请裁/改派行挂 pool 等重置"
+    else:
+        head = "值日三人：" + "／".join(
+            f"{role} {name}（{label}）" for role, name, label in d["roster"])
+        if len(d["roster"]) < 3:
+            head += f"（仅 {len(d['roster'])} 人可用，其余没量）"
+    if d["skipped"]:
+        head += "；没量顺延跳过：" + "、".join(
+            f"{n}（{why}）" for n, why in d["skipped"])
+    route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/一审/二审/"
+             "当事人）或没量，顺延副值日一、副值日二。CR 直接丢活板池子不指人，"
+             "pool 两审、作者不自审、两审不同人；全部仓 PR 统一向 dev 合并，"
+             "dev→main 同样丢池子两审后合并，不用 bai0 审，游戏仓合完放行 bai0 "
+             "拉取并更新游戏空间（工具/spec 合 dev 后须等发版才生效，"
+             "自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
+    return [head, route]
