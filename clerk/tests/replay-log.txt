@@ -359,3 +359,51 @@ $ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event
 [clerk] 事件 comment（#701，key=comment-9244），板行 3 行
 [clerk] 计划 [noop] /handoff 对象即署名者本人（bai4），不交接（#701）
 [clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 K 补：blocked-due 跨轮抑制（bai1 一审打回返工，行 #297）（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name schedule --event-file tests/fixtures/scan-514.json --board-dir tests/fixtures/board-k2
+[clerk] 事件 schedule（#None，key=schedule），板行 2 行
+[clerk] 计划 [noop] 行 #514 等待到期已提醒过：#515 已 done 且本线程已有文员提醒评论，跨轮抑制不重复提醒；请行主执行到期动作后清 blocked_by 中的 #515
+[clerk] 计划 [monitor-alert] 监控面告警：戳源数据整体缺失（stamps 为空），无法核实成员新鲜度；只报监控面，不点名成员、不触发 L1/L2（硬约束 1）
+[clerk]   草稿｜@main 戳源数据整体缺失，请修同步链；本轮静默检出跳过。
+[clerk] 计划 [team-status] 团队状态单已生成（成员 1 人、活行 1 行、main 队列 0 行）
+[clerk]   草稿｜【团队状态单｜2026-12-10 02:35 JST】
+[clerk]   草稿｜bai4：无戳；活行 1（doing 1／ready 0）；合法等待 1；额度未报
+[clerk]   草稿｜main 队列 0 行（按龄排序）：
+[clerk]   草稿｜合法等待 1 行：#514 等 #515
+[clerk] 干跑完成：计划写入 2 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 L 补：静默跨轮抑制——已问未满两轮不重问／已升级不重复升级（bai1 一审打回返工，行 #297）（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-l2 --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-l2b
+[clerk] 戳已载入 7 人（tests/fixtures/stamps-l2）
+[clerk] 事件 schedule（#None，key=schedule），板行 2 行
+[clerk] 计划 [noop] L1 静默等待：bai6 已于 2026-12-10 02:05 JST 被 /ask（行 #612），未满两轮（已问 30 分钟 <60 分钟），本轮不重复 /ask；下轮判读 2026-12-10 03:05 JST（届时仍无应答则升级）
+[clerk] 计划 [team-status] 团队状态单已生成（成员 7 人、活行 2 行、main 队列 0 行）
+[clerk]   草稿｜【团队状态单｜2026-12-10 02:35 JST】
+[clerk]   草稿｜bai1：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai2：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai3：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai4：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai5：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai6：戳龄 300 分钟（超 S）；活行 2（doing 1／ready 1）；合法等待 0；额度已用 30%
+[clerk]   草稿｜main：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜main 队列 0 行（按龄排序）：
+[clerk]   草稿｜合法等待 0 行
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-l2 --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-l2c
+[clerk] 戳已载入 7 人（tests/fixtures/stamps-l2）
+[clerk] 事件 schedule（#None，key=schedule），板行 3 行
+[clerk] 计划 [noop] L1 静默已升级：bai6 的升级行 #613 已建（2026-12-10 01:33 JST）且未关闭，跨轮抑制不重复升级；值日副裁处置前文员不再动作
+[clerk] 计划 [team-status] 团队状态单已生成（成员 7 人、活行 3 行、main 队列 0 行）
+[clerk]   草稿｜【团队状态单｜2026-12-10 02:35 JST】
+[clerk]   草稿｜bai1：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai2：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai3：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai4：戳龄 11 分钟；活行 1（doing 0／ready 1）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai5：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜bai6：戳龄 300 分钟（超 S）；活行 2（doing 1／ready 1）；合法等待 0；额度已用 30%
+[clerk]   草稿｜main：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 30%
+[clerk]   草稿｜main 队列 0 行（按龄排序）：
+[clerk]   草稿｜合法等待 0 行
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
