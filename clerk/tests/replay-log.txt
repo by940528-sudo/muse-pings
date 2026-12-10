@@ -456,5 +456,27 @@ $ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps
 === 回放 P：PR 未合入关闭建核去向行（旧工具审计 B 补）（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
 $ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-closed-281.json --board-dir tests/fixtures/board-p
 [clerk] 事件 pr-closed（#281，key=pr-281:closed-unmerged），板行 3 行
-[clerk] 计划 [check-closure-row] 建「核 PR 未合入关闭去向」行给 bai4：PR #281 未合入即关闭，其未完行 #951 不自动 done，请作者核去向（重开／改目标／关行）
+[clerk] 计划 [check-closure-row] 建「核 PR 未合入关闭去向」行给 main（身份缺失：PR 正文无机读行执行人，暂落 main）：PR #281 未合入即关闭，其未完行 #951 不自动 done，请作者核去向（重开／改目标／关行）
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 Q：真实载荷形状——GitHub 文档 schema 夹具（外部评审 P0-1/P0-5）（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/gh-pr-merged.json --board-dir tests/fixtures/board-a
+[clerk] 事件 pr-merged（#101，key=pr-101:merged），板行 3 行
+[clerk] 计划 [row-done] 行 #201 置 done（ref=trpg#101，owner=bai2）
+[clerk] 计划 [check-closure-row] 建「核关闭条件」行给 bai2：ref=trpg#89，待核 #89 关闭条件
+[clerk] 计划 [board-view] 单 #89 首行草稿
+[clerk]   草稿｜【板视图｜2026-12-10 02:35 JST】球在 bai3 · 行 #202（doing） · PR #101 已合入，待核关闭条件 · 单 #89
+[clerk]   草稿｜  另有未完行 1 行：#203（doing，bai4）[bai4] #89 分工 C：对账收尾
+[clerk] 干跑完成：计划写入 3 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/gh-comment-verdict.json --board-dir tests/fixtures/board-g --stamps-dir tests/fixtures/stamps-f
+[clerk] 戳已载入 6 人（tests/fixtures/stamps-f）
+[clerk] 事件 comment（#211，key=comment-9901），板行 3 行
+[clerk] 计划 [verdict-second] 行 #411 一审通过，放行给二审 bai3（gen 1→2，自动指派：非作者、非上一环、戳新鲜、额度未超）
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/gh-comment-unauth.json --board-dir tests/fixtures/board-g --stamps-dir tests/fixtures/stamps-f
+[clerk] 戳已载入 6 人（tests/fixtures/stamps-f）
+[clerk] 事件 comment（#211，key=comment-9902），板行 3 行
+[clerk] 计划 [noop] 评论未通过授权校验（author_association=NONE，登录名 external-person 不在白名单），命令不执行（#211）
+[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
