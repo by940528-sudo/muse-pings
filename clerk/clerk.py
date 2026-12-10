@@ -1076,9 +1076,20 @@ def plan_quota(rows, now, stamps, comments=()):
     return actions
 
 
+def plan_archive(rows, now):
+    """done 超 24h 行归档（用户 2026-12-10 21:01 定案）：移 board-archive/，
+    单轮上限 ARCHIVE_PER_RUN，余量下轮续移。"""
+    cands = teamlib.archive_candidates(rows, now)
+    return [{"kind": "archive-row",
+             "text": f"归档行 #{r['id']}（done 超 24h，移 board-archive/）",
+             "writes": 1, "draft": None, "archive": r["id"]}
+            for r in cands[:teamlib.ARCHIVE_PER_RUN]]
+
+
 def plan_scan(ev, rows, now, stamps):
-    """定时扫描（每 30 分钟）：老化 -> 静默检出 -> 额度提醒 -> 团队状态单。"""
+    """定时扫描（每 30 分钟）：归档 -> 老化 -> 静默检出 -> 额度提醒 -> 状态单。"""
     actions = []
+    actions += plan_archive(rows, now)
     actions += plan_aging(rows, now, ev.get("comments") or [])
     actions += plan_silence(rows, now, stamps)
     actions += plan_quota(rows, now, stamps, ev.get("comments") or [])
@@ -1398,7 +1409,10 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
     返回 BoardWriter.apply 的结果 dict。"""
     import iolive
     writer = iolive.BoardWriter(iolive.LocalTransport(repo_root),
-                                board_dir_name="board-shadow")
+                                board_dir_name="board-shadow",
+                                archive_dir_name="board-shadow-archive")
+    writer.archived_ids = teamlib.archived_ids_in_dir(
+        os.path.join(repo_root, "board-shadow-archive"))
     result = writer.apply(actions, rows, {}, now, recent_writes=recent_writes)
     drafts_dir = os.path.join(repo_root, "clerk-drafts")
     os.makedirs(drafts_dir, exist_ok=True)
@@ -1514,6 +1528,9 @@ def main(argv=None):
             def put_contents(self, repo, path, content, message, sha=None):
                 return team_transport.put_contents(repo, path, content, message, sha)
 
+            def delete_contents(self, repo, path, message, sha=None):
+                return team_transport.delete_contents(repo, path, message, sha)
+
         repo_full = ((payload.get("repository") or {}).get("full_name")
                      or iolive.REPO)
         _st, tree = team_transport.call_api(
@@ -1521,6 +1538,8 @@ def main(argv=None):
         shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
                 if x.get("path", "").startswith("board/")}
         writer = iolive.BoardWriter(_RestTransport())
+        writer.archived_ids = teamlib.archived_ids_in_dir(
+            os.path.join(repo_root, "board-archive"))
         result = writer.apply(kept, rows, shas, now, recent_writes=recent)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"dropped={result['dropped']} failed={result['failed']}")

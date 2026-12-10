@@ -833,6 +833,10 @@ class IoLiveTest(unittest.TestCase):
                 self.puts.append((path, content, message, sha))
                 return 201, {}
 
+            def delete_contents(self, repo, path, message, sha=None):
+                self.puts.append(("DELETE " + path, "", message, sha))
+                return 200, {}
+
         ft = FakeTransport()
         return iolive.BoardWriter(ft), ft
 
@@ -854,6 +858,23 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(res2["skipped_dup"], ["comment-9201"])
         self.assertEqual(len(ft.puts), 1)
         self.assertTrue(ft.puts[0][2].startswith("[clerk]"))
+
+    def test_r_archive_moves_done_row_and_id_not_reused(self):
+        w, ft = self._writer()
+        done = {"id": 9, "owner": "bai1", "state": "done", "blocked_by": [],
+                "lease_until": 0, "gen": 1, "ref": "ops#53", "title": "旧行",
+                "updated": NOW_I - 25 * 3600, "kind": "work", "src": "",
+                "due": 0, "holder": "", "meta": ""}
+        act = {"kind": "archive-row", "text": "归档", "writes": 1,
+               "draft": None, "archive": 9}
+        res = w.apply([act], [done], {"board/9.tsv": "sha9"}, NOW_I)
+        self.assertEqual(res["written"], [9])
+        self.assertEqual(res["rows"], [])
+        self.assertEqual([p[0] for p in ft.puts],
+                         ["board-archive/9.tsv", "DELETE board/9.tsv"])
+        # 归档后新建行 id 不复用 9
+        res2 = w.apply([self._ask_action()], res["rows"], {}, NOW_I)
+        self.assertEqual(res2["written"], [10])
 
     def test_r_breaker_counts_recent_commits(self):
         import iolive

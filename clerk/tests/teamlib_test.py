@@ -194,5 +194,33 @@ class DutyTrioTest(unittest.TestCase):
             self.assertIn(kw, route)
 
 
+class ArchiveTest(unittest.TestCase):
+    NOW = 1_800_000_000
+
+    def row(self, rid, state="done", age=25 * 3600):
+        return {"id": rid, "owner": "bai1", "state": state,
+                "blocked_by": [], "updated": self.NOW - age}
+
+    def test_candidates_done_over_24h_only(self):
+        rows = [self.row(1), self.row(2, age=3600),
+                self.row(3, state="ready"), self.row(4, age=24 * 3600)]
+        got = [r["id"] for r in teamlib.archive_candidates(rows, self.NOW)]
+        self.assertEqual(got, [1])
+
+    def test_next_id_never_reuses_archived(self):
+        self.assertEqual(teamlib.next_row_id([self.row(3)], {9, 7}), 10)
+        self.assertEqual(teamlib.next_row_id([], {9}), 10)
+        self.assertEqual(teamlib.next_row_id([self.row(3)]), 4)
+
+    def test_blocked_by_archived_is_resolved(self):
+        by_id = {5: self.row(5), 6: self.row(6, state="ready")}
+        self.assertTrue(teamlib.blocked_resolved([9], by_id, {9}))
+        self.assertTrue(teamlib.blocked_resolved([5, 9], by_id, {9}))
+        self.assertFalse(teamlib.blocked_resolved([6], by_id, {9}))
+        self.assertFalse(teamlib.blocked_resolved([42], by_id, {9}))
+        self.assertFalse(teamlib.blocked_resolved(["main"], by_id, {9}))
+        self.assertFalse(teamlib.blocked_resolved([], by_id, {9}))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -152,8 +152,51 @@ def dump_row(r):
     return BOARD_HDR + "\n" + row_line(r) + "\n"
 
 
-def next_row_id(rows):
-    return max([r["id"] for r in rows], default=0) + 1
+def next_row_id(rows, archived_ids=()):
+    """新行 id：活板与归档取最大 +1，归档过的 id 永不复用。"""
+    ids = [r["id"] for r in rows] + [int(x) for x in archived_ids or ()]
+    return max(ids, default=0) + 1
+
+
+# ---------- done 行归档（用户 2026-12-10 21:01 定案：完成 1 天后归档） ----------
+# 活板增长太快：done 超 24h 的行由文员定时轮移 board-archive/。
+# 归档不是删除：文件原样保留、git 历史可查；id 不复用（next_row_id
+# 计入归档）；blocked_by 指向归档行视为已解（blocked_resolved）。
+
+ARCHIVE_AFTER_SEC = 24 * 3600
+ARCHIVE_PER_RUN = 10  # 单轮上限，余量下轮续移，不挤爆文员写入熔断
+
+
+def archive_candidates(rows, now):
+    """done 且 updated 距今超 24h 的行（updated 即置 done 时刻），按 id 序。"""
+    return sorted((r for r in rows or ()
+                   if r["state"] == "done"
+                   and r.get("updated")
+                   and now - r["updated"] > ARCHIVE_AFTER_SEC),
+                  key=lambda r: r["id"])
+
+
+def blocked_resolved(blocked_by, by_id, archived_ids=()):
+    """blocked_by 全为行号且每号或在板 done、或已归档 -> 已解。
+    含自由文本门控永不自动解；指向不存在行号不算解（防笔误误解）。"""
+    if not blocked_by:
+        return False
+    arch = {int(x) for x in archived_ids or ()}
+    return all(isinstance(b, int)
+               and (b in arch
+                    or (by_id.get(b) or {}).get("state") == "done")
+               for b in blocked_by)
+
+
+def archived_ids_in_dir(archive_dir):
+    """board-archive/ 目录内 <id>.tsv 文件名 -> id 集合（不读内容）。"""
+    import os
+    out = set()
+    if archive_dir and os.path.isdir(archive_dir):
+        for name in os.listdir(archive_dir):
+            if name.endswith(".tsv") and name[:-4].isdigit():
+                out.add(int(name[:-4]))
+    return out
 
 
 # ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------
