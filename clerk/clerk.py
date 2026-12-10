@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""clerk -- 文员干跑（ops #27 收敛稿 §5 第 1-2 步）。
+"""clerk -- 文员干跑（ops #27 收敛稿 §5 第 1-3 步；第 3 步进行中）。
 
 第 1 步：PR 合入 -> 行 done / 核关闭条件行；单据关闭 -> 行 done；
 板视图自动首行。第 2 步（请求与审查链）：PR 开出／更新 -> 待审行（读机读行，
 缺机读行则评论一次＋建「补机读行」行）；评论 /verdict -> 一审通过建二审行、
 打回行回作者、终审通过合入行给审查者；评论 /ask -> 建行并回确认评论。
+第 3 步（老化与告警）首件：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
+到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描（老化翻转、
+静默检出、团队状态单）与 /handoff 随后。
 事件与动作分离；事件源与动作分离。
 
 干跑是硬约束（收敛稿 §4，v2 §3.3）：本版只有干跑模式，--live 会被拒绝；
@@ -61,6 +64,8 @@ MACHINE_RE = {
 SIGNER_RE = re.compile(r"^\[\s*(bai[1-6]|main)\b")
 VERDICT_RE = re.compile(r"/verdict\s+(approve-final|approve|changes)\b\s*(?:[｜|]\s*)?(.*)", re.S)
 ASK_CMD_RE = re.compile(r"/ask\b")
+BLOCKED_CMD_RE = re.compile(r"/blocked\b")
+BLOCKED_OBJ_RE = re.compile(r"^@?(bai[1-6]|main|#?\d+)$")
 DURATION_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*(h|小时|m|分钟|d|天)$")
 REQUEST_RE = re.compile(r"(请|确认|帮忙|能不能|是否可以|麻烦|求)")
 
@@ -170,6 +175,26 @@ def parse_ask(body):
             if d:
                 out["deadline_sec"] = d
     return out
+
+
+def parse_blocked(body):
+    """`/blocked 对象或单号 ｜ 到期动作`（收敛稿 §4）：合法等待登记。
+
+    对象＝代号（bai1..bai6／main，可带 @）或单号（#NNN 或 NNN，含板行号）；
+    到期动作必填——它是等待的出口，缺了登记就没有到期可执行。
+    返回 {"object", "action"}；action 为 None 表示缺到期动作；格式无法解析返回 None。"""
+    m = BLOCKED_CMD_RE.search(body or "")
+    if not m:
+        return None
+    rest = body[m.end():].strip()
+    segs = [s.strip() for s in re.split(r"[｜|]", rest)]
+    if not segs or not segs[0]:
+        return None
+    obj = segs[0].split()[0]
+    if not BLOCKED_OBJ_RE.match(obj):
+        return None
+    action = " ".join(" ｜ ".join(segs[1:]).split()) if len(segs) > 1 else None
+    return {"object": obj.lstrip("@"), "action": action or None}
 
 
 def parse_stamp(text):
@@ -357,22 +382,9 @@ def refs_for(ev):
     return [f"issue-{n}", f"{ev['repo']}-issue-{n}"]
 
 
-REVIEW_TITLE_MARKS = ("[审]", "[一审]", "[二审]", "[复审]", "[合入]")
-
-
-def is_review_row(title):
-    """待审行标题谓词（一审打回 B）：spec 未规定待审行标题格式（只规定 owner＝审查者），
-    板上现行标题形不止 [审]。认：[审]/[一审]/[二审]/[复审]/[合入] 任一标记，
-    或以“审 ”开头的标题（如“审 PR #280 …”）。链位只按括号标记判定（见 plan_verdict）：
-    “审 PR …”形标题的链位默认按一审处理，“另一审”等自由文本不解析链位。"""
-    return any(m in title for m in REVIEW_TITLE_MARKS) or title.startswith("审 ")
-
-
 def plan_verdict(ev, rows, now, stamps):
     """`/verdict approve｜changes 一句理由`（收敛稿 §4）：一审通过建二审行、打回行回作者、终审通过合入行。
-    理由对 approve 与 changes 都有（v2 §4 格式；一审打回 D：通过无理由只留草稿请补理由）。
-    终审判定（机械，不判档位）：`approve-final` 显式终审，或当前行已是 [二审]/[复审] 行——
-    [复审] 是打回后的再次审查，通过即终审（与第 1 步实测流程一致：复审通过→main 合入）。
+    终审判定（机械，不判档位）：`approve-final` 显式终审，或当前行已是 [二审] 行。
     v2 §4 原文只有 approve｜changes，无法表达一审／终审之别——终审须由人显式说出，
     故加 approve-final（与 v2 的偏离，见 PR 说明，由 main 裁）。档位判断是人的事，文员不做。"""
     m = VERDICT_RE.search(ev["body"])
@@ -385,19 +397,18 @@ def plan_verdict(ev, rows, now, stamps):
         return [noop(f"/verdict 未署名 [代号]，无法核对审查者身份，不执行（#{n}）")]
     refs = thread_refs(ev)
     row = next((r for r in rows if r["ref"] in refs and r["state"] != "done"
-                and is_review_row(r["title"])), None)
+                and ("[审]" in r["title"] or "[二审]" in r["title"] or "[合入]" in r["title"])), None)
     if row is None:
         return [noop(f"板上无 PR #{n} 的待审行，/verdict 无行可落")]
     if signer != row["owner"]:
         return [noop(f"/verdict 署名 {signer} 非当前审查者（行 #{row['id']} owner={row['owner']}），不执行")]
     if "[合入]" in row["title"]:
         return [noop(f"PR #{n} 已终审通过、待合入（行 #{row['id']}），/verdict 不再受理")]
-    if not reason:
-        verb = "打回" if action == "changes" else "通过"
-        draft = (f"@{signer} {verb}请附一句理由：`/verdict {action} ｜ 理由`，"
-                 f"文员才能把行 #{row['id']} 落到下一步。")
+    if action == "changes" and not reason:
+        draft = (f"@{signer} 打回请附一句理由：`/verdict changes ｜ 理由`，"
+                 f"文员才能把行 #{row['id']} 回作者。")
         return [{"kind": "needs-human",
-                 "text": f"/verdict {action} 未附理由，行 #{row['id']} 不动，草稿请补理由",
+                 "text": f"/verdict changes 未附理由，行 #{row['id']} 不动，草稿请补理由",
                  "writes": 0, "draft": draft}]
     if action == "changes":
         ml = parse_machine_line(ev.get("thread_body") or "")
@@ -411,7 +422,7 @@ def plan_verdict(ev, rows, now, stamps):
         return [{"kind": "verdict-return",
                  "text": f"行 #{row['id']} 回作者 {author}（gen {row['gen']}→{int(row['gen'] or 0) + 1}）：打回——{reason}",
                  "writes": 1, "draft": None}]
-    final = action == "approve-final" or "[二审]" in row["title"] or "[复审]" in row["title"]
+    final = action == "approve-final" or "[二审]" in row["title"]
     if final:
         return [{"kind": "verdict-merge",
                  "text": f"行 #{row['id']} 终审通过，转合入（owner={signer}，审查者本人合入）",
@@ -452,6 +463,42 @@ def plan_ask(ev, rows, now):
              "writes": 1, "draft": draft}]
 
 
+def plan_blocked(ev, rows, now):
+    """`/blocked 对象或单号 ｜ 到期动作`（收敛稿 §4，第 3 步首件）：合法等待登记。
+
+    等待挂在署名者本线程未 done 的行上（doing 优先，同态取最小行号）：
+    行 blocked_by＋对象，到期动作记入计划文本并回确认评论。
+    到期动作的持久化：板行无到期动作列，到期动作只活在 /blocked 评论原文里，
+    老化扫描到期时回读本线程最近一条 /blocked 评论取动作（不另增列）。
+    静默检出跳过 blocked_by 非空的行（合法等待不被当成沉默）。"""
+    b = parse_blocked(ev["body"])
+    n = ev["number"]
+    if not b:
+        return [noop("含 /blocked 但格式无法解析（须为 `/blocked 对象或单号 ｜ 到期动作`），不登记")]
+    signer = parse_signer(ev["body"]) or ev["author"]
+    if not b["action"]:
+        draft = (f"@{signer} 登记合法等待请补到期动作：`/blocked {b['object']} ｜ 到期动作`，"
+                 f"文员才能把等待记到行上（#{n}）。")
+        return [{"kind": "needs-human",
+                 "text": f"/blocked 未附到期动作，行不动（#{n}）",
+                 "writes": 0, "draft": draft}]
+    refs = thread_refs(ev)
+    mine = [r for r in rows if r["ref"] in refs and r["state"] != "done"
+            and r["owner"] == signer]
+    if not mine:
+        return [noop(f"本线程无 {signer} 未 done 的行，/blocked 无行可登记（#{n}）")]
+    mine.sort(key=lambda r: (0 if r["state"] == "doing" else 1, r["id"]))
+    row = mine[0]
+    if b["object"] in row["blocked_by"]:
+        return [noop(f"行 #{row['id']} 已在等 {b['object']}，不再重复登记")]
+    new_blocked = row["blocked_by"] + [b["object"]]
+    draft = (f"@{signer} 已登记合法等待：行 #{row['id']} blocked_by={','.join(new_blocked)}，"
+             f"到期动作：{b['action']}。静默检出将跳过此行直至等待解除。")
+    return [{"kind": "blocked-row",
+             "text": f"行 #{row['id']} 登记合法等待：blocked_by+={b['object']}（到期动作：{b['action']}）",
+             "writes": 1, "draft": draft}]
+
+
 def plan(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
@@ -465,6 +512,8 @@ def plan(ev, rows, now, seen, stamps=None):
     if t == "comment":
         if VERDICT_RE.search(ev["body"]):
             return plan_verdict(ev, rows, now, stamps)
+        if BLOCKED_CMD_RE.search(ev["body"]):
+            return plan_blocked(ev, rows, now)
         if ASK_CMD_RE.search(ev["body"]):
             return plan_ask(ev, rows, now)
         if not REQUEST_RE.search(ev["body"]):
@@ -492,7 +541,7 @@ def plan(ev, rows, now, seen, stamps=None):
         refs = refs_for(ev)
         fix = [r for r in rows if r["ref"] in refs and r["state"] != "done" and "补机读行" in r["title"]]
         review = [r for r in rows if r["ref"] in refs and r["state"] != "done"
-                  and is_review_row(r["title"])]
+                  and ("[审]" in r["title"] or "[二审]" in r["title"] or "[合入]" in r["title"])]
         if not ml["valid"]:
             reason = "缺审查者" if not ml["reviewer"] else "审查者与执行人相同"
             if fix:
