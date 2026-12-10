@@ -26,6 +26,7 @@
   L. 定时扫描·静默检出（第 3 步-3）：戳龄 >S=165 分钟且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日副裁／改派；全行被 blocked_by 覆盖或无行 -> 跳过；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；>=2 人静默先查共因（戳停相近／重置窗口）-> 疑似共因只告警，共因阴性 -> L2；戳整体缺失 -> 只发监控面告警（两条硬约束）
   M. 团队状态单（第 3 步-4）：每次扫描产出一份——逐人戳龄／活行／合法等待／额度自报，main 队列按龄排序并标注 /ask 默认生效时刻；戳的脚本版本由文员标出（第 4 步：team_ver／简报版号，旧戳标未报）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1）＋回确认评论；缺交接说明 -> 草稿请补；对象即本人／本线程无署名者行 -> 不交接
+  O. 额度单规则（第 5 步）：软档 u>√t -> 提醒停接池行新活（印四数，main 除外）；硬档试行：剩余跑道 <R=doing×3%＋9% -> 只提醒不拦；unknown -> 中间路径提醒补报
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
 
@@ -466,6 +467,25 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("行 #514 等待到期已提醒过", r.stdout)
         self.assertNotIn("行 #514 等待到期：", r.stdout)
         self.assertNotIn("草稿｜@bai4 行 #514", r.stdout)
+
+    def test_o_quota_rules(self):
+        # O1. 额度单规则：bai1 软档超线＋硬档将触发；bai2 全项安静（对照）；
+        # bai3 unknown 中间路径提醒；main 软档不适用但硬档仍提醒
+        r = run("--stamps-dir", os.path.join(FIX, "stamps-o"),
+                "--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-601.json"),
+                "--board-dir", os.path.join(FIX, "board-o"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("额度软档提醒：bai1 已用 95%", r.stdout)
+        self.assertIn("quota_rem=300", r.stdout)
+        self.assertIn("停接池行新活（在办／点名／已接审查照常）", r.stdout)
+        self.assertIn("额度硬档试行提醒：bai1 剩余跑道 5% < R=12%（doing 1 行×3%＋9%）", r.stdout)
+        self.assertIn("额度硬档试行提醒：main 剩余跑道 1% < R=9%（doing 0 行×3%＋9%）", r.stdout)
+        self.assertIn("额度 unknown 提醒：bai3", r.stdout)
+        self.assertNotIn("额度软档提醒：bai2", r.stdout)
+        self.assertNotIn("额度硬档试行提醒：bai2", r.stdout)
+        self.assertNotIn("额度 unknown 提醒：bai2", r.stdout)
+        self.assertNotIn("额度软档提醒：main", r.stdout)
 
     def _scan(self, stamps_dir, board_dir):
         return run("--stamps-dir", os.path.join(FIX, stamps_dir),
