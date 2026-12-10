@@ -407,3 +407,18 @@ $ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps
 [clerk]   草稿｜main 队列 0 行（按龄排序）：
 [clerk]   草稿｜合法等待 0 行
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 M 补：状态单标戳脚本版本（第 4 步，行 #268）（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-m2 --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-m
+[clerk] 戳已载入 3 人（tests/fixtures/stamps-m2）
+[clerk] 事件 schedule（#None，key=schedule），板行 5 行
+[clerk] 计划 [team-status] 团队状态单已生成（成员 3 人、活行 4 行、main 队列 2 行）
+[clerk]   草稿｜【团队状态单｜2026-12-10 02:35 JST】
+[clerk]   草稿｜bai2：戳龄 11 分钟；活行 1（doing 1／ready 0）；合法等待 0；额度已用 30%；脚本 v7／简报 1
+[clerk]   草稿｜bai4：戳龄 11 分钟；活行 1（doing 0／ready 1）；合法等待 1；额度已用 55%；脚本版本未报（旧版 team）
+[clerk]   草稿｜main：戳龄 11 分钟；活行 2（doing 1／ready 1）；合法等待 0；额度未报；脚本版本未报（旧版 team）
+[clerk]   草稿｜main 队列 2 行（按龄排序）：
+[clerk]   草稿｜  行 #804（doing，issue-804）[main] 里程碑合入行
+[clerk]   草稿｜  行 #803（ready，issue-803）[问] 请裁定 X ｜ 默认：若无异议则照办 ｜ 期限：4h（至 2026-12；默认将在 2026-12-10 06:35 JST 生效
+[clerk]   草稿｜合法等待 1 行：#802 等 #149
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
