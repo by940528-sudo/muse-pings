@@ -123,11 +123,11 @@ class AssignTest(unittest.TestCase):
         stamps = {"bai2": stamp(NOW - 60, 30, NOW + 400000),
                   "bai3": stamp(NOW - 60, None, None),
                   "bai5": stamp(NOW - 99999, 30, NOW + 400000),
-                  "main": stamp(NOW - 60, 30, NOW + 400000)}
+                  "bai0": stamp(NOW - 60, 30, NOW + 400000)}
         self.assertEqual(teamlib.eligible("bai2", "bai4", "bai1", stamps, NOW), "ok")
         self.assertEqual(teamlib.eligible("bai3", "bai4", "bai1", stamps, NOW), "once")
         self.assertEqual(teamlib.eligible("bai5", "bai4", "bai1", stamps, NOW), "no")
-        self.assertEqual(teamlib.eligible("main", "bai4", "bai1", stamps, NOW), "no")
+        self.assertEqual(teamlib.eligible("bai0", "bai4", "bai1", stamps, NOW), "no")
         self.assertEqual(teamlib.eligible("bai4", "bai4", "bai1", stamps, NOW), "no")
 
     def test_pick_prefers_ok_over_once(self):

@@ -29,7 +29,7 @@ from urllib.parse import quote, unquote
 
 JST = timezone(timedelta(hours=9))
 
-MEMBERS = ("bai1", "bai2", "bai3", "bai4", "bai5", "bai6", "main")
+MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6")
 VALID_OWNERS = MEMBERS + ("pool",)
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
@@ -37,7 +37,7 @@ T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静
 SILENCE_SEC = 165 * 60  # S：单子无进展阈值（只用于单子与状态单标注，不判存活）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
-AUTO_ASSIGN_EXCLUDED = frozenset({"main"})  # main 不自动接活，只走点名行
+AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
 
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta")
@@ -316,7 +316,7 @@ def quota_report(stamp, doing, now):
 
 def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
     """自动指派适格（布尔版，D 组回放口径）：非作者、非上一环、戳新鲜、
-    额度未超、排除 main。"""
+    额度未超、排除 bai0。"""
     if owner in AUTO_ASSIGN_EXCLUDED:
         return False
     return (owner != author and owner != prev_owner
@@ -332,7 +332,7 @@ def load_count(rows, who):
 def eligible(name, author, prev_owner, stamps, now):
     """自动指派适格（三态）：'ok' 可派；'once' 额度 unknown 走中间路径
     「放行一次」（不许默认为没事，但也不冻人）；'no' 不可派。
-    排除：main、作者本人、上一环、戳缺失或过期（>T1）。"""
+    排除：bai0、作者本人、上一环、戳缺失或过期（>T1）。"""
     if name in AUTO_ASSIGN_EXCLUDED or name == author or name == prev_owner:
         return "no"
     st = (stamps or {}).get(name)
@@ -369,7 +369,7 @@ def valid_owner(name):
     return name in VALID_OWNERS
 
 
-def checked_owner(name, fallback="main"):
+def checked_owner(name, fallback="bai0"):
     """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不在
     成员集合（含 pool）内 -> 落 fallback 并标身份缺失。返回 (owner, missing)。"""
     if name in VALID_OWNERS:
