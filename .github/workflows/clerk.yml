@@ -60,9 +60,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "运行模式（dry-run 只读；shadow 影子运行；alert-drill 告警演练）。自动事件默认 shadow"
+        description: "运行模式（dry-run 只读；shadow 影子运行；live 真实写入；alert-drill 告警演练）。自动事件默认 live"
         type: choice
-        options: [dry-run, shadow, alert-drill]
+        options: [dry-run, shadow, live, alert-drill]
         default: dry-run
       capture_payload:
         description: "把本次 $GITHUB_EVENT_PATH 存为 artifact（做载荷夹具用；现全事件默认留存，此开关保留兼容）"
@@ -88,7 +88,8 @@ jobs:
       pull-requests: read
     env:
       # 自动事件默认 shadow；dispatch 按所选 mode（alert-drill 已在 job if 排除）
-      CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'shadow' }}
+      CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
+      CLERK_LIVE_ENABLE: "1" # 转正放行（ops #27，行 #463）
     steps:
       - uses: actions/checkout@v4
         with:
