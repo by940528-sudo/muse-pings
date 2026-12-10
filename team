@@ -732,6 +732,9 @@ def reap(rows, stamps, t):
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
     2) doing 租约过期 → 回 ready（owner 不变，gen+1），只是重新提醒 owner，不换人。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
+    owner=bai0 的 ready 指名行豁免回收：bai0 不常落戳，其 dev→main
+    直审等指名行戳过期不改派、超 SLA 不 nudge 也不退 pool（板行 623）。
+    doing 租约过期回 ready（owner 不变）对 bai0 同样适用，不豁免。
     护栏（v4）：owner 在 stamps 里根本没有条目＝从未落戳＝未迁移上新系统，
     其行永不回收（哪怕时间条件满足），只计入跳过数并在输出里打印
     「跳过未迁移 owner 行 N」。已迁移者的戳文件在首次 next 时即落盘，
@@ -747,7 +750,7 @@ def reap(rows, stamps, t):
             changes.append(f"#{r['id']} 阻塞解除 → ready")
     skipped = 0
     for r in rows:
-        if r["state"] == "ready" and not r["blocked_by"] and r["owner"] not in ("pool",):
+        if r["state"] == "ready" and not r["blocked_by"] and r["owner"] not in ("pool", "bai0"):
             if (t - r["updated"]) > T1:
                 if r["owner"] not in stamps:
                     skipped += 1  # 护栏：未迁移 owner（从未落戳），永不回收
@@ -779,7 +782,7 @@ def reap(rows, stamps, t):
     # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
     # 2×T1 仍无动作 -> 退回 pool（gen+1）。戳过期者走上面的改派规则。
     for r in rows:
-        if r["state"] != "ready" or r["blocked_by"] or r["owner"] == "pool":
+        if r["state"] != "ready" or r["blocked_by"] or r["owner"] in ("pool", "bai0"):
             continue
         if r["owner"] not in stamps or stamp_stale(stamps, r["owner"], t):
             continue

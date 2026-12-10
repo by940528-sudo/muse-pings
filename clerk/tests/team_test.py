@@ -60,6 +60,46 @@ class SlaTest(unittest.TestCase):
         self.assertFalse(any("SLA" in c for c in changes))
 
 
+class ReapBai0ExemptTest(unittest.TestCase):
+    """板行 623：bai0 不常落戳，ready 指名行豁免回收。"""
+
+    def test_bai0_ready_stale_stamp_not_reassigned(self):
+        rows = [mkrow(id=9, owner="bai0", gen=3,
+                      updated=T - team.T1 - 1)]
+        # bai0 戳过期且有新鲜适格者 bai5，仍不改派、gen 不变
+        changes, changed = team.reap(
+            rows, {"bai0": T - team.T1 - 1, "bai5": T}, T)
+        self.assertEqual(rows[0]["owner"], "bai0")
+        self.assertEqual(rows[0]["gen"], 3)
+        self.assertNotIn(9, changed)
+        self.assertEqual(changes, [])
+
+    def test_bai0_ready_over_sla_no_nudge_no_pool(self):
+        rows = [mkrow(id=10, owner="bai0", gen=3,
+                      updated=T - 2 * team.T1 - 1),
+                mkrow(id=11, owner="bai0", gen=4,
+                      updated=T - 2 * team.T1 - 1,
+                      meta=f"sla_nudged={T - 2 * team.T1}")]
+        changes, changed = team.reap(rows, {"bai0": T}, T)
+        # 戳新鲜超 SLA：未 nudge 的不 nudge，已 nudge 满期也不退 pool
+        self.assertEqual([r["owner"] for r in rows], ["bai0", "bai0"])
+        self.assertEqual([r["gen"] for r in rows], [3, 4])
+        self.assertEqual(changed, set())
+        self.assertEqual(changes, [])
+        self.assertNotIn("sla_nudged",
+                         teamlib.parse_meta(rows[0]["meta"]))
+
+    def test_non_bai0_ready_stale_stamp_still_reassigned(self):
+        rows = [mkrow(id=12, owner="bai2", gen=1,
+                      updated=T - team.T1 - 1)]
+        changes, changed = team.reap(
+            rows, {"bai2": T - team.T1 - 1, "bai5": T}, T)
+        self.assertEqual(rows[0]["owner"], "bai5")
+        self.assertEqual(rows[0]["gen"], 2)
+        self.assertIn(12, changed)
+        self.assertTrue(any("改派 bai5" in c for c in changes))
+
+
 class QuotaGateTest(unittest.TestCase):
     """额度门硬拦（2026-12-10，#349 撤销后工具实测）：超线 block、
     unknown 中间路径放行一次＋提醒、线下 pass。"""
