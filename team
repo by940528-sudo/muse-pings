@@ -841,7 +841,8 @@ def fmt_row(r, by_id=None):
 
 # ---------- 池行呈现分段（next 输出层；用户 2026-12-10 15:57 亲示） ----------
 
-REVIEW_TITLE_PREFIXES = ("[审]", "[一审]", "[二审]", "[复审]", "[合入]")
+REVIEW_TITLE_PREFIXES = ("[审]", "[审查]", "[审合]", "[一审]", "[二审]",
+                         "[复审]", "[合入]")
 
 
 def is_review_row(r):
@@ -853,20 +854,33 @@ def is_review_row(r):
 
 
 def row_author(r):
-    """审查行作者的本地机械推断（只用于 next 呈现分段，不作审查结论
-    依据）：1) meta 的 author= 键；2) 标题里「分支 <代号>/」；3) 标题里
-    [<代号>] 标签（PR 标题的作者前缀惯例）。推不出返回 None——未知不
-    挡行，宁可多呈现不可错杀。"""
+    """审查行作者的本地机械推断（用于 next 呈现分段与 claim 防自审
+    硬拦截，不作审查结论依据）：1) meta 的 author= 键；2) 标题里
+    「分支 <代号>/」；3) 标题里 [<代号>] 标签（PR 标题的作者前缀
+    惯例）；4) 标题里「作者 <代号>」写法；5) 标题里「（<代号>，」
+    写法。推不出返回 None——未知不挡行，宁可多呈现不可错杀。"""
     a = teamlib.parse_meta(r.get("meta") or "").get("author")
     if a in teamlib.MEMBERS:
         return a
     title = r.get("title") or ""
-    m = re.search(r"分支\s*(bai[0-6])/", title)
-    if m:
-        return m.group(1)
-    m = re.search(r"\[(bai[0-6])\]", title)
-    if m:
-        return m.group(1)
+    for pat in (r"分支\s*(bai[0-6])/",
+                r"\[(bai[0-6])\]",
+                r"作者\s*[:：=]?\s*(bai[0-6])\b",
+                r"[（(]\s*(bai[0-6])\s*[,，]"):
+        m = re.search(pat, title)
+        if m:
+            return m.group(1)
+    return None
+
+
+def self_review_block(r, me):
+    """claim 防自审硬拦截判据（纯函数）：审查行且推断作者＝认领者时
+    返回拒绝说明，否则 None。next 呈现分段只作提示，此处是认领落盘
+    前的唯一硬防线（ops#71：呈现漏判时认领曾直通）。"""
+    if is_review_row(r) and row_author(r) == me:
+        return (f"#{r['id']} 是你自己 PR 的审查行（作者 {me}），防自审"
+                f"硬拦截：claim 拒绝。审查须由他人接；若系误认领已在办，"
+                f"用 team done 注明交接、或落替代行指回池子。")
     return None
 
 
@@ -1068,6 +1082,13 @@ def cmd_claim(me, tid, takeover=False):
         r = by_id.get(tid)
         if r is None:
             raise BusinessError(f"no such task #{tid}")
+        block = self_review_block(r, me)
+        if block:
+            # 例外：ref 的 PR 已合入/关闭时 claim→done 只是关行收尾
+            # （与额度门关行豁免同口径），不算自审，放行。
+            exempt, _why = close_row_exempt(r)
+            if not exempt:
+                raise BusinessError(block)
         was_pool = r["owner"] == "pool"
         conflict = holder_conflict(r, me)
         if r["owner"] == me and r["state"] == "doing":
