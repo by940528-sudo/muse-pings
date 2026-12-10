@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""clerk -- 文员干跑（ops #27 收敛稿 §5 第 1-3 步；第 3 步进行中）。
+"""clerk -- 文员干跑（ops #27 收敛稿 §5 第 1-3 步）。
 
 第 1 步：PR 合入 -> 行 done / 核关闭条件行；单据关闭 -> 行 done；
 板视图自动首行。第 2 步（请求与审查链）：PR 开出／更新 -> 待审行（读机读行，
@@ -9,7 +9,8 @@
 到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描已启用老化：
 /ask 到期默认生效翻转；等待对象已 done 时回读 /blocked 评论取到期动作。
 定时扫描已启用静默检出（S=165 分钟、源戳直读核实、共因检查、/ask 两轮
-无应答升级）；每次扫描产出团队状态单。/handoff 随后。
+无应答升级）；每次扫描产出团队状态单。评论 /handoff -> 交接本线程
+署名者未 done 的行给对象（gen+1，交接说明必填）。
 事件与动作分离；事件源与动作分离。
 
 干跑是硬约束（收敛稿 §4，v2 §3.3）：本版只有干跑模式，--live 会被拒绝；
@@ -750,6 +751,55 @@ def plan_scan(ev, rows, now, stamps):
     return actions
 
 
+HANDOFF_CMD_RE = re.compile(r"/handoff\b")
+
+
+def parse_handoff(body):
+    """`/handoff @对象 一句交接`（收敛稿 §4）。返回 {"target", "note"}；
+    note 为 None 表示缺交接说明；无 @对象返回 None。"""
+    m = HANDOFF_CMD_RE.search(body or "")
+    if not m:
+        return None
+    rest = body[m.end():].strip()
+    m0 = re.match(r"@(\S+)(?:\s+(.*))?$", rest, re.S)
+    if not m0:
+        return None
+    note = " ".join(m0.group(2).split()) if m0.group(2) else None
+    return {"target": m0.group(1), "note": note or None}
+
+
+def plan_handoff(ev, rows, now):
+    """`/handoff @对象 一句交接`（收敛稿 §4）：交接本线程署名者未 done 的行
+    （doing 优先、同态取最小行号，与 /blocked 同挂行规则），gen+1，回确认评论。
+    交接说明必填（接手人要知道断点在哪）——缺了只留草稿请补（同 /blocked 口径）。"""
+    h = parse_handoff(ev["body"])
+    n = ev["number"]
+    if not h:
+        return [noop("含 /handoff 但格式无法解析（须为 `/handoff @对象 一句交接`），不交接")]
+    signer = parse_signer(ev["body"]) or ev["author"]
+    if not h["note"]:
+        draft = (f"@{signer} 交接请补一句说明（断点／下一步）：`/handoff @{h['target']} 说明`，"
+                 f"文员才能把行交出去（#{n}）。")
+        return [{"kind": "needs-human",
+                 "text": f"/handoff 未附交接说明，行不动（#{n}）",
+                 "writes": 0, "draft": draft}]
+    if h["target"] == signer:
+        return [noop(f"/handoff 对象即署名者本人（{signer}），不交接（#{n}）")]
+    refs = thread_refs(ev)
+    mine = [r for r in rows if r["ref"] in refs and r["state"] != "done"
+            and r["owner"] == signer]
+    if not mine:
+        return [noop(f"本线程无 {signer} 未 done 的行，/handoff 无行可交（#{n}）")]
+    mine.sort(key=lambda r: (0 if r["state"] == "doing" else 1, r["id"]))
+    row = mine[0]
+    draft = (f"@{signer} 已把行 #{row['id']} 交接给 @{h['target']}：{h['note']}。"
+             f"请 @{h['target']} 落戳接手。")
+    return [{"kind": "handoff-row",
+             "text": (f"行 #{row['id']} 交接：owner {signer}→{h['target']}"
+                      f"（gen {row['gen']}→{int(row['gen'] or 0) + 1}）：{h['note']}"),
+             "writes": 1, "draft": draft}]
+
+
 def plan(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
@@ -765,6 +815,8 @@ def plan(ev, rows, now, seen, stamps=None):
             return plan_verdict(ev, rows, now, stamps)
         if BLOCKED_CMD_RE.search(ev["body"]):
             return plan_blocked(ev, rows, now)
+        if HANDOFF_CMD_RE.search(ev["body"]):
+            return plan_handoff(ev, rows, now)
         if ASK_CMD_RE.search(ev["body"]):
             return plan_ask(ev, rows, now)
         if not REQUEST_RE.search(ev["body"]):
