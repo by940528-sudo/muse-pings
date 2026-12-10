@@ -358,6 +358,11 @@ def normalize_event(payload, event_name):
                     "body": pr.get("body") or "",
                     "issue_bodies": payload.get("issue_bodies") or {},
                     "key": f"pr-{pr.get('number')}:merged"}
+        if payload.get("action") == "closed":
+            return {"type": "pr-closed", "repo": repo, "number": pr.get("number"),
+                    "author": (pr.get("user") or {}).get("login", "?"),
+                    "body": pr.get("body") or "",
+                    "key": f"pr-{pr.get('number')}:closed-unmerged"}
         if payload.get("action") in ("opened", "synchronize", "reopened", "edited"):
             return {"type": "pr-opened", "repo": repo, "number": pr.get("number"),
                     "author": (pr.get("user") or {}).get("login", "?"),
@@ -398,7 +403,7 @@ def normalize_event(payload, event_name):
 
 def refs_for(ev):
     n = ev["number"]
-    if ev["type"] in ("pr-merged", "pr-opened"):
+    if ev["type"] in ("pr-merged", "pr-opened", "pr-closed"):
         return [f"pr-{n}", f"{ev['repo']}-pr-{n}"]
     return [f"issue-{n}", f"{ev['repo']}-issue-{n}"]
 
@@ -1002,6 +1007,19 @@ def plan(ev, rows, now, seen, stamps=None):
                             "text": f"建待审行给 {ml['reviewer']}：ref={refs[1]}，PR #{ev['number']}「{title[:60]}」，代次 {ml['gen'] or '?'}，验收人 {ml['acceptor'] or '?'}",
                             "writes": 1, "draft": None})
         return actions
+
+    if t == "pr-closed":
+        # 未合入关闭：不自动 done 其行（活可能改目标续做），建核去向行给作者
+        matched = [r for r in rows if r["ref"] in refs_for(ev)
+                   and r["state"] != "done"]
+        if not matched:
+            return [noop(f"PR #{ev['number']} 未合入关闭，板上无未完行，无动作")]
+        ids = "、".join(f"#{r['id']}" for r in matched)
+        return [{"kind": "check-closure-row",
+                 "text": (f"建「核 PR 未合入关闭去向」行给 {ev['author']}："
+                          f"PR #{ev['number']} 未合入即关闭，其未完行 {ids} 不自动 done，"
+                          f"请作者核去向（重开／改目标／关行）"),
+                 "writes": 1, "draft": None}]
 
     # pr-merged / issue-closed：行 done +（合入时）核关闭条件行 + 板视图
     matched = [r for r in rows if r["ref"] in refs_for(ev) and r["state"] != "done"]
