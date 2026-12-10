@@ -148,6 +148,7 @@ def parse_stamp(text):
 
 
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
+ARCHIVED_IDS = set()  # board-archive/ 行 id（read_state 填）：不复用，blocked_by 指向视为已解
 
 
 def read_state():
@@ -170,6 +171,12 @@ def read_state():
             shas[path] = parts[2]
             paths.append(path)
     rows, stamps, stamp_meta = [], {}, {}
+    ARCHIVED_IDS.clear()
+    for path in paths:
+        if path.startswith("board-archive/") and path.endswith(".tsv"):
+            stem = path[len("board-archive/"):-len(".tsv")]
+            if stem.isdigit():
+                ARCHIVED_IDS.add(int(stem))
     # 读路（评审第四节便宜事 1）：fetch 后 reset --hard 到 origin/main，
     # 直接读盘——旧路 per-file `git show` 在本机实测约 44ms/文件、340 个
     # 板+戳文件约 15 秒/次，是写板慢的主导项（2026-12-10 实测，见
@@ -299,8 +306,7 @@ def commit(fn, message, retries=5):
                 # id 改为当前最大值+1 重试创建，不整笔重读全表——抢号是
                 # add 最高频的冲突形态，整笔重读要再付一遍读路成本。
                 for _bump in range(5):
-                    row["id"] = max((r["id"] for r in rows),
-                                    default=row["id"]) + 1
+                    row["id"] = teamlib.next_row_id(rows, ARCHIVED_IDS)
                     ok, status, detail = api_cas_write(
                         row_path(row["id"]), dump_row(row), message, None)
                     if ok:
@@ -669,6 +675,7 @@ def begin(me, write_stamp=False):
         prev = meta.get(me, {})
         prev_epoch = stamps_all.get(me)
         BEGIN_INFO["rows_at_begin"] = rows_all
+        BEGIN_INFO["stamp_meta"] = meta
     except Exception:
         prev, prev_epoch = {}, None
     if write_stamp:
@@ -733,8 +740,7 @@ def reap(rows, stamps, t):
     changes, changed = [], set()
     by_id = {r["id"]: r for r in rows}
     for r in rows:
-        if (r["blocked_by"] and all(isinstance(b, int) for b in r["blocked_by"])
-                and all(by_id.get(b, {}).get("state") == "done" for b in r["blocked_by"])):
+        if teamlib.blocked_resolved(r["blocked_by"], by_id, ARCHIVED_IDS):
             r["blocked_by"] = []
             r["updated"] = t
             changed.add(r["id"])
@@ -939,6 +945,10 @@ def cmd_next(me):
     except Exception:
         _snap = "origin/main（提交时刻未读到）"
     print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
+    _meta = dict(BEGIN_INFO.get("stamp_meta") or {})
+    _meta[me] = BEGIN_INFO.get("report") or {}
+    for _line in teamlib.duty_lines(rows, _meta, t):
+        print("  " + _line)
     qn = quota_numbers(BEGIN_INFO.get("report") or {}, t)
     if BEGIN_INFO.get("report_source"):
         print(f"  戳三数来源：{BEGIN_INFO['report_source']}")
@@ -1030,7 +1040,7 @@ def cmd_add(me, owner, title, ref, blocked_by):
                 f"add refused: open row #{exact['id']} already has identical "
                 f"ref+owner+title (duplicate-row guard: differentiate the "
                 f"title, or close the old row first)")
-        nid = (max((r["id"] for r in rows), default=0) + 1)
+        nid = teamlib.next_row_id(rows, ARCHIVED_IDS)
         row = {"id": nid, "owner": owner, "state": "ready",
                "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
                "ref": teamlib.normalize_ref(ref),
