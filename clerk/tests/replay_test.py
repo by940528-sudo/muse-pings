@@ -798,6 +798,24 @@ class GhSourceShapeTest(unittest.TestCase):
         self.assertIn("建「核关闭条件」行给 bai2：ref=trpg#89", r.stdout)
         self.assertNotIn("关单 #89", r.stdout)
 
+    def test_q_captured_real_payload_backfill(self):
+        # P0-1 回填：实采载荷（run 48504752622 capture artifact，
+        # PR #17 合入事件）原样入夹具——顶层键集与真实事件一致，
+        # 无自造字段，head sha 为真实提交而非合成占位。
+        with open(os.path.join(FIX, "gh-pr-merged-real.json"),
+                  encoding="utf-8") as f:
+            payload = json.load(f)
+        self.assertEqual(set(payload), {"action", "number", "pull_request",
+                                        "repository", "sender"})
+        self.assertEqual(payload["action"], "closed")
+        self.assertTrue(payload["pull_request"]["merged"])
+        self.assertNotIn("0123456789abcdef",
+                         payload["pull_request"]["head"]["sha"])
+        r = run("--event-name", "pull_request",
+                "--event-file", os.path.join(FIX, "gh-pr-merged-real.json"),
+                "--board-dir", os.path.join(FIX, "board-a"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_q_real_comment_verdict_payload(self):
         # 真实形状的评论载荷：登录名是仓主账号、身份靠署名 [bai2]，
         # author_association=OWNER 过授权门 -> verdict 正常落链
