@@ -51,12 +51,12 @@ veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 
 quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，新人落戳即
 自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与戳内余量；
 无戳者显式列「未迁移、无数据」，不静默缺席。
-身份：环境变量 TEAM_USER 或 --as <代号>（bai1..bai6 / main）。
+身份：环境变量 TEAM_USER 或 --as <代号>（bai0..bai6）。
 行列：id owner state blocked_by lease_until gen ref title updated
 kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
 解析／序列化／ref／戳／额度的正本在 teamlib.py，两边共用一份）。
 （updated 为实现必需的附加列：最后状态变更 epoch，T1 回收判据靠它。
-blocked_by 为逗号分隔的行号或自由文本，如 main＝外部人为门控，
+blocked_by 为逗号分隔的行号或自由文本，如 bai0＝外部人为门控，
 文本门控不会被回收规则自动解除，next 如实打印。）
 """
 import calendar
@@ -326,7 +326,7 @@ def commit(fn, message, retries=5):
     raise RuntimeError(f"write conflict after {retries} retries（末次见上）")
 
 
-# 旧自报值（main() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
+# 旧自报值（bai0() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
 # 填入）。v9 起写戳不再用它：三数由 fresh_stamp_report 机械取数，自报
 # 参数只保留解析兼容（旧轮次正文还带着），写戳时忽略并在 next 注明。
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
@@ -728,7 +728,7 @@ def pick_new_owner(rows, stamps, exclude, t):
 def reap(rows, stamps, t):
     """就地执行回收，返回 (变更说明列表, 被改动的行 id 集合)。规则：
     0) blocked_by 全为行号且全部 done → 清空 blocked_by（自动 ready）。
-       含自由文本（如 main）的门控永不自动解除。
+       含自由文本（如 bai0）的门控永不自动解除。
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
     2) doing 租约过期且 owner 戳过期 → 同样改派（state 回 ready），gen+1。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
@@ -858,10 +858,10 @@ def row_author(r):
     if a in teamlib.MEMBERS:
         return a
     title = r.get("title") or ""
-    m = re.search(r"分支\s*(bai[1-6]|main)/", title)
+    m = re.search(r"分支\s*(bai[0-6])/", title)
     if m:
         return m.group(1)
-    m = re.search(r"\[(bai[1-6]|main)\]", title)
+    m = re.search(r"\[(bai[0-6])\]", title)
     if m:
         return m.group(1)
     return None
@@ -878,7 +878,7 @@ def pool_split(pool_rows, me, qn, t):
     可接段按已等时长降序（等最久第一），同等时长按行号升序（确定性，
     测试可断言）；接不了段同序。只影响呈现，不改任何行数据。
     接不了判据（复用 teamlib 口径）：
-    - me 在 teamlib.AUTO_ASSIGN_EXCLUDED（main 不接池行，只走点名行）；
+    - me 在 teamlib.AUTO_ASSIGN_EXCLUDED（bai0 不接池行，只走点名行）；
     - 审查行且作者＝me（防自审，作者推断见 row_author）；
     - 查看者已超 √t 软线（qn 为 teamlib.quota_numbers 的四数；
       qn 为 None＝额度 unknown，按第 5 步中间路径放行，不挡）。"""
@@ -887,7 +887,7 @@ def pool_split(pool_rows, me, qn, t):
     for r in pool_rows:
         reason = None
         if me in teamlib.AUTO_ASSIGN_EXCLUDED:
-            reason = "main 不接池行（只走点名行）"
+            reason = "bai0 不接池行（只走点名行）"
         elif is_review_row(r) and row_author(r) == me:
             reason = "自己 PR 的审查行（防自审）"
         elif over:
@@ -1272,7 +1272,7 @@ def _valid_report(kind, v):
     return 0 <= int(v) <= 100 if kind == "used_pct" else True
 
 
-def main():
+def bai0():
     args = sys.argv[1:]
     me = os.environ.get("TEAM_USER", "")
     if "--as" in args:
@@ -1349,4 +1349,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(bai0())

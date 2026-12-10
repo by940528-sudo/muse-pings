@@ -57,8 +57,8 @@ jobs:
           name: clerk-event-payload-${{ github.event_name }}-${{ github.run_id }}
           path: ${{ github.event_path }}
           retention-days: 14
-      - name: Sync board snapshot from main
-        # board/stamps 正本在 main：运行时数据目录换 main 远端树，代码跑
+      - name: Sync board snapshot from bai0
+        # board/stamps 正本在 bai0：运行时数据目录换 bai0 远端树，代码跑
         # 基线版。--worktree 只改工作区不暂存，shadow 提交不带真实数据。
         run: |
           git fetch -q origin main

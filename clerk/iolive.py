@@ -6,7 +6,7 @@
 --dedup-file 且 seen 在校验前就 add，失败事件会被去重吞掉。
 
 本模块是转正时才接线的执行器（当前干跑硬约束不变，clerk.py 的 --live
-仍被拒绝，本模块不被 main 调用）：
+仍被拒绝，本模块不被 bai0 调用）：
 
 - 写板复用 team_transport 的 CAS（PUT 携带快照 blob sha，冲突不覆盖）；
 - 幂等靠板上判据：新建行带 src（来源评论 id／请求人），同 kind＋src 的

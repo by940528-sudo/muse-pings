@@ -4,9 +4,9 @@
 用合成夹具回放两起事故，冻结时刻 --now 1796837700（2026-12-10 02:35 JST）：
   A. #89 三个 PR 合入 -> 3 行 done + 核关闭条件行 + 板视图首行草稿
      （#89 正文无“关闭条件：机械”声明，故不代关，只建核查行）
-  B. #230 只发评论请 main 确认（无 /ask，45 分钟前）-> 提醒一次
+  B. #230 只发评论请 bai0 确认（无 /ask，45 分钟前）-> 提醒一次
   C. 幂等：B 重放一次（去重记录已含 comment-9001）-> 跳过，零草稿
-  D. 额度线函数（纯函数单测）：用户原例三点＋bai4 实况＋自动指派排除 main
+  D. 额度线函数（纯函数单测）：用户原例三点＋bai4 实况＋自动指派排除 bai0
   E. #89 单据关闭 -> 只置 ref=issue-89 的行 done；板视图 note 按实际匹配
      情况措辞，不谎称「全部板行 done」（自审新发现 S1）
   F. PR 开出／更新（第 2 步）：机读行完整 -> 建或刷新待审行；缺机读行 ->
@@ -14,7 +14,7 @@
      建待审行＋补行置 done；变体标题（[一审]/[复审]/“审 PR …”）的待审行也
      认得出，只刷新不重复建行（一审打回 B）
   G. /verdict（第 2 步）：一审通过 -> 自动指派二审者（戳新鲜＋额度未超，
-     排除作者／上一环／main）；二审通过／approve-final -> 转合入；打回 ->
+     排除作者／上一环／bai0）；二审通过／approve-final -> 转合入；打回 ->
      行回作者；非审查者／未署名／无理由（approve 与 changes 均须理由，一审
      打回 D）-> 不执行；变体标题行（一审指派二审、复审通过即终审）可落 verdict
   H. /ask（第 2 步）：完整格式 -> 建行（默认与期限记进行标题）＋回确认评论
@@ -22,11 +22,11 @@
   J. /blocked（第 3 步首件）：完整格式 -> 行 blocked_by＋对象＋回确认评论
      （到期动作记入计划文本）；缺到期动作 -> 草稿请补，不登记；对象已在等 -> 不重复；
      本线程无署名者未 done 的行 -> 不登记
-  K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（main 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过；已提醒（线程内有文员提醒评论）-> 跨轮抑制不再重复提醒
+  K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（bai0 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过；已提醒（线程内有文员提醒评论）-> 跨轮抑制不再重复提醒
   L. 定时扫描·静默检出（第 3 步-3）：戳龄 >S=165 分钟且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日副裁／改派；全行被 blocked_by 覆盖或无行 -> 跳过；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；>=2 人静默先查共因（戳停相近／重置窗口）-> 疑似共因只告警，共因阴性 -> L2；戳整体缺失 -> 只发监控面告警（两条硬约束）
-  M. 团队状态单（第 3 步-4）：每次扫描产出一份——逐人戳龄／活行／合法等待／额度自报，main 队列按龄排序并标注 /ask 默认生效时刻；戳的脚本版本由文员标出（第 4 步：team_ver／简报版号，旧戳标未报）
+  M. 团队状态单（第 3 步-4）：每次扫描产出一份——逐人戳龄／活行／合法等待／额度自报，bai0 队列按龄排序并标注 /ask 默认生效时刻；戳的脚本版本由文员标出（第 4 步：team_ver／简报版号，旧戳标未报）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1）＋回确认评论；缺交接说明 -> 草稿请补；对象即本人／本线程无署名者行 -> 不交接
-  O. 额度单规则（第 5 步）：软档 u>√t -> 提醒停接池行新活（印四数，main 除外）；硬档试行：剩余跑道 <R=doing×3%＋9% -> 只提醒不拦；unknown -> 中间路径提醒补报
+  O. 额度单规则（第 5 步）：软档 u>√t -> 提醒停接池行新活（印四数，bai0 除外）；硬档试行：剩余跑道 <R=doing×3%＋9% -> 只提醒不拦；unknown -> 中间路径提醒补报
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
@@ -174,7 +174,7 @@ class ReplayTest(unittest.TestCase):
                  "--event-file", os.path.join(FIX, "pr-opened-204.json"),
                  "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertIn("建待审行给 bai3：ref=pings#204，PR #204「新建待审行 PR」，代次 2，验收人 main", r2.stdout)
+        self.assertIn("建待审行给 bai3：ref=pings#204，PR #204「新建待审行 PR」，代次 2，验收人 bai0", r2.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
     def test_f_pr_opened_missing_machine_line(self):
@@ -186,7 +186,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("建「补机读行」行给 bai4：ref=pings#203，PR #203 缺机读行（缺审查者）", r.stdout)
         self.assertIn("草稿｜@bai4 PR #203 正文首行缺有效的机读行（缺审查者），文员无法建待审行。", r.stdout)
-        self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：main`。", r.stdout)
+        self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：bai0`。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         # F4. 缺机读行、补行已在 -> 不再提醒、不建行
         r2 = run("--event-name", "pull_request",
@@ -214,7 +214,7 @@ class ReplayTest(unittest.TestCase):
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("行 #402 置 done（机读行已补，ref=pings#202）", r.stdout)
-        self.assertIn("建待审行给 bai3：ref=pings#202，PR #202「补机读行后的 PR」，代次 2，验收人 main", r.stdout)
+        self.assertIn("建待审行给 bai3：ref=pings#202，PR #202「补机读行后的 PR」，代次 2，验收人 bai0", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
@@ -348,7 +348,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("建行 #422 给 bai3：ref=pings#221，标题「[问] 请确认 #221 的关闭条件 ｜ 默认：若无异议则按机械关闭 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
         self.assertIn("草稿｜@bai4 已建行 #422 给 @bai3：请确认 #221 的关闭条件。", r.stdout)
-        self.assertIn("草稿｜默认：若无异议则按机械关闭；期限 4h（至 2026-12-10 06:35 JST，到期未复则默认生效，main 有 24 小时否决窗）。", r.stdout)
+        self.assertIn("草稿｜默认：若无异议则按机械关闭；期限 4h（至 2026-12-10 06:35 JST，到期未复则默认生效，bai0 有 24 小时否决窗）。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-h")))
 
@@ -413,7 +413,7 @@ class ReplayTest(unittest.TestCase):
                 "--board-dir", os.path.join(FIX, "board-j"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("/blocked 未附到期动作，行不动（#229）", r.stdout)
-        self.assertIn("草稿｜@bai4 登记合法等待请补到期动作：`/blocked main ｜ 到期动作`", r.stdout)
+        self.assertIn("草稿｜@bai4 登记合法等待请补到期动作：`/blocked bai0 ｜ 到期动作`", r.stdout)
         self.assertIn("计划写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-j")))
 
@@ -447,7 +447,7 @@ class ReplayTest(unittest.TestCase):
                 "--board-dir", os.path.join(FIX, "board-k"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("行 #501 /ask 到期翻转：默认「若无异议则按机械关闭」生效", r.stdout)
-        self.assertIn("main 否决窗至 2026-12-11 01:35 JST", r.stdout)
+        self.assertIn("bai0 否决窗至 2026-12-11 01:35 JST", r.stdout)
         self.assertNotIn("行 #502 /ask 到期翻转", r.stdout)
         self.assertNotIn("行 #503 /ask 到期翻转", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-k")))
@@ -478,7 +478,7 @@ class ReplayTest(unittest.TestCase):
 
     def test_o_quota_rules(self):
         # O1. 额度单规则：bai1 软档超线＋硬档将触发；bai2 全项安静（对照）；
-        # bai3 unknown 中间路径提醒；main 软档不适用但硬档仍提醒
+        # bai3 unknown 中间路径提醒；bai0 软档不适用但硬档仍提醒
         r = run("--stamps-dir", os.path.join(FIX, "stamps-o"),
                 "--event-name", "schedule",
                 "--event-file", os.path.join(FIX, "scan-601.json"),
@@ -488,23 +488,23 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("quota_rem=300", r.stdout)
         self.assertIn("停接池行新活（在办／点名／已接审查照常）", r.stdout)
         self.assertIn("额度硬档试行提醒：bai1 剩余跑道 5% < R=12%（doing 1 行×3%＋9%）", r.stdout)
-        self.assertIn("额度硬档试行提醒：main 剩余跑道 1% < R=9%（doing 0 行×3%＋9%）", r.stdout)
+        self.assertIn("额度硬档试行提醒：bai0 剩余跑道 1% < R=9%（doing 0 行×3%＋9%）", r.stdout)
         self.assertIn("额度 unknown 提醒：bai3", r.stdout)
         self.assertNotIn("额度软档提醒：bai2", r.stdout)
         self.assertNotIn("额度硬档试行提醒：bai2", r.stdout)
         self.assertNotIn("额度 unknown 提醒：bai2", r.stdout)
-        self.assertNotIn("额度软档提醒：main", r.stdout)
+        self.assertNotIn("额度软档提醒：bai0", r.stdout)
 
     def test_p_pr_closed_unmerged_check_row(self):
         # P1. PR 未合入关闭：未完行 #951 不自动 done，建核去向行；
         # 已 done 行与他单行不牵动。身份口径（外部评审 P0-3）：PR 正文
-        # 无机读行 -> 取不到执行人，行落 main 并标「身份缺失」，
+        # 无机读行 -> 取不到执行人，行落 bai0 并标「身份缺失」，
         # 不许拿 GitHub 登录名（夹具里是 bai4）当作者代号。
         r = run("--event-name", "pull_request",
                 "--event-file", os.path.join(FIX, "pr-closed-281.json"),
                 "--board-dir", os.path.join(FIX, "board-p"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("建「核 PR 未合入关闭去向」行给 main（身份缺失：PR 正文无机读行执行人，暂落 main）", r.stdout)
+        self.assertIn("建「核 PR 未合入关闭去向」行给 bai0（身份缺失：PR 正文无机读行执行人，暂落 bai0）", r.stdout)
         self.assertIn("其未完行 #951 不自动 done", r.stdout)
         self.assertNotIn("行 #951 置 done", r.stdout)
         self.assertNotIn("行 #953 置 done", r.stdout)
@@ -587,18 +587,18 @@ class ReplayTest(unittest.TestCase):
         self.assertNotIn("L1 静默检出：bai6", r.stdout)
 
     def test_m_team_status_sheet(self):
-        # M1. 状态单：成员行、main 队列按龄、/ask 默认生效标注、合法等待汇总
+        # M1. 状态单：成员行、bai0 队列按龄、/ask 默认生效标注、合法等待汇总
         r = run("--stamps-dir", os.path.join(FIX, "stamps-m"),
                 "--event-name", "schedule",
                 "--event-file", os.path.join(FIX, "scan-601.json"),
                 "--board-dir", os.path.join(FIX, "board-m"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("团队状态单已生成（成员 3 人、活行 4 行、main 队列 2 行）", r.stdout)
+        self.assertIn("团队状态单已生成（成员 3 人、活行 4 行、bai0 队列 2 行）", r.stdout)
         self.assertIn("【团队状态单｜2026-12-10 02:35 JST】", r.stdout)
         self.assertIn("bai2：戳龄 11 分钟；活行 1（doing 1／ready 0）；合法等待 0；额度已用 30%", r.stdout)
         self.assertIn("bai4：戳龄 11 分钟；活行 1（doing 0／ready 1）；合法等待 1；额度已用 55%", r.stdout)
-        self.assertIn("main：戳龄 11 分钟；活行 2（doing 1／ready 1）；合法等待 0；额度未报", r.stdout)
-        self.assertIn("main 队列 2 行（按龄排序）：", r.stdout)
+        self.assertIn("bai0：戳龄 11 分钟；活行 2（doing 1／ready 1）；合法等待 0；额度未报", r.stdout)
+        self.assertIn("bai0 队列 2 行（按龄排序）：", r.stdout)
         self.assertIn("默认将在 2026-12-10 06:35 JST 生效", r.stdout)
         self.assertIn("合法等待 1 行：#802 等 #149", r.stdout)
         # 老化与静默在本夹具下均无动作（ask 未到期、戳新鲜）
@@ -716,7 +716,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("行 #521 /ask 到期翻转：默认「若无异议则直接上线」生效", r.stdout)
         self.assertIn("行转请求人 bai3", r.stdout)
-        self.assertIn("建 24 小时否决行给 main：行 #521 默认生效", r.stdout)
+        self.assertIn("建 24 小时否决行给 bai0：行 #521 默认生效", r.stdout)
         self.assertIn("行 #522 /ask 到期无默认：不翻转，升级告警", r.stdout)
         self.assertNotIn("#523 /ask", r.stdout)
 
@@ -838,7 +838,7 @@ class GhSourceShapeTest(unittest.TestCase):
 class IoLiveTest(unittest.TestCase):
     """R 组：live 写路径（外部评审 P0-6）——CAS 复用、src 幂等、
     熔断按 [clerk] 提交计数、seen 写成功后才记、写入边界校验。
-    干跑硬约束不变：iolive 只单测，不接 clerk main。"""
+    干跑硬约束不变：iolive 只单测，不接 clerk bai0。"""
 
     def _writer(self):
         import iolive
@@ -998,7 +998,7 @@ class IoLiveTest(unittest.TestCase):
 
 
 class QuotaSuppressionTest(unittest.TestCase):
-    """P1-5 跨轮抑制（状态哈希＋6 小时）与 §7 main unknown 不提醒。"""
+    """P1-5 跨轮抑制（状态哈希＋6 小时）与 §7 bai0 unknown 不提醒。"""
 
     def _stamps(self):
         return {"bai2": {"epoch": NOW_I, "used_pct": 95, "quota_rem": "100",
@@ -1024,14 +1024,14 @@ class QuotaSuppressionTest(unittest.TestCase):
             len([a for a in acts3 if a["kind"] == "quota-soft"]), 1)
 
     def test_quota_unknown_skips_main(self):
-        stamps = {"main": {"epoch": NOW_I, "used_pct": None,
+        stamps = {"bai0": {"epoch": NOW_I, "used_pct": None,
                            "reset_at": None, "raw": {}},
                   "bai3": {"epoch": NOW_I, "used_pct": None,
                            "reset_at": None, "raw": {}}}
         acts = clerk_mod.plan_quota([], NOW_I, stamps)
         self.assertTrue(any("额度 unknown 提醒：bai3" in a["text"]
                             for a in acts))
-        self.assertFalse(any("额度 unknown 提醒：main" in a["text"]
+        self.assertFalse(any("额度 unknown 提醒：bai0" in a["text"]
                              for a in acts))
 
 
@@ -1066,7 +1066,7 @@ class QuotaTest(unittest.TestCase):
     def test_d_auto_assign_excludes_main(self):
         ok = dict(author="bai5", prev_owner="bai2",
                   stamp_fresh=True, quota_ok=True)
-        self.assertFalse(clerk_mod.auto_assign_eligible("main", **ok))
+        self.assertFalse(clerk_mod.auto_assign_eligible("bai0", **ok))
         self.assertTrue(clerk_mod.auto_assign_eligible("bai4", **ok))
         self.assertFalse(clerk_mod.auto_assign_eligible("bai5", **ok))  # 作者
         self.assertFalse(clerk_mod.auto_assign_eligible("bai2", **ok))  # 上一环
