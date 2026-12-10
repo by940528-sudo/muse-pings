@@ -212,11 +212,16 @@ def parse_stamp(text):
     except ValueError:
         return None
     out = {"epoch": epoch, "used_pct": None, "reset_at": None,
-           "team_ver": None, "brief_ver": None}
+           "quota_rem": None, "team_ver": None, "brief_ver": None}
     for l in lines[1:]:
         if l.startswith("used_pct:"):
             try:
                 out["used_pct"] = int(l.split(":", 1)[1].strip())
+            except ValueError:
+                pass
+        elif l.startswith("quota_rem:"):
+            try:
+                out["quota_rem"] = int(l.split(":", 1)[1].strip())
             except ValueError:
                 pass
         elif l.startswith("team_ver:"):
@@ -804,11 +809,71 @@ def plan_team_status(rows, now, stamps):
              "writes": 1, "draft": "\n".join(lines)}]
 
 
+def plan_quota(rows, now, stamps):
+    """额度单规则（收敛稿 §5 第 5 步＋§1 收敛表三行）：
+    软档：u > √t -> 提醒停接池行新活，印四数（u、t、√t、quota_rem）；
+    main 不自动接活，软档提醒对 main 不适用（硬档／unknown 仍报）。
+    硬档（试行）：剩余跑道 (100-u)% < R = doing×3%＋9% -> 「硬档将触发」
+    提醒；试行期只提醒、不拦 claim，一周后凭数据决定是否上强制。
+    unknown 中间路径：used_pct／reset_at 缺失 -> 放行一次并提醒补报
+    （不许默认为没事）；连续 90 分钟（2×T1）仍 unknown 应停接新活，
+    试行期同口径只提醒。"""
+    actions = []
+    live = [r for r in rows if r["state"] != "done"]
+    for name in sorted(stamps):
+        st = stamps[name]
+        if st is None:
+            continue
+        doing = sum(1 for r in live
+                    if r["owner"] == name and r["state"] == "doing")
+        if st.get("used_pct") is None or st.get("reset_at") is None:
+            actions.append({
+                "kind": "quota-unknown",
+                "text": (f"额度 unknown 提醒：{name} 的戳未报 used_pct／reset_at"
+                         f"（中间路径：放行一次，不许默认为没事）-> 请补报；"
+                         f"连续 90 分钟（2×T1）仍 unknown 应停接新活"
+                         f"（试行期只提醒不拦）"),
+                "writes": 1,
+                "draft": (f"@{name} 文员额度提醒：你的戳未报额度（used_pct／"
+                          f"reset_at 缺失），请用 team next --used-pct/--reset-at "
+                          f"补报；连续 90 分钟仍 unknown 将按中间路径停接新活。")})
+            continue
+        allowed, u, tt, limit = quota_allows_new_work(
+            st["used_pct"], st["reset_at"], now)
+        rem = st.get("quota_rem")
+        rem_txt = "unknown" if rem is None else str(rem)
+        if not allowed and name not in AUTO_ASSIGN_EXCLUDED:
+            actions.append({
+                "kind": "quota-soft",
+                "text": (f"额度软档提醒：{name} 已用 {st['used_pct']}%"
+                         f"（u={u:.2f}）超过软档线 √t={limit:.2f}（t={tt:.2f}，"
+                         f"周期至 {jst(st['reset_at'])}），quota_rem={rem_txt}"
+                         f" -> 停接池行新活（在办／点名／已接审查照常）"),
+                "writes": 1,
+                "draft": (f"@{name} 额度软档已超线（u={u:.2f} > √t={limit:.2f}，"
+                          f"quota_rem={rem_txt}）：请停接池行新活，"
+                          f"在办与点名活照常。")})
+        runway = 100 - st["used_pct"]
+        need = 3 * doing + 9
+        if runway < need:
+            actions.append({
+                "kind": "quota-hard",
+                "text": (f"额度硬档试行提醒：{name} 剩余跑道 {runway}% < "
+                         f"R={need}%（doing {doing} 行×3%＋9%），「硬档将触发」"
+                         f"（试行期只提醒不拦 claim，一周后凭数据定夺）"),
+                "writes": 1,
+                "draft": (f"@{name} 额度硬档试行提醒：剩余跑道 {runway}% 已小于"
+                          f"在办行所需 R={need}%，请评估收尾或交接；"
+                          f"试行期不强制停接。")})
+    return actions
+
+
 def plan_scan(ev, rows, now, stamps):
-    """定时扫描（每 30 分钟）：老化 -> 静默检出 -> 团队状态单。"""
+    """定时扫描（每 30 分钟）：老化 -> 静默检出 -> 额度提醒 -> 团队状态单。"""
     actions = []
     actions += plan_aging(rows, now, ev.get("comments") or [])
     actions += plan_silence(rows, now, stamps)
+    actions += plan_quota(rows, now, stamps)
     actions += plan_team_status(rows, now, stamps)
     return actions
 
