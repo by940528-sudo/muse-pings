@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""team v8 单测（外部评审 §3）：holder 会话锁、ready SLA、claim 额度门。
+"""team 单测（外部评审 §3）：holder 会话锁、ready SLA、claim 额度门
+（含关行豁免）、cancel 销行／retype 转类型。
 team 是无扩展名脚本，用 importlib 按路径加载；只测纯函数，不碰网络。"""
 import importlib.util
 import os
@@ -85,8 +86,8 @@ class QuotaGateTest(unittest.TestCase):
         self.assertEqual(verdict, "pass")
         self.assertIn("额度门：unknown", gate)
         self.assertIn("放行一次", gate)
-        # 合并对齐（#11 戳取数）：unknown 提醒改为查采集器，不再要求自报补报
-        self.assertIn("采集器", gate)
+        # unknown 提醒改为查直读接口，不再要求自报补报
+        self.assertIn("subscription-status", gate)
 
     def test_gate_within_line_passes(self):
         team.BEGIN_INFO["report"] = dict(self.UNDER)
@@ -98,10 +99,11 @@ class QuotaGateTest(unittest.TestCase):
 class ClaimGateTest(unittest.TestCase):
     """cmd_claim 集成：mock begin/commit/brief，只验门在落盘前的行为。"""
 
-    def run_claim(self, rows, report, me="bai2", tid=1):
+    def run_claim(self, rows, report, me="bai2", tid=1, ref_status=None):
         import contextlib
         import io
-        orig = (team.begin, team.commit, team.print_task_brief)
+        orig = (team.begin, team.commit, team.print_task_brief,
+                team.fetch_ref_status)
         out = io.StringIO()
 
         def fake_begin(m, write_stamp=False):
@@ -114,11 +116,13 @@ class ClaimGateTest(unittest.TestCase):
 
         team.begin, team.commit = fake_begin, fake_commit
         team.print_task_brief = lambda *a, **k: None
+        team.fetch_ref_status = lambda ref: ref_status
         try:
             with contextlib.redirect_stdout(out):
                 rc = team.cmd_claim(me, tid)
         finally:
-            team.begin, team.commit, team.print_task_brief = orig
+            (team.begin, team.commit, team.print_task_brief,
+             team.fetch_ref_status) = orig
         return rc, out.getvalue()
 
     def test_pool_claim_blocked_over_line_row_untouched(self):
@@ -148,7 +152,145 @@ class ClaimGateTest(unittest.TestCase):
         self.assertEqual((row["owner"], row["state"]), ("bai2", "doing"))
         self.assertIn("放行一次", out)
 
+    def test_pool_claim_over_line_merged_pr_close_row_exempt(self):
+        """关行豁免（用户 2026-12-10 16:20 亲示）：超线但 ref PR 已合入，
+        claim 放行关行，输出注明豁免。"""
+        row = mkrow(id=1, owner="pool", ref="pings#16")
+        st = {"state": "closed", "merged": True, "is_pr": True,
+              "head": "abcd1234", "first_line": ""}
+        rc, out = self.run_claim([row], dict(QuotaGateTest.OVER),
+                                 ref_status=st)
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]), ("bai2", "doing"))
+        self.assertIn("额度门豁免（关行）", out)
+        self.assertIn("已合入", out)
 
+    def test_pool_claim_over_line_closed_unmerged_pr_exempt(self):
+        row = mkrow(id=1, owner="pool", ref="pings#13")
+        st = {"state": "closed", "merged": False, "is_pr": True,
+              "head": "abcd1234", "first_line": ""}
+        rc, out = self.run_claim([row], dict(QuotaGateTest.OVER),
+                                 ref_status=st)
+        self.assertEqual(rc, 0)
+        self.assertIn("已关闭", out)
+
+    def test_pool_claim_over_line_open_pr_still_blocked(self):
+        row = mkrow(id=1, owner="pool", ref="pings#99")
+        st = {"state": "open", "merged": False, "is_pr": True,
+              "head": "abcd1234", "first_line": ""}
+        with self.assertRaises(team.BusinessError):
+            self.run_claim([row], dict(QuotaGateTest.OVER), ref_status=st)
+        self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
+
+    def test_pool_claim_over_line_closed_issue_not_exempt(self):
+        """ref 是已关 issue（非 PR）不豁免：豁免只认 PR 合入/关闭。"""
+        row = mkrow(id=1, owner="pool", ref="ops#4")
+        st = {"state": "closed", "merged": False, "is_pr": False,
+              "head": "", "first_line": ""}
+        with self.assertRaises(team.BusinessError):
+            self.run_claim([row], dict(QuotaGateTest.OVER), ref_status=st)
+        self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
+
+
+
+
+class FetchRefStatusTest(unittest.TestCase):
+    """fetch_ref_status 异常路径（bai1 审 PR #17 打回项）：pulls 端点
+    抛异常时不得 UnboundLocalError，状态按 issues 端点降级返回，
+    关行豁免照拦（不误放行）。"""
+
+    def test_pulls_exception_degrades_without_crash_or_exempt(self):
+        orig = team.transport.call_api
+
+        def fake_call_api(method, repo, path):
+            if path.startswith("issues/"):
+                return 200, {"state": "open", "body": "x",
+                             "pull_request": {}}
+            raise ConnectionError("pulls down")
+
+        team.transport.call_api = fake_call_api
+        try:
+            st = team.fetch_ref_status("pings#16")
+            exempt, _why = team.close_row_exempt(
+                mkrow(id=1, owner="pool", ref="pings#16"))
+        finally:
+            team.transport.call_api = orig
+        self.assertEqual(st["state"], "open")
+        self.assertTrue(st["is_pr"])
+        self.assertFalse(st["merged"])
+        self.assertEqual(st["head"], "")
+        self.assertFalse(exempt)
+
+
+class CancelRetypeTest(unittest.TestCase):
+    """cancel 销 pool 行／retype 转类型（#252 工具缺口）。mock begin/commit。"""
+
+    def run_cmd(self, fn_call, rows):
+        import contextlib
+        import io
+        orig = (team.begin, team.commit)
+        out = io.StringIO()
+        team.begin = lambda m, write_stamp=False: T
+
+        def fake_commit(fn, message):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.commit = fake_commit
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = fn_call()
+        finally:
+            team.begin, team.commit = orig
+        return rc, out.getvalue()
+
+    def test_cancel_pool_ready_row(self):
+        row = mkrow(id=5, owner="pool", gen=1, meta="src=x")
+        rc, out = self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["state"], row["gen"]), ("done", 2))
+        meta = teamlib.parse_meta(row["meta"])
+        self.assertEqual(meta.get("cancelled_by"), "bai5")
+        self.assertEqual(meta.get("src"), "x")  # 原 meta 保留
+        self.assertIn("cancelled #5", out)
+
+    def test_cancel_named_row_refused_untouched(self):
+        row = mkrow(id=5, owner="bai4", state="doing", gen=2)
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai4", "doing", 2))
+
+    def test_cancel_done_row_idempotent(self):
+        row = mkrow(id=5, owner="pool", state="done", gen=3)
+        rc, _ = self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual(row["gen"], 3)
+
+    def test_retype_pool_and_own_rows(self):
+        row = mkrow(id=5, owner="pool", kind="work")
+        rc, out = self.run_cmd(
+            lambda: team.cmd_retype("bai5", 5, "review"), [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual(row["kind"], "review")
+        self.assertIn("work->review", out)
+        own = mkrow(id=6, owner="bai5", state="doing", kind="")
+        self.run_cmd(lambda: team.cmd_retype("bai5", 6, "ask"), [own])
+        self.assertEqual(own["kind"], "ask")
+        self.assertEqual((own["owner"], own["state"]), ("bai5", "doing"))
+
+    def test_retype_other_owner_and_done_and_bad_kind_refused(self):
+        other = mkrow(id=5, owner="bai4", state="doing", kind="work")
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_retype("bai5", 5, "review"),
+                         [other])
+        self.assertEqual(other["kind"], "work")
+        done = mkrow(id=5, owner="pool", state="done", kind="work")
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_retype("bai5", 5, "review"),
+                         [done])
+        with self.assertRaises(team.BusinessError):
+            team.cmd_retype("bai5", 5, "bogus")
 
 
 class WritePathTest(unittest.TestCase):
@@ -226,47 +368,25 @@ class WritePathTest(unittest.TestCase):
 
 
 class StampFreshnessTest(unittest.TestCase):
-    """v9 戳三数机械取数：数字只来自新鲜源或 unknown，绝不沿用旧戳。"""
+    """戳三数机械取数：used_pct/reset_at 只直读 subscription-status
+    接口，失败写 unknown 暴露问题，不回退读 usage.jsonl（白
+    2026-12-10 16:44 亲示）；数字绝不沿用旧戳。"""
 
-    T = 1796883600  # 任意当下时刻（与采集器条目 ts 对齐用）
+    T = 1796883600  # 任意当下时刻
 
-    def _usage_file(self, tmp, lines):
-        p = os.path.join(tmp, "usage.jsonl")
-        with open(p, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
-        return p
-
-    def test_fresh_usage_file_values_used(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            p = self._usage_file(tmp, [
-                '{"ts": %d, "pct": 50, "reset": 1797159960}' % (self.T - 3600),
-                '{"ts": %d, "pct": 91, "reset": 1797159960}' % (self.T - 120),
-            ])
-            pct, reset_at = team.usage_file_report(self.T, p)
-        self.assertEqual(pct, "91")
-        self.assertEqual(reset_at, "2026-12-13 20:06 JST")
-
-    def test_stale_usage_file_unknown(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            p = self._usage_file(tmp, [
-                '{"ts": %d, "pct": 82, "reset": 1797159960}' % (self.T - 601),
-            ])
-            pct, reset_at = team.usage_file_report(self.T, p)
+    def test_parse_subscription_status_jst_only(self):
+        text = ("The user does not have a subscription.\n"
+                "Usage: 40% of free weekly limit.\n"
+                "Weekly limit resets Dec 14 at 8:44 PM JST\n"
+                "Additional tokens: 0% used (1B tokens left)\n")
+        pct, reset_at = team.parse_subscription_status(text, self.T)
+        self.assertEqual(pct, "40")
+        self.assertEqual(reset_at, "2026-12-14 20:44 JST")
+        # 非 JST 后缀宁可失败（原 collect.sh 口径）
+        pct, _ = team.parse_subscription_status(
+            text.replace("JST", "UTC"), self.T)
         self.assertIsNone(pct)
-        self.assertIsNone(reset_at)
-
-    def test_missing_usage_file_unknown(self):
-        pct, reset_at = team.usage_file_report(self.T, "/nonexistent/usage.jsonl")
-        self.assertIsNone(pct)
-        self.assertIsNone(reset_at)
-
-    def test_broken_usage_file_unknown(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            p = self._usage_file(tmp, ["not json"])
-            pct, _ = team.usage_file_report(self.T, p)
+        pct, _ = team.parse_subscription_status("garbage", self.T)
         self.assertIsNone(pct)
 
     def test_rate_limit_success_and_failure(self):
@@ -285,32 +405,37 @@ class StampFreshnessTest(unittest.TestCase):
         finally:
             team.transport.call_root = orig
 
-    def test_fresh_stamp_report_all_sources(self):
-        import tempfile
-        orig = team.transport.call_root
+    def test_fresh_stamp_report_direct_read(self):
+        orig_direct = team.subscription_status_report
+        orig_call = team.transport.call_root
         try:
+            team.subscription_status_report = lambda t: (
+                "40", "2026-12-14 20:44 JST")
             team.transport.call_root = lambda m, p: (
                 200, {"resources": {"core": {"remaining": 3700}}})
-            with tempfile.TemporaryDirectory() as tmp:
-                p = self._usage_file(tmp, [
-                    '{"ts": %d, "pct": 91, "reset": 1797159960}' % (self.T - 60),
-                ])
-                report, _src = team.fresh_stamp_report(self.T, p)
-            self.assertEqual(report, {"used_pct": "91", "quota_rem": "3700",
-                                      "reset_at": "2026-12-13 20:06 JST"})
+            report, src = team.fresh_stamp_report(self.T)
+            self.assertEqual(report, {"used_pct": "40", "quota_rem": "3700",
+                                      "reset_at": "2026-12-14 20:44 JST"})
+            self.assertIn("直读", src)
         finally:
-            team.transport.call_root = orig
+            team.subscription_status_report = orig_direct
+            team.transport.call_root = orig_call
 
-    def test_fresh_stamp_report_no_fresh_source_all_unknown(self):
-        orig = team.transport.call_root
+    def test_fresh_stamp_report_direct_failure_unknown_no_fallback(self):
+        orig_direct = team.subscription_status_report
+        orig_call = team.transport.call_root
         try:
+            team.subscription_status_report = lambda t: (None, None)
             team.transport.call_root = lambda m, p: (503, {})
-            report, _src = team.fresh_stamp_report(self.T, "/nonexistent/u.jsonl")
+            report, _src = team.fresh_stamp_report(self.T)
             self.assertEqual(report, {"used_pct": "unknown",
                                       "quota_rem": "unknown",
                                       "reset_at": "unknown"})
+            # 无文件回退入口
+            self.assertFalse(hasattr(team, "usage_file_report"))
         finally:
-            team.transport.call_root = orig
+            team.subscription_status_report = orig_direct
+            team.transport.call_root = orig_call
 
 
 class PoolSplitTest(unittest.TestCase):

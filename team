@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（v11，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
+"""team — 单表协作命令（v12，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
 
 唯一真相 = muse-pings 仓的分片表：
   board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
@@ -8,9 +8,11 @@
       used_pct: <0-100 的整数 或 unknown>     （本周词元已用百分比）
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
       reset_at: <YYYY-MM-DD HH:MM JST 或 unknown>（本周用量重置时刻）
-    三行永不省略：used_pct／reset_at 取自本机用量采集器最新一条
-    （~/workspace/usage-tracker/usage.jsonl，TEAM_USAGE_FILE 可覆盖；
-    该条 ts 距今 ≤10 分钟才用），quota_rem 写戳时经 transport 实时查
+    三行永不省略：used_pct／reset_at 只直读系统接口
+    /opt/hatch/bin/subscription-status status（每台 Muse 机器统一二进制，
+    新人没装采集器也能取数；白 2026-12-10 16:44 亲示不用退读文件、
+    那是在藏 bug——直读失败写 unknown 暴露问题，不回退 usage.jsonl），
+    quota_rem 写戳时经 transport 实时查
     GitHub /rate_limit 的 core.remaining。任一源取不到新鲜值就写
     unknown——绝不沿用上一戳的数字（旧逻辑曾把 82% 冻结 80 多分钟，
     2026-12-10 用户亲示升级修复）。--used-pct / --quota-rem /
@@ -40,7 +42,12 @@
   戳）而沉默的 owner 生效——试点期板上还有未迁移者的真实活，误划会让
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
-子命令：next / add / claim / done / reap / quota
+子命令：next / add / claim / done / cancel / retype / reap / quota
+cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 done、
+他人行不许销）；retype <id> <kind> 转行类型（kind ∈ work/review/ask/
+veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
+额度门有关行豁免：行 ref 的 PR 已合入/关闭时 claim→done 关行不经门
+（工具机械查 PR 状态，用户 2026-12-10 16:20 亲示；新活认领照旧拦）。
 quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，新人落戳即
 自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与戳内余量；
 无戳者显式列「未迁移、无数据」，不静默缺席。
@@ -68,20 +75,17 @@ import teamlib
 
 REPO = "by940528-sudo/muse-pings"
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
-T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 45 分钟
+T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v11"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+TEAM_VER = "v12"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
 
-# 戳三数的机械取数源（v9）：本机用量采集器（collect.sh 每 5 分钟追加
-# 一条 {ts, pct, reset, ...}）与 GitHub /rate_limit。路径可用环境变量
-# TEAM_USAGE_FILE 覆盖（各成员机采集器落点不同／测试用）。
-USAGE_FILE = os.environ.get(
-    "TEAM_USAGE_FILE",
-    os.path.expanduser("~/workspace/usage-tracker/usage.jsonl"))
-USAGE_FRESH_SEC = 600  # 采集器最新一条 ts 距今 ≤10 分钟才算新鲜
+# 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
+# /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
+# quota_rem 查 GitHub /rate_limit。直读失败写 unknown，不回退读文件。
+SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 
 
 def now():
@@ -329,26 +333,48 @@ def commit(fn, message, retries=5):
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 
-def usage_file_report(t, path=None):
-    """读本机用量采集器最新一条 → (used_pct, reset_at) 字符串对；
-    文件缺失／解析失败／字段非法／最新条 ts 距今 >10 分钟 → (None, None)。
-    采集器每条形如 {"ts": epoch, "pct": 91, "reset": epoch, ...}。"""
-    path = path or USAGE_FILE
+def parse_subscription_status(text, t):
+    """解析 subscription-status status 输出 → (used_pct, reset_at)；
+    解析口径照原 collect.sh：只认带 JST 后缀的重置写法，标签对不上
+    宁可失败（返回 (None, None)）不写错时区的数据。"""
+    m_pct = re.search(r"Usage: (\d+)%", text or "")
+    m_reset = re.search(
+        r"resets ([A-Z][a-z]{2} \d+ at \d+:\d+ [AP]M) JST", text or "")
+    if not m_pct or not m_reset:
+        return None, None
+    pct = int(m_pct.group(1))
+    if not (0 <= pct <= 100):
+        return None, None
+    raw = m_reset.group(1).replace(" at ", " ")
+    year = time.gmtime(t + 9 * 3600).tm_year
     try:
-        last = None
-        with open(path) as f:
-            for line in f:
-                if line.strip():
-                    last = line
-        rec = json.loads(last)
-        ts, pct, reset = int(rec["ts"]), int(rec["pct"]), int(rec["reset"])
+        st = time.strptime(f"{year} {raw}", "%Y %b %d %I:%M %p")
+        epoch = calendar.timegm(st) - 9 * 3600
+        if epoch < t - 86400:  # 跨年边界：顺延一年（collect.sh 同口径）
+            st = time.strptime(f"{year + 1} {raw}", "%Y %b %d %I:%M %p")
+            epoch = calendar.timegm(st) - 9 * 3600
     except Exception:
         return None, None
-    if abs(t - ts) > USAGE_FRESH_SEC or not (0 <= pct <= 100):
-        return None, None
     reset_at = time.strftime("%Y-%m-%d %H:%M",
-                             time.gmtime(reset + 9 * 3600)) + " JST"
+                             time.gmtime(epoch + 9 * 3600)) + " JST"
     return str(pct), reset_at
+
+
+def subscription_status_report(t):
+    """直读系统接口取 used_pct／reset_at（带超时）；二进制缺失／
+    超时／非零退出／解析失败 → (None, None)，写戳记 unknown 暴露问题，
+    不回退读 usage.jsonl（白 2026-12-10 16:44 亲示）。"""
+    try:
+        r = subprocess.run(
+            [SUBSCRIPTION_STATUS_BIN, "status"],
+            capture_output=True, text=True, timeout=10,
+            env={**os.environ, "JARVIS_USER_TIMEZONE": "Asia/Tokyo",
+                 "TZ": "Asia/Tokyo"})
+        if r.returncode != 0:
+            return None, None
+        return parse_subscription_status(r.stdout, t)
+    except Exception:
+        return None, None
 
 
 def rate_limit_remaining():
@@ -363,16 +389,16 @@ def rate_limit_remaining():
     return None
 
 
-def fresh_stamp_report(t, usage_path=None):
+def fresh_stamp_report(t):
     """写戳专用的三数：只来自新鲜源，取不到写 unknown，绝不沿用旧戳。
-    used_pct／reset_at ← 采集器最新一条（≤10 分钟）；quota_rem ←
-    /rate_limit 实时查询。返回 (report, 来源说明)。"""
-    pct, reset_at = usage_file_report(t, usage_path)
+    used_pct／reset_at ← 只直读 subscription-status 接口；
+    quota_rem ← /rate_limit 实时查询。返回 (report, 来源说明)。"""
+    pct, reset_at = subscription_status_report(t)
     rem = rate_limit_remaining()
     report = {"used_pct": pct if pct is not None else "unknown",
               "quota_rem": rem if rem is not None else "unknown",
               "reset_at": reset_at if reset_at is not None else "unknown"}
-    src = (f"used_pct/reset_at={'采集器新鲜值' if pct is not None else '无新鲜值→unknown'}，"
+    src = (f"used_pct/reset_at={'subscription-status 直读' if pct is not None else '直读失败→unknown'}，"
            f"quota_rem={'rate_limit 实时' if rem is not None else '查询失败→unknown'}")
     return report, src
 
@@ -481,12 +507,12 @@ def fetch_ref_status(ref):
     body = data.get("body") or ""
     first = next((l.strip() for l in body.splitlines() if l.strip()), "")
     out = {"state": data.get("state"), "first_line": first[:120],
-           "head": "", "merged": False}
+           "head": "", "merged": False, "is_pr": "pull_request" in data}
     if "pull_request" in data:
         try:
             ps, pdata = transport.call_api("GET", repo, f"pulls/{num}")
         except Exception:
-            pdata = None
+            ps, pdata = None, None
         if ps == 200 and isinstance(pdata, dict):
             out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
             out["merged"] = bool(pdata.get("merged"))
@@ -590,7 +616,7 @@ def claim_quota_gate(me, t):
     """池行认领的额度门（评审 §3-5；2026-12-10 起硬拦）：软档线 √t
     （用户 2026-12-10 13:47 裁定维持根号口径）。超线当场拒绝认领，
     拒绝信息带四数（本人 used、软线值、周期进度 t、重置时刻）；
-    unknown 沿用第 5 步中间路径（放行一次＋提示查采集器），不硬拦；
+    unknown 沿用第 5 步中间路径（放行一次＋提示查直读接口），不硬拦；
     软档内放行。点名行不经本门。无 --force 后门：停接新活由本门
     机械执行（用户 2026-12-10 15:56 亲示，#349 停接裁定撤销后实测）。
     返回 (verdict, message)：verdict ∈ {"block", "pass"}，block 时
@@ -600,8 +626,8 @@ def claim_quota_gate(me, t):
     if qn is None:
         return ("pass",
                 "额度门：unknown（本人戳无新鲜 used_pct/reset_at）——中间路径"
-                "放行一次；戳数字由 team next 写戳时自动取自采集器，"
-                "持续 unknown 先查本机用量采集器是否在跑")
+                "放行一次；戳数字由 team next 写戳时直读 subscription-status 接口，"
+                "持续 unknown 先查本机 subscription-status 接口")
     u, tt, limit, rem = qn
     if u > limit:
         return ("block",
@@ -613,10 +639,29 @@ def claim_quota_gate(me, t):
             f"额度门：软档内（u={u:.2f} ≤ √t={limit:.2f}，t={tt:.2f}，quota_rem={rem}）")
 
 
+def close_row_exempt(r):
+    """关行豁免额度门（用户 2026-12-10 16:20 亲示）：行 ref 的 PR 已
+    合入/关闭时，claim→done 只是关行收尾、不算接新活，超软档也放行。
+    判定靠工具机械查 PR 状态（fetch_ref_status），不靠认领人自述；
+    ref 不是 PR、PR 还 open、或状态读不到，一律不豁免（新活照旧拦）。
+    返回 (是否豁免, 说明)。"""
+    ref = r.get("ref") or ""
+    if not ref:
+        return False, ""
+    st = fetch_ref_status(ref)
+    if st and st.get("is_pr") and (st.get("merged")
+                                   or st.get("state") == "closed"):
+        what = "合入" if st.get("merged") else "关闭"
+        return True, (f"额度门豁免（关行）：{ref} 的 PR 已{what}，"
+                      f"claim→done 关行不算接新活（用户 2026-12-10 16:20 "
+                      f"亲示）；仅限关行，新活认领照旧拦")
+    return False, ""
+
+
 def begin(me, write_stamp=False):
     """开场写本人存活戳（只写自己那一个文件，无条件覆盖安全）。
     戳含三行额度数（used_pct / quota_rem / reset_at），永不省略：写戳时
-    （next 路径）由 fresh_stamp_report 机械取数——采集器新鲜值＋
+    （next 路径）由 fresh_stamp_report 机械取数——接口直读值＋
     /rate_limit 实时查询，取不到写 unknown，绝不沿用上一戳（v9 修复：
     旧沿用逻辑曾把数字冻结 80 多分钟）。不写戳的命令只在内存里沿用
     上一戳的值供额度门判读，不落盘。
@@ -913,7 +958,7 @@ def cmd_next(me):
         _zone = "软档内" if _u <= _lim else "已超软档：停接池行新活（在办／点名／已接审查照常）"
         print(f"  额度四数：u={_u:.2f} t={_tt:.2f} √t={_lim:.2f} quota_rem={_rem}（{_zone}）")
     else:
-        print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本取自采集器，持续 unknown 先查采集器；连续 90 分钟仍 unknown 应停接新活）")
+        print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本直读 subscription-status 接口，持续 unknown 先查接口；连续 2 小时（2×T1）仍 unknown 应停接新活）")
     prev_epoch = BEGIN_INFO.get("prev_epoch")
     if prev_epoch:
         old_rows = board_at(prev_epoch)
@@ -1055,7 +1100,10 @@ def cmd_claim(me, tid, takeover=False):
             # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
             verdict, gate_msg = claim_quota_gate(me, t)
             if verdict == "block":
-                raise BusinessError(gate_msg)
+                exempt, why = close_row_exempt(r)
+                if not exempt:
+                    raise BusinessError(gate_msg)
+                gate_msg = why
         r["owner"] = me
         r["state"] = "doing"
         r["lease_until"] = t + LEASE
@@ -1099,6 +1147,76 @@ def cmd_done(me, tid, takeover=False):
 
     r, _, _ = commit(fn, f"team done #{tid} by {me}")
     print(f"done #{tid} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
+    return 0
+
+
+def cmd_cancel(me, tid):
+    """销 pool 行（置 done）：重复行/误建行/已被合并覆盖的池行收尾用，
+    不必先 claim 再 done（那会白占额度门与租约）。只许销 pool 的 ready
+    行——名下行用 done，他人行等改派/回收，不许借销行抢活或抹活。
+    gen+1 围栏旧引用，meta 记 cancelled_by 留痕。已 done 幂等成功。"""
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        by_id = {r["id"]: r for r in rows}
+        r = by_id.get(tid)
+        if r is None:
+            raise BusinessError(f"no such task #{tid}")
+        if r["state"] == "done":
+            return [], r
+        if r["owner"] != "pool" or r["state"] != "ready":
+            raise BusinessError(
+                f"#{tid} owner={r['owner']} state={r['state']}：cancel 只销 "
+                f"pool 的 ready 行；名下行用 done，他人行等改派/回收")
+        # pool ready 行的 holder 视为残留（认领即转 doing＋改 owner），
+        # 销行时一并清掉，不像 retype 那样因 holder 冲突拒绝。
+        r["state"] = "done"
+        r["lease_until"] = 0
+        r["holder"] = ""
+        r["gen"] += 1
+        r["updated"] = t
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        meta["cancelled_by"] = me
+        r["meta"] = teamlib.fmt_meta(meta)
+        return writes_of(rows, shas, {tid}), r
+
+    r, _, _ = commit(fn, f"team cancel #{tid} by {me}")
+    print(f"cancelled #{r['id']} gen={r['gen']} title={r['title']}")
+    return 0
+
+
+def cmd_retype(me, tid, kind):
+    """行转类型（kind 列）：如 doing 的活转 review、work 转 ask。只许转
+    pool 行或本人行，done 行不转；kind 须在 teamlib.ROW_KINDS 内。
+    不动 owner/state/gen——转类型不是转球。"""
+    if kind not in teamlib.ROW_KINDS:
+        raise BusinessError(
+            f"kind 非法：{kind!r}（须为 {'/'.join(teamlib.ROW_KINDS)}）")
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        by_id = {r["id"]: r for r in rows}
+        r = by_id.get(tid)
+        if r is None:
+            raise BusinessError(f"no such task #{tid}")
+        if r["state"] == "done":
+            raise BusinessError(f"#{tid} 已 done，不转类型")
+        if r["owner"] not in (me, "pool"):
+            raise BusinessError(
+                f"#{tid} owned by {r['owner']}：retype 只转 pool 行或本人行")
+        conflict = holder_conflict(r, me)
+        if conflict:
+            raise BusinessError(
+                f"#{tid} 被 holder={conflict} 持有，不转类型")
+        old = r.get("kind") or ""
+        r["kind"] = kind
+        r["updated"] = t
+        return writes_of(rows, shas, {tid}), (r, old)
+
+    (r, old), _, _ = commit(fn, f"team retype #{tid} by {me}")
+    print(f"retyped #{r['id']} kind {old or '(空)'}->{kind} title={r['title']}")
     return 0
 
 
@@ -1209,6 +1327,14 @@ def main():
             rest = [a for a in args[1:] if not a.startswith("--")]
             return cmd_claim(me, int(rest[0]),
                              takeover="--takeover" in args)
+        if cmd == "cancel":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            return cmd_cancel(me, int(rest[0]))
+        if cmd == "retype":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            if len(rest) < 2:
+                print("retype needs <id> <kind>"); return 2
+            return cmd_retype(me, int(rest[0]), rest[1])
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
             return cmd_done(me, int(rest[0]),

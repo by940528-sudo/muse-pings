@@ -33,7 +33,7 @@ MEMBERS = ("bai1", "bai2", "bai3", "bai4", "bai5", "bai6", "main")
 VALID_OWNERS = MEMBERS + ("pool",)
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
-T1_SEC = 45 * 60        # 成员存活／回收阈值：戳龄超此判静默（15 分钟一轮×3）
+T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）
 SILENCE_SEC = 165 * 60  # S：单子无进展阈值（只用于单子与状态单标注，不判存活）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
