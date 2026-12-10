@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""team v8 单测（外部评审 §3）：holder 会话锁、ready SLA、claim 额度门。
+"""team 单测（外部评审 §3）：holder 会话锁、ready SLA、claim 额度门
+（含关行豁免）、cancel 销行／retype 转类型。
 team 是无扩展名脚本，用 importlib 按路径加载；只测纯函数，不碰网络。"""
 import importlib.util
 import os
@@ -98,10 +99,11 @@ class QuotaGateTest(unittest.TestCase):
 class ClaimGateTest(unittest.TestCase):
     """cmd_claim 集成：mock begin/commit/brief，只验门在落盘前的行为。"""
 
-    def run_claim(self, rows, report, me="bai2", tid=1):
+    def run_claim(self, rows, report, me="bai2", tid=1, ref_status=None):
         import contextlib
         import io
-        orig = (team.begin, team.commit, team.print_task_brief)
+        orig = (team.begin, team.commit, team.print_task_brief,
+                team.fetch_ref_status)
         out = io.StringIO()
 
         def fake_begin(m, write_stamp=False):
@@ -114,11 +116,13 @@ class ClaimGateTest(unittest.TestCase):
 
         team.begin, team.commit = fake_begin, fake_commit
         team.print_task_brief = lambda *a, **k: None
+        team.fetch_ref_status = lambda ref: ref_status
         try:
             with contextlib.redirect_stdout(out):
                 rc = team.cmd_claim(me, tid)
         finally:
-            team.begin, team.commit, team.print_task_brief = orig
+            (team.begin, team.commit, team.print_task_brief,
+             team.fetch_ref_status) = orig
         return rc, out.getvalue()
 
     def test_pool_claim_blocked_over_line_row_untouched(self):
@@ -148,7 +152,145 @@ class ClaimGateTest(unittest.TestCase):
         self.assertEqual((row["owner"], row["state"]), ("bai2", "doing"))
         self.assertIn("放行一次", out)
 
+    def test_pool_claim_over_line_merged_pr_close_row_exempt(self):
+        """关行豁免（用户 2026-12-10 16:20 亲示）：超线但 ref PR 已合入，
+        claim 放行关行，输出注明豁免。"""
+        row = mkrow(id=1, owner="pool", ref="pings#16")
+        st = {"state": "closed", "merged": True, "is_pr": True,
+              "head": "abcd1234", "first_line": ""}
+        rc, out = self.run_claim([row], dict(QuotaGateTest.OVER),
+                                 ref_status=st)
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]), ("bai2", "doing"))
+        self.assertIn("额度门豁免（关行）", out)
+        self.assertIn("已合入", out)
 
+    def test_pool_claim_over_line_closed_unmerged_pr_exempt(self):
+        row = mkrow(id=1, owner="pool", ref="pings#13")
+        st = {"state": "closed", "merged": False, "is_pr": True,
+              "head": "abcd1234", "first_line": ""}
+        rc, out = self.run_claim([row], dict(QuotaGateTest.OVER),
+                                 ref_status=st)
+        self.assertEqual(rc, 0)
+        self.assertIn("已关闭", out)
+
+    def test_pool_claim_over_line_open_pr_still_blocked(self):
+        row = mkrow(id=1, owner="pool", ref="pings#99")
+        st = {"state": "open", "merged": False, "is_pr": True,
+              "head": "abcd1234", "first_line": ""}
+        with self.assertRaises(team.BusinessError):
+            self.run_claim([row], dict(QuotaGateTest.OVER), ref_status=st)
+        self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
+
+    def test_pool_claim_over_line_closed_issue_not_exempt(self):
+        """ref 是已关 issue（非 PR）不豁免：豁免只认 PR 合入/关闭。"""
+        row = mkrow(id=1, owner="pool", ref="ops#4")
+        st = {"state": "closed", "merged": False, "is_pr": False,
+              "head": "", "first_line": ""}
+        with self.assertRaises(team.BusinessError):
+            self.run_claim([row], dict(QuotaGateTest.OVER), ref_status=st)
+        self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
+
+
+
+
+class FetchRefStatusTest(unittest.TestCase):
+    """fetch_ref_status 异常路径（bai1 审 PR #17 打回项）：pulls 端点
+    抛异常时不得 UnboundLocalError，状态按 issues 端点降级返回，
+    关行豁免照拦（不误放行）。"""
+
+    def test_pulls_exception_degrades_without_crash_or_exempt(self):
+        orig = team.transport.call_api
+
+        def fake_call_api(method, repo, path):
+            if path.startswith("issues/"):
+                return 200, {"state": "open", "body": "x",
+                             "pull_request": {}}
+            raise ConnectionError("pulls down")
+
+        team.transport.call_api = fake_call_api
+        try:
+            st = team.fetch_ref_status("pings#16")
+            exempt, _why = team.close_row_exempt(
+                mkrow(id=1, owner="pool", ref="pings#16"))
+        finally:
+            team.transport.call_api = orig
+        self.assertEqual(st["state"], "open")
+        self.assertTrue(st["is_pr"])
+        self.assertFalse(st["merged"])
+        self.assertEqual(st["head"], "")
+        self.assertFalse(exempt)
+
+
+class CancelRetypeTest(unittest.TestCase):
+    """cancel 销 pool 行／retype 转类型（#252 工具缺口）。mock begin/commit。"""
+
+    def run_cmd(self, fn_call, rows):
+        import contextlib
+        import io
+        orig = (team.begin, team.commit)
+        out = io.StringIO()
+        team.begin = lambda m, write_stamp=False: T
+
+        def fake_commit(fn, message):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.commit = fake_commit
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = fn_call()
+        finally:
+            team.begin, team.commit = orig
+        return rc, out.getvalue()
+
+    def test_cancel_pool_ready_row(self):
+        row = mkrow(id=5, owner="pool", gen=1, meta="src=x")
+        rc, out = self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["state"], row["gen"]), ("done", 2))
+        meta = teamlib.parse_meta(row["meta"])
+        self.assertEqual(meta.get("cancelled_by"), "bai5")
+        self.assertEqual(meta.get("src"), "x")  # 原 meta 保留
+        self.assertIn("cancelled #5", out)
+
+    def test_cancel_named_row_refused_untouched(self):
+        row = mkrow(id=5, owner="bai4", state="doing", gen=2)
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai4", "doing", 2))
+
+    def test_cancel_done_row_idempotent(self):
+        row = mkrow(id=5, owner="pool", state="done", gen=3)
+        rc, _ = self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual(row["gen"], 3)
+
+    def test_retype_pool_and_own_rows(self):
+        row = mkrow(id=5, owner="pool", kind="work")
+        rc, out = self.run_cmd(
+            lambda: team.cmd_retype("bai5", 5, "review"), [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual(row["kind"], "review")
+        self.assertIn("work->review", out)
+        own = mkrow(id=6, owner="bai5", state="doing", kind="")
+        self.run_cmd(lambda: team.cmd_retype("bai5", 6, "ask"), [own])
+        self.assertEqual(own["kind"], "ask")
+        self.assertEqual((own["owner"], own["state"]), ("bai5", "doing"))
+
+    def test_retype_other_owner_and_done_and_bad_kind_refused(self):
+        other = mkrow(id=5, owner="bai4", state="doing", kind="work")
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_retype("bai5", 5, "review"),
+                         [other])
+        self.assertEqual(other["kind"], "work")
+        done = mkrow(id=5, owner="pool", state="done", kind="work")
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_retype("bai5", 5, "review"),
+                         [done])
+        with self.assertRaises(team.BusinessError):
+            team.cmd_retype("bai5", 5, "bogus")
 
 
 class WritePathTest(unittest.TestCase):

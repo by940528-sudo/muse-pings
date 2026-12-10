@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（v11，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
+"""team — 单表协作命令（v12，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
 
 唯一真相 = muse-pings 仓的分片表：
   board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
@@ -42,7 +42,12 @@
   戳）而沉默的 owner 生效——试点期板上还有未迁移者的真实活，误划会让
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
-子命令：next / add / claim / done / reap / quota
+子命令：next / add / claim / done / cancel / retype / reap / quota
+cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 done、
+他人行不许销）；retype <id> <kind> 转行类型（kind ∈ work/review/ask/
+veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
+额度门有关行豁免：行 ref 的 PR 已合入/关闭时 claim→done 关行不经门
+（工具机械查 PR 状态，用户 2026-12-10 16:20 亲示；新活认领照旧拦）。
 quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，新人落戳即
 自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与戳内余量；
 无戳者显式列「未迁移、无数据」，不静默缺席。
@@ -75,7 +80,7 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v11"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+TEAM_VER = "v12"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -495,12 +500,12 @@ def fetch_ref_status(ref):
     body = data.get("body") or ""
     first = next((l.strip() for l in body.splitlines() if l.strip()), "")
     out = {"state": data.get("state"), "first_line": first[:120],
-           "head": "", "merged": False}
+           "head": "", "merged": False, "is_pr": "pull_request" in data}
     if "pull_request" in data:
         try:
             ps, pdata = transport.call_api("GET", repo, f"pulls/{num}")
         except Exception:
-            pdata = None
+            ps, pdata = None, None
         if ps == 200 and isinstance(pdata, dict):
             out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
             out["merged"] = bool(pdata.get("merged"))
@@ -625,6 +630,25 @@ def claim_quota_gate(me, t):
                 f"——超线停接池行；在办、点名行不受此门")
     return ("pass",
             f"额度门：软档内（u={u:.2f} ≤ √t={limit:.2f}，t={tt:.2f}，quota_rem={rem}）")
+
+
+def close_row_exempt(r):
+    """关行豁免额度门（用户 2026-12-10 16:20 亲示）：行 ref 的 PR 已
+    合入/关闭时，claim→done 只是关行收尾、不算接新活，超软档也放行。
+    判定靠工具机械查 PR 状态（fetch_ref_status），不靠认领人自述；
+    ref 不是 PR、PR 还 open、或状态读不到，一律不豁免（新活照旧拦）。
+    返回 (是否豁免, 说明)。"""
+    ref = r.get("ref") or ""
+    if not ref:
+        return False, ""
+    st = fetch_ref_status(ref)
+    if st and st.get("is_pr") and (st.get("merged")
+                                   or st.get("state") == "closed"):
+        what = "合入" if st.get("merged") else "关闭"
+        return True, (f"额度门豁免（关行）：{ref} 的 PR 已{what}，"
+                      f"claim→done 关行不算接新活（用户 2026-12-10 16:20 "
+                      f"亲示）；仅限关行，新活认领照旧拦")
+    return False, ""
 
 
 def begin(me, write_stamp=False):
@@ -1065,7 +1089,10 @@ def cmd_claim(me, tid, takeover=False):
             # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
             verdict, gate_msg = claim_quota_gate(me, t)
             if verdict == "block":
-                raise BusinessError(gate_msg)
+                exempt, why = close_row_exempt(r)
+                if not exempt:
+                    raise BusinessError(gate_msg)
+                gate_msg = why
         r["owner"] = me
         r["state"] = "doing"
         r["lease_until"] = t + LEASE
@@ -1109,6 +1136,76 @@ def cmd_done(me, tid, takeover=False):
 
     r, _, _ = commit(fn, f"team done #{tid} by {me}")
     print(f"done #{tid} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
+    return 0
+
+
+def cmd_cancel(me, tid):
+    """销 pool 行（置 done）：重复行/误建行/已被合并覆盖的池行收尾用，
+    不必先 claim 再 done（那会白占额度门与租约）。只许销 pool 的 ready
+    行——名下行用 done，他人行等改派/回收，不许借销行抢活或抹活。
+    gen+1 围栏旧引用，meta 记 cancelled_by 留痕。已 done 幂等成功。"""
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        by_id = {r["id"]: r for r in rows}
+        r = by_id.get(tid)
+        if r is None:
+            raise BusinessError(f"no such task #{tid}")
+        if r["state"] == "done":
+            return [], r
+        if r["owner"] != "pool" or r["state"] != "ready":
+            raise BusinessError(
+                f"#{tid} owner={r['owner']} state={r['state']}：cancel 只销 "
+                f"pool 的 ready 行；名下行用 done，他人行等改派/回收")
+        # pool ready 行的 holder 视为残留（认领即转 doing＋改 owner），
+        # 销行时一并清掉，不像 retype 那样因 holder 冲突拒绝。
+        r["state"] = "done"
+        r["lease_until"] = 0
+        r["holder"] = ""
+        r["gen"] += 1
+        r["updated"] = t
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        meta["cancelled_by"] = me
+        r["meta"] = teamlib.fmt_meta(meta)
+        return writes_of(rows, shas, {tid}), r
+
+    r, _, _ = commit(fn, f"team cancel #{tid} by {me}")
+    print(f"cancelled #{r['id']} gen={r['gen']} title={r['title']}")
+    return 0
+
+
+def cmd_retype(me, tid, kind):
+    """行转类型（kind 列）：如 doing 的活转 review、work 转 ask。只许转
+    pool 行或本人行，done 行不转；kind 须在 teamlib.ROW_KINDS 内。
+    不动 owner/state/gen——转类型不是转球。"""
+    if kind not in teamlib.ROW_KINDS:
+        raise BusinessError(
+            f"kind 非法：{kind!r}（须为 {'/'.join(teamlib.ROW_KINDS)}）")
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        by_id = {r["id"]: r for r in rows}
+        r = by_id.get(tid)
+        if r is None:
+            raise BusinessError(f"no such task #{tid}")
+        if r["state"] == "done":
+            raise BusinessError(f"#{tid} 已 done，不转类型")
+        if r["owner"] not in (me, "pool"):
+            raise BusinessError(
+                f"#{tid} owned by {r['owner']}：retype 只转 pool 行或本人行")
+        conflict = holder_conflict(r, me)
+        if conflict:
+            raise BusinessError(
+                f"#{tid} 被 holder={conflict} 持有，不转类型")
+        old = r.get("kind") or ""
+        r["kind"] = kind
+        r["updated"] = t
+        return writes_of(rows, shas, {tid}), (r, old)
+
+    (r, old), _, _ = commit(fn, f"team retype #{tid} by {me}")
+    print(f"retyped #{r['id']} kind {old or '(空)'}->{kind} title={r['title']}")
     return 0
 
 
@@ -1219,6 +1316,14 @@ def main():
             rest = [a for a in args[1:] if not a.startswith("--")]
             return cmd_claim(me, int(rest[0]),
                              takeover="--takeover" in args)
+        if cmd == "cancel":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            return cmd_cancel(me, int(rest[0]))
+        if cmd == "retype":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            if len(rest) < 2:
+                print("retype needs <id> <kind>"); return 2
+            return cmd_retype(me, int(rest[0]), rest[1])
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
             return cmd_done(me, int(rest[0]),
