@@ -24,7 +24,7 @@
      本线程无署名者未 done 的行 -> 不登记
   K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（main 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过；已提醒（线程内有文员提醒评论）-> 跨轮抑制不再重复提醒
   L. 定时扫描·静默检出（第 3 步-3）：戳龄 >S=165 分钟且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日副裁／改派；全行被 blocked_by 覆盖或无行 -> 跳过；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；>=2 人静默先查共因（戳停相近／重置窗口）-> 疑似共因只告警，共因阴性 -> L2；戳整体缺失 -> 只发监控面告警（两条硬约束）
-  M. 团队状态单（第 3 步-4）：每次扫描产出一份——逐人戳龄／活行／合法等待／额度自报，main 队列按龄排序并标注 /ask 默认生效时刻
+  M. 团队状态单（第 3 步-4）：每次扫描产出一份——逐人戳龄／活行／合法等待／额度自报，main 队列按龄排序并标注 /ask 默认生效时刻；戳的脚本版本由文员标出（第 4 步：team_ver／简报版号，旧戳标未报）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1）＋回确认评论；缺交接说明 -> 草稿请补；对象即本人／本线程无署名者行 -> 不交接
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
@@ -550,6 +550,17 @@ class ReplayTest(unittest.TestCase):
         # 老化与静默在本夹具下均无动作（ask 未到期、戳新鲜）
         self.assertNotIn("到期翻转", r.stdout)
         self.assertNotIn("静默检出", r.stdout)
+
+    def test_m_team_status_flags_script_version(self):
+        # M2. 文员标版本（收敛稿 §2 第 13 条）：戳带 team_ver -> 状态单标
+        # 脚本／简报版本；旧戳无脚本行 -> 标「脚本版本未报（旧版 team）」
+        r = run("--stamps-dir", os.path.join(FIX, "stamps-m2"),
+                "--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-601.json"),
+                "--board-dir", os.path.join(FIX, "board-m"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("bai2：戳龄 11 分钟；活行 1（doing 1／ready 0）；合法等待 0；额度已用 30%；脚本 v7／简报 1", r.stdout)
+        self.assertIn("bai4：戳龄 11 分钟；活行 1（doing 0／ready 1）；合法等待 1；额度已用 55%；脚本版本未报（旧版 team）", r.stdout)
 
     def test_n_handoff_full(self):
         # N1. 完整 /handoff -> 取 doing 优先的 #701 交接给 bai3（gen 1->2）
