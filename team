@@ -624,6 +624,7 @@ def begin(me, write_stamp=False):
         prev = meta.get(me, {})
         prev_epoch = stamps_all.get(me)
         BEGIN_INFO["rows_at_begin"] = rows_all
+        BEGIN_INFO["stamp_meta"] = meta
     except Exception:
         prev, prev_epoch = {}, None
     if write_stamp:
@@ -894,6 +895,10 @@ def cmd_next(me):
     except Exception:
         _snap = "origin/main（提交时刻未读到）"
     print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
+    _meta = dict(BEGIN_INFO.get("stamp_meta") or {})
+    _meta[me] = BEGIN_INFO.get("report") or {}
+    for _line in teamlib.duty_lines(rows, _meta, t):
+        print("  " + _line)
     qn = quota_numbers(BEGIN_INFO.get("report") or {}, t)
     if BEGIN_INFO.get("report_source"):
         print(f"  戳三数来源：{BEGIN_INFO['report_source']}")

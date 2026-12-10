@@ -133,5 +133,64 @@ class AssignTest(unittest.TestCase):
         self.assertEqual((name2, status2), ("bai3", "once"))
 
 
+class DutyTrioTest(unittest.TestCase):
+    # 2026-12-10 JST：序号 (12-10 − 12-08)=2 mod 6 -> 轮值序 bai3 起
+    NOW = 1796889600  # 2026-12-10 17:00 JST
+    RESET = "2026-12-14 20:44 JST"
+
+    def meta(self, **kw):
+        return {k: {"used_pct": str(v), "reset_at": self.RESET}
+                for k, v in kw.items()}
+
+    def test_trio_roles_and_order(self):
+        m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
+        d = teamlib.duty_trio([], m, self.NOW)
+        self.assertEqual([(r, n) for r, n, _ in d["roster"]],
+                         [("值日", "bai3"), ("副值日一", "bai4"),
+                          ("副值日二", "bai5")])
+
+    def test_no_quota_skipped_and_deferred(self):
+        m = self.meta(bai1=59, bai2=80, bai3=100, bai4=100, bai5=40, bai6=22)
+        d = teamlib.duty_trio([], m, self.NOW)
+        self.assertEqual([n for _, n, _ in d["roster"]],
+                         ["bai5", "bai6", "bai1"])
+        self.assertEqual([n for n, _ in d["skipped"]], ["bai3", "bai4"])
+
+    def test_over_soft_line_skipped(self):
+        # reset 在 4 天后 -> t≈3/7, √t≈0.65；used 80 超软档
+        m = self.meta(bai1=10, bai2=10, bai3=80, bai4=10, bai5=10, bai6=10)
+        d = teamlib.duty_trio([], m, self.NOW)
+        self.assertEqual(d["roster"][0][1], "bai4")
+        self.assertIn("超软档", d["skipped"][0][1])
+
+    def test_unknown_kept_and_labeled(self):
+        m = self.meta(bai1=10, bai2=10, bai4=10, bai5=10, bai6=10)
+        m["bai3"] = {"used_pct": "unknown", "reset_at": "unknown"}
+        d = teamlib.duty_trio([], m, self.NOW)
+        self.assertEqual(d["roster"][0][1], "bai3")
+        self.assertIn("unknown", d["roster"][0][2])
+
+    def test_all_no_quota(self):
+        m = self.meta(bai1=100, bai2=100, bai3=100, bai4=100, bai5=100,
+                      bai6=100)
+        lines = teamlib.duty_lines([], m, self.NOW)
+        self.assertIn("无可用", lines[0])
+        self.assertIn("挂 pool", lines[0])
+
+    def test_bai0_and_pool_excluded_members_from_board(self):
+        m = self.meta(bai1=10, bai2=10, bai3=10)
+        m["bai0"] = {"used_pct": "10", "reset_at": self.RESET}
+        rows = [{"owner": "bai4"}, {"owner": "pool"}]
+        d = teamlib.duty_trio(rows, m, self.NOW)
+        self.assertEqual(d["members"], ["bai1", "bai2", "bai3", "bai4"])
+
+    def test_routing_line(self):
+        m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
+        route = teamlib.duty_lines([], m, self.NOW)[1]
+        for kw in ("默认指值日", "涉事", "副值日二", "dev→main 发版",
+                   "才指 bai0", "统一向 dev", "origin/main"):
+            self.assertIn(kw, route)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

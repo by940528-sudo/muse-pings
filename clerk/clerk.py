@@ -863,22 +863,22 @@ def plan_silence(rows, now, stamps):
                     actions.append(noop(
                         f"L1 静默已升级：{name} 的升级行 #{esc['id']} 已建"
                         f"（{jst(_epoch(esc['updated']))}）且未关闭，跨轮抑制"
-                        f"不重复升级；值日副裁处置前文员不再动作"))
+                        f"不重复升级；值日三人处置前文员不再动作"))
                     continue
                 ids = "、".join(f"#{r['id']}" for r in work)
                 actions.append({
                     "kind": "silence-escalate",
                     "text": (f"L1 升级：{name} 静默 {age // 60} 分钟，文员 /ask 已两轮"
-                             f"（>=60 分钟）无应答 -> 升级行给值日副裁（名单现算），"
+                             f"（>=60 分钟）无应答 -> 升级行给值日三人（名单由 team next 机械现算，没量顺延），"
                              f"或改派其未阻塞行 {ids}；升级行标题须含「静默升级 {name}」"
                              f"（跨轮去重键：未关闭的同键升级行在板则不再升级）"),
                     "writes": 1,
                     "draft": (f"@by940528-sudo 静默升级：{name} 静默超 {age // 60} 分钟"
-                              f"且两轮未应答，已升级值日副裁；未阻塞行 {ids} 待改派。"),
+                              f"且两轮未应答，已升级值日三人；未阻塞行 {ids} 待改派。"),
                     "row": {"owner": "pool", "state": "ready",
                             "ref": work[0]["ref"], "kind": "silence",
                             "src": "clerk-silence",
-                            "title": f"[静默升级] {name} 静默两轮无应答，请值日副裁判读／改派",
+                            "title": f"[静默升级] {name} 静默两轮无应答，请值日三人判读／改派",
                             "meta": teamlib.fmt_meta({"member": name, "esc": "1"})}})
                 continue
             actions.append(noop(
@@ -912,7 +912,7 @@ def plan_silence(rows, now, stamps):
         names = "、".join(severe)
         text = (f"L2 静默：{names} 共 {len(severe)} 人同窗口静默（源戳直读核实，"
                 f"戳龄均 >T1 且有未阻塞行）-> 最高级告警＋降级模式提示"
-                f"（值日接管在办行判读）")
+                f"（值日三人接管在办行判读）")
         if why:
             text += f"；可能共因：{why}（只作提示，不降级）"
         actions.append({"kind": "silence-l2", "text": text, "writes": 1,

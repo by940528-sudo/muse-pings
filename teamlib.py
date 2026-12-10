@@ -375,3 +375,84 @@ def checked_owner(name, fallback="main"):
     if name in VALID_OWNERS:
         return name, False
     return fallback, True
+
+
+# ---------- 值日三人（1 值日 + 2 副值日；白 2026-12-10 17:06 定案） ----------
+# 轮值序以 muse-ops spec「值日」节公式为准：成员集＝戳 ∪ 板 owner
+# （剔 bai0/pool），字典序，序号＝(JST 日期 − 2026-12-08) 天数 mod N。
+# 没量者（used_pct 满格或超软档 u>√t）自动剔除并顺延；unknown 不剔
+# 但标注——取不到数不等于没量，剔了会把取数故障放大成名单故障，
+# 标注让指派人自行判断（与额度 unknown 中间路径同口径）。
+
+DUTY_EPOCH_DATE = datetime(2026, 12, 8, tzinfo=JST).date()
+DUTY_EXCLUDED = frozenset({"bai0", "main", "pool"})
+
+
+def duty_members(rows, stamp_meta):
+    names = set(stamp_meta or ()) | {r["owner"] for r in rows or ()}
+    return sorted(n for n in names if n not in DUTY_EXCLUDED)
+
+
+def _duty_quota(name, stamp_meta, now):
+    """返回 (eligible, label)：label 为余量展示（used% 或 unknown）。"""
+    meta = (stamp_meta or {}).get(name) or {}
+    used = meta.get("used_pct")
+    if used is None or used == "unknown":
+        return True, "used unknown"
+    try:
+        used_i = int(used)
+    except (TypeError, ValueError):
+        return True, "used unknown"
+    if used_i >= 100:
+        return False, f"used {used_i}% 满格"
+    qn = quota_numbers(meta, now)
+    if qn is None:
+        return True, f"used {used_i}%（reset unknown）"
+    u, _t, limit, _rem = qn
+    if u > limit:
+        return False, f"used {used_i}% 超软档"
+    return True, f"used {used_i}%"
+
+
+def duty_trio(rows, stamp_meta, now):
+    """机械现算今日值日三人。返回 dict：
+    members 全集、roster [(角色, 代号, 余量label)] 至多 3 人、
+    skipped [(代号, 剔除原因)]（轮值序上被没量跳过者）。"""
+    members = duty_members(rows, stamp_meta)
+    if not members:
+        return {"members": [], "roster": [], "skipped": []}
+    today = datetime.fromtimestamp(now, JST).date()
+    idx = (today - DUTY_EPOCH_DATE).days % len(members)
+    order = members[idx:] + members[:idx]
+    roles = ("值日", "副值日一", "副值日二")
+    roster, skipped = [], []
+    for name in order:
+        if len(roster) >= 3:
+            break
+        ok, label = _duty_quota(name, stamp_meta, now)
+        if ok:
+            roster.append((roles[len(roster)], name, label))
+        else:
+            skipped.append((name, label))
+    return {"members": members, "roster": roster, "skipped": skipped}
+
+
+def duty_lines(rows, stamp_meta, now):
+    """team next 头部两行：名单行＋路由行。不依赖记忆，工具机械给出。"""
+    d = duty_trio(rows, stamp_meta, now)
+    if not d["roster"]:
+        head = "值日三人：无可用（全员没量或成员集为空），请裁/改派行挂 pool 等重置"
+    else:
+        head = "值日三人：" + "／".join(
+            f"{role} {name}（{label}）" for role, name, label in d["roster"])
+        if len(d["roster"]) < 3:
+            head += f"（仅 {len(d['roster'])} 人可用，其余没量）"
+    if d["skipped"]:
+        head += "；没量顺延跳过：" + "、".join(
+            f"{n}（{why}）" for n, why in d["skipped"])
+    route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/一审/二审/"
+             "当事人）或没量，顺延副值日一、副值日二；仅 dev→main 发版、"
+             "超出三人裁决、白亲示指名才指 bai0。全部仓 PR 统一向 dev 合并，"
+             "dev→main 只由 bai0 或白指派发起（工具/spec 合 dev 后须等发版才生效，"
+             "自动更新读 origin/main）")
+    return [head, route]

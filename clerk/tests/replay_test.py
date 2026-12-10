@@ -540,7 +540,7 @@ class ReplayTest(unittest.TestCase):
         r = self._scan("stamps-l2", "board-l2")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("L1 升级：bai6 静默 300 分钟，文员 /ask 已两轮", r.stdout)
-        self.assertIn("升级行给值日副裁", r.stdout)
+        self.assertIn("升级行给值日三人", r.stdout)
         self.assertNotIn("L1 静默检出：bai6", r.stdout)
 
     def test_l_silence_common_cause_suspect(self):
