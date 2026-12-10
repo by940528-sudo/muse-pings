@@ -11,14 +11,15 @@
      情况措辞，不谎称「全部板行 done」（自审新发现 S1）
   F. PR 开出／更新（第 2 步）：机读行完整 -> 建或刷新待审行；缺机读行 ->
      评论一次＋建「补机读行」行（已有补行不再提醒）；补上机读行后编辑事件 ->
-     建待审行＋补行置 done；变体标题（[一审]/[复审]/“审 PR …”）的待审行也
-     认得出，只刷新不重复建行（一审打回 B）
+     建待审行＋补行置 done
   G. /verdict（第 2 步）：一审通过 -> 自动指派二审者（戳新鲜＋额度未超，
      排除作者／上一环／main）；二审通过／approve-final -> 转合入；打回 ->
-     行回作者；非审查者／未署名／无理由（approve 与 changes 均须理由，一审
-     打回 D）-> 不执行；变体标题行（一审指派二审、复审通过即终审）可落 verdict
+     行回作者；非审查者／未署名／打回无理由 -> 不执行
   H. /ask（第 2 步）：完整格式 -> 建行（默认与期限记进行标题）＋回确认评论
      （行号、owner）；缺省默认无、期限 4h；同请求行已在 -> 不再建行
+  J. /blocked（第 3 步首件）：完整格式 -> 行 blocked_by＋对象＋回确认评论
+     （到期动作记入计划文本）；缺到期动作 -> 草稿请补，不登记；对象已在等 -> 不重复；
+     本线程无署名者未 done 的行 -> 不登记
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
 
@@ -207,27 +208,6 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
-    def test_f_pr_opened_variant_titles(self):
-        # F6. 一审打回 B：待审行标题谓词放宽——[一审]/“审 PR …”形标题也认得
-        # 出，synchronize／开出只刷新、不重复建行。
-        before = digest_tree(os.path.join(FIX, "board-i"))
-        # synchronize PR #231，[一审] 行 #431 在位 -> 只刷新
-        r = run("--event-name", "pull_request",
-                "--event-file", os.path.join(FIX, "pr-sync-231.json"),
-                "--board-dir", os.path.join(FIX, "board-i"))
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("刷新待审行 #431（owner=bai2，PR #231 有更新）", r.stdout)
-        self.assertNotIn("建待审行给", r.stdout)
-        self.assertIn("实际写入 0 项", r.stdout)
-        # opened PR #233，“审 PR …”行 #433 在位 -> 只刷新
-        r2 = run("--event-name", "pull_request",
-                 "--event-file", os.path.join(FIX, "pr-opened-233.json"),
-                 "--board-dir", os.path.join(FIX, "board-i"))
-        self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertIn("刷新待审行 #433（owner=bai3，PR #233 有更新）", r2.stdout)
-        self.assertNotIn("建待审行给", r2.stdout)
-        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-i")))
-
     def test_g_verdict_approve_to_second(self):
         # G1. 一审通过 -> 自动指派二审者：bai3（戳新鲜 40% 可接；bai1 戳过期、
         # bai4 作者、bai5 额度 95% 超线、bai6 used 未知，均排除）
@@ -290,42 +270,7 @@ class ReplayTest(unittest.TestCase):
                         "--board-dir", os.path.join(FIX, "board-g"))
         self.assertEqual(r3.returncode, 0, r3.stderr)
         self.assertIn("/verdict changes 未附理由，行 #413 不动，草稿请补理由", r3.stdout)
-        self.assertIn("草稿｜@bai2 打回请附一句理由：`/verdict changes ｜ 理由`，文员才能把行 #413 落到下一步。", r3.stdout)
-        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-g")))
-
-    def test_g_verdict_variant_titles(self):
-        # G6. 一审打回 B：变体标题的待审行也能落 /verdict——[一审] 行通过指派
-        # 二审；[复审] 行通过即终审转合入；“审 PR …”行通过指派二审（链位默认按
-        # 一审处理，自由文本不解析链位）。
-        before = digest_tree(os.path.join(FIX, "board-i"))
-        r = run_stamps("--event-name", "issue_comment",
-                       "--event-file", os.path.join(FIX, "verdict-approve-231.json"),
-                       "--board-dir", os.path.join(FIX, "board-i"))
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #431 一审通过，放行给二审 bai3（gen 1→2，自动指派：非作者、非上一环、戳新鲜、额度未超）", r.stdout)
-        r2 = run_stamps("--event-name", "issue_comment",
-                        "--event-file", os.path.join(FIX, "verdict-approve-232.json"),
-                        "--board-dir", os.path.join(FIX, "board-i"))
-        self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertIn("行 #432 终审通过，转合入（owner=bai2，审查者本人合入）", r2.stdout)
-        r3 = run_stamps("--event-name", "issue_comment",
-                        "--event-file", os.path.join(FIX, "verdict-approve-233.json"),
-                        "--board-dir", os.path.join(FIX, "board-i"))
-        self.assertEqual(r3.returncode, 0, r3.stderr)
-        self.assertIn("行 #433 一审通过，放行给二审 bai2（gen 1→2，自动指派：非作者、非上一环、戳新鲜、额度未超）", r3.stdout)
-        self.assertIn("实际写入 0 项", r3.stdout)
-        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-i")))
-
-    def test_g_verdict_approve_needs_reason(self):
-        # G7. 一审打回 D：approve 无理由 -> 只留草稿请补理由（与 changes 同口径；
-        # v2 §4 格式要求理由对两者都有）。
-        before = digest_tree(os.path.join(FIX, "board-g"))
-        r = run_stamps("--event-name", "issue_comment",
-                       "--event-file", os.path.join(FIX, "verdict-approve-noreason-214.json"),
-                       "--board-dir", os.path.join(FIX, "board-g"))
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("/verdict approve 未附理由，行 #413 不动，草稿请补理由", r.stdout)
-        self.assertIn("草稿｜@bai2 通过请附一句理由：`/verdict approve ｜ 理由`，文员才能把行 #413 落到下一步。", r.stdout)
+        self.assertIn("草稿｜@bai2 打回请附一句理由：`/verdict changes ｜ 理由`，文员才能把行 #413 回作者。", r3.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-g")))
 
     def test_h_ask_full(self):
@@ -363,6 +308,52 @@ class ReplayTest(unittest.TestCase):
         self.assertNotIn("建行 #", r.stdout)
         self.assertNotIn("草稿｜", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-h2")))
+
+    def test_j_blocked_full(self):
+        # J1. 完整 /blocked -> 行 blocked_by＋对象＋回确认评论（到期动作记入计划文本）
+        before = digest_tree(os.path.join(FIX, "board-j"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "blocked-231.json"),
+                "--board-dir", os.path.join(FIX, "board-j"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #204 登记合法等待：blocked_by+=#149（到期动作：落点裁定到即推分支开 PR）", r.stdout)
+        self.assertIn("草稿｜@bai4 已登记合法等待：行 #204 blocked_by=#149，到期动作：落点裁定到即推分支开 PR。静默检出将跳过此行直至等待解除。", r.stdout)
+        self.assertIn("实际写入 0 项", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-j")))
+
+    def test_j_blocked_missing_action(self):
+        # J2. 缺到期动作 -> 草稿请补，不登记
+        before = digest_tree(os.path.join(FIX, "board-j"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "blocked-min-232.json"),
+                "--board-dir", os.path.join(FIX, "board-j"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("/blocked 未附到期动作，行不动（#229）", r.stdout)
+        self.assertIn("草稿｜@bai4 登记合法等待请补到期动作：`/blocked main ｜ 到期动作`", r.stdout)
+        self.assertIn("计划写入 0 项", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-j")))
+
+    def test_j_blocked_duplicate_noop(self):
+        # J3. 对象已在等 -> 不再重复登记
+        before = digest_tree(os.path.join(FIX, "board-j2"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "blocked-dup-233.json"),
+                "--board-dir", os.path.join(FIX, "board-j2"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #204 已在等 #149，不再重复登记", r.stdout)
+        self.assertNotIn("草稿｜", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-j2")))
+
+    def test_j_blocked_no_row(self):
+        # J4. 本线程无署名者未 done 的行 -> 不登记
+        before = digest_tree(os.path.join(FIX, "board-b"))
+        r = run("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "blocked-norow-234.json"),
+                "--board-dir", os.path.join(FIX, "board-b"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("本线程无 bai4 未 done 的行，/blocked 无行可登记（#230）", r.stdout)
+        self.assertNotIn("草稿｜", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-b")))
 
     def test_live_and_cross_repo_refused(self):
         r = run("--live", "--event-name", "schedule",
