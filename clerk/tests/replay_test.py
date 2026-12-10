@@ -13,10 +13,10 @@
      评论一次＋建「补机读行」行（已有补行不再提醒）；补上机读行后编辑事件 ->
      建待审行＋补行置 done；变体标题（[一审]/[复审]/“审 PR …”）的待审行也
      认得出，只刷新不重复建行（一审打回 B）
-  G. /verdict（第 2 步）：一审通过 -> 自动指派二审者（戳新鲜＋额度未超，
-     排除作者／上一环／bai0）；二审通过／approve-final -> 转合入；打回 ->
-     行回作者；非审查者／未署名／无理由（approve 与 changes 均须理由，一审
-     打回 D）-> 不执行；变体标题行（一审指派二审、复审通过即终审）可落 verdict
+  G. /verdict（第 2 步；2026-12-11 新规一审制）：一审通过／approve-final
+     -> 即终审转合入（审查者本人合入），不再自动指派二审；打回 -> 行回
+     作者；非审查者／未署名／无理由（approve 与 changes 均须理由，一审
+     打回 D）-> 不执行；变体标题行可落 verdict
   H. /ask（第 2 步）：完整格式 -> 建行（默认与期限记进行标题）＋回确认评论
      （行号、owner）；缺省默认无、期限 4h；同请求行已在 -> 不再建行
   J. /blocked（第 3 步首件）：完整格式 -> 行 blocked_by＋对象＋回确认评论
@@ -56,7 +56,7 @@ def run(*args):
 
 
 def run_stamps(*args):
-    """带戳目录的回放（第 2 步 /verdict 自动指派二审者用）。"""
+    """带戳目录的回放（第 2 步 /verdict 回放用）。"""
     return run("--stamps-dir", os.path.join(FIX, "stamps-f"), *args)
 
 
@@ -239,22 +239,20 @@ class ReplayTest(unittest.TestCase):
         self.assertNotIn("建待审行给", r2.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-i")))
 
-    def test_g_verdict_approve_to_second(self):
-        # G1. 一审通过 -> 自动指派二审者：bai3（戳新鲜 40% 可接；bai1 戳过期、
-        # bai4 作者、bai5 额度 95% 超线、bai6 used 未知，均排除）
+    def test_g_verdict_approve_to_merge(self):
+        # G1. 一审通过 -> 即终审转合入（一审制；不再自动指派二审）
         before = digest_tree(os.path.join(FIX, "board-g"))
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "verdict-approve-211.json"),
                        "--board-dir", os.path.join(FIX, "board-g"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #411 一审通过，放行给二审 bai3（gen 1→2，自动指派：非作者、非上一环、戳新鲜、额度未超）", r.stdout)
-        self.assertNotIn("bai1", r.stdout)
-        self.assertNotIn("bai5", r.stdout)
+        self.assertIn("行 #411 终审通过，转合入（owner=bai2，审查者本人合入）", r.stdout)
+        self.assertNotIn("放行给二审", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-g")))
 
     def test_g_verdict_second_approve_to_merge(self):
-        # G2. 二审通过 -> 终审通过，转合入（审查者本人合入）
+        # G2. 待审行（旧二审行）通过 -> 终审通过，转合入（审查者本人合入）
         before = digest_tree(os.path.join(FIX, "board-g"))
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "verdict-approve-212.json"),
@@ -305,15 +303,14 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-g")))
 
     def test_g_verdict_variant_titles(self):
-        # G6. 一审打回 B：变体标题的待审行也能落 /verdict——[一审] 行通过指派
-        # 二审；[复审] 行通过即终审转合入；“审 PR …”行通过指派二审（链位默认按
-        # 一审处理，自由文本不解析链位）。
+        # G6. 一审打回 B：变体标题的待审行也能落 /verdict——[一审]／[复审]／
+        # “审 PR …”行通过均即终审转合入（一审制，自由文本不解析链位）。
         before = digest_tree(os.path.join(FIX, "board-i"))
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "verdict-approve-231.json"),
                        "--board-dir", os.path.join(FIX, "board-i"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #431 一审通过，放行给二审 bai3（gen 1→2，自动指派：非作者、非上一环、戳新鲜、额度未超）", r.stdout)
+        self.assertIn("行 #431 终审通过，转合入（owner=bai2，审查者本人合入）", r.stdout)
         r2 = run_stamps("--event-name", "issue_comment",
                         "--event-file", os.path.join(FIX, "verdict-approve-232.json"),
                         "--board-dir", os.path.join(FIX, "board-i"))
@@ -323,7 +320,7 @@ class ReplayTest(unittest.TestCase):
                         "--event-file", os.path.join(FIX, "verdict-approve-233.json"),
                         "--board-dir", os.path.join(FIX, "board-i"))
         self.assertEqual(r3.returncode, 0, r3.stderr)
-        self.assertIn("行 #433 一审通过，放行给二审 bai2（gen 1→2，自动指派：非作者、非上一环、戳新鲜、额度未超）", r3.stdout)
+        self.assertIn("行 #433 终审通过，转合入（owner=bai3，审查者本人合入）", r3.stdout)
         self.assertIn("实际写入 0 项", r3.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-i")))
 
@@ -646,17 +643,16 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("本线程无 bai5 未 done 的行，/handoff 无行可交（#702）", r3.stdout)
     # ---------- S 组：外部评审批次 3（P1／§3／§7） ----------
 
-    def test_s_verdict_big_tier_final_refused(self):
-        # P1-7：档位「大」时 approve-final 在一环不生效，不许跳过二审
+    def test_s_verdict_big_tier_final_is_final(self):
+        # P1-7 改（一审制）：档位「大」approve-final 同样即终审，不再有链位门
         r = run("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "verdict-final-big.json"),
                 "--board-dir", os.path.join(FIX, "board-g3"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("大件（档位：大）不许 approve-final 跳过审查链", r.stdout)
-        self.assertNotIn("终审通过", r.stdout)
+        self.assertIn("行 #414 终审通过，转合入（owner=bai2，审查者本人合入）", r.stdout)
 
     def test_s_verdict_small_tier_approve_is_final(self):
-        # P1-7：档位「小」链长 1，approve 即终审
+        # P1-7：档位「小」approve 即终审（一审制下各档同口径）
         r = run("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "verdict-approve-small.json"),
                 "--board-dir", os.path.join(FIX, "board-g3"))
@@ -671,16 +667,16 @@ class ReplayTest(unittest.TestCase):
                 "--stamps-dir", os.path.join(FIX, "stamps-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("与 PR #211 当前头 abc1234 不一致，旧审作废", r.stdout)
-        self.assertNotIn("放行给二审", r.stdout)
+        self.assertNotIn("终审通过，转合入", r.stdout)
 
     def test_s_verdict_sha_match_proceeds(self):
-        # P1-8：绑头一致 -> 正常放行二审
+        # P1-8：绑头一致 -> 正常终审转合入
         r = run("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "verdict-sha-match.json"),
                 "--board-dir", os.path.join(FIX, "board-g"),
                 "--stamps-dir", os.path.join(FIX, "stamps-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #411 一审通过，放行给二审 bai3", r.stdout)
+        self.assertIn("行 #411 终审通过，转合入", r.stdout)
 
     def test_s_verdict_stale_row_refused(self):
         # P1-8：审查行被 synchronize 标 stale 后 verdict 不受理
@@ -818,12 +814,12 @@ class GhSourceShapeTest(unittest.TestCase):
 
     def test_q_real_comment_verdict_payload(self):
         # 真实形状的评论载荷：登录名是仓主账号、身份靠署名 [bai2]，
-        # author_association=OWNER 过授权门 -> verdict 正常落链
+        # author_association=OWNER 过授权门 -> verdict 正常终审转合入
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "gh-comment-verdict.json"),
                        "--board-dir", os.path.join(FIX, "board-g"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #411 一审通过，放行给二审 bai3", r.stdout)
+        self.assertIn("行 #411 终审通过，转合入", r.stdout)
 
     def test_q_unauthorized_comment_refused(self):
         # author_association=NONE 的外部账号冒充 [bai2] 署名 -> 授权门拦下
@@ -1104,18 +1100,18 @@ class ShadowModeTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("模式 shadow", r.stdout)
         self.assertIn("影子执行", r.stdout)
-        # 真实板逐字节不变；影子板被播种且有写入（411 更新＋二审新行）
+        # 真实板逐字节不变；影子板被播种且有写入（411 更新为待合入）
         self.assertEqual(before, digest_tree(os.path.join(root, "board")))
         shadow = os.path.join(root, "board-shadow")
         self.assertTrue(os.path.isdir(shadow))
-        # 链推进是改行（411 owner bai2->bai3、gen 1->2）：只影子板变
+        # 终审是改行（411 meta 置 stage=merge）：只影子板变
         with open(os.path.join(root, "board", "411.tsv"), encoding="utf-8") as f:
             real_411 = f.read()
         with open(os.path.join(shadow, "411.tsv"), encoding="utf-8") as f:
             shadow_411 = f.read()
         self.assertNotEqual(real_411, shadow_411)
-        self.assertIn("bai3", shadow_411)
-        self.assertNotIn("bai3", real_411)
+        self.assertIn("stage=merge", shadow_411)
+        self.assertNotIn("stage=merge", real_411)
         self.assertTrue(os.path.exists(os.path.join(shadow, ".seen.json")))
         # 草稿与 run 摘要落 clerk-drafts/
         drafts = os.listdir(os.path.join(root, "clerk-drafts"))
