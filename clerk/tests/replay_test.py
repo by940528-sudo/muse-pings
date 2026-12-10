@@ -380,7 +380,12 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "comment-230.json"),
                 "--board-dir", os.path.join(FIX, "board-b"))
         self.assertEqual(r.returncode, 2)
-        self.assertIn("拒绝：v0 只有干跑模式", r.stderr)
+        self.assertIn("拒绝：live 接线已备但未放行", r.stderr)
+        r = run("--mode", "live", "--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "comment-230.json"),
+                "--board-dir", os.path.join(FIX, "board-b"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("CLERK_LIVE_ENABLE=1", r.stderr)
         r = run("--source", "cross-repo", "--event-name", "schedule",
                 "--event-file", os.path.join(FIX, "comment-230.json"),
                 "--board-dir", os.path.join(FIX, "board-b"))
@@ -971,6 +976,72 @@ class QuotaTest(unittest.TestCase):
             "bai4", **{**ok, "stamp_fresh": False}))
         self.assertFalse(clerk_mod.auto_assign_eligible(
             "bai4", **{**ok, "quota_ok": False}))
+
+
+class ShadowModeTest(unittest.TestCase):
+    """T 组：影子模式（评审第六节／转正门 #212 第④项）。计划落
+    board-shadow/、草稿落 clerk-drafts/，真实 board/ 逐字节不变；
+    同事件重放不重建行（src 幂等＋影子 seen 落盘）。"""
+
+    def _root_with_board(self, board_fixture):
+        import shutil
+        import tempfile
+        root = tempfile.mkdtemp(prefix="clerk-shadow-")
+        shutil.copytree(os.path.join(FIX, board_fixture),
+                        os.path.join(root, "board"))
+        shutil.copytree(os.path.join(FIX, "stamps-f"),
+                        os.path.join(root, "stamps"))
+        return root
+
+    def _shadow(self, root, *args):
+        cmd = [sys.executable, CLERK, "--mode", "shadow", "--now", NOW,
+               "--board-dir", os.path.join(root, "board"), *args]
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+
+    def test_t_shadow_verdict_writes_only_shadow(self):
+        root = self._root_with_board("board-g")
+        before = digest_tree(os.path.join(root, "board"))
+        r = self._shadow(root, "--event-name", "issue_comment",
+                         "--event-file", os.path.join(FIX, "gh-comment-verdict.json"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("模式 shadow", r.stdout)
+        self.assertIn("影子执行", r.stdout)
+        # 真实板逐字节不变；影子板被播种且有写入（411 更新＋二审新行）
+        self.assertEqual(before, digest_tree(os.path.join(root, "board")))
+        shadow = os.path.join(root, "board-shadow")
+        self.assertTrue(os.path.isdir(shadow))
+        # 链推进是改行（411 owner bai2->bai3、gen 1->2）：只影子板变
+        with open(os.path.join(root, "board", "411.tsv"), encoding="utf-8") as f:
+            real_411 = f.read()
+        with open(os.path.join(shadow, "411.tsv"), encoding="utf-8") as f:
+            shadow_411 = f.read()
+        self.assertNotEqual(real_411, shadow_411)
+        self.assertIn("bai3", shadow_411)
+        self.assertNotIn("bai3", real_411)
+        self.assertTrue(os.path.exists(os.path.join(shadow, ".seen.json")))
+        # 草稿与 run 摘要落 clerk-drafts/
+        drafts = os.listdir(os.path.join(root, "clerk-drafts"))
+        self.assertTrue(any(n.endswith("-run.txt") for n in drafts))
+
+    def test_t_shadow_replay_no_duplicate(self):
+        root = self._root_with_board("board-h2")
+        args = ("--event-name", "issue_comment",
+                "--event-file", os.path.join(FIX, "ask-221.json"))
+        r1 = self._shadow(root, *args)
+        self.assertEqual(r1.returncode, 0, r1.stderr)
+        shadow = os.path.join(root, "board-shadow")
+        count1 = len([n for n in os.listdir(shadow) if n.endswith(".tsv")])
+        r2 = self._shadow(root, *args)
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        count2 = len([n for n in os.listdir(shadow) if n.endswith(".tsv")])
+        self.assertEqual(count1, count2)  # 同事件重放不重建行
+
+    def test_t_shadow_board_seed_matches_real(self):
+        root = self._root_with_board("board-g")
+        r = self._shadow(root, "--event-name", "issue_comment",
+                         "--event-file", os.path.join(FIX, "gh-comment-verdict.json"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("影子板首次播种", r.stdout)
 
 
 if __name__ == "__main__":

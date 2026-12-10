@@ -6,10 +6,19 @@
 # 草稿，不落行、不改单据正文、不发评论（clerk.py 内 --live 会被拒绝）；
 # 转正（毕业）按行 #212 的转正门口径另行走，本文件不放开写权限。
 #
-# 外部评审 P0-2/P0-5（2026-12-10）：
-# - pull_request 改 pull_request_target 并补全 types（opened/synchronize/
-#   reopened/edited/closed）：checkout 只取基线分支（下方 ref 表达式），
-#   绝不 checkout PR 头——转正后 PR 里的代码在审查前碰不到 secret。
+# 外部评审 P0-2/P0-5（2026-12-10）＋转正门 #212 诊断修正（同日）：
+# - 触发器原用 pull_request_target 并补全 types（opened/synchronize/
+#   reopened/edited/closed）。但 GitHub 自 2026-12-02 起对全部公开仓
+#   默认封禁 pull_request_target（防 pwn-request）：本仓 11+ 次运行
+#   全部 startup_failure、零 job（最小探针 workflow 亦然，与本文件
+#   内容无关；同 PR 的 pull_request 运行正常）。故改回 pull_request。
+#   信任模型随之变化，如实记录：pull_request 下 workflow 文件取自
+#   合并提交（PR 可改本文件，影响面限于能开同仓分支 PR 的写权限者，
+#   且本 workflow 只用 github.token、无 PAT secret 在场）；checkout
+#   仍钉死基线分支（下方 ref 表达式），clerk 的 python 代码永远跑
+#   基线版，绝不跑 PR 头代码。恢复 target 的路：仓主在 Settings ->
+#   Actions -> Policies 给本文件单独放行 pull_request_target
+#   （restrict_action_events 策略），放行后可改回。
 # - concurrency 单组串行：同时到达的评论与定时扫描不基于同一快照各算一遍。
 # - --source gh：真实载荷没有 comments/issue_bodies 字段，扫描评论、单据
 #   正文、PR 当前头由 ghsource.GhSource 只读 API 补齐（P0-1）。
@@ -25,9 +34,12 @@
 # 发帖令牌优先 secrets.CLERK_GH_TOKEN（跨仓 PAT），缺失时退 github.token
 # （仅本仓可写，跨仓会失败——失败结果留 run 日志与步骤摘要，不静默）。
 #
-# 影子模式（评审第六节）预留：workflow_dispatch inputs.mode=shadow 与
-# 环境变量 CLERK_MODE 已占位，本轮不实装 board-shadow 写入；转正路径
-# 定版后在此处加 if 分支切换。
+# 影子模式（评审第六节／转正门 #212 第④项，2026-12-10 实装）：自动
+# 事件（schedule/issue_comment/pull_request/issues）默认以
+# shadow 模式运行——计划落 board-shadow/、草稿落 clerk-drafts/，由
+# 本 workflow 统一提交（[clerk] shadow 前缀）；真实 board/ 与真实评论
+# 零写入。workflow_dispatch 可选 dry-run 只读跑。live 仍被 clerk.py
+# 内 CLERK_LIVE_ENABLE 门禁锁住，本文件不置该变量。
 #
 # 单仓范围（收敛稿 §6）：本 workflow 只接 muse-pings 本仓事件。
 # 跨仓转发（两仓薄 workflow 调 reusable workflow）属转正前置，未补接。
@@ -37,7 +49,7 @@
 name: clerk
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, edited, closed]
   issues:
     types: [closed] # 单据关闭：该单全部板行 done / 板视图
@@ -48,7 +60,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "运行模式（shadow 为转正影子模式预留，本轮未实装；alert-drill 为告警演练）"
+        description: "运行模式（dry-run 只读；shadow 影子运行；alert-drill 告警演练）。自动事件默认 shadow"
         type: choice
         options: [dry-run, shadow, alert-drill]
         default: dry-run
@@ -70,28 +82,57 @@ jobs:
   clerk:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # 影子模式提交 board-shadow/clerk-drafts 用；live 不经此路
+      issues: read
+      pull-requests: read
+    env:
+      # 自动事件默认 shadow；dispatch 按所选 mode（alert-drill 已在 job if 排除）
+      CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'shadow' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # pull_request_target 只 checkout 基线分支；其余事件取默认 ref
+          # checkout 钉死基线分支（clerk 代码只跑基线版）；其余事件取默认 ref
           ref: ${{ github.event.pull_request.base.ref || github.ref }}
+          fetch-depth: 0 # 熔断 git log 计数与影子提交 rebase 需要历史
       - name: Capture event payload (fixture making)
         uses: actions/upload-artifact@v4
         with:
           name: clerk-event-payload-${{ github.event_name }}-${{ github.run_id }}
           path: ${{ github.event_path }}
           retention-days: 14
-      - name: Run clerk (dry-run only)
+      - name: Run clerk
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
           TEAM_AUTH: env:CLERK_GH_TOKEN
           CLERK_GH_TOKEN: ${{ github.token }}
-          CLERK_MODE: ${{ inputs.mode || 'dry-run' }} # 影子模式预留开关（未实装）
         run: |
+          EVENT_NAME="${{ github.event_name }}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            EVENT_NAME="schedule" # 手动触发按定时扫描跑（clerk 无 dispatch 事件型）
+          fi
           python3 clerk/clerk.py \
-            --event-name "${{ github.event_name }}" \
+            --event-name "$EVENT_NAME" \
+            --mode "$CLERK_MODE" \
             --source gh \
             --board-dir board
+      - name: Commit shadow outputs
+        if: ${{ env.CLERK_MODE == 'shadow' }}
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add board-shadow clerk-drafts
+          if git diff --cached --quiet; then
+            echo "no shadow changes"
+            exit 0
+          fi
+          git commit -q -m "[clerk] shadow ${{ github.event_name }} run ${{ github.run_id }}"
+          for i in 1 2; do
+            if git push -q origin HEAD:"$BASE_REF"; then break; fi
+            git pull -q --rebase origin "$BASE_REF"
+          done
 
   alert-drill:
     # 告警推送链实证（转正门 #212 第③项）：机器人发演练评论到

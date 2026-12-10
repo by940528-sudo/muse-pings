@@ -60,13 +60,14 @@ class BoardWriter:
     """CAS 写板执行器。transport 须有 put_contents(repo, path, content,
     message, sha) -> (status, data)（team_transport 同形）。"""
 
-    def __init__(self, transport, repo=REPO):
+    def __init__(self, transport, repo=REPO, board_dir_name="board"):
         self.transport = transport
         self.repo = repo
+        self.board_dir_name = board_dir_name
 
     def _put_row(self, row, expect_sha, message):
         status, _data = self.transport.put_contents(
-            self.repo, f"board/{row['id']}.tsv",
+            self.repo, f"{self.board_dir_name}/{row['id']}.tsv",
             teamlib.dump_row(row), message, expect_sha)
         return status in (200, 201)
 
@@ -127,7 +128,7 @@ class BoardWriter:
                 for k, v in (upd.get("set") or {}).items():
                     row[k] = v
                 row["updated"] = now
-                sha = shas.get(f"board/{row['id']}.tsv")
+                sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
                 msg = f"{COMMIT_PREFIX} update #{row['id']}"
                 if self._put_row(row, sha, msg):
                     written.append(row["id"])
@@ -136,3 +137,22 @@ class BoardWriter:
                     failed.append(row["id"])
         return {"written": written, "skipped_dup": skipped_dup,
                 "dropped": dropped, "failed": failed, "rows": rows}
+
+
+class LocalTransport:
+    """本地文件传输（影子模式用）：put_contents 写到 root/<path>，
+    sha 忽略（本地 checkout 即 CAS 基底，workflow 统一提交）。
+    让 BoardWriter 的幂等/熔断/写入边界校验在影子模式原样生效，
+    只是落点从 board/ 换成 board-shadow/（靠 BoardWriter 的
+    board_dir_name 参数），真实板零写入。"""
+
+    def __init__(self, root):
+        self.root = root
+
+    def put_contents(self, repo, path, content, message, sha=None):
+        dest = os.path.join(self.root, path)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        data = content.encode("utf-8") if isinstance(content, str) else content
+        with open(dest, "wb") as f:
+            f.write(data)
+        return 200, {}

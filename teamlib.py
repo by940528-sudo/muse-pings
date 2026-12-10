@@ -213,7 +213,7 @@ def parse_stamp(text):
 
     返回 {epoch, used_pct, quota_rem, reset_at, team_ver, brief_ver,
     round_gap, raw}：数值字段为 int 或 None（reset_at 为 epoch），
-    raw 为原文字符串 dict（team 回写沿用自报值时用）。"""
+    raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
         return None
