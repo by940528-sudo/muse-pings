@@ -22,6 +22,7 @@
   J. /blocked（第 3 步首件）：完整格式 -> 行 blocked_by＋对象＋回确认评论
      （到期动作记入计划文本）；缺到期动作 -> 草稿请补，不登记；对象已在等 -> 不重复；
      本线程无署名者未 done 的行 -> 不登记
+  K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（main 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
 均被拒绝（退出码 2）。
 
@@ -438,6 +439,32 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("跨仓事件接入待", r.stderr)
 
+
+    def test_k_aging_ask_flip(self):
+        # K1. /ask 到期翻转：#501 到期未复 -> 默认生效；#502 未到期、#503 已翻转不动
+        before = digest_tree(os.path.join(FIX, "board-k"))
+        r = run("--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-501.json"),
+                "--board-dir", os.path.join(FIX, "board-k"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #501 /ask 到期翻转：默认「若无异议则按机械关闭」生效", r.stdout)
+        self.assertIn("main 否决窗至 2026-12-11 01:35 JST", r.stdout)
+        self.assertNotIn("行 #502 /ask 到期翻转", r.stdout)
+        self.assertNotIn("行 #503 /ask 到期翻转", r.stdout)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-k")))
+
+    def test_k_aging_blocked_due(self):
+        # K2. /blocked 到期：#504 等的 #505 已 done 且评论可回读 -> 提醒到期动作；
+        # #509 同对象但本线程无评论 -> 回读不到请人工核；#506 代号对象、#507 对象
+        # 未 done -> 均无动作
+        r = run("--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-501.json"),
+                "--board-dir", os.path.join(FIX, "board-k"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #504 等待到期：#505 已 done，到期动作：#505 done 后把团队状态单贴到 ops #27", r.stdout)
+        self.assertIn("行 #509 等待的 #505 已 done，但扫描载荷无本线程 /blocked 评论，到期动作回读不到", r.stdout)
+        self.assertNotIn("行 #506 等待到期", r.stdout)
+        self.assertNotIn("行 #507 等待到期", r.stdout)
 
 class QuotaTest(unittest.TestCase):
     """D 组：额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充）。"""
