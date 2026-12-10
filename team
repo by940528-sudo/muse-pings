@@ -9,7 +9,8 @@
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
       reset_at: <YYYY-MM-DD HH:MM JST 或 unknown>（本周用量重置时刻）
     三行永不省略：used_pct／reset_at 取自本机用量采集器最新一条
-    （~/workspace/usage-tracker/usage.jsonl，TEAM_USAGE_FILE 可覆盖；
+    （默认 ~/workspace/usage-tracker/usage.jsonl，TEAM_USAGE_FILE 可覆盖；
+    默认落点无新鲜值时按序探测已知采集器落点，见 USAGE_FILE_CANDIDATES；
     该条 ts 距今 ≤10 分钟才用），quota_rem 写戳时经 transport 实时查
     GitHub /rate_limit 的 core.remaining。任一源取不到新鲜值就写
     unknown——绝不沿用上一戳的数字（旧逻辑曾把 82% 冻结 80 多分钟，
@@ -77,10 +78,19 @@ TEAM_VER = "v11"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13
 
 # 戳三数的机械取数源（v9）：本机用量采集器（collect.sh 每 5 分钟追加
 # 一条 {ts, pct, reset, ...}）与 GitHub /rate_limit。路径可用环境变量
-# TEAM_USAGE_FILE 覆盖（各成员机采集器落点不同／测试用）。
+# TEAM_USAGE_FILE 覆盖（各成员机采集器落点不同／测试用）。默认落点
+# 无新鲜值时按序探测已知落点（2026-12-10 bai5 实测：采集器在
+# tools-import 路径、默认路径不存在，v11 忽略自报后戳变 unknown——
+# 整类修复在工具侧探测，不靠各机设环境变量绕过）。
 USAGE_FILE = os.environ.get(
     "TEAM_USAGE_FILE",
     os.path.expanduser("~/workspace/usage-tracker/usage.jsonl"))
+USAGE_FILE_CANDIDATES = [USAGE_FILE] + [
+    os.path.expanduser(p) for p in (
+        "~/workspace/tools-import/usage-tracker-repo/usage-tracker/collect/usage.jsonl",
+        "~/workspace/usage-tracker/collect/usage.jsonl",
+        "~/workspace/tools/usage-tracker/collect/usage.jsonl",
+    ) if os.path.expanduser(p) != USAGE_FILE]
 USAGE_FRESH_SEC = 600  # 采集器最新一条 ts 距今 ≤10 分钟才算新鲜
 
 
@@ -325,8 +335,16 @@ REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 def usage_file_report(t, path=None):
     """读本机用量采集器最新一条 → (used_pct, reset_at) 字符串对；
     文件缺失／解析失败／字段非法／最新条 ts 距今 >10 分钟 → (None, None)。
-    采集器每条形如 {"ts": epoch, "pct": 91, "reset": epoch, ...}。"""
-    path = path or USAGE_FILE
+    采集器每条形如 {"ts": epoch, "pct": 91, "reset": epoch, ...}。
+    path 显式给出时只读该文件（测试／TEAM_USAGE_FILE 语义由候选表首位
+    承担）；path 为 None 时按 USAGE_FILE_CANDIDATES 顺序探测，首个
+    新鲜有效值胜出，全无才 unknown。"""
+    if path is None:
+        for cand in USAGE_FILE_CANDIDATES:
+            pct, reset_at = usage_file_report(t, cand)
+            if pct is not None:
+                return pct, reset_at
+        return None, None
     try:
         last = None
         with open(path) as f:

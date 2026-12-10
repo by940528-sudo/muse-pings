@@ -257,6 +257,40 @@ class StampFreshnessTest(unittest.TestCase):
         self.assertIsNone(pct)
         self.assertIsNone(reset_at)
 
+    def test_default_missing_falls_back_to_candidate(self):
+        # 默认落点不存在/无新鲜值时按序探测已知采集器落点（bai5 实测型）
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            alt = self._usage_file(tmp, [
+                '{"ts": %d, "pct": 39, "reset": 1797248640}' % (self.T - 60),
+            ])
+            orig = team.USAGE_FILE_CANDIDATES
+            try:
+                team.USAGE_FILE_CANDIDATES = ["/nonexistent/usage.jsonl", alt]
+                pct, reset_at = team.usage_file_report(self.T)
+            finally:
+                team.USAGE_FILE_CANDIDATES = orig
+        self.assertEqual(pct, "39")
+        self.assertEqual(reset_at, "2026-12-14 20:44 JST")
+
+    def test_stale_default_falls_back_to_fresh_candidate(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            stale = self._usage_file(tmp, [
+                '{"ts": %d, "pct": 82, "reset": 1797159960}' % (self.T - 3600),
+            ])
+            alt = os.path.join(tmp, "alt-usage.jsonl")
+            with open(alt, "w", encoding="utf-8") as f:
+                f.write('{"ts": %d, "pct": 40, "reset": 1797248640}\n'
+                        % (self.T - 60))
+            orig = team.USAGE_FILE_CANDIDATES
+            try:
+                team.USAGE_FILE_CANDIDATES = [stale, alt]
+                pct, _ = team.usage_file_report(self.T)
+            finally:
+                team.USAGE_FILE_CANDIDATES = orig
+        self.assertEqual(pct, "40")
+
     def test_missing_usage_file_unknown(self):
         pct, reset_at = team.usage_file_report(self.T, "/nonexistent/usage.jsonl")
         self.assertIsNone(pct)
