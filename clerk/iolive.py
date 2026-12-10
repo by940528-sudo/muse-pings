@@ -111,8 +111,17 @@ class BoardWriter:
                 new.setdefault("lease_until", 0)
                 new.setdefault("gen", 1)
                 new["updated"] = now
-                msg = f"{COMMIT_PREFIX} add #{new['id']} ({new.get('kind') or 'work'})"
-                if self._put_row(new, None, msg):
+                # 快照可能陈旧（base=dev 时 board 只到旧 id）：创建撞
+                # 已存在 id 时顺延重试，不把整行丢成 failed（板行 508）。
+                ok = False
+                for _attempt in range(10):
+                    msg = (f"{COMMIT_PREFIX} add #{new['id']} "
+                           f"({new.get('kind') or 'work'})")
+                    if self._put_row(new, None, msg):
+                        ok = True
+                        break
+                    new["id"] += 1
+                if ok:
                     rows.append(new)
                     by_id[new["id"]] = new
                     written.append(new["id"])

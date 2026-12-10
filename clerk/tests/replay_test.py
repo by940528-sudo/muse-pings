@@ -873,6 +873,25 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(len(ft.puts), 1)
         self.assertTrue(ft.puts[0][2].startswith("[clerk]"))
 
+    def test_r_create_collision_retries_next_id(self):
+        # 板行 508：快照陈旧分配到已存在 id，创建失败顺延重试不丢行
+        import iolive
+
+        class CollidingTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append(path)
+                return (422, {}) if path in ("board/1.tsv", "board/2.tsv") else (201, {})
+
+        ft = CollidingTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res["written"], [3])
+        self.assertEqual(res["failed"], [])
+        self.assertEqual(ft.puts, ["board/1.tsv", "board/2.tsv", "board/3.tsv"])
+
     def test_r_breaker_counts_recent_commits(self):
         import iolive
         commits = [(NOW_I - 60, "[clerk] add #1"), (NOW_I - 120, "[clerk] update #2"),
