@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（试点版 v6，按 2026-12-09 外部评审设计实现）。
+"""team — 单表协作命令（v7，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
 
 唯一真相 = muse-pings 仓的分片表：
   board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
-  stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v6 起）：
+  stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v6 起；v7 起戳尾追加脚本三行，见下）：
     第 1 行 epoch 秒；其后三行是本人自报值（每轮 next 写戳时带上）：
       used_pct: <0-100 的整数 或 unknown>     （本周词元已用百分比）
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
@@ -12,6 +12,11 @@
     不代填、不伪造），从未报过才写 unknown。自报经 --used-pct /
     --quota-rem / --reset-at 或环境变量 TEAM_USED_PCT / TEAM_QUOTA_REM /
     TEAM_RESET_AT 传入。
+    v7 起戳尾追加三行脚本自写（自报三行不动、顺序不变，人不许手填）：
+      team_ver: <脚本版本，如 v7>
+      brief_ver: <本轮所读 BRIEF.md 的版号，无简报文件写 none>
+      round_gap: <与本人上一戳的间隔秒数，无上一戳写 none>
+    文员按 team_ver / round_gap 标版本旧与间隔异常（收敛稿 §2 第 13 条）。
     旧格式（只有 epoch 一行）仍可读，余量视为未报。
 读走 git 通道（clone/fetch，零 REST）；写走连接器 Contents API
 （git push 无凭据、实测不通）。
@@ -58,6 +63,8 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = "id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle\tupdated"
 
+TEAM_VER = "v7"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+
 
 def now():
     return int(time.time())
@@ -101,7 +108,8 @@ def ensure_clone():
 
 def parse_stamp(text):
     """戳文件 → (epoch, {used_pct, quota_rem, reset_at})。首行 epoch；其余
-    key: value 行只认 used_pct / quota_rem / reset_at 三键，其余（如
+    key: value 行只认自报三键（used_pct / quota_rem / reset_at）＋脚本三键
+    （team_ver / brief_ver / round_gap），其余（如
     note:）忽略。reset_at 值本身含冒号，靠首个冒号切分不受影响。旧格式只有
     epoch 一行 → 余量 dict 为空（未报）。"""
     ts, meta = 0, {}
@@ -115,7 +123,8 @@ def parse_stamp(text):
         if ":" in line:
             k, v = line.split(":", 1)
             k, v = k.strip(), v.strip()
-            if k in ("used_pct", "quota_rem", "reset_at") and v:
+            if k in ("used_pct", "quota_rem", "reset_at",
+                     "team_ver", "brief_ver", "round_gap") and v:
                 meta[k] = v
     return ts, meta
 
@@ -290,24 +299,103 @@ def commit(fn, message, retries=5):
 # 填入；None＝本轮未带，不许脚本自己编——见 begin 的沿用规则）。
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
+def brief_info():
+    """读 origin/main 的 BRIEF.md（简报正本）-> (版号, 静态要点行列表)。
+    读不到（仓内尚无此文件等）-> (None, [])：简报缺失不许挡住命令本体。"""
+    try:
+        text = git("show", "origin/main:BRIEF.md", check=False).stdout
+    except Exception:
+        return None, []
+    if not text:
+        return None, []
+    ver, statics, in_static = None, [], False
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("brief_ver:"):
+            ver = s.split(":", 1)[1].strip()
+        if s.startswith("## "):
+            in_static = "静态要点" in s
+            continue
+        if in_static and s:
+            statics.append(s)
+    return ver, statics
+
+
+def board_at(epoch):
+    """取 epoch 之前最近一次提交时的板快照（git 历史回读）-> rows；
+    取不到（无更早提交等）返回 None。只读 git 通道，与 read_state 同路。"""
+    try:
+        sha = git("rev-list", "-1", f"--before={epoch}",
+                  "origin/main").stdout.strip()
+        if not sha:
+            return None
+        rows = []
+        for line in git("ls-tree", "-r", sha).stdout.splitlines():
+            _meta, path = line.split("\t", 1)
+            if path.startswith("board/") and path.endswith(".tsv"):
+                text = git("show", f"{sha}:{path}", check=False).stdout
+                rows.extend(parse_board(text))
+        rows.sort(key=lambda r: r["id"])
+        return rows
+    except Exception:
+        return None
+
+
+def offline_diff(old_rows, new_rows, me):
+    """离线摘要（收敛稿 §2 第 14 条）：两份板快照间与我有关的变化。
+    纯函数。返回 {"new": [...], "in": [...], "out": [...], "done": [...]}：
+    新落我名下（旧快照无此行）／转给我的（owner 变为我）／被改派走的
+    （owner 自我变为他人且未办结）／期间办结的（曾是我的行变为 done）。"""
+    old = {r["id"]: r for r in old_rows}
+    out = {"new": [], "in": [], "out": [], "done": []}
+    for r in new_rows:
+        o = old.get(r["id"])
+        if (o is not None and o["owner"] == me and o["state"] != "done"
+                and r["state"] == "done"):
+            out["done"].append(r)
+            continue
+        if r["owner"] == me and r["state"] != "done":
+            if o is None:
+                out["new"].append(r)
+            elif o["owner"] != me:
+                out["in"].append(r)
+        elif o is not None and o["owner"] == me and r["owner"] != me:
+            out["out"].append(r)
+    return out
+
+
+
+BEGIN_INFO = {}
+
 
 def begin(me):
     """开场写本人存活戳（只写自己那一个文件，无条件覆盖安全）。
     戳含本人自报三行（used_pct / quota_rem / reset_at），永不省略：本轮带了值
     就写本轮的；没带就沿用本人上一戳的自报值（那仍是本人报过的数，
-    脚本不计算、不代填）；从未报过写 unknown。"""
+    脚本不计算、不代填）；从未报过写 unknown。
+    v7 起戳尾追加脚本自写三行（team_ver / brief_ver / round_gap，人不许
+    手填）：brief_ver 取本轮所读 BRIEF.md 版号，round_gap 为与本人上一戳
+    的间隔秒数；无上一戳／无简报文件写 none（收敛稿 §2 第 13 条）。
+    本轮开场信息（上一戳时刻／简报）存 BEGIN_INFO 供 next 的离线摘要用。"""
     t = now()
-    prev = {}
+    prev, prev_epoch = {}, None
     try:
-        _, _, _, meta = read_state()
+        _, stamps_all, _, meta = read_state()
         prev = meta.get(me, {})
+        prev_epoch = stamps_all.get(me)
     except Exception:
-        prev = {}
+        prev, prev_epoch = {}, None
     used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
     quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
     reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
-    content = f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
+    bver, statics = brief_info()
+    gap = str(t - prev_epoch) if prev_epoch else "none"
+    content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
+               f"team_ver: {TEAM_VER}\nbrief_ver: {bver or 'none'}\n"
+               f"round_gap: {gap}\n")
     save_stamp(me, content, f"team stamp by {me}")
+    BEGIN_INFO.update({"t": t, "prev_epoch": prev_epoch,
+                       "brief_ver": bver, "statics": statics})
     return t
 
 
@@ -439,6 +527,32 @@ def cmd_next(me):
     pool_ready = [r for r in rows if r["owner"] == "pool" and r["state"] == "ready" and not r["blocked_by"]]
     mine_review = [r for r in rows if r["owner"] == me and r["state"] == "review"]
     print(f"== team next · {me} · {time.strftime('%H:%M', time.localtime(t))} ==")
+    bver = BEGIN_INFO.get("brief_ver")
+    print(f"-- 简报（brief_ver: {bver or 'none'}；正本 BRIEF.md，摘录自 spec，冲突以 spec 为准）--")
+    for s in BEGIN_INFO.get("statics") or []:
+        print("  " + s)
+    if not BEGIN_INFO.get("statics"):
+        print("  （BRIEF.md 未读到：仓内无此文件或读取失败；规矩以 spec 正本为准）")
+    try:
+        _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
+        _snap = (f"origin/main {_h[0]}（提交于 "
+                 f"{time.strftime('%H:%M', time.localtime(int(_h[1])))})")
+    except Exception:
+        _snap = "origin/main（提交时刻未读到）"
+    print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
+    prev_epoch = BEGIN_INFO.get("prev_epoch")
+    if prev_epoch:
+        old_rows = board_at(prev_epoch)
+        if old_rows is not None:
+            diff = offline_diff(old_rows, rows, me)
+            if any(diff.values()):
+                print(f"-- 离线摘要（自上次落戳 {time.strftime('%H:%M', time.localtime(prev_epoch))} 以来）--")
+                for key, label in (("new", "新落我名下"), ("in", "转给我的"),
+                                   ("out", "被改派走的"), ("done", "期间办结的")):
+                    for r in diff[key][:10]:
+                        print(f"  [{label}] " + fmt_row(r, by_id))
+                    if len(diff[key]) > 10:
+                        print(f"  [{label}] ……另 {len(diff[key]) - 10} 行")
     if changes:
         print("-- 本轮回收 --")
         for c in changes:
