@@ -1194,5 +1194,64 @@ class CrossRefLintTest(unittest.TestCase):
         self.assertEqual(clerk_mod.cross_ref_lint(draft, "muse-ops"), [])
 
 
+class SuccessorRowTest(unittest.TestCase):
+    """多步父单 PR 合入后自动放后继行；doing 租约过期定时回收。"""
+
+    def _row(self, **kw):
+        r = {"id": 2, "owner": "bai5", "state": "doing", "blocked_by": [],
+             "lease_until": NOW_I + 3600, "gen": 3, "ref": "trpg#80",
+             "title": "LT-3", "updated": NOW_I, "kind": "", "src": "",
+             "due": "", "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def test_merged_nonlast_parent_doing_gets_successor(self):
+        # 机读行只读首行：单／末件须同处首行单行格式
+        ev = {"key": "pr-296:merged", "type": "pr-merged",
+              "repo": "TRPG-muse", "number": 296,
+              "body": "单：#80｜末件：否", "issue_bodies": {}}
+        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        succ = [a for a in actions if a["kind"] == "successor-row"]
+        self.assertEqual(len(succ), 1)
+        self.assertEqual(succ[0]["row"]["owner"], "bai5")
+        self.assertEqual(succ[0]["row"]["ref"], "trpg#80")
+        self.assertEqual(succ[0]["row"]["state"], "ready")
+
+    def test_no_successor_when_ready_exists_or_last(self):
+        ev = {"key": "pr-296:merged", "type": "pr-merged",
+              "repo": "TRPG-muse", "number": 296,
+              "body": "单：#80｜末件：否", "issue_bodies": {}}
+        rows = [self._row(), self._row(id=9, state="ready")]
+        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        self.assertNotIn("successor-row", [a["kind"] for a in actions])
+        # review/check ready 行不算已有后继，不抑制后继行
+        rows = [self._row(), self._row(id=9, state="ready", kind="review")]
+        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        self.assertIn("successor-row", [a["kind"] for a in actions])
+        # 末件：是 不放后继行
+        ev = dict(ev, body="单：#80｜末件：是")
+        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        self.assertNotIn("successor-row", [a["kind"] for a in actions])
+
+    def test_no_last_marker_no_successor_close_still_planned(self):
+        # 无末件标记（is_last=None）：不放后继行，关单照常规划不被吞
+        ev = {"key": "pr-296:merged", "type": "pr-merged",
+              "repo": "TRPG-muse", "number": 296,
+              "body": "Closes #80",
+              "issue_bodies": {"80": "关闭条件：机械"}}
+        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        kinds = [a["kind"] for a in actions]
+        self.assertNotIn("successor-row", kinds)
+        self.assertIn("close-issue", kinds)
+
+    def test_lease_expired_plan(self):
+        rows = [self._row(lease_until=NOW_I - 1),
+                self._row(id=3, lease_until=NOW_I + 3600)]
+        actions = clerk_mod.plan_lease_expired(rows, NOW_I)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["update"]["set"]["state"], "ready")
+        self.assertEqual(actions[0]["update"]["set"]["gen"], 4)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
