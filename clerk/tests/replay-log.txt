@@ -208,3 +208,13 @@ $ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event
 [clerk] 事件 comment（#230，key=comment-9234），板行 1 行
 [clerk] 计划 [noop] 本线程无 bai4 未 done 的行，/blocked 无行可登记（#230）
 [clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 K：定时扫描·老化（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name schedule --event-file tests/fixtures/scan-501.json --board-dir tests/fixtures/board-k
+[clerk] 事件 schedule（#None，key=schedule），板行 9 行
+[clerk] 计划 [ask-defaulted] 行 #501 /ask 到期翻转：默认「若无异议则按机械关闭」生效（owner=bai3，期限 2026-12-10 01:35 JST 已过，main 否决窗至 2026-12-11 01:35 JST）
+[clerk]   草稿｜@bai3 行 #501 的请求已到期未复，默认生效：若无异议则按机械关闭（原期限至 2026-12-10 01:35 JST；main 24 小时否决窗至 2026-12-11 01:35 JST）。
+[clerk] 计划 [blocked-due] 行 #504 等待到期：#505 已 done，到期动作：#505 done 后把团队状态单贴到 ops #27（owner=bai4）
+[clerk]   草稿｜@bai4 行 #504 等待的 #505 已 done，到期动作（回读 /blocked 评论）：#505 done 后把团队状态单贴到 ops #27
+[clerk] 计划 [needs-human] 行 #509 等待的 #505 已 done，但扫描载荷无本线程 /blocked 评论，到期动作回读不到，请人工核
+[clerk] 干跑完成：计划写入 2 项，实际写入 0 项（干跑不落行、不改单、不发评论）
