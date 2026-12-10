@@ -484,7 +484,7 @@ def fetch_ref_status(ref):
         try:
             ps, pdata = transport.call_api("GET", repo, f"pulls/{num}")
         except Exception:
-            pdata = None
+            ps, pdata = None, None
         if ps == 200 and isinstance(pdata, dict):
             out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
             out["merged"] = bool(pdata.get("merged"))
@@ -1137,6 +1137,8 @@ def cmd_cancel(me, tid):
             raise BusinessError(
                 f"#{tid} owner={r['owner']} state={r['state']}：cancel 只销 "
                 f"pool 的 ready 行；名下行用 done，他人行等改派/回收")
+        # pool ready 行的 holder 视为残留（认领即转 doing＋改 owner），
+        # 销行时一并清掉，不像 retype 那样因 holder 冲突拒绝。
         r["state"] = "done"
         r["lease_until"] = 0
         r["holder"] = ""
@@ -1175,7 +1177,7 @@ def cmd_retype(me, tid, kind):
         conflict = holder_conflict(r, me)
         if conflict:
             raise BusinessError(
-                f"#{tid} 由你另一会话持有（holder={conflict}），不转类型")
+                f"#{tid} 被 holder={conflict} 持有，不转类型")
         old = r.get("kind") or ""
         r["kind"] = kind
         r["updated"] = t

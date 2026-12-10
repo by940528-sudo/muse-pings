@@ -194,6 +194,34 @@ class ClaimGateTest(unittest.TestCase):
 
 
 
+class FetchRefStatusTest(unittest.TestCase):
+    """fetch_ref_status 异常路径（bai1 审 PR #17 打回项）：pulls 端点
+    抛异常时不得 UnboundLocalError，状态按 issues 端点降级返回，
+    关行豁免照拦（不误放行）。"""
+
+    def test_pulls_exception_degrades_without_crash_or_exempt(self):
+        orig = team.transport.call_api
+
+        def fake_call_api(method, repo, path):
+            if path.startswith("issues/"):
+                return 200, {"state": "open", "body": "x",
+                             "pull_request": {}}
+            raise ConnectionError("pulls down")
+
+        team.transport.call_api = fake_call_api
+        try:
+            st = team.fetch_ref_status("pings#16")
+            exempt, _why = team.close_row_exempt(
+                mkrow(id=1, owner="pool", ref="pings#16"))
+        finally:
+            team.transport.call_api = orig
+        self.assertEqual(st["state"], "open")
+        self.assertTrue(st["is_pr"])
+        self.assertFalse(st["merged"])
+        self.assertEqual(st["head"], "")
+        self.assertFalse(exempt)
+
+
 class CancelRetypeTest(unittest.TestCase):
     """cancel 销 pool 行／retype 转类型（#252 工具缺口）。mock begin/commit。"""
 
