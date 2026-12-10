@@ -3,8 +3,9 @@
 
 第 1 步：PR 合入 -> 行 done / 核关闭条件行；单据关闭 -> 行 done；
 板视图自动首行。第 2 步（请求与审查链）：PR 开出／更新 -> 待审行（读机读行，
-缺机读行则评论一次＋建「补机读行」行）；评论 /verdict -> 一审通过建二审行、
-打回行回作者、终审通过合入行给审查者；评论 /ask -> 建行并回确认评论。
+缺机读行则评论一次＋建「补机读行」行）；评论 /verdict -> 一审通过即
+终审、转合入行给审查者（审查者本人合入），打回行回作者；评论 /ask ->
+建行并回确认评论。
 第 3 步（老化与告警）：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
 到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描已启用老化：
 /ask 到期默认生效翻转；等待对象已 done 时回读 /blocked 评论取到期动作。
@@ -300,15 +301,6 @@ parse_stamp = teamlib.parse_stamp
 load_stamps = teamlib.load_stamps_dir
 
 
-def pick_second_reviewer(author, prev_owner, stamps, rows, now):
-    """二审者自动指派（teamlib.pick_assignee 包装，保留旧签名）：
-    适格与负载口径只有 teamlib 一份（load＝ready＋doing；unknown 走
-    中间路径放行一次，但有正常适格者时优先正常者）。"""
-    name, _status = teamlib.pick_assignee(rows, stamps or {}, author,
-                                          prev_owner, now)
-    return name
-
-
 next_row_id = teamlib.next_row_id
 
 
@@ -452,19 +444,12 @@ def is_review_row(row):
     return any(m in title for m in REVIEW_TITLE_MARKS) or title.startswith("审 ")
 
 
-def row_chain(row):
-    """审查链位：meta chain 优先；旧行按标题（[二审]/[复审]=2，其余=1）。"""
-    meta = teamlib.parse_meta(row.get("meta", ""))
-    if (meta.get("chain") or "").isdigit():
-        return int(meta["chain"])
-    return 2 if ("[二审]" in row["title"] or "[复审]" in row["title"]) else 1
-
-
 def plan_verdict(ev, rows, now, stamps):
-    """`/verdict approve[@头sha]｜理由`（收敛稿 §4＋外部评审 P1-7/P1-8）。
+    """`/verdict approve[@头sha]｜理由`（收敛稿 §4＋外部评审 P1-7/P1-8；
+    2026-12-11 用户新规改一审制）。
 
-    链长由机读行「档位」决定：小=1 环（approve 即终审）、中/大=2 环；
-    缺档位按中。`approve-final` 对大件在链未满时不生效（不许跳过二审）。
+    一审制：审查链恒一环，approve 与 approve-final 同义，通过即终审
+    转合入（审查者本人合入 dev），不再自动指派二审、不再有链位推进。
     verdict 可绑头：approve@abc1234，与 PR 当前头（GhSource 补的
     pr_head）不一致即拒绝（新头一出旧审作废，机械执行）；审查行被
     synchronize 标 stale 后不受理 verdict，须按新头重新接审。
@@ -525,45 +510,13 @@ def plan_verdict(ev, rows, now, stamps):
                  "update": {"id": row["id"],
                             "set": {"owner": author, "gen": gen1,
                                     "meta": teamlib.fmt_meta(newmeta)}}}]
-    tier = ml.get("tier") or "中"
-    chain = row_chain(row)
-    chain_len = {"小": 1, "中": 2, "大": 2}[tier]
-    if action == "approve-final" and tier == "大" and chain < chain_len:
-        return [{"kind": "needs-human",
-                 "text": (f"大件（档位：大）不许 approve-final 跳过审查链："
-                          f"行 #{row['id']} 在第 {chain} 环，须二审通过才终审"),
-                 "writes": 0,
-                 "draft": (f"@{signer} 此 PR 为大件，approve-final 不生效；"
-                           f"请先 approve 放行二审，二审通过后自动终审。")}]
-    if action == "approve-final" or chain >= chain_len:
-        newmeta = dict(meta)
-        newmeta["stage"] = "merge"
-        return [{"kind": "verdict-merge",
-                 "text": f"行 #{row['id']} 终审通过，转合入（owner={signer}，审查者本人合入）",
-                 "writes": 1, "draft": None,
-                 "update": {"id": row["id"],
-                            "set": {"meta": teamlib.fmt_meta(newmeta)}}}]
-    second, status = teamlib.pick_assignee(rows, stamps or {}, ml["author"],
-                                           signer, now)
-    if second:
-        note = "，自动指派：非作者、非上一环、戳新鲜、额度未超"
-        if status == "once":
-            note += "；二审者额度 unknown，按中间路径放行一次"
-        newmeta = dict(meta)
-        newmeta.pop("stale", None)
-        newmeta["chain"] = str(chain + 1)
-        newmeta["tier"] = tier
-        return [{"kind": "verdict-second",
-                 "text": f"行 #{row['id']} 一审通过，放行给二审 {second}（gen {row['gen']}→{gen1}{note}）",
-                 "writes": 1, "draft": None,
-                 "update": {"id": row["id"],
-                            "set": {"owner": second, "gen": gen1,
-                                    "meta": teamlib.fmt_meta(newmeta)}}}]
-    return [{"kind": "verdict-to-bai0",
-             "text": f"行 #{row['id']} 一审通过，无适格二审者（作者／上一环／bai0 除外，戳新鲜＋额度未超者无），放行给 bai0（gen {row['gen']}→{gen1}）",
+    newmeta = dict(meta)
+    newmeta["stage"] = "merge"
+    return [{"kind": "verdict-merge",
+             "text": f"行 #{row['id']} 终审通过，转合入（owner={signer}，审查者本人合入）",
              "writes": 1, "draft": None,
              "update": {"id": row["id"],
-                        "set": {"owner": "bai0", "gen": gen1}}}]
+                        "set": {"meta": teamlib.fmt_meta(newmeta)}}}]
 
 
 def plan_ask(ev, rows, now):
@@ -1546,7 +1499,7 @@ def bai0(argv=None):
     ap.add_argument("--board-dir", default="board")
     ap.add_argument("--now", type=int, default=None, help="回放用冻结时刻（epoch 秒）")
     ap.add_argument("--dedup-file", default=None, help="去重记录（只读，干跑不写）")
-    ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/；自动指派二审者用）")
+    ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/）")
     ap.add_argument("--source", default="local", choices=["local", "gh", "cross-repo"])
     ap.add_argument("--dry-run", action="store_true", default=True)
     ap.add_argument("--live", action="store_true", help="等同 --mode live（转正切换前被门禁拒绝）")
