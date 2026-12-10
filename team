@@ -42,6 +42,8 @@ quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，�
 无戳者显式列「未迁移、无数据」，不静默缺席。
 身份：环境变量 TEAM_USER 或 --as <代号>（bai1..bai6 / main）。
 行列：id owner state blocked_by lease_until gen ref title updated
+kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
+解析／序列化／ref／戳／额度的正本在 teamlib.py，两边共用一份）。
 （updated 为实现必需的附加列：最后状态变更 epoch，T1 回收判据靠它。
 blocked_by 为逗号分隔的行号或自由文本，如 main＝外部人为门控，
 文本门控不会被回收规则自动解除，next 如实打印。）
@@ -56,15 +58,16 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import team_transport as transport
+import teamlib
 
 REPO = "by940528-sudo/muse-pings"
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
-T1 = int(os.environ.get("TEAM_T1_SEC", str(45 * 60)))          # 回收阈值 45 分钟
+T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 45 分钟
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
-BOARD_HDR = "id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle\tupdated"
+BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v7"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+TEAM_VER = "v8"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
 
 
 def now():
@@ -108,26 +111,12 @@ def ensure_clone():
 
 
 def parse_stamp(text):
-    """戳文件 → (epoch, {used_pct, quota_rem, reset_at})。首行 epoch；其余
-    key: value 行只认自报三键（used_pct / quota_rem / reset_at）＋脚本三键
-    （team_ver / brief_ver / round_gap），其余（如
-    note:）忽略。reset_at 值本身含冒号，靠首个冒号切分不受影响。旧格式只有
-    epoch 一行 → 余量 dict 为空（未报）。"""
-    ts, meta = 0, {}
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        if not ts and line.isdigit():
-            ts = int(line)
-            continue
-        if ":" in line:
-            k, v = line.split(":", 1)
-            k, v = k.strip(), v.strip()
-            if k in ("used_pct", "quota_rem", "reset_at",
-                     "team_ver", "brief_ver", "round_gap") and v:
-                meta[k] = v
-    return ts, meta
+    """戳文件 → (epoch, raw dict)。解析正本在 teamlib（外部评审第五节：
+    team 与 clerk 共用一份）；本包装只为兼容旧调用形状。"""
+    st = teamlib.parse_stamp(text)
+    if st is None:
+        return 0, {}
+    return st["epoch"], st["raw"]
 
 
 def read_state():
@@ -215,46 +204,11 @@ def api_cas_write(path, content, message, expect_sha):
     return False, status, f"status={status} 响应：{_summarize(data)}"
 
 
-# ---------- 表的解析/序列化 ----------
+# ---------- 表的解析/序列化（正本在 teamlib，本节只留别名） ----------
 
-def parse_board(text):
-    rows = []
-    if not text:
-        return rows
-    for line in text.splitlines():
-        if not line.strip() or line.startswith("id\t") or line.startswith("#"):
-            continue
-        p = line.split("\t")
-        if len(p) < 9:
-            p += [""] * (9 - len(p))
-        blocked = []
-        for tok in p[3].split(","):
-            tok = tok.strip()
-            if not tok:
-                continue
-            blocked.append(int(tok) if tok.isdigit() else tok)
-        rows.append({
-            "id": int(p[0]), "owner": p[1], "state": p[2],
-            "blocked_by": blocked,
-            "lease_until": int(p[4]) if p[4].strip().isdigit() else 0,
-            "gen": int(p[5]) if p[5].strip().isdigit() else 1,
-            "ref": p[6], "title": p[7],
-            "updated": int(p[8]) if p[8].strip().isdigit() else 0,
-        })
-    return rows
-
-
-def row_line(r):
-    return "\t".join([
-        str(r["id"]), r["owner"], r["state"],
-        ",".join(str(x) for x in r["blocked_by"]),
-        str(r["lease_until"]) if r["lease_until"] else "",
-        str(r["gen"]), r["ref"], r["title"], str(r["updated"]),
-    ])
-
-
-def dump_row(r):
-    return BOARD_HDR + "\n" + row_line(r) + "\n"
+parse_board = teamlib.parse_board
+row_line = teamlib.row_line
+dump_row = teamlib.dump_row
 
 
 def row_path(tid):
@@ -374,55 +328,48 @@ def scene_hints_for(r, scenes):
 
 
 def quota_numbers(meta, t):
-    """本人额度四数（收敛稿 §1：claim/next 时印四数 u、t、√t、quota_rem）。
-    meta 为本轮戳自报 dict（used_pct / quota_rem / reset_at 字符串）。
-    缺值或非法返回 None（unknown 走中间路径口径，不许默认为没事）。"""
-    used, reset = meta.get("used_pct"), meta.get("reset_at")
-    if not used or not reset or used == "unknown" or reset == "unknown":
-        return None
-    try:
-        end = calendar.timegm(time.strptime(reset, "%Y-%m-%d %H:%M JST")) - 9 * 3600
-        u = int(used) / 100.0
-    except (ValueError, OverflowError):
-        return None
-    period = 7 * 86400
-    tt = min(1.0, max(0.0, (t - (end - period)) / period))
-    return u, tt, tt ** 0.5, meta.get("quota_rem") or "unknown"
+    """本人额度四数（正本在 teamlib；本包装只为兼容旧调用点）。"""
+    return teamlib.quota_numbers(meta, t)
 
 
 def ref_target(ref):
-    """ref -> (repo, kind, number)：muse-pings-pr-N / ops-issue-N / pr-N /
-    issue-N 四式（后两式为 TRPG-muse）；认不出返回 None。"""
-    m = re.fullmatch(r"(muse-pings|ops)-(pr|issue)-(\d+)", ref or "")
-    if m:
-        repo = ("by940528-sudo/muse-pings" if m.group(1) == "muse-pings"
-                else "by940528-sudo/muse-ops")
-        return repo, ("pulls" if m.group(2) == "pr" else "issues"), int(m.group(3))
-    m = re.fullmatch(r"(pr|issue)-(\d+)", ref or "")
-    if m:
-        return ("by940528-sudo/TRPG-muse",
-                "pulls" if m.group(1) == "pr" else "issues", int(m.group(2)))
-    return None
+    """ref -> (repo, number)：统一 <仓短名>#<号>（teamlib.parse_ref，
+    旧式读入时规范化）；认不出返回 None。"""
+    pr = teamlib.parse_ref(ref)
+    if pr is None:
+        return None
+    return "by940528-sudo/" + teamlib.REPO_FULL[pr[0]], pr[1]
 
 
 def fetch_ref_status(ref):
     """经 transport 只读 REST 读 ref 单据当前状态：成功返回
-    {state, first_line, head, merged}；读不到返回 None（调用方降级提示）。"""
+    {state, first_line, head, merged}；读不到返回 None（调用方降级提示）。
+    ref 不分 issue/PR（同仓共用编号空间）：先读 issues 端点，是 PR 再
+    补读 pulls 端点取当前头与合入状态。"""
     tgt = ref_target(ref)
     if tgt is None:
         return None
-    repo, kind, num = tgt
+    repo, num = tgt
     try:
-        status, data = transport.call_api("GET", repo, f"{kind}/{num}")
+        status, data = transport.call_api("GET", repo, f"issues/{num}")
     except Exception:
         return None
     if status != 200 or not isinstance(data, dict):
         return None
     body = data.get("body") or ""
     first = next((l.strip() for l in body.splitlines() if l.strip()), "")
-    return {"state": data.get("state"), "first_line": first[:120],
-            "head": ((data.get("head") or {}).get("sha") or "")[:8],
-            "merged": bool(data.get("merged"))}
+    out = {"state": data.get("state"), "first_line": first[:120],
+           "head": "", "merged": False}
+    if "pull_request" in data:
+        try:
+            ps, pdata = transport.call_api("GET", repo, f"pulls/{num}")
+        except Exception:
+            pdata = None
+        if ps == 200 and isinstance(pdata, dict):
+            out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
+            out["merged"] = bool(pdata.get("merged"))
+            out["state"] = pdata.get("state")
+    return out
 
 
 def print_task_brief(me, r):
@@ -546,10 +493,7 @@ def pick_new_owner(rows, stamps, exclude, t):
     if not cands:
         return None
 
-    def active(c):
-        return sum(1 for r in rows if r["owner"] == c and r["state"] in ("ready", "doing"))
-
-    cands.sort(key=lambda c: (active(c), t - stamps[c], c))
+    cands.sort(key=lambda c: (teamlib.load_count(rows, c), t - stamps[c], c))
     return cands[0]
 
 
@@ -748,7 +692,8 @@ def cmd_add(me, owner, title, ref, blocked_by):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        exact, near = find_dup_rows(rows, owner, ref, title)
+        exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref),
+                                    title)
         if exact is not None:
             raise BusinessError(
                 f"add refused: open row #{exact['id']} already has identical "
@@ -757,7 +702,9 @@ def cmd_add(me, owner, title, ref, blocked_by):
         nid = (max((r["id"] for r in rows), default=0) + 1)
         row = {"id": nid, "owner": owner, "state": "ready",
                "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
-               "ref": ref, "title": title, "updated": t}
+               "ref": teamlib.normalize_ref(ref),
+               "title": teamlib.clean_field(title), "updated": t,
+               "kind": "", "src": "", "due": 0, "holder": "", "meta": ""}
         rows.append(row)
         return [(row, None)], (nid, near)
 
