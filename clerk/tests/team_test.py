@@ -502,6 +502,17 @@ class LeaseExpiredTest(unittest.TestCase):
         self.assertEqual(rows[0]["gen"], 2)
         self.assertEqual(rows[0]["holder"], "")
 
+    def test_lease_one_hour_and_stale_stamp_still_owner_kept(self):
+        self.assertEqual(team.LEASE, 3600)
+        rows = [mkrow(id=5, owner="bai2", state="doing",
+                      lease_until=T - 1, holder="bai2/x")]
+        # owner 戳过期且有新鲜适格者，也只是回 ready 提醒，不换人
+        changes, changed = team.reap(rows, {"bai2": T - 7200, "bai5": T}, T)
+        self.assertIn(5, changed)
+        self.assertEqual(rows[0]["state"], "ready")
+        self.assertEqual(rows[0]["owner"], "bai2")
+        self.assertEqual(rows[0]["gen"], 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

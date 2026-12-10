@@ -76,7 +76,7 @@ import teamlib
 REPO = "by940528-sudo/muse-pings"
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
 T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
-LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
+LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小时：team next 周期 15/45 分钟、戳过期 1 小时，1 小时覆盖至少一轮提醒不误伤在办
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
@@ -730,7 +730,7 @@ def reap(rows, stamps, t):
     0) blocked_by 全为行号且全部 done → 清空 blocked_by（自动 ready）。
        含自由文本（如 main）的门控永不自动解除。
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
-    2) doing 租约过期 → 回 ready（owner 不变，gen+1）；戳也过期且有适格者则改派。
+    2) doing 租约过期 → 回 ready（owner 不变，gen+1），只是重新提醒 owner，不换人。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
     护栏（v4）：owner 在 stamps 里根本没有条目＝从未落戳＝未迁移上新系统，
     其行永不回收（哪怕时间条件满足），只计入跳过数并在输出里打印
@@ -764,16 +764,6 @@ def reap(rows, stamps, t):
             if r["owner"] not in stamps:
                 if r["owner"] != "pool":
                     skipped += 1  # 护栏同上
-            elif stamp_stale(stamps, r["owner"], t) and pick_new_owner(rows, stamps, r["owner"], t):
-                new = pick_new_owner(rows, stamps, r["owner"], t)
-                changes.append(f"#{r['id']} doing 租约过期且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
-                r["owner"] = new
-                r["state"] = "ready"
-                r["lease_until"] = 0
-                r["gen"] += 1
-                r["updated"] = t
-                r["holder"] = ""
-                changed.add(r["id"])
             else:
                 # 租约过期即回收为 ready（owner 不变）：owner 活着但
                 # 没续做时，doing 不许静默挂着；ready 在 next 输出
