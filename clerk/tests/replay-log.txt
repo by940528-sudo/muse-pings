@@ -276,3 +276,26 @@ $ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps
 [clerk]   草稿｜  行 #803（ready，issue-803）[问] 请裁定 X ｜ 默认：若无异议则照办 ｜ 期限：4h（至 2026-12；默认将在 2026-12-10 06:35 JST 生效
 [clerk]   草稿｜合法等待 1 行：#802 等 #149
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 N：/handoff（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/handoff-241.json --board-dir tests/fixtures/board-n
+[clerk] 事件 comment（#701，key=comment-9241），板行 3 行
+[clerk] 计划 [handoff-row] 行 #701 交接：owner bai4→bai3（gen 1→2）：驱动在本机跑，日志在 hidden 目录，断点在第 3 段
+[clerk]   草稿｜@bai4 已把行 #701 交接给 @bai3：驱动在本机跑，日志在 hidden 目录，断点在第 3 段。请 @bai3 落戳接手。
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/handoff-nonote-242.json --board-dir tests/fixtures/board-n
+[clerk] 事件 comment（#701，key=comment-9242），板行 3 行
+[clerk] 计划 [needs-human] /handoff 未附交接说明，行不动（#701）
+[clerk]   草稿｜@bai4 交接请补一句说明（断点／下一步）：`/handoff @bai3 说明`，文员才能把行交出去（#701）。
+[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/handoff-norow-243.json --board-dir tests/fixtures/board-n
+[clerk] 事件 comment（#702，key=comment-9243），板行 3 行
+[clerk] 计划 [noop] 本线程无 bai5 未 done 的行，/handoff 无行可交（#702）
+[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/handoff-self-244.json --board-dir tests/fixtures/board-n
+[clerk] 事件 comment（#701，key=comment-9244），板行 3 行
+[clerk] 计划 [noop] /handoff 对象即署名者本人（bai4），不交接（#701）
+[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
