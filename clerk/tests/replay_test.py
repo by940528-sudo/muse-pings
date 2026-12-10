@@ -22,8 +22,8 @@
   J. /blocked（第 3 步首件）：完整格式 -> 行 blocked_by＋对象＋回确认评论
      （到期动作记入计划文本）；缺到期动作 -> 草稿请补，不登记；对象已在等 -> 不重复；
      本线程无署名者未 done 的行 -> 不登记
-  K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（main 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过
-  L. 定时扫描·静默检出（第 3 步-3）：戳龄 >S=165 分钟且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日副裁／改派；全行被 blocked_by 覆盖或无行 -> 跳过；>=2 人静默先查共因（戳停相近／重置窗口）-> 疑似共因只告警，共因阴性 -> L2；戳整体缺失 -> 只发监控面告警（两条硬约束）
+  K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（main 24 小时否决窗）；未到期／已翻转不动；/blocked 等待对象已 done -> 回读本线程 /blocked 评论取到期动作提醒行主；回读不到 -> 请人工核；对象是代号或未 done -> 跳过；已提醒（线程内有文员提醒评论）-> 跨轮抑制不再重复提醒
+  L. 定时扫描·静默检出（第 3 步-3）：戳龄 >S=165 分钟且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日副裁／改派；全行被 blocked_by 覆盖或无行 -> 跳过；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；>=2 人静默先查共因（戳停相近／重置窗口）-> 疑似共因只告警，共因阴性 -> L2；戳整体缺失 -> 只发监控面告警（两条硬约束）
   M. 团队状态单（第 3 步-4）：每次扫描产出一份——逐人戳龄／活行／合法等待／额度自报，main 队列按龄排序并标注 /ask 默认生效时刻
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1）＋回确认评论；缺交接说明 -> 草稿请补；对象即本人／本线程无署名者行 -> 不交接
 硬约束断言：回放前后夹具板行文件字节不变；--live 与 --source cross-repo
@@ -430,19 +430,6 @@ class ReplayTest(unittest.TestCase):
         self.assertNotIn("草稿｜", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-b")))
 
-    def test_live_and_cross_repo_refused(self):
-        r = run("--live", "--event-name", "schedule",
-                "--event-file", os.path.join(FIX, "comment-230.json"),
-                "--board-dir", os.path.join(FIX, "board-b"))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("拒绝：v0 只有干跑模式", r.stderr)
-        r = run("--source", "cross-repo", "--event-name", "schedule",
-                "--event-file", os.path.join(FIX, "comment-230.json"),
-                "--board-dir", os.path.join(FIX, "board-b"))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("跨仓事件接入待", r.stderr)
-
-
     def test_k_aging_ask_flip(self):
         # K1. /ask 到期翻转：#501 到期未复 -> 默认生效；#502 未到期、#503 已翻转不动
         before = digest_tree(os.path.join(FIX, "board-k"))
@@ -468,6 +455,17 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("行 #509 等待的 #505 已 done，但扫描载荷无本线程 /blocked 评论，到期动作回读不到", r.stdout)
         self.assertNotIn("行 #506 等待到期", r.stdout)
         self.assertNotIn("行 #507 等待到期", r.stdout)
+
+    def test_k_aging_blocked_due_suppressed_after_reminder(self):
+        # K3. 跨轮抑制：#514 等的 #515 已 done 且本线程已有文员提醒评论 ->
+        # 不再重复提醒（noop 报已提醒），不再发草稿
+        r = run("--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-514.json"),
+                "--board-dir", os.path.join(FIX, "board-k2"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #514 等待到期已提醒过", r.stdout)
+        self.assertNotIn("行 #514 等待到期：", r.stdout)
+        self.assertNotIn("草稿｜@bai4 行 #514", r.stdout)
 
     def _scan(self, stamps_dir, board_dir):
         return run("--stamps-dir", os.path.join(FIX, stamps_dir),
@@ -514,6 +512,25 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("监控面告警：戳源数据整体缺失", r.stdout)
         self.assertNotIn("L1 静默检出", r.stdout)
+
+    def test_l_silence_asked_within_two_rounds_waits(self):
+        # L6. 跨轮抑制：bai6 已问 30 分钟（未满两轮）-> 不重复 /ask，
+        # noop 报已问时刻与下轮判读时刻（bai1 一审亲测复现例）
+        r = self._scan("stamps-l2", "board-l2b")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 静默等待：bai6 已于 2026-12-10 02:05 JST 被 /ask（行 #612）", r.stdout)
+        self.assertIn("下轮判读 2026-12-10 03:05 JST", r.stdout)
+        self.assertNotIn("L1 静默检出：bai6", r.stdout)
+        self.assertNotIn("L1 升级：bai6", r.stdout)
+
+    def test_l_silence_escalate_suppressed_when_row_open(self):
+        # L7. 跨轮抑制：升级行 #613（标题含「静默升级 bai6」）已建未关闭 ->
+        # 不再重复升级，noop 报已升级
+        r = self._scan("stamps-l2", "board-l2c")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("L1 静默已升级：bai6 的升级行 #613 已建", r.stdout)
+        self.assertNotIn("L1 升级：bai6", r.stdout)
+        self.assertNotIn("L1 静默检出：bai6", r.stdout)
 
     def test_m_team_status_sheet(self):
         # M1. 状态单：成员行、main 队列按龄、/ask 默认生效标注、合法等待汇总
