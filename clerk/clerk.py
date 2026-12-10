@@ -1129,10 +1129,28 @@ def plan_archive(rows, now):
             for r in cands[:teamlib.ARCHIVE_PER_RUN]]
 
 
+def plan_lease_expired(rows, now):
+    """doing 租约过期回收：回 ready（owner 不变、gen+1、清 holder），
+    下一轮 team next 即以 ready 可行动项呈现。不要求戳过期——owner
+    活着但没续做正是要检出的情形。"""
+    out = []
+    for r in rows:
+        if r["state"] == "doing" and r.get("lease_until") and r["lease_until"] < now:
+            out.append({"kind": "lease-expired",
+                        "text": f"行 #{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{int(r['gen'] or 0) + 1}）",
+                        "writes": 1, "draft": None,
+                        "update": {"id": r["id"],
+                                   "set": {"state": "ready", "lease_until": 0,
+                                           "holder": "",
+                                           "gen": int(r["gen"] or 0) + 1}}})
+    return out
+
+
 def plan_scan(ev, rows, now, stamps):
-    """定时扫描（每 30 分钟）：归档 -> 老化 -> 静默检出 -> 额度提醒 -> 状态单。"""
+    """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出 -> 额度提醒 -> 状态单。"""
     actions = []
     actions += plan_archive(rows, now)
+    actions += plan_lease_expired(rows, now)
     actions += plan_aging(rows, now, ev.get("comments") or [])
     actions += plan_silence(rows, now, stamps)
     actions += plan_quota(rows, now, stamps, ev.get("comments") or [])
@@ -1346,6 +1364,30 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             if no0 not in linked:
                 linked.append(no0)  # 多 PR 父单：机读行「单：#N」也是关联（P1-12）
         for no in dict.fromkeys(linked):
+            parent_ref = teamlib.make_ref(ev["repo"], no)
+            parents = [r for r in rows if r["ref"] == parent_ref
+                       and r["state"] == "doing"
+                       and r.get("kind") not in ("review", "check")]
+            has_ready = any(r["ref"] == parent_ref and r["state"] == "ready"
+                            for r in rows)
+            if parents and not has_ready and ml0.get("is_last") is not True:
+                # 多步父单：PR 合入只闭审查行，父行仍 doing 且无 ready
+                # 后继 -> 自动放后继行，后续步不靠人记得续做。
+                owner = parents[0]["owner"]
+                actions.append({"kind": "successor-row",
+                                "text": f"建后继行给 {owner}：ref={parent_ref}，PR #{ev['number']} 合入后父行 #{parents[0]['id']} 仍 doing 且无 ready 后继",
+                                "writes": 1, "draft": None,
+                                "row": {"owner": owner, "state": "ready",
+                                        "ref": parent_ref, "kind": "work",
+                                        "src": f"pr-{ev['number']}:merged",
+                                        "title": f"[续] #{no} 下一步（PR #{ev['number']} 合入后）",
+                                        "meta": ""}})
+                actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
+                                "writes": 1,
+                                "draft": board_view(
+                                    no, projected,
+                                    f"PR #{ev['number']} 已合入，后继行已放给 {owner}", now)})
+                continue
             if ml0.get("is_last") is False:
                 actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
                                 "writes": 1,

@@ -730,7 +730,7 @@ def reap(rows, stamps, t):
     0) blocked_by 全为行号且全部 done → 清空 blocked_by（自动 ready）。
        含自由文本（如 main）的门控永不自动解除。
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
-    2) doing 租约过期且 owner 戳过期 → 同样改派（state 回 ready），gen+1。
+    2) doing 租约过期 → 回 ready（owner 不变，gen+1）；戳也过期且有适格者则改派。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
     护栏（v4）：owner 在 stamps 里根本没有条目＝从未落戳＝未迁移上新系统，
     其行永不回收（哪怕时间条件满足），只计入跳过数并在输出里打印
@@ -764,17 +764,27 @@ def reap(rows, stamps, t):
             if r["owner"] not in stamps:
                 if r["owner"] != "pool":
                     skipped += 1  # 护栏同上
-            elif stamp_stale(stamps, r["owner"], t):
+            elif stamp_stale(stamps, r["owner"], t) and pick_new_owner(rows, stamps, r["owner"], t):
                 new = pick_new_owner(rows, stamps, r["owner"], t)
-                if new:
-                    changes.append(f"#{r['id']} doing 租约过期且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
-                    r["owner"] = new
-                    r["state"] = "ready"
-                    r["lease_until"] = 0
-                    r["gen"] += 1
-                    r["updated"] = t
-                    r["holder"] = ""
-                    changed.add(r["id"])
+                changes.append(f"#{r['id']} doing 租约过期且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
+                r["owner"] = new
+                r["state"] = "ready"
+                r["lease_until"] = 0
+                r["gen"] += 1
+                r["updated"] = t
+                r["holder"] = ""
+                changed.add(r["id"])
+            else:
+                # 租约过期即回收为 ready（owner 不变）：owner 活着但
+                # 没续做时，doing 不许静默挂着；ready 在 next 输出
+                # 里是可行动项，认领即续租。
+                changes.append(f"#{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{r['gen']+1}）")
+                r["state"] = "ready"
+                r["lease_until"] = 0
+                r["gen"] += 1
+                r["updated"] = t
+                r["holder"] = ""
+                changed.add(r["id"])
     # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
     # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
     # 2×T1 仍无动作 -> 退回 pool（gen+1）。戳过期者走上面的改派规则。
@@ -907,17 +917,14 @@ def cmd_next(me):
     def fn(rows, stamps, shas):
         stamps[me] = t
         changes, changed = reap(rows, stamps, t)
-        # 本人 doing 行租约顺手续期（人活着且在看表）；被我另一会话
-        # 持有（holder 不同）的行不续——那个会话自己会续（评审 §3-4）
+        # doing 租约不因 next 自动续期：续租只发生在 claim（真动手）。
+        # 自动续期会让无人续做的 doing 永不过期、永不回收。
         for r in rows:
             if r["owner"] == me and r["state"] == "doing":
                 if holder_conflict(r, me):
                     continue
                 if not (r.get("holder") or ""):
                     r["holder"] = my_holder(me)  # 老行顺手补 holder
-                    changed.add(r["id"])
-                if r["lease_until"] < t + 3600:
-                    r["lease_until"] = t + LEASE
                     changed.add(r["id"])
         return writes_of(rows, shas, changed), changes
 
@@ -1077,11 +1084,11 @@ def cmd_claim(me, tid, takeover=False):
                 raise ContentionError(
                     f"#{tid} 由你另一会话在办（holder={conflict}），确认其已死用 "
                     f"team claim --takeover {tid}")
-            if conflict:
-                r["holder"] = my_holder(me)
-                r["lease_until"] = t + LEASE
-                r["updated"] = t
-                changed.add(tid)
+            # 显式 claim 即续租（真动手信号）；next 不自动续
+            r["holder"] = my_holder(me)
+            r["lease_until"] = t + LEASE
+            r["updated"] = t
+            changed.add(tid)
             return writes_of(rows, shas, changed), (r, was_pool, None)
         if r["state"] != "ready":
             raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")

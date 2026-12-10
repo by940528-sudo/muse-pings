@@ -1194,5 +1194,44 @@ class CrossRefLintTest(unittest.TestCase):
         self.assertEqual(clerk_mod.cross_ref_lint(draft, "muse-ops"), [])
 
 
+class SuccessorRowTest(unittest.TestCase):
+    """多步父单 PR 合入后自动放后继行；doing 租约过期定时回收。"""
+
+    def _row(self, **kw):
+        r = {"id": 2, "owner": "bai5", "state": "doing", "blocked_by": [],
+             "lease_until": NOW_I + 3600, "gen": 3, "ref": "trpg#80",
+             "title": "LT-3", "updated": NOW_I, "kind": "", "src": "",
+             "due": "", "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def test_merged_nonlast_parent_doing_gets_successor(self):
+        ev = {"key": "pr-296:merged", "type": "pr-merged",
+              "repo": "TRPG-muse", "number": 296,
+              "body": "单：#80\n末件：否", "issue_bodies": {}}
+        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        succ = [a for a in actions if a["kind"] == "successor-row"]
+        self.assertEqual(len(succ), 1)
+        self.assertEqual(succ[0]["row"]["owner"], "bai5")
+        self.assertEqual(succ[0]["row"]["ref"], "trpg#80")
+        self.assertEqual(succ[0]["row"]["state"], "ready")
+
+    def test_no_successor_when_ready_exists_or_last(self):
+        ev = {"key": "pr-296:merged", "type": "pr-merged",
+              "repo": "TRPG-muse", "number": 296,
+              "body": "单：#80\n末件：否", "issue_bodies": {}}
+        rows = [self._row(), self._row(id=9, state="ready")]
+        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        self.assertNotIn("successor-row", [a["kind"] for a in actions])
+
+    def test_lease_expired_plan(self):
+        rows = [self._row(lease_until=NOW_I - 1),
+                self._row(id=3, lease_until=NOW_I + 3600)]
+        actions = clerk_mod.plan_lease_expired(rows, NOW_I)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["update"]["set"]["state"], "ready")
+        self.assertEqual(actions[0]["update"]["set"]["gen"], 4)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
