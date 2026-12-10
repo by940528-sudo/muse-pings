@@ -444,3 +444,9 @@ $ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps
 [clerk]   草稿｜main 队列 0 行（按龄排序）：
 [clerk]   草稿｜合法等待 0 行
 [clerk] 干跑完成：计划写入 5 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 P：PR 未合入关闭建核去向行（旧工具审计 B 补）（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-closed-281.json --board-dir tests/fixtures/board-p
+[clerk] 事件 pr-closed（#281，key=pr-281:closed-unmerged），板行 3 行
+[clerk] 计划 [check-closure-row] 建「核 PR 未合入关闭去向」行给 bai4：PR #281 未合入即关闭，其未完行 #951 不自动 done，请作者核去向（重开／改目标／关行）
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
