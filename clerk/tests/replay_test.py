@@ -1090,6 +1090,29 @@ class CrossRefLintTest(unittest.TestCase):
         self.assertEqual(
             clerk_mod.cross_ref_lint("muse-pings PR #21", "muse-pings"), [])
 
+    def test_seen_hit_skips_lint(self):
+        # seen 命中（重复事件）只回 noop，不追加 needs-human 提醒
+        ev = {"key": "k1", "type": "comment", "repo": "muse-ops",
+              "number": 52, "body": "见 muse-pings PR #21 与行 #492"}
+        actions = clerk_mod.plan(ev, [], NOW_I, {"k1"})
+        self.assertEqual([a["kind"] for a in actions], ["noop"])
+        # 未去重时同一事件仍出提醒（对照）
+        actions = clerk_mod.plan(ev, [], NOW_I, set())
+        self.assertIn("needs-human", [a["kind"] for a in actions])
+
+    def test_inline_code_and_draft_do_not_self_trigger(self):
+        # 行内代码引反例不误报
+        self.assertEqual(clerk_mod.cross_ref_lint(
+            "反例写法 `muse-pings PR #21`、`行 #492` 不要这样写",
+            "muse-ops"), [])
+        # 提醒草稿全文贴回评论不再命中自己
+        tips = clerk_mod.cross_ref_lint(
+            "见 muse-pings PR #21 与行 #492", "muse-ops")
+        self.assertEqual(len(tips), 2)
+        draft = ("引用格式提醒（裸 # 号只链本仓同号单）：\n"
+                 + "\n".join(f"- {t}" for t in tips))
+        self.assertEqual(clerk_mod.cross_ref_lint(draft, "muse-ops"), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
