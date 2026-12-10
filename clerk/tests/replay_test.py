@@ -83,7 +83,7 @@ class ReplayTest(unittest.TestCase):
         for rid in ("#201", "#202", "#203"):
             self.assertIn(f"行 {rid} 置 done", joined)
         # Closes #89：#89 无机械声明 -> 建核关闭条件行给首行 owner（bai2），不代关
-        self.assertIn("建「核关闭条件」行给 bai2：ref=issue-89", joined)
+        self.assertIn("建「核关闭条件」行给 bai2：ref=trpg#89", joined)
         self.assertNotIn("关单 #89", joined)
         # 板视图首行草稿（只由带 Closes 的 PR 触发一次）
         self.assertEqual(joined.count("单 #89 首行草稿"), 1)
@@ -172,7 +172,7 @@ class ReplayTest(unittest.TestCase):
                  "--event-file", os.path.join(FIX, "pr-opened-204.json"),
                  "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertIn("建待审行给 bai3：ref=muse-pings-pr-204，PR #204「新建待审行 PR」，代次 2，验收人 main", r2.stdout)
+        self.assertIn("建待审行给 bai3：ref=pings#204，PR #204「新建待审行 PR」，代次 2，验收人 main", r2.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
     def test_f_pr_opened_missing_machine_line(self):
@@ -182,7 +182,7 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "pr-opened-203.json"),
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("建「补机读行」行给 bai4：ref=muse-pings-pr-203，PR #203 缺机读行（缺审查者）", r.stdout)
+        self.assertIn("建「补机读行」行给 bai4：ref=pings#203，PR #203 缺机读行（缺审查者）", r.stdout)
         self.assertIn("草稿｜@bai4 PR #203 正文首行缺有效的机读行（缺审查者），文员无法建待审行。", r.stdout)
         self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：main`。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
@@ -211,8 +211,8 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "pr-edited-202.json"),
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #402 置 done（机读行已补，ref=muse-pings-pr-202）", r.stdout)
-        self.assertIn("建待审行给 bai3：ref=muse-pings-pr-202，PR #202「补机读行后的 PR」，代次 2，验收人 main", r.stdout)
+        self.assertIn("行 #402 置 done（机读行已补，ref=pings#202）", r.stdout)
+        self.assertIn("建待审行给 bai3：ref=pings#202，PR #202「补机读行后的 PR」，代次 2，验收人 main", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
@@ -344,7 +344,7 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "ask-221.json"),
                 "--board-dir", os.path.join(FIX, "board-h"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("建行 #422 给 bai3：ref=issue-221，标题「[问] 请确认 #221 的关闭条件 ｜ 默认：若无异议则按机械关闭 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
+        self.assertIn("建行 #422 给 bai3：ref=pings#221，标题「[问] 请确认 #221 的关闭条件 ｜ 默认：若无异议则按机械关闭 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
         self.assertIn("草稿｜@bai4 已建行 #422 给 @bai3：请确认 #221 的关闭条件。", r.stdout)
         self.assertIn("草稿｜默认：若无异议则按机械关闭；期限 4h（至 2026-12-10 06:35 JST，到期未复则默认生效，main 有 24 小时否决窗）。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
@@ -357,7 +357,7 @@ class ReplayTest(unittest.TestCase):
                 "--event-file", os.path.join(FIX, "ask-min-222.json"),
                 "--board-dir", os.path.join(FIX, "board-h"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("建行 #422 给 bai5：ref=issue-222，标题「[问] 请看一下 #222 ｜ 默认：无 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
+        self.assertIn("建行 #422 给 bai5：ref=pings#222，标题「[问] 请看一下 #222 ｜ 默认：无 ｜ 期限：4h（至 2026-12-10 06:35 JST）」", r.stdout)
         self.assertIn("草稿｜默认：无；期限 4h（至 2026-12-10 06:35 JST", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-h")))
 
