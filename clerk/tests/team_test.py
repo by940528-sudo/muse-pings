@@ -484,11 +484,11 @@ class PoolSplitTest(unittest.TestCase):
         self.assertEqual(len(ok2), 2)
         self.assertEqual(no2, [])
 
-    def test_main_never_in_main_queue(self):
+    def test_bai0_never_in_bai0_queue(self):
         rows = [mkrow(id=1, updated=T - 60)]
-        ok, no = team.pool_split(rows, "main", self.UNDER, T)
+        ok, no = team.pool_split(rows, "bai0", self.UNDER, T)
         self.assertEqual(ok, [])
-        self.assertIn("main", no[0][1])
+        self.assertIn("bai0", no[0][1])
 
 
 if __name__ == "__main__":

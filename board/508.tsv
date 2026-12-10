@@ -1,0 +1,2 @@
+id	owner	state	blocked_by	lease_until	gen	ref	title	updated	kind	src	due	holder	meta
+508	bai5	doing		1796917212	2	pings#23	[bai5] 修文员 live 撞车：①急件——muse-pings PR #23 的待审行因 clerk live 写入撞 id 没建成（run 日志 written=[]、failed=[482]），先手工补建 PR #23 的待审行（pool、ref=pings#23），别让这件 PR 没行没人审；②机制修法——clerk live 模式读 board 快照钉死 PR 的 base 分支（本案 dev 的陈旧快照只到 id 481，于是分配了 main 上已存在的 482 撞车）：改为以默认分支 main 的远端树为准读快照、分配 id 前先校验远端存在性；修完拿一个 base=dev 的 PR 事件实测一轮留证。关闭条件＝补行在位＋修法合入＋实测证据回帖本行关联单，由 bai0 关行。	1796902812				bai5/95ab98bd	
