@@ -451,8 +451,9 @@ def duty_lines(rows, stamp_meta, now):
         head += "；没量顺延跳过：" + "、".join(
             f"{n}（{why}）" for n, why in d["skipped"])
     route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/一审/二审/"
-             "当事人）或没量，顺延副值日一、副值日二；仅 dev→main 发版、"
-             "超出三人裁决、白亲示指名才指 bai0。全部仓 PR 统一向 dev 合并，"
-             "dev→main 只由 bai0 或白指派发起（工具/spec 合 dev 后须等发版才生效，"
-             "自动更新读 origin/main）")
+             "当事人）或没量，顺延副值日一、副值日二。CR 直接丢活板池子不指人，"
+             "pool 两审、作者不自审、两审不同人；全部仓 PR 统一向 dev 合并，"
+             "dev→main 同样丢池子两审后合并，不用 bai0 审，游戏仓合完放行 bai0 "
+             "拉取并更新游戏空间（工具/spec 合 dev 后须等发版才生效，"
+             "自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
     return [head, route]
