@@ -1369,8 +1369,9 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                        and r["state"] == "doing"
                        and r.get("kind") not in ("review", "check")]
             has_ready = any(r["ref"] == parent_ref and r["state"] == "ready"
+                            and r.get("kind") not in ("review", "check")
                             for r in rows)
-            if parents and not has_ready and ml0.get("is_last") is not True:
+            if parents and not has_ready and ml0.get("is_last") is False:
                 # 多步父单：PR 合入只闭审查行，父行仍 doing 且无 ready
                 # 后继 -> 自动放后继行，后续步不靠人记得续做。
                 owner = parents[0]["owner"]
