@@ -195,8 +195,8 @@ class DutyTrioTest(unittest.TestCase):
         m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
         route = teamlib.duty_lines([], m, self.NOW)[1]
         for kw in ("默认指值日", "涉事", "副值日二", "丢活板池子不指人",
-                   "pool 两审", "作者不自审", "两审不同人",
-                   "dev→main 同样丢池子两审后合并", "不用 bai0 审",
+                   "一审制", "作者不自审", "一审通过由审查者合入",
+                   "dev→main 由用户或 bai0 触发", "bai0 直审", "不走池审",
                    "更新游戏空间", "统一向 dev", "origin/main"):
             self.assertIn(kw, route)
 
