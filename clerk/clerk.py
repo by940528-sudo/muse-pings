@@ -125,6 +125,50 @@ def has_command(body, name):
     return find_command(body, name) is not None
 
 
+# ---------- 跨仓引用误链 lint（用户 2026-12-10 指出 ops 单内裸 #N 误链） ----------
+# GitHub 裸 #N 只链本仓同号单：「muse-pings PR #21」写在 ops 单里会链到
+# ops 的 21 号；活板行不是 GitHub 单，「行 #492」同样误链。口径（BRIEF
+# 静态要点 8）：跨仓写 by940528-sudo/<仓>#N 或全 URL，板行写「板行 N」
+# 不带 #，同仓才裸 #N。本 lint 只产 needs-human 草稿提示，不拦不改原文。
+
+REPO_ALIASES = {
+    "muse-pings": "muse-pings", "pings": "muse-pings",
+    "muse-ops": "muse-ops", "ops": "muse-ops",
+    "trpg-muse": "TRPG-muse", "trpg": "TRPG-muse",
+    "muse-btc": "muse-btc", "btc": "muse-btc",
+}
+_CROSS_REF_RE = re.compile(
+    r"(?<![\w/-])(muse-pings|muse-ops|TRPG-muse|muse-btc|pings|ops|TRPG|btc)"
+    r"\b[^\n#]{0,12}?#(\d+)", re.I)
+_BOARD_ROW_RE = re.compile(r"(?:活板行|板行|行)\s*#(\d+)")
+_INLINE_CODE_RE = re.compile(r"(`+)[^`]*?\1")
+
+
+def cross_ref_lint(body, current_repo):
+    """扫描正文里的误链引用，返回提示字符串列表（去重、保序）。
+
+    仓名＋裸 #N 且目标仓不是本仓 -> 提示改 owner/repo#N；「行 #N」
+    -> 提示改「板行 N」。代码块/引用行不扫（clean_body），行内代码段
+    也不扫（作者引反例不误报，草稿引文进反引号防自触发）；已写
+    owner/repo#N 或 URL 的不命中（仓名前有 / 或 - 的被负向断言排除）。"""
+    text = _INLINE_CODE_RE.sub(" ", clean_body(body))
+    out = []
+    for m in _CROSS_REF_RE.finditer(text):
+        repo = REPO_ALIASES[m.group(1).lower()]
+        if repo == current_repo:
+            continue
+        tip = (f"「`{m.group(0).strip()}`」裸 # 号会误链到本仓同号单，"
+               f"请改 by940528-sudo/{repo}#{m.group(2)} 或全 URL")
+        if tip not in out:
+            out.append(tip)
+    for m in _BOARD_ROW_RE.finditer(text):
+        tip = (f"「`{m.group(0)}`」活板行不是 GitHub 单，裸 # 号会误链，"
+               f"请改「板行 {m.group(1)}」不带 #")
+        if tip not in out:
+            out.append(tip)
+    return out
+
+
 def parse_verdict(body):
     """`/verdict approve[@头sha7] ｜ 理由`（评审 P1-8：verdict 绑头）。
     返回 {"action", "sha", "reason"}；格式不对返回 None。"""
@@ -1135,7 +1179,7 @@ def plan_handoff(ev, rows, now):
              "writes": 1, "draft": draft}]
 
 
-def plan(ev, rows, now, seen, stamps=None):
+def _plan_inner(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
         return [noop(f"重复事件，已去重（key={ev['key']}）")]
@@ -1343,6 +1387,24 @@ def plan(ev, rows, now, seen, stamps=None):
                         "draft": board_view(ev["number"], projected, note, now)})
     if not actions:
         actions.append(noop(f"无匹配板行（ref={thread_ref(ev)}），无动作"))
+    return actions
+
+
+def plan(ev, rows, now, seen, stamps=None):
+    """plan 入口：内层规划 + 跨仓引用误链 lint（评论/PR 正文事件）。
+    lint 只追加 needs-human 草稿提示，不改变内层动作。"""
+    actions = _plan_inner(ev, rows, now, seen, stamps)
+    if ev.get("key") in seen:
+        return actions  # 去重命中不跑 lint，重放不反复产提醒草稿（P0-6）
+    if ev.get("type") in ("comment", "pr-opened"):
+        tips = cross_ref_lint(ev.get("body") or "", ev.get("repo") or "")
+        if tips:
+            actions.append({
+                "kind": "needs-human",
+                "text": "跨仓引用误链提示：" + "；".join(tips),
+                "writes": 0,
+                "draft": "引用格式提醒（裸 # 号只链本仓同号单）：\n"
+                         + "\n".join(f"- {t}" for t in tips)})
     return actions
 
 

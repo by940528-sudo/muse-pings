@@ -1062,5 +1062,57 @@ class ShadowModeTest(unittest.TestCase):
         self.assertIn("影子板首次播种", r.stdout)
 
 
+class CrossRefLintTest(unittest.TestCase):
+    """跨仓引用误链 lint：裸 #N 只链本仓，仓名+裸号/行 #N 须提示。"""
+
+    def test_pings_ref_in_ops(self):
+        tips = clerk_mod.cross_ref_lint("pings 件双审已齐（muse-pings PR #21）",
+                                        "muse-ops")
+        self.assertEqual(len(tips), 1)
+        self.assertIn("by940528-sudo/muse-pings#21", tips[0])
+
+    def test_trpg_ref_in_ops(self):
+        tips = clerk_mod.cross_ref_lint("TRPG #295 双审在审", "muse-ops")
+        self.assertEqual(len(tips), 1)
+        self.assertIn("by940528-sudo/TRPG-muse#295", tips[0])
+
+    def test_board_row_ref(self):
+        tips = clerk_mod.cross_ref_lint("活板行 #492 已读回", "muse-ops")
+        self.assertEqual(len(tips), 1)
+        self.assertIn("板行 492", tips[0])
+
+    def test_correct_forms_pass(self):
+        body = ("by940528-sudo/muse-pings#21 与板行 492 已读回，"
+                "本仓单 #52 照常裸写；链接 https://github.com/"
+                "by940528-sudo/TRPG-muse/pull/295")
+        self.assertEqual(clerk_mod.cross_ref_lint(body, "muse-ops"), [])
+        # 同仓仓名+裸号不误链
+        self.assertEqual(
+            clerk_mod.cross_ref_lint("muse-pings PR #21", "muse-pings"), [])
+
+    def test_seen_hit_skips_lint(self):
+        # seen 命中（重复事件）只回 noop，不追加 needs-human 提醒
+        ev = {"key": "k1", "type": "comment", "repo": "muse-ops",
+              "number": 52, "body": "见 muse-pings PR #21 与行 #492"}
+        actions = clerk_mod.plan(ev, [], NOW_I, {"k1"})
+        self.assertEqual([a["kind"] for a in actions], ["noop"])
+        # 未去重时同一事件仍出提醒（对照）
+        actions = clerk_mod.plan(ev, [], NOW_I, set())
+        self.assertIn("needs-human", [a["kind"] for a in actions])
+
+    def test_inline_code_and_draft_do_not_self_trigger(self):
+        # 行内代码引反例不误报
+        self.assertEqual(clerk_mod.cross_ref_lint(
+            "反例写法 `muse-pings PR #21`、`行 #492` 不要这样写",
+            "muse-ops"), [])
+        # 提醒草稿全文贴回评论不再命中自己
+        tips = clerk_mod.cross_ref_lint(
+            "见 muse-pings PR #21 与行 #492", "muse-ops")
+        self.assertEqual(len(tips), 2)
+        draft = ("引用格式提醒（裸 # 号只链本仓同号单）：\n"
+                 + "\n".join(f"- {t}" for t in tips))
+        self.assertEqual(clerk_mod.cross_ref_lint(draft, "muse-ops"), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
