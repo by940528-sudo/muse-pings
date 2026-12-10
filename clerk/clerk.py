@@ -5,9 +5,10 @@
 板视图自动首行。第 2 步（请求与审查链）：PR 开出／更新 -> 待审行（读机读行，
 缺机读行则评论一次＋建「补机读行」行）；评论 /verdict -> 一审通过建二审行、
 打回行回作者、终审通过合入行给审查者；评论 /ask -> 建行并回确认评论。
-第 3 步（老化与告警）首件：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
-到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描（老化翻转、
-静默检出、团队状态单）与 /handoff 随后。
+第 3 步（老化与告警）：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
+到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描已启用老化：
+/ask 到期默认生效翻转；等待对象已 done 时回读 /blocked 评论取到期动作。
+静默检出、团队状态单与 /handoff 随后。
 事件与动作分离；事件源与动作分离。
 
 干跑是硬约束（收敛稿 §4，v2 §3.3）：本版只有干跑模式，--live 会被拒绝；
@@ -369,7 +370,11 @@ def normalize_event(payload, event_name):
                 "thread_body": issue.get("body") or "",
                 "key": f"comment-{comment.get('id')}"}
     if event_name == "schedule":
-        return {"type": "schedule", "repo": repo, "number": None, "key": "schedule"}
+        comments = [{"number": c.get("number"), "is_pr": bool(c.get("is_pr")),
+                     "body": c.get("body") or "", "author": c.get("author") or "?"}
+                    for c in payload.get("comments") or []]
+        return {"type": "schedule", "repo": repo, "number": None,
+                "key": "schedule", "comments": comments}
     return None
 
 
@@ -513,6 +518,111 @@ def plan_blocked(ev, rows, now):
              "writes": 1, "draft": draft}]
 
 
+# ---------- 第 3 步：定时扫描（老化／静默检出／团队状态单） ----------
+
+ASK_ROW_RE = re.compile(r"^\[问\]\s*(.+?)\s*｜\s*默认：(.+?)\s*｜\s*期限：\S+（至 (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) JST）")
+
+
+def _epoch(s):
+    try:
+        return int(s or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def parse_ask_row(row):
+    """板上 [问] 行标题 -> {request, default, deadline(epoch)}；非 /ask 行或已翻转返回 None。"""
+    m = ASK_ROW_RE.match(row["title"] or "")
+    if not m:
+        return None
+    try:
+        dl = int(datetime.strptime(m.group(3), "%Y-%m-%d %H:%M")
+                 .replace(tzinfo=JST).timestamp())
+    except ValueError:
+        return None
+    return {"request": m.group(1), "default": m.group(2), "deadline": dl}
+
+
+def ref_number(ref):
+    """行 ref -> (is_pr, number)；解析不出返回 None。"""
+    m = re.search(r"(issue|pr)-(\d+)$", ref or "")
+    if not m:
+        return None
+    return (m.group(1) == "pr", int(m.group(2)))
+
+
+def find_blocked_action(comments, row, obj):
+    """回读扫描载荷里本线程最近一条 /blocked 评论，取该对象的到期动作（bai2 接受口径：
+    到期动作不另存列，老化时回读评论）。找不到返回 None。"""
+    rn = ref_number(row["ref"])
+    if rn is None:
+        return None
+    found = None
+    for c in comments or []:
+        if c.get("number") != rn[1] or bool(c.get("is_pr")) != rn[0]:
+            continue
+        b = parse_blocked(c.get("body") or "")
+        if b and b["object"] == obj and b["action"]:
+            found = b["action"]
+    return found
+
+
+def plan_aging(rows, now, comments):
+    """老化（收敛稿 §5 第 3 步）：/ask 到期默认生效翻转；/blocked 等待对象已 done
+    则回读 /blocked 评论取到期动作，提醒行主执行（等待的出口）。"""
+    actions = []
+    by_id = {r["id"]: r for r in rows}
+    for r in sorted(rows, key=lambda r: r["id"]):
+        if r["state"] == "done":
+            continue
+        a = parse_ask_row(r)
+        if a is not None:
+            if "默认已生效" in r["title"]:
+                continue
+            if now >= a["deadline"]:
+                veto_until = a["deadline"] + 24 * 3600
+                draft = (f"@{r['owner']} 行 #{r['id']} 的请求已到期未复，默认生效：{a['default']}"
+                         f"（原期限至 {jst(a['deadline'])}；main 24 小时否决窗至 {jst(veto_until)}）。")
+                actions.append({
+                    "kind": "ask-defaulted",
+                    "text": (f"行 #{r['id']} /ask 到期翻转：默认「{a['default']}」生效"
+                             f"（owner={r['owner']}，期限 {jst(a['deadline'])} 已过，"
+                             f"main 否决窗至 {jst(veto_until)}）"),
+                    "writes": 1, "draft": draft})
+            continue
+        for obj in r["blocked_by"]:
+            if not re.fullmatch(r"#?\d+", obj):
+                continue  # 对象是成员代号：其「到期」不可机械判定，跳过
+            target = by_id.get(int(obj.lstrip("#")))
+            if target is None or target["state"] != "done":
+                continue
+            action_txt = find_blocked_action(comments, r, obj)
+            if action_txt:
+                draft = (f"@{r['owner']} 行 #{r['id']} 等待的 {obj} 已 done，"
+                         f"到期动作（回读 /blocked 评论）：{action_txt}")
+                actions.append({
+                    "kind": "blocked-due",
+                    "text": (f"行 #{r['id']} 等待到期：{obj} 已 done，"
+                             f"到期动作：{action_txt}（owner={r['owner']}）"),
+                    "writes": 1, "draft": draft})
+            else:
+                actions.append({
+                    "kind": "needs-human",
+                    "text": (f"行 #{r['id']} 等待的 {obj} 已 done，但扫描载荷无本线程 "
+                             f"/blocked 评论，到期动作回读不到，请人工核"),
+                    "writes": 0, "draft": None})
+    return actions
+
+
+def plan_scan(ev, rows, now, stamps):
+    """定时扫描（每 30 分钟）：老化 -> 静默检出 -> 团队状态单。"""
+    actions = []
+    actions += plan_aging(rows, now, ev.get("comments") or [])
+    if not actions:
+        actions.append(noop("定时扫描：无到期项（/ask 均未到期、等待对象未 done）"))
+    return actions
+
+
 def plan(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
@@ -521,7 +631,7 @@ def plan(ev, rows, now, seen, stamps=None):
     t = ev["type"]
 
     if t == "schedule":
-        return [noop("定时扫描 v0 未启用（属第 3 步），本次无动作")]
+        return plan_scan(ev, rows, now, stamps)
 
     if t == "comment":
         if VERDICT_RE.search(ev["body"]):
