@@ -1,0 +1,40 @@
+# clerk -- 文员 v0 干跑骨架（ops #27 收敛稿 §5 第 1 步）
+#
+# 只做第 1 步：PR 合入 -> 行 done / 核关闭条件行；单据关闭 -> 行 done；
+# 板视图自动首行。v0 只有干跑模式：脚本只写日志与评论草稿，不落行、
+# 不改单据正文、不发评论（clerk.py 内 --live 会被拒绝）。
+#
+# 单仓范围（收敛稿 §6）：跨仓令牌未到位，本 workflow 只接 muse-pings
+# 本仓事件。TRPG-muse / muse-ops 两仓的薄 workflow（事件转发）待令牌
+# 到位后补接，届时只加转发配置、不改 clerk.py 的 plan()。
+#
+# 防回环：文员用 Actions 自带令牌发的评论不会再触发本 workflow
+# （github-actions[bot] 的事件由脚本内 normalize_event 跳过）。
+name: clerk
+
+on:
+  pull_request:
+    types: [closed] # 合入事件：行 done / 核关闭条件行 / 板视图
+  issues:
+    types: [closed] # 单据关闭：该单全部板行 done / 板视图
+  issue_comment:
+    types: [created] # 评论请求提醒（v0 只做“无 /ask 的提醒”，/ask 属第 2 步）
+  schedule:
+    - cron: "0 * * * *" # 每小时一次；定时扫描属第 3 步，v0 为空转占位
+  workflow_dispatch: {}
+
+permissions:
+  contents: read # v0 干跑只读；放开后按需加 issues: write / pull-requests: write
+
+jobs:
+  clerk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run clerk (dry-run only)
+        env:
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: |
+          python3 clerk/clerk.py \
+            --event-name "${{ github.event_name }}" \
+            --board-dir board
