@@ -153,15 +153,31 @@ def read_state():
             shas[path] = parts[2]
             paths.append(path)
     rows, stamps, stamp_meta = [], {}, {}
+    # 读路（评审第四节便宜事 1）：fetch 后 reset --hard 到 origin/main，
+    # 直接读盘——旧路 per-file `git show` 在本机实测约 44ms/文件、340 个
+    # 板+戳文件约 15 秒/次，是写板慢的主导项（2026-12-10 实测，见
+    # ops #27 批次 4 帖）。reset 失败才回退 git show。
+    disk_ok = git("reset", "--hard", "-q", "origin/main",
+                  check=False).returncode == 0
+
+    def _read(path):
+        if disk_ok:
+            try:
+                with open(os.path.join(CLONE, path), encoding="utf-8") as f:
+                    return f.read()
+            except OSError:
+                pass
+        return git("show", f"origin/main:{path}", check=False).stdout
+
     for path in paths:
         if path.startswith("board/") and path.endswith(".tsv"):
-            text = git("show", f"origin/main:{path}", check=False).stdout
+            text = _read(path)
             got, bad = teamlib.parse_board_checked(text)
             rows.extend(got)
             if bad:
                 LAST_BAD_FILES.append(path)  # 坏文件跳过并记录，不炸全板（评审 §3-1）
         elif path.startswith("stamps/") and path.endswith(".txt"):
-            text = git("show", f"origin/main:{path}", check=False).stdout
+            text = _read(path)
             ts, meta = parse_stamp(text)
             if ts:
                 who = path[len("stamps/"):-len(".txt")]
@@ -169,8 +185,8 @@ def read_state():
                 stamp_meta[who] = meta
     rows.sort(key=lambda r: r["id"])
     log_rest(f"read_state files={len(paths)} fetch={int((_t1 - _t0) * 1000)}ms "
-             f"tree={int((_t2 - _t1) * 1000)}ms show={int((time.time() - _t2) * 1000)}ms "
-             f"bad={len(LAST_BAD_FILES)}")
+             f"tree={int((_t2 - _t1) * 1000)}ms read={int((time.time() - _t2) * 1000)}ms "
+             f"mode={'disk' if disk_ok else 'show'} bad={len(LAST_BAD_FILES)}")
     return rows, stamps, shas, stamp_meta
 
 
@@ -261,6 +277,19 @@ def commit(fn, message, retries=5):
         for row, expect in writes:
             ok, status, detail = api_cas_write(
                 row_path(row["id"]), dump_row(row), message, expect)
+            if not ok and expect is None and status in (422, 409):
+                # 新建行号被并发 add 抢先（评审第四节便宜事 3）：只把该行
+                # id 改为当前最大值+1 重试创建，不整笔重读全表——抢号是
+                # add 最高频的冲突形态，整笔重读要再付一遍读路成本。
+                for _bump in range(5):
+                    row["id"] = max((r["id"] for r in rows),
+                                    default=row["id"]) + 1
+                    ok, status, detail = api_cas_write(
+                        row_path(row["id"]), dump_row(row), message, None)
+                    if ok:
+                        print(f"note: 新行号冲突，已改用 #{row['id']} "
+                              f"重试创建成功（未整笔重读）", file=sys.stderr)
+                        break
             if not ok:
                 conflict = (row["id"], status, detail)
                 break
@@ -806,10 +835,10 @@ def cmd_add(me, owner, title, ref, blocked_by):
                "title": teamlib.clean_field(title), "updated": t,
                "kind": "", "src": "", "due": 0, "holder": "", "meta": ""}
         rows.append(row)
-        return [(row, None)], (nid, near)
+        return [(row, None)], (row, near)
 
-    (nid, near), _, _ = commit(fn, f"team add by {me}")
-    print(f"added #{nid} owner={owner} title={title}")
+    (row, near), _, _ = commit(fn, f"team add by {me}")
+    print(f"added #{row['id']} owner={owner} title={title}")
     for d in near:
         print(f"notice: open row #{d} shares ref+owner with the new row "
               f"(possible duplicate; close one if it is)")
