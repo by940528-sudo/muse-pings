@@ -17,9 +17,20 @@
 任何路径都不写 board 行文件、不改单据正文、不发评论。只输出带 [clerk]
 前缀的日志与评论草稿。
 - 幂等：去重键 = ref + 事件类型（评论事件另加评论 id）。去重记录只读，
-  干跑不写（见 --dedup-file）；同一运行内重复事件直接跳过。
-- 熔断：每小时计划写入上限 MAX_WRITES_PER_HOUR（v0 试行值 20），超了只
+  干跑不写（见 --dedup-file）；plan 只查 seen 不记 seen——记录在写成功
+  后才落（外部评审 P0-6）；live 幂等另靠板上判据（新行 src=来源评论
+  id，已存在不重建，见 iolive.py）。
+- 熔断：每小时写入上限 MAX_WRITES_PER_HOUR（v0 试行值 20）按
+  「最近 60 分钟 [clerk] 提交已写数＋本轮计划」合计（emit 的
+  recent_writes 参数；iolive.count_recent_clerk_commits），超了只
   记日志并丢弃超额部分。
+- 事件源（外部评审 P0-1）：真实载荷没有 comments/issue_bodies 字段；
+  --source gh 时由 ghsource.GhSource 只读 API 补齐（近 N 小时评论、
+  单据正文、PR 当前头），输出与夹具同形，plan 不感知来源。
+- 身份与授权（外部评审 P0-3/P0-5）：成员身份只来自机读行「执行人」
+  与评论署名 [代号]，GitHub 登录名（全队同一账号）不当身份；取不到
+  落 main/pool 并标「身份缺失」，emit/iolive 写入边界再校验 owner。
+  评论命令入口先验 author_association 或登录名白名单。
 - 只做机械事：关闭条件是否为“机械”，只认单据正文里的一行声明
   （`关闭条件：机械` 或 `auto-close: yes`）；没声明的一律走人工核查。
   团队合入 dev 而非默认分支，GitHub 原生 Closes 关键字不生效，故 Closes
@@ -110,7 +121,9 @@ def parse_machine_line(body):
         m = rx.search(first)
         out[k] = m.group(1) if m else None
     # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。
-    out["valid"] = bool(out["reviewer"]) and out["reviewer"] != out["author"]
+    out["valid"] = (bool(out["reviewer"])
+                   and out["reviewer"] in teamlib.VALID_OWNERS
+                   and out["reviewer"] != out["author"])
     return out
 
 
@@ -244,25 +257,35 @@ class CrossRepoSource:
 
 
 def normalize_event(payload, event_name):
-    """GitHub webhook 载荷 -> 归一化事件 dict；不处理则返回 None。"""
+    """GitHub webhook 载荷 -> 归一化事件 dict；不处理则返回 None。
+
+    身份口径（外部评审 P0-3）：ev["author"] 只是 GitHub 登录名（全队同一
+    账号 by940528-sudo），永远不当成员代号用；成员身份只走机读行
+    「执行人」与评论署名 [代号]（ev["signer"]）。评论事件另带
+    author_association（GitHub 原生字段）供入口授权校验。
+    schedule 的 comments 由 GhSource 填（真实 API 数据，与夹具同形）；
+    手写夹具里的 comments/issue_bodies 仅为回放兼容，真实载荷没有
+    这两个字段，缺失时 plan 走「读不到」分支（--source gh 时由
+    GhSource 补齐）。"""
     repo = (payload.get("repository") or {}).get("name", "muse-pings")
     if event_name == "pull_request":
         pr = payload.get("pull_request") or {}
+        base = {"repo": repo, "number": pr.get("number"),
+                "author": (pr.get("user") or {}).get("login", "?"),
+                "author_login": (pr.get("user") or {}).get("login", "?"),
+                "body": pr.get("body") or "",
+                "head": ((pr.get("head") or {}).get("sha") or ""),
+                "base_ref": ((pr.get("base") or {}).get("ref") or "")}
         if payload.get("action") == "closed" and pr.get("merged"):
-            return {"type": "pr-merged", "repo": repo, "number": pr.get("number"),
-                    "author": (pr.get("user") or {}).get("login", "?"),
-                    "body": pr.get("body") or "",
+            return {**base, "type": "pr-merged",
                     "issue_bodies": payload.get("issue_bodies") or {},
                     "key": f"pr-{pr.get('number')}:merged"}
         if payload.get("action") == "closed":
-            return {"type": "pr-closed", "repo": repo, "number": pr.get("number"),
-                    "author": (pr.get("user") or {}).get("login", "?"),
-                    "body": pr.get("body") or "",
+            return {**base, "type": "pr-closed",
                     "key": f"pr-{pr.get('number')}:closed-unmerged"}
         if payload.get("action") in ("opened", "synchronize", "reopened", "edited"):
-            return {"type": "pr-opened", "repo": repo, "number": pr.get("number"),
-                    "author": (pr.get("user") or {}).get("login", "?"),
-                    "body": pr.get("body") or "", "title": pr.get("title") or "",
+            return {**base, "type": "pr-opened", "title": pr.get("title") or "",
+                    "action": payload.get("action"),
                     "key": f"pr-{pr.get('number')}:{payload.get('action')}"}
         return None
     if event_name == "issues":
@@ -281,18 +304,39 @@ def normalize_event(payload, event_name):
         if author == "github-actions[bot]" or body.startswith(PREFIX):
             return None  # 防回环：文员自己的评论不触发
         return {"type": "comment", "repo": repo, "number": issue.get("number"),
-                "comment_id": comment.get("id"), "author": author, "body": body,
+                "comment_id": comment.get("id"), "author": author,
+                "author_login": author,
+                "author_association": comment.get("author_association"),
+                "signer": parse_signer(body),
+                "body": body,
                 "created_at": comment.get("created_at") or "",
                 "is_pr": "pull_request" in issue,
                 "thread_body": issue.get("body") or "",
+                "pr_head": payload.get("pr_head") or "",
                 "key": f"comment-{comment.get('id')}"}
     if event_name == "schedule":
-        comments = [{"number": c.get("number"), "is_pr": bool(c.get("is_pr")),
-                     "body": c.get("body") or "", "author": c.get("author") or "?"}
+        comments = [{"number": c.get("number"), "is_pr": c.get("is_pr"),
+                     "body": c.get("body") or "", "author": c.get("author") or "?",
+                     "id": c.get("id"), "created_at": c.get("created_at") or "",
+                     "repo": c.get("repo")}
                     for c in payload.get("comments") or []]
         return {"type": "schedule", "repo": repo, "number": None,
                 "key": "schedule", "comments": comments}
     return None
+
+
+ALLOWED_ASSOC = ("OWNER", "MEMBER", "COLLABORATOR")
+
+
+def event_authorized(ev):
+    """入口授权（外部评审 P0-5）：评论命令先验作者与仓的关系。
+    author_association 在场时以它为准（OWNER/MEMBER/COLLABORATOR）；
+    缺失（旧夹具）时退回登录名白名单：仓主账号或成员代号登录。"""
+    assoc = ev.get("author_association")
+    if assoc:
+        return assoc in ALLOWED_ASSOC
+    login = ev.get("author_login") or ev.get("author") or ""
+    return login == teamlib.ACCOUNT_LOGIN or login in teamlib.MEMBERS
 
 
 # ---------- 动作规划（纯函数：事件 + 板行快照 -> 计划动作；不写任何东西） ----------
@@ -374,6 +418,8 @@ def plan_ask(ev, rows, now):
     n = ev["number"]
     if not a:
         return [noop("含 /ask 但格式无法解析（须为 `/ask @对象 所求一句`），不建行")]
+    if a["target"] not in teamlib.VALID_OWNERS:
+        return [noop(f"/ask 对象 {a['target']} 不在成员集合（bai1..bai6/main/pool），不建行")]
     ref = thread_ref(ev)
     dup = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
                 and r["owner"] == a["target"] and a["request"] in r["title"]), None)
@@ -384,12 +430,20 @@ def plan_ask(ev, rows, now):
     default_txt = a["default"] or "无"
     dur = fmt_duration(a["deadline_sec"])
     title = f"[问] {a['request']} ｜ 默认：{default_txt} ｜ 期限：{dur}（至 {jst(deadline)}）"
-    signer = parse_signer(ev["body"]) or ev["author"]
-    draft = (f"@{signer} 已建行 #{nid} 给 @{a['target']}：{a['request']}。\n"
+    signer = parse_signer(ev["body"])
+    addr = signer or "main"
+    miss = "" if signer else "（提问者身份缺失：评论未署名 [代号]，src 记来源评论 id）"
+    draft = (f"@{addr} 已建行 #{nid} 给 @{a['target']}：{a['request']}。{miss}\n"
              f"默认：{default_txt}；期限 {dur}（至 {jst(deadline)}，到期未复则默认生效，main 有 24 小时否决窗）。")
+    meta = {"default": a["default"]} if a["default"] else {}
+    if not signer:
+        meta["identity"] = "missing"
+    row = {"owner": a["target"], "state": "ready", "ref": ref, "title": title,
+           "kind": "ask", "src": signer or f"comment-{ev.get('comment_id')}",
+           "due": deadline, "meta": teamlib.fmt_meta(meta)}
     return [{"kind": "ask-row",
              "text": f"建行 #{nid} 给 {a['target']}：ref={ref}，标题「{title}」",
-             "writes": 1, "draft": draft}]
+             "writes": 1, "draft": draft, "row": row}]
 
 
 def plan_blocked(ev, rows, now):
@@ -404,7 +458,9 @@ def plan_blocked(ev, rows, now):
     n = ev["number"]
     if not b:
         return [noop("含 /blocked 但格式无法解析（须为 `/blocked 对象或单号 ｜ 到期动作`），不登记")]
-    signer = parse_signer(ev["body"]) or ev["author"]
+    signer = parse_signer(ev["body"])
+    if not signer:
+        return [noop(f"/blocked 未署名 [代号]，身份缺失，无法确定署名者的行，不登记（#{n}）")]
     if not b["action"]:
         draft = (f"@{signer} 登记合法等待请补到期动作：`/blocked {b['object']} ｜ 到期动作`，"
                  f"文员才能把等待记到行上（#{n}）。")
@@ -803,7 +859,11 @@ def plan_handoff(ev, rows, now):
     n = ev["number"]
     if not h:
         return [noop("含 /handoff 但格式无法解析（须为 `/handoff @对象 一句交接`），不交接")]
-    signer = parse_signer(ev["body"]) or ev["author"]
+    signer = parse_signer(ev["body"])
+    if not signer:
+        return [noop(f"/handoff 未署名 [代号]，身份缺失，无法确定署名者的行，不交接（#{n}）")]
+    if h["target"] not in teamlib.MEMBERS:
+        return [noop(f"/handoff 对象 {h['target']} 不在成员集合，不交接（#{n}）")]
     if not h["note"]:
         draft = (f"@{signer} 交接请补一句说明（断点／下一步）：`/handoff @{h['target']} 说明`，"
                  f"文员才能把行交出去（#{n}）。")
@@ -831,13 +891,22 @@ def plan(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
         return [noop(f"重复事件，已去重（key={ev['key']}）")]
-    seen.add(ev["key"])
+    # seen 只查不记：去重记录在写成功后才记（评审 P0-6），plan 是纯函数，
+    # 在这里 add 会把失败/未执行的事件也吞掉。记 seen 的责任在执行侧。
     t = ev["type"]
 
     if t == "schedule":
         return plan_scan(ev, rows, now, stamps)
 
     if t == "comment":
+        if (VERDICT_RE.search(ev["body"]) or ASK_CMD_RE.search(ev["body"])
+                or BLOCKED_CMD_RE.search(ev["body"])
+                or HANDOFF_CMD_RE.search(ev["body"])):
+            if not event_authorized(ev):
+                assoc = ev.get("author_association") or "未报"
+                login = ev.get("author_login") or ev.get("author") or "?"
+                return [noop(f"评论未通过授权校验（author_association={assoc}，"
+                             f"登录名 {login} 不在白名单），命令不执行（#{ev['number']}）")]
         if VERDICT_RE.search(ev["body"]):
             return plan_verdict(ev, rows, now, stamps)
         if BLOCKED_CMD_RE.search(ev["body"]):
@@ -881,7 +950,11 @@ def plan(ev, rows, now, seen, stamps=None):
                          f"请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：main`。")
                 return [{"kind": "fix-machine-line-row",
                          "text": f"建「补机读行」行给 {ml['author']}：ref={ref}，PR #{ev['number']} 缺机读行（{reason}）",
-                         "writes": 1, "draft": draft}]
+                         "writes": 1, "draft": draft,
+                         "row": {"owner": ml["author"], "state": "ready",
+                                 "ref": ref, "kind": "check",
+                                 "src": f"pr-{ev['number']}:machine-line",
+                                 "title": f"[补机读行] PR #{ev['number']}（{reason}）"}}]
             draft = (f"PR #{ev['number']} 正文首行缺有效的机读行（{reason}），文员无法建待审行，"
                      f"也无法确定执行人代号。\n请执行人按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：main`。")
             return [{"kind": "needs-human",
@@ -900,7 +973,15 @@ def plan(ev, rows, now, seen, stamps=None):
             title = (ev.get("title") or "").strip()
             actions.append({"kind": "review-row",
                             "text": f"建待审行给 {ml['reviewer']}：ref={ref}，PR #{ev['number']}「{title[:60]}」，代次 {ml['gen'] or '?'}，验收人 {ml['acceptor'] or '?'}",
-                            "writes": 1, "draft": None})
+                            "writes": 1, "draft": None,
+                            "row": {"owner": ml["reviewer"], "state": "ready",
+                                    "ref": ref, "kind": "review",
+                                    "src": f"pr-{ev['number']}",
+                                    "title": f"[审] PR #{ev['number']}「{title[:40]}」",
+                                    "gen": int(ml["gen"]) if (ml["gen"] or "").isdigit() else 1,
+                                    "meta": teamlib.fmt_meta(
+                                        {"chain": "1",
+                                         "head": (ev.get("head") or "")[:7]} if ev.get("head") else {"chain": "1"})}})
         return actions
 
     if t == "pr-closed":
@@ -910,11 +991,20 @@ def plan(ev, rows, now, seen, stamps=None):
         if not matched:
             return [noop(f"PR #{ev['number']} 未合入关闭，板上无未完行，无动作")]
         ids = "、".join(f"#{r['id']}" for r in matched)
+        owner, missing = teamlib.checked_owner(
+            parse_machine_line(ev["body"])["author"])
+        mark = "（身份缺失：PR 正文无机读行执行人，暂落 main）" if missing else ""
         return [{"kind": "check-closure-row",
-                 "text": (f"建「核 PR 未合入关闭去向」行给 {ev['author']}："
+                 "text": (f"建「核 PR 未合入关闭去向」行给 {owner}{mark}："
                           f"PR #{ev['number']} 未合入即关闭，其未完行 {ids} 不自动 done，"
                           f"请作者核去向（重开／改目标／关行）"),
-                 "writes": 1, "draft": None}]
+                 "writes": 1, "draft": None,
+                 "row": {"owner": owner, "state": "ready",
+                         "ref": thread_ref(ev), "kind": "check",
+                         "src": f"pr-{ev['number']}:closed",
+                         "title": f"[核] PR #{ev['number']} 未合入关闭去向（未完行 {ids}）",
+                         "meta": teamlib.fmt_meta(
+                             {"identity": "missing"} if missing else {})}}]
 
     # pr-merged / issue-closed：行 done +（合入时）核关闭条件行 + 板视图
     matched = [r for r in rows if r["ref"] == thread_ref(ev) and r["state"] != "done"]
@@ -934,10 +1024,22 @@ def plan(ev, rows, now, seen, stamps=None):
                                 "writes": 1, "draft": None})
                 note = f"PR #{ev['number']} 已合入，单已关（机械条件）"
             else:
-                acceptor = matched[0]["owner"] if matched else ev["author"]
+                if matched:
+                    acceptor, miss2 = matched[0]["owner"], False
+                else:
+                    acceptor, miss2 = teamlib.checked_owner(
+                        parse_machine_line(ev["body"])["author"])
+                mark2 = "（身份缺失，暂落 main）" if miss2 else ""
                 actions.append({"kind": "check-closure-row",
-                                "text": f"建「核关闭条件」行给 {acceptor}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件",
-                                "writes": 1, "draft": None})
+                                "text": f"建「核关闭条件」行给 {acceptor}{mark2}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件",
+                                "writes": 1, "draft": None,
+                                "row": {"owner": acceptor, "state": "ready",
+                                        "ref": teamlib.make_ref(ev["repo"], no),
+                                        "kind": "check",
+                                        "src": f"pr-{ev['number']}:merged",
+                                        "title": f"[核] #{no} 关闭条件核查（PR #{ev['number']} 合入）",
+                                        "meta": teamlib.fmt_meta(
+                                            {"identity": "missing"} if miss2 else {})}})
                 note = f"PR #{ev['number']} 已合入，待核关闭条件"
             actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
                             "writes": 1,
@@ -963,17 +1065,38 @@ def plan(ev, rows, now, seen, stamps=None):
 
 # ---------- 输出（干跑：只打日志 + 印评论草稿；实际写入永远是 0） ----------
 
-def emit(actions):
+def emit(actions, recent_writes=0):
+    """输出计划（干跑：只打日志+草稿）。recent_writes 为最近 60 分钟
+    [clerk] 提交已写数（iolive.count_recent_clerk_commits），熔断按
+    「已写＋本轮计划」合计不超 MAX_WRITES_PER_HOUR（评审 P0-6：旧版
+    只统计单次运行，Actions 每次新进程等于没有护栏）。
+    写入边界校验：带 row 载荷的动作 owner 不在成员集合 -> 当场拦下
+    转 needs-human（评审 P0-3），不许把登录名/外部名写成行 owner。"""
+    fixed = []
+    for a in actions:
+        row = a.get("row")
+        if row is not None and not teamlib.valid_owner(row.get("owner", "")):
+            fixed.append({
+                "kind": "needs-human", "writes": 0, "draft": None,
+                "text": (f"拒写：计划行 owner={row.get('owner')!r} 不在成员集合"
+                         f"（身份缺失），已拦下（原计划 [{a['kind']}] "
+                         f"{a['text'][:60]}）")})
+        else:
+            fixed.append(a)
+    actions = fixed
+    budget = max(0, MAX_WRITES_PER_HOUR - max(0, recent_writes))
     planned = sum(a["writes"] for a in actions)
     kept, dropped, used = [], 0, 0
     for a in actions:
-        if a["writes"] and used + a["writes"] > MAX_WRITES_PER_HOUR:
+        if a["writes"] and used + a["writes"] > budget:
             dropped += 1
             continue
         used += a["writes"]
         kept.append(a)
+    if recent_writes:
+        log(f"熔断预算：最近 60 分钟已写 {recent_writes} 项，本轮上限 {budget} 项")
     if dropped:
-        log(f"熔断：计划写入 {planned} 项超每小时上限 {MAX_WRITES_PER_HOUR}，丢弃 {dropped} 项")
+        log(f"熔断：计划写入 {planned} 项超上限 {budget}（含最近 60 分钟已写 {recent_writes} 项），丢弃 {dropped} 项")
     for a in kept:
         log(f"计划 [{a['kind']}] {a['text']}")
         if a["draft"]:
@@ -993,7 +1116,7 @@ def main(argv=None):
     ap.add_argument("--now", type=int, default=None, help="回放用冻结时刻（epoch 秒）")
     ap.add_argument("--dedup-file", default=None, help="去重记录（只读，干跑不写）")
     ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/；自动指派二审者用）")
-    ap.add_argument("--source", default="local", choices=["local", "cross-repo"])
+    ap.add_argument("--source", default="local", choices=["local", "gh", "cross-repo"])
     ap.add_argument("--dry-run", action="store_true", default=True)
     ap.add_argument("--live", action="store_true", help="v0 拒绝：干跑版无放开路径")
     args = ap.parse_args(argv)
@@ -1012,6 +1135,17 @@ def main(argv=None):
         return 2
     with open(path, encoding="utf-8") as f:
         payload = json.load(f)
+    if args.source == "gh":
+        import ghsource
+        repo_info = payload.get("repository") or {}
+        repo_full = (repo_info.get("full_name")
+                     or f"by940528-sudo/{repo_info.get('name', 'muse-pings')}")
+        gs = ghsource.GhSource()
+        if args.event_name == "schedule":
+            payload = gs.build_schedule_payload(
+                repo_full, args.now if args.now is not None else int(time.time()))
+        else:
+            payload = gs.enrich_payload(payload, args.event_name, repo_full)
     ev = normalize_event(payload, args.event_name)
     if ev is None:
         log(f"事件无需处理（{args.event_name}，action={payload.get('action')}）")
@@ -1031,6 +1165,7 @@ def main(argv=None):
         log(f"戳已载入 {len(stamps)} 人（{stamps_dir}）")
     log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行")
     emit(plan(ev, rows, now, seen, stamps))
+    seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
     return 0
 
 
