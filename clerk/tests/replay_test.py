@@ -530,7 +530,7 @@ class ReplayTest(unittest.TestCase):
         # bai4 无行 -> 均跳过；单人静默无 L2
         r = self._scan("stamps-l1", "board-l1")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("L1 静默检出：bai2 戳龄 200 分钟（>T1=45 分钟）", r.stdout)
+        self.assertIn("L1 静默检出：bai2 戳龄 200 分钟（>T1=1 小时）", r.stdout)
         self.assertNotIn("L1 静默检出：bai3", r.stdout)
         self.assertNotIn("L1 静默检出：bai4", r.stdout)
         self.assertNotIn("L2 ", r.stdout)
@@ -737,10 +737,10 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("建「核关闭条件」行给 bai4", r.stdout)
 
     def test_s_silence_t1_threshold(self):
-        # P1-1：戳龄 100 分钟（>T1=45 且 <S=165）即判静默——旧 S 口径不会触发
+        # P1-1：戳龄 100 分钟（>T1=60 且 <S=165）即判静默——旧 S 口径不会触发
         r = self._scan("stamps-l5", "board-l5")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("L1 静默检出：bai2 戳龄 100 分钟（>T1=45 分钟）", r.stdout)
+        self.assertIn("L1 静默检出：bai2 戳龄 100 分钟（>T1=1 小时）", r.stdout)
 
 
 

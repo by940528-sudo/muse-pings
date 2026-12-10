@@ -8,9 +8,11 @@
       used_pct: <0-100 的整数 或 unknown>     （本周词元已用百分比）
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
       reset_at: <YYYY-MM-DD HH:MM JST 或 unknown>（本周用量重置时刻）
-    三行永不省略：used_pct／reset_at 取自本机用量采集器最新一条
-    （~/workspace/usage-tracker/usage.jsonl，TEAM_USAGE_FILE 可覆盖；
-    该条 ts 距今 ≤10 分钟才用），quota_rem 写戳时经 transport 实时查
+    三行永不省略：used_pct／reset_at 只直读系统接口
+    /opt/hatch/bin/subscription-status status（每台 Muse 机器统一二进制，
+    新人没装采集器也能取数；白 2026-12-10 16:44 亲示不用退读文件、
+    那是在藏 bug——直读失败写 unknown 暴露问题，不回退 usage.jsonl），
+    quota_rem 写戳时经 transport 实时查
     GitHub /rate_limit 的 core.remaining。任一源取不到新鲜值就写
     unknown——绝不沿用上一戳的数字（旧逻辑曾把 82% 冻结 80 多分钟，
     2026-12-10 用户亲示升级修复）。--used-pct / --quota-rem /
@@ -68,20 +70,17 @@ import teamlib
 
 REPO = "by940528-sudo/muse-pings"
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
-T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 45 分钟
+T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 小时
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
 TEAM_VER = "v11"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
 
-# 戳三数的机械取数源（v9）：本机用量采集器（collect.sh 每 5 分钟追加
-# 一条 {ts, pct, reset, ...}）与 GitHub /rate_limit。路径可用环境变量
-# TEAM_USAGE_FILE 覆盖（各成员机采集器落点不同／测试用）。
-USAGE_FILE = os.environ.get(
-    "TEAM_USAGE_FILE",
-    os.path.expanduser("~/workspace/usage-tracker/usage.jsonl"))
-USAGE_FRESH_SEC = 600  # 采集器最新一条 ts 距今 ≤10 分钟才算新鲜
+# 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
+# /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
+# quota_rem 查 GitHub /rate_limit。直读失败写 unknown，不回退读文件。
+SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 
 
 def now():
@@ -322,26 +321,48 @@ def commit(fn, message, retries=5):
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 
-def usage_file_report(t, path=None):
-    """读本机用量采集器最新一条 → (used_pct, reset_at) 字符串对；
-    文件缺失／解析失败／字段非法／最新条 ts 距今 >10 分钟 → (None, None)。
-    采集器每条形如 {"ts": epoch, "pct": 91, "reset": epoch, ...}。"""
-    path = path or USAGE_FILE
+def parse_subscription_status(text, t):
+    """解析 subscription-status status 输出 → (used_pct, reset_at)；
+    解析口径照原 collect.sh：只认带 JST 后缀的重置写法，标签对不上
+    宁可失败（返回 (None, None)）不写错时区的数据。"""
+    m_pct = re.search(r"Usage: (\d+)%", text or "")
+    m_reset = re.search(
+        r"resets ([A-Z][a-z]{2} \d+ at \d+:\d+ [AP]M) JST", text or "")
+    if not m_pct or not m_reset:
+        return None, None
+    pct = int(m_pct.group(1))
+    if not (0 <= pct <= 100):
+        return None, None
+    raw = m_reset.group(1).replace(" at ", " ")
+    year = time.gmtime(t + 9 * 3600).tm_year
     try:
-        last = None
-        with open(path) as f:
-            for line in f:
-                if line.strip():
-                    last = line
-        rec = json.loads(last)
-        ts, pct, reset = int(rec["ts"]), int(rec["pct"]), int(rec["reset"])
+        st = time.strptime(f"{year} {raw}", "%Y %b %d %I:%M %p")
+        epoch = calendar.timegm(st) - 9 * 3600
+        if epoch < t - 86400:  # 跨年边界：顺延一年（collect.sh 同口径）
+            st = time.strptime(f"{year + 1} {raw}", "%Y %b %d %I:%M %p")
+            epoch = calendar.timegm(st) - 9 * 3600
     except Exception:
         return None, None
-    if abs(t - ts) > USAGE_FRESH_SEC or not (0 <= pct <= 100):
-        return None, None
     reset_at = time.strftime("%Y-%m-%d %H:%M",
-                             time.gmtime(reset + 9 * 3600)) + " JST"
+                             time.gmtime(epoch + 9 * 3600)) + " JST"
     return str(pct), reset_at
+
+
+def subscription_status_report(t):
+    """直读系统接口取 used_pct／reset_at（带超时）；二进制缺失／
+    超时／非零退出／解析失败 → (None, None)，写戳记 unknown 暴露问题，
+    不回退读 usage.jsonl（白 2026-12-10 16:44 亲示）。"""
+    try:
+        r = subprocess.run(
+            [SUBSCRIPTION_STATUS_BIN, "status"],
+            capture_output=True, text=True, timeout=10,
+            env={**os.environ, "JARVIS_USER_TIMEZONE": "Asia/Tokyo",
+                 "TZ": "Asia/Tokyo"})
+        if r.returncode != 0:
+            return None, None
+        return parse_subscription_status(r.stdout, t)
+    except Exception:
+        return None, None
 
 
 def rate_limit_remaining():
@@ -356,16 +377,16 @@ def rate_limit_remaining():
     return None
 
 
-def fresh_stamp_report(t, usage_path=None):
+def fresh_stamp_report(t):
     """写戳专用的三数：只来自新鲜源，取不到写 unknown，绝不沿用旧戳。
-    used_pct／reset_at ← 采集器最新一条（≤10 分钟）；quota_rem ←
-    /rate_limit 实时查询。返回 (report, 来源说明)。"""
-    pct, reset_at = usage_file_report(t, usage_path)
+    used_pct／reset_at ← 只直读 subscription-status 接口；
+    quota_rem ← /rate_limit 实时查询。返回 (report, 来源说明)。"""
+    pct, reset_at = subscription_status_report(t)
     rem = rate_limit_remaining()
     report = {"used_pct": pct if pct is not None else "unknown",
               "quota_rem": rem if rem is not None else "unknown",
               "reset_at": reset_at if reset_at is not None else "unknown"}
-    src = (f"used_pct/reset_at={'采集器新鲜值' if pct is not None else '无新鲜值→unknown'}，"
+    src = (f"used_pct/reset_at={'subscription-status 直读' if pct is not None else '直读失败→unknown'}，"
            f"quota_rem={'rate_limit 实时' if rem is not None else '查询失败→unknown'}")
     return report, src
 
@@ -583,7 +604,7 @@ def claim_quota_gate(me, t):
     """池行认领的额度门（评审 §3-5；2026-12-10 起硬拦）：软档线 √t
     （用户 2026-12-10 13:47 裁定维持根号口径）。超线当场拒绝认领，
     拒绝信息带四数（本人 used、软线值、周期进度 t、重置时刻）；
-    unknown 沿用第 5 步中间路径（放行一次＋提示查采集器），不硬拦；
+    unknown 沿用第 5 步中间路径（放行一次＋提示查直读接口），不硬拦；
     软档内放行。点名行不经本门。无 --force 后门：停接新活由本门
     机械执行（用户 2026-12-10 15:56 亲示，#349 停接裁定撤销后实测）。
     返回 (verdict, message)：verdict ∈ {"block", "pass"}，block 时
@@ -593,8 +614,8 @@ def claim_quota_gate(me, t):
     if qn is None:
         return ("pass",
                 "额度门：unknown（本人戳无新鲜 used_pct/reset_at）——中间路径"
-                "放行一次；戳数字由 team next 写戳时自动取自采集器，"
-                "持续 unknown 先查本机用量采集器是否在跑")
+                "放行一次；戳数字由 team next 写戳时直读 subscription-status 接口，"
+                "持续 unknown 先查本机 subscription-status 接口")
     u, tt, limit, rem = qn
     if u > limit:
         return ("block",
@@ -609,7 +630,7 @@ def claim_quota_gate(me, t):
 def begin(me, write_stamp=False):
     """开场写本人存活戳（只写自己那一个文件，无条件覆盖安全）。
     戳含三行额度数（used_pct / quota_rem / reset_at），永不省略：写戳时
-    （next 路径）由 fresh_stamp_report 机械取数——采集器新鲜值＋
+    （next 路径）由 fresh_stamp_report 机械取数——接口直读值＋
     /rate_limit 实时查询，取不到写 unknown，绝不沿用上一戳（v9 修复：
     旧沿用逻辑曾把数字冻结 80 多分钟）。不写戳的命令只在内存里沿用
     上一戳的值供额度门判读，不落盘。
@@ -902,7 +923,7 @@ def cmd_next(me):
         _zone = "软档内" if _u <= _lim else "已超软档：停接池行新活（在办／点名／已接审查照常）"
         print(f"  额度四数：u={_u:.2f} t={_tt:.2f} √t={_lim:.2f} quota_rem={_rem}（{_zone}）")
     else:
-        print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本取自采集器，持续 unknown 先查采集器；连续 90 分钟仍 unknown 应停接新活）")
+        print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本直读 subscription-status 接口，持续 unknown 先查接口；连续 2 小时（2×T1）仍 unknown 应停接新活）")
     prev_epoch = BEGIN_INFO.get("prev_epoch")
     if prev_epoch:
         old_rows = board_at(prev_epoch)

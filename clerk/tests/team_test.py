@@ -85,8 +85,8 @@ class QuotaGateTest(unittest.TestCase):
         self.assertEqual(verdict, "pass")
         self.assertIn("额度门：unknown", gate)
         self.assertIn("放行一次", gate)
-        # 合并对齐（#11 戳取数）：unknown 提醒改为查采集器，不再要求自报补报
-        self.assertIn("采集器", gate)
+        # unknown 提醒改为查直读接口，不再要求自报补报
+        self.assertIn("subscription-status", gate)
 
     def test_gate_within_line_passes(self):
         team.BEGIN_INFO["report"] = dict(self.UNDER)
@@ -226,47 +226,25 @@ class WritePathTest(unittest.TestCase):
 
 
 class StampFreshnessTest(unittest.TestCase):
-    """v9 戳三数机械取数：数字只来自新鲜源或 unknown，绝不沿用旧戳。"""
+    """戳三数机械取数：used_pct/reset_at 只直读 subscription-status
+    接口，失败写 unknown 暴露问题，不回退读 usage.jsonl（白
+    2026-12-10 16:44 亲示）；数字绝不沿用旧戳。"""
 
-    T = 1796883600  # 任意当下时刻（与采集器条目 ts 对齐用）
+    T = 1796883600  # 任意当下时刻
 
-    def _usage_file(self, tmp, lines):
-        p = os.path.join(tmp, "usage.jsonl")
-        with open(p, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
-        return p
-
-    def test_fresh_usage_file_values_used(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            p = self._usage_file(tmp, [
-                '{"ts": %d, "pct": 50, "reset": 1797159960}' % (self.T - 3600),
-                '{"ts": %d, "pct": 91, "reset": 1797159960}' % (self.T - 120),
-            ])
-            pct, reset_at = team.usage_file_report(self.T, p)
-        self.assertEqual(pct, "91")
-        self.assertEqual(reset_at, "2026-12-13 20:06 JST")
-
-    def test_stale_usage_file_unknown(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            p = self._usage_file(tmp, [
-                '{"ts": %d, "pct": 82, "reset": 1797159960}' % (self.T - 601),
-            ])
-            pct, reset_at = team.usage_file_report(self.T, p)
+    def test_parse_subscription_status_jst_only(self):
+        text = ("The user does not have a subscription.\n"
+                "Usage: 40% of free weekly limit.\n"
+                "Weekly limit resets Dec 14 at 8:44 PM JST\n"
+                "Additional tokens: 0% used (1B tokens left)\n")
+        pct, reset_at = team.parse_subscription_status(text, self.T)
+        self.assertEqual(pct, "40")
+        self.assertEqual(reset_at, "2026-12-14 20:44 JST")
+        # 非 JST 后缀宁可失败（原 collect.sh 口径）
+        pct, _ = team.parse_subscription_status(
+            text.replace("JST", "UTC"), self.T)
         self.assertIsNone(pct)
-        self.assertIsNone(reset_at)
-
-    def test_missing_usage_file_unknown(self):
-        pct, reset_at = team.usage_file_report(self.T, "/nonexistent/usage.jsonl")
-        self.assertIsNone(pct)
-        self.assertIsNone(reset_at)
-
-    def test_broken_usage_file_unknown(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            p = self._usage_file(tmp, ["not json"])
-            pct, _ = team.usage_file_report(self.T, p)
+        pct, _ = team.parse_subscription_status("garbage", self.T)
         self.assertIsNone(pct)
 
     def test_rate_limit_success_and_failure(self):
@@ -285,32 +263,37 @@ class StampFreshnessTest(unittest.TestCase):
         finally:
             team.transport.call_root = orig
 
-    def test_fresh_stamp_report_all_sources(self):
-        import tempfile
-        orig = team.transport.call_root
+    def test_fresh_stamp_report_direct_read(self):
+        orig_direct = team.subscription_status_report
+        orig_call = team.transport.call_root
         try:
+            team.subscription_status_report = lambda t: (
+                "40", "2026-12-14 20:44 JST")
             team.transport.call_root = lambda m, p: (
                 200, {"resources": {"core": {"remaining": 3700}}})
-            with tempfile.TemporaryDirectory() as tmp:
-                p = self._usage_file(tmp, [
-                    '{"ts": %d, "pct": 91, "reset": 1797159960}' % (self.T - 60),
-                ])
-                report, _src = team.fresh_stamp_report(self.T, p)
-            self.assertEqual(report, {"used_pct": "91", "quota_rem": "3700",
-                                      "reset_at": "2026-12-13 20:06 JST"})
+            report, src = team.fresh_stamp_report(self.T)
+            self.assertEqual(report, {"used_pct": "40", "quota_rem": "3700",
+                                      "reset_at": "2026-12-14 20:44 JST"})
+            self.assertIn("直读", src)
         finally:
-            team.transport.call_root = orig
+            team.subscription_status_report = orig_direct
+            team.transport.call_root = orig_call
 
-    def test_fresh_stamp_report_no_fresh_source_all_unknown(self):
-        orig = team.transport.call_root
+    def test_fresh_stamp_report_direct_failure_unknown_no_fallback(self):
+        orig_direct = team.subscription_status_report
+        orig_call = team.transport.call_root
         try:
+            team.subscription_status_report = lambda t: (None, None)
             team.transport.call_root = lambda m, p: (503, {})
-            report, _src = team.fresh_stamp_report(self.T, "/nonexistent/u.jsonl")
+            report, _src = team.fresh_stamp_report(self.T)
             self.assertEqual(report, {"used_pct": "unknown",
                                       "quota_rem": "unknown",
                                       "reset_at": "unknown"})
+            # 无文件回退入口
+            self.assertFalse(hasattr(team, "usage_file_report"))
         finally:
-            team.transport.call_root = orig
+            team.subscription_status_report = orig_direct
+            team.transport.call_root = orig_call
 
 
 class PoolSplitTest(unittest.TestCase):
