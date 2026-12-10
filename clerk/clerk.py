@@ -569,9 +569,27 @@ def find_blocked_action(comments, row, obj):
     return found
 
 
+def find_blocked_reminder(comments, row, obj):
+    """本线程是否已有文员发出的等待到期提醒（跨轮抑制判据）：提醒草稿由执行器
+    原样发为本线程评论，扫描载荷回读评论，含「行 #<id> 等待的 <obj> 已 done」
+    即判已提醒；回读不到返回 False。"""
+    rn = ref_number(row["ref"])
+    if rn is None:
+        return False
+    marker = f"行 #{row['id']} 等待的 {obj} 已 done"
+    for c in comments or []:
+        if c.get("number") != rn[1] or bool(c.get("is_pr")) != rn[0]:
+            continue
+        if marker in (c.get("body") or ""):
+            return True
+    return False
+
+
 def plan_aging(rows, now, comments):
     """老化（收敛稿 §5 第 3 步）：/ask 到期默认生效翻转；/blocked 等待对象已 done
-    则回读 /blocked 评论取到期动作，提醒行主执行（等待的出口）。"""
+    则回读 /blocked 评论取到期动作，提醒行主执行（等待的出口）。
+    跨轮抑制（bai1 一审打回修复）：本线程已有文员提醒评论则不再重复提醒；
+    提醒动作文本自带去重键（发提醒后同动作清 blocked_by 中该对象）。"""
     actions = []
     by_id = {r["id"]: r for r in rows}
     for r in sorted(rows, key=lambda r: r["id"]):
@@ -600,12 +618,20 @@ def plan_aging(rows, now, comments):
                 continue
             action_txt = find_blocked_action(comments, r, obj)
             if action_txt:
+                if find_blocked_reminder(comments, r, obj):
+                    actions.append(noop(
+                        f"行 #{r['id']} 等待到期已提醒过：{obj} 已 done 且本线程"
+                        f"已有文员提醒评论，跨轮抑制不重复提醒；请行主执行到期"
+                        f"动作后清 blocked_by 中的 {obj}"))
+                    continue
                 draft = (f"@{r['owner']} 行 #{r['id']} 等待的 {obj} 已 done，"
                          f"到期动作（回读 /blocked 评论）：{action_txt}")
                 actions.append({
                     "kind": "blocked-due",
                     "text": (f"行 #{r['id']} 等待到期：{obj} 已 done，"
-                             f"到期动作：{action_txt}（owner={r['owner']}）"),
+                             f"到期动作：{action_txt}（owner={r['owner']}）；"
+                             f"执行器发提醒后同动作清 blocked_by 中的 {obj}"
+                             f"（跨轮去重键：blocked_by 含 {obj} 且本线程无已发提醒才提醒）"),
                     "writes": 1, "draft": draft})
             else:
                 actions.append({
@@ -630,7 +656,10 @@ def plan_silence(rows, now, stamps):
     不点名成员、不触发 L1/L2。硬约束 2（共因检查）：L2 触发前先查共因代理
     （多人戳停时刻相近／处于额度重置窗口），疑似共因只发告警不升级。
     梯：L1 单人静默 -> 文员 /ask 本人；已问且两轮（>=60 分钟）无应答 ->
-    升级值日副裁（名单现算）或改派；>=2 人同窗口静默 -> L2（先过共因检查）。"""
+    升级值日副裁（名单现算）或改派；>=2 人同窗口静默 -> L2（先过共因检查）。
+    跨轮抑制（bai1 一审打回修复）：已问未满两轮不重复 /ask（noop 报等待与
+    下轮判读时刻）；升级行已建未关闭不重复升级。判据都是板上可见状态，
+    不靠单次运行内的 seen 去重（schedule 事件键恒为 "schedule"）。"""
     if not stamps:
         return [{"kind": "monitor-alert",
                  "text": ("监控面告警：戳源数据整体缺失（stamps 为空），无法核实成员新鲜度；"
@@ -655,16 +684,33 @@ def plan_silence(rows, now, stamps):
     for name, age, work, mine in silent:
         ask = next((r for r in mine if r["title"].startswith("[问]")
                     and "静默" in r["title"]), None)
-        if ask is not None and now - _epoch(ask["updated"]) >= 2 * SCAN_CYCLE_SEC:
-            ids = "、".join(f"#{r['id']}" for r in work)
-            actions.append({
-                "kind": "silence-escalate",
-                "text": (f"L1 升级：{name} 静默 {age // 60} 分钟，文员 /ask 已两轮"
-                         f"（>=60 分钟）无应答 -> 升级行给值日副裁（名单现算），"
-                         f"或改派其未阻塞行 {ids}"),
-                "writes": 1,
-                "draft": (f"@{name} 静默超 {age // 60} 分钟且两轮未应答，已升级值日副裁；"
-                          f"未阻塞行 {ids} 待改派。")})
+        if ask is not None:
+            asked_at = _epoch(ask["updated"])
+            if now - asked_at >= 2 * SCAN_CYCLE_SEC:
+                esc = next((r for r in live if "静默升级" in r["title"]
+                            and name in r["title"]), None)
+                if esc is not None:
+                    actions.append(noop(
+                        f"L1 静默已升级：{name} 的升级行 #{esc['id']} 已建"
+                        f"（{jst(_epoch(esc['updated']))}）且未关闭，跨轮抑制"
+                        f"不重复升级；值日副裁处置前文员不再动作"))
+                    continue
+                ids = "、".join(f"#{r['id']}" for r in work)
+                actions.append({
+                    "kind": "silence-escalate",
+                    "text": (f"L1 升级：{name} 静默 {age // 60} 分钟，文员 /ask 已两轮"
+                             f"（>=60 分钟）无应答 -> 升级行给值日副裁（名单现算），"
+                             f"或改派其未阻塞行 {ids}；升级行标题须含「静默升级 {name}」"
+                             f"（跨轮去重键：未关闭的同键升级行在板则不再升级）"),
+                    "writes": 1,
+                    "draft": (f"@{name} 静默超 {age // 60} 分钟且两轮未应答，已升级值日副裁；"
+                              f"未阻塞行 {ids} 待改派。")})
+                continue
+            actions.append(noop(
+                f"L1 静默等待：{name} 已于 {jst(asked_at)} 被 /ask（行 #{ask['id']}），"
+                f"未满两轮（已问 {(now - asked_at) // 60} 分钟 <60 分钟），"
+                f"本轮不重复 /ask；下轮判读 {jst(asked_at + 2 * SCAN_CYCLE_SEC)}"
+                f"（届时仍无应答则升级）"))
             continue
         actions.append({
             "kind": "silence-ask",
