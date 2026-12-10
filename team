@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（v7，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
+"""team — 单表协作命令（v9，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
 
 唯一真相 = muse-pings 仓的分片表：
   board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
   stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v6 起；v7 起戳尾追加脚本三行，见下）：
-    第 1 行 epoch 秒；其后三行是本人自报值（每轮 next 写戳时带上）：
+    第 1 行 epoch 秒；其后三行由脚本在写戳时（next）机械取数，不再自报：
       used_pct: <0-100 的整数 或 unknown>     （本周词元已用百分比）
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
       reset_at: <YYYY-MM-DD HH:MM JST 或 unknown>（本周用量重置时刻）
-    三行永不省略：本轮没带值就沿用本人上一戳的自报值（脚本不计算、
-    不代填、不伪造），从未报过才写 unknown。自报经 --used-pct /
-    --quota-rem / --reset-at 或环境变量 TEAM_USED_PCT / TEAM_QUOTA_REM /
-    TEAM_RESET_AT 传入。
-    v7 起戳尾追加三行脚本自写（自报三行不动、顺序不变，人不许手填）：
+    三行永不省略：used_pct／reset_at 取自本机用量采集器最新一条
+    （~/workspace/usage-tracker/usage.jsonl，TEAM_USAGE_FILE 可覆盖；
+    该条 ts 距今 ≤10 分钟才用），quota_rem 写戳时经 transport 实时查
+    GitHub /rate_limit 的 core.remaining。任一源取不到新鲜值就写
+    unknown——绝不沿用上一戳的数字（旧逻辑曾把 82% 冻结 80 多分钟，
+    2026-12-10 用户亲示升级修复）。--used-pct / --quota-rem /
+    --reset-at 与同名环境变量仍解析（兼容旧轮次正文）但写戳时忽略，
+    next 输出会注明数字来源。
+    v7 起戳尾追加三行脚本自写（前三行顺序不变，人不许手填）：
       team_ver: <脚本版本，如 v7>
       brief_ver: <本轮所读 BRIEF.md 的版号，无简报文件写 none>
       round_gap: <与本人上一戳的间隔秒数，无上一戳写 none>
@@ -38,7 +42,7 @@
 
 子命令：next / add / claim / done / reap / quota
 quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，新人落戳即
-自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与自报余量；
+自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与戳内余量；
 无戳者显式列「未迁移、无数据」，不静默缺席。
 身份：环境变量 TEAM_USER 或 --as <代号>（bai1..bai6 / main）。
 行列：id owner state blocked_by lease_until gen ref title updated
@@ -49,6 +53,7 @@ blocked_by 为逗号分隔的行号或自由文本，如 main＝外部人为门�
 文本门控不会被回收规则自动解除，next 如实打印。）
 """
 import calendar
+import json
 import os
 import random
 import secrets
@@ -68,7 +73,15 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(4 * 3600)))   # doing 租约 4 
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v8"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+TEAM_VER = "v9"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+
+# 戳三数的机械取数源（v9）：本机用量采集器（collect.sh 每 5 分钟追加
+# 一条 {ts, pct, reset, ...}）与 GitHub /rate_limit。路径可用环境变量
+# TEAM_USAGE_FILE 覆盖（各成员机采集器落点不同／测试用）。
+USAGE_FILE = os.environ.get(
+    "TEAM_USAGE_FILE",
+    os.path.expanduser("~/workspace/usage-tracker/usage.jsonl"))
+USAGE_FRESH_SEC = 600  # 采集器最新一条 ts 距今 ≤10 分钟才算新鲜
 
 
 def now():
@@ -137,7 +150,7 @@ def read_state():
     """经 git fetch 拉全分片目录，本地拼表。
     返回 (rows, stamps, shas, stamp_meta)：shas 为 {仓内路径: blob sha}，
     CAS 写靠它；stamps 为 {代号: epoch}；stamp_meta 为
-    {代号: {used_pct, quota_rem, reset_at}}（本人自报值，未报则缺键）。零 REST。"""
+    {代号: {used_pct, quota_rem, reset_at}}（戳内三数，未写则缺键）。零 REST。"""
     ensure_clone()
     del LAST_BAD_FILES[:]
     _t0 = time.time()
@@ -303,9 +316,58 @@ def commit(fn, message, retries=5):
     raise RuntimeError(f"write conflict after {retries} retries（末次见上）")
 
 
-# 本轮自报值（main() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
-# 填入；None＝本轮未带，不许脚本自己编——见 begin 的沿用规则）。
+# 旧自报值（main() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
+# 填入）。v9 起写戳不再用它：三数由 fresh_stamp_report 机械取数，自报
+# 参数只保留解析兼容（旧轮次正文还带着），写戳时忽略并在 next 注明。
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
+
+
+def usage_file_report(t, path=None):
+    """读本机用量采集器最新一条 → (used_pct, reset_at) 字符串对；
+    文件缺失／解析失败／字段非法／最新条 ts 距今 >10 分钟 → (None, None)。
+    采集器每条形如 {"ts": epoch, "pct": 91, "reset": epoch, ...}。"""
+    path = path or USAGE_FILE
+    try:
+        last = None
+        with open(path) as f:
+            for line in f:
+                if line.strip():
+                    last = line
+        rec = json.loads(last)
+        ts, pct, reset = int(rec["ts"]), int(rec["pct"]), int(rec["reset"])
+    except Exception:
+        return None, None
+    if abs(t - ts) > USAGE_FRESH_SEC or not (0 <= pct <= 100):
+        return None, None
+    reset_at = time.strftime("%Y-%m-%d %H:%M",
+                             time.gmtime(reset + 9 * 3600)) + " JST"
+    return str(pct), reset_at
+
+
+def rate_limit_remaining():
+    """经 transport 实时查 GitHub /rate_limit 的 core.remaining；
+    任何失败（网络／状态码／形状不对）→ None。"""
+    try:
+        status, data = transport.call_root("GET", "rate_limit")
+        if status == 200 and isinstance(data, dict):
+            return str(int(data["resources"]["core"]["remaining"]))
+    except Exception:
+        pass
+    return None
+
+
+def fresh_stamp_report(t, usage_path=None):
+    """写戳专用的三数：只来自新鲜源，取不到写 unknown，绝不沿用旧戳。
+    used_pct／reset_at ← 采集器最新一条（≤10 分钟）；quota_rem ←
+    /rate_limit 实时查询。返回 (report, 来源说明)。"""
+    pct, reset_at = usage_file_report(t, usage_path)
+    rem = rate_limit_remaining()
+    report = {"used_pct": pct if pct is not None else "unknown",
+              "quota_rem": rem if rem is not None else "unknown",
+              "reset_at": reset_at if reset_at is not None else "unknown"}
+    src = (f"used_pct/reset_at={'采集器新鲜值' if pct is not None else '无新鲜值→unknown'}，"
+           f"quota_rem={'rate_limit 实时' if rem is not None else '查询失败→unknown'}")
+    return report, src
 
 def brief_info():
     """读 BRIEF.md（简报正本）-> (版号, 静态要点行, 场景提示行)。
@@ -520,12 +582,13 @@ def holder_conflict(r, me):
 def claim_quota_gate(me, t):
     """池行认领的额度门（评审 §3-5）：软档线 √t（用户 2026-12-10
     裁定维持根号口径）。试行期超线只提醒＋放行，提醒带四数；
-    unknown 走中间路径提示补报。点名行不经本门。"""
+    unknown 走中间路径（提示查采集器）。点名行不经本门。"""
     rep_ = BEGIN_INFO.get("report") or {}
     qn = teamlib.quota_numbers(rep_, t)
     if qn is None:
-        return ("额度门：unknown（本人戳未报 used_pct/reset_at）——中间路径"
-                "放行一次，请用 team next --used-pct/--reset-at 补报")
+        return ("额度门：unknown（本人戳无新鲜 used_pct/reset_at）——中间路径"
+                "放行一次；戳数字由 team next 写戳时自动取自采集器，"
+                "持续 unknown 先查本机用量采集器是否在跑")
     u, tt, limit, rem = qn
     if u > limit:
         return (f"额度门提醒：已超软档（u={u:.2f} > √t={limit:.2f}，t={tt:.2f}，"
@@ -536,9 +599,11 @@ def claim_quota_gate(me, t):
 
 def begin(me, write_stamp=False):
     """开场写本人存活戳（只写自己那一个文件，无条件覆盖安全）。
-    戳含本人自报三行（used_pct / quota_rem / reset_at），永不省略：本轮带了值
-    就写本轮的；没带就沿用本人上一戳的自报值（那仍是本人报过的数，
-    脚本不计算、不代填）；从未报过写 unknown。
+    戳含三行额度数（used_pct / quota_rem / reset_at），永不省略：写戳时
+    （next 路径）由 fresh_stamp_report 机械取数——采集器新鲜值＋
+    /rate_limit 实时查询，取不到写 unknown，绝不沿用上一戳（v9 修复：
+    旧沿用逻辑曾把数字冻结 80 多分钟）。不写戳的命令只在内存里沿用
+    上一戳的值供额度门判读，不落盘。
     v7 起戳尾追加脚本自写三行（team_ver / brief_ver / round_gap，人不许
     手填）：brief_ver 取本轮所读 BRIEF.md 版号，round_gap 为与本人上一戳
     的间隔秒数；无上一戳／无简报文件写 none（收敛稿 §2 第 13 条）。
@@ -552,9 +617,18 @@ def begin(me, write_stamp=False):
         BEGIN_INFO["rows_at_begin"] = rows_all
     except Exception:
         prev, prev_epoch = {}, None
-    used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
-    quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
-    reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
+    if write_stamp:
+        report, src = fresh_stamp_report(t)
+        BEGIN_INFO["report_source"] = src
+        if any(v is not None for v in REPORT.values()):
+            BEGIN_INFO["report_source"] += "；自报参数已忽略（v9 起脚本取数）"
+        used = report["used_pct"]
+        quota = report["quota_rem"]
+        reset = report["reset_at"]
+    else:
+        used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
+        quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
+        reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
     bver, statics, scenes = brief_info()
     gap = str(t - prev_epoch) if prev_epoch else "none"
     content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
@@ -747,12 +821,14 @@ def cmd_next(me):
         _snap = "origin/main（提交时刻未读到）"
     print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
     qn = quota_numbers(BEGIN_INFO.get("report") or {}, t)
+    if BEGIN_INFO.get("report_source"):
+        print(f"  戳三数来源：{BEGIN_INFO['report_source']}")
     if qn:
         _u, _tt, _lim, _rem = qn
         _zone = "软档内" if _u <= _lim else "已超软档：停接池行新活（在办／点名／已接审查照常）"
         print(f"  额度四数：u={_u:.2f} t={_tt:.2f} √t={_lim:.2f} quota_rem={_rem}（{_zone}）")
     else:
-        print("  额度四数：unknown（中间路径：放行一次，请补报；连续 90 分钟仍 unknown 应停接新活）")
+        print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本取自采集器，持续 unknown 先查采集器；连续 90 分钟仍 unknown 应停接新活）")
     prev_epoch = BEGIN_INFO.get("prev_epoch")
     if prev_epoch:
         old_rows = board_at(prev_epoch)
