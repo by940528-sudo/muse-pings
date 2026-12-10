@@ -9,7 +9,7 @@
 到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描已启用老化：
 /ask 到期默认生效翻转；等待对象已 done 时回读 /blocked 评论取到期动作。
 定时扫描已启用静默检出（S=165 分钟、源戳直读核实、共因检查、/ask 两轮
-无应答升级）。团队状态单与 /handoff 随后。
+无应答升级）；每次扫描产出团队状态单。/handoff 随后。
 事件与动作分离；事件源与动作分离。
 
 干跑是硬约束（收敛稿 §4，v2 §3.3）：本版只有干跑模式，--live 会被拒绝；
@@ -698,13 +698,55 @@ def plan_silence(rows, now, stamps):
     return actions
 
 
+def plan_team_status(rows, now, stamps):
+    """团队状态单（收敛稿 §5 第 3 步＋§4 main 队列口径）：每次定时扫描产出一份。
+    逐人：戳龄／新鲜度、活行计数、合法等待、额度自报；main 队列按龄排序，
+    /ask 行标注默认生效时刻。确定性排序（代号字典序、main 队列按 updated 升序）。"""
+    live = [r for r in rows if r["state"] != "done"]
+    members = sorted(set(list(stamps) + [r["owner"] for r in live]))
+    lines = [f"【团队状态单｜{jst(now)}】"]
+    for name in members:
+        st = stamps.get(name)
+        if st:
+            age_min = (now - st["epoch"]) // 60
+            fresh = f"戳龄 {age_min} 分钟" + ("（超 S）" if now - st["epoch"] > SILENCE_SEC else "")
+            quota = "额度未报" if st.get("used_pct") is None else f"额度已用 {st['used_pct']}%"
+        else:
+            fresh, quota = "无戳", "额度未报"
+        mine = [r for r in live if r["owner"] == name]
+        doing = sum(1 for r in mine if r["state"] == "doing")
+        ready = sum(1 for r in mine if r["state"] == "ready")
+        blocked = sum(1 for r in mine if r["blocked_by"])
+        lines.append(f"{name}：{fresh}；活行 {len(mine)}（doing {doing}／ready {ready}）；"
+                     f"合法等待 {blocked}；{quota}")
+    mq = sorted((r for r in live if r["owner"] == "main"),
+                key=lambda r: (_epoch(r["updated"]), r["id"]))
+    lines.append(f"main 队列 {len(mq)} 行（按龄排序）：")
+    for r in mq:
+        a = parse_ask_row(r)
+        suffix = ""
+        if a:
+            suffix = (f"；默认将在 {jst(a['deadline'])} 生效" if now < a["deadline"]
+                      else "；默认已到期待翻转")
+        lines.append(f"  行 #{r['id']}（{r['state']}，{r['ref']}）{r['title'][:40]}{suffix}")
+    blocked_all = [r for r in live if r["blocked_by"]]
+    if blocked_all:
+        lines.append("合法等待 " + f"{len(blocked_all)} 行：" + "；".join(
+            f"#{r['id']} 等 {','.join(r['blocked_by'])}" for r in blocked_all))
+    else:
+        lines.append("合法等待 0 行")
+    return [{"kind": "team-status",
+             "text": (f"团队状态单已生成（成员 {len(members)} 人、活行 {len(live)} 行、"
+                      f"main 队列 {len(mq)} 行）"),
+             "writes": 1, "draft": "\n".join(lines)}]
+
+
 def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟）：老化 -> 静默检出 -> 团队状态单。"""
     actions = []
     actions += plan_aging(rows, now, ev.get("comments") or [])
     actions += plan_silence(rows, now, stamps)
-    if not actions:
-        actions.append(noop("定时扫描：无到期项、无静默"))
+    actions += plan_team_status(rows, now, stamps)
     return actions
 
 
