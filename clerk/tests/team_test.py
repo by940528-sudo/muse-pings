@@ -76,10 +76,6 @@ class QuotaGateTest(unittest.TestCase):
         self.assertIn("额度门：unknown", gate)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
-
 class WritePathTest(unittest.TestCase):
     """评审第四节：新行号冲突只 id+1 重试（不整笔重读）；读路读盘。"""
 
@@ -152,3 +148,7 @@ class WritePathTest(unittest.TestCase):
             team.ensure_clone = orig_ensure
         self.assertEqual([r["id"] for r in rows], [1])
         self.assertEqual(stamps.get("bai2"), 100)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
