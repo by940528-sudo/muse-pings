@@ -1,4 +1,5 @@
 === 回放 A：#89 三个 PR 合入（--now 1796837700 = 2026-12-10 02:35 JST）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-101.json --board-dir tests/fixtures/board-a
 [clerk] 事件 pr-merged（#101，key=pr-101:merged），板行 3 行
 [clerk] 计划 [row-done] 行 #201 置 done（ref=pr-101，owner=bai2）
 [clerk] 计划 [check-closure-row] 建「核关闭条件」行给 bai2：ref=issue-89，待核 #89 关闭条件
@@ -6,62 +7,62 @@
 [clerk]   草稿｜【板视图｜2026-12-10 02:35 JST】球在 bai3 · 行 #202（doing） · PR #101 已合入，待核关闭条件 · 单 #89
 [clerk] 干跑完成：计划写入 3 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
+$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-102.json --board-dir tests/fixtures/board-a
 [clerk] 事件 pr-merged（#102，key=pr-102:merged），板行 3 行
 [clerk] 计划 [row-done] 行 #202 置 done（ref=pr-102，owner=bai3）
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
+$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-103.json --board-dir tests/fixtures/board-a
 [clerk] 事件 pr-merged（#103，key=pr-103:merged），板行 3 行
 [clerk] 计划 [row-done] 行 #203 置 done（ref=pr-103，owner=bai4）
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
-=== 回放 B：#230 只发评论请 main 确认（评论 01:50 JST，45 分钟前）===
+=== 回放 B：#230 只发评论请 main 确认（评论 01:50 JST，45 分钟前）（--now 1796837700 = 2026-12-10 02:35 JST）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/comment-230.json --board-dir tests/fixtures/board-b
 [clerk] 事件 comment（#230，key=comment-9001），板行 1 行
 [clerk] 计划 [remind] 提醒一次：评论有请求、板上无行已 45 分钟（#230，评论 9001）
 [clerk]   草稿｜@bai4 这条评论像是在提请求，但板上还没有对应的行，请求超过 30 分钟没落行会被当成沉默。
 [clerk]   草稿｜请用一行命令重提：`/ask @对象 所求一句 ｜ 默认：若无异议则…… ｜ 期限：4h`，文员会建行并回确认。
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
-=== 回放 C：B 重放（去重记录已含 comment-9001）===
+=== 回放 C：B 重放（去重记录已含 comment-9001）（--now 1796837700 = 2026-12-10 02:35 JST）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/comment-230.json --board-dir tests/fixtures/board-b --dedup-file tests/fixtures/dedup-230.json
 [clerk] 去重记录已载入 1 条（只读，干跑不写）
 [clerk] 事件 comment（#230，key=comment-9001），板行 1 行
 [clerk] 计划 [noop] 重复事件，已去重（key=comment-9001）
 [clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
 === 拒绝项 ===
+$ python3 clerk.py --dry-run --now 1796837700 --live --event-name schedule --event-file tests/fixtures/comment-230.json --board-dir tests/fixtures/board-b
 [clerk] 拒绝：v0 只有干跑模式，--live 未启用（放开须另走验收，见收敛稿 §4）
 live exit=2
+
+$ python3 clerk.py --dry-run --now 1796837700 --source cross-repo --event-name schedule --event-file tests/fixtures/comment-230.json --board-dir tests/fixtures/board-b
 [clerk] 拒绝：跨仓事件接入待 §6 令牌到位，v0 只接本仓事件
 cross-repo exit=2
 
 === 回放 E：#89 单据关闭（--now 1796837700 = 2026-12-10 02:35 JST）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issues --event-file tests/fixtures/issue-89.json --board-dir tests/fixtures/board-e
 [clerk] 事件 issue-closed（#89，key=issue-89:closed），板行 3 行
 [clerk] 计划 [row-done] 行 #301 置 done（ref=issue-89，owner=bai2）
 [clerk] 计划 [board-view] 单 #89 首行草稿
 [clerk]   草稿｜【板视图｜2026-12-10 02:35 JST】球在 bai3 · 行 #302（doing） · 单已关闭，本单 1 行 done，板上仍有 2 行未 done · 单 #89
 [clerk] 干跑完成：计划写入 2 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issues --event-file tests/fixtures/issue-89.json --board-dir tests/fixtures/board-e2
 [clerk] 事件 issue-closed（#89，key=issue-89:closed），板行 1 行
 [clerk] 计划 [row-done] 行 #311 置 done（ref=issue-89，owner=bai2）
 [clerk] 计划 [board-view] 单 #89 首行草稿
 [clerk]   草稿｜【板视图｜2026-12-10 02:35 JST】球在 bai2 · 行 #311 已 done · 单已关闭，全部板行 done · 单 #89
 [clerk] 干跑完成：计划写入 2 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issues --event-file tests/fixtures/issue-89.json --board-dir tests/fixtures/board-a
 [clerk] 事件 issue-closed（#89，key=issue-89:closed），板行 3 行
 [clerk] 计划 [board-view] 单 #89 首行草稿
 [clerk]   草稿｜【板视图｜2026-12-10 02:35 JST】球在 bai2 · 行 #201（doing） · 单已关闭，本单无匹配板行 · 单 #89
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
-=== 回放 F：PR 开出／更新（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
-$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-sync-231.json --board-dir tests/fixtures/board-i
-[clerk] 事件 pr-opened（#231，key=pr-231:synchronize），板行 3 行
-[clerk] 计划 [refresh-review-row] 刷新待审行 #431（owner=bai2，PR #231 有更新）
-[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
-
-$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-opened-233.json --board-dir tests/fixtures/board-i
-[clerk] 事件 pr-opened（#233，key=pr-233:opened），板行 3 行
-[clerk] 计划 [refresh-review-row] 刷新待审行 #433（owner=bai3，PR #233 有更新）
-[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
-
+=== 回放 F：PR 开出／更新（--now 1796837700 = 2026-12-10 02:35 JST）===
 $ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-opened-201.json --board-dir tests/fixtures/board-f
 [clerk] 事件 pr-opened（#201，key=pr-201:opened），板行 2 行
 [clerk] 计划 [refresh-review-row] 刷新待审行 #401（owner=bai2，PR #201 有更新）
@@ -84,12 +85,6 @@ $ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-
 [clerk] 计划 [noop] PR #202 机读行仍缺（缺审查者），补机读行行 #402 已在，不再提醒
 [clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
-$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-edited-202.json --board-dir tests/fixtures/board-f
-[clerk] 事件 pr-opened（#202，key=pr-202:edited），板行 2 行
-[clerk] 计划 [row-done] 行 #402 置 done（机读行已补，ref=muse-pings-pr-202）
-[clerk] 计划 [review-row] 建待审行给 bai3：ref=muse-pings-pr-202，PR #202「补机读行后的 PR」，代次 2，验收人 main
-[clerk] 干跑完成：计划写入 2 项，实际写入 0 项（干跑不落行、不改单、不发评论）
-
 $ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-opened-205.json --board-dir tests/fixtures/board-f
 [clerk] 事件 pr-opened（#205，key=pr-205:opened），板行 2 行
 [clerk] 计划 [needs-human] PR #205 缺机读行（缺审查者），且执行人代号未知，补机读行行暂缓，只留评论草稿
@@ -97,32 +92,13 @@ $ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-
 [clerk]   草稿｜请执行人按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：main`。
 [clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
-=== 回放 G：/verdict（--now 1796837700 = 2026-12-10 02:35 JST；--stamps-dir tests/fixtures/stamps-f；命令在 clerk/ 目录下运行）===
-$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-approve-231.json --board-dir tests/fixtures/board-i
-[clerk] 戳已载入 6 人（tests/fixtures/stamps-f）
-[clerk] 事件 comment（#231，key=comment-9107），板行 3 行
-[clerk] 计划 [verdict-second] 行 #431 一审通过，放行给二审 bai3（gen 1→2，自动指派：非作者、非上一环、戳新鲜、额度未超）
-[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+$ python3 clerk.py --dry-run --now 1796837700 --event-name pull_request --event-file tests/fixtures/pr-edited-202.json --board-dir tests/fixtures/board-f
+[clerk] 事件 pr-opened（#202，key=pr-202:edited），板行 2 行
+[clerk] 计划 [row-done] 行 #402 置 done（机读行已补，ref=muse-pings-pr-202）
+[clerk] 计划 [review-row] 建待审行给 bai3：ref=muse-pings-pr-202，PR #202「补机读行后的 PR」，代次 2，验收人 main
+[clerk] 干跑完成：计划写入 2 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
-$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-approve-232.json --board-dir tests/fixtures/board-i
-[clerk] 戳已载入 6 人（tests/fixtures/stamps-f）
-[clerk] 事件 comment（#232，key=comment-9108），板行 3 行
-[clerk] 计划 [verdict-merge] 行 #432 终审通过，转合入（owner=bai2，审查者本人合入）
-[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
-
-$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-approve-233.json --board-dir tests/fixtures/board-i
-[clerk] 戳已载入 6 人（tests/fixtures/stamps-f）
-[clerk] 事件 comment（#233，key=comment-9109），板行 3 行
-[clerk] 计划 [verdict-second] 行 #433 一审通过，放行给二审 bai2（gen 1→2，自动指派：非作者、非上一环、戳新鲜、额度未超）
-[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
-
-$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-approve-noreason-214.json --board-dir tests/fixtures/board-g
-[clerk] 戳已载入 6 人（tests/fixtures/stamps-f）
-[clerk] 事件 comment（#213，key=comment-9110），板行 3 行
-[clerk] 计划 [needs-human] /verdict approve 未附理由，行 #413 不动，草稿请补理由
-[clerk]   草稿｜@bai2 通过请附一句理由：`/verdict approve ｜ 理由`，文员才能把行 #413 落到下一步。
-[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
-
+=== 回放 G：/verdict（--now 1796837700 = 2026-12-10 02:35 JST）===
 $ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-f --event-name issue_comment --event-file tests/fixtures/verdict-approve-211.json --board-dir tests/fixtures/board-g
 [clerk] 戳已载入 6 人（tests/fixtures/stamps-f）
 [clerk] 事件 comment（#211，key=comment-9101），板行 3 行
@@ -163,10 +139,10 @@ $ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps
 [clerk] 戳已载入 6 人（tests/fixtures/stamps-f）
 [clerk] 事件 comment（#213，key=comment-9106），板行 3 行
 [clerk] 计划 [needs-human] /verdict changes 未附理由，行 #413 不动，草稿请补理由
-[clerk]   草稿｜@bai2 打回请附一句理由：`/verdict changes ｜ 理由`，文员才能把行 #413 落到下一步。
+[clerk]   草稿｜@bai2 打回请附一句理由：`/verdict changes ｜ 理由`，文员才能把行 #413 回作者。
 [clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
-=== 回放 H：/ask（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+=== 回放 H：/ask（--now 1796837700 = 2026-12-10 02:35 JST）===
 $ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/ask-221.json --board-dir tests/fixtures/board-h
 [clerk] 事件 comment（#221，key=comment-9201），板行 1 行
 [clerk] 计划 [ask-row] 建行 #422 给 bai3：ref=issue-221，标题「[问] 请确认 #221 的关闭条件 ｜ 默认：若无异议则按机械关闭 ｜ 期限：4h（至 2026-12-10 06:35 JST）」
@@ -186,3 +162,25 @@ $ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event
 [clerk] 计划 [noop] 同请求行 #422 已在（owner=bai3），不再建行
 [clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
 
+=== 回放 J：/blocked（--now 1796837700 = 2026-12-10 02:35 JST）===
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/blocked-231.json --board-dir tests/fixtures/board-j
+[clerk] 事件 comment（#229，key=comment-9231），板行 1 行
+[clerk] 计划 [blocked-row] 行 #204 登记合法等待：blocked_by+=#149（到期动作：落点裁定到即推分支开 PR）
+[clerk]   草稿｜@bai4 已登记合法等待：行 #204 blocked_by=#149，到期动作：落点裁定到即推分支开 PR。静默检出将跳过此行直至等待解除。
+[clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/blocked-min-232.json --board-dir tests/fixtures/board-j
+[clerk] 事件 comment（#229，key=comment-9232），板行 1 行
+[clerk] 计划 [needs-human] /blocked 未附到期动作，行不动（#229）
+[clerk]   草稿｜@bai4 登记合法等待请补到期动作：`/blocked main ｜ 到期动作`，文员才能把等待记到行上（#229）。
+[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/blocked-dup-233.json --board-dir tests/fixtures/board-j2
+[clerk] 事件 comment（#229，key=comment-9233），板行 1 行
+[clerk] 计划 [noop] 行 #204 已在等 #149，不再重复登记
+[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+$ python3 clerk.py --dry-run --now 1796837700 --event-name issue_comment --event-file tests/fixtures/blocked-norow-234.json --board-dir tests/fixtures/board-b
+[clerk] 事件 comment（#230，key=comment-9234），板行 1 行
+[clerk] 计划 [noop] 本线程无 bai4 未 done 的行，/blocked 无行可登记（#230）
+[clerk] 干跑完成：计划写入 0 项，实际写入 0 项（干跑不落行、不改单、不发评论）
