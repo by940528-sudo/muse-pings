@@ -1,11 +1,8 @@
 # clerk 文员：PR 合入／单据关闭落行 done、板视图首行、斜杠命令、定时扫描
 # （老化／静默／额度／状态单／done 归档），口径见 by940528-sudo/muse-ops#27。
-# 自动事件默认 live 真实写入；dispatch 可选 dry-run／shadow（计划落
-# board-shadow/、草稿落 clerk-drafts/）／alert-drill。
-# 安全：用 pull_request 不用 pull_request_target（公开仓默认封禁后者）；
-# checkout 钉死基线分支，clerk 代码只跑基线版、绝不跑 PR 头代码；
-# concurrency 单组串行；--source gh 只读 API 补评论／正文／PR 头。
-# 范围只接本仓事件；文员自身评论由脚本跳过防回环。
+# 自动事件默认 live；dispatch 可选 dry-run／shadow／alert-drill。
+# 只用 pull_request；checkout 钉死基线分支，clerk 代码只跑基线版、不跑
+# PR 头代码；concurrency 单组串行；只接本仓事件，自身评论跳过防回环。
 name: clerk
 
 on:
@@ -25,7 +22,7 @@ on:
         options: [dry-run, shadow, live, alert-drill]
         default: dry-run
       capture_payload:
-        description: "把本次 $GITHUB_EVENT_PATH 存为 artifact（做载荷夹具用；现全事件默认留存，此开关保留兼容）"
+        description: "事件载荷全事件默认存 artifact，此开关不改变行为"
         type: boolean
         default: false
 
@@ -34,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read # 顶层只读，写权限只在 job 内开
+  contents: read
   issues: read
   pull-requests: read
 
@@ -43,19 +40,17 @@ jobs:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write # 影子模式提交 board-shadow/clerk-drafts 用；live 不经此路
+      contents: write # shadow 提交 board-shadow/clerk-drafts 用
       issues: read
       pull-requests: read
     env:
-      # 自动事件默认 live；dispatch 按所选 mode（alert-drill 已在 job if 排除）
       CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
-      CLERK_LIVE_ENABLE: "1" # live 门禁放行
+      CLERK_LIVE_ENABLE: "1"
     steps:
       - uses: actions/checkout@v4
         with:
-          # checkout 钉死基线分支（clerk 代码只跑基线版）；其余事件取默认 ref
           ref: ${{ github.event.pull_request.base.ref || github.ref }}
-          fetch-depth: 0 # 熔断 git log 计数与影子提交 rebase 需要历史
+          fetch-depth: 0 # 熔断计数与 shadow 提交 rebase 需全量提交记录
       - name: Capture event payload (fixture making)
         uses: actions/upload-artifact@v4
         with:
@@ -123,7 +118,7 @@ jobs:
           GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN || github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          BODY="【告警演练】clerk 告警推送链实证（ops #27 转正门 #212 第③项）：本评论由 muse-pings 的 clerk workflow 以 alert-drill 模式发出（触发方式：${{ steps.decide.outputs.via }}），@by940528-sudo 请确认通知到达。本条为演练、非真实告警。run: ${RUN_URL}"
+          BODY="【告警演练】clerk 告警推送链验证：本评论由 muse-pings 的 clerk workflow 以 alert-drill 模式发出（触发方式：${{ steps.decide.outputs.via }}），@by940528-sudo 请确认通知到达。本条为演练、非真实告警。run: ${RUN_URL}"
           if gh api -X POST /repos/by940528-sudo/muse-ops/issues/27/comments -f body="$BODY" > drill-result.json 2> drill-error.txt; then
             URL=$(python3 -c "import json; print(json.load(open('drill-result.json'))['html_url'])")
             echo "outcome=posted" >> "$GITHUB_OUTPUT"
