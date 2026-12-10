@@ -95,6 +95,34 @@ def call(method, repo, path, body=None):
         return 0, f"network error: {e}"
 
 
+def call_api(method, repo, path, body=None):
+    """调用任意 REST 路径（{API}/repos/<repo>/<path>），供 team 读单据现状用。
+    返回 (status, data)；网络层失败返回 (0, 说明)。与 call() 的区别只是
+    不写死 /contents/ 前缀。"""
+    url = f"{API}/repos/{repo}/{path}"
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(url, data=data, method=method)
+    request.add_header("Accept", "application/vnd.github+json")
+    if data is not None:
+        request.add_header("Content-Type", "application/json")
+    _apply_auth(request)
+    try:
+        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=60) as resp:
+            text = resp.read().decode()
+            try:
+                return resp.status, json.loads(text)
+            except ValueError:
+                return resp.status, text
+    except urllib.error.HTTPError as e:
+        text = e.read().decode()
+        try:
+            return e.code, json.loads(text)
+        except ValueError:
+            return e.code, text
+    except urllib.error.URLError as e:
+        return 0, f"network error: {e}"
+
+
 def get_sha(repo, path):
     status, data = call("GET", repo, path)
     if status == 200 and isinstance(data, dict):
