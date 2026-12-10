@@ -1,4 +1,4 @@
-# clerk -- 文员（ops #27 收敛稿 §5 第 1–5 步＋旧工具审计 B 补丁）
+# clerk -- 文员（ops #27 收敛稿 §5 第 1–5 步＋外部评审 P0 修正）
 #
 # 已落地：PR 合入 -> 行 done / 核关闭条件行；单据关闭 -> 行 done；板视图
 # 自动首行；斜杠命令（/verdict /ask /blocked /handoff）；定时扫描（老化／
@@ -6,38 +6,79 @@
 # 草稿，不落行、不改单据正文、不发评论（clerk.py 内 --live 会被拒绝）；
 # 转正（毕业）按行 #212 的事件量口径另行走，本文件不放开写权限。
 #
+# 外部评审 P0-2/P0-5（2026-12-10）：
+# - pull_request 改 pull_request_target 并补全 types（opened/synchronize/
+#   reopened/edited/closed）：checkout 只取基线分支（下方 ref 表达式），
+#   绝不 checkout PR 头——转正后 PR 里的代码在审查前碰不到 secret。
+# - concurrency 单组串行：同时到达的评论与定时扫描不基于同一快照各算一遍。
+# - --source gh：真实载荷没有 comments/issue_bodies 字段，扫描评论、单据
+#   正文、PR 当前头由 ghsource.GhSource 只读 API 补齐（P0-1）。
+# - workflow_dispatch 可留存真实 $GITHUB_EVENT_PATH 为 artifact，供做
+#   载荷形状夹具（inputs.capture_payload）。
+#
+# 影子模式（评审第六节）预留：workflow_dispatch inputs.mode=shadow 与
+# 环境变量 CLERK_MODE 已占位，本轮不实装 board-shadow 写入；转正路径
+# 定版后在此处加 if 分支切换。
+#
 # 单仓范围（收敛稿 §6）：本 workflow 只接 muse-pings 本仓事件。
-# TRPG-muse / muse-ops 两仓尚无转发 workflow（2026-12-10 实测两仓
-# .github/workflows 均 404），跨仓事件（如 TRPG PR 合入）到不了文员——
-# 这是行 #286 漏收口的根因之一，补接转发属转正前置，见旧工具问题审计。
+# 跨仓转发（两仓薄 workflow 调 reusable workflow）属转正前置，未补接。
 #
 # 防回环：文员用 Actions 自带令牌发的评论不会再触发本 workflow
 # （github-actions[bot] 的事件由脚本内 normalize_event 跳过）。
 name: clerk
 
 on:
-  pull_request:
-    types: [closed] # 合入事件：行 done / 核关闭条件行 / 板视图；未合入关闭：建核去向行
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, closed]
   issues:
     types: [closed] # 单据关闭：该单全部板行 done / 板视图
   issue_comment:
     types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）与无命令请求提醒
   schedule:
-    - cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／额度／状态单），与 S 判读周期一致
-  workflow_dispatch: {}
+    - cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／额度／状态单）
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "运行模式（shadow 为转正影子模式预留，本轮未实装）"
+        type: choice
+        options: [dry-run, shadow]
+        default: dry-run
+      capture_payload:
+        description: "把本次 $GITHUB_EVENT_PATH 存为 artifact（做载荷夹具用）"
+        type: boolean
+        default: false
+
+concurrency:
+  group: clerk-board
+  cancel-in-progress: false
 
 permissions:
-  contents: read # 干跑只读；转正放开后按需加 issues: write / pull-requests: write
+  contents: read # 干跑只读；GhSource 读评论/单据同为读权限
+  issues: read
+  pull-requests: read
 
 jobs:
   clerk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # pull_request_target 只 checkout 基线分支；其余事件取默认 ref
+          ref: ${{ github.event.pull_request.base.ref || github.ref }}
+      - name: Capture event payload (fixture making)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.capture_payload }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: clerk-event-payload
+          path: ${{ github.event_path }}
       - name: Run clerk (dry-run only)
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
+          TEAM_AUTH: env:CLERK_GH_TOKEN
+          CLERK_GH_TOKEN: ${{ github.token }}
+          CLERK_MODE: ${{ inputs.mode || 'dry-run' }} # 影子模式预留开关（未实装）
         run: |
           python3 clerk/clerk.py \
             --event-name "${{ github.event_name }}" \
+            --source gh \
             --board-dir board
