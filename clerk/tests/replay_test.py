@@ -34,6 +34,7 @@
 用法：python3 clerk/tests/replay_test.py [-v]
 """
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -43,6 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CLERK = os.path.join(HERE, "..", "clerk.py")
 FIX = os.path.join(HERE, "fixtures")
 NOW = "1796837700"  # 2026-12-10 02:35 JST
+NOW_I = 1796837700
 
 sys.path.insert(0, os.path.join(HERE, ".."))
 import clerk as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
@@ -489,16 +491,28 @@ class ReplayTest(unittest.TestCase):
         self.assertNotIn("额度软档提醒：main", r.stdout)
 
     def test_p_pr_closed_unmerged_check_row(self):
-        # P1. PR 未合入关闭：未完行 #951 不自动 done，建核去向行给作者；
-        # 已 done 行与他单行不牵动
+        # P1. PR 未合入关闭：未完行 #951 不自动 done，建核去向行；
+        # 已 done 行与他单行不牵动。身份口径（外部评审 P0-3）：PR 正文
+        # 无机读行 -> 取不到执行人，行落 main 并标「身份缺失」，
+        # 不许拿 GitHub 登录名（夹具里是 bai4）当作者代号。
         r = run("--event-name", "pull_request",
                 "--event-file", os.path.join(FIX, "pr-closed-281.json"),
                 "--board-dir", os.path.join(FIX, "board-p"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("建「核 PR 未合入关闭去向」行给 bai4", r.stdout)
+        self.assertIn("建「核 PR 未合入关闭去向」行给 main（身份缺失：PR 正文无机读行执行人，暂落 main）", r.stdout)
         self.assertIn("其未完行 #951 不自动 done", r.stdout)
         self.assertNotIn("行 #951 置 done", r.stdout)
         self.assertNotIn("行 #953 置 done", r.stdout)
+
+    def test_p_pr_closed_with_machine_line_author(self):
+        # P2. PR 正文有机读行执行人 -> 核去向行给执行人本人，无身份缺失标
+        r = run("--event-name", "pull_request",
+                "--event-file", os.path.join(FIX, "pr-closed-282.json"),
+                "--board-dir", os.path.join(FIX, "board-p2"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("建「核 PR 未合入关闭去向」行给 bai4：", r.stdout)
+        self.assertNotIn("身份缺失", r.stdout)
+        self.assertIn("其未完行 #961 不自动 done", r.stdout)
 
     def _scan(self, stamps_dir, board_dir):
         return run("--stamps-dir", os.path.join(FIX, stamps_dir),
@@ -623,6 +637,161 @@ class ReplayTest(unittest.TestCase):
                  "--board-dir", os.path.join(FIX, "board-n"))
         self.assertEqual(r3.returncode, 0, r3.stderr)
         self.assertIn("本线程无 bai5 未 done 的行，/handoff 无行可交（#702）", r3.stdout)
+
+class GhSourceShapeTest(unittest.TestCase):
+    """Q 组：真实载荷形状（外部评审 P0-1/P0-5）。夹具按 GitHub 官方
+    文档 schema 构造（webhook 字段集），刻意不含自造的 comments /
+    issue_bodies 字段——plan 必须在真实形状下工作。"""
+
+    def test_q_fixtures_have_no_invented_fields(self):
+        for name in ("gh-pr-merged.json", "gh-comment-verdict.json",
+                     "gh-comment-unauth.json"):
+            with open(os.path.join(FIX, name), encoding="utf-8") as f:
+                payload = json.load(f)
+            self.assertNotIn("comments", payload)
+            self.assertNotIn("issue_bodies", payload)
+
+    def test_q_ghsource_output_shape(self):
+        import ghsource
+
+        def fake_api(method, repo, path):
+            self.assertEqual(method, "GET")
+            if path.startswith("issues/comments"):
+                return 200, [{
+                    "id": 42, "body": "[bai4] /blocked #9 ｜ 动作",
+                    "created_at": "2026-12-10T02:00:00Z",
+                    "user": {"login": "by940528-sudo"},
+                    "issue_url": "https://api.github.com/repos/by940528-sudo/muse-pings/issues/77",
+                }]
+            if path == "issues/77":
+                return 200, {"body": "正文"}
+            if path == "pulls/77":
+                return 200, {"head": {"sha": "deadbeef"}}
+            raise AssertionError(path)
+
+        gs = ghsource.GhSource(api=fake_api)
+        comments = gs.recent_comments("by940528-sudo/muse-pings", 0)
+        self.assertEqual(len(comments), 1)
+        self.assertEqual(set(comments[0]), set(ghsource.COMMENT_KEYS))
+        self.assertEqual(comments[0]["number"], 77)
+        self.assertEqual(comments[0]["repo"], "by940528-sudo/muse-pings")
+        self.assertEqual(gs.issue_body("by940528-sudo/muse-pings", 77), "正文")
+        self.assertEqual(gs.pr_head("by940528-sudo/muse-pings", 77), "deadbeef")
+        payload = gs.build_schedule_payload("by940528-sudo/muse-pings", 1796837700)
+        self.assertEqual(payload["repository"]["name"], "muse-pings")
+        self.assertEqual(len(payload["comments"]), 1)
+
+    def test_q_real_pr_merged_payload(self):
+        # 真实形状的 merged 载荷（无 issue_bodies）-> 行 done + 核关闭行，
+        # 不因缺自造字段崩溃或误关单
+        r = run("--event-name", "pull_request",
+                "--event-file", os.path.join(FIX, "gh-pr-merged.json"),
+                "--board-dir", os.path.join(FIX, "board-a"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #201 置 done（ref=trpg#101", r.stdout)
+        self.assertIn("建「核关闭条件」行给 bai2：ref=trpg#89", r.stdout)
+        self.assertNotIn("关单 #89", r.stdout)
+
+    def test_q_real_comment_verdict_payload(self):
+        # 真实形状的评论载荷：登录名是仓主账号、身份靠署名 [bai2]，
+        # author_association=OWNER 过授权门 -> verdict 正常落链
+        r = run_stamps("--event-name", "issue_comment",
+                       "--event-file", os.path.join(FIX, "gh-comment-verdict.json"),
+                       "--board-dir", os.path.join(FIX, "board-g"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("行 #411 一审通过，放行给二审 bai3", r.stdout)
+
+    def test_q_unauthorized_comment_refused(self):
+        # author_association=NONE 的外部账号冒充 [bai2] 署名 -> 授权门拦下
+        r = run_stamps("--event-name", "issue_comment",
+                       "--event-file", os.path.join(FIX, "gh-comment-unauth.json"),
+                       "--board-dir", os.path.join(FIX, "board-g"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("评论未通过授权校验（author_association=NONE", r.stdout)
+        self.assertNotIn("一审通过", r.stdout)
+
+
+class IoLiveTest(unittest.TestCase):
+    """R 组：live 写路径（外部评审 P0-6）——CAS 复用、src 幂等、
+    熔断按 [clerk] 提交计数、seen 写成功后才记、写入边界校验。
+    干跑硬约束不变：iolive 只单测，不接 clerk main。"""
+
+    def _writer(self):
+        import iolive
+
+        class FakeTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append((path, content, message, sha))
+                return 201, {}
+
+        ft = FakeTransport()
+        return iolive.BoardWriter(ft), ft
+
+    def _ask_action(self):
+        return {"kind": "ask-row", "text": "建行", "writes": 1, "draft": None,
+                "row": {"owner": "bai3", "state": "ready", "ref": "pings#221",
+                        "title": "[问] 请确认", "kind": "ask",
+                        "src": "comment-9201", "due": 1796852100, "meta": ""}}
+
+    def test_r_create_idempotent_by_src(self):
+        import iolive
+        w, ft = self._writer()
+        res1 = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res1["written"], [1])
+        # 同一事件重放两次：第二次同 src+kind 未完行已在 -> 不重建
+        res2 = w.apply([self._ask_action()], res1["rows"],
+                       {"board/1.tsv": "sha1"}, NOW_I)
+        self.assertEqual(res2["written"], [])
+        self.assertEqual(res2["skipped_dup"], ["comment-9201"])
+        self.assertEqual(len(ft.puts), 1)
+        self.assertTrue(ft.puts[0][2].startswith("[clerk]"))
+
+    def test_r_breaker_counts_recent_commits(self):
+        import iolive
+        commits = [(NOW_I - 60, "[clerk] add #1"), (NOW_I - 120, "[clerk] update #2"),
+                   (NOW_I - 7200, "[clerk] add #0"), (NOW_I - 30, "team next by bai4")]
+        self.assertEqual(iolive.count_recent_clerk_commits(commits, NOW_I), 2)
+        w, _ft = self._writer()
+        res = w.apply([self._ask_action()], [], {}, NOW_I, recent_writes=20)
+        self.assertEqual(res["dropped"], 1)
+        self.assertEqual(res["written"], [])
+
+    def test_r_owner_boundary_rejects_bad_owner(self):
+        w, ft = self._writer()
+        bad = self._ask_action()
+        bad["row"] = {**bad["row"], "owner": "by940528-sudo"}
+        res = w.apply([bad], [], {}, NOW_I)
+        self.assertEqual(res["written"], [])
+        self.assertEqual(res["failed"], [None])  # 无 id 的新建行被边界校验拦下
+        self.assertEqual(len(ft.puts), 0)
+
+    def test_r_plan_does_not_consume_seen(self):
+        # plan 只查 seen 不记 seen：同一事件连算两次结果一致，seen 不变
+        with open(os.path.join(FIX, "comment-230.json"), encoding="utf-8") as f:
+            payload = json.load(f)
+        ev = clerk_mod.normalize_event(payload, "issue_comment")
+        rows = clerk_mod.load_board(os.path.join(FIX, "board-b"))
+        seen = set()
+        a1 = clerk_mod.plan(ev, rows, NOW_I, seen)
+        a2 = clerk_mod.plan(ev, rows, NOW_I, seen)
+        self.assertEqual([x["kind"] for x in a1], [x["kind"] for x in a2])
+        self.assertEqual(seen, set())
+
+    def test_r_emit_owner_guard(self):
+        import contextlib
+        import io as _io
+        buf = _io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            clerk_mod.emit([{"kind": "ask-row", "text": "建行给外部名",
+                             "writes": 1, "draft": None,
+                             "row": {"owner": "external-person"}}])
+        out = buf.getvalue()
+        self.assertIn("拒写：计划行 owner='external-person' 不在成员集合", out)
+        self.assertIn("实际写入 0 项", out)
+
 
 class QuotaTest(unittest.TestCase):
     """D 组：额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充）。"""
