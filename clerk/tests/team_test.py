@@ -514,6 +514,40 @@ class PoolSplitTest(unittest.TestCase):
         self.assertEqual(team.row_author(mkrow(title="[bai6] 某 PR")), "bai6")
         self.assertIsNone(team.row_author(mkrow(title="无标记的审查行")))
 
+    def test_row_author_common_writings(self):
+        # ops#71：标题常见作者写法增认
+        self.assertEqual(team.row_author(
+            mkrow(title="[审查] x（作者 bai1）")), "bai1")
+        self.assertEqual(team.row_author(
+            mkrow(title="[审] x（作者 bai1 不自审；原板行 639）")), "bai1")
+        self.assertEqual(team.row_author(
+            mkrow(title="[审查] x（bai4，分支 work/bai4/y）")), "bai4")
+
+    def test_review_prefixes_cover_actual_writings(self):
+        # ops#71：[审查]/[审合] 是板上实际写法，kind 为空也须认作审查行
+        for title in ("[审查] muse-exp PR#7", "[审合] x PR#9"):
+            self.assertTrue(team.is_review_row(mkrow(kind="", title=title)))
+
+    def test_self_review_claim_hard_block(self):
+        # ops#71 验收口径：kind 为空、标题「[审查] …（作者 baiX）」，
+        # 作者本人 claim 硬拒绝（判据函数非空）、next 分段接不了；
+        # 他人 claim 正常（判据为 None、分段可接）。
+        r = mkrow(id=639, kind="", owner="pool",
+                  title="[审查] muse-exp PR#7 调查报告（作者 bai1）",
+                  updated=T - 120)
+        self.assertIn("防自审", team.self_review_block(r, "bai1"))
+        self.assertIsNone(team.self_review_block(r, "bai6"))
+        ok, no = team.pool_split([r], "bai1", self.UNDER, T)
+        self.assertEqual(ok, [])
+        self.assertIn("防自审", no[0][1])
+        ok2, no2 = team.pool_split([r], "bai6", self.UNDER, T)
+        self.assertEqual([x["id"] for x in ok2], [639])
+        self.assertEqual(no2, [])
+        # 非审查行不误拦：作者本人认领自己的普通行正常
+        plain = mkrow(id=640, kind="", owner="pool",
+                      title="[修] x（作者 bai1）", updated=T - 60)
+        self.assertIsNone(team.self_review_block(plain, "bai1"))
+
     def test_over_soft_line_blocks_all_unknown_passes(self):
         rows = [mkrow(id=1, updated=T - 60), mkrow(id=2, updated=T - 120)]
         ok, no = team.pool_split(rows, "bai5", self.OVER, T)
