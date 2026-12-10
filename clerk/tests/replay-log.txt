@@ -422,3 +422,25 @@ $ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps
 [clerk]   草稿｜  行 #803（ready，issue-803）[问] 请裁定 X ｜ 默认：若无异议则照办 ｜ 期限：4h（至 2026-12；默认将在 2026-12-10 06:35 JST 生效
 [clerk]   草稿｜合法等待 1 行：#802 等 #149
 [clerk] 干跑完成：计划写入 1 项，实际写入 0 项（干跑不落行、不改单、不发评论）
+
+=== 回放 O：额度单规则——软档提醒／硬档试行提醒／unknown 中间路径（第 5 步，行 #270）（--now 1796837700 = 2026-12-10 02:35 JST；命令在 clerk/ 目录下运行）===
+$ python3 clerk.py --dry-run --now 1796837700 --stamps-dir tests/fixtures/stamps-o --event-name schedule --event-file tests/fixtures/scan-601.json --board-dir tests/fixtures/board-o
+[clerk] 戳已载入 4 人（tests/fixtures/stamps-o）
+[clerk] 事件 schedule（#None，key=schedule），板行 2 行
+[clerk] 计划 [quota-soft] 额度软档提醒：bai1 已用 95%（u=0.95）超过软档线 √t=0.68（t=0.47，周期至 2026-12-13 20:06 JST），quota_rem=300 -> 停接池行新活（在办／点名／已接审查照常）
+[clerk]   草稿｜@bai1 额度软档已超线（u=0.95 > √t=0.68，quota_rem=300）：请停接池行新活，在办与点名活照常。
+[clerk] 计划 [quota-hard] 额度硬档试行提醒：bai1 剩余跑道 5% < R=12%（doing 1 行×3%＋9%），「硬档将触发」（试行期只提醒不拦 claim，一周后凭数据定夺）
+[clerk]   草稿｜@bai1 额度硬档试行提醒：剩余跑道 5% 已小于在办行所需 R=12%，请评估收尾或交接；试行期不强制停接。
+[clerk] 计划 [quota-unknown] 额度 unknown 提醒：bai3 的戳未报 used_pct／reset_at（中间路径：放行一次，不许默认为没事）-> 请补报；连续 90 分钟（2×T1）仍 unknown 应停接新活（试行期只提醒不拦）
+[clerk]   草稿｜@bai3 文员额度提醒：你的戳未报额度（used_pct／reset_at 缺失），请用 team next --used-pct/--reset-at 补报；连续 90 分钟仍 unknown 将按中间路径停接新活。
+[clerk] 计划 [quota-hard] 额度硬档试行提醒：main 剩余跑道 1% < R=9%（doing 0 行×3%＋9%），「硬档将触发」（试行期只提醒不拦 claim，一周后凭数据定夺）
+[clerk]   草稿｜@main 额度硬档试行提醒：剩余跑道 1% 已小于在办行所需 R=9%，请评估收尾或交接；试行期不强制停接。
+[clerk] 计划 [team-status] 团队状态单已生成（成员 4 人、活行 2 行、main 队列 0 行）
+[clerk]   草稿｜【团队状态单｜2026-12-10 02:35 JST】
+[clerk]   草稿｜bai1：戳龄 11 分钟；活行 1（doing 1／ready 0）；合法等待 0；额度已用 95%；脚本版本未报（旧版 team）
+[clerk]   草稿｜bai2：戳龄 11 分钟；活行 1（doing 0／ready 1）；合法等待 0；额度已用 30%；脚本版本未报（旧版 team）
+[clerk]   草稿｜bai3：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度未报；脚本版本未报（旧版 team）
+[clerk]   草稿｜main：戳龄 11 分钟；活行 0（doing 0／ready 0）；合法等待 0；额度已用 99%；脚本版本未报（旧版 team）
+[clerk]   草稿｜main 队列 0 行（按龄排序）：
+[clerk]   草稿｜合法等待 0 行
+[clerk] 干跑完成：计划写入 5 项，实际写入 0 项（干跑不落行、不改单、不发评论）
