@@ -722,7 +722,25 @@ def cmd_next(me):
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not pool_ready:
         print("  （无）")
+    others_doing = [r for r in rows if r["owner"] not in (me, "pool")
+                    and r["state"] == "doing"]
+    if others_doing:
+        print("-- 他人在办（占用呈现：动手前先看谁在干什么，防同活双开）--")
+        for r in others_doing[:15]:
+            print(f"  [{r['owner']}] " + fmt_row(r, by_id) + row_note(r, by_id))
+        if len(others_doing) > 15:
+            print(f"  ……另 {len(others_doing) - 15} 行")
     return 0
+
+
+def find_dup_rows(rows, owner, ref, title):
+    """落行去重判据（纯函数）：同 ref＋owner 的未完行里标题全同者为 exact
+    （当场拒绝），其余为 near（落行后提示）。返回 (exact 行或 None, [near ids])。"""
+    dup = [r for r in rows if r["state"] != "done" and r["ref"] == ref
+           and r["owner"] == owner]
+    exact = next((r for r in dup if r["title"] == title), None)
+    near = [r["id"] for r in dup if exact is None or r["id"] != exact["id"]]
+    return exact, near
 
 
 def cmd_add(me, owner, title, ref, blocked_by):
@@ -730,15 +748,24 @@ def cmd_add(me, owner, title, ref, blocked_by):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
+        exact, near = find_dup_rows(rows, owner, ref, title)
+        if exact is not None:
+            raise BusinessError(
+                f"add refused: open row #{exact['id']} already has identical "
+                f"ref+owner+title (duplicate-row guard: differentiate the "
+                f"title, or close the old row first)")
         nid = (max((r["id"] for r in rows), default=0) + 1)
         row = {"id": nid, "owner": owner, "state": "ready",
                "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
                "ref": ref, "title": title, "updated": t}
         rows.append(row)
-        return [(row, None)], nid
+        return [(row, None)], (nid, near)
 
-    nid, _, _ = commit(fn, f"team add by {me}")
+    (nid, near), _, _ = commit(fn, f"team add by {me}")
     print(f"added #{nid} owner={owner} title={title}")
+    for d in near:
+        print(f"notice: open row #{d} shares ref+owner with the new row "
+              f"(possible duplicate; close one if it is)")
     return 0
 
 
