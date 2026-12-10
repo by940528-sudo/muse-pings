@@ -8,11 +8,11 @@
 #
 # 外部评审 P0-2/P0-5（2026-12-10）：
 # - pull_request 改 pull_request_target 并补全 types（opened/synchronize/
-# reopened/edited/closed）：checkout 只取基线分支（下方 ref 表达式），
-# 绝不 checkout PR 头——转正后 PR 里的代码在审查前碰不到 secret。
+#   reopened/edited/closed）：checkout 只取基线分支（下方 ref 表达式），
+#   绝不 checkout PR 头——转正后 PR 里的代码在审查前碰不到 secret。
 # - concurrency 单组串行：同时到达的评论与定时扫描不基于同一快照各算一遍。
 # - --source gh：真实载荷没有 comments/issue_bodies 字段，扫描评论、单据
-# 正文、PR 当前头由 ghsource.GhSource 只读 API 补齐（P0-1）。
+#   正文、PR 当前头由 ghsource.GhSource 只读 API 补齐（P0-1）。
 #
 # 转正门 #212 第①项（2026-12-10）：capture 步骤改为全事件留存真实
 # $GITHUB_EVENT_PATH 为 artifact（名含事件名与 run id，留 14 天），供回填
@@ -37,108 +37,108 @@
 name: clerk
 
 on:
-pull_request_target:
-types: [opened, synchronize, reopened, edited, closed]
-issues:
-types: [closed] # 单据关闭：该单全部板行 done / 板视图
-issue_comment:
-types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）与无命令请求提醒
-schedule:
-- cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／额度／状态单）
-workflow_dispatch:
-inputs:
-mode:
-description: "运行模式（shadow 为转正影子模式预留，本轮未实装；alert-drill 为告警演练）"
-type: choice
-options: [dry-run, shadow, alert-drill]
-default: dry-run
-capture_payload:
-description: "把本次 $GITHUB_EVENT_PATH 存为 artifact（做载荷夹具用；现全事件默认留存，此开关保留兼容）"
-type: boolean
-default: false
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, closed]
+  issues:
+    types: [closed] # 单据关闭：该单全部板行 done / 板视图
+  issue_comment:
+    types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）与无命令请求提醒
+  schedule:
+    - cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／额度／状态单）
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "运行模式（shadow 为转正影子模式预留，本轮未实装；alert-drill 为告警演练）"
+        type: choice
+        options: [dry-run, shadow, alert-drill]
+        default: dry-run
+      capture_payload:
+        description: "把本次 $GITHUB_EVENT_PATH 存为 artifact（做载荷夹具用；现全事件默认留存，此开关保留兼容）"
+        type: boolean
+        default: false
 
 concurrency:
-group: clerk-board
-cancel-in-progress: false
+  group: clerk-board
+  cancel-in-progress: false
 
 permissions:
-contents: read # 干跑只读；GhSource 读评论/单据同为读权限
-issues: read
-pull-requests: read
+  contents: read # 干跑只读；GhSource 读评论/单据同为读权限
+  issues: read
+  pull-requests: read
 
 jobs:
-clerk:
-if: ${{!(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill')}}
-runs-on: ubuntu-latest
-steps:
-- uses: actions/checkout@v4
-with:
-# pull_request_target 只 checkout 基线分支；其余事件取默认 ref
-ref: ${{ github.event.pull_request.base.ref || github.ref}}
-- name: Capture event payload (fixture making)
-uses: actions/upload-artifact@v4
-with:
-name: clerk-event-payload-${{ github.event_name}}-${{ github.run_id}}
-path: ${{ github.event_path}}
-retention-days: 14
-- name: Run clerk (dry-run only)
-env:
-GITHUB_EVENT_PATH: ${{ github.event_path}}
-TEAM_AUTH: env:CLERK_GH_TOKEN
-CLERK_GH_TOKEN: ${{ github.token}}
-CLERK_MODE: ${{ inputs.mode || 'dry-run'}} # 影子模式预留开关（未实装）
-run: |
-python3 clerk/clerk.py \
---event-name "${{ github.event_name}}" \
---source gh \
---board-dir board
+  clerk:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # pull_request_target 只 checkout 基线分支；其余事件取默认 ref
+          ref: ${{ github.event.pull_request.base.ref || github.ref }}
+      - name: Capture event payload (fixture making)
+        uses: actions/upload-artifact@v4
+        with:
+          name: clerk-event-payload-${{ github.event_name }}-${{ github.run_id }}
+          path: ${{ github.event_path }}
+          retention-days: 14
+      - name: Run clerk (dry-run only)
+        env:
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          TEAM_AUTH: env:CLERK_GH_TOKEN
+          CLERK_GH_TOKEN: ${{ github.token }}
+          CLERK_MODE: ${{ inputs.mode || 'dry-run' }} # 影子模式预留开关（未实装）
+        run: |
+          python3 clerk/clerk.py \
+            --event-name "${{ github.event_name }}" \
+            --source gh \
+            --board-dir board
 
-alert-drill:
-# 告警推送链实证（转正门 #212 第③项）：机器人发演练评论到
-# muse-ops #27 并 @by940528-sudo，验证「机器人发帖 -> 到达人」链路。
-if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill')}}
-runs-on: ubuntu-latest
-permissions:
-contents: write # 仅用于消费标志文件后的删除提交
-steps:
-- uses: actions/checkout@v4
-- name: Decide whether to drill
-id: decide
-run: |
-if [ "${{ github.event_name}}" = "workflow_dispatch"]; then
-echo "go=true" >> "$GITHUB_OUTPUT"
-echo "via=dispatch" >> "$GITHUB_OUTPUT"
-elif [ -f clerk/alert-drill.pending]; then
-echo "go=true" >> "$GITHUB_OUTPUT"
-echo "via=flag" >> "$GITHUB_OUTPUT"
-else
-echo "go=false" >> "$GITHUB_OUTPUT"
-echo "via=none" >> "$GITHUB_OUTPUT"
-fi
-- name: Post drill comment to muse-ops #27
-id: post
-if: ${{ steps.decide.outputs.go == 'true'}}
-env:
-GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN || github.token}}
-RUN_URL: ${{ github.server_url}}/${{ github.repository}}/actions/runs/${{ github.run_id}}
-run: |
-BODY="clerk 告警推送链实证（ops #27 转正门 #212 第③项）：本评论由 muse-pings 的 clerk workflow 以 alert-drill 模式发出（触发方式：${{ steps.decide.outputs.via}}），@by940528-sudo 请确认通知到达。本条为演练、非真实告警。run: ${RUN_URL}"
-if gh api -X POST /repos/by940528-sudo/muse-ops/issues/27/comments -f body="$BODY" > drill-result.json 2> drill-error.txt; then
-URL=$(python3 -c "import json; print(json.load(open('drill-result.json'))['html_url'])")
-echo "outcome=posted" >> "$GITHUB_OUTPUT"
-echo "comment_url=${URL}" >> "$GITHUB_OUTPUT"
-echo "Drill comment posted: ${URL}" >> "$GITHUB_STEP_SUMMARY"
-else
-echo "outcome=failed" >> "$GITHUB_OUTPUT"
-echo "Drill comment FAILED (see run log drill-error.txt):" >> "$GITHUB_STEP_SUMMARY"
-cat drill-error.txt >> "$GITHUB_STEP_SUMMARY" || true
-cat drill-error.txt || true
-fi
-- name: Consume flag file
-if: ${{ steps.decide.outputs.via == 'flag'}}
-run: |
-git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git rm -q clerk/alert-drill.pending
-git commit -q -m "[clerk] alert-drill flag consumed (outcome: ${{ steps.post.outputs.outcome}})"
-git push -q origin HEAD:main
+  alert-drill:
+    # 告警推送链实证（转正门 #212 第③项）：机器人发演练评论到
+    # muse-ops #27 并 @by940528-sudo，验证「机器人发帖 -> 到达人」链路。
+    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 仅用于消费标志文件后的删除提交
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide whether to drill
+        id: decide
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "via=dispatch" >> "$GITHUB_OUTPUT"
+          elif [ -f clerk/alert-drill.pending ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "via=flag" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "via=none" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Post drill comment to muse-ops #27
+        id: post
+        if: ${{ steps.decide.outputs.go == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN || github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          BODY="【告警演练】clerk 告警推送链实证（ops #27 转正门 #212 第③项）：本评论由 muse-pings 的 clerk workflow 以 alert-drill 模式发出（触发方式：${{ steps.decide.outputs.via }}），@by940528-sudo 请确认通知到达。本条为演练、非真实告警。run: ${RUN_URL}"
+          if gh api -X POST /repos/by940528-sudo/muse-ops/issues/27/comments -f body="$BODY" > drill-result.json 2> drill-error.txt; then
+            URL=$(python3 -c "import json; print(json.load(open('drill-result.json'))['html_url'])")
+            echo "outcome=posted" >> "$GITHUB_OUTPUT"
+            echo "comment_url=${URL}" >> "$GITHUB_OUTPUT"
+            echo "Drill comment posted: ${URL}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "outcome=failed" >> "$GITHUB_OUTPUT"
+            echo "Drill comment FAILED (error below):" >> "$GITHUB_STEP_SUMMARY"
+            cat drill-error.txt >> "$GITHUB_STEP_SUMMARY" || true
+            cat drill-error.txt || true
+          fi
+      - name: Consume flag file
+        if: ${{ steps.decide.outputs.via == 'flag' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q clerk/alert-drill.pending
+          git commit -q -m "[clerk] alert-drill flag consumed (outcome: ${{ steps.post.outputs.outcome }})"
+          git push -q origin HEAD:main
