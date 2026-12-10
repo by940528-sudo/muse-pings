@@ -873,6 +873,66 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(len(ft.puts), 1)
         self.assertTrue(ft.puts[0][2].startswith("[clerk]"))
 
+    def test_r_create_collision_retries_next_id(self):
+        # 板行 508：快照陈旧分配到已存在 id，创建失败顺延重试不丢行
+        import iolive
+
+        class CollidingTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append(path)
+                return (422, {}) if path in ("board/1.tsv", "board/2.tsv") else (201, {})
+
+        ft = CollidingTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res["written"], [3])
+        self.assertEqual(res["failed"], [])
+        self.assertEqual(ft.puts, ["board/1.tsv", "board/2.tsv", "board/3.tsv"])
+
+    def test_r_create_non_collision_failure_no_retry(self):
+        # 板行 515：403 等非撞 id 失败不顺延，failed 报真实 id＋状态码
+        import iolive
+
+        class ForbiddenTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append(path)
+                return 403, {}
+
+        ft = ForbiddenTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res["written"], [])
+        self.assertEqual(res["failed"], [1])
+        self.assertEqual(res["failed_detail"], [(1, 403)])
+        self.assertEqual(ft.puts, ["board/1.tsv"])
+
+    def test_r_create_collision_stale_gap_30(self):
+        # 板行 515：实测陈旧差 30（dev max 481 vs main 511），
+        # 顺延上限须覆盖，30 次 422 后仍能落行
+        import iolive
+
+        class StaleTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append(path)
+                n = int(path.split("/")[1].split(".")[0])
+                return (422, {}) if n <= 30 else (201, {})
+
+        ft = StaleTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply([self._ask_action()], [], {}, NOW_I)
+        self.assertEqual(res["written"], [31])
+        self.assertEqual(res["failed"], [])
+        self.assertEqual(len(ft.puts), 31)
+
     def test_r_breaker_counts_recent_commits(self):
         import iolive
         commits = [(NOW_I - 60, "[clerk] add #1"), (NOW_I - 120, "[clerk] update #2"),

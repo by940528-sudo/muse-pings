@@ -102,6 +102,16 @@ jobs:
           name: clerk-event-payload-${{ github.event_name }}-${{ github.run_id }}
           path: ${{ github.event_path }}
           retention-days: 14
+      - name: Sync board snapshot from main
+        # board/stamps 正本只在 main：PR base=dev 时 checkout 的是 dev
+        # 陈旧快照，clerk 据此分配 id 会撞 main 已有行（板行 508，
+        # PR #23 待审行 failed=[482]）。代码仍跑基线版，只把运行时
+        # 数据目录换成 main 远端树。只改工作区不暂存（--worktree）：
+        # checkout 路径式会把同步结果暂存进 index，shadow 的 Commit
+        # 步骤会把真实 board/stamps 一并提交，违反 shadow 零写入。
+        run: |
+          git fetch -q origin main
+          git restore -q --source=origin/main --worktree -- board stamps
       - name: Run clerk
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
