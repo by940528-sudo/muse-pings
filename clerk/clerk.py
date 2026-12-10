@@ -8,7 +8,8 @@
 第 3 步（老化与告警）：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
 到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描已启用老化：
 /ask 到期默认生效翻转；等待对象已 done 时回读 /blocked 评论取到期动作。
-静默检出、团队状态单与 /handoff 随后。
+定时扫描已启用静默检出（S=165 分钟、源戳直读核实、共因检查、/ask 两轮
+无应答升级）。团队状态单与 /handoff 随后。
 事件与动作分离；事件源与动作分离。
 
 干跑是硬约束（收敛稿 §4，v2 §3.3）：本版只有干跑模式，--live 会被拒绝；
@@ -614,12 +615,96 @@ def plan_aging(rows, now, comments):
     return actions
 
 
+SILENCE_SEC = 165 * 60  # S=165 分钟：戳龄超此且有未阻塞活行未办 = 静默（第 3 步-3 口径）
+SCAN_CYCLE_SEC = 30 * 60  # 定时扫描周期；/ask 两轮无应答 = 已问行龄 >= 2 个周期
+COMMON_CAUSE_WINDOW_SEC = 10 * 60  # 多人戳停时刻相近 = 疑似共因（平台停摆代理判据）
+
+
+def plan_silence(rows, now, stamps):
+    """静默检出（收敛稿 §5 第 3 步＋§4 两条硬约束）。
+
+    三源信号：源戳（stamps，本函数入参即直读源数据）、板行（未 done 且未被
+    blocked_by 合法等待覆盖）、既往 /ask 行（板上 [问] 静默行及其龄）。
+    硬约束 1（源数据核实）：戳整体缺失 = 监控面失联 -> 只发监控面告警，
+    不点名成员、不触发 L1/L2。硬约束 2（共因检查）：L2 触发前先查共因代理
+    （多人戳停时刻相近／处于额度重置窗口），疑似共因只发告警不升级。
+    梯：L1 单人静默 -> 文员 /ask 本人；已问且两轮（>=60 分钟）无应答 ->
+    升级值日副裁（名单现算）或改派；>=2 人同窗口静默 -> L2（先过共因检查）。"""
+    if not stamps:
+        return [{"kind": "monitor-alert",
+                 "text": ("监控面告警：戳源数据整体缺失（stamps 为空），无法核实成员新鲜度；"
+                          "只报监控面，不点名成员、不触发 L1/L2（硬约束 1）"),
+                 "writes": 1,
+                 "draft": "@main 戳源数据整体缺失，请修同步链；本轮静默检出跳过。"}]
+    live = [r for r in rows if r["state"] != "done"]
+    silent = []
+    for name in sorted(stamps):
+        st = stamps[name]
+        if st is None:
+            continue
+        age = now - st["epoch"]
+        if age <= SILENCE_SEC:
+            continue
+        mine = [r for r in live if r["owner"] == name]
+        work = [r for r in mine if not r["blocked_by"] and "静默" not in r["title"]]
+        if not work:
+            continue  # 无未阻塞的活（全在合法等待或无行）-> 不算静默
+        silent.append((name, age, work, mine))
+    actions = []
+    for name, age, work, mine in silent:
+        ask = next((r for r in mine if r["title"].startswith("[问]")
+                    and "静默" in r["title"]), None)
+        if ask is not None and now - _epoch(ask["updated"]) >= 2 * SCAN_CYCLE_SEC:
+            ids = "、".join(f"#{r['id']}" for r in work)
+            actions.append({
+                "kind": "silence-escalate",
+                "text": (f"L1 升级：{name} 静默 {age // 60} 分钟，文员 /ask 已两轮"
+                         f"（>=60 分钟）无应答 -> 升级行给值日副裁（名单现算），"
+                         f"或改派其未阻塞行 {ids}"),
+                "writes": 1,
+                "draft": (f"@{name} 静默超 {age // 60} 分钟且两轮未应答，已升级值日副裁；"
+                          f"未阻塞行 {ids} 待改派。")})
+            continue
+        actions.append({
+            "kind": "silence-ask",
+            "text": (f"L1 静默检出：{name} 戳龄 {age // 60} 分钟（>S=165 分钟）"
+                     f"且有未阻塞行在办 -> 文员 /ask 本人确认，两轮无应答升级"),
+            "writes": 1,
+            "draft": (f"@{name} 文员静默检出：你的戳已 {age // 60} 分钟未更新，"
+                      f"板上仍有未阻塞的行在等你。请回岗落戳或用 /blocked 登记合法等待。")})
+    if len(silent) >= 2:
+        epochs = sorted(stamps[n]["epoch"] for n, _a, _w, _m in silent)
+        spread = epochs[-1] - epochs[0]
+        reset_near = any(stamps[n].get("reset_at")
+                         and abs(now - stamps[n]["reset_at"]) <= 30 * 60
+                         for n, _a, _w, _m in silent)
+        if spread <= COMMON_CAUSE_WINDOW_SEC or reset_near:
+            why = "戳停时刻相近（疑似平台停摆）" if spread <= COMMON_CAUSE_WINDOW_SEC \
+                else "处于额度重置窗口"
+            actions.append({
+                "kind": "silence-common-cause",
+                "text": (f"L2 疑似共因：{len(silent)} 人同窗口静默，先查共因（{why}），"
+                         f"未排除前不按多人掉线升级、不进降级模式（硬约束 2）"),
+                "writes": 1,
+                "draft": "@main 疑似共因静默：请先核平台／额度侧，成员侧暂不升级。"})
+        else:
+            names = "、".join(n for n, _a, _w, _m in silent)
+            actions.append({
+                "kind": "silence-l2",
+                "text": (f"L2 静默：{names} 共 {len(silent)} 人同窗口静默且共因代理"
+                         f"检查阴性 -> 告警＋降级模式提示（值日接管在办行判读）"),
+                "writes": 1,
+                "draft": f"@main L2 静默告警：{names} 同时静默，建议进降级模式。"})
+    return actions
+
+
 def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟）：老化 -> 静默检出 -> 团队状态单。"""
     actions = []
     actions += plan_aging(rows, now, ev.get("comments") or [])
+    actions += plan_silence(rows, now, stamps)
     if not actions:
-        actions.append(noop("定时扫描：无到期项（/ask 均未到期、等待对象未 done）"))
+        actions.append(noop("定时扫描：无到期项、无静默"))
     return actions
 
 
