@@ -17,8 +17,8 @@
     GitHub /rate_limit 的 core.remaining。任一源取不到新鲜值就写
     unknown——绝不沿用上一戳的数字（旧逻辑曾把 82% 冻结 80 多分钟，
     2026-12-10 用户亲示升级修复）。--used-pct / --quota-rem /
-    --reset-at 与同名环境变量仍解析（兼容旧轮次正文）但写戳时忽略，
-    next 输出会注明数字来源。
+    --reset-at 与同名环境变量仍解析（兼容旧轮次正文）但一切命令都忽略
+    （含 claim 额度门，ops#93：自报不得影响额度门），next 输出注明来源。
     v7 起戳尾追加三行脚本自写（前三行顺序不变，人不许手填）：
       team_ver: <脚本版本，如 v7>
       brief_ver: <本轮所读 BRIEF.md 的版号，无简报文件写 none>
@@ -49,9 +49,9 @@ cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 do
 veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
 额度门有关行豁免：行 ref 的 PR 已合入/关闭时 claim→done 关行不经门
 （工具机械查 PR 状态，用户 2026-12-10 16:20 亲示；新活认领照旧拦）。
-quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，新人落戳即
-自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与戳内余量；
-无戳者显式列「未迁移、无数据」，不静默缺席。
+quota 为只读视图：成员集合＝teamlib.MEMBERS（正本；新人先入 MEMBERS
+再落戳），逐人列最后戳时刻与戳内余量；board/stamps 混入的任意
+owner 字符串不入表。无戳者显式列「未迁移、无数据」，不静默缺席。
 身份：环境变量 TEAM_USER 或 --as <代号>（bai0..bai6）。
 行列：id owner state blocked_by lease_until gen ref title updated
 kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
@@ -351,8 +351,9 @@ def commit(fn, message, retries=5):
 
 
 # 旧自报值（bai0() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
-# 填入）。v9 起写戳不再用它：三数由 fresh_stamp_report 机械取数，自报
-# 参数只保留解析兼容（旧轮次正文还带着），写戳时忽略并在 next 注明。
+# 填入）。只保留解析兼容（旧轮次正文还带着）：写戳三数由
+# fresh_stamp_report 机械取数，非 next 命令额度门只读上一戳，
+# 自报值不被任何路径消费（ops#93）。
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 
@@ -720,9 +721,11 @@ def begin(me, write_stamp=False):
         quota = report["quota_rem"]
         reset = report["reset_at"]
     else:
-        used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
-        quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
-        reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
+        # 自报参数一切命令忽略（ops#93）：非 next 命令的额度门只读
+        # 上一戳的机械取数值，自报 --used-pct 不得绕过软档硬拦。
+        used = prev.get("used_pct") or "unknown"
+        quota = prev.get("quota_rem") or "unknown"
+        reset = prev.get("reset_at") or "unknown"
     bver, statics, scenes, changes = brief_info()
     gap = str(t - prev_epoch) if prev_epoch else "none"
     content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
@@ -876,16 +879,9 @@ def fmt_row(r, by_id=None):
 
 # ---------- 池行呈现分段（next 输出层；用户 2026-12-10 15:57 亲示） ----------
 
-REVIEW_TITLE_PREFIXES = ("[审]", "[审查]", "[审合]", "[一审]", "[二审]",
-                         "[复审]", "[合入]")
-
-
-def is_review_row(r):
-    """审查行判定：kind 列为主，旧行无 kind 时用标题前缀兜底
-    （与 teamlib／文员的 kind 口径一致）。"""
-    if (r.get("kind") or "") == "review":
-        return True
-    return (r.get("title") or "").startswith(REVIEW_TITLE_PREFIXES)
+# 审查行判定正本在 teamlib（ops#93），此处只留别名供本文件调用点。
+REVIEW_TITLE_PREFIXES = teamlib.REVIEW_TITLE_PREFIXES
+is_review_row = teamlib.is_review_row
 
 
 def row_author(r):
@@ -1089,6 +1085,12 @@ def find_dup_rows(rows, owner, ref, title):
 
 
 def cmd_add(me, owner, title, ref, blocked_by):
+    if not teamlib.valid_owner(owner):
+        # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
+        # 不许先落板再靠回收兜底。合法集合＝MEMBERS＋pool。
+        raise BusinessError(
+            f"add refused: owner {owner!r} 不在合法集合 "
+            f"{'/'.join(teamlib.VALID_OWNERS)} 内，未落行")
     t = begin(me)
 
     def fn(rows, stamps, shas):
@@ -1304,12 +1306,11 @@ def cmd_reap(me):
 
 
 def cmd_quota(me):
-    """只读余量视图：成员集合＝stamps/ 全部文件 ∪ board 出现过的 owner
-    （不写死名单；新人落戳或被派单即自动入表）。不写戳、不回收。"""
+    """只读余量视图：成员集合＝teamlib.MEMBERS 正本（新人先入 MEMBERS
+    再落戳）；board/stamps 的任意 owner 字符串不入表。不写戳、不回收。"""
     rows, stamps, _shas, meta = read_state()
     t = now()
-    members = set(stamps) | {r["owner"] for r in rows}
-    members.discard("pool")
+    members = set(teamlib.MEMBERS)
 
     def jst(ts, fmt="%m-%d %H:%M"):
         return time.strftime(fmt, time.gmtime(ts + 9 * 3600))
@@ -1362,6 +1363,10 @@ def bai0():
             return 2
     if not args or not me:
         print(__doc__)
+        return 2
+    if me not in teamlib.MEMBERS:
+        print(f"error: --as {me!r} 不在成员集合 "
+              f"{'/'.join(teamlib.MEMBERS)} 内", file=sys.stderr)
         return 2
     cmd = args[0]
     try:

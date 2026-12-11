@@ -651,5 +651,103 @@ class BriefOpsSourceTest(unittest.TestCase):
             team.transport.call_api = orig
 
 
+class SelfReportGateTest(unittest.TestCase):
+    """ops#93 执行级断言：自报 --used-pct 1 不得绕过 claim 额度门；
+    cmd_add 非法 owner 当场拒绝且板上无新行；--as 非成员拒绝。"""
+
+    def test_self_report_does_not_bypass_claim_gate(self):
+        orig = (team.read_state, team.brief_info, dict(team.REPORT),
+                dict(team.BEGIN_INFO))
+        team.read_state = lambda: ([], {"bai2": T}, {},
+                                   {"bai2": dict(QuotaGateTest.OVER)})
+        team.brief_info = lambda: ("16", [], [], [])
+        team.REPORT.update({"used_pct": "1", "quota_rem": "9999",
+                            "reset_at": "2099-01-01 00:00 JST"})
+        try:
+            team.begin("bai2")  # 非 next 路径，与 claim 同口径
+            # 终态：额度门读到的是上一戳机械值（95），自报 1 被忽略
+            self.assertEqual(team.BEGIN_INFO["report"]["used_pct"], "95")
+            verdict, gate = team.claim_quota_gate("bai2", T)
+            self.assertEqual(verdict, "block")
+            self.assertIn("used_pct=95", gate)
+        finally:
+            team.read_state, team.brief_info = orig[0], orig[1]
+            team.REPORT.clear(); team.REPORT.update(orig[2])
+            team.BEGIN_INFO.clear(); team.BEGIN_INFO.update(orig[3])
+
+    def test_cmd_add_illegal_owner_rejected_no_row(self):
+        orig = (team.begin, team.commit)
+        called = []
+        team.begin = lambda me, write_stamp=False: T
+        team.commit = lambda fn, msg: called.append(fn)
+        try:
+            with self.assertRaises(team.BusinessError) as cm:
+                team.cmd_add("bai1", "mallory", "标题", "ops#93", [])
+            self.assertIn("mallory", str(cm.exception))
+            self.assertEqual(called, [])  # 未进 commit，板上无新行
+            # 合法 owner 正常落行（终态行存在且 owner 正确）
+            rows = []
+            def fake_commit(fn, msg):
+                result = fn(rows, {}, {})
+                return result[1], rows, {}
+            team.commit = fake_commit
+            import contextlib, io
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_add("bai1", "pool", "标题", "ops#93", [])
+            self.assertEqual(rc, 0)
+            self.assertEqual([(r["owner"], r["state"]) for r in rows],
+                             [("pool", "ready")])
+        finally:
+            team.begin, team.commit = orig
+
+    def test_as_non_member_rejected(self):
+        orig_argv = sys.argv
+        sys.argv = ["team", "--as", "bai9", "quota"]
+        try:
+            import contextlib, io
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(team.bai0(), 2)
+        finally:
+            sys.argv = orig_argv
+
+
+class TransportUnifiedTest(unittest.TestCase):
+    """ops#93：transport 三份合一后三路 URL 与错误处理行为不变。"""
+
+    def _run(self, fn):
+        import json as _json
+        seen = {}
+        class Resp:
+            status = 200
+            def read(self): return _json.dumps({"ok": True}).encode()
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        orig = (team.transport._apply_auth,
+                team.transport.urllib.request.build_opener)
+        team.transport._apply_auth = lambda req: seen.setdefault(
+            "url", req.full_url)
+        team.transport.urllib.request.build_opener = (
+            lambda *a: type("O", (), {"open": lambda s, req, timeout=0: Resp()})())
+        try:
+            status, data = fn()
+        finally:
+            (team.transport._apply_auth,
+             team.transport.urllib.request.build_opener) = orig
+        return status, data, seen["url"]
+
+    def test_three_entry_urls(self):
+        st, data, url = self._run(lambda: team.transport.call(
+            "GET", "o/r", "board/1.tsv", ref="stamps"))
+        self.assertEqual((st, data), (200, {"ok": True}))
+        self.assertEqual(url, "https://api.github.com/repos/o/r/contents/"
+                              "board/1.tsv?ref=stamps")
+        _st, _d, url = self._run(lambda: team.transport.call_api(
+            "GET", "o/r", "issues/93"))
+        self.assertEqual(url, "https://api.github.com/repos/o/r/issues/93")
+        _st, _d, url = self._run(lambda: team.transport.call_root(
+            "GET", "rate_limit"))
+        self.assertEqual(url, "https://api.github.com/rate_limit")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
