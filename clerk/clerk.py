@@ -363,6 +363,18 @@ def board_view(issue_no, rows, note, now):
     return head
 
 
+def board_view_action(no, projected, note, now, ev, key_suffix):
+    """板视图动作（M1）：草稿即给人看的回执评论载荷——live 经 iolive
+    POST 到单据线程（带 clerk 幂等标记，发前查同 key 跳过）；干跑/影子
+    只出草稿与影子文件。提示/催办类不走这里（走板行 meta.note）。"""
+    draft = board_view(no, projected, note, now)
+    return {"kind": "board-view", "text": f"单 #{no} 首行草稿",
+            "writes": 1, "draft": draft,
+            "comment": {"repo": ev["repo"], "number": no,
+                        "key": f"board-view-{no}-{key_suffix}",
+                        "body": draft}}
+
+
 # ---------- 事件源（与动作分离；跨仓接入点见 CrossRepoSource） ----------
 
 class CrossRepoSource:
@@ -619,7 +631,8 @@ def plan_blocked(ev, rows, now):
              f"到期动作：{b['action']}。静默检出将跳过此行直至等待解除。")
     return [{"kind": "blocked-row",
              "text": f"行 #{row['id']} 登记合法等待：blocked_by+={b['object']}（到期动作：{b['action']}）",
-             "writes": 1, "draft": draft}]
+             "writes": 1, "draft": draft,
+             "update": {"id": row["id"], "set": {"blocked_by": new_blocked}}}]
 
 
 # ---------- 第 3 步：定时扫描（老化／静默检出／团队状态单） ----------
@@ -1187,7 +1200,10 @@ def plan_handoff(ev, rows, now):
     return [{"kind": "handoff-row",
              "text": (f"行 #{row['id']} 交接：owner {signer}→{h['target']}"
                       f"（gen {row['gen']}→{int(row['gen'] or 0) + 1}）：{h['note']}"),
-             "writes": 1, "draft": draft}]
+             "writes": 1, "draft": draft,
+             "update": {"id": row["id"],
+                        "set": {"owner": h["target"],
+                                "gen": int(row["gen"] or 0) + 1}}}]
 
 
 def _plan_inner(ev, rows, now, seen, stamps=None):
@@ -1278,7 +1294,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
         if fix:
             actions.append({"kind": "row-done",
                             "text": f"行 #{fix[0]['id']} 置 done（机读行已补，ref={fix[0]['ref']}）",
-                            "writes": 1, "draft": None})
+                            "writes": 1, "draft": None, "done": fix[0]["id"]})
         if review:
             r0 = review[0]
             m0 = teamlib.parse_meta(r0.get("meta", ""))
@@ -1338,7 +1354,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
     for r in matched:
         actions.append({"kind": "row-done",
                         "text": f"行 #{r['id']} 置 done（ref={r['ref']}，owner={r['owner']}）",
-                        "writes": 1, "draft": None})
+                        "writes": 1, "draft": None, "done": r["id"]})
     if t == "pr-merged":
         ml0 = parse_machine_line(ev["body"] or "")
         linked = [int(x) for x in CLOSES_RE.findall(ev["body"])]
@@ -1366,25 +1382,30 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                                         "src": f"pr-{ev['number']}:merged",
                                         "title": f"[续] #{no} 下一步（PR #{ev['number']} 合入后）",
                                         "meta": ""}})
-                actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
-                                "writes": 1,
-                                "draft": board_view(
-                                    no, projected,
-                                    f"PR #{ev['number']} 已合入，后继行已放给 {owner}", now)})
+                actions.append(board_view_action(
+                    no, projected,
+                    f"PR #{ev['number']} 已合入，后继行已放给 {owner}",
+                    now, ev, f"pr-{ev['number']}"))
                 continue
             if ml0.get("is_last") is False:
-                actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
-                                "writes": 1,
-                                "draft": board_view(
-                                    no, projected,
-                                    f"PR #{ev['number']} 已合入（机读行标末件：否），"
-                                    f"父单 #{no} 不核关闭，等末件合入", now)})
+                actions.append(board_view_action(
+                    no, projected,
+                    f"PR #{ev['number']} 已合入（机读行标末件：否），"
+                    f"父单 #{no} 不核关闭，等末件合入",
+                    now, ev, f"pr-{ev['number']}"))
                 continue
             body = (ev.get("issue_bodies") or {}).get(str(no), "")
             if body and MECH_RE.search(body):
                 actions.append({"kind": "close-issue",
                                 "text": f"关单 #{no}（关闭条件：机械，Closes 关键字）",
-                                "writes": 1, "draft": None})
+                                "writes": 1, "draft": None,
+                                "close_issue": {"repo": ev["repo"], "number": no},
+                                "comment": {
+                                    "repo": ev["repo"], "number": no,
+                                    "key": f"close-{no}-pr-{ev['number']}",
+                                    "body": (f"[clerk] 文员回执：PR #{ev['number']} 已合入，"
+                                             f"本单正文声明机械关闭条件（关闭条件：机械／"
+                                             f"auto-close: yes），文员已自动关单。")}})
                 note = f"PR #{ev['number']} 已合入，单已关（机械条件）"
             else:
                 if matched:
@@ -1404,9 +1425,8 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                                         "meta": teamlib.fmt_meta(
                                             {"identity": "missing"} if miss2 else {})}})
                 note = f"PR #{ev['number']} 已合入，待核关闭条件"
-            actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
-                            "writes": 1,
-                            "draft": board_view(no, projected, note, now)})
+            actions.append(board_view_action(
+                no, projected, note, now, ev, f"pr-{ev['number']}"))
     if t == "issue-closed":
         # S1：note 须按实际匹配情况措辞——旧版写死「全部板行 done」，
         # 板上有遗留活行（同单 pr-N 行、他单行）或零匹配时与投影视图自相矛盾。
@@ -1418,9 +1438,8 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
         else:
             note = (f"单已关闭，本单 {len(matched)} 行 done，"
                     f"板上仍有 {len(live_left)} 行未 done")
-        actions.append({"kind": "board-view", "text": f"单 #{ev['number']} 首行草稿",
-                        "writes": 1,
-                        "draft": board_view(ev["number"], projected, note, now)})
+        actions.append(board_view_action(
+            ev["number"], projected, note, now, ev, "issue-closed"))
     if not actions:
         actions.append(noop(f"无匹配板行（ref={thread_ref(ev)}），无动作"))
     return actions
@@ -1514,8 +1533,16 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
     with open(summary, "w", encoding="utf-8") as f:
         for a in actions:
             f.write(f"[{a['kind']}] {a['text']}\n")
+            if a.get("close_issue"):
+                f.write(f"  将关单：#{a['close_issue']['number']}（{a['close_issue'].get('repo')}）\n")
+            if a.get("comment"):
+                f.write(f"  将发评论：#{a['comment']['number']} key={a['comment'].get('key')} "
+                        f"正文首行：{(a['comment'].get('body') or '').splitlines()[0][:80]}\n")
         f.write(f"written={result['written']} skipped_dup={result['skipped_dup']} "
-                f"dropped={result['dropped']} failed={result['failed']}\n")
+                f"dropped={result['dropped']} failed={result['failed']} "
+                f"closed={result.get('closed')} commented={result.get('commented')} "
+                f"comment_skipped={result.get('comment_skipped')} "
+                f"unhandled={result.get('unhandled')}\n")
     log(f"影子执行：草稿 {n} 份落 clerk-drafts/，摘要 {summary}")
     return result
 
@@ -1624,6 +1651,19 @@ def bai0(argv=None):
             def delete_contents(self, repo, path, message, sha=None):
                 return team_transport.delete_contents(repo, path, message, sha)
 
+            # M1 issue 侧真投递：走 team_transport.call_api（凭据同 TEAM_AUTH，
+            # workflow 里即 CLERK_GH_TOKEN，四仓 Issues 读写）。
+            def patch_issue(self, repo, number, body):
+                return team_transport.call_api("PATCH", repo, f"issues/{number}", body)
+
+            def list_comments(self, repo, number):
+                return team_transport.call_api(
+                    "GET", repo, f"issues/{number}/comments?per_page=100")
+
+            def post_comment(self, repo, number, body):
+                return team_transport.call_api(
+                    "POST", repo, f"issues/{number}/comments", {"body": body})
+
         repo_full = ((payload.get("repository") or {}).get("full_name")
                      or iolive.REPO)
         _st, tree = team_transport.call_api(
@@ -1635,7 +1675,11 @@ def bai0(argv=None):
             os.path.join(repo_root, "board-archive"))
         result = writer.apply(kept, rows, shas, now, recent_writes=recent)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
-        f"dropped={result['dropped']} failed={result['failed']}")
+        f"dropped={result['dropped']} failed={result['failed']} "
+        f"closed={result.get('closed')} commented={result.get('commented')} "
+        f"comment_skipped={result.get('comment_skipped')}")
+    for kind, txt in result.get("unhandled") or ():
+        log(f"未执行（无可执行载荷，出声不静默）：[{kind}] {txt}")
     if mode == "shadow" and not result["failed"]:
         seen.add(ev["key"])  # 写成功后才记 seen（P0-6），影子 seen 随影子板提交
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),

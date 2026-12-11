@@ -30,6 +30,50 @@ MAX_WRITES_PER_HOUR = 20  # 与 clerk.emit 的计划上限同值，转正时以�
 COMMIT_PREFIX = "[clerk]"
 
 
+# ---------- M1：issue 侧真动作（关单／评论）与评论幂等 ----------
+
+def full_repo(repo):
+    """仓名 -> owner/repo 全名：已带 / 原样；短名（muse-pings 等）补 owner；
+    规范短名（pings/ops/trpg）走 teamlib.REPO_FULL。"""
+    repo = str(repo or "")
+    if "/" in repo:
+        return repo
+    if repo in teamlib.REPO_FULL:
+        return "by940528-sudo/" + teamlib.REPO_FULL[repo]
+    return "by940528-sudo/" + repo
+
+
+def clerk_marker(key):
+    """文员评论幂等标记：正文末尾的 HTML 注释，GitHub 页面不渲染、
+    API 可回读。key 为动作的稳定去重键（如 close-89-pr-981）。"""
+    return f"<!-- clerk:{key} -->"
+
+
+def with_clerk_marker(body, key):
+    body = body or ""
+    marker = clerk_marker(key)
+    return body if marker in body else body.rstrip() + f"\n\n{marker}"
+
+
+def has_clerk_marker(comments, key):
+    """已有评论列表（dict 列表，取 body）里是否已有同 key 标记。"""
+    marker = clerk_marker(key)
+    return any(marker in (c.get("body") or "") for c in comments or ())
+
+
+def _note_meta(existing_meta, draft):
+    """提示改向（M1 第 3 项）：给 agent 的提示/催办不走 GitHub 评论，
+    写进对应板行 meta 的 note 键（team next 读板时随行呈现）。
+    草稿压成单行（meta 列不许含制表/换行），超长截断留省略号。"""
+    meta = teamlib.parse_meta(existing_meta or "")
+    note = " ".join(str(draft or "").split())
+    if len(note) > 300:
+        note = note[:297] + "..."
+    if note:
+        meta["note"] = note
+    return teamlib.fmt_meta(meta)
+
+
 def count_recent_clerk_commits(commits, now, window=3600):
     """commits 为 (epoch, subject) 可迭代对象；数 window 秒内
     subject 以 [clerk] 开头的提交（熔断的真实判据，纯函数可测）。"""
@@ -86,9 +130,87 @@ class BoardWriter:
         rows = [dict(r) for r in rows]
         by_id = {r["id"]: r for r in rows}
         written, skipped_dup, failed, failed_detail = [], [], [], []
+        closed, commented, comment_skipped, unhandled = [], [], [], []
         dropped = 0
         used = recent_writes
         for a in actions:
+            if a.get("close_issue") or a.get("comment"):
+                # M1 真投递：PATCH 关单 + POST 回执评论（评论带幂等标记，
+                # 发前先查同 key 已发则跳过）。失败进 failed 出声，
+                # 不许再像旧版那样无载荷静默跳过。
+                if not a.get("writes"):
+                    unhandled.append((a.get("kind"), "issue 动作缺 writes"))
+                    continue
+                if used + a["writes"] > MAX_WRITES_PER_HOUR:
+                    dropped += 1
+                    continue
+                ci, cm = a.get("close_issue"), a.get("comment")
+                tgt = ci or cm
+                repo = full_repo(tgt.get("repo") or self.repo)
+                number = int(tgt["number"])
+                ok = True
+                if ci:
+                    patch = getattr(self.transport, "patch_issue", None)
+                    if patch is None:
+                        failed.append(number)
+                        failed_detail.append((f"issue-{number}", "no-patch-transport"))
+                        ok = False
+                    else:
+                        st, _d = patch(repo, number, {"state": "closed"})
+                        if st in (200, 201):
+                            closed.append(number)
+                        else:
+                            failed.append(number)
+                            failed_detail.append((f"issue-{number}", st))
+                            ok = False
+                if ok and cm:
+                    lister = getattr(self.transport, "list_comments", None)
+                    poster = getattr(self.transport, "post_comment", None)
+                    if lister is None or poster is None:
+                        failed.append(number)
+                        failed_detail.append((f"issue-{number}", "no-comment-transport"))
+                    else:
+                        st, existing = lister(repo, number)
+                        if st != 200:
+                            # 查不到已发评论就不发：宁可失败出声重试，
+                            # 不冒重复评论的风险（幂等优先）。
+                            failed.append(number)
+                            failed_detail.append((f"issue-{number}", f"list-comments-{st}"))
+                        elif cm.get("key") and has_clerk_marker(existing, cm["key"]):
+                            comment_skipped.append(cm["key"])
+                        else:
+                            body = (with_clerk_marker(cm.get("body"), cm["key"])
+                                    if cm.get("key") else (cm.get("body") or ""))
+                            st, _d = poster(repo, number, body)
+                            if st in (200, 201):
+                                commented.append(number)
+                            else:
+                                failed.append(number)
+                                failed_detail.append((f"issue-{number}", st))
+                if number in closed or number in commented or cm and cm.get("key") in comment_skipped:
+                    used += a["writes"]
+                continue
+            if a.get("done") and a.get("writes"):
+                if used + a["writes"] > MAX_WRITES_PER_HOUR:
+                    dropped += 1
+                    continue
+                row = by_id.get(a["done"])
+                if row is None:
+                    failed.append(a["done"])
+                    continue
+                row["state"] = "done"
+                if a.get("draft"):
+                    row["meta"] = _note_meta(row.get("meta"), a["draft"])
+                row["updated"] = now
+                sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
+                status = self._put_row(row, sha, f"{COMMIT_PREFIX} done #{row['id']}")
+                if status in (200, 201):
+                    written.append(row["id"])
+                    used += a["writes"]
+                else:
+                    failed.append(row["id"])
+                    failed_detail.append((row["id"], status))
+                continue
             if a.get("archive") and a.get("writes"):
                 if used + a["writes"] > MAX_WRITES_PER_HOUR:
                     dropped += 1
@@ -124,12 +246,19 @@ class BoardWriter:
                 continue
             payload = a.get("row") or a.get("update")
             if not payload or not a.get("writes"):
+                if a.get("writes"):
+                    # 有写入意图却无任何可执行载荷：出声记 unhandled，
+                    # 不许静默跳过（调用方会打日志；关单/评论类走上方
+                    # 真投递分支，不会落到这里）。
+                    unhandled.append((a.get("kind"), (a.get("text") or "")[:80]))
                 continue
             if used + a["writes"] > MAX_WRITES_PER_HOUR:
                 dropped += 1
                 continue
             if a.get("row"):
                 new = dict(a["row"])
+                if a.get("draft"):
+                    new["meta"] = _note_meta(new.get("meta"), a["draft"])
                 src = new.get("src")
                 if src:
                     dup = next((r for r in rows
@@ -182,7 +311,11 @@ class BoardWriter:
                 if row is None:
                     failed.append(upd["id"])
                     continue
-                for k, v in (upd.get("set") or {}).items():
+                upd_set = dict(upd.get("set") or {})
+                if a.get("draft"):
+                    upd_set["meta"] = _note_meta(
+                        upd_set.get("meta", row.get("meta")), a["draft"])
+                for k, v in upd_set.items():
                     row[k] = v
                 row["updated"] = now
                 sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
@@ -196,7 +329,9 @@ class BoardWriter:
                     failed_detail.append((row["id"], status))
         return {"written": written, "skipped_dup": skipped_dup,
                 "dropped": dropped, "failed": failed,
-                "failed_detail": failed_detail, "rows": rows}
+                "failed_detail": failed_detail, "rows": rows,
+                "closed": closed, "commented": commented,
+                "comment_skipped": comment_skipped, "unhandled": unhandled}
 
 
 class LocalTransport:
@@ -224,3 +359,39 @@ class LocalTransport:
         except FileNotFoundError:
             return 404, {}
         return 200, {}
+
+    # 影子 issue 侧：关单/评论只落 root/clerk-issues-shadow/<号>.json，
+    # 真实单据零写入；影子 diff 清单从这些文件读「将关哪张、将发哪条」。
+    def _issue_path(self, number):
+        return os.path.join(self.root, "clerk-issues-shadow", f"{number}.json")
+
+    def _load_issue(self, number):
+        import json
+        path = self._issue_path(number)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        return {"number": number, "state": "open", "comments": []}
+
+    def _save_issue(self, data):
+        import json
+        path = self._issue_path(data["number"])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+
+    def patch_issue(self, repo, number, body):
+        data = self._load_issue(number)
+        if (body or {}).get("state"):
+            data["state"] = body["state"]
+        self._save_issue(data)
+        return 200, data
+
+    def list_comments(self, repo, number):
+        return 200, self._load_issue(number)["comments"]
+
+    def post_comment(self, repo, number, body):
+        data = self._load_issue(number)
+        data["comments"].append({"body": body})
+        self._save_issue(data)
+        return 201, {}

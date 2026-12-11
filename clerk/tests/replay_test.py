@@ -1249,5 +1249,120 @@ class SuccessorRowTest(unittest.TestCase):
         self.assertEqual(actions[0]["update"]["set"]["gen"], 4)
 
 
+
+class LiveExecutionTest(unittest.TestCase):
+    """M1 组：执行级断言（文员波第 3 波）——夹具事件经 iolive 执行层后，
+    在替身 API 上断言真实调用与终态，不只断言计划形状：
+    PR 合入＋Closes＋机械条件 -> 目标单终态 closed、回执评论已发出
+    （带 clerk 幂等标记、重放不重发）；关单失败出声进 failed；
+    给 agent 的提示改向板行 meta.note、不发 GitHub 评论；
+    无载荷的写入动作进 unhandled 出声、不再静默跳过。"""
+
+    def _transport(self, patch_status=200):
+        class FakeIssueTransport:
+            def __init__(self):
+                self.puts = []
+                self.patches = []
+                self.issues = {89: {"state": "open", "comments": []}}
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append((path, content, message, sha))
+                return 201, {}
+
+            def delete_contents(self, repo, path, message, sha=None):
+                return 200, {}
+
+            def patch_issue(self, repo, number, body):
+                self.patches.append((repo, number, body))
+                if patch_status in (200, 201):
+                    self.issues[number]["state"] = body.get("state", "open")
+                return patch_status, {}
+
+            def list_comments(self, repo, number):
+                return 200, list(self.issues[number]["comments"])
+
+            def post_comment(self, repo, number, body):
+                self.issues[number]["comments"].append({"body": body})
+                return 201, {}
+
+        return FakeIssueTransport()
+
+    def _mech_actions(self):
+        with open(os.path.join(FIX, "pr-merged-mech-981.json"),
+                  encoding="utf-8") as f:
+            payload = json.load(f)
+        ev = clerk_mod.normalize_event(payload, "pull_request")
+        rows = clerk_mod.load_board(os.path.join(FIX, "board-m1"))
+        return clerk_mod.plan(ev, rows, NOW_I, set()), rows
+
+    def test_m1_close_issue_executes_to_closed_with_receipt(self):
+        import iolive
+        actions, rows = self._mech_actions()
+        # 计划级断言保留：计划里有 close-issue（原有口径不删）
+        self.assertIn("close-issue", [a["kind"] for a in actions])
+        ft = self._transport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply(actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
+        # 执行级断言：真实 PATCH 调用 + 目标单终态 closed
+        self.assertEqual(ft.patches,
+                         [("by940528-sudo/muse-pings", 89, {"state": "closed"})])
+        self.assertEqual(ft.issues[89]["state"], "closed")
+        self.assertEqual(res["closed"], [89])
+        self.assertEqual(res["failed"], [])
+        # 回执评论已发出且带幂等标记；板视图回执也已发出
+        bodies = [c["body"] for c in ft.issues[89]["comments"]]
+        self.assertTrue(any("文员回执" in b and "<!-- clerk:close-89-pr-981 -->" in b
+                            for b in bodies), bodies)
+        self.assertEqual(res["commented"], [89, 89])
+        # 匹配板行经 done 载荷真置 done（put_contents 真调用、终态 done）
+        row981 = [r for r in res["rows"] if r["id"] == 981][0]
+        self.assertEqual(row981["state"], "done")
+        self.assertTrue(any(p[0] == "board/981.tsv" for p in ft.puts))
+        # 重放同一计划：评论幂等——同 key 已发则跳过，不产生第二条回执
+        res2 = w.apply(actions, res["rows"], {"board/981.tsv": "sha981b"}, NOW_I)
+        bodies2 = [c["body"] for c in ft.issues[89]["comments"]]
+        self.assertEqual(len([b for b in bodies2 if "close-89-pr-981" in b]), 1)
+        self.assertIn("close-89-pr-981", res2["comment_skipped"])
+
+    def test_m1_close_failure_is_loud_no_comment(self):
+        import iolive
+        actions, rows = self._mech_actions()
+        ft = self._transport(patch_status=403)
+        res = iolive.BoardWriter(ft).apply(
+            actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
+        self.assertEqual(ft.issues[89]["state"], "open")
+        self.assertIn(89, res["failed"])
+        self.assertIn(("issue-89", 403), res["failed_detail"])
+        # 关单失败不发「已关」回执
+        self.assertFalse(any("文员回执" in c["body"]
+                             for c in ft.issues[89]["comments"]))
+
+    def test_m1_prompt_goes_to_row_meta_note_not_comment(self):
+        import iolive
+        import teamlib
+        ft = self._transport()
+        act = {"kind": "ask-row", "text": "建行", "writes": 1,
+               "draft": "@bai3 已建行：请确认关闭条件。",
+               "row": {"owner": "bai3", "state": "ready", "ref": "pings#221",
+                       "title": "[问] 请确认", "kind": "ask",
+                       "src": "comment-9201", "due": 1796852100, "meta": ""}}
+        res = iolive.BoardWriter(ft).apply([act], [], {}, NOW_I)
+        self.assertEqual(res["written"], [1])
+        meta = teamlib.parse_meta(res["rows"][0]["meta"])
+        self.assertIn("请确认关闭条件", meta.get("note", ""))
+        # 提示不走 GitHub 评论：替身单据侧零评论、零 PATCH
+        self.assertEqual(ft.patches, [])
+        self.assertTrue(all(not i["comments"] for i in ft.issues.values()))
+
+    def test_m1_unhandled_write_action_is_loud(self):
+        import iolive
+        ft = self._transport()
+        act = {"kind": "team-status", "text": "状态单", "writes": 1,
+               "draft": "状态单全文"}
+        res = iolive.BoardWriter(ft).apply([act], [], {}, NOW_I)
+        self.assertEqual([k for k, _t in res["unhandled"]], ["team-status"])
+        self.assertEqual(res["written"], [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

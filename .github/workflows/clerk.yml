@@ -32,7 +32,7 @@ concurrency:
 
 permissions:
   contents: read
-  issues: read
+  issues: write # M1：文员真关单/发回执评论（实际凭据走 CLERK_GH_TOKEN）
   pull-requests: read
 
 jobs:
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # shadow 提交 board-shadow/clerk-drafts 用
-      issues: read
+      issues: write # M1：PATCH 关单＋POST 回执评论
       pull-requests: read
     env:
       CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
@@ -69,7 +69,9 @@ jobs:
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
           TEAM_AUTH: env:CLERK_GH_TOKEN
-          CLERK_GH_TOKEN: ${{ github.token }}
+          # M1 接线修正：此前误填 github.token（受 job 权限封顶、写不动
+          # issues），改用仓 secret CLERK_GH_TOKEN（四仓 Issues 读写）。
+          CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
         run: |
           EVENT_NAME="${{ github.event_name }}"
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
