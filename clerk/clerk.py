@@ -1328,6 +1328,7 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
                         f"正文首行：{(a['comment'].get('body') or '').splitlines()[0][:80]}\n")
         f.write(f"written={result['written']} skipped_dup={result['skipped_dup']} "
                 f"dropped={result['dropped']} failed={result['failed']} "
+                f"failed_detail={result.get('failed_detail')} "
                 f"closed={result.get('closed')} commented={result.get('commented')} "
                 f"comment_skipped={result.get('comment_skipped')}\n")
     log(f"影子执行：草稿 {n} 份落 clerk-drafts/，摘要 {summary}")
@@ -1465,6 +1466,21 @@ def bai0(argv=None):
             def delete_contents(self, repo, path, message, sha=None):
                 return team_transport.delete_contents(repo, path, message, sha)
 
+            def get_contents(self, repo, path):
+                """重读现行文件（iolive 冲突重试用）：Contents GET ->
+                (status, text, sha)，非 200 或形状不对原样回状态码。"""
+                import base64
+                st, data = team_transport.call_api(
+                    "GET", repo, f"contents/{path}")
+                if st != 200 or not isinstance(data, dict):
+                    return st, None, None
+                try:
+                    text = base64.b64decode(
+                        data.get("content") or "").decode("utf-8")
+                except Exception:
+                    return st, None, None
+                return 200, text, data.get("sha")
+
             # M1 issue 侧真投递：凭据与写板分开——写板走 TEAM_AUTH
             # （workflow 的 github.token，有 contents:write）；issue 侧走
             # CLERK_GH_TOKEN（四仓 Issues 读写、无 contents 权限，写板会
@@ -1506,6 +1522,7 @@ def bai0(argv=None):
         result = writer.apply(kept, rows, shas, now, recent_writes=recent)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"dropped={result['dropped']} failed={result['failed']} "
+        f"failed_detail={result.get('failed_detail')} "
         f"closed={result.get('closed')} commented={result.get('commented')} "
         f"comment_skipped={result.get('comment_skipped')}")
     if mode == "shadow" and not result["failed"]:
@@ -1513,7 +1530,20 @@ def bai0(argv=None):
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),
                   "w", encoding="utf-8") as f:
             json.dump(sorted(seen), f, ensure_ascii=False)
-    return 0 if not result["failed"] else 1
+    # 分级退出（B 方案）：个别行失败（已重试一次）只警告退出 0，
+    # 靠下一轮幂等重规划自愈；全灭/系统性错误才判红退出 1。
+    code = iolive.grade_round(result)
+    if result["failed"]:
+        if code:
+            log(f"整轮判红：failed={result['failed']} "
+                f"failed_detail={result.get('failed_detail')}"
+                f"（写尝试全部失败或系统性错误）")
+        else:
+            log(f"警告：{len(result['failed'])} 项写失败，整轮已完成、"
+                f"按分级退出 0（失败行下一轮幂等重规划）："
+                f"failed={result['failed']} "
+                f"failed_detail={result.get('failed_detail')}")
+    return code
 
 
 if __name__ == "__main__":

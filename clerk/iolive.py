@@ -15,6 +15,11 @@
   跨进程成立），与本轮计划数合计不超 MAX_WRITES_PER_HOUR；
 - seen 在写成功后才记：apply() 只把真正落盘的动作回报给调用方，
   调用方据此记 seen；失败/被熔断丢弃的事件不进 seen，下轮可重试。
+- 写冲突处置（B 方案）：已存在行按快照 sha 落写撞 409（快照后被
+  并发提交改过）时，重读当前行、把本轮字段改动重放上去、用新 sha
+  只重试一次；非冲突错误不重试。整轮退出分级见 grade_round()：
+  个别行失败只警告退出 0，全灭/系统性错误才退出 1——失败行靠下一
+  轮幂等重规划自愈，不许整轮判红放大成假事故，也不许静默吞。
 
 行文件读写：读走调用方给的快照（rows＋shas，与 team read_state 同形），
 写走 transport.put_contents(REPO, board/<id>.tsv, dump_row, msg, sha)。
@@ -28,6 +33,27 @@ import teamlib  # noqa: E402
 REPO = "by940528-sudo/muse-pings"
 MAX_WRITES_PER_HOUR = 20  # 与 clerk.emit 的计划上限同值，转正时以本处为准
 COMMIT_PREFIX = "[clerk]"
+CONFLICT_STATUS = 409  # Contents PUT 的 sha 与现行 blob 不符（快照后被并发改过）
+AUTH_FAIL_STATUSES = (401, 403)
+
+
+def grade_round(result):
+    """整轮退出分级（B 方案，用户 2026-12-11 亲点）：个别行写失败
+    （已在 _write_existing 里重试一次仍没成）只出声警告、退出 0——
+    失败行靠下一轮幂等重规划自愈，整轮判红只会把日常 CAS 冲突
+    放大成假事故。退出 1 只留三种：本轮写尝试全部失败、系统性
+    错误（多条 401/403，多为凭据/权限问题）、整轮未跑完（崩溃
+    由进程非零退出天然覆盖，不在此函数内判）。"""
+    failed = result.get("failed") or []
+    if not failed:
+        return 0
+    done_ok = sum(len(result.get(k) or []) for k in
+                  ("written", "closed", "commented", "comment_skipped"))
+    if done_ok == 0:
+        return 1
+    auth = sum(1 for _key, st in (result.get("failed_detail") or [])
+               if st in AUTH_FAIL_STATUSES)
+    return 1 if auth >= 2 else 0
 
 
 # ---------- M1：issue 侧真动作（关单／评论）与评论幂等 ----------
@@ -119,6 +145,47 @@ class BoardWriter:
             teamlib.dump_row(row), message, expect_sha)
         return status
 
+    def _read_current(self, path):
+        """重读仓内当前行文件 -> (row, sha)；传输无 get_contents、
+        读失败或内容解析不出恰一行时返回 (None, None)，调用方
+        据此放弃重试（不拿旧 sha 硬写、不无 sha 覆盖）。"""
+        getter = getattr(self.transport, "get_contents", None)
+        if getter is None:
+            return None, None
+        try:
+            status, text, sha = getter(self.repo, path)
+        except Exception:
+            return None, None
+        if status != 200 or not text:
+            return None, None
+        parsed = teamlib.parse_board(text)
+        if len(parsed) != 1:
+            return None, None
+        return parsed[0], sha
+
+    def _write_existing(self, row, mutate, expect_sha, message):
+        """写已存在行（done／update 共用）：先按快照行＋mutate 改动
+        落写；撞 409（快照后该行被并发提交改过）时重读当前行、把
+        mutate 重放上去、用新 sha 只重试一次——不覆盖并发改动、
+        不重试非冲突错误。返回 (status, final)：成功时 final 为
+        实际落盘的行 dict，失败时为 None、status 为末次状态码。"""
+        cand = dict(row)
+        mutate(cand)
+        status = self._put_row(cand, expect_sha, message)
+        if status in (200, 201):
+            return status, cand
+        if status != CONFLICT_STATUS:
+            return status, None
+        fresh, fresh_sha = self._read_current(
+            f"{self.board_dir_name}/{row['id']}.tsv")
+        if fresh is None or fresh.get("id") != row["id"] or not fresh_sha:
+            return status, None
+        mutate(fresh)
+        status = self._put_row(fresh, fresh_sha, message)
+        if status in (200, 201):
+            return status, fresh
+        return status, None
+
     def apply(self, actions, rows, shas, now, recent_writes=0):
         """执行 plan 动作里带结构化载荷的部分（row=新建行，update=改行）。
 
@@ -197,13 +264,20 @@ class BoardWriter:
                 if row is None:
                     failed.append(a["done"])
                     continue
-                row["state"] = "done"
-                if a.get("draft"):
-                    row["meta"] = _note_meta(row.get("meta"), a["draft"])
-                row["updated"] = now
+
+                def _mark_done(r, _draft=a.get("draft")):
+                    r["state"] = "done"
+                    if _draft:
+                        r["meta"] = _note_meta(r.get("meta"), _draft)
+                    r["updated"] = now
+
                 sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
-                status = self._put_row(row, sha, f"{COMMIT_PREFIX} done #{row['id']}")
-                if status in (200, 201):
+                status, final = self._write_existing(
+                    row, _mark_done, sha,
+                    f"{COMMIT_PREFIX} done #{row['id']}")
+                if final is not None:
+                    row.clear()
+                    row.update(final)
                     written.append(row["id"])
                     used += a["writes"]
                 else:
@@ -224,15 +298,19 @@ class BoardWriter:
                     self.repo, f"{self.archive_dir_name}/{row['id']}.tsv",
                     teamlib.dump_row(row), msg, None)
                 ok = st in (200, 201, 422)  # 422：归档副本已存在
+                st2 = None
                 if ok:
                     dele = getattr(self.transport, "delete_contents", None)
                     if dele is None:
                         ok = False
                     else:
-                        st2, _ = dele(
-                            self.repo,
-                            f"{self.board_dir_name}/{row['id']}.tsv", msg,
-                            shas.get(f"{self.board_dir_name}/{row['id']}.tsv"))
+                        path = f"{self.board_dir_name}/{row['id']}.tsv"
+                        st2, _ = dele(self.repo, path, msg, shas.get(path))
+                        if st2 == CONFLICT_STATUS:
+                            # 删原件撞并发改动：重读新 sha 只重试一次
+                            _cur, fresh_sha = self._read_current(path)
+                            if fresh_sha:
+                                st2, _ = dele(self.repo, path, msg, fresh_sha)
                         ok = st2 in (200, 201)
                 if ok:
                     rows.remove(row)
@@ -242,6 +320,8 @@ class BoardWriter:
                     used += a["writes"]
                 else:
                     failed.append(row["id"])
+                    if st2 is not None:
+                        failed_detail.append((row["id"], st2))
                 continue
             payload = a.get("row") or a.get("update")
             if not payload or not a.get("writes"):
@@ -306,16 +386,23 @@ class BoardWriter:
                     failed.append(upd["id"])
                     continue
                 upd_set = dict(upd.get("set") or {})
-                if a.get("draft"):
-                    upd_set["meta"] = _note_meta(
-                        upd_set.get("meta", row.get("meta")), a["draft"])
-                for k, v in upd_set.items():
-                    row[k] = v
-                row["updated"] = now
+
+                def _apply_upd(r, _set=upd_set, _draft=a.get("draft")):
+                    s = dict(_set)
+                    if _draft:
+                        s["meta"] = _note_meta(
+                            s.get("meta", r.get("meta")), _draft)
+                    for k, v in s.items():
+                        r[k] = v
+                    r["updated"] = now
+
                 sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
-                msg = f"{COMMIT_PREFIX} update #{row['id']}"
-                status = self._put_row(row, sha, msg)
-                if status in (200, 201):
+                status, final = self._write_existing(
+                    row, _apply_upd, sha,
+                    f"{COMMIT_PREFIX} update #{row['id']}")
+                if final is not None:
+                    row.clear()
+                    row.update(final)
                     written.append(row["id"])
                     used += a["writes"]
                 else:
@@ -353,6 +440,16 @@ class LocalTransport:
         except FileNotFoundError:
             return 404, {}
         return 200, {}
+
+    def get_contents(self, repo, path):
+        """影子重读：本地文件即当前行，sha 不适用回 None（本地写
+        不带 sha 校验、不会撞 409，此口仅为与 live 传输同形）。"""
+        dest = os.path.join(self.root, path)
+        try:
+            with open(dest, encoding="utf-8") as f:
+                return 200, f.read(), None
+        except FileNotFoundError:
+            return 404, None, None
 
     # 影子 issue 侧：关单/评论只落 root/clerk-issues-shadow/<号>.json，
     # 真实单据零写入；影子 diff 清单从这些文件读「将关哪张、将发哪条」。
