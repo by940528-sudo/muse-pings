@@ -284,7 +284,7 @@ class ReworkB1StatusBlockTest(unittest.TestCase):
 
 
 class ReworkB2IdempotentTest(unittest.TestCase):
-    """B2：轮次计数幂等、动作组熔断整组、部分失败可补账。"""
+    """B2：轮次计数幂等、动作组整组执行（熔断已删）、部分失败可补账。"""
 
     def _apply_meta(self, rows, actions):
         for a in actions:
@@ -326,28 +326,27 @@ class ReworkB2IdempotentTest(unittest.TestCase):
         ledger = next(a for a in again if a["kind"] == "rounds-ledger")
         self.assertTrue(ledger["comment"]["body"].startswith("轮次：3/3"))
 
-    def test_circuit_breaker_keeps_group_whole(self):
+    def test_group_kept_whole_no_circuit_breaker(self):
+        # 熔断已删（2026-12-11，main，用户亲示）：B2「动作组不拆散」
+        # 由不设写入上限满足——emit 全数保留、apply 整组执行，
+        # 不再有 circuit-dropped/dropped 静默丢弃路径。
         rows = [row(700, owner="bai1", ref="pings#39",
                     meta=teamlib.fmt_meta({"rounds": "2"}))]
         actions = clerk_mod.plan(
             verdict_ev("[bai1] /verdict changes ｜ 不行"), rows, NOW, set())
         self.assertTrue(all(a.get("group") for a in actions
                             if a["writes"]))
-        # recent_writes=19：预算只剩 1，整组丢弃（不只剩计数落板）
-        kept = clerk_mod.emit(actions, recent_writes=19, return_kept=True)
-        self.assertEqual([a["kind"] for a in kept], ["circuit-dropped"])
+        kept = clerk_mod.emit(actions, return_kept=True)
+        self.assertEqual([a["kind"] for a in kept],
+                         [a["kind"] for a in actions])
         t = FakeTransport({})
-        res = iolive.BoardWriter(t).apply(kept, rows, {}, NOW,
-                                          recent_writes=19)
-        self.assertEqual(res["written"], [])
-        self.assertTrue(res["failed"])  # 计 failed 待重试，不静默
-        self.assertEqual(res["dropped"], len(actions))
-        # 直达 apply 同样整组丢弃
-        res2 = iolive.BoardWriter(FakeTransport({})).apply(
-            actions, rows, {}, NOW, recent_writes=19)
-        self.assertEqual(res2["written"], [])
-        self.assertTrue(res2["failed"])
-        self.assertEqual(res2["dropped"], len(actions))
+        res = iolive.BoardWriter(t).apply(kept, rows, {}, NOW)
+        self.assertNotIn("dropped", res)
+        self.assertEqual(res["failed"], [])
+        # 整组都落了：计数行更新＋账评论＋耗尽池行（或状态块维护）
+        self.assertTrue(res["written"])
+        self.assertTrue(res["commented"] or res["patched"]
+                        or res["patch_skipped"])
 
 
 class ReworkB3RoundGuardTest(unittest.TestCase):
@@ -427,12 +426,18 @@ class ReworkB5ScanTest(unittest.TestCase):
             clerk_mod.plan_bookkeep_scan(self._ev(snap), rows, NOW), [])
 
     def test_home_error_and_truncated_speak(self):
+        # main 2026-12-11 起 muse-pings 本仓亦入对账：本仓 error 由
+        # 对账段出声（B5 不静默），状态块段不重复报；truncated 仍
+        # 由状态块段出声。两段合看不断声。
         snap = {"muse-pings": {"error": "RuntimeError: GET -> 500"},
                 "muse-ops": {"open_issues": [], "open_prs": [],
                              "truncated": True}}
-        acts = clerk_mod.plan_bookkeep_scan(self._ev(snap), [], NOW)
+        ev = self._ev(snap)
+        acts = (clerk_mod.plan_xrepo_reconcile(ev, [], NOW)
+                + clerk_mod.plan_bookkeep_scan(ev, [], NOW))
         texts = "；".join(a["text"] for a in acts)
         self.assertIn("muse-pings 快照读取失败", texts)
+        self.assertEqual(texts.count("muse-pings 快照读取失败"), 1)
         self.assertIn("muse-ops 列表命中上限被截断", texts)
 
     def test_capped_branch_and_rotation(self):

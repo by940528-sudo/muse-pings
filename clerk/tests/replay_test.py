@@ -26,7 +26,7 @@
   L. 定时扫描·静默检出（第 3 步-3）：戳龄 >T1=1 小时且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日三人／改派；全行被 blocked_by 覆盖或无行 -> 跳过；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1）＋回确认评论；缺交接说明 -> 草稿请补；对象即本人／本线程无署名者行 -> 不交接
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
-  X. 跨仓对账（M7）：schedule 快照与活板对账——四仓开放 PR 缺审查行补建池子行（已有 done 行不复活）、已合入 PR 关联机械单真关单＋回执；单仓快照失败出声跳过；执行级断言验恰建一次与重放幂等
+  X. 跨仓对账（M7）：schedule 快照与活板对账——五仓（含本仓 muse-pings）开放 PR 缺审查行补建池子行（已有 done 行不复活；本仓只补审查行不代关）、已合入 PR 关联机械单真关单＋回执；单仓快照失败出声跳过；执行级断言验恰建一次与重放幂等
 硬约束断言：回放前后夹具板行文件字节不变；--live 未放行时被拒绝（退出码 2）。
 
 用法：python3 clerk/tests/replay_test.py [-v]
@@ -172,7 +172,7 @@ class ReplayTest(unittest.TestCase):
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("建「补机读行」行给 bai4：ref=pings#203，PR #203 缺机读行（缺审查者）", r.stdout)
-        self.assertIn("草稿｜@bai4 PR #203 正文首行缺有效的机读行（缺审查者），文员无法建待审行。", r.stdout)
+        self.assertIn("草稿｜@bai4 PR #203 正文开头缺有效的机读行（缺审查者），文员无法建待审行。", r.stdout)
         self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：bai0`。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         # F4. 缺机读行、补行已在 -> 不再提醒、不建行
@@ -184,13 +184,14 @@ class ReplayTest(unittest.TestCase):
         self.assertNotIn("建「补机读行」行给", r2.stdout)
         self.assertNotIn("草稿｜", r2.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
-        # F4b. 缺机读行、连执行人代号都没有 -> 补机读行行暂缓，只留评论草稿
+        # F4b. 缺机读行、连执行人代号都没有 -> 补机读行行暂缓，改在 PR 上
+        # 发提示评论（2026-12-11 修：旧版只留日志草稿、从未真发，#39/#45/#46）
         r3 = run("--event-name", "pull_request",
                  "--event-file", os.path.join(FIX, "pr-opened-205.json"),
                  "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r3.returncode, 0, r3.stderr)
-        self.assertIn("PR #205 缺机读行（缺审查者），且执行人代号未知，补机读行行暂缓，只留评论草稿", r3.stdout)
-        self.assertIn("草稿｜PR #205 正文首行缺有效的机读行（缺审查者），文员无法建待审行，也无法确定执行人代号。", r3.stdout)
+        self.assertIn("PR #205 缺机读行（缺审查者），且执行人代号未知，补机读行行暂缓，在 PR 上发提示评论", r3.stdout)
+        self.assertIn("草稿｜PR #205 正文开头缺有效的机读行（缺审查者），文员无法建待审行，也无法确定执行人代号。", r3.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
     def test_f_pr_edited_adds_machine_line(self):
@@ -719,7 +720,8 @@ class GhSourceShapeTest(unittest.TestCase):
 
 class IoLiveTest(unittest.TestCase):
     """R 组：live 写路径（外部评审 P0-6）——CAS 复用、src 幂等、
-    熔断按 [clerk] 提交计数、seen 写成功后才记、写入边界校验。
+    不设写入上限（2026-12-11 删熔断：大批量计划全数执行、无丢弃）、
+    seen 写成功后才记、写入边界校验。
     干跑硬约束不变：iolive 只单测，不接 clerk bai0。"""
 
     def _writer(self):
@@ -835,15 +837,22 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(res["failed"], [])
         self.assertEqual(len(ft.puts), 31)
 
-    def test_r_breaker_counts_recent_commits(self):
-        import iolive
-        commits = [(NOW_I - 60, "[clerk] add #1"), (NOW_I - 120, "[clerk] update #2"),
-                   (NOW_I - 7200, "[clerk] add #0"), (NOW_I - 30, "team next by bai4")]
-        self.assertEqual(iolive.count_recent_clerk_commits(commits, NOW_I), 2)
-        w, _ft = self._writer()
-        res = w.apply([self._ask_action()], [], {}, NOW_I, recent_writes=20)
-        self.assertEqual(res["dropped"], 1)
-        self.assertEqual(res["written"], [])
+    def test_r_no_write_cap_big_batch(self):
+        # 2026-12-11 删熔断：计划项数超过旧上限 20 也全数执行、无丢弃
+        # （旧版按最近 60 分钟 [clerk] 提交数熔断，超额静默丢弃并只
+        # 在结果里留 dropped 计数——待审行即如此被饿死）。
+        w, ft = self._writer()
+        acts = []
+        for i in range(25):
+            a = self._ask_action()
+            a["row"] = {**a["row"], "src": f"comment-{9000 + i}",
+                        "ref": f"pings#{300 + i}"}
+            acts.append(a)
+        res = w.apply(acts, [], {}, NOW_I)
+        self.assertEqual(len(res["written"]), 25)
+        self.assertEqual(res["failed"], [])
+        self.assertNotIn("dropped", res)
+        self.assertEqual(len(ft.puts), 25)
 
     def test_r_owner_boundary_rejects_bad_owner(self):
         w, ft = self._writer()
@@ -1500,6 +1509,113 @@ class XRepoReconcileTest(unittest.TestCase):
         self.assertIn("close-muse-ops-78-pr-31", res2["comment_skipped"])
         self.assertEqual(set(res2["skipped_dup"]),
                          {"xrepo-pr-muse-exp-16", "xrepo-pr-muse-ops-32"})
+
+    def test_x_reconcile_pings_backfills_review_row_only(self):
+        # 2026-12-11：muse-pings 本仓入对账——开放 PR 缺审查行补建
+        # （与跨仓同一幂等判据：已有行不重建）；本仓已合入 PR 纵有
+        # 机械关闭声明也不由对账代关（走事件链第 1 步）。
+        import xrepos
+        self.assertIn("muse-pings", xrepos.XREPO_REPOS)
+        self.assertEqual(tuple(xrepos.XREPO_REPOS),
+                         tuple(clerk_mod.XREPO_REPOS))
+        snap = {"muse-pings": {
+            "open_prs": [
+                {"number": 40, "title": "本仓待审行漏建",
+                 "body": "代次：1｜执行人：bai1｜审查者：bai2｜验收人：bai0"},
+                {"number": 41, "title": "已有待审行",
+                 "body": "代次：1｜执行人：bai1｜审查者：bai2"}],
+            "merged_prs": [{"number": 39, "title": "已合入",
+                            "body": "Closes #88"}],
+            "issue_bodies": {"88": "正文。\n关闭条件：机械"},
+            "issue_states": {"88": "open"}}}
+        ev = {"type": "schedule", "xrepo": snap}
+        rows = [{"id": 5, "owner": "bai2", "state": "ready",
+                 "blocked_by": [], "lease_until": 0, "gen": 1,
+                 "ref": "pings#41", "title": "[审] PR #41",
+                 "updated": NOW_I, "kind": "review", "src": "pr-41",
+                 "due": 0, "holder": "", "meta": ""}]
+        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        review = [a for a in actions if a["kind"] == "review-row"]
+        self.assertEqual(len(review), 1)
+        self.assertEqual(review[0]["row"]["ref"], "pings#40")
+        self.assertEqual(review[0]["row"]["owner"], "pool")
+        self.assertEqual(review[0]["row"]["src"],
+                         "xrepo-pr-muse-pings-40")
+        self.assertEqual([a for a in actions if a.get("close_issue")], [])
+
+
+class MachineLineWindowTest(unittest.TestCase):
+    """2026-12-11 修：机读行前 5 行窗口解析（容忍引用行开头、字段
+    分两行）＋实在解析不出时在 PR 上真发提示评论（不再只留草稿）。"""
+
+    def test_parse_quote_first_line(self):
+        # #39/#45 形态：首行是引用行，机读字段在第二行
+        body = ("> 交件待审｜板行 #701\n"
+                "代次：2｜执行人：bai5｜审查者：bai3｜验收人：bai0\n\n正文。")
+        ml = clerk_mod.parse_machine_line(body)
+        self.assertTrue(ml["valid"])
+        self.assertEqual(ml["author"], "bai5")
+        self.assertEqual(ml["reviewer"], "bai3")
+        self.assertEqual(ml["gen"], "2")
+
+    def test_parse_fields_split_two_lines(self):
+        # #46 形态：首行只有代次与执行人，审查者在第二行
+        body = "代次：2｜执行人：bai5\n审查者：bai3｜验收人：bai0\n\n正文。"
+        ml = clerk_mod.parse_machine_line(body)
+        self.assertTrue(ml["valid"])
+        self.assertEqual(ml["author"], "bai5")
+        self.assertEqual(ml["reviewer"], "bai3")
+
+    def test_parse_beyond_window_not_picked_up(self):
+        # 窗口（前 5 行）之外的字段不认，防正文后文随口提及误取
+        body = "\n".join(["正文一行。"] * 6
+                         + ["代次：2｜执行人：bai5｜审查者：bai3"])
+        ml = clerk_mod.parse_machine_line(body)
+        self.assertFalse(ml["valid"])
+        self.assertIsNone(ml["reviewer"])
+
+    def test_no_machine_line_posts_real_comment(self):
+        # 完全无机读行：计划出真评论动作（带 comment 载荷），经
+        # iolive 真投递到 PR 线程；重放同动作不重复发（幂等标记）。
+        import iolive
+        ev = {"key": "pr-999:opened", "type": "pr-opened",
+              "repo": "muse-pings", "number": 999,
+              "body": "只有正文，无机读行。", "title": "无机读行 PR",
+              "action": "opened", "head": ""}
+        actions = clerk_mod.plan(ev, [], NOW_I, set())
+        comments = [a for a in actions if a.get("comment")]
+        self.assertEqual(len(comments), 1)
+        self.assertEqual(comments[0]["comment"]["number"], 999)
+        self.assertIn("代次：N｜执行人：代号｜审查者：代号",
+                      comments[0]["comment"]["body"])
+
+        class FakeTransport:
+            def __init__(self):
+                self.comments = []
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append(path)
+                return 201, {}
+
+            def list_comments(self, repo, number):
+                return 200, list(self.comments)
+
+            def post_comment(self, repo, number, body):
+                self.comments.append({"body": body})
+                return 201, {}
+
+        ft = FakeTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply(actions, [], {}, NOW_I)
+        self.assertEqual(res["commented"], [999])
+        self.assertEqual(len(ft.comments), 1)
+        self.assertIn("正文开头缺有效的机读行", ft.comments[0]["body"])
+        self.assertIn("<!-- clerk:machine-line-999 -->",
+                      ft.comments[0]["body"])
+        res2 = w.apply(actions, [], {}, NOW_I)
+        self.assertEqual(res2["comment_skipped"], ["machine-line-999"])
+        self.assertEqual(len(ft.comments), 1)
 
 
 if __name__ == "__main__":

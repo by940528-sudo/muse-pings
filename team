@@ -43,7 +43,10 @@
   戳）而沉默的 owner 生效——试点期板上还有未迁移者的真实活，误划会让
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
-子命令：next / add / claim / done / cancel / retype / reap / quota
+子命令：next / add / claim / done / dispatch / cancel / retype / reap / quota
+dispatch <id> 给本人 doing 行落派单标记（meta dispatched=<时刻>）：父轮派
+子 agent 后即收轮、不阻塞等待；带标记行在标记 6 小时内不被租约回收，
+下一轮 next 的「待收口」段会把行端回来先收口（claim 续办即清标记）。
 cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 done、
 他人行不许销）；retype <id> <kind> 转行类型（kind ∈ work/review/ask/
 veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
@@ -81,10 +84,11 @@ BRIEF_PATH = "spec/BRIEF.md"  # BRIEF 正本在 ops 仓内的路径
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
 T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小时：team next 周期 15/45 分钟、戳过期 1 小时，1 小时覆盖至少一轮提醒不误伤在办
+DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v13"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v14"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -94,6 +98,13 @@ SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 
 def now():
     return int(time.time())
+
+
+def fmt_jst(ts, fmt="%H:%M"):
+    """epoch -> JST 时刻串（ops#88 微修：next 输出原用本机 localtime
+    且不标时区，UTC 机器上与 JST 差 9 小时易误读；全队口径统一 JST，
+    与 quota／戳 reset_at 一致，不依赖本机 TZ）。"""
+    return time.strftime(fmt, time.gmtime(int(ts) + 9 * 3600))
 
 
 _LOG_LAST = [None]
@@ -237,7 +248,12 @@ def read_state():
 # ---------- Contents API 写通道（经 team_transport，失败原因必须可见） ----------
 
 def _summarize(data):
+    # ops#88 微修：GitHub 错误体只取 message 一句，不再把整段 JSON
+    # 截断打印（截断 JSON 既不可读又淹没真因）；无 message 才回退摘要。
     if isinstance(data, dict):
+        msg = data.get("message")
+        if msg:
+            return " ".join(str(msg).split())[:300]
         import json
         return " ".join(json.dumps(data, ensure_ascii=False).split())[:300]
     return " ".join(str(data).split())[:300] or "(无响应)"
@@ -343,8 +359,9 @@ def commit(fn, message, retries=5):
         if conflict is None:
             return result, rows, stamps
         tid, status, detail = conflict
+        # detail 已含 status=…（api_cas_write 组装），不再重复拼一遍
         print(f"write conflict on #{tid} (attempt {attempt}/{retries}): "
-              f"status={status} {detail[:200]} — 重读全表重算", file=sys.stderr)
+              f"{detail} — 重读全表重算", file=sys.stderr)
         if attempt < retries:
             time.sleep(random.uniform(0.3, 1.2) * attempt)
     raise RuntimeError(f"write conflict after {retries} retries（末次见上）")
@@ -478,6 +495,33 @@ def row_scene(r):
     return "work"
 
 
+def dispatched_ts(r):
+    """行 meta 的派单标记时刻（dispatched=<unix>），无标记／坏值返回 0。"""
+    v = teamlib.parse_meta(r.get("meta") or "").get("dispatched", "")
+    return int(v) if v.isdigit() else 0
+
+
+def collect_rows(rows, me):
+    """待收口行（纯函数）：本人 doing 且带派单标记的行，按派单时刻升序
+    （派得早的先收口，同刻按行号）。"""
+    out = [r for r in rows if r["owner"] == me and r["state"] == "doing"
+           and dispatched_ts(r)]
+    out.sort(key=lambda r: (dispatched_ts(r), r["id"]))
+    return out
+
+
+def collect_section(rows, me, t, by_id=None):
+    """next「待收口」段行文（纯函数）：无待收口行返回空列表。"""
+    cr = collect_rows(rows, me)
+    if not cr:
+        return []
+    out = ["-- 待收口（已派子 agent：先判读子 agent 交件，再续办或 done） --"]
+    for r in cr:
+        age = max(0, (t - dispatched_ts(r)) // 60)
+        out.append(f"  [派单 {age} 分钟前] " + fmt_row(r, by_id))
+    return out
+
+
 def row_note(r, by_id=None):
     """行尾注意点（机械判据，零学习成本：注意点在使用点由工具灌入）：
     无注意点返回空串；有则返回「｜注意：…」。"""
@@ -486,12 +530,21 @@ def row_note(r, by_id=None):
         notes.append(f"卡在 {blockers_text(r, by_id)}：先解阻塞或按登记的"
                      f"到期动作推进，不要静默等")
     if r["gen"] and r["gen"] >= 2:
-        notes.append(f"已第 {r['gen']} 代（转手／返工过）：先读单据最新评论再动手")
+        # gen 在首次认领时也递增（1->2），不能断言转手/返工（ops#88）
+        notes.append(f"已第 {r['gen']} 代（认领／转手／回收都会递增）："
+                     f"先读单据最新评论再动手")
     if r["state"] == "doing" and r["lease_until"]:
         left = (r["lease_until"] - now()) // 60
         if left < 60:
-            notes.append(f"租约剩 {max(0, left)} 分钟：继续干就再跑一次 next "
-                         f"续约，干不了就交接，不要让行烂在手里")
+            notes.append(f"租约剩 {max(0, left)} 分钟：续租只能再跑一次 claim"
+                         f"（next 不续租）；重活已派子 agent 的先跑 team "
+                         f"dispatch 落派单标记保行，干不了就交接，"
+                         f"不要让行烂在手里")
+    _dts = dispatched_ts(r)
+    if r["state"] == "doing" and _dts:
+        _age = max(0, (now() - _dts) // 60)
+        notes.append(f"已派子 agent {_age} 分钟：回来先收口（判读子 agent "
+                     f"交件后续办或 done）；标记满 6 小时行会被回收")
     if row_scene(r) == "review":
         notes.append("审查行：先留「接审」，只审当前头，新头一出旧审作废")
     return "｜注意：" + "；".join(notes) if notes else ""
@@ -766,6 +819,9 @@ def reap(rows, stamps, t):
        含自由文本（如 bai0）的门控永不自动解除。
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
     2) doing 租约过期 → 回 ready（owner 不变，gen+1），只是重新提醒 owner，不换人。
+       例外（ops#121）：带派单标记（meta dispatched）且标记未满 DISPATCH_CAP
+       （6 小时）的 doing 行不回收——子 agent 长施工靠标记保行、父轮不阻塞
+       等待；标记超限照常回收并清标记，防行永生。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
     owner=bai0 的 ready 指名行豁免回收：bai0 不常落戳，其 dev→main
     直审等指名行戳过期不改派、超 SLA 不 nudge 也不退 pool（板行 623）。
@@ -802,16 +858,23 @@ def reap(rows, stamps, t):
             if r["owner"] not in stamps:
                 if r["owner"] != "pool":
                     skipped += 1  # 护栏同上
+            elif dispatched_ts(r) and (t - dispatched_ts(r)) < DISPATCH_CAP:
+                pass  # 已派子 agent 且标记未超上限：不回收，等派工者收口
             else:
                 # 租约过期即回收为 ready（owner 不变）：owner 活着但
                 # 没续做时，doing 不许静默挂着；ready 在 next 输出
-                # 里是可行动项，认领即续租。
+                # 里是可行动项，认领即续租。回收时一并清派单标记
+                #（标记超限或本无标记，清掉防旧标记误保下一手）。
                 changes.append(f"#{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{r['gen']+1}）")
                 r["state"] = "ready"
                 r["lease_until"] = 0
                 r["gen"] += 1
                 r["updated"] = t
                 r["holder"] = ""
+                _meta = teamlib.parse_meta(r.get("meta") or "")
+                if "dispatched" in _meta:
+                    _meta.pop("dispatched")
+                    r["meta"] = teamlib.fmt_meta(_meta)
                 changed.add(r["id"])
     # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
     # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
@@ -869,6 +932,8 @@ def fmt_row(r, by_id=None):
         s += f"（{r['ref']}）"
     if r["state"] == "doing" and r["lease_until"]:
         s += f"（租约剩 {max(0, (r['lease_until'] - now()) // 60)} 分钟）"
+    if dispatched_ts(r):
+        s += "（已派子 agent）"
     if r["blocked_by"]:
         s += " ← 卡在：" + blockers_text(r, by_id)
     return s
@@ -980,7 +1045,7 @@ def cmd_next(me):
     mine_blocked = [r for r in rows if r["owner"] == me and r["blocked_by"] and r["state"] != "done"]
     pool_ready = [r for r in rows if r["owner"] == "pool" and r["state"] == "ready" and not r["blocked_by"]]
     mine_review = [r for r in rows if r["owner"] == me and r["state"] == "review"]
-    print(f"== team next · {me} · {time.strftime('%H:%M', time.localtime(t))} ==")
+    print(f"== team next · {me} · {fmt_jst(t)} JST ==")
     bver = BEGIN_INFO.get("brief_ver")
     print(f"-- 简报（brief_ver: {bver or 'none'}；正本 muse-ops spec/BRIEF.md，冲突以 spec 为准）--")
     for s in BEGIN_INFO.get("statics") or []:
@@ -1001,10 +1066,10 @@ def cmd_next(me):
     try:
         _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
         _snap = (f"origin/main {_h[0]}（提交于 "
-                 f"{time.strftime('%H:%M', time.localtime(int(_h[1])))})")
+                 f"{fmt_jst(int(_h[1]))} JST)")
     except Exception:
         _snap = "origin/main（提交时刻未读到）"
-    print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
+    print(f"  数据来源：板快照 {_snap}；本轮 {fmt_jst(t, '%H:%M:%S')} JST 拉取")
     _meta = dict(BEGIN_INFO.get("stamp_meta") or {})
     _meta[me] = BEGIN_INFO.get("report") or {}
     for _line in teamlib.duty_lines(rows, _meta, t):
@@ -1025,7 +1090,7 @@ def cmd_next(me):
             diff = offline_diff(old_rows,
                                 BEGIN_INFO.get("rows_at_begin") or rows, me)
             if any(diff.values()):
-                print(f"-- 离线摘要（自上次落戳 {time.strftime('%H:%M', time.localtime(prev_epoch))} 以来）--")
+                print(f"-- 离线摘要（自上次落戳 {fmt_jst(prev_epoch)} JST 以来）--")
                 for key, label in (("new", "新落我名下"), ("in", "转给我的"),
                                    ("out", "被改派走的"), ("done", "期间办结的")):
                     for r in diff[key][:10]:
@@ -1041,6 +1106,12 @@ def cmd_next(me):
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not mine_doing:
         print("  （无）")
+    _collect_rows = collect_rows(rows, me)
+    if _collect_rows:
+        _collect_lines = collect_section(rows, me, t, by_id)
+        print(_collect_lines[0])
+        for _line, _r in zip(_collect_lines[1:], _collect_rows):
+            print(_line + row_note(_r, by_id))
     print("-- 我名下 ready（按序） --")
     for r in mine_ready:
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
@@ -1148,6 +1219,10 @@ def cmd_claim(me, tid, takeover=False):
             r["holder"] = my_holder(me)
             r["lease_until"] = t + LEASE
             r["updated"] = t
+            _m = teamlib.parse_meta(r.get("meta") or "")
+            if "dispatched" in _m:  # 本人接手续办＝收口，清派单标记
+                _m.pop("dispatched")
+                r["meta"] = teamlib.fmt_meta(_m)
             changed.add(tid)
             return writes_of(rows, shas, changed), (r, was_pool, None)
         if r["state"] != "ready":
@@ -1176,11 +1251,18 @@ def cmd_claim(me, tid, takeover=False):
         r["gen"] += 1
         r["updated"] = t
         r["holder"] = my_holder(me)
+        _m = teamlib.parse_meta(r.get("meta") or "")
+        if "dispatched" in _m:  # 新认领起算，清上一手的残留派单标记
+            _m.pop("dispatched")
+            r["meta"] = teamlib.fmt_meta(_m)
         changed.add(tid)
         return writes_of(rows, shas, changed), (r, was_pool, gate_msg)
 
     (r, was_pool, gate_msg), _, _ = commit(fn, f"team claim #{tid} by {me}")
-    print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} title={r['title']}")
+    # lease_until=<epoch> 机读令牌保留（防消费方解析断裂），后附人读 JST
+    print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} "
+          f"（租约至 {fmt_jst(r['lease_until'], '%m-%d %H:%M')} JST）"
+          f" title={r['title']}")
     if gate_msg:
         print(gate_msg)
     print_task_brief(me, r)
@@ -1213,6 +1295,43 @@ def cmd_done(me, tid, takeover=False):
 
     r, _, _ = commit(fn, f"team done #{tid} by {me}")
     print(f"done #{tid} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
+    return 0
+
+
+def cmd_dispatch(me, tid):
+    """标派单：给本人 doing 行落派单标记（meta dispatched=<now>）。
+
+    父轮把重活派给子 agent 后即收轮、不阻塞等待（ops#121 裁定 B）；
+    带标记行在 DISPATCH_CAP（6 小时）内不被租约回收，下一轮 next 的
+    「待收口」段会把行端回来。标记只保行＋提醒，不代行状态：收口
+    动作＝本人 claim 续办（清标记）或 done。只许标本人 doing 行。"""
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        by_id = {r["id"]: r for r in rows}
+        r = by_id.get(tid)
+        if r is None:
+            raise BusinessError(f"no such task #{tid}")
+        if r["owner"] != me:
+            raise BusinessError(f"#{tid} owned by {r['owner']}, not {me}")
+        if r["state"] != "doing":
+            raise BusinessError(
+                f"#{tid} state={r['state']}：派单标记只标 doing 行（先 claim）")
+        conflict = holder_conflict(r, me)
+        if conflict:
+            raise BusinessError(
+                f"#{tid} 由你另一会话持有（holder={conflict}），不标派单")
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        meta["dispatched"] = str(t)
+        r["meta"] = teamlib.fmt_meta(meta)
+        r["updated"] = t
+        return writes_of(rows, shas, {tid}), r
+
+    r, _, _ = commit(fn, f"team dispatch #{tid} by {me}")
+    print(f"dispatched #{r['id']} title={r['title']}（标记 6 小时内不被租约"
+          f"回收；父轮可收轮，下一轮 next 在「待收口」段端回本行，"
+          f"收口后 claim 续办或 done）")
     return 0
 
 
@@ -1312,7 +1431,7 @@ def cmd_quota(me):
     members.discard("pool")
 
     def jst(ts, fmt="%m-%d %H:%M"):
-        return time.strftime(fmt, time.gmtime(ts + 9 * 3600))
+        return fmt_jst(ts, fmt)
 
     print(f"== team quota · {jst(t, '%Y-%m-%d %H:%M')} JST ==")
     print("代号\t最后戳\tused_pct\tquota_rem\t重置\t状态")
@@ -1337,6 +1456,15 @@ def _valid_report(kind, v):
     if not v.isdigit():
         return False
     return 0 <= int(v) <= 100 if kind == "used_pct" else True
+
+
+def _row_id_arg(rest, cmd):
+    """行号参数校验（ops#88 微修：缺参/非数字原抛 IndexError/
+    ValueError traceback）；非法返回 None，调用方打印用法并 exit 2。"""
+    if not rest or not rest[0].isdigit():
+        print(f"usage: team {cmd} <行号> --as <代号>", file=sys.stderr)
+        return None
+    return int(rest[0])
 
 
 def bai0():
@@ -1391,20 +1519,36 @@ def bai0():
             return cmd_add(me, owner, title.replace("\t", " "), ref, blocked)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_claim(me, int(rest[0]),
-                             takeover="--takeover" in args)
+            tid = _row_id_arg(rest, "claim")
+            if tid is None:
+                return 2
+            return cmd_claim(me, tid, takeover="--takeover" in args)
+        if cmd == "dispatch":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            tid = _row_id_arg(rest, "dispatch")
+            if tid is None:
+                return 2
+            return cmd_dispatch(me, tid)
         if cmd == "cancel":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_cancel(me, int(rest[0]))
+            tid = _row_id_arg(rest, "cancel")
+            if tid is None:
+                return 2
+            return cmd_cancel(me, tid)
         if cmd == "retype":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            if len(rest) < 2:
-                print("retype needs <id> <kind>"); return 2
-            return cmd_retype(me, int(rest[0]), rest[1])
+            tid = _row_id_arg(rest, "retype")
+            if tid is None or len(rest) < 2:
+                if tid is not None:
+                    print("retype needs <id> <kind>", file=sys.stderr)
+                return 2
+            return cmd_retype(me, tid, rest[1])
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_done(me, int(rest[0]),
-                            takeover="--takeover" in args)
+            tid = _row_id_arg(rest, "done")
+            if tid is None:
+                return 2
+            return cmd_done(me, tid, takeover="--takeover" in args)
         print(f"unknown command {cmd}")
         return 2
     except ContentionError as e:
