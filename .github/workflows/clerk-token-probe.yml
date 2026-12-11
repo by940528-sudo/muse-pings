@@ -1,0 +1,27 @@
+name: clerk-token-probe
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [muse-ops, muse-pings, muse-exp, TRPG-muse, muse-btc]
+    steps:
+      - name: GET pulls with clerk token
+        env:
+          CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer $CLERK_GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/by940528-sudo/${{ matrix.repo }}/pulls?state=open&per_page=1")
+          echo "probe ${{ matrix.repo }} GET /pulls -> HTTP $code"
+          if [ "$code" = "200" ]; then
+            echo "::notice title=probe-${{ matrix.repo }}::HTTP $code"
+          else
+            echo "::error title=probe-${{ matrix.repo }}::HTTP $code"
+            exit 1
+          fi

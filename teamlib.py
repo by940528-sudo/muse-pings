@@ -29,11 +29,21 @@ from urllib.parse import quote, unquote
 
 JST = timezone(timedelta(hours=9))
 
-MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6")
+# 静态名单只作「无板/戳上下文的边界层」回退（执行层写板闸、纯文本
+# 解析器缺省、事件入口登录白名单）：人员集合的正本是 derive_members
+# 现算（戳持有者 ∪ 板行 owner），计划层与查询层一律传现算集合，
+# 不许拿本名单当成员全集（2026-12-11 用户裁定改推导，取代手工补名）。
+MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
+           "bai7")
 VALID_OWNERS = MEMBERS + ("pool",)
+# 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，
+# 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量，
+# 不许各处再写一份编号段）。
+MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）
+QUERY_SCHEMA_VER = 1    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -385,14 +395,34 @@ def pick_assignee(rows, stamps, author, prev_owner, now):
 
 # ---------- 身份与写入边界 ----------
 
-def valid_owner(name):
-    return name in VALID_OWNERS
+def derive_members(rows=(), stamp_names=()):
+    """人员集合现算（唯一推导，与 duty_members 同源）：戳持有者 ∪
+    行 owner。调用方把活板＋归档行一并放进 rows、戳名集合放
+    stamp_names。新成员落戳或落行即自动入集，不改任何名单。"""
+    names = set(stamp_names or ())
+    for r in rows or ():
+        o = (r or {}).get("owner")
+        if o:
+            names.add(o)
+    return sorted(names)
 
 
-def checked_owner(name, fallback="bai0"):
+def valid_owner(name, members=None):
+    """name 是否合法行 owner：pool（未认领伪 owner）与 bai0（checked_owner
+    的身份缺失回退落点——回退目标自身必须恒合法，否则回退构造性失效）
+    恒合法；其余看 members（derive_members 现算集合）。members=None
+    只许无板/戳上下文的边界层用（回退静态名单）；计划层与查询层
+    必须传现算集合。"""
+    if name in ("pool", "bai0"):
+        return True
+    return name in (VALID_OWNERS if members is None else members)
+
+
+def checked_owner(name, members=None, fallback="bai0"):
     """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不在
-    成员集合（含 pool）内 -> 落 fallback 并标身份缺失。返回 (owner, missing)。"""
-    if name in VALID_OWNERS:
+    成员集合（含 pool）内 -> 落 fallback 并标身份缺失。返回 (owner, missing)。
+    members 口径同 valid_owner。"""
+    if valid_owner(name, members):
         return name, False
     return fallback, True
 
@@ -405,8 +435,10 @@ DUTY_EXCLUDED = frozenset({"bai0", "bai0", "pool"})
 
 
 def duty_members(rows, stamp_meta):
-    names = set(stamp_meta or ()) | {r["owner"] for r in rows or ()}
-    return sorted(n for n in names if n not in DUTY_EXCLUDED)
+    """值日成员集＝derive_members 现算集合去掉 DUTY_EXCLUDED（同一推导，
+    不另写第二套）。"""
+    return [n for n in derive_members(rows, (stamp_meta or {}).keys())
+            if n not in DUTY_EXCLUDED]
 
 
 def _duty_quota(name, stamp_meta, now):
@@ -468,8 +500,8 @@ def duty_lines(rows, stamp_meta, now):
             f"{n}（{why}）" for n, why in d["skipped"])
     route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/当事人）"
              "或没量，顺延副值日一、副值日二。CR 直接丢活板池子不指人，一审制、"
-             "作者不自审，一审通过由审查者合入目标分支（TRPG-muse 与 muse-btc 走 dev，muse-ops、muse-pings、muse-exp 无 dev、PR 一审直合 main）；"
+             "作者不自审，一审通过由审查者合入目标分支（PR 按仓定向：TRPG-muse 与 muse-btc 走 dev，muse-ops、muse-pings、muse-exp 无 dev、PR 一审直合 main）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态合进自己分支、冲突解完，确认无冲突才提审；"
              "仅 TRPG-muse 与 muse-btc 有 dev→main，由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
-             "游戏仓合完放行 bai0 拉取并更新游戏空间（TRPG-muse／muse-btc 合 dev 后须等发版才生效，muse-ops／muse-pings／muse-exp 合 main 即生效，自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
+             "游戏仓合完放行 bai0 拉取并更新游戏空间（TRPG-muse／muse-btc 合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
     return [head, route]
