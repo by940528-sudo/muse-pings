@@ -2097,6 +2097,47 @@ class OpsAutocloseTest(unittest.TestCase):
                          "ops-autoclose-nudge-607-ruling")
         self.assertEqual(nudges[0]["row"]["owner"], "pool")
 
+    def test_unmet_declaration_blocks_close(self):
+        # ops#82 实测形态：合入回帖亲笔「后半未满足」——三件套其余
+        # 皆齐也不许关（声明型阻塞）；其后补「已满足」回帖才解除。
+        ev = self._ev(
+            [self._issue(609)],
+            comments={"609": [
+                self._comment("[bai1] 交件回帖：证据在此"),
+                self._comment("[bai1] 关闭条件核对：前半已满足——"
+                              "后半未满足，缺活板实跑回帖",
+                              "https://example/c3")]},
+            merged={"muse-pings": [self._pr(59, 609)]})
+        rows = [self._row(906, "ops#609")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+        ev2 = self._ev(
+            [self._issue(609)],
+            comments={"609": [
+                self._comment("[bai1] 关闭条件核对：后半未满足"),
+                self._comment("[bai5] 实跑完成，关闭条件已满足",
+                              "https://example/c4")]},
+            merged={"muse-pings": [self._pr(59, 609)]})
+        actions2 = clerk_mod.plan_ops_autoclose(ev2, rows, self.NOW)
+        self.assertEqual(len([a for a in actions2
+                              if a["kind"] == "close-issue"]), 1)
+
+    def test_hold_declaration_blocks_close(self):
+        # ops#110 实测形态：落地人亲笔「（不关单）」是暂缓声明，
+        # 不被机器越过。
+        ev = self._ev(
+            [self._issue(610)],
+            comments={"610": [
+                self._comment("[bai6] 交件回帖（板行 729）：证据在此"),
+                self._comment("[bai0] 落地回帖（不关单）：dev→main "
+                              "已落地，等验收人核验", "https://example/c5")]},
+            merged={"muse-btc": [self._pr(14, 610)]})
+        rows = [self._row(907, "ops#610")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+
     def test_close_executes_once_and_replay_idempotent(self):
         import iolive
         ev = self._ev(
