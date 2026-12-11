@@ -317,3 +317,84 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
              "ready_unclaimed": 3, "dangling_block": 4, "cycle": 5}
     out.sort(key=lambda f: (order.get(f["category"], 9), f["row_id"]))
     return out
+
+
+# ---------- ops#131：post-verdict 无人接的 PR（stuck 两型） ----------
+
+def _latest_verdict(verdicts):
+    """带时刻判读列表 -> 最近一条（ts 为主序、同刻取列表靠后者；
+    无 ts 时退列表序）。空返回 None。"""
+    best = None
+    for i, v in enumerate(verdicts or ()):
+        key = (v.get("ts") or 0, i)
+        if best is None or key >= best[0]:
+            best = (key, v)
+    return best[1] if best else None
+
+
+def pr_findings(all_rows, facts_list, is_review_row):
+    """ops#131 两型判据（纯函数）：open PR 在审查结论之后无人接。
+    facts_list 每项 ghread.pr_facts 形状 {ref, author, verdicts,
+    head_ts}（只对 open PR 调用）。
+
+    共用门「无人接」：指向该 PR 的活行（ready/doing、未归档）里
+    既没有待审/复审行、也没有作者本人的行——任一侧有活行，球就
+    在那一侧手里，不判卡。实测锚点：ops#114 复审行 #825 落行后
+    即脱卡；pings 七 PR 返工行 #818–824 落行后即脱卡。
+
+    变体①（pr_changes_no_rework）：最近结论为 changes 且无人接。
+    另须作者可考：作者认不出时「作者名下无活行」无从判，本型跳过。
+    变体②（pr_head_no_review）：当前头时刻晚于最近结论时刻且无
+    人接。结论为 approve 亦算：verdict 绑头，头一动旧结论即不覆
+    新头，复审同样落空（文员 reconcile 的补行判据覆盖不到本型，
+    见 ops#131）。
+
+    verdicts=None（GitHub 读不到）整 PR 跳过——由调用方计数披露，
+    不当无问题；verdicts 为空（从未出结论）归 pr_no_review_row
+    一类管，本函数不判。"""
+    live_by_ref = {}
+    for r in all_rows or ():
+        if r.get("archived") or r.get("state") not in ("ready", "doing"):
+            continue
+        live_by_ref.setdefault(r.get("ref") or "", []).append(r)
+    out = []
+    for f in facts_list or ():
+        ref = f.get("ref")
+        verdicts = f.get("verdicts")
+        if not ref or verdicts is None or not verdicts:
+            continue
+        latest = _latest_verdict(verdicts)
+        if latest is None:
+            continue
+        live = live_by_ref.get(ref, [])
+        if any(is_review_row(r) for r in live):
+            continue  # 复审已在队：球在审查侧
+        author = f.get("author")
+        if author and any(r.get("owner") == author for r in live):
+            continue  # 作者侧有活行在办（返工中）：球在作者侧
+        vts = latest.get("ts")
+        vdesc = "/verdict " + str(latest.get("action")) + \
+            ("@" + latest["sha"] if latest.get("sha") else "")
+        if latest.get("action") == "changes" and author:
+            out.append({
+                "category": "pr_changes_no_rework", "row_id": None,
+                "owner": author, "ref": ref,
+                "waiting_on": f"{ref} 已打回（{vdesc}）但作者 {author} "
+                              "名下无活行、亦无待审行——结论只落评论，"
+                              "返工无人欠",
+                "since": vts,
+                "action": f"给作者 {author} 落返工行（kind=work、ref "
+                          f"指向 {ref}、行内指到打回评论）；作者交件"
+                          "时须同落复审行"})
+        hts = f.get("head_ts")
+        if hts and vts and hts > vts:
+            out.append({
+                "category": "pr_head_no_review", "row_id": None,
+                "owner": author or "pool", "ref": ref,
+                "waiting_on": f"{ref} 当前头晚于最近审查结论（{vdesc}）"
+                              "且无待审/复审行——新头无人审",
+                "since": hts,
+                "action": f"落复审行（kind=review、ref 指向 {ref}、"
+                          "owner 回原审查者或 pool）；文员对账补行"
+                          "覆盖不到本型，不许只等文员"})
+    return out
