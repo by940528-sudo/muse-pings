@@ -320,5 +320,36 @@ class ArchiveTest(unittest.TestCase):
         self.assertFalse(teamlib.blocked_resolved([], by_id, {9}))
 
 
+class IsCheckRowTest(unittest.TestCase):
+    """ops#132：kind 已声明行只认 kind，标题兜底仅限无 kind 旧行。"""
+
+    def test_declared_kind_ignores_title_markers(self):
+        # 板行 835 形态：kind=review、标题含「验收超时升级」被误判锁池
+        for kind in ("review", "work", "ask"):
+            for title in ("[审] PR #37「验收超时升级」",
+                          "核关闭条件：ops#1", "[核] 关闭条件核查"):
+                self.assertFalse(
+                    teamlib.is_check_row({"kind": kind, "title": title}),
+                    f"kind={kind} title={title}")
+
+    def test_kind_check_is_check_regardless_of_title(self):
+        self.assertTrue(teamlib.is_check_row(
+            {"kind": "check", "title": "ops#1 验收"}))
+        self.assertTrue(teamlib.is_check_row(
+            {"kind": "check", "title": "标题无标记"}))
+
+    def test_no_kind_falls_back_to_title(self):
+        for title in ("[验收] ops#1 核关闭条件", "关闭条件核查 ops#1",
+                      "[核] ops#1"):
+            self.assertTrue(teamlib.is_check_row({"kind": "", "title": title}))
+            self.assertTrue(teamlib.is_check_row({"title": title}))
+
+    def test_no_kind_no_marker_not_check(self):
+        self.assertFalse(teamlib.is_check_row(
+            {"kind": "", "title": "[审] PR #1「普通标题」"}))
+        self.assertFalse(teamlib.is_check_row({}))
+        self.assertFalse(teamlib.is_check_row(None))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
