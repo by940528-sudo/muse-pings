@@ -5,7 +5,11 @@
 其余四仓的 PR 没有事件可达——审查行只能靠作者手工落，漏一步就晾住
 （2026-12-11 muse-exp PR #15 漏落行、2 小时 20 分无人审即此病）。
 跨仓事件转发（旧 CrossRepoSource 桩）从未建成且已删；M7 改走对账：
-定时扫描每轮用 REST 只读接口列四仓现状，与活板对账补缺，不靠转发。
+定时扫描每轮用 REST 只读接口列各仓现状，与活板对账补缺，不靠转发。
+2026-12-11 起 muse-pings 本仓亦入对账：本仓虽有事件，但事件轮静默
+丢行后无任何重试（熔断丢弃 PR #40/#41/#42/#44 的待审行），对账为
+本仓开放 PR 补审查行兜底；本仓已合入 PR 的关单不走对账（planner
+侧跳过，仍走事件链第 1 步）。
 
 读法：GitHub 的 issues 列表接口在 Issues 读权限下即含 PR 条目
 （带 pull_request 字段，含 merged_at）——CLERK_GH_TOKEN 只有 Issues
@@ -15,6 +19,8 @@
 输出快照与回放夹具同形（挂在 schedule 载荷的 xrepo 字段）：
   {仓短名(muse-exp 等): {
       "open_prs":   [{"number", "title", "body"}...],
+      "open_issues":[{"number", "title", "body"}...],  # M11 状态块维护
+                                          # 消费（与 open_prs 同一次列表读）
       "merged_prs": [{"number", "title", "body"}...],   # 窗口内已合入
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
@@ -30,8 +36,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 OWNER = "by940528-sudo"
-# 对账范围：除 muse-pings（本仓事件已覆盖）外的四仓。
-XREPO_REPOS = ("muse-ops", "TRPG-muse", "muse-btc", "muse-exp")
+# 对账范围：五仓（含 muse-pings 本仓，理由见模块头注）。
+XREPO_REPOS = ("muse-ops", "TRPG-muse", "muse-btc", "muse-exp",
+               "muse-pings")
 MERGED_WINDOW_SEC = 7 * 86400  # 已合入 PR 回看窗：覆盖文员长停机；关单
 # 幂等靠单据状态＋评论标记，窗口放宽不产生重复动作。
 PER_PAGE = 100
@@ -72,7 +79,7 @@ class XRepoSource:
                 "body": it.get("body") or ""}
 
     def build_snapshot(self, repos=XREPO_REPOS, now=None):
-        """四仓现状快照。now 为 epoch 秒（已合入 PR 的回看窗起点由此算）。
+        """各仓现状快照。now 为 epoch 秒（已合入 PR 的回看窗起点由此算）。
         单仓失败 -> 该仓 {"error": 说明}，其余仓照常。"""
         import ghsource
         if now is None:
@@ -83,7 +90,7 @@ class XRepoSource:
         snap = {}
         for repo in repos:
             full = f"{OWNER}/{repo}"
-            entry = {"open_prs": [], "merged_prs": [],
+            entry = {"open_prs": [], "open_issues": [], "merged_prs": [],
                      "issue_bodies": {}, "issue_states": {},
                      "degraded": []}
             try:
@@ -96,6 +103,8 @@ class XRepoSource:
                         f"可能截断、对账不全")
                 entry["open_prs"] = [self._pr_item(it) for it in opened
                                      if "pull_request" in it]
+                entry["open_issues"] = [self._pr_item(it) for it in opened
+                                        if "pull_request" not in it]
                 closed, deg = self._list_issues(full, "closed", since=since)
                 if deg:
                     entry["degraded"].append(deg)
@@ -118,3 +127,4 @@ class XRepoSource:
                 entry = {"error": f"{type(e).__name__}: {e}"}
             snap[repo] = entry
         return snap
+
