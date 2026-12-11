@@ -202,8 +202,8 @@ class DutyTrioTest(unittest.TestCase):
         route = teamlib.duty_lines([], m, self.NOW)[1]
         for kw in ("默认指值日", "涉事", "副值日二", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
-                   "dev→main 由用户或 bai0 触发", "bai0 直审", "不走池审",
-                   "更新游戏空间", "统一向 dev", "origin/main"):
+                   "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发", "bai0 直审", "不走池审",
+                   "更新游戏空间", "TRPG-muse 与 muse-btc 走 dev", "muse-ops、muse-pings、muse-exp 无 dev、PR 一审直合 main", "origin/main"):
             self.assertIn(kw, route)
 
 
