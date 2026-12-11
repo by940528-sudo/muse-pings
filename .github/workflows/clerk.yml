@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.ref || github.ref }}
-          fetch-depth: 0 # 熔断计数与 shadow 提交 rebase 需全量提交记录
+          fetch-depth: 0 # shadow 提交 rebase 与 stamps 分支直读需全量提交记录
       - name: Capture event payload (fixture making)
         uses: actions/upload-artifact@v4
         with:
