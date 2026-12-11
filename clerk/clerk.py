@@ -687,6 +687,10 @@ def normalize_event(payload, event_name):
                 # archived_refs：归档行 ref 集（ops#84 B）——回放夹具注入，
                 # live 由 main() 读 board-archive 覆盖；缺失为空。
                 "archived_refs": payload.get("archived_refs") or [],
+                # archived_ids/archived_done：归档行 id 集与 ref->done
+                # 行 id（文员自动关单的板行证据），同上注入/覆盖口径。
+                "archived_ids": payload.get("archived_ids") or [],
+                "archived_done": payload.get("archived_done") or {},
                 "key": "schedule"}
     return None
 
@@ -1221,7 +1225,8 @@ def plan_transfer_cleanup(files, now):
 
 def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出
-    -> 跨仓对账（M7）-> 状态块维护（M11）-> transfer 过期清理（ops#87）。"""
+    -> 跨仓对账（M7）-> 状态块维护（M11）-> transfer 过期清理（ops#87）
+    -> ops 自动关单/催办（2026-12-12）。"""
     actions = []
     actions += plan_archive(rows, now)
     actions += plan_lease_expired(rows, now)
@@ -1229,6 +1234,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_silence(rows, now, stamps)
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
     actions += plan_ops_issue_coverage(ev, rows, now)
+    actions += plan_ops_autoclose(ev, rows, now, stamps)
     actions += plan_bookkeep_scan(ev, rows, now)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
     return actions
@@ -1456,6 +1462,218 @@ def plan_ops_issue_coverage(ev, rows, now):
                     "kind": "check", "src": f"ops-issue-norow-{n}",
                     "title": (f"[检] muse-ops#{n}「{title[:40]}」"
                               f"无对应板行：请落行或关单（ops#84 B）")}})
+    return actions
+
+
+# ---------- 文员自动关单＋3 小时催办（2026-12-12 用户批准） ----------
+# 定位：《协作规范》关单节第 4 条「有完成证据未关」的机器代关——
+# 人工代关靠值日巡查扫活板，GitHub 单据侧没有捕手（2026-12-12 实测
+# 29 单 open 中 9 单证据齐全却无人关，最长滞留逾日）。证据三件套
+# 全齐才关：① 关联 PR 已合入（有 dev 的仓须合入 main 才算落地，
+# 只到 dev 不算）② 板行 done 或验收人/作者亲笔「可关」③ 无未决
+# 阻塞（无活行、无 blocked_by 未清、无未决请裁）。判不准一律不关。
+# 缺一环且 PR 合入满 3 小时、无活行覆盖所缺事项 -> 落催办行给
+# 责任人，同单同缺环只落一行（行 src＋单内文员标记评论双道幂等）。
+OPS_AUTOCLOSE_NUDGE_SEC = 3 * 3600
+_OPS_SHORT_REF_RE = re.compile(r"(?<![A-Za-z])ops#(\d+)")
+_OPS_PR_REF_RE = re.compile(
+    r"(muse-pings|muse-ops|TRPG-muse|muse-btc|muse-exp)#(\d+)")
+_DEV_REPOS = ("TRPG-muse", "muse-btc")  # 有 dev：合入 dev ≠ 落地 main
+_CLOSABLE_RE = re.compile(r"可关")
+_CLOSABLE_NEG_RE = re.compile(r"不可关|勿关|不能关|没法关|暂不可关")
+_RULING_ASK_RE = re.compile(r"请裁|待裁")
+_RULING_DONE_RE = re.compile(r"已裁|裁定")
+_EVIDENCE_POST_RE = re.compile(r"交件|验收|可关|证据")
+
+
+def _autoclose_linked_prs(snap, issue):
+    """ops 单 -> 已合入关联 PR 列表 [{repo, number, merged_at,
+    base_ref}]（关联口径与 xrepos._ops_linked_numbers 同形态：
+    PR 标题/正文点名 ops#N；本仓 PR 加 Closes/机读行；单正文
+    点名的 PR 恰在已合入快照内亦算）。"""
+    n = issue.get("number")
+    out, seen = [], set()
+
+    def add(repo, pr):
+        key = (repo, pr.get("number"))
+        if key in seen or pr.get("number") is None:
+            return
+        seen.add(key)
+        out.append({"repo": repo, "number": pr["number"],
+                    "merged_at": pr.get("merged_at") or "",
+                    "base_ref": pr.get("base_ref") or ""})
+
+    for repo in XREPO_REPOS:
+        data = snap.get(repo) or {}
+        if data.get("error"):
+            continue
+        for pr in data.get("merged_prs") or []:
+            text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
+            linked = {int(x) for x in _OPS_SHORT_REF_RE.findall(text)}
+            if repo == "muse-ops":
+                linked |= set(_xrepo_linked(text))
+            if n in linked:
+                add(repo, pr)
+    by_key = {}
+    for repo in XREPO_REPOS:
+        data = snap.get(repo) or {}
+        for pr in data.get("merged_prs") or []:
+            by_key[(repo, pr.get("number"))] = pr
+    for repo, num in _OPS_PR_REF_RE.findall(issue.get("body") or ""):
+        pr = by_key.get((repo, int(num)))
+        if pr is not None:
+            add(repo, pr)
+    return out
+
+
+def _pr_landed_main(linked_pr):
+    """合入即落地？无 dev 的仓合入即 main；有 dev 的仓只有 base
+    实读为 main 才算落地，base 未知按未落地保守处理（宁可催办
+    不可误关——dev 上还压着整批未落地提交时误关最贵）。"""
+    if linked_pr["repo"] not in _DEV_REPOS:
+        return True
+    return linked_pr["base_ref"] == "main"
+
+
+def plan_ops_autoclose(ev, rows, now, stamps=None):
+    """文员自动关单＋催办（仅 schedule 扫描、仅 muse-ops 开放单）。
+    消费 xrepo 快照的 muse-ops 条目（open_issues＋issue_comments）
+    与五仓 merged_prs；快照缺失/ops 读取失败整段跳过（失败已由
+    对账段出声）。评论读不到的单（issue_comments 为 None）跳过：
+    证据面不全不判。"""
+    snap = ev.get("xrepo") or {}
+    data = snap.get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    comments_map = data.get("issue_comments") or {}
+    archived_done = ev.get("archived_done") or {}
+    archived_ids = set(ev.get("archived_ids") or [])
+    by_id = {r["id"]: r for r in rows}
+    members = _members(rows, stamps)
+    actions = []
+    for issue in data.get("open_issues") or []:
+        n = issue.get("number")
+        if n is None:
+            continue
+        comments = comments_map.get(str(n), [])
+        if comments is None:
+            continue  # 评论读取失败：证据面不全，本轮不判（快照侧已披露）
+        linked = _autoclose_linked_prs(snap, issue)
+        if not linked:
+            continue  # 无已合入关联 PR：两职责都不触发
+        ref = teamlib.make_ref("muse-ops", n)
+        mine = [r for r in rows if r.get("ref") == ref]
+        live = [r for r in mine if r["state"] in ("ready", "doing")]
+        # 板行证据只认工作行 done：审查/核查行 done 是流程动作而非
+        # 本单完成证据，催办行自己 done 更不能反过来给自己作证。
+        done_rows = [r for r in mine if r["state"] == "done"
+                     and r.get("kind") not in ("review", "check")]
+        done_id = max((r["id"] for r in done_rows), default=None)
+        if done_id is None and ref in archived_done:
+            done_id = archived_done[ref]
+        row_evidence = done_id is not None
+        blocked_open = any(
+            r.get("blocked_by") and not teamlib.blocked_resolved(
+                r["blocked_by"], by_id, archived_ids)
+            for r in done_rows)
+        body = issue.get("body") or ""
+        m_acc = re.search(r"验收人\s*[:：]\s*([^\s｜|。；]+)", body)
+        acceptor = m_acc.group(1) if m_acc else None
+        author = parse_signer(body)
+        marker = None
+        pending_ruling = False
+        ev_link = f"https://github.com/by940528-sudo/muse-ops/issues/{n}"
+        for c in comments:
+            cb = c.get("body") or ""
+            if _RULING_DONE_RE.search(cb):
+                pending_ruling = False
+            if _RULING_ASK_RE.search(cb):
+                pending_ruling = True
+            signer = parse_signer(cb)
+            if (signer and _CLOSABLE_RE.search(cb)
+                    and not _CLOSABLE_NEG_RE.search(cb)):
+                allowed = {s for s in (acceptor, author)
+                           if s and re.fullmatch(teamlib.MEMBER_SHAPE, s)}
+                if not allowed:
+                    allowed = members
+                if signer in allowed:
+                    marker = c
+            if _EVIDENCE_POST_RE.search(cb) and c.get("html_url"):
+                ev_link = c["html_url"]
+        landed = [p for p in linked if _pr_landed_main(p)]
+        dev_only = [p for p in linked if not _pr_landed_main(p)]
+        if (landed and (row_evidence or marker) and not live
+                and not pending_ruling and not blocked_open):
+            pr = max(landed, key=lambda p: _iso_epoch(p["merged_at"]))
+            branch = pr["base_ref"] or "main"
+            if row_evidence:
+                middle = f"＋板行 #{done_id} done"
+            else:
+                middle = "＋验收人/作者亲笔「可关」"
+            actions.append({
+                "kind": "close-issue",
+                "text": (f"文员自动关单 muse-ops#{n}（PR {pr['repo']}"
+                         f"#{pr['number']} 已合入 {branch}，证据三件套齐）"),
+                "writes": 1, "draft": None,
+                "close_issue": {"repo": "muse-ops", "number": n},
+                "comment": {
+                    "repo": "muse-ops", "number": n,
+                    "key": f"autoclose-ops-{n}-pr-{pr['number']}",
+                    "body": (f"[文员] 自动关单：PR #{pr['number']} 已合入 "
+                             f"{pr['repo']} {branch}{middle}＋证据帖 "
+                             f"{ev_link}，按《协作规范》关单节文员"
+                             f"自动关单条执行。")}})
+            continue
+        # ---- 催办：合入满 3h、缺一环、无活行覆盖 ----
+        if live:
+            continue  # 活行正在覆盖所缺事项（或事项仍在办）：不催
+        merge_epochs = [_iso_epoch(p["merged_at"]) for p in linked]
+        latest_merge = max(merge_epochs) if merge_epochs else 0
+        if not latest_merge or now - latest_merge < OPS_AUTOCLOSE_NUDGE_SEC:
+            continue
+        if dev_only and not landed:
+            kind, label, owner = (
+                "landing", "落地（PR 只合入 dev、未到 main）", "bai0")
+        elif pending_ruling:
+            kind, label, owner = "ruling", "裁定", "pool"
+        elif blocked_open:
+            kind, label, owner = "blocked", "阻塞未清（blocked_by）", "pool"
+        elif not row_evidence and not marker:
+            kind, label = "evidence", "验收/关单证据"
+            owner = acceptor if (acceptor and re.fullmatch(
+                teamlib.MEMBER_SHAPE, acceptor)) else "pool"
+        else:
+            continue  # 证据齐却未关属判不准情形：不关也不催，留值日
+        src = f"ops-autoclose-nudge-{n}-{kind}"
+        if any(r.get("src") == src for r in rows):
+            continue  # 同单同缺环已落行（含已 done 未归档）：不重复
+        if any(f"<!-- clerk:ops-nudge-{n}-{kind} -->" in (c.get("body") or "")
+               for c in comments):
+            continue  # 单内已有同缺环催办标记：行已归档也不重落
+        pr = max(linked, key=lambda p: _iso_epoch(p["merged_at"]))
+        actions.append({
+            "kind": "nudge-row",
+            "text": (f"文员催办落行给 {owner}：ref={ref}，"
+                     f"muse-ops#{n} 关单缺{label}（PR {pr['repo']}"
+                     f"#{pr['number']} 已合入满 3 小时）"),
+            "writes": 1, "draft": None,
+            "row": {"owner": owner, "state": "ready", "ref": ref,
+                    "kind": "check", "src": src,
+                    "title": (f"[催] ops#{n} 关单缺{label}：{pr['repo']} "
+                              f"PR #{pr['number']} 已合入满 3 小时未关单，"
+                              f"请补齐后关单（文员催办）")}})
+        actions.append({
+            "kind": "comment",
+            "text": (f"文员催办标记 muse-ops#{n}（缺{label}，"
+                     f"同缺环只催一次）"),
+            "writes": 1, "draft": None,
+            "comment": {
+                "repo": "muse-ops", "number": n,
+                "key": f"ops-nudge-{n}-{kind}",
+                "body": (f"[文员] 催办：本单关联 PR {pr['repo']}"
+                         f"#{pr['number']} 已合入满 3 小时，关单还缺"
+                         f"{label}，已落催办行给 {owner}（同一缺环"
+                         f"只催一次，补齐后请关单）。")}})
     return actions
 
 
@@ -1990,9 +2208,17 @@ def bai0(argv=None):
     if ev.get("type") == "schedule":
         # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档），
         # 归档目录与 board 同级；读不到即空集，不拖垮扫描。
+        # 文员自动关单另需归档行 id 集与 done 行 id（板行证据）。
+        arch_rows = load_board(os.path.join(repo_root, "board-archive"))
         ev["archived_refs"] = sorted({
-            r["ref"] for r in load_board(
-                os.path.join(repo_root, "board-archive")) if r.get("ref")})
+            r["ref"] for r in arch_rows if r.get("ref")})
+        ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
+        ev["archived_done"] = {}
+        for r in arch_rows:
+            if (r.get("state") == "done" and r.get("ref")
+                    and r.get("kind") not in ("review", "check")):
+                ev["archived_done"][r["ref"]] = max(
+                    ev["archived_done"].get(r["ref"], 0), r["id"])
     stamps_dir = args.stamps_dir
     if stamps_dir is None:
         stamps_dir = os.path.join(repo_root, "stamps")
