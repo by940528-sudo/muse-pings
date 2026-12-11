@@ -100,6 +100,13 @@ def now():
     return int(time.time())
 
 
+def fmt_jst(ts, fmt="%H:%M"):
+    """epoch -> JST 时刻串（ops#88 微修：next 输出原用本机 localtime
+    且不标时区，UTC 机器上与 JST 差 9 小时易误读；全队口径统一 JST，
+    与 quota／戳 reset_at 一致，不依赖本机 TZ）。"""
+    return time.strftime(fmt, time.gmtime(int(ts) + 9 * 3600))
+
+
 _LOG_LAST = [None]
 
 
@@ -241,7 +248,12 @@ def read_state():
 # ---------- Contents API 写通道（经 team_transport，失败原因必须可见） ----------
 
 def _summarize(data):
+    # ops#88 微修：GitHub 错误体只取 message 一句，不再把整段 JSON
+    # 截断打印（截断 JSON 既不可读又淹没真因）；无 message 才回退摘要。
     if isinstance(data, dict):
+        msg = data.get("message")
+        if msg:
+            return " ".join(str(msg).split())[:300]
         import json
         return " ".join(json.dumps(data, ensure_ascii=False).split())[:300]
     return " ".join(str(data).split())[:300] or "(无响应)"
@@ -347,8 +359,9 @@ def commit(fn, message, retries=5):
         if conflict is None:
             return result, rows, stamps
         tid, status, detail = conflict
+        # detail 已含 status=…（api_cas_write 组装），不再重复拼一遍
         print(f"write conflict on #{tid} (attempt {attempt}/{retries}): "
-              f"status={status} {detail[:200]} — 重读全表重算", file=sys.stderr)
+              f"{detail} — 重读全表重算", file=sys.stderr)
         if attempt < retries:
             time.sleep(random.uniform(0.3, 1.2) * attempt)
     raise RuntimeError(f"write conflict after {retries} retries（末次见上）")
@@ -517,7 +530,9 @@ def row_note(r, by_id=None):
         notes.append(f"卡在 {blockers_text(r, by_id)}：先解阻塞或按登记的"
                      f"到期动作推进，不要静默等")
     if r["gen"] and r["gen"] >= 2:
-        notes.append(f"已第 {r['gen']} 代（转手／返工过）：先读单据最新评论再动手")
+        # gen 在首次认领时也递增（1->2），不能断言转手/返工（ops#88）
+        notes.append(f"已第 {r['gen']} 代（认领／转手／回收都会递增）："
+                     f"先读单据最新评论再动手")
     if r["state"] == "doing" and r["lease_until"]:
         left = (r["lease_until"] - now()) // 60
         if left < 60:
@@ -1030,7 +1045,7 @@ def cmd_next(me):
     mine_blocked = [r for r in rows if r["owner"] == me and r["blocked_by"] and r["state"] != "done"]
     pool_ready = [r for r in rows if r["owner"] == "pool" and r["state"] == "ready" and not r["blocked_by"]]
     mine_review = [r for r in rows if r["owner"] == me and r["state"] == "review"]
-    print(f"== team next · {me} · {time.strftime('%H:%M', time.localtime(t))} ==")
+    print(f"== team next · {me} · {fmt_jst(t)} JST ==")
     bver = BEGIN_INFO.get("brief_ver")
     print(f"-- 简报（brief_ver: {bver or 'none'}；正本 muse-ops spec/BRIEF.md，冲突以 spec 为准）--")
     for s in BEGIN_INFO.get("statics") or []:
@@ -1051,10 +1066,10 @@ def cmd_next(me):
     try:
         _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
         _snap = (f"origin/main {_h[0]}（提交于 "
-                 f"{time.strftime('%H:%M', time.localtime(int(_h[1])))})")
+                 f"{fmt_jst(int(_h[1]))} JST)")
     except Exception:
         _snap = "origin/main（提交时刻未读到）"
-    print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
+    print(f"  数据来源：板快照 {_snap}；本轮 {fmt_jst(t, '%H:%M:%S')} JST 拉取")
     _meta = dict(BEGIN_INFO.get("stamp_meta") or {})
     _meta[me] = BEGIN_INFO.get("report") or {}
     for _line in teamlib.duty_lines(rows, _meta, t):
@@ -1075,7 +1090,7 @@ def cmd_next(me):
             diff = offline_diff(old_rows,
                                 BEGIN_INFO.get("rows_at_begin") or rows, me)
             if any(diff.values()):
-                print(f"-- 离线摘要（自上次落戳 {time.strftime('%H:%M', time.localtime(prev_epoch))} 以来）--")
+                print(f"-- 离线摘要（自上次落戳 {fmt_jst(prev_epoch)} JST 以来）--")
                 for key, label in (("new", "新落我名下"), ("in", "转给我的"),
                                    ("out", "被改派走的"), ("done", "期间办结的")):
                     for r in diff[key][:10]:
@@ -1244,7 +1259,10 @@ def cmd_claim(me, tid, takeover=False):
         return writes_of(rows, shas, changed), (r, was_pool, gate_msg)
 
     (r, was_pool, gate_msg), _, _ = commit(fn, f"team claim #{tid} by {me}")
-    print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} title={r['title']}")
+    # lease_until=<epoch> 机读令牌保留（防消费方解析断裂），后附人读 JST
+    print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} "
+          f"（租约至 {fmt_jst(r['lease_until'], '%m-%d %H:%M')} JST）"
+          f" title={r['title']}")
     if gate_msg:
         print(gate_msg)
     print_task_brief(me, r)
@@ -1413,7 +1431,7 @@ def cmd_quota(me):
     members.discard("pool")
 
     def jst(ts, fmt="%m-%d %H:%M"):
-        return time.strftime(fmt, time.gmtime(ts + 9 * 3600))
+        return fmt_jst(ts, fmt)
 
     print(f"== team quota · {jst(t, '%Y-%m-%d %H:%M')} JST ==")
     print("代号\t最后戳\tused_pct\tquota_rem\t重置\t状态")
@@ -1438,6 +1456,15 @@ def _valid_report(kind, v):
     if not v.isdigit():
         return False
     return 0 <= int(v) <= 100 if kind == "used_pct" else True
+
+
+def _row_id_arg(rest, cmd):
+    """行号参数校验（ops#88 微修：缺参/非数字原抛 IndexError/
+    ValueError traceback）；非法返回 None，调用方打印用法并 exit 2。"""
+    if not rest or not rest[0].isdigit():
+        print(f"usage: team {cmd} <行号> --as <代号>", file=sys.stderr)
+        return None
+    return int(rest[0])
 
 
 def bai0():
@@ -1492,23 +1519,36 @@ def bai0():
             return cmd_add(me, owner, title.replace("\t", " "), ref, blocked)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_claim(me, int(rest[0]),
-                             takeover="--takeover" in args)
+            tid = _row_id_arg(rest, "claim")
+            if tid is None:
+                return 2
+            return cmd_claim(me, tid, takeover="--takeover" in args)
         if cmd == "dispatch":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_dispatch(me, int(rest[0]))
+            tid = _row_id_arg(rest, "dispatch")
+            if tid is None:
+                return 2
+            return cmd_dispatch(me, tid)
         if cmd == "cancel":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_cancel(me, int(rest[0]))
+            tid = _row_id_arg(rest, "cancel")
+            if tid is None:
+                return 2
+            return cmd_cancel(me, tid)
         if cmd == "retype":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            if len(rest) < 2:
-                print("retype needs <id> <kind>"); return 2
-            return cmd_retype(me, int(rest[0]), rest[1])
+            tid = _row_id_arg(rest, "retype")
+            if tid is None or len(rest) < 2:
+                if tid is not None:
+                    print("retype needs <id> <kind>", file=sys.stderr)
+                return 2
+            return cmd_retype(me, tid, rest[1])
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_done(me, int(rest[0]),
-                            takeover="--takeover" in args)
+            tid = _row_id_arg(rest, "done")
+            if tid is None:
+                return 2
+            return cmd_done(me, tid, takeover="--takeover" in args)
         print(f"unknown command {cmd}")
         return 2
     except ContentionError as e:
