@@ -111,6 +111,7 @@ class BoardWriter:
         self.board_dir_name = board_dir_name
         self.archive_dir_name = archive_dir_name
         self.archived_ids = set()  # 调用方填：归档 id 集合，新 id 不复用
+        self.simulate_file_deletes = False  # 影子模式置 True：delete_file 只记账不真删
 
     def _put_row(self, row, expect_sha, message):
         """返回 HTTP 状态码（调用方据此区分撞 id 与其他失败）。"""
@@ -131,6 +132,7 @@ class BoardWriter:
         by_id = {r["id"]: r for r in rows}
         written, skipped_dup, failed, failed_detail = [], [], [], []
         closed, commented, comment_skipped = [], [], []
+        deleted = []
         dropped = 0
         used = recent_writes
         for a in actions:
@@ -188,6 +190,36 @@ class BoardWriter:
                                 failed_detail.append((f"issue-{number}", st))
                 if number in closed or number in commented or cm and cm.get("key") in comment_skipped:
                     used += a["writes"]
+                continue
+            if a.get("delete_file") and a.get("writes"):
+                # transfer 过期清理（ops#87）：Contents API DELETE 带 sha
+                # （载荷 sha 优先，缺时用快照 shas 补）；影子模式只记账。
+                if used + a["writes"] > MAX_WRITES_PER_HOUR:
+                    dropped += 1
+                    continue
+                path = a["delete_file"]["path"]
+                if self.simulate_file_deletes:
+                    deleted.append(path)
+                    used += a["writes"]
+                    continue
+                dele = getattr(self.transport, "delete_contents", None)
+                if dele is None:
+                    failed.append(path)
+                    failed_detail.append((path, "no-delete-transport"))
+                    continue
+                sha = a["delete_file"].get("sha") or shas.get(path)
+                name = path.rsplit("/", 1)[-1]
+                st, _ = dele(self.repo, path,
+                             f"{COMMIT_PREFIX} transfer-expired {name}", sha)
+                if st in (200, 201):
+                    deleted.append(path)
+                    used += a["writes"]
+                elif st == 404:
+                    deleted.append(path)  # 已不在：幂等视为已清
+                    used += a["writes"]
+                else:
+                    failed.append(path)
+                    failed_detail.append((path, st))
                 continue
             if a.get("done") and a.get("writes"):
                 if used + a["writes"] > MAX_WRITES_PER_HOUR:
@@ -325,7 +357,7 @@ class BoardWriter:
                 "dropped": dropped, "failed": failed,
                 "failed_detail": failed_detail, "rows": rows,
                 "closed": closed, "commented": commented,
-                "comment_skipped": comment_skipped}
+                "comment_skipped": comment_skipped, "deleted": deleted}
 
 
 class LocalTransport:
