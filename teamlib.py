@@ -197,12 +197,14 @@ def archived_ids_in_dir(archive_dir):
 
 # ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------
 
-REPO_SHORT = {"TRPG-muse": "trpg", "muse-ops": "ops", "muse-pings": "pings"}
+REPO_SHORT = {"TRPG-muse": "trpg", "muse-ops": "ops", "muse-pings": "pings",
+              "muse-btc": "btc", "muse-exp": "exp"}
 REPO_FULL = {v: k for k, v in REPO_SHORT.items()}
 _LEGACY_PREFIX = {"muse-pings": "pings", "muse-ops": "ops",
-                  "TRPG-muse": "trpg", "ops": "ops", "trpg": "trpg",
-                  "pings": "pings"}
-_CANON_RE = re.compile(r"^(trpg|ops|pings)#(\d+)$")
+                  "TRPG-muse": "trpg", "muse-btc": "btc", "muse-exp": "exp",
+                  "ops": "ops", "trpg": "trpg", "pings": "pings",
+                  "btc": "btc", "exp": "exp"}
+_CANON_RE = re.compile(r"^(trpg|ops|pings|btc|exp)#(\d+)$")
 _LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
 
 
