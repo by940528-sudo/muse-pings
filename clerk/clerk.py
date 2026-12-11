@@ -11,6 +11,13 @@
 /ask 到期默认生效翻转。定时扫描已启用静默检出（戳龄 >T1、源戳直读核实、
 /ask 两轮无应答升级）。评论 /handoff -> 交接本线程
 署名者未 done 的行给对象（gen+1，交接说明必填）。
+第 5 步（机械记账，ops#83 [T2]）：M10 轮次机械计数——/verdict 打回
+自动累加审查行 meta.rounds 并发轮次账评论到关联单（异议往返／改派
+重开走 /round 声明、工具计数落账），已用=2 预警、>=3 落池行升值日；
+M11 状态块免手工——单据与 PR 首帖状态块（B 档：一句叙事＋板行指针）
+由文员在事件与 schedule 对账时自动维护，保留人工叙事句、只更新
+板行指针与轮次栏，缺块自动插入（纯函数在 bookkeep.py，写入侧
+iolive PATCH 前重读正文再拼防覆盖）。
 第 4 步（跨仓对账，M7）：定时扫描加一段对账——其余四仓（muse-ops／
 TRPG-muse／muse-btc／muse-exp）无本仓事件可达，改由 xrepos 每轮只读
 列现状与活板对账：开放 PR 缺审查行的补建池子审查行；已合入 PR 关联到
@@ -71,7 +78,8 @@ from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import teamlib  # noqa: E402  仓根共享库：Row/ref/戳/额度唯一正本（评审第五节）
+import teamlib  # noqa: E402
+import bookkeep  # noqa: E402  同目录：M10/M11 机械记账纯函数  仓根共享库：Row/ref/戳/额度唯一正本（评审第五节）
 
 PREFIX = "[clerk]"
 MAX_WRITES_PER_HOUR = 20  # v0 试行值，见收敛稿 §4“每小时写入上限熔断”
@@ -210,8 +218,12 @@ auto_assign_eligible = teamlib.auto_assign_eligible
 
 
 def parse_machine_line(body):
-    """PR 正文首行机读行：代次／执行人／审查者／验收人（只读首行，见规范）。"""
-    lines = (body or "").splitlines()
+    """PR 正文机读行：代次／执行人／审查者／验收人。只读首个非空行，
+    但跳过 M11 状态块行（状态块在正文最上方、机读行随其后，ops#83；
+    不跳过则文员自己插入的块会把机读行挤出解析位）。"""
+    lines = [l for l in (body or "").splitlines() if l.strip()]
+    if lines and bookkeep.parse_status_block(lines[0]):
+        lines = lines[1:]
     first = lines[0] if lines else ""
     out = {}
     for k, rx in MACHINE_RE.items():
@@ -374,6 +386,110 @@ def board_view_action(no, projected, note, now, ev, key_suffix):
                         "body": draft}}
 
 
+# ---------- 第 5 步：机械记账（M10 轮次计数＋M11 状态块，ops#83） ----------
+
+def status_block_action(repo, number, body, rows_for_ref, used=None):
+    """M11：正文状态块与活板不一致（缺块/指针旧/轮次栏旧）时产
+    patch-body 动作；已一致返回 None（幂等，schedule 每轮重扫不重复
+    写）。动作只带目标指针，iolive 写入前重读正文再拼（防覆盖人工
+    同期改帖）；body 快照仅作 planner 侧判据。"""
+    ids = bookkeep.pointer_ids(rows_for_ref)
+    if not ids:
+        return None  # 板上无行则指针无所指，不编造（建行归其他机制）
+    if bookkeep.splice_status_block(body, ids, used) is None:
+        return None
+    return {"kind": "status-block",
+            "text": (f"维护状态块 {repo}#{number}：板行指针 -> "
+                     f"{'、'.join(str(i) for i in ids)}"
+                     + (f"，轮次 {used}/{bookkeep.ROUND_LIMIT}" if used else "")),
+            "writes": 1, "draft": None,
+            "patch_body": {"repo": repo, "number": number,
+                           "row_ids": ids, "used": used}}
+
+
+def rounds_actions(ev, row, used, event, signer):
+    """M10 计轮后的落账动作组：轮次账评论（落关联单，无关联落 PR
+    线程；幂等 key 带来源评论 id）＋已用>=上限时落池行升值日裁。
+    计数本身由调用方写进审查行 meta.rounds（活板正本）。"""
+    body = ev.get("thread_body") or ev.get("body") or ""
+    # 关联单：优先正文「单：<仓全称>#N」跨仓写法（账落该单所在仓），
+    # 次机读行「单：#N」同仓写法，都没有落 PR 线程本身。
+    m_link = re.search(
+        r"单\s*[:：]\s*(?:by940528-sudo/)?"
+        r"(muse-ops|muse-pings|TRPG-muse|muse-btc|muse-exp)#(\d+)", body)
+    if m_link:
+        target_repo, target_no = m_link.group(1), int(m_link.group(2))
+    else:
+        linked = parse_machine_line(body).get("issue_no")
+        target_repo = ev["repo"]
+        target_no = int(linked) if linked else ev["number"]
+    repo_full = teamlib.REPO_FULL.get(
+        teamlib.parse_ref(thread_ref(ev))[0], ev["repo"]) \
+        if teamlib.parse_ref(thread_ref(ev)) else ev["repo"]
+    actions = [{"kind": "rounds-ledger",
+                "text": (f"轮次账 {used}/{bookkeep.ROUND_LIMIT}（{event}，"
+                         f"经手 {signer}）落 {target_repo}#{target_no}，"
+                         f"PR 链 by940528-sudo/{repo_full}#{ev['number']}"),
+                "writes": 1, "draft": None,
+                "comment": {"repo": target_repo, "number": target_no,
+                            "key": (f"rounds-{ev['repo']}-{ev['number']}-"
+                                    f"{ev.get('comment_id')}"),
+                            "body": bookkeep.ledger_body(
+                                used, event, signer, repo_full,
+                                ev["number"])}}]
+    if used >= bookkeep.ROUND_LIMIT:
+        actions.append({
+            "kind": "rounds-exhausted-row",
+            "text": (f"轮次预算耗尽（{used}/{bookkeep.ROUND_LIMIT}），"
+                     f"落池行升值日裁：ref={thread_ref(ev)}"),
+            "writes": 1, "draft": None,
+            "row": {"owner": "pool", "state": "ready",
+                    "ref": thread_ref(ev), "kind": "ask",
+                    "src": f"rounds-exhausted-{thread_ref(ev)}",
+                    "title": (f"[轮次耗尽] by940528-sudo/{repo_full}"
+                              f"#{ev['number']} 已用 {used} 轮，升值日裁"),
+                    "meta": teamlib.fmt_meta({"rounds": str(used)})}})
+    return actions
+
+
+def plan_round(ev, rows, now):
+    """`/round 异议往返|改派重开 [｜理由]`（M10）：两类非机械可观测
+    计轮事件由经手人声明，计数（meta.rounds+1）与轮次账由工具做。
+    打回不走这里（/verdict changes 自动计，防双计）。"""
+    rest = find_command(ev["body"], "/round") or ""
+    event = next((e for e in ("异议往返", "改派重开")
+                  if rest.startswith(e)), None)
+    n = ev["number"]
+    if event is None:
+        return [noop(f"/round 格式无法解析（须为 `/round 异议往返|改派重开`；"
+                     f"打回由 /verdict 自动计、不走 /round），不执行（#{n}）")]
+    if not ev.get("is_pr"):
+        return [noop(f"/round 只在 PR 线程有效（#{n} 不是 PR），不执行")]
+    signer = parse_signer(ev["body"])
+    if not signer:
+        return [noop(f"/round 未署名 [代号]，无法记经手，不执行（#{n}）")]
+    ref = thread_ref(ev)
+    row = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
+                and is_review_row(r)), None)
+    if row is None:
+        return [noop(f"板上无 PR #{n} 的待审行，/round 无计数器可加")]
+    used = bookkeep.rounds_of(row) + 1
+    meta = teamlib.parse_meta(row.get("meta", ""))
+    meta["rounds"] = str(used)
+    actions = [{"kind": "rounds-count",
+                "text": (f"行 #{row['id']} 轮次计数 {used - 1}->{used}"
+                         f"（{event}，经手 {signer}）"),
+                "writes": 1, "draft": None,
+                "update": {"id": row["id"],
+                           "set": {"meta": teamlib.fmt_meta(meta)}}}]
+    actions += rounds_actions(ev, row, used, event, signer)
+    sb = status_block_action(ev["repo"], n, ev.get("thread_body") or "",
+                             [r for r in rows if r["ref"] == ref], used)
+    if sb:
+        actions.append(sb)
+    return actions
+
+
 # ---------- 事件源（与动作分离） ----------
 
 def normalize_event(payload, event_name):
@@ -533,12 +649,23 @@ def plan_verdict(ev, rows, now, stamps):
                      "writes": 0, "draft": draft}]
         newmeta = dict(meta)
         newmeta.pop("stale", None)
-        return [{"kind": "verdict-return",
-                 "text": f"行 #{row['id']} 回作者 {author}（gen {row['gen']}→{gen1}）：打回——{reason}",
-                 "writes": 1, "draft": None,
-                 "update": {"id": row["id"],
-                            "set": {"owner": author, "gen": gen1,
-                                    "meta": teamlib.fmt_meta(newmeta)}}}]
+        used = bookkeep.rounds_of(row) + 1  # M10：打回机械计数
+        newmeta["rounds"] = str(used)
+        actions = [{"kind": "verdict-return",
+                    "text": (f"行 #{row['id']} 回作者 {author}"
+                             f"（gen {row['gen']}→{gen1}）：打回——{reason}"
+                             f"（轮次 {used}/{bookkeep.ROUND_LIMIT}）"),
+                    "writes": 1, "draft": None,
+                    "update": {"id": row["id"],
+                               "set": {"owner": author, "gen": gen1,
+                                       "meta": teamlib.fmt_meta(newmeta)}}}]
+        actions += rounds_actions(ev, row, used, "打回", signer)
+        sb = status_block_action(
+            ev["repo"], n, ev.get("thread_body") or "",
+            [r for r in rows if r["ref"] == ref], used)
+        if sb:
+            actions.append(sb)
+        return actions
     newmeta = dict(meta)
     newmeta["stage"] = "merge"
     return [{"kind": "verdict-merge",
@@ -874,6 +1001,55 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_aging(rows, now)
     actions += plan_silence(rows, now, stamps)
     actions += plan_xrepo_reconcile(ev, rows, now)
+    actions += plan_bookkeep_scan(ev, rows, now)
+    return actions
+
+
+BOOKKEEP_PER_RUN = 10  # 单轮状态块维护上限：存量补块分轮消化，不挤爆熔断
+
+
+def plan_bookkeep_scan(ev, rows, now):
+    """M11 定时对账维护：拿跨仓快照（五仓开放单/PR 正文，xrepos 构建）
+    与活板对账，状态块缺失/指针与活板不一致的产 patch-body 动作。
+    只维护板上有对应行的线程（指针有所指）；单仓 error 已由对账段
+    出声，此处静默跳过不重复报。快照缺失整段跳过。"""
+    snap = ev.get("xrepo") or {}
+    if not snap:
+        return []
+    by_ref = {}
+    for r in rows:
+        by_ref.setdefault(r["ref"], []).append(r)
+    actions, capped = [], 0
+    for repo in sorted(snap):
+        data = snap.get(repo) or {}
+        if data.get("error"):
+            continue
+        threads = [(it, False) for it in data.get("open_issues") or []]
+        threads += [(it, True) for it in data.get("open_prs") or []]
+        for it, is_pr in sorted(threads, key=lambda x: x[0].get("number") or 0):
+            n = it.get("number")
+            if n is None:
+                continue
+            ref = teamlib.make_ref(repo, n)
+            mine = by_ref.get(ref) or []
+            if not mine:
+                continue
+            used = None
+            if is_pr:
+                rev = next((r for r in mine if is_review_row(r)), None)
+                used = bookkeep.rounds_of(rev) if rev else 0
+            sb = status_block_action(repo, n, it.get("body") or "",
+                                     mine, used)
+            if sb is None:
+                continue
+            if len(actions) >= BOOKKEEP_PER_RUN:
+                capped += 1
+                continue
+            actions.append(sb)
+    if capped:
+        actions.append(noop(
+            f"状态块对账维护本轮上限 {BOOKKEEP_PER_RUN} 项，"
+            f"余 {capped} 项下轮续办"))
     return actions
 
 
@@ -1032,7 +1208,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
 
     if t == "comment":
         body = ev["body"]
-        cmds = [c for c in ("/verdict", "/blocked", "/handoff", "/ask")
+        cmds = [c for c in ("/verdict", "/blocked", "/handoff", "/ask", "/round")
                 if has_command(body, c)]
         if cmds:
             if not event_authorized(ev):
@@ -1048,6 +1224,8 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             return plan_handoff(ev, rows, now)
         if "/ask" in cmds:
             return plan_ask(ev, rows, now)
+        if "/round" in cmds:
+            return plan_round(ev, rows, now)
         return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
 
     if t == "pr-opened":
@@ -1110,6 +1288,16 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                                     "meta": teamlib.fmt_meta(
                                         {"chain": "1",
                                          "head": (ev.get("head") or "")[:7]} if ev.get("head") else {"chain": "1"})}})
+        # M11：PR 首帖状态块即时维护（新建审查行 id 按 next_row_id
+        # 预估，撞 id 顺延时 schedule 对账段下一轮纠正指针）。
+        mine = [r for r in rows if r["ref"] == ref]
+        if not review:
+            mine = mine + [{"id": next_row_id(rows), "state": "ready"}]
+        used = bookkeep.rounds_of(review[0]) if review else 0
+        sb = status_block_action(ev["repo"], ev["number"], ev["body"],
+                                 mine, used)
+        if sb:
+            actions.append(sb)
         return actions
 
     if t == "pr-closed":
@@ -1122,7 +1310,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
         owner, missing = teamlib.checked_owner(
             parse_machine_line(ev["body"])["author"])
         mark = "（身份缺失：PR 正文无机读行执行人，暂落 bai0）" if missing else ""
-        return [{"kind": "check-closure-row",
+        actions = [{"kind": "check-closure-row",
                  "text": (f"建「核 PR 未合入关闭去向」行给 {owner}{mark}："
                           f"PR #{ev['number']} 未合入即关闭，其未完行 {ids} 不自动 done，"
                           f"请作者核去向（重开／改目标／关行）"),
@@ -1133,6 +1321,11 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                          "title": f"[核] PR #{ev['number']} 未合入关闭去向（未完行 {ids}）",
                          "meta": teamlib.fmt_meta(
                              {"identity": "missing"} if missing else {})}}]
+        sb = status_block_action(ev["repo"], ev["number"], ev["body"],
+                                 matched, None)
+        if sb:
+            actions.append(sb)
+        return actions
 
     # pr-merged / issue-closed：行 done +（合入时）核关闭条件行 + 板视图
     matched = [r for r in rows if r["ref"] == thread_ref(ev) and r["state"] != "done"]
@@ -1228,6 +1421,12 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                     f"板上仍有 {len(live_left)} 行未 done")
         actions.append(board_view_action(
             ev["number"], projected, note, now, ev, "issue-closed"))
+    # M11：合入/关单后首帖状态块指针同步到投影行（done 行仍有所指）。
+    sb = status_block_action(
+        ev["repo"], ev["number"], ev["body"],
+        [r for r in projected if r["ref"] == thread_ref(ev)], None)
+    if sb:
+        actions.append(sb)
     if not actions:
         actions.append(noop(f"无匹配板行（ref={thread_ref(ev)}），无动作"))
     return actions
@@ -1323,6 +1522,10 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
             f.write(f"[{a['kind']}] {a['text']}\n")
             if a.get("close_issue"):
                 f.write(f"  将关单：#{a['close_issue']['number']}（{a['close_issue'].get('repo')}）\n")
+            if a.get("patch_body"):
+                pb = a["patch_body"]
+                f.write(f"  将维护状态块：{pb['repo']}#{pb['number']} "
+                        f"板行 {'、'.join(str(i) for i in pb['row_ids'])}\n")
             if a.get("comment"):
                 f.write(f"  将发评论：#{a['comment']['number']} key={a['comment'].get('key')} "
                         f"正文首行：{(a['comment'].get('body') or '').splitlines()[0][:80]}\n")
@@ -1396,8 +1599,12 @@ def bai0(argv=None):
             # M7 跨仓对账快照：构建失败只跳过对账段，不拖垮本轮扫描。
             try:
                 import xrepos
+                # M11 状态块维护覆盖五仓（含本仓开放单/PR），对账段
+                # 仍只认 XREPO_REPOS 四仓，pings 条目只供记账段消费。
                 payload["xrepo"] = xrepos.XRepoSource(
-                    api=clerk_issue_api).build_snapshot(now=now0)
+                    api=clerk_issue_api).build_snapshot(
+                        repos=xrepos.XREPO_REPOS + ("muse-pings",),
+                        now=now0)
                 n_open = sum(len((v or {}).get("open_prs") or [])
                              for v in payload["xrepo"].values())
                 log(f"跨仓对账快照已建：四仓开放 PR {n_open} 个")
@@ -1483,6 +1690,9 @@ def bai0(argv=None):
                         else:
                             os.environ["TEAM_AUTH"] = old
 
+            def get_issue(self, repo, number):
+                return self._issue_api("GET", repo, f"issues/{number}")
+
             def patch_issue(self, repo, number, body):
                 return self._issue_api("PATCH", repo, f"issues/{number}", body)
 
@@ -1518,3 +1728,4 @@ def bai0(argv=None):
 
 if __name__ == "__main__":
     sys.exit(bai0())
+
