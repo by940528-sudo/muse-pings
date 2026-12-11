@@ -36,6 +36,10 @@ CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#21
   评论命令入口先验 author_association 或登录名白名单。
 - 只做机械事：关闭条件是否为“机械”，只认单据正文里的一行声明
   （`关闭条件：机械` 或 `auto-close: yes`）；没声明的一律走人工核查。
+  M8 三段化（ops#82）：建核关闭条件行时按正文「证据／转交／判断」
+  三段拆分呈现（teamlib.closure_section_owners）——机械可判段标文员
+  判、不可判段明示归验收人，解析不到三段明示未结构化归验收人，
+  三段归属记入行 meta（closure_*）；不静默、不代判判断段。
   团队合入 dev 而非默认分支，GitHub 原生 Closes 关键字不生效，故 Closes
   必须由文员处理（v2 §3.2）。
 - 防回环：跳过机器人（github-actions[bot]）与 [clerk] 开头的评论。
@@ -1412,16 +1416,23 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                     acceptor, miss2 = teamlib.checked_owner(
                         parse_machine_line(ev["body"])["author"])
                 mark2 = "（身份缺失，暂落 bai0）" if miss2 else ""
+                # M8：关闭条件三段化呈现＋归属记 meta；验收人以单据
+                # 正文声明为准（验收人：值日 等），无声明用行 owner。
+                acc_name = (re.search(r"验收人\s*[:：]\s*([^\s｜|。；]+)",
+                                      body or "") or [None, acceptor])[1]
+                closure_text, closure_meta = teamlib.closure_section_owners(
+                    body, acc_name)
+                if miss2:
+                    closure_meta["identity"] = "missing"
                 actions.append({"kind": "check-closure-row",
-                                "text": f"建「核关闭条件」行给 {acceptor}{mark2}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件",
+                                "text": f"建「核关闭条件」行给 {acceptor}{mark2}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件；{closure_text}",
                                 "writes": 1, "draft": None,
                                 "row": {"owner": acceptor, "state": "ready",
                                         "ref": teamlib.make_ref(ev["repo"], no),
                                         "kind": "check",
                                         "src": f"pr-{ev['number']}:merged",
                                         "title": f"[核] #{no} 关闭条件核查（PR #{ev['number']} 合入）",
-                                        "meta": teamlib.fmt_meta(
-                                            {"identity": "missing"} if miss2 else {})}})
+                                        "meta": teamlib.fmt_meta(closure_meta)}})
                 note = f"PR #{ev['number']} 已合入，待核关闭条件"
             actions.append({"kind": "board-view", "text": f"单 #{no} 首行草稿",
                             "writes": 1,
