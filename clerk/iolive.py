@@ -5,8 +5,8 @@
 只统计单次运行（Actions 每次都是新进程，等于没有护栏）；去重靠
 --dedup-file 且 seen 在校验前就 add，失败事件会被去重吞掉。
 
-本模块是转正时才接线的执行器（当前干跑硬约束不变，clerk.py 的 --live
-仍被拒绝，本模块不被 bai0 调用）：
+本模块是现行执行器：workflow 自动事件默认 live（CLERK_LIVE_ENABLE=1）
+与 shadow 都经 clerk.py 调用本模块（shadow 落 board-shadow/）。
 
 - 写板复用 team_transport 的 CAS（PUT 携带快照 blob sha，冲突不覆盖）；
 - 幂等靠板上判据：新建行带 src（来源评论 id／请求人），同 kind＋src 的
@@ -171,7 +171,12 @@ class BoardWriter:
 
         rows/shas 为快照（不就地改调用方的 list：内部复制）。
         返回 {"written": [行 id], "skipped_dup": [src],
-              "failed": [行 id], "rows": 执行后行表}。
+              "failed": [行 id], "failed_detail": [(标识, 状态/原因)],
+              "rows": 执行后行表, "closed": [已关单号],
+              "commented": [已发评论单号],
+              "comment_skipped": [幂等跳过的评论 key],
+              "patched": [已维护状态块单号],
+              "patch_skipped": [幂等跳过的状态块 key]}。
         不设写入上限（2026-12-11 删熔断）：计划有几项执行几项，
         失败逐项进 failed 出声，不静默丢弃。"""
         rows = [dict(r) for r in rows]
@@ -367,11 +372,15 @@ class BoardWriter:
                 continue
             payload = a.get("row") or a.get("update")
             if not payload or not a.get("writes"):
-                continue  # 无载荷动作（noop／needs-human）：本就不落盘
+                if a.get("kind") == "needs-human":
+                    # needs-human 必须带 row 真投递（ops#94）：无载荷
+                    # 即假执行回归，进 failed 出声，不许静默跳过。
+                    failed.append(a.get("text", "needs-human")[:60])
+                    failed_detail.append(
+                        ("needs-human", "no-row-payload"))
+                continue  # noop 无载荷本就不落盘
             if a.get("row"):
                 new = dict(a["row"])
-                if a.get("draft"):
-                    new["meta"] = _note_meta(new.get("meta"), a["draft"])
                 src = new.get("src")
                 if src:
                     dup = next((r for r in rows
@@ -382,12 +391,17 @@ class BoardWriter:
                         skipped_dup.append(src)
                         continue
                 if not teamlib.valid_owner(new.get("owner", "")):
+                    # owner 写入边界兜底闸：不在成员集合拒写，
+                    # 明细带 src 与非法 owner 供定位。
                     failed.append(new.get("id"))
-                    continue  # 写入边界校验：owner 不在成员集合拒写。
+                    failed_detail.append(
+                        (src or new.get("title", "")[:40],
+                         f"invalid-owner:{new.get('owner')!r}"))
                     # 本层只收 actions＋板快照、不载戳（戳在孤儿分支），
                     # 现算会误杀新人首行（owner 有戳无行时不在板推导集内），
                     # 故此最后一道闸用静态名单回退；成员判定的正本在
                     # 计划层（derive_members 现算，见 clerk._members）。
+                    continue
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])
@@ -402,6 +416,12 @@ class BoardWriter:
                 ok = False
                 status = None
                 for _attempt in range(100):
+                    if a.get("draft"):
+                        # draft 里的 {row_id} 以本次落盘实号填（撞 id
+                        # 顺延时随实号变，不写计划阶段猜的号）。
+                        new["meta"] = _note_meta(
+                            a["row"].get("meta"),
+                            a["draft"].replace("{row_id}", str(new["id"])))
                     msg = (f"{COMMIT_PREFIX} add #{new['id']} "
                            f"({new.get('kind') or 'work'})")
                     status = self._put_row(new, None, msg)

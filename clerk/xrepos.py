@@ -26,8 +26,8 @@
       "merged_prs": [{"number", "title", "body"}...],   # 窗口内已合入
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
-      "error": "...",        # 该仓读取失败时只有此键（另加截断标）
-      "truncated": True}}    # 列表命中 per_page 上限、可能不全
+      "error": "...",        # 该仓读取失败时只有此键
+      "degraded": [...]}}    # 截断/非 list 逐项降级说明，planner 披露
 plan 侧只消费快照，不感知来源（与 GhSource 同分工）。
 """
 import os
@@ -69,7 +69,10 @@ class XRepoSource:
         if since:
             path += f"&since={since}"
         data = self._get(repo_full, path)
-        return data if isinstance(data, list) else []
+        if not isinstance(data, list):
+            # 非 list 是降级不是空仓：带说明回调用方计数披露。
+            return [], f"{state} 列表返回非 list（{type(data).__name__}），按空处理"
+        return data, None
 
     @staticmethod
     def _pr_item(it):
@@ -90,11 +93,16 @@ class XRepoSource:
         for repo in repos:
             full = f"{OWNER}/{repo}"
             entry = {"open_prs": [], "open_issues": [], "merged_prs": [],
-                     "issue_bodies": {}, "issue_states": {}}
+                     "issue_bodies": {}, "issue_states": {},
+                     "degraded": []}
             try:
-                opened = self._list_issues(full, "open")
+                opened, deg = self._list_issues(full, "open")
+                if deg:
+                    entry["degraded"].append(deg)
                 if len(opened) >= PER_PAGE:
-                    entry["truncated"] = True
+                    entry["degraded"].append(
+                        f"open 列表命中 per_page={PER_PAGE} 上限，"
+                        f"可能截断、对账不全")
                 entry["open_prs"] = [self._pr_item(it) for it in opened
                                      if "pull_request" in it]
                 # 全仓开放 Issue（非 PR）入快照（M11 状态块维护）；
@@ -104,9 +112,13 @@ class XRepoSource:
                     {**self._pr_item(it),
                      "created_at": it.get("created_at") or ""}
                     for it in opened if "pull_request" not in it]
-                closed = self._list_issues(full, "closed", since=since)
+                closed, deg = self._list_issues(full, "closed", since=since)
+                if deg:
+                    entry["degraded"].append(deg)
                 if len(closed) >= PER_PAGE:
-                    entry["truncated"] = True
+                    entry["degraded"].append(
+                        f"closed 列表命中 per_page={PER_PAGE} 上限，"
+                        f"可能截断、对账不全")
                 entry["merged_prs"] = [
                     self._pr_item(it) for it in closed
                     if "pull_request" in it

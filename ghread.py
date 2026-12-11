@@ -227,6 +227,6 @@ def pr_facts(api, ref, title=""):
 def xrepo_snapshot(api, now=None):
     """五仓跨仓快照（xrepos.XRepoSource 唯一实现，只转调；形状与
     文员对账快照完全一致：{仓名: {open_prs, merged_prs,
-    issue_bodies, issue_states, error?, truncated?}}）。"""
+    issue_bodies, issue_states, error?, degraded[]}}）。"""
     xrepos = _load("xrepos_mod_ghread", os.path.join("clerk", "xrepos.py"))
     return xrepos.XRepoSource(api).build_snapshot(now=now)

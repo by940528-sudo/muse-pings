@@ -21,10 +21,6 @@ on:
         type: choice
         options: [dry-run, shadow, live, alert-drill]
         default: dry-run
-      capture_payload:
-        description: "事件载荷全事件默认存 artifact，此开关不改变行为"
-        type: boolean
-        default: false
 
 concurrency:
   group: clerk-board

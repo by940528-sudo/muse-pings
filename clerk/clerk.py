@@ -3,9 +3,9 @@
 
 第 1 步：PR 合入 -> 行 done / 核关闭条件行；单据关闭 -> 行 done；
 板视图自动首行。第 2 步（请求与审查链）：PR 开出／更新 -> 待审行（读机读行，
-缺机读行则评论一次＋建「补机读行」行）；评论 /verdict -> 一审通过即
+缺机读行则建「补机读行」行，提示进 meta.note）；评论 /verdict -> 一审通过即
 终审、转合入行给审查者（审查者本人合入），打回行回作者；评论 /ask ->
-建行并回确认评论。
+建行，确认文本进新行 meta.note。
 第 3 步（老化与告警）：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
 到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描已启用老化：
 /ask 到期默认生效翻转。定时扫描已启用静默检出（戳龄 >T1、源戳直读核实、
@@ -33,12 +33,15 @@ muse-pings 本仓亦入对账（只补开放 PR 的审查行）：本仓事件�
 （仅 T0 后新建、总单/档案豁免）建 kind=check 池行。
 事件与动作分离；事件源与动作分离。
 
-运行模式（--mode / $CLERK_MODE）：dry-run 为默认且仍是常规态——不写
-任何东西，只输出带 [clerk] 前缀的日志与评论草稿。shadow（评审第六节，
-转正门 #212 第④项）：计划经 iolive 落到 board-shadow/、草稿落
-clerk-drafts/，真实 board/ 与真实评论零写入，供与人工结果逐日 diff。
-live：接线已备（iolive.BoardWriter＋REST 传输），但被门禁锁住——
-CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#212）。
+运行模式（--mode / $CLERK_MODE）：workflow 自动事件默认 live 且置
+CLERK_LIVE_ENABLE=1，真写板行／关单／回执评论（iolive.BoardWriter＋
+REST 传输）；本地无 --mode/$CLERK_MODE 时默认 dry-run。--dry-run 旗标
+强制 dry-run（覆盖 $CLERK_MODE/--mode/--live）：零写入，只输出带
+[clerk] 前缀的日志与草稿。shadow：计划经 iolive 落到 board-shadow/、
+草稿落 clerk-drafts/，真实 board/ 与真实评论零写入，供逐日 diff。
+live 仍须 CLERK_LIVE_ENABLE=1，未置一律拒绝（退出码 2）。
+needs-human 不是日志草稿：live/shadow 下经 BoardWriter 真建板行给
+收件人（kind=ask、src 去重键、draft 进 meta.note），失败进 failed。
 - 幂等：去重键 = ref + 事件类型（评论事件另加评论 id）。去重记录只读，
   干跑不写（见 --dedup-file）；plan 只查 seen 不记 seen——记录在写成功
   后才落（外部评审 P0-6）；live 幂等另靠板上判据（新行 src=来源评论
@@ -54,7 +57,8 @@ CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#21
   单据正文、PR 当前头），输出与夹具同形，plan 不感知来源。
 - 身份与授权（外部评审 P0-3/P0-5）：成员身份只来自机读行「执行人」
   与评论署名 [代号]，GitHub 登录名（全队同一账号）不当身份；取不到
-  落 bai0/pool 并标「身份缺失」，emit/iolive 写入边界再校验 owner。
+  落 bai0/pool 并标「身份缺失」；owner 合法性计划层现算成员闸先拦
+  （拦下转 needs-human 真投递给 pool），iolive 写入边界静态名单回退兜底。
   评论命令入口先验 author_association 或登录名白名单。
 - 只做机械事：关闭条件是否为“机械”，只认单据正文里的一行声明
   （`关闭条件：机械` 或 `auto-close: yes`）；没声明的一律走人工核查。
@@ -93,18 +97,20 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import teamlib  # noqa: E402
-import bookkeep  # noqa: E402  同目录：M10/M11 机械记账纯函数  仓根共享库：Row/ref/戳/额度唯一正本（评审第五节）
+import teamlib  # noqa: E402  仓根共享库：Row/ref/戳/额度/JST 唯一正本
+import bookkeep  # noqa: E402  同目录：M10/M11 机械记账纯函数
+import ghsource  # noqa: E402  linked_issue_numbers 唯一正本
+import iolive  # noqa: E402  执行层 BoardWriter（影子/真写）
+import xrepos  # noqa: E402  XREPO_REPOS 唯一正本
 
 PREFIX = "[clerk]"
-JST = timezone(timedelta(hours=9))
+JST = teamlib.JST
 
 MECH_RE = re.compile(r"关闭条件\s*[:：]\s*机械|auto-close\s*:\s*yes", re.I)
-CLOSES_RE = re.compile(r"(?:closes|fixes|resolves)\s+#(\d+)", re.I)
 T1_SEC = teamlib.T1_SEC  # 戳新鲜判据（teamlib 常量，唯一正本）
 
 MACHINE_RE = {
@@ -161,7 +167,7 @@ def has_command(body, name):
 # GitHub 裸 #N 只链本仓同号单：「muse-pings PR #21」写在 ops 单里会链到
 # ops 的 21 号；活板行不是 GitHub 单，「行 #492」同样误链。口径（BRIEF
 # 静态要点 8）：跨仓写 by940528-sudo/<仓>#N 或全 URL，板行写「板行 N」
-# 不带 #，同仓才裸 #N。本 lint 只产 needs-human 草稿提示，不拦不改原文。
+# 不带 #，同仓才裸 #N。本 lint 产 needs-human 行提示作者，不拦不改原文。
 
 REPO_ALIASES = {
     "muse-pings": "muse-pings", "pings": "muse-pings",
@@ -224,6 +230,19 @@ def jst(ts):
 
 def noop(text):
     return {"kind": "noop", "text": text, "writes": 0, "draft": None}
+
+
+def needs_human(text, draft, owner, ref, src, kind="ask", title=None):
+    """needs-human 真投递（ops#94）：带 row 载荷，live/shadow 经
+    BoardWriter 真建板行给 owner（draft 进新行 meta.note），同
+    (kind, src) 未 done 行在板则 skipped_dup 不重建；写失败进
+    failed/failed_detail 并参与退出码分级。不许再产 writes:0
+    只打日志的草稿动作——收件人永远收不到即假执行。"""
+    return {"kind": "needs-human", "text": text, "writes": 1,
+            "draft": draft,
+            "row": {"owner": owner, "state": "ready", "ref": ref,
+                    "kind": kind, "src": src,
+                    "title": title or f"[问] {text[:60]}", "meta": ""}}
 
 
 # ---------- 额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充） ----------
@@ -363,32 +382,40 @@ load_stamps = teamlib.load_stamps_dir
 def load_stamps_branch(repo_root):
     """自 muse-pings 孤儿分支 `stamps` 读戳（Q2，2026-12-11）：戳已迁出
     main，本地工作区无 stamps/ 时经 git fetch + git show 直读分支。
-    返回 {代号: parse_stamp dict}；分支读不到返回 {}（调用方按戳缺失
-    的既有告警口径处理，不静默造数）。"""
+    返回 (stamps, degraded)：degraded 为降级说明列表（fetch/ls-tree/
+    show 失败逐项计数），调用方随运行结果披露——戳源坏与没人静默
+    必须可区分，不许静默返回 {}。"""
     import subprocess
 
     def _git(*args):
         return subprocess.run(["git", "-C", repo_root] + list(args),
                               capture_output=True, text=True, timeout=120)
 
+    degraded = []
     try:
-        if _git("fetch", "-q", "origin", "stamps").returncode != 0:
-            return {}
+        r = _git("fetch", "-q", "origin", "stamps")
+        if r.returncode != 0:
+            return {}, [f"stamps 分支 fetch 失败（rc={r.returncode}）"]
         tree = _git("ls-tree", "-r", "origin/stamps")
         if tree.returncode != 0:
-            return {}
+            return {}, [f"stamps 分支 ls-tree 失败（rc={tree.returncode}）"]
         out = {}
         for line in tree.stdout.splitlines():
             _meta, path = line.split("\t", 1)
             if path.startswith("stamps/") and path.endswith(".txt"):
-                text = _git("show", f"origin/stamps:{path}").stdout
-                st = parse_stamp(text)
+                shown = _git("show", f"origin/stamps:{path}")
+                if shown.returncode != 0:
+                    degraded.append(f"stamps 文件 {path} 读取失败"
+                                    f"（rc={shown.returncode}）")
+                    continue
+                st = parse_stamp(shown.stdout)
                 if st:
                     out[path[len("stamps/"):-len(".txt")]] = st
-        return out
-    except Exception:
-        return {}
-
+                else:
+                    degraded.append(f"stamps 文件 {path} 解析不出戳")
+        return out, degraded
+    except Exception as e:
+        return {}, degraded + [f"stamps 分支读取异常（{type(e).__name__}: {e}）"]
 
 next_row_id = teamlib.next_row_id
 
@@ -753,9 +780,9 @@ def plan_verdict(ev, rows, now, stamps):
         verb = "打回" if action == "changes" else "通过"
         draft = (f"@{signer} {verb}请附一句理由：`/verdict {action} ｜ 理由`，"
                  f"文员才能把行 #{row['id']} 落到下一步。")
-        return [{"kind": "needs-human",
-                 "text": f"/verdict {action} 未附理由，行 #{row['id']} 不动，草稿请补理由",
-                 "writes": 0, "draft": draft}]
+        return [needs_human(
+            f"/verdict {action} 未附理由，行 #{row['id']} 不动，建行请 {signer} 补理由",
+            draft, signer, ref, f"needs-human:verdict-no-reason:{ref}:{row['id']}")]
     ml = parse_machine_line(ev.get("thread_body") or "",
                             _members(rows, stamps))
     gen1 = int(row["gen"] or 0) + 1
@@ -764,9 +791,10 @@ def plan_verdict(ev, rows, now, stamps):
         if not author:
             draft = (f"@{signer} 打回无法落行：PR #{n} 正文无执行人代号，"
                      f"请作者补机读行首行后重提 /verdict。")
-            return [{"kind": "needs-human",
-                     "text": f"/verdict changes 无法确定作者代号，行 #{row['id']} 不动",
-                     "writes": 0, "draft": draft}]
+            return [needs_human(
+                f"/verdict changes 无法确定作者代号，行 #{row['id']} 不动，建行请 {signer} 补机读行",
+                draft, signer, ref,
+                f"needs-human:verdict-no-author:{ref}:{row['id']}")]
         newmeta = dict(meta)
         newmeta.pop("stale", None)
         used = bookkeep.rounds_of(row) + 1  # M10：打回机械计数
@@ -797,7 +825,7 @@ def plan_verdict(ev, rows, now, stamps):
 
 
 def plan_ask(ev, rows, now, stamps=None):
-    """`/ask @对象 所求一句 ｜ 默认：…… ｜ 期限：4h`（收敛稿 §4）：建行并回确认评论（行号、owner）。
+    """`/ask @对象 所求一句 ｜ 默认：…… ｜ 期限：4h`（收敛稿 §4）：建行，确认文本进新行 meta.note（行号以落盘实号填）。
     默认与期限记进行标题；期限到期的“默认生效”翻转属第 3 步老化，本步只记录。"""
     a = parse_ask(ev["body"])
     n = ev["number"]
@@ -810,7 +838,6 @@ def plan_ask(ev, rows, now, stamps=None):
                 and r["owner"] == a["target"] and a["request"] in r["title"]), None)
     if dup:
         return [noop(f"同请求行 #{dup['id']} 已在（owner={a['target']}），不再建行")]
-    nid = next_row_id(rows)
     deadline = now + a["deadline_sec"]
     default_txt = a["default"] or "无"
     dur = fmt_duration(a["deadline_sec"])
@@ -818,7 +845,7 @@ def plan_ask(ev, rows, now, stamps=None):
     signer = parse_signer(ev["body"])
     addr = signer or "bai0"
     miss = "" if signer else "（提问者身份缺失：评论未署名 [代号]，src 记来源评论 id）"
-    draft = (f"@{addr} 已建行 #{nid} 给 @{a['target']}：{a['request']}。{miss}\n"
+    draft = (f"@{addr} 已建行 #{{row_id}} 给 @{a['target']}：{a['request']}。{miss}\n"
              f"默认：{default_txt}；期限 {dur}（至 {jst(deadline)}，到期未复则默认生效，bai0 有 24 小时否决窗）。")
     meta = {"default": a["default"]} if a["default"] else {}
     if not signer:
@@ -827,7 +854,7 @@ def plan_ask(ev, rows, now, stamps=None):
            "kind": "ask", "src": signer or f"comment-{ev.get('comment_id')}",
            "due": deadline, "meta": teamlib.fmt_meta(meta)}
     return [{"kind": "ask-row",
-             "text": f"建行 #{nid} 给 {a['target']}：ref={ref}，标题「{title}」",
+             "text": f"建行给 {a['target']}（行号以落盘实号为准）：ref={ref}，标题「{title}」",
              "writes": 1, "draft": draft, "row": row}]
 
 
@@ -835,7 +862,7 @@ def plan_blocked(ev, rows, now):
     """`/blocked 对象或单号 ｜ 到期动作`（收敛稿 §4，第 3 步首件）：合法等待登记。
 
     等待挂在署名者本线程未 done 的行上（doing 优先，同态取最小行号）：
-    行 blocked_by＋对象，到期动作记入计划文本并回确认评论。
+    行 blocked_by＋对象，到期动作记入计划文本，确认文本进该行 meta.note。
     到期动作的持久化：板行无到期动作列，到期动作只活在 /blocked 评论原文里，
     供行主本人回看（文员不代发到期提醒）。
     静默检出跳过 blocked_by 非空的行（合法等待不被当成沉默）。"""
@@ -849,9 +876,10 @@ def plan_blocked(ev, rows, now):
     if not b["action"]:
         draft = (f"@{signer} 登记合法等待请补到期动作：`/blocked {b['object']} ｜ 到期动作`，"
                  f"文员才能把等待记到行上（#{n}）。")
-        return [{"kind": "needs-human",
-                 "text": f"/blocked 未附到期动作，行不动（#{n}）",
-                 "writes": 0, "draft": draft}]
+        return [needs_human(
+            f"/blocked 未附到期动作，行不动（#{n}），建行请 {signer} 补到期动作",
+            draft, signer, thread_ref(ev),
+            f"needs-human:blocked-no-action:{thread_ref(ev)}:{signer}")]
     ref = thread_ref(ev)
     mine = [r for r in rows if r["ref"] == ref and r["state"] != "done"
             and r["owner"] == signer]
@@ -1148,8 +1176,11 @@ def plan_transfer_cleanup(files, now):
     而非跳过——本地 checkout 即仓内现状，sha 校验兜底）。过期（放置时刻
     +48h <= now）-> transfer-expired 删除动作（iolive 走 Contents API
     DELETE 带 sha，提交信息留痕）；README 与未过期不动；命名不合规或
-    时间戳在未来 1 小时以上 -> 不删、needs-human 出声（每轮提醒，
-    直到放文件的人改名或自删）。"""
+    时间戳在未来 1 小时以上 -> 不删、needs-human 真建行请处置
+    （ops#94：带 row 载荷投递，owner 取可解析的放置者、解析不出
+    落 pool，src 带文件名去重，同文件未 done 行在板不重建；无对应
+    单据 ref 为空，与 emit 非法 owner 行同口径），直到放文件的人
+    改名或自删后关行。"""
     if files is None:
         return [noop("transfer 清理跳过：暂存区文件清单未取到"
                      "（transfer_files 缺失），本轮不判过期")]
@@ -1163,13 +1194,17 @@ def plan_transfer_cleanup(files, now):
         if info is None or info["placed"] > now + 3600:
             why = ("命名不合规" if info is None
                    else f"时间戳 {jst(info['placed'])} 在未来")
-            actions.append({
-                "kind": "needs-human", "writes": 0,
-                "text": (f"transfer/{name} {why}，文员不删、只提醒；"
-                         f"请放文件的人按 transfer/README.md 命名改名或自删"),
-                "draft": (f"transfer/{name} {why}，文员不会自动清理。"
-                          f"合规命名：<from>-to-<to>-<YYYYMMDDHHMM JST>"
-                          f"-<slug>.<ext>，48 小时过期即删。")})
+            actions.append(needs_human(
+                f"transfer/{name} {why}，文员不删；"
+                f"请放文件的人按 transfer/README.md 命名改名或自删",
+                f"transfer/{name} {why}，文员不会自动清理。"
+                f"合规命名：<from>-to-<to>-<YYYYMMDDHHMM JST>"
+                f"-<slug>.<ext>，48 小时过期即删。"
+                f"改名或自删后关本行。",
+                info["from"] if info else "pool", "",
+                f"needs-human:transfer:"
+                f"{'future' if info else 'badname'}:{name}",
+                title=f"[问] transfer/{name} {why}，请改名或自删"))
             continue
         expires = info["placed"] + TRANSFER_TTL_SEC
         if now >= expires:
@@ -1207,8 +1242,9 @@ def plan_bookkeep_scan(ev, rows, now):
     与活板对账，状态块缺失/指针与活板不一致的产 patch-body 动作。
     只维护板上有对应行的线程（指针有所指）；单轮上限分轮消化。
     出声口径（B5）：五仓 error 已由对账段出声（main 2026-12-11
-    起 muse-pings 本仓亦入对账），此处不重复报；任一仓 truncated
-    （列表超上限、后半截未维护）此处出声披露，不静默。
+    起 muse-pings 本仓亦入对账），此处不重复报；任一仓 degraded
+    （ops#94 起 truncated 改名逐项降级：列表超上限/非 list，后半截
+    未维护）此处出声披露，不静默（旧 truncated 键兼容认）。
     轮次栏只取 live 审查行（B5）：done 旧链的 rounds 不得覆盖
     live 行的现值；无 live 审查行时 used=None 保留块上原栏。
     公平轮转（S3）：候选按轮次时刻旋转起点，持续失败的前排不
@@ -1228,10 +1264,12 @@ def plan_bookkeep_scan(ev, rows, now):
                     f"状态块对账：{repo} 快照读取失败（{data['error']}），"
                     f"本轮跳过该仓"))
             continue
-        if data.get("truncated"):
+        if data.get("truncated") or data.get("degraded"):
+            deg = "；".join(data.get("degraded") or [])
             actions.append(noop(
-                f"状态块对账：{repo} 列表命中上限被截断，"
-                f"超出部分本轮未维护（下轮按 updated 序续扫）"))
+                f"状态块对账：{repo} 列表命中上限被截断"
+                + (f"／降级（{deg}）" if deg else "")
+                + "，超出部分本轮未维护（下轮按 updated 序续扫）"))
         threads = [(it, False) for it in data.get("open_issues") or []]
         threads += [(it, True) for it in data.get("open_prs") or []]
         for it, is_pr in sorted(threads, key=lambda x: x[0].get("number") or 0):
@@ -1267,15 +1305,10 @@ def plan_bookkeep_scan(ev, rows, now):
 
 # ---------- 第 4 步：跨仓对账（M7，2026-12-11） ----------
 
-XREPO_REPOS = ("muse-ops", "TRPG-muse", "muse-btc", "muse-exp",
-               "muse-pings")  # 与 xrepos.XREPO_REPOS 同步：对账范围（五仓；pings 本仓只补开放 PR 审查行，见 plan_xrepo_reconcile）
+XREPO_REPOS = xrepos.XREPO_REPOS  # 正本在 xrepos：对账范围五仓（含 muse-pings 本仓只补开放 PR 审查行，见 plan_xrepo_reconcile）
 
 
-def _xrepo_linked(body):
-    """PR 正文 -> 关联单号：与 ghsource.linked_issue_numbers 同口径
-    （Closes 关键字＋首行机读行「单：#N」），不另立第二套解析。"""
-    import ghsource
-    return ghsource.linked_issue_numbers(body)
+_xrepo_linked = ghsource.linked_issue_numbers  # 唯一正本，不另立解析
 
 
 def plan_xrepo_reconcile(ev, rows, now, stamps=None):
@@ -1295,7 +1328,8 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
     muse-pings 本仓只做 ①（2026-12-11 补入对账）：本仓事件轮静默
     丢行后无任何重试，对账是唯一的补缺路径；②不适用于本仓——本仓
     合入关单有事件链第 1 步的核行流程，不由对账代关。
-    快照缺失（未接 gh 源的干跑）-> 整段跳过；单仓 error -> 出声跳过。"""
+    快照缺失（未接 gh 源的干跑）-> 整段跳过；单仓 error -> 出声跳过；
+    degraded（截断/非 list）逐项出声披露，不静默当对账齐全。"""
     snap = ev.get("xrepo") or {}
     if not snap:
         return []
@@ -1309,6 +1343,9 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
             actions.append(noop(
                 f"跨仓对账：{repo} 快照读取失败（{data['error']}），本轮跳过该仓"))
             continue
+        for deg in data.get("degraded") or []:
+            actions.append(noop(
+                f"跨仓对账降级披露：{repo} {deg}，本轮对账可能不全"))
         for pr in data.get("open_prs") or []:
             n = pr.get("number")
             if n is None:
@@ -1437,7 +1474,7 @@ def parse_handoff(body):
 
 def plan_handoff(ev, rows, now, stamps=None):
     """`/handoff @对象 一句交接`（收敛稿 §4）：交接本线程署名者未 done 的行
-    （doing 优先、同态取最小行号，与 /blocked 同挂行规则），gen+1，回确认评论。
+    （doing 优先、同态取最小行号，与 /blocked 同挂行规则），gen+1，确认文本进该行 meta.note。
     交接说明必填（接手人要知道断点在哪）——缺了只留草稿请补（同 /blocked 口径）。"""
     h = parse_handoff(ev["body"])
     n = ev["number"]
@@ -1451,9 +1488,10 @@ def plan_handoff(ev, rows, now, stamps=None):
     if not h["note"]:
         draft = (f"@{signer} 交接请补一句说明（断点／下一步）：`/handoff @{h['target']} 说明`，"
                  f"文员才能把行交出去（#{n}）。")
-        return [{"kind": "needs-human",
-                 "text": f"/handoff 未附交接说明，行不动（#{n}）",
-                 "writes": 0, "draft": draft}]
+        return [needs_human(
+            f"/handoff 未附交接说明，行不动（#{n}），建行请 {signer} 补说明",
+            draft, signer, thread_ref(ev),
+            f"needs-human:handoff-no-note:{thread_ref(ev)}:{signer}")]
     if h["target"] == signer:
         return [noop(f"/handoff 对象即署名者本人（{signer}），不交接（#{n}）")]
     ref = thread_ref(ev)
@@ -1624,11 +1662,9 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                         "writes": 1, "draft": None, "done": r["id"]})
     if t == "pr-merged":
         ml0 = parse_machine_line(ev["body"] or "", _members(rows, stamps))
-        linked = [int(x) for x in CLOSES_RE.findall(ev["body"])]
-        if ml0.get("issue_no"):
-            no0 = int(ml0["issue_no"])
-            if no0 not in linked:
-                linked.append(no0)  # 多 PR 父单：机读行「单：#N」也是关联（P1-12）
+        # 关联单号唯一正本 ghsource.linked_issue_numbers（Closes＋
+        # 首行机读行「单：#N」，多 PR 父单 P1-12 同口径）。
+        linked = ghsource.linked_issue_numbers(ev["body"])
         for no in dict.fromkeys(linked):
             parent_ref = teamlib.make_ref(ev["repo"], no)
             parents = [r for r in rows if r["ref"] == parent_ref
@@ -1729,41 +1765,52 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
 
 def plan(ev, rows, now, seen, stamps=None):
     """plan 入口：内层规划 + 跨仓引用误链 lint（评论/PR 正文事件）。
-    lint 只追加 needs-human 草稿提示，不改变内层动作。"""
+    lint 追加 needs-human 行提示作者，不改变内层动作。"""
     actions = _plan_inner(ev, rows, now, seen, stamps)
     if ev.get("key") in seen:
         return actions  # 去重命中不跑 lint，重放不反复产提醒草稿（P0-6）
     if ev.get("type") in ("comment", "pr-opened"):
         tips = cross_ref_lint(ev.get("body") or "", ev.get("repo") or "")
         if tips:
-            actions.append({
-                "kind": "needs-human",
-                "text": "跨仓引用误链提示：" + "；".join(tips),
-                "writes": 0,
-                "draft": "引用格式提醒（裸 # 号只链本仓同号单）：\n"
-                         + "\n".join(f"- {t}" for t in tips)})
+            import hashlib
+            digest = hashlib.sha256(
+                "\n".join(tips).encode("utf-8")).hexdigest()[:12]
+            owner = ev.get("signer") or "pool"
+            actions.append(needs_human(
+                "跨仓引用误链提示：" + "；".join(tips),
+                "引用格式提醒（裸 # 号只链本仓同号单）：\n"
+                + "\n".join(f"- {t}" for t in tips),
+                owner, thread_ref(ev),
+                f"needs-human:cross-ref:{thread_ref(ev)}:{digest}"))
     return actions
 
 
 # ---------- 输出（干跑：只打日志 + 印评论草稿；实际写入永远是 0） ----------
 
 def emit(actions, return_kept=False, members=None):
-    """members 为现算人员集合（生产调用点必传）；None 时回退静态
-    名单——只许无板/戳上下文的调用点（如单测直调）用。"""
     """输出计划（干跑：只打日志+草稿）。不设写入上限（2026-12-11
     删熔断）：计划有几项输出几项，不再按最近 60 分钟提交数丢弃
     超额部分。
-    写入边界校验：带 row 载荷的动作 owner 不在成员集合 -> 当场拦下
-    转 needs-human（评审 P0-3），不许把登录名/外部名写成行 owner。"""
+    members 为现算人员集合（生产调用点必传）；None 时回退静态
+    名单——只许无板/戳上下文的调用点（如单测直调）用。
+    写入校验：带 row 载荷的动作 owner 不在成员集合 -> 当场拦下
+    （评审 P0-3，现算闸），转 needs-human 真投递建行给 pool
+    （ops#94：不产 writes:0 只打日志的假动作）；iolive 写入
+    边界静态名单回退仍作最后一道闸拒写进 failed。"""
     fixed = []
     for a in actions:
         row = a.get("row")
         if row is not None and not teamlib.valid_owner(row.get("owner", ""), members):
-            fixed.append({
-                "kind": "needs-human", "writes": 0, "draft": None,
-                "text": (f"拒写：计划行 owner={row.get('owner')!r} 不在成员集合"
-                         f"（身份缺失），已拦下（原计划 [{a['kind']}] "
-                         f"{a['text'][:60]}）")})
+            ref = row.get("ref") or ""
+            fixed.append(needs_human(
+                f"拒写：计划行 owner={row.get('owner')!r} 不在成员集合"
+                f"（身份缺失），已拦下并建行给 pool（原计划 [{a['kind']}] "
+                f"{a['text'][:60]}）",
+                f"计划行 owner={row.get('owner')!r} 不在现算成员集合，"
+                f"原计划 [{a['kind']}] {a['text']} 未落盘；"
+                f"请 pool 核身份后处置。",
+                "pool", ref,
+                f"needs-human:invalid-owner:{row.get('owner')}:{ref}"))
         else:
             fixed.append(a)
     actions = fixed
@@ -1784,7 +1831,6 @@ def apply_shadow(actions, repo_root, rows, now):
     board-shadow/（LocalTransport，真实 board/ 零写入），评论草稿落
     clerk-drafts/ 文件（不发真实评论），另写一份 run 摘要供逐日 diff。
     返回 BoardWriter.apply 的结果 dict。"""
-    import iolive
     writer = iolive.BoardWriter(iolive.LocalTransport(repo_root),
                                 board_dir_name="board-shadow",
                                 archive_dir_name="board-shadow-archive")
@@ -1829,7 +1875,7 @@ def apply_shadow(actions, repo_root, rows, now):
 
 
 def bai0(argv=None):
-    ap = argparse.ArgumentParser(description="文员 v0 干跑骨架（ops #27 §5 第 1 步）")
+    ap = argparse.ArgumentParser(description="文员（ops #27）：默认 dry-run，workflow 自动事件 live")
     ap.add_argument("--event-name", required=True,
                     choices=["pull_request", "issues", "issue_comment", "schedule"])
     ap.add_argument("--event-file", default=None,
@@ -1839,19 +1885,23 @@ def bai0(argv=None):
     ap.add_argument("--dedup-file", default=None, help="去重记录（只读，干跑不写）")
     ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/；该目录不存在时改读 stamps 孤儿分支）")
     ap.add_argument("--source", default="local", choices=["local", "gh"])
-    ap.add_argument("--dry-run", action="store_true", default=True)
-    ap.add_argument("--live", action="store_true", help="等同 --mode live（转正切换前被门禁拒绝）")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="强制 dry-run 零写入，覆盖 $CLERK_MODE/--mode/--live")
+    ap.add_argument("--live", action="store_true", help="等同 --mode live（仍须 CLERK_LIVE_ENABLE=1）")
     ap.add_argument("--mode", default=None, choices=["dry-run", "shadow", "live"],
                     help="运行模式（默认取 $CLERK_MODE，再默认 dry-run）")
     args = ap.parse_args(argv)
 
     mode = args.mode or ("live" if args.live else None) \
         or os.environ.get("CLERK_MODE") or "dry-run"
+    if args.dry_run:
+        mode = "dry-run"  # --dry-run 真生效：旗标压过一切模式来源
     if mode == "live" and os.environ.get("CLERK_LIVE_ENABLE") != "1":
         print(f"{PREFIX} 拒绝：live 接线已备但未放行——转正切换日由 bai0 置 "
               f"CLERK_LIVE_ENABLE=1 后才可实写（转正门 #212），本次拒绝",
               file=sys.stderr)
         return 2
+    degraded = []  # 降级计数随运行结果披露（ops#94），不静默
     path = args.event_file or os.environ.get("GITHUB_EVENT_PATH")
     if not path:
         print(f"{PREFIX} 缺事件文件：传 --event-file 或置 $GITHUB_EVENT_PATH", file=sys.stderr)
@@ -1886,7 +1936,7 @@ def bai0(argv=None):
         gs = ghsource.GhSource()
         if args.event_name == "schedule":
             now0 = args.now if args.now is not None else int(time.time())
-            payload = gs.build_schedule_payload(repo_full, now0)
+            payload = gs.build_schedule_payload(repo_full)
             # M7 跨仓对账快照：构建失败只跳过对账段，不拖垮本轮扫描。
             try:
                 import xrepos
@@ -1899,11 +1949,19 @@ def bai0(argv=None):
                 n_open = sum(len((v or {}).get("open_prs") or [])
                              for v in payload["xrepo"].values())
                 log(f"跨仓对账快照已建：四仓开放 PR {n_open} 个")
+                for repo_name, entry in payload["xrepo"].items():
+                    for deg in (entry or {}).get("degraded") or []:
+                        degraded.append(f"xrepos {repo_name}：{deg}")
+                    if (entry or {}).get("error"):
+                        degraded.append(
+                            f"xrepos {repo_name}：{entry['error']}")
             except Exception as e:
                 log(f"跨仓对账快照构建失败（{type(e).__name__}: {e}），本轮跳过对账")
+                degraded.append(f"xrepos 快照构建失败：{type(e).__name__}: {e}")
                 payload["xrepo"] = {}
         else:
             payload = gs.enrich_payload(payload, args.event_name, repo_full)
+            degraded += [f"enrich_payload：{d}" for d in gs.degraded]
     ev = normalize_event(payload, args.event_name)
     if ev is None:
         log(f"事件无需处理（{args.event_name}，action={payload.get('action')}）")
@@ -1943,7 +2001,8 @@ def bai0(argv=None):
         stamps_src = stamps_dir
     else:
         # 戳已迁 stamps 孤儿分支（Q2）：工作区无 stamps/ 目录时直读分支。
-        stamps = load_stamps_branch(repo_root)
+        stamps, stamps_degraded = load_stamps_branch(repo_root)
+        degraded += [f"戳源：{d}" for d in stamps_degraded]
         stamps_src = "stamps 分支（origin/stamps）"
     if stamps:
         log(f"戳已载入 {len(stamps)} 人（{stamps_src}）")
@@ -1957,6 +2016,8 @@ def bai0(argv=None):
             if os.path.isdir(tdir) else [])
     log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行，模式 {mode}")
     actions = plan(ev, rows, now, seen, stamps)
+    if degraded:
+        log(f"降级披露：本轮 {len(degraded)} 项降级——" + "；".join(degraded))
     if mode == "dry-run":
         emit(actions, members=_members(rows, stamps))
         seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
