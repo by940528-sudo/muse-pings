@@ -58,11 +58,13 @@ jobs:
           path: ${{ github.event_path }}
           retention-days: 14
       - name: Sync board snapshot from bai0
-        # board/stamps 正本在 bai0：运行时数据目录换 bai0 远端树，代码跑
-        # 基线版。--worktree 只改工作区不暂存，shadow 提交不带真实数据。
+        # board 正本在 main、stamps 正本在孤儿分支 stamps（2026-12-11 Q2
+        # 迁出 main）：运行时数据目录换远端树，代码跑基线版。--worktree
+        # 只改工作区不暂存，shadow 提交不带真实数据。
         run: |
-          git fetch -q origin main
-          git restore -q --source=origin/main --worktree -- board stamps
+          git fetch -q origin main stamps
+          git restore -q --source=origin/main --worktree -- board
+          git restore -q --source=origin/stamps --worktree -- stamps
       - name: Run clerk
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
