@@ -651,5 +651,52 @@ class BriefOpsSourceTest(unittest.TestCase):
             team.transport.call_api = orig
 
 
+class DispatchTest(unittest.TestCase):
+    """ops#121 派单标记：带标记 doing 行租约过期不回收（6 小时上限）、
+    待收口段呈现、row_note 续租文案与实现一致（next 不续租）。"""
+
+    def test_marked_row_past_lease_not_reclaimed(self):
+        rows = [mkrow(id=11, owner="bai2", state="doing",
+                      lease_until=T - 1, holder="bai2/x",
+                      meta=f"dispatched={T - 1800}")]
+        changes, changed = team.reap(rows, {"bai2": T}, T)
+        self.assertNotIn(11, changed)
+        self.assertEqual(rows[0]["state"], "doing")
+        self.assertEqual(rows[0]["gen"], 1)
+        self.assertEqual(team.dispatched_ts(rows[0]), T - 1800)
+
+    def test_marker_over_cap_still_reclaimed_and_cleared(self):
+        rows = [mkrow(id=12, owner="bai2", state="doing",
+                      lease_until=T - 1, holder="bai2/x",
+                      meta=f"dispatched={T - team.DISPATCH_CAP - 1}")]
+        changes, changed = team.reap(rows, {"bai2": T}, T)
+        self.assertIn(12, changed)
+        self.assertEqual(rows[0]["state"], "ready")
+        self.assertEqual(rows[0]["gen"], 2)
+        self.assertNotIn("dispatched",
+                         teamlib.parse_meta(rows[0]["meta"]))
+
+    def test_collect_section_lists_own_marked_doing_row(self):
+        mine = mkrow(id=13, owner="bai2", state="doing",
+                     lease_until=T + 600, meta=f"dispatched={T - 600}")
+        other = mkrow(id=14, owner="bai3", state="doing",
+                      lease_until=T + 600, meta=f"dispatched={T - 600}")
+        unmarked = mkrow(id=15, owner="bai2", state="doing",
+                         lease_until=T + 600)
+        lines = team.collect_section([mine, other, unmarked], "bai2", T)
+        self.assertTrue(any("待收口" in ln for ln in lines))
+        self.assertTrue(any("#13" in ln for ln in lines))
+        self.assertFalse(any("#14" in ln for ln in lines))
+        self.assertFalse(any("#15" in ln for ln in lines))
+        self.assertIn("已派子 agent", team.fmt_row(mine))
+
+    def test_row_note_no_longer_claims_next_renews(self):
+        r = mkrow(state="doing", lease_until=T - 1)
+        note = team.row_note(r)
+        self.assertNotIn("再跑一次 next", note)
+        self.assertIn("next 不续租", note)
+        self.assertIn("claim", note)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
