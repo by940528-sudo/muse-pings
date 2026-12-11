@@ -63,12 +63,26 @@ class GhSource:
         data = self._get(repo, f"pulls/{number}")
         return ((data or {}).get("head") or {}).get("sha") or ""
 
+    def transfer_files(self, repo):
+        """transfer/ 暂存区清单 [{name, sha}]（ops#87，文员 48 小时
+        清理用）。目录不存在（404）返回 []；其他失败返回 None——
+        plan 对 None 出声跳过，不把取不到误判成空目录。只列文件，
+        子目录不入清单（口径：暂存区不建子目录）。"""
+        status, data = self._api("GET", repo, "contents/transfer")
+        if status == 404:
+            return []
+        if status != 200 or not isinstance(data, list):
+            return None
+        return [{"name": x["name"], "sha": x.get("sha")}
+                for x in data if x.get("type") == "file" and x.get("name")]
+
     def build_schedule_payload(self, repo, now, hours=26):
         """schedule 事件的真实载荷：定时扫描只读板与戳，不读评论，
         载荷只需仓名。repository.name 用仓短名以对齐 normalize_event
-        的既有口径。"""
+        的既有口径。另挂 transfer_files 清单供暂存区过期清理。"""
         short = repo.rsplit("/", 1)[-1]
-        return {"repository": {"name": short, "full_name": repo}}
+        return {"repository": {"name": short, "full_name": repo},
+                "transfer_files": self.transfer_files(repo)}
 
     def enrich_payload(self, payload, event_name, repo):
         """把真实载荷缺的字段从 API 补齐（就地修改并返回 payload）：
