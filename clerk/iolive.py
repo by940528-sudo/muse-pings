@@ -24,6 +24,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import teamlib  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bookkeep  # noqa: E402  M11 状态块拼接纯函数（与 planner 同一份）
 
 REPO = "by940528-sudo/muse-pings"
 MAX_WRITES_PER_HOUR = 20  # 与 clerk.emit 的计划上限同值，转正时以本处为准
@@ -131,9 +133,50 @@ class BoardWriter:
         by_id = {r["id"]: r for r in rows}
         written, skipped_dup, failed, failed_detail = [], [], [], []
         closed, commented, comment_skipped = [], [], []
+        patched, patch_skipped = [], []
         dropped = 0
         used = recent_writes
         for a in actions:
+            if a.get("patch_body"):
+                # M11 状态块维护：PATCH 前重读正文再拼（快照正文可能
+                # 已被人工改过，整帖替换不许覆盖人工叙事/新改动）；
+                # 重拼后已一致则跳过（幂等）。读不到正文宁可失败
+                # 出声重试，不盲写。
+                if not a.get("writes"):
+                    continue
+                if used + a["writes"] > MAX_WRITES_PER_HOUR:
+                    dropped += 1
+                    continue
+                pb = a["patch_body"]
+                repo = full_repo(pb.get("repo") or self.repo)
+                number = int(pb["number"])
+                getter = getattr(self.transport, "get_issue", None)
+                patcher = getattr(self.transport, "patch_issue", None)
+                if getter is None or patcher is None:
+                    failed.append(number)
+                    failed_detail.append((f"issue-{number}",
+                                          "no-patch-body-transport"))
+                    continue
+                st, cur = getter(repo, number)
+                if st != 200:
+                    failed.append(number)
+                    failed_detail.append((f"issue-{number}",
+                                          f"get-issue-{st}"))
+                    continue
+                new_body = bookkeep.splice_status_block(
+                    (cur or {}).get("body") or "", pb.get("row_ids") or [],
+                    pb.get("used"))
+                if new_body is None:
+                    patch_skipped.append(number)
+                    continue
+                st, _d = patcher(repo, number, {"body": new_body})
+                if st in (200, 201):
+                    patched.append(number)
+                    used += a["writes"]
+                else:
+                    failed.append(number)
+                    failed_detail.append((f"issue-{number}", st))
+                continue
             if a.get("close_issue") or a.get("comment"):
                 # M1 真投递：PATCH 关单 + POST 回执评论（评论带幂等标记，
                 # 发前先查同 key 已发则跳过）。失败进 failed 出声，
@@ -325,7 +368,8 @@ class BoardWriter:
                 "dropped": dropped, "failed": failed,
                 "failed_detail": failed_detail, "rows": rows,
                 "closed": closed, "commented": commented,
-                "comment_skipped": comment_skipped}
+                "comment_skipped": comment_skipped,
+                "patched": patched, "patch_skipped": patch_skipped}
 
 
 class LocalTransport:
@@ -374,10 +418,15 @@ class LocalTransport:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
 
+    def get_issue(self, repo, number):
+        return 200, self._load_issue(number)
+
     def patch_issue(self, repo, number, body):
         data = self._load_issue(number)
         if (body or {}).get("state"):
             data["state"] = body["state"]
+        if (body or {}).get("body") is not None:
+            data["body"] = body["body"]
         self._save_issue(data)
         return 200, data
 
@@ -389,3 +438,4 @@ class LocalTransport:
         data["comments"].append({"body": body})
         self._save_issue(data)
         return 201, {}
+
