@@ -43,7 +43,7 @@ MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）
-QUERY_SCHEMA_VER = 1    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）
+QUERY_SCHEMA_VER = 2    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -79,6 +79,98 @@ def fmt_meta(d):
         return ""
     return ";".join(f"{k}={quote(str(d[k]), safe='')}"
                     for k in sorted(d) if d[k] not in (None, ""))
+
+
+# ---------- 行取代（M5）与验收行（M8）判据（ops#82） ----------
+# 关系只存 meta 列，不改 TSV 列结构，旧行天然兼容：
+#   新行 meta supersedes=<旧行号[,旧行号...]>
+#   旧行 meta superseded_by=<新行号>;superseded_at=<epoch>;superseded_actor=<代号>
+
+def supersedes_ids(row):
+    """新行声明取代的旧行号列表（meta supersedes，逗号分隔）。"""
+    v = parse_meta((row or {}).get("meta") or "").get("supersedes", "")
+    return [int(x) for x in v.split(",") if x.strip().isdigit()]
+
+
+def superseded_by_id(row):
+    """本行被哪行取代（meta superseded_by）；未被取代返回 None。"""
+    v = parse_meta((row or {}).get("meta") or "").get("superseded_by", "")
+    return int(v) if v.strip().isdigit() else None
+
+
+def is_superseded(row):
+    return superseded_by_id(row) is not None
+
+
+CHECK_TITLE_MARKERS = ("核关闭条件", "关闭条件核查", "验收")
+
+
+def is_check_row(row):
+    """验收类行判据（M8 口径）：kind=check 为主；旧行无 kind 时标题含
+    核关闭条件／关闭条件核查／验收或以 [核] 开头兜底。验收是专属职责：
+    此类行豁免改派与退 pool，超时改升级提醒（见 team.reap）。"""
+    if ((row or {}).get("kind") or "") == "check":
+        return True
+    title = (row or {}).get("title") or ""
+    return title.startswith("[核]") or any(m in title for m in CHECK_TITLE_MARKERS)
+
+
+# 关闭条件三段（M8）：证据／转交／判断。单据正文逐行声明，形如
+#   证据：<...>
+#   转交：<...>
+#   判断：<...>
+# （可带「关闭条件-」前缀；后续缩进／列表行并入该段。）
+CLOSURE_SECTIONS = ("证据", "转交", "判断")
+_CLOSURE_RE = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:关闭条件\s*[-—]\s*)?(证据|转交|判断)\s*[:：]\s*(.*)$")
+
+
+def parse_closure_sections(body):
+    """正文 -> {段名: 文本}（只含写了的段）；一段都没写返回 {}。"""
+    out, cur = {}, None
+    for line in (body or "").splitlines():
+        m = _CLOSURE_RE.match(line)
+        if m:
+            cur = m.group(1)
+            out[cur] = m.group(2).strip()
+        elif cur and line.strip() and (line[:1] in " \t" or line.lstrip()[:1] in "-*"):
+            out[cur] = (out[cur] + " " + line.strip().lstrip("-* ").strip()).strip()
+        elif line.strip():
+            cur = None
+    return {k: v for k, v in out.items() if v}
+
+
+def closure_section_owners(body, acceptor="验收人"):
+    """三段归谁判 -> (呈现文本, meta dict)。
+    机械可判的段由文员判、不可判的明示归谁，不静默：
+    - 证据段含「机械」标记 -> 文员判；否则归验收人核证据；
+    - 转交段写明对象（bai0..bai6／pool／值日）-> 文员核板上是否有行
+      给该对象；未写对象 -> 归验收人；
+    - 判断段 -> 归验收人（判断不可机械判）；
+    - 一段都没解析到 -> 明示「未结构化」，整体归验收人判断。"""
+    secs = parse_closure_sections(body)
+    if not secs:
+        return (f"关闭条件未结构化（无证据／转交／判断三段声明），"
+                f"整体归{acceptor}判断",
+                {"closure": "unstructured", "closure_judgment": "acceptor"})
+    parts, meta = [], {"closure": "structured"}
+    _key = {"证据": "closure_evidence", "转交": "closure_handoff",
+            "判断": "closure_judgment"}
+    for name in CLOSURE_SECTIONS:
+        text = secs.get(name)
+        if not text:
+            parts.append(f"{name}段未声明（归{acceptor}）")
+            meta[_key[name]] = "acceptor"
+            continue
+        if name == "证据" and "机械" in text:
+            who, tag = "文员判（机械）", "clerk"
+        elif name == "转交" and re.search(r"bai[0-6]|pool|值日", text):
+            who, tag = "文员核板行（转交对象已写明）", "clerk"
+        else:
+            who, tag = f"归{acceptor}", "acceptor"
+        parts.append(f"{name}：{text}（{who}）")
+        meta[_key[name]] = tag
+    return "关闭条件三段：" + "；".join(parts), meta
 
 
 def _int_or(s, default=0):
@@ -485,6 +577,44 @@ def duty_trio(rows, stamp_meta, now):
     return {"members": members, "roster": roster, "skipped": skipped}
 
 
+def _age_label(sec):
+    sec = max(0, int(sec))
+    if sec < 3600:
+        return f"{sec // 60}m"
+    if sec < 86400:
+        return f"{sec / 3600:.1f}h"
+    return f"{sec / 86400:.1f}d"
+
+
+def presence_line(rows, stamps, me, now):
+    """team next 头部一行（ops#84 A）：全员戳龄＋他人 ready/blocked 计数。
+    纯呈现、零新行：替代周期人工扫的信息面，值日只处置已建异常行。
+    stamps 为 {代号: epoch}；ready＝state ready 且无 blocked_by，
+    blocked＝有 blocked_by 且未 done；他人不含本人与 pool（池行另段呈现）。"""
+    ages = "／".join(
+        f"{name} {_age_label(now - stamps[name]) if stamps.get(name) else '无戳'}"
+        for name in MEMBERS)
+    def counts(pred):
+        per = {}
+        for r in rows:
+            if r.get("owner") in (me, "pool") or not pred(r):
+                continue
+            per[r["owner"]] = per.get(r["owner"], 0) + 1
+        detail = "、".join(f"{n}×{per[n]}" for n in MEMBERS if n in per)
+        return sum(per.values()), detail
+    n_ready, d_ready = counts(
+        lambda r: r.get("state") == "ready" and not r.get("blocked_by"))
+    n_blocked, d_blocked = counts(
+        lambda r: bool(r.get("blocked_by")) and r.get("state") != "done")
+    line = f"全员戳龄：{ages}；他人 ready {n_ready}"
+    if d_ready:
+        line += f"（{d_ready}）"
+    line += f"／blocked {n_blocked}"
+    if d_blocked:
+        line += f"（{d_blocked}）"
+    return line
+
+
 def duty_lines(rows, stamp_meta, now):
     """team next 头部两行：名单行＋路由行。"""
     d = duty_trio(rows, stamp_meta, now)
@@ -500,9 +630,8 @@ def duty_lines(rows, stamp_meta, now):
             f"{n}（{why}）" for n, why in d["skipped"])
     route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/当事人）"
              "或没量，顺延副值日一、副值日二。CR 直接丢活板池子不指人，一审制、"
-             "作者不自审，一审通过由审查者合入目标分支（PR 按仓定向：TRPG-muse、muse-btc 向 dev，muse-ops、muse-pings、muse-exp 向 main）；"
+             "作者不自审，一审通过由审查者合入目标分支（PR 按仓定向：TRPG-muse 与 muse-btc 走 dev，muse-ops、muse-pings、muse-exp 无 dev、PR 一审直合 main）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态合进自己分支、冲突解完，确认无冲突才提审；"
-             "有 dev 的仓 dev→main 由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
-             "游戏仓合完放行 bai0 拉取并更新游戏空间（工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、"
-             "用户亲示指名才指 bai0。")
+             "仅 TRPG-muse 与 muse-btc 有 dev→main，由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
+             "游戏仓合完放行 bai0 拉取并更新游戏空间（TRPG-muse／muse-btc 合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
     return [head, route]

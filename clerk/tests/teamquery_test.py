@@ -165,6 +165,31 @@ class ChainLoadStuckTest(unittest.TestCase):
                                      gh_by_ref={})
         self.assertEqual(res["count"], 0)
 
+    def test_stuck_pr_variants(self):
+        # ops#131 两型经 stuck_result 拼合：打回＋新头＋无人接齐报；
+        # 结论读不到的 PR 计数披露、不判卡
+        rows = [mkrow(1, owner="bai1", state="done", kind="review",
+                      ref="pings#37")]
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {}
+        facts = [{"ref": "pings#37", "author": "bai2",
+                  "verdicts": [{"action": "changes", "sha": "abc1234",
+                                "reason": "冲突", "ts": NOW - 5000}],
+                  "head_ts": NOW - 1000},
+                 {"ref": "pings#40", "author": "bai1",
+                  "verdicts": None, "head_ts": None}]
+        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo={},
+                                     gh_by_ref={}, pr_facts=facts)
+        cats = [f["category"] for f in res["findings"]]
+        self.assertIn("pr_changes_no_rework", cats)
+        self.assertIn("pr_head_no_review", cats)
+        self.assertEqual(res["disclosures"]["pr_facts_unknown"], 1)
+        self.assertEqual(res["schema"], teamlib.QUERY_SCHEMA_VER)
+        text = "\n".join(teamquery.fmt_stuck(res))
+        self.assertIn("打回无人返工", text)
+        self.assertIn("新头无人复审", text)
+        self.assertIn("审查结论", text)  # unknown 披露行在
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

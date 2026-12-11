@@ -202,9 +202,40 @@ class DutyTrioTest(unittest.TestCase):
         route = teamlib.duty_lines([], m, self.NOW)[1]
         for kw in ("默认指值日", "涉事", "副值日二", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
-                   "dev→main 由用户或 bai0 触发", "bai0 直审", "不走池审",
-                   "更新游戏空间", "合入目标分支", "origin/main"):
+                   "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发", "bai0 直审", "不走池审",
+                   "更新游戏空间", "合入目标分支", "TRPG-muse 与 muse-btc 走 dev", "muse-ops、muse-pings、muse-exp 无 dev、PR 一审直合 main", "origin/main"):
             self.assertIn(kw, route)
+
+
+class PresenceLineTest(unittest.TestCase):
+    """ops#84 A：全员戳龄＋他人 ready/blocked 计数一行（纯呈现）。"""
+    NOW = 1_800_000_000
+
+    def row(self, owner, state="ready", blocked=None):
+        return {"owner": owner, "state": state,
+                "blocked_by": blocked or []}
+
+    def test_ages_and_other_counts(self):
+        stamps = {"bai0": self.NOW - 12 * 60, "bai1": self.NOW - 2 * 3600,
+                  "bai5": self.NOW}
+        rows = [self.row("bai1"), self.row("bai1"),
+                self.row("bai3", "doing", [9]),
+                self.row("bai5"),                     # 本人不计
+                self.row("pool"),                     # 池不计
+                self.row("bai2", "done", [9]),        # done 不计 blocked
+                self.row("bai2", "ready", [9])]       # blocked 不计 ready
+        line = teamlib.presence_line(rows, stamps, "bai5", self.NOW)
+        self.assertIn("bai0 12m", line)
+        self.assertIn("bai1 2.0h", line)
+        self.assertIn("bai2 无戳", line)
+        self.assertIn("bai5 0m", line)
+        self.assertIn("他人 ready 2（bai1×2）", line)
+        self.assertIn("blocked 2（bai2×1、bai3×1）", line)
+
+    def test_empty_board(self):
+        line = teamlib.presence_line([], {}, "bai5", self.NOW)
+        self.assertIn("他人 ready 0／blocked 0", line)
+        self.assertEqual(line.count("无戳"), len(teamlib.MEMBERS))
 
 
 class MembersTest(unittest.TestCase):
