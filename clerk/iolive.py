@@ -5,8 +5,8 @@
 只统计单次运行（Actions 每次都是新进程，等于没有护栏）；去重靠
 --dedup-file 且 seen 在校验前就 add，失败事件会被去重吞掉。
 
-本模块是转正时才接线的执行器（当前干跑硬约束不变，clerk.py 的 --live
-仍被拒绝，本模块不被 bai0 调用）：
+本模块是现行执行器：workflow 自动事件默认 live（CLERK_LIVE_ENABLE=1）
+与 shadow 都经 clerk.py 调用本模块（shadow 落 board-shadow/）。
 
 - 写板复用 team_transport 的 CAS（PUT 携带快照 blob sha，冲突不覆盖）；
 - 幂等靠板上判据：新建行带 src（来源评论 id／请求人），同 kind＋src 的
@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import teamlib  # noqa: E402
 
 REPO = "by940528-sudo/muse-pings"
-MAX_WRITES_PER_HOUR = 20  # 与 clerk.emit 的计划上限同值，转正时以本处为准
+MAX_WRITES_PER_HOUR = 20  # 熔断上限唯一正本，clerk.emit 引此值
 COMMIT_PREFIX = "[clerk]"
 CONFLICT_STATUS = 409  # Contents PUT 的 sha 与现行 blob 不符（快照后被并发改过）
 AUTH_FAIL_STATUSES = (401, 403)
@@ -110,20 +110,26 @@ def count_recent_clerk_commits(commits, now, window=3600):
 
 def recent_clerk_commits(clone_dir, now):
     """从本地 clone 的 git log 取最近提交的 (epoch, subject) 列表。
-    取不到返回空列表（熔断退化为只看本轮计划数，不臆造）。"""
+    返回 (commits, degraded)：git log 失败时 commits 为空、degraded
+    带说明（熔断退化为只看本轮计划数），调用方随运行结果披露，
+    不静默当「最近没写过」。"""
     import subprocess
     try:
         out = subprocess.run(
             ["git", "-C", clone_dir, "log", "-200", "--format=%ct%x09%s"],
             capture_output=True, text=True, timeout=30)
+        if out.returncode != 0:
+            return [], [f"git log 失败（rc={out.returncode}），"
+                        f"熔断只看本轮计划数"]
         res = []
         for line in out.stdout.splitlines():
             ts, _, subj = line.partition("\t")
             if ts.isdigit():
                 res.append((int(ts), subj))
-        return res
-    except Exception:
-        return []
+        return res, []
+    except Exception as e:
+        return [], [f"git log 异常（{type(e).__name__}: {e}），"
+                    f"熔断只看本轮计划数"]
 
 
 class BoardWriter:
@@ -191,7 +197,10 @@ class BoardWriter:
 
         rows/shas 为快照（不就地改调用方的 list：内部复制）。
         返回 {"written": [行 id], "skipped_dup": [src], "dropped": n,
-              "failed": [行 id], "rows": 执行后行表}。
+              "failed": [行 id], "failed_detail": [(标识, 状态/原因)],
+              "rows": 执行后行表, "closed": [已关单号],
+              "commented": [已发评论单号],
+              "comment_skipped": [幂等跳过的评论 key]}。
         熔断：recent_writes（最近 60 分钟 [clerk] 提交数）＋本轮已写
         不超 MAX_WRITES_PER_HOUR，超额动作丢弃并计数（不算失败）。"""
         rows = [dict(r) for r in rows]
@@ -325,14 +334,18 @@ class BoardWriter:
                 continue
             payload = a.get("row") or a.get("update")
             if not payload or not a.get("writes"):
-                continue  # 无载荷动作（noop／needs-human）：本就不落盘
+                if a.get("kind") == "needs-human":
+                    # needs-human 必须带 row 真投递（ops#94）：无载荷
+                    # 即假执行回归，进 failed 出声，不许静默跳过。
+                    failed.append(a.get("text", "needs-human")[:60])
+                    failed_detail.append(
+                        ("needs-human", "no-row-payload"))
+                continue  # noop 无载荷本就不落盘
             if used + a["writes"] > MAX_WRITES_PER_HOUR:
                 dropped += 1
                 continue
             if a.get("row"):
                 new = dict(a["row"])
-                if a.get("draft"):
-                    new["meta"] = _note_meta(new.get("meta"), a["draft"])
                 src = new.get("src")
                 if src:
                     dup = next((r for r in rows
@@ -343,8 +356,13 @@ class BoardWriter:
                         skipped_dup.append(src)
                         continue
                 if not teamlib.valid_owner(new.get("owner", "")):
+                    # owner 唯一校验层（写入边界）：不在成员集合拒写，
+                    # 明细带 src 与非法 owner 供定位。
                     failed.append(new.get("id"))
-                    continue  # 写入边界校验：owner 不在成员集合拒写
+                    failed_detail.append(
+                        (src or new.get("title", "")[:40],
+                         f"invalid-owner:{new.get('owner')!r}"))
+                    continue
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])
@@ -359,6 +377,12 @@ class BoardWriter:
                 ok = False
                 status = None
                 for _attempt in range(100):
+                    if a.get("draft"):
+                        # draft 里的 {row_id} 以本次落盘实号填（撞 id
+                        # 顺延时随实号变，不写计划阶段猜的号）。
+                        new["meta"] = _note_meta(
+                            a["row"].get("meta"),
+                            a["draft"].replace("{row_id}", str(new["id"])))
                     msg = (f"{COMMIT_PREFIX} add #{new['id']} "
                            f"({new.get('kind') or 'work'})")
                     status = self._put_row(new, None, msg)

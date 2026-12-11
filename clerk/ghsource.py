@@ -40,6 +40,7 @@ class GhSource:
             import team_transport
             api = team_transport.call_api
         self._api = api
+        self.degraded = []  # 降级逐项记录，调用方随运行结果披露
 
     def _get(self, repo, path):
         status, data = self._api("GET", repo, path)
@@ -55,7 +56,7 @@ class GhSource:
         data = self._get(repo, f"pulls/{number}")
         return ((data or {}).get("head") or {}).get("sha") or ""
 
-    def build_schedule_payload(self, repo, now, hours=26):
+    def build_schedule_payload(self, repo):
         """schedule 事件的真实载荷：定时扫描只读板与戳，不读评论，
         载荷只需仓名。repository.name 用仓短名以对齐 normalize_event
         的既有口径。"""
@@ -66,20 +67,28 @@ class GhSource:
         """把真实载荷缺的字段从 API 补齐（就地修改并返回 payload）：
         - pull_request merged：按 PR 正文 Closes #N 补 issue_bodies；
         - issue_comment（PR 线程）：补 pr_head 供 /verdict 绑头校验。
-        补不到就保持缺省（plan 走「读不到」分支），不抛错给主流程。"""
-        try:
-            if event_name == "pull_request":
-                pr = payload.get("pull_request") or {}
-                if payload.get("action") == "closed" and pr.get("merged"):
-                    bodies = {}
-                    for no in linked_issue_numbers(pr.get("body")):
+        逐项补、逐项记降级：单项失败只丢该项（已取到的正文保留），
+        失败计数进 self.degraded 随运行结果披露，不整段吞错。"""
+        if event_name == "pull_request":
+            pr = payload.get("pull_request") or {}
+            if payload.get("action") == "closed" and pr.get("merged"):
+                bodies = {}
+                for no in linked_issue_numbers(pr.get("body")):
+                    try:
                         bodies[str(no)] = self.issue_body(repo, no)
-                    if bodies:
-                        payload["issue_bodies"] = bodies
-            elif event_name == "issue_comment":
-                issue = payload.get("issue") or {}
-                if "pull_request" in issue:
-                    payload["pr_head"] = self.pr_head(repo, issue.get("number"))
-        except Exception:
-            pass
+                    except Exception as e:
+                        self.degraded.append(
+                            f"单 #{no} 正文补齐失败（{type(e).__name__}: {e}）")
+                if bodies:
+                    payload["issue_bodies"] = bodies
+        elif event_name == "issue_comment":
+            issue = payload.get("issue") or {}
+            if "pull_request" in issue:
+                try:
+                    payload["pr_head"] = self.pr_head(
+                        repo, issue.get("number"))
+                except Exception as e:
+                    self.degraded.append(
+                        f"PR #{issue.get('number')} 当前头补齐失败"
+                        f"（{type(e).__name__}: {e}）")
         return payload
