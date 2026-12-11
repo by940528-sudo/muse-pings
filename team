@@ -88,7 +88,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v15"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v16"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -576,33 +576,11 @@ def ref_target(ref):
 
 def fetch_ref_status(ref):
     """经 transport 只读 REST 读 ref 单据当前状态：成功返回
-    {state, first_line, head, merged}；读不到返回 None（调用方降级提示）。
-    ref 不分 issue/PR（同仓共用编号空间）：先读 issues 端点，是 PR 再
-    补读 pulls 端点取当前头与合入状态。"""
-    tgt = ref_target(ref)
-    if tgt is None:
-        return None
-    repo, num = tgt
-    try:
-        status, data = transport.call_api("GET", repo, f"issues/{num}")
-    except Exception:
-        return None
-    if status != 200 or not isinstance(data, dict):
-        return None
-    body = data.get("body") or ""
-    first = next((l.strip() for l in body.splitlines() if l.strip()), "")
-    out = {"state": data.get("state"), "first_line": first[:120],
-           "head": "", "merged": False, "is_pr": "pull_request" in data}
-    if "pull_request" in data:
-        try:
-            ps, pdata = transport.call_api("GET", repo, f"pulls/{num}")
-        except Exception:
-            ps, pdata = None, None
-        if ps == 200 and isinstance(pdata, dict):
-            out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
-            out["merged"] = bool(pdata.get("merged"))
-            out["state"] = pdata.get("state")
-    return out
+    {state, title, first_line, head, merged, is_pr}；读不到返回 None
+    （调用方降级提示）。实现正本已抽到 ghread.ref_status（查询面
+    第 3 步：GitHub 只读唯一入口），本函数只转调，行为不变。"""
+    import ghread
+    return ghread.ref_status(transport.call_api, ref)
 
 
 def print_task_brief(me, r):
@@ -1477,6 +1455,28 @@ def cmd_show(me, tid, as_json=False, with_chain=False):
     return 0
 
 
+def cmd_find(me, query, as_json=False):
+    """查询面 find（只读）：板侧走 boardsnap，GitHub 侧走 ghread。
+    身份可缺省。"""
+    import boardsnap
+    import ghread
+    import teamquery
+    snap = boardsnap.snapshot()
+    plan = teamquery.resolve_query(snap, query)
+    gh = {}
+    for ref in plan["refs"]:
+        st = ghread.ref_status(transport.call_api, ref)
+        vs = (ghread.entity_verdicts(transport.call_api, ref)
+              if st and st.get("is_pr") else None)
+        gh[ref] = {"status": st, "verdicts": vs}
+    res = teamquery.find_result(snap, query, now(), gh_by_ref=gh, plan=plan)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_find(res)))
+    return 0
+
+
 def _valid_report(kind, v):
     if v is None or v == "unknown":
         return True
@@ -1532,6 +1532,14 @@ def bai0():
                 return 2
             return cmd_show(me, tid, as_json="--json" in args,
                             with_chain="--chain" in args)
+        if cmd == "find":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            if not rest:
+                print("usage: team find <单号|PR|ref|关键词> [--json]",
+                      file=sys.stderr)
+                return 2
+            return cmd_find(me, " ".join(rest),
+                            as_json="--json" in args)
         if cmd == "quota":
             return cmd_quota(me)
         if cmd == "next":

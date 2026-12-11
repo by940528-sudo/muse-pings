@@ -86,4 +86,5 @@ def snapshot():
         "bad_files": list(team.LAST_BAD_FILES),
         "members": teamlib.derive_members(all_rows, stamps.keys()),
         "index": teamgraph.build_index(all_rows, archived_ids),
+        "is_review_row": team.is_review_row,
     }

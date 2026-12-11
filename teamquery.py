@@ -74,6 +74,119 @@ def _base(kind, snap, now):
                             "bad_files": list(snap["bad_files"])}}
 
 
+# ---------- find ----------
+
+import re as _re
+
+_URL_RE = _re.compile(r"github\.com/[^/]+/([^/]+)/(?:issues|pull)/(\d+)")
+
+
+def resolve_query(snap, query):
+    """查询消歧（设计稿四节 1，按序）：URL -> ref；规范 ref -> 该 ref
+    全部行＋实体；裸数字 -> 先行号、无此行再按 ref 号跨仓；其余 ->
+    关键词（标题子串 ∪ ref 子串）。返回 {mode, row_ids, refs}。"""
+    q = (query or "").strip()
+    m = _URL_RE.search(q)
+    if m and m.group(1) in teamlib.REPO_FULL.values():
+        ref = teamlib.make_ref(m.group(1), int(m.group(2)))
+        return {"mode": "url", "refs": [ref],
+                "row_ids": [r["id"] for r in snap["all_rows"]
+                            if r.get("ref") == ref]}
+    pr = teamlib.parse_ref(q)
+    if pr is not None:
+        ref = f"{pr[0]}#{pr[1]}"
+        return {"mode": "ref", "refs": [ref],
+                "row_ids": [r["id"] for r in snap["all_rows"]
+                            if r.get("ref") == ref]}
+    if q.isdigit():
+        rid = int(q)
+        if rid in snap["index"]["by_id"]:
+            return {"mode": "row", "refs": [], "row_ids": [rid]}
+        refs = sorted({r["ref"] for r in snap["all_rows"]
+                       if r.get("ref")
+                       and (teamlib.parse_ref(r["ref"]) or (None, None))[1]
+                       == rid})
+        return {"mode": "number_refs", "refs": refs,
+                "row_ids": [r["id"] for r in snap["all_rows"]
+                            if r.get("ref") in refs]}
+    ids = [r["id"] for r in snap["all_rows"]
+           if q and (q in (r.get("title") or "") or q in (r.get("ref") or ""))]
+    refs = sorted({snap["index"]["by_id"][i].get("ref")
+                   for i in ids if snap["index"]["by_id"][i].get("ref")})
+    return {"mode": "keyword", "refs": refs, "row_ids": ids}
+
+
+def find_result(snap, query, now, gh_by_ref=None, plan=None):
+    """gh_by_ref 为 {ref: {"status": ghread.ref_status|None,
+    "verdicts": [...]|None}}，由 CLI 经 ghread 备好传入。"""
+    index = snap["index"]
+    plan = plan or resolve_query(snap, query)
+    out = _base("find", snap, now)
+    out["query"] = query
+    out["mode"] = plan["mode"]
+    out["rows"] = [row_view(index, index["by_id"][i], now)
+                   for i in plan["row_ids"]
+                   if i in index["by_id"] and not index["by_id"][i].get("virtual")]
+    entities = []
+    gh_unknown = 0
+    for ref in plan["refs"]:
+        gh = (gh_by_ref or {}).get(ref) or {}
+        status = gh.get("status")
+        if status is None:
+            gh_unknown += 1
+        review_rows = [r["id"] for r in snap["all_rows"]
+                       if r.get("ref") == ref and snap["is_review_row"](r)]
+        entities.append({
+            "ref": ref, "status": status,
+            "verdicts": gh.get("verdicts"),
+            "has_verdict": (bool(gh.get("verdicts"))
+                            if gh.get("verdicts") is not None else None),
+            "review_rows": review_rows})
+    out["entities"] = entities
+    if gh_unknown:
+        out["disclosures"]["gh_unknown_refs"] = gh_unknown
+    return out
+
+
+def fmt_find(res):
+    lines = []
+    for e in res["entities"]:
+        st = e["status"]
+        if st is None:
+            lines.append(f"{e['ref']}：gh unknown（读不到，不代表无问题）")
+        else:
+            kind = "PR" if st["is_pr"] else "issue"
+            extra = "、已合入" if st.get("merged") else ""
+            lines.append(f"{e['ref']}（{kind}）{st['state']}{extra}："
+                         f"{st['title']}")
+            if st["is_pr"]:
+                hv = e["has_verdict"]
+                lines.append("  审查结论（/verdict）："
+                             + ("有" if hv else
+                                "无" if hv is False else "unknown"))
+                if e["verdicts"]:
+                    v = e["verdicts"][-1]
+                    lines.append(f"  最近一条：{v['action']}"
+                                 + (f"@{v['sha']}" if v.get("sha") else "")
+                                 + (f"｜{v['reason']}" if v.get("reason")
+                                    else ""))
+            if e["review_rows"]:
+                lines.append(f"  板上待审行：{e['review_rows']}")
+    if res["rows"]:
+        lines.append(f"-- 关联板行 {len(res['rows'])} --")
+        for r in res["rows"]:
+            lines.append(f"#{r['id']} [{r['state']}] {r['title']}"
+                         f"（owner {r['owner']}"
+                         + (f"，{r['ref']}" if r["ref"] else "") + ")"
+                         + ("（已归档）" if r["archived"] else ""))
+    if not res["rows"] and not res["entities"]:
+        lines.append("无命中（行号、ref、关键词都没对上）")
+    d = res["disclosures"]
+    if d.get("gh_unknown_refs"):
+        lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态读不到")
+    return lines
+
+
 # ---------- show ----------
 
 def show_result(snap, rid, now, versions=None, with_chain=False):
