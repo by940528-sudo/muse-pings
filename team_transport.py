@@ -14,8 +14,10 @@ gh_api.py，写路两度全灭（#254）。v4 起写传输收进本文件，team
 
 接口（供 team 调用）：
   call_root(method, path)        -> (status, data)（API 根路径，如 rate_limit）
-  get_sha(repo, path)            -> (status, sha|None)
-  put_contents(repo, path, content, message, sha=None) -> (status, data)
+  get_sha(repo, path, ref=None)  -> (status, sha|None)（ref 指定分支读 sha）
+  put_contents(repo, path, content, message, sha=None, branch=None)
+                                 -> (status, data)（branch 指定目标分支，
+                                 戳写 stamps 孤儿分支用；缺省仓默认分支）
 data 为解析后的 JSON（响应非 JSON 时为文本）；网络层失败返回 (0, 说明)。
 """
 import base64
@@ -70,9 +72,12 @@ def _apply_auth(request):
             f"未知 TEAM_AUTH 形式：{kind!r}（只许 surrogate:/file:/env:）")
 
 
-def call(method, repo, path, body=None):
-    """调用 Contents API。返回 (status, data)；网络层失败返回 (0, 说明)。"""
+def call(method, repo, path, body=None, ref=None):
+    """调用 Contents API。返回 (status, data)；网络层失败返回 (0, 说明)。
+    ref 非空时 GET 带 ?ref=<分支>（读非默认分支文件，如 stamps 分支）。"""
     url = f"{API}/repos/{repo}/contents/{urllib.parse.quote(path, safe='/')}"
+    if ref:
+        url += "?ref=" + urllib.parse.quote(ref, safe="")
     data = json.dumps(body).encode() if body is not None else None
     request = urllib.request.Request(url, data=data, method=method)
     request.add_header("Accept", "application/vnd.github+json")
@@ -151,18 +156,20 @@ def call_root(method, path, body=None):
         return 0, f"network error: {e}"
 
 
-def get_sha(repo, path):
-    status, data = call("GET", repo, path)
+def get_sha(repo, path, ref=None):
+    status, data = call("GET", repo, path, ref=ref)
     if status == 200 and isinstance(data, dict):
         return status, data.get("sha")
     return status, None
 
 
-def put_contents(repo, path, content, message, sha=None):
+def put_contents(repo, path, content, message, sha=None, branch=None):
     body = {"message": message,
             "content": base64.b64encode(content.encode()).decode()}
     if sha:
         body["sha"] = sha
+    if branch:
+        body["branch"] = branch
     return call("PUT", repo, path, body)
 
 
