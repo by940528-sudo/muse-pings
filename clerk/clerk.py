@@ -783,7 +783,6 @@ def plan_verdict(ev, rows, now, stamps):
         return [needs_human(
             f"/verdict {action} 未附理由，行 #{row['id']} 不动，建行请 {signer} 补理由",
             draft, signer, ref, f"needs-human:verdict-no-reason:{ref}:{row['id']}")]
-    ml = parse_machine_line(ev.get("thread_body") or "")
     ml = parse_machine_line(ev.get("thread_body") or "",
                             _members(rows, stamps))
     gen1 = int(row["gen"] or 0) + 1
@@ -1177,8 +1176,11 @@ def plan_transfer_cleanup(files, now):
     而非跳过——本地 checkout 即仓内现状，sha 校验兜底）。过期（放置时刻
     +48h <= now）-> transfer-expired 删除动作（iolive 走 Contents API
     DELETE 带 sha，提交信息留痕）；README 与未过期不动；命名不合规或
-    时间戳在未来 1 小时以上 -> 不删、needs-human 出声（每轮提醒，
-    直到放文件的人改名或自删）。"""
+    时间戳在未来 1 小时以上 -> 不删、needs-human 真建行请处置
+    （ops#94：带 row 载荷投递，owner 取可解析的放置者、解析不出
+    落 pool，src 带文件名去重，同文件未 done 行在板不重建；无对应
+    单据 ref 为空，与 emit 非法 owner 行同口径），直到放文件的人
+    改名或自删后关行。"""
     if files is None:
         return [noop("transfer 清理跳过：暂存区文件清单未取到"
                      "（transfer_files 缺失），本轮不判过期")]
@@ -1192,13 +1194,17 @@ def plan_transfer_cleanup(files, now):
         if info is None or info["placed"] > now + 3600:
             why = ("命名不合规" if info is None
                    else f"时间戳 {jst(info['placed'])} 在未来")
-            actions.append({
-                "kind": "needs-human", "writes": 0,
-                "text": (f"transfer/{name} {why}，文员不删、只提醒；"
-                         f"请放文件的人按 transfer/README.md 命名改名或自删"),
-                "draft": (f"transfer/{name} {why}，文员不会自动清理。"
-                          f"合规命名：<from>-to-<to>-<YYYYMMDDHHMM JST>"
-                          f"-<slug>.<ext>，48 小时过期即删。")})
+            actions.append(needs_human(
+                f"transfer/{name} {why}，文员不删；"
+                f"请放文件的人按 transfer/README.md 命名改名或自删",
+                f"transfer/{name} {why}，文员不会自动清理。"
+                f"合规命名：<from>-to-<to>-<YYYYMMDDHHMM JST>"
+                f"-<slug>.<ext>，48 小时过期即删。"
+                f"改名或自删后关本行。",
+                info["from"] if info else "pool", "",
+                f"needs-human:transfer:"
+                f"{'future' if info else 'badname'}:{name}",
+                title=f"[问] transfer/{name} {why}，请改名或自删"))
             continue
         expires = info["placed"] + TRANSFER_TTL_SEC
         if now >= expires:

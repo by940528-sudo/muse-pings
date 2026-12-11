@@ -63,10 +63,17 @@ class PlanTransferTest(unittest.TestCase):
                "bai0-to-baiX-202612010900-nope.md"]      # 非成员代号形状
         acts = clerk.plan_transfer_cleanup(bad, NOW)
         self.assertEqual(kinds(acts), ["needs-human"] * len(bad))
-        for a in acts:
-            self.assertEqual(a["writes"], 0)
+        for name, a in zip(bad, acts):
+            # ops#94：真投递带 row 载荷，放置者解析不出落 pool，
+            # 无对应单据 ref 为空，src 带文件名作去重键
+            self.assertEqual(a["writes"], 1)
             self.assertNotIn("delete_file", a)
             self.assertTrue(a["draft"])
+            self.assertEqual(a["row"]["owner"], "pool")
+            self.assertEqual(a["row"]["ref"], "")
+            self.assertEqual(a["row"]["kind"], "ask")
+            self.assertEqual(a["row"]["src"],
+                             f"needs-human:transfer:badname:{name}")
 
     def test_new_member_shape_compliant(self):
         # 成员代号形状已放宽 baiN（main 现算口径）：bai7 合规、过期照清
@@ -75,10 +82,15 @@ class PlanTransferTest(unittest.TestCase):
         self.assertEqual(kinds(acts), ["transfer-expired"])
 
     def test_future_timestamp_not_deleted_but_loud(self):
-        acts = clerk.plan_transfer_cleanup(
-            ["bai0-to-bai1-202612120900-future.md"], NOW)
+        name = "bai0-to-bai1-202612120900-future.md"
+        acts = clerk.plan_transfer_cleanup([name], NOW)
         self.assertEqual(kinds(acts), ["needs-human"])
         self.assertIn("未来", acts[0]["text"])
+        # 放置者可解析：行落放置者 bai0，真投递 writes=1
+        self.assertEqual(acts[0]["writes"], 1)
+        self.assertEqual(acts[0]["row"]["owner"], "bai0")
+        self.assertEqual(acts[0]["row"]["src"],
+                         f"needs-human:transfer:future:{name}")
 
     def test_missing_listing_skips_loudly(self):
         acts = clerk.plan_transfer_cleanup(None, NOW)
@@ -156,6 +168,32 @@ class ExecuteTransferTest(unittest.TestCase):
             result = w.apply(self._actions(), [], {}, NOW)
             self.assertEqual(result["deleted"], [f"transfer/{EXPIRED}"])
             self.assertTrue(os.path.exists(path))
+
+    def test_needs_human_really_creates_row_and_dedups(self):
+        # ops#94 执行级：不合规/未来时间戳真建行（不再 writes:0
+        # 无载荷进 failed），同文件重放 skipped_dup 不重建
+        bad = "random.md"
+        future = "bai0-to-bai1-202612120900-future.md"
+        acts = clerk.plan_transfer_cleanup([bad, future], NOW)
+        w = iolive.BoardWriter(FakeTransport())
+        result = w.apply(acts, [], {}, NOW)
+        rows = result["rows"]
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(len(result["written"]), 2)
+        by_src = {r["src"]: r for r in rows}
+        self.assertEqual(
+            by_src[f"needs-human:transfer:badname:{bad}"]["owner"],
+            "pool")
+        self.assertEqual(
+            by_src[f"needs-human:transfer:future:{future}"]["owner"],
+            "bai0")
+        for r in rows:
+            self.assertIn("note=", r["meta"])  # draft 真落 meta.note
+        result2 = w.apply(acts, rows, {}, NOW)
+        self.assertEqual(result2["written"], [])
+        self.assertEqual(result2["failed"], [])
+        self.assertEqual(sorted(result2["skipped_dup"]),
+                         sorted(by_src))
 
     def test_delete_404_idempotent_and_500_fails_loud(self):
         w = iolive.BoardWriter(FakeTransport(delete_status=404))
