@@ -660,6 +660,9 @@ class GhSourceShapeTest(unittest.TestCase):
                 return 200, {"body": "正文"}
             if path == "pulls/77":
                 return 200, {"head": {"sha": "deadbeef"}}
+            if path == "contents/transfer":  # ops#87 暂存区清单
+                return 200, [{"name": "README.md", "sha": "aa",
+                              "type": "file"}]
             raise AssertionError(path)
 
         gs = ghsource.GhSource(api=fake_api)
@@ -668,6 +671,8 @@ class GhSourceShapeTest(unittest.TestCase):
         payload = gs.build_schedule_payload("by940528-sudo/muse-pings", 1796837700)
         self.assertEqual(payload["repository"]["name"], "muse-pings")
         self.assertNotIn("comments", payload)
+        self.assertEqual(payload["transfer_files"],
+                         [{"name": "README.md", "sha": "aa"}])
 
     def test_q_real_pr_merged_payload(self):
         # 真实形状的 merged 载荷（无 issue_bodies）-> 行 done + 核关闭行，
