@@ -43,7 +43,7 @@ MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）
-QUERY_SCHEMA_VER = 1    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）
+QUERY_SCHEMA_VER = 2    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行

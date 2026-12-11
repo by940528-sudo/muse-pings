@@ -106,5 +106,57 @@ class XRepoShapeTest(unittest.TestCase):
                          ghsource_mod.linked_issue_numbers(body))
 
 
+class PrFactsTest(unittest.TestCase):
+    """ops#131：带时刻判读＋头时刻＋作者前缀（ops#114 时间线夹具）。"""
+
+    SHA = "7de63784" + "0" * 32
+
+    @staticmethod
+    def _epoch(s):
+        from datetime import datetime, timezone
+        return int(datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
+                   .replace(tzinfo=timezone.utc).timestamp())
+
+    def api(self):
+        return fake_api({
+            ("by940528-sudo/muse-ops", "issues/114/comments"): (200, [
+                {"body": "[bai1] /verdict changes@97fc67f ｜ 少了 GET",
+                 "created_at": "2026-12-11T11:27:36Z"},
+                {"body": "[bai6] 返工交件（评论不承载判读）",
+                 "created_at": "2026-12-11T11:57:52Z"}]),
+            ("by940528-sudo/muse-ops", "pulls/114"): (200, {
+                "state": "open", "head": {"sha": self.SHA}}),
+            ("by940528-sudo/muse-ops", "commits/" + self.SHA): (200, {
+                "commit": {
+                    "committer": {"date": "2026-12-11T11:57:00Z"},
+                    "author": {"date": "2026-12-11T11:56:00Z"}}}),
+        })
+
+    def test_verdicts_dated(self):
+        vs = ghread.verdicts_dated(self.api(), "ops#114")
+        self.assertEqual(len(vs), 1)
+        self.assertEqual(vs[0]["action"], "changes")
+        self.assertEqual(vs[0]["sha"], "97fc67f")
+        self.assertEqual(vs[0]["ts"], self._epoch("2026-12-11T11:27:36Z"))
+        self.assertIsNone(ghread.verdicts_dated(fake_api({}), "ops#114"))
+
+    def test_pr_head_and_facts(self):
+        head = ghread.pr_head(self.api(), "ops#114")
+        self.assertEqual(head["sha"], self.SHA)
+        self.assertEqual(head["ts"], self._epoch("2026-12-11T11:57:00Z"))
+        facts = ghread.pr_facts(self.api(), "ops#114",
+                                "[bai6] ops#103 采集名单改 presence 推导")
+        self.assertEqual(facts["author"], "bai6")
+        self.assertEqual(facts["head_ts"],
+                         self._epoch("2026-12-11T11:57:00Z"))
+        self.assertGreater(facts["head_ts"], facts["verdicts"][0]["ts"])
+
+    def test_facts_unknown_fields_none(self):
+        facts = ghread.pr_facts(fake_api({}), "ops#114", "无前缀标题")
+        self.assertIsNone(facts["verdicts"])
+        self.assertIsNone(facts["head_ts"])
+        self.assertIsNone(facts["author"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
