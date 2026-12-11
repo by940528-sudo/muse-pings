@@ -1472,8 +1472,10 @@ def plan_ops_issue_coverage(ev, rows, now):
 # 全齐才关：① 关联 PR 已合入（有 dev 的仓须合入 main 才算落地，
 # 只到 dev 不算）② 板行 done 或验收人/作者亲笔「可关」③ 无未决
 # 阻塞（无活行、无 blocked_by 未清、无未决请裁）。判不准一律不关。
-# 缺一环且 PR 合入满 3 小时、无活行覆盖所缺事项 -> 落催办行给
-# 责任人，同单同缺环只落一行（行 src＋单内文员标记评论双道幂等）。
+# base 没取到＝落地未知：不判关，也不落 landing 催办（判不准不催，
+# 快照侧 degraded 已披露）。缺一环且 PR 合入满 3 小时、无活行覆盖
+# 所缺事项 -> 落催办行给责任人，同单同缺环只落一行（行 src＋单内
+# 文员标记评论双道幂等）。
 OPS_AUTOCLOSE_NUDGE_SEC = 3 * 3600
 _OPS_SHORT_REF_RE = re.compile(r"(?<![A-Za-z])ops#(\d+)")
 _OPS_PR_REF_RE = re.compile(
@@ -1501,7 +1503,7 @@ def _autoclose_linked_prs(snap, issue):
         seen.add(key)
         out.append({"repo": repo, "number": pr["number"],
                     "merged_at": pr.get("merged_at") or "",
-                    "base_ref": pr.get("base_ref") or ""})
+                    "base_ref": pr.get("base_ref")})
 
     for repo in XREPO_REPOS:
         data = snap.get(repo) or {}
@@ -1526,13 +1528,25 @@ def _autoclose_linked_prs(snap, issue):
     return out
 
 
-def _pr_landed_main(linked_pr):
-    """合入即落地？无 dev 的仓合入即 main；有 dev 的仓只有 base
-    实读为 main 才算落地，base 未知按未落地保守处理（宁可催办
-    不可误关——dev 上还压着整批未落地提交时误关最贵）。"""
+def _pr_base_state(linked_pr):
+    """关联 PR 的落地证据状态：landed（无 dev 的仓合入即 main；
+    有 dev 的仓 base 实读为 main）／dev（base 实读为非 main，
+    确未落地）／unknown（base 没取到，None 或空串）。三态必须
+    分开：把 unknown 并进 dev 会让 base 补取一旦失败就对已合入
+    main 的单误落「只合入 dev」的 landing 催办（PR #48 审查
+    打回 1）；关单只认 landed，landing 催办只对 dev 落。"""
     if linked_pr["repo"] not in _DEV_REPOS:
-        return True
-    return linked_pr["base_ref"] == "main"
+        return "landed"
+    base = linked_pr.get("base_ref")
+    if base == "main":
+        return "landed"
+    if base:
+        return "dev"
+    return "unknown"
+
+
+def _pr_landed_main(linked_pr):
+    return _pr_base_state(linked_pr) == "landed"
 
 
 def plan_ops_autoclose(ev, rows, now, stamps=None):
@@ -1615,7 +1629,7 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
                 ev_link = c["html_url"]
         declared_open = last_unmet > last_met or last_hold > marker_idx
         landed = [p for p in linked if _pr_landed_main(p)]
-        dev_only = [p for p in linked if not _pr_landed_main(p)]
+        known_dev = any(_pr_base_state(p) == "dev" for p in linked)
         if (landed and (row_evidence or marker) and not live
                 and not pending_ruling and not blocked_open
                 and not declared_open):
@@ -1646,7 +1660,10 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
         latest_merge = max(merge_epochs) if merge_epochs else 0
         if not latest_merge or now - latest_merge < OPS_AUTOCLOSE_NUDGE_SEC:
             continue
-        if dev_only and not landed:
+        if known_dev and not landed:
+            # 落地催办只对 base 实读为非 main 的落：base 未知
+            # （unknown）的单走到这里说明其余环也齐或另有缺环，
+            # 由下面各分支按可判定的环催，landing 环不催。
             kind, label, owner = (
                 "landing", "落地（PR 只合入 dev、未到 main）", "bai0")
         elif pending_ruling:

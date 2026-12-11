@@ -2078,6 +2078,23 @@ class OpsAutocloseTest(unittest.TestCase):
         self.assertEqual(nudges[0]["row"]["src"],
                          "ops-autoclose-nudge-606-landing")
 
+    def test_unknown_base_no_close_no_landing_nudge(self):
+        # PR #48 审查打回 1：base 没取到（None＝补取失败）时落地
+        # 未知——哪怕其余两件齐、亲笔可关在，也不许关，更不许
+        # 落「只合入 dev」的 landing 催办（理由会是错的）。空串
+        # （未补取）同口径。
+        for base in (None, ""):
+            ev = self._ev(
+                [self._issue(611)],
+                comments={"611": [self._comment(
+                    "[bai2] 验收通过，可关单", "https://example/c6")]},
+                merged={"TRPG-muse": [self._pr(
+                    60, 611, merged_ago=5 * 3600, base_ref=base)]})
+            rows = [self._row(908, "ops#611")]
+            self.assertEqual(
+                clerk_mod.plan_ops_autoclose(ev, rows, self.NOW), [],
+                f"base_ref={base!r} 时不应产出任何动作")
+
     def test_pending_ruling_blocks_close(self):
         ev = self._ev(
             [self._issue(607)],
@@ -2226,6 +2243,121 @@ class OpsAutocloseTest(unittest.TestCase):
         comments = snap["muse-ops"]["issue_comments"]["700"]
         self.assertEqual(len(comments), 1)
         self.assertEqual(comments[0]["html_url"], "https://example/cc")
+
+    def test_issue_body_named_pr_base_enriched_and_closes(self):
+        # PR #48 审查打回 2：PR 本身不点名 ops 单、只被单正文
+        # 点名（TRPG-muse#77）时也要补 base；补到 main＋板行
+        # done -> 端到端关单。
+        import xrepos
+
+        def api(method, repo, path):
+            if repo.endswith("TRPG-muse"):
+                if "issues?state=open" in path:
+                    return 200, []
+                if "issues?state=closed" in path:
+                    return 200, [
+                        {"number": 77, "title": "[bai7] 施工", "body": "",
+                         "pull_request": {
+                             "merged_at": self._iso(self.NOW - 7200)}}]
+                if path == "pulls/77":
+                    return 200, {"base": {"ref": "main"}}
+                return 404, {}
+            if repo.endswith("muse-ops"):
+                if "issues?state=open" in path:
+                    return 200, [
+                        {"number": 701, "title": "候选单",
+                         "body": "验收人：bai2\n施工见 TRPG-muse#77。",
+                         "created_at": self._iso(self.NOW - 86400)}]
+                if "issues?state=closed" in path:
+                    return 200, []
+                if path.startswith("issues/701/comments"):
+                    return 200, [{"body": "[bai1] 交件回帖：证据在此",
+                                  "created_at": self._iso(self.NOW - 3600),
+                                  "html_url": "https://example/c7"}]
+                return 404, {}
+            return 404, {}
+
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "TRPG-muse"), now=self.NOW)
+        pr = snap["TRPG-muse"]["merged_prs"][0]
+        self.assertEqual(pr["base_ref"], "main")
+        ev = {"type": "schedule", "repo": "muse-pings", "number": None,
+              "key": "schedule", "archived_refs": [], "archived_ids": [],
+              "archived_done": {}, "xrepo": snap}
+        rows = [self._row(910, "ops#701")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("PR #77 已合入 TRPG-muse main",
+                      closes[0]["comment"]["body"])
+
+    def _comments_api(self, issue_no, page_map):
+        """给 _snapshot_for_comments 用的假 api 工厂：page_map 为
+        {页码: 评论列表}，未列出的页返回空表。"""
+        def api(method, repo, path):
+            if repo.endswith("muse-pings"):
+                if "issues?state=open" in path:
+                    return 200, []
+                if "issues?state=closed" in path:
+                    return 200, [
+                        {"number": 88, "title": f"[bai1] 施工"
+                         f"（ops#{issue_no}）", "body": "",
+                         "pull_request": {
+                             "merged_at": "2026-12-11T09:00:00Z"}}]
+                if path == "pulls/88":
+                    return 200, {"base": {"ref": "main"}}
+                return 404, {}
+            if repo.endswith("muse-ops"):
+                if "issues?state=open" in path:
+                    return 200, [{"number": issue_no, "title": "候选单",
+                                  "body": "正文",
+                                  "created_at": "2026-12-11T08:00:00Z"}]
+                if "issues?state=closed" in path:
+                    return 200, []
+                if path.startswith(f"issues/{issue_no}/comments"):
+                    for page, items in page_map.items():
+                        if path.endswith(f"page={page}"):
+                            return 200, items
+                    return 200, []
+                return 404, {}
+            return 404, {}
+        return api
+
+    def test_comments_paginated_beyond_first_page(self):
+        # PR #48 审查打回 3：评论超 100 条必须分页取全，最旧
+        # 第一页之外的最新评论（声明/标记都在尾部）要读得到。
+        import xrepos
+        filler = [{"body": f"旧评论 {i}",
+                   "created_at": "2026-12-11T08:00:00Z",
+                   "html_url": f"https://example/old{i}"}
+                  for i in range(100)]
+        tail = [{"body": "[bai1] 交件回帖：证据在此",
+                 "created_at": "2026-12-11T10:00:00Z",
+                 "html_url": "https://example/mid"},
+                {"body": "[bai2] 最新一条",
+                 "created_at": "2026-12-11T11:00:00Z",
+                 "html_url": "https://example/last"}]
+        api = self._comments_api(702, {1: filler, 2: tail})
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "muse-pings"), now=self.NOW)
+        comments = snap["muse-ops"]["issue_comments"]["702"]
+        self.assertEqual(len(comments), 102)
+        self.assertEqual(comments[-1]["html_url"],
+                         "https://example/last")
+
+    def test_comments_over_cap_unreadable(self):
+        # 评论页数超上限：按读取失败处理（记 None＋degraded
+        # 披露），planner 本轮跳过该单，不拿截断证据面判读。
+        import xrepos
+        full_page = [{"body": "评论", "created_at": "2026-12-11T08:00:00Z",
+                      "html_url": "https://example/x"}] * 100
+        api = self._comments_api(703, {p: full_page
+                                       for p in range(1, 30)})
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "muse-pings"), now=self.NOW)
+        self.assertIsNone(snap["muse-ops"]["issue_comments"]["703"])
+        self.assertTrue(any("评论" in d
+                            for d in snap["muse-ops"]["degraded"]))
 
 
 if __name__ == "__main__":

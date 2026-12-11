@@ -12,9 +12,14 @@
 侧跳过，仍走事件链第 1 步）。
 
 读法：GitHub 的 issues 列表接口在 Issues 读权限下即含 PR 条目
-（带 pull_request 字段，含 merged_at）——CLERK_GH_TOKEN 只有 Issues
-读写＋Metadata 只读、没有 PR 权限，走 /pulls 会 403，走 issues 列表
-可达。单仓读取失败只标该仓 error（planner 跳过并出声），不拖垮整轮。
+（带 pull_request 字段，含 merged_at），已合入列表走 issues 列表
+可达、不必逐 PR 调 /pulls。CLERK_GH_TOKEN 现行权限＝Issues 读写
+＋Metadata 只读＋PR 读写（PR 读写系 2026-12-11 用户亲手所加——
+此前文员改 PR 正文状态块遇 403；仓内 clerk-token-probe.yml 为
+该权限的实测探针）。单 PR 的 base_ref 补取走 pulls/{n}；补取
+失败时 base_ref 记 None（未知），planner 对落地未知的单不判关、
+不落 landing 催办，只在本仓 degraded 里披露。单仓读取失败只标
+该仓 error（planner 跳过并出声），不拖垮整轮。
 
 输出快照与回放夹具同形（挂在 schedule 载荷的 xrepo 字段）：
   {仓短名(muse-exp 等): {
@@ -52,6 +57,8 @@ XREPO_REPOS = ("muse-ops", "TRPG-muse", "muse-btc", "muse-exp",
 MERGED_WINDOW_SEC = 7 * 86400  # 已合入 PR 回看窗：覆盖文员长停机；关单
 # 幂等靠单据状态＋评论标记，窗口放宽不产生重复动作。
 PER_PAGE = 100
+COMMENTS_MAX_PAGES = 20  # 候选单评论分页取全的页数上限（2000 条）；
+# 超限按读取失败处理——证据面不全不判，不许拿截断的评论判读。
 
 
 class XRepoSource:
@@ -161,13 +168,39 @@ class XRepoSource:
         self._ops_autoclose_extras(snap)
         return snap
 
+    def _get_comments(self, repo_full, n):
+        """候选单评论分页取全：评论默认按最旧在前分页，只取第一页
+        会漏掉最新的「未满足／不关单／可关／请裁」声明与催办标记
+        （证据面不全误关、催办重落——PR #48 审查打回 3）。页数
+        超上限按读取失败抛出：宁可本轮跳过该单，不拿截断判读。"""
+        out = []
+        page = 1
+        while True:
+            data = self._get(
+                repo_full,
+                f"issues/{n}/comments?per_page={PER_PAGE}&page={page}")
+            if not isinstance(data, list):
+                raise RuntimeError("评论列表返回非 list")
+            out += data
+            if len(data) < PER_PAGE:
+                return out
+            if page >= COMMENTS_MAX_PAGES:
+                raise RuntimeError(
+                    f"评论超 {COMMENTS_MAX_PAGES * PER_PAGE} 条分页上限，"
+                    f"按读取失败处理")
+            page += 1
+
     def _ops_autoclose_extras(self, snap):
         """文员自动关单的证据面补齐（仅 muse-ops，只补候选单）：
         与已合入 PR 关联的开放 ops 单 -> 补评论（可关标记／待裁／
         证据帖都在评论里）；关联 PR -> 补 base_ref（判合入的是 dev
         还是 main）。候选判定双向：PR 标题/正文点名 ops#N，或单
-        正文点名的 PR 恰在已合入快照内。逐项失败只降级披露，
-        评论读不到的单在快照里记 None、planner 本轮跳过该单。"""
+        正文点名的 PR 恰在已合入快照内——补 base 的名单两路并集
+        （只补 PR 侧点名一路时，单正文点名的 dev 仓 PR base 恒空，
+        同犯永不关＋误催 landing，PR #48 审查打回 2）。逐项失败
+        只降级披露，评论读不到的单在快照里记 None、planner 本轮
+        跳过该单；base 补取失败记 None（未知），planner 不判关、
+        不落 landing 催办。"""
         ops = snap.get("muse-ops")
         if not ops or ops.get("error"):
             return
@@ -176,29 +209,33 @@ class XRepoSource:
         if not open_nums:
             return
         merged_keys = set()
+        merged_by_key = {}
         linked_prs = []  # (repo, pr dict, ops 单号)
         for repo, entry in snap.items():
             if not entry or entry.get("error"):
                 continue
             for pr in entry.get("merged_prs") or []:
-                merged_keys.add((repo, pr.get("number")))
+                key = (repo, pr.get("number"))
+                merged_keys.add(key)
+                merged_by_key[key] = pr
                 for n in self._ops_linked_numbers(repo, pr):
                     if n in open_nums:
                         linked_prs.append((repo, pr, n))
         candidates = {n for _r, _p, n in linked_prs}
+        body_named = []  # 单正文点名一路的 (repo, pr dict)，同样补 base
         for issue in ops.get("open_issues") or []:
             for repo, num in re.findall(
                     r"(muse-pings|muse-ops|TRPG-muse|muse-btc|muse-exp)"
                     r"#(\d+)", issue.get("body") or ""):
-                if (repo, int(num)) in merged_keys:
+                key = (repo, int(num))
+                if key in merged_keys:
                     candidates.add(issue.get("number"))
+                    body_named.append((repo, merged_by_key[key]))
         candidates.discard(None)
         full = f"{OWNER}/muse-ops"
         for n in sorted(candidates):
             try:
-                data = self._get(full, f"issues/{n}/comments?per_page=100")
-                if not isinstance(data, list):
-                    raise RuntimeError("评论列表返回非 list")
+                data = self._get_comments(full, n)
                 ops["issue_comments"][str(n)] = [
                     {"body": c.get("body") or "",
                      "created_at": c.get("created_at") or "",
@@ -210,7 +247,8 @@ class XRepoSource:
                     f"ops#{n} 评论读取失败（{type(e).__name__}: {e}），"
                     f"自动关单本轮跳过该单")
         seen_pr = set()
-        for repo, pr, _n in linked_prs:
+        for repo, pr in ([(r, p) for r, p, _n in linked_prs]
+                         + body_named):
             key = (repo, pr.get("number"))
             if key in seen_pr or pr.get("base_ref"):
                 continue
@@ -219,7 +257,9 @@ class XRepoSource:
                 d = self._get(f"{OWNER}/{repo}", f"pulls/{pr['number']}") or {}
                 pr["base_ref"] = (d.get("base") or {}).get("ref") or ""
             except Exception as e:
+                pr["base_ref"] = None
                 ops["degraded"].append(
                     f"{repo} PR #{pr['number']} base 读取失败"
-                    f"（{type(e).__name__}: {e}），落地分支按未知保守处理")
+                    f"（{type(e).__name__}: {e}），落地未知：关联单"
+                    f"本轮不判关、不催 landing")
 
