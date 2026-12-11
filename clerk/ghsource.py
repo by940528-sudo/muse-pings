@@ -102,10 +102,16 @@ class GhSource:
                 pr = payload.get("pull_request") or {}
                 if payload.get("action") == "closed" and pr.get("merged"):
                     bodies = {}
-                    for no in dict.fromkeys(
-                            int(x) for x in _re.findall(
-                                r"(?:closes|fixes|resolves)\s+#(\d+)",
-                                pr.get("body") or "", _re.I)):
+                    nums = [int(x) for x in _re.findall(
+                        r"(?:closes|fixes|resolves)\s+#(\d+)",
+                        pr.get("body") or "", _re.I)]
+                    # 机读行「单：#N」也是关联（clerk plan 同口径）：只认
+                    # 首行，避免正文随口提及的号被误取正文判机械关单。
+                    first = ((pr.get("body") or "").splitlines() or [""])[0]
+                    m1 = _re.search(r"单\s*[:：]\s*#?(\d+)", first)
+                    if m1:
+                        nums.append(int(m1.group(1)))
+                    for no in dict.fromkeys(nums):
                         bodies[str(no)] = self.issue_body(repo, no)
                     if bodies:
                         payload["issue_bodies"] = bodies
