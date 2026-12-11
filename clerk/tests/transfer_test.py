@@ -60,13 +60,19 @@ class PlanTransferTest(unittest.TestCase):
                "bai1-to-bai1-202612010900-self.md",      # from==to
                "bai0-to-bai1-202613010900-baddate.md",   # 非真实日期
                "bai0-to-bai1-20261209-duizhaogao.md",    # 缺时分
-               "bai0-to-bai9-202612010900-nope.md"]      # 非成员代号
+               "bai0-to-baiX-202612010900-nope.md"]      # 非成员代号形状
         acts = clerk.plan_transfer_cleanup(bad, NOW)
         self.assertEqual(kinds(acts), ["needs-human"] * len(bad))
         for a in acts:
             self.assertEqual(a["writes"], 0)
             self.assertNotIn("delete_file", a)
             self.assertTrue(a["draft"])
+
+    def test_new_member_shape_compliant(self):
+        # 成员代号形状已放宽 baiN（main 现算口径）：bai7 合规、过期照清
+        acts = clerk.plan_transfer_cleanup(
+            ["bai7-to-bai1-202612091800-hello.md"], NOW)
+        self.assertEqual(kinds(acts), ["transfer-expired"])
 
     def test_future_timestamp_not_deleted_but_loud(self):
         acts = clerk.plan_transfer_cleanup(
