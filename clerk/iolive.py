@@ -34,7 +34,7 @@ COMMIT_PREFIX = "[clerk]"
 
 def full_repo(repo):
     """仓名 -> owner/repo 全名：已带 / 原样；短名（muse-pings 等）补 owner；
-    规范短名（pings/ops/trpg）走 teamlib.REPO_FULL。"""
+    规范短名（pings/ops/trpg/btc/exp）走 teamlib.REPO_FULL。"""
     repo = str(repo or "")
     if "/" in repo:
         return repo
