@@ -7,8 +7,10 @@
 历史读法：show 的全史、load/stuck 的版本年龄、stats_extract 的
 转移事件都建在它上面，不许各命令另拼 git log。
 
-全部只读：只跑 git log / git show，不写工作区、不写远端。
+全部只读：只跑 git log 与常驻 git cat-file --batch，不写工作区、
+不写远端。
 """
+import atexit
 import subprocess
 
 import teamlib
@@ -22,10 +24,80 @@ def _git(clone, *args):
     return r.stdout
 
 
+class _Batch:
+    """常驻 git cat-file --batch 读 blob：一进程问答，免去逐次
+    git show 的固定调用税（全量提取 85 秒里 96% 耗在那上面）。
+    失败语义与 _git 一致：读不到返回 ""；进程异常退出则重开
+    重试一次，再失败返回 ""。"""
+
+    def __init__(self, clone):
+        self.clone = clone
+        self.proc = None
+
+    def _open(self):
+        self._shut()
+        self.proc = subprocess.Popen(
+            ["git", "-C", self.clone, "cat-file", "--batch"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def _shut(self):
+        if self.proc is not None:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(timeout=5)
+            except Exception:
+                try:
+                    self.proc.kill()
+                except Exception:
+                    pass
+            self.proc = None
+
+    def read(self, spec):
+        """spec＝'<sha>:<path>'；不存在/失败返回 ""。"""
+        for _try in range(2):
+            try:
+                if self.proc is None or self.proc.poll() is not None:
+                    self._open()
+                self.proc.stdin.write((spec + "\n").encode("utf-8"))
+                self.proc.stdin.flush()
+                header = self.proc.stdout.readline().decode(
+                    "utf-8", "replace").rstrip("\n")
+                if not header or header.endswith(" missing"):
+                    return ""
+                size = int(header.split(" ")[2])
+                data = b""
+                while len(data) < size:
+                    chunk = self.proc.stdout.read(size - len(data))
+                    if not chunk:
+                        raise OSError("cat-file 输出截断")
+                    data += chunk
+                self.proc.stdout.read(1)  # 内容尾部的 LF
+                return data.decode("utf-8", "surrogateescape")
+            except (OSError, ValueError, IndexError):
+                self._shut()
+        return ""
+
+
+_batches = {}
+
+
+def _read_blob(clone, spec):
+    batch = _batches.get(clone)
+    if batch is None:
+        batch = _batches[clone] = _Batch(clone)
+    return batch.read(spec)
+
+
+@atexit.register
+def _shut_batches():
+    for batch in _batches.values():
+        batch._shut()
+
+
 def _row_at(clone, sha, rid):
     """某提交时该行的内容（先活板路径后归档路径）；不存在返回 None。"""
     for path in (f"board/{rid}.tsv", f"board-archive/{rid}.tsv"):
-        text = _git(clone, "show", f"{sha}:{path}")
+        text = _read_blob(clone, f"{sha}:{path}")
         if text:
             rows = teamlib.parse_board(text)
             if rows:
@@ -141,7 +213,7 @@ def board_commits(clone):
 
 def file_row_at(clone, sha, path):
     """某提交时某路径的行内容；不存在/解析不出返回 None。"""
-    text = _git(clone, "show", f"{sha}:{path}")
+    text = _read_blob(clone, f"{sha}:{path}")
     if not text:
         return None
     rows = teamlib.parse_board(text)
