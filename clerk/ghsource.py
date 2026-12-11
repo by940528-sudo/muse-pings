@@ -25,7 +25,11 @@ def linked_issue_numbers(body):
     enrich_payload（本仓事件富化）与 xrepos 跨仓对账共用本函数。"""
     nums = [int(x) for x in re.findall(
         r"(?:closes|fixes|resolves)\s+#(\d+)", body or "", re.I)]
-    first = ((body or "").splitlines() or [""])[0]
+    lines = [l for l in (body or "").splitlines() if l.strip()]
+    # M11 状态块在正文最上方时跳过它再认机读行「单：#N」（ops#83）。
+    if lines and lines[0].lstrip().startswith(">") and "板行" in lines[0]:
+        lines = lines[1:]
+    first = lines[0] if lines else ""
     m1 = re.search(r"单\s*[:：]\s*#?(\d+)", first)
     if m1:
         nums.append(int(m1.group(1)))
@@ -83,3 +87,4 @@ class GhSource:
         except Exception:
             pass
         return payload
+
