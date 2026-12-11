@@ -11,6 +11,11 @@
 /ask 到期默认生效翻转。定时扫描已启用静默检出（戳龄 >T1、源戳直读核实、
 /ask 两轮无应答升级）。评论 /handoff -> 交接本线程
 署名者未 done 的行给对象（gen+1，交接说明必填）。
+第 4 步（跨仓对账，M7）：定时扫描加一段对账——其余四仓（muse-ops／
+TRPG-muse／muse-btc／muse-exp）无本仓事件可达，改由 xrepos 每轮只读
+列现状与活板对账：开放 PR 缺审查行的补建池子审查行；已合入 PR 关联到
+声明机械关闭条件的同仓单据，走第 1 步同款关单＋回执。跨仓事件转发
+不做（旧桩已删），对账只补缺、不覆盖人工已处理状态。
 事件与动作分离；事件源与动作分离。
 
 运行模式（--mode / $CLERK_MODE）：dry-run 为默认且仍是常规态——不写
@@ -44,7 +49,8 @@ CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#21
   已随该补充先行落地（回放测试 D 组覆盖）；claim 门禁与自动指派的接线
   属后续步骤，不属 v0 干跑范围——v0 不调用它们。
 
-单仓范围：本版只处理 muse-pings 本仓事件。
+事件范围：pull_request／issues／issue_comment 只处理 muse-pings 本仓
+事件；schedule 轮另带跨仓对账（第 4 步，覆盖其余四仓的 PR 与关联单）。
 
 用法（Actions 见 .github/workflows/clerk.yml；本地回放见 clerk/tests/）：
   python3 clerk/clerk.py --event-name pull_request \
@@ -426,7 +432,11 @@ def normalize_event(payload, event_name):
                 "pr_head": payload.get("pr_head") or "",
                 "key": f"comment-{comment.get('id')}"}
     if event_name == "schedule":
+        # xrepo：跨仓对账快照（M7）——真实运行由 bai0 经 xrepos 构建后
+        # 挂入载荷，回放夹具直接在载荷里给同形 dict；缺失为空 dict，
+        # plan 对账段整段跳过。
         return {"type": "schedule", "repo": repo, "number": None,
+                "xrepo": payload.get("xrepo") or {},
                 "key": "schedule"}
     return None
 
@@ -853,12 +863,104 @@ def plan_lease_expired(rows, now):
 
 
 def plan_scan(ev, rows, now, stamps):
-    """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出。"""
+    """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出
+    -> 跨仓对账（M7）。"""
     actions = []
     actions += plan_archive(rows, now)
     actions += plan_lease_expired(rows, now)
     actions += plan_aging(rows, now)
     actions += plan_silence(rows, now, stamps)
+    actions += plan_xrepo_reconcile(ev, rows, now)
+    return actions
+
+
+# ---------- 第 4 步：跨仓对账（M7，2026-12-11） ----------
+
+XREPO_REPOS = ("muse-ops", "TRPG-muse", "muse-btc", "muse-exp")  # 与 xrepos.XREPO_REPOS 同步：对账范围（pings 本仓走事件，不入对账）
+
+
+def _xrepo_linked(body):
+    """PR 正文 -> 关联单号：与 ghsource.linked_issue_numbers 同口径
+    （Closes 关键字＋首行机读行「单：#N」），不另立第二套解析。"""
+    import ghsource
+    return ghsource.linked_issue_numbers(body)
+
+
+def plan_xrepo_reconcile(ev, rows, now):
+    """跨仓对账（M7）：拿四仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
+    与活板对账，只补两件有真实消费者的缺，不新造动作类型：
+    ① 四仓开放 PR 在板上无对应审查行 -> 建池子审查行（kind=review、
+       owner=pool；ref 写法走 teamlib.make_ref，如 exp#15；机读行读得到
+       执行人时标题标「作者 X 不自审」，认领排除在 team 侧按 CR 规矩）。
+       对应行含 done 在内一律算「已有」——人工已处理的状态不复活、
+       不覆盖；行在 live 板外（已归档）时快照看不见，属已知边界。
+    ② 四仓已合入 PR 以 Closes／机读行关联到同仓单据、单据仍 open 且
+       正文声明机械关闭条件 -> 走 M1 的关单＋回执评论载荷（comment key
+       带仓名防跨仓撞键；同轮多 PR 关同一单只产一组动作）。幂等：
+       第一道是快照里的单据状态（已关即跳过），第二道是 iolive 的
+       评论标记查存；审查行幂等靠板上 ref＋kind 判据与 iolive 的
+       (kind, src) 去重，src 带仓名与 PR 号（xrepo-pr-<仓>-<号>）。
+    快照缺失（未接 gh 源的干跑）-> 整段跳过；单仓 error -> 出声跳过。"""
+    snap = ev.get("xrepo") or {}
+    if not snap:
+        return []
+    actions = []
+    closed_once = set()
+    for repo in XREPO_REPOS:
+        data = snap.get(repo)
+        if not data:
+            continue
+        if data.get("error"):
+            actions.append(noop(
+                f"跨仓对账：{repo} 快照读取失败（{data['error']}），本轮跳过该仓"))
+            continue
+        for pr in data.get("open_prs") or []:
+            n = pr.get("number")
+            if n is None:
+                continue
+            ref = teamlib.make_ref(repo, n)
+            if any(r["ref"] == ref and is_review_row(r) for r in rows):
+                continue  # 已有对应审查行（含人工处置过的 done 行）：只补缺
+            ml = parse_machine_line(pr.get("body") or "")
+            author = ml.get("author")
+            title = (pr.get("title") or "").strip()
+            row_title = f"[审] {repo} PR #{n}「{title[:40]}」"
+            if author:
+                row_title += f"（作者 {author} 不自审）"
+            actions.append({
+                "kind": "review-row",
+                "text": (f"跨仓对账建待审行（池）：ref={ref}，"
+                         f"{repo} PR #{n}「{title[:60]}」，板上无对应审查行"),
+                "writes": 1, "draft": None,
+                "row": {"owner": "pool", "state": "ready", "ref": ref,
+                        "kind": "review", "src": f"xrepo-pr-{repo}-{n}",
+                        "title": row_title,
+                        "meta": teamlib.fmt_meta({"chain": "1", "xrepo": "1"})}})
+        bodies = data.get("issue_bodies") or {}
+        states = data.get("issue_states") or {}
+        for pr in data.get("merged_prs") or []:
+            pn = pr.get("number")
+            for no in _xrepo_linked(pr.get("body")):
+                if (repo, no) in closed_once:
+                    continue
+                if states.get(str(no)) != "open":
+                    continue  # 已关／状态读不到：不代关（幂等第一道）
+                body = bodies.get(str(no), "")
+                if not body or not MECH_RE.search(body):
+                    continue  # 无机械声明走人工，与本仓 pr-merged 同口径
+                closed_once.add((repo, no))
+                actions.append({
+                    "kind": "close-issue",
+                    "text": (f"跨仓对账关单 {repo}#{no}（关闭条件：机械，"
+                             f"PR #{pn} 已合入关联）"),
+                    "writes": 1, "draft": None,
+                    "close_issue": {"repo": repo, "number": no},
+                    "comment": {
+                        "repo": repo, "number": no,
+                        "key": f"close-{repo}-{no}-pr-{pn}",
+                        "body": (f"[clerk] 文员回执：{repo} PR #{pn} 已合入，"
+                                 f"本单正文声明机械关闭条件（关闭条件：机械／"
+                                 f"auto-close: yes），文员跨仓对账已自动关单。")}})
     return actions
 
 
@@ -1261,13 +1363,44 @@ def bai0(argv=None):
         payload = json.load(f)
     if args.source == "gh":
         import ghsource
+        import team_transport
+
+        def clerk_issue_api(method, repo, path, body=None):
+            """issue 侧只读 API（跨仓快照构建用）：凭据分工与 live 传输
+            _issue_api 同口径——CLERK_GH_TOKEN 在位时临时切换 TEAM_AUTH
+            用之（四仓 Issues 读权限在它名下；写板用的 github.token 够
+            不到其他仓），调用后恢复；不在位则沿用 TEAM_AUTH 现行值。"""
+            old = os.environ.get("TEAM_AUTH")
+            switched = bool(os.environ.get("CLERK_GH_TOKEN"))
+            if switched:
+                os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+            try:
+                return team_transport.call_api(method, repo, path, body)
+            finally:
+                if switched:
+                    if old is None:
+                        os.environ.pop("TEAM_AUTH", None)
+                    else:
+                        os.environ["TEAM_AUTH"] = old
+
         repo_info = payload.get("repository") or {}
         repo_full = (repo_info.get("full_name")
                      or f"by940528-sudo/{repo_info.get('name', 'muse-pings')}")
         gs = ghsource.GhSource()
         if args.event_name == "schedule":
-            payload = gs.build_schedule_payload(
-                repo_full, args.now if args.now is not None else int(time.time()))
+            now0 = args.now if args.now is not None else int(time.time())
+            payload = gs.build_schedule_payload(repo_full, now0)
+            # M7 跨仓对账快照：构建失败只跳过对账段，不拖垮本轮扫描。
+            try:
+                import xrepos
+                payload["xrepo"] = xrepos.XRepoSource(
+                    api=clerk_issue_api).build_snapshot(now=now0)
+                n_open = sum(len((v or {}).get("open_prs") or [])
+                             for v in payload["xrepo"].values())
+                log(f"跨仓对账快照已建：四仓开放 PR {n_open} 个")
+            except Exception as e:
+                log(f"跨仓对账快照构建失败（{type(e).__name__}: {e}），本轮跳过对账")
+                payload["xrepo"] = {}
         else:
             payload = gs.enrich_payload(payload, args.event_name, repo_full)
     ev = normalize_event(payload, args.event_name)
