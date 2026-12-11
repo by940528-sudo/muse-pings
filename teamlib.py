@@ -119,11 +119,14 @@ CHECK_TITLE_MARKERS = ("核关闭条件", "关闭条件核查", "验收")
 
 
 def is_check_row(row):
-    """验收类行判据（M8 口径）：kind=check 为主；旧行无 kind 时标题含
-    核关闭条件／关闭条件核查／验收或以 [核] 开头兜底。验收是专属职责：
-    此类行豁免改派与退 pool，超时改升级提醒（见 team.reap）。"""
-    if ((row or {}).get("kind") or "") == "check":
-        return True
+    """验收类行判据（M8 口径）：kind 已声明时只认 kind==check（ops#132：
+    review/work 等行标题引用「验收」等主题词是常态，无条件标题兜底会把
+    整类审查行锁死在池里无人能认领）；旧行无 kind 时才走标题兜底——
+    标题含核关闭条件／关闭条件核查／验收或以 [核] 开头。验收是专属
+    职责：此类行豁免改派与退 pool，超时改升级提醒（见 team.reap）。"""
+    kind = ((row or {}).get("kind") or "").strip()
+    if kind:
+        return kind == "check"
     title = (row or {}).get("title") or ""
     return title.startswith("[核]") or any(m in title for m in CHECK_TITLE_MARKERS)
 
