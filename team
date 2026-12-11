@@ -55,7 +55,7 @@ veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 
 quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，新人落戳即
 自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与戳内余量；
 无戳者显式列「未迁移、无数据」，不静默缺席。
-身份：环境变量 TEAM_USER 或 --as <代号>（bai0..bai6）。
+身份：环境变量 TEAM_USER 或 --as <代号>（bai+数字，如 bai0、bai7）。
 行列：id owner state blocked_by lease_until gen ref title updated
 kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
 解析／序列化／ref／戳／额度的正本在 teamlib.py，两边共用一份）。

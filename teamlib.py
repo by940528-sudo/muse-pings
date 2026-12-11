@@ -36,6 +36,10 @@ JST = timezone(timedelta(hours=9))
 MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
            "bai7")
 VALID_OWNERS = MEMBERS + ("pool",)
+# 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，
+# 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量，
+# 不许各处再写一份编号段）。
+MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）

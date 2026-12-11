@@ -106,11 +106,12 @@ MACHINE_RE = {
     "issue_no": re.compile(r"(?:^|[｜|])\s*单\s*[:：]\s*#?(\d+)"),  # 锚定字段首，「清单：」子串不认（B4）
     "is_last": re.compile(r"末件\s*[:：]\s*(是|否)"),
 }
-SIGNER_RE = re.compile(r"^\[\s*(bai[0-6])\b")
-_SIGNER_PREFIX_RE = re.compile(r"^\[\s*(?:bai[0-6])[^\]]*\]\s*")
+SIGNER_RE = re.compile(r"^\[\s*(" + teamlib.MEMBER_SHAPE + r")\b")
+_SIGNER_PREFIX_RE = re.compile(
+    r"^\[\s*(?:" + teamlib.MEMBER_SHAPE + r")[^\]]*\]\s*")
 VERDICT_REST_RE = re.compile(
     r"^(approve-final|approve|changes)(?:@([0-9a-f]{7,40}))?\s*(?:[｜|]\s*)?(.*)$")
-BLOCKED_OBJ_RE = re.compile(r"^@?(bai[0-6]|#?\d+)$")
+BLOCKED_OBJ_RE = re.compile(r"^@?(" + teamlib.MEMBER_SHAPE + r"|#?\d+)$")
 DURATION_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*(h|小时|m|分钟|d|天)$")
 
 
@@ -328,7 +329,7 @@ def parse_ask(body):
 def parse_blocked(body):
     """`/blocked 对象或单号 ｜ 到期动作`（收敛稿 §4）：合法等待登记。
 
-    对象＝代号（bai0..bai6，可带 @）或单号（#NNN 或 NNN，含板行号）；
+    对象＝代号（bai+数字，可带 @）或单号（#NNN 或 NNN，含板行号）；
     到期动作必填——它是等待的出口，缺了登记就没有到期可执行。
     返回 {"object", "action"}；action 为 None 表示缺到期动作；格式无法解析返回 None。"""
     rest = find_command(body, "/blocked")
