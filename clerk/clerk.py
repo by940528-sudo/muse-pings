@@ -8,9 +8,8 @@
 建行并回确认评论。
 第 3 步（老化与告警）：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
 到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描已启用老化：
-/ask 到期默认生效翻转；等待对象已 done 时回读 /blocked 评论取到期动作。
-定时扫描已启用静默检出（S=165 分钟、源戳直读核实、共因检查、/ask 两轮
-无应答升级）；每次扫描产出团队状态单。评论 /handoff -> 交接本线程
+/ask 到期默认生效翻转。定时扫描已启用静默检出（戳龄 >T1、源戳直读核实、
+/ask 两轮无应答升级）。评论 /handoff -> 交接本线程
 署名者未 done 的行给对象（gen+1，交接说明必填）。
 事件与动作分离；事件源与动作分离。
 
@@ -45,8 +44,7 @@ CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#21
   已随该补充先行落地（回放测试 D 组覆盖）；claim 门禁与自动指派的接线
   属后续步骤，不属 v0 干跑范围——v0 不调用它们。
 
-单仓范围（收敛稿 §6）：跨仓令牌未到位，本版只处理 muse-pings 本仓事件。
-跨仓接入点见 CrossRepoSource：令牌到位后补接跨仓事件，不返工。
+单仓范围：本版只处理 muse-pings 本仓事件。
 
 用法（Actions 见 .github/workflows/clerk.yml；本地回放见 clerk/tests/）：
   python3 clerk/clerk.py --event-name pull_request \
@@ -70,7 +68,6 @@ import teamlib  # noqa: E402  仓根共享库：Row/ref/戳/额度唯一正本�
 
 PREFIX = "[clerk]"
 MAX_WRITES_PER_HOUR = 20  # v0 试行值，见收敛稿 §4“每小时写入上限熔断”
-REMIND_AFTER_MIN = 30  # 评论有请求、板上无行超过 30 分钟才提醒（收敛稿 §7）
 JST = timezone(timedelta(hours=9))
 
 MECH_RE = re.compile(r"关闭条件\s*[:：]\s*机械|auto-close\s*:\s*yes", re.I)
@@ -183,9 +180,6 @@ def parse_verdict(body):
             "reason": " ".join(m.group(3).split())}
 
 
-REQUEST_RE = re.compile(r"(请|确认|帮忙|能不能|是否可以|麻烦|求)")
-
-
 def log(msg):
     print(f"{PREFIX} {msg}", flush=True)
 
@@ -200,8 +194,6 @@ def noop(text):
 
 # ---------- 额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充） ----------
 
-QUOTA_PERIOD_DAYS = teamlib.QUOTA_PERIOD_DAYS
-AUTO_ASSIGN_EXCLUDED = teamlib.AUTO_ASSIGN_EXCLUDED
 # 额度线函数正本在 teamlib（评审第五节：只留一份）；此处别名供旧调用点。
 quota_allows_new_work = teamlib.quota_allows_new_work
 auto_assign_eligible = teamlib.auto_assign_eligible
@@ -375,18 +367,7 @@ def board_view_action(no, projected, note, now, ev, key_suffix):
                         "body": draft}}
 
 
-# ---------- 事件源（与动作分离；跨仓接入点见 CrossRepoSource） ----------
-
-class CrossRepoSource:
-    """跨仓事件源（TRPG-muse / muse-ops 的薄 workflow 转发）。
-
-    接入条件：收敛稿 §6 跨仓令牌存仓 secret（用户本人操作）。令牌未到位
-    前本类不启用；启用时只改本类与 workflow 的转发配置，不改 plan()。
-    """
-
-    def fetch(self):
-        raise NotImplementedError("跨仓事件接入待 §6 令牌到位，v0 只接本仓事件")
-
+# ---------- 事件源（与动作分离） ----------
 
 def normalize_event(payload, event_name):
     """GitHub webhook 载荷 -> 归一化事件 dict；不处理则返回 None。
@@ -395,10 +376,8 @@ def normalize_event(payload, event_name):
     账号 by940528-sudo），永远不当成员代号用；成员身份只走机读行
     「执行人」与评论署名 [代号]（ev["signer"]）。评论事件另带
     author_association（GitHub 原生字段）供入口授权校验。
-    schedule 的 comments 由 GhSource 填（真实 API 数据，与夹具同形）；
-    手写夹具里的 comments/issue_bodies 仅为回放兼容，真实载荷没有
-    这两个字段，缺失时 plan 走「读不到」分支（--source gh 时由
-    GhSource 补齐）。"""
+    手写夹具里的 issue_bodies 仅为回放兼容，真实载荷没有这个字段，
+    缺失时 plan 走「读不到」分支（--source gh 时由 GhSource 补齐）。"""
     repo = (payload.get("repository") or {}).get("name", "muse-pings")
     if event_name == "pull_request":
         pr = payload.get("pull_request") or {}
@@ -447,13 +426,8 @@ def normalize_event(payload, event_name):
                 "pr_head": payload.get("pr_head") or "",
                 "key": f"comment-{comment.get('id')}"}
     if event_name == "schedule":
-        comments = [{"number": c.get("number"), "is_pr": c.get("is_pr"),
-                     "body": c.get("body") or "", "author": c.get("author") or "?",
-                     "id": c.get("id"), "created_at": c.get("created_at") or "",
-                     "repo": c.get("repo")}
-                    for c in payload.get("comments") or []]
         return {"type": "schedule", "repo": repo, "number": None,
-                "key": "schedule", "comments": comments}
+                "key": "schedule"}
     return None
 
 
@@ -602,7 +576,7 @@ def plan_blocked(ev, rows, now):
     等待挂在署名者本线程未 done 的行上（doing 优先，同态取最小行号）：
     行 blocked_by＋对象，到期动作记入计划文本并回确认评论。
     到期动作的持久化：板行无到期动作列，到期动作只活在 /blocked 评论原文里，
-    老化扫描到期时回读本线程最近一条 /blocked 评论取动作（不另增列）。
+    供行主本人回看（文员不代发到期提醒）。
     静默检出跳过 blocked_by 非空的行（合法等待不被当成沉默）。"""
     b = parse_blocked(ev["body"])
     n = ev["number"]
@@ -635,7 +609,7 @@ def plan_blocked(ev, rows, now):
              "update": {"id": row["id"], "set": {"blocked_by": new_blocked}}}]
 
 
-# ---------- 第 3 步：定时扫描（老化／静默检出／团队状态单） ----------
+# ---------- 第 3 步：定时扫描（老化／静默检出） ----------
 
 ASK_ROW_RE = re.compile(r"^\[问\]\s*(.+?)\s*｜\s*默认：(.+?)\s*｜\s*期限：\S+（至 (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) JST）")
 
@@ -685,59 +659,10 @@ def parse_ask_row(row):
             "src": row.get("src") or ""}
 
 
-def ref_number(ref):
-    """行 ref -> (仓短名, number)；解析不出返回 None（teamlib.parse_ref）。"""
-    return teamlib.parse_ref(ref)
-
-
-def _comment_in_thread(c, row):
-    """扫描载荷评论是否属于行的线程：评论带 repo 时比规范 ref 全等；
-    不带（旧夹具）时只比号（同仓内 issue/PR 共用编号空间，号即线程）。"""
-    rn = ref_number(row["ref"])
-    if rn is None or c.get("number") != rn[1]:
-        return False
-    if c.get("repo"):
-        return teamlib.make_ref(c["repo"], c["number"]) == row["ref"]
-    return True
-
-
-def find_blocked_action(comments, row, obj):
-    """回读扫描载荷里本线程最近一条 /blocked 评论，取该对象的到期动作（bai2 接受口径：
-    到期动作不另存列，老化时回读评论）。找不到返回 None。"""
-    if ref_number(row["ref"]) is None:
-        return None
-    found = None
-    for c in comments or []:
-        if not _comment_in_thread(c, row):
-            continue
-        b = parse_blocked(c.get("body") or "")
-        if b and b["object"] == obj and b["action"]:
-            found = b["action"]
-    return found
-
-
-def find_blocked_reminder(comments, row, obj):
-    """本线程是否已有文员发出的等待到期提醒（跨轮抑制判据）：提醒草稿由执行器
-    原样发为本线程评论，扫描载荷回读评论，含「行 #<id> 等待的 <obj> 已 done」
-    即判已提醒；回读不到返回 False。"""
-    if ref_number(row["ref"]) is None:
-        return False
-    marker = f"行 #{row['id']} 等待的 {obj} 已 done"
-    for c in comments or []:
-        if not _comment_in_thread(c, row):
-            continue
-        if marker in (c.get("body") or ""):
-            return True
-    return False
-
-
-def plan_aging(rows, now, comments):
-    """老化（收敛稿 §5 第 3 步）：/ask 到期默认生效翻转；/blocked 等待对象已 done
-    则回读 /blocked 评论取到期动作，提醒行主执行（等待的出口）。
-    跨轮抑制（bai1 一审打回修复）：本线程已有文员提醒评论则不再重复提醒；
-    提醒动作文本自带去重键（发提醒后同动作清 blocked_by 中该对象）。"""
+def plan_aging(rows, now):
+    """老化（收敛稿 §5 第 3 步）：/ask 到期默认生效翻转；
+    到期无默认则只置 due_alerted 标记并留行内提示，不自动生效。"""
     actions = []
-    by_id = {r["id"]: r for r in rows}
     for r in sorted(rows, key=lambda r: r["id"]):
         if r["state"] == "done":
             continue
@@ -789,42 +714,10 @@ def plan_aging(rows, now, comments):
                                   f"默认值，文员不自动生效，请裁断：{a['request']}"),
                         "update": {"id": r["id"],
                                    "set": {"meta": teamlib.fmt_meta(meta_r)}}})
-            continue
-        for obj in [str(x) for x in r["blocked_by"]]:
-            if not re.fullmatch(r"#?\d+", obj):
-                continue  # 对象是成员代号：其「到期」不可机械判定，跳过
-            target = by_id.get(int(obj.lstrip("#")))
-            if target is None or target["state"] != "done":
-                continue
-            action_txt = find_blocked_action(comments, r, obj)
-            if action_txt:
-                if find_blocked_reminder(comments, r, obj):
-                    actions.append(noop(
-                        f"行 #{r['id']} 等待到期已提醒过：{obj} 已 done 且本线程"
-                        f"已有文员提醒评论，跨轮抑制不重复提醒；请行主执行到期"
-                        f"动作后清 blocked_by 中的 {obj}"))
-                    continue
-                draft = (f"@{r['owner']} 行 #{r['id']} 等待的 {obj} 已 done，"
-                         f"到期动作（回读 /blocked 评论）：{action_txt}")
-                actions.append({
-                    "kind": "blocked-due",
-                    "text": (f"行 #{r['id']} 等待到期：{obj} 已 done，"
-                             f"到期动作：{action_txt}（owner={r['owner']}）；"
-                             f"执行器发提醒后同动作清 blocked_by 中的 {obj}"
-                             f"（跨轮去重键：blocked_by 含 {obj} 且本线程无已发提醒才提醒）"),
-                    "writes": 1, "draft": draft})
-            else:
-                actions.append({
-                    "kind": "needs-human",
-                    "text": (f"行 #{r['id']} 等待的 {obj} 已 done，但扫描载荷无本线程 "
-                             f"/blocked 评论，到期动作回读不到，请人工核"),
-                    "writes": 0, "draft": None})
     return actions
 
 
-SILENCE_SEC = teamlib.SILENCE_SEC  # S=165 分钟：只用于单子无进展（状态单标注），不再当成员存活阈值（评审 P1-1）
 SCAN_CYCLE_SEC = teamlib.SCAN_CYCLE_SEC  # 定时扫描周期；/ask 两轮无应答 = 已问行龄 >= 2 个周期
-COMMON_CAUSE_WINDOW_SEC = 10 * 60  # 多人戳停时刻相近 = 疑似共因（平台停摆代理判据）
 
 
 def _is_silence_row(r):
@@ -857,27 +750,20 @@ def _silence_esc_row(live, name):
 
 
 def plan_silence(rows, now, stamps):
-    """静默检出（收敛稿 §5 第 3 步＋外部评审 P1-1..P1-4）。
+    """静默检出（收敛稿 §5 第 3 步＋外部评审 P1-1/P1-2/P1-4）。
 
     存活判定按轮次周期：T1=1 小时（teamlib.T1_SEC；白 2026-12-10 亲示，配合超软档 45 分钟／未超 15 分钟自适应周期），
     对所有戳持有者一视同仁（P1-2：不再「先有活行才算静默」）；板行只
-    决定严重度：有未阻塞活行 -> /ask 升级链；全在合法等待或无行 ->
-    只留观察注记（writes=0）。S=165 分钟只用于单子无进展（P1-1）。
-    硬约束 1（源数据核实）：戳整体缺失 = 监控面失联 -> 只发监控面告警。
-    共因（P1-3）：≥2 人有活行静默即 L2 最高级，源戳直读核实后不降级；
-    共因代理信号（戳停相近／重置窗口）只在告警里加一句「可能共因」。
-    告警草稿 @by940528-sudo 发到人（P1-4）；/ask 草稿仍 @本人（那是
-    给本人的回岗确认，不是告警）。跨轮抑制：已问未满两轮不重复 /ask、
-    升级行已建未关闭不重复升级；判据走 kind/meta 列（旧行回退标题）。"""
+    决定处置：有未阻塞活行 -> /ask 升级链（问行与升级行都是真板行，
+    提示随行 meta.note 呈现）；全在合法等待或无行 -> 只留观察注记
+    （writes=0）。戳整体缺失 = 无从核实，本轮跳过只留注记。
+    跨轮抑制：已问未满两轮不重复 /ask、升级行已建未关闭不重复升级；
+    判据走 kind/meta 列（旧行回退标题）。"""
     if not stamps:
-        return [{"kind": "monitor-alert",
-                 "text": ("监控面告警：戳源数据整体缺失（stamps 为空），无法核实成员新鲜度；"
-                          "只报监控面，不点名成员、不触发 L1/L2（硬约束 1）"),
-                 "writes": 1,
-                 "draft": "@by940528-sudo 戳源数据整体缺失（监控面告警），请修同步链；本轮静默检出跳过。"}]
+        return [noop("静默检出跳过：戳源数据整体缺失（stamps 为空），"
+                     "无法核实成员新鲜度，本轮不点名、不建行")]
     live = [r for r in rows if r["state"] != "done"]
     actions = []
-    severe = []
     for name in sorted(stamps):
         st = stamps[name]
         if st is None:
@@ -893,7 +779,6 @@ def plan_silence(rows, now, stamps):
                 f"静默观察：{name} 戳龄 {age // 60} 分钟（>T1=1 小时），名下行"
                 f"全在合法等待或无未完行，暂不 /ask（存活按戳龄判，行只定严重度）"))
             continue
-        severe.append(name)
         ask = _silence_ask_row(mine)
         if ask is not None:
             asked_at = _epoch(ask["updated"])
@@ -938,181 +823,6 @@ def plan_silence(rows, now, stamps):
                     "kind": "silence", "src": "clerk-silence",
                     "title": f"[问] 静默确认：{name} 请回岗落戳",
                     "meta": teamlib.fmt_meta({"member": name})}})
-    if len(severe) >= 2:
-        epochs = sorted(stamps[n]["epoch"] for n in severe)
-        spread = epochs[-1] - epochs[0]
-        reset_near = any(stamps[n].get("reset_at")
-                         and abs(now - stamps[n]["reset_at"]) <= 30 * 60
-                         for n in severe)
-        why = None
-        if spread <= COMMON_CAUSE_WINDOW_SEC:
-            why = "戳停时刻相近（疑似平台停摆）"
-        elif reset_near:
-            why = "处于额度重置窗口"
-        names = "、".join(severe)
-        text = (f"L2 静默：{names} 共 {len(severe)} 人同窗口静默（源戳直读核实，"
-                f"戳龄均 >T1 且有未阻塞行）-> 最高级告警＋降级模式提示"
-                f"（值日三人接管在办行判读）")
-        if why:
-            text += f"；可能共因：{why}（只作提示，不降级）"
-        actions.append({"kind": "silence-l2", "text": text, "writes": 1,
-                        "draft": (f"@by940528-sudo L2 静默告警：{names} 同时静默"
-                                  f"（源戳核实），建议进降级模式。")})
-    return actions
-
-
-def plan_team_status(rows, now, stamps):
-    """团队状态单（收敛稿 §5 第 3 步＋§4 bai0 队列口径）：每次定时扫描产出一份。
-    逐人：戳龄／新鲜度、活行计数、合法等待、额度自报；bai0 队列按龄排序，
-    /ask 行标注默认生效时刻。确定性排序（代号字典序、bai0 队列按 updated 升序）。"""
-    live = [r for r in rows if r["state"] != "done"]
-    members = sorted(set(list(stamps) + [r["owner"] for r in live]))
-    lines = ["<!-- clerk:status -->", f"【团队状态单｜{jst(now)}】"]
-    for name in members:
-        st = stamps.get(name)
-        if st:
-            age_min = (now - st["epoch"]) // 60
-            fresh = f"戳龄 {age_min} 分钟" + ("（超 T1）" if now - st["epoch"] > teamlib.T1_SEC else "")
-            quota = "额度未报" if st.get("used_pct") is None else f"额度已用 {st['used_pct']}%"
-        else:
-            fresh, quota = "无戳", "额度未报"
-        mine = [r for r in live if r["owner"] == name]
-        doing = sum(1 for r in mine if r["state"] == "doing")
-        ready = sum(1 for r in mine if r["state"] == "ready")
-        blocked = sum(1 for r in mine if r["blocked_by"])
-        if st and st.get("team_ver"):
-            ver = f"；脚本 {st['team_ver']}" + (
-                f"／简报 {st['brief_ver']}" if st.get("brief_ver") else "")
-        elif st:
-            ver = "；脚本版本未报（旧版 team）"
-        else:
-            ver = ""
-        lines.append(f"{name}：{fresh}；活行 {len(mine)}（doing {doing}／ready {ready}）；"
-                     f"合法等待 {blocked}；{quota}{ver}")
-    mq = sorted((r for r in live if r["owner"] == "bai0"),
-                key=lambda r: (_epoch(r["updated"]), r["id"]))
-    lines.append(f"bai0 队列 {len(mq)} 行（按龄排序）：")
-    for r in mq:
-        a = parse_ask_row(r)
-        suffix = ""
-        if a and a["defaulted"]:
-            suffix = "；默认已生效"
-        elif a and a["deadline"]:
-            suffix = (f"；默认将在 {jst(a['deadline'])} 生效" if now < a["deadline"]
-                      else "；默认已到期待翻转")
-        lines.append(f"  行 #{r['id']}（{r['state']}，{r['ref']}）{r['title'][:40]}{suffix}")
-    blocked_all = [r for r in live if r["blocked_by"]]
-    if blocked_all:
-        lines.append("合法等待 " + f"{len(blocked_all)} 行：" + "；".join(
-            f"#{r['id']} 等 {','.join(str(x) for x in r['blocked_by'])}" for r in blocked_all))
-    else:
-        lines.append("合法等待 0 行")
-    sla = []
-    for r in live:
-        if r["state"] != "ready":
-            continue
-        st = stamps.get(r["owner"])
-        if not st or now - st["epoch"] > teamlib.T1_SEC:
-            continue
-        age_r = now - _epoch(r["updated"])
-        if age_r > 2 * teamlib.T1_SEC:
-            sla.append(f"  行 #{r['id']}（{r['owner']}，行龄 {age_r // 60} 分钟，"
-                       f"owner 戳新鲜未接）")
-    if sla:
-        lines.append("ready 行超 SLA（行龄 >2×T1 且 owner 戳新鲜）：")
-        lines.extend(sla)
-    return [{"kind": "team-status",
-             "text": (f"团队状态单已生成（成员 {len(members)} 人、活行 {len(live)} 行、"
-                      f"bai0 队列 {len(mq)} 行）"),
-             "writes": 1, "draft": "\n".join(lines)}]
-
-
-def _recent_quota_reminder(comments, name, state_hash, now):
-    """本线程近 6 小时内已有同状态指纹的文员额度提醒 -> True（评审
-    P1-5 跨轮抑制：状态哈希＋6 小时；状态变了指纹变，照常再提醒）。"""
-    marker = f"额度状态 {name} {state_hash}"
-    for c in comments or ():
-        if marker not in (c.get("body") or ""):
-            continue
-        try:
-            ts = datetime.fromisoformat(
-                (c.get("created_at") or "").replace("Z", "+00:00")).timestamp()
-        except ValueError:
-            continue
-        if 0 <= now - ts <= 6 * 3600:
-            return True
-    return False
-
-
-def plan_quota(rows, now, stamps, comments=()):
-    """额度单规则（收敛稿 §5 第 5 步＋§1 收敛表三行＋评审 P1-5/§7）：
-    软档：u > √t -> 提醒停接池行新活，印四数（u、t、√t、quota_rem）；
-    bai0 不自动接活，软档提醒对 bai0 不适用（硬档仍报）；bai0 的
-    unknown 不提醒（§7：bai0 额度口径自报，不由文员催）。
-    硬档（试行）：剩余跑道 (100-u)% < R = doing×3%＋9% -> 「硬档将触发」
-    提醒；试行期只提醒、不拦 claim，一周后凭数据决定是否上强制。
-    unknown 中间路径：used_pct／reset_at 缺失（直读接口失败）-> 放行一次并提醒查接口
-    （不许默认为没事）；连续 2 小时（2×T1）仍 unknown 应停接新活，
-    试行期同口径只提醒。跨轮抑制：每条提醒草稿带状态指纹
-    （额度状态 <代号> <hash>），同指纹 6 小时内不重复发（P1-5）。"""
-    actions = []
-    live = [r for r in rows if r["state"] != "done"]
-    for name in sorted(stamps):
-        st = stamps[name]
-        if st is None:
-            continue
-        doing = sum(1 for r in live
-                    if r["owner"] == name and r["state"] == "doing")
-        if st.get("used_pct") is None or st.get("reset_at") is None:
-            if name == "bai0":
-                continue  # §7：不给 unknown 的 bai0 发额度提醒
-            if _recent_quota_reminder(comments, name, "unknown", now):
-                continue
-            actions.append({
-                "kind": "quota-unknown",
-                "text": (f"额度 unknown 提醒：{name} 的戳未报 used_pct／reset_at"
-                         f"（中间路径：放行一次，不许默认为没事）-> 请查 subscription-status 直读接口；"
-                         f"连续 2 小时（2×T1）仍 unknown 应停接新活"
-                         f"（试行期只提醒不拦）"),
-                "writes": 1,
-                "draft": (f"@{name} 文员额度提醒：你的戳未报额度（used_pct／"
-                          f"reset_at 缺失），请查本机 /opt/hatch/bin/subscription-status "
-                          f"status 直读接口；连续 2 小时仍 unknown 将按中间路径停接新活。"
-                          f"\n（额度状态 {name} unknown：状态不变 6 小时内不重复提醒）")})
-            continue
-        allowed, u, tt, limit = quota_allows_new_work(
-            st["used_pct"], st["reset_at"], now)
-        rem = st.get("quota_rem")
-        rem_txt = "unknown" if rem is None else str(rem)
-        if not allowed and name not in AUTO_ASSIGN_EXCLUDED:
-            h = f"soft-{st['used_pct']}-{st['reset_at']}"
-            if not _recent_quota_reminder(comments, name, h, now):
-                actions.append({
-                    "kind": "quota-soft",
-                    "text": (f"额度软档提醒：{name} 已用 {st['used_pct']}%"
-                             f"（u={u:.2f}）超过软档线 √t={limit:.2f}（t={tt:.2f}，"
-                             f"周期至 {jst(st['reset_at'])}），quota_rem={rem_txt}"
-                             f" -> 停接池行新活（在办／点名／已接审查照常）"),
-                    "writes": 1,
-                    "draft": (f"@{name} 额度软档已超线（u={u:.2f} > √t={limit:.2f}，"
-                              f"quota_rem={rem_txt}）：请停接池行新活，"
-                              f"在办与点名活照常。"
-                              f"\n（额度状态 {name} {h}：状态不变 6 小时内不重复提醒）")})
-        runway = 100 - st["used_pct"]
-        need = 3 * doing + 9
-        if runway < need:
-            h = f"hard-{st['used_pct']}-{doing}-{st['reset_at']}"
-            if not _recent_quota_reminder(comments, name, h, now):
-                actions.append({
-                    "kind": "quota-hard",
-                    "text": (f"额度硬档试行提醒：{name} 剩余跑道 {runway}% < "
-                             f"R={need}%（doing {doing} 行×3%＋9%），「硬档将触发」"
-                             f"（试行期只提醒不拦 claim，一周后凭数据定夺）"),
-                    "writes": 1,
-                    "draft": (f"@{name} 额度硬档试行提醒：剩余跑道 {runway}% 已小于"
-                              f"在办行所需 R={need}%，请评估收尾或交接；"
-                              f"试行期不强制停接。"
-                              f"\n（额度状态 {name} {h}：状态不变 6 小时内不重复提醒）")})
     return actions
 
 
@@ -1143,14 +853,12 @@ def plan_lease_expired(rows, now):
 
 
 def plan_scan(ev, rows, now, stamps):
-    """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出 -> 额度提醒 -> 状态单。"""
+    """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出。"""
     actions = []
     actions += plan_archive(rows, now)
     actions += plan_lease_expired(rows, now)
-    actions += plan_aging(rows, now, ev.get("comments") or [])
+    actions += plan_aging(rows, now)
     actions += plan_silence(rows, now, stamps)
-    actions += plan_quota(rows, now, stamps, ev.get("comments") or [])
-    actions += plan_team_status(rows, now, stamps)
     return actions
 
 
@@ -1235,32 +943,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             return plan_handoff(ev, rows, now)
         if "/ask" in cmds:
             return plan_ask(ev, rows, now)
-        cleaned = clean_body(body)
-        if not REQUEST_RE.search(cleaned):
-            return [noop("评论不含请求词，不提醒")]
-        addressed = (re.search(r"@(?:bai[0-6])\b", cleaned)
-                     or re.search(r"请\s*(?:bai[0-6])\b", cleaned))
-        if not addressed:
-            return [noop("评论有请求词但未指名对象（无 @／无点名代号），"
-                         "不提醒（评审 §7：REQUEST_RE 收窄）")]
-        mine = [r for r in rows if r["ref"] == thread_ref(ev)]
-        if mine:
-            return [noop(f"评论有请求但板上已有行 #{mine[0]['id']}，不提醒（#{ev['number']}）")]
-        try:
-            age = (now - datetime.fromisoformat(
-                ev["created_at"].replace("Z", "+00:00")).timestamp()) / 60
-        except (ValueError, TypeError):
-            age = 0
-        if age < REMIND_AFTER_MIN:
-            return [noop(f"评论有请求但未满 {REMIND_AFTER_MIN} 分钟（{age:.0f} 分钟），暂不提醒")]
-        who = parse_signer(body) or ev.get("author_login") or ev.get("author") or "?"
-        draft = (f"@by940528-sudo 这条评论像是在提请求（出自 {who}），但板上还没有对应的行，"
-                 f"请求超过 {REMIND_AFTER_MIN} 分钟没落行会被当成沉默。\n"
-                 f"请用一行命令重提：`/ask @对象 所求一句 ｜ 默认：若无异议则…… ｜ 期限：4h`，"
-                 f"文员会建行并回确认。")
-        return [{"kind": "remind",
-                 "text": f"提醒一次：评论有请求、板上无行已 {age:.0f} 分钟（#{ev['number']}，评论 {ev['comment_id']}）",
-                 "writes": 1, "draft": draft}]
+        return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
 
     if t == "pr-opened":
         ml = parse_machine_line(ev["body"])
@@ -1541,8 +1224,7 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
         f.write(f"written={result['written']} skipped_dup={result['skipped_dup']} "
                 f"dropped={result['dropped']} failed={result['failed']} "
                 f"closed={result.get('closed')} commented={result.get('commented')} "
-                f"comment_skipped={result.get('comment_skipped')} "
-                f"unhandled={result.get('unhandled')}\n")
+                f"comment_skipped={result.get('comment_skipped')}\n")
     log(f"影子执行：草稿 {n} 份落 clerk-drafts/，摘要 {summary}")
     return result
 
@@ -1557,7 +1239,7 @@ def bai0(argv=None):
     ap.add_argument("--now", type=int, default=None, help="回放用冻结时刻（epoch 秒）")
     ap.add_argument("--dedup-file", default=None, help="去重记录（只读，干跑不写）")
     ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/；该目录不存在时改读 stamps 孤儿分支）")
-    ap.add_argument("--source", default="local", choices=["local", "gh", "cross-repo"])
+    ap.add_argument("--source", default="local", choices=["local", "gh"])
     ap.add_argument("--dry-run", action="store_true", default=True)
     ap.add_argument("--live", action="store_true", help="等同 --mode live（转正切换前被门禁拒绝）")
     ap.add_argument("--mode", default=None, choices=["dry-run", "shadow", "live"],
@@ -1569,10 +1251,6 @@ def bai0(argv=None):
     if mode == "live" and os.environ.get("CLERK_LIVE_ENABLE") != "1":
         print(f"{PREFIX} 拒绝：live 接线已备但未放行——转正切换日由 bai0 置 "
               f"CLERK_LIVE_ENABLE=1 后才可实写（转正门 #212），本次拒绝",
-              file=sys.stderr)
-        return 2
-    if args.source == "cross-repo":
-        print(f"{PREFIX} 拒绝：跨仓事件接入待 §6 令牌到位，v0 只接本仓事件",
               file=sys.stderr)
         return 2
     path = args.event_file or os.environ.get("GITHUB_EVENT_PATH")
@@ -1694,8 +1372,6 @@ def bai0(argv=None):
         f"dropped={result['dropped']} failed={result['failed']} "
         f"closed={result.get('closed')} commented={result.get('commented')} "
         f"comment_skipped={result.get('comment_skipped')}")
-    for kind, txt in result.get("unhandled") or ():
-        log(f"未执行（无可执行载荷，出声不静默）：[{kind}] {txt}")
     if mode == "shadow" and not result["failed"]:
         seen.add(ev["key"])  # 写成功后才记 seen（P0-6），影子 seen 随影子板提交
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),

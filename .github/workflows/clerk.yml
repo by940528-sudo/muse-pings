@@ -1,5 +1,5 @@
 # clerk 文员：PR 合入／单据关闭落行 done、板视图首行、斜杠命令、定时扫描
-# （老化／静默／额度／状态单／done 归档），口径见 by940528-sudo/muse-ops#27。
+# （老化／静默／done 归档），口径见 by940528-sudo/muse-ops#27。
 # 自动事件默认 live；dispatch 可选 dry-run／shadow／alert-drill。
 # 只用 pull_request；checkout 钉死基线分支，clerk 代码只跑基线版、不跑
 # PR 头代码；concurrency 单组串行；只接本仓事件，自身评论跳过防回环。
@@ -11,9 +11,9 @@ on:
   issues:
     types: [closed] # 单据关闭：该单全部板行 done / 板视图
   issue_comment:
-    types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）与无命令请求提醒
+    types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）
   schedule:
-    - cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／额度／状态单）
+    - cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／归档）
   workflow_dispatch:
     inputs:
       mode:

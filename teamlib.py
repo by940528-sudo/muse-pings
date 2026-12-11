@@ -34,7 +34,6 @@ VALID_OWNERS = MEMBERS + ("pool",)
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）
-SILENCE_SEC = 165 * 60  # S：单子无进展阈值（只用于单子与状态单标注，不判存活）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -331,27 +330,6 @@ def quota_numbers(meta, t):
     period = QUOTA_PERIOD_DAYS * 86400
     tt = min(1.0, max(0.0, (t - (end - period)) / period))
     return u, tt, tt ** 0.5, meta.get("quota_rem") or "unknown"
-
-
-def quota_report(stamp, doing, now):
-    """额度单规则分类（clerk plan_quota 用）：返回 dict 或 None（无戳）。
-    state: unknown（未报）｜ok｜soft（u>√t）｜hard（剩余跑道 < doing×3+9）。
-    soft 与 hard 可同时成立（两个布尔位分开报）。"""
-    if stamp is None:
-        return None
-    rep = {"used_pct": stamp.get("used_pct"), "reset_at": stamp.get("reset_at"),
-           "quota_rem": stamp.get("quota_rem"), "doing": doing,
-           "unknown": False, "soft": False, "hard": False,
-           "u": None, "t": None, "limit": None, "runway": None, "need": None}
-    if stamp.get("used_pct") is None or stamp.get("reset_at") is None:
-        rep["unknown"] = True
-        return rep
-    allowed, u, t, limit = quota_allows_new_work(
-        stamp["used_pct"], stamp["reset_at"], now)
-    rep.update({"u": u, "t": t, "limit": limit, "soft": not allowed,
-                "runway": 100 - stamp["used_pct"], "need": 3 * doing + 9})
-    rep["hard"] = rep["runway"] < rep["need"]
-    return rep
 
 
 def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):

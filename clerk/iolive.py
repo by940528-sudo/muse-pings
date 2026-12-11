@@ -130,7 +130,7 @@ class BoardWriter:
         rows = [dict(r) for r in rows]
         by_id = {r["id"]: r for r in rows}
         written, skipped_dup, failed, failed_detail = [], [], [], []
-        closed, commented, comment_skipped, unhandled = [], [], [], []
+        closed, commented, comment_skipped = [], [], []
         dropped = 0
         used = recent_writes
         for a in actions:
@@ -139,7 +139,6 @@ class BoardWriter:
                 # 发前先查同 key 已发则跳过）。失败进 failed 出声，
                 # 不许再像旧版那样无载荷静默跳过。
                 if not a.get("writes"):
-                    unhandled.append((a.get("kind"), "issue 动作缺 writes"))
                     continue
                 if used + a["writes"] > MAX_WRITES_PER_HOUR:
                     dropped += 1
@@ -246,12 +245,7 @@ class BoardWriter:
                 continue
             payload = a.get("row") or a.get("update")
             if not payload or not a.get("writes"):
-                if a.get("writes"):
-                    # 有写入意图却无任何可执行载荷：出声记 unhandled，
-                    # 不许静默跳过（调用方会打日志；关单/评论类走上方
-                    # 真投递分支，不会落到这里）。
-                    unhandled.append((a.get("kind"), (a.get("text") or "")[:80]))
-                continue
+                continue  # 无载荷动作（noop／needs-human）：本就不落盘
             if used + a["writes"] > MAX_WRITES_PER_HOUR:
                 dropped += 1
                 continue
@@ -331,7 +325,7 @@ class BoardWriter:
                 "dropped": dropped, "failed": failed,
                 "failed_detail": failed_detail, "rows": rows,
                 "closed": closed, "commented": commented,
-                "comment_skipped": comment_skipped, "unhandled": unhandled}
+                "comment_skipped": comment_skipped}
 
 
 class LocalTransport:

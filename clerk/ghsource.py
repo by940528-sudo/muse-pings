@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
 """ghsource — 文员的只读 GitHub 事件源（ops #27 外部评审 P0-1）。
 
-为什么存在：旧版 clerk 直接读 payload['comments'] / payload['issue_bodies']
-——这两个字段是回放夹具自造的，真实 GitHub 载荷里不存在，线上永远走
-「读不到」分支。本模块用 REST 只读接口取真实数据，输出与夹具同形的
-dict，plan() 不动：
+为什么存在：旧版 clerk 直接读 payload['issue_bodies']——这个字段是
+回放夹具自造的，真实 GitHub 载荷里不存在，线上永远走「读不到」分支。
+本模块用 REST 只读接口取真实数据，输出与夹具同形的 dict，plan() 不动：
 
-- recent_comments() -> [{number, is_pr, body, author, id, created_at, repo}]
-  （schedule 扫描载荷的 comments 字段；is_pr 在评论端点不可知，置 None，
-  线程匹配靠同仓编号唯一性，不靠 is_pr）
 - issue_body() -> 单据正文（pr-merged 的 issue_bodies 字段）
 - pr_head() -> PR 当前头 sha（/verdict 绑头校验用）
 
@@ -17,16 +13,8 @@ dict，plan() 不动：
 """
 import os
 import sys
-from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-COMMENT_KEYS = ("number", "is_pr", "body", "author", "id", "created_at", "repo")
-
-
-def _iso(epoch):
-    return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime(
-        "%Y-%m-%dT%H:%M:%SZ")
 
 
 class GhSource:
@@ -44,36 +32,6 @@ class GhSource:
             raise RuntimeError(f"GhSource GET {path} -> {status}")
         return data
 
-    def recent_comments(self, repo, since_epoch, max_pages=5):
-        """取 since 之后的新评论（issues/comments 端点含 PR 的 issue 评论），
-        按创建时间升序，输出与扫描夹具同形的 dict 列表。"""
-        out = []
-        since = _iso(since_epoch)
-        for page in range(1, max_pages + 1):
-            items = self._get(
-                repo, f"issues/comments?since={since}&sort=created"
-                      f"&direction=asc&per_page=100&page={page}")
-            if not isinstance(items, list) or not items:
-                break
-            for c in items:
-                url = c.get("issue_url") or ""
-                try:
-                    number = int(url.rstrip("/").rsplit("/", 1)[1])
-                except (ValueError, IndexError):
-                    continue
-                out.append({
-                    "number": number,
-                    "is_pr": None,
-                    "body": c.get("body") or "",
-                    "author": (c.get("user") or {}).get("login", "?"),
-                    "id": c.get("id"),
-                    "created_at": c.get("created_at") or "",
-                    "repo": repo,
-                })
-            if len(items) < 100:
-                break
-        return out
-
     def issue_body(self, repo, number):
         data = self._get(repo, f"issues/{number}")
         return (data or {}).get("body") or ""
@@ -83,13 +41,11 @@ class GhSource:
         return ((data or {}).get("head") or {}).get("sha") or ""
 
     def build_schedule_payload(self, repo, now, hours=26):
-        """schedule 事件的真实载荷：近 hours 小时评论（/blocked 到期动作
-        回读与跨轮抑制的判读面）。repository.name 用仓短名以对齐
-        normalize_event 的既有口径，评论自带 repo 全名供线程匹配。"""
-        comments = self.recent_comments(repo, now - hours * 3600)
+        """schedule 事件的真实载荷：定时扫描只读板与戳，不读评论，
+        载荷只需仓名。repository.name 用仓短名以对齐 normalize_event
+        的既有口径。"""
         short = repo.rsplit("/", 1)[-1]
-        return {"repository": {"name": short, "full_name": repo},
-                "comments": comments}
+        return {"repository": {"name": short, "full_name": repo}}
 
     def enrich_payload(self, payload, event_name, repo):
         """把真实载荷缺的字段从 API 补齐（就地修改并返回 payload）：
