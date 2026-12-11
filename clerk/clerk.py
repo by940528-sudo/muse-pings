@@ -222,13 +222,22 @@ quota_allows_new_work = teamlib.quota_allows_new_work
 auto_assign_eligible = teamlib.auto_assign_eligible
 
 
+def _members(rows, stamps=None):
+    """本轮人员集合现算（teamlib.derive_members 唯一推导）：计划层
+    校验成员身份一律用它，新人落戳／落行即入集，不读静态名单。"""
+    return teamlib.derive_members(rows, (stamps or {}).keys())
+
+
 # ---------- 第 2 步：机读行／斜杠命令解析（收敛稿 §5 第 2 步） ----------
 
 
 MACHINE_LINE_WINDOW = 5  # 机读行查找窗口：正文前 5 行（见 parse_machine_line）
 
 
-def parse_machine_line(body):
+def parse_machine_line(body, members=None):
+    """members 为 teamlib.derive_members 现算人员集合（计划层调用点
+    必传）；None 时回退静态名单——只许无板/戳上下文的纯解析调用点
+    （如单测直调）用。"""
     """PR 正文机读行：代次／执行人／审查者／验收人。
 
     在正文前 MACHINE_LINE_WINDOW 行内查找（2026-12-11 放宽）：实测
@@ -259,8 +268,9 @@ def parse_machine_line(body):
     out["is_last"] = (None if out["is_last"] is None
                       else out["is_last"] == "是")
     # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。
+    # 审查者须在成员集合内：计划层传 derive_members 现算集合，新人自动入集。
     out["valid"] = (bool(out["reviewer"])
-                   and out["reviewer"] in teamlib.VALID_OWNERS
+                   and teamlib.valid_owner(out["reviewer"], members)
                    and out["reviewer"] != out["author"])
     return out
 
@@ -508,7 +518,7 @@ def rounds_actions(ev, row, used, event, signer):
     return actions
 
 
-def plan_round(ev, rows, now):
+def plan_round(ev, rows, now, stamps=None):
     """`/round 异议往返|改派重开 [｜理由]`（M10）：两类非机械可观测
     计轮事件由经手人声明，计数（meta.rounds+1）与轮次账由工具做。
     打回不走这里（/verdict changes 自动计，防双计）。
@@ -538,7 +548,8 @@ def plan_round(ev, rows, now):
     if "[合入]" in row["title"] or meta.get("stage") == "merge":
         return [noop(f"PR #{n} 已终审通过、待合入（行 #{row['id']}），"
                      f"/round 不再受理")]
-    author = parse_machine_line(ev.get("thread_body") or "").get("author")
+    author = parse_machine_line(ev.get("thread_body") or "",
+                                _members(rows, stamps)).get("author")
     if signer not in (row["owner"], author):
         return [noop(f"/round 署名 {signer} 非当事人（审查行 #{row['id']} "
                      f"owner={row['owner']}、作者={author or '未知'}），不执行")]
@@ -727,7 +738,8 @@ def plan_verdict(ev, rows, now, stamps):
         return [{"kind": "needs-human",
                  "text": f"/verdict {action} 未附理由，行 #{row['id']} 不动，草稿请补理由",
                  "writes": 0, "draft": draft}]
-    ml = parse_machine_line(ev.get("thread_body") or "")
+    ml = parse_machine_line(ev.get("thread_body") or "",
+                            _members(rows, stamps))
     gen1 = int(row["gen"] or 0) + 1
     if action == "changes":
         author = ml["author"]
@@ -766,15 +778,15 @@ def plan_verdict(ev, rows, now, stamps):
                         "set": {"meta": teamlib.fmt_meta(newmeta)}}}]
 
 
-def plan_ask(ev, rows, now):
+def plan_ask(ev, rows, now, stamps=None):
     """`/ask @对象 所求一句 ｜ 默认：…… ｜ 期限：4h`（收敛稿 §4）：建行并回确认评论（行号、owner）。
     默认与期限记进行标题；期限到期的“默认生效”翻转属第 3 步老化，本步只记录。"""
     a = parse_ask(ev["body"])
     n = ev["number"]
     if not a:
         return [noop("含 /ask 但格式无法解析（须为 `/ask @对象 所求一句`），不建行")]
-    if a["target"] not in teamlib.VALID_OWNERS:
-        return [noop(f"/ask 对象 {a['target']} 不在成员集合（bai0..bai6/pool），不建行")]
+    if not teamlib.valid_owner(a["target"], _members(rows, stamps)):
+        return [noop(f"/ask 对象 {a['target']} 不在现算成员集合/pool，不建行")]
     ref = thread_ref(ev)
     dup = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
                 and r["owner"] == a["target"] and a["request"] in r["title"]), None)
@@ -890,7 +902,7 @@ def parse_ask_row(row):
             "src": row.get("src") or ""}
 
 
-def plan_aging(rows, now):
+def plan_aging(rows, now, stamps=None):
     """老化（收敛稿 §5 第 3 步）：/ask 到期默认生效翻转；
     到期无默认则只置 due_alerted 标记并留行内提示，不自动生效。"""
     actions = []
@@ -910,7 +922,7 @@ def plan_aging(rows, now):
                     meta_r["defaulted"] = "1"
                     upd = {"meta": teamlib.fmt_meta(meta_r)}
                     suffix = ""
-                    if a["src"] in teamlib.MEMBERS and a["src"] != r["owner"]:
+                    if a["src"] in _members(rows, stamps) and a["src"] != r["owner"]:
                         upd["owner"] = a["src"]  # 到期默认生效：行转请求人（P1-6）
                         suffix = f"，行转请求人 {a['src']}"
                     actions.append({
@@ -1089,9 +1101,9 @@ def plan_scan(ev, rows, now, stamps):
     actions = []
     actions += plan_archive(rows, now)
     actions += plan_lease_expired(rows, now)
-    actions += plan_aging(rows, now)
+    actions += plan_aging(rows, now, stamps)
     actions += plan_silence(rows, now, stamps)
-    actions += plan_xrepo_reconcile(ev, rows, now)
+    actions += plan_xrepo_reconcile(ev, rows, now, stamps)
     actions += plan_bookkeep_scan(ev, rows, now)
     return actions
 
@@ -1175,7 +1187,7 @@ def _xrepo_linked(body):
     return ghsource.linked_issue_numbers(body)
 
 
-def plan_xrepo_reconcile(ev, rows, now):
+def plan_xrepo_reconcile(ev, rows, now, stamps=None):
     """跨仓对账（M7）：拿五仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
     与活板对账，只补两件有真实消费者的缺，不新造动作类型：
     ① 五仓开放 PR 在板上无对应审查行 -> 建池子审查行（kind=review、
@@ -1213,7 +1225,8 @@ def plan_xrepo_reconcile(ev, rows, now):
             ref = teamlib.make_ref(repo, n)
             if any(r["ref"] == ref and is_review_row(r) for r in rows):
                 continue  # 已有对应审查行（含人工处置过的 done 行）：只补缺
-            ml = parse_machine_line(pr.get("body") or "")
+            ml = parse_machine_line(pr.get("body") or "",
+                                    _members(rows, stamps))
             author = ml.get("author")
             title = (pr.get("title") or "").strip()
             row_title = f"[审] {repo} PR #{n}「{title[:40]}」"
@@ -1271,7 +1284,7 @@ def parse_handoff(body):
     return {"target": m0.group(1), "note": note or None}
 
 
-def plan_handoff(ev, rows, now):
+def plan_handoff(ev, rows, now, stamps=None):
     """`/handoff @对象 一句交接`（收敛稿 §4）：交接本线程署名者未 done 的行
     （doing 优先、同态取最小行号，与 /blocked 同挂行规则），gen+1，回确认评论。
     交接说明必填（接手人要知道断点在哪）——缺了只留草稿请补（同 /blocked 口径）。"""
@@ -1282,8 +1295,8 @@ def plan_handoff(ev, rows, now):
     signer = parse_signer(ev["body"])
     if not signer:
         return [noop(f"/handoff 未署名 [代号]，身份缺失，无法确定署名者的行，不交接（#{n}）")]
-    if h["target"] not in teamlib.MEMBERS:
-        return [noop(f"/handoff 对象 {h['target']} 不在成员集合，不交接（#{n}）")]
+    if h["target"] not in _members(rows, stamps):
+        return [noop(f"/handoff 对象 {h['target']} 不在现算成员集合，不交接（#{n}）")]
     if not h["note"]:
         draft = (f"@{signer} 交接请补一句说明（断点／下一步）：`/handoff @{h['target']} 说明`，"
                  f"文员才能把行交出去（#{n}）。")
@@ -1336,15 +1349,15 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
         if "/blocked" in cmds:
             return plan_blocked(ev, rows, now)
         if "/handoff" in cmds:
-            return plan_handoff(ev, rows, now)
+            return plan_handoff(ev, rows, now, stamps)
         if "/ask" in cmds:
-            return plan_ask(ev, rows, now)
+            return plan_ask(ev, rows, now, stamps)
         if "/round" in cmds:
-            return plan_round(ev, rows, now)
+            return plan_round(ev, rows, now, stamps)
         return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
 
     if t == "pr-opened":
-        ml = parse_machine_line(ev["body"])
+        ml = parse_machine_line(ev["body"], _members(rows, stamps))
         ref = thread_ref(ev)
         fix = [r for r in rows if r["ref"] == ref and r["state"] != "done"
                and ("补机读行" in r["title"]
@@ -1429,7 +1442,8 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             return [noop(f"PR #{ev['number']} 未合入关闭，板上无未完行，无动作")]
         ids = "、".join(f"#{r['id']}" for r in matched)
         owner, missing = teamlib.checked_owner(
-            parse_machine_line(ev["body"])["author"])
+            parse_machine_line(ev["body"], _members(rows, stamps))["author"],
+            _members(rows, stamps))
         mark = "（身份缺失：PR 正文无机读行执行人，暂落 bai0）" if missing else ""
         actions = [{"kind": "check-closure-row",
                  "text": (f"建「核 PR 未合入关闭去向」行给 {owner}{mark}："
@@ -1458,7 +1472,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                         "text": f"行 #{r['id']} 置 done（ref={r['ref']}，owner={r['owner']}）",
                         "writes": 1, "draft": None, "done": r["id"]})
     if t == "pr-merged":
-        ml0 = parse_machine_line(ev["body"] or "")
+        ml0 = parse_machine_line(ev["body"] or "", _members(rows, stamps))
         linked = [int(x) for x in CLOSES_RE.findall(ev["body"])]
         if ml0.get("issue_no"):
             no0 = int(ml0["issue_no"])
@@ -1514,7 +1528,9 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                     acceptor, miss2 = matched[0]["owner"], False
                 else:
                     acceptor, miss2 = teamlib.checked_owner(
-                        parse_machine_line(ev["body"])["author"])
+                        parse_machine_line(ev["body"],
+                                           _members(rows, stamps))["author"],
+                        _members(rows, stamps))
                 mark2 = "（身份缺失，暂落 bai0）" if miss2 else ""
                 actions.append({"kind": "check-closure-row",
                                 "text": f"建「核关闭条件」行给 {acceptor}{mark2}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件",
@@ -1573,7 +1589,9 @@ def plan(ev, rows, now, seen, stamps=None):
 
 # ---------- 输出（干跑：只打日志 + 印评论草稿；实际写入永远是 0） ----------
 
-def emit(actions, return_kept=False):
+def emit(actions, return_kept=False, members=None):
+    """members 为现算人员集合（生产调用点必传）；None 时回退静态
+    名单——只许无板/戳上下文的调用点（如单测直调）用。"""
     """输出计划（干跑：只打日志+草稿）。不设写入上限（2026-12-11
     删熔断）：计划有几项输出几项，不再按最近 60 分钟提交数丢弃
     超额部分。
@@ -1582,7 +1600,7 @@ def emit(actions, return_kept=False):
     fixed = []
     for a in actions:
         row = a.get("row")
-        if row is not None and not teamlib.valid_owner(row.get("owner", "")):
+        if row is not None and not teamlib.valid_owner(row.get("owner", ""), members):
             fixed.append({
                 "kind": "needs-human", "writes": 0, "draft": None,
                 "text": (f"拒写：计划行 owner={row.get('owner')!r} 不在成员集合"
@@ -1764,11 +1782,11 @@ def bai0(argv=None):
     log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行，模式 {mode}")
     actions = plan(ev, rows, now, seen, stamps)
     if mode == "dry-run":
-        emit(actions)
+        emit(actions, members=_members(rows, stamps))
         seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
         return 0
     import iolive
-    kept = emit(actions, return_kept=True)
+    kept = emit(actions, return_kept=True, members=_members(rows, stamps))
     if mode == "shadow":
         result = apply_shadow(kept, repo_root, rows, now)
     else:  # live（已过 CLERK_LIVE_ENABLE 门禁；切换日动作，见 #212 回帖）

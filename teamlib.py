@@ -29,8 +29,12 @@ from urllib.parse import quote, unquote
 
 JST = timezone(timedelta(hours=9))
 
+# 静态名单只作「无板/戳上下文的边界层」回退（执行层写板闸、纯文本
+# 解析器缺省、事件入口登录白名单）：人员集合的正本是 derive_members
+# 现算（戳持有者 ∪ 板行 owner），计划层与查询层一律传现算集合，
+# 不许拿本名单当成员全集（2026-12-11 用户裁定改推导，取代手工补名）。
 MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
-           "bai7")  # bai7 2026-12-11 接入（查询面设计稿三节提醒的小修）
+           "bai7")
 VALID_OWNERS = MEMBERS + ("pool",)
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
@@ -386,14 +390,34 @@ def pick_assignee(rows, stamps, author, prev_owner, now):
 
 # ---------- 身份与写入边界 ----------
 
-def valid_owner(name):
-    return name in VALID_OWNERS
+def derive_members(rows=(), stamp_names=()):
+    """人员集合现算（唯一推导，与 duty_members 同源）：戳持有者 ∪
+    行 owner。调用方把活板＋归档行一并放进 rows、戳名集合放
+    stamp_names。新成员落戳或落行即自动入集，不改任何名单。"""
+    names = set(stamp_names or ())
+    for r in rows or ():
+        o = (r or {}).get("owner")
+        if o:
+            names.add(o)
+    return sorted(names)
 
 
-def checked_owner(name, fallback="bai0"):
+def valid_owner(name, members=None):
+    """name 是否合法行 owner：pool（未认领伪 owner）与 bai0（checked_owner
+    的身份缺失回退落点——回退目标自身必须恒合法，否则回退构造性失效）
+    恒合法；其余看 members（derive_members 现算集合）。members=None
+    只许无板/戳上下文的边界层用（回退静态名单）；计划层与查询层
+    必须传现算集合。"""
+    if name in ("pool", "bai0"):
+        return True
+    return name in (VALID_OWNERS if members is None else members)
+
+
+def checked_owner(name, members=None, fallback="bai0"):
     """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不在
-    成员集合（含 pool）内 -> 落 fallback 并标身份缺失。返回 (owner, missing)。"""
-    if name in VALID_OWNERS:
+    成员集合（含 pool）内 -> 落 fallback 并标身份缺失。返回 (owner, missing)。
+    members 口径同 valid_owner。"""
+    if valid_owner(name, members):
         return name, False
     return fallback, True
 
@@ -406,8 +430,10 @@ DUTY_EXCLUDED = frozenset({"bai0", "bai0", "pool"})
 
 
 def duty_members(rows, stamp_meta):
-    names = set(stamp_meta or ()) | {r["owner"] for r in rows or ()}
-    return sorted(n for n in names if n not in DUTY_EXCLUDED)
+    """值日成员集＝derive_members 现算集合去掉 DUTY_EXCLUDED（同一推导，
+    不另写第二套）。"""
+    return [n for n in derive_members(rows, (stamp_meta or {}).keys())
+            if n not in DUTY_EXCLUDED]
 
 
 def _duty_quota(name, stamp_meta, now):

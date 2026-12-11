@@ -354,7 +354,11 @@ class BoardWriter:
                         continue
                 if not teamlib.valid_owner(new.get("owner", "")):
                     failed.append(new.get("id"))
-                    continue  # 写入边界校验：owner 不在成员集合拒写
+                    continue  # 写入边界校验：owner 不在成员集合拒写。
+                    # 本层只收 actions＋板快照、不载戳（戳在孤儿分支），
+                    # 现算会误杀新人首行（owner 有戳无行时不在板推导集内），
+                    # 故此最后一道闸用静态名单回退；成员判定的正本在
+                    # 计划层（derive_members 现算，见 clerk._members）。
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])
