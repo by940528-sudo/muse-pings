@@ -43,6 +43,11 @@
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
 子命令：next / add / claim / done / cancel / retype / reap / quota
+add --supersedes <旧行号[,旧行号...]>（M5，ops#82）：新行声明取代旧行，
+旧行同动作终结（done、gen+1、meta 记 superseded_by/at/actor 留痕），
+新行 meta 记 supersedes；被取代行不再被 SLA 催办、不改派、不退 pool。
+验收类行（kind=check 或标题核关闭条件／验收，M8）豁免改派与退 pool，
+ready 超 2×T1 未办改升级提醒（meta check_escalated、next 点名）。
 cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 done、
 他人行不许销）；retype <id> <kind> 转行类型（kind ∈ work/review/ask/
 veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
@@ -742,6 +747,19 @@ def reap(rows, stamps, t):
     """
     changes, changed = [], set()
     by_id = {r["id"]: r for r in rows}
+    # M5：被取代行终结兜底——正常路径 add --supersedes 同动作已置 done；
+    # 若板上出现未终结的 superseded_by 行（旧工具／手工残留），此处终结，
+    # 保证死行不被 SLA 催办、不改派、不回弹 pool。
+    for r in rows:
+        by = teamlib.superseded_by_id(r)
+        if by is not None and r["state"] != "done":
+            r["state"] = "done"
+            r["lease_until"] = 0
+            r["holder"] = ""
+            r["gen"] += 1
+            r["updated"] = t
+            changed.add(r["id"])
+            changes.append(f"#{r['id']} 已被 #{by} 取代 → 终结（done，gen {r['gen']-1}→{r['gen']}），不再催办／回弹")
     for r in rows:
         if teamlib.blocked_resolved(r["blocked_by"], by_id, ARCHIVED_IDS):
             r["blocked_by"] = []
@@ -750,7 +768,9 @@ def reap(rows, stamps, t):
             changes.append(f"#{r['id']} 阻塞解除 → ready")
     skipped = 0
     for r in rows:
-        if r["state"] == "ready" and not r["blocked_by"] and r["owner"] not in ("pool", "bai0"):
+        if (r["state"] == "ready" and not r["blocked_by"]
+                and r["owner"] not in ("pool", "bai0")
+                and not teamlib.is_check_row(r)):  # M8：验收行不改派
             if (t - r["updated"]) > T1:
                 if r["owner"] not in stamps:
                     skipped += 1  # 护栏：未迁移 owner（从未落戳），永不回收
@@ -781,9 +801,33 @@ def reap(rows, stamps, t):
     # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
     # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
     # 2×T1 仍无动作 -> 退回 pool（gen+1）。戳过期者走上面的改派规则。
+    # M8：验收类行超时升级提醒——ready 超 2×T1 未办不 nudge 退 pool
+    # （验收是专属职责，回弹是范畴错误），改 meta 记 check_escalated
+    # 并在变更／next 点名；每再满 2×T1 重升级一次。不动 updated，
+    # 行龄继续累计。owner 戳过期同样升级（更需点名），不改派。
+    for r in rows:
+        if (r["state"] != "ready" or r["blocked_by"]
+                or r["owner"] == "pool" or not teamlib.is_check_row(r)):
+            continue
+        if (t - r["updated"]) <= 2 * T1:
+            continue
+        meta_r = teamlib.parse_meta(r.get("meta", ""))
+        esc = meta_r.get("check_escalated", "")
+        if esc.isdigit() and (t - int(esc)) < 2 * T1:
+            continue
+        meta_r["check_escalated"] = str(t)
+        meta_r.pop("sla_nudged", None)
+        r["meta"] = teamlib.fmt_meta(meta_r)
+        changed.add(r["id"])
+        changes.append(
+            f"⚠ 验收行 #{r['id']} 超时未办（owner {r['owner']}，已等 "
+            f"{max(0, (t - r['updated']) // 60)} 分钟）→ 升级提醒："
+            f"验收是专属职责，不退 pool，请 {r['owner']} 处置或交棒")
     for r in rows:
         if r["state"] != "ready" or r["blocked_by"] or r["owner"] in ("pool", "bai0"):
             continue
+        if teamlib.is_check_row(r):
+            continue  # M8：验收行豁免 SLA nudge／退 pool，走上面升级
         if r["owner"] not in stamps or stamp_stale(stamps, r["owner"], t):
             continue
         meta_r = teamlib.parse_meta(r.get("meta", ""))
@@ -836,6 +880,12 @@ def fmt_row(r, by_id=None):
         s += f"（租约剩 {max(0, (r['lease_until'] - now()) // 60)} 分钟）"
     if r["blocked_by"]:
         s += " ← 卡在：" + blockers_text(r, by_id)
+    sup = teamlib.supersedes_ids(r)
+    if sup:
+        s += "（取代 " + "、".join(f"#{i}" for i in sup) + "）"
+    by = teamlib.superseded_by_id(r)
+    if by is not None:
+        s += f"（已被 #{by} 取代）"
     return s
 
 
@@ -905,6 +955,8 @@ def pool_split(pool_rows, me, qn, t):
         reason = None
         if me in teamlib.AUTO_ASSIGN_EXCLUDED:
             reason = "bai0 不接池行（只走点名行）"
+        elif teamlib.is_check_row(r):
+            reason = "验收类行（专属职责，等验收人／值日指名，不自由认领）"
         elif is_review_row(r) and row_author(r) == me:
             reason = "自己 PR 的审查行（防自审）"
         elif over:
@@ -990,6 +1042,15 @@ def cmd_next(me):
         print("-- 本轮回收 --")
         for c in changes:
             print("  " + c)
+    escalated = [r for r in rows if r["state"] == "ready"
+                 and teamlib.is_check_row(r)
+                 and teamlib.parse_meta(r.get("meta") or "").get(
+                     "check_escalated", "").isdigit()]
+    if escalated:
+        print("-- ⚠ 验收超时升级（专属职责，不退 pool） --")
+        for r in escalated:
+            print(f"  [owner {r['owner']}，已等 {wait_minutes(r, t)} 分钟] "
+                  + fmt_row(r, by_id))
     print("-- 我在办的 --")
     for r in mine_doing:
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
@@ -1042,14 +1103,52 @@ def find_dup_rows(rows, owner, ref, title):
     return exact, near
 
 
-def cmd_add(me, owner, title, ref, blocked_by):
+def apply_supersedes(rows, new_row, old_ids, me, t):
+    """M5 行取代（纯逻辑，就地改 rows）：新行声明取代旧行，旧行同动作
+    终结并留痕。旧行不存在／已 done／已被取代 -> BusinessError，整单
+    不落（commit 不写）。返回被终结的旧行列表。"""
+    by_id = {r["id"]: r for r in rows}
+    olds = []
+    for oid in old_ids:
+        old = by_id.get(oid)
+        if old is None:
+            raise BusinessError(f"supersedes #{oid} 不存在，add 拒绝")
+        if oid == new_row["id"]:
+            raise BusinessError("supersedes 不能指向新行自己")
+        by = teamlib.superseded_by_id(old)
+        if by is not None:
+            raise BusinessError(f"#{oid} 已被 #{by} 取代，不能重复取代")
+        if old["state"] == "done":
+            raise BusinessError(f"#{oid} 已 done，不能再声明取代（历史不重写）")
+        olds.append(old)
+    if olds:
+        meta = teamlib.parse_meta(new_row.get("meta") or "")
+        meta["supersedes"] = ",".join(str(o["id"]) for o in olds)
+        new_row["meta"] = teamlib.fmt_meta(meta)
+    for old in olds:
+        old["state"] = "done"
+        old["lease_until"] = 0
+        old["holder"] = ""
+        old["gen"] += 1
+        old["updated"] = t
+        meta = teamlib.parse_meta(old.get("meta") or "")
+        meta["superseded_by"] = str(new_row["id"])
+        meta["superseded_at"] = str(t)
+        meta["superseded_actor"] = me
+        meta.pop("sla_nudged", None)
+        meta.pop("check_escalated", None)
+        old["meta"] = teamlib.fmt_meta(meta)
+    return olds
+
+
+def cmd_add(me, owner, title, ref, blocked_by, supersedes=()):
     t = begin(me)
 
     def fn(rows, stamps, shas):
         stamps[me] = t
         exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref),
                                     title)
-        if exact is not None:
+        if exact is not None and exact["id"] not in supersedes:
             raise BusinessError(
                 f"add refused: open row #{exact['id']} already has identical "
                 f"ref+owner+title (duplicate-row guard: differentiate the "
@@ -1060,11 +1159,16 @@ def cmd_add(me, owner, title, ref, blocked_by):
                "ref": teamlib.normalize_ref(ref),
                "title": teamlib.clean_field(title), "updated": t,
                "kind": "", "src": "", "due": 0, "holder": "", "meta": ""}
+        olds = apply_supersedes(rows, row, list(supersedes), me, t)
         rows.append(row)
-        return [(row, None)], (row, near)
+        writes = [(row, None)] + writes_of(rows, shas, {o["id"] for o in olds})
+        return writes, (row, near, olds)
 
-    (row, near), _, _ = commit(fn, f"team add by {me}")
+    (row, near, olds), _, _ = commit(fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    for o in olds:
+        print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，"
+              f"gen={o['gen']}，不再催办／回弹）")
     for d in near:
         print(f"notice: open row #{d} shares ref+owner with the new row "
               f"(possible duplicate; close one if it is)")
@@ -1326,7 +1430,7 @@ def bai0():
         if cmd == "reap":
             return cmd_reap(me)
         if cmd == "add":
-            owner, title, ref, blocked = "pool", "", "", []
+            owner, title, ref, blocked, supersedes = "pool", "", "", [], []
             rest = args[1:]
             i = 0
             while i < len(rest):
@@ -1334,6 +1438,10 @@ def bai0():
                     owner = rest[i + 1]; i += 2
                 elif rest[i] == "--ref":
                     ref = rest[i + 1]; i += 2
+                elif rest[i] == "--supersedes":
+                    supersedes = [int(x) for x in rest[i + 1].split(",")
+                                  if x.strip().isdigit()]
+                    i += 2
                 elif rest[i] == "--blocked-by":
                     blocked = [(int(x) if x.strip().isdigit() else x.strip())
                                for x in rest[i + 1].split(",") if x.strip()]
@@ -1342,7 +1450,8 @@ def bai0():
                     title = rest[i]; i += 1
             if not title:
                 print("add needs a title"); return 2
-            return cmd_add(me, owner, title.replace("\t", " "), ref, blocked)
+            return cmd_add(me, owner, title.replace("\t", " "), ref, blocked,
+                           supersedes=supersedes)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
             return cmd_claim(me, int(rest[0]),
