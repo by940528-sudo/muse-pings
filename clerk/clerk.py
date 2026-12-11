@@ -1581,14 +1581,26 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
         acceptor = m_acc.group(1) if m_acc else None
         author = parse_signer(body)
         marker = None
+        marker_idx = -1
         pending_ruling = False
+        last_unmet = last_met = last_hold = -1
         ev_link = f"https://github.com/by940528-sudo/muse-ops/issues/{n}"
-        for c in comments:
+        for idx, c in enumerate(comments):
             cb = c.get("body") or ""
             if _RULING_DONE_RE.search(cb):
                 pending_ruling = False
             if _RULING_ASK_RE.search(cb):
                 pending_ruling = True
+            # 声明型阻塞（实测形态）：验收/落地回帖亲笔「后半未满足」
+            # （ops#82）、落地人亲笔「（不关单）」（ops#110）——这类
+            # 声明不在请裁形态里，但同属③的未决阻塞；其后有「已
+            # 满足」回帖（或亲笔可关推翻暂缓）才解除，按时序后者胜。
+            if "未满足" in cb:
+                last_unmet = idx
+            elif "已满足" in cb or "全部满足" in cb:
+                last_met = idx
+            if re.search(r"不关单|暂不关|先不关", cb):
+                last_hold = idx
             signer = parse_signer(cb)
             if (signer and _CLOSABLE_RE.search(cb)
                     and not _CLOSABLE_NEG_RE.search(cb)):
@@ -1598,12 +1610,15 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
                     allowed = members
                 if signer in allowed:
                     marker = c
+                    marker_idx = idx
             if _EVIDENCE_POST_RE.search(cb) and c.get("html_url"):
                 ev_link = c["html_url"]
+        declared_open = last_unmet > last_met or last_hold > marker_idx
         landed = [p for p in linked if _pr_landed_main(p)]
         dev_only = [p for p in linked if not _pr_landed_main(p)]
         if (landed and (row_evidence or marker) and not live
-                and not pending_ruling and not blocked_open):
+                and not pending_ruling and not blocked_open
+                and not declared_open):
             pr = max(landed, key=lambda p: _iso_epoch(p["merged_at"]))
             branch = pr["base_ref"] or "main"
             if row_evidence:
@@ -1638,6 +1653,9 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
             kind, label, owner = "ruling", "裁定", "pool"
         elif blocked_open:
             kind, label, owner = "blocked", "阻塞未清（blocked_by）", "pool"
+        elif declared_open:
+            kind, label, owner = (
+                "declared", "单内声明未满足/暂缓关单", "pool")
         elif not row_evidence and not marker:
             kind, label = "evidence", "验收/关单证据"
             owner = acceptor if (acceptor and re.fullmatch(
