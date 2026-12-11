@@ -468,10 +468,9 @@ def duty_lines(rows, stamp_meta, now):
             f"{n}（{why}）" for n, why in d["skipped"])
     route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/当事人）"
              "或没量，顺延副值日一、副值日二。CR 直接丢活板池子不指人，一审制、"
-             "作者不自审，一审通过由审查者合入 dev（全部仓 PR 统一向 dev）；"
+             "作者不自审，一审通过由审查者合入目标分支（PR 按仓定向：TRPG-muse、muse-btc 向 dev，muse-ops、muse-pings、muse-exp 向 main）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态合进自己分支、冲突解完，确认无冲突才提审；"
-             "dev→main 由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
-             "游戏仓合完放行 bai0 拉取并更新游戏空间（工具/spec 合 dev 后须"
-             "等发版才生效，自动更新读 origin/main）；超出三人裁决、"
+             "有 dev 的仓 dev→main 由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
+             "游戏仓合完放行 bai0 拉取并更新游戏空间（工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、"
              "用户亲示指名才指 bai0。")
     return [head, route]
