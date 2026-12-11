@@ -33,6 +33,9 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.make_ref("TRPG-muse", 101), "trpg#101")
         self.assertEqual(teamlib.make_ref("muse-pings", 3), "pings#3")
         self.assertEqual(teamlib.make_ref("ops", 27), "ops#27")
+        self.assertEqual(teamlib.make_ref("muse-exp", 15), "exp#15")
+        self.assertEqual(teamlib.make_ref("muse-btc", 3), "btc#3")
+        self.assertEqual(teamlib.make_ref("exp", 15), "exp#15")
 
     def test_parse_ref_legacy_normalized(self):
         self.assertEqual(teamlib.parse_ref("pr-101"), ("trpg", 101))
@@ -41,6 +44,9 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.parse_ref("ops-issue-27"), ("ops", 27))
         self.assertEqual(teamlib.parse_ref("TRPG-muse-pr-101"), ("trpg", 101))
         self.assertEqual(teamlib.parse_ref("pings#3"), ("pings", 3))
+        self.assertEqual(teamlib.parse_ref("exp#15"), ("exp", 15))
+        self.assertEqual(teamlib.parse_ref("btc#3"), ("btc", 3))
+        self.assertEqual(teamlib.parse_ref("muse-exp-pr-15"), ("exp", 15))
         self.assertIsNone(teamlib.parse_ref("随便写写"))
         self.assertIsNone(teamlib.parse_ref(""))
 
