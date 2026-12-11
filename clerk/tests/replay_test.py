@@ -146,8 +146,11 @@ class ReplayTest(unittest.TestCase):
 
     def test_f_pr_opened_review_row(self):
         # F1. 机读行完整、待审行已在 -> 刷新待审行，不新建
+        # 带 stamps-f：成员集合改现算后（戳∪板行 owner），场景须如
+        # 生产一样带戳，否则引用板外成员（bai3/bai5）的机读行会被
+        # 误判无效——生产板/戳恒全量，不存在此缺口。
         before = digest_tree(os.path.join(FIX, "board-f"))
-        r = run("--event-name", "pull_request",
+        r = run_stamps("--event-name", "pull_request",
                 "--event-file", os.path.join(FIX, "pr-opened-201.json"),
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -157,7 +160,7 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
         # F2. 机读行完整、待审行不在 -> 建待审行给审查者
-        r2 = run("--event-name", "pull_request",
+        r2 = run_stamps("--event-name", "pull_request",
                  "--event-file", os.path.join(FIX, "pr-opened-204.json"),
                  "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r2.returncode, 0, r2.stderr)
@@ -186,7 +189,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
         # F4b. 缺机读行、连执行人代号都没有 -> 补机读行行暂缓，改在 PR 上
         # 发提示评论（2026-12-11 修：旧版只留日志草稿、从未真发，#39/#45/#46）
-        r3 = run("--event-name", "pull_request",
+        r3 = run_stamps("--event-name", "pull_request",
                  "--event-file", os.path.join(FIX, "pr-opened-205.json"),
                  "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r3.returncode, 0, r3.stderr)
@@ -197,7 +200,7 @@ class ReplayTest(unittest.TestCase):
     def test_f_pr_edited_adds_machine_line(self):
         # F5. 补上机读行后编辑事件 -> 建待审行＋补行置 done
         before = digest_tree(os.path.join(FIX, "board-f"))
-        r = run("--event-name", "pull_request",
+        r = run_stamps("--event-name", "pull_request",
                 "--event-file", os.path.join(FIX, "pr-edited-202.json"),
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -327,7 +330,7 @@ class ReplayTest(unittest.TestCase):
     def test_h_ask_full(self):
         # H1. 完整 /ask -> 建行（计划 id＝板上最大 id＋1）＋回确认评论（行号、owner、默认、期限）
         before = digest_tree(os.path.join(FIX, "board-h"))
-        r = run("--event-name", "issue_comment",
+        r = run_stamps("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "ask-221.json"),
                 "--board-dir", os.path.join(FIX, "board-h"))
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -524,17 +527,17 @@ class ReplayTest(unittest.TestCase):
 
     def test_n_handoff_guards(self):
         # N2. 缺说明 -> 草稿请补；对象即本人 -> 不交接；本线程无署名者行 -> 不交接
-        r = run("--event-name", "issue_comment",
+        r = run_stamps("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "handoff-nonote-242.json"),
                 "--board-dir", os.path.join(FIX, "board-n"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("/handoff 未附交接说明，行不动（#701）", r.stdout)
-        r2 = run("--event-name", "issue_comment",
+        r2 = run_stamps("--event-name", "issue_comment",
                  "--event-file", os.path.join(FIX, "handoff-self-244.json"),
                  "--board-dir", os.path.join(FIX, "board-n"))
         self.assertEqual(r2.returncode, 0, r2.stderr)
         self.assertIn("/handoff 对象即署名者本人（bai4），不交接（#701）", r2.stdout)
-        r3 = run("--event-name", "issue_comment",
+        r3 = run_stamps("--event-name", "issue_comment",
                  "--event-file", os.path.join(FIX, "handoff-norow-243.json"),
                  "--board-dir", os.path.join(FIX, "board-n"))
         self.assertEqual(r3.returncode, 0, r3.stderr)
@@ -608,7 +611,9 @@ class ReplayTest(unittest.TestCase):
     def test_s_ask_columns_due_variants(self):
         # P1-6：列化 /ask 到期三态——有默认：翻转+转请求人+否决行；
         # 无默认：不翻转只告警；已翻转（meta defaulted）：不再动作
-        r = self._scan("stamps-none", "board-k3")
+        # stamps-k3 只放 bai3 新鲜戳：成员现算须含 /ask 请求人 bai3
+        # （行转请求人判据），且不触发静默检出（戳新鲜直接跳过）。
+        r = self._scan("stamps-k3", "board-k3")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("行 #521 /ask 到期翻转：默认「若无异议则直接上线」生效", r.stdout)
         self.assertIn("行转请求人 bai3", r.stdout)
@@ -1126,10 +1131,20 @@ class LiveExecutionTest(unittest.TestCase):
             def delete_contents(self, repo, path, message, sha=None):
                 return 200, {}
 
+            def get_issue(self, repo, number):
+                # M11 状态块维护重读正文（ops#83）
+                return 200, {"body": self.issues.get(number, {})
+                             .get("body", "")}
+
             def patch_issue(self, repo, number, body):
                 self.patches.append((repo, number, body))
                 if patch_status in (200, 201):
-                    self.issues[number]["state"] = body.get("state", "open")
+                    ent = self.issues.setdefault(
+                        number, {"state": "open", "comments": []})
+                    if body.get("state"):
+                        ent["state"] = body["state"]
+                    if body.get("body") is not None:
+                        ent["body"] = body["body"]
                 return patch_status, {}
 
             def list_comments(self, repo, number):
@@ -1158,8 +1173,9 @@ class LiveExecutionTest(unittest.TestCase):
         w = iolive.BoardWriter(ft)
         res = w.apply(actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         # 执行级断言：真实 PATCH 调用 + 目标单终态 closed
-        self.assertEqual(ft.patches,
-                         [("by940528-sudo/muse-pings", 89, {"state": "closed"})])
+        self.assertEqual(
+            [p for p in ft.patches if "state" in p[2]],
+            [("by940528-sudo/muse-pings", 89, {"state": "closed"})])
         self.assertEqual(ft.issues[89]["state"], "closed")
         self.assertEqual(res["closed"], [89])
         self.assertEqual(res["failed"], [])
@@ -1186,7 +1202,7 @@ class LiveExecutionTest(unittest.TestCase):
             actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         self.assertEqual(ft.issues[89]["state"], "open")
         self.assertIn(89, res["failed"])
-        self.assertIn(("issue-89", 403), res["failed_detail"])
+        self.assertIn(("by940528-sudo/muse-pings#89", 403), res["failed_detail"])  # S4：failed_detail 带仓名
         # 关单失败不发「已关」回执
         self.assertFalse(any("文员回执" in c["body"]
                              for c in ft.issues[89]["comments"]))
@@ -1424,9 +1440,18 @@ class XRepoReconcileTest(unittest.TestCase):
             def delete_contents(self, repo, path, message, sha=None):
                 return 200, {}
 
+            def get_issue(self, repo, number):
+                return 200, {"body": self.issues.get((repo, number), {})
+                             .get("body", "")}
+
             def patch_issue(self, repo, number, body):
                 self.patches.append((repo, number, body))
-                self.issues[(repo, number)]["state"] = body.get("state", "open")
+                ent = self.issues.setdefault(
+                    (repo, number), {"state": "open", "comments": []})
+                if body.get("state"):
+                    ent["state"] = body["state"]
+                if body.get("body") is not None:
+                    ent["body"] = body["body"]
                 return 200, {}
 
             def list_comments(self, repo, number):
@@ -1600,3 +1625,4 @@ class MachineLineWindowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

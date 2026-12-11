@@ -52,10 +52,11 @@ cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 do
 veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
 额度门有关行豁免：行 ref 的 PR 已合入/关闭时 claim→done 关行不经门
 （工具机械查 PR 状态，用户 2026-12-10 16:20 亲示；新活认领照旧拦）。
-quota 为只读视图：成员集合＝teamlib.MEMBERS（正本；新人先入 MEMBERS
-再落戳），逐人列最后戳时刻与戳内余量；board/stamps 混入的任意
-owner 字符串不入表。无戳者显式列「未迁移、无数据」，不静默缺席。
-身份：环境变量 TEAM_USER 或 --as <代号>（bai0..bai7）。
+quota 为只读视图：成员集合＝derive_members 现算（stamps/ 全部文件 ∪
+board 出现过的 owner，新人落戳或被派单即自动入表）过 bai+数字形状关，
+逐人列最后戳时刻与戳内余量；无戳者显式列「未迁移、无数据」，
+不静默缺席。
+身份：环境变量 TEAM_USER 或 --as <代号>（bai+数字，如 bai0、bai7）。
 行列：id owner state blocked_by lease_until gen ref title updated
 kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
 解析／序列化／ref／戳／额度的正本在 teamlib.py，两边共用一份）。
@@ -88,7 +89,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v14"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v17"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -577,33 +578,11 @@ def ref_target(ref):
 
 def fetch_ref_status(ref):
     """经 transport 只读 REST 读 ref 单据当前状态：成功返回
-    {state, first_line, head, merged}；读不到返回 None（调用方降级提示）。
-    ref 不分 issue/PR（同仓共用编号空间）：先读 issues 端点，是 PR 再
-    补读 pulls 端点取当前头与合入状态。"""
-    tgt = ref_target(ref)
-    if tgt is None:
-        return None
-    repo, num = tgt
-    try:
-        status, data = transport.call_api("GET", repo, f"issues/{num}")
-    except Exception:
-        return None
-    if status != 200 or not isinstance(data, dict):
-        return None
-    body = data.get("body") or ""
-    first = next((l.strip() for l in body.splitlines() if l.strip()), "")
-    out = {"state": data.get("state"), "first_line": first[:120],
-           "head": "", "merged": False, "is_pr": "pull_request" in data}
-    if "pull_request" in data:
-        try:
-            ps, pdata = transport.call_api("GET", repo, f"pulls/{num}")
-        except Exception:
-            ps, pdata = None, None
-        if ps == 200 and isinstance(pdata, dict):
-            out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
-            out["merged"] = bool(pdata.get("merged"))
-            out["state"] = pdata.get("state")
-    return out
+    {state, title, first_line, head, merged, is_pr}；读不到返回 None
+    （调用方降级提示）。实现正本已抽到 ghread.ref_status（查询面
+    第 3 步：GitHub 只读唯一入口），本函数只转调，行为不变。"""
+    import ghread
+    return ghread.ref_status(transport.call_api, ref)
 
 
 def print_task_brief(me, r):
@@ -949,31 +928,34 @@ REVIEW_TITLE_PREFIXES = teamlib.REVIEW_TITLE_PREFIXES
 is_review_row = teamlib.is_review_row
 
 
-def row_author(r):
+def row_author(r, members=None):
     """审查行作者的本地机械推断（用于 next 呈现分段与 claim 防自审
     硬拦截，不作审查结论依据）：1) meta 的 author= 键；2) 标题里
     「分支 <代号>/」；3) 标题里 [<代号>] 标签（PR 标题的作者前缀
     惯例）；4) 标题里「作者 <代号>」写法；5) 标题里「（<代号>，」
-    写法。推不出返回 None——未知不挡行，宁可多呈现不可错杀。"""
+    写法。推不出返回 None——未知不挡行，宁可多呈现不可错杀。
+    members 为 derive_members 现算集合（调用点有板/戳时必传，meta
+    作者认现算集）；代号形状用 bai\\d+ 不写死编号段，新人自动可认。"""
     a = teamlib.parse_meta(r.get("meta") or "").get("author")
-    if a in teamlib.MEMBERS:
+    if a and (a in members if members is not None
+              else a in teamlib.MEMBERS):
         return a
     title = r.get("title") or ""
-    for pat in (r"分支\s*(bai[0-6])/",
-                r"\[(bai[0-6])\]",
-                r"作者\s*[:：=]?\s*(bai[0-6])\b",
-                r"[（(]\s*(bai[0-6])\s*[,，]"):
+    for pat in (r"分支\s*(bai\d+)/",
+                r"\[(bai\d+)\]",
+                r"作者\s*[:：=]?\s*(bai\d+)\b",
+                r"[（(]\s*(bai\d+)\s*[,，]"):
         m = re.search(pat, title)
         if m:
             return m.group(1)
     return None
 
 
-def self_review_block(r, me):
+def self_review_block(r, me, members=None):
     """claim 防自审硬拦截判据（纯函数）：审查行且推断作者＝认领者时
     返回拒绝说明，否则 None。next 呈现分段只作提示，此处是认领落盘
     前的唯一硬防线（ops#71：呈现漏判时认领曾直通）。"""
-    if is_review_row(r) and row_author(r) == me:
+    if is_review_row(r) and row_author(r, members) == me:
         return (f"#{r['id']} 是你自己 PR 的审查行（作者 {me}），防自审"
                 f"硬拦截：claim 拒绝。审查须由他人接；若系误认领已在办，"
                 f"用 team done 注明交接、或落替代行指回池子。")
@@ -986,7 +968,7 @@ def wait_minutes(r, t):
     return max(0, (t - int(r.get("updated") or t)) // 60)
 
 
-def pool_split(pool_rows, me, qn, t):
+def pool_split(pool_rows, me, qn, t, members=None):
     """池行按查看者适格分段（纯函数）：返回 (可接列表, [(行, 原因)])。
     可接段按已等时长降序（等最久第一），同等时长按行号升序（确定性，
     测试可断言）；接不了段同序。只影响呈现，不改任何行数据。
@@ -1001,7 +983,7 @@ def pool_split(pool_rows, me, qn, t):
         reason = None
         if me in teamlib.AUTO_ASSIGN_EXCLUDED:
             reason = "bai0 不接池行（只走点名行）"
-        elif is_review_row(r) and row_author(r) == me:
+        elif is_review_row(r) and row_author(r, members) == me:
             reason = "自己 PR 的审查行（防自审）"
         elif over:
             reason = "你已超软档（停接池行新活）"
@@ -1122,7 +1104,9 @@ def cmd_next(me):
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not mine_blocked:
         print("  （无）")
-    pool_ok, pool_no = pool_split(pool_ready, me, qn, t)
+    pool_ok, pool_no = pool_split(
+        pool_ready, me, qn, t,
+        members=teamlib.derive_members(rows, stamps))
     print("-- 池里可认领（新活入口；按已等时长降序，等最久的先接） --")
     for r in pool_ok:
         print(f"  [已等 {wait_minutes(r, t)} 分钟] "
@@ -1201,7 +1185,8 @@ def cmd_claim(me, tid, takeover=False):
         r = by_id.get(tid)
         if r is None:
             raise BusinessError(f"no such task #{tid}")
-        block = self_review_block(r, me)
+        block = self_review_block(
+            r, me, members=teamlib.derive_members(rows, stamps))
         if block:
             # 例外：ref 的 PR 已合入/关闭时 claim→done 只是关行收尾
             # （与额度门关行豁免同口径），不算自审，放行。
@@ -1425,11 +1410,13 @@ def cmd_reap(me):
 
 
 def cmd_quota(me):
-    """只读余量视图：成员集合＝teamlib.MEMBERS 正本（新人先入 MEMBERS
-    再落戳）；board/stamps 的任意 owner 字符串不入表。不写戳、不回收。"""
+    """只读余量视图：成员集合＝teamlib.derive_members 现算（stamps ∪
+    board owner，新人落戳或被派单即自动入表）过 MEMBER_SHAPE 形状关，
+    board/stamps 混入的任意 owner 字符串不入表。不写戳、不回收。"""
     rows, stamps, _shas, meta = read_state()
     t = now()
-    members = set(teamlib.MEMBERS)
+    members = [n for n in teamlib.derive_members(rows, stamps)
+               if re.fullmatch(teamlib.MEMBER_SHAPE, n)]
 
     def jst(ts, fmt="%m-%d %H:%M"):
         return fmt_jst(ts, fmt)
@@ -1447,6 +1434,129 @@ def cmd_quota(me):
               f"\t{m.get('used_pct', 'unknown')}\t{m.get('quota_rem', 'unknown')}"
               f"\t{m.get('reset_at', 'unknown')}\t{state}")
     return 0
+
+
+QUERY_CMDS = ("find", "show", "chain", "stuck", "load")
+
+
+def cmd_show(me, tid, as_json=False, with_chain=False):
+    """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不 reap），
+    历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
+    import boardsnap
+    import boardhist
+    import teamquery
+    snap = boardsnap.snapshot()
+    versions = boardhist.row_versions(boardsnap.clone_dir(), tid)
+    res = teamquery.show_result(snap, tid, now(), versions=versions,
+                                with_chain=with_chain)
+    if res is None:
+        print(f"no such task #{tid}")
+        return 1
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_show(res)))
+    return 0
+
+
+def cmd_find(me, query, as_json=False):
+    """查询面 find（只读）：板侧走 boardsnap，GitHub 侧走 ghread。
+    身份可缺省。"""
+    import boardsnap
+    import ghread
+    import teamquery
+    snap = boardsnap.snapshot()
+    plan = teamquery.resolve_query(snap, query)
+    gh = {}
+    for ref in plan["refs"]:
+        st = ghread.ref_status(transport.call_api, ref)
+        vs = (ghread.entity_verdicts(transport.call_api, ref)
+              if st and st.get("is_pr") else None)
+        gh[ref] = {"status": st, "verdicts": vs}
+    res = teamquery.find_result(snap, query, now(), gh_by_ref=gh, plan=plan)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_find(res)))
+    return 0
+
+
+def _ages_for(snap, rids):
+    import boardhist
+    import boardsnap
+    return boardhist.ages_for(boardsnap.clone_dir(), rids)
+
+
+def cmd_chain(me, target, as_json=False):
+    """查询面 chain（只读）：行号或 ref（取主行）的前/后链。"""
+    import boardsnap
+    import teamquery
+    snap = boardsnap.snapshot()
+    tgt = int(target) if str(target).isdigit() else \
+        teamlib.normalize_ref(str(target))
+    res = teamquery.chain_result(snap, tgt, now())
+    if res is None:
+        print(f"no such row/ref {target}")
+        return 1
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_chain(res)))
+    return 0
+
+
+def cmd_load(me, who, as_json=False):
+    """查询面 load（只读）：全员负载表；带代号附逐行明细。
+    年龄走 boardhist 版本时间（只走在办行的历史）。"""
+    import boardsnap
+    import teamquery
+    snap = boardsnap.snapshot()
+    doing_ids = [r["id"] for r in snap["rows"] if r["state"] == "doing"]
+    ages = _ages_for(snap, doing_ids) if doing_ids else {}
+    res = teamquery.load_result(snap, now(), ages=ages, who=who)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_load(res)))
+    return 0
+
+
+def cmd_stuck(me, as_json=False, strict=False):
+    """查询面 stuck（只读）：板侧谓词＋跨仓 PR 无行＋板/GitHub
+    打架，一次列全。--strict 有卡住项退出码 1（供巡查脚本消费）。"""
+    import boardsnap
+    import ghread
+    import teamquery
+    snap = boardsnap.snapshot()
+    t = now()
+    age_ids = [r["id"] for r in snap["rows"]
+               if r["state"] == "doing"
+               or (r["state"] == "ready" and r["owner"] == "pool"
+                   and not r["blocked_by"])]
+    ages = _ages_for(snap, age_ids) if age_ids else {}
+    xrepo = ghread.xrepo_snapshot(transport.call_api, now=t)
+    done_window = 30 * 86400
+    refs = set()
+    for r in snap["rows"]:
+        if r["state"] != "done" and r.get("ref") \
+                and (r.get("kind") or "") in ("work", "review"):
+            refs.add(r["ref"])
+    for r in snap["all_rows"]:
+        if r["state"] == "done" and r.get("ref") \
+                and (r.get("kind") or "") in ("work", "review") \
+                and t - (r.get("updated") or t) > 24 * 3600 \
+                and t - (r.get("updated") or t) <= done_window:
+            refs.add(r["ref"])
+    gh = {ref: ghread.ref_status(transport.call_api, ref)
+          for ref in sorted(refs)}
+    res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo,
+                                 gh_by_ref=gh,
+                                 done_window_sec=done_window)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_stuck(res)))
+    return 1 if (strict and res["count"]) else 0
 
 
 def _valid_report(kind, v):
@@ -1489,7 +1599,7 @@ def bai0():
             print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为{want}）",
                   file=sys.stderr)
             return 2
-    if not args or not me:
+    if not args:
         print(__doc__)
         return 2
     if me not in teamlib.MEMBERS:
@@ -1497,7 +1607,39 @@ def bai0():
               f"{'/'.join(teamlib.MEMBERS)} 内", file=sys.stderr)
         return 2
     cmd = args[0]
+    if not me and cmd not in QUERY_CMDS:
+        print(__doc__)
+        return 2
     try:
+        if cmd == "show":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            tid = _row_id_arg(rest, "show")
+            if tid is None:
+                return 2
+            return cmd_show(me, tid, as_json="--json" in args,
+                            with_chain="--chain" in args)
+        if cmd == "find":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            if not rest:
+                print("usage: team find <单号|PR|ref|关键词> [--json]",
+                      file=sys.stderr)
+                return 2
+            return cmd_find(me, " ".join(rest),
+                            as_json="--json" in args)
+        if cmd == "chain":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            if not rest:
+                print("usage: team chain <行号|ref> [--json]",
+                      file=sys.stderr)
+                return 2
+            return cmd_chain(me, rest[0], as_json="--json" in args)
+        if cmd == "load":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            return cmd_load(me, rest[0] if rest else None,
+                            as_json="--json" in args)
+        if cmd == "stuck":
+            return cmd_stuck(me, as_json="--json" in args,
+                             strict="--strict" in args)
         if cmd == "quota":
             return cmd_quota(me)
         if cmd == "next":

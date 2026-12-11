@@ -27,10 +27,13 @@
 写走 transport.put_contents(REPO, board/<id>.tsv, dump_row, msg, sha)。
 """
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import teamlib  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bookkeep  # noqa: E402  M11 状态块拼接纯函数（与 planner 同一份）
 
 REPO = "by940528-sudo/muse-pings"
 COMMIT_PREFIX = "[clerk]"
@@ -173,7 +176,57 @@ class BoardWriter:
         by_id = {r["id"]: r for r in rows}
         written, skipped_dup, failed, failed_detail = [], [], [], []
         closed, commented, comment_skipped = [], [], []
+        patched, patch_skipped = [], []
+        # 熔断已删（2026-12-11，main）：计轮动作组（B2 group 标记）
+        # 整组全数执行、不拆散丢弃，失败逐项进 failed 出声。
         for a in actions:
+            if a.get("patch_body"):
+                # M11 状态块维护：PATCH 前重读正文再拼（快照正文可能
+                # 已被人工改过，整帖替换不许覆盖人工叙事/新改动）；
+                # 重拼后已一致则跳过（幂等）。读不到正文宁可失败
+                # 出声重试，不盲写。残余窗口（S6）：GET 与 PATCH 之间
+                # 无条件写（Issues API 无 If-Match），人工恰在此窗口
+                # 改帖仍可能被覆盖——窗口已缩到单次往返，彻底消除
+                # 需 API 条件写支持，现阶段接受并在此标明。
+                if not a.get("writes"):
+                    continue
+                pb = a["patch_body"]
+                repo = full_repo(pb.get("repo") or self.repo)
+                number = int(pb["number"])
+                getter = getattr(self.transport, "get_issue", None)
+                patcher = getattr(self.transport, "patch_issue", None)
+                if getter is None or patcher is None:
+                    failed.append(number)
+                    failed_detail.append((f"{repo}#{number}",
+                                          "no-patch-body-transport"))
+                    continue
+                st, cur = getter(repo, number)
+                if st != 200:
+                    failed.append(number)
+                    failed_detail.append((f"{repo}#{number}",
+                                          f"get-issue-{st}"))
+                    continue
+                try:
+                    new_body = bookkeep.splice_status_block(
+                        (cur or {}).get("body") or "",
+                        pb.get("row_ids") or [], pb.get("used"))
+                except bookkeep.AmbiguousStatusBlock:
+                    # B1：重读后首部形似块认不准——出声失败待人工，
+                    # 不盲插双块。
+                    failed.append(number)
+                    failed_detail.append((f"{repo}#{number}",
+                                          "ambiguous-status-block"))
+                    continue
+                if new_body is None:
+                    patch_skipped.append(number)
+                    continue
+                st, _d = patcher(repo, number, {"body": new_body})
+                if st in (200, 201):
+                    patched.append(number)
+                else:
+                    failed.append(number)
+                    failed_detail.append((f"{repo}#{number}", st))
+                continue
             if a.get("close_issue") or a.get("comment"):
                 # M1 真投递：PATCH 关单 + POST 回执评论（评论带幂等标记，
                 # 发前先查同 key 已发则跳过）。失败进 failed 出声，
@@ -189,7 +242,7 @@ class BoardWriter:
                     patch = getattr(self.transport, "patch_issue", None)
                     if patch is None:
                         failed.append(number)
-                        failed_detail.append((f"issue-{number}", "no-patch-transport"))
+                        failed_detail.append((f"{repo}#{number}", "no-patch-transport"))
                         ok = False
                     else:
                         st, _d = patch(repo, number, {"state": "closed"})
@@ -197,21 +250,21 @@ class BoardWriter:
                             closed.append(number)
                         else:
                             failed.append(number)
-                            failed_detail.append((f"issue-{number}", st))
+                            failed_detail.append((f"{repo}#{number}", st))
                             ok = False
                 if ok and cm:
                     lister = getattr(self.transport, "list_comments", None)
                     poster = getattr(self.transport, "post_comment", None)
                     if lister is None or poster is None:
                         failed.append(number)
-                        failed_detail.append((f"issue-{number}", "no-comment-transport"))
+                        failed_detail.append((f"{repo}#{number}", "no-comment-transport"))
                     else:
                         st, existing = lister(repo, number)
                         if st != 200:
                             # 查不到已发评论就不发：宁可失败出声重试，
                             # 不冒重复评论的风险（幂等优先）。
                             failed.append(number)
-                            failed_detail.append((f"issue-{number}", f"list-comments-{st}"))
+                            failed_detail.append((f"{repo}#{number}", f"list-comments-{st}"))
                         elif cm.get("key") and has_clerk_marker(existing, cm["key"]):
                             comment_skipped.append(cm["key"])
                         else:
@@ -222,7 +275,7 @@ class BoardWriter:
                                 commented.append(number)
                             else:
                                 failed.append(number)
-                                failed_detail.append((f"issue-{number}", st))
+                                failed_detail.append((f"{repo}#{number}", st))
                 continue
             if a.get("done") and a.get("writes"):
                 row = by_id.get(a["done"])
@@ -301,7 +354,11 @@ class BoardWriter:
                         continue
                 if not teamlib.valid_owner(new.get("owner", "")):
                     failed.append(new.get("id"))
-                    continue  # 写入边界校验：owner 不在成员集合拒写
+                    continue  # 写入边界校验：owner 不在成员集合拒写。
+                    # 本层只收 actions＋板快照、不载戳（戳在孤儿分支），
+                    # 现算会误杀新人首行（owner 有戳无行时不在板推导集内），
+                    # 故此最后一道闸用静态名单回退；成员判定的正本在
+                    # 计划层（derive_members 现算，见 clerk._members）。
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])
@@ -367,7 +424,8 @@ class BoardWriter:
                 "failed": failed,
                 "failed_detail": failed_detail, "rows": rows,
                 "closed": closed, "commented": commented,
-                "comment_skipped": comment_skipped}
+                "comment_skipped": comment_skipped,
+                "patched": patched, "patch_skipped": patch_skipped}
 
 
 class LocalTransport:
@@ -406,38 +464,50 @@ class LocalTransport:
         except FileNotFoundError:
             return 404, None, None
 
-    # 影子 issue 侧：关单/评论只落 root/clerk-issues-shadow/<号>.json，
-    # 真实单据零写入；影子 diff 清单从这些文件读「将关哪张、将发哪条」。
-    def _issue_path(self, number):
-        return os.path.join(self.root, "clerk-issues-shadow", f"{number}.json")
+    # 影子 issue 侧：关单/评论只落
+    # root/clerk-issues-shadow/<仓短名>/<号>.json（S1：五仓同号
+    # 不共用影子文件），真实单据零写入；影子 diff 清单从这些
+    # 文件读「将关哪张、将发哪条」。
+    def _issue_path(self, repo, number):
+        short = re.sub(r"[^A-Za-z0-9_.-]", "_",
+                       str(repo or "").rsplit("/", 1)[-1] or "unknown")
+        return os.path.join(self.root, "clerk-issues-shadow", short,
+                            f"{number}.json")
 
-    def _load_issue(self, number):
+    def _load_issue(self, repo, number):
         import json
-        path = self._issue_path(number)
+        path = self._issue_path(repo, number)
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
                 return json.load(f)
-        return {"number": number, "state": "open", "comments": []}
+        return {"repo": repo, "number": number, "state": "open",
+                "comments": []}
 
-    def _save_issue(self, data):
+    def _save_issue(self, repo, data):
         import json
-        path = self._issue_path(data["number"])
+        path = self._issue_path(repo, data["number"])
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
 
+    def get_issue(self, repo, number):
+        return 200, self._load_issue(repo, number)
+
     def patch_issue(self, repo, number, body):
-        data = self._load_issue(number)
+        data = self._load_issue(repo, number)
         if (body or {}).get("state"):
             data["state"] = body["state"]
-        self._save_issue(data)
+        if (body or {}).get("body") is not None:
+            data["body"] = body["body"]
+        self._save_issue(repo, data)
         return 200, data
 
     def list_comments(self, repo, number):
-        return 200, self._load_issue(number)["comments"]
+        return 200, self._load_issue(repo, number)["comments"]
 
     def post_comment(self, repo, number, body):
-        data = self._load_issue(number)
+        data = self._load_issue(repo, number)
         data["comments"].append({"body": body})
-        self._save_issue(data)
+        self._save_issue(repo, data)
         return 201, {}
+
