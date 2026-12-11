@@ -1933,9 +1933,431 @@ class OpsIssueCoverageTest(unittest.TestCase):
         snap = xrepos.XRepoSource(api=api).build_snapshot(
             repos=("muse-ops", "muse-exp"), now=NOW_I)
         want = [{"number": 71, "title": "普通单", "body": "",
+                 "merged_at": "", "base_ref": "",
                  "created_at": "2026-12-11T10:00:00Z"}]
         self.assertEqual(snap["muse-ops"]["open_issues"], want)
         self.assertEqual(snap["muse-exp"]["open_issues"], want)
+
+
+class OpsAutocloseTest(unittest.TestCase):
+    """文员自动关单＋3 小时催办（2026-12-12）：证据三件套齐才关、
+    缺一环满 3h 落催办行、无活行覆盖判据、同单同缺环幂等、
+    dev 未落地与待裁未决不许关。"""
+    NOW = 1797000000  # 固定判读时刻（epoch）
+
+    def _iso(self, epoch):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(
+            epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _ev(self, issues, comments=None, merged=None, **kw):
+        merged = merged or {}
+        repos = {}
+        for repo in ("muse-ops", "muse-pings", "TRPG-muse",
+                     "muse-btc", "muse-exp"):
+            repos[repo] = {"open_prs": [], "open_issues": [],
+                           "merged_prs": merged.get(repo, []),
+                           "issue_bodies": {}, "issue_states": {}}
+        repos["muse-ops"]["open_issues"] = issues
+        repos["muse-ops"]["issue_comments"] = comments or {}
+        return {"type": "schedule", "repo": "muse-pings", "number": None,
+                "key": "schedule", "archived_refs": [],
+                "archived_ids": kw.get("archived_ids", []),
+                "archived_done": kw.get("archived_done", {}),
+                "xrepo": repos}
+
+    def _issue(self, n, body="验收人：bai2\n正文。"):
+        return {"number": n, "title": f"单 {n}", "body": body,
+                "created_at": self._iso(self.NOW - 86400)}
+
+    def _pr(self, n, ops_n, merged_ago=7200, base_ref="main", repo=None):
+        return {"number": n, "title": f"[bai1] 施工（ops#{ops_n}）",
+                "body": "", "merged_at": self._iso(self.NOW - merged_ago),
+                "base_ref": base_ref}
+
+    def _row(self, rid, ref, state="done", owner="bai1", src=""):
+        return {"id": rid, "owner": owner, "state": state,
+                "blocked_by": [], "ref": ref, "kind": "work",
+                "src": src, "title": "行", "meta": ""}
+
+    def _comment(self, body, url="https://example/c1"):
+        return {"body": body, "created_at": self._iso(self.NOW - 3600),
+                "html_url": url}
+
+    def test_close_when_evidence_complete(self):
+        ev = self._ev(
+            [self._issue(600)],
+            comments={"600": [self._comment("[bai1] 交件回帖：证据在此")]},
+            merged={"muse-pings": [self._pr(50, 600)]})
+        rows = [self._row(900, "ops#600")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        body = closes[0]["comment"]["body"]
+        self.assertIn("PR #50 已合入 muse-pings main＋板行 #900 done"
+                      "＋证据帖 https://example/c1", body)
+        self.assertIn("按《协作规范》关单节文员自动关单条执行", body)
+        self.assertEqual(closes[0]["comment"]["key"],
+                         "autoclose-ops-600-pr-50")
+
+    def test_marker_branch_closes_without_done_row(self):
+        ev = self._ev(
+            [self._issue(601)],
+            comments={"601": [self._comment("[bai2] 验收通过，可关单",
+                                            "https://example/c2")]},
+            merged={"muse-pings": [self._pr(51, 601)]})
+        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("验收人/作者亲笔「可关」",
+                      closes[0]["comment"]["body"])
+
+    def test_missing_evidence_nudges_acceptor_after_3h(self):
+        ev = self._ev([self._issue(602)],
+                      merged={"muse-pings": [self._pr(52, 602,
+                                                       merged_ago=4 * 3600)]})
+        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+        nudges = [a for a in actions if a["kind"] == "nudge-row"]
+        self.assertEqual(len(nudges), 1)
+        row = nudges[0]["row"]
+        self.assertEqual((row["owner"], row["ref"], row["src"]),
+                         ("bai2", "ops#602",
+                          "ops-autoclose-nudge-602-evidence"))
+        self.assertIn("关单缺验收/关单证据", row["title"])
+        marks = [a for a in actions if a["kind"] == "comment"]
+        self.assertEqual(len(marks), 1)
+        self.assertEqual(marks[0]["comment"]["key"],
+                         "ops-nudge-602-evidence")
+
+    def test_no_nudge_within_3h(self):
+        ev = self._ev([self._issue(603)],
+                      merged={"muse-pings": [self._pr(53, 603,
+                                                       merged_ago=3600)]})
+        self.assertEqual(clerk_mod.plan_ops_autoclose(ev, [], self.NOW),
+                         [])
+
+    def test_live_row_covers_missing_no_nudge(self):
+        ev = self._ev([self._issue(604)],
+                      merged={"muse-pings": [self._pr(54, 604,
+                                                       merged_ago=4 * 3600)]})
+        rows = [self._row(901, "ops#604", state="ready", owner="bai5")]
+        self.assertEqual(
+            clerk_mod.plan_ops_autoclose(ev, rows, self.NOW), [])
+
+    def test_nudge_idempotent_by_row_and_comment_marker(self):
+        ev = self._ev([self._issue(605)],
+                      merged={"muse-pings": [self._pr(55, 605,
+                                                       merged_ago=4 * 3600)]})
+        rows = [self._row(902, "ops#605", state="done", owner="bai2",
+                          src="ops-autoclose-nudge-605-evidence")]
+        rows[0]["kind"] = "check"
+        self.assertEqual(
+            clerk_mod.plan_ops_autoclose(ev, rows, self.NOW), [])
+        ev2 = self._ev(
+            [self._issue(605)],
+            comments={"605": [self._comment(
+                "[文员] 催办：…… <!-- clerk:ops-nudge-605-evidence -->")]},
+            merged={"muse-pings": [self._pr(55, 605,
+                                            merged_ago=4 * 3600)]})
+        self.assertEqual(clerk_mod.plan_ops_autoclose(ev2, [], self.NOW),
+                         [])
+
+    def test_dev_only_pr_no_close_landing_nudge(self):
+        ev = self._ev([self._issue(606)],
+                      merged={"TRPG-muse": [self._pr(
+                          56, 606, merged_ago=5 * 3600, base_ref="dev")]})
+        rows = [self._row(903, "ops#606")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+        nudges = [a for a in actions if a["kind"] == "nudge-row"]
+        self.assertEqual(len(nudges), 1)
+        self.assertEqual(nudges[0]["row"]["owner"], "bai0")
+        self.assertEqual(nudges[0]["row"]["src"],
+                         "ops-autoclose-nudge-606-landing")
+
+    def test_unknown_base_no_close_no_landing_nudge(self):
+        # PR #48 审查打回 1：base 没取到（None＝补取失败）时落地
+        # 未知——哪怕其余两件齐、亲笔可关在，也不许关，更不许
+        # 落「只合入 dev」的 landing 催办（理由会是错的）。空串
+        # （未补取）同口径。
+        for base in (None, ""):
+            ev = self._ev(
+                [self._issue(611)],
+                comments={"611": [self._comment(
+                    "[bai2] 验收通过，可关单", "https://example/c6")]},
+                merged={"TRPG-muse": [self._pr(
+                    60, 611, merged_ago=5 * 3600, base_ref=base)]})
+            rows = [self._row(908, "ops#611")]
+            self.assertEqual(
+                clerk_mod.plan_ops_autoclose(ev, rows, self.NOW), [],
+                f"base_ref={base!r} 时不应产出任何动作")
+
+    def test_pending_ruling_blocks_close(self):
+        ev = self._ev(
+            [self._issue(607)],
+            comments={"607": [
+                self._comment("[bai1] 交件回帖：证据在此"),
+                self._comment("[bai5] 请裁：口径未定，等裁定",
+                              "https://example/c9")]},
+            merged={"muse-pings": [self._pr(57, 607,
+                                            merged_ago=4 * 3600)]})
+        rows = [self._row(904, "ops#607")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+        nudges = [a for a in actions if a["kind"] == "nudge-row"]
+        self.assertEqual(len(nudges), 1)
+        self.assertEqual(nudges[0]["row"]["src"],
+                         "ops-autoclose-nudge-607-ruling")
+        self.assertEqual(nudges[0]["row"]["owner"], "pool")
+
+    def test_unmet_declaration_blocks_close(self):
+        # ops#82 实测形态：合入回帖亲笔「后半未满足」——三件套其余
+        # 皆齐也不许关（声明型阻塞）；其后补「已满足」回帖才解除。
+        ev = self._ev(
+            [self._issue(609)],
+            comments={"609": [
+                self._comment("[bai1] 交件回帖：证据在此"),
+                self._comment("[bai1] 关闭条件核对：前半已满足——"
+                              "后半未满足，缺活板实跑回帖",
+                              "https://example/c3")]},
+            merged={"muse-pings": [self._pr(59, 609)]})
+        rows = [self._row(906, "ops#609")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+        ev2 = self._ev(
+            [self._issue(609)],
+            comments={"609": [
+                self._comment("[bai1] 关闭条件核对：后半未满足"),
+                self._comment("[bai5] 实跑完成，关闭条件已满足",
+                              "https://example/c4")]},
+            merged={"muse-pings": [self._pr(59, 609)]})
+        actions2 = clerk_mod.plan_ops_autoclose(ev2, rows, self.NOW)
+        self.assertEqual(len([a for a in actions2
+                              if a["kind"] == "close-issue"]), 1)
+
+    def test_hold_declaration_blocks_close(self):
+        # ops#110 实测形态：落地人亲笔「（不关单）」是暂缓声明，
+        # 不被机器越过。
+        ev = self._ev(
+            [self._issue(610)],
+            comments={"610": [
+                self._comment("[bai6] 交件回帖（板行 729）：证据在此"),
+                self._comment("[bai0] 落地回帖（不关单）：dev→main "
+                              "已落地，等验收人核验", "https://example/c5")]},
+            merged={"muse-btc": [self._pr(14, 610)]})
+        rows = [self._row(907, "ops#610")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+
+    def test_close_executes_once_and_replay_idempotent(self):
+        import iolive
+        ev = self._ev(
+            [self._issue(608)],
+            comments={"608": [self._comment("[bai1] 交件回帖：证据在此")]},
+            merged={"muse-pings": [self._pr(58, 608)]})
+        rows = [self._row(905, "ops#608")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+
+        class FakeTransport:
+            def __init__(self):
+                self.issues = {("by940528-sudo/muse-ops", 608):
+                               {"state": "open", "comments": []}}
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                return 201, {}
+
+            def delete_contents(self, repo, path, message, sha=None):
+                return 200, {}
+
+            def get_issue(self, repo, number):
+                return 200, {}
+
+            def patch_issue(self, repo, number, body):
+                ent = self.issues[(repo, number)]
+                if body.get("state"):
+                    ent["state"] = body["state"]
+                return 200, {}
+
+            def list_comments(self, repo, number):
+                return 200, list(self.issues[(repo, number)]["comments"])
+
+            def post_comment(self, repo, number, body):
+                self.issues[(repo, number)]["comments"].append(
+                    {"body": body})
+                return 201, {}
+
+        ft = FakeTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply(actions, rows, {}, self.NOW)
+        self.assertEqual(res["failed"], [])
+        ent = ft.issues[("by940528-sudo/muse-ops", 608)]
+        self.assertEqual(ent["state"], "closed")
+        self.assertEqual(len(ent["comments"]), 1)
+        self.assertIn("<!-- clerk:autoclose-ops-608-pr-58 -->",
+                      ent["comments"][0]["body"])
+        res2 = w.apply(actions, rows, {}, self.NOW)
+        self.assertEqual(len(ent["comments"]), 1)
+        self.assertIn("autoclose-ops-608-pr-58", res2["comment_skipped"])
+
+    def test_snapshot_extras_comments_base_and_merged_at(self):
+        import xrepos
+
+        def api(method, repo, path):
+            if repo.endswith("muse-pings"):
+                if "issues?state=open" in path:
+                    return 200, []
+                if "issues?state=closed" in path:
+                    return 200, [
+                        {"number": 59, "title": "[bai1] 施工（ops#700）",
+                         "body": "",
+                         "pull_request": {
+                             "merged_at": "2026-12-11T09:00:00Z"}}]
+                if path == "pulls/59":
+                    return 200, {"base": {"ref": "main"}}
+                return 404, {}
+            if repo.endswith("muse-ops"):
+                if "issues?state=open" in path:
+                    return 200, [{"number": 700, "title": "候选单",
+                                  "body": "正文",
+                                  "created_at": "2026-12-11T08:00:00Z"}]
+                if "issues?state=closed" in path:
+                    return 200, []
+                if path.startswith("issues/700/comments"):
+                    return 200, [{"body": "[bai2] 可关",
+                                  "created_at": "2026-12-11T10:00:00Z",
+                                  "html_url": "https://example/cc"}]
+                return 404, {}
+            return 404, {}
+
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "muse-pings"), now=self.NOW)
+        pr = snap["muse-pings"]["merged_prs"][0]
+        self.assertEqual(pr["merged_at"], "2026-12-11T09:00:00Z")
+        self.assertEqual(pr["base_ref"], "main")
+        comments = snap["muse-ops"]["issue_comments"]["700"]
+        self.assertEqual(len(comments), 1)
+        self.assertEqual(comments[0]["html_url"], "https://example/cc")
+
+    def test_issue_body_named_pr_base_enriched_and_closes(self):
+        # PR #48 审查打回 2：PR 本身不点名 ops 单、只被单正文
+        # 点名（TRPG-muse#77）时也要补 base；补到 main＋板行
+        # done -> 端到端关单。
+        import xrepos
+
+        def api(method, repo, path):
+            if repo.endswith("TRPG-muse"):
+                if "issues?state=open" in path:
+                    return 200, []
+                if "issues?state=closed" in path:
+                    return 200, [
+                        {"number": 77, "title": "[bai7] 施工", "body": "",
+                         "pull_request": {
+                             "merged_at": self._iso(self.NOW - 7200)}}]
+                if path == "pulls/77":
+                    return 200, {"base": {"ref": "main"}}
+                return 404, {}
+            if repo.endswith("muse-ops"):
+                if "issues?state=open" in path:
+                    return 200, [
+                        {"number": 701, "title": "候选单",
+                         "body": "验收人：bai2\n施工见 TRPG-muse#77。",
+                         "created_at": self._iso(self.NOW - 86400)}]
+                if "issues?state=closed" in path:
+                    return 200, []
+                if path.startswith("issues/701/comments"):
+                    return 200, [{"body": "[bai1] 交件回帖：证据在此",
+                                  "created_at": self._iso(self.NOW - 3600),
+                                  "html_url": "https://example/c7"}]
+                return 404, {}
+            return 404, {}
+
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "TRPG-muse"), now=self.NOW)
+        pr = snap["TRPG-muse"]["merged_prs"][0]
+        self.assertEqual(pr["base_ref"], "main")
+        ev = {"type": "schedule", "repo": "muse-pings", "number": None,
+              "key": "schedule", "archived_refs": [], "archived_ids": [],
+              "archived_done": {}, "xrepo": snap}
+        rows = [self._row(910, "ops#701")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("PR #77 已合入 TRPG-muse main",
+                      closes[0]["comment"]["body"])
+
+    def _comments_api(self, issue_no, page_map):
+        """给 _snapshot_for_comments 用的假 api 工厂：page_map 为
+        {页码: 评论列表}，未列出的页返回空表。"""
+        def api(method, repo, path):
+            if repo.endswith("muse-pings"):
+                if "issues?state=open" in path:
+                    return 200, []
+                if "issues?state=closed" in path:
+                    return 200, [
+                        {"number": 88, "title": f"[bai1] 施工"
+                         f"（ops#{issue_no}）", "body": "",
+                         "pull_request": {
+                             "merged_at": "2026-12-11T09:00:00Z"}}]
+                if path == "pulls/88":
+                    return 200, {"base": {"ref": "main"}}
+                return 404, {}
+            if repo.endswith("muse-ops"):
+                if "issues?state=open" in path:
+                    return 200, [{"number": issue_no, "title": "候选单",
+                                  "body": "正文",
+                                  "created_at": "2026-12-11T08:00:00Z"}]
+                if "issues?state=closed" in path:
+                    return 200, []
+                if path.startswith(f"issues/{issue_no}/comments"):
+                    for page, items in page_map.items():
+                        if path.endswith(f"page={page}"):
+                            return 200, items
+                    return 200, []
+                return 404, {}
+            return 404, {}
+        return api
+
+    def test_comments_paginated_beyond_first_page(self):
+        # PR #48 审查打回 3：评论超 100 条必须分页取全，最旧
+        # 第一页之外的最新评论（声明/标记都在尾部）要读得到。
+        import xrepos
+        filler = [{"body": f"旧评论 {i}",
+                   "created_at": "2026-12-11T08:00:00Z",
+                   "html_url": f"https://example/old{i}"}
+                  for i in range(100)]
+        tail = [{"body": "[bai1] 交件回帖：证据在此",
+                 "created_at": "2026-12-11T10:00:00Z",
+                 "html_url": "https://example/mid"},
+                {"body": "[bai2] 最新一条",
+                 "created_at": "2026-12-11T11:00:00Z",
+                 "html_url": "https://example/last"}]
+        api = self._comments_api(702, {1: filler, 2: tail})
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "muse-pings"), now=self.NOW)
+        comments = snap["muse-ops"]["issue_comments"]["702"]
+        self.assertEqual(len(comments), 102)
+        self.assertEqual(comments[-1]["html_url"],
+                         "https://example/last")
+
+    def test_comments_over_cap_unreadable(self):
+        # 评论页数超上限：按读取失败处理（记 None＋degraded
+        # 披露），planner 本轮跳过该单，不拿截断证据面判读。
+        import xrepos
+        full_page = [{"body": "评论", "created_at": "2026-12-11T08:00:00Z",
+                      "html_url": "https://example/x"}] * 100
+        api = self._comments_api(703, {p: full_page
+                                       for p in range(1, 30)})
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "muse-pings"), now=self.NOW)
+        self.assertIsNone(snap["muse-ops"]["issue_comments"]["703"])
+        self.assertTrue(any("评论" in d
+                            for d in snap["muse-ops"]["degraded"]))
 
 
 if __name__ == "__main__":
