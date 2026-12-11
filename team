@@ -1579,14 +1579,15 @@ def doctor_safe_url(url):
 def doctor_sanitize(text, env=None):
     """doctor 输出收口脱敏：外部输入（环境变量、URL、异常信息）回显前过此关。
 
-    剥 URL userinfo/query、抹已知令牌形态，并把 TEAM_AUTH 原值及其值段
+    剥 URL userinfo/query、抹已知令牌形态，并把 TEAM_AUTH 原值及其冒号
+    前段与值段
     （env: 形式下被指变量的值）若出现在文本中一律替换——异常信息可能
     带出这些（如 transport 的未知形式报错、git fetch stderr 里的 URL）。
     """
     env = os.environ if env is None else env
     out = str(text)
     raw = env.get("TEAM_AUTH", "")
-    secrets_to_hide = [raw, raw.partition(":")[2]]
+    secrets_to_hide = [raw, raw.partition(":")[0], raw.partition(":")[2]]
     if raw.startswith("env:"):
         secrets_to_hide.append(env.get(raw[4:], ""))
     for s in secrets_to_hide:
@@ -1596,7 +1597,7 @@ def doctor_sanitize(text, env=None):
                  r"\1***@", out)
     out = re.sub(r"([?&][^=\s&]*(?:token|key|secret|auth|password)"
                  r"[^=\s&]*=)[^&\s]+", r"\1***", out, flags=re.I)
-    out = re.sub(r"\b(?:gh[pousr]_[A-Za-z0-9_]{8,}|github_pat_\S+)",
+    out = re.sub(r"\b(?:gh[pousr]_[A-Za-z0-9_]{8,}|github_pat_\S+|hsurr:\S+)",
                  "***", out)
     return out
 

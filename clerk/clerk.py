@@ -75,6 +75,9 @@ CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#21
 事件范围：pull_request／issues／issue_comment 只处理 muse-pings 本仓
 事件；schedule 轮另带跨仓对账（第 4 步，覆盖五仓的 PR 与关联单；
 本仓只补开放 PR 的审查行）。
+transfer 暂存区（ops#87）：schedule 轮另扫 transfer/，按文件名内嵌的
+JST 时间戳加 48 小时判过期，过期文件计划删除（iolive 执行，影子模式
+只模拟不真删）；README 永不清，命名不合规不删、只出声提醒。
 
 用法（Actions 见 .github/workflows/clerk.yml；本地回放见 clerk/tests/）：
   python3 clerk/clerk.py --event-name pull_request \
@@ -650,6 +653,12 @@ def normalize_event(payload, event_name):
         # plan 对账段整段跳过。
         return {"type": "schedule", "repo": repo, "number": None,
                 "xrepo": payload.get("xrepo") or {},
+                # transfer_files：暂存区文件清单 [{name, sha}]（ops#87）——
+                # --source gh 时 ghsource 列 contents/transfer 挂入，
+                # 回放夹具同形注入；缺失为 None，bai0 回退读本地 transfer/。
+                "transfer_files": payload.get("transfer_files"),
+                # archived_refs：归档行 ref 集（ops#84 B）——回放夹具注入，
+                # live 由 main() 读 board-archive 覆盖；缺失为空。
                 "archived_refs": payload.get("archived_refs") or [],
                 "key": "schedule"}
     return None
@@ -1104,9 +1113,80 @@ def plan_lease_expired(rows, now):
     return out
 
 
+# ---------- transfer 暂存区清理（ops#87，T6） ----------
+
+TRANSFER_DIR = "transfer"
+TRANSFER_TTL_SEC = 48 * 3600  # 暂存时限：文件名时间戳 +48 小时过期
+TRANSFER_KEEP = ("README.md",)  # 永不清
+# 命名契约（transfer/README.md）：<from>-to-<to>-<YYYYMMDDHHMM JST>-<slug>.<ext>
+# 过期判据只认文件名内嵌时间戳，机械可判、不查 git 历史。
+TRANSFER_NAME_RE = re.compile(
+    r"^(bai\d+)-to-(bai\d+)-(\d{12})-"
+    r"([A-Za-z0-9][A-Za-z0-9_-]*)\.([A-Za-z0-9]+)$")
+
+
+def parse_transfer_name(name):
+    """暂存文件名 -> {from,to,placed(epoch),slug}；不合规返回 None。
+    from==to、时间戳非真实日期均不合规。"""
+    m = TRANSFER_NAME_RE.match(name or "")
+    if not m or m.group(1) == m.group(2):
+        return None
+    try:
+        placed = int(datetime.strptime(m.group(3), "%Y%m%d%H%M")
+                     .replace(tzinfo=JST).timestamp())
+    except ValueError:
+        return None
+    return {"from": m.group(1), "to": m.group(2),
+            "placed": placed, "slug": m.group(4)}
+
+
+def plan_transfer_cleanup(files, now):
+    """transfer/ 过期清理（ops#87）：files 为 [{name, sha}] 或文件名列表，
+    None 表示清单未取到（计划层跳过并出声，不当空目录；入口层
+    bai0() 在 transfer_files 为 None 时回退读本地 transfer/ 目录
+    清单、删除 sha 由 tree 快照补，故 gh 清单取失败实际走本地回退
+    而非跳过——本地 checkout 即仓内现状，sha 校验兜底）。过期（放置时刻
+    +48h <= now）-> transfer-expired 删除动作（iolive 走 Contents API
+    DELETE 带 sha，提交信息留痕）；README 与未过期不动；命名不合规或
+    时间戳在未来 1 小时以上 -> 不删、needs-human 出声（每轮提醒，
+    直到放文件的人改名或自删）。"""
+    if files is None:
+        return [noop("transfer 清理跳过：暂存区文件清单未取到"
+                     "（transfer_files 缺失），本轮不判过期")]
+    actions = []
+    for f in files:
+        name = f.get("name") if isinstance(f, dict) else f
+        sha = f.get("sha") if isinstance(f, dict) else None
+        if not name or name in TRANSFER_KEEP:
+            continue
+        info = parse_transfer_name(name)
+        if info is None or info["placed"] > now + 3600:
+            why = ("命名不合规" if info is None
+                   else f"时间戳 {jst(info['placed'])} 在未来")
+            actions.append({
+                "kind": "needs-human", "writes": 0,
+                "text": (f"transfer/{name} {why}，文员不删、只提醒；"
+                         f"请放文件的人按 transfer/README.md 命名改名或自删"),
+                "draft": (f"transfer/{name} {why}，文员不会自动清理。"
+                          f"合规命名：<from>-to-<to>-<YYYYMMDDHHMM JST>"
+                          f"-<slug>.<ext>，48 小时过期即删。")})
+            continue
+        expires = info["placed"] + TRANSFER_TTL_SEC
+        if now >= expires:
+            actions.append({
+                "kind": "transfer-expired",
+                "text": (f"清 transfer/{name}（{info['from']}->{info['to']}，"
+                         f"放置 {jst(info['placed'])}，48 小时已过期于 "
+                         f"{jst(expires)}，过期即删不留档）"),
+                "writes": 1, "draft": None,
+                "delete_file": {"path": f"{TRANSFER_DIR}/{name}",
+                                "sha": sha}})
+    return actions
+
+
 def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出
-    -> 跨仓对账（M7）。"""
+    -> 跨仓对账（M7）-> 状态块维护（M11）-> transfer 过期清理（ops#87）。"""
     actions = []
     actions += plan_archive(rows, now)
     actions += plan_lease_expired(rows, now)
@@ -1115,6 +1195,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
     actions += plan_ops_issue_coverage(ev, rows, now)
     actions += plan_bookkeep_scan(ev, rows, now)
+    actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
     return actions
 
 
@@ -1707,6 +1788,7 @@ def apply_shadow(actions, repo_root, rows, now):
     writer = iolive.BoardWriter(iolive.LocalTransport(repo_root),
                                 board_dir_name="board-shadow",
                                 archive_dir_name="board-shadow-archive")
+    writer.simulate_file_deletes = True  # 影子只模拟删 transfer，不动真文件
     writer.archived_ids = teamlib.archived_ids_in_dir(
         os.path.join(repo_root, "board-shadow-archive"))
     result = writer.apply(actions, rows, {}, now)
@@ -1732,13 +1814,16 @@ def apply_shadow(actions, repo_root, rows, now):
             if a.get("comment"):
                 f.write(f"  将发评论：#{a['comment']['number']} key={a['comment'].get('key')} "
                         f"正文首行：{(a['comment'].get('body') or '').splitlines()[0][:80]}\n")
+            if a.get("delete_file"):
+                f.write(f"  将删文件（影子模拟）：{a['delete_file']['path']}\n")
         f.write(f"written={result['written']} skipped_dup={result['skipped_dup']} "
                 f"failed={result['failed']} "
                 f"failed_detail={result.get('failed_detail')} "
                 f"closed={result.get('closed')} commented={result.get('commented')} "
                 f"comment_skipped={result.get('comment_skipped')} "
                 f"patched={result.get('patched')} "
-                f"patch_skipped={result.get('patch_skipped')}\n")
+                f"patch_skipped={result.get('patch_skipped')} "
+                f"deleted={result.get('deleted')}\n")
     log(f"影子执行：草稿 {n} 份落 clerk-drafts/，摘要 {summary}")
     return result
 
@@ -1862,6 +1947,14 @@ def bai0(argv=None):
         stamps_src = "stamps 分支（origin/stamps）"
     if stamps:
         log(f"戳已载入 {len(stamps)} 人（{stamps_src}）")
+    if ev["type"] == "schedule" and ev.get("transfer_files") is None:
+        # 无 gh 清单时回退读本地 transfer/（本地干跑／回放用；无 sha，
+        # live 真删靠 --source gh 的清单或下方 tree sha）。
+        tdir = os.path.join(repo_root, TRANSFER_DIR)
+        ev["transfer_files"] = (
+            [{"name": n} for n in sorted(os.listdir(tdir))
+             if os.path.isfile(os.path.join(tdir, n))]
+            if os.path.isdir(tdir) else [])
     log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行，模式 {mode}")
     actions = plan(ev, rows, now, seen, stamps)
     if mode == "dry-run":
@@ -1934,7 +2027,7 @@ def bai0(argv=None):
         _st, tree = team_transport.call_api(
             "GET", repo_full, "git/trees/HEAD?recursive=1")
         shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
-                if x.get("path", "").startswith("board/")}
+                if x.get("path", "").startswith(("board/", "transfer/"))}
         writer = iolive.BoardWriter(_RestTransport())
         writer.archived_ids = teamlib.archived_ids_in_dir(
             os.path.join(repo_root, "board-archive"))
@@ -1945,7 +2038,8 @@ def bai0(argv=None):
         f"closed={result.get('closed')} commented={result.get('commented')} "
         f"comment_skipped={result.get('comment_skipped')} "
         f"patched={result.get('patched')} "
-        f"patch_skipped={result.get('patch_skipped')}")
+        f"patch_skipped={result.get('patch_skipped')} "
+        f"deleted={result.get('deleted')}")
     if mode == "shadow" and not result["failed"]:
         seen.add(ev["key"])  # 写成功后才记 seen（P0-6），影子 seen 随影子板提交
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),

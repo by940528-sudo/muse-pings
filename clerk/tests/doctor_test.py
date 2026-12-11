@@ -106,6 +106,21 @@ class DoctorSanitizeTest(unittest.TestCase):
         self.assertEqual(checks[0][1], "FAIL")
         self.assertNotIn(bare, checks[0][2])
 
+    def test_illegal_colon_prefix_not_echoed(self):
+        # 非法形式带冒号：transport 异常只回显冒号前段，经 _doctor_run
+        # 收口后前段不得出现；hsurr: 替身串形态同样抹掉（假值断言）
+        checks = []
+        with unittest.mock.patch.dict(
+                os.environ, {"TEAM_AUTH": "FAKEPREFIXVALUE:whatever"}):
+            team._doctor_run(
+                checks, "BRIEF可达性",
+                lambda: (_ for _ in ()).throw(RuntimeError(
+                    "未知 TEAM_AUTH 形式：'FAKEPREFIXVALUE'")))
+        self.assertEqual(checks[0][1], "FAIL")
+        self.assertNotIn("FAKEPREFIXVALUE", checks[0][2])
+        out = team.doctor_sanitize("boom hsurr:FAKESURRVALUE boom", env={})
+        self.assertNotIn("FAKESURRVALUE", out)
+
 
 class DoctorRunTest(unittest.TestCase):
     def test_broken_probe_becomes_fail_not_crash(self):
