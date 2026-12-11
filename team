@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（v12，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
+"""team — 单表协作命令（v13，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
 
 唯一真相 = muse-pings 仓的分片表：
-  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
-  stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v6 起；v7 起戳尾追加脚本三行，见下）：
+  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞（main 分支）；
+  stamps/<代号>.txt 一人一存活戳文件，只有本人写（2026-12-11 起住 muse-pings
+    的孤儿分支 `stamps`，不再压 main 历史；路径不变、只换分支）。格式（v6 起；v7 起戳尾追加脚本三行，见下）：
     第 1 行 epoch 秒；其后三行由脚本在写戳时（next）机械取数，不再自报：
       used_pct: <0-100 的整数 或 unknown>     （本周词元已用百分比）
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
@@ -74,13 +75,16 @@ import team_transport as transport
 import teamlib
 
 REPO = "by940528-sudo/muse-pings"
+STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
+OPS_REPO = "by940528-sudo/muse-ops"  # BRIEF 正本仓（Q3，2026-12-11）
+BRIEF_PATH = "spec/BRIEF.md"  # BRIEF 正本在 ops 仓内的路径
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
 T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小时：team next 周期 15/45 分钟、戳过期 1 小时，1 小时覆盖至少一轮提醒不误伤在办
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v12"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+TEAM_VER = "v13"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -172,6 +176,20 @@ def read_state():
             paths.append(path)
     rows, stamps, stamp_meta = [], {}, {}
     ARCHIVED_IDS.clear()
+    # 戳读 stamps 孤儿分支（Q2）：ls-tree origin/stamps 取戳路径清单；
+    # 分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅迁移过渡，
+    # 分支建成后此回退永不触发）。
+    stamp_paths, stamp_ref = [], "origin/stamps"
+    _st = git("ls-tree", "-r", "origin/stamps", check=False)
+    if _st.returncode == 0 and _st.stdout.strip():
+        for line in _st.stdout.splitlines():
+            _meta, _p = line.split("\t", 1)
+            if _p.startswith("stamps/") and _p.endswith(".txt"):
+                stamp_paths.append(_p)
+    else:
+        stamp_ref = "origin/main"
+        stamp_paths = [p for p in paths
+                       if p.startswith("stamps/") and p.endswith(".txt")]
     for path in paths:
         if path.startswith("board-archive/") and path.endswith(".tsv"):
             stem = path[len("board-archive/"):-len(".tsv")]
@@ -200,13 +218,15 @@ def read_state():
             rows.extend(got)
             if bad:
                 LAST_BAD_FILES.append(path)  # 坏文件跳过并记录，不炸全板（评审 §3-1）
-        elif path.startswith("stamps/") and path.endswith(".txt"):
-            text = _read(path)
-            ts, meta = parse_stamp(text)
-            if ts:
-                who = path[len("stamps/"):-len(".txt")]
-                stamps[who] = ts
-                stamp_meta[who] = meta
+    # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset --hard 只对
+    # main 工作区，戳不在 main 工作区里）。
+    for path in stamp_paths:
+        text = git("show", f"{stamp_ref}:{path}", check=False).stdout
+        ts, meta = parse_stamp(text)
+        if ts:
+            who = path[len("stamps/"):-len(".txt")]
+            stamps[who] = ts
+            stamp_meta[who] = meta
     rows.sort(key=lambda r: r["id"])
     log_rest(f"read_state files={len(paths)} fetch={int((_t1 - _t0) * 1000)}ms "
              f"tree={int((_t2 - _t1) * 1000)}ms read={int((time.time() - _t2) * 1000)}ms "
@@ -223,13 +243,15 @@ def _summarize(data):
     return " ".join(str(data).split())[:300] or "(无响应)"
 
 
-def api_write_once(path, content, message):
+def api_write_once(path, content, message, branch=None):
     """无条件写一个文件一次（先 GET 现行 sha 再 PUT——只用于本人戳文件
-    这类无条件覆盖安全的场景）。返回 (ok, status, detail)，失败不吞错。"""
+    这类无条件覆盖安全的场景）。branch 非空时 sha 与 PUT 都对该分支
+    （戳写 stamps 孤儿分支）。返回 (ok, status, detail)，失败不吞错。"""
     try:
-        gstatus, sha = transport.get_sha(REPO, path)
+        gstatus, sha = transport.get_sha(REPO, path, ref=branch)
         log_rest(f"GET {path} status={gstatus}")
-        status, data = transport.put_contents(REPO, path, content, message, sha)
+        status, data = transport.put_contents(REPO, path, content, message, sha,
+                                              branch=branch)
     except Exception as e:
         log_rest(f"PUT {path} transport-error {e}")
         return False, None, f"transport error: {e}"
@@ -239,11 +261,12 @@ def api_write_once(path, content, message):
     return False, status, f"status={status} 响应：{_summarize(data)}"
 
 
-def api_write(path, content, message, retries=5):
+def api_write(path, content, message, retries=5, branch=None):
     """带重试的无条件写（戳文件用）：每轮打印真实失败原因，随机退避。"""
     last = ""
     for attempt in range(1, retries + 1):
-        ok, status, detail = api_write_once(path, content, message)
+        ok, status, detail = api_write_once(path, content, message,
+                                             branch=branch)
         if ok:
             return status
         last = detail
@@ -284,7 +307,8 @@ def stamp_path(who):
 
 
 def save_stamp(me, content, message):
-    return api_write(stamp_path(me), content, message)
+    # 戳只写 stamps 孤儿分支（Q2）：main 不再落戳提交。
+    return api_write(stamp_path(me), content, message, branch=STAMPS_BRANCH)
 
 
 # ---------- 事务：读快照→算变更→CAS 写；冲突重读重算 ----------
@@ -402,23 +426,26 @@ def fresh_stamp_report(t):
     return report, src
 
 def brief_info():
-    """读 BRIEF.md（简报正本）-> (版号, 静态要点行, 场景提示行)。
-    先读 origin/main；尚无此文件（简报未合入前）时兜底读 clone 工作区
-    的 BRIEF.md。都读不到 -> (None, [], [])：简报缺失不许挡住命令本体。"""
-    text = ""
+    """直读 BRIEF 正本 -> (版号, 静态要点行, 场景提示行, 变更摘要行)。
+    正本 = muse-ops 仓 spec/BRIEF.md（Q3，2026-12-11）：每轮经 transport
+    REST 直读，不在 pings 落同步副本、不读本地缓存。ops 仓是私仓、成员机
+    无 git 凭据（写路走 Contents API 同理），故不用 git clone/fetch。
+    读不到正本 = fail-fast：抛 RuntimeError 出声，绝不静默回退旧副本
+    （拿过期规矩干活比停一轮更贵）。"""
+    import base64
     try:
-        text = git("show", "origin/main:BRIEF.md", check=False).stdout
-    except Exception:
-        text = ""
-    if not text:
-        try:
-            with open(os.path.join(CLONE, "BRIEF.md"), encoding="utf-8") as f:
-                text = f.read()
-        except Exception:
-            text = ""
-    if not text:
-        return None, [], []
-    ver, statics, scenes = None, [], []
+        status, data = transport.call_api(
+            "GET", OPS_REPO, f"contents/{BRIEF_PATH}?ref=main")
+    except Exception as e:
+        raise RuntimeError(
+            f"BRIEF 正本读取失败（{OPS_REPO} {BRIEF_PATH}）：transport error: {e}；"
+            f"fail-fast 停轮，不回退旧副本") from e
+    if status != 200 or not isinstance(data, dict) or "content" not in data:
+        raise RuntimeError(
+            f"BRIEF 正本读取失败（{OPS_REPO} {BRIEF_PATH}）：status={status}；"
+            f"fail-fast 停轮，不回退旧副本")
+    text = base64.b64decode(data["content"]).decode("utf-8")
+    ver, statics, scenes, changes = None, [], [], []
     section = ""
     for line in text.splitlines():
         s = line.strip()
@@ -431,7 +458,13 @@ def brief_info():
             statics.append(s)
         elif "按场景提示" in section and s.startswith("- "):
             scenes.append(s[2:])
-    return ver, statics, scenes
+        elif "变更摘要" in section and s.startswith("- "):
+            changes.append(s[2:])
+    if ver is None:
+        raise RuntimeError(
+            f"BRIEF 正本（{OPS_REPO} {BRIEF_PATH}）缺 brief_ver 行；"
+            f"fail-fast 停轮，先修正本")
+    return ver, statics, scenes, changes
 
 
 def row_scene(r):
@@ -690,7 +723,7 @@ def begin(me, write_stamp=False):
         used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
         quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
         reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
-    bver, statics, scenes = brief_info()
+    bver, statics, scenes, changes = brief_info()
     gap = str(t - prev_epoch) if prev_epoch else "none"
     content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
                f"team_ver: {TEAM_VER}\nbrief_ver: {bver or 'none'}\n"
@@ -702,6 +735,8 @@ def begin(me, write_stamp=False):
         save_stamp(me, content, f"team stamp by {me}")
     BEGIN_INFO.update({"t": t, "prev_epoch": prev_epoch,
                        "brief_ver": bver, "statics": statics, "scenes": scenes,
+                       "brief_changes": changes,
+                       "prev_brief_ver": prev.get("brief_ver"),
                        "report": {"used_pct": used, "quota_rem": quota,
                                   "reset_at": reset}})
     return t
@@ -930,11 +965,22 @@ def cmd_next(me):
     mine_review = [r for r in rows if r["owner"] == me and r["state"] == "review"]
     print(f"== team next · {me} · {time.strftime('%H:%M', time.localtime(t))} ==")
     bver = BEGIN_INFO.get("brief_ver")
-    print(f"-- 简报（brief_ver: {bver or 'none'}；正本 BRIEF.md，摘录自 spec，冲突以 spec 为准）--")
+    print(f"-- 简报（brief_ver: {bver or 'none'}；正本 muse-ops spec/BRIEF.md，冲突以 spec 为准）--")
     for s in BEGIN_INFO.get("statics") or []:
         print("  " + s)
     if not BEGIN_INFO.get("statics"):
-        print("  （BRIEF.md 未读到：仓内无此文件或读取失败；规矩以 spec 正本为准）")
+        print("  （BRIEF 正本无静态要点段；规矩以 spec 正本为准）")
+    # 学习回执机械化（M2）：本人戳 brief_ver 低于当前版时打印一次差集
+    # （BRIEF 变更摘要段），本轮写戳带新 brief_ver 即回执，不另交回执单。
+    _prev_bv = BEGIN_INFO.get("prev_brief_ver")
+    if (_prev_bv and str(_prev_bv).isdigit() and bver and str(bver).isdigit()
+            and int(_prev_bv) < int(bver)):
+        print(f"-- BRIEF 变更差集（你的戳 brief_ver {_prev_bv} → 当前 {bver}；"
+              f"本轮写戳即学习回执）--")
+        for c in BEGIN_INFO.get("brief_changes") or []:
+            print("  - " + c)
+        if not BEGIN_INFO.get("brief_changes"):
+            print("  （正本未带变更摘要段：请亲读 spec/BRIEF.md 本版全文）")
     try:
         _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
         _snap = (f"origin/main {_h[0]}（提交于 "
