@@ -18,6 +18,13 @@ M11 状态块：B 档口径（spec 参考层《协作规范》「首帖状态块
 「现状见活板」（人工随后可改叙事句，工具永不覆盖已有人话）。
 拼接是纯函数且幂等：已正确返回 None，调用方据此跳过写入；
 写入侧（iolive）PATCH 前重读正文再拼，避免覆盖人工同期改帖。
+
+返工（PR #43 审查 B1）：状态块识别放宽到首部区（前几行非空行内、
+前置行须为机读行/「单：」声明等首部行）任一行，兼容半角竖线、
+尾随额外字段、「板行 无」、空格分隔多行号；形似状态块（> 开头含
+板行）但解析不准时抛 AmbiguousStatusBlock，调用方出声不盲插——
+宁可不写，不插双块。ghsource/clerk 的首部判据共用本模块函数，
+不另立宽松判据。
 """
 import os
 import re
@@ -30,13 +37,58 @@ ROUND_LIMIT = 3
 ROUND_EVENTS = ("打回", "异议往返", "改派重开")
 DEFAULT_NARRATIVE = "现状见活板"
 
-# 状态块行：> 叙事 ｜ 板行 692（多行以 、分隔）[｜ 轮次：1/3]
-# 兼容旧式「活板行：#692」「板行 #692」写法，维护时统一成新式。
+# 状态块行：> 叙事 ｜ 板行 692（多行以 、/空格分隔）[｜ 轮次：1/3][｜ 额外字段…]
+# 兼容旧式「活板行：#692」「板行 #692」、半角竖线、「板行 无」（render
+# 自产形态须能认回）、尾随额外字段（保留原样不吞）；维护时统一成新式。
 _BLOCK_RE = re.compile(
-    r"^>\s*(?P<narrative>.+?)\s*｜\s*(?:活板行|板行)\s*[:：]?\s*"
-    r"(?P<ids>#?\d+(?:\s*[、,，]\s*#?\d+)*)"
-    r"(?:\s*｜\s*轮次\s*[:：]\s*(?P<used>\d+)\s*/\s*(?P<limit>\d+))?"
-    r"\s*$")
+    r"^>\s*(?P<narrative>.+?)\s*[｜|]\s*(?:活板行|板行)\s*[:：]?\s*"
+    r"(?P<ids>无|#?\d+(?:[\s、,，]+#?\d+)*)"
+    r"(?:\s*[｜|]\s*轮次\s*[:：]\s*(?P<used>\d+)\s*/\s*(?P<limit>\d+))?"
+    r"(?:\s*[｜|]\s*(?P<extra>.+?))?\s*$")
+HEAD_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/「单：」声明所在）
+
+
+class AmbiguousStatusBlock(ValueError):
+    """首部有形似状态块但解析不准的行：调用方须出声跳过，不盲插。"""
+
+
+def head_lines(body, limit=HEAD_LINES):
+    """正文首部区非空行 -> [(原行号, 行文本)]，至多 limit 行。"""
+    out = []
+    for i, line in enumerate((body or "").splitlines()):
+        if line.strip():
+            out.append((i, line.strip()))
+            if len(out) >= limit:
+                break
+    return out
+
+
+def is_header_line(line):
+    """首部行判据（机读行/「单：」声明/状态块）：状态块可出现在
+    这些行之后；普通正文行之后出现的 > 引用不认作状态块。"""
+    s = (line or "").strip()
+    return bool(re.search(r"(?:^|[｜|])\s*(?:代次|执行人|审查者|验收人|单)\s*[:：]", s)
+                or parse_block_line(s) is not None)
+
+
+def parse_block_line(line):
+    """单行若为状态块 -> {narrative, ids, used, extra}，否则 None。"""
+    m = _BLOCK_RE.match((line or "").strip())
+    if not m:
+        return None
+    ids = [] if m.group("ids") == "无" else \
+        [int(x) for x in re.findall(r"\d+", m.group("ids"))]
+    used = int(m.group("used")) if m.group("used") else None
+    extra = (m.group("extra") or "").strip()
+    if used is None and extra:
+        # 轮次栏写在尾随字段之后时提取出来，避免维护后出现双轮次栏
+        m2 = re.search(r"(?:^|[｜|])\s*轮次\s*[:：]\s*(\d+)\s*/\s*\d+\s*",
+                       extra)
+        if m2:
+            used = int(m2.group(1))
+            extra = (extra[:m2.start()] + extra[m2.end():]).strip(" ｜|")
+    return {"narrative": m.group("narrative").strip(), "ids": ids,
+            "used": used, "extra": extra}
 _LEDGER_RE = re.compile(
     r"^轮次\s*[:：]\s*(\d+)\s*/\s*(\d+)\s*｜\s*事件\s*[:：]\s*"
     r"(打回|异议往返|改派重开)\s*｜\s*经手\s*[:：]\s*(\S+)\s*$")
@@ -49,6 +101,27 @@ def rounds_of(row):
                           .get("rounds") or 0))
     except (TypeError, ValueError):
         return 0
+
+
+def rounds_srcs(meta):
+    """meta.rounds_src -> {来源键: 计后已用}（B2 幂等：已处理来源
+    评论重放不再 +1；记计后已用供账评论失败后按原数补账）。"""
+    out = {}
+    for tok in (meta.get("rounds_src") or "").split(","):
+        k, sep, v = tok.partition("=")
+        if k.strip():
+            out[k.strip()] = int(v) if sep and v.strip().isdigit() else None
+    return out
+
+
+def with_round_src(meta, src_key, used):
+    """把来源键记入 meta.rounds_src（就地改 meta 并返回）；只留
+    最近 20 个来源，防 meta 无限膨胀（更旧重放靠账 key 去重兜底）。"""
+    srcs = rounds_srcs(meta)
+    srcs[src_key] = used
+    meta["rounds_src"] = ",".join(
+        f"{k}={v}" for k, v in list(srcs.items())[-20:])
+    return meta
 
 
 def ledger_body(used, event, signer, repo_full, pr_no):
@@ -76,44 +149,55 @@ def parse_ledger(body):
 
 
 def parse_status_block(body):
-    """正文首个非空行若为状态块 -> {narrative, ids, used, line_no}，
-    否则 None。只认首行（spec：正文最上方固定一行），正文深处的
-    引用块不误认。"""
-    for i, line in enumerate((body or "").splitlines()):
-        if not line.strip():
+    """首部区内状态块 -> {narrative, ids, used, extra, line_no}；
+    无块返回 None；形似块但解析不准（或首部多块）抛
+    AmbiguousStatusBlock——调用方出声跳过，绝不盲插第二块（B1）。
+    状态块须在首部区且前置非空行均为首部行（机读行/「单：」声明），
+    正文深处或普通正文后的 > 引用不误认。"""
+    found = None
+    for pos, (i, line) in enumerate(head_lines(body)):
+        cur = parse_block_line(line)
+        if cur is not None:
+            if found is not None:
+                raise AmbiguousStatusBlock(
+                    f"首部多行状态块（行 {found['line_no']} 与 {i}），不自动维护")
+            found = {**cur, "line_no": i}
             continue
-        m = _BLOCK_RE.match(line.strip())
-        if not m:
-            return None
-        ids = [int(x) for x in re.findall(r"\d+", m.group("ids"))]
-        return {"narrative": m.group("narrative").strip(), "ids": ids,
-                "used": int(m.group("used")) if m.group("used") else None,
-                "line_no": i}
-    return None
+        if line.startswith(">") and ("板行" in line or "活板行" in line):
+            raise AmbiguousStatusBlock(
+                f"首部形似状态块但解析不准：{line[:80]}")
+        if found is None and not is_header_line(line):
+            break  # 普通正文已开始，其后引用块不再认
+    return found
 
 
-def render_status_block(narrative, row_ids, used=None):
+def render_status_block(narrative, row_ids, used=None, extra=""):
     """拼状态块行。row_ids 空 -> 「板行 无」（指针无所指时如实写，
-    不编造行号）；used 为 None 或 0 时不写轮次栏（未计轮不占栏）。"""
+    不编造行号）；used 为 None 或 0 时不写轮次栏（未计轮不占栏）；
+    extra 为原块尾随字段，保留原样（B1）。"""
     ids = "、".join(str(int(i)) for i in row_ids) if row_ids else "无"
     line = f"> {narrative} ｜ 板行 {ids}"
     if used:
         line += f" ｜ 轮次：{used}/{ROUND_LIMIT}"
+    if extra:
+        line += f" ｜ {extra}"
     return line
 
 
 def splice_status_block(body, row_ids, used=None):
-    """把状态块维护到与活板一致：保留人工叙事句，只更新板行指针
-    与轮次栏；缺块在正文最上方插入（默认叙事）。used=None 表示
-    本次不掌握轮次（如单据线程），保留块上已有轮次栏不抹。
-    返回新正文；已与目标一致返回 None（幂等，调用方跳过写入）。"""
+    """把状态块维护到与活板一致：保留人工叙事句与尾随字段，只更新
+    板行指针与轮次栏；缺块在正文最上方插入（默认叙事）。used=None
+    表示本次不掌握轮次（如单据线程），保留块上已有轮次栏不抹。
+    返回新正文；已与目标一致返回 None（幂等，调用方跳过写入）；
+    形似块解析不准抛 AmbiguousStatusBlock（不盲插，B1）。"""
     body = body or ""
     cur = parse_status_block(body)
     if cur is None:
         block = render_status_block(DEFAULT_NARRATIVE, row_ids, used)
         return block + "\n\n" + body if body.strip() else block + "\n"
     keep_used = cur["used"] if used is None else used
-    block = render_status_block(cur["narrative"], row_ids, keep_used)
+    block = render_status_block(cur["narrative"], row_ids, keep_used,
+                                cur.get("extra") or "")
     lines = body.splitlines()
     if lines[cur["line_no"]].strip() == block:
         return None

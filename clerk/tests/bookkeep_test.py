@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import bookkeep  # noqa: E402
+import ghsource  # noqa: E402
 import clerk as clerk_mod  # noqa: E402
 import iolive  # noqa: E402
 import teamlib  # noqa: E402
@@ -223,6 +224,261 @@ class IolivePatchBodyTest(unittest.TestCase):
         self.assertEqual(len(t.comments), 1)
         self.assertEqual(res["comment_skipped"],
                          ["rounds-muse-pings-39-555"])
+
+
+class ReworkB1StatusBlockTest(unittest.TestCase):
+    """PR #43 返工 B1：状态块识别放宽形态 + 认不准出声不盲插。"""
+
+    def test_machine_line_first_block_second(self):
+        # 本 PR 正文形态：机读行首行 + 状态块第二行，不得插双块
+        body = ("代次：2｜执行人：bai6｜审查者：pool｜验收人：值日\n"
+                "> 交件待审 ｜ 板行 692\n\n单：by940528-sudo/muse-ops#83\n")
+        out = bookkeep.splice_status_block(body, [736], 1)
+        self.assertEqual(out.count("板行"), 1)
+        self.assertIn("> 交件待审 ｜ 板行 736 ｜ 轮次：1/3", out)
+        self.assertTrue(out.startswith("代次：2"))
+        # 机读行解析与关联单口径同认此形态（判据统一）
+        self.assertEqual(clerk_mod.parse_machine_line(body)["author"], "bai6")
+        self.assertEqual(ghsource.linked_issue_numbers(body), [])
+
+    def test_block_variants_recognized(self):
+        for body, ids in [
+                ("> 在办 | 板行 692 | 轮次：1/3\n正文\n", [692]),      # 半角竖线
+                ("> 在办 ｜ 板行 无\n正文\n", []),                     # render 自产
+                ("> 在办 ｜ 板行 692 693\n正文\n", [692, 693]),        # 空格分隔
+                ("> 在办 ｜ 板行 692、693 ｜ 备注：等合入\n正文\n",
+                 [692, 693])]:                                          # 尾随字段
+            cur = bookkeep.parse_status_block(body)
+            self.assertIsNotNone(cur, body)
+            self.assertEqual(cur["ids"], ids, body)
+        # 尾随字段保留、轮次栏在尾随字段后不产生双栏
+        out = bookkeep.splice_status_block(
+            "> 在办 ｜ 板行 692 ｜ 备注：等合入 ｜ 轮次：1/3\n", [692], 2)
+        self.assertEqual(out.count("轮次"), 1)
+        self.assertIn("备注：等合入", out)
+        self.assertIn("轮次：2/3", out)
+        # 「板行 无」往返：render 后认得回、已一致幂等
+        rendered = bookkeep.render_status_block("在办", []) + "\n正文\n"
+        self.assertIsNone(bookkeep.splice_status_block(rendered, []))
+
+    def test_ambiguous_block_speaks_not_blind_insert(self):
+        body = "> 在办 ｜ 板行 待定\n\n正文\n"
+        with self.assertRaises(bookkeep.AmbiguousStatusBlock):
+            bookkeep.splice_status_block(body, [692])
+        act = clerk_mod.status_block_action("muse-ops", 83, body,
+                                            [row(692, ref="ops#83",
+                                                 kind="work")])
+        self.assertEqual(act["kind"], "noop")
+        self.assertIn("跳过", act["text"])
+        # iolive 重读后认不准 -> failed 出声（带仓名），不 PATCH
+        t = FakeTransport({("by940528-sudo/muse-ops", 83): body})
+        res = iolive.BoardWriter(t).apply(
+            [{"kind": "status-block", "text": "x", "writes": 1,
+              "draft": None,
+              "patch_body": {"repo": "muse-ops", "number": 83,
+                             "row_ids": [692], "used": None}}], [], {}, NOW)
+        self.assertEqual(res["failed"], [83])
+        self.assertIn(("by940528-sudo/muse-ops#83",
+                       "ambiguous-status-block"), res["failed_detail"])
+        self.assertEqual(t.bodies[("by940528-sudo/muse-ops", 83)], body)
+
+
+class ReworkB2IdempotentTest(unittest.TestCase):
+    """B2：轮次计数幂等、动作组熔断整组、部分失败可补账。"""
+
+    def _apply_meta(self, rows, actions):
+        for a in actions:
+            if a.get("update"):
+                r = next(x for x in rows if x["id"] == a["update"]["id"])
+                r.update(a["update"]["set"])
+        return rows
+
+    def test_round_replay_no_double_count_but_reledgers(self):
+        rows = [row(700, owner="bai1", ref="pings#39",
+                    meta=teamlib.fmt_meta({"rounds": "1"}))]
+        ev = verdict_ev("[bai6] /round 异议往返 ｜ 异议")
+        first = clerk_mod.plan(ev, rows, NOW, set())
+        self.assertIn("rounds-count", [a["kind"] for a in first])
+        rows = self._apply_meta(rows, first)
+        # 同一评论事件重放：不再 +1，只重产账组供补缺失
+        again = clerk_mod.plan(ev, rows, NOW, set())
+        kinds = [a["kind"] for a in again]
+        self.assertNotIn("rounds-count", kinds)
+        ledger = next(a for a in again if a["kind"] == "rounds-ledger")
+        self.assertTrue(ledger["comment"]["body"].startswith("轮次：2/3"))
+        self.assertEqual(
+            teamlib.parse_meta(rows[0]["meta"])["rounds"], "2")
+
+    def test_verdict_replay_after_return_reledgers(self):
+        rows = [row(700, owner="bai1", ref="pings#39",
+                    meta=teamlib.fmt_meta({"rounds": "2"}))]
+        ev = verdict_ev("[bai1] /verdict changes ｜ 不行")
+        first = clerk_mod.plan(ev, rows, NOW, set())
+        self.assertIn("rounds-exhausted-row", [a["kind"] for a in first])
+        rows = self._apply_meta(rows, first)  # owner 已转作者 bai6
+        self.assertEqual(rows[0]["owner"], "bai6")
+        # 账 POST 上次失败后重跑同一 verdict：不 noop 吞账，补账+池行
+        again = clerk_mod.plan(ev, rows, NOW, set())
+        kinds = [a["kind"] for a in again]
+        self.assertIn("rounds-ledger", kinds)
+        self.assertIn("rounds-exhausted-row", kinds)
+        self.assertNotIn("verdict-return", kinds)
+        ledger = next(a for a in again if a["kind"] == "rounds-ledger")
+        self.assertTrue(ledger["comment"]["body"].startswith("轮次：3/3"))
+
+    def test_circuit_breaker_keeps_group_whole(self):
+        rows = [row(700, owner="bai1", ref="pings#39",
+                    meta=teamlib.fmt_meta({"rounds": "2"}))]
+        actions = clerk_mod.plan(
+            verdict_ev("[bai1] /verdict changes ｜ 不行"), rows, NOW, set())
+        self.assertTrue(all(a.get("group") for a in actions
+                            if a["writes"]))
+        # recent_writes=19：预算只剩 1，整组丢弃（不只剩计数落板）
+        kept = clerk_mod.emit(actions, recent_writes=19, return_kept=True)
+        self.assertEqual([a["kind"] for a in kept], ["circuit-dropped"])
+        t = FakeTransport({})
+        res = iolive.BoardWriter(t).apply(kept, rows, {}, NOW,
+                                          recent_writes=19)
+        self.assertEqual(res["written"], [])
+        self.assertTrue(res["failed"])  # 计 failed 待重试，不静默
+        self.assertEqual(res["dropped"], len(actions))
+        # 直达 apply 同样整组丢弃
+        res2 = iolive.BoardWriter(FakeTransport({})).apply(
+            actions, rows, {}, NOW, recent_writes=19)
+        self.assertEqual(res2["written"], [])
+        self.assertTrue(res2["failed"])
+        self.assertEqual(res2["dropped"], len(actions))
+
+
+class ReworkB3RoundGuardTest(unittest.TestCase):
+    """B3：/round 当事人与阶段校验。"""
+
+    def test_outsider_and_merge_stage_rejected(self):
+        rows = [row(700, owner="bai1", ref="pings#39",
+                    meta=teamlib.fmt_meta({"rounds": "1"}))]
+        out = clerk_mod.plan(
+            verdict_ev("[bai4] /round 异议往返 ｜ 无关人灌轮次"),
+            rows, NOW, set())
+        self.assertEqual(out[0]["kind"], "noop")
+        self.assertIn("非当事人", out[0]["text"])
+        # 审查者本人可以、作者可以（当事人）
+        for signer in ("bai1", "bai6"):
+            acts = clerk_mod.plan(
+                verdict_ev(f"[{signer}] /round 改派重开 ｜ 重开"),
+                [dict(rows[0])], NOW, set())
+            self.assertIn("rounds-count", [a["kind"] for a in acts], signer)
+        # stage=merge 终审已通过：当事人也不受理
+        merged = [row(700, owner="bai1", ref="pings#39",
+                      meta=teamlib.fmt_meta({"rounds": "1",
+                                             "stage": "merge"}))]
+        out = clerk_mod.plan(
+            verdict_ev("[bai1] /round 异议往返 ｜ 已通过还灌"),
+            merged, NOW, set())
+        self.assertEqual(out[0]["kind"], "noop")
+        self.assertIn("终审通过", out[0]["text"])
+
+
+class ReworkB4LedgerTargetTest(unittest.TestCase):
+    """B4：轮次账落点只认首部锚定声明，正文提及不劫持。"""
+
+    def _ledger_target(self, thread_body):
+        rows = [row(700, owner="bai1", ref="pings#39", meta="")]
+        ev = verdict_ev("[bai1] /verdict changes ｜ 不行",
+                        thread_body=thread_body)
+        acts = clerk_mod.plan(ev, rows, NOW, set())
+        led = next(a for a in acts if a["kind"] == "rounds-ledger")
+        return led["comment"]["repo"], led["comment"]["number"]
+
+    def test_body_mention_and_qingdan_not_hijack(self):
+        head = "代次：2｜执行人：bai6｜审查者：bai1\n"
+        # 正文深处示例提及 + 「清单：」子串：都不认，落 PR 线程
+        body = head + "\n示例：单：by940528-sudo/muse-ops#999\n清单：#888\n"
+        self.assertEqual(self._ledger_target(body), ("muse-pings", 39))
+        # 首部锚定声明认：跨仓与同仓
+        self.assertEqual(self._ledger_target(
+            head + "单：by940528-sudo/muse-ops#83（T2）\n正文 单：#999\n"),
+            ("muse-ops", 83))
+        self.assertEqual(self._ledger_target(
+            "代次：2｜执行人：bai6｜审查者：bai1｜单：#83\n"),
+            ("muse-pings", 83))
+        # 机读行「清单：」不误取为关联单
+        self.assertIsNone(clerk_mod.parse_machine_line(
+            "代次：2｜执行人：bai6｜审查者：bai1｜清单：#888")["issue_no"])
+
+
+class ReworkB5ScanTest(unittest.TestCase):
+    """B5+S3：轮次只取 live 审查行、本仓 error/truncated 出声、
+    上限 capped 分支与轮转。"""
+
+    def _ev(self, snap):
+        return {"type": "schedule", "repo": "muse-pings", "number": None,
+                "key": "schedule", "xrepo": snap}
+
+    def test_live_review_rounds_only(self):
+        rows = [row(600, owner="bai1", ref="pings#39", state="done",
+                    meta=teamlib.fmt_meta({"rounds": "3"})),
+                row(700, owner="bai2", ref="pings#39",
+                    meta=teamlib.fmt_meta({"rounds": "1"}))]
+        snap = {"muse-pings": {"open_issues": [], "open_prs": [
+            {"number": 39, "title": "t",
+             "body": "> 在办 ｜ 板行 700 ｜ 轮次：1/3\n"}]}}
+        # done 旧链 rounds=3 在前：正确块不被改成 3/3（无动作）
+        self.assertEqual(
+            clerk_mod.plan_bookkeep_scan(self._ev(snap), rows, NOW), [])
+
+    def test_home_error_and_truncated_speak(self):
+        snap = {"muse-pings": {"error": "RuntimeError: GET -> 500"},
+                "muse-ops": {"open_issues": [], "open_prs": [],
+                             "truncated": True}}
+        acts = clerk_mod.plan_bookkeep_scan(self._ev(snap), [], NOW)
+        texts = "；".join(a["text"] for a in acts)
+        self.assertIn("muse-pings 快照读取失败", texts)
+        self.assertIn("muse-ops 列表命中上限被截断", texts)
+
+    def test_capped_branch_and_rotation(self):
+        rows = [row(1000 + i, owner="bai6", ref=f"ops#{100 + i}",
+                    kind="work") for i in range(12)]
+        snap = {"muse-ops": {"open_prs": [], "open_issues": [
+            {"number": 100 + i, "title": "t", "body": "正文\n"}
+            for i in range(12)]}}
+        acts = clerk_mod.plan_bookkeep_scan(self._ev(snap), rows, NOW)
+        patches = [a for a in acts if a["kind"] == "status-block"]
+        self.assertEqual(len(patches), clerk_mod.BOOKKEEP_PER_RUN)
+        self.assertTrue(any("上限" in a["text"] for a in acts))
+        # 轮转：换一个轮次时刻，首项不同（后排能轮到）
+        acts2 = clerk_mod.plan_bookkeep_scan(
+            self._ev(snap), rows, NOW + 1800 * 5)
+        first2 = next(a for a in acts2 if a["kind"] == "status-block")
+        self.assertNotEqual(patches[0]["patch_body"]["number"],
+                            first2["patch_body"]["number"])
+
+
+class ReworkSuggestionsTest(unittest.TestCase):
+    """S1 影子按仓分文件；S2 PR 开出不预估行号指针。"""
+
+    def test_local_transport_shadow_per_repo(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            t = iolive.LocalTransport(d)
+            t.post_comment("by940528-sudo/muse-ops", 83, "ops 账")
+            t.post_comment("by940528-sudo/muse-pings", 83, "pings 账")
+            self.assertEqual(
+                t.list_comments("by940528-sudo/muse-ops", 83)[1][0]["body"],
+                "ops 账")
+            self.assertEqual(
+                t.list_comments("by940528-sudo/muse-pings", 83)[1][0]["body"],
+                "pings 账")
+
+    def test_pr_opened_no_guessed_pointer(self):
+        ev = {"type": "pr-opened", "repo": "muse-pings", "number": 43,
+              "action": "opened", "title": "t", "head": "abc1234",
+              "key": "pr-43:opened",
+              "body": "代次：2｜执行人：bai6｜审查者：pool\n正文\n"}
+        acts = clerk_mod.plan(ev, [], NOW, set())
+        kinds = [a["kind"] for a in acts]
+        self.assertIn("review-row", kinds)
+        # 无已有行：不预估 id 写状态块（schedule 下轮以真实 id 补）
+        self.assertNotIn("status-block", kinds)
 
 
 if __name__ == "__main__":

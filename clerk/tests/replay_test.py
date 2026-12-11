@@ -1188,7 +1188,7 @@ class LiveExecutionTest(unittest.TestCase):
             actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         self.assertEqual(ft.issues[89]["state"], "open")
         self.assertIn(89, res["failed"])
-        self.assertIn(("issue-89", 403), res["failed_detail"])
+        self.assertIn(("by940528-sudo/muse-pings#89", 403), res["failed_detail"])  # S4：failed_detail 带仓名
         # 关单失败不发「已关」回执
         self.assertFalse(any("文员回执" in c["body"]
                              for c in ft.issues[89]["comments"]))
@@ -1209,6 +1209,131 @@ class LiveExecutionTest(unittest.TestCase):
         # 提示不走 GitHub 评论：替身单据侧零评论、零 PATCH
         self.assertEqual(ft.patches, [])
         self.assertTrue(all(not i["comments"] for i in ft.issues.values()))
+
+
+class GradedWriteTest(unittest.TestCase):
+    """B 组：写冲突重试一次＋整轮分级退出（用户 2026-12-11 亲点 B）——
+    执行级断言：(a) 已存在行落写撞 409 -> 重读当前行、改动重放、
+    新 sha 重试成功，不记 failed 且并发改动不被覆盖；(b) 重试后仍有
+    个别行失败、其余成功 -> 整轮完成、grade 0（警告口径）；(c) 写
+    尝试全部失败、或多行系统性 403（另有一行成功）-> grade 1。
+    非冲突错误不重试（PUT 次数与无 get 读可证）。"""
+
+    def _row(self, rid, title="原标题", state="ready"):
+        return {"id": rid, "owner": "bai1", "state": state,
+                "blocked_by": [], "lease_until": 0, "gen": 1,
+                "ref": "ops#86", "title": title, "updated": NOW_I - 60,
+                "kind": "work", "src": "", "due": 0, "holder": "",
+                "meta": ""}
+
+    def _remote(self, current, always_conflict=(), force_status=None):
+        """替身远端板：path -> [text, sha]；PUT 的 sha 与现行不符
+        回 409；always_conflict 里的行 PUT 恒 409（重试也撞）；
+        force_status 非空时 PUT 恒回该状态码。"""
+        import teamlib
+
+        class Remote:
+            def __init__(self):
+                self.files = {f"board/{rid}.tsv": [teamlib.dump_row(r), sha]
+                              for rid, (r, sha) in current.items()}
+                self.puts = []
+                self.gets = 0
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append((path, sha))
+                if force_status is not None:
+                    return force_status, {}
+                rid = int(path.split("/")[1].split(".")[0])
+                if rid in always_conflict:
+                    return 409, {}
+                cur = self.files.get(path)
+                if cur is not None and sha != cur[1]:
+                    return 409, {}
+                self.files[path] = [content, f"sha-w{len(self.puts)}"]
+                return 201, {}
+
+            def get_contents(self, repo, path):
+                self.gets += 1
+                cur = self.files.get(path)
+                if cur is None:
+                    return 404, None, None
+                return 200, cur[0], cur[1]
+
+            def delete_contents(self, repo, path, message, sha=None):
+                return 200, {}
+
+        return Remote()
+
+    def test_b_conflict_retry_succeeds_preserving_concurrent_edit(self):
+        import iolive
+        import teamlib
+        snap = self._row(5, title="快照标题")
+        conc = self._row(5, title="并发改过的标题")
+        ft = self._remote({5: (conc, "cur5")})
+        w = iolive.BoardWriter(ft)
+        act = {"kind": "done-row", "text": "置 done", "writes": 1,
+               "draft": None, "done": 5}
+        res = w.apply([act], [snap], {"board/5.tsv": "stale5"}, NOW_I)
+        self.assertEqual(res["written"], [5])
+        self.assertEqual(res["failed"], [])
+        self.assertEqual(iolive.grade_round(res), 0)
+        # 恰两次 PUT（首撞 409＋新 sha 重试）＋一次重读
+        self.assertEqual(len(ft.puts), 2)
+        self.assertEqual(ft.puts[0][1], "stale5")
+        self.assertEqual(ft.puts[1][1], "cur5")
+        self.assertEqual(ft.gets, 1)
+        # 落盘行：本轮改动（done）与并发改动（标题）都在，没互相覆盖
+        stored = teamlib.parse_board(ft.files["board/5.tsv"][0])[0]
+        self.assertEqual(stored["state"], "done")
+        self.assertEqual(stored["title"], "并发改过的标题")
+        self.assertEqual(res["rows"][0]["title"], "并发改过的标题")
+
+    def test_b_persistent_conflict_one_row_warns_grade0(self):
+        import iolive
+        rows = [self._row(5), self._row(6)]
+        ft = self._remote({5: (self._row(5), "cur5"),
+                           6: (self._row(6), "cur6")},
+                          always_conflict=(5,))
+        w = iolive.BoardWriter(ft)
+        acts = [{"kind": "update-row", "text": "改 5", "writes": 1,
+                 "draft": None, "update": {"id": 5, "set": {"state": "doing"}}},
+                {"kind": "update-row", "text": "改 6", "writes": 1,
+                 "draft": None, "update": {"id": 6, "set": {"state": "doing"}}}]
+        res = w.apply(acts, rows,
+                      {"board/5.tsv": "snap5", "board/6.tsv": "cur6"}, NOW_I)
+        self.assertEqual(res["written"], [6])
+        self.assertEqual(res["failed"], [5])
+        self.assertEqual(res["failed_detail"], [(5, 409)])
+        # 整轮完成、另有成功 -> 分级退出 0（警告口径，不判红）
+        self.assertEqual(iolive.grade_round(res), 0)
+
+    def test_b_all_fail_and_systemic_auth_grade1(self):
+        import iolive
+        # 全部写尝试都失败（恒 403，非冲突不重试）-> grade 1
+        ft = self._remote({5: (self._row(5), "cur5"),
+                           6: (self._row(6), "cur6")}, force_status=403)
+        w = iolive.BoardWriter(ft)
+        acts = [{"kind": "update-row", "text": "改 5", "writes": 1,
+                 "draft": None, "update": {"id": 5, "set": {"state": "doing"}}},
+                {"kind": "update-row", "text": "改 6", "writes": 1,
+                 "draft": None, "update": {"id": 6, "set": {"state": "doing"}}}]
+        res = w.apply(acts, [self._row(5), self._row(6)],
+                      {"board/5.tsv": "cur5", "board/6.tsv": "cur6"}, NOW_I)
+        self.assertEqual(res["written"], [])
+        self.assertEqual(res["failed"], [5, 6])
+        self.assertEqual(iolive.grade_round(res), 1)
+        self.assertEqual(len(ft.puts), 2)  # 403 不重试、不重读
+        self.assertEqual(ft.gets, 0)
+        # 系统性：两行 403、另一行成功 -> 仍 grade 1（权限类成片出错）
+        res2 = {"written": [6], "closed": [], "commented": [],
+                "comment_skipped": [], "failed": [5, 7],
+                "failed_detail": [(5, 403), (7, 403)]}
+        self.assertEqual(iolive.grade_round(res2), 1)
+        # 对照：单行 403＋另有成功 -> grade 0（个别失败，警告即可）
+        res3 = {"written": [6], "closed": [], "commented": [],
+                "comment_skipped": [], "failed": [5],
+                "failed_detail": [(5, 403)]}
+        self.assertEqual(iolive.grade_round(res3), 0)
 
 
 class XRepoSourceTest(unittest.TestCase):
