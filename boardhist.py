@@ -112,3 +112,37 @@ def ages_for(clone, rids):
     """批量取版本进入时刻 {rid: epoch|None}（load/stuck 的年龄源）。
     逐行走版本——只对需要年龄的行调用（在办/池 ready），不全板走。"""
     return {rid: entered_at(row_versions(clone, rid)) for rid in rids}
+
+
+def board_commits(clone):
+    """全量走一遍板历史：生成 (epoch, sha, [(status, path), ...])，
+    时刻升序。status 为 git name-status 的首字母（A/M/D/R/C）。
+    stats_extract 的唯一历史入口（设计稿第 5 步）。"""
+    out = _git(clone, "log", "--reverse", "--format=COMMIT %H %ct",
+               "--name-status", "--", "board", "board-archive")
+    cur = None
+    for line in out.splitlines():
+        if line.startswith("COMMIT "):
+            if cur is not None:
+                yield cur
+            _c, sha, epoch = line.split()
+            cur = (int(epoch), sha, [])
+        elif line.strip() and cur is not None:
+            parts = line.split("\t")
+            status = parts[0][:1]
+            path = parts[-1]  # rename 取新路径
+            if (path.startswith("board/") or
+                    path.startswith("board-archive/")) \
+                    and path.endswith(".tsv"):
+                cur[2].append((status, path))
+    if cur is not None:
+        yield cur
+
+
+def file_row_at(clone, sha, path):
+    """某提交时某路径的行内容；不存在/解析不出返回 None。"""
+    text = _git(clone, "show", f"{sha}:{path}")
+    if not text:
+        return None
+    rows = teamlib.parse_board(text)
+    return rows[0] if rows else None
