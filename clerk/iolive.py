@@ -52,7 +52,8 @@ def grade_round(result):
     if not failed:
         return 0
     done_ok = sum(len(result.get(k) or []) for k in
-                  ("written", "closed", "commented", "comment_skipped"))
+                  ("written", "closed", "commented", "comment_skipped",
+                   "patched", "deleted"))
     if done_ok == 0:
         return 1
     auth = sum(1 for _key, st in (result.get("failed_detail") or [])
@@ -115,6 +116,7 @@ class BoardWriter:
         self.board_dir_name = board_dir_name
         self.archive_dir_name = archive_dir_name
         self.archived_ids = set()  # 调用方填：归档 id 集合，新 id 不复用
+        self.simulate_file_deletes = False  # 影子模式置 True：delete_file 只记账不真删
 
     def _put_row(self, row, expect_sha, message):
         """返回 HTTP 状态码（调用方据此区分撞 id 与其他失败）。"""
@@ -177,8 +179,10 @@ class BoardWriter:
         written, skipped_dup, failed, failed_detail = [], [], [], []
         closed, commented, comment_skipped = [], [], []
         patched, patch_skipped = [], []
+        deleted = []
         # 熔断已删（2026-12-11，main）：计轮动作组（B2 group 标记）
-        # 整组全数执行、不拆散丢弃，失败逐项进 failed 出声。
+        # 整组全数执行、不拆散丢弃，失败逐项进 failed 出声；
+        # transfer 删除（ops#87）同口径，不设写入上限、不做熔断记账。
         for a in actions:
             if a.get("patch_body"):
                 # M11 状态块维护：PATCH 前重读正文再拼（快照正文可能
@@ -276,6 +280,31 @@ class BoardWriter:
                             else:
                                 failed.append(number)
                                 failed_detail.append((f"{repo}#{number}", st))
+                continue
+            if a.get("delete_file") and a.get("writes"):
+                # transfer 过期清理（ops#87）：Contents API DELETE 带 sha
+                # （载荷 sha 优先，缺时用快照 shas 补）；影子模式只记账。
+                # 熔断已删：不设上限，失败逐项进 failed 出声。
+                path = a["delete_file"]["path"]
+                if self.simulate_file_deletes:
+                    deleted.append(path)
+                    continue
+                dele = getattr(self.transport, "delete_contents", None)
+                if dele is None:
+                    failed.append(path)
+                    failed_detail.append((path, "no-delete-transport"))
+                    continue
+                sha = a["delete_file"].get("sha") or shas.get(path)
+                name = path.rsplit("/", 1)[-1]
+                st, _ = dele(self.repo, path,
+                             f"{COMMIT_PREFIX} transfer-expired {name}", sha)
+                if st in (200, 201):
+                    deleted.append(path)
+                elif st == 404:
+                    deleted.append(path)  # 已不在：幂等视为已清
+                else:
+                    failed.append(path)
+                    failed_detail.append((path, st))
                 continue
             if a.get("done") and a.get("writes"):
                 row = by_id.get(a["done"])
@@ -425,7 +454,8 @@ class BoardWriter:
                 "failed_detail": failed_detail, "rows": rows,
                 "closed": closed, "commented": commented,
                 "comment_skipped": comment_skipped,
-                "patched": patched, "patch_skipped": patch_skipped}
+                "patched": patched, "patch_skipped": patch_skipped,
+                "deleted": deleted}
 
 
 class LocalTransport:

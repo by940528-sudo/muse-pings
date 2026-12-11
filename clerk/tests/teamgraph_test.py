@@ -232,5 +232,88 @@ class FindingsTest(unittest.TestCase):
             self.assertTrue(x["action"])
 
 
+class PrFindingsTest(unittest.TestCase):
+    """ops#131 两型：post-verdict 无人接。正例＝卡住时点形态
+    （pings 七 PR／ops#114），反例＝任一侧有活行即脱卡。"""
+
+    IS_REVIEW = staticmethod(lambda r: (r.get("kind") or "") == "review")
+
+    def fact(self, ref="pings#37", author="bai2", action="changes",
+             vts=NOW - 5000, head_ts=None):
+        return {"ref": ref, "author": author,
+                "verdicts": [{"action": action, "sha": "abc1234",
+                              "reason": "冲突", "ts": vts}],
+                "head_ts": head_ts}
+
+    def cats(self, rows, facts):
+        f = teamgraph.pr_findings(rows, facts, self.IS_REVIEW)
+        return [x["category"] for x in f]
+
+    def test_variant1_positive(self):
+        # 审查行与实施行都已 done（旧头那轮），作者名下无活行 -> 判卡
+        rows = [mkrow(1, owner="bai1", state="done", kind="review",
+                      ref="pings#37"),
+                mkrow(2, owner="bai2", state="done", kind="work",
+                      ref="pings#37")]
+        f = teamgraph.pr_findings(rows, [self.fact()], self.IS_REVIEW)
+        self.assertEqual([x["category"] for x in f],
+                         ["pr_changes_no_rework"])
+        self.assertEqual(f[0]["owner"], "bai2")
+        self.assertEqual(f[0]["ref"], "pings#37")
+        self.assertEqual(f[0]["since"], NOW - 5000)
+        self.assertTrue(f[0]["waiting_on"] and f[0]["action"])
+
+    def test_variant1_negative_author_rework_row(self):
+        # 返工行已落（#818–824 落行后形态）-> 不判
+        rows = [mkrow(3, owner="bai2", state="ready", kind="work",
+                      ref="pings#37")]
+        self.assertEqual(self.cats(rows, [self.fact()]), [])
+
+    def test_variant1_negative_review_pending(self):
+        # ops#114 现状型：复审行在审查者名下 pending（#825）-> 不判
+        rows = [mkrow(4, owner="bai1", state="ready", kind="review",
+                      ref="ops#114")]
+        fact = self.fact(ref="ops#114", author="bai6")
+        self.assertEqual(self.cats(rows, [fact]), [])
+
+    def test_variant2_positive_approve_moved(self):
+        # approve 后头又动、无人接 -> 只报变体②
+        fact = self.fact(action="approve", head_ts=NOW - 1000)
+        self.assertEqual(self.cats([], [fact]), ["pr_head_no_review"])
+
+    def test_variant2_positive_changes_moved(self):
+        # changes＋头晚于结论＋无人接 -> 两型齐报
+        fact = self.fact(head_ts=NOW - 1000)
+        self.assertEqual(sorted(self.cats([], [fact])),
+                         ["pr_changes_no_rework", "pr_head_no_review"])
+
+    def test_variant2_negative_head_not_moved(self):
+        fact = self.fact(action="approve", head_ts=NOW - 9000)
+        self.assertEqual(self.cats([], [fact]), [])
+
+    def test_variant2_negative_author_row_live(self):
+        rows = [mkrow(5, owner="bai2", state="doing", kind="work",
+                      ref="pings#37")]
+        fact = self.fact(head_ts=NOW - 1000)
+        self.assertEqual(self.cats(rows, [fact]), [])
+
+    def test_unknown_and_empty_verdicts_skipped(self):
+        f1 = self.fact()
+        f1["verdicts"] = None
+        f2 = self.fact()
+        f2["verdicts"] = []
+        self.assertEqual(self.cats([], [f1, f2]), [])
+
+    def test_author_unknown_skips_variant1_only(self):
+        fact = self.fact(author=None, head_ts=NOW - 1000)
+        self.assertEqual(self.cats([], [fact]), ["pr_head_no_review"])
+
+    def test_archived_row_not_live(self):
+        rows = [mkrow(6, owner="bai2", state="ready", kind="work",
+                      ref="pings#37", archived=True)]
+        self.assertEqual(self.cats(rows, [self.fact()]),
+                         ["pr_changes_no_rework"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

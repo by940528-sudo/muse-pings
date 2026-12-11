@@ -595,6 +595,94 @@ class LeaseExpiredTest(unittest.TestCase):
         self.assertEqual(rows[0]["gen"], 2)
 
 
+
+class SupersedesTest(unittest.TestCase):
+    """M5 行取代（ops#82）：新行声明取代旧行，旧行终结留痕、不再催办。"""
+
+    def test_apply_supersedes_terminates_old_with_trace(self):
+        old = mkrow(id=660, owner="bai3", state="ready", gen=2,
+                    title="[核] 验收", kind="check",
+                    meta="sla_nudged=123")
+        new = mkrow(id=700, owner="bai2", title="替代验收")
+        rows = [old, new]
+        olds = team.apply_supersedes(rows, new, [660], "bai2", T)
+        self.assertEqual([o["id"] for o in olds], [660])
+        self.assertEqual(old["state"], "done")
+        self.assertEqual(old["gen"], 3)
+        m = teamlib.parse_meta(old["meta"])
+        self.assertEqual(m["superseded_by"], "700")
+        self.assertEqual(m["superseded_actor"], "bai2")
+        self.assertNotIn("sla_nudged", m)
+        self.assertEqual(teamlib.supersedes_ids(new), [660])
+        self.assertIn("取代 #660", team.fmt_row(new))
+        self.assertIn("已被 #700 取代", team.fmt_row(old))
+
+    def test_superseded_dead_row_no_sla_no_pool_no_reassign(self):
+        # 已终结的被取代行：超龄＋owner 戳过期，reap 零动作
+        old = mkrow(id=660, owner="bai3", state="done", gen=3,
+                    updated=T - 100000, meta="superseded_by=700")
+        changes, changed = team.reap([old], {"bai3": T - 100000, "bai5": T}, T)
+        self.assertEqual((changes, changed), ([], set()))
+        self.assertEqual(old["owner"], "bai3")
+
+    def test_reap_terminates_unfinished_superseded_row(self):
+        # 残留未终结的 superseded_by 行：reap 兜底终结，不退 pool
+        old = mkrow(id=661, owner="bai3", state="ready", gen=1,
+                    updated=T - 100000, meta="superseded_by=700")
+        changes, changed = team.reap([old], {"bai3": T}, T)
+        self.assertEqual(old["state"], "done")
+        self.assertEqual(old["owner"], "bai3")
+        self.assertIn(661, changed)
+        self.assertTrue(any("已被 #700 取代" in c for c in changes))
+
+    def test_supersedes_rejects_missing_done_and_repeat(self):
+        new = mkrow(id=700)
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([new], new, [999], "bai2", T)
+        done = mkrow(id=5, state="done")
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([done, new], new, [5], "bai2", T)
+        sup = mkrow(id=6, state="done", meta="superseded_by=7")
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([sup, new], new, [6], "bai2", T)
+
+
+class CheckRowExemptTest(unittest.TestCase):
+    """M8 验收行（ops#82）：豁免改派／退 pool，超时升级提醒。"""
+
+    def test_check_row_over_sla_escalates_not_pool(self):
+        r = mkrow(id=20, owner="bai4", kind="check",
+                  title="[核] #82 关闭条件核查",
+                  updated=T - 2 * team.T1 - 60,
+                  meta=f"sla_nudged={T - 2 * team.T1}")
+        changes, changed = team.reap([r], {"bai4": T}, T)
+        self.assertEqual(r["owner"], "bai4")  # 不退 pool
+        self.assertEqual(r["state"], "ready")
+        m = teamlib.parse_meta(r["meta"])
+        self.assertEqual(m.get("check_escalated"), str(T))
+        self.assertNotIn("sla_nudged", m)
+        self.assertIn(20, changed)
+        self.assertTrue(any("验收行 #20 超时" in c and "升级提醒" in c
+                            for c in changes))
+        # 升级后 2×T1 内不重复升级
+        changes2, changed2 = team.reap([r], {"bai4": T + 60}, T + 60)
+        self.assertEqual((changes2, changed2), ([], set()))
+
+    def test_check_row_stale_owner_not_reassigned_but_escalates(self):
+        r = mkrow(id=21, owner="bai4", title="验收 ops#82",
+                  updated=T - 2 * team.T1 - 60)
+        changes, _ = team.reap(
+            [r], {"bai4": T - 100000, "bai5": T}, T)
+        self.assertEqual(r["owner"], "bai4")  # 不改派
+        self.assertTrue(any("升级提醒" in c for c in changes))
+
+    def test_pool_check_row_not_freely_claimable(self):
+        r = mkrow(id=22, owner="pool", kind="check", title="[核] x")
+        ok, no = team.pool_split([r], "bai2", None, T)
+        self.assertEqual(ok, [])
+        self.assertIn("验收类行", no[0][1])
+
+
 class StampsBranchWriteTest(unittest.TestCase):
     """Q2：戳写只落 stamps 孤儿分支（sha 与 PUT 都带分支），不碰 main。"""
 
@@ -738,6 +826,31 @@ class SelfReportGateTest(unittest.TestCase):
                 self.assertEqual(team.bai0(), 2)
         finally:
             sys.argv = orig_argv
+
+    def test_no_identity_query_not_blocked_by_member_gate(self):
+        # 对照（PR #44 二审打回项）：身份可缺省的只读查询无 --as/
+        # TEAM_USER 时不被成员门拦；无身份写命令、非成员查询仍拒。
+        orig = (sys.argv, team.cmd_load, os.environ.get("TEAM_USER"))
+        os.environ.pop("TEAM_USER", None)
+        seen = []
+        team.cmd_load = lambda me, who=None, as_json=False: (
+            seen.append(me) or 0)
+        try:
+            import contextlib, io
+            sys.argv = ["team", "load"]
+            self.assertEqual(team.bai0(), 0)      # 查询无身份放行
+            self.assertEqual(seen, [""])
+            sys.argv = ["team", "next"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(team.bai0(), 2)  # 写命令无身份仍拒
+            sys.argv = ["team", "--as", "bai9", "load"]
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(team.bai0(), 2)  # 非成员查询仍拒
+            self.assertEqual(seen, [""])          # 后两例未进 cmd_load
+        finally:
+            sys.argv, team.cmd_load = orig[0], orig[1]
+            if orig[2] is not None:
+                os.environ["TEAM_USER"] = orig[2]
 
 
 class TransportUnifiedTest(unittest.TestCase):

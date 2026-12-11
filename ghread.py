@@ -122,6 +122,108 @@ def linked_issue_numbers(body):
     return _ghsource().linked_issue_numbers(body)
 
 
+# ---------- ops#131：stuck 两型判据的带时刻事实 ----------
+
+import re as _re
+from datetime import datetime as _datetime, timezone as _timezone
+
+_AUTHOR_PREFIX_RE = _re.compile(r"^\[\s*(" + teamlib.MEMBER_SHAPE + r")\b")
+
+
+def _iso_epoch(s):
+    """GitHub ISO8601（...Z）-> epoch；坏值返回 None。"""
+    if not s:
+        return None
+    try:
+        return int(_datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
+                   .replace(tzinfo=_timezone.utc).timestamp())
+    except (ValueError, TypeError):
+        return None
+
+
+def entity_comments_dated(api, ref):
+    """实体评论（带时刻）：[{body, ts}]（ts＝created_at epoch，
+    解析不出为 None）；读不到返回 None。"""
+    tgt = ref_target(ref)
+    if tgt is None:
+        return None
+    repo, num = tgt
+    try:
+        status, data = api("GET", repo, f"issues/{num}/comments?per_page=100")
+    except Exception:
+        return None
+    if status != 200 or not isinstance(data, list):
+        return None
+    return [{"body": c.get("body") or "",
+             "ts": _iso_epoch(c.get("created_at"))}
+            for c in data if isinstance(c, dict)]
+
+
+def verdicts_dated(api, ref):
+    """全部 /verdict 判读（带评论时刻）：[{action, sha, reason, ts}]；
+    评论读不到返回 None。判读仍走 clerk.parse_verdict 唯一实现，
+    本函数只补时刻，不另立判读口径。"""
+    comments = entity_comments_dated(api, ref)
+    if comments is None:
+        return None
+    parse = _clerk().parse_verdict
+    out = []
+    for c in comments:
+        v = parse(c["body"])
+        if v:
+            v = dict(v)
+            v["ts"] = c["ts"]
+            out.append(v)
+    return out
+
+
+def pr_head(api, ref):
+    """PR 当前头 {sha（全）, ts}：ts＝头提交的 committer 时刻，
+    缺时退 author 时刻，再缺为 None；读不到返回 None。"""
+    tgt = ref_target(ref)
+    if tgt is None:
+        return None
+    repo, num = tgt
+    try:
+        status, data = api("GET", repo, f"pulls/{num}")
+    except Exception:
+        return None
+    if status != 200 or not isinstance(data, dict):
+        return None
+    sha = ((data.get("head") or {}).get("sha") or "")
+    if not sha:
+        return None
+    ts = None
+    try:
+        cs, cdata = api("GET", repo, f"commits/{sha}")
+    except Exception:
+        cs, cdata = None, None
+    if cs == 200 and isinstance(cdata, dict):
+        commit = cdata.get("commit") or {}
+        ts = (_iso_epoch((commit.get("committer") or {}).get("date"))
+              or _iso_epoch((commit.get("author") or {}).get("date")))
+    return {"sha": sha, "ts": ts}
+
+
+def pr_author_hint(title):
+    """PR 标题 [baiX] 前缀 -> 作者代号（PR 标题的作者前缀惯例，
+    与 team.row_author 同口径）；认不出返回 None。"""
+    m = _AUTHOR_PREFIX_RE.match(title or "")
+    return m.group(1) if m else None
+
+
+def pr_facts(api, ref, title=""):
+    """stuck 两型判据（ops#131）的 GitHub 侧事实包：
+    {ref, author, verdicts（带时刻列表|None）, head_ts, head_sha}。
+    任一读不到 -> 该字段 None（stuck 侧计数披露，不当无问题）。"""
+    vs = verdicts_dated(api, ref)
+    head = pr_head(api, ref)
+    return {"ref": ref, "author": pr_author_hint(title),
+            "verdicts": vs,
+            "head_ts": head.get("ts") if head else None,
+            "head_sha": head.get("sha") if head else None}
+
+
 def xrepo_snapshot(api, now=None):
     """五仓跨仓快照（xrepos.XRepoSource 唯一实现，只转调；形状与
     文员对账快照完全一致：{仓名: {open_prs, merged_prs,
