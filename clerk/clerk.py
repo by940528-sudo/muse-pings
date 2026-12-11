@@ -1651,17 +1651,33 @@ def bai0(argv=None):
             def delete_contents(self, repo, path, message, sha=None):
                 return team_transport.delete_contents(repo, path, message, sha)
 
-            # M1 issue 侧真投递：走 team_transport.call_api（凭据同 TEAM_AUTH，
-            # workflow 里即 CLERK_GH_TOKEN，四仓 Issues 读写）。
+            # M1 issue 侧真投递：凭据与写板分开——写板走 TEAM_AUTH
+            # （workflow 的 github.token，有 contents:write）；issue 侧走
+            # CLERK_GH_TOKEN（四仓 Issues 读写、无 contents 权限，写板会
+            # 403）。CLERK_GH_TOKEN 环境变量在位时临时切换 TEAM_AUTH
+            # 调用 call_api，调用后恢复；不在位则沿用 TEAM_AUTH。
+            def _issue_api(self, method, repo, path, body=None):
+                old = os.environ.get("TEAM_AUTH")
+                if os.environ.get("CLERK_GH_TOKEN"):
+                    os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+                try:
+                    return team_transport.call_api(method, repo, path, body)
+                finally:
+                    if os.environ.get("CLERK_GH_TOKEN"):
+                        if old is None:
+                            os.environ.pop("TEAM_AUTH", None)
+                        else:
+                            os.environ["TEAM_AUTH"] = old
+
             def patch_issue(self, repo, number, body):
-                return team_transport.call_api("PATCH", repo, f"issues/{number}", body)
+                return self._issue_api("PATCH", repo, f"issues/{number}", body)
 
             def list_comments(self, repo, number):
-                return team_transport.call_api(
+                return self._issue_api(
                     "GET", repo, f"issues/{number}/comments?per_page=100")
 
             def post_comment(self, repo, number, body):
-                return team_transport.call_api(
+                return self._issue_api(
                     "POST", repo, f"issues/{number}/comments", {"body": body})
 
         repo_full = ((payload.get("repository") or {}).get("full_name")

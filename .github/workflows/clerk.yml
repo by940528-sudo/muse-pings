@@ -68,9 +68,12 @@ jobs:
       - name: Run clerk
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
-          TEAM_AUTH: env:CLERK_GH_TOKEN
-          # M1 接线修正：此前误填 github.token（受 job 权限封顶、写不动
-          # issues），改用仓 secret CLERK_GH_TOKEN（四仓 Issues 读写）。
+          # M1 凭据分工：写板（contents）走 github.token（job 权限
+          # contents:write）；issue 关单/评论走 CLERK_GH_TOKEN（四仓
+          # Issues 读写、无 contents 权限）——clerk.py 的 issue 传输
+          # 在位时自动切换。两把混用一把必有一侧 403。
+          TEAM_AUTH: env:GH_BOARD_TOKEN
+          GH_BOARD_TOKEN: ${{ github.token }}
           CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
         run: |
           EVENT_NAME="${{ github.event_name }}"
