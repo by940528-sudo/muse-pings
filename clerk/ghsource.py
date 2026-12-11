@@ -12,9 +12,24 @@
 （与 team 同一凭据通道）；单测可注入假 api。
 """
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def linked_issue_numbers(body):
+    """PR 正文 -> 关联单号（机械关单的关联口径，全队唯一实现）：
+    Closes/Fixes/Resolves #N 关键字（正文任意处）＋首行机读行「单：#N」。
+    机读行只认首行，避免正文随口提及的号被误取正文判机械关单。
+    enrich_payload（本仓事件富化）与 xrepos 跨仓对账共用本函数。"""
+    nums = [int(x) for x in re.findall(
+        r"(?:closes|fixes|resolves)\s+#(\d+)", body or "", re.I)]
+    first = ((body or "").splitlines() or [""])[0]
+    m1 = re.search(r"单\s*[:：]\s*#?(\d+)", first)
+    if m1:
+        nums.append(int(m1.group(1)))
+    return list(dict.fromkeys(nums))
 
 
 class GhSource:
@@ -52,22 +67,12 @@ class GhSource:
         - pull_request merged：按 PR 正文 Closes #N 补 issue_bodies；
         - issue_comment（PR 线程）：补 pr_head 供 /verdict 绑头校验。
         补不到就保持缺省（plan 走「读不到」分支），不抛错给主流程。"""
-        import re as _re
         try:
             if event_name == "pull_request":
                 pr = payload.get("pull_request") or {}
                 if payload.get("action") == "closed" and pr.get("merged"):
                     bodies = {}
-                    nums = [int(x) for x in _re.findall(
-                        r"(?:closes|fixes|resolves)\s+#(\d+)",
-                        pr.get("body") or "", _re.I)]
-                    # 机读行「单：#N」也是关联（clerk plan 同口径）：只认
-                    # 首行，避免正文随口提及的号被误取正文判机械关单。
-                    first = ((pr.get("body") or "").splitlines() or [""])[0]
-                    m1 = _re.search(r"单\s*[:：]\s*#?(\d+)", first)
-                    if m1:
-                        nums.append(int(m1.group(1)))
-                    for no in dict.fromkeys(nums):
+                    for no in linked_issue_numbers(pr.get("body")):
                         bodies[str(no)] = self.issue_body(repo, no)
                     if bodies:
                         payload["issue_bodies"] = bodies
