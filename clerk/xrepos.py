@@ -23,14 +23,22 @@
                                           # M11 状态块维护消费（与 open_prs
                                           # 同一次列表读）；created_at 供
                                           # ops#84 B 无板行检出（仅读 muse-ops）
-      "merged_prs": [{"number", "title", "body"}...],   # 窗口内已合入
+      "merged_prs": [{"number", "title", "body", "merged_at", "base_ref"}...],
+                                          # 窗口内已合入；merged_at 供关单
+                                          # 催办计时，base_ref 只为关联
+                                          # muse-ops 单的 PR 补取（判落地）
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
+      "issue_comments": {"<单号>": [{"body", "created_at", "html_url"}...]
+                                          # 仅 muse-ops：与已合入 PR 关联的
+                                          # 开放单评论（文员自动关单的证据
+                                          # 面）；读取失败该号值为 None
       "error": "...",        # 该仓读取失败时只有此键
       "degraded": [...]}}    # 截断/非 list 逐项降级说明，planner 披露
 plan 侧只消费快照，不感知来源（与 GhSource 同分工）。
 """
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -78,7 +86,24 @@ class XRepoSource:
     def _pr_item(it):
         return {"number": it.get("number"),
                 "title": it.get("title") or "",
-                "body": it.get("body") or ""}
+                "body": it.get("body") or "",
+                "merged_at": (it.get("pull_request") or {}).get(
+                    "merged_at") or "",
+                "base_ref": ""}
+
+    @staticmethod
+    def _ops_linked_numbers(repo, pr):
+        """已合入 PR -> 关联 muse-ops 单号（文员自动关单的关联口径，
+        与实测形态对齐）：标题/正文里的跨仓引用 ops#N 或
+        by940528-sudo/muse-ops#N（后者含前者子串，一式通吃）；
+        muse-ops 本仓 PR 另走 ghsource.linked_issue_numbers
+        （Closes／机读行，同仓口径唯一正本）。"""
+        import ghsource
+        text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
+        nums = [int(x) for x in re.findall(r"(?<![A-Za-z])ops#(\d+)", text)]
+        if repo == "muse-ops":
+            nums += ghsource.linked_issue_numbers(text)
+        return list(dict.fromkeys(nums))
 
     def build_snapshot(self, repos=XREPO_REPOS, now=None):
         """各仓现状快照。now 为 epoch 秒（已合入 PR 的回看窗起点由此算）。
@@ -94,7 +119,7 @@ class XRepoSource:
             full = f"{OWNER}/{repo}"
             entry = {"open_prs": [], "open_issues": [], "merged_prs": [],
                      "issue_bodies": {}, "issue_states": {},
-                     "degraded": []}
+                     "issue_comments": {}, "degraded": []}
             try:
                 opened, deg = self._list_issues(full, "open")
                 if deg:
@@ -133,5 +158,68 @@ class XRepoSource:
             except Exception as e:  # 单仓失败不拖垮整轮：标 error 待 planner 出声跳过
                 entry = {"error": f"{type(e).__name__}: {e}"}
             snap[repo] = entry
+        self._ops_autoclose_extras(snap)
         return snap
+
+    def _ops_autoclose_extras(self, snap):
+        """文员自动关单的证据面补齐（仅 muse-ops，只补候选单）：
+        与已合入 PR 关联的开放 ops 单 -> 补评论（可关标记／待裁／
+        证据帖都在评论里）；关联 PR -> 补 base_ref（判合入的是 dev
+        还是 main）。候选判定双向：PR 标题/正文点名 ops#N，或单
+        正文点名的 PR 恰在已合入快照内。逐项失败只降级披露，
+        评论读不到的单在快照里记 None、planner 本轮跳过该单。"""
+        ops = snap.get("muse-ops")
+        if not ops or ops.get("error"):
+            return
+        open_nums = {it.get("number") for it in ops.get("open_issues") or []}
+        open_nums.discard(None)
+        if not open_nums:
+            return
+        merged_keys = set()
+        linked_prs = []  # (repo, pr dict, ops 单号)
+        for repo, entry in snap.items():
+            if not entry or entry.get("error"):
+                continue
+            for pr in entry.get("merged_prs") or []:
+                merged_keys.add((repo, pr.get("number")))
+                for n in self._ops_linked_numbers(repo, pr):
+                    if n in open_nums:
+                        linked_prs.append((repo, pr, n))
+        candidates = {n for _r, _p, n in linked_prs}
+        for issue in ops.get("open_issues") or []:
+            for repo, num in re.findall(
+                    r"(muse-pings|muse-ops|TRPG-muse|muse-btc|muse-exp)"
+                    r"#(\d+)", issue.get("body") or ""):
+                if (repo, int(num)) in merged_keys:
+                    candidates.add(issue.get("number"))
+        candidates.discard(None)
+        full = f"{OWNER}/muse-ops"
+        for n in sorted(candidates):
+            try:
+                data = self._get(full, f"issues/{n}/comments?per_page=100")
+                if not isinstance(data, list):
+                    raise RuntimeError("评论列表返回非 list")
+                ops["issue_comments"][str(n)] = [
+                    {"body": c.get("body") or "",
+                     "created_at": c.get("created_at") or "",
+                     "html_url": c.get("html_url") or ""}
+                    for c in data]
+            except Exception as e:
+                ops["issue_comments"][str(n)] = None
+                ops["degraded"].append(
+                    f"ops#{n} 评论读取失败（{type(e).__name__}: {e}），"
+                    f"自动关单本轮跳过该单")
+        seen_pr = set()
+        for repo, pr, _n in linked_prs:
+            key = (repo, pr.get("number"))
+            if key in seen_pr or pr.get("base_ref"):
+                continue
+            seen_pr.add(key)
+            try:
+                d = self._get(f"{OWNER}/{repo}", f"pulls/{pr['number']}") or {}
+                pr["base_ref"] = (d.get("base") or {}).get("ref") or ""
+            except Exception as e:
+                ops["degraded"].append(
+                    f"{repo} PR #{pr['number']} base 读取失败"
+                    f"（{type(e).__name__}: {e}），落地分支按未知保守处理")
 
