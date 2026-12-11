@@ -700,6 +700,35 @@ class SelfReportGateTest(unittest.TestCase):
         finally:
             team.begin, team.commit = orig
 
+    def test_bai7_is_member_not_locked_out(self):
+        # bai7 现役成员：--as bai7 不得被成员门拒绝，quota 表含 bai7，
+        # cmd_add --owner bai7 正常落行（PR #44 一审打回项 2）
+        orig = (team.read_state, team.begin, team.commit, sys.argv)
+        team.read_state = lambda: ([], {"bai7": T}, {},
+                                   {"bai7": {"used_pct": "10",
+                                             "quota_rem": "100",
+                                             "reset_at": "2099-01-01 00:00 JST"}})
+        sys.argv = ["team", "--as", "bai7", "quota"]
+        try:
+            import contextlib, io
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(team.bai0(), 0)
+            self.assertIn("bai7", out.getvalue())
+            rows = []
+            team.begin = lambda me, write_stamp=False: T
+            def fake_commit(fn, msg):
+                result = fn(rows, {}, {})
+                return result[1], rows, {}
+            team.commit = fake_commit
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_add("bai1", "bai7", "标题", "ops#93", [])
+            self.assertEqual(rc, 0)
+            self.assertEqual([(r["owner"], r["state"]) for r in rows],
+                             [("bai7", "ready")])
+        finally:
+            team.read_state, team.begin, team.commit, sys.argv = orig
+
     def test_as_non_member_rejected(self):
         orig_argv = sys.argv
         sys.argv = ["team", "--as", "bai9", "quota"]
@@ -747,6 +776,84 @@ class TransportUnifiedTest(unittest.TestCase):
         _st, _d, url = self._run(lambda: team.transport.call_root(
             "GET", "rate_limit"))
         self.assertEqual(url, "https://api.github.com/rate_limit")
+
+
+class DispatchTest(unittest.TestCase):
+    """ops#121 派单标记：带标记 doing 行租约过期不回收（6 小时上限）、
+    待收口段呈现、row_note 续租文案与实现一致（next 不续租）。"""
+
+    def test_marked_row_past_lease_not_reclaimed(self):
+        rows = [mkrow(id=11, owner="bai2", state="doing",
+                      lease_until=T - 1, holder="bai2/x",
+                      meta=f"dispatched={T - 1800}")]
+        changes, changed = team.reap(rows, {"bai2": T}, T)
+        self.assertNotIn(11, changed)
+        self.assertEqual(rows[0]["state"], "doing")
+        self.assertEqual(rows[0]["gen"], 1)
+        self.assertEqual(team.dispatched_ts(rows[0]), T - 1800)
+
+    def test_marker_over_cap_still_reclaimed_and_cleared(self):
+        rows = [mkrow(id=12, owner="bai2", state="doing",
+                      lease_until=T - 1, holder="bai2/x",
+                      meta=f"dispatched={T - team.DISPATCH_CAP - 1}")]
+        changes, changed = team.reap(rows, {"bai2": T}, T)
+        self.assertIn(12, changed)
+        self.assertEqual(rows[0]["state"], "ready")
+        self.assertEqual(rows[0]["gen"], 2)
+        self.assertNotIn("dispatched",
+                         teamlib.parse_meta(rows[0]["meta"]))
+
+    def test_collect_section_lists_own_marked_doing_row(self):
+        mine = mkrow(id=13, owner="bai2", state="doing",
+                     lease_until=T + 600, meta=f"dispatched={T - 600}")
+        other = mkrow(id=14, owner="bai3", state="doing",
+                      lease_until=T + 600, meta=f"dispatched={T - 600}")
+        unmarked = mkrow(id=15, owner="bai2", state="doing",
+                         lease_until=T + 600)
+        lines = team.collect_section([mine, other, unmarked], "bai2", T)
+        self.assertTrue(any("待收口" in ln for ln in lines))
+        self.assertTrue(any("#13" in ln for ln in lines))
+        self.assertFalse(any("#14" in ln for ln in lines))
+        self.assertFalse(any("#15" in ln for ln in lines))
+        self.assertIn("已派子 agent", team.fmt_row(mine))
+
+    def test_row_note_no_longer_claims_next_renews(self):
+        r = mkrow(state="doing", lease_until=T - 1)
+        note = team.row_note(r)
+        self.assertNotIn("再跑一次 next", note)
+        self.assertIn("next 不续租", note)
+        self.assertIn("claim", note)
+
+
+class MicrofixOps88Test(unittest.TestCase):
+    """ops#88 工具微修包（M6+M16 自扫）：输出口径五项。"""
+
+    def test_fmt_jst_independent_of_local_tz(self):
+        # 2026-12-11 09:30 UTC == 18:30 JST
+        import calendar
+        epoch = calendar.timegm((2026, 12, 11, 9, 30, 0, 0, 0, 0))
+        self.assertEqual(team.fmt_jst(epoch), "18:30")
+        self.assertEqual(team.fmt_jst(epoch, "%m-%d %H:%M"), "12-11 18:30")
+
+    def test_gen_note_not_assert_handover(self):
+        note = team.row_note(mkrow(gen=2))
+        self.assertIn("已第 2 代", note)
+        self.assertNotIn("转手／返工过", note)
+        self.assertIn("认领", note)
+
+    def test_summarize_extracts_message_only(self):
+        data = {"message": "board/1.tsv does not match abc",
+                "documentation_url": "https://docs.github.com/x",
+                "status": "409"}
+        out = team._summarize(data)
+        self.assertEqual(out, "board/1.tsv does not match abc")
+        self.assertNotIn("{", out)
+
+    def test_row_id_arg_validation(self):
+        self.assertEqual(team._row_id_arg(["697"], "claim"), 697)
+        self.assertIsNone(team._row_id_arg([], "claim"))
+        self.assertIsNone(team._row_id_arg(["abc"], "claim"))
+        self.assertIsNone(team._row_id_arg(["-1"], "claim"))
 
 
 if __name__ == "__main__":

@@ -154,8 +154,11 @@ class KindAndReviewTest(unittest.TestCase):
 
     def test_duty_members_exclude_arbitrary_owner(self):
         rows = [{"owner": "bai4"}, {"owner": "mallory"}, {"owner": "pool"}]
-        meta = {"bai1": {}, "mallory": {}, "bai0": {}}
-        self.assertEqual(teamlib.duty_members(rows, meta), ["bai1", "bai4"])
+        meta = {"bai1": {}, "mallory": {}, "bai0": {}, "bai7": {}}
+        # bai7 为现役成员（stamps 已有 bai7.txt）：入 MEMBERS 后进值日名单
+        self.assertIn("bai7", teamlib.MEMBERS)
+        self.assertEqual(teamlib.duty_members(rows, meta),
+                         ["bai1", "bai4", "bai7"])
 
 
 class DutyTrioTest(unittest.TestCase):

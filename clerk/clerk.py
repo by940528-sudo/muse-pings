@@ -14,8 +14,11 @@
 第 4 步（跨仓对账，M7）：定时扫描加一段对账——其余四仓（muse-ops／
 TRPG-muse／muse-btc／muse-exp）无本仓事件可达，改由 xrepos 每轮只读
 列现状与活板对账：开放 PR 缺审查行的补建池子审查行；已合入 PR 关联到
-声明机械关闭条件的同仓单据，走第 1 步同款关单＋回执。跨仓事件转发
-不做（旧桩已删），对账只补缺、不覆盖人工已处理状态。
+声明机械关闭条件的同仓单据，走第 1 步同款关单＋回执。2026-12-11 起
+muse-pings 本仓亦入对账（只补开放 PR 的审查行）：本仓事件轮曾静默
+丢行且无重试（熔断丢弃，PR #40/#41/#42/#44），对账兜底补缺；本仓
+合入关单仍走事件链第 1 步，不由对账代关。跨仓事件转发不做（旧桩
+已删），对账只补缺、不覆盖人工已处理状态。
 事件与动作分离；事件源与动作分离。
 
 运行模式（--mode / $CLERK_MODE）：dry-run 为默认且仍是常规态——不写
@@ -28,10 +31,10 @@ CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#21
   干跑不写（见 --dedup-file）；plan 只查 seen 不记 seen——记录在写成功
   后才落（外部评审 P0-6）；live 幂等另靠板上判据（新行 src=来源评论
   id，已存在不重建，见 iolive.py）。
-- 熔断：每小时写入上限 MAX_WRITES_PER_HOUR（v0 试行值 20）按
-  「最近 60 分钟 [clerk] 提交已写数＋本轮计划」合计（emit 的
-  recent_writes 参数；iolive.count_recent_clerk_commits），超了只
-  记日志并丢弃超额部分。
+- 不设写入上限（2026-12-11 删熔断，用户亲示）：旧版每小时 20 项
+  熔断按 [clerk] 提交数计数、超额只记日志并静默丢弃——归档一轮
+  双倍计数即吃光额度，待审行被饿死且无从察觉。计划有几项写几项，
+  失败走 iolive 的 failed 出声＋整轮分级退出（B 方案）。
 - 事件源（外部评审 P0-1）：真实载荷没有 comments/issue_bodies 字段；
   --source gh 时由 ghsource.GhSource 只读 API 补齐（近 N 小时评论、
   单据正文、PR 当前头），输出与夹具同形，plan 不感知来源。
@@ -51,7 +54,8 @@ CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#21
   属后续步骤，不属 v0 干跑范围——v0 不调用它们。
 
 事件范围：pull_request／issues／issue_comment 只处理 muse-pings 本仓
-事件；schedule 轮另带跨仓对账（第 4 步，覆盖其余四仓的 PR 与关联单）。
+事件；schedule 轮另带跨仓对账（第 4 步，覆盖五仓的 PR 与关联单；
+本仓只补开放 PR 的审查行）。
 
 用法（Actions 见 .github/workflows/clerk.yml；本地回放见 clerk/tests/）：
   python3 clerk/clerk.py --event-name pull_request \
@@ -74,7 +78,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import teamlib  # noqa: E402  仓根共享库：Row/ref/戳/额度唯一正本（评审第五节）
 
 PREFIX = "[clerk]"
-MAX_WRITES_PER_HOUR = 20  # v0 试行值，见收敛稿 §4“每小时写入上限熔断”
 JST = timezone(timedelta(hours=9))
 
 MECH_RE = re.compile(r"关闭条件\s*[:：]\s*机械|auto-close\s*:\s*yes", re.I)
@@ -209,13 +212,24 @@ auto_assign_eligible = teamlib.auto_assign_eligible
 # ---------- 第 2 步：机读行／斜杠命令解析（收敛稿 §5 第 2 步） ----------
 
 
+MACHINE_LINE_WINDOW = 5  # 机读行查找窗口：正文前 5 行（见 parse_machine_line）
+
+
 def parse_machine_line(body):
-    """PR 正文首行机读行：代次／执行人／审查者／验收人（只读首行，见规范）。"""
-    lines = (body or "").splitlines()
-    first = lines[0] if lines else ""
+    """PR 正文机读行：代次／执行人／审查者／验收人。
+
+    在正文前 MACHINE_LINE_WINDOW 行内查找（2026-12-11 放宽）：实测
+    作者常把首行写成引用行（> 交件待审｜板行…）、或把机读字段分
+    两行写（首行只有代次、审查者在第二行），只认首行会把合格机读
+    行判缺、待审行漏建（PR #39/#45/#46）。逐行剥引用前缀后拼接
+    查找，字段可跨行分布；窗口外不认，防正文后文随口提及的字段
+    被误取（与 ghsource.linked_issue_numbers 的保守口径分工不同：
+    那边是机械关单的关联判据，仍只认首行）。"""
+    lines = (body or "").splitlines()[:MACHINE_LINE_WINDOW]
+    head = "\n".join(re.sub(r"^\s*>\s?", "", ln) for ln in lines)
     out = {}
     for k, rx in MACHINE_RE.items():
-        m = rx.search(first)
+        m = rx.search(head)
         out[k] = m.group(1) if m else None
     out["is_last"] = (None if out["is_last"] is None
                       else out["is_last"] == "是")
@@ -279,7 +293,7 @@ def parse_ask(body):
 def parse_blocked(body):
     """`/blocked 对象或单号 ｜ 到期动作`（收敛稿 §4）：合法等待登记。
 
-    对象＝代号（bai0..bai6，可带 @）或单号（#NNN 或 NNN，含板行号）；
+    对象＝代号（bai0..bai7，可带 @）或单号（#NNN 或 NNN，含板行号）；
     到期动作必填——它是等待的出口，缺了登记就没有到期可执行。
     返回 {"object", "action"}；action 为 None 表示缺到期动作；格式无法解析返回 None。"""
     rest = find_command(body, "/blocked")
@@ -556,7 +570,7 @@ def plan_ask(ev, rows, now):
     if not a:
         return [noop("含 /ask 但格式无法解析（须为 `/ask @对象 所求一句`），不建行")]
     if a["target"] not in teamlib.VALID_OWNERS:
-        return [noop(f"/ask 对象 {a['target']} 不在成员集合（bai0..bai6/pool），不建行")]
+        return [noop(f"/ask 对象 {a['target']} 不在成员集合（bai0..bai7/pool），不建行")]
     ref = thread_ref(ev)
     dup = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
                 and r["owner"] == a["target"] and a["request"] in r["title"]), None)
@@ -879,7 +893,8 @@ def plan_scan(ev, rows, now, stamps):
 
 # ---------- 第 4 步：跨仓对账（M7，2026-12-11） ----------
 
-XREPO_REPOS = ("muse-ops", "TRPG-muse", "muse-btc", "muse-exp")  # 与 xrepos.XREPO_REPOS 同步：对账范围（pings 本仓走事件，不入对账）
+XREPO_REPOS = ("muse-ops", "TRPG-muse", "muse-btc", "muse-exp",
+               "muse-pings")  # 与 xrepos.XREPO_REPOS 同步：对账范围（五仓；pings 本仓只补开放 PR 审查行，见 plan_xrepo_reconcile）
 
 
 def _xrepo_linked(body):
@@ -890,19 +905,22 @@ def _xrepo_linked(body):
 
 
 def plan_xrepo_reconcile(ev, rows, now):
-    """跨仓对账（M7）：拿四仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
+    """跨仓对账（M7）：拿五仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
     与活板对账，只补两件有真实消费者的缺，不新造动作类型：
-    ① 四仓开放 PR 在板上无对应审查行 -> 建池子审查行（kind=review、
+    ① 五仓开放 PR 在板上无对应审查行 -> 建池子审查行（kind=review、
        owner=pool；ref 写法走 teamlib.make_ref，如 exp#15；机读行读得到
        执行人时标题标「作者 X 不自审」，认领排除在 team 侧按 CR 规矩）。
        对应行含 done 在内一律算「已有」——人工已处理的状态不复活、
        不覆盖；行在 live 板外（已归档）时快照看不见，属已知边界。
-    ② 四仓已合入 PR 以 Closes／机读行关联到同仓单据、单据仍 open 且
+    ② 其余四仓已合入 PR 以 Closes／机读行关联到同仓单据、单据仍 open 且
        正文声明机械关闭条件 -> 走 M1 的关单＋回执评论载荷（comment key
        带仓名防跨仓撞键；同轮多 PR 关同一单只产一组动作）。幂等：
        第一道是快照里的单据状态（已关即跳过），第二道是 iolive 的
        评论标记查存；审查行幂等靠板上 ref＋kind 判据与 iolive 的
        (kind, src) 去重，src 带仓名与 PR 号（xrepo-pr-<仓>-<号>）。
+    muse-pings 本仓只做 ①（2026-12-11 补入对账）：本仓事件轮静默
+    丢行后无任何重试，对账是唯一的补缺路径；②不适用于本仓——本仓
+    合入关单有事件链第 1 步的核行流程，不由对账代关。
     快照缺失（未接 gh 源的干跑）-> 整段跳过；单仓 error -> 出声跳过。"""
     snap = ev.get("xrepo") or {}
     if not snap:
@@ -939,6 +957,8 @@ def plan_xrepo_reconcile(ev, rows, now):
                         "kind": "review", "src": f"xrepo-pr-{repo}-{n}",
                         "title": row_title,
                         "meta": teamlib.fmt_meta({"chain": "1", "xrepo": "1"})}})
+        if repo == "muse-pings":
+            continue  # 本仓只补审查行：合入关单走事件链第 1 步，不代关
         bodies = data.get("issue_bodies") or {}
         states = data.get("issue_states") or {}
         for pr in data.get("merged_prs") or []:
@@ -1064,7 +1084,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             if fix:
                 return [noop(f"PR #{ev['number']} 机读行仍缺（{reason}），补机读行行 #{fix[0]['id']} 已在，不再提醒")]
             if ml["author"]:
-                draft = (f"@{ml['author']} PR #{ev['number']} 正文首行缺有效的机读行（{reason}），文员无法建待审行。\n"
+                draft = (f"@{ml['author']} PR #{ev['number']} 正文开头缺有效的机读行（{reason}），文员无法建待审行。\n"
                          f"请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：bai0`。")
                 return [{"kind": "fix-machine-line-row",
                          "text": f"建「补机读行」行给 {ml['author']}：ref={ref}，PR #{ev['number']} 缺机读行（{reason}）",
@@ -1073,11 +1093,17 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                                  "ref": ref, "kind": "check",
                                  "src": f"pr-{ev['number']}:machine-line",
                                  "title": f"[补机读行] PR #{ev['number']}（{reason}）"}}]
-            draft = (f"PR #{ev['number']} 正文首行缺有效的机读行（{reason}），文员无法建待审行，"
+            draft = (f"PR #{ev['number']} 正文开头缺有效的机读行（{reason}），文员无法建待审行，"
                      f"也无法确定执行人代号。\n请执行人按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：bai0`。")
-            return [{"kind": "needs-human",
-                     "text": f"PR #{ev['number']} 缺机读行（{reason}），且执行人代号未知，补机读行行暂缓，只留评论草稿",
-                     "writes": 0, "draft": draft}]
+            # 作者未知 -> 补行无处落：必须在 PR 上真发提示评论（2026-12-11
+            # 修 #39/#45/#46：旧版只留日志草稿、评论从未发出，作者根本
+            # 不知道行没建成）。评论带 clerk 幂等标记，重放不重复发。
+            return [{"kind": "comment",
+                     "text": f"PR #{ev['number']} 缺机读行（{reason}），且执行人代号未知，补机读行行暂缓，在 PR 上发提示评论",
+                     "writes": 1, "draft": draft,
+                     "comment": {"repo": ev["repo"], "number": ev["number"],
+                                 "key": f"machine-line-{ev['number']}",
+                                 "body": draft}}]
         actions = []
         if fix:
             actions.append({"kind": "row-done",
@@ -1253,11 +1279,10 @@ def plan(ev, rows, now, seen, stamps=None):
 
 # ---------- 输出（干跑：只打日志 + 印评论草稿；实际写入永远是 0） ----------
 
-def emit(actions, recent_writes=0, return_kept=False):
-    """输出计划（干跑：只打日志+草稿）。recent_writes 为最近 60 分钟
-    [clerk] 提交已写数（iolive.count_recent_clerk_commits），熔断按
-    「已写＋本轮计划」合计不超 MAX_WRITES_PER_HOUR（评审 P0-6：旧版
-    只统计单次运行，Actions 每次新进程等于没有护栏）。
+def emit(actions, return_kept=False):
+    """输出计划（干跑：只打日志+草稿）。不设写入上限（2026-12-11
+    删熔断）：计划有几项输出几项，不再按最近 60 分钟提交数丢弃
+    超额部分。
     写入边界校验：带 row 载荷的动作 owner 不在成员集合 -> 当场拦下
     转 needs-human（评审 P0-3），不许把登录名/外部名写成行 owner。"""
     fixed = []
@@ -1272,31 +1297,19 @@ def emit(actions, recent_writes=0, return_kept=False):
         else:
             fixed.append(a)
     actions = fixed
-    budget = max(0, MAX_WRITES_PER_HOUR - max(0, recent_writes))
     planned = sum(a["writes"] for a in actions)
-    kept, dropped, used = [], 0, 0
     for a in actions:
-        if a["writes"] and used + a["writes"] > budget:
-            dropped += 1
-            continue
-        used += a["writes"]
-        kept.append(a)
-    if recent_writes:
-        log(f"熔断预算：最近 60 分钟已写 {recent_writes} 项，本轮上限 {budget} 项")
-    if dropped:
-        log(f"熔断：计划写入 {planned} 项超上限 {budget}（含最近 60 分钟已写 {recent_writes} 项），丢弃 {dropped} 项")
-    for a in kept:
         log(f"计划 [{a['kind']}] {a['text']}")
         if a["draft"]:
             for line in a["draft"].splitlines():
                 log(f"  草稿｜{line}")
     if return_kept:
-        return kept
-    log(f"干跑完成：计划写入 {used} 项，实际写入 0 项（干跑不落行、不改单、不发评论）")
-    return used
+        return actions
+    log(f"干跑完成：计划写入 {planned} 项，实际写入 0 项（干跑不落行、不改单、不发评论）")
+    return planned
 
 
-def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
+def apply_shadow(actions, repo_root, rows, now):
     """影子模式执行（评审第六节）：计划动作经 iolive.BoardWriter 落到
     board-shadow/（LocalTransport，真实 board/ 零写入），评论草稿落
     clerk-drafts/ 文件（不发真实评论），另写一份 run 摘要供逐日 diff。
@@ -1307,7 +1320,7 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
                                 archive_dir_name="board-shadow-archive")
     writer.archived_ids = teamlib.archived_ids_in_dir(
         os.path.join(repo_root, "board-shadow-archive"))
-    result = writer.apply(actions, rows, {}, now, recent_writes=recent_writes)
+    result = writer.apply(actions, rows, {}, now)
     drafts_dir = os.path.join(repo_root, "clerk-drafts")
     os.makedirs(drafts_dir, exist_ok=True)
     n = 0
@@ -1327,7 +1340,8 @@ def apply_shadow(actions, repo_root, rows, now, recent_writes=0):
                 f.write(f"  将发评论：#{a['comment']['number']} key={a['comment'].get('key')} "
                         f"正文首行：{(a['comment'].get('body') or '').splitlines()[0][:80]}\n")
         f.write(f"written={result['written']} skipped_dup={result['skipped_dup']} "
-                f"dropped={result['dropped']} failed={result['failed']} "
+                f"failed={result['failed']} "
+                f"failed_detail={result.get('failed_detail')} "
                 f"closed={result.get('closed')} commented={result.get('commented')} "
                 f"comment_skipped={result.get('comment_skipped')}\n")
     log(f"影子执行：草稿 {n} 份落 clerk-drafts/，摘要 {summary}")
@@ -1450,11 +1464,9 @@ def bai0(argv=None):
         seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
         return 0
     import iolive
-    recent = iolive.count_recent_clerk_commits(
-        iolive.recent_clerk_commits(repo_root, now), now)
-    kept = emit(actions, recent_writes=recent, return_kept=True)
+    kept = emit(actions, return_kept=True)
     if mode == "shadow":
-        result = apply_shadow(kept, repo_root, rows, now, recent_writes=recent)
+        result = apply_shadow(kept, repo_root, rows, now)
     else:  # live（已过 CLERK_LIVE_ENABLE 门禁；切换日动作，见 #212 回帖）
         import team_transport
 
@@ -1464,6 +1476,21 @@ def bai0(argv=None):
 
             def delete_contents(self, repo, path, message, sha=None):
                 return team_transport.delete_contents(repo, path, message, sha)
+
+            def get_contents(self, repo, path):
+                """重读现行文件（iolive 冲突重试用）：Contents GET ->
+                (status, text, sha)，非 200 或形状不对原样回状态码。"""
+                import base64
+                st, data = team_transport.call_api(
+                    "GET", repo, f"contents/{path}")
+                if st != 200 or not isinstance(data, dict):
+                    return st, None, None
+                try:
+                    text = base64.b64decode(
+                        data.get("content") or "").decode("utf-8")
+                except Exception:
+                    return st, None, None
+                return 200, text, data.get("sha")
 
             # M1 issue 侧真投递：凭据与写板分开——写板走 TEAM_AUTH
             # （workflow 的 github.token，有 contents:write）；issue 侧走
@@ -1503,9 +1530,10 @@ def bai0(argv=None):
         writer = iolive.BoardWriter(_RestTransport())
         writer.archived_ids = teamlib.archived_ids_in_dir(
             os.path.join(repo_root, "board-archive"))
-        result = writer.apply(kept, rows, shas, now, recent_writes=recent)
+        result = writer.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
-        f"dropped={result['dropped']} failed={result['failed']} "
+        f"failed={result['failed']} "
+        f"failed_detail={result.get('failed_detail')} "
         f"closed={result.get('closed')} commented={result.get('commented')} "
         f"comment_skipped={result.get('comment_skipped')}")
     if mode == "shadow" and not result["failed"]:
@@ -1513,7 +1541,20 @@ def bai0(argv=None):
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),
                   "w", encoding="utf-8") as f:
             json.dump(sorted(seen), f, ensure_ascii=False)
-    return 0 if not result["failed"] else 1
+    # 分级退出（B 方案）：个别行失败（已重试一次）只警告退出 0，
+    # 靠下一轮幂等重规划自愈；全灭/系统性错误才判红退出 1。
+    code = iolive.grade_round(result)
+    if result["failed"]:
+        if code:
+            log(f"整轮判红：failed={result['failed']} "
+                f"failed_detail={result.get('failed_detail')}"
+                f"（写尝试全部失败或系统性错误）")
+        else:
+            log(f"警告：{len(result['failed'])} 项写失败，整轮已完成、"
+                f"按分级退出 0（失败行下一轮幂等重规划）："
+                f"failed={result['failed']} "
+                f"failed_detail={result.get('failed_detail')}")
+    return code
 
 
 if __name__ == "__main__":
