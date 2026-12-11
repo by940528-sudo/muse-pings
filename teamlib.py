@@ -29,7 +29,8 @@ from urllib.parse import quote, unquote
 
 JST = timezone(timedelta(hours=9))
 
-MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6")
+MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
+           "bai7")  # bai7 2026-12-11 接入（查询面设计稿三节提醒的小修）
 VALID_OWNERS = MEMBERS + ("pool",)
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 

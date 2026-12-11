@@ -207,6 +207,15 @@ class DutyTrioTest(unittest.TestCase):
             self.assertIn(kw, route)
 
 
+class MembersTest(unittest.TestCase):
+    def test_bai7_is_member(self):
+        # bai7 2026-12-11 接入：名单曾只到 bai6，checked_owner 会把
+        # bai7 的行误落 fallback（查询面设计稿三节提醒）。
+        self.assertIn("bai7", teamlib.MEMBERS)
+        self.assertTrue(teamlib.valid_owner("bai7"))
+        self.assertEqual(teamlib.checked_owner("bai7"), ("bai7", False))
+
+
 class ArchiveTest(unittest.TestCase):
     NOW = 1_800_000_000
 
