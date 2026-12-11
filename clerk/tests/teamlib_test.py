@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """teamlib 共享库单测（ops #27 外部评审第五节）：ref 统一、板行新列
-向后兼容、meta 编解码、戳统一形状、eligible/load 口径。
+向后兼容、meta 编解码、戳统一形状、load 口径、kind 归一、审查判定正本。
 用法：python3 clerk/tests/teamlib_test.py [-v]"""
 import os
 import sys
@@ -125,26 +125,40 @@ class AssignTest(unittest.TestCase):
                 {"owner": "bai3", "state": "ready"}]
         self.assertEqual(teamlib.load_count(rows, "bai2"), 2)
 
-    def test_eligible_three_states(self):
-        stamps = {"bai2": stamp(NOW - 60, 30, NOW + 400000),
-                  "bai3": stamp(NOW - 60, None, None),
-                  "bai5": stamp(NOW - 99999, 30, NOW + 400000),
-                  "bai0": stamp(NOW - 60, 30, NOW + 400000)}
-        self.assertEqual(teamlib.eligible("bai2", "bai4", "bai1", stamps, NOW), "ok")
-        self.assertEqual(teamlib.eligible("bai3", "bai4", "bai1", stamps, NOW), "once")
-        self.assertEqual(teamlib.eligible("bai5", "bai4", "bai1", stamps, NOW), "no")
-        self.assertEqual(teamlib.eligible("bai0", "bai4", "bai1", stamps, NOW), "no")
-        self.assertEqual(teamlib.eligible("bai4", "bai4", "bai1", stamps, NOW), "no")
 
-    def test_pick_prefers_ok_over_once(self):
-        rows = []
-        stamps = {"bai3": stamp(NOW - 60, None, None),
-                  "bai2": stamp(NOW - 60, 30, NOW + 400000)}
-        name, status = teamlib.pick_assignee(rows, stamps, "bai4", "bai1", NOW)
-        self.assertEqual((name, status), ("bai2", "ok"))
-        name2, status2 = teamlib.pick_assignee(
-            rows, {"bai3": stamps["bai3"]}, "bai4", "bai1", NOW)
-        self.assertEqual((name2, status2), ("bai3", "once"))
+class KindAndReviewTest(unittest.TestCase):
+    """ops#93：kind 非法归一为空（行不消失）；is_review_row 正本语义。"""
+
+    def test_illegal_kind_normalized_row_kept(self):
+        rows, bad = teamlib.parse_board_checked(
+            teamlib.BOARD_HDR + "\n"
+            "9\tbai1\tready\t\t\t1\tops#93\t[审] 标题\t1\tReview\t\t\t\t\n"
+            "10\tbai1\tready\t\t\t1\tops#93\t普通行\t1\tbogus\t\t\t\t\n")
+        self.assertEqual(bad, [])
+        self.assertEqual([r["kind"] for r in rows], ["", ""])
+        # 归一后审查判定回退标题前缀：第 9 行仍认作审查行，第 10 行不认
+        self.assertTrue(teamlib.is_review_row(rows[0]))
+        self.assertFalse(teamlib.is_review_row(rows[1]))
+
+    def test_review_row_canonical_semantics(self):
+        self.assertTrue(teamlib.is_review_row(
+            {"kind": "review", "title": "无标记"}))
+        # kind 非空只认 kind：kind=work 即使标题带 [审] 也不算审查行
+        self.assertFalse(teamlib.is_review_row(
+            {"kind": "work", "title": "[审] 标题"}))
+        self.assertTrue(teamlib.is_review_row(
+            {"kind": "", "title": "审 某 PR"}))
+        # 标题中段出现标记不算（前缀表，不是包含）
+        self.assertFalse(teamlib.is_review_row(
+            {"kind": "", "title": "讨论 [审] 标记的普通行"}))
+
+    def test_duty_members_exclude_arbitrary_owner(self):
+        rows = [{"owner": "bai4"}, {"owner": "mallory"}, {"owner": "pool"}]
+        meta = {"bai1": {}, "mallory": {}, "bai0": {}, "bai7": {}}
+        # bai7 为现役成员（stamps 已有 bai7.txt）：入 MEMBERS 后进值日名单
+        self.assertIn("bai7", teamlib.MEMBERS)
+        self.assertEqual(teamlib.duty_members(rows, meta),
+                         ["bai1", "bai4", "bai7"])
 
 
 class DutyTrioTest(unittest.TestCase):

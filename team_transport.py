@@ -14,6 +14,7 @@ gh_api.py，写路两度全灭（#254）。v4 起写传输收进本文件，team
 
 接口（供 team 调用）：
   call_root(method, path)        -> (status, data)（API 根路径，如 rate_limit）
+  call_api(method, repo, path)   -> (status, data)（仓内任意 REST 路径）
   get_sha(repo, path, ref=None)  -> (status, sha|None)（ref 指定分支读 sha）
   put_contents(repo, path, content, message, sha=None, branch=None)
                                  -> (status, data)（branch 指定目标分支，
@@ -72,88 +73,51 @@ def _apply_auth(request):
             f"未知 TEAM_AUTH 形式：{kind!r}（只许 surrogate:/file:/env:）")
 
 
+def _request(method, url, body=None):
+    """唯一请求实现：call/call_api/call_root 只差 URL 拼法（ops#93
+    三份合一），请求/异常处理只此一份。网络层失败返回 (0, 说明)，
+    HTTP 错误返回 (状态码, 解析后响应)，不吞错。"""
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(url, data=data, method=method)
+    request.add_header("Accept", "application/vnd.github+json")
+    if data is not None:
+        request.add_header("Content-Type", "application/json")
+    _apply_auth(request)
+    try:
+        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=60) as resp:
+            text = resp.read().decode()
+            try:
+                return resp.status, json.loads(text)
+            except ValueError:
+                return resp.status, text
+    except urllib.error.HTTPError as e:
+        text = e.read().decode()
+        try:
+            return e.code, json.loads(text)
+        except ValueError:
+            return e.code, text
+    except urllib.error.URLError as e:
+        return 0, f"network error: {e}"
+
+
 def call(method, repo, path, body=None, ref=None):
     """调用 Contents API。返回 (status, data)；网络层失败返回 (0, 说明)。
     ref 非空时 GET 带 ?ref=<分支>（读非默认分支文件，如 stamps 分支）。"""
     url = f"{API}/repos/{repo}/contents/{urllib.parse.quote(path, safe='/')}"
     if ref:
         url += "?ref=" + urllib.parse.quote(ref, safe="")
-    data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(url, data=data, method=method)
-    request.add_header("Accept", "application/vnd.github+json")
-    if data is not None:
-        request.add_header("Content-Type", "application/json")
-    _apply_auth(request)
-    try:
-        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=60) as resp:
-            text = resp.read().decode()
-            try:
-                return resp.status, json.loads(text)
-            except ValueError:
-                return resp.status, text
-    except urllib.error.HTTPError as e:
-        text = e.read().decode()
-        try:
-            return e.code, json.loads(text)
-        except ValueError:
-            return e.code, text
-    except urllib.error.URLError as e:
-        return 0, f"network error: {e}"
+    return _request(method, url, body)
 
 
 def call_api(method, repo, path, body=None):
-    """调用任意 REST 路径（{API}/repos/<repo>/<path>），供 team 读单据现状用。
-    返回 (status, data)；网络层失败返回 (0, 说明)。与 call() 的区别只是
-    不写死 /contents/ 前缀。"""
-    url = f"{API}/repos/{repo}/{path}"
-    data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(url, data=data, method=method)
-    request.add_header("Accept", "application/vnd.github+json")
-    if data is not None:
-        request.add_header("Content-Type", "application/json")
-    _apply_auth(request)
-    try:
-        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=60) as resp:
-            text = resp.read().decode()
-            try:
-                return resp.status, json.loads(text)
-            except ValueError:
-                return resp.status, text
-    except urllib.error.HTTPError as e:
-        text = e.read().decode()
-        try:
-            return e.code, json.loads(text)
-        except ValueError:
-            return e.code, text
-    except urllib.error.URLError as e:
-        return 0, f"network error: {e}"
+    """调用任意 REST 路径（{API}/repos/<repo>/<path>），供 team 读单据现状用。"""
+    return _request(method, f"{API}/repos/{repo}/{path}", body)
 
 
 def call_root(method, path, body=None):
     """调用 API 根路径（{API}/<path>，如 rate_limit），供 team 写戳时查
-    GitHub 限额用。返回 (status, data)；网络层失败返回 (0, 说明)。"""
-    url = f"{API}/{path}"
-    data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(url, data=data, method=method)
-    request.add_header("Accept", "application/vnd.github+json")
-    if data is not None:
-        request.add_header("Content-Type", "application/json")
-    _apply_auth(request)
-    try:
-        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=60) as resp:
-            text = resp.read().decode()
-            try:
-                return resp.status, json.loads(text)
-            except ValueError:
-                return resp.status, text
-    except urllib.error.HTTPError as e:
-        text = e.read().decode()
-        try:
-            return e.code, json.loads(text)
-        except ValueError:
-            return e.code, text
-    except urllib.error.URLError as e:
-        return 0, f"network error: {e}"
+    GitHub 限额用。"""
+    return _request(method, f"{API}/{path}", body)
 
 
 def get_sha(repo, path, ref=None):

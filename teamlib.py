@@ -4,7 +4,7 @@
 为什么存在：team 与 clerk.py 各有一套板行／戳／ref／额度逻辑，返回形状
 已经分歧（blocked_by 一边是整数一边是字符串、戳一边元组一边字典），
 补丁越打越散。本库是唯一正本：Row 解析与序列化、ref、戳、额度线、
-eligible／load、常量，两边都只 import，不许再各写一份。
+load、审查判定、常量，两边都只 import，不许再各写一份。
 
 板行列（向后兼容，旧行缺列视为空）：
   id owner state blocked_by lease_until gen ref title updated
@@ -51,6 +51,19 @@ AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点�
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta")
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check")
+
+# 审查行判定正本（ops#93：team 与 clerk 原双份且语义分歧，此处唯一定义；
+# clerk 侧改引在文员单）。kind 列是状态机正本：kind 非空只认 kind；
+# 旧行 kind 为空时回退标题前缀（标题中段出现标记不算，防误判普通行）。
+REVIEW_TITLE_PREFIXES = ("[审]", "[审查]", "[审合]", "[一审]", "[二审]",
+                         "[复审]", "[合入]", "审 ")
+
+
+def is_review_row(row):
+    kind = (row.get("kind") or "")
+    if kind:
+        return kind == "review"
+    return (row.get("title") or "").startswith(REVIEW_TITLE_PREFIXES)
 
 
 # ---------- 板行 ----------
@@ -198,7 +211,9 @@ def _parse_row_parts(p):
         "lease_until": _int_or(p[4]), "gen": _int_or(p[5], 1),
         "ref": normalize_ref(p[6]), "title": p[7],
         "updated": _int_or(p[8]),
-        "kind": ext[0] if ext[0] in ROW_KINDS else (ext[0] or ""),
+        # kind 非法值归一为空（ops#93 施工前声明）：全板读路径不因一行
+        # 坏 kind 让整行消失；状态机只认合法 kind，下次写入自愈。
+        "kind": ext[0] if ext[0] in ROW_KINDS else "",
         "src": ext[1], "due": _int_or(ext[2]), "holder": ext[3],
         "meta": ext[4],
     }
@@ -431,14 +446,15 @@ def quota_numbers(meta, t):
         u = int(used) / 100.0
     except (ValueError, OverflowError):
         return None
-    period = QUOTA_PERIOD_DAYS * 86400
-    tt = min(1.0, max(0.0, (t - (end - period)) / period))
-    return u, tt, tt ** 0.5, meta.get("quota_rem") or "unknown"
+    # √t 公式唯一正本在 quota_allows_new_work，此处只做字符串形状适配
+    _allowed, u, tt, limit = quota_allows_new_work(u * 100, end, t)
+    return u, tt, limit, meta.get("quota_rem") or "unknown"
 
 
 def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
     """自动指派适格（布尔版，D 组回放口径）：非作者、非上一环、戳新鲜、
-    额度未超、排除 bai0。"""
+    额度未超、排除 bai0。生产无调用方；暂留只因 clerk.py 别名导入它
+    （ops#93 登记：文员单删别名与回放引用时同批删除本函数）。"""
     if owner in AUTO_ASSIGN_EXCLUDED:
         return False
     return (owner != author and owner != prev_owner
@@ -449,40 +465,6 @@ def load_count(rows, who):
     """负载口径（唯一）：ready＋doing 行数（审查行是 ready，也算负载）。"""
     return sum(1 for r in rows
                if r["owner"] == who and r["state"] in ("ready", "doing"))
-
-
-def eligible(name, author, prev_owner, stamps, now):
-    """自动指派适格（三态）：'ok' 可派；'once' 额度 unknown 走中间路径
-    「放行一次」（不许默认为没事，但也不冻人）；'no' 不可派。
-    排除：bai0、作者本人、上一环、戳缺失或过期（>T1）。"""
-    if name in AUTO_ASSIGN_EXCLUDED or name == author or name == prev_owner:
-        return "no"
-    st = (stamps or {}).get(name)
-    if st is None or now - st["epoch"] > T1_SEC:
-        return "no"
-    if st.get("used_pct") is None or st.get("reset_at") is None:
-        return "once"
-    allowed, _u, _t, _limit = quota_allows_new_work(
-        st["used_pct"], st["reset_at"], now)
-    return "ok" if allowed else "no"
-
-
-def pick_assignee(rows, stamps, author, prev_owner, now):
-    """自动指派选人：适格者中负载（ready＋doing）最少优先，其次戳最新，
-    再取代号字典序（确定性，回放可断言）。'ok' 优先于 'once'：
-    有正常适格者时不走 unknown 中间路径。返回 (name|None, status)。"""
-    cands = []
-    for name in (stamps or {}):
-        status = eligible(name, author, prev_owner, stamps, now)
-        if status == "no":
-            continue
-        st = stamps[name]
-        cands.append((0 if status == "ok" else 1,
-                      load_count(rows, name), -st["epoch"], name, status))
-    if not cands:
-        return None, "no"
-    cands.sort()
-    return cands[0][3], cands[0][4]
 
 
 # ---------- 身份与写入边界 ----------
@@ -523,14 +505,17 @@ def checked_owner(name, members=None, fallback="bai0"):
 # unknown 不剔除只标注：取不到数不等于没量。
 
 DUTY_EPOCH_DATE = datetime(2026, 12, 8, tzinfo=JST).date()
-DUTY_EXCLUDED = frozenset({"bai0", "bai0", "pool"})
+DUTY_EXCLUDED = frozenset({"bai0", "pool"})
 
 
 def duty_members(rows, stamp_meta):
-    """值日成员集＝derive_members 现算集合去掉 DUTY_EXCLUDED（同一推导，
-    不另写第二套）。"""
+    """值日成员集＝derive_members 现算集合（同一推导，不另写第二套；
+    新人落戳/落行自动入集，不改名单）去掉 DUTY_EXCLUDED，再过
+    MEMBER_SHAPE 形状关：board/stamps 混入的任意 owner 字符串不进
+    值日名单（ops#93 条十四）。"""
     return [n for n in derive_members(rows, (stamp_meta or {}).keys())
-            if n not in DUTY_EXCLUDED]
+            if n not in DUTY_EXCLUDED
+            and re.fullmatch(MEMBER_SHAPE, n)]
 
 
 def _duty_quota(name, stamp_meta, now):

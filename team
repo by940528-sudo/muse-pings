@@ -17,8 +17,8 @@
     GitHub /rate_limit 的 core.remaining。任一源取不到新鲜值就写
     unknown——绝不沿用上一戳的数字（旧逻辑曾把 82% 冻结 80 多分钟，
     2026-12-10 用户亲示升级修复）。--used-pct / --quota-rem /
-    --reset-at 与同名环境变量仍解析（兼容旧轮次正文）但写戳时忽略，
-    next 输出会注明数字来源。
+    --reset-at 与同名环境变量仍解析（兼容旧轮次正文）但一切命令都忽略
+    （含 claim 额度门，ops#93：自报不得影响额度门），next 输出注明来源。
     v7 起戳尾追加三行脚本自写（前三行顺序不变，人不许手填）：
       team_ver: <脚本版本，如 v7>
       brief_ver: <本轮所读 BRIEF.md 的版号，无简报文件写 none>
@@ -43,7 +43,7 @@
   戳）而沉默的 owner 生效——试点期板上还有未迁移者的真实活，误划会让
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
-子命令：next / add / claim / done / dispatch / cancel / retype / reap / quota
+子命令：next / add / claim / done / dispatch / cancel / retype / reap / quota / doctor
 add --supersedes <旧行号[,旧行号...]>（M5，ops#82）：新行声明取代旧行，
 旧行同动作终结（done、gen+1、meta 记 superseded_by/at/actor 留痕），
 新行 meta 记 supersedes；被取代行不再被 SLA 催办、不改派、不退 pool。
@@ -52,14 +52,17 @@ ready 超 2×T1 未办改升级提醒（meta check_escalated、next 点名）。
 dispatch <id> 给本人 doing 行落派单标记（meta dispatched=<时刻>）：父轮派
 子 agent 后即收轮、不阻塞等待；带标记行在标记 6 小时内不被租约回收，
 下一轮 next 的「待收口」段会把行端回来先收口（claim 续办即清标记）。
+doctor 一键只读自检（ops#89 M15）：环境／凭据／工具版本／BRIEF／板与戳／用量源逐环报 PASS/WARN/FAIL，
+任一 FAIL exit 1；不写板、不写戳、不写仓，凭据只报形式不报值。
 cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 done、
 他人行不许销）；retype <id> <kind> 转行类型（kind ∈ work/review/ask/
 veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
 额度门有关行豁免：行 ref 的 PR 已合入/关闭时 claim→done 关行不经门
 （工具机械查 PR 状态，用户 2026-12-10 16:20 亲示；新活认领照旧拦）。
-quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，新人落戳即
-自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与戳内余量；
-无戳者显式列「未迁移、无数据」，不静默缺席。
+quota 为只读视图：成员集合＝derive_members 现算（stamps/ 全部文件 ∪
+board 出现过的 owner，新人落戳或被派单即自动入表）过 bai+数字形状关，
+逐人列最后戳时刻与戳内余量；无戳者显式列「未迁移、无数据」，
+不静默缺席。
 身份：环境变量 TEAM_USER 或 --as <代号>（bai+数字，如 bai0、bai7）。
 行列：id owner state blocked_by lease_until gen ref title updated
 kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
@@ -373,8 +376,9 @@ def commit(fn, message, retries=5):
 
 
 # 旧自报值（bai0() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
-# 填入）。v9 起写戳不再用它：三数由 fresh_stamp_report 机械取数，自报
-# 参数只保留解析兼容（旧轮次正文还带着），写戳时忽略并在 next 注明。
+# 填入）。只保留解析兼容（旧轮次正文还带着）：写戳三数由
+# fresh_stamp_report 机械取数，非 next 命令额度门只读上一戳，
+# 自报值不被任何路径消费（ops#93）。
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 
@@ -756,9 +760,11 @@ def begin(me, write_stamp=False):
         quota = report["quota_rem"]
         reset = report["reset_at"]
     else:
-        used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
-        quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
-        reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
+        # 自报参数一切命令忽略（ops#93）：非 next 命令的额度门只读
+        # 上一戳的机械取数值，自报 --used-pct 不得绕过软档硬拦。
+        used = prev.get("used_pct") or "unknown"
+        quota = prev.get("quota_rem") or "unknown"
+        reset = prev.get("reset_at") or "unknown"
     bver, statics, scenes, changes = brief_info()
     gap = str(t - prev_epoch) if prev_epoch else "none"
     content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
@@ -969,16 +975,9 @@ def fmt_row(r, by_id=None):
 
 # ---------- 池行呈现分段（next 输出层；用户 2026-12-10 15:57 亲示） ----------
 
-REVIEW_TITLE_PREFIXES = ("[审]", "[审查]", "[审合]", "[一审]", "[二审]",
-                         "[复审]", "[合入]")
-
-
-def is_review_row(r):
-    """审查行判定：kind 列为主，旧行无 kind 时用标题前缀兜底
-    （与 teamlib／文员的 kind 口径一致）。"""
-    if (r.get("kind") or "") == "review":
-        return True
-    return (r.get("title") or "").startswith(REVIEW_TITLE_PREFIXES)
+# 审查行判定正本在 teamlib（ops#93），此处只留别名供本文件调用点。
+REVIEW_TITLE_PREFIXES = teamlib.REVIEW_TITLE_PREFIXES
+is_review_row = teamlib.is_review_row
 
 
 def row_author(r, members=None):
@@ -1244,6 +1243,12 @@ def apply_supersedes(rows, new_row, old_ids, me, t):
 
 
 def cmd_add(me, owner, title, ref, blocked_by, supersedes=()):
+    if not teamlib.valid_owner(owner):
+        # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
+        # 不许先落板再靠回收兜底。合法集合＝MEMBERS＋pool。
+        raise BusinessError(
+            f"add refused: owner {owner!r} 不在合法集合 "
+            f"{'/'.join(teamlib.VALID_OWNERS)} 内，未落行")
     t = begin(me)
 
     def fn(rows, stamps, shas):
@@ -1513,12 +1518,13 @@ def cmd_reap(me):
 
 
 def cmd_quota(me):
-    """只读余量视图：成员集合＝stamps/ 全部文件 ∪ board 出现过的 owner
-    （不写死名单；新人落戳或被派单即自动入表）。不写戳、不回收。"""
+    """只读余量视图：成员集合＝teamlib.derive_members 现算（stamps ∪
+    board owner，新人落戳或被派单即自动入表）过 MEMBER_SHAPE 形状关，
+    board/stamps 混入的任意 owner 字符串不入表。不写戳、不回收。"""
     rows, stamps, _shas, meta = read_state()
     t = now()
-    members = set(stamps) | {r["owner"] for r in rows}
-    members.discard("pool")
+    members = [n for n in teamlib.derive_members(rows, stamps)
+               if re.fullmatch(teamlib.MEMBER_SHAPE, n)]
 
     def jst(ts, fmt="%m-%d %H:%M"):
         return fmt_jst(ts, fmt)
@@ -1538,6 +1544,196 @@ def cmd_quota(me):
     return 0
 
 
+
+# ---------- doctor 一键自检（ops#89 M15，只读） ----------
+
+def doctor_auth_kind(env=None):
+    """TEAM_AUTH 只报形式（surrogate/file/env），绝不回值。未设＝默认 surrogate。
+
+    kind 只许白名单且须带冒号：无冒号的裸值（误把令牌本身设进 TEAM_AUTH）
+    或未知形式一律回固定串「非法形式」，原值永不出现在返回值里——doctor
+    完整输出按 ops#89 要回帖外贴，任何回显都可能泄凭据。
+    """
+    raw = (env if env is not None else os.environ).get(
+        "TEAM_AUTH", "surrogate:custom.github")
+    kind, sep, _val = raw.partition(":")
+    if sep and kind in ("surrogate", "file", "env"):
+        return kind
+    return "非法形式"
+
+
+def doctor_safe_url(url):
+    """URL 打印前脱敏：剥 userinfo 与 query/fragment，只留 scheme/host/path。
+
+    origin 若内嵌凭据（https://<token>@github.com/... 或 ?token=...），
+    原样打印会随 doctor 完整输出外贴泄漏。scp 式 git@host:path 无凭据，
+    原样保留 host/path 部分亦可，此处同样剥掉 @ 前段统一处理。
+    """
+    url = (url or "").strip()
+    if not url:
+        return url
+    url = url.split("?", 1)[0].split("#", 1)[0]
+    m = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*://)(?:[^/@\s]+@)?(.*)$", url)
+    if m:
+        return m.group(1) + m.group(2)
+    m = re.match(r"^(?:[^/@\s]+@)?([^/\s]+[:/].*)$", url)
+    return m.group(1) if m else "(无法解析的 origin)"
+
+
+def doctor_sanitize(text, env=None):
+    """doctor 输出收口脱敏：外部输入（环境变量、URL、异常信息）回显前过此关。
+
+    剥 URL userinfo/query、抹已知令牌形态，并把 TEAM_AUTH 原值及其值段
+    （env: 形式下被指变量的值）若出现在文本中一律替换；冒号前段只在
+    不是合法形式名（surrogate/file/env）时才抹，合法形式名是 doctor
+    应报告的信息（只报形式不报值），非法前段可能是误填的凭据本体。
+    异常信息可能带出这些（如 transport 的未知形式报错、git fetch
+    stderr 里的 URL）。
+    """
+    env = os.environ if env is None else env
+    out = str(text)
+    raw = env.get("TEAM_AUTH", "")
+    kind, _sep, value = raw.partition(":")
+    secrets_to_hide = [raw, value]
+    if kind not in ("surrogate", "file", "env"):
+        secrets_to_hide.append(kind)
+    if raw.startswith("env:"):
+        secrets_to_hide.append(env.get(raw[4:], ""))
+    for s in secrets_to_hide:
+        if s and len(s) >= 4:
+            out = out.replace(s, "***")
+    out = re.sub(r"([A-Za-z][A-Za-z0-9+.-]*://)[^/@\s]+@",
+                 r"\1***@", out)
+    out = re.sub(r"([?&][^=\s&]*(?:token|key|secret|auth|password)"
+                 r"[^=\s&]*=)[^&\s]+", r"\1***", out, flags=re.I)
+    out = re.sub(r"\b(?:gh[pousr]_[A-Za-z0-9_]{8,}|github_pat_\S+|hsurr:\S+)",
+                 "***", out)
+    return out
+
+
+def doctor_exit(checks):
+    """checks: [(环, PASS|WARN|FAIL, 说明)]。任一 FAIL -> 1，否则 0。"""
+    return 1 if any(st == "FAIL" for _n, st, _d in checks) else 0
+
+
+def _doctor_run(checks, name, fn):
+    try:
+        status, detail = fn()
+    except Exception as e:  # 自检本身不崩：哪一环炸就报哪一环
+        status, detail = "FAIL", f"{type(e).__name__}: {e}"
+    # 收口脱敏：detail 可能回显环境变量/URL/异常信息，打印前统一过关
+    checks.append((name, status, doctor_sanitize(detail)))
+
+
+def cmd_doctor(me):
+    """一键只读自检：逐环报清，问题指出是哪一环，不写任何状态。"""
+    checks = []
+
+    def c_python():
+        v = sys.version_info
+        ok = v >= (3, 8)
+        return ("PASS" if ok else "FAIL",
+                f"python {v.major}.{v.minor}.{v.micro}"
+                + ("" if ok else "（须 >=3.8，换 python3 再跑）"))
+    _doctor_run(checks, "环境·python", c_python)
+
+    def c_clone():
+        if not os.path.isdir(os.path.join(CLONE, ".git")):
+            return "FAIL", f"克隆不存在：{CLONE}（设 TEAM_CLONE 或先跑一次 next 建克隆）"
+        url = git("remote", "get-url", "origin", check=False).stdout.strip()
+        if "muse-pings" not in url:
+            return "FAIL", (f"origin 不是 muse-pings："
+                            f"{doctor_safe_url(url) or '(无 origin)'}")
+        f = git("fetch", "-q", "origin", check=False)
+        if f.returncode != 0:
+            return "FAIL", f"git fetch 失败（网络/通道环）：{f.stderr.strip()[:200]}"
+        cnt = git("rev-list", "--left-right", "--count",
+                  "HEAD...origin/main", check=False).stdout.split()
+        behind = cnt[1] if len(cnt) == 2 else "?"
+        if behind not in ("0", "?"):
+            return "WARN", f"克隆 {CLONE} 落后 origin/main {behind} 提交（git pull 同步）"
+        return "PASS", f"克隆 {CLONE}，origin=muse-pings，fetch 通，与 origin/main 同步"
+    _doctor_run(checks, "环境·克隆/git通道", c_clone)
+
+    def c_auth():
+        kind = doctor_auth_kind()
+        if kind not in ("surrogate", "file", "env"):
+            return "FAIL", f"TEAM_AUTH 形式非法：{kind}（只许 surrogate:/file:/env:）"
+        rem = rate_limit_remaining()
+        if rem is None:
+            return "FAIL", (f"凭据形式 {kind}，但 /rate_limit 探针不通"
+                            "（凭据不可用或网络环；查 TEAM_AUTH 配置）")
+        return "PASS", f"凭据形式 {kind}，/rate_limit 探针通，quota_rem={rem}（只验读通，未真写）"
+    _doctor_run(checks, "凭据", c_auth)
+
+    def c_version():
+        diffs = []
+        for name in ("team", "teamlib.py", "team_transport.py"):
+            local = git("hash-object", os.path.join(os.path.dirname(os.path.abspath(__file__)), name),
+                        check=False).stdout.strip()
+            remote = git("rev-parse", f"origin/main:{name}",
+                         check=False).stdout.strip()
+            if local and remote and local != remote:
+                diffs.append(name)
+        if diffs:
+            return "WARN", (f"team {TEAM_VER}，本地与 origin/main 不一致："
+                            f"{'、'.join(diffs)}（git pull 后再跑）")
+        return "PASS", f"team {TEAM_VER}，team/teamlib/team_transport 与 origin/main 一致"
+    _doctor_run(checks, "工具版本", c_version)
+
+    def c_brief():
+        ver, _s, _sc, _ch = brief_info()
+        return "PASS", f"BRIEF 正本可达，brief_ver={ver}"
+    _doctor_run(checks, "BRIEF可达性", c_brief)
+
+    def c_board():
+        tree = git("ls-tree", "-r", "--name-only", "origin/main",
+                   check=False).stdout.splitlines()
+        board = [x for x in tree if x.startswith("board/") and x.endswith(".tsv")]
+        if not board:
+            return "FAIL", "origin/main 上 board/ 无行文件（板环异常）"
+        return "PASS", f"板可读，board/ 共 {len(board)} 行文件"
+    _doctor_run(checks, "板连通性", c_board)
+
+    def c_stamp():
+        tree = git("ls-tree", "-r", "--name-only", "origin/stamps",
+                   check=False)
+        if tree.returncode != 0:
+            return "FAIL", "stamps 分支不可达（戳环异常）"
+        names = [x for x in tree.stdout.splitlines()
+                 if x.startswith("stamps/") and x.endswith(".txt")]
+        mine = git("show", f"origin/stamps:stamps/{me}.txt",
+                   check=False).stdout
+        ts, meta = parse_stamp(mine)
+        if not ts:
+            return "WARN", f"stamps 分支可达（{len(names)} 戳），但本人 {me} 无戳（跑一次 next 落戳）"
+        missing = [k for k in ("used_pct", "quota_rem", "reset_at")
+                   if k not in meta]
+        if missing:
+            return "WARN", f"本人戳可读但缺三值：{'、'.join(missing)}（跑一次 next 重写戳）"
+        return "PASS", f"stamps 分支可达（{len(names)} 戳），本人戳三值齐"
+    _doctor_run(checks, "戳连通性", c_stamp)
+
+    def c_usage():
+        if os.path.isfile(SUBSCRIPTION_STATUS_BIN) and os.access(
+                SUBSCRIPTION_STATUS_BIN, os.X_OK):
+            return "PASS", f"用量源 {SUBSCRIPTION_STATUS_BIN} 存在且可执行"
+        return "FAIL", (f"用量源 {SUBSCRIPTION_STATUS_BIN} 不存在或不可执行"
+                        "（used_pct/reset_at 将写 unknown）")
+    _doctor_run(checks, "用量取数源", c_usage)
+
+    print(f"== team doctor · {me} ==")
+    for name, status, detail in checks:
+        print(f"[{status}] {name}：{detail}")
+    bad = [n for n, st, _d in checks if st == "FAIL"]
+    warn = [n for n, st, _d in checks if st == "WARN"]
+    if bad:
+        print(f"结论：FAIL，坏环：{'、'.join(bad)}")
+    elif warn:
+        print(f"结论：可用，有警告：{'、'.join(warn)}")
+    else:
+        print("结论：全环 PASS")
+    return doctor_exit(checks)
 QUERY_CMDS = ("find", "show", "chain", "stuck", "load")
 
 
@@ -1715,6 +1911,13 @@ def bai0():
         print(__doc__)
         return 2
     cmd = args[0]
+    if me and me not in teamlib.MEMBERS:
+        # 成员门排在命令判定之后：身份可缺省的只读查询（QUERY_CMDS）
+        # 无 --as/TEAM_USER 时放行；me 非空但非成员一律拒（查询也不例外），
+        # 写命令无身份由下一道门拒。
+        print(f"error: --as {me!r} 不在成员集合 "
+              f"{'/'.join(teamlib.MEMBERS)} 内", file=sys.stderr)
+        return 2
     if not me and cmd not in QUERY_CMDS:
         print(__doc__)
         return 2
@@ -1750,6 +1953,8 @@ def bai0():
                              strict="--strict" in args)
         if cmd == "quota":
             return cmd_quota(me)
+        if cmd == "doctor":
+            return cmd_doctor(me)
         if cmd == "next":
             return cmd_next(me)
         if cmd == "reap":
