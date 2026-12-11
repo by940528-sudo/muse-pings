@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""boardhist 单测（查询面第 2 步）：临时 git 仓夹具——按行走版本、
+转移序列、版本时间（当前 (state, owner) 组合进入时刻）。
+用法：python3 clerk/tests/boardhist_test.py [-v]"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import boardhist  # noqa: E402
+import teamlib  # noqa: E402
+
+E1, E2, E3, E4, E5 = 1796800000, 1796801000, 1796802000, 1796803000, 1796804000
+
+
+def row(rid=5, owner="bai1", state="ready", title="活", gen=1, meta=""):
+    return {"id": rid, "owner": owner, "state": state, "blocked_by": [],
+            "lease_until": 0, "gen": gen, "ref": "ops#1", "title": title,
+            "updated": 0, "kind": "work", "src": "", "due": 0,
+            "holder": "", "meta": meta}
+
+
+class HistRepo(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="boardhist-")
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@t")
+        self.git("config", "user.name", "t")
+        os.makedirs(os.path.join(self.dir, "board"))
+        self._put("board/5.tsv", row(), E1)
+        self._put("board/5.tsv", row(state="doing", gen=2), E2)
+        self._put("board/5.tsv", row(owner="bai2", state="doing", gen=3), E3)
+        os.makedirs(os.path.join(self.dir, "board-archive"))
+        os.rename(os.path.join(self.dir, "board", "5.tsv"),
+                  os.path.join(self.dir, "board-archive", "5.tsv"))
+        self._put("board-archive/5.tsv",
+                  row(owner="bai2", state="done", gen=3), E4, add_path="-A")
+        self._put("board-archive/5.tsv",
+                  row(owner="bai2", state="done", gen=3, title="活（改名）"),
+                  E5)
+
+    def git(self, *args, env_extra=None):
+        env = dict(os.environ)
+        if env_extra:
+            env.update(env_extra)
+        r = subprocess.run(["git", "-C", self.dir] + list(args),
+                           capture_output=True, text=True, env=env)
+        assert r.returncode == 0, r.stderr
+        return r
+
+    def _put(self, path, r, epoch, add_path=None):
+        with open(os.path.join(self.dir, path), "w", encoding="utf-8") as f:
+            f.write(teamlib.dump_row(r))
+        self.git("add", add_path or path)
+        env = {"GIT_AUTHOR_DATE": f"@{epoch} +0000",
+               "GIT_COMMITTER_DATE": f"@{epoch} +0000"}
+        self.git("commit", "-q", "-m", f"v{epoch}", env_extra=env)
+
+    def test_versions_walk_board_and_archive(self):
+        vs = boardhist.row_versions(self.dir, 5)
+        self.assertEqual([e for e, _ in vs], [E1, E2, E3, E4, E5])
+        self.assertEqual([r["state"] for _, r in vs],
+                         ["ready", "doing", "doing", "done", "done"])
+
+    def test_transitions_and_entered_at(self):
+        vs = boardhist.row_versions(self.dir, 5)
+        tr = boardhist.transitions(vs)
+        self.assertEqual(tr[0]["changed"], ["created"])
+        self.assertIn("state", tr[1]["changed"])
+        self.assertIn("owner", tr[2]["changed"])
+        # 当前组合 (done, bai2) 自 E4 进入；E5 只改标题不重置版本时间
+        self.assertEqual(boardhist.entered_at(vs), E4)
+        self.assertEqual(boardhist.ages_for(self.dir, [5]), {5: E4})
+
+    def test_dispatched_marker_events(self):
+        vs = [(E1, row(state="doing")),
+              (E2, row(state="doing",
+                       meta=teamlib.fmt_meta({"dispatched": str(E2)}))),
+              (E3, row(state="doing"))]
+        tr = boardhist.transitions(vs)
+        self.assertEqual(tr[1]["dispatched"], "set")
+        self.assertEqual(tr[2]["dispatched"], "cleared")
+
+    def test_missing_row(self):
+        self.assertEqual(boardhist.row_versions(self.dir, 999), [])
+        self.assertIsNone(boardhist.entered_at([]))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

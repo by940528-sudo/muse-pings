@@ -88,7 +88,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v14"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v15"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1454,6 +1454,29 @@ def cmd_quota(me):
     return 0
 
 
+QUERY_CMDS = ("find", "show", "chain", "stuck", "load")
+
+
+def cmd_show(me, tid, as_json=False, with_chain=False):
+    """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不 reap），
+    历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
+    import boardsnap
+    import boardhist
+    import teamquery
+    snap = boardsnap.snapshot()
+    versions = boardhist.row_versions(boardsnap.clone_dir(), tid)
+    res = teamquery.show_result(snap, tid, now(), versions=versions,
+                                with_chain=with_chain)
+    if res is None:
+        print(f"no such task #{tid}")
+        return 1
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_show(res)))
+    return 0
+
+
 def _valid_report(kind, v):
     if v is None or v == "unknown":
         return True
@@ -1494,11 +1517,21 @@ def bai0():
             print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为{want}）",
                   file=sys.stderr)
             return 2
-    if not args or not me:
+    if not args:
         print(__doc__)
         return 2
     cmd = args[0]
+    if not me and cmd not in QUERY_CMDS:
+        print(__doc__)
+        return 2
     try:
+        if cmd == "show":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            tid = _row_id_arg(rest, "show")
+            if tid is None:
+                return 2
+            return cmd_show(me, tid, as_json="--json" in args,
+                            with_chain="--chain" in args)
         if cmd == "quota":
             return cmd_quota(me)
         if cmd == "next":
