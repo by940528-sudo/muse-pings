@@ -1126,10 +1126,20 @@ class LiveExecutionTest(unittest.TestCase):
             def delete_contents(self, repo, path, message, sha=None):
                 return 200, {}
 
+            def get_issue(self, repo, number):
+                # M11 状态块维护重读正文（ops#83）
+                return 200, {"body": self.issues.get(number, {})
+                             .get("body", "")}
+
             def patch_issue(self, repo, number, body):
                 self.patches.append((repo, number, body))
                 if patch_status in (200, 201):
-                    self.issues[number]["state"] = body.get("state", "open")
+                    ent = self.issues.setdefault(
+                        number, {"state": "open", "comments": []})
+                    if body.get("state"):
+                        ent["state"] = body["state"]
+                    if body.get("body") is not None:
+                        ent["body"] = body["body"]
                 return patch_status, {}
 
             def list_comments(self, repo, number):
@@ -1158,8 +1168,9 @@ class LiveExecutionTest(unittest.TestCase):
         w = iolive.BoardWriter(ft)
         res = w.apply(actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         # 执行级断言：真实 PATCH 调用 + 目标单终态 closed
-        self.assertEqual(ft.patches,
-                         [("by940528-sudo/muse-pings", 89, {"state": "closed"})])
+        self.assertEqual(
+            [p for p in ft.patches if "state" in p[2]],
+            [("by940528-sudo/muse-pings", 89, {"state": "closed"})])
         self.assertEqual(ft.issues[89]["state"], "closed")
         self.assertEqual(res["closed"], [89])
         self.assertEqual(res["failed"], [])
@@ -1186,7 +1197,7 @@ class LiveExecutionTest(unittest.TestCase):
             actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         self.assertEqual(ft.issues[89]["state"], "open")
         self.assertIn(89, res["failed"])
-        self.assertIn(("issue-89", 403), res["failed_detail"])
+        self.assertIn(("by940528-sudo/muse-pings#89", 403), res["failed_detail"])  # S4：failed_detail 带仓名
         # 关单失败不发「已关」回执
         self.assertFalse(any("文员回执" in c["body"]
                              for c in ft.issues[89]["comments"]))
@@ -1424,9 +1435,18 @@ class XRepoReconcileTest(unittest.TestCase):
             def delete_contents(self, repo, path, message, sha=None):
                 return 200, {}
 
+            def get_issue(self, repo, number):
+                return 200, {"body": self.issues.get((repo, number), {})
+                             .get("body", "")}
+
             def patch_issue(self, repo, number, body):
                 self.patches.append((repo, number, body))
-                self.issues[(repo, number)]["state"] = body.get("state", "open")
+                ent = self.issues.setdefault(
+                    (repo, number), {"state": "open", "comments": []})
+                if body.get("state"):
+                    ent["state"] = body["state"]
+                if body.get("body") is not None:
+                    ent["body"] = body["body"]
                 return 200, {}
 
             def list_comments(self, repo, number):
@@ -1600,3 +1620,4 @@ class MachineLineWindowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

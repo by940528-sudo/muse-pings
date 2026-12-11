@@ -19,6 +19,8 @@
 输出快照与回放夹具同形（挂在 schedule 载荷的 xrepo 字段）：
   {仓短名(muse-exp 等): {
       "open_prs":   [{"number", "title", "body"}...],
+      "open_issues":[{"number", "title", "body"}...],  # M11 状态块维护
+                                          # 消费（与 open_prs 同一次列表读）
       "merged_prs": [{"number", "title", "body"}...],   # 窗口内已合入
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
@@ -85,7 +87,7 @@ class XRepoSource:
         snap = {}
         for repo in repos:
             full = f"{OWNER}/{repo}"
-            entry = {"open_prs": [], "merged_prs": [],
+            entry = {"open_prs": [], "open_issues": [], "merged_prs": [],
                      "issue_bodies": {}, "issue_states": {}}
             try:
                 opened = self._list_issues(full, "open")
@@ -93,6 +95,8 @@ class XRepoSource:
                     entry["truncated"] = True
                 entry["open_prs"] = [self._pr_item(it) for it in opened
                                      if "pull_request" in it]
+                entry["open_issues"] = [self._pr_item(it) for it in opened
+                                        if "pull_request" not in it]
                 closed = self._list_issues(full, "closed", since=since)
                 if len(closed) >= PER_PAGE:
                     entry["truncated"] = True
@@ -111,3 +115,4 @@ class XRepoSource:
                 entry = {"error": f"{type(e).__name__}: {e}"}
             snap[repo] = entry
         return snap
+
