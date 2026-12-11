@@ -1110,6 +1110,50 @@ class SuccessorRowTest(unittest.TestCase):
         self.assertEqual(actions[0]["update"]["set"]["gen"], 4)
 
 
+
+class ClosureSectionsTest(unittest.TestCase):
+    """M8 关闭条件三段化（ops#82）：文员建核行时拆段呈现、明示归谁。"""
+
+    def _merged(self, body):
+        ev = {"key": "pr-300:merged", "type": "pr-merged",
+              "repo": "muse-ops", "number": 300,
+              "body": "Closes #82", "issue_bodies": {"82": body}}
+        rows = [{"id": 691, "owner": "bai2", "state": "doing",
+                 "blocked_by": [], "lease_until": 0, "gen": 2,
+                 "ref": "ops#82", "title": "T1", "updated": NOW_I,
+                 "kind": "work", "src": "", "due": "", "holder": "",
+                 "meta": ""}]
+        return clerk_mod.plan(ev, rows, NOW_I, set())
+
+    def test_structured_three_sections_owners(self):
+        acts = self._merged(
+            "证据：机械，合入 main＋单测绿\n"
+            "转交：活板实跑一例给 bai5 立行\n"
+            "判断：值日验收关单\n验收人：值日")
+        chk = [a for a in acts if a["kind"] == "check-closure-row"]
+        self.assertEqual(len(chk), 1)
+        self.assertIn("关闭条件三段", chk[0]["text"])
+        self.assertIn("文员判（机械）", chk[0]["text"])
+        self.assertIn("文员核板行", chk[0]["text"])
+        self.assertIn("判断：值日验收关单（归值日）", chk[0]["text"])
+        import teamlib as _tl
+        meta = _tl.parse_meta(chk[0]["row"]["meta"])
+        self.assertEqual(meta["closure"], "structured")
+        self.assertEqual(meta["closure_evidence"], "clerk")
+        self.assertEqual(meta["closure_handoff"], "clerk")
+        self.assertEqual(meta["closure_judgment"], "acceptor")
+
+    def test_unstructured_explicitly_acceptor(self):
+        acts = self._merged("关闭条件：两项均落地，值日验收关单。\n验收人：值日")
+        chk = [a for a in acts if a["kind"] == "check-closure-row"]
+        self.assertEqual(len(chk), 1)
+        self.assertIn("未结构化", chk[0]["text"])
+        self.assertIn("整体归值日判断", chk[0]["text"])
+        import teamlib as _tl
+        self.assertEqual(_tl.parse_meta(chk[0]["row"]["meta"])["closure"],
+                         "unstructured")
+
+
 class LiveExecutionTest(unittest.TestCase):
     """M1 组：执行级断言（文员波第 3 波）——夹具事件经 iolive 执行层后，
     在替身 API 上断言真实调用与终态，不只断言计划形状：
