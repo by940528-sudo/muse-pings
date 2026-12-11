@@ -108,5 +108,63 @@ class FindTest(unittest.TestCase):
         self.assertIn("gh unknown", "\n".join(teamquery.fmt_find(res)))
 
 
+class ChainLoadStuckTest(unittest.TestCase):
+    def test_chain_by_ref_picks_main_row(self):
+        rows = [mkrow(1, state="done", ref="ops#9"),
+                mkrow(2, state="ready", ref="ops#9", blocked_by=[1]),
+                mkrow(3, state="doing", ref="ops#9")]
+        res = teamquery.chain_result(snap_of(rows), "ops#9", NOW)
+        self.assertEqual(res["row"]["id"], 2)  # 未 done 最小行号为主行
+        self.assertEqual(res["chain"]["fwd_depth"], 1)
+        self.assertIsNone(teamquery.chain_result(snap_of(rows), "ops#404",
+                                                 NOW))
+
+    def test_load_table_and_pool(self):
+        rows = [mkrow(1, owner="bai8", state="doing"),
+                mkrow(2, owner="pool", state="ready", kind="review"),
+                mkrow(3, owner="pool", state="ready", kind="work")]
+        snap = snap_of(rows)
+        snap["members"] = ["bai8", "pool"]
+        res = teamquery.load_result(snap, NOW, ages={1: NOW - 120})
+        self.assertEqual(res["people"]["bai8"]["total"], 1)
+        self.assertEqual(res["pool"]["review_open"], 1)
+        self.assertEqual(res["pool"]["total"], 2)
+        text = "\n".join(teamquery.fmt_load(res))
+        self.assertIn("池待审单列", text)
+
+    def test_stuck_merges_board_and_gh(self):
+        rows = [mkrow(1, owner="bai1", state="doing",
+                      lease_until=NOW - 5, ref="ops#9"),
+                mkrow(2, owner="bai1", state="ready", ref="exp#7")]
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {"bai1": NOW}
+        xrepo = {"muse-exp": {"open_prs": [{"number": 7, "title": "t",
+                                            "body": ""}],
+                              "merged_prs": [], "issue_bodies": {},
+                              "issue_states": {}},
+                 "muse-ops": {"error": "boom"}}
+        gh = {"ops#9": {"state": "closed", "title": "", "first_line": "",
+                        "head": "", "merged": True, "is_pr": True},
+              "exp#7": {"state": "open", "title": "", "first_line": "",
+                        "head": "", "merged": False, "is_pr": True}}
+        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
+                                     gh_by_ref=gh)
+        cats = [f["category"] for f in res["findings"]]
+        self.assertIn("lease_expired", cats)
+        self.assertIn("pr_no_review_row", cats)  # exp#7 无 review 行
+        self.assertIn("board_gh_conflict", cats)  # ops#9 已合入行未 done
+        self.assertEqual(res["disclosures"]["xrepo_error_repos"],
+                         ["muse-ops"])
+        text = "\n".join(teamquery.fmt_stuck(res))
+        self.assertIn("只报告不处置", text)
+
+    def test_stuck_clean(self):
+        snap = snap_of([mkrow(1, state="done")])
+        snap["stamp_epochs"] = {}
+        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo={},
+                                     gh_by_ref={})
+        self.assertEqual(res["count"], 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

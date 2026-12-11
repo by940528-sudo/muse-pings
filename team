@@ -88,7 +88,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v16"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v17"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1477,6 +1477,84 @@ def cmd_find(me, query, as_json=False):
     return 0
 
 
+def _ages_for(snap, rids):
+    import boardhist
+    import boardsnap
+    return boardhist.ages_for(boardsnap.clone_dir(), rids)
+
+
+def cmd_chain(me, target, as_json=False):
+    """查询面 chain（只读）：行号或 ref（取主行）的前/后链。"""
+    import boardsnap
+    import teamquery
+    snap = boardsnap.snapshot()
+    tgt = int(target) if str(target).isdigit() else \
+        teamlib.normalize_ref(str(target))
+    res = teamquery.chain_result(snap, tgt, now())
+    if res is None:
+        print(f"no such row/ref {target}")
+        return 1
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_chain(res)))
+    return 0
+
+
+def cmd_load(me, who, as_json=False):
+    """查询面 load（只读）：全员负载表；带代号附逐行明细。
+    年龄走 boardhist 版本时间（只走在办行的历史）。"""
+    import boardsnap
+    import teamquery
+    snap = boardsnap.snapshot()
+    doing_ids = [r["id"] for r in snap["rows"] if r["state"] == "doing"]
+    ages = _ages_for(snap, doing_ids) if doing_ids else {}
+    res = teamquery.load_result(snap, now(), ages=ages, who=who)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_load(res)))
+    return 0
+
+
+def cmd_stuck(me, as_json=False, strict=False):
+    """查询面 stuck（只读）：板侧谓词＋跨仓 PR 无行＋板/GitHub
+    打架，一次列全。--strict 有卡住项退出码 1（供巡查脚本消费）。"""
+    import boardsnap
+    import ghread
+    import teamquery
+    snap = boardsnap.snapshot()
+    t = now()
+    age_ids = [r["id"] for r in snap["rows"]
+               if r["state"] == "doing"
+               or (r["state"] == "ready" and r["owner"] == "pool"
+                   and not r["blocked_by"])]
+    ages = _ages_for(snap, age_ids) if age_ids else {}
+    xrepo = ghread.xrepo_snapshot(transport.call_api, now=t)
+    done_window = 30 * 86400
+    refs = set()
+    for r in snap["rows"]:
+        if r["state"] != "done" and r.get("ref") \
+                and (r.get("kind") or "") in ("work", "review"):
+            refs.add(r["ref"])
+    for r in snap["all_rows"]:
+        if r["state"] == "done" and r.get("ref") \
+                and (r.get("kind") or "") in ("work", "review") \
+                and t - (r.get("updated") or t) > 24 * 3600 \
+                and t - (r.get("updated") or t) <= done_window:
+            refs.add(r["ref"])
+    gh = {ref: ghread.ref_status(transport.call_api, ref)
+          for ref in sorted(refs)}
+    res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo,
+                                 gh_by_ref=gh,
+                                 done_window_sec=done_window)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_stuck(res)))
+    return 1 if (strict and res["count"]) else 0
+
+
 def _valid_report(kind, v):
     if v is None or v == "unknown":
         return True
@@ -1540,6 +1618,20 @@ def bai0():
                 return 2
             return cmd_find(me, " ".join(rest),
                             as_json="--json" in args)
+        if cmd == "chain":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            if not rest:
+                print("usage: team chain <行号|ref> [--json]",
+                      file=sys.stderr)
+                return 2
+            return cmd_chain(me, rest[0], as_json="--json" in args)
+        if cmd == "load":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            return cmd_load(me, rest[0] if rest else None,
+                            as_json="--json" in args)
+        if cmd == "stuck":
+            return cmd_stuck(me, as_json="--json" in args,
+                             strict="--strict" in args)
         if cmd == "quota":
             return cmd_quota(me)
         if cmd == "next":

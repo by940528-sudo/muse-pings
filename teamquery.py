@@ -11,6 +11,10 @@ generated_at（epoch）、disclosures（坏行/读不到/缺省项计数披露�
 import teamgraph
 import teamlib
 
+# --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
+# （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
+# 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+
 
 def _fmt_dur(sec):
     """秒 -> 人类可读时长（2h13m / 3d4h / 45m / 30s）。"""
@@ -184,6 +188,239 @@ def fmt_find(res):
     d = res["disclosures"]
     if d.get("gh_unknown_refs"):
         lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态读不到")
+    return lines
+
+
+# ---------- chain ----------
+
+def chain_result(snap, target, now):
+    """target 为行号（int）或 ref（str，取主行：未 done 最小行号，
+    全 done 取最小行号）。行不存在返回 None。"""
+    index = snap["index"]
+    rid = None
+    if isinstance(target, int):
+        rid = target
+    else:
+        rows = [r for r in snap["all_rows"] if r.get("ref") == target]
+        if not rows:
+            return None
+        live = [r for r in rows if r["state"] != "done"]
+        rid = min(live or rows, key=lambda r: r["id"])["id"]
+    m = teamgraph.chain_metrics(index, rid)
+    if m is None or index["by_id"].get(rid, {}).get("virtual"):
+        return None
+    out = _base("chain", snap, now)
+    out["row"] = row_view(index, index["by_id"][rid], now)
+    out["chain"] = m
+    out["ancestors"] = [row_view(index, index["by_id"][i], now)
+                        for i in m["ancestors"]]
+    out["descendants"] = [row_view(index, index["by_id"][i], now)
+                          for i in m["descendants"]]
+    return out
+
+
+def fmt_chain(res):
+    r, c = res["row"], res["chain"]
+    lines = [f"#{r['id']} [{r['state']}] {r['title']}"
+             + (f"（{r['ref']}）" if r["ref"] else ""),
+             f"  前链：深度 {c['fwd_depth']}、未完 {c['fwd_open']}/共 "
+             f"{c['fwd_total']}（真正还在等的量）",
+             f"  后链：深度 {c['back_depth']}、未完 {c['back_open']}/共 "
+             f"{c['back_total']}（一动解锁/影响的量）"]
+    if c["in_cycle"]:
+        lines.append("  ⚠ 本行在依赖环内，深度按环压缩一步计，先拆环")
+    if c["dangling"]:
+        lines.append(f"  ⚠ 悬空门控：{c['dangling']}（指向不存在的行）")
+    for label, key in (("前链", "ancestors"), ("后链", "descendants")):
+        if res[key]:
+            lines.append(f"  -- {label} --")
+            for s in res[key]:
+                lines.append(f"  #{s['id']} [{s['state']}] {s['title']}"
+                             f"（owner {s['owner']}）")
+    return lines
+
+
+# ---------- load ----------
+
+def load_result(snap, now, ages=None, who=None):
+    """全员负载表（who 给出时附该人逐行明细）。人员集合＝快照的
+    现算成员集（derive_members），pool 单列不算人。"""
+    rows = snap["rows"]
+    people = [m for m in snap["members"] if m != "pool"]
+    entries = {}
+    for name in people:
+        entries[name] = teamgraph.load_breakdown(
+            rows, name, snap["stamps"].get(name), now, ages)
+    totals = sorted(e["total"] for e in entries.values())
+    median = totals[len(totals) // 2] if totals else 0
+    for name, e in entries.items():
+        reasons = []
+        if not e["stamp_fresh"]:
+            reasons.append("戳不新鲜")
+        if e["quota"]["state"] != "ok":
+            reasons.append(f"额度{e['quota']['state']}")
+        if e["total"] > median:
+            reasons.append(f"负载 {e['total']} 高于全员中位 {median}")
+        e["assignable"] = not reasons
+        e["assignable_reasons"] = reasons
+    pool_rows = [r for r in rows if r["owner"] == "pool"
+                 and r["state"] in ("ready", "doing")]
+    out = _base("load", snap, now)
+    out["people"] = entries
+    out["median_total"] = median
+    out["pool"] = {"total": len(pool_rows),
+                   "review_open": sum(1 for r in pool_rows
+                                      if snap["is_review_row"](r)),
+                   "rows": [row_view(snap["index"], r, now)
+                            for r in pool_rows]}
+    if who is not None:
+        mine = [r for r in rows if r["owner"] == who
+                and r["state"] != "done"]
+        out["detail"] = {
+            "who": who,
+            "rows": [row_view(snap["index"], r, now)
+                     for r in sorted(mine, key=lambda x: x["id"])]}
+    return out
+
+
+def fmt_load(res):
+    lines = [f"全员负载（中位 {res['median_total']}；标量口径＝ready＋doing）"]
+    for name in sorted(res["people"]):
+        e = res["people"][name]
+        bs = e["by_state"]
+        age = (f"，最老在办 {_fmt_dur(e['doing_age']['oldest'])}"
+               if e["doing_age"] else "")
+        flag = "可派" if e["assignable"] else \
+            "不可派（" + "、".join(e["assignable_reasons"]) + "）"
+        lines.append(
+            f"{name}：共 {e['total']}（doing {bs['doing']}／ready可开工 "
+            f"{bs['ready_free']}／ready被卡 {bs['ready_gated']}）"
+            f"，待审 {e['review_open']}，到期 {e['due_open']}{age}｜{flag}")
+    p = res["pool"]
+    lines.append(f"池子：共 {p['total']}，其中待审 {p['review_open']}"
+                 "（池待审单列，不摊个人）")
+    if res.get("detail"):
+        lines.append(f"-- {res['detail']['who']} 明细 --")
+        for r in res["detail"]["rows"]:
+            lines.append(f"#{r['id']} [{r['state']}] {r['title']}"
+                         f"（{r['kind'] or '-'}"
+                         + (f"，{r['ref']}" if r["ref"] else "") + "）")
+    return lines
+
+
+# ---------- stuck ----------
+
+def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
+                 done_window_sec=None):
+    """板侧谓词（teamgraph）＋GitHub 侧两类（open PR 无待审行、
+    板与 GitHub 打架）拼合。xrepo 为 ghread.xrepo_snapshot 输出，
+    gh_by_ref 为 {ref: ghread.ref_status|None}（CLI 备好传入）。"""
+    index = snap["index"]
+    findings = teamgraph.board_findings(
+        index, snap["rows"], snap["stamp_epochs"], now, ages)
+    out = _base("stuck", snap, now)
+    gh_unknown = 0
+    if xrepo is not None:
+        error_repos = [k for k, v in xrepo.items() if "error" in v]
+        if error_repos:
+            out["disclosures"]["xrepo_error_repos"] = error_repos
+        covered = {r.get("ref") for r in snap["all_rows"]
+                   if r.get("ref") and snap["is_review_row"](r)}
+        for repo_full, entry in xrepo.items():
+            if "error" in entry:
+                continue
+            for pr in entry.get("open_prs") or ():
+                ref = teamlib.make_ref(repo_full, pr["number"])
+                if ref not in covered:
+                    findings.append({
+                        "category": "pr_no_review_row", "row_id": None,
+                        "owner": "pool", "ref": ref,
+                        "waiting_on": f"{ref} 无待审行（PR 开着没人审）",
+                        "since": None,
+                        "action": "文员对账应已补行；仍缺则手工落待审行"
+                                  "（kind=review、ref 指向该 PR）"})
+    if gh_by_ref is not None:
+        for r in sorted(snap["rows"], key=lambda x: x["id"]):
+            ref = r.get("ref")
+            if not ref or r["state"] == "done":
+                continue
+            if (r.get("kind") or "") not in ("work", "review"):
+                continue
+            st = gh_by_ref.get(ref)
+            if st is None:
+                gh_unknown += 1
+                continue
+            if st.get("merged") or st.get("state") == "closed":
+                findings.append({
+                    "category": "board_gh_conflict", "row_id": r["id"],
+                    "owner": r["owner"], "ref": ref,
+                    "waiting_on": f"{ref} 已"
+                                  f"{'合入' if st.get('merged') else '关闭'}"
+                                  f"但行 #{r['id']} 未 done",
+                    "since": None,
+                    "action": "核行去向：活已完则 done 收口；改目标续做"
+                              "则更新行标题与 ref"})
+        for r in sorted(snap["all_rows"], key=lambda x: x["id"]):
+            ref = r.get("ref")
+            if not ref or r["state"] != "done" or r.get("virtual"):
+                continue
+            if (r.get("kind") or "") not in ("work", "review"):
+                continue
+            if now - (r.get("updated") or now) <= 24 * 3600:
+                continue  # 关单链留 24h 窗（设计稿判据）
+            if done_window_sec and \
+                    now - (r.get("updated") or now) > done_window_sec:
+                continue  # 窗外老 done 行不查（CLI 限定取数范围）
+            st = gh_by_ref.get(ref)
+            if st is None:
+                gh_unknown += 1
+                continue
+            if st.get("state") == "open":
+                findings.append({
+                    "category": "board_gh_conflict", "row_id": r["id"],
+                    "owner": r["owner"], "ref": ref,
+                    "waiting_on": f"行 #{r['id']} 已 done 超 24h 但 {ref} "
+                                  f"仍 open",
+                    "since": r.get("updated"),
+                    "action": "核对：关单条件未满则重开行；单据侧漏关"
+                              "则催验收人关单"})
+    if gh_unknown:
+        out["disclosures"]["gh_unknown_refs"] = gh_unknown
+    if done_window_sec:
+        out["disclosures"]["gh_done_window_days"] = done_window_sec // 86400
+    out["findings"] = findings
+    out["count"] = len(findings)
+    return out
+
+
+_STUCK_LABEL = {
+    "dispatch_stale": "派单悬置", "lease_expired": "租约过期",
+    "owner_silent": "持活者静默", "ready_unclaimed": "ready 无人认领",
+    "dangling_block": "悬空门控", "cycle": "依赖成环",
+    "pr_no_review_row": "open PR 无待审行",
+    "board_gh_conflict": "板与 GitHub 打架",
+}
+
+
+def fmt_stuck(res):
+    if not res["findings"]:
+        lines = ["无卡住项（板侧＋GitHub 侧都干净）"]
+    else:
+        lines = [f"卡住 {res['count']} 项："]
+        for f in res["findings"]:
+            label = _STUCK_LABEL.get(f["category"], f["category"])
+            since = (f"（自 {_fmt_ts(f['since'])} 起）"
+                     if f.get("since") else "")
+            lines.append(f"[{label}] {f['waiting_on']}{since}")
+            lines.append(f"  建议：{f['action']}")
+    d = res["disclosures"]
+    if d.get("gh_unknown_refs"):
+        lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态"
+                     "读不到（已计数，不当无问题）")
+    if d.get("xrepo_error_repos"):
+        lines.append(f"⚠ 跨仓快照失败的仓：{d['xrepo_error_repos']}"
+                     "（这些仓的 PR 无行检查本轮缺省）")
+    lines.append("（只报告不处置：补行/改派/关单请走原命令，评论不承载义务）")
     return lines
 
 
