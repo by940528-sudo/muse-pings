@@ -15,6 +15,7 @@
 输出快照与回放夹具同形（挂在 schedule 载荷的 xrepo 字段）：
   {仓短名(muse-exp 等): {
       "open_prs":   [{"number", "title", "body"}...],
+      "open_issues": [{"number", "title", "created_at"}...],  # 仅 muse-ops（ops#84 B 无板行检出）
       "merged_prs": [{"number", "title", "body"}...],   # 窗口内已合入
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
@@ -80,7 +81,7 @@ class XRepoSource:
         snap = {}
         for repo in repos:
             full = f"{OWNER}/{repo}"
-            entry = {"open_prs": [], "merged_prs": [],
+            entry = {"open_prs": [], "merged_prs": [], "open_issues": [],
                      "issue_bodies": {}, "issue_states": {}}
             try:
                 opened = self._list_issues(full, "open")
@@ -88,6 +89,14 @@ class XRepoSource:
                     entry["truncated"] = True
                 entry["open_prs"] = [self._pr_item(it) for it in opened
                                      if "pull_request" in it]
+                if repo == "muse-ops":
+                    # ops#84 B：仅 muse-ops 开放 Issue（非 PR）入快照，
+                    # 供 clerk 检「建单超宽限仍无对应 ref 板行」。
+                    entry["open_issues"] = [
+                        {"number": it.get("number"),
+                         "title": it.get("title") or "",
+                         "created_at": it.get("created_at") or ""}
+                        for it in opened if "pull_request" not in it]
                 closed = self._list_issues(full, "closed", since=since)
                 if len(closed) >= PER_PAGE:
                     entry["truncated"] = True

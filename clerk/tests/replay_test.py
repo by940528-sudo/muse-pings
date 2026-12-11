@@ -1482,5 +1482,82 @@ class XRepoReconcileTest(unittest.TestCase):
                          {"xrepo-pr-muse-exp-16", "xrepo-pr-muse-ops-32"})
 
 
+
+class OpsIssueCoverageTest(unittest.TestCase):
+    """ops#84 B：muse-ops 开放 Issue 无板行检出——仅 T0 后新建、
+    2h 宽限、总单/档案豁免、任一状态（含归档）ref 行算覆盖、幂等。"""
+    T0 = clerk_mod.OPS_ISSUE_COVERAGE_T0
+
+    def _iso(self, epoch):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(
+            epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _ev(self, issues, archived_refs=None):
+        return {"type": "schedule", "repo": "muse-pings", "number": None,
+                "key": "schedule", "archived_refs": archived_refs or [],
+                "xrepo": {"muse-ops": {"open_prs": [], "merged_prs": [],
+                                       "open_issues": issues,
+                                       "issue_bodies": {},
+                                       "issue_states": {}}}}
+
+    def _issue(self, n, title="普通单", created=None):
+        return {"number": n, "title": title,
+                "created_at": self._iso(
+                    self.T0 + 60 if created is None else created)}
+
+    def test_builds_check_pool_row_after_grace(self):
+        ev = self._ev([self._issue(500)])
+        actions = clerk_mod.plan_ops_issue_coverage(
+            ev, [], self.T0 + 3 * 3600)
+        self.assertEqual(len(actions), 1)
+        row = actions[0]["row"]
+        self.assertEqual((row["owner"], row["state"], row["ref"],
+                          row["kind"], row["src"]),
+                         ("pool", "ready", "ops#500", "check",
+                          "ops-issue-norow-500"))
+        # 幂等：check 行本身即覆盖，第二轮零动作
+        rows2 = [{"ref": "ops#500", "state": "ready", "kind": "check"}]
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            ev, rows2, self.T0 + 4 * 3600), [])
+
+    def test_grace_pre_t0_and_exempt(self):
+        now = self.T0 + 3 * 3600
+        cases = [
+            self._issue(501, created=self.T0 + 2 * 3600),   # 未满 2h 宽限
+            self._issue(502, created=self.T0 - 3600),       # T0 前存量
+            self._issue(503, title="[总单] 某计划"),          # 总单豁免
+            self._issue(504, title="某档案单"),              # 档案豁免
+            {"number": 505, "title": "无时刻", "created_at": ""},
+        ]
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            self._ev(cases), [], now), [])
+
+    def test_covered_by_done_or_archived_row(self):
+        now = self.T0 + 3 * 3600
+        ev = self._ev([self._issue(506), self._issue(507)],
+                      archived_refs=["ops#507"])
+        rows = [{"ref": "ops#506", "state": "done", "kind": "work"}]
+        self.assertEqual(
+            clerk_mod.plan_ops_issue_coverage(ev, rows, now), [])
+
+    def test_snapshot_open_issues_ops_only(self):
+        import xrepos
+        def api(method, repo, path):
+            if "issues?state=open" in path:
+                return 200, [
+                    {"number": 15, "title": "PR", "body": "",
+                     "pull_request": {"url": "u"}},
+                    {"number": 71, "title": "普通单", "body": "",
+                     "created_at": "2026-12-11T10:00:00Z"}]
+            return 200, []
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "muse-exp"), now=NOW_I)
+        self.assertEqual(snap["muse-ops"]["open_issues"],
+                         [{"number": 71, "title": "普通单",
+                           "created_at": "2026-12-11T10:00:00Z"}])
+        self.assertEqual(snap["muse-exp"]["open_issues"], [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
