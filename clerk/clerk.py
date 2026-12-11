@@ -301,6 +301,36 @@ parse_stamp = teamlib.parse_stamp
 load_stamps = teamlib.load_stamps_dir
 
 
+def load_stamps_branch(repo_root):
+    """自 muse-pings 孤儿分支 `stamps` 读戳（Q2，2026-12-11）：戳已迁出
+    main，本地工作区无 stamps/ 时经 git fetch + git show 直读分支。
+    返回 {代号: parse_stamp dict}；分支读不到返回 {}（调用方按戳缺失
+    的既有告警口径处理，不静默造数）。"""
+    import subprocess
+
+    def _git(*args):
+        return subprocess.run(["git", "-C", repo_root] + list(args),
+                              capture_output=True, text=True, timeout=120)
+
+    try:
+        if _git("fetch", "-q", "origin", "stamps").returncode != 0:
+            return {}
+        tree = _git("ls-tree", "-r", "origin/stamps")
+        if tree.returncode != 0:
+            return {}
+        out = {}
+        for line in tree.stdout.splitlines():
+            _meta, path = line.split("\t", 1)
+            if path.startswith("stamps/") and path.endswith(".txt"):
+                text = _git("show", f"origin/stamps:{path}").stdout
+                st = parse_stamp(text)
+                if st:
+                    out[path[len("stamps/"):-len(".txt")]] = st
+        return out
+    except Exception:
+        return {}
+
+
 next_row_id = teamlib.next_row_id
 
 
@@ -1499,7 +1529,7 @@ def bai0(argv=None):
     ap.add_argument("--board-dir", default="board")
     ap.add_argument("--now", type=int, default=None, help="回放用冻结时刻（epoch 秒）")
     ap.add_argument("--dedup-file", default=None, help="去重记录（只读，干跑不写）")
-    ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/）")
+    ap.add_argument("--stamps-dir", default=None, help="戳目录（默认 board-dir 同级的 stamps/；该目录不存在时改读 stamps 孤儿分支）")
     ap.add_argument("--source", default="local", choices=["local", "gh", "cross-repo"])
     ap.add_argument("--dry-run", action="store_true", default=True)
     ap.add_argument("--live", action="store_true", help="等同 --mode live（转正切换前被门禁拒绝）")
@@ -1563,9 +1593,15 @@ def bai0(argv=None):
     stamps_dir = args.stamps_dir
     if stamps_dir is None:
         stamps_dir = os.path.join(repo_root, "stamps")
-    stamps = load_stamps(stamps_dir)
+    if os.path.isdir(stamps_dir):
+        stamps = load_stamps(stamps_dir)
+        stamps_src = stamps_dir
+    else:
+        # 戳已迁 stamps 孤儿分支（Q2）：工作区无 stamps/ 目录时直读分支。
+        stamps = load_stamps_branch(repo_root)
+        stamps_src = "stamps 分支（origin/stamps）"
     if stamps:
-        log(f"戳已载入 {len(stamps)} 人（{stamps_dir}）")
+        log(f"戳已载入 {len(stamps)} 人（{stamps_src}）")
     log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行，模式 {mode}")
     actions = plan(ev, rows, now, seen, stamps)
     if mode == "dry-run":
