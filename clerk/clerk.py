@@ -29,6 +29,8 @@ muse-pings 本仓亦入对账（只补开放 PR 的审查行）：本仓事件�
 丢行且无重试（熔断丢弃，PR #40/#41/#42/#44），对账兜底补缺；本仓
 合入关单仍走事件链第 1 步，不由对账代关。跨仓事件转发不做（旧桩
 已删），对账只补缺、不覆盖人工已处理状态。
+同段含 ops#84 B：muse-ops 开放 Issue 建单超 2h 仍无对应 ref 板行
+（仅 T0 后新建、总单/档案豁免）建 kind=check 池行。
 事件与动作分离；事件源与动作分离。
 
 运行模式（--mode / $CLERK_MODE）：dry-run 为默认且仍是常规态——不写
@@ -648,6 +650,7 @@ def normalize_event(payload, event_name):
         # plan 对账段整段跳过。
         return {"type": "schedule", "repo": repo, "number": None,
                 "xrepo": payload.get("xrepo") or {},
+                "archived_refs": payload.get("archived_refs") or [],
                 "key": "schedule"}
     return None
 
@@ -1110,6 +1113,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_aging(rows, now, stamps)
     actions += plan_silence(rows, now, stamps)
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
+    actions += plan_ops_issue_coverage(ev, rows, now)
     actions += plan_bookkeep_scan(ev, rows, now)
     return actions
 
@@ -1274,6 +1278,66 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
                         "body": (f"[clerk] 文员回执：{repo} PR #{pn} 已合入，"
                                  f"本单正文声明机械关闭条件（关闭条件：机械／"
                                  f"auto-close: yes），文员跨仓对账已自动关单。")}})
+    return actions
+
+
+
+# ---------- ops#84 B：muse-ops 开放 Issue 无板行检出 ----------
+# 裁定口径（ops#84 评论 7617068550）：仅 muse-ops、仅 T0 后新建的
+# open Issue、建单 2h 后仍无对应 ref 板行（任一状态含归档算覆盖）、
+# 标题含「总单」或「档案」豁免 -> 建 kind=check 池行，幂等。
+# T0 以常量记上线时刻：取本件实施时刻（2026-12-11 19:16 JST）；
+# 实际合入时刻由 bai5 在 ops#84 回帖明记，偏差窗内新建单仍享 2h
+# 宽限且有行即覆盖，不回扫存量。改 T0 只改此常量。
+OPS_ISSUE_COVERAGE_T0 = 1796984179  # 2026-12-11 19:16 JST
+OPS_ISSUE_COVERAGE_GRACE_SEC = 2 * 3600
+OPS_ISSUE_COVERAGE_EXEMPT = ("总单", "档案")
+
+
+def _iso_epoch(s):
+    try:
+        return int(datetime.fromisoformat(
+            str(s).replace("Z", "+00:00")).timestamp())
+    except (TypeError, ValueError):
+        return 0
+
+
+def plan_ops_issue_coverage(ev, rows, now):
+    """开放 Issue 无板行检出（ops#84 B）：消费 xrepo 快照里 muse-ops 的
+    open_issues，与活板＋归档行 ref 对账，只补缺。幂等三道：已有任一
+    状态 ref 行（含本检出建的 check 行本身）即覆盖；iolive 按
+    (kind, src) 去重；单据关闭后不再出现在 open_issues。快照缺失或
+    muse-ops 读取失败时整段跳过（失败已由跨仓对账段出声）。"""
+    data = (ev.get("xrepo") or {}).get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    covered = {r.get("ref") for r in rows}
+    covered.update(ev.get("archived_refs") or [])
+    actions = []
+    for issue in data.get("open_issues") or []:
+        n = issue.get("number")
+        if n is None:
+            continue
+        title = (issue.get("title") or "").strip()
+        if any(mark in title for mark in OPS_ISSUE_COVERAGE_EXEMPT):
+            continue
+        created = _iso_epoch(issue.get("created_at"))
+        if not created or created <= OPS_ISSUE_COVERAGE_T0:
+            continue  # T0 前存量不回扫；建单时刻读不到不误报
+        if now - created < OPS_ISSUE_COVERAGE_GRACE_SEC:
+            continue  # 2h 宽限：给落行动作留竞态窗口
+        ref = teamlib.make_ref("muse-ops", n)
+        if ref in covered:
+            continue
+        actions.append({
+            "kind": "check-row",
+            "text": (f"无板行检出建 check 行（池）：ref={ref}，"
+                     f"muse-ops#{n}「{title[:60]}」建单超 2h 仍无对应板行"),
+            "writes": 1, "draft": None,
+            "row": {"owner": "pool", "state": "ready", "ref": ref,
+                    "kind": "check", "src": f"ops-issue-norow-{n}",
+                    "title": (f"[检] muse-ops#{n}「{title[:40]}」"
+                              f"无对应板行：请落行或关单（ops#84 B）")}})
     return actions
 
 
@@ -1780,6 +1844,12 @@ def bai0(argv=None):
             log(f"影子去重记录已载入（{seen_file}）")
         board_dir = shadow_dir
     rows = load_board(board_dir)
+    if ev.get("type") == "schedule":
+        # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档），
+        # 归档目录与 board 同级；读不到即空集，不拖垮扫描。
+        ev["archived_refs"] = sorted({
+            r["ref"] for r in load_board(
+                os.path.join(repo_root, "board-archive")) if r.get("ref")})
     stamps_dir = args.stamps_dir
     if stamps_dir is None:
         stamps_dir = os.path.join(repo_root, "stamps")

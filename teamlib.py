@@ -577,6 +577,44 @@ def duty_trio(rows, stamp_meta, now):
     return {"members": members, "roster": roster, "skipped": skipped}
 
 
+def _age_label(sec):
+    sec = max(0, int(sec))
+    if sec < 3600:
+        return f"{sec // 60}m"
+    if sec < 86400:
+        return f"{sec / 3600:.1f}h"
+    return f"{sec / 86400:.1f}d"
+
+
+def presence_line(rows, stamps, me, now):
+    """team next 头部一行（ops#84 A）：全员戳龄＋他人 ready/blocked 计数。
+    纯呈现、零新行：替代周期人工扫的信息面，值日只处置已建异常行。
+    stamps 为 {代号: epoch}；ready＝state ready 且无 blocked_by，
+    blocked＝有 blocked_by 且未 done；他人不含本人与 pool（池行另段呈现）。"""
+    ages = "／".join(
+        f"{name} {_age_label(now - stamps[name]) if stamps.get(name) else '无戳'}"
+        for name in MEMBERS)
+    def counts(pred):
+        per = {}
+        for r in rows:
+            if r.get("owner") in (me, "pool") or not pred(r):
+                continue
+            per[r["owner"]] = per.get(r["owner"], 0) + 1
+        detail = "、".join(f"{n}×{per[n]}" for n in MEMBERS if n in per)
+        return sum(per.values()), detail
+    n_ready, d_ready = counts(
+        lambda r: r.get("state") == "ready" and not r.get("blocked_by"))
+    n_blocked, d_blocked = counts(
+        lambda r: bool(r.get("blocked_by")) and r.get("state") != "done")
+    line = f"全员戳龄：{ages}；他人 ready {n_ready}"
+    if d_ready:
+        line += f"（{d_ready}）"
+    line += f"／blocked {n_blocked}"
+    if d_blocked:
+        line += f"（{d_blocked}）"
+    return line
+
+
 def duty_lines(rows, stamp_meta, now):
     """team next 头部两行：名单行＋路由行。"""
     d = duty_trio(rows, stamp_meta, now)

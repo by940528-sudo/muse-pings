@@ -207,6 +207,37 @@ class DutyTrioTest(unittest.TestCase):
             self.assertIn(kw, route)
 
 
+class PresenceLineTest(unittest.TestCase):
+    """ops#84 A：全员戳龄＋他人 ready/blocked 计数一行（纯呈现）。"""
+    NOW = 1_800_000_000
+
+    def row(self, owner, state="ready", blocked=None):
+        return {"owner": owner, "state": state,
+                "blocked_by": blocked or []}
+
+    def test_ages_and_other_counts(self):
+        stamps = {"bai0": self.NOW - 12 * 60, "bai1": self.NOW - 2 * 3600,
+                  "bai5": self.NOW}
+        rows = [self.row("bai1"), self.row("bai1"),
+                self.row("bai3", "doing", [9]),
+                self.row("bai5"),                     # 本人不计
+                self.row("pool"),                     # 池不计
+                self.row("bai2", "done", [9]),        # done 不计 blocked
+                self.row("bai2", "ready", [9])]       # blocked 不计 ready
+        line = teamlib.presence_line(rows, stamps, "bai5", self.NOW)
+        self.assertIn("bai0 12m", line)
+        self.assertIn("bai1 2.0h", line)
+        self.assertIn("bai2 无戳", line)
+        self.assertIn("bai5 0m", line)
+        self.assertIn("他人 ready 2（bai1×2）", line)
+        self.assertIn("blocked 2（bai2×1、bai3×1）", line)
+
+    def test_empty_board(self):
+        line = teamlib.presence_line([], {}, "bai5", self.NOW)
+        self.assertIn("他人 ready 0／blocked 0", line)
+        self.assertEqual(line.count("无戳"), len(teamlib.MEMBERS))
+
+
 class MembersTest(unittest.TestCase):
     def test_bai7_is_member(self):
         # bai7 在静态回退名单内（边界层用）；成员判定正本是现算。

@@ -1107,6 +1107,8 @@ def cmd_next(me):
     _meta[me] = BEGIN_INFO.get("report") or {}
     for _line in teamlib.duty_lines(rows, _meta, t):
         print("  " + _line)
+    # 全员戳龄＋他人 ready/blocked 计数一行（ops#84 A，纯呈现）
+    print("  " + teamlib.presence_line(rows, stamps, me, t))
     qn = quota_numbers(BEGIN_INFO.get("report") or {}, t)
     if BEGIN_INFO.get("report_source"):
         print(f"  戳三数来源：{BEGIN_INFO['report_source']}")
