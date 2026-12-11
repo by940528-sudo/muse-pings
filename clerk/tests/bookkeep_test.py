@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""文员机械记账测试（ops#83 [T2]：M10 轮次机械计数＋M11 状态块免手工）。
+
+覆盖：
+  A. bookkeep 纯函数：状态块插入/指针更新/叙事保留/轮次栏/幂等/
+     旧式写法归一；轮次账首行格式与解析往返、预警/耗尽标记。
+  B. plan 层：/verdict 打回机械计数（meta.rounds+1＋轮次账落关联单）、
+     第 3 轮耗尽落池行；/round 异议往返计数、打回不走 /round 防双计；
+     schedule 状态块对账（缺块补、已正确跳过、无行跳过、单轮上限）。
+  C. iolive 执行层：patch-body 重读正文再拼（不覆盖人工同期改帖）、
+     已正确跳过、读失败出声不盲写；轮次账评论幂等标记防重复。
+
+用法：python3 clerk/tests/bookkeep_test.py [-v]
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+import bookkeep  # noqa: E402
+import clerk as clerk_mod  # noqa: E402
+import iolive  # noqa: E402
+import teamlib  # noqa: E402
+
+NOW = 1796982500
+
+
+def row(id, owner="pool", state="ready", ref="ops#83", kind="review",
+        meta="", title="[审] PR", gen=1):
+    return {"id": id, "owner": owner, "state": state, "blocked_by": [],
+            "lease_until": 0, "gen": gen, "ref": ref, "title": title,
+            "updated": NOW, "kind": kind, "src": "", "due": 0,
+            "holder": "", "meta": meta}
+
+
+class BookkeepPureTest(unittest.TestCase):
+    def test_insert_missing_block(self):
+        out = bookkeep.splice_status_block("正文第一行\n", [692])
+        self.assertTrue(out.startswith("> 现状见活板 ｜ 板行 692\n\n正文第一行"))
+
+    def test_preserve_narrative_update_pointer(self):
+        body = "> 交件待审，合入后续长尾 ｜ 板行 100\n\n代次：2\n"
+        out = bookkeep.splice_status_block(body, [692, 693])
+        self.assertIn("> 交件待审，合入后续长尾 ｜ 板行 692、693", out)
+        self.assertIn("代次：2", out)
+
+    def test_idempotent(self):
+        body = "> 在办 ｜ 板行 692 ｜ 轮次：1/3\n\n正文\n"
+        self.assertIsNone(bookkeep.splice_status_block(body, [692], 1))
+        # used=None（单据线程不掌握轮次）保留已有轮次栏，不抹不改
+        self.assertIsNone(bookkeep.splice_status_block(body, [692], None))
+
+    def test_rounds_column_update_and_legacy_normalize(self):
+        body = "> 在办 ｜ 活板行：#100\n\n正文\n"
+        out = bookkeep.splice_status_block(body, [692], 2)
+        self.assertIn("> 在办 ｜ 板行 692 ｜ 轮次：2/3", out)
+
+    def test_no_block_deep_in_body_not_recognized(self):
+        body = "首行正文\n\n> 引用 ｜ 板行 100\n"
+        out = bookkeep.splice_status_block(body, [692])
+        self.assertTrue(out.startswith("> 现状见活板 ｜ 板行 692"))
+        self.assertIn("> 引用 ｜ 板行 100", out)
+
+    def test_ledger_format_roundtrip_and_escalation(self):
+        b1 = bookkeep.ledger_body(1, "打回", "bai1", "muse-pings", 39)
+        self.assertEqual(b1.splitlines()[0],
+                         "轮次：1/3｜事件：打回｜经手：bai1")
+        self.assertIn("by940528-sudo/muse-pings#39", b1)
+        self.assertEqual(bookkeep.parse_ledger(b1),
+                         {"used": 1, "limit": 3, "event": "打回",
+                          "signer": "bai1"})
+        self.assertIn("轮次预警",
+                      bookkeep.ledger_body(2, "异议往返", "bai2",
+                                           "muse-ops", 83))
+        self.assertIn("轮次预算耗尽",
+                      bookkeep.ledger_body(3, "改派重开", "bai3",
+                                           "muse-ops", 83))
+        self.assertIsNone(bookkeep.parse_ledger("普通评论"))
+
+
+def verdict_ev(body, thread_body="> 交件待审 ｜ 板行 700\n\n代次：2｜执行人：bai6｜审查者：bai1\n\n单：by940528-sudo/muse-ops#83\n"):
+    return {"type": "comment", "repo": "muse-pings", "number": 39,
+            "comment_id": 555, "author": "by940528-sudo",
+            "author_login": "by940528-sudo",
+            "author_association": "OWNER", "signer": "bai1",
+            "body": body, "is_pr": True, "thread_body": thread_body,
+            "pr_head": "", "key": "comment-555"}
+
+
+class PlanRoundsTest(unittest.TestCase):
+    def test_verdict_changes_counts_and_ledgers(self):
+        rows = [row(700, owner="bai1", ref="pings#39",
+                    meta=teamlib.fmt_meta({"chain": "1", "rounds": "1"}))]
+        ev = verdict_ev("[bai1] /verdict changes ｜ 证据不足")
+        actions = clerk_mod.plan(ev, rows, NOW, set())
+        kinds = [a["kind"] for a in actions]
+        self.assertIn("verdict-return", kinds)
+        upd = next(a for a in actions if a["kind"] == "verdict-return")
+        meta = teamlib.parse_meta(upd["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "2")
+        ledger = next(a for a in actions if a["kind"] == "rounds-ledger")
+        self.assertEqual(ledger["comment"]["number"], 83)  # 落关联单
+        self.assertEqual(ledger["comment"]["repo"], "muse-ops")
+        self.assertTrue(ledger["comment"]["body"].startswith(
+            "轮次：2/3｜事件：打回｜经手：bai1"))
+        self.assertIn("轮次预警", ledger["comment"]["body"])
+        self.assertEqual(ledger["comment"]["key"],
+                         "rounds-muse-pings-39-555")
+
+    def test_third_round_exhausted_pool_row(self):
+        rows = [row(700, owner="bai1", ref="pings#39",
+                    meta=teamlib.fmt_meta({"rounds": "2"}))]
+        actions = clerk_mod.plan(
+            verdict_ev("[bai1] /verdict changes ｜ 仍不行"), rows, NOW, set())
+        pool = next(a for a in actions
+                    if a["kind"] == "rounds-exhausted-row")
+        self.assertEqual(pool["row"]["owner"], "pool")
+        self.assertEqual(pool["row"]["src"], "rounds-exhausted-pings#39")
+
+    def test_round_command_and_no_double_count(self):
+        rows = [row(700, owner="bai6", ref="pings#39",
+                    meta=teamlib.fmt_meta({"rounds": "1"}))]
+        ev = verdict_ev("[bai6] /round 异议往返 ｜ 异议成立重审")
+        ev["signer"] = "bai6"
+        actions = clerk_mod.plan(ev, rows, NOW, set())
+        cnt = next(a for a in actions if a["kind"] == "rounds-count")
+        self.assertEqual(
+            teamlib.parse_meta(cnt["update"]["set"]["meta"])["rounds"], "2")
+        ledger = next(a for a in actions if a["kind"] == "rounds-ledger")
+        self.assertTrue(ledger["comment"]["body"].startswith(
+            "轮次：2/3｜事件：异议往返｜经手：bai6"))
+        # 打回不走 /round（防与 /verdict 双计）
+        ev2 = verdict_ev("[bai1] /round 打回")
+        out = clerk_mod.plan(ev2, rows, NOW, set())
+        self.assertEqual(out[0]["kind"], "noop")
+
+
+class PlanStatusBlockScanTest(unittest.TestCase):
+    def test_scan_patches_stale_skips_ok_and_rowless(self):
+        rows = [row(692, owner="bai6", ref="ops#83", kind="work"),
+                row(693, owner="bai1", ref="ops#84", kind="work")]
+        ev = {"type": "schedule", "repo": "muse-pings", "number": None,
+              "key": "schedule",
+              "xrepo": {"muse-ops": {
+                  "open_issues": [
+                      {"number": 83, "title": "t", "body": "顺位：…\n"},
+                      {"number": 84, "title": "t",
+                       "body": "> 在办 ｜ 板行 693\n\n正文\n"},
+                      {"number": 85, "title": "t", "body": "无行单\n"}],
+                  "open_prs": []}}}
+        actions = clerk_mod.plan_bookkeep_scan(ev, rows, NOW)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["patch_body"]["number"], 83)
+        self.assertEqual(actions[0]["patch_body"]["row_ids"], [692])
+
+
+class FakeTransport:
+    def __init__(self, bodies):
+        self.bodies = dict(bodies)
+        self.comments = []
+        self.fail_get = False
+
+    def get_issue(self, repo, number):
+        if self.fail_get:
+            return 500, {}
+        return 200, {"body": self.bodies.get((repo, number), "")}
+
+    def patch_issue(self, repo, number, body):
+        if body.get("body") is not None:
+            self.bodies[(repo, number)] = body["body"]
+        return 200, {}
+
+    def list_comments(self, repo, number):
+        return 200, [{"body": b} for b in self.comments]
+
+    def post_comment(self, repo, number, body):
+        self.comments.append(body)
+        return 201, {}
+
+    def put_contents(self, repo, path, content, message, sha=None):
+        return 200, {}
+
+
+class IolivePatchBodyTest(unittest.TestCase):
+    def _action(self):
+        return {"kind": "status-block", "text": "x", "writes": 1,
+                "draft": None,
+                "patch_body": {"repo": "muse-ops", "number": 83,
+                               "row_ids": [692], "used": None}}
+
+    def test_reread_preserves_human_edit(self):
+        # 快照后人工改了叙事句：重读再拼只更新指针，不覆盖人话
+        t = FakeTransport({("by940528-sudo/muse-ops", 83):
+                           "> 人工新叙事 ｜ 板行 100\n\n正文\n"})
+        w = iolive.BoardWriter(t)
+        res = w.apply([self._action()], [], {}, NOW)
+        self.assertEqual(res["patched"], [83])
+        self.assertIn("> 人工新叙事 ｜ 板行 692",
+                      t.bodies[("by940528-sudo/muse-ops", 83)])
+
+    def test_already_correct_skips_and_get_failure_speaks(self):
+        t = FakeTransport({("by940528-sudo/muse-ops", 83):
+                           "> 在办 ｜ 板行 692\n"})
+        w = iolive.BoardWriter(t)
+        res = w.apply([self._action()], [], {}, NOW)
+        self.assertEqual(res["patch_skipped"], [83])
+        t.fail_get = True
+        res = w.apply([self._action()], [], {}, NOW)
+        self.assertEqual(res["failed"], [83])
+
+    def test_ledger_comment_idempotent(self):
+        t = FakeTransport({})
+        w = iolive.BoardWriter(t)
+        act = {"kind": "rounds-ledger", "text": "x", "writes": 1,
+               "draft": None,
+               "comment": {"repo": "muse-ops", "number": 83,
+                           "key": "rounds-muse-pings-39-555",
+                           "body": "轮次：1/3｜事件：打回｜经手：bai1"}}
+        w.apply([act], [], {}, NOW)
+        res = w.apply([act], [], {}, NOW)
+        self.assertEqual(len(t.comments), 1)
+        self.assertEqual(res["comment_skipped"],
+                         ["rounds-muse-pings-39-555"])
+
+
+if __name__ == "__main__":
+    unittest.main()
