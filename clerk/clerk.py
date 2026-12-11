@@ -41,8 +41,9 @@ CLERK_LIVE_ENABLE=1 未置时一律拒绝，转正切换日由 bai0 放行（#21
   评论命令入口先验 author_association 或登录名白名单。
 - 只做机械事：关闭条件是否为“机械”，只认单据正文里的一行声明
   （`关闭条件：机械` 或 `auto-close: yes`）；没声明的一律走人工核查。
-  团队合入 dev 而非默认分支，GitHub 原生 Closes 关键字不生效，故 Closes
-  必须由文员处理（v2 §3.2）。
+  有 dev 的仓（TRPG-muse、muse-btc）团队合入 dev 而非默认分支，GitHub
+  原生 Closes 关键字在合入时不生效；无 dev 的仓虽合入默认分支，关单也
+  统一由文员机械处理（保幂等与回执），故 Closes 一律由文员处理（v2 §3.2）。
 - 防回环：跳过机器人（github-actions[bot]）与 [clerk] 开头的评论。
 - 额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充，ops #27 评论
   7560445706）：`quota_allows_new_work` 与 `auto_assign_eligible` 是纯函数，
@@ -477,7 +478,7 @@ def plan_verdict(ev, rows, now, stamps):
     2026-12-11 用户新规改一审制）。
 
     一审制：审查链恒一环，approve 与 approve-final 同义，通过即终审
-    转合入（审查者本人合入 dev），不再自动指派二审、不再有链位推进。
+    转合入（审查者本人合入目标分支），不再自动指派二审、不再有链位推进。
     verdict 可绑头：approve@abc1234，与 PR 当前头（GhSource 补的
     pr_head）不一致即拒绝（新头一出旧审作废，机械执行）；审查行被
     synchronize 标 stale 后不受理 verdict，须按新头重新接审。
