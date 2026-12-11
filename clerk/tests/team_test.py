@@ -342,17 +342,24 @@ class WritePathTest(unittest.TestCase):
             def __init__(self, stdout="", rc=0):
                 self.stdout, self.returncode = stdout, rc
 
-        tree = ("100644 blob abc\tboard/1.tsv\n"
-                "100644 blob def\tstamps/bai2.txt\n")
+        tree_main = "100644 blob abc\tboard/1.tsv\n"
+        tree_stamps = "100644 blob def\tstamps/bai2.txt\n"
 
         def fake_git(*args, **kw):
             if args[0] == "fetch":
                 return R()
             if args[0] == "ls-tree":
-                return R(stdout=tree)
+                # 戳清单走 stamps 孤儿分支（Q2），板走 main
+                return R(stdout=tree_stamps if args[-1] == "origin/stamps"
+                         else tree_main)
             if args[0] == "reset":
                 return R(rc=0)
-            raise AssertionError(f"不许走 git show 读路：{args}")
+            if args[0] == "show":
+                # 板读盘不许走 show；戳文件少、许走 show 读 stamps 分支
+                self.assertTrue(args[1].startswith("origin/stamps:"),
+                                f"板不许走 git show 读路：{args}")
+                return R(stdout="100\nused_pct: 30\n")
+            raise AssertionError(f"未预期的 git 调用：{args}")
 
         orig_git, orig_clone = team.git, team.CLONE
         orig_ensure = team.ensure_clone
@@ -512,6 +519,62 @@ class LeaseExpiredTest(unittest.TestCase):
         self.assertEqual(rows[0]["state"], "ready")
         self.assertEqual(rows[0]["owner"], "bai2")
         self.assertEqual(rows[0]["gen"], 2)
+
+
+class StampsBranchWriteTest(unittest.TestCase):
+    """Q2：戳写只落 stamps 孤儿分支（sha 与 PUT 都带分支），不碰 main。"""
+
+    def test_save_stamp_targets_stamps_branch(self):
+        seen = {}
+        orig = (team.transport.get_sha, team.transport.put_contents)
+        try:
+            team.transport.get_sha = lambda repo, path, ref=None: (
+                seen.setdefault("ref", ref), (200, "shaX"))[1]
+            def fake_put(repo, path, content, message, sha=None, branch=None):
+                seen["branch"] = branch
+                seen["sha"] = sha
+                return 200, {}
+            team.transport.put_contents = fake_put
+            team.save_stamp("bai2", "123\n", "team stamp by bai2")
+        finally:
+            team.transport.get_sha, team.transport.put_contents = orig
+        self.assertEqual(seen["ref"], "stamps")
+        self.assertEqual(seen["branch"], "stamps")
+        self.assertEqual(seen["sha"], "shaX")
+
+
+class BriefOpsSourceTest(unittest.TestCase):
+    """Q3+M2：BRIEF 直读 muse-ops spec/BRIEF.md（含变更摘要段解析）；
+    读不到 fail-fast 抛错，不回退旧副本。"""
+
+    BRIEF = ("# 轮次简报（BRIEF）\n\nbrief_ver: 13\n\n## 静态要点\n\n"
+             "1. 甲。\n\n## 按场景提示\n\n- 审查时：乙。\n\n"
+             "## 变更摘要\n\n- v13：丙改动。\n- v13：丁改动。\n")
+
+    def _mock(self, status, data):
+        orig = team.transport.call_api
+        team.transport.call_api = lambda m, repo, path: (status, data)
+        return orig
+
+    def test_reads_ops_brief_and_changes(self):
+        import base64
+        orig = self._mock(200, {"content": base64.b64encode(
+            self.BRIEF.encode()).decode()})
+        try:
+            ver, statics, scenes, changes = team.brief_info()
+        finally:
+            team.transport.call_api = orig
+        self.assertEqual(ver, "13")
+        self.assertTrue(any("甲" in s for s in statics))
+        self.assertEqual(changes, ["v13：丙改动。", "v13：丁改动。"])
+
+    def test_unreadable_brief_fails_fast(self):
+        orig = self._mock(404, {"message": "Not Found"})
+        try:
+            with self.assertRaises(RuntimeError):
+                team.brief_info()
+        finally:
+            team.transport.call_api = orig
 
 
 if __name__ == "__main__":
