@@ -26,6 +26,7 @@
   L. 定时扫描·静默检出（第 3 步-3）：戳龄 >T1=1 小时且有未阻塞行 -> L1 文员 /ask；已问两轮无应答 -> 升级值日三人／改派；全行被 blocked_by 覆盖或无行 -> 跳过；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1）＋回确认评论；缺交接说明 -> 草稿请补；对象即本人／本线程无署名者行 -> 不交接
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
+  X. 跨仓对账（M7）：schedule 快照与活板对账——四仓开放 PR 缺审查行补建池子行（已有 done 行不复活）、已合入 PR 关联机械单真关单＋回执；单仓快照失败出声跳过；执行级断言验恰建一次与重放幂等
 硬约束断言：回放前后夹具板行文件字节不变；--live 未放行时被拒绝（退出码 2）。
 
 用法：python3 clerk/tests/replay_test.py [-v]
@@ -1197,6 +1198,163 @@ class LiveExecutionTest(unittest.TestCase):
         # 提示不走 GitHub 评论：替身单据侧零评论、零 PATCH
         self.assertEqual(ft.patches, [])
         self.assertTrue(all(not i["comments"] for i in ft.issues.values()))
+
+
+class XRepoSourceTest(unittest.TestCase):
+    """M7 组-源：跨仓快照构建（假 api）——issues 列表里筛 PR 条目、
+    merged_at 判合入、关联单正文/状态回填、单仓失败只标 error。"""
+
+    def _api(self):
+        def api(method, repo, path):
+            if repo.endswith("muse-btc"):
+                return 403, {"message": "nope"}
+            if "issues?state=open" in path:
+                return 200, [
+                    {"number": 15, "title": "通病文档", "body": "B15",
+                     "pull_request": {"url": "u"}},
+                    {"number": 71, "title": "普通单", "body": "B71"}]
+            if "issues?state=closed" in path:
+                return 200, [
+                    {"number": 14, "title": "定义修订", "body": "Closes #70",
+                     "pull_request": {"merged_at": "2026-12-11T01:00:00Z"}},
+                    {"number": 13, "title": "未合入关闭", "body": "",
+                     "pull_request": {"merged_at": None}},
+                    {"number": 72, "title": "普通关单", "body": ""}]
+            if path == "issues/70":
+                return 200, {"body": "正文。\n关闭条件：机械", "state": "open"}
+            return 404, {}
+        return api
+
+    def test_x_snapshot_shape_and_error_isolation(self):
+        import xrepos
+        snap = xrepos.XRepoSource(api=self._api()).build_snapshot(
+            repos=("muse-exp", "muse-btc"), now=NOW_I)
+        exp = snap["muse-exp"]
+        self.assertEqual([p["number"] for p in exp["open_prs"]], [15])
+        self.assertEqual([p["number"] for p in exp["merged_prs"]], [14])
+        self.assertEqual(exp["issue_states"], {"70": "open"})
+        self.assertIn("关闭条件：机械", exp["issue_bodies"]["70"])
+        self.assertIn("error", snap["muse-btc"])
+
+
+class XRepoReconcileTest(unittest.TestCase):
+    """M7 组：跨仓对账（schedule 夹具快照）——计划级断言走子进程干跑；
+    执行级断言经 iolive 在替身传输上验终态与幂等（同 M1 组口径）：
+    缺审查行恰建一次、第二轮扫描零重复、已关单不重复关、
+    陈旧快照重放不重复建行/不重复发回执。"""
+
+    def _fixture_ev_rows(self):
+        with open(os.path.join(FIX, "scan-xrepo.json"), encoding="utf-8") as f:
+            payload = json.load(f)
+        ev = clerk_mod.normalize_event(payload, "schedule")
+        rows = clerk_mod.load_board(os.path.join(FIX, "board-xrepo"))
+        return ev, rows
+
+    def test_x_dry_run_plan(self):
+        before = digest_tree(os.path.join(FIX, "board-xrepo"))
+        r = run("--event-name", "schedule",
+                "--event-file", os.path.join(FIX, "scan-xrepo.json"),
+                "--board-dir", os.path.join(FIX, "board-xrepo"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = r.stdout
+        # ① 缺行补建：exp#16（带作者标）、ops#32（无机读行、无作者标）
+        self.assertIn("跨仓对账建待审行（池）：ref=exp#16", out)
+        self.assertIn("跨仓对账建待审行（池）：ref=ops#32", out)
+        # exp#15 已有 done 审查行（人工处置过）：不复活、不重建
+        self.assertNotIn("ref=exp#15", out)
+        # ② 机械关单：ops#78（Closes＋机械＋open）、exp#70（auto-close）
+        self.assertIn("跨仓对账关单 muse-ops#78", out)
+        self.assertIn("跨仓对账关单 muse-exp#70", out)
+        # 不关：ops#79 无机械声明；trpg#306 快照状态已 closed
+        self.assertNotIn("跨仓对账关单 muse-ops#79", out)
+        self.assertNotIn("跨仓对账关单 TRPG-muse#306", out)
+        # 单仓读取失败：出声跳过该仓，不拖垮整轮
+        self.assertIn("muse-btc 快照读取失败", out)
+        self.assertEqual(before, digest_tree(os.path.join(FIX, "board-xrepo")))
+
+    def _issue_transport(self):
+        class FakeTransport:
+            def __init__(self):
+                self.puts = []
+                self.patches = []
+                self.issues = {
+                    ("by940528-sudo/muse-ops", 78):
+                        {"state": "open", "comments": []},
+                    ("by940528-sudo/muse-exp", 70):
+                        {"state": "open", "comments": []}}
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                self.puts.append((path, content, message, sha))
+                return 201, {}
+
+            def delete_contents(self, repo, path, message, sha=None):
+                return 200, {}
+
+            def patch_issue(self, repo, number, body):
+                self.patches.append((repo, number, body))
+                self.issues[(repo, number)]["state"] = body.get("state", "open")
+                return 200, {}
+
+            def list_comments(self, repo, number):
+                return 200, list(self.issues[(repo, number)]["comments"])
+
+            def post_comment(self, repo, number, body):
+                self.issues[(repo, number)]["comments"].append({"body": body})
+                return 201, {}
+
+        return FakeTransport()
+
+    def test_x_reconcile_executes_and_idempotent(self):
+        import iolive
+        ev, rows = self._fixture_ev_rows()
+        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        kinds = [a["kind"] for a in actions]
+        self.assertEqual(kinds.count("review-row"), 2)
+        self.assertEqual(kinds.count("close-issue"), 2)
+        ft = self._issue_transport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply(actions, rows, {}, NOW_I)
+        self.assertEqual(res["failed"], [])
+        # 审查行恰建两行：池子行、ref/kind 对、标题作者标只在读得到时加
+        new_rows = [r for r in res["rows"] if r["id"] not in (701, 702)]
+        self.assertEqual(len(new_rows), 2)
+        by_ref = {r["ref"]: r for r in new_rows}
+        self.assertEqual(set(by_ref), {"exp#16", "ops#32"})
+        for r in new_rows:
+            self.assertEqual(r["owner"], "pool")
+            self.assertEqual(r["kind"], "review")
+        self.assertIn("作者 bai1 不自审", by_ref["exp#16"]["title"])
+        self.assertNotIn("不自审", by_ref["ops#32"]["title"])
+        # 关单真投递到对应仓、终态 closed，回执带仓名幂等键
+        self.assertEqual(
+            ft.issues[("by940528-sudo/muse-ops", 78)]["state"], "closed")
+        self.assertEqual(
+            ft.issues[("by940528-sudo/muse-exp", 70)]["state"], "closed")
+        self.assertTrue(any(
+            "<!-- clerk:close-muse-ops-78-pr-31 -->" in c["body"]
+            for c in ft.issues[("by940528-sudo/muse-ops", 78)]["comments"]))
+        self.assertTrue(any(
+            "<!-- clerk:close-muse-exp-70-pr-14 -->" in c["body"]
+            for c in ft.issues[("by940528-sudo/muse-exp", 70)]["comments"]))
+        # 第二轮扫描（板已含新行、单据状态已 closed）：零对账动作
+        with open(os.path.join(FIX, "scan-xrepo.json"), encoding="utf-8") as f:
+            payload2 = json.load(f)
+        payload2["xrepo"]["muse-ops"]["issue_states"]["78"] = "closed"
+        payload2["xrepo"]["muse-exp"]["issue_states"]["70"] = "closed"
+        ev2 = clerk_mod.normalize_event(payload2, "schedule")
+        actions2 = clerk_mod.plan(ev2, res["rows"], NOW_I, set())
+        self.assertEqual(
+            [a for a in actions2
+             if a["kind"] in ("review-row", "close-issue")], [])
+        # 第一轮动作原样重放（快照陈旧）：不重复建行、不重复发回执评论
+        res2 = w.apply(actions, res["rows"], {}, NOW_I)
+        self.assertEqual(
+            len([r for r in res2["rows"] if r["ref"] in ("exp#16", "ops#32")]), 2)
+        self.assertEqual(
+            len(ft.issues[("by940528-sudo/muse-ops", 78)]["comments"]), 1)
+        self.assertIn("close-muse-ops-78-pr-31", res2["comment_skipped"])
+        self.assertEqual(set(res2["skipped_dup"]),
+                         {"xrepo-pr-muse-exp-16", "xrepo-pr-muse-ops-32"})
 
 
 if __name__ == "__main__":
