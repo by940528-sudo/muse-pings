@@ -121,6 +121,14 @@ class DoctorSanitizeTest(unittest.TestCase):
         out = team.doctor_sanitize("boom hsurr:FAKESURRVALUE boom", env={})
         self.assertNotIn("FAKESURRVALUE", out)
 
+    def test_legal_surrogate_kind_kept_value_hidden(self):
+        # 合法形式名是 doctor 应报告的信息，不得被脱敏抹掉；值段仍抹
+        env = {"TEAM_AUTH": "surrogate:custom.github"}
+        out = team.doctor_sanitize(
+            "凭据形式 surrogate，值 custom.github", env=env)
+        self.assertIn("surrogate", out)
+        self.assertNotIn("custom.github", out)
+
 
 class DoctorRunTest(unittest.TestCase):
     def test_broken_probe_becomes_fail_not_crash(self):

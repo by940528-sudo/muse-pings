@@ -1579,15 +1579,20 @@ def doctor_safe_url(url):
 def doctor_sanitize(text, env=None):
     """doctor 输出收口脱敏：外部输入（环境变量、URL、异常信息）回显前过此关。
 
-    剥 URL userinfo/query、抹已知令牌形态，并把 TEAM_AUTH 原值及其冒号
-    前段与值段
-    （env: 形式下被指变量的值）若出现在文本中一律替换——异常信息可能
-    带出这些（如 transport 的未知形式报错、git fetch stderr 里的 URL）。
+    剥 URL userinfo/query、抹已知令牌形态，并把 TEAM_AUTH 原值及其值段
+    （env: 形式下被指变量的值）若出现在文本中一律替换；冒号前段只在
+    不是合法形式名（surrogate/file/env）时才抹，合法形式名是 doctor
+    应报告的信息（只报形式不报值），非法前段可能是误填的凭据本体。
+    异常信息可能带出这些（如 transport 的未知形式报错、git fetch
+    stderr 里的 URL）。
     """
     env = os.environ if env is None else env
     out = str(text)
     raw = env.get("TEAM_AUTH", "")
-    secrets_to_hide = [raw, raw.partition(":")[0], raw.partition(":")[2]]
+    kind, _sep, value = raw.partition(":")
+    secrets_to_hide = [raw, value]
+    if kind not in ("surrogate", "file", "env"):
+        secrets_to_hide.append(kind)
     if raw.startswith("env:"):
         secrets_to_hide.append(env.get(raw[4:], ""))
     for s in secrets_to_hide:
