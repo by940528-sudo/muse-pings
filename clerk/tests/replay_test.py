@@ -668,6 +668,9 @@ class GhSourceShapeTest(unittest.TestCase):
                 return 200, {"body": "正文"}
             if path == "pulls/77":
                 return 200, {"head": {"sha": "deadbeef"}}
+            if path == "contents/transfer":  # ops#87 暂存区清单
+                return 200, [{"name": "README.md", "sha": "aa",
+                              "type": "file"}]
             raise AssertionError(path)
 
         gs = ghsource.GhSource(api=fake_api)
@@ -676,6 +679,8 @@ class GhSourceShapeTest(unittest.TestCase):
         payload = gs.build_schedule_payload("by940528-sudo/muse-pings")
         self.assertEqual(payload["repository"]["name"], "muse-pings")
         self.assertNotIn("comments", payload)
+        self.assertEqual(payload["transfer_files"],
+                         [{"name": "README.md", "sha": "aa"}])
 
     def test_q_real_pr_merged_payload(self):
         # 真实形状的 merged 载荷（无 issue_bodies）-> 行 done + 核关闭行，
@@ -1126,6 +1131,50 @@ class SuccessorRowTest(unittest.TestCase):
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["update"]["set"]["state"], "ready")
         self.assertEqual(actions[0]["update"]["set"]["gen"], 4)
+
+
+
+class ClosureSectionsTest(unittest.TestCase):
+    """M8 关闭条件三段化（ops#82）：文员建核行时拆段呈现、明示归谁。"""
+
+    def _merged(self, body):
+        ev = {"key": "pr-300:merged", "type": "pr-merged",
+              "repo": "muse-ops", "number": 300,
+              "body": "Closes #82", "issue_bodies": {"82": body}}
+        rows = [{"id": 691, "owner": "bai2", "state": "doing",
+                 "blocked_by": [], "lease_until": 0, "gen": 2,
+                 "ref": "ops#82", "title": "T1", "updated": NOW_I,
+                 "kind": "work", "src": "", "due": "", "holder": "",
+                 "meta": ""}]
+        return clerk_mod.plan(ev, rows, NOW_I, set())
+
+    def test_structured_three_sections_owners(self):
+        acts = self._merged(
+            "证据：机械，合入 main＋单测绿\n"
+            "转交：活板实跑一例给 bai5 立行\n"
+            "判断：值日验收关单\n验收人：值日")
+        chk = [a for a in acts if a["kind"] == "check-closure-row"]
+        self.assertEqual(len(chk), 1)
+        self.assertIn("关闭条件三段", chk[0]["text"])
+        self.assertIn("文员判（机械）", chk[0]["text"])
+        self.assertIn("文员核板行", chk[0]["text"])
+        self.assertIn("判断：值日验收关单（归值日）", chk[0]["text"])
+        import teamlib as _tl
+        meta = _tl.parse_meta(chk[0]["row"]["meta"])
+        self.assertEqual(meta["closure"], "structured")
+        self.assertEqual(meta["closure_evidence"], "clerk")
+        self.assertEqual(meta["closure_handoff"], "clerk")
+        self.assertEqual(meta["closure_judgment"], "acceptor")
+
+    def test_unstructured_explicitly_acceptor(self):
+        acts = self._merged("关闭条件：两项均落地，值日验收关单。\n验收人：值日")
+        chk = [a for a in acts if a["kind"] == "check-closure-row"]
+        self.assertEqual(len(chk), 1)
+        self.assertIn("未结构化", chk[0]["text"])
+        self.assertIn("整体归值日判断", chk[0]["text"])
+        import teamlib as _tl
+        self.assertEqual(_tl.parse_meta(chk[0]["row"]["meta"])["closure"],
+                         "unstructured")
 
 
 class LiveExecutionTest(unittest.TestCase):
@@ -1808,6 +1857,85 @@ class MachineLineWindowTest(unittest.TestCase):
         res2 = w.apply(actions, [], {}, NOW_I)
         self.assertEqual(res2["comment_skipped"], ["machine-line-999"])
         self.assertEqual(len(ft.comments), 1)
+
+
+
+class OpsIssueCoverageTest(unittest.TestCase):
+    """ops#84 B：muse-ops 开放 Issue 无板行检出——仅 T0 后新建、
+    2h 宽限、总单/档案豁免、任一状态（含归档）ref 行算覆盖、幂等。"""
+    T0 = clerk_mod.OPS_ISSUE_COVERAGE_T0
+
+    def _iso(self, epoch):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(
+            epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _ev(self, issues, archived_refs=None):
+        return {"type": "schedule", "repo": "muse-pings", "number": None,
+                "key": "schedule", "archived_refs": archived_refs or [],
+                "xrepo": {"muse-ops": {"open_prs": [], "merged_prs": [],
+                                       "open_issues": issues,
+                                       "issue_bodies": {},
+                                       "issue_states": {}}}}
+
+    def _issue(self, n, title="普通单", created=None):
+        return {"number": n, "title": title,
+                "created_at": self._iso(
+                    self.T0 + 60 if created is None else created)}
+
+    def test_builds_check_pool_row_after_grace(self):
+        ev = self._ev([self._issue(500)])
+        actions = clerk_mod.plan_ops_issue_coverage(
+            ev, [], self.T0 + 3 * 3600)
+        self.assertEqual(len(actions), 1)
+        row = actions[0]["row"]
+        self.assertEqual((row["owner"], row["state"], row["ref"],
+                          row["kind"], row["src"]),
+                         ("pool", "ready", "ops#500", "check",
+                          "ops-issue-norow-500"))
+        # 幂等：check 行本身即覆盖，第二轮零动作
+        rows2 = [{"ref": "ops#500", "state": "ready", "kind": "check"}]
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            ev, rows2, self.T0 + 4 * 3600), [])
+
+    def test_grace_pre_t0_and_exempt(self):
+        now = self.T0 + 3 * 3600
+        cases = [
+            self._issue(501, created=self.T0 + 2 * 3600),   # 未满 2h 宽限
+            self._issue(502, created=self.T0 - 3600),       # T0 前存量
+            self._issue(503, title="[总单] 某计划"),          # 总单豁免
+            self._issue(504, title="某档案单"),              # 档案豁免
+            {"number": 505, "title": "无时刻", "created_at": ""},
+        ]
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            self._ev(cases), [], now), [])
+
+    def test_covered_by_done_or_archived_row(self):
+        now = self.T0 + 3 * 3600
+        ev = self._ev([self._issue(506), self._issue(507)],
+                      archived_refs=["ops#507"])
+        rows = [{"ref": "ops#506", "state": "done", "kind": "work"}]
+        self.assertEqual(
+            clerk_mod.plan_ops_issue_coverage(ev, rows, now), [])
+
+    def test_snapshot_open_issues_all_repos_with_created_at(self):
+        # main 的 M11 已把 open_issues 扩到全仓（状态块维护消费 body）；
+        # ops#84 B 只读 muse-ops 并靠 created_at 判宽限，两口径并存。
+        import xrepos
+        def api(method, repo, path):
+            if "issues?state=open" in path:
+                return 200, [
+                    {"number": 15, "title": "PR", "body": "",
+                     "pull_request": {"url": "u"}},
+                    {"number": 71, "title": "普通单", "body": "",
+                     "created_at": "2026-12-11T10:00:00Z"}]
+            return 200, []
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-ops", "muse-exp"), now=NOW_I)
+        want = [{"number": 71, "title": "普通单", "body": "",
+                 "created_at": "2026-12-11T10:00:00Z"}]
+        self.assertEqual(snap["muse-ops"]["open_issues"], want)
+        self.assertEqual(snap["muse-exp"]["open_issues"], want)
 
 
 if __name__ == "__main__":

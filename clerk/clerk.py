@@ -29,6 +29,8 @@ muse-pings 本仓亦入对账（只补开放 PR 的审查行）：本仓事件�
 丢行且无重试（熔断丢弃，PR #40/#41/#42/#44），对账兜底补缺；本仓
 合入关单仍走事件链第 1 步，不由对账代关。跨仓事件转发不做（旧桩
 已删），对账只补缺、不覆盖人工已处理状态。
+同段含 ops#84 B：muse-ops 开放 Issue 建单超 2h 仍无对应 ref 板行
+（仅 T0 后新建、总单/档案豁免）建 kind=check 池行。
 事件与动作分离；事件源与动作分离。
 
 运行模式（--mode / $CLERK_MODE）：workflow 自动事件默认 live 且置
@@ -60,9 +62,14 @@ needs-human 不是日志草稿：live/shadow 下经 BoardWriter 真建板行给
   评论命令入口先验 author_association 或登录名白名单。
 - 只做机械事：关闭条件是否为“机械”，只认单据正文里的一行声明
   （`关闭条件：机械` 或 `auto-close: yes`）；没声明的一律走人工核查。
+  M8 三段化（ops#82）：建核关闭条件行时按正文「证据／转交／判断」
+  三段拆分呈现（teamlib.closure_section_owners）——机械可判段标文员
+  判、不可判段明示归验收人，解析不到三段明示未结构化归验收人，
+  三段归属记入行 meta（closure_*）；不静默、不代判判断段。
   有 dev 的仓（TRPG-muse、muse-btc）团队合入 dev 而非默认分支，GitHub
-  原生 Closes 关键字在合入时不生效；无 dev 的仓虽合入默认分支，关单也
-  统一由文员机械处理（保幂等与回执），故 Closes 一律由文员处理（v2 §3.2）。
+  原生 Closes 关键字在合入时不生效；无 dev 的仓（muse-ops／muse-pings／
+  muse-exp，直合 main）虽合入默认分支，关单也统一由文员机械处理（保幂等
+  与回执），故 Closes 一律由文员处理（v2 §3.2）。
 - 防回环：跳过机器人（github-actions[bot]）与 [clerk] 开头的评论。
 - 额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充，ops #27 评论
   7560445706）：`quota_allows_new_work` 与 `auto_assign_eligible` 是纯函数，
@@ -72,6 +79,9 @@ needs-human 不是日志草稿：live/shadow 下经 BoardWriter 真建板行给
 事件范围：pull_request／issues／issue_comment 只处理 muse-pings 本仓
 事件；schedule 轮另带跨仓对账（第 4 步，覆盖五仓的 PR 与关联单；
 本仓只补开放 PR 的审查行）。
+transfer 暂存区（ops#87）：schedule 轮另扫 transfer/，按文件名内嵌的
+JST 时间戳加 48 小时判过期，过期文件计划删除（iolive 执行，影子模式
+只模拟不真删）；README 永不清，命名不合规不删、只出声提醒。
 
 用法（Actions 见 .github/workflows/clerk.yml；本地回放见 clerk/tests/）：
   python3 clerk/clerk.py --event-name pull_request \
@@ -670,6 +680,13 @@ def normalize_event(payload, event_name):
         # plan 对账段整段跳过。
         return {"type": "schedule", "repo": repo, "number": None,
                 "xrepo": payload.get("xrepo") or {},
+                # transfer_files：暂存区文件清单 [{name, sha}]（ops#87）——
+                # --source gh 时 ghsource 列 contents/transfer 挂入，
+                # 回放夹具同形注入；缺失为 None，bai0 回退读本地 transfer/。
+                "transfer_files": payload.get("transfer_files"),
+                # archived_refs：归档行 ref 集（ops#84 B）——回放夹具注入，
+                # live 由 main() 读 board-archive 覆盖；缺失为空。
+                "archived_refs": payload.get("archived_refs") or [],
                 "key": "schedule"}
     return None
 
@@ -710,7 +727,7 @@ def plan_verdict(ev, rows, now, stamps):
     2026-12-11 用户新规改一审制）。
 
     一审制：审查链恒一环，approve 与 approve-final 同义，通过即终审
-    转合入（审查者本人合入目标分支），不再自动指派二审、不再有链位推进。
+    转合入（审查者本人合入目标分支：TRPG-muse／muse-btc 为 dev，muse-ops／muse-pings／muse-exp 为 main），不再自动指派二审、不再有链位推进。
     verdict 可绑头：approve@abc1234，与 PR 当前头（GhSource 补的
     pr_head）不一致即拒绝（新头一出旧审作废，机械执行）；审查行被
     synchronize 标 stale 后不受理 verdict，须按新头重新接审。
@@ -1125,16 +1142,89 @@ def plan_lease_expired(rows, now):
     return out
 
 
+# ---------- transfer 暂存区清理（ops#87，T6） ----------
+
+TRANSFER_DIR = "transfer"
+TRANSFER_TTL_SEC = 48 * 3600  # 暂存时限：文件名时间戳 +48 小时过期
+TRANSFER_KEEP = ("README.md",)  # 永不清
+# 命名契约（transfer/README.md）：<from>-to-<to>-<YYYYMMDDHHMM JST>-<slug>.<ext>
+# 过期判据只认文件名内嵌时间戳，机械可判、不查 git 历史。
+TRANSFER_NAME_RE = re.compile(
+    r"^(bai\d+)-to-(bai\d+)-(\d{12})-"
+    r"([A-Za-z0-9][A-Za-z0-9_-]*)\.([A-Za-z0-9]+)$")
+
+
+def parse_transfer_name(name):
+    """暂存文件名 -> {from,to,placed(epoch),slug}；不合规返回 None。
+    from==to、时间戳非真实日期均不合规。"""
+    m = TRANSFER_NAME_RE.match(name or "")
+    if not m or m.group(1) == m.group(2):
+        return None
+    try:
+        placed = int(datetime.strptime(m.group(3), "%Y%m%d%H%M")
+                     .replace(tzinfo=JST).timestamp())
+    except ValueError:
+        return None
+    return {"from": m.group(1), "to": m.group(2),
+            "placed": placed, "slug": m.group(4)}
+
+
+def plan_transfer_cleanup(files, now):
+    """transfer/ 过期清理（ops#87）：files 为 [{name, sha}] 或文件名列表，
+    None 表示清单未取到（计划层跳过并出声，不当空目录；入口层
+    bai0() 在 transfer_files 为 None 时回退读本地 transfer/ 目录
+    清单、删除 sha 由 tree 快照补，故 gh 清单取失败实际走本地回退
+    而非跳过——本地 checkout 即仓内现状，sha 校验兜底）。过期（放置时刻
+    +48h <= now）-> transfer-expired 删除动作（iolive 走 Contents API
+    DELETE 带 sha，提交信息留痕）；README 与未过期不动；命名不合规或
+    时间戳在未来 1 小时以上 -> 不删、needs-human 出声（每轮提醒，
+    直到放文件的人改名或自删）。"""
+    if files is None:
+        return [noop("transfer 清理跳过：暂存区文件清单未取到"
+                     "（transfer_files 缺失），本轮不判过期")]
+    actions = []
+    for f in files:
+        name = f.get("name") if isinstance(f, dict) else f
+        sha = f.get("sha") if isinstance(f, dict) else None
+        if not name or name in TRANSFER_KEEP:
+            continue
+        info = parse_transfer_name(name)
+        if info is None or info["placed"] > now + 3600:
+            why = ("命名不合规" if info is None
+                   else f"时间戳 {jst(info['placed'])} 在未来")
+            actions.append({
+                "kind": "needs-human", "writes": 0,
+                "text": (f"transfer/{name} {why}，文员不删、只提醒；"
+                         f"请放文件的人按 transfer/README.md 命名改名或自删"),
+                "draft": (f"transfer/{name} {why}，文员不会自动清理。"
+                          f"合规命名：<from>-to-<to>-<YYYYMMDDHHMM JST>"
+                          f"-<slug>.<ext>，48 小时过期即删。")})
+            continue
+        expires = info["placed"] + TRANSFER_TTL_SEC
+        if now >= expires:
+            actions.append({
+                "kind": "transfer-expired",
+                "text": (f"清 transfer/{name}（{info['from']}->{info['to']}，"
+                         f"放置 {jst(info['placed'])}，48 小时已过期于 "
+                         f"{jst(expires)}，过期即删不留档）"),
+                "writes": 1, "draft": None,
+                "delete_file": {"path": f"{TRANSFER_DIR}/{name}",
+                                "sha": sha}})
+    return actions
+
+
 def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出
-    -> 跨仓对账（M7）。"""
+    -> 跨仓对账（M7）-> 状态块维护（M11）-> transfer 过期清理（ops#87）。"""
     actions = []
     actions += plan_archive(rows, now)
     actions += plan_lease_expired(rows, now)
     actions += plan_aging(rows, now, stamps)
     actions += plan_silence(rows, now, stamps)
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
+    actions += plan_ops_issue_coverage(ev, rows, now)
     actions += plan_bookkeep_scan(ev, rows, now)
+    actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
     return actions
 
 
@@ -1146,8 +1236,9 @@ def plan_bookkeep_scan(ev, rows, now):
     与活板对账，状态块缺失/指针与活板不一致的产 patch-body 动作。
     只维护板上有对应行的线程（指针有所指）；单轮上限分轮消化。
     出声口径（B5）：五仓 error 已由对账段出声（main 2026-12-11
-    起 muse-pings 本仓亦入对账），此处不重复报；任一仓 truncated
-    （列表超上限、后半截未维护）此处出声披露，不静默。
+    起 muse-pings 本仓亦入对账），此处不重复报；任一仓 degraded
+    （ops#94 起 truncated 改名逐项降级：列表超上限/非 list，后半截
+    未维护）此处出声披露，不静默（旧 truncated 键兼容认）。
     轮次栏只取 live 审查行（B5）：done 旧链的 rounds 不得覆盖
     live 行的现值；无 live 审查行时 used=None 保留块上原栏。
     公平轮转（S3）：候选按轮次时刻旋转起点，持续失败的前排不
@@ -1167,10 +1258,12 @@ def plan_bookkeep_scan(ev, rows, now):
                     f"状态块对账：{repo} 快照读取失败（{data['error']}），"
                     f"本轮跳过该仓"))
             continue
-        if data.get("truncated"):
+        if data.get("truncated") or data.get("degraded"):
+            deg = "；".join(data.get("degraded") or [])
             actions.append(noop(
-                f"状态块对账：{repo} 列表命中上限被截断，"
-                f"超出部分本轮未维护（下轮按 updated 序续扫）"))
+                f"状态块对账：{repo} 列表命中上限被截断"
+                + (f"／降级（{deg}）" if deg else "")
+                + "，超出部分本轮未维护（下轮按 updated 序续扫）"))
         threads = [(it, False) for it in data.get("open_issues") or []]
         threads += [(it, True) for it in data.get("open_prs") or []]
         for it, is_pr in sorted(threads, key=lambda x: x[0].get("number") or 0):
@@ -1297,6 +1390,66 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
                         "body": (f"[clerk] 文员回执：{repo} PR #{pn} 已合入，"
                                  f"本单正文声明机械关闭条件（关闭条件：机械／"
                                  f"auto-close: yes），文员跨仓对账已自动关单。")}})
+    return actions
+
+
+
+# ---------- ops#84 B：muse-ops 开放 Issue 无板行检出 ----------
+# 裁定口径（ops#84 评论 7617068550）：仅 muse-ops、仅 T0 后新建的
+# open Issue、建单 2h 后仍无对应 ref 板行（任一状态含归档算覆盖）、
+# 标题含「总单」或「档案」豁免 -> 建 kind=check 池行，幂等。
+# T0 以常量记上线时刻：取本件实施时刻（2026-12-11 19:16 JST）；
+# 实际合入时刻由 bai5 在 ops#84 回帖明记，偏差窗内新建单仍享 2h
+# 宽限且有行即覆盖，不回扫存量。改 T0 只改此常量。
+OPS_ISSUE_COVERAGE_T0 = 1796984179  # 2026-12-11 19:16 JST
+OPS_ISSUE_COVERAGE_GRACE_SEC = 2 * 3600
+OPS_ISSUE_COVERAGE_EXEMPT = ("总单", "档案")
+
+
+def _iso_epoch(s):
+    try:
+        return int(datetime.fromisoformat(
+            str(s).replace("Z", "+00:00")).timestamp())
+    except (TypeError, ValueError):
+        return 0
+
+
+def plan_ops_issue_coverage(ev, rows, now):
+    """开放 Issue 无板行检出（ops#84 B）：消费 xrepo 快照里 muse-ops 的
+    open_issues，与活板＋归档行 ref 对账，只补缺。幂等三道：已有任一
+    状态 ref 行（含本检出建的 check 行本身）即覆盖；iolive 按
+    (kind, src) 去重；单据关闭后不再出现在 open_issues。快照缺失或
+    muse-ops 读取失败时整段跳过（失败已由跨仓对账段出声）。"""
+    data = (ev.get("xrepo") or {}).get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    covered = {r.get("ref") for r in rows}
+    covered.update(ev.get("archived_refs") or [])
+    actions = []
+    for issue in data.get("open_issues") or []:
+        n = issue.get("number")
+        if n is None:
+            continue
+        title = (issue.get("title") or "").strip()
+        if any(mark in title for mark in OPS_ISSUE_COVERAGE_EXEMPT):
+            continue
+        created = _iso_epoch(issue.get("created_at"))
+        if not created or created <= OPS_ISSUE_COVERAGE_T0:
+            continue  # T0 前存量不回扫；建单时刻读不到不误报
+        if now - created < OPS_ISSUE_COVERAGE_GRACE_SEC:
+            continue  # 2h 宽限：给落行动作留竞态窗口
+        ref = teamlib.make_ref("muse-ops", n)
+        if ref in covered:
+            continue
+        actions.append({
+            "kind": "check-row",
+            "text": (f"无板行检出建 check 行（池）：ref={ref}，"
+                     f"muse-ops#{n}「{title[:60]}」建单超 2h 仍无对应板行"),
+            "writes": 1, "draft": None,
+            "row": {"owner": "pool", "state": "ready", "ref": ref,
+                    "kind": "check", "src": f"ops-issue-norow-{n}",
+                    "title": (f"[检] muse-ops#{n}「{title[:40]}」"
+                              f"无对应板行：请落行或关单（ops#84 B）")}})
     return actions
 
 
@@ -1560,16 +1713,23 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                                            _members(rows, stamps))["author"],
                         _members(rows, stamps))
                 mark2 = "（身份缺失，暂落 bai0）" if miss2 else ""
+                # M8：关闭条件三段化呈现＋归属记 meta；验收人以单据
+                # 正文声明为准（验收人：值日 等），无声明用行 owner。
+                acc_name = (re.search(r"验收人\s*[:：]\s*([^\s｜|。；]+)",
+                                      body or "") or [None, acceptor])[1]
+                closure_text, closure_meta = teamlib.closure_section_owners(
+                    body, acc_name)
+                if miss2:
+                    closure_meta["identity"] = "missing"
                 actions.append({"kind": "check-closure-row",
-                                "text": f"建「核关闭条件」行给 {acceptor}{mark2}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件",
+                                "text": f"建「核关闭条件」行给 {acceptor}{mark2}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件；{closure_text}",
                                 "writes": 1, "draft": None,
                                 "row": {"owner": acceptor, "state": "ready",
                                         "ref": teamlib.make_ref(ev["repo"], no),
                                         "kind": "check",
                                         "src": f"pr-{ev['number']}:merged",
                                         "title": f"[核] #{no} 关闭条件核查（PR #{ev['number']} 合入）",
-                                        "meta": teamlib.fmt_meta(
-                                            {"identity": "missing"} if miss2 else {})}})
+                                        "meta": teamlib.fmt_meta(closure_meta)}})
                 note = f"PR #{ev['number']} 已合入，待核关闭条件"
             actions.append(board_view_action(
                 no, projected, note, now, ev, f"pr-{ev['number']}"))
@@ -1668,6 +1828,7 @@ def apply_shadow(actions, repo_root, rows, now):
     writer = iolive.BoardWriter(iolive.LocalTransport(repo_root),
                                 board_dir_name="board-shadow",
                                 archive_dir_name="board-shadow-archive")
+    writer.simulate_file_deletes = True  # 影子只模拟删 transfer，不动真文件
     writer.archived_ids = teamlib.archived_ids_in_dir(
         os.path.join(repo_root, "board-shadow-archive"))
     result = writer.apply(actions, rows, {}, now)
@@ -1693,13 +1854,16 @@ def apply_shadow(actions, repo_root, rows, now):
             if a.get("comment"):
                 f.write(f"  将发评论：#{a['comment']['number']} key={a['comment'].get('key')} "
                         f"正文首行：{(a['comment'].get('body') or '').splitlines()[0][:80]}\n")
+            if a.get("delete_file"):
+                f.write(f"  将删文件（影子模拟）：{a['delete_file']['path']}\n")
         f.write(f"written={result['written']} skipped_dup={result['skipped_dup']} "
                 f"failed={result['failed']} "
                 f"failed_detail={result.get('failed_detail')} "
                 f"closed={result.get('closed')} commented={result.get('commented')} "
                 f"comment_skipped={result.get('comment_skipped')} "
                 f"patched={result.get('patched')} "
-                f"patch_skipped={result.get('patch_skipped')}\n")
+                f"patch_skipped={result.get('patch_skipped')} "
+                f"deleted={result.get('deleted')}\n")
     log(f"影子执行：草稿 {n} 份落 clerk-drafts/，摘要 {summary}")
     return result
 
@@ -1817,6 +1981,12 @@ def bai0(argv=None):
             log(f"影子去重记录已载入（{seen_file}）")
         board_dir = shadow_dir
     rows = load_board(board_dir)
+    if ev.get("type") == "schedule":
+        # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档），
+        # 归档目录与 board 同级；读不到即空集，不拖垮扫描。
+        ev["archived_refs"] = sorted({
+            r["ref"] for r in load_board(
+                os.path.join(repo_root, "board-archive")) if r.get("ref")})
     stamps_dir = args.stamps_dir
     if stamps_dir is None:
         stamps_dir = os.path.join(repo_root, "stamps")
@@ -1830,6 +2000,14 @@ def bai0(argv=None):
         stamps_src = "stamps 分支（origin/stamps）"
     if stamps:
         log(f"戳已载入 {len(stamps)} 人（{stamps_src}）")
+    if ev["type"] == "schedule" and ev.get("transfer_files") is None:
+        # 无 gh 清单时回退读本地 transfer/（本地干跑／回放用；无 sha，
+        # live 真删靠 --source gh 的清单或下方 tree sha）。
+        tdir = os.path.join(repo_root, TRANSFER_DIR)
+        ev["transfer_files"] = (
+            [{"name": n} for n in sorted(os.listdir(tdir))
+             if os.path.isfile(os.path.join(tdir, n))]
+            if os.path.isdir(tdir) else [])
     log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行，模式 {mode}")
     actions = plan(ev, rows, now, seen, stamps)
     if degraded:
@@ -1904,7 +2082,7 @@ def bai0(argv=None):
         _st, tree = team_transport.call_api(
             "GET", repo_full, "git/trees/HEAD?recursive=1")
         shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
-                if x.get("path", "").startswith("board/")}
+                if x.get("path", "").startswith(("board/", "transfer/"))}
         writer = iolive.BoardWriter(_RestTransport())
         writer.archived_ids = teamlib.archived_ids_in_dir(
             os.path.join(repo_root, "board-archive"))
@@ -1915,7 +2093,8 @@ def bai0(argv=None):
         f"closed={result.get('closed')} commented={result.get('commented')} "
         f"comment_skipped={result.get('comment_skipped')} "
         f"patched={result.get('patched')} "
-        f"patch_skipped={result.get('patch_skipped')}")
+        f"patch_skipped={result.get('patch_skipped')} "
+        f"deleted={result.get('deleted')}")
     if mode == "shadow" and not result["failed"]:
         seen.add(ev["key"])  # 写成功后才记 seen（P0-6），影子 seen 随影子板提交
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),

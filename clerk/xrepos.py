@@ -19,8 +19,10 @@
 输出快照与回放夹具同形（挂在 schedule 载荷的 xrepo 字段）：
   {仓短名(muse-exp 等): {
       "open_prs":   [{"number", "title", "body"}...],
-      "open_issues":[{"number", "title", "body"}...],  # M11 状态块维护
-                                          # 消费（与 open_prs 同一次列表读）
+      "open_issues":[{"number", "title", "body", "created_at"}...],
+                                          # M11 状态块维护消费（与 open_prs
+                                          # 同一次列表读）；created_at 供
+                                          # ops#84 B 无板行检出（仅读 muse-ops）
       "merged_prs": [{"number", "title", "body"}...],   # 窗口内已合入
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
@@ -103,8 +105,13 @@ class XRepoSource:
                         f"可能截断、对账不全")
                 entry["open_prs"] = [self._pr_item(it) for it in opened
                                      if "pull_request" in it]
-                entry["open_issues"] = [self._pr_item(it) for it in opened
-                                        if "pull_request" not in it]
+                # 全仓开放 Issue（非 PR）入快照（M11 状态块维护）；
+                # created_at 一并带上供 ops#84 B 无板行检出（clerk
+                # 只读 muse-ops 一仓）。
+                entry["open_issues"] = [
+                    {**self._pr_item(it),
+                     "created_at": it.get("created_at") or ""}
+                    for it in opened if "pull_request" not in it]
                 closed, deg = self._list_issues(full, "closed", since=since)
                 if deg:
                     entry["degraded"].append(deg)
