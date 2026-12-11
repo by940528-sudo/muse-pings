@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""teamquery — 查询面用例层：把 boardsnap 快照＋boardhist 历史＋
+ghread 状态拼成结构化结果 dict，文本与 --json 由同一 dict 格式化
+（EXP-0012，禁止两条拼装路径）。本层不做 I/O：快照、版本、GitHub
+状态都由调用方（team CLI）备好传入，判读口径全在 teamgraph。
+
+结果 dict 通用字段：schema（teamlib.QUERY_SCHEMA_VER）、kind、
+generated_at（epoch）、disclosures（坏行/读不到/缺省项计数披露，
+工程原则 18：被丢弃的数据必须计数）。
+"""
+import teamgraph
+import teamlib
+
+# --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
+# （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
+# 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=2（ops#131）：stuck findings 新增两型 PR 判据
+# 类别（pr_changes_no_rework / pr_head_no_review），字段只增不改义。
+
+
+def _fmt_dur(sec):
+    """秒 -> 人类可读时长（2h13m / 3d4h / 45m / 30s）。"""
+    if sec is None:
+        return "unknown"
+    sec = int(sec)
+    if sec < 60:
+        return f"{sec}s"
+    if sec < 3600:
+        return f"{sec // 60}m"
+    if sec < 86400:
+        return f"{sec // 3600}h{(sec % 3600) // 60:02d}m"
+    return f"{sec // 86400}d{(sec % 86400) // 3600}h"
+
+
+def _fmt_ts(epoch):
+    if not epoch:
+        return "unknown"
+    import time
+    return time.strftime("%m-%d %H:%M", time.gmtime(int(epoch) + 9 * 3600))
+
+
+def row_view(index, row, now):
+    """行 -> 展示用结构化 dict（find/show/load 明细共用）。"""
+    by_id = index["by_id"]
+    blocked = []
+    for b in row.get("blocked_by") or ():
+        if isinstance(b, int):
+            tgt = by_id.get(b)
+            if tgt is not None:
+                status = "resolved" if tgt.get("state") == "done" else "open"
+            elif b in index["archived_ids"]:
+                status = "resolved"
+            else:
+                status = "dangling"
+            blocked.append({"id": b, "status": status,
+                            "owner": (tgt or {}).get("owner"),
+                            "state": (tgt or {}).get("state")})
+        else:
+            blocked.append({"text": str(b), "status": "external"})
+    dts = teamgraph.dispatched_ts(row)
+    return {
+        "id": row["id"], "owner": row["owner"], "state": row["state"],
+        "gen": row.get("gen"), "kind": row.get("kind") or "",
+        "ref": row.get("ref") or "", "title": row.get("title") or "",
+        "archived": bool(row.get("archived")),
+        "lease_until": row.get("lease_until") or 0,
+        "lease_left_sec": (max(0, row["lease_until"] - now)
+                           if row.get("lease_until") else None),
+        "dispatched_ts": dts or None,
+        "blocked": blocked,
+        "due": row.get("due") or 0,
+        "updated": row.get("updated") or 0,
+    }
+
+
+def _base(kind, snap, now):
+    return {"schema": teamlib.QUERY_SCHEMA_VER, "kind": kind,
+            "generated_at": now,
+            "disclosures": {"bad_board_files": len(snap["bad_files"]),
+                            "bad_files": list(snap["bad_files"])}}
+
+
+# ---------- find ----------
+
+import re as _re
+
+_URL_RE = _re.compile(r"github\.com/[^/]+/([^/]+)/(?:issues|pull)/(\d+)")
+
+
+def resolve_query(snap, query):
+    """查询消歧（设计稿四节 1，按序）：URL -> ref；规范 ref -> 该 ref
+    全部行＋实体；裸数字 -> 先行号、无此行再按 ref 号跨仓；其余 ->
+    关键词（标题子串 ∪ ref 子串）。返回 {mode, row_ids, refs}。"""
+    q = (query or "").strip()
+    m = _URL_RE.search(q)
+    if m and m.group(1) in teamlib.REPO_FULL.values():
+        ref = teamlib.make_ref(m.group(1), int(m.group(2)))
+        return {"mode": "url", "refs": [ref],
+                "row_ids": [r["id"] for r in snap["all_rows"]
+                            if r.get("ref") == ref]}
+    pr = teamlib.parse_ref(q)
+    if pr is not None:
+        ref = f"{pr[0]}#{pr[1]}"
+        return {"mode": "ref", "refs": [ref],
+                "row_ids": [r["id"] for r in snap["all_rows"]
+                            if r.get("ref") == ref]}
+    if q.isdigit():
+        rid = int(q)
+        if rid in snap["index"]["by_id"]:
+            return {"mode": "row", "refs": [], "row_ids": [rid]}
+        refs = sorted({r["ref"] for r in snap["all_rows"]
+                       if r.get("ref")
+                       and (teamlib.parse_ref(r["ref"]) or (None, None))[1]
+                       == rid})
+        return {"mode": "number_refs", "refs": refs,
+                "row_ids": [r["id"] for r in snap["all_rows"]
+                            if r.get("ref") in refs]}
+    ids = [r["id"] for r in snap["all_rows"]
+           if q and (q in (r.get("title") or "") or q in (r.get("ref") or ""))]
+    refs = sorted({snap["index"]["by_id"][i].get("ref")
+                   for i in ids if snap["index"]["by_id"][i].get("ref")})
+    return {"mode": "keyword", "refs": refs, "row_ids": ids}
+
+
+def find_result(snap, query, now, gh_by_ref=None, plan=None):
+    """gh_by_ref 为 {ref: {"status": ghread.ref_status|None,
+    "verdicts": [...]|None}}，由 CLI 经 ghread 备好传入。"""
+    index = snap["index"]
+    plan = plan or resolve_query(snap, query)
+    out = _base("find", snap, now)
+    out["query"] = query
+    out["mode"] = plan["mode"]
+    out["rows"] = [row_view(index, index["by_id"][i], now)
+                   for i in plan["row_ids"]
+                   if i in index["by_id"] and not index["by_id"][i].get("virtual")]
+    entities = []
+    gh_unknown = 0
+    for ref in plan["refs"]:
+        gh = (gh_by_ref or {}).get(ref) or {}
+        status = gh.get("status")
+        if status is None:
+            gh_unknown += 1
+        review_rows = [r["id"] for r in snap["all_rows"]
+                       if r.get("ref") == ref and snap["is_review_row"](r)]
+        entities.append({
+            "ref": ref, "status": status,
+            "verdicts": gh.get("verdicts"),
+            "has_verdict": (bool(gh.get("verdicts"))
+                            if gh.get("verdicts") is not None else None),
+            "review_rows": review_rows})
+    out["entities"] = entities
+    if gh_unknown:
+        out["disclosures"]["gh_unknown_refs"] = gh_unknown
+    return out
+
+
+def fmt_find(res):
+    lines = []
+    for e in res["entities"]:
+        st = e["status"]
+        if st is None:
+            lines.append(f"{e['ref']}：gh unknown（读不到，不代表无问题）")
+        else:
+            kind = "PR" if st["is_pr"] else "issue"
+            extra = "、已合入" if st.get("merged") else ""
+            lines.append(f"{e['ref']}（{kind}）{st['state']}{extra}："
+                         f"{st['title']}")
+            if st["is_pr"]:
+                hv = e["has_verdict"]
+                lines.append("  审查结论（/verdict）："
+                             + ("有" if hv else
+                                "无" if hv is False else "unknown"))
+                if e["verdicts"]:
+                    v = e["verdicts"][-1]
+                    lines.append(f"  最近一条：{v['action']}"
+                                 + (f"@{v['sha']}" if v.get("sha") else "")
+                                 + (f"｜{v['reason']}" if v.get("reason")
+                                    else ""))
+            if e["review_rows"]:
+                lines.append(f"  板上待审行：{e['review_rows']}")
+    if res["rows"]:
+        lines.append(f"-- 关联板行 {len(res['rows'])} --")
+        for r in res["rows"]:
+            lines.append(f"#{r['id']} [{r['state']}] {r['title']}"
+                         f"（owner {r['owner']}"
+                         + (f"，{r['ref']}" if r["ref"] else "") + ")"
+                         + ("（已归档）" if r["archived"] else ""))
+    if not res["rows"] and not res["entities"]:
+        lines.append("无命中（行号、ref、关键词都没对上）")
+    d = res["disclosures"]
+    if d.get("gh_unknown_refs"):
+        lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态读不到")
+    return lines
+
+
+# ---------- chain ----------
+
+def chain_result(snap, target, now):
+    """target 为行号（int）或 ref（str，取主行：未 done 最小行号，
+    全 done 取最小行号）。行不存在返回 None。"""
+    index = snap["index"]
+    rid = None
+    if isinstance(target, int):
+        rid = target
+    else:
+        rows = [r for r in snap["all_rows"] if r.get("ref") == target]
+        if not rows:
+            return None
+        live = [r for r in rows if r["state"] != "done"]
+        rid = min(live or rows, key=lambda r: r["id"])["id"]
+    m = teamgraph.chain_metrics(index, rid)
+    if m is None or index["by_id"].get(rid, {}).get("virtual"):
+        return None
+    out = _base("chain", snap, now)
+    out["row"] = row_view(index, index["by_id"][rid], now)
+    out["chain"] = m
+    out["ancestors"] = [row_view(index, index["by_id"][i], now)
+                        for i in m["ancestors"]]
+    out["descendants"] = [row_view(index, index["by_id"][i], now)
+                          for i in m["descendants"]]
+    return out
+
+
+def fmt_chain(res):
+    r, c = res["row"], res["chain"]
+    lines = [f"#{r['id']} [{r['state']}] {r['title']}"
+             + (f"（{r['ref']}）" if r["ref"] else ""),
+             f"  前链：深度 {c['fwd_depth']}、未完 {c['fwd_open']}/共 "
+             f"{c['fwd_total']}（真正还在等的量）",
+             f"  后链：深度 {c['back_depth']}、未完 {c['back_open']}/共 "
+             f"{c['back_total']}（一动解锁/影响的量）"]
+    if c["in_cycle"]:
+        lines.append("  ⚠ 本行在依赖环内，深度按环压缩一步计，先拆环")
+    if c["dangling"]:
+        lines.append(f"  ⚠ 悬空门控：{c['dangling']}（指向不存在的行）")
+    for label, key in (("前链", "ancestors"), ("后链", "descendants")):
+        if res[key]:
+            lines.append(f"  -- {label} --")
+            for s in res[key]:
+                lines.append(f"  #{s['id']} [{s['state']}] {s['title']}"
+                             f"（owner {s['owner']}）")
+    return lines
+
+
+# ---------- load ----------
+
+def load_result(snap, now, ages=None, who=None):
+    """全员负载表（who 给出时附该人逐行明细）。人员集合＝快照的
+    现算成员集（derive_members），pool 单列不算人。"""
+    rows = snap["rows"]
+    people = [m for m in snap["members"] if m != "pool"]
+    entries = {}
+    for name in people:
+        entries[name] = teamgraph.load_breakdown(
+            rows, name, snap["stamps"].get(name), now, ages)
+    totals = sorted(e["total"] for e in entries.values())
+    median = totals[len(totals) // 2] if totals else 0
+    for name, e in entries.items():
+        reasons = []
+        if not e["stamp_fresh"]:
+            reasons.append("戳不新鲜")
+        if e["quota"]["state"] != "ok":
+            reasons.append(f"额度{e['quota']['state']}")
+        if e["total"] > median:
+            reasons.append(f"负载 {e['total']} 高于全员中位 {median}")
+        e["assignable"] = not reasons
+        e["assignable_reasons"] = reasons
+    pool_rows = [r for r in rows if r["owner"] == "pool"
+                 and r["state"] in ("ready", "doing")]
+    out = _base("load", snap, now)
+    out["people"] = entries
+    out["median_total"] = median
+    out["pool"] = {"total": len(pool_rows),
+                   "review_open": sum(1 for r in pool_rows
+                                      if snap["is_review_row"](r)),
+                   "rows": [row_view(snap["index"], r, now)
+                            for r in pool_rows]}
+    if who is not None:
+        mine = [r for r in rows if r["owner"] == who
+                and r["state"] != "done"]
+        out["detail"] = {
+            "who": who,
+            "rows": [row_view(snap["index"], r, now)
+                     for r in sorted(mine, key=lambda x: x["id"])]}
+    return out
+
+
+def fmt_load(res):
+    lines = [f"全员负载（中位 {res['median_total']}；标量口径＝ready＋doing）"]
+    for name in sorted(res["people"]):
+        e = res["people"][name]
+        bs = e["by_state"]
+        age = (f"，最老在办 {_fmt_dur(e['doing_age']['oldest'])}"
+               if e["doing_age"] else "")
+        flag = "可派" if e["assignable"] else \
+            "不可派（" + "、".join(e["assignable_reasons"]) + "）"
+        lines.append(
+            f"{name}：共 {e['total']}（doing {bs['doing']}／ready可开工 "
+            f"{bs['ready_free']}／ready被卡 {bs['ready_gated']}）"
+            f"，待审 {e['review_open']}，到期 {e['due_open']}{age}｜{flag}")
+    p = res["pool"]
+    lines.append(f"池子：共 {p['total']}，其中待审 {p['review_open']}"
+                 "（池待审单列，不摊个人）")
+    if res.get("detail"):
+        lines.append(f"-- {res['detail']['who']} 明细 --")
+        for r in res["detail"]["rows"]:
+            lines.append(f"#{r['id']} [{r['state']}] {r['title']}"
+                         f"（{r['kind'] or '-'}"
+                         + (f"，{r['ref']}" if r["ref"] else "") + "）")
+    return lines
+
+
+# ---------- stuck ----------
+
+def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
+                 done_window_sec=None, pr_facts=None):
+    """板侧谓词（teamgraph）＋GitHub 侧三类（open PR 无待审行、
+    板与 GitHub 打架、ops#131 两型 post-verdict 无人接）拼合。
+    xrepo 为 ghread.xrepo_snapshot 输出，gh_by_ref 为
+    {ref: ghread.ref_status|None}，pr_facts 为
+    [ghread.pr_facts|...]（均由 CLI 备好传入）。"""
+    index = snap["index"]
+    findings = teamgraph.board_findings(
+        index, snap["rows"], snap["stamp_epochs"], now, ages)
+    out = _base("stuck", snap, now)
+    gh_unknown = 0
+    if xrepo is not None:
+        error_repos = [k for k, v in xrepo.items() if "error" in v]
+        if error_repos:
+            out["disclosures"]["xrepo_error_repos"] = error_repos
+        covered = {r.get("ref") for r in snap["all_rows"]
+                   if r.get("ref") and snap["is_review_row"](r)}
+        for repo_full, entry in xrepo.items():
+            if "error" in entry:
+                continue
+            for pr in entry.get("open_prs") or ():
+                ref = teamlib.make_ref(repo_full, pr["number"])
+                if ref not in covered:
+                    findings.append({
+                        "category": "pr_no_review_row", "row_id": None,
+                        "owner": "pool", "ref": ref,
+                        "waiting_on": f"{ref} 无待审行（PR 开着没人审）",
+                        "since": None,
+                        "action": "文员对账应已补行；仍缺则手工落待审行"
+                                  "（kind=review、ref 指向该 PR）"})
+    if gh_by_ref is not None:
+        for r in sorted(snap["rows"], key=lambda x: x["id"]):
+            ref = r.get("ref")
+            if not ref or r["state"] == "done":
+                continue
+            if (r.get("kind") or "") not in ("work", "review"):
+                continue
+            st = gh_by_ref.get(ref)
+            if st is None:
+                gh_unknown += 1
+                continue
+            if st.get("merged") or st.get("state") == "closed":
+                findings.append({
+                    "category": "board_gh_conflict", "row_id": r["id"],
+                    "owner": r["owner"], "ref": ref,
+                    "waiting_on": f"{ref} 已"
+                                  f"{'合入' if st.get('merged') else '关闭'}"
+                                  f"但行 #{r['id']} 未 done",
+                    "since": None,
+                    "action": "核行去向：活已完则 done 收口；改目标续做"
+                              "则更新行标题与 ref"})
+        for r in sorted(snap["all_rows"], key=lambda x: x["id"]):
+            ref = r.get("ref")
+            if not ref or r["state"] != "done" or r.get("virtual"):
+                continue
+            if (r.get("kind") or "") not in ("work", "review"):
+                continue
+            if now - (r.get("updated") or now) <= 24 * 3600:
+                continue  # 关单链留 24h 窗（设计稿判据）
+            if done_window_sec and \
+                    now - (r.get("updated") or now) > done_window_sec:
+                continue  # 窗外老 done 行不查（CLI 限定取数范围）
+            st = gh_by_ref.get(ref)
+            if st is None:
+                gh_unknown += 1
+                continue
+            if st.get("state") == "open":
+                findings.append({
+                    "category": "board_gh_conflict", "row_id": r["id"],
+                    "owner": r["owner"], "ref": ref,
+                    "waiting_on": f"行 #{r['id']} 已 done 超 24h 但 {ref} "
+                                  f"仍 open",
+                    "since": r.get("updated"),
+                    "action": "核对：关单条件未满则重开行；单据侧漏关"
+                              "则催验收人关单"})
+    if pr_facts is not None:
+        unknown = sum(1 for f in pr_facts if f.get("verdicts") is None)
+        if unknown:
+            out["disclosures"]["pr_facts_unknown"] = unknown
+        findings.extend(teamgraph.pr_findings(
+            snap["all_rows"], pr_facts, snap["is_review_row"]))
+    if gh_unknown:
+        out["disclosures"]["gh_unknown_refs"] = gh_unknown
+    if done_window_sec:
+        out["disclosures"]["gh_done_window_days"] = done_window_sec // 86400
+    out["findings"] = findings
+    out["count"] = len(findings)
+    return out
+
+
+_STUCK_LABEL = {
+    "dispatch_stale": "派单悬置", "lease_expired": "租约过期",
+    "owner_silent": "持活者静默", "ready_unclaimed": "ready 无人认领",
+    "dangling_block": "悬空门控", "cycle": "依赖成环",
+    "pr_no_review_row": "open PR 无待审行",
+    "board_gh_conflict": "板与 GitHub 打架",
+    "pr_changes_no_rework": "打回无人返工",
+    "pr_head_no_review": "新头无人复审",
+}
+
+
+def fmt_stuck(res):
+    if not res["findings"]:
+        lines = ["无卡住项（板侧＋GitHub 侧都干净）"]
+    else:
+        lines = [f"卡住 {res['count']} 项："]
+        for f in res["findings"]:
+            label = _STUCK_LABEL.get(f["category"], f["category"])
+            since = (f"（自 {_fmt_ts(f['since'])} 起）"
+                     if f.get("since") else "")
+            lines.append(f"[{label}] {f['waiting_on']}{since}")
+            lines.append(f"  建议：{f['action']}")
+    d = res["disclosures"]
+    if d.get("gh_unknown_refs"):
+        lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态"
+                     "读不到（已计数，不当无问题）")
+    if d.get("pr_facts_unknown"):
+        lines.append(f"⚠ {d['pr_facts_unknown']} 个 PR 的审查结论"
+                     "读不到（两型判据本轮跳过，已计数，不当无问题）")
+    if d.get("xrepo_error_repos"):
+        lines.append(f"⚠ 跨仓快照失败的仓：{d['xrepo_error_repos']}"
+                     "（这些仓的 PR 无行检查本轮缺省）")
+    lines.append("（只报告不处置：补行/改派/关单请走原命令，评论不承载义务）")
+    return lines
+
+
+# ---------- show ----------
+
+def show_result(snap, rid, now, versions=None, with_chain=False):
+    """单行全史。versions 为 boardhist.row_versions 输出（None 时
+    历史段缺省并披露）。行不存在返回 None。"""
+    index = snap["index"]
+    row = index["by_id"].get(rid)
+    if row is None or row.get("virtual"):
+        return None
+    out = _base("show", snap, now)
+    out["row"] = row_view(index, row, now)
+    out["chain"] = teamgraph.chain_metrics(index, rid)
+    if with_chain:
+        out["chain_rows"] = {
+            "ancestors": [row_view(index, index["by_id"][i], now)
+                          for i in out["chain"]["ancestors"]],
+            "descendants": [row_view(index, index["by_id"][i], now)
+                            for i in out["chain"]["descendants"]]}
+    if versions is None:
+        out["history"] = None
+        out["disclosures"]["history"] = "unavailable"
+        out["version_time"] = None
+    else:
+        import boardhist
+        out["history"] = boardhist.transitions(versions)
+        entered = boardhist.entered_at(versions)
+        out["version_time"] = (
+            {"entered_at": entered, "age_sec": now - entered}
+            if entered else None)
+        if entered is None:
+            out["disclosures"]["version_time"] = "unknown"
+    sibs = [r for r in snap["all_rows"]
+            if r.get("ref") and r.get("ref") == row.get("ref")
+            and r["id"] != rid]
+    out["siblings"] = [row_view(index, r, now)
+                       for r in sorted(sibs, key=lambda x: x["id"])]
+    return out
+
+
+def fmt_show(res):
+    r = res["row"]
+    lines = [f"#{r['id']} [{r['state']}] {r['title']}"
+             + (f"（{r['ref']}）" if r["ref"] else "")
+             + ("（已归档）" if r["archived"] else "")]
+    lines.append(f"  owner {r['owner']}｜gen {r['gen']}｜kind "
+                 f"{r['kind'] or '-'}"
+                 + (f"｜租约剩 {_fmt_dur(r['lease_left_sec'])}"
+                    if r["lease_left_sec"] is not None else "")
+                 + (f"｜已派子 agent（{_fmt_ts(r['dispatched_ts'])}）"
+                    if r["dispatched_ts"] else ""))
+    if r["blocked"]:
+        parts = []
+        for b in r["blocked"]:
+            if "id" in b:
+                parts.append(f"#{b['id']}（{b['status']}）")
+            else:
+                parts.append(f"{b['text']}（外部等待）")
+        lines.append("  卡在：" + "；".join(parts))
+    vt = res.get("version_time")
+    if vt:
+        lines.append(f"  当前状态进入于 {_fmt_ts(vt['entered_at'])}"
+                     f"（已 {_fmt_dur(vt['age_sec'])}）")
+    c = res["chain"]
+    lines.append(f"  链：前链深度 {c['fwd_depth']}、未完 {c['fwd_open']}/"
+                 f"共 {c['fwd_total']}；后链深度 {c['back_depth']}、未完 "
+                 f"{c['back_open']}/共 {c['back_total']}"
+                 + ("；⚠ 在依赖环内" if c["in_cycle"] else "")
+                 + (f"；悬空门控 {c['dangling']}" if c["dangling"] else ""))
+    if res.get("history"):
+        lines.append("  -- 历史 --")
+        for t in res["history"]:
+            ch = ",".join(t["changed"])
+            disp = {"set": "｜派单标记置位",
+                    "cleared": "｜派单标记清除"}.get(t["dispatched"], "")
+            lines.append(f"  {_fmt_ts(t['epoch'])} gen{t['gen']} "
+                         f"{t['state']}/{t['owner']}（{ch}）{disp}")
+    if res.get("siblings"):
+        lines.append("  -- 同 ref 兄弟行 --")
+        for s in res["siblings"]:
+            lines.append(f"  #{s['id']} [{s['state']}] {s['title']}"
+                         f"（owner {s['owner']}）")
+    if res.get("chain_rows"):
+        for label, key in (("前链", "ancestors"), ("后链", "descendants")):
+            if res["chain_rows"][key]:
+                lines.append(f"  -- {label} --")
+                for s in res["chain_rows"][key]:
+                    lines.append(f"  #{s['id']} [{s['state']}] {s['title']}"
+                                 f"（owner {s['owner']}）")
+    d = res["disclosures"]
+    if d.get("bad_board_files"):
+        lines.append(f"  ⚠ 坏板文件 {d['bad_board_files']} 个已跳过并计数")
+    return lines

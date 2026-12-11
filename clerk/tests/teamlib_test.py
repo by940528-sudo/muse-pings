@@ -33,6 +33,9 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.make_ref("TRPG-muse", 101), "trpg#101")
         self.assertEqual(teamlib.make_ref("muse-pings", 3), "pings#3")
         self.assertEqual(teamlib.make_ref("ops", 27), "ops#27")
+        self.assertEqual(teamlib.make_ref("muse-exp", 15), "exp#15")
+        self.assertEqual(teamlib.make_ref("muse-btc", 3), "btc#3")
+        self.assertEqual(teamlib.make_ref("exp", 15), "exp#15")
 
     def test_parse_ref_legacy_normalized(self):
         self.assertEqual(teamlib.parse_ref("pr-101"), ("trpg", 101))
@@ -41,6 +44,9 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.parse_ref("ops-issue-27"), ("ops", 27))
         self.assertEqual(teamlib.parse_ref("TRPG-muse-pr-101"), ("trpg", 101))
         self.assertEqual(teamlib.parse_ref("pings#3"), ("pings", 3))
+        self.assertEqual(teamlib.parse_ref("exp#15"), ("exp", 15))
+        self.assertEqual(teamlib.parse_ref("btc#3"), ("btc", 3))
+        self.assertEqual(teamlib.parse_ref("muse-exp-pr-15"), ("exp", 15))
         self.assertIsNone(teamlib.parse_ref("随便写写"))
         self.assertIsNone(teamlib.parse_ref(""))
 
@@ -195,10 +201,50 @@ class DutyTrioTest(unittest.TestCase):
         m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
         route = teamlib.duty_lines([], m, self.NOW)[1]
         for kw in ("默认指值日", "涉事", "副值日二", "丢活板池子不指人",
-                   "pool 两审", "作者不自审", "两审不同人",
-                   "dev→main 同样丢池子两审后合并", "不用 bai0 审",
-                   "更新游戏空间", "统一向 dev", "origin/main"):
+                   "一审制", "作者不自审", "一审通过由审查者合入",
+                   "dev→main 由用户或 bai0 触发", "bai0 直审", "不走池审",
+                   "更新游戏空间", "合入目标分支", "origin/main"):
             self.assertIn(kw, route)
+
+
+class MembersTest(unittest.TestCase):
+    def test_bai7_is_member(self):
+        # bai7 在静态回退名单内（边界层用）；成员判定正本是现算。
+        self.assertIn("bai7", teamlib.MEMBERS)
+        self.assertTrue(teamlib.valid_owner("bai7"))
+
+
+class DeriveMembersTest(unittest.TestCase):
+    """人员集合现算（2026-12-11 用户裁定，取代手工补名单）：名单外
+    新代号带戳＋板行即自动入集，无需改任何名单。"""
+
+    def rows(self):
+        return [{"id": 1, "owner": "bai1"}, {"id": 2, "owner": "bai8"},
+                {"id": 3, "owner": "pool"}, {"id": 4, "owner": "bai8"}]
+
+    def test_newcomer_from_stamp_and_rows(self):
+        m = teamlib.derive_members(self.rows(), {"bai1", "bai8"})
+        self.assertIn("bai8", m)
+        self.assertIn("bai1", m)
+        self.assertEqual(m, sorted(set(m)))
+
+    def test_newcomer_from_rows_only_and_stamp_only(self):
+        self.assertIn("bai8", teamlib.derive_members(self.rows(), ()))
+        self.assertIn("bai8", teamlib.derive_members([], {"bai8"}))
+
+    def test_validators_accept_newcomer_with_derived_set(self):
+        m = teamlib.derive_members(self.rows(), {"bai8"})
+        self.assertTrue(teamlib.valid_owner("bai8", m))
+        self.assertEqual(teamlib.checked_owner("bai8", m), ("bai8", False))
+        # 不传现算集合时（边界回退）名单外代号仍判缺失——计划层必须传。
+        self.assertEqual(teamlib.checked_owner("bai8"), ("bai0", True))
+
+    def test_duty_members_same_derivation(self):
+        meta = {"bai1": {}, "bai8": {}}
+        d = teamlib.duty_members(self.rows(), meta)
+        self.assertIn("bai8", d)
+        self.assertNotIn("bai0", d)
+        self.assertNotIn("pool", d)
 
 
 class ArchiveTest(unittest.TestCase):

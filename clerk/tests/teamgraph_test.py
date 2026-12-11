@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""teamgraph 纯函数单测（查询面第 1 步）：图索引、链指标四数、负载
+分解、板侧 stuck 谓词。夹具含环、自环、归档行（有内容＋只有 id）、
+自由文本门控、悬空门控、跨 gen 行、菱形依赖——口径见设计稿五节。
+用法：python3 clerk/tests/teamgraph_test.py [-v]"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import teamgraph  # noqa: E402
+import teamlib  # noqa: E402
+
+NOW = 1796900000
+
+
+def mkrow(rid, owner="bai1", state="ready", blocked_by=(), gen=1,
+          kind="work", archived=False, **kw):
+    r = {"id": rid, "owner": owner, "state": state,
+         "blocked_by": list(blocked_by), "lease_until": 0, "gen": gen,
+         "ref": "", "title": f"行{rid}", "updated": NOW - 100,
+         "kind": kind, "src": "", "due": 0, "holder": "", "meta": ""}
+    r.update(kw)
+    if archived:
+        r["archived"] = True
+    return r
+
+
+class ChainTest(unittest.TestCase):
+    def test_linear_chain_four_numbers(self):
+        # 1 <- 2 <- 3（3 等 2、2 等 1）；1 已 done、2 在办、3 ready
+        rows = [mkrow(1, state="done"), mkrow(2, state="doing", blocked_by=[1]),
+                mkrow(3, state="ready", blocked_by=[2])]
+        idx = teamgraph.build_index(rows)
+        m3 = teamgraph.chain_metrics(idx, 3)
+        self.assertEqual(m3["fwd_depth"], 2)
+        self.assertEqual(m3["fwd_total"], 2)
+        self.assertEqual(m3["fwd_open"], 1)  # 只剩 2 未完（1 已 done）
+        self.assertEqual(m3["back_total"], 0)
+        m1 = teamgraph.chain_metrics(idx, 1)
+        self.assertEqual(m1["back_depth"], 2)
+        self.assertEqual(m1["back_total"], 2)
+        self.assertEqual(m1["back_open"], 2)  # 2、3 都未完：一动解锁两行
+
+    def test_depth_counts_done_nodes(self):
+        # 深度只答链长：中间节点 done 也照计深度，未完数才剔除
+        rows = [mkrow(1, state="done"), mkrow(2, state="done", blocked_by=[1]),
+                mkrow(3, state="ready", blocked_by=[2])]
+        m = teamgraph.chain_metrics(teamgraph.build_index(rows), 3)
+        self.assertEqual(m["fwd_depth"], 2)
+        self.assertEqual(m["fwd_open"], 0)
+
+    def test_diamond(self):
+        rows = [mkrow(1, state="done"),
+                mkrow(2, blocked_by=[1]), mkrow(3, blocked_by=[1]),
+                mkrow(4, blocked_by=[2, 3])]
+        idx = teamgraph.build_index(rows)
+        m = teamgraph.chain_metrics(idx, 4)
+        self.assertEqual(m["fwd_depth"], 2)
+        self.assertEqual(m["fwd_total"], 3)
+        self.assertEqual(teamgraph.chain_metrics(idx, 1)["back_total"], 3)
+
+    def test_cycle_flagged_and_terminates(self):
+        rows = [mkrow(1, blocked_by=[2]), mkrow(2, blocked_by=[1]),
+                mkrow(3, blocked_by=[2])]
+        idx = teamgraph.build_index(rows)
+        self.assertEqual(idx["cycles"], [[1, 2]])
+        m = teamgraph.chain_metrics(idx, 3)
+        self.assertFalse(m["in_cycle"])
+        self.assertEqual(m["fwd_total"], 2)  # 祖先 {1, 2}，不含本人
+        m1 = teamgraph.chain_metrics(idx, 1)
+        self.assertTrue(m1["in_cycle"])
+        self.assertEqual(m1["fwd_total"], 1)  # 环内只数对方
+
+    def test_self_loop(self):
+        idx = teamgraph.build_index([mkrow(1, blocked_by=[1])])
+        self.assertEqual(idx["cycles"], [[1]])
+        m = teamgraph.chain_metrics(idx, 1)
+        self.assertTrue(m["in_cycle"])
+        self.assertEqual(m["fwd_total"], 0)
+
+    def test_archived_row_is_terminus(self):
+        rows = [mkrow(1, state="done", archived=True),
+                mkrow(2, blocked_by=[1])]
+        idx = teamgraph.build_index(rows, archived_ids={1})
+        m = teamgraph.chain_metrics(idx, 2)
+        self.assertEqual(m["fwd_depth"], 1)
+        self.assertEqual(m["fwd_open"], 0)
+
+    def test_archived_id_without_row_is_virtual_done(self):
+        idx = teamgraph.build_index([mkrow(2, blocked_by=[9])],
+                                    archived_ids={9})
+        m = teamgraph.chain_metrics(idx, 2)
+        self.assertEqual(m["fwd_depth"], 1)
+        self.assertEqual(m["fwd_total"], 1)
+        self.assertEqual(m["fwd_open"], 0)
+        self.assertEqual(m["dangling"], [])
+
+    def test_dangling_not_counted_not_resolved(self):
+        idx = teamgraph.build_index([mkrow(2, blocked_by=[77])])
+        m = teamgraph.chain_metrics(idx, 2)
+        self.assertEqual(m["fwd_depth"], 0)
+        self.assertEqual(m["fwd_total"], 0)
+        self.assertEqual(m["dangling"], [77])
+
+    def test_free_text_gate_is_external_not_depth(self):
+        rows = [mkrow(1, blocked_by=["bai0", 2]), mkrow(2, state="doing")]
+        idx = teamgraph.build_index(rows)
+        m = teamgraph.chain_metrics(idx, 1)
+        self.assertEqual(m["ext_gates"], ["bai0"])
+        self.assertEqual(m["fwd_depth"], 1)  # 只数行号边
+        self.assertEqual(m["fwd_external"], 0)  # 本人门控不算祖先的
+        rows2 = [mkrow(1, blocked_by=[2]), mkrow(2, blocked_by=["用户裁决"])]
+        m2 = teamgraph.chain_metrics(teamgraph.build_index(rows2), 1)
+        self.assertEqual(m2["fwd_external"], 1)
+
+    def test_gen_does_not_affect_graph(self):
+        # 跨 gen 行（多次转手）与 gen=1 同形：gen 不进口径
+        rows = [mkrow(1, state="done", gen=5), mkrow(2, blocked_by=[1], gen=3)]
+        m = teamgraph.chain_metrics(teamgraph.build_index(rows), 2)
+        self.assertEqual((m["fwd_depth"], m["fwd_total"]), (1, 1))
+
+    def test_missing_row_returns_none(self):
+        idx = teamgraph.build_index([mkrow(1)])
+        self.assertIsNone(teamgraph.chain_metrics(idx, 999))
+
+
+def stamp(epoch, used=None, reset=None):
+    raw = {}
+    if used is not None:
+        raw["used_pct"] = str(used)
+    if reset is not None:
+        raw["reset_at"] = reset
+    return {"epoch": epoch, "used_pct": used, "reset_at": reset,
+            "quota_rem": None, "team_ver": None, "brief_ver": None,
+            "round_gap": None, "raw": raw}
+
+
+class LoadTest(unittest.TestCase):
+    def test_breakdown(self):
+        rows = [mkrow(1, owner="bai8", state="doing", kind="work"),
+                mkrow(2, owner="bai8", state="ready", kind="review"),
+                mkrow(3, owner="bai8", state="ready", kind="work",
+                      blocked_by=[1]),
+                mkrow(4, owner="bai8", state="done"),
+                mkrow(5, owner="bai8", state="ready", kind="ask",
+                      due=NOW - 10),
+                mkrow(6, owner="bai1", state="doing")]
+        ages = {1: NOW - 3600, 6: NOW - 60}
+        from datetime import datetime, timedelta
+        reset = (datetime.fromtimestamp(NOW, teamlib.JST)
+                 + timedelta(days=1)).strftime("%Y-%m-%d %H:%M JST")
+        b = teamgraph.load_breakdown(rows, "bai8",
+                                     stamp(NOW - 60, 10, reset),
+                                     NOW, ages)
+        self.assertEqual(b["total"], 4)  # ready+doing（teamlib 口径）
+        self.assertEqual(b["by_state"],
+                         {"doing": 1, "ready_free": 2, "ready_gated": 1})
+        self.assertEqual(b["by_kind"]["review"], 1)
+        self.assertEqual(b["review_open"], 1)
+        self.assertEqual(b["due_open"], 1)
+        self.assertEqual(b["doing_age"], {"oldest": 3600, "median": 3600})
+        self.assertTrue(b["age_known"])
+        self.assertTrue(b["stamp_fresh"])
+        self.assertEqual(b["quota"]["state"], "ok")
+
+    def test_age_unknown_when_no_version_time(self):
+        rows = [mkrow(1, owner="bai8", state="doing")]
+        b = teamgraph.load_breakdown(rows, "bai8", None, NOW, None)
+        self.assertIsNone(b["doing_age"])
+        self.assertFalse(b["age_known"])
+        self.assertEqual(b["quota"]["state"], "no_stamp")
+        self.assertFalse(b["stamp_fresh"])
+
+    def test_newcomer_bai8_in_derived_roster(self):
+        # 名单外新代号：带戳＋板行即被现算成员集自动包含（用户裁定）
+        rows = [mkrow(1, owner="bai8", state="doing")]
+        members = teamlib.derive_members(rows, {"bai8"})
+        self.assertIn("bai8", members)
+        b = teamgraph.load_breakdown(rows, "bai8", stamp(NOW), NOW,
+                                     {1: NOW - 5})
+        self.assertEqual(b["total"], 1)
+
+
+class FindingsTest(unittest.TestCase):
+    def test_lease_expired_and_dispatch_exempt(self):
+        rows = [mkrow(1, owner="bai1", state="doing", lease_until=NOW - 5),
+                mkrow(2, owner="bai1", state="doing", lease_until=NOW - 5,
+                      meta=teamlib.fmt_meta({"dispatched": str(NOW - 60)}))]
+        idx = teamgraph.build_index(rows)
+        f = teamgraph.board_findings(idx, rows, {"bai1": NOW}, NOW)
+        cats = {(x["row_id"], x["category"]) for x in f}
+        self.assertIn((1, "lease_expired"), cats)
+        self.assertNotIn((2, "lease_expired"), cats)  # 派单标记保护中
+
+    def test_dispatch_stale(self):
+        rows = [mkrow(1, owner="bai1", state="doing",
+                      meta=teamlib.fmt_meta(
+                          {"dispatched": str(NOW - 7 * 3600)}))]
+        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
+                                     {"bai1": NOW}, NOW)
+        self.assertEqual([x["category"] for x in f], ["dispatch_stale"])
+
+    def test_owner_silent(self):
+        rows = [mkrow(1, owner="bai2", state="doing")]
+        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
+                                     {"bai2": NOW - 7200}, NOW)
+        self.assertIn("owner_silent", [x["category"] for x in f])
+
+    def test_ready_unclaimed_needs_version_age(self):
+        rows = [mkrow(1, owner="pool", state="ready")]
+        idx = teamgraph.build_index(rows)
+        f0 = teamgraph.board_findings(idx, rows, {}, NOW, ages=None)
+        self.assertEqual(f0, [])  # 无版本时间不判（不拿 updated 冒充）
+        f1 = teamgraph.board_findings(idx, rows, {}, NOW,
+                                      ages={1: NOW - 5 * 3600})
+        self.assertEqual([x["category"] for x in f1], ["ready_unclaimed"])
+        f2 = teamgraph.board_findings(idx, rows, {}, NOW,
+                                      ages={1: NOW - 3600})
+        self.assertEqual(f2, [])  # 4h 阈值内不报（2026-12-11 裁定）
+
+    def test_dangling_and_cycle_findings(self):
+        rows = [mkrow(1, blocked_by=[2]), mkrow(2, blocked_by=[1]),
+                mkrow(3, blocked_by=[77])]
+        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
+                                     {}, NOW)
+        cats = [x["category"] for x in f]
+        self.assertIn("cycle", cats)
+        self.assertIn("dangling_block", cats)
+        for x in f:  # EXP-0007 四件套齐
+            self.assertTrue(x["waiting_on"])
+            self.assertTrue(x["action"])
+
+
+class PrFindingsTest(unittest.TestCase):
+    """ops#131 两型：post-verdict 无人接。正例＝卡住时点形态
+    （pings 七 PR／ops#114），反例＝任一侧有活行即脱卡。"""
+
+    IS_REVIEW = staticmethod(lambda r: (r.get("kind") or "") == "review")
+
+    def fact(self, ref="pings#37", author="bai2", action="changes",
+             vts=NOW - 5000, head_ts=None):
+        return {"ref": ref, "author": author,
+                "verdicts": [{"action": action, "sha": "abc1234",
+                              "reason": "冲突", "ts": vts}],
+                "head_ts": head_ts}
+
+    def cats(self, rows, facts):
+        f = teamgraph.pr_findings(rows, facts, self.IS_REVIEW)
+        return [x["category"] for x in f]
+
+    def test_variant1_positive(self):
+        # 审查行与实施行都已 done（旧头那轮），作者名下无活行 -> 判卡
+        rows = [mkrow(1, owner="bai1", state="done", kind="review",
+                      ref="pings#37"),
+                mkrow(2, owner="bai2", state="done", kind="work",
+                      ref="pings#37")]
+        f = teamgraph.pr_findings(rows, [self.fact()], self.IS_REVIEW)
+        self.assertEqual([x["category"] for x in f],
+                         ["pr_changes_no_rework"])
+        self.assertEqual(f[0]["owner"], "bai2")
+        self.assertEqual(f[0]["ref"], "pings#37")
+        self.assertEqual(f[0]["since"], NOW - 5000)
+        self.assertTrue(f[0]["waiting_on"] and f[0]["action"])
+
+    def test_variant1_negative_author_rework_row(self):
+        # 返工行已落（#818–824 落行后形态）-> 不判
+        rows = [mkrow(3, owner="bai2", state="ready", kind="work",
+                      ref="pings#37")]
+        self.assertEqual(self.cats(rows, [self.fact()]), [])
+
+    def test_variant1_negative_review_pending(self):
+        # ops#114 现状型：复审行在审查者名下 pending（#825）-> 不判
+        rows = [mkrow(4, owner="bai1", state="ready", kind="review",
+                      ref="ops#114")]
+        fact = self.fact(ref="ops#114", author="bai6")
+        self.assertEqual(self.cats(rows, [fact]), [])
+
+    def test_variant2_positive_approve_moved(self):
+        # approve 后头又动、无人接 -> 只报变体②
+        fact = self.fact(action="approve", head_ts=NOW - 1000)
+        self.assertEqual(self.cats([], [fact]), ["pr_head_no_review"])
+
+    def test_variant2_positive_changes_moved(self):
+        # changes＋头晚于结论＋无人接 -> 两型齐报
+        fact = self.fact(head_ts=NOW - 1000)
+        self.assertEqual(sorted(self.cats([], [fact])),
+                         ["pr_changes_no_rework", "pr_head_no_review"])
+
+    def test_variant2_negative_head_not_moved(self):
+        fact = self.fact(action="approve", head_ts=NOW - 9000)
+        self.assertEqual(self.cats([], [fact]), [])
+
+    def test_variant2_negative_author_row_live(self):
+        rows = [mkrow(5, owner="bai2", state="doing", kind="work",
+                      ref="pings#37")]
+        fact = self.fact(head_ts=NOW - 1000)
+        self.assertEqual(self.cats(rows, [fact]), [])
+
+    def test_unknown_and_empty_verdicts_skipped(self):
+        f1 = self.fact()
+        f1["verdicts"] = None
+        f2 = self.fact()
+        f2["verdicts"] = []
+        self.assertEqual(self.cats([], [f1, f2]), [])
+
+    def test_author_unknown_skips_variant1_only(self):
+        fact = self.fact(author=None, head_ts=NOW - 1000)
+        self.assertEqual(self.cats([], [fact]), ["pr_head_no_review"])
+
+    def test_archived_row_not_live(self):
+        rows = [mkrow(6, owner="bai2", state="ready", kind="work",
+                      ref="pings#37", archived=True)]
+        self.assertEqual(self.cats(rows, [self.fact()]),
+                         ["pr_changes_no_rework"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

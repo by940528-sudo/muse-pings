@@ -1,5 +1,5 @@
 # clerk 文员：PR 合入／单据关闭落行 done、板视图首行、斜杠命令、定时扫描
-# （老化／静默／额度／状态单／done 归档），口径见 by940528-sudo/muse-ops#27。
+# （老化／静默／done 归档），口径见 by940528-sudo/muse-ops#27。
 # 自动事件默认 live；dispatch 可选 dry-run／shadow／alert-drill。
 # 只用 pull_request；checkout 钉死基线分支，clerk 代码只跑基线版、不跑
 # PR 头代码；concurrency 单组串行；只接本仓事件，自身评论跳过防回环。
@@ -11,9 +11,9 @@ on:
   issues:
     types: [closed] # 单据关闭：该单全部板行 done / 板视图
   issue_comment:
-    types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）与无命令请求提醒
+    types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）
   schedule:
-    - cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／额度／状态单）
+    - cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／归档）
   workflow_dispatch:
     inputs:
       mode:
@@ -32,7 +32,7 @@ concurrency:
 
 permissions:
   contents: read
-  issues: read
+  issues: write # M1：文员真关单/发回执评论（实际凭据走 CLERK_GH_TOKEN）
   pull-requests: read
 
 jobs:
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # shadow 提交 board-shadow/clerk-drafts 用
-      issues: read
+      issues: write # M1：PATCH 关单＋POST 回执评论
       pull-requests: read
     env:
       CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.ref || github.ref }}
-          fetch-depth: 0 # 熔断计数与 shadow 提交 rebase 需全量提交记录
+          fetch-depth: 0 # shadow 提交 rebase 与 stamps 分支直读需全量提交记录
       - name: Capture event payload (fixture making)
         uses: actions/upload-artifact@v4
         with:
@@ -58,16 +58,23 @@ jobs:
           path: ${{ github.event_path }}
           retention-days: 14
       - name: Sync board snapshot from bai0
-        # board/stamps 正本在 bai0：运行时数据目录换 bai0 远端树，代码跑
-        # 基线版。--worktree 只改工作区不暂存，shadow 提交不带真实数据。
+        # board 正本在 main、stamps 正本在孤儿分支 stamps（2026-12-11 Q2
+        # 迁出 main）：运行时数据目录换远端树，代码跑基线版。--worktree
+        # 只改工作区不暂存，shadow 提交不带真实数据。
         run: |
-          git fetch -q origin main
-          git restore -q --source=origin/main --worktree -- board stamps
+          git fetch -q origin main stamps
+          git restore -q --source=origin/main --worktree -- board
+          git restore -q --source=origin/stamps --worktree -- stamps
       - name: Run clerk
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
-          TEAM_AUTH: env:CLERK_GH_TOKEN
-          CLERK_GH_TOKEN: ${{ github.token }}
+          # M1 凭据分工：写板（contents）走 github.token（job 权限
+          # contents:write）；issue 关单/评论走 CLERK_GH_TOKEN（四仓
+          # Issues 读写、无 contents 权限）——clerk.py 的 issue 传输
+          # 在位时自动切换。两把混用一把必有一侧 403。
+          TEAM_AUTH: env:GH_BOARD_TOKEN
+          GH_BOARD_TOKEN: ${{ github.token }}
+          CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
         run: |
           EVENT_NAME="${{ github.event_name }}"
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then

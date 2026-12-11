@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""team — 单表协作命令（v12，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
+"""team — 单表协作命令（v13，按 2026-12-09 外部评审设计＋ops #27 收敛稿实现）。
 
 唯一真相 = muse-pings 仓的分片表：
-  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞；
-  stamps/<代号>.txt 一人一存活戳文件，只有本人写。格式（v6 起；v7 起戳尾追加脚本三行，见下）：
+  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞（main 分支）；
+  stamps/<代号>.txt 一人一存活戳文件，只有本人写（2026-12-11 起住 muse-pings
+    的孤儿分支 `stamps`，不再压 main 历史；路径不变、只换分支）。格式（v6 起；v7 起戳尾追加脚本三行，见下）：
     第 1 行 epoch 秒；其后三行由脚本在写戳时（next）机械取数，不再自报：
       used_pct: <0-100 的整数 或 unknown>     （本周词元已用百分比）
       quota_rem: <非负整数 或 unknown>        （GitHub API 限额剩余数）
@@ -42,12 +43,15 @@
   戳）而沉默的 owner 生效——试点期板上还有未迁移者的真实活，误划会让
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
-子命令：next / add / claim / done / cancel / retype / reap / quota
+子命令：next / add / claim / done / dispatch / cancel / retype / reap / quota
 add --supersedes <旧行号[,旧行号...]>（M5，ops#82）：新行声明取代旧行，
 旧行同动作终结（done、gen+1、meta 记 superseded_by/at/actor 留痕），
 新行 meta 记 supersedes；被取代行不再被 SLA 催办、不改派、不退 pool。
 验收类行（kind=check 或标题核关闭条件／验收，M8）豁免改派与退 pool，
 ready 超 2×T1 未办改升级提醒（meta check_escalated、next 点名）。
+dispatch <id> 给本人 doing 行落派单标记（meta dispatched=<时刻>）：父轮派
+子 agent 后即收轮、不阻塞等待；带标记行在标记 6 小时内不被租约回收，
+下一轮 next 的「待收口」段会把行端回来先收口（claim 续办即清标记）。
 cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 done、
 他人行不许销）；retype <id> <kind> 转行类型（kind ∈ work/review/ask/
 veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
@@ -56,7 +60,7 @@ veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 
 quota 为只读视图：遍历 stamps/ 全部文件（＝成员集合本身，新人落戳即
 自动入表）∪ board 出现过的 owner，逐人列最后戳时刻与戳内余量；
 无戳者显式列「未迁移、无数据」，不静默缺席。
-身份：环境变量 TEAM_USER 或 --as <代号>（bai0..bai6）。
+身份：环境变量 TEAM_USER 或 --as <代号>（bai+数字，如 bai0、bai7）。
 行列：id owner state blocked_by lease_until gen ref title updated
 kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
 解析／序列化／ref／戳／额度的正本在 teamlib.py，两边共用一份）。
@@ -79,13 +83,17 @@ import team_transport as transport
 import teamlib
 
 REPO = "by940528-sudo/muse-pings"
+STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
+OPS_REPO = "by940528-sudo/muse-ops"  # BRIEF 正本仓（Q3，2026-12-11）
+BRIEF_PATH = "spec/BRIEF.md"  # BRIEF 正本在 ops 仓内的路径
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
 T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
 LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小时：team next 周期 15/45 分钟、戳过期 1 小时，1 小时覆盖至少一轮提醒不误伤在办
+DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v12"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）
+TEAM_VER = "v18"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -95,6 +103,13 @@ SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 
 def now():
     return int(time.time())
+
+
+def fmt_jst(ts, fmt="%H:%M"):
+    """epoch -> JST 时刻串（ops#88 微修：next 输出原用本机 localtime
+    且不标时区，UTC 机器上与 JST 差 9 小时易误读；全队口径统一 JST，
+    与 quota／戳 reset_at 一致，不依赖本机 TZ）。"""
+    return time.strftime(fmt, time.gmtime(int(ts) + 9 * 3600))
 
 
 _LOG_LAST = [None]
@@ -177,6 +192,20 @@ def read_state():
             paths.append(path)
     rows, stamps, stamp_meta = [], {}, {}
     ARCHIVED_IDS.clear()
+    # 戳读 stamps 孤儿分支（Q2）：ls-tree origin/stamps 取戳路径清单；
+    # 分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅迁移过渡，
+    # 分支建成后此回退永不触发）。
+    stamp_paths, stamp_ref = [], "origin/stamps"
+    _st = git("ls-tree", "-r", "origin/stamps", check=False)
+    if _st.returncode == 0 and _st.stdout.strip():
+        for line in _st.stdout.splitlines():
+            _meta, _p = line.split("\t", 1)
+            if _p.startswith("stamps/") and _p.endswith(".txt"):
+                stamp_paths.append(_p)
+    else:
+        stamp_ref = "origin/main"
+        stamp_paths = [p for p in paths
+                       if p.startswith("stamps/") and p.endswith(".txt")]
     for path in paths:
         if path.startswith("board-archive/") and path.endswith(".tsv"):
             stem = path[len("board-archive/"):-len(".tsv")]
@@ -205,13 +234,15 @@ def read_state():
             rows.extend(got)
             if bad:
                 LAST_BAD_FILES.append(path)  # 坏文件跳过并记录，不炸全板（评审 §3-1）
-        elif path.startswith("stamps/") and path.endswith(".txt"):
-            text = _read(path)
-            ts, meta = parse_stamp(text)
-            if ts:
-                who = path[len("stamps/"):-len(".txt")]
-                stamps[who] = ts
-                stamp_meta[who] = meta
+    # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset --hard 只对
+    # main 工作区，戳不在 main 工作区里）。
+    for path in stamp_paths:
+        text = git("show", f"{stamp_ref}:{path}", check=False).stdout
+        ts, meta = parse_stamp(text)
+        if ts:
+            who = path[len("stamps/"):-len(".txt")]
+            stamps[who] = ts
+            stamp_meta[who] = meta
     rows.sort(key=lambda r: r["id"])
     log_rest(f"read_state files={len(paths)} fetch={int((_t1 - _t0) * 1000)}ms "
              f"tree={int((_t2 - _t1) * 1000)}ms read={int((time.time() - _t2) * 1000)}ms "
@@ -222,19 +253,26 @@ def read_state():
 # ---------- Contents API 写通道（经 team_transport，失败原因必须可见） ----------
 
 def _summarize(data):
+    # ops#88 微修：GitHub 错误体只取 message 一句，不再把整段 JSON
+    # 截断打印（截断 JSON 既不可读又淹没真因）；无 message 才回退摘要。
     if isinstance(data, dict):
+        msg = data.get("message")
+        if msg:
+            return " ".join(str(msg).split())[:300]
         import json
         return " ".join(json.dumps(data, ensure_ascii=False).split())[:300]
     return " ".join(str(data).split())[:300] or "(无响应)"
 
 
-def api_write_once(path, content, message):
+def api_write_once(path, content, message, branch=None):
     """无条件写一个文件一次（先 GET 现行 sha 再 PUT——只用于本人戳文件
-    这类无条件覆盖安全的场景）。返回 (ok, status, detail)，失败不吞错。"""
+    这类无条件覆盖安全的场景）。branch 非空时 sha 与 PUT 都对该分支
+    （戳写 stamps 孤儿分支）。返回 (ok, status, detail)，失败不吞错。"""
     try:
-        gstatus, sha = transport.get_sha(REPO, path)
+        gstatus, sha = transport.get_sha(REPO, path, ref=branch)
         log_rest(f"GET {path} status={gstatus}")
-        status, data = transport.put_contents(REPO, path, content, message, sha)
+        status, data = transport.put_contents(REPO, path, content, message, sha,
+                                              branch=branch)
     except Exception as e:
         log_rest(f"PUT {path} transport-error {e}")
         return False, None, f"transport error: {e}"
@@ -244,11 +282,12 @@ def api_write_once(path, content, message):
     return False, status, f"status={status} 响应：{_summarize(data)}"
 
 
-def api_write(path, content, message, retries=5):
+def api_write(path, content, message, retries=5, branch=None):
     """带重试的无条件写（戳文件用）：每轮打印真实失败原因，随机退避。"""
     last = ""
     for attempt in range(1, retries + 1):
-        ok, status, detail = api_write_once(path, content, message)
+        ok, status, detail = api_write_once(path, content, message,
+                                             branch=branch)
         if ok:
             return status
         last = detail
@@ -289,7 +328,8 @@ def stamp_path(who):
 
 
 def save_stamp(me, content, message):
-    return api_write(stamp_path(me), content, message)
+    # 戳只写 stamps 孤儿分支（Q2）：main 不再落戳提交。
+    return api_write(stamp_path(me), content, message, branch=STAMPS_BRANCH)
 
 
 # ---------- 事务：读快照→算变更→CAS 写；冲突重读重算 ----------
@@ -324,8 +364,9 @@ def commit(fn, message, retries=5):
         if conflict is None:
             return result, rows, stamps
         tid, status, detail = conflict
+        # detail 已含 status=…（api_cas_write 组装），不再重复拼一遍
         print(f"write conflict on #{tid} (attempt {attempt}/{retries}): "
-              f"status={status} {detail[:200]} — 重读全表重算", file=sys.stderr)
+              f"{detail} — 重读全表重算", file=sys.stderr)
         if attempt < retries:
             time.sleep(random.uniform(0.3, 1.2) * attempt)
     raise RuntimeError(f"write conflict after {retries} retries（末次见上）")
@@ -407,23 +448,26 @@ def fresh_stamp_report(t):
     return report, src
 
 def brief_info():
-    """读 BRIEF.md（简报正本）-> (版号, 静态要点行, 场景提示行)。
-    先读 origin/main；尚无此文件（简报未合入前）时兜底读 clone 工作区
-    的 BRIEF.md。都读不到 -> (None, [], [])：简报缺失不许挡住命令本体。"""
-    text = ""
+    """直读 BRIEF 正本 -> (版号, 静态要点行, 场景提示行, 变更摘要行)。
+    正本 = muse-ops 仓 spec/BRIEF.md（Q3，2026-12-11）：每轮经 transport
+    REST 直读，不在 pings 落同步副本、不读本地缓存。ops 仓是私仓、成员机
+    无 git 凭据（写路走 Contents API 同理），故不用 git clone/fetch。
+    读不到正本 = fail-fast：抛 RuntimeError 出声，绝不静默回退旧副本
+    （拿过期规矩干活比停一轮更贵）。"""
+    import base64
     try:
-        text = git("show", "origin/main:BRIEF.md", check=False).stdout
-    except Exception:
-        text = ""
-    if not text:
-        try:
-            with open(os.path.join(CLONE, "BRIEF.md"), encoding="utf-8") as f:
-                text = f.read()
-        except Exception:
-            text = ""
-    if not text:
-        return None, [], []
-    ver, statics, scenes = None, [], []
+        status, data = transport.call_api(
+            "GET", OPS_REPO, f"contents/{BRIEF_PATH}?ref=main")
+    except Exception as e:
+        raise RuntimeError(
+            f"BRIEF 正本读取失败（{OPS_REPO} {BRIEF_PATH}）：transport error: {e}；"
+            f"fail-fast 停轮，不回退旧副本") from e
+    if status != 200 or not isinstance(data, dict) or "content" not in data:
+        raise RuntimeError(
+            f"BRIEF 正本读取失败（{OPS_REPO} {BRIEF_PATH}）：status={status}；"
+            f"fail-fast 停轮，不回退旧副本")
+    text = base64.b64decode(data["content"]).decode("utf-8")
+    ver, statics, scenes, changes = None, [], [], []
     section = ""
     for line in text.splitlines():
         s = line.strip()
@@ -436,7 +480,13 @@ def brief_info():
             statics.append(s)
         elif "按场景提示" in section and s.startswith("- "):
             scenes.append(s[2:])
-    return ver, statics, scenes
+        elif "变更摘要" in section and s.startswith("- "):
+            changes.append(s[2:])
+    if ver is None:
+        raise RuntimeError(
+            f"BRIEF 正本（{OPS_REPO} {BRIEF_PATH}）缺 brief_ver 行；"
+            f"fail-fast 停轮，先修正本")
+    return ver, statics, scenes, changes
 
 
 def row_scene(r):
@@ -450,6 +500,33 @@ def row_scene(r):
     return "work"
 
 
+def dispatched_ts(r):
+    """行 meta 的派单标记时刻（dispatched=<unix>），无标记／坏值返回 0。"""
+    v = teamlib.parse_meta(r.get("meta") or "").get("dispatched", "")
+    return int(v) if v.isdigit() else 0
+
+
+def collect_rows(rows, me):
+    """待收口行（纯函数）：本人 doing 且带派单标记的行，按派单时刻升序
+    （派得早的先收口，同刻按行号）。"""
+    out = [r for r in rows if r["owner"] == me and r["state"] == "doing"
+           and dispatched_ts(r)]
+    out.sort(key=lambda r: (dispatched_ts(r), r["id"]))
+    return out
+
+
+def collect_section(rows, me, t, by_id=None):
+    """next「待收口」段行文（纯函数）：无待收口行返回空列表。"""
+    cr = collect_rows(rows, me)
+    if not cr:
+        return []
+    out = ["-- 待收口（已派子 agent：先判读子 agent 交件，再续办或 done） --"]
+    for r in cr:
+        age = max(0, (t - dispatched_ts(r)) // 60)
+        out.append(f"  [派单 {age} 分钟前] " + fmt_row(r, by_id))
+    return out
+
+
 def row_note(r, by_id=None):
     """行尾注意点（机械判据，零学习成本：注意点在使用点由工具灌入）：
     无注意点返回空串；有则返回「｜注意：…」。"""
@@ -458,12 +535,21 @@ def row_note(r, by_id=None):
         notes.append(f"卡在 {blockers_text(r, by_id)}：先解阻塞或按登记的"
                      f"到期动作推进，不要静默等")
     if r["gen"] and r["gen"] >= 2:
-        notes.append(f"已第 {r['gen']} 代（转手／返工过）：先读单据最新评论再动手")
+        # gen 在首次认领时也递增（1->2），不能断言转手/返工（ops#88）
+        notes.append(f"已第 {r['gen']} 代（认领／转手／回收都会递增）："
+                     f"先读单据最新评论再动手")
     if r["state"] == "doing" and r["lease_until"]:
         left = (r["lease_until"] - now()) // 60
         if left < 60:
-            notes.append(f"租约剩 {max(0, left)} 分钟：继续干就再跑一次 next "
-                         f"续约，干不了就交接，不要让行烂在手里")
+            notes.append(f"租约剩 {max(0, left)} 分钟：续租只能再跑一次 claim"
+                         f"（next 不续租）；重活已派子 agent 的先跑 team "
+                         f"dispatch 落派单标记保行，干不了就交接，"
+                         f"不要让行烂在手里")
+    _dts = dispatched_ts(r)
+    if r["state"] == "doing" and _dts:
+        _age = max(0, (now() - _dts) // 60)
+        notes.append(f"已派子 agent {_age} 分钟：回来先收口（判读子 agent "
+                     f"交件后续办或 done）；标记满 6 小时行会被回收")
     if row_scene(r) == "review":
         notes.append("审查行：先留「接审」，只审当前头，新头一出旧审作废")
     return "｜注意：" + "；".join(notes) if notes else ""
@@ -495,33 +581,11 @@ def ref_target(ref):
 
 def fetch_ref_status(ref):
     """经 transport 只读 REST 读 ref 单据当前状态：成功返回
-    {state, first_line, head, merged}；读不到返回 None（调用方降级提示）。
-    ref 不分 issue/PR（同仓共用编号空间）：先读 issues 端点，是 PR 再
-    补读 pulls 端点取当前头与合入状态。"""
-    tgt = ref_target(ref)
-    if tgt is None:
-        return None
-    repo, num = tgt
-    try:
-        status, data = transport.call_api("GET", repo, f"issues/{num}")
-    except Exception:
-        return None
-    if status != 200 or not isinstance(data, dict):
-        return None
-    body = data.get("body") or ""
-    first = next((l.strip() for l in body.splitlines() if l.strip()), "")
-    out = {"state": data.get("state"), "first_line": first[:120],
-           "head": "", "merged": False, "is_pr": "pull_request" in data}
-    if "pull_request" in data:
-        try:
-            ps, pdata = transport.call_api("GET", repo, f"pulls/{num}")
-        except Exception:
-            ps, pdata = None, None
-        if ps == 200 and isinstance(pdata, dict):
-            out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
-            out["merged"] = bool(pdata.get("merged"))
-            out["state"] = pdata.get("state")
-    return out
+    {state, title, first_line, head, merged, is_pr}；读不到返回 None
+    （调用方降级提示）。实现正本已抽到 ghread.ref_status（查询面
+    第 3 步：GitHub 只读唯一入口），本函数只转调，行为不变。"""
+    import ghread
+    return ghread.ref_status(transport.call_api, ref)
 
 
 def print_task_brief(me, r):
@@ -695,7 +759,7 @@ def begin(me, write_stamp=False):
         used = REPORT["used_pct"] or prev.get("used_pct") or "unknown"
         quota = REPORT["quota_rem"] or prev.get("quota_rem") or "unknown"
         reset = REPORT["reset_at"] or prev.get("reset_at") or "unknown"
-    bver, statics, scenes = brief_info()
+    bver, statics, scenes, changes = brief_info()
     gap = str(t - prev_epoch) if prev_epoch else "none"
     content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
                f"team_ver: {TEAM_VER}\nbrief_ver: {bver or 'none'}\n"
@@ -707,6 +771,8 @@ def begin(me, write_stamp=False):
         save_stamp(me, content, f"team stamp by {me}")
     BEGIN_INFO.update({"t": t, "prev_epoch": prev_epoch,
                        "brief_ver": bver, "statics": statics, "scenes": scenes,
+                       "brief_changes": changes,
+                       "prev_brief_ver": prev.get("brief_ver"),
                        "report": {"used_pct": used, "quota_rem": quota,
                                   "reset_at": reset}})
     return t
@@ -736,6 +802,9 @@ def reap(rows, stamps, t):
        含自由文本（如 bai0）的门控永不自动解除。
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
     2) doing 租约过期 → 回 ready（owner 不变，gen+1），只是重新提醒 owner，不换人。
+       例外（ops#121）：带派单标记（meta dispatched）且标记未满 DISPATCH_CAP
+       （6 小时）的 doing 行不回收——子 agent 长施工靠标记保行、父轮不阻塞
+       等待；标记超限照常回收并清标记，防行永生。
     owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
     owner=bai0 的 ready 指名行豁免回收：bai0 不常落戳，其 dev→main
     直审等指名行戳过期不改派、超 SLA 不 nudge 也不退 pool（板行 623）。
@@ -787,16 +856,23 @@ def reap(rows, stamps, t):
             if r["owner"] not in stamps:
                 if r["owner"] != "pool":
                     skipped += 1  # 护栏同上
+            elif dispatched_ts(r) and (t - dispatched_ts(r)) < DISPATCH_CAP:
+                pass  # 已派子 agent 且标记未超上限：不回收，等派工者收口
             else:
                 # 租约过期即回收为 ready（owner 不变）：owner 活着但
                 # 没续做时，doing 不许静默挂着；ready 在 next 输出
-                # 里是可行动项，认领即续租。
+                # 里是可行动项，认领即续租。回收时一并清派单标记
+                #（标记超限或本无标记，清掉防旧标记误保下一手）。
                 changes.append(f"#{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{r['gen']+1}）")
                 r["state"] = "ready"
                 r["lease_until"] = 0
                 r["gen"] += 1
                 r["updated"] = t
                 r["holder"] = ""
+                _meta = teamlib.parse_meta(r.get("meta") or "")
+                if "dispatched" in _meta:
+                    _meta.pop("dispatched")
+                    r["meta"] = teamlib.fmt_meta(_meta)
                 changed.add(r["id"])
     # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
     # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
@@ -878,6 +954,8 @@ def fmt_row(r, by_id=None):
         s += f"（{r['ref']}）"
     if r["state"] == "doing" and r["lease_until"]:
         s += f"（租约剩 {max(0, (r['lease_until'] - now()) // 60)} 分钟）"
+    if dispatched_ts(r):
+        s += "（已派子 agent）"
     if r["blocked_by"]:
         s += " ← 卡在：" + blockers_text(r, by_id)
     sup = teamlib.supersedes_ids(r)
@@ -903,31 +981,34 @@ def is_review_row(r):
     return (r.get("title") or "").startswith(REVIEW_TITLE_PREFIXES)
 
 
-def row_author(r):
+def row_author(r, members=None):
     """审查行作者的本地机械推断（用于 next 呈现分段与 claim 防自审
     硬拦截，不作审查结论依据）：1) meta 的 author= 键；2) 标题里
     「分支 <代号>/」；3) 标题里 [<代号>] 标签（PR 标题的作者前缀
     惯例）；4) 标题里「作者 <代号>」写法；5) 标题里「（<代号>，」
-    写法。推不出返回 None——未知不挡行，宁可多呈现不可错杀。"""
+    写法。推不出返回 None——未知不挡行，宁可多呈现不可错杀。
+    members 为 derive_members 现算集合（调用点有板/戳时必传，meta
+    作者认现算集）；代号形状用 bai\\d+ 不写死编号段，新人自动可认。"""
     a = teamlib.parse_meta(r.get("meta") or "").get("author")
-    if a in teamlib.MEMBERS:
+    if a and (a in members if members is not None
+              else a in teamlib.MEMBERS):
         return a
     title = r.get("title") or ""
-    for pat in (r"分支\s*(bai[0-6])/",
-                r"\[(bai[0-6])\]",
-                r"作者\s*[:：=]?\s*(bai[0-6])\b",
-                r"[（(]\s*(bai[0-6])\s*[,，]"):
+    for pat in (r"分支\s*(bai\d+)/",
+                r"\[(bai\d+)\]",
+                r"作者\s*[:：=]?\s*(bai\d+)\b",
+                r"[（(]\s*(bai\d+)\s*[,，]"):
         m = re.search(pat, title)
         if m:
             return m.group(1)
     return None
 
 
-def self_review_block(r, me):
+def self_review_block(r, me, members=None):
     """claim 防自审硬拦截判据（纯函数）：审查行且推断作者＝认领者时
     返回拒绝说明，否则 None。next 呈现分段只作提示，此处是认领落盘
     前的唯一硬防线（ops#71：呈现漏判时认领曾直通）。"""
-    if is_review_row(r) and row_author(r) == me:
+    if is_review_row(r) and row_author(r, members) == me:
         return (f"#{r['id']} 是你自己 PR 的审查行（作者 {me}），防自审"
                 f"硬拦截：claim 拒绝。审查须由他人接；若系误认领已在办，"
                 f"用 team done 注明交接、或落替代行指回池子。")
@@ -940,7 +1021,7 @@ def wait_minutes(r, t):
     return max(0, (t - int(r.get("updated") or t)) // 60)
 
 
-def pool_split(pool_rows, me, qn, t):
+def pool_split(pool_rows, me, qn, t, members=None):
     """池行按查看者适格分段（纯函数）：返回 (可接列表, [(行, 原因)])。
     可接段按已等时长降序（等最久第一），同等时长按行号升序（确定性，
     测试可断言）；接不了段同序。只影响呈现，不改任何行数据。
@@ -957,7 +1038,7 @@ def pool_split(pool_rows, me, qn, t):
             reason = "bai0 不接池行（只走点名行）"
         elif teamlib.is_check_row(r):
             reason = "验收类行（专属职责，等验收人／值日指名，不自由认领）"
-        elif is_review_row(r) and row_author(r) == me:
+        elif is_review_row(r) and row_author(r, members) == me:
             reason = "自己 PR 的审查行（防自审）"
         elif over:
             reason = "你已超软档（停接池行新活）"
@@ -997,20 +1078,31 @@ def cmd_next(me):
     mine_blocked = [r for r in rows if r["owner"] == me and r["blocked_by"] and r["state"] != "done"]
     pool_ready = [r for r in rows if r["owner"] == "pool" and r["state"] == "ready" and not r["blocked_by"]]
     mine_review = [r for r in rows if r["owner"] == me and r["state"] == "review"]
-    print(f"== team next · {me} · {time.strftime('%H:%M', time.localtime(t))} ==")
+    print(f"== team next · {me} · {fmt_jst(t)} JST ==")
     bver = BEGIN_INFO.get("brief_ver")
-    print(f"-- 简报（brief_ver: {bver or 'none'}；正本 BRIEF.md，摘录自 spec，冲突以 spec 为准）--")
+    print(f"-- 简报（brief_ver: {bver or 'none'}；正本 muse-ops spec/BRIEF.md，冲突以 spec 为准）--")
     for s in BEGIN_INFO.get("statics") or []:
         print("  " + s)
     if not BEGIN_INFO.get("statics"):
-        print("  （BRIEF.md 未读到：仓内无此文件或读取失败；规矩以 spec 正本为准）")
+        print("  （BRIEF 正本无静态要点段；规矩以 spec 正本为准）")
+    # 学习回执机械化（M2）：本人戳 brief_ver 低于当前版时打印一次差集
+    # （BRIEF 变更摘要段），本轮写戳带新 brief_ver 即回执，不另交回执单。
+    _prev_bv = BEGIN_INFO.get("prev_brief_ver")
+    if (_prev_bv and str(_prev_bv).isdigit() and bver and str(bver).isdigit()
+            and int(_prev_bv) < int(bver)):
+        print(f"-- BRIEF 变更差集（你的戳 brief_ver {_prev_bv} → 当前 {bver}；"
+              f"本轮写戳即学习回执）--")
+        for c in BEGIN_INFO.get("brief_changes") or []:
+            print("  - " + c)
+        if not BEGIN_INFO.get("brief_changes"):
+            print("  （正本未带变更摘要段：请亲读 spec/BRIEF.md 本版全文）")
     try:
         _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
         _snap = (f"origin/main {_h[0]}（提交于 "
-                 f"{time.strftime('%H:%M', time.localtime(int(_h[1])))})")
+                 f"{fmt_jst(int(_h[1]))} JST)")
     except Exception:
         _snap = "origin/main（提交时刻未读到）"
-    print(f"  数据来源：板快照 {_snap}；本轮 {time.strftime('%H:%M:%S', time.localtime(t))} 拉取")
+    print(f"  数据来源：板快照 {_snap}；本轮 {fmt_jst(t, '%H:%M:%S')} JST 拉取")
     _meta = dict(BEGIN_INFO.get("stamp_meta") or {})
     _meta[me] = BEGIN_INFO.get("report") or {}
     for _line in teamlib.duty_lines(rows, _meta, t):
@@ -1031,7 +1123,7 @@ def cmd_next(me):
             diff = offline_diff(old_rows,
                                 BEGIN_INFO.get("rows_at_begin") or rows, me)
             if any(diff.values()):
-                print(f"-- 离线摘要（自上次落戳 {time.strftime('%H:%M', time.localtime(prev_epoch))} 以来）--")
+                print(f"-- 离线摘要（自上次落戳 {fmt_jst(prev_epoch)} JST 以来）--")
                 for key, label in (("new", "新落我名下"), ("in", "转给我的"),
                                    ("out", "被改派走的"), ("done", "期间办结的")):
                     for r in diff[key][:10]:
@@ -1056,6 +1148,12 @@ def cmd_next(me):
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not mine_doing:
         print("  （无）")
+    _collect_rows = collect_rows(rows, me)
+    if _collect_rows:
+        _collect_lines = collect_section(rows, me, t, by_id)
+        print(_collect_lines[0])
+        for _line, _r in zip(_collect_lines[1:], _collect_rows):
+            print(_line + row_note(_r, by_id))
     print("-- 我名下 ready（按序） --")
     for r in mine_ready:
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
@@ -1070,7 +1168,9 @@ def cmd_next(me):
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
     if not mine_blocked:
         print("  （无）")
-    pool_ok, pool_no = pool_split(pool_ready, me, qn, t)
+    pool_ok, pool_no = pool_split(
+        pool_ready, me, qn, t,
+        members=teamlib.derive_members(rows, stamps))
     print("-- 池里可认领（新活入口；按已等时长降序，等最久的先接） --")
     for r in pool_ok:
         print(f"  [已等 {wait_minutes(r, t)} 分钟] "
@@ -1186,7 +1286,8 @@ def cmd_claim(me, tid, takeover=False):
         r = by_id.get(tid)
         if r is None:
             raise BusinessError(f"no such task #{tid}")
-        block = self_review_block(r, me)
+        block = self_review_block(
+            r, me, members=teamlib.derive_members(rows, stamps))
         if block:
             # 例外：ref 的 PR 已合入/关闭时 claim→done 只是关行收尾
             # （与额度门关行豁免同口径），不算自审，放行。
@@ -1206,6 +1307,10 @@ def cmd_claim(me, tid, takeover=False):
             r["holder"] = my_holder(me)
             r["lease_until"] = t + LEASE
             r["updated"] = t
+            _m = teamlib.parse_meta(r.get("meta") or "")
+            if "dispatched" in _m:  # 本人接手续办＝收口，清派单标记
+                _m.pop("dispatched")
+                r["meta"] = teamlib.fmt_meta(_m)
             changed.add(tid)
             return writes_of(rows, shas, changed), (r, was_pool, None)
         if r["state"] != "ready":
@@ -1234,11 +1339,18 @@ def cmd_claim(me, tid, takeover=False):
         r["gen"] += 1
         r["updated"] = t
         r["holder"] = my_holder(me)
+        _m = teamlib.parse_meta(r.get("meta") or "")
+        if "dispatched" in _m:  # 新认领起算，清上一手的残留派单标记
+            _m.pop("dispatched")
+            r["meta"] = teamlib.fmt_meta(_m)
         changed.add(tid)
         return writes_of(rows, shas, changed), (r, was_pool, gate_msg)
 
     (r, was_pool, gate_msg), _, _ = commit(fn, f"team claim #{tid} by {me}")
-    print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} title={r['title']}")
+    # lease_until=<epoch> 机读令牌保留（防消费方解析断裂），后附人读 JST
+    print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} "
+          f"（租约至 {fmt_jst(r['lease_until'], '%m-%d %H:%M')} JST）"
+          f" title={r['title']}")
     if gate_msg:
         print(gate_msg)
     print_task_brief(me, r)
@@ -1271,6 +1383,43 @@ def cmd_done(me, tid, takeover=False):
 
     r, _, _ = commit(fn, f"team done #{tid} by {me}")
     print(f"done #{tid} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
+    return 0
+
+
+def cmd_dispatch(me, tid):
+    """标派单：给本人 doing 行落派单标记（meta dispatched=<now>）。
+
+    父轮把重活派给子 agent 后即收轮、不阻塞等待（ops#121 裁定 B）；
+    带标记行在 DISPATCH_CAP（6 小时）内不被租约回收，下一轮 next 的
+    「待收口」段会把行端回来。标记只保行＋提醒，不代行状态：收口
+    动作＝本人 claim 续办（清标记）或 done。只许标本人 doing 行。"""
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        by_id = {r["id"]: r for r in rows}
+        r = by_id.get(tid)
+        if r is None:
+            raise BusinessError(f"no such task #{tid}")
+        if r["owner"] != me:
+            raise BusinessError(f"#{tid} owned by {r['owner']}, not {me}")
+        if r["state"] != "doing":
+            raise BusinessError(
+                f"#{tid} state={r['state']}：派单标记只标 doing 行（先 claim）")
+        conflict = holder_conflict(r, me)
+        if conflict:
+            raise BusinessError(
+                f"#{tid} 由你另一会话持有（holder={conflict}），不标派单")
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        meta["dispatched"] = str(t)
+        r["meta"] = teamlib.fmt_meta(meta)
+        r["updated"] = t
+        return writes_of(rows, shas, {tid}), r
+
+    r, _, _ = commit(fn, f"team dispatch #{tid} by {me}")
+    print(f"dispatched #{r['id']} title={r['title']}（标记 6 小时内不被租约"
+          f"回收；父轮可收轮，下一轮 next 在「待收口」段端回本行，"
+          f"收口后 claim 续办或 done）")
     return 0
 
 
@@ -1370,7 +1519,7 @@ def cmd_quota(me):
     members.discard("pool")
 
     def jst(ts, fmt="%m-%d %H:%M"):
-        return time.strftime(fmt, time.gmtime(ts + 9 * 3600))
+        return fmt_jst(ts, fmt)
 
     print(f"== team quota · {jst(t, '%Y-%m-%d %H:%M')} JST ==")
     print("代号\t最后戳\tused_pct\tquota_rem\t重置\t状态")
@@ -1387,6 +1536,139 @@ def cmd_quota(me):
     return 0
 
 
+QUERY_CMDS = ("find", "show", "chain", "stuck", "load")
+
+
+def cmd_show(me, tid, as_json=False, with_chain=False):
+    """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不 reap），
+    历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
+    import boardsnap
+    import boardhist
+    import teamquery
+    snap = boardsnap.snapshot()
+    versions = boardhist.row_versions(boardsnap.clone_dir(), tid)
+    res = teamquery.show_result(snap, tid, now(), versions=versions,
+                                with_chain=with_chain)
+    if res is None:
+        print(f"no such task #{tid}")
+        return 1
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_show(res)))
+    return 0
+
+
+def cmd_find(me, query, as_json=False):
+    """查询面 find（只读）：板侧走 boardsnap，GitHub 侧走 ghread。
+    身份可缺省。"""
+    import boardsnap
+    import ghread
+    import teamquery
+    snap = boardsnap.snapshot()
+    plan = teamquery.resolve_query(snap, query)
+    gh = {}
+    for ref in plan["refs"]:
+        st = ghread.ref_status(transport.call_api, ref)
+        vs = (ghread.entity_verdicts(transport.call_api, ref)
+              if st and st.get("is_pr") else None)
+        gh[ref] = {"status": st, "verdicts": vs}
+    res = teamquery.find_result(snap, query, now(), gh_by_ref=gh, plan=plan)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_find(res)))
+    return 0
+
+
+def _ages_for(snap, rids):
+    import boardhist
+    import boardsnap
+    return boardhist.ages_for(boardsnap.clone_dir(), rids)
+
+
+def cmd_chain(me, target, as_json=False):
+    """查询面 chain（只读）：行号或 ref（取主行）的前/后链。"""
+    import boardsnap
+    import teamquery
+    snap = boardsnap.snapshot()
+    tgt = int(target) if str(target).isdigit() else \
+        teamlib.normalize_ref(str(target))
+    res = teamquery.chain_result(snap, tgt, now())
+    if res is None:
+        print(f"no such row/ref {target}")
+        return 1
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_chain(res)))
+    return 0
+
+
+def cmd_load(me, who, as_json=False):
+    """查询面 load（只读）：全员负载表；带代号附逐行明细。
+    年龄走 boardhist 版本时间（只走在办行的历史）。"""
+    import boardsnap
+    import teamquery
+    snap = boardsnap.snapshot()
+    doing_ids = [r["id"] for r in snap["rows"] if r["state"] == "doing"]
+    ages = _ages_for(snap, doing_ids) if doing_ids else {}
+    res = teamquery.load_result(snap, now(), ages=ages, who=who)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_load(res)))
+    return 0
+
+
+def cmd_stuck(me, as_json=False, strict=False):
+    """查询面 stuck（只读）：板侧谓词＋跨仓 PR 无行＋板/GitHub
+    打架＋ops#131 两型（打回无人返工／新头无人复审），一次列全。
+    --strict 有卡住项退出码 1（供巡查脚本消费）。"""
+    import boardsnap
+    import ghread
+    import teamquery
+    snap = boardsnap.snapshot()
+    t = now()
+    age_ids = [r["id"] for r in snap["rows"]
+               if r["state"] == "doing"
+               or (r["state"] == "ready" and r["owner"] == "pool"
+                   and not r["blocked_by"])]
+    ages = _ages_for(snap, age_ids) if age_ids else {}
+    xrepo = ghread.xrepo_snapshot(transport.call_api, now=t)
+    done_window = 30 * 86400
+    refs = set()
+    for r in snap["rows"]:
+        if r["state"] != "done" and r.get("ref") \
+                and (r.get("kind") or "") in ("work", "review"):
+            refs.add(r["ref"])
+    for r in snap["all_rows"]:
+        if r["state"] == "done" and r.get("ref") \
+                and (r.get("kind") or "") in ("work", "review") \
+                and t - (r.get("updated") or t) > 24 * 3600 \
+                and t - (r.get("updated") or t) <= done_window:
+            refs.add(r["ref"])
+    gh = {ref: ghread.ref_status(transport.call_api, ref)
+          for ref in sorted(refs)}
+    facts = []
+    for repo_name, entry in xrepo.items():
+        if "error" in entry:
+            continue
+        for pr in entry.get("open_prs") or ():
+            ref = teamlib.make_ref(repo_name, pr["number"])
+            facts.append(ghread.pr_facts(transport.call_api, ref,
+                                         pr.get("title") or ""))
+    res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo,
+                                 gh_by_ref=gh,
+                                 done_window_sec=done_window,
+                                 pr_facts=facts)
+    if as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(teamquery.fmt_stuck(res)))
+    return 1 if (strict and res["count"]) else 0
+
+
 def _valid_report(kind, v):
     if v is None or v == "unknown":
         return True
@@ -1395,6 +1677,15 @@ def _valid_report(kind, v):
     if not v.isdigit():
         return False
     return 0 <= int(v) <= 100 if kind == "used_pct" else True
+
+
+def _row_id_arg(rest, cmd):
+    """行号参数校验（ops#88 微修：缺参/非数字原抛 IndexError/
+    ValueError traceback）；非法返回 None，调用方打印用法并 exit 2。"""
+    if not rest or not rest[0].isdigit():
+        print(f"usage: team {cmd} <行号> --as <代号>", file=sys.stderr)
+        return None
+    return int(rest[0])
 
 
 def bai0():
@@ -1418,11 +1709,43 @@ def bai0():
             print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为{want}）",
                   file=sys.stderr)
             return 2
-    if not args or not me:
+    if not args:
         print(__doc__)
         return 2
     cmd = args[0]
+    if not me and cmd not in QUERY_CMDS:
+        print(__doc__)
+        return 2
     try:
+        if cmd == "show":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            tid = _row_id_arg(rest, "show")
+            if tid is None:
+                return 2
+            return cmd_show(me, tid, as_json="--json" in args,
+                            with_chain="--chain" in args)
+        if cmd == "find":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            if not rest:
+                print("usage: team find <单号|PR|ref|关键词> [--json]",
+                      file=sys.stderr)
+                return 2
+            return cmd_find(me, " ".join(rest),
+                            as_json="--json" in args)
+        if cmd == "chain":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            if not rest:
+                print("usage: team chain <行号|ref> [--json]",
+                      file=sys.stderr)
+                return 2
+            return cmd_chain(me, rest[0], as_json="--json" in args)
+        if cmd == "load":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            return cmd_load(me, rest[0] if rest else None,
+                            as_json="--json" in args)
+        if cmd == "stuck":
+            return cmd_stuck(me, as_json="--json" in args,
+                             strict="--strict" in args)
         if cmd == "quota":
             return cmd_quota(me)
         if cmd == "next":
@@ -1454,20 +1777,36 @@ def bai0():
                            supersedes=supersedes)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_claim(me, int(rest[0]),
-                             takeover="--takeover" in args)
+            tid = _row_id_arg(rest, "claim")
+            if tid is None:
+                return 2
+            return cmd_claim(me, tid, takeover="--takeover" in args)
+        if cmd == "dispatch":
+            rest = [a for a in args[1:] if not a.startswith("--")]
+            tid = _row_id_arg(rest, "dispatch")
+            if tid is None:
+                return 2
+            return cmd_dispatch(me, tid)
         if cmd == "cancel":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_cancel(me, int(rest[0]))
+            tid = _row_id_arg(rest, "cancel")
+            if tid is None:
+                return 2
+            return cmd_cancel(me, tid)
         if cmd == "retype":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            if len(rest) < 2:
-                print("retype needs <id> <kind>"); return 2
-            return cmd_retype(me, int(rest[0]), rest[1])
+            tid = _row_id_arg(rest, "retype")
+            if tid is None or len(rest) < 2:
+                if tid is not None:
+                    print("retype needs <id> <kind>", file=sys.stderr)
+                return 2
+            return cmd_retype(me, tid, rest[1])
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_done(me, int(rest[0]),
-                            takeover="--takeover" in args)
+            tid = _row_id_arg(rest, "done")
+            if tid is None:
+                return 2
+            return cmd_done(me, tid, takeover="--takeover" in args)
         print(f"unknown command {cmd}")
         return 2
     except ContentionError as e:

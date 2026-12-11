@@ -382,17 +382,24 @@ class WritePathTest(unittest.TestCase):
             def __init__(self, stdout="", rc=0):
                 self.stdout, self.returncode = stdout, rc
 
-        tree = ("100644 blob abc\tboard/1.tsv\n"
-                "100644 blob def\tstamps/bai2.txt\n")
+        tree_main = "100644 blob abc\tboard/1.tsv\n"
+        tree_stamps = "100644 blob def\tstamps/bai2.txt\n"
 
         def fake_git(*args, **kw):
             if args[0] == "fetch":
                 return R()
             if args[0] == "ls-tree":
-                return R(stdout=tree)
+                # 戳清单走 stamps 孤儿分支（Q2），板走 main
+                return R(stdout=tree_stamps if args[-1] == "origin/stamps"
+                         else tree_main)
             if args[0] == "reset":
                 return R(rc=0)
-            raise AssertionError(f"不许走 git show 读路：{args}")
+            if args[0] == "show":
+                # 板读盘不许走 show；戳文件少、许走 show 读 stamps 分支
+                self.assertTrue(args[1].startswith("origin/stamps:"),
+                                f"板不许走 git show 读路：{args}")
+                return R(stdout="100\nused_pct: 30\n")
+            raise AssertionError(f"未预期的 git 调用：{args}")
 
         orig_git, orig_clone = team.git, team.CLONE
         orig_ensure = team.ensure_clone
@@ -674,6 +681,140 @@ class CheckRowExemptTest(unittest.TestCase):
         ok, no = team.pool_split([r], "bai2", None, T)
         self.assertEqual(ok, [])
         self.assertIn("验收类行", no[0][1])
+
+
+class StampsBranchWriteTest(unittest.TestCase):
+    """Q2：戳写只落 stamps 孤儿分支（sha 与 PUT 都带分支），不碰 main。"""
+
+    def test_save_stamp_targets_stamps_branch(self):
+        seen = {}
+        orig = (team.transport.get_sha, team.transport.put_contents)
+        try:
+            team.transport.get_sha = lambda repo, path, ref=None: (
+                seen.setdefault("ref", ref), (200, "shaX"))[1]
+            def fake_put(repo, path, content, message, sha=None, branch=None):
+                seen["branch"] = branch
+                seen["sha"] = sha
+                return 200, {}
+            team.transport.put_contents = fake_put
+            team.save_stamp("bai2", "123\n", "team stamp by bai2")
+        finally:
+            team.transport.get_sha, team.transport.put_contents = orig
+        self.assertEqual(seen["ref"], "stamps")
+        self.assertEqual(seen["branch"], "stamps")
+        self.assertEqual(seen["sha"], "shaX")
+
+
+class BriefOpsSourceTest(unittest.TestCase):
+    """Q3+M2：BRIEF 直读 muse-ops spec/BRIEF.md（含变更摘要段解析）；
+    读不到 fail-fast 抛错，不回退旧副本。"""
+
+    BRIEF = ("# 轮次简报（BRIEF）\n\nbrief_ver: 13\n\n## 静态要点\n\n"
+             "1. 甲。\n\n## 按场景提示\n\n- 审查时：乙。\n\n"
+             "## 变更摘要\n\n- v13：丙改动。\n- v13：丁改动。\n")
+
+    def _mock(self, status, data):
+        orig = team.transport.call_api
+        team.transport.call_api = lambda m, repo, path: (status, data)
+        return orig
+
+    def test_reads_ops_brief_and_changes(self):
+        import base64
+        orig = self._mock(200, {"content": base64.b64encode(
+            self.BRIEF.encode()).decode()})
+        try:
+            ver, statics, scenes, changes = team.brief_info()
+        finally:
+            team.transport.call_api = orig
+        self.assertEqual(ver, "13")
+        self.assertTrue(any("甲" in s for s in statics))
+        self.assertEqual(changes, ["v13：丙改动。", "v13：丁改动。"])
+
+    def test_unreadable_brief_fails_fast(self):
+        orig = self._mock(404, {"message": "Not Found"})
+        try:
+            with self.assertRaises(RuntimeError):
+                team.brief_info()
+        finally:
+            team.transport.call_api = orig
+
+
+class DispatchTest(unittest.TestCase):
+    """ops#121 派单标记：带标记 doing 行租约过期不回收（6 小时上限）、
+    待收口段呈现、row_note 续租文案与实现一致（next 不续租）。"""
+
+    def test_marked_row_past_lease_not_reclaimed(self):
+        rows = [mkrow(id=11, owner="bai2", state="doing",
+                      lease_until=T - 1, holder="bai2/x",
+                      meta=f"dispatched={T - 1800}")]
+        changes, changed = team.reap(rows, {"bai2": T}, T)
+        self.assertNotIn(11, changed)
+        self.assertEqual(rows[0]["state"], "doing")
+        self.assertEqual(rows[0]["gen"], 1)
+        self.assertEqual(team.dispatched_ts(rows[0]), T - 1800)
+
+    def test_marker_over_cap_still_reclaimed_and_cleared(self):
+        rows = [mkrow(id=12, owner="bai2", state="doing",
+                      lease_until=T - 1, holder="bai2/x",
+                      meta=f"dispatched={T - team.DISPATCH_CAP - 1}")]
+        changes, changed = team.reap(rows, {"bai2": T}, T)
+        self.assertIn(12, changed)
+        self.assertEqual(rows[0]["state"], "ready")
+        self.assertEqual(rows[0]["gen"], 2)
+        self.assertNotIn("dispatched",
+                         teamlib.parse_meta(rows[0]["meta"]))
+
+    def test_collect_section_lists_own_marked_doing_row(self):
+        mine = mkrow(id=13, owner="bai2", state="doing",
+                     lease_until=T + 600, meta=f"dispatched={T - 600}")
+        other = mkrow(id=14, owner="bai3", state="doing",
+                      lease_until=T + 600, meta=f"dispatched={T - 600}")
+        unmarked = mkrow(id=15, owner="bai2", state="doing",
+                         lease_until=T + 600)
+        lines = team.collect_section([mine, other, unmarked], "bai2", T)
+        self.assertTrue(any("待收口" in ln for ln in lines))
+        self.assertTrue(any("#13" in ln for ln in lines))
+        self.assertFalse(any("#14" in ln for ln in lines))
+        self.assertFalse(any("#15" in ln for ln in lines))
+        self.assertIn("已派子 agent", team.fmt_row(mine))
+
+    def test_row_note_no_longer_claims_next_renews(self):
+        r = mkrow(state="doing", lease_until=T - 1)
+        note = team.row_note(r)
+        self.assertNotIn("再跑一次 next", note)
+        self.assertIn("next 不续租", note)
+        self.assertIn("claim", note)
+
+
+class MicrofixOps88Test(unittest.TestCase):
+    """ops#88 工具微修包（M6+M16 自扫）：输出口径五项。"""
+
+    def test_fmt_jst_independent_of_local_tz(self):
+        # 2026-12-11 09:30 UTC == 18:30 JST
+        import calendar
+        epoch = calendar.timegm((2026, 12, 11, 9, 30, 0, 0, 0, 0))
+        self.assertEqual(team.fmt_jst(epoch), "18:30")
+        self.assertEqual(team.fmt_jst(epoch, "%m-%d %H:%M"), "12-11 18:30")
+
+    def test_gen_note_not_assert_handover(self):
+        note = team.row_note(mkrow(gen=2))
+        self.assertIn("已第 2 代", note)
+        self.assertNotIn("转手／返工过", note)
+        self.assertIn("认领", note)
+
+    def test_summarize_extracts_message_only(self):
+        data = {"message": "board/1.tsv does not match abc",
+                "documentation_url": "https://docs.github.com/x",
+                "status": "409"}
+        out = team._summarize(data)
+        self.assertEqual(out, "board/1.tsv does not match abc")
+        self.assertNotIn("{", out)
+
+    def test_row_id_arg_validation(self):
+        self.assertEqual(team._row_id_arg(["697"], "claim"), 697)
+        self.assertIsNone(team._row_id_arg([], "claim"))
+        self.assertIsNone(team._row_id_arg(["abc"], "claim"))
+        self.assertIsNone(team._row_id_arg(["-1"], "claim"))
 
 
 if __name__ == "__main__":
