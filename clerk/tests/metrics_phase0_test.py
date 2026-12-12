@@ -153,5 +153,69 @@ class ParseSrcTest(unittest.TestCase):
             "needs-human:cross-ref:pings#50:71b30fc799f2", ""))
 
 
+class GhParseTest(unittest.TestCase):
+    """_gh 双接口兼容：api-get 信封优先，unknown command/非信封
+    回退 get 裸 JSON（PR #70 返工，bai2 verdict 7654445177）。"""
+
+    def test_envelope(self):
+        st, data = mp._parse_gh_envelope(
+            '{"status": 200, "body": [{"number": 1}]}')
+        self.assertEqual(st, 200)
+        self.assertEqual(data, [{"number": 1}])
+        st, data = mp._parse_gh_envelope(
+            '{"status": 403, "body": {"message": "rate limit"}}')
+        self.assertEqual(st, 403)
+        self.assertEqual(data["message"], "rate limit")
+        # body 为 JSON 字符串时再解一层
+        st, data = mp._parse_gh_envelope(
+            '{"status": 200, "body": "{\\"a\\": 1}"}')
+        self.assertEqual((st, data), (200, {"a": 1}))
+
+    def test_non_envelope(self):
+        self.assertIsNone(mp._parse_gh_envelope('[{"number": 1}]'))
+        self.assertIsNone(mp._parse_gh_envelope("unknown command"))
+        self.assertIsNone(mp._parse_gh_envelope(""))
+        self.assertIsNone(mp._parse_gh_envelope(
+            '{"status": "x", "body": null}'))
+
+    def test_bare(self):
+        st, data = mp._parse_gh_bare('[{"number": 2}]', "HTTP 200\n")
+        self.assertEqual((st, data), (200, [{"number": 2}]))
+        st, data = mp._parse_gh_bare("", "HTTP 404\n")
+        self.assertEqual((st, data), (404, None))
+
+    def test_gh_fallback_and_envelope(self):
+        from unittest import mock
+
+        def fake_run_factory(outputs):
+            calls = []
+
+            def fake_run(argv, **kw):
+                calls.append(argv[2])
+                out, err = outputs[argv[2]]
+                return mock.Mock(stdout=out, stderr=err,
+                                 returncode=0)
+            return calls, fake_run
+
+        # api-get 不存在（unknown command）→ 回退 get
+        calls, fake = fake_run_factory({
+            "api-get": ("", "unknown command: api-get"),
+            "get": ('{"ok": true}', "HTTP 200\n")})
+        with mock.patch.object(mp.subprocess, "run", fake), \
+                mock.patch("time.sleep", lambda s: None):
+            self.assertEqual(mp._gh("gh.py", "/rate_limit"),
+                             (200, {"ok": True}))
+        self.assertEqual(calls, ["api-get", "get"])
+        # api-get 信封命中 → 不回退
+        calls, fake = fake_run_factory({
+            "api-get": ('{"status": 200, "body": {"ok": 1}}', ""),
+            "get": ("", "unknown command: get")})
+        with mock.patch.object(mp.subprocess, "run", fake), \
+                mock.patch("time.sleep", lambda s: None):
+            self.assertEqual(mp._gh("gh.py", "/rate_limit"),
+                             (200, {"ok": 1}))
+        self.assertEqual(calls, ["api-get"])
+
+
 if __name__ == "__main__":
     unittest.main()

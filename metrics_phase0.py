@@ -359,20 +359,56 @@ def load_stamps(clone, rev, until):
 
 # ---------- API 取数（经连接器 gh.py，只读） ----------
 
-def _gh(helper, path):
-    import time
-    time.sleep(1.0)  # 节流防 GitHub 二级限流（2026-12-12 实测）
-    r = subprocess.run(["python3", helper, "get", path],
-                       capture_output=True, text=True, timeout=120)
+def _parse_gh_envelope(stdout):
+    """api-get 信封 {"status":…, "body":…} → (status, data)；
+    非信封返回 None（调用方回退裸 JSON 接口）。"""
+    try:
+        env = json.loads(stdout) if (stdout or "").strip() else None
+    except ValueError:
+        return None
+    if not isinstance(env, dict) or "status" not in env \
+            or "body" not in env:
+        return None
+    try:
+        status = int(env["status"])
+    except (TypeError, ValueError):
+        return None
+    data = env["body"]
+    if isinstance(data, str):
+        try:
+            data = json.loads(data) if data.strip() else None
+        except ValueError:
+            data = None
+    return status, data
+
+
+def _parse_gh_bare(stdout, stderr):
+    """get 接口：stderr「HTTP <code>」＋ stdout 裸 JSON。"""
     status = None
-    m = re.search(r"HTTP (\d+)", r.stderr or "")
+    m = re.search(r"HTTP (\d+)", stderr or "")
     if m:
         status = int(m.group(1))
     try:
-        data = json.loads(r.stdout) if r.stdout.strip() else None
+        data = json.loads(stdout) if (stdout or "").strip() else None
     except ValueError:
         data = None
     return status, data
+
+
+def _gh(helper, path):
+    """双接口兼容：优先 api-get 解信封（现行标准 gh.py）；
+    unknown command 或非信封输出时回退 get 裸 JSON（bai6 本机
+    gh.py 只有 get|post|put|patch|delete）。"""
+    import time
+    time.sleep(1.0)  # 节流防 GitHub 二级限流（2026-12-12 实测）
+    r = subprocess.run(["python3", helper, "api-get", path],
+                       capture_output=True, text=True, timeout=120)
+    parsed = _parse_gh_envelope(r.stdout)
+    if parsed is not None:
+        return parsed
+    r = subprocess.run(["python3", helper, "get", path],
+                       capture_output=True, text=True, timeout=120)
+    return _parse_gh_bare(r.stdout, r.stderr)
 
 
 def _iso_epoch(s):

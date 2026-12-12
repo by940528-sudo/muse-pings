@@ -1623,7 +1623,73 @@
   "stuck_total_observed_min": 11322.9
  },
  "clerk_actions": {
-  "unknown": "Actions 运行记录未取到（HTTP 403）"
+  "excluded_not_completed": 0,
+  "note": "墙钟分钟＝updated_at−run_started_at 求和；逐次向上取整与设计 §7 基线表同读法；墙钟≠计费分钟",
+  "per_day": {
+   "2026-12-10": {
+    "by_event": {
+     "issue_comment": 111,
+     "issues": 2,
+     "pull_request": 62,
+     "pull_request_target": 30,
+     "push": 1,
+     "schedule": 6
+    },
+    "by_workflow": {
+     ".github/workflows/clerk.yml": 1,
+     "clerk": 207,
+     "pr-min2": 2,
+     "prt-min": 2
+    },
+    "ceil_min": 181,
+    "runs": 212,
+    "wall_min": 37.6
+   },
+   "2026-12-11": {
+    "by_event": {
+     "issue_comment": 49,
+     "issues": 2,
+     "pull_request": 30,
+     "schedule": 15
+    },
+    "by_workflow": {
+     "clerk": 96
+    },
+    "ceil_min": 106,
+    "runs": 96,
+    "wall_min": 37.6
+   },
+   "2026-12-12": {
+    "by_event": {
+     "issue_comment": 123,
+     "pull_request": 184,
+     "schedule": 16
+    },
+    "by_workflow": {
+     "clerk": 323
+    },
+    "ceil_min": 343,
+    "runs": 323,
+    "wall_min": 135.3
+   }
+  },
+  "runs_by_event": {
+   "issue_comment": 283,
+   "issues": 4,
+   "pull_request": 276,
+   "pull_request_target": 30,
+   "push": 1,
+   "schedule": 37
+  },
+  "runs_by_workflow": {
+   ".github/workflows/clerk.yml": 1,
+   "clerk": 626,
+   "pr-min2": 2,
+   "prt-min": 2
+  },
+  "total_ceil_min": 630,
+  "total_runs_completed": 631,
+  "total_wall_min": 210.6
  },
  "daily_series_jst": {
   "2026-12-09": {
@@ -1633,12 +1699,16 @@
   "2026-12-10": {
    "bai0_load_headline": 12,
    "blocked_stuck_ge60m": 4,
+   "clerk_ceil_min": 181,
+   "clerk_runs": 212,
    "new_rows": 504,
    "relay_explicit": 1
   },
   "2026-12-11": {
    "bai0_load_headline": 15,
    "blocked_stuck_ge60m": 14,
+   "clerk_ceil_min": 106,
+   "clerk_runs": 96,
    "dispatches": 22,
    "empty_rounds": 170,
    "new_rows": 189,
@@ -1648,10 +1718,12 @@
   "2026-12-12": {
    "bai0_load_headline": 29,
    "blocked_stuck_ge60m": 25,
+   "clerk_ceil_min": 343,
+   "clerk_runs": 323,
    "dispatches": 191,
    "empty_rounds": 422,
    "new_rows": 542,
-   "relay_explicit": 1,
+   "relay_explicit": 13,
    "rest_drop_lower_bound": 21733,
    "stamps": 768
   }
@@ -1667,20 +1739,1155 @@
     "p50": 15.3,
     "p95": null,
     "total": 280.6
+   },
+   "issue_opened": {
+    "max": 168.8,
+    "min": 126.4,
+    "n": 24,
+    "p50": 168.3,
+    "p95": 168.8,
+    "total": 3956.6
+   },
+   "pr_opened": {
+    "max": 449.9,
+    "min": 0.2,
+    "n": 126,
+    "p50": 22.9,
+    "p95": 418.3,
+    "total": 10518.9
    }
   },
-  "coverage_of_new_rows": 0.007674597083653108,
-  "coverage_of_src_nonempty": 0.04854368932038835,
+  "coverage_of_new_rows": 0.12279355333844973,
+  "coverage_of_src_nonempty": 0.7766990291262136,
   "delay_min": {
-   "max": 120.5,
-   "min": 0.4,
-   "n": 10,
-   "note": "n<20 不报 P95，报最大值",
-   "p50": 15.3,
-   "p95": null,
-   "total": 280.6
+   "max": 449.9,
+   "min": 0.2,
+   "n": 160,
+   "p50": 32.6,
+   "p95": 405.0,
+   "total": 14756.1
   },
   "items": [
+   {
+    "delay_min": 0.2,
+    "event_epoch": 1796898296,
+    "event_type": "pr_opened",
+    "number": 21,
+    "repo": "muse-pings",
+    "row_epoch": 1796898310,
+    "row_id": 476,
+    "src": "pr-21"
+   },
+   {
+    "delay_min": 94.6,
+    "event_epoch": 1796898296,
+    "event_type": "pr_opened",
+    "number": 21,
+    "repo": "muse-pings",
+    "row_epoch": 1796903970,
+    "row_id": 516,
+    "src": "pr-21"
+   },
+   {
+    "delay_min": 0.2,
+    "event_epoch": 1796906149,
+    "event_type": "pr_opened",
+    "number": 27,
+    "repo": "muse-pings",
+    "row_epoch": 1796906164,
+    "row_id": 549,
+    "src": "pr-27"
+   },
+   {
+    "delay_min": 0.2,
+    "event_epoch": 1796970474,
+    "event_type": "pr_opened",
+    "number": 36,
+    "repo": "muse-pings",
+    "row_epoch": 1796970487,
+    "row_id": 681,
+    "src": "pr-36"
+   },
+   {
+    "delay_min": 0.2,
+    "event_epoch": 1796980796,
+    "event_type": "pr_opened",
+    "number": 37,
+    "repo": "muse-pings",
+    "row_epoch": 1796980809,
+    "row_id": 701,
+    "src": "pr-37"
+   },
+   {
+    "delay_min": 1.3,
+    "event_epoch": 1796980813,
+    "event_type": "pr_opened",
+    "number": 91,
+    "repo": "muse-ops",
+    "row_epoch": 1796980891,
+    "row_id": 702,
+    "src": "xrepo-pr-muse-ops-91"
+   },
+   {
+    "delay_min": 31.9,
+    "event_epoch": 1796982986,
+    "event_type": "pr_opened",
+    "number": 43,
+    "repo": "muse-pings",
+    "row_epoch": 1796984897,
+    "row_id": 736,
+    "src": "pr-43"
+   },
+   {
+    "delay_min": 21.1,
+    "event_epoch": 1796985800,
+    "event_type": "pr_opened",
+    "number": 115,
+    "repo": "muse-ops",
+    "row_epoch": 1796987067,
+    "row_id": 740,
+    "src": "xrepo-pr-muse-ops-115"
+   },
+   {
+    "delay_min": 33.1,
+    "event_epoch": 1796985083,
+    "event_type": "pr_opened",
+    "number": 114,
+    "repo": "muse-ops",
+    "row_epoch": 1796987069,
+    "row_id": 741,
+    "src": "xrepo-pr-muse-ops-114"
+   },
+   {
+    "delay_min": 45.9,
+    "event_epoch": 1796984316,
+    "event_type": "pr_opened",
+    "number": 113,
+    "repo": "muse-ops",
+    "row_epoch": 1796987070,
+    "row_id": 742,
+    "src": "xrepo-pr-muse-ops-113"
+   },
+   {
+    "delay_min": 20.9,
+    "event_epoch": 1796985816,
+    "event_type": "pr_opened",
+    "number": 318,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796987071,
+    "row_id": 743,
+    "src": "xrepo-pr-TRPG-muse-318"
+   },
+   {
+    "delay_min": 23.5,
+    "event_epoch": 1796985664,
+    "event_type": "pr_opened",
+    "number": 317,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796987073,
+    "row_id": 744,
+    "src": "xrepo-pr-TRPG-muse-317"
+   },
+   {
+    "delay_min": 31.6,
+    "event_epoch": 1796985179,
+    "event_type": "pr_opened",
+    "number": 316,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796987074,
+    "row_id": 745,
+    "src": "xrepo-pr-TRPG-muse-316"
+   },
+   {
+    "delay_min": 20.8,
+    "event_epoch": 1796992323,
+    "event_type": "pr_opened",
+    "number": 124,
+    "repo": "muse-ops",
+    "row_epoch": 1796993570,
+    "row_id": 782,
+    "src": "xrepo-pr-muse-ops-124"
+   },
+   {
+    "delay_min": 86.9,
+    "event_epoch": 1796988358,
+    "event_type": "pr_opened",
+    "number": 118,
+    "repo": "muse-ops",
+    "row_epoch": 1796993572,
+    "row_id": 783,
+    "src": "xrepo-pr-muse-ops-118"
+   },
+   {
+    "delay_min": 35.2,
+    "event_epoch": 1796991461,
+    "event_type": "pr_opened",
+    "number": 319,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796993573,
+    "row_id": 784,
+    "src": "xrepo-pr-TRPG-muse-319"
+   },
+   {
+    "delay_min": 153.1,
+    "event_epoch": 1796984391,
+    "event_type": "pr_opened",
+    "number": 315,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796993575,
+    "row_id": 785,
+    "src": "xrepo-pr-TRPG-muse-315"
+   },
+   {
+    "delay_min": 155.3,
+    "event_epoch": 1796984257,
+    "event_type": "pr_opened",
+    "number": 314,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796993576,
+    "row_id": 786,
+    "src": "xrepo-pr-TRPG-muse-314"
+   },
+   {
+    "delay_min": 156.6,
+    "event_epoch": 1796984181,
+    "event_type": "pr_opened",
+    "number": 313,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796993577,
+    "row_id": 787,
+    "src": "xrepo-pr-TRPG-muse-313"
+   },
+   {
+    "delay_min": 167.5,
+    "event_epoch": 1796983527,
+    "event_type": "pr_opened",
+    "number": 312,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796993578,
+    "row_id": 788,
+    "src": "xrepo-pr-TRPG-muse-312"
+   },
+   {
+    "delay_min": 171.1,
+    "event_epoch": 1796983312,
+    "event_type": "pr_opened",
+    "number": 311,
+    "repo": "TRPG-muse",
+    "row_epoch": 1796993579,
+    "row_id": 789,
+    "src": "xrepo-pr-TRPG-muse-311"
+   },
+   {
+    "delay_min": 21.3,
+    "event_epoch": 1796992304,
+    "event_type": "pr_opened",
+    "number": 13,
+    "repo": "muse-btc",
+    "row_epoch": 1796993581,
+    "row_id": 790,
+    "src": "xrepo-pr-muse-btc-13"
+   },
+   {
+    "delay_min": 60.6,
+    "event_epoch": 1796989943,
+    "event_type": "pr_opened",
+    "number": 12,
+    "repo": "muse-btc",
+    "row_epoch": 1796993582,
+    "row_id": 791,
+    "src": "xrepo-pr-muse-btc-12"
+   },
+   {
+    "delay_min": 68.8,
+    "event_epoch": 1796989458,
+    "event_type": "pr_opened",
+    "number": 11,
+    "repo": "muse-btc",
+    "row_epoch": 1796993583,
+    "row_id": 792,
+    "src": "xrepo-pr-muse-btc-11"
+   },
+   {
+    "delay_min": 80.0,
+    "event_epoch": 1796988786,
+    "event_type": "pr_opened",
+    "number": 10,
+    "repo": "muse-btc",
+    "row_epoch": 1796993584,
+    "row_id": 793,
+    "src": "xrepo-pr-muse-btc-10"
+   },
+   {
+    "delay_min": 82.5,
+    "event_epoch": 1796988633,
+    "event_type": "pr_opened",
+    "number": 9,
+    "repo": "muse-btc",
+    "row_epoch": 1796993586,
+    "row_id": 794,
+    "src": "xrepo-pr-muse-btc-9"
+   },
+   {
+    "delay_min": 96.4,
+    "event_epoch": 1796987802,
+    "event_type": "pr_opened",
+    "number": 8,
+    "repo": "muse-btc",
+    "row_epoch": 1796993587,
+    "row_id": 795,
+    "src": "xrepo-pr-muse-btc-8"
+   },
+   {
+    "delay_min": 100.7,
+    "event_epoch": 1796987547,
+    "event_type": "pr_opened",
+    "number": 7,
+    "repo": "muse-btc",
+    "row_epoch": 1796993588,
+    "row_id": 796,
+    "src": "xrepo-pr-muse-btc-7"
+   },
+   {
+    "delay_min": 110.2,
+    "event_epoch": 1796986977,
+    "event_type": "pr_opened",
+    "number": 6,
+    "repo": "muse-btc",
+    "row_epoch": 1796993589,
+    "row_id": 797,
+    "src": "xrepo-pr-muse-btc-6"
+   },
+   {
+    "delay_min": 3.0,
+    "event_epoch": 1796993408,
+    "event_type": "pr_opened",
+    "number": 18,
+    "repo": "muse-exp",
+    "row_epoch": 1796993590,
+    "row_id": 798,
+    "src": "xrepo-pr-muse-exp-18"
+   },
+   {
+    "delay_min": 20.9,
+    "event_epoch": 1796992340,
+    "event_type": "pr_opened",
+    "number": 17,
+    "repo": "muse-exp",
+    "row_epoch": 1796993592,
+    "row_id": 799,
+    "src": "xrepo-pr-muse-exp-17"
+   },
+   {
+    "delay_min": 189.1,
+    "event_epoch": 1796988589,
+    "event_type": "pr_opened",
+    "number": 119,
+    "repo": "muse-ops",
+    "row_epoch": 1796999936,
+    "row_id": 810,
+    "src": "xrepo-pr-muse-ops-119"
+   },
+   {
+    "delay_min": 405.0,
+    "event_epoch": 1796981348,
+    "event_type": "pr_opened",
+    "number": 39,
+    "repo": "muse-pings",
+    "row_epoch": 1797005646,
+    "row_id": 826,
+    "src": "pr-39"
+   },
+   {
+    "delay_min": 397.2,
+    "event_epoch": 1796981872,
+    "event_type": "pr_opened",
+    "number": 42,
+    "repo": "muse-pings",
+    "row_epoch": 1797005703,
+    "row_id": 827,
+    "src": "pr-42"
+   },
+   {
+    "delay_min": 357.1,
+    "event_epoch": 1796984318,
+    "event_type": "pr_opened",
+    "number": 45,
+    "repo": "muse-pings",
+    "row_epoch": 1797005745,
+    "row_id": 828,
+    "src": "pr-45:machine-line"
+   },
+   {
+    "delay_min": 402.8,
+    "event_epoch": 1796981675,
+    "event_type": "pr_opened",
+    "number": 40,
+    "repo": "muse-pings",
+    "row_epoch": 1797005840,
+    "row_id": 829,
+    "src": "pr-40"
+   },
+   {
+    "delay_min": 374.9,
+    "event_epoch": 1796983405,
+    "event_type": "pr_opened",
+    "number": 44,
+    "repo": "muse-pings",
+    "row_epoch": 1797005902,
+    "row_id": 830,
+    "src": "pr-44"
+   },
+   {
+    "delay_min": 272.9,
+    "event_epoch": 1796989687,
+    "event_type": "pr_opened",
+    "number": 46,
+    "repo": "muse-pings",
+    "row_epoch": 1797006063,
+    "row_id": 831,
+    "src": "pr-46"
+   },
+   {
+    "delay_min": 423.8,
+    "event_epoch": 1796980796,
+    "event_type": "pr_opened",
+    "number": 37,
+    "repo": "muse-pings",
+    "row_epoch": 1797006224,
+    "row_id": 832,
+    "src": "pr-37"
+   },
+   {
+    "delay_min": 368.2,
+    "event_epoch": 1796984318,
+    "event_type": "pr_opened",
+    "number": 45,
+    "repo": "muse-pings",
+    "row_epoch": 1797006408,
+    "row_id": 834,
+    "src": "pr-45"
+   },
+   {
+    "delay_min": 428.0,
+    "event_epoch": 1796980796,
+    "event_type": "pr_opened",
+    "number": 37,
+    "repo": "muse-pings",
+    "row_epoch": 1797006475,
+    "row_id": 835,
+    "src": "pr-37"
+   },
+   {
+    "delay_min": 417.1,
+    "event_epoch": 1796981872,
+    "event_type": "pr_opened",
+    "number": 42,
+    "repo": "muse-pings",
+    "row_epoch": 1797006898,
+    "row_id": 841,
+    "src": "pr-42"
+   },
+   {
+    "delay_min": 427.1,
+    "event_epoch": 1796981675,
+    "event_type": "pr_opened",
+    "number": 40,
+    "repo": "muse-pings",
+    "row_epoch": 1797007304,
+    "row_id": 843,
+    "src": "pr-40"
+   },
+   {
+    "delay_min": 434.9,
+    "event_epoch": 1796981675,
+    "event_type": "pr_opened",
+    "number": 40,
+    "repo": "muse-pings",
+    "row_epoch": 1797007769,
+    "row_id": 844,
+    "src": "pr-40"
+   },
+   {
+    "delay_min": 442.1,
+    "event_epoch": 1796981872,
+    "event_type": "pr_opened",
+    "number": 42,
+    "repo": "muse-pings",
+    "row_epoch": 1797008396,
+    "row_id": 845,
+    "src": "pr-42"
+   },
+   {
+    "delay_min": 418.3,
+    "event_epoch": 1796983405,
+    "event_type": "pr_opened",
+    "number": 44,
+    "repo": "muse-pings",
+    "row_epoch": 1797008503,
+    "row_id": 846,
+    "src": "pr-44"
+   },
+   {
+    "delay_min": 315.2,
+    "event_epoch": 1796989687,
+    "event_type": "pr_opened",
+    "number": 46,
+    "repo": "muse-pings",
+    "row_epoch": 1797008597,
+    "row_id": 847,
+    "src": "pr-46"
+   },
+   {
+    "delay_min": 449.9,
+    "event_epoch": 1796981872,
+    "event_type": "pr_opened",
+    "number": 42,
+    "repo": "muse-pings",
+    "row_epoch": 1797008865,
+    "row_id": 848,
+    "src": "pr-42"
+   },
+   {
+    "delay_min": 339.6,
+    "event_epoch": 1796989687,
+    "event_type": "pr_opened",
+    "number": 46,
+    "repo": "muse-pings",
+    "row_epoch": 1797010065,
+    "row_id": 850,
+    "src": "pr-46"
+   },
+   {
+    "delay_min": 344.9,
+    "event_epoch": 1796989687,
+    "event_type": "pr_opened",
+    "number": 46,
+    "repo": "muse-pings",
+    "row_epoch": 1797010381,
+    "row_id": 853,
+    "src": "pr-46"
+   },
+   {
+    "delay_min": 0.2,
+    "event_epoch": 1797010466,
+    "event_type": "pr_opened",
+    "number": 47,
+    "repo": "muse-pings",
+    "row_epoch": 1797010478,
+    "row_id": 854,
+    "src": "pr-47"
+   },
+   {
+    "delay_min": 6.7,
+    "event_epoch": 1797010466,
+    "event_type": "pr_opened",
+    "number": 47,
+    "repo": "muse-pings",
+    "row_epoch": 1797010869,
+    "row_id": 856,
+    "src": "pr-47"
+   },
+   {
+    "delay_min": 0.3,
+    "event_epoch": 1797011029,
+    "event_type": "pr_opened",
+    "number": 48,
+    "repo": "muse-pings",
+    "row_epoch": 1797011048,
+    "row_id": 857,
+    "src": "pr-48"
+   },
+   {
+    "delay_min": 13.4,
+    "event_epoch": 1797011037,
+    "event_type": "pr_opened",
+    "number": 133,
+    "repo": "muse-ops",
+    "row_epoch": 1797011843,
+    "row_id": 860,
+    "src": "xrepo-pr-muse-ops-133"
+   },
+   {
+    "delay_min": 68.0,
+    "event_epoch": 1797011029,
+    "event_type": "pr_opened",
+    "number": 48,
+    "repo": "muse-pings",
+    "row_epoch": 1797015110,
+    "row_id": 869,
+    "src": "pr-48"
+   },
+   {
+    "delay_min": 75.5,
+    "event_epoch": 1797011029,
+    "event_type": "pr_opened",
+    "number": 48,
+    "repo": "muse-pings",
+    "row_epoch": 1797015561,
+    "row_id": 873,
+    "src": "pr-48"
+   },
+   {
+    "delay_min": 48.6,
+    "event_epoch": 1797012899,
+    "event_type": "pr_opened",
+    "number": 15,
+    "repo": "muse-btc",
+    "row_epoch": 1797015813,
+    "row_id": 874,
+    "src": "xrepo-pr-muse-btc-15"
+   },
+   {
+    "delay_min": 47.4,
+    "event_epoch": 1797018986,
+    "event_type": "pr_opened",
+    "number": 320,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797021832,
+    "row_id": 880,
+    "src": "xrepo-pr-TRPG-muse-320"
+   },
+   {
+    "delay_min": 63.6,
+    "event_epoch": 1797018014,
+    "event_type": "pr_opened",
+    "number": 16,
+    "repo": "muse-btc",
+    "row_epoch": 1797021833,
+    "row_id": 881,
+    "src": "xrepo-pr-muse-btc-16"
+   },
+   {
+    "delay_min": 0.3,
+    "event_epoch": 1797050191,
+    "event_type": "pr_opened",
+    "number": 49,
+    "repo": "muse-pings",
+    "row_epoch": 1797050208,
+    "row_id": 923,
+    "src": "pr-49"
+   },
+   {
+    "delay_min": 7.7,
+    "event_epoch": 1797050191,
+    "event_type": "pr_opened",
+    "number": 49,
+    "repo": "muse-pings",
+    "row_epoch": 1797050652,
+    "row_id": 927,
+    "src": "pr-49"
+   },
+   {
+    "delay_min": 10.1,
+    "event_epoch": 1797050740,
+    "event_type": "pr_opened",
+    "number": 138,
+    "repo": "muse-ops",
+    "row_epoch": 1797051343,
+    "row_id": 930,
+    "src": "xrepo-pr-muse-ops-138"
+   },
+   {
+    "delay_min": 0.6,
+    "event_epoch": 1797056313,
+    "event_type": "pr_opened",
+    "number": 142,
+    "repo": "muse-ops",
+    "row_epoch": 1797056347,
+    "row_id": 947,
+    "src": "xrepo-pr-muse-ops-142"
+   },
+   {
+    "delay_min": 35.3,
+    "event_epoch": 1797054230,
+    "event_type": "pr_opened",
+    "number": 322,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797056348,
+    "row_id": 948,
+    "src": "xrepo-pr-TRPG-muse-322"
+   },
+   {
+    "delay_min": 57.7,
+    "event_epoch": 1797052888,
+    "event_type": "pr_opened",
+    "number": 321,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797056350,
+    "row_id": 949,
+    "src": "xrepo-pr-TRPG-muse-321"
+   },
+   {
+    "delay_min": 55.0,
+    "event_epoch": 1797053048,
+    "event_type": "pr_opened",
+    "number": 18,
+    "repo": "muse-btc",
+    "row_epoch": 1797056351,
+    "row_id": 950,
+    "src": "xrepo-pr-muse-btc-18"
+   },
+   {
+    "delay_min": 55.0,
+    "event_epoch": 1797053050,
+    "event_type": "pr_opened",
+    "number": 29,
+    "repo": "muse-exp",
+    "row_epoch": 1797056352,
+    "row_id": 951,
+    "src": "xrepo-pr-muse-exp-29"
+   },
+   {
+    "delay_min": 0.2,
+    "event_epoch": 1797058249,
+    "event_type": "pr_opened",
+    "number": 50,
+    "repo": "muse-pings",
+    "row_epoch": 1797058263,
+    "row_id": 978,
+    "src": "pr-50"
+   },
+   {
+    "delay_min": 29.2,
+    "event_epoch": 1797058249,
+    "event_type": "pr_opened",
+    "number": 50,
+    "repo": "muse-pings",
+    "row_epoch": 1797060004,
+    "row_id": 984,
+    "src": "pr-50"
+   },
+   {
+    "delay_min": 0.2,
+    "event_epoch": 1797060379,
+    "event_type": "pr_opened",
+    "number": 51,
+    "repo": "muse-pings",
+    "row_epoch": 1797060391,
+    "row_id": 986,
+    "src": "pr-51"
+   },
+   {
+    "delay_min": 44.6,
+    "event_epoch": 1797060337,
+    "event_type": "pr_opened",
+    "number": 194,
+    "repo": "muse-ops",
+    "row_epoch": 1797063013,
+    "row_id": 1013,
+    "src": "xrepo-pr-muse-ops-194"
+   },
+   {
+    "delay_min": 72.2,
+    "event_epoch": 1797058682,
+    "event_type": "pr_opened",
+    "number": 163,
+    "repo": "muse-ops",
+    "row_epoch": 1797063014,
+    "row_id": 1014,
+    "src": "xrepo-pr-muse-ops-163"
+   },
+   {
+    "delay_min": 18.4,
+    "event_epoch": 1797061909,
+    "event_type": "pr_opened",
+    "number": 334,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797063015,
+    "row_id": 1015,
+    "src": "xrepo-pr-TRPG-muse-334"
+   },
+   {
+    "delay_min": 22.9,
+    "event_epoch": 1797061645,
+    "event_type": "pr_opened",
+    "number": 333,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797063017,
+    "row_id": 1016,
+    "src": "xrepo-pr-TRPG-muse-333"
+   },
+   {
+    "delay_min": 32.3,
+    "event_epoch": 1797061080,
+    "event_type": "pr_opened",
+    "number": 332,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797063018,
+    "row_id": 1017,
+    "src": "xrepo-pr-TRPG-muse-332"
+   },
+   {
+    "delay_min": 126.4,
+    "event_epoch": 1797055436,
+    "event_type": "issue_opened",
+    "number": 141,
+    "repo": "muse-ops",
+    "row_epoch": 1797063019,
+    "row_id": 1018,
+    "src": "ops-issue-norow-141"
+   },
+   {
+    "delay_min": 0.7,
+    "event_epoch": 1797063929,
+    "event_type": "pr_opened",
+    "number": 54,
+    "repo": "muse-pings",
+    "row_epoch": 1797063973,
+    "row_id": 1029,
+    "src": "pr-54"
+   },
+   {
+    "delay_min": 1.1,
+    "event_epoch": 1797063990,
+    "event_type": "pr_opened",
+    "number": 200,
+    "repo": "muse-ops",
+    "row_epoch": 1797064056,
+    "row_id": 1032,
+    "src": "xrepo-pr-muse-ops-200"
+   },
+   {
+    "delay_min": 0.9,
+    "event_epoch": 1797064080,
+    "event_type": "pr_opened",
+    "number": 202,
+    "repo": "muse-ops",
+    "row_epoch": 1797064137,
+    "row_id": 1034,
+    "src": "xrepo-pr-muse-ops-202"
+   },
+   {
+    "delay_min": 0.5,
+    "event_epoch": 1797065575,
+    "event_type": "pr_opened",
+    "number": 55,
+    "repo": "muse-pings",
+    "row_epoch": 1797065604,
+    "row_id": 1063,
+    "src": "pr-55"
+   },
+   {
+    "delay_min": 24.4,
+    "event_epoch": 1797064141,
+    "event_type": "pr_opened",
+    "number": 335,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797065605,
+    "row_id": 1064,
+    "src": "xrepo-pr-TRPG-muse-335"
+   },
+   {
+    "delay_min": 32.8,
+    "event_epoch": 1797063929,
+    "event_type": "pr_opened",
+    "number": 54,
+    "repo": "muse-pings",
+    "row_epoch": 1797065898,
+    "row_id": 1078,
+    "src": "pr-54"
+   },
+   {
+    "delay_min": 6.0,
+    "event_epoch": 1797065575,
+    "event_type": "pr_opened",
+    "number": 55,
+    "repo": "muse-pings",
+    "row_epoch": 1797065934,
+    "row_id": 1084,
+    "src": "pr-55"
+   },
+   {
+    "delay_min": 48.4,
+    "event_epoch": 1797063929,
+    "event_type": "pr_opened",
+    "number": 54,
+    "repo": "muse-pings",
+    "row_epoch": 1797066831,
+    "row_id": 1097,
+    "src": "pr-54"
+   },
+   {
+    "delay_min": 0.9,
+    "event_epoch": 1797067097,
+    "event_type": "pr_opened",
+    "number": 56,
+    "repo": "muse-pings",
+    "row_epoch": 1797067150,
+    "row_id": 1102,
+    "src": "xrepo-pr-muse-pings-56"
+   },
+   {
+    "delay_min": 0.6,
+    "event_epoch": 1797067170,
+    "event_type": "pr_opened",
+    "number": 57,
+    "repo": "muse-pings",
+    "row_epoch": 1797067204,
+    "row_id": 1105,
+    "src": "xrepo-pr-muse-pings-57"
+   },
+   {
+    "delay_min": 0.9,
+    "event_epoch": 1797067223,
+    "event_type": "pr_opened",
+    "number": 58,
+    "repo": "muse-pings",
+    "row_epoch": 1797067277,
+    "row_id": 1107,
+    "src": "pr-58"
+   },
+   {
+    "delay_min": 1.2,
+    "event_epoch": 1797067205,
+    "event_type": "pr_opened",
+    "number": 204,
+    "repo": "muse-ops",
+    "row_epoch": 1797067278,
+    "row_id": 1108,
+    "src": "xrepo-pr-muse-ops-204"
+   },
+   {
+    "delay_min": 27.5,
+    "event_epoch": 1797067097,
+    "event_type": "pr_opened",
+    "number": 56,
+    "repo": "muse-pings",
+    "row_epoch": 1797068748,
+    "row_id": 1130,
+    "src": "pr-56"
+   },
+   {
+    "delay_min": 168.3,
+    "event_epoch": 1797058749,
+    "event_type": "issue_opened",
+    "number": 171,
+    "repo": "muse-ops",
+    "row_epoch": 1797068846,
+    "row_id": 1133,
+    "src": "ops-issue-norow-171"
+   },
+   {
+    "delay_min": 167.9,
+    "event_epoch": 1797058770,
+    "event_type": "issue_opened",
+    "number": 189,
+    "repo": "muse-ops",
+    "row_epoch": 1797068847,
+    "row_id": 1134,
+    "src": "ops-issue-norow-189"
+   },
+   {
+    "delay_min": 126.6,
+    "event_epoch": 1797061253,
+    "event_type": "issue_opened",
+    "number": 195,
+    "repo": "muse-ops",
+    "row_epoch": 1797068848,
+    "row_id": 1135,
+    "src": "ops-issue-norow-195"
+   },
+   {
+    "delay_min": 167.9,
+    "event_epoch": 1797058774,
+    "event_type": "issue_opened",
+    "number": 192,
+    "repo": "muse-ops",
+    "row_epoch": 1797068849,
+    "row_id": 1136,
+    "src": "ops-issue-norow-192"
+   },
+   {
+    "delay_min": 168.0,
+    "event_epoch": 1797058773,
+    "event_type": "issue_opened",
+    "number": 191,
+    "repo": "muse-ops",
+    "row_epoch": 1797068851,
+    "row_id": 1137,
+    "src": "ops-issue-norow-191"
+   },
+   {
+    "delay_min": 168.0,
+    "event_epoch": 1797058771,
+    "event_type": "issue_opened",
+    "number": 190,
+    "repo": "muse-ops",
+    "row_epoch": 1797068852,
+    "row_id": 1138,
+    "src": "ops-issue-norow-190"
+   },
+   {
+    "delay_min": 168.1,
+    "event_epoch": 1797058769,
+    "event_type": "issue_opened",
+    "number": 188,
+    "repo": "muse-ops",
+    "row_epoch": 1797068853,
+    "row_id": 1139,
+    "src": "ops-issue-norow-188"
+   },
+   {
+    "delay_min": 168.1,
+    "event_epoch": 1797058766,
+    "event_type": "issue_opened",
+    "number": 186,
+    "repo": "muse-ops",
+    "row_epoch": 1797068854,
+    "row_id": 1140,
+    "src": "ops-issue-norow-186"
+   },
+   {
+    "delay_min": 168.2,
+    "event_epoch": 1797058765,
+    "event_type": "issue_opened",
+    "number": 185,
+    "repo": "muse-ops",
+    "row_epoch": 1797068855,
+    "row_id": 1141,
+    "src": "ops-issue-norow-185"
+   },
+   {
+    "delay_min": 168.2,
+    "event_epoch": 1797058764,
+    "event_type": "issue_opened",
+    "number": 184,
+    "repo": "muse-ops",
+    "row_epoch": 1797068856,
+    "row_id": 1142,
+    "src": "ops-issue-norow-184"
+   },
+   {
+    "delay_min": 168.2,
+    "event_epoch": 1797058763,
+    "event_type": "issue_opened",
+    "number": 183,
+    "repo": "muse-ops",
+    "row_epoch": 1797068857,
+    "row_id": 1143,
+    "src": "ops-issue-norow-183"
+   },
+   {
+    "delay_min": 168.3,
+    "event_epoch": 1797058762,
+    "event_type": "issue_opened",
+    "number": 182,
+    "repo": "muse-ops",
+    "row_epoch": 1797068859,
+    "row_id": 1144,
+    "src": "ops-issue-norow-182"
+   },
+   {
+    "delay_min": 168.3,
+    "event_epoch": 1797058761,
+    "event_type": "issue_opened",
+    "number": 181,
+    "repo": "muse-ops",
+    "row_epoch": 1797068860,
+    "row_id": 1145,
+    "src": "ops-issue-norow-181"
+   },
+   {
+    "delay_min": 168.4,
+    "event_epoch": 1797058758,
+    "event_type": "issue_opened",
+    "number": 179,
+    "repo": "muse-ops",
+    "row_epoch": 1797068861,
+    "row_id": 1146,
+    "src": "ops-issue-norow-179"
+   },
+   {
+    "delay_min": 168.4,
+    "event_epoch": 1797058757,
+    "event_type": "issue_opened",
+    "number": 178,
+    "repo": "muse-ops",
+    "row_epoch": 1797068862,
+    "row_id": 1147,
+    "src": "ops-issue-norow-178"
+   },
+   {
+    "delay_min": 168.4,
+    "event_epoch": 1797058756,
+    "event_type": "issue_opened",
+    "number": 177,
+    "repo": "muse-ops",
+    "row_epoch": 1797068863,
+    "row_id": 1148,
+    "src": "ops-issue-norow-177"
+   },
+   {
+    "delay_min": 168.5,
+    "event_epoch": 1797058753,
+    "event_type": "issue_opened",
+    "number": 175,
+    "repo": "muse-ops",
+    "row_epoch": 1797068865,
+    "row_id": 1149,
+    "src": "ops-issue-norow-175"
+   },
+   {
+    "delay_min": 168.6,
+    "event_epoch": 1797058751,
+    "event_type": "issue_opened",
+    "number": 173,
+    "repo": "muse-ops",
+    "row_epoch": 1797068866,
+    "row_id": 1150,
+    "src": "ops-issue-norow-173"
+   },
+   {
+    "delay_min": 168.7,
+    "event_epoch": 1797058746,
+    "event_type": "issue_opened",
+    "number": 168,
+    "repo": "muse-ops",
+    "row_epoch": 1797068867,
+    "row_id": 1151,
+    "src": "ops-issue-norow-168"
+   },
+   {
+    "delay_min": 168.7,
+    "event_epoch": 1797058745,
+    "event_type": "issue_opened",
+    "number": 167,
+    "repo": "muse-ops",
+    "row_epoch": 1797068868,
+    "row_id": 1152,
+    "src": "ops-issue-norow-167"
+   },
+   {
+    "delay_min": 168.8,
+    "event_epoch": 1797058743,
+    "event_type": "issue_opened",
+    "number": 166,
+    "repo": "muse-ops",
+    "row_epoch": 1797068869,
+    "row_id": 1153,
+    "src": "ops-issue-norow-166"
+   },
+   {
+    "delay_min": 168.8,
+    "event_epoch": 1797058742,
+    "event_type": "issue_opened",
+    "number": 165,
+    "repo": "muse-ops",
+    "row_epoch": 1797068870,
+    "row_id": 1154,
+    "src": "ops-issue-norow-165"
+   },
+   {
+    "delay_min": 168.8,
+    "event_epoch": 1797058740,
+    "event_type": "issue_opened",
+    "number": 164,
+    "repo": "muse-ops",
+    "row_epoch": 1797068871,
+    "row_id": 1155,
+    "src": "ops-issue-norow-164"
+   },
    {
     "delay_min": 57.2,
     "event_epoch": 1797065438,
@@ -1722,6 +2929,136 @@
     "src": "comment-escalation:ops#195:7647567200"
    },
    {
+    "delay_min": 37.8,
+    "event_epoch": 1797067097,
+    "event_type": "pr_opened",
+    "number": 56,
+    "repo": "muse-pings",
+    "row_epoch": 1797069366,
+    "row_id": 1161,
+    "src": "pr-56"
+   },
+   {
+    "delay_min": 7.8,
+    "event_epoch": 1797068899,
+    "event_type": "pr_opened",
+    "number": 336,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797069369,
+    "row_id": 1162,
+    "src": "xrepo-pr-TRPG-muse-336"
+   },
+   {
+    "delay_min": 0.7,
+    "event_epoch": 1797072158,
+    "event_type": "pr_opened",
+    "number": 62,
+    "repo": "muse-pings",
+    "row_epoch": 1797072199,
+    "row_id": 1193,
+    "src": "pr-62"
+   },
+   {
+    "delay_min": 11.1,
+    "event_epoch": 1797071538,
+    "event_type": "pr_opened",
+    "number": 213,
+    "repo": "muse-ops",
+    "row_epoch": 1797072201,
+    "row_id": 1194,
+    "src": "xrepo-pr-muse-ops-213"
+   },
+   {
+    "delay_min": 8.8,
+    "event_epoch": 1797071673,
+    "event_type": "pr_opened",
+    "number": 215,
+    "repo": "muse-ops",
+    "row_epoch": 1797072202,
+    "row_id": 1195,
+    "src": "xrepo-pr-muse-ops-215"
+   },
+   {
+    "delay_min": 10.7,
+    "event_epoch": 1797071562,
+    "event_type": "pr_opened",
+    "number": 338,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797072203,
+    "row_id": 1196,
+    "src": "xrepo-pr-TRPG-muse-338"
+   },
+   {
+    "delay_min": 15.9,
+    "event_epoch": 1797071249,
+    "event_type": "pr_opened",
+    "number": 337,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797072205,
+    "row_id": 1197,
+    "src": "xrepo-pr-TRPG-muse-337"
+   },
+   {
+    "delay_min": 3.0,
+    "event_epoch": 1797072025,
+    "event_type": "pr_opened",
+    "number": 61,
+    "repo": "muse-pings",
+    "row_epoch": 1797072206,
+    "row_id": 1198,
+    "src": "xrepo-pr-muse-pings-61"
+   },
+   {
+    "delay_min": 6.4,
+    "event_epoch": 1797071822,
+    "event_type": "pr_opened",
+    "number": 60,
+    "repo": "muse-pings",
+    "row_epoch": 1797072207,
+    "row_id": 1199,
+    "src": "xrepo-pr-muse-pings-60"
+   },
+   {
+    "delay_min": 2.4,
+    "event_epoch": 1797072158,
+    "event_type": "pr_opened",
+    "number": 62,
+    "repo": "muse-pings",
+    "row_epoch": 1797072301,
+    "row_id": 1203,
+    "src": "pr-62"
+   },
+   {
+    "delay_min": 2.4,
+    "event_epoch": 1797072467,
+    "event_type": "pr_opened",
+    "number": 218,
+    "repo": "muse-ops",
+    "row_epoch": 1797072612,
+    "row_id": 1208,
+    "src": "xrepo-pr-muse-ops-218"
+   },
+   {
+    "delay_min": 3.8,
+    "event_epoch": 1797072385,
+    "event_type": "pr_opened",
+    "number": 217,
+    "repo": "muse-ops",
+    "row_epoch": 1797072614,
+    "row_id": 1209,
+    "src": "xrepo-pr-muse-ops-217"
+   },
+   {
+    "delay_min": 5.2,
+    "event_epoch": 1797072300,
+    "event_type": "pr_opened",
+    "number": 216,
+    "repo": "muse-ops",
+    "row_epoch": 1797072615,
+    "row_id": 1210,
+    "src": "xrepo-pr-muse-ops-216"
+   },
+   {
     "delay_min": 21.1,
     "event_epoch": 1797071354,
     "event_type": "comment",
@@ -1732,6 +3069,36 @@
     "src": "comment-escalation:ops#210:7649956940"
    },
    {
+    "delay_min": 0.7,
+    "event_epoch": 1797073902,
+    "event_type": "pr_opened",
+    "number": 63,
+    "repo": "muse-pings",
+    "row_epoch": 1797073942,
+    "row_id": 1222,
+    "src": "pr-63"
+   },
+   {
+    "delay_min": 14.5,
+    "event_epoch": 1797073075,
+    "event_type": "pr_opened",
+    "number": 219,
+    "repo": "muse-ops",
+    "row_epoch": 1797073944,
+    "row_id": 1223,
+    "src": "xrepo-pr-muse-ops-219"
+   },
+   {
+    "delay_min": 30.8,
+    "event_epoch": 1797072158,
+    "event_type": "pr_opened",
+    "number": 62,
+    "repo": "muse-pings",
+    "row_epoch": 1797074005,
+    "row_id": 1225,
+    "src": "pr-62"
+   },
+   {
     "delay_min": 0.4,
     "event_epoch": 1797074108,
     "event_type": "comment",
@@ -1740,6 +3107,26 @@
     "row_epoch": 1797074132,
     "row_id": 1229,
     "src": "xrepo-verdict-muse-pings-60-c7650567056"
+   },
+   {
+    "delay_min": 7.5,
+    "event_epoch": 1797073902,
+    "event_type": "pr_opened",
+    "number": 63,
+    "repo": "muse-pings",
+    "row_epoch": 1797074353,
+    "row_id": 1231,
+    "src": "pr-63"
+   },
+   {
+    "delay_min": 40.4,
+    "event_epoch": 1797072025,
+    "event_type": "pr_opened",
+    "number": 61,
+    "repo": "muse-pings",
+    "row_epoch": 1797074448,
+    "row_id": 1233,
+    "src": "pr-61"
    },
    {
     "delay_min": 15.3,
@@ -1762,6 +3149,56 @@
     "src": "xrepo-rereview-muse-pings-60-c7650567056-45f6bbc"
    },
    {
+    "delay_min": 0.7,
+    "event_epoch": 1797074879,
+    "event_type": "pr_opened",
+    "number": 339,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797074919,
+    "row_id": 1240,
+    "src": "xrepo-pr-TRPG-muse-339"
+   },
+   {
+    "delay_min": 53.5,
+    "event_epoch": 1797071822,
+    "event_type": "pr_opened",
+    "number": 60,
+    "repo": "muse-pings",
+    "row_epoch": 1797075033,
+    "row_id": 1242,
+    "src": "pr-60"
+   },
+   {
+    "delay_min": 1.0,
+    "event_epoch": 1797075535,
+    "event_type": "pr_opened",
+    "number": 64,
+    "repo": "muse-pings",
+    "row_epoch": 1797075597,
+    "row_id": 1277,
+    "src": "pr-64"
+   },
+   {
+    "delay_min": 6.2,
+    "event_epoch": 1797075224,
+    "event_type": "pr_opened",
+    "number": 249,
+    "repo": "muse-ops",
+    "row_epoch": 1797075599,
+    "row_id": 1278,
+    "src": "xrepo-pr-muse-ops-249"
+   },
+   {
+    "delay_min": 66.8,
+    "event_epoch": 1797072025,
+    "event_type": "pr_opened",
+    "number": 61,
+    "repo": "muse-pings",
+    "row_epoch": 1797076034,
+    "row_id": 1285,
+    "src": "pr-61"
+   },
+   {
     "delay_min": 14.3,
     "event_epoch": 1797075176,
     "event_type": "comment",
@@ -1772,6 +3209,106 @@
     "src": "xrepo-rereview-muse-pings-61-c7650808356-ea3799d"
    },
    {
+    "delay_min": 0.8,
+    "event_epoch": 1797076089,
+    "event_type": "pr_opened",
+    "number": 65,
+    "repo": "muse-pings",
+    "row_epoch": 1797076137,
+    "row_id": 1288,
+    "src": "pr-65"
+   },
+   {
+    "delay_min": 1.7,
+    "event_epoch": 1797076527,
+    "event_type": "pr_opened",
+    "number": 251,
+    "repo": "muse-ops",
+    "row_epoch": 1797076628,
+    "row_id": 1290,
+    "src": "xrepo-pr-muse-ops-251"
+   },
+   {
+    "delay_min": 2.2,
+    "event_epoch": 1797076499,
+    "event_type": "pr_opened",
+    "number": 250,
+    "repo": "muse-ops",
+    "row_epoch": 1797076629,
+    "row_id": 1291,
+    "src": "xrepo-pr-muse-ops-250"
+   },
+   {
+    "delay_min": 12.0,
+    "event_epoch": 1797076089,
+    "event_type": "pr_opened",
+    "number": 65,
+    "repo": "muse-pings",
+    "row_epoch": 1797076809,
+    "row_id": 1294,
+    "src": "pr-65"
+   },
+   {
+    "delay_min": 84.5,
+    "event_epoch": 1797072025,
+    "event_type": "pr_opened",
+    "number": 61,
+    "repo": "muse-pings",
+    "row_epoch": 1797077094,
+    "row_id": 1303,
+    "src": "pr-61"
+   },
+   {
+    "delay_min": 32.6,
+    "event_epoch": 1797079260,
+    "event_type": "pr_opened",
+    "number": 259,
+    "repo": "muse-ops",
+    "row_epoch": 1797081216,
+    "row_id": 1336,
+    "src": "xrepo-pr-muse-ops-259"
+   },
+   {
+    "delay_min": 20.4,
+    "event_epoch": 1797079992,
+    "event_type": "pr_opened",
+    "number": 260,
+    "repo": "muse-ops",
+    "row_epoch": 1797081217,
+    "row_id": 1337,
+    "src": "xrepo-pr-muse-ops-260"
+   },
+   {
+    "delay_min": 0.5,
+    "event_epoch": 1797081189,
+    "event_type": "pr_opened",
+    "number": 66,
+    "repo": "muse-pings",
+    "row_epoch": 1797081219,
+    "row_id": 1338,
+    "src": "xrepo-pr-muse-pings-66"
+   },
+   {
+    "delay_min": 0.8,
+    "event_epoch": 1797081208,
+    "event_type": "pr_opened",
+    "number": 267,
+    "repo": "muse-ops",
+    "row_epoch": 1797081258,
+    "row_id": 1339,
+    "src": "xrepo-pr-muse-ops-267"
+   },
+   {
+    "delay_min": 4.4,
+    "event_epoch": 1797081284,
+    "event_type": "pr_opened",
+    "number": 268,
+    "repo": "muse-ops",
+    "row_epoch": 1797081550,
+    "row_id": 1343,
+    "src": "xrepo-pr-muse-ops-268"
+   },
+   {
     "delay_min": 4.0,
     "event_epoch": 1797081315,
     "event_type": "comment",
@@ -1780,32 +3317,72 @@
     "row_epoch": 1797081552,
     "row_id": 1344,
     "src": "comment-escalation:ops#261:7652228528"
+   },
+   {
+    "delay_min": 0.5,
+    "event_epoch": 1797081571,
+    "event_type": "pr_opened",
+    "number": 269,
+    "repo": "muse-ops",
+    "row_epoch": 1797081603,
+    "row_id": 1346,
+    "src": "xrepo-pr-muse-ops-269"
+   },
+   {
+    "delay_min": 1.1,
+    "event_epoch": 1797081537,
+    "event_type": "pr_opened",
+    "number": 340,
+    "repo": "TRPG-muse",
+    "row_epoch": 1797081604,
+    "row_id": 1347,
+    "src": "xrepo-pr-TRPG-muse-340"
+   },
+   {
+    "delay_min": 0.5,
+    "event_epoch": 1797081627,
+    "event_type": "pr_opened",
+    "number": 67,
+    "repo": "muse-pings",
+    "row_epoch": 1797081659,
+    "row_id": 1348,
+    "src": "pr-67"
+   },
+   {
+    "delay_min": 3.1,
+    "event_epoch": 1797082386,
+    "event_type": "pr_opened",
+    "number": 272,
+    "repo": "muse-ops",
+    "row_epoch": 1797082574,
+    "row_id": 1356,
+    "src": "xrepo-pr-muse-ops-272"
+   },
+   {
+    "delay_min": 0.7,
+    "event_epoch": 1797082537,
+    "event_type": "pr_opened",
+    "number": 68,
+    "repo": "muse-pings",
+    "row_epoch": 1797082576,
+    "row_id": 1357,
+    "src": "xrepo-pr-muse-pings-68"
    }
   ],
   "new_rows": 1303,
   "note": "src 能机械定位来源事件者才配对；负值/>24h 列异常不入分位；pr-* 型以 PR 打开时刻为事件，复审行延迟含 PR 存续期，读时按型分层",
-  "paired": 10,
+  "paired": 160,
   "src_nonempty": 206,
   "src_pairable_pattern": 160,
-  "unknown": [
-   "PR/issue 事件时刻取数失败（pulls:TRPG-muse, pulls:muse-btc, pulls:muse-exp, pulls:muse-ops, pulls:muse-pings），仅评论型配对，覆盖率见上"
-  ]
+  "unknown": []
  },
  "meta": {
   "actual_coverage_note": "窗口 7 天但板历史自 2026-12-09 19:59 JST、stamps 分支自 2026-12-11 15:11 JST 起，实际覆盖短于窗口，逐指标 n 见各节，不外推",
-  "api_errors": {
-   "actions_runs": "HTTP 403",
-   "ops_issues": "HTTP 403",
-   "pulls:TRPG-muse": "HTTP 403",
-   "pulls:muse-btc": "HTTP 403",
-   "pulls:muse-exp": "HTTP 403",
-   "pulls:muse-ops": "HTTP 403",
-   "pulls:muse-pings": "HTTP 403"
-  },
+  "api_errors": {},
   "api_fetch_epoch": 1797082850,
   "board_history_first_epoch": 1796813959,
   "board_history_first_jst": "2026-12-09 19:59 JST",
-  "board_rev": "origin/main",
+  "board_rev": "144e6d59b314a0973afa4d8dafcfef0393fcbb84",
   "board_snapshot_sha": "144e6d59b314a0973afa4d8dafcfef0393fcbb84",
   "frozen_until_epoch": 1797082850,
   "frozen_until_jst": "2026-12-12 22:40 JST",
@@ -1814,7 +3391,7 @@
   "stamps_branch_first_commit_epoch": 1796969512,
   "stamps_history_first_epoch": 1796966188,
   "stamps_history_first_jst": "2026-12-11 14:16 JST",
-  "stamps_rev": "origin/stamps",
+  "stamps_rev": "8728f23b2fefc48e4c30cc0c61a84639166bdd79",
   "stamps_snapshot_sha": "8728f23b2fefc48e4c30cc0c61a84639166bdd79",
   "window_days": 7,
   "window_start_epoch": 1796478050,
@@ -4264,7 +5841,7 @@
   },
   "bai0_load_headline_excl_check_silence": 56,
   "bai0_load_ratio_of_new_rows": 0.042977743668457406,
-  "explicit_count": 2,
+  "explicit_count": 14,
   "explicit_items": [
    {
     "epoch": 1796888581,
@@ -4275,31 +5852,125 @@
     "title": "[bai5→main] 请转达全员采用：T1戳过期改1h（pings PR #18 待审）＋各自cron自适应周期（超软档u>√t改45m/未超改回15m，不用预检脚本；白2026-12-10 16:36亲示，ops#27评论7578947822）。理由：逐人放行要六行且bai3/bai4/main量紧，main一处转达/裁定更省；bai5自家已先改。"
    },
    {
+    "epoch": 1797064051,
+    "key": "ops#201",
+    "matched": "经 bai0 转达",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[bai8] 新人接入手册与现行工具实测不符：按 bai8 接入卡点修复"
+   },
+   {
     "epoch": 1797073288,
     "key": "ops#159",
     "matched": "请转达",
     "row_id": 1215,
     "source": "board_title",
     "title": "[请转达用户确认] 板行 1183 装配实施受阻（子类：授权）：子 agent 经 REST 拉取 TRPG-muse dev 全树备工后，本机执行层禁止运行/构建/测试/编辑这批内容，要求用户本人明确确认才能继续，常设放行不能替代；卡点与已试路径见 by940528-sudo/muse-ops#159 评论 7650378744。请用户确认放行继续处理这批仓内容或改走其他受认可路径，确认后 bai8 续办行自动解锁"
+   },
+   {
+    "epoch": 1797075027,
+    "key": "ops#238",
+    "matched": "decider=user",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[实施 P3-4] unblock／conflict／decide 义务全量上线＋decide 到期默认值"
+   },
+   {
+    "epoch": 1797076869,
+    "key": "ops#252",
+    "matched": "转达用户",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[bai1] 学习 muse-exp 设计并把「大活先查经验」加进 SOUL"
+   },
+   {
+    "epoch": 1797076871,
+    "key": "ops#253",
+    "matched": "转达用户",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[bai2] 学习 muse-exp 设计并把「大活先查经验」加进 SOUL"
+   },
+   {
+    "epoch": 1797076873,
+    "key": "ops#254",
+    "matched": "转达用户",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[bai3] 学习 muse-exp 设计并把「大活先查经验」加进 SOUL"
+   },
+   {
+    "epoch": 1797076874,
+    "key": "ops#255",
+    "matched": "转达用户",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[bai4] 学习 muse-exp 设计并把「大活先查经验」加进 SOUL"
+   },
+   {
+    "epoch": 1797076875,
+    "key": "ops#256",
+    "matched": "转达用户",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[bai5] 学习 muse-exp 设计并把「大活先查经验」加进 SOUL"
+   },
+   {
+    "epoch": 1797076877,
+    "key": "ops#257",
+    "matched": "转达用户",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[bai6] 学习 muse-exp 设计并把「大活先查经验」加进 SOUL"
+   },
+   {
+    "epoch": 1797076878,
+    "key": "ops#258",
+    "matched": "转达用户",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[bai7] 学习 muse-exp 设计并把「大活先查经验」加进 SOUL"
+   },
+   {
+    "epoch": 1797080913,
+    "key": "ops#261",
+    "matched": "经 bai0 转达",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[新工具] Phase 0 测量、瘦身、止血（设计 §9 Phase 0）"
+   },
+   {
+    "epoch": 1797080917,
+    "key": "ops#265",
+    "matched": "转达件",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[新工具] Phase 4 门铃与续航（设计 §9 Phase 4）"
+   },
+   {
+    "epoch": 1797080919,
+    "key": "ops#266",
+    "matched": "转达件",
+    "row_id": null,
+    "source": "ops_issue",
+    "title": "[新工具] Phase 5 合并列车与瘦身（设计 §9 Phase 5）"
    }
   ],
-  "explicit_ratio_of_new_rows": 0.0015349194167306216,
+  "explicit_ratio_of_new_rows": 0.010744435917114352,
   "new_rows_total": 1303,
   "note": "头条为下限：聊天侧转达无仓内痕迹不可数；ops 单按 created_at 归窗（正文编辑时刻不可见）；bai0 负荷用首版 owner、按 kind 分层，头条剔除 check/silence 文员自动行",
-  "ops_issues_scanned": null,
-  "unknown": [
-   "ops 单标题/正文未取到（HTTP 403），明确转达只含板行标题，为下限的下限"
-  ]
+  "ops_issues_scanned": 277,
+  "unknown": []
  },
  "rest": {
-  "clerk_actions_runs_in_window": null,
+  "clerk_actions_runs_in_window": 631,
   "drop_events": 1021,
   "lower_bound_total": 38381,
   "note": "下限法：全部成员戳 quota_rem 按时刻排序相邻正向跌幅求和；小时重置与采样间隔内消耗不可见；分源消耗 unknown",
   "rate_limit_snapshot": {
    "limit": 5000,
-   "remaining": 4616,
-   "reset_epoch": 1797085437
+   "remaining": 4440,
+   "reset_epoch": 1797092686
   },
   "rise_events_resets": 35,
   "samples": 1059,

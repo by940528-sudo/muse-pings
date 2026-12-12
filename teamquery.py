@@ -16,6 +16,8 @@ import teamlib
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
 # QUERY_SCHEMA_VER=2（ops#131）：stuck findings 新增两型 PR 判据
 # 类别（pr_changes_no_rework / pr_head_no_review），字段只增不改义。
+# QUERY_SCHEMA_VER=3（ops#261 Phase 0）：stuck findings 新增
+# blocker_idle 类别，row_view 增 branch/next/wo，字段只增不改义。
 
 
 def _fmt_dur(sec):
@@ -70,6 +72,9 @@ def row_view(index, row, now):
         "blocked": blocked,
         "due": row.get("due") or 0,
         "updated": row.get("updated") or 0,
+        "branch": row.get("branch") or "",
+        "next": row.get("next") or "",
+        "wo": row.get("wo") or "",
     }
 
 
@@ -405,7 +410,8 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
 
 _STUCK_LABEL = {
     "dispatch_stale": "派单悬置", "lease_expired": "租约过期",
-    "owner_silent": "持活者静默", "ready_unclaimed": "ready 无人认领",
+    "owner_silent": "持活者静默", "blocker_idle": "blocker 静默卡人",
+    "ready_unclaimed": "ready 无人认领",
     "dangling_block": "悬空门控", "cycle": "依赖成环",
     "pr_no_review_row": "open PR 无待审行",
     "board_gh_conflict": "板与 GitHub 打架",
@@ -489,6 +495,12 @@ def fmt_show(res):
                     if r["lease_left_sec"] is not None else "")
                  + (f"｜已派子 agent（{_fmt_ts(r['dispatched_ts'])}）"
                     if r["dispatched_ts"] else ""))
+    _note = [f"分支 {r['branch']}" if r.get("branch") else "",
+             f"下一步：{r['next']}" if r.get("next") else "",
+             f"工单 {r['wo']}" if r.get("wo") else ""]
+    _note = [x for x in _note if x]
+    if _note:
+        lines.append("  " + "｜".join(_note))
     if r["blocked"]:
         parts = []
         for b in r["blocked"]:

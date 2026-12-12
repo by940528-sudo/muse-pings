@@ -65,20 +65,38 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(r["ref"], "trpg#89")  # 读入即规范化
         self.assertEqual((r["kind"], r["src"], r["due"], r["holder"], r["meta"]),
                          ("", "", 0, "", ""))
+        # ops#261 Phase 0 三列：旧行缺列视空
+        self.assertEqual((r["branch"], r["next"], r["wo"]), ("", "", ""))
         self.assertEqual(r["blocked_by"], ["#9"])
         self.assertEqual(r["gen"], 2)
 
     def test_new_columns_roundtrip(self):
         text = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
-                "\tupdated\tkind\tsrc\tdue\tholder\tmeta\n"
+                "\tupdated\tkind\tsrc\tdue\tholder\tmeta"
+                "\tbranch\tnext\two\n"
                 "6\tbai4\tready\t\t\t1\tpings#3\t新行\t124\treview\tbai2"
-                "\t1796900000\tbai4/ab12cd34\tchain=2\n")
+                "\t1796900000\tbai4/ab12cd34\tchain=2"
+                "\twork/bai4/x\t等复审\tops#261\n")
         r = teamlib.parse_board(text)[0]
         self.assertEqual(r["kind"], "review")
         self.assertEqual(r["src"], "bai2")
         self.assertEqual(r["due"], 1796900000)
         self.assertEqual(r["holder"], "bai4/ab12cd34")
+        self.assertEqual((r["branch"], r["next"], r["wo"]),
+                         ("work/bai4/x", "等复审", "ops#261"))
         self.assertEqual(teamlib.dump_row(r), text)
+
+    def test_row_line_without_note_keys(self):
+        # clerk 等旧构造点没带 branch/next/wo 键：序列化视空不炸，
+        # 新行写全 17 列（表头与行列数一致）
+        r = {"id": 7, "owner": "pool", "state": "ready", "blocked_by": [],
+             "lease_until": 0, "gen": 1, "ref": "", "title": "x",
+             "updated": 1, "kind": "", "src": "", "due": 0, "holder": "",
+             "meta": ""}
+        line = teamlib.row_line(r)
+        self.assertEqual(len(line.split("\t")), 17)
+        self.assertEqual(len(teamlib.BOARD_HDR.split("\t")), 17)
+        self.assertTrue(line.endswith("\t\t\t"))
 
     def test_bad_line_collected_not_fatal(self):
         rows, bad = teamlib.parse_board_checked(
@@ -419,6 +437,41 @@ class StampTtlTest(unittest.TestCase):
                      {}, None):
             self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW),
                              teamlib.T1_SEC)
+
+
+
+class BlockingLinesTest(unittest.TestCase):
+    """ops#261 Phase 0「你在卡别人」段（#811 型重放夹具：blocker
+    静默、被卡者干等，呈现必须把等待对象与时长端到 blocker 本人
+    的 next 里）。"""
+
+    def row(self, rid, owner, state="ready", blocked_by=(), updated=NOW):
+        return {"id": rid, "owner": owner, "state": state,
+                "blocked_by": list(blocked_by), "updated": updated}
+
+    def test_blocking_over_1h_marked(self):
+        rows = [self.row(10, "bai6", state="doing", updated=NOW - 7200),
+                self.row(20, "bai2", blocked_by=[10], updated=NOW - 7200),
+                self.row(21, "pool", blocked_by=[10], updated=NOW - 1800),
+                self.row(22, "bai6", blocked_by=[10], updated=NOW - 7200),
+                self.row(23, "bai3", blocked_by=[99], updated=NOW - 7200)]
+        lines = teamlib.blocking_lines(rows, "bai6", NOW)
+        # 本人卡本人（22）与悬空门控（23）不呈现；超 1h 在前并标红
+        self.assertEqual(len(lines), 2)
+        self.assertIn("【超1h】", lines[0])
+        self.assertIn("#10", lines[0])
+        self.assertIn("#20（owner bai2", lines[0])
+        self.assertIn("已等 2.0h", lines[0])
+        self.assertIn("#21（owner pool", lines[1])
+        self.assertNotIn("【超1h】", lines[1])
+
+    def test_no_blocking_no_lines(self):
+        rows = [self.row(10, "bai6", state="done"),
+                self.row(20, "bai2", blocked_by=[10], updated=NOW - 7200),
+                self.row(21, "bai2", state="done", blocked_by=[11],
+                         updated=NOW - 7200),
+                self.row(11, "bai6", state="doing")]
+        self.assertEqual(teamlib.blocking_lines(rows, "bai6", NOW), [])
 
 
 if __name__ == "__main__":

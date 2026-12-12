@@ -16,9 +16,10 @@
 可达、不必逐 PR 调 /pulls。CLERK_GH_TOKEN 现行权限＝Issues 读写
 ＋Metadata 只读＋PR 读写（PR 读写系 2026-12-11 用户亲手所加——
 此前文员改 PR 正文状态块遇 403；仓内 clerk-token-probe.yml 为
-该权限的实测探针）。单 PR 的 base_ref 补取走 pulls/{n}；补取
-失败时 base_ref 记 None（未知），planner 对落地未知的单不判关、
-不落 landing 催办，只在本仓 degraded 里披露。单仓读取失败只标
+该权限的实测探针）。单 PR 的 base_ref 补取走 pulls/{n}，供关单
+文案写实际目标分支；补取失败时 base_ref 记 None（未知），已合入
+仍算落地证据（合入即入目标分支，2026-12-12 22:31 用户定口径），
+文案写「目标分支」，只在本仓 degraded 里披露。单仓读取失败只标
 该仓 error（planner 跳过并出声），不拖垮整轮。
 
 输出快照与回放夹具同形（挂在 schedule 载荷的 xrepo 字段）：
@@ -31,7 +32,8 @@
       "merged_prs": [{"number", "title", "body", "merged_at", "base_ref"}...],
                                           # 窗口内已合入；merged_at 供关单
                                           # 催办计时，base_ref 只为关联
-                                          # muse-ops 单的 PR 补取（判落地）
+                                          # muse-ops 单的 PR 补取（关单
+                                          # 文案写实际目标分支）
       "closed_prs": [{"number", "merged_at"}...],
                                           # 窗口内已关闭 PR 全集（含未合入
                                           # 关闭，merged_at 空）；供对账收尾
@@ -284,14 +286,14 @@ class XRepoSource:
         全部开放 ops 单 -> 补评论（可关标记／待裁／证据帖都在评论里；
         评论请裁捕手 plan_ops_comment_escalation 亦消费同一面，交件
         评论在 PR 合入前就要判，不能只补自动关单候选单，ops#143）；
-        关联 PR -> 补 base_ref（判合入的是 dev
-        还是 main）。候选判定双向：PR 标题/正文点名 ops#N，或单
-        正文点名的 PR 恰在已合入快照内——补 base 的名单两路并集
-        （只补 PR 侧点名一路时，单正文点名的 dev 仓 PR base 恒空，
-        同犯永不关＋误催 landing，PR #48 审查打回 2）。逐项失败
-        只降级披露，评论读不到的单在快照里记 None、planner 本轮
-        跳过该单；base 补取失败记 None（未知），planner 不判关、
-        不落 landing 催办。"""
+        关联 PR -> 补 base_ref（关单文案写实际目标分支，dev 亦
+        然）。候选判定双向：PR 标题/正文点名 ops#N，或单正文点名
+        的 PR 恰在已合入快照内——补 base 的名单两路并集（只补 PR
+        侧点名一路时，单正文点名的 PR base 恒空，关单文案只能写
+        「目标分支」；PR #48 审查打回 2 的名单口径保留）。逐项
+        失败只降级披露，评论读不到的单在快照里记 None、planner
+        本轮跳过该单；base 补取失败记 None（未知），已合入仍算
+        落地证据、不挡关单。"""
         ops = snap.get("muse-ops")
         if not ops or ops.get("error"):
             return
@@ -348,8 +350,8 @@ class XRepoSource:
                 pr["base_ref"] = None
                 ops["degraded"].append(
                     f"{repo} PR #{pr['number']} base 读取失败"
-                    f"（{type(e).__name__}: {e}），落地未知：关联单"
-                    f"本轮不判关、不催 landing")
+                    f"（{type(e).__name__}: {e}），目标分支未知："
+                    f"已合入仍算落地，关单文案写「目标分支」")
 
 
 

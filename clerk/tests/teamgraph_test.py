@@ -236,6 +236,43 @@ class FindingsTest(unittest.TestCase):
                                       ages={1: NOW - 3600})
         self.assertEqual(f2, [])  # 4h 阈值内不报（2026-12-11 裁定）
 
+    def test_blocker_idle(self):
+        # ops#261 Phase 0（#811 型重放）：被卡等待与 blocker 静默
+        # 双超 1h 才报；任一侧未超、blocker 已 done、环内互卡不报
+        rows = [mkrow(10, owner="bai6", state="doing",
+                      updated=NOW - 7200),
+                mkrow(20, owner="bai2", blocked_by=[10],
+                      updated=NOW - 7200),
+                mkrow(11, owner="bai6", state="doing",
+                      updated=NOW - 600),
+                mkrow(21, owner="bai2", blocked_by=[11],
+                      updated=NOW - 7200),
+                mkrow(12, owner="bai6", state="doing",
+                      updated=NOW - 7200),
+                mkrow(22, owner="bai2", blocked_by=[12],
+                      updated=NOW - 600),
+                mkrow(13, owner="bai6", state="done",
+                      updated=NOW - 7200),
+                mkrow(23, owner="bai2", blocked_by=[13],
+                      updated=NOW - 7200)]
+        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
+                                     {"bai6": NOW, "bai2": NOW}, NOW)
+        idle = [x for x in f if x["category"] == "blocker_idle"]
+        self.assertEqual(len(idle), 1)
+        self.assertEqual(idle[0]["row_id"], 20)
+        self.assertEqual(idle[0]["owner"], "bai6")  # 责任人＝blocker owner
+        self.assertIn("#20（owner bai2）等 #10（owner bai6", idle[0]["waiting_on"])
+        self.assertIn("静默 120 分钟", idle[0]["waiting_on"])
+        self.assertEqual(idle[0]["since"], NOW - 7200)
+        # 环内互卡只报 cycle，不叠 blocker_idle
+        cyc = [mkrow(1, blocked_by=[2], updated=NOW - 7200),
+               mkrow(2, blocked_by=[1], updated=NOW - 7200)]
+        f2 = teamgraph.board_findings(teamgraph.build_index(cyc), cyc,
+                                      {}, NOW)
+        cats = [x["category"] for x in f2]
+        self.assertIn("cycle", cats)
+        self.assertNotIn("blocker_idle", cats)
+
     def test_dangling_and_cycle_findings(self):
         rows = [mkrow(1, blocked_by=[2]), mkrow(2, blocked_by=[1]),
                 mkrow(3, blocked_by=[77])]
