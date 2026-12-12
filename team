@@ -1381,6 +1381,25 @@ def apply_supersedes(rows, new_row, old_ids, me, t):
     return olds
 
 
+LONGFLOW_WORDS = ("总单", "总任务", "全量", "全流程", "长流程", "多阶段",
+                  "联调终清", "终清", "收口总")
+
+
+def longflow_notice(title):
+    """长流程形态识别（纯函数）：标题呈总单/多阶段形态时给拆分提示。
+
+    活的推进靠依赖链路单：能拆的直接拆成链路单进池、blocked_by 排
+    依赖、子单带出处引用，拆分单使命完成即关，不留总单长期挂账。
+    只提示不拒绝落行——确属单件的照常推进。"""
+    hit = [w for w in LONGFLOW_WORDS if w in (title or "")]
+    if not hit:
+        return None
+    return ("notice: 标题呈长流程形态（" + "/".join(hit) + "）：能拆的"
+            "拆成依赖链路单进池（blocked_by 排依赖、子单顶部引用出处"
+            "单/设计），拆分完成即关拆分单，不留总单挂账；确属单件"
+            "可在单内写明关闭条件后照常推进")
+
+
 def cmd_add(me, owner, title, ref, blocked_by, supersedes=()):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
@@ -1416,6 +1435,9 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=()):
     for o in olds:
         print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，"
               f"gen={o['gen']}，不再催办／回弹）")
+    notice = longflow_notice(title)
+    if notice:
+        print(notice)
     for d in near:
         print(f"notice: open row #{d} shares ref+owner with the new row "
               f"(possible duplicate; close one if it is)")
