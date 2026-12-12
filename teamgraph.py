@@ -32,6 +32,7 @@ import teamlib
 
 READY_UNCLAIMED_SEC = 4 * 3600  # stuck「ready 无人认领」阈值（2026-12-11 裁定 4h）
 DISPATCH_CAP_SEC = 6 * 3600     # 派单悬置上限（ops#121 既定，与 team DISPATCH_CAP 同值）
+BLOCKER_IDLE_SEC = 3600         # stuck「blocker 静默卡人」阈值（ops#261 Phase 0）：被卡等待与 blocker 静默双超 1 小时才报，与 T1 同值
 
 
 def dispatched_ts(row):
@@ -266,7 +267,8 @@ def load_breakdown(rows, who, stamp=None, now=0, ages=None):
 
 def board_findings(index, rows, stamp_epochs, now, ages=None,
                    ready_unclaimed_sec=READY_UNCLAIMED_SEC,
-                   dispatch_cap=DISPATCH_CAP_SEC):
+                   dispatch_cap=DISPATCH_CAP_SEC,
+                   blocker_idle_sec=BLOCKER_IDLE_SEC):
     """板侧卡住扫描。stamp_epochs 为 {代号: 戳 epoch}。每条 finding：
     {category, row_id, owner, waiting_on, since, action}（EXP-0007
     四件套）。GitHub 侧类别（open PR 无行／板与 GitHub 打架）不在
@@ -279,6 +281,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     "owner": r["owner"], "waiting_on": waiting_on,
                     "since": since, "action": action})
 
+    in_cycle = {x for cyc in index["cycles"] for x in cyc}
     for r in sorted(rows or (), key=lambda x: x["id"]):
         dts = dispatched_ts(r)
         if r["state"] == "doing":
@@ -305,6 +308,39 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         for miss in index["dangling"].get(r["id"], ()):
             add("dangling_block", r, f"不存在的行 #{miss}", None,
                 "核对 blocked_by 是否笔误；目标行已归档误删则补行或解门控")
+        # blocker_idle（ops#261 Phase 0）：被卡行等着、blocker 行却
+        # 静默——球在 blocker owner 手里没人催。口径写明：被卡等待
+        # 自被卡行 updated 起算、blocker 静默自 blocker 行 updated
+        # 起算（板上无 blocked 起点列，updated 为现有可得口径，只
+        # 会低估不会高估），双超 blocker_idle_sec（1 小时，与 T1
+        # 同值）才报；blocker owner 本人戳新鲜但在忙别的照样报，
+        # 静默看行不看人。环内互卡由 cycle 类别覆盖，不重复报。
+        if r["state"] != "done" and r.get("updated") \
+                and now - r["updated"] > blocker_idle_sec:
+            for b in r.get("blocked_by") or ():
+                if not isinstance(b, int):
+                    continue
+                tgt = by_id.get(b)
+                if tgt is None or tgt.get("state") == "done" \
+                        or tgt.get("virtual") \
+                        or (r["id"] in in_cycle and b in in_cycle):
+                    continue
+                if not tgt.get("updated") \
+                        or now - tgt["updated"] <= blocker_idle_sec:
+                    continue
+                out.append({
+                    "category": "blocker_idle", "row_id": r["id"],
+                    "owner": tgt["owner"],
+                    "waiting_on": (
+                        f"#{r['id']}（owner {r['owner']}）等 "
+                        f"#{b}（owner {tgt['owner']}，{tgt['state']}）"
+                        f"已 {(now - r['updated']) // 60} 分钟，"
+                        f"#{b} 自 updated 起静默 "
+                        f"{(now - tgt['updated']) // 60} 分钟"),
+                    "since": r["updated"],
+                    "action": f"催 {tgt['owner']} 推进或收口 #{b}"
+                              "（done 解锁下游）；活已转手则改派/落行"
+                              "给接手人，不许只在评论里说"})
     for cyc in index["cycles"]:
         first = by_id.get(cyc[0]) or {"id": cyc[0], "owner": ""}
         chain = " → ".join(f"#{x}" for x in cyc + [cyc[0]])
@@ -314,7 +350,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     "action": "裁决拆环：环内至少一行的 blocked_by 须改指"
                               "或销行，链长数字对环内行只作参考"})
     order = {"dispatch_stale": 0, "lease_expired": 1, "owner_silent": 2,
-             "ready_unclaimed": 3, "dangling_block": 4, "cycle": 5}
+             "blocker_idle": 3, "ready_unclaimed": 4,
+             "dangling_block": 5, "cycle": 6}
     out.sort(key=lambda f: (order.get(f["category"], 9), f["row_id"]))
     return out
 

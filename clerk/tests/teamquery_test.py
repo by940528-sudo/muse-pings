@@ -158,6 +158,37 @@ class ChainLoadStuckTest(unittest.TestCase):
         text = "\n".join(teamquery.fmt_stuck(res))
         self.assertIn("只报告不处置", text)
 
+    def test_stuck_blocker_idle_counted(self):
+        # ops#261 Phase 0：blocker_idle 进 findings 与 count
+        # （--strict 退出码按 count 判，新判据自动纳入）
+        rows = [mkrow(10, owner="bai6", state="doing",
+                      updated=NOW - 7200),
+                mkrow(20, owner="bai2", blocked_by=[10],
+                      updated=NOW - 7200)]
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {"bai6": NOW, "bai2": NOW}
+        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo={},
+                                     gh_by_ref={})
+        cats = [f["category"] for f in res["findings"]]
+        self.assertIn("blocker_idle", cats)
+        self.assertEqual(res["count"], len(res["findings"]))
+        self.assertGreaterEqual(res["count"], 1)
+        text = "\n".join(teamquery.fmt_stuck(res))
+        self.assertIn("blocker 静默卡人", text)
+
+    def test_row_view_note_columns(self):
+        # ops#261 Phase 0：row_view 带 branch/next/wo，show 文本呈现
+        rows = [mkrow(1, state="doing", branch="work/bai1/x",
+                      next="等复审", wo="ops#261")]
+        snap = snap_of(rows)
+        res = teamquery.show_result(snap, 1, NOW, versions=None)
+        self.assertEqual((res["row"]["branch"], res["row"]["next"],
+                          res["row"]["wo"]),
+                         ("work/bai1/x", "等复审", "ops#261"))
+        text = "\n".join(teamquery.fmt_show(res))
+        self.assertIn("分支 work/bai1/x", text)
+        self.assertIn("工单 ops#261", text)
+
     def test_stuck_clean(self):
         snap = snap_of([mkrow(1, state="done")])
         snap["stamp_epochs"] = {}

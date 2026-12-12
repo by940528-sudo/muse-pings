@@ -8,12 +8,15 @@ load、审查判定、常量，两边都只 import，不许再各写一份。
 
 板行列（向后兼容，旧行缺列视为空）：
   id owner state blocked_by lease_until gen ref title updated
-  kind src due holder meta
+  kind src due holder meta branch next wo
 - kind：work｜review｜ask｜veto｜silence｜check（状态机只认列，不认标题）
 - src：来源／请求人（代号或来源评论 id，幂等判据用）
 - due：到期时刻 epoch（ask、等待、否决窗统一用它）
 - holder：会话锁（代号/会话 id），空＝旧行未锁
 - meta：k=v;k=v（值百分号编码），如 default、tier、chain、head、stale
+- branch／next／wo（ops#261 Phase 0）：在办分支／下一步一句话／工单
+  ref（如 ops#261），本人用 team note 写、next 呈现；只做交接现状，
+  不进状态机判据
 标题只做展示；去重、到期、状态机全部用列。
 
 ref 统一为 <仓短名>#<号>（trpg#101、ops#27、pings#3）：GitHub 同仓内
@@ -43,13 +46,13 @@ MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）；已超 √t 线者放宽 2 小时，见 stamp_ttl_sec（用户 2026-12-12 定）
-QUERY_SCHEMA_VER = 2    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 3    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
 
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
-             "\tupdated\tkind\tsrc\tdue\tholder\tmeta")
+             "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check")
 
 # 审查行判定正本（ops#93：team 与 clerk 原双份且语义分歧，此处唯一定义；
@@ -208,7 +211,7 @@ def _parse_row_parts(p):
         tok = tok.strip()
         if tok:
             blocked.append(int(tok) if tok.isdigit() else tok)
-    ext = list(p[9:14]) + [""] * (14 - len(p))
+    ext = list(p[9:17]) + [""] * (17 - len(p))
     return {
         "id": rid, "owner": p[1], "state": p[2], "blocked_by": blocked,
         "lease_until": _int_or(p[4]), "gen": _int_or(p[5], 1),
@@ -219,6 +222,8 @@ def _parse_row_parts(p):
         "kind": ext[0] if ext[0] in ROW_KINDS else "",
         "src": ext[1], "due": _int_or(ext[2]), "holder": ext[3],
         "meta": ext[4],
+        # ops#261 Phase 0 三列：旧行缺列视空（ext 补齐），新行写全
+        "branch": ext[5], "next": ext[6], "wo": ext[7],
     }
 
 
@@ -264,6 +269,8 @@ def row_line(r):
         r.get("kind", ""), r.get("src", ""),
         str(r["due"]) if r.get("due") else "",
         r.get("holder", ""), r.get("meta", ""),
+        # .get 兜底：clerk 等旧构造点没带三列键时视空，不炸写路
+        r.get("branch", ""), r.get("next", ""), r.get("wo", ""),
     ])
 
 
@@ -659,3 +666,42 @@ def duty_lines(rows, stamp_meta, now):
              "游戏仓合完放行 bai0 拉取并更新游戏空间（TRPG-muse／muse-btc 合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
     return [head, route]
 
+
+
+BLOCKING_WARN_SEC = 3600  # 「你在卡别人」超 1 小时标【超1h】（ops#261 Phase 0，与 T1 同值）
+
+
+def blocking_lines(rows, me, now):
+    """team next「你在卡别人」段（ops#261 Phase 0，EXP-0007：等待
+    对象与时长机械呈现，不靠被卡者来催）。本人非 done 行被哪些
+    未 done 行 blocked_by（含池行，owner 如实写 pool；本人行卡
+    本人行不算卡别人，不呈现）。等待时长口径：自被卡行 updated
+    起算——板上无 blocked 起点列，updated 是现有可得的最接近
+    口径（被卡行有任何元数据写都会刷新它，时长只会低估不会
+    高估）；超 1 小时标【超1h】。无卡人返回 []，调用方整段不
+    打印，不占字符。按等待时长降序、同长按被卡行号升序。"""
+    by_id = {r["id"]: r for r in rows or ()}
+    pairs = []
+    for r in rows or ():
+        if r.get("state") == "done" or r.get("owner") == me:
+            continue
+        for b in r.get("blocked_by") or ():
+            if not isinstance(b, int):
+                continue
+            mine = by_id.get(b)
+            if mine is None or mine.get("owner") != me \
+                    or mine.get("state") == "done":
+                continue
+            wait = now - r["updated"] if r.get("updated") else None
+            pairs.append((wait, mine, r))
+    pairs.sort(key=lambda p: (-(p[0] or 0), p[2]["id"], p[1]["id"]))
+    lines = []
+    for wait, mine, r in pairs:
+        mark = "⚠【超1h】" if wait is not None and wait > BLOCKING_WARN_SEC \
+            else ""
+        waited = f"已等 {_age_label(wait)}" if wait is not None \
+            else "已等 unknown（被卡行无 updated）"
+        lines.append(
+            f"{mark}你的 #{mine['id']}（{mine['state']}）卡住 "
+            f"#{r['id']}（owner {r['owner']}，{r['state']}），{waited}")
+    return lines
