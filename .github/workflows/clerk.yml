@@ -1,8 +1,12 @@
-# clerk 文员：PR 合入／单据关闭落行 done、板视图首行、斜杠命令、定时扫描
-# （老化／静默／done 归档），口径见 by940528-sudo/muse-ops#27。
-# 自动事件默认 live；dispatch 可选 dry-run／shadow／alert-drill。
-# 只用 pull_request；checkout 钉死基线分支，clerk 代码只跑基线版、不跑
-# PR 头代码；concurrency 单组串行；只接本仓事件，自身评论跳过防回环。
+# clerk 文员：PR 合入／单据关闭落行 done、板视图首行、斜杠命令、
+# 定时扫描（跨仓对账／老化／静默／归档／斜杠命令扫描），口径见
+# by940528-sudo/muse-ops#27。
+# 自动事件与定时轮询默认 live；dispatch 可选 dry-run／shadow／
+# live／alert-drill。只用 pull_request；checkout 钉死基线分支，
+# clerk 代码只跑基线版、不跑 PR 头代码；concurrency 单组串行；
+# 只接本仓事件，自身评论跳过防回环。告警演练与文员同 job（每
+# job 按分钟向上取整计费，独立空转 job 每轮白占 1 计费分钟，
+# ops#209）。
 name: clerk
 
 on:
@@ -13,11 +17,13 @@ on:
   issue_comment:
     types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）
   schedule:
-    - cron: "*/10 * * * *" # 每 10 分钟：定时扫描（老化／静默／归档／跨仓对账）；对账另有事件轮第二条腿（ops#195），定时只作静默期兜底
+    # 每 30 分钟（错开整点/半点高峰，降 schedule 投递延迟与丢弃）：
+    # 定时扫描（对账／老化／静默／归档／斜杠命令扫描）。名义 48 次/天。
+    - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       mode:
-        description: "运行模式（dry-run 只读；shadow 影子运行；live 真实写入；alert-drill 告警演练）。自动事件默认 live"
+        description: "运行模式（dry-run 只读；shadow 影子运行；live 真实写入；alert-drill 告警演练）。自动事件与定时轮询固定 live"
         type: choice
         options: [dry-run, shadow, live, alert-drill]
         default: dry-run
@@ -33,10 +39,9 @@ permissions:
 
 jobs:
   clerk:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write # shadow 提交 board-shadow/clerk-drafts 用
+      contents: write # shadow 提交 board-shadow/clerk-drafts、演练标志消费提交用
       issues: write # M1：PATCH 关单＋POST 回执评论
       pull-requests: read
     env:
@@ -47,21 +52,83 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.ref || github.ref }}
           fetch-depth: 0 # shadow 提交 rebase 与 stamps 分支直读需全量提交记录
+      # 告警演练（同 job 步）：dispatch alert-drill，或 main 上标志
+      # 文件 clerk/alert-drill.pending 在位时，发演练评论到
+      # by940528-sudo/muse-ops#27 验证通知链路，标志随即消费提交。
+      # 排在 board 同步与文员运行之前：消费提交以 checkout 头为基
+      # 直推 main，不与文员本轮写板竞态。
+      - name: Decide whether to drill
+        id: decide
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "alert-drill" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "via=dispatch" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ] && [ -f clerk/alert-drill.pending ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "via=flag" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "via=none" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Post drill comment to muse-ops #27
+        id: post
+        if: ${{ steps.decide.outputs.go == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN || github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          BODY="【告警演练】clerk 告警推送链验证：本评论由 muse-pings 的 clerk workflow 以 alert-drill 模式发出（触发方式：${{ steps.decide.outputs.via }}），@by940528-sudo 请确认通知到达。本条为演练、非真实告警。run: ${RUN_URL}"
+          if gh api -X POST /repos/by940528-sudo/muse-ops/issues/27/comments -f body="$BODY" > drill-result.json 2> drill-error.txt; then
+            URL=$(python3 -c "import json; print(json.load(open('drill-result.json'))['html_url'])")
+            echo "outcome=posted" >> "$GITHUB_OUTPUT"
+            echo "comment_url=${URL}" >> "$GITHUB_OUTPUT"
+            echo "Drill comment posted: ${URL}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "outcome=failed" >> "$GITHUB_OUTPUT"
+            echo "Drill comment FAILED (error below):" >> "$GITHUB_STEP_SUMMARY"
+            cat drill-error.txt >> "$GITHUB_STEP_SUMMARY" || true
+            cat drill-error.txt || true
+          fi
+      - name: Consume flag file
+        if: ${{ steps.decide.outputs.via == 'flag' }}
+        # 推 main 带 rebase 重试（同 shadow 推板步口径）：checkout
+        # 后 main 有新提交时单发 push 必被拒、拖死整轮文员；重试
+        # 前先看远端标志是否已被别轮消费，已消费即视为完成。
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q clerk/alert-drill.pending
+          git commit -q -m "[clerk] alert-drill flag consumed (outcome: ${{ steps.post.outputs.outcome }})"
+          for i in 1 2 3; do
+            if git push -q origin HEAD:main; then exit 0; fi
+            git fetch -q origin main
+            if ! git cat-file -e origin/main:clerk/alert-drill.pending 2>/dev/null; then
+              echo "flag already consumed on origin/main"
+              exit 0
+            fi
+            git rebase -q origin/main || { git rebase --abort; exit 1; }
+          done
+          echo "consume flag: push to main failed after retries" >&2
+          exit 1
       - name: Capture event payload (fixture making)
+        # 只留 dispatch 载荷作夹具；定时载荷无夹具价值，省每轮上传。
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'alert-drill' }}
         uses: actions/upload-artifact@v4
         with:
           name: clerk-event-payload-${{ github.event_name }}-${{ github.run_id }}
           path: ${{ github.event_path }}
           retention-days: 14
       - name: Sync board snapshot from bai0
-        # board 正本在 main、stamps 正本在孤儿分支 stamps（2026-12-11 Q2
-        # 迁出 main）：运行时数据目录换远端树，代码跑基线版。--worktree
-        # 只改工作区不暂存，shadow 提交不带真实数据。
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
+        # board 正本在 main、stamps 正本在孤儿分支 stamps：运行时
+        # 数据目录换远端树，代码跑基线版。--worktree 只改工作区
+        # 不暂存，shadow 提交不带真实数据。
         run: |
           git fetch -q origin main stamps
           git restore -q --source=origin/main --worktree -- board
           git restore -q --source=origin/stamps --worktree -- stamps
       - name: Run clerk
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
           # M1 凭据分工：写板（contents）走 github.token（job 权限
@@ -99,51 +166,3 @@ jobs:
             git pull -q --rebase origin "$BASE_REF"
           done
 
-  alert-drill:
-    # 告警演练：发演练评论到 by940528-sudo/muse-ops#27 验证通知链路。
-    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write # 仅用于消费标志文件后的删除提交
-    steps:
-      - uses: actions/checkout@v4
-      - name: Decide whether to drill
-        id: decide
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "go=true" >> "$GITHUB_OUTPUT"
-            echo "via=dispatch" >> "$GITHUB_OUTPUT"
-          elif [ -f clerk/alert-drill.pending ]; then
-            echo "go=true" >> "$GITHUB_OUTPUT"
-            echo "via=flag" >> "$GITHUB_OUTPUT"
-          else
-            echo "go=false" >> "$GITHUB_OUTPUT"
-            echo "via=none" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Post drill comment to muse-ops #27
-        id: post
-        if: ${{ steps.decide.outputs.go == 'true' }}
-        env:
-          GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN || github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          BODY="【告警演练】clerk 告警推送链验证：本评论由 muse-pings 的 clerk workflow 以 alert-drill 模式发出（触发方式：${{ steps.decide.outputs.via }}），@by940528-sudo 请确认通知到达。本条为演练、非真实告警。run: ${RUN_URL}"
-          if gh api -X POST /repos/by940528-sudo/muse-ops/issues/27/comments -f body="$BODY" > drill-result.json 2> drill-error.txt; then
-            URL=$(python3 -c "import json; print(json.load(open('drill-result.json'))['html_url'])")
-            echo "outcome=posted" >> "$GITHUB_OUTPUT"
-            echo "comment_url=${URL}" >> "$GITHUB_OUTPUT"
-            echo "Drill comment posted: ${URL}" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "outcome=failed" >> "$GITHUB_OUTPUT"
-            echo "Drill comment FAILED (error below):" >> "$GITHUB_STEP_SUMMARY"
-            cat drill-error.txt >> "$GITHUB_STEP_SUMMARY" || true
-            cat drill-error.txt || true
-          fi
-      - name: Consume flag file
-        if: ${{ steps.decide.outputs.via == 'flag' }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git rm -q clerk/alert-drill.pending
-          git commit -q -m "[clerk] alert-drill flag consumed (outcome: ${{ steps.post.outputs.outcome }})"
-          git push -q origin HEAD:main
