@@ -148,8 +148,17 @@ def recap_report(items):
     指针不重复计数（防双计）、声明计数至时算术一致——快照窗内
     同归口上一单的计数至＋本单增量＝本单计数至（窗内首单无前值
     可核，只查计数至不小于增量，不拿窗内累计冒充全量累计误报）。
-    无结构化行的单不计入 checked。"""
+    无结构化行的单不计入 checked。
+
+    锚点（last_declared）推进口径，防一单坏数据级联误报下一单：
+    增量可信且有锚点时，计数至缺失/非正整数以「前锚点＋增量」
+    推定推进（计数至本为可选，缺失不报异常）；增量不可信且无
+    可解析计数至时锚点失效断链，下一单声明计数至只做不小于
+    本单增量的健全性检查并重锚，不拿断链前的旧锚点查算术；
+    计数至可解析（正整数）时无论增量好坏都以声明值（重）锚定，
+    异常只报在坏单本身。"""
     anomalies, totals, evidence_seen, last_declared = [], {}, {}, {}
+    inferred = set()  # 锚点为推定值（前锚点＋增量）的归口，报异常时注明
     checked = 0
     parsed = []
     for it in items or []:
@@ -174,27 +183,41 @@ def recap_report(items):
                 "重复，疑双计")
         else:
             evidence_seen[hdr["证据指针"]] = number
-        if home and not (inc is not None and inc > 0):
-            declared_bad = _parse_int(hdr["计数至"]) if hdr["计数至"] else None
-            if declared_bad is not None:
-                last_declared[home] = declared_bad  # 阻断级联误报
-        if home and inc is not None and inc > 0:
-            totals[home] = totals.get(home, 0) + inc
+        if home:
             declared = _parse_int(hdr["计数至"]) if hdr["计数至"] else None
-            if hdr["计数至"] and declared is None:
-                problems.append(f"计数至非整数（{hdr['计数至']!r}）")
-            elif declared is not None:
+            if hdr["计数至"] and (declared is None or declared <= 0):
+                problems.append(f"计数至非正整数（{hdr['计数至']!r}）")
+                declared = None
+            if inc is not None and inc > 0:
+                totals[home] = totals.get(home, 0) + inc
                 prev = last_declared.get(home)
-                if prev is not None and declared != prev + inc:
-                    problems.append(
-                        f"计数算术不符：归口「{home}」前计数至 {prev}"
-                        f"＋增量 {inc} 应为 {prev + inc}，"
-                        f"声明计数至 {declared}")
-                elif prev is None and declared < inc:
-                    problems.append(
-                        f"计数算术不符：计数至 {declared} 小于"
-                        f"本单增量 {inc}")
-                last_declared[home] = declared
+                if declared is not None:
+                    if prev is not None and declared != prev + inc:
+                        mark = "（推定）" if home in inferred else ""
+                        problems.append(
+                            f"计数算术不符：归口「{home}」前计数至{mark} "
+                            f"{prev}＋增量 {inc} 应为 {prev + inc}，"
+                            f"声明计数至 {declared}")
+                    elif prev is None and declared < inc:
+                        problems.append(
+                            f"计数算术不符：计数至 {declared} 小于"
+                            f"本单增量 {inc}")
+                    last_declared[home] = declared
+                    inferred.discard(home)
+                elif prev is not None:
+                    # 计数至缺失/写坏但增量可信：推定推进锚点，
+                    # 下一单不因本单无声明被级联误报。
+                    last_declared[home] = prev + inc
+                    inferred.add(home)
+                # 无锚点且无声明：保持无锚点，下一声明重锚。
+            elif declared is not None:
+                last_declared[home] = declared  # 增量坏以声明值阻断级联
+                inferred.discard(home)
+            else:
+                # 增量与计数至都不可信：断链失效旧锚点，
+                # 下一单声明重锚、不查断链前算术。
+                last_declared.pop(home, None)
+                inferred.discard(home)
         if problems:
             anomalies.append({"number": number, "home": home,
                               "problems": problems})
