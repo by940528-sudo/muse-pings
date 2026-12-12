@@ -26,7 +26,7 @@
   L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值按戳 next_interval_min 机算（间隔＋15 分钟宽限，15 档 30 分钟／45 档 60 分钟，无该字段回退 T1=1 小时）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级值日三人／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1），确认文本进 meta.note；缺交接说明 -> needs-human 真建行请补；对象即本人／本线程无署名者行 -> 不交接
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
-  X. 跨仓对账（M7）：schedule 快照与活板对账——五仓（含本仓 muse-pings）开放 PR 缺审查行补建池子行（已有 done 行不复活；本仓只补审查行不代关）、已合入 PR 关联机械单真关单＋回执；单仓快照失败出声跳过；执行级断言验恰建一次与重放幂等
+  X. 跨仓对账（M7）：schedule 快照与活板对账——全仓（含本仓 muse-pings）开放 PR 缺审查行补建池子行（已有 done 行不复活；本仓只补审查行不代关）、已合入 PR 关联机械单真关单＋回执；单仓快照失败出声跳过；执行级断言验恰建一次与重放幂等
 硬约束断言：回放前后夹具板行文件字节不变；--live 未放行时被拒绝（退出码 2）。
 
 用法：python3 clerk/tests/replay_test.py [-v]
@@ -1673,6 +1673,39 @@ class XRepoReconcileTest(unittest.TestCase):
 
 
 
+class MathXrepoTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#271：muse-math 入对账范围——开放 PR
+    补待审行（ref=math#N 可解析）、引用正则全仓覆盖、注册表派生
+    一致（漏仓即红，防再漏）。"""
+
+    def test_registry_derivations_cover_all_repos(self):
+        import teamlib
+        import xrepos
+        self.assertEqual(tuple(xrepos.XREPO_REPOS),
+                         tuple(teamlib.REPO_NAMES))
+        self.assertIn("muse-math", xrepos.XREPO_REPOS)
+        for name in teamlib.REPO_NAMES:
+            self.assertEqual(
+                clerk_mod._OPS_PR_REF_RE.findall(f"{name}#9"),
+                [(name, "9")])
+            self.assertEqual(clerk_mod.REPO_ALIASES[name.lower()], name)
+        self.assertEqual(clerk_mod.REPO_ALIASES["math"], "muse-math")
+        self.assertEqual(clerk_mod.REPO_ALIASES["exp"], "muse-exp")
+
+    def test_math_open_pr_backfills_review_row(self):
+        snap = {"muse-math": {
+            "open_prs": [{"number": 80, "title": "数学待审",
+                          "body": "代次：1｜执行人：bai7｜审查者：pool"}],
+            "merged_prs": [], "closed_prs": [],
+            "issue_bodies": {}, "issue_states": {}}}
+        ev = {"type": "schedule", "xrepo": snap}
+        actions = clerk_mod.plan_xrepo_reconcile(ev, [], NOW_I)
+        review = [a for a in actions if a["kind"] == "review-row"]
+        self.assertEqual(len(review), 1)
+        self.assertEqual(review[0]["row"]["ref"], "math#80")
+        self.assertEqual(review[0]["row"]["src"], "xrepo-pr-muse-math-80")
+
+
 class Ops195ReviewGuardTest(unittest.TestCase):
     """ops#195 组：待审行保障补缺——事件轮对账建行（不再只挂
     schedule）、文员行在 PR 关闭后自动收尾、池待审行超 T1 升级
@@ -2332,7 +2365,7 @@ class OpsAutocloseTest(unittest.TestCase):
         merged = merged or {}
         repos = {}
         for repo in ("muse-ops", "muse-pings", "TRPG-muse",
-                     "muse-btc", "muse-exp"):
+                     "muse-btc", "muse-exp", "muse-math"):
             repos[repo] = {"open_prs": [], "open_issues": [],
                            "merged_prs": merged.get(repo, []),
                            "issue_bodies": {}, "issue_states": {}}
@@ -2377,6 +2410,49 @@ class OpsAutocloseTest(unittest.TestCase):
         self.assertIn("按《协作规范》关单节文员自动关单条执行", body)
         self.assertEqual(closes[0]["comment"]["key"],
                          "autoclose-ops-600-pr-50")
+
+    def test_math_pr_merged_closes_ops_issue(self):
+        # by940528-sudo/muse-ops#271：muse-math PR 合入 main（直合
+        # 即落地）触发 ops 单自动关单——PR 标题点名 ops#N 一路。
+        ev = self._ev(
+            [self._issue(620)],
+            comments={"620": [self._comment("[bai7] 交件回帖：证据在此")]},
+            merged={"muse-math": [self._pr(70, 620)]})
+        rows = [self._row(930, "ops#620")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("PR #70 已合入 muse-math main＋板行 #930 done",
+                      closes[0]["comment"]["body"])
+
+    def test_math_pr_named_in_issue_body_closes(self):
+        # 单正文点名 muse-math#N 一路（_OPS_PR_REF_RE 注册表派生）。
+        ev = self._ev(
+            [self._issue(621, body="施工 PR：by940528-sudo/muse-math#71")],
+            comments={"621": [self._comment("[bai7] 交件回帖：证据在此")]},
+            merged={"muse-math": [{"number": 71, "title": "数学施工",
+                                   "body": "",
+                                   "merged_at": self._iso(self.NOW - 7200),
+                                   "base_ref": "main"}]})
+        rows = [self._row(931, "ops#621")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+
+    def test_math_pr_merged_missing_evidence_nudges(self):
+        # muse-math PR 合入满 3h、关单证据缺环 -> 催办同口径触发。
+        ev = self._ev(
+            [self._issue(622)],
+            merged={"muse-math": [self._pr(72, 622,
+                                           merged_ago=4 * 3600)]})
+        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+        nudges = [a for a in actions if a["kind"] == "nudge-row"]
+        self.assertEqual(len(nudges), 1)
+        self.assertEqual(nudges[0]["row"]["src"],
+                         "ops-autoclose-nudge-622-evidence")
+        self.assertIn("muse-math PR #72", nudges[0]["row"]["title"])
 
     def test_marker_branch_closes_without_done_row(self):
         # 正文写了「验收人：bai2」也不再认验收人身份：本例无

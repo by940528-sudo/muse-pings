@@ -26,8 +26,8 @@ meta.rounds 本期不累加（状态块轮次栏同理只对本仓计轮行准�
 （by940528-sudo/muse-ops#212 之 3.1，并入 M11）、复盘计数校验
 报告（同单 3.5）；纯函数在 mech.py，全挂定时轮询扫描、不依赖
 事件触发（与只留轮询同向，by940528-sudo/muse-ops#209）。
-第 4 步（跨仓对账，M7）：定时扫描加一段对账——其余四仓（muse-ops／
-TRPG-muse／muse-btc／muse-exp）无本仓事件可达，改由 xrepos 每轮只读
+第 4 步（跨仓对账，M7）：定时扫描加一段对账——其余仓（注册表全仓，
+teamlib.REPO_REGISTRY）无本仓事件可达，改由 xrepos 每轮只读
 列现状与活板对账：开放 PR 缺审查行的补建池子审查行；已合入 PR 关联到
 声明机械关闭条件的同仓单据，走第 1 步同款关单＋回执。2026-12-11 起
 muse-pings 本仓亦入对账（只补开放 PR 的审查行）：本仓事件轮曾静默
@@ -71,9 +71,9 @@ needs-human 不是日志草稿：live/shadow 下经 BoardWriter 真建板行给
   三段拆分呈现（teamlib.closure_section_owners）——机械可判段标文员
   判、不可判段明示归验收人，解析不到三段明示未结构化归验收人，
   三段归属记入行 meta（closure_*）；不静默、不代判判断段。
-  有 dev 的仓（TRPG-muse、muse-btc）团队合入 dev 而非默认分支，GitHub
-  原生 Closes 关键字在合入时不生效；无 dev 的仓（muse-ops／muse-pings／
-  muse-exp，直合 main）虽合入默认分支，关单也统一由文员机械处理（保幂等
+  有 dev 的仓（注册表 base=dev 者）团队合入 dev 而非默认分支，GitHub
+  原生 Closes 关键字在合入时不生效；无 dev 的仓（注册表
+  base=main 者，直合 main）虽合入默认分支，关单也统一由文员机械处理（保幂等
   与回执），故 Closes 一律由文员处理（v2 §3.2）。
 - 防回环：跳过机器人（github-actions[bot]）与 [clerk] 开头的评论。
 - 额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充，ops #27 评论
@@ -82,7 +82,7 @@ needs-human 不是日志草稿：live/shadow 下经 BoardWriter 真建板行给
   属后续步骤，不属 v0 干跑范围——v0 不调用它们。
 
 事件范围：workflow 自动运行只有 schedule 定时轮询（ops#209）；
-schedule 轮带跨仓对账（第 4 步，覆盖五仓的 PR 与关联单；本仓
+schedule 轮带跨仓对账（第 4 步，覆盖全仓的 PR 与关联单；本仓
 只补开放 PR 的审查行）与 muse-pings 本仓斜杠命令扫描
 （/blocked、/handoff、/ask、/round 近 3 小时评论，plan_slash_scan）。
 pull_request／issues／issue_comment 事件型保留供本地回放。
@@ -113,7 +113,7 @@ import bookkeep  # noqa: E402  同目录：M10/M11 机械记账纯函数
 import mech  # noqa: E402  同目录：文员机械化三件纯函数（板行 1187）
 import ghsource  # noqa: E402  linked_issue_numbers 唯一正本
 import iolive  # noqa: E402  执行层 BoardWriter（影子/真写）
-import xrepos  # noqa: E402  XREPO_REPOS 唯一正本
+import xrepos  # noqa: E402  跨仓快照源；仓清单正本在 teamlib.REPO_REGISTRY
 
 PREFIX = "[clerk]"
 JST = teamlib.JST
@@ -177,15 +177,18 @@ def has_command(body, name):
 # 静态要点 8）：跨仓写 by940528-sudo/<仓>#N 或全 URL，板行写「板行 N」
 # 不带 #，同仓才裸 #N。本 lint 产 needs-human 行提示作者，不拦不改原文。
 
-REPO_ALIASES = {
-    "muse-pings": "muse-pings", "pings": "muse-pings",
-    "muse-ops": "muse-ops", "ops": "muse-ops",
-    "trpg-muse": "TRPG-muse", "trpg": "TRPG-muse",
-    "muse-btc": "muse-btc", "btc": "muse-btc",
-}
+# 别名表由仓注册表派生（teamlib.REPO_REGISTRY 单一正本）：全名与
+# ref 短名各一份，TRPG-muse 另有大写短名 TRPG（正则不分大小写，
+# 短名 trpg 已覆盖）。
+REPO_ALIASES = {}
+for _name, _short, _base in teamlib.REPO_REGISTRY:
+    REPO_ALIASES[_name.lower()] = _name
+    REPO_ALIASES[_short] = _name
 _CROSS_REF_RE = re.compile(
-    r"(?<![\w/-])(muse-pings|muse-ops|TRPG-muse|muse-btc|pings|ops|TRPG|btc)"
-    r"\b[^\n#]{0,12}?#(\d+)", re.I)
+    r"(?<![\w/-])("
+    + "|".join(re.escape(a) for a in
+               sorted(REPO_ALIASES, key=len, reverse=True))
+    + r")\b[^\n#]{0,12}?#(\d+)", re.I)
 _BOARD_ROW_RE = re.compile(r"(?:活板行|板行|行)\s*#(\d+)")
 _INLINE_CODE_RE = re.compile(r"(`+)[^`]*?\1")
 
@@ -531,7 +534,7 @@ def rounds_actions(ev, row, used, event, signer):
             continue
         m_link = re.search(
             r"(?:^|[｜|])\s*单\s*[:：]\s*(?:by940528-sudo/)?"
-            r"(muse-ops|muse-pings|TRPG-muse|muse-btc|muse-exp)#(\d+)", line)
+            r"(" + teamlib.repo_ref_alt() + r")#(\d+)", line)
         if m_link:
             target_repo, target_no = m_link.group(1), int(m_link.group(2))
             break
@@ -749,7 +752,7 @@ def plan_verdict(ev, rows, now, stamps):
     2026-12-11 用户新规改一审制）。
 
     一审制：审查链恒一环，approve 与 approve-final 同义，通过即终审
-    转合入（审查者本人合入目标分支：TRPG-muse／muse-btc 为 dev，muse-ops／muse-pings／muse-exp 为 main），不再自动指派二审、不再有链位推进。
+    转合入（审查者本人合入目标分支：目标分支以仓注册表 base 为准），不再自动指派二审、不再有链位推进。
     verdict 可绑头：approve@abc1234，与 PR 当前头（GhSource 补的
     pr_head）不一致即拒绝（新头一出旧审作废，机械执行）；审查行被
     synchronize 标 stale 后不受理 verdict，须按新头重新接审。
@@ -1537,10 +1540,10 @@ BOOKKEEP_PER_RUN = 10  # 单轮状态块维护上限：存量补块分轮消化�
 
 
 def plan_bookkeep_scan(ev, rows, now):
-    """M11 定时对账维护：拿跨仓快照（五仓开放单/PR 正文，xrepos 构建）
+    """M11 定时对账维护：拿跨仓快照（全仓开放单/PR 正文，xrepos 构建）
     与活板对账，状态块缺失/指针与活板不一致的产 patch-body 动作。
     只维护板上有对应行的线程（指针有所指）；单轮上限分轮消化。
-    出声口径（B5）：五仓 error 已由对账段出声（main 2026-12-11
+    出声口径（B5）：全仓 error 已由对账段出声（main 2026-12-11
     起 muse-pings 本仓亦入对账），此处不重复报；任一仓 degraded
     （ops#94 起 truncated 改名逐项降级：列表超上限/非 list，后半截
     未维护）此处出声披露，不静默（旧 truncated 键兼容认）。
@@ -1604,7 +1607,7 @@ def plan_bookkeep_scan(ev, rows, now):
 
 # ---------- 第 4 步：跨仓对账（M7，2026-12-11） ----------
 
-XREPO_REPOS = xrepos.XREPO_REPOS  # 正本在 xrepos：对账范围五仓（含 muse-pings 本仓只补开放 PR 审查行，见 plan_xrepo_reconcile）
+XREPO_REPOS = xrepos.XREPO_REPOS  # 派生自仓注册表（teamlib.REPO_REGISTRY）：对账范围全仓（含 muse-pings 本仓只补开放 PR 审查行，见 plan_xrepo_reconcile）
 
 
 _xrepo_linked = ghsource.linked_issue_numbers  # 唯一正本，不另立解析
@@ -1691,7 +1694,7 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
     落到作者/原审查人后，未认领的池待审行被取代、自动收尾
     （与 ③ 同口径只动 pool/ready）。最新 verdict 为 approve
     时不动（合入走审查者本人）；作者认不出且需返工行、当前
-    头未知、新头判不准时出声跳过，不盲落。五仓同跑：本仓
+    头未知、新头判不准时出声跳过，不盲落。全仓同跑：本仓
     事件路已处理的靠覆盖判据去重，池行 verdict 与返工复审
     由本段补齐。轮次计数不在本段（与手工兜底现状同口径）。"""
     actions = []
@@ -1827,16 +1830,16 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
 
 
 def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
-    """跨仓对账（M7）：拿五仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
+    """跨仓对账（M7）：拿全仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
     与活板对账，只补有真实消费者的缺，不新造动作类型：
-    ① 五仓开放 PR 在板上无对应审查行 -> 建池子审查行（kind=review、
+    ① 全仓开放 PR 在板上无对应审查行 -> 建池子审查行（kind=review、
        owner=pool；ref 写法走 teamlib.make_ref，如 exp#15；机读行读得到
        执行人时标题标「作者 X 不自审」，认领排除在 team 侧按 CR 规矩）。
        对应行含 done 在内一律算「已有」——人工已处理的状态不复活、
        不覆盖；行在 live 板外（已归档）时快照看不见，属已知边界。
        planned_refs＝本轮事件路已规划建行的 ref（本仓 pr-opened 同轮
        已产 review-row 动作）：板上还看不见，先排除防同轮双建。
-    ② 其余四仓已合入 PR 以 Closes／机读行关联到同仓单据、单据仍 open 且
+    ② 其余仓已合入 PR 以 Closes／机读行关联到同仓单据、单据仍 open 且
        正文声明机械关闭条件 -> 走 M1 的关单＋回执评论载荷（comment key
        带仓名防跨仓撞键；同轮多 PR 关同一单只产一组动作）。幂等：
        第一道是快照里的单据状态（已关即跳过），第二道是 iolive 的
@@ -1929,7 +1932,7 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
                 "text": (f"跨仓对账收尾：{repo} PR #{n} {how}，文员待审行"
                          f" #{r['id']}（pool 未认领）自动置 done"),
                 "writes": 1, "draft": None, "done": r["id"]})
-        # ⑤ verdict 返工/复审对账（ops#197）：五仓同跑，本仓靠
+        # ⑤ verdict 返工/复审对账（ops#197）：全仓同跑，本仓靠
         # 覆盖判据与事件路去重。
         actions += plan_xrepo_verdict_rows(repo, data, rows, stamps)
         if repo == "muse-pings":
@@ -2237,7 +2240,7 @@ def plan_ops_comment_escalation(ev, rows, now, stamps=None):
 OPS_AUTOCLOSE_NUDGE_SEC = 3 * 3600
 _OPS_SHORT_REF_RE = re.compile(r"(?<![A-Za-z])ops#(\d+)")
 _OPS_PR_REF_RE = re.compile(
-    r"(muse-pings|muse-ops|TRPG-muse|muse-btc|muse-exp)#(\d+)")
+    r"(" + teamlib.repo_ref_alt() + r")#(\d+)")
 _CLOSABLE_RE = re.compile(r"可关")
 _CLOSABLE_NEG_RE = re.compile(r"不可关|勿关|不能关|没法关|暂不可关")
 _RULING_ASK_RE = re.compile(r"请裁|待裁")
@@ -2310,7 +2313,7 @@ def _evidence_nudge_owner(mine, author):
 def plan_ops_autoclose(ev, rows, now, stamps=None):
     """文员自动关单＋催办（仅 schedule 扫描、仅 muse-ops 开放单）。
     消费 xrepo 快照的 muse-ops 条目（open_issues＋issue_comments）
-    与五仓 merged_prs；快照缺失/ops 读取失败整段跳过（失败已由
+    与全仓 merged_prs；快照缺失/ops 读取失败整段跳过（失败已由
     对账段出声）。评论读不到的单（issue_comments 为 None）跳过：
     证据面不全不判。"""
     snap = ev.get("xrepo") or {}
@@ -2954,7 +2957,7 @@ def bai0(argv=None):
         def clerk_issue_api(method, repo, path, body=None):
             """issue 侧只读 API（跨仓快照构建用）：凭据分工与 live 传输
             _issue_api 同口径——CLERK_GH_TOKEN 在位时临时切换 TEAM_AUTH
-            用之（四仓 Issues 读权限在它名下；写板用的 github.token 够
+            用之（全仓 Issues 读权限在它名下；写板用的 github.token 够
             不到其他仓），调用后恢复；不在位则沿用 TEAM_AUTH 现行值。"""
             old = os.environ.get("TEAM_AUTH")
             switched = bool(os.environ.get("CLERK_GH_TOKEN"))
@@ -2978,15 +2981,15 @@ def bai0(argv=None):
             # M7 跨仓对账快照：构建失败只跳过对账段，不拖垮本轮。
             try:
                 import xrepos
-                # M11 状态块维护覆盖五仓（含本仓开放单/PR），对账段
-                # 仍只认 XREPO_REPOS 四仓，pings 条目只供记账段消费。
+                # 对账范围即仓注册表全仓（xrepos.XREPO_REPOS 派生
+                # 自 teamlib.REPO_REGISTRY，含 muse-pings 本仓与
+                # muse-math）；状态块维护、自动关单/催办同吃此快照。
                 snap = xrepos.XRepoSource(
-                    api=clerk_issue_api).build_snapshot(
-                        repos=xrepos.XREPO_REPOS + ("muse-pings",),
-                        now=now0)
+                    api=clerk_issue_api).build_snapshot(now=now0)
                 n_open = sum(len((v or {}).get("open_prs") or [])
                              for v in snap.values())
-                log(f"跨仓对账快照已建：四仓开放 PR {n_open} 个")
+                log(f"跨仓对账快照已建：{len(snap)} 仓开放 PR "
+                    f"{n_open} 个")
                 for repo_name, entry in snap.items():
                     for deg in (entry or {}).get("degraded") or []:
                         degraded.append(f"xrepos {repo_name}：{deg}")
@@ -3113,7 +3116,7 @@ def bai0(argv=None):
 
             # M1 issue 侧真投递：凭据与写板分开——写板走 TEAM_AUTH
             # （workflow 的 github.token，有 contents:write）；issue 侧走
-            # CLERK_GH_TOKEN（四仓 Issues 读写、无 contents 权限，写板会
+            # CLERK_GH_TOKEN（全仓 Issues 读写、无 contents 权限，写板会
             # 403）。CLERK_GH_TOKEN 环境变量在位时临时切换 TEAM_AUTH
             # 调用 call_api，调用后恢复；不在位则沿用 TEAM_AUTH。
             def _issue_api(self, method, repo, path, body=None):
