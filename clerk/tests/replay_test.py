@@ -1745,6 +1745,198 @@ class Ops195ReviewGuardTest(unittest.TestCase):
             [a for a in actions2 if a["kind"] == "review-esc-row"], [])
 
 
+class Ops197VerdictRowsTest(unittest.TestCase):
+    """ops#197 组：跨仓 PR /verdict 返工/复审行对账自动落——
+    changes 头未变落返工行回作者、返工新头落复审行指回原审查
+    人、手工兜底行已在板不重落、池行被取代收尾、重扫零重复。"""
+
+    VTS = "2026-12-12T01:00:00Z"
+    STAMPS = {"bai1": 1, "bai2": 1, "bai6": 1}
+
+    def _row(self, **kw):
+        r = {"id": 1, "owner": "bai1", "state": "doing",
+             "blocked_by": [], "lease_until": 0, "gen": 1,
+             "ref": "trpg#400", "title": "[审] TRPG-muse PR #400",
+             "updated": NOW_I, "kind": "review",
+             "src": "xrepo-pr-TRPG-muse-400", "due": 0,
+             "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def _snap(self, comments, head_sha="abc1234deadbeef",
+              head_ts="2026-12-12T00:30:00Z"):
+        return {"TRPG-muse": {
+            "open_prs": [{"number": 400, "title": "[bai6] 某件",
+                          "body": "代次：1｜执行人：bai6｜审查者：pool"
+                                  "｜验收人：bai0"}],
+            "closed_prs": [], "merged_prs": [], "issue_bodies": {},
+            "issue_states": {},
+            "pr_comments": {"400": comments},
+            "pr_heads": {"400": {"sha": head_sha, "ts": head_ts}}}}
+
+    def _comment(self, body, cid=9001, ts=None, assoc="OWNER"):
+        return {"id": cid, "body": body,
+                "created_at": ts or self.VTS,
+                "author_association": assoc,
+                "author_login": "by940528-sudo"}
+
+    def _plan(self, snap, rows):
+        ev = {"type": "schedule", "xrepo": snap}
+        return clerk_mod.plan_xrepo_reconcile(
+            ev, rows, NOW_I, self.STAMPS)
+
+    def test_changes_lands_rework_row_and_rescan_idempotent(self):
+        snap = self._snap([self._comment(
+            "[bai1] /verdict changes@abc1234 ｜ 证据不足，补回放")])
+        rows = [self._row()]
+        actions = self._plan(snap, rows)
+        rework = [a for a in actions if a["kind"] == "rework-row"]
+        self.assertEqual(len(rework), 1)
+        self.assertEqual(rework[0]["row"]["owner"], "bai6")
+        self.assertEqual(rework[0]["row"]["ref"], "trpg#400")
+        self.assertEqual(rework[0]["row"]["src"],
+                         "xrepo-verdict-TRPG-muse-400-c9001")
+        self.assertIn("[返工]", rework[0]["row"]["title"])
+        self.assertIn("复审指回 bai1", rework[0]["row"]["title"])
+        # 已认领审查行不被文员收尾（审查者本人 done）
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "row-done"], [])
+        # 第二轮扫描（返工行已在板）：零重复
+        created = dict(rework[0]["row"], id=2, blocked_by=[],
+                       lease_until=0, gen=1, updated=NOW_I, due=0,
+                       holder="")
+        actions2 = self._plan(snap, rows + [created])
+        self.assertEqual(
+            [a for a in actions2
+             if a["kind"] in ("rework-row", "rereview-row")], [])
+
+    def test_new_head_lands_rereview_back_to_reviewer(self):
+        # 绑头打回后作者推新头：复审行指回原审查人，不落池
+        snap = self._snap(
+            [self._comment(
+                "[bai1] /verdict changes@abc1234 ｜ 证据不足")],
+            head_sha="def5678cafebabe",
+            head_ts="2026-12-12T02:00:00Z")
+        actions = self._plan(snap, [self._row(state="done")])
+        rereview = [a for a in actions if a["kind"] == "rereview-row"]
+        self.assertEqual(len(rereview), 1)
+        self.assertEqual(rereview[0]["row"]["owner"], "bai1")
+        self.assertEqual(rereview[0]["row"]["kind"], "review")
+        self.assertEqual(
+            rereview[0]["row"]["src"],
+            "xrepo-rereview-TRPG-muse-400-c9001-def5678")
+        self.assertIn("[复审]", rereview[0]["row"]["title"])
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "rework-row"], [])
+
+    def test_unbound_verdict_new_head_by_time(self):
+        # 打回未绑头：头提交时刻晚于 verdict 评论即新头
+        snap = self._snap(
+            [self._comment("[bai1] /verdict changes ｜ 证据不足")],
+            head_sha="def5678cafebabe",
+            head_ts="2026-12-12T02:00:00Z")
+        actions = self._plan(snap, [self._row(state="done")])
+        self.assertEqual(
+            len([a for a in actions
+                 if a["kind"] == "rereview-row"]), 1)
+
+    def test_manual_rows_cover_and_pool_row_superseded(self):
+        # 手工兜底返工行已在板（标题带评论 id）：不重落；
+        # 未认领池待审行被取代自动收尾
+        snap = self._snap([self._comment(
+            "[bai1] /verdict changes@abc1234 ｜ 证据不足")])
+        pool = self._row(owner="pool", state="ready")
+        manual = self._row(
+            id=2, owner="bai6", state="ready", kind="",
+            src="", title="[返工] TRPG-muse PR #400 打回"
+                          "（verdict 评论 9001，手工兜底）")
+        actions = self._plan(snap, [pool, manual])
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "rework-row"], [])
+        self.assertEqual(
+            [a["done"] for a in actions if a["kind"] == "row-done"],
+            [1])
+
+    def test_pool_verdict_lands_rework_and_dones_pool(self):
+        # 池行未认领时成员 verdict：返工行照落、池行收尾
+        snap = self._snap([self._comment(
+            "[bai1] /verdict changes@abc1234 ｜ 证据不足")])
+        actions = self._plan(
+            snap, [self._row(owner="pool", state="ready")])
+        self.assertEqual(
+            len([a for a in actions if a["kind"] == "rework-row"]), 1)
+        self.assertEqual(
+            [a["done"] for a in actions if a["kind"] == "row-done"],
+            [1])
+
+    def test_invalid_or_approve_verdicts_land_nothing(self):
+        cases = [
+            # 非当前审查人署名
+            [self._comment("[bai2] /verdict changes@abc1234 ｜ 不行")],
+            # 作者自审打回
+            [self._comment("[bai6] /verdict changes@abc1234 ｜ 不行")],
+            # 无理由
+            [self._comment("[bai1] /verdict changes@abc1234")],
+            # 未授权评论者
+            [self._comment("[bai1] /verdict changes@abc1234 ｜ 不行",
+                           assoc="NONE")],
+            # 最新 verdict 已 approve（打回已被后续通过取代）
+            [self._comment("[bai1] /verdict changes@abc1234 ｜ 不行"),
+             self._comment("[bai1] /verdict approve@abc1234 ｜ 已改好",
+                           cid=9002, ts="2026-12-12T03:00:00Z")],
+        ]
+        for comments in cases:
+            actions = self._plan(self._snap(comments), [self._row()])
+            self.assertEqual(
+                [a for a in actions
+                 if a["kind"] in ("rework-row", "rereview-row")],
+                [], comments)
+
+    def test_snapshot_fetches_pr_comments_and_head(self):
+        # xrepos 快照补开放 PR 评论；头只在评论含 /verdict 时补
+        import xrepos
+        calls = []
+
+        def api(method, repo, path):
+            calls.append(path)
+            if "issues?state=open" in path:
+                return 200, [
+                    {"number": 400, "title": "[bai6] 某件", "body": "B",
+                     "pull_request": {"url": "u"}},
+                    {"number": 401, "title": "[bai6] 另一件",
+                     "body": "B", "pull_request": {"url": "u"}}]
+            if "issues?state=closed" in path:
+                return 200, []
+            if path.startswith("issues/400/comments"):
+                return 200, [{
+                    "id": 9001, "created_at": self.VTS,
+                    "body": "[bai1] /verdict changes@abc1234 ｜ 不行",
+                    "author_association": "OWNER",
+                    "user": {"login": "by940528-sudo"}}]
+            if path.startswith("issues/401/comments"):
+                return 200, [{
+                    "id": 9002, "created_at": self.VTS,
+                    "body": "[bai1] 接审",
+                    "author_association": "OWNER",
+                    "user": {"login": "by940528-sudo"}}]
+            if path == "pulls/400":
+                return 200, {"head": {"sha": "abc1234deadbeef"}}
+            if path == "commits/abc1234deadbeef":
+                return 200, {"commit": {"committer": {
+                    "date": "2026-12-12T00:30:00Z"}}}
+            return 404, {}
+
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("TRPG-muse",), now=NOW_I)
+        entry = snap["TRPG-muse"]
+        self.assertEqual(entry["pr_comments"]["400"][0]["id"], 9001)
+        self.assertEqual(entry["pr_heads"]["400"],
+                         {"sha": "abc1234deadbeef",
+                          "ts": "2026-12-12T00:30:00Z"})
+        self.assertNotIn("401", entry["pr_heads"])
+        self.assertNotIn("pulls/401", calls)
+
+
 class Ops94Test(unittest.TestCase):
     """ops#94 执行级终态断言：needs-human 真投递、--dry-run 覆盖
     live 零写入、降级计数披露。撤掉任一修复须变红（回退验证）。"""

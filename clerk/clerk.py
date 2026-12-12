@@ -1324,6 +1324,222 @@ XREPO_REPOS = xrepos.XREPO_REPOS  # 正本在 xrepos：对账范围五仓（含 
 _xrepo_linked = ghsource.linked_issue_numbers  # 唯一正本，不另立解析
 
 
+def _xrepo_expected_reviewer(ref_rows, author):
+    """该 PR 当前审查链的审查人：活审查/复审行优先，其次最近的
+    done 审查行；owner=pool（未认领）或作者本人（打回转移后）
+    不算审查人。认不出返回 None——池行未认领时任一成员（作者
+    除外）的 /verdict 都算数，与 plan_verdict 只认行 owner 的
+    本仓口径互补（池行 verdict 在本仓事件路因署名非 pool 而
+    noop，ops#197）。"""
+    cands = [r for r in ref_rows if is_review_row(r)
+             and r["owner"] not in ("pool", author)]
+    if not cands:
+        return None
+    cands.sort(key=lambda r: (r["state"] == "done",
+                              -(r.get("updated") or 0)))
+    return cands[0]["owner"]
+
+
+def _xrepo_verdicts(comments, author, members, expected):
+    """PR 评论 -> 有效 /verdict 列表（时刻升序）。有效＝格式可
+    解析、附理由、署名是现算成员、非作者自审、评论作者与仓的
+    关系过授权门（author_association 在场时判，缺失不拦——真实
+    快照恒带该字段）、且署名与当前审查链审查人一致（expected
+    为 None 时不限）。判读走 parse_verdict 唯一实现。"""
+    out = []
+    for c in comments or []:
+        v = parse_verdict(c.get("body") or "")
+        if not v or not v["reason"]:
+            continue
+        signer = parse_signer(c.get("body") or "")
+        if not signer or signer not in members:
+            continue
+        assoc = c.get("author_association")
+        if assoc and assoc not in ALLOWED_ASSOC:
+            continue
+        if author and signer == author:
+            continue
+        if expected and signer != expected:
+            continue
+        out.append({**v, "signer": signer, "cid": c.get("id"),
+                    "ts": _iso_epoch(c.get("created_at"))})
+    out.sort(key=lambda v: (v["ts"] or 0, v["cid"] or 0))
+    return out
+
+
+def _xrepo_row_covers(ref_rows, owner, mark, src, cid, sha7s, since_ts):
+    """已有行是否已覆盖本次义务（文员自造行与手工兜底行同判，
+    ops#197「手工兜底行已在板时不重落」）：同 ref 同 owner，且
+    src 全等（文员行幂等键，done 亦算人工已处置不复活），或
+    标题带 [返工]/[复审] 标记且含来源评论 id／相关头 sha7
+    （手工行惯例写法），或标记行在事件时刻之后有更新（手工行
+    未带 id/sha 时的兜底判据；上一轮的旧行更新时刻早于本轮
+    事件，不误判覆盖）。"""
+    for r in ref_rows:
+        if r["owner"] != owner:
+            continue
+        if src and r.get("src") == src:
+            return r
+        title = r.get("title") or ""
+        if mark not in title:
+            continue
+        if cid is not None and str(cid) in title:
+            return r
+        if any(s and s in title for s in sha7s):
+            return r
+        if since_ts and (r.get("updated") or 0) >= since_ts:
+            return r
+    return None
+
+
+def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
+    """⑤ verdict 返工/复审对账（ops#197）：跨仓 PR 评论不进本仓
+    事件面，/verdict changes 后返工行、返工新头后复审行此前靠
+    手工兜底。按开放 PR 的最新有效 verdict 与当前头判读：
+    changes 且头未变 -> [返工] 行落作者；changes 且已有新头
+    （verdict 绑头 sha 与当前头不一致，或无绑头时头提交时刻
+    晚于 verdict 评论）-> [复审] 行指回原审查人（同一审查链，
+    不重新落池）。幂等：文员行 src 带来源评论 id（复审另带新
+    头 sha7），同 PR 同头同类行不重复建；手工兜底行与本仓
+    事件路已转移的行算覆盖（见 _xrepo_row_covers）；义务已
+    落到作者/原审查人后，未认领的池待审行被取代、自动收尾
+    （与 ③ 同口径只动 pool/ready）。最新 verdict 为 approve
+    时不动（合入走审查者本人）；作者认不出且需返工行、当前
+    头未知、新头判不准时出声跳过，不盲落。五仓同跑：本仓
+    事件路已处理的靠覆盖判据去重，池行 verdict 与返工复审
+    由本段补齐。轮次计数不在本段（与手工兜底现状同口径）。"""
+    actions = []
+    members = _members(rows, stamps)
+    pr_comments = data.get("pr_comments") or {}
+    pr_heads = data.get("pr_heads") or {}
+    for pr in data.get("open_prs") or []:
+        n = pr.get("number")
+        if n is None:
+            continue
+        comments = pr_comments.get(str(n))
+        if not comments:
+            continue  # 无评论/读取失败（降级已披露）：无 verdict 可判
+        if not any("/verdict" in (c.get("body") or "")
+                   for c in comments):
+            continue
+        ref = teamlib.make_ref(repo, n)
+        ref_rows = [r for r in rows if r["ref"] == ref]
+        ml = parse_machine_line(pr.get("body") or "", members)
+        author = ml.get("author")
+        if not author and (pr.get("title") or "").startswith("["):
+            author = parse_signer(pr.get("title") or "")
+        expected = _xrepo_expected_reviewer(ref_rows, author)
+        verdicts = _xrepo_verdicts(comments, author, members, expected)
+        if not verdicts:
+            continue
+        v = verdicts[-1]
+        if v["action"] != "changes":
+            continue
+        signer, cid = v["signer"], v["cid"]
+        head = pr_heads.get(str(n)) or {}
+        head_sha = head.get("sha") or ""
+        if not head_sha:
+            actions.append(noop(
+                f"verdict 对账：{repo} PR #{n} 已打回（评论 {cid}）"
+                f"但当前头未知，本轮不落行"))
+            continue
+        head7 = head_sha[:7]
+        head_ts = _iso_epoch(head.get("ts"))
+        if v["sha"]:
+            new_head = not head_sha.startswith(v["sha"])
+        elif head_ts and v["ts"]:
+            new_head = head_ts > v["ts"]
+        else:
+            actions.append(noop(
+                f"verdict 对账：{repo} PR #{n} 打回未绑头且头时刻"
+                f"未知，判不准是否已有返工新头，本轮不落行"))
+            continue
+        if not new_head:
+            if not author:
+                actions.append(noop(
+                    f"verdict 对账：{repo} PR #{n} 已打回（评论 "
+                    f"{cid}）但作者代号认不出，返工行无处落"))
+                continue
+            src = f"xrepo-verdict-{repo}-{n}-c{cid}"
+            cover = _xrepo_row_covers(
+                ref_rows, author, "[返工]", src, cid,
+                [v["sha"][:7] if v["sha"] else head7], v["ts"])
+            if not cover:
+                # 本仓事件路已把审查行转移给作者（meta.rounds_src
+                # 记来源评论）：义务已落，不另建返工行。
+                cover = next(
+                    (r for r in ref_rows
+                     if r["owner"] == author and is_review_row(r)
+                     and f"c{cid}" in bookkeep.rounds_srcs(
+                         teamlib.parse_meta(r.get("meta", "")))),
+                    None)
+            if not cover:
+                reason = teamlib.clean_field(v["reason"])[:80]
+                actions.append({
+                    "kind": "rework-row",
+                    "text": (f"verdict 对账建返工行给 {author}："
+                             f"ref={ref}，{repo} PR #{n} 被 {signer} "
+                             f"打回（评论 {cid}），板上无覆盖行"),
+                    "writes": 1, "draft": None,
+                    "row": {"owner": author, "state": "ready",
+                            "ref": ref, "kind": "work", "src": src,
+                            "title": (f"[返工] {repo} PR #{n} 打回"
+                                      f"（{signer} /verdict changes"
+                                      f"@{v['sha'][:7] if v['sha'] else head7}"
+                                      f" 评论 {cid}）：{reason}；原分支"
+                                      f"改完推新头后复审指回 {signer}"
+                                      f"（文员对账自动落行，"
+                                      f"by940528-sudo/muse-ops#197）"),
+                            "meta": teamlib.fmt_meta(
+                                {"verdict_cid": str(cid),
+                                 "reviewer": signer,
+                                 "head": head7})}})
+        else:
+            src = f"xrepo-rereview-{repo}-{n}-c{cid}-{head7}"
+            cover = _xrepo_row_covers(
+                ref_rows, signer, "[复审]", src, cid, [head7],
+                head_ts)
+            if not cover:
+                # 原审查人已持有指向当前头的活审查行：义务已在
+                # 其名下，不另建复审行。
+                cover = next(
+                    (r for r in ref_rows
+                     if r["owner"] == signer
+                     and r["state"] != "done" and is_review_row(r)
+                     and teamlib.parse_meta(
+                         r.get("meta", "")).get("head") == head7),
+                    None)
+            if not cover:
+                actions.append({
+                    "kind": "rereview-row",
+                    "text": (f"verdict 对账建复审行给 {signer}："
+                             f"ref={ref}，{repo} PR #{n} 返工新头 "
+                             f"{head7}，板上无覆盖行"),
+                    "writes": 1, "draft": None,
+                    "row": {"owner": signer, "state": "ready",
+                            "ref": ref, "kind": "review", "src": src,
+                            "title": (f"[复审] {repo} PR #{n} 返工新头 "
+                                      f"{head7}：原审查人 {signer} "
+                                      f"复审（打回评论 {cid}，文员"
+                                      f"对账自动落行，"
+                                      f"by940528-sudo/muse-ops#197）"),
+                            "meta": teamlib.fmt_meta(
+                                {"verdict_cid": str(cid),
+                                 "head": head7})}})
+        # 义务已落作者/原审查人（本轮新建或已有覆盖行）：未认领
+        # 池待审行被取代，自动收尾，免他人再认领审旧头。
+        for r in ref_rows:
+            if (r["state"] == "ready" and r["owner"] == "pool"
+                    and is_review_row(r)):
+                actions.append({
+                    "kind": "row-done",
+                    "text": (f"verdict 对账收尾：{repo} PR #{n} 已"
+                             f"打回，池待审行 #{r['id']} 被返工/复审"
+                             f"行取代，自动置 done"),
+                    "writes": 1, "draft": None, "done": r["id"]})
+    return actions
+
+
 def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
     """跨仓对账（M7）：拿五仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
     与活板对账，只补有真实消费者的缺，不新造动作类型：
@@ -1350,7 +1566,11 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
        超 T1（teamlib.T1_SEC，与静默检出同尺）无人认领 -> 落池行
        点名值日三人催办（kind=check、src=clerk-review-esc-<仓>-<号>，
        同键活行在板则不重落；iolive (kind, src) 去重是第二道）。
-    muse-pings 本仓只做 ①③④（2026-12-11 补入对账）：本仓事件轮静默
+    ⑤ verdict 返工/复审（ops#197）：开放 PR 最新有效 /verdict
+       changes 且头未变 -> [返工] 行落作者；已有返工新头 ->
+       [复审] 行指回原审查人；手工兜底行已在板不重落，未认领
+       池待审行被取代自动收尾。判据正本 plan_xrepo_verdict_rows。
+    muse-pings 本仓只做 ①③④⑤（2026-12-11 补入对账）：本仓事件轮静默
     丢行后无任何重试，对账是唯一的补缺路径；②不适用于本仓——本仓
     合入关单有事件链第 1 步的核行流程，不由对账代关。
     快照缺失（未接 gh 源的干跑）-> 整段跳过；单仓 error -> 出声跳过；
@@ -1423,8 +1643,11 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
                 "text": (f"跨仓对账收尾：{repo} PR #{n} {how}，文员待审行"
                          f" #{r['id']}（pool 未认领）自动置 done"),
                 "writes": 1, "draft": None, "done": r["id"]})
+        # ⑤ verdict 返工/复审对账（ops#197）：五仓同跑，本仓靠
+        # 覆盖判据与事件路去重。
+        actions += plan_xrepo_verdict_rows(repo, data, rows, stamps)
         if repo == "muse-pings":
-            continue  # 本仓只补审查行：合入关单走事件链第 1 步，不代关
+            continue  # 本仓合入关单走事件链第 1 步，不代关
         bodies = data.get("issue_bodies") or {}
         states = data.get("issue_states") or {}
         for pr in data.get("merged_prs") or []:

@@ -47,6 +47,14 @@
                                           # （文员自动关单证据面＋评论请裁
                                           # 捕手，ops#143）；读取失败该号
                                           # 值为 None
+      "pr_comments": {"<PR号>": [同 issue_comments 形...]},
+                                          # 五仓开放 PR 评论（ops#197
+                                          # verdict 返工/复审对账证据面）；
+                                          # 读取失败该号值为 None
+      "pr_heads": {"<PR号>": {"sha", "ts"}},  # 仅评论含 /verdict
+                                          # 字样的开放 PR 补取（头提交
+                                          # committer 时刻 ISO）；读取
+                                          # 失败该号值为 None
       "error": "...",        # 该仓读取失败时只有此键
       "degraded": [...]}}    # 截断/非 list 逐项降级说明，planner 披露
 plan 侧只消费快照，不感知来源（与 GhSource 同分工）。
@@ -136,7 +144,8 @@ class XRepoSource:
             entry = {"open_prs": [], "open_issues": [], "merged_prs": [],
                      "closed_prs": [],
                      "issue_bodies": {}, "issue_states": {},
-                     "issue_comments": {}, "degraded": []}
+                     "issue_comments": {}, "pr_comments": {},
+                     "pr_heads": {}, "degraded": []}
             try:
                 opened, deg = self._list_issues(full, "open")
                 if deg:
@@ -181,7 +190,65 @@ class XRepoSource:
                 entry = {"error": f"{type(e).__name__}: {e}"}
             snap[repo] = entry
         self._ops_autoclose_extras(snap)
+        self._pr_verdict_extras(snap)
         return snap
+
+    @staticmethod
+    def _comment_item(c):
+        return {"id": c.get("id"),
+                "body": c.get("body") or "",
+                "created_at": c.get("created_at") or "",
+                "html_url": c.get("html_url") or "",
+                "author_association": c.get("author_association"),
+                "author_login": (c.get("user") or {}).get("login")}
+
+    def _pr_verdict_extras(self, snap):
+        """verdict 返工/复审对账的证据面补齐（ops#197，五仓开放 PR）：
+        跨仓 PR 评论不进 muse-pings 本仓事件面，/verdict 打回与返工
+        新头只能靠对账扫描判读——补每张开放 PR 的评论（分页取全，
+        与自动关单同口径：证据面不全不判）与当前头。头只在评论含
+        /verdict 字样时补取（无 verdict 无返工/复审可判，省扇出）；
+        判读口径在 clerk planner，本层只搬事实、不解析命令。
+        逐项失败只降级披露：评论/头读不到记 None，planner 本轮
+        跳过该 PR，不拿截断证据落行。"""
+        for repo, entry in snap.items():
+            if not entry or entry.get("error"):
+                continue
+            full = f"{OWNER}/{repo}"
+            for pr in entry.get("open_prs") or []:
+                n = pr.get("number")
+                if n is None:
+                    continue
+                try:
+                    data = self._get_comments(full, n)
+                except Exception as e:
+                    entry["pr_comments"][str(n)] = None
+                    entry["degraded"].append(
+                        f"{repo} PR #{n} 评论读取失败"
+                        f"（{type(e).__name__}: {e}），verdict 对账"
+                        f"本轮跳过该 PR")
+                    continue
+                comments = [self._comment_item(c) for c in data]
+                entry["pr_comments"][str(n)] = comments
+                if not any("/verdict" in c["body"] for c in comments):
+                    continue
+                try:
+                    d = self._get(full, f"pulls/{n}") or {}
+                    sha = (d.get("head") or {}).get("sha") or ""
+                    if not sha:
+                        raise RuntimeError("pulls 响应无 head sha")
+                    cd = self._get(full, f"commits/{sha}") or {}
+                    commit = cd.get("commit") or {}
+                    ts = ((commit.get("committer") or {}).get("date")
+                          or (commit.get("author") or {}).get("date")
+                          or "")
+                    entry["pr_heads"][str(n)] = {"sha": sha, "ts": ts}
+                except Exception as e:
+                    entry["pr_heads"][str(n)] = None
+                    entry["degraded"].append(
+                        f"{repo} PR #{n} 当前头读取失败"
+                        f"（{type(e).__name__}: {e}），verdict 对账"
+                        f"本轮跳过该 PR")
 
     def _get_comments(self, repo_full, n):
         """候选单评论分页取全：评论默认按最旧在前分页，只取第一页
@@ -254,13 +321,7 @@ class XRepoSource:
             try:
                 data = self._get_comments(full, n)
                 ops["issue_comments"][str(n)] = [
-                    {"id": c.get("id"),
-                     "body": c.get("body") or "",
-                     "created_at": c.get("created_at") or "",
-                     "html_url": c.get("html_url") or "",
-                     "author_association": c.get("author_association"),
-                     "author_login": (c.get("user") or {}).get("login")}
-                    for c in data]
+                    self._comment_item(c) for c in data]
             except Exception as e:
                 ops["issue_comments"][str(n)] = None
                 ops["degraded"].append(
