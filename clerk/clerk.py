@@ -1470,8 +1470,12 @@ def plan_ops_issue_coverage(ev, rows, now):
 # 人工代关靠值日巡查扫活板，GitHub 单据侧没有捕手（2026-12-12 实测
 # 29 单 open 中 9 单证据齐全却无人关，最长滞留逾日）。证据三件套
 # 全齐才关：① 关联 PR 已合入（有 dev 的仓须合入 main 才算落地，
-# 只到 dev 不算）② 板行 done 或验收人/作者亲笔「可关」③ 无未决
+# 只到 dev 不算）② 板行 done 或作者/行 owner 亲笔「可关」③ 无未决
 # 阻塞（无活行、无 blocked_by 未清、无未决请裁）。判不准一律不关。
+# 关单不必须有验收（2026-12-12 用户新口径）：「可关」声明只认
+# 作者或本单板行 owner 的完成声明，不再解析正文「验收人」字段、
+# 不认验收人身份；缺证据催办同理落给行 owner／原作者，不设
+# 「缺验收」类别——补证据是干活的人的事，不等验收人点头。
 # base 没取到＝落地未知：不判关，也不落 landing 催办（判不准不催，
 # 快照侧 degraded 已披露）。缺一环且 PR 合入满 3 小时、无活行覆盖
 # 所缺事项 -> 落催办行给责任人，同单同缺环只落一行（行 src＋单内
@@ -1549,6 +1553,20 @@ def _pr_landed_main(linked_pr):
     return _pr_base_state(linked_pr) == "landed"
 
 
+def _evidence_nudge_owner(mine, author):
+    """关单缺证据催办的落点（2026-12-12 新口径，不再认验收人）：
+    本单板行 owner（行号最大＝最近的责任行；文员自己的催办行
+    不算）-> 原作者 -> pool。"""
+    cands = [r for r in mine
+             if not str(r.get("src") or "").startswith(
+                 "ops-autoclose-nudge-")]
+    for r in sorted(cands, key=lambda r: r["id"], reverse=True):
+        owner = r.get("owner") or ""
+        if re.fullmatch(teamlib.MEMBER_SHAPE, owner):
+            return owner
+    return author or "pool"
+
+
 def plan_ops_autoclose(ev, rows, now, stamps=None):
     """文员自动关单＋催办（仅 schedule 扫描、仅 muse-ops 开放单）。
     消费 xrepo 快照的 muse-ops 条目（open_issues＋issue_comments）
@@ -1591,9 +1609,14 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
                 r["blocked_by"], by_id, archived_ids)
             for r in done_rows)
         body = issue.get("body") or ""
-        m_acc = re.search(r"验收人\s*[:：]\s*([^\s｜|。；]+)", body)
-        acceptor = m_acc.group(1) if m_acc else None
         author = parse_signer(body)
+        # 「可关」声明的认人范围（2026-12-12 新口径）：作者＋本单
+        # 板行 owner。两者都取不到时才放宽到全体成员（旧单据常
+        # 无署名、无板行，放宽保住可用性；代价是认人不严，靠
+        # ③无未决阻塞与声明型阻塞兜底）。
+        row_owners = {r.get("owner") for r in mine
+                      if re.fullmatch(teamlib.MEMBER_SHAPE,
+                                      r.get("owner") or "")}
         marker = None
         marker_idx = -1
         pending_ruling = False
@@ -1618,8 +1641,7 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
             signer = parse_signer(cb)
             if (signer and _CLOSABLE_RE.search(cb)
                     and not _CLOSABLE_NEG_RE.search(cb)):
-                allowed = {s for s in (acceptor, author)
-                           if s and re.fullmatch(teamlib.MEMBER_SHAPE, s)}
+                allowed = ({author} if author else set()) | row_owners
                 if not allowed:
                     allowed = members
                 if signer in allowed:
@@ -1638,7 +1660,7 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
             if row_evidence:
                 middle = f"＋板行 #{done_id} done"
             else:
-                middle = "＋验收人/作者亲笔「可关」"
+                middle = "＋作者/行 owner 亲笔「可关」"
             actions.append({
                 "kind": "close-issue",
                 "text": (f"文员自动关单 muse-ops#{n}（PR {pr['repo']}"
@@ -1674,9 +1696,10 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
             kind, label, owner = (
                 "declared", "单内声明未满足/暂缓关单", "pool")
         elif not row_evidence and not marker:
-            kind, label = "evidence", "验收/关单证据"
-            owner = acceptor if (acceptor and re.fullmatch(
-                teamlib.MEMBER_SHAPE, acceptor)) else "pool"
+            # 缺证据催办：不设「缺验收」类别（2026-12-12 新
+            # 口径），落给行 owner／原作者（见 _evidence_nudge_owner）。
+            kind, label = "evidence", "关单证据"
+            owner = _evidence_nudge_owner(mine, author)
         else:
             continue  # 证据齐却未关属判不准情形：不关也不催，留值日
         src = f"ops-autoclose-nudge-{n}-{kind}"
