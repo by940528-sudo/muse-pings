@@ -97,6 +97,13 @@ def entity_comments(api, ref):
     return [c.get("body") or "" for c in data if isinstance(c, dict)]
 
 
+def parse_verdict(body):
+    """单条评论正文 -> /verdict 判读 {action, sha, reason} 或 None
+    （clerk.parse_verdict 唯一实现，只转调；worldio 增量取 verdict
+    评论时逐条判读并自带时刻/署名，不另立判读口径）。"""
+    return _clerk().parse_verdict(body)
+
+
 def verdicts_in_comments(bodies):
     """评论正文列表 -> /verdict 判读列表（clerk.parse_verdict 唯一
     实现，查询层只转调——与文员同口径，设计稿第 3 步验收判据）。"""
