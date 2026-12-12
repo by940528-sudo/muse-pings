@@ -40,6 +40,8 @@ class FakeApi:
         self.comments = []
         self.fail_list = False
         self.fail_pulls = False
+        self.fail_commits = False
+        self.mergeable_state = "clean"
 
     def __call__(self, method, repo, path):
         self.calls.append((repo, path))
@@ -58,10 +60,12 @@ class FakeApi:
             if self.fail_pulls:
                 return 500, {"message": "boom"}
             return 200, {"state": "open", "merged_at": None,
-                         "mergeable_state": "clean",
+                         "mergeable_state": self.mergeable_state,
                          "head": {"sha": "abc1234def", "ref": "work/bai2/x"},
                          "base": {"ref": "main"}}
         if base.startswith("commits/"):
+            if self.fail_commits:
+                return 500, {"message": "boom"}
             return 200, {"commit": {"committer": {
                 "date": "2026-12-13T00:30:00Z"}}}
         if base.endswith("/comments"):
@@ -164,6 +168,79 @@ class FetchFactsTest(unittest.TestCase):
         self.assertEqual(retry["facts"]["prs"][0]["head_sha"],
                          "abc1234def")
         self.assertEqual(retry["degraded"], [])
+
+    def test_commits_failure_retries_and_recovers(self):
+        # bai9 打回（pings#77 评论 7659835676）：头提交时刻补取
+        # 失败后 updated_at 未变，旧 _pr_incomplete 不含
+        # head_pushed_at，边界去重跳过、永不重试且 degraded 消失。
+        self.api.fail_commits = True
+        got = self.fetch()
+        pr = got["facts"]["prs"][0]
+        self.assertEqual(pr["head_sha"], "abc1234def")
+        self.assertEqual(pr["head_pushed_at"], "")
+        self.assertTrue(any("头提交时刻读取失败" in d
+                            for d in got["degraded"]))
+        self.assertEqual(got["watermarks"][REPO], "2026-12-13T01:00:00Z")
+        self.api.fail_commits = False
+        prev = {"facts": got["facts"], "watermarks": got["watermarks"]}
+        retry = self.fetch(prev=prev)
+        # updated_at 未变也必须重试补取并补齐、degraded 清空
+        self.assertEqual(retry["changed"]["prs"], 1)
+        self.assertEqual(retry["facts"]["prs"][0]["head_pushed_at"],
+                         "2026-12-13T00:30:00Z")
+        self.assertEqual(retry["facts"]["branches"][0]["head_pushed_at"],
+                         "2026-12-13T00:30:00Z")
+        self.assertEqual(retry["degraded"], [])
+
+    def test_mergeable_unknown_open_retries_closed_does_not(self):
+        # 开放 PR mergeable unknown＝GitHub 异步未算完：未齐，
+        # 压水位+出声，下轮重试；已关 PR 恒 unknown，不算未齐，
+        # 否则水位被永久压住。
+        self.api.mergeable_state = "unknown"
+        got = self.fetch()
+        self.assertEqual(got["facts"]["prs"][0]["mergeable"], "unknown")
+        self.assertTrue(any("补取未齐" in d and "mergeable" in d
+                            for d in got["degraded"]))
+        self.assertEqual(got["watermarks"][REPO], "2026-12-13T01:00:00Z")
+        self.api.mergeable_state = "clean"
+        prev = {"facts": got["facts"], "watermarks": got["watermarks"]}
+        retry = self.fetch(prev=prev)
+        self.assertEqual(retry["changed"]["prs"], 1)
+        self.assertEqual(retry["facts"]["prs"][0]["mergeable"], "clean")
+        self.assertEqual(retry["degraded"], [])
+        # 已关（已合）PR：mergeable unknown 不重试、不出声
+        self.api.items = [pr_item(2, "2026-12-13T01:00:00Z",
+                                  merged_at="2026-12-13T01:30:00Z",
+                                  state="closed")]
+        self.api.mergeable_state = "unknown"
+        closed = self.fetch()
+        self.assertEqual(closed["facts"]["prs"][0]["mergeable"],
+                         "unknown")
+        self.assertEqual(closed["degraded"], [])
+        self.api.calls.clear()
+        prev = {"facts": closed["facts"],
+                "watermarks": closed["watermarks"]}
+        again = self.fetch(prev=prev)
+        self.assertEqual(len(self.api.calls), 1)  # 仅列表，零补取
+        self.assertEqual(again["changed"], {"prs": 0, "issues": 0})
+
+    def test_pr_incomplete_covers_each_supplemented_field(self):
+        # 同类覆盖：成功补取必齐的字段逐个缺失都算未齐，
+        # 不只修 head_pushed_at 个例。
+        complete = {"state": "open", "head_sha": "abc",
+                    "head_branch": "work/bai2/x", "base_ref": "main",
+                    "head_pushed_at": "2026-12-13T00:30:00Z",
+                    "mergeable": "clean", "verdicts": []}
+        self.assertFalse(worldio._pr_incomplete(complete))
+        for field, empty in [("head_sha", ""), ("head_branch", ""),
+                             ("base_ref", ""), ("head_pushed_at", ""),
+                             ("verdicts", None),
+                             ("mergeable", "unknown")]:
+            pr = dict(complete, **{field: empty})
+            self.assertTrue(worldio._pr_incomplete(pr), field)
+            self.assertIn(field, worldio._pr_missing(pr))
+        closed = dict(complete, state="closed", mergeable="unknown")
+        self.assertFalse(worldio._pr_incomplete(closed))
 
     def test_repo_list_derives_from_registry(self):
         old = teamlib.REPO_REGISTRY

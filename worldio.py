@@ -19,8 +19,12 @@
    实体零补取。since 为包含式（>=），水位边界实体会被重读，
    靠 updated_at 比对去重、不重复补取。单仓失败只降级该仓：
    保留旧实体、水位不推进、degraded 出声，不拖垮整轮；
-   PR 补取失败时水位只推进到失败实体之前，保证下轮重读重试，
-   事实取不到记 None/unknown，不冒充无事（设计 §2.2）。
+   PR 补取未齐（详情/头分支/头时刻/verdict 任一缺失，或开放 PR
+   的 mergeable 仍 unknown——GitHub 异步未算完）时水位压到该
+   实体处、degraded 出声，保证下轮重读重试，事实取不到记
+   None/unknown，不冒充无事（设计 §2.2）。已关 PR 的
+   mergeable_state 恒 unknown（实测已合 PR 亦然），对已关 PR
+   不算未齐，否则水位被永久压住、每轮重补全部已合 PR。
 2. git 读板与戳：board/（main）与 stamps/（stamps 孤儿分支）
    经 git fetch + ls-tree + cat-file --batch 批量读，零 REST；
    解析复用 teamlib.parse_board_checked / parse_stamp 唯一实现。
@@ -159,11 +163,34 @@ def _pr_fact(repo, item):
             "url": item.get("html_url") or "", "verdicts": None}
 
 
+def _pr_missing(pr):
+    """补取未齐的字段名清单：成功补取必齐的字段任一缺失即未齐。
+    head_sha/head_branch/base_ref 来自 pulls 详情、head_pushed_at
+    来自头提交、verdicts 来自评论，三步任一步失败或返回空值
+    都落在这里（不逐个失败形态打补丁）；开放 PR 的 mergeable
+    unknown 是 GitHub 异步未算完、同样未齐，已关 PR 恒 unknown
+    不算（见文件头）。"""
+    missing = []
+    if not pr.get("head_sha"):
+        missing.append("head_sha")
+    if not pr.get("head_branch"):
+        missing.append("head_branch")
+    if not pr.get("base_ref"):
+        missing.append("base_ref")
+    if not pr.get("head_pushed_at"):
+        missing.append("head_pushed_at")
+    if pr.get("verdicts") is None:
+        missing.append("verdicts")
+    if pr.get("state") == "open" \
+            and pr.get("mergeable") in ("", "unknown", None):
+        missing.append("mergeable")
+    return missing
+
+
 def _pr_incomplete(pr):
-    """上一份快照里补取未齐的 PR（详情/头时刻/verdict 任一缺失）：
-    本轮重读到时即使 updated_at 未变也要重试补取。"""
-    return (not pr.get("head_sha") or pr.get("verdicts") is None
-            or not pr.get("base_ref"))
+    """补取未齐的 PR：重读到时即使 updated_at 未变也要重试补取，
+    且水位压到该实体处保证下轮必被重读（见 fetch_facts）。"""
+    return bool(_pr_missing(pr))
 
 
 def _get(meter, repo, path):
@@ -217,8 +244,9 @@ def _comments(meter, repo, number):
 
 def _supplement_pr(meter, pr, degraded):
     """补一张变更 PR 的 pulls 详情、头提交时刻与 verdict 评论。
-    任一步失败：对应字段留空/None、degraded 出声、返回 False
-    （调用方据此压住水位，下轮重读重试）。"""
+    任一步失败：对应字段留空/None、degraded 出声、返回 False。
+    请求成功但字段未齐（_pr_missing 非空）由调用方同样压住
+    水位下轮重试。"""
     repo, n = pr["repo"], pr["number"]
     ok = True
     try:
@@ -363,7 +391,16 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
         results = list(pool.map(supplement, jobs))
     for (repo, pr, old, updated), (ok, deg) in zip(jobs, results):
         degraded += deg
-        if not ok:
+        missing = _pr_missing(pr)
+        if missing:
+            # 补取未齐一律压水位：只靠 _pr_incomplete 判重试不够，
+            # 水位越过该实体后下轮 since 根本重读不到它。失败
+            # 形态已在 _supplement_pr 逐项出声；请求成功但字段
+            # 未齐（mergeable 未算完/详情字段空）在此补出声。
+            if ok:
+                degraded.append(
+                    f"{repo}#{pr['number']} PR 补取未齐"
+                    f"（{'/'.join(missing)}），水位压住下轮重试")
             info = per_repo[repo]
             if not info["hold_at"] or updated < info["hold_at"]:
                 info["hold_at"] = updated
