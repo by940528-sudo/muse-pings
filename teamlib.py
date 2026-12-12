@@ -359,7 +359,7 @@ def normalize_ref(ref):
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
 
 _STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
-               "team_ver", "brief_ver", "round_gap")
+               "team_ver", "brief_ver", "round_gap", "next_interval_min")
 
 
 def _stamp_int(v):
@@ -373,14 +373,15 @@ def parse_stamp(text):
     """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
 
     返回 {epoch, used_pct, quota_rem, reset_at, team_ver, brief_ver,
-    round_gap, raw}：数值字段为 int 或 None（reset_at 为 epoch），
+    round_gap, next_interval_min, raw}：数值字段为 int 或 None
+    （reset_at 为 epoch，next_interval_min 为 15/45 或 None），
     raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
         return None
     out = {"epoch": int(lines[0]), "used_pct": None, "quota_rem": None,
            "reset_at": None, "team_ver": None, "brief_ver": None,
-           "round_gap": None, "raw": {}}
+           "round_gap": None, "next_interval_min": None, "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
             continue
@@ -389,7 +390,7 @@ def parse_stamp(text):
         if k not in _STAMP_KEYS or not v:
             continue
         out["raw"][k] = v
-        if k in ("used_pct", "quota_rem"):
+        if k in ("used_pct", "quota_rem", "next_interval_min"):
             out[k] = _stamp_int(v)
         elif k == "reset_at":
             try:
@@ -452,6 +453,26 @@ def quota_numbers(meta, t):
     # √t 公式唯一正本在 quota_allows_new_work，此处只做字符串形状适配
     _allowed, u, tt, limit = quota_allows_new_work(u * 100, end, t)
     return u, tt, limit, meta.get("quota_rem") or "unknown"
+
+
+# team next 预定任务档位（ops#196）：未超 √t 软线 15 分钟一轮，
+# 超线 45 分钟一轮。档位只调预定任务的实际间隔，永不跳过 team next
+# 落戳（ops#198 用户口径：退避不许断戳、已分配活照常推进）。
+INTERVAL_UNDER_MIN = 15
+INTERVAL_OVER_MIN = 45
+
+
+def next_interval_min(meta, t):
+    """本轮应把 team next 预定任务切到的间隔（分钟）：脚本自算，
+    执行 agent 照 team next 输出的 NEXT_INTERVAL_MIN 机读行用
+    cron.update 切自己任务的 schedule（机制内自算自切，ops#196）。
+    超 √t 线 → 45；软档内 → 15；额度 unknown → 15（中间路径：
+    先保连接与落戳，不因取不到数降频）。√t 随时间推移一周内可多次
+    跨线，本函数每轮现算、双向切换，不靠人工改周期。"""
+    qn = quota_numbers(meta, t)
+    if qn is not None and qn[0] > qn[2]:
+        return INTERVAL_OVER_MIN
+    return INTERVAL_UNDER_MIN
 
 
 def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
@@ -626,3 +647,4 @@ def duty_lines(rows, stamp_meta, now):
              "仅 TRPG-muse 与 muse-btc 有 dev→main，由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
              "游戏仓合完放行 bai0 拉取并更新游戏空间（TRPG-muse／muse-btc 合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
     return [head, route]
+
