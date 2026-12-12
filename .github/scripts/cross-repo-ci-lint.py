@@ -6,15 +6,18 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
 其余仓同版 vendored 副本，改口径先改正本再同步各仓（版本号见 VERSION）。
 覆盖 BRIEF 4/6/8/9/11/17 的机械部分：
  4 PR base 校验＋正文必填栏＋PR 头 Agent: baiN 机读行（作者识别以此为准，
-   与正文执行人及所引板行 owner 一致）；6 新单仓 lint；8 引用防误链；
- 9 落后/冲突；11 中大件先例核对非空；17 archive 落点。
+   与首部执行人及所引板行 owner 一致；release dev->main 豁免，与正文必填栏同口径）；
+ 6 新单仓 lint；8 引用防误链；
+ 9 落后/冲突；11 中大件先例核对非空；17 archive 落点；
+ 工单机读头合同 lint（by940528-sudo/muse-ops#301，tools/wo-contract-lint.py，
+ 仅 muse-ops 仓内有该工具时生效，vendored 副本无工具自动跳过）。
 存量 PR 无 Agent 行不设豁免：下次 edited/synchronize/reopened 触发本校验
 即红，作者在正文首部补 Agent: baiN 后转绿，未补不合入。
 仓清单与 muse-pings teamlib.REPO_REGISTRY 对齐（六仓，含 muse-math）。
 """
 import json, os, re, subprocess, sys
 
-VERSION = "2"
+VERSION = "3"
 OWNER = "by940528-sudo"
 # 仓全名 -> (ref 短名, PR 目标分支)
 REPOS = {
@@ -57,7 +60,7 @@ def parse_agent(body):
 
 def check_agent(body, board_owner=None):
     """PR 头 Agent 机读行校验（设计 §4.3）：首部恰一行 Agent: baiN，
-    与正文执行人（若写）及所引板行 owner（board_owner 传入时）一致。
+    与首部执行人（若写）及所引板行 owner（board_owner 传入时）一致。
     board_owner 由 main 按 parse_agent 的板行号现读活板传入。"""
     head = "\n".join(_head_lines(body))
     vals = re.findall(r"(?m)^Agent:[ \t]*(bai\d+)[ \t]*$", head)
@@ -70,7 +73,7 @@ def check_agent(body, board_owner=None):
     fails = []
     m = re.search(r"执行人\s*[:：]\s*(bai\d+)", head)
     if m and m.group(1) != agent:
-        fails.append(f"PR 头 Agent: {agent} 与正文执行人 {m.group(1)} 不一致，作者识别以 Agent 行为准")
+        fails.append(f"PR 头 Agent: {agent} 与首部执行人 {m.group(1)} 不一致，作者识别以 Agent 行为准")
     if board_owner is not None and board_owner != agent:
         _, row = parse_agent(body)
         fails.append(f"PR 头 Agent: {agent} 与板行 {row} owner={board_owner} 不一致："
@@ -110,6 +113,16 @@ def fetch_board_owner(row):
         return None, f"板行 {row} 活板行解析失败：表头/行列不齐"
     return None, f"板行 {row} owner 现读失败（{last}）：活板读不到时不放行，稍后重跑 CI"
 
+
+def check_agent_pr(body, release=False, board_owner=None, board_err=None):
+    """PR 层 Agent 校验入口：release（dev->main 搬运）豁免，与 check_pr_body/
+    check_precedent 同口径；非 release 才判 Agent 行并带板行现读错误。"""
+    if release:
+        return []
+    fails = check_agent(body, board_owner)
+    if board_err:
+        fails.append(board_err)
+    return fails
 
 def check_refs(text):
     text = text or ""
@@ -152,6 +165,43 @@ def check_new_issue(repo, action="opened"):
         return [f"新单统一开 {OWNER}/muse-ops（BRIEF 6），本单开在 {repo}；存量单原地办结不搬家"]
     return []
 
+def check_wo_contract(title, body):
+    """机读头合同 lint：复用 tools/wo-contract-lint.py 的 lint()，不另写判据。"""
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "..", "..", "tools", "wo-contract-lint.py")
+    if not os.path.exists(tool):
+        return []
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("wo_contract_lint", tool)
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return [f"合同 lint：{e}" for e in mod.lint(title, body)["errors"]]
+
+def comment_wo_lint(repo, number, fails):
+    """lint 结果回帖：同一条标记评论更新、不刷屏；通过后改 ✅。"""
+    import urllib.request
+    marker = "<!-- wo-contract-lint -->"
+    def api(method, path, data=None):
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{OWNER}/{repo}/{path}",
+            data=json.dumps(data).encode() if data else None, method=method,
+            headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                     "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req) as resp:
+            return json.loads(resp.read() or b"null")
+    if fails:
+        text = (marker + "\n**合同 lint 未通过**（机读头口径见设计 §2.1，"
+                "模板 `.github/ISSUE_TEMPLATE/work-order.md`）：\n\n"
+                + "\n".join(f"- {f}" for f in fails)
+                + "\n\n改完正文后 lint 自动复检。")
+    else:
+        text = marker + "\n✅ 合同 lint 通过。"
+    existing = [c["id"] for c in api("GET", f"issues/{number}/comments?per_page=100")
+                if (c.get("body") or "").startswith(marker)]
+    if existing:
+        api("PATCH", f"issues/comments/{existing[0]}", {"body": text})
+    elif fails:
+        api("POST", f"issues/{number}/comments", {"body": text})
+
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True)
 
@@ -173,6 +223,10 @@ def main():
         issue = payload["issue"]
         fails += check_new_issue(repo, payload.get("action"))
         fails += check_refs((issue.get("title") or "") + "\n" + (issue.get("body") or ""))
+        wo_fails = check_wo_contract(issue.get("title"), issue.get("body")) if repo == "muse-ops" else []
+        fails += wo_fails
+        if repo == "muse-ops":
+            comment_wo_lint(repo, issue["number"], wo_fails)
         if fails and payload.get("action") == "opened" and repo != "muse-ops":
             import urllib.request
             req = urllib.request.Request(
@@ -190,14 +244,9 @@ def main():
         fails += check_refs((pr.get("title") or "") + "\n" + (pr.get("body") or ""))
         if not release:
             fails += check_pr_body(pr.get("body"))
-        _, board_row = parse_agent(pr.get("body"))
-        if board_row is not None:
-            owner, err = fetch_board_owner(board_row)
-            fails += check_agent(pr.get("body"), owner)
-            if err:
-                fails.append(err)
-        else:
-            fails += check_agent(pr.get("body"))
+            _, board_row = parse_agent(pr.get("body"))
+            owner, err = fetch_board_owner(board_row) if board_row is not None else (None, None)
+            fails += check_agent_pr(pr.get("body"), release, owner, err)
         paths = git("diff", "--name-only", pr["base"]["sha"], pr["head"]["sha"]).stdout.split()
         stat = git("diff", "--numstat", pr["base"]["sha"], pr["head"]["sha"]).stdout
         lines = sum(int(a) + int(d) for a, d, *_ in
@@ -215,4 +264,3 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-
