@@ -2445,6 +2445,176 @@ class OpsAutocloseTest(unittest.TestCase):
                             for d in snap["muse-ops"]["degraded"]))
 
 
+class CommentEscalationTest(unittest.TestCase):
+    """评论请裁/需落行捕手：未覆盖建 check 行给署名者；已有覆盖行、
+    裁决帖、否定句、T0 前存量、未授权评论不触发；src 幂等。"""
+    NOW = clerk_mod.COMMENT_ESCALATION_T0 + 3600
+
+    def _iso(self, epoch):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(
+            epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _ev(self, comments, **kw):
+        repos = {"muse-ops": {
+            "open_issues": [{"number": 143, "title": "单",
+                             "body": "", "created_at": ""}],
+            "issue_comments": {"143": comments}}}
+        return {"type": "schedule", "repo": "muse-pings", "number": None,
+                "key": "schedule", "archived_ids": kw.get("archived_ids", []),
+                "archived_srcs": kw.get("archived_srcs", []),
+                "xrepo": repos}
+
+    def _comment(self, body, cid=7646446043, ago=600):
+        return {"id": cid, "body": body,
+                "created_at": self._iso(self.NOW - ago),
+                "html_url": f"https://example/c{cid}"}
+
+    def _row(self, rid=953, title="行", src=""):
+        return {"id": rid, "owner": "bai2", "state": "done",
+                "blocked_by": [], "ref": "ops#143", "kind": "work",
+                "src": src, "title": title, "meta": ""}
+
+    BAD = ("[bai2] 核查完成 ｜ 板行 953\n"
+           "- 需落行事项（评论不承载义务，请父轮／值日同动作落行）："
+           "③疑似项请 bai0 或值日裁。")
+
+    def test_uncovered_escalation_builds_check_row_for_signer(self):
+        # 头引自己的工作行 953 不算覆盖
+        ev = self._ev([self._comment(self.BAD)])
+        actions = clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW)
+        self.assertEqual(len(actions), 1)
+        row = actions[0]["row"]
+        self.assertEqual((row["owner"], row["kind"], row["ref"]),
+                         ("bai2", "check", "ops#143"))
+        self.assertEqual(row["src"],
+                         "comment-escalation:ops#143:7646446043")
+        self.assertIn("落行给当日值日并点名", row["title"])
+        self.assertIn("不许直接请 bai0 裁", row["title"])
+
+    def test_covered_by_row_citing_comment_id(self):
+        ev = self._ev([self._comment(self.BAD)])
+        rows = [self._row(970, "改装（结论见 comment 7646446043）")]
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, rows, self.NOW), [])
+
+    def test_covered_by_landed_row_statement(self):
+        body = "[bai2] 请裁事项已落行：板行 971 给值日 bai5。"
+        ev = self._ev([self._comment(body)])
+        rows = [self._row(971, "请值日裁疑似三项")]
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, rows, self.NOW), [])
+
+    def test_ruling_post_and_quoted_text_do_not_trigger(self):
+        ruling = "[bai5] 值日裁疑似三项：已裁，处置行另落。"
+        quoted = "> 需落行事项请父轮落行\n[bai2] 上为引用原文，分析见正文。"
+        ev = self._ev([self._comment(ruling, cid=1),
+                       self._comment(quoted, cid=2)])
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW), [])
+
+    def test_pre_t0_and_idempotent_and_unsigned_pool(self):
+        old = self._comment(self.BAD, cid=3, ago=7200)
+        ev = self._ev([old])
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW), [])
+        unsigned = self._comment("需落行事项：请值日裁。", cid=4)
+        ev = self._ev([unsigned])
+        actions = clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW)
+        self.assertEqual(actions[0]["row"]["owner"], "pool")
+        ev2 = self._ev([unsigned], archived_srcs=[
+            "comment-escalation:ops#143:4"])
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev2, [self._row()], self.NOW), [])
+
+    def test_comment_event_path(self):
+        ev = {"type": "comment", "repo": "muse-pings", "number": 230,
+              "body": "[bai3] 需落行事项：请 bai0 或值日裁。",
+              "comment_id": 9208, "key": "comment-9208",
+              "author_association": "OWNER",
+              "author_login": "by940528-sudo"}
+        actions = clerk_mod.plan_comment_escalation(
+            ev, [self._row()], {"bai3": {}})
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["row"]["owner"], "bai3")
+        ev["body"] = "[bai3] 普通进展，无待办。"
+        self.assertEqual(clerk_mod.plan_comment_escalation(
+            ev, [self._row()], {"bai3": {}}), [])
+
+    def test_comment_event_requires_authorization(self):
+        # 本仓为 public：外部账号冒充 [bai2] 署名不得建行；
+        # 事件路与斜杠命令同过 author_association 授权门。
+        for assoc in ("NONE", "FIRST_TIME_CONTRIBUTOR"):
+            ev = {"type": "comment", "repo": "muse-pings", "number": 50,
+                  "body": "[bai2] 需落行事项：请值日裁。",
+                  "comment_id": 9209, "key": "comment-9209",
+                  "author_association": assoc,
+                  "author_login": "external-user"}
+            actions = clerk_mod.plan_comment_escalation(
+                ev, [self._row()], {"bai2": {}})
+            self.assertEqual([a["kind"] for a in actions], ["noop"], assoc)
+            self.assertEqual(sum(a.get("writes", 0) for a in actions), 0)
+            inner = clerk_mod._plan_inner(
+                ev, [self._row()], self.NOW, set(), {"bai2": {}})
+            self.assertEqual(sum(a.get("writes", 0) for a in inner), 0, assoc)
+        ev["author_association"] = "OWNER"
+        ev["author_login"] = "by940528-sudo"
+        actions = clerk_mod.plan_comment_escalation(
+            ev, [self._row()], {"bai2": {}})
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["row"]["owner"], "bai2")
+        # 扫描路快照带 author_association 时同门
+        c = self._comment("[bai2] 需落行事项：请值日裁。", cid=9210)
+        c["author_association"] = "NONE"
+        c["author_login"] = "external-user"
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            self._ev([c]), [self._row()], self.NOW), [])
+
+    def test_multiline_ruling_post_does_not_trigger(self):
+        # 裁决按整帖判：标题行裁决标记覆盖后续逐项行
+        ruling = "[bai5] 值日裁定如下：\n请裁事项维持原判。"
+        ev = self._ev([self._comment(ruling, cid=11)])
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW), [])
+        # 同帖另起的新请裁（强形态）不被裁决段吞掉
+        ruling_new = ruling + "\n另有一事需落行：请值日裁。"
+        ev = self._ev([self._comment(ruling_new, cid=12)])
+        actions = clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW, {"bai5": {}})
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["row"]["owner"], "bai5")
+
+    def test_negated_escalation_does_not_trigger(self):
+        for i, body in enumerate((
+                "[bai2] 本件无需落行、无需请裁。",
+                "[bai2] 本件不需落行，也不必请裁。",
+                "[bai2] 本件不用请值日裁。")):
+            ev = self._ev([self._comment(body, cid=20 + i)])
+            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+                ev, [self._row()], self.NOW), [], body)
+
+    def test_comment_event_archived_coverage(self):
+        # 事件路与扫描路同口径：明写已落行且行已归档、src 已归档，
+        # 均不重复建行
+        base = {"type": "comment", "repo": "muse-pings", "number": 50,
+                "comment_id": 9211, "key": "comment-9211",
+                "author_association": "OWNER",
+                "author_login": "by940528-sudo"}
+        ev = {**base, "body": "[bai2] 请裁事项已落行：板行 971 给值日。",
+              "archived_ids": [971], "archived_srcs": []}
+        actions = clerk_mod.plan_comment_escalation(
+            ev, [self._row()], {"bai2": {}})
+        self.assertEqual([a["kind"] for a in actions], ["noop"])
+        ev = {**base, "body": "[bai2] 需落行事项：请值日裁。",
+              "archived_ids": [],
+              "archived_srcs": ["comment-escalation:pings#50:9211"]}
+        actions = clerk_mod.plan_comment_escalation(
+            ev, [self._row()], {"bai2": {}})
+        self.assertEqual(sum(a.get("writes", 0) for a in actions), 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

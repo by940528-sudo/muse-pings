@@ -34,10 +34,14 @@
                                           # muse-ops 单的 PR 补取（判落地）
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
-      "issue_comments": {"<单号>": [{"body", "created_at", "html_url"}...]
-                                          # 仅 muse-ops：与已合入 PR 关联的
-                                          # 开放单评论（文员自动关单的证据
-                                          # 面）；读取失败该号值为 None
+      "issue_comments": {"<单号>": [{"id", "body", "created_at",
+                                      "html_url",
+                                      "author_association",
+                                      "author_login"}...]
+                                          # 仅 muse-ops：全部开放单评论
+                                          # （文员自动关单证据面＋评论请裁
+                                          # 捕手，ops#143）；读取失败该号
+                                          # 值为 None
       "error": "...",        # 该仓读取失败时只有此键
       "degraded": [...]}}    # 截断/非 list 逐项降级说明，planner 披露
 plan 侧只消费快照，不感知来源（与 GhSource 同分工）。
@@ -191,9 +195,11 @@ class XRepoSource:
             page += 1
 
     def _ops_autoclose_extras(self, snap):
-        """文员自动关单的证据面补齐（仅 muse-ops，只补候选单）：
-        与已合入 PR 关联的开放 ops 单 -> 补评论（可关标记／待裁／
-        证据帖都在评论里）；关联 PR -> 补 base_ref（判合入的是 dev
+        """文员自动关单的证据面补齐（仅 muse-ops）：
+        全部开放 ops 单 -> 补评论（可关标记／待裁／证据帖都在评论里；
+        评论请裁捕手 plan_ops_comment_escalation 亦消费同一面，交件
+        评论在 PR 合入前就要判，不能只补自动关单候选单，ops#143）；
+        关联 PR -> 补 base_ref（判合入的是 dev
         还是 main）。候选判定双向：PR 标题/正文点名 ops#N，或单
         正文点名的 PR 恰在已合入快照内——补 base 的名单两路并集
         （只补 PR 侧点名一路时，单正文点名的 dev 仓 PR base 恒空，
@@ -233,19 +239,22 @@ class XRepoSource:
                     body_named.append((repo, merged_by_key[key]))
         candidates.discard(None)
         full = f"{OWNER}/muse-ops"
-        for n in sorted(candidates):
+        for n in sorted(open_nums):
             try:
                 data = self._get_comments(full, n)
                 ops["issue_comments"][str(n)] = [
-                    {"body": c.get("body") or "",
+                    {"id": c.get("id"),
+                     "body": c.get("body") or "",
                      "created_at": c.get("created_at") or "",
-                     "html_url": c.get("html_url") or ""}
+                     "html_url": c.get("html_url") or "",
+                     "author_association": c.get("author_association"),
+                     "author_login": (c.get("user") or {}).get("login")}
                     for c in data]
             except Exception as e:
                 ops["issue_comments"][str(n)] = None
                 ops["degraded"].append(
                     f"ops#{n} 评论读取失败（{type(e).__name__}: {e}），"
-                    f"自动关单本轮跳过该单")
+                    f"自动关单与评论请裁捕手本轮跳过该单")
         seen_pr = set()
         for repo, pr in ([(r, p) for r, p, _n in linked_prs]
                          + body_named):
