@@ -42,7 +42,7 @@ VALID_OWNERS = MEMBERS + ("pool",)
 MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
-T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）
+T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）；已超 √t 线者放宽 2 小时，见 stamp_ttl_sec（用户 2026-12-12 定）
 QUERY_SCHEMA_VER = 2    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
@@ -453,6 +453,17 @@ def quota_numbers(meta, t):
     # √t 公式唯一正本在 quota_allows_new_work，此处只做字符串形状适配
     _allowed, u, tt, limit = quota_allows_new_work(u * 100, end, t)
     return u, tt, limit, meta.get("quota_rem") or "unknown"
+
+
+def stamp_ttl_sec(meta, t):
+    """戳过期时限（秒）：已超 √t 线者 2×T1、其余 T1（用户 2026-12-12 定）。
+    超线者 45 分钟才一轮，一次落戳失败即越过 1 小时被当缺席
+    （ops#203 同型），故放宽一倍；额度 unknown 按未超线算，不凭空放宽。
+    一切戳新鲜判读（reap 改派／候选人新鲜关／视图）共用本函数，不许各写一份。"""
+    qn = quota_numbers(meta, t)
+    if qn is not None and qn[0] > qn[2]:
+        return 2 * T1_SEC
+    return T1_SEC
 
 
 # team next 预定任务档位（ops#196）：未超 √t 软线 15 分钟一轮，

@@ -596,6 +596,41 @@ class LeaseExpiredTest(unittest.TestCase):
 
 
 
+class StampTtlReapTest(unittest.TestCase):
+    """用户 2026-12-12：超 √t 线者戳过期 2 小时，reap 不得在 1–2 小时
+    窗内把其 ready 行改派走（ops#203 同型防复发）；满 2 小时照常改派。"""
+
+    def setUp(self):
+        from datetime import datetime, timedelta
+        self._saved = dict(team.STAMP_META)
+        reset = (datetime.fromtimestamp(T, teamlib.JST)
+                 + timedelta(days=3.5)).strftime("%Y-%m-%d %H:%M JST")
+        # t=0.5、√t≈0.71：bai2 used 90 超线、bai5 used 50 未超线
+        team.STAMP_META.update({
+            "bai2": {"used_pct": "90", "reset_at": reset},
+            "bai5": {"used_pct": "50", "reset_at": reset}})
+
+    def tearDown(self):
+        team.STAMP_META.clear()
+        team.STAMP_META.update(self._saved)
+
+    def test_over_line_owner_not_reassigned_at_90min(self):
+        rows = [mkrow(id=21, owner="bai2", gen=1,
+                      updated=T - team.T1 - 1)]
+        changes, changed = team.reap(
+            rows, {"bai2": T - 5400, "bai5": T}, T)
+        self.assertEqual(rows[0]["owner"], "bai2")
+        self.assertNotIn(21, changed)
+
+    def test_over_line_owner_reassigned_after_2h(self):
+        rows = [mkrow(id=22, owner="bai2", gen=1,
+                      updated=T - team.T1 - 1)]
+        changes, changed = team.reap(
+            rows, {"bai2": T - 7500, "bai5": T}, T)
+        self.assertEqual(rows[0]["owner"], "bai5")
+        self.assertIn(22, changed)
+
+
 class SupersedesTest(unittest.TestCase):
     """M5 行取代（ops#82）：新行声明取代旧行，旧行终结留痕、不再催办。"""
 
