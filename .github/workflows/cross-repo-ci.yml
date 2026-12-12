@@ -1,0 +1,25 @@
+# 跨仓 CI（设计 §8 Phase 0，by940528-sudo/muse-ops#261）：六仓同版 vendored，
+# 正本在 muse-ops，改口径先改正本再同步各仓。覆盖 BRIEF 4/6/8/9/11/17 机械部分。
+name: cross-repo-ci
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  issues:
+    types: [opened, edited]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: cross-repo-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: cross-repo-ci-lint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/cross-repo-ci-lint.py
