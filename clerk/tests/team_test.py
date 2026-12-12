@@ -1327,6 +1327,7 @@ class AddDesignLinkTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(team.teamlib.parse_meta(rows[0]["meta"])["design"], url)
         self.assertIn("design:", out)
+        self.assertIn("机读头 origin", out)
         import contextlib, io
         brief = io.StringIO()
         orig = team.fetch_ref_status
@@ -1343,6 +1344,7 @@ class AddDesignLinkTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("notice:", out)
         self.assertIn("--design", out)
+        self.assertIn("机读头 origin", out)
 
 
 class LongflowNoticeTest(unittest.TestCase):
