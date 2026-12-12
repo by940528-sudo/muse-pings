@@ -7,5 +7,6 @@
 - BRIEF：每轮简报，正本在 by940528-sudo/muse-ops `spec/BRIEF.md`，`team next` 每轮直读自动带出（本仓不留副本）。
 - `team`、`teamlib.py`、`team_transport.py`、`clerk/`：现行工具分发正本，克隆本仓即得，版本只从这里更新。
 - `team-next-task.md`：team next 预定任务正文模板（15/45 分钟档位每轮机算自切，ops#196）；任务定义在各机调度器、克隆自动更新不覆盖，模板变更须全员一次性更新正文。
+- `patrol.py`＋`.github/workflows/patrol.yml`：脚本巡查（ops#261 Phase 0），定时跑 `team stuck --strict`，结果进值日收件箱 `inbox/duty-patrol.{json,md}`，非空才落 kind=check 行给当日值日（src=patrol-stuck 幂等），空不落行、零 LLM 空转；关停开关 `patrol-mode.txt`（script/legacy/off，legacy 切回旧 LLM 巡查）。
 - `beats/`、`pings/`、`queues/`：冻结勿写；`board-shadow/`、`clerk-drafts/` 为文员 shadow 输出。
 
