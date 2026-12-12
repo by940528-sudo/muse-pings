@@ -29,12 +29,12 @@ from urllib.parse import quote, unquote
 
 JST = timezone(timedelta(hours=9))
 
-# 静态名单只作「无板/戳上下文的边界层」回退（执行层写板闸、纯文本
-# 解析器缺省、事件入口登录白名单）：人员集合的正本是 derive_members
-# 现算（戳持有者 ∪ 板行 owner），计划层与查询层一律传现算集合，
-# 不许拿本名单当成员全集（2026-12-11 用户裁定改推导，取代手工补名）。
+# 静态名单只作 presence 展示基线，不作任何身份门或成员回退：
+# 人员集合的正本是 derive_members 现算（戳持有者 ∪ 板行 owner），
+# 代号合法性看 MEMBER_SHAPE 形状——新人形状合法即准入，不靠往本
+# 名单里补名（2026-12-11 用户裁定改推导；ops#193 定形状准入）。
 MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
-           "bai7", "bai8")
+           "bai7")
 VALID_OWNERS = MEMBERS + ("pool",)
 # 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，
 # 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量，
@@ -180,7 +180,7 @@ def closure_section_owners(body, acceptor="验收人"):
             continue
         if name == "证据" and "机械" in text:
             who, tag = "文员判（机械）", "clerk"
-        elif name == "转交" and re.search(r"bai[0-6]|pool|值日", text):
+        elif name == "转交" and re.search(MEMBER_SHAPE + r"|pool|值日", text):
             who, tag = "文员核板行（转交对象已写明）", "clerk"
         else:
             who, tag = f"归{acceptor}", "acceptor"
@@ -487,18 +487,21 @@ def derive_members(rows=(), stamp_names=()):
 def valid_owner(name, members=None):
     """name 是否合法行 owner：pool（未认领伪 owner）与 bai0（checked_owner
     的身份缺失回退落点——回退目标自身必须恒合法，否则回退构造性失效）
-    恒合法；其余看 members（derive_members 现算集合）。members=None
-    只许无板/戳上下文的边界层用（回退静态名单）；计划层与查询层
-    必须传现算集合。"""
+    恒合法；derive_members 现算集合内合法；形状合 MEMBER_SHAPE
+    （bai+数字）亦合法——新人落首戳/首行前不在现算集合里，形状是
+    他的准入口（ops#193），不许再靠静态名单挡人。members 是调用方
+    有板/戳上下文时传的现算集合，只加分不设限。"""
     if name in ("pool", "bai0"):
         return True
-    return name in (VALID_OWNERS if members is None else members)
+    if members is not None and name in members:
+        return True
+    return bool(re.fullmatch(MEMBER_SHAPE, name or ""))
 
 
 def checked_owner(name, members=None, fallback="bai0"):
-    """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不在
-    成员集合（含 pool）内 -> 落 fallback 并标身份缺失。返回 (owner, missing)。
-    members 口径同 valid_owner。"""
+    """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不合
+    valid_owner（现算集合与形状双关）-> 落 fallback 并标身份缺失。
+    返回 (owner, missing)。members 口径同 valid_owner。"""
     if valid_owner(name, members):
         return name, False
     return fallback, True
@@ -581,14 +584,14 @@ def presence_line(rows, stamps, me, now):
     blocked＝有 blocked_by 且未 done；他人不含本人与 pool（池行另段呈现）。"""
     ages = "／".join(
         f"{name} {_age_label(now - stamps[name]) if stamps.get(name) else '无戳'}"
-        for name in MEMBERS)
+        for name in sorted(set(MEMBERS) | set(stamps)))
     def counts(pred):
         per = {}
         for r in rows:
             if r.get("owner") in (me, "pool") or not pred(r):
                 continue
             per[r["owner"]] = per.get(r["owner"], 0) + 1
-        detail = "、".join(f"{n}×{per[n]}" for n in MEMBERS if n in per)
+        detail = "、".join(f"{n}×{per[n]}" for n in sorted(per))
         return sum(per.values()), detail
     n_ready, d_ready = counts(
         lambda r: r.get("state") == "ready" and not r.get("blocked_by"))

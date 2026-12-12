@@ -987,10 +987,11 @@ def row_author(r, members=None):
     惯例）；4) 标题里「作者 <代号>」写法；5) 标题里「（<代号>，」
     写法。推不出返回 None——未知不挡行，宁可多呈现不可错杀。
     members 为 derive_members 现算集合（调用点有板/戳时必传，meta
-    作者认现算集）；代号形状用 bai\\d+ 不写死编号段，新人自动可认。"""
+    作者认现算集）；无上下文时 meta 作者认 MEMBER_SHAPE 形状。
+    代号形状用 bai\\d+ 不写死编号段，新人自动可认。"""
     a = teamlib.parse_meta(r.get("meta") or "").get("author")
     if a and (a in members if members is not None
-              else a in teamlib.MEMBERS):
+              else bool(re.fullmatch(teamlib.MEMBER_SHAPE, a))):
         return a
     title = r.get("title") or ""
     for pat in (r"分支\s*(bai\d+)/",
@@ -1245,10 +1246,11 @@ def apply_supersedes(rows, new_row, old_ids, me, t):
 def cmd_add(me, owner, title, ref, blocked_by, supersedes=()):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
-        # 不许先落板再靠回收兜底。合法集合＝MEMBERS＋pool。
+        # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
+        # （valid_owner 形状准入，新人首行不被名单挡，ops#193）。
         raise BusinessError(
-            f"add refused: owner {owner!r} 不在合法集合 "
-            f"{'/'.join(teamlib.VALID_OWNERS)} 内，未落行")
+            f"add refused: owner {owner!r} 不是合法 owner"
+            "（pool 或 bai+数字代号），未落行")
     t = begin(me)
 
     def fn(rows, stamps, shas):
@@ -1911,12 +1913,14 @@ def bai0():
         print(__doc__)
         return 2
     cmd = args[0]
-    if me and me not in teamlib.MEMBERS:
-        # 成员门排在命令判定之后：身份可缺省的只读查询（QUERY_CMDS）
-        # 无 --as/TEAM_USER 时放行；me 非空但非成员一律拒（查询也不例外），
-        # 写命令无身份由下一道门拒。
-        print(f"error: --as {me!r} 不在成员集合 "
-              f"{'/'.join(teamlib.MEMBERS)} 内", file=sys.stderr)
+    if me and not re.fullmatch(teamlib.MEMBER_SHAPE, me):
+        # 身份门排在命令判定之后：身份可缺省的只读查询（QUERY_CMDS）
+        # 无 --as/TEAM_USER 时放行；me 非空但代号形状非法一律拒（查询
+        # 也不例外），写命令无身份由下一道门拒。合法＝MEMBER_SHAPE
+        # 形状（bai+数字）：新人未落首戳前不在任何名单/现算集合里，
+        # 形状是唯一不鸡生蛋的准入口（ops#193）。
+        print(f"error: --as {me!r} 不是合法代号（须为 bai+数字）",
+              file=sys.stderr)
         return 2
     if not me and cmd not in QUERY_CMDS:
         print(__doc__)

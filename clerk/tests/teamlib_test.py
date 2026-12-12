@@ -281,9 +281,22 @@ class DeriveMembersTest(unittest.TestCase):
         m = teamlib.derive_members(self.rows(), {"bai8"})
         self.assertTrue(teamlib.valid_owner("bai8", m))
         self.assertEqual(teamlib.checked_owner("bai8", m), ("bai8", False))
-        # 不传现算集合时（边界回退）名单外代号仍判缺失——计划层必须传。
-        # bai8 已入静态名单（新人接入 ops#193），名单外例改用 bai9。
-        self.assertEqual(teamlib.checked_owner("bai9"), ("bai0", True))
+        # 不传现算集合时（边界回退）形状合法的新代号同样准入
+        # （ops#193：形状是新人的入口，不靠静态名单）；非法形状
+        # 仍判身份缺失、落回退。
+        self.assertEqual(teamlib.checked_owner("bai9"), ("bai9", False))
+        self.assertEqual(teamlib.checked_owner("alice"), ("bai0", True))
+
+    def test_shape_gate_for_newcomer(self):
+        # ops#193：不在任何名单/戳/活板里的新代号，形状合法即过
+        # valid_owner（含无上下文回退）；非法形状仍拒。
+        self.assertTrue(teamlib.valid_owner("bai9"))
+        self.assertTrue(teamlib.valid_owner("bai9", []))
+        self.assertFalse(teamlib.valid_owner("alice"))
+        self.assertFalse(teamlib.valid_owner("bai"))
+        self.assertFalse(teamlib.valid_owner("bai9x"))
+        self.assertFalse(teamlib.valid_owner("xbai9"))
+        self.assertFalse(teamlib.valid_owner(""))
 
     def test_duty_members_same_derivation(self):
         meta = {"bai1": {}, "bai8": {}}

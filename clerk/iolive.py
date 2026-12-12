@@ -399,8 +399,9 @@ class BoardWriter:
                          f"invalid-owner:{new.get('owner')!r}"))
                     # 本层只收 actions＋板快照、不载戳（戳在孤儿分支），
                     # 现算会误杀新人首行（owner 有戳无行时不在板推导集内），
-                    # 故此最后一道闸用静态名单回退；成员判定的正本在
-                    # 计划层（derive_members 现算，见 clerk._members）。
+                    # 故此最后一道闸用 valid_owner 无上下文口径（形状
+                    # 准入，ops#193）；成员判定的正本在计划层
+                    # （derive_members 现算，见 clerk._members）。
                     continue
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
