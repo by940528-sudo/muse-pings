@@ -172,6 +172,66 @@ class RecapReportTest(unittest.TestCase):
         rep = mech.recap_report(items)
         self.assertEqual([a["number"] for a in rep["anomalies"]], [11])
 
+    def test_missing_declared_advances_anchor(self):
+        # 中间单缺可选计数至：锚点以 prev＋增量推定推进，下一单不误报
+        items = [
+            self._item(10, "归口：停跳复盘｜计数增量：+1｜证据指针：run-1｜计数至：5"),
+            self._item(11, "归口：停跳复盘｜计数增量：+2｜证据指针：run-2"),
+            self._item(12, "归口：停跳复盘｜计数增量：+1｜证据指针：run-3"),
+            self._item(13, "归口：停跳复盘｜计数增量：+1｜证据指针：run-4｜计数至：9"),
+        ]
+        rep = mech.recap_report(items)
+        self.assertEqual(rep["anomalies"], [])
+
+    def test_bad_declared_advances_anchor(self):
+        # 中间单计数至非整数/非正整数：只报该单，锚点推定推进不级联
+        for bad in ("六", "0", "-3"):
+            items = [
+                self._item(10, "归口：停跳复盘｜计数增量：+1｜证据指针：run-1｜计数至：5"),
+                self._item(11, f"归口：停跳复盘｜计数增量：+1｜证据指针：run-2｜计数至：{bad}"),
+                self._item(12, "归口：停跳复盘｜计数增量：+1｜证据指针：run-3｜计数至：7"),
+            ]
+            rep = mech.recap_report(items)
+            self.assertEqual([a["number"] for a in rep["anomalies"]], [11],
+                             bad)
+            self.assertIn("计数至非正整数", rep["anomalies"][0]["problems"][0])
+
+    def test_inferred_anchor_still_catches_real_mismatch(self):
+        # 推定锚点仍承重：缺声明后下一单声明真写错照样报（EXP-0011）
+        items = [
+            self._item(10, "归口：停跳复盘｜计数增量：+1｜证据指针：run-1｜计数至：5"),
+            self._item(11, "归口：停跳复盘｜计数增量：+1｜证据指针：run-2"),
+            self._item(12, "归口：停跳复盘｜计数增量：+1｜证据指针：run-3｜计数至：9"),
+        ]
+        rep = mech.recap_report(items)
+        self.assertEqual([a["number"] for a in rep["anomalies"]], [12])
+        self.assertIn("前计数至（推定） 6", rep["anomalies"][0]["problems"][0])
+
+    def test_broken_chain_reanchors_without_cascade(self):
+        # 增量与计数至都不可信：断链失效旧锚点，下一声明重锚不查旧算术，
+        # 重锚后链式校验恢复（再下一单真写错仍报）
+        items = [
+            self._item(10, "归口：停跳复盘｜计数增量：+1｜证据指针：run-1｜计数至：5"),
+            self._item(11, "归口：停跳复盘｜计数增量：x｜证据指针：run-2"),
+            self._item(12, "归口：停跳复盘｜计数增量：+1｜证据指针：run-3｜计数至：7"),
+            self._item(13, "归口：停跳复盘｜计数增量：+1｜证据指针：run-4｜计数至：9"),
+        ]
+        rep = mech.recap_report(items)
+        self.assertEqual([a["number"] for a in rep["anomalies"]], [11, 13])
+
+    def test_window_start_without_declared_reanchors(self):
+        # 窗内首单无计数至（或写坏）：无锚点可推，下一声明重锚不误报
+        for first in ("归口：停跳复盘｜计数增量：+1｜证据指针：run-1",
+                      "归口：停跳复盘｜计数增量：+1｜证据指针：run-1｜计数至：五"):
+            items = [
+                self._item(10, first),
+                self._item(11, "归口：停跳复盘｜计数增量：+1｜证据指针：run-2｜计数至：7"),
+                self._item(12, "归口：停跳复盘｜计数增量：+1｜证据指针：run-3｜计数至：8"),
+            ]
+            rep = mech.recap_report(items)
+            self.assertNotIn(11, [a["number"] for a in rep["anomalies"]])
+            self.assertNotIn(12, [a["number"] for a in rep["anomalies"]])
+
     def test_plan_recap_scan_report_and_rows(self):
         ev = {"xrepo": {"muse-ops": {"closed_issues": [
             self._item(10, "归口：停跳复盘｜计数增量：+1｜证据指针：run-1"),
