@@ -105,6 +105,20 @@ class StatusBlockSituationTest(unittest.TestCase):
                                            rows=[row(1187)])
         self.assertTrue(out.startswith("> 板况：bai8 doing ｜ 板行 1187"))
 
+    def test_inserted_block_idempotent_and_refreshes(self):
+        out = bookkeep.splice_status_block("正文\n", [1187], None,
+                                           rows=[row(1187)])
+        self.assertIsNone(bookkeep.splice_status_block(
+            out, [1187], None, rows=[row(1187)]))
+        out2 = bookkeep.splice_status_block(
+            out, [1187], None, rows=[row(1187, owner="bai6", state="ready")])
+        self.assertIn("> 板况：bai6 ready ｜ 板行 1187", out2)
+        self.assertEqual(out2.count("板况"), 1)
+        out3 = bookkeep.splice_status_block(
+            out2, [1187], None, rows=[row(1187, state="done")])
+        self.assertIn("> 板况：已 done ｜ 板行 1187", out3)
+        self.assertEqual(out3.count("板况"), 1)
+
     def test_no_rows_keeps_old_behavior(self):
         body = "> 交件待审 ｜ 板行 1187\n\n正文\n"
         self.assertIsNone(bookkeep.splice_status_block(body, [1187], None))
@@ -140,6 +154,23 @@ class RecapReportTest(unittest.TestCase):
         self.assertIn("归口为空", by_num[12])
         self.assertIn("非正整数", by_num[12])
         self.assertIn("证据指针为空", by_num[12])
+
+    def test_chain_sorted_by_closed_at_not_number(self):
+        a = self._item(11, "归口：停跳复盘｜计数增量：+1｜证据指针：run-1｜计数至：5")
+        b = self._item(10, "归口：停跳复盘｜计数增量：+1｜证据指针：run-2｜计数至：6")
+        a["closed_at"] = "2026-12-12T10:00:00Z"
+        b["closed_at"] = "2026-12-12T11:00:00Z"
+        rep = mech.recap_report([b, a])
+        self.assertEqual(rep["anomalies"], [])
+
+    def test_bad_increment_does_not_cascade(self):
+        items = [
+            self._item(10, "归口：停跳复盘｜计数增量：+1｜证据指针：run-1｜计数至：5"),
+            self._item(11, "归口：停跳复盘｜计数增量：x｜证据指针：run-2｜计数至：6"),
+            self._item(12, "归口：停跳复盘｜计数增量：+1｜证据指针：run-3｜计数至：7"),
+        ]
+        rep = mech.recap_report(items)
+        self.assertEqual([a["number"] for a in rep["anomalies"]], [11])
 
     def test_plan_recap_scan_report_and_rows(self):
         ev = {"xrepo": {"muse-ops": {"closed_issues": [
