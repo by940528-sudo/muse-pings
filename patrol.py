@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
 """patrol — 脚本巡查（by940528-sudo/muse-ops#261 Phase 0 任务 6）。
 
-旧巡查是值日/bai0 的 LLM 周期扫板：没事也唤醒、空转词元。本脚本
+旧巡查是 LLM 周期扫板：没事也唤醒、空转词元。本脚本
 替代它：跑 `team stuck --strict --json`（判据含 blocker_idle，
-by940528-sudo/muse-pings#67 已落地），结果写值日收件箱
-`inbox/duty-patrol.{json,md}`；非空才落 kind=check 行给当日值日
-（teamlib.duty_trio 现算、src=patrol-stuck 幂等），空则不落行——
-值日 LLM 只在有义务时被唤醒处置，空轮零 LLM（EXP-0008：评论
+by940528-sudo/muse-pings#67 已落地），结果写巡查收件箱
+`inbox/patrol.{json,md}`；非空才落 kind=check 异常行进池
+（owner=pool、src=patrol-stuck 幂等，不唤醒特定人，
+by940528-sudo/muse-ops#286 评论 7657114147 去值日口径），
+空则不落行——空轮零 LLM（EXP-0008：评论
 不是通知，非空必须落板行；EXP-0007：收件箱逐项写等谁/等什么/
 建议动作）。
 
 非空口径：findings 非空，或 disclosures 里有读不到的 unknown
 （gh_unknown_refs / pr_facts_unknown / xrepo_error_repos）——读
-不到不当干净，宁可唤醒值日看一眼，不静默漏报。stuck 本身跑失败
-同理按非空处理（error 进收件箱）。
+不到不当干净，宁可落池异常行让人看一眼，不静默漏报。stuck
+本身跑失败同理按非空处理（error 进收件箱）。
+
+REST 实测：stuck 前后各读一次 CLERK_GH_TOKEN 的 /rate_limit
+（该接口不计 core 额度），core used 差值写入收件箱并打印
+机读行 `patrol_rest ...`；令牌缺失/读不到记 unknown，
+不编造。令牌只读环境变量，不打印、不落文件。
 
 关停开关（旧巡查保留一个 Phase，回滚路径）：仓内 patrol-mode.txt
 一行 script|legacy|off，环境变量 TEAM_PATROL_MODE 与 --mode 可
@@ -21,17 +27,17 @@ by940528-sudo/muse-pings#67 已落地），结果写值日收件箱
   script  新巡查（默认）：如上。
   legacy  切回旧巡查：本脚本不写收件箱、不落行；本地调用退出码
           11 通知调度方按旧方式唤醒 LLM 扫板，Actions 侧只留
-          summary 说明（旧 cron 由值日机恢复）。
+          summary 说明（旧 cron 由调度方恢复）。
   off     全停：不跑 stuck、不写任何东西，退出码 0。
 
-退出码（本地调度/预检消费）：0=空或 off，不唤醒；10=非空，唤醒
-值日看收件箱；11=legacy，唤醒旧巡查；2=参数/开关非法（也应唤醒
-人看，不静默）。
+退出码（本地调度/预检消费）：0=空或 off，不唤醒；10=非空，
+已落池异常行；11=legacy，唤醒旧巡查；2=参数/开关非法
+（也应唤醒人看，不静默）。
 
 落行只在 --emit-row 时做（Actions workflow 传；本地默认不落行，
 只写收件箱＋退出码，避免弄脏本机克隆工作区）。已有未 done 的
 巡查行不重落；转空时自动收尾未认领（ready）的巡查行，doing 的
-不抢（值日已接手，由其 done）。
+不抢（认领者已接手，由其 done）。
 """
 import argparse
 import hashlib
@@ -40,14 +46,15 @@ import os
 import subprocess
 import sys
 import time
+import urllib.request
 
 import teamlib
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 MODES = ("script", "legacy", "off")
 SRC = "patrol-stuck"
-ROW_TITLE = ("[巡查] team stuck 有卡住项，请值日看收件箱 "
-             "inbox/duty-patrol.md 逐项处置（处置完 done 本行；"
+ROW_TITLE = ("[巡查异常] team stuck 有卡住项，请认领看收件箱 "
+             "inbox/patrol.md 逐项处置（处置完 done 本行；"
              "巡查转空会自动收尾未认领行）")
 EXIT_EMPTY, EXIT_WAKE, EXIT_LEGACY, EXIT_BAD = 0, 10, 11, 2
 
@@ -116,15 +123,25 @@ def findings_hash(payload):
 
 
 def render_md(inbox):
-    lines = ["# 值日收件箱（脚本巡查 team stuck --strict）", ""]
+    lines = ["# 巡查收件箱（脚本巡查 team stuck --strict）", ""]
     lines.append(f"- 生成：{inbox['generated_jst']} JST"
                  f"（epoch {inbox['generated_at']}）")
-    lines.append(f"- 结论：{'非空，请值日处置' if inbox['wake'] else '空，无卡住项'}")
+    lines.append(f"- 结论：{'非空，已落池异常行请认领处置' if inbox['wake'] else '空，无卡住项'}")
+    rest = inbox.get("rest") or {}
+    if rest.get("delta") is not None:
+        lines.append(f"- 本轮 REST core 消耗（CLERK_GH_TOKEN "
+                     f"/rate_limit 前后差）：{rest['delta']}"
+                     f"（used {rest.get('used_before')}→"
+                     f"{rest.get('used_after')}，remaining "
+                     f"{rest.get('remaining_after')}）")
+    else:
+        lines.append("- 本轮 REST core 消耗：unknown"
+                     f"（{rest.get('unknown') or '未测'}）")
     for r in inbox["reasons"]:
         lines.append(f"- {r}")
     if inbox.get("error"):
         lines += ["", f"stuck 运行失败：{inbox['error']}",
-                  "请值日核查巡查链路（脚本/凭据/网络），不要当无事。"]
+                  "请认领者核查巡查链路（脚本/凭据/网络），不要当无事。"]
     findings = inbox.get("findings") or []
     if findings:
         lines += ["", f"## 卡住 {len(findings)} 项", ""]
@@ -153,10 +170,10 @@ def render_md(inbox):
     return "\n".join(lines) + "\n"
 
 
-def write_inbox(inbox_dir, payload, wake, reasons, now):
+def write_inbox(inbox_dir, payload, wake, reasons, now, rest=None):
     """写收件箱 json+md；内容哈希未变不重写。返回 (changed, inbox)。"""
     h = findings_hash(payload)
-    json_path = os.path.join(inbox_dir, "duty-patrol.json")
+    json_path = os.path.join(inbox_dir, "patrol.json")
     if os.path.isfile(json_path):
         try:
             with open(json_path, encoding="utf-8") as f:
@@ -177,11 +194,12 @@ def write_inbox(inbox_dir, payload, wake, reasons, now):
         "findings": payload.get("findings") or [],
         "disclosures": payload.get("disclosures") or {},
         "error": payload.get("error"),
+        "rest": rest or {"delta": None, "unknown": "未测"},
     }
     os.makedirs(inbox_dir, exist_ok=True)
     for path, text in ((json_path, json.dumps(
             inbox, ensure_ascii=False, indent=1) + "\n"),
-                       (os.path.join(inbox_dir, "duty-patrol.md"),
+                       (os.path.join(inbox_dir, "patrol.md"),
                         render_md(inbox))):
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -190,11 +208,11 @@ def write_inbox(inbox_dir, payload, wake, reasons, now):
     return True, inbox
 
 
-def apply_board(board_dir, archive_dir, wake, duty_owner, h, now):
+def apply_board(board_dir, archive_dir, wake, h, now):
     """落行/收尾巡查行（幂等）。返回动作说明 dict。
-    非空且无未 done 巡查行 -> 新落 kind=check 行给 duty_owner
-    （无值日可用落 pool）；空且有 ready 巡查行 -> 自动 done；
-    doing 行一律不碰。"""
+    非空且无未 done 巡查行 -> 新落 kind=check 异常行 owner=pool
+    （去值日口径，不唤醒特定人）；空且有 ready 巡查行 ->
+    自动 done；doing 行一律不碰。"""
     rows = teamlib.load_board_dir(board_dir)
     open_rows = [r for r in rows
                  if r.get("src") == SRC and r["state"] != "done"]
@@ -205,13 +223,13 @@ def apply_board(board_dir, archive_dir, wake, duty_owner, h, now):
                     "owner": open_rows[0]["owner"]}
         arch = teamlib.archived_ids_in_dir(archive_dir)
         row = {"id": teamlib.next_row_id(rows, arch),
-               "owner": duty_owner or "pool", "state": "ready",
+               "owner": "pool", "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
-               "ref": "ops#261", "title": ROW_TITLE, "updated": now,
+               "ref": "ops#286", "title": ROW_TITLE, "updated": now,
                "kind": "check", "src": SRC, "due": 0, "holder": "",
                "meta": teamlib.fmt_meta({"patrol_hash": h[:12]}),
-               "branch": "", "next": "看 inbox/duty-patrol.md 逐项处置",
-               "wo": "ops#261"}
+               "branch": "", "next": "看 inbox/patrol.md 逐项处置",
+               "wo": "ops#286"}
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
         if os.path.exists(path):
@@ -224,7 +242,7 @@ def apply_board(board_dir, archive_dir, wake, duty_owner, h, now):
     closed = []
     for r in open_rows:
         if r["state"] != "ready":
-            continue  # doing 已被值日接手，不抢
+            continue  # doing 已被认领者接手，不抢
         r["state"] = "done"
         r["gen"] = int(r.get("gen") or 1) + 1
         r["updated"] = now
@@ -262,18 +280,47 @@ def run_stuck(team_path=None):
     return payload
 
 
-def duty_owner_now(now):
-    """当日值日（teamlib.duty_trio 现算唯一正本）；取不到返回 None
-    （落 pool，不编造人）。"""
-    try:
-        import boardsnap
-        snap = boardsnap.snapshot()
-        roster = teamlib.duty_trio(
-            snap["all_rows"], snap["stamp_meta"], now).get("roster") or []
-        return roster[0][1] if roster else None
-    except Exception as e:
-        print(f"值日现算失败（落 pool）：{e}", file=sys.stderr)
+def rate_limit_core(env=None, opener=None):
+    """读 CLERK_GH_TOKEN 的 /rate_limit core 段，返回
+    {used, remaining, reset} 或 None（令牌缺失/读失败）。
+    /rate_limit 本身不计 core 额度；令牌不打印不落文件。"""
+    env = os.environ if env is None else env
+    token = env.get("CLERK_GH_TOKEN")
+    if not token:
         return None
+    req = urllib.request.Request(
+        "https://api.github.com/rate_limit",
+        headers={"Authorization": f"Bearer {token}",
+                 "Accept": "application/vnd.github+json",
+                 "User-Agent": "muse-pings-patrol"})
+    try:
+        open_fn = opener or urllib.request.urlopen
+        with open_fn(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode())
+        core = (data.get("resources") or {}).get("core") or {}
+        return {"used": int(core["used"]),
+                "remaining": int(core["remaining"]),
+                "reset": int(core["reset"])}
+    except Exception:
+        return None
+
+
+def rest_delta(before, after):
+    """两次 rate_limit_core 读数 -> 收件箱 rest 段。跨 reset
+    窗口或读数缺失记 unknown，不编造差值。"""
+    if not before or not after:
+        return {"delta": None,
+                "unknown": "CLERK_GH_TOKEN 缺失或 /rate_limit 读不到"}
+    if before["reset"] != after["reset"]:
+        return {"delta": None, "unknown": "跨 rate_limit reset 窗口",
+                "used_before": before["used"],
+                "used_after": after["used"],
+                "remaining_after": after["remaining"]}
+    return {"delta": after["used"] - before["used"],
+            "used_before": before["used"],
+            "used_after": after["used"],
+            "remaining_after": after["remaining"],
+            "reset": after["reset"]}
 
 
 def main(argv=None):
@@ -281,7 +328,7 @@ def main(argv=None):
     ap.add_argument("--mode", choices=MODES, default=None,
                     help="覆盖开关（默认读 TEAM_PATROL_MODE/patrol-mode.txt）")
     ap.add_argument("--emit-row", action="store_true",
-                    help="非空落巡查行给值日、转空自动收尾（Actions 用）")
+                    help="非空落池异常行、转空自动收尾（Actions 用）")
     ap.add_argument("--root", default=_DIR,
                     help="仓根（默认脚本所在目录；测试可指临时目录）")
     ap.add_argument("--now", type=int, default=None,
@@ -299,21 +346,28 @@ def main(argv=None):
         return EXIT_EMPTY
     if mode == "legacy":
         print("巡查开关 legacy：已切回旧巡查，本脚本不写收件箱、"
-              "不落行；请按旧方式唤醒 LLM 扫板（旧 cron 由值日机恢复）。")
+              "不落行；请按旧方式唤醒 LLM 扫板（旧 cron 由调度方恢复）。")
         return EXIT_LEGACY
+    rest_before = rate_limit_core()
     payload = run_stuck(os.path.join(args.root, "team"))
+    rest = rest_delta(rest_before, rate_limit_core())
     wake, reasons = decide(payload)
     changed, inbox = write_inbox(
-        os.path.join(args.root, "inbox"), payload, wake, reasons, now)
+        os.path.join(args.root, "inbox"), payload, wake, reasons, now,
+        rest=rest)
     print(f"巡查 {'非空' if wake else '空'}："
           f"{'；'.join(reasons) if reasons else '无卡住项'}"
           f"（收件箱{'已更新' if changed else '未变'} "
-          f"inbox/duty-patrol.md）")
+          f"inbox/patrol.md）")
+    print("patrol_rest delta=%s used_before=%s used_after=%s "
+          "remaining_after=%s unknown=%s" % (
+              rest.get("delta"), rest.get("used_before"),
+              rest.get("used_after"), rest.get("remaining_after"),
+              rest.get("unknown") or ""))
     if args.emit_row:
-        owner = duty_owner_now(now) if wake else None
         act = apply_board(os.path.join(args.root, "board"),
                           os.path.join(args.root, "board-archive"),
-                          wake, owner, inbox["hash"], now)
+                          wake, inbox["hash"], now)
         print(f"巡查行动作：{act}")
     return EXIT_WAKE if wake else EXIT_EMPTY
 

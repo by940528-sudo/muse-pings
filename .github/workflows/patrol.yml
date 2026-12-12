@@ -1,9 +1,11 @@
 # patrol 脚本巡查（by940528-sudo/muse-ops#261 Phase 0 任务 6）：
-# 定时跑 patrol.py（team stuck --strict --json），结果写值日收件箱
-# inbox/duty-patrol.{json,md}；非空才落 kind=check 行给当日值日，
-# 空不落行——值日 LLM 只在有义务时被唤醒，空轮零 LLM。
+# 定时跑 patrol.py（team stuck --strict --json），结果写巡查收件箱
+# inbox/patrol.{json,md}；非空才落 kind=check 异常行进池
+# （owner=pool，不唤醒特定人，by940528-sudo/muse-ops#286 去值日口径），空不落行、
+# 空轮零 LLM。patrol 打印 patrol_rest 机读行（CLERK_GH_TOKEN
+# /rate_limit 前后差）并写入收件箱，单轮 REST 消耗可读回。
 # 关停开关 patrol-mode.txt（script/legacy/off）：legacy 切回旧巡查
-# （本 workflow 不落行，旧 cron 由值日机恢复），off 全停；改开关
+# （本 workflow 不落行，旧 cron 由调度方恢复），off 全停；改开关
 # 文件即回滚。dispatch 可临时覆盖模式演练。
 # 与 clerk 同 concurrency 组串行，防两路同时写板；有变更才提交。
 name: patrol
@@ -50,11 +52,13 @@ jobs:
             ARGS="$ARGS --mode $INPUT_MODE"
           fi
           set +e
-          python3 patrol.py $ARGS
-          rc=$?
+          python3 patrol.py $ARGS | tee patrol.out
+          rc=${PIPESTATUS[0]}
           set -e
           echo "patrol exit=$rc" >> "$GITHUB_STEP_SUMMARY"
-          # 0=空/off 不唤醒；10=非空已落行唤醒值日；11=legacy 旧巡查；
+          grep '^patrol_rest ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^巡查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          # 0=空/off 不落行；10=非空已落池异常行；11=legacy 旧巡查；
           # 其余（2=开关非法等）让 workflow 红，不静默。
           case "$rc" in
             0|10|11) ;;

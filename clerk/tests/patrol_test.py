@@ -93,30 +93,32 @@ class InboxBoardTest(unittest.TestCase):
         changed2, _ = patrol.write_inbox(
             self.inbox, DIRTY, wake, reasons, NOW + 1800)
         self.assertFalse(changed2)  # 内容未变不重写、不 churn
-        with open(os.path.join(self.inbox, "duty-patrol.md")) as f:
+        with open(os.path.join(self.inbox, "patrol.md")) as f:
             md = f.read()
         self.assertIn("blocker_idle", md)
         self.assertIn("等行 10", md)
         self.assertIn("建议：催 bai6", md)
-        with open(os.path.join(self.inbox, "duty-patrol.json")) as f:
+        with open(os.path.join(self.inbox, "patrol.json")) as f:
             self.assertEqual(json.load(f)["hash"], inbox["hash"])
 
     def test_emit_row_once_then_auto_close_when_empty(self):
-        act = patrol.apply_board(self.board, self.arch, True, "bai5",
+        act = patrol.apply_board(self.board, self.arch, True,
                                  "a" * 64, NOW)
         self.assertEqual(act["action"], "added")
         rows = teamlib.load_board_dir(self.board)
         self.assertEqual(len(rows), 1)
         r = rows[0]
+        # 去值日口径：异常行进池，不落给特定人
         self.assertEqual((r["owner"], r["kind"], r["src"], r["state"]),
-                         ("bai5", "check", "patrol-stuck", "ready"))
+                         ("pool", "check", "patrol-stuck", "ready"))
+        self.assertIn("inbox/patrol.md", r["title"])
         # 幂等：仍非空不重落
-        act2 = patrol.apply_board(self.board, self.arch, True, "bai2",
+        act2 = patrol.apply_board(self.board, self.arch, True,
                                   "b" * 64, NOW + 1800)
         self.assertEqual(act2["action"], "exists")
         self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
         # 转空：ready 巡查行自动 done、gen+1
-        act3 = patrol.apply_board(self.board, self.arch, False, None,
+        act3 = patrol.apply_board(self.board, self.arch, False,
                                   "c" * 64, NOW + 3600)
         self.assertEqual(act3["action"], "closed")
         r = teamlib.load_board_dir(self.board)[0]
@@ -124,23 +126,28 @@ class InboxBoardTest(unittest.TestCase):
         self.assertIn("patrol_closed=empty", r["meta"])
 
     def test_doing_row_not_yanked_when_empty(self):
-        patrol.apply_board(self.board, self.arch, True, "bai5",
+        patrol.apply_board(self.board, self.arch, True,
                            "a" * 64, NOW)
         rows = teamlib.load_board_dir(self.board)
         rows[0]["state"] = "doing"
         with open(os.path.join(self.board, f"{rows[0]['id']}.tsv"),
                   "w") as f:
             f.write(teamlib.dump_row(rows[0]))
-        act = patrol.apply_board(self.board, self.arch, False, None,
+        act = patrol.apply_board(self.board, self.arch, False,
                                  "c" * 64, NOW + 60)
         self.assertEqual(act["action"], "none")
         self.assertEqual(teamlib.load_board_dir(self.board)[0]["state"],
                          "doing")
 
-    def test_no_duty_falls_to_pool(self):
-        act = patrol.apply_board(self.board, self.arch, True, None,
-                                 "a" * 64, NOW)
-        self.assertEqual(act["owner"], "pool")
+    def test_rest_delta_and_unknown(self):
+        before = {"used": 100, "remaining": 4900, "reset": 999}
+        after = {"used": 347, "remaining": 4653, "reset": 999}
+        self.assertEqual(patrol.rest_delta(before, after)["delta"], 247)
+        self.assertIsNone(patrol.rest_delta(None, after)["delta"])
+        crossed = dict(after, reset=1000)
+        self.assertIsNone(patrol.rest_delta(before, crossed)["delta"])
+        # 无令牌不发请求、记 unknown
+        self.assertIsNone(patrol.rate_limit_core(env={}))
 
 
 class MainTest(unittest.TestCase):
@@ -164,7 +171,7 @@ class MainTest(unittest.TestCase):
         root = self._root_with_stub_team(DIRTY, 1)
         rc = patrol.main(["--root", root, "--now", str(NOW)])
         self.assertEqual(rc, patrol.EXIT_WAKE)
-        with open(os.path.join(root, "inbox", "duty-patrol.json")) as f:
+        with open(os.path.join(root, "inbox", "patrol.json")) as f:
             self.assertTrue(json.load(f)["wake"])
 
     def test_main_legacy_and_off(self):
