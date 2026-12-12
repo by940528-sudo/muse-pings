@@ -2219,22 +2219,25 @@ def plan_ops_comment_escalation(ev, rows, now, stamps=None):
 # 定位：《协作规范》关单节第 4 条「有完成证据未关」的机器代关——
 # 人工代关靠值日巡查扫活板，GitHub 单据侧没有捕手（2026-12-12 实测
 # 29 单 open 中 9 单证据齐全却无人关，最长滞留逾日）。证据三件套
-# 全齐才关：① 关联 PR 已合入（有 dev 的仓须合入 main 才算落地，
-# 只到 dev 不算）② 板行 done 或作者/行 owner 亲笔「可关」③ 无未决
-# 阻塞（无活行、无 blocked_by 未清、无未决请裁）。判不准一律不关。
+# 全齐才关：① 关联 PR 已合入其目标分支（2026-12-12 22:31 用户
+# 定口径：关单条件以 PR 合并目标分支为准，TRPG-muse／muse-btc
+# 向 dev 合入即齐，不非要合入 main；不再按 base=main/dev 区分，
+# 也不再落「只合入 dev、未到 main」的 landing 催办）② 板行 done
+# 或作者/行 owner 亲笔「可关」③ 无未决阻塞（无活行、无
+# blocked_by 未清、无未决请裁）。判不准一律不关。
 # 关单不必须有验收（2026-12-12 用户新口径）：「可关」声明只认
 # 作者或本单板行 owner 的完成声明，不再解析正文「验收人」字段、
 # 不认验收人身份；缺证据催办同理落给行 owner／原作者，不设
 # 「缺验收」类别——补证据是干活的人的事，不等验收人点头。
-# base 没取到＝落地未知：不判关，也不落 landing 催办（判不准不催，
-# 快照侧 degraded 已披露）。缺一环且 PR 合入满 3 小时、无活行覆盖
+# base 没取到时已合入仍算落地证据（合入即入目标分支），关单文案
+# 写实际 base_ref、未知写「目标分支」（快照侧 degraded 已披露）。
+# 缺一环且 PR 合入满 3 小时、无活行覆盖
 # 所缺事项 -> 落催办行给责任人，同单同缺环只落一行（行 src＋单内
 # 文员标记评论双道幂等）。
 OPS_AUTOCLOSE_NUDGE_SEC = 3 * 3600
 _OPS_SHORT_REF_RE = re.compile(r"(?<![A-Za-z])ops#(\d+)")
 _OPS_PR_REF_RE = re.compile(
     r"(muse-pings|muse-ops|TRPG-muse|muse-btc|muse-exp)#(\d+)")
-_DEV_REPOS = ("TRPG-muse", "muse-btc")  # 有 dev：合入 dev ≠ 落地 main
 _CLOSABLE_RE = re.compile(r"可关")
 _CLOSABLE_NEG_RE = re.compile(r"不可关|勿关|不能关|没法关|暂不可关")
 _RULING_ASK_RE = re.compile(r"请裁|待裁")
@@ -2282,25 +2285,12 @@ def _autoclose_linked_prs(snap, issue):
     return out
 
 
-def _pr_base_state(linked_pr):
-    """关联 PR 的落地证据状态：landed（无 dev 的仓合入即 main；
-    有 dev 的仓 base 实读为 main）／dev（base 实读为非 main，
-    确未落地）／unknown（base 没取到，None 或空串）。三态必须
-    分开：把 unknown 并进 dev 会让 base 补取一旦失败就对已合入
-    main 的单误落「只合入 dev」的 landing 催办（PR #48 审查
-    打回 1）；关单只认 landed，landing 催办只对 dev 落。"""
-    if linked_pr["repo"] not in _DEV_REPOS:
-        return "landed"
-    base = linked_pr.get("base_ref")
-    if base == "main":
-        return "landed"
-    if base:
-        return "dev"
-    return "unknown"
-
-
-def _pr_landed_main(linked_pr):
-    return _pr_base_state(linked_pr) == "landed"
+def _pr_target_branch(linked_pr):
+    """关联 PR 合入的目标分支名（关单文案用）：base 实读到就写
+    实际 base_ref（dev 亦然）；没取到（None 或空串）写「目标
+    分支」。判关不看它——已合入即入目标分支、即算落地证据
+    （2026-12-12 22:31 用户定口径），base 未知不挡关单。"""
+    return linked_pr.get("base_ref") or "目标分支"
 
 
 def _evidence_nudge_owner(mine, author):
@@ -2400,13 +2390,14 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
             if _EVIDENCE_POST_RE.search(cb) and c.get("html_url"):
                 ev_link = c["html_url"]
         declared_open = last_unmet > last_met or last_hold > marker_idx
-        landed = [p for p in linked if _pr_landed_main(p)]
-        known_dev = any(_pr_base_state(p) == "dev" for p in linked)
-        if (landed and (row_evidence or marker) and not live
+        # linked 全是已合入关联 PR：合入即入其目标分支，①落地
+        # 证据恒齐（不分 base=main/dev，base 未知亦算），关单
+        # 只再看②③两环。
+        if ((row_evidence or marker) and not live
                 and not pending_ruling and not blocked_open
                 and not declared_open):
-            pr = max(landed, key=lambda p: _iso_epoch(p["merged_at"]))
-            branch = pr["base_ref"] or "main"
+            pr = max(linked, key=lambda p: _iso_epoch(p["merged_at"]))
+            branch = _pr_target_branch(pr)
             if row_evidence:
                 middle = f"＋板行 #{done_id} done"
             else:
@@ -2432,13 +2423,9 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
         latest_merge = max(merge_epochs) if merge_epochs else 0
         if not latest_merge or now - latest_merge < OPS_AUTOCLOSE_NUDGE_SEC:
             continue
-        if known_dev and not landed:
-            # 落地催办只对 base 实读为非 main 的落：base 未知
-            # （unknown）的单走到这里说明其余环也齐或另有缺环，
-            # 由下面各分支按可判定的环催，landing 环不催。
-            kind, label, owner = (
-                "landing", "落地（PR 只合入 dev、未到 main）", "bai0")
-        elif pending_ruling:
+        # 不设 landing 环：合入目标分支（含 dev）即落地齐，
+        # 缺环只催下面可判定的几类。
+        if pending_ruling:
             kind, label, owner = "ruling", "裁定", "pool"
         elif blocked_open:
             kind, label, owner = "blocked", "阻塞未清（blocked_by）", "pool"
