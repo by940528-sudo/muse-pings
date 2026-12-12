@@ -741,7 +741,7 @@ class BriefOpsSourceTest(unittest.TestCase):
 
 class SelfReportGateTest(unittest.TestCase):
     """ops#93 执行级断言：自报 --used-pct 1 不得绕过 claim 额度门；
-    cmd_add 非法 owner 当场拒绝且板上无新行；--as 非成员拒绝。"""
+    cmd_add 非法 owner 当场拒绝且板上无新行；--as 形状非法拒绝。"""
 
     def test_self_report_does_not_bypass_claim_gate(self):
         orig = (team.read_state, team.brief_info, dict(team.REPORT),
@@ -817,21 +817,22 @@ class SelfReportGateTest(unittest.TestCase):
         finally:
             team.read_state, team.begin, team.commit, sys.argv = orig
 
-    def test_bai8_is_member_not_locked_out(self):
-        # bai8 新人接入：--as bai8 不得被成员门拒绝（ops#193 实测
-        # doctor/next 均 exit 2），cmd_add --owner bai8 正常落行。
+    def test_newcomer_shape_not_locked_out(self):
+        # 新人接入（ops#193 实测 bai8 被静态名单门 doctor/next 均
+        # exit 2）：不在任何名单/戳/活板里的新代号 bai9，形状合法
+        # 即过身份门，cmd_add --owner bai9 正常落行。
         orig = (team.read_state, team.begin, team.commit, sys.argv)
-        team.read_state = lambda: ([], {"bai8": T}, {},
-                                   {"bai8": {"used_pct": "10",
+        team.read_state = lambda: ([], {"bai9": T}, {},
+                                   {"bai9": {"used_pct": "10",
                                              "quota_rem": "100",
                                              "reset_at": "2099-01-01 00:00 JST"}})
-        sys.argv = ["team", "--as", "bai8", "quota"]
+        sys.argv = ["team", "--as", "bai9", "quota"]
         try:
             import contextlib, io
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(team.bai0(), 0)
-            self.assertIn("bai8", out.getvalue())
+            self.assertIn("bai9", out.getvalue())
             rows = []
             team.begin = lambda me, write_stamp=False: T
             def fake_commit(fn, msg):
@@ -839,16 +840,16 @@ class SelfReportGateTest(unittest.TestCase):
                 return result[1], rows, {}
             team.commit = fake_commit
             with contextlib.redirect_stdout(io.StringIO()):
-                rc = team.cmd_add("bai1", "bai8", "标题", "ops#193", [])
+                rc = team.cmd_add("bai1", "bai9", "标题", "ops#193", [])
             self.assertEqual(rc, 0)
             self.assertEqual([(r["owner"], r["state"]) for r in rows],
-                             [("bai8", "ready")])
+                             [("bai9", "ready")])
         finally:
             team.read_state, team.begin, team.commit, sys.argv = orig
 
     def test_as_non_member_rejected(self):
         orig_argv = sys.argv
-        sys.argv = ["team", "--as", "bai9", "quota"]
+        sys.argv = ["team", "--as", "alice", "quota"]
         try:
             import contextlib, io
             with contextlib.redirect_stderr(io.StringIO()):
@@ -858,7 +859,7 @@ class SelfReportGateTest(unittest.TestCase):
 
     def test_no_identity_query_not_blocked_by_member_gate(self):
         # 对照（PR #44 二审打回项）：身份可缺省的只读查询无 --as/
-        # TEAM_USER 时不被成员门拦；无身份写命令、非成员查询仍拒。
+        # TEAM_USER 时不被成员门拦；无身份写命令、形状非法查询仍拒。
         orig = (sys.argv, team.cmd_load, os.environ.get("TEAM_USER"))
         os.environ.pop("TEAM_USER", None)
         seen = []
@@ -872,9 +873,9 @@ class SelfReportGateTest(unittest.TestCase):
             sys.argv = ["team", "next"]
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(team.bai0(), 2)  # 写命令无身份仍拒
-            sys.argv = ["team", "--as", "bai9", "load"]
+            sys.argv = ["team", "--as", "alice", "load"]
             with contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(team.bai0(), 2)  # 非成员查询仍拒
+                self.assertEqual(team.bai0(), 2)  # 形状非法查询仍拒
             self.assertEqual(seen, [""])          # 后两例未进 cmd_load
         finally:
             sys.argv, team.cmd_load = orig[0], orig[1]

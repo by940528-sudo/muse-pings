@@ -58,7 +58,7 @@ needs-human 不是日志草稿：live/shadow 下经 BoardWriter 真建板行给
 - 身份与授权（外部评审 P0-3/P0-5）：成员身份只来自机读行「执行人」
   与评论署名 [代号]，GitHub 登录名（全队同一账号）不当身份；取不到
   落 bai0/pool 并标「身份缺失」；owner 合法性计划层现算成员闸先拦
-  （拦下转 needs-human 真投递给 pool），iolive 写入边界静态名单回退兜底。
+  （拦下转 needs-human 真投递给 pool），iolive 写入边界形状回退兜底。
   评论命令入口先验 author_association 或登录名白名单。
 - 只做机械事：关闭条件是否为“机械”，只认单据正文里的一行声明
   （`关闭条件：机械` 或 `auto-close: yes`）；没声明的一律走人工核查。
@@ -266,8 +266,8 @@ MACHINE_LINE_WINDOW = 5  # 机读行查找窗口：正文前 5 行（见 parse_m
 
 def parse_machine_line(body, members=None):
     """members 为 teamlib.derive_members 现算人员集合（计划层调用点
-    必传）；None 时回退静态名单——只许无板/戳上下文的纯解析调用点
-    （如单测直调）用。"""
+    必传）；None 时 valid_owner 退形状准入——只许无板/戳上下文的
+    纯解析调用点（如单测直调）用。"""
     """PR 正文机读行：代次／执行人／审查者／验收人。
 
     在正文前 MACHINE_LINE_WINDOW 行内查找（2026-12-11 放宽）：实测
@@ -690,7 +690,6 @@ def normalize_event(payload, event_name):
                 # archived_ids/archived_done：归档行 id 集与 ref->done
                 # 行 id（文员自动关单的板行证据），同上注入/覆盖口径。
                 "archived_ids": payload.get("archived_ids") or [],
-                "archived_srcs": payload.get("archived_srcs") or [],
                 "archived_done": payload.get("archived_done") or {},
                 "key": "schedule"}
     return None
@@ -707,7 +706,8 @@ def event_authorized(ev):
     if assoc:
         return assoc in ALLOWED_ASSOC
     login = ev.get("author_login") or ev.get("author") or ""
-    return login == teamlib.ACCOUNT_LOGIN or login in teamlib.MEMBERS
+    return (login == teamlib.ACCOUNT_LOGIN
+            or bool(re.fullmatch(teamlib.MEMBER_SHAPE, login)))
 
 
 # ---------- 动作规划（纯函数：事件 + 板行快照 -> 计划动作；不写任何东西） ----------
@@ -1235,7 +1235,6 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_silence(rows, now, stamps)
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
     actions += plan_ops_issue_coverage(ev, rows, now)
-    actions += plan_ops_comment_escalation(ev, rows, now, stamps)
     actions += plan_ops_autoclose(ev, rows, now, stamps)
     actions += plan_bookkeep_scan(ev, rows, now)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
@@ -1464,163 +1463,6 @@ def plan_ops_issue_coverage(ev, rows, now):
                     "kind": "check", "src": f"ops-issue-norow-{n}",
                     "title": (f"[检] muse-ops#{n}「{title[:40]}」"
                               f"无对应板行：请落行或关单（ops#84 B）")}})
-    return actions
-
-
-# ---------- 评论请裁／需落行捕手 ----------
-# 两路：本仓评论事件即时判、muse-ops 开放单评论随定时扫描判。
-# 判据：正文（剥引用/代码块）含请裁/需落行形态，且无覆盖证据。
-# 覆盖只认两样：任一板行标题/src 引该评论 id，或评论明写
-# 「已落行…板行 N」且 N 在板/归档；评论头引自己的工作行号不算覆盖。
-# 命中建 kind=check 行给评论署名者（无署名落 pool），行文写明正确
-# 动作：同动作落行给当日值日并点名，值日裁不了由值日落行找 bai0。
-# src 带评论 id 幂等（板＋归档双查，两路同口径）。扫描只判 T0 后评论。
-# 信任边界：本仓 muse-pings 为 public，事件路与斜杠命令同过
-# event_authorized 授权门，未过不建行（署名只是正文文本，可冒充）；
-# muse-ops 为 private，能评论者限仓内协作者，扫描路快照带
-# author_association 时同样过门，缺失（旧夹具）按 private 仓口径放行。
-COMMENT_ESCALATION_T0 = 1797057900  # 2026-12-12 15:45 JST
-_ESCALATION_RE = re.compile(
-    r"需落行|需要落行|待落行|请[^。\n]{0,16}落行|请裁|待裁\s*[:：]"
-    r"|请\s*(?:bai0|值日|bai\d+)[^。\n]{0,8}裁")
-_ESCALATION_DONE_RE = re.compile(r"已裁|裁定如下|值日裁定|按裁决授权")
-# 否定形态：无需/不需/不用/不必＋落行/请裁是明确的非请求，判读前剥掉；
-# 剥除不跨句读标点，避免吞掉同句后半的真请裁。
-_ESCALATION_NEG_RE = re.compile(
-    r"(?:无需|无须|不需|不用|不必|不需要)[^。；;，、\n]{0,8}?"
-    r"(?:落行|请裁|请[^。；;，、\n]{0,8}?裁|裁)")
-# 裁决段内另起新请裁的强形态：需落行/请…落行/请<人>裁。
-# 裸「请裁」在裁决段内多为回指已裁事项（如「请裁事项维持原判」），不算新请裁。
-_ESCALATION_STRONG_RE = re.compile(
-    r"需落行|需要落行|待落行|请[^。\n]{0,16}落行"
-    r"|请\s*(?:bai0|值日|bai\d+)[^。\n]{0,8}裁")
-_LANDED_ROW_RE = re.compile(
-    r"(?:已落行|落行[：:]|后续行|处置行)[^。\n]{0,12}?板行\s*(\d+)")
-
-
-def _escalation_hit(body):
-    """评论正文是否含未办结的请裁/需落行形态；引用块、代码块不触发。
-
-    裁决按整帖判：裁决标记行及其后续行属裁决段，不触发——裁决帖
-    常为标题行＋逐项行，逐行判会把逐项行误判为新请裁。取舍：裁决段
-    内只有强形态（需落行/请…落行/请<人>裁）才算同帖另起的新请裁，
-    裸「请裁」回指不触发；裁决标记之前的行照常判。否定形态
-    （无需/不需/不用/不必＋落行/请裁）判读前剥除，不触发。"""
-    text = _ESCALATION_NEG_RE.sub("", clean_body(body))
-    in_ruling = False
-    for line in text.splitlines():
-        if _ESCALATION_DONE_RE.search(line):
-            in_ruling = True
-            continue
-        pattern = _ESCALATION_STRONG_RE if in_ruling else _ESCALATION_RE
-        if pattern.search(line):
-            return line.strip()[:80]
-    return None
-
-
-def _escalation_covered(body, comment_id, rows, archived_ids,
-                        archived_srcs=()):
-    if comment_id:
-        cid = str(comment_id)
-        for r in rows:
-            if cid in (r.get("title") or "") or cid in (r.get("src") or ""):
-                return True
-        if any(cid in (src or "") for src in archived_srcs or ()):
-            return True
-    known = {r.get("id") for r in rows} | set(archived_ids or [])
-    for m in _LANDED_ROW_RE.finditer(clean_body(body)):
-        if int(m.group(1)) in known:
-            return True
-    return False
-
-
-def _escalation_action(ref, comment_id, hit, signer, rows, stamps):
-    members = _members(rows, stamps)
-    owner = signer if signer and teamlib.valid_owner(signer, members) \
-        else "pool"
-    src = f"comment-escalation:{ref}:{comment_id}"
-    title = (f"[补落行] {ref} 评论 {comment_id} 含请裁/需落行（「{hit[:40]}」）"
-             f"未见对应板行：请作者同动作落行给当日值日并点名"
-             f"（team next 现算值日三人），值日裁不了由值日落行找 bai0，"
-             f"不许直接请 bai0 裁、不许只评论；已落行的在单内回帖写明"
-             f"板行号后 done 本行（ops#143 捕手）")
-    return needs_human(
-        f"评论请裁/需落行捕手建 check 行给 {owner}：ref={ref}，"
-        f"评论 {comment_id}「{hit}」无覆盖板行",
-        title, owner, ref, src, kind="check", title=title)
-
-
-def plan_comment_escalation(ev, rows, stamps=None):
-    """本仓评论事件一路：无斜杠命令的评论含请裁/需落行且无覆盖，
-    建 check 行给署名者。与斜杠命令同过 event_authorized 授权门：
-    本仓为 public，署名只是正文文本，未过门不建行。"""
-    body = ev.get("body") or ""
-    hit = _escalation_hit(body)
-    if not hit:
-        return []
-    comment_id = ev.get("comment_id")
-    if not event_authorized(ev):
-        assoc = ev.get("author_association") or "未报"
-        login = ev.get("author_login") or ev.get("author") or "?"
-        return [noop(f"评论含请裁/需落行但未通过授权校验"
-                     f"（author_association={assoc}，登录名 {login} "
-                     f"不在白名单），捕手不建行（评论 {comment_id}）")]
-    archived_ids = ev.get("archived_ids") or []
-    archived_srcs = ev.get("archived_srcs") or []
-    if _escalation_covered(body, comment_id, rows, archived_ids,
-                           archived_srcs):
-        return [noop(f"评论含请裁/需落行但已有覆盖板行（评论 {comment_id}），"
-                     f"捕手不重复建行")]
-    src = f"comment-escalation:{thread_ref(ev)}:{comment_id}"
-    if any((r.get("src") or "") == src for r in rows) \
-            or src in archived_srcs:
-        return []
-    return [_escalation_action(thread_ref(ev), comment_id, hit,
-                                parse_signer(body), rows, stamps)]
-
-
-def plan_ops_comment_escalation(ev, rows, now, stamps=None):
-    """定时扫描一路：ops 开放单 T0 后评论含请裁/需落行且无覆盖，
-    建 check 行给署名者/pool。评论读不到（None）跳过该单，
-    degraded 已由快照侧披露。"""
-    data = (ev.get("xrepo") or {}).get("muse-ops") or {}
-    if not data or data.get("error"):
-        return []
-    archived_ids = ev.get("archived_ids") or []
-    known_srcs = {(r.get("src") or "") for r in rows}
-    known_srcs.update(ev.get("archived_srcs") or [])
-    actions = []
-    for issue in data.get("open_issues") or []:
-        n = issue.get("number")
-        if n is None:
-            continue
-        comments = (data.get("issue_comments") or {}).get(str(n))
-        if not comments:
-            continue
-        ref = teamlib.make_ref("muse-ops", n)
-        for c in comments:
-            created = _iso_epoch(c.get("created_at"))
-            if not created or created <= COMMENT_ESCALATION_T0:
-                continue
-            body = c.get("body") or ""
-            hit = _escalation_hit(body)
-            if not hit:
-                continue
-            # muse-ops 为 private，快照缺 author_association（旧夹具）
-            # 按仓内口径放行；带该字段时与事件路同门，未过不建行。
-            if c.get("author_association") and not event_authorized(c):
-                continue
-            comment_id = c.get("id") or (c.get("html_url") or "").rsplit(
-                "-", 1)[-1]
-            src = f"comment-escalation:{ref}:{comment_id}"
-            if src in known_srcs:
-                continue
-            if _escalation_covered(body, comment_id, rows, archived_ids,
-                                   ev.get("archived_srcs") or []):
-                continue
-            actions.append(_escalation_action(
-                ref, comment_id, hit, parse_signer(body), rows, stamps))
-            known_srcs.add(src)
     return actions
 
 
@@ -1978,9 +1820,6 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             return plan_ask(ev, rows, now, stamps)
         if "/round" in cmds:
             return plan_round(ev, rows, now, stamps)
-        esc = plan_comment_escalation(ev, rows, stamps)
-        if esc:
-            return esc
         return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
 
     if t == "pr-opened":
@@ -2229,12 +2068,12 @@ def emit(actions, return_kept=False, members=None):
     """输出计划（干跑：只打日志+草稿）。不设写入上限（2026-12-11
     删熔断）：计划有几项输出几项，不再按最近 60 分钟提交数丢弃
     超额部分。
-    members 为现算人员集合（生产调用点必传）；None 时回退静态
-    名单——只许无板/戳上下文的调用点（如单测直调）用。
-    写入校验：带 row 载荷的动作 owner 不在成员集合 -> 当场拦下
-    （评审 P0-3，现算闸），转 needs-human 真投递建行给 pool
-    （ops#94：不产 writes:0 只打日志的假动作）；iolive 写入
-    边界静态名单回退仍作最后一道闸拒写进 failed。"""
+    members 为现算人员集合（生产调用点必传）；None 时 valid_owner
+    退形状准入——只许无板/戳上下文的调用点（如单测直调）用。
+    写入校验：带 row 载荷的动作 owner 不合法（valid_owner：现算
+    集合＋形状双关）-> 当场拦下（评审 P0-3），转 needs-human 真
+    投递建行给 pool（ops#94：不产 writes:0 只打日志的假动作）；
+    iolive 写入边界形状回退仍作最后一道闸拒写进 failed。"""
     fixed = []
     for a in actions:
         row = a.get("row")
@@ -2425,7 +2264,7 @@ def bai0(argv=None):
             log(f"影子去重记录已载入（{seen_file}）")
         board_dir = shadow_dir
     rows = load_board(board_dir)
-    if ev.get("type") in ("schedule", "comment"):
+    if ev.get("type") == "schedule":
         # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档），
         # 归档目录与 board 同级；读不到即空集，不拖垮扫描。
         # 文员自动关单另需归档行 id 集与 done 行 id（板行证据）。
@@ -2433,8 +2272,6 @@ def bai0(argv=None):
         ev["archived_refs"] = sorted({
             r["ref"] for r in arch_rows if r.get("ref")})
         ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
-        ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
-                                      if r.get("src")})
         ev["archived_done"] = {}
         for r in arch_rows:
             if (r.get("state") == "done" and r.get("ref")
