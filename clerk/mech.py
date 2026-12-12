@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""mech — 文员机械化三件纯函数（bai5 值日裁定实施，板行 1187）。
+
+出处：by940528-sudo/muse-ops#211 之 2.5（轻单 1/3 抽查哈希判定）、
+by940528-sudo/muse-ops#212 之 3.1（状态块首行按板行自动刷新，板况
+派生在此、拼接在 bookkeep）与 3.5（复盘计数校验报告）。
+
+三件全挂 clerk 定时轮询扫描（plan_scan），不依赖事件触发——与
+clerk 只留轮询（by940528-sudo/muse-ops#209，PR #59 已合入）同向：
+输入只吃 xrepos 快照已有面（muse-ops 开放单评论、已关闭单列表），
+不新增 API 调用。本模块只做纯判定/拼装，落行与评论动作在 clerk
+planner，写入在 iolive（既有 row/comment 载荷，幂等键同口径）。
+"""
+import hashlib
+import re
+
+# 轻单交件标记：执行人自审后在单内交件评论写明「轻单交件」一行，
+# 文员轮询判读后回判定评论（抽中与否以文员判定为准）；判定评论
+# 本身含「轻单抽查判定」，判读时排除防自触发。引用/代码块内不认。
+LIGHT_DELIVERY_MARK = "轻单交件"
+LIGHT_VERDICT_MARK = "轻单抽查判定"
+# 只判本机制上线后的交件评论，存量轻单不回扫（与评论捕手 T0 同法）。
+LIGHT_T0 = 1797071400  # 2026-12-12 19:30 JST
+
+
+def light_hash(repo, number):
+    """单号哈希：sha256("<仓短名>#<单号>") 全值。仓名入哈希防跨仓
+    同号单抽样结果恒同；算法写死在此，任何人可复算核对。"""
+    return int(hashlib.sha256(f"{repo}#{int(number)}".encode()).hexdigest(), 16)
+
+
+def light_sampled(repo, number):
+    """轻单 1/3 抽查机械判定：哈希 mod 3 == 0 为抽中（裁定口径）。"""
+    return light_hash(repo, number) % 3 == 0
+
+
+def _visible_lines(body):
+    out, fence = [], False
+    for line in (body or "").splitlines():
+        s = line.strip()
+        if s.startswith("```") or s.startswith("~~~"):
+            fence = not fence
+            continue
+        if fence or s.startswith(">"):
+            continue
+        out.append(s)
+    return out
+
+
+def is_light_delivery(body):
+    """评论是否为轻单交件声明（文员判定评论与引用/代码块不算）。"""
+    for s in _visible_lines(body):
+        if LIGHT_VERDICT_MARK in s:
+            continue
+        if LIGHT_DELIVERY_MARK in s:
+            return True
+    return False
+
+
+def light_verdict_body(repo, number, sampled):
+    """文员判定评论正文：写明抽中与否与复算口径，交件时序以此为准。"""
+    h = light_hash(repo, number)
+    head = (f"[clerk] {LIGHT_VERDICT_MARK}：by940528-sudo/{repo}#{number} "
+            f"sha256(\"{repo}#{number}\") mod 3 = {h % 3}")
+    if sampled:
+        return (head + "，抽中。已落行给当日值日核证据关单，"
+                "执行人不自关（by940528-sudo/muse-ops#211 之 2.5）。")
+    return (head + "，未抽中。执行人可自关并在单内留痕"
+            "（by940528-sudo/muse-ops#211 之 2.5）。")
+
+
+# ---------- 3.1 状态块首行：板况派生（拼接在 bookkeep） ----------
+
+_BOARD_SITUATION_RE = re.compile(r"\s*〔板况：[^〕]*〕\s*$")
+
+
+def board_situation(rows_for_ref):
+    """板行集合 -> 板况短语：未完行优先（id 升序）逐行「owner state」，
+    全 done 写「已 done」；无行返回空串。展示值由活板同一事实派生
+    （EXP-0012），不抄人工叙事。"""
+    rows = sorted(rows_for_ref or [], key=lambda r: r["id"])
+    live = [r for r in rows if r.get("state") != "done"]
+    if live:
+        return "、".join(f"{r.get('owner') or '?'} {r.get('state') or '?'}"
+                         for r in live)
+    return "已 done" if rows else ""
+
+
+def refresh_narrative(narrative, rows_for_ref):
+    """状态块叙事刷新：保留人工叙事句，尾随机械板况段〔板况：…〕
+    按活板现算替换（旧段先剥，不叠加）；叙事为空或默认句时只写
+    板况。无板行时原样返回（指针无所指不编造）。"""
+    situation = board_situation(rows_for_ref)
+    if not situation:
+        return narrative
+    base = _BOARD_SITUATION_RE.sub("", (narrative or "").strip()).strip()
+    if not base or base == "现状见活板":
+        return f"板况：{situation}"
+    return f"{base}〔板况：{situation}〕"
+
+
+# ---------- 3.5 复盘计数校验 ----------
+
+# 一档复盘自关结构化行（《裁决授权》复盘核定）：正文头一行
+# 「归口：<常驻问题>｜计数增量：+1｜证据指针：<指针>」，可选
+# 「计数至：<累计值>」供算术校验（前累计＋增量＝计数至）。
+_RECAP_KEYS = ("归口", "计数增量", "证据指针", "计数至")
+
+
+def parse_recap_header(body):
+    """正文头结构化行 -> {归口, 计数增量(原文), 证据指针, 计数至(原文)}；
+    无复盘结构化行返回 None。只认前几行非空行内含「计数增量」的行，
+    字段以 ｜ 分隔、键值以 ：分隔；形似（有计数增量无归口）也返回
+    并由校验报异常，不静默放过。"""
+    seen = 0
+    for line in (body or "").splitlines():
+        s = line.strip().lstrip(">").strip()
+        if not s:
+            continue
+        seen += 1
+        if seen > 6:
+            break
+        if "计数增量" not in s:
+            continue
+        out = {k: "" for k in _RECAP_KEYS}
+        for seg in re.split(r"[｜|]", s):
+            m = re.match(r"\s*(归口|计数增量|证据指针|计数至)\s*[:：]\s*(.*?)\s*$",
+                         seg)
+            if m:
+                out[m.group(1)] = m.group(2).strip()
+        return out
+    return None
+
+
+def _parse_int(text):
+    m = re.fullmatch(r"([+-]?\d+)", (text or "").strip())
+    return int(m.group(1)) if m else None
+
+
+def recap_report(items):
+    """复盘计数校验报告（纯函数）：items 为 [{number, body, closed_at}]
+    （muse-ops 已关闭单快照面）。逐单校验结构化行，异常清单与
+    按归口累计一并返回，值日只看异常（裁定 3.5）。
+
+    校验项：归口非空、计数增量为正整数、证据指针非空、同证据
+    指针不重复计数（防双计）、声明计数至时算术一致——快照窗内
+    同归口上一单的计数至＋本单增量＝本单计数至（窗内首单无前值
+    可核，只查计数至不小于增量，不拿窗内累计冒充全量累计误报）。
+    无结构化行的单不计入 checked。"""
+    anomalies, totals, evidence_seen, last_declared = [], {}, {}, {}
+    checked = 0
+    parsed = []
+    for it in items or []:
+        hdr = parse_recap_header(it.get("body") or "")
+        if hdr is None:
+            continue
+        parsed.append((it.get("number"), hdr))
+    for number, hdr in sorted(parsed, key=lambda x: x[0] or 0):
+        checked += 1
+        problems = []
+        home = hdr["归口"]
+        inc = _parse_int(hdr["计数增量"])
+        if not home:
+            problems.append("归口为空")
+        if inc is None or inc <= 0:
+            problems.append(f"计数增量非正整数（{hdr['计数增量']!r}）")
+        if not hdr["证据指针"]:
+            problems.append("证据指针为空")
+        elif hdr["证据指针"] in evidence_seen:
+            problems.append(
+                f"证据指针与 muse-ops#{evidence_seen[hdr['证据指针']]} "
+                "重复，疑双计")
+        else:
+            evidence_seen[hdr["证据指针"]] = number
+        if home and inc is not None and inc > 0:
+            totals[home] = totals.get(home, 0) + inc
+            declared = _parse_int(hdr["计数至"]) if hdr["计数至"] else None
+            if hdr["计数至"] and declared is None:
+                problems.append(f"计数至非整数（{hdr['计数至']!r}）")
+            elif declared is not None:
+                prev = last_declared.get(home)
+                if prev is not None and declared != prev + inc:
+                    problems.append(
+                        f"计数算术不符：归口「{home}」前计数至 {prev}"
+                        f"＋增量 {inc} 应为 {prev + inc}，"
+                        f"声明计数至 {declared}")
+                elif prev is None and declared < inc:
+                    problems.append(
+                        f"计数算术不符：计数至 {declared} 小于"
+                        f"本单增量 {inc}")
+                last_declared[home] = declared
+        if problems:
+            anomalies.append({"number": number, "home": home,
+                              "problems": problems})
+    return {"checked": checked, "anomalies": anomalies, "totals": totals}
