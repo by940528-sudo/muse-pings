@@ -1870,7 +1870,7 @@ def _ci_state(info, now):
 
 def plan_xrepo_ci_rows(repo, data, rows, now, stamps=None):
     """⑥ CI 红提醒（用户 2026-12-13 02:58 JST 先行件）：现行文员
-    此前不读 CI，红了靠作者自查/审查人肉眼（ops#273 型漏报）；
+    此前不读 CI，红了靠作者自查/审查人肉眼（by940528-sudo/muse-ops#273 型漏报）；
     新工具 check_green 谓词（by940528-sudo/muse-ops#312，Phase 5）
     落地前先行过渡，口径对齐：CI 红是作者义务、派生返工行、
     回绿自动销。判读见 _ci_state（精确 check-runs 优先，令牌
