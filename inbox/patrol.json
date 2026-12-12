@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "generated_at": 1797101380,
+ "generated_jst": "2026-12-13 03:49",
+ "wake": true,
+ "reasons": [
+  "卡住 4 项（board_gh_conflict×1、dangling_block×1、ready_unclaimed×2）",
+  "GitHub 侧 2 处读不到（unknown 不当干净）"
+ ],
+ "hash": "729ace212799ef9c92ae93d97707372f1d0d89e1c9f267d35c6b240caa50365b",
+ "count": 4,
+ "findings": [
+  {
+   "category": "ready_unclaimed",
+   "row_id": 1335,
+   "owner": "pool",
+   "waiting_on": "池中无人认领",
+   "since": 1797081139,
+   "action": "值日巡查点名：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 1341,
+   "owner": "pool",
+   "waiting_on": "池中无人认领",
+   "since": 1797081299,
+   "action": "值日巡查点名：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "dangling_block",
+   "row_id": 1548,
+   "owner": "bai7",
+   "waiting_on": "不存在的行 #1546",
+   "since": null,
+   "action": "核对 blocked_by 是否笔误；目标行已归档误删则补行或解门控"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 1555,
+   "owner": "pool",
+   "ref": "pings#75",
+   "waiting_on": "pings#75 已合入但行 #1555 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+  }
+ ],
+ "disclosures": {
+  "bad_board_files": 0,
+  "bad_files": [],
+  "gh_unknown_refs": 2,
+  "gh_done_window_days": 30
+ },
+ "error": null,
+ "rest": {
+  "delta": 96,
+  "used_before": 887,
+  "used_after": 983,
+  "remaining_after": 4017,
+  "reset": 1797103561
+ }
+}
