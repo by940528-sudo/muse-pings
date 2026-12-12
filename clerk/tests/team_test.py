@@ -785,11 +785,16 @@ class CheckRowExemptTest(unittest.TestCase):
         self.assertEqual(r["owner"], "bai4")  # 不改派
         self.assertTrue(any("升级提醒" in c for c in changes))
 
-    def test_pool_check_row_not_freely_claimable(self):
+    def test_pool_check_row_claimable_except_excluded(self):
+        # 去值日 C（ops#325）：池 check 行可自由认领，涉事者除外
         r = mkrow(id=22, owner="pool", kind="check", title="[核] x")
         ok, no = team.pool_split([r], "bai2", None, T)
-        self.assertEqual(ok, [])
-        self.assertIn("验收类行", no[0][1])
+        self.assertEqual([x["id"] for x in ok], [22])
+        r2 = mkrow(id=23, owner="pool", kind="check", title="[核] y",
+                   meta="exclude=bai2")
+        ok2, no2 = team.pool_split([r2], "bai2", None, T)
+        self.assertEqual(ok2, [])
+        self.assertIn("涉事排除", no2[0][1])
 
 
 class StampsBranchWriteTest(unittest.TestCase):

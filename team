@@ -1180,8 +1180,8 @@ def pool_split(pool_rows, me, qn, t, members=None):
         reason = None
         if me in teamlib.AUTO_ASSIGN_EXCLUDED:
             reason = "bai0 不接池行（只走点名行）"
-        elif teamlib.is_check_row(r):
-            reason = "验收类行（专属职责，等验收人／值日指名，不自由认领）"
+        elif teamlib.parse_meta(r.get("meta") or "").get("exclude") == me:
+            reason = "涉事排除（meta exclude 点名本人，不可认领）"
         elif is_review_row(r) and row_author(r, members) == me:
             reason = "自己 PR 的审查行（防自审）"
         elif over:
@@ -1250,7 +1250,7 @@ def cmd_next(me):
     print(f"  数据来源：板快照 {_snap}；本轮 {fmt_jst(t, '%H:%M:%S')} JST 拉取")
     _meta = dict(BEGIN_INFO.get("stamp_meta") or {})
     _meta[me] = BEGIN_INFO.get("report") or {}
-    for _line in teamlib.duty_lines(rows, _meta, t):
+    for _line in teamlib.route_lines():
         print("  " + _line)
     # 全员戳龄＋他人 ready/blocked 计数一行（ops#84 A，纯呈现）
     print("  " + teamlib.presence_line(rows, stamps, me, t))
@@ -1527,6 +1527,10 @@ def cmd_claim(me, tid, takeover=False):
             raise ContentionError(
                 f"#{tid} 由你另一会话持有（holder={conflict}），确认其已死用 "
                 f"team claim --takeover {tid}")
+        if teamlib.parse_meta(r.get("meta") or "").get("exclude") == me:
+            raise BusinessError(
+                f"#{tid} 涉事排除（meta exclude={me}），不可认领；"
+                "留池等非涉事者认领")
         gate_msg = None
         if r["owner"] == "pool":
             # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写

@@ -130,15 +130,15 @@ def with_round_src(meta, src_key, used):
 
 def ledger_body(used, event, signer, repo_full, pr_no):
     """轮次账评论正文：首行 spec 格式，次行 PR 链全称；已用=2 预警、
-    >=上限 耗尽升值日（两段升级的机械标记，义务落行由 planner 另建）。"""
+    >=上限 耗尽落池行请认领者裁（两段升级的机械标记，义务落行由 planner 另建）。"""
     lines = [f"轮次：{used}/{ROUND_LIMIT}｜事件：{event}｜经手：{signer}",
              f"所属 PR 链：by940528-sudo/{repo_full}#{pr_no}"
              f"（文员机械计数，计数正本为审查行 meta.rounds）"]
     if used == ROUND_LIMIT - 1:
-        lines.append("轮次预警：已用 2 轮，值日介入调和（spec 两段升级第一段）。")
+        lines.append("轮次预警：已用 2 轮，池内认领者介入调和（spec 两段升级第一段）。")
     elif used >= ROUND_LIMIT:
-        lines.append("轮次预算耗尽：不再打回，升值日裁（spec 两段升级第二段）；"
-                     "文员已落池行给值日。")
+        lines.append("轮次预算耗尽：不再打回，落池行请认领者裁（spec 两段升级第二段）；"
+                     "文员已落池行。")
     return "\n".join(lines)
 
 

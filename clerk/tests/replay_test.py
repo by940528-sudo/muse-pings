@@ -23,7 +23,7 @@
      （到期动作记入计划文本）；缺到期动作 -> needs-human 真建行请补，不登记；对象已在等 -> 不重复；
      本线程无署名者未 done 的行 -> 不登记
   K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（bai0 24 小时否决窗）；未到期／已翻转不动；到期无默认 -> 不翻转，只置 due_alerted 标记
-  L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值按戳 next_interval_min 机算（间隔＋15 分钟宽限，15 档 30 分钟／45 档 60 分钟，无该字段回退 T1=1 小时）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级值日三人／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
+  L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值按戳 next_interval_min 机算（间隔＋15 分钟宽限，15 档 30 分钟／45 档 60 分钟，无该字段回退 T1=1 小时）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级落池行／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1），确认文本进 meta.note；缺交接说明 -> needs-human 真建行请补；对象即本人／本线程无署名者行 -> 不交接
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
   X. 跨仓对账（M7）：schedule 快照与活板对账——全仓（含本仓 muse-pings）开放 PR 缺审查行补建池子行（已有 done 行不复活；本仓只补审查行不代关）、已合入 PR 关联机械单真关单＋回执；单仓快照失败出声跳过；执行级断言验恰建一次与重放幂等
@@ -539,7 +539,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("L1 升级：bai6 静默 300 分钟（阈值回退 T1=1 小时", r.stdout)
         self.assertIn("文员 /ask 已两轮", r.stdout)
-        self.assertIn("升级行给值日三人", r.stdout)
+        self.assertIn("升级行进池", r.stdout)
         self.assertNotIn("L1 静默检出：bai6", r.stdout)
 
 
@@ -1214,7 +1214,7 @@ class ClosureSectionsTest(unittest.TestCase):
         self.assertIn("关闭条件三段", chk[0]["text"])
         self.assertIn("文员判（机械）", chk[0]["text"])
         self.assertIn("文员核板行", chk[0]["text"])
-        self.assertIn("判断：值日验收关单（归值日）", chk[0]["text"])
+        self.assertIn("判断：值日验收关单（归池内认领者）", chk[0]["text"])
         import teamlib as _tl
         meta = _tl.parse_meta(chk[0]["row"]["meta"])
         self.assertEqual(meta["closure"], "structured")
@@ -1227,7 +1227,7 @@ class ClosureSectionsTest(unittest.TestCase):
         chk = [a for a in acts if a["kind"] == "check-closure-row"]
         self.assertEqual(len(chk), 1)
         self.assertIn("未结构化", chk[0]["text"])
-        self.assertIn("整体归值日判断", chk[0]["text"])
+        self.assertIn("整体归池内认领者判断", chk[0]["text"])
         import teamlib as _tl
         self.assertEqual(_tl.parse_meta(chk[0]["row"]["meta"])["closure"],
                          "unstructured")
@@ -1709,7 +1709,7 @@ class MathXrepoTest(unittest.TestCase):
 class Ops195ReviewGuardTest(unittest.TestCase):
     """ops#195 组：待审行保障补缺——事件轮对账建行（不再只挂
     schedule）、文员行在 PR 关闭后自动收尾、池待审行超 T1 升级
-    值日。全部走 plan 级断言（纯函数），与 M7 组同口径。"""
+    落池催办。全部走 plan 级断言（纯函数），与 M7 组同口径。"""
 
     def _row(self, **kw):
         r = {"id": 1, "owner": "pool", "state": "ready",
@@ -1805,7 +1805,7 @@ class Ops195ReviewGuardTest(unittest.TestCase):
             [a for a in actions2 if a["kind"] == "row-done"], [])
 
     def test_reconcile_escalates_stale_pool_review_row(self):
-        # ④ 升级：池待审行超 T1 无人认领 -> 值日催办行恰一行；
+        # ④ 升级：池待审行超 T1 无人认领 -> 池催办行恰一行；
         # 升级行在板时不重落；未超 T1 不升。
         stale = self._row(id=21, ref="trpg#405",
                           src="xrepo-pr-TRPG-muse-405",
@@ -1824,7 +1824,7 @@ class Ops195ReviewGuardTest(unittest.TestCase):
                          "clerk-review-esc-TRPG-muse-405")
         self.assertEqual(esc[0]["row"]["kind"], "check")
         self.assertEqual(esc[0]["row"]["ref"], "trpg#405")
-        self.assertIn("值日三人", esc[0]["row"]["title"])
+        self.assertIn("池内认领者", esc[0]["row"]["title"])
         esc_row = dict(esc[0]["row"], id=30, blocked_by=[],
                        lease_until=0, gen=1, updated=NOW_I, due=0,
                        holder="")
@@ -2987,8 +2987,8 @@ class CommentEscalationTest(unittest.TestCase):
                          ("bai2", "check", "ops#143"))
         self.assertEqual(row["src"],
                          "comment-escalation:ops#143:7646446043")
-        self.assertIn("落行给当日值日并点名", row["title"])
-        self.assertIn("不许直接请 bai0 裁", row["title"])
+        self.assertIn("落 decide 行进池", row["title"])
+        self.assertIn("bai0 专属", row["title"])
 
     def test_covered_by_row_citing_comment_id(self):
         ev = self._ev([self._comment(self.BAD)])

@@ -163,7 +163,7 @@ def closure_section_owners(body, acceptor="验收人"):
     """三段归谁判 -> (呈现文本, meta dict)。
     机械可判的段由文员判、不可判的明示归谁，不静默：
     - 证据段含「机械」标记 -> 文员判；否则归验收人核证据；
-    - 转交段写明对象（bai0..bai6／pool／值日）-> 文员核板上是否有行
+    - 转交段写明对象（bai0..baiN／pool）-> 文员核板上是否有行
       给该对象；未写对象 -> 归验收人；
     - 判断段 -> 归验收人（判断不可机械判）；
     - 一段都没解析到 -> 明示「未结构化」，整体归验收人判断。"""
@@ -183,7 +183,7 @@ def closure_section_owners(body, acceptor="验收人"):
             continue
         if name == "证据" and "机械" in text:
             who, tag = "文员判（机械）", "clerk"
-        elif name == "转交" and re.search(MEMBER_SHAPE + r"|pool|值日", text):
+        elif name == "转交" and re.search(MEMBER_SHAPE + r"|pool", text):
             who, tag = "文员核板行（转交对象已写明）", "clerk"
         else:
             who, tag = f"归{acceptor}", "acceptor"
@@ -536,7 +536,7 @@ def load_count(rows, who):
 # ---------- 身份与写入边界 ----------
 
 def derive_members(rows=(), stamp_names=()):
-    """人员集合现算（唯一推导，与 duty_members 同源）：戳持有者 ∪
+    """人员集合现算（唯一推导）：戳持有者 ∪
     行 owner。调用方把活板＋归档行一并放进 rows、戳名集合放
     stamp_names。新成员落戳或落行即自动入集，不改任何名单。"""
     names = set(stamp_names or ())
@@ -570,67 +570,6 @@ def checked_owner(name, members=None, fallback="bai0"):
     return fallback, True
 
 
-# ---------- 值日三人 ----------
-# unknown 不剔除只标注：取不到数不等于没量。
-
-DUTY_EPOCH_DATE = datetime(2026, 12, 8, tzinfo=JST).date()
-DUTY_EXCLUDED = frozenset({"bai0", "pool"})
-
-
-def duty_members(rows, stamp_meta):
-    """值日成员集＝derive_members 现算集合（同一推导，不另写第二套；
-    新人落戳/落行自动入集，不改名单）去掉 DUTY_EXCLUDED，再过
-    MEMBER_SHAPE 形状关：board/stamps 混入的任意 owner 字符串不进
-    值日名单（ops#93 条十四）。"""
-    return [n for n in derive_members(rows, (stamp_meta or {}).keys())
-            if n not in DUTY_EXCLUDED
-            and re.fullmatch(MEMBER_SHAPE, n)]
-
-
-def _duty_quota(name, stamp_meta, now):
-    """返回 (eligible, label)：label 为余量展示（used% 或 unknown）。"""
-    meta = (stamp_meta or {}).get(name) or {}
-    used = meta.get("used_pct")
-    if used is None or used == "unknown":
-        return True, "used unknown"
-    try:
-        used_i = int(used)
-    except (TypeError, ValueError):
-        return True, "used unknown"
-    if used_i >= 100:
-        return False, f"used {used_i}% 满格"
-    qn = quota_numbers(meta, now)
-    if qn is None:
-        return True, f"used {used_i}%（reset unknown）"
-    u, _t, limit, _rem = qn
-    if u > limit:
-        return False, f"used {used_i}% 超软档"
-    return True, f"used {used_i}%"
-
-
-def duty_trio(rows, stamp_meta, now):
-    """机械现算今日值日三人。返回 dict：
-    members 全集、roster [(角色, 代号, 余量label)] 至多 3 人、
-    skipped [(代号, 剔除原因)]（轮值序上被没量跳过者）。"""
-    members = duty_members(rows, stamp_meta)
-    if not members:
-        return {"members": [], "roster": [], "skipped": []}
-    today = datetime.fromtimestamp(now, JST).date()
-    idx = (today - DUTY_EPOCH_DATE).days % len(members)
-    order = members[idx:] + members[:idx]
-    roles = ("值日", "副值日一", "副值日二")
-    roster, skipped = [], []
-    for name in order:
-        if len(roster) >= 3:
-            break
-        ok, label = _duty_quota(name, stamp_meta, now)
-        if ok:
-            roster.append((roles[len(roster)], name, label))
-        else:
-            skipped.append((name, label))
-    return {"members": members, "roster": roster, "skipped": skipped}
-
-
 def _age_label(sec):
     sec = max(0, int(sec))
     if sec < 3600:
@@ -642,7 +581,7 @@ def _age_label(sec):
 
 def presence_line(rows, stamps, me, now):
     """team next 头部一行（ops#84 A）：全员戳龄＋他人 ready/blocked 计数。
-    纯呈现、零新行：替代周期人工扫的信息面，值日只处置已建异常行。
+    纯呈现、零新行：替代周期人工扫的信息面，异常行进池由认领者处置。
     stamps 为 {代号: epoch}；ready＝state ready 且无 blocked_by，
     blocked＝有 blocked_by 且未 done；他人不含本人与 pool（池行另段呈现）。"""
     ages = "／".join(
@@ -669,29 +608,24 @@ def presence_line(rows, stamps, me, now):
     return line
 
 
-def duty_lines(rows, stamp_meta, now):
-    """team next 头部两行：名单行＋路由行。"""
-    d = duty_trio(rows, stamp_meta, now)
-    if not d["roster"]:
-        head = "值日三人：无可用（全员没量或成员集为空），请裁/改派行挂 pool 等重置"
-    else:
-        head = "值日三人：" + "／".join(
-            f"{role} {name}（{label}）" for role, name, label in d["roster"])
-        if len(d["roster"]) < 3:
-            head += f"（仅 {len(d['roster'])} 人可用，其余没量）"
-    if d["skipped"]:
-        head += "；没量顺延跳过：" + "、".join(
-            f"{n}（{why}）" for n, why in d["skipped"])
+def route_lines():
+    """team next 头部路由行：决断/异常一律进池认领，不指固定岗位。"""
     dev_repos = [n for n in REPO_NAMES if REPO_BASE[n] == "dev"]
     main_repos = [n for n in REPO_NAMES if REPO_BASE[n] != "dev"]
-    route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/当事人）"
-             "或没量，顺延副值日一、副值日二。CR 直接丢活板池子不指人，一审制、"
-             f"作者不自审，一审通过由审查者合入目标分支（PR 按仓定向：{' 与 '.join(dev_repos)} 走 dev，{'、'.join(main_repos)} 无 dev、PR 一审直合 main）；"
-             "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态合进自己分支、冲突解完，确认无冲突才提审；"
-             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
-             f"游戏仓合完放行 bai0 拉取并更新游戏空间（{'／'.join(dev_repos)} 合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
-    return [head, route]
-
+    route = ("路由：请裁落 decide 行进池、认领者裁（涉事者不可认领，"
+             "bai0 专属清单与无先例首例才找 bai0）；请审/改派/验收/异常处置"
+             "一律落 pool 行不指人，标题写清上下文。CR 直接丢活板池子不指人，"
+             "一审制、作者不自审，一审通过由审查者合入目标分支"
+             f"（PR 按仓定向：{' 与 '.join(dev_repos)} 走 dev，"
+             f"{'、'.join(main_repos)} 无 dev、PR 一审直合 main）；"
+             "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态"
+             "合进自己分支、冲突解完，确认无冲突才提审；"
+             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发，"
+             "bai0 直审、自改自合，不走池审，"
+             f"游戏仓合完放行 bai0 拉取并更新游戏空间（{'／'.join(dev_repos)} "
+             "合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main "
+             "即生效，自动更新读 origin/main）。")
+    return [route]
 
 
 BLOCKING_WARN_SEC = 3600  # 「你在卡别人」超 1 小时标【超1h】（ops#261 Phase 0，与 T1 同值）
