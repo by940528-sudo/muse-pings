@@ -2318,7 +2318,9 @@ class OpsIssueCoverageTest(unittest.TestCase):
 class OpsAutocloseTest(unittest.TestCase):
     """文员自动关单＋3 小时催办（2026-12-12）：证据三件套齐才关、
     缺一环满 3h 落催办行、无活行覆盖判据、同单同缺环幂等、
-    dev 未落地与待裁未决不许关。"""
+    待裁未决不许关。落地以 PR 合并目标分支为准（2026-12-12
+    22:31 用户定口径）：合入 dev 即齐、base 未知已合入仍算，
+    无 landing 催办。"""
     NOW = 1797000000  # 固定判读时刻（epoch）
 
     def _iso(self, epoch):
@@ -2525,25 +2527,55 @@ class OpsAutocloseTest(unittest.TestCase):
         self.assertEqual(clerk_mod.plan_ops_autoclose(ev2, [], self.NOW),
                          [])
 
-    def test_dev_only_pr_no_close_landing_nudge(self):
+    def test_dev_merged_pr_closes_no_landing_nudge(self):
+        # 2026-12-12 22:31 用户定口径：关单条件以 PR 合并目标
+        # 分支为准——TRPG 向 dev 合入即齐，证据齐时直接关单，
+        # 文案写实际 base（dev），不落 landing 催办给 bai0。
         ev = self._ev([self._issue(606)],
                       merged={"TRPG-muse": [self._pr(
                           56, 606, merged_ago=5 * 3600, base_ref="dev")]})
         rows = [self._row(903, "ops#606")]
         actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("PR #56 已合入 TRPG-muse dev＋板行 #903 done",
+                      closes[0]["comment"]["body"])
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "nudge-row"], [])
+
+    def test_btc_dev_merged_pr_closes(self):
+        # muse-btc 同口径：向 dev 合入即落地证据齐。
+        ev = self._ev([self._issue(617)],
+                      merged={"muse-btc": [self._pr(
+                          66, 617, merged_ago=5 * 3600, base_ref="dev")]})
+        rows = [self._row(914, "ops#617")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("PR #66 已合入 muse-btc dev＋板行 #914 done",
+                      closes[0]["comment"]["body"])
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "nudge-row"], [])
+
+    def test_dev_merged_missing_evidence_nudges_evidence(self):
+        # dev 已合入但缺②关单证据：满 3h 催的是证据环（落行
+        # owner／作者／pool），不是 landing 环落 bai0。
+        ev = self._ev([self._issue(618)],
+                      merged={"TRPG-muse": [self._pr(
+                          67, 618, merged_ago=5 * 3600, base_ref="dev")]})
+        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
         self.assertEqual([a for a in actions
                           if a["kind"] == "close-issue"], [])
         nudges = [a for a in actions if a["kind"] == "nudge-row"]
         self.assertEqual(len(nudges), 1)
-        self.assertEqual(nudges[0]["row"]["owner"], "bai0")
         self.assertEqual(nudges[0]["row"]["src"],
-                         "ops-autoclose-nudge-606-landing")
+                         "ops-autoclose-nudge-618-evidence")
+        self.assertNotEqual(nudges[0]["row"]["owner"], "bai0")
 
-    def test_unknown_base_no_close_no_landing_nudge(self):
-        # PR #48 审查打回 1：base 没取到（None＝补取失败）时落地
-        # 未知——哪怕其余两件齐、亲笔可关在，也不许关，更不许
-        # 落「只合入 dev」的 landing 催办（理由会是错的）。空串
-        # （未补取）同口径。
+    def test_unknown_base_merged_pr_still_closes(self):
+        # base 没取到（None＝补取失败、空串＝未补取）时已合入
+        # 仍算落地（合入即入目标分支）：其余证据齐即关单，文案
+        # 写「目标分支」，不落 landing 催办。
         for base in (None, ""):
             ev = self._ev(
                 [self._issue(611)],
@@ -2552,9 +2584,14 @@ class OpsAutocloseTest(unittest.TestCase):
                 merged={"TRPG-muse": [self._pr(
                     60, 611, merged_ago=5 * 3600, base_ref=base)]})
             rows = [self._row(908, "ops#611")]
-            self.assertEqual(
-                clerk_mod.plan_ops_autoclose(ev, rows, self.NOW), [],
-                f"base_ref={base!r} 时不应产出任何动作")
+            actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+            closes = [a for a in actions if a["kind"] == "close-issue"]
+            self.assertEqual(len(closes), 1,
+                             f"base_ref={base!r} 时应关单")
+            self.assertIn("PR #60 已合入 TRPG-muse 目标分支",
+                          closes[0]["comment"]["body"])
+            self.assertEqual([a for a in actions
+                              if a["kind"] == "nudge-row"], [])
 
     def test_pending_ruling_blocks_close(self):
         ev = self._ev(
