@@ -36,6 +36,8 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.make_ref("muse-exp", 15), "exp#15")
         self.assertEqual(teamlib.make_ref("muse-btc", 3), "btc#3")
         self.assertEqual(teamlib.make_ref("exp", 15), "exp#15")
+        self.assertEqual(teamlib.make_ref("muse-math", 7), "math#7")
+        self.assertEqual(teamlib.make_ref("math", 7), "math#7")
 
     def test_parse_ref_legacy_normalized(self):
         self.assertEqual(teamlib.parse_ref("pr-101"), ("trpg", 101))
@@ -47,6 +49,8 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.parse_ref("exp#15"), ("exp", 15))
         self.assertEqual(teamlib.parse_ref("btc#3"), ("btc", 3))
         self.assertEqual(teamlib.parse_ref("muse-exp-pr-15"), ("exp", 15))
+        self.assertEqual(teamlib.parse_ref("math#7"), ("math", 7))
+        self.assertEqual(teamlib.parse_ref("muse-math-pr-7"), ("math", 7))
         self.assertIsNone(teamlib.parse_ref("随便写写"))
         self.assertIsNone(teamlib.parse_ref(""))
 
@@ -54,6 +58,31 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.normalize_ref("muse-pings-issue-3"), "pings#3")
         self.assertEqual(teamlib.normalize_ref("trpg#9"), "trpg#9")
         self.assertEqual(teamlib.normalize_ref("自由文本"), "自由文本")
+
+
+class RepoRegistryTest(unittest.TestCase):
+    """仓注册表单一正本（by940528-sudo/muse-ops#271）：派生面与
+    probe 矩阵不得漏仓——漏登 muse-math 曾致自动关单/催办不触发。"""
+
+    def test_registry_covers_math_and_derivations(self):
+        self.assertIn("muse-math", teamlib.REPO_NAMES)
+        self.assertEqual(teamlib.REPO_BASE["muse-math"], "main")
+        for name, short, _base in teamlib.REPO_REGISTRY:
+            self.assertEqual(teamlib.REPO_SHORT[name], short)
+            self.assertEqual(teamlib.REPO_FULL[short], name)
+            self.assertEqual(teamlib.parse_ref(f"{short}#1"), (short, 1))
+
+    def test_probe_matrix_matches_registry(self):
+        import os
+        import re
+        here = os.path.dirname(os.path.abspath(__file__))
+        yml = open(os.path.join(
+            here, "..", "..", ".github", "workflows",
+            "clerk-token-probe.yml"), encoding="utf-8").read()
+        m = re.search(r"repo:\s*\[([^\]]+)\]", yml)
+        self.assertIsNotNone(m)
+        matrix = [x.strip() for x in m.group(1).split(",")]
+        self.assertEqual(sorted(matrix), sorted(teamlib.REPO_NAMES))
 
 
 class BoardTest(unittest.TestCase):
@@ -235,7 +264,7 @@ class DutyTrioTest(unittest.TestCase):
         for kw in ("默认指值日", "涉事", "副值日二", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
                    "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发", "bai0 直审", "不走池审",
-                   "更新游戏空间", "合入目标分支", "TRPG-muse 与 muse-btc 走 dev", "muse-ops、muse-pings、muse-exp 无 dev、PR 一审直合 main", "origin/main"):
+                   "更新游戏空间", "合入目标分支", "TRPG-muse 与 muse-btc 走 dev", "muse-ops、muse-exp、muse-math、muse-pings 无 dev、PR 一审直合 main", "origin/main"):
             self.assertIn(kw, route)
 
 

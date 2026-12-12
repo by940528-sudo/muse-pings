@@ -65,7 +65,7 @@ def grade_round(result):
 
 def full_repo(repo):
     """仓名 -> owner/repo 全名：已带 / 原样；短名（muse-pings 等）补 owner；
-    规范短名（pings/ops/trpg/btc/exp）走 teamlib.REPO_FULL。"""
+    规范短名走 teamlib.REPO_FULL（仓注册表派生）。"""
     repo = str(repo or "")
     if "/" in repo:
         return repo
@@ -517,7 +517,7 @@ class LocalTransport:
             return 404, None, None
 
     # 影子 issue 侧：关单/评论只落
-    # root/clerk-issues-shadow/<仓短名>/<号>.json（S1：五仓同号
+    # root/clerk-issues-shadow/<仓短名>/<号>.json（S1：全仓同号
     # 不共用影子文件），真实单据零写入；影子 diff 清单从这些
     # 文件读「将关哪张、将发哪条」。
     def _issue_path(self, repo, number):

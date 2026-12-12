@@ -322,16 +322,40 @@ def archived_ids_in_dir(archive_dir):
     return out
 
 
+# ---------- 仓注册表（单一正本，by940528-sudo/muse-ops#271） ----------
+# 全队仓清单只在此登记一处：(仓全名, ref 短名, PR 目标分支)。
+# 文员跨仓对账范围（clerk/xrepos.XREPO_REPOS）、PR/单引用正则、
+# ref 规范化、简报路由行全部由此派生；新仓接入只改本表（外加
+# CLERK_GH_TOKEN 仓权限与 clerk-token-probe.yml 矩阵，矩阵与本表
+# 一致性由测试机械校验）。此前各处硬编码清单漏登 muse-math，
+# 致数学 PR 合入不触发自动关单/催办、math ref 不可解析。
+
+REPO_REGISTRY = (
+    ("muse-ops", "ops", "main"),
+    ("TRPG-muse", "trpg", "dev"),
+    ("muse-btc", "btc", "dev"),
+    ("muse-exp", "exp", "main"),
+    ("muse-math", "math", "main"),
+    ("muse-pings", "pings", "main"),
+)
+REPO_NAMES = tuple(name for name, _short, _base in REPO_REGISTRY)
+REPO_SHORT = {name: short for name, short, _base in REPO_REGISTRY}
+REPO_FULL = {short: name for name, short, _base in REPO_REGISTRY}
+REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
+
+
+def repo_ref_alt():
+    """仓全名正则交替串（长名优先），供引用识别正则拼装。"""
+    return "|".join(re.escape(n) for n in
+                    sorted(REPO_NAMES, key=len, reverse=True))
+
+
 # ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------
 
-REPO_SHORT = {"TRPG-muse": "trpg", "muse-ops": "ops", "muse-pings": "pings",
-              "muse-btc": "btc", "muse-exp": "exp"}
-REPO_FULL = {v: k for k, v in REPO_SHORT.items()}
-_LEGACY_PREFIX = {"muse-pings": "pings", "muse-ops": "ops",
-                  "TRPG-muse": "trpg", "muse-btc": "btc", "muse-exp": "exp",
-                  "ops": "ops", "trpg": "trpg", "pings": "pings",
-                  "btc": "btc", "exp": "exp"}
-_CANON_RE = re.compile(r"^(trpg|ops|pings|btc|exp)#(\d+)$")
+_LEGACY_PREFIX = {**REPO_SHORT,
+                  **{short: short for short in REPO_FULL}}
+_CANON_RE = re.compile(
+    r"^(" + "|".join(re.escape(s) for s in REPO_FULL) + r")#(\d+)$")
 _LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
 
 
@@ -658,12 +682,14 @@ def duty_lines(rows, stamp_meta, now):
     if d["skipped"]:
         head += "；没量顺延跳过：" + "、".join(
             f"{n}（{why}）" for n, why in d["skipped"])
+    dev_repos = [n for n in REPO_NAMES if REPO_BASE[n] == "dev"]
+    main_repos = [n for n in REPO_NAMES if REPO_BASE[n] != "dev"]
     route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/当事人）"
              "或没量，顺延副值日一、副值日二。CR 直接丢活板池子不指人，一审制、"
-             "作者不自审，一审通过由审查者合入目标分支（PR 按仓定向：TRPG-muse 与 muse-btc 走 dev，muse-ops、muse-pings、muse-exp 无 dev、PR 一审直合 main）；"
+             f"作者不自审，一审通过由审查者合入目标分支（PR 按仓定向：{' 与 '.join(dev_repos)} 走 dev，{'、'.join(main_repos)} 无 dev、PR 一审直合 main）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态合进自己分支、冲突解完，确认无冲突才提审；"
-             "仅 TRPG-muse 与 muse-btc 有 dev→main，由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
-             "游戏仓合完放行 bai0 拉取并更新游戏空间（TRPG-muse／muse-btc 合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
+             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
+             f"游戏仓合完放行 bai0 拉取并更新游戏空间（{'／'.join(dev_repos)} 合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main 即生效，自动更新读 origin/main）；超出三人裁决、用户亲示指名才指 bai0。")
     return [head, route]
 
 

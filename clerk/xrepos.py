@@ -2,7 +2,7 @@
 """xrepos — 文员跨仓对账的只读数据源（M7，2026-12-11）。
 
 为什么存在：文员的事件面只有 muse-pings 本仓（Actions 只接本仓事件），
-其余四仓的 PR 没有事件可达——审查行只能靠作者手工落，漏一步就晾住
+其余仓的 PR 没有事件可达——审查行只能靠作者手工落，漏一步就晾住
 （2026-12-11 muse-exp PR #15 漏落行、2 小时 20 分无人审即此病）。
 跨仓事件转发（旧 CrossRepoSource 桩）从未建成且已删；M7 改走对账：
 定时扫描每轮用 REST 只读接口列各仓现状，与活板对账补缺，不靠转发。
@@ -52,7 +52,7 @@
                                           # 扫描证据面，ops#209）；读取
                                           # 失败该号值为 None
       "pr_comments": {"<PR号>": [同 issue_comments 形...]},
-                                          # 五仓开放 PR 评论（ops#197
+                                          # 全仓开放 PR 评论（ops#197
                                           # verdict 返工/复审对账证据面）；
                                           # 读取失败该号值为 None
       "pr_heads": {"<PR号>": {"sha", "ts"}},  # 仅评论含 /verdict
@@ -72,9 +72,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 OWNER = "by940528-sudo"
-# 对账范围：五仓（含 muse-pings 本仓，理由见模块头注）。
-XREPO_REPOS = ("muse-ops", "TRPG-muse", "muse-btc", "muse-exp",
-               "muse-pings")
+import teamlib  # noqa: E402  仓注册表单一正本（teamlib.REPO_REGISTRY）
+# 对账范围：注册表全仓（含 muse-pings 本仓，理由见模块头注；
+# muse-math 2026-12-12 补入，by940528-sudo/muse-ops#271）。
+XREPO_REPOS = teamlib.REPO_NAMES
 MERGED_WINDOW_SEC = 7 * 86400  # 已合入 PR 回看窗：覆盖文员长停机；关单
 # 幂等靠单据状态＋评论标记，窗口放宽不产生重复动作。
 PER_PAGE = 100
@@ -212,7 +213,7 @@ class XRepoSource:
                 "author_login": (c.get("user") or {}).get("login")}
 
     def _pr_verdict_extras(self, snap):
-        """verdict 返工/复审对账的证据面补齐（ops#197，五仓开放 PR）：
+        """verdict 返工/复审对账的证据面补齐（ops#197，全仓开放 PR）：
         跨仓 PR 评论不进 muse-pings 本仓事件面，/verdict 打回与返工
         新头只能靠对账扫描判读——补每张开放 PR 的评论（分页取全，
         与自动关单同口径：证据面不全不判）与当前头。头只在评论含
@@ -318,8 +319,8 @@ class XRepoSource:
         body_named = []  # 单正文点名一路的 (repo, pr dict)，同样补 base
         for issue in ops.get("open_issues") or []:
             for repo, num in re.findall(
-                    r"(muse-pings|muse-ops|TRPG-muse|muse-btc|muse-exp)"
-                    r"#(\d+)", issue.get("body") or ""):
+                    r"(" + teamlib.repo_ref_alt() + r")#(\d+)",
+                    issue.get("body") or ""):
                 key = (repo, int(num))
                 if key in merged_keys:
                     candidates.add(issue.get("number"))

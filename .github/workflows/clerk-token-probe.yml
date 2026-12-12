@@ -8,7 +8,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repo: [muse-ops, muse-pings, muse-exp, TRPG-muse, muse-btc]
+        # 仓清单正本 teamlib.REPO_REGISTRY；本矩阵须与之全等
+        # （clerk/tests/teamlib_test.py 机械校验，漏仓即红）。
+        repo: [muse-ops, TRPG-muse, muse-btc, muse-exp, muse-math, muse-pings]
     steps:
       - name: GET pulls with clerk token
         env:
