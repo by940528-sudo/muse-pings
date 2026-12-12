@@ -97,7 +97,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v19"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v20"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -252,6 +252,32 @@ def read_state():
              f"tree={int((_t2 - _t1) * 1000)}ms read={int((time.time() - _t2) * 1000)}ms "
              f"mode={'disk' if disk_ok else 'show'} bad={len(LAST_BAD_FILES)}")
     return rows, stamps, shas, stamp_meta
+
+
+def fresh_stamps_snapshot():
+    """改派前二次读戳（ops#203 ①）：重新 fetch，只读 stamps 孤儿分支，
+    返回 {代号: epoch}。fetch 失败／分支读不到返回 None——reap 据此
+    判「无法断言 owner 戳仍过期」，只 nudge 不改派（fail-safe 向不误伤）。
+    read_state 的快照在 commit 起点取一次，改派决定与落盘之间不复核；
+    2026-12-12 实测事故正是快照里的戳比分支实况旧了 1 小时以上
+    （owner 戳已恢复 45 秒仍被改派 23 行），故改派前必须以本函数
+    的最新读数为准，不许只凭快照判过期。"""
+    try:
+        git("fetch", "-q", "origin")
+    except Exception:
+        return None
+    _st = git("ls-tree", "-r", "origin/stamps", check=False)
+    if _st.returncode != 0 or not _st.stdout.strip():
+        return None
+    out = {}
+    for line in _st.stdout.splitlines():
+        _meta, _p = line.split("\t", 1)
+        if _p.startswith("stamps/") and _p.endswith(".txt"):
+            ts, _m = parse_stamp(
+                git("show", f"origin/stamps:{_p}", check=False).stdout)
+            if ts:
+                out[_p[len("stamps/"):-len(".txt")]] = ts
+    return out
 
 
 # ---------- Contents API 写通道（经 team_transport，失败原因必须可见） ----------
@@ -808,11 +834,19 @@ def pick_new_owner(rows, stamps, exclude, t):
     return cands[0]
 
 
-def reap(rows, stamps, t):
+def reap(rows, stamps, t, restamp=None):
     """就地执行回收，返回 (变更说明列表, 被改动的行 id 集合)。规则：
     0) blocked_by 全为行号且全部 done → 清空 blocked_by（自动 ready）。
        含自由文本（如 bai0）的门控永不自动解除。
     1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
+       防误伤（ops#203，2026-12-12 数学链 23 行被误改派事故）：
+       ① 改派前二次读戳断言：restamp（生产传 fresh_stamps_snapshot）
+          给出最新戳视图后，只有 owner 戳在最新视图里仍过期才改派；
+          戳已恢复／二次读失败／最新视图无该 owner → 只 nudge 不改派。
+          restamp=None（旧调用／单测纯函数路径）不启用本断言。
+       ② 同 ref 自派链推进中（owner 名下同 ref 有 doing 行，或近 T1
+          内有同 ref 行 done）→ 只 nudge，不改派、不退 pool：批量自派
+          串行执行的链，后段行必然排队老化，老化不等于 owner 弃活。
     2) doing 租约过期 → 回 ready（owner 不变，gen+1），只是重新提醒 owner，不换人。
        例外（ops#121）：带派单标记（meta dispatched）且标记未满 DISPATCH_CAP
        （6 小时）的 doing 行不回收——子 agent 长施工靠标记保行、父轮不阻塞
@@ -828,6 +862,51 @@ def reap(rows, stamps, t):
     """
     changes, changed = [], set()
     by_id = {r["id"]: r for r in rows}
+
+    def chain_active(owner, ref, self_id):
+        """同 ref 自派链是否在推进（ops#203 ②）：owner 名下同 ref 行
+        有 doing（正在办兄弟行），或有 done 且 updated 在近 T1 内
+        （刚办完兄弟行——板上无 claim/done 事件列，以 doing 状态与
+        done 行的 updated 近似事件流；ready 兄弟行的 updated 会被
+        nudge 刷新，不作信号，防自证）。ref 为空永假。"""
+        if not ref:
+            return False
+        for r2 in rows:
+            if (r2["id"] == self_id or r2["owner"] != owner
+                    or r2["ref"] != ref):
+                continue
+            if r2["state"] == "doing":
+                return True
+            if r2["state"] == "done" and (t - r2["updated"]) <= T1:
+                return True
+        return False
+
+    def guard_nudge(r, why):
+        """防误伤路径的只催不改派：写 meta sla_nudged 并刷新 updated
+        （与 SLA nudge 同记账），近 T1 内已 nudge 过则静默跳过、
+        不重复写。返回是否写了行。"""
+        meta_r = teamlib.parse_meta(r.get("meta", ""))
+        nudged = meta_r.get("sla_nudged", "")
+        if nudged.isdigit() and (t - int(nudged)) < T1:
+            return False
+        meta_r["sla_nudged"] = str(t)
+        r["meta"] = teamlib.fmt_meta(meta_r)
+        r["updated"] = t
+        changed.add(r["id"])
+        changes.append(f"#{r['id']} {why} → 只 nudge 不改派（ops#203）")
+        return True
+
+    _fresh_box = [False, None]  # (已取, 最新戳视图)——一轮最多二次读一次
+
+    def fresh_stamps():
+        if not _fresh_box[0]:
+            _fresh_box[0] = True
+            try:
+                _fresh_box[1] = restamp()
+            except Exception:
+                _fresh_box[1] = None
+        return _fresh_box[1]
+
     # M5：被取代行终结兜底——正常路径 add --supersedes 同动作已置 done；
     # 若板上出现未终结的 superseded_by 行（旧工具／手工残留），此处终结，
     # 保证死行不被 SLA 催办、不改派、不回弹 pool。
@@ -856,7 +935,32 @@ def reap(rows, stamps, t):
                 if r["owner"] not in stamps:
                     skipped += 1  # 护栏：未迁移 owner（从未落戳），永不回收
                 elif stamp_stale(stamps, r["owner"], t):
-                    new = pick_new_owner(rows, stamps, r["owner"], t)
+                    if chain_active(r["owner"], r["ref"], r["id"]):
+                        # ops#203 ②：链在推进，后段行排队老化不是弃活
+                        guard_nudge(
+                            r, f"ready 超 T1 且 {r['owner']} 戳过期，"
+                            f"但同 ref（{r['ref']}）自派链在推进")
+                        continue
+                    eff_stamps = stamps
+                    if restamp is not None:
+                        # ops#203 ①：改派前二次读戳断言——快照可能旧于
+                        # stamps 分支实况（实测事故：快照戳龄 >1h、
+                        # 实况戳龄 45 秒），断言不成立绝不改派。
+                        fresh = fresh_stamps()
+                        if fresh is None or r["owner"] not in fresh:
+                            guard_nudge(
+                                r, f"ready 超 T1 且 {r['owner']} 快照戳过期，"
+                                f"但改派前二次读戳未取得该 owner 最新戳"
+                                f"（读失败或无条目），无法断言仍过期")
+                            continue
+                        if not stamp_stale(fresh, r["owner"], t):
+                            guard_nudge(
+                                r, f"ready 超 T1 且 {r['owner']} 快照戳过期，"
+                                f"但改派前二次读戳显示已恢复"
+                                f"（戳龄 {max(0, (t - fresh[r['owner']]) // 60)} 分钟）")
+                            continue
+                        eff_stamps = fresh
+                    new = pick_new_owner(rows, eff_stamps, r["owner"], t)
                     if new:
                         changes.append(f"#{r['id']} ready 超 T1 且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
                         r["owner"] = new
@@ -921,6 +1025,14 @@ def reap(rows, stamps, t):
         meta_r = teamlib.parse_meta(r.get("meta", ""))
         nudged = meta_r.get("sla_nudged", "")
         if nudged.isdigit() and (t - int(nudged)) >= 2 * T1:
+            if chain_active(r["owner"], r["ref"], r["id"]):
+                # ops#203 ②：链在推进，排队行不退 pool，只续 nudge
+                meta_r["sla_nudged"] = str(t)
+                r["meta"] = teamlib.fmt_meta(meta_r)
+                r["updated"] = t
+                changed.add(r["id"])
+                changes.append(f"#{r['id']} ready 超 SLA 且 nudge 后 2×T1 无动作，但同 ref（{r['ref']}）自派链在推进 → 只 nudge 不退 pool（ops#203）")
+                continue
             changes.append(f"#{r['id']} ready 超 SLA 且 nudge 后 2×T1 无动作 → 退回 pool（gen {r['gen']}→{r['gen']+1}）")
             r["owner"] = "pool"
             r["gen"] += 1
@@ -1062,7 +1174,8 @@ def cmd_next(me):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        changes, changed = reap(rows, stamps, t)
+        changes, changed = reap(rows, stamps, t,
+                                  restamp=fresh_stamps_snapshot)
         # doing 租约不因 next 自动续期：续租只发生在 claim（真动手）。
         # 自动续期会让无人续做的 doing 永不过期、永不回收。
         for r in rows:
@@ -1142,11 +1255,16 @@ def cmd_next(me):
                                 BEGIN_INFO.get("rows_at_begin") or rows, me)
             if any(diff.values()):
                 print(f"-- 离线摘要（自上次落戳 {fmt_jst(prev_epoch)} JST 以来）--")
-                for key, label in (("new", "新落我名下"), ("in", "转给我的"),
-                                   ("out", "被改派走的"), ("done", "期间办结的")):
-                    for r in diff[key][:10]:
+                # ops#203 ③：「被改派走的」置顶全量呈现、不截断——
+                # 它是事故信号（自己的活被 reap 改走），截断＋混排
+                # 会让当事人漏处置（2026-12-12 实测 23 行被改派、
+                # 摘要只露前 10 行）；其余三段维持前 10 行截断。
+                for key, label in (("out", "被改派走的"), ("new", "新落我名下"),
+                                   ("in", "转给我的"), ("done", "期间办结的")):
+                    seg = diff[key] if key == "out" else diff[key][:10]
+                    for r in seg:
                         print(f"  [{label}] " + fmt_row(r, by_id))
-                    if len(diff[key]) > 10:
+                    if key != "out" and len(diff[key]) > 10:
                         print(f"  [{label}] ……另 {len(diff[key]) - 10} 行")
     if changes:
         print("-- 本轮回收 --")
@@ -1306,7 +1424,8 @@ def cmd_claim(me, tid, takeover=False):
     def fn(rows, stamps, shas):
         stamps[me] = t
         # 先跑一轮回收：死 owner 的行可能在本轮被改派/解锁
-        _, changed = reap(rows, stamps, t)
+        _, changed = reap(rows, stamps, t,
+                            restamp=fresh_stamps_snapshot)
         by_id = {r["id"]: r for r in rows}
         r = by_id.get(tid)
         if r is None:
@@ -1523,7 +1642,8 @@ def cmd_reap(me):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        changes, changed = reap(rows, stamps, t)
+        changes, changed = reap(rows, stamps, t,
+                                  restamp=fresh_stamps_snapshot)
         return writes_of(rows, shas, changed), changes
 
     changes, _, _ = commit(fn, f"team reap by {me}")

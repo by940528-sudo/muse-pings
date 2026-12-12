@@ -1037,6 +1037,159 @@ class NextIntervalStampTest(unittest.TestCase):
         self.assertIn("next_interval_min: 15\n", content)
 
 
+class RestampGuardTest(unittest.TestCase):
+    """ops#203 ①：reap 改派前二次读戳断言。复刻 2026-12-12 实测
+    事故形状：快照里 owner 戳龄 >1h（过期），stamps 分支实况戳龄
+    45 秒（已恢复）——旧代码照快照改派 23 行，新代码只 nudge。"""
+
+    def _candidate(self, **kw):
+        base = dict(id=1, owner="bai7", state="ready", ref="ops#130",
+                    updated=T - 10000)
+        base.update(kw)
+        return mkrow(**base)
+
+    def test_stamp_recovered_at_restamp_no_reassign(self):
+        rows = [self._candidate()]
+        snapshot = {"bai7": T - 10000, "bai5": T}  # 快照：bai7 戳过期
+        fresh = {"bai7": T - 45, "bai5": T}        # 实况：已恢复 45 秒
+        changes, changed = team.reap(rows, snapshot, T,
+                                     restamp=lambda: dict(fresh))
+        self.assertEqual(rows[0]["owner"], "bai7")  # 不改派
+        self.assertEqual(rows[0]["gen"], 1)
+        self.assertIn(1, changed)  # nudge 有写行
+        self.assertTrue(any("二次读戳显示已恢复" in c and "只 nudge 不改派" in c
+                            for c in changes))
+        self.assertFalse(any("改派 bai5" in c for c in changes))
+        meta = teamlib.parse_meta(rows[0]["meta"])
+        self.assertEqual(meta.get("sla_nudged"), str(T))
+
+    def test_restamp_unavailable_no_reassign(self):
+        rows = [self._candidate()]
+        snapshot = {"bai7": T - 10000, "bai5": T}
+        changes, _ = team.reap(rows, snapshot, T, restamp=lambda: None)
+        self.assertEqual(rows[0]["owner"], "bai7")
+        self.assertTrue(any("无法断言仍过期" in c for c in changes))
+
+    def test_restamp_confirms_stale_still_reassigns(self):
+        rows = [self._candidate()]
+        snapshot = {"bai7": T - 10000, "bai5": T}
+        fresh = {"bai7": T - 10000, "bai5": T}  # 二次读仍过期
+        changes, _ = team.reap(rows, snapshot, T,
+                               restamp=lambda: dict(fresh))
+        self.assertEqual(rows[0]["owner"], "bai5")  # 照常改派
+        self.assertTrue(any("改派 bai5" in c for c in changes))
+
+    def test_no_restamp_keeps_legacy_behavior(self):
+        rows = [self._candidate()]
+        snapshot = {"bai7": T - 10000, "bai5": T}
+        team.reap(rows, snapshot, T)  # 不传 restamp：旧口径（单测纯函数）
+        self.assertEqual(rows[0]["owner"], "bai5")
+
+
+class ChainActiveGuardTest(unittest.TestCase):
+    """ops#203 ②：同 ref 自派链推进中，ready 行只 nudge——不改派、
+    不退 pool。串行执行批量链时后段行排队老化是结构必然，不是弃活。"""
+
+    def _candidate(self, **kw):
+        base = dict(id=1, owner="bai7", state="ready", ref="ops#130",
+                    updated=T - 10000)
+        base.update(kw)
+        return mkrow(**base)
+
+    def test_doing_sibling_blocks_reassign(self):
+        cand = self._candidate()
+        sib = mkrow(id=2, owner="bai7", state="doing", ref="ops#130",
+                    updated=T - 60, lease_until=T + 600)
+        rows = [cand, sib]
+        changes, _ = team.reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        self.assertEqual(cand["owner"], "bai7")
+        self.assertTrue(any("自派链在推进" in c and "只 nudge 不改派" in c
+                            for c in changes))
+
+    def test_recent_done_sibling_blocks_reassign(self):
+        cand = self._candidate()
+        sib = mkrow(id=2, owner="bai7", state="done", ref="ops#130",
+                    updated=T - 1800)  # 半小时前刚办完兄弟行
+        rows = [cand, sib]
+        team.reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        self.assertEqual(cand["owner"], "bai7")
+
+    def test_stale_done_sibling_does_not_block(self):
+        cand = self._candidate()
+        sib = mkrow(id=2, owner="bai7", state="done", ref="ops#130",
+                    updated=T - 10000)  # done 已超 T1，链不在推进
+        rows = [cand, sib]
+        team.reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        self.assertEqual(cand["owner"], "bai5")  # 照常改派
+
+    def test_other_ref_doing_sibling_does_not_block(self):
+        cand = self._candidate()
+        sib = mkrow(id=2, owner="bai7", state="doing", ref="ops#999",
+                    updated=T - 60, lease_until=T + 600)
+        rows = [cand, sib]
+        team.reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        self.assertEqual(cand["owner"], "bai5")
+
+    def test_chain_blocks_pool_return(self):
+        cand = self._candidate(
+            updated=T - 10000,
+            meta=f"sla_nudged={T - 2 * team.T1 - 10}")
+        sib = mkrow(id=2, owner="bai7", state="doing", ref="ops#130",
+                    updated=T - 60, lease_until=T + 600)
+        rows = [cand, sib]
+        # owner 戳新鲜（走 SLA 退 pool 路径），链在推进 -> 只 nudge
+        changes, _ = team.reap(rows, {"bai7": T}, T)
+        self.assertEqual(cand["owner"], "bai7")
+        self.assertTrue(any("只 nudge 不退 pool" in c for c in changes))
+        meta = teamlib.parse_meta(cand["meta"])
+        self.assertEqual(meta.get("sla_nudged"), str(T))
+
+
+class OfflineDiffOutSectionTest(unittest.TestCase):
+    """ops#203 ③：next 离线摘要「被改派走的」置顶全量不截断。
+    复刻事故形状：离线期间 15 行被改派走，旧呈现只露前 10 行。"""
+
+    def test_out_section_full_and_first(self):
+        import contextlib
+        import io
+        me = "bai7"
+        old_rows = [mkrow(id=i, owner=me, state="ready", ref="ops#130",
+                          title=f"链行{i}", updated=T - 9000)
+                    for i in range(1, 16)]
+        new_rows = [mkrow(id=i, owner="bai3", state="ready", ref="ops#130",
+                          title=f"链行{i}", updated=T - 60)
+                    for i in range(1, 16)]
+        new_rows.append(mkrow(id=99, owner=me, state="ready", ref="ops#200",
+                              title="新落行", updated=T - 60))
+        stamps = {f"bai{i}": T for i in range(9)}
+        orig = (team.begin, team.commit, team.board_at,
+                dict(team.BEGIN_INFO))
+        team.begin = lambda who, write_stamp=False: T
+        team.commit = lambda fn, msg: ([], new_rows, stamps)
+        team.board_at = lambda epoch: old_rows
+        team.BEGIN_INFO.clear()
+        team.BEGIN_INFO.update({
+            "prev_epoch": T - 3600, "rows_at_begin": new_rows,
+            "brief_ver": "20", "statics": [], "report": {},
+            "report_source": "", "next_interval_min": 15,
+            "prev_brief_ver": None, "stamp_meta": {}})
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                team.cmd_next(me)
+        finally:
+            (team.begin, team.commit, team.board_at) = orig[:3]
+            team.BEGIN_INFO.clear()
+            team.BEGIN_INFO.update(orig[3])
+        text = out.getvalue()
+        seg = [ln for ln in text.splitlines() if "[被改派走的]" in ln]
+        self.assertEqual(len(seg), 15)  # 全量，无「另 N 行」截断
+        self.assertNotIn("另 5 行", text)
+        # 置顶：被改派走段出现在「新落我名下」段之前
+        self.assertLess(text.index("[被改派走的]"),
+                        text.index("[新落我名下]"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
