@@ -1,7 +1,7 @@
 # patrol 脚本巡查（by940528-sudo/muse-ops#261 Phase 0 任务 6）：
 # 定时跑 patrol.py（team stuck --strict --json），结果写巡查收件箱
 # inbox/patrol.{json,md}；非空才落 kind=check 异常行进池
-# （owner=pool，不唤醒特定人，ops#286 去值日口径），空不落行、
+# （owner=pool，不唤醒特定人，by940528-sudo/muse-ops#286 去值日口径），空不落行、
 # 空轮零 LLM。patrol 打印 patrol_rest 机读行（CLERK_GH_TOKEN
 # /rate_limit 前后差）并写入收件箱，单轮 REST 消耗可读回。
 # 关停开关 patrol-mode.txt（script/legacy/off）：legacy 切回旧巡查
