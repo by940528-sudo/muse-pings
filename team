@@ -45,6 +45,9 @@
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
 子命令：next / add / claim / done / dispatch / cancel / retype / reap / quota / doctor
+add --design <设计稿URL>（拆分开单带原设计，2026-12-12 用户指示）：链接存行 meta，
+认领开工简报端出「开工前先读设计」；拆分单正文顶部同贴链接。标题含 Phase／拆分／
+设计实施而未带 --design 时 add 当场提示补。
 add --supersedes <旧行号[,旧行号...]>（M5，ops#82）：新行声明取代旧行，
 旧行同动作终结（done、gen+1、meta 记 superseded_by/at/actor 留痕），
 新行 meta 记 supersedes；被取代行不再被 SLA 催办、不改派、不退 pool。
@@ -636,6 +639,9 @@ def print_task_brief(me, r):
     elif r["ref"]:
         print(f"  单据现状：未读到（{r['ref']}）——开工前先亲读该单据最新"
               f"正文与评论，不要凭标题动手")
+    design = teamlib.parse_meta(r.get("meta") or "").get("design", "")
+    if design:
+        print(f"  开工前先读设计：{design}（读对应章节全文再动手，偏离先在单内说明）")
     hints = scene_hints_for(r, BEGIN_INFO.get("scenes"))
     note = row_note(r)
     if hints or note:
@@ -1381,7 +1387,7 @@ def apply_supersedes(rows, new_row, old_ids, me, t):
     return olds
 
 
-def cmd_add(me, owner, title, ref, blocked_by, supersedes=()):
+def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
         # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
@@ -1405,7 +1411,8 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=()):
                "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
                "ref": teamlib.normalize_ref(ref),
                "title": teamlib.clean_field(title), "updated": t,
-               "kind": "", "src": "", "due": 0, "holder": "", "meta": ""}
+               "kind": "", "src": "", "due": 0, "holder": "",
+               "meta": teamlib.fmt_meta({"design": design}) if design else ""}
         olds = apply_supersedes(rows, row, list(supersedes), me, t)
         rows.append(row)
         writes = [(row, None)] + writes_of(rows, shas, {o["id"] for o in olds})
@@ -1413,6 +1420,11 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=()):
 
     (row, near, olds), _, _ = commit(fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    if design:
+        print(f"design: {design}（认领简报会端出开工先读；单正文顶部同贴链接）")
+    elif re.search(r"Phase|拆分|设计实施|按设计", title) and "http" not in title:
+        print("notice: 标题像拆分／设计实施单但没带原设计链接——补 add --design <设计稿URL>，"
+              "并把链接贴单正文顶部写明开工前先阅读，免执行者凭标题开发偏")
     for o in olds:
         print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，"
               f"gen={o['gen']}，不再催办／回弹）")
@@ -2104,7 +2116,7 @@ def bai0():
         if cmd == "reap":
             return cmd_reap(me)
         if cmd == "add":
-            owner, title, ref, blocked, supersedes = "pool", "", "", [], []
+            owner, title, ref, blocked, supersedes, design = "pool", "", "", [], [], ""
             rest = args[1:]
             i = 0
             while i < len(rest):
@@ -2116,6 +2128,8 @@ def bai0():
                     supersedes = [int(x) for x in rest[i + 1].split(",")
                                   if x.strip().isdigit()]
                     i += 2
+                elif rest[i] == "--design":
+                    design = rest[i + 1]; i += 2
                 elif rest[i] == "--blocked-by":
                     blocked = [(int(x) if x.strip().isdigit() else x.strip())
                                for x in rest[i + 1].split(",") if x.strip()]
@@ -2125,7 +2139,7 @@ def bai0():
             if not title:
                 print("add needs a title"); return 2
             return cmd_add(me, owner, title.replace("\t", " "), ref, blocked,
-                           supersedes=supersedes)
+                           supersedes=supersedes, design=design)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
             tid = _row_id_arg(rest, "claim")

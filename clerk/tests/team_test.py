@@ -1228,3 +1228,49 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
+
+
+class AddDesignLinkTest(unittest.TestCase):
+    """拆分开单带原设计（2026-12-12 用户指示）：--design 存 meta、
+    认领简报端出开工先读；标题像拆分单未带链接时 add 当场提示。"""
+
+    def _add(self, title, design=""):
+        orig = (team.begin, team.commit)
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_commit(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+        team.commit = fake_commit
+        try:
+            import contextlib, io
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = team.cmd_add("bai8", "pool", title, "ops#261", [],
+                                  design=design)
+            return rc, rows, out.getvalue()
+        finally:
+            team.begin, team.commit = orig
+
+    def test_design_stored_and_brief_shows_it(self):
+        url = "https://github.com/by940528-sudo/muse-ops/blob/main/docs/x.md"
+        rc, rows, out = self._add("[Phase 0] 测量", design=url)
+        self.assertEqual(rc, 0)
+        self.assertEqual(team.teamlib.parse_meta(rows[0]["meta"])["design"], url)
+        self.assertIn("design:", out)
+        import contextlib, io
+        brief = io.StringIO()
+        orig = team.fetch_ref_status
+        team.fetch_ref_status = lambda ref: None
+        try:
+            with contextlib.redirect_stdout(brief):
+                team.print_task_brief("bai8", rows[0])
+        finally:
+            team.fetch_ref_status = orig
+        self.assertIn("开工前先读设计：" + url, brief.getvalue())
+
+    def test_split_title_without_design_prompts(self):
+        rc, rows, out = self._add("[Phase 1] world-builder 影子")
+        self.assertEqual(rc, 0)
+        self.assertIn("notice:", out)
+        self.assertIn("--design", out)
