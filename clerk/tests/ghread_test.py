@@ -94,8 +94,8 @@ class XRepoShapeTest(unittest.TestCase):
                               "pull_request": {"merged_at": None}}]
             return 200, []
         snap = ghread.xrepo_snapshot(api, now=1796900000)
-        self.assertEqual(set(snap), {"muse-ops", "TRPG-muse", "muse-btc",
-                                     "muse-exp", "muse-pings"})
+        import teamlib
+        self.assertEqual(set(snap), set(teamlib.REPO_NAMES))
         for entry in snap.values():
             self.assertEqual(entry["open_prs"][0]["number"], 7)
             self.assertIn("issue_states", entry)
