@@ -2445,6 +2445,105 @@ class OpsAutocloseTest(unittest.TestCase):
                             for d in snap["muse-ops"]["degraded"]))
 
 
+class CommentEscalationTest(unittest.TestCase):
+    """评论请裁/需落行捕手（ops#143 板行 975）：交件评论写「需落行
+    事项请父轮/值日落行、请 bai0 或值日裁」而无对应板行时，文员
+    建 check 行给署名者；已有覆盖行（标题引评论 id／明写已落行
+    板行 N）、裁决帖、T0 前存量不触发；src 幂等。"""
+    NOW = clerk_mod.COMMENT_ESCALATION_T0 + 3600
+
+    def _iso(self, epoch):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(
+            epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _ev(self, comments, **kw):
+        repos = {"muse-ops": {
+            "open_issues": [{"number": 143, "title": "单",
+                             "body": "", "created_at": ""}],
+            "issue_comments": {"143": comments}}}
+        return {"type": "schedule", "repo": "muse-pings", "number": None,
+                "key": "schedule", "archived_ids": kw.get("archived_ids", []),
+                "archived_srcs": kw.get("archived_srcs", []),
+                "xrepo": repos}
+
+    def _comment(self, body, cid=7646446043, ago=600):
+        return {"id": cid, "body": body,
+                "created_at": self._iso(self.NOW - ago),
+                "html_url": f"https://example/c{cid}"}
+
+    def _row(self, rid=953, title="行", src=""):
+        return {"id": rid, "owner": "bai2", "state": "done",
+                "blocked_by": [], "ref": "ops#143", "kind": "work",
+                "src": src, "title": title, "meta": ""}
+
+    BAD = ("[bai2] 核查完成 ｜ 板行 953\n"
+           "- 需落行事项（评论不承载义务，请父轮／值日同动作落行）："
+           "③疑似项请 bai0 或值日裁。")
+
+    def test_uncovered_escalation_builds_check_row_for_signer(self):
+        # 头引自己的工作行 953 不算覆盖（7646446043 原形态）
+        ev = self._ev([self._comment(self.BAD)])
+        actions = clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW)
+        self.assertEqual(len(actions), 1)
+        row = actions[0]["row"]
+        self.assertEqual((row["owner"], row["kind"], row["ref"]),
+                         ("bai2", "check", "ops#143"))
+        self.assertEqual(row["src"],
+                         "comment-escalation:ops#143:7646446043")
+        self.assertIn("落行给当日值日并点名", row["title"])
+        self.assertIn("不许直接请 bai0 裁", row["title"])
+
+    def test_covered_by_row_citing_comment_id(self):
+        ev = self._ev([self._comment(self.BAD)])
+        rows = [self._row(970, "改装（结论见 comment 7646446043）")]
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, rows, self.NOW), [])
+
+    def test_covered_by_landed_row_statement(self):
+        body = "[bai2] 请裁事项已落行：板行 971 给值日 bai5。"
+        ev = self._ev([self._comment(body)])
+        rows = [self._row(971, "请值日裁疑似三项")]
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, rows, self.NOW), [])
+
+    def test_ruling_post_and_quoted_text_do_not_trigger(self):
+        ruling = "[bai5] 值日裁疑似三项：已裁，处置行另落。"
+        quoted = "> 需落行事项请父轮落行\n[bai2] 上为引用原文，分析见正文。"
+        ev = self._ev([self._comment(ruling, cid=1),
+                       self._comment(quoted, cid=2)])
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW), [])
+
+    def test_pre_t0_and_idempotent_and_unsigned_pool(self):
+        old = self._comment(self.BAD, cid=3, ago=7200)
+        ev = self._ev([old])
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW), [])
+        unsigned = self._comment("需落行事项：请值日裁。", cid=4)
+        ev = self._ev([unsigned])
+        actions = clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW)
+        self.assertEqual(actions[0]["row"]["owner"], "pool")
+        ev2 = self._ev([unsigned], archived_srcs=[
+            "comment-escalation:ops#143:4"])
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev2, [self._row()], self.NOW), [])
+
+    def test_comment_event_path(self):
+        ev = {"type": "comment", "repo": "muse-pings", "number": 230,
+              "body": "[bai3] 需落行事项：请 bai0 或值日裁。",
+              "comment_id": 9208, "key": "comment-9208"}
+        actions = clerk_mod.plan_comment_escalation(
+            ev, [self._row()], {"bai3": {}})
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["row"]["owner"], "bai3")
+        ev["body"] = "[bai3] 普通进展，无待办。"
+        self.assertEqual(clerk_mod.plan_comment_escalation(
+            ev, [self._row()], {"bai3": {}}), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
