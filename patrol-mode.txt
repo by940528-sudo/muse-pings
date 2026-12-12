@@ -1,0 +1,5 @@
+# 巡查关停开关（by940528-sudo/muse-ops#261 Phase 0 任务 6）：
+# script=新巡查（team stuck --strict＋值日收件箱，非空才落行唤醒值日）
+# legacy=切回旧巡查（脚本不落行，旧 LLM 扫板 cron 由值日机恢复）
+# off=全停。改本文件即回滚；环境变量 TEAM_PATROL_MODE/--mode 可覆盖。
+script

@@ -1,0 +1,81 @@
+# patrol 脚本巡查（by940528-sudo/muse-ops#261 Phase 0 任务 6）：
+# 定时跑 patrol.py（team stuck --strict --json），结果写值日收件箱
+# inbox/duty-patrol.{json,md}；非空才落 kind=check 行给当日值日，
+# 空不落行——值日 LLM 只在有义务时被唤醒，空轮零 LLM。
+# 关停开关 patrol-mode.txt（script/legacy/off）：legacy 切回旧巡查
+# （本 workflow 不落行，旧 cron 由值日机恢复），off 全停；改开关
+# 文件即回滚。dispatch 可临时覆盖模式演练。
+# 与 clerk 同 concurrency 组串行，防两路同时写板；有变更才提交。
+name: patrol
+
+on:
+  schedule:
+    # 每 30 分钟，错开 clerk 的 7,37，降写板竞态与 schedule 丢弃。
+    - cron: "22,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "巡查模式（from-file 读 patrol-mode.txt；legacy/off 为关停开关演练）"
+        type: choice
+        options: [from-file, script, legacy, off]
+        default: from-file
+
+concurrency:
+  group: clerk-board
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  patrol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Run patrol
+        env:
+          # stuck 的跨仓 GitHub 读走 CLERK_GH_TOKEN（与 clerk 同分工：
+          # 四仓 Issues 读写；写板走本 job 的 github.token git push）。
+          TEAM_AUTH: env:CLERK_GH_TOKEN
+          CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
+          TEAM_CLONE: ${{ runner.temp }}/team-clone
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          git pull -q --ff-only origin main || true
+          ARGS="--emit-row"
+          if [ -n "$INPUT_MODE" ] && [ "$INPUT_MODE" != "from-file" ]; then
+            ARGS="$ARGS --mode $INPUT_MODE"
+          fi
+          set +e
+          python3 patrol.py $ARGS
+          rc=$?
+          set -e
+          echo "patrol exit=$rc" >> "$GITHUB_STEP_SUMMARY"
+          # 0=空/off 不唤醒；10=非空已落行唤醒值日；11=legacy 旧巡查；
+          # 其余（2=开关非法等）让 workflow 红，不静默。
+          case "$rc" in
+            0|10|11) ;;
+            *) echo "patrol failed rc=$rc" >&2; exit "$rc" ;;
+          esac
+      - name: Commit inbox/board changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add inbox board
+          if git diff --cached --quiet; then
+            echo "no patrol changes"
+            exit 0
+          fi
+          git commit -q -m "[patrol] stuck 巡查收件箱/巡查行更新 (ops#261)"
+          for i in 1 2 3; do
+            if git push -q origin HEAD:main; then exit 0; fi
+            git fetch -q origin main
+            # 并发落行撞 id 等冲突：放弃本轮提交，下一轮巡查重判
+            # （收件箱哈希未变不重写、巡查行幂等，不丢义务）。
+            git rebase -q origin/main || { git rebase --abort; echo "rebase conflict, retry next patrol"; exit 0; }
+          done
+          echo "push failed after retries" >&2
+          exit 1

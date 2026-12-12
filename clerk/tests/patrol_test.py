@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""patrol 脚本巡查单测（by940528-sudo/muse-ops#261 Phase 0 任务 6）：
+空/非空/unknown/error 判读、收件箱幂等、落行幂等与转空收尾、
+关停开关三档。夹具注入，不碰网络与真实板。
+用法：python3 clerk/tests/patrol_test.py [-v]"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", ".."))
+import patrol  # noqa: E402
+import teamlib  # noqa: E402
+
+NOW = 1796900000
+FINDING = {"category": "blocker_idle", "row_id": 20, "owner": "bai6",
+           "ref": "ops#261", "waiting_on": "行 20 等行 10（bai6 静默）",
+           "since": NOW - 7200, "action": "催 bai6 或改派"}
+CLEAN = {"count": 0, "findings": [], "disclosures": {}}
+DIRTY = {"count": 1, "findings": [FINDING], "disclosures": {}}
+
+
+class DecideTest(unittest.TestCase):
+    def test_clean_no_wake(self):
+        wake, reasons = patrol.decide(CLEAN)
+        self.assertFalse(wake)
+        self.assertEqual(reasons, [])
+
+    def test_finding_wakes_with_category(self):
+        wake, reasons = patrol.decide(DIRTY)
+        self.assertTrue(wake)
+        self.assertIn("blocker_idle×1", reasons[0])
+
+    def test_unknown_wakes_not_clean(self):
+        wake, reasons = patrol.decide(
+            {"count": 0, "findings": [],
+             "disclosures": {"gh_unknown_refs": 2,
+                             "xrepo_error_repos": ["muse-ops"]}})
+        self.assertTrue(wake)
+        self.assertIn("3 处读不到", reasons[0])
+
+    def test_error_wakes(self):
+        wake, reasons = patrol.decide({"error": "boom"})
+        self.assertTrue(wake)
+        self.assertIn("boom", reasons[0])
+
+
+class ModeTest(unittest.TestCase):
+    def test_default_script(self):
+        self.assertEqual(patrol.resolve_mode(env={}), "script")
+
+    def test_env_and_cli_precedence(self):
+        self.assertEqual(
+            patrol.resolve_mode(env={"TEAM_PATROL_MODE": "legacy"}),
+            "legacy")
+        self.assertEqual(
+            patrol.resolve_mode("off", env={"TEAM_PATROL_MODE": "legacy"}),
+            "off")
+
+    def test_mode_file_with_comment(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "patrol-mode.txt")
+            with open(p, "w") as f:
+                f.write("# 开关\nlegacy\n")
+            self.assertEqual(patrol.resolve_mode(env={}, mode_file=p),
+                             "legacy")
+
+    def test_invalid_mode_raises(self):
+        with self.assertRaises(ValueError):
+            patrol.resolve_mode(env={"TEAM_PATROL_MODE": "banana"})
+
+
+class InboxBoardTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        self.inbox = os.path.join(self.root, "inbox")
+        self.board = os.path.join(self.root, "board")
+        self.arch = os.path.join(self.root, "board-archive")
+        os.makedirs(self.board)
+        os.makedirs(self.arch)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_inbox_idempotent_and_rendered(self):
+        wake, reasons = patrol.decide(DIRTY)
+        changed, inbox = patrol.write_inbox(
+            self.inbox, DIRTY, wake, reasons, NOW)
+        self.assertTrue(changed)
+        changed2, _ = patrol.write_inbox(
+            self.inbox, DIRTY, wake, reasons, NOW + 1800)
+        self.assertFalse(changed2)  # 内容未变不重写、不 churn
+        with open(os.path.join(self.inbox, "duty-patrol.md")) as f:
+            md = f.read()
+        self.assertIn("blocker_idle", md)
+        self.assertIn("等行 10", md)
+        self.assertIn("建议：催 bai6", md)
+        with open(os.path.join(self.inbox, "duty-patrol.json")) as f:
+            self.assertEqual(json.load(f)["hash"], inbox["hash"])
+
+    def test_emit_row_once_then_auto_close_when_empty(self):
+        act = patrol.apply_board(self.board, self.arch, True, "bai5",
+                                 "a" * 64, NOW)
+        self.assertEqual(act["action"], "added")
+        rows = teamlib.load_board_dir(self.board)
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual((r["owner"], r["kind"], r["src"], r["state"]),
+                         ("bai5", "check", "patrol-stuck", "ready"))
+        # 幂等：仍非空不重落
+        act2 = patrol.apply_board(self.board, self.arch, True, "bai2",
+                                  "b" * 64, NOW + 1800)
+        self.assertEqual(act2["action"], "exists")
+        self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
+        # 转空：ready 巡查行自动 done、gen+1
+        act3 = patrol.apply_board(self.board, self.arch, False, None,
+                                  "c" * 64, NOW + 3600)
+        self.assertEqual(act3["action"], "closed")
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual((r["state"], r["gen"]), ("done", 2))
+        self.assertIn("patrol_closed=empty", r["meta"])
+
+    def test_doing_row_not_yanked_when_empty(self):
+        patrol.apply_board(self.board, self.arch, True, "bai5",
+                           "a" * 64, NOW)
+        rows = teamlib.load_board_dir(self.board)
+        rows[0]["state"] = "doing"
+        with open(os.path.join(self.board, f"{rows[0]['id']}.tsv"),
+                  "w") as f:
+            f.write(teamlib.dump_row(rows[0]))
+        act = patrol.apply_board(self.board, self.arch, False, None,
+                                 "c" * 64, NOW + 60)
+        self.assertEqual(act["action"], "none")
+        self.assertEqual(teamlib.load_board_dir(self.board)[0]["state"],
+                         "doing")
+
+    def test_no_duty_falls_to_pool(self):
+        act = patrol.apply_board(self.board, self.arch, True, None,
+                                 "a" * 64, NOW)
+        self.assertEqual(act["owner"], "pool")
+
+
+class MainTest(unittest.TestCase):
+    def _root_with_stub_team(self, payload, rc):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        stub = os.path.join(tmp.name, "team")
+        with open(stub, "w") as f:
+            f.write("import json,sys\n"
+                    f"print(json.dumps({payload!r}))\n"
+                    f"sys.exit({rc})\n")
+        return tmp.name
+
+    def test_main_empty_exit0_no_row(self):
+        root = self._root_with_stub_team(CLEAN, 0)
+        rc = patrol.main(["--root", root, "--now", str(NOW)])
+        self.assertEqual(rc, patrol.EXIT_EMPTY)
+        self.assertFalse(os.path.exists(os.path.join(root, "board")))
+
+    def test_main_dirty_exit10(self):
+        root = self._root_with_stub_team(DIRTY, 1)
+        rc = patrol.main(["--root", root, "--now", str(NOW)])
+        self.assertEqual(rc, patrol.EXIT_WAKE)
+        with open(os.path.join(root, "inbox", "duty-patrol.json")) as f:
+            self.assertTrue(json.load(f)["wake"])
+
+    def test_main_legacy_and_off(self):
+        root = self._root_with_stub_team(DIRTY, 1)
+        self.assertEqual(
+            patrol.main(["--root", root, "--mode", "legacy"]),
+            patrol.EXIT_LEGACY)
+        self.assertEqual(
+            patrol.main(["--root", root, "--mode", "off"]),
+            patrol.EXIT_EMPTY)
+        self.assertFalse(os.path.exists(os.path.join(root, "inbox")))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

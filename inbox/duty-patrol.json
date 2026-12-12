@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "generated_at": 1797089537,
+ "generated_jst": "2026-12-13 00:32",
+ "wake": true,
+ "reasons": [
+  "卡住 8 项（blocker_idle×4、pr_no_review_row×3、ready_unclaimed×1）",
+  "GitHub 侧 2 处读不到（unknown 不当干净）"
+ ],
+ "hash": "52dc8162644aa5fc9c08884868b49753ac4aa9b8c07bf88c47fccd5455620ad3",
+ "count": 8,
+ "findings": [
+  {
+   "category": "blocker_idle",
+   "row_id": 1331,
+   "owner": "pool",
+   "waiting_on": "#1331（owner pool）等 #1330（owner pool，ready）已 143 分钟，#1330 自 updated 起静默 66 分钟",
+   "since": 1797080931,
+   "action": "催 pool 推进或收口 #1330（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说"
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 1332,
+   "owner": "pool",
+   "waiting_on": "#1332（owner pool）等 #1331（owner pool，ready）已 143 分钟，#1331 自 updated 起静默 143 分钟",
+   "since": 1797080935,
+   "action": "催 pool 推进或收口 #1331（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说"
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 1333,
+   "owner": "pool",
+   "waiting_on": "#1333（owner pool）等 #1332（owner pool，ready）已 143 分钟，#1332 自 updated 起静默 143 分钟",
+   "since": 1797080940,
+   "action": "催 pool 推进或收口 #1332（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说"
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 1334,
+   "owner": "pool",
+   "waiting_on": "#1334（owner pool）等 #1333（owner pool，ready）已 143 分钟，#1333 自 updated 起静默 143 分钟",
+   "since": 1797080944,
+   "action": "催 pool 推进或收口 #1333（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 885,
+   "owner": "pool",
+   "waiting_on": "池中无人认领",
+   "since": 1797023008,
+   "action": "值日巡查点名：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "pr_no_review_row",
+   "row_id": null,
+   "owner": "pool",
+   "ref": "trpg#342",
+   "waiting_on": "trpg#342 无待审行（PR 开着没人审）",
+   "since": null,
+   "action": "文员对账应已补行；仍缺则手工落待审行（kind=review、ref 指向该 PR）"
+  },
+  {
+   "category": "pr_no_review_row",
+   "row_id": null,
+   "owner": "pool",
+   "ref": "trpg#341",
+   "waiting_on": "trpg#341 无待审行（PR 开着没人审）",
+   "since": null,
+   "action": "文员对账应已补行；仍缺则手工落待审行（kind=review、ref 指向该 PR）"
+  },
+  {
+   "category": "pr_no_review_row",
+   "row_id": null,
+   "owner": "pool",
+   "ref": "btc#19",
+   "waiting_on": "btc#19 无待审行（PR 开着没人审）",
+   "since": null,
+   "action": "文员对账应已补行；仍缺则手工落待审行（kind=review、ref 指向该 PR）"
+  }
+ ],
+ "disclosures": {
+  "bad_board_files": 0,
+  "bad_files": [],
+  "gh_unknown_refs": 2,
+  "gh_done_window_days": 30
+ },
+ "error": null
+}
