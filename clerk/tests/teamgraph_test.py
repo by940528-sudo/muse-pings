@@ -164,6 +164,23 @@ class LoadTest(unittest.TestCase):
         self.assertTrue(b["stamp_fresh"])
         self.assertEqual(b["quota"]["state"], "ok")
 
+    def test_over_line_stamp_fresh_for_two_hours(self):
+        # 用户 2026-12-12：超 √t 线者戳过期放宽 2 小时（45 分钟一轮，
+        # 一次落戳失败不该被当缺席）；未超线者仍是 1 小时。
+        from datetime import datetime, timedelta
+        reset = (datetime.fromtimestamp(NOW, teamlib.JST)
+                 + timedelta(days=3.5)).strftime("%Y-%m-%d %H:%M JST")
+        rows = [mkrow(1, owner="bai8", state="doing")]
+        over = teamgraph.load_breakdown(rows, "bai8",
+                                        stamp(NOW - 5400, 95, reset),
+                                        NOW, None)
+        self.assertEqual(over["quota"]["state"], "over")
+        self.assertTrue(over["stamp_fresh"])
+        under = teamgraph.load_breakdown(rows, "bai8",
+                                         stamp(NOW - 5400, 10, reset),
+                                         NOW, None)
+        self.assertFalse(under["stamp_fresh"])
+
     def test_age_unknown_when_no_version_time(self):
         rows = [mkrow(1, owner="bai8", state="doing")]
         b = teamgraph.load_breakdown(rows, "bai8", None, NOW, None)

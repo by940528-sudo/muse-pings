@@ -257,7 +257,7 @@ def load_breakdown(rows, who, stamp=None, now=0, ages=None):
                         and (r.get("kind") or "") in ("ask", "veto")
                         and r.get("due") and r["due"] < now),
         "stamp_epoch": (stamp or {}).get("epoch"),
-        "stamp_fresh": bool(stamp) and now - stamp["epoch"] <= teamlib.T1_SEC,
+        "stamp_fresh": bool(stamp) and now - stamp["epoch"] <= teamlib.stamp_ttl_sec(stamp.get("raw") or {}, now),
         "quota": quota,
     }
 

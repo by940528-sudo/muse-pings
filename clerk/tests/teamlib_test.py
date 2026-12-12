@@ -400,6 +400,27 @@ class NextIntervalTest(unittest.TestCase):
         self.assertIsNone(st_old["next_interval_min"])
 
 
+class StampTtlTest(unittest.TestCase):
+    """戳过期自适应（用户 2026-12-12）：超 √t 线者 2 小时、其余 1 小时。
+    与 NextIntervalTest 同一夹具：t=0.5、√t≈0.71。"""
+
+    RESET = "2026-12-13 14:35 JST"
+
+    def test_under_line_1h(self):
+        meta = {"used_pct": "50", "reset_at": self.RESET}
+        self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW), teamlib.T1_SEC)
+
+    def test_over_line_2h(self):
+        meta = {"used_pct": "90", "reset_at": self.RESET}
+        self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW), 2 * teamlib.T1_SEC)
+
+    def test_unknown_1h(self):
+        for meta in ({"used_pct": "unknown", "reset_at": "unknown"},
+                     {}, None):
+            self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW),
+                             teamlib.T1_SEC)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
