@@ -208,7 +208,8 @@ class RouteLinesTest(unittest.TestCase):
         lines = teamlib.route_lines()
         self.assertEqual(len(lines), 1)
         route = lines[0]
-        for kw in ("decide 行进池", "认领者裁", "涉事者不可认领",
+        for kw in ("decide 行进池", "非当事人认领者裁", "涉事者不可认领",
+                   "--kind decide", "--parties <当事人>",
                    "bai0 专属清单与无先例首例才找 bai0",
                    "落 pool 行不指人", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
