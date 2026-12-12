@@ -690,6 +690,7 @@ def normalize_event(payload, event_name):
                 # archived_ids/archived_done：归档行 id 集与 ref->done
                 # 行 id（文员自动关单的板行证据），同上注入/覆盖口径。
                 "archived_ids": payload.get("archived_ids") or [],
+                "archived_srcs": payload.get("archived_srcs") or [],
                 "archived_done": payload.get("archived_done") or {},
                 "key": "schedule"}
     return None
@@ -1234,6 +1235,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_silence(rows, now, stamps)
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
     actions += plan_ops_issue_coverage(ev, rows, now)
+    actions += plan_ops_comment_escalation(ev, rows, now, stamps)
     actions += plan_ops_autoclose(ev, rows, now, stamps)
     actions += plan_bookkeep_scan(ev, rows, now)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
@@ -1462,6 +1464,127 @@ def plan_ops_issue_coverage(ev, rows, now):
                     "kind": "check", "src": f"ops-issue-norow-{n}",
                     "title": (f"[检] muse-ops#{n}「{title[:40]}」"
                               f"无对应板行：请落行或关单（ops#84 B）")}})
+    return actions
+
+
+# ---------- 评论请裁／需落行捕手（ops#143，2026-12-12 用户点名） ----------
+# 交件评论里写「需落行事项…请父轮／值日落行」「请 bai0 或值日裁」，
+# 义务只停在评论里、收件人收件箱无行（板行 975 自查）。捕手两路：
+# 本仓评论事件即时判、ops 开放单评论随定时扫描判（快照 issue_comments
+# 已扩到全部开放单）。判据：正文（剥引用/代码块）含请裁/需落行形态，
+# 且无覆盖证据——覆盖只认两样：任一板行标题/src 引该评论 id（落行时
+# 引评论 id 是既有惯例，板行 970/971 即如此），或评论明写「已落行…
+# 板行 N」且 N 在板/归档。评论头引自己的工作行号不算覆盖（7646446043
+# 头引板行 953 而请裁事项当时无行）。命中即建 kind=check 行给评论署名者
+# （无署名落 pool），行文写明正确动作：同动作落行给当日值日并点名
+# （team next 现算），值日裁不了由值日落行找 bai0，不许直接请 bai0 裁；
+# 已落行的回帖写明板行号后 done 本行。src 带评论 id 幂等（板＋归档
+# 双查）。扫描只判 T0 后评论，不回扫存量、不制造补行风暴。
+COMMENT_ESCALATION_T0 = 1797057900  # 2026-12-12 15:45 JST（板行 975 立行）
+_ESCALATION_RE = re.compile(
+    r"需落行|需要落行|待落行|请[^。\n]{0,16}落行|请裁|待裁\s*[:：]"
+    r"|请\s*(?:bai0|值日|bai\d+)[^。\n]{0,8}裁")
+_ESCALATION_DONE_RE = re.compile(r"已裁|裁定如下|值日裁定|按裁决授权")
+_LANDED_ROW_RE = re.compile(
+    r"(?:已落行|落行[：:]|后续行|处置行)[^。\n]{0,12}?板行\s*(\d+)")
+
+
+def _escalation_hit(body):
+    """评论正文是否含未办结的请裁/需落行形态。裁决帖本身（已裁/值日裁）
+    与引用块、代码块不触发。"""
+    text = clean_body(body)
+    for line in text.splitlines():
+        if _ESCALATION_DONE_RE.search(line):
+            continue
+        if _ESCALATION_RE.search(line):
+            return line.strip()[:80]
+    return None
+
+
+def _escalation_covered(body, comment_id, rows, archived_ids):
+    if comment_id:
+        cid = str(comment_id)
+        for r in rows:
+            if cid in (r.get("title") or "") or cid in (r.get("src") or ""):
+                return True
+    known = {r.get("id") for r in rows} | set(archived_ids or [])
+    for m in _LANDED_ROW_RE.finditer(clean_body(body)):
+        if int(m.group(1)) in known:
+            return True
+    return False
+
+
+def _escalation_action(ref, comment_id, hit, signer, rows, stamps):
+    members = _members(rows, stamps)
+    owner = signer if signer and teamlib.valid_owner(signer, members) \
+        else "pool"
+    src = f"comment-escalation:{ref}:{comment_id}"
+    title = (f"[补落行] {ref} 评论 {comment_id} 含请裁/需落行（「{hit[:40]}」）"
+             f"未见对应板行：请作者同动作落行给当日值日并点名"
+             f"（team next 现算值日三人），值日裁不了由值日落行找 bai0，"
+             f"不许直接请 bai0 裁、不许只评论；已落行的在单内回帖写明"
+             f"板行号后 done 本行（ops#143 捕手）")
+    return needs_human(
+        f"评论请裁/需落行捕手建 check 行给 {owner}：ref={ref}，"
+        f"评论 {comment_id}「{hit}」无覆盖板行",
+        title, owner, ref, src, kind="check", title=title)
+
+
+def plan_comment_escalation(ev, rows, stamps=None):
+    """本仓评论事件一路：无斜杠命令的评论含请裁/需落行且无覆盖，
+    建 check 行给署名者（原 noop 让义务停在评论里，ops#143）。"""
+    body = ev.get("body") or ""
+    hit = _escalation_hit(body)
+    if not hit:
+        return []
+    comment_id = ev.get("comment_id")
+    if _escalation_covered(body, comment_id, rows, []):
+        return [noop(f"评论含请裁/需落行但已有覆盖板行（评论 {comment_id}），"
+                     f"捕手不重复建行")]
+    src = f"comment-escalation:{thread_ref(ev)}:{comment_id}"
+    if any((r.get("src") or "") == src for r in rows):
+        return []
+    return [_escalation_action(thread_ref(ev), comment_id, hit,
+                                parse_signer(body), rows, stamps)]
+
+
+def plan_ops_comment_escalation(ev, rows, now, stamps=None):
+    """定时扫描一路：ops 开放单 T0 后评论含请裁/需落行且无覆盖，
+    建 check 行给署名者/pool。评论读不到（None）跳过该单，
+    degraded 已由快照侧披露。"""
+    data = (ev.get("xrepo") or {}).get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    archived_ids = ev.get("archived_ids") or []
+    known_srcs = {(r.get("src") or "") for r in rows}
+    known_srcs.update(ev.get("archived_srcs") or [])
+    actions = []
+    for issue in data.get("open_issues") or []:
+        n = issue.get("number")
+        if n is None:
+            continue
+        comments = (data.get("issue_comments") or {}).get(str(n))
+        if not comments:
+            continue
+        ref = teamlib.make_ref("muse-ops", n)
+        for c in comments:
+            created = _iso_epoch(c.get("created_at"))
+            if not created or created <= COMMENT_ESCALATION_T0:
+                continue
+            body = c.get("body") or ""
+            hit = _escalation_hit(body)
+            if not hit:
+                continue
+            comment_id = c.get("id") or (c.get("html_url") or "").rsplit(
+                "-", 1)[-1]
+            src = f"comment-escalation:{ref}:{comment_id}"
+            if src in known_srcs:
+                continue
+            if _escalation_covered(body, comment_id, rows, archived_ids):
+                continue
+            actions.append(_escalation_action(
+                ref, comment_id, hit, parse_signer(body), rows, stamps))
+            known_srcs.add(src)
     return actions
 
 
@@ -1819,6 +1942,9 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             return plan_ask(ev, rows, now, stamps)
         if "/round" in cmds:
             return plan_round(ev, rows, now, stamps)
+        esc = plan_comment_escalation(ev, rows, stamps)
+        if esc:
+            return esc
         return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
 
     if t == "pr-opened":
@@ -2271,6 +2397,8 @@ def bai0(argv=None):
         ev["archived_refs"] = sorted({
             r["ref"] for r in arch_rows if r.get("ref")})
         ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
+        ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
+                                      if r.get("src")})
         ev["archived_done"] = {}
         for r in arch_rows:
             if (r.get("state") == "done" and r.get("ref")
