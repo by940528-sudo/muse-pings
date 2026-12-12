@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mech — 文员机械化三件纯函数（bai5 值日裁定实施，板行 1187）。
+"""mech — 文员机械化三件纯函数（板行 1187）。
 
 出处：by940528-sudo/muse-ops#211 之 2.5（轻单 1/3 抽查哈希判定）、
 by940528-sudo/muse-ops#212 之 3.1（状态块首行按板行自动刷新，板况
@@ -63,7 +63,7 @@ def light_verdict_body(repo, number, sampled):
     head = (f"[clerk] {LIGHT_VERDICT_MARK}：by940528-sudo/{repo}#{number} "
             f"sha256(\"{repo}#{number}\") mod 3 = {h % 3}")
     if sampled:
-        return (head + "，抽中。已落行给当日值日核证据关单，"
+        return (head + "，抽中。已落池行请认领者核证据关单（交件人涉事排除），"
                 "执行人不自关（by940528-sudo/muse-ops#211 之 2.5）。")
     return (head + "，未抽中。执行人可自关并在单内留痕"
             "（by940528-sudo/muse-ops#211 之 2.5）。")
@@ -142,7 +142,7 @@ def _parse_int(text):
 def recap_report(items):
     """复盘计数校验报告（纯函数）：items 为 [{number, body, closed_at}]
     （muse-ops 已关闭单快照面）。逐单校验结构化行，异常清单与
-    按归口累计一并返回，值日只看异常（裁定 3.5）。
+    按归口累计一并返回，异常落池行处置（3.5）。
 
     校验项：归口非空、计数增量为正整数、证据指针非空、同证据
     指针不重复计数（防双计）、声明计数至时算术一致——快照窗内

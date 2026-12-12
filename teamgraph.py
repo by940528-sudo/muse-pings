@@ -292,7 +292,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
             elif r.get("lease_until") and r["lease_until"] < now \
                     and not (dts and now - dts <= dispatch_cap):
                 add("lease_expired", r, r["owner"], r["lease_until"],
-                    "催 owner claim 续租续办或 done 收口；无人接手请值日改派")
+                    "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派")
             if r["owner"] != "pool":
                 ep = (stamp_epochs or {}).get(r["owner"])
                 if ep is None or now - ep > teamlib.T1_SEC:
@@ -304,7 +304,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
             since = (ages or {}).get(r["id"])
             if since is not None and now - since > ready_unclaimed_sec:
                 add("ready_unclaimed", r, "池中无人认领", since,
-                    "值日巡查点名：适格者 claim；无人适格则挂起并注明等谁")
+                    "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁")
         for miss in index["dangling"].get(r["id"], ()):
             add("dangling_block", r, f"不存在的行 #{miss}", None,
                 "核对 blocked_by 是否笔误；目标行已归档误删则补行或解门控")

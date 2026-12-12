@@ -199,73 +199,31 @@ class KindAndReviewTest(unittest.TestCase):
         self.assertFalse(teamlib.is_review_row(
             {"kind": "", "title": "讨论 [审] 标记的普通行"}))
 
-    def test_duty_members_exclude_arbitrary_owner(self):
-        rows = [{"owner": "bai4"}, {"owner": "mallory"}, {"owner": "pool"}]
-        meta = {"bai1": {}, "mallory": {}, "bai0": {}, "bai7": {}}
-        # bai7 为现役成员（stamps 已有 bai7.txt）：入 MEMBERS 后进值日名单
-        self.assertIn("bai7", teamlib.MEMBERS)
-        self.assertEqual(teamlib.duty_members(rows, meta),
-                         ["bai1", "bai4", "bai7"])
 
 
-class DutyTrioTest(unittest.TestCase):
-    NOW = 1796889600  # 2026-12-10 17:00 JST
-    RESET = "2026-12-14 20:44 JST"
+class RouteLinesTest(unittest.TestCase):
+    """去值日 C（ops#325）：路由行只讲进池认领，无固定岗位现算。"""
 
-    def meta(self, **kw):
-        return {k: {"used_pct": str(v), "reset_at": self.RESET}
-                for k, v in kw.items()}
-
-    def test_trio_roles_and_order(self):
-        m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
-        d = teamlib.duty_trio([], m, self.NOW)
-        self.assertEqual([(r, n) for r, n, _ in d["roster"]],
-                         [("值日", "bai3"), ("副值日一", "bai4"),
-                          ("副值日二", "bai5")])
-
-    def test_no_quota_skipped_and_deferred(self):
-        m = self.meta(bai1=59, bai2=80, bai3=100, bai4=100, bai5=40, bai6=22)
-        d = teamlib.duty_trio([], m, self.NOW)
-        self.assertEqual([n for _, n, _ in d["roster"]],
-                         ["bai5", "bai6", "bai1"])
-        self.assertEqual([n for n, _ in d["skipped"]], ["bai3", "bai4"])
-
-    def test_over_soft_line_skipped(self):
-        # t≈3/7，√t≈0.65，used 80 超软档
-        m = self.meta(bai1=10, bai2=10, bai3=80, bai4=10, bai5=10, bai6=10)
-        d = teamlib.duty_trio([], m, self.NOW)
-        self.assertEqual(d["roster"][0][1], "bai4")
-        self.assertIn("超软档", d["skipped"][0][1])
-
-    def test_unknown_kept_and_labeled(self):
-        m = self.meta(bai1=10, bai2=10, bai4=10, bai5=10, bai6=10)
-        m["bai3"] = {"used_pct": "unknown", "reset_at": "unknown"}
-        d = teamlib.duty_trio([], m, self.NOW)
-        self.assertEqual(d["roster"][0][1], "bai3")
-        self.assertIn("unknown", d["roster"][0][2])
-
-    def test_all_no_quota(self):
-        m = self.meta(bai1=100, bai2=100, bai3=100, bai4=100, bai5=100,
-                      bai6=100)
-        lines = teamlib.duty_lines([], m, self.NOW)
-        self.assertIn("无可用", lines[0])
-        self.assertIn("挂 pool", lines[0])
-
-    def test_bai0_and_pool_excluded_members_from_board(self):
-        m = self.meta(bai1=10, bai2=10, bai3=10)
-        m["bai0"] = {"used_pct": "10", "reset_at": self.RESET}
-        rows = [{"owner": "bai4"}, {"owner": "pool"}]
-        d = teamlib.duty_trio(rows, m, self.NOW)
-        self.assertEqual(d["members"], ["bai1", "bai2", "bai3", "bai4"])
-
-    def test_routing_line(self):
-        m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
-        route = teamlib.duty_lines([], m, self.NOW)[1]
-        for kw in ("decide 行进池", "非当事人认领者裁", "当事人", "丢活板池子不指人",
+    def test_routing_line_pool(self):
+        lines = teamlib.route_lines()
+        self.assertEqual(len(lines), 1)
+        route = lines[0]
+        for kw in ("decide 行进池", "非当事人认领者裁", "涉事者不可认领",
+                   "--kind decide", "--parties <当事人>",
+                   "bai0 专属清单与无先例首例才找 bai0",
+                   "落 pool 行不指人", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
-                   "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发", "bai0 直审", "不走池审",
-                   "更新游戏空间", "合入目标分支", "TRPG-muse 与 muse-btc 走 dev", "muse-ops、muse-exp、muse-math、muse-pings 无 dev、PR 一审直合 main", "origin/main"):
+                   "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发",
+                   "bai0 直审", "不走池审", "更新游戏空间", "合入目标分支",
+                   "TRPG-muse 与 muse-btc 走 dev",
+                   "muse-ops、muse-exp、muse-math、muse-pings 无 dev、PR 一审直合 main",
+                   "origin/main"):
             self.assertIn(kw, route)
+        self.assertNotIn("值日", route)
+
+    def test_no_duty_api(self):
+        for name in ("duty_members", "duty_trio", "duty_lines"):
+            self.assertFalse(hasattr(teamlib, name), name)
 
 
 class PresenceLineTest(unittest.TestCase):
@@ -345,12 +303,9 @@ class DeriveMembersTest(unittest.TestCase):
         self.assertFalse(teamlib.valid_owner("xbai9"))
         self.assertFalse(teamlib.valid_owner(""))
 
-    def test_duty_members_same_derivation(self):
-        meta = {"bai1": {}, "bai8": {}}
-        d = teamlib.duty_members(self.rows(), meta)
+    def test_derive_members_same_derivation(self):
+        d = teamlib.derive_members(self.rows(), ["bai1", "bai8"])
         self.assertIn("bai8", d)
-        self.assertNotIn("bai0", d)
-        self.assertNotIn("pool", d)
 
 
 class ArchiveTest(unittest.TestCase):

@@ -51,7 +51,7 @@ class LightSampleTest(unittest.TestCase):
             "issue_comments": {str(number): comments}}},
             "archived_srcs": []}
 
-    def test_sampled_posts_verdict_and_duty_row(self):
+    def test_sampled_posts_verdict_and_pool_row(self):
         ev = self._ev(203, [{"id": 1, "body": "[bai8] 轻单交件",
                              "created_at": AFTER_T0}])
         actions = clerk_mod.plan_light_sample_scan(
@@ -61,7 +61,8 @@ class LightSampleTest(unittest.TestCase):
         self.assertIn("抽中", actions[0]["comment"]["body"])
         self.assertEqual(actions[1]["row"]["src"],
                          "light-sample-check:muse-ops#203")
-        self.assertNotEqual(actions[1]["row"]["owner"], "pool")
+        self.assertEqual(actions[1]["row"]["owner"], "pool")
+        self.assertIn("exclude=bai8", actions[1]["row"]["meta"])
 
     def test_unsampled_verdict_only(self):
         ev = self._ev(211, [{"id": 1, "body": "[bai8] 轻单交件",
