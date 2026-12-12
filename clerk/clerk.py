@@ -21,6 +21,11 @@ iolive PATCH 前重读正文再拼防覆盖）。边界（S5）：/verdict 与 /
 事件面只有 muse-pings 本仓，跨仓 PR 的打回/异议不达文员、其审查行
 meta.rounds 本期不累加（状态块轮次栏同理只对本仓计轮行准确）；
 跨仓计轮需事件转发或对账侧评论扫描，另单推进，不在本包内。
+机械化三件（板行 1187，bai5 值日裁定）：轻单 1/3 抽查哈希判定
+（by940528-sudo/muse-ops#211 之 2.5）、状态块首行板况自动刷新
+（by940528-sudo/muse-ops#212 之 3.1，并入 M11）、复盘计数校验
+报告（同单 3.5）；纯函数在 mech.py，全挂定时轮询扫描、不依赖
+事件触发（与只留轮询同向，by940528-sudo/muse-ops#209）。
 第 4 步（跨仓对账，M7）：定时扫描加一段对账——其余四仓（muse-ops／
 TRPG-muse／muse-btc／muse-exp）无本仓事件可达，改由 xrepos 每轮只读
 列现状与活板对账：开放 PR 缺审查行的补建池子审查行；已合入 PR 关联到
@@ -103,6 +108,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import teamlib  # noqa: E402  仓根共享库：Row/ref/戳/额度/JST 唯一正本
 import bookkeep  # noqa: E402  同目录：M10/M11 机械记账纯函数
+import mech  # noqa: E402  同目录：文员机械化三件纯函数（板行 1187）
 import ghsource  # noqa: E402  linked_issue_numbers 唯一正本
 import iolive  # noqa: E402  执行层 BoardWriter（影子/真写）
 import xrepos  # noqa: E402  XREPO_REPOS 唯一正本
@@ -471,8 +477,11 @@ def status_block_action(repo, number, body, rows_for_ref, used=None):
     ids = bookkeep.pointer_ids(rows_for_ref)
     if not ids:
         return None  # 板上无行则指针无所指，不编造（建行归其他机制）
+    rows_snap = [{"id": r["id"], "owner": r.get("owner"),
+                  "state": r.get("state")} for r in rows_for_ref]
     try:
-        if bookkeep.splice_status_block(body, ids, used) is None:
+        if bookkeep.splice_status_block(body, ids, used,
+                                        rows=rows_snap) is None:
             return None
     except bookkeep.AmbiguousStatusBlock as e:
         # B1：形似块认不准宁可不出 patch 并出声，不盲插双块。
@@ -483,7 +492,8 @@ def status_block_action(repo, number, body, rows_for_ref, used=None):
                      + (f"，轮次 {used}/{bookkeep.ROUND_LIMIT}" if used else "")),
             "writes": 1, "draft": None,
             "patch_body": {"repo": repo, "number": number,
-                           "row_ids": ids, "used": used}}
+                           "row_ids": ids, "used": used,
+                           "rows": rows_snap}}
 
 
 def _round_src_key(ev):
@@ -1254,8 +1264,9 @@ def plan_transfer_cleanup(files, now):
 
 
 def plan_scan(ev, rows, now, stamps):
-    """定时扫描（每 30 分钟）：归档 -> 租约回收 -> 老化 -> 静默检出
-    -> 跨仓对账（M7）-> 状态块维护（M11）-> transfer 过期清理（ops#87）
+    """定时扫描（每 10 分钟轮询）：归档 -> 租约回收 -> 老化 -> 静默
+    检出 -> 跨仓对账（M7）-> 状态块维护（M11，含板况刷新）-> 轻单
+    抽查判定 -> 复盘计数校验 -> transfer 过期清理（ops#87）
     -> ops 自动关单/催办（2026-12-12）。"""
     actions = []
     actions += plan_archive(rows, now)
@@ -1267,7 +1278,126 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_ops_comment_escalation(ev, rows, now, stamps)
     actions += plan_ops_autoclose(ev, rows, now, stamps)
     actions += plan_bookkeep_scan(ev, rows, now)
+    actions += plan_light_sample_scan(ev, rows, now, stamps)
+    actions += plan_recap_scan(ev, rows, now, stamps)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
+    return actions
+
+
+def _duty_owner(rows, stamps, now, exclude=None):
+    """当日值日（teamlib.duty_trio 现算唯一正本，涉事者顺延副值日）；
+    无人可用落 pool，不编造指派。"""
+    roster = teamlib.duty_trio(rows, stamps or {}, now).get("roster") or []
+    for _role, name, _label in roster:
+        if name != exclude:
+            return name
+    return "pool"
+
+
+def plan_light_sample_scan(ev, rows, now, stamps=None):
+    """轻单 1/3 抽查哈希判定（by940528-sudo/muse-ops#211 之 2.5，
+    板行 1187）：轮询扫 muse-ops 开放单评论，见「轻单交件」声明
+    （mech.LIGHT_T0 后）即按单号哈希 mod 3 机械判定，回判定评论
+    写明抽中与否；抽中同动作落行给当日值日（交件人涉事顺延副
+    值日）核证据关单，未抽中判定评论即自关留痕依据。幂等双键：
+    判定评论 key（已判定不重发）与落行 src（板+归档双查）；评论
+    已发而落行失败时下轮只补行、不重发评论。评论读不到（None）
+    的单本轮跳过，degraded 已由快照侧披露。只扫 muse-ops：轻单
+    是非 PR 记录单、单据正本在 muse-ops，其余仓无开放单评论
+    快照面（xrepos 只补 muse-ops），不新增 API 调用。"""
+    data = (ev.get("xrepo") or {}).get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    known_srcs = {(r.get("src") or "") for r in rows}
+    known_srcs.update(ev.get("archived_srcs") or [])
+    actions = []
+    for issue in data.get("open_issues") or []:
+        n = issue.get("number")
+        if n is None:
+            continue
+        comments = (data.get("issue_comments") or {}).get(str(n))
+        if not comments:
+            continue
+        delivery = [c for c in comments
+                    if mech.is_light_delivery(c.get("body") or "")
+                    and (_iso_epoch(c.get("created_at")) or 0)
+                    > mech.LIGHT_T0]
+        if not delivery:
+            continue
+        sampled = mech.light_sampled("muse-ops", n)
+        key = f"light-sample:muse-ops#{n}"
+        judged = any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
+                     for c in comments)
+        if not judged:
+            actions.append({
+                "kind": "light-sample-verdict",
+                "text": (f"轻单抽查判定 by940528-sudo/muse-ops#{n}："
+                         f"{'抽中，落行值日核证据关单' if sampled else '未抽中，可自关留痕'}"),
+                "writes": 1, "draft": None,
+                "comment": {"repo": "muse-ops", "number": n, "key": key,
+                            "body": mech.light_verdict_body(
+                                "muse-ops", n, sampled)}})
+        src = f"light-sample-check:muse-ops#{n}"
+        if sampled and src not in known_srcs:
+            owner = _duty_owner(
+                rows, stamps, now,
+                exclude=parse_signer(delivery[0].get("body") or ""))
+            actions.append({
+                "kind": "light-sample-row",
+                "text": (f"轻单抽中落行给值日 {owner}："
+                         f"by940528-sudo/muse-ops#{n} 核证据关单"),
+                "writes": 1, "draft": None,
+                "row": {"owner": owner, "state": "ready",
+                        "ref": teamlib.make_ref("muse-ops", n),
+                        "kind": "check", "src": src,
+                        "title": (f"[轻单抽查] by940528-sudo/muse-ops#{n} "
+                                  "哈希抽中，请值日核证据关单"
+                                  "（by940528-sudo/muse-ops#211 之 2.5）"),
+                        "meta": ""}})
+            known_srcs.add(src)
+    return actions
+
+
+def plan_recap_scan(ev, rows, now, stamps=None):
+    """复盘计数校验报告（by940528-sudo/muse-ops#212 之 3.5，
+    板行 1187）：轮询扫 muse-ops 已关闭单快照（xrepos 同一次
+    closed 列表带出，零新增 API 调用）里的一档复盘结构化行，
+    mech.recap_report 机械校验计数算术；每轮出报告一行（noop
+    日志：校验数/异常数/按归口窗内累计），异常逐单落行给当日
+    值日（src 幂等，板+归档双查），值日只看异常、不再每日全查。"""
+    data = (ev.get("xrepo") or {}).get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    report = mech.recap_report(data.get("closed_issues") or [])
+    if not report["checked"]:
+        return []
+    totals = "、".join(f"{k}＋{v}"
+                       for k, v in sorted(report["totals"].items()))
+    actions = [noop(
+        f"复盘计数校验报告：校验 {report['checked']} 单，"
+        f"异常 {len(report['anomalies'])} 单"
+        + (f"，窗内累计 {totals}" if totals else ""))]
+    known_srcs = {(r.get("src") or "") for r in rows}
+    known_srcs.update(ev.get("archived_srcs") or [])
+    for an in report["anomalies"]:
+        src = f"recap-check:muse-ops#{an['number']}"
+        if src in known_srcs:
+            continue
+        owner = _duty_owner(rows, stamps, now)
+        problems = "；".join(an["problems"])
+        actions.append({
+            "kind": "recap-check-row",
+            "text": (f"复盘计数异常落行给值日 {owner}："
+                     f"by940528-sudo/muse-ops#{an['number']} {problems}"),
+            "writes": 1, "draft": None,
+            "row": {"owner": owner, "state": "ready",
+                    "ref": teamlib.make_ref("muse-ops", an["number"]),
+                    "kind": "check", "src": src,
+                    "title": (f"[复盘计数异常] by940528-sudo/muse-ops"
+                              f"#{an['number']} {problems}，请值日改账留痕"
+                              "（by940528-sudo/muse-ops#212 之 3.5）"),
+                    "meta": ""}})
+        known_srcs.add(src)
     return actions
 
 

@@ -13,9 +13,11 @@ changes 机械可观测，自动计数）、异议往返、改派重开（后两
 
 M11 状态块：B 档口径（spec 参考层《协作规范》「首帖状态块」）——
 正文最上方一行「> <一句话现状> ｜ 板行 <行号>」，只留叙事句＋板行
-指针，结构化状态只认活板。工具维护时保留人工叙事句原样，只更新
-机械字段（板行指针、PR 轮次栏）；缺块时插入一行默认叙事
-「现状见活板」（人工随后可改叙事句，工具永不覆盖已有人话）。
+指针，结构化状态只认活板。工具维护时保留人工叙事句，机械字段
+（板行指针、PR 轮次栏、叙事尾随〔板况：owner state〕段）按活板
+自动刷新（by940528-sudo/muse-ops#212 之 3.1：首行不再靠人工
+双写，板况派生在 mech.refresh_narrative）；缺块时插入一行
+（有板行写板况、无板行默认叙事「现状见活板」）。
 拼接是纯函数且幂等：已正确返回 None，调用方据此跳过写入；
 写入侧（iolive）PATCH 前重读正文再拼，避免覆盖人工同期改帖。
 
@@ -31,6 +33,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mech  # noqa: E402  板况派生（ops#212 之 3.1，纯函数）
 import teamlib  # noqa: E402
 
 ROUND_LIMIT = 3
@@ -184,19 +188,23 @@ def render_status_block(narrative, row_ids, used=None, extra=""):
     return line
 
 
-def splice_status_block(body, row_ids, used=None):
-    """把状态块维护到与活板一致：保留人工叙事句与尾随字段，只更新
-    板行指针与轮次栏；缺块在正文最上方插入（默认叙事）。used=None
-    表示本次不掌握轮次（如单据线程），保留块上已有轮次栏不抹。
-    返回新正文；已与目标一致返回 None（幂等，调用方跳过写入）；
-    形似块解析不准抛 AmbiguousStatusBlock（不盲插，B1）。"""
+def splice_status_block(body, row_ids, used=None, rows=None):
+    """把状态块维护到与活板一致：保留人工叙事句与尾随字段，更新
+    板行指针、轮次栏与叙事尾随板况段（rows 在场时按活板刷新，
+    ops#212 之 3.1；rows 缺省不刷新板况，旧调用点行为不变）；
+    缺块在正文最上方插入。used=None 表示本次不掌握轮次（如单据
+    线程），保留块上已有轮次栏不抹。返回新正文；已与目标一致
+    返回 None（幂等，调用方跳过写入）；形似块解析不准抛
+    AmbiguousStatusBlock（不盲插，B1）。"""
     body = body or ""
     cur = parse_status_block(body)
     if cur is None:
-        block = render_status_block(DEFAULT_NARRATIVE, row_ids, used)
+        narrative = mech.refresh_narrative(DEFAULT_NARRATIVE, rows)
+        block = render_status_block(narrative, row_ids, used)
         return block + "\n\n" + body if body.strip() else block + "\n"
     keep_used = cur["used"] if used is None else used
-    block = render_status_block(cur["narrative"], row_ids, keep_used,
+    narrative = mech.refresh_narrative(cur["narrative"], rows)
+    block = render_status_block(narrative, row_ids, keep_used,
                                 cur.get("extra") or "")
     lines = body.splitlines()
     if lines[cur["line_no"]].strip() == block:
