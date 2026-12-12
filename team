@@ -45,9 +45,10 @@
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
 子命令：next / add / claim / done / dispatch / cancel / retype / reap / quota / doctor
-add --design <设计稿URL>（拆分开单带原设计，2026-12-12 用户指示）：链接存行 meta，
-认领开工简报端出「开工前先读设计」；拆分单正文顶部同贴链接。标题含 Phase／拆分／
-设计实施而未带 --design 时 add 当场提示补。
+add --design <出处URL>（拆分／派生单带出处，2026-12-12 用户指示）：设计稿、裁定帖、
+总单、方案等出处链接存行 meta，认领开工简报端出「开工前先读出处」；单正文顶部同贴
+链接。标题含 Phase／拆分／派生／子单／续办／返工／按设计等而未带 --design 时 add
+当场提示补——通用机制覆盖一切派生单，不靠开单人记性。
 add --supersedes <旧行号[,旧行号...]>（M5，ops#82）：新行声明取代旧行，
 旧行同动作终结（done、gen+1、meta 记 superseded_by/at/actor 留痕），
 新行 meta 记 supersedes；被取代行不再被 SLA 催办、不改派、不退 pool。
@@ -641,7 +642,7 @@ def print_task_brief(me, r):
               f"正文与评论，不要凭标题动手")
     design = teamlib.parse_meta(r.get("meta") or "").get("design", "")
     if design:
-        print(f"  开工前先读设计：{design}（读对应章节全文再动手，偏离先在单内说明）")
+        print(f"  开工前先读出处：{design}（读对应章节／原文全文再动手，偏离先在单内说明）")
     hints = scene_hints_for(r, BEGIN_INFO.get("scenes"))
     note = row_note(r)
     if hints or note:
@@ -1421,10 +1422,10 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
     (row, near, olds), _, _ = commit(fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
     if design:
-        print(f"design: {design}（认领简报会端出开工先读；单正文顶部同贴链接）")
-    elif re.search(r"Phase|拆分|设计实施|按设计", title) and "http" not in title:
-        print("notice: 标题像拆分／设计实施单但没带原设计链接——补 add --design <设计稿URL>，"
-              "并把链接贴单正文顶部写明开工前先阅读，免执行者凭标题开发偏")
+        print(f"design: {design}（出处已存行，认领简报端出开工先读；单正文顶部同贴链接）")
+    elif re.search(r"Phase|拆分|派生|子单|子任务|续办|返工|复审|按设计|设计实施|承接|落实.*裁定", title) and "http" not in title:
+        print("notice: 标题像拆分／派生单但没带出处链接——补 add --design <出处URL>（设计稿／裁定帖／总单），"
+              "并把链接贴单正文顶部写明开工前先阅读出处，免执行者凭标题猜口径")
     for o in olds:
         print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，"
               f"gen={o['gen']}，不再催办／回弹）")

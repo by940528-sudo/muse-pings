@@ -1267,10 +1267,10 @@ class AddDesignLinkTest(unittest.TestCase):
                 team.print_task_brief("bai8", rows[0])
         finally:
             team.fetch_ref_status = orig
-        self.assertIn("开工前先读设计：" + url, brief.getvalue())
+        self.assertIn("开工前先读出处：" + url, brief.getvalue())
 
     def test_split_title_without_design_prompts(self):
-        rc, rows, out = self._add("[Phase 1] world-builder 影子")
+        rc, rows, out = self._add("[续办] 承接总单子任务返工")
         self.assertEqual(rc, 0)
         self.assertIn("notice:", out)
         self.assertIn("--design", out)
