@@ -15,7 +15,7 @@ NOW = 1796837700
 def stamp(epoch, used=None, reset=None):
     d = {"epoch": epoch, "used_pct": used, "reset_at": reset,
          "quota_rem": None, "team_ver": None, "brief_ver": None,
-         "round_gap": None, "raw": {}}
+         "round_gap": None, "next_interval_min": None, "raw": {}}
     return d
 
 
@@ -365,5 +365,41 @@ class IsCheckRowTest(unittest.TestCase):
         self.assertFalse(teamlib.is_check_row(None))
 
 
+class NextIntervalTest(unittest.TestCase):
+    """ops#196：15/45 档位机算。t=0.5（重置前 3.5 天）时 √t≈0.71。"""
+
+    RESET = "2026-12-13 14:35 JST"
+
+    def test_under_line_15(self):
+        meta = {"used_pct": "50", "reset_at": self.RESET}
+        self.assertEqual(teamlib.next_interval_min(meta, NOW), 15)
+
+    def test_over_line_45(self):
+        meta = {"used_pct": "90", "reset_at": self.RESET}
+        self.assertEqual(teamlib.next_interval_min(meta, NOW), 45)
+
+    def test_unknown_15_keeps_connection(self):
+        for meta in ({"used_pct": "unknown", "reset_at": "unknown"},
+                     {"used_pct": None, "reset_at": None}, {}, None):
+            self.assertEqual(teamlib.next_interval_min(meta, NOW), 15)
+
+    def test_crossing_both_ways_as_sqrt_t_moves(self):
+        # 同一 used_pct=90：周期早段超线 45，t 推进后 √t 追上回 15；
+        # 一周内多次跨线靠每轮现算双向切，不靠人工改周期。
+        meta = {"used_pct": "90", "reset_at": self.RESET}
+        self.assertEqual(teamlib.next_interval_min(meta, NOW), 45)
+        later = NOW + 3 * 86400  # t≈0.93，√t≈0.96 > 0.90
+        self.assertEqual(teamlib.next_interval_min(meta, later), 15)
+
+    def test_stamp_roundtrip_next_interval(self):
+        st = teamlib.parse_stamp(
+            "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
+        self.assertEqual(st["next_interval_min"], 45)
+        self.assertEqual(st["raw"]["next_interval_min"], "45")
+        st_old = teamlib.parse_stamp("1796837700\nused_pct: 90\n")
+        self.assertIsNone(st_old["next_interval_min"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

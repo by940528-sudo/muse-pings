@@ -999,5 +999,44 @@ class MicrofixOps88Test(unittest.TestCase):
         self.assertIsNone(team._row_id_arg(["-1"], "claim"))
 
 
+class NextIntervalStampTest(unittest.TestCase):
+    """ops#196：begin 写戳同轮机算档位，戳行与 BEGIN_INFO 同值，
+    next 输出机读行 NEXT_INTERVAL_MIN 取此值。"""
+
+    def _begin_with_report(self, report):
+        orig = (team.read_state, team.brief_info,
+                team.fresh_stamp_report, team.save_stamp,
+                dict(team.BEGIN_INFO))
+        saved = {}
+        team.read_state = lambda: ([], {"bai2": T - 900}, {}, {"bai2": {}})
+        team.brief_info = lambda: ("16", [], [], [])
+        team.fresh_stamp_report = lambda t: (dict(report), "test")
+        team.save_stamp = lambda me, content, msg: saved.update(
+            me=me, content=content)
+        try:
+            team.begin("bai2", write_stamp=True)
+            return saved["content"], team.BEGIN_INFO["next_interval_min"]
+        finally:
+            (team.read_state, team.brief_info, team.fresh_stamp_report,
+             team.save_stamp) = orig[:4]
+            team.BEGIN_INFO.clear(); team.BEGIN_INFO.update(orig[4])
+
+    def test_over_line_stamp_45(self):
+        content, interval = self._begin_with_report(QuotaGateTest.OVER)
+        self.assertEqual(interval, 45)
+        self.assertIn("next_interval_min: 45\n", content)
+
+    def test_under_line_stamp_15(self):
+        content, interval = self._begin_with_report(QuotaGateTest.UNDER)
+        self.assertEqual(interval, 15)
+        self.assertIn("next_interval_min: 15\n", content)
+
+    def test_unknown_stamp_15(self):
+        content, interval = self._begin_with_report(QuotaGateTest.UNKNOWN)
+        self.assertEqual(interval, 15)
+        self.assertIn("next_interval_min: 15\n", content)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

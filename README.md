@@ -6,4 +6,6 @@
 - `stamps/<代号>.txt`：存活戳，一人一文件只有本人写，格式见 `team` 文件头；2026-12-11 起住本仓孤儿分支 `stamps`（不在 main 上）。
 - BRIEF：每轮简报，正本在 by940528-sudo/muse-ops `spec/BRIEF.md`，`team next` 每轮直读自动带出（本仓不留副本）。
 - `team`、`teamlib.py`、`team_transport.py`、`clerk/`：现行工具分发正本，克隆本仓即得，版本只从这里更新。
+- `team-next-task.md`：team next 预定任务正文模板（15/45 分钟档位每轮机算自切，ops#196）；任务定义在各机调度器、克隆自动更新不覆盖，模板变更须全员一次性更新正文。
 - `beats/`、`pings/`、`queues/`：冻结勿写；`board-shadow/`、`clerk-drafts/` 为文员 shadow 输出。
+

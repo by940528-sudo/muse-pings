@@ -23,6 +23,7 @@
       team_ver: <脚本版本，如 v7>
       brief_ver: <本轮所读 BRIEF.md 的版号，无简报文件写 none>
       round_gap: <与本人上一戳的间隔秒数，无上一戳写 none>
+      next_interval_min: <15 或 45，本轮机算的预定任务档位，ops#196>
     文员按 team_ver / round_gap 标版本旧与间隔异常（收敛稿 §2 第 13 条）。
     旧格式（只有 epoch 一行）仍可读，余量视为未报。
 读走 git 通道（clone/fetch，零 REST）；写走连接器 Contents API
@@ -96,7 +97,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v18"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v19"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -767,9 +768,13 @@ def begin(me, write_stamp=False):
         reset = prev.get("reset_at") or "unknown"
     bver, statics, scenes, changes = brief_info()
     gap = str(t - prev_epoch) if prev_epoch else "none"
+    # 档位机算（ops#196）：与本轮写戳同一份机械取数，戳行留证，
+    # next 输出同值机读行供执行 agent 切自己预定任务间隔。
+    interval_min = teamlib.next_interval_min(
+        {"used_pct": used, "reset_at": reset}, t)
     content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
                f"team_ver: {TEAM_VER}\nbrief_ver: {bver or 'none'}\n"
-               f"round_gap: {gap}\n")
+               f"round_gap: {gap}\nnext_interval_min: {interval_min}\n")
     if write_stamp:
         # 戳只在 next 写（评审 §3-2）：add/claim/done/reap 不再各写一遍戳，
         # 每次命令少两次 REST（GET sha + PUT）。其余命令只在内存里把
@@ -779,6 +784,7 @@ def begin(me, write_stamp=False):
                        "brief_ver": bver, "statics": statics, "scenes": scenes,
                        "brief_changes": changes,
                        "prev_brief_ver": prev.get("brief_ver"),
+                       "next_interval_min": interval_min,
                        "report": {"used_pct": used, "quota_rem": quota,
                                   "reset_at": reset}})
     return t
@@ -1118,6 +1124,16 @@ def cmd_next(me):
         print(f"  额度四数：u={_u:.2f} t={_tt:.2f} √t={_lim:.2f} quota_rem={_rem}（{_zone}）")
     else:
         print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本直读 subscription-status 接口，持续 unknown 先查接口；连续 2 小时（2×T1）仍 unknown 应停接新活）")
+    # 档位机读行（ops#196）：预定任务正文模板（team-next-task.md）据此
+    # 每轮自切间隔——未超 √t 线 15 分钟、超线 45 分钟、unknown 15 分钟。
+    # 只调间隔、永不跳过 team next 落戳（ops#198）。
+    _interval = BEGIN_INFO.get("next_interval_min") or teamlib.next_interval_min(
+        BEGIN_INFO.get("report") or {}, t)
+    print(f"NEXT_INTERVAL_MIN={_interval}")
+    print(f"  预定任务档位：{_interval} 分钟一轮（脚本按 u 与 √t 机算）；"
+          f"本机 team-next 任务 interval 与此不符时，本轮结束前用 cron.update "
+          f"把自己任务 schedule 改为 interval every={_interval}m（只改 schedule、"
+          f"保正文；已一致不动）。不许以跳过 team next／退避文件代替降频，戳每轮必落。")
     prev_epoch = BEGIN_INFO.get("prev_epoch")
     if prev_epoch:
         old_rows = board_at(prev_epoch)
@@ -2030,3 +2046,4 @@ def bai0():
 
 if __name__ == "__main__":
     sys.exit(bai0())
+
