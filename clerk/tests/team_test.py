@@ -817,6 +817,35 @@ class SelfReportGateTest(unittest.TestCase):
         finally:
             team.read_state, team.begin, team.commit, sys.argv = orig
 
+    def test_bai8_is_member_not_locked_out(self):
+        # bai8 新人接入：--as bai8 不得被成员门拒绝（ops#193 实测
+        # doctor/next 均 exit 2），cmd_add --owner bai8 正常落行。
+        orig = (team.read_state, team.begin, team.commit, sys.argv)
+        team.read_state = lambda: ([], {"bai8": T}, {},
+                                   {"bai8": {"used_pct": "10",
+                                             "quota_rem": "100",
+                                             "reset_at": "2099-01-01 00:00 JST"}})
+        sys.argv = ["team", "--as", "bai8", "quota"]
+        try:
+            import contextlib, io
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(team.bai0(), 0)
+            self.assertIn("bai8", out.getvalue())
+            rows = []
+            team.begin = lambda me, write_stamp=False: T
+            def fake_commit(fn, msg):
+                result = fn(rows, {}, {})
+                return result[1], rows, {}
+            team.commit = fake_commit
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_add("bai1", "bai8", "标题", "ops#193", [])
+            self.assertEqual(rc, 0)
+            self.assertEqual([(r["owner"], r["state"]) for r in rows],
+                             [("bai8", "ready")])
+        finally:
+            team.read_state, team.begin, team.commit, sys.argv = orig
+
     def test_as_non_member_rejected(self):
         orig_argv = sys.argv
         sys.argv = ["team", "--as", "bai9", "quota"]
