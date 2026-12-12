@@ -1,0 +1,183 @@
+{
+  "definitions": {
+    "status": "pending_ruling",
+    "bai0_share": "provisional：done 转移中行 owner=bai0 的占比（另报 claimed 占比与 actor=bai0 的 done 占比作对照）；「亲自做的活」是否含审查/裁决行待裁定",
+    "stuck": "provisional：两类分开报——(a) doing 被回收（reaped）次数与回收前 doing 时长；(b) ready 且 blocked_by 非空的阻塞段次数与时长。「卡住」取哪类/阈值待裁定",
+    "rotation_recovery": "provisional：reaped 后至该行下一次 claimed的分钟数（未再认领的不计入时长、单报计数）",
+    "wake": "戳提交（main 与 stamps 分支 team stamp/beat/team next）计一次唤醒，按 JST 日与成员计数；同成员同秒去重",
+    "empty_round": "provisional：唤醒后 15 分钟内该成员无板提交（claim/done/add/dispatch 等）计空轮",
+    "wake_latency": "义务产生（行 created 或 reassigned 到 owner、state=ready/review）至该 owner 下一次戳提交的分钟数",
+    "derivation_latency": "外部事件（PR 开/评论等）至文员落行分钟数；事件时刻不在仓内，须 --external 喂入，与唤醒延迟分开报",
+    "team_next_chars": "--next-output 喂入的 team next 输出文本字符数（含换行）；未喂 unknown，脚本不自跑 team next（其写戳有副作用）",
+    "idle_tokens": "空转词元不在仓内，须 --external 喂入，未喂 unknown",
+    "rest": "REST 消耗不在仓内，须 --external 喂入，未喂 unknown"
+  },
+  "window": {
+    "since_epoch": 0,
+    "until_epoch": 1797075317,
+    "board_events": 4780
+  },
+  "bai0_share": {
+    "done_total": 1166,
+    "done_owner_bai0": 49,
+    "done_owner_bai0_pct": 4.2,
+    "done_actor_bai0_pct": 8.06,
+    "claimed_total": 857,
+    "claimed_owner_bai0_pct": 0.7
+  },
+  "stuck": {
+    "reaped_count": 18,
+    "reaped_doing_duration": {
+      "n": 18,
+      "median_min": 60.83,
+      "mean_min": 202.82,
+      "p90_min": 415.72,
+      "max_min": 1271.65
+    },
+    "blocked_episodes_closed": 101,
+    "blocked_duration_closed": {
+      "n": 101,
+      "median_min": 35.07,
+      "mean_min": 86.61,
+      "p90_min": 185.97,
+      "max_min": 1201.82
+    },
+    "blocked_open_now": 38,
+    "blocked_open_age": {
+      "n": 38,
+      "median_min": 3.8,
+      "mean_min": 72.15,
+      "p90_min": 158.33,
+      "max_min": 159.0
+    }
+  },
+  "rotation_recovery": {
+    "recovered": {
+      "n": 16,
+      "median_min": 8.42,
+      "mean_min": 15.88,
+      "p90_min": 49.38,
+      "max_min": 50.67
+    },
+    "reaped_not_reclaimed": 2
+  },
+  "wakes": {
+    "per_member_day": {
+      "2026-12-08 bai1": 37,
+      "2026-12-08 bai2": 22,
+      "2026-12-08 bai3": 37,
+      "2026-12-08 bai4": 42,
+      "2026-12-08 bai5": 12,
+      "2026-12-09 bai1": 164,
+      "2026-12-09 bai2": 194,
+      "2026-12-09 bai3": 165,
+      "2026-12-09 bai4": 306,
+      "2026-12-09 bai5": 175,
+      "2026-12-09 bai6": 49,
+      "2026-12-10 bai0": 1,
+      "2026-12-10 bai1": 190,
+      "2026-12-10 bai2": 252,
+      "2026-12-10 bai3": 146,
+      "2026-12-10 bai4": 271,
+      "2026-12-10 bai5": 226,
+      "2026-12-10 bai6": 187,
+      "2026-12-11 bai0": 34,
+      "2026-12-11 bai1": 118,
+      "2026-12-11 bai2": 105,
+      "2026-12-11 bai3": 95,
+      "2026-12-11 bai4": 86,
+      "2026-12-11 bai5": 113,
+      "2026-12-11 bai6": 109,
+      "2026-12-11 bai7": 44,
+      "2026-12-12 bai0": 67,
+      "2026-12-12 bai1": 124,
+      "2026-12-12 bai2": 104,
+      "2026-12-12 bai3": 107,
+      "2026-12-12 bai4": 73,
+      "2026-12-12 bai5": 86,
+      "2026-12-12 bai6": 101,
+      "2026-12-12 bai7": 96,
+      "2026-12-12 bai8": 60
+    },
+    "total_wakes": 3998,
+    "empty_rounds": 2134,
+    "empty_round_pct": 53.38,
+    "empty_by_member": {
+      "bai0": {
+        "wakes": 102,
+        "empty": 49,
+        "empty_pct": 48.04
+      },
+      "bai1": {
+        "wakes": 633,
+        "empty": 312,
+        "empty_pct": 49.29
+      },
+      "bai2": {
+        "wakes": 677,
+        "empty": 365,
+        "empty_pct": 53.91
+      },
+      "bai3": {
+        "wakes": 550,
+        "empty": 412,
+        "empty_pct": 74.91
+      },
+      "bai4": {
+        "wakes": 778,
+        "empty": 499,
+        "empty_pct": 64.14
+      },
+      "bai5": {
+        "wakes": 612,
+        "empty": 285,
+        "empty_pct": 46.57
+      },
+      "bai6": {
+        "wakes": 446,
+        "empty": 168,
+        "empty_pct": 37.67
+      },
+      "bai7": {
+        "wakes": 140,
+        "empty": 44,
+        "empty_pct": 31.43
+      },
+      "bai8": {
+        "wakes": 60,
+        "empty": 0,
+        "empty_pct": 0.0
+      }
+    }
+  },
+  "wake_latency": {
+    "obligation_to_wake": {
+      "n": 725,
+      "median_min": 5.63,
+      "mean_min": 9.37,
+      "p90_min": 14.58,
+      "max_min": 250.23
+    },
+    "obligations_without_later_wake": 162
+  },
+  "derivation_latency": {
+    "status": "unknown",
+    "reason": "事件时刻（PR 开/评论）不在仓内，须 --external derivation_pairs 喂入"
+  },
+  "team_next_chars": {
+    "status": "unknown",
+    "reason": "未喂 --next-output；脚本不自跑 team next（写戳副作用），采样文本喂入后计字符数"
+  },
+  "idle_tokens": {
+    "status": "unknown",
+    "reason": "空转词元不在仓内，须 --external idle_tokens 喂入"
+  },
+  "rest": {
+    "status": "unknown",
+    "reason": "REST 消耗不在仓内，须 --external rest 喂入"
+  },
+  "clerk_minutes_daily": {
+    "status": "unknown",
+    "reason": "文员逐日分钟数在账单接口（方案 §7），须 --external clerk_minutes_daily 喂入"
+  }
+}
