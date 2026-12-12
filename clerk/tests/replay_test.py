@@ -1617,6 +1617,134 @@ class XRepoReconcileTest(unittest.TestCase):
 
 
 
+class Ops195ReviewGuardTest(unittest.TestCase):
+    """ops#195 组：待审行保障补缺——事件轮对账建行（不再只挂
+    schedule）、文员行在 PR 关闭后自动收尾、池待审行超 T1 升级
+    值日。全部走 plan 级断言（纯函数），与 M7 组同口径。"""
+
+    def _row(self, **kw):
+        r = {"id": 1, "owner": "pool", "state": "ready",
+             "blocked_by": [], "lease_until": 0, "gen": 1,
+             "ref": "trpg#400", "title": "[审] TRPG-muse PR #400",
+             "updated": NOW_I, "kind": "review",
+             "src": "xrepo-pr-TRPG-muse-400", "due": 0,
+             "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def _snap(self, repo, open_prs=(), closed_prs=()):
+        return {repo: {"open_prs": list(open_prs),
+                       "closed_prs": list(closed_prs),
+                       "merged_prs": [], "issue_bodies": {},
+                       "issue_states": {}}}
+
+    def test_x_snapshot_closed_prs(self):
+        # xrepos 快照带已关闭 PR 全集（含未合入关闭），供对账收尾判读
+        import xrepos
+
+        def api(method, repo, path):
+            if "issues?state=open" in path:
+                return 200, []
+            if "issues?state=closed" in path:
+                return 200, [
+                    {"number": 14, "title": "合入", "body": "",
+                     "pull_request": {"merged_at": "2026-12-11T01:00:00Z"}},
+                    {"number": 13, "title": "未合入关闭", "body": "",
+                     "pull_request": {"merged_at": None}},
+                    {"number": 72, "title": "普通关单", "body": ""}]
+            return 404, {}
+
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("muse-exp",), now=NOW_I)
+        closed = {p["number"]: p["merged_at"]
+                  for p in snap["muse-exp"]["closed_prs"]}
+        self.assertEqual(closed, {14: "2026-12-11T01:00:00Z", 13: ""})
+
+    def test_event_run_reconcile_creates_row_no_double(self):
+        # 事件轮（本仓 PR opened）顺带对账：跨仓缺行照建；本仓 PR 的
+        # 待审行事件路已规划，对账不双建（planned_refs 排除）。
+        snap = self._snap("TRPG-muse", open_prs=[
+            {"number": 400, "title": "跨仓新 PR", "body": ""}])
+        snap.update(self._snap("muse-pings", open_prs=[
+            {"number": 900, "title": "本仓 PR",
+             "body": "代次：1｜执行人：bai1｜审查者：bai2｜验收人：bai0"}]))
+        ev = {"key": "pr-900:opened", "type": "pr-opened",
+              "repo": "muse-pings", "number": 900,
+              "title": "本仓 PR", "action": "opened", "head": "",
+              "body": "代次：1｜执行人：bai1｜审查者：bai2｜验收人：bai0",
+              "xrepo": snap}
+        actions = clerk_mod.plan(ev, [], NOW_I, set())
+        review = [a for a in actions if a["kind"] == "review-row"]
+        by_ref = {}
+        for a in review:
+            by_ref.setdefault(a["row"]["ref"], []).append(a)
+        self.assertEqual(set(by_ref), {"pings#900", "trpg#400"})
+        self.assertEqual(len(by_ref["pings#900"]), 1)
+        self.assertEqual(by_ref["pings#900"][0]["row"]["owner"], "bai2")
+        self.assertEqual(len(by_ref["trpg#400"]), 1)
+        self.assertEqual(by_ref["trpg#400"][0]["row"]["owner"], "pool")
+        self.assertEqual(by_ref["trpg#400"][0]["row"]["src"],
+                         "xrepo-pr-TRPG-muse-400")
+
+    def test_reconcile_autodone_closed_pr(self):
+        # ③ 收尾：文员行对应 PR 已合入/已关闭且未认领 -> row-done；
+        # doing 行（已被接手）、人工行（无 xrepo src）、仍 open 的
+        # （含关闭又重开）一律不动；行 done 后重扫不重复产。
+        rows = [
+            self._row(id=11, ref="trpg#401",
+                      src="xrepo-pr-TRPG-muse-401"),
+            self._row(id=12, owner="bai3", state="doing",
+                      ref="trpg#402", src="xrepo-pr-TRPG-muse-402"),
+            self._row(id=13, ref="trpg#403", src=""),
+            self._row(id=14, ref="trpg#404",
+                      src="xrepo-pr-TRPG-muse-404"),
+        ]
+        snap = self._snap(
+            "TRPG-muse",
+            open_prs=[{"number": 404, "title": "重开", "body": ""}],
+            closed_prs=[{"number": 401, "merged_at": "2026-12-12T01:00:00Z"},
+                        {"number": 402, "merged_at": "2026-12-12T01:00:00Z"},
+                        {"number": 403, "merged_at": ""},
+                        {"number": 404, "merged_at": ""}])
+        ev = {"type": "schedule", "xrepo": snap}
+        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        dones = [a["done"] for a in actions if a["kind"] == "row-done"]
+        self.assertEqual(dones, [11])
+        rows[0]["state"] = "done"
+        actions2 = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        self.assertEqual(
+            [a for a in actions2 if a["kind"] == "row-done"], [])
+
+    def test_reconcile_escalates_stale_pool_review_row(self):
+        # ④ 升级：池待审行超 T1 无人认领 -> 值日催办行恰一行；
+        # 升级行在板时不重落；未超 T1 不升。
+        stale = self._row(id=21, ref="trpg#405",
+                          src="xrepo-pr-TRPG-muse-405",
+                          updated=NOW_I - 2 * 3600)
+        fresh = self._row(id=22, ref="trpg#406",
+                          src="xrepo-pr-TRPG-muse-406",
+                          updated=NOW_I - 600)
+        snap = self._snap("TRPG-muse", open_prs=[
+            {"number": 405, "title": "t", "body": ""},
+            {"number": 406, "title": "t", "body": ""}])
+        ev = {"type": "schedule", "xrepo": snap}
+        actions = clerk_mod.plan_xrepo_reconcile(ev, [stale, fresh], NOW_I)
+        esc = [a for a in actions if a["kind"] == "review-esc-row"]
+        self.assertEqual(len(esc), 1)
+        self.assertEqual(esc[0]["row"]["src"],
+                         "clerk-review-esc-TRPG-muse-405")
+        self.assertEqual(esc[0]["row"]["kind"], "check")
+        self.assertEqual(esc[0]["row"]["ref"], "trpg#405")
+        self.assertIn("值日三人", esc[0]["row"]["title"])
+        esc_row = dict(esc[0]["row"], id=30, blocked_by=[],
+                       lease_until=0, gen=1, updated=NOW_I, due=0,
+                       holder="")
+        actions2 = clerk_mod.plan_xrepo_reconcile(
+            ev, [stale, fresh, esc_row], NOW_I)
+        self.assertEqual(
+            [a for a in actions2 if a["kind"] == "review-esc-row"], [])
+
+
 class Ops94Test(unittest.TestCase):
     """ops#94 执行级终态断言：needs-human 真投递、--dry-run 覆盖
     live 零写入、降级计数披露。撤掉任一修复须变红（回退验证）。"""

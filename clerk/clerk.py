@@ -635,7 +635,10 @@ def normalize_event(payload, event_name):
                 "author_login": (pr.get("user") or {}).get("login", "?"),
                 "body": pr.get("body") or "",
                 "head": ((pr.get("head") or {}).get("sha") or ""),
-                "base_ref": ((pr.get("base") or {}).get("ref") or "")}
+                "base_ref": ((pr.get("base") or {}).get("ref") or ""),
+                # 事件轮对账（ops#195）：main 在 gh 源下为 pull_request
+                # 事件构建跨仓快照挂入载荷；缺失为空 dict，对账不跑。
+                "xrepo": payload.get("xrepo") or {}}
         if payload.get("action") == "closed" and pr.get("merged"):
             return {**base, "type": "pr-merged",
                     "issue_bodies": payload.get("issue_bodies") or {},
@@ -653,7 +656,8 @@ def normalize_event(payload, event_name):
         if payload.get("action") != "closed":
             return None
         return {"type": "issue-closed", "repo": repo, "number": issue.get("number"),
-                "body": issue.get("body") or "", "key": f"issue-{issue.get('number')}:closed"}
+                "body": issue.get("body") or "", "key": f"issue-{issue.get('number')}:closed",
+                "xrepo": payload.get("xrepo") or {}}
     if event_name == "issue_comment":
         comment = payload.get("comment") or {}
         issue = payload.get("issue") or {}
@@ -689,6 +693,7 @@ def normalize_event(payload, event_name):
                 "archived_refs": payload.get("archived_refs") or [],
                 # archived_ids/archived_done：归档行 id 集与 ref->done
                 # 行 id（文员自动关单的板行证据），同上注入/覆盖口径。
+                "archived_srcs": payload.get("archived_srcs") or [],
                 "archived_ids": payload.get("archived_ids") or [],
                 "archived_done": payload.get("archived_done") or {},
                 "key": "schedule"}
@@ -1235,6 +1240,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_silence(rows, now, stamps)
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
     actions += plan_ops_issue_coverage(ev, rows, now)
+    actions += plan_ops_comment_escalation(ev, rows, now, stamps)
     actions += plan_ops_autoclose(ev, rows, now, stamps)
     actions += plan_bookkeep_scan(ev, rows, now)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
@@ -1318,21 +1324,33 @@ XREPO_REPOS = xrepos.XREPO_REPOS  # 正本在 xrepos：对账范围五仓（含 
 _xrepo_linked = ghsource.linked_issue_numbers  # 唯一正本，不另立解析
 
 
-def plan_xrepo_reconcile(ev, rows, now, stamps=None):
+def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
     """跨仓对账（M7）：拿五仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
-    与活板对账，只补两件有真实消费者的缺，不新造动作类型：
+    与活板对账，只补有真实消费者的缺，不新造动作类型：
     ① 五仓开放 PR 在板上无对应审查行 -> 建池子审查行（kind=review、
        owner=pool；ref 写法走 teamlib.make_ref，如 exp#15；机读行读得到
        执行人时标题标「作者 X 不自审」，认领排除在 team 侧按 CR 规矩）。
        对应行含 done 在内一律算「已有」——人工已处理的状态不复活、
        不覆盖；行在 live 板外（已归档）时快照看不见，属已知边界。
+       planned_refs＝本轮事件路已规划建行的 ref（本仓 pr-opened 同轮
+       已产 review-row 动作）：板上还看不见，先排除防同轮双建。
     ② 其余四仓已合入 PR 以 Closes／机读行关联到同仓单据、单据仍 open 且
        正文声明机械关闭条件 -> 走 M1 的关单＋回执评论载荷（comment key
        带仓名防跨仓撞键；同轮多 PR 关同一单只产一组动作）。幂等：
        第一道是快照里的单据状态（已关即跳过），第二道是 iolive 的
        评论标记查存；审查行幂等靠板上 ref＋kind 判据与 iolive 的
        (kind, src) 去重，src 带仓名与 PR 号（xrepo-pr-<仓>-<号>）。
-    muse-pings 本仓只做 ①（2026-12-11 补入对账）：本仓事件轮静默
+    ③ 收尾（ops#195）：文员自造的待审行（src=xrepo-pr-<仓>-<号>）对应
+       PR 已不在 open（在 closed_prs 窗口内，含未合入关闭）、行仍是
+       pool/ready 未认领 -> 自动置 done 留据。跨仓 PR 没有事件路进
+       本仓，这类行除审查者认领外无其他收尾人；doing 行不碰（审查
+       已被接手，留本人收尾）。窗口外的关闭 PR 快照看不见，属已知
+       边界（与 ② 同窗同源）。
+    ④ 升级（ops#195）：池待审行（kind=review、owner=pool、ready）
+       超 T1（teamlib.T1_SEC，与静默检出同尺）无人认领 -> 落池行
+       点名值日三人催办（kind=check、src=clerk-review-esc-<仓>-<号>，
+       同键活行在板则不重落；iolive (kind, src) 去重是第二道）。
+    muse-pings 本仓只做 ①③④（2026-12-11 补入对账）：本仓事件轮静默
     丢行后无任何重试，对账是唯一的补缺路径；②不适用于本仓——本仓
     合入关单有事件链第 1 步的核行流程，不由对账代关。
     快照缺失（未接 gh 源的干跑）-> 整段跳过；单仓 error -> 出声跳过；
@@ -1358,6 +1376,8 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
             if n is None:
                 continue
             ref = teamlib.make_ref(repo, n)
+            if ref in planned_refs:
+                continue  # 本轮事件路已规划建行（板上尚不可见）：防双建
             if any(r["ref"] == ref and is_review_row(r) for r in rows):
                 continue  # 已有对应审查行（含人工处置过的 done 行）：只补缺
             ml = parse_machine_line(pr.get("body") or "",
@@ -1376,6 +1396,33 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
                         "kind": "review", "src": f"xrepo-pr-{repo}-{n}",
                         "title": row_title,
                         "meta": teamlib.fmt_meta({"chain": "1", "xrepo": "1"})}})
+        # ③ 收尾（ops#195）：本仓文员自造待审行对应 PR 已关闭（含
+        # 未合入关闭）且行未被认领 -> 自动置 done。open 名单内的不
+        # 动（关闭又重开的 PR 以 open 为准）；doing 行不碰。
+        open_nums = {p.get("number") for p in data.get("open_prs") or []}
+        closed_map = {p.get("number"): (p.get("merged_at") or "")
+                      for p in data.get("closed_prs") or []}
+        src_prefix = f"xrepo-pr-{repo}-"
+        for r in rows:
+            if r["state"] != "ready" or r["owner"] != "pool":
+                continue
+            src = r.get("src") or ""
+            if not src.startswith(src_prefix) or not is_review_row(r):
+                continue
+            tail = src[len(src_prefix):]
+            if not tail.isdigit():
+                continue
+            n = int(tail)
+            if n in open_nums or n not in closed_map:
+                continue
+            if teamlib.make_ref(repo, n) != r["ref"]:
+                continue  # src 与 ref 对不上：判不准，不动
+            how = "已合入" if closed_map[n] else "已关闭（未合入）"
+            actions.append({
+                "kind": "row-done",
+                "text": (f"跨仓对账收尾：{repo} PR #{n} {how}，文员待审行"
+                         f" #{r['id']}（pool 未认领）自动置 done"),
+                "writes": 1, "draft": None, "done": r["id"]})
         if repo == "muse-pings":
             continue  # 本仓只补审查行：合入关单走事件链第 1 步，不代关
         bodies = data.get("issue_bodies") or {}
@@ -1403,6 +1450,42 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
                         "body": (f"[clerk] 文员回执：{repo} PR #{pn} 已合入，"
                                  f"本单正文声明机械关闭条件（关闭条件：机械／"
                                  f"auto-close: yes），文员跨仓对账已自动关单。")}})
+    # ④ 升级（ops#195）：池待审行超 T1 无人认领 -> 点名值日三人。
+    # 只看板行龄，与快照内容无关，挂在对账段随对账同频运行；
+    # 本轮已被 ③ 产 row-done 的行跳过（done_ids），不双产。
+    done_ids = {a["done"] for a in actions if a.get("done")}
+    live_esc_srcs = {r.get("src") for r in rows if r["state"] != "done"}
+    for r in sorted(rows, key=lambda x: x["id"]):
+        if r["id"] in done_ids:
+            continue
+        if (r["state"] != "ready" or r["owner"] != "pool"
+                or not is_review_row(r)):
+            continue
+        if now - (r.get("updated") or 0) < teamlib.T1_SEC:
+            continue
+        parsed = teamlib.parse_ref(r.get("ref") or "")
+        if parsed is None:
+            continue
+        repo = teamlib.REPO_FULL.get(parsed[0])
+        if repo is None:
+            continue
+        n = parsed[1]
+        src = f"clerk-review-esc-{repo}-{n}"
+        if src in live_esc_srcs:
+            continue  # 同键升级行还活着：不重落（与静默升级同口径）
+        age_min = (now - (r.get("updated") or 0)) // 60
+        actions.append({
+            "kind": "review-esc-row",
+            "text": (f"待审行升级：{repo} PR #{n} 待审行 #{r['id']} 已"
+                     f" {age_min} 分钟无人认领（>T1=1 小时），落行请值日"
+                     f"三人判读／改派（src={src} 幂等）"),
+            "writes": 1, "draft": None,
+            "row": {"owner": "pool", "state": "ready", "ref": r["ref"],
+                    "kind": "check", "src": src,
+                    "title": (f"[审催] {repo} PR #{n} 待审行 #{r['id']} 超"
+                              f" 1 小时无人认领，请值日三人判读／改派"),
+                    "meta": teamlib.fmt_meta(
+                        {"review_row": str(r["id"]), "esc": "1"})}})
     return actions
 
 
@@ -1463,6 +1546,163 @@ def plan_ops_issue_coverage(ev, rows, now):
                     "kind": "check", "src": f"ops-issue-norow-{n}",
                     "title": (f"[检] muse-ops#{n}「{title[:40]}」"
                               f"无对应板行：请落行或关单（ops#84 B）")}})
+    return actions
+
+
+# ---------- 评论请裁／需落行捕手 ----------
+# 两路：本仓评论事件即时判、muse-ops 开放单评论随定时扫描判。
+# 判据：正文（剥引用/代码块）含请裁/需落行形态，且无覆盖证据。
+# 覆盖只认两样：任一板行标题/src 引该评论 id，或评论明写
+# 「已落行…板行 N」且 N 在板/归档；评论头引自己的工作行号不算覆盖。
+# 命中建 kind=check 行给评论署名者（无署名落 pool），行文写明正确
+# 动作：同动作落行给当日值日并点名，值日裁不了由值日落行找 bai0。
+# src 带评论 id 幂等（板＋归档双查，两路同口径）。扫描只判 T0 后评论。
+# 信任边界：本仓 muse-pings 为 public，事件路与斜杠命令同过
+# event_authorized 授权门，未过不建行（署名只是正文文本，可冒充）；
+# muse-ops 为 private，能评论者限仓内协作者，扫描路快照带
+# author_association 时同样过门，缺失（旧夹具）按 private 仓口径放行。
+COMMENT_ESCALATION_T0 = 1797057900  # 2026-12-12 15:45 JST
+_ESCALATION_RE = re.compile(
+    r"需落行|需要落行|待落行|请[^。\n]{0,16}落行|请裁|待裁\s*[:：]"
+    r"|请\s*(?:bai0|值日|bai\d+)[^。\n]{0,8}裁")
+_ESCALATION_DONE_RE = re.compile(r"已裁|裁定如下|值日裁定|按裁决授权")
+# 否定形态：无需/不需/不用/不必＋落行/请裁是明确的非请求，判读前剥掉；
+# 剥除不跨句读标点，避免吞掉同句后半的真请裁。
+_ESCALATION_NEG_RE = re.compile(
+    r"(?:无需|无须|不需|不用|不必|不需要)[^。；;，、\n]{0,8}?"
+    r"(?:落行|请裁|请[^。；;，、\n]{0,8}?裁|裁)")
+# 裁决段内另起新请裁的强形态：需落行/请…落行/请<人>裁。
+# 裸「请裁」在裁决段内多为回指已裁事项（如「请裁事项维持原判」），不算新请裁。
+_ESCALATION_STRONG_RE = re.compile(
+    r"需落行|需要落行|待落行|请[^。\n]{0,16}落行"
+    r"|请\s*(?:bai0|值日|bai\d+)[^。\n]{0,8}裁")
+_LANDED_ROW_RE = re.compile(
+    r"(?:已落行|落行[：:]|后续行|处置行)[^。\n]{0,12}?板行\s*(\d+)")
+
+
+def _escalation_hit(body):
+    """评论正文是否含未办结的请裁/需落行形态；引用块、代码块不触发。
+
+    裁决按整帖判：裁决标记行及其后续行属裁决段，不触发——裁决帖
+    常为标题行＋逐项行，逐行判会把逐项行误判为新请裁。取舍：裁决段
+    内只有强形态（需落行/请…落行/请<人>裁）才算同帖另起的新请裁，
+    裸「请裁」回指不触发；裁决标记之前的行照常判。否定形态
+    （无需/不需/不用/不必＋落行/请裁）判读前剥除，不触发。"""
+    text = _ESCALATION_NEG_RE.sub("", clean_body(body))
+    in_ruling = False
+    for line in text.splitlines():
+        if _ESCALATION_DONE_RE.search(line):
+            in_ruling = True
+            continue
+        pattern = _ESCALATION_STRONG_RE if in_ruling else _ESCALATION_RE
+        if pattern.search(line):
+            return line.strip()[:80]
+    return None
+
+
+def _escalation_covered(body, comment_id, rows, archived_ids,
+                        archived_srcs=()):
+    if comment_id:
+        cid = str(comment_id)
+        for r in rows:
+            if cid in (r.get("title") or "") or cid in (r.get("src") or ""):
+                return True
+        if any(cid in (src or "") for src in archived_srcs or ()):
+            return True
+    known = {r.get("id") for r in rows} | set(archived_ids or [])
+    for m in _LANDED_ROW_RE.finditer(clean_body(body)):
+        if int(m.group(1)) in known:
+            return True
+    return False
+
+
+def _escalation_action(ref, comment_id, hit, signer, rows, stamps):
+    members = _members(rows, stamps)
+    owner = signer if signer and teamlib.valid_owner(signer, members) \
+        else "pool"
+    src = f"comment-escalation:{ref}:{comment_id}"
+    title = (f"[补落行] {ref} 评论 {comment_id} 含请裁/需落行（「{hit[:40]}」）"
+             f"未见对应板行：请作者同动作落行给当日值日并点名"
+             f"（team next 现算值日三人），值日裁不了由值日落行找 bai0，"
+             f"不许直接请 bai0 裁、不许只评论；已落行的在单内回帖写明"
+             f"板行号后 done 本行（ops#143 捕手）")
+    return needs_human(
+        f"评论请裁/需落行捕手建 check 行给 {owner}：ref={ref}，"
+        f"评论 {comment_id}「{hit}」无覆盖板行",
+        title, owner, ref, src, kind="check", title=title)
+
+
+def plan_comment_escalation(ev, rows, stamps=None):
+    """本仓评论事件一路：无斜杠命令的评论含请裁/需落行且无覆盖，
+    建 check 行给署名者。与斜杠命令同过 event_authorized 授权门：
+    本仓为 public，署名只是正文文本，未过门不建行。"""
+    body = ev.get("body") or ""
+    hit = _escalation_hit(body)
+    if not hit:
+        return []
+    comment_id = ev.get("comment_id")
+    if not event_authorized(ev):
+        assoc = ev.get("author_association") or "未报"
+        login = ev.get("author_login") or ev.get("author") or "?"
+        return [noop(f"评论含请裁/需落行但未通过授权校验"
+                     f"（author_association={assoc}，登录名 {login} "
+                     f"不在白名单），捕手不建行（评论 {comment_id}）")]
+    archived_ids = ev.get("archived_ids") or []
+    archived_srcs = ev.get("archived_srcs") or []
+    if _escalation_covered(body, comment_id, rows, archived_ids,
+                           archived_srcs):
+        return [noop(f"评论含请裁/需落行但已有覆盖板行（评论 {comment_id}），"
+                     f"捕手不重复建行")]
+    src = f"comment-escalation:{thread_ref(ev)}:{comment_id}"
+    if any((r.get("src") or "") == src for r in rows) \
+            or src in archived_srcs:
+        return []
+    return [_escalation_action(thread_ref(ev), comment_id, hit,
+                                parse_signer(body), rows, stamps)]
+
+
+def plan_ops_comment_escalation(ev, rows, now, stamps=None):
+    """定时扫描一路：ops 开放单 T0 后评论含请裁/需落行且无覆盖，
+    建 check 行给署名者/pool。评论读不到（None）跳过该单，
+    degraded 已由快照侧披露。"""
+    data = (ev.get("xrepo") or {}).get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    archived_ids = ev.get("archived_ids") or []
+    known_srcs = {(r.get("src") or "") for r in rows}
+    known_srcs.update(ev.get("archived_srcs") or [])
+    actions = []
+    for issue in data.get("open_issues") or []:
+        n = issue.get("number")
+        if n is None:
+            continue
+        comments = (data.get("issue_comments") or {}).get(str(n))
+        if not comments:
+            continue
+        ref = teamlib.make_ref("muse-ops", n)
+        for c in comments:
+            created = _iso_epoch(c.get("created_at"))
+            if not created or created <= COMMENT_ESCALATION_T0:
+                continue
+            body = c.get("body") or ""
+            hit = _escalation_hit(body)
+            if not hit:
+                continue
+            # muse-ops 为 private，快照缺 author_association（旧夹具）
+            # 按仓内口径放行；带该字段时与事件路同门，未过不建行。
+            if c.get("author_association") and not event_authorized(c):
+                continue
+            comment_id = c.get("id") or (c.get("html_url") or "").rsplit(
+                "-", 1)[-1]
+            src = f"comment-escalation:{ref}:{comment_id}"
+            if src in known_srcs:
+                continue
+            if _escalation_covered(body, comment_id, rows, archived_ids,
+                                   ev.get("archived_srcs") or []):
+                continue
+            actions.append(_escalation_action(
+                ref, comment_id, hit, parse_signer(body), rows, stamps))
+            known_srcs.add(src)
     return actions
 
 
@@ -1820,6 +2060,9 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             return plan_ask(ev, rows, now, stamps)
         if "/round" in cmds:
             return plan_round(ev, rows, now, stamps)
+        esc = plan_comment_escalation(ev, rows, stamps)
+        if esc:
+            return esc
         return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
 
     if t == "pr-opened":
@@ -2046,6 +2289,14 @@ def plan(ev, rows, now, seen, stamps=None):
     actions = _plan_inner(ev, rows, now, seen, stamps)
     if ev.get("key") in seen:
         return actions  # 去重命中不跑 lint，重放不反复产提醒草稿（P0-6）
+    if (ev.get("type") in ("pr-opened", "pr-closed", "pr-merged",
+                           "issue-closed") and ev.get("xrepo")):
+        # 事件轮对账（ops#195）：快照在位时顺带跑 M7 对账，不再只挂
+        # schedule。本轮事件路已规划建行的 ref 传下去防同轮双建。
+        planned_refs = {a["row"]["ref"] for a in actions
+                        if a.get("row") and a.get("kind") == "review-row"}
+        actions += plan_xrepo_reconcile(ev, rows, now, stamps,
+                                        planned_refs=planned_refs)
     if ev.get("type") in ("comment", "pr-opened"):
         tips = cross_ref_lint(ev.get("body") or "", ev.get("repo") or "")
         if tips:
@@ -2211,34 +2462,45 @@ def bai0(argv=None):
         repo_full = (repo_info.get("full_name")
                      or f"by940528-sudo/{repo_info.get('name', 'muse-pings')}")
         gs = ghsource.GhSource()
-        if args.event_name == "schedule":
-            now0 = args.now if args.now is not None else int(time.time())
-            payload = gs.build_schedule_payload(repo_full)
-            # M7 跨仓对账快照：构建失败只跳过对账段，不拖垮本轮扫描。
+
+        def _build_xrepo(now0):
+            # M7 跨仓对账快照：构建失败只跳过对账段，不拖垮本轮。
             try:
                 import xrepos
                 # M11 状态块维护覆盖五仓（含本仓开放单/PR），对账段
                 # 仍只认 XREPO_REPOS 四仓，pings 条目只供记账段消费。
-                payload["xrepo"] = xrepos.XRepoSource(
+                snap = xrepos.XRepoSource(
                     api=clerk_issue_api).build_snapshot(
                         repos=xrepos.XREPO_REPOS + ("muse-pings",),
                         now=now0)
                 n_open = sum(len((v or {}).get("open_prs") or [])
-                             for v in payload["xrepo"].values())
+                             for v in snap.values())
                 log(f"跨仓对账快照已建：四仓开放 PR {n_open} 个")
-                for repo_name, entry in payload["xrepo"].items():
+                for repo_name, entry in snap.items():
                     for deg in (entry or {}).get("degraded") or []:
                         degraded.append(f"xrepos {repo_name}：{deg}")
                     if (entry or {}).get("error"):
                         degraded.append(
                             f"xrepos {repo_name}：{entry['error']}")
+                return snap
             except Exception as e:
                 log(f"跨仓对账快照构建失败（{type(e).__name__}: {e}），本轮跳过对账")
                 degraded.append(f"xrepos 快照构建失败：{type(e).__name__}: {e}")
-                payload["xrepo"] = {}
+                return {}
+
+        if args.event_name == "schedule":
+            now0 = args.now if args.now is not None else int(time.time())
+            payload = gs.build_schedule_payload(repo_full)
+            payload["xrepo"] = _build_xrepo(now0)
         else:
             payload = gs.enrich_payload(payload, args.event_name, repo_full)
             degraded += [f"enrich_payload：{d}" for d in gs.degraded]
+            if args.event_name in ("pull_request", "issues"):
+                # 事件轮对账（ops#195）：对账不再只挂 schedule——
+                # 定时任务延迟/丢失时事件轮是对账的第二条腿（plan
+                # 侧按 ev["xrepo"] 在位与否决定是否顺带对账）。
+                now0 = args.now if args.now is not None else int(time.time())
+                payload["xrepo"] = _build_xrepo(now0)
     ev = normalize_event(payload, args.event_name)
     if ev is None:
         log(f"事件无需处理（{args.event_name}，action={payload.get('action')}）")
@@ -2264,7 +2526,7 @@ def bai0(argv=None):
             log(f"影子去重记录已载入（{seen_file}）")
         board_dir = shadow_dir
     rows = load_board(board_dir)
-    if ev.get("type") == "schedule":
+    if ev.get("type") in ("schedule", "comment"):
         # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档），
         # 归档目录与 board 同级；读不到即空集，不拖垮扫描。
         # 文员自动关单另需归档行 id 集与 done 行 id（板行证据）。
@@ -2272,6 +2534,8 @@ def bai0(argv=None):
         ev["archived_refs"] = sorted({
             r["ref"] for r in arch_rows if r.get("ref")})
         ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
+        ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
+                                      if r.get("src")})
         ev["archived_done"] = {}
         for r in arch_rows:
             if (r.get("state") == "done" and r.get("ref")

@@ -13,7 +13,7 @@ on:
   issue_comment:
     types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）
   schedule:
-    - cron: "*/30 * * * *" # 每 30 分钟：定时扫描（老化／静默／归档）
+    - cron: "*/10 * * * *" # 每 10 分钟：定时扫描（老化／静默／归档／跨仓对账）；对账另有事件轮第二条腿（ops#195），定时只作静默期兜底
   workflow_dispatch:
     inputs:
       mode:
