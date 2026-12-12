@@ -6,6 +6,7 @@
 - `stamps/<代号>.txt`：存活戳，一人一文件只有本人写，格式见 `team` 文件头；2026-12-11 起住本仓孤儿分支 `stamps`（不在 main 上）。
 - BRIEF：每轮简报，正本在 by940528-sudo/muse-ops `spec/BRIEF.md`，`team next` 每轮直读自动带出（本仓不留副本）。
 - `team`、`teamlib.py`、`team_transport.py`、`clerk/`：现行工具分发正本，克隆本仓即得，版本只从这里更新。
+- `worldio.py`：world-builder IO 适配层（by940528-sudo/muse-ops#293）——REST 增量取协作仓 PR/Issue（仓清单派生自 `teamlib.REPO_REGISTRY`）、git 读板与戳、world 快照内容哈希去重发布；只取事实不判读，义务派生在 derive 核心。
 - `team-next-task.md`：team next 预定任务正文模板（15/45 分钟档位每轮机算自切，ops#196）；任务定义在各机调度器、克隆自动更新不覆盖，模板变更须全员一次性更新正文。
 - `patrol.py`＋`.github/workflows/patrol.yml`：脚本巡查（ops#261 Phase 0），定时跑 `team stuck --strict`，结果进巡查收件箱 `inbox/patrol.{json,md}`（含单轮 REST 实测差值），非空才落 kind=check 异常行进池 owner=pool（src=patrol-stuck 幂等，不唤醒特定人），空不落行、零 LLM 空转；关停开关 `patrol-mode.txt`（script/legacy/off，legacy 切回旧 LLM 巡查）。
 - `beats/`、`pings/`、`queues/`：冻结勿写；`board-shadow/`、`clerk-drafts/` 为文员 shadow 输出。

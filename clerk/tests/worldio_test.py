@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""worldio 单测（by940528-sudo/muse-ops#293）：注入假 api 与临时
+git 仓——REST 增量水位/边界去重/失败降级、仓清单注册表派生、
+git 读板戳、快照哈希去重与 world 分支发布。
+用法：python3 clerk/tests/worldio_test.py [-v]"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+sys.path.insert(0, ROOT)
+import teamlib  # noqa: E402
+import worldio  # noqa: E402
+
+REPO = "by940528-sudo/muse-ops"
+
+
+def issue_item(n, updated, state="open", title="[bai1] 单", body="正文"):
+    return {"number": n, "state": state, "title": title, "body": body,
+            "created_at": "2026-12-12T00:00:00Z", "updated_at": updated,
+            "html_url": f"https://example.invalid/{n}",
+            "user": {"login": "by940528-sudo"}}
+
+
+def pr_item(n, updated, merged_at=None, state="open"):
+    it = issue_item(n, updated, state=state, title="[bai2] 改动")
+    it["pull_request"] = {"merged_at": merged_at}
+    return it
+
+
+class FakeApi:
+    """按 (repo, path 前缀) 路由的假 api，记录全部调用。"""
+
+    def __init__(self):
+        self.calls = []
+        self.items = []          # issues 列表全集（按 updated 升序）
+        self.comments = []
+        self.fail_list = False
+        self.fail_pulls = False
+
+    def __call__(self, method, repo, path):
+        self.calls.append((repo, path))
+        base = path.split("?", 1)[0]
+        if base == "issues":
+            if self.fail_list:
+                return 500, {"message": "boom"}
+            since = ""
+            for part in path.split("?", 1)[1].split("&"):
+                if part.startswith("since="):
+                    since = part[len("since="):]
+            rows = [it for it in self.items
+                    if not since or it["updated_at"] >= since]
+            return 200, rows
+        if base.startswith("pulls/"):
+            if self.fail_pulls:
+                return 500, {"message": "boom"}
+            return 200, {"state": "open", "merged_at": None,
+                         "mergeable_state": "clean",
+                         "head": {"sha": "abc1234def", "ref": "work/bai2/x"},
+                         "base": {"ref": "main"}}
+        if base.startswith("commits/"):
+            return 200, {"commit": {"committer": {
+                "date": "2026-12-13T00:30:00Z"}}}
+        if base.endswith("/comments"):
+            return 200, self.comments
+        return 404, {"message": "not found"}
+
+
+class FetchFactsTest(unittest.TestCase):
+    def setUp(self):
+        self.api = FakeApi()
+        self.api.items = [issue_item(1, "2026-12-13T00:00:00Z"),
+                          pr_item(2, "2026-12-13T01:00:00Z")]
+        self.api.comments = [
+            {"body": "[bai6] /verdict approve@abc1234 ｜ 好",
+             "created_at": "2026-12-13T01:10:00Z",
+             "user": {"login": "by940528-sudo"}},
+            {"body": "普通评论", "created_at": "2026-12-13T01:11:00Z",
+             "user": {"login": "by940528-sudo"}}]
+
+    def fetch(self, prev=None):
+        return worldio.fetch_facts(self.api, prev=prev, repos=[REPO],
+                                   now=1797100000)
+
+    def test_first_pull_normalizes_and_meters(self):
+        got = self.fetch()
+        pr = got["facts"]["prs"][0]
+        self.assertEqual(pr["repo"], REPO)
+        self.assertEqual(pr["author"], "bai2")
+        self.assertEqual(pr["head_sha"], "abc1234def")
+        self.assertEqual(pr["base_ref"], "main")
+        self.assertEqual(pr["mergeable"], "clean")
+        self.assertEqual(pr["head_pushed_at"], "2026-12-13T00:30:00Z")
+        self.assertEqual(pr["verdicts"], [{
+            "value": "approve", "head_sha": "abc1234",
+            "at": "2026-12-13T01:10:00Z", "by": "bai6"}])
+        self.assertEqual(got["facts"]["issues"][0]["body"], "正文")
+        self.assertEqual(got["facts"]["branches"], [{
+            "repo": REPO, "branch": "work/bai2/x",
+            "head_sha": "abc1234def",
+            "head_pushed_at": "2026-12-13T00:30:00Z"}])
+        self.assertEqual(got["watermarks"][REPO], "2026-12-13T01:00:00Z")
+        self.assertEqual(got["changed"], {"prs": 1, "issues": 1})
+        # 计量：列表 1 + pulls 1 + commits 1 + 评论 1
+        self.assertEqual(got["rest"]["total"], 4)
+        self.assertEqual(got["rest"]["by_kind"],
+                         {"comments": 1, "commits": 1,
+                          "issues": 1, "pulls": 1})
+        self.assertEqual(got["degraded"], [])
+
+    def test_incremental_boundary_dedup_zero_supplement(self):
+        first = self.fetch()
+        prev = {"facts": first["facts"],
+                "watermarks": first["watermarks"]}
+        self.api.calls.clear()
+        second = self.fetch(prev=prev)
+        # since 含水位边界重读 PR#2，但 updated_at 未变且补取已齐：
+        # 只剩列表 1 次请求，零补取、零变更、事实恒等。
+        self.assertEqual(len(self.api.calls), 1)
+        self.assertIn("since=2026-12-13T01:00:00Z", self.api.calls[0][1])
+        self.assertEqual(second["changed"], {"prs": 0, "issues": 0})
+        self.assertEqual(second["facts"], first["facts"])
+        self.assertEqual(second["rest"]["total"], 1)
+
+    def test_changed_entity_only_resupplemented(self):
+        first = self.fetch()
+        prev = {"facts": first["facts"],
+                "watermarks": first["watermarks"]}
+        self.api.items.append(issue_item(3, "2026-12-13T02:00:00Z",
+                                         state="closed"))
+        got = self.fetch(prev=prev)
+        self.assertEqual(got["changed"], {"prs": 0, "issues": 1})
+        closed = [i for i in got["facts"]["issues"] if i["number"] == 3][0]
+        self.assertEqual(closed["body"], "")  # 已关单正文置空
+        self.assertEqual(got["watermarks"][REPO], "2026-12-13T02:00:00Z")
+
+    def test_list_failure_keeps_prev_and_watermark(self):
+        first = self.fetch()
+        prev = {"facts": first["facts"],
+                "watermarks": first["watermarks"]}
+        self.api.fail_list = True
+        got = self.fetch(prev=prev)
+        self.assertEqual(got["facts"], first["facts"])
+        self.assertEqual(got["watermarks"], first["watermarks"])
+        self.assertEqual(len(got["degraded"]), 1)
+        self.assertIn("水位不推进", got["degraded"][0])
+
+    def test_supplement_failure_holds_watermark_and_retries(self):
+        self.api.fail_pulls = True
+        got = self.fetch()
+        pr = got["facts"]["prs"][0]
+        self.assertEqual(pr["head_sha"], "")
+        self.assertEqual(pr["mergeable"], "unknown")
+        self.assertTrue(any("PR 详情读取失败" in d
+                            for d in got["degraded"]))
+        # 水位压到失败 PR 的 updated_at，下轮重读重试
+        self.assertEqual(got["watermarks"][REPO], "2026-12-13T01:00:00Z")
+        self.api.fail_pulls = False
+        prev = {"facts": got["facts"], "watermarks": got["watermarks"]}
+        retry = self.fetch(prev=prev)
+        self.assertEqual(retry["facts"]["prs"][0]["head_sha"],
+                         "abc1234def")
+        self.assertEqual(retry["degraded"], [])
+
+    def test_repo_list_derives_from_registry(self):
+        old = teamlib.REPO_REGISTRY
+        try:
+            teamlib.REPO_REGISTRY = (("new-repo", "new", "main"),)
+            self.assertEqual(worldio.repo_fulls(),
+                             ["by940528-sudo/new-repo"])
+        finally:
+            teamlib.REPO_REGISTRY = old
+        # 现行注册表全仓都在清单内（含 muse-math，ops#271 教训）
+        self.assertIn("by940528-sudo/muse-math", worldio.repo_fulls())
+
+
+def git(root, *args):
+    subprocess.run(["git", "-C", root] + list(args), check=True,
+                   capture_output=True,
+                   env={**os.environ,
+                        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                        "GIT_COMMITTER_NAME": "t",
+                        "GIT_COMMITTER_EMAIL": "t@t"})
+
+
+class GitReadPublishTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        git(self.root, "init", "-q", "-b", "main")
+        os.makedirs(os.path.join(self.root, "board"))
+        row = {"id": 7, "owner": "bai1", "state": "doing",
+               "blocked_by": [], "lease_until": 1797103600, "gen": 2,
+               "ref": "ops#293", "title": "IO 适配层", "updated": 1797100000,
+               "kind": "", "src": "", "due": 0, "holder": "", "meta": "",
+               "branch": "work/bai1/ops293-worldio", "next": "", "wo": ""}
+        with open(os.path.join(self.root, "board", "7.tsv"), "w") as f:
+            f.write(teamlib.dump_row(row))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "board")
+        git(self.root, "checkout", "-q", "--orphan", "stamps")
+        git(self.root, "rm", "-q", "-rf", ".")
+        os.makedirs(os.path.join(self.root, "stamps"), exist_ok=True)
+        with open(os.path.join(self.root, "stamps", "bai1.txt"), "w") as f:
+            f.write("1797100000\nused_pct: 2\nquota_rem: 3683\n"
+                    "reset_at: 2026-12-20 01:40 JST\nbrief_ver: 38\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "stamps")
+        git(self.root, "checkout", "-q", "main")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_read_board_and_stamps_via_git(self):
+        rows, deg = worldio.read_board_git(self.root, ref="main",
+                                           fetch=False)
+        self.assertEqual(deg, [])
+        self.assertEqual(rows[0]["id"], 7)
+        self.assertEqual(rows[0]["branch"], "work/bai1/ops293-worldio")
+        beats, deg = worldio.read_stamps_git(self.root, ref="stamps",
+                                             fetch=False)
+        self.assertEqual(deg, [])
+        self.assertEqual(beats["bai1"]["at"], 1797100000)
+        self.assertEqual(beats["bai1"]["used_pct"], 2)
+
+    def snapshot(self, title="IO 适配层"):
+        rows, _ = worldio.read_board_git(self.root, ref="main",
+                                         fetch=False)
+        rows[0]["title"] = title
+        snap = {"version": 1, "generated_at": 1797100000,
+                "watermarks": {}, "facts": {"prs": [], "issues": [],
+                                            "branches": []},
+                "board": rows, "heartbeats": {}, "degraded": [],
+                "rest": {"total": 1}}
+        snap["content_hash"] = worldio.content_hash(snap)
+        return snap
+
+    def test_hash_ignores_volatile_fields(self):
+        a = self.snapshot()
+        b = dict(a, generated_at=1797199999, rest={"total": 99})
+        self.assertEqual(worldio.content_hash(a),
+                         worldio.content_hash(b))
+        c = self.snapshot(title="变了")
+        self.assertNotEqual(worldio.content_hash(a),
+                            worldio.content_hash(c))
+
+    def test_publish_dedup_writer_not_called(self):
+        snap = self.snapshot()
+        calls = []
+        out = worldio.publish(snap, snap["content_hash"],
+                              lambda files: calls.append(files))
+        self.assertFalse(out["published"])
+        self.assertEqual(calls, [])
+        out = worldio.publish(snap, "0" * 64,
+                              lambda files: calls.append(files))
+        self.assertTrue(out["published"])
+        self.assertEqual(json.loads(calls[0]["world.json"])
+                         ["content_hash"], snap["content_hash"])
+
+    def test_publish_world_branch_dedup_and_chain(self):
+        snap = self.snapshot()
+        first = worldio.publish_world_branch(self.root, snap, push=False)
+        self.assertTrue(first["published"], first)
+        again = worldio.publish_world_branch(self.root, snap, push=False)
+        self.assertFalse(again["published"])
+        self.assertEqual(again["commit"], first["commit"])
+        changed = self.snapshot(title="新标题")
+        third = worldio.publish_world_branch(self.root, changed,
+                                             push=False)
+        self.assertTrue(third["published"], third)
+        self.assertNotEqual(third["commit"], first["commit"])
+        parent = subprocess.check_output(
+            ["git", "-C", self.root, "rev-parse", "world^"]).decode()
+        self.assertEqual(parent.strip(), first["commit"])
+        shown = subprocess.check_output(
+            ["git", "-C", self.root, "show", "world:world.json"])
+        self.assertEqual(json.loads(shown)["content_hash"],
+                         changed["content_hash"])
+
+
+if __name__ == "__main__":
+    unittest.main()
