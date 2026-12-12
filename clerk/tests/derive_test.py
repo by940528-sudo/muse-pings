@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""derive 纯函数核心 + 谓词库第一批夹具（ops#292，设计 §2/§9 Phase 1）。
+
+用法：python3 clerk/tests/derive_test.py [-v]
+覆盖：六谓词真/假/unknown + 参数解析；陈旧义务两轮回收；池接活两段
+排序（含 stale-lease 板行并入后段）；PR 冲突义务全链；去值日路由
+（decide/degraded 进池涉事排除、无 duty、bai0/user 进 relay）。
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+import derive as D  # noqa: E402
+
+NOW = 1_800_000_000
+OLD = NOW - 7200          # 足够老，越过 5 分钟防抖
+
+
+def pr(num=1, repo="by940528-sudo/muse-pings", **kw):
+    base = {"repo": repo, "number": num, "state": "open", "merged_at": None,
+            "base_ref": "main", "head_sha": "abc1234def", "author": "bai1",
+            "created_at": OLD, "head_pushed_at": OLD, "mergeable": "clean",
+            "verdicts": []}
+    base.update(kw)
+    return base
+
+
+def issue(num=10, repo="by940528-sudo/muse-ops", **kw):
+    base = {"repo": repo, "number": num, "state": "open",
+            "created_at": OLD, "author": "bai0"}
+    base.update(kw)
+    return base
+
+
+def run(facts=None, board=None, contracts=None, heartbeats=None,
+        now=NOW, prev=None):
+    return D.derive(facts or {}, board or [], contracts or [],
+                    heartbeats or {}, now, prev)
+
+
+def kinds(obs):
+    return [o["kind"] for o in obs]
+
+
+class PredicateTest(unittest.TestCase):
+    def ev(self, pred, facts):
+        return D.eval_predicate(pred, facts, NOW)["value"]
+
+    def test_pr_merged_base_ref(self):
+        dev = {"prs": [pr(332, repo="by940528-sudo/TRPG-muse",
+                          state="closed", merged_at=OLD, base_ref="dev")]}
+        # 合入 base_ref(dev) 即落地，不硬编码 main（§9 目标分支关单）
+        self.assertIs(self.ev("pr_merged(by940528-sudo/TRPG-muse#332)",
+                              dev), True)
+        self.assertIs(self.ev(
+            "pr_merged(by940528-sudo/TRPG-muse#332, into=dev)", dev), True)
+        self.assertIs(self.ev(
+            "pr_merged(by940528-sudo/TRPG-muse#332, into=main)", dev), False)
+        self.assertIs(self.ev("pr_merged(by940528-sudo/TRPG-muse#999)",
+                              dev), None)                    # unknown
+        self.assertIs(self.ev("pr_merged(by940528-sudo/TRPG-muse#332)",
+                              {"prs": [pr(332, repo="by940528-sudo/TRPG-muse")]}),
+                      False)                                 # 未合
+
+    def test_issue_closed(self):
+        f = {"issues": [issue(5, state="closed"), issue(6)]}
+        self.assertIs(self.ev("issue_closed(by940528-sudo/muse-ops#5)", f),
+                      True)
+        self.assertIs(self.ev("issue_closed(by940528-sudo/muse-ops#6)", f),
+                      False)
+        self.assertIs(self.ev("issue_closed(by940528-sudo/muse-ops#7)", f),
+                      None)
+
+    def test_verdict_head_bound(self):
+        ok = {"prs": [pr(verdicts=[{"value": "approve", "by": "bai3",
+                                    "head_sha": "abc1234", "at": OLD}])]}
+        self.assertIs(self.ev("verdict(by940528-sudo/muse-pings#1, approve)",
+                              ok), True)
+        self.assertIs(self.ev("verdict(by940528-sudo/muse-pings#1, changes)",
+                              ok), False)
+        stale = {"prs": [pr(verdicts=[{"value": "approve", "by": "bai3",
+                                       "head_sha": "old9999", "at": OLD}])]}
+        self.assertIs(self.ev("verdict(by940528-sudo/muse-pings#1, approve)",
+                              stale), False)     # 旧头 verdict 不算当前头
+        self.assertIs(self.ev("verdict(by940528-sudo/muse-pings#1, approve)",
+                              {"prs": [pr(verdicts=None)]}), None)
+        self.assertIs(self.ev("verdict(by940528-sudo/muse-pings#1, approve)",
+                              {"prs": [pr()]}), False)
+
+    def test_time(self):
+        self.assertIs(self.ev(f"time({NOW - 1})", {}), True)
+        self.assertIs(self.ev(f"time({NOW + 60})", {}), False)
+        self.assertIs(self.ev("time(2026-12-13T01:30+09:00)", {}), True)
+        self.assertIs(self.ev("time(不是时刻)", {}), None)
+
+    def test_branch_pushed(self):
+        f = {"branches": [{"repo": "by940528-sudo/muse-pings",
+                           "branch": "work/bai2/x",
+                           "head_pushed_at": NOW - 600}]}
+        ref = "branch_pushed(by940528-sudo/muse-pings:work/bai2/x"
+        self.assertIs(self.ev(ref + ", within=45m)", f), True)
+        self.assertIs(self.ev(ref + ", within=5m)", f), False)
+        self.assertIs(self.ev(ref + ")", f), True)   # 默认 45m
+        self.assertIs(self.ev(
+            "branch_pushed(by940528-sudo/muse-pings:work/bai9/y)", f), None)
+
+    def test_pr_mergeable(self):
+        for state, want in (("clean", True), ("dirty", False),
+                            ("conflicting", False), ("unknown", None),
+                            (None, None)):
+            self.assertIs(self.ev(
+                "pr_mergeable(by940528-sudo/muse-pings#1)",
+                {"prs": [pr(mergeable=state)]}), want, state)
+        self.assertIs(self.ev(
+            "pr_mergeable(by940528-sudo/muse-pings#1, dirty)",
+            {"prs": [pr(mergeable="dirty")]}), True)
+
+    def test_parse(self):
+        self.assertIsNone(D.parse_predicate("nope(x)"))
+        self.assertIsNone(D.parse_predicate("pr_merged"))
+        p = D.parse_predicate(
+            {"name": "time", "args": [str(NOW - 1)], "kwargs": {}})
+        self.assertEqual(p["name"], "time")
+        self.assertIs(self.ev(p, {}), True)
+
+
+class StaleRecycleTest(unittest.TestCase):
+    """陈旧义务：对应单已关/已有行时两轮 derive 内消失（§9）。"""
+
+    def contract(self):
+        return [{"repo": "by940528-sudo/muse-ops", "number": 10,
+                 "needs": [], "origin": "ops#262 §9"}]
+
+    def test_issue_closed_recycles_within_two_rounds(self):
+        r1 = run({"issues": [issue()]}, contracts=self.contract())
+        self.assertIn("work", kinds(r1["pool"]))
+        r2 = run({"issues": [issue(state="closed")]},
+                 contracts=self.contract(), prev=r1["state"])
+        self.assertTrue(all(o["dissolving"] for o in r2["pool"]))
+        r3 = run({"issues": [issue(state="closed")]},
+                 contracts=self.contract(), prev=r2["state"])
+        self.assertEqual(r3["pool"], [])
+
+    def test_existing_row_covers_issue_work(self):
+        board = [{"id": 7, "owner": "bai3", "state": "doing",
+                  "ref": "by940528-sudo/muse-ops#10", "title": "在办",
+                  "updated": OLD, "lease_until": NOW + 3600}]
+        r = run({"issues": [issue()]}, board=board,
+                contracts=self.contract())
+        self.assertNotIn("work", kinds(r["pool"]))
+        self.assertIn("work", kinds(r["inbox"]["bai3"]))
+
+    def test_close_when_all_true_close_obligation_and_action(self):
+        contracts = [{"repo": "by940528-sudo/muse-ops", "number": 10,
+                      "close_when": [
+                          "pr_merged(by940528-sudo/TRPG-muse#332)"]}]
+        facts = {"issues": [issue()],
+                 "prs": [pr(332, repo="by940528-sudo/TRPG-muse",
+                            state="closed", merged_at=OLD, base_ref="dev")]}
+        r1 = run(facts, contracts=contracts)
+        self.assertIn("close", kinds(r1["pool"]))
+        self.assertEqual(r1["actions"], [])      # A 级须稳定 ≥2 次
+        r2 = run(facts, contracts=contracts, prev=r1["state"])
+        self.assertEqual([a["kind"] for a in r2["actions"]], ["close-issue"])
+
+
+class PoolOrderTest(unittest.TestCase):
+    """池接活两段排序：PR 段产生升序，再工单/板行段（§2.4 第 3 点）。"""
+
+    def test_two_segment_order_with_stale_lease_board(self):
+        facts = {"prs": [pr(2, created_at=NOW - 1000),
+                         pr(1, created_at=NOW - 3000)],
+                 "issues": [issue(10, created_at=NOW - 5000)]}
+        board = [{"id": 9, "owner": "bai4", "state": "doing", "title": "旧租约",
+                  "updated": OLD, "lease_until": NOW - 6000}]  # 最早产生
+        contracts = [{"repo": "by940528-sudo/muse-ops", "number": 10,
+                      "needs": []}]
+        r = run(facts, board=board, contracts=contracts)
+        got = [(o["kind"], o["target"]["ref"]) for o in r["pool"]]
+        self.assertEqual(got, [
+            ("review", "by940528-sudo/muse-pings#1"),
+            ("review", "by940528-sudo/muse-pings#2"),
+            ("stale-lease", "9"),        # 板行并入后段，不因最早抢 PR 段
+            ("work", "by940528-sudo/muse-ops#10")])
+
+    def test_same_moment_tiebreak_by_id_deterministic(self):
+        facts = {"prs": [pr(3, created_at=OLD), pr(4, created_at=OLD)]}
+        a = [o["id"] for o in run(facts)["pool"]]
+        b = [o["id"] for o in run(facts)["pool"]]
+        self.assertEqual(a, b)
+
+
+class ConflictTest(unittest.TestCase):
+    """PR 冲突义务全链（§2.4 第 4 点 / §9 行为回归）。"""
+
+    def dirty(self, **kw):
+        return {"prs": [pr(mergeable="dirty", mergeable_since=NOW, **kw)]}
+
+    def test_dirty_two_rounds_derives_and_suspends_review(self):
+        r1 = run(self.dirty())
+        self.assertNotIn("conflict", kinds(r1["obligations"]))  # 防抖首轮
+        r2 = run(self.dirty(), prev=r1["state"])
+        self.assertIn("conflict", kinds(r2["inbox"]["bai1"]))   # 作者收件箱
+        self.assertNotIn("review", kinds(r2["pool"]))           # 审查挂起
+        self.assertEqual(len(r2["suspended"]), 1)
+        self.assertIn("解冲突后恢复审查建议",
+                      r2["suspended"][0]["suspend_reason"])
+
+    def test_conflict_tight_after_unblock_in_author_inbox(self):
+        board = [{"id": 1, "owner": "bai1", "state": "doing", "title": "阻塞行",
+                  "updated": OLD, "lease_until": NOW + 3600},
+                 {"id": 2, "owner": "bai3", "state": "ready", "title": "等待行",
+                  "updated": OLD, "blocked_by": [1]}]
+        facts = {"prs": [pr(mergeable="dirty",
+                            mergeable_since=NOW - 1000)]}
+        facts["prs"][0]["verdicts"] = [
+            {"value": "changes", "by": "bai3", "head_sha": "abc1234",
+             "at": OLD}]
+        r = run(facts, board=board)
+        self.assertEqual(kinds(r["inbox"]["bai1"])[:3],
+                         ["unblock", "conflict", "rework"])
+
+    def test_clean_recovers_review_original_created(self):
+        r1 = run(self.dirty())
+        r2 = run(self.dirty(), prev=r1["state"])
+        clean = {"prs": [pr(mergeable="clean")]}
+        r3 = run(clean, prev=r2["state"])
+        review = [o for o in r3["pool"] if o["kind"] == "review"]
+        self.assertEqual(len(review), 1)                 # clean 恢复呈现
+        self.assertEqual(review[0]["created_at"], OLD)   # 不重置排队位置
+        r4 = run(clean, prev=r3["state"])
+        self.assertNotIn("conflict", kinds(r4["obligations"]))
+
+    def test_unknown_mergeable_no_false_conflict(self):
+        r = run({"prs": [pr(mergeable="unknown")]})
+        self.assertNotIn("conflict", kinds(r["obligations"]))
+        self.assertIn("review", kinds(r["pool"]))        # 审查不挂起
+
+    def test_author_absent_conflict_to_pool(self):
+        facts = {"prs": [pr(mergeable="dirty", mergeable_since=OLD)]}
+        r = run(facts, heartbeats={"bai1": {"at": NOW - 7200}})
+        conflict = [o for o in r["pool"] if o["kind"] == "conflict"]
+        self.assertEqual(len(conflict), 1)
+        self.assertFalse(D.claimable_by(conflict[0], "bai1"))
+
+
+class ReviewChainTest(unittest.TestCase):
+    def test_changes_rework_then_new_head_rereview(self):
+        v = [{"value": "changes", "by": "bai3", "head_sha": "abc1234",
+              "at": OLD}]
+        r = run({"prs": [pr(verdicts=v)]})
+        self.assertIn("rework", kinds(r["inbox"]["bai1"]))
+        new_head = pr(verdicts=v, head_sha="fff9999eee",
+                      head_pushed_at=NOW - 1000)
+        r2 = run({"prs": [new_head]})
+        self.assertIn("re-review", kinds(r2["pool"]))
+        self.assertFalse(D.claimable_by(r2["pool"][0], "bai1"))  # 作者除外
+
+    def test_approve_merge_ready_to_reviewer(self):
+        v = [{"value": "approve", "by": "bai3", "head_sha": "abc1234",
+              "at": OLD}]
+        r = run({"prs": [pr(verdicts=v)]})
+        self.assertEqual(kinds(r["inbox"]["bai3"]), ["review"])
+        self.assertEqual(r["inbox"]["bai3"][0]["subtype"], "merge-ready")
+
+
+class DecentralizedRouteTest(unittest.TestCase):
+    """去值日口径（ops#323/#324）：decide/degraded 进池、无 duty。"""
+
+    def test_decide_pool_involved_excluded_default_action(self):
+        contracts = [{"repo": "by940528-sudo/muse-ops", "number": 10,
+                      "decider": "pool", "author": "bai2",
+                      "involved": ["bai4"],
+                      "decide": {"question": "选 A 还是 B",
+                                 "due": NOW - 10, "default": "A"}}]
+        r = run({"issues": [issue()]}, contracts=contracts)
+        decide = [o for o in r["pool"] if o["kind"] == "decide"]
+        self.assertEqual(len(decide), 1)
+        self.assertFalse(D.claimable_by(decide[0], "bai4"))
+        self.assertFalse(D.claimable_by(decide[0], "bai2"))
+        self.assertTrue(D.claimable_by(decide[0], "bai5"))
+        self.assertIn("decide-default", [a["kind"] for a in r["actions"]])
+        self.assertNotIn("duty", r["inbox"])
+
+    def test_bai0_user_decider_goes_relay_not_pool(self):
+        for decider in ("bai0", "user"):
+            contracts = [{"repo": "by940528-sudo/muse-ops", "number": 10,
+                          "decider": decider,
+                          "decide": {"question": "请裁", "due": NOW - 10,
+                                     "default": "A"}}]
+            r = run({"issues": [issue()]}, contracts=contracts)
+            self.assertNotIn("decide", kinds(r["pool"]))
+            self.assertEqual(r["relay"][0]["decider"], decider)
+            self.assertEqual(r["actions"], [])   # 专属清单不走默认
+
+    def test_unknown_predicate_degraded_pool(self):
+        contracts = [{"repo": "by940528-sudo/muse-ops", "number": 10,
+                      "needs": ["pr_merged(by940528-sudo/muse-pings#404)"]}]
+        r = run({"issues": [issue()]}, contracts=contracts)
+        degraded = [o for o in r["pool"] if o["kind"] == "degraded"]
+        self.assertEqual(len(degraded), 1)
+        self.assertIn("未取到", degraded[0]["evidence"])
+        self.assertNotIn("work", kinds(r["pool"]))   # unknown 不误派 work
+
+    def test_heartbeat_degraded_pool_subject_excluded(self):
+        r = run(heartbeats={"bai6": {"at": NOW - 7200},
+                            "bai5": {"at": NOW}})
+        degraded = [o for o in r["pool"] if o["kind"] == "degraded"]
+        self.assertEqual(len(degraded), 1)
+        self.assertFalse(D.claimable_by(degraded[0], "bai6"))
+        self.assertTrue(D.claimable_by(degraded[0], "bai5"))
+
+
+if __name__ == "__main__":
+    unittest.main()
