@@ -2001,18 +2001,26 @@ class OpsAutocloseTest(unittest.TestCase):
                          "autoclose-ops-600-pr-50")
 
     def test_marker_branch_closes_without_done_row(self):
+        # 正文写了「验收人：bai2」也不再认验收人身份：本例无
+        # 作者署名、无本单板行，认人范围放宽到全体成员（成员
+        # 集由全板行现算——这里用一行无关行让 bai2 入集），
+        # bai2 的「可关」仍作数（放宽兜底，见函数内注释）。
         ev = self._ev(
             [self._issue(601)],
             comments={"601": [self._comment("[bai2] 验收通过，可关单",
                                             "https://example/c2")]},
             merged={"muse-pings": [self._pr(51, 601)]})
-        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
+        rows = [self._row(920, "ops#999", owner="bai2")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
         closes = [a for a in actions if a["kind"] == "close-issue"]
         self.assertEqual(len(closes), 1)
-        self.assertIn("验收人/作者亲笔「可关」",
+        self.assertIn("作者/行 owner 亲笔「可关」",
                       closes[0]["comment"]["body"])
 
-    def test_missing_evidence_nudges_acceptor_after_3h(self):
+    def test_missing_evidence_nudge_ignores_acceptor_after_3h(self):
+        # 2026-12-12 新口径：正文「验收人：bai2」不再是催办
+        # 落点——无行 owner、无作者署名时落 pool，类别只叫
+        # 「关单证据」，不出现「验收」字样。
         ev = self._ev([self._issue(602)],
                       merged={"muse-pings": [self._pr(52, 602,
                                                        merged_ago=4 * 3600)]})
@@ -2023,13 +2031,90 @@ class OpsAutocloseTest(unittest.TestCase):
         self.assertEqual(len(nudges), 1)
         row = nudges[0]["row"]
         self.assertEqual((row["owner"], row["ref"], row["src"]),
-                         ("bai2", "ops#602",
+                         ("pool", "ops#602",
                           "ops-autoclose-nudge-602-evidence"))
-        self.assertIn("关单缺验收/关单证据", row["title"])
+        self.assertIn("关单缺关单证据", row["title"])
+        self.assertNotIn("验收", row["title"])
         marks = [a for a in actions if a["kind"] == "comment"]
         self.assertEqual(len(marks), 1)
         self.assertEqual(marks[0]["comment"]["key"],
                          "ops-nudge-602-evidence")
+        self.assertNotIn("验收", marks[0]["comment"]["body"])
+
+    def test_close_without_acceptor_field(self):
+        # 无「验收人」字段的单据：PR 落地＋板行 done＋证据帖
+        # 齐即自动关（2026-12-12 新口径：关单不必须有验收）。
+        ev = self._ev(
+            [self._issue(612, body="正文，无验收人字段。")],
+            comments={"612": [self._comment("[bai1] 交件回帖：证据在此")]},
+            merged={"muse-pings": [self._pr(61, 612)]})
+        rows = [self._row(911, "ops#612")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("＋板行 #911 done", closes[0]["comment"]["body"])
+
+    def test_marker_from_author_closes(self):
+        # 作者亲笔「可关」即完成声明：无板行 done、无验收人
+        # 字段也关。
+        ev = self._ev(
+            [self._issue(613, body="[bai1] 施工单\n正文。")],
+            comments={"613": [self._comment("[bai1] 已完工，可关单",
+                                            "https://example/c8")]},
+            merged={"muse-pings": [self._pr(62, 613)]})
+        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("作者/行 owner 亲笔「可关」",
+                      closes[0]["comment"]["body"])
+
+    def test_marker_from_row_owner_closes(self):
+        # 行 owner 的「可关」同样作数：done 的是审查行（不算
+        # 板行完成证据），关单靠 owner 的完成声明成立。
+        ev = self._ev(
+            [self._issue(614, body="正文。")],
+            comments={"614": [self._comment("[bai3] 复审通过，可关单",
+                                            "https://example/c9")]},
+            merged={"muse-pings": [self._pr(63, 614)]})
+        rows = [self._row(912, "ops#614", owner="bai3")]
+        rows[0]["kind"] = "review"
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        closes = [a for a in actions if a["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertIn("作者/行 owner 亲笔「可关」",
+                      closes[0]["comment"]["body"])
+
+    def test_marker_from_unrelated_member_ignored(self):
+        # 无关成员的「可关」不作数：作者已知（bai1）时认人
+        # 范围不放宽；不关，满 3h 后缺证据催办落给作者。
+        ev = self._ev(
+            [self._issue(615, body="[bai1] 施工单\n正文。")],
+            comments={"615": [self._comment("[bai4] 可关",
+                                            "https://example/c10")]},
+            merged={"muse-pings": [self._pr(64, 615,
+                                            merged_ago=4 * 3600)]})
+        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "close-issue"], [])
+        nudges = [a for a in actions if a["kind"] == "nudge-row"]
+        self.assertEqual(len(nudges), 1)
+        self.assertEqual(nudges[0]["row"]["owner"], "bai1")
+        self.assertEqual(nudges[0]["row"]["src"],
+                         "ops-autoclose-nudge-615-evidence")
+
+    def test_evidence_nudge_prefers_row_owner(self):
+        # 缺证据催办优先落行 owner（最近责任行），其次作者：
+        # 本例无作者署名，done 审查行的 owner bai5 接催办。
+        ev = self._ev(
+            [self._issue(616, body="正文。")],
+            merged={"muse-pings": [self._pr(65, 616,
+                                            merged_ago=4 * 3600)]})
+        rows = [self._row(913, "ops#616", owner="bai5")]
+        rows[0]["kind"] = "review"
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        nudges = [a for a in actions if a["kind"] == "nudge-row"]
+        self.assertEqual(len(nudges), 1)
+        self.assertEqual(nudges[0]["row"]["owner"], "bai5")
 
     def test_no_nudge_within_3h(self):
         ev = self._ev([self._issue(603)],
