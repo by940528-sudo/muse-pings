@@ -13,7 +13,11 @@
    derive 的 actions、不落板行、不关单——现行文员路径照常。
 3. 发布：文件集内容哈希去重后单提交推 world 分支（标记与主体同批，
    EXP-0013：哈希写进 world.json 与提交说明，重跑同内容零提交）；
-   推送失败不强推、degraded 出声，下轮事件/轮询自然重试。
+   受管命名空间（world.json、inbox/*.json、metrics/latency.json）
+   全量替换——本轮文件集没有的受管文件从树中删除（成员义务清零后
+   旧 inbox 不残留），非受管文件保留；哈希未变但有陈旧受管文件时
+   仍发布清理，不被去重挡住。推送失败不强推、degraded 出声，
+   下轮事件/轮询自然重试。
 
 防抖 state（derive prev）随 world.json 的 shadow_state 字段同批落盘，
 下轮读回作 prev——义务出现/消解防抖跨运行连续，不靠进程内存。
@@ -262,9 +266,28 @@ def read_branch_file(root, branch, path):
     return out.decode("utf-8", "replace")
 
 
+def _is_managed(path):
+    """受管命名空间：影子产出自有文件，全量替换（见文件头第 3 点）。"""
+    return (path in ("world.json", "metrics/latency.json")
+            or (path.startswith("inbox/") and path.endswith(".json")
+                and "/" not in path[len("inbox/"):]))
+
+
+def _stale_managed(root, parent, files):
+    """父树里本轮文件集没有的受管文件（陈旧成员 inbox 等）。"""
+    if not parent:
+        return []
+    rc, out = _git(root, ["ls-tree", "-r", "--name-only", "-z", parent])
+    if rc != 0:
+        return []
+    return [p for p in out.decode("utf-8", "replace").split("\0")
+            if p and _is_managed(p) and p not in files]
+
+
 def publish_files(root, files, digest, branch="world", push=True):
-    """文件集单提交推孤儿分支：与分支上现有 shadow 哈希相同则零提交
-    （幂等重跑，EXP-0013）；保留分支上其它文件；推送失败不强推。
+    """文件集单提交推孤儿分支：与分支上现有 shadow 哈希相同且无陈旧
+    受管文件则零提交（幂等重跑，EXP-0013）；受管命名空间全量替换
+    （删陈旧成员 inbox 等），保留分支上非受管文件；推送失败不强推。
     返回 {published, commit, degraded, reason}。"""
     degraded = []
     if push:
@@ -282,7 +305,7 @@ def publish_files(root, files, digest, branch="world", push=True):
                 old = json.loads(out.decode()).get("shadow_hash")
             except (ValueError, UnicodeDecodeError):
                 old = None
-            if old == digest:
+            if old == digest and not _stale_managed(root, parent, files):
                 return {"published": False, "commit": parent,
                         "degraded": degraded,
                         "reason": "影子内容哈希未变，去重跳过"}
@@ -298,6 +321,14 @@ def publish_files(root, files, digest, branch="world", push=True):
             return {"published": False, "commit": "",
                     "degraded": degraded + [f"read-tree 失败 rc={rc}"],
                     "reason": "发布失败"}
+        for path in _stale_managed(root, parent, files):
+            rc, _ = _git(root, ["update-index", "--force-remove", "--",
+                                path], env_extra=env)
+            if rc != 0:
+                return {"published": False, "commit": "",
+                        "degraded": degraded
+                        + [f"update-index 删除陈旧受管 {path} 失败 rc={rc}"],
+                        "reason": "发布失败"}
         for path, text in sorted(files.items()):
             rc, out = _git(root, ["hash-object", "-w", "--stdin"],
                            input_bytes=text.encode())
@@ -324,7 +355,7 @@ def publish_files(root, files, digest, branch="world", push=True):
         if os.path.exists(index):
             os.unlink(index)
     args = ["commit-tree", tree, "-m",
-            f"world shadow {digest[:12]} (ops#294)"]
+            f"world shadow {digest[:12]} (by940528-sudo/muse-ops#294)"]
     if parent:
         args += ["-p", parent]
     ident = {k: os.environ.get(k) or v for k, v in (

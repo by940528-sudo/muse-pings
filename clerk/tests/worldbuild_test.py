@@ -4,7 +4,8 @@
 覆盖：wo 机读头合同解析、影子文件集组装（world/inbox/pool/relay/
 latency）、内容哈希去重（同事实零提交、义务面变化才变）、延迟
 P50/P95 现算与事件时刻提取、world 分支单提交发布与幂等重跑、
-无 prev 种子水位。worldio 依赖以假快照注入，不打真实 REST。
+无 prev 种子水位、受管命名空间全量替换删陈旧成员 inbox。
+worldio 依赖以假快照注入，不打真实 REST。
 """
 import json
 import os
@@ -162,6 +163,52 @@ class PublishTest(unittest.TestCase):
             ["git", "-C", root, "show", "world:keep.txt"],
             capture_output=True, text=True)
         self.assertEqual(out.stdout, "保留\n")
+
+    def test_publish_deletes_stale_managed_keeps_unmanaged(self):
+        def tree(root):
+            out = subprocess.run(
+                ["git", "-C", root, "ls-tree", "-r", "--name-only",
+                 "world"], capture_output=True, text=True, check=True)
+            return set(out.stdout.splitlines())
+
+        def fileset(digest, members):
+            files, _, _ = worldbuild.build_shadow(snapshot(), NOW)
+            doc = json.loads(files["world.json"])
+            doc["shadow_hash"] = digest
+            files["world.json"] = worldbuild._json_text(doc)
+            for m in members:
+                files[f"inbox/{m}.json"] = "{}\n"
+            files["keep.txt"] = "保留\n"
+            files["inbox/notes.md"] = "非受管\n"
+            return files
+
+        # 成员消失（新哈希）：旧 inbox 被删，非受管文件保留
+        root = self._repo()
+        r1 = worldbuild.publish_files(
+            root, fileset("aaa111", ["bai1", "bai2"]), "aaa111",
+            push=False)
+        self.assertTrue(r1["published"], r1)
+        self.assertIn("inbox/bai1.json", tree(root))
+        r2 = worldbuild.publish_files(
+            root, fileset("bbb222", ["bai2"]), "bbb222", push=False)
+        self.assertTrue(r2["published"], r2)
+        self.assertNotIn("inbox/bai1.json", tree(root))
+        self.assertIn("inbox/bai2.json", tree(root))
+        self.assertIn("keep.txt", tree(root))
+        self.assertIn("inbox/notes.md", tree(root))
+
+        # 哈希未变但已有陈旧受管文件：去重不得挡住清理，清理后才零提交
+        root = self._repo()
+        worldbuild.publish_files(
+            root, fileset("ccc333", ["bai1"]), "ccc333", push=False)
+        r3 = worldbuild.publish_files(
+            root, fileset("ccc333", []), "ccc333", push=False)
+        self.assertTrue(r3["published"], r3)
+        self.assertNotIn("inbox/bai1.json", tree(root))
+        self.assertIn("keep.txt", tree(root))
+        r4 = worldbuild.publish_files(
+            root, fileset("ccc333", []), "ccc333", push=False)
+        self.assertFalse(r4["published"])  # 清净后同哈希零提交
 
 
 class SeedTest(unittest.TestCase):

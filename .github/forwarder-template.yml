@@ -44,7 +44,7 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
           if [ -z "$PINGS_DISPATCH_TOKEN" ]; then
-            echo "::notice::PINGS_DISPATCH_TOKEN 未配置，跨仓转发未启用（ops#294）；事件腿暂只覆盖 muse-pings，本仓靠轮询对账。"
+            echo "::notice::PINGS_DISPATCH_TOKEN 未配置，跨仓转发未启用（by940528-sudo/muse-ops#294）；事件腿暂只覆盖 muse-pings，本仓靠轮询对账。"
             exit 0
           fi
           export SENT_AT=$(date +%s)
