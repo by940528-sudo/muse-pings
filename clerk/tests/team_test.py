@@ -832,12 +832,13 @@ class BriefOpsSourceTest(unittest.TestCase):
         orig = self._mock(200, {"content": base64.b64encode(
             self.BRIEF.encode()).decode()})
         try:
-            ver, statics, scenes, changes = team.brief_info()
+            ver, statics, scenes, changes, cvers = team.brief_info()
         finally:
             team.transport.call_api = orig
         self.assertEqual(ver, "13")
         self.assertTrue(any("甲" in s for s in statics))
         self.assertEqual(changes, ["v13：丙改动。", "v13：丁改动。"])
+        self.assertEqual(cvers, [13, 13])
 
     def test_unreadable_brief_fails_fast(self):
         orig = self._mock(404, {"message": "Not Found"})
@@ -857,7 +858,7 @@ class SelfReportGateTest(unittest.TestCase):
                 dict(team.BEGIN_INFO))
         team.read_state = lambda: ([], {"bai2": T}, {},
                                    {"bai2": dict(QuotaGateTest.OVER)})
-        team.brief_info = lambda: ("16", [], [], [])
+        team.brief_info = lambda: ("16", [], [], [], [])
         team.REPORT.update({"used_pct": "1", "quota_rem": "9999",
                             "reset_at": "2099-01-01 00:00 JST"})
         try:
@@ -1118,7 +1119,7 @@ class NextIntervalStampTest(unittest.TestCase):
                 dict(team.BEGIN_INFO))
         saved = {}
         team.read_state = lambda: ([], {"bai2": T - 900}, {}, {"bai2": {}})
-        team.brief_info = lambda: ("16", [], [], [])
+        team.brief_info = lambda: ("16", [], [], [], [])
         team.fresh_stamp_report = lambda t: (dict(report), "test")
         team.save_stamp = lambda me, content, msg: saved.update(
             me=me, content=content)

@@ -261,7 +261,7 @@ class DutyTrioTest(unittest.TestCase):
     def test_routing_line(self):
         m = self.meta(bai1=10, bai2=10, bai3=10, bai4=10, bai5=10, bai6=10)
         route = teamlib.duty_lines([], m, self.NOW)[1]
-        for kw in ("默认指值日", "涉事", "副值日二", "丢活板池子不指人",
+        for kw in ("decide 行进池", "非当事人认领者裁", "当事人", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
                    "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发", "bai0 直审", "不走池审",
                    "更新游戏空间", "合入目标分支", "TRPG-muse 与 muse-btc 走 dev", "muse-ops、muse-exp、muse-math、muse-pings 无 dev、PR 一审直合 main", "origin/main"):

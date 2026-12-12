@@ -968,7 +968,9 @@ def parse_ask_row(row):
     旧行无列时回退标题解析（[问] … ｜ 默认：… ｜ 期限：…（至 … JST））。
     默认「无」一律归一为 None（无默认到期不翻转，走告警，评审 P1-6）。"""
     meta = teamlib.parse_meta(row.get("meta", ""))
-    if row.get("kind") == "ask" or row.get("due"):
+    # 只认 kind=ask 或无 kind 旧行：decide 等带 due 的行到期默认归 team
+    # reap（by940528-sudo/muse-ops#348），文员不误翻、不建否决行。
+    if row.get("kind") == "ask" or (not row.get("kind") and row.get("due")):
         title = row["title"] or ""
         req = title[3:].strip() if title.startswith("[问]") else title
         req = req.split(" ｜ ")[0].strip()

@@ -45,6 +45,18 @@
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
 子命令：next / add / claim / done / dispatch / cancel / retype / note / reap / quota / doctor
+add --kind decide --owner pool --parties baiN[,baiM] [--due <epoch|YYYY-MM-DD
+HH:MM JST|+4h> --default <默认裁定>] [--no-default]（by940528-sudo/muse-ops#348）：
+决断落 decide 池行，认领即唯一裁决者（CAS/gen 防双裁）；当事人（--parties
+声明＋发起人 src＋meta author）claim 硬拒；pool ready 到期无人认领且带
+--default 时 reap 机械执行默认（置 done、meta defaulted 留痕），--no-default
+（bai0 专属/无先例首例）或无默认不翻转、只标 due_alerted 升级提示。
+add 幂等键（C4）：指名行自动派生 meta.idem（对象＋ref＋标题摘要），--idem
+显式给键；同键已有未 done 行合并提示拒绝新建（催原行，--supersedes 除外），
+done 办结同键未 done 行批量销账留痕。
+BRIEF 差集不全（B6）：本人戳版落后超变更摘要保留段时 next 明示差集不全、
+须读 git 历史或专节全文，戳 brief_ver 行旁加 brief_gap: partial（仅差集
+不全时写，下轮不带即清除），带标记不算已学习当前版。
 add --design <出处URL>（拆分／派生单带出处，2026-12-12 用户指示）：设计稿、裁定帖、
 总单、方案等出处链接存行 meta，认领开工简报端出「开工前先读出处」；单正文顶部同贴
 链接，并写进机读头 origin 字段（合同 lint 校验，缺失提示，ops#301）。标题含 Phase／拆分／派生／子单／续办／返工／按设计等而未带 --design 时 add
@@ -94,6 +106,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import team_transport as transport
@@ -110,7 +123,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v22"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v23"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -514,7 +527,7 @@ def brief_info():
             f"BRIEF 正本读取失败（{OPS_REPO} {BRIEF_PATH}）：status={status}；"
             f"fail-fast 停轮，不回退旧副本")
     text = base64.b64decode(data["content"]).decode("utf-8")
-    ver, statics, scenes, changes = None, [], [], []
+    ver, statics, scenes, changes, change_vers = None, [], [], [], []
     section = ""
     for line in text.splitlines():
         s = line.strip()
@@ -529,11 +542,14 @@ def brief_info():
             scenes.append(s[2:])
         elif "变更摘要" in section and s.startswith("- "):
             changes.append(s[2:])
+            _m = re.match(r"v(\d+)[：:]", s[2:])
+            if _m:
+                change_vers.append(int(_m.group(1)))
     if ver is None:
         raise RuntimeError(
             f"BRIEF 正本（{OPS_REPO} {BRIEF_PATH}）缺 brief_ver 行；"
             f"fail-fast 停轮，先修正本")
-    return ver, statics, scenes, changes
+    return ver, statics, scenes, changes, change_vers
 
 
 def row_scene(r):
@@ -811,7 +827,10 @@ def begin(me, write_stamp=False):
         used = prev.get("used_pct") or "unknown"
         quota = prev.get("quota_rem") or "unknown"
         reset = prev.get("reset_at") or "unknown"
-    bver, statics, scenes, changes = brief_info()
+    bver, statics, scenes, changes, change_vers = brief_info()
+    # B6：差集不全判定（保留段版号集为据）；仅 partial 时戳内落标记，
+    # 读全后下轮写戳不带即清除（by940528-sudo/muse-ops#347 定版）。
+    bgap = teamlib.brief_gap(prev.get("brief_ver"), bver, change_vers)
     gap = str(t - prev_epoch) if prev_epoch else "none"
     # 档位机算（ops#196）：与本轮写戳同一份机械取数，戳行留证，
     # next 输出同值机读行供执行 agent 切自己预定任务间隔。
@@ -819,7 +838,8 @@ def begin(me, write_stamp=False):
         {"used_pct": used, "reset_at": reset}, t)
     content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
                f"team_ver: {TEAM_VER}\nbrief_ver: {bver or 'none'}\n"
-               f"round_gap: {gap}\nnext_interval_min: {interval_min}\n")
+               + (f"brief_gap: {bgap}\n" if bgap else "")
+               + f"round_gap: {gap}\nnext_interval_min: {interval_min}\n")
     if write_stamp:
         # 戳只在 next 写（评审 §3-2）：add/claim/done/reap 不再各写一遍戳，
         # 每次命令少两次 REST（GET sha + PUT）。其余命令只在内存里把
@@ -829,6 +849,7 @@ def begin(me, write_stamp=False):
                        "brief_ver": bver, "statics": statics, "scenes": scenes,
                        "brief_changes": changes,
                        "prev_brief_ver": prev.get("brief_ver"),
+                       "brief_gap": bgap, "brief_change_vers": change_vers,
                        "next_interval_min": interval_min,
                        "report": {"used_pct": used, "quota_rem": quota,
                                   "reset_at": reset}})
@@ -1010,6 +1031,44 @@ def reap(rows, stamps, t, restamp=None):
                     _meta.pop("dispatched")
                     r["meta"] = teamlib.fmt_meta(_meta)
                 changed.add(r["id"])
+    # decide 到期默认（by940528-sudo/muse-ops#348）：pool ready decide 行
+    # due 到期无人认领、带 meta.default 且非 no_default -> 工具机械执行
+    # 默认裁定（置 done、gen+1、meta 留痕）；无默认/--no-default（bai0
+    # 专属与无先例首例）不翻转，只标 due_alerted 一次升级提示、行留池。
+    # 已认领 doing 不触发（租约过期回池后才适用，上面回收段已处理）。
+    for r in rows:
+        if (r.get("kind") != "decide" or r["state"] != "ready"
+                or r["owner"] != "pool" or not r.get("due")
+                or int(r["due"]) > t):
+            continue
+        meta_r = teamlib.parse_meta(r.get("meta") or "")
+        if meta_r.get("defaulted") == "1":
+            continue
+        default = meta_r.get("default", "")
+        if default and meta_r.get("no_default") != "1":
+            r["state"] = "done"
+            r["lease_until"] = 0
+            r["holder"] = ""
+            r["gen"] += 1
+            r["updated"] = t
+            meta_r["defaulted"] = "1"
+            meta_r["defaulted_at"] = str(t)
+            meta_r["default_actor"] = "tool"
+            r["meta"] = teamlib.fmt_meta(meta_r)
+            changed.add(r["id"])
+            changes.append(
+                f"#{r['id']} decide 到期无人认领 -> 默认裁定机械生效"
+                f"「{default}」（done，gen {r['gen']-1}→{r['gen']}，"
+                f"meta defaulted 留痕）")
+        elif meta_r.get("due_alerted") != "1":
+            meta_r["due_alerted"] = "1"
+            r["meta"] = teamlib.fmt_meta(meta_r)
+            changed.add(r["id"])
+            why = ("声明 --no-default（bai0 专属/无先例首例）"
+                   if meta_r.get("no_default") == "1" else "未带默认裁定")
+            changes.append(
+                f"⚠ decide 行 #{r['id']} 已到期且{why} -> 不走默认，"
+                f"行留池等非当事人认领裁决")
     # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
     # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
     # 2×T1 仍无动作 -> 退回 pool（gen+1）。戳过期者走上面的改派规则。
@@ -1100,6 +1159,19 @@ def fmt_row(r, by_id=None):
         s += f"（租约剩 {max(0, (r['lease_until'] - now()) // 60)} 分钟）"
     if dispatched_ts(r):
         s += "（已派子 agent）"
+    if r.get("kind") == "decide":
+        _m = teamlib.parse_meta(r.get("meta") or "")
+        _bits = ["decide 决断行"]
+        if r.get("due"):
+            _bits.append(f"到期 {fmt_jst(int(r['due']), '%m-%d %H:%M')} JST")
+        if _m.get("default"):
+            _bits.append(f"默认：{_m['default']}")
+        if _m.get("no_default") == "1":
+            _bits.append("不走默认")
+        _p = teamlib.row_parties(r)
+        if _p:
+            _bits.append("当事人回避：" + "、".join(_p))
+        s += "（" + "；".join(_bits) + "）"
     if r["blocked_by"]:
         s += " ← 卡在：" + blockers_text(r, by_id)
     sup = teamlib.supersedes_ids(r)
@@ -1184,6 +1256,8 @@ def pool_split(pool_rows, me, qn, t, members=None):
             reason = "验收类行（专属职责，等验收人／值日指名，不自由认领）"
         elif is_review_row(r) and row_author(r, members) == me:
             reason = "自己 PR 的审查行（防自审）"
+        elif teamlib.decide_block(r, me):
+            reason = "decide 当事人回避（裁决须非当事人认领）"
         elif over:
             reason = "你已超软档（停接池行新活）"
         if reason:
@@ -1241,6 +1315,11 @@ def cmd_next(me):
             print("  - " + c)
         if not BEGIN_INFO.get("brief_changes"):
             print("  （正本未带变更摘要段：请亲读 spec/BRIEF.md 本版全文）")
+        if BEGIN_INFO.get("brief_gap") == "partial":
+            print("  ⚠ 差集不全：你落后的版号超出 BRIEF 变更摘要保留段，"
+                  "上列差集缺版，须读 git 历史或专节全文补齐；本轮戳带 "
+                  "brief_gap: partial，带标记不算已学习当前版，读全后"
+                  "下轮写戳不带标记即清除。")
     try:
         _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
         _snap = (f"origin/main {_h[0]}（提交于 "
@@ -1427,7 +1506,25 @@ def longflow_notice(title):
             "可在单内写明关闭条件后照常推进")
 
 
-def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
+def parse_due(text, t):
+    """--due 参数 -> epoch：纯数字 epoch / +4h·+30m·+2d 相对 / 
+    'YYYY-MM-DD HH:MM'（JST）。非法返回 None。"""
+    v = (text or "").strip()
+    if v.isdigit():
+        return int(v)
+    m = re.fullmatch(r"\+(\d+)([mhd])", v)
+    if m:
+        return t + int(m.group(1)) * {"m": 60, "h": 3600, "d": 86400}[m.group(2)]
+    try:
+        return int(datetime.strptime(v, "%Y-%m-%d %H:%M")
+                   .replace(tzinfo=teamlib.JST).timestamp())
+    except ValueError:
+        return None
+
+
+def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
+            kind="", due_text="", default="", parties=(), no_default=False,
+            idem=""):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
         # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
@@ -1435,10 +1532,54 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
         raise BusinessError(
             f"add refused: owner {owner!r} 不是合法 owner"
             "（pool 或 bai+数字代号），未落行")
+    if kind and kind not in teamlib.ROW_KINDS:
+        raise BusinessError(
+            f"add refused: kind 非法：{kind!r}"
+            f"（须为 {'/'.join(teamlib.ROW_KINDS)}），未落行")
+    if kind == "decide":
+        if owner != "pool":
+            raise BusinessError(
+                "add refused: decide 行只许落 pool（认领即唯一裁决者），"
+                "指名裁决与当事人回避冲突，未落行")
+        if not parties:
+            raise BusinessError(
+                "add refused: decide 行必须 --parties baiN[,baiM] 声明"
+                "当事人（回避门标识来源），未落行")
+        bad = [p for p in parties
+               if not re.fullmatch(teamlib.MEMBER_SHAPE, p)]
+        if bad:
+            raise BusinessError(
+                f"add refused: --parties 含非法代号 {bad}（须 bai+数字），未落行")
+        if default and not due_text:
+            raise BusinessError(
+                "add refused: decide 带 --default 必须同时 --due 到期时刻，"
+                "未落行")
+        if no_default and default:
+            raise BusinessError(
+                "add refused: --no-default 与 --default 互斥，未落行")
     t = begin(me)
+    due = parse_due(due_text, t) if due_text else 0
+    if due_text and not due:
+        raise BusinessError(
+            f"add refused: --due {due_text!r} 无法解析"
+            "（epoch / +4h / 'YYYY-MM-DD HH:MM' JST），未落行")
+    # C4 幂等键：显式 --idem 优先；指名行自动派生（对象＋ref＋标题摘要）
+    idem_key = idem or (teamlib.idem_key(owner, ref, title)
+                        if owner != "pool" else "")
 
     def fn(rows, stamps, shas):
         stamps[me] = t
+        if idem_key:
+            same = [r for r in rows if r["state"] != "done"
+                    and teamlib.row_idem(r) == idem_key
+                    and r["id"] not in supersedes]
+            if same:
+                ids = "、".join(f"#{r['id']}" for r in same)
+                raise BusinessError(
+                    f"add 合并提示：同幂等键已有未 done 行 {ids}"
+                    f"（owner {same[0]['owner']}、ref {same[0]['ref']}），"
+                    "不新建——先催原行；确属新事项请改标题/--idem 区分，"
+                    "或 --supersedes 取代原行")
         exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref),
                                     title)
         if exact is not None and exact["id"] not in supersedes:
@@ -1451,8 +1592,15 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
                "blocked_by": blocked_by, "lease_until": 0, "gen": 1,
                "ref": teamlib.normalize_ref(ref),
                "title": teamlib.clean_field(title), "updated": t,
-               "kind": "", "src": "", "due": 0, "holder": "",
-               "meta": teamlib.fmt_meta({"design": design}) if design else "",
+               "kind": kind, "src": me if kind == "decide" else "",
+               "due": due, "holder": "",
+               "meta": teamlib.fmt_meta({
+                   **({"design": design} if design else {}),
+                   **({"parties": ",".join(parties)} if parties else {}),
+                   **({"default": default} if default else {}),
+                   **({"no_default": "1"} if no_default else {}),
+                   **({"idem": idem_key} if idem_key else {}),
+               }),
                "branch": "", "next": "", "wo": ""}
         olds = apply_supersedes(rows, row, list(supersedes), me, t)
         rows.append(row)
@@ -1461,6 +1609,14 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
 
     (row, near, olds), _, _ = commit(fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    if kind == "decide":
+        print(f"decide: 当事人回避 {'、'.join(teamlib.row_parties(row))}；"
+              + (f"到期 {fmt_jst(due, '%m-%d %H:%M')} JST，默认「{default}」"
+                 "无人认领到期由工具机械生效并留痕" if default else
+                 "无默认裁定（到期不翻转、升级提示，行留池）"))
+    if idem_key:
+        print(f"idem: {idem_key}（同键未 done 合并提示不新建，"
+              "办结 done 同键批量销账）")
     if design:
         print(f"design: {design}（出处已存行，认领简报端出开工先读；单正文顶部同贴链接，并写进机读头 origin 字段）")
     elif re.search(r"Phase|拆分|派生|子单|子任务|续办|返工|复审|按设计|设计实施|承接|落实.*裁定", title) and "http" not in title:
@@ -1490,6 +1646,9 @@ def cmd_claim(me, tid, takeover=False):
         r = by_id.get(tid)
         if r is None:
             raise BusinessError(f"no such task #{tid}")
+        dblock = teamlib.decide_block(r, me)
+        if dblock:
+            raise BusinessError(dblock)
         block = self_review_block(
             r, me, members=teamlib.derive_members(rows, stamps))
         if block:
@@ -1573,7 +1732,7 @@ def cmd_done(me, tid, takeover=False):
         if r["owner"] != me:
             raise BusinessError(f"#{tid} owned by {r['owner']}, not {me}")
         if r["state"] == "done":
-            return [], r
+            return [], (r, [])
         conflict = holder_conflict(r, me)
         if conflict and not takeover:
             raise BusinessError(
@@ -1583,10 +1742,30 @@ def cmd_done(me, tid, takeover=False):
         r["lease_until"] = 0
         r["holder"] = ""
         r["updated"] = t
-        return writes_of(rows, shas, {tid}), r
+        # C4 批量销账：事项办结，同幂等键其余未 done 行一并终结留痕
+        key = teamlib.row_idem(r)
+        batch = []
+        if key:
+            for r2 in rows:
+                if (r2["id"] != tid and r2["state"] != "done"
+                        and teamlib.row_idem(r2) == key):
+                    r2["state"] = "done"
+                    r2["lease_until"] = 0
+                    r2["holder"] = ""
+                    r2["gen"] += 1
+                    r2["updated"] = t
+                    _m = teamlib.parse_meta(r2.get("meta") or "")
+                    _m["idem_closed_by"] = str(tid)
+                    _m["idem_closed_at"] = str(t)
+                    r2["meta"] = teamlib.fmt_meta(_m)
+                    batch.append(r2["id"])
+        return writes_of(rows, shas, {tid, *batch}), (r, batch)
 
-    r, _, _ = commit(fn, f"team done #{tid} by {me}")
+    (r, batch), _, _ = commit(fn, f"team done #{tid} by {me}")
     print(f"done #{tid} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
+    if batch:
+        print("同幂等键批量销账：" + "、".join(f"#{i}" for i in batch)
+              + f"（meta idem_closed_by={tid} 留痕）")
     return 0
 
 
@@ -1932,7 +2111,7 @@ def cmd_doctor(me):
     _doctor_run(checks, "工具版本", c_version)
 
     def c_brief():
-        ver, _s, _sc, _ch = brief_info()
+        ver, _s, _sc, _ch, _cv = brief_info()
         return "PASS", f"BRIEF 正本可达，brief_ver={ver}"
     _doctor_run(checks, "BRIEF可达性", c_brief)
 
@@ -2213,6 +2392,8 @@ def bai0():
             return cmd_reap(me)
         if cmd == "add":
             owner, title, ref, blocked, supersedes, design = "pool", "", "", [], [], ""
+            kind = due_text = default = idem = ""
+            parties, no_default = [], False
             rest = args[1:]
             i = 0
             while i < len(rest):
@@ -2226,6 +2407,19 @@ def bai0():
                     i += 2
                 elif rest[i] == "--design":
                     design = rest[i + 1]; i += 2
+                elif rest[i] == "--kind":
+                    kind = rest[i + 1]; i += 2
+                elif rest[i] == "--due":
+                    due_text = rest[i + 1]; i += 2
+                elif rest[i] == "--default":
+                    default = rest[i + 1]; i += 2
+                elif rest[i] == "--parties":
+                    parties = [x.strip() for x in rest[i + 1].split(",")
+                               if x.strip()]; i += 2
+                elif rest[i] == "--idem":
+                    idem = rest[i + 1]; i += 2
+                elif rest[i] == "--no-default":
+                    no_default = True; i += 1
                 elif rest[i] == "--blocked-by":
                     blocked = [(int(x) if x.strip().isdigit() else x.strip())
                                for x in rest[i + 1].split(",") if x.strip()]
@@ -2235,7 +2429,9 @@ def bai0():
             if not title:
                 print("add needs a title"); return 2
             return cmd_add(me, owner, title.replace("\t", " "), ref, blocked,
-                           supersedes=supersedes, design=design)
+                           supersedes=supersedes, design=design, kind=kind,
+                           due_text=due_text, default=default,
+                           parties=parties, no_default=no_default, idem=idem)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
             tid = _row_id_arg(rest, "claim")

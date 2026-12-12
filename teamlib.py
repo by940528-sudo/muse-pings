@@ -9,7 +9,8 @@ load、审查判定、常量，两边都只 import，不许再各写一份。
 板行列（向后兼容，旧行缺列视为空）：
   id owner state blocked_by lease_until gen ref title updated
   kind src due holder meta branch next wo
-- kind：work｜review｜ask｜veto｜silence｜check（状态机只认列，不认标题）
+- kind：work｜review｜ask｜veto｜silence｜check｜decide（状态机只认列，不认标题；
+  decide＝决断池行：当事人 meta.parties＋发起人 src 回避、due 到期默认 meta.default）
 - src：来源／请求人（代号或来源评论 id，幂等判据用）
 - due：到期时刻 epoch（ask、等待、否决窗统一用它）
 - holder：会话锁（代号/会话 id），空＝旧行未锁
@@ -53,7 +54,7 @@ AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点�
 
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
-ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check")
+ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
 # 审查行判定正本（ops#93：team 与 clerk 原双份且语义分歧，此处唯一定义；
 # clerk 侧改引在文员单）。kind 列是状态机正本：kind 非空只认 kind；
@@ -132,6 +133,65 @@ def is_check_row(row):
         return kind == "check"
     title = (row or {}).get("title") or ""
     return title.startswith("[核]") or any(m in title for m in CHECK_TITLE_MARKERS)
+
+
+# ---------- decide 当事人门与 C4 幂等键（by940528-sudo/muse-ops#348） ----------
+# 当事人标识来源＝落行时声明：meta.parties（逗号分隔代号）＋发起人 src
+# ＋meta.author（PR 作者）。claim 硬门与 next 池呈现共用 decide_block，
+# 一处判据不许两写。幂等键存 meta.idem：指名行自动派生（对象 owner＋
+# 规范化 ref＋事项标题摘要），显式 --idem 覆盖；同键未 done 合并提示、
+# 办结批量销账由 team add/done 机械执行。
+
+def row_parties(row):
+    meta = parse_meta((row or {}).get("meta") or "")
+    out = [p.strip() for p in meta.get("parties", "").split(",") if p.strip()]
+    for extra in ((row or {}).get("src") or "", meta.get("author", "")):
+        if extra and re.fullmatch(MEMBER_SHAPE, extra) and extra not in out:
+            out.append(extra)
+    return out
+
+
+def decide_block(row, me):
+    """decide 行当事人门：me 是当事人返回可读拒绝理由，否则 None。"""
+    if (row or {}).get("kind") != "decide":
+        return None
+    parties = row_parties(row)
+    if me in parties:
+        return (f"#{row['id']} 是 decide 决断行，你（{me}）在当事人名单"
+                f"（{'、'.join(parties)}）内，当事人回避硬拦截：claim 拒绝。"
+                f"裁决须由非当事人认领；到期带默认裁定的行无人认领将由"
+                f"工具机械执行默认并留痕。")
+    return None
+
+
+def idem_key(owner, ref, title):
+    """C4 幂等键派生：对象＋单号（规范化 ref）＋事项摘要（标题归一）。"""
+    import hashlib
+    norm = " ".join((title or "").split())
+    raw = f"{owner}|{normalize_ref(ref)}|{norm}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def row_idem(row):
+    return parse_meta((row or {}).get("meta") or "").get("idem", "")
+
+
+def brief_gap(prev_ver, cur_ver, retained_vers):
+    """B6 差集完整性：本人戳版 prev、当前版 cur、变更摘要保留段版号集
+    retained_vers。落后且未读版超出保留段（prev < 保留段最旧版-1，
+    或保留段为空无法证明完整）返回 'partial'，否则 None（差集完整
+    或未落后）。带 partial 标记不算已学习当前版。"""
+    try:
+        prev, cur = int(prev_ver), int(cur_ver)
+    except (TypeError, ValueError):
+        return None
+    if prev >= cur:
+        return None
+    vers = [int(v) for v in retained_vers or ()
+            if str(v).strip().isdigit()]
+    if not vers or prev < min(vers) - 1:
+        return "partial"
+    return None
 
 
 # 关闭条件三段（M8）：证据／转交／判断。单据正文逐行声明，形如
@@ -390,7 +450,8 @@ def normalize_ref(ref):
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
 
 _STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
-               "team_ver", "brief_ver", "round_gap", "next_interval_min")
+               "team_ver", "brief_ver", "brief_gap", "round_gap",
+               "next_interval_min")
 
 
 def _stamp_int(v):
@@ -412,6 +473,7 @@ def parse_stamp(text):
         return None
     out = {"epoch": int(lines[0]), "used_pct": None, "quota_rem": None,
            "reset_at": None, "team_ver": None, "brief_ver": None,
+           "brief_gap": None,
            "round_gap": None, "next_interval_min": None, "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
@@ -684,8 +746,8 @@ def duty_lines(rows, stamp_meta, now):
             f"{n}（{why}）" for n, why in d["skipped"])
     dev_repos = [n for n in REPO_NAMES if REPO_BASE[n] == "dev"]
     main_repos = [n for n in REPO_NAMES if REPO_BASE[n] != "dev"]
-    route = ("路由：请裁/请审/改派/验收默认指值日；值日涉事（作者/当事人）"
-             "或没量，顺延副值日一、副值日二。CR 直接丢活板池子不指人，一审制、"
+    route = ("路由：决断落 decide 行进池、非当事人认领者裁（team add --kind decide "
+             "--parties <当事人> [--due <时刻> --default <默认裁定>]）；请审/改派/验收进池认领不指人。CR 直接丢活板池子不指人，一审制、"
              f"作者不自审，一审通过由审查者合入目标分支（PR 按仓定向：{' 与 '.join(dev_repos)} 走 dev，{'、'.join(main_repos)} 无 dev、PR 一审直合 main）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态合进自己分支、冲突解完，确认无冲突才提审；"
              f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发，bai0 直审、自改自合，不走池审，"
