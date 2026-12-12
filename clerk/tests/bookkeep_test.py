@@ -148,7 +148,7 @@ class PlanStatusBlockScanTest(unittest.TestCase):
                   "open_issues": [
                       {"number": 83, "title": "t", "body": "顺位：…\n"},
                       {"number": 84, "title": "t",
-                       "body": "> 在办 ｜ 板行 693\n\n正文\n"},
+                       "body": "> 在办〔板况：bai1 ready〕 ｜ 板行 693\n\n正文\n"},
                       {"number": 85, "title": "t", "body": "无行单\n"}],
                   "open_prs": []}}}
         actions = clerk_mod.plan_bookkeep_scan(ev, rows, NOW)
@@ -420,7 +420,7 @@ class ReworkB5ScanTest(unittest.TestCase):
                     meta=teamlib.fmt_meta({"rounds": "1"}))]
         snap = {"muse-pings": {"open_issues": [], "open_prs": [
             {"number": 39, "title": "t",
-             "body": "> 在办 ｜ 板行 700 ｜ 轮次：1/3\n"}]}}
+             "body": "> 在办〔板况：bai2 ready〕 ｜ 板行 700 ｜ 轮次：1/3\n"}]}}
         # done 旧链 rounds=3 在前：正确块不被改成 3/3（无动作）
         self.assertEqual(
             clerk_mod.plan_bookkeep_scan(self._ev(snap), rows, NOW), [])
