@@ -7,9 +7,9 @@
 终审、转合入行给审查者（审查者本人合入），打回行回作者；评论 /ask ->
 建行，确认文本进新行 meta.note。
 第 3 步（老化与告警）：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
-到期动作记入计划文本；静默检出跳过有 blocked_by 的行）。定时扫描已启用老化：
-/ask 到期默认生效翻转。定时扫描已启用静默检出（戳龄 >T1、源戳直读核实、
-/ask 两轮无应答升级）。评论 /handoff -> 交接本线程
+到期动作记入计划文本）。定时扫描已启用老化：
+/ask 到期默认生效翻转。定时扫描已启用静默检出（戳龄超阈值——戳内预定间隔＋15 分钟宽限、
+无间隔字段回退 T1——即落问行，源戳直读核实，/ask 两轮无应答升级值日）。评论 /handoff -> 交接本线程
 署名者未 done 的行给对象（gen+1，交接说明必填）。
 第 5 步（机械记账，ops#83 [T2]）：M10 轮次机械计数——/verdict 打回
 自动累加审查行 meta.rounds 并发轮次账评论到关联单（异议往返／改派
@@ -1048,16 +1048,34 @@ def _silence_esc_row(live, name):
     return None
 
 
-def plan_silence(rows, now, stamps):
-    """静默检出（收敛稿 §5 第 3 步＋外部评审 P1-1/P1-2/P1-4）。
+SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 戳内预定间隔 + 宽限（ops#198）
+SILENCE_REF = "ops#198"  # 成员名下无活行可挂时，静默问行/升级行的 ref 正本单
 
-    存活判定按轮次周期：T1=1 小时（teamlib.T1_SEC；白 2026-12-10 亲示，配合超软档 45 分钟／未超 15 分钟自适应周期），
-    对所有戳持有者一视同仁（P1-2：不再「先有活行才算静默」）；板行只
-    决定处置：有未阻塞活行 -> /ask 升级链（问行与升级行都是真板行，
-    提示随行 meta.note 呈现）；全在合法等待或无行 -> 只留观察注记
-    （writes=0）。戳整体缺失 = 无从核实，本轮跳过只留注记。
-    跨轮抑制：已问未满两轮不重复 /ask、升级行已建未关闭不重复升级；
-    判据走 kind/meta 列（旧行回退标题）。"""
+
+def _silence_threshold(st):
+    """静默阈值（秒）与来源文案：按戳 next_interval_min 机算
+    （15 档 -> 30 分钟、45 档 -> 60 分钟）；戳无该字段回退 T1。"""
+    interval = st.get("next_interval_min")
+    if isinstance(interval, int) and interval > 0:
+        thr_min = interval + SILENCE_GRACE_MIN
+        return thr_min * 60, (f"阈值 {thr_min} 分钟＝预定间隔 {interval} 分钟"
+                              f"＋{SILENCE_GRACE_MIN} 分钟宽限")
+    return teamlib.T1_SEC, "阈值回退 T1=1 小时（戳无 next_interval_min）"
+
+
+def plan_silence(rows, now, stamps):
+    """静默检出（收敛稿 §5 第 3 步＋外部评审 P1-1/P1-2/P1-4，ops#198）。
+
+    阈值按戳内预定间隔机算：next_interval_min + 15 分钟宽限（15 档
+    30 分钟、45 档 60 分钟），戳无该字段回退 T1=1 小时。戳龄超阈值
+    即落问行给当事人走 /ask 升级链（两轮无应答升级值日三人），不以
+    名下有未阻塞活行为前提：无未完行、全行合法等待同样落行，文案
+    注明行况——断戳本身即须有人处置，不等用户发现。戳整体缺失 =
+    无从核实，本轮跳过只留注记。跨轮抑制：已问未满两轮不重复
+    /ask、升级行已建未关闭不重复升级；判据走 kind/meta 列（旧行
+    回退标题）。问行/升级行 src 按人分键（clerk-silence-<代号>／
+    clerk-silence-esc-<代号>）：iolive 以 src+kind 判重，全队共用
+    一键会把第二人的问行与本人的升级行当重复吞掉。"""
     if not stamps:
         return [noop("静默检出跳过：戳源数据整体缺失（stamps 为空），"
                      "无法核实成员新鲜度，本轮不点名、不建行")]
@@ -1068,16 +1086,21 @@ def plan_silence(rows, now, stamps):
         if st is None:
             continue
         age = now - st["epoch"]
-        if age <= teamlib.T1_SEC:
+        thr_sec, thr_src = _silence_threshold(st)
+        if age <= thr_sec:
             continue
         mine = [r for r in live if r["owner"] == name]
         work = [r for r in mine if not r["blocked_by"]
                 and not _is_silence_row(r)]
-        if not work:
-            actions.append(noop(
-                f"静默观察：{name} 戳龄 {age // 60} 分钟（>T1=1 小时），名下行"
-                f"全在合法等待或无未完行，暂不 /ask（存活按戳龄判，行只定严重度）"))
-            continue
+        if work:
+            row_state = ("有未阻塞行 " + "、".join(f"#{r['id']}" for r in work)
+                         + " 在办")
+        elif mine:
+            row_state = "名下行全在合法等待"
+        else:
+            row_state = "名下无未完行"
+        ref = (work[0]["ref"] if work
+               else mine[0]["ref"] if mine else SILENCE_REF)
         ask = _silence_ask_row(mine)
         if ask is not None:
             asked_at = _epoch(ask["updated"])
@@ -1089,19 +1112,19 @@ def plan_silence(rows, now, stamps):
                         f"（{jst(_epoch(esc['updated']))}）且未关闭，跨轮抑制"
                         f"不重复升级；值日三人处置前文员不再动作"))
                     continue
-                ids = "、".join(f"#{r['id']}" for r in work)
                 actions.append({
                     "kind": "silence-escalate",
-                    "text": (f"L1 升级：{name} 静默 {age // 60} 分钟，文员 /ask 已两轮"
-                             f"（>=60 分钟）无应答 -> 升级行给值日三人（名单由 team next 机械现算，没量顺延），"
-                             f"或改派其未阻塞行 {ids}；升级行标题须含「静默升级 {name}」"
+                    "text": (f"L1 升级：{name} 静默 {age // 60} 分钟（{thr_src}），"
+                             f"文员 /ask 已两轮（>=60 分钟）无应答 -> 升级行给值日三人"
+                             f"（名单由 team next 机械现算，没量顺延）；行况：{row_state}；"
+                             f"升级行标题须含「静默升级 {name}」"
                              f"（跨轮去重键：未关闭的同键升级行在板则不再升级）"),
                     "writes": 1,
                     "draft": (f"@by940528-sudo 静默升级：{name} 静默超 {age // 60} 分钟"
-                              f"且两轮未应答，已升级值日三人；未阻塞行 {ids} 待改派。"),
+                              f"且两轮未应答，已升级值日三人；行况：{row_state}。"),
                     "row": {"owner": "pool", "state": "ready",
-                            "ref": work[0]["ref"], "kind": "silence",
-                            "src": "clerk-silence",
+                            "ref": ref, "kind": "silence",
+                            "src": f"clerk-silence-esc-{name}",
                             "title": f"[静默升级] {name} 静默两轮无应答，请值日三人判读／改派",
                             "meta": teamlib.fmt_meta({"member": name, "esc": "1"})}})
                 continue
@@ -1113,13 +1136,14 @@ def plan_silence(rows, now, stamps):
             continue
         actions.append({
             "kind": "silence-ask",
-            "text": (f"L1 静默检出：{name} 戳龄 {age // 60} 分钟（>T1=1 小时）"
-                     f"且有未阻塞行在办 -> 文员 /ask 本人确认，两轮无应答升级"),
+            "text": (f"L1 静默检出：{name} 戳龄 {age // 60} 分钟（>{thr_src}），"
+                     f"{row_state} -> 文员 /ask 本人确认，两轮无应答升级"),
             "writes": 1,
-            "draft": (f"@{name} 文员静默检出：你的戳已 {age // 60} 分钟未更新，"
-                      f"板上仍有未阻塞的行在等你。请回岗落戳或用 /blocked 登记合法等待。"),
-            "row": {"owner": name, "state": "ready", "ref": work[0]["ref"],
-                    "kind": "silence", "src": "clerk-silence",
+            "draft": (f"@{name} 文员静默检出：你的戳已 {age // 60} 分钟未更新"
+                      f"（{thr_src}），{row_state}。请回岗落戳；退避/限流只停从 pool "
+                      f"认领新活，不得停跑 team next 落戳，已分配活照常推进。"),
+            "row": {"owner": name, "state": "ready", "ref": ref,
+                    "kind": "silence", "src": f"clerk-silence-{name}",
                     "title": f"[问] 静默确认：{name} 请回岗落戳",
                     "meta": teamlib.fmt_meta({"member": name})}})
     return actions
