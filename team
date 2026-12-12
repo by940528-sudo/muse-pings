@@ -92,12 +92,12 @@ OPS_REPO = "by940528-sudo/muse-ops"  # BRIEF 正本仓（Q3，2026-12-11）
 BRIEF_PATH = "spec/BRIEF.md"  # BRIEF 正本在 ops 仓内的路径
 CLONE = os.environ.get("TEAM_CLONE", os.path.expanduser("~/workspace/team-pilot/pings-work"))
 T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
-LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小时：team next 周期 15/45 分钟、戳过期 1 小时，1 小时覆盖至少一轮提醒不误伤在办
+LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小时：team next 周期 15/45 分钟、戳过期 1 小时（超 √t 线者 2 小时），1 小时覆盖至少一轮提醒不误伤在办
 DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v20"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v21"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -173,6 +173,7 @@ def parse_stamp(text):
 
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # board-archive/ 行 id（read_state 填）：不复用，blocked_by 指向视为已解
+STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
 
 
 def read_state():
@@ -251,6 +252,8 @@ def read_state():
     log_rest(f"read_state files={len(paths)} fetch={int((_t1 - _t0) * 1000)}ms "
              f"tree={int((_t2 - _t1) * 1000)}ms read={int((time.time() - _t2) * 1000)}ms "
              f"mode={'disk' if disk_ok else 'show'} bad={len(LAST_BAD_FILES)}")
+    STAMP_META.clear()
+    STAMP_META.update(stamp_meta)
     return rows, stamps, shas, stamp_meta
 
 
@@ -820,13 +823,14 @@ def begin(me, write_stamp=False):
 
 def stamp_stale(stamps, who, t):
     s = stamps.get(who)
-    return s is None or (t - s) > T1
+    return s is None or (t - s) > teamlib.stamp_ttl_sec(STAMP_META.get(who), t)
 
 
 def pick_new_owner(rows, stamps, exclude, t):
     """存活戳新鲜者中选最闲的；并列看戳更新鲜、再按代号序。全员过期返回 None。"""
     cands = [c for c, s in stamps.items()
-             if c not in (exclude, "pool") and (t - s) <= T1]
+             if c not in (exclude, "pool")
+             and (t - s) <= teamlib.stamp_ttl_sec(STAMP_META.get(c), t)]
     if not cands:
         return None
 
@@ -1675,7 +1679,7 @@ def cmd_quota(me):
             print(f"{who}\t—\t—\t—\t—\t未迁移、无数据")
             continue
         m = meta.get(who, {})
-        state = "过期" if (t - ts) > T1 else "新鲜"
+        state = "过期" if (t - ts) > teamlib.stamp_ttl_sec(m, t) else "新鲜"
         print(f"{who}\t{jst(ts)}"
               f"\t{m.get('used_pct', 'unknown')}\t{m.get('quota_rem', 'unknown')}"
               f"\t{m.get('reset_at', 'unknown')}\t{state}")

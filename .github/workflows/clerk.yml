@@ -1,20 +1,29 @@
-# clerk 文员：定时轮询扫描（跨仓对账／老化／静默／归档／斜杠命令
-# 扫描），口径见 by940528-sudo/muse-ops#27。
-# 自动运行只有定时轮询（live）；dispatch 可选 dry-run／shadow／
-# live／alert-drill。checkout 钉死基线分支，clerk 代码只跑基线版；
-# concurrency 单组串行。告警演练与文员同 job（每 job 按分钟向上
-# 取整计费，独立空转 job 每轮白占 1 计费分钟，ops#209）。
+# clerk 文员：PR 合入／单据关闭落行 done、板视图首行、斜杠命令、
+# 定时扫描（跨仓对账／老化／静默／归档／斜杠命令扫描），口径见
+# by940528-sudo/muse-ops#27。
+# 自动事件与定时轮询默认 live；dispatch 可选 dry-run／shadow／
+# live／alert-drill。只用 pull_request；checkout 钉死基线分支，
+# clerk 代码只跑基线版、不跑 PR 头代码；concurrency 单组串行；
+# 只接本仓事件，自身评论跳过防回环。告警演练与文员同 job（每
+# job 按分钟向上取整计费，独立空转 job 每轮白占 1 计费分钟，
+# ops#209）。
 name: clerk
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, closed]
+  issues:
+    types: [closed] # 单据关闭：该单全部板行 done / 板视图
+  issue_comment:
+    types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）
   schedule:
     # 每 30 分钟（错开整点/半点高峰，降 schedule 投递延迟与丢弃）：
-    # 定时扫描（对账／老化／静默／归档）。名义 48 次/天。
+    # 定时扫描（对账／老化／静默／归档／斜杠命令扫描）。名义 48 次/天。
     - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       mode:
-        description: "运行模式（dry-run 只读；shadow 影子运行；live 真实写入；alert-drill 告警演练）。定时轮询固定 live"
+        description: "运行模式（dry-run 只读；shadow 影子运行；live 真实写入；alert-drill 告警演练）。自动事件与定时轮询固定 live"
         type: choice
         options: [dry-run, shadow, live, alert-drill]
         default: dry-run
