@@ -82,12 +82,25 @@ jobs:
           fi
       - name: Consume flag file
         if: ${{ steps.decide.outputs.via == 'flag' }}
+        # 推 main 带 rebase 重试（同 shadow 推板步口径）：checkout
+        # 后 main 有新提交时单发 push 必被拒、拖死整轮文员；重试
+        # 前先看远端标志是否已被别轮消费，已消费即视为完成。
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git rm -q clerk/alert-drill.pending
           git commit -q -m "[clerk] alert-drill flag consumed (outcome: ${{ steps.post.outputs.outcome }})"
-          git push -q origin HEAD:main
+          for i in 1 2 3; do
+            if git push -q origin HEAD:main; then exit 0; fi
+            git fetch -q origin main
+            if ! git cat-file -e origin/main:clerk/alert-drill.pending 2>/dev/null; then
+              echo "flag already consumed on origin/main"
+              exit 0
+            fi
+            git rebase -q origin/main || { git rebase --abort; exit 1; }
+          done
+          echo "consume flag: push to main failed after retries" >&2
+          exit 1
       - name: Capture event payload (fixture making)
         # 只留 dispatch 载荷作夹具；定时载荷无夹具价值，省每轮上传。
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'alert-drill' }}

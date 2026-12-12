@@ -3054,6 +3054,51 @@ class SlashScanTest(unittest.TestCase):
         self.assertEqual(acts[0]["update"]["set"]["owner"], "bai3")
         self.assertEqual(acts[0]["update"]["set"]["gen"], 4)
 
+    def test_handoff_rescan_multi_row_idempotent(self):
+        # 署名者同 ref 两行未 done：首扫只交 doing 行，来源评论
+        # 标记随交接落进行 meta；窗内逐轮重扫不再级联交第二行。
+        ev = self._ev(issue_comments={"59": [
+            self._comment(201, "[bai5] /handoff @bai3 断点在测算表")]})
+        stamps = {"bai3": {}, "bai5": {}}
+        rows = [self._row(), self._row(id=3, state="ready")]
+        acts = clerk_mod.plan_slash_scan(ev, rows, NOW_I, stamps)
+        self.assertEqual([a["kind"] for a in acts], ["handoff-row"])
+        self.assertEqual(acts[0]["update"]["id"], 2)
+        meta = acts[0]["update"]["set"]["meta"]
+        self.assertIn("handoff_src=c201", meta)
+        applied = [self._row(owner="bai3", gen=4, meta=meta),
+                   self._row(id=3, state="ready")]
+        for _ in range(3):
+            self.assertEqual(
+                clerk_mod.plan_slash_scan(ev, applied, NOW_I, stamps),
+                [])
+        # 交接行 done 后标记仍在，重扫同样短路
+        applied[0]["state"] = "done"
+        self.assertEqual(
+            clerk_mod.plan_slash_scan(ev, applied, NOW_I, stamps), [])
+
+    def test_needs_human_rescan_after_done_idempotent(self):
+        # /blocked 缺到期动作、/handoff 缺说明：needs-human 的
+        # src 带来源评论 id，建出的行 done 后窗内重扫不重建。
+        ev = self._ev(issue_comments={"59": [
+            self._comment(211, "[bai5] /blocked #123"),
+            self._comment(212, "[bai5] /handoff @bai3"),
+        ]})
+        stamps = {"bai3": {}, "bai5": {}}
+        acts = clerk_mod.plan_slash_scan(ev, [self._row()], NOW_I, stamps)
+        self.assertEqual([a["kind"] for a in acts],
+                         ["needs-human", "needs-human"])
+        srcs = [a["row"]["src"] for a in acts]
+        self.assertEqual(srcs, [
+            "needs-human:blocked-no-action:pings#59:bai5:c211",
+            "needs-human:handoff-no-note:pings#59:bai5:c212"])
+        rows = [self._row()] + [
+            self._row(id=10 + i, owner="bai5", state="done",
+                      kind="ask", src=s)
+            for i, s in enumerate(srcs)]
+        self.assertEqual(
+            clerk_mod.plan_slash_scan(ev, rows, NOW_I, stamps), [])
+
     def test_verdict_and_unauthorized_not_executed(self):
         ev = self._ev(pr_comments={"59": [
             self._comment(301, "[bai3] /verdict changes@abc1234 ｜ 理由"),

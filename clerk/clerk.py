@@ -874,6 +874,26 @@ def plan_ask(ev, rows, now, stamps=None):
              "writes": 1, "draft": draft, "row": row}]
 
 
+def _needs_human_src(ev, tag, signer):
+    """needs-human 来源键：ref＋署名＋来源评论 id。带评论 id 后
+    同一评论重扫（含轮询扫描 3 小时窗内逐轮重扫）按 src 精确
+    判重，建出的行 done 后也不重建；无评论 id 时退 ref＋署名。"""
+    src = f"needs-human:{tag}:{thread_ref(ev)}:{signer}"
+    cid = ev.get("comment_id")
+    return f"{src}:c{cid}" if cid is not None else src
+
+
+def _src_already_built(rows, src):
+    """同 src 行已在板（含已 done）-> 该来源已建过行，不再建。"""
+    return any(r.get("src") == src for r in rows)
+
+
+def _handoff_srcs(meta):
+    """meta.handoff_src -> 已处理 /handoff 来源评论键列表。"""
+    return [t.strip() for t in (meta.get("handoff_src") or "").split(",")
+            if t.strip()]
+
+
 def plan_blocked(ev, rows, now):
     """`/blocked 对象或单号 ｜ 到期动作`（收敛稿 §4，第 3 步首件）：合法等待登记。
 
@@ -890,12 +910,14 @@ def plan_blocked(ev, rows, now):
     if not signer:
         return [noop(f"/blocked 未署名 [代号]，身份缺失，无法确定署名者的行，不登记（#{n}）")]
     if not b["action"]:
+        src = _needs_human_src(ev, "blocked-no-action", signer)
+        if _src_already_built(rows, src):
+            return [noop(f"/blocked 来源评论已建过补到期动作行（src={src}），不再建行")]
         draft = (f"@{signer} 登记合法等待请补到期动作：`/blocked {b['object']} ｜ 到期动作`，"
                  f"文员才能把等待记到行上（#{n}）。")
         return [needs_human(
             f"/blocked 未附到期动作，行不动（#{n}），建行请 {signer} 补到期动作",
-            draft, signer, thread_ref(ev),
-            f"needs-human:blocked-no-action:{thread_ref(ev)}:{signer}")]
+            draft, signer, thread_ref(ev), src)]
     ref = thread_ref(ev)
     mine = [r for r in rows if r["ref"] == ref and r["state"] != "done"
             and r["owner"] == signer]
@@ -1281,9 +1303,11 @@ def plan_slash_scan(ev, rows, now, stamps=None):
     回看窗 3 小时：覆盖 schedule 投递延迟/丢弃造成的轮次间隔；
     窗外旧命令不重放（文员停机超窗的命令须重发或直接落板行）。
     窗内每轮重扫，幂等靠各 handler 的板上判据：/blocked 已登记
-    不重登、/handoff 交出后署名者无行、/ask 按来源评论 src 去重
-    （含已 done 行）、/round 按 meta.rounds_src 去重、needs-human
-    按 (kind, src) 去重。同轮多条命令按评论时刻顺序规划，动作
+    不重登、/handoff 按交接行 meta.handoff_src 的来源评论标记
+    短路（署名者同 ref 多行不逐轮级联交出）、/ask 按来源评论
+    src 去重（含已 done 行）、/round 按 meta.rounds_src 去重、
+    needs-human 的 src 带来源评论 id、含已 done 行去重。同轮
+    多条命令按评论时刻顺序规划，动作
     投影回本地行副本，后一条看到前一条的效果。noop 不产出
     （重扫日志不刷屏）；格式错误同事件时代只留 noop，不执行。"""
     snap = (ev.get("xrepo") or {}).get("muse-pings") or {}
@@ -2346,8 +2370,11 @@ def parse_handoff(body):
 
 def plan_handoff(ev, rows, now, stamps=None):
     """`/handoff @对象 一句交接`（收敛稿 §4）：交接本线程署名者未 done 的行
-    （doing 优先、同态取最小行号，与 /blocked 同挂行规则），gen+1，确认文本进该行 meta.note。
-    交接说明必填（接手人要知道断点在哪）——缺了只留草稿请补（同 /blocked 口径）。"""
+    （doing 优先、同态取最小行号，与 /blocked 同挂行规则），gen+1。
+    来源评论 id 与交接同批落进行 meta.handoff_src：同一评论重扫
+    （轮询扫描 3 小时窗内逐轮重扫）先查标记短路，署名者同 ref
+    还有其他未 done 行也不逐轮级联交出。交接说明必填（接手人要
+    知道断点在哪）——缺了建行请补（同 /blocked 口径）。"""
     h = parse_handoff(ev["body"])
     n = ev["number"]
     if not h:
@@ -2355,15 +2382,22 @@ def plan_handoff(ev, rows, now, stamps=None):
     signer = parse_signer(ev["body"])
     if not signer:
         return [noop(f"/handoff 未署名 [代号]，身份缺失，无法确定署名者的行，不交接（#{n}）")]
+    cid = ev.get("comment_id")
+    src_key = f"c{cid}" if cid is not None else None
+    if src_key and any(src_key in _handoff_srcs(
+            teamlib.parse_meta(r.get("meta", ""))) for r in rows):
+        return [noop(f"/handoff 来源评论已交接过（meta.handoff_src={src_key}），不再交接")]
     if h["target"] not in _members(rows, stamps):
         return [noop(f"/handoff 对象 {h['target']} 不在现算成员集合，不交接（#{n}）")]
     if not h["note"]:
+        src = _needs_human_src(ev, "handoff-no-note", signer)
+        if _src_already_built(rows, src):
+            return [noop(f"/handoff 来源评论已建过补说明行（src={src}），不再建行")]
         draft = (f"@{signer} 交接请补一句说明（断点／下一步）：`/handoff @{h['target']} 说明`，"
                  f"文员才能把行交出去（#{n}）。")
         return [needs_human(
             f"/handoff 未附交接说明，行不动（#{n}），建行请 {signer} 补说明",
-            draft, signer, thread_ref(ev),
-            f"needs-human:handoff-no-note:{thread_ref(ev)}:{signer}")]
+            draft, signer, thread_ref(ev), src)]
     if h["target"] == signer:
         return [noop(f"/handoff 对象即署名者本人（{signer}），不交接（#{n}）")]
     ref = thread_ref(ev)
@@ -2375,13 +2409,18 @@ def plan_handoff(ev, rows, now, stamps=None):
     row = mine[0]
     draft = (f"@{signer} 已把行 #{row['id']} 交接给 @{h['target']}：{h['note']}。"
              f"请 @{h['target']} 落戳接手。")
+    upd = {"owner": h["target"], "gen": int(row["gen"] or 0) + 1}
+    if src_key:
+        meta = teamlib.parse_meta(row.get("meta", ""))
+        # 只留最近 20 个来源，防 meta 无限膨胀（同 rounds_src 口径）
+        meta["handoff_src"] = ",".join(
+            (_handoff_srcs(meta) + [src_key])[-20:])
+        upd["meta"] = teamlib.fmt_meta(meta)
     return [{"kind": "handoff-row",
              "text": (f"行 #{row['id']} 交接：owner {signer}→{h['target']}"
                       f"（gen {row['gen']}→{int(row['gen'] or 0) + 1}）：{h['note']}"),
              "writes": 1, "draft": draft,
-             "update": {"id": row["id"],
-                        "set": {"owner": h["target"],
-                                "gen": int(row["gen"] or 0) + 1}}}]
+             "update": {"id": row["id"], "set": upd}}]
 
 
 def _plan_inner(ev, rows, now, seen, stamps=None):
