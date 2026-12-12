@@ -44,7 +44,7 @@
   戳）而沉默的 owner 生效——试点期板上还有未迁移者的真实活，误划会让
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
-子命令：next / add / claim / done / dispatch / cancel / retype / reap / quota / doctor
+子命令：next / add / claim / done / dispatch / cancel / retype / note / reap / quota / doctor
 add --design <出处URL>（拆分／派生单带出处，2026-12-12 用户指示）：设计稿、裁定帖、
 总单、方案等出处链接存行 meta，认领开工简报端出「开工前先读出处」；单正文顶部同贴
 链接。标题含 Phase／拆分／派生／子单／续办／返工／按设计等而未带 --design 时 add
@@ -64,13 +64,22 @@ cancel 销 pool 行（置 done，gen+1，meta 记 cancelled_by；名下行用 do
 veto/silence/check，只许转 pool 行或本人行，done 行不转）。claim 池行
 额度门有关行豁免：行 ref 的 PR 已合入/关闭时 claim→done 关行不经门
 （工具机械查 PR 状态，用户 2026-12-10 16:20 亲示；新活认领照旧拦）。
+note <id> [--branch X] [--next "一句话"] [--wo ops#261] 给本人行写
+交接现状三列（branch/next/wo，ops#261 Phase 0）：只许本人未 done 行，
+CAS 写、gen 不动（沿 retype/dispatch 口径），更新 updated，doing 行
+同动作续租（lease_until 沿 claim 口径 now+LEASE）；next 的行呈现与
+show 带出三列。next 另有「你在卡别人」段：本人非 done 行卡住的未
+done 行逐条列出（等待自被卡行 updated 起算，超 1 小时标【超1h】），
+无卡人整段不打印。stuck 新增 blocker_idle 判据（被卡等待与 blocker
+行 updated 静默双超 1 小时），纳入 --strict 退出码。
 quota 为只读视图：成员集合＝derive_members 现算（stamps/ 全部文件 ∪
 board 出现过的 owner，新人落戳或被派单即自动入表）过 bai+数字形状关，
 逐人列最后戳时刻与戳内余量；无戳者显式列「未迁移、无数据」，
 不静默缺席。
 身份：环境变量 TEAM_USER 或 --as <代号>（bai+数字，如 bai0、bai7）。
 行列：id owner state blocked_by lease_until gen ref title updated
-kind src due holder meta（后五列为 ops #27 外部评审新增，旧行缺列视为空；
+kind src due holder meta branch next wo（kind..meta 五列为 ops #27
+外部评审新增、branch/next/wo 三列为 ops#261 Phase 0 新增，旧行缺列视为空；
 解析／序列化／ref／戳／额度的正本在 teamlib.py，两边共用一份）。
 （updated 为实现必需的附加列：最后状态变更 epoch，T1 回收判据靠它。
 blocked_by 为逗号分隔的行号或自由文本，如 bai0＝外部人为门控，
@@ -101,7 +110,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v21"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v22"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1099,6 +1108,12 @@ def fmt_row(r, by_id=None):
     by = teamlib.superseded_by_id(r)
     if by is not None:
         s += f"（已被 #{by} 取代）"
+    _note = [f"分支 {r['branch']}" if r.get("branch") else "",
+             f"下一步：{r['next']}" if r.get("next") else "",
+             f"工单 {r['wo']}" if r.get("wo") else ""]
+    _note = [x for x in _note if x]
+    if _note:
+        s += "（" + "；".join(_note) + "）"
     return s
 
 
@@ -1310,6 +1325,11 @@ def cmd_next(me):
         print("-- 等我审的 --")
         for r in mine_review:
             print("  " + fmt_row(r, by_id) + row_note(r, by_id))
+    _blocking = teamlib.blocking_lines(rows, me, t)
+    if _blocking:
+        print("-- ⚠ 你在卡别人（等待自被卡行 updated 起算） --")
+        for _line in _blocking:
+            print("  " + _line)
     print("-- 我被卡住的 --")
     for r in mine_blocked:
         print("  " + fmt_row(r, by_id) + row_note(r, by_id))
@@ -1388,6 +1408,25 @@ def apply_supersedes(rows, new_row, old_ids, me, t):
     return olds
 
 
+LONGFLOW_WORDS = ("总单", "总任务", "全量", "全流程", "长流程", "多阶段",
+                  "联调终清", "终清", "收口总")
+
+
+def longflow_notice(title):
+    """长流程形态识别（纯函数）：标题呈总单/多阶段形态时给拆分提示。
+
+    活的推进靠依赖链路单：能拆的直接拆成链路单进池、blocked_by 排
+    依赖、子单带出处引用，拆分单使命完成即关，不留总单长期挂账。
+    只提示不拒绝落行——确属单件的照常推进。"""
+    hit = [w for w in LONGFLOW_WORDS if w in (title or "")]
+    if not hit:
+        return None
+    return ("notice: 标题呈长流程形态（" + "/".join(hit) + "）：能拆的"
+            "拆成依赖链路单进池（blocked_by 排依赖、子单顶部引用出处"
+            "单/设计），拆分完成即关拆分单，不留总单挂账；确属单件"
+            "可在单内写明关闭条件后照常推进")
+
+
 def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
@@ -1413,7 +1452,8 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
                "ref": teamlib.normalize_ref(ref),
                "title": teamlib.clean_field(title), "updated": t,
                "kind": "", "src": "", "due": 0, "holder": "",
-               "meta": teamlib.fmt_meta({"design": design}) if design else ""}
+               "meta": teamlib.fmt_meta({"design": design}) if design else "",
+               "branch": "", "next": "", "wo": ""}
         olds = apply_supersedes(rows, row, list(supersedes), me, t)
         rows.append(row)
         writes = [(row, None)] + writes_of(rows, shas, {o["id"] for o in olds})
@@ -1429,6 +1469,9 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design=""):
     for o in olds:
         print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，"
               f"gen={o['gen']}，不再催办／回弹）")
+    notice = longflow_notice(title)
+    if notice:
+        print(notice)
     for d in near:
         print(f"notice: open row #{d} shares ref+owner with the new row "
               f"(possible duplicate; close one if it is)")
@@ -1651,6 +1694,58 @@ def cmd_retype(me, tid, kind):
 
     (r, old), _, _ = commit(fn, f"team retype #{tid} by {me}")
     print(f"retyped #{r['id']} kind {old or '(空)'}->{kind} title={r['title']}")
+    return 0
+
+
+def cmd_note(me, tid, branch=None, next_step=None, wo=None):
+    """给本人行写交接现状三列（ops#261 Phase 0）：branch 在办分支／
+    next 下一步一句话／wo 工单 ref。只许本人未 done 行（交接现状
+    只有行主写得准，别人写就是替人报状态）；至少给一列，空串＝
+    清该列。CAS 写沿 commit 写路（快照 sha 校验、冲突重读重算），
+    gen 不动（沿 retype/dispatch：不是转球不围栏旧引用）；更新
+    updated，doing 行同动作续租（lease_until 沿 claim 口径
+    now+LEASE，真动手信号），ready 行无租约可续、只更新 updated。"""
+    if branch is None and next_step is None and wo is None:
+        raise BusinessError(
+            'note 至少给一列：--branch X / --next "一句话" / --wo ops#261')
+    if wo and teamlib.parse_ref(wo) is None:
+        raise BusinessError(
+            f"wo 非法：{wo!r}（须为工单 ref，如 ops#261）")
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        by_id = {r["id"]: r for r in rows}
+        r = by_id.get(tid)
+        if r is None:
+            raise BusinessError(f"no such task #{tid}")
+        if r["owner"] != me:
+            raise BusinessError(
+                f"#{tid} owned by {r['owner']}：note 只许写本人行")
+        if r["state"] == "done":
+            raise BusinessError(f"#{tid} 已 done，不写交接现状")
+        conflict = holder_conflict(r, me)
+        if conflict:
+            raise BusinessError(
+                f"#{tid} 由你另一会话持有（holder={conflict}），不写 note")
+        if branch is not None:
+            r["branch"] = teamlib.clean_field(branch)
+        if next_step is not None:
+            r["next"] = teamlib.clean_field(next_step)
+        if wo is not None:
+            r["wo"] = teamlib.normalize_ref(wo) if wo else ""
+        r["updated"] = t
+        if r["state"] == "doing":
+            r["lease_until"] = t + LEASE
+        return writes_of(rows, shas, {tid}), r
+
+    r, _, _ = commit(fn, f"team note #{tid} by {me}")
+    print(f"noted #{r['id']} branch={r.get('branch') or '-'} "
+          f"next={r.get('next') or '-'} wo={r.get('wo') or '-'}"
+          + (f" lease_until={r['lease_until']}"
+             f"（租约至 {fmt_jst(r['lease_until'], '%m-%d %H:%M')} JST）"
+             if r["state"] == "doing" else "")
+          + f" title={r['title']}")
     return 0
 
 
@@ -2167,6 +2262,24 @@ def bai0():
                     print("retype needs <id> <kind>", file=sys.stderr)
                 return 2
             return cmd_retype(me, tid, rest[1])
+        if cmd == "note":
+            rest = args[1:]
+            tid = _row_id_arg(rest, "note")
+            if tid is None:
+                return 2
+            vals = {"--branch": None, "--next": None, "--wo": None}
+            i = 1
+            while i < len(rest):
+                if rest[i] in vals and i + 1 < len(rest):
+                    vals[rest[i]] = rest[i + 1]
+                    i += 2
+                else:
+                    print('usage: team note <行号> [--branch X] '
+                          '[--next "一句话"] [--wo ops#261] --as <代号>',
+                          file=sys.stderr)
+                    return 2
+            return cmd_note(me, tid, branch=vals["--branch"],
+                            next_step=vals["--next"], wo=vals["--wo"])
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
             tid = _row_id_arg(rest, "done")

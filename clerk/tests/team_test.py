@@ -333,6 +333,80 @@ class CancelRetypeTest(unittest.TestCase):
             team.cmd_retype("bai5", 5, "bogus")
 
 
+class NoteTest(unittest.TestCase):
+    """ops#261 Phase 0 team note：本人行写 branch/next/wo 三列。
+    mock begin/commit（同 CancelRetypeTest 口径）。"""
+
+    def run_cmd(self, fn_call, rows):
+        import contextlib
+        import io
+        orig = (team.begin, team.commit)
+        out = io.StringIO()
+        team.begin = lambda m, write_stamp=False: T
+
+        def fake_commit(fn, message):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.commit = fake_commit
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = fn_call()
+        finally:
+            team.begin, team.commit = orig
+        return rc, out.getvalue()
+
+    def test_note_own_doing_row_renews_lease(self):
+        row = mkrow(id=5, owner="bai6", state="doing", gen=2,
+                    lease_until=T + 60, updated=T - 1000)
+        rc, out = self.run_cmd(
+            lambda: team.cmd_note("bai6", 5, branch="work/bai6/x",
+                                  next_step="等复审", wo="ops#261"),
+            [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["branch"], row["next"], row["wo"]),
+                         ("work/bai6/x", "等复审", "ops#261"))
+        self.assertEqual(row["updated"], T)
+        self.assertEqual(row["lease_until"], T + team.LEASE)  # 沿 claim 续租
+        self.assertEqual(row["gen"], 2)  # gen 不动（非转球）
+        self.assertIn("noted #5", out)
+
+    def test_note_partial_and_clear(self):
+        row = mkrow(id=5, owner="bai6", state="ready",
+                    branch="work/bai6/x", next="旧下一步", wo="ops#261")
+        self.run_cmd(lambda: team.cmd_note("bai6", 5, next_step="新下一步"),
+                     [row])
+        self.assertEqual((row["branch"], row["next"], row["wo"]),
+                         ("work/bai6/x", "新下一步", "ops#261"))
+        self.assertEqual(row["lease_until"], 0)  # ready 无租约可续
+        self.run_cmd(lambda: team.cmd_note("bai6", 5, branch=""), [row])
+        self.assertEqual(row["branch"], "")
+
+    def test_note_refused_cases(self):
+        other = mkrow(id=5, owner="bai4", state="doing")
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_note("bai6", 5, branch="x"),
+                         [other])
+        done = mkrow(id=5, owner="bai6", state="done")
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_note("bai6", 5, branch="x"),
+                         [done])
+        own = mkrow(id=5, owner="bai6", state="doing")
+        with self.assertRaises(team.BusinessError):
+            team.cmd_note("bai6", 5)  # 一列都不给
+        with self.assertRaises(team.BusinessError):
+            team.cmd_note("bai6", 5, wo="随便写写")  # wo 须为工单 ref
+
+    def test_fmt_row_shows_note_columns(self):
+        row = mkrow(id=5, owner="bai6", state="doing",
+                    branch="work/bai6/x", next="等复审", wo="ops#261")
+        text = team.fmt_row(row)
+        self.assertIn("分支 work/bai6/x", text)
+        self.assertIn("下一步：等复审", text)
+        self.assertIn("工单 ops#261", text)
+        self.assertNotIn("分支", team.fmt_row(mkrow(id=6)))
+
+
 class WritePathTest(unittest.TestCase):
     """评审第四节：新行号冲突只 id+1 重试（不整笔重读）；读路读盘。"""
 
@@ -1271,5 +1345,11 @@ class AddDesignLinkTest(unittest.TestCase):
         self.assertIn("--design", out)
 
 
+class LongflowNoticeTest(unittest.TestCase):
+    def test_longflow_title_notice_and_plain_none(self):
+        self.assertIn("依赖链路单", team.longflow_notice("[总单] 全量联调终清"))
+        self.assertIsNone(team.longflow_notice("修 rolling 摘要计数"))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
