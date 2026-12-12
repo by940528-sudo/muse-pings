@@ -35,7 +35,9 @@
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
       "issue_comments": {"<单号>": [{"id", "body", "created_at",
-                                      "html_url"}...]
+                                      "html_url",
+                                      "author_association",
+                                      "author_login"}...]
                                           # 仅 muse-ops：全部开放单评论
                                           # （文员自动关单证据面＋评论请裁
                                           # 捕手，ops#143）；读取失败该号
@@ -244,7 +246,9 @@ class XRepoSource:
                     {"id": c.get("id"),
                      "body": c.get("body") or "",
                      "created_at": c.get("created_at") or "",
-                     "html_url": c.get("html_url") or ""}
+                     "html_url": c.get("html_url") or "",
+                     "author_association": c.get("author_association"),
+                     "author_login": (c.get("user") or {}).get("login")}
                     for c in data]
             except Exception as e:
                 ops["issue_comments"][str(n)] = None
