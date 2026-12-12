@@ -94,6 +94,8 @@ def refresh_narrative(narrative, rows_for_ref):
     if not situation:
         return narrative
     base = _BOARD_SITUATION_RE.sub("", (narrative or "").strip()).strip()
+    if re.fullmatch(r"板况：.*", base):
+        base = ""  # 缺块插入写的纯机械叙事整段剥掉，不当人工叙事保留
     if not base or base == "现状见活板":
         return f"板况：{situation}"
     return f"{base}〔板况：{situation}〕"
@@ -154,8 +156,8 @@ def recap_report(items):
         hdr = parse_recap_header(it.get("body") or "")
         if hdr is None:
             continue
-        parsed.append((it.get("number"), hdr))
-    for number, hdr in sorted(parsed, key=lambda x: x[0] or 0):
+        parsed.append((it.get("number"), hdr, it.get("closed_at") or ""))
+    for number, hdr, _closed in sorted(parsed, key=lambda x: (x[2] or "9999", x[0] or 0)):  # 按关闭时序链式校验，closed_at 缺失回退单号序
         checked += 1
         problems = []
         home = hdr["归口"]
@@ -172,6 +174,10 @@ def recap_report(items):
                 "重复，疑双计")
         else:
             evidence_seen[hdr["证据指针"]] = number
+        if home and not (inc is not None and inc > 0):
+            declared_bad = _parse_int(hdr["计数至"]) if hdr["计数至"] else None
+            if declared_bad is not None:
+                last_declared[home] = declared_bad  # 阻断级联误报
         if home and inc is not None and inc > 0:
             totals[home] = totals.get(home, 0) + inc
             declared = _parse_int(hdr["计数至"]) if hdr["计数至"] else None
