@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""跨仓 CI lint（设计 §8 Phase 0，by940528-sudo/muse-ops#261/#269 未决2）。
+"""跨仓 CI lint（设计 §8 Phase 0 by940528-sudo/muse-ops#261/#269 未决2；
+PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）。
 
 正本：by940528-sudo/muse-ops .github/scripts/cross-repo-ci-lint.py；
 其余仓同版 vendored 副本，改口径先改正本再同步各仓（版本号见 VERSION）。
 覆盖 BRIEF 4/6/8/9/11/17 的机械部分：
- 4 PR base 校验＋正文必填栏；6 新单仓 lint；8 引用防误链；
+ 4 PR base 校验＋正文必填栏＋PR 头 Agent: baiN 机读行（作者识别以此为准，
+   与正文执行人及所引板行 owner 一致）；6 新单仓 lint；8 引用防误链；
  9 落后/冲突；11 中大件先例核对非空；17 archive 落点。
+存量 PR 无 Agent 行不设豁免：下次 edited/synchronize/reopened 触发本校验
+即红，作者在正文首部补 Agent: baiN 后转绿，未补不合入。
 仓清单与 muse-pings teamlib.REPO_REGISTRY 对齐（六仓，含 muse-math）。
 """
 import json, os, re, subprocess, sys
 
-VERSION = "1"
+VERSION = "2"
 OWNER = "by940528-sudo"
 # 仓全名 -> (ref 短名, PR 目标分支)
 REPOS = {
@@ -34,6 +38,78 @@ def check_pr_body(body):
     body = body or ""
     return [f"PR 正文缺「{k}」栏" for k in ("代次", "审查者", "做了什么", "证据", "未决点")
             if k not in body]
+
+HEAD_WINDOW = 5  # PR 首部窗口（行数），与文员机读行解析窗口对齐
+
+def _head_lines(body):
+    # 状态块引用行（> 开头）不参与机读判读，防块内板行/字段误认
+    return [ln for ln in (body or "").splitlines()[:HEAD_WINDOW]
+            if not ln.lstrip().startswith(">")]
+
+def parse_agent(body):
+    """返回 (agent, board_row)：agent 为首部恰一行的 Agent: baiN 值，
+    board_row 为首部所引作者工作板行号（无则 None）。"""
+    head = "\n".join(_head_lines(body))
+    vals = re.findall(r"(?m)^Agent:[ \t]*(bai\d+)[ \t]*$", head)
+    agent = vals[0] if len(vals) == 1 else None
+    m = re.search(r"板行\s*[:：]?\s*(\d+)", head)
+    return agent, (int(m.group(1)) if m else None)
+
+def check_agent(body, board_owner=None):
+    """PR 头 Agent 机读行校验（设计 §4.3）：首部恰一行 Agent: baiN，
+    与正文执行人（若写）及所引板行 owner（board_owner 传入时）一致。
+    board_owner 由 main 按 parse_agent 的板行号现读活板传入。"""
+    head = "\n".join(_head_lines(body))
+    vals = re.findall(r"(?m)^Agent:[ \t]*(bai\d+)[ \t]*$", head)
+    if not vals:
+        return ["PR 头缺 Agent 机读行：正文首部加一行「Agent: baiN」（baiN 换本人代号，"
+                "模板 .github/pull_request_template.md）；存量 PR 下次编辑/推新头时补齐，未补不合入"]
+    if len(vals) > 1:
+        return [f"PR 头 Agent 机读行须恰一行，现 {len(vals)} 行：{vals}"]
+    agent = vals[0]
+    fails = []
+    m = re.search(r"执行人\s*[:：]\s*(bai\d+)", head)
+    if m and m.group(1) != agent:
+        fails.append(f"PR 头 Agent: {agent} 与正文执行人 {m.group(1)} 不一致，作者识别以 Agent 行为准")
+    if board_owner is not None and board_owner != agent:
+        _, row = parse_agent(body)
+        fails.append(f"PR 头 Agent: {agent} 与板行 {row} owner={board_owner} 不一致："
+                     "板行须引作者本人工作行，Agent 须为该行 owner")
+    return fails
+
+def fetch_board_owner(row):
+    """现读 muse-pings 活板行 owner；返回 (owner, error)，二者恰一非空。
+    muse-pings 为公开仓，先带 GH_TOKEN 读（额度高），403/401 时无凭据重试。"""
+    import urllib.error, urllib.request
+    url = (f"https://api.github.com/repos/{OWNER}/muse-pings"
+           f"/contents/board/{row}.tsv?ref=main")
+    attempts = []
+    if os.environ.get("GH_TOKEN"):
+        attempts.append({"Authorization": f"Bearer {os.environ['GH_TOKEN']}"})
+    attempts.append({})
+    last = None
+    for extra in attempts:
+        req = urllib.request.Request(url, headers={
+            "Accept": "application/vnd.github.raw", **extra})
+        try:
+            text = urllib.request.urlopen(req, timeout=15).read().decode()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None, f"板行 {row} 在 muse-pings 活板不存在：PR 首部板行号写错或行未落板"
+            last = f"HTTP {e.code}"
+            continue
+        except Exception as e:  # 网络层失败不冒充板行不存在
+            last = type(e).__name__
+            continue
+        lines = text.splitlines()
+        if len(lines) >= 2:
+            cols = lines[0].split("\t")
+            vals = lines[1].split("\t")
+            if "owner" in cols and len(vals) > cols.index("owner"):
+                return vals[cols.index("owner")], None
+        return None, f"板行 {row} 活板行解析失败：表头/行列不齐"
+    return None, f"板行 {row} owner 现读失败（{last}）：活板读不到时不放行，稍后重跑 CI"
+
 
 def check_refs(text):
     text = text or ""
@@ -114,6 +190,14 @@ def main():
         fails += check_refs((pr.get("title") or "") + "\n" + (pr.get("body") or ""))
         if not release:
             fails += check_pr_body(pr.get("body"))
+        _, board_row = parse_agent(pr.get("body"))
+        if board_row is not None:
+            owner, err = fetch_board_owner(board_row)
+            fails += check_agent(pr.get("body"), owner)
+            if err:
+                fails.append(err)
+        else:
+            fails += check_agent(pr.get("body"))
         paths = git("diff", "--name-only", pr["base"]["sha"], pr["head"]["sha"]).stdout.split()
         stat = git("diff", "--numstat", pr["base"]["sha"], pr["head"]["sha"]).stdout
         lines = sum(int(a) + int(d) for a, d, *_ in
@@ -131,3 +215,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
