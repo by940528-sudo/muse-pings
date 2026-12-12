@@ -1225,11 +1225,6 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
                         text.index("[新落我名下]"))
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
-
-
 class AddDesignLinkTest(unittest.TestCase):
     """拆分开单带原设计（2026-12-12 用户指示）：--design 存 meta、
     认领简报端出开工先读；标题像拆分单未带链接时 add 当场提示。"""
@@ -1274,3 +1269,7 @@ class AddDesignLinkTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("notice:", out)
         self.assertIn("--design", out)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
