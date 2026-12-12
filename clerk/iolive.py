@@ -218,7 +218,8 @@ class BoardWriter:
                 try:
                     new_body = bookkeep.splice_status_block(
                         (cur or {}).get("body") or "",
-                        pb.get("row_ids") or [], pb.get("used"))
+                        pb.get("row_ids") or [], pb.get("used"),
+                        rows=pb.get("rows"))
                 except bookkeep.AmbiguousStatusBlock:
                     # B1：重读后首部形似块认不准——出声失败待人工，
                     # 不盲插双块。

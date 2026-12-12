@@ -144,7 +144,7 @@ class XRepoSource:
         for repo in repos:
             full = f"{OWNER}/{repo}"
             entry = {"open_prs": [], "open_issues": [], "merged_prs": [],
-                     "closed_prs": [],
+                     "closed_prs": [], "closed_issues": [],
                      "issue_bodies": {}, "issue_states": {},
                      "issue_comments": {}, "pr_comments": {},
                      "pr_heads": {}, "degraded": []}
@@ -181,6 +181,10 @@ class XRepoSource:
                 entry["closed_prs"] = [
                     self._pr_item(it) for it in closed
                     if "pull_request" in it]
+                entry["closed_issues"] = [
+                    {**self._pr_item(it),
+                     "closed_at": it.get("closed_at") or ""}
+                    for it in closed if "pull_request" not in it]
                 nums = []
                 for pr in entry["merged_prs"]:
                     nums += ghsource.linked_issue_numbers(pr["body"])
@@ -373,3 +377,4 @@ class XRepoSource:
                     f"muse-pings#{n} 评论读取失败"
                     f"（{type(e).__name__}: {e}），斜杠命令扫描"
                     f"本轮跳过该单")
+
