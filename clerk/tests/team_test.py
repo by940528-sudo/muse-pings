@@ -1225,6 +1225,12 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
                         text.index("[新落我名下]"))
 
 
+
+class LongflowNoticeTest(unittest.TestCase):
+    def test_longflow_title_notice_and_plain_none(self):
+        self.assertIn("依赖链路单", team.longflow_notice("[总单] 全量联调终清"))
+        self.assertIsNone(team.longflow_notice("修 rolling 摘要计数"))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
