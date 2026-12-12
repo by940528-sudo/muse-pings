@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""文员四账机械化测试（C5 T1-T4，板行 1729，by940528-sudo/muse-ops#349）。
+
+T1 跨仓轮次计数（plan_xrepo_rounds）、T2 墙钟 50/100/升 bai0
+（mech.wallclock_stage＋plan_wallclock_scan）；T3 状态块与 T4
+复盘校验已有实现，测试在 mech_test.py（StatusBlockSituationTest
+／RecapReportTest），本文件只补 T1/T2 与计数继承。
+
+用法：python3 clerk/tests/four_ledgers_test.py [-v]
+"""
+import os
+import sys
+import unittest
+from datetime import datetime, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+import clerk as clerk_mod  # noqa: E402
+import mech  # noqa: E402
+import teamlib  # noqa: E402
+
+NOW = 1797200000
+
+
+def row(id, owner="pool", state="ready", ref="ops#349", kind="review",
+        meta="", src="", title="[审] muse-ops PR #355"):
+    return {"id": id, "owner": owner, "state": state, "blocked_by": [],
+            "lease_until": 0, "gen": 1, "ref": ref, "title": title,
+            "updated": NOW, "kind": kind, "src": src, "due": 0,
+            "holder": "", "meta": meta}
+
+
+def iso(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+
+
+class WallclockPureTest(unittest.TestCase):
+    def test_size_class_declaration(self):
+        self.assertEqual(mech.parse_size_class("活", "大小：大件\n正文"),
+                         "大件")
+        self.assertEqual(mech.parse_size_class("[小件] 活", ""), "小件")
+        # 正文随口提及不认，无声明默认中件
+        self.assertEqual(mech.parse_size_class(
+            "活", "讨论小件与大件分档口径"), "中件")
+
+    def test_stages(self):
+        created = NOW - 24 * 3600
+        self.assertEqual(mech.wallclock_stage(created, NOW, "中件")[0], 50)
+        self.assertEqual(mech.wallclock_stage(
+            NOW - 48 * 3600, NOW, "中件")[0], 100)
+        self.assertEqual(mech.wallclock_stage(
+            NOW - 72 * 3600, NOW, "中件")[0], "bai0")
+        self.assertIsNone(mech.wallclock_stage(
+            NOW - 3600, NOW, "中件")[0])
+        self.assertIsNone(mech.wallclock_stage(0, NOW, "中件")[0])
+        self.assertEqual(mech.wallclock_stage(
+            NOW - 12 * 3600, NOW, "小件")[0], 50)
+
+
+class WallclockScanTest(unittest.TestCase):
+    def _ev(self, issues):
+        return {"xrepo": {"muse-ops": {"open_issues": issues}},
+                "archived_srcs": []}
+
+    def test_three_stages_and_dedup(self):
+        issues = [
+            {"number": 1, "title": "过半单", "body": "",
+             "created_at": iso(NOW - 25 * 3600)},
+            {"number": 2, "title": "到期单", "body": "大小：小件",
+             "created_at": iso(NOW - 25 * 3600)},
+            {"number": 3, "title": "升级单", "body": "",
+             "created_at": iso(NOW - 80 * 3600)},
+            {"number": 4, "title": "新单", "body": "",
+             "created_at": iso(NOW - 3600)},
+            {"number": 5, "title": "某总单", "body": "",
+             "created_at": iso(NOW - 200 * 3600)},
+        ]
+        actions = clerk_mod.plan_wallclock_scan(self._ev(issues), [], NOW)
+        by_src = {a["row"]["src"]: a for a in actions}
+        self.assertEqual(set(by_src), {"wallclock-50:muse-ops#1",
+                                       "wallclock-100:muse-ops#2",
+                                       "wallclock-bai0:muse-ops#3"})
+        self.assertEqual(by_src["wallclock-bai0:muse-ops#3"]
+                         ["row"]["owner"], "bai0")
+        self.assertIn("墙钟过半",
+                      by_src["wallclock-50:muse-ops#1"]["row"]["title"])
+        # 已落行同阶段不重落（板+归档双查）
+        rows = [row(9, ref="ops#1", kind="check",
+                    src="wallclock-50:muse-ops#1")]
+        ev = self._ev(issues)
+        ev["archived_srcs"] = ["wallclock-100:muse-ops#2"]
+        actions = clerk_mod.plan_wallclock_scan(ev, rows, NOW)
+        self.assertEqual([a["row"]["src"] for a in actions],
+                         ["wallclock-bai0:muse-ops#3"])
+
+    def test_rounds_exhausted_skips_wallclock(self):
+        issues = [{"number": 7, "title": "耗尽单", "body": "",
+                   "created_at": iso(NOW - 100 * 3600)}]
+        rows = [row(9, ref="ops#7",
+                    meta=teamlib.fmt_meta({"rounds": "3"}))]
+        self.assertEqual(
+            clerk_mod.plan_wallclock_scan(self._ev(issues), rows, NOW),
+            [])
+
+
+PR_BODY = "Agent: bai2\n单：by940528-sudo/muse-ops#349\n执行人：bai2｜审查者：pool\n"
+
+
+def verdict_comment(cid, signer="bai9", action="changes", ts=NOW - 3600):
+    return {"id": cid, "created_at": iso(ts),
+            "author_association": "OWNER",
+            "body": f"[bai9 一审] /verdict {action}@abc1234 ｜ 理由一二三"}
+
+
+class XrepoRoundsTest(unittest.TestCase):
+    def _data(self, comments):
+        return {"open_prs": [{"number": 355, "title": "[bai2] 活",
+                              "body": PR_BODY}],
+                "pr_comments": {"355": comments}}
+
+    def test_changes_counted_ledger_and_idempotent(self):
+        rows = [row(10, owner="bai9"), row(11, owner="bai2",
+                                           kind="work", ref="ops#349")]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data([verdict_comment(101)]), rows, {})
+        kinds = [a["kind"] for a in actions]
+        self.assertEqual(kinds, ["rounds-count", "rounds-ledger"])
+        meta = teamlib.parse_meta(actions[0]["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "1")
+        self.assertIn("c101=1", meta["rounds_src"])
+        ledger = actions[1]["comment"]
+        self.assertEqual((ledger["repo"], ledger["number"]),
+                         ("muse-ops", 349))
+        self.assertTrue(ledger["body"].startswith(
+            "轮次：1/3｜事件：打回｜经手：bai9"))
+        # 已计数重扫不重复 +1、不重发账
+        rows2 = [row(10, owner="bai9",
+                     meta=actions[0]["update"]["set"]["meta"])]
+        self.assertEqual(clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data([verdict_comment(101)]), rows2, {}),
+            [])
+
+    def test_warning_and_exhausted_decide_row(self):
+        comments = [verdict_comment(101, ts=NOW - 7200),
+                    verdict_comment(102, ts=NOW - 3600)]
+        rows = [row(10, owner="bai9")]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows, {})
+        kinds = [a["kind"] for a in actions]
+        self.assertIn("rounds-warning-row", kinds)
+        warn = next(a for a in actions
+                    if a["kind"] == "rounds-warning-row")
+        self.assertEqual(warn["row"]["owner"], "pool")
+        # 第三轮耗尽落 decide 行，当事人含作者与经手人
+        comments.append(verdict_comment(103, ts=NOW - 60))
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows, {})
+        dec = next(a for a in actions
+                   if a["kind"] == "rounds-exhausted-row")
+        self.assertEqual(dec["row"]["kind"], "decide")
+        parties = teamlib.parse_meta(dec["row"]["meta"])["parties"]
+        self.assertEqual(set(parties.split(",")), {"bai2", "bai9"})
+
+    def test_round_cmd_party_gate(self):
+        comments = [
+            {"id": 201, "created_at": iso(NOW - 3600),
+             "author_association": "OWNER",
+             "body": "[bai2] /round 异议往返 ｜ 异议成立重审"},
+            {"id": 202, "created_at": iso(NOW - 1800),
+             "author_association": "OWNER",
+             "body": "[bai5] /round 改派重开 ｜ 无关署名不计"},
+        ]
+        rows = [row(10, owner="bai9"), row(11, owner="bai5",
+                                           kind="work")]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows, {})
+        count = next(a for a in actions if a["kind"] == "rounds-count")
+        meta = teamlib.parse_meta(count["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "1")
+        self.assertIn("c201=1", meta["rounds_src"])
+
+    def test_rounds_meta_inheritance(self):
+        rows = [row(10, state="done",
+                    meta=teamlib.fmt_meta(
+                        {"rounds": "2", "rounds_src": "c101=1,c102=2"}))]
+        meta = clerk_mod._rounds_meta(rows)
+        self.assertEqual(meta["rounds"], "2")
+        self.assertIn("c102=2", meta["rounds_src"])
+        self.assertEqual(clerk_mod._rounds_meta([row(10)]), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
