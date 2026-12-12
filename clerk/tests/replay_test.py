@@ -1982,7 +1982,10 @@ class Ops197VerdictRowsTest(unittest.TestCase):
                 [], comments)
 
     def test_snapshot_fetches_pr_comments_and_head(self):
-        # xrepos 快照补开放 PR 评论；头只在评论含 /verdict 时补
+        # xrepos 快照补开放 PR 评论；verdict 头（pr_heads）只在评论
+        # 含 /verdict 时补；CI 面（pr_checks，2026-12-13 先行件）
+        # 则全开放 PR 补 pulls 状态，401 亦在内、其 pulls 读取
+        # 失败记 None＋降级，不拖垮快照。
         import xrepos
         calls = []
 
@@ -2023,7 +2026,12 @@ class Ops197VerdictRowsTest(unittest.TestCase):
                          {"sha": "abc1234deadbeef",
                           "ts": "2026-12-12T00:30:00Z"})
         self.assertNotIn("401", entry["pr_heads"])
-        self.assertNotIn("pulls/401", calls)
+        self.assertIn("pulls/401", calls)  # CI 面全 PR 补状态
+        self.assertIsNone(entry["pr_checks"]["401"])
+        self.assertEqual(entry["pr_checks"]["400"]["sha"],
+                         "abc1234deadbeef")
+        self.assertEqual(entry["pr_checks"]["400"]["checks_error"],
+                         "404")
 
 
 class Ops94Test(unittest.TestCase):
@@ -3233,6 +3241,100 @@ class SlashScanTest(unittest.TestCase):
         acts = clerk_mod.plan_slash_scan(
             ev, [row], NOW_I, {"bai3": {}, "bai5": {}})
         self.assertIn("rounds-count", [a["kind"] for a in acts])
+
+class CiRedReminderTest(unittest.TestCase):
+    """CI 红提醒（用户 2026-12-13 先行件）：精确 check-runs 红落
+    作者返工行；令牌无 Checks 权限退 mergeable_state 持续判读
+    （头龄门槛内不落）；同头去重、手工行覆盖；回绿/关 PR 自动销。"""
+
+    SHA = "b1a330066915e80bf82d209397528a52c9653191"
+
+    def _data(self, info, closed=()):
+        return {"open_prs": [{
+                    "number": 347, "title": "[bai2] 服务结算",
+                    "body": "状态：交池审｜审查者：pool"}],
+                "closed_prs": [{"number": n, "merged_at": ""}
+                               for n in closed],
+                "pr_checks": {"347": info}}
+
+    def _row(self, **kw):
+        r = {"id": 9, "owner": "bai2", "state": "ready",
+             "blocked_by": [], "lease_until": 0, "gen": 1,
+             "ref": "trpg#347", "title": "[返工] CI", "updated": NOW_I,
+             "kind": "work", "src": "clerk-ci-TRPG-muse-347-b1a3300",
+             "due": 0, "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def _plan(self, info, rows=(), closed=()):
+        return clerk_mod.plan_xrepo_ci_rows(
+            "TRPG-muse", self._data(info, closed), list(rows), NOW_I,
+            {"bai2": {}, "bai8": {}})
+
+    def test_precise_red_lands_author_row(self):
+        acts = self._plan({
+            "sha": self.SHA, "ts": "", "mergeable_state": "unstable",
+            "checks": [{"name": "lint", "status": "completed",
+                        "conclusion": "failure"},
+                       {"name": "test", "status": "in_progress",
+                        "conclusion": ""}],
+            "checks_error": ""})
+        self.assertEqual(len(acts), 1)
+        row = acts[0]["row"]
+        self.assertEqual((row["owner"], row["kind"], row["ref"]),
+                         ("bai2", "work", "trpg#347"))
+        self.assertEqual(row["src"],
+                         "clerk-ci-TRPG-muse-347-b1a3300")
+        self.assertIn("红项：lint", row["title"])
+
+    def test_unstable_fallback_needs_head_age(self):
+        from datetime import datetime, timezone
+        def iso(epoch):
+            return datetime.fromtimestamp(
+                epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        base = {"sha": self.SHA, "mergeable_state": "unstable",
+                "checks": None, "checks_error": "403"}
+        young = self._plan({**base, "ts": iso(NOW_I - 600)})
+        self.assertEqual(young, [])  # 头龄 10 分钟：在跑不误报
+        old = self._plan({**base, "ts": iso(NOW_I - 3600)})
+        self.assertEqual(len(old), 1)
+        self.assertIn("mergeable_state=unstable", old[0]["row"]["title"])
+
+    def test_dedup_and_manual_cover(self):
+        info = {"sha": self.SHA, "ts": "", "mergeable_state": "blocked",
+                "checks": [{"name": "ci", "status": "completed",
+                            "conclusion": "failure"}],
+                "checks_error": ""}
+        self.assertEqual(self._plan(info, [self._row()]), [])
+        manual = self._row(src="", title="[返工] PR #347 CI 未过 头 b1a3300")
+        self.assertEqual(self._plan(info, [manual]), [])
+
+    def test_green_and_closed_auto_done(self):
+        green = {"sha": self.SHA, "ts": "", "mergeable_state": "clean",
+                 "checks": [{"name": "ci", "status": "completed",
+                             "conclusion": "success"}],
+                 "checks_error": ""}
+        acts = self._plan(green, [self._row(state="doing")])
+        self.assertEqual([a.get("done") for a in acts], [9])
+        acts = clerk_mod.plan_xrepo_ci_rows(
+            "TRPG-muse",
+            {"open_prs": [], "closed_prs": [{"number": 347,
+                                             "merged_at": "x"}],
+             "pr_checks": {}},
+            [self._row()], NOW_I, {"bai2": {}})
+        self.assertEqual([a.get("done") for a in acts], [9])
+
+    def test_pending_and_dirty_no_row(self):
+        pending = {"sha": self.SHA, "ts": "",
+                   "mergeable_state": "unstable",
+                   "checks": [{"name": "ci", "status": "in_progress",
+                               "conclusion": ""}],
+                   "checks_error": ""}
+        self.assertEqual(self._plan(pending), [])
+        dirty = {"sha": self.SHA, "ts": "", "mergeable_state": "dirty",
+                 "checks": None, "checks_error": "403"}
+        self.assertEqual(self._plan(dirty), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

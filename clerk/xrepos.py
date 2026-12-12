@@ -59,6 +59,23 @@
                                           # 字样的开放 PR 补取（头提交
                                           # committer 时刻 ISO）；读取
                                           # 失败该号值为 None
+      "pr_checks": {"<PR号>": {"sha", "ts", "mergeable_state",
+                               "checks": [{"name", "status",
+                                           "conclusion"}...] | None,
+                               "checks_error": "403" | ""}},
+                                          # CI 红提醒证据面（用户
+                                          # 2026-12-13 02:58 JST 先行
+                                          # 件，与新工具 check_green
+                                          # by940528-sudo/muse-ops#312
+                                          # 同口径的现行过渡）：全仓
+                                          # 开放 PR 补 pulls 状态与头
+                                          # 时刻，并尝试 check-runs
+                                          # 精确读数；现行令牌无
+                                          # Checks 读权限时 checks=None
+                                          # ＋checks_error 记状态码，
+                                          # planner 退 mergeable_state
+                                          # 持续判读；读取失败该号
+                                          # 值为 None
       "error": "...",        # 该仓读取失败时只有此键
       "degraded": [...]}}    # 截断/非 list 逐项降级说明，planner 披露
 plan 侧只消费快照，不感知来源（与 GhSource 同分工）。
@@ -150,7 +167,7 @@ class XRepoSource:
                      "closed_prs": [], "closed_issues": [],
                      "issue_bodies": {}, "issue_states": {},
                      "issue_comments": {}, "pr_comments": {},
-                     "pr_heads": {}, "degraded": []}
+                     "pr_heads": {}, "pr_checks": {}, "degraded": []}
             try:
                 opened, deg = self._list_issues(full, "open")
                 if deg:
@@ -201,7 +218,62 @@ class XRepoSource:
         self._ops_autoclose_extras(snap)
         self._pings_issue_comments_extras(snap)
         self._pr_verdict_extras(snap)
+        self._pr_checks_extras(snap)
         return snap
+
+    def _pr_checks_extras(self, snap):
+        """CI 红提醒证据面补齐（全仓开放 PR）：逐 PR 补 pulls 状态
+        （mergeable_state＋头 sha）与头提交时刻，并尝试 check-runs
+        精确读数。实测（2026-12-13）全队细粒度令牌与 CLERK_GH_TOKEN
+        均无 Checks 读权限：check-runs／check-suites／combined
+        status／GraphQL statusCheckRollup 一律 403，唯 pulls 的
+        mergeable_state 可读（unstable/blocked＝检查未全过，
+        clean＝全过）；muse-pings 本仓在 Actions 侧经 github.token
+        ＋workflow checks:read 可精确读（clerk 传输层对本仓
+        check-runs 路径切板 token）。故 checks 读不到不算降级
+        披露（每轮必现、披露即噪音），只记 checks_error 状态码
+        交 planner 退持续判读；pulls 本身读失败记 None＋降级
+        披露，planner 本轮跳过该 PR，不拿未知状态落行。"""
+        for repo, entry in snap.items():
+            if not entry or entry.get("error"):
+                continue
+            full = f"{OWNER}/{repo}"
+            for pr in entry.get("open_prs") or []:
+                n = pr.get("number")
+                if n is None:
+                    continue
+                try:
+                    d = self._get(full, f"pulls/{n}") or {}
+                    sha = (d.get("head") or {}).get("sha") or ""
+                    if not sha:
+                        raise RuntimeError("pulls 响应无 head sha")
+                    cd = self._get(full, f"commits/{sha}") or {}
+                    commit = cd.get("commit") or {}
+                    ts = ((commit.get("committer") or {}).get("date")
+                          or (commit.get("author") or {}).get("date")
+                          or "")
+                except Exception as e:
+                    entry["pr_checks"][str(n)] = None
+                    entry["degraded"].append(
+                        f"{repo} PR #{n} CI 状态读取失败"
+                        f"（{type(e).__name__}: {e}），CI 红提醒"
+                        f"本轮跳过该 PR")
+                    continue
+                checks, checks_error = None, ""
+                status, data = self._api(
+                    "GET", full, f"commits/{sha}/check-runs")
+                if status == 200 and isinstance(data, dict):
+                    checks = [{
+                        "name": c.get("name") or "",
+                        "status": c.get("status") or "",
+                        "conclusion": c.get("conclusion") or "",
+                    } for c in data.get("check_runs") or []]
+                else:
+                    checks_error = str(status)
+                entry["pr_checks"][str(n)] = {
+                    "sha": sha, "ts": ts,
+                    "mergeable_state": d.get("mergeable_state") or "",
+                    "checks": checks, "checks_error": checks_error}
 
     @staticmethod
     def _comment_item(c):

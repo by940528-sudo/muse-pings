@@ -1829,6 +1829,147 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
     return actions
 
 
+CI_RED_GRACE_SEC = 20 * 60  # mergeable_state 退路判红的头龄门槛：
+# unstable/blocked 只说「检查未全过」，分不清在跑与已红；本队 CI
+# 均为分钟级，头龄超 20 分钟仍未全过按已红判（文员 30 分钟一轮，
+# 误报窗只剩超长 CI，作者回帖说明即可销行）。check-runs 精确
+# 读数在位时不走此门槛，红即落行。
+CI_FAIL_CONCLUSIONS = frozenset({
+    "failure", "timed_out", "cancelled", "action_required",
+    "startup_failure"})
+
+
+def _ci_state(info, now):
+    """pr_checks 一项 -> (state, 红项名列表)。state ∈ red/green/
+    pending/unknown。精确读数优先：有失败结论即 red（哪怕还有
+    在跑项，红已成事实）；全完成无失败即 green（无检查项亦
+    green——无 CI 的 PR 不欠义务）；有在跑且无失败 pending。
+    读数缺失（令牌无 Checks 权限）退 mergeable_state：clean/
+    has_hooks green，unstable/blocked 且头龄过门槛 red、未过
+    pending，dirty（冲突，非 CI 义务）/behind/unknown/空 unknown
+    不落行。"""
+    checks = info.get("checks")
+    if checks is not None:
+        failed = [c["name"] for c in checks
+                  if c.get("conclusion") in CI_FAIL_CONCLUSIONS]
+        if failed:
+            return "red", failed
+        if any(c.get("status") != "completed" for c in checks):
+            return "pending", []
+        return "green", []
+    ms = info.get("mergeable_state") or ""
+    if ms in ("clean", "has_hooks"):
+        return "green", []
+    if ms in ("unstable", "blocked"):
+        head_ts = _iso_epoch(info.get("ts"))
+        if head_ts and now - head_ts >= CI_RED_GRACE_SEC:
+            return "red", []
+        return "pending", []
+    return "unknown", []
+
+
+def plan_xrepo_ci_rows(repo, data, rows, now, stamps=None):
+    """⑥ CI 红提醒（用户 2026-12-13 02:58 JST 先行件）：现行文员
+    此前不读 CI，红了靠作者自查/审查人肉眼（by940528-sudo/muse-ops#273 型漏报）；
+    新工具 check_green 谓词（by940528-sudo/muse-ops#312，Phase 5）
+    落地前先行过渡，口径对齐：CI 红是作者义务、派生返工行、
+    回绿自动销。判读见 _ci_state（精确 check-runs 优先，令牌
+    无 Checks 权限时 mergeable_state 持续判读）。去重三道：src=
+    clerk-ci-<仓>-<号>-<头7> 同头活行不重落；iolive (kind,src)
+    活行去重；手工返工行已覆盖（同 ref 同作者、标题带头7 与
+    CI 字样）不另落。回绿（含推新头转绿）自动销该 PR 全部活
+    clerk-ci 行（ready/doing 皆销，义务已客观满足）；PR 已关闭
+    同销。作者认不出落 pool check 行请认领判作者，不静默。"""
+    actions = []
+    members = _members(rows, stamps)
+    pr_checks = data.get("pr_checks") or {}
+    open_nums = {p.get("number") for p in data.get("open_prs") or []}
+    closed_nums = {p.get("number") for p in data.get("closed_prs") or []}
+    src_prefix = f"clerk-ci-{repo}-"
+    # PR 已关闭：活 clerk-ci 行自动销（与 ③ 收尾同理，义务随 PR
+    # 关闭消灭；窗口外关闭快照看不见，属已知边界）。
+    for r in rows:
+        if r["state"] == "done":
+            continue
+        src = r.get("src") or ""
+        if not src.startswith(src_prefix):
+            continue
+        tail = src[len(src_prefix):].split("-", 1)[0]
+        if tail.isdigit() and int(tail) in closed_nums \
+                and int(tail) not in open_nums:
+            actions.append({
+                "kind": "row-done",
+                "text": (f"CI 红提醒收尾：{repo} PR #{tail} 已关闭，"
+                         f"CI 返工行 #{r['id']} 自动置 done"),
+                "writes": 1, "draft": None, "done": r["id"]})
+    for pr in data.get("open_prs") or []:
+        n = pr.get("number")
+        if n is None:
+            continue
+        info = pr_checks.get(str(n))
+        if not info or not info.get("sha"):
+            continue  # 快照无此面（旧夹具）/读取失败已降级披露
+        state, failed = _ci_state(info, now)
+        ref = teamlib.make_ref(repo, n)
+        ref_rows = [r for r in rows if r["ref"] == ref]
+        live_ci = [r for r in ref_rows if r["state"] != "done"
+                   and (r.get("src") or "").startswith(
+                       f"{src_prefix}{n}-")]
+        if state == "green":
+            for r in live_ci:
+                actions.append({
+                    "kind": "row-done",
+                    "text": (f"CI 红提醒收尾：{repo} PR #{n} 当前头 "
+                             f"{info['sha'][:7]} CI 已全过，返工行 "
+                             f"#{r['id']} 自动置 done"),
+                    "writes": 1, "draft": None, "done": r["id"]})
+            continue
+        if state != "red":
+            continue  # pending/unknown 不落行，下轮再判
+        head7 = info["sha"][:7]
+        src = f"{src_prefix}{n}-{head7}"
+        if any(r.get("src") == src for r in live_ci):
+            continue  # 同头已落行，去重
+        ml = parse_machine_line(pr.get("body") or "", members)
+        author = ml.get("author")
+        if not author and (pr.get("title") or "").startswith("["):
+            author = parse_signer(pr.get("title") or "")
+        if author and any(
+                r["owner"] == author and r["state"] != "done"
+                and head7 in (r.get("title") or "")
+                and "CI" in (r.get("title") or "")
+                for r in ref_rows):
+            continue  # 手工返工行已覆盖本头 CI 义务
+        if failed:
+            detail = "红项：" + "、".join(failed[:5])
+        else:
+            detail = (f"mergeable_state={info.get('mergeable_state')}"
+                      f" 持续未全过（令牌无 check-runs 读权限"
+                      f" {info.get('checks_error') or '未知'}，红项以"
+                      f" PR Checks 页为准）")
+        owner = author or "pool"
+        kind = "work" if author else "check"
+        actions.append({
+            "kind": "ci-rework-row",
+            "text": (f"CI 红提醒建返工行给 {owner}：ref={ref}，"
+                     f"{repo} PR #{n} 当前头 {head7} CI 未过"
+                     f"（{detail}），板上无覆盖行"),
+            "writes": 1, "draft": None,
+            "row": {"owner": owner, "state": "ready", "ref": ref,
+                    "kind": kind, "src": src,
+                    "title": (f"[返工] {repo} PR #{n} CI 未过"
+                              f"（头 {head7}）：{detail}；作者"
+                              f"{' ' + author if author else '（认不出，认领者判作者）'}"
+                              f" 修 CI 推新头、复查全绿后回帖，"
+                              f"回绿文员自动销本行（文员对账自动"
+                              f"落行，用户 2026-12-13 先行件，"
+                              f"check_green 正本 "
+                              f"by940528-sudo/muse-ops#312）"),
+                    "meta": teamlib.fmt_meta(
+                        {"head": head7, "ci": "red"})}})
+    return actions
+
+
 def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
     """跨仓对账（M7）：拿全仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
     与活板对账，只补有真实消费者的缺，不新造动作类型：
@@ -1859,6 +2000,10 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
        changes 且头未变 -> [返工] 行落作者；已有返工新头 ->
        [复审] 行指回原审查人；手工兜底行已在板不重落，未认领
        池待审行被取代自动收尾。判据正本 plan_xrepo_verdict_rows。
+    ⑥ CI 红提醒（用户 2026-12-13 先行件，check_green 正本
+       by940528-sudo/muse-ops#312 落地前过渡）：开放 PR 当前头
+       CI 红 -> [返工] 行落作者（src 带头7 去重）；回绿/PR 关闭
+       自动销行。判据正本 plan_xrepo_ci_rows。
     muse-pings 本仓只做 ①③④⑤（2026-12-11 补入对账）：本仓事件轮静默
     丢行后无任何重试，对账是唯一的补缺路径；②不适用于本仓——本仓
     合入关单有事件链第 1 步的核行流程，不由对账代关。
@@ -1935,6 +2080,9 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
         # ⑤ verdict 返工/复审对账（ops#197）：全仓同跑，本仓靠
         # 覆盖判据与事件路去重。
         actions += plan_xrepo_verdict_rows(repo, data, rows, stamps)
+        # ⑥ CI 红提醒（用户 2026-12-13 先行件）：全仓同跑，
+        # 判据正本 plan_xrepo_ci_rows。
+        actions += plan_xrepo_ci_rows(repo, data, rows, now, stamps)
         if repo == "muse-pings":
             continue  # 本仓合入关单走事件链第 1 步，不代关
         bodies = data.get("issue_bodies") or {}
@@ -2958,9 +3106,17 @@ def bai0(argv=None):
             """issue 侧只读 API（跨仓快照构建用）：凭据分工与 live 传输
             _issue_api 同口径——CLERK_GH_TOKEN 在位时临时切换 TEAM_AUTH
             用之（全仓 Issues 读权限在它名下；写板用的 github.token 够
-            不到其他仓），调用后恢复；不在位则沿用 TEAM_AUTH 现行值。"""
+            不到其他仓），调用后恢复；不在位则沿用 TEAM_AUTH 现行值。
+            例外：muse-pings 本仓 check-runs 路径不切换——CLERK 令牌
+            无 Checks 读权限，github.token（GH_BOARD_TOKEN）带
+            workflow checks:read 可精确读本仓 CI（CI 红提醒，
+            2026-12-13）；其余仓 check-runs 仍 403，planner 退
+            mergeable_state 持续判读。"""
             old = os.environ.get("TEAM_AUTH")
-            switched = bool(os.environ.get("CLERK_GH_TOKEN"))
+            switched = bool(os.environ.get("CLERK_GH_TOKEN")) and not (
+                repo.endswith("/muse-pings")
+                and "check-runs" in path
+                and os.environ.get("GH_BOARD_TOKEN"))
             if switched:
                 os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
             try:
