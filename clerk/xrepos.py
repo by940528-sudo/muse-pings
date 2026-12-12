@@ -43,10 +43,12 @@
                                       "html_url",
                                       "author_association",
                                       "author_login"}...]
-                                          # 仅 muse-ops：全部开放单评论
+                                          # muse-ops：全部开放单评论
                                           # （文员自动关单证据面＋评论请裁
-                                          # 捕手，ops#143）；读取失败该号
-                                          # 值为 None
+                                          # 捕手，ops#143）；muse-pings：
+                                          # 全部开放单评论（斜杠命令轮询
+                                          # 扫描证据面，ops#209）；读取
+                                          # 失败该号值为 None
       "pr_comments": {"<PR号>": [同 issue_comments 形...]},
                                           # 五仓开放 PR 评论（ops#197
                                           # verdict 返工/复审对账证据面）；
@@ -190,6 +192,7 @@ class XRepoSource:
                 entry = {"error": f"{type(e).__name__}: {e}"}
             snap[repo] = entry
         self._ops_autoclose_extras(snap)
+        self._pings_issue_comments_extras(snap)
         self._pr_verdict_extras(snap)
         return snap
 
@@ -344,3 +347,29 @@ class XRepoSource:
                     f"（{type(e).__name__}: {e}），落地未知：关联单"
                     f"本轮不判关、不催 landing")
 
+
+
+    def _pings_issue_comments_extras(self, snap):
+        """斜杠命令轮询扫描的证据面补齐（仅 muse-pings，ops#209）：
+        全部开放 Issue（非 PR）补评论，planner 扫近期 /blocked、
+        /handoff、/ask、/round。开放 PR 评论已由 _pr_verdict_extras
+        全取，不重复。逐项失败只降级披露：评论读不到记 None，
+        planner 本轮跳过该单。"""
+        pings = snap.get("muse-pings")
+        if not pings or pings.get("error"):
+            return
+        full = f"{OWNER}/muse-pings"
+        for issue in pings.get("open_issues") or []:
+            n = issue.get("number")
+            if n is None:
+                continue
+            try:
+                data = self._get_comments(full, n)
+                pings["issue_comments"][str(n)] = [
+                    self._comment_item(c) for c in data]
+            except Exception as e:
+                pings["issue_comments"][str(n)] = None
+                pings["degraded"].append(
+                    f"muse-pings#{n} 评论读取失败"
+                    f"（{type(e).__name__}: {e}），斜杠命令扫描"
+                    f"本轮跳过该单")

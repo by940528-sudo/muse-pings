@@ -2991,6 +2991,91 @@ class CommentEscalationTest(unittest.TestCase):
         self.assertEqual(sum(a.get("writes", 0) for a in actions), 0)
 
 
+
+class SlashScanTest(unittest.TestCase):
+    """ops#209：斜杠命令轮询扫描（schedule 轮扫 muse-pings 近期评论
+    执行 /blocked、/handoff、/ask、/round；/verdict 不在此重复）。"""
+
+    def _row(self, **kw):
+        r = {"id": 2, "owner": "bai5", "state": "doing", "blocked_by": [],
+             "lease_until": NOW_I + 3600, "gen": 3, "ref": "pings#59",
+             "title": "施工", "updated": NOW_I, "kind": "work", "src": "",
+             "due": "", "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def _comment(self, cid, body, age_sec=600, assoc="OWNER"):
+        from datetime import datetime, timezone
+        ts = datetime.fromtimestamp(NOW_I - age_sec,
+                                    timezone.utc).strftime(
+                                        "%Y-%m-%dT%H:%M:%SZ")
+        return {"id": cid, "body": body, "created_at": ts,
+                "html_url": "", "author_association": assoc,
+                "author_login": "by940528-sudo"}
+
+    def _ev(self, pr_comments=None, issue_comments=None, open_prs=None):
+        return {"key": "schedule", "type": "schedule",
+                "repo": "muse-pings", "number": None,
+                "xrepo": {"muse-pings": {
+                    "open_prs": open_prs or [], "open_issues": [],
+                    "merged_prs": [], "closed_prs": [],
+                    "issue_bodies": {}, "issue_states": {},
+                    "issue_comments": issue_comments or {},
+                    "pr_comments": pr_comments or {},
+                    "pr_heads": {}, "degraded": []}}}
+
+    def test_blocked_and_ask_from_pr_comments(self):
+        ev = self._ev(pr_comments={"59": [
+            self._comment(101, "[bai5] /blocked #123 ｜ 对象回帖后继续"),
+            self._comment(102, "[bai5] /ask @bai3 请确认口径"),
+        ]})
+        stamps = {"bai3": {}, "bai5": {}}
+        acts = clerk_mod.plan_slash_scan(ev, [self._row()], NOW_I, stamps)
+        kinds = [a["kind"] for a in acts]
+        self.assertEqual(kinds, ["blocked-row", "ask-row"])
+        self.assertEqual(acts[0]["update"]["set"]["blocked_by"], ["#123"])
+        self.assertEqual(acts[1]["row"]["src"], "comment-102")
+        # 重扫幂等：blocked 已登记、ask 来源 src 已建行 -> 零动作
+        rows = [self._row(blocked_by=["#123"]),
+                self._row(id=9, owner="bai3", state="done", kind="ask",
+                          src="comment-102", title="[问] 请确认口径")]
+        acts2 = clerk_mod.plan_slash_scan(ev, rows, NOW_I, stamps)
+        self.assertEqual(acts2, [])
+
+    def test_handoff_from_issue_comments_and_window(self):
+        ev = self._ev(issue_comments={"59": [
+            self._comment(201, "[bai5] /handoff @bai3 断点在测算表"),
+            self._comment(202, "[bai3] /blocked #9 ｜ 等回帖",
+                          age_sec=4 * 3600),  # 窗外旧命令不重放
+        ]})
+        acts = clerk_mod.plan_slash_scan(
+            ev, [self._row()], NOW_I, {"bai3": {}, "bai5": {}})
+        self.assertEqual([a["kind"] for a in acts], ["handoff-row"])
+        self.assertEqual(acts[0]["update"]["set"]["owner"], "bai3")
+        self.assertEqual(acts[0]["update"]["set"]["gen"], 4)
+
+    def test_verdict_and_unauthorized_not_executed(self):
+        ev = self._ev(pr_comments={"59": [
+            self._comment(301, "[bai3] /verdict changes@abc1234 ｜ 理由"),
+            self._comment(302, "[bai5] /blocked #1 ｜ 等",
+                          assoc="NONE"),
+        ]})
+        acts = clerk_mod.plan_slash_scan(
+            ev, [self._row()], NOW_I, {"bai3": {}, "bai5": {}})
+        self.assertEqual(acts, [])
+
+    def test_round_from_pr_comments(self):
+        row = self._row(owner="bai3", kind="review", title="[审] PR")
+        ev = self._ev(
+            open_prs=[{"number": 59,
+                       "body": "代次：1｜执行人：bai5｜审查者：bai3｜验收人：bai0",
+                       "title": "PR"}],
+            pr_comments={"59": [
+                self._comment(401, "[bai5] /round 异议往返 ｜ 口径分歧")]})
+        acts = clerk_mod.plan_slash_scan(
+            ev, [row], NOW_I, {"bai3": {}, "bai5": {}})
+        self.assertIn("rounds-count", [a["kind"] for a in acts])
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
