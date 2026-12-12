@@ -282,7 +282,8 @@ class DeriveMembersTest(unittest.TestCase):
         self.assertTrue(teamlib.valid_owner("bai8", m))
         self.assertEqual(teamlib.checked_owner("bai8", m), ("bai8", False))
         # 不传现算集合时（边界回退）名单外代号仍判缺失——计划层必须传。
-        self.assertEqual(teamlib.checked_owner("bai8"), ("bai0", True))
+        # bai8 已入静态名单（新人接入 ops#193），名单外例改用 bai9。
+        self.assertEqual(teamlib.checked_owner("bai9"), ("bai0", True))
 
     def test_duty_members_same_derivation(self):
         meta = {"bai1": {}, "bai8": {}}

@@ -34,7 +34,7 @@ JST = timezone(timedelta(hours=9))
 # 现算（戳持有者 ∪ 板行 owner），计划层与查询层一律传现算集合，
 # 不许拿本名单当成员全集（2026-12-11 用户裁定改推导，取代手工补名）。
 MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
-           "bai7")
+           "bai7", "bai8")
 VALID_OWNERS = MEMBERS + ("pool",)
 # 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，
 # 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量，
