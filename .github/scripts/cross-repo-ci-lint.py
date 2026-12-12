@@ -71,8 +71,8 @@ def check_archive(paths, readme_text):
         fails.append("archive 落点：新增 archive/ 须在本仓 README 注明")
     return fails
 
-def check_new_issue(repo):
-    if repo != "muse-ops":
+def check_new_issue(repo, action="opened"):
+    if action == "opened" and repo != "muse-ops":
         return [f"新单统一开 {OWNER}/muse-ops（BRIEF 6），本单开在 {repo}；存量单原地办结不搬家"]
     return []
 
@@ -95,7 +95,7 @@ def main():
     fails = []
     if event == "issues":
         issue = payload["issue"]
-        fails += check_new_issue(repo)
+        fails += check_new_issue(repo, payload.get("action"))
         fails += check_refs((issue.get("title") or "") + "\n" + (issue.get("body") or ""))
         if fails and payload.get("action") == "opened" and repo != "muse-ops":
             import urllib.request
