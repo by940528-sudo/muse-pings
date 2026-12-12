@@ -1,0 +1,467 @@
+#!/usr/bin/env python3
+"""worldbuild — world-builder 影子运行胶水层（by940528-sudo/muse-ops#294，
+设计 §3.3/§3.4/§9 Phase 1 任务 3）。
+
+分工：worldio.py（子单 1B）取事实与快照哈希，derive.py（子单 1A）纯函数
+判读义务，本模块只做三件胶水事，不另立判读口径：
+
+1. 合同解析：开放工单正文顶部 ```yaml wo 机读头 -> derive contracts
+   （needs/close_when/decider/due/origin；无机读头不产合同，义务靠板行面）。
+2. 影子产出组装：world 快照 + derive 输出 -> world 孤儿分支文件集
+   （world.json、inbox/<代号>.json、inbox/pool.json、inbox/relay.json、
+   metrics/latency.json）。影子期只产出供对比（子单 1E），不执行
+   derive 的 actions、不落板行、不关单——现行文员路径照常。
+3. 发布：文件集内容哈希去重后单提交推 world 分支（标记与主体同批，
+   EXP-0013：哈希写进 world.json 与提交说明，重跑同内容零提交）；
+   推送失败不强推、degraded 出声，下轮事件/轮询自然重试。
+
+防抖 state（derive prev）随 world.json 的 shadow_state 字段同批落盘，
+下轮读回作 prev——义务出现/消解防抖跨运行连续，不靠进程内存。
+
+首拉种子：world 分支无 prev 时不全量首拉（历史 PR 补取约 3 请求/张，
+会烧共享 REST 配额，子单 1B 未决点），以 seed_days 窗口水位起步，
+窗口外未更新实体暂不在事实面、degraded 明说，供 1E diff 归因；
+实体一有更新即被增量纳入，影子面随运行自愈。
+
+事件腿延迟：每次运行把触发事件时刻（载荷可得时）与产出时刻记进
+metrics/latency.json 的样本环（最近 500 条），P50/P95 由样本现算；
+样本随文件集同批发布。延迟样本是易变字段，不进内容哈希判据的
+事实面——哈希只算 world 快照 content_hash 与 inbox 义务面，
+样本变化本身不触发提交（无新义务时不为记一笔延迟而提交）。
+
+用法（Actions workflow 与本地实测同一入口）：
+  python3 worldbuild.py shadow [--root .] [--branch world]
+      [--event-name pull_request] [--event-path $GITHUB_EVENT_PATH]
+      [--seed-days 3] [--dry-run]
+  打印一行 JSON 摘要：published/content_hash/obligations/rest/degraded。
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import derive as derive_mod  # noqa: E402 纯函数核心（1A）
+
+SHADOW_VERSION = 1
+LATENCY_SAMPLE_CAP = 500
+_WO_FENCE = re.compile(r"```yaml wo\s*\n(.*?)```", re.S)
+
+
+# ---------------------------------------------------------------- 合同解析
+
+def _split_list(text):
+    """[a(x, y), b] -> ['a(x, y)', 'b']（括号内逗号不切）。"""
+    text = text.strip()
+    if text.startswith("[") and text.endswith("]"):
+        text = text[1:-1]
+    out, depth, cur = [], 0, ""
+    for ch in text:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            if cur.strip():
+                out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur.strip())
+    return out
+
+
+def parse_contract(issue):
+    """一张开放工单事实 -> derive contract 或 None（无机读头）。
+    只认模板字段（needs/close_when/decider/due/origin）；注释行跳过，
+    解析不了的行不猜——合同缺字段按 derive 的 unknown 口径走。"""
+    m = _WO_FENCE.search(issue.get("body") or "")
+    if not m:
+        return None
+    fields = {}
+    for line in m.group(1).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        key, val = line.split(":", 1)
+        fields[key.strip()] = val.strip()
+    if "wo" not in fields and not any(
+            k in fields for k in ("needs", "close_when", "decider")):
+        return None
+    return {
+        "repo": issue.get("repo"), "number": issue.get("number"),
+        "needs": _split_list(fields["needs"]) if fields.get("needs") else [],
+        "close_when": (_split_list(fields["close_when"])
+                       if fields.get("close_when") else []),
+        "decider": fields.get("decider") or "pool",
+        "due": fields.get("due") or None,
+        "origin": fields.get("origin") or "",
+        "author": issue.get("author") or "",
+        "involved": _split_list(fields["involved"])
+        if fields.get("involved") else [],
+    }
+
+
+def parse_contracts(issues):
+    out = []
+    for issue in issues or []:
+        if issue.get("state") != "open":
+            continue
+        c = parse_contract(issue)
+        if c:
+            out.append(c)
+    return out
+
+
+# ---------------------------------------------------------------- 影子组装
+
+def heartbeats_for_derive(stamps):
+    """worldio 戳面 {代号: parse_stamp dict} -> derive 心跳面。
+    戳缺失/坏戳不进面（derive 对缺席成员不判 degraded，防误判）。"""
+    out = {}
+    for member, stamp in (stamps or {}).items():
+        if not stamp or not stamp.get("epoch"):
+            continue
+        out[member] = {"at": stamp["epoch"], "degraded": False,
+                       "reason": ""}
+    return out
+
+
+def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
+    """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。
+    哈希只算事实面（快照 content_hash）＋义务面（inbox/pool/relay），
+    generated_at/rest/latency 样本不进哈希（同 worldio 口径）。"""
+    contracts = parse_contracts(snapshot["facts"].get("issues"))
+    result = derive_mod.derive(
+        snapshot["facts"], snapshot.get("board") or [], contracts,
+        heartbeats_for_derive(snapshot.get("heartbeats")), now,
+        prev=prev_state)
+    world_doc = dict(snapshot)
+    world_doc["shadow"] = {
+        "version": SHADOW_VERSION,
+        "mode": "shadow",
+        "contracts": len(contracts),
+        "metrics": result["metrics"],
+        "notes": result["notes"],
+        "actions_proposed_not_executed": result["actions"],
+    }
+    world_doc["shadow_state"] = result["state"]
+    files = {"world.json": _json_text(world_doc)}
+    inbox = result["inbox"]
+    for member in sorted(inbox):
+        files[f"inbox/{member}.json"] = _json_text({
+            "member": member, "generated_at": now,
+            "obligations": inbox[member]})
+    files["inbox/pool.json"] = _json_text({
+        "generated_at": now, "obligations": result["pool"]})
+    files["inbox/relay.json"] = _json_text({
+        "generated_at": now, "relay": result["relay"]})
+    samples = list(latency_samples or [])[-LATENCY_SAMPLE_CAP:]
+    files["metrics/latency.json"] = _json_text({
+        "generated_at": now, "samples": samples,
+        "summary": latency_summary(samples)})
+    core = {
+        "world": snapshot.get("content_hash"),
+        "inbox": {m: [o["id"] for o in obs]
+                  for m, obs in sorted(inbox.items())},
+        "pool": [o["id"] for o in result["pool"]],
+        "relay": result["relay"],
+        "state": {k: [v.get("streak"), v.get("shown")]
+                  for k, v in sorted(result["state"].items())},
+    }
+    digest = hashlib.sha256(
+        json.dumps(core, ensure_ascii=False, sort_keys=True).encode()
+    ).hexdigest()
+    return files, result, digest
+
+
+def _json_text(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True,
+                      indent=1) + "\n"
+
+
+# ---------------------------------------------------------------- 延迟样本
+
+def percentile(values, q):
+    """最近秩分位（q=50/95）；空样本 None，不冒充有数。"""
+    if not values:
+        return None
+    vals = sorted(values)
+    rank = max(1, -(-q * len(vals) // 100))
+    return vals[min(rank, len(vals)) - 1]
+
+
+def latency_summary(samples):
+    """样本 [{event, delay_s}] -> 按事件型与合并的 P50/P95（秒）。"""
+    by_event = {}
+    for s in samples or []:
+        if s.get("delay_s") is None:
+            continue
+        by_event.setdefault(s.get("event") or "unknown", []).append(
+            s["delay_s"])
+    out = {}
+    all_vals = []
+    for event, vals in sorted(by_event.items()):
+        out[event] = {"n": len(vals), "p50_s": percentile(vals, 50),
+                      "p95_s": percentile(vals, 95)}
+        all_vals += vals
+    if all_vals:
+        out["all"] = {"n": len(all_vals),
+                      "p50_s": percentile(all_vals, 50),
+                      "p95_s": percentile(all_vals, 95)}
+    return out
+
+
+def event_time_from_payload(event_name, payload):
+    """事件载荷 -> 事件发生时刻 epoch 或 None（取不到不猜）。
+    pull_request/issues/issue_comment 取实体 updated_at/created_at；
+    repository_dispatch 取 client_payload.sent_at（转发端自带）；
+    schedule/workflow_dispatch 无事件时刻，样本只记运行不记延迟。"""
+    if not payload:
+        return None
+    candidates = []
+    if event_name == "repository_dispatch":
+        candidates = [(payload.get("client_payload") or {}).get("sent_at")]
+    elif event_name == "issue_comment":
+        candidates = [(payload.get("comment") or {}).get("created_at")]
+    elif event_name == "pull_request":
+        pr = payload.get("pull_request") or {}
+        candidates = [pr.get("updated_at"), pr.get("created_at")]
+    elif event_name == "issues":
+        issue = payload.get("issue") or {}
+        candidates = [issue.get("updated_at"), issue.get("created_at")]
+    for cand in candidates:
+        t = derive_mod.parse_time(cand)
+        if t is not None:
+            return t
+    return None
+
+
+# ---------------------------------------------------------------- 发布
+
+def _git(root, args, input_bytes=None, env_extra=None):
+    env = dict(os.environ)
+    if env_extra:
+        env.update(env_extra)
+    p = subprocess.run(["git", "-C", root] + args, input=input_bytes,
+                       capture_output=True, env=env)
+    return p.returncode, p.stdout
+
+
+def read_branch_file(root, branch, path):
+    """读 origin/<branch>:<path> 文本；分支/文件不存在 -> None。"""
+    rc, out = _git(root, ["show", f"origin/{branch}:{path}"])
+    if rc != 0:
+        return None
+    return out.decode("utf-8", "replace")
+
+
+def publish_files(root, files, digest, branch="world", push=True):
+    """文件集单提交推孤儿分支：与分支上现有 shadow 哈希相同则零提交
+    （幂等重跑，EXP-0013）；保留分支上其它文件；推送失败不强推。
+    返回 {published, commit, degraded, reason}。"""
+    degraded = []
+    if push:
+        _git(root, ["fetch", "-q", "origin", branch])
+    parent = ""
+    for ref in (f"origin/{branch}", f"refs/heads/{branch}"):
+        rc, out = _git(root, ["rev-parse", "--verify", "-q", ref])
+        if rc == 0 and out.strip():
+            parent = out.strip().decode()
+            break
+    if parent:
+        rc, out = _git(root, ["show", f"{parent}:world.json"])
+        if rc == 0:
+            try:
+                old = json.loads(out.decode()).get("shadow_hash")
+            except (ValueError, UnicodeDecodeError):
+                old = None
+            if old == digest:
+                return {"published": False, "commit": parent,
+                        "degraded": degraded,
+                        "reason": "影子内容哈希未变，去重跳过"}
+    import tempfile
+    fd, index = tempfile.mkstemp(prefix="worldbuild-index-")
+    os.close(fd)
+    os.unlink(index)
+    env = {"GIT_INDEX_FILE": index}
+    try:
+        rc, _ = _git(root, ["read-tree", parent or "--empty"],
+                     env_extra=env)
+        if rc != 0:
+            return {"published": False, "commit": "",
+                    "degraded": degraded + [f"read-tree 失败 rc={rc}"],
+                    "reason": "发布失败"}
+        for path, text in sorted(files.items()):
+            rc, out = _git(root, ["hash-object", "-w", "--stdin"],
+                           input_bytes=text.encode())
+            if rc != 0:
+                return {"published": False, "commit": "",
+                        "degraded": degraded
+                        + [f"hash-object {path} 失败 rc={rc}"],
+                        "reason": "发布失败"}
+            blob = out.strip().decode()
+            rc, _ = _git(root, ["update-index", "--add", "--cacheinfo",
+                                f"100644,{blob},{path}"], env_extra=env)
+            if rc != 0:
+                return {"published": False, "commit": "",
+                        "degraded": degraded
+                        + [f"update-index {path} 失败 rc={rc}"],
+                        "reason": "发布失败"}
+        rc, out = _git(root, ["write-tree"], env_extra=env)
+        if rc != 0:
+            return {"published": False, "commit": "",
+                    "degraded": degraded + [f"write-tree 失败 rc={rc}"],
+                    "reason": "发布失败"}
+        tree = out.strip().decode()
+    finally:
+        if os.path.exists(index):
+            os.unlink(index)
+    args = ["commit-tree", tree, "-m",
+            f"world shadow {digest[:12]} (ops#294)"]
+    if parent:
+        args += ["-p", parent]
+    ident = {k: os.environ.get(k) or v for k, v in (
+        ("GIT_AUTHOR_NAME", "worldbuild"),
+        ("GIT_AUTHOR_EMAIL", "worldbuild@localhost"),
+        ("GIT_COMMITTER_NAME", "worldbuild"),
+        ("GIT_COMMITTER_EMAIL", "worldbuild@localhost"))}
+    rc, out = _git(root, args, env_extra=ident)
+    if rc != 0:
+        return {"published": False, "commit": "",
+                "degraded": degraded + [f"commit-tree 失败 rc={rc}"],
+                "reason": "发布失败"}
+    commit = out.strip().decode()
+    rc, _ = _git(root, ["update-ref", f"refs/heads/{branch}", commit])
+    if rc != 0:
+        return {"published": False, "commit": commit,
+                "degraded": degraded + [f"update-ref 失败 rc={rc}"],
+                "reason": "发布失败"}
+    if push:
+        rc, _ = _git(root, ["push", "-q", "origin", branch])
+        if rc != 0:
+            return {"published": False, "commit": commit,
+                    "degraded": degraded
+                    + [f"push origin {branch} 失败 rc={rc}，"
+                       f"本地提交 {commit[:12]} 未推送、不强推"],
+                    "reason": "推送失败，下轮重试"}
+    return {"published": True, "commit": commit, "degraded": degraded,
+            "reason": "影子内容已变"}
+
+
+# ---------------------------------------------------------------- 主流程
+
+def seed_prev(now, seed_days, repos):
+    """无 prev 时的窗口种子：只给水位，不给事实（见文件头）。"""
+    since = datetime.fromtimestamp(
+        now - seed_days * 86400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"watermarks": {repo: since for repo in repos},
+            "facts": {"prs": [], "issues": [], "branches": []}}
+
+
+def run_shadow(root=".", branch="world", event_name="", event_path="",
+               seed_days=3, dry_run=False, api=None, now=None):
+    """一轮影子运行：读 prev（world 分支）-> worldio 组装快照 ->
+    derive -> 文件集 -> 去重发布。返回摘要 dict。"""
+    import worldio  # 1B 适配层；缺失即明确报错，不冒充影子在跑
+    if now is None:
+        now = int(time.time())
+    _git(root, ["fetch", "-q", "origin", branch])
+    prev_text = read_branch_file(root, branch, "world.json")
+    prev = None
+    prev_state = None
+    samples = []
+    degraded = []
+    if prev_text:
+        try:
+            prev = json.loads(prev_text)
+            prev_state = prev.get("shadow_state")
+        except ValueError:
+            degraded.append("world 分支 prev world.json 解析失败，"
+                            "按种子重起（事实面重建）")
+            prev = None
+    lat_text = read_branch_file(root, branch, "metrics/latency.json")
+    if lat_text:
+        try:
+            samples = json.loads(lat_text).get("samples") or []
+        except ValueError:
+            samples = []
+    if prev is None:
+        prev = seed_prev(now, seed_days, worldio.repo_fulls())
+        degraded.append(
+            f"无 prev 快照：以 {seed_days} 天窗口水位种子首拉，"
+            "窗口外未更新实体暂不在事实面（1E diff 归因项）")
+    if api is None:
+        import team_transport
+        api = team_transport.call_api
+    snapshot = worldio.assemble_snapshot(api, repo_root=root, prev=prev,
+                                         now=now)
+    snapshot["degraded"] = degraded + list(snapshot.get("degraded") or [])
+    payload = None
+    if event_path and os.path.exists(event_path):
+        try:
+            with open(event_path, encoding="utf-8") as f:
+                payload = json.load(f)
+        except (OSError, ValueError):
+            payload = None
+    event_at = event_time_from_payload(event_name, payload)
+    if event_at is not None:
+        samples.append({"event": event_name, "event_at": int(event_at),
+                        "published_at": now,
+                        "delay_s": max(0, int(now - event_at))})
+    files, result, digest = build_shadow(
+        snapshot, now, prev_state=prev_state, latency_samples=samples)
+    # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
+    world_doc = json.loads(files["world.json"])
+    world_doc["shadow_hash"] = digest
+    files["world.json"] = _json_text(world_doc)
+    if dry_run:
+        pub = {"published": False, "commit": "", "degraded": [],
+               "reason": "dry-run 不发布"}
+    else:
+        pub = publish_files(root, files, digest, branch=branch)
+    return {
+        "published": pub["published"], "reason": pub["reason"],
+        "commit": pub.get("commit", ""),
+        "content_hash": snapshot.get("content_hash"),
+        "shadow_hash": digest,
+        "obligations": result["metrics"]["obligations"],
+        "pool": result["metrics"]["pool"],
+        "inbox_members": sorted(result["inbox"]),
+        "contracts": len(parse_contracts(snapshot["facts"].get("issues"))),
+        "rest": snapshot.get("rest"),
+        "latency": latency_summary(samples),
+        "degraded": snapshot["degraded"] + pub.get("degraded", []),
+    }
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description="world-builder 影子运行")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sh = sub.add_parser("shadow", help="一轮影子产出并发布 world 分支")
+    sh.add_argument("--root", default=".")
+    sh.add_argument("--branch", default="world")
+    sh.add_argument("--event-name", default="")
+    sh.add_argument("--event-path", default="")
+    sh.add_argument("--seed-days", type=int, default=3)
+    sh.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(argv)
+    if args.cmd == "shadow":
+        summary = run_shadow(
+            root=args.root, branch=args.branch,
+            event_name=args.event_name, event_path=args.event_path,
+            seed_days=args.seed_days, dry_run=args.dry_run)
+        print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
