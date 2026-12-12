@@ -32,6 +32,11 @@
                                           # 窗口内已合入；merged_at 供关单
                                           # 催办计时，base_ref 只为关联
                                           # muse-ops 单的 PR 补取（判落地）
+      "closed_prs": [{"number", "merged_at"}...],
+                                          # 窗口内已关闭 PR 全集（含未合入
+                                          # 关闭，merged_at 空）；供对账收尾
+                                          # 判文员待审行对应 PR 是否已不在
+                                          # open（ops#195）
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
       "issue_comments": {"<单号>": [{"id", "body", "created_at",
@@ -129,6 +134,7 @@ class XRepoSource:
         for repo in repos:
             full = f"{OWNER}/{repo}"
             entry = {"open_prs": [], "open_issues": [], "merged_prs": [],
+                     "closed_prs": [],
                      "issue_bodies": {}, "issue_states": {},
                      "issue_comments": {}, "degraded": []}
             try:
@@ -159,6 +165,11 @@ class XRepoSource:
                     self._pr_item(it) for it in closed
                     if "pull_request" in it
                     and (it.get("pull_request") or {}).get("merged_at")]
+                # 已关闭 PR 全集（ops#195 对账收尾用）：与 merged_prs
+                # 同窗同源，含未合入关闭；_pr_item 已带 merged_at。
+                entry["closed_prs"] = [
+                    self._pr_item(it) for it in closed
+                    if "pull_request" in it]
                 nums = []
                 for pr in entry["merged_prs"]:
                     nums += ghsource.linked_issue_numbers(pr["body"])
