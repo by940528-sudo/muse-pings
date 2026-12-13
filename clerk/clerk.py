@@ -244,6 +244,59 @@ def log(msg):
     print(f"{PREFIX} {msg}", flush=True)
 
 
+def emit_rest_counts(repo_root, ev_type, mode, now):
+    """REST 打点计数捎带（by940528-sudo/muse-ops#437 行 A）：计数
+    在 team_transport 收口纯本地完成（零新增 REST），本函数只读
+    进程内快照。每轮打结构化日志行 REST_COUNTS；schedule live 轮
+    另把 metrics/rest-clerk.json 随轮写回仓（Contents API，凭据
+    走写板同路 github.token 不占共享池；事件轮不落文件防提交
+    刷屏，其计数只进日志、汇总侧记残差，PR 未决点已披露）。
+    写回自身的 GET sha＋PUT 两次调用预记进桶（actions-token
+    身份），计数不漏报。凭据身份已在桶键前缀区分（clerk-pat
+    在共享池、actions-token 不在）。任何失败只记日志，不拖垮
+    文员轮次。"""
+    try:
+        import team_transport
+        snap = team_transport.snapshot_counts()
+    except Exception as e:
+        log(f"REST 打点快照读取失败（{type(e).__name__}: {e}），本轮不捎带")
+        return None
+    doc = {"generated_at": now, "source": "clerk", "event": ev_type,
+           "mode": mode, "buckets": snap["buckets"],
+           "total": snap["total"], "last_used": snap["last_used"],
+           "last_remaining": snap["last_remaining"]}
+    if ev_type == "schedule" and mode == "live":
+        # 预记写回自身两次调用（GET sha＋PUT，actions-token 身份）
+        for key in ("actions-token|GET contents/{path}@muse-pings",
+                    "actions-token|PUT contents/{path}@muse-pings"):
+            doc["buckets"][key] = doc["buckets"].get(key, 0) + 1
+        doc["total"] += 2
+        text = json.dumps(doc, ensure_ascii=False, sort_keys=True) + "\n"
+        try:
+            path = os.path.join(repo_root, "metrics", "rest-clerk.json")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        except OSError as e:
+            log(f"REST 打点文件写入失败（{e}），本轮只留日志行")
+        try:
+            import team_transport
+            repo = os.environ.get("GITHUB_REPOSITORY",
+                                  "by940528-sudo/muse-pings")
+            _st, sha = team_transport.get_sha(repo, "metrics/rest-clerk.json")
+            status, _data = team_transport.put_contents(
+                repo, "metrics/rest-clerk.json", text,
+                "[clerk] rest counts schedule (ops#437)", sha)
+            if status not in (200, 201):
+                log(f"REST 打点写回仓失败 status={status}，本轮只留日志行")
+        except Exception as e:
+            log(f"REST 打点写回仓异常（{type(e).__name__}: {e}），"
+                "本轮只留日志行")
+    log("REST_COUNTS " + json.dumps(doc, ensure_ascii=False,
+                                    sort_keys=True))
+    return doc
+
+
 def jst(ts):
     return datetime.fromtimestamp(ts, tz=JST).strftime("%Y-%m-%d %H:%M JST")
 
@@ -4851,6 +4904,7 @@ def bai0(argv=None):
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),
                   "w", encoding="utf-8") as f:
             json.dump(sorted(seen), f, ensure_ascii=False)
+    emit_rest_counts(repo_root, ev["type"], mode, now)
     # 分级退出（B 方案）：个别行失败（已重试一次）只警告退出 0，
     # 靠下一轮幂等重规划自愈；全灭/系统性错误才判红退出 1。
     code = iolive.grade_round(result)
