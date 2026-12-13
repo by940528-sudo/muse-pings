@@ -9,6 +9,9 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
    与首部执行人及所引板行 owner 一致；release dev->main 豁免，与正文必填栏同口径）；
  6 新单仓 lint；8 引用防误链；
  9 落后/冲突；11 中大件先例核对非空；17 archive 落点；
+ workflow options 裸布尔词守卫（by940528-sudo/muse-ops#287 板行 1814 裁定 B、
+  板行 1818 实施；仅 pull_request 事件扫本仓 .github/workflows/*.yml 的
+  options 行内/块式选项，issues 事件跳过）；
  工单机读头合同 lint（by940528-sudo/muse-ops#301，tools/wo-contract-lint.py，
  仅 muse-ops 仓内有该工具时生效，vendored 副本无工具自动跳过）。
 存量 PR 无 Agent 行不设豁免：下次 edited/synchronize/reopened 触发本校验
@@ -17,7 +20,7 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
 """
 import json, os, re, subprocess, sys
 
-VERSION = "3"
+VERSION = "4"
 OWNER = "by940528-sudo"
 # 仓全名 -> (ref 短名, PR 目标分支)
 REPOS = {
@@ -160,6 +163,55 @@ def check_archive(paths, readme_text):
         fails.append("archive 落点：新增 archive/ 须在本仓 README 注明")
     return fails
 
+BOOL_WORDS = {"on", "off", "yes", "no", "true", "false"}
+
+def check_workflow_options(root="."):
+    """workflow choice options 裸布尔词守卫：YAML 1.1 把裸 off/on/yes/no/
+    true/false 解析成布尔值，dispatch 传字符串档位会回 422（原缺陷见
+    by940528-sudo/muse-ops#287）。扫 .github/workflows/*.yml（及 .yaml）
+    的 options 行内 [...] 与块式多行列表，裸布尔词即红，须加引号。
+    仅由 pull_request 事件调用；issues 事件不扫（checkout 非 PR 头）。"""
+    import glob
+    fails = []
+    paths = sorted(glob.glob(os.path.join(root, ".github", "workflows", "*.yml"))
+                   + glob.glob(os.path.join(root, ".github", "workflows", "*.yaml")))
+    for path in paths:
+        rel = os.path.relpath(path, root)
+        lines = open(path, encoding="utf-8").read().splitlines()
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            m = re.match(r"(\s*)options:\s*\[(.*)\]\s*(?:#.*)?$", line)
+            if m:
+                for tok in (t.strip() for t in m.group(2).split(",")):
+                    if tok.lower() in BOOL_WORDS:
+                        fails.append(f"workflow options 裸布尔词：{rel}:{i+1} {tok!r} "
+                                     "会被 YAML 解析成布尔值，须加引号（如 \"off\"）")
+                i += 1
+                continue
+            m = re.match(r"(\s*)options:\s*(?:#.*)?$", line)
+            if m:
+                indent = len(m.group(1))
+                i += 1
+                while i < len(lines):
+                    ln = lines[i]
+                    if not ln.strip() or ln.lstrip().startswith("#"):
+                        i += 1
+                        continue
+                    cur = len(ln) - len(ln.lstrip())
+                    item = re.match(r"\s*-\s+(\S.*?)(?:\s+#.*)?$", ln)
+                    if cur <= indent or not item:
+                        break
+                    tok = item.group(1).strip()
+                    if tok.lower() in BOOL_WORDS:
+                        fails.append(f"workflow options 裸布尔词：{rel}:{i+1} {tok!r} "
+                                     "会被 YAML 解析成布尔值，须加引号（如 \"off\"）")
+                    i += 1
+                continue
+            i += 1
+    return fails
+
+
 def check_new_issue(repo, action="opened"):
     if action == "opened" and repo != "muse-ops":
         return [f"新单统一开 {OWNER}/muse-ops（BRIEF 6），本单开在 {repo}；存量单原地办结不搬家"]
@@ -256,6 +308,7 @@ def main():
             fails += check_precedent(pr.get("title"), pr.get("body"), lines, len(paths), paths)
         readme = open("README.md").read() if os.path.exists("README.md") else ""
         fails += check_archive(paths, readme)
+        fails += check_workflow_options()
         fails += check_behind_conflict(pr["base"]["sha"], pr["head"]["sha"], release)
     for f in fails:
         print(f"FAIL {f}")
@@ -264,3 +317,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
