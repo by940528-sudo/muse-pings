@@ -66,6 +66,34 @@ class WakeBriefTest(unittest.TestCase):
         self.assertIn("muse-pings#1", "\n".join(lines))
         self.assertIn("认领后先留接审", "\n".join(lines))
 
+    def test_extra_and_mine_never_truncated(self):
+        # 打回实测场景：extra 50 行＋本人 doing 行，必带行不许被截
+        extra = [f"必带信号 {i}" for i in range(50)]
+        pool = [{"kind": "work", "target": {"type": "board",
+                                            "ref": f"板行 {i}"},
+                 "evidence": "活", "origin": ""} for i in range(20)]
+        lines = wakebrief.render_wake_brief(
+            "bai2", rows=[row()], pool=pool, now=NOW, extra=extra)
+        text = "\n".join(lines)
+        for ln in extra:
+            self.assertIn(ln, text)
+        self.assertIn("续航包", text)
+        self.assertIn("板行 1 [doing]", text)
+        self.assertIn("TEAM_WAKE_BRIEF=full", lines[-1])
+
+    def test_truncation_drops_pool_before_inbox(self):
+        inbox = [{"kind": "review", "target": {"type": "pr",
+                                               "ref": "muse-pings#9"},
+                  "evidence": "收件箱必看", "origin": "ops#265"}]
+        pool = [{"kind": "work", "target": {"type": "board",
+                                            "ref": f"板行 {i}"},
+                 "evidence": "池活", "origin": ""} for i in range(100)]
+        lines = wakebrief.render_wake_brief(
+            "bai2", rows=[], inbox=inbox, pool=pool, now=NOW)
+        self.assertLessEqual(len(lines), wakebrief.MAX_LINES)
+        self.assertIn("收件箱必看", "\n".join(lines))
+        self.assertIn("TEAM_WAKE_BRIEF=full", lines[-1])
+
     def test_line_cap(self):
         pool = [{"kind": "work", "target": {"type": "board",
                                             "ref": f"板行 {i}"},
@@ -121,6 +149,38 @@ class RelayTest(unittest.TestCase):
             "delivered")
         self.assertEqual(wakebrief.relay_obligations([self.ITEM], board,
                                                      NOW), [])
+
+
+    def test_relay_old_done_then_new_claim_not_delivered(self):
+        # 同 ref 先 done 旧行、后新 doing 认领行：按新行判，不吞件
+        board = [self.claim_row(NOW - 99999, owner="bai3", state="done"),
+                 row(id=10, owner="bai5", state="doing", ref="ops#10",
+                     meta=f"relay=1;relay_claimed_at={NOW - 600}",
+                     updated=NOW - 600)]
+        st = wakebrief.relay_status(self.ITEM, board, NOW)
+        self.assertEqual(st["status"], "claimed")
+        self.assertEqual(st["claimant"], "bai5")
+        self.assertEqual(wakebrief.relay_obligations([self.ITEM], board,
+                                                     NOW), [])
+
+    def test_relay_missing_claimed_at_and_updated_returns_to_pool(self):
+        board = [row(id=11, owner="bai5", state="doing", ref="ops#10",
+                     meta="relay=1", updated=0)]
+        st = wakebrief.relay_status(self.ITEM, board, NOW)
+        self.assertEqual(st["status"], "returned_to_pool")
+        obs = wakebrief.relay_obligations([self.ITEM], board, NOW)
+        self.assertEqual(len(obs), 1)
+        self.assertEqual(obs[0]["excluded"], ["bai5"])
+
+    def test_relay_latest_active_claim_wins(self):
+        board = [self.claim_row(NOW - wakebrief.RELAY_TIMEOUT_SEC - 1,
+                                owner="bai3"),
+                 row(id=12, owner="bai5", state="doing", ref="ops#10",
+                     meta=f"relay=1;relay_claimed_at={NOW - 60}",
+                     updated=NOW - 60)]
+        st = wakebrief.relay_status(self.ITEM, board, NOW)
+        self.assertEqual(st["status"], "claimed")
+        self.assertEqual(st["claimant"], "bai5")
 
 
 if __name__ == "__main__":

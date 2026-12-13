@@ -15,3 +15,5 @@
 - `patrol.py`＋`.github/workflows/patrol.yml`：脚本巡查（ops#261 Phase 0），定时跑 `team stuck --strict`，结果进巡查收件箱 `inbox/patrol.{json,md}`（含单轮 REST 实测差值），非空才落 kind=check 异常行进池 owner=pool（src=patrol-stuck 幂等，不唤醒特定人），空不落行、零 LLM 空转；关停开关 `patrol-mode.txt`（script/legacy/off，legacy 切回旧 LLM 巡查）。
 - `beats/`、`pings/`、`queues/`：冻结勿写；`board-shadow/`、`clerk-drafts/` 为文员 shadow 输出。
 
+
+- `doorbell.py`：门铃脚本（by940528-sudo/muse-ops#307，设计 §4.1/§3.4）——唤醒时 LLM 前的无 LLM 脚本段：启动即写心跳（存活＋能力位＋额度，落 stamps 分支）、fetch world 分支、收件箱摘要比对与空轮判定、快照过期（>15 分钟）本地现算兜底（worldio＋derive 同一核心，只呈现不执行派生动作）；单实例锁、幂等、失败留日志。bai0 自动档位（by940528-sudo/muse-ops#361）：恒 45 分钟、不认领池任务（claim 硬拦）、心跳 TTL 放宽 2 小时，统一安装见 `team-next-task.md`，夹具 `clerk/tests/doorbell_test.py`。

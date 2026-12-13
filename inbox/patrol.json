@@ -1,26 +1,27 @@
 {
  "schema": 1,
- "generated_at": 1797139719,
- "generated_jst": "2026-12-13 14:28",
+ "generated_at": 1797147230,
+ "generated_jst": "2026-12-13 16:33",
  "wake": true,
  "reasons": [
   "卡住 1 项（ready_unclaimed×1）"
  ],
- "hash": "6392d567e1bb6df7bd81481f16828d355b16938147f9b046289e208d5a924afc",
+ "hash": "c6639641162ce4d492c72590b6a372f5489071c4c10363db804b1806b5944426",
  "count": 1,
  "findings": [
   {
    "category": "ready_unclaimed",
-   "row_id": 1755,
+   "row_id": 1497,
    "owner": "pool",
    "waiting_on": "池中无人认领",
-   "since": 1797118219,
+   "since": 1797097954,
    "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
   }
  ],
  "expected_waiting": [
   {
    "category": "expected_waiting",
+   "kind": "not_before",
    "row_id": 1786,
    "owner": "pool",
    "not_before": 1797373860,
@@ -28,22 +29,23 @@
     1480,
     1482,
     1483,
-    1485,
-    1487,
     1490,
     1491,
-    1493,
-    1495,
-    1496,
-    1497,
-    1499,
     1500,
-    1501,
-    1503,
-    1621,
-    1891
+    1621
    ],
-   "waiting_on": "#1786（owner pool）not_before 未到，下游 17 行预期等待",
+   "waiting_on": "#1786（owner pool）not_before 未到，下游 7 行预期等待",
+   "since": null,
+   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
+  },
+  {
+   "category": "expected_waiting",
+   "kind": "not_before",
+   "row_id": 2045,
+   "owner": "pool",
+   "not_before": 1797755400,
+   "affected_row_ids": [],
+   "waiting_on": "#2045（owner pool）not_before 未到，下游 0 行预期等待",
    "since": null,
    "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
   }
@@ -55,10 +57,10 @@
  },
  "error": null,
  "rest": {
-  "delta": null,
-  "unknown": "跨 rate_limit reset 窗口",
-  "used_before": 821,
-  "used_after": 83,
-  "remaining_after": 4917
+  "delta": 221,
+  "used_before": 99,
+  "used_after": 320,
+  "remaining_after": 4680,
+  "reset": 1797150543
  }
 }

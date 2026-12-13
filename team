@@ -141,7 +141,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v30"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29 预留给在审的门铃件 by940528-sudo/muse-pings#100，合入序以先合者为准、后合者递增）；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v30"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -462,30 +462,8 @@ REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 
 def parse_subscription_status(text, t):
-    """解析 subscription-status status 输出 → (used_pct, reset_at)；
-    解析口径照原 collect.sh：只认带 JST 后缀的重置写法，标签对不上
-    宁可失败（返回 (None, None)）不写错时区的数据。"""
-    m_pct = re.search(r"Usage: (\d+)%", text or "")
-    m_reset = re.search(
-        r"resets ([A-Z][a-z]{2} \d+ at \d+:\d+ [AP]M) JST", text or "")
-    if not m_pct or not m_reset:
-        return None, None
-    pct = int(m_pct.group(1))
-    if not (0 <= pct <= 100):
-        return None, None
-    raw = m_reset.group(1).replace(" at ", " ")
-    year = time.gmtime(t + 9 * 3600).tm_year
-    try:
-        st = time.strptime(f"{year} {raw}", "%Y %b %d %I:%M %p")
-        epoch = calendar.timegm(st) - 9 * 3600
-        if epoch < t - 86400:  # 跨年边界：顺延一年（collect.sh 同口径）
-            st = time.strptime(f"{year + 1} {raw}", "%Y %b %d %I:%M %p")
-            epoch = calendar.timegm(st) - 9 * 3600
-    except Exception:
-        return None, None
-    reset_at = time.strftime("%Y-%m-%d %H:%M",
-                             time.gmtime(epoch + 9 * 3600)) + " JST"
-    return str(pct), reset_at
+    """解析正本在 teamlib（team 与 doorbell 共用一份）；本包装兼容旧调用。"""
+    return teamlib.parse_subscription_status(text, t)
 
 
 def subscription_status_report(t):
@@ -879,6 +857,8 @@ def claim_quota_gate(me, t):
     机械执行（用户 2026-12-10 15:56 亲示，#349 停接裁定撤销后实测）。
     返回 (verdict, message)：verdict ∈ {"block", "pass"}，block 时
     message 即拒绝理由，由 cmd_claim 在落盘前上抛。"""
+    if me in teamlib.AUTO_ASSIGN_EXCLUDED:
+        return ("pass", teamlib.quota_route_text(me, {}, t))
     rep_ = BEGIN_INFO.get("report") or {}
     qn = teamlib.quota_numbers(rep_, t)
     if qn is None:
@@ -959,11 +939,20 @@ def begin(me, write_stamp=False):
     # 档位机算（ops#196）：与本轮写戳同一份机械取数，戳行留证，
     # next 输出同值机读行供执行 agent 切自己预定任务间隔。
     interval_min = teamlib.next_interval_min(
-        {"used_pct": used, "reset_at": reset}, t)
+        {"used_pct": used, "reset_at": reset}, t, member=me)
     content = (f"{t}\nused_pct: {used}\nquota_rem: {quota}\nreset_at: {reset}\n"
                f"team_ver: {TEAM_VER}\nbrief_ver: {bver or 'none'}\n"
                + (f"brief_gap: {bgap}\n" if bgap else "")
-               + f"round_gap: {gap}\nnext_interval_min: {interval_min}\n")
+               + f"round_gap: {gap}\nnext_interval_min: {interval_min}\n"
+               + "".join(line + "\n" for line in teamlib.capability_lines({
+                   # 门铃心跳能力位（设计 §4.1）：team next 能读板能跑
+                   # shell 才走到写戳，能力位据实写；brief_ver_verified
+                   # 为本轮所读 BRIEF 版号。
+                   "board_read": "full", "shell": "ok",
+                   "brief_ver_verified": bver or "none",
+                   "quota": ("ok" if used != "unknown" else "unknown")}))
+               + (f"doorbell_ver: {prev.get('doorbell_ver')}\n"
+                  if prev.get("doorbell_ver") else ""))
     if write_stamp:
         # 戳只在 next 写（评审 §3-2）：add/claim/done/reap 不再各写一遍戳，
         # 每次命令少两次 REST（GET sha + PUT）。其余命令只在内存里把
@@ -984,14 +973,14 @@ def begin(me, write_stamp=False):
 
 def stamp_stale(stamps, who, t):
     s = stamps.get(who)
-    return s is None or (t - s) > teamlib.stamp_ttl_sec(STAMP_META.get(who), t)
+    return s is None or (t - s) > teamlib.stamp_ttl_sec(STAMP_META.get(who), t, member=who)
 
 
 def pick_new_owner(rows, stamps, exclude, t):
     """存活戳新鲜者中选最闲的；并列看戳更新鲜、再按代号序。全员过期返回 None。"""
     cands = [c for c, s in stamps.items()
              if c not in (exclude, "pool")
-             and (t - s) <= teamlib.stamp_ttl_sec(STAMP_META.get(c), t)]
+             and (t - s) <= teamlib.stamp_ttl_sec(STAMP_META.get(c), t, member=c)]
     if not cands:
         return None
 
@@ -1454,10 +1443,7 @@ def cmd_next(me):
         _pool_ok, _pool_no = pool_split(
             pool_ready, me, _qn, t,
             members=teamlib.derive_members(rows, stamps))
-        _extra = []
-        if LAST_BAD_FILES:
-            _extra.append(f"⚠ 板文件解析失败已跳过 {len(LAST_BAD_FILES)} 个："
-                          f"{', '.join(LAST_BAD_FILES)}")
+        _extra = []  # 坏板文件警告已在上方恒打印，不重复进 extra
         _prev_epoch = BEGIN_INFO.get("prev_epoch")
         if _prev_epoch:
             _old = board_at(_prev_epoch)
@@ -1529,7 +1515,8 @@ def cmd_next(me):
         print(f"  戳三数来源：{BEGIN_INFO['report_source']}")
     if qn:
         _u, _tt, _lim, _rem = qn
-        _zone = "软档内" if _u <= _lim else "已超软档：停接池行新活（在办／点名／已接审查照常）"
+        _zone = teamlib.quota_route_text(
+            me, BEGIN_INFO.get("report") or {}, t)
         print(f"  额度四数：u={_u:.2f} t={_tt:.2f} √t={_lim:.2f} quota_rem={_rem}（{_zone}）")
     else:
         print("  额度四数：unknown（中间路径：放行一次；戳数字由脚本直读 subscription-status 接口，持续 unknown 先查接口；连续 2 小时（2×T1）仍 unknown 应停接新活）")
@@ -1537,7 +1524,7 @@ def cmd_next(me):
     # 每轮自切间隔——未超 √t 线 15 分钟、超线 45 分钟、unknown 15 分钟。
     # 只调间隔、永不跳过 team next 落戳（ops#198）。
     _interval = BEGIN_INFO.get("next_interval_min") or teamlib.next_interval_min(
-        BEGIN_INFO.get("report") or {}, t)
+        BEGIN_INFO.get("report") or {}, t, member=me)
     print(f"NEXT_INTERVAL_MIN={_interval}")
     print(f"  预定任务档位：{_interval} 分钟一轮（脚本按 u 与 √t 机算）；"
           f"本机 team-next 任务 interval 与此不符时，本轮结束前用 cron.update "
@@ -1911,6 +1898,11 @@ def cmd_claim(me, tid, takeover=False):
                 "留池等非涉事者认领")
         gate_msg = None
         if r["owner"] == "pool":
+            # bai0 不认领池任务硬拦（ops#361）：呈现排除之外 claim
+            # 动作本身拒绝；点名行 owner 已是本人不进本分支照常办。
+            _pool_block = teamlib.claim_pool_block(me, r["owner"])
+            if _pool_block:
+                raise BusinessError(_pool_block)
             # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
             # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
             verdict, gate_msg = claim_quota_gate(me, t)
@@ -2282,7 +2274,7 @@ def cmd_quota(me):
             print(f"{who}\t—\t—\t—\t—\t未迁移、无数据")
             continue
         m = meta.get(who, {})
-        state = "过期" if (t - ts) > teamlib.stamp_ttl_sec(m, t) else "新鲜"
+        state = "过期" if (t - ts) > teamlib.stamp_ttl_sec(m, t, member=who) else "新鲜"
         print(f"{who}\t{jst(ts)}"
               f"\t{m.get('used_pct', 'unknown')}\t{m.get('quota_rem', 'unknown')}"
               f"\t{m.get('reset_at', 'unknown')}\t{state}")
@@ -2840,4 +2832,5 @@ def bai0():
 
 if __name__ == "__main__":
     sys.exit(bai0())
+
 
