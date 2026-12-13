@@ -1448,7 +1448,12 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
     actions += plan_ops_issue_coverage(ev, rows, now)
     actions += plan_ops_comment_escalation(ev, rows, now, stamps)
-    actions += plan_ops_autoclose(ev, rows, now, stamps)
+    autoclose = plan_ops_autoclose(ev, rows, now, stamps)
+    actions += autoclose
+    actions += plan_close_when(
+        ev, rows, now, stamps,
+        exclude={(a.get("close_issue") or {}).get("number")
+                 for a in autoclose if a.get("close_issue")})
     actions += plan_bookkeep_scan(ev, rows, now)
     actions += plan_light_sample_scan(ev, rows, now, stamps)
     actions += plan_recap_scan(ev, rows, now, stamps)
@@ -2966,6 +2971,218 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
                          f"{label}，已落催办行给 {owner}（同一缺环"
                          f"只催一次，补齐后请关单）。")}})
     return actions
+
+# ---- close_when 自动关单 A 级＋旧单 B 级提议回路（ops#303）----
+# 设计 §5/§9 Phase 3 任务 3。判读纯函数在仓根 derive.py（与 world
+# 影子面同一口径），本段只做快照->事实面组装与动作计划，执行走
+# iolive 既有 close_issue/comment 真投递（防假执行）。范围：工单
+# 正本 muse-ops 开放单（§2.1）；评论证据面与 plan_ops_autoclose
+# 同源（xrepos issue_comments），评论读不到的单跳过不判。
+import derive as _derive  # noqa: E402 仓根纯函数核心（sys.path 已含仓根）
+import worldbuild as _worldbuild  # noqa: E402 合同解析唯一实现
+
+_B_PROPOSAL_MARKER_RE = re.compile(r"<!-- clerk:b-proposal:([\w-]+):[0-9a-f]+ -->")
+
+
+def _close_facts(snap):
+    """xrepo 快照 -> derive 事实面。PR：open＋窗口内 merged/closed
+    （merged_at/base_ref 供 pr_merged 按 base_ref 判落地）；Issue：
+    全仓 open＋窗口内 closed＋merged PR 关联单状态。快照面外实体
+    谓词求值 unknown——事实取不到不误关（§2.2）。"""
+    prs, issues = [], []
+    for repo in XREPO_REPOS:
+        data = snap.get(repo) or {}
+        if data.get("error"):
+            continue
+        full = f"{xrepos.OWNER}/{repo}"
+        seen_pr = set()
+        for state, key in (("open", "open_prs"), ("closed", "merged_prs"),
+                           ("closed", "closed_prs")):
+            for pr in data.get(key) or []:
+                if pr.get("number") in seen_pr:
+                    continue
+                seen_pr.add(pr.get("number"))
+                prs.append({"repo": full, "number": pr.get("number"),
+                            "state": state, "title": pr.get("title") or "",
+                            "body": pr.get("body") or "",
+                            "merged_at": pr.get("merged_at"),
+                            "base_ref": pr.get("base_ref")})
+        seen_issue = set()
+        for state, key in (("open", "open_issues"),
+                           ("closed", "closed_issues")):
+            for it in data.get(key) or []:
+                if it.get("number") in seen_issue:
+                    continue
+                seen_issue.add(it.get("number"))
+                issues.append({"repo": full, "number": it.get("number"),
+                               "state": state,
+                               "title": it.get("title") or "",
+                               "body": it.get("body") or "",
+                               "created_at": it.get("created_at")})
+        for num, state in (data.get("issue_states") or {}).items():
+            if state and int(num) not in seen_issue:
+                issues.append({"repo": full, "number": int(num),
+                               "state": state, "title": "", "body": ""})
+    return {"prs": prs, "issues": issues, "branches": []}
+
+
+def _proposal_records(comments_map):
+    """已发 B 级提议的反馈记录（反馈回路，§5）：提议标记评论之后
+    首个行首 /close＝采纳、/hold＝驳回，无回音＝pending。只认非
+    文员评论（标记评论本身含命令说明，不自证）。"""
+    records = []
+    for _num, comments in (comments_map or {}).items():
+        if not comments:
+            continue
+        for idx, c in enumerate(comments):
+            m = _B_PROPOSAL_MARKER_RE.search(c.get("body") or "")
+            if not m:
+                continue
+            outcome = "pending"
+            for later in comments[idx + 1:]:
+                body = later.get("body") or ""
+                if body.startswith("[文员]") or "<!-- clerk:" in body:
+                    continue
+                if find_command(body, "/close") is not None:
+                    outcome = "accept"
+                    break
+                if find_command(body, "/hold") is not None:
+                    outcome = "reject"
+                    break
+            records.append({"rule": m.group(1), "outcome": outcome})
+    return records
+
+
+def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
+    """close_when A 级自动关单＋无合同旧单 B 级提议（ops#303）。
+
+    A 级：合同 close_when 全真＋无活板行覆盖＋稳定期（pending 标记
+    评论为第 1 次全真，本轮复核仍全真且合同版本/证据摘要未变才
+    关，连续 2 次扫描成立，§5）-> 关单＋逐项回执评论。谓词
+    unknown/false、活行覆盖、评论面读不到：一律不关（误关防护）。
+    开关 mode=B（clerk/auto-close-mode，回滚口径）：全真只发 B 级
+    提议不关单。B 级：无 close_when 旧单显式关联 PR 已合入目标
+    分支＋无活行 -> 提议评论（同证据只提一次，标记幂等）；反馈
+    驳回率超 30% 且样本≥10 的规则自动降 C、不再提议，统计每轮
+    noop 出数。exclude：本轮 plan_ops_autoclose 已关单号集（不重
+    复动作）。"""
+    snap = ev.get("xrepo") or {}
+    data = snap.get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    if mode is None:
+        mode = _worldbuild.auto_close_mode(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    comments_map = data.get("issue_comments") or {}
+    facts = _close_facts(snap)
+    issues = [dict(it, repo=f"{xrepos.OWNER}/muse-ops", state="open")
+              for it in data.get("open_issues") or []]
+    contracts = _worldbuild.parse_contracts(issues)
+    by_number = {c["number"]: c for c in contracts}
+    records = _proposal_records(comments_map)
+    stats = _derive.proposal_stats(records)
+    live_refs = {r.get("ref") for r in rows
+                 if r.get("state") in ("ready", "doing")}
+    actions = []
+    for rule, st in sorted(stats.items()):
+        rate = ("无样本" if st["reject_rate"] is None
+                else f"{st['reject_rate']:.0%}")
+        actions.append(noop(
+            f"B 级提议回路统计 规则 {rule}：提议 {st['proposed']} "
+            f"采纳 {st['accepted']} 驳回 {st['rejected']} "
+            f"待反馈 {st['pending']} 驳回率 {rate}"
+            f"（样本 {st['sample']}）"
+            + ("，已自动降 C 不再提议" if st["demoted"] else "")))
+    # --- A 级 / 开关降 B：有 close_when 合同的单
+    for issue in issues:
+        n = issue.get("number")
+        contract = by_number.get(n)
+        if n is None or not contract or not contract.get("close_when"):
+            continue
+        if n in exclude:
+            continue
+        comments = comments_map.get(str(n))
+        if comments is None:
+            continue  # 评论面读不到：稳定期/幂等无从判，本轮不判
+        ref = teamlib.make_ref("muse-ops", n)
+        if ref in live_refs:
+            continue  # 活行覆盖：有人在办，不自动关（误关防护）
+        ok, unknown, detail = _derive.eval_all(
+            contract["close_when"], facts, now)
+        if not ok:
+            continue  # false/unknown 都不关；unknown 义务面另行呈现
+        receipt = _derive.close_receipt(
+            f"{xrepos.OWNER}/muse-ops#{n}", contract, detail, streak=2)
+        if mode == "B":
+            proposal = {"rule": _derive.RULE_CLOSE_WHEN,
+                        "ref": f"{xrepos.OWNER}/muse-ops#{n}",
+                        "evidence": ("close_when 全真（自动关单开关 B 档，"
+                                     "降为提议）："
+                                     + "；".join(
+                                         f"{d['pred']}=true"
+                                         for d in detail)),
+                        "link": detail[0].get("link") if detail else "",
+                        "command": "/close"}
+            if (stats.get(_derive.RULE_CLOSE_WHEN) or {}).get("demoted"):
+                continue
+            body, key = _derive.proposal_body(proposal)
+            if any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
+                   for c in comments):
+                continue
+            actions.append({
+                "kind": "b-proposal", "writes": 1, "draft": None,
+                "text": f"B 级提议关单 muse-ops#{n}（开关 B 档，"
+                        "close_when 全真降提议）",
+                "comment": {"repo": "muse-ops", "number": n,
+                            "key": key, "body": body}})
+            continue
+        _pending_body, pending_key = _derive.close_receipt_body(
+            receipt, pending=True)
+        seen_pending = any(
+            f"<!-- clerk:{pending_key} -->" in (c.get("body") or "")
+            for c in comments)
+        if not seen_pending:
+            body, key = _derive.close_receipt_body(receipt, pending=True)
+            actions.append({
+                "kind": "close-when-pending", "writes": 1, "draft": None,
+                "text": f"close_when 全真稳定期观察 muse-ops#{n}"
+                        "（第 1 次，下轮复核）",
+                "comment": {"repo": "muse-ops", "number": n,
+                            "key": key, "body": body}})
+            continue
+        body, key = _derive.close_receipt_body(receipt, pending=False)
+        actions.append({
+            "kind": "close-issue", "writes": 1, "draft": None,
+            "text": f"文员自动关单 muse-ops#{n}（close_when 全真＋"
+                    "稳定期满，逐项回执）",
+            "close_issue": {"repo": "muse-ops", "number": n},
+            "comment": {"repo": "muse-ops", "number": n,
+                        "key": key, "body": body}})
+    # --- B 级：无合同旧单提议（规则降 C 时 derive 内已抑制）
+    proposals, _stats = _derive.b_level_proposals(
+        facts, contracts, rows, records)
+    for proposal in proposals:
+        m = _derive._REF.match(proposal["ref"])
+        if not m or m.group(1) != f"{xrepos.OWNER}/muse-ops":
+            continue  # 提议评论只发工单正本仓（评论面同源）
+        n = int(m.group(2))
+        if n in exclude:
+            continue
+        comments = comments_map.get(str(n))
+        if comments is None:
+            continue
+        body, key = _derive.proposal_body(proposal)
+        if any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
+               for c in comments):
+            continue  # 同证据已提议过，不重复催
+        actions.append({
+            "kind": "b-proposal", "writes": 1, "draft": None,
+            "text": f"B 级提议关单 muse-ops#{n}（规则 "
+                    f"{proposal['rule']}：{proposal['evidence']}）",
+            "comment": {"repo": "muse-ops", "number": n,
+                        "key": key, "body": body}})
+    return actions
+
 
 
 def parse_handoff(body):
