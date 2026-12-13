@@ -110,6 +110,8 @@ def parse_contract(issue):
         "author": issue.get("author") or "",
         "involved": _split_list(fields["involved"])
         if fields.get("involved") else [],
+        # 合同版本＝机读头原文哈希（§2.1：变更即新版本，回执引用）
+        "version": hashlib.sha256(m.group(1).encode()).hexdigest()[:12],
     }
 
 
@@ -138,7 +140,20 @@ def heartbeats_for_derive(stamps):
     return out
 
 
-def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
+def auto_close_mode(root="."):
+    """自动关单开关现读（clerk/auto-close-mode，ops#303 回滚口径）：
+    内容 A/B；缺失/不可解析按 B（宁可提议不误关）。"""
+    try:
+        with open(os.path.join(root, "clerk", "auto-close-mode"),
+                  encoding="utf-8") as f:
+            mode = f.read().strip().upper()
+    except OSError:
+        return "B"
+    return mode if mode in ("A", "B") else "B"
+
+
+def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
+                 mode="A", proposal_records=None):
     """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。
     哈希只算事实面（快照 content_hash）＋义务面（inbox/pool/relay），
     generated_at/rest/latency 样本不进哈希（同 worldio 口径）。"""
@@ -146,7 +161,8 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
     result = derive_mod.derive(
         snapshot["facts"], snapshot.get("board") or [], contracts,
         heartbeats_for_derive(snapshot.get("heartbeats")), now,
-        prev=prev_state)
+        prev=prev_state, auto_close_mode=mode,
+        proposal_records=proposal_records)
     world_doc = dict(snapshot)
     world_doc["shadow"] = {
         "version": SHADOW_VERSION,
@@ -155,6 +171,8 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
         "metrics": result["metrics"],
         "notes": result["notes"],
         "actions_proposed_not_executed": result["actions"],
+        "auto_close_mode": mode,
+        "proposals": result["proposals"],
     }
     world_doc["shadow_state"] = result["state"]
     files = {"world.json": _json_text(world_doc)}
@@ -167,6 +185,11 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
         "generated_at": now, "obligations": result["pool"]})
     files["inbox/relay.json"] = _json_text({
         "generated_at": now, "relay": result["relay"]})
+    # §3.3 proposals/：B 级提议与采纳/驳回统计（驳回率有数可查）
+    files["proposals/proposals.json"] = _json_text({
+        "generated_at": now, "auto_close_mode": mode,
+        "proposals": result["proposals"],
+        "stats": result["metrics"]["proposals"]})
     samples = list(latency_samples or [])[-LATENCY_SAMPLE_CAP:]
     files["metrics/latency.json"] = _json_text({
         "generated_at": now, "samples": samples,
@@ -269,7 +292,8 @@ def read_branch_file(root, branch, path):
 
 def _is_managed(path):
     """受管命名空间：影子产出自有文件，全量替换（见文件头第 3 点）。"""
-    return (path in ("world.json", "metrics/latency.json")
+    return (path in ("world.json", "metrics/latency.json",
+                     "proposals/proposals.json")
             or (path.startswith("inbox/") and path.endswith(".json")
                 and "/" not in path[len("inbox/"):]))
 
@@ -448,7 +472,8 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
                         "published_at": now,
                         "delay_s": max(0, int(now - event_at))})
     files, result, digest = build_shadow(
-        snapshot, now, prev_state=prev_state, latency_samples=samples)
+        snapshot, now, prev_state=prev_state, latency_samples=samples,
+        mode=auto_close_mode(root))
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])
     world_doc["shadow_hash"] = digest
