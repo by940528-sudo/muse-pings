@@ -23,7 +23,7 @@ decide 行进池裁；跨仓 PR 的 /verdict changes 与 /round 由对账侧
 墙钟预算（C5 T2，板行 1729）：定时扫描按开单时刻与大小类机械
 判定 50%/100%/次日升 bai0 并自动落行（plan_wallclock_scan，
 纯判定在 mech.wallclock_stage）。
-机械化三件（板行 1187，bai5 值日裁定）：轻单 1/3 抽查哈希判定
+机械化三件（板行 1187）：轻单 1/3 抽查哈希判定
 （by940528-sudo/muse-ops#211 之 2.5）、状态块首行板况自动刷新
 （by940528-sudo/muse-ops#212 之 3.1，并入 M11）、复盘计数校验
 报告（同单 3.5）；纯函数在 mech.py，全挂定时轮询扫描、不依赖
@@ -1647,10 +1647,12 @@ def plan_bookkeep_scan(ev, rows, now):
     起 muse-pings 本仓亦入对账），此处不重复报；任一仓 degraded
     （ops#94 起 truncated 改名逐项降级：列表超上限/非 list，后半截
     未维护）此处出声披露，不静默（旧 truncated 键兼容认）。
-    轮次栏取同 ref 全部行 rounds 最大值：计数器单位是 PR 链，
-    同 ref 的 done 返工/复审行与 live 行同属一条链，取最大即链
-    现值（跨仓计轮后计数可能只落在已 done 的承载行上）；全零
-    时 used=None 保留块上原栏。
+    轮次栏 live 优先（B5 防旧链覆盖）：有 live 审查行时只取其
+    rounds（done 旧链不得覆盖 live 现值，返工/复审新行已继承
+    链上计数）；无 live 审查行时才取同 ref 全部行最大值——跨
+    仓计轮的计数可能只落在已 done 的承载行上，此时链最大值
+    即现值，无 live 且全零时 used=None 保留块上原栏（live 行
+    rounds=0 时 used=0，块上轮次栏随之抹除，B5 既有口径）。
     公平轮转（S3）：候选按轮次时刻旋转起点，持续失败的前排不
     永久堵住后排——每轮从不同位置开始消化上限。"""
     snap = ev.get("xrepo") or {}
@@ -1686,10 +1688,17 @@ def plan_bookkeep_scan(ev, rows, now):
                 continue
             used = None
             if is_pr:
-                chain_used = max((bookkeep.rounds_of(r) for r in mine),
-                                 default=0)
-                if chain_used:
-                    used = chain_used
+                live_rev = [r for r in mine if is_review_row(r)
+                            and r["state"] != "done"]
+                if live_rev:
+                    used = bookkeep.rounds_of(
+                        max(live_rev, key=lambda r: r["id"]))
+                else:
+                    chain_used = max(
+                        (bookkeep.rounds_of(r) for r in mine),
+                        default=0)
+                    if chain_used:
+                        used = chain_used
             sb = status_block_action(repo, n, it.get("body") or "",
                                      mine, used)
             if sb is not None:
@@ -2004,8 +2013,9 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
     +1，新事件逐条累加并落轮次账评论（落关联单，key 幂等）、
     已用=2 落池行调和、>=3 落 decide 行进池（rounds_actions
     同组动作，行 src 板+归档双查去重）。计数写回承载行 meta
-    （_rounds_carrier），状态块轮次栏由 plan_bookkeep_scan 按
-    链最大值自动对账呈现，两处不再人工对。无承载行（板上无
+    （_rounds_carrier），状态块轮次栏由 plan_bookkeep_scan 自动
+    对账呈现（live 审查行优先、无 live 时取链最大值），两处不
+    再人工对。无承载行（板上无
     该 PR 任何行）本轮跳过，建行归对账 ① 下轮再计。"""
     actions = []
     members = _members(rows, stamps)

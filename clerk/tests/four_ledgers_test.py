@@ -23,7 +23,10 @@ import teamlib  # noqa: E402
 NOW = 1797200000
 
 
-def row(id, owner="pool", state="ready", ref="ops#349", kind="review",
+# 承载行 ref 是被测 PR 本身（muse-ops#355 -> ops#355），不是 PR 正文
+# 关联单 #349：plan_xrepo_rounds 按 PR 的板行 ref 找承载行（返工
+# 板行 1763，bai1 一审打回条目 1）。关联单行在用例里显式写 ref。
+def row(id, owner="pool", state="ready", ref="ops#355", kind="review",
         meta="", src="", title="[审] muse-ops PR #355"):
     return {"id": id, "owner": owner, "state": state, "blocked_by": [],
             "lease_until": 0, "gen": 1, "ref": ref, "title": title,
@@ -172,8 +175,11 @@ class XrepoRoundsTest(unittest.TestCase):
              "author_association": "OWNER",
              "body": "[bai5] /round 改派重开 ｜ 无关署名不计"},
         ]
+        # 作者 bai2 须在现算成员集内（关联单行），否则 /round
+        # 署名过不了成员门——与承载行 ref 错位同属 fixture 问题。
         rows = [row(10, owner="bai9"), row(11, owner="bai5",
-                                           kind="work")]
+                                           kind="work"),
+                row(12, owner="bai2", kind="work", ref="ops#349")]
         actions = clerk_mod.plan_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         count = next(a for a in actions if a["kind"] == "rounds-count")
@@ -189,6 +195,20 @@ class XrepoRoundsTest(unittest.TestCase):
         self.assertEqual(meta["rounds"], "2")
         self.assertIn("c102=2", meta["rounds_src"])
         self.assertEqual(clerk_mod._rounds_meta([row(10)]), {})
+
+    def test_status_block_chain_max_only_without_live_review(self):
+        # B5 调和（返工板行 1763，bai1 打回条目 2）：有 live 审查行
+        # 时轮次栏只认 live 行（既有 bookkeep_test B5 例）；无 live
+        # 审查行时才取同 ref 链最大值——跨仓计轮可能只落 done
+        # 承载行，块上旧栏须被链现值纠正。
+        rows = [row(600, owner="bai1", ref="pings#39", state="done",
+                    meta=teamlib.fmt_meta({"rounds": "2"}))]
+        ev = {"xrepo": {"muse-pings": {"open_issues": [], "open_prs": [
+            {"number": 39, "title": "t",
+             "body": "> 在办〔板况：bai1 done〕 ｜ 板行 600 ｜ 轮次：1/3\n"}]}}}
+        actions = clerk_mod.plan_bookkeep_scan(ev, rows, NOW)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["patch_body"]["used"], 2)
 
 
 if __name__ == "__main__":
