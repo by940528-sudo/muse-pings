@@ -2227,7 +2227,7 @@ def cmd_quota(me):
 
     print(f"== team quota · {jst(t, '%Y-%m-%d %H:%M')} JST ==")
     print("代号\t最后戳\tused_pct\tquota_rem\t重置\t状态")
-    for who in sorted(members):
+    for who in sorted(members, key=teamlib.member_sort_key):
         ts = stamps.get(who)
         if not ts:
             print(f"{who}\t—\t—\t—\t—\t未迁移、无数据")
