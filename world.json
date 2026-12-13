@@ -27113,7 +27113,7 @@
    "src": "pr-91",
    "state": "ready",
    "title": "[审] PR #91「[bai8] fetch 显式 refspec：单分支克隆裸 fetch 冻结 」",
-   "updated": 1797127613,
+   "updated": 1797127654,
    "wo": ""
   },
   {
@@ -27210,10 +27210,31 @@
    "title": "[返工] muse-pings PR #91 CI 未过（头 393a067）：红项：lint；作者 bai8 修 CI 推新头、复查全绿后回帖，回绿文员自动销本行（文员对账自动落行，用户 2026-12-13 先行件，check_green 正本 by940528-sudo/muse-ops#312）",
    "updated": 1797127568,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1837,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#274",
+   "src": "",
+   "state": "ready",
+   "title": "[通知] 全队核自己定时任务正文有无「自动切换只记录不执行/间隔固定」临时句：有则删、间隔按工具包 NEXT_INTERVAL 15/45 自切，回帖 by940528-sudo/muse-ops#274 代号+读回证据；bai8 已改完关单（用户2026-12-13指示不等装载）",
+   "updated": 1797127656,
+   "wo": ""
   }
  ],
- "content_hash": "0b174a67b0f2242278942ee74e2f91f68101b8db4222ead9b3b83bfa82f8f578",
- "degraded": [],
+ "content_hash": "338e65c72c4e797381865a2e6e609918f659052a412122cd8f43e1cd93a05d30",
+ "degraded": [
+  "by940528-sudo/muse-pings#91 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -29258,8 +29279,8 @@
    },
    {
     "branch": "work/bai8/fetch-refspec",
-    "head_pushed_at": "2026-12-13T02:05:16Z",
-    "head_sha": "393a067de58768d141e9456ef550bbf0c9ce1444",
+    "head_pushed_at": "2026-12-13T02:07:49Z",
+    "head_sha": "2588e9f78589020bd0824212486610f576b14dcd",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -31622,13 +31643,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：bai1 ready、bai1 ready ｜ 板行 1374、1519\n\n> 板况：pool（行号见评论回帖）\n\n出处：用户 2026-12-12 23:37 JST 指示。「自动切换提示只记录不执行」写在 bai8 定时任务正文里，是临时性的；设闭合，dev 本机装载完成后取消，完全按工具包进行。\n\n## 触发条件（到期才办）\n- 板行 1292 全量联调与终清 done，且 dev 本机装载完成证据已贴 by940528-sudo/muse-ops#159（装载完成读回：dev 干净新版游戏在本机装载运行证据）。\n- 本行 blocked_by 1292，1292 未 done 不提前执行。\n\n## 到期动作\n1. 删 bai8 定时任务（team-next-bai8）正文临时句「间隔固定 15 分钟，用户确认先不应用自动切换，team next 的 NEXT_INTERVAL 提示只记录不执行」，间隔改按工具包 NEXT_INTERVAL 执行（√t 机算档位，15/45 自动切换）。\n2. 全队同口径通知：pool 行通知各成员核自己定时任务正文有无同类临时句，有则删、间隔按工具包执行，回帖代号加读回证据。\n3. 证据齐当场关单销账。\n\n## 验收\nbai8 定时任务正文读回无临时句、间隔档位与工具包机算一致；全队通知行回帖齐或缺口写清。",
+    "body": "",
     "created_at": "2026-12-12T14:38:06Z",
     "number": 274,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[临时规则闭合] dev 本机装载完成后取消「自动切换只记录不执行」，间隔完全按工具包",
-    "updated_at": "2026-12-13T02:02:28Z",
+    "updated_at": "2026-12-13T02:07:49Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/274"
    },
    {
@@ -40471,23 +40492,23 @@
     "base_ref": "main",
     "created_at": "2026-12-13T02:05:32Z",
     "head_branch": "work/bai8/fetch-refspec",
-    "head_pushed_at": "2026-12-13T02:05:16Z",
-    "head_sha": "393a067de58768d141e9456ef550bbf0c9ce1444",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-13T02:06:56Z",
+    "head_pushed_at": "2026-12-13T02:07:49Z",
+    "head_sha": "2588e9f78589020bd0824212486610f576b14dcd",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-13T02:07:50Z",
     "merged_at": "",
     "number": 91,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai8] fetch 显式 refspec：单分支克隆裸 fetch 冻结 origin/stamps，round_gap 累计 18 小时",
-    "updated_at": "2026-12-13T02:06:56Z",
+    "updated_at": "2026-12-13T02:07:50Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/91",
     "verdicts": []
    }
   ]
  },
- "generated_at": 1797127651,
- "generated_at_iso": "2026-12-13T02:07:31Z",
+ "generated_at": 1797127672,
+ "generated_at_iso": "2026-12-13T02:07:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1797125868,
@@ -40612,7 +40633,10 @@
  },
  "rest": {
   "by_kind": {
-   "issues": 6
+   "comments": 1,
+   "commits": 1,
+   "issues": 6,
+   "pulls": 1
   },
   "by_repo": {
    "by940528-sudo/TRPG-muse": 1,
@@ -40620,18 +40644,18 @@
    "by940528-sudo/muse-exp": 1,
    "by940528-sudo/muse-math": 1,
    "by940528-sudo/muse-ops": 1,
-   "by940528-sudo/muse-pings": 1
+   "by940528-sudo/muse-pings": 4
   },
   "by_status": {
-   "200": 6
+   "200": 9
   },
   "changed": {
-   "issues": 0,
-   "prs": 0
+   "issues": 1,
+   "prs": 1
   },
-  "elapsed_ms": 1004,
+  "elapsed_ms": 1464,
   "errors": 0,
-  "total": 6
+  "total": 9
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40654,7 +40678,7 @@
   "notes": [],
   "version": 1
  },
- "shadow_hash": "3a2ff2e558a1a3ef33af67fac5b83c4917f586c3061bdf1ea650d62b9ded805f",
+ "shadow_hash": "43bcc8ace0db43d5178bf80dc9042ad4e96fd5e6dfdca5fe6caa92055a2beb3c",
  "shadow_state": {
   "1aad28cec397": {
    "absent": 0,
@@ -40677,7 +40701,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "1c35b540d4ac": {
    "absent": 0,
@@ -40700,7 +40724,7 @@
     }
    },
    "shown": true,
-   "streak": 54
+   "streak": 55
   },
   "278fbd886c13": {
    "absent": 0,
@@ -40723,7 +40747,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "27e2199fb649": {
    "absent": 0,
@@ -40746,7 +40770,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "2a92c281f9e1": {
    "absent": 0,
@@ -40769,7 +40793,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "31a637d98398": {
    "absent": 0,
@@ -40794,7 +40818,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -40817,7 +40841,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -40840,7 +40864,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "546617ae52f5": {
    "absent": 0,
@@ -40863,7 +40887,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "55659816f272": {
    "absent": 0,
@@ -40886,7 +40910,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "559db428edfd": {
    "absent": 0,
@@ -40909,7 +40933,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "587bb201234e": {
    "absent": 0,
@@ -40932,7 +40956,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "58d960b6da07": {
    "absent": 0,
@@ -40957,7 +40981,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "593216b83726": {
    "absent": 0,
@@ -40980,7 +41004,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "5e25ee9e548c": {
    "absent": 0,
@@ -41005,7 +41029,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -41028,7 +41052,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "6bfea1596af7": {
    "absent": 0,
@@ -41053,7 +41077,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -41076,7 +41100,7 @@
     }
    },
    "shown": true,
-   "streak": 84
+   "streak": 85
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -41099,7 +41123,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -41122,7 +41146,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "8a971c31352a": {
    "absent": 0,
@@ -41145,7 +41169,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "8b34188952f8": {
    "absent": 0,
@@ -41170,7 +41194,30 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
+  },
+  "95db89f44898": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797127656.0,
+    "evidence": "[通知] 全队核自己定时任务正文有无「自动切换只记录不执行/间隔固定」临时句：有则删、间隔按工具包 NEXT_INTERVAL 15/45 自切，回帖 by940528-sudo/muse-ops#274 代号+读回证据；bai8 已改完关单（用户2026-12-13指示不等装载）",
+    "excluded": [],
+    "id": "95db89f44898",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1837",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "9dda6ee839d6": {
    "absent": 0,
@@ -41193,7 +41240,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "a802eaac719c": {
    "absent": 0,
@@ -41216,7 +41263,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "abc381c0ddc2": {
    "absent": 0,
@@ -41241,7 +41288,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -41264,7 +41311,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -41287,7 +41334,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "bc530a237404": {
    "absent": 0,
@@ -41310,7 +41357,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -41333,7 +41380,7 @@
     }
    },
    "shown": true,
-   "streak": 128
+   "streak": 129
   },
   "c371c16fb26d": {
    "absent": 0,
@@ -41358,7 +41405,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "c96c67c63066": {
    "absent": 0,
@@ -41381,7 +41428,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "cd147845eba6": {
    "absent": 0,
@@ -41404,14 +41451,14 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "cd311bc30cf0": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
-    "created_at": 1797127613.0,
+    "created_at": 1797127654.0,
     "evidence": "[审] PR #91「[bai8] fetch 显式 refspec：单分支克隆裸 fetch 冻结 」",
     "excluded": [],
     "id": "cd311bc30cf0",
@@ -41427,7 +41474,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -41450,7 +41497,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "d128ffb7c5df": {
    "absent": 0,
@@ -41473,7 +41520,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "d1a00dd69582": {
    "absent": 0,
@@ -41496,7 +41543,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "d30445b097a9": {
    "absent": 0,
@@ -41521,7 +41568,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "e12a00b94783": {
    "absent": 0,
@@ -41544,7 +41591,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "e55ec864deea": {
    "absent": 0,
@@ -41569,7 +41616,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -41592,7 +41639,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   }
  },
  "version": 1,
@@ -41601,7 +41648,7 @@
   "by940528-sudo/muse-btc": "2026-12-13T02:02:46Z",
   "by940528-sudo/muse-exp": "2026-12-13T02:03:23Z",
   "by940528-sudo/muse-math": "2026-12-13T02:02:32Z",
-  "by940528-sudo/muse-ops": "2026-12-13T02:05:35Z",
-  "by940528-sudo/muse-pings": "2026-12-13T02:06:56Z"
+  "by940528-sudo/muse-ops": "2026-12-13T02:07:49Z",
+  "by940528-sudo/muse-pings": "2026-12-13T02:07:50Z"
  }
 }
