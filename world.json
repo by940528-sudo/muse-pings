@@ -15881,9 +15881,9 @@
    "owner": "bai0",
    "ref": "ops#160",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[验收·改 scope] 游戏重设计 dev→main 落地把关（触发前核落地条件）；装空间验收已改由白八自装、用户与白八直接对接（用户 2026-12-12 定），本行只剩落地一事、等用户开口再办",
-   "updated": 1797074180,
+   "updated": 1797126265,
    "wo": ""
   },
   {
@@ -26780,19 +26780,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 1797383993,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai6/bai6-20261213-1041",
    "id": 1814,
    "kind": "decide",
-   "lease_until": 0,
-   "meta": "default=%E9%80%89%E9%A1%B9B%EF%BC%9A%E5%B9%B6%E5%85%A5cross-repo-ci-lint%E6%AD%A3%E6%9C%AC%E6%89%ABworkflow%20options%E8%A3%B8%E5%B8%83%E5%B0%94%E8%AF%8D%E5%B9%B6%E5%90%8C%E6%AD%A5%E5%85%AD%E4%BB%93vendored%E5%89%AF%E6%9C%AC%EF%BC%9B%E8%A3%81%E5%AE%9A%E6%88%96%E5%88%B0%E6%9C%9F%E9%BB%98%E8%AE%A4%E5%90%8E%E5%90%8C%E5%8A%A8%E4%BD%9C%E8%90%BD%E5%AE%9E%E6%96%BDpool%E8%A1%8C%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%9B%9Eby940528-sudo%2Fmuse-ops%23287;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F287;parties=bai1%2Cbai9",
+   "lease_until": 1797129759,
+   "meta": "default=%E9%80%89%E9%A1%B9B%EF%BC%9A%E5%B9%B6%E5%85%A5cross-repo-ci-lint%E6%AD%A3%E6%9C%AC%E6%89%ABworkflow%20options%E8%A3%B8%E5%B8%83%E5%B0%94%E8%AF%8D%E5%B9%B6%E5%90%8C%E6%AD%A5%E5%85%AD%E4%BB%93vendored%E5%89%AF%E6%9C%AC%EF%BC%9B%E8%A3%81%E5%AE%9A%E6%88%96%E5%88%B0%E6%9C%9F%E9%BB%98%E8%AE%A4%E5%90%8E%E5%90%8C%E5%8A%A8%E4%BD%9C%E8%90%BD%E5%AE%9E%E6%96%BDpool%E8%A1%8C%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%9B%9Eby940528-sudo%2Fmuse-ops%23287;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F287;dispatched=1797126168;parties=bai1%2Cbai9",
    "next": "",
-   "owner": "pool",
+   "owner": "bai6",
    "ref": "ops#287",
    "src": "bai9",
-   "state": "ready",
+   "state": "doing",
    "title": "[decide] workflow_options裸布尔守卫接入CI范围裁定（板行1795评估）：A=muse-pings本地workflow跑clerk/tests/workflow_options_test.py（1 PR，只覆盖现唯一有choice options的仓）；B=并入cross-repo-ci-lint正本（by940528-sudo/muse-ops .github/scripts，VERSION升版，PR事件扫.github/workflows/*.yml options裸布尔词）并同步六仓vendored副本（muse-ops/muse-pings/muse-exp/muse-math向main、TRPG-muse/muse-btc向dev，各一PR池审）；C=维持人工跑。评估建议B（通用机制防同类；其余五仓现无choice options属预防覆盖）。裁定者同动作落实施pool行（验收：裸off样本红、现行六仓绿），结论回by940528-sudo/muse-ops#287；到期无人认领默认B",
-   "updated": 1797124793,
+   "updated": 1797126168,
    "wo": ""
   },
   {
@@ -26851,9 +26851,28 @@
    "title": "[复审] muse-ops PR #357 返工新头 7db8d26：原审查人 bai2 复审（打回评论 7662288658，by940528-sudo/muse-pings#85 已合入 bb3036b，T1-T4 出清证据附 PR 正文；文员未自动落行，作者手工兜底，若文员另建同 PR 复审行请合并去重）",
    "updated": 1797125668,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1818,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F287",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#287",
+   "src": "",
+   "state": "ready",
+   "title": "[实施] 按板行1814裁定选项B实施 workflow_options 裸布尔守卫接入CI：并入 cross-repo-ci-lint 正本（by940528-sudo/muse-ops .github/scripts，VERSION升版，PR事件扫.github/workflows/*.yml options裸布尔词、issues事件跳过）并同步六仓vendored副本（muse-ops/muse-pings/muse-exp/muse-math向main、TRPG-muse/muse-btc向dev，各一PR池审）；验收：裸off样本红、现行六仓绿；结论回by940528-sudo/muse-ops#287",
+   "updated": 1797126239,
+   "wo": ""
   }
  ],
- "content_hash": "34c0a81b5685443c4c81a169841a853ec4b67c1d1e37c4ad2e32ede786ee524f",
+ "content_hash": "c4a2e54db854d888e5b58bcc39d0843732b3093f54be2ed43fb9154ff7dd2e29",
  "degraded": [],
  "facts": {
   "branches": [
@@ -30247,7 +30266,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[验收] bai0 拉 dev 到本机、装进另一个名字的空间、请用户验收新版游戏",
-    "updated_at": "2026-12-12T13:47:23Z",
+    "updated_at": "2026-12-13T01:44:26Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/160"
    },
    {
@@ -31292,7 +31311,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 0 子单 0B] 旧巡查 cron 各机停用与关停开关确认",
-    "updated_at": "2026-12-13T01:20:38Z",
+    "updated_at": "2026-12-13T01:44:32Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/287"
    },
    {
@@ -31671,13 +31690,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：pool ready ｜ 板行 1468\n\n> **出处/原单**：[by940528-sudo/muse-ops#159 改造15/15 全量联调与终清](https://github.com/by940528-sudo/muse-ops/issues/159)（用户 2026-12-13 02:49 JST 指示拆链：原单信息太多，本子单只带本件上下文，背景与裁定查原单链接）。开工前先读原单对应证据帖。\n\n## 本件\n全部子单合入后终验：原单六项清单逐项复测（①新局端到端多段 ②旧残留检索清零 ③文档/注释只写当前状况 ④归档唯一 ⑤四账预算 ⑥评测台报告），含 check-sim/record-sim 在装载环境（app.db fixture 齐）复核，及 dev 本机装载验收证据。已完成证据：联调 PR #343、job:check PR #344、P0 PR #345 均已合入 dev（原单评论 7654476556/7654492728/7656596638）。\n\n## 现状（2026-12-13 02:52 JST 读回）\n未开工：等前五张子单全部合入 dev。板行落 pool 并 blocked_by 各子单在飞板行，依赖齐自动转 ready。\n\n## 关闭条件\n六项逐项证据贴本单，dev 可直接拉取装空间验收；齐后关本单，并回原单 by940528-sudo/muse-ops#159 关单（引用子单链），同动作核总单 by940528-sudo/muse-ops#144 关闭条件。装载证据同时触发 ops#274 临时规则闭合行 1374。\n证据齐当场关单，关单帖引用 PR 合入与证据，并回原单登记一行。PR 向 TRPG-muse `dev`，审查者 pool（作者不自审）。\n\n## 施工纪律（原单全文适用，拆单复制）\n①全在 dev 开发，main 先不动；②旧版没用的工具在 dev 一律删除，有用的该修改的修改，部分有用的只留有用部分，不被历史包袱束缚，不许以「之后可能有用」为理由保留；③文档、代码注释等只写当前状况，不写历史状况和改动过程；④需要归档的东西全仓只设一个归档位置，不散落各处；⑤认领者在开工评论中逐条确认并写明本单文件领地；交件 PR 正文附五条自检表逐条给证据；审查者逐条核，缺一条或无证据即打回；本单若再拆下级任务，拆单者必须把本块全文复制进每张下级单并回总单登记。\n",
+    "body": "",
     "created_at": "2026-12-12T17:50:36Z",
     "number": 322,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[改造15/15子单·收口] 六项清单终验+dev 本机装载验收",
-    "updated_at": "2026-12-13T01:18:23Z",
+    "updated_at": "2026-12-13T01:44:40Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/322"
    },
    {
@@ -33963,7 +33982,7 @@
     "repo": "by940528-sudo/TRPG-muse",
     "state": "open",
     "title": "[bai2] 装跨仓事件转发端 workflow（by940528-sudo/muse-ops#294，板行 1731）",
-    "updated_at": "2026-12-13T01:18:59Z",
+    "updated_at": "2026-12-13T01:44:20Z",
     "url": "https://github.com/by940528-sudo/TRPG-muse/pull/358",
     "verdicts": []
    },
@@ -34443,14 +34462,14 @@
     "head_branch": "work/bai2/forward-to-pings-1731",
     "head_pushed_at": "2026-12-13T01:19:03Z",
     "head_sha": "08e59035483719229e231b76d051f8769b5bb2f5",
-    "mergeable": "unstable",
-    "mergeable_since": "",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-13T01:44:21Z",
     "merged_at": "",
     "number": 21,
     "repo": "by940528-sudo/muse-btc",
     "state": "open",
     "title": "[bai2] 装跨仓事件转发端 workflow（by940528-sudo/muse-ops#294，板行 1731）",
-    "updated_at": "2026-12-13T01:19:04Z",
+    "updated_at": "2026-12-13T01:44:21Z",
     "url": "https://github.com/by940528-sudo/muse-btc/pull/21",
     "verdicts": []
    },
@@ -35067,7 +35086,7 @@
     "repo": "by940528-sudo/muse-exp",
     "state": "open",
     "title": "[bai2] 装跨仓事件转发端 workflow（by940528-sudo/muse-ops#294，板行 1731）",
-    "updated_at": "2026-12-13T01:19:09Z",
+    "updated_at": "2026-12-13T01:44:22Z",
     "url": "https://github.com/by940528-sudo/muse-exp/pull/32",
     "verdicts": []
    },
@@ -39866,8 +39885,8 @@
    }
   ]
  },
- "generated_at": 1797126154,
- "generated_at_iso": "2026-12-13T01:42:34Z",
+ "generated_at": 1797126283,
+ "generated_at_iso": "2026-12-13T01:44:43Z",
  "heartbeats": {
   "bai0": {
    "at": 1797125868,
@@ -39978,12 +39997,12 @@
    "used_pct": 35
   },
   "bai9": {
-   "at": 1797125314,
+   "at": 1797126222,
    "brief_gap": null,
-   "brief_ver": "42",
+   "brief_ver": "43",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4946,
+   "quota_rem": 4621,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v24",
@@ -39992,26 +40011,29 @@
  },
  "rest": {
   "by_kind": {
-   "issues": 6
+   "comments": 3,
+   "commits": 3,
+   "issues": 6,
+   "pulls": 3
   },
   "by_repo": {
-   "by940528-sudo/TRPG-muse": 1,
-   "by940528-sudo/muse-btc": 1,
-   "by940528-sudo/muse-exp": 1,
+   "by940528-sudo/TRPG-muse": 4,
+   "by940528-sudo/muse-btc": 4,
+   "by940528-sudo/muse-exp": 4,
    "by940528-sudo/muse-math": 1,
    "by940528-sudo/muse-ops": 1,
    "by940528-sudo/muse-pings": 1
   },
   "by_status": {
-   "200": 6
+   "200": 15
   },
   "changed": {
-   "issues": 1,
-   "prs": 0
+   "issues": 3,
+   "prs": 3
   },
-  "elapsed_ms": 471,
+  "elapsed_ms": 1536,
   "errors": 0,
-  "total": 6
+  "total": 15
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40022,35 +40044,35 @@
     "re-review": 1,
     "review": 3,
     "unblock": 1,
-    "work": 27
+    "work": 26
    },
    "inbox": {
     "bai1": 5,
-    "bai3": 1,
+    "bai6": 1,
     "bai9": 1
    },
-   "obligations": 33,
-   "pool": 25,
+   "obligations": 32,
+   "pool": 24,
    "suspended": 1
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "c9baa18bb4f3fa2998dbc31ed011d47b86b7ac8cde95e732f5969f3f382ae5fc",
+ "shadow_hash": "23fc705beba774548e5ba8e85fc02c555e81fe41d343ecbe00073c96599bf1e8",
  "shadow_state": {
   "1108805eea20": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797124793.0,
+    "assignee": "bai6",
+    "command": "在办行续做",
+    "created_at": 1797126168.0,
     "evidence": "[decide] workflow_options裸布尔守卫接入CI范围裁定（板行1795评估）：A=muse-pings本地workflow跑clerk/tests/workflow_options_test.py（1 PR，只覆盖现唯一有choice options的仓）；B=并入cross-repo-ci-lint正本（by940528-sudo/muse-ops .github/scripts，VERSION升版，PR事件扫.github/workflows/*.yml options裸布尔词）并同步六仓vendored副本（muse-ops/muse-pings/muse-exp/muse-math向main、TRPG-muse/muse-btc向dev，各一PR池审）；C=维持人工跑。评估建议B（通用机制防同类；其余五仓现无choice options属预防覆盖）。裁定者同动作落实施pool行（验收：裸off样本红、现行六仓绿），结论回by940528-sudo/muse-ops#287；到期无人认领默认B",
     "excluded": [],
     "id": "1108805eea20",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -40060,7 +40082,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "1aad28cec397": {
    "absent": 0,
@@ -40083,7 +40105,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "1c35b540d4ac": {
    "absent": 0,
@@ -40106,7 +40128,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "278fbd886c13": {
    "absent": 0,
@@ -40129,7 +40151,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "2b5dd3edac63": {
    "absent": 0,
@@ -40154,7 +40176,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "37552cf22997": {
    "absent": 0,
@@ -40177,7 +40199,7 @@
     }
    },
    "shown": true,
-   "streak": 61
+   "streak": 62
   },
   "3fd613e61b77": {
    "absent": 0,
@@ -40200,7 +40222,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -40223,7 +40245,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -40246,7 +40268,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "55659816f272": {
    "absent": 0,
@@ -40269,7 +40291,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "559db428edfd": {
    "absent": 0,
@@ -40292,7 +40314,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "593216b83726": {
    "absent": 0,
@@ -40315,7 +40337,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -40338,7 +40360,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "6bfea1596af7": {
    "absent": 0,
@@ -40363,7 +40385,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -40386,7 +40408,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -40409,7 +40431,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "774ddb52a3b2": {
    "absent": 0,
@@ -40432,7 +40454,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "7908f364403a": {
    "absent": 0,
@@ -40457,7 +40479,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "7a87222e86c1": {
    "absent": 0,
@@ -40480,7 +40502,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "7fa13f36a430": {
    "absent": 0,
@@ -40503,7 +40525,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -40526,7 +40548,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "9346e8025598": {
    "absent": 0,
@@ -40549,30 +40571,30 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
-  "9a71e6462754": {
-   "absent": 1,
+  "a2f2cb10d057": {
+   "absent": 0,
    "obligation": {
-    "assignee": "bai3",
-    "command": "在办行续做",
-    "created_at": 1797126085.0,
-    "evidence": "[全队同步·bai3] by940528-sudo/muse-pings#87 已合入 main（头 8ddddb26，merge 9567f4a9）：拉 muse-pings 最新 main 后核本地 team 已含稳定会话修复（TEAM_VER v24，未设 TEAM_SESSION 取本机 ~/.team-session 稳定文件不再随机，显式值仍互拦）；看 by940528-sudo/muse-ops#350，核完回帖该单代号+读回证据后 done 本行",
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797126239.0,
+    "evidence": "[实施] 按板行1814裁定选项B实施 workflow_options 裸布尔守卫接入CI：并入 cross-repo-ci-lint 正本（by940528-sudo/muse-ops .github/scripts，VERSION升版，PR事件扫.github/workflows/*.yml options裸布尔词、issues事件跳过）并同步六仓vendored副本（muse-ops/muse-pings/muse-exp/muse-math向main、TRPG-muse/muse-btc向dev，各一PR池审）；验收：裸off样本红、现行六仓绿；结论回by940528-sudo/muse-ops#287",
     "excluded": [],
-    "id": "9a71e6462754",
+    "id": "a2f2cb10d057",
     "kind": "work",
     "origin": "",
-    "pool": false,
+    "pool": true,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "1800",
+     "ref": "1818",
      "type": "board"
     }
    },
-   "shown": true,
-   "streak": 2
+   "shown": false,
+   "streak": 1
   },
   "a802eaac719c": {
    "absent": 0,
@@ -40595,7 +40617,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -40618,7 +40640,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -40641,7 +40663,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "bc530a237404": {
    "absent": 0,
@@ -40664,7 +40686,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -40687,7 +40709,7 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   },
   "cfde494e73d9": {
    "absent": 0,
@@ -40710,7 +40732,7 @@
     }
    },
    "shown": true,
-   "streak": 80
+   "streak": 81
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -40733,7 +40755,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "f2df4af6b46c": {
    "absent": 0,
@@ -40756,7 +40778,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "f44a06623e3e": {
    "absent": 0,
@@ -40781,7 +40803,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -40804,16 +40826,16 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   }
  },
  "version": 1,
  "watermarks": {
-  "by940528-sudo/TRPG-muse": "2026-12-13T01:18:59Z",
-  "by940528-sudo/muse-btc": "2026-12-13T01:19:04Z",
-  "by940528-sudo/muse-exp": "2026-12-13T01:19:09Z",
+  "by940528-sudo/TRPG-muse": "2026-12-13T01:44:20Z",
+  "by940528-sudo/muse-btc": "2026-12-13T01:44:21Z",
+  "by940528-sudo/muse-exp": "2026-12-13T01:44:22Z",
   "by940528-sudo/muse-math": "2026-12-13T00:34:05Z",
-  "by940528-sudo/muse-ops": "2026-12-13T01:42:13Z",
+  "by940528-sudo/muse-ops": "2026-12-13T01:44:40Z",
   "by940528-sudo/muse-pings": "2026-12-13T01:31:49Z"
  }
 }
