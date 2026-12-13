@@ -3243,8 +3243,12 @@ def plan_ops_issue_coverage(ev, rows, now):
 # ---------- 评论请裁／需落行捕手 ----------
 # 两路：本仓评论事件即时判、muse-ops 开放单评论随定时扫描判。
 # 判据：正文（剥引用/代码块）含请裁/需落行形态，且无覆盖证据。
-# 覆盖只认两样：任一板行标题/src 引该评论 id，或评论明写
-# 「已落行…板行 N」且 N 在板/归档；评论头引自己的工作行号不算覆盖。
+# 覆盖只认两样：任一板行标题/src 引该评论 id，或评论明写已落行
+# 声明（已落行…板行 N／已落板行 N／新落板行 N／已派：板行 N／
+# 对应行号为板行 N 等动词形态）且 N 在板/归档；评论头引自己的
+# 工作行号不算覆盖。收口/已派回帖复述规则原文里的「请裁」枚举
+# 名词形态（请裁或／请裁、／请裁事项／请裁默认）不是新请求，
+# 判读前剥除，避免递归补落（ops#382 板行 2123-2127、2200）。
 # 命中建 kind=check 行给评论署名者（无署名落 pool），行文写明正确
 # 动作：同动作落 decide 行进池请认领者裁，bai0 专属才找 bai0。
 # src 带评论 id 幂等（板＋归档双查，两路同口径）。扫描只判 T0 后评论。
@@ -3269,8 +3273,21 @@ _ESCALATION_NEG_RE = re.compile(
 _ESCALATION_STRONG_RE = re.compile(
     r"需落行|需要落行|待落行|请[^。\n]{0,16}落行"
     r"|请\s*(?:bai0|值日|bai\d+)[^。\n]{0,8}裁")
+# 描述性「请裁」：枚举/回指形态（有卡点、请裁或需…／卡点、请裁、
+# 需…／评论 N 请裁事项）／请裁默认走…／请裁/需落行）是复述规则
+# 或回指已派事项，不是向谁提出的请求，判读前剥除；真请求形态
+# （请裁：／请裁定／请<人>裁／需落行／请裁事项已落行…）不受
+# 影响，同行另有真请裁仍触发。
+_ESCALATION_DESCRIPTIVE_RE = re.compile(
+    r"请裁(?=或|、|/|默认)|(?<=\d\s)请裁(?=事项[）)])")
+# 已落行声明的动词形态（收口/已派回帖的实际措辞）：只认带完成/
+# 指派动词的板行号，裸引自己的工作行号（评论头「板行 N」）不算。
 _LANDED_ROW_RE = re.compile(
-    r"(?:已落行|落行[：:]|后续行|处置行)[^。\n]{0,12}?板行\s*(\d+)")
+    r"(?:已落行|落行[：:]|后续行|处置行)[^。\n]{0,12}?板行\s*\**(\d+)"
+    r"|(?:已|新|补)?落(?:了)?板行\s*\**(\d+)"
+    r"|已派[：:]\s*板行\s*\**(\d+)"
+    r"|对应(?:板)?行(?:号)?(?:为|是|[：:])\s*(?:板行\s*)?\**(\d+)"
+    r"|板行\s*\**(\d+)\**\s*(?:待[^。\n]{0,12}?处置|已覆盖|覆盖)")
 
 
 def _escalation_hit(body):
@@ -3280,8 +3297,10 @@ def _escalation_hit(body):
     常为标题行＋逐项行，逐行判会把逐项行误判为新请裁。取舍：裁决段
     内只有强形态（需落行/请…落行/请<人>裁）才算同帖另起的新请裁，
     裸「请裁」回指不触发；裁决标记之前的行照常判。否定形态
-    （无需/不需/不用/不必＋落行/请裁）判读前剥除，不触发。"""
-    text = _ESCALATION_NEG_RE.sub("", clean_body(body))
+    （无需/不需/不用/不必＋落行/请裁）与描述性枚举形态
+    （请裁或/请裁、/请裁事项/请裁默认）判读前剥除，不触发。"""
+    text = _ESCALATION_DESCRIPTIVE_RE.sub(
+        "", _ESCALATION_NEG_RE.sub("", clean_body(body)))
     in_ruling = False
     for line in text.splitlines():
         if _ESCALATION_DONE_RE.search(line):
@@ -3304,7 +3323,8 @@ def _escalation_covered(body, comment_id, rows, archived_ids,
             return True
     known = {r.get("id") for r in rows} | set(archived_ids or [])
     for m in _LANDED_ROW_RE.finditer(clean_body(body)):
-        if int(m.group(1)) in known:
+        rid = next(g for g in m.groups() if g is not None)
+        if int(rid) in known:
             return True
     return False
 
