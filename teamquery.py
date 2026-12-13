@@ -16,6 +16,7 @@ import teamlib
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
 # QUERY_SCHEMA_VER=2（ops#131）：stuck findings 新增两型 PR 判据
 # 类别（pr_changes_no_rework / pr_head_no_review），字段只增不改义。
+# QUERY_SCHEMA_VER=7（by940528-sudo/muse-ops#379 板行 2365）：stuck findings 新增 zombie_issue 类（板行全 done 但 issue 仍 open，巡检读单范围补僵尸单）；旧 done 行 board_gh_conflict 逐行判据（只认 work/review kind、24h-30d 窗）由本类整类取代，disclosures 撤 gh_done_window_days。
 # QUERY_SCHEMA_VER=6（by940528-sudo/muse-ops#379 板行 2330）：stuck findings 新增 long_pure_wait/stale_unblocked 两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段
 # QUERY_SCHEMA_VER=5（by940528-sudo/muse-ops#286 板行 1912/1924）：expected_waiting 增
 #   广播行项（kind=broadcast、broadcast_deadline，超 24h 再报）
@@ -322,13 +323,92 @@ def fmt_load(res):
 
 # ---------- stuck ----------
 
+# 僵尸单宽限：末行 done 后留给关单动作的窗口。与用户 2026-12-13
+# 23:45 亲令「无阻塞 3 小时未更新即异常」同值（by940528-sudo/
+# muse-ops#379 评论 7675149609 登记、板行 2365 实施）：板行全
+# done 即无阻塞，超 3 小时 issue 仍 open 即异常，不再沿用旧
+# board_gh_conflict 的 24h 窗（那是逐行判据的关单链宽限，僵尸单
+# 三例 ops#407/#417/#382 均在 24h 内被用户点名，24h 窗等于不报）。
+ZOMBIE_GRACE_SEC = 3 * 3600
+# 档案单按设计常驻（与 clerk 无板行检出 OPS_ISSUE_COVERAGE_EXEMPT
+# 同口径的档案一词）；总单不豁免——spec「禁长流程总单」明示拆分
+# 达成即关，总单板行全 done 仍 open 正是要报的僵尸形态。
+ZOMBIE_EXEMPT_MARKS = ("档案",)
+
+
+def _zombie_findings(snap, now, xrepo, gh_by_ref):
+    """僵尸单（by940528-sudo/muse-ops#379 板行 2365）：issue 仍
+    open、ref 它的板行存在且全部 done、末行 done 超宽限 -> 一单
+    一条 zombie_issue finding，交 patrol 落池 check 行、认领者
+    点开核关闭条件（齐了当场关、未齐落行给责任人）。
+
+    覆盖整类而非三例：判据按 ref 聚合（不逐行重复报）、不限
+    kind（旧判据只认 work/review，ops#407 十六行 kind 为空/
+    silence、ops#382 三十六行 kind 为空/check/ask，旧判据对两例
+    结构性永不触发）、不限 done 年龄上限（旧 30d 窗外老僵尸
+    不可见）。open issue 全集取 xrepo 快照已有的 open_issues
+    列表（与 open PR 同一次列表读），零新增 REST——旧判据要为
+    每条 done 行 ref 逐个查状态，是 stuck 超时（ops#379 登记）
+    的 REST 大头，本类顺带撤掉那批查询。xrepo 缺省（None）时
+    退 gh_by_ref 的 open 非 PR 实体判读，单测/离线调用同口径；
+    xrepo 某仓 error 时该仓不判（disclosures 已报
+    xrepo_error_repos，读不到不当干净）。无板行 open issue 不
+    在本类：muse-ops 一仓已由 clerk ops#84 B 无板行检出建 check
+    行覆盖，本类只补「有行且全 done」这一此前无人负责的形态。
+    """
+    rows_by_ref = {}
+    for r in snap["all_rows"]:
+        ref = r.get("ref")
+        if ref and not r.get("virtual"):
+            rows_by_ref.setdefault(ref, []).append(r)
+    open_issues = {}  # ref -> title
+    if xrepo is not None:
+        for repo_full, entry in xrepo.items():
+            if "error" in entry:
+                continue
+            for issue in entry.get("open_issues") or ():
+                if issue.get("number") is None:
+                    continue
+                ref = teamlib.make_ref(repo_full, issue["number"])
+                open_issues[ref] = (issue.get("title") or "").strip()
+    elif gh_by_ref:
+        for ref, st in gh_by_ref.items():
+            if st and st.get("state") == "open" \
+                    and not st.get("is_pr"):
+                open_issues[ref] = (st.get("title") or "").strip()
+    findings = []
+    for ref in sorted(open_issues):
+        rows = rows_by_ref.get(ref)
+        if not rows or any(r["state"] != "done" for r in rows):
+            continue
+        title = open_issues[ref]
+        if any(mark in title for mark in ZOMBIE_EXEMPT_MARKS):
+            continue
+        last_done = max(r.get("updated") or now for r in rows)
+        if now - last_done <= ZOMBIE_GRACE_SEC:
+            continue  # 关单动作宽限内，不报
+        findings.append({
+            "category": "zombie_issue",
+            "row_id": max(r["id"] for r in rows),
+            "row_ids": sorted(r["id"] for r in rows),
+            "owner": "pool", "ref": ref,
+            "waiting_on": f"{ref} 板行全 done（{len(rows)} 行）"
+                          f"但 issue 仍 open"
+                          + (f"「{title[:40]}」" if title else ""),
+            "since": last_done,
+            "action": "点开核关闭条件：证据齐当场关单并回帖引证据；"
+                      "未齐落行给责任人补齐（评论不承载义务），"
+                      "不许只催验收人或留待以后"})
+    return findings
+
+
 def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
-                 done_window_sec=None, pr_facts=None):
-    """板侧谓词（teamgraph）＋GitHub 侧三类（open PR 无待审行、
-    板与 GitHub 打架、ops#131 两型 post-verdict 无人接）拼合。
-    xrepo 为 ghread.xrepo_snapshot 输出，gh_by_ref 为
-    {ref: ghread.ref_status|None}，pr_facts 为
-    [ghread.pr_facts|...]（均由 CLI 备好传入）。"""
+                 pr_facts=None):
+    """板侧谓词（teamgraph）＋GitHub 侧四类（open PR 无待审行、
+    板与 GitHub 打架、僵尸单 zombie_issue、ops#131 两型
+    post-verdict 无人接）拼合。xrepo 为 ghread.xrepo_snapshot
+    输出，gh_by_ref 为 {ref: ghread.ref_status|None}，pr_facts
+    为 [ghread.pr_facts|...]（均由 CLI 备好传入）。"""
     index = snap["index"]
     findings = teamgraph.board_findings(
         index, snap["rows"], snap["stamp_epochs"], now, ages)
@@ -374,40 +454,15 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
                     "since": None,
                     "action": "核行去向：活已完则 done 收口；改目标续做"
                               "则更新行标题与 ref"})
-        for r in sorted(snap["all_rows"], key=lambda x: x["id"]):
-            ref = r.get("ref")
-            if not ref or r["state"] != "done" or r.get("virtual"):
-                continue
-            if (r.get("kind") or "") not in ("work", "review"):
-                continue
-            if now - (r.get("updated") or now) <= 24 * 3600:
-                continue  # 关单链留 24h 窗（设计稿判据）
-            if done_window_sec and \
-                    now - (r.get("updated") or now) > done_window_sec:
-                continue  # 窗外老 done 行不查（CLI 限定取数范围）
-            st = gh_by_ref.get(ref)
-            if st is None:
-                gh_unknown += 1
-                continue
-            if st.get("state") == "open":
-                findings.append({
-                    "category": "board_gh_conflict", "row_id": r["id"],
-                    "owner": r["owner"], "ref": ref,
-                    "waiting_on": f"行 #{r['id']} 已 done 超 24h 但 {ref} "
-                                  f"仍 open",
-                    "since": r.get("updated"),
-                    "action": "核对：关单条件未满则重开行；单据侧漏关"
-                              "则催验收人关单"})
     if pr_facts is not None:
         unknown = sum(1 for f in pr_facts if f.get("verdicts") is None)
         if unknown:
             out["disclosures"]["pr_facts_unknown"] = unknown
         findings.extend(teamgraph.pr_findings(
             snap["all_rows"], pr_facts, snap["is_review_row"]))
+    findings.extend(_zombie_findings(snap, now, xrepo, gh_by_ref))
     if gh_unknown:
         out["disclosures"]["gh_unknown_refs"] = gh_unknown
-    if done_window_sec:
-        out["disclosures"]["gh_done_window_days"] = done_window_sec // 86400
     out["findings"] = findings
     out["count"] = len(findings)
     out["expected_waiting"] = teamgraph.expected_waiting(
@@ -424,6 +479,7 @@ _STUCK_LABEL = {
     "dangling_block": "悬空门控", "cycle": "依赖成环",
     "pr_no_review_row": "open PR 无待审行",
     "board_gh_conflict": "板与 GitHub 打架",
+    "zombie_issue": "僵尸单（行全 done 单未关）",
     "pr_changes_no_rework": "打回无人返工",
     "pr_head_no_review": "新头无人复审",
 }
