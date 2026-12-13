@@ -318,6 +318,19 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         "generated_at": now, "samples": samples,
         "summary": latency_summary(samples)})
     files["metrics/stale-lease-shadow.json"] = _json_text(shadow_doc)
+    # REST 打点计数随既有提交捎带（ops#437 行 A）：worldio RestMeter
+    # 汇总＋transport 收口分桶（方法+模板+仓+凭据身份）与最近
+    # used/remaining，同批进 world 分支提交，不进内容哈希（同
+    # latency 口径：只有计数变化不单独发布）。消费者为采集器
+    # team-quota-sync（行 B）。
+    files["metrics/rest-counts.json"] = _json_text({
+        "generated_at": now, "source": "worldbuild",
+        "rest": snapshot.get("rest"),
+        "buckets": (snapshot.get("rest_buckets") or {}).get("buckets"),
+        "total": (snapshot.get("rest_buckets") or {}).get("total"),
+        "last_used": (snapshot.get("rest_buckets") or {}).get("last_used"),
+        "last_remaining": (snapshot.get("rest_buckets") or {}).get(
+            "last_remaining")})
     core = {
         "world": snapshot.get("content_hash"),
         "inbox": {m: [o["id"] for o in obs]
@@ -424,6 +437,7 @@ def _is_managed(path):
     """受管命名空间：影子产出自有文件，全量替换（见文件头第 3 点）。"""
     return (path in ("world.json", "metrics/latency.json",
                      "metrics/stale-lease-shadow.json",
+                     "metrics/rest-counts.json",
                      "proposals/proposals.json")
             or (path.startswith("inbox/") and path.endswith(".json")
                 and "/" not in path[len("inbox/"):])
@@ -586,11 +600,16 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
         degraded.append(
             f"无 prev 快照：以 {seed_days} 天窗口水位种子首拉，"
             "窗口外未更新实体暂不在事实面（1E diff 归因项）")
+    transport_mod = None
     if api is None:
         import team_transport
+        transport_mod = team_transport
         api = team_transport.call_api
     snapshot = worldio.assemble_snapshot(api, repo_root=root, prev=prev,
                                          now=now)
+    if transport_mod is not None:
+        # 收口分桶计数（ops#437）：纯本地读进程内计数，零 REST。
+        snapshot["rest_buckets"] = transport_mod.snapshot_counts()
     snapshot["degraded"] = degraded + list(snapshot.get("degraded") or [])
     payload = None
     if event_path and os.path.exists(event_path):
