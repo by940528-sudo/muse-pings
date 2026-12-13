@@ -2145,6 +2145,77 @@ def _xrepo_row_covers(ref_rows, owner, mark, src, cid, sha7s, since_ts):
     return None
 
 
+# ---------- ops#401：返工交件门（在途新头不触发复审/不计轮） ----------
+
+REREVIEW_REQUEST_MARKS = ("请复审", "请求复审", "返工交件", "交件请复审")
+
+
+def _open_rework_rows(ref_rows, author):
+    """同 PR 作者名下未 done 的 [返工] 行（文员行与手工行同判）。
+    有此行＝返工尚未交件：期间推的新头是在途提交，不是交件。"""
+    if not author:
+        return []
+    return [r for r in ref_rows
+            if r["owner"] == author and r["state"] != "done"
+            and "[返工]" in (r.get("title") or "")]
+
+
+def _author_rereview_request(comments, author, since_ts=None,
+                             head7="", head_ts=None, until_ts=None):
+    """作者明确请复审的评论（返工交件信号之一，ops#401）：署名
+    作者、正文带请复审/返工交件标记、时刻在打回之后（until_ts
+    给定时不晚于该时刻，计轮回放用）；给了当前头时还须指向该头
+    （正文含头 sha7，或评论时刻不早于头提交时刻），免旧交件帖
+    放行其后又推的在途新头。返回评论 dict 或 None。"""
+    if not author:
+        return None
+    for c in comments or []:
+        body = c.get("body") or ""
+        if parse_signer(body) != author:
+            continue
+        if not any(m in body for m in REREVIEW_REQUEST_MARKS):
+            continue
+        ts = _iso_epoch(c.get("created_at"))
+        if since_ts and ts and ts <= since_ts:
+            continue
+        if until_ts and ts and ts > until_ts:
+            continue
+        if head7 and head7 not in body and head_ts and ts \
+                and ts < head_ts:
+            continue
+        return c
+    return None
+
+
+def _rework_submitted(ref_rows, comments, author, prev_ts, until_ts):
+    """两次打回之间是否有返工交件信号（ops#401 计轮门）：作者
+    请复审帖，或返工行在该窗口内 done（updated 落窗口）。两者
+    皆无＝后一次打回审的是在途新头，属流程账不计轮。"""
+    if _author_rereview_request(comments, author, since_ts=prev_ts,
+                                until_ts=until_ts):
+        return True
+    for r in ref_rows:
+        if (r["owner"] == author and r["state"] == "done"
+                and "[返工]" in (r.get("title") or "")
+                and prev_ts and until_ts
+                and prev_ts < (r.get("updated") or 0) <= until_ts):
+            return True
+    return False
+
+
+def _rounds_skip_set(ref_rows):
+    """链上已判不计轮的 verdict 来源键集（meta.rounds_skip，
+    ops#401）：在途新头打回判不计轮时落痕，返工行后来 done
+    也不回头重计。"""
+    out = set()
+    for r in ref_rows:
+        meta = teamlib.parse_meta(r.get("meta", ""))
+        out.update(t.strip() for t in
+                   (meta.get("rounds_skip") or "").split(",")
+                   if t.strip())
+    return out
+
+
 def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
     """⑤ verdict 返工/复审对账（ops#197）：跨仓 PR 评论不进本仓
     事件面，/verdict changes 后返工行、返工新头后复审行此前靠
@@ -2162,7 +2233,13 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
     事件路已处理的靠覆盖判据去重，池行 verdict 与返工复审
     由本段补齐。轮次计数由 plan_xrepo_rounds 同轮扫描计账
     （C5 T1）；本段新建返工/复审行继承链上 rounds 计数与
-    rounds_src，计数器不随行更替丢失。"""
+    rounds_src，计数器不随行更替丢失。返工交件门（ops#401）：
+    作者返工行未 done 且未明确请复审时，新头是在途提交，不落
+    可认领复审行（选不落行而非 blocked 行：返工行 done／请复审
+    后下轮对账自然落行，不多一张等解锁的行）；存量文员自动
+    复审行（ready、指当前头）同门自动销，手工行不销只出声。
+    同 PR 同头复审只留一行：已有任一活复审行指当前头不另建，
+    多张 ready 重复行保留指名行（其次最早）、余者自动销重。"""
     actions = []
     members = _members(rows, stamps)
     pr_comments = data.get("pr_comments") or {}
@@ -2252,9 +2329,51 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                                  **_rounds_meta(ref_rows)})}})
         else:
             src = f"xrepo-rereview-{repo}-{n}-c{cid}-{head7}"
-            cover = _xrepo_row_covers(
-                ref_rows, signer, "[复审]", src, cid, [head7],
-                head_ts)
+            open_rework = _open_rework_rows(ref_rows, author)
+            requested = _author_rereview_request(
+                comments, author, since_ts=v["ts"], head7=head7,
+                head_ts=head_ts)
+            if open_rework and not requested:
+                # ops#401 交件门：在途新头不落可认领复审行；存量
+                # 文员自动复审行指当前头且未认领的同门销掉，免
+                # 审查者认领审在途头并机械计轮。手工行与已认领
+                # 行不自动销，出声提示（其 verdict 不计轮，见
+                # plan_xrepo_rounds 交件门）。
+                ids = "、".join(f"#{r['id']}" for r in open_rework)
+                actions.append(noop(
+                    f"verdict 对账：{repo} PR #{n} 新头 {head7} "
+                    f"为返工在途提交（返工行 {ids} 未 done、作者"
+                    f"未请复审），不落复审行、不计轮"
+                    f"（by940528-sudo/muse-ops#401）"))
+                for r in ref_rows:
+                    if (r["state"] != "done"
+                            and "[复审]" in (r.get("title") or "")
+                            and head7 in (r.get("title") or "")):
+                        if ((r.get("src") or "").startswith(
+                                "xrepo-rereview-")
+                                and r["state"] == "ready"):
+                            actions.append({
+                                "kind": "row-done",
+                                "text": (f"verdict 对账收尾：{repo} "
+                                         f"PR #{n} 在途新头 {head7} "
+                                         f"的自动复审行 #{r['id']} "
+                                         f"被返工交件门销掉"
+                                         f"（by940528-sudo/"
+                                         f"muse-ops#401）"),
+                                "writes": 1, "draft": None,
+                                "done": r["id"]})
+                        else:
+                            actions.append(noop(
+                                f"verdict 对账：{repo} PR #{n} "
+                                f"复审行 #{r['id']} 指在途新头 "
+                                f"{head7}（手工行或已认领），不"
+                                f"自动销；该头 verdict 不计轮"
+                                f"（by940528-sudo/muse-ops#401）"))
+                cover = True  # 本轮不建行（交件门已处置）
+            else:
+                cover = _xrepo_row_covers(
+                    ref_rows, signer, "[复审]", src, cid, [head7],
+                    head_ts)
             if not cover:
                 # 原审查人已持有指向当前头的活审查行：义务已在
                 # 其名下，不另建复审行。
@@ -2265,6 +2384,32 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                      and teamlib.parse_meta(
                          r.get("meta", "")).get("head") == head7),
                     None)
+            if not cover:
+                # ops#401 去重：同 PR 同头已有任一活复审行（池行/
+                # 手工行/他人行）即覆盖，不再建第二行；多张
+                # ready 重复行保留指名行、余者销重。
+                live_rr = sorted(
+                    (r for r in ref_rows
+                     if r["state"] != "done"
+                     and "[复审]" in (r.get("title") or "")
+                     and head7 in (r.get("title") or "")),
+                    # 指名行优先于池行保留（池行随后被取代收尾）
+                    key=lambda r: (r["owner"] == "pool", r["id"]))
+                if live_rr:
+                    cover = live_rr[0]
+                    for dup in live_rr[1:]:
+                        if dup["state"] == "ready":
+                            actions.append({
+                                "kind": "row-done",
+                                "text": (f"verdict 对账销重：{repo} "
+                                         f"PR #{n} 同头 {head7} "
+                                         f"复审行重复，保留 "
+                                         f"#{live_rr[0]['id']}、销 "
+                                         f"#{dup['id']}"
+                                         f"（by940528-sudo/"
+                                         f"muse-ops#401）"),
+                                "writes": 1, "draft": None,
+                                "done": dup["id"]})
             if not cover:
                 actions.append({
                     "kind": "rereview-row",
@@ -2285,9 +2430,12 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                                  **_rounds_meta(ref_rows)})}})
         # 义务已落作者/原审查人（本轮新建或已有覆盖行）：未认领
         # 池待审行被取代，自动收尾，免他人再认领审旧头。
+        already_done = {a["done"] for a in actions
+                        if a["kind"] == "row-done"}
         for r in ref_rows:
             if (r["state"] == "ready" and r["owner"] == "pool"
-                    and is_review_row(r)):
+                    and is_review_row(r)
+                    and r["id"] not in already_done):
                 actions.append({
                     "kind": "row-done",
                     "text": (f"verdict 对账收尾：{repo} PR #{n} 已"
@@ -2315,12 +2463,17 @@ def _rounds_meta(ref_rows):
         return {}
     used = max((bookkeep.rounds_of(r) for r in ref_rows), default=0)
     if not used:
-        return {}
+        skip = _rounds_skip_set(ref_rows)
+        return {"rounds_skip": ",".join(sorted(skip)[-20:])} \
+            if skip else {}
     srcs = {}
     for r in ref_rows:
         srcs.update(bookkeep.rounds_srcs(
             teamlib.parse_meta(r.get("meta", ""))))
     meta = {"rounds": str(used)}
+    skip = _rounds_skip_set(ref_rows)
+    if skip:
+        meta["rounds_skip"] = ",".join(sorted(skip)[-20:])
     if srcs:
         meta["rounds_src"] = ",".join(
             f"{k}={v}" for k, v in list(srcs.items())[-20:]
@@ -2370,7 +2523,12 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
     （_rounds_carrier），状态块轮次栏由 plan_bookkeep_scan 自动
     对账呈现（live 审查行优先、无 live 时取链最大值），两处不
     再人工对。无承载行（板上无
-    该 PR 任何行）本轮跳过，建行归对账 ① 下轮再计。"""
+    该 PR 任何行）本轮跳过，建行归对账 ① 下轮再计。返工交件
+    门（ops#401）：首轮打回照计；其后打回须在上一打回之后有
+    返工交件信号（作者请复审帖，或返工行窗口内 done），或其间
+    有 approve 开新周期，才计轮；无信号＝审的是在途新头，流程
+    账不计轮，来源键落 meta.rounds_skip 留痕防后来重计。已计
+    过轮的存量事件（rounds_src 在册）不回头改账，纠正走裁决。"""
     actions = []
     members = _members(rows, stamps)
     pr_comments = data.get("pr_comments") or {}
@@ -2398,11 +2556,11 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
             author = parse_signer(pr.get("title") or "")
         expected = _xrepo_expected_reviewer(ref_rows, author)
         parties = {x for x in (author, expected) if x}
+        all_verdicts = _xrepo_verdicts(comments, author,
+                                       members, expected)
         events = [{"event": "打回", "signer": v["signer"],
                    "cid": v["cid"], "ts": v["ts"]}
-                  for v in _xrepo_verdicts(comments, author,
-                                           members, expected)
-                  if v["action"] == "changes"]
+                  for v in all_verdicts if v["action"] == "changes"]
         events += _xrepo_round_cmds(comments, author, members,
                                     parties)
         if not events:
@@ -2415,15 +2573,56 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
         used = max((bookkeep.rounds_of(r) for r in ref_rows),
                    default=0)
         meta = teamlib.parse_meta(carrier.get("meta", ""))
-        new_events = []
-        for ev_i, e in enumerate(events):
+        skip = _rounds_skip_set(ref_rows)
+        new_events, new_skips = [], []
+        prev_changes_ts = None
+        approve_ts = [v["ts"] for v in all_verdicts
+                      if v["action"] != "changes" and v["ts"]]
+        for e in events:
             src_key = f"c{e['cid']}"
-            if src_key in seen:
+            if e["event"] != "打回":
+                # /round 不走交件门（经手人声明照计）
+                if src_key not in seen:
+                    used += 1
+                    seen[src_key] = used
+                    bookkeep.with_round_src(meta, src_key, used)
+                    new_events.append((e, used))
+                continue
+            in_transit = (
+                prev_changes_ts is not None
+                and not any(prev_changes_ts < t <= (e["ts"] or 0)
+                            for t in approve_ts)
+                and not _rework_submitted(
+                    ref_rows, comments, author,
+                    prev_changes_ts, e["ts"]))
+            prev_changes_ts = e["ts"] or prev_changes_ts
+            if src_key in seen or src_key in skip:
+                continue
+            if in_transit:
+                skip.add(src_key)
+                new_skips.append(e)
                 continue
             used += 1
             seen[src_key] = used
             bookkeep.with_round_src(meta, src_key, used)
             new_events.append((e, used))
+        if new_skips:
+            meta["rounds_skip"] = ",".join(sorted(skip)[-20:])
+            for e in new_skips:
+                actions.append(noop(
+                    f"跨仓计轮 {repo} PR #{n}：打回评论 {e['cid']} "
+                    f"审的是返工未交件的在途新头，不计轮"
+                    f"（by940528-sudo/muse-ops#401）"))
+            if not new_events:
+                actions.append({
+                    "kind": "rounds-skip",
+                    "text": (f"跨仓计轮 {repo} PR #{n}：不计轮"
+                             f"来源落承载行 #{carrier['id']} "
+                             f"meta.rounds_skip"),
+                    "writes": 1, "draft": None,
+                    "update": {"id": carrier["id"],
+                               "set": {"meta":
+                                       teamlib.fmt_meta(meta)}}})
         if new_events:
             meta["rounds"] = str(used)
             actions.append({
@@ -2441,7 +2640,10 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
         # 账呈现），只在两段升级行缺失时补产行动作（src 双查）。
         emit = list(new_events)
         if not emit and used >= bookkeep.ROUND_LIMIT - 1:
-            emit = [(events[-1], used)]
+            counted = [e for e in events
+                       if f"c{e['cid']}" in seen]
+            if counted:
+                emit = [(counted[-1], used)]
         for e, e_used in emit:
             if not e_used:
                 continue

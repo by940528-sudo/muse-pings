@@ -2218,6 +2218,167 @@ class Ops197VerdictRowsTest(unittest.TestCase):
                          "404")
 
 
+class Ops401RereviewGateTest(unittest.TestCase):
+    """ops#401 组：返工未交件的在途新头不落可认领复审行、不计
+    轮（活例 TRPG-muse#364 两在途头 9401829/ca0a420）；返工行
+    done／作者请复审后正常落复审行；真返工打回正常计轮至预警；
+    同 PR 同头复审行去重。"""
+
+    STAMPS = {"bai1": 1, "bai6": 1, "bai8": 1}
+
+    def _row(self, **kw):
+        r = {"id": 1, "owner": "bai1", "state": "done",
+             "blocked_by": [], "lease_until": 0, "gen": 1,
+             "ref": "trpg#364", "title": "[审] TRPG-muse PR #364",
+             "updated": NOW_I, "kind": "review",
+             "src": "xrepo-pr-TRPG-muse-364", "due": 0,
+             "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def _rework(self, **kw):
+        base = {"id": 2, "owner": "bai8", "state": "doing",
+                "kind": "work", "src": "xrepo-verdict-TRPG-muse-364-c101",
+                "title": "[返工] TRPG-muse PR #364 打回"}
+        base.update(kw)
+        return self._row(**base)
+
+    def _comment(self, body, cid, ts):
+        return {"id": cid, "body": body, "created_at": ts,
+                "author_association": "OWNER",
+                "author_login": "by940528-sudo"}
+
+    def _data(self, comments, head_sha="9401829f89acd466",
+              head_ts="2026-12-13T02:00:00Z"):
+        return {"open_prs": [{"number": 364, "title": "[bai8] 件",
+                              "body": "代次：1｜执行人：bai8｜"
+                                      "审查者：pool｜验收人：bai0"}],
+                "closed_prs": [], "merged_prs": [],
+                "pr_comments": {"364": comments},
+                "pr_heads": {"364": {"sha": head_sha, "ts": head_ts}}}
+
+    def _verdict(self, cid=101, sha="44ea213", ts="2026-12-13T01:00:00Z"):
+        return self._comment(
+            f"[bai1] /verdict changes@{sha} ｜ 四项未修", cid, ts)
+
+    def test_in_transit_head_no_rereview_row(self):
+        # 活例回放：返工行 doing 时推在途头 9401829，不落复审行
+        data = self._data([self._verdict()])
+        acts = clerk_mod.plan_xrepo_verdict_rows(
+            "TRPG-muse", data, [self._row(), self._rework()],
+            self.STAMPS)
+        self.assertEqual(
+            [a for a in acts if a["kind"] == "rereview-row"], [])
+        self.assertTrue(any("在途" in a.get("text", "")
+                            for a in acts))
+
+    def test_in_transit_auto_rereview_row_cancelled(self):
+        # 存量自动复审行指在途头且 ready：交件门自动销
+        auto = self._row(
+            id=3, owner="bai1", state="ready",
+            src="xrepo-rereview-TRPG-muse-364-c101-9401829",
+            title="[复审] TRPG-muse PR #364 返工新头 9401829")
+        acts = clerk_mod.plan_xrepo_verdict_rows(
+            "TRPG-muse", self._data([self._verdict()]),
+            [self._row(), self._rework(), auto], self.STAMPS)
+        self.assertIn(3, [a["done"] for a in acts
+                          if a["kind"] == "row-done"])
+        self.assertEqual(
+            [a for a in acts if a["kind"] == "rereview-row"], [])
+
+    def test_rework_done_lands_rereview(self):
+        acts = clerk_mod.plan_xrepo_verdict_rows(
+            "TRPG-muse", self._data([self._verdict()]),
+            [self._row(), self._rework(state="done")], self.STAMPS)
+        rr = [a for a in acts if a["kind"] == "rereview-row"]
+        self.assertEqual(len(rr), 1)
+        self.assertEqual(rr[0]["row"]["owner"], "bai1")
+
+    def test_author_request_lands_rereview(self):
+        comments = [self._verdict(), self._comment(
+            "[bai8] 返工交件，请复审新头 9401829", 102,
+            "2026-12-13T03:00:00Z")]
+        acts = clerk_mod.plan_xrepo_verdict_rows(
+            "TRPG-muse", self._data(comments),
+            [self._row(), self._rework()], self.STAMPS)
+        self.assertEqual(
+            len([a for a in acts if a["kind"] == "rereview-row"]), 1)
+
+    def test_same_head_rereview_dedup(self):
+        # 同头已有池复审行＋手工复审行：不新建，ready 重复销一
+        pool = self._row(id=3, owner="pool", state="ready", src="",
+                         title="[复审] TRPG-muse PR #364 头 9401829")
+        manual = self._row(id=4, owner="bai1", state="ready", src="",
+                           title="[复审] PR #364 新头 9401829 手工")
+        acts = clerk_mod.plan_xrepo_verdict_rows(
+            "TRPG-muse", self._data([self._verdict()]),
+            [self._row(), self._rework(state="done"), pool, manual],
+            self.STAMPS)
+        self.assertEqual(
+            [a for a in acts if a["kind"] == "rereview-row"], [])
+        dones = [a["done"] for a in acts if a["kind"] == "row-done"]
+        self.assertIn(3, dones)       # 池行销重/收尾
+        self.assertNotIn(4, dones)    # 指名手工行保留为唯一行
+
+    def _rounds(self, comments, rows):
+        return clerk_mod.plan_xrepo_rounds(
+            "TRPG-muse", self._data(comments), rows, self.STAMPS)
+
+    def test_live_example_two_in_transit_heads_not_counted(self):
+        # 活例回放：一审打回计 1，两在途头打回不计、不落预警/
+        # 耗尽行，来源落 rounds_skip 防重计
+        comments = [
+            self._verdict(101, "44ea213", "2026-12-13T01:00:00Z"),
+            self._verdict(102, "9401829", "2026-12-13T04:00:00Z"),
+            self._verdict(103, "ca0a420", "2026-12-13T07:00:00Z")]
+        rows = [self._row(), self._rework()]
+        acts = self._rounds(comments, rows)
+        counts = [a for a in acts if a["kind"] == "rounds-count"]
+        self.assertEqual(len(counts), 1)
+        self.assertIn("rounds=1", counts[0]["update"]["set"]["meta"])
+        import teamlib
+        meta = teamlib.parse_meta(
+            counts[0]["update"]["set"]["meta"])
+        self.assertEqual(meta.get("rounds_skip"), "c102,c103")
+        self.assertEqual(
+            [a for a in acts if a["kind"] in
+             ("rounds-warning-row", "rounds-exhausted-row")], [])
+        # 重扫（meta 已落）：零新计
+        rows[0] = dict(rows[0],
+                       meta=counts[0]["update"]["set"]["meta"])
+        acts2 = self._rounds(comments, rows)
+        self.assertEqual(
+            [a for a in acts2 if a["kind"] == "rounds-count"], [])
+
+    def test_true_rework_changes_counts_to_warning(self):
+        # 作者请复审后的真返工打回计第 2 轮并落预警行
+        comments = [
+            self._verdict(101, "44ea213", "2026-12-13T01:00:00Z"),
+            self._comment("[bai8] 返工交件，请复审", 102,
+                          "2026-12-13T03:00:00Z"),
+            self._verdict(103, "9401829", "2026-12-13T04:00:00Z")]
+        acts = self._rounds(comments, [self._row(), self._rework()])
+        counts = [a for a in acts if a["kind"] == "rounds-count"]
+        self.assertIn("rounds=2", counts[0]["update"]["set"]["meta"])
+        self.assertEqual(
+            len([a for a in acts
+                 if a["kind"] == "rounds-warning-row"]), 1)
+
+    def test_rework_done_in_window_counts(self):
+        # 返工行窗口内 done 亦为交件信号
+        from datetime import datetime, timezone
+        done_ts = int(datetime(2026, 12, 13, 3,
+                               tzinfo=timezone.utc).timestamp())
+        comments = [
+            self._verdict(101, "44ea213", "2026-12-13T01:00:00Z"),
+            self._verdict(103, "9401829", "2026-12-13T04:00:00Z")]
+        rows = [self._row(),
+                self._rework(state="done", updated=done_ts)]
+        acts = self._rounds(comments, rows)
+        counts = [a for a in acts if a["kind"] == "rounds-count"]
+        self.assertIn("rounds=2", counts[0]["update"]["set"]["meta"])
+
+
 class Ops94Test(unittest.TestCase):
     """ops#94 执行级终态断言：needs-human 真投递、--dry-run 覆盖
     live 零写入、降级计数披露。撤掉任一修复须变红（回退验证）。"""
