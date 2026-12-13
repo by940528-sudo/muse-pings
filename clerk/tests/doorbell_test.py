@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""doorbell 门铃脚本夹具（by940528-sudo/muse-ops#307/#361）。
+
+用法：python3 clerk/tests/doorbell_test.py [-v]
+覆盖：空轮判定（新鲜 world 空收件箱判空、degraded 不冒充空轮）、
+本地现算兜底（快照过期转现算）、收件箱摘要比对（新增/消解）、
+心跳先于 fetch 且带能力位、单实例锁、bai0 自动档位（恒 45、
+池义务不可认领、额度文案无停接、统一安装选件）。
+IO 全注入假件，不碰网络/git/真实戳。
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+import doorbell  # noqa: E402
+import teamlib  # noqa: E402
+
+NOW = 1_800_000_000
+UNDER = {"used_pct": "10", "quota_rem": "4000",
+         "reset_at": "2027-01-18 00:00 JST"}
+
+
+def ob(oid, kind="work", ref="1", excluded=()):
+    return {"id": oid, "kind": kind,
+            "target": {"type": "board", "ref": ref},
+            "excluded": list(excluded), "suspended": False}
+
+
+class FakeTransport:
+    def __init__(self):
+        self.puts = []
+
+    def get_sha(self, repo, path, ref=None):
+        return 200, "sha0"
+
+    def put_contents(self, repo, path, content, message, sha=None,
+                     branch=None):
+        self.puts.append((path, content, branch))
+        return 200, {}
+
+    def call_root(self, method, path):
+        return 200, {"resources": {"core": {"remaining": 4000}}}
+
+
+class DoorbellRunTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = os.path.join(self.tmp.name, "state")
+        self.transport = FakeTransport()
+        self.files = {}
+        self._orig_read = doorbell.read_branch_file
+        doorbell.read_branch_file = (
+            lambda root, branch, path: self.files.get((branch, path)))
+
+    def tearDown(self):
+        doorbell.read_branch_file = self._orig_read
+        self.tmp.cleanup()
+
+    def set_world(self, generated, mine, pool):
+        self.files[("world", "world.json")] = json.dumps(
+            {"generated_at": generated})
+        self.files[("world", "inbox/bai6.json")] = json.dumps(
+            {"member": "bai6", "generated_at": generated,
+             "obligations": mine})
+        self.files[("world", "inbox/pool.json")] = json.dumps(
+            {"generated_at": generated, "obligations": pool})
+
+    def run_doorbell(self, member="bai6", **kw):
+        kw.setdefault("root", self.tmp.name)
+        kw.setdefault("state_dir", self.state)
+        kw.setdefault("now", NOW)
+        kw.setdefault("transport", self.transport)
+        kw.setdefault("report_fn", lambda now, transport=None: dict(UNDER))
+        kw.setdefault("fetch_fn", lambda root, branches: [])
+        return doorbell.run(member, **kw)
+
+    def test_empty_round_fresh_world(self):
+        self.set_world(NOW - 60, [], [])
+        s = self.run_doorbell()
+        self.assertEqual(s["source"], "world")
+        self.assertIs(s["empty_round"], True)
+        self.assertEqual(s["mine"], 0)
+        self.assertEqual(s["pool_claimable"], 0)
+        self.assertTrue(s["heartbeat"]["written"])
+
+    def test_nonempty_and_digest_compare(self):
+        self.set_world(NOW - 60, [ob("a1")], [ob("p1", ref="2")])
+        s1 = self.run_doorbell()
+        self.assertIs(s1["empty_round"], False)
+        self.assertEqual(sorted(s1["added"]), ["a1", "p1"])
+        self.set_world(NOW - 30, [ob("a1")], [])
+        s2 = self.run_doorbell()
+        self.assertEqual(s2["added"], [])
+        self.assertEqual(s2["gone"], ["p1"])
+        self.assertNotEqual(s1["inbox_digest"], s2["inbox_digest"])
+
+    def test_stale_world_local_derive_fallback(self):
+        self.set_world(NOW - 3600, [ob("old")], [])
+        calls = []
+
+        def fake_derive(root, member, prev_world, now, transport=None):
+            calls.append((member, prev_world["generated_at"]))
+            return [], [], []
+
+        s = self.run_doorbell(derive_fn=fake_derive)
+        self.assertEqual(s["source"], "local-derive")
+        self.assertEqual(calls, [("bai6", NOW - 3600)])
+        # 现算兜底是设计内路径：现算为空可判空轮，不被陈旧义务污染
+        self.assertIs(s["empty_round"], True)
+
+    def test_degraded_never_empty(self):
+        def boom(root, member, prev_world, now, transport=None):
+            raise RuntimeError("REST down")
+
+        s = self.run_doorbell(derive_fn=boom)   # 无 world 文件
+        self.assertEqual(s["source"], "degraded")
+        self.assertIsNone(s["empty_round"])
+        self.assertTrue(any("本地现算失败" in d for d in s["degraded"]))
+
+    def test_heartbeat_first_with_capability(self):
+        self.set_world(NOW - 60, [], [])
+        seen = {}
+
+        def fetch(root, branches):
+            seen["puts_before_fetch"] = len(self.transport.puts)
+            return []
+
+        s = self.run_doorbell(
+            fetch_fn=fetch,
+            capability={"brief_ver_verified": "42"})
+        self.assertEqual(seen["puts_before_fetch"], 1)
+        path, content, branch = self.transport.puts[0]
+        self.assertEqual((path, branch), ("stamps/bai6.txt", "stamps"))
+        st = teamlib.parse_stamp(content)
+        self.assertEqual(st["epoch"], NOW)
+        self.assertEqual(st["used_pct"], 10)
+        self.assertEqual(st["shell"], "ok")
+        self.assertEqual(st["quota"], "ok")
+        self.assertEqual(st["brief_ver_verified"], "42")
+        self.assertEqual(st["doorbell_ver"], doorbell.DOORBELL_VER)
+        self.assertEqual(s["next_interval_min"], 15)
+
+    def test_single_instance_lock(self):
+        lock = doorbell.SingleInstance(self.state, "bai6")
+        self.assertTrue(lock.acquire())
+        try:
+            s = self.run_doorbell()
+            self.assertTrue(s["locked"])
+            self.assertIsNone(s["empty_round"])
+            self.assertEqual(self.transport.puts, [])
+        finally:
+            lock.release()
+
+    def test_bai0_auto_tier(self):
+        # bai0：恒 45（用量软档内也不切 15）、池义务不可认领、
+        # 额度文案无停接、本人点名义务照常呈现
+        self.files[("world", "world.json")] = json.dumps(
+            {"generated_at": NOW - 60})
+        self.files[("world", "inbox/bai0.json")] = json.dumps(
+            {"member": "bai0", "obligations": [ob("d1", ref="9")]})
+        self.files[("world", "inbox/pool.json")] = json.dumps(
+            {"obligations": [ob("p1", ref="2")]})
+        s = self.run_doorbell(member="bai0")
+        self.assertEqual(s["next_interval_min"], 45)
+        self.assertEqual(s["mine"], 1)
+        self.assertEqual(s["pool_claimable"], 0)
+        self.assertNotIn("停接池行新活", s["quota_route"])
+        plan = doorbell.install_plan("bai0")
+        self.assertIn("恒定 45", plan["interval_rule"])
+        self.assertIn("不装通用 SOUL", plan["soul_template"])
+        self.assertFalse(plan["interval_hardcoded_in_body"])
+        plan6 = doorbell.install_plan("bai6")
+        self.assertIn("通用 SOUL", plan6["soul_template"])
+
+
+class PureJudgeTest(unittest.TestCase):
+    def test_judge_empty(self):
+        self.assertIs(doorbell.judge_empty([], [], []), True)
+        self.assertIsNone(doorbell.judge_empty([], [], ["x"]))
+        self.assertIs(doorbell.judge_empty([ob("a")], [], ["x"]), False)
+
+    def test_claimable_pool_excluded_and_bai0(self):
+        pool = [ob("p1"), ob("p2", excluded=["bai6"])]
+        self.assertEqual(
+            [o["id"] for o in doorbell.claimable_pool(pool, "bai6")],
+            ["p1"])
+        self.assertEqual(doorbell.claimable_pool(pool, "bai0"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
