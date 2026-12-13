@@ -35731,9 +35731,7 @@
    "wo": ""
   },
   {
-   "blocked_by": [
-    2415
-   ],
+   "blocked_by": [],
    "branch": "",
    "due": 0,
    "gen": 2,
@@ -35748,7 +35746,7 @@
    "src": "",
    "state": "doing",
    "title": "[M2验收实测] PR by940528-sudo/muse-trpg#379 合入 dev 后：连续10段一致性抽查＋知情探针编辑点名实证＋延迟P50/P95＋end_segment拦截率对比，证据回帖 by940528-sudo/muse-ops#411 后关单（板行2183交件后续）",
-   "updated": 1797180791,
+   "updated": 1797181808,
    "wo": ""
   },
   {
@@ -36989,19 +36987,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai1/ad9bd248ad94a3be",
    "id": 2431,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1797185408,
    "meta": "",
    "next": "",
-   "owner": "pool",
+   "owner": "bai1",
    "ref": "ops#427",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[审查] muse-math#54 ops#427分片S4合并扫描168卡(难度双判入卡+带图原图入仓+存疑登记,板行2323)：审查者pool,不自审;重点核Q-2026HDYM-10存疑待裁转watch与锚点机检冲突处置、上岗成绩与PR#52同名文件合并;合入main后板行2323关闭条件齐",
-   "updated": 1797180894,
+   "updated": 1797181808,
    "wo": ""
   },
   {
@@ -37117,9 +37115,28 @@
    "title": "[复审] muse-trpg PR #379 返工新头 a2bf3c4e（返工提交 e39506f8＋合入 dev ed700b54）：原审查者 bai5 复审六项（编辑必审状态机/冲突清单真接/settle翻译/概要追加/无变化接线/assert三态），verdict 评论 7675782741，板行 2415 交件",
    "updated": 1797181750,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2438,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F427%23issuecomment-7676496712",
+   "next": "",
+   "owner": "pool",
+   "ref": "math#56",
+   "src": "",
+   "state": "ready",
+   "title": "[审查] muse-math#56 锚点同格替换+防再发机制(板行2435,ops#427):审查者pool,不自审(作者bai4);核Q-2025HDEM-09同格替换双盲共识3.0/sample排除存疑待裁/check_anchors硬检附提示/test新增三用例/标准第八节登记;合入顺序:本PR合入main后muse-math#54(审查行2431)才可合入;合入后板行2435关闭条件齐",
+   "updated": 1797181811,
+   "wo": ""
   }
  ],
- "content_hash": "31426a3235b6395ead902c52452b6ee6810625ca999ed1dc7391fc0b87674966",
+ "content_hash": "12379b3e2f8a387aa4d92a2230910d820281273a1218b88f50a68fbb95cba158",
  "degraded": [],
  "facts": {
   "branches": [
@@ -38081,6 +38098,12 @@
     "branch": "work/bai3/ops427-s4-scan",
     "head_pushed_at": "2026-12-13T16:54:35Z",
     "head_sha": "362578b46988015161296f15f2c6dddb468cad68",
+    "repo": "by940528-sudo/muse-math"
+   },
+   {
+    "branch": "work/bai4/anchor-replace-2435",
+    "head_pushed_at": "2026-12-13T17:09:48Z",
+    "head_sha": "569be54d5a383ced78ff8dad376e97bed4ce87ac",
     "repo": "by940528-sudo/muse-math"
    },
    {
@@ -51263,6 +51286,27 @@
     "verdicts": []
    },
    {
+    "author": "bai4",
+    "base_ref": "main",
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "569be54d5a383ced78ff8dad376e97bed4ce87ac",
+    "created_at": "2026-12-13T17:10:01Z",
+    "head_branch": "work/bai4/anchor-replace-2435",
+    "head_pushed_at": "2026-12-13T17:09:48Z",
+    "head_sha": "569be54d5a383ced78ff8dad376e97bed4ce87ac",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 56,
+    "repo": "by940528-sudo/muse-math",
+    "state": "open",
+    "title": "[bai4] 锚点同格替换+防再发机制：Q-2026HDYM-10退出锚点集（ops#427，板行2435）",
+    "updated_at": "2026-12-13T17:10:01Z",
+    "url": "https://github.com/by940528-sudo/muse-math/pull/56",
+    "verdicts": []
+   },
+   {
     "author": "bai5",
     "base_ref": "main",
     "created_at": "2026-12-09T13:16:00Z",
@@ -61120,8 +61164,8 @@
    }
   ]
  },
- "generated_at": 1797181796,
- "generated_at_iso": "2026-12-13T17:09:56Z",
+ "generated_at": 1797181824,
+ "generated_at_iso": "2026-12-13T17:10:24Z",
  "heartbeats": {
   "bai0": {
    "at": 1797179830,
@@ -61160,16 +61204,16 @@
    "used_pct": 3
   },
   "bai2": {
-   "at": 1797180435,
+   "at": 1797181810,
    "brief_gap": null,
    "brief_ver": "48",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 3935,
+   "quota_rem": 2577,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v34",
-   "used_pct": 31
+   "used_pct": 32
   },
   "bai3": {
    "at": 1797180981,
@@ -61258,7 +61302,7 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 5,
+   "check-runs": 6,
    "comments": 1,
    "commits": 1,
    "contents": 7,
@@ -61268,23 +61312,23 @@
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
-   "by940528-sudo/muse-math": 5,
+   "by940528-sudo/muse-math": 9,
    "by940528-sudo/muse-ops": 4,
    "by940528-sudo/muse-pings": 2,
-   "by940528-sudo/muse-trpg": 6
+   "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
    "200": 11,
-   "403": 5,
+   "403": 6,
    "404": 5
   },
   "changed": {
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 2647,
+  "elapsed_ms": 2406,
   "errors": 0,
-  "total": 21
+  "total": 22
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -61296,22 +61340,21 @@
     "re-review": 1,
     "review": 3,
     "rework": 2,
-    "unblock": 16,
-    "work": 45
+    "unblock": 15,
+    "work": 44
    },
    "inbox": {
     "bai0": 1,
-    "bai1": 8,
+    "bai1": 9,
     "bai10": 2,
-    "bai2": 2,
     "bai3": 8,
     "bai4": 2,
     "bai5": 5,
     "bai7": 3,
     "bai9": 1
    },
-   "obligations": 67,
-   "pool": 35,
+   "obligations": 65,
+   "pool": 34,
    "proposals": {},
    "suspended": 0
   },
@@ -61338,7 +61381,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "d4cd67b70eda25c89eb9795c4c2acf6366261cc2105406ece131455a4f385d56",
+ "shadow_hash": "a1cea1b6f09e92d99be73a216166bde6fe960130fc19737039ce1d1a4da48f69",
  "shadow_state": {
   "02de2f3b565f": {
    "absent": 0,
@@ -61361,7 +61404,7 @@
     }
    },
    "shown": true,
-   "streak": 276
+   "streak": 277
   },
   "0445d8924358": {
    "absent": 0,
@@ -61386,7 +61429,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "106ea7d5c14d": {
    "absent": 0,
@@ -61409,7 +61452,7 @@
     }
    },
    "shown": true,
-   "streak": 307
+   "streak": 308
   },
   "120a2f53b19c": {
    "absent": 0,
@@ -61432,7 +61475,7 @@
     }
    },
    "shown": true,
-   "streak": 48
+   "streak": 49
   },
   "148af0ecf427": {
    "absent": 0,
@@ -61455,20 +61498,20 @@
     }
    },
    "shown": true,
-   "streak": 273
+   "streak": 274
   },
   "15737a00ae0f": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797180894.0,
+    "assignee": "bai1",
+    "command": "在办行续做",
+    "created_at": 1797181808.0,
     "evidence": "[审查] muse-math#54 ops#427分片S4合并扫描168卡(难度双判入卡+带图原图入仓+存疑登记,板行2323)：审查者pool,不自审;重点核Q-2026HDYM-10存疑待裁转watch与锚点机检冲突处置、上岗成绩与PR#52同名文件合并;合入main后板行2323关闭条件齐",
     "excluded": [],
     "id": "15737a00ae0f",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -61478,7 +61521,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "15e1d8fb765c": {
    "absent": 0,
@@ -61501,7 +61544,7 @@
     }
    },
    "shown": true,
-   "streak": 251
+   "streak": 252
   },
   "1df72743792a": {
    "absent": 0,
@@ -61524,7 +61567,7 @@
     }
    },
    "shown": true,
-   "streak": 250
+   "streak": 251
   },
   "22e50cc2220a": {
    "absent": 0,
@@ -61547,7 +61590,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "24fd404ad239": {
    "absent": 0,
@@ -61570,7 +61613,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "316dcb3ed7a5": {
    "absent": 0,
@@ -61593,7 +61636,7 @@
     }
    },
    "shown": true,
-   "streak": 181
+   "streak": 182
   },
   "357b2889404b": {
    "absent": 0,
@@ -61616,7 +61659,7 @@
     }
    },
    "shown": true,
-   "streak": 728
+   "streak": 729
   },
   "3b457a4d706a": {
    "absent": 0,
@@ -61639,7 +61682,7 @@
     }
    },
    "shown": true,
-   "streak": 253
+   "streak": 254
   },
   "3d100a145306": {
    "absent": 0,
@@ -61664,7 +61707,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "40583f0a1856": {
    "absent": 0,
@@ -61687,7 +61730,7 @@
     }
    },
    "shown": true,
-   "streak": 275
+   "streak": 276
   },
   "41566ed566e6": {
    "absent": 0,
@@ -61710,7 +61753,7 @@
     }
    },
    "shown": true,
-   "streak": 691
+   "streak": 692
   },
   "442efebf412f": {
    "absent": 0,
@@ -61733,7 +61776,7 @@
     }
    },
    "shown": true,
-   "streak": 253
+   "streak": 254
   },
   "46a95a64cfec": {
    "absent": 0,
@@ -61756,7 +61799,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "490fc65253f1": {
    "absent": 0,
@@ -61779,7 +61822,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "4c37a7546749": {
    "absent": 0,
@@ -61802,30 +61845,7 @@
     }
    },
    "shown": true,
-   "streak": 820
-  },
-  "4d3f525d86f1": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "先解阻塞行",
-    "created_at": 1797180791.0,
-    "evidence": "板行 2366 被此行阻塞",
-    "excluded": [],
-    "id": "4d3f525d86f1",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "for-2366",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "2415",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 17
+   "streak": 821
   },
   "550c9f60f197": {
    "absent": 0,
@@ -61848,7 +61868,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "55659816f272": {
    "absent": 0,
@@ -61871,7 +61891,7 @@
     }
    },
    "shown": true,
-   "streak": 1340
+   "streak": 1341
   },
   "572dbceef5d7": {
    "absent": 0,
@@ -61894,7 +61914,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "59a4152dd837": {
    "absent": 0,
@@ -61917,7 +61937,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "5ccf8fa80c71": {
    "absent": 0,
@@ -61940,7 +61960,7 @@
     }
    },
    "shown": true,
-   "streak": 250
+   "streak": 251
   },
   "613d78e88de6": {
    "absent": 0,
@@ -61963,7 +61983,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "6a32afc81a45": {
    "absent": 0,
@@ -61986,7 +62006,7 @@
     }
    },
    "shown": true,
-   "streak": 258
+   "streak": 259
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -62009,7 +62029,7 @@
     }
    },
    "shown": true,
-   "streak": 1340
+   "streak": 1341
   },
   "72abc111c418": {
    "absent": 0,
@@ -62032,7 +62052,7 @@
     }
    },
    "shown": true,
-   "streak": 113
+   "streak": 114
   },
   "75be30ad78bf": {
    "absent": 0,
@@ -62055,7 +62075,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -62078,7 +62098,7 @@
     }
    },
    "shown": true,
-   "streak": 1340
+   "streak": 1341
   },
   "773b4d7a5821": {
    "absent": 0,
@@ -62101,7 +62121,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "7be994f03f7d": {
    "absent": 0,
@@ -62124,7 +62144,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "8074d765902d": {
    "absent": 0,
@@ -62147,7 +62167,7 @@
     }
    },
    "shown": true,
-   "streak": 181
+   "streak": 182
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -62170,7 +62190,7 @@
     }
    },
    "shown": true,
-   "streak": 1340
+   "streak": 1341
   },
   "8b818fd5ad68": {
    "absent": 0,
@@ -62193,7 +62213,7 @@
     }
    },
    "shown": true,
-   "streak": 154
+   "streak": 155
   },
   "8e5a82c5f502": {
    "absent": 0,
@@ -62216,7 +62236,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "91d8ce18b571": {
    "absent": 0,
@@ -62239,7 +62259,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "920659272d8e": {
    "absent": 0,
@@ -62262,7 +62282,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "9af8540df737": {
    "absent": 0,
@@ -62285,30 +62305,7 @@
     }
    },
    "shown": true,
-   "streak": 253
-  },
-  "9b09b6997a5a": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "在办行续做",
-    "created_at": 1797180394.0,
-    "evidence": "[返工] muse-trpg PR #379 一审打回（bai5 板行 2372，verdict changes@78befbd0 评论 7675782741）：修编辑必审短路/冲突清单恒空/settle契约/概要覆盖/无变化未接线/assert三态丢弃六项，逐项见 verdict 帖，原分支 work/bai2/ops411-m2 推新头后复审指回 bai5（文员未自动落返工行，审查者手工兜底，若文员另建同 PR 返工行请合并去重）",
-    "excluded": [],
-    "id": "9b09b6997a5a",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "2415",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 25
+   "streak": 254
   },
   "9bdcba385db9": {
    "absent": 0,
@@ -62331,7 +62328,7 @@
     }
    },
    "shown": true,
-   "streak": 181
+   "streak": 182
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -62354,7 +62351,7 @@
     }
    },
    "shown": true,
-   "streak": 88
+   "streak": 89
   },
   "aabde21cb8a4": {
    "absent": 0,
@@ -62377,7 +62374,32 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
+  },
+  "acdba92aa83c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "认领后先留接审、审当前头",
+    "created_at": 1797181801.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai4"
+    ],
+    "id": "acdba92aa83c",
+    "kind": "review",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-math#56",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -62400,7 +62422,7 @@
     }
    },
    "shown": true,
-   "streak": 1340
+   "streak": 1341
   },
   "ad8b94da0922": {
    "absent": 0,
@@ -62425,7 +62447,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "ade6bd318625": {
    "absent": 0,
@@ -62448,7 +62470,7 @@
     }
    },
    "shown": true,
-   "streak": 1027
+   "streak": 1028
   },
   "adea53c6df02": {
    "absent": 0,
@@ -62471,7 +62493,7 @@
     }
    },
    "shown": true,
-   "streak": 48
+   "streak": 49
   },
   "af5175ef9b32": {
    "absent": 0,
@@ -62494,7 +62516,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -62517,7 +62539,7 @@
     }
    },
    "shown": true,
-   "streak": 89
+   "streak": 90
   },
   "bd3a3ca46931": {
    "absent": 0,
@@ -62540,7 +62562,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -62563,7 +62585,7 @@
     }
    },
    "shown": true,
-   "streak": 692
+   "streak": 693
   },
   "c728d2834b3b": {
    "absent": 0,
@@ -62586,7 +62608,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "c8f083f65825": {
    "absent": 0,
@@ -62609,7 +62631,30 @@
     }
    },
    "shown": true,
-   "streak": 181
+   "streak": 182
+  },
+  "ce1e81f0e126": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797181811.0,
+    "evidence": "[审查] muse-math#56 锚点同格替换+防再发机制(板行2435,ops#427):审查者pool,不自审(作者bai4);核Q-2025HDEM-09同格替换双盲共识3.0/sample排除存疑待裁/check_anchors硬检附提示/test新增三用例/标准第八节登记;合入顺序:本PR合入main后muse-math#54(审查行2431)才可合入;合入后板行2435关闭条件齐",
+    "excluded": [],
+    "id": "ce1e81f0e126",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2438",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -62632,7 +62677,7 @@
     }
    },
    "shown": true,
-   "streak": 1340
+   "streak": 1341
   },
   "d2af05bb089c": {
    "absent": 0,
@@ -62655,7 +62700,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "d435d286d7de": {
    "absent": 0,
@@ -62678,7 +62723,7 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "d8070757debe": {
    "absent": 0,
@@ -62701,14 +62746,14 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "dc15895bead2": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797180791.0,
+    "created_at": 1797181808.0,
     "evidence": "[M2验收实测] PR by940528-sudo/muse-trpg#379 合入 dev 后：连续10段一致性抽查＋知情探针编辑点名实证＋延迟P50/P95＋end_segment拦截率对比，证据回帖 by940528-sudo/muse-ops#411 后关单（板行2183交件后续）",
     "excluded": [],
     "id": "dc15895bead2",
@@ -62724,7 +62769,7 @@
     }
    },
    "shown": true,
-   "streak": 159
+   "streak": 160
   },
   "e34c586f46cf": {
    "absent": 0,
@@ -62747,7 +62792,7 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "e7d07db53219": {
    "absent": 0,
@@ -62770,7 +62815,7 @@
     }
    },
    "shown": true,
-   "streak": 728
+   "streak": 729
   },
   "e832ec30793c": {
    "absent": 0,
@@ -62793,7 +62838,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "f3dde9239288": {
    "absent": 0,
@@ -62816,7 +62861,7 @@
     }
    },
    "shown": true,
-   "streak": 253
+   "streak": 254
   },
   "f51687fe0376": {
    "absent": 0,
@@ -62839,7 +62884,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -62862,7 +62907,7 @@
     }
    },
    "shown": true,
-   "streak": 442
+   "streak": 443
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -62885,7 +62930,7 @@
     }
    },
    "shown": true,
-   "streak": 1340
+   "streak": 1341
   }
  },
  "version": 1,
@@ -62893,7 +62938,7 @@
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-13T09:33:18Z",
   "by940528-sudo/muse-exp": "2026-12-13T09:33:22Z",
-  "by940528-sudo/muse-math": "2026-12-13T17:05:24Z",
+  "by940528-sudo/muse-math": "2026-12-13T17:10:01Z",
   "by940528-sudo/muse-ops": "2026-12-13T17:03:57Z",
   "by940528-sudo/muse-pings": "2026-12-13T16:43:29Z",
   "by940528-sudo/muse-trpg": "2026-12-13T17:09:37Z"
