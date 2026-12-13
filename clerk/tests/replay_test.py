@@ -2220,7 +2220,7 @@ class Ops197VerdictRowsTest(unittest.TestCase):
 
 class Ops401RereviewGateTest(unittest.TestCase):
     """ops#401 组：返工未交件的在途新头不落可认领复审行、不计
-    轮（活例 TRPG-muse#364 两在途头 9401829/ca0a420）；返工行
+    轮（活例 muse-trpg#364 两在途头 9401829/ca0a420）；返工行
     done／作者请复审后正常落复审行；真返工打回正常计轮至预警；
     同 PR 同头复审行去重。"""
 
@@ -2229,17 +2229,17 @@ class Ops401RereviewGateTest(unittest.TestCase):
     def _row(self, **kw):
         r = {"id": 1, "owner": "bai1", "state": "done",
              "blocked_by": [], "lease_until": 0, "gen": 1,
-             "ref": "trpg#364", "title": "[审] TRPG-muse PR #364",
+             "ref": "trpg#364", "title": "[审] muse-trpg PR #364",
              "updated": NOW_I, "kind": "review",
-             "src": "xrepo-pr-TRPG-muse-364", "due": 0,
+             "src": "xrepo-pr-muse-trpg-364", "due": 0,
              "holder": "", "meta": ""}
         r.update(kw)
         return r
 
     def _rework(self, **kw):
         base = {"id": 2, "owner": "bai8", "state": "doing",
-                "kind": "work", "src": "xrepo-verdict-TRPG-muse-364-c101",
-                "title": "[返工] TRPG-muse PR #364 打回"}
+                "kind": "work", "src": "xrepo-verdict-muse-trpg-364-c101",
+                "title": "[返工] muse-trpg PR #364 打回"}
         base.update(kw)
         return self._row(**base)
 
@@ -2265,7 +2265,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
         # 活例回放：返工行 doing 时推在途头 9401829，不落复审行
         data = self._data([self._verdict()])
         acts = clerk_mod.plan_xrepo_verdict_rows(
-            "TRPG-muse", data, [self._row(), self._rework()],
+            "muse-trpg", data, [self._row(), self._rework()],
             self.STAMPS)
         self.assertEqual(
             [a for a in acts if a["kind"] == "rereview-row"], [])
@@ -2276,10 +2276,10 @@ class Ops401RereviewGateTest(unittest.TestCase):
         # 存量自动复审行指在途头且 ready：交件门自动销
         auto = self._row(
             id=3, owner="bai1", state="ready",
-            src="xrepo-rereview-TRPG-muse-364-c101-9401829",
-            title="[复审] TRPG-muse PR #364 返工新头 9401829")
+            src="xrepo-rereview-muse-trpg-364-c101-9401829",
+            title="[复审] muse-trpg PR #364 返工新头 9401829")
         acts = clerk_mod.plan_xrepo_verdict_rows(
-            "TRPG-muse", self._data([self._verdict()]),
+            "muse-trpg", self._data([self._verdict()]),
             [self._row(), self._rework(), auto], self.STAMPS)
         self.assertIn(3, [a["done"] for a in acts
                           if a["kind"] == "row-done"])
@@ -2288,7 +2288,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
 
     def test_rework_done_lands_rereview(self):
         acts = clerk_mod.plan_xrepo_verdict_rows(
-            "TRPG-muse", self._data([self._verdict()]),
+            "muse-trpg", self._data([self._verdict()]),
             [self._row(), self._rework(state="done")], self.STAMPS)
         rr = [a for a in acts if a["kind"] == "rereview-row"]
         self.assertEqual(len(rr), 1)
@@ -2299,7 +2299,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
             "[bai8] 返工交件，请复审新头 9401829", 102,
             "2026-12-13T03:00:00Z")]
         acts = clerk_mod.plan_xrepo_verdict_rows(
-            "TRPG-muse", self._data(comments),
+            "muse-trpg", self._data(comments),
             [self._row(), self._rework()], self.STAMPS)
         self.assertEqual(
             len([a for a in acts if a["kind"] == "rereview-row"]), 1)
@@ -2307,11 +2307,11 @@ class Ops401RereviewGateTest(unittest.TestCase):
     def test_same_head_rereview_dedup(self):
         # 同头已有池复审行＋手工复审行：不新建，ready 重复销一
         pool = self._row(id=3, owner="pool", state="ready", src="",
-                         title="[复审] TRPG-muse PR #364 头 9401829")
+                         title="[复审] muse-trpg PR #364 头 9401829")
         manual = self._row(id=4, owner="bai1", state="ready", src="",
                            title="[复审] PR #364 新头 9401829 手工")
         acts = clerk_mod.plan_xrepo_verdict_rows(
-            "TRPG-muse", self._data([self._verdict()]),
+            "muse-trpg", self._data([self._verdict()]),
             [self._row(), self._rework(state="done"), pool, manual],
             self.STAMPS)
         self.assertEqual(
@@ -2325,10 +2325,10 @@ class Ops401RereviewGateTest(unittest.TestCase):
         # done——不得孤儿销行，最终恰一张活复审行（新建指名行，
         # 池行同轮被取代收尾）
         pool = self._row(id=3, owner="pool", state="ready", src="",
-                         title="[复审] TRPG-muse PR #364 头 9401829")
+                         title="[复审] muse-trpg PR #364 头 9401829")
         rows = [self._row(), self._rework(state="done"), pool]
         acts = clerk_mod.plan_xrepo_verdict_rows(
-            "TRPG-muse", self._data([self._verdict()]), rows,
+            "muse-trpg", self._data([self._verdict()]), rows,
             self.STAMPS)
         dones = {a["done"] for a in acts if a["kind"] == "row-done"}
         new = [a for a in acts if a["kind"] == "rereview-row"]
@@ -2356,7 +2356,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
                             title="[复审] PR #364 头 9401829")], 0)):
             rows = [self._row(), self._rework(state="done")] + extra
             acts = clerk_mod.plan_xrepo_verdict_rows(
-                "TRPG-muse", self._data([self._verdict()]), rows,
+                "muse-trpg", self._data([self._verdict()]), rows,
                 self.STAMPS)
             dones = {a["done"] for a in acts
                      if a["kind"] == "row-done"}
@@ -2371,9 +2371,9 @@ class Ops401RereviewGateTest(unittest.TestCase):
     def test_gate_manual_pool_rereview_not_tail_killed(self):
         # 交件门明示不销的手工池复审行，不得被池收尾段同轮销掉
         pool = self._row(id=3, owner="pool", state="ready", src="",
-                         title="[复审] TRPG-muse PR #364 头 9401829")
+                         title="[复审] muse-trpg PR #364 头 9401829")
         acts = clerk_mod.plan_xrepo_verdict_rows(
-            "TRPG-muse", self._data([self._verdict()]),
+            "muse-trpg", self._data([self._verdict()]),
             [self._row(), self._rework(), pool], self.STAMPS)
         self.assertNotIn(3, [a["done"] for a in acts
                              if a["kind"] == "row-done"])
@@ -2382,7 +2382,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
 
     def _rounds(self, comments, rows):
         return clerk_mod.plan_xrepo_rounds(
-            "TRPG-muse", self._data(comments), rows, self.STAMPS)
+            "muse-trpg", self._data(comments), rows, self.STAMPS)
 
     def test_live_example_two_in_transit_heads_not_counted(self):
         # 活例回放：一审打回计 1，两在途头打回不计、不落预警/
