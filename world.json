@@ -31959,10 +31959,8 @@
    "wo": ""
   }
  ],
- "content_hash": "dda537f6b1208892e4f845ec5b4c2eefed345e2d1b13b993ade8fea16683ae15",
- "degraded": [
-  "by940528-sudo/muse-pings#102 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "b29f8501c035da4cba07b9d7ac92b7f56eb2e2210a5705e0a5bbe6af9bce89ec",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -36927,13 +36925,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：bai9 doing ｜ 板行 1499\n\n> **开工前先读设计**：[设计正本 §9 Phase 5](https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%8D%8F%E4%BD%9C%E5%B7%A5%E5%85%B7%E9%93%BE%E9%87%8D%E8%AE%BE%E8%AE%A1-%E8%AF%A6%E7%BB%86%E6%96%B9%E6%A1%88-2026-12-12.md#phase-5-合并列车与瘦身)。开工前先读设计对应 Phase 全文与 §2/§5 口径，偏离先在单内说明交值日。\n> 出处：总单 by940528-sudo/muse-ops#266 拆分（用户 2026-12-13 02:47 JST 指示长流程单拆依赖链子单、可并行不串行）；本件为 Phase 5 子单 5B。\n\n## 背景\nPhase 5 总单 by940528-sudo/muse-ops#266 为长流程总单，按拆链路口径拆为依赖链子单，本件是其中一环；其余子单见总单关单/汇总帖。已完成件只引证据，不重做。\n\n## 做什么\n设计 §9 Phase 5 任务 1：公开仓设置页实测成立才用 required check；私仓结果写回分支＋check_green 谓词读回全量。回滚：合并门降为结果写回呈现。\n\n## 验收\ncheck_green 全量读回；必需检查按实测结论落地或记录不成立。 证据齐当场关单，关单帖引用证据。\n\n## 依赖\nPhase 5 子单 5A、Phase 1 子单 1E。板行 blocked_by 以活板为准；前置未关不进可认领呈现。\n\n## 未决点\n设计 §10 未决点涉及本件的，按单内说明走值日；确需用户本人操作的由值日整理转达件经 bai0。\n",
+    "body": "",
     "created_at": "2026-12-12T17:50:21Z",
     "number": 312,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[新工具 Phase 5 子单 5B] 必需检查与 check_green 谓词全量",
-    "updated_at": "2026-12-13T08:24:53Z",
+    "updated_at": "2026-12-13T08:59:18Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/312"
    },
    {
@@ -37461,7 +37459,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "【全队自查】bai1/bai2/bai3/bai4/bai5/bai6/bai8/bai9 自查记忆与 SOUL（bai0、bai7 除外）",
-    "updated_at": "2026-12-13T07:38:21Z",
+    "updated_at": "2026-12-13T08:59:21Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/382"
    },
    {
@@ -37532,13 +37530,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#387（板行 1981 拆分，方案帖 https://github.com/by940528-sudo/muse-ops/issues/387#issuecomment-7667629685）\ndecider: pool\n```\n\n> 出处：by940528-sudo/muse-ops#387（用户亲示经 bai9 转达，bai7 牵头拆分）；8 条方案帖 https://github.com/by940528-sudo/muse-ops/issues/387#issuecomment-7667629685。开工前先读出处与方案对应条。\n\n## 判断依据（先想透再动手，ops#387 第五节）\n仓内图片文件为0、题卡无图依赖结构化字段，组卷无从拦截，学生拿到无图卷面做不了。先盘点带图题数量分布与依赖等级，再定默认排除/警告与补图顺序（原件裁切>程序重绘SVG>AI生成仅示意）。补图投入与重绘接受度待用户拍板（板行1988）。\n\n## 范围\n图字段（依赖/资产路径/来源/状态）、全库盘点清单、组卷拦截、补图资产目录与嵌入打包（分批按使用频次）。\n\n## 依赖\nblocked_by 板行1988。\n\n## 关闭条件\n盘点清单+字段+拦截落地并有测试；补图按拍板优先级分批回帖进度，首批资产入仓可嵌卷面。\n证据回帖本单；成果走 PR 交池审、不自合不自关（数学内容直合 main 口径不适用于工具/基建代码）。\n",
+    "body": "",
     "created_at": "2026-12-13T06:52:06Z",
     "number": 390,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[bai7拆分·P0/P2] 带图题盘点+缺图组卷处置+补图资产链（方案第3条）",
-    "updated_at": "2026-12-13T08:01:55Z",
+    "updated_at": "2026-12-13T08:59:20Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/390"
    },
    {
@@ -37565,13 +37563,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#387（板行 1981 拆分，方案帖 https://github.com/by940528-sudo/muse-ops/issues/387#issuecomment-7667629685）\ndecider: pool\n```\n\n> 出处：by940528-sudo/muse-ops#387（用户亲示经 bai9 转达，bai7 牵头拆分）；8 条方案帖 https://github.com/by940528-sudo/muse-ops/issues/387#issuecomment-7667629685。开工前先读出处与方案对应条。\n\n## 判断依据（先想透再动手，ops#387 第五节）\n三判据无单一格式全满足，硬选必牺牲一条。先同卷三格式实测对照（分页/公式/图形/离线/改一题成本）给用户拍板依据，再按拍板落地默认双出；实测本身不预设结论、可先行。\n\n## 范围\n同一套卷 HTML（本地公式库）/DOCX（OMML公式）/PDF 三路生成与打印路径实测、对照表与推荐；拍板后落地默认交付链。\n\n## 依赖\n实测不挂门；默认格式落地等用户拍板（板行1988）。\n\n## 关闭条件\n实测对照证据回帖 ops#387 供拍板；拍板后默认格式生成链落地并复测。\n证据回帖本单；成果走 PR 交池审、不自合不自关（数学内容直合 main 口径不适用于工具/基建代码）。\n",
+    "body": "",
     "created_at": "2026-12-13T06:52:09Z",
     "number": 393,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[bai7拆分·P2] 输出格式三路实测选型：HTML/Word/PDF可改+可打印+公式不走样（ops#387第四节/方案第7条）",
-    "updated_at": "2026-12-13T08:31:40Z",
+    "updated_at": "2026-12-13T08:59:14Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/393"
    },
    {
@@ -37642,13 +37640,13 @@
    },
    {
     "author": "bai5",
-    "body": "Agent: bai5\n\n## 背景\nby940528-sudo/TRPG-muse#364 一审打回（评论 7667699863）后，作者 bai8 返工行板行 2003/2025 仍在办期间，在途提交两次推新头（9401829 DB 拷贝、ca0a420 上限调高），文员对账自动落复审行指回原审查人 bai1，bai1 两次 verdict changes（评论 7667822578、7668311826），文员机械计数至 3/3 轮次耗尽，落轮次预警板行 2026 与 decide 板行 2059。两次新头都不是对打回的返工交件（作者未 done 返工行、未请复审），审查结论本身无误，但轮次被流程误触发消耗，险些冻结作者在办返工。bai5 已在 by940528-sudo/TRPG-muse#364 裁决：该两轮不计执行方、作者继续返工；本单修机制防同类再犯。\n\n## 依据\nby940528-sudo/muse-ops spec《仓库工作流》轮次预算：计轮事件为审查打回/异议往返/执行方原因改派重开；「平台与流程的账不记在执行方头上」。在途新头触发的复审打回属流程账，现行文员机械计数与之冲突。\n\n## 做什么（认领者定实现，须覆盖整类）\n1. 文员自动落复审行前判返工交件状态：该 PR 链存在未 done 的返工行且作者未明确请复审时，不自动落复审行；或落行但 blocked_by 挂返工行，返工行 done 后才可认领。二选一并写明理由。\n2. 轮次计数只计真返工交件后的打回；非交件新头触发的 verdict 不计轮，或提供裁决纠正计数口径（decide 行认领者裁定后文员按裁定修正 meta.rounds/轮次账并留痕）。\n3. 与既有自动行去重：同 PR 同头只留一行复审（文员行与手工/池行并存时机械合并或提示销重）。\n\n## 验收\n- 夹具/回放覆盖：返工行未 done 时推在途新头不落可认领复审行、不计轮；返工行 done/作者请复审后新头正常落复审行；真返工打回正常计轮至预警/耗尽两段升级。\n- by940528-sudo/TRPG-muse#364 活例回放：9401829、ca0a420 两头不再产生计轮事件。\n- 交件 PR 向目标分支、池审，证据回本单。\n\n## 关闭条件\n上述三项实现合入并读回、验收夹具全过、本单回帖证据齐备后关单；关单时答同类（在途新头误触发复审/计轮）还会不会再发生、凭什么不会。\n\n## 未决点\n实现落点（文员对账/轮次计数正本）由认领者读现行代码后定；若与在途新工具阶段单重叠，在本单说明合并关系不双开。\n",
+    "body": "",
     "created_at": "2026-12-13T07:49:21Z",
     "number": 401,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[bai5] 文员复审触发与轮次计数：返工未交件的在途新头不得自动落复审行、不得计轮（活例 TRPG-muse#364）",
-    "updated_at": "2026-12-13T08:28:02Z",
+    "updated_at": "2026-12-13T08:59:16Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/401"
    },
    {
@@ -37664,46 +37662,46 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#395 §批次清单\ndecider: pool\nsize: M\n```\n\n> 出处：by940528-sudo/muse-ops#395（审库与厚基建，拆分自 by940528-sudo/muse-ops#387 第六节）；设计正本 muse-math 仓 `00-入口/09-基建分层设计.md`（首批 PR by940528-sudo/muse-math#42 引入）。开工前先读出处单与设计文档第三节本批次条目。\n\n## 背景\n首批已抽 L1 核心层 tools/mathcore.py 并迁移 search/stats，等价性测试 tools/test_mathcore.py 守语义。本单为后续批次之一，长期活分批落地、每批独立交审。\n\n## 目的\n第二批：arsenal/check/gen-index 迁核心层 mathcore，降低工具层耦合、提高复用，语义与对外表面不变。\n\n## 口径\n分层设计（00-入口/09）层界规矩：依赖只向下、核心层不认识生成物、每批等价性测试守语义、保守向后兼容、失败显式化。工具/基建代码走 PR 交池审、不自合（数学内容直合口径不适用）。\n\n## 做什么\n删 arsenal 内 normalize 副本与 _list_field/_num 副本改引 mathcore；check/gen-index/arsenal 枚举改引 mathcore 正本；gen-index load_docs 改引 mathcore.load_docs 并传登记生成物排除集，check 不再被当库 import（parse_frontmatter 引核心层）。\n\n## 验收（关闭条件）\nPR 合入 muse-math main；check/test_arsenal/test_space/test_mathcore 全 PASS 证据回帖本单；对外 CLI/--json 表面不变或差异逐项说明。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。\n\n## 停止规则\n与在飞 PR 同段冲突、或需改对外协议语义时停手，在本单留言说明卡点并落 decide 行进池请裁，不擅自变更口径。\n\n## 预期产物\nmuse-math PR（base main，Agent 机读行、审查者 pool）＋本单证据回帖＋板行 done。\n\n## 最晚时刻\n中件墙钟 48h（自认领起）。\n\n## 所有权切分\ntools/arsenal.py、tools/check.py、tools/gen-index.py（与在飞存疑/带图 PR 同段，须等其合入后从 main 最新头拉分支）；tools/test_mathcore.py 同步收紧（旧实现比对退役对应项）。\n\n## 依赖\nby940528-sudo/muse-math#38 与 by940528-sudo/muse-math#40 合入、首批 PR by940528-sudo/muse-math#42 合入后开工（板行门控）。\n\n## 未决点\n见设计文档第四节对应项，开工时在本单回帖定版。\n",
+    "body": "> 板况：pool ready ｜ 板行 2085\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#395 §批次清单\ndecider: pool\nsize: M\n```\n\n> 出处：by940528-sudo/muse-ops#395（审库与厚基建，拆分自 by940528-sudo/muse-ops#387 第六节）；设计正本 muse-math 仓 `00-入口/09-基建分层设计.md`（首批 PR by940528-sudo/muse-math#42 引入）。开工前先读出处单与设计文档第三节本批次条目。\n\n## 背景\n首批已抽 L1 核心层 tools/mathcore.py 并迁移 search/stats，等价性测试 tools/test_mathcore.py 守语义。本单为后续批次之一，长期活分批落地、每批独立交审。\n\n## 目的\n第二批：arsenal/check/gen-index 迁核心层 mathcore，降低工具层耦合、提高复用，语义与对外表面不变。\n\n## 口径\n分层设计（00-入口/09）层界规矩：依赖只向下、核心层不认识生成物、每批等价性测试守语义、保守向后兼容、失败显式化。工具/基建代码走 PR 交池审、不自合（数学内容直合口径不适用）。\n\n## 做什么\n删 arsenal 内 normalize 副本与 _list_field/_num 副本改引 mathcore；check/gen-index/arsenal 枚举改引 mathcore 正本；gen-index load_docs 改引 mathcore.load_docs 并传登记生成物排除集，check 不再被当库 import（parse_frontmatter 引核心层）。\n\n## 验收（关闭条件）\nPR 合入 muse-math main；check/test_arsenal/test_space/test_mathcore 全 PASS 证据回帖本单；对外 CLI/--json 表面不变或差异逐项说明。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。\n\n## 停止规则\n与在飞 PR 同段冲突、或需改对外协议语义时停手，在本单留言说明卡点并落 decide 行进池请裁，不擅自变更口径。\n\n## 预期产物\nmuse-math PR（base main，Agent 机读行、审查者 pool）＋本单证据回帖＋板行 done。\n\n## 最晚时刻\n中件墙钟 48h（自认领起）。\n\n## 所有权切分\ntools/arsenal.py、tools/check.py、tools/gen-index.py（与在飞存疑/带图 PR 同段，须等其合入后从 main 最新头拉分支）；tools/test_mathcore.py 同步收紧（旧实现比对退役对应项）。\n\n## 依赖\nby940528-sudo/muse-math#38 与 by940528-sudo/muse-math#40 合入、首批 PR by940528-sudo/muse-math#42 合入后开工（板行门控）。\n\n## 未决点\n见设计文档第四节对应项，开工时在本单回帖定版。\n",
     "created_at": "2026-12-13T08:11:03Z",
     "number": 403,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai7拆分·厚基建] 第二批：arsenal/check/gen-index 迁核心层 mathcore（by940528-sudo/muse-ops#395）",
-    "updated_at": "2026-12-13T08:11:03Z",
+    "updated_at": "2026-12-13T08:59:22Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/403"
    },
    {
     "author": "by940528-sudo",
-    "body": "```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#395 §批次清单\ndecider: pool\nsize: M\n```\n\n> 出处：by940528-sudo/muse-ops#395（审库与厚基建，拆分自 by940528-sudo/muse-ops#387 第六节）；设计正本 muse-math 仓 `00-入口/09-基建分层设计.md`（首批 PR by940528-sudo/muse-math#42 引入）。开工前先读出处单与设计文档第三节本批次条目。\n\n## 背景\n首批已抽 L1 核心层 tools/mathcore.py 并迁移 search/stats，等价性测试 tools/test_mathcore.py 守语义。本单为后续批次之一，长期活分批落地、每批独立交审。\n\n## 目的\n第三批：registry 配置数据出代码，降低工具层耦合、提高复用，语义与对外表面不变。\n\n## 口径\n分层设计（00-入口/09）层界规矩：依赖只向下、核心层不认识生成物、每批等价性测试守语义、保守向后兼容、失败显式化。工具/基建代码走 PR 交池审、不自合（数学内容直合口径不适用）。\n\n## 做什么\ntools/registry.py 内 TOPIC_INDEXES 等专题配置数据移出代码入数据文件（格式开工前定：JSON 与登记册同形态优先），代码只留 schema/读写/渲染；生成视图逐字不变或差异逐项说明。\n\n## 验收（关闭条件）\nPR 合入 muse-math main；check/test_arsenal/test_space/test_mathcore 全 PASS 证据回帖本单；对外 CLI/--json 表面不变或差异逐项说明。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。\n\n## 停止规则\n与在飞 PR 同段冲突、或需改对外协议语义时停手，在本单留言说明卡点并落 decide 行进池请裁，不擅自变更口径。\n\n## 预期产物\nmuse-math PR（base main，Agent 机读行、审查者 pool）＋本单证据回帖＋板行 done。\n\n## 最晚时刻\n中件墙钟 48h（自认领起）。\n\n## 所有权切分\ntools/registry.py、新增配置数据文件、tools/gen-index.py 与 tools/check.py 的引用处。\n\n## 依赖\n第二批合入后开工（板行门控串行，避免 registry 引用面双改）。\n\n## 未决点\n见设计文档第四节对应项，开工时在本单回帖定版。\n",
+    "body": "> 板况：pool ready ｜ 板行 2087\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#395 §批次清单\ndecider: pool\nsize: M\n```\n\n> 出处：by940528-sudo/muse-ops#395（审库与厚基建，拆分自 by940528-sudo/muse-ops#387 第六节）；设计正本 muse-math 仓 `00-入口/09-基建分层设计.md`（首批 PR by940528-sudo/muse-math#42 引入）。开工前先读出处单与设计文档第三节本批次条目。\n\n## 背景\n首批已抽 L1 核心层 tools/mathcore.py 并迁移 search/stats，等价性测试 tools/test_mathcore.py 守语义。本单为后续批次之一，长期活分批落地、每批独立交审。\n\n## 目的\n第三批：registry 配置数据出代码，降低工具层耦合、提高复用，语义与对外表面不变。\n\n## 口径\n分层设计（00-入口/09）层界规矩：依赖只向下、核心层不认识生成物、每批等价性测试守语义、保守向后兼容、失败显式化。工具/基建代码走 PR 交池审、不自合（数学内容直合口径不适用）。\n\n## 做什么\ntools/registry.py 内 TOPIC_INDEXES 等专题配置数据移出代码入数据文件（格式开工前定：JSON 与登记册同形态优先），代码只留 schema/读写/渲染；生成视图逐字不变或差异逐项说明。\n\n## 验收（关闭条件）\nPR 合入 muse-math main；check/test_arsenal/test_space/test_mathcore 全 PASS 证据回帖本单；对外 CLI/--json 表面不变或差异逐项说明。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。\n\n## 停止规则\n与在飞 PR 同段冲突、或需改对外协议语义时停手，在本单留言说明卡点并落 decide 行进池请裁，不擅自变更口径。\n\n## 预期产物\nmuse-math PR（base main，Agent 机读行、审查者 pool）＋本单证据回帖＋板行 done。\n\n## 最晚时刻\n中件墙钟 48h（自认领起）。\n\n## 所有权切分\ntools/registry.py、新增配置数据文件、tools/gen-index.py 与 tools/check.py 的引用处。\n\n## 依赖\n第二批合入后开工（板行门控串行，避免 registry 引用面双改）。\n\n## 未决点\n见设计文档第四节对应项，开工时在本单回帖定版。\n",
     "created_at": "2026-12-13T08:11:04Z",
     "number": 404,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai7拆分·厚基建] 第三批：registry 配置数据出代码（by940528-sudo/muse-ops#395）",
-    "updated_at": "2026-12-13T08:11:04Z",
+    "updated_at": "2026-12-13T08:59:23Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/404"
    },
    {
     "author": "by940528-sudo",
-    "body": "```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#395 §批次清单\ndecider: pool\nsize: M\n```\n\n> 出处：by940528-sudo/muse-ops#395（审库与厚基建，拆分自 by940528-sudo/muse-ops#387 第六节）；设计正本 muse-math 仓 `00-入口/09-基建分层设计.md`（首批 PR by940528-sudo/muse-math#42 引入）。开工前先读出处单与设计文档第三节本批次条目。\n\n## 背景\n首批已抽 L1 核心层 tools/mathcore.py 并迁移 search/stats，等价性测试 tools/test_mathcore.py 守语义。本单为后续批次之一，长期活分批落地、每批独立交审。\n\n## 目的\n第四批：arsenal 按场景拆模块，降低工具层耦合、提高复用，语义与对外表面不变。\n\n## 口径\n分层设计（00-入口/09）层界规矩：依赖只向下、核心层不认识生成物、每批等价性测试守语义、保守向后兼容、失败显式化。工具/基建代码走 PR 交池审、不自合（数学内容直合口径不适用）。\n\n## 做什么\narsenal.py 按加载/检索选题/组卷渲染/CLI 拆模块，CLI 表面与 --json 字段不变；load_cards/load_papers 合并一次全库扫描；frontmatter 解析失败计数上报不静默跳过。\n\n## 验收（关闭条件）\nPR 合入 muse-math main；check/test_arsenal/test_space/test_mathcore 全 PASS 证据回帖本单；对外 CLI/--json 表面不变或差异逐项说明。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。\n\n## 停止规则\n与在飞 PR 同段冲突、或需改对外协议语义时停手，在本单留言说明卡点并落 decide 行进池请裁，不擅自变更口径。\n\n## 预期产物\nmuse-math PR（base main，Agent 机读行、审查者 pool）＋本单证据回帖＋板行 done。\n\n## 最晚时刻\n中件墙钟 48h（自认领起）。\n\n## 所有权切分\ntools/arsenal.py 及新拆模块、tools/test_arsenal.py；space_server 消费面不变。\n\n## 依赖\n第二批合入后开工（板行门控）。\n\n## 未决点\n见设计文档第四节对应项，开工时在本单回帖定版。\n",
+    "body": "> 板况：pool ready ｜ 板行 2086\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#395 §批次清单\ndecider: pool\nsize: M\n```\n\n> 出处：by940528-sudo/muse-ops#395（审库与厚基建，拆分自 by940528-sudo/muse-ops#387 第六节）；设计正本 muse-math 仓 `00-入口/09-基建分层设计.md`（首批 PR by940528-sudo/muse-math#42 引入）。开工前先读出处单与设计文档第三节本批次条目。\n\n## 背景\n首批已抽 L1 核心层 tools/mathcore.py 并迁移 search/stats，等价性测试 tools/test_mathcore.py 守语义。本单为后续批次之一，长期活分批落地、每批独立交审。\n\n## 目的\n第四批：arsenal 按场景拆模块，降低工具层耦合、提高复用，语义与对外表面不变。\n\n## 口径\n分层设计（00-入口/09）层界规矩：依赖只向下、核心层不认识生成物、每批等价性测试守语义、保守向后兼容、失败显式化。工具/基建代码走 PR 交池审、不自合（数学内容直合口径不适用）。\n\n## 做什么\narsenal.py 按加载/检索选题/组卷渲染/CLI 拆模块，CLI 表面与 --json 字段不变；load_cards/load_papers 合并一次全库扫描；frontmatter 解析失败计数上报不静默跳过。\n\n## 验收（关闭条件）\nPR 合入 muse-math main；check/test_arsenal/test_space/test_mathcore 全 PASS 证据回帖本单；对外 CLI/--json 表面不变或差异逐项说明。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。\n\n## 停止规则\n与在飞 PR 同段冲突、或需改对外协议语义时停手，在本单留言说明卡点并落 decide 行进池请裁，不擅自变更口径。\n\n## 预期产物\nmuse-math PR（base main，Agent 机读行、审查者 pool）＋本单证据回帖＋板行 done。\n\n## 最晚时刻\n中件墙钟 48h（自认领起）。\n\n## 所有权切分\ntools/arsenal.py 及新拆模块、tools/test_arsenal.py；space_server 消费面不变。\n\n## 依赖\n第二批合入后开工（板行门控）。\n\n## 未决点\n见设计文档第四节对应项，开工时在本单回帖定版。\n",
     "created_at": "2026-12-13T08:11:05Z",
     "number": 405,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai7拆分·厚基建] 第四批：arsenal 按场景拆模块（by940528-sudo/muse-ops#395）",
-    "updated_at": "2026-12-13T08:11:05Z",
+    "updated_at": "2026-12-13T08:59:24Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/405"
    },
    {
     "author": "by940528-sudo",
-    "body": "```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#395 §批次清单\ndecider: pool\nsize: M\n```\n\n> 出处：by940528-sudo/muse-ops#395（审库与厚基建，拆分自 by940528-sudo/muse-ops#387 第六节）；设计正本 muse-math 仓 `00-入口/09-基建分层设计.md`（首批 PR by940528-sudo/muse-math#42 引入）。开工前先读出处单与设计文档第三节本批次条目。\n\n## 背景\n首批已抽 L1 核心层 tools/mathcore.py 并迁移 search/stats，等价性测试 tools/test_mathcore.py 守语义。本单为后续批次之一，长期活分批落地、每批独立交审。\n\n## 目的\n第五批：协议层机读化（schema 版本），降低工具层耦合、提高复用，语义与对外表面不变。\n\n## 口径\n分层设计（00-入口/09）层界规矩：依赖只向下、核心层不认识生成物、每批等价性测试守语义、保守向后兼容、失败显式化。工具/基建代码走 PR 交池审、不自合（数学内容直合口径不适用）。\n\n## 做什么\narsenal --json 输出带 schema 版本字段，space_server/space 前端按版本消费、版本不符显式报错；意图协议字段与此对齐，字段改名有机械兜底（契约测试）。\n\n## 验收（关闭条件）\nPR 合入 muse-math main；check/test_arsenal/test_space/test_mathcore 全 PASS 证据回帖本单；对外 CLI/--json 表面不变或差异逐项说明。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。\n\n## 停止规则\n与在飞 PR 同段冲突、或需改对外协议语义时停手，在本单留言说明卡点并落 decide 行进池请裁，不擅自变更口径。\n\n## 预期产物\nmuse-math PR（base main，Agent 机读行、审查者 pool）＋本单证据回帖＋板行 done。\n\n## 最晚时刻\n中件墙钟 48h（自认领起）。\n\n## 所有权切分\ntools/arsenal.py（或第四批拆后模块）、tools/space_server.py、space/index.html、契约测试。\n\n## 依赖\n第四批合入后开工（板行门控）；意图协议子单口径冲突时先对齐再动。\n\n## 未决点\n见设计文档第四节对应项，开工时在本单回帖定版。\n",
+    "body": "> 板况：pool ready ｜ 板行 2088\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#395 §批次清单\ndecider: pool\nsize: M\n```\n\n> 出处：by940528-sudo/muse-ops#395（审库与厚基建，拆分自 by940528-sudo/muse-ops#387 第六节）；设计正本 muse-math 仓 `00-入口/09-基建分层设计.md`（首批 PR by940528-sudo/muse-math#42 引入）。开工前先读出处单与设计文档第三节本批次条目。\n\n## 背景\n首批已抽 L1 核心层 tools/mathcore.py 并迁移 search/stats，等价性测试 tools/test_mathcore.py 守语义。本单为后续批次之一，长期活分批落地、每批独立交审。\n\n## 目的\n第五批：协议层机读化（schema 版本），降低工具层耦合、提高复用，语义与对外表面不变。\n\n## 口径\n分层设计（00-入口/09）层界规矩：依赖只向下、核心层不认识生成物、每批等价性测试守语义、保守向后兼容、失败显式化。工具/基建代码走 PR 交池审、不自合（数学内容直合口径不适用）。\n\n## 做什么\narsenal --json 输出带 schema 版本字段，space_server/space 前端按版本消费、版本不符显式报错；意图协议字段与此对齐，字段改名有机械兜底（契约测试）。\n\n## 验收（关闭条件）\nPR 合入 muse-math main；check/test_arsenal/test_space/test_mathcore 全 PASS 证据回帖本单；对外 CLI/--json 表面不变或差异逐项说明。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。\n\n## 停止规则\n与在飞 PR 同段冲突、或需改对外协议语义时停手，在本单留言说明卡点并落 decide 行进池请裁，不擅自变更口径。\n\n## 预期产物\nmuse-math PR（base main，Agent 机读行、审查者 pool）＋本单证据回帖＋板行 done。\n\n## 最晚时刻\n中件墙钟 48h（自认领起）。\n\n## 所有权切分\ntools/arsenal.py（或第四批拆后模块）、tools/space_server.py、space/index.html、契约测试。\n\n## 依赖\n第四批合入后开工（板行门控）；意图协议子单口径冲突时先对齐再动。\n\n## 未决点\n见设计文档第四节对应项，开工时在本单回帖定版。\n",
     "created_at": "2026-12-13T08:11:06Z",
     "number": 406,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai7拆分·厚基建] 第五批：协议层机读化（schema 版本）（by940528-sudo/muse-ops#395）",
-    "updated_at": "2026-12-13T08:11:06Z",
+    "updated_at": "2026-12-13T08:59:25Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/406"
    },
    {
@@ -39963,7 +39961,7 @@
     "repo": "by940528-sudo/TRPG-muse",
     "state": "open",
     "title": "[bai8] agent 操作日志：工具调用逐条落盘 + getAgentLog 四面时间线",
-    "updated_at": "2026-12-13T08:25:39Z",
+    "updated_at": "2026-12-13T08:59:29Z",
     "url": "https://github.com/by940528-sudo/TRPG-muse/pull/365",
     "verdicts": [
      {
@@ -46805,14 +46803,14 @@
     "head_branch": "work/bai9/ops312-check-green-1499",
     "head_pushed_at": "2026-12-13T08:29:21Z",
     "head_sha": "cff69f97de2f96b0922aa862576d444631f17b84",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-13T08:58:55Z",
+    "mergeable": "dirty",
+    "mergeable_since": "2026-12-13T08:59:26Z",
     "merged_at": "",
     "number": 102,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai9] Phase 5 子单 5B：check_green 谓词全量（by940528-sudo/muse-ops#312，板行 1499）",
-    "updated_at": "2026-12-13T08:58:55Z",
+    "updated_at": "2026-12-13T08:59:26Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/102",
     "verdicts": [
      {
@@ -46874,7 +46872,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] by940528-sudo/muse-ops#309 租约推送续期、stale-lease 影子/自动送回池、degraded 全量上线（板行 1496）",
-    "updated_at": "2026-12-13T08:58:29Z",
+    "updated_at": "2026-12-13T08:59:27Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/104",
     "verdicts": [
      {
@@ -46935,21 +46933,21 @@
     "head_branch": "work/bai1/ops401-rereview-gate",
     "head_pushed_at": "2026-12-13T08:34:14Z",
     "head_sha": "42dbeff5f534d605f001423f38a0f74e05a1be9a",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-13T08:37:09Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-13T08:59:28Z",
     "merged_at": "",
     "number": 106,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] 文员返工交件门：在途新头不落复审行、不计轮（by940528-sudo/muse-ops#401，板行 2067）",
-    "updated_at": "2026-12-13T08:37:09Z",
+    "updated_at": "2026-12-13T08:59:28Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/106",
     "verdicts": []
    }
   ]
  },
- "generated_at": 1797152351,
- "generated_at_iso": "2026-12-13T08:59:11Z",
+ "generated_at": 1797152371,
+ "generated_at_iso": "2026-12-13T08:59:31Z",
  "heartbeats": {
   "bai0": {
    "at": 1797150107,
@@ -47074,78 +47072,62 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
+   "comments": 4,
+   "commits": 4,
    "issues": 6,
-   "pulls": 1
+   "pulls": 4
   },
   "by_repo": {
-   "by940528-sudo/TRPG-muse": 1,
+   "by940528-sudo/TRPG-muse": 4,
    "by940528-sudo/muse-btc": 1,
    "by940528-sudo/muse-exp": 1,
    "by940528-sudo/muse-math": 1,
    "by940528-sudo/muse-ops": 1,
-   "by940528-sudo/muse-pings": 4
+   "by940528-sudo/muse-pings": 10
   },
   "by_status": {
-   "200": 9
+   "200": 18
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 9,
+   "prs": 4
   },
-  "elapsed_ms": 1795,
+  "elapsed_ms": 1510,
   "errors": 0,
-  "total": 9
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
   "auto_close_mode": "A",
-  "contracts": 12,
+  "contracts": 10,
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
     "conflict": 1,
-    "re-review": 5,
+    "re-review": 4,
     "review": 2,
-    "rework": 2,
-    "stale-lease": 1,
+    "rework": 3,
     "unblock": 5,
-    "work": 40
+    "work": 42
    },
    "inbox": {
     "bai1": 6,
     "bai2": 3,
     "bai7": 5,
-    "bai9": 1,
+    "bai9": 2,
     "by940528-sudo": 1
    },
-   "obligations": 56,
+   "obligations": 57,
    "pool": 40,
    "proposals": {},
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
-  "proposals": [
-   {
-    "command": "/close",
-    "evidence": "显式关联 PR by940528-sudo/muse-pings#105 已合入 main（2026-12-13T08:37:06Z），本单无 close_when 合同",
-    "link": "https://github.com/by940528-sudo/muse-pings/pull/105",
-    "ref": "by940528-sudo/muse-ops#312",
-    "rule": "linked-merged-pr"
-   },
-   {
-    "command": "/close",
-    "evidence": "显式关联 PR by940528-sudo/muse-math#39 已合入 main（2026-12-13T08:20:23Z），本单无 close_when 合同",
-    "link": "https://github.com/by940528-sudo/muse-math/pull/39",
-    "ref": "by940528-sudo/muse-ops#393",
-    "rule": "linked-merged-pr"
-   }
-  ],
+  "proposals": [],
   "version": 1
  },
- "shadow_hash": "b1ca9017118d16451006212917b7a5eadff921a9b450238d95313135cf5ed268",
+ "shadow_hash": "fcd20a63c388c407551ba162de7df262de4a0ac609e4574c5c6c4842079cf9a6",
  "shadow_state": {
   "00f5eaf7ed34": {
    "absent": 0,
@@ -47168,7 +47150,7 @@
     }
    },
    "shown": true,
-   "streak": 97
+   "streak": 98
   },
   "031fc1d20cbc": {
    "absent": 0,
@@ -47193,7 +47175,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "06273a699481": {
    "absent": 0,
@@ -47218,7 +47200,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "0a6f8f31467e": {
    "absent": 0,
@@ -47241,7 +47223,7 @@
     }
    },
    "shown": true,
-   "streak": 376
+   "streak": 377
   },
   "0bcecad87e91": {
    "absent": 0,
@@ -47264,7 +47246,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "0c478cb03b89": {
    "absent": 0,
@@ -47287,7 +47269,7 @@
     }
    },
    "shown": true,
-   "streak": 75
+   "streak": 76
   },
   "0ec74fb11883": {
    "absent": 0,
@@ -47310,7 +47292,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "0f07d19dbbfe": {
    "absent": 0,
@@ -47333,7 +47315,7 @@
     }
    },
    "shown": true,
-   "streak": 97
+   "streak": 98
   },
   "0f90e2cb6a5a": {
    "absent": 0,
@@ -47358,7 +47340,7 @@
     }
    },
    "shown": true,
-   "streak": 55
+   "streak": 56
   },
   "10df0c02cb84": {
    "absent": 0,
@@ -47381,7 +47363,7 @@
     }
    },
    "shown": true,
-   "streak": 239
+   "streak": 240
   },
   "260b0f30da8d": {
    "absent": 0,
@@ -47404,7 +47386,7 @@
     }
    },
    "shown": true,
-   "streak": 86
+   "streak": 87
   },
   "260bc5654ef5": {
    "absent": 0,
@@ -47427,7 +47409,7 @@
     }
    },
    "shown": true,
-   "streak": 97
+   "streak": 98
   },
   "2a1f994679f6": {
    "absent": 0,
@@ -47450,7 +47432,7 @@
     }
    },
    "shown": true,
-   "streak": 114
+   "streak": 115
   },
   "2c8bd9e5de75": {
    "absent": 0,
@@ -47473,7 +47455,7 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   },
   "2d99e7480485": {
    "absent": 0,
@@ -47496,7 +47478,7 @@
     }
    },
    "shown": true,
-   "streak": 239
+   "streak": 240
   },
   "309192ac9d8e": {
    "absent": 0,
@@ -47519,7 +47501,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "357b2889404b": {
    "absent": 0,
@@ -47542,10 +47524,10 @@
     }
    },
    "shown": true,
-   "streak": 147
+   "streak": 148
   },
   "3a842560c46d": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "认领开工，先读 origin 出处",
@@ -47588,7 +47570,7 @@
     }
    },
    "shown": true,
-   "streak": 110
+   "streak": 111
   },
   "48da9df9c4f4": {
    "absent": 0,
@@ -47611,7 +47593,7 @@
     }
    },
    "shown": true,
-   "streak": 176
+   "streak": 177
   },
   "4c37a7546749": {
    "absent": 0,
@@ -47634,7 +47616,7 @@
     }
    },
    "shown": true,
-   "streak": 239
+   "streak": 240
   },
   "55659816f272": {
    "absent": 0,
@@ -47657,7 +47639,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "5fc813ac78c6": {
    "absent": 0,
@@ -47680,7 +47662,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -47703,7 +47685,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -47726,7 +47708,7 @@
     }
    },
    "shown": true,
-   "streak": 689
+   "streak": 690
   },
   "715a50706f35": {
    "absent": 0,
@@ -47749,35 +47731,10 @@
     }
    },
    "shown": true,
-   "streak": 4
-  },
-  "73860f31005f": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "认领后先留接审、审当前头",
-    "created_at": 1797150561.0,
-    "evidence": "打回后新头待复审",
-    "excluded": [
-     "bai9"
-    ],
-    "id": "73860f31005f",
-    "kind": "re-review",
-    "origin": "",
-    "pool": true,
-    "subtype": "",
-    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
-    "suspended": true,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#102",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 89
+   "streak": 5
   },
   "75d5ad2330a1": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "认领开工，先读 origin 出处",
@@ -47820,7 +47777,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "79c6d6c343f0": {
    "absent": 0,
@@ -47843,7 +47800,7 @@
     }
    },
    "shown": true,
-   "streak": 234
+   "streak": 235
   },
   "7a502230f88c": {
    "absent": 0,
@@ -47866,7 +47823,7 @@
     }
    },
    "shown": true,
-   "streak": 239
+   "streak": 240
   },
   "829e33961175": {
    "absent": 0,
@@ -47889,7 +47846,7 @@
     }
    },
    "shown": true,
-   "streak": 235
+   "streak": 236
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -47912,7 +47869,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "934bbf566317": {
    "absent": 0,
@@ -47935,7 +47892,7 @@
     }
    },
    "shown": true,
-   "streak": 239
+   "streak": 240
   },
   "963303adb5fe": {
    "absent": 0,
@@ -47957,8 +47914,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "a15b566b2dd1": {
    "absent": 0,
@@ -47981,7 +47938,7 @@
     }
    },
    "shown": true,
-   "streak": 53
+   "streak": 54
   },
   "a381f72b16a2": {
    "absent": 0,
@@ -48004,14 +47961,14 @@
     }
    },
    "shown": true,
-   "streak": 95
+   "streak": 96
   },
   "abfee9b8f788": {
-   "absent": 1,
+   "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797152194.0,
+    "created_at": 1797152366.0,
     "evidence": "mergeable=dirty base=main",
     "excluded": [],
     "id": "abfee9b8f788",
@@ -48027,7 +47984,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -48050,7 +48007,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "ad9c8f1eddee": {
    "absent": 0,
@@ -48073,7 +48030,7 @@
     }
    },
    "shown": true,
-   "streak": 97
+   "streak": 98
   },
   "ade6bd318625": {
    "absent": 0,
@@ -48096,7 +48053,7 @@
     }
    },
    "shown": true,
-   "streak": 446
+   "streak": 447
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -48119,7 +48076,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "bb80127a9ac5": {
    "absent": 0,
@@ -48142,7 +48099,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "bc530a237404": {
    "absent": 0,
@@ -48165,7 +48122,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -48188,7 +48145,7 @@
     }
    },
    "shown": true,
-   "streak": 111
+   "streak": 112
   },
   "c3d6fd0d663c": {
    "absent": 0,
@@ -48211,7 +48168,7 @@
     }
    },
    "shown": true,
-   "streak": 95
+   "streak": 96
   },
   "ca3269403366": {
    "absent": 0,
@@ -48234,7 +48191,7 @@
     }
    },
    "shown": true,
-   "streak": 97
+   "streak": 98
   },
   "cb6ce86044ad": {
    "absent": 0,
@@ -48259,7 +48216,7 @@
     }
    },
    "shown": true,
-   "streak": 64
+   "streak": 65
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -48282,7 +48239,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "d704b87e1aaf": {
    "absent": 0,
@@ -48305,7 +48262,7 @@
     }
    },
    "shown": true,
-   "streak": 97
+   "streak": 98
   },
   "d96b9bd4c71a": {
    "absent": 0,
@@ -48328,7 +48285,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "db9b6f4a3c4c": {
    "absent": 0,
@@ -48350,8 +48307,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "dcfd659041c8": {
    "absent": 0,
@@ -48374,32 +48331,7 @@
     }
    },
    "shown": true,
-   "streak": 51
-  },
-  "e4c1f73148ca": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "送回池供认领，原行留痕",
-    "created_at": 1797151544.0,
-    "evidence": "租约过期 owner=bai7 且分支无新推送",
-    "excluded": [
-     "bai7"
-    ],
-    "id": "e4c1f73148ca",
-    "kind": "stale-lease",
-    "origin": "",
-    "pool": true,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "1981",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 15
+   "streak": 52
   },
   "e7d07db53219": {
    "absent": 0,
@@ -48422,7 +48354,7 @@
     }
    },
    "shown": true,
-   "streak": 147
+   "streak": 148
   },
   "e8cc44902bb0": {
    "absent": 0,
@@ -48447,7 +48379,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "f6767a564fdc": {
    "absent": 0,
@@ -48469,8 +48401,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -48493,7 +48425,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "fdd6a994e10e": {
    "absent": 0,
@@ -48516,16 +48448,16 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   }
  },
  "version": 1,
  "watermarks": {
-  "by940528-sudo/TRPG-muse": "2026-12-13T08:25:39Z",
+  "by940528-sudo/TRPG-muse": "2026-12-13T08:59:29Z",
   "by940528-sudo/muse-btc": "2026-12-13T02:49:49Z",
   "by940528-sudo/muse-exp": "2026-12-13T05:23:50Z",
   "by940528-sudo/muse-math": "2026-12-13T08:58:16Z",
-  "by940528-sudo/muse-ops": "2026-12-13T08:48:28Z",
-  "by940528-sudo/muse-pings": "2026-12-13T08:58:55Z"
+  "by940528-sudo/muse-ops": "2026-12-13T08:59:25Z",
+  "by940528-sudo/muse-pings": "2026-12-13T08:59:28Z"
  }
 }
