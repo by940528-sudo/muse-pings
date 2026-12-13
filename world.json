@@ -28151,9 +28151,28 @@
    "title": "[审] TRPG-muse PR 361「Merge main into dev：forward-to-pings workflow + 架构评审文档」一审合入 dev（作者 bai8 不自审；head 910d20b7，diff 仅两文件新增 +413/-0，cross-repo-ci 与 forward-to-pings 最新 run 均 success，mergeable clean；证据 by940528-sudo/muse-ops#159）",
    "updated": 1797139005,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1906,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "trpg#362",
+   "src": "",
+   "state": "ready",
+   "title": "审查 TRPG-muse#362 值守固定初始化落机制（attendant_init 钉版＋清单完整性复算，bai8 交件，ops#159）",
+   "updated": 1797139086,
+   "wo": ""
   }
  ],
- "content_hash": "698e067a607e377edc40e0db4fccdd13b3584cb05d26d4778eb6d9151683638a",
+ "content_hash": "5a12aec621952ddddef4f971eaa02be9090c57df6bc9192b1b9e7a00307e7108",
  "degraded": [],
  "facts": {
   "branches": [
@@ -28641,6 +28660,12 @@
     "branch": "work/bai8/assembly-continuation-4",
     "head_pushed_at": "2026-12-12T14:50:38Z",
     "head_sha": "c11c2e6fd95a31f8959ebfc340070aafddbb9b7c",
+    "repo": "by940528-sudo/TRPG-muse"
+   },
+   {
+    "branch": "work/bai8/attendant-fixed-init",
+    "head_pushed_at": "2026-12-13T05:17:44Z",
+    "head_sha": "9239826d159a70ab909659ad355f8bbb0002ef56",
     "repo": "by940528-sudo/TRPG-muse"
    },
    {
@@ -35511,6 +35536,24 @@
     "verdicts": []
    },
    {
+    "author": "bai8",
+    "base_ref": "dev",
+    "created_at": "2026-12-13T05:18:05Z",
+    "head_branch": "work/bai8/attendant-fixed-init",
+    "head_pushed_at": "2026-12-13T05:17:44Z",
+    "head_sha": "9239826d159a70ab909659ad355f8bbb0002ef56",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 362,
+    "repo": "by940528-sudo/TRPG-muse",
+    "state": "open",
+    "title": "[bai8] 值守固定初始化落机制：attendant_init 钉版＋清单完整性复算（by940528-sudo/muse-ops#159）",
+    "updated_at": "2026-12-13T05:18:05Z",
+    "url": "https://github.com/by940528-sudo/TRPG-muse/pull/362",
+    "verdicts": []
+   },
+   {
     "author": "by940528-sudo",
     "base_ref": "main",
     "created_at": "2026-12-10T06:37:52Z",
@@ -41838,8 +41881,8 @@
    }
   ]
  },
- "generated_at": 1797139081,
- "generated_at_iso": "2026-12-13T05:18:01Z",
+ "generated_at": 1797139093,
+ "generated_at_iso": "2026-12-13T05:18:13Z",
  "heartbeats": {
   "bai0": {
    "at": 1797136654,
@@ -41964,29 +42007,29 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "issues": 6,
-   "pulls": 2
+   "pulls": 1
   },
   "by_repo": {
-   "by940528-sudo/TRPG-muse": 1,
+   "by940528-sudo/TRPG-muse": 4,
    "by940528-sudo/muse-btc": 1,
-   "by940528-sudo/muse-exp": 4,
+   "by940528-sudo/muse-exp": 1,
    "by940528-sudo/muse-math": 1,
    "by940528-sudo/muse-ops": 1,
-   "by940528-sudo/muse-pings": 4
+   "by940528-sudo/muse-pings": 1
   },
   "by_status": {
-   "200": 12
+   "200": 9
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 1
   },
-  "elapsed_ms": 1323,
+  "elapsed_ms": 1226,
   "errors": 0,
-  "total": 12
+  "total": 9
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -42007,7 +42050,7 @@
   "notes": [],
   "version": 1
  },
- "shadow_hash": "3138ee3f3f3adbce6d5c85f47029f3357fb6d013391e3420d19b8ef1f81f9636",
+ "shadow_hash": "ff0a3f255c80d094c0bf629178e255f98429d5d2acefe821958e882b5c2ac26c",
  "shadow_state": {
   "0a3a4099766f": {
    "absent": 0,
@@ -42030,7 +42073,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "1aad28cec397": {
    "absent": 0,
@@ -42053,7 +42096,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "278fbd886c13": {
    "absent": 0,
@@ -42076,7 +42119,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "27e2199fb649": {
    "absent": 0,
@@ -42099,7 +42142,7 @@
     }
    },
    "shown": true,
-   "streak": 216
+   "streak": 217
   },
   "358a4b3a602e": {
    "absent": 0,
@@ -42122,7 +42165,55 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
+  },
+  "3e5473266a02": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "认领后先留接审、审当前头",
+    "created_at": 1797139085.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai8"
+    ],
+    "id": "3e5473266a02",
+    "kind": "review",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/TRPG-muse#362",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "44a1448498f5": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797139086.0,
+    "evidence": "审查 TRPG-muse#362 值守固定初始化落机制（attendant_init 钉版＋清单完整性复算，bai8 交件，ops#159）",
+    "excluded": [],
+    "id": "44a1448498f5",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1906",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -42145,7 +42236,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -42168,7 +42259,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "55659816f272": {
    "absent": 0,
@@ -42191,7 +42282,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "559db428edfd": {
    "absent": 0,
@@ -42214,7 +42305,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "593216b83726": {
    "absent": 0,
@@ -42237,7 +42328,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -42260,7 +42351,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -42283,7 +42374,7 @@
     }
    },
    "shown": true,
-   "streak": 281
+   "streak": 282
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -42306,7 +42397,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -42329,7 +42420,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "95db89f44898": {
    "absent": 0,
@@ -42352,7 +42443,7 @@
     }
    },
    "shown": true,
-   "streak": 197
+   "streak": 198
   },
   "97d6ddfec2c4": {
    "absent": 0,
@@ -42377,7 +42468,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "9fbf5399d35e": {
    "absent": 0,
@@ -42402,7 +42493,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "a802eaac719c": {
    "absent": 0,
@@ -42425,7 +42516,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -42448,7 +42539,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "ade6bd318625": {
    "absent": 0,
@@ -42471,7 +42562,7 @@
     }
    },
    "shown": true,
-   "streak": 38
+   "streak": 39
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -42494,7 +42585,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "bbae5bed02bd": {
    "absent": 0,
@@ -42517,7 +42608,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "bc530a237404": {
    "absent": 0,
@@ -42540,7 +42631,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -42563,7 +42654,7 @@
     }
    },
    "shown": true,
-   "streak": 325
+   "streak": 326
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -42586,7 +42677,7 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -42609,12 +42700,12 @@
     }
    },
    "shown": true,
-   "streak": 351
+   "streak": 352
   }
  },
  "version": 1,
  "watermarks": {
-  "by940528-sudo/TRPG-muse": "2026-12-13T05:16:14Z",
+  "by940528-sudo/TRPG-muse": "2026-12-13T05:18:05Z",
   "by940528-sudo/muse-btc": "2026-12-13T02:49:49Z",
   "by940528-sudo/muse-exp": "2026-12-13T05:17:51Z",
   "by940528-sudo/muse-math": "2026-12-13T02:44:05Z",
