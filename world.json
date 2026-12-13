@@ -29271,15 +29271,15 @@
    "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 2014,
    "kind": "",
-   "lease_until": 1797174720,
+   "lease_until": 1797174939,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F387;dispatched=1797171267;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F396%23issuecomment-7670670275;gated_at=1797158192;gated_by=bai9;idem=bdda2c2d99b5c9df",
-   "next": "装空间完成(2026-12-13 23:1xJST):main 1230e69f装入bei-jing-gao-kao-shu-xue-wu-qi-ku,定时60s dispatch_run_once唤醒实测done(单D-20261213140954-7d1ef3),证据ops#387评论7673834096,bai0转达行2292已落;等待用户验收意见回帖ops#387(等待对象=用户,经bai0转达行2292),意见回帖前不done;到期动作:每轮team next查ops#387新评论与2292状态,意见到后逐字核关闭条件再team done 2014(gen2)并关ops#396留痕,返工项另落单行;另每轮探空间dispatch_pending接备课/讲评/自由单",
+   "next": "装空间完成(main 1230e69f,证据ops#387评论7673834096);2026-12-13 23:15JST探查:ops#387该评论后无新评论,用户验收意见未回帖;bai0转达行2292仍ready(gen1);空间dispatch_pending空(wake=false,无备课/讲评/自由单);等待对象=用户,经bai0行2292转达,意见回帖前不done;到期动作:下轮team next再查ops#387新评论与2292状态及dispatch_pending,意见到后逐字核关闭条件再team done 2014(gen2)并关ops#396留痕,返工项另落单行",
    "owner": "bai9",
    "ref": "ops#396",
    "src": "",
    "state": "doing",
    "title": "拆分子单 ops#396 链尾验收：全落地后bai9装空间供用户验收（板行1896口径，bai7先本地试）关闭条件：装空间完成且用户验收意见回帖ops#387",
-   "updated": 1797171267,
+   "updated": 1797171339,
    "wo": ""
   },
   {
@@ -34547,19 +34547,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai6/bai6-1797171280-1690",
    "id": 2294,
    "kind": "review",
-   "lease_until": 0,
+   "lease_until": 1797174950,
    "meta": "chain=1;xrepo=1",
    "next": "",
-   "owner": "pool",
+   "owner": "bai6",
    "ref": "trpg#372",
    "src": "xrepo-pr-muse-trpg-372",
-   "state": "ready",
+   "state": "doing",
    "title": "[审] muse-trpg PR #372「[bai2] M1 开局会：begin(open) 配方＋工作区全套＋cast/」",
-   "updated": 1797171162,
+   "updated": 1797171350,
    "wo": ""
   },
   {
@@ -34599,10 +34599,31 @@
    "title": "[审] PR #112「[bai3] 文员轮次计数同头同结论去重：重提不重复计轮（板行 2244）」",
    "updated": 1797171299,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2297,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "chain=1;head=c95cb30",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#112",
+   "src": "pr-112",
+   "state": "ready",
+   "title": "[审] PR #112「[bai3] 文员轮次计数同头同结论去重：重提不重复计轮（板行 2244）」",
+   "updated": 1797171345,
+   "wo": ""
   }
  ],
- "content_hash": "e393d4fe2e39cde5712e98e93b9fd0ef9d794776b34fd3e76a231d07cf5c38ba",
- "degraded": [],
+ "content_hash": "8a2c9152d947543bf71ef0a0f6a5c2be0b4b8b593c05b0bc46031a641ae975c1",
+ "degraded": [
+  "by940528-sudo/muse-pings#112 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -53387,13 +53408,43 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-13T14:15:09Z",
+      "at": "2026-12-13T14:15:54Z",
       "conclusion": "",
+      "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
+      "id": 151099849458,
+      "name": "lint",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120304379/job/151099849458"
+     },
+     {
+      "at": "2026-12-13T14:15:54Z",
+      "conclusion": "",
+      "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
+      "id": 151099849156,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120304265/job/151099849156"
+     },
+     {
+      "at": "2026-12-13T14:15:54Z",
+      "conclusion": "",
+      "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
+      "id": 151099849113,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120304240/job/151099849113"
+     },
+     {
+      "at": "2026-12-13T14:15:51Z",
+      "conclusion": "success",
       "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
       "id": 151099590104,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120217235/job/151099590104"
      },
      {
@@ -53533,14 +53584,14 @@
     "head_branch": "work/bai3/rounds-dedup-2244",
     "head_pushed_at": "2026-12-13T14:12:02Z",
     "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-13T14:13:34Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-13T14:15:48Z",
     "merged_at": "",
     "number": 112,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai3] 文员轮次计数同头同结论去重：重提不重复计轮（板行 2244）",
-    "updated_at": "2026-12-13T14:15:02Z",
+    "updated_at": "2026-12-13T14:15:48Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/112",
     "verdicts": [
      {
@@ -57731,8 +57782,8 @@
    }
   ]
  },
- "generated_at": 1797171337,
- "generated_at_iso": "2026-12-13T14:15:37Z",
+ "generated_at": 1797171360,
+ "generated_at_iso": "2026-12-13T14:16:00Z",
  "heartbeats": {
   "bai0": {
    "at": 1797169008,
@@ -57858,29 +57909,32 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 1
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 3,
+   "by940528-sudo/muse-pings": 6,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 9,
+   "200": 12,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 2181,
+  "elapsed_ms": 3566,
   "errors": 0,
-  "total": 15
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -57898,10 +57952,11 @@
     "bai1": 4,
     "bai2": 3,
     "bai4": 1,
+    "bai6": 1,
     "bai9": 3
    },
    "obligations": 42,
-   "pool": 31,
+   "pool": 30,
    "proposals": {},
    "suspended": 0
   },
@@ -57927,7 +57982,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "63bc855697a7ffae42642032604ad4b52a718dd63b053eb455626439cf329ac9",
+ "shadow_hash": "6f1c30883a16b093f07af545ebd6d091ee09d2ee4d6668593c5dbaf6b9bdfdf8",
  "shadow_state": {
   "019f2f4876f5": {
    "absent": 0,
@@ -57950,7 +58005,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "03219b7ece3d": {
    "absent": 0,
@@ -57973,7 +58028,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "082f6f9b0f04": {
    "absent": 0,
@@ -57996,7 +58051,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "0a6f8f31467e": {
    "absent": 0,
@@ -58019,7 +58074,7 @@
     }
    },
    "shown": true,
-   "streak": 664
+   "streak": 665
   },
   "106ea7d5c14d": {
    "absent": 0,
@@ -58042,7 +58097,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "10df0c02cb84": {
    "absent": 0,
@@ -58065,20 +58120,20 @@
     }
    },
    "shown": true,
-   "streak": 527
+   "streak": 528
   },
   "19e20692493f": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797171162.0,
+    "assignee": "bai6",
+    "command": "在办行续做",
+    "created_at": 1797171350.0,
     "evidence": "[审] muse-trpg PR #372「[bai2] M1 开局会：begin(open) 配方＋工作区全套＋cast/」",
     "excluded": [],
     "id": "19e20692493f",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -58088,7 +58143,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "22e50cc2220a": {
    "absent": 0,
@@ -58111,7 +58166,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "24fd404ad239": {
    "absent": 0,
@@ -58134,7 +58189,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "357b2889404b": {
    "absent": 0,
@@ -58157,7 +58212,7 @@
     }
    },
    "shown": true,
-   "streak": 435
+   "streak": 436
   },
   "41566ed566e6": {
    "absent": 0,
@@ -58180,7 +58235,7 @@
     }
    },
    "shown": true,
-   "streak": 398
+   "streak": 399
   },
   "48da9df9c4f4": {
    "absent": 0,
@@ -58203,7 +58258,7 @@
     }
    },
    "shown": true,
-   "streak": 464
+   "streak": 465
   },
   "4c37a7546749": {
    "absent": 0,
@@ -58226,7 +58281,7 @@
     }
    },
    "shown": true,
-   "streak": 527
+   "streak": 528
   },
   "4c8dc2926a58": {
    "absent": 0,
@@ -58251,7 +58306,7 @@
     }
    },
    "shown": true,
-   "streak": 99
+   "streak": 100
   },
   "4ec6f7feb1a2": {
    "absent": 0,
@@ -58274,7 +58329,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "550c9f60f197": {
    "absent": 0,
@@ -58297,7 +58352,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "55659816f272": {
    "absent": 0,
@@ -58320,7 +58375,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   },
   "613d78e88de6": {
    "absent": 0,
@@ -58343,7 +58398,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -58366,7 +58421,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -58389,7 +58444,7 @@
     }
    },
    "shown": true,
-   "streak": 977
+   "streak": 978
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -58412,7 +58467,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   },
   "8380cf95ed40": {
    "absent": 0,
@@ -58435,7 +58490,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -58458,7 +58513,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   },
   "8e5a82c5f502": {
    "absent": 0,
@@ -58481,7 +58536,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "91d8ce18b571": {
    "absent": 0,
@@ -58504,7 +58559,30 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
+  },
+  "97495b5ef9ec": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797171345.0,
+    "evidence": "[审] PR #112「[bai3] 文员轮次计数同头同结论去重：重提不重复计轮（板行 2244）」",
+    "excluded": [],
+    "id": "97495b5ef9ec",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2297",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "aabde21cb8a4": {
    "absent": 0,
@@ -58527,7 +58605,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -58550,7 +58628,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   },
   "ade6bd318625": {
    "absent": 0,
@@ -58573,7 +58651,7 @@
     }
    },
    "shown": true,
-   "streak": 734
+   "streak": 735
   },
   "bc530a237404": {
    "absent": 0,
@@ -58596,7 +58674,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   },
   "be72ee26ab3a": {
    "absent": 0,
@@ -58619,7 +58697,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "c0311ad94ee7": {
    "absent": 0,
@@ -58644,7 +58722,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -58667,7 +58745,7 @@
     }
    },
    "shown": true,
-   "streak": 399
+   "streak": 400
   },
   "c728d2834b3b": {
    "absent": 0,
@@ -58690,7 +58768,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "ca3269403366": {
    "absent": 0,
@@ -58713,7 +58791,7 @@
     }
    },
    "shown": true,
-   "streak": 385
+   "streak": 386
   },
   "ccc02391aa2c": {
    "absent": 0,
@@ -58736,7 +58814,7 @@
     }
    },
    "shown": true,
-   "streak": 69
+   "streak": 70
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -58759,7 +58837,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   },
   "e7d07db53219": {
    "absent": 0,
@@ -58782,7 +58860,7 @@
     }
    },
    "shown": true,
-   "streak": 435
+   "streak": 436
   },
   "e832ec30793c": {
    "absent": 0,
@@ -58805,14 +58883,14 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "e977c1e4f8e1": {
    "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1797171267.0,
+    "created_at": 1797171339.0,
     "evidence": "拆分子单 ops#396 链尾验收：全落地后bai9装空间供用户验收（板行1896口径，bai7先本地试）关闭条件：装空间完成且用户验收意见回帖ops#387",
     "excluded": [],
     "id": "e977c1e4f8e1",
@@ -58828,7 +58906,7 @@
     }
    },
    "shown": true,
-   "streak": 218
+   "streak": 219
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -58851,7 +58929,7 @@
     }
    },
    "shown": true,
-   "streak": 149
+   "streak": 150
   },
   "f714910001ec": {
    "absent": 0,
@@ -58874,7 +58952,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -58897,7 +58975,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   }
  },
  "version": 1,
@@ -58907,7 +58985,7 @@
   "by940528-sudo/muse-exp": "2026-12-13T09:33:22Z",
   "by940528-sudo/muse-math": "2026-12-13T13:54:24Z",
   "by940528-sudo/muse-ops": "2026-12-13T14:13:44Z",
-  "by940528-sudo/muse-pings": "2026-12-13T14:15:02Z",
+  "by940528-sudo/muse-pings": "2026-12-13T14:15:48Z",
   "by940528-sudo/muse-trpg": "2026-12-13T14:11:15Z"
  }
 }
