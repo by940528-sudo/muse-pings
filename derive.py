@@ -543,7 +543,7 @@ def claimable_by(ob, member):
     点名义务走 assignee 进本人收件箱、不经本函数。评审义务超时扩
     呈现前（presentation=targeted 且 presented_to 非空）只向定向
     呈现名单开放认领，扩呈现后向全体适格成员开放（bai0/作者恒
-    排除，扩呈现不扩到 bai0，ops#297 口径补充）。"""
+    排除，扩呈现不扩到 bai0，by940528-sudo/muse-ops#297 口径补充）。"""
     if member in POOL_EXCLUDED or ob.get("suspended"):
         return False
     if not ob.get("pool") or member in ob.get("excluded", []):
@@ -702,7 +702,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
             at = created
             if stale:
                 at = parse_time(pr.get("head_pushed_at")) or created
-            # 已认领撤池（ops#297）：同 ref 有未 done 审查租约行且
+            # 已认领撤池（by940528-sudo/muse-ops#297）：同 ref 有未 done 审查租约行且
             # owner 非 pool/作者＝已有人认领，义务定向进认领者收件箱、
             # 不再进池供他人认领（防双审）；pool 存量行不算已认领。
             claimed = None
@@ -1037,6 +1037,11 @@ def b_level_proposals(facts, contracts, board, records=None):
                   for c in contracts or [] if c.get("close_when")}
     live_refs = set()
     for r in board or []:
+        # 文员 B 级提议行（src=b-proposal-<单号>，ops#438）是提议
+        # 本身的待判行，不算「有人在办」的活行覆盖：否则提议行一
+        # 落，后续新证据提议与采纳关单都被自己挡住。
+        if str(r.get("src") or "").startswith("b-proposal-"):
+            continue
         if r.get("state") in ("ready", "doing", "open", "claimed"):
             for v in (r.get("ref"), r.get("wo")):
                 if not v:

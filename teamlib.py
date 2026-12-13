@@ -416,6 +416,9 @@ def fmt_meta(d):
 # 关系只存 meta 列，不改 TSV 列结构，旧行天然兼容：
 #   新行 meta supersedes=<旧行号[,旧行号...]>
 #   旧行 meta superseded_by=<新行号>;superseded_at=<epoch>;superseded_actor=<代号>
+#   被 rewiring 下游 meta rewired_from=<旧行号[,旧行号...]>;rewired_to=<新行号>;
+#     rewired_at=<epoch>;rewired_actor=<代号>（ops#384 裁 A，gen 不动）
+#   跨单豁免新旧行 meta supersede_cross_ref_reason=<理由>
 
 def supersedes_ids(row):
     """新行声明取代的旧行号列表（meta supersedes，逗号分隔）。"""
@@ -674,15 +677,33 @@ def archive_candidates(rows, now):
 
 
 def blocked_resolved(blocked_by, by_id, archived_ids=()):
-    """blocked_by 全为行号且每号或在板 done、或已归档 -> 已解。
-    含自由文本门控永不自动解；指向不存在行号不算解（防笔误误解）。"""
+    """blocked_by 全为行号且每号已解 -> True（by940528-sudo/muse-ops#384
+    板行 2408 裁 A 条 4）。被取代行（meta superseded_by）置 done 不算
+    已解：沿 superseded_by 链跟到现行 successor，successor done 且其
+    本身未被取代才算解——存量残留（下游仍指旧号）不提前解锁。链上
+    成环／断链（successor 不在板且未归档）按未解。含自由文本门控永
+    不自动解；指向不存在行号不算解（防笔误误解）；已归档行号算解
+    （归档即 done 超 24h，链跟到归档号同理）。"""
     if not blocked_by:
         return False
     arch = {int(x) for x in archived_ids or ()}
-    return all(isinstance(b, int)
-               and (b in arch
-                    or (by_id.get(b) or {}).get("state") == "done")
-               for b in blocked_by)
+
+    def one(b):
+        seen, cur = set(), b
+        while True:
+            if cur in seen:
+                return False
+            seen.add(cur)
+            row = (by_id or {}).get(cur)
+            if row is None:
+                return cur in arch
+            succ = superseded_by_id(row)
+            if succ is not None:
+                cur = succ
+                continue
+            return row.get("state") == "done"
+
+    return all(isinstance(b, int) and one(b) for b in blocked_by)
 
 
 def archived_ids_in_dir(archive_dir):

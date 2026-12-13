@@ -303,7 +303,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
     files["inbox/pool.json"] = _json_text({
         "generated_at": now, "obligations": result["pool"],
         # 挂起义务单列（冲突 PR 审查挂起等）：不进可认领池呈现，
-        # 呈现层据此显示冲突状态（ops#297 冲突呈现核对）。
+        # 呈现层据此显示冲突状态（by940528-sudo/muse-ops#297 冲突呈现核对）。
         "suspended": result.get("suspended") or []})
     _board = snapshot.get("board") or []
     files["inbox/relay.json"] = _json_text({

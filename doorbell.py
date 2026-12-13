@@ -83,7 +83,7 @@ def install_plan(member):
 
 def claimable_pool(obligations, member):
     """池义务中本人可认领者：涉事排除不算；bai0 恒空（ops#361）；
-    评审义务超时扩呈现前只向定向名单呈现（ops#297），扩呈现后
+    评审义务超时扩呈现前只向定向名单呈现（by940528-sudo/muse-ops#297），扩呈现后
     全体适格成员可见（bai0 恒不扩到）。"""
     if member in teamlib.AUTO_ASSIGN_EXCLUDED:
         return []
@@ -249,7 +249,7 @@ def world_inbox_full(root, member, now, fresh_sec=WORLD_FRESH_SEC,
     现算兜底；现算失败回退陈旧 world 并 degraded 标注（不冒充
     新鲜）。返回 dict(mine, pool, suspended, source, degraded,
     generated_at)；suspended＝挂起义务（冲突审查等，只呈现状态
-    不进可认领池，ops#297）。"""
+    不进可认领池，by940528-sudo/muse-ops#297）。"""
     degraded = []
     world_doc = None
     text = read_branch_file(root, WORLD_BRANCH, "world.json")

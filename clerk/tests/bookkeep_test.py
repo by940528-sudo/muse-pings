@@ -19,7 +19,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-# 本文件为 legacy 回滚档回归（ops#297 切换后文员落行旧路径保留
+# 本文件为 legacy 回滚档回归（by940528-sudo/muse-ops#297 切换后文员落行旧路径保留
 # 一个 Phase）；derive 档夹具见 review_chain_test.py。
 os.environ.setdefault("TEAM_REVIEW_CHAIN_MODE", "legacy")
 import bookkeep  # noqa: E402
