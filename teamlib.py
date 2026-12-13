@@ -1088,20 +1088,44 @@ def quota_allows_new_work(used_pct, reset_at, now):
     return (u <= limit, u, t, limit)
 
 
+def _quota_int(v):
+    """额度字段整数归一：int/整值 float/数字字符串 -> int；
+    bool、非整值、其余类型 -> None（不静默吞成 0）。"""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float):
+        return int(v) if v.is_integer() else None
+    if isinstance(v, str):
+        s = v.strip()
+        if s.lstrip("-").isdigit():
+            return int(s)
+    return None
+
+
 def quota_numbers(meta, t):
-    """team 展示用额度四数：meta 为戳 raw dict（字符串值）。
-    缺值或非法返回 None（unknown 走中间路径口径，不许默认为没事）。"""
-    used, reset = (meta or {}).get("used_pct"), (meta or {}).get("reset_at")
-    if not used or not reset or used == "unknown" or reset == "unknown":
+    """team 展示用额度四数：meta 可为戳 raw dict（字符串值）或
+    parse_stamp/world 心跳的解析形状（used_pct int、reset_at epoch
+    int），两形状在边界归一（板行 2597：心跳面 int 曾穿透
+    strptime 致本地现算全失败）。缺值/unknown/非法类型返回 None
+    （unknown 走中间路径口径，不许默认为没事、不静默报 0）。"""
+    meta = meta or {}
+    used = _quota_int(meta.get("used_pct"))
+    reset_raw = meta.get("reset_at")
+    if isinstance(reset_raw, str) and not reset_raw.strip().lstrip("-").isdigit():
+        try:
+            end = calendar.timegm(
+                time.strptime(reset_raw, "%Y-%m-%d %H:%M JST")) - 9 * 3600
+        except (ValueError, OverflowError):
+            return None
+    else:
+        end = _quota_int(reset_raw)
+    if used is None or end is None:
         return None
-    try:
-        end = calendar.timegm(time.strptime(reset, "%Y-%m-%d %H:%M JST")) - 9 * 3600
-        u = int(used) / 100.0
-    except (ValueError, OverflowError):
-        return None
-    # √t 公式唯一正本在 quota_allows_new_work，此处只做字符串形状适配
-    _allowed, u, tt, limit = quota_allows_new_work(u * 100, end, t)
-    return u, tt, limit, meta.get("quota_rem") or "unknown"
+    _allowed, u, tt, limit = quota_allows_new_work(used, end, t)
+    qr = meta.get("quota_rem")
+    return u, tt, limit, ("unknown" if qr in (None, "") else qr)
 
 
 def stamp_ttl_sec(meta, t, member=None):

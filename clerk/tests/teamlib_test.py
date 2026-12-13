@@ -650,6 +650,56 @@ class DispatchedTsTest(unittest.TestCase):
             teamlib.dispatched_ts({"meta": "dispatched=-1"}), 0)
 
 
+class QuotaNumbersIntShapeTest(unittest.TestCase):
+    """板行 2597：心跳面解析形状（used_pct int、reset_at epoch int）
+    必须与戳 raw 字符串形状等价；非法类型回 None（unknown），
+    不抛 TypeError、不静默报 0。t=0.5、√t≈0.71。"""
+
+    RESET_EPOCH = 1797140100  # 2026-12-13 14:35 JST
+
+    def test_int_shape_equals_string_shape(self):
+        self.assertEqual(
+            teamlib.quota_numbers(
+                {"used_pct": 50, "reset_at": self.RESET_EPOCH}, NOW),
+            teamlib.quota_numbers(
+                {"used_pct": "50", "reset_at": "2026-12-13 14:35 JST"},
+                NOW))
+
+    def test_int_over_line_drives_interval_and_ttl(self):
+        meta = {"used_pct": 90, "reset_at": self.RESET_EPOCH}
+        qn = teamlib.quota_numbers(meta, NOW)
+        self.assertGreater(qn[0], qn[2])
+        self.assertEqual(teamlib.next_interval_min(meta, NOW), 45)
+        self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW),
+                         2 * teamlib.T1_SEC)
+
+    def test_used_pct_zero_int_not_missing(self):
+        qn = teamlib.quota_numbers(
+            {"used_pct": 0, "reset_at": self.RESET_EPOCH}, NOW)
+        self.assertIsNotNone(qn)
+        self.assertEqual(qn[0], 0.0)
+
+    def test_integral_float_accepted(self):
+        self.assertEqual(
+            teamlib.quota_numbers(
+                {"used_pct": 50.0, "reset_at": float(self.RESET_EPOCH)},
+                NOW),
+            teamlib.quota_numbers(
+                {"used_pct": 50, "reset_at": self.RESET_EPOCH}, NOW))
+
+    def test_illegal_types_return_none_not_raise(self):
+        for meta in (
+                {"used_pct": True, "reset_at": self.RESET_EPOCH},
+                {"used_pct": 50, "reset_at": True},
+                {"used_pct": 50, "reset_at": self.RESET_EPOCH + 0.5},
+                {"used_pct": "abc", "reset_at": self.RESET_EPOCH},
+                {"used_pct": 50, "reset_at": ["2026-12-13"]},
+                {"used_pct": 50, "reset_at": "not-a-date"},
+                {"used_pct": 50, "reset_at": None},
+                {"used_pct": None, "reset_at": self.RESET_EPOCH}):
+            self.assertIsNone(teamlib.quota_numbers(meta, NOW), meta)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

@@ -332,6 +332,27 @@ class DecentralizedRouteTest(unittest.TestCase):
         self.assertTrue(D.claimable_by(degraded[0], "bai5"))
 
 
+class ReviewAudienceIntHeartbeatTest(unittest.TestCase):
+    """板行 2597 回归：生产心跳 reset_at/used_pct 为解析后 int
+    （worldio.read_stamps_git 透传 parse_stamp），评审适格判读
+    不得因 strptime TypeError 全失败。NOW 处 t=0.5、√t≈0.71。"""
+
+    RESET = NOW + 3 * 86400 + 43200  # reset 前 3.5 天
+
+    def hb(self, used):
+        return {"at": NOW, "used_pct": used, "reset_at": self.RESET}
+
+    def test_int_heartbeats_audience(self):
+        r = run({"prs": [pr(7)]},
+                heartbeats={"bai6": self.hb(90),   # 超 √t 线，不适格
+                            "bai7": self.hb(50),
+                            "bai8": self.hb(0)})   # 0% 不得误判缺失
+        review = [o for o in r["pool"] if o["kind"] == "review"]
+        self.assertEqual(len(review), 1)
+        self.assertEqual(review[0]["presented_to"], ["bai7", "bai8"])
+        self.assertTrue(D.claimable_by(review[0], "bai7"))
+
+
 if __name__ == "__main__":
     unittest.main()
 
