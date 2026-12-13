@@ -147,7 +147,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v33"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v34"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1882,12 +1882,17 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                }),
                "branch": "", "next": "", "wo": ""}
         olds = apply_supersedes(rows, row, list(supersedes), me, t)
+        # 硬依赖门控校验（ops#415 裁定）：blocked_by 挂工作行而已有
+        # 对应审查行/含硬依赖语义时当场提示改挂审查行，不拦截落行
+        warns = teamlib.hard_dep_warnings(rows, title, blocked_by)
         rows.append(row)
         writes = [(row, None)] + writes_of(rows, shas, {o["id"] for o in olds})
-        return writes, (row, near, olds)
+        return writes, (row, near, olds, warns)
 
-    (row, near, olds), _, _ = commit(fn, f"team add by {me}")
+    (row, near, olds, warns), _, _ = commit(fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    for w in warns:
+        print(w)
     if broadcast:
         print("broadcast: 广播行 meta broadcast=1（勿认领免堵他人；"
               "巡查 24h 内归预期等待单列，超 24h 未关再报；"
@@ -2029,6 +2034,7 @@ def cmd_claim(me, tid, takeover=False):
 
 def cmd_done(me, tid, takeover=False):
     t = begin(me)
+    _pr_status = {}
 
     def fn(rows, stamps, shas):
         stamps[me] = t
@@ -2039,7 +2045,23 @@ def cmd_done(me, tid, takeover=False):
         if r["owner"] != me:
             raise BusinessError(f"#{tid} owned by {r['owner']}, not {me}")
         if r["state"] == "done":
-            return [], (r, [])
+            return [], (r, [], "")
+        # 硬依赖解锁校验（ops#415 裁定第 3 条）：审查行有下游挂靠时
+        # PR 未合入拒 done（防打回/关闭未合入误解锁下游），先改挂
+        # 承接行；merged 状态读不到只提示不拒。状态缓存防 commit
+        # 重试重复读。
+        downstream = [x["id"] for x in rows
+                      if x["state"] != "done"
+                      and tid in (x.get("blocked_by") or ())]
+        notice = ""
+        if downstream and teamlib.is_review_row(r):
+            if "st" not in _pr_status:
+                _pr_status["st"] = fetch_ref_status(r["ref"]) \
+                    if r.get("ref") else None
+            refuse, notice = teamlib.review_done_block(
+                r, downstream, _pr_status["st"])
+            if refuse:
+                raise BusinessError(notice)
         conflict = holder_conflict(r, me)
         if conflict and not takeover:
             raise BusinessError(
@@ -2066,9 +2088,11 @@ def cmd_done(me, tid, takeover=False):
                     _m["idem_closed_at"] = str(t)
                     r2["meta"] = teamlib.fmt_meta(_m)
                     batch.append(r2["id"])
-        return writes_of(rows, shas, {tid, *batch}), (r, batch)
+        return writes_of(rows, shas, {tid, *batch}), (r, batch, notice)
 
-    (r, batch), _, _ = commit(fn, f"team done #{tid} by {me}")
+    (r, batch, notice), _, _ = commit(fn, f"team done #{tid} by {me}")
+    if notice:
+        print(notice)
     print(f"done #{tid} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
     if batch:
         print("同幂等键批量销账：" + "、".join(f"#{i}" for i in batch)
@@ -2348,9 +2372,13 @@ def cmd_gate(me, tid, add_blocked=(), remove_blocked=(),
         r = apply_gate(rows, me, tid, add_blocked, remove_blocked,
                        not_before, reason, t,
                        not_before_approved=not_before_approved)
-        return writes_of(rows, shas, {tid}), r
+        # 硬依赖门控校验（ops#415 裁定）：同 add 口径当场提示改挂
+        warns = teamlib.hard_dep_warnings(rows, r["title"], add_blocked)
+        return writes_of(rows, shas, {tid}), (r, warns)
 
-    r, _, _ = commit(fn, f"team gate #{tid} by {me}")
+    (r, warns), _, _ = commit(fn, f"team gate #{tid} by {me}")
+    for w in warns:
+        print(w)
     _nb = teamlib.not_before(r)
     print(f"gated #{r['id']} blocked_by="
           f"{','.join(str(b) for b in r['blocked_by']) or '-'} "

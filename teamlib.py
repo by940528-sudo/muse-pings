@@ -145,6 +145,115 @@ def live_first_review_rows(rows, ref, exclude_ids=()):
             and is_first_review_row(r)]
 
 
+# ---------- 硬依赖门控挂审查行（by940528-sudo/muse-ops#415 裁定，
+# 板行 2274/2353） ----------
+# 裁定：下游硬依赖（开工前提是上游成果已进目标分支，上游 PR 打回或
+# 不合入则下游产出作废）的 blocked_by 一律挂对应 PR 的审查行（合入
+# 才 done），不挂工作行（交件即 done，PR 未合入时门控自动解除、
+# 下游提前开工）。软依赖（只需上游结论/裁定/交件内容）仍可挂工作
+# 行/decide 行。判据唯一正本在此：team add/gate 与文员 /blocked
+# 落门控时同调 hard_dep_warnings 当场提示，不靠落行人记裁定。
+
+HARD_DEP_RE = re.compile(
+    r"硬依赖|依赖|合入后|合入\s*(dev|main)|merged|前置.*合入|等.*PR.*合")
+
+
+def corresponding_review_rows(rows, work_row):
+    """工作行对应的活审查行：审查行标题带「板行<工作行号>」或带
+    工作行 ref（如 ops#421，审查行标题惯例写出处单号）。只认活行；
+    返工/复审等审查链后继行同属承接行，一并返回（改挂目标同为
+    「合入才 done」的链上行）。"""
+    tid = work_row.get("id")
+    ref = normalize_ref(work_row.get("ref") or "")
+    out = []
+    for r in rows or ():
+        if r.get("state") == "done" or r.get("id") == tid:
+            continue
+        if not (is_review_row(r)
+                or (r.get("title") or "").startswith("[返工]")):
+            continue
+        title = r.get("title") or ""
+        if re.search(rf"板行\s*{tid}(?!\d)", title):
+            out.append(r)
+        elif ref and ref in title.replace("muse-ops#", "ops#").replace(
+                "muse-trpg#", "trpg#").replace("muse-pings#", "pings#"):
+            out.append(r)
+    return out
+
+
+def hard_dep_warnings(rows, downstream_title, blocked_ids):
+    """落门控时校验 blocked_by 目标，返回提示文案列表（空＝无提示）。
+
+    目标是工作行（kind 空/work）且满足任一：①已有对应活审查行
+    ——提示改挂审查行；②下游或目标标题含硬依赖语义——提示无审查
+    行时先挂工作行占位并在 gate_reason 注明「待 PR 开出改挂审查
+    行」。审查/decide/check 行目标不提示（软依赖合法挂法不误报）。
+    提示不拦截落行：硬/软最终判据是「上游 PR 不合入时下游产出是
+    否作废」，工具只把判据端到落行人面前。"""
+    by_id = {r.get("id"): r for r in rows or ()}
+    warns = []
+    for b in blocked_ids or ():
+        if not isinstance(b, int):
+            continue
+        tgt = by_id.get(b)
+        if tgt is None or tgt.get("state") == "done":
+            continue
+        if (tgt.get("kind") or "") not in ("", "work"):
+            continue
+        if is_review_row(tgt):
+            continue
+        reviews = corresponding_review_rows(rows, tgt)
+        if reviews:
+            ids = "、".join(f"#{r['id']}（{r.get('ref') or '-'}）"
+                            for r in reviews)
+            warns.append(
+                f"硬依赖门控提示：blocked_by #{b} 是工作行（交件即 "
+                f"done），但已有对应审查行 {ids}——若下游开工前提是"
+                "上游成果已进目标分支（上游 PR 不合入则下游产出作"
+                "废），blocked_by 应改挂审查行（合入才 done），不"
+                "挂工作行（by940528-sudo/muse-ops#415 裁定）；仅需"
+                "上游结论/交件内容的软依赖可维持挂工作行")
+        elif HARD_DEP_RE.search(downstream_title or "") or \
+                HARD_DEP_RE.search(tgt.get("title") or ""):
+            warns.append(
+                f"硬依赖门控提示：blocked_by #{b} 是工作行且标题含"
+                "硬依赖语义，暂无对应审查行——若下游开工前提是上游"
+                "成果已进目标分支（上游 PR 不合入则下游产出作废），"
+                "先挂工作行占位并在 gate_reason 注明「待 PR 开出改"
+                "挂审查行」，PR 开出同动作改挂（by940528-sudo/"
+                "muse-ops#415 裁定）；软依赖可维持")
+    return warns
+
+
+def review_done_block(row, downstream_ids, pr_status):
+    """审查行置 done 前的解锁校验（ops#415 裁定第 3 条）：有下游
+    blocked_by 挂本行时，只有 PR 已合入才许 done 解锁；PR 未合入
+    （open 打回/返工中，或 closed 未合入）拒 done，须先把下游改挂
+    审查链后继/承接行。pr_status 读不到（None/非 PR）返回提示串
+    但不拒（不因网络读失败卡死关行，提示人工核 merged）。
+    返回 (是否拒绝, 文案)；无下游或已合入返回 (False, "")。"""
+    if not downstream_ids or not is_review_row(row):
+        return False, ""
+    ids = "、".join(f"#{i}" for i in downstream_ids)
+    if pr_status and pr_status.get("is_pr") and pr_status.get("merged"):
+        return False, ""
+    if pr_status and pr_status.get("is_pr"):
+        state = "已关闭未合入" if pr_status.get("state") == "closed" \
+            else "仍 open 未合入"
+        return True, (
+            f"done refused: #{row.get('id')} 是审查行且下游 {ids} 的 "
+            f"blocked_by 挂本行，但 {row.get('ref')} 的 PR {state}——"
+            "审查行 done 会自动解锁下游，硬依赖满足条件是成果进目标"
+            "分支而非审查办结（by940528-sudo/muse-ops#415 裁定）；"
+            "先把下游 blocked_by 改挂审查链后继/承接行（返工/复审/"
+            "decide 行），再 done 本行")
+    return False, (
+        f"notice: #{row.get('id')} 是审查行且下游 {ids} 挂本行，"
+        f"{row.get('ref')} 的 PR merged 状态未读到——done 将解锁下"
+        "游，请先人工核 PR 已合入，未合入先改挂下游承接行"
+        "（by940528-sudo/muse-ops#415 裁定）")
+
+
 # ---------- git fetch 显式 refspec（唯一实现） ----------
 
 def fetch_refspec(branch):
