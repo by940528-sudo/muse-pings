@@ -1,39 +1,102 @@
 {
  "schema": 1,
- "generated_at": 1797159716,
- "generated_jst": "2026-12-13 20:01",
+ "generated_at": 1797164695,
+ "generated_jst": "2026-12-13 21:24",
  "wake": true,
  "reasons": [
-  "卡住 2 项（blocker_idle×2）"
+  "卡住 8 项（blocker_idle×5、ready_unclaimed×3）"
  ],
- "hash": "be02728f0e421d7ee96bbf1167e5911d7ab6dc4f0607aa5bb1e999c6186a354f",
- "count": 2,
+ "hash": "c7ea511a4d375b16b7dc5700d1c5fab32b49de4e6bbdbdc0a535fe232a8197b0",
+ "count": 8,
  "findings": [
   {
    "category": "blocker_idle",
-   "row_id": 2086,
-   "owner": "pool",
-   "waiting_on": "#2086（owner pool）等 #2085（owner pool，ready）已 170 分钟，#2085 自 updated 起静默 82 分钟；下游共 3 行受影响（#2086、#2087、#2088）",
-   "since": 1797149490,
-   "action": "催 pool 推进或收口 #2085（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "row_id": 2014,
+   "owner": "bai7",
+   "waiting_on": "#2014（owner bai9）等 #1981（owner bai7，ready）已 108 分钟，#1981 自 updated 起静默 206 分钟",
+   "since": 1797158197,
+   "action": "催 bai7 推进或收口 #1981（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
-    2086,
-    2087,
-    2088
+    2014
    ]
   },
   {
    "category": "blocker_idle",
+   "row_id": 2181,
+   "owner": "pool",
+   "waiting_on": "#2181（owner pool）等 #2179（owner pool，ready）已 168 分钟，#2179 自 updated 起静默 115 分钟；下游共 5 行受影响（#2181、#2183、#2184、#2186、#2187）",
+   "since": 1797154585,
+   "action": "催 pool 推进或收口 #2179（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    2181,
+    2183,
+    2184,
+    2186,
+    2187
+   ]
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 2182,
+   "owner": "pool",
+   "waiting_on": "#2182（owner pool）等 #2180（owner pool，ready）已 168 分钟，#2180 自 updated 起静默 115 分钟；下游共 2 行受影响（#2182、#2187）",
+   "since": 1797154591,
+   "action": "催 pool 推进或收口 #2180（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    2182,
+    2187
+   ]
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 2187,
+   "owner": "pool",
+   "waiting_on": "#2187（owner pool）等 #2179（owner pool，ready）已 167 分钟，#2179 自 updated 起静默 115 分钟；下游共 5 行受影响（#2181、#2183、#2184、#2186、#2187）",
+   "since": 1797154627,
+   "action": "催 pool 推进或收口 #2179（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    2181,
+    2183,
+    2184,
+    2186,
+    2187
+   ]
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 2187,
+   "owner": "pool",
+   "waiting_on": "#2187（owner pool）等 #2180（owner pool，ready）已 167 分钟，#2180 自 updated 起静默 115 分钟；下游共 2 行受影响（#2182、#2187）",
+   "since": 1797154627,
+   "action": "催 pool 推进或收口 #2180（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    2182,
+    2187
+   ]
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 2077,
+   "owner": "pool",
+   "waiting_on": "池中无人认领",
+   "since": 1797149036,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 2086,
+   "owner": "pool",
+   "waiting_on": "池中无人认领",
+   "since": 1797149484,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "ready_unclaimed",
    "row_id": 2087,
    "owner": "pool",
-   "waiting_on": "#2087（owner pool）等 #2085（owner pool，ready）已 170 分钟，#2085 自 updated 起静默 82 分钟；下游共 3 行受影响（#2086、#2087、#2088）",
-   "since": 1797149494,
-   "action": "催 pool 推进或收口 #2085（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    2086,
-    2087,
-    2088
-   ]
+   "waiting_on": "池中无人认领",
+   "since": 1797149500,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
   }
  ],
  "expected_waiting": [
@@ -83,10 +146,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 0,
-  "used_before": 5000,
-  "used_after": 5000,
-  "remaining_after": 0,
-  "reset": 1797161381
+  "delta": 219,
+  "used_before": 2117,
+  "used_after": 2336,
+  "remaining_after": 2664,
+  "reset": 1797165209
  }
 }
