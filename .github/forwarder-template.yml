@@ -16,20 +16,38 @@
 # 只转发 pull_request/issues/issue_comment 三类实体事件，不转发 push；
 # muse-pings 自身不装转发端（本仓事件直达 world-shadow）；载荷只带
 # 仓名/号/事件型/发送时刻，不带正文，无级联面。
+# 分钟瘦身（by940528-sudo/muse-ops#443，板行 2496）：私有仓 Actions
+# 按 job 向上取整计费，转发每事件记 1 分钟，2026-12-13 全网通电首日
+# 五仓约 1200+ 分钟/日。消费面核对：文员不消费转发事件（跨仓感知走
+# schedule 对账），唯一消费者 world-shadow 事件腿为影子新鲜度、其
+# 正确性由轮询腿保底。故常态转发停转、本模板只留手动入口。重启用
+# 条件：world-builder 转正且分钟预算有余量时，恢复事件触发（原
+# pull_request[opened,synchronize,reopened,edited,closed]／
+# issues[opened,edited,closed,reopened]／issue_comment[created]，
+# concurrency 按事件+号分组 cancel-in-progress）并按 ops#443 同
+# 口径复测月化 ≤1200 后再常态运行。
 name: forward-to-pings
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited, closed]
-  issues:
-    types: [opened, edited, closed, reopened]
-  issue_comment:
-    types: [created]
+  # by940528-sudo/muse-ops#443 分钟瘦身：常态事件触发停转（文员不消费
+  # 转发事件、world-shadow 靠轮询腿保底；per-event 转发 1 分钟/次
+  # 月化远超额度）。只留手动入口；重启用条件见下方头注。
+  workflow_dispatch:
+    inputs:
+      event_name:
+        description: "要补发的事件型（手动演练/补发用）"
+        type: choice
+        options: [pull_request, issues, issue_comment]
+        default: pull_request
+      number:
+        description: "PR/Issue 号（留空则只出 notice、不发送）"
+        type: string
+        default: ""
 
 permissions: {}
 
 concurrency:
-  group: forward-to-pings-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: forward-to-pings-manual
   cancel-in-progress: true
 
 jobs:
@@ -39,10 +57,14 @@ jobs:
       - name: Dispatch cross-repo-event to muse-pings
         env:
           PINGS_DISPATCH_TOKEN: ${{ secrets.PINGS_DISPATCH_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
+          EVENT_NAME: ${{ inputs.event_name }}
           REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          NUMBER: ${{ inputs.number }}
         run: |
+          if [ -z "$NUMBER" ]; then
+            echo "::notice::手动触发未给号：常态转发已停转（by940528-sudo/muse-ops#443），本轮不发送。补发单个事件请填 number。"
+            exit 0
+          fi
           if [ -z "$PINGS_DISPATCH_TOKEN" ]; then
             echo "::notice::PINGS_DISPATCH_TOKEN 未配置，跨仓转发未启用（by940528-sudo/muse-ops#294）；事件腿暂只覆盖 muse-pings，本仓靠轮询对账。"
             exit 0
