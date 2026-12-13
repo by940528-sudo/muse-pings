@@ -439,10 +439,14 @@ def _fetch_writeback(meter, repo, degraded):
 
 
 def _merge_writeback(prs, entries):
-    """写回条目合并进开放 PR checks：按 pr 号或 head_sha 对齐当前头；
-    精确 check-runs 已有同名检查时不覆盖（精确优先），写回补缺；
-    checks=None 且有写回条目时以写回为检查面（checks_error 保留
-    披露精确读数缺失原因）。"""
+    """写回条目合并进开放 PR checks：按 pr 号挂载、或 head_sha 与
+    当前头对齐时挂载；挂载不等于计入当前头——旧头/无头条目原样
+    保留其 head_sha（无头为空），由 derive 判读层按头绑定落
+    unknown（合并门挂起），不许在此替无头条目补当前头、也不许
+    丢弃无头条目退回 mergeable_state 落 green。精确 check-runs
+    已有同名检查时不覆盖（精确优先），写回补缺；checks=None 且
+    有写回条目时以写回为检查面（checks_error 保留披露精确读数
+    缺失原因）。"""
     for pr in prs.values():
         if pr.get("state") != "open":
             continue

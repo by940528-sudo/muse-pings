@@ -166,6 +166,65 @@ class ObligationTest(unittest.TestCase):
         self.assertFalse(mr[0]["suspended"])
 
 
+class CiStateHeadBindingTest(unittest.TestCase):
+    """聚合面头绑定（返工三打回点）：旧头/无头写回与不可判读结论
+    不落 green，合并门挂起、不误派 ci-red。"""
+
+    def state(self, p):
+        return D.ci_state(p, NOW)[0]
+
+    def test_old_head_writeback_unknown(self):
+        # 旧头 success：不判 green；旧头 failure：不判 green 也不
+        # 误判 red（红是旧头的，不是当前头的）。
+        self.assertEqual(self.state(pr(checks=[check(head="9999999")])),
+                         "unknown")
+        self.assertEqual(self.state(pr(checks=[
+            check(head="9999999", conclusion="failure")])), "unknown")
+
+    def test_headless_writeback_unknown(self):
+        p = pr(checks=[check(head="")])
+        self.assertEqual(self.state(p), "unknown")
+        got = D.eval_predicate(f"check_green(lint, {REPO}#1)",
+                               {"prs": [p]}, NOW)
+        self.assertIsNone(got["value"])
+        self.assertIn("未带 head_sha", got["reason"])
+
+    def test_unreadable_conclusion_unknown(self):
+        for concl in ("stale", "", "mystery"):
+            self.assertEqual(
+                self.state(pr(checks=[check(conclusion=concl)])),
+                "unknown", concl)
+
+    def test_mixed_current_green_plus_unbound_other_unknown(self):
+        # 一名当前头绿、另一名只有旧头读数：聚合不落 green。
+        self.assertEqual(self.state(pr(checks=[
+            check(), check(name="shadow", head="9999999")])), "unknown")
+        # 同名旧+当前头并存：认当前头最新跑，照常判绿/红。
+        self.assertEqual(self.state(pr(checks=[
+            check(head="9999999", conclusion="failure", at=OLD),
+            check(at=OLD + 60)])), "green")
+
+    def test_empty_checks_still_green(self):
+        # checks=[] 精确读数判 green 沿文员既有口径，不改。
+        self.assertEqual(self.state(pr(checks=[])), "green")
+
+    def test_approve_old_head_success_suspends_merge_ready(self):
+        approve = [{"value": "approve", "by": "bai3",
+                    "head_sha": "abc1234", "at": OLD}]
+        for checks in ([check(head="9999999")],          # 旧头绿
+                       [check(head="")],                  # 无头绿
+                       [check(conclusion="stale")],       # 不可判读
+                       [check(conclusion="")]):
+            out = D.derive({"prs": [pr(verdicts=approve,
+                                       checks=checks)]}, [], [], {}, NOW)
+            mr = [o for o in out["obligations"] + out["suspended"]
+                  if o["subtype"] == "merge-ready"]
+            self.assertTrue(mr and all(o["suspended"] for o in mr),
+                            checks)
+            self.assertFalse(any(o["subtype"] == "ci-red"
+                                 for o in out["obligations"]), checks)
+
+
 class WorldioChecksTest(unittest.TestCase):
     def test_fetch_checks_precise_and_403(self):
         def api_ok(method, repo, path):
@@ -223,6 +282,23 @@ class WorldioChecksTest(unittest.TestCase):
         self.assertEqual(len(lint), 1)
         self.assertEqual(lint[0]["conclusion"], "failure")
 
+    def test_writeback_headless_not_current_head(self):
+        # 无头写回按 pr 号挂载只作证据：谓词与聚合均 unknown，
+        # 不退 mergeable_state=clean 落 green 绕合并门。
+        entries = worldio._writeback_entries(
+            REPO, "world/ci/lint.json",
+            {"check": "lint", "entries": [
+                {"pr": 1, "ok": True, "at": "2026-12-13T01:00:00Z"}]})
+        self.assertEqual(entries[0]["head_sha"], "")
+        prs = {(REPO, 1): pr(checks=None, checks_error="403",
+                              mergeable="clean")}
+        worldio._merge_writeback(prs, entries)
+        p = prs[(REPO, 1)]
+        self.assertEqual(p["checks"][0]["head_sha"], "")
+        self.assertIsNone(D.eval_predicate(
+            f"check_green(lint, {REPO}#1)", {"prs": [p]}, NOW)["value"])
+        self.assertEqual(D.ci_state(p, NOW)[0], "unknown")
+
     def test_fetch_writeback_404_and_files(self):
         def api_404(method, repo, path):
             return 404, {"message": "not found"}
@@ -263,6 +339,24 @@ class WorldbuildCiTest(unittest.TestCase):
                             for p in files))
         self.assertTrue(worldbuild._is_managed("ci/lint.json"))
         self.assertFalse(worldbuild._is_managed("ci/sub/lint.json"))
+
+    def test_ci_files_no_head_stamp(self):
+        # 无头条目不替填 PR 当前头；旧头条目保留旧头；同名旧头
+        # 写回 at 更新也不挤掉当前头读数。
+        facts = {"prs": [
+            pr(checks=[check(head="")]),
+            pr(2, checks=[check(head="9999999")]),
+            pr(3, checks=[check(at=OLD),
+                          check(head="9999999", at=OLD + 9999,
+                                conclusion="failure")])]}
+        doc = json.loads(worldbuild.ci_files(facts, NOW)["ci/lint.json"])
+        by_pr = {e["pr"]: e for e in doc["entries"]}
+        self.assertEqual(by_pr[1]["head_sha"], "")
+        self.assertEqual(by_pr[2]["head_sha"], "9999999")
+        self.assertEqual(by_pr[3]["head_sha"], "abc1234def")
+        self.assertEqual(by_pr[3]["conclusion"], "success")
+        self.assertTrue(all("_pr_head" not in e
+                            for e in doc["entries"]))
 
     def test_build_shadow_includes_ci_and_hash_moves(self):
         snap = {"version": 1, "generated_at": NOW,

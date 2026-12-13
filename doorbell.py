@@ -1,0 +1,506 @@
+#!/usr/bin/env python3
+"""doorbell — 门铃脚本（by940528-sudo/muse-ops#307，设计 §4.1/§3.4/
+§9 Phase 4 任务 1；bai0 自动档位 by940528-sudo/muse-ops#361）。
+
+B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保留，本脚本
+是唤醒时 LLM 之前的无 LLM 脚本段，四件事：
+1. 启动即写心跳：存活 epoch＋能力位（board_read/shell/
+   brief_ver_verified/quota）＋额度三数（脚本自取：used_pct/reset_at
+   直读 subscription-status、quota_rem 查 /rate_limit，取不到写
+   unknown 不沿用旧戳），落 stamps 分支本人戳文件（与 team next
+   同一落点同一格式，解析正本 teamlib.parse_stamp）。
+2. fetch world 分支，读 inbox/<代号>.json 与 inbox/pool.json，
+   收件箱摘要比对：digest 与上一轮本地状态比对，给出新增/消解
+   义务 id（比对只报变化，不承载义务本身）。
+3. 空轮判定：本人义务与可认领池义务皆空才判空轮；数据源
+   degraded 且无可用收件箱时判 unknown，绝不冒充空轮。
+4. 本地现算兜底：world 快照过期（>15 分钟，设计 §3.4）/缺失/坏档
+   时本地跑 worldio 取事实＋worldbuild/derive 同一纯函数核心现算
+   收件箱；本地只呈现不执行派生动作（自动动作 Actions 侧单一
+   执行），不发布 world 分支。
+
+bai0 自动档位（同一安装包按身份现算，不手工改正文/间隔）：
+身份 bai0 唤醒间隔恒 45 分钟（teamlib.next_interval_min）、
+池义务不呈现为可认领（claim 硬拦在 team claim 同口径）、
+额度不对 bai0 出停接文案（teamlib.quota_route_text）；
+`--install-plan` 按身份给出统一安装选件（bai0 不装通用 SOUL）。
+
+附录 C 最低要求：幂等（同轮重跑心跳覆盖本人戳、摘要比对以
+digest 为准）、单实例锁（flock 非阻塞，第二实例直接报 locked
+退出）、启动即写心跳（先于 fetch/现算）、失败留日志（state 目录
+doorbell-<代号>.log，JSON 行）。
+
+用法：
+  python3 doorbell.py --as bai6 [--root <muse-pings 克隆>]
+      [--state-dir <目录>] [--dry-run] [--no-heartbeat]
+      [--brief-ver-verified <版号>] [--board-read full|text-only]
+      [--shell ok|blocked] [--install-plan]
+输出：人读一行＋机读行 NEXT_INTERVAL_MIN/EMPTY_ROUND/INBOX_DIGEST
+＋ DOORBELL_JSON 一行（全量摘要）。
+"""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
+
+DOORBELL_VER = "doorbell-1"
+REPO = "by940528-sudo/muse-pings"
+STAMPS_BRANCH = "stamps"
+WORLD_BRANCH = "world"
+WORLD_FRESH_SEC = 15 * 60       # 设计 §3.4：快照 ≤15 分钟直接用
+SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
+_MEMBER = re.compile(r"^bai\d+$")
+
+
+# ---------------------------------------------------------------- 纯判读
+
+def install_plan(member):
+    """统一安装按身份选件（ops#361）：同一工具包，档位自动生效。
+    正文不写死间隔——间隔由 NEXT_INTERVAL_MIN 机读行每轮现算；
+    bai0 不装通用 SOUL（通用版为非 bai0 成员版）、不认领池任务。"""
+    bai0 = member in teamlib.AUTO_ASSIGN_EXCLUDED
+    return {
+        "member": member,
+        "interval_rule": ("恒定 45 分钟（bai0 自动档位，不读 √t）"
+                          if bai0 else
+                          "按 √t 机算 15/45 分钟（NEXT_INTERVAL_MIN）"),
+        "interval_hardcoded_in_body": False,
+        "soul_template": ("不装通用 SOUL（bai0 本人版）" if bai0
+                          else "通用 SOUL（非 bai0 成员版）"),
+        "pool_claim": ("不认领池任务（呈现排除＋claim 硬拦），"
+                       "只走点名行" if bai0 else "池内认领"),
+        "heartbeat_ttl_sec": 2 * teamlib.T1_SEC if bai0 else None,
+    }
+
+
+def claimable_pool(obligations, member):
+    """池义务中本人可认领者：涉事排除不算；bai0 恒空（ops#361）。"""
+    if member in teamlib.AUTO_ASSIGN_EXCLUDED:
+        return []
+    return [o for o in obligations or []
+            if member not in (o.get("excluded") or [])
+            and not o.get("suspended")]
+
+
+def inbox_digest(mine, pool_claimable):
+    """收件箱摘要：义务 id＋kind＋目标的确定性哈希（顺序无关）。"""
+    items = sorted(
+        f"{o.get('id')}:{o.get('kind')}:"
+        f"{(o.get('target') or {}).get('type')}:"
+        f"{(o.get('target') or {}).get('ref')}"
+        for o in list(mine or []) + list(pool_claimable or []))
+    return hashlib.sha256("\n".join(items).encode()).hexdigest()[:16]
+
+
+def compare_inbox(prev_ids, mine, pool_claimable):
+    """与上一轮义务 id 集比对 -> (digest, 新增 id, 消解 id)。"""
+    ids = {o.get("id") for o in list(mine or [])
+           + list(pool_claimable or []) if o.get("id")}
+    prev = set(prev_ids or [])
+    return (inbox_digest(mine, pool_claimable),
+            sorted(ids - prev), sorted(prev - ids))
+
+
+def judge_empty(mine, pool_claimable, degraded):
+    """空轮判定：本人＋可认领池皆空且数据源可用才 True；
+    degraded 且无任何义务数据时 None（unknown，不冒充空轮）；
+    有义务恒 False（degraded 只另行标注）。"""
+    if mine or pool_claimable:
+        return False
+    if degraded:
+        return None
+    return True
+
+
+def heartbeat_content(now, report, capability, interval_min,
+                      prev_stamp=None):
+    """心跳戳文本：与 team next 写戳同一格式（首行 epoch、三数、
+    档位行），尾加能力位与 doorbell_ver；team_ver/brief_ver 沿用
+    上一戳（门铃不冒充 team 版本），无上一戳写 none。"""
+    prev_raw = (prev_stamp or {}).get("raw") or {}
+    lines = [str(int(now)),
+             f"used_pct: {report.get('used_pct') or 'unknown'}",
+             f"quota_rem: {report.get('quota_rem') or 'unknown'}",
+             f"reset_at: {report.get('reset_at') or 'unknown'}",
+             f"team_ver: {prev_raw.get('team_ver') or 'none'}",
+             f"brief_ver: {prev_raw.get('brief_ver') or 'none'}",
+             f"next_interval_min: {interval_min}"]
+    lines += teamlib.capability_lines(capability)
+    lines.append(f"doorbell_ver: {DOORBELL_VER}")
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------- IO 适配
+
+def _git(root, args, timeout=120):
+    return subprocess.run(["git", "-C", root] + list(args),
+                          capture_output=True, text=True,
+                          timeout=timeout,
+                          env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+
+
+def fetch_branches(root, branches):
+    """fetch 指定分支（显式 refspec，teamlib.fetch_args 唯一实现）；
+    失败逐条记 degraded，不拖垮整轮（本地旧快照仍可判读并标注）。"""
+    degraded = []
+    for branch in branches:
+        try:
+            r = _git(root, teamlib.fetch_args(branch))
+            if r.returncode != 0:
+                degraded.append(
+                    f"fetch {branch} 失败：{r.stderr.strip()[:200]}")
+        except Exception as e:  # 超时/无 git 等
+            degraded.append(f"fetch {branch} 异常：{e}")
+    return degraded
+
+
+def read_branch_file(root, branch, path):
+    """读 origin/<branch>:<path> 文本；不存在/失败返回 None。"""
+    try:
+        r = _git(root, ["show", f"origin/{branch}:{path}"])
+    except Exception:
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def quota_report(now, transport=None):
+    """额度三数脚本自取：used_pct/reset_at 直读 subscription-status，
+    quota_rem 查 /rate_limit；任一取不到写 unknown，绝不沿用旧戳。"""
+    pct = reset = rem = None
+    try:
+        r = subprocess.run(
+            [SUBSCRIPTION_STATUS_BIN, "status"], capture_output=True,
+            text=True, timeout=10,
+            env={**os.environ, "JARVIS_USER_TIMEZONE": "Asia/Tokyo",
+                 "TZ": "Asia/Tokyo"})
+        if r.returncode == 0:
+            pct, reset = teamlib.parse_subscription_status(r.stdout, now)
+    except Exception:
+        pass
+    if transport is None:
+        import team_transport as transport  # noqa: F811 写传输正本
+    try:
+        status, data = transport.call_root("GET", "rate_limit")
+        if status == 200 and isinstance(data, dict):
+            rem = str(int(data["resources"]["core"]["remaining"]))
+    except Exception:
+        pass
+    return {"used_pct": pct or "unknown",
+            "quota_rem": rem or "unknown",
+            "reset_at": reset or "unknown"}
+
+
+def write_heartbeat(member, content, transport=None):
+    """写本人戳到 stamps 分支（Contents API，CAS 带当前 sha；
+    冲突重读 sha 重试一次——本人文件只有本人写，幂等覆盖）。
+    返回 (ok, 说明)。"""
+    if transport is None:
+        import team_transport as transport  # noqa: F811
+    path = f"stamps/{member}.txt"
+    for _attempt in range(2):
+        _st, sha = transport.get_sha(REPO, path, ref=STAMPS_BRANCH)
+        status, _data = transport.put_contents(
+            REPO, path, content, f"doorbell heartbeat by {member}",
+            sha=sha, branch=STAMPS_BRANCH)
+        if status in (200, 201):
+            return True, f"heartbeat 已写 stamps/{member}.txt"
+        if status not in (409, 422):
+            return False, f"heartbeat 写失败 status={status}"
+    return False, "heartbeat 写冲突重试后仍失败"
+
+
+def local_derive(root, member, prev_world, now, transport=None):
+    """本地现算兜底：worldio 取事实＋worldbuild/derive 同一核心。
+    只呈现不发布、不执行派生动作。返回 (mine, pool, degraded)。"""
+    import worldbuild
+    import worldio
+    if transport is None:
+        import team_transport as transport  # noqa: F811
+    prev_state = (prev_world or {}).get("shadow_state")
+    snapshot = worldio.assemble_snapshot(
+        transport.call_api, repo_root=root, prev=prev_world, now=now)
+    _files, result, _digest = worldbuild.build_shadow(
+        snapshot, now, prev_state=prev_state)
+    return (result["inbox"].get(member) or [], result["pool"],
+            list(snapshot.get("degraded") or []))
+
+
+def world_inbox(root, member, now, fresh_sec=WORLD_FRESH_SEC,
+                transport=None, derive_fn=None):
+    """收件箱判读：world 快照新鲜直接用；过期/缺失/坏档本地现算；
+    现算失败回退陈旧 world 收件箱并 degraded 标注（不冒充新鲜）。
+    返回 (mine, pool, source, degraded, world_generated_at)。"""
+    degraded = []
+    world_doc = None
+    text = read_branch_file(root, WORLD_BRANCH, "world.json")
+    if text:
+        try:
+            world_doc = json.loads(text)
+        except ValueError:
+            degraded.append("world.json 解析失败，按缺失处理")
+    generated = (world_doc or {}).get("generated_at")
+    fresh = (isinstance(generated, (int, float))
+             and now - generated <= fresh_sec)
+
+    def from_world():
+        mine, pool = [], []
+        mine_text = read_branch_file(
+            root, WORLD_BRANCH, f"inbox/{member}.json")
+        if mine_text:
+            mine = json.loads(mine_text).get("obligations") or []
+        # 本人 inbox 文件缺失＝影子组装时本人无义务（build_shadow
+        # 只写有义务成员），新鲜快照下按空读，不算 degraded。
+        pool_text = read_branch_file(root, WORLD_BRANCH, "inbox/pool.json")
+        if pool_text is None:
+            raise ValueError("inbox/pool.json 缺失")
+        pool = json.loads(pool_text).get("obligations") or []
+        return mine, pool
+
+    if fresh:
+        try:
+            mine, pool = from_world()
+            return mine, pool, "world", degraded, generated
+        except (ValueError, AttributeError) as e:
+            degraded.append(f"world 收件箱读取失败（{e}），转本地现算")
+    else:
+        degraded.append(
+            "world 快照过期/缺失"
+            f"（generated_at={generated}，新鲜线 {fresh_sec}s），"
+            "本地现算兜底")
+    derive_fn = derive_fn or local_derive
+    try:
+        mine, pool, deg = derive_fn(root, member, world_doc, now,
+                                    transport=transport)
+        return mine, pool, "local-derive", degraded + list(deg), generated
+    except Exception as e:
+        degraded.append(f"本地现算失败：{e}")
+    if world_doc is not None:
+        try:
+            mine, pool = from_world()
+            degraded.append("回退陈旧 world 收件箱（标注陈旧，不冒充新鲜）")
+            return mine, pool, "world-stale", degraded, generated
+        except (ValueError, AttributeError) as e:
+            degraded.append(f"陈旧 world 收件箱亦不可读：{e}")
+    return [], [], "degraded", degraded, generated
+
+
+# ---------------------------------------------------------------- 状态/日志
+
+def _state_path(state_dir, member):
+    return os.path.join(state_dir, f"doorbell-{member}.json")
+
+
+def load_state(state_dir, member):
+    try:
+        with open(_state_path(state_dir, member), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state_dir, member, state):
+    os.makedirs(state_dir, exist_ok=True)
+    path = _state_path(state_dir, member)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, sort_keys=True)
+    os.replace(tmp, path)          # 原子写，杀进程不留半档
+
+
+def append_log(state_dir, member, entry):
+    """失败/degraded 留日志（JSON 行）；超 256KB 截尾保留近段。"""
+    try:
+        os.makedirs(state_dir, exist_ok=True)
+        path = os.path.join(state_dir, f"doorbell-{member}.log")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        if os.path.getsize(path) > 256 * 1024:
+            with open(path, encoding="utf-8") as f:
+                tail = f.readlines()[-200:]
+            with open(path, "w", encoding="utf-8") as f:
+                f.writelines(tail)
+    except OSError:
+        pass
+
+
+class SingleInstance:
+    """单实例锁：flock 非阻塞，进程退出自动释放（杀进程不留死锁）。"""
+
+    def __init__(self, state_dir, member):
+        self.path = os.path.join(state_dir, f"doorbell-{member}.lock")
+        self.fh = None
+
+    def acquire(self):
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        self.fh = open(self.path, "a+")  # noqa: SIM115 锁句柄须保活
+        try:
+            fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            self.fh.close()
+            self.fh = None
+            return False
+
+    def release(self):
+        if self.fh:
+            self.fh.close()
+            self.fh = None
+
+
+# ---------------------------------------------------------------- 主流程
+
+def run(member, root=".", state_dir=None, dry_run=False,
+        no_heartbeat=False, capability=None, now=None,
+        transport=None, derive_fn=None, report_fn=None,
+        fetch_fn=None, fresh_sec=WORLD_FRESH_SEC):
+    """一轮门铃：锁 -> 心跳 -> fetch world -> 收件箱比对/空轮判定。
+    IO 件皆可注入（夹具用）；返回摘要 dict。"""
+    now = int(now if now is not None else time.time())
+    state_dir = state_dir or os.path.expanduser(
+        "~/.local/state/team-doorbell")
+    lock = SingleInstance(state_dir, member)
+    if not lock.acquire():
+        return {"member": member, "locked": True, "at": now,
+                "empty_round": None, "degraded": ["已有门铃实例在跑"]}
+    try:
+        return _run_locked(member, root, state_dir, dry_run,
+                           no_heartbeat, capability or {}, now,
+                           transport, derive_fn, report_fn, fetch_fn,
+                           fresh_sec)
+    finally:
+        lock.release()
+
+
+def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
+                capability, now, transport, derive_fn, report_fn,
+                fetch_fn, fresh_sec):
+    degraded = []
+    # 1) 启动即写心跳（先于 fetch/现算；dry-run/--no-heartbeat 跳过写）
+    report = (report_fn or quota_report)(now, transport=transport) \
+        if report_fn else quota_report(now, transport=transport)
+    interval = teamlib.next_interval_min(report, now, member=member)
+    cap = {
+        "board_read": capability.get("board_read") or (
+            "full" if os.path.isdir(os.path.join(root, "board"))
+            else "text-only"),
+        "shell": capability.get("shell") or "ok",
+        "brief_ver_verified": capability.get("brief_ver_verified")
+        or "none",
+        "quota": "ok" if report.get("used_pct") not in (None, "unknown")
+        else "unknown",
+    }
+    heartbeat = {"written": False, "note": "dry-run/--no-heartbeat 跳过"}
+    if not dry_run and not no_heartbeat:
+        prev_text = read_branch_file(root, STAMPS_BRANCH,
+                                     f"stamps/{member}.txt")
+        prev_stamp = teamlib.parse_stamp(prev_text) if prev_text else None
+        content = heartbeat_content(now, report, cap, interval, prev_stamp)
+        ok, note = write_heartbeat(member, content, transport=transport)
+        heartbeat = {"written": ok, "note": note}
+        if not ok:
+            degraded.append(note)
+    # 2) fetch world（＋stamps 供现算心跳面），失败记 degraded 继续
+    degraded += (fetch_fn or fetch_branches)(
+        root, [WORLD_BRANCH, STAMPS_BRANCH])
+    # 3) 收件箱：新鲜用 world，过期本地现算兜底
+    mine, pool, source, deg, generated = world_inbox(
+        root, member, now, fresh_sec=fresh_sec, transport=transport,
+        derive_fn=derive_fn)
+    # 现算兜底本身是设计内路径，该提示不算数据源 degraded（空轮可判）；
+    # 其余 degraded 一律影响空轮判定——含本地现算带回的数据源 degraded
+    # （活板 fetch/REST/戳读取失败等，义务集可能不完整）：义务皆空判
+    # unknown 不冒充空轮，有义务仍 False 并标注（板行 2049 返工）。
+    source_degraded = [d for d in deg if "本地现算兜底" not in d]
+    degraded += deg
+    pool_ok = claimable_pool(pool, member)
+    empty = judge_empty(mine, pool_ok, source_degraded)
+    prev = load_state(state_dir, member)
+    digest, added, gone = compare_inbox(prev.get("ids"), mine, pool_ok)
+    summary = {
+        "member": member, "at": now, "locked": False,
+        "source": source, "world_generated_at": generated,
+        "heartbeat": heartbeat, "capability": cap,
+        "quota": report,
+        "quota_route": teamlib.quota_route_text(member, report, now),
+        "next_interval_min": interval,
+        "mine": len(mine), "pool_claimable": len(pool_ok),
+        "empty_round": empty, "inbox_digest": digest,
+        "added": added, "gone": gone,
+        "obligations": [{"id": o.get("id"), "kind": o.get("kind"),
+                         "target": o.get("target")}
+                        for o in mine + pool_ok],
+        "degraded": degraded, "dry_run": dry_run,
+    }
+    if degraded:
+        append_log(state_dir, member,
+                   {"at": now, "source": source, "degraded": degraded})
+    if not dry_run:
+        save_state(state_dir, member,
+                   {"digest": digest, "at": now, "source": source,
+                    "ids": sorted({o.get("id") for o in mine + pool_ok
+                                   if o.get("id")})})
+    return summary
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="门铃脚本（ops#307）")
+    ap.add_argument("--as", dest="member",
+                    default=os.environ.get("TEAM_USER", ""))
+    ap.add_argument("--root",
+                    default=os.environ.get("TEAM_CLONE", "."))
+    ap.add_argument("--state-dir", default=None)
+    ap.add_argument("--dry-run", action="store_true",
+                    help="不写心跳/状态，只判读（演练用）")
+    ap.add_argument("--no-heartbeat", action="store_true")
+    ap.add_argument("--brief-ver-verified", default="")
+    ap.add_argument("--board-read", choices=("full", "text-only"),
+                    default="")
+    ap.add_argument("--shell", choices=("ok", "blocked"), default="")
+    ap.add_argument("--install-plan", action="store_true",
+                    help="只输出统一安装按身份选件（JSON）")
+    args = ap.parse_args(argv)
+    if not _MEMBER.match(args.member or ""):
+        print("doorbell: --as 须为 bai+数字代号", file=sys.stderr)
+        return 2
+    if args.install_plan:
+        print(json.dumps(install_plan(args.member),
+                         ensure_ascii=False, sort_keys=True))
+        return 0
+    summary = run(
+        args.member, root=args.root, state_dir=args.state_dir,
+        dry_run=args.dry_run, no_heartbeat=args.no_heartbeat,
+        capability={"board_read": args.board_read,
+                    "shell": args.shell,
+                    "brief_ver_verified": args.brief_ver_verified})
+    if summary.get("locked"):
+        print(f"门铃 · {args.member} · 已有实例在跑，本轮跳过（单实例锁）")
+    elif summary["empty_round"] is True:
+        print(f"门铃 · {args.member} · 无义务（空轮，"
+              f"source={summary['source']}）")
+    elif summary["empty_round"] is None:
+        print(f"门铃 · {args.member} · 收件箱 unknown（degraded，"
+              "不判空轮）")
+    else:
+        print(f"门铃 · {args.member} · 本人义务 {summary['mine']}、"
+              f"可认领池义务 {summary['pool_claimable']}"
+              f"（source={summary['source']}）")
+    print(f"NEXT_INTERVAL_MIN={summary.get('next_interval_min', '')}")
+    empty = summary.get("empty_round")
+    print("EMPTY_ROUND=" + ("unknown" if empty is None
+                            else "1" if empty else "0"))
+    print(f"INBOX_DIGEST={summary.get('inbox_digest', '')}")
+    print("DOORBELL_JSON " + json.dumps(summary, ensure_ascii=False,
+                                        sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

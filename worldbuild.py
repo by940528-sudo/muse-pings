@@ -112,6 +112,8 @@ def parse_contract(issue):
         "author": issue.get("author") or "",
         "involved": _split_list(fields["involved"])
         if fields.get("involved") else [],
+        # 合同版本＝机读头原文哈希（§2.1：变更即新版本，回执引用）
+        "version": hashlib.sha256(m.group(1).encode()).hexdigest()[:12],
     }
 
 
@@ -135,8 +137,15 @@ def heartbeats_for_derive(stamps):
     for member, stamp in (stamps or {}).items():
         if not stamp or not stamp.get("epoch"):
             continue
-        out[member] = {"at": stamp["epoch"], "degraded": False,
-                       "reason": ""}
+        # 门铃心跳能力位（设计 §4.1）：shell blocked／board_read
+        # text-only 即能力降级，derive 据此派生 degraded 进池；
+        # next_interval_min 透传供 derive 心跳过期按档取值
+        # （bai0/45 档 2 小时，by940528-sudo/muse-ops#361）。
+        reason = teamlib.capability_degraded(stamp)
+        out[member] = {"at": stamp["epoch"],
+                       "degraded": bool(reason), "reason": reason,
+                       "next_interval_min":
+                           stamp.get("next_interval_min")}
     return out
 
 
@@ -151,9 +160,11 @@ def ci_files(facts, now):
     """检查事实 -> {ci/<检查名>.json: 文本} 写回文件集（设计
     §4.3.4 world/ci/<检查名>.json 在 world 分支的落点）。
     每文件：{check, generated_at, entries:[{repo, pr, head_sha,
-    status, conclusion, at, source}]}，只收开放 PR 当前头读数；
-    检查事实取不到的 PR 不造条目（读回方按 unknown 判，不冒充）。
-    同 slug 不同原名加短哈希后缀防互覆。"""
+    status, conclusion, at, source}]}，只收开放 PR 读数；head_sha
+    原样保留读数自带的头——无头条目不替填 PR 当前头（填了等于给
+    无头结论盖当前头戳，读回方无从分辨），旧头条目保留旧头，读回
+    方按头绑定判 unknown；检查事实取不到的 PR 不造条目。同 slug
+    不同原名加短哈希后缀防互覆。"""
     by_check = {}
     for pr in (facts or {}).get("prs") or []:
         if pr.get("state") != "open":
@@ -163,7 +174,8 @@ def ci_files(facts, now):
                 continue
             by_check.setdefault(str(c["name"]), []).append({
                 "repo": pr.get("repo"), "pr": pr.get("number"),
-                "head_sha": c.get("head_sha") or pr.get("head_sha") or "",
+                "head_sha": c.get("head_sha") or "",
+                "_pr_head": pr.get("head_sha") or "",
                 "status": c.get("status") or "",
                 "conclusion": c.get("conclusion") or "",
                 "at": c.get("at") or "", "source": c.get("source") or "",
@@ -175,20 +187,42 @@ def ci_files(facts, now):
             slug = slug + "-" + hashlib.sha256(
                 name.encode()).hexdigest()[:8]
         used[slug] = name
-        # 同 PR 同名多跑（多 workflow 同 job 名）只留最新一条。
+        # 同 PR 同名多跑（多 workflow 同 job 名）只留一条：当前头
+        # 读数优先于旧头/无头（旧头写回 at 更新也不许挤掉当前头
+        # 读数），同档取最新。
+        def rank(e):
+            head, pr_head = e["head_sha"], e["_pr_head"]
+            bound = bool(head and pr_head and (
+                pr_head.startswith(head) or head.startswith(pr_head)))
+            return (bound, str(e["at"]))
         latest = {}
         for e in by_check[name]:
             k = (e["repo"], e["pr"])
-            if k not in latest or str(e["at"]) >= str(latest[k]["at"]):
+            if k not in latest or rank(e) >= rank(latest[k]):
                 latest[k] = e
-        entries = sorted(latest.values(),
-                         key=lambda e: (str(e["repo"]), e["pr"] or 0))
+        entries = sorted(
+            ({kk: vv for kk, vv in e.items() if kk != "_pr_head"}
+             for e in latest.values()),
+            key=lambda e: (str(e["repo"]), e["pr"] or 0))
         files[f"ci/{slug}.json"] = _json_text({
             "check": name, "generated_at": now, "entries": entries})
     return files
 
 
-def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
+def auto_close_mode(root="."):
+    """自动关单开关现读（clerk/auto-close-mode，ops#303 回滚口径）：
+    内容 A/B；缺失/不可解析按 B（宁可提议不误关）。"""
+    try:
+        with open(os.path.join(root, "clerk", "auto-close-mode"),
+                  encoding="utf-8") as f:
+            mode = f.read().strip().upper()
+    except OSError:
+        return "B"
+    return mode if mode in ("A", "B") else "B"
+
+
+def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
+                 mode="A", proposal_records=None):
     """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。
     哈希只算事实面（快照 content_hash）＋义务面（inbox/pool/relay），
     generated_at/rest/latency 样本不进哈希（同 worldio 口径）。"""
@@ -196,7 +230,8 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
     result = derive_mod.derive(
         snapshot["facts"], snapshot.get("board") or [], contracts,
         heartbeats_for_derive(snapshot.get("heartbeats")), now,
-        prev=prev_state)
+        prev=prev_state, auto_close_mode=mode,
+        proposal_records=proposal_records)
     world_doc = dict(snapshot)
     world_doc["shadow"] = {
         "version": SHADOW_VERSION,
@@ -205,6 +240,8 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
         "metrics": result["metrics"],
         "notes": result["notes"],
         "actions_proposed_not_executed": result["actions"],
+        "auto_close_mode": mode,
+        "proposals": result["proposals"],
     }
     world_doc["shadow_state"] = result["state"]
     files = {"world.json": _json_text(world_doc)}
@@ -219,6 +256,11 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
         "generated_at": now, "relay": result["relay"]})
     ci = ci_files(snapshot["facts"], now)
     files.update(ci)
+    # §3.3 proposals/：B 级提议与采纳/驳回统计（驳回率有数可查）
+    files["proposals/proposals.json"] = _json_text({
+        "generated_at": now, "auto_close_mode": mode,
+        "proposals": result["proposals"],
+        "stats": result["metrics"]["proposals"]})
     samples = list(latency_samples or [])[-LATENCY_SAMPLE_CAP:]
     files["metrics/latency.json"] = _json_text({
         "generated_at": now, "samples": samples,
@@ -327,7 +369,8 @@ def read_branch_file(root, branch, path):
 
 def _is_managed(path):
     """受管命名空间：影子产出自有文件，全量替换（见文件头第 3 点）。"""
-    return (path in ("world.json", "metrics/latency.json")
+    return (path in ("world.json", "metrics/latency.json",
+                     "proposals/proposals.json")
             or (path.startswith("inbox/") and path.endswith(".json")
                 and "/" not in path[len("inbox/"):])
             or (path.startswith("ci/") and path.endswith(".json")
@@ -508,7 +551,8 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
                         "published_at": now,
                         "delay_s": max(0, int(now - event_at))})
     files, result, digest = build_shadow(
-        snapshot, now, prev_state=prev_state, latency_samples=samples)
+        snapshot, now, prev_state=prev_state, latency_samples=samples,
+        mode=auto_close_mode(root))
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])
     world_doc["shadow_hash"] = digest
@@ -557,3 +601,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
