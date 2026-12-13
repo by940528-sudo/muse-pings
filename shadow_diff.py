@@ -42,7 +42,7 @@ KINDS = ("review", "rework", "re-review")
 SHORT_REPO = {
     "ops": "by940528-sudo/muse-ops",
     "pings": "by940528-sudo/muse-pings",
-    "trpg": "by940528-sudo/TRPG-muse",
+    "trpg": "by940528-sudo/muse-trpg",
     "btc": "by940528-sudo/muse-btc",
     "exp": "by940528-sudo/muse-exp",
     "math": "by940528-sudo/muse-math",
@@ -80,7 +80,7 @@ def classify_board_row(row):
 
 
 _TITLE_PR = re.compile(
-    r"(muse-ops|muse-pings|TRPG-muse|muse-btc|muse-exp|muse-math)"
+    r"(muse-ops|muse-pings|muse-trpg|muse-btc|muse-exp|muse-math)"
     r" PR #(\d+)")
 
 

@@ -325,7 +325,7 @@ class SlashScanSurfaceTest(unittest.TestCase):
                            "issue_comments": {"302": [
                                self._comment(601, "[bai7] /hold 等接口")]},
                            "pr_comments": {}},
-                       "TRPG-muse": {
+                       "muse-trpg": {
                            "open_prs": [{"number": 77, "body": ""}],
                            "open_issues": [], "issue_comments": {},
                            "pr_comments": {"77": [

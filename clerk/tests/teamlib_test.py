@@ -32,7 +32,7 @@ class T1Test(unittest.TestCase):
 class RefTest(unittest.TestCase):
     def test_make_ref(self):
         self.assertEqual(teamlib.make_ref("muse-ops", 27), "ops#27")
-        self.assertEqual(teamlib.make_ref("TRPG-muse", 101), "trpg#101")
+        self.assertEqual(teamlib.make_ref("muse-trpg", 101), "trpg#101")
         self.assertEqual(teamlib.make_ref("muse-pings", 3), "pings#3")
         self.assertEqual(teamlib.make_ref("ops", 27), "ops#27")
         self.assertEqual(teamlib.make_ref("muse-exp", 15), "exp#15")
@@ -46,7 +46,7 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.parse_ref("issue-89"), ("trpg", 89))
         self.assertEqual(teamlib.parse_ref("muse-pings-pr-204"), ("pings", 204))
         self.assertEqual(teamlib.parse_ref("ops-issue-27"), ("ops", 27))
-        self.assertEqual(teamlib.parse_ref("TRPG-muse-pr-101"), ("trpg", 101))
+        self.assertEqual(teamlib.parse_ref("muse-trpg-pr-101"), ("trpg", 101))
         self.assertEqual(teamlib.parse_ref("pings#3"), ("pings", 3))
         self.assertEqual(teamlib.parse_ref("exp#15"), ("exp", 15))
         self.assertEqual(teamlib.parse_ref("btc#3"), ("btc", 3))
@@ -231,9 +231,9 @@ class RouteLinesTest(unittest.TestCase):
                    "bai0 专属清单与无先例首例才找 bai0",
                    "落 pool 行不指人", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
-                   "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发",
+                   "仅 muse-trpg 与 muse-btc 有 dev→main", "由用户或 bai0 触发",
                    "池审一审通过后 bai0 实装", "不直审自合", "更新游戏空间", "合入目标分支",
-                   "TRPG-muse 与 muse-btc 走 dev",
+                   "muse-trpg 与 muse-btc 走 dev",
                    "muse-ops、muse-exp、muse-math、muse-pings 无 dev、PR 一审直合 main",
                    "origin/main"):
             self.assertIn(kw, route)

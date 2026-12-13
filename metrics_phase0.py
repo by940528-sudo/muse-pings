@@ -49,7 +49,7 @@ SCRIPT_VERSION = "metrics_phase0 v1 (ops#261 Phase 0, 裁定 7652436091)"
 JST = timezone(timedelta(hours=9))
 RELAY_RE = re.compile(
     r"转达用户|请 bai0 转达|经 bai0 转达|请转达|转达件|decider[:=] ?user")
-KNOWN_REPOS = ("muse-pings", "muse-ops", "TRPG-muse", "muse-btc",
+KNOWN_REPOS = ("muse-pings", "muse-ops", "muse-trpg", "muse-btc",
                "muse-exp")
 MEMBER_RE = re.compile(r"^bai\d+$")
 
