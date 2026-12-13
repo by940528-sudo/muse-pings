@@ -3020,6 +3020,76 @@ def _clerk_esc_src_pr(src, repo):
     return int(m.group(1)) if m else None
 
 
+def _is_clerk_auto_review_src(src):
+    """文员自造一审行 src：跨仓对账池行 xrepo-pr-<仓>-<号>／本仓
+    事件路点名行 pr-<号>。手工行 src 为空或人名，不在此列。"""
+    return bool(re.fullmatch(r"xrepo-pr-.+-\d+", src or "")
+                or re.fullmatch(r"pr-\d+", src or ""))
+
+
+def plan_review_dedup(rows):
+    """⑧ 一审行同 ref 事后销重（板行 2299）：手工带依赖门审查行
+    与文员跨仓自动行竞态双建（实证板行 2294/2295，updated 差
+    5 秒，快照判据防不住）后，同 ref 出现两张活一审行。保留行
+    判据：依赖门目标（有行 blocked_by 挂它）＞已认领（owner 非
+    pool）＞手工行＞最早行——依赖门不因销重悬空，等于合并依赖
+    门到保留行。冗余行是文员自动行且 ready 未认领（pool）时
+    自动置 done；冗余行已被认领或为手工行时不强销（不夺已接手
+    的活、不删手工标题里的门控说明），出声提示认领者按让路
+    规矩销账。复审/复核/二审/返工行不计入（判据正本
+    teamlib.is_first_review_row）；done 行不参与。"""
+    actions = []
+    gate_targets = set()
+    for r in rows:
+        if r["state"] == "done":
+            continue
+        for b in r.get("blocked_by") or []:
+            if str(b).isdigit():
+                gate_targets.add(int(b))
+    by_ref = {}
+    for r in rows:
+        if r["state"] == "done" or not teamlib.is_first_review_row(r):
+            continue
+        ref = teamlib.normalize_ref(r.get("ref") or "")
+        if ref:
+            by_ref.setdefault(ref, []).append(r)
+    for ref in sorted(by_ref):
+        group = by_ref[ref]
+        if len(group) < 2:
+            continue
+
+        def keeper_key(r):
+            return (r["id"] not in gate_targets,
+                    r["owner"] == "pool",
+                    _is_clerk_auto_review_src(r.get("src")),
+                    r["id"])
+
+        keeper = min(group, key=keeper_key)
+        for r in sorted(group, key=lambda x: x["id"]):
+            if r["id"] == keeper["id"]:
+                continue
+            if (r["state"] == "ready" and r["owner"] == "pool"
+                    and _is_clerk_auto_review_src(r.get("src"))):
+                actions.append({
+                    "kind": "row-done",
+                    "text": (f"一审行去重销重：ref={ref} 已有保留行"
+                             f" #{keeper['id']}（owner={keeper['owner']} "
+                             f"{keeper['state']}"
+                             f"{'、依赖门目标' if keeper['id'] in gate_targets else ''}），"
+                             f"文员自动行 #{r['id']}（src={r.get('src')} "
+                             f"ready 未认领）自动置 done，防双认领双审"),
+                    "writes": 1, "draft": None, "done": r["id"]})
+            else:
+                actions.append(noop(
+                    f"一审行重复待让路：ref={ref} 活一审行 "
+                    f"{'、'.join('#' + str(x['id']) for x in group)} "
+                    f"并存，保留行判为 #{keeper['id']}；冗余行 "
+                    f"#{r['id']}（owner={r['owner']} {r['state']}）"
+                    f"已被认领或为手工行，文员不强销，请认领者读回"
+                    f"双行后让路销账"))
+    return actions
+
+
 def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
     """跨仓对账（M7）：拿全仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
     与活板对账，只补有真实消费者的缺，不新造动作类型：
@@ -3062,6 +3132,10 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
        by940528-sudo/muse-ops#312 落地前过渡）：开放 PR 当前头
        CI 红 -> [返工] 行落作者（src 带头7 去重）；回绿/PR 关闭
        自动销行。判据正本 plan_xrepo_ci_rows。
+    ⑧ 一审行去重（板行 2299）：同 ref 两张活一审行（手工行与
+       文员自动行竞态双建）保留依赖门目标/已认领/手工行，冗余
+       文员自动行未认领自动销、已认领出声待让路。判据正本
+       plan_review_dedup。
     muse-pings 本仓只做 ①③④⑤（2026-12-11 补入对账）：本仓事件轮静默
     丢行后无任何重试，对账是唯一的补缺路径；②不适用于本仓——本仓
     合入关单有事件链第 1 步的核行流程，不由对账代关。
@@ -3090,8 +3164,9 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
             ref = teamlib.make_ref(repo, n)
             if ref in planned_refs:
                 continue  # 本轮事件路已规划建行（板上尚不可见）：防双建
-            if any(r["ref"] == ref and is_review_row(r) for r in rows):
-                continue  # 已有对应审查行（含人工处置过的 done 行）：只补缺
+            if any(teamlib.normalize_ref(r.get("ref") or "") == ref
+                   and is_review_row(r) for r in rows):
+                continue  # 已有对应审查行（含人工处置过的 done 行、含手工带依赖门行，ref 异写法同判）：只补缺
             ml = parse_machine_line(pr.get("body") or "",
                                     _members(rows, stamps))
             author = ml.get("author")
@@ -3194,6 +3269,12 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
                         "body": (f"[clerk] 文员回执：{repo} PR #{pn} 已合入，"
                                  f"本单正文声明机械关闭条件（关闭条件：机械／"
                                  f"auto-close: yes），文员跨仓对账已自动关单。")}})
+    # ⑧ 一审行同 ref 事后销重（板行 2299）：竞态双建的冗余文员
+    # 自动行未认领时自动销，已认领/手工行出声待让路。判据正本
+    # plan_review_dedup；本轮已产 row-done 的行不重复销。
+    done_so_far = {a["done"] for a in actions if a.get("done")}
+    actions += [a for a in plan_review_dedup(rows)
+                if not a.get("done") or a["done"] not in done_so_far]
     # ④ 升级（ops#195）：池待审行超 T1 无人认领 -> 落池催办行。
     # 只看板行龄，与快照内容无关，挂在对账段随对账同频运行；
     # 本轮已被 ③ 产 row-done 的行跳过（done_ids），不双产。
