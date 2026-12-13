@@ -230,6 +230,79 @@ class XrepoRoundsTest(unittest.TestCase):
         self.assertIn("rounds-warning-row",
                       [a["kind"] for a in actions])
 
+    def test_in_transit_skip_then_repost_counts(self):
+        # 板行 2286（bai4 打回 7672551759）：去重键只登记真正
+        # 计过轮的事件。changes@aaa 计第 1 轮 -> changes@bbb
+        # 无交件信号在途 skip（没计过）-> 作者请复审 -> 同头
+        # 同结论重提 changes@bbb 须计第 2 轮，不得被去重吞；
+        # 计过之后再同头同结论重提才落 dup skip。
+        comments = [verdict_comment(101, ts=NOW - 9000, sha="aaa1111"),
+                    verdict_comment(102, ts=NOW - 7200, sha="bbb2222"),
+                    rereview_comment(201, NOW - 5400),
+                    verdict_comment(103, ts=NOW - 3600, sha="bbb2222"),
+                    verdict_comment(104, ts=NOW - 1800, sha="bbb2222")]
+        rows = [row(10, owner="bai9")]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows, {})
+        count = next(a for a in actions if a["kind"] == "rounds-count")
+        meta = teamlib.parse_meta(count["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "2")
+        self.assertIn("c101=1", meta["rounds_src"])
+        self.assertIn("c103=2", meta["rounds_src"])
+        self.assertEqual(meta.get("rounds_skip"), "c102,c104")
+        self.assertIn("rounds-warning-row",
+                      [a["kind"] for a in actions])
+        # 分两轮扫描：首轮已落 rounds=1＋在途 skip c102 存量，
+        # 交件后重提 c103 到达时照样计第 2 轮（存量 skip 不
+        # 登记去重键）
+        rows2 = [row(10, owner="bai9", meta=teamlib.fmt_meta(
+            {"rounds": "1", "rounds_src": "c101=1",
+             "rounds_skip": "c102"}))]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments[:4]), rows2, {})
+        count = next(a for a in actions if a["kind"] == "rounds-count")
+        meta = teamlib.parse_meta(count["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "2")
+        self.assertIn("c103=2", meta["rounds_src"])
+        # 重扫（meta 已落）：零新计、零新 skip
+        rows3 = [row(10, owner="bai9", meta=teamlib.fmt_meta(
+            {"rounds": "2", "rounds_src": "c101=1,c103=2",
+             "rounds_skip": "c102,c104"}))]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows3, {})
+        self.assertEqual([a["kind"] for a in actions
+                          if a["kind"] in ("rounds-count",
+                                           "rounds-skip")], [])
+
+    def test_approve_new_cycle_same_head_changes_counts(self):
+        # 板行 2286 口径：approve 开新周期后同头同结论再打回
+        # 是新周期新判读，不去重、照交件门计新轮；该次计轮后
+        # 无新 approve 的同头同结论重提仍去重落 skip。
+        comments = [verdict_comment(101, ts=NOW - 9000, sha="aaa1111"),
+                    verdict_comment(102, ts=NOW - 7200, sha="aaa1111",
+                                    action="approve", reason="通过"),
+                    verdict_comment(103, ts=NOW - 3600, sha="aaa1111"),
+                    verdict_comment(104, ts=NOW - 1800, sha="aaa1111")]
+        rows = [row(10, owner="bai9")]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows, {})
+        count = next(a for a in actions if a["kind"] == "rounds-count")
+        meta = teamlib.parse_meta(count["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "2")
+        self.assertIn("c101=1", meta["rounds_src"])
+        self.assertIn("c103=2", meta["rounds_src"])
+        self.assertEqual(meta.get("rounds_skip"), "c104")
+        # 存量已计（rounds_src 在册）＋approve 后重提：同样计
+        # 新轮，不被存量登记的去重键吞掉
+        rows2 = [row(10, owner="bai9", meta=teamlib.fmt_meta(
+            {"rounds": "1", "rounds_src": "c101=1"}))]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments[:3]), rows2, {})
+        count = next(a for a in actions if a["kind"] == "rounds-count")
+        meta = teamlib.parse_meta(count["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "2")
+        self.assertIn("c103=2", meta["rounds_src"])
+
     def test_round_cmd_party_gate(self):
         comments = [
             {"id": 201, "created_at": iso(NOW - 3600),
