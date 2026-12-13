@@ -12,8 +12,17 @@
 - kind=review 且 src 含 rereview 或标题以 [复审] 开头 -> re-review
 - kind=review 其余 -> review（标题 [复核] 是机制类大件复核，影子无此
   义务类型，单列标口径差候选，不计入分母）
-- 标题以 [返工] 开头或 src 以 xrepo-verdict- 开头 -> rework
+- 标题以 [返工] 开头或 src 以 xrepo-verdict- 开头 -> rework；但
+  src 以 clerk-ci- 开头的 CI 返工行是 check_green 类义务（Phase 5
+  by940528-sudo/muse-ops#312），derive 审查链不派此类，单列口径差
+  不计入分母（2026-12-13 解卡核查实证：by940528-sudo/muse-pings#96 三条 CI 返工行
+  被误计为影子漏派）
+- 影子 review 且 subtype=merge-ready 是「approve 后审查者合入」义务，
+  文员侧对应 [复核] 行或无行直接合入，无同名审行可对，单列口径差
+  不计入分母（实证：by940528-sudo/muse-ops#353、by940528-sudo/muse-ops#381 approve 后影子 merge-ready
+  被误计为影子有·文员无）
 - [审催]/[催] 等 check 行是催办不是义务本体，不计
+- 样本量提示：并集 <20 键时单个差异即低于 95%，率须连同归因判读
 同一 PR 多条同 kind 行（如手工兜底与文员自动行并存）按一键计，
 行号全列并标重复候选。
 
@@ -52,11 +61,13 @@ def full_ref(ref):
 
 def classify_board_row(row):
     """文员板行 -> (kind, flag)；非审查链行返回 (None, '')。
-    flag: '复核' 表示机制复核行（口径差候选，不计分母）。"""
+    flag 非空表示口径差行（'复核'/'CI返工'，不计分母）。"""
     if row.get("state") == "done":
         return None, ""
     title = row.get("title") or ""
     src = row.get("src") or ""
+    if src.startswith("clerk-ci-"):
+        return "rework", "CI返工"
     if title.startswith("[返工]") or src.startswith("xrepo-verdict-"):
         return "rework", ""
     if row.get("kind") == "review":
@@ -84,29 +95,33 @@ def row_pr_ref(row):
 
 
 def board_keys(board):
-    """-> ({(kind, ref): [行号...]}, [(行号, ref)] 复核行单列)"""
-    keys, fuhe = {}, []
+    """-> ({(kind, ref): [行号...]}, [(行号, ref, flag)] 口径差行单列)"""
+    keys, caliber = {}, []
     for row in board:
         kind, flag = classify_board_row(row)
         if kind is None:
             continue
         ref = row_pr_ref(row)
-        if flag == "复核":
-            fuhe.append((row.get("id"), ref))
+        if flag:
+            caliber.append((row.get("id"), ref, flag))
             continue
         keys.setdefault((kind, ref), []).append(row.get("id"))
-    return keys, fuhe
+    return keys, caliber
 
 
 def shadow_keys(obligations):
-    """影子义务 -> {(kind, ref): [义务 id...]}，只取审查链三类。"""
-    keys = {}
+    """影子义务 -> ({(kind, ref): [义务 id...]},
+    [(义务 id, ref)] merge-ready 口径差单列)，只取审查链三类。"""
+    keys, caliber = {}, []
     for ob in obligations:
         if ob.get("kind") not in KINDS:
             continue
         ref = (ob.get("target") or {}).get("ref") or ""
+        if ob.get("subtype") == "merge-ready":
+            caliber.append((ob.get("id"), ref))
+            continue
         keys.setdefault((ob["kind"], ref), []).append(ob.get("id"))
-    return keys
+    return keys, caliber
 
 
 def diff(shadow, board):
@@ -136,8 +151,8 @@ def load_world(world_dir):
 
 
 def render(world, obligations, actions_minutes=None, rest_note=""):
-    bkeys, fuhe = board_keys(world.get("board", []))
-    skeys = shadow_keys(obligations)
+    bkeys, bcaliber = board_keys(world.get("board", []))
+    skeys, scaliber = shadow_keys(obligations)
     d = diff(skeys, bkeys)
     gen = world.get("generated_at")
     when = (datetime.fromtimestamp(gen, timezone.utc).strftime(
@@ -166,10 +181,24 @@ def render(world, obligations, actions_minutes=None, rest_note=""):
             f"| 文员有·影子无 | {kind} | {ref} | 板行 {rows} | "
             "影子漏派（种子窗口外/防抖未满）/ 文员陈旧行 / 口径差，"
             "逐条核 PR 现况 |")
-    for rid, ref in fuhe:
+    for rid, ref, flag in bcaliber:
+        why = ("[复核] 机制类大件复核，影子无此义务类型"
+               if flag == "复核" else
+               "CI 返工行属 check_green 类，derive 审查链不派此类")
+        kind = "review" if flag == "复核" else "rework"
         lines.append(
-            f"| 口径差（不计分母） | review | {ref} | 板行 {rid} | "
-            "[复核] 机制类大件复核，影子无此义务类型 |")
+            f"| 口径差（不计分母） | {kind} | {ref} | 板行 {rid} | {why} |")
+    for oid, ref in scaliber:
+        lines.append(
+            f"| 口径差（不计分母） | review | {ref} | 影子义务 {oid} | "
+            "merge-ready：approve 后审查者合入，文员侧对应 [复核] 行"
+            "或无行直接合入 |")
+    union = len(d["matched"]) + len(d["shadow_only"]) + len(d["board_only"])
+    if 0 < union < 20:
+        lines += ["", f"样本量提示：并集 {union} 键 <20，单个差异即把"
+                  f"一致率压到 {(union - 1) / union:.1%}，95% 门槛在"
+                  "小样本下等价于零差异；验收判读须连同逐条归因看，"
+                  "不能只看率。"]
     rest = (world.get("rest") or {}).get("total")
     lines += ["", f"本轮影子 REST 请求数（world.json rest.total）={rest}；"
               f"{rest_note or '逐日 REST 与 Phase 0 基线对比在验收帖汇总。'}"]
