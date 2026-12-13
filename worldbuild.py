@@ -52,6 +52,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import derive as derive_mod  # noqa: E402 纯函数核心（1A）
 import teamlib  # noqa: E402 fetch 显式 refspec 唯一实现
+import wakebrief  # noqa: E402 转达攒页/送达义务呈现（ops#308）
 
 SHADOW_VERSION = 1
 LATENCY_SAMPLE_CAP = 500
@@ -165,8 +166,12 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None):
             "obligations": inbox[member]})
     files["inbox/pool.json"] = _json_text({
         "generated_at": now, "obligations": result["pool"]})
+    _board = snapshot.get("board") or []
     files["inbox/relay.json"] = _json_text({
-        "generated_at": now, "relay": result["relay"]})
+        "generated_at": now, "relay": result["relay"],
+        "page": wakebrief.render_relay_page(result["relay"], _board, now),
+        "delivery_obligations": wakebrief.relay_obligations(
+            result["relay"], _board, now)})
     samples = list(latency_samples or [])[-LATENCY_SAMPLE_CAP:]
     files["metrics/latency.json"] = _json_text({
         "generated_at": now, "samples": samples,
