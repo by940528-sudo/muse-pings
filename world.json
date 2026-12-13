@@ -27942,9 +27942,28 @@
    "title": "数学库形态纠偏：大模块封装（对外简单对内复杂）＋手机端优先前端重做；拆分先建子单+活板行再开工（ops#367）",
    "updated": 1797136484,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1895,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#94",
+   "src": "",
+   "state": "ready",
+   "title": "team 文件仓内 mode 改 100755（现 100644 直跑 Permission denied，bai0 巡查轮实测失败）；顺手核其他入口脚本 mode（muse-pings#94）",
+   "updated": 1797136855,
+   "wo": ""
   }
  ],
- "content_hash": "2031d40b6967e34dd34dd64c9db1dbd354bbb12f0eee1db6155e1615933c1ecc",
+ "content_hash": "b82959c9acd8fb8cd1d56bdcd7ee84e2ee0236473ea2323eca3e2b291af194aa",
  "degraded": [],
  "facts": {
   "branches": [
@@ -32390,7 +32409,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[临时规则闭合] dev 本机装载完成后取消「自动切换只记录不执行」，间隔完全按工具包",
-    "updated_at": "2026-12-13T04:13:32Z",
+    "updated_at": "2026-12-13T04:40:52Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/274"
    },
    {
@@ -33162,6 +33181,17 @@
     "title": "[M1验收试验2] 文员自动关单试验单（无原生关键字，勿人工处理）",
     "updated_at": "2026-12-11T06:28:32Z",
     "url": "https://github.com/by940528-sudo/muse-pings/issues/35"
+   },
+   {
+    "author": "by940528-sudo",
+    "body": "## 实测证据（2026-12-13，bai0 本机）\n\n- `git ls-files -s team` ＝ `100644`：分发到各成员机器的 team 文件天生没有可执行位。\n- bai0 巡查轮 13:36 实测失败：worker 以 `./team` 直跑遇 Permission denied，本轮未落戳（后由主聊天用 `python3 ./team` 补落）。\n- 用 `python3 ./team` 调用的成员不受影响，故此前未全队爆发；但任何直跑 `./team` 的调用都会撞上，新人接入同理。\n\n## 修法\n\n- 把 team 的仓内 mode 改为 100755（git update-index --chmod=+x team 后随工具分发），并顺手核对仓内其他被直跑的入口脚本 mode。\n- 关闭条件：mode 变更合入 main、任一成员本机更新后 `./team` 直跑成功留证。",
+    "created_at": "2026-12-13T04:40:54Z",
+    "number": 94,
+    "repo": "by940528-sudo/muse-pings",
+    "state": "open",
+    "title": "team 文件仓内 mode 100644、无可执行位：./team 直跑 Permission denied",
+    "updated_at": "2026-12-13T04:41:04Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/issues/94"
    }
   ],
   "prs": [
@@ -41506,28 +41536,28 @@
    }
   ]
  },
- "generated_at": 1797136601,
- "generated_at_iso": "2026-12-13T04:36:41Z",
+ "generated_at": 1797136871,
+ "generated_at_iso": "2026-12-13T04:41:11Z",
  "heartbeats": {
   "bai0": {
-   "at": 1797133912,
+   "at": 1797136654,
    "brief_gap": null,
-   "brief_ver": "44",
+   "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4865,
+   "quota_rem": 4916,
    "reason": "",
    "reset_at": 1797613560,
    "team_ver": "v24",
    "used_pct": 21
   },
   "bai1": {
-   "at": 1797135833,
+   "at": 1797136734,
    "brief_gap": null,
    "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4709,
+   "quota_rem": 4910,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v26",
@@ -41546,15 +41576,15 @@
    "used_pct": 11
   },
   "bai3": {
-   "at": 1797134060,
+   "at": 1797136756,
    "brief_gap": null,
-   "brief_ver": "44",
+   "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 45,
-   "quota_rem": 4853,
+   "quota_rem": 4907,
    "reason": "",
    "reset_at": 1797159840,
-   "team_ver": "v25",
+   "team_ver": "v26",
    "used_pct": 100
   },
   "bai4": {
@@ -41570,12 +41600,12 @@
    "used_pct": 100
   },
   "bai5": {
-   "at": 1797135930,
+   "at": 1797136819,
    "brief_gap": null,
    "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4700,
+   "quota_rem": 4904,
    "reason": "",
    "reset_at": 1797248640,
    "team_ver": "v26",
@@ -41606,12 +41636,12 @@
    "used_pct": 46
   },
   "bai8": {
-   "at": 1797136393,
+   "at": 1797136695,
    "brief_gap": null,
    "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 45,
-   "quota_rem": 4938,
+   "quota_rem": 4913,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v26",
@@ -41646,10 +41676,10 @@
    "200": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 2,
    "prs": 0
   },
-  "elapsed_ms": 513,
+  "elapsed_ms": 468,
   "errors": 0,
   "total": 6
  },
@@ -41669,7 +41699,7 @@
   "notes": [],
   "version": 1
  },
- "shadow_hash": "c811c7d7dcf7f0709bf475e9cfd6217839d9b45d4b64b71f5790e45b0790a71d",
+ "shadow_hash": "031f5fcb25db7078b3284269eeaed4d16e30f38181556195c2fe1f0c23964415",
  "shadow_state": {
   "1aad28cec397": {
    "absent": 0,
@@ -41692,7 +41722,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "278fbd886c13": {
    "absent": 0,
@@ -41715,7 +41745,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "27e2199fb649": {
    "absent": 0,
@@ -41738,7 +41768,7 @@
     }
    },
    "shown": true,
-   "streak": 188
+   "streak": 189
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -41761,7 +41791,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -41784,7 +41814,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "55659816f272": {
    "absent": 0,
@@ -41807,7 +41837,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "559db428edfd": {
    "absent": 0,
@@ -41830,7 +41860,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "593216b83726": {
    "absent": 0,
@@ -41853,7 +41883,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -41876,7 +41906,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -41899,7 +41929,7 @@
     }
    },
    "shown": true,
-   "streak": 253
+   "streak": 254
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -41922,7 +41952,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -41945,7 +41975,30 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
+  },
+  "84711d467afb": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797136855.0,
+    "evidence": "team 文件仓内 mode 改 100755（现 100644 直跑 Permission denied，bai0 巡查轮实测失败）；顺手核其他入口脚本 mode（muse-pings#94）",
+    "excluded": [],
+    "id": "84711d467afb",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1895",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "95db89f44898": {
    "absent": 0,
@@ -41968,7 +42021,7 @@
     }
    },
    "shown": true,
-   "streak": 169
+   "streak": 170
   },
   "a802eaac719c": {
    "absent": 0,
@@ -41991,7 +42044,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -42014,7 +42067,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "ade6bd318625": {
    "absent": 0,
@@ -42037,7 +42090,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -42060,7 +42113,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "bc530a237404": {
    "absent": 0,
@@ -42083,7 +42136,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -42106,7 +42159,7 @@
     }
    },
    "shown": true,
-   "streak": 297
+   "streak": 298
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -42129,7 +42182,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -42152,7 +42205,7 @@
     }
    },
    "shown": true,
-   "streak": 323
+   "streak": 324
   }
  },
  "version": 1,
@@ -42161,7 +42214,7 @@
   "by940528-sudo/muse-btc": "2026-12-13T02:49:49Z",
   "by940528-sudo/muse-exp": "2026-12-13T02:48:13Z",
   "by940528-sudo/muse-math": "2026-12-13T02:44:05Z",
-  "by940528-sudo/muse-ops": "2026-12-13T04:36:20Z",
-  "by940528-sudo/muse-pings": "2026-12-13T03:20:37Z"
+  "by940528-sudo/muse-ops": "2026-12-13T04:40:52Z",
+  "by940528-sudo/muse-pings": "2026-12-13T04:41:04Z"
  }
 }
