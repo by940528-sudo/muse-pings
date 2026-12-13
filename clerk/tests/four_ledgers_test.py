@@ -111,10 +111,17 @@ class WallclockScanTest(unittest.TestCase):
 PR_BODY = "Agent: bai2\n单：by940528-sudo/muse-ops#349\n执行人：bai2｜审查者：pool\n"
 
 
-def verdict_comment(cid, signer="bai9", action="changes", ts=NOW - 3600):
+def verdict_comment(cid, signer="bai9", action="changes", ts=NOW - 3600,
+                    sha="abc1234", reason="理由一二三"):
     return {"id": cid, "created_at": iso(ts),
             "author_association": "OWNER",
-            "body": f"[bai9 一审] /verdict {action}@abc1234 ｜ 理由一二三"}
+            "body": f"[{signer} 一审] /verdict {action}@{sha} ｜ {reason}"}
+
+
+def rereview_comment(cid, ts):
+    return {"id": cid, "created_at": iso(ts),
+            "author_association": "OWNER",
+            "body": "[bai2] 返工交件，请复审"}
 
 
 class XrepoRoundsTest(unittest.TestCase):
@@ -146,8 +153,12 @@ class XrepoRoundsTest(unittest.TestCase):
             [])
 
     def test_warning_and_exhausted_decide_row(self):
+        # 真轮次：每轮新头＋作者请复审交件信号（同头同结论重提
+        # 不计轮，见 test_same_head_same_verdict_repost_dedup）
         comments = [verdict_comment(101, ts=NOW - 7200),
-                    verdict_comment(102, ts=NOW - 3600)]
+                    rereview_comment(201, NOW - 5400),
+                    verdict_comment(102, ts=NOW - 3600, sha="def5678",
+                                    reason="理由四五六")]
         rows = [row(10, owner="bai9")]
         actions = clerk_mod.plan_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
@@ -157,7 +168,9 @@ class XrepoRoundsTest(unittest.TestCase):
                     if a["kind"] == "rounds-warning-row")
         self.assertEqual(warn["row"]["owner"], "pool")
         # 第三轮耗尽落 decide 行，当事人含作者与经手人
-        comments.append(verdict_comment(103, ts=NOW - 60))
+        comments += [rereview_comment(202, NOW - 1800),
+                     verdict_comment(103, ts=NOW - 60, sha="fed9012",
+                                     reason="理由七八九")]
         actions = clerk_mod.plan_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         dec = next(a for a in actions
@@ -165,6 +178,57 @@ class XrepoRoundsTest(unittest.TestCase):
         self.assertEqual(dec["row"]["kind"], "decide")
         parties = teamlib.parse_meta(dec["row"]["meta"])["parties"]
         self.assertEqual(set(parties.split(",")), {"bai2", "bai9"})
+
+    def test_same_head_same_verdict_repost_dedup(self):
+        # 板行 2244 活例形态（muse-pings PR #111 头 cbf86ffe）：
+        # 同一打回因机读行补提被原样重提三次，中间还有作者帖，
+        # 只计一轮、不落预警，重复来源落 rounds_skip
+        comments = [verdict_comment(101, ts=NOW - 7200),
+                    verdict_comment(102, ts=NOW - 5400),
+                    rereview_comment(201, NOW - 3600),
+                    verdict_comment(103, ts=NOW - 1800)]
+        rows = [row(10, owner="bai9")]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows, {})
+        kinds = [a["kind"] for a in actions]
+        self.assertNotIn("rounds-warning-row", kinds)
+        count = next(a for a in actions if a["kind"] == "rounds-count")
+        meta = teamlib.parse_meta(count["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "1")
+        self.assertIn("c101=1", meta["rounds_src"])
+        self.assertEqual(meta.get("rounds_skip"), "c102,c103")
+        # 重扫（meta 已落）：零新计、零新账
+        rows2 = [row(10, owner="bai9",
+                     meta=count["update"]["set"]["meta"])]
+        self.assertEqual(clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows2, {}), [])
+        # 首提已计、重提后到（分两轮扫描）：重提只落 skip 不计轮
+        rows3 = [row(10, owner="bai9", meta=teamlib.fmt_meta(
+            {"rounds": "1", "rounds_src": "c101=1"}))]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows3, {})
+        self.assertEqual([a["kind"] for a in actions
+                          if a["kind"] == "rounds-count"], [])
+        skip_act = next(a for a in actions
+                        if a["kind"] == "rounds-skip")
+        meta = teamlib.parse_meta(skip_act["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "1")
+        self.assertEqual(meta.get("rounds_skip"), "c102,c103")
+
+    def test_same_head_different_reason_counts(self):
+        # 同头不同结论是新判读：交件信号在场时计新轮
+        comments = [verdict_comment(101, ts=NOW - 7200),
+                    rereview_comment(201, NOW - 5400),
+                    verdict_comment(102, ts=NOW - 3600,
+                                    reason="另一处须修")]
+        rows = [row(10, owner="bai9")]
+        actions = clerk_mod.plan_xrepo_rounds(
+            "muse-ops", self._data(comments), rows, {})
+        count = next(a for a in actions if a["kind"] == "rounds-count")
+        meta = teamlib.parse_meta(count["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "2")
+        self.assertIn("rounds-warning-row",
+                      [a["kind"] for a in actions])
 
     def test_round_cmd_party_gate(self):
         comments = [
