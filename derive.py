@@ -233,6 +233,20 @@ APPEAR_STREAK = 2        # 义务出现须持续 ≥2 次 derive（§2.4 防抖�
 APPEAR_AGE = 300         # 或已持续 ≥5 分钟
 CONFLICT_POOL_AFTER = 3600   # 作者缺席/久等转 pool 阈值（§2.4 第 4 点）
 HEARTBEAT_STALE = 3600
+HEARTBEAT_STALE_SLOW = 7200   # 45 分钟档（bai0 恒 45／超 √t 线）放宽 ≥2 小时
+POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 teamlib.AUTO_ASSIGN_EXCLUDED 同口径；derive 零 IO 不 import teamlib，此处镜像常量、改口径两处同改）
+
+
+def heartbeat_stale_sec(member, hb=None):
+    """心跳过期时限按档取值（by940528-sudo/muse-ops#361）：bai0 恒
+    45 分钟档、心跳带 next_interval_min=45 者，时限 2 小时（漏一轮
+    不误判缺席/degraded）；其余 1 小时。与 teamlib.stamp_ttl_sec
+    同口径（戳面判读在 teamlib、义务派生面在此）。"""
+    if member in POOL_EXCLUDED:
+        return HEARTBEAT_STALE_SLOW
+    if str((hb or {}).get("next_interval_min") or "") == "45":
+        return HEARTBEAT_STALE_SLOW
+    return HEARTBEAT_STALE
 
 
 def _ob(kind, target_type, target, created, assignee=None, pool=False,
@@ -249,7 +263,11 @@ def _ob(kind, target_type, target, created, assignee=None, pool=False,
 
 
 def claimable_by(ob, member):
-    """池义务认领资格：涉事排除（decide/degraded/审查作者不可认领）。"""
+    """池义务认领资格：涉事排除（decide/degraded/审查作者不可认领）；
+    bai0 不认领池任务（ops#361），池义务对 bai0 恒不可认领，
+    点名义务走 assignee 进本人收件箱、不经本函数。"""
+    if member in POOL_EXCLUDED:
+        return False
     return bool(ob.get("pool")) and member not in ob.get("excluded", [])
 
 
@@ -410,7 +428,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
     for member, hb in sorted((heartbeats or {}).items()):
         at = parse_time((hb or {}).get("at"))
         if (hb or {}).get("degraded") or \
-                (at is not None and now - at > HEARTBEAT_STALE):
+                (at is not None
+                 and now - at > heartbeat_stale_sec(member, hb)):
             obs.append(_ob("degraded", "member", member,
                            at or now, pool=True, subtype="heartbeat",
                            excluded=[member],
@@ -429,8 +448,9 @@ def _candidates(fx, board, contracts, heartbeats, now):
 def _heartbeat_gone(heartbeats, member, now):
     if not member or not heartbeats or member not in heartbeats:
         return False
-    at = parse_time((heartbeats[member] or {}).get("at"))
-    return at is not None and now - at > HEARTBEAT_STALE
+    hb = heartbeats[member] or {}
+    at = parse_time(hb.get("at"))
+    return at is not None and now - at > heartbeat_stale_sec(member, hb)
 
 
 def _branch_fresh(fx, row, now):
@@ -515,3 +535,4 @@ def derive(facts, board, contracts, heartbeats, now, prev=None):
             "suspended": [o for o in present if o["suspended"]],
             "relay": relay, "actions": actions, "metrics": metrics,
             "notes": notes, "state": state}
+
