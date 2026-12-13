@@ -225,17 +225,78 @@ class CiStateHeadBindingTest(unittest.TestCase):
                                  for o in out["obligations"]), checks)
 
 
+class CancelledSupersededTest(unittest.TestCase):
+    """同名 cancelled 被 success 覆盖不判红（板行 2094 同步文员
+    板行 2063 _ci_name_state 口径到 derive ci_state/check_green）：
+    cancelled+success 两先后皆绿、cancelled 独存仍红、success 后
+    failure 仍红、cancelled+同名在跑 pending。"""
+
+    def ev(self, checks):
+        p = pr(checks=checks)
+        return (D.ci_state(p, NOW)[0],
+                D.eval_predicate(f"check_green(lint, {REPO}#1)",
+                                 {"prs": [p]}, NOW)["value"])
+
+    def test_cancelled_and_success_both_orders_green(self):
+        # cancelled 先、success 后（重跑回绿）
+        self.assertEqual(self.ev([
+            check(conclusion="cancelled", at=OLD),
+            check(conclusion="success", at=OLD + 600)]),
+            ("green", True))
+        # success 先、cancelled 后（concurrency 取消重复跑，
+        # 活例 by940528-sudo/muse-pings#99）：不判红
+        self.assertEqual(self.ev([
+            check(conclusion="success", at=OLD),
+            check(conclusion="cancelled", at=OLD + 600)]),
+            ("green", True))
+        # 先后不明（同时刻无 id）：优先级兜底 success 覆盖
+        self.assertEqual(self.ev([
+            check(conclusion="cancelled", at=OLD),
+            check(conclusion="success", at=OLD)]),
+            ("green", True))
+
+    def test_cancelled_alone_still_red(self):
+        self.assertEqual(self.ev([check(conclusion="cancelled")]),
+                         ("red", False))
+        # cancelled + 另一名绿：聚合仍红、红项只报 cancelled 名
+        p = pr(checks=[check(conclusion="cancelled"),
+                       check(name="shadow")])
+        self.assertEqual(D.ci_state(p, NOW), ("red", ["lint"]))
+
+    def test_failure_after_success_still_red(self):
+        self.assertEqual(self.ev([
+            check(conclusion="success", at=OLD),
+            check(conclusion="failure", at=OLD + 600)]),
+            ("red", False))
+        # success 后 failure 再 cancelled：硬失败在 success 后，
+        # cancelled 不掩盖，仍红
+        self.assertEqual(self.ev([
+            check(conclusion="success", at=OLD),
+            check(conclusion="failure", at=OLD + 300),
+            check(conclusion="cancelled", at=OLD + 600)]),
+            ("red", False))
+
+    def test_cancelled_plus_running_pending(self):
+        self.assertEqual(self.ev([
+            check(conclusion="cancelled", at=OLD),
+            check(status="in_progress", conclusion="",
+                  at=OLD + 600)]),
+            ("pending", None))
+
+
 class WorldioChecksTest(unittest.TestCase):
     def test_fetch_checks_precise_and_403(self):
         def api_ok(method, repo, path):
             return 200, {"total_count": 1, "check_runs": [{
-                "name": "lint", "status": "completed",
+                "id": 42, "name": "lint", "status": "completed",
                 "conclusion": "failure",
                 "completed_at": "2026-12-13T01:05:00Z",
                 "html_url": "https://example.invalid/c"}]}
         p = pr()
         worldio._fetch_checks(worldio.RestMeter(api_ok), p)
         self.assertEqual(p["checks"][0]["conclusion"], "failure")
+        # id 保留供同名多跑判先后（板行 2063/2094）
+        self.assertEqual(p["checks"][0]["id"], 42)
         self.assertEqual(p["checks"][0]["source"], "check-runs")
         self.assertEqual(p["checks_head_sha"], "abc1234def")
 

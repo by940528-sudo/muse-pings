@@ -358,6 +358,9 @@ def _fetch_checks(meter, pr):
     pr["checks"] = [{
         "name": c.get("name") or "", "status": c.get("status") or "",
         "conclusion": c.get("conclusion") or "", "head_sha": sha,
+        # id 单调供同名多跑判先后（cancelled 被 success 覆盖不
+        # 判红，板行 2063/2094）；缺失记 0 由时刻/优先级兜底。
+        "id": c.get("id") if isinstance(c.get("id"), int) else 0,
         "at": c.get("completed_at") or c.get("started_at") or "",
         "source": "check-runs", "url": c.get("html_url") or "",
     } for c in runs]

@@ -233,10 +233,71 @@ def _head_match(check_sha, head):
     return head.startswith(check_sha) or check_sha.startswith(head)
 
 
+def _check_order(c):
+    """同一检查多跑的先后键：check-run id 单调递增最可靠，其次
+    完成/开始时刻。两者皆缺时为 (0, 0)，由 _effective_check 的
+    结论优先级兜底判读（同文员 _ci_run_order，板行 2063）。"""
+    rid = c.get("id")
+    return (rid if isinstance(rid, int) and not isinstance(rid, bool)
+            else 0, _check_at(c))
+
+
+def _effective_check(current):
+    """同名检查在当前头的多跑 -> (state, 有效结论)，state ∈
+    green/red/pending/unknown。只认有效结论一跑：以最新完成跑
+    为准（重跑覆盖旧结论）；cancelled 不是对代码的裁决——
+    concurrency 取消重复跑时同名常有 cancelled 与 success 并存
+    （活例 by940528-sudo/muse-pings#99 头 b137906，板行 2063
+    文员 _ci_name_state 已修、板行 2094 同步 derive 侧），同名
+    已有 success 且其后无硬失败时 cancelled 不判红（cancelled
+    后于 success 亦然）；cancelled 独存仍 red；cancelled 后同名
+    在跑 pending。先后键全缺时结论优先级兜底：硬失败 >
+    success/绿/不可判读 > cancelled——success 覆盖 cancelled
+    判绿，failure 与 success 并存分不清先后保守判红。已红不因
+    同名重跑在飞改判（红已成事实，回绿后自然转绿）；判绿前同名
+    更新一跑在飞则 pending，不抢先判绿。不可判读结论落
+    unknown，不被旧绿掩盖。"""
+    completed = [c for c in current if c.get("status") == "completed"]
+    running = [c for c in current if c.get("status") != "completed"]
+    if not completed:
+        return "pending", ""
+
+    def prio(c):
+        concl = str(c.get("conclusion") or "")
+        if concl in CHECK_RED_CONCLUSIONS and concl != "cancelled":
+            return 3
+        return 1 if concl == "cancelled" else 2
+
+    latest = max(completed, key=lambda c: (_check_order(c), prio(c)))
+    concl = str(latest.get("conclusion") or "")
+    if concl == "cancelled":
+        successes = [c for c in completed
+                     if c.get("conclusion") == "success"]
+        if successes:
+            last_ok = max(_check_order(c) for c in successes)
+            hard_after = any(
+                str(c.get("conclusion") or "") in CHECK_RED_CONCLUSIONS
+                and c.get("conclusion") != "cancelled"
+                and _check_order(c) > last_ok for c in completed)
+            if not hard_after:
+                concl = "success"  # 被同名 success 覆盖，不判红
+    if concl == "cancelled" and any(
+            _check_order(c) >= _check_order(latest) for c in running):
+        return "pending", concl  # 取消后同名重跑在飞，等结论
+    if concl in CHECK_RED_CONCLUSIONS:
+        return "red", concl
+    if any(_check_order(c) >= _check_order(latest) for c in running):
+        return "pending", concl  # 更新一跑在飞，不抢先判绿
+    if concl in CHECK_GREEN_CONCLUSIONS:
+        return "green", concl
+    return "unknown", concl
+
+
 def check_green_value(pr, check_name):
     """命名检查在 PR 当前头的三值 -> {value, reason}（§2.2）。
     绿=true；红=false；在跑/未出现/事实未取到/头不符=unknown 带原因。
-    同名多跑取最新一跑（重跑覆盖旧结论）。"""
+    同名多跑只认有效结论一跑（_effective_check，板行 2094 同步
+    文员板行 2063 口径：cancelled 被同名 success 覆盖不判红）。"""
     name = str(check_name or "").strip()
     if not name:
         return _tri(None, "check_green 缺检查名")
@@ -256,14 +317,13 @@ def check_green_value(pr, check_name):
             return _tri(None, f"检查 {name} 读数未带 head_sha，"
                         "不计当前头，待带头读数")
         return _tri(None, f"检查 {name} 读数头与 PR 当前头不符，待新头读数")
-    latest = max(current, key=_check_at)
-    if latest.get("status") != "completed":
-        return _tri(None, f"检查 {name} 在跑（{latest.get('status') or '未知状态'}）")
-    concl = str(latest.get("conclusion") or "")
-    if concl in CHECK_GREEN_CONCLUSIONS:
+    state, concl = _effective_check(current)
+    if state == "green":
         return _tri(True)
-    if concl in CHECK_RED_CONCLUSIONS:
+    if state == "red":
         return _tri(False, f"检查 {name} 红（{concl}）")
+    if state == "pending":
+        return _tri(None, f"检查 {name} 在跑，待同名最新一跑结论")
     return _tri(None, f"检查 {name} 结论不可判读（{concl or '空'}）")
 
 
@@ -289,32 +349,31 @@ def ci_state(pr, now):
             # _ci_state 既有口径，不改）。
             return "green", []
         head = pr.get("head_sha") or ""
-        # 按检查名分组：每名只认当前头最新一跑；某名在当前头无
-        # 读数（旧头/无头）即该名未判读，聚合不得落 green。
+        # 按检查名分组：每名只认当前头有效结论一跑
+        # （_effective_check，同文员 _ci_name_state：cancelled 被
+        # 同名 success 覆盖不判红、cancelled+同名在跑 pending，
+        # 板行 2063/2094）；某名在当前头无读数（旧头/无头）即
+        # 该名未判读，聚合不得落 green。
         by_name = {}
         for c in checks:
             if isinstance(c, dict):
                 by_name.setdefault(str(c.get("name") or ""), []).append(c)
         if not by_name:
             return "unknown", []
-        runs, unbound = [], False
-        for named in by_name.values():
+        states, unbound = {}, False
+        for name, named in by_name.items():
             current = [c for c in named
                        if _head_match(c.get("head_sha") or "", head)]
             if not current:
                 unbound = True
                 continue
-            runs.append(max(current, key=_check_at))
-        failed = [str(c.get("name") or "") for c in runs
-                  if c.get("conclusion") in CHECK_RED_CONCLUSIONS]
+            states[name] = _effective_check(current)[0]
+        failed = [name for name, s in states.items() if s == "red"]
         if failed:
             return "red", sorted(failed)
-        if any(c.get("status") != "completed" for c in runs):
+        if "pending" in states.values():
             return "pending", []
-        if unbound:
-            return "unknown", []
-        if any(str(c.get("conclusion") or "")
-               not in CHECK_GREEN_CONCLUSIONS for c in runs):
+        if unbound or "unknown" in states.values():
             return "unknown", []
         return "green", []
     ms = str(pr.get("mergeable") or "")
