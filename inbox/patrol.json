@@ -1,19 +1,19 @@
 {
  "schema": 1,
- "generated_at": 1797184526,
- "generated_jst": "2026-12-14 02:55",
+ "generated_at": 1797198582,
+ "generated_jst": "2026-12-14 06:49",
  "wake": true,
  "reasons": [
-  "卡住 6 项（blocker_idle×2、board_gh_conflict×1、pr_changes_no_rework×1、ready_unclaimed×2）"
+  "卡住 8 项（blocker_idle×4、board_gh_conflict×2、pr_no_review_row×1、ready_unclaimed×1）"
  ],
- "hash": "2173857626b2ab562091c2c0e4231b60df9f55af5a5e9053eb91e68383add591",
- "count": 6,
+ "hash": "3684baf2ac2a674846e9f6ae5492aada6baa5241370a498885719a8e5f956d48",
+ "count": 8,
  "findings": [
   {
    "category": "blocker_idle",
    "row_id": 1503,
    "owner": "bai1",
-   "waiting_on": "#1503（owner pool）等 #1497（owner bai1，ready）已 705 分钟，#1497 自 updated 起静默 145 分钟；下游共 5 行受影响（#1503、#1891、#2241、#2405、#2406）",
+   "waiting_on": "#1503（owner pool）等 #1497（owner bai1，doing）已 940 分钟，#1497 自 updated 起静默 82 分钟；下游共 5 行受影响（#1503、#1891、#2241、#2405、#2406）",
    "since": 1797142171,
    "action": "催 bai1 推进或收口 #1497（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -28,7 +28,7 @@
    "category": "blocker_idle",
    "row_id": 1891,
    "owner": "bai1",
-   "waiting_on": "#1891（owner pool）等 #1497（owner bai1，ready）已 686 分钟，#1497 自 updated 起静默 145 分钟；下游共 5 行受影响（#1503、#1891、#2241、#2405、#2406）",
+   "waiting_on": "#1891（owner pool）等 #1497（owner bai1，doing）已 920 分钟，#1497 自 updated 起静默 82 分钟；下游共 5 行受影响（#1503、#1891、#2241、#2405、#2406）",
    "since": 1797143365,
    "action": "催 bai1 推进或收口 #1497（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -40,51 +40,89 @@
    ]
   },
   {
-   "category": "ready_unclaimed",
-   "row_id": 1482,
+   "category": "blocker_idle",
+   "row_id": 2311,
+   "owner": "bai1",
+   "waiting_on": "#2311（owner bai5）等 #2446（owner bai1，doing）已 199 分钟，#2446 自 updated 起静默 68 分钟",
+   "since": 1797186620,
+   "action": "催 bai1 推进或收口 #2446（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    2311
+   ]
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 2511,
    "owner": "pool",
-   "waiting_on": "池中无人认领",
-   "since": 1797097898,
-   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+   "waiting_on": "#2511（owner bai7）等 #2545（owner pool，ready）已 187 分钟，#2545 自 updated 起静默 177 分钟；下游共 3 行受影响（#2511、#2587、#2590）",
+   "since": 1797187333,
+   "action": "催 pool 推进或收口 #2545（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    2511,
+    2587,
+    2590
+   ]
   },
   {
    "category": "ready_unclaimed",
-   "row_id": 1490,
+   "row_id": 1483,
    "owner": "pool",
    "waiting_on": "池中无人认领",
-   "since": 1797097925,
+   "since": 1797097903,
    "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "pr_no_review_row",
+   "row_id": null,
+   "owner": "pool",
+   "ref": "ops#448",
+   "waiting_on": "ops#448 无待审行（PR 开着没人审）",
+   "since": null,
+   "action": "文员对账应已补行；仍缺则手工落待审行（kind=review、ref 指向该 PR）"
   },
   {
    "category": "board_gh_conflict",
-   "row_id": 2411,
-   "owner": "bai5",
-   "ref": "ops#384",
-   "waiting_on": "ops#384 已关闭但行 #2411 未 done",
+   "row_id": 2545,
+   "owner": "pool",
+   "ref": "math#57",
+   "waiting_on": "math#57 已合入但行 #2545 未 done",
    "since": null,
    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
   },
   {
-   "category": "pr_changes_no_rework",
-   "row_id": null,
-   "owner": "bai7",
-   "ref": "math#52",
-   "waiting_on": "math#52 已打回（/verdict changes@57b8c005）但作者 bai7 名下无活行、亦无待审行——结论只落评论，返工无人欠",
-   "since": 1797182421,
-   "action": "给作者 bai7 落返工行（kind=work、ref 指向 math#52、行内指到打回评论）；作者交件时须同落复审行"
+   "category": "board_gh_conflict",
+   "row_id": 2619,
+   "owner": "bai2",
+   "ref": "ops#261",
+   "waiting_on": "ops#261 已关闭但行 #2619 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
   }
  ],
- "expected_waiting": [],
+ "expected_waiting": [
+  {
+   "category": "expected_waiting",
+   "kind": "not_before",
+   "row_id": 2561,
+   "owner": "pool",
+   "not_before": 1798729200,
+   "not_before_approved": "by940528-sudo/muse-ops#443 关闭条件明定：影子期全窗口至 2027-01-01＋额度重置后首周复测，事件驱动非纯等待",
+   "affected_row_ids": [],
+   "waiting_on": "#2561（owner pool）not_before 未到，下游 0 行预期等待（用户批准长等，出处 by940528-sudo/muse-ops#443 关闭条件明定：影子期全窗口至 2027-01-01＋额度重置后首周复测，事件驱动非纯等待）",
+   "since": null,
+   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
+  }
+ ],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": []
  },
  "error": null,
  "rest": {
-  "delta": 144,
-  "used_before": 1823,
-  "used_after": 1967,
-  "remaining_after": 3033,
-  "reset": 1797186853
+  "delta": 177,
+  "used_before": 992,
+  "used_after": 1169,
+  "remaining_after": 3831,
+  "reset": 1797201289
  }
 }
