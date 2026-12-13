@@ -595,6 +595,27 @@ class FetchRefspecTest(unittest.TestCase):
             self.assertNotIn('"fetch", "-q", "origin"', src, rel)
             self.assertNotIn("['fetch', '-q', 'origin'", src, rel)
 
+class DispatchedTsTest(unittest.TestCase):
+    """teamlib.dispatched_ts 回归（2026-12-13 aeae1c996 仓改名提交误删
+    ops#309 判据段，team next 在 fmt_row 转调时 AttributeError 崩溃）。"""
+
+    def test_with_marker(self):
+        self.assertEqual(
+            teamlib.dispatched_ts({"meta": "dispatched=1797157776"}),
+            1797157776)
+
+    def test_without_marker(self):
+        self.assertEqual(teamlib.dispatched_ts({"meta": ""}), 0)
+        self.assertEqual(teamlib.dispatched_ts({}), 0)
+        self.assertEqual(teamlib.dispatched_ts(None), 0)
+
+    def test_bad_value(self):
+        self.assertEqual(
+            teamlib.dispatched_ts({"meta": "dispatched=abc"}), 0)
+        self.assertEqual(
+            teamlib.dispatched_ts({"meta": "dispatched=-1"}), 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
