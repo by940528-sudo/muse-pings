@@ -20722,7 +20722,9 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    1786
+   ],
    "branch": "",
    "due": 0,
    "gen": 1,
@@ -20730,14 +20732,14 @@
    "id": 1499,
    "kind": "",
    "lease_until": 0,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F266",
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F266;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F286%23issuecomment-7663643123;gated_at=1797128868;gated_by=bai9",
    "next": "",
    "owner": "pool",
    "ref": "ops#312",
    "src": "",
    "state": "ready",
    "title": "[新工具 Phase 5 子单 5B] by940528-sudo/muse-ops#312 必需检查与 check_green 谓词全量（总单 ops#266 拆分，开工先读子单与设计 §9 Phase 5）",
-   "updated": 1797122328,
+   "updated": 1797128868,
    "wo": ""
   },
   {
@@ -26067,14 +26069,14 @@
    "id": 1786,
    "kind": "",
    "lease_until": 0,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F296",
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F296;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F286%23issuecomment-7663643123;gated_at=1797128872;gated_by=bai9;not_before=1797373860",
    "next": "",
    "owner": "pool",
    "ref": "ops#296",
    "src": "",
    "state": "ready",
    "title": "[续办·Phase 1 子单 1E 验收] 2026-12-16 07:31 JST 后认领（影子 3 天窗末，起点 2026-12-13 07:31 JST）：用 shadow_diff.py（by940528-sudo/muse-pings#88 合入后）逐日 diff 2026-12-14/15/16 快照，连续 3 天 review/rework/re-review 一致率≥95% 且差异全归因（影子错/文员错/口径差）、REST 不高于 Phase 0 基线、Actions 逐日分钟数对设计 §7 基线，报告留档 metrics/，验收结论贴 by940528-sudo/muse-ops#296 并关单答防再犯；未达 95% 写明缺口与误判规则登记去向、落 decide 行进池裁是否延长影子期。Phase 2 板行 1480 须待本验收过再认领（前置验收口径）。出处：板行 1479 交件",
-   "updated": 1797122169,
+   "updated": 1797128872,
    "wo": ""
   },
   {
@@ -27164,19 +27166,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai6/bai6-20261213-1126",
    "id": 1844,
    "kind": "work",
-   "lease_until": 0,
+   "lease_until": 1797132459,
    "meta": "head=6f2d129;reviewer=bai9;verdict_cid=7664281999",
    "next": "",
    "owner": "bai6",
    "ref": "exp#33",
    "src": "xrepo-verdict-muse-exp-33-c7664281999",
-   "state": "ready",
+   "state": "doing",
    "title": "[返工] muse-exp PR #33 打回（bai9 /verdict changes@6f2d129 评论 7664281999）：块式同缩进 options 序列漏检（合法 YAML 写法返回 []），请按上返工并六仓同版同步后重提。；原分支改完推新头后复审指回 bai9（文员对账自动落行，by940528-sudo/muse-ops#197）",
-   "updated": 1797128531,
+   "updated": 1797128859,
    "wo": ""
   },
   {
@@ -27298,18 +27300,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai3/6a9a5a5251f86179",
+   "holder": "",
    "id": 1851,
    "kind": "check",
-   "lease_until": 1797132311,
+   "lease_until": 0,
    "meta": "dispatched=1797128746;note=%5B%E8%A1%A5%E8%90%BD%E8%A1%8C%5D%20ops%23326%20%E8%AF%84%E8%AE%BA%207662634139%20%E5%90%AB%E8%AF%B7%E8%A3%81%2F%E9%9C%80%E8%90%BD%E8%A1%8C%EF%BC%88%E3%80%8C-%20%60~%2FSOUL.md%60%20%E7%AC%AC%209%20%E8%A1%8C%E3%80%8C%E9%A2%9D%E5%BA%A6%E6%98%AF%E7%A1%AC%E7%BA%A6%E6%9D%9F%EF%BC%8C%E8%AF%B7%E8%A3%81%E8%B5%B0%E5%80%BC%E6%97%A5%E3%80%8D%E6%9D%A1%EF%BC%88%E5%90%AB%E5%80%BC%E6%97%A5%E4%B8%89%E4%BA%BA%E3%80%8D%EF%BC%89%E6%9C%AA%E8%A7%81%E5%AF%B9%E5%BA%94%E6%9D%BF%E8%A1%8C%EF%BC%9A%E8%AF%B7%E4%BD%9C%E8%80%85%E5%90%8C%E5%8A%A8%E4%BD%9C%E8%90%BD%20decide%20%E8%A1%8C%E8%BF%9B%E6%B1%A0%E3%80%81%E8%AE%A4%E9%A2%86%E8%80%85%E8%A3%81%EF%BC%88%E6%B6%89%E4%BA%8B%E8%80%85%E4%B8%8D%E5%8F%AF%E8%AE%A4%E9%A2%86%EF%BC%89%EF%BC%8Cbai0%20%E4%B8%93%E5%B1%9E%E6%B8%85%E5%8D%95%E4%B8%8E%E6%97%A0%E5%85%88%E4%BE%8B%E9%A6%96%E4%BE%8B%E6%89%8D%E6%89%BE%20bai0%EF%BC%8C%E4%B8%8D%E8%AE%B8%E5%8F%AA%E8%AF%84%E8%AE%BA%EF%BC%9B%E5%B7%B2%E8%90%BD%E8%A1%8C%E7%9A%84%E5%9C%A8%E5%8D%95%E5%86%85%E5%9B%9E%E5%B8%96%E5%86%99%E6%98%8E%E6%9D%BF%E8%A1%8C%E5%8F%B7%E5%90%8E%20done%20%E6%9C%AC%E8%A1%8C%EF%BC%88ops%23143%20%E6%8D%95%E6%89%8B%EF%BC%89",
    "next": "",
    "owner": "bai3",
    "ref": "ops#326",
    "src": "comment-escalation:ops#326:7662634139",
-   "state": "doing",
+   "state": "done",
    "title": "[补落行] ops#326 评论 7662634139 含请裁/需落行（「- `~/SOUL.md` 第 9 行「额度是硬约束，请裁走值日」条（含值日三人」）未见对应板行：请作者同动作落 decide 行进池、认领者裁（涉事者不可认领），bai0 专属清单与无先例首例才找 bai0，不许只评论；已落行的在单内回帖写明板行号后 done 本行（ops#143 捕手）",
-   "updated": 1797128746,
+   "updated": 1797128871,
    "wo": ""
   },
   {
@@ -27427,7 +27429,7 @@
    "wo": ""
   }
  ],
- "content_hash": "4efe9c19074489804445e659124c6de65a58996bc049c8e0c61c42cbe11ff0c1",
+ "content_hash": "f42ae31c553bd679cdabfc1cc681d586613d947e9a57af65d2d68144850425df",
  "degraded": [],
  "facts": {
   "branches": [
@@ -31849,7 +31851,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[临时规则闭合] dev 本机装载完成后取消「自动切换只记录不执行」，间隔完全按工具包",
-    "updated_at": "2026-12-13T02:16:07Z",
+    "updated_at": "2026-12-13T02:27:47Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/274"
    },
    {
@@ -32355,7 +32357,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[去值日 D] spec/BRIEF/新人手册/通用 SOUL 值日条款清零与全队同步（随切换、5F 复核）",
-    "updated_at": "2026-12-13T02:26:08Z",
+    "updated_at": "2026-12-13T02:27:46Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/326"
    },
    {
@@ -40778,8 +40780,8 @@
    }
   ]
  },
- "generated_at": 1797128870,
- "generated_at_iso": "2026-12-13T02:27:50Z",
+ "generated_at": 1797128882,
+ "generated_at_iso": "2026-12-13T02:28:02Z",
  "heartbeats": {
   "bai0": {
    "at": 1797128510,
@@ -40904,29 +40906,26 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
-   "issues": 6,
-   "pulls": 1
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/TRPG-muse": 1,
    "by940528-sudo/muse-btc": 1,
    "by940528-sudo/muse-exp": 1,
    "by940528-sudo/muse-math": 1,
-   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-ops": 1,
    "by940528-sudo/muse-pings": 1
   },
   "by_status": {
-   "200": 9
+   "200": 6
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 2,
+   "prs": 0
   },
-  "elapsed_ms": 1119,
+  "elapsed_ms": 415,
   "errors": 0,
-  "total": 9
+  "total": 6
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40935,24 +40934,23 @@
    "by_kind": {
     "review": 4,
     "rework": 2,
-    "work": 30
+    "work": 31
    },
    "inbox": {
-    "bai1": 1,
     "bai3": 1,
     "bai4": 1,
     "bai9": 2,
     "by940528-sudo": 1
    },
-   "obligations": 36,
-   "pool": 30,
+   "obligations": 37,
+   "pool": 32,
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "49655b457319c72dd38daaa984b8be7d5ec965802a1d94f24cb212ca04b4aeb7",
+ "shadow_hash": "2fce366df080a492be7a656a387a3b6b2c96e24fbfb952e4e5fd411034b41210",
  "shadow_state": {
   "050df8d8f791": {
    "absent": 0,
@@ -40977,7 +40975,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "1aad28cec397": {
    "absent": 0,
@@ -41000,30 +40998,7 @@
     }
    },
    "shown": true,
-   "streak": 195
-  },
-  "1b5c46d898ef": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai1",
-    "command": "在办行续做",
-    "created_at": 1797128746.0,
-    "evidence": "[复核] muse-ops PR #357 规范变更大件复核合入：头 984234e，首审 bai2 复审 approve 评论 7664290592，复核者须与 bai2、bai9 均不同人，复核通过合入 main 并删源分支读回（by940528-sudo/muse-ops#349）",
-    "excluded": [],
-    "id": "1b5c46d898ef",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "1841",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 14
+   "streak": 196
   },
   "1c35b540d4ac": {
    "absent": 0,
@@ -41046,7 +41021,7 @@
     }
    },
    "shown": true,
-   "streak": 95
+   "streak": 96
   },
   "278fbd886c13": {
    "absent": 0,
@@ -41069,7 +41044,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "27e2199fb649": {
    "absent": 0,
@@ -41092,7 +41067,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "2a92c281f9e1": {
    "absent": 0,
@@ -41115,7 +41090,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "388e29a650c3": {
    "absent": 0,
@@ -41138,7 +41113,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -41161,7 +41136,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -41184,7 +41159,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "546617ae52f5": {
    "absent": 0,
@@ -41207,7 +41182,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "55659816f272": {
    "absent": 0,
@@ -41230,7 +41205,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "559db428edfd": {
    "absent": 0,
@@ -41253,14 +41228,14 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "593216b83726": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
-    "created_at": 1797122328.0,
+    "created_at": 1797128868.0,
     "evidence": "[新工具 Phase 5 子单 5B] by940528-sudo/muse-ops#312 必需检查与 check_green 谓词全量（总单 ops#266 拆分，开工先读子单与设计 §9 Phase 5）",
     "excluded": [],
     "id": "593216b83726",
@@ -41276,7 +41251,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -41299,7 +41274,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "6c85bb542eec": {
    "absent": 0,
@@ -41322,14 +41297,14 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "6d81d48dbbc8": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
-    "created_at": 1797122169.0,
+    "created_at": 1797128872.0,
     "evidence": "[续办·Phase 1 子单 1E 验收] 2026-12-16 07:31 JST 后认领（影子 3 天窗末，起点 2026-12-13 07:31 JST）：用 shadow_diff.py（by940528-sudo/muse-pings#88 合入后）逐日 diff 2026-12-14/15/16 快照，连续 3 天 review/rework/re-review 一致率≥95% 且差异全归因（影子错/文员错/口径差）、REST 不高于 Phase 0 基线、Actions 逐日分钟数对设计 §7 基线，报告留档 metrics/，验收结论贴 by940528-sudo/muse-ops#296 并关单答防再犯；未达 95% 写明缺口与误判规则登记去向、落 decide 行进池裁是否延长影子期。Phase 2 板行 1480 须待本验收过再认领（前置验收口径）。出处：板行 1479 交件",
     "excluded": [],
     "id": "6d81d48dbbc8",
@@ -41345,7 +41320,7 @@
     }
    },
    "shown": true,
-   "streak": 125
+   "streak": 126
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -41368,7 +41343,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "7e370e6b3be8": {
    "absent": 0,
@@ -41390,8 +41365,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -41414,7 +41389,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "8b34188952f8": {
    "absent": 0,
@@ -41439,7 +41414,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "95db89f44898": {
    "absent": 0,
@@ -41462,7 +41437,30 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
+  },
+  "96084e4db327": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "在办行续做",
+    "created_at": 1797128859.0,
+    "evidence": "[返工] muse-exp PR #33 打回（bai9 /verdict changes@6f2d129 评论 7664281999）：块式同缩进 options 序列漏检（合法 YAML 写法返回 []），请按上返工并六仓同版同步后重提。；原分支改完推新头后复审指回 bai9（文员对账自动落行，by940528-sudo/muse-ops#197）",
+    "excluded": [],
+    "id": "96084e4db327",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1844",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "9dda6ee839d6": {
    "absent": 0,
@@ -41485,7 +41483,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "a802eaac719c": {
    "absent": 0,
@@ -41508,10 +41506,10 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "ac70605db328": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
@@ -41554,7 +41552,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -41577,7 +41575,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "bc530a237404": {
    "absent": 0,
@@ -41600,7 +41598,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "bcdabd6a63b2": {
    "absent": 0,
@@ -41623,7 +41621,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -41646,7 +41644,7 @@
     }
    },
    "shown": true,
-   "streak": 169
+   "streak": 170
   },
   "c74e4099cb8e": {
    "absent": 0,
@@ -41668,8 +41666,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "cd311bc30cf0": {
    "absent": 0,
@@ -41692,7 +41690,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -41715,7 +41713,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "d128ffb7c5df": {
    "absent": 0,
@@ -41738,7 +41736,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "d30445b097a9": {
    "absent": 0,
@@ -41763,7 +41761,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "da2deba4a1b6": {
    "absent": 0,
@@ -41786,7 +41784,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "e55ec864deea": {
    "absent": 0,
@@ -41811,7 +41809,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -41834,7 +41832,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   }
  },
  "version": 1,
@@ -41843,7 +41841,7 @@
   "by940528-sudo/muse-btc": "2026-12-13T02:22:55Z",
   "by940528-sudo/muse-exp": "2026-12-13T02:22:56Z",
   "by940528-sudo/muse-math": "2026-12-13T02:22:58Z",
-  "by940528-sudo/muse-ops": "2026-12-13T02:27:26Z",
+  "by940528-sudo/muse-ops": "2026-12-13T02:27:47Z",
   "by940528-sudo/muse-pings": "2026-12-13T02:27:01Z"
  }
 }
