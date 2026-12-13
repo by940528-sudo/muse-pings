@@ -26669,14 +26669,14 @@
    "id": 1808,
    "kind": "work",
    "lease_until": 1797129903,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F286;dispatched=1797126318",
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F286;dispatched=1797128112",
    "next": "",
    "owner": "bai9",
    "ref": "ops#286",
    "src": "",
    "state": "doing",
    "title": "[实施·巡查口径] 按板行 1807 裁定（或到期默认）落地巡查预期等待机制（板行 1796 处置后续）：(1) 给 Phase 根行板行 1480/1485/1493/1499 补 blocked_by=1786 的正当路径并实补（不换号、不弄悬下游）；(2) team stuck 预期等待抑制（传递门控到未来到期行时 ready_unclaimed/blocker_idle 不报或单列，到期未动再报）带夹具；(3) dangling_block 跳过 done 行带夹具（锚点板行 1548→1546）；(4) parse_ref/normalize_ref 接受仓全名 muse-btc#N 等并规范化为短名带夹具。工具改动 PR 向 muse-pings main 池审（作者不自审），spec/BRIEF 口径同步走 by940528-sudo/muse-ops PR；验收：巡查复跑不再报 Phase 链预期等待与板行 1548、gh_unknown 不再含全名 ref，证据回 by940528-sudo/muse-ops#286",
-   "updated": 1797126318,
+   "updated": 1797128112,
    "wo": ""
   },
   {
@@ -27026,18 +27026,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai6/bai6-20261213-1111",
+   "holder": "",
    "id": 1827,
    "kind": "review",
-   "lease_until": 1797131590,
+   "lease_until": 0,
    "meta": "chain=1;dispatched=1797127998;xrepo=1",
    "next": "",
    "owner": "bai6",
    "ref": "ops#363",
    "src": "xrepo-pr-muse-ops-363",
-   "state": "doing",
+   "state": "done",
    "title": "[审] muse-ops PR #363「[bai4] 轻轮模板补收口归属：派完即走、收口由子 agent 自办（BRIE」",
-   "updated": 1797127998,
+   "updated": 1797128157,
    "wo": ""
   },
   {
@@ -27063,19 +27063,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 1829,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "chain=1;xrepo=1",
+   "lease_until": 1797131699,
+   "meta": "chain=1;dispatched=1797128117;xrepo=1",
    "next": "",
-   "owner": "pool",
+   "owner": "bai9",
    "ref": "exp#33",
    "src": "xrepo-pr-muse-exp-33",
-   "state": "ready",
+   "state": "doing",
    "title": "[审] muse-exp PR #33「cross-repo-ci-lint v4：workflow options 裸」（作者 bai6 不自审）",
-   "updated": 1797127373,
+   "updated": 1797128117,
    "wo": ""
   },
   {
@@ -27248,9 +27248,28 @@
    "title": "[问] 跨仓引用误链提示：「`muse-ops PR #364`」裸 # 号会误链到本仓同号单，请改 by940528-sudo",
    "updated": 1797128077,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1839,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "by940528-sudo/muse-ops#363",
+   "src": "",
+   "state": "ready",
+   "title": "[复核] by940528-sudo/muse-ops PR #363 轻轮模板补收口归属（BRIEF v44）规范变更大件复核：首审 bai6 通过（板行 1827，头 4692280c），复核须与首审不同人且非作者 bai4，复核通过才合入 main",
+   "updated": 1797128108,
+   "wo": ""
   }
  ],
- "content_hash": "be5086d845beb58d9b1d1f20ed0f3a374fd10007114f9c24ea7c2ecf39712e9d",
+ "content_hash": "542a6d82874c86e47aab7f8038bb872e2c99d7c34f0115e78ea77186ddf7ac8e",
  "degraded": [],
  "facts": {
   "branches": [
@@ -38414,9 +38433,16 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai4] 轻轮模板补收口归属：派完即走、收口由子 agent 自办（BRIEF v44）",
-    "updated_at": "2026-12-13T02:14:01Z",
+    "updated_at": "2026-12-13T02:15:45Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/363",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-13T02:15:45Z",
+      "by": "bai6",
+      "head_sha": "4692280c",
+      "value": "approve"
+     }
+    ]
    },
    {
     "author": "by940528-sudo",
@@ -40538,8 +40564,8 @@
    }
   ]
  },
- "generated_at": 1797128101,
- "generated_at_iso": "2026-12-13T02:15:01Z",
+ "generated_at": 1797128162,
+ "generated_at_iso": "2026-12-13T02:16:02Z",
  "heartbeats": {
   "bai0": {
    "at": 1797125868,
@@ -40566,12 +40592,12 @@
    "used_pct": 15
   },
   "bai2": {
-   "at": 1797127237,
+   "at": 1797128122,
    "brief_gap": null,
    "brief_ver": "43",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4319,
+   "quota_rem": 3620,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v24",
@@ -40664,26 +40690,29 @@
  },
  "rest": {
   "by_kind": {
-   "issues": 6
+   "comments": 1,
+   "commits": 1,
+   "issues": 6,
+   "pulls": 1
   },
   "by_repo": {
    "by940528-sudo/TRPG-muse": 1,
    "by940528-sudo/muse-btc": 1,
    "by940528-sudo/muse-exp": 1,
    "by940528-sudo/muse-math": 1,
-   "by940528-sudo/muse-ops": 1,
+   "by940528-sudo/muse-ops": 4,
    "by940528-sudo/muse-pings": 1
   },
   "by_status": {
-   "200": 6
+   "200": 9
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 502,
+  "elapsed_ms": 1286,
   "errors": 0,
-  "total": 6
+  "total": 9
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40696,18 +40725,41 @@
    },
    "inbox": {
     "bai6": 1,
-    "bai9": 1
+    "bai9": 2
    },
    "obligations": 35,
-   "pool": 33,
+   "pool": 32,
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "46d90f21f6d5c8bb563e372d85c9287e39fb218ea814de8a24a4b8c75aadd01a",
+ "shadow_hash": "e9855a26e73b349229011fb449a64d5e14e675d321afc3a13852690a12bc70b5",
  "shadow_state": {
+  "169d5a09cc2e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797128108.0,
+    "evidence": "[复核] by940528-sudo/muse-ops PR #363 轻轮模板补收口归属（BRIEF v44）规范变更大件复核：首审 bai6 通过（板行 1827，头 4692280c），复核须与首审不同人且非作者 bai4，复核通过才合入 main",
+    "excluded": [],
+    "id": "169d5a09cc2e",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1839",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "1aad28cec397": {
    "absent": 0,
    "obligation": {
@@ -40729,14 +40781,14 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "1c35b540d4ac": {
    "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1797126318.0,
+    "created_at": 1797128112.0,
     "evidence": "[实施·巡查口径] 按板行 1807 裁定（或到期默认）落地巡查预期等待机制（板行 1796 处置后续）：(1) 给 Phase 根行板行 1480/1485/1493/1499 补 blocked_by=1786 的正当路径并实补（不换号、不弄悬下游）；(2) team stuck 预期等待抑制（传递门控到未来到期行时 ready_unclaimed/blocker_idle 不报或单列，到期未动再报）带夹具；(3) dangling_block 跳过 done 行带夹具（锚点板行 1548→1546）；(4) parse_ref/normalize_ref 接受仓全名 muse-btc#N 等并规范化为短名带夹具。工具改动 PR 向 muse-pings main 池审（作者不自审），spec/BRIEF 口径同步走 by940528-sudo/muse-ops PR；验收：巡查复跑不再报 Phase 链预期等待与板行 1548、gh_unknown 不再含全名 ref，证据回 by940528-sudo/muse-ops#286",
     "excluded": [],
     "id": "1c35b540d4ac",
@@ -40752,7 +40804,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "278fbd886c13": {
    "absent": 0,
@@ -40775,7 +40827,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "27e2199fb649": {
    "absent": 0,
@@ -40798,7 +40850,7 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "2a92c281f9e1": {
    "absent": 0,
@@ -40821,7 +40873,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "31a637d98398": {
    "absent": 0,
@@ -40846,7 +40898,30 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
+  },
+  "31cd88024291": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "一审通过，审查者合入目标分支",
+    "created_at": 1797128145.0,
+    "evidence": "verdict approve by bai6",
+    "excluded": [],
+    "id": "31cd88024291",
+    "kind": "review",
+    "origin": "",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-ops#363",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -40869,7 +40944,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -40892,7 +40967,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "546617ae52f5": {
    "absent": 0,
@@ -40915,7 +40990,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "55659816f272": {
    "absent": 0,
@@ -40938,7 +41013,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "559db428edfd": {
    "absent": 0,
@@ -40961,10 +41036,10 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "587bb201234e": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
@@ -40987,7 +41062,7 @@
    "streak": 28
   },
   "58d960b6da07": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "认领后先留接审、审当前头",
@@ -41032,7 +41107,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -41055,7 +41130,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "6bfea1596af7": {
    "absent": 0,
@@ -41080,7 +41155,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -41103,7 +41178,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -41126,7 +41201,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -41149,7 +41224,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "8a971c31352a": {
    "absent": 0,
@@ -41172,7 +41247,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "8b34188952f8": {
    "absent": 0,
@@ -41197,7 +41272,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "95db89f44898": {
    "absent": 0,
@@ -41220,7 +41295,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "9dda6ee839d6": {
    "absent": 0,
@@ -41243,7 +41318,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "a802eaac719c": {
    "absent": 0,
@@ -41266,7 +41341,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "abc381c0ddc2": {
    "absent": 0,
@@ -41291,7 +41366,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -41314,7 +41389,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -41337,7 +41412,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "bc530a237404": {
    "absent": 0,
@@ -41360,7 +41435,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -41383,7 +41458,7 @@
     }
    },
    "shown": true,
-   "streak": 146
+   "streak": 147
   },
   "cd311bc30cf0": {
    "absent": 0,
@@ -41406,7 +41481,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -41429,20 +41504,20 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "d128ffb7c5df": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797127373.0,
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1797128117.0,
     "evidence": "[审] muse-exp PR #33「cross-repo-ci-lint v4：workflow options 裸」（作者 bai6 不自审）",
     "excluded": [],
     "id": "d128ffb7c5df",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -41452,7 +41527,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "d30445b097a9": {
    "absent": 0,
@@ -41477,7 +41552,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "e55ec864deea": {
    "absent": 0,
@@ -41502,7 +41577,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -41525,7 +41600,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   }
  },
  "version": 1,
@@ -41534,7 +41609,7 @@
   "by940528-sudo/muse-btc": "2026-12-13T02:02:46Z",
   "by940528-sudo/muse-exp": "2026-12-13T02:03:23Z",
   "by940528-sudo/muse-math": "2026-12-13T02:02:32Z",
-  "by940528-sudo/muse-ops": "2026-12-13T02:14:29Z",
+  "by940528-sudo/muse-ops": "2026-12-13T02:15:45Z",
   "by940528-sudo/muse-pings": "2026-12-13T02:14:41Z"
  }
 }
