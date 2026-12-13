@@ -141,7 +141,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v30"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v31"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -565,9 +565,8 @@ def row_scene(r):
 
 
 def dispatched_ts(r):
-    """行 meta 的派单标记时刻（dispatched=<unix>），无标记／坏值返回 0。"""
-    v = teamlib.parse_meta(r.get("meta") or "").get("dispatched", "")
-    return int(v) if v.isdigit() else 0
+    """行 meta 派单标记时刻：判据正本 teamlib.dispatched_ts，只转调。"""
+    return teamlib.dispatched_ts(r)
 
 
 def collect_rows(rows, me):
@@ -988,7 +987,28 @@ def pick_new_owner(rows, stamps, exclude, t):
     return cands[0]
 
 
-def reap(rows, stamps, t, restamp=None):
+def _branch_fact_lookup():
+    """生产分支事实查询（ops#309）：只查已过期行声明的分支、按分支
+    缓存，经 ghread.branch_pushed_at 按 ref 仓->muse-pings->
+    muse-ops 查；读失败记 unknown 不误判。"""
+    cache = {}
+
+    def lookup(r):
+        branch = r.get("branch") or ""
+        if branch not in cache:
+            try:
+                import ghread
+                cache[branch] = ghread.branch_pushed_at(
+                    transport.call_api, branch, ref=r.get("ref") or "")
+            except Exception:
+                cache[branch] = (None, False)
+        return cache[branch]
+
+    return lookup
+
+
+def reap(rows, stamps, t, restamp=None, branch_fact=None,
+         stale_auto=None):
     """就地执行回收，返回 (变更说明列表, 被改动的行 id 集合)。规则：
     0) blocked_by 全为行号且全部 done → 清空 blocked_by（自动 ready）。
        含自由文本（如 bai0）的门控永不自动解除。
@@ -1128,23 +1148,49 @@ def reap(rows, stamps, t, restamp=None):
             if r["owner"] not in stamps:
                 if r["owner"] != "pool":
                     skipped += 1  # 护栏同上
-            elif dispatched_ts(r) and (t - dispatched_ts(r)) < DISPATCH_CAP:
-                pass  # 已派子 agent 且标记未超上限：不回收，等派工者收口
             else:
-                # 租约过期即回收为 ready（owner 不变）：owner 活着但
-                # 没续做时，doing 不许静默挂着；ready 在 next 输出
-                # 里是可行动项，认领即续租。回收时一并清派单标记
-                #（标记超限或本无标记，清掉防旧标记误保下一手）。
-                changes.append(f"#{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{r['gen']+1}）")
+                # 租约判读唯一正本 teamlib.lease_verdict（ops#309）：
+                # 分支推送续期中零写保行并出声；派单标记 6 小时内
+                # 保行；分支事实 unknown 只回 ready owner 不变；
+                # 双条件 stale 影子期回 ready＋stale_shadow 留痕、
+                # 自动期（TEAM_STALE_LEASE_AUTO/SHADOW_SINCE，影子
+                # 满一周）送回 pool＋returned_from 留痕。
+                pushed, known = (None, False)
+                if (r.get("branch") or "") and branch_fact is not None:
+                    pushed, known = branch_fact(r)
+                verdict = teamlib.lease_verdict(
+                    r, t, branch_pushed_at=pushed,
+                    branch_fact_known=known)
+                if not verdict["stale"] and not verdict["unknown"]:
+                    if "推送续期" in verdict["reason"]:
+                        changes.append(
+                            f"#{r['id']} doing 租约已过但分支推送续期中"
+                            f"（有效租约至 {verdict['effective_until']}），"
+                            "零写保行")
+                    continue
+                auto = (teamlib.stale_lease_auto_from_env("TEAM", t)
+                        if stale_auto is None else stale_auto)
+                _meta = teamlib.parse_meta(r.get("meta") or "")
+                _meta.pop("dispatched", None)
+                if verdict["stale"] and auto:
+                    changes.append(f"#{r['id']} stale-lease（租约过期且分支无新推送）→ 送回 pool（原 owner {r['owner']}，gen {r['gen']}→{r['gen']+1}，meta returned_from 留痕）")
+                    _meta.update({"returned_from": r["owner"],
+                                  "returned_at": str(t),
+                                  "stale_lease": "returned"})
+                    r["owner"] = "pool"
+                else:
+                    if verdict["stale"]:
+                        _meta.update({"stale_shadow_from": r["owner"],
+                                      "stale_shadow_at": str(t)})
+                    why = ("影子期 would-return 留痕" if verdict["stale"]
+                           else "分支事实 unknown 不送池")
+                    changes.append(f"#{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{r['gen']+1}；{why}）")
                 r["state"] = "ready"
                 r["lease_until"] = 0
                 r["gen"] += 1
                 r["updated"] = t
                 r["holder"] = ""
-                _meta = teamlib.parse_meta(r.get("meta") or "")
-                if "dispatched" in _meta:
-                    _meta.pop("dispatched")
-                    r["meta"] = teamlib.fmt_meta(_meta)
+                r["meta"] = teamlib.fmt_meta(_meta)
                 changed.add(r["id"])
     # decide 到期默认（by940528-sudo/muse-ops#348）：pool ready decide 行
     # due 到期无人认领、带 meta.default 且非 no_default -> 工具机械执行
@@ -1407,7 +1453,8 @@ def cmd_next(me):
     def fn(rows, stamps, shas):
         stamps[me] = t
         changes, changed = reap(rows, stamps, t,
-                                  restamp=fresh_stamps_snapshot)
+                                  restamp=fresh_stamps_snapshot,
+                            branch_fact=_branch_fact_lookup())
         # doing 租约不因 next 自动续期：续租只发生在 claim（真动手）。
         # 自动续期会让无人续做的 doing 永不过期、永不回收。
         for r in rows:
@@ -1837,7 +1884,8 @@ def cmd_claim(me, tid, takeover=False):
         stamps[me] = t
         # 先跑一轮回收：死 owner 的行可能在本轮被改派/解锁
         _, changed = reap(rows, stamps, t,
-                            restamp=fresh_stamps_snapshot)
+                            restamp=fresh_stamps_snapshot,
+                                  branch_fact=_branch_fact_lookup())
         by_id = {r["id"]: r for r in rows}
         r = by_id.get(tid)
         if r is None:
@@ -2242,7 +2290,8 @@ def cmd_reap(me):
     def fn(rows, stamps, shas):
         stamps[me] = t
         changes, changed = reap(rows, stamps, t,
-                                  restamp=fresh_stamps_snapshot)
+                                  restamp=fresh_stamps_snapshot,
+                                  branch_fact=_branch_fact_lookup())
         return writes_of(rows, shas, changed), changes
 
     changes, _, _ = commit(fn, f"team reap by {me}")
