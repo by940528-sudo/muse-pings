@@ -49,19 +49,19 @@ class PredicateTest(unittest.TestCase):
         return D.eval_predicate(pred, facts, NOW)["value"]
 
     def test_pr_merged_base_ref(self):
-        dev = {"prs": [pr(332, repo="by940528-sudo/TRPG-muse",
+        dev = {"prs": [pr(332, repo="by940528-sudo/muse-trpg",
                           state="closed", merged_at=OLD, base_ref="dev")]}
         # 合入 base_ref(dev) 即落地，不硬编码 main（§9 目标分支关单）
-        self.assertIs(self.ev("pr_merged(by940528-sudo/TRPG-muse#332)",
+        self.assertIs(self.ev("pr_merged(by940528-sudo/muse-trpg#332)",
                               dev), True)
         self.assertIs(self.ev(
-            "pr_merged(by940528-sudo/TRPG-muse#332, into=dev)", dev), True)
+            "pr_merged(by940528-sudo/muse-trpg#332, into=dev)", dev), True)
         self.assertIs(self.ev(
-            "pr_merged(by940528-sudo/TRPG-muse#332, into=main)", dev), False)
-        self.assertIs(self.ev("pr_merged(by940528-sudo/TRPG-muse#999)",
+            "pr_merged(by940528-sudo/muse-trpg#332, into=main)", dev), False)
+        self.assertIs(self.ev("pr_merged(by940528-sudo/muse-trpg#999)",
                               dev), None)                    # unknown
-        self.assertIs(self.ev("pr_merged(by940528-sudo/TRPG-muse#332)",
-                              {"prs": [pr(332, repo="by940528-sudo/TRPG-muse")]}),
+        self.assertIs(self.ev("pr_merged(by940528-sudo/muse-trpg#332)",
+                              {"prs": [pr(332, repo="by940528-sudo/muse-trpg")]}),
                       False)                                 # 未合
 
     def test_issue_closed(self):
@@ -155,9 +155,9 @@ class StaleRecycleTest(unittest.TestCase):
     def test_close_when_all_true_close_obligation_and_action(self):
         contracts = [{"repo": "by940528-sudo/muse-ops", "number": 10,
                       "close_when": [
-                          "pr_merged(by940528-sudo/TRPG-muse#332)"]}]
+                          "pr_merged(by940528-sudo/muse-trpg#332)"]}]
         facts = {"issues": [issue()],
-                 "prs": [pr(332, repo="by940528-sudo/TRPG-muse",
+                 "prs": [pr(332, repo="by940528-sudo/muse-trpg",
                             state="closed", merged_at=OLD, base_ref="dev")]}
         r1 = run(facts, contracts=contracts)
         self.assertIn("close", kinds(r1["pool"]))

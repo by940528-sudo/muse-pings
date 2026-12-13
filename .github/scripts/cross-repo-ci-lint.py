@@ -26,7 +26,7 @@ OWNER = "by940528-sudo"
 REPOS = {
     "muse-ops": ("ops", "main"), "muse-pings": ("pings", "main"),
     "muse-exp": ("exp", "main"), "muse-math": ("math", "main"),
-    "TRPG-muse": ("trpg", "dev"), "muse-btc": ("btc", "dev"),
+    "muse-trpg": ("trpg", "dev"), "muse-btc": ("btc", "dev"),
 }
 ALIASES = sorted({s for s, _ in REPOS.values()} | set(REPOS), key=len, reverse=True)
 

@@ -28,13 +28,13 @@ def iso(epoch):
 
 
 WO = ("```yaml wo\nwo: 1\n"
-      "close_when: [pr_merged(by940528-sudo/TRPG-muse#332)]\n"
+      "close_when: [pr_merged(by940528-sudo/muse-trpg#332)]\n"
       "origin: by940528-sudo/muse-ops#264 §9\n```\n正文。")
 
 
 def ev(issues, comments=None, merged=None, open_prs=None):
     repos = {}
-    for repo in ("muse-ops", "muse-pings", "TRPG-muse",
+    for repo in ("muse-ops", "muse-pings", "muse-trpg",
                  "muse-btc", "muse-exp", "muse-math"):
         repos[repo] = {"open_prs": [], "open_issues": [],
                        "merged_prs": [], "closed_prs": [],
@@ -74,23 +74,23 @@ class ALevelTest(unittest.TestCase):
 
     def test_first_true_pending_then_close_with_receipt(self):
         e = ev([issue(700)], comments={"700": []},
-               merged={"TRPG-muse": [merged_pr()]})
+               merged={"muse-trpg": [merged_pr()]})
         a1 = self.plan(e)
         self.assertEqual(kinds(a1), ["close-when-pending"])
         pending_body = a1[0]["comment"]["body"]
-        self.assertIn("pr_merged(by940528-sudo/TRPG-muse#332)` = true",
+        self.assertIn("pr_merged(by940528-sudo/muse-trpg#332)` = true",
                       pending_body)
         self.assertIn("已合入 dev", pending_body)  # base_ref 落地判据
         self.assertIn("合同版本", pending_body)
         # 第二轮：pending 标记在册且仍全真 -> 关单＋逐项回执
         e2 = ev([issue(700)], comments={"700": [comment(pending_body)]},
-                merged={"TRPG-muse": [merged_pr()]})
+                merged={"muse-trpg": [merged_pr()]})
         a2 = self.plan(e2)
         self.assertEqual(kinds(a2), ["close-issue"])
         self.assertEqual(a2[0]["close_issue"],
                          {"repo": "muse-ops", "number": 700})
         self.assertIn("逐项回执", a2[0]["comment"]["body"])
-        self.assertIn("https://github.com/by940528-sudo/TRPG-muse/pull/332",
+        self.assertIn("https://github.com/by940528-sudo/muse-trpg/pull/332",
                       a2[0]["comment"]["body"])
 
     def test_unknown_predicate_never_closes(self):
@@ -100,7 +100,7 @@ class ALevelTest(unittest.TestCase):
 
     def test_false_predicate_never_closes(self):
         e = ev([issue(702)], comments={"702": []},
-               open_prs={"TRPG-muse": [
+               open_prs={"muse-trpg": [
                    {"number": 332, "title": "施工", "body": ""}]})
         self.assertEqual(self.plan(e), [])
 
@@ -108,28 +108,28 @@ class ALevelTest(unittest.TestCase):
         rows = [{"id": 1, "owner": "bai1", "state": "doing",
                  "ref": "ops#703", "blocked_by": []}]
         e = ev([issue(703)], comments={"703": []},
-               merged={"TRPG-muse": [merged_pr()]})
+               merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(self.plan(e, rows), [])
 
     def test_comments_unreadable_skips(self):
         e = ev([issue(704)], comments={"704": None},
-               merged={"TRPG-muse": [merged_pr()]})
+               merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(self.plan(e), [])
 
     def test_contract_change_resets_stability(self):
         e = ev([issue(705)], comments={"705": []},
-               merged={"TRPG-muse": [merged_pr()]})
+               merged={"muse-trpg": [merged_pr()]})
         pending = self.plan(e)[0]["comment"]["body"]
         changed = WO.replace("origin: by940528-sudo/muse-ops#264 §9",
                              "origin: by940528-sudo/muse-ops#264 §9 改")
         e2 = ev([issue(705, body=changed)],
                 comments={"705": [comment(pending)]},
-                merged={"TRPG-muse": [merged_pr()]})
+                merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(kinds(self.plan(e2)), ["close-when-pending"])
 
     def test_mode_b_proposes_instead_of_close(self):
         e = ev([issue(706)], comments={"706": []},
-               merged={"TRPG-muse": [merged_pr()]})
+               merged={"muse-trpg": [merged_pr()]})
         a = self.plan(e, mode="B")
         self.assertEqual(kinds(a), ["b-proposal"])
         self.assertIn("/close", a[0]["comment"]["body"])
@@ -137,7 +137,7 @@ class ALevelTest(unittest.TestCase):
 
     def test_excluded_when_autoclose_already_closing(self):
         e = ev([issue(707)], comments={"707": []},
-               merged={"TRPG-muse": [merged_pr()]})
+               merged={"muse-trpg": [merged_pr()]})
         a = clerk_mod.plan_close_when(e, [], NOW, mode="A",
                                       exclude={707})
         self.assertEqual(a, [])
@@ -180,7 +180,7 @@ class BLevelTest(unittest.TestCase):
         self.assertEqual(self.plan(e, rows), [])
         # 有 close_when 合同的单不走 B 级（A 级 pending 而非提议）
         e2 = ev([issue(713)], comments={"713": []},
-                merged={"TRPG-muse": [merged_pr()]})
+                merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(kinds(self.plan(e2)), ["close-when-pending"])
 
     def test_feedback_reject_rate_and_demotion(self):
@@ -250,11 +250,11 @@ class BLevelTest(unittest.TestCase):
 class DerivePureTest(unittest.TestCase):
     def test_receipt_and_mode_b_action(self):
         contract = {"repo": "by940528-sudo/muse-ops", "number": 10,
-                    "close_when": ["pr_merged(by940528-sudo/TRPG-muse#332)"]}
+                    "close_when": ["pr_merged(by940528-sudo/muse-trpg#332)"]}
         facts = {"issues": [{"repo": "by940528-sudo/muse-ops",
                              "number": 10, "state": "open",
                              "created_at": NOW - 7200}],
-                 "prs": [{"repo": "by940528-sudo/TRPG-muse", "number": 332,
+                 "prs": [{"repo": "by940528-sudo/muse-trpg", "number": 332,
                           "state": "closed", "merged_at": iso(NOW - 3600),
                           "base_ref": "dev", "created_at": NOW - 7200}]}
         r1 = D.derive(facts, [], [contract], {}, NOW)

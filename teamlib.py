@@ -486,7 +486,7 @@ def archived_ids_in_dir(archive_dir):
 
 REPO_REGISTRY = (
     ("muse-ops", "ops", "main"),
-    ("TRPG-muse", "trpg", "dev"),
+    ("muse-trpg", "trpg", "dev"),
     ("muse-btc", "btc", "dev"),
     ("muse-exp", "exp", "main"),
     ("muse-math", "math", "main"),
@@ -595,120 +595,6 @@ def capability_degraded(capability):
     if cap.get("board_read") == "text-only":
         reasons.append("board_read=text-only")
     return "能力降级（" + "、".join(reasons) + "）" if reasons else ""
-
-
-# ---------- 租约推送续期 / stale-lease / degraded 判据唯一正本 ----------
-# by940528-sudo/muse-ops#309（设计 §2.3/§4.1/§5/§9 Phase 4 任务 3）：
-# 有效租约 = max(lease_until, 分支头时刻 + 1 小时)；租约过期且分支
-# 无新推送双条件齐才 stale。行声明分支但分支事实取不到记 unknown
-# 不误判（沉默不可判定）；/hold 与派单标记 6 小时内不判 stale；
-# bai0 ready 点名行豁免在 reap 呈现面，doing 租约照常判。
-LEASE_PUSH_RENEW_SEC = 3600
-DISPATCH_PROTECT_SEC = 6 * 3600
-STALE_LEASE_SHADOW_SEC = 7 * 86400
-
-
-def dispatched_ts(row):
-    """行 meta 派单标记时刻（dispatched=<unix>），无/坏值返回 0。"""
-    v = parse_meta((row or {}).get("meta") or "").get("dispatched", "")
-    return int(v) if str(v).strip().isdigit() else 0
-
-
-def lease_verdict(row, now, branch_pushed_at=None, branch_fact_known=False):
-    """doing 行租约判读 -> {stale, unknown, effective_until, reason}。
-
-    branch_pushed_at 为分支头时刻 epoch（None＝分支不存在或未取到，
-    由 branch_fact_known 区分：True 且 None＝确知无此分支，按租约
-    本身判；False＝事实取不到，unknown 不判 stale）。无分支声明的
-    行只看 lease_until。lease_until 为 0/缺失不判 stale。"""
-    row = row or {}
-    lease = int(row.get("lease_until") or 0)
-    effective = lease
-    if branch_pushed_at:
-        effective = max(effective, int(branch_pushed_at)
-                        + LEASE_PUSH_RENEW_SEC)
-    out = {"stale": False, "unknown": False,
-           "effective_until": effective, "reason": ""}
-    if is_held(row):
-        out["reason"] = "/hold 暂停，不判 stale"
-        return out
-    dts = dispatched_ts(row)
-    if dts and now - dts < DISPATCH_PROTECT_SEC:
-        out["reason"] = "派单标记 6 小时内，子 agent 施工保行"
-        return out
-    if not lease or effective >= now:
-        if branch_pushed_at and lease < now <= effective:
-            out["reason"] = "分支推送续期中（推送+1 小时未到期）"
-        return out
-    if (row.get("branch") or "") and not branch_fact_known \
-            and not branch_pushed_at:
-        out["unknown"] = True
-        out["reason"] = "声明分支但分支推送事实取不到，unknown 不误判"
-        return out
-    out["stale"] = True
-    out["reason"] = "租约过期且分支无新推送（双条件）"
-    return out
-
-
-def stale_lease_auto(shadow_since, now, override=None):
-    """stale-lease 自动送回池门：显式 override 优先；否则影子留档
-    满一周（shadow_since 起算）才开自动，未满/无起算只影子记录。"""
-    if override is not None:
-        return bool(override)
-    if not shadow_since:
-        return False
-    return now - int(shadow_since) >= STALE_LEASE_SHADOW_SEC
-
-
-def stale_lease_auto_from_env(prefix, now, environ=None):
-    """<prefix>_STALE_LEASE_AUTO=1/0 显式开关、<prefix>_STALE_LEASE_
-    SHADOW_SINCE=<epoch> 影子起算 -> stale_lease_auto。team/clerk
-    两执行面同口径读开关，不各写一份。"""
-    import os
-    env = os.environ if environ is None else environ
-    raw = str(env.get(prefix + "_STALE_LEASE_AUTO") or "").strip()
-    override = {"1": True, "0": False}.get(raw)
-    since = str(env.get(prefix + "_STALE_LEASE_SHADOW_SINCE")
-                or "").strip()
-    return stale_lease_auto(int(since) if since.isdigit() else None,
-                            now, override=override)
-
-
-def heartbeat_stale_sec(member, hb=None):
-    """心跳过期时限：bai0 ≥2 小时（恒 45 档、漏一轮不误派，
-    by940528-sudo/muse-ops#309/#361）；45 档成员同放宽 2 小时；
-    其余下限 1 小时（间隔+15 分钟宽限不足 1 小时按 1 小时）。"""
-    if member in AUTO_ASSIGN_EXCLUDED:
-        return 2 * T1_SEC
-    interval = (hb or {}).get("next_interval_min")
-    try:
-        interval = int(interval)
-    except (TypeError, ValueError):
-        interval = 0
-    if interval >= 45:
-        return 2 * T1_SEC
-    return max(T1_SEC, interval * 60 + 15 * 60)
-
-
-def degraded_verdict(member, hb, now):
-    """degraded 判读 -> {degraded, reason}：能力降级标记或心跳过期
-    （at/epoch 双形状）判 degraded 进池涉事排除；事实缺失不判。"""
-    hb = hb or {}
-    if hb.get("degraded"):
-        return {"degraded": True,
-                "reason": hb.get("reason") or "能力降级"}
-    reason = capability_degraded(hb)
-    if reason:
-        return {"degraded": True, "reason": reason}
-    at = hb.get("at", hb.get("epoch"))
-    try:
-        at = int(at)
-    except (TypeError, ValueError):
-        return {"degraded": False, "reason": "心跳事实缺失，不误判"}
-    if now - at > heartbeat_stale_sec(member, hb):
-        return {"degraded": True,
-                "reason": f"心跳过期（{max(0, now - at) // 60} 分钟）"}
-    return {"degraded": False, "reason": ""}
 
 
 def _stamp_int(v):

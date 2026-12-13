@@ -1090,7 +1090,7 @@ class CrossRefLintTest(unittest.TestCase):
     def test_trpg_ref_in_ops(self):
         tips = clerk_mod.cross_ref_lint("TRPG #295 双审在审", "muse-ops")
         self.assertEqual(len(tips), 1)
-        self.assertIn("by940528-sudo/TRPG-muse#295", tips[0])
+        self.assertIn("by940528-sudo/muse-trpg#295", tips[0])
 
     def test_board_row_ref(self):
         tips = clerk_mod.cross_ref_lint("活板行 #492 已读回", "muse-ops")
@@ -1100,7 +1100,7 @@ class CrossRefLintTest(unittest.TestCase):
     def test_correct_forms_pass(self):
         body = ("by940528-sudo/muse-pings#21 与板行 492 已读回，"
                 "本仓单 #52 照常裸写；链接 https://github.com/"
-                "by940528-sudo/TRPG-muse/pull/295")
+                "by940528-sudo/muse-trpg/pull/295")
         self.assertEqual(clerk_mod.cross_ref_lint(body, "muse-ops"), [])
         # 同仓仓名+裸号不误链
         self.assertEqual(
@@ -1144,7 +1144,7 @@ class SuccessorRowTest(unittest.TestCase):
     def test_merged_nonlast_parent_doing_gets_successor(self):
         # 机读行只读首行：单／末件须同处首行单行格式
         ev = {"key": "pr-296:merged", "type": "pr-merged",
-              "repo": "TRPG-muse", "number": 296,
+              "repo": "muse-trpg", "number": 296,
               "body": "单：#80｜末件：否", "issue_bodies": {}}
         actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
         succ = [a for a in actions if a["kind"] == "successor-row"]
@@ -1155,7 +1155,7 @@ class SuccessorRowTest(unittest.TestCase):
 
     def test_no_successor_when_ready_exists_or_last(self):
         ev = {"key": "pr-296:merged", "type": "pr-merged",
-              "repo": "TRPG-muse", "number": 296,
+              "repo": "muse-trpg", "number": 296,
               "body": "单：#80｜末件：否", "issue_bodies": {}}
         rows = [self._row(), self._row(id=9, state="ready")]
         actions = clerk_mod.plan(ev, rows, NOW_I, set())
@@ -1172,7 +1172,7 @@ class SuccessorRowTest(unittest.TestCase):
     def test_no_last_marker_no_successor_close_still_planned(self):
         # 无末件标记（is_last=None）：不放后继行，关单照常规划不被吞
         ev = {"key": "pr-296:merged", "type": "pr-merged",
-              "repo": "TRPG-muse", "number": 296,
+              "repo": "muse-trpg", "number": 296,
               "body": "Closes #80",
               "issue_bodies": {"80": "关闭条件：机械"}}
         actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
@@ -1540,7 +1540,7 @@ class XRepoReconcileTest(unittest.TestCase):
         self.assertIn("跨仓对账关单 muse-exp#70", out)
         # 不关：ops#79 无机械声明；trpg#306 快照状态已 closed
         self.assertNotIn("跨仓对账关单 muse-ops#79", out)
-        self.assertNotIn("跨仓对账关单 TRPG-muse#306", out)
+        self.assertNotIn("跨仓对账关单 muse-trpg#306", out)
         # 单仓读取失败：出声跳过该仓，不拖垮整轮
         self.assertIn("muse-btc 快照读取失败", out)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-xrepo")))
@@ -1714,9 +1714,9 @@ class Ops195ReviewGuardTest(unittest.TestCase):
     def _row(self, **kw):
         r = {"id": 1, "owner": "pool", "state": "ready",
              "blocked_by": [], "lease_until": 0, "gen": 1,
-             "ref": "trpg#400", "title": "[审] TRPG-muse PR #400",
+             "ref": "trpg#400", "title": "[审] muse-trpg PR #400",
              "updated": NOW_I, "kind": "review",
-             "src": "xrepo-pr-TRPG-muse-400", "due": 0,
+             "src": "xrepo-pr-muse-trpg-400", "due": 0,
              "holder": "", "meta": ""}
         r.update(kw)
         return r
@@ -1752,7 +1752,7 @@ class Ops195ReviewGuardTest(unittest.TestCase):
     def test_event_run_reconcile_creates_row_no_double(self):
         # 事件轮（本仓 PR opened）顺带对账：跨仓缺行照建；本仓 PR 的
         # 待审行事件路已规划，对账不双建（planned_refs 排除）。
-        snap = self._snap("TRPG-muse", open_prs=[
+        snap = self._snap("muse-trpg", open_prs=[
             {"number": 400, "title": "跨仓新 PR", "body": ""}])
         snap.update(self._snap("muse-pings", open_prs=[
             {"number": 900, "title": "本仓 PR",
@@ -1773,7 +1773,7 @@ class Ops195ReviewGuardTest(unittest.TestCase):
         self.assertEqual(len(by_ref["trpg#400"]), 1)
         self.assertEqual(by_ref["trpg#400"][0]["row"]["owner"], "pool")
         self.assertEqual(by_ref["trpg#400"][0]["row"]["src"],
-                         "xrepo-pr-TRPG-muse-400")
+                         "xrepo-pr-muse-trpg-400")
 
     def test_reconcile_autodone_closed_pr(self):
         # ③ 收尾：文员行对应 PR 已合入/已关闭且未认领 -> row-done；
@@ -1781,15 +1781,15 @@ class Ops195ReviewGuardTest(unittest.TestCase):
         # （含关闭又重开）一律不动；行 done 后重扫不重复产。
         rows = [
             self._row(id=11, ref="trpg#401",
-                      src="xrepo-pr-TRPG-muse-401"),
+                      src="xrepo-pr-muse-trpg-401"),
             self._row(id=12, owner="bai3", state="doing",
-                      ref="trpg#402", src="xrepo-pr-TRPG-muse-402"),
+                      ref="trpg#402", src="xrepo-pr-muse-trpg-402"),
             self._row(id=13, ref="trpg#403", src=""),
             self._row(id=14, ref="trpg#404",
-                      src="xrepo-pr-TRPG-muse-404"),
+                      src="xrepo-pr-muse-trpg-404"),
         ]
         snap = self._snap(
-            "TRPG-muse",
+            "muse-trpg",
             open_prs=[{"number": 404, "title": "重开", "body": ""}],
             closed_prs=[{"number": 401, "merged_at": "2026-12-12T01:00:00Z"},
                         {"number": 402, "merged_at": "2026-12-12T01:00:00Z"},
@@ -1808,12 +1808,12 @@ class Ops195ReviewGuardTest(unittest.TestCase):
         # ④ 升级：池待审行超 T1 无人认领 -> 池催办行恰一行；
         # 升级行在板时不重落；未超 T1 不升。
         stale = self._row(id=21, ref="trpg#405",
-                          src="xrepo-pr-TRPG-muse-405",
+                          src="xrepo-pr-muse-trpg-405",
                           updated=NOW_I - 2 * 3600)
         fresh = self._row(id=22, ref="trpg#406",
-                          src="xrepo-pr-TRPG-muse-406",
+                          src="xrepo-pr-muse-trpg-406",
                           updated=NOW_I - 600)
-        snap = self._snap("TRPG-muse", open_prs=[
+        snap = self._snap("muse-trpg", open_prs=[
             {"number": 405, "title": "t", "body": ""},
             {"number": 406, "title": "t", "body": ""}])
         ev = {"type": "schedule", "xrepo": snap}
@@ -1821,7 +1821,7 @@ class Ops195ReviewGuardTest(unittest.TestCase):
         esc = [a for a in actions if a["kind"] == "review-esc-row"]
         self.assertEqual(len(esc), 1)
         self.assertEqual(esc[0]["row"]["src"],
-                         "clerk-review-esc-TRPG-muse-405")
+                         "clerk-review-esc-muse-trpg-405")
         self.assertEqual(esc[0]["row"]["kind"], "check")
         self.assertEqual(esc[0]["row"]["ref"], "trpg#405")
         self.assertIn("池内认领者", esc[0]["row"]["title"])
@@ -1953,23 +1953,23 @@ class StaleReviewGuard1713Test(unittest.TestCase):
                       ref="pings#81", src="pr-81"),
             self._row(id=32, owner="bai2", ref="pings#82", src="pr-82"),
             self._row(id=41, owner="bai1", ref="trpg#401",
-                      src="xrepo-rereview-TRPG-muse-401-c9001-def5678"),
+                      src="xrepo-rereview-muse-trpg-401-c9001-def5678"),
             self._row(id=42, ref="trpg#402",
-                      src="xrepo-pr-TRPG-muse-402"),
+                      src="xrepo-pr-muse-trpg-402"),
             self._row(id=99, owner="bai1", state="done",
-                      ref="trpg#403", src="xrepo-pr-TRPG-muse-403"),
+                      ref="trpg#403", src="xrepo-pr-muse-trpg-403"),
             self._row(id=43, kind="check", ref="trpg#403",
-                      src="clerk-review-esc-TRPG-muse-403",
-                      title="[审催] TRPG-muse PR #403 待审行 #99",
+                      src="clerk-review-esc-muse-trpg-403",
+                      title="[审催] muse-trpg PR #403 待审行 #99",
                       meta="esc=1;review_row=99"),
             self._row(id=44, owner="bai4", state="doing", kind="check",
                       ref="trpg#403",
-                      src="clerk-review-esc-TRPG-muse-403",
+                      src="clerk-review-esc-muse-trpg-403",
                       title="[审催] doing", meta="esc=1;review_row=99"),
             self._row(id=45, owner="bai1", ref="trpg#404",
-                      src="xrepo-pr-TRPG-muse-404"),
+                      src="xrepo-pr-muse-trpg-404"),
             self._row(id=46, kind="check", ref="trpg#404",
-                      src="clerk-review-esc-TRPG-muse-404",
+                      src="clerk-review-esc-muse-trpg-404",
                       title="[审催] 审查行活着",
                       meta="esc=1;review_row=45"),
             self._row(id=47, owner="bai2", ref="trpg#405",
@@ -1983,7 +1983,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
                 {"number": 81, "merged_at": "2026-12-12T20:17:10Z"},
                 {"number": 82, "merged_at": ""}])
         snap.update(self._snap(
-            "TRPG-muse",
+            "muse-trpg",
             open_prs=[{"number": 403, "title": "t", "body": ""},
                       {"number": 404, "title": "t", "body": ""}],
             closed_prs=[
@@ -2029,16 +2029,16 @@ class Ops197VerdictRowsTest(unittest.TestCase):
     def _row(self, **kw):
         r = {"id": 1, "owner": "bai1", "state": "doing",
              "blocked_by": [], "lease_until": 0, "gen": 1,
-             "ref": "trpg#400", "title": "[审] TRPG-muse PR #400",
+             "ref": "trpg#400", "title": "[审] muse-trpg PR #400",
              "updated": NOW_I, "kind": "review",
-             "src": "xrepo-pr-TRPG-muse-400", "due": 0,
+             "src": "xrepo-pr-muse-trpg-400", "due": 0,
              "holder": "", "meta": ""}
         r.update(kw)
         return r
 
     def _snap(self, comments, head_sha="abc1234deadbeef",
               head_ts="2026-12-12T00:30:00Z"):
-        return {"TRPG-muse": {
+        return {"muse-trpg": {
             "open_prs": [{"number": 400, "title": "[bai6] 某件",
                           "body": "代次：1｜执行人：bai6｜审查者：pool"
                                   "｜验收人：bai0"}],
@@ -2068,7 +2068,7 @@ class Ops197VerdictRowsTest(unittest.TestCase):
         self.assertEqual(rework[0]["row"]["owner"], "bai6")
         self.assertEqual(rework[0]["row"]["ref"], "trpg#400")
         self.assertEqual(rework[0]["row"]["src"],
-                         "xrepo-verdict-TRPG-muse-400-c9001")
+                         "xrepo-verdict-muse-trpg-400-c9001")
         self.assertIn("[返工]", rework[0]["row"]["title"])
         self.assertIn("复审指回 bai1", rework[0]["row"]["title"])
         # 已认领审查行不被文员收尾（审查者本人 done）
@@ -2097,7 +2097,7 @@ class Ops197VerdictRowsTest(unittest.TestCase):
         self.assertEqual(rereview[0]["row"]["kind"], "review")
         self.assertEqual(
             rereview[0]["row"]["src"],
-            "xrepo-rereview-TRPG-muse-400-c9001-def5678")
+            "xrepo-rereview-muse-trpg-400-c9001-def5678")
         self.assertIn("[复审]", rereview[0]["row"]["title"])
         self.assertEqual(
             [a for a in actions if a["kind"] == "rework-row"], [])
@@ -2121,7 +2121,7 @@ class Ops197VerdictRowsTest(unittest.TestCase):
         pool = self._row(owner="pool", state="ready")
         manual = self._row(
             id=2, owner="bai6", state="ready", kind="",
-            src="", title="[返工] TRPG-muse PR #400 打回"
+            src="", title="[返工] muse-trpg PR #400 打回"
                           "（verdict 评论 9001，手工兜底）")
         actions = self._plan(snap, [pool, manual])
         self.assertEqual(
@@ -2203,8 +2203,8 @@ class Ops197VerdictRowsTest(unittest.TestCase):
             return 404, {}
 
         snap = xrepos.XRepoSource(api=api).build_snapshot(
-            repos=("TRPG-muse",), now=NOW_I)
-        entry = snap["TRPG-muse"]
+            repos=("muse-trpg",), now=NOW_I)
+        entry = snap["muse-trpg"]
         self.assertEqual(entry["pr_comments"]["400"][0]["id"], 9001)
         self.assertEqual(entry["pr_heads"]["400"],
                          {"sha": "abc1234deadbeef",
@@ -2556,7 +2556,7 @@ class OpsAutocloseTest(unittest.TestCase):
     def _ev(self, issues, comments=None, merged=None, **kw):
         merged = merged or {}
         repos = {}
-        for repo in ("muse-ops", "muse-pings", "TRPG-muse",
+        for repo in ("muse-ops", "muse-pings", "muse-trpg",
                      "muse-btc", "muse-exp", "muse-math"):
             repos[repo] = {"open_prs": [], "open_issues": [],
                            "merged_prs": merged.get(repo, []),
@@ -2800,13 +2800,13 @@ class OpsAutocloseTest(unittest.TestCase):
         # 分支为准——TRPG 向 dev 合入即齐，证据齐时直接关单，
         # 文案写实际 base（dev），不落 landing 催办给 bai0。
         ev = self._ev([self._issue(606)],
-                      merged={"TRPG-muse": [self._pr(
+                      merged={"muse-trpg": [self._pr(
                           56, 606, merged_ago=5 * 3600, base_ref="dev")]})
         rows = [self._row(903, "ops#606")]
         actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
         closes = [a for a in actions if a["kind"] == "close-issue"]
         self.assertEqual(len(closes), 1)
-        self.assertIn("PR #56 已合入 TRPG-muse dev＋板行 #903 done",
+        self.assertIn("PR #56 已合入 muse-trpg dev＋板行 #903 done",
                       closes[0]["comment"]["body"])
         self.assertEqual([a for a in actions
                           if a["kind"] == "nudge-row"], [])
@@ -2829,7 +2829,7 @@ class OpsAutocloseTest(unittest.TestCase):
         # dev 已合入但缺②关单证据：满 3h 催的是证据环（落行
         # owner／作者／pool），不是 landing 环落 bai0。
         ev = self._ev([self._issue(618)],
-                      merged={"TRPG-muse": [self._pr(
+                      merged={"muse-trpg": [self._pr(
                           67, 618, merged_ago=5 * 3600, base_ref="dev")]})
         actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
         self.assertEqual([a for a in actions
@@ -2849,14 +2849,14 @@ class OpsAutocloseTest(unittest.TestCase):
                 [self._issue(611)],
                 comments={"611": [self._comment(
                     "[bai2] 验收通过，可关单", "https://example/c6")]},
-                merged={"TRPG-muse": [self._pr(
+                merged={"muse-trpg": [self._pr(
                     60, 611, merged_ago=5 * 3600, base_ref=base)]})
             rows = [self._row(908, "ops#611")]
             actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
             closes = [a for a in actions if a["kind"] == "close-issue"]
             self.assertEqual(len(closes), 1,
                              f"base_ref={base!r} 时应关单")
-            self.assertIn("PR #60 已合入 TRPG-muse 目标分支",
+            self.assertIn("PR #60 已合入 muse-trpg 目标分支",
                           closes[0]["comment"]["body"])
             self.assertEqual([a for a in actions
                               if a["kind"] == "nudge-row"], [])
@@ -3012,12 +3012,12 @@ class OpsAutocloseTest(unittest.TestCase):
 
     def test_issue_body_named_pr_base_enriched_and_closes(self):
         # PR #48 审查打回 2：PR 本身不点名 ops 单、只被单正文
-        # 点名（TRPG-muse#77）时也要补 base；补到 main＋板行
+        # 点名（muse-trpg#77）时也要补 base；补到 main＋板行
         # done -> 端到端关单。
         import xrepos
 
         def api(method, repo, path):
-            if repo.endswith("TRPG-muse"):
+            if repo.endswith("muse-trpg"):
                 if "issues?state=open" in path:
                     return 200, []
                 if "issues?state=closed" in path:
@@ -3032,7 +3032,7 @@ class OpsAutocloseTest(unittest.TestCase):
                 if "issues?state=open" in path:
                     return 200, [
                         {"number": 701, "title": "候选单",
-                         "body": "验收人：bai2\n施工见 TRPG-muse#77。",
+                         "body": "验收人：bai2\n施工见 muse-trpg#77。",
                          "created_at": self._iso(self.NOW - 86400)}]
                 if "issues?state=closed" in path:
                     return 200, []
@@ -3044,8 +3044,8 @@ class OpsAutocloseTest(unittest.TestCase):
             return 404, {}
 
         snap = xrepos.XRepoSource(api=api).build_snapshot(
-            repos=("muse-ops", "TRPG-muse"), now=self.NOW)
-        pr = snap["TRPG-muse"]["merged_prs"][0]
+            repos=("muse-ops", "muse-trpg"), now=self.NOW)
+        pr = snap["muse-trpg"]["merged_prs"][0]
         self.assertEqual(pr["base_ref"], "main")
         ev = {"type": "schedule", "repo": "muse-pings", "number": None,
               "key": "schedule", "archived_refs": [], "archived_ids": [],
@@ -3054,7 +3054,7 @@ class OpsAutocloseTest(unittest.TestCase):
         actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
         closes = [a for a in actions if a["kind"] == "close-issue"]
         self.assertEqual(len(closes), 1)
-        self.assertIn("PR #77 已合入 TRPG-muse main",
+        self.assertIn("PR #77 已合入 muse-trpg main",
                       closes[0]["comment"]["body"])
 
     def _comments_api(self, issue_no, page_map):
@@ -3445,14 +3445,14 @@ class CiRedReminderTest(unittest.TestCase):
         r = {"id": 9, "owner": "bai2", "state": "ready",
              "blocked_by": [], "lease_until": 0, "gen": 1,
              "ref": "trpg#347", "title": "[返工] CI", "updated": NOW_I,
-             "kind": "work", "src": "clerk-ci-TRPG-muse-347-b1a3300",
+             "kind": "work", "src": "clerk-ci-muse-trpg-347-b1a3300",
              "due": 0, "holder": "", "meta": ""}
         r.update(kw)
         return r
 
     def _plan(self, info, rows=(), closed=()):
         return clerk_mod.plan_xrepo_ci_rows(
-            "TRPG-muse", self._data(info, closed), list(rows), NOW_I,
+            "muse-trpg", self._data(info, closed), list(rows), NOW_I,
             {"bai2": {}, "bai8": {}})
 
     def test_precise_red_lands_author_row(self):
@@ -3468,7 +3468,7 @@ class CiRedReminderTest(unittest.TestCase):
         self.assertEqual((row["owner"], row["kind"], row["ref"]),
                          ("bai2", "work", "trpg#347"))
         self.assertEqual(row["src"],
-                         "clerk-ci-TRPG-muse-347-b1a3300")
+                         "clerk-ci-muse-trpg-347-b1a3300")
         self.assertIn("红项：lint", row["title"])
 
     def test_unstable_fallback_needs_head_age(self):
@@ -3501,7 +3501,7 @@ class CiRedReminderTest(unittest.TestCase):
         acts = self._plan(green, [self._row(state="doing")])
         self.assertEqual([a.get("done") for a in acts], [9])
         acts = clerk_mod.plan_xrepo_ci_rows(
-            "TRPG-muse",
+            "muse-trpg",
             {"open_prs": [], "closed_prs": [{"number": 347,
                                              "merged_at": "x"}],
              "pr_checks": {}},
@@ -3628,8 +3628,8 @@ class CiRedReminderTest(unittest.TestCase):
                     "completed_at": "2026-12-13T01:01:00Z"}]}
             return 404, {}
         snap = xrepos.XRepoSource(api=api).build_snapshot(
-            repos=("TRPG-muse",), now=NOW_I)
-        checks = snap["TRPG-muse"]["pr_checks"]["400"]["checks"]
+            repos=("muse-trpg",), now=NOW_I)
+        checks = snap["muse-trpg"]["pr_checks"]["400"]["checks"]
         self.assertEqual(checks, [{
             "name": "lint", "status": "completed",
             "conclusion": "cancelled", "id": 77,
