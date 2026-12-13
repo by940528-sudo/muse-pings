@@ -1817,6 +1817,27 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                     f"（owner {same[0]['owner']}、ref {same[0]['ref']}），"
                     "不新建——先催原行；确属新事项请改标题/--idem 区分，"
                     "或 --supersedes 取代原行")
+        # 一审行同 ref 去重（板行 2299）：手工带依赖门审查行与文员
+        # 跨仓自动行曾 5 秒竞态双建（板行 2294/2295）、双认领双审。
+        # 快照已新鲜时写时当场拒重：同 ref 已有未 done 一审行（任一
+        # owner，含文员自动行）不新建——依赖门挂原行（team gate）、
+        # 先催原行，或 --supersedes 取代原行。复审/复核/二审/返工
+        # 标题是链后继环节，不拦；done 行不挡新建。
+        if kind == "review" and ref and not any(
+                m in title for m in teamlib.NON_FIRST_REVIEW_MARKS):
+            same_ref = teamlib.live_first_review_rows(
+                rows, ref, exclude_ids=set(supersedes))
+            if same_ref:
+                ids = "、".join(
+                    f"#{r['id']}（owner {r['owner']}、{r['state']}"
+                    f"{'、src=' + r['src'] if r.get('src') else '、手工行'}）"
+                    for r in same_ref)
+                raise BusinessError(
+                    f"add 合并提示：ref {teamlib.normalize_ref(ref)} "
+                    f"已有未 done 一审行 {ids}，不新建第二张一审行"
+                    "（防双认领双审）——依赖门用 team gate 挂原行、"
+                    "先催原行，或 --supersedes 取代原行；确属复审/"
+                    "复核请标题带 [复审]/[复核] 标记区分")
         exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref),
                                     title)
         if exact is not None and exact["id"] not in supersedes:
