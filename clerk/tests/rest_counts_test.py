@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""REST 打点单测（by940528-sudo/muse-ops#437 行 A，板行 2422）。
+
+覆盖：路由模板 ID 归一分桶、假响应头回放计数准确性（used/rem
+最新值、限额窗滚动 pending 携带）、戳增量 peek/commit 销账语义
+（写戳自身调用留下一戳）、戳格式向后兼容（旧戳缺行可读、零增量
+none 与缺行区分）、打点零 REST 断言（计数路径不触发任何请求，
+_request 一次调用只发一次请求）、worldbuild 计数文件随文件集
+捎带且不进内容哈希。
+用法：python3 clerk/tests/rest_counts_test.py [-v]"""
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+
+import team_transport as transport  # noqa: E402
+import teamlib  # noqa: E402
+import worldbuild  # noqa: E402
+
+API = "https://api.github.com"
+
+
+def headers(used, rem, reset):
+    return {"x-ratelimit-used": str(used),
+            "x-ratelimit-remaining": str(rem),
+            "x-ratelimit-reset": str(reset)}
+
+
+class BucketTest(unittest.TestCase):
+    def test_route_normalization(self):
+        cases = [
+            ("GET", f"{API}/repos/by940528-sudo/muse-ops/issues/437",
+             "member|GET issues/{n}@muse-ops"),
+            ("GET", f"{API}/repos/by940528-sudo/muse-ops/issues/437/comments?per_page=100",
+             "member|GET issues/{n}/comments@muse-ops"),
+            ("PUT", f"{API}/repos/by940528-sudo/muse-pings/contents/board/2422.tsv",
+             "member|PUT contents/{path}@muse-pings"),
+            ("GET", f"{API}/repos/by940528-sudo/muse-pings/branches/work%2Fbai10%2Frest-counts",
+             "member|GET branches/{branch}@muse-pings"),
+            ("GET", f"{API}/repos/by940528-sudo/muse-pings/git/trees/HEAD?recursive=1",
+             "member|GET git/trees/HEAD@muse-pings"),
+            ("GET", f"{API}/repos/by940528-sudo/muse-pings/commits/0706ff3c1abc",
+             "member|GET commits/{sha}@muse-pings"),
+            ("GET", f"{API}/rate_limit", "member|GET rate_limit@-"),
+            ("GET", f"{API}/search/code?q=x", "member|GET search/code@-"),
+        ]
+        for method, url, want in cases:
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("TEAM_AUTH", None)
+                self.assertEqual(transport.route_bucket(method, url), want)
+
+    def test_auth_labels_split_pools(self):
+        url = f"{API}/repos/by940528-sudo/muse-pings/contents/board/1.tsv"
+        with mock.patch.dict(os.environ,
+                             {"TEAM_AUTH": "env:CLERK_GH_TOKEN"}):
+            self.assertTrue(transport.route_bucket("PUT", url)
+                            .startswith("clerk-pat|"))
+        with mock.patch.dict(os.environ,
+                             {"TEAM_AUTH": "env:GH_BOARD_TOKEN"}):
+            self.assertTrue(transport.route_bucket("PUT", url)
+                            .startswith("actions-token|"))
+
+
+class CountFileTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.count_file = os.path.join(self.tmp.name, "counts.json")
+        self.env = mock.patch.dict(
+            os.environ, {"TEAM_REST_COUNT_FILE": self.count_file})
+        self.env.start()
+        os.environ.pop("TEAM_AUTH", None)
+        transport._reset_counts_for_test()
+        self.reset = int(time.time()) + 3600
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+        transport._reset_counts_for_test()
+
+    def test_replay_accuracy_and_latest_headers(self):
+        transport.record_response(
+            "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/437",
+            headers(100, 4900, self.reset))
+        transport.record_response(
+            "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/438/comments",
+            headers(101, 4899, self.reset))
+        transport.record_response(
+            "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/437",
+            headers(102, 4898, self.reset))
+        snap = transport.snapshot_counts()
+        self.assertEqual(snap["total"], 3)
+        self.assertEqual(snap["buckets"], {
+            "member|GET issues/{n}@muse-ops": 2,
+            "member|GET issues/{n}/comments@muse-ops": 1})
+        self.assertEqual(snap["last_used"], 102)
+        self.assertEqual(snap["last_remaining"], 4898)
+
+    def test_peek_commit_delta(self):
+        transport.record_response(
+            "GET", f"{API}/rate_limit", headers(10, 4990, self.reset))
+        delta, used, rem, snap = transport.peek_stamp_delta()
+        self.assertEqual(delta, {"member|GET rate_limit@-": 1})
+        self.assertEqual((used, rem), (10, 4990))
+        # peek 不销账：重复 peek 同增量
+        self.assertEqual(transport.peek_stamp_delta()[0], delta)
+        # 写戳自身调用在 peek 后到达，commit 不得误销
+        transport.record_response(
+            "PUT", f"{API}/repos/by940528-sudo/muse-pings/contents/stamps/bai10.txt",
+            headers(11, 4989, self.reset))
+        transport.commit_stamp_delta(snap)
+        delta2, _, _, _ = transport.peek_stamp_delta()
+        self.assertEqual(
+            delta2, {"member|PUT contents/{path}@muse-pings": 1})
+
+    def test_window_roll_carries_pending(self):
+        past = int(time.time()) - 10
+        transport.record_response(
+            "GET", f"{API}/rate_limit", headers(4990, 10, past))
+        # 新窗首个响应触发滚动：旧窗未报增量进 pending 不丢
+        transport.record_response(
+            "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/1",
+            headers(1, 4999, past + 3600))
+        delta, used, _, snap = transport.peek_stamp_delta()
+        self.assertEqual(delta, {"member|GET rate_limit@-": 1,
+                                 "member|GET issues/{n}@muse-ops": 1})
+        self.assertEqual(used, 1)
+        transport.commit_stamp_delta(snap)
+        self.assertEqual(transport.peek_stamp_delta()[0], {})
+
+    def test_counting_never_raises(self):
+        with mock.patch.dict(
+                os.environ,
+                {"TEAM_REST_COUNT_FILE": "/nonexistent-dir/x/counts.json"}):
+            transport.record_response(
+                "GET", f"{API}/rate_limit", headers(1, 2, self.reset))
+        transport.record_response("GET", f"{API}/rate_limit", None)
+        transport.record_response("GET", f"{API}/rate_limit",
+                                  {"x-ratelimit-used": "bad"})
+
+
+class ZeroRestTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {
+            "TEAM_REST_COUNT_FILE": os.path.join(self.tmp.name, "c.json"),
+            "TEAM_AUTH": "env:TEAM_REST_TEST_TOKEN",
+            "TEAM_REST_TEST_TOKEN": "dummy"})
+        self.env.start()
+        transport._reset_counts_for_test()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+        transport._reset_counts_for_test()
+
+    def test_counting_paths_make_no_requests(self):
+        with mock.patch("urllib.request.build_opener",
+                        side_effect=AssertionError("打点不得发请求")):
+            transport.record_response(
+                "GET", f"{API}/rate_limit", headers(5, 4995, 9999999999))
+            transport.snapshot_counts()
+            _, _, _, snap = transport.peek_stamp_delta()
+            transport.commit_stamp_delta(snap)
+
+    def test_request_counts_once_and_sends_once(self):
+        opens = []
+
+        class FakeResp:
+            status = 200
+            headers = headers(7, 4993, 9999999999)
+
+            def read(self):
+                return b'{"ok": true}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        class FakeOpener:
+            def open(self, request, timeout=None):
+                opens.append(request.full_url)
+                return FakeResp()
+
+        with mock.patch("urllib.request.build_opener",
+                        return_value=FakeOpener()):
+            status, data = transport.call_api(
+                "GET", "by940528-sudo/muse-ops", "issues/437")
+        self.assertEqual((status, data), (200, {"ok": True}))
+        self.assertEqual(len(opens), 1)  # 打点零新增请求
+        snap = transport.snapshot_counts()
+        self.assertEqual(snap["buckets"],
+                         {"member|GET issues/{n}@muse-ops": 1})
+        self.assertEqual(snap["last_used"], 7)
+
+    def test_http_error_counted_network_error_not(self):
+        err = urllib.error.HTTPError(
+            f"{API}/rate_limit", 403, "forbidden",
+            headers(5000, 0, 9999999999), None)
+        err.read = lambda: b'{"message": "rate limit"}'
+
+        class ErrOpener:
+            def open(self, request, timeout=None):
+                raise err
+
+        with mock.patch("urllib.request.build_opener",
+                        return_value=ErrOpener()):
+            status, _ = transport.call_root("GET", "rate_limit")
+        self.assertEqual(status, 403)
+        self.assertEqual(transport.snapshot_counts()["total"], 1)
+
+        class NetOpener:
+            def open(self, request, timeout=None):
+                raise urllib.error.URLError("down")
+
+        with mock.patch("urllib.request.build_opener",
+                        return_value=NetOpener()):
+            status, _ = transport.call_root("GET", "rate_limit")
+        self.assertEqual(status, 0)
+        self.assertEqual(transport.snapshot_counts()["total"], 1)
+
+
+class StampFormatTest(unittest.TestCase):
+    def test_delta_roundtrip(self):
+        delta = {"member|GET issues/{n}@muse-ops": 3,
+                 "member|PUT contents/{path}@muse-pings": 1}
+        text = teamlib.format_rest_delta(delta)
+        self.assertEqual(text, "GET issues/{n}@muse-ops=3,"
+                               "PUT contents/{path}@muse-pings=1")
+        self.assertEqual(teamlib.parse_rest_delta(text), delta)
+        self.assertEqual(teamlib.format_rest_delta({}), "none")
+        self.assertEqual(teamlib.parse_rest_delta("none"), {})
+
+    def test_old_stamp_compatible(self):
+        old = ("1797180000\nused_pct: 3\nquota_rem: 4000\n"
+               "reset_at: unknown\nteam_ver: v34\nbrief_ver: 48\n"
+               "round_gap: 900\nnext_interval_min: 15\n")
+        st = teamlib.parse_stamp(old)
+        self.assertIsNotNone(st)
+        self.assertEqual(st["quota_rem"], 4000)
+        self.assertIsNone(st["rest_delta"])  # 缺行＝未报
+        self.assertIsNone(st["rest_used"])
+        self.assertIsNone(st["rest_rem"])
+
+    def test_new_stamp_lines_parse(self):
+        lines = teamlib.rest_stamp_lines(
+            {"member|GET rate_limit@-": 2}, 123, 4877)
+        text = "1797180000\nused_pct: 3\n" + "\n".join(lines) + "\n"
+        st = teamlib.parse_stamp(text)
+        self.assertEqual(st["rest_delta"],
+                         {"member|GET rate_limit@-": 2})
+        self.assertEqual(st["rest_used"], 123)
+        self.assertEqual(st["rest_rem"], 4877)
+        zero = teamlib.parse_stamp(
+            "1797180000\n" + "\n".join(
+                teamlib.rest_stamp_lines({}, None, None)) + "\n")
+        self.assertEqual(zero["rest_delta"], {})  # none＝零增量，非未报
+        self.assertIsNone(zero["rest_used"])
+
+
+class WorldbuildCountsTest(unittest.TestCase):
+    def test_rest_counts_file_rides_along_not_in_hash(self):
+        snap = {"version": 1, "generated_at": 1797110000,
+                "content_hash": "abc123", "watermarks": {},
+                "degraded": [], "rest": {"total": 6},
+                "rest_buckets": {"buckets": {"clerk-pat|GET issues/{n}@muse-ops": 4},
+                                 "total": 4, "last_used": 200,
+                                 "last_remaining": 4800},
+                "facts": {"prs": [], "issues": [], "branches": []},
+                "board": [], "heartbeats": {}}
+        files, _, digest = worldbuild.build_shadow(snap, 1797110000)
+        doc = json.loads(files["metrics/rest-counts.json"])
+        self.assertEqual(doc["source"], "worldbuild")
+        self.assertEqual(doc["total"], 4)
+        self.assertEqual(doc["last_used"], 200)
+        self.assertTrue(worldbuild._is_managed("metrics/rest-counts.json"))
+        snap2 = dict(snap, rest_buckets={"buckets": {}, "total": 0,
+                                         "last_used": 201,
+                                         "last_remaining": 4799})
+        _, _, digest2 = worldbuild.build_shadow(snap2, 1797110060)
+        self.assertEqual(digest, digest2)  # 计数变化不单独触发发布
+
+
+if __name__ == "__main__":
+    unittest.main()
