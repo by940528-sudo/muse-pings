@@ -269,5 +269,89 @@ class ChainLoadStuckTest(unittest.TestCase):
         self.assertIn("审查结论", text)  # unknown 披露行在
 
 
+
+
+class ZombieIssueTest(unittest.TestCase):
+    """僵尸单（ops#379 板行 2365）：板行全 done 但 issue 仍 open。
+    三例形态：公告单 kind 空/silence（ops#407）、自查单 kind
+    空/check/ask（ops#382）——旧判据只认 work/review 永不触发；
+    无板行单（ops#417）归 clerk ops#84 B，不在本类重复报。"""
+
+    def _res(self, rows, open_issues, repo="muse-ops"):
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {}
+        xrepo = {repo: {"open_prs": [], "open_issues": open_issues,
+                        "merged_prs": [], "issue_bodies": {},
+                        "issue_states": {}}}
+        return teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
+                                      gh_by_ref={})
+
+    def _zombies(self, res):
+        return [f for f in res["findings"]
+                if f["category"] == "zombie_issue"]
+
+    def test_all_done_any_kind_reported_once_per_issue(self):
+        rows = [mkrow(2151, state="done", ref="ops#407", kind="",
+                      updated=NOW - 4 * 3600),
+                mkrow(2153, state="done", ref="ops#407", kind="silence",
+                      updated=NOW - 4 * 3600),
+                mkrow(2160, state="done", ref="ops#407", kind="check",
+                      updated=NOW - 4 * 3600)]
+        res = self._res(rows, [{"number": 407, "title": "【公告】改名",
+                                "body": "", "created_at": ""}])
+        z = self._zombies(res)
+        self.assertEqual(len(z), 1)  # 一单一报，不逐行重复
+        self.assertEqual(z[0]["ref"], "ops#407")
+        self.assertEqual(z[0]["row_ids"], [2151, 2153, 2160])
+        self.assertIn("核关闭条件", z[0]["action"])
+        self.assertIn("僵尸单", "\n".join(teamquery.fmt_stuck(res)))
+
+    def test_not_reported_within_grace_or_rows_open(self):
+        rows = [mkrow(1, state="done", ref="ops#382", kind="ask",
+                      updated=NOW - 3600)]  # 宽限 3h 内
+        res = self._res(rows, [{"number": 382, "title": "自查",
+                                "body": "", "created_at": ""}])
+        self.assertEqual(self._zombies(res), [])
+        rows.append(mkrow(2, state="ready", ref="ops#382", kind="",
+                          updated=NOW - 9 * 3600))
+        rows[0]["updated"] = NOW - 9 * 3600
+        res = self._res(rows, [{"number": 382, "title": "自查",
+                                "body": "", "created_at": ""}])
+        self.assertEqual(self._zombies(res), [])  # 还有未 done 行
+
+    def test_no_row_issue_not_reported_here(self):
+        # ops#417 形态：无板行 open issue 归 clerk ops#84 B 检出，
+        # stuck 不重复报（防双落行）。
+        res = self._res([], [{"number": 417, "title": "team next 崩溃",
+                              "body": "", "created_at": ""}])
+        self.assertEqual(self._zombies(res), [])
+
+    def test_archive_exempt_and_old_zombie_still_reported(self):
+        rows = [mkrow(1, state="done", ref="ops#10", kind="",
+                      updated=NOW - 90 * 86400),
+                mkrow(2, state="done", ref="ops#11", kind="",
+                      updated=NOW - 90 * 86400)]
+        res = self._res(rows, [
+            {"number": 10, "title": "【档案】长期记录", "body": "",
+             "created_at": ""},
+            {"number": 11, "title": "老僵尸", "body": "",
+             "created_at": ""}])
+        # 档案豁免；90 天老僵尸照报（旧 30d 窗外不可见已撤）
+        self.assertEqual([f["ref"] for f in self._zombies(res)],
+                         ["ops#11"])
+
+    def test_gh_by_ref_fallback_when_no_xrepo(self):
+        rows = [mkrow(1, state="done", ref="ops#407", kind="",
+                      updated=NOW - 4 * 3600)]
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {}
+        gh = {"ops#407": {"state": "open", "title": "公告",
+                           "first_line": "", "head": "",
+                           "merged": False, "is_pr": False}}
+        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo=None,
+                                     gh_by_ref=gh)
+        self.assertEqual(len(self._zombies(res)), 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
