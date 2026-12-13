@@ -450,7 +450,7 @@ class PrFindingsTest(unittest.TestCase):
 
 
 class BroadcastTest(unittest.TestCase):
-    """ops#286 板行 1912 裁定 A 变体：广播行豁免/超 24h 再报/
+    """by940528-sudo/muse-ops#286 板行 1912 裁定 A 变体：广播行豁免/超 24h 再报/
     普通 pool ready 超龄仍报（锚点板行 1755/1824/1837 形态）。"""
 
     def rows(self, age_h=6):
@@ -502,6 +502,27 @@ class BroadcastTest(unittest.TestCase):
                    for e in teamgraph.expected_waiting(idx, rows, NOW)]
         self.assertNotIn(1755, exp_ids)  # 超龄不再单列预期等待
         self.assertIn(1824, exp_ids)
+
+    def test_broadcast_bad_updated_not_exempt(self):
+        # updated 缺失/0/未来：无可信豁免起点，照报且不单列
+        rows = [
+            mkrow(2101, owner="pool", state="ready",
+                  title="[全队] updated 缺失", updated=0),
+            mkrow(2102, owner="pool", state="ready",
+                  title="[通知] updated 在未来", updated=NOW + 3600),
+            mkrow(2103, owner="pool", state="ready",
+                  title="[全队] updated 正常窗内",
+                  updated=NOW - 3600),
+        ]
+        idx = teamgraph.build_index(rows)
+        f = teamgraph.board_findings(idx, rows, {}, NOW, ages=None)
+        cats = {(x["row_id"], x["category"]) for x in f}
+        self.assertIn((2101, "ready_unclaimed"), cats)
+        self.assertIn((2102, "ready_unclaimed"), cats)
+        self.assertNotIn((2103, "ready_unclaimed"), cats)
+        exp_ids = [e["row_id"]
+                   for e in teamgraph.expected_waiting(idx, rows, NOW)]
+        self.assertEqual(exp_ids, [2103])
 
     def test_broadcast_marker_and_prefix_only(self):
         self.assertTrue(teamlib.is_broadcast(

@@ -33,7 +33,7 @@ import teamlib
 READY_UNCLAIMED_SEC = 4 * 3600  # stuck「ready 无人认领」阈值（2026-12-11 裁定 4h）
 DISPATCH_CAP_SEC = 6 * 3600     # 派单悬置上限（ops#121 既定，与 team DISPATCH_CAP 同值）
 BLOCKER_IDLE_SEC = 3600         # stuck「blocker 静默卡人」阈值（ops#261 Phase 0）：被卡等待与 blocker 静默双超 1 小时才报，与 T1 同值
-BROADCAST_MAX_SEC = 24 * 3600   # 广播行预期等待上限（ops#286 板行 1912 裁定）：自 updated 起 24h 内不报 ready_unclaimed、归 expected_waiting，超 24h 未关恢复报（防真遗忘无人收尾）
+BROADCAST_MAX_SEC = 24 * 3600   # 广播行预期等待上限（by940528-sudo/muse-ops#286 板行 1912 裁定）：自 updated 起 24h 内不报 ready_unclaimed、归 expected_waiting，超 24h 未关恢复报（防真遗忘无人收尾）
 
 
 def expected_waiting_roots(index, now):
@@ -87,19 +87,29 @@ def expected_waiting_roots(index, now):
     return result
 
 
+def broadcast_updated(r):
+    """广播行 updated 解析：缺失/坏值返回 0（异常口径）。"""
+    try:
+        return int(r.get("updated") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def broadcast_waiting(rows, now):
-    """广播行预期等待项（ops#286 板行 1912 裁定 A 变体）：pool
-    ready、无 blocked_by 的广播行（teamlib.is_broadcast）自
-    updated 起未超 BROADCAST_MAX_SEC 时单列；超龄不再单列，
-    由 board_findings 报 ready_unclaimed。"""
+    """广播行预期等待项（by940528-sudo/muse-ops#286 板行 1912
+    裁定 A 变体）：pool ready、无 blocked_by 的广播行
+    （teamlib.is_broadcast）自 updated 起未超 BROADCAST_MAX_SEC
+    时单列；超龄不再单列，由 board_findings 报
+    ready_unclaimed；updated 缺失/异常（<=0 或在未来）不豁免、
+    不单列，同样由 board_findings 照报（防静默豁免无期限）。"""
     out = []
     for r in sorted(rows or (), key=lambda x: x["id"]):
         if r.get("state") != "ready" or r.get("owner") != "pool" \
                 or r.get("blocked_by") or not teamlib.is_broadcast(r):
             continue
-        updated = int(r.get("updated") or 0)
+        updated = broadcast_updated(r)
         deadline = updated + BROADCAST_MAX_SEC
-        if not updated or now > deadline:
+        if updated <= 0 or updated > now or now > deadline:
             continue
         out.append({
             "category": "expected_waiting", "kind": "broadcast",
@@ -421,8 +431,17 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 # 广播行按设计不认领（板行 1912 裁定）：24h 内归
                 # expected_waiting 不报；自 updated 超 24h 未关
                 # 恢复报，since 用 updated（裁定口径，不靠版本龄）。
-                updated = int(r.get("updated") or 0)
-                if updated and now - updated > BROADCAST_MAX_SEC:
+                updated = broadcast_updated(r)
+                if updated <= 0 or updated > now:
+                    # updated 缺失/异常不豁免：无可信起点就不能
+                    # 证明在 24h 窗内，照报并披露异常值。
+                    add("ready_unclaimed", r,
+                        f"广播行 updated 异常（{updated}，缺失或在"
+                        "未来），无可信 24h 豁免起点",
+                        updated if updated > 0 else None,
+                        "核行数据 updated 来源并修正；全队回帖齐则"
+                        "认领关行，未齐催缺席成员并在单内留痕")
+                elif now - updated > BROADCAST_MAX_SEC:
                     add("ready_unclaimed", r,
                         "广播行超 24h 未关（按设计不认领的预期等待"
                         "已过期）", updated,

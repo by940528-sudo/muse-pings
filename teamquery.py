@@ -16,7 +16,7 @@ import teamlib
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
 # QUERY_SCHEMA_VER=2（ops#131）：stuck findings 新增两型 PR 判据
 # 类别（pr_changes_no_rework / pr_head_no_review），字段只增不改义。
-# QUERY_SCHEMA_VER=5（ops#286 板行 1912/1924）：expected_waiting 增
+# QUERY_SCHEMA_VER=5（by940528-sudo/muse-ops#286 板行 1912/1924）：expected_waiting 增
 #   广播行项（kind=broadcast、broadcast_deadline，超 24h 再报）
 # QUERY_SCHEMA_VER=4（ops#286 板行 1808）：stuck 增 expected_waiting
 # 单列段（预期等待，不计 count）；dangling_block 跳过 done 行。
