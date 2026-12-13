@@ -1834,6 +1834,99 @@ class Ops195ReviewGuardTest(unittest.TestCase):
             [a for a in actions2 if a["kind"] == "review-esc-row"], [])
 
 
+class ReviewDedup2299Test(unittest.TestCase):
+    """板行 2299：手工带依赖门审查行与文员跨仓自动行竞态双建
+    （实证板行 2294/2295，updated 差 5 秒）防双认领双审——对账
+    ①已有行判据 ref 异写法同判；⑧事后销重保留依赖门目标/已
+    认领/手工行，冗余文员自动行未认领自动销、已认领出声让路；
+    复审行与跨仓同号不误伤。"""
+
+    def _row(self, **kw):
+        r = {"id": 1, "owner": "pool", "state": "ready",
+             "blocked_by": [], "lease_until": 0, "gen": 1,
+             "ref": "trpg#372", "title": "[审] muse-trpg PR #372",
+             "updated": NOW_I, "kind": "review", "src": "",
+             "due": 0, "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def _snap(self, open_prs=()):
+        return {"muse-trpg": {"open_prs": list(open_prs),
+                              "closed_prs": [], "merged_prs": [],
+                              "issue_bodies": {}, "issue_states": {}}}
+
+    def test_2294_2295_shape_cancels_clerk_row_keeps_gate_row(self):
+        # 实证形态：2294 文员自动行 ready/pool，2295 手工行
+        # ready/pool 且是 2183 的依赖门目标 -> 只销 2294。
+        rows = [
+            self._row(id=2294, src="xrepo-pr-muse-trpg-372"),
+            self._row(id=2295, title="[审] muse-trpg PR #372 M1"
+                      "开局会：此行是 M2 板行 2183 的硬依赖门"),
+            self._row(id=2183, owner="bai2", state="doing",
+                      ref="ops#411", kind="", blocked_by=[2295],
+                      title="[设计拆分·M2] 段循环换面"),
+        ]
+        ev = {"type": "schedule",
+              "xrepo": self._snap([{"number": 372, "title": "t",
+                                    "body": ""}])}
+        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "review-row"], [])
+        self.assertEqual([a["done"] for a in actions
+                          if a["kind"] == "row-done"], [2294])
+
+    def test_both_claimed_noop_yield_not_yank(self):
+        # 双行都已被认领（实证 23:14/23:15 形态）：不强销任何
+        # 一行，出声待让路，保留行判依赖门目标 2295。
+        rows = [
+            self._row(id=2294, owner="bai6", state="doing",
+                      src="xrepo-pr-muse-trpg-372"),
+            self._row(id=2295, owner="bai9", state="doing"),
+            self._row(id=2183, owner="bai2", state="doing",
+                      ref="ops#411", kind="", blocked_by=[2295],
+                      title="[设计拆分·M2] 段循环换面"),
+        ]
+        actions = clerk_mod.plan_review_dedup(rows)
+        self.assertEqual([a for a in actions if a.get("done")], [])
+        self.assertTrue(any("待让路" in a["text"]
+                            and "#2295" in a["text"]
+                            for a in actions))
+
+    def test_manual_row_ref_variant_blocks_auto_row(self):
+        # 手工行 ref 写全名 by940528-sudo/muse-trpg#372：对账①
+        # 规范化后同判，不新建自动行。
+        rows = [self._row(id=2295,
+                          ref="by940528-sudo/muse-trpg#372")]
+        ev = {"type": "schedule",
+              "xrepo": self._snap([{"number": 372, "title": "t",
+                                    "body": ""}])}
+        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        self.assertEqual([a for a in actions
+                          if a["kind"] == "review-row"], [])
+
+    def test_rereview_and_cross_repo_same_number_not_deduped(self):
+        # 复审行与一审行同 ref 并存合法；跨仓同号（ops#372 与
+        # trpg#372）不是同一 PR，均不销重。
+        rows = [
+            self._row(id=2294, src="xrepo-pr-muse-trpg-372"),
+            self._row(id=2300, owner="bai6",
+                      title="[复审] muse-trpg PR #372 返工新头",
+                      src="xrepo-rereview-muse-trpg-372-c1-13a68df"),
+            self._row(id=2301, ref="ops#372",
+                      src="xrepo-pr-muse-ops-372"),
+        ]
+        self.assertEqual(clerk_mod.plan_review_dedup(rows), [])
+
+    def test_done_row_not_counted(self):
+        # 已 done 一审行不参与销重（活行只剩一张即无重复）。
+        rows = [
+            self._row(id=2294, state="done", owner="bai6",
+                      src="xrepo-pr-muse-trpg-372"),
+            self._row(id=2295, owner="bai9", state="doing"),
+        ]
+        self.assertEqual(clerk_mod.plan_review_dedup(rows), [])
+
+
 class StaleReviewGuard1713Test(unittest.TestCase):
     """板行 1713（bai6 裁定，pings#80 评论 7660971361）：文员防
     滞后审查行两道防线——① pr-opened 处理前校验 PR 当前状态，

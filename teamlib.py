@@ -109,6 +109,42 @@ def is_review_row(row):
     return (row.get("title") or "").startswith(REVIEW_TITLE_PREFIXES)
 
 
+# 一审行判定正本（板行 2299）：同 ref 只许一张活一审行。复审/复核/
+# 二审/返工是审查链后继环节，与一审行同 ref 并存合法，不计入一审
+# 去重；审催行 kind=check 本就不算审查行。team add 写时拒重、team
+# retype 转 review 守卫、文员对账事后销重、iolive 落盘去重共用本
+# 判据，不另立解析。非一审标记只认标题前缀（板行 2318 返工：中段
+# 提及如「[审] …返工后[复审]指回」仍是一审行，不许中段逃逸；存量
+# 标记行全为前缀，改前缀判定不伤存量）。
+NON_FIRST_REVIEW_MARKS = ("[复审]", "[复核]", "[二审]", "[返工]")
+NON_FIRST_REVIEW_SRC_PREFIXES = ("xrepo-rereview-", "clerk-review-esc-")
+
+
+def is_first_review_row(row):
+    if not is_review_row(row):
+        return False
+    title = row.get("title") or ""
+    if title.startswith(NON_FIRST_REVIEW_MARKS):
+        return False
+    src = row.get("src") or ""
+    return not src.startswith(NON_FIRST_REVIEW_SRC_PREFIXES)
+
+
+def live_first_review_rows(rows, ref, exclude_ids=()):
+    """同 ref 未 done 一审行（ref 先规范化：trpg#372 与
+    muse-trpg#372、by940528-sudo/muse-trpg#372 同判；跨仓同号
+    靠规范化后的仓短名区分，不误伤）。done 行不挡新建——上一轮
+    审查办结后同 PR 再开一审是合法新行。"""
+    want = normalize_ref(ref)
+    if not want:
+        return []
+    return [r for r in rows
+            if r.get("state") != "done"
+            and r.get("id") not in exclude_ids
+            and normalize_ref(r.get("ref") or "") == want
+            and is_first_review_row(r)]
+
+
 # ---------- git fetch 显式 refspec（唯一实现） ----------
 
 def fetch_refspec(branch):

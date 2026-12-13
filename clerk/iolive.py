@@ -391,6 +391,18 @@ class BoardWriter:
                     if dup is not None:
                         skipped_dup.append(src)
                         continue
+                # 一审行落盘去重（板行 2299）：计划快照之后手工行
+                # 已先落板时，文员自动一审行不落第二张（src 不同、
+                # 上面的 (kind, src) 去重挡不住手工行）。判据正本
+                # teamlib.live_first_review_rows，与 team add 写时
+                # 拒重、文员对账事后销重同口径。
+                if teamlib.is_first_review_row(new):
+                    dup = teamlib.live_first_review_rows(
+                        rows, new.get("ref") or "")
+                    if dup:
+                        skipped_dup.append(
+                            src or f"review:{new.get('ref')}")
+                        continue
                 if not teamlib.valid_owner(new.get("owner", "")):
                     # owner 写入边界兜底闸：不在成员集合拒写，
                     # 明细带 src 与非法 owner 供定位。
