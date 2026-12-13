@@ -140,7 +140,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v27"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v28"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1092,6 +1092,8 @@ def reap(rows, stamps, t, restamp=None):
             changes.append(f"#{r['id']} 阻塞解除 → ready")
     skipped = 0
     for r in rows:
+        if teamlib.is_held(r):
+            continue  # /hold 暂停（ops#302）：不改派、不回收租约，/ready 或 claim 恢复
         if (r["state"] == "ready" and not r["blocked_by"]
                 and r["owner"] not in ("pool", "bai0")
                 and not teamlib.is_check_row(r)):  # M8：验收行不改派
@@ -1201,7 +1203,8 @@ def reap(rows, stamps, t, restamp=None):
     # 行龄继续累计。owner 戳过期同样升级（更需点名），不改派。
     for r in rows:
         if (r["state"] != "ready" or r["blocked_by"]
-                or r["owner"] == "pool" or not teamlib.is_check_row(r)):
+                or r["owner"] == "pool" or not teamlib.is_check_row(r)
+                or teamlib.is_held(r)):
             continue
         if (t - r["updated"]) <= 2 * T1:
             continue
@@ -1218,7 +1221,8 @@ def reap(rows, stamps, t, restamp=None):
             f"{max(0, (t - r['updated']) // 60)} 分钟）→ 升级提醒："
             f"验收是专属职责，不退 pool，请 {r['owner']} 处置或交棒")
     for r in rows:
-        if r["state"] != "ready" or r["blocked_by"] or r["owner"] in ("pool", "bai0"):
+        if (r["state"] != "ready" or r["blocked_by"]
+                or r["owner"] in ("pool", "bai0") or teamlib.is_held(r)):
             continue
         if teamlib.is_check_row(r):
             continue  # M8：验收行豁免 SLA nudge／退 pool，走上面升级
@@ -1282,6 +1286,9 @@ def fmt_row(r, by_id=None):
         s += f"（租约剩 {max(0, (r['lease_until'] - now()) // 60)} 分钟）"
     if dispatched_ts(r):
         s += "（已派子 agent）"
+    _hold = teamlib.hold_reason(r)
+    if _hold and r["state"] != "done":
+        s += f"（hold 暂停：{_hold}；/ready 恢复）"
     if r.get("kind") == "decide":
         _m = teamlib.parse_meta(r.get("meta") or "")
         _bits = ["decide 决断行"]
@@ -1824,8 +1831,12 @@ def cmd_claim(me, tid, takeover=False):
             r["lease_until"] = t + LEASE
             r["updated"] = t
             _m = teamlib.parse_meta(r.get("meta") or "")
-            if "dispatched" in _m:  # 本人接手续办＝收口，清派单标记
+            _dirty = "dispatched" in _m
+            if _dirty:  # 本人接手续办＝收口，清派单标记
                 _m.pop("dispatched")
+            for _k in ("hold", "hold_by", "hold_at", "hold_ref"):
+                _dirty = _m.pop(_k, None) is not None or _dirty
+            if _dirty:  # claim＝恢复，清派单标记与 /hold
                 r["meta"] = teamlib.fmt_meta(_m)
             changed.add(tid)
             return writes_of(rows, shas, changed), (r, was_pool, None)
@@ -1866,8 +1877,12 @@ def cmd_claim(me, tid, takeover=False):
         r["updated"] = t
         r["holder"] = my_holder(me)
         _m = teamlib.parse_meta(r.get("meta") or "")
-        if "dispatched" in _m:  # 新认领起算，清上一手的残留派单标记
+        _dirty = "dispatched" in _m
+        if _dirty:  # 新认领起算，清上一手的残留派单标记
             _m.pop("dispatched")
+        for _k in ("hold", "hold_by", "hold_at", "hold_ref"):
+            _dirty = _m.pop(_k, None) is not None or _dirty
+        if _dirty:  # claim＝恢复，清派单标记与 /hold
             r["meta"] = teamlib.fmt_meta(_m)
         changed.add(tid)
         return writes_of(rows, shas, changed), (r, was_pool, gate_msg)
