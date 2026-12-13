@@ -86,7 +86,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）；已超 √t 线者放宽 2 小时，见 stamp_ttl_sec（用户 2026-12-12 定）
-QUERY_SCHEMA_VER = 6    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 5    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -143,6 +143,115 @@ def live_first_review_rows(rows, ref, exclude_ids=()):
             and r.get("id") not in exclude_ids
             and normalize_ref(r.get("ref") or "") == want
             and is_first_review_row(r)]
+
+
+# ---------- 硬依赖门控挂审查行（by940528-sudo/muse-ops#415 裁定，
+# 板行 2274/2353） ----------
+# 裁定：下游硬依赖（开工前提是上游成果已进目标分支，上游 PR 打回或
+# 不合入则下游产出作废）的 blocked_by 一律挂对应 PR 的审查行（合入
+# 才 done），不挂工作行（交件即 done，PR 未合入时门控自动解除、
+# 下游提前开工）。软依赖（只需上游结论/裁定/交件内容）仍可挂工作
+# 行/decide 行。判据唯一正本在此：team add/gate 与文员 /blocked
+# 落门控时同调 hard_dep_warnings 当场提示，不靠落行人记裁定。
+
+HARD_DEP_RE = re.compile(
+    r"硬依赖|依赖|合入后|合入\s*(dev|main)|merged|前置.*合入|等.*PR.*合")
+
+
+def corresponding_review_rows(rows, work_row):
+    """工作行对应的活审查行：审查行标题带「板行<工作行号>」或带
+    工作行 ref（如 ops#421，审查行标题惯例写出处单号）。只认活行；
+    返工/复审等审查链后继行同属承接行，一并返回（改挂目标同为
+    「合入才 done」的链上行）。"""
+    tid = work_row.get("id")
+    ref = normalize_ref(work_row.get("ref") or "")
+    out = []
+    for r in rows or ():
+        if r.get("state") == "done" or r.get("id") == tid:
+            continue
+        if not (is_review_row(r)
+                or (r.get("title") or "").startswith("[返工]")):
+            continue
+        title = r.get("title") or ""
+        if re.search(rf"板行\s*{tid}(?!\d)", title):
+            out.append(r)
+        elif ref and ref in title.replace("muse-ops#", "ops#").replace(
+                "muse-trpg#", "trpg#").replace("muse-pings#", "pings#"):
+            out.append(r)
+    return out
+
+
+def hard_dep_warnings(rows, downstream_title, blocked_ids):
+    """落门控时校验 blocked_by 目标，返回提示文案列表（空＝无提示）。
+
+    目标是工作行（kind 空/work）且满足任一：①已有对应活审查行
+    ——提示改挂审查行；②下游或目标标题含硬依赖语义——提示无审查
+    行时先挂工作行占位并在 gate_reason 注明「待 PR 开出改挂审查
+    行」。审查/decide/check 行目标不提示（软依赖合法挂法不误报）。
+    提示不拦截落行：硬/软最终判据是「上游 PR 不合入时下游产出是
+    否作废」，工具只把判据端到落行人面前。"""
+    by_id = {r.get("id"): r for r in rows or ()}
+    warns = []
+    for b in blocked_ids or ():
+        if not isinstance(b, int):
+            continue
+        tgt = by_id.get(b)
+        if tgt is None or tgt.get("state") == "done":
+            continue
+        if (tgt.get("kind") or "") not in ("", "work"):
+            continue
+        if is_review_row(tgt):
+            continue
+        reviews = corresponding_review_rows(rows, tgt)
+        if reviews:
+            ids = "、".join(f"#{r['id']}（{r.get('ref') or '-'}）"
+                            for r in reviews)
+            warns.append(
+                f"硬依赖门控提示：blocked_by #{b} 是工作行（交件即 "
+                f"done），但已有对应审查行 {ids}——若下游开工前提是"
+                "上游成果已进目标分支（上游 PR 不合入则下游产出作"
+                "废），blocked_by 应改挂审查行（合入才 done），不"
+                "挂工作行（by940528-sudo/muse-ops#415 裁定）；仅需"
+                "上游结论/交件内容的软依赖可维持挂工作行")
+        elif HARD_DEP_RE.search(downstream_title or "") or \
+                HARD_DEP_RE.search(tgt.get("title") or ""):
+            warns.append(
+                f"硬依赖门控提示：blocked_by #{b} 是工作行且标题含"
+                "硬依赖语义，暂无对应审查行——若下游开工前提是上游"
+                "成果已进目标分支（上游 PR 不合入则下游产出作废），"
+                "先挂工作行占位并在 gate_reason 注明「待 PR 开出改"
+                "挂审查行」，PR 开出同动作改挂（by940528-sudo/"
+                "muse-ops#415 裁定）；软依赖可维持")
+    return warns
+
+
+def review_done_block(row, downstream_ids, pr_status):
+    """审查行置 done 前的解锁校验（ops#415 裁定第 3 条）：有下游
+    blocked_by 挂本行时，只有 PR 已合入才许 done 解锁；PR 未合入
+    （open 打回/返工中，或 closed 未合入）拒 done，须先把下游改挂
+    审查链后继/承接行。pr_status 读不到（None/非 PR）返回提示串
+    但不拒（不因网络读失败卡死关行，提示人工核 merged）。
+    返回 (是否拒绝, 文案)；无下游或已合入返回 (False, "")。"""
+    if not downstream_ids or not is_review_row(row):
+        return False, ""
+    ids = "、".join(f"#{i}" for i in downstream_ids)
+    if pr_status and pr_status.get("is_pr") and pr_status.get("merged"):
+        return False, ""
+    if pr_status and pr_status.get("is_pr"):
+        state = "已关闭未合入" if pr_status.get("state") == "closed" \
+            else "仍 open 未合入"
+        return True, (
+            f"done refused: #{row.get('id')} 是审查行且下游 {ids} 的 "
+            f"blocked_by 挂本行，但 {row.get('ref')} 的 PR {state}——"
+            "审查行 done 会自动解锁下游，硬依赖满足条件是成果进目标"
+            "分支而非审查办结（by940528-sudo/muse-ops#415 裁定）；"
+            "先把下游 blocked_by 改挂审查链后继/承接行（返工/复审/"
+            "decide 行），再 done 本行")
+    return False, (
+        f"notice: #{row.get('id')} 是审查行且下游 {ids} 挂本行，"
+        f"{row.get('ref')} 的 PR merged 状态未读到——done 将解锁下"
+        "游，请先人工核 PR 已合入，未合入先改挂下游承接行"
+        "（by940528-sudo/muse-ops#415 裁定）")
 
 
 # ---------- git fetch 显式 refspec（唯一实现） ----------
@@ -218,59 +327,6 @@ def not_before(row):
     预期等待抑制只认此机器字段。"""
     v = parse_meta((row or {}).get("meta") or "").get("not_before", "")
     return int(v) if str(v).strip().isdigit() else 0
-
-
-# 纯等待上限（by940528-sudo/muse-ops#379 板行 2330，用户
-# 2026-12-13 23:41 JST 亲令「不允许 3 小时以上的纯等待阻塞」）：
-# not_before 距落行/改行时刻超过 3 小时即纯等待阻塞，team add/gate
-# 硬拒绝（恰好 3 小时放行——「3 小时以上」按 >3h 读，边界写死在此
-# 一处，写路与巡检共用同一判据，不许两处各写一个数）。唯一豁免＝
-# 用户批准的长等：落行时显式带批准出处（meta not_before_approved），
-# 巡检仍单列可见、可审计；无出处不豁免，工具不替用户批准。
-NOT_BEFORE_MAX_SEC = 3 * 3600
-# 无前置阻塞行静默上限（用户 2026-12-13 23:45 JST 亲令）：ready 且
-# 无未满足前置、updated 超 3 小时未动即异常（teamgraph
-# stale_unblocked）。与纯等待上限同值但语义不同，分开命名防改一处
-# 误伤另一处。
-STALE_UNBLOCKED_SEC = 3 * 3600
-
-
-def not_before_approved(row):
-    """行 meta not_before_approved（用户批准长等的出处链接/单号）；
-    无/空返回空串。只认机器字段，标题/评论里写「已批准」不算数。"""
-    return parse_meta((row or {}).get("meta") or "").get(
-        "not_before_approved", "").strip()
-
-
-def check_not_before(nb, now, approved=""):
-    """落行/改行 not_before 判据唯一正本：合法返回 None，超限返回
-    可读拒绝理由。nb<=now（已到期/清除）与 nb-now<=3h 合法；
-    nb-now>3h 须带非空批准出处才合法。"""
-    if not nb or nb - now <= NOT_BEFORE_MAX_SEC:
-        return None
-    if (approved or "").strip():
-        return None
-    return (f"not_before 距现在 {nb - now} 秒（约 "
-            f"{(nb - now) / 3600:.2f} 小时），超过 "
-            f"{NOT_BEFORE_MAX_SEC // 3600} 小时纯等待上限（用户 "
-            "2026-12-13 23:41 亲令：不允许 3 小时以上纯等待阻塞，"
-            "by940528-sudo/muse-ops#379 板行 2330）：拒绝落行。"
-            "改法三选一：缩到 3 小时内；改事件驱动（blocked_by 挂"
-            "前置行/验收行，事件成立即动，不靠等时间）；确须长等先"
-            "取得用户批准，再以 --not-before-approved <批准出处"
-            "链接> 重落（出处入 meta、巡检仍单列可见）")
-
-
-def is_long_pure_wait(row, now):
-    """存量行长纯等待判据（巡检用，与 check_not_before 同口径）：
-    未 done、not_before 剩余超 3 小时、且无批准出处。批准长等不算
-    异常（expected_waiting 单列）；剩余已缩到 3 小时内不算——危害
-    是当下还要干等多久，不是当初设了多久。"""
-    if (row or {}).get("state") == "done":
-        return False
-    nb = not_before(row)
-    return bool(nb) and nb - now > NOT_BEFORE_MAX_SEC \
-        and not not_before_approved(row)
 
 
 def fmt_meta(d):
