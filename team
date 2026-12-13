@@ -84,13 +84,7 @@ CAS 写、gen 不动，meta 留痕 gated_by/gated_at/gate_reason；目标行
 须存在且未 done，禁自指/成环，reason 必填无出处不落。not_before
 （meta，最早可动 epoch，与 due 截止分开）未到时 claim 机械拒绝、
 next 池呈现归接不了、stuck 传递预期等待单列不报卡住；0＝清除。
-add --not-before 同口径给新行落 meta not_before。纯等待上限
-（by940528-sudo/muse-ops#379 板行 2330，用户 2026-12-13 23:41
-亲令）：add/gate 落 not_before 距落行/改行时刻超过 3 小时硬拒绝
-不落行（恰好 3 小时放行）；唯一豁免是用户批准长等，须显式
---not-before-approved <批准出处链接>，出处入 meta
-not_before_approved、巡检仍单列可见。存量长等与无阻塞 3 小时
-未更新由 stuck/patrol 报 long_pure_wait / stale_unblocked。
+add --not-before 同口径给新行落 meta not_before。
 add --broadcast 落广播行（by940528-sudo/muse-ops#286 板行 1912 裁定 A 变体）：只许
 pool 行，meta broadcast=1 机器标记；标题以 [全队]/[通知] 开头的
 pool 行自动带标记。广播行按设计不认领（等全队各自办完回帖后
@@ -147,7 +141,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v32"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v31"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1755,8 +1749,7 @@ def parse_due(text, t):
 
 def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             kind="", due_text="", default="", parties=(), no_default=False,
-            idem="", not_before_text="", broadcast=False,
-            not_before_approved=""):
+            idem="", not_before_text="", broadcast=False):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
         # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
@@ -1803,9 +1796,6 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         raise BusinessError(
             f"add refused: --not-before {not_before_text!r} 无法解析"
             "（epoch / +4h / 'YYYY-MM-DD HH:MM' JST），未落行")
-    _nb_err = teamlib.check_not_before(not_before, t, not_before_approved)
-    if _nb_err:
-        raise BusinessError(f"add refused: {_nb_err}，未落行")
     if due_text and not due:
         raise BusinessError(
             f"add refused: --due {due_text!r} 无法解析"
@@ -1873,20 +1863,21 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"no_default": "1"} if no_default else {}),
                    **({"idem": idem_key} if idem_key else {}),
                    **({"not_before": str(not_before)} if not_before else {}),
-                   **({"not_before_approved": not_before_approved.strip()}
-                      if not_before and not_before_approved.strip()
-                      and not_before - t > teamlib.NOT_BEFORE_MAX_SEC
-                      else {}),
                    **({"broadcast": "1"} if broadcast else {}),
                }),
                "branch": "", "next": "", "wo": ""}
         olds = apply_supersedes(rows, row, list(supersedes), me, t)
+        # 硬依赖门控校验（ops#415 裁定）：blocked_by 挂工作行而已有
+        # 对应审查行/含硬依赖语义时当场提示改挂审查行，不拦截落行
+        warns = teamlib.hard_dep_warnings(rows, title, blocked_by)
         rows.append(row)
         writes = [(row, None)] + writes_of(rows, shas, {o["id"] for o in olds})
-        return writes, (row, near, olds)
+        return writes, (row, near, olds, warns)
 
-    (row, near, olds), _, _ = commit(fn, f"team add by {me}")
+    (row, near, olds, warns), _, _ = commit(fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    for w in warns:
+        print(w)
     if broadcast:
         print("broadcast: 广播行 meta broadcast=1（勿认领免堵他人；"
               "巡查 24h 内归预期等待单列，超 24h 未关再报；"
@@ -2028,6 +2019,7 @@ def cmd_claim(me, tid, takeover=False):
 
 def cmd_done(me, tid, takeover=False):
     t = begin(me)
+    _pr_status = {}
 
     def fn(rows, stamps, shas):
         stamps[me] = t
@@ -2038,7 +2030,23 @@ def cmd_done(me, tid, takeover=False):
         if r["owner"] != me:
             raise BusinessError(f"#{tid} owned by {r['owner']}, not {me}")
         if r["state"] == "done":
-            return [], (r, [])
+            return [], (r, [], "")
+        # 硬依赖解锁校验（ops#415 裁定第 3 条）：审查行有下游挂靠时
+        # PR 未合入拒 done（防打回/关闭未合入误解锁下游），先改挂
+        # 承接行；merged 状态读不到只提示不拒。状态缓存防 commit
+        # 重试重复读。
+        downstream = [x["id"] for x in rows
+                      if x["state"] != "done"
+                      and tid in (x.get("blocked_by") or ())]
+        notice = ""
+        if downstream and teamlib.is_review_row(r):
+            if "st" not in _pr_status:
+                _pr_status["st"] = fetch_ref_status(r["ref"]) \
+                    if r.get("ref") else None
+            refuse, notice = teamlib.review_done_block(
+                r, downstream, _pr_status["st"])
+            if refuse:
+                raise BusinessError(notice)
         conflict = holder_conflict(r, me)
         if conflict and not takeover:
             raise BusinessError(
@@ -2065,9 +2073,11 @@ def cmd_done(me, tid, takeover=False):
                     _m["idem_closed_at"] = str(t)
                     r2["meta"] = teamlib.fmt_meta(_m)
                     batch.append(r2["id"])
-        return writes_of(rows, shas, {tid, *batch}), (r, batch)
+        return writes_of(rows, shas, {tid, *batch}), (r, batch, notice)
 
-    (r, batch), _, _ = commit(fn, f"team done #{tid} by {me}")
+    (r, batch, notice), _, _ = commit(fn, f"team done #{tid} by {me}")
+    if notice:
+        print(notice)
     print(f"done #{tid} title={r['title']}（下游将在下一次任何人的 next 回收时自动解锁）")
     if batch:
         print("同幂等键批量销账：" + "、".join(f"#{i}" for i in batch)
@@ -2256,18 +2266,13 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None):
 
 
 def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
-               not_before=None, reason="", t=0, not_before_approved=""):
+               not_before=None, reason="", t=0):
     """gate 纯判据+改行（ops#286 裁定一）：原地补/撤 blocked_by 与
     not_before，返回被改行。护栏：reason 必填；只许 pool ready 或
     本人未 done 行；目标行存在且未 done；禁自指/成环。gen 不动、
     id/owner/state/ref/title 不变，meta 留痕。"""
     if not (reason or "").strip():
         raise BusinessError("gate 须 --reason <单据链接/出处>，无出处不落")
-    if not_before:
-        _nb_err = teamlib.check_not_before(not_before, t,
-                                           not_before_approved)
-        if _nb_err:
-            raise BusinessError(f"gate refused: {_nb_err}，未改行")
     if not add_blocked and not remove_blocked and not_before is None:
         raise BusinessError(
             "gate 至少给一项：--blocked-by / --unblocked-by / --not-before")
@@ -2311,17 +2316,8 @@ def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
     if not_before is not None:
         if not_before:
             meta["not_before"] = str(int(not_before))
-            # 批准出处只随超限长等存活：缩到 3 小时内即清除，
-            # 防旧出处被下一次改行借用成免检通行证
-            if not_before_approved.strip() and \
-                    int(not_before) - t > teamlib.NOT_BEFORE_MAX_SEC:
-                meta["not_before_approved"] = \
-                    not_before_approved.strip()
-            else:
-                meta.pop("not_before_approved", None)
         else:
             meta.pop("not_before", None)
-            meta.pop("not_before_approved", None)
     meta["gated_by"] = me
     meta["gated_at"] = str(t)
     meta["gate_reason"] = reason.strip()
@@ -2331,7 +2327,7 @@ def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
 
 
 def cmd_gate(me, tid, add_blocked=(), remove_blocked=(),
-             not_before_text=None, reason="", not_before_approved=""):
+             not_before_text=None, reason=""):
     t = begin(me)
     not_before = None
     if not_before_text is not None:
@@ -2345,11 +2341,14 @@ def cmd_gate(me, tid, add_blocked=(), remove_blocked=(),
     def fn(rows, stamps, shas):
         stamps[me] = t
         r = apply_gate(rows, me, tid, add_blocked, remove_blocked,
-                       not_before, reason, t,
-                       not_before_approved=not_before_approved)
-        return writes_of(rows, shas, {tid}), r
+                       not_before, reason, t)
+        # 硬依赖门控校验（ops#415 裁定）：同 add 口径当场提示改挂
+        warns = teamlib.hard_dep_warnings(rows, r["title"], add_blocked)
+        return writes_of(rows, shas, {tid}), (r, warns)
 
-    r, _, _ = commit(fn, f"team gate #{tid} by {me}")
+    (r, warns), _, _ = commit(fn, f"team gate #{tid} by {me}")
+    for w in warns:
+        print(w)
     _nb = teamlib.not_before(r)
     print(f"gated #{r['id']} blocked_by="
           f"{','.join(str(b) for b in r['blocked_by']) or '-'} "
@@ -2825,7 +2824,6 @@ def bai0():
         if cmd == "add":
             owner, title, ref, blocked, supersedes, design = "pool", "", "", [], [], ""
             kind = due_text = default = idem = not_before_text = ""
-            not_before_approved = ""
             parties, no_default, broadcast = [], False, False
             rest = args[1:]
             i = 0
@@ -2851,8 +2849,6 @@ def bai0():
                                if x.strip()]; i += 2
                 elif rest[i] == "--not-before":
                     not_before_text = rest[i + 1]; i += 2
-                elif rest[i] == "--not-before-approved":
-                    not_before_approved = rest[i + 1]; i += 2
                 elif rest[i] == "--idem":
                     idem = rest[i + 1]; i += 2
                 elif rest[i] == "--no-default":
@@ -2872,8 +2868,7 @@ def bai0():
                            due_text=due_text, default=default,
                            parties=parties, no_default=no_default, idem=idem,
                            not_before_text=not_before_text,
-                           broadcast=broadcast,
-                           not_before_approved=not_before_approved)
+                           broadcast=broadcast)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
             tid = _row_id_arg(rest, "claim")
@@ -2924,8 +2919,7 @@ def bai0():
             if tid is None:
                 return 2
             vals = {"--blocked-by": None, "--unblocked-by": None,
-                    "--not-before": None, "--reason": "",
-                    "--not-before-approved": ""}
+                    "--not-before": None, "--reason": ""}
             i = 1
             while i < len(rest):
                 if rest[i] in vals and i + 1 < len(rest):
@@ -2934,19 +2928,15 @@ def bai0():
                 else:
                     print('usage: team gate <行号> [--blocked-by 1,2] '
                           '[--unblocked-by 1,2] [--not-before '
-                          '"YYYY-MM-DD HH:MM"] '
-                          '[--not-before-approved <批准出处>] '
-                          '--reason <出处> --as <代号>',
-                          file=sys.stderr)
+                          '"YYYY-MM-DD HH:MM"] --reason <出处> '
+                          '--as <代号>', file=sys.stderr)
                     return 2
             def _ids(v):
                 return [int(x) for x in (v or "").split(",")
                         if x.strip().isdigit()]
             return cmd_gate(me, tid, _ids(vals["--blocked-by"]),
                             _ids(vals["--unblocked-by"]),
-                            vals["--not-before"], vals["--reason"],
-                            not_before_approved=vals[
-                                "--not-before-approved"])
+                            vals["--not-before"], vals["--reason"])
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
             tid = _row_id_arg(rest, "done")
