@@ -286,6 +286,85 @@ class FindingsTest(unittest.TestCase):
             self.assertTrue(x["action"])
 
 
+class ExpectedWaitingTest(unittest.TestCase):
+    """ops#286 板行 1807 裁定二/三：not_before 传递预期等待抑制、
+    到期恢复、混合/无 not_before 不抑制、dangling 跳 done、
+    blocker_idle 同根去重。"""
+
+    def nb(self, ts):
+        return teamlib.fmt_meta({"not_before": str(ts)})
+
+    def phase_rows(self, nb_ts):
+        # 1786 形态根 + 1480 形态根行 + 下游链，全部静默超阈
+        return [mkrow(1786, owner="pool", state="ready",
+                      updated=NOW - 7200, meta=self.nb(nb_ts)),
+                mkrow(1480, owner="pool", state="ready",
+                      blocked_by=[1786], updated=NOW - 7200),
+                mkrow(1482, owner="pool", state="ready",
+                      blocked_by=[1480], updated=NOW - 7200)]
+
+    def test_future_not_before_suppresses_chain(self):
+        rows = self.phase_rows(NOW + 86400)
+        idx = teamgraph.build_index(rows)
+        f = teamgraph.board_findings(
+            idx, rows, {}, NOW,
+            ages={1786: NOW - 5 * 3600, 1480: NOW - 5 * 3600})
+        self.assertEqual(f, [])
+        exp = teamgraph.expected_waiting(idx, rows, NOW)
+        self.assertEqual(len(exp), 1)
+        self.assertEqual(exp[0]["row_id"], 1786)
+        self.assertEqual(exp[0]["affected_row_ids"], [1480, 1482])
+        self.assertEqual(exp[0]["not_before"], NOW + 86400)
+
+    def test_expired_not_before_reports_again(self):
+        rows = self.phase_rows(NOW - 7200)
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows, {}, NOW,
+            ages={1786: NOW - 5 * 3600})
+        cats = {(x["row_id"], x["category"]) for x in f}
+        self.assertIn((1786, "ready_unclaimed"), cats)
+        self.assertIn((1480, "blocker_idle"), cats)
+
+    def test_mixed_and_no_not_before_not_suppressed(self):
+        rows = [mkrow(1, owner="pool", meta=self.nb(NOW + 86400),
+                      updated=NOW - 7200),
+                mkrow(2, owner="bai6", state="doing",
+                      updated=NOW - 7200),
+                mkrow(3, owner="pool", blocked_by=[1, 2],
+                      updated=NOW - 7200),
+                mkrow(4, owner="pool", blocked_by=[2],
+                      updated=NOW - 7200)]
+        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
+                                     {"bai6": NOW}, NOW)
+        idle = {x["row_id"] for x in f if x["category"] == "blocker_idle"}
+        self.assertEqual(idle, {3, 4})
+
+    def test_dangling_skips_done_anchor_1548(self):
+        rows = [mkrow(1548, owner="bai7", state="done",
+                      blocked_by=[1546]),
+                mkrow(9, owner="bai7", state="ready",
+                      blocked_by=[1546])]
+        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
+                                     {}, NOW)
+        dangling = [x["row_id"] for x in f
+                    if x["category"] == "dangling_block"]
+        self.assertEqual(dangling, [9])
+
+    def test_blocker_idle_dedup_to_root(self):
+        rows = [mkrow(10, owner="bai6", state="doing",
+                      updated=NOW - 7200),
+                mkrow(20, owner="bai2", blocked_by=[10],
+                      updated=NOW - 7200),
+                mkrow(30, owner="bai2", blocked_by=[20],
+                      updated=NOW - 7200)]
+        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
+                                     {"bai6": NOW, "bai2": NOW}, NOW)
+        idle = [x for x in f if x["category"] == "blocker_idle"]
+        self.assertEqual(len(idle), 1)
+        self.assertEqual(idle[0]["row_id"], 20)
+        self.assertEqual(idle[0]["affected_row_ids"], [20, 30])
+
+
 class PrFindingsTest(unittest.TestCase):
     """ops#131 两型：post-verdict 无人接。正例＝卡住时点形态
     （pings 七 PR／ops#114），反例＝任一侧有活行即脱卡。"""

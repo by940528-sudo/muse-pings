@@ -1448,6 +1448,66 @@ class LongflowNoticeTest(unittest.TestCase):
         self.assertIn("依赖链路单", team.longflow_notice("[总单] 全量联调终清"))
         self.assertIsNone(team.longflow_notice("修 rolling 摘要计数"))
 
+class GateTest(unittest.TestCase):
+    """ops#286 裁定一/二：team gate 原地补门控＋not_before。"""
+
+    def rows(self):
+        return [mkrow(id=1786, owner="pool", state="ready"),
+                mkrow(id=1480, owner="pool", state="ready"),
+                mkrow(id=1482, owner="pool", state="ready",
+                      blocked_by=[1480])]
+
+    def test_gate_adds_blocked_by_in_place(self):
+        rows = self.rows()
+        r = team.apply_gate(rows, "bai9", 1480, add_blocked=[1786],
+                            reason="https://example/ops286", t=T)
+        self.assertEqual(r["blocked_by"], [1786])
+        self.assertEqual((r["id"], r["owner"], r["state"], r["gen"]),
+                         (1480, "pool", "ready", 1))
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["gated_by"], "bai9")
+        self.assertIn("ops286", meta["gate_reason"])
+        # 下游引用不悬空
+        self.assertEqual(rows[2]["blocked_by"], [1480])
+
+    def test_gate_not_before_and_clear(self):
+        rows = self.rows()
+        r = team.apply_gate(rows, "bai9", 1786, not_before=T + 86400,
+                            reason="ops#286", t=T)
+        self.assertEqual(teamlib.not_before(r), T + 86400)
+        team.apply_gate(rows, "bai9", 1786, not_before=0,
+                        reason="ops#286", t=T)
+        self.assertEqual(teamlib.not_before(r), 0)
+
+    def test_gate_guards(self):
+        rows = self.rows()
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai9", 1480, add_blocked=[1786],
+                            reason="", t=T)
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai9", 1480, add_blocked=[1480],
+                            reason="x", t=T)
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai9", 1480, add_blocked=[9999],
+                            reason="x", t=T)
+        rows[1]["blocked_by"] = [1786]
+        with self.assertRaises(team.BusinessError):  # 成环 1786->1482->1480->1786
+            team.apply_gate(rows, "bai9", 1786, add_blocked=[1482],
+                            reason="x", t=T)
+        rows[0]["state"] = "done"
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai9", 1480, add_blocked=[1786],
+                            reason="x", t=T)
+
+    def test_pool_split_and_claim_not_before(self):
+        r = mkrow(id=1786, owner="pool", state="ready",
+                  meta=teamlib.fmt_meta({"not_before": str(T + 86400)}))
+        ok, no = team.pool_split([r], "bai9", None, T)
+        self.assertEqual(ok, [])
+        self.assertIn("预期等待", no[0][1])
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
