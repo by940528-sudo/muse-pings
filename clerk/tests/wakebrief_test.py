@@ -26,7 +26,9 @@ class WakeBriefTest(unittest.TestCase):
             lines[0],
             "本轮轻轮：先分活，重活派子 agent 并落 dispatch 标记，"
             "派完即收轮，子 agent 交件下一轮待收口段判读"
-            "（父轮 ≤10 分钟预算：5 分钟内小件当场办）。")
+            "（父轮 ≤10 分钟预算：5 分钟内小件当场办）。"
+            "被执行风险检查拦停不逐件请用户确认、回报父轮调起"
+            "主 agent 续办（正本 team-next-task.md 模板段）。")
 
     def test_empty_round_one_line(self):
         lines = wakebrief.render_wake_brief("bai2", rows=[], now=NOW)

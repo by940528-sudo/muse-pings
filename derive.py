@@ -514,6 +514,7 @@ APPEAR_AGE = 300         # 或已持续 ≥5 分钟
 CONFLICT_POOL_AFTER = 3600   # 作者缺席/久等转 pool 阈值（§2.4 第 4 点）
 HEARTBEAT_STALE = 3600
 HEARTBEAT_STALE_SLOW = 7200   # 45 分钟档（bai0 恒 45／超 √t 线）放宽 ≥2 小时
+REVIEW_EXPAND_AFTER = 1800  # 评审池义务 30 分钟无人认领超时扩呈现（§4.3）
 POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 teamlib.AUTO_ASSIGN_EXCLUDED 同口径；derive 零 IO 不 import teamlib，此处镜像常量、改口径两处同改）
 
 
@@ -539,10 +540,67 @@ def _ob(kind, target_type, target, created, assignee=None, pool=False,
 def claimable_by(ob, member):
     """池义务认领资格：涉事排除（decide/degraded/审查作者不可认领）；
     bai0 不认领池任务（ops#361），池义务对 bai0 恒不可认领，
-    点名义务走 assignee 进本人收件箱、不经本函数。"""
-    if member in POOL_EXCLUDED:
+    点名义务走 assignee 进本人收件箱、不经本函数。评审义务超时扩
+    呈现前（presentation=targeted 且 presented_to 非空）只向定向
+    呈现名单开放认领，扩呈现后向全体适格成员开放（bai0/作者恒
+    排除，扩呈现不扩到 bai0，by940528-sudo/muse-ops#297 口径补充）。"""
+    if member in POOL_EXCLUDED or ob.get("suspended"):
         return False
-    return bool(ob.get("pool")) and member not in ob.get("excluded", [])
+    if not ob.get("pool") or member in ob.get("excluded", []):
+        return False
+    presented = ob.get("presented_to") or []
+    if ob.get("presentation") == "targeted" and presented:
+        return member in presented
+    return True
+
+
+def _review_audience(rows, heartbeats, author, now):
+    """评审池义务适格名单（§4.3：存活、额度内、作者以外；bai0 恒
+    排除）。成员集＝心跳面 ∪ 板行 owner 现算；心跳过期者不算存活，
+    无心跳事实者不误判缺席（保留适格，呈现层再按本人额度分段）；
+    额度读心跳 used_pct/reset_at（worldbuild 透传戳面），超 √t 线
+    不适格，unknown 按中间路径保留。按负载（ready+doing 行数）升序、
+    代号数值序定序，供定向呈现取低负载半数。"""
+    members = set(heartbeats or {})
+    for r in rows or []:
+        owner = r.get("owner")
+        if owner and re.fullmatch(r"bai\d+", str(owner)):
+            members.add(owner)
+    out = []
+    for m in members:
+        if m == author or m in POOL_EXCLUDED:
+            continue
+        hb = (heartbeats or {}).get(m) or {}
+        at = parse_time(hb.get("at", hb.get("epoch")))
+        if at is not None and now - at > heartbeat_stale_sec(m, hb):
+            continue
+        if hb.get("degraded"):
+            continue
+        qn = teamlib.quota_numbers(
+            {"used_pct": hb.get("used_pct"), "reset_at": hb.get("reset_at")},
+            now)
+        if qn is not None and qn[0] > qn[2]:
+            continue
+        out.append(m)
+    out.sort(key=lambda m: (teamlib.load_count(rows or [], m),
+                            _member_sort_key(m)))
+    return out
+
+
+def _review_presentation(rows, heartbeats, author, created, now):
+    """评审义务呈现范围：产生后 30 分钟内定向呈现给低负载半数
+    适格成员（至少 1 人；适格 ≤2 人时全员定向即全范围），超时
+    扩呈现给全体适格成员。返回 (presentation, presented_to,
+    expand_at)。适格名单为空（事实面缺成员）时 presented_to 为空
+    ＝不定向拦截，呈现层按本人适格判，防事实缺失把义务藏死。"""
+    audience = _review_audience(rows, heartbeats, author, now)
+    expand_at = int(created) + REVIEW_EXPAND_AFTER
+    if now >= expand_at:
+        return "expanded", audience, expand_at
+    if len(audience) <= 2:
+        return "targeted", audience, expand_at
+    take = max(1, (len(audience) + 1) // 2)
+    return "targeted", audience[:take], expand_at
 
 
 def _candidates(fx, board, contracts, heartbeats, now):
@@ -644,18 +702,53 @@ def _candidates(fx, board, contracts, heartbeats, now):
             at = created
             if stale:
                 at = parse_time(pr.get("head_pushed_at")) or created
-            obs.append(_ob(kind, "pr", ref, at, pool=True,
-                           excluded=[author] if author else [],
-                           evidence="open PR 待审" if kind == "review"
-                           else "打回后新头待复审",
-                           command="认领后先留接审、审当前头",
-                           suspended=conflict or ref in held_refs,
-                           suspend_reason=(
-                               f"hold 暂停：{held_refs[ref]}"
-                               if ref in held_refs else
-                               f"与目标分支 {pr.get('base_ref')} "
-                               "冲突，解冲突后恢复审查建议"
-                               if conflict else "")))
+            # 已认领撤池（by940528-sudo/muse-ops#297）：同 ref 有未 done 审查租约行且
+            # owner 非 pool/作者＝已有人认领，义务定向进认领者收件箱、
+            # 不再进池供他人认领（防双审）；pool 存量行不算已认领。
+            claimed = None
+            for r in rows:
+                if r.get("state") in ("done", "archived"):
+                    continue
+                if teamlib.normalize_ref(r.get("ref") or "") != \
+                        teamlib.normalize_ref(ref):
+                    continue
+                if not (r.get("kind") == "review"
+                        or teamlib.is_review_row(r)):
+                    continue
+                if r.get("owner") in (None, "", "pool", author):
+                    continue
+                claimed = r
+                break
+            presentation, presented_to, expand_at = _review_presentation(
+                rows, heartbeats, author, at, now)
+            ob = _ob(kind, "pr", ref, at,
+                     assignee=claimed["owner"] if claimed else None,
+                     pool=claimed is None,
+                     excluded=[author] if author else [],
+                     evidence=(f"已认领审查（板行 {claimed['id']}，"
+                               f"owner={claimed['owner']}），已撤池"
+                               if claimed else
+                               "open PR 待审" if kind == "review"
+                               else "打回后新头待复审"),
+                     command=(f"team claim {ref} 认领后先留接审、审当前头"
+                              if claimed is None
+                              else "已接审，审当前头并 /verdict 落痕"),
+                     suspended=conflict or ref in held_refs,
+                     suspend_reason=(
+                         f"hold 暂停：{held_refs[ref]}"
+                         if ref in held_refs else
+                         f"与目标分支 {pr.get('base_ref')} "
+                         "冲突，解冲突后恢复审查建议"
+                         if conflict else ""))
+            if claimed is None:
+                ob["presentation"] = presentation
+                ob["presented_to"] = presented_to
+                ob["expand_at"] = expand_at
+                if presentation == "expanded":
+                    ob["evidence"] += "（超时扩呈现：全体适格成员可认领）"
+            else:
+                ob["claimed_row"] = claimed.get("id")
+            obs.append(ob)
 
     # --- 工单合同义务：work / close / decide / degraded(unknown 谓词)
     for c in contracts or []:
@@ -725,10 +818,14 @@ def _candidates(fx, board, contracts, heartbeats, now):
         hold = _row_meta(r).get("hold") or ""
         susp = {"suspended": bool(hold),
                 "suspend_reason": f"hold 暂停：{hold}" if hold else ""}
+        # 审查租约行不另派 work：PR 段 review/re-review 义务已覆盖
+        # （认领撤池定向认领者），双份会让收件箱同一活出现两次。
+        is_review = r.get("kind") == "review" or teamlib.is_review_row(r)
         if state in ("ready", "open") and r.get("owner") in ("pool", "", None):
-            obs.append(_ob("work", "board", str(r.get("id")), created,
-                           pool=True, evidence=r.get("title", ""),
-                           command="池内认领", **susp))
+            if not is_review:
+                obs.append(_ob("work", "board", str(r.get("id")), created,
+                               pool=True, evidence=r.get("title", ""),
+                               command="池内认领", **susp))
         elif state in ("doing", "claimed") and r.get("owner") \
                 and r.get("owner") != "pool":
             pushed, known = _branch_fact(fx, r)
@@ -750,7 +847,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 ob["from_owner"] = r["owner"]
                 ob["expected_gen"] = r.get("gen")
                 obs.append(ob)
-            else:
+            elif not is_review:
                 obs.append(_ob("work", "board", str(r.get("id")), created,
                                assignee=r["owner"],
                                evidence=r.get("title", ""),
@@ -940,6 +1037,11 @@ def b_level_proposals(facts, contracts, board, records=None):
                   for c in contracts or [] if c.get("close_when")}
     live_refs = set()
     for r in board or []:
+        # 文员 B 级提议行（src=b-proposal-<单号>，ops#438）是提议
+        # 本身的待判行，不算「有人在办」的活行覆盖：否则提议行一
+        # 落，后续新证据提议与采纳关单都被自己挡住。
+        if str(r.get("src") or "").startswith("b-proposal-"):
+            continue
         if r.get("state") in ("ready", "doing", "open", "claimed"):
             for v in (r.get("ref"), r.get("wo")):
                 if not v:

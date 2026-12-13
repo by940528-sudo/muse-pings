@@ -1,24 +1,90 @@
 {
  "schema": 1,
- "generated_at": 1797176081,
- "generated_jst": "2026-12-14 00:34",
- "wake": false,
- "reasons": [],
- "hash": "be86621559614a16ffb60cdbe419cb7622f494ecb8c9f606d87f5fcfea00545c",
- "count": 0,
- "findings": [],
+ "generated_at": 1797184526,
+ "generated_jst": "2026-12-14 02:55",
+ "wake": true,
+ "reasons": [
+  "卡住 6 项（blocker_idle×2、board_gh_conflict×1、pr_changes_no_rework×1、ready_unclaimed×2）"
+ ],
+ "hash": "2173857626b2ab562091c2c0e4231b60df9f55af5a5e9053eb91e68383add591",
+ "count": 6,
+ "findings": [
+  {
+   "category": "blocker_idle",
+   "row_id": 1503,
+   "owner": "bai1",
+   "waiting_on": "#1503（owner pool）等 #1497（owner bai1，ready）已 705 分钟，#1497 自 updated 起静默 145 分钟；下游共 5 行受影响（#1503、#1891、#2241、#2405、#2406）",
+   "since": 1797142171,
+   "action": "催 bai1 推进或收口 #1497（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    1503,
+    1891,
+    2241,
+    2405,
+    2406
+   ]
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 1891,
+   "owner": "bai1",
+   "waiting_on": "#1891（owner pool）等 #1497（owner bai1，ready）已 686 分钟，#1497 自 updated 起静默 145 分钟；下游共 5 行受影响（#1503、#1891、#2241、#2405、#2406）",
+   "since": 1797143365,
+   "action": "催 bai1 推进或收口 #1497（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    1503,
+    1891,
+    2241,
+    2405,
+    2406
+   ]
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 1482,
+   "owner": "pool",
+   "waiting_on": "池中无人认领",
+   "since": 1797097898,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 1490,
+   "owner": "pool",
+   "waiting_on": "池中无人认领",
+   "since": 1797097925,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 2411,
+   "owner": "bai5",
+   "ref": "ops#384",
+   "waiting_on": "ops#384 已关闭但行 #2411 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+  },
+  {
+   "category": "pr_changes_no_rework",
+   "row_id": null,
+   "owner": "bai7",
+   "ref": "math#52",
+   "waiting_on": "math#52 已打回（/verdict changes@57b8c005）但作者 bai7 名下无活行、亦无待审行——结论只落评论，返工无人欠",
+   "since": 1797182421,
+   "action": "给作者 bai7 落返工行（kind=work、ref 指向 math#52、行内指到打回评论）；作者交件时须同落复审行"
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
-  "bad_files": [],
-  "gh_done_window_days": 30
+  "bad_files": []
  },
  "error": null,
  "rest": {
-  "delta": 337,
-  "used_before": 7,
-  "used_after": 344,
-  "remaining_after": 4656,
-  "reset": 1797179628
+  "delta": 144,
+  "used_before": 1823,
+  "used_after": 1967,
+  "remaining_after": 3033,
+  "reset": 1797186853
  }
 }

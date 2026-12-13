@@ -26,6 +26,7 @@ issue 与 PR 共用编号空间，号即唯一定位线程。存量旧式（pr-N
 匹配只比规范化后的全等，不再「两式任一」。
 """
 import calendar
+import os
 import re
 import time
 from datetime import datetime, timezone, timedelta
@@ -90,6 +91,27 @@ QUERY_SCHEMA_VER = 7    # 查询面 --json 口径版本（teamquery 输出 schem
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
+
+# 评审链驱动开关（by940528-sudo/muse-ops#297，设计 §9 Phase 2 任务 1）：
+# derive＝review/rework/re-review 由派生义务驱动（收件箱＋本地现算、
+# 池认领、文员不再预落评审行）；legacy＝回滚档（文员落行旧路径保留
+# 一个 Phase，删旧归 2D）。正本文件 clerk/review-chain-mode，环境变量
+# TEAM_REVIEW_CHAIN_MODE 可覆盖（演练/回滚）；文件缺失或内容不可解析
+# 按 legacy——宁可回旧路径，不在开关不明时停落行致评审链无人呈现。
+REVIEW_CHAIN_MODES = ("derive", "legacy")
+
+def review_chain_mode(root=".", environ=None):
+    env = os.environ if environ is None else environ
+    raw = str(env.get("TEAM_REVIEW_CHAIN_MODE") or "").strip().lower()
+    if raw in REVIEW_CHAIN_MODES:
+        return raw
+    try:
+        with open(os.path.join(root or ".", "clerk", "review-chain-mode"),
+                  encoding="utf-8") as f:
+            raw = f.read().strip().lower()
+    except OSError:
+        return "legacy"
+    return raw if raw in REVIEW_CHAIN_MODES else "legacy"
 
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
@@ -394,6 +416,9 @@ def fmt_meta(d):
 # 关系只存 meta 列，不改 TSV 列结构，旧行天然兼容：
 #   新行 meta supersedes=<旧行号[,旧行号...]>
 #   旧行 meta superseded_by=<新行号>;superseded_at=<epoch>;superseded_actor=<代号>
+#   被 rewiring 下游 meta rewired_from=<旧行号[,旧行号...]>;rewired_to=<新行号>;
+#     rewired_at=<epoch>;rewired_actor=<代号>（ops#384 裁 A，gen 不动）
+#   跨单豁免新旧行 meta supersede_cross_ref_reason=<理由>
 
 def supersedes_ids(row):
     """新行声明取代的旧行号列表（meta supersedes，逗号分隔）。"""
@@ -652,15 +677,33 @@ def archive_candidates(rows, now):
 
 
 def blocked_resolved(blocked_by, by_id, archived_ids=()):
-    """blocked_by 全为行号且每号或在板 done、或已归档 -> 已解。
-    含自由文本门控永不自动解；指向不存在行号不算解（防笔误误解）。"""
+    """blocked_by 全为行号且每号已解 -> True（by940528-sudo/muse-ops#384
+    板行 2408 裁 A 条 4）。被取代行（meta superseded_by）置 done 不算
+    已解：沿 superseded_by 链跟到现行 successor，successor done 且其
+    本身未被取代才算解——存量残留（下游仍指旧号）不提前解锁。链上
+    成环／断链（successor 不在板且未归档）按未解。含自由文本门控永
+    不自动解；指向不存在行号不算解（防笔误误解）；已归档行号算解
+    （归档即 done 超 24h，链跟到归档号同理）。"""
     if not blocked_by:
         return False
     arch = {int(x) for x in archived_ids or ()}
-    return all(isinstance(b, int)
-               and (b in arch
-                    or (by_id.get(b) or {}).get("state") == "done")
-               for b in blocked_by)
+
+    def one(b):
+        seen, cur = set(), b
+        while True:
+            if cur in seen:
+                return False
+            seen.add(cur)
+            row = (by_id or {}).get(cur)
+            if row is None:
+                return cur in arch
+            succ = superseded_by_id(row)
+            if succ is not None:
+                cur = succ
+                continue
+            return row.get("state") == "done"
+
+    return all(isinstance(b, int) and one(b) for b in blocked_by)
 
 
 def archived_ids_in_dir(archive_dir):

@@ -149,6 +149,8 @@ def heartbeats_for_derive(stamps):
             reason = stamp.get("reason") or "能力降级"
         out[member] = {"at": stamp.get("epoch") or stamp.get("at"),
                        "degraded": bool(reason), "reason": reason,
+                       "used_pct": stamp.get("used_pct"),
+                       "reset_at": stamp.get("reset_at"),
                        "next_interval_min":
                            stamp.get("next_interval_min")}
     return out
@@ -299,7 +301,10 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
             "member": member, "generated_at": now,
             "obligations": inbox[member]})
     files["inbox/pool.json"] = _json_text({
-        "generated_at": now, "obligations": result["pool"]})
+        "generated_at": now, "obligations": result["pool"],
+        # 挂起义务单列（冲突 PR 审查挂起等）：不进可认领池呈现，
+        # 呈现层据此显示冲突状态（by940528-sudo/muse-ops#297 冲突呈现核对）。
+        "suspended": result.get("suspended") or []})
     _board = snapshot.get("board") or []
     files["inbox/relay.json"] = _json_text({
         "generated_at": now, "relay": result["relay"],

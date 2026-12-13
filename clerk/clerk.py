@@ -305,6 +305,32 @@ def noop(text):
     return {"kind": "noop", "text": text, "writes": 0, "draft": None}
 
 
+# 评审链驱动开关（by940528-sudo/muse-ops#297）：derive 档文员不再
+# 预落待审/返工/复审/CI 返工/审查升级行，义务由 derive 派生进
+# 收件箱与池（认领时 team claim <ref> 落租约行）；legacy 档为回滚
+# 路径，旧落行判读全保留（删旧归 2D）。判读正本 teamlib。
+REVIEW_CHAIN_ROW_KINDS = frozenset({
+    "review-row", "rework-row", "rereview-row", "ci-rework-row",
+    "review-esc-row"})
+
+
+def review_chain_mode():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return teamlib.review_chain_mode(root)
+
+
+B_PROPOSAL_SRC_PREFIX = "b-proposal-"
+
+
+def is_b_proposal_row(row):
+    """文员 B 级提议行（ops#438）：src=b-proposal-<ops 单号>、kind=check、
+    pool 待判。它是提议本身的义务载体，不算「有人在办」的活行覆盖——
+    活行判据（提议生成／采纳关单／自动关单催办）一律排除它，否则
+    提议行一落就把后续提议与采纳关单挡死。"""
+    return str((row or {}).get("src") or "").startswith(
+        B_PROPOSAL_SRC_PREFIX)
+
+
 def needs_human(text, draft, owner, ref, src, kind="ask", title=None):
     """needs-human 真投递（ops#94）：带 row 载荷，live/shadow 经
     BoardWriter 真建板行给 owner（draft 进新行 meta.note），同
@@ -864,6 +890,12 @@ def plan_verdict(ev, rows, now, stamps):
     row = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
                 and is_review_row(r)), None)
     if row is None:
+        if review_chain_mode() == "derive":
+            # 派生驱动：verdict 评论本身即事实，derive 据头绑定派生
+            # rework（打回进作者收件箱）/merge-ready（通过进审查者
+            # 收件箱），文员不落返工/复审行（by940528-sudo/muse-ops#297）。
+            return [noop(f"派生驱动档：PR #{n} /verdict 已记为事实，"
+                         "rework/re-review 由 derive 派生呈现，文员不落行")]
         return [noop(f"板上无 PR #{n} 的待审行，/verdict 无行可落")]
     # B2 重放补账：本评论的打回已计过轮（meta.rounds_src 有来源键）
     # 时 owner 已转作者、正常路径会 noop，账/耗尽池行若上次部分
@@ -901,6 +933,19 @@ def plan_verdict(ev, rows, now, stamps):
         return [needs_human(
             f"/verdict {action} 未附理由，行 #{row['id']} 不动，建行请 {signer} 补理由",
             draft, signer, ref, f"needs-human:verdict-no-reason:{ref}:{row['id']}")]
+    if review_chain_mode() == "derive":
+        # 认领租约行收口：verdict 已成事实，行 done 撤下；下一步
+        # 义务（rework 进作者收件箱 / merge-ready 进审查者收件箱）
+        # 由 derive 派生，不再转行给作者/标 merge 阶段。
+        meta = dict(teamlib.parse_meta(row.get("meta", "")))
+        meta["verdict"] = action
+        meta["verdict_by"] = signer
+        return [{"kind": "row-done",
+                 "text": (f"派生驱动档：认领行 #{row['id']} /verdict "
+                          f"{action} 收口 done，下一步义务由 derive 派生"),
+                 "writes": 1, "draft": None, "done": row["id"],
+                 "update": {"id": row["id"],
+                            "set": {"meta": teamlib.fmt_meta(meta)}}}]
     ml = parse_machine_line(ev.get("thread_body") or "",
                             _members(rows, stamps))
     gen1 = int(row["gen"] or 0) + 1
@@ -1925,6 +1970,21 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_recap_scan(ev, rows, now, stamps)
     actions += plan_wallclock_scan(ev, rows, now, stamps)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
+    # 同轮去重（ops#438）：认领者 /close 时斜杠路径已销提议行＋关单，
+    # B 级采纳/自收口不重复发关单与 row-done（二者不重复）。
+    slash_closed = {(a.get("close_issue") or {}).get("number")
+                    for a in actions
+                    if str((a.get("comment") or {}).get("key") or "")
+                    .startswith("slash-close-")}
+    slash_done = {(a.get("update") or {}).get("id") for a in actions
+                  if ((a.get("update") or {}).get("set") or {})
+                  .get("state") == "done"}
+    actions = [a for a in actions if not (
+        (a.get("kind") == "row-done" and a.get("done") in slash_done)
+        or (str((a.get("comment") or {}).get("key") or "")
+            .startswith("b-proposal-accept-")
+            and (a.get("close_issue") or {}).get("number")
+            in slash_closed))]
     return actions
 
 
@@ -3752,7 +3812,10 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
             continue  # 无已合入关联 PR：两职责都不触发
         ref = teamlib.make_ref("muse-ops", n)
         mine = [r for r in rows if r.get("ref") == ref]
-        live = [r for r in mine if r["state"] in ("ready", "doing")]
+        # B 级提议行不算活行覆盖（ops#438）：证据齐照常自动关单、
+        # 缺环照常催办，提议行由 plan_close_when 自收口。
+        live = [r for r in mine if r["state"] in ("ready", "doing")
+                and not is_b_proposal_row(r)]
         # 板行证据只认工作行 done：审查/核查行 done 是流程动作而非
         # 本单完成证据，催办行自己 done 更不能反过来给自己作证。
         done_rows = [r for r in mine if r["state"] == "done"
@@ -3954,7 +4017,7 @@ def _proposal_records(comments_map):
             m = _B_PROPOSAL_MARKER_RE.search(c.get("body") or "")
             if not m:
                 continue
-            outcome, signer = "pending", None
+            outcome, signer, verdict_url = "pending", None, ""
             for later in comments[idx + 1:]:
                 body = later.get("body") or ""
                 if body.startswith("[文员]") or "<!-- clerk:" in body:
@@ -3962,14 +4025,18 @@ def _proposal_records(comments_map):
                 if find_command(body, "/close") is not None:
                     outcome = "accept"
                     signer = parse_command_signer(body)
+                    verdict_url = later.get("html_url") or ""
                     break
                 if find_command(body, "/hold") is not None:
                     outcome = "reject"
                     signer = parse_command_signer(body)
+                    verdict_url = later.get("html_url") or ""
                     break
             records.append({"rule": m.group(1), "outcome": outcome,
                             "number": int(_num) if str(_num).isdigit()
-                            else None, "signer": signer})
+                            else None, "signer": signer,
+                            "proposal_url": c.get("html_url") or "",
+                            "verdict_url": verdict_url})
     return records
 
 
@@ -3988,7 +4055,13 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
     复动作）。采纳执行（与 ops302 斜杠命令兼容）：B 级单无活板行，
     /close 销行路径无行可销、不代关；提议后首个署名 /close 在此
     执行关单（仍无活行才关，有活行交行主 /close 最后一手口径；
-    未署名 /close 只计反馈统计、不执行关单）。"""
+    未署名 /close 只计反馈统计、不执行关单）。
+    提议同步落板行（ops#438）：发提议同轮落 pool 提议行
+    （src=b-proposal-<单号>，同单去重一单一活行，后续新提议只在
+    原行 meta 留痕补依据）；存量 pending 提议无行时回填一行；
+    反馈扫描自收口——单已关／已 /close 或 /hold 决断／规则降 C
+    取代时，文员把提议行 done 并在行 meta 留证据链接，不留僵尸行。
+    评论与落行分两个动作（iolive 同动作带 comment 时不处理 row）。"""
     snap = ev.get("xrepo") or {}
     data = snap.get("muse-ops") or {}
     if not data or data.get("error"):
@@ -4005,7 +4078,8 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
     records = _proposal_records(comments_map)
     stats = _derive.proposal_stats(records)
     live_refs = {r.get("ref") for r in rows
-                 if r.get("state") in ("ready", "doing")}
+                 if r.get("state") in ("ready", "doing")
+                 and not is_b_proposal_row(r)}
     actions = []
     for rule, st in sorted(stats.items()):
         rate = ("无样本" if st["reject_rate"] is None
@@ -4016,6 +4090,106 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
             f"待反馈 {st['pending']} 驳回率 {rate}"
             f"（样本 {st['sample']}）"
             + ("，已自动降 C 不再提议" if st["demoted"] else "")))
+    # --- 提议行同步（ops#438）：落行／去重留痕／自收口／存量回填
+    open_numbers_all = {it.get("number") for it in issues}
+    closed_numbers = {it.get("number")
+                      for it in data.get("closed_issues") or []}
+    closed_numbers |= {int(num) for num, state
+                       in (data.get("issue_states") or {}).items()
+                       if state == "closed" and str(num).isdigit()}
+    # open 列表截断时「不在 open」不作已关证据（宁可留行下轮再判）
+    open_truncated = any("截断" in str(d)
+                         for d in data.get("degraded") or [])
+    prop_rows = {}
+    for r in rows:
+        if is_b_proposal_row(r) and r.get("state") in ("ready", "doing"):
+            m = re.fullmatch(r"b-proposal-(\d+)", str(r.get("src")))
+            if m:
+                prop_rows.setdefault(int(m.group(1)), r)
+    ensured = set()  # 本轮已计划落行/留痕的单号（防回填与新提议叠行）
+
+    def ensure_proposal_row(n, rule, evidence):
+        """同单恰一活提议行：无行落 pool 行，有行只留痕补新依据。"""
+        if n in ensured:
+            return
+        ensured.add(n)
+        row = prop_rows.get(n)
+        if row is not None:
+            actions.append({
+                "kind": "b-proposal-row-note", "writes": 1,
+                "text": f"B 级提议新依据留痕行 #{row['id']}（ops#{n}，"
+                        f"规则 {rule}，同单不叠行）",
+                "draft": f"新提议依据（规则 {rule}）：{evidence}",
+                "update": {"id": row["id"], "set": {}}})
+            return
+        actions.append({
+            "kind": "b-proposal-row", "writes": 1,
+            "text": f"B 级提议落 pool 行 ops#{n}（规则 {rule}）",
+            "draft": (f"提议依据：{evidence}。采纳：回 `[代号] /close` "
+                      "或直接关单；驳回：回 `[代号] /hold <原因>`。"
+                      "本行关闭条件：单被关／出现 /close 或 /hold "
+                      "决断／规则降 C 时文员自收口 done（或认领者附"
+                      "证据链接自行 done）。"),
+            "row": {"owner": "pool", "state": "ready",
+                    "ref": teamlib.make_ref("muse-ops", n),
+                    "kind": "check",
+                    "src": f"{B_PROPOSAL_SRC_PREFIX}{n}",
+                    "title": (f"[文员B级提议] ops#{n} 规则 {rule}："
+                              "判关单提议采纳/驳回（/close 或 /hold）")}})
+
+    def done_proposal_row(n, reason, evidence_url):
+        row = prop_rows.pop(n, None)
+        if row is None:
+            return
+        link = evidence_url or (
+            f"https://github.com/{xrepos.OWNER}/muse-ops/issues/{n}")
+        actions.append({
+            "kind": "row-done", "writes": 1,
+            "text": f"B 级提议行 #{row['id']} 文员自收口 done"
+                    f"（ops#{n}：{reason}）",
+            "draft": f"文员自收口：{reason}。证据：{link}",
+            "done": row["id"]})
+
+    # 自收口＋回填：按单聚合反馈记录。仍有 pending 且规则未降 C
+    # -> 确保提议行在板（存量回填）；无 pending（已决断）/规则
+    # 降 C 取代/单已关 -> done 提议行。评论读不到的单不判不销。
+    by_issue = {}
+    for rec in records:
+        if rec.get("number") is not None:
+            by_issue.setdefault(rec["number"], []).append(rec)
+    for n in sorted(set(by_issue) | set(prop_rows)):
+        if comments_map.get(str(n)) is None and n in open_numbers_all:
+            continue  # 评论面读不到：反馈无从判，本轮不销不回填
+        recs = by_issue.get(n) or []
+        pending = [r for r in recs if r["outcome"] == "pending"
+                   and not (stats.get(r["rule"]) or {}).get("demoted")]
+        issue_closed = n in closed_numbers or (
+            n not in open_numbers_all and not open_truncated)
+        if pending and not issue_closed and n in open_numbers_all:
+            if n in prop_rows:
+                continue  # 行已在板；新依据留痕走新提议路径
+            rec = pending[-1]
+            ensure_proposal_row(
+                n, rec["rule"],
+                f"存量 pending B 级提议回填，提议评论 "
+                f"{rec.get('proposal_url') or '（链接缺失）'}")
+        elif n in prop_rows:
+            decided = [r for r in recs if r["outcome"] != "pending"]
+            if issue_closed:
+                done_proposal_row(n, "单已关闭", "")
+            elif decided and not pending:
+                rec = decided[-1]
+                verb = "采纳 /close" if rec["outcome"] == "accept" \
+                    else "驳回 /hold"
+                done_proposal_row(
+                    n, f"提议已{verb}"
+                       + (f"（{rec['signer']}）" if rec.get("signer")
+                          else ""),
+                    rec.get("verdict_url") or "")
+            elif recs and not pending:
+                done_proposal_row(n, "规则已降 C，提议被取代",
+                                  recs[-1].get("proposal_url") or "")
+
     # --- B 级采纳执行：提议后署名 /close -> 关单（见 docstring）
     closing = set()
     open_numbers = {it.get("number") for it in issues}
@@ -4082,6 +4256,8 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
                         "close_when 全真降提议）",
                 "comment": {"repo": "muse-ops", "number": n,
                             "key": key, "body": body}})
+            ensure_proposal_row(n, proposal["rule"],
+                                proposal["evidence"])
             continue
         _pending_body, pending_key = _derive.close_receipt_body(
             receipt, pending=True)
@@ -4128,6 +4304,8 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
                     f"{proposal['rule']}：{proposal['evidence']}）",
             "comment": {"repo": "muse-ops", "number": n,
                         "key": key, "body": body}})
+        ensure_proposal_row(n, proposal["rule"],
+                            proposal["evidence"])
     return actions
 
 
@@ -4551,6 +4729,16 @@ def plan(ev, rows, now, seen, stamps=None):
                 + "\n".join(f"- {t}" for t in tips),
                 owner, thread_ref(ev),
                 f"needs-human:cross-ref:{thread_ref(ev)}"))
+    if review_chain_mode() == "derive":
+        kept = [a for a in actions
+                if a.get("kind") not in REVIEW_CHAIN_ROW_KINDS]
+        dropped = len(actions) - len(kept)
+        if dropped:
+            kept.append(noop(
+                f"派生驱动档（by940528-sudo/muse-ops#297）：抑制文员预落评审行 {dropped} 件，"
+                "review/rework/re-review 由 derive 收件箱＋池认领呈现；"
+                "回滚改 clerk/review-chain-mode 为 legacy"))
+        actions = kept
     return actions
 
 
