@@ -20,7 +20,7 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
 """
 import json, os, re, subprocess, sys
 
-VERSION = "4"
+VERSION = "5"
 OWNER = "by940528-sudo"
 # 仓全名 -> (ref 短名, PR 目标分支)
 REPOS = {
@@ -169,8 +169,10 @@ def check_workflow_options(root="."):
     """workflow choice options 裸布尔词守卫：YAML 1.1 把裸 off/on/yes/no/
     true/false 解析成布尔值，dispatch 传字符串档位会回 422（原缺陷见
     by940528-sudo/muse-ops#287）。扫 .github/workflows/*.yml（及 .yaml）
-    的 options 行内 [...] 与块式多行列表，裸布尔词即红，须加引号。
-    仅由 pull_request 事件调用；issues 事件不扫（checkout 非 PR 头）。"""
+    的 options 行内/多行 [...] 与块式多行列表（含序列与 options: 同缩进
+    的合法 YAML 写法，v5 补 by940528-sudo/muse-exp#33 审查打回的漏检），
+    裸布尔词即红，须加引号。块式遇非列表的同级/上级键即停，不把兄弟键
+    的列表误算进来。仅由 pull_request 事件调用；issues 事件不扫。"""
     import glob
     fails = []
     paths = sorted(glob.glob(os.path.join(root, ".github", "workflows", "*.yml"))
@@ -181,13 +183,21 @@ def check_workflow_options(root="."):
         i = 0
         while i < len(lines):
             line = lines[i]
-            m = re.match(r"(\s*)options:\s*\[(.*)\]\s*(?:#.*)?$", line)
+            m = re.match(r"(\s*)options:\s*\[(.*)$", line)
             if m:
-                for tok in (t.strip() for t in m.group(2).split(",")):
-                    if tok.lower() in BOOL_WORDS:
-                        fails.append(f"workflow options 裸布尔词：{rel}:{i+1} {tok!r} "
-                                     "会被 YAML 解析成布尔值，须加引号（如 \"off\"）")
-                i += 1
+                # flow 序列可跨行：收集到 ] 为止，逐段记行号
+                rest = m.group(2)
+                while True:
+                    seg, sep, _ = rest.partition("]")
+                    for tok in (t.strip() for t in seg.split(",")):
+                        tok = tok.split("#", 1)[0].strip() if not tok[:1] in "\'" else tok
+                        if tok.lower() in BOOL_WORDS:
+                            fails.append(f"workflow options 裸布尔词：{rel}:{i+1} {tok!r} "
+                                         "会被 YAML 解析成布尔值，须加引号（如 \"off\"）")
+                    i += 1
+                    if sep or i >= len(lines):
+                        break
+                    rest = lines[i]
                 continue
             m = re.match(r"(\s*)options:\s*(?:#.*)?$", line)
             if m:
@@ -200,7 +210,11 @@ def check_workflow_options(root="."):
                         continue
                     cur = len(ln) - len(ln.lstrip())
                     item = re.match(r"\s*-\s+(\S.*?)(?:\s+#.*)?$", ln)
-                    if cur <= indent or not item:
+                    # YAML 块序列可与父键同缩进（cur == indent 的 - item
+                    # 仍属 options）；非列表行 cur <= indent 是兄弟/上级
+                    # 键，块结束，其后的列表不误算。cur < indent 的
+                    # 列表项属上级序列，同样结束。
+                    if cur < indent or not item:
                         break
                     tok = item.group(1).strip()
                     if tok.lower() in BOOL_WORDS:
