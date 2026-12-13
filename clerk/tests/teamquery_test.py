@@ -188,7 +188,7 @@ class ChainLoadStuckTest(unittest.TestCase):
         rows = [mkrow(1786, owner="pool", state="ready",
                       updated=NOW - 7200,
                       meta=teamlib.fmt_meta(
-                          {"not_before": str(NOW + 86400)})),
+                          {"not_before": str(NOW + 2 * 3600)})),
                 mkrow(1480, owner="pool", state="ready",
                       blocked_by=[1786], updated=NOW - 7200)]
         snap = snap_of(rows)

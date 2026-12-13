@@ -1487,12 +1487,61 @@ class GateTest(unittest.TestCase):
 
     def test_gate_not_before_and_clear(self):
         rows = self.rows()
-        r = team.apply_gate(rows, "bai9", 1786, not_before=T + 86400,
+        r = team.apply_gate(rows, "bai9", 1786, not_before=T + 2 * 3600,
                             reason="ops#286", t=T)
-        self.assertEqual(teamlib.not_before(r), T + 86400)
+        self.assertEqual(teamlib.not_before(r), T + 2 * 3600)
         team.apply_gate(rows, "bai9", 1786, not_before=0,
                         reason="ops#286", t=T)
         self.assertEqual(teamlib.not_before(r), 0)
+
+    def test_not_before_3h_boundary_gate_and_add(self):
+        # ops#379 板行 2330：恰好 3h 放行，超 1 秒拒绝且不改行；
+        # 用户批准长等带出处放行且出处入 meta，缩回 3h 内清除出处
+        rows = self.rows()
+        r = team.apply_gate(rows, "bai9", 1786,
+                            not_before=T + 3 * 3600,
+                            reason="ops#379", t=T)
+        self.assertEqual(teamlib.not_before(r), T + 3 * 3600)
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai9", 1786,
+                            not_before=T + 3 * 3600 + 1,
+                            reason="ops#379", t=T)
+        self.assertEqual(teamlib.not_before(r), T + 3 * 3600)  # 未改行
+        r = team.apply_gate(
+            rows, "bai9", 1786, not_before=T + 86400, reason="ops#379",
+            t=T, not_before_approved="https://example/user-approval")
+        self.assertEqual(teamlib.not_before(r), T + 86400)
+        self.assertEqual(teamlib.not_before_approved(r),
+                         "https://example/user-approval")
+        team.apply_gate(rows, "bai9", 1786, not_before=T + 3600,
+                        reason="ops#379", t=T)
+        self.assertEqual(teamlib.not_before_approved(r), "")
+        # add 入口同判据：超限拒绝不落行，批准带出处落行
+        orig = (team.begin, team.commit)
+        added = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_commit(fn, msg):
+            result = fn(added, {}, {})
+            return result[1], added, {}
+        team.commit = fake_commit
+        try:
+            import contextlib, io
+            with self.assertRaises(team.BusinessError):
+                team.cmd_add("bai9", "pool", "长等件", "ops#379", [],
+                             not_before_text=str(T + 3 * 3600 + 1))
+            self.assertEqual(added, [])
+            with contextlib.redirect_stdout(io.StringIO()):
+                team.cmd_add("bai9", "pool", "恰好三小时", "ops#379",
+                             [], not_before_text=str(T + 3 * 3600))
+                team.cmd_add(
+                    "bai9", "pool", "批准长等", "ops#379", [],
+                    not_before_text=str(T + 86400),
+                    not_before_approved="https://example/user-approval")
+            self.assertEqual(len(added), 2)
+            self.assertEqual(teamlib.not_before_approved(added[1]),
+                             "https://example/user-approval")
+        finally:
+            team.begin, team.commit = orig
 
     def test_gate_guards(self):
         rows = self.rows()

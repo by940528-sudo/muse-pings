@@ -86,7 +86,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）；已超 √t 线者放宽 2 小时，见 stamp_ttl_sec（用户 2026-12-12 定）
-QUERY_SCHEMA_VER = 5    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 6    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -218,6 +218,59 @@ def not_before(row):
     预期等待抑制只认此机器字段。"""
     v = parse_meta((row or {}).get("meta") or "").get("not_before", "")
     return int(v) if str(v).strip().isdigit() else 0
+
+
+# 纯等待上限（by940528-sudo/muse-ops#379 板行 2330，用户
+# 2026-12-13 23:41 JST 亲令「不允许 3 小时以上的纯等待阻塞」）：
+# not_before 距落行/改行时刻超过 3 小时即纯等待阻塞，team add/gate
+# 硬拒绝（恰好 3 小时放行——「3 小时以上」按 >3h 读，边界写死在此
+# 一处，写路与巡检共用同一判据，不许两处各写一个数）。唯一豁免＝
+# 用户批准的长等：落行时显式带批准出处（meta not_before_approved），
+# 巡检仍单列可见、可审计；无出处不豁免，工具不替用户批准。
+NOT_BEFORE_MAX_SEC = 3 * 3600
+# 无前置阻塞行静默上限（用户 2026-12-13 23:45 JST 亲令）：ready 且
+# 无未满足前置、updated 超 3 小时未动即异常（teamgraph
+# stale_unblocked）。与纯等待上限同值但语义不同，分开命名防改一处
+# 误伤另一处。
+STALE_UNBLOCKED_SEC = 3 * 3600
+
+
+def not_before_approved(row):
+    """行 meta not_before_approved（用户批准长等的出处链接/单号）；
+    无/空返回空串。只认机器字段，标题/评论里写「已批准」不算数。"""
+    return parse_meta((row or {}).get("meta") or "").get(
+        "not_before_approved", "").strip()
+
+
+def check_not_before(nb, now, approved=""):
+    """落行/改行 not_before 判据唯一正本：合法返回 None，超限返回
+    可读拒绝理由。nb<=now（已到期/清除）与 nb-now<=3h 合法；
+    nb-now>3h 须带非空批准出处才合法。"""
+    if not nb or nb - now <= NOT_BEFORE_MAX_SEC:
+        return None
+    if (approved or "").strip():
+        return None
+    return (f"not_before 距现在 {nb - now} 秒（约 "
+            f"{(nb - now) / 3600:.2f} 小时），超过 "
+            f"{NOT_BEFORE_MAX_SEC // 3600} 小时纯等待上限（用户 "
+            "2026-12-13 23:41 亲令：不允许 3 小时以上纯等待阻塞，"
+            "by940528-sudo/muse-ops#379 板行 2330）：拒绝落行。"
+            "改法三选一：缩到 3 小时内；改事件驱动（blocked_by 挂"
+            "前置行/验收行，事件成立即动，不靠等时间）；确须长等先"
+            "取得用户批准，再以 --not-before-approved <批准出处"
+            "链接> 重落（出处入 meta、巡检仍单列可见）")
+
+
+def is_long_pure_wait(row, now):
+    """存量行长纯等待判据（巡检用，与 check_not_before 同口径）：
+    未 done、not_before 剩余超 3 小时、且无批准出处。批准长等不算
+    异常（expected_waiting 单列）；剩余已缩到 3 小时内不算——危害
+    是当下还要干等多久，不是当初设了多久。"""
+    if (row or {}).get("state") == "done":
+        return False
+    nb = not_before(row)
+    return bool(nb) and nb - now > NOT_BEFORE_MAX_SEC \
+        and not not_before_approved(row)
 
 
 def fmt_meta(d):
