@@ -406,7 +406,7 @@ def load_stamps_branch(repo_root):
 
     degraded = []
     try:
-        r = _git("fetch", "-q", "origin", "stamps")
+        r = _git(*teamlib.fetch_args("stamps"))  # 显式 refspec，防单分支克隆冻结 origin/stamps
         if r.returncode != 0:
             return {}, [f"stamps 分支 fetch 失败（rc={r.returncode}）"]
         tree = _git("ls-tree", "-r", "origin/stamps")

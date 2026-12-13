@@ -501,7 +501,7 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     degraded = []
     if fetch:
         branch = ref.split("/", 1)[1] if "/" in ref else ref
-        rc, _ = run(["fetch", "-q", "origin", branch])
+        rc, _ = run(teamlib.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
         if rc != 0:
             degraded.append(f"活板 fetch origin {branch} 失败（rc={rc}），"
                             f"按本地 {ref} 读")
@@ -526,7 +526,7 @@ def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
     degraded = []
     if fetch:
         branch = ref.split("/", 1)[1] if "/" in ref else ref
-        rc, _ = run(["fetch", "-q", "origin", branch])
+        rc, _ = run(teamlib.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
         if rc != 0:
             degraded.append(f"戳 fetch origin {branch} 失败（rc={rc}），"
                             f"按本地 {ref} 读")
@@ -643,7 +643,7 @@ def publish_world_branch(repo_root, snapshot, branch="world",
     degraded = []
     h = snapshot.get("content_hash") or content_hash(snapshot)
     if push:
-        run(["fetch", "-q", "origin", branch])  # 分支不存在时失败无妨
+        run(teamlib.fetch_args(branch))  # 显式 refspec 防冻结；分支不存在时失败无妨
     parent = ""
     for ref in (f"origin/{branch}", f"refs/heads/{branch}"):
         rc, out = run(["rev-parse", "--verify", "-q", ref])
