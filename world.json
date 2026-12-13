@@ -19288,9 +19288,7 @@
    "wo": ""
   },
   {
-   "blocked_by": [
-    1786
-   ],
+   "blocked_by": [],
    "branch": "",
    "due": 0,
    "gen": 1,
@@ -19298,14 +19296,14 @@
    "id": 1480,
    "kind": "",
    "lease_until": 0,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F263;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F286%23issuecomment-7663643123;gated_at=1797128850;gated_by=bai9;supersedes=1331",
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F263;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F296%20%E7%94%A8%E6%88%B72026-12-13%2023%3A41%E4%BA%B2%E4%BB%A4%E6%94%B9%E6%9C%9F%E5%BD%93%E5%9C%BA%E9%AA%8C%E6%94%B6%2C%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87%E8%A7%A3%E9%99%A4Phase2%E9%97%A8%E6%8E%A7;gated_at=1797173039;gated_by=bai3;supersedes=1331",
    "next": "",
    "owner": "pool",
    "ref": "ops#297",
    "src": "",
    "state": "ready",
    "title": "[新工具 Phase 2 子单 2A] by940528-sudo/muse-ops#297 评审链派生驱动切换：收件箱、本地现算、池认领超时扩呈现（总单 ops#263 拆分，开工先读子单与设计 §9 Phase 2）",
-   "updated": 1797128850,
+   "updated": 1797173039,
    "wo": ""
   },
   {
@@ -24926,18 +24924,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai3/6a9a5a5251f86179",
+   "holder": "",
    "id": 1786,
    "kind": "",
-   "lease_until": 1797176573,
+   "lease_until": 0,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F296;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F296%20%E7%94%A8%E6%88%B72026-12-13%2023%3A41%E4%BA%B2%E4%BB%A4%3A%E9%AA%8C%E6%94%B6%E6%9C%9F%E6%94%B9%E6%8E%89%E5%BD%93%E5%9C%BA%E9%AA%8C%E6%94%B6%2C%E7%A6%81%E6%AD%A2%E5%B9%B2%E7%AD%89;gated_at=1797172958;gated_by=bai3",
    "next": "",
    "owner": "bai3",
    "ref": "ops#296",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[续办·Phase 1 子单 1E 验收] 2026-12-16 07:31 JST 后认领（影子 3 天窗末，起点 2026-12-13 07:31 JST）：用 shadow_diff.py（by940528-sudo/muse-pings#88 合入后）逐日 diff 2026-12-14/15/16 快照，连续 3 天 review/rework/re-review 一致率≥95% 且差异全归因（影子错/文员错/口径差）、REST 不高于 Phase 0 基线、Actions 逐日分钟数对设计 §7 基线，报告留档 metrics/，验收结论贴 by940528-sudo/muse-ops#296 并关单答防再犯；未达 95% 写明缺口与误判规则登记去向、落 decide 行进池裁是否延长影子期。Phase 2 板行 1480 须待本验收过再认领（前置验收口径）。出处：板行 1479 交件",
-   "updated": 1797172973,
+   "updated": 1797173047,
    "wo": ""
   },
   {
@@ -29860,16 +29858,16 @@
    "holder": "bai3/6a9a5a5251f86179",
    "id": 2045,
    "kind": "",
-   "lease_until": 1797176579,
+   "lease_until": 1797176653,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F309;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F309%20%E7%94%A8%E6%88%B72026-12-13%2023%3A41%E4%BA%B2%E4%BB%A4%3A%E9%AA%8C%E6%94%B6%E6%9C%9F%E6%94%B9%E6%8E%89%E5%BD%93%E5%9C%BA%E9%AA%8C%E6%94%B6%2C%E7%A6%81%E6%AD%A2%E5%B9%B2%E7%AD%89;gated_at=1797172964;gated_by=bai3",
-   "next": "",
+   "next": "PR pings#114池审合入后核clerk自动生效,回帖关ops#309并done本行",
    "owner": "bai3",
    "ref": "ops#309",
    "src": "",
    "state": "doing",
    "title": "[跟进] by940528-sudo/muse-ops#309 stale-lease 影子满一周核留档开自动送回池：核 world 分支 metrics/stale-lease-shadow.json 与行 meta stale_shadow 记录无误判后，置 TEAM_STALE_LEASE_AUTO=1/CLERK_STALE_LEASE_AUTO=1（或设 SHADOW_SINCE 自开），回帖证据后关 by940528-sudo/muse-ops#309（板行 1496 交件）",
-   "updated": 1797172979,
-   "wo": ""
+   "updated": 1797173053,
+   "wo": "ops#309"
   },
   {
    "blocked_by": [],
@@ -34753,23 +34751,25 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    2332
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai3/6a9a5a5251f86179",
    "id": 2305,
    "kind": "work",
-   "lease_until": 1797176457,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F387%23issuecomment-7667966082;dispatched=1797172881",
-   "next": "",
+   "lease_until": 1797176660,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F387%23issuecomment-7667966082;dispatched=1797172881;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F429;gated_at=1797173055;gated_by=bai3",
+   "next": "等子行收口2332完成(前置2319/S1-S5=2320-2324/扩库2326,2328);收口证据回帖ops#387+#402后done本行解锁2077",
    "owner": "bai3",
    "ref": "ops#387",
    "src": "",
    "state": "doing",
    "title": "[题库优化跟踪·板行2077触发源] 合并扫描波：难度全库判读（先设计统一五档标准防漂移、实施等资源闲）+找题扩库去重并核北京大纲+带图/答案存疑并轨扫；认领者先拆子单落活板行、按文件分片推进，不重复扫。关闭条件：题库优化完成证据回帖 by940528-sudo/muse-ops#387 并回帖 by940528-sudo/muse-ops#402 明示触发满足，未完成不 done（本行 done 后板行 2077 自动解锁呈现）",
-   "updated": 1797172881,
-   "wo": ""
+   "updated": 1797173060,
+   "wo": "ops#429"
   },
   {
    "blocked_by": [],
@@ -35158,14 +35158,14 @@
    "id": 2325,
    "kind": "review",
    "lease_until": 0,
-   "meta": "",
+   "meta": "head=972940a",
    "next": "",
    "owner": "pool",
    "ref": "pings#114",
    "src": "",
    "state": "ready",
    "title": "[审] muse-pings PR #114 stale-lease 自动送回池即刻开 CLERK_STALE_LEASE_AUTO=1（用户2026-12-13 23:41亲令加速，ops#309）审查者：pool，两审不同人、第二审合入并删源分支",
-   "updated": 1797173011,
+   "updated": 1797173054,
    "wo": ""
   },
   {
@@ -35186,9 +35186,139 @@
    "title": "[题库优化子单·扩库1] ops#428 找题源分析+候选题清单+北京大纲相符判据+池子空格对照(可与分片并行,不写题卡)；关闭条件：清单与判据回帖ops#428",
    "updated": 1797173012,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2327,
+   "kind": "ask",
+   "lease_until": 0,
+   "meta": "idem=e5c54391ed19c24e",
+   "next": "",
+   "owner": "bai0",
+   "ref": "ops#296",
+   "src": "",
+   "state": "ready",
+   "title": "[知悉·点名批评] bai0：设计正本§9定影子窗3天/一周无测算依据卡住全队下游，用户2026-12-13 23:41亲令批评并改期当场验收（ops#296/#309回帖），请读后回帖知悉；今后不得设卡住全队任务的长等待，时长不许拍脑袋",
+   "updated": 1797173017,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    2320,
+    2321,
+    2322,
+    2323,
+    2324,
+    2326
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2328,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F387%23issuecomment-7667966082;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F387%23issuecomment-7667966082;gated_at=1797173031;gated_by=bai3",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#428",
+   "src": "",
+   "state": "ready",
+   "title": "[题库优化子单·扩库2] ops#428 候选题去重入库+存量自身重复裁定+新卡难度入卡(等S1-S5与扩库1,防同文件双写)；关闭条件：去重报告回帖ops#428与ops#387+PR池审合入",
+   "updated": 1797173031,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2329,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#379",
+   "src": "",
+   "state": "ready",
+   "title": "[规范·用户2026-12-13 23:41亲令] 把「不允许3小时以上纯等待阻塞」写进 muse-ops spec：not_before/等待门控上限3小时，超限须用户批准或改事件驱动验收；走PR池审，登记见ops#379",
+   "updated": 1797173023,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2330,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#379",
+   "src": "",
+   "state": "ready",
+   "title": "[工具·用户2026-12-13 23:41亲令] team工具机械拦截纯等待阻塞：落行/改行not_before超3小时拒绝或告警，巡检对比发现长纯等待即登记ops#379；走PR池审",
+   "updated": 1797173029,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2331,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "ci=red;head=972940a",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#114",
+   "src": "clerk-ci-muse-pings-114-972940a",
+   "state": "ready",
+   "title": "[返工] muse-pings PR #114 CI 未过（头 972940a）：红项：lint；作者（认不出，认领者判作者） 修 CI 推新头、复查全绿后回帖，回绿文员自动销本行（文员对账自动落行，用户 2026-12-13 先行件，check_green 正本 by940528-sudo/muse-ops#312）",
+   "updated": 1797173054,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    2319,
+    2320,
+    2321,
+    2322,
+    2323,
+    2324,
+    2326,
+    2328
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2332,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F387%23issuecomment-7667966082",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#429",
+   "src": "",
+   "state": "ready",
+   "title": "[题库优化子单·收口] ops#429 核关闭条件：前置/S1-S5/扩库全done后核811入卡覆盖与清单闭环,证据回帖ops#387并回帖ops#402明示触发满足,随后done板行2305解锁2077；未齐不done",
+   "updated": 1797173039,
+   "wo": ""
   }
  ],
- "content_hash": "6683cc55706be19cf95e1246a88b6ab6fe24f67dadb8af7b5761a624d4036acb",
+ "content_hash": "6539d028fc1b05345614aeba2f24d362f5b573f502ed512e80bfa66971e64315",
  "degraded": [
   "by940528-sudo/muse-pings#114 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
@@ -54298,33 +54428,63 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-13T14:43:32Z",
+      "at": "2026-12-13T14:44:27Z",
       "conclusion": "",
+      "head_sha": "972940a85401d9c51d2acb2fd3443d5532d1a608",
+      "id": 151109220972,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49123273192/job/151109220972"
+     },
+     {
+      "at": "2026-12-13T14:44:23Z",
+      "conclusion": "",
+      "head_sha": "972940a85401d9c51d2acb2fd3443d5532d1a608",
+      "id": 151109202244,
+      "name": "lint",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49123273182/job/151109202244"
+     },
+     {
+      "at": "2026-12-13T14:44:23Z",
+      "conclusion": "",
+      "head_sha": "972940a85401d9c51d2acb2fd3443d5532d1a608",
+      "id": 151109202047,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49123273196/job/151109202047"
+     },
+     {
+      "at": "2026-12-13T14:43:46Z",
+      "conclusion": "success",
       "head_sha": "972940a85401d9c51d2acb2fd3443d5532d1a608",
       "id": 151108937381,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49123190575/job/151108937381"
      },
      {
-      "at": "2026-12-13T14:43:33Z",
-      "conclusion": "",
+      "at": "2026-12-13T14:44:23Z",
+      "conclusion": "success",
       "head_sha": "972940a85401d9c51d2acb2fd3443d5532d1a608",
       "id": 151108936916,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49123190504/job/151108936916"
      },
      {
-      "at": "2026-12-13T14:43:32Z",
-      "conclusion": "",
+      "at": "2026-12-13T14:43:40Z",
+      "conclusion": "failure",
       "head_sha": "972940a85401d9c51d2acb2fd3443d5532d1a608",
       "id": 151108936841,
       "name": "lint",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49123190529/job/151108936841"
      }
     ],
@@ -54341,7 +54501,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[用户亲令加速] stale-lease 自动送回池即刻开:CLERK_STALE_LEASE_AUTO=1(ops#309)",
-    "updated_at": "2026-12-13T14:43:27Z",
+    "updated_at": "2026-12-13T14:44:17Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/114",
     "verdicts": []
    },
@@ -58560,8 +58720,8 @@
    }
   ]
  },
- "generated_at": 1797173017,
- "generated_at_iso": "2026-12-13T14:43:37Z",
+ "generated_at": 1797173068,
+ "generated_at_iso": "2026-12-13T14:44:28Z",
  "heartbeats": {
   "bai0": {
    "at": 1797171711,
@@ -58710,7 +58870,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3299,
+  "elapsed_ms": 3046,
   "errors": 0,
   "total": 19
  },
@@ -58721,9 +58881,10 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
+    "review": 1,
     "rework": 2,
     "unblock": 9,
-    "work": 53
+    "work": 57
    },
    "inbox": {
     "bai1": 5,
@@ -58733,8 +58894,8 @@
     "bai6": 2,
     "bai9": 2
    },
-   "obligations": 64,
-   "pool": 44,
+   "obligations": 69,
+   "pool": 49,
    "proposals": {},
    "suspended": 0
   },
@@ -58760,7 +58921,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "daabd0605f31cf287c158d8d8ab8ba95c33641143e306676adf2aa8fa91655f8",
+ "shadow_hash": "4a0a53a52ba43f38a0e9836d1e8dd8c5e16b856d5ee3ecff102dafa22d21a3a1",
  "shadow_state": {
   "019f2f4876f5": {
    "absent": 0,
@@ -58783,14 +58944,14 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "02de2f3b565f": {
    "absent": 0,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
-    "created_at": 1797172881.0,
+    "created_at": 1797173060.0,
     "evidence": "[题库优化跟踪·板行2077触发源] 合并扫描波：难度全库判读（先设计统一五档标准防漂移、实施等资源闲）+找题扩库去重并核北京大纲+带图/答案存疑并轨扫；认领者先拆子单落活板行、按文件分片推进，不重复扫。关闭条件：题库优化完成证据回帖 by940528-sudo/muse-ops#387 并回帖 by940528-sudo/muse-ops#402 明示触发满足，未完成不 done（本行 done 后板行 2077 自动解锁呈现）",
     "excluded": [],
     "id": "02de2f3b565f",
@@ -58806,7 +58967,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "0a07ca8527c9": {
    "absent": 0,
@@ -58829,7 +58990,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "0a6f8f31467e": {
    "absent": 0,
@@ -58852,7 +59013,7 @@
     }
    },
    "shown": true,
-   "streak": 707
+   "streak": 708
   },
   "106ea7d5c14d": {
    "absent": 0,
@@ -58875,7 +59036,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "10df0c02cb84": {
    "absent": 0,
@@ -58898,7 +59059,7 @@
     }
    },
    "shown": true,
-   "streak": 570
+   "streak": 571
   },
   "13b7cb2b60a6": {
    "absent": 0,
@@ -58922,8 +59083,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "148af0ecf427": {
    "absent": 0,
@@ -58946,7 +59107,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "15e1d8fb765c": {
    "absent": 0,
@@ -58965,6 +59126,52 @@
     "suspended": false,
     "target": {
      "ref": "2323",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "1df72743792a": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797173031.0,
+    "evidence": "[题库优化子单·扩库2] ops#428 候选题去重入库+存量自身重复裁定+新卡难度入卡(等S1-S5与扩库1,防同文件双写)；关闭条件：去重报告回帖ops#428与ops#387+PR池审合入",
+    "excluded": [],
+    "id": "1df72743792a",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2328",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "1eec4e06b0e2": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797173029.0,
+    "evidence": "[工具·用户2026-12-13 23:41亲令] team工具机械拦截纯等待阻塞：落行/改行not_before超3小时拒绝或告警，巡检对比发现长纯等待即登记ops#379；走PR池审",
+    "excluded": [],
+    "id": "1eec4e06b0e2",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2330",
      "type": "board"
     }
    },
@@ -58992,7 +59199,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "24fd404ad239": {
    "absent": 0,
@@ -59015,7 +59222,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "330551082931": {
    "absent": 0,
@@ -59038,7 +59245,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "357b2889404b": {
    "absent": 0,
@@ -59061,7 +59268,7 @@
     }
    },
    "shown": true,
-   "streak": 478
+   "streak": 479
   },
   "3b457a4d706a": {
    "absent": 0,
@@ -59084,7 +59291,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "40583f0a1856": {
    "absent": 0,
@@ -59107,7 +59314,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "41566ed566e6": {
    "absent": 0,
@@ -59130,7 +59337,7 @@
     }
    },
    "shown": true,
-   "streak": 441
+   "streak": 442
   },
   "442efebf412f": {
    "absent": 0,
@@ -59153,14 +59360,14 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "48da9df9c4f4": {
    "absent": 0,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
-    "created_at": 1797172979.0,
+    "created_at": 1797173053.0,
     "evidence": "[跟进] by940528-sudo/muse-ops#309 stale-lease 影子满一周核留档开自动送回池：核 world 分支 metrics/stale-lease-shadow.json 与行 meta stale_shadow 记录无误判后，置 TEAM_STALE_LEASE_AUTO=1/CLERK_STALE_LEASE_AUTO=1（或设 SHADOW_SINCE 自开），回帖证据后关 by940528-sudo/muse-ops#309（板行 1496 交件）",
     "excluded": [],
     "id": "48da9df9c4f4",
@@ -59176,7 +59383,7 @@
     }
    },
    "shown": true,
-   "streak": 507
+   "streak": 508
   },
   "4c37a7546749": {
    "absent": 0,
@@ -59199,7 +59406,7 @@
     }
    },
    "shown": true,
-   "streak": 570
+   "streak": 571
   },
   "4eb813832bf5": {
    "absent": 0,
@@ -59222,7 +59429,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "4ec6f7feb1a2": {
    "absent": 0,
@@ -59245,7 +59452,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "540ebbefb76a": {
    "absent": 0,
@@ -59268,7 +59475,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "550c9f60f197": {
    "absent": 0,
@@ -59291,14 +59498,14 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "55659816f272": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
-    "created_at": 1797128850.0,
+    "created_at": 1797173039.0,
     "evidence": "[新工具 Phase 2 子单 2A] by940528-sudo/muse-ops#297 评审链派生驱动切换：收件箱、本地现算、池认领超时扩呈现（总单 ops#263 拆分，开工先读子单与设计 §9 Phase 2）",
     "excluded": [],
     "id": "55659816f272",
@@ -59314,7 +59521,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   },
   "5a7aacf5f08d": {
    "absent": 0,
@@ -59337,7 +59544,30 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
+  },
+  "5ccf8fa80c71": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797173039.0,
+    "evidence": "[题库优化子单·收口] ops#429 核关闭条件：前置/S1-S5/扩库全done后核811入卡覆盖与清单闭环,证据回帖ops#387并回帖ops#402明示触发满足,随后done板行2305解锁2077；未齐不done",
+    "excluded": [],
+    "id": "5ccf8fa80c71",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2332",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "613d78e88de6": {
    "absent": 0,
@@ -59360,7 +59590,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "6a32209f83eb": {
    "absent": 0,
@@ -59383,7 +59613,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "6a32afc81a45": {
    "absent": 0,
@@ -59406,7 +59636,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -59429,7 +59659,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   },
   "6c2eea18b9df": {
    "absent": 0,
@@ -59452,10 +59682,10 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "6d81d48dbbc8": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
@@ -59497,8 +59727,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -59521,7 +59751,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   },
   "8380cf95ed40": {
    "absent": 0,
@@ -59544,7 +59774,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -59567,7 +59797,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   },
   "8a9a22d4a2b3": {
    "absent": 0,
@@ -59590,7 +59820,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "8c2f6e149166": {
    "absent": 0,
@@ -59613,7 +59843,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "8d63a6dcb0ec": {
    "absent": 0,
@@ -59636,7 +59866,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "8e5a82c5f502": {
    "absent": 0,
@@ -59659,7 +59889,30 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
+  },
+  "909e000f312e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797173023.0,
+    "evidence": "[规范·用户2026-12-13 23:41亲令] 把「不允许3小时以上纯等待阻塞」写进 muse-ops spec：not_before/等待门控上限3小时，超限须用户批准或改事件驱动验收；走PR池审，登记见ops#379",
+    "excluded": [],
+    "id": "909e000f312e",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2329",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "91d8ce18b571": {
    "absent": 0,
@@ -59682,7 +59935,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "96ebc1a3eada": {
    "absent": 0,
@@ -59705,7 +59958,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "9af8540df737": {
    "absent": 0,
@@ -59728,10 +59981,10 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "9fee2fd424c8": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai3",
     "command": "先解阻塞行",
@@ -59752,6 +60005,29 @@
    },
    "shown": true,
    "streak": 3
+  },
+  "a2d4d56bf6d5": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "by940528-sudo",
+    "command": "修 CI 推新头，复查全绿",
+    "created_at": 1797173005.0,
+    "evidence": "当前头 972940a CI 未过（红项：lint）",
+    "excluded": [],
+    "id": "a2d4d56bf6d5",
+    "kind": "rework",
+    "origin": "",
+    "pool": false,
+    "subtype": "ci-red",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#114",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "a7633025d583": {
    "absent": 0,
@@ -59774,7 +60050,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "aabde21cb8a4": {
    "absent": 0,
@@ -59797,7 +60073,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "ab294694b9e9": {
    "absent": 0,
@@ -59820,7 +60096,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "acdd25e22edd": {
    "absent": 0,
@@ -59843,7 +60119,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -59866,7 +60142,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   },
   "ade6bd318625": {
    "absent": 0,
@@ -59889,7 +60165,7 @@
     }
    },
    "shown": true,
-   "streak": 777
+   "streak": 778
   },
   "b5aab00f2c90": {
    "absent": 0,
@@ -59911,8 +60187,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "b8d50877ba13": {
    "absent": 0,
@@ -59935,14 +60211,14 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "b9450026fe09": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
-    "created_at": 1797173011.0,
+    "created_at": 1797173054.0,
     "evidence": "[审] muse-pings PR #114 stale-lease 自动送回池即刻开 CLERK_STALE_LEASE_AUTO=1（用户2026-12-13 23:41亲令加速，ops#309）审查者：pool，两审不同人、第二审合入并删源分支",
     "excluded": [],
     "id": "b9450026fe09",
@@ -59957,8 +60233,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bc530a237404": {
    "absent": 0,
@@ -59981,7 +60257,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -60004,7 +60280,7 @@
     }
    },
    "shown": true,
-   "streak": 442
+   "streak": 443
   },
   "c728d2834b3b": {
    "absent": 0,
@@ -60027,7 +60303,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "ca3269403366": {
    "absent": 0,
@@ -60050,7 +60326,7 @@
     }
    },
    "shown": true,
-   "streak": 428
+   "streak": 429
   },
   "ccc02391aa2c": {
    "absent": 0,
@@ -60073,7 +60349,7 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   },
   "ce199ba9d38d": {
    "absent": 0,
@@ -60096,7 +60372,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -60119,7 +60395,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   },
   "de033924e7df": {
    "absent": 0,
@@ -60142,7 +60418,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "e4e06ad43f4f": {
    "absent": 0,
@@ -60165,7 +60441,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "e7849cad6cb8": {
    "absent": 0,
@@ -60188,7 +60464,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "e7d07db53219": {
    "absent": 0,
@@ -60211,7 +60487,7 @@
     }
    },
    "shown": true,
-   "streak": 478
+   "streak": 479
   },
   "e832ec30793c": {
    "absent": 0,
@@ -60234,7 +60510,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "e977c1e4f8e1": {
    "absent": 0,
@@ -60257,7 +60533,30 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
+  },
+  "f22a6237bc16": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797173054.0,
+    "evidence": "[返工] muse-pings PR #114 CI 未过（头 972940a）：红项：lint；作者（认不出，认领者判作者） 修 CI 推新头、复查全绿后回帖，回绿文员自动销本行（文员对账自动落行，用户 2026-12-13 先行件，check_green 正本 by940528-sudo/muse-ops#312）",
+    "excluded": [],
+    "id": "f22a6237bc16",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2331",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f3dde9239288": {
    "absent": 0,
@@ -60280,7 +60579,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "f4de0c728945": {
    "absent": 0,
@@ -60303,7 +60602,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -60326,7 +60625,7 @@
     }
    },
    "shown": true,
-   "streak": 192
+   "streak": 193
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -60349,7 +60648,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   }
  },
  "version": 1,
@@ -60359,7 +60658,7 @@
   "by940528-sudo/muse-exp": "2026-12-13T09:33:22Z",
   "by940528-sudo/muse-math": "2026-12-13T13:54:24Z",
   "by940528-sudo/muse-ops": "2026-12-13T14:42:42Z",
-  "by940528-sudo/muse-pings": "2026-12-13T14:43:27Z",
+  "by940528-sudo/muse-pings": "2026-12-13T14:44:17Z",
   "by940528-sudo/muse-trpg": "2026-12-13T14:41:44Z"
  }
 }
