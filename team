@@ -1159,8 +1159,9 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
                 # 分支推送续期中零写保行并出声；派单标记 6 小时内
                 # 保行；分支事实 unknown 只回 ready owner 不变；
                 # 双条件 stale 影子期回 ready＋stale_shadow 留痕、
-                # 自动期（TEAM_STALE_LEASE_AUTO/SHADOW_SINCE，影子
-                # 满一周）送回 pool＋returned_from 留痕。
+                # 自动期送回 pool＋returned_from 留痕（开关正本
+                # 仓内文件 clerk/stale-lease-auto，成员面默认同读、
+                # TEAM_STALE_LEASE_AUTO 仅紧急 override，板行 2356）。
                 pushed, known = (None, False)
                 if (r.get("branch") or "") and branch_fact is not None:
                     pushed, known = branch_fact(r)
