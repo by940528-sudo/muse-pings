@@ -1128,9 +1128,13 @@ SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 戳内预定间隔 + 宽
 SILENCE_REF = "ops#198"  # 成员名下无活行可挂时，静默问行/升级行的 ref 正本单
 
 
-def _silence_threshold(st):
+def _silence_threshold(st, name=None):
     """静默阈值（秒）与来源文案：按戳 next_interval_min 机算
     （15 档 -> 30 分钟、45 档 -> 60 分钟）；戳无该字段回退 T1。"""
+    if name in teamlib.AUTO_ASSIGN_EXCLUDED:
+        # bai0 恒 45 分钟档：静默阈值按 45 档放宽 ≥2 小时
+        # （by940528-sudo/muse-ops#361），漏一轮不误判缺席。
+        return 2 * teamlib.T1_SEC, "阈值 120 分钟＝bai0 恒 45 档放宽（ops#361）"
     interval = st.get("next_interval_min")
     if isinstance(interval, int) and interval > 0:
         thr_min = interval + SILENCE_GRACE_MIN
@@ -1162,7 +1166,7 @@ def plan_silence(rows, now, stamps):
         if st is None:
             continue
         age = now - st["epoch"]
-        thr_sec, thr_src = _silence_threshold(st)
+        thr_sec, thr_src = _silence_threshold(st, name)
         if age <= thr_sec:
             continue
         mine = [r for r in live if r["owner"] == name]
@@ -3730,5 +3734,6 @@ def bai0(argv=None):
 
 if __name__ == "__main__":
     sys.exit(bai0())
+
 
 
