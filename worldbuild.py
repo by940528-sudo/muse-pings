@@ -231,7 +231,8 @@ def auto_close_mode(root="."):
 
 
 def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
-                 mode="A", proposal_records=None, shadow_since=None):
+                 mode="A", proposal_records=None, shadow_since=None,
+                 stale_auto=None, environ=None, root=None):
     """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。
     哈希只算事实面（快照 content_hash）＋义务面（inbox/pool/relay），
     generated_at/rest/latency 样本不进哈希（同 worldio 口径）。"""
@@ -241,15 +242,29 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         heartbeats_for_derive(snapshot.get("heartbeats")), now,
         prev=prev_state, auto_close_mode=mode,
         proposal_records=proposal_records)
-    # stale-lease 影子留档（ops#309）：shadow_since 缺省取快照自带
-    # 或本轮 now 起算；would-return 动作与 degraded 义务逐轮留档，
-    # auto_enabled 机读（影子满一周才开自动，判据 teamlib）。
+    # stale-lease 影子留档（ops#309 板行 2356）：shadow_since 缺省
+    # 取快照自带或本轮 now 起算；would-return 动作与 degraded
+    # 义务逐轮留档。auto_enabled 必须反映执行面真实开关——与
+    # clerk/team 同走 teamlib.stale_lease_auto_resolve（env
+    # override > 仓内文件 clerk/stale-lease-auto > 影子满一周），
+    # 不再只按影子一周单算（自动已开报表仍报 false 的误读根源）；
+    # auto_source 机读标明判据来源。stale_auto 可注入 (bool,源)
+    # 或 bool（夹具/调用方已判读时）。
     if shadow_since is None:
         shadow_since = snapshot.get("stale_lease_shadow_since") or now
+    if stale_auto is None:
+        auto_enabled, auto_source = teamlib.stale_lease_auto_resolve(
+            now, shadow_since=shadow_since, prefixes=("CLERK", "TEAM"),
+            environ=environ, root=root)
+    elif isinstance(stale_auto, tuple):
+        auto_enabled, auto_source = bool(stale_auto[0]), str(stale_auto[1])
+    else:
+        auto_enabled, auto_source = bool(stale_auto), "injected"
     shadow_doc = {
         "generated_at": now,
         "shadow_since": shadow_since,
-        "auto_enabled": teamlib.stale_lease_auto(shadow_since, now),
+        "auto_enabled": auto_enabled,
+        "auto_source": auto_source,
         # would-return 以义务面为准（动作面须防抖满 2 轮才出，
         # 影子留档第一轮就须记下将送回池的行）
         "stale_lease": [{"kind": "return-to-pool",
@@ -274,6 +289,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         "proposals": result["proposals"],
         "stale_lease_shadow_since": shadow_since,
         "stale_lease_auto_enabled": shadow_doc["auto_enabled"],
+        "stale_lease_auto_source": shadow_doc["auto_source"],
     }
     world_doc["shadow_state"] = result["state"]
     files = {"world.json": _json_text(world_doc)}
@@ -592,7 +608,8 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
         "stale_lease_shadow_since")
     files, result, digest = build_shadow(
         snapshot, now, prev_state=prev_state, latency_samples=samples,
-        mode=auto_close_mode(root), shadow_since=prev_shadow_since)
+        mode=auto_close_mode(root), shadow_since=prev_shadow_since,
+        root=root)
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])
     world_doc["shadow_hash"] = digest
