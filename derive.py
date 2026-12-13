@@ -29,7 +29,8 @@ decide/stale-lease/conflict/degraded。斜杠命令（by940528-sudo/muse-ops#302
 谓词读板行 meta.human_done 落痕（/done human: 写入，条目带全称 ref 与
 合同 ref 对齐）。呈现两路（去值日口径 ops#323/#324）：
 已认领/定向义务进本人 inbox，待认领进 pool（decide/degraded 同样进池、
-涉事排除）；decider=bai0|user 不进池不产 duty，进 relay 转达清单。
+涉事排除）；decider=bai0|user 不产 decide duty，进 relay 转达清单（引擎攒页、
+送达义务进池认领、超时回池，呈现与判读在 wakebrief，ops#308）。
 """
 import hashlib
 import json
@@ -448,7 +449,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
             if decider in ("bai0", "user"):
                 relay.append({"ref": ref, "decider": decider,
                               "question": decide.get("question", ""),
-                              "due": decide.get("due")})
+                              "due": decide.get("due"),
+                              "origin": origin, "created_at": created})
             else:
                 obs.append(_ob(
                     "decide", "issue", ref, created, pool=True,
