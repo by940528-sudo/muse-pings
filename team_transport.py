@@ -20,11 +20,23 @@ gh_api.py，写路两度全灭（#254）。v4 起写传输收进本文件，team
                                  -> (status, data)（branch 指定目标分支，
                                  戳写 stamps 孤儿分支用；缺省仓默认分支）
 data 为解析后的 JSON（响应非 JSON 时为文本）；网络层失败返回 (0, 说明)。
+
+REST 打点（by940528-sudo/muse-ops#437 行 A）：_request 是全队
+REST 唯一收口（team/clerk/worldbuild/ghread 都经此），在此按
+「方法＋路由模板（ID 归一）＋仓＋凭据身份」分桶计数，记响应头
+x-ratelimit-used/remaining/reset 最新值。计数纯本地（进程内＋
+克隆旁未跟踪文件 .rest-counts.json 按限额窗滚动），打点本身
+零新增 REST，计数失败绝不影响请求本身。消费者：戳增量
+（team 写戳捎带）→ 采集器 team-quota-sync（行 B）累进时序账
+并算残差（EXP-0004：留痕必须有消费者，本计数消费者即行 B）。
 """
 import base64
 import json
 import os
+import re
 import sys
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -73,6 +85,215 @@ def _apply_auth(request):
             f"未知 TEAM_AUTH 形式：{kind!r}（只许 surrogate:/file:/env:）")
 
 
+# ---------- REST 打点（ops#437 行 A） ----------
+
+_COUNT_LOCK = threading.Lock()
+_PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
+         "last_reset": None}
+
+
+def _auth_label():
+    """凭据身份标签：成员令牌与 Actions 的 github.token 不在同一
+    限额池，文员两把凭据必须分开计数，否则残差对账失真。"""
+    kind, val = _auth_mode()
+    if kind == "surrogate":
+        return "member"
+    if kind == "env" and val == "CLERK_GH_TOKEN":
+        return "clerk-pat"
+    if kind == "env" and val == "GH_BOARD_TOKEN":
+        return "actions-token"
+    return "member"
+
+
+_SHA_SEG = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def route_bucket(method, url):
+    """(method, url) -> 分桶键「<auth>|<METHOD> <模板>@<仓>」。
+    模板 ID 归一：数字段->{n}、sha 段->{sha}、contents/ 后路径
+    折叠 {path}、branches/ 后折叠 {branch}、git/refs/ 后折叠
+    {ref}；非仓路径（rate_limit、search/code）仓记 -。"""
+    path = urllib.parse.urlparse(url).path.strip("/")
+    segs = [urllib.parse.unquote(s) for s in path.split("/") if s]
+    repo = "-"
+    if len(segs) >= 3 and segs[0] == "repos":
+        repo = segs[2]
+        segs = segs[3:]
+    out, i = [], 0
+    while i < len(segs):
+        s = segs[i]
+        if s == "contents" and i + 1 < len(segs):
+            out += ["contents", "{path}"]
+            break
+        if s == "branches" and i + 1 < len(segs):
+            out += ["branches", "{branch}"]
+            break
+        if s == "refs" and i + 1 < len(segs) and out[-1:] == ["git"]:
+            out += ["refs", "{ref}"]
+            break
+        if s.isdigit():
+            out.append("{n}")
+        elif _SHA_SEG.match(s):
+            out.append("{sha}")
+        else:
+            out.append(s)
+        i += 1
+    template = "/".join(out) or "(root)"
+    return f"{_auth_label()}|{method.upper()} {template}@{repo}"
+
+
+def _count_file():
+    return (os.environ.get("TEAM_REST_COUNT_FILE")
+            or os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            ".rest-counts.json"))
+
+
+def _load_count_file():
+    try:
+        with open(_count_file(), encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            for k, v in (("reset", None), ("buckets", {}),
+                         ("reported", {}), ("pending", {}),
+                         ("last_used", None), ("last_remaining", None)):
+                d.setdefault(k, v)
+            return d
+    except (OSError, ValueError):
+        pass
+    return {"reset": None, "buckets": {}, "reported": {},
+            "pending": {}, "last_used": None, "last_remaining": None}
+
+
+class _CountFileLock:
+    """计数文件跨进程锁（同机多 team 进程并发读改写防丢增量）；
+    fcntl 不可用时退化为无锁（计数尽力而为，不拖垮请求）。"""
+
+    def __enter__(self):
+        self._f = None
+        try:
+            import fcntl
+            self._f = open(_count_file() + ".lock", "a+")
+            fcntl.flock(self._f, fcntl.LOCK_EX)
+        except Exception:
+            if self._f is not None:
+                self._f.close()
+            self._f = None
+        return self
+
+    def __exit__(self, *a):
+        if self._f is not None:
+            self._f.close()
+        return False
+
+
+def _save_count_file(d):
+    path = _count_file()
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, sort_keys=True)
+    os.replace(tmp, path)
+
+
+def _header_int(headers, name):
+    try:
+        v = headers.get(name) if headers is not None else None
+        return int(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def record_response(method, url, headers):
+    """记一次已收到响应的 REST 调用（成功与 HTTP 错误都记，网络层
+    失败未达 GitHub 不记）。纯本地计数＋文件落盘，零 REST；
+    任何计数异常都吞掉，绝不影响请求结果。"""
+    try:
+        bucket = route_bucket(method, url)
+        used = _header_int(headers, "x-ratelimit-used")
+        rem = _header_int(headers, "x-ratelimit-remaining")
+        reset = _header_int(headers, "x-ratelimit-reset")
+        with _COUNT_LOCK, _CountFileLock():
+            _PROC["buckets"][bucket] = _PROC["buckets"].get(bucket, 0) + 1
+            if used is not None:
+                _PROC["last_used"] = used
+            if rem is not None:
+                _PROC["last_remaining"] = rem
+            if reset is not None:
+                _PROC["last_reset"] = reset
+            d = _load_count_file()
+            # 按限额窗滚动：窗已过且见到新 reset 时，未上报增量先
+            # 折进 pending 携带，累计清零，不丢窗尾计数。
+            if (reset is not None and d.get("reset") is not None
+                    and reset != d["reset"] and time.time() >= d["reset"]):
+                for k, v in (d.get("buckets") or {}).items():
+                    left = v - (d.get("reported") or {}).get(k, 0)
+                    if left > 0:
+                        d["pending"][k] = d["pending"].get(k, 0) + left
+                d["buckets"], d["reported"] = {}, {}
+            if reset is not None:
+                d["reset"] = reset
+            d["buckets"][bucket] = d["buckets"].get(bucket, 0) + 1
+            if used is not None:
+                d["last_used"] = used
+            if rem is not None:
+                d["last_remaining"] = rem
+            _save_count_file(d)
+    except Exception:
+        pass
+
+
+def snapshot_counts():
+    """本进程累计计数（文员/worldbuild 随既有提交捎带用）：
+    {buckets, total, last_used, last_remaining, last_reset}。"""
+    with _COUNT_LOCK:
+        buckets = dict(sorted(_PROC["buckets"].items()))
+        return {"buckets": buckets, "total": sum(buckets.values()),
+                "last_used": _PROC["last_used"],
+                "last_remaining": _PROC["last_remaining"],
+                "last_reset": _PROC["last_reset"]}
+
+
+def peek_stamp_delta():
+    """自上次落戳以来的增量（不销账）：({桶: 增量}, last_used,
+    last_remaining, 销账快照)。写戳成功后 commit_stamp_delta(快照)
+    才销账，写戳自身的 GET/PUT 留到下一戳增量。"""
+    with _COUNT_LOCK, _CountFileLock():
+        d = _load_count_file()
+        delta = dict(d.get("pending") or {})
+        for k, v in (d.get("buckets") or {}).items():
+            left = v - (d.get("reported") or {}).get(k, 0)
+            if left > 0:
+                delta[k] = delta.get(k, 0) + left
+        snap = {"buckets": dict(d.get("buckets") or {}),
+                "pending": dict(d.get("pending") or {})}
+        return (dict(sorted(delta.items())), d.get("last_used"),
+                d.get("last_remaining"), snap)
+
+
+def commit_stamp_delta(snap):
+    """落戳成功后销账：reported 推进到 peek 时的累计，pending 清空；
+    peek 之后新到的调用（写戳自身等）不销，留下一戳。"""
+    try:
+        with _COUNT_LOCK, _CountFileLock():
+            d = _load_count_file()
+            # 窗滚动已清累计时旧快照作废：pending 已携带未报增量，
+            # 只清与快照一致的 pending，避免误销新窗计数。
+            if d.get("pending") == (snap or {}).get("pending"):
+                d["pending"] = {}
+            for k, v in ((snap or {}).get("buckets") or {}).items():
+                if v <= (d.get("buckets") or {}).get(k, 0):
+                    d["reported"][k] = max(
+                        (d.get("reported") or {}).get(k, 0), v)
+            _save_count_file(d)
+    except Exception:
+        pass
+
+
+def _reset_counts_for_test():
+    with _COUNT_LOCK:
+        _PROC.update({"buckets": {}, "last_used": None,
+                      "last_remaining": None, "last_reset": None})
+
+
 def _request(method, url, body=None):
     """唯一请求实现：call/call_api/call_root 只差 URL 拼法（ops#93
     三份合一），请求/异常处理只此一份。网络层失败返回 (0, 说明)，
@@ -85,12 +306,14 @@ def _request(method, url, body=None):
     _apply_auth(request)
     try:
         with urllib.request.build_opener(_NoRedirect()).open(request, timeout=60) as resp:
+            record_response(method, url, getattr(resp, "headers", None))
             text = resp.read().decode()
             try:
                 return resp.status, json.loads(text)
             except ValueError:
                 return resp.status, text
     except urllib.error.HTTPError as e:
+        record_response(method, url, getattr(e, "headers", None))
         text = e.read().decode()
         try:
             return e.code, json.loads(text)
