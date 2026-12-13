@@ -9,7 +9,7 @@
 第 3 步（老化与告警）：评论 /blocked -> 合法等待登记（行 blocked_by＋对象，
 到期动作记入计划文本）。定时扫描已启用老化：
 /ask 到期默认生效翻转。定时扫描已启用静默检出（戳龄超阈值——戳内预定间隔＋15 分钟宽限、
-无间隔字段回退 T1——即落问行，源戳直读核实，/ask 两轮无应答升级值日）。评论 /handoff -> 交接本线程
+无间隔字段回退 T1——即落问行，源戳直读核实，/ask 两轮无应答升级落池行）。评论 /handoff -> 交接本线程
 署名者未 done 的行给对象（gen+1，交接说明必填）。
 第 5 步（机械记账，ops#83 [T2]）：M10 轮次机械计数——/verdict 打回
 自动累加审查行 meta.rounds 并发轮次账评论到关联单（异议往返／改派
@@ -1135,7 +1135,7 @@ def plan_silence(rows, now, stamps):
 
     阈值按戳内预定间隔机算：next_interval_min + 15 分钟宽限（15 档
     30 分钟、45 档 60 分钟），戳无该字段回退 T1=1 小时。戳龄超阈值
-    即落问行给当事人走 /ask 升级链（两轮无应答升级值日三人），不以
+    即落问行给当事人走 /ask 升级链（两轮无应答升级落池行，涉事成员除外），不以
     名下有未阻塞活行为前提：无未完行、全行合法等待同样落行，文案
     注明行况——断戳本身即须有人处置，不等用户发现。戳整体缺失 =
     无从核实，本轮跳过只留注记。跨轮抑制：已问未满两轮不重复
@@ -1177,23 +1177,24 @@ def plan_silence(rows, now, stamps):
                     actions.append(noop(
                         f"L1 静默已升级：{name} 的升级行 #{esc['id']} 已建"
                         f"（{jst(_epoch(esc['updated']))}）且未关闭，跨轮抑制"
-                        f"不重复升级；值日三人处置前文员不再动作"))
+                        f"不重复升级；池内认领者处置前文员不再动作"))
                     continue
                 actions.append({
                     "kind": "silence-escalate",
                     "text": (f"L1 升级：{name} 静默 {age // 60} 分钟（{thr_src}），"
-                             f"文员 /ask 已两轮（>=60 分钟）无应答 -> 升级行给值日三人"
-                             f"（名单由 team next 机械现算，没量顺延）；行况：{row_state}；"
+                             f"文员 /ask 已两轮（>=60 分钟）无应答 -> 升级行进池"
+                             f"（涉事成员 {name} 除外，有量者认领处置）；行况：{row_state}；"
                              f"升级行标题须含「静默升级 {name}」"
                              f"（跨轮去重键：未关闭的同键升级行在板则不再升级）"),
                     "writes": 1,
                     "draft": (f"@by940528-sudo 静默升级：{name} 静默超 {age // 60} 分钟"
-                              f"且两轮未应答，已升级值日三人；行况：{row_state}。"),
+                              f"且两轮未应答，已升级落池行；行况：{row_state}。"),
                     "row": {"owner": "pool", "state": "ready",
                             "ref": ref, "kind": "silence",
                             "src": f"clerk-silence-esc-{name}",
-                            "title": f"[静默升级] {name} 静默两轮无应答，请值日三人判读／改派",
-                            "meta": teamlib.fmt_meta({"member": name, "esc": "1"})}})
+                            "title": f"[静默升级] {name} 静默两轮无应答，请池内认领者判读／改派（涉事 {name} 除外）",
+                            "meta": teamlib.fmt_meta({"member": name, "esc": "1",
+                                                              "exclude": name})}})
                 continue
             actions.append(noop(
                 f"L1 静默等待：{name} 已于 {jst(asked_at)} 被 /ask（行 #{ask['id']}），"
@@ -1447,22 +1448,12 @@ def plan_scan(ev, rows, now, stamps):
     return actions
 
 
-def _duty_owner(rows, stamps, now, exclude=None):
-    """当日值日（teamlib.duty_trio 现算唯一正本，涉事者顺延副值日）；
-    无人可用落 pool，不编造指派。"""
-    roster = teamlib.duty_trio(rows, stamps or {}, now).get("roster") or []
-    for _role, name, _label in roster:
-        if name != exclude:
-            return name
-    return "pool"
-
-
 def plan_light_sample_scan(ev, rows, now, stamps=None):
     """轻单 1/3 抽查哈希判定（by940528-sudo/muse-ops#211 之 2.5，
     板行 1187）：轮询扫 muse-ops 开放单评论，见「轻单交件」声明
     （mech.LIGHT_T0 后）即按单号哈希 mod 3 机械判定，回判定评论
-    写明抽中与否；抽中同动作落行给当日值日（交件人涉事顺延副
-    值日）核证据关单，未抽中判定评论即自关留痕依据。幂等双键：
+    写明抽中与否；抽中同动作落池行请认领者核证据关单（交件人
+    涉事排除，meta exclude），未抽中判定评论即自关留痕依据。幂等双键：
     判定评论 key（已判定不重发）与落行 src（板+归档双查）；评论
     已发而落行失败时下轮只补行、不重发评论。评论读不到（None）
     的单本轮跳过，degraded 已由快照侧披露。只扫 muse-ops：轻单
@@ -1495,28 +1486,27 @@ def plan_light_sample_scan(ev, rows, now, stamps=None):
             actions.append({
                 "kind": "light-sample-verdict",
                 "text": (f"轻单抽查判定 by940528-sudo/muse-ops#{n}："
-                         f"{'抽中，落行值日核证据关单' if sampled else '未抽中，可自关留痕'}"),
+                         f"{'抽中，落池行请认领者核证据关单' if sampled else '未抽中，可自关留痕'}"),
                 "writes": 1, "draft": None,
                 "comment": {"repo": "muse-ops", "number": n, "key": key,
                             "body": mech.light_verdict_body(
                                 "muse-ops", n, sampled)}})
         src = f"light-sample-check:muse-ops#{n}"
         if sampled and src not in known_srcs:
-            owner = _duty_owner(
-                rows, stamps, now,
-                exclude=parse_signer(delivery[0].get("body") or ""))
+            signer = parse_signer(delivery[0].get("body") or "")
             actions.append({
                 "kind": "light-sample-row",
-                "text": (f"轻单抽中落行给值日 {owner}："
+                "text": ("轻单抽中落池行请认领者核证据关单："
                          f"by940528-sudo/muse-ops#{n} 核证据关单"),
                 "writes": 1, "draft": None,
-                "row": {"owner": owner, "state": "ready",
+                "row": {"owner": "pool", "state": "ready",
                         "ref": teamlib.make_ref("muse-ops", n),
                         "kind": "check", "src": src,
                         "title": (f"[轻单抽查] by940528-sudo/muse-ops#{n} "
-                                  "哈希抽中，请值日核证据关单"
+                                  "哈希抽中，请池内认领者核证据关单（交件人涉事除外）"
                                   "（by940528-sudo/muse-ops#211 之 2.5）"),
-                        "meta": ""}})
+                        "meta": teamlib.fmt_meta(
+                            {"exclude": signer} if signer else {})}})
             known_srcs.add(src)
     return actions
 
@@ -1526,8 +1516,8 @@ def plan_recap_scan(ev, rows, now, stamps=None):
     板行 1187）：轮询扫 muse-ops 已关闭单快照（xrepos 同一次
     closed 列表带出，零新增 API 调用）里的一档复盘结构化行，
     mech.recap_report 机械校验计数算术；每轮出报告一行（noop
-    日志：校验数/异常数/按归口窗内累计），异常逐单落行给当日
-    值日（src 幂等，板+归档双查），值日只看异常、不再每日全查。"""
+    日志：校验数/异常数/按归口窗内累计），异常逐单落池行请认领者
+    处置（src 幂等，板+归档双查），只看异常、不再每日全查。"""
     data = (ev.get("xrepo") or {}).get("muse-ops") or {}
     if not data or data.get("error"):
         return []
@@ -1546,18 +1536,17 @@ def plan_recap_scan(ev, rows, now, stamps=None):
         src = f"recap-check:muse-ops#{an['number']}"
         if src in known_srcs:
             continue
-        owner = _duty_owner(rows, stamps, now)
         problems = "；".join(an["problems"])
         actions.append({
             "kind": "recap-check-row",
-            "text": (f"复盘计数异常落行给值日 {owner}："
+            "text": ("复盘计数异常落池行请认领者处置："
                      f"by940528-sudo/muse-ops#{an['number']} {problems}"),
             "writes": 1, "draft": None,
-            "row": {"owner": owner, "state": "ready",
+            "row": {"owner": "pool", "state": "ready",
                     "ref": teamlib.make_ref("muse-ops", an["number"]),
                     "kind": "check", "src": src,
                     "title": (f"[复盘计数异常] by940528-sudo/muse-ops"
-                              f"#{an['number']} {problems}，请值日改账留痕"
+                              f"#{an['number']} {problems}，请池内认领者改账留痕"
                               "（by940528-sudo/muse-ops#212 之 3.5）"),
                     "meta": ""}})
         known_srcs.add(src)
@@ -2272,7 +2261,7 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
        边界（与 ② 同窗同源）。
     ④ 升级（ops#195）：池待审行（kind=review、owner=pool、ready）
        超 T1（teamlib.T1_SEC，与静默检出同尺）无人认领 -> 落池行
-       点名值日三人催办（kind=check、src=clerk-review-esc-<仓>-<号>，
+       催办（kind=check、src=clerk-review-esc-<仓>-<号>，
        同键活行在板则不重落；iolive (kind, src) 去重是第二道）。
     ⑤ verdict 返工/复审（ops#197）：开放 PR 最新有效 /verdict
        changes 且头未变 -> [返工] 行落作者；已有返工新头 ->
@@ -2396,7 +2385,7 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
                         "body": (f"[clerk] 文员回执：{repo} PR #{pn} 已合入，"
                                  f"本单正文声明机械关闭条件（关闭条件：机械／"
                                  f"auto-close: yes），文员跨仓对账已自动关单。")}})
-    # ④ 升级（ops#195）：池待审行超 T1 无人认领 -> 点名值日三人。
+    # ④ 升级（ops#195）：池待审行超 T1 无人认领 -> 落池催办行。
     # 只看板行龄，与快照内容无关，挂在对账段随对账同频运行；
     # 本轮已被 ③ 产 row-done 的行跳过（done_ids），不双产。
     done_ids = {a["done"] for a in actions if a.get("done")}
@@ -2423,13 +2412,13 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
         actions.append({
             "kind": "review-esc-row",
             "text": (f"待审行升级：{repo} PR #{n} 待审行 #{r['id']} 已"
-                     f" {age_min} 分钟无人认领（>T1=1 小时），落行请值日"
-                     f"三人判读／改派（src={src} 幂等）"),
+                     f" {age_min} 分钟无人认领（>T1=1 小时），落池行请认领者"
+                     f"判读／改派（src={src} 幂等）"),
             "writes": 1, "draft": None,
             "row": {"owner": "pool", "state": "ready", "ref": r["ref"],
                     "kind": "check", "src": src,
                     "title": (f"[审催] {repo} PR #{n} 待审行 #{r['id']} 超"
-                              f" 1 小时无人认领，请值日三人判读／改派"),
+                              f" 1 小时无人认领，请池内认领者判读／改派"),
                     "meta": teamlib.fmt_meta(
                         {"review_row": str(r["id"]), "esc": "1"})}})
     return actions
@@ -2501,12 +2490,14 @@ def plan_ops_issue_coverage(ev, rows, now):
 # 覆盖只认两样：任一板行标题/src 引该评论 id，或评论明写
 # 「已落行…板行 N」且 N 在板/归档；评论头引自己的工作行号不算覆盖。
 # 命中建 kind=check 行给评论署名者（无署名落 pool），行文写明正确
-# 动作：同动作落行给当日值日并点名，值日裁不了由值日落行找 bai0。
+# 动作：同动作落 decide 行进池请认领者裁，bai0 专属才找 bai0。
 # src 带评论 id 幂等（板＋归档双查，两路同口径）。扫描只判 T0 后评论。
 # 信任边界：本仓 muse-pings 为 public，事件路与斜杠命令同过
 # event_authorized 授权门，未过不建行（署名只是正文文本，可冒充）；
 # muse-ops 为 private，能评论者限仓内协作者，扫描路快照带
 # author_association 时同样过门，缺失（旧夹具）按 private 仓口径放行。
+# 正则中「值日」仅为存量评论措辞的输入识别（请值日裁/值日裁定），
+# 命中后的处置一律落池行，不再路由固定岗位。
 COMMENT_ESCALATION_T0 = 1797057900  # 2026-12-12 15:45 JST
 _ESCALATION_RE = re.compile(
     r"需落行|需要落行|待落行|请[^。\n]{0,16}落行|请裁|待裁\s*[:：]"
@@ -2568,9 +2559,9 @@ def _escalation_action(ref, comment_id, hit, signer, rows, stamps):
         else "pool"
     src = f"comment-escalation:{ref}:{comment_id}"
     title = (f"[补落行] {ref} 评论 {comment_id} 含请裁/需落行（「{hit[:40]}」）"
-             f"未见对应板行：请作者同动作落行给当日值日并点名"
-             f"（team next 现算值日三人），值日裁不了由值日落行找 bai0，"
-             f"不许直接请 bai0 裁、不许只评论；已落行的在单内回帖写明"
+             f"未见对应板行：请作者同动作落 decide 行进池、认领者裁"
+             f"（涉事者不可认领），bai0 专属清单与无先例首例才找 bai0，"
+             f"不许只评论；已落行的在单内回帖写明"
              f"板行号后 done 本行（ops#143 捕手）")
     return needs_human(
         f"评论请裁/需落行捕手建 check 行给 {owner}：ref={ref}，"
@@ -2654,7 +2645,7 @@ def plan_ops_comment_escalation(ev, rows, now, stamps=None):
 
 # ---------- 文员自动关单＋3 小时催办（2026-12-12 用户批准） ----------
 # 定位：《协作规范》关单节第 4 条「有完成证据未关」的机器代关——
-# 人工代关靠值日巡查扫活板，GitHub 单据侧没有捕手（2026-12-12 实测
+# 人工代关靠巡查扫活板，GitHub 单据侧没有捕手（2026-12-12 实测
 # 29 单 open 中 9 单证据齐全却无人关，最长滞留逾日）。证据三件套
 # 全齐才关：① 关联 PR 已合入其目标分支（2026-12-12 22:31 用户
 # 定口径：关单条件以 PR 合并目标分支为准，TRPG-muse／muse-btc
@@ -2875,7 +2866,7 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
             kind, label = "evidence", "关单证据"
             owner = _evidence_nudge_owner(mine, author)
         else:
-            continue  # 证据齐却未关属判不准情形：不关也不催，留值日
+            continue  # 证据齐却未关属判不准情形：不关也不催，留池内认领者判断
         src = f"ops-autoclose-nudge-{n}-{kind}"
         if any(r.get("src") == src for r in rows):
             continue  # 同单同缺环已落行（含已 done 未归档）：不重复
@@ -3188,9 +3179,12 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                         _members(rows, stamps))
                 mark2 = "（身份缺失，暂落 bai0）" if miss2 else ""
                 # M8：关闭条件三段化呈现＋归属记 meta；验收人以单据
-                # 正文声明为准（验收人：值日 等），无声明用行 owner。
+                # 正文声明为准（验收人：<代号>），无声明用行 owner；
+                # 旧口径「验收人：值日/pool」归池内认领者呈现。
                 acc_name = (re.search(r"验收人\s*[:：]\s*([^\s｜|。；]+)",
                                       body or "") or [None, acceptor])[1]
+                if acc_name in ("值日", "pool"):
+                    acc_name = "池内认领者"
                 closure_text, closure_meta = teamlib.closure_section_owners(
                     body, acc_name)
                 if miss2:
