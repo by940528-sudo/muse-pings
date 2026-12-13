@@ -2320,6 +2320,66 @@ class Ops401RereviewGateTest(unittest.TestCase):
         self.assertIn(3, dones)       # 池行销重/收尾
         self.assertNotIn(4, dones)    # 指名手工行保留为唯一行
 
+    def test_pool_rereview_only_leaves_one_live_row(self):
+        # PR #106 打回（评论 7669456569）：池复审行独存＋返工行
+        # done——不得孤儿销行，最终恰一张活复审行（新建指名行，
+        # 池行同轮被取代收尾）
+        pool = self._row(id=3, owner="pool", state="ready", src="",
+                         title="[复审] TRPG-muse PR #364 头 9401829")
+        rows = [self._row(), self._rework(state="done"), pool]
+        acts = clerk_mod.plan_xrepo_verdict_rows(
+            "TRPG-muse", self._data([self._verdict()]), rows,
+            self.STAMPS)
+        dones = {a["done"] for a in acts if a["kind"] == "row-done"}
+        new = [a for a in acts if a["kind"] == "rereview-row"]
+        live_after = [r for r in rows
+                      if r["state"] != "done"
+                      and "[复审]" in r["title"]
+                      and r["id"] not in dones]
+        self.assertEqual(len(live_after) + len(new), 1)
+        self.assertEqual(len(new), 1)
+        self.assertEqual(new[0]["row"]["owner"], "bai1")
+        self.assertIn(3, dones)  # 池行被指名行同轮取代，非孤儿销
+
+    def test_pool_rereview_variants_leave_one_live_row(self):
+        # 同类形态：多张池 ready 复审行独存、已认领池复审行独存，
+        # 最终都恰一张活复审行
+        for extra, want_new in (
+                ([self._row(id=3, owner="pool", state="ready",
+                            src="",
+                            title="[复审] PR #364 头 9401829"),
+                  self._row(id=4, owner="pool", state="ready",
+                            src="",
+                            title="[复审] PR #364 头 9401829 再")], 1),
+                ([self._row(id=3, owner="pool", state="doing",
+                            src="",
+                            title="[复审] PR #364 头 9401829")], 0)):
+            rows = [self._row(), self._rework(state="done")] + extra
+            acts = clerk_mod.plan_xrepo_verdict_rows(
+                "TRPG-muse", self._data([self._verdict()]), rows,
+                self.STAMPS)
+            dones = {a["done"] for a in acts
+                     if a["kind"] == "row-done"}
+            new = [a for a in acts if a["kind"] == "rereview-row"]
+            live_after = [r for r in rows
+                          if r["state"] != "done"
+                          and "[复审]" in r["title"]
+                          and r["id"] not in dones]
+            self.assertEqual(len(new), want_new)
+            self.assertEqual(len(live_after) + len(new), 1)
+
+    def test_gate_manual_pool_rereview_not_tail_killed(self):
+        # 交件门明示不销的手工池复审行，不得被池收尾段同轮销掉
+        pool = self._row(id=3, owner="pool", state="ready", src="",
+                         title="[复审] TRPG-muse PR #364 头 9401829")
+        acts = clerk_mod.plan_xrepo_verdict_rows(
+            "TRPG-muse", self._data([self._verdict()]),
+            [self._row(), self._rework(), pool], self.STAMPS)
+        self.assertNotIn(3, [a["done"] for a in acts
+                             if a["kind"] == "row-done"])
+        self.assertEqual(
+            [a for a in acts if a["kind"] == "rereview-row"], [])
+
     def _rounds(self, comments, rows):
         return clerk_mod.plan_xrepo_rounds(
             "TRPG-muse", self._data(comments), rows, self.STAMPS)
@@ -3679,6 +3739,123 @@ class CiRedReminderTest(unittest.TestCase):
         dirty = {"sha": self.SHA, "ts": "", "mergeable_state": "dirty",
                  "checks": None, "checks_error": "403"}
         self.assertEqual(self._plan(dirty), [])
+
+    def _info(self, checks):
+        return {"sha": self.SHA, "ts": "", "mergeable_state": "clean",
+                "checks": checks, "checks_error": ""}
+
+    def test_cancelled_superseded_by_same_name_success(self):
+        # 板行 2063 活例 muse-pings#99：concurrency 取消重复跑，
+        # 同名 lint cancelled 与 success 并存不得判红落行；
+        # 已误落的返工行应按回绿自动销。两种先后都绿：
+        # cancelled 先完成（常态）与 cancelled 后完成（重复跑
+        # 晚取消）——cancelled 不是对代码的裁决。
+        for checks in (
+                [{"name": "lint", "status": "completed",
+                  "conclusion": "cancelled", "id": 11,
+                  "completed_at": "2026-12-13T01:00:00Z"},
+                 {"name": "lint", "status": "completed",
+                  "conclusion": "success", "id": 12,
+                  "completed_at": "2026-12-13T01:05:00Z"}],
+                [{"name": "lint", "status": "completed",
+                  "conclusion": "success", "id": 11,
+                  "completed_at": "2026-12-13T01:00:00Z"},
+                 {"name": "lint", "status": "completed",
+                  "conclusion": "cancelled", "id": 12,
+                  "completed_at": "2026-12-13T01:05:00Z"}],
+                # 旧快照无 id/时刻：success 覆盖 cancelled 兜底判绿
+                [{"name": "lint", "status": "completed",
+                  "conclusion": "cancelled"},
+                 {"name": "lint", "status": "completed",
+                  "conclusion": "success"}]):
+            self.assertEqual(self._plan(self._info(checks)), [], checks)
+            acts = self._plan(self._info(checks),
+                              [self._row(state="doing")])
+            self.assertEqual([a.get("done") for a in acts], [9], checks)
+
+    def test_cancelled_alone_or_other_name_still_red(self):
+        # cancelled 独存＝检查未过，仍落返工行；他名 success
+        # 不得替本名 cancelled 销账（防跨名误掩真红）。
+        for checks in (
+                [{"name": "lint", "status": "completed",
+                  "conclusion": "cancelled", "id": 11}],
+                [{"name": "lint", "status": "completed",
+                  "conclusion": "cancelled", "id": 11},
+                 {"name": "test", "status": "completed",
+                  "conclusion": "success", "id": 12}]):
+            acts = self._plan(self._info(checks))
+            self.assertEqual(len(acts), 1, checks)
+            self.assertIn("红项：lint", acts[0]["row"]["title"])
+
+    def test_same_name_latest_conclusion_wins(self):
+        # 同名多跑以最新完成跑为准：重跑转绿不落行；转绿后
+        # 又红（success 后 failure、或 success→failure→cancelled）
+        # 仍判红，不被旧 success 掩盖。
+        green = [{"name": "lint", "status": "completed",
+                  "conclusion": "failure", "id": 11,
+                  "completed_at": "2026-12-13T01:00:00Z"},
+                 {"name": "lint", "status": "completed",
+                  "conclusion": "success", "id": 12,
+                  "completed_at": "2026-12-13T01:05:00Z"}]
+        self.assertEqual(self._plan(self._info(green)), [])
+        for checks in (
+                [{"name": "lint", "status": "completed",
+                  "conclusion": "success", "id": 11},
+                 {"name": "lint", "status": "completed",
+                  "conclusion": "failure", "id": 12}],
+                [{"name": "lint", "status": "completed",
+                  "conclusion": "success", "id": 11},
+                 {"name": "lint", "status": "completed",
+                  "conclusion": "failure", "id": 12},
+                 {"name": "lint", "status": "completed",
+                  "conclusion": "cancelled", "id": 13}]):
+            acts = self._plan(self._info(checks))
+            self.assertEqual(len(acts), 1, checks)
+
+    def test_cancelled_with_same_name_running_is_pending(self):
+        # cancelled 后同名重跑在飞：pending 不落行，等结论。
+        checks = [{"name": "lint", "status": "completed",
+                   "conclusion": "cancelled", "id": 11,
+                   "completed_at": "2026-12-13T01:00:00Z"},
+                  {"name": "lint", "status": "in_progress",
+                   "conclusion": "", "id": 12,
+                   "started_at": "2026-12-13T01:01:00Z"}]
+        self.assertEqual(self._plan(self._info(checks)), [])
+
+    def test_snapshot_checks_carry_run_order_fields(self):
+        # 快照须带 id/started_at/completed_at，同名多跑才判得了
+        # 先后（板行 2063）；缺字段时 planner 只能优先级兜底。
+        import xrepos
+        def api(method, repo, path):
+            if "issues?state=open" in path:
+                return 200, [{"number": 400, "title": "[bai6] 某件",
+                              "body": "B",
+                              "pull_request": {"url": "u"}}]
+            if "issues?state=closed" in path:
+                return 200, []
+            if path.startswith("issues/400/comments"):
+                return 200, []
+            if path == "pulls/400":
+                return 200, {"head": {"sha": "abc1234deadbeef"},
+                             "mergeable_state": "clean"}
+            if path == "commits/abc1234deadbeef":
+                return 200, {"commit": {"committer": {
+                    "date": "2026-12-12T00:30:00Z"}}}
+            if path == "commits/abc1234deadbeef/check-runs":
+                return 200, {"check_runs": [{
+                    "id": 77, "name": "lint", "status": "completed",
+                    "conclusion": "cancelled",
+                    "started_at": "2026-12-13T01:00:00Z",
+                    "completed_at": "2026-12-13T01:01:00Z"}]}
+            return 404, {}
+        snap = xrepos.XRepoSource(api=api).build_snapshot(
+            repos=("TRPG-muse",), now=NOW_I)
+        checks = snap["TRPG-muse"]["pr_checks"]["400"]["checks"]
+        self.assertEqual(checks, [{
+            "name": "lint", "status": "completed",
+            "conclusion": "cancelled", "id": 77,
+            "started_at": "2026-12-13T01:00:00Z",
+            "completed_at": "2026-12-13T01:01:00Z"}])
 
 
 if __name__ == "__main__":

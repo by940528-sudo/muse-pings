@@ -326,6 +326,32 @@ class DeriveMembersTest(unittest.TestCase):
         self.assertIn("bai8", d)
 
 
+class TwoDigitMemberTest(unittest.TestCase):
+    """bai10/bai11 兼容（2026-12-13 用户指出白十一隐患）：排序按
+    编号数值、中文名多字、形状准入不靠静态名单。"""
+
+    def test_sort_numeric_not_lexicographic(self):
+        names = ["bai11", "bai2", "bai10", "bai1", "pool", "bai9"]
+        self.assertEqual(sorted(names, key=teamlib.member_sort_key),
+                         ["bai1", "bai2", "bai9", "bai10", "bai11", "pool"])
+        m = teamlib.derive_members(
+            [{"owner": "bai11"}, {"owner": "bai2"}], {"bai10"})
+        self.assertEqual(m, ["bai2", "bai10", "bai11"])
+
+    def test_chinese_name_multi_char(self):
+        self.assertEqual(teamlib.member_chinese_name("bai8"), "白八")
+        self.assertEqual(teamlib.member_chinese_name("bai10"), "白十")
+        self.assertEqual(teamlib.member_chinese_name("bai11"), "白十一")
+        self.assertEqual(teamlib.member_chinese_name("bai20"), "白二十")
+        self.assertEqual(teamlib.member_chinese_name("bai21"), "白二十一")
+        self.assertEqual(teamlib.member_chinese_name("bai101"), "白一百零一")
+        self.assertEqual(teamlib.member_chinese_name("pool"), "pool")
+
+    def test_shape_admits_two_digit(self):
+        self.assertTrue(teamlib.valid_owner("bai11"))
+        self.assertEqual(teamlib.checked_owner("bai10"), ("bai10", False))
+
+
 class ArchiveTest(unittest.TestCase):
     NOW = 1_800_000_000
 

@@ -1464,7 +1464,7 @@ def plan_silence(rows, now, stamps):
                      "无法核实成员新鲜度，本轮不点名、不建行")]
     live = [r for r in rows if r["state"] != "done"]
     actions = []
-    for name in sorted(stamps):
+    for name in sorted(stamps, key=teamlib.member_sort_key):
         st = stamps[name]
         if st is None:
             continue
@@ -2238,8 +2238,11 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
     可认领复审行（选不落行而非 blocked 行：返工行 done／请复审
     后下轮对账自然落行，不多一张等解锁的行）；存量文员自动
     复审行（ready、指当前头）同门自动销，手工行不销只出声。
-    同 PR 同头复审只留一行：已有任一活复审行指当前头不另建，
-    多张 ready 重复行保留指名行（其次最早）、余者自动销重。"""
+    同 PR 同头复审只留一行：已有活复审行指当前头不另建（未认领
+    池复审行除外——它随后被池收尾取代，认它作覆盖会孤儿销行、
+    本轮无替代行，故照旧建指名复审行并同轮销池行），多张 ready
+    重复行保留指名行（其次最早）、余者自动销重；池收尾永不销
+    本轮判定的保留行（覆盖行与交件门明示不销的手工行）。"""
     actions = []
     members = _members(rows, stamps)
     pr_comments = data.get("pr_comments") or {}
@@ -2286,6 +2289,7 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                 f"verdict 对账：{repo} PR #{n} 打回未绑头且头时刻"
                 f"未知，判不准是否已有返工新头，本轮不落行"))
             continue
+        keep_ids = set()  # 本轮判定保留、池收尾不得销的行
         if not new_head:
             if not author:
                 actions.append(noop(
@@ -2363,6 +2367,7 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                                 "writes": 1, "draft": None,
                                 "done": r["id"]})
                         else:
+                            keep_ids.add(r["id"])
                             actions.append(noop(
                                 f"verdict 对账：{repo} PR #{n} "
                                 f"复审行 #{r['id']} 指在途新头 "
@@ -2385,15 +2390,21 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                          r.get("meta", "")).get("head") == head7),
                     None)
             if not cover:
-                # ops#401 去重：同 PR 同头已有任一活复审行（池行/
-                # 手工行/他人行）即覆盖，不再建第二行；多张
-                # ready 重复行保留指名行、余者销重。
+                # ops#401 去重：同 PR 同头已有活复审行（手工行/
+                # 他人行/已认领池行）即覆盖，不再建第二行；未认
+                # 领池复审行不作覆盖——池收尾段会把它当被取代行
+                # 销掉，认覆盖即孤儿销行、本轮无替代行（PR #106
+                # 打回，评论 7669456569）。池行独存时照旧建指名
+                # 复审行、池行同轮被收尾取代，义务同轮有着落；
+                # 多张 ready 重复行保留指名行、余者销重。
                 live_rr = sorted(
                     (r for r in ref_rows
                      if r["state"] != "done"
+                     and not (r["owner"] == "pool"
+                              and r["state"] == "ready")
                      and "[复审]" in (r.get("title") or "")
                      and head7 in (r.get("title") or "")),
-                    # 指名行优先于池行保留（池行随后被取代收尾）
+                    # 指名行优先于已认领池行保留
                     key=lambda r: (r["owner"] == "pool", r["id"]))
                 if live_rr:
                     cover = live_rr[0]
@@ -2429,13 +2440,18 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                                  "head": head7,
                                  **_rounds_meta(ref_rows)})}})
         # 义务已落作者/原审查人（本轮新建或已有覆盖行）：未认领
-        # 池待审行被取代，自动收尾，免他人再认领审旧头。
+        # 池待审行被取代，自动收尾，免他人再认领审旧头。本轮判
+        # 定保留的行（覆盖行、交件门明示不销的手工行）不在收尾
+        # 之列——保留行被同轮收尾销掉即孤儿销行、无替代行。
+        if isinstance(cover, dict):
+            keep_ids.add(cover["id"])
         already_done = {a["done"] for a in actions
                         if a["kind"] == "row-done"}
         for r in ref_rows:
             if (r["state"] == "ready" and r["owner"] == "pool"
                     and is_review_row(r)
-                    and r["id"] not in already_done):
+                    and r["id"] not in already_done
+                    and r["id"] not in keep_ids):
                 actions.append({
                     "kind": "row-done",
                     "text": (f"verdict 对账收尾：{repo} PR #{n} 已"
@@ -2672,22 +2688,81 @@ CI_FAIL_CONCLUSIONS = frozenset({
     "startup_failure"})
 
 
+def _ci_run_order(c):
+    """同一检查多跑的先后键：check-run id 单调递增最可靠，其次
+    完成/开始时刻（ISO 串可直接比）。旧快照两者皆缺时为 (0, "")，
+    由 _ci_name_state 的结论优先级兜底判读。"""
+    rid = c.get("id")
+    return (rid if isinstance(rid, int) and not isinstance(rid, bool)
+            else 0,
+            c.get("completed_at") or c.get("started_at") or "")
+
+
+def _ci_name_state(runs):
+    """同名检查多跑 -> red/pending/green，只认有效结论一跑：
+    以最新完成跑为准（重跑覆盖旧结论）；cancelled 不是对代码的
+    裁决——concurrency 取消重复跑时同名常有 cancelled 与 success
+    并存（活例 muse-pings#99 头 b137906 误落返工行 2048），同名
+    已有 success 且其后无硬失败时 cancelled 不判红；cancelled
+    独存仍 red（检查未过、待作者重跑）；cancelled 后同名在跑为
+    pending 不落行。先后键全缺（旧快照/夹具）时结论优先级兜底：
+    硬失败 > success > cancelled——success 覆盖 cancelled 判绿，
+    failure 与 success 并存分不清先后则保守判红。"""
+    completed = [c for c in runs if c.get("status") == "completed"]
+    running = [c for c in runs if c.get("status") != "completed"]
+    if not completed:
+        return "pending"
+    def prio(c):
+        concl = c.get("conclusion")
+        if concl in CI_FAIL_CONCLUSIONS and concl != "cancelled":
+            return 3
+        return 1 if concl == "cancelled" else 2
+    latest = max(completed, key=lambda c: (_ci_run_order(c), prio(c)))
+    concl = latest.get("conclusion")
+    if concl == "cancelled":
+        successes = [c for c in completed
+                     if c.get("conclusion") == "success"]
+        if successes:
+            last_ok = max(_ci_run_order(c) for c in successes)
+            hard_after = any(
+                c.get("conclusion") in CI_FAIL_CONCLUSIONS
+                and c.get("conclusion") != "cancelled"
+                and _ci_run_order(c) > last_ok for c in completed)
+            if not hard_after:
+                concl = "success"  # 被同名 success 覆盖，不判红
+    if concl == "cancelled" and any(
+            _ci_run_order(c) >= _ci_run_order(latest) for c in running):
+        return "pending"  # 取消后同名重跑在飞，等结论不落行
+    if concl in CI_FAIL_CONCLUSIONS:
+        return "red"
+    # 同名更新一跑在飞（或先后不明）：等它出结论，不抢先判绿销行；
+    # 已红则不走此路（红已成事实，重跑回绿后自动销）。
+    if any(_ci_run_order(c) >= _ci_run_order(latest) for c in running):
+        return "pending"
+    return "green"
+
+
 def _ci_state(info, now):
     """pr_checks 一项 -> (state, 红项名列表)。state ∈ red/green/
-    pending/unknown。精确读数优先：有失败结论即 red（哪怕还有
-    在跑项，红已成事实）；全完成无失败即 green（无检查项亦
-    green——无 CI 的 PR 不欠义务）；有在跑且无失败 pending。
-    读数缺失（令牌无 Checks 权限）退 mergeable_state：clean/
-    has_hooks green，unstable/blocked 且头龄过门槛 red、未过
-    pending，dirty（冲突，非 CI 义务）/behind/unknown/空 unknown
-    不落行。"""
+    pending/unknown。精确读数优先：按检查名分组、每名只认有效
+    结论一跑（判据见 _ci_name_state，同名多跑不互相误伤）；任一
+    名 red 即 red（哪怕还有在跑项，红已成事实）；无红有 pending
+    即 pending；全绿（无检查项亦然——无 CI 的 PR 不欠义务）
+    green。读数缺失（令牌无 Checks 权限）退 mergeable_state：
+    clean/has_hooks green，unstable/blocked 且头龄过门槛 red、
+    未过 pending，dirty（冲突，非 CI 义务）/behind/unknown/空
+    unknown 不落行。"""
     checks = info.get("checks")
     if checks is not None:
-        failed = [c["name"] for c in checks
-                  if c.get("conclusion") in CI_FAIL_CONCLUSIONS]
+        by_name = {}
+        for c in checks:
+            by_name.setdefault(c.get("name") or "", []).append(c)
+        states = {name: _ci_name_state(runs)
+                  for name, runs in by_name.items()}
+        failed = [name for name, s in states.items() if s == "red"]
         if failed:
             return "red", failed
-        if any(c.get("status") != "completed" for c in checks):
+        if "pending" in states.values():
             return "pending", []
         return "green", []
     ms = info.get("mergeable_state") or ""
