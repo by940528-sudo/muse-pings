@@ -63,6 +63,14 @@ class FakeApi:
                          "mergeable_state": self.mergeable_state,
                          "head": {"sha": "abc1234def", "ref": "work/bai2/x"},
                          "base": {"ref": "main"}}
+        if base.endswith("/check-runs"):
+            return 200, {"total_count": 1, "check_runs": [{
+                "name": "lint", "status": "completed",
+                "conclusion": "success",
+                "completed_at": "2026-12-13T01:05:00Z",
+                "html_url": "https://example.invalid/check"}]}
+        if base.startswith("contents/"):
+            return 404, {"message": "no world-ci writeback"}
         if base.startswith("commits/"):
             if self.fail_commits:
                 return 500, {"message": "boom"}
@@ -109,10 +117,14 @@ class FetchFactsTest(unittest.TestCase):
         self.assertEqual(got["watermarks"][REPO], "2026-12-13T01:00:00Z")
         self.assertEqual(got["changed"], {"prs": 1, "issues": 1})
         # 计量：列表 1 + pulls 1 + commits 1 + 评论 1
-        self.assertEqual(got["rest"]["total"], 4)
+        # + check-runs 1（开放 PR 每轮刷，ops#312）+ 写回目录 1
+        self.assertEqual(got["rest"]["total"], 6)
         self.assertEqual(got["rest"]["by_kind"],
-                         {"comments": 1, "commits": 1,
-                          "issues": 1, "pulls": 1})
+                         {"check-runs": 1, "comments": 1, "commits": 1,
+                          "contents": 1, "issues": 1, "pulls": 1})
+        self.assertEqual(pr["checks"][0]["name"], "lint")
+        self.assertEqual(pr["checks"][0]["conclusion"], "success")
+        self.assertEqual(got["facts"]["ci_writeback"], [])
         self.assertEqual(got["degraded"], [])
 
     def test_incremental_boundary_dedup_zero_supplement(self):
@@ -122,12 +134,13 @@ class FetchFactsTest(unittest.TestCase):
         self.api.calls.clear()
         second = self.fetch(prev=prev)
         # since 含水位边界重读 PR#2，但 updated_at 未变且补取已齐：
-        # 只剩列表 1 次请求，零补取、零变更、事实恒等。
-        self.assertEqual(len(self.api.calls), 1)
+        # 零补取、零变更、事实恒等；只剩列表 1 + CI 刷新
+        # （check-runs 1 + 写回目录 1，CI 完成不 bump updated_at）。
+        self.assertEqual(len(self.api.calls), 3)
         self.assertIn("since=2026-12-13T01:00:00Z", self.api.calls[0][1])
         self.assertEqual(second["changed"], {"prs": 0, "issues": 0})
         self.assertEqual(second["facts"], first["facts"])
-        self.assertEqual(second["rest"]["total"], 1)
+        self.assertEqual(second["rest"]["total"], 3)
 
     def test_changed_entity_only_resupplemented(self):
         first = self.fetch()
@@ -221,7 +234,8 @@ class FetchFactsTest(unittest.TestCase):
         prev = {"facts": closed["facts"],
                 "watermarks": closed["watermarks"]}
         again = self.fetch(prev=prev)
-        self.assertEqual(len(self.api.calls), 1)  # 仅列表，零补取
+        # 仅列表 + 写回目录（已关 PR 不刷 check-runs），零补取
+        self.assertEqual(len(self.api.calls), 2)
         self.assertEqual(again["changed"], {"prs": 0, "issues": 0})
 
     def test_pr_incomplete_covers_each_supplemented_field(self):

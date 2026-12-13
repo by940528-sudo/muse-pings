@@ -8,7 +8,8 @@
     "prs": [{repo, number, state, merged_at, base_ref, head_sha,
              head_pushed_at, created_at, author, mergeable,
              mergeable_since, verdicts: [{value, head_sha, at, by}] | None,
-             title, url}],
+             checks: [{name, status, conclusion, head_sha, at, source}]
+                     | None, checks_error, title, url}],
     "issues": [{repo, number, state, created_at, author, title, url}],
     "branches": [{repo, branch, head_pushed_at}],
   }
@@ -50,7 +51,7 @@ def _member_sort_key(name):
 # ---------------------------------------------------------------- 谓词库
 
 PREDICATES = ("pr_merged", "issue_closed", "verdict", "time",
-              "branch_pushed", "pr_mergeable", "human")
+              "branch_pushed", "pr_mergeable", "human", "check_green")
 _REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 _DUR = re.compile(r"^(\d+)(s|m|h|d)?$")
 
@@ -212,6 +213,190 @@ def human_done_entries(facts, board):
     return entries, present
 
 
+# ---------------------------------------------------------------- CI 检查
+# check_green 正本（by940528-sudo/muse-ops#312，设计 §2.2/§4.3.4/§9
+# Phase 5 任务 1）：用户已裁不开分支保护（by940528-sudo/muse-ops#311），
+# required check 不落地；合并门走无保护等价口径——命名检查在 PR 当前头
+# 为绿才算绿，事实经 check-runs 精确读数或各仓 world-ci 写回文件
+# （world/ci/<检查名>.json）供读回，写回/读数未到为 unknown，不拿
+# mergeable_state 冒充命名检查绿（它只说全部检查的聚合态，归 ci_state
+# 的红义务判读，与文员先行件 plan_xrepo_ci_rows 同口径）。
+CHECK_GREEN_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
+CHECK_RED_CONCLUSIONS = frozenset({
+    "failure", "timed_out", "cancelled", "action_required",
+    "startup_failure"})
+CI_RED_GRACE_SEC = 20 * 60  # mergeable_state 退路判红头龄门槛（同文员）
+
+
+def _check_at(c):
+    return parse_time(c.get("at") or c.get("completed_at")
+                      or c.get("started_at")) or 0
+
+
+def _head_match(check_sha, head):
+    # 无头读数不计当前头：写回条目按 pr 号挂载只证明「有过结论」，
+    # 不证明结论属于当前头；无头/旧头一律不匹配，判读落 unknown
+    # （合并门挂起），不许旧头绿或无头绿绕过。时间不作绑头替代：
+    # 写回 at 可为生成时刻而非检查时刻，严格认 head_sha 对齐。
+    if not check_sha or not head:
+        return False
+    return head.startswith(check_sha) or check_sha.startswith(head)
+
+
+def _check_order(c):
+    """同一检查多跑的先后键：check-run id 单调递增最可靠，其次
+    完成/开始时刻。两者皆缺时为 (0, 0)，由 _effective_check 的
+    结论优先级兜底判读（同文员 _ci_run_order，板行 2063）。"""
+    rid = c.get("id")
+    return (rid if isinstance(rid, int) and not isinstance(rid, bool)
+            else 0, _check_at(c))
+
+
+def _effective_check(current):
+    """同名检查在当前头的多跑 -> (state, 有效结论)，state ∈
+    green/red/pending/unknown。只认有效结论一跑：以最新完成跑
+    为准（重跑覆盖旧结论）；cancelled 不是对代码的裁决——
+    concurrency 取消重复跑时同名常有 cancelled 与 success 并存
+    （活例 by940528-sudo/muse-pings#99 头 b137906，板行 2063
+    文员 _ci_name_state 已修、板行 2094 同步 derive 侧），同名
+    已有 success 且其后无硬失败时 cancelled 不判红（cancelled
+    后于 success 亦然）；cancelled 独存仍 red；cancelled 后同名
+    在跑 pending。先后键全缺时结论优先级兜底：硬失败 >
+    success/绿/不可判读 > cancelled——success 覆盖 cancelled
+    判绿，failure 与 success 并存分不清先后保守判红。已红不因
+    同名重跑在飞改判（红已成事实，回绿后自然转绿）；判绿前同名
+    更新一跑在飞则 pending，不抢先判绿。不可判读结论落
+    unknown，不被旧绿掩盖。"""
+    completed = [c for c in current if c.get("status") == "completed"]
+    running = [c for c in current if c.get("status") != "completed"]
+    if not completed:
+        return "pending", ""
+
+    def prio(c):
+        concl = str(c.get("conclusion") or "")
+        if concl in CHECK_RED_CONCLUSIONS and concl != "cancelled":
+            return 3
+        return 1 if concl == "cancelled" else 2
+
+    latest = max(completed, key=lambda c: (_check_order(c), prio(c)))
+    concl = str(latest.get("conclusion") or "")
+    if concl == "cancelled":
+        successes = [c for c in completed
+                     if c.get("conclusion") == "success"]
+        if successes:
+            last_ok = max(_check_order(c) for c in successes)
+            hard_after = any(
+                str(c.get("conclusion") or "") in CHECK_RED_CONCLUSIONS
+                and c.get("conclusion") != "cancelled"
+                and _check_order(c) > last_ok for c in completed)
+            if not hard_after:
+                concl = "success"  # 被同名 success 覆盖，不判红
+    if concl == "cancelled" and any(
+            _check_order(c) >= _check_order(latest) for c in running):
+        return "pending", concl  # 取消后同名重跑在飞，等结论
+    if concl in CHECK_RED_CONCLUSIONS:
+        return "red", concl
+    if any(_check_order(c) >= _check_order(latest) for c in running):
+        return "pending", concl  # 更新一跑在飞，不抢先判绿
+    if concl in CHECK_GREEN_CONCLUSIONS:
+        return "green", concl
+    return "unknown", concl
+
+
+def check_green_value(pr, check_name):
+    """命名检查在 PR 当前头的三值 -> {value, reason}（§2.2）。
+    绿=true；红=false；在跑/未出现/事实未取到/头不符=unknown 带原因。
+    同名多跑只认有效结论一跑（_effective_check，板行 2094 同步
+    文员板行 2063 口径：cancelled 被同名 success 覆盖不判红）。"""
+    name = str(check_name or "").strip()
+    if not name:
+        return _tri(None, "check_green 缺检查名")
+    checks = pr.get("checks")
+    if checks is None:
+        err = pr.get("checks_error") or ""
+        return _tri(None, f"检查事实未取到{('（' + str(err) + '）') if err else ''}"
+                    "，写回/读数未到")
+    head = pr.get("head_sha") or ""
+    named = [c for c in checks if isinstance(c, dict)
+             and str(c.get("name") or "") == name]
+    if not named:
+        return _tri(None, f"检查 {name} 未在当前头出现（写回前 unknown）")
+    current = [c for c in named if _head_match(c.get("head_sha") or "", head)]
+    if not current:
+        if any(not (c.get("head_sha") or "") for c in named):
+            return _tri(None, f"检查 {name} 读数未带 head_sha，"
+                        "不计当前头，待带头读数")
+        return _tri(None, f"检查 {name} 读数头与 PR 当前头不符，待新头读数")
+    state, concl = _effective_check(current)
+    if state == "green":
+        return _tri(True)
+    if state == "red":
+        return _tri(False, f"检查 {name} 红（{concl}）")
+    if state == "pending":
+        return _tri(None, f"检查 {name} 在跑，待同名最新一跑结论")
+    return _tri(None, f"检查 {name} 结论不可判读（{concl or '空'}）")
+
+
+def ci_state(pr, now):
+    """PR 当前头 CI 聚合态 -> (state, 红项名列表)，state ∈
+    red/green/pending/unknown/none。none＝检查事实面不在位（旧快照/
+    IO 层未喂），义务面不据此动作。精确读数优先（当前头有红即 red、
+    当前头全绿 green、无检查项 green、在跑 pending）；checks 非空但
+    某命名检查在当前头无读数（只有旧头/无头写回），或当前头结论
+    不可判读（stale/空/未知值），一律 unknown——合并门挂起、不误派
+    ci-red，旧头绿/无头绿/不可判读结论都不许落 green 绕门，与
+    check_green 谓词面同口径。读数缺失（checks=None）退
+    mergeable_state 持续判读（clean/has_hooks green，unstable/
+    blocked 且头龄过门槛 red、未过 pending，其余 unknown）。与文员
+    _ci_state 同口径，本函数为 derive 侧正本，文员过渡件删除归
+    Phase 5 收尾。"""
+    if "checks" not in pr:
+        return "none", []
+    checks = pr.get("checks")
+    if checks is not None:
+        if not checks:
+            # 精确读数为空＝当前头无 CI 检查项，不欠义务（文员
+            # _ci_state 既有口径，不改）。
+            return "green", []
+        head = pr.get("head_sha") or ""
+        # 按检查名分组：每名只认当前头有效结论一跑
+        # （_effective_check，同文员 _ci_name_state：cancelled 被
+        # 同名 success 覆盖不判红、cancelled+同名在跑 pending，
+        # 板行 2063/2094）；某名在当前头无读数（旧头/无头）即
+        # 该名未判读，聚合不得落 green。
+        by_name = {}
+        for c in checks:
+            if isinstance(c, dict):
+                by_name.setdefault(str(c.get("name") or ""), []).append(c)
+        if not by_name:
+            return "unknown", []
+        states, unbound = {}, False
+        for name, named in by_name.items():
+            current = [c for c in named
+                       if _head_match(c.get("head_sha") or "", head)]
+            if not current:
+                unbound = True
+                continue
+            states[name] = _effective_check(current)[0]
+        failed = [name for name, s in states.items() if s == "red"]
+        if failed:
+            return "red", sorted(failed)
+        if "pending" in states.values():
+            return "pending", []
+        if unbound or "unknown" in states.values():
+            return "unknown", []
+        return "green", []
+    ms = str(pr.get("mergeable") or "")
+    if ms in ("clean", "has_hooks"):
+        return "green", []
+    if ms in ("unstable", "blocked"):
+        pushed = parse_time(pr.get("head_pushed_at"))
+        if pushed is not None and now - pushed >= CI_RED_GRACE_SEC:
+            return "red", []
+        return "pending", []
+    return "unknown", []
+
+
 def eval_predicate(pred, facts, now, ctx=None, board=None):
     """谓词求值 -> {value: True|False|None, reason}。pred 可为字符串/dict。"""
     p = parse_predicate(pred)
@@ -257,6 +442,15 @@ def eval_predicate(pred, facts, now, ctx=None, board=None):
                     and str(e.get("item") or "") == item.strip()):
                 return _tri(True)
         return _tri(False, f"human({who.strip()}:{item.strip()}) 未落痕")
+    if name == "check_green":
+        # check_green(name, repo#N)（设计 §2.2 参数序）；name 含空格时
+        # 合同里写 check_green(name=..., repo#N) 亦认。
+        check_name = kw.get("name") or (args[0] if len(args) > 1 else "")
+        ref = args[1] if len(args) > 1 else (args[0] if args else "")
+        pr = fx.pr(ref)
+        if pr is None:
+            return _tri(None, f"PR 事实未取到: {ref}")
+        return check_green_value(pr, check_name)
     if not args:
         return _tri(None, f"{name} 缺目标参数")
     if name == "issue_closed":
@@ -400,6 +594,21 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 evidence=f"mergeable=dirty base={pr.get('base_ref')}",
                 command="合入目标分支解冲突后推新头",
                 **_hold_susp(ref)))
+        # CI 红义务（check_green 全量面）：当前头红是作者义务，派生
+        # rework(ci-red)；与 verdict 返工并存（两因两义务，id 带
+        # subtype 不互撞）。回绿即随事实消解，不落板行不需销账。
+        ci, ci_failed = ci_state(pr, now)
+        if ci == "red":
+            detail = ("红项：" + "、".join(ci_failed[:5])) if ci_failed \
+                else f"mergeable_state={pr.get('mergeable')} 持续未全过"
+            obs.append(_ob(
+                "rework", "pr", ref,
+                parse_time(pr.get("head_pushed_at")) or created,
+                assignee=author or None, pool=not author,
+                subtype="ci-red",
+                evidence=f"当前头 {(pr.get('head_sha') or '')[:7]} CI 未过（{detail}）",
+                command="修 CI 推新头，复查全绿",
+                **_hold_susp(ref)))
         v, why = current_verdict(pr)
         if why:
             notes.append(f"{ref} verdict unknown: {why}")
@@ -411,12 +620,23 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            command="按打回意见返工推新头",
                            **_hold_susp(ref)))
         elif v and v.get("value") in ("approve", "approve-final"):
+            # 合并门（§4.3.4 无保护等价口径）：approve＋CI 全绿才
+            # merge-ready；CI 红已另派 ci-red 返工，本义务挂起；
+            # pending/unknown 挂起等读数，不催审查者合红/未定头。
+            # ci=none（旧快照无检查面）不挂起，保持既有行为。
+            ci_susp = ci in ("red", "pending", "unknown")
+            susp = _hold_susp(ref)
+            if ci_susp and not susp["suspended"]:
+                susp = {"suspended": True,
+                        "suspend_reason": (
+                            "CI 红，作者修绿后恢复合并" if ci == "red"
+                            else "CI 未全绿（在跑/读数未到），全绿后恢复合并")}
             obs.append(_ob("review", "pr", ref,
                            parse_time(v.get("at")) or created,
                            assignee=v.get("by"), subtype="merge-ready",
                            evidence=f"verdict {v['value']} by {v.get('by')}",
-                           command="一审通过，审查者合入目标分支",
-                           **_hold_susp(ref)))
+                           command="一审通过且 CI 全绿，审查者合入目标分支",
+                           **susp))
         else:
             stale = [x for x in pr.get("verdicts") or []
                      if x.get("value") == "changes"]

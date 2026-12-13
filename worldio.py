@@ -28,7 +28,15 @@
 2. git 读板与戳：board/（main）与 stamps/（stamps 孤儿分支）
    经 git fetch + ls-tree + cat-file --batch 批量读，零 REST；
    解析复用 teamlib.parse_board_checked / parse_stamp 唯一实现。
-3. world 快照发布：内容哈希去重——哈希只算事实面
+3. CI 检查事实（by940528-sudo/muse-ops#312 check_green 全量）：
+   开放 PR 每轮刷新 check-runs 精确读数（CI 完成不必然 bump PR
+   updated_at，增量水位圈不住，故不走变更补取；REST 计量单列
+   check-runs 类）。令牌无 Checks 读权限的仓（私仓实测 403）记
+   checks=None＋checks_error，不静默、不冒充全绿；同时读各仓
+   world-ci 分支 world/ci/*.json 写回文件（设计 §4.3.4 私仓回退
+   案，沿 spec-consistency 先例）合并进 PR checks，精确读数优先、
+   写回补缺。写回全集另挂 facts.ci_writeback 供读回核对。
+4. world 快照发布：内容哈希去重——哈希只算事实面
    （facts/board/heartbeats/watermarks/degraded），生成时刻与
    REST 计量等易变字段不进哈希，事实未变不重写、不新提交。
 
@@ -48,6 +56,7 @@ REST 消耗可计量（供子单 1E 对比基线）：每次取数内部经 Rest
   prev 缺省取 out 现有文件；哈希未变不重写 out（去重实测面）。
   打印一行 JSON 摘要：content_hash / published / rest / degraded。
 """
+import base64
 import hashlib
 import json
 import os
@@ -77,6 +86,8 @@ def _endpoint_kind(path):
     head = path.split("?", 1)[0].strip("/").split("/")
     if len(head) >= 3 and head[2] == "comments":
         return "comments"
+    if head and head[-1] == "check-runs":
+        return "check-runs"
     return head[0] if head and head[0] else "other"
 
 
@@ -160,7 +171,8 @@ def _pr_fact(repo, item):
             "created_at": item.get("created_at") or "",
             "updated_at": item.get("updated_at") or "",
             "author": _author(item), "title": item.get("title") or "",
-            "url": item.get("html_url") or "", "verdicts": None}
+            "url": item.get("html_url") or "", "verdicts": None,
+            "checks": None, "checks_error": "", "checks_head_sha": ""}
 
 
 def _pr_missing(pr):
@@ -305,6 +317,168 @@ def _supplement_pr(meter, pr, degraded):
     return ok
 
 
+# ---------------------------------------------------------------- CI 事实
+
+def _fetch_checks(meter, pr):
+    """刷新一张开放 PR 当前头的 check-runs 精确读数（就地写 pr）。
+    读不到（403 无 Checks 权限等）记 checks=None＋checks_error 状态码，
+    不进 degraded（每轮必现即噪音，同文员 xrepos 口径），判读层
+    check_green 据此 unknown、ci_state 退 mergeable_state。"""
+    sha = pr.get("head_sha") or ""
+    if not sha:
+        pr["checks"], pr["checks_error"] = None, "no-head-sha"
+        pr["checks_head_sha"] = ""
+        return
+    runs, page = [], 1
+    while True:
+        try:
+            status, data = meter(
+                "GET", pr["repo"],
+                f"commits/{sha}/check-runs?per_page={PER_PAGE}&page={page}")
+        except Exception as e:
+            pr["checks"] = None
+            pr["checks_error"] = f"{type(e).__name__}: {e}"
+            pr["checks_head_sha"] = sha
+            return
+        if status != 200 or not isinstance(data, dict):
+            pr["checks"], pr["checks_error"] = None, str(status)
+            pr["checks_head_sha"] = sha
+            return
+        batch = data.get("check_runs") or []
+        runs += batch
+        total = data.get("total_count")
+        if len(batch) < PER_PAGE or (isinstance(total, int)
+                                     and len(runs) >= total):
+            break
+        page += 1
+        if page > MAX_PAGES:
+            pr["checks"], pr["checks_error"] = None, "check-runs 分页超限"
+            pr["checks_head_sha"] = sha
+            return
+    pr["checks"] = [{
+        "name": c.get("name") or "", "status": c.get("status") or "",
+        "conclusion": c.get("conclusion") or "", "head_sha": sha,
+        # id 单调供同名多跑判先后（cancelled 被 success 覆盖不
+        # 判红，板行 2063/2094）；缺失记 0 由时刻/优先级兜底。
+        "id": c.get("id") if isinstance(c.get("id"), int) else 0,
+        "at": c.get("completed_at") or c.get("started_at") or "",
+        "source": "check-runs", "url": c.get("html_url") or "",
+    } for c in runs]
+    pr["checks_error"] = ""
+    pr["checks_head_sha"] = sha
+
+
+def _writeback_entries(repo, fname, doc):
+    """一份 world/ci/<检查名>.json -> 规范化写回条目列表。
+    认三种形态：{entries:[{pr,head_sha,conclusion|ok,...}]}、
+    单条 {pr,head_sha,...}、main 线 {ok,checked_at,source:{sha}}
+    （spec-consistency 先例，pr 空、靠 head_sha 与 PR 头对齐）。
+    解析不了的条目跳过不猜。"""
+    if not isinstance(doc, dict):
+        return []
+    check = str(doc.get("check") or doc.get("name")
+                or fname.rsplit("/", 1)[-1].removesuffix(".json"))
+    raw = doc.get("entries")
+    if not isinstance(raw, list):
+        raw = [doc]
+    out = []
+    for e in raw:
+        if not isinstance(e, dict):
+            continue
+        src = e.get("source") if isinstance(e.get("source"), dict) else {}
+        concl = str(e.get("conclusion") or "")
+        if not concl and isinstance(e.get("ok"), bool):
+            concl = "success" if e["ok"] else "failure"
+        head = str(e.get("head_sha") or e.get("sha")
+                   or src.get("sha") or "")
+        pr_no = e.get("pr") or e.get("number")
+        if not concl and not head:
+            continue
+        rid = e.get("id")
+        out.append({
+            "repo": repo,
+            "check": str(e.get("check") or e.get("name") or check),
+            "pr": pr_no if isinstance(pr_no, int) else None,
+            # id 保留供同名多跑判先后（板行 2128 往返同判）；
+            # 无 id 的旧写回为 None，判读退 at/结论优先级兜底。
+            "id": rid if isinstance(rid, int)
+            and not isinstance(rid, bool) else None,
+            "head_sha": head,
+            "status": str(e.get("status") or "completed"),
+            "conclusion": concl,
+            "at": str(e.get("at") or e.get("checked_at") or ""),
+            "source_file": fname,
+        })
+    return out
+
+
+def _fetch_writeback(meter, repo, degraded):
+    """读一仓 world-ci 分支 world/ci/*.json 写回全集。
+    分支/目录不存在（404）＝该仓尚未写回，返回 [] 不出声；
+    其余失败 degraded 出声（写回面读不到不冒充无写回）。"""
+    try:
+        status, data = meter("GET", repo,
+                             "contents/world/ci?ref=world-ci")
+    except Exception as e:
+        degraded.append(f"{repo} world-ci 写回目录读取失败"
+                        f"（{type(e).__name__}: {e}）")
+        return []
+    if status == 404:
+        return []
+    if status != 200 or not isinstance(data, list):
+        degraded.append(f"{repo} world-ci 写回目录读取失败（{status}）")
+        return []
+    entries = []
+    for item in data:
+        path = item.get("path") or ""
+        if item.get("type") != "file" or not path.endswith(".json"):
+            continue
+        try:
+            st, doc = meter("GET", repo, f"contents/{path}?ref=world-ci")
+            if st != 200 or not isinstance(doc, dict):
+                raise RuntimeError(f"GET contents/{path} -> {st}")
+            text = base64.b64decode(doc.get("content") or "").decode(
+                "utf-8", "replace")
+            entries += _writeback_entries(repo, path, json.loads(text))
+        except Exception as e:
+            degraded.append(f"{repo} 写回文件 {path} 读取/解析失败"
+                            f"（{type(e).__name__}: {e}）")
+    return entries
+
+
+def _merge_writeback(prs, entries):
+    """写回条目合并进开放 PR checks：按 pr 号挂载、或 head_sha 与
+    当前头对齐时挂载；挂载不等于计入当前头——旧头/无头条目原样
+    保留其 head_sha（无头为空），由 derive 判读层按头绑定落
+    unknown（合并门挂起），不许在此替无头条目补当前头、也不许
+    丢弃无头条目退回 mergeable_state 落 green。精确 check-runs
+    已有同名检查时不覆盖（精确优先），写回补缺；checks=None 且
+    有写回条目时以写回为检查面（checks_error 保留披露精确读数
+    缺失原因）。"""
+    for pr in prs.values():
+        if pr.get("state") != "open":
+            continue
+        mine = [e for e in entries if e["repo"] == pr["repo"] and (
+            e["pr"] == pr["number"]
+            or (e["head_sha"] and pr.get("head_sha")
+                and (pr["head_sha"].startswith(e["head_sha"])
+                     or e["head_sha"].startswith(pr["head_sha"]))))]
+        if not mine:
+            continue
+        as_checks = [{
+            "name": e["check"], "status": e["status"],
+            "conclusion": e["conclusion"], "head_sha": e["head_sha"],
+            "at": e["at"], "source": "writeback", "url": "",
+            "id": e.get("id"),
+        } for e in mine]
+        if pr.get("checks") is None:
+            pr["checks"] = as_checks
+        else:
+            have = {c.get("name") for c in pr["checks"]}
+            pr["checks"] = pr["checks"] + [c for c in as_checks
+                                           if c["name"] not in have]
+
+
 def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
                 max_workers=8):
     """REST 增量取全仓 PR/Issue 事实。
@@ -424,8 +598,23 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
             watermarks[repo] = info["max_updated"]
         elif now is not None:
             watermarks[repo] = _iso(now)
+    # CI 事实刷新（check_green 全量）：成功列仓的开放 PR 逐张刷
+    # check-runs＋各仓 world-ci 写回合并。列仓失败的仓整段跳过，
+    # 保留旧事实（与增量降级同口径，不拿半截读数覆盖）。
+    open_prs = [pr for pr in prs.values()
+                if pr.get("state") == "open" and pr["repo"] in listed]
+    with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
+        list(pool.map(lambda pr: _fetch_checks(meter, pr), open_prs))
+    ci_writeback = []
+    for repo in repo_list:
+        if repo in listed:
+            ci_writeback += _fetch_writeback(meter, repo, degraded)
+    ci_writeback.sort(key=lambda e: (e["repo"], e["check"],
+                                     e["pr"] or 0, e["head_sha"]))
+    _merge_writeback(prs, ci_writeback)
     facts = {
         "prs": [prs[k] for k in sorted(prs, key=lambda k: (str(k[0]), k[1]))],
+        "ci_writeback": ci_writeback,
         "issues": [issues[k] for k in
                    sorted(issues, key=lambda k: (str(k[0]), k[1]))],
         "branches": [branches[k] for k in

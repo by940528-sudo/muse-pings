@@ -9,11 +9,13 @@
    （needs/close_when/decider/due/origin；无机读头不产合同，义务靠板行面）。
 2. 影子产出组装：world 快照 + derive 输出 -> world 孤儿分支文件集
    （world.json、inbox/<代号>.json、inbox/pool.json、inbox/relay.json、
-   metrics/latency.json）。影子期只产出供对比（子单 1E），不执行
+   metrics/latency.json、ci/<检查名>.json 检查结果写回面，
+   by940528-sudo/muse-ops#312：成员 git fetch world 分支即可读回
+   每项命名检查在各开放 PR 当前头的结论，check_green 谓词同源）。影子期只产出供对比（子单 1E），不执行
    derive 的 actions、不落板行、不关单——现行文员路径照常。
 3. 发布：文件集内容哈希去重后单提交推 world 分支（标记与主体同批，
    EXP-0013：哈希写进 world.json 与提交说明，重跑同内容零提交）；
-   受管命名空间（world.json、inbox/*.json、metrics/latency.json）
+   受管命名空间（world.json、inbox/*.json、metrics/latency.json、ci/*.json）
    全量替换——本轮文件集没有的受管文件从树中删除（成员义务清零后
    旧 inbox 不残留），非受管文件保留；哈希未变但有陈旧受管文件时
    仍发布清理，不被去重挡住。推送失败不强推、degraded 出声，
@@ -152,6 +154,70 @@ def heartbeats_for_derive(stamps):
     return out
 
 
+def _ci_slug(name):
+    """检查名 -> ci/ 文件名 slug（保留可读性，非法字符折叠为 -；
+    原名在文件内 check 字段，slug 撞名由调用方加哈希后缀）。"""
+    slug = re.sub(r"[^0-9A-Za-z._-]+", "-", str(name or "")).strip("-.")
+    return slug or "unnamed"
+
+
+def ci_files(facts, now):
+    """检查事实 -> {ci/<检查名>.json: 文本} 写回文件集（设计
+    §4.3.4 world/ci/<检查名>.json 在 world 分支的落点）。
+    每文件：{check, generated_at, entries:[{repo, pr, id, head_sha,
+    status, conclusion, at, source}]}，只收开放 PR 读数；head_sha
+    原样保留读数自带的头——无头条目不替填 PR 当前头（填了等于给
+    无头结论盖当前头戳，读回方无从分辨），旧头条目保留旧头，读回
+    方按头绑定判 unknown；检查事实取不到的 PR 不造条目。同 PR
+    同名多跑全部保留（板行 2128：折叠只留最新一条会丢有效结论
+    ——success 先、cancelled 后只剩 cancelled，写回读回判红而
+    derive 直读判绿），id 一并保留供读回方判多跑先后，有效结论
+    由读回方 _effective_check 同口径判读；仅精确重复条目去重
+    （重跑同内容零变化）。同 slug 不同原名加短哈希后缀防互覆。"""
+    by_check = {}
+    for pr in (facts or {}).get("prs") or []:
+        if pr.get("state") != "open":
+            continue
+        for c in pr.get("checks") or []:
+            if not isinstance(c, dict) or not c.get("name"):
+                continue
+            rid = c.get("id")
+            by_check.setdefault(str(c["name"]), []).append({
+                "repo": pr.get("repo"), "pr": pr.get("number"),
+                "id": rid if isinstance(rid, int)
+                and not isinstance(rid, bool) else None,
+                "head_sha": c.get("head_sha") or "",
+                "status": c.get("status") or "",
+                "conclusion": c.get("conclusion") or "",
+                "at": c.get("at") or "", "source": c.get("source") or "",
+            })
+    files, used = {}, {}
+    for name in sorted(by_check):
+        slug = _ci_slug(name)
+        if slug in used and used[slug] != name:
+            slug = slug + "-" + hashlib.sha256(
+                name.encode()).hexdigest()[:8]
+        used[slug] = name
+        # 同 PR 同名多跑全部保留（见 docstring 板行 2128）；仅
+        # 精确重复去重，排序定序保证同内容重跑零变化。
+        seen, uniq = set(), []
+        for e in by_check[name]:
+            k = json.dumps(e, ensure_ascii=False, sort_keys=True,
+                           default=str)
+            if k not in seen:
+                seen.add(k)
+                uniq.append(e)
+        entries = sorted(
+            uniq,
+            key=lambda e: (str(e["repo"]), e["pr"] or 0,
+                           e["id"] or 0, str(e["at"]),
+                           e["head_sha"], e["status"],
+                           e["conclusion"]))
+        files[f"ci/{slug}.json"] = _json_text({
+            "check": name, "generated_at": now, "entries": entries})
+    return files
+
+
 def auto_close_mode(root="."):
     """自动关单开关现读（clerk/auto-close-mode，ops#303 回滚口径）：
     内容 A/B；缺失/不可解析按 B（宁可提议不误关）。"""
@@ -224,6 +290,8 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         "page": wakebrief.render_relay_page(result["relay"], _board, now),
         "delivery_obligations": wakebrief.relay_obligations(
             result["relay"], _board, now)})
+    ci = ci_files(snapshot["facts"], now)
+    files.update(ci)
     # §3.3 proposals/：B 级提议与采纳/驳回统计（驳回率有数可查）
     files["proposals/proposals.json"] = _json_text({
         "generated_at": now, "auto_close_mode": mode,
@@ -242,6 +310,12 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         "relay": result["relay"],
         "state": {k: [v.get("streak"), v.get("shown")]
                   for k, v in sorted(result["state"].items())},
+        # ci 写回面内容进哈希（generated_at 易变不进）：检查结论
+        # 变化即使义务面未变也要发布，读回方才看得到新结论。
+        "ci": {path: hashlib.sha256(
+            re.sub(r'"generated_at": \d+', '"generated_at": 0',
+                   text).encode()).hexdigest()
+               for path, text in sorted(ci.items())},
     }
     digest = hashlib.sha256(
         json.dumps(core, ensure_ascii=False, sort_keys=True).encode()
@@ -336,7 +410,9 @@ def _is_managed(path):
                      "metrics/stale-lease-shadow.json",
                      "proposals/proposals.json")
             or (path.startswith("inbox/") and path.endswith(".json")
-                and "/" not in path[len("inbox/"):]))
+                and "/" not in path[len("inbox/"):])
+            or (path.startswith("ci/") and path.endswith(".json")
+                and "/" not in path[len("ci/"):]))
 
 
 def _stale_managed(root, parent, files):
