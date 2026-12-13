@@ -63,7 +63,7 @@ def row_view(index, row, now):
                             "state": (tgt or {}).get("state")})
         else:
             blocked.append({"text": str(b), "status": "external"})
-    dts = teamgraph.dispatched_ts(row)
+    dts = teamlib.dispatched_ts(row)
     return {
         "id": row["id"], "owner": row["owner"], "state": row["state"],
         "gen": row.get("gen"), "kind": row.get("kind") or "",

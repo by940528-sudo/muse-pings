@@ -160,9 +160,8 @@ def expected_waiting(index, rows, now):
 
 
 def dispatched_ts(row):
-    """行 meta 的派单标记时刻；无标记／坏值返回 0（与 team 同口径）。"""
-    v = teamlib.parse_meta(row.get("meta") or "").get("dispatched", "")
-    return int(v) if str(v).isdigit() else 0
+    """行 meta 的派单标记时刻：判据正本 teamlib.dispatched_ts，只转调。"""
+    return teamlib.dispatched_ts(row)
 
 
 # ---------- 图索引 ----------

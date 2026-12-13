@@ -598,9 +598,8 @@ def snapshot_rows(versions, until):
 
 
 def dispatched_epoch(row):
-    v = teamlib.parse_meta((row or {}).get("meta") or "").get(
-        "dispatched", "")
-    return int(v) if str(v).isdigit() else None
+    """派单标记时刻或 None：判据正本 teamlib.dispatched_ts（0 映射 None）。"""
+    return teamlib.dispatched_ts(row) or None
 
 
 SRC_PATTERNS = [

@@ -1180,6 +1180,24 @@ class DispatchTest(unittest.TestCase):
         self.assertFalse(any("#15" in ln for ln in lines))
         self.assertIn("已派子 agent", team.fmt_row(mine))
 
+    def test_teamlib_dispatched_ts_canonical_and_fmt_row(self):
+        # 板行 2201 回归：team.dispatched_ts 转调 teamlib 正本，fmt_row
+        # 无条件调用——正本缺失曾致 team next 打印段 AttributeError。
+        import teamgraph
+        marked = mkrow(state="doing", lease_until=T + 600,
+                       meta=f"dispatched={T - 600}")
+        self.assertEqual(teamlib.dispatched_ts(marked), T - 600)
+        self.assertEqual(team.dispatched_ts(marked), T - 600)
+        self.assertEqual(teamgraph.dispatched_ts(marked), T - 600)
+        self.assertIn("已派子 agent", team.fmt_row(marked))
+        for bad in ("", "dispatched=", "dispatched=abc",
+                    "dispatched=-5", "other=1"):
+            r = mkrow(meta=bad)
+            self.assertEqual(teamlib.dispatched_ts(r), 0, bad)
+            self.assertNotIn("已派子 agent", team.fmt_row(r), bad)
+        self.assertEqual(teamlib.dispatched_ts(None), 0)
+        self.assertEqual(teamlib.dispatched_ts({}), 0)
+
     def test_row_note_no_longer_claims_next_renews(self):
         r = mkrow(state="doing", lease_until=T - 1)
         note = team.row_note(r)
