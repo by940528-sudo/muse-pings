@@ -61,7 +61,12 @@
                                           # 失败该号值为 None
       "pr_checks": {"<PR号>": {"sha", "ts", "mergeable_state",
                                "checks": [{"name", "status",
-                                           "conclusion"}...] | None,
+                                           "conclusion", "id",
+                                           "started_at",
+                                           "completed_at"}...] | None,
+                                          # id/时刻供同名多跑判先后
+                                          # （cancelled 被 success
+                                          # 覆盖不判红，板行 2063）
                                "checks_error": "403" | ""}},
                                           # CI 红提醒证据面（用户
                                           # 2026-12-13 02:58 JST 先行
@@ -267,6 +272,12 @@ class XRepoSource:
                         "name": c.get("name") or "",
                         "status": c.get("status") or "",
                         "conclusion": c.get("conclusion") or "",
+                        # 同名多跑判先后（板行 2063）：id 单调、
+                        # 时刻兜底，缺失记空由 planner 优先级判读
+                        "id": c.get("id") if isinstance(
+                            c.get("id"), int) else 0,
+                        "started_at": c.get("started_at") or "",
+                        "completed_at": c.get("completed_at") or "",
                     } for c in data.get("check_runs") or []]
                 else:
                     checks_error = str(status)
