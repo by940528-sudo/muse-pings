@@ -3450,6 +3450,17 @@ class CommentEscalationTest(unittest.TestCase):
             ev = self._ev([self._comment(body, cid=42 + j)])
             self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
                 ev, [self._row(971)], self.NOW)), 1, body)
+        # 负控（复审打回评论 7672840396＋轮次耗尽裁决 7672941953
+        # 冻结范围）：复合否定前导与已覆盖否定后接，行号在板仍建行。
+        for j, body in enumerate((
+                "[bai2] 板行 971 已覆盖不了此事，请裁。",
+                "[bai2] 此事并非已落板行 971，请裁。",
+                "[bai2] 没有对应行号为板行 971，请裁。",
+                "[bai2] 不是已派：板行 971，请裁。",
+                "[bai2] 尚未已派：板行 971，请裁。")):
+            ev = self._ev([self._comment(body, cid=45 + j)])
+            self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+                ev, [self._row(971)], self.NOW)), 1, body)
 
     def test_ruling_post_and_quoted_text_do_not_trigger(self):
         ruling = "[bai5] 值日裁疑似三项：已裁，处置行另落。"
