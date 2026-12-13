@@ -17,3 +17,5 @@
 
 
 - `doorbell.py`：门铃脚本（by940528-sudo/muse-ops#307，设计 §4.1/§3.4）——唤醒时 LLM 前的无 LLM 脚本段：启动即写心跳（存活＋能力位＋额度，落 stamps 分支）、fetch world 分支、收件箱摘要比对与空轮判定、快照过期（>15 分钟）本地现算兜底（worldio＋derive 同一核心，只呈现不执行派生动作）；单实例锁、幂等、失败留日志。bai0 自动档位（by940528-sudo/muse-ops#361）：恒 45 分钟、不认领池任务（claim 硬拦）、心跳 TTL 放宽 2 小时，统一安装见 `team-next-task.md`，夹具 `clerk/tests/doorbell_test.py`。
+
+- 租约/degraded（by940528-sudo/muse-ops#309）：判据唯一正本在 `teamlib.py`（`lease_verdict` 有效租约＝max(lease_until, 分支头+1 小时)、双条件 stale、分支事实 unknown 不误判、派单标记 6 小时保行；`degraded_verdict` bai0 心跳 ≥2 小时、其余下限 1 小时）；`derive.py` 派生 stale-lease/degraded 进池涉事排除，`team` reap 与 `clerk/clerk.py` 定时扫描同口径执行（影子期回 ready＋meta `stale_shadow_from` 留痕，影子满一周或 `TEAM_STALE_LEASE_AUTO=1`/`CLERK_STALE_LEASE_AUTO=1` 后自动送回 pool＋meta `returned_from` 留痕；`TEAM_STALE_LEASE_SHADOW_SINCE`/`CLERK_STALE_LEASE_SHADOW_SINCE` 为影子起算 epoch）；分支头事实经 `ghread.branch_pushed_at`（team）与跨仓快照 PR 头 `head_branch`（clerk，`clerk/xrepos.py`）；world 影子留档 `metrics/stale-lease-shadow.json`（`worldbuild.py`）。夹具 `clerk/tests/lease_degraded_test.py`。
