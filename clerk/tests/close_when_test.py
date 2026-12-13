@@ -6,7 +6,9 @@
 覆盖：A 级稳定期两段（pending->关单逐项回执）、误关防护
 （unknown/false/活行/评论面缺失/合同变更重置稳定期）、开关降 B、
 B 级提议（显式关联已合入 PR、无合同、无活行、幂等）、反馈回路
-驳回率统计与超阈值自动降 C、derive 层回执/提议纯函数。
+驳回率统计与超阈值自动降 C、derive 层回执/提议纯函数；
+ops#438 提议同步落 pool 行（同单去重一单一活行）、存量 pending
+回填、反馈扫描自收口（/close、/hold、单已关、规则降 C）。
 """
 import os
 import sys
@@ -131,7 +133,7 @@ class ALevelTest(unittest.TestCase):
         e = ev([issue(706)], comments={"706": []},
                merged={"muse-trpg": [merged_pr()]})
         a = self.plan(e, mode="B")
-        self.assertEqual(kinds(a), ["b-proposal"])
+        self.assertEqual(kinds(a), ["b-proposal", "b-proposal-row"])
         self.assertIn("/close", a[0]["comment"]["body"])
         self.assertIn("close-when", a[0]["comment"]["key"])
 
@@ -152,7 +154,7 @@ class BLevelTest(unittest.TestCase):
                merged={"muse-pings": [merged_pr(
                    n=50, base_ref="main", title="[bai1] 施工（ops#710）")]})
         a = self.plan(e)
-        self.assertEqual(kinds(a), ["b-proposal"])
+        self.assertEqual(kinds(a), ["b-proposal", "b-proposal-row"])
         body = a[0]["comment"]["body"]
         self.assertIn("linked-merged-pr", body)
         self.assertIn("/hold", body)
@@ -246,6 +248,130 @@ class BLevelTest(unittest.TestCase):
                    n=61, base_ref="main", title="施工 ops#798")]})
         self.assertIn("b-proposal", kinds(self.plan(e)))
 
+
+
+def prop_row(n, rid=90, state="ready", owner="pool"):
+    return {"id": rid, "owner": owner, "state": state,
+            "ref": f"ops#{n}", "kind": "check",
+            "src": f"b-proposal-{n}", "blocked_by": [],
+            "title": f"[文员B级提议] ops#{n}", "meta": ""}
+
+
+class ProposalRowSyncTest(unittest.TestCase):
+    """ops#438：提议同步落行/去重/回填/自收口。"""
+
+    def plan(self, e, rows=(), mode="A"):
+        return clerk_mod.plan_close_when(e, list(rows), NOW, mode=mode)
+
+    def _proposed(self, n, verdict=None):
+        marker = "<!-- clerk:b-proposal:linked-merged-pr:abcdef012345 -->"
+        cs = [{"body": f"[文员] B 级提议关单\n{marker}",
+               "created_at": iso(NOW - 3600),
+               "html_url": f"https://example/proposal-{n}"}]
+        if verdict:
+            cs.append({"body": verdict,
+                       "created_at": iso(NOW - 1800),
+                       "html_url": f"https://example/verdict-{n}"})
+        return ev([issue(n, body="旧单。")], comments={str(n): cs})
+
+    def test_new_proposal_syncs_pool_row(self):
+        e = ev([issue(710, body="旧单无合同。")], comments={"710": []},
+               merged={"muse-pings": [merged_pr(
+                   n=50, base_ref="main", title="[bai1] 施工（ops#710）")]})
+        a = self.plan(e)
+        row = [x for x in a if x["kind"] == "b-proposal-row"][0]["row"]
+        self.assertEqual(row["owner"], "pool")
+        self.assertEqual(row["src"], "b-proposal-710")
+        self.assertEqual(row["ref"], "ops#710")
+        self.assertIn("[文员B级提议]", row["title"])
+        self.assertIn("linked-merged-pr", row["title"])
+
+    def test_second_proposal_no_stacked_row_notes_existing(self):
+        # 提议行已在板 + 新 PR 合入触发第二条提议：评论照发、行不叠、
+        # 原行留痕补依据（提议行不算活行覆盖，不挡新提议生成）。
+        marker = "<!-- clerk:b-proposal:linked-merged-pr:0123456789ab -->"
+        e = ev([issue(711, body="旧单。")],
+               comments={"711": [comment(f"[文员] B 级提议\n{marker}")]},
+               merged={"muse-pings": [merged_pr(
+                   n=51, base_ref="main", title="施工 ops#711")]})
+        a = self.plan(e, rows=[prop_row(711)])
+        self.assertIn("b-proposal", kinds(a))
+        self.assertNotIn("b-proposal-row", kinds(a))
+        notes = [x for x in a if x["kind"] == "b-proposal-row-note"]
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]["update"]["id"], 90)
+        self.assertIn("muse-pings#51", notes[0]["draft"])
+
+    def test_stock_pending_backfilled_one_row_per_issue(self):
+        # 存量两条 pending 提议（如 ops#415）无行 -> 回填恰一行
+        m1 = "<!-- clerk:b-proposal:linked-merged-pr:aaaaaaaaaaaa -->"
+        m2 = "<!-- clerk:b-proposal:linked-merged-pr:bbbbbbbbbbbb -->"
+        e = ev([issue(415, body="旧单。")],
+               comments={"415": [comment(f"[文员] 提议一\n{m1}"),
+                                 comment(f"[文员] 提议二\n{m2}")]})
+        a = self.plan(e)
+        rows = [x for x in a if x["kind"] == "b-proposal-row"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["row"]["src"], "b-proposal-415")
+        # 行已在板时不重复回填
+        a2 = self.plan(e, rows=[prop_row(415)])
+        self.assertNotIn("b-proposal-row", kinds(a2))
+
+    def test_hold_self_closes_row_with_evidence(self):
+        a = self.plan(self._proposed(763, "[bai3] /hold 还没做完"),
+                      rows=[prop_row(763)])
+        done = [x for x in a if x["kind"] == "row-done"]
+        self.assertEqual(len(done), 1)
+        self.assertEqual(done[0]["done"], 90)
+        self.assertIn("https://example/verdict-763", done[0]["draft"])
+        self.assertNotIn("close-issue", kinds(a))
+
+    def test_close_self_closes_row_and_issue_despite_row(self):
+        # 认领者/他人 /close：提议行不挡采纳关单，同轮行自收口
+        a = self.plan(self._proposed(764, "[bai2] /close"),
+                      rows=[prop_row(764, owner="bai2", state="doing")])
+        self.assertIn("close-issue", kinds(a))
+        done = [x for x in a if x["kind"] == "row-done"]
+        self.assertEqual([d["done"] for d in done], [90])
+        self.assertIn("https://example/verdict-764", done[0]["draft"])
+
+    def test_closed_issue_self_closes_row(self):
+        e = ev([], comments={})
+        e["xrepo"]["muse-ops"]["closed_issues"] = [
+            {"number": 765, "title": "旧单", "body": "",
+             "closed_at": iso(NOW - 600)}]
+        a = self.plan(e, rows=[prop_row(765)])
+        done = [x for x in a if x["kind"] == "row-done"]
+        self.assertEqual([d["done"] for d in done], [90])
+        self.assertIn("issues/765", done[0]["draft"])
+
+    def test_demoted_rule_self_closes_and_no_backfill(self):
+        comments, issues = {}, []
+        for i in range(10):
+            n = 720 + i
+            issues.append(issue(n, body="旧单。"))
+            marker = f"<!-- clerk:b-proposal:linked-merged-pr:{i:012x} -->"
+            verdict = "/hold 还没做完" if i < 4 else "/close"
+            comments[str(n)] = [comment(f"[文员] B 级提议\n{marker}"),
+                                comment(f"[bai1] {verdict}")]
+        issues.append(issue(766, body="旧单。"))
+        marker = "<!-- clerk:b-proposal:linked-merged-pr:cccccccccccc -->"
+        comments["766"] = [comment(f"[文员] B 级提议\n{marker}")]
+        a = self.plan(ev(issues, comments=comments),
+                      rows=[prop_row(766)])
+        done = [x for x in a if x["kind"] == "row-done"
+                and x["done"] == 90]
+        self.assertEqual(len(done), 1)
+        self.assertIn("降 C", done[0]["draft"])
+        self.assertNotIn("b-proposal-row", kinds(a))
+
+    def test_pending_row_kept_and_unreadable_comments_untouched(self):
+        a = self.plan(self._proposed(767), rows=[prop_row(767)])
+        self.assertNotIn("row-done", kinds(a))
+        e = ev([issue(768, body="旧单。")], comments={"768": None})
+        a2 = self.plan(e, rows=[prop_row(768)])
+        self.assertNotIn("row-done", kinds(a2))
+        self.assertNotIn("b-proposal-row", kinds(a2))
 
 class DerivePureTest(unittest.TestCase):
     def test_receipt_and_mode_b_action(self):
