@@ -1,21 +1,39 @@
 {
  "schema": 1,
- "generated_at": 1797147230,
- "generated_jst": "2026-12-13 16:33",
+ "generated_at": 1797159716,
+ "generated_jst": "2026-12-13 20:01",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 2 项（blocker_idle×2）"
  ],
- "hash": "c6639641162ce4d492c72590b6a372f5489071c4c10363db804b1806b5944426",
- "count": 1,
+ "hash": "be02728f0e421d7ee96bbf1167e5911d7ab6dc4f0607aa5bb1e999c6186a354f",
+ "count": 2,
  "findings": [
   {
-   "category": "ready_unclaimed",
-   "row_id": 1497,
+   "category": "blocker_idle",
+   "row_id": 2086,
    "owner": "pool",
-   "waiting_on": "池中无人认领",
-   "since": 1797097954,
-   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+   "waiting_on": "#2086（owner pool）等 #2085（owner pool，ready）已 170 分钟，#2085 自 updated 起静默 82 分钟；下游共 3 行受影响（#2086、#2087、#2088）",
+   "since": 1797149490,
+   "action": "催 pool 推进或收口 #2085（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    2086,
+    2087,
+    2088
+   ]
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 2087,
+   "owner": "pool",
+   "waiting_on": "#2087（owner pool）等 #2085（owner pool，ready）已 170 分钟，#2085 自 updated 起静默 82 分钟；下游共 3 行受影响（#2086、#2087、#2088）",
+   "since": 1797149494,
+   "action": "催 pool 推进或收口 #2085（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    2086,
+    2087,
+    2088
+   ]
   }
  ],
  "expected_waiting": [
@@ -32,9 +50,12 @@
     1490,
     1491,
     1500,
-    1621
+    1503,
+    1621,
+    1891,
+    1923
    ],
-   "waiting_on": "#1786（owner pool）not_before 未到，下游 7 行预期等待",
+   "waiting_on": "#1786（owner pool）not_before 未到，下游 10 行预期等待",
    "since": null,
    "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
   },
@@ -44,8 +65,13 @@
    "row_id": 2045,
    "owner": "pool",
    "not_before": 1797755400,
-   "affected_row_ids": [],
-   "waiting_on": "#2045（owner pool）not_before 未到，下游 0 行预期等待",
+   "affected_row_ids": [
+    1497,
+    1503,
+    1891,
+    1923
+   ],
+   "waiting_on": "#2045（owner pool）not_before 未到，下游 4 行预期等待",
    "since": null,
    "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
   }
@@ -57,10 +83,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 221,
-  "used_before": 99,
-  "used_after": 320,
-  "remaining_after": 4680,
-  "reset": 1797150543
+  "delta": 0,
+  "used_before": 5000,
+  "used_after": 5000,
+  "remaining_after": 0,
+  "reset": 1797161381
  }
 }
