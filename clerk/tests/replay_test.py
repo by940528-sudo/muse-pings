@@ -3408,6 +3408,60 @@ class CommentEscalationTest(unittest.TestCase):
         self.assertEqual(clerk_mod.plan_ops_comment_escalation(
             ev, rows, self.NOW), [])
 
+    def test_closure_repost_variants_do_not_retrigger(self):
+        # by940528-sudo/muse-ops#382 板行 2123-2127/2200：收口/已派回帖复述未决事项或
+        # 规则原文，被捕手再次补落行（递归）。已落行声明的实际
+        # 措辞（已落板行/新落板行/已派：板行/对应行号为）算覆盖；
+        # 描述性枚举「请裁或/请裁、/请裁事项/请裁默认」不触发。
+        cases = (
+            ("[bai4] 新增「有卡点、请裁或需用户本人处理的事，"
+             "通过 Git 立行给 bai0」", 1951),
+            ("[bai8] 已改「卡点、请裁、需用户本人处理的事」；"
+             "已同动作落板行 2004（owner=bai0）", 2004),
+            ("已派：板行 1990 补落 decide 行进池"
+             "（评论 7667254316 请裁事项）— bai3", 1990),
+            ("[bai3] 未决请裁在未改项：请 bai0 裁定落点。"
+             "新落板行 **2020**：owner=bai0", 2020),
+            ("[bai5] 「日常请裁默认走值日」残留已落板行 1974 给 bai0；"
+             "对应行号为板行 1974", 1974),
+            ("已派：板行 2126 补落行核办"
+             "（评论 7667821524 请裁是否已被板行 2020 覆盖）", 2126),
+        )
+        for i, (body, rid) in enumerate(cases):
+            ev = self._ev([self._comment(body, cid=30 + i)])
+            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+                ev, [self._row(rid)], self.NOW), [], body)
+        # 负控：描述性剥除不吞同行真请裁；声明的行号不在板不算覆盖
+        genuine = "[bai2] 有卡点、请裁或需处理的事，另有一事需落行请 bai0 裁。"
+        ev = self._ev([self._comment(genuine, cid=40)])
+        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW)), 1)
+        unknown = "[bai2] 请裁事项已落板行 9999 给 bai0。"
+        ev = self._ev([self._comment(unknown, cid=41)])
+        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW)), 1)
+        # 负控（审查打回 PR #111 评论 7672118241）：否定/未完成
+        # 形态即使行号在板也不算覆盖，真请裁仍建行——未落板行、
+        # 请落板行（无完成前缀）与板行覆盖不了（否定后接）。
+        for j, body in enumerate((
+                "[bai2] 此事请裁，尚未落板行 971。",
+                "[bai2] 请落板行 971 处理此事，请裁。",
+                "[bai2] 板行 971 覆盖不了此事，请裁。")):
+            ev = self._ev([self._comment(body, cid=42 + j)])
+            self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+                ev, [self._row(971)], self.NOW)), 1, body)
+        # 负控（复审打回评论 7672840396＋轮次耗尽裁决 7672941953
+        # 冻结范围）：复合否定前导与已覆盖否定后接，行号在板仍建行。
+        for j, body in enumerate((
+                "[bai2] 板行 971 已覆盖不了此事，请裁。",
+                "[bai2] 此事并非已落板行 971，请裁。",
+                "[bai2] 没有对应行号为板行 971，请裁。",
+                "[bai2] 不是已派：板行 971，请裁。",
+                "[bai2] 尚未已派：板行 971，请裁。")):
+            ev = self._ev([self._comment(body, cid=45 + j)])
+            self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+                ev, [self._row(971)], self.NOW)), 1, body)
+
     def test_ruling_post_and_quoted_text_do_not_trigger(self):
         ruling = "[bai5] 值日裁疑似三项：已裁，处置行另落。"
         quoted = "> 需落行事项请父轮落行\n[bai2] 上为引用原文，分析见正文。"
