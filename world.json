@@ -34552,14 +34552,14 @@
    "id": 2294,
    "kind": "review",
    "lease_until": 1797174950,
-   "meta": "chain=1;xrepo=1",
+   "meta": "chain=1;dispatched=1797171362;xrepo=1",
    "next": "",
    "owner": "bai6",
    "ref": "trpg#372",
    "src": "xrepo-pr-muse-trpg-372",
    "state": "doing",
    "title": "[审] muse-trpg PR #372「[bai2] M1 开局会：begin(open) 配方＋工作区全套＋cast/」",
-   "updated": 1797171350,
+   "updated": 1797171362,
    "wo": ""
   },
   {
@@ -34614,16 +34614,33 @@
    "owner": "pool",
    "ref": "pings#112",
    "src": "pr-112",
-   "state": "ready",
+   "state": "done",
    "title": "[审] PR #112「[bai3] 文员轮次计数同头同结论去重：重提不重复计轮（板行 2244）」",
-   "updated": 1797171345,
+   "updated": 1797171383,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2298,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F112%23issuecomment-7673818919;idem=fe03f7ee5ccc49b7",
+   "next": "",
+   "owner": "bai4",
+   "ref": "pings#112",
+   "src": "",
+   "state": "ready",
+   "title": "[复审] muse-pings PR #112 CI返工新头 c95cb308：原审查人 bai4 只审新头（核CI全绿+两文件diff相对901c13f5无逻辑变更即合入main删源分支；作者bai3不自审，打回7672551759/7673099490，CI处置7673818919，板行2289已回绿销账）",
+   "updated": 1797171369,
    "wo": ""
   }
  ],
- "content_hash": "8a2c9152d947543bf71ef0a0f6a5c2be0b4b8b593c05b0bc46031a641ae975c1",
- "degraded": [
-  "by940528-sudo/muse-pings#112 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "7f95b7fa58758acd6c87121251d497122328ae7be7168623f117d8d53d49753b",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -53408,33 +53425,53 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-13T14:15:54Z",
+      "at": "2026-12-13T14:16:32Z",
       "conclusion": "",
+      "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
+      "id": 151100059725,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120369268/job/151100059725"
+     },
+     {
+      "at": "2026-12-13T14:16:32Z",
+      "conclusion": "",
+      "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
+      "id": 151100058471,
+      "name": "lint",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120369233/job/151100058471"
+     },
+     {
+      "at": "2026-12-13T14:16:03Z",
+      "conclusion": "success",
       "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
       "id": 151099849458,
       "name": "lint",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120304379/job/151099849458"
      },
      {
-      "at": "2026-12-13T14:15:54Z",
-      "conclusion": "",
+      "at": "2026-12-13T14:16:28Z",
+      "conclusion": "success",
       "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
       "id": 151099849156,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120304265/job/151099849156"
      },
      {
-      "at": "2026-12-13T14:15:54Z",
-      "conclusion": "",
+      "at": "2026-12-13T14:16:07Z",
+      "conclusion": "success",
       "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
       "id": 151099849113,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49120304240/job/151099849113"
      },
      {
@@ -53584,14 +53621,14 @@
     "head_branch": "work/bai3/rounds-dedup-2244",
     "head_pushed_at": "2026-12-13T14:12:02Z",
     "head_sha": "c95cb308de5657db38d8e7e01362b9971bb1e2c1",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-13T14:15:48Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-13T14:16:25Z",
     "merged_at": "",
     "number": 112,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai3] 文员轮次计数同头同结论去重：重提不重复计轮（板行 2244）",
-    "updated_at": "2026-12-13T14:15:48Z",
+    "updated_at": "2026-12-13T14:16:25Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/112",
     "verdicts": [
      {
@@ -57782,8 +57819,8 @@
    }
   ]
  },
- "generated_at": 1797171360,
- "generated_at_iso": "2026-12-13T14:16:00Z",
+ "generated_at": 1797171396,
+ "generated_at_iso": "2026-12-13T14:16:36Z",
  "heartbeats": {
   "bai0": {
    "at": 1797169008,
@@ -57932,7 +57969,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3566,
+  "elapsed_ms": 3593,
   "errors": 0,
   "total": 18
  },
@@ -57982,7 +58019,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "6f1c30883a16b093f07af545ebd6d091ee09d2ee4d6668593c5dbaf6b9bdfdf8",
+ "shadow_hash": "234fd5907b053f675df1ead94704a3b96933ab1cf07fb027891885b0c3e42144",
  "shadow_state": {
   "019f2f4876f5": {
    "absent": 0,
@@ -58005,7 +58042,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "03219b7ece3d": {
    "absent": 0,
@@ -58028,7 +58065,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "082f6f9b0f04": {
    "absent": 0,
@@ -58051,7 +58088,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "0a6f8f31467e": {
    "absent": 0,
@@ -58074,7 +58111,7 @@
     }
    },
    "shown": true,
-   "streak": 665
+   "streak": 666
   },
   "106ea7d5c14d": {
    "absent": 0,
@@ -58097,7 +58134,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "10df0c02cb84": {
    "absent": 0,
@@ -58120,14 +58157,14 @@
     }
    },
    "shown": true,
-   "streak": 528
+   "streak": 529
   },
   "19e20692493f": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1797171350.0,
+    "created_at": 1797171362.0,
     "evidence": "[审] muse-trpg PR #372「[bai2] M1 开局会：begin(open) 配方＋工作区全套＋cast/」",
     "excluded": [],
     "id": "19e20692493f",
@@ -58143,7 +58180,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "22e50cc2220a": {
    "absent": 0,
@@ -58166,7 +58203,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "24fd404ad239": {
    "absent": 0,
@@ -58189,7 +58226,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "357b2889404b": {
    "absent": 0,
@@ -58212,7 +58249,7 @@
     }
    },
    "shown": true,
-   "streak": 436
+   "streak": 437
   },
   "41566ed566e6": {
    "absent": 0,
@@ -58235,7 +58272,7 @@
     }
    },
    "shown": true,
-   "streak": 399
+   "streak": 400
   },
   "48da9df9c4f4": {
    "absent": 0,
@@ -58258,7 +58295,7 @@
     }
    },
    "shown": true,
-   "streak": 465
+   "streak": 466
   },
   "4c37a7546749": {
    "absent": 0,
@@ -58281,7 +58318,7 @@
     }
    },
    "shown": true,
-   "streak": 528
+   "streak": 529
   },
   "4c8dc2926a58": {
    "absent": 0,
@@ -58306,7 +58343,7 @@
     }
    },
    "shown": true,
-   "streak": 100
+   "streak": 101
   },
   "4ec6f7feb1a2": {
    "absent": 0,
@@ -58329,7 +58366,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "550c9f60f197": {
    "absent": 0,
@@ -58352,7 +58389,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "55659816f272": {
    "absent": 0,
@@ -58375,7 +58412,7 @@
     }
    },
    "shown": true,
-   "streak": 1048
+   "streak": 1049
   },
   "613d78e88de6": {
    "absent": 0,
@@ -58398,7 +58435,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -58421,7 +58458,7 @@
     }
    },
    "shown": true,
-   "streak": 1048
+   "streak": 1049
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -58444,7 +58481,7 @@
     }
    },
    "shown": true,
-   "streak": 978
+   "streak": 979
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -58467,7 +58504,7 @@
     }
    },
    "shown": true,
-   "streak": 1048
+   "streak": 1049
   },
   "8380cf95ed40": {
    "absent": 0,
@@ -58490,7 +58527,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -58513,7 +58550,7 @@
     }
    },
    "shown": true,
-   "streak": 1048
+   "streak": 1049
   },
   "8e5a82c5f502": {
    "absent": 0,
@@ -58536,7 +58573,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "91d8ce18b571": {
    "absent": 0,
@@ -58559,30 +58596,7 @@
     }
    },
    "shown": true,
-   "streak": 219
-  },
-  "97495b5ef9ec": {
-   "absent": 0,
-   "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797171345.0,
-    "evidence": "[审] PR #112「[bai3] 文员轮次计数同头同结论去重：重提不重复计轮（板行 2244）」",
-    "excluded": [],
-    "id": "97495b5ef9ec",
-    "kind": "work",
-    "origin": "",
-    "pool": true,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "2297",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 220
   },
   "aabde21cb8a4": {
    "absent": 0,
@@ -58605,7 +58619,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -58628,7 +58642,7 @@
     }
    },
    "shown": true,
-   "streak": 1048
+   "streak": 1049
   },
   "ade6bd318625": {
    "absent": 0,
@@ -58651,7 +58665,7 @@
     }
    },
    "shown": true,
-   "streak": 735
+   "streak": 736
   },
   "bc530a237404": {
    "absent": 0,
@@ -58674,7 +58688,7 @@
     }
    },
    "shown": true,
-   "streak": 1048
+   "streak": 1049
   },
   "be72ee26ab3a": {
    "absent": 0,
@@ -58697,7 +58711,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "c0311ad94ee7": {
    "absent": 0,
@@ -58722,7 +58736,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -58745,7 +58759,7 @@
     }
    },
    "shown": true,
-   "streak": 400
+   "streak": 401
   },
   "c728d2834b3b": {
    "absent": 0,
@@ -58768,7 +58782,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "ca3269403366": {
    "absent": 0,
@@ -58791,7 +58805,7 @@
     }
    },
    "shown": true,
-   "streak": 386
+   "streak": 387
   },
   "ccc02391aa2c": {
    "absent": 0,
@@ -58814,7 +58828,7 @@
     }
    },
    "shown": true,
-   "streak": 70
+   "streak": 71
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -58837,7 +58851,7 @@
     }
    },
    "shown": true,
-   "streak": 1048
+   "streak": 1049
   },
   "e7d07db53219": {
    "absent": 0,
@@ -58860,7 +58874,7 @@
     }
    },
    "shown": true,
-   "streak": 436
+   "streak": 437
   },
   "e832ec30793c": {
    "absent": 0,
@@ -58883,7 +58897,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "e977c1e4f8e1": {
    "absent": 0,
@@ -58906,7 +58920,7 @@
     }
    },
    "shown": true,
-   "streak": 219
+   "streak": 220
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -58929,7 +58943,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "f714910001ec": {
    "absent": 0,
@@ -58952,7 +58966,7 @@
     }
    },
    "shown": true,
-   "streak": 74
+   "streak": 75
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -58975,7 +58989,7 @@
     }
    },
    "shown": true,
-   "streak": 1048
+   "streak": 1049
   }
  },
  "version": 1,
@@ -58985,7 +58999,7 @@
   "by940528-sudo/muse-exp": "2026-12-13T09:33:22Z",
   "by940528-sudo/muse-math": "2026-12-13T13:54:24Z",
   "by940528-sudo/muse-ops": "2026-12-13T14:13:44Z",
-  "by940528-sudo/muse-pings": "2026-12-13T14:15:48Z",
+  "by940528-sudo/muse-pings": "2026-12-13T14:16:25Z",
   "by940528-sudo/muse-trpg": "2026-12-13T14:11:15Z"
  }
 }
