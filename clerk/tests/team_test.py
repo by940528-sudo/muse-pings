@@ -753,12 +753,17 @@ class PoolSplitTest(unittest.TestCase):
 
 class LeaseExpiredTest(unittest.TestCase):
     def test_expired_doing_returns_ready_owner_kept(self):
+        # ops#309 板行 2356：仓内开关=1，成员面 reap 缺省即自动——
+        # stale（租约过期+无分支推送）直接送 pool 并留 returned_from，
+        # 不再回 ready 保 owner（影子期口径见 lease_degraded_test
+        # stale_auto=False 注入例）
         rows = [mkrow(id=5, owner="bai2", state="doing",
                       lease_until=T - 1, holder="bai2/x")]
         changes, changed = team.reap(rows, {"bai2": T}, T)  # 戳新鲜也回收
         self.assertIn(5, changed)
         self.assertEqual(rows[0]["state"], "ready")
-        self.assertEqual(rows[0]["owner"], "bai2")
+        self.assertEqual(rows[0]["owner"], "pool")
+        self.assertIn("returned_from=bai2", rows[0]["meta"])
         self.assertEqual(rows[0]["gen"], 2)
         self.assertEqual(rows[0]["holder"], "")
 
@@ -766,11 +771,11 @@ class LeaseExpiredTest(unittest.TestCase):
         self.assertEqual(team.LEASE, 3600)
         rows = [mkrow(id=5, owner="bai2", state="doing",
                       lease_until=T - 1, holder="bai2/x")]
-        # owner 戳过期且有新鲜适格者，也只是回 ready 提醒，不换人
+        # owner 戳过期：stale 自动送 pool（不改派给特定人，进池认领）
         changes, changed = team.reap(rows, {"bai2": T - 7200, "bai5": T}, T)
         self.assertIn(5, changed)
         self.assertEqual(rows[0]["state"], "ready")
-        self.assertEqual(rows[0]["owner"], "bai2")
+        self.assertEqual(rows[0]["owner"], "pool")
         self.assertEqual(rows[0]["gen"], 2)
 
 
