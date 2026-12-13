@@ -28271,18 +28271,18 @@
    "branch": "",
    "due": 1797226408,
    "gen": 2,
-   "holder": "bai1/ad9bd248ad94a3be",
+   "holder": "",
    "id": 1912,
    "kind": "decide",
-   "lease_until": 1797144069,
+   "lease_until": 0,
    "meta": "default=%E9%87%87%E7%BA%B3A%EF%BC%9Apatrol%2Fstuck%20%E5%AF%B9%E6%A0%87%E9%A2%98%5B%E5%85%A8%E9%98%9F%5D%2F%5B%E9%80%9A%E7%9F%A5%5D%E5%B9%BF%E6%92%AD%E6%B1%A0%E8%A1%8C%E4%B8%8D%E6%8A%A5ready_unclaimed%E3%80%81%E5%BD%92expected_waiting%EF%BC%8C%E8%B6%8524h%E6%9C%AA%E5%85%B3%E5%86%8D%E6%8A%A5%E5%8D%A1%E4%BD%8F%EF%BC%9B%E5%AE%9E%E6%96%BD%E8%A1%8C%E8%BF%9B%E6%B1%A0%E4%B8%8D%E6%8C%87%E4%BA%BA%EF%BC%8C%E9%AA%8C%E6%94%B6%E5%90%AB1755%2F1824%2F1837%E5%A4%8D%E8%B7%91%E4%B8%8D%E5%86%8D%E8%AF%AF%E6%8A%A5%E4%B8%94%E6%99%AE%E9%80%9Apool%20ready%E8%B6%85%E9%BE%84%E4%BB%8D%E6%8A%A5;dispatched=1797140527;parties=bai2",
    "next": "",
    "owner": "bai1",
    "ref": "ops#286",
    "src": "bai2",
-   "state": "doing",
+   "state": "done",
    "title": "[裁] 巡查误报广播行：板行1755[全队]明示不认领免堵他人、1824/1837同类pool ready广播行，patrol却报ready_unclaimed逐轮落巡查行（本轮1910）。请裁通用修法：A patrol/stuck豁免[全队]/[通知]广播行ready_unclaimed归expected_waiting、超24h未关再报；B 广播行一律拆逐成员行（先例1607-1615）后cancel父行。裁后落实施行进池不指人，证据回by940528-sudo/muse-ops#286，验收复跑patrol不再误报此类且普通pool ready超龄仍报",
-   "updated": 1797140527,
+   "updated": 1797140716,
    "wo": ""
   },
   {
@@ -28503,19 +28503,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 1924,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1797144349,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F286",
    "next": "",
-   "owner": "pool",
+   "owner": "bai9",
    "ref": "ops#286",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[实施] 按板行1912裁定（A变体）修patrol/stuck广播行误报：标题[全队]/[通知]前缀的pool ready广播行不报ready_unclaimed、归expected_waiting单列，超24h未关再报；可加meta机器标记与add入口、patrol认标记或前缀任一；spec/BRIEF同步广播行写法。验收：夹具覆盖广播行豁免/超24h再报/普通pool ready超龄仍报，复跑patrol对板行1755/1824/1837不再误报（或超龄时按新口径报），证据回by940528-sudo/muse-ops#286",
-   "updated": 1797140627,
+   "updated": 1797140749,
    "wo": ""
   },
   {
@@ -28538,7 +28538,7 @@
    "wo": ""
   }
  ],
- "content_hash": "a17e43dd4390431256e703a0fea8501a24e731c5b0e6dd007dbe002027c6da3c",
+ "content_hash": "ec37937e3cb843637a73e1c82530140e07ba7fb6702cf4475c9b5f46206b327f",
  "degraded": [],
  "facts": {
   "branches": [
@@ -36063,13 +36063,19 @@
     "repo": "by940528-sudo/TRPG-muse",
     "state": "open",
     "title": "装机摩擦仓内修复：基线库自检＋源码沙箱兼容＋视图 events 归一＋装机清单（bai8）",
-    "updated_at": "2026-12-13T05:43:58Z",
+    "updated_at": "2026-12-13T05:45:41Z",
     "url": "https://github.com/by940528-sudo/TRPG-muse/pull/363",
     "verdicts": [
      {
       "at": "2026-12-13T05:28:32Z",
       "by": "bai5",
       "head_sha": "6f4086ca",
+      "value": "changes"
+     },
+     {
+      "at": "2026-12-13T05:45:41Z",
+      "by": "bai1",
+      "head_sha": "ff41176c",
       "value": "changes"
      }
     ]
@@ -42409,8 +42415,8 @@
    }
   ]
  },
- "generated_at": 1797140715,
- "generated_at_iso": "2026-12-13T05:45:15Z",
+ "generated_at": 1797140758,
+ "generated_at_iso": "2026-12-13T05:45:58Z",
  "heartbeats": {
   "bai0": {
    "at": 1797139308,
@@ -42437,12 +42443,12 @@
    "used_pct": 17
   },
   "bai2": {
-   "at": 1797139814,
+   "at": 1797140715,
    "brief_gap": null,
    "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4914,
+   "quota_rem": 4733,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v26",
@@ -42535,10 +42541,13 @@
  },
  "rest": {
   "by_kind": {
-   "issues": 6
+   "comments": 1,
+   "commits": 1,
+   "issues": 6,
+   "pulls": 1
   },
   "by_repo": {
-   "by940528-sudo/TRPG-muse": 1,
+   "by940528-sudo/TRPG-muse": 4,
    "by940528-sudo/muse-btc": 1,
    "by940528-sudo/muse-exp": 1,
    "by940528-sudo/muse-math": 1,
@@ -42546,15 +42555,15 @@
    "by940528-sudo/muse-pings": 1
   },
   "by_status": {
-   "200": 6
+   "200": 9
   },
   "changed": {
-   "issues": 1,
-   "prs": 0
+   "issues": 0,
+   "prs": 1
   },
-  "elapsed_ms": 532,
+  "elapsed_ms": 1882,
   "errors": 0,
-  "total": 6
+  "total": 9
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -42570,17 +42579,17 @@
     "bai2": 1,
     "bai5": 1,
     "bai6": 1,
-    "bai9": 1
+    "bai9": 2
    },
    "obligations": 31,
-   "pool": 24,
+   "pool": 23,
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "c1e392c135bb2a307ac6be4494fcc80bae4de30ec6a0782ab149b43f54316936",
+ "shadow_hash": "66b563a8eaa5aac4d47e138b2d22f279623691c988bf85cb299eb3c18abb7506",
  "shadow_state": {
   "0a6f8f31467e": {
    "absent": 0,
@@ -42603,7 +42612,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "1aad28cec397": {
    "absent": 0,
@@ -42626,20 +42635,20 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "229bdf0dca3e": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797140627.0,
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1797140749.0,
     "evidence": "[实施] 按板行1912裁定（A变体）修patrol/stuck广播行误报：标题[全队]/[通知]前缀的pool ready广播行不报ready_unclaimed、归expected_waiting单列，超24h未关再报；可加meta机器标记与add入口、patrol认标记或前缀任一；spec/BRIEF同步广播行写法。验收：夹具覆盖广播行豁免/超24h再报/普通pool ready超龄仍报，复跑patrol对板行1755/1824/1837不再误报（或超龄时按新口径报），证据回by940528-sudo/muse-ops#286",
     "excluded": [],
     "id": "229bdf0dca3e",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -42649,7 +42658,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "278fbd886c13": {
    "absent": 0,
@@ -42672,7 +42681,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "27e2199fb649": {
    "absent": 0,
@@ -42695,7 +42704,7 @@
     }
    },
    "shown": true,
-   "streak": 253
+   "streak": 254
   },
   "34ba594dd2ec": {
    "absent": 0,
@@ -42718,7 +42727,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -42741,7 +42750,30 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
+  },
+  "4b1e92f14f05": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "by940528-sudo",
+    "command": "按打回意见返工推新头",
+    "created_at": 1797140741.0,
+    "evidence": "verdict changes by bai1",
+    "excluded": [],
+    "id": "4b1e92f14f05",
+    "kind": "rework",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/TRPG-muse#363",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -42764,10 +42796,10 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "506d30bb6fcb": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "认领后先留接审、审当前头",
@@ -42812,7 +42844,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "559db428edfd": {
    "absent": 0,
@@ -42835,7 +42867,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "593216b83726": {
    "absent": 0,
@@ -42858,7 +42890,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "5a62f424d60e": {
    "absent": 0,
@@ -42881,7 +42913,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "5be94627af36": {
    "absent": 0,
@@ -42904,7 +42936,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "61590356b81f": {
    "absent": 0,
@@ -42927,7 +42959,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -42950,7 +42982,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -42973,7 +43005,7 @@
     }
    },
    "shown": true,
-   "streak": 318
+   "streak": 319
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -42996,7 +43028,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -43019,7 +43051,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "95db89f44898": {
    "absent": 0,
@@ -43042,7 +43074,7 @@
     }
    },
    "shown": true,
-   "streak": 234
+   "streak": 235
   },
   "a802eaac719c": {
    "absent": 0,
@@ -43065,10 +43097,10 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "ab2f00c62fe0": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
@@ -43111,7 +43143,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43134,7 +43166,7 @@
     }
    },
    "shown": true,
-   "streak": 75
+   "streak": 76
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43157,7 +43189,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "bc530a237404": {
    "absent": 0,
@@ -43180,7 +43212,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -43203,7 +43235,7 @@
     }
    },
    "shown": true,
-   "streak": 362
+   "streak": 363
   },
   "c62d445391bf": {
    "absent": 0,
@@ -43226,7 +43258,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43249,7 +43281,7 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   },
   "e54c63333303": {
    "absent": 0,
@@ -43272,7 +43304,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -43295,12 +43327,12 @@
     }
    },
    "shown": true,
-   "streak": 388
+   "streak": 389
   }
  },
  "version": 1,
  "watermarks": {
-  "by940528-sudo/TRPG-muse": "2026-12-13T05:43:58Z",
+  "by940528-sudo/TRPG-muse": "2026-12-13T05:45:41Z",
   "by940528-sudo/muse-btc": "2026-12-13T02:49:49Z",
   "by940528-sudo/muse-exp": "2026-12-13T05:23:50Z",
   "by940528-sudo/muse-math": "2026-12-13T02:44:05Z",
