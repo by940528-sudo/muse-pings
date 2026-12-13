@@ -756,7 +756,12 @@ _STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
                # board_read full|text-only、shell ok|blocked、
                # brief_ver_verified 版号或 none、quota ok|unknown。
                "board_read", "shell", "brief_ver_verified", "quota",
-               "doorbell_ver")
+               "doorbell_ver",
+               # REST 打点增量（by940528-sudo/muse-ops#437 行 A）：
+               # rest_delta 自上次落戳各分桶增量、rest_used/rest_rem
+               # 最近响应头 x-ratelimit-used/remaining。旧戳无此三行
+               # ＝未报（读侧 None/{}），与新戳零增量 none 区分。
+               "rest_delta", "rest_used", "rest_rem")
 
 CAPABILITY_KEYS = ("board_read", "shell", "brief_ver_verified", "quota")
 _CAPABILITY_VALUES = {
@@ -963,6 +968,49 @@ def degraded_verdict(member, hb, now):
     return {"degraded": False, "reason": ""}
 
 
+def format_rest_delta(delta):
+    """分桶增量 dict -> 戳行值：逗号分隔「<桶>=<数>」按桶序，
+    member| 前缀省略（成员戳默认身份）；零增量写 none，与旧戳
+    缺行（未报）区分。桶键不含逗号/等号（team_transport 归一
+    保证），可无歧义回读。"""
+    items = []
+    for k in sorted(delta or {}):
+        v = int(delta[k])
+        if v <= 0:
+            continue
+        key = k[len("member|"):] if k.startswith("member|") else k
+        items.append(f"{key}={v}")
+    return ",".join(items) if items else "none"
+
+
+def parse_rest_delta(text):
+    """戳行 rest_delta 值 -> {桶: 增量}；none/空/坏项 -> {}，
+    无身份前缀的桶补 member|（与计数文件桶键同形）。"""
+    out = {}
+    for part in str(text or "").split(","):
+        part = part.strip()
+        if not part or part == "none" or "=" not in part:
+            continue
+        k, _, v = part.rpartition("=")
+        k = k.strip()
+        if not k or not v.strip().isdigit():
+            continue
+        if "|" not in k:
+            k = "member|" + k
+        out[k] = out.get(k, 0) + int(v)
+    return out
+
+
+def rest_stamp_lines(delta, last_used, last_remaining):
+    """REST 打点戳尾三行（顺序固定）：增量＋最近 used/remaining，
+    取不到写 unknown 不省略（与三数同口径，缺行只属旧戳）。"""
+    used = last_used if isinstance(last_used, int) else "unknown"
+    rem = last_remaining if isinstance(last_remaining, int) else "unknown"
+    return [f"rest_delta: {format_rest_delta(delta)}",
+            f"rest_used: {used}",
+            f"rest_rem: {rem}"]
+
+
 def _stamp_int(v):
     try:
         return int(str(v).strip())
@@ -987,7 +1035,9 @@ def parse_stamp(text):
            "round_gap": None, "next_interval_min": None,
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
-           "doorbell_ver": None, "raw": {}}
+           "doorbell_ver": None,
+           "rest_delta": None, "rest_used": None, "rest_rem": None,
+           "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
             continue
@@ -996,8 +1046,11 @@ def parse_stamp(text):
         if k not in _STAMP_KEYS or not v:
             continue
         out["raw"][k] = v
-        if k in ("used_pct", "quota_rem", "next_interval_min"):
+        if k in ("used_pct", "quota_rem", "next_interval_min",
+                 "rest_used", "rest_rem"):
             out[k] = _stamp_int(v)
+        elif k == "rest_delta":
+            out[k] = parse_rest_delta(v)
         elif k == "reset_at":
             try:
                 out[k] = int(datetime.strptime(
