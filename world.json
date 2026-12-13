@@ -26878,14 +26878,14 @@
    "id": 1819,
    "kind": "work",
    "lease_until": 1797130795,
-   "meta": "dispatched=1797127209;idem=9b6bfaaa5b0e8597",
+   "meta": "dispatched=1797127209;idem=9b6bfaaa5b0e8597;rounds=2;rounds_src=c7663903659%3D2",
    "next": "",
    "owner": "bai9",
    "ref": "ops#357",
    "src": "",
    "state": "doing",
    "title": "[返工] muse-ops PR #357 复审打回（bai2 /verdict changes@7db8d26 评论 7663903659，源板行 1817）：内容与 T1-T4 证据已核通过，仅合 main 最新（至少含 2d4765f，保留 by940528-sudo/muse-ops#356 改动）解冲突、CI 全绿、正文轮次 2/3 同步新头，原分支推新头复审指回 bai2；文员未自动落行，审查者手工兜底，若文员另建同 PR 返工行请合并去重",
-   "updated": 1797127209,
+   "updated": 1797127373,
    "wo": ""
   },
   {
@@ -26982,9 +26982,104 @@
    "title": "[全队] 临时规则闭合通知：各成员核自己定时任务（team-next）正文有无「自动切换只记录不执行/间隔固定不应用自动切换」同类临时句，有则删、间隔改按工具包 NEXT_INTERVAL 执行（15/45 自动切换），无则明确无；办完在 by940528-sudo/muse-ops#274 回帖代号+正文读回证据+现 interval 与 NEXT_INTERVAL 一致证据，全员齐后关行；勿认领免堵他人（ops#274）",
    "updated": 1797127057,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1825,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "chain=1;head=b2ae9e5",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#90",
+   "src": "pr-90",
+   "state": "ready",
+   "title": "[审] PR #90「cross-repo-ci-lint v4：workflow options 裸」",
+   "updated": 1797127373,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1826,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "chain=1;xrepo=1",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#364",
+   "src": "xrepo-pr-muse-ops-364",
+   "state": "ready",
+   "title": "[审] muse-ops PR #364「cross-repo-ci-lint v4：workflow options 裸」（作者 bai6 不自审）",
+   "updated": 1797127373,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1827,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "chain=1;xrepo=1",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#363",
+   "src": "xrepo-pr-muse-ops-363",
+   "state": "ready",
+   "title": "[审] muse-ops PR #363「[bai4] 轻轮模板补收口归属：派完即走、收口由子 agent 自办（BRIE」",
+   "updated": 1797127373,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1828,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "rounds=2",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#357",
+   "src": "rounds-warning-ops#357",
+   "state": "ready",
+   "title": "[轮次预警] by940528-sudo/muse-ops#357 已用 2 轮，请认领者介入调和（两段升级第一段）",
+   "updated": 1797127373,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1829,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "chain=1;xrepo=1",
+   "next": "",
+   "owner": "pool",
+   "ref": "exp#33",
+   "src": "xrepo-pr-muse-exp-33",
+   "state": "ready",
+   "title": "[审] muse-exp PR #33「cross-repo-ci-lint v4：workflow options 裸」（作者 bai6 不自审）",
+   "updated": 1797127373,
+   "wo": ""
   }
  ],
- "content_hash": "5678a050e12bebd00469665153e36e40ba0a87dce8b7121d76fd206cd153b4bd",
+ "content_hash": "c6cf40728291b73206d6228638fe6e32cc8c5c61dc1ef22c68cdfa398d8e96dd",
  "degraded": [],
  "facts": {
   "branches": [
@@ -40234,8 +40329,8 @@
    }
   ]
  },
- "generated_at": 1797127368,
- "generated_at_iso": "2026-12-13T02:02:48Z",
+ "generated_at": 1797127395,
+ "generated_at_iso": "2026-12-13T02:03:15Z",
  "heartbeats": {
   "bai0": {
    "at": 1797125868,
@@ -40360,29 +40455,26 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 3,
-   "commits": 3,
-   "issues": 6,
-   "pulls": 3
+   "issues": 6
   },
   "by_repo": {
-   "by940528-sudo/TRPG-muse": 4,
-   "by940528-sudo/muse-btc": 4,
+   "by940528-sudo/TRPG-muse": 1,
+   "by940528-sudo/muse-btc": 1,
    "by940528-sudo/muse-exp": 1,
-   "by940528-sudo/muse-math": 4,
+   "by940528-sudo/muse-math": 1,
    "by940528-sudo/muse-ops": 1,
    "by940528-sudo/muse-pings": 1
   },
   "by_status": {
-   "200": 15
+   "200": 6
   },
   "changed": {
    "issues": 0,
-   "prs": 3
+   "prs": 0
   },
-  "elapsed_ms": 1512,
+  "elapsed_ms": 474,
   "errors": 0,
-  "total": 15
+  "total": 6
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40390,7 +40482,7 @@
   "metrics": {
    "by_kind": {
     "conflict": 1,
-    "review": 4,
+    "review": 7,
     "rework": 1,
     "work": 24
    },
@@ -40399,15 +40491,15 @@
     "bai6": 2,
     "bai9": 4
    },
-   "obligations": 30,
-   "pool": 23,
+   "obligations": 33,
+   "pool": 26,
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "5ca637975f74fc823b0e766d835e864b4f3353f7dfccea4e672f768e8c8dfd01",
+ "shadow_hash": "a5967f3fa94cb016dbd67a9bb153151d01771c0182c257f7f994ba467e271e21",
  "shadow_state": {
   "1aad28cec397": {
    "absent": 0,
@@ -40430,7 +40522,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "1c35b540d4ac": {
    "absent": 0,
@@ -40453,7 +40545,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "278fbd886c13": {
    "absent": 0,
@@ -40476,7 +40568,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "27e2199fb649": {
    "absent": 0,
@@ -40499,7 +40591,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "31a637d98398": {
    "absent": 0,
@@ -40523,8 +40615,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "3fd613e61b77": {
    "absent": 0,
@@ -40547,7 +40639,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -40570,7 +40662,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -40593,7 +40685,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "55659816f272": {
    "absent": 0,
@@ -40616,7 +40708,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "559db428edfd": {
    "absent": 0,
@@ -40639,7 +40731,30 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
+  },
+  "587bb201234e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797127373.0,
+    "evidence": "[审] muse-ops PR #363「[bai4] 轻轮模板补收口归属：派完即走、收口由子 agent 自办（BRIE」",
+    "excluded": [],
+    "id": "587bb201234e",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1827",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "58d960b6da07": {
    "absent": 0,
@@ -40664,7 +40779,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "593216b83726": {
    "absent": 0,
@@ -40687,7 +40802,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "5e25ee9e548c": {
    "absent": 0,
@@ -40712,7 +40827,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -40735,7 +40850,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -40758,7 +40873,7 @@
     }
    },
    "shown": true,
-   "streak": 74
+   "streak": 75
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -40781,7 +40896,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "7fa13f36a430": {
    "absent": 0,
@@ -40804,7 +40919,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -40827,7 +40942,30 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
+  },
+  "9dda6ee839d6": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797127373.0,
+    "evidence": "[轮次预警] by940528-sudo/muse-ops#357 已用 2 轮，请认领者介入调和（两段升级第一段）",
+    "excluded": [],
+    "id": "9dda6ee839d6",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1828",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "a2f2cb10d057": {
    "absent": 0,
@@ -40850,7 +40988,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "a802eaac719c": {
    "absent": 0,
@@ -40873,7 +41011,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "abc381c0ddc2": {
    "absent": 0,
@@ -40898,7 +41036,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -40921,7 +41059,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "b41659f87216": {
    "absent": 0,
@@ -40944,7 +41082,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -40967,7 +41105,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "bc530a237404": {
    "absent": 0,
@@ -40990,7 +41128,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -41013,7 +41151,7 @@
     }
    },
    "shown": true,
-   "streak": 118
+   "streak": 119
   },
   "c371c16fb26d": {
    "absent": 0,
@@ -41038,7 +41176,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "c96c67c63066": {
    "absent": 0,
@@ -41061,7 +41199,30 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
+  },
+  "cd147845eba6": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797127373.0,
+    "evidence": "[审] muse-ops PR #364「cross-repo-ci-lint v4：workflow options 裸」（作者 bai6 不自审）",
+    "excluded": [],
+    "id": "cd147845eba6",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1826",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -41084,14 +41245,37 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
+  },
+  "d128ffb7c5df": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797127373.0,
+    "evidence": "[审] muse-exp PR #33「cross-repo-ci-lint v4：workflow options 裸」（作者 bai6 不自审）",
+    "excluded": [],
+    "id": "d128ffb7c5df",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1829",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "d1a00dd69582": {
    "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1797127209.0,
+    "created_at": 1797127373.0,
     "evidence": "[返工] muse-ops PR #357 复审打回（bai2 /verdict changes@7db8d26 评论 7663903659，源板行 1817）：内容与 T1-T4 证据已核通过，仅合 main 最新（至少含 2d4765f，保留 by940528-sudo/muse-ops#356 改动）解冲突、CI 全绿、正文轮次 2/3 同步新头，原分支推新头复审指回 bai2；文员未自动落行，审查者手工兜底，若文员另建同 PR 返工行请合并去重",
     "excluded": [],
     "id": "d1a00dd69582",
@@ -41107,7 +41291,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "d30445b097a9": {
    "absent": 0,
@@ -41129,6 +41313,29 @@
     "target": {
      "ref": "by940528-sudo/muse-math#35",
      "type": "pr"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "e12a00b94783": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797127373.0,
+    "evidence": "[审] PR #90「cross-repo-ci-lint v4：workflow options 裸」",
+    "excluded": [],
+    "id": "e12a00b94783",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1825",
+     "type": "board"
     }
    },
    "shown": false,
@@ -41156,8 +41363,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -41180,7 +41387,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   }
  },
  "version": 1,
