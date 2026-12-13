@@ -126,6 +126,17 @@ def is_broadcast(row):
         BROADCAST_TITLE_PREFIXES)
 
 
+def hold_reason(row):
+    """行 meta hold（/hold 暂停原因，by940528-sudo/muse-ops#302）：
+    非空即 held——义务呈现挂起、回收/改派/SLA 跳过，/ready 或
+    claim 恢复时清除。只认机器字段，标题里的「暂停」不算数。"""
+    return parse_meta((row or {}).get("meta") or "").get("hold", "")
+
+
+def is_held(row):
+    return bool(hold_reason(row))
+
+
 def not_before(row):
     """行 meta not_before（最早可动 epoch，ops#286 板行 1807 裁定二）；
     与 due（截止）语义分开。无/坏值返回 0。标题里的日期不算数，
