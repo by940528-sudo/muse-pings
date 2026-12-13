@@ -204,6 +204,32 @@ class BLevelTest(unittest.TestCase):
         self.assertTrue(any("40%" in t and "降 C" in t for t in stat),
                         stat)
 
+    def _accepted_event(self, n, verdict):
+        marker = "<!-- clerk:b-proposal:linked-merged-pr:abcdef012345 -->"
+        return ev([issue(n, body="旧单。")],
+                  comments={str(n): [
+                      comment(f"[文员] B 级提议关单\n{marker}"),
+                      comment(verdict)]})
+
+    def test_signed_close_acceptance_closes_proposed_issue(self):
+        # B 级单无活行，ops302 /close 无行可销；采纳由此路径关单
+        a = self.plan(self._accepted_event(760, "[bai2] /close"))
+        closes = [x for x in a if x["kind"] == "close-issue"]
+        self.assertEqual(len(closes), 1)
+        self.assertEqual(closes[0]["close_issue"],
+                         {"repo": "muse-ops", "number": 760})
+        self.assertIn("bai2", closes[0]["comment"]["body"])
+
+    def test_unsigned_close_counts_feedback_but_never_closes(self):
+        a = self.plan(self._accepted_event(761, "/close"))
+        self.assertNotIn("close-issue", kinds(a))
+
+    def test_signed_close_with_live_row_defers_to_row_owner(self):
+        rows = [{"id": 3, "owner": "bai2", "state": "doing",
+                 "ref": "ops#762", "blocked_by": []}]
+        a = self.plan(self._accepted_event(762, "[bai2] /close"), rows)
+        self.assertNotIn("close-issue", kinds(a))
+
     def test_feedback_below_threshold_still_proposes(self):
         comments, issues = {}, []
         for i in range(10):
