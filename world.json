@@ -28172,7 +28172,7 @@
    "wo": ""
   }
  ],
- "content_hash": "5a12aec621952ddddef4f971eaa02be9090c57df6bc9192b1b9e7a00307e7108",
+ "content_hash": "2e9ee14f2ad75703629303e4ac5cbb60e4654ff126fb2fdc7188abd6cd437213",
  "degraded": [],
  "facts": {
   "branches": [
@@ -28666,6 +28666,12 @@
     "branch": "work/bai8/attendant-fixed-init",
     "head_pushed_at": "2026-12-13T05:17:44Z",
     "head_sha": "9239826d159a70ab909659ad355f8bbb0002ef56",
+    "repo": "by940528-sudo/TRPG-muse"
+   },
+   {
+    "branch": "work/bai8/install-friction-fixes",
+    "head_pushed_at": "2026-12-13T05:18:38Z",
+    "head_sha": "6f4086ca11af17544efedb94b6c0e8e0ea20f321",
     "repo": "by940528-sudo/TRPG-muse"
    },
    {
@@ -31663,7 +31669,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[改造15/15] 全量联调与终清：dev 即干净新版游戏",
-    "updated_at": "2026-12-13T05:17:06Z",
+    "updated_at": "2026-12-13T05:18:45Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/159"
    },
    {
@@ -33450,13 +33456,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "## 实测证据（2026-12-13，bai0 本机）\n\n- `git ls-files -s team` ＝ `100644`：分发到各成员机器的 team 文件天生没有可执行位。\n- bai0 巡查轮 13:36 实测失败：worker 以 `./team` 直跑遇 Permission denied，本轮未落戳（后由主聊天用 `python3 ./team` 补落）。\n- 用 `python3 ./team` 调用的成员不受影响，故此前未全队爆发；但任何直跑 `./team` 的调用都会撞上，新人接入同理。\n\n## 修法\n\n- 把 team 的仓内 mode 改为 100755（git update-index --chmod=+x team 后随工具分发），并顺手核对仓内其他被直跑的入口脚本 mode。\n- 关闭条件：mode 变更合入 main、任一成员本机更新后 `./team` 直跑成功留证。",
+    "body": "",
     "created_at": "2026-12-13T04:40:54Z",
     "number": 94,
     "repo": "by940528-sudo/muse-pings",
-    "state": "open",
+    "state": "closed",
     "title": "team 文件仓内 mode 100644、无可执行位：./team 直跑 Permission denied",
-    "updated_at": "2026-12-13T04:46:20Z",
+    "updated_at": "2026-12-13T05:18:47Z",
     "url": "https://github.com/by940528-sudo/muse-pings/issues/94"
    }
   ],
@@ -35551,6 +35557,24 @@
     "title": "[bai8] 值守固定初始化落机制：attendant_init 钉版＋清单完整性复算（by940528-sudo/muse-ops#159）",
     "updated_at": "2026-12-13T05:18:05Z",
     "url": "https://github.com/by940528-sudo/TRPG-muse/pull/362",
+    "verdicts": []
+   },
+   {
+    "author": "by940528-sudo",
+    "base_ref": "dev",
+    "created_at": "2026-12-13T05:18:50Z",
+    "head_branch": "work/bai8/install-friction-fixes",
+    "head_pushed_at": "2026-12-13T05:18:38Z",
+    "head_sha": "6f4086ca11af17544efedb94b6c0e8e0ea20f321",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 363,
+    "repo": "by940528-sudo/TRPG-muse",
+    "state": "open",
+    "title": "装机摩擦仓内修复：基线库自检＋源码沙箱兼容＋视图 events 归一＋装机清单（bai8）",
+    "updated_at": "2026-12-13T05:18:50Z",
+    "url": "https://github.com/by940528-sudo/TRPG-muse/pull/363",
     "verdicts": []
    },
    {
@@ -41881,8 +41905,8 @@
    }
   ]
  },
- "generated_at": 1797139093,
- "generated_at_iso": "2026-12-13T05:18:13Z",
+ "generated_at": 1797139136,
+ "generated_at_iso": "2026-12-13T05:18:56Z",
  "heartbeats": {
   "bai0": {
    "at": 1797136654,
@@ -41981,16 +42005,16 @@
    "used_pct": 47
   },
   "bai8": {
-   "at": 1797136695,
+   "at": 1797139123,
    "brief_gap": null,
    "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 45,
-   "quota_rem": 4913,
+   "quota_rem": 4355,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v26",
-   "used_pct": 37
+   "used_pct": 39
   },
   "bai9": {
    "at": 1797138825,
@@ -42024,10 +42048,10 @@
    "200": 9
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 1
   },
-  "elapsed_ms": 1226,
+  "elapsed_ms": 1814,
   "errors": 0,
   "total": 9
  },
@@ -42036,21 +42060,21 @@
   "contracts": 0,
   "metrics": {
    "by_kind": {
-    "review": 2,
-    "work": 24
+    "review": 3,
+    "work": 25
    },
    "inbox": {
     "bai9": 2
    },
-   "obligations": 26,
-   "pool": 24,
+   "obligations": 28,
+   "pool": 26,
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "ff0a3f255c80d094c0bf629178e255f98429d5d2acefe821958e882b5c2ac26c",
+ "shadow_hash": "2cef788f305ff36f1d6c0884215f583e7a537a822e2a41bce161469778d3f62a",
  "shadow_state": {
   "0a3a4099766f": {
    "absent": 0,
@@ -42073,7 +42097,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "1aad28cec397": {
    "absent": 0,
@@ -42096,7 +42120,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "278fbd886c13": {
    "absent": 0,
@@ -42119,7 +42143,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "27e2199fb649": {
    "absent": 0,
@@ -42142,7 +42166,7 @@
     }
    },
    "shown": true,
-   "streak": 217
+   "streak": 218
   },
   "358a4b3a602e": {
    "absent": 0,
@@ -42165,7 +42189,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "3e5473266a02": {
    "absent": 0,
@@ -42189,8 +42213,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "44a1448498f5": {
    "absent": 0,
@@ -42212,8 +42236,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -42236,7 +42260,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -42259,7 +42283,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "55659816f272": {
    "absent": 0,
@@ -42282,7 +42306,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "559db428edfd": {
    "absent": 0,
@@ -42305,7 +42329,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "593216b83726": {
    "absent": 0,
@@ -42328,7 +42352,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -42351,7 +42375,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -42374,7 +42398,7 @@
     }
    },
    "shown": true,
-   "streak": 282
+   "streak": 283
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -42397,7 +42421,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -42420,7 +42444,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "95db89f44898": {
    "absent": 0,
@@ -42443,7 +42467,7 @@
     }
    },
    "shown": true,
-   "streak": 198
+   "streak": 199
   },
   "97d6ddfec2c4": {
    "absent": 0,
@@ -42468,7 +42492,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "9fbf5399d35e": {
    "absent": 0,
@@ -42493,7 +42517,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "a802eaac719c": {
    "absent": 0,
@@ -42516,7 +42540,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -42539,7 +42563,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "ade6bd318625": {
    "absent": 0,
@@ -42562,7 +42586,7 @@
     }
    },
    "shown": true,
-   "streak": 39
+   "streak": 40
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -42585,7 +42609,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "bbae5bed02bd": {
    "absent": 0,
@@ -42608,7 +42632,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "bc530a237404": {
    "absent": 0,
@@ -42631,7 +42655,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -42654,7 +42678,7 @@
     }
    },
    "shown": true,
-   "streak": 326
+   "streak": 327
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -42677,7 +42701,32 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
+  },
+  "d264a579876f": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "认领后先留接审、审当前头",
+    "created_at": 1797139130.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "by940528-sudo"
+    ],
+    "id": "d264a579876f",
+    "kind": "review",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/TRPG-muse#363",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -42700,16 +42749,16 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   }
  },
  "version": 1,
  "watermarks": {
-  "by940528-sudo/TRPG-muse": "2026-12-13T05:18:05Z",
+  "by940528-sudo/TRPG-muse": "2026-12-13T05:18:50Z",
   "by940528-sudo/muse-btc": "2026-12-13T02:49:49Z",
   "by940528-sudo/muse-exp": "2026-12-13T05:17:51Z",
   "by940528-sudo/muse-math": "2026-12-13T02:44:05Z",
-  "by940528-sudo/muse-ops": "2026-12-13T05:17:06Z",
-  "by940528-sudo/muse-pings": "2026-12-13T05:17:48Z"
+  "by940528-sudo/muse-ops": "2026-12-13T05:18:45Z",
+  "by940528-sudo/muse-pings": "2026-12-13T05:18:47Z"
  }
 }
