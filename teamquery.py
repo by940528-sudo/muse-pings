@@ -16,6 +16,7 @@ import teamlib
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
 # QUERY_SCHEMA_VER=2（ops#131）：stuck findings 新增两型 PR 判据
 # 类别（pr_changes_no_rework / pr_head_no_review），字段只增不改义。
+# QUERY_SCHEMA_VER=6（by940528-sudo/muse-ops#379 板行 2330）：stuck findings 新增 long_pure_wait/stale_unblocked 两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段
 # QUERY_SCHEMA_VER=5（by940528-sudo/muse-ops#286 板行 1912/1924）：expected_waiting 增
 #   广播行项（kind=broadcast、broadcast_deadline，超 24h 再报）
 # QUERY_SCHEMA_VER=4（ops#286 板行 1808）：stuck 增 expected_waiting
@@ -418,6 +419,8 @@ _STUCK_LABEL = {
     "dispatch_stale": "派单悬置", "lease_expired": "租约过期",
     "owner_silent": "持活者静默", "blocker_idle": "blocker 静默卡人",
     "ready_unclaimed": "ready 无人认领",
+    "long_pure_wait": "长纯等待阻塞",
+    "stale_unblocked": "无阻塞超 3 小时未动",
     "dangling_block": "悬空门控", "cycle": "依赖成环",
     "pr_no_review_row": "open PR 无待审行",
     "board_gh_conflict": "板与 GitHub 打架",
