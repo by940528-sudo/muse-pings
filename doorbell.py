@@ -414,15 +414,14 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     mine, pool, source, deg, generated = world_inbox(
         root, member, now, fresh_sec=fresh_sec, transport=transport,
         derive_fn=derive_fn)
-    # 现算兜底本身是设计内路径，不算数据源 degraded（空轮可判）；
-    # 其余 degraded（fetch 失败/回退陈旧/全失败）才影响空轮判定。
+    # 现算兜底本身是设计内路径，该提示不算数据源 degraded（空轮可判）；
+    # 其余 degraded 一律影响空轮判定——含本地现算带回的数据源 degraded
+    # （活板 fetch/REST/戳读取失败等，义务集可能不完整）：义务皆空判
+    # unknown 不冒充空轮，有义务仍 False 并标注（板行 2049 返工）。
     source_degraded = [d for d in deg if "本地现算兜底" not in d]
     degraded += deg
     pool_ok = claimable_pool(pool, member)
-    empty = judge_empty(mine, pool_ok,
-                        source_degraded if source != "local-derive"
-                        else [d for d in source_degraded
-                              if "本地现算失败" in d])
+    empty = judge_empty(mine, pool_ok, source_degraded)
     prev = load_state(state_dir, member)
     digest, added, gone = compare_inbox(prev.get("ids"), mine, pool_ok)
     summary = {
