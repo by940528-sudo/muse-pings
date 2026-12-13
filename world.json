@@ -28422,19 +28422,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 1920,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1797144218,
    "meta": "idem=ff12725abdc7f6a3",
    "next": "",
    "owner": "bai9",
    "ref": "ops#378",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[用户点名] 把 IDENTITY.md 的 name 改成汉字代号「白九」，见 ops#378，证据齐自关",
-   "updated": 1797140077,
+   "updated": 1797140618,
    "wo": ""
   },
   {
@@ -28498,9 +28498,28 @@
    "title": "[记录核对] 工具全收后按 ops#379 全部评论逐项核问题是否已解决，未解决提修复方案经池审后修复，见 ops#379",
    "updated": 1797140607,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1924,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F286",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#286",
+   "src": "",
+   "state": "ready",
+   "title": "[实施] 按板行1912裁定（A变体）修patrol/stuck广播行误报：标题[全队]/[通知]前缀的pool ready广播行不报ready_unclaimed、归expected_waiting单列，超24h未关再报；可加meta机器标记与add入口、patrol认标记或前缀任一；spec/BRIEF同步广播行写法。验收：夹具覆盖广播行豁免/超24h再报/普通pool ready超龄仍报，复跑patrol对板行1755/1824/1837不再误报（或超龄时按新口径报），证据回by940528-sudo/muse-ops#286",
+   "updated": 1797140627,
+   "wo": ""
   }
  ],
- "content_hash": "7facca80d42bf0560121afc988b3d94b6197601b0389fc7d56257193008ab608",
+ "content_hash": "dac0e247f1497fd44396dc72a0defce2a233feb7b2fdda8f5ea4c55f398492e7",
  "degraded": [],
  "facts": {
   "branches": [
@@ -33834,7 +33853,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[记录] 全单排查发现的问题统一登记：工具全收后逐项核是否已解决",
-    "updated_at": "2026-12-13T05:43:12Z",
+    "updated_at": "2026-12-13T05:43:37Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/379"
    },
    {
@@ -42371,8 +42390,8 @@
    }
   ]
  },
- "generated_at": 1797140618,
- "generated_at_iso": "2026-12-13T05:43:38Z",
+ "generated_at": 1797140632,
+ "generated_at_iso": "2026-12-13T05:43:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1797139308,
@@ -42514,7 +42533,7 @@
    "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 521,
+  "elapsed_ms": 468,
   "errors": 0,
   "total": 6
  },
@@ -42524,22 +42543,24 @@
   "metrics": {
    "by_kind": {
     "re-review": 1,
-    "work": 26
+    "unblock": 1,
+    "work": 27
    },
    "inbox": {
     "bai1": 3,
+    "bai2": 1,
     "bai5": 1,
     "bai6": 1
    },
-   "obligations": 27,
-   "pool": 22,
+   "obligations": 29,
+   "pool": 23,
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "e38c87cdfe438f58e0218c9931d57b6123bde15ae0ebc2586fac280e397e1fc8",
+ "shadow_hash": "5bfb97ea945485ea8f7bb639f51e784352dd68963f386188487b5eaa402c20d0",
  "shadow_state": {
   "0a6f8f31467e": {
    "absent": 0,
@@ -42561,8 +42582,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "1aad28cec397": {
    "absent": 0,
@@ -42585,7 +42606,30 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
+  },
+  "229bdf0dca3e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797140627.0,
+    "evidence": "[实施] 按板行1912裁定（A变体）修patrol/stuck广播行误报：标题[全队]/[通知]前缀的pool ready广播行不报ready_unclaimed、归expected_waiting单列，超24h未关再报；可加meta机器标记与add入口、patrol认标记或前缀任一；spec/BRIEF同步广播行写法。验收：夹具覆盖广播行豁免/超24h再报/普通pool ready超龄仍报，复跑patrol对板行1755/1824/1837不再误报（或超龄时按新口径报），证据回by940528-sudo/muse-ops#286",
+    "excluded": [],
+    "id": "229bdf0dca3e",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1924",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "278fbd886c13": {
    "absent": 0,
@@ -42608,7 +42652,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "27e2199fb649": {
    "absent": 0,
@@ -42631,7 +42675,7 @@
     }
    },
    "shown": true,
-   "streak": 249
+   "streak": 250
   },
   "34ba594dd2ec": {
    "absent": 0,
@@ -42654,7 +42698,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -42677,7 +42721,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -42700,7 +42744,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "506d30bb6fcb": {
    "absent": 0,
@@ -42725,7 +42769,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "55659816f272": {
    "absent": 0,
@@ -42748,7 +42792,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "559db428edfd": {
    "absent": 0,
@@ -42771,7 +42815,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "593216b83726": {
    "absent": 0,
@@ -42794,7 +42838,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "5a62f424d60e": {
    "absent": 0,
@@ -42817,7 +42861,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "5be94627af36": {
    "absent": 0,
@@ -42839,8 +42883,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "61590356b81f": {
    "absent": 0,
@@ -42863,7 +42907,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -42886,7 +42930,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -42909,7 +42953,7 @@
     }
    },
    "shown": true,
-   "streak": 314
+   "streak": 315
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -42932,7 +42976,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -42955,7 +42999,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "95db89f44898": {
    "absent": 0,
@@ -42978,7 +43022,7 @@
     }
    },
    "shown": true,
-   "streak": 230
+   "streak": 231
   },
   "a802eaac719c": {
    "absent": 0,
@@ -43001,7 +43045,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "ab2f00c62fe0": {
    "absent": 0,
@@ -43024,7 +43068,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -43047,7 +43091,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43070,7 +43114,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43093,7 +43137,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "bc530a237404": {
    "absent": 0,
@@ -43116,7 +43160,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -43139,7 +43183,7 @@
     }
    },
    "shown": true,
-   "streak": 358
+   "streak": 359
   },
   "c62d445391bf": {
    "absent": 0,
@@ -43162,7 +43206,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43185,7 +43229,30 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
+  },
+  "e54c63333303": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1797140618.0,
+    "evidence": "[用户点名] 把 IDENTITY.md 的 name 改成汉字代号「白九」，见 ops#378，证据齐自关",
+    "excluded": [],
+    "id": "e54c63333303",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "1920",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -43208,7 +43275,7 @@
     }
    },
    "shown": true,
-   "streak": 384
+   "streak": 385
   }
  },
  "version": 1,
@@ -43217,7 +43284,7 @@
   "by940528-sudo/muse-btc": "2026-12-13T02:49:49Z",
   "by940528-sudo/muse-exp": "2026-12-13T05:23:50Z",
   "by940528-sudo/muse-math": "2026-12-13T02:44:05Z",
-  "by940528-sudo/muse-ops": "2026-12-13T05:43:36Z",
+  "by940528-sudo/muse-ops": "2026-12-13T05:43:37Z",
   "by940528-sudo/muse-pings": "2026-12-13T05:28:20Z"
  }
 }
