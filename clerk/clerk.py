@@ -2610,7 +2610,21 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
     返工交件信号（作者请复审帖，或返工行窗口内 done），或其间
     有 approve 开新周期，才计轮；无信号＝审的是在途新头，流程
     账不计轮，来源键落 meta.rounds_skip 留痕防后来重计。已计
-    过轮的存量事件（rounds_src 在册）不回头改账，纠正走裁决。"""
+    过轮的存量事件（rounds_src 在册）不回头改账，纠正走裁决。
+    同头同结论去重（板行 2244）：同一审查人对同一头（绑头 sha
+    前 7 位）重提同一打回结论（理由，理由已空白归一）只计
+    一轮——机读行补提等机械重提不是新一轮审查，期间哪怕有返工
+    交件信号也不计（头没变即无新代码可审）；重复来源落
+    rounds_skip 留痕。未绑头的 verdict 判不准是否同头，不去重，
+    仍走交件门。同头不同结论（理由不同）照常按新事件判读。
+    去重键只登记真正计过轮的事件（本轮新计，或已在 rounds_src
+    的存量已计）：in_transit skip（首提审在途新头、根本没计过）
+    与 rounds_skip 存量 skip 都不登记——否则作者交件后审查人
+    同头同结论重提会被误当重复吞掉、该头这一轮永不计数
+    （板行 2286，bai4 打回 7672551759）。approve 开新周期后
+    同头同结论再打回是新周期的新判读，同样不去重、照交件门
+    计轮（approve 本身即开新周期信号）；该次计轮后无新 approve
+    的同头同结论重提仍去重。"""
     actions = []
     members = _members(rows, stamps)
     pr_comments = data.get("pr_comments") or {}
@@ -2641,7 +2655,8 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
         all_verdicts = _xrepo_verdicts(comments, author,
                                        members, expected)
         events = [{"event": "打回", "signer": v["signer"],
-                   "cid": v["cid"], "ts": v["ts"]}
+                   "cid": v["cid"], "ts": v["ts"],
+                   "sha": v.get("sha"), "reason": v.get("reason") or ""}
                   for v in all_verdicts if v["action"] == "changes"]
         events += _xrepo_round_cmds(comments, author, members,
                                     parties)
@@ -2658,6 +2673,8 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
         skip = _rounds_skip_set(ref_rows)
         new_events, new_skips = [], []
         prev_changes_ts = None
+        # 同头同结论去重键 -> 该键真正计轮的时刻（板行 2244/2286）
+        verdict_keys = {}
         approve_ts = [v["ts"] for v in all_verdicts
                       if v["action"] != "changes" and v["ts"]]
         for e in events:
@@ -2670,6 +2687,24 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
                     bookkeep.with_round_src(meta, src_key, used)
                     new_events.append((e, used))
                 continue
+            dedup_key = None
+            if e.get("sha"):
+                dedup_key = (e["signer"], e["sha"][:7],
+                             e.get("reason") or "")
+            if dedup_key is not None and dedup_key in verdict_keys \
+                    and not any(
+                        verdict_keys[dedup_key] is not None
+                        and verdict_keys[dedup_key] < t
+                        <= (e["ts"] or 0) for t in approve_ts):
+                # 同头同结论重提（机读行补提等）：不计轮、不更新
+                # 上一打回时刻（同一事件），来源落 rounds_skip。
+                # 已在 rounds_src 的存量重复不回头改账，只跳过。
+                # 计轮后有 approve 开新周期则不走这里：新周期
+                # 同头同结论再打回是新判读，照交件门计轮。
+                if src_key not in seen and src_key not in skip:
+                    skip.add(src_key)
+                    new_skips.append({**e, "skip_why": "dup"})
+                continue
             in_transit = (
                 prev_changes_ts is not None
                 and not any(prev_changes_ts < t <= (e["ts"] or 0)
@@ -2678,9 +2713,21 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
                     ref_rows, comments, author,
                     prev_changes_ts, e["ts"]))
             prev_changes_ts = e["ts"] or prev_changes_ts
-            if src_key in seen or src_key in skip:
+            if src_key in seen:
+                # 存量已计事件：登记去重键（其后同头同结论
+                # 重提才判得准重复），不重复计轮。
+                if dedup_key is not None:
+                    verdict_keys[dedup_key] = e["ts"]
+                continue
+            if src_key in skip:
+                # rounds_skip 存量（在途 skip／重复 skip）没计过
+                # 轮，不登记去重键：交件后同头同结论重提须能
+                # 计新轮；重复 skip 的原计轮事件在全集重演中
+                # 先到、已登记，不靠本条登记。
                 continue
             if in_transit:
+                # 在途 skip 不登记去重键（板行 2286）：首提没
+                # 计过，交件后同头同结论重提照交件门计轮。
                 skip.add(src_key)
                 new_skips.append(e)
                 continue
@@ -2688,13 +2735,19 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
             seen[src_key] = used
             bookkeep.with_round_src(meta, src_key, used)
             new_events.append((e, used))
+            if dedup_key is not None:
+                verdict_keys[dedup_key] = e["ts"]
         if new_skips:
             meta["rounds_skip"] = ",".join(sorted(skip)[-20:])
             for e in new_skips:
+                why = ("与先前同头同结论打回重复（重提不重复计轮，"
+                       "板行 2244）"
+                       if e.get("skip_why") == "dup" else
+                       "审的是返工未交件的在途新头，不计轮"
+                       "（by940528-sudo/muse-ops#401）")
                 actions.append(noop(
                     f"跨仓计轮 {repo} PR #{n}：打回评论 {e['cid']} "
-                    f"审的是返工未交件的在途新头，不计轮"
-                    f"（by940528-sudo/muse-ops#401）"))
+                    f"{why}"))
             if not new_events:
                 actions.append({
                     "kind": "rounds-skip",
