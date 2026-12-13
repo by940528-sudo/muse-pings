@@ -940,6 +940,11 @@ def b_level_proposals(facts, contracts, board, records=None):
                   for c in contracts or [] if c.get("close_when")}
     live_refs = set()
     for r in board or []:
+        # 文员 B 级提议行（src=b-proposal-<单号>，ops#438）是提议
+        # 本身的待判行，不算「有人在办」的活行覆盖：否则提议行一
+        # 落，后续新证据提议与采纳关单都被自己挡住。
+        if str(r.get("src") or "").startswith("b-proposal-"):
+            continue
         if r.get("state") in ("ready", "doing", "open", "claimed"):
             for v in (r.get("ref"), r.get("wo")):
                 if not v:
