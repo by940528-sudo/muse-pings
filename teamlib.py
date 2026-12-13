@@ -857,8 +857,8 @@ def route_lines():
              f"{'、'.join(main_repos)} 无 dev、PR 一审直合 main）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态"
              "合进自己分支、冲突解完，确认无冲突才提审；"
-             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发，"
-             "bai0 直审、自改自合，不走池审，"
+             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发、"
+             "池审一审通过后 bai0 实装（bai0 只触发与实装，不直审自合），"
              f"游戏仓合完放行 bai0 拉取并更新游戏空间（{'／'.join(dev_repos)} "
              "合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main "
              "即生效，自动更新读 origin/main）。")

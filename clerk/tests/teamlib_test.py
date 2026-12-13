@@ -232,7 +232,7 @@ class RouteLinesTest(unittest.TestCase):
                    "落 pool 行不指人", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
                    "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发",
-                   "bai0 直审", "不走池审", "更新游戏空间", "合入目标分支",
+                   "池审一审通过后 bai0 实装", "不直审自合", "更新游戏空间", "合入目标分支",
                    "TRPG-muse 与 muse-btc 走 dev",
                    "muse-ops、muse-exp、muse-math、muse-pings 无 dev、PR 一审直合 main",
                    "origin/main"):
