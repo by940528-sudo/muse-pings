@@ -51,6 +51,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import derive as derive_mod  # noqa: E402 纯函数核心（1A）
+import teamlib  # noqa: E402 fetch 显式 refspec 唯一实现
 
 SHADOW_VERSION = 1
 LATENCY_SAMPLE_CAP = 500
@@ -291,7 +292,7 @@ def publish_files(root, files, digest, branch="world", push=True):
     返回 {published, commit, degraded, reason}。"""
     degraded = []
     if push:
-        _git(root, ["fetch", "-q", "origin", branch])
+        _git(root, teamlib.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
     parent = ""
     for ref in (f"origin/{branch}", f"refs/heads/{branch}"):
         rc, out = _git(root, ["rev-parse", "--verify", "-q", ref])
@@ -403,7 +404,7 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
     import worldio  # 1B 适配层；缺失即明确报错，不冒充影子在跑
     if now is None:
         now = int(time.time())
-    _git(root, ["fetch", "-q", "origin", branch])
+    _git(root, teamlib.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
     prev_text = read_branch_file(root, branch, "world.json")
     prev = None
     prev_state = None

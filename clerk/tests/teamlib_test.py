@@ -490,6 +490,31 @@ class BlockingLinesTest(unittest.TestCase):
         self.assertLessEqual(teamlib.INTERVAL_UNDER_MIN, 15)
 
 
+
+class FetchRefspecTest(unittest.TestCase):
+    """单分支克隆裸 fetch 不更新 origin/stamps（2026-12-13 bai8 实测：
+    origin/stamps 冻在接入首戳 18 小时，round_gap 累计、brief_gap
+    永不清除）。读 origin/<branch> 前的 fetch 一律显式 refspec。"""
+
+    def test_fetch_args_explicit_refspec(self):
+        self.assertEqual(
+            teamlib.fetch_args("main", "stamps"),
+            ["fetch", "-q", "origin",
+             "+refs/heads/main:refs/remotes/origin/main",
+             "+refs/heads/stamps:refs/remotes/origin/stamps"])
+        self.assertEqual(teamlib.fetch_refspec("world"),
+                         "+refs/heads/world:refs/remotes/origin/world")
+
+    def test_no_bare_fetch_outside_teamlib(self):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "..", "..")
+        for rel in ("team", "clerk/clerk.py", "worldio.py",
+                    "worldbuild.py"):
+            with open(os.path.join(root, rel), encoding="utf-8") as f:
+                src = f.read()
+            self.assertNotIn('"fetch", "-q", "origin"', src, rel)
+            self.assertNotIn("['fetch', '-q', 'origin'", src, rel)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

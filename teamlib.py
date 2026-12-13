@@ -70,6 +70,27 @@ def is_review_row(row):
     return (row.get("title") or "").startswith(REVIEW_TITLE_PREFIXES)
 
 
+# ---------- git fetch 显式 refspec（唯一实现） ----------
+
+def fetch_refspec(branch):
+    """把远端分支拉到 refs/remotes/origin/<branch> 的显式 refspec。
+
+    读 origin/<branch> 前的 fetch 必须带它，不许只写 `git fetch origin`
+    或 `git fetch origin <branch>`：单分支克隆（--single-branch 或接入时
+    手工窄克隆）的 remote.origin.fetch 只有 main 一条，裸 fetch 返回 0
+    却不更新 origin/stamps 之类引用，本地视图冻结在克隆时刻且不报错
+    ——2026-12-13 bai8 实测：origin/stamps 冻在接入首戳 18 小时，
+    round_gap 每轮按冻结点累计、brief_ver 恒为旧版致 brief_gap: partial
+    永不清除，全队戳龄判读同受影响。显式 refspec 与克隆配置无关，
+    任何克隆形态都真更新。"""
+    return f"+refs/heads/{branch}:refs/remotes/origin/{branch}"
+
+
+def fetch_args(*branches):
+    """git fetch 参数表：fetch -q origin <每分支显式 refspec>。"""
+    return ["fetch", "-q", "origin"] + [fetch_refspec(b) for b in branches]
+
+
 # ---------- 板行 ----------
 
 def clean_field(s):
