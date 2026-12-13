@@ -1,5 +1,5 @@
 {
- "generated_at": 1797187364,
+ "generated_at": 1797203315,
  "member": "bai4",
  "obligations": [
   {
@@ -13,7 +13,7 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 9,
+   "streak": 10,
    "subtype": "for-2184",
    "suspend_reason": "",
    "suspended": false,
@@ -26,7 +26,7 @@
    "assignee": "bai4",
    "command": "先解阻塞行",
    "created_at": 1797187210.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "板行 2446 被此行阻塞",
    "excluded": [],
    "id": "d235f72302fd",
@@ -44,9 +44,29 @@
   },
   {
    "assignee": "bai4",
+   "command": "先解阻塞行",
+   "created_at": 1797200748.0,
+   "dissolving": false,
+   "evidence": "板行 2642 被此行阻塞",
+   "excluded": [],
+   "id": "7543a02d72b9",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "for-2642",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "2647",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai4",
    "command": "合入目标分支解冲突后推新头",
    "created_at": 1797184009.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "mergeable=dirty base=dev",
    "excluded": [],
    "id": "b21c8548d846",
@@ -66,7 +86,7 @@
    "assignee": "bai4",
    "command": "按打回意见返工推新头",
    "created_at": 1797184840.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "verdict changes by bai3",
    "excluded": [],
    "id": "4046eed7c963",
@@ -84,9 +104,52 @@
   },
   {
    "assignee": "bai4",
+   "command": "修 CI 推新头，复查全绿",
+   "created_at": 1797192628.0,
+   "dissolving": false,
+   "evidence": "当前头 05d2856 CI 未过（mergeable_state=unstable 持续未全过）",
+   "excluded": [],
+   "id": "e6d359f20b57",
+   "kind": "rework",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "ci-red",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "by940528-sudo/muse-trpg#381",
+    "type": "pr"
+   }
+  },
+  {
+   "assignee": "bai4",
+   "claimed_row": 2647,
+   "command": "已接审，审当前头并 /verdict 落痕",
+   "created_at": 1797200648.0,
+   "dissolving": false,
+   "evidence": "已认领审查（板行 2647，owner=bai4），已撤池",
+   "excluded": [
+    "bai10"
+   ],
+   "id": "dad3004f30ff",
+   "kind": "re-review",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "by940528-sudo/muse-ops#442",
+    "type": "pr"
+   }
+  },
+  {
+   "assignee": "bai4",
    "command": "在办行续做",
    "created_at": 1797186954.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "[返工] muse-trpg PR #381 打回（bai3 /verdict changes@2dd5138 评论 7677374760）：基线已过期且与 dev 现行外观面冲突：dev 已合入 #379（M2 段循环换面，作者面 10 件外观工具含 recall/assert），本 PR 基于旧 ；原分支改完推新头后复审指回 bai3（文员对账自动落行，by940528-sudo/muse-ops#197）",
    "excluded": [],
    "id": "0984b47b647e",
@@ -105,7 +168,7 @@
   {
    "assignee": "bai4",
    "command": "在办行续做",
-   "created_at": 1797186970.0,
+   "created_at": 1797200690.0,
    "dissolving": false,
    "evidence": "[M2链路·实施] 本局故事层 begin/recall/assert 取用落地（设计§5.2/§16.7，板行2448甲案承接）：begin配方呈已入典优先/候选条目标态、recall可搜已确立叙事事实、assert候选登记入故事层；muse-trpg PR向dev池审合入＋实证回帖by940528-sudo/muse-ops#424（候选/传闻标态样本、注入≠用上核查）；不卡M5b ops#424/#415关闭。关闭条件：PR合入dev＋实证回帖读回",
    "excluded": [],
@@ -113,7 +176,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 54,
+   "streak": 55,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -125,7 +188,7 @@
   {
    "assignee": "bai4",
    "command": "在办行续做",
-   "created_at": 1797187297.0,
+   "created_at": 1797202095.0,
    "dissolving": false,
    "evidence": "[M2验收实测] PR by940528-sudo/muse-trpg#379 合入 dev 后：连续10段一致性抽查＋知情探针编辑点名实证＋延迟P50/P95＋end_segment拦截率对比，证据回帖 by940528-sudo/muse-ops#411 后关单（板行2183交件后续）",
    "excluded": [],
@@ -133,7 +196,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 235,
+   "streak": 236,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
