@@ -37,6 +37,13 @@ import re
 from urllib.parse import unquote
 from datetime import datetime, timezone
 
+def _member_sort_key(name):
+    """代号按编号数值排（bai10/bai11 不排到 bai2 前）；与
+    teamlib.member_sort_key 同口径，本模块零 IO 不 import teamlib。"""
+    m = re.fullmatch(r"bai(\d+)", name or "")
+    return (0, int(m.group(1)), "") if m else (1, 0, name or "")
+
+
 # ---------------------------------------------------------------- 谓词库
 
 PREDICATES = ("pr_merged", "issue_closed", "verdict", "time",
@@ -503,7 +510,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                                if bhold else "")))
 
     # --- degraded：心跳过期/能力降级，进池且涉事排除（§4.1）
-    for member, hb in sorted((heartbeats or {}).items()):
+    for member, hb in sorted((heartbeats or {}).items(),
+                             key=lambda kv: _member_sort_key(kv[0])):
         at = parse_time((hb or {}).get("at"))
         if (hb or {}).get("degraded") or \
                 (at is not None and now - at > HEARTBEAT_STALE):
@@ -604,7 +612,8 @@ def derive(facts, board, contracts, heartbeats, now, prev=None):
                             "ref": f"{c.get('repo')}#{c.get('number')}",
                             "default": decide["default"]})
     metrics = {"obligations": len(present), "pool": len(pool),
-               "inbox": {m: len(v) for m, v in sorted(inbox.items())},
+               "inbox": {m: len(v) for m, v in sorted(
+                inbox.items(), key=lambda kv: _member_sort_key(kv[0]))},
                "suspended": sum(1 for o in present if o["suspended"]),
                "by_kind": {k: sum(1 for o in present if o["kind"] == k)
                            for k in sorted({o["kind"] for o in present})}}
