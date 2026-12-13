@@ -55,7 +55,7 @@
                                           # 全仓开放 PR 评论（ops#197
                                           # verdict 返工/复审对账证据面）；
                                           # 读取失败该号值为 None
-      "pr_heads": {"<PR号>": {"sha", "ts"}},  # 仅评论含 /verdict
+      "pr_heads": {"<PR号>": {"sha", "ts", "head_branch"}},  # 仅评论含 /verdict
                                           # 字样的开放 PR 补取（头提交
                                           # committer 时刻 ISO）；读取
                                           # 失败该号值为 None
@@ -274,6 +274,9 @@ class XRepoSource:
                     "sha": sha, "ts": ts,
                     "mergeable_state": d.get("mergeable_state") or "",
                     "checks": checks, "checks_error": checks_error}
+                _hb = (d.get("head") or {}).get("ref") or ""
+                if _hb:
+                    entry["pr_checks"][str(n)]["head_branch"] = _hb
 
     @staticmethod
     def _comment_item(c):
@@ -325,6 +328,9 @@ class XRepoSource:
                           or (commit.get("author") or {}).get("date")
                           or "")
                     entry["pr_heads"][str(n)] = {"sha": sha, "ts": ts}
+                    _hb = (d.get("head") or {}).get("ref") or ""
+                    if _hb:
+                        entry["pr_heads"][str(n)]["head_branch"] = _hb
                 except Exception as e:
                     entry["pr_heads"][str(n)] = None
                     entry["degraded"].append(

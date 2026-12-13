@@ -29,13 +29,16 @@ decide/stale-lease/conflict/degraded。斜杠命令（by940528-sudo/muse-ops#302
 谓词读板行 meta.human_done 落痕（/done human: 写入，条目带全称 ref 与
 合同 ref 对齐）。呈现两路（去值日口径 ops#323/#324）：
 已认领/定向义务进本人 inbox，待认领进 pool（decide/degraded 同样进池、
-涉事排除）；decider=bai0|user 不进池不产 duty，进 relay 转达清单。
+涉事排除）；decider=bai0|user 不产 decide duty，进 relay 转达清单（引擎攒页、
+送达义务进池认领、超时回池，呈现与判读在 wakebrief，ops#308）。
 """
 import hashlib
 import json
 import re
 from urllib.parse import unquote
 from datetime import datetime, timezone
+
+import teamlib  # noqa: E402 租约/degraded 判据唯一正本（纯函数，无 IO）
 
 # ---------------------------------------------------------------- 谓词库
 
@@ -128,8 +131,16 @@ class Facts:
         return self.issues.get((m.group(1), int(m.group(2)))) if m else None
 
 
-def _tri(value, reason=""):
-    return {"value": value, "reason": reason}
+def _tri(value, reason="", link=""):
+    return {"value": value, "reason": reason, "link": link}
+
+
+def _fact_link(kind, ref):
+    m = _REF.match(str(ref or ""))
+    if not m:
+        return ""
+    return (f"https://github.com/{m.group(1)}/"
+            f"{'pull' if kind == 'pr' else 'issues'}/{m.group(2)}")
 
 
 def current_verdict(pr):
@@ -245,18 +256,22 @@ def eval_predicate(pred, facts, now, ctx=None, board=None):
         issue = fx.issue(args[0])
         if issue is None:
             return _tri(None, f"工单事实未取到: {args[0]}")
-        return _tri(issue.get("state") == "closed")
+        return _tri(issue.get("state") == "closed",
+                    link=issue.get("url") or _fact_link("issue", args[0]))
     pr = fx.pr(args[0])
     if pr is None:
         return _tri(None, f"PR 事实未取到: {args[0]}")
     if name == "pr_merged":
         # into 省略＝合入其 base_ref 即落地（§2.2），不硬编码 main
+        link = pr.get("url") or _fact_link("pr", args[0])
         if not pr.get("merged_at"):
-            return _tri(False, "未合入")
+            return _tri(False, "未合入", link)
         into = kw.get("into")
         if into and pr.get("base_ref") != into:
-            return _tri(False, f"合入 {pr.get('base_ref')} 非 {into}")
-        return _tri(True)
+            return _tri(False, f"合入 {pr.get('base_ref')} 非 {into}", link)
+        # into 省略：合入其 base_ref 即落地，回执写明实际目标分支
+        return _tri(True, f"已合入 {pr.get('base_ref') or '目标分支'}"
+                    f"（{pr.get('merged_at')}）", link)
     if name == "verdict":
         want = args[1] if len(args) > 1 else kw.get("value", "approve")
         v, why = current_verdict(pr)
@@ -297,6 +312,14 @@ APPEAR_STREAK = 2        # 义务出现须持续 ≥2 次 derive（§2.4 防抖�
 APPEAR_AGE = 300         # 或已持续 ≥5 分钟
 CONFLICT_POOL_AFTER = 3600   # 作者缺席/久等转 pool 阈值（§2.4 第 4 点）
 HEARTBEAT_STALE = 3600
+HEARTBEAT_STALE_SLOW = 7200   # 45 分钟档（bai0 恒 45／超 √t 线）放宽 ≥2 小时
+POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 teamlib.AUTO_ASSIGN_EXCLUDED 同口径；derive 零 IO 不 import teamlib，此处镜像常量、改口径两处同改）
+
+
+def heartbeat_stale_sec(member, hb=None):
+    """心跳过期时限：判据正本 teamlib.heartbeat_stale_sec（bai0/45
+    档 ≥2 小时、其余下限 1 小时），此处只转调不另写一份。"""
+    return teamlib.heartbeat_stale_sec(member, hb)
 
 
 def _ob(kind, target_type, target, created, assignee=None, pool=False,
@@ -313,7 +336,11 @@ def _ob(kind, target_type, target, created, assignee=None, pool=False,
 
 
 def claimable_by(ob, member):
-    """池义务认领资格：涉事排除（decide/degraded/审查作者不可认领）。"""
+    """池义务认领资格：涉事排除（decide/degraded/审查作者不可认领）；
+    bai0 不认领池任务（ops#361），池义务对 bai0 恒不可认领，
+    点名义务走 assignee 进本人收件箱、不经本函数。"""
+    if member in POOL_EXCLUDED:
+        return False
     return bool(ob.get("pool")) and member not in ob.get("excluded", [])
 
 
@@ -419,7 +446,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
         if c.get("close_when") and close_ok:
             obs.append(_ob("close", "issue", ref, created, pool=True,
                            evidence="close_when 全真: " + "; ".join(
-                               d["pred"] for d in close_detail),
+                               f"{d['pred']}=true" for d in close_detail),
                            command="证据齐关单", origin=origin,
                            **_hold_susp(ref)))
             continue
@@ -448,7 +475,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
             if decider in ("bai0", "user"):
                 relay.append({"ref": ref, "decider": decider,
                               "question": decide.get("question", ""),
-                              "due": decide.get("due")})
+                              "due": decide.get("due"),
+                              "origin": origin, "created_at": created})
             else:
                 obs.append(_ob(
                     "decide", "issue", ref, created, pool=True,
@@ -476,14 +504,25 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            command="池内认领", **susp))
         elif state in ("doing", "claimed") and r.get("owner") \
                 and r.get("owner") != "pool":
-            lease = float(r.get("lease_until") or 0)
-            if lease and lease < now and not _branch_fresh(fx, r, now):
-                obs.append(_ob("stale-lease", "board", str(r.get("id")),
-                               lease, pool=True,
-                               excluded=[r["owner"]],
-                               evidence=f"租约过期 owner={r['owner']} "
-                                        "且分支无新推送",
-                               command="送回池供认领，原行留痕", **susp))
+            pushed, known = _branch_fact(fx, r)
+            verdict = teamlib.lease_verdict(
+                r, now, branch_pushed_at=pushed,
+                branch_fact_known=known)
+            if verdict["unknown"]:
+                notes.append(
+                    f"板行 {r.get('id')} 分支 {r.get('branch')} 推送"
+                    "事实 unknown，stale-lease 不判（不误判）")
+            if verdict["stale"]:
+                lease = float(r.get("lease_until") or 0)
+                ob = _ob("stale-lease", "board", str(r.get("id")),
+                         lease, pool=True,
+                         excluded=[r["owner"]],
+                         evidence=f"租约过期 owner={r['owner']} "
+                                  "且分支无新推送（双条件）",
+                         command="送回池供认领，原行留痕", **susp)
+                ob["from_owner"] = r["owner"]
+                ob["expected_gen"] = r.get("gen")
+                obs.append(ob)
             else:
                 obs.append(_ob("work", "board", str(r.get("id")), created,
                                assignee=r["owner"],
@@ -504,13 +543,13 @@ def _candidates(fx, board, contracts, heartbeats, now):
 
     # --- degraded：心跳过期/能力降级，进池且涉事排除（§4.1）
     for member, hb in sorted((heartbeats or {}).items()):
-        at = parse_time((hb or {}).get("at"))
-        if (hb or {}).get("degraded") or \
-                (at is not None and now - at > HEARTBEAT_STALE):
+        at = parse_time((hb or {}).get("at", (hb or {}).get("epoch")))
+        verdict = teamlib.degraded_verdict(member, hb, now)
+        if verdict["degraded"]:
             obs.append(_ob("degraded", "member", member,
                            at or now, pool=True, subtype="heartbeat",
                            excluded=[member],
-                           evidence=(hb or {}).get("reason")
+                           evidence=verdict["reason"]
                            or "心跳过期/能力降级",
                            command="池内认领处置（涉事成员除外）"))
     # 同 id 去重（unblock 多等待者保留最早）
@@ -525,22 +564,218 @@ def _candidates(fx, board, contracts, heartbeats, now):
 def _heartbeat_gone(heartbeats, member, now):
     if not member or not heartbeats or member not in heartbeats:
         return False
-    at = parse_time((heartbeats[member] or {}).get("at"))
-    return at is not None and now - at > HEARTBEAT_STALE
+    hb = heartbeats[member] or {}
+    at = parse_time(hb.get("at"))
+    return at is not None and now - at > heartbeat_stale_sec(member, hb)
+
+
+def _branch_fact(fx, row):
+    """行声明分支 -> (最新推送 epoch|None, 事实是否确知)。事实面有
+    该分支条目即确知（同名跨仓取最新推送，保守续期）；无条目＝
+    unknown，交 teamlib.lease_verdict 不误判。"""
+    branch = row.get("branch")
+    if not branch:
+        return None, True
+    hits = [parse_time(b.get("head_pushed_at"))
+            for (repo, name), b in fx.branches.items() if name == branch]
+    hits = [h for h in hits if h is not None]
+    if hits:
+        return int(max(hits)), True
+    return None, False
 
 
 def _branch_fresh(fx, row, now):
-    branch = row.get("branch")
-    if not branch:
-        return False
-    for (repo, name), b in fx.branches.items():
-        if name == branch:
-            pushed = parse_time(b.get("head_pushed_at"))
-            return pushed is not None and now - pushed <= 2700
-    return False
+    pushed, _known = _branch_fact(fx, row)
+    return pushed is not None and now - pushed <= 2700
 
 
-def derive(facts, board, contracts, heartbeats, now, prev=None):
+# ---------------------------------------------------------------- 自动关单
+# 设计 §5/§9 Phase 3 任务 3（by940528-sudo/muse-ops#303）：A 级自动
+# 关单（close_when 全真＋稳定期＋逐项回执）、开关降 B 级提议、无合同
+# 旧单 B 级提议＋反馈回路（驳回率超阈值自动降 C）。本节纯函数，
+# 执行（关单/发提议评论）归 IO 层（文员扫描）。
+
+REJECT_RATE_LIMIT = 0.30     # §5 初值：驳回率超 30% 降 C
+REJECT_MIN_SAMPLE = 10       # §5 初值：样本 ≥10 才判
+RULE_LINKED_MERGED_PR = "linked-merged-pr"
+RULE_CLOSE_WHEN = "close-when"
+
+
+def contract_version(contract):
+    """合同版本：机读头原文哈希（worldbuild 解析时带 version）优先，
+    无原文时以 close_when/needs 规范化内容哈希——条件变更即新版本，
+    回执与稳定期标记引用版本号（§2.1）。"""
+    v = (contract or {}).get("version")
+    if v:
+        return str(v)
+    core = {"close_when": list((contract or {}).get("close_when") or []),
+            "needs": list((contract or {}).get("needs") or [])}
+    return hashlib.sha256(json.dumps(
+        core, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def close_receipt(ref, contract, detail, streak):
+    """A 级关单逐项回执（§5：谓词逐项取值、合同版本、事实链接）。"""
+    return {"ref": ref, "contract_version": contract_version(contract),
+            "streak": streak,
+            "predicates": [{"pred": d["pred"], "value": d["value"],
+                            "reason": d.get("reason", ""),
+                            "link": d.get("link", "")} for d in detail]}
+
+
+def close_receipt_body(receipt, pending=False):
+    """回执评论正文。pending=True 为稳定期观察标记（第 1 次全真，
+    下一轮复核仍全真才关）；False 为关单回执。机读标记行供 IO 层
+    跨轮认稳定期与幂等，key 含合同版本＋证据摘要——条件/证据变
+    即新标记、稳定期重置。"""
+    lines = []
+    for p in receipt["predicates"]:
+        val = {True: "true", False: "false", None: "unknown"}[p["value"]]
+        line = f"- `{p['pred']}` = {val}"
+        if p.get("reason"):
+            line += f"（{p['reason']}）"
+        if p.get("link"):
+            line += f" {p['link']}"
+        lines.append(line)
+    ev = hashlib.sha256(json.dumps(
+        receipt["predicates"], ensure_ascii=False,
+        sort_keys=True).encode()).hexdigest()[:12]
+    key = (f"close-when-{'pending' if pending else 'receipt'}:"
+           f"{receipt['contract_version']}:{ev}")
+    if pending:
+        head = ("[文员] close_when 全真，自动关单稳定期观察中"
+                "（连续 2 次扫描全真后关单，本条为第 1 次）：")
+    else:
+        head = ("[文员] 自动关单：close_when 全真且稳定期已满"
+                f"（连续 {receipt['streak']} 次扫描全真），逐项回执：")
+    return (f"{head}\n" + "\n".join(lines)
+            + f"\n合同版本 `{receipt['contract_version']}`。"
+            + f"\n<!-- clerk:{key} -->"), key
+
+
+def proposal_stats(records):
+    """B 级提议反馈记录 [{rule, outcome: accept|reject|pending}]
+    -> {rule: {proposed, accepted, rejected, pending, sample,
+    reject_rate, demoted}}。驳回率＝驳回/(采纳+驳回)，样本为已决数；
+    超阈值（>30% 且样本≥10）demoted=True（自动降 C，§5）。"""
+    out = {}
+    for r in records or []:
+        rule = r.get("rule") or ""
+        st = out.setdefault(rule, {"proposed": 0, "accepted": 0,
+                                   "rejected": 0, "pending": 0})
+        st["proposed"] += 1
+        outcome = r.get("outcome")
+        if outcome in ("accept", "reject"):
+            st[outcome + "ed"] += 1
+        else:
+            st["pending"] += 1
+    for st in out.values():
+        st["sample"] = st["accepted"] + st["rejected"]
+        st["reject_rate"] = (st["rejected"] / st["sample"]
+                             if st["sample"] else None)
+        st["demoted"] = bool(st["sample"] >= REJECT_MIN_SAMPLE
+                             and st["reject_rate"] is not None
+                             and st["reject_rate"] > REJECT_RATE_LIMIT)
+    return out
+
+
+_CLOSES_RE = re.compile(
+    r"\b(?:closes|fixes|resolves)\s+"
+    r"(?:([\w.-]+/[\w.-]+)#(\d+)|#(\d+))", re.I)
+_OPS_SHORT_RE = re.compile(r"\bops#(\d+)\b")
+
+
+def pr_linked_issues(pr):
+    """PR 显式关联的工单 ref 集（§5 关联以显式声明为准）：
+    Closes/Fixes/Resolves 全称或同仓 #N、ops#N 短称（现行约定）。
+    正文顺带提及全称不算关联（文本关联删除口径，Phase 3 删除清单）。"""
+    text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
+    out = set()
+    for repo, num, short in _CLOSES_RE.findall(text):
+        if repo:
+            out.add(f"{repo}#{num}")
+        elif pr.get("repo"):
+            out.add(f"{pr['repo']}#{short}")
+    for num in _OPS_SHORT_RE.findall(text):
+        out.add(f"by940528-sudo/muse-ops#{num}")
+    return out
+
+
+def b_level_proposals(facts, contracts, board, records=None):
+    """无合同旧单 B 级提议（§2.1/§5）：开放单无 close_when（无机读头
+    或机读头缺 close_when）、显式关联 PR 已合入其目标分支、无活板行
+    覆盖 -> 提议关单（不自动关）。规则已降 C 时不提议、只在
+    stats 里留数。返回 (proposals, stats)。"""
+    fx = Facts(facts)
+    stats = proposal_stats(records)
+    contracted = {f"{c.get('repo')}#{c.get('number')}"
+                  for c in contracts or [] if c.get("close_when")}
+    live_refs = set()
+    for r in board or []:
+        if r.get("state") in ("ready", "doing", "open", "claimed"):
+            for v in (r.get("ref"), r.get("wo")):
+                if not v:
+                    continue
+                live_refs.add(str(v))
+                # 板行短称 ops#N / <仓>#N 展开为全称再比（活板 ref 形态）
+                m = re.fullmatch(r"([\w-]+)#(\d+)", str(v))
+                if m:
+                    repo = "muse-ops" if m.group(1) == "ops" else m.group(1)
+                    live_refs.add(f"by940528-sudo/{repo}#{m.group(2)}")
+    merged_by_issue = {}
+    for (repo, num), pr in sorted(fx.prs.items(),
+                                  key=lambda kv: (str(kv[0][0]), kv[0][1])):
+        if not pr.get("merged_at"):
+            continue
+        for ref in pr_linked_issues({**pr, "repo": repo}):
+            merged_by_issue.setdefault(ref, []).append(
+                {"repo": repo, "number": num,
+                 "base_ref": pr.get("base_ref"),
+                 "merged_at": pr.get("merged_at"),
+                 "link": pr.get("url") or _fact_link(
+                     "pr", f"{repo}#{num}")})
+    proposals = []
+    if (stats.get(RULE_LINKED_MERGED_PR) or {}).get("demoted"):
+        return proposals, stats
+    for (repo, num), issue in sorted(
+            fx.issues.items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
+        ref = f"{repo}#{num}"
+        if issue.get("state") != "open" or ref in contracted:
+            continue
+        if ref in live_refs or str(num) in live_refs:
+            continue
+        linked = merged_by_issue.get(ref)
+        if not linked:
+            continue
+        pr = max(linked, key=lambda p: parse_time(p["merged_at"]) or 0)
+        proposals.append({
+            "rule": RULE_LINKED_MERGED_PR, "ref": ref,
+            "evidence": (f"显式关联 PR {pr['repo']}#{pr['number']} 已合入 "
+                         f"{pr['base_ref'] or '目标分支'}"
+                         f"（{pr['merged_at']}），本单无 close_when 合同"),
+            "link": pr["link"], "command": "/close"})
+    return proposals, stats
+
+
+def proposal_body(proposal):
+    """B 级提议评论正文＋幂等 key：采纳回署名 /close（或直接关单），
+    驳回回署名 /hold <原因>；反馈由 IO 层扫后续评论计入驳回率。
+    B 级单按定义无活板行，ops302 /close 销行路径无行可销，采纳
+    关单由 plan_close_when 凭提议后署名 /close 执行（无活行才关）。"""
+    key = (f"b-proposal:{proposal['rule']}:"
+           + hashlib.sha256(proposal["evidence"].encode())
+           .hexdigest()[:12])
+    body = (f"[文员] B 级提议关单（规则 `{proposal['rule']}`）："
+            f"{proposal['evidence']}。{proposal.get('link') or ''}\n"
+            "采纳：回 `[代号] /close` 或直接关单；"
+            "驳回：回 `[代号] /hold <原因>`。"
+            "采纳/驳回计入本规则驳回率，超 30%（样本≥10）自动降 C。"
+            f"\n<!-- clerk:{key} -->")
+    return body, key
+
+
+def derive(facts, board, contracts, heartbeats, now, prev=None,
+           auto_close_mode="A", proposal_records=None):
     """纯函数核心：-> {obligations, inbox, pool, suspended, relay,
     actions, metrics, notes, state}。state 回传下一轮作 prev（防抖）；
     actions 为 A 级提议（close/stale 须稳定 ≥2 次，§5），执行归 IO 层。"""
@@ -581,17 +816,44 @@ def derive(facts, board, contracts, heartbeats, now, prev=None):
     for lst in inbox.values():
         lst.sort(key=lambda o: (URGENCY.get(o["kind"], 9),
                                 o["created_at"], o["id"]))
+    # B 级提议（无合同旧单）与反馈统计；规则降 C 时 proposals 为空、
+    # stats 仍出数（§5 周摘要出声面）。
+    proposals, prop_stats = b_level_proposals(
+        facts, contracts, board, proposal_records)
+    for rule, st in sorted(prop_stats.items()):
+        if st["demoted"]:
+            notes.append(f"B 级规则 {rule} 驳回率 "
+                         f"{st['reject_rate']:.0%}（样本 {st['sample']}）"
+                         "超阈值，已自动降 C")
+    contracts_by_ref = {f"{c.get('repo')}#{c.get('number')}": c
+                        for c in contracts or []}
     actions = []
     for ob in present:
         if (ob["dissolving"] or ob["suspended"]
                 or ob["streak"] < APPEAR_STREAK):
             continue
         if ob["kind"] == "close":
-            actions.append({"kind": "close-issue", "ref": ob["target"]["ref"],
-                            "evidence": ob["evidence"]})
+            # A 级：稳定期满才出关单动作，带逐项回执；开关降 B 时
+            # 同条件只出提议动作（回滚口径，§9 Phase 3）。
+            ref = ob["target"]["ref"]
+            contract = contracts_by_ref.get(ref) or {}
+            _ok, _unk, detail = eval_all(
+                contract.get("close_when"), fx, now)
+            receipt = close_receipt(ref, contract, detail, ob["streak"])
+            if auto_close_mode == "B":
+                actions.append({"kind": "propose-close", "ref": ref,
+                                "rule": RULE_CLOSE_WHEN,
+                                "evidence": ob["evidence"],
+                                "receipt": receipt})
+            else:
+                actions.append({"kind": "close-issue", "ref": ref,
+                                "evidence": ob["evidence"],
+                                "receipt": receipt})
         elif ob["kind"] == "stale-lease":
             actions.append({"kind": "return-to-pool",
                             "row": ob["target"]["ref"],
+                            "from_owner": ob.get("from_owner"),
+                            "expected_gen": ob.get("expected_gen"),
                             "evidence": ob["evidence"]})
     for c in contracts or []:
         decide = c.get("decide") or {}
@@ -607,8 +869,12 @@ def derive(facts, board, contracts, heartbeats, now, prev=None):
                "inbox": {m: len(v) for m, v in sorted(inbox.items())},
                "suspended": sum(1 for o in present if o["suspended"]),
                "by_kind": {k: sum(1 for o in present if o["kind"] == k)
-                           for k in sorted({o["kind"] for o in present})}}
+                           for k in sorted({o["kind"] for o in present})},
+               "proposals": prop_stats,
+               "auto_close_mode": auto_close_mode}
     return {"obligations": present, "inbox": inbox, "pool": pool,
             "suspended": [o for o in present if o["suspended"]],
-            "relay": relay, "actions": actions, "metrics": metrics,
+            "relay": relay, "actions": actions, "proposals": proposals,
+            "metrics": metrics,
             "notes": notes, "state": state}
+

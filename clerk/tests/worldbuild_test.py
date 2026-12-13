@@ -211,6 +211,23 @@ class PublishTest(unittest.TestCase):
         self.assertFalse(r4["published"])  # 清净后同哈希零提交
 
 
+class HeartbeatCapabilityTest(unittest.TestCase):
+    def test_capability_degraded_and_interval_passthrough(self):
+        # 门铃能力位（设计 §4.1）：shell blocked 即降级进 derive 面；
+        # next_interval_min 透传供心跳过期按档取值（ops#361）
+        hb = worldbuild.heartbeats_for_derive({
+            "bai6": {"epoch": NOW, "shell": "blocked",
+                     "board_read": "full", "next_interval_min": 15},
+            "bai0": {"epoch": NOW, "shell": "ok",
+                     "board_read": "full", "next_interval_min": 45},
+            "bai5": {"epoch": 0}})
+        self.assertTrue(hb["bai6"]["degraded"])
+        self.assertIn("shell=blocked", hb["bai6"]["reason"])
+        self.assertFalse(hb["bai0"]["degraded"])
+        self.assertEqual(hb["bai0"]["next_interval_min"], 45)
+        self.assertNotIn("bai5", hb)
+
+
 class SeedTest(unittest.TestCase):
     def test_seed_watermarks_only(self):
         prev = worldbuild.seed_prev(NOW, 3, ["by940528-sudo/muse-ops"])
@@ -220,3 +237,4 @@ class SeedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

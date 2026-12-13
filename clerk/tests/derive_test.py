@@ -304,6 +304,25 @@ class DecentralizedRouteTest(unittest.TestCase):
         self.assertIn("未取到", degraded[0]["evidence"])
         self.assertNotIn("work", kinds(r["pool"]))   # unknown 不误派 work
 
+    def test_bai0_heartbeat_90min_not_degraded(self):
+        # ops#361：bai0 恒 45 档，心跳 90 分钟不误判 degraded；
+        # 45 档成员同理，15 档成员 90 分钟照常判过期
+        r = run(heartbeats={"bai0": {"at": NOW - 90 * 60},
+                            "bai6": {"at": NOW - 90 * 60,
+                                     "next_interval_min": 45},
+                            "bai5": {"at": NOW - 90 * 60}})
+        degraded = [o for o in r["pool"] if o["kind"] == "degraded"]
+        self.assertEqual([o["target"]["ref"] for o in degraded],
+                         ["bai5"])
+
+    def test_bai0_never_claimable_pool(self):
+        r = run(board=[{"id": 7, "owner": "pool", "state": "ready",
+                        "updated": OLD, "title": "池行"}])
+        pool = [o for o in r["pool"] if o["kind"] == "work"]
+        self.assertEqual(len(pool), 1)
+        self.assertFalse(D.claimable_by(pool[0], "bai0"))
+        self.assertTrue(D.claimable_by(pool[0], "bai6"))
+
     def test_heartbeat_degraded_pool_subject_excluded(self):
         r = run(heartbeats={"bai6": {"at": NOW - 7200},
                             "bai5": {"at": NOW}})
@@ -315,3 +334,4 @@ class DecentralizedRouteTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

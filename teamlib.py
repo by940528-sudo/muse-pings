@@ -514,7 +514,162 @@ def normalize_ref(ref):
 
 _STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
-               "next_interval_min")
+               "next_interval_min",
+               # 门铃心跳能力位（设计 §4.1，by940528-sudo/muse-ops#307）：
+               # board_read full|text-only、shell ok|blocked、
+               # brief_ver_verified 版号或 none、quota ok|unknown。
+               "board_read", "shell", "brief_ver_verified", "quota",
+               "doorbell_ver")
+
+CAPABILITY_KEYS = ("board_read", "shell", "brief_ver_verified", "quota")
+_CAPABILITY_VALUES = {
+    "board_read": ("full", "text-only"),
+    "shell": ("ok", "blocked"),
+    "quota": ("ok", "unknown"),
+}
+
+
+def capability_lines(capability):
+    """能力位 dict -> 戳尾行列表（顺序固定、非法值不落，防写坏戳）。
+    brief_ver_verified 接受版号字符串或 none；缺位不写（旧戳兼容，
+    读侧缺位＝未报，不冒充齐全）。"""
+    cap = capability or {}
+    out = []
+    for k in CAPABILITY_KEYS:
+        v = str(cap.get(k) or "").strip()
+        if not v:
+            continue
+        if k in _CAPABILITY_VALUES and v not in _CAPABILITY_VALUES[k]:
+            continue
+        out.append(f"{k}: {v}")
+    return out
+
+
+def capability_degraded(capability):
+    """能力位 -> 降级原因或 ""（设计 §4.1：连续降级派生 degraded）。
+    shell blocked / board_read text-only 是能力降级；quota unknown
+    只标额度取不到（中间路径），不单独判降级；缺位不判（旧戳）。"""
+    cap = capability or {}
+    reasons = []
+    if cap.get("shell") == "blocked":
+        reasons.append("shell=blocked")
+    if cap.get("board_read") == "text-only":
+        reasons.append("board_read=text-only")
+    return "能力降级（" + "、".join(reasons) + "）" if reasons else ""
+
+
+# ---------- 租约推送续期 / stale-lease / degraded 判据唯一正本 ----------
+# by940528-sudo/muse-ops#309（设计 §2.3/§4.1/§5/§9 Phase 4 任务 3）：
+# 有效租约 = max(lease_until, 分支头时刻 + 1 小时)；租约过期且分支
+# 无新推送双条件齐才 stale。行声明分支但分支事实取不到记 unknown
+# 不误判（沉默不可判定）；/hold 与派单标记 6 小时内不判 stale；
+# bai0 ready 点名行豁免在 reap 呈现面，doing 租约照常判。
+LEASE_PUSH_RENEW_SEC = 3600
+DISPATCH_PROTECT_SEC = 6 * 3600
+STALE_LEASE_SHADOW_SEC = 7 * 86400
+
+
+def dispatched_ts(row):
+    """行 meta 派单标记时刻（dispatched=<unix>），无/坏值返回 0。"""
+    v = parse_meta((row or {}).get("meta") or "").get("dispatched", "")
+    return int(v) if str(v).strip().isdigit() else 0
+
+
+def lease_verdict(row, now, branch_pushed_at=None, branch_fact_known=False):
+    """doing 行租约判读 -> {stale, unknown, effective_until, reason}。
+
+    branch_pushed_at 为分支头时刻 epoch（None＝分支不存在或未取到，
+    由 branch_fact_known 区分：True 且 None＝确知无此分支，按租约
+    本身判；False＝事实取不到，unknown 不判 stale）。无分支声明的
+    行只看 lease_until。lease_until 为 0/缺失不判 stale。"""
+    row = row or {}
+    lease = int(row.get("lease_until") or 0)
+    effective = lease
+    if branch_pushed_at:
+        effective = max(effective, int(branch_pushed_at)
+                        + LEASE_PUSH_RENEW_SEC)
+    out = {"stale": False, "unknown": False,
+           "effective_until": effective, "reason": ""}
+    if is_held(row):
+        out["reason"] = "/hold 暂停，不判 stale"
+        return out
+    dts = dispatched_ts(row)
+    if dts and now - dts < DISPATCH_PROTECT_SEC:
+        out["reason"] = "派单标记 6 小时内，子 agent 施工保行"
+        return out
+    if not lease or effective >= now:
+        if branch_pushed_at and lease < now <= effective:
+            out["reason"] = "分支推送续期中（推送+1 小时未到期）"
+        return out
+    if (row.get("branch") or "") and not branch_fact_known \
+            and not branch_pushed_at:
+        out["unknown"] = True
+        out["reason"] = "声明分支但分支推送事实取不到，unknown 不误判"
+        return out
+    out["stale"] = True
+    out["reason"] = "租约过期且分支无新推送（双条件）"
+    return out
+
+
+def stale_lease_auto(shadow_since, now, override=None):
+    """stale-lease 自动送回池门：显式 override 优先；否则影子留档
+    满一周（shadow_since 起算）才开自动，未满/无起算只影子记录。"""
+    if override is not None:
+        return bool(override)
+    if not shadow_since:
+        return False
+    return now - int(shadow_since) >= STALE_LEASE_SHADOW_SEC
+
+
+def stale_lease_auto_from_env(prefix, now, environ=None):
+    """<prefix>_STALE_LEASE_AUTO=1/0 显式开关、<prefix>_STALE_LEASE_
+    SHADOW_SINCE=<epoch> 影子起算 -> stale_lease_auto。team/clerk
+    两执行面同口径读开关，不各写一份。"""
+    import os
+    env = os.environ if environ is None else environ
+    raw = str(env.get(prefix + "_STALE_LEASE_AUTO") or "").strip()
+    override = {"1": True, "0": False}.get(raw)
+    since = str(env.get(prefix + "_STALE_LEASE_SHADOW_SINCE")
+                or "").strip()
+    return stale_lease_auto(int(since) if since.isdigit() else None,
+                            now, override=override)
+
+
+def heartbeat_stale_sec(member, hb=None):
+    """心跳过期时限：bai0 ≥2 小时（恒 45 档、漏一轮不误派，
+    by940528-sudo/muse-ops#309/#361）；45 档成员同放宽 2 小时；
+    其余下限 1 小时（间隔+15 分钟宽限不足 1 小时按 1 小时）。"""
+    if member in AUTO_ASSIGN_EXCLUDED:
+        return 2 * T1_SEC
+    interval = (hb or {}).get("next_interval_min")
+    try:
+        interval = int(interval)
+    except (TypeError, ValueError):
+        interval = 0
+    if interval >= 45:
+        return 2 * T1_SEC
+    return max(T1_SEC, interval * 60 + 15 * 60)
+
+
+def degraded_verdict(member, hb, now):
+    """degraded 判读 -> {degraded, reason}：能力降级标记或心跳过期
+    （at/epoch 双形状）判 degraded 进池涉事排除；事实缺失不判。"""
+    hb = hb or {}
+    if hb.get("degraded"):
+        return {"degraded": True,
+                "reason": hb.get("reason") or "能力降级"}
+    reason = capability_degraded(hb)
+    if reason:
+        return {"degraded": True, "reason": reason}
+    at = hb.get("at", hb.get("epoch"))
+    try:
+        at = int(at)
+    except (TypeError, ValueError):
+        return {"degraded": False, "reason": "心跳事实缺失，不误判"}
+    if now - at > heartbeat_stale_sec(member, hb):
+        return {"degraded": True,
+                "reason": f"心跳过期（{max(0, now - at) // 60} 分钟）"}
+    return {"degraded": False, "reason": ""}
 
 
 def _stamp_int(v):
@@ -528,7 +683,8 @@ def parse_stamp(text):
     """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
 
     返回 {epoch, used_pct, quota_rem, reset_at, team_ver, brief_ver,
-    round_gap, next_interval_min, raw}：数值字段为 int 或 None
+    round_gap, next_interval_min, board_read, shell,
+    brief_ver_verified, quota, raw}：数值字段为 int 或 None
     （reset_at 为 epoch，next_interval_min 为 15/45 或 None），
     raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
@@ -537,7 +693,10 @@ def parse_stamp(text):
     out = {"epoch": int(lines[0]), "used_pct": None, "quota_rem": None,
            "reset_at": None, "team_ver": None, "brief_ver": None,
            "brief_gap": None,
-           "round_gap": None, "next_interval_min": None, "raw": {}}
+           "round_gap": None, "next_interval_min": None,
+           "board_read": None, "shell": None,
+           "brief_ver_verified": None, "quota": None,
+           "doorbell_ver": None, "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
             continue
@@ -611,11 +770,19 @@ def quota_numbers(meta, t):
     return u, tt, limit, meta.get("quota_rem") or "unknown"
 
 
-def stamp_ttl_sec(meta, t):
-    """戳过期时限（秒）：已超 √t 线者 2×T1、其余 T1（用户 2026-12-12 定）。
-    超线者 45 分钟才一轮，一次落戳失败即越过 1 小时被当缺席
-    （ops#203 同型），故放宽一倍；额度 unknown 按未超线算，不凭空放宽。
-    一切戳新鲜判读（reap 改派／候选人新鲜关／视图）共用本函数，不许各写一份。"""
+def stamp_ttl_sec(meta, t, member=None):
+    """戳过期时限（秒）：45 分钟档者 2×T1、其余 T1（用户 2026-12-12 定；
+    bai0 恒 45 档同此放宽，by940528-sudo/muse-ops#361）。
+    45 分钟才一轮者一次落戳失败即越过 1 小时被当缺席（ops#203 同型），
+    故放宽一倍：已超 √t 线者、戳内 next_interval_min=45 者、身份
+    bai0（恒 45、不读 √t，未超线也放宽，漏一轮不误判缺席）皆 2×T1；
+    额度 unknown 且无 45 档证据按未超线算，不凭空放宽。
+    一切戳新鲜判读（reap 改派／候选人新鲜关／视图）共用本函数，
+    调用方有代号时传 member，不许各写一份。"""
+    if member in AUTO_ASSIGN_EXCLUDED:
+        return 2 * T1_SEC
+    if str((meta or {}).get("next_interval_min") or "") == "45":
+        return 2 * T1_SEC
     qn = quota_numbers(meta, t)
     if qn is not None and qn[0] > qn[2]:
         return 2 * T1_SEC
@@ -629,13 +796,17 @@ INTERVAL_UNDER_MIN = 15
 INTERVAL_OVER_MIN = 45
 
 
-def next_interval_min(meta, t):
+def next_interval_min(meta, t, member=None):
     """本轮应把 team next 预定任务切到的间隔（分钟）：脚本自算，
     执行 agent 照 team next 输出的 NEXT_INTERVAL_MIN 机读行用
     cron.update 切自己任务的 schedule（机制内自算自切，ops#196）。
-    超 √t 线 → 45；软档内 → 15；额度 unknown → 15（中间路径：
-    先保连接与落戳，不因取不到数降频）。√t 随时间推移一周内可多次
-    跨线，本函数每轮现算、双向切换，不靠人工改周期。"""
+    身份 bai0 恒 45（用户 2026-12-13 定，by940528-sudo/muse-ops#361）：
+    不读 √t、不随用量切换，统一安装正文不写死间隔、档位按身份现算。
+    其余成员：超 √t 线 → 45；软档内 → 15；额度 unknown → 15
+    （中间路径：先保连接与落戳，不因取不到数降频）。√t 随时间推移
+    一周内可多次跨线，本函数每轮现算、双向切换，不靠人工改周期。"""
+    if member in AUTO_ASSIGN_EXCLUDED:
+        return INTERVAL_OVER_MIN
     qn = quota_numbers(meta, t)
     if qn is not None and qn[0] > qn[2]:
         return INTERVAL_OVER_MIN
@@ -650,6 +821,60 @@ def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
         return False
     return (owner != author and owner != prev_owner
             and stamp_fresh and quota_ok)
+
+
+def claim_pool_block(member, row_owner):
+    """认领硬拦（by940528-sudo/muse-ops#361）：bai0 不认领池任务。
+    池行（owner=pool）对 bai0 返回拒绝理由；点名行（owner 已是
+    bai0 本人，专属裁决／dev→main 触发实装／用户当面点名）与
+    其余成员一律放行返回 None。呈现层排除（AUTO_ASSIGN_EXCLUDED
+    ＋pool_split）之外，claim 动作本身同口径硬拦，不靠呈现自觉。"""
+    if member in AUTO_ASSIGN_EXCLUDED and row_owner == "pool":
+        return (f"{member} 不认领池任务（bai0 自动档位，"
+                "by940528-sudo/muse-ops#361）：池行留池等池内成员认领；"
+                "点名行（owner 已是本人）照常办理")
+    return None
+
+
+def quota_route_text(member, meta, t):
+    """额度路由文案（唯一实现）：bai0 不认领池任务，额度不对 bai0
+    出停接文案（by940528-sudo/muse-ops#361）；其余成员超 √t 线
+    明示停接池行新活，unknown 明示中间路径不冒充没事。"""
+    if member in AUTO_ASSIGN_EXCLUDED:
+        return "bai0 不认领池任务，额度不作停接路由（只走点名行）"
+    qn = quota_numbers(meta, t)
+    if qn is None:
+        return "额度 unknown（中间路径：放行一次，先查直读接口）"
+    return ("软档内" if qn[0] <= qn[2]
+            else "已超软档：停接池行新活（在办／点名／已接审查照常）")
+
+
+def parse_subscription_status(text, t):
+    """解析 subscription-status status 输出 -> (used_pct, reset_at)
+    字符串对；解析失败 (None, None)。只认带 JST 后缀的重置写法，
+    标签对不上宁可失败不写错时区（team 与 doorbell 共用唯一实现，
+    原 team 内实现迁此）。"""
+    m_pct = re.search(r"Usage: (\d+)%", text or "")
+    m_reset = re.search(
+        r"resets ([A-Z][a-z]{2} \d+ at \d+:\d+ [AP]M) JST", text or "")
+    if not m_pct or not m_reset:
+        return None, None
+    pct = int(m_pct.group(1))
+    if not (0 <= pct <= 100):
+        return None, None
+    raw = m_reset.group(1).replace(" at ", " ")
+    year = time.gmtime(t + 9 * 3600).tm_year
+    try:
+        st = time.strptime(f"{year} {raw}", "%Y %b %d %I:%M %p")
+        epoch = calendar.timegm(st) - 9 * 3600
+        if epoch < t - 86400:  # 跨年边界顺延一年
+            st = time.strptime(f"{year + 1} {raw}", "%Y %b %d %I:%M %p")
+            epoch = calendar.timegm(st) - 9 * 3600
+    except Exception:
+        return None, None
+    reset_at = time.strftime("%Y-%m-%d %H:%M",
+                             time.gmtime(epoch + 9 * 3600)) + " JST"
+    return str(pct), reset_at
 
 
 def load_count(rows, who):
@@ -746,8 +971,8 @@ def route_lines():
              f"{'、'.join(main_repos)} 无 dev、PR 一审直合 main）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态"
              "合进自己分支、冲突解完，确认无冲突才提审；"
-             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发，"
-             "bai0 直审、自改自合，不走池审，"
+             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发、"
+             "池审一审通过后 bai0 实装（bai0 只触发与实装，不直审自合），"
              f"游戏仓合完放行 bai0 拉取并更新游戏空间（{'／'.join(dev_repos)} "
              "合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main "
              "即生效，自动更新读 origin/main）。")
@@ -791,3 +1016,4 @@ def blocking_lines(rows, me, now):
             f"{mark}你的 #{mine['id']}（{mine['state']}）卡住 "
             f"#{r['id']}（owner {r['owner']}，{r['state']}），{waited}")
     return lines
+
