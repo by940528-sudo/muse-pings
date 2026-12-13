@@ -2470,22 +2470,81 @@ CI_FAIL_CONCLUSIONS = frozenset({
     "startup_failure"})
 
 
+def _ci_run_order(c):
+    """同一检查多跑的先后键：check-run id 单调递增最可靠，其次
+    完成/开始时刻（ISO 串可直接比）。旧快照两者皆缺时为 (0, "")，
+    由 _ci_name_state 的结论优先级兜底判读。"""
+    rid = c.get("id")
+    return (rid if isinstance(rid, int) and not isinstance(rid, bool)
+            else 0,
+            c.get("completed_at") or c.get("started_at") or "")
+
+
+def _ci_name_state(runs):
+    """同名检查多跑 -> red/pending/green，只认有效结论一跑：
+    以最新完成跑为准（重跑覆盖旧结论）；cancelled 不是对代码的
+    裁决——concurrency 取消重复跑时同名常有 cancelled 与 success
+    并存（活例 muse-pings#99 头 b137906 误落返工行 2048），同名
+    已有 success 且其后无硬失败时 cancelled 不判红；cancelled
+    独存仍 red（检查未过、待作者重跑）；cancelled 后同名在跑为
+    pending 不落行。先后键全缺（旧快照/夹具）时结论优先级兜底：
+    硬失败 > success > cancelled——success 覆盖 cancelled 判绿，
+    failure 与 success 并存分不清先后则保守判红。"""
+    completed = [c for c in runs if c.get("status") == "completed"]
+    running = [c for c in runs if c.get("status") != "completed"]
+    if not completed:
+        return "pending"
+    def prio(c):
+        concl = c.get("conclusion")
+        if concl in CI_FAIL_CONCLUSIONS and concl != "cancelled":
+            return 3
+        return 1 if concl == "cancelled" else 2
+    latest = max(completed, key=lambda c: (_ci_run_order(c), prio(c)))
+    concl = latest.get("conclusion")
+    if concl == "cancelled":
+        successes = [c for c in completed
+                     if c.get("conclusion") == "success"]
+        if successes:
+            last_ok = max(_ci_run_order(c) for c in successes)
+            hard_after = any(
+                c.get("conclusion") in CI_FAIL_CONCLUSIONS
+                and c.get("conclusion") != "cancelled"
+                and _ci_run_order(c) > last_ok for c in completed)
+            if not hard_after:
+                concl = "success"  # 被同名 success 覆盖，不判红
+    if concl == "cancelled" and any(
+            _ci_run_order(c) >= _ci_run_order(latest) for c in running):
+        return "pending"  # 取消后同名重跑在飞，等结论不落行
+    if concl in CI_FAIL_CONCLUSIONS:
+        return "red"
+    # 同名更新一跑在飞（或先后不明）：等它出结论，不抢先判绿销行；
+    # 已红则不走此路（红已成事实，重跑回绿后自动销）。
+    if any(_ci_run_order(c) >= _ci_run_order(latest) for c in running):
+        return "pending"
+    return "green"
+
+
 def _ci_state(info, now):
     """pr_checks 一项 -> (state, 红项名列表)。state ∈ red/green/
-    pending/unknown。精确读数优先：有失败结论即 red（哪怕还有
-    在跑项，红已成事实）；全完成无失败即 green（无检查项亦
-    green——无 CI 的 PR 不欠义务）；有在跑且无失败 pending。
-    读数缺失（令牌无 Checks 权限）退 mergeable_state：clean/
-    has_hooks green，unstable/blocked 且头龄过门槛 red、未过
-    pending，dirty（冲突，非 CI 义务）/behind/unknown/空 unknown
-    不落行。"""
+    pending/unknown。精确读数优先：按检查名分组、每名只认有效
+    结论一跑（判据见 _ci_name_state，同名多跑不互相误伤）；任一
+    名 red 即 red（哪怕还有在跑项，红已成事实）；无红有 pending
+    即 pending；全绿（无检查项亦然——无 CI 的 PR 不欠义务）
+    green。读数缺失（令牌无 Checks 权限）退 mergeable_state：
+    clean/has_hooks green，unstable/blocked 且头龄过门槛 red、
+    未过 pending，dirty（冲突，非 CI 义务）/behind/unknown/空
+    unknown 不落行。"""
     checks = info.get("checks")
     if checks is not None:
-        failed = [c["name"] for c in checks
-                  if c.get("conclusion") in CI_FAIL_CONCLUSIONS]
+        by_name = {}
+        for c in checks:
+            by_name.setdefault(c.get("name") or "", []).append(c)
+        states = {name: _ci_name_state(runs)
+                  for name, runs in by_name.items()}
+        failed = [name for name, s in states.items() if s == "red"]
         if failed:
             return "red", failed
-        if any(c.get("status") != "completed" for c in checks):
+        if "pending" in states.values():
             return "pending", []
         return "green", []
     ms = info.get("mergeable_state") or ""
