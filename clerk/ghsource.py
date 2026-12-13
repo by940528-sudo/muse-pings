@@ -7,6 +7,8 @@
 
 - issue_body() -> 单据正文（pr-merged 的 issue_bodies 字段）
 - pr_head() -> PR 当前头 sha（/verdict 绑头校验用）
+- pr_current() -> PR 当前 state/merged（pr-opened 处理前校验用，
+  板行 1713：载荷是事件时刻快照，迟到事件须以当前状态为准）
 
 只读是硬约束：本模块只有 GET。传输走 team_transport.call_api
 （与 team 同一凭据通道）；单测可注入假 api。
@@ -64,6 +66,11 @@ class GhSource:
         data = self._get(repo, f"pulls/{number}")
         return ((data or {}).get("head") or {}).get("sha") or ""
 
+    def pr_current(self, repo, number):
+        data = self._get(repo, f"pulls/{number}") or {}
+        return {"state": data.get("state") or "",
+                "merged": bool(data.get("merged"))}
+
     def transfer_files(self, repo):
         """transfer/ 暂存区清单 [{name, sha}]（ops#87，文员 48 小时
         清理用）。目录不存在（404）返回 []；其他失败返回 None——
@@ -88,6 +95,10 @@ class GhSource:
     def enrich_payload(self, payload, event_name, repo):
         """把真实载荷缺的字段从 API 补齐（就地修改并返回 payload）：
         - pull_request merged：按 PR 正文 Closes #N 补 issue_bodies；
+        - pull_request opened/synchronize/reopened/edited：现查 PR
+          当前 state/merged 挂 pr_current，供 plan 处理前校验防
+          迟到事件复活审查行（板行 1713）；现查失败记降级，
+          plan 退对账快照/载荷状态判读；
         - issue_comment（PR 线程）：补 pr_head 供 /verdict 绑头校验。
         逐项补、逐项记降级：单项失败只丢该项（已取到的正文保留），
         失败计数进 self.degraded 随运行结果披露，不整段吞错。"""
@@ -103,6 +114,15 @@ class GhSource:
                             f"单 #{no} 正文补齐失败（{type(e).__name__}: {e}）")
                 if bodies:
                     payload["issue_bodies"] = bodies
+            elif payload.get("action") in ("opened", "synchronize",
+                                            "reopened", "edited"):
+                try:
+                    payload["pr_current"] = self.pr_current(
+                        repo, pr.get("number"))
+                except Exception as e:
+                    self.degraded.append(
+                        f"PR #{pr.get('number')} 当前状态补齐失败"
+                        f"（{type(e).__name__}: {e}）")
         elif event_name == "issue_comment":
             issue = payload.get("issue") or {}
             if "pull_request" in issue:
