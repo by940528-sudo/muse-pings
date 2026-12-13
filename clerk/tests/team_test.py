@@ -263,6 +263,21 @@ class ClaimGateTest(unittest.TestCase):
         self.assertEqual(row["owner"], "pool")
         self.assertEqual(row["state"], "ready")
 
+    def test_bai0_pool_claim_hard_blocked_named_allowed(self):
+        # ops#361：bai0 认领池行硬拦（额度软档内也拦）、行不被改动；
+        # 点名行 owner=bai0 照常认领
+        row = mkrow(id=1, owner="pool")
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER), me="bai0")
+        self.assertIn("不认领池任务", str(cm.exception))
+        self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
+        named = mkrow(id=1, owner="bai0")
+        rc, _out = self.run_claim([named], dict(QuotaGateTest.OVER),
+                                  me="bai0")
+        self.assertEqual(rc, 0)
+        self.assertEqual((named["owner"], named["state"]),
+                         ("bai0", "doing"))
+
     def test_pool_claim_allowed_under_line(self):
         row = mkrow(id=1, owner="pool")
         rc, _out = self.run_claim([row], dict(QuotaGateTest.UNDER))
@@ -1544,4 +1559,5 @@ class GateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
 
