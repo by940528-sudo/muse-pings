@@ -1834,6 +1834,190 @@ class Ops195ReviewGuardTest(unittest.TestCase):
             [a for a in actions2 if a["kind"] == "review-esc-row"], [])
 
 
+class StaleReviewGuard1713Test(unittest.TestCase):
+    """板行 1713（bai6 裁定，pings#80 评论 7660971361）：文员防
+    滞后审查行两道防线——① pr-opened 处理前校验 PR 当前状态，
+    已关闭/合入不建待审行；② 对账收尾③扩围到全部文员自造
+    审查行 ready 未认领者＋审催行，doing 不碰。"""
+
+    BODY = "代次：1｜执行人：bai1｜审查者：bai2｜验收人：bai0"
+
+    def _row(self, **kw):
+        r = {"id": 1, "owner": "pool", "state": "ready",
+             "blocked_by": [], "lease_until": 0, "gen": 1,
+             "ref": "pings#80", "title": "[审] PR #80",
+             "updated": NOW_I, "kind": "review", "src": "pr-80",
+             "due": 0, "holder": "", "meta": ""}
+        r.update(kw)
+        return r
+
+    def _snap(self, repo, open_prs=(), closed_prs=()):
+        return {repo: {"open_prs": list(open_prs),
+                       "closed_prs": list(closed_prs),
+                       "merged_prs": [], "issue_bodies": {},
+                       "issue_states": {}}}
+
+    def _opened_ev(self, **kw):
+        ev = {"key": "pr-80:synchronize", "type": "pr-opened",
+              "repo": "muse-pings", "number": 80, "title": "t",
+              "action": "synchronize", "head": "9bec9410",
+              "body": self.BODY, "pr_state": "open", "pr_merged": False}
+        ev.update(kw)
+        return ev
+
+    def test_late_pr_opened_after_merge_no_rebuild_pings80(self):
+        # 复现 pings#80 时序：PR 合入、原审查行 1616 已 done 销行后，
+        # 迟到 pr-opened 事件（载荷 state 仍 open）到达——快照显示
+        # 已合入关闭，不得复活审查行（原事故新建了板行 1627）。
+        rows = [self._row(id=1616, owner="bai9", state="done")]
+        snap = self._snap("muse-pings", closed_prs=[
+            {"number": 80, "merged_at": "2026-12-12T20:17:10Z"}])
+        actions = clerk_mod.plan(self._opened_ev(xrepo=snap), rows,
+                                 NOW_I, set())
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "review-row"], [])
+        self.assertTrue(any(a["kind"] == "noop" and "防滞后审查行"
+                            in a["text"] for a in actions))
+        # 无快照时载荷/enrich 状态 closed 同样挡（edited 亦然）
+        for kw in ({"pr_state": "closed"},
+                   {"pr_state": "closed", "pr_merged": True,
+                    "action": "edited", "key": "pr-80:edited"}):
+            actions = clerk_mod.plan(self._opened_ev(**kw), rows,
+                                     NOW_I, set())
+            self.assertEqual(
+                [a for a in actions if a["kind"] == "review-row"], [], kw)
+            self.assertTrue(any("不建待审行" in a["text"]
+                                for a in actions), kw)
+
+    def test_reopened_pr_event_rebuilds_review_row(self):
+        # 关闭后重开：快照 open 名单优先（closed 窗口内仍有旧记录），
+        # 对账①不重建（done 行算已有），靠 pr-opened 事件路重建。
+        rows = [self._row(id=1616, owner="bai9", state="done")]
+        snap = self._snap(
+            "muse-pings",
+            open_prs=[{"number": 80, "title": "t", "body": self.BODY}],
+            closed_prs=[{"number": 80, "merged_at": ""}])
+        ev = self._opened_ev(action="reopened", key="pr-80:reopened",
+                             xrepo=snap)
+        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        review = [a for a in actions if a["kind"] == "review-row"]
+        self.assertEqual(len(review), 1)
+        self.assertEqual(review[0]["row"]["owner"], "bai2")
+        self.assertEqual(review[0]["row"]["src"], "pr-80")
+        self.assertEqual(review[0]["row"]["ref"], "pings#80")
+
+    def test_enrich_current_state_overrides_stale_payload(self):
+        # --source gh：enrich 现查当前状态覆盖载荷快照（板行 1713
+        # ①的 live 证据面）；现查失败记降级、不挂 pr_current。
+        import ghsource
+        payload = {"action": "synchronize",
+                   "repository": {"name": "muse-pings"},
+                   "pull_request": {"number": 80, "state": "open",
+                                    "merged": False, "title": "t",
+                                    "body": self.BODY,
+                                    "head": {"sha": "9bec9410"},
+                                    "base": {"ref": "main"},
+                                    "user": {"login": "by940528-sudo"}}}
+        gs = ghsource.GhSource(api=lambda m, r, p: (
+            200, {"state": "closed", "merged": True}))
+        out = gs.enrich_payload(dict(payload), "pull_request",
+                                "by940528-sudo/muse-pings")
+        self.assertEqual(out["pr_current"],
+                         {"state": "closed", "merged": True})
+        ev = clerk_mod.normalize_event(out, "pull_request")
+        self.assertEqual(ev["type"], "pr-opened")
+        self.assertEqual(ev["pr_state"], "closed")
+        self.assertTrue(ev["pr_merged"])
+        actions = clerk_mod.plan(
+            ev, [self._row(id=1616, owner="bai9", state="done")],
+            NOW_I, set())
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "review-row"], [])
+        gs2 = ghsource.GhSource(api=lambda m, r, p: (500, {}))
+        out2 = gs2.enrich_payload(dict(payload), "pull_request",
+                                  "by940528-sudo/muse-pings")
+        self.assertNotIn("pr_current", out2)
+        self.assertEqual(len(gs2.degraded), 1)
+
+    def test_reconcile_expanded_autodone_and_esc(self):
+        # ②扩围：点名 ready（pr-<号>）、复审 ready、池 ready 均销；
+        # doing 不销、open 不销；审催行 PR 已关闭销、审查行已 done
+        # （PR 仍 open/窗口外）销、doing 审催与审查行活着的审催不销。
+        rows = [
+            self._row(id=1627, owner="bai2"),  # 点名 ready，活例形态
+            self._row(id=1671, kind="check",
+                      src="clerk-review-esc-muse-pings-80",
+                      title="[审催] muse-pings PR #80 待审行 #1627",
+                      meta="esc=1;review_row=1627"),
+            self._row(id=31, owner="bai3", state="doing",
+                      ref="pings#81", src="pr-81"),
+            self._row(id=32, owner="bai2", ref="pings#82", src="pr-82"),
+            self._row(id=41, owner="bai1", ref="trpg#401",
+                      src="xrepo-rereview-TRPG-muse-401-c9001-def5678"),
+            self._row(id=42, ref="trpg#402",
+                      src="xrepo-pr-TRPG-muse-402"),
+            self._row(id=99, owner="bai1", state="done",
+                      ref="trpg#403", src="xrepo-pr-TRPG-muse-403"),
+            self._row(id=43, kind="check", ref="trpg#403",
+                      src="clerk-review-esc-TRPG-muse-403",
+                      title="[审催] TRPG-muse PR #403 待审行 #99",
+                      meta="esc=1;review_row=99"),
+            self._row(id=44, owner="bai4", state="doing", kind="check",
+                      ref="trpg#403",
+                      src="clerk-review-esc-TRPG-muse-403",
+                      title="[审催] doing", meta="esc=1;review_row=99"),
+            self._row(id=45, owner="bai1", ref="trpg#404",
+                      src="xrepo-pr-TRPG-muse-404"),
+            self._row(id=46, kind="check", ref="trpg#404",
+                      src="clerk-review-esc-TRPG-muse-404",
+                      title="[审催] 审查行活着",
+                      meta="esc=1;review_row=45"),
+            self._row(id=47, owner="bai2", ref="trpg#405",
+                      src="pr-405"),  # src 与 ref 仓对不上：不碰
+        ]
+        snap = self._snap(
+            "muse-pings",
+            open_prs=[{"number": 82, "title": "t", "body": ""}],
+            closed_prs=[
+                {"number": 80, "merged_at": "2026-12-12T20:17:10Z"},
+                {"number": 81, "merged_at": "2026-12-12T20:17:10Z"},
+                {"number": 82, "merged_at": ""}])
+        snap.update(self._snap(
+            "TRPG-muse",
+            open_prs=[{"number": 403, "title": "t", "body": ""},
+                      {"number": 404, "title": "t", "body": ""}],
+            closed_prs=[
+                {"number": 401, "merged_at": "2026-12-12T01:00:00Z"},
+                {"number": 402, "merged_at": ""},
+                {"number": 405, "merged_at": "2026-12-12T01:00:00Z"}]))
+        ev = {"type": "schedule", "xrepo": snap}
+        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        dones = sorted(a["done"] for a in actions
+                       if a["kind"] == "row-done")
+        self.assertEqual(dones, [41, 42, 43, 1627, 1671])
+        # 销后重扫零重复
+        for r in rows:
+            if r["id"] in dones:
+                r["state"] = "done"
+        actions2 = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        self.assertEqual(
+            [a for a in actions2 if a["kind"] == "row-done"], [])
+
+    def test_merged_event_and_reconcile_no_double_done(self):
+        # pr-merged 事件路销行＋同轮对账收尾③扩围命中同一行：
+        # row-done 只产一份，不双写。
+        rows = [self._row(id=1627, owner="bai2")]
+        snap = self._snap("muse-pings", closed_prs=[
+            {"number": 80, "merged_at": "2026-12-12T20:17:10Z"}])
+        ev = {"key": "pr-80:merged", "type": "pr-merged",
+              "repo": "muse-pings", "number": 80, "body": self.BODY,
+              "issue_bodies": {}, "xrepo": snap}
+        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        self.assertEqual(
+            [a["done"] for a in actions if a["kind"] == "row-done"],
+            [1627])
+
+
 class Ops197VerdictRowsTest(unittest.TestCase):
     """ops#197 组：跨仓 PR /verdict 返工/复审行对账自动落——
     changes 头未变落返工行回作者、返工新头落复审行指回原审查

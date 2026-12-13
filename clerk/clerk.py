@@ -651,6 +651,15 @@ def normalize_event(payload, event_name):
                 "body": pr.get("body") or "",
                 "head": ((pr.get("head") or {}).get("sha") or ""),
                 "base_ref": ((pr.get("base") or {}).get("ref") or ""),
+                # PR 状态（板行 1713 防滞后审查行）：载荷 state 是事件
+                # 时刻快照，迟到/排队的 pr-opened 事件处理时 PR 可能
+                # 已合入；--source gh 时 enrich_payload 现查当前状态
+                # 挂 pr_current 覆盖之，plan 再以对账快照复核。
+                "pr_state": ((payload.get("pr_current") or {}).get("state")
+                             or pr.get("state") or ""),
+                "pr_merged": bool(
+                    (payload.get("pr_current") or {}).get("merged")
+                    if payload.get("pr_current") else pr.get("merged")),
                 # 事件轮对账（ops#195）：main 在 gh 源下为 pull_request
                 # 事件构建跨仓快照挂入载荷；缺失为空 dict，对账不跑。
                 "xrepo": payload.get("xrepo") or {}}
@@ -1961,6 +1970,29 @@ def plan_xrepo_ci_rows(repo, data, rows, now, stamps=None):
     return actions
 
 
+def _clerk_review_src_pr(src, repo):
+    """文员自造审查行 src -> PR 号（板行 1713 对账收尾③扩围）：
+    事件路点名行 pr-<号>（本仓，ref 复核把关）、对账池行
+    xrepo-pr-<仓>-<号>、复审行 xrepo-rereview-<仓>-<号>-c<评论>-<头7>。
+    其余 src（人工行、pr-<号>:machine-line 等）返回 None 不碰。"""
+    # pr-<号> 只认本仓（事件路只达 muse-pings，src 不带仓名，
+    # 他仓同号 PR 关闭不得误销）；xrepo-* src 自带仓名。
+    m = ((re.fullmatch(r"pr-(\d+)", src or "")
+          if repo == "muse-pings" else None)
+         or re.fullmatch(rf"xrepo-pr-{re.escape(repo)}-(\d+)", src or "")
+         or re.fullmatch(
+             rf"xrepo-rereview-{re.escape(repo)}-(\d+)-c\d+-[0-9a-f]+",
+             src or ""))
+    return int(m.group(1)) if m else None
+
+
+def _clerk_esc_src_pr(src, repo):
+    """审催行 src=clerk-review-esc-<仓>-<号> -> PR 号，其余 None。"""
+    m = re.fullmatch(rf"clerk-review-esc-{re.escape(repo)}-(\d+)",
+                     src or "")
+    return int(m.group(1)) if m else None
+
+
 def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
     """跨仓对账（M7）：拿全仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
     与活板对账，只补有真实消费者的缺，不新造动作类型：
@@ -1977,12 +2009,17 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
        第一道是快照里的单据状态（已关即跳过），第二道是 iolive 的
        评论标记查存；审查行幂等靠板上 ref＋kind 判据与 iolive 的
        (kind, src) 去重，src 带仓名与 PR 号（xrepo-pr-<仓>-<号>）。
-    ③ 收尾（ops#195）：文员自造的待审行（src=xrepo-pr-<仓>-<号>）对应
-       PR 已不在 open（在 closed_prs 窗口内，含未合入关闭）、行仍是
-       pool/ready 未认领 -> 自动置 done 留据。跨仓 PR 没有事件路进
-       本仓，这类行除审查者认领外无其他收尾人；doing 行不碰（审查
-       已被接手，留本人收尾）。窗口外的关闭 PR 快照看不见，属已知
-       边界（与 ② 同窗同源）。
+    ③ 收尾（ops#195，板行 1713 扩围）：文员自造审查行
+       （src=pr-<号> 事件路点名行／xrepo-pr-<仓>-<号> 池行／
+       xrepo-rereview-<仓>-<号>-c<评论>-<头7> 复审行）对应 PR
+       已不在 open（在 closed_prs 窗口内，含未合入关闭）、行仍
+       ready 未认领（owner=pool 或点名审查者）-> 自动置 done
+       留据。审催行（src=clerk-review-esc-<仓>-<号>）ready 且
+       对应 PR 已关闭（窗口内）或其 meta.review_row 审查行已
+       done -> 同销（活例板行 1671 催已 done 的 1627；后一判据
+       不受 closed 窗口限）。doing 行一律不碰（已被接手，留本人
+       按 claim 简报读回收尾）。窗口外的关闭 PR 快照看不见，
+       属已知边界（与 ② 同窗同源），靠 claim 简报读回兜底。
     ④ 升级（ops#195）：池待审行（kind=review、owner=pool、ready）
        超 T1（teamlib.T1_SEC，与静默检出同尺）无人认领 -> 落池行
        催办（kind=check、src=clerk-review-esc-<仓>-<号>，
@@ -2041,32 +2078,53 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None, planned_refs=frozenset()):
                         "kind": "review", "src": f"xrepo-pr-{repo}-{n}",
                         "title": row_title,
                         "meta": teamlib.fmt_meta({"chain": "1", "xrepo": "1"})}})
-        # ③ 收尾（ops#195）：本仓文员自造待审行对应 PR 已关闭（含
-        # 未合入关闭）且行未被认领 -> 自动置 done。open 名单内的不
-        # 动（关闭又重开的 PR 以 open 为准）；doing 行不碰。
+        # ③ 收尾（ops#195，板行 1713 扩围）：文员自造审查行对应
+        # PR 已关闭（含未合入关闭）且行 ready 未认领（pool 或点名
+        # 审查者）-> 自动置 done；审催行对应 PR 已关闭/审查行已
+        # done 同销。open 名单内的不动（关闭又重开以 open 为准，
+        # 重开后靠 pr-opened 事件路重建审查行——对账①把 done 行
+        # 算「已有」不重建）；doing 行不碰。
         open_nums = {p.get("number") for p in data.get("open_prs") or []}
         closed_map = {p.get("number"): (p.get("merged_at") or "")
                       for p in data.get("closed_prs") or []}
-        src_prefix = f"xrepo-pr-{repo}-"
+        rows_by_id = {r["id"]: r for r in rows}
         for r in rows:
-            if r["state"] != "ready" or r["owner"] != "pool":
+            if r["state"] != "ready":
                 continue
             src = r.get("src") or ""
-            if not src.startswith(src_prefix) or not is_review_row(r):
+            n = _clerk_review_src_pr(src, repo)
+            if n is not None and is_review_row(r):
+                if n in open_nums or n not in closed_map:
+                    continue
+                if teamlib.make_ref(repo, n) != r["ref"]:
+                    continue  # src 与 ref 对不上：判不准，不动
+                how = "已合入" if closed_map[n] else "已关闭（未合入）"
+                actions.append({
+                    "kind": "row-done",
+                    "text": (f"跨仓对账收尾：{repo} PR #{n} {how}，文员"
+                             f"审查行 #{r['id']}（owner={r['owner']} "
+                             f"ready 未认领，src={src}）自动置 done"),
+                    "writes": 1, "draft": None, "done": r["id"]})
                 continue
-            tail = src[len(src_prefix):]
-            if not tail.isdigit():
+            n = _clerk_esc_src_pr(src, repo)
+            if n is None or teamlib.make_ref(repo, n) != r["ref"]:
                 continue
-            n = int(tail)
-            if n in open_nums or n not in closed_map:
+            rr_id = teamlib.parse_meta(
+                r.get("meta", "")).get("review_row") or ""
+            review_row = (rows_by_id.get(int(rr_id))
+                          if rr_id.isdigit() else None)
+            if n not in open_nums and n in closed_map:
+                how = "已合入" if closed_map[n] else "已关闭（未合入）"
+                why = f"{repo} PR #{n} {how}"
+            elif review_row is not None and review_row["state"] == "done":
+                why = f"审查行 #{review_row['id']} 已 done"
+            else:
                 continue
-            if teamlib.make_ref(repo, n) != r["ref"]:
-                continue  # src 与 ref 对不上：判不准，不动
-            how = "已合入" if closed_map[n] else "已关闭（未合入）"
             actions.append({
                 "kind": "row-done",
-                "text": (f"跨仓对账收尾：{repo} PR #{n} {how}，文员待审行"
-                         f" #{r['id']}（pool 未认领）自动置 done"),
+                "text": (f"跨仓对账收尾：{why}，审催行 #{r['id']}"
+                         f"（owner={r['owner']} ready，src={src}）"
+                         f"自动置 done"),
                 "writes": 1, "draft": None, "done": r["id"]})
         # ⑤ verdict 返工/复审对账（ops#197）：全仓同跑，本仓靠
         # 覆盖判据与事件路去重。
@@ -2684,6 +2742,29 @@ def plan_handoff(ev, rows, now, stamps=None):
              "update": {"id": row["id"], "set": upd}}]
 
 
+def _pr_closed_now(ev):
+    """pr-opened 处理前校验 PR 当前状态（板行 1713，pings#80 时序：
+    合入销行后迟到的 pr-opened 事件复活审查行）。返回 (已关闭, 措辞)
+    或 None（判不准/仍 open）。证据序：对账快照（处理时刻现列，
+    open 名单优先——关闭又重开以 open 为准）> 事件状态字段
+    （enrich 现查优先于载荷快照，见 normalize_event）。快照里
+    open/closed 均不见（窗口外/截断）时退事件字段，不误判。"""
+    n = ev.get("number")
+    data = (ev.get("xrepo") or {}).get(ev.get("repo")) or {}
+    if data and not data.get("error"):
+        if n in {p.get("number") for p in data.get("open_prs") or []}:
+            return None
+        for p in data.get("closed_prs") or []:
+            if p.get("number") == n:
+                return True, ("已合入" if p.get("merged_at")
+                              else "已关闭（未合入）")
+    if ev.get("pr_merged"):
+        return True, "已合入"
+    if ev.get("pr_state") == "closed":
+        return True, "已关闭"
+    return None
+
+
 def _plan_inner(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
@@ -2721,6 +2802,16 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
         return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
 
     if t == "pr-opened":
+        closed_now = _pr_closed_now(ev)
+        if closed_now:
+            # 防复活（板行 1713）：PR 已关闭/合入时迟到或重放的
+            # pr-opened（opened/synchronize/reopened/edited）不建
+            # 待审行、不刷新旧行、不补机读行，noop 留据；滞留 ready
+            # 行由同轮/下轮对账收尾③销，doing 行留本人收尾。
+            return [noop(
+                f"PR #{ev['number']} {closed_now[1]}（state=closed），"
+                f"迟到 pr-opened 事件（action={ev.get('action') or '?'}）"
+                f"不建待审行（防滞后审查行，板行 1713）")]
         ml = parse_machine_line(ev["body"], _members(rows, stamps))
         ref = thread_ref(ev)
         fix = [r for r in rows if r["ref"] == ref and r["state"] != "done"
@@ -2953,9 +3044,15 @@ def plan(ev, rows, now, seen, stamps=None):
         # schedule。本轮事件路已规划建行的 ref 传下去防同轮双建。
         planned_refs = {a["row"]["ref"] for a in actions
                         if a.get("row") and a.get("kind") == "review-row"}
-        actions += plan_xrepo_reconcile(ev, rows, now, stamps,
-                                        planned_refs=planned_refs)
-    if ev.get("type") in ("comment", "pr-opened"):
+        # 同轮事件路已产 row-done 的行对账不再重复产（pr-merged
+        # 销行＋对账收尾③扩围后同行可两路命中，板行 1713）
+        done_already = {a["done"] for a in actions if a.get("done")}
+        actions += [a for a in plan_xrepo_reconcile(
+            ev, rows, now, stamps, planned_refs=planned_refs)
+            if not (a.get("done") and a["done"] in done_already)]
+    if ev.get("type") in ("comment", "pr-opened") and not (
+            ev.get("type") == "pr-opened" and _pr_closed_now(ev)):
+        # 已关闭 PR 的迟到 pr-opened 已 noop，不再为其正文落 lint 行
         tips = cross_ref_lint(ev.get("body") or "", ev.get("repo") or "")
         if tips:
             import hashlib
