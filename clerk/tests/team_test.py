@@ -1563,6 +1563,7 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
     复审标题、done 旧行、跨仓同号不拦。"""
 
     def _add(self, rows, title, ref, **kw):
+        kw.setdefault("kind", "review")
         orig = (team.begin, team.commit)
         team.begin = lambda me, write_stamp=False: T
 
@@ -1573,8 +1574,22 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
         team.commit = fake_commit
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                return team.cmd_add("bai2", "pool", title, ref, [],
-                                    kind="review", **kw)
+                return team.cmd_add("bai2", "pool", title, ref, [], **kw)
+        finally:
+            team.begin, team.commit = orig
+
+    def _retype(self, rows, tid, kind):
+        orig = (team.begin, team.commit)
+        team.begin = lambda me, write_stamp=False: T
+
+        def fake_commit(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.commit = fake_commit
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return team.cmd_retype("bai2", tid, kind)
         finally:
             team.begin, team.commit = orig
 
@@ -1604,6 +1619,66 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
             rows, "[复审] muse-trpg PR #372 返工新头",
             "trpg#372"), 0)
         self.assertEqual(len(rows), 4)
+
+    def test_kind_empty_review_title_blocked(self):
+        # 板行 2318 返工①：kind 为空的 [审] 手工行同样是一审行，
+        # 漏带 --kind 不许绕过写时拒重（bai2 实测复现形态）。
+        rows = [mkrow(id=2294, owner="pool", ref="trpg#372",
+                      kind="review", src="xrepo-pr-muse-trpg-372",
+                      title="[审] muse-trpg PR #372")]
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add(rows, "[审] muse-trpg PR #372 手工第二张",
+                      "trpg#372", kind="")
+        self.assertIn("#2294", str(cm.exception))
+        self.assertEqual(len(rows), 1)  # 拒绝未落行
+
+    def test_mid_title_non_first_mark_not_escape(self):
+        # 板行 2318 返工②：非一审标记只认标题前缀，中段提及
+        # [复审]/[返工] 仍按一审去重（候选与存量行两向同判）。
+        self.assertTrue(teamlib.is_first_review_row(
+            {"kind": "review", "src": "",
+             "title": "[审] muse-trpg PR #372 返工后[复审]指回原审查人"}))
+        self.assertFalse(teamlib.is_first_review_row(
+            {"kind": "review", "src": "",
+             "title": "[复审] muse-trpg PR #372 返工新头"}))
+        rows = [mkrow(id=2294, owner="pool", ref="trpg#372",
+                      kind="review", src="xrepo-pr-muse-trpg-372",
+                      title="[审] muse-trpg PR #372")]
+        with self.assertRaises(team.BusinessError):
+            self._add(rows, "[审] muse-trpg PR #372 返工后[复审]指回",
+                      "trpg#372")
+        self.assertEqual(len(rows), 1)
+        # 存量行标题中段带标记同样挡新建（不从存量侧逃逸）
+        rows = [mkrow(id=2295, owner="bai2", ref="trpg#372",
+                      kind="review", src="",
+                      title="[审] muse-trpg PR #372 带[返工]说明")]
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add(rows, "[审] muse-trpg PR #372 第二张", "trpg#372")
+        self.assertIn("#2295", str(cm.exception))
+        self.assertEqual(len(rows), 1)
+
+    def test_retype_to_review_guarded(self):
+        # 板行 2318 返工③：retype 转 review 是同类写时入口，
+        # 同 ref 已有活一审行时拒绝且不改 kind；复审前缀行与
+        # 无冲突转 review 照常放行。
+        rows = [mkrow(id=2294, owner="pool", ref="trpg#372",
+                      kind="review", src="xrepo-pr-muse-trpg-372",
+                      title="[审] muse-trpg PR #372"),
+                mkrow(id=2310, owner="pool", ref="trpg#372",
+                      kind="work", title="[审] muse-trpg PR #372 手工行"),
+                mkrow(id=2311, owner="pool", ref="trpg#372",
+                      kind="work",
+                      title="[复审] muse-trpg PR #372 返工新头"),
+                mkrow(id=2312, owner="pool", ref="trpg#999",
+                      kind="work", title="[审] muse-trpg PR #999")]
+        with self.assertRaises(team.BusinessError) as cm:
+            self._retype(rows, 2310, "review")
+        self.assertIn("#2294", str(cm.exception))
+        self.assertEqual(rows[1]["kind"], "work")  # 拒绝未改行
+        self.assertEqual(self._retype(rows, 2311, "review"), 0)
+        self.assertEqual(rows[2]["kind"], "review")
+        self.assertEqual(self._retype(rows, 2312, "review"), 0)
+        self.assertEqual(rows[3]["kind"], "review")
 
 
 if __name__ == "__main__":

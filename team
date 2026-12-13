@@ -1821,10 +1821,14 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         # 跨仓自动行曾 5 秒竞态双建（板行 2294/2295）、双认领双审。
         # 快照已新鲜时写时当场拒重：同 ref 已有未 done 一审行（任一
         # owner，含文员自动行）不新建——依赖门挂原行（team gate）、
-        # 先催原行，或 --supersedes 取代原行。复审/复核/二审/返工
-        # 标题是链后继环节，不拦；done 行不挡新建。
-        if kind == "review" and ref and not any(
-                m in title for m in teamlib.NON_FIRST_REVIEW_MARKS):
+        # 先催原行，或 --supersedes 取代原行。候选行判据走正本
+        # is_first_review_row（板行 2318 返工：kind 为空的 [审] 手工
+        # 行同样是一审行，不许漏带 --kind 绕过；非一审标记只认标题
+        # 前缀，中段提及不逃逸），不在此处另写 kind+标记条件。
+        # done 行不挡新建。
+        if ref and teamlib.is_first_review_row(
+                {"kind": kind, "title": teamlib.clean_field(title),
+                 "src": ""}):
             same_ref = teamlib.live_first_review_rows(
                 rows, ref, exclude_ids=set(supersedes))
             if same_ref:
@@ -1837,7 +1841,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                     f"已有未 done 一审行 {ids}，不新建第二张一审行"
                     "（防双认领双审）——依赖门用 team gate 挂原行、"
                     "先催原行，或 --supersedes 取代原行；确属复审/"
-                    "复核请标题带 [复审]/[复核] 标记区分")
+                    "复核请标题前缀带 [复审]/[复核] 标记区分")
         exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref),
                                     title)
         if exact is not None and exact["id"] not in supersedes:
@@ -2154,6 +2158,27 @@ def cmd_retype(me, tid, kind):
         if conflict:
             raise BusinessError(
                 f"#{tid} 被 holder={conflict} 持有，不转类型")
+        # 一审行同 ref 去重守卫（板行 2318 返工）：retype 转 review
+        # 与 team add 同为写时入口，转后本行判为一审行且同 ref 已有
+        # 未 done 一审行时当场拒绝，不许把 work 行转成第二张一审行
+        # 绕过拒重。判据走正本 is_first_review_row（非一审标记只认
+        # 标题前缀、复审 src 前缀不计入），冲突指引同 add。
+        if kind == "review" and teamlib.is_first_review_row(
+                {**r, "kind": kind}):
+            same_ref = teamlib.live_first_review_rows(
+                rows, r.get("ref") or "", exclude_ids={tid})
+            if same_ref:
+                ids = "、".join(
+                    f"#{x['id']}（owner {x['owner']}、{x['state']}"
+                    f"{'、src=' + x['src'] if x.get('src') else '、手工行'}）"
+                    for x in same_ref)
+                raise BusinessError(
+                    f"retype 合并提示：ref "
+                    f"{teamlib.normalize_ref(r.get('ref') or '')} 已有未 "
+                    f"done 一审行 {ids}，#{tid} 不转成第二张一审行"
+                    "（防双认领双审）——依赖门用 team gate 挂原行、"
+                    "先催原行，或关本行后用 --supersedes 取代原行；"
+                    "确属复审/复核请标题前缀带 [复审]/[复核] 标记区分")
         old = r.get("kind") or ""
         r["kind"] = kind
         r["updated"] = t

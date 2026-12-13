@@ -111,8 +111,11 @@ def is_review_row(row):
 
 # 一审行判定正本（板行 2299）：同 ref 只许一张活一审行。复审/复核/
 # 二审/返工是审查链后继环节，与一审行同 ref 并存合法，不计入一审
-# 去重；审催行 kind=check 本就不算审查行。team add 写时拒重、文员
-# 对账事后销重、iolive 落盘去重三处共用本判据，不另立解析。
+# 去重；审催行 kind=check 本就不算审查行。team add 写时拒重、team
+# retype 转 review 守卫、文员对账事后销重、iolive 落盘去重共用本
+# 判据，不另立解析。非一审标记只认标题前缀（板行 2318 返工：中段
+# 提及如「[审] …返工后[复审]指回」仍是一审行，不许中段逃逸；存量
+# 标记行全为前缀，改前缀判定不伤存量）。
 NON_FIRST_REVIEW_MARKS = ("[复审]", "[复核]", "[二审]", "[返工]")
 NON_FIRST_REVIEW_SRC_PREFIXES = ("xrepo-rereview-", "clerk-review-esc-")
 
@@ -121,7 +124,7 @@ def is_first_review_row(row):
     if not is_review_row(row):
         return False
     title = row.get("title") or ""
-    if any(m in title for m in NON_FIRST_REVIEW_MARKS):
+    if title.startswith(NON_FIRST_REVIEW_MARKS):
         return False
     src = row.get("src") or ""
     return not src.startswith(NON_FIRST_REVIEW_SRC_PREFIXES)
