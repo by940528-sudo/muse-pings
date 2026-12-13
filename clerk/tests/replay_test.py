@@ -3409,7 +3409,7 @@ class CommentEscalationTest(unittest.TestCase):
             ev, rows, self.NOW), [])
 
     def test_closure_repost_variants_do_not_retrigger(self):
-        # ops#382 板行 2123-2127/2200：收口/已派回帖复述未决事项或
+        # by940528-sudo/muse-ops#382 板行 2123-2127/2200：收口/已派回帖复述未决事项或
         # 规则原文，被捕手再次补落行（递归）。已落行声明的实际
         # 措辞（已落板行/新落板行/已派：板行/对应行号为）算覆盖；
         # 描述性枚举「请裁或/请裁、/请裁事项/请裁默认」不触发。
