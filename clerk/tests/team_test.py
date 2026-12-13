@@ -824,7 +824,8 @@ class SupersedesTest(unittest.TestCase):
                     meta="sla_nudged=123")
         new = mkrow(id=700, owner="bai2", title="替代验收")
         rows = [old, new]
-        olds = team.apply_supersedes(rows, new, [660], "bai2", T)
+        olds, rewired = team.apply_supersedes(rows, new, [660], "bai2", T)
+        self.assertEqual(rewired, [])
         self.assertEqual([o["id"] for o in olds], [660])
         self.assertEqual(old["state"], "done")
         self.assertEqual(old["gen"], 3)
@@ -864,6 +865,124 @@ class SupersedesTest(unittest.TestCase):
         sup = mkrow(id=6, state="done", meta="superseded_by=7")
         with self.assertRaises(team.BusinessError):
             team.apply_supersedes([sup, new], new, [6], "bai2", T)
+
+    def test_rewiring_multi_downstream_multi_old_dedupe_freetext(self):
+        # 裁 A 条 1：多旧行→新行，未 done 下游同动作改写；去重、自由
+        # 文本保留、gen 不动、meta 留痕；done 下游历史不重写
+        old1 = mkrow(id=10, ref="ops#384")
+        old2 = mkrow(id=11, ref="by940528-sudo/muse-ops#384")
+        down1 = mkrow(id=20, gen=3, blocked_by=[10, "bai0", 11, 30],
+                      updated=T - 999)
+        down2 = mkrow(id=21, gen=2, blocked_by=[700, 10])
+        done_down = mkrow(id=22, state="done", blocked_by=[10])
+        other = mkrow(id=30, blocked_by=[])
+        new = mkrow(id=700, ref="muse-ops#384")
+        rows = [old1, old2, down1, down2, done_down, other, new]
+        olds, rewired = team.apply_supersedes(
+            rows, new, [10, 11], "bai5", T)
+        self.assertEqual([o["id"] for o in olds], [10, 11])
+        self.assertEqual([(r["id"], hit) for r, hit in rewired],
+                         [(20, [10, 11]), (21, [10])])
+        self.assertEqual(down1["blocked_by"], [700, "bai0", 30])
+        self.assertEqual(down2["blocked_by"], [700])
+        self.assertEqual(done_down["blocked_by"], [10])
+        self.assertEqual((down1["gen"], down2["gen"]), (3, 2))
+        self.assertEqual(down1["updated"], T)
+        m = teamlib.parse_meta(down1["meta"])
+        self.assertEqual(m["rewired_from"], "10,11")
+        self.assertEqual(m["rewired_to"], "700")
+        self.assertEqual(m["rewired_at"], str(T))
+        self.assertEqual(m["rewired_actor"], "bai5")
+
+    def test_ref_mismatch_and_empty_ref_rejected_whole(self):
+        # 裁 A 条 2：1944 类误取代当场拒，整单不动；空 ref 不可核同拒
+        old = mkrow(id=1944, ref="ops#384")
+        down = mkrow(id=20, blocked_by=[1944])
+        new = mkrow(id=1960, ref="pings#96")
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([old, down, new], new, [1944],
+                                  "bai2", T)
+        self.assertEqual(old["state"], "ready")
+        self.assertEqual(down["blocked_by"], [1944])
+        self.assertEqual(new["meta"], "")
+        empty_new = mkrow(id=700, ref="")
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([old, empty_new], empty_new, [1944],
+                                  "bai2", T)
+        empty_old = mkrow(id=11, ref="")
+        same = mkrow(id=701, ref="ops#384")
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([empty_old, same], same, [11],
+                                  "bai2", T)
+        # 多旧行任一不符全拒（不部分终结）
+        ok_old = mkrow(id=12, ref="ops#384")
+        bad_old = mkrow(id=13, ref="pings#96")
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([ok_old, bad_old, same], same,
+                                  [12, 13], "bai2", T)
+        self.assertEqual(ok_old["state"], "ready")
+
+    def test_cross_ref_exemption_with_reason_trace(self):
+        old = mkrow(id=10, ref="ops#384")
+        down = mkrow(id=20, blocked_by=[10])
+        new = mkrow(id=700, ref="ops#400")
+        olds, rewired = team.apply_supersedes(
+            [old, down, new], new, [10], "bai5", T,
+            cross_ref_reason="活转新单 ops#400")
+        self.assertEqual([o["id"] for o in olds], [10])
+        self.assertEqual(down["blocked_by"], [700])
+        for r in (old, new):
+            self.assertEqual(
+                teamlib.parse_meta(r["meta"])[
+                    "supersede_cross_ref_reason"], "活转新单 ops#400")
+
+    def test_self_ref_and_cycle_rejected_whole(self):
+        # 裁 A 条 3：新行 blocked_by 含旧行（改写后自指）拒
+        old = mkrow(id=10, ref="ops#384")
+        new = mkrow(id=700, ref="ops#384", blocked_by=[10])
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([old, new], new, [10], "bai5", T)
+        self.assertEqual(old["state"], "ready")
+        # 成环：新行等下游 20，20 等旧行 10→改写后 20 等新行
+        down = mkrow(id=20, blocked_by=[10])
+        new2 = mkrow(id=701, ref="ops#384", blocked_by=[20])
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([old, down, new2], new2, [10],
+                                  "bai5", T)
+        self.assertEqual((old["state"], down["blocked_by"]),
+                         ("ready", [10]))
+        # 间接成环：新行→21→20→旧行→新行
+        mid = mkrow(id=21, blocked_by=[20])
+        new3 = mkrow(id=702, ref="ops#384", blocked_by=[21])
+        with self.assertRaises(team.BusinessError):
+            team.apply_supersedes([old, down, mid, new3], new3, [10],
+                                  "bai5", T)
+
+    def test_chain_supersede_downstream_follows_to_latest(self):
+        # 链式取代 A→B→C：下游最终指 C
+        a = mkrow(id=10, ref="ops#384")
+        down = mkrow(id=20, blocked_by=[10])
+        b = mkrow(id=700, ref="ops#384")
+        team.apply_supersedes([a, down, b], b, [10], "bai5", T)
+        self.assertEqual(down["blocked_by"], [700])
+        c = mkrow(id=701, ref="ops#384")
+        team.apply_supersedes([a, down, b, c], c, [700], "bai5", T)
+        self.assertEqual(down["blocked_by"], [701])
+        self.assertEqual(
+            teamlib.parse_meta(down["meta"])["rewired_from"], "700")
+
+    def test_residual_downstream_not_unlocked_early(self):
+        # 裁 A 条 4 存量残留：下游仍指被取代旧号，successor 未 done
+        # 时 reap 不解除阻塞；successor done 后才解除
+        old = mkrow(id=10, state="done", meta="superseded_by=700")
+        succ = mkrow(id=700, state="doing")
+        down = mkrow(id=20, blocked_by=[10])
+        rows = [old, succ, down]
+        team.reap(rows, {"bai2": T}, T)
+        self.assertEqual(down["blocked_by"], [10])
+        succ["state"] = "done"
+        team.reap(rows, {"bai2": T}, T)
+        self.assertEqual(down["blocked_by"], [])
 
 
 class CheckRowExemptTest(unittest.TestCase):

@@ -379,6 +379,40 @@ class ArchiveTest(unittest.TestCase):
         self.assertFalse(teamlib.blocked_resolved(["bai0"], by_id, {9}))
         self.assertFalse(teamlib.blocked_resolved([], by_id, {9}))
 
+    def test_blocked_resolved_follows_superseded_chain(self):
+        # ops#384 裁 A 条 4：被取代行 done 不算解，沿链判 successor
+        def r(rid, state="done", meta=""):
+            return {"id": rid, "state": state, "meta": meta,
+                    "blocked_by": [], "updated": self.NOW}
+        # A→B（doing）：指 A 未解
+        by_id = {10: r(10, meta="superseded_by=700"),
+                 700: r(700, state="doing")}
+        self.assertFalse(teamlib.blocked_resolved([10], by_id))
+        # B done 且未被取代：解
+        by_id[700] = r(700)
+        self.assertTrue(teamlib.blocked_resolved([10], by_id))
+        # 链式 A→B→C（doing）：指 A/B 均未解；C done 才解
+        by_id = {10: r(10, meta="superseded_by=700"),
+                 700: r(700, meta="superseded_by=701"),
+                 701: r(701, state="ready")}
+        self.assertFalse(teamlib.blocked_resolved([10], by_id))
+        self.assertFalse(teamlib.blocked_resolved([700], by_id))
+        by_id[701] = r(701)
+        self.assertTrue(teamlib.blocked_resolved([10], by_id))
+        # 断链（successor 不在板未归档）未解；归档 successor 算解
+        by_id = {10: r(10, meta="superseded_by=700")}
+        self.assertFalse(teamlib.blocked_resolved([10], by_id))
+        self.assertTrue(teamlib.blocked_resolved([10], by_id, {700}))
+        # 链成环未解，不死循环
+        by_id = {10: r(10, meta="superseded_by=700"),
+                 700: r(700, meta="superseded_by=10")}
+        self.assertFalse(teamlib.blocked_resolved([10], by_id))
+        # 未终结残留被取代行同样沿链判
+        by_id = {10: r(10, state="ready", meta="superseded_by=700"),
+                 700: r(700)}
+        self.assertTrue(teamlib.blocked_resolved([10], by_id))
+
+
 
 class IsCheckRowTest(unittest.TestCase):
     """ops#132：kind 已声明行只认 kind，标题兜底仅限无 kind 旧行。"""

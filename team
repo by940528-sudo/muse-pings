@@ -61,9 +61,18 @@ add --design <出处URL>（拆分／派生单带出处，2026-12-12 用户指示
 总单、方案等出处链接存行 meta，认领开工简报端出「开工前先读出处」；单正文顶部同贴
 链接，并写进机读头 origin 字段（合同 lint 校验，缺失提示，ops#301）。标题含 Phase／拆分／派生／子单／续办／返工／按设计等而未带 --design 时 add
 当场提示补——通用机制覆盖一切派生单，不靠开单人记性。
-add --supersedes <旧行号[,旧行号...]>（M5，ops#82）：新行声明取代旧行，
-旧行同动作终结（done、gen+1、meta 记 superseded_by/at/actor 留痕），
-新行 meta 记 supersedes；被取代行不再被 SLA 催办、不改派、不退 pool。
+add --supersedes <旧行号[,旧行号...]>（M5，ops#82；机械 rewiring 见
+by940528-sudo/muse-ops#384 板行 2408 裁 A）：新行声明取代旧行，旧行
+同动作终结（done、gen+1、meta 记 superseded_by/at/actor 留痕），新行
+meta 记 supersedes；同 commit 把全部未 done 下游 blocked_by 中的旧号
+改写为新号（去重、保留自由文本门控、下游 gen 不动、meta 记
+rewired_from/to/at/actor，add 输出逐行列明被取代与被 rewiring 行）；
+新旧行 ref 规范化后须同单，任一不符或 ref 为空整单拒绝不落行，确属
+跨单迁移须 --supersedes-cross-ref-reason <理由> 显式豁免、理由记新旧
+行 meta；新行 blocked_by 含被取代旧行（改写后自指）或 rewiring 后
+成环整单拒绝。被取代行不再被 SLA 催办、不改派、不退 pool；
+blocked_resolved 对被取代行沿 superseded_by 链判 successor done 才
+算解，存量残留不提前解锁。
 验收类行（kind=check 或标题核关闭条件／验收，M8）豁免改派与退 pool，
 ready 超 2×T1 未办改升级提醒（meta check_escalated、next 点名）。
 dispatch <id> 给本人 doing 行落派单标记（meta dispatched=<时刻>）：父轮派
@@ -147,7 +156,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v34"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v35"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1681,28 +1690,99 @@ def find_dup_rows(rows, owner, ref, title):
     return exact, near
 
 
-def apply_supersedes(rows, new_row, old_ids, me, t):
-    """M5 行取代（纯逻辑，就地改 rows）：新行声明取代旧行，旧行同动作
-    终结并留痕。旧行不存在／已 done／已被取代 -> BusinessError，整单
-    不落（commit 不写）。返回被终结的旧行列表。"""
+def apply_supersedes(rows, new_row, old_ids, me, t,
+                     cross_ref_reason=""):
+    """行取代（纯逻辑，就地改 rows；by940528-sudo/muse-ops#384 板行
+    2408 裁 A）：新行声明取代旧行，旧行同动作终结并留痕；全部未 done
+    下游 blocked_by 中的旧号同动作改写为新号（去重、保自由文本、
+    gen 不动、meta rewired_* 留痕）。校验全在改行前完成，任一不成立
+    整单拒绝、rows 不动：旧行不存在／已 done／已被取代；新旧 ref
+    规范化后不同单或任一为空（cross_ref_reason 非空才豁免，理由记
+    新旧行 meta）；新行 blocked_by 含被取代旧行（改写后自指）或含
+    自己；rewiring 后沿 blocked_by 能走回新行（成环）。返回
+    (被终结旧行列表, [(被 rewiring 下游行, [其原 blocked_by 中的旧号])])。
+    """
     by_id = {r["id"]: r for r in rows}
-    olds = []
+    reason = (cross_ref_reason or "").strip()
+    olds, seen_old = [], set()
     for oid in old_ids:
+        if oid in seen_old:
+            continue
+        seen_old.add(oid)
+        if oid == new_row["id"]:
+            raise BusinessError("supersedes 不能指向新行自己，add 拒绝")
         old = by_id.get(oid)
         if old is None:
             raise BusinessError(f"supersedes #{oid} 不存在，add 拒绝")
-        if oid == new_row["id"]:
-            raise BusinessError("supersedes 不能指向新行自己")
         by = teamlib.superseded_by_id(old)
         if by is not None:
             raise BusinessError(f"#{oid} 已被 #{by} 取代，不能重复取代")
         if old["state"] == "done":
             raise BusinessError(f"#{oid} 已 done，不能再声明取代（历史不重写）")
         olds.append(old)
-    if olds:
-        meta = teamlib.parse_meta(new_row.get("meta") or "")
-        meta["supersedes"] = ",".join(str(o["id"]) for o in olds)
-        new_row["meta"] = teamlib.fmt_meta(meta)
+    if not olds:
+        return [], []
+    # 误取代校验（裁 A 条 2）：ref 规范化后须同单，空 ref 不可核同拒；
+    # 跨单迁移显式豁免才可为，理由留痕（见下 meta）。
+    new_ref = teamlib.normalize_ref(new_row.get("ref") or "")
+    mismatched = [o for o in olds
+                  if not new_ref
+                  or teamlib.normalize_ref(o.get("ref") or "") != new_ref]
+    if mismatched and not reason:
+        detail = "、".join(
+            f"#{o['id']} ref={teamlib.normalize_ref(o.get('ref') or '') or '(空)'}"
+            for o in mismatched)
+        raise BusinessError(
+            f"supersedes 误取代校验拒绝：新行 ref={new_ref or '(空)'} 与"
+            f"被取代行不同单（{detail}），整单不落；确属跨单迁移请带 "
+            "--supersedes-cross-ref-reason <理由> 显式豁免")
+    old_id_set = {o["id"] for o in olds}
+    new_blocked = list(new_row.get("blocked_by") or ())
+    if new_row["id"] in new_blocked:
+        raise BusinessError("新行 blocked_by 含自己（自指），add 拒绝")
+    self_ref = [b for b in new_blocked if b in old_id_set]
+    if self_ref:
+        raise BusinessError(
+            "supersedes 自指拒绝：新行 blocked_by 含被取代旧行 "
+            + "、".join(f"#{b}" for b in self_ref)
+            + "，rewiring 后即自指，整单不落")
+    # rewiring 目标：未 done、非旧行非新行、blocked_by 含旧号的下游
+    rewired = []
+    for r in rows:
+        if (r["state"] == "done" or r["id"] in old_id_set
+                or r["id"] == new_row["id"]):
+            continue
+        hit = [b for b in (r.get("blocked_by") or ()) if b in old_id_set]
+        if hit:
+            rewired.append((r, hit))
+    # 成环校验（裁 A 条 3，仿 gate）：改写后从新行沿 blocked_by 出发
+    # （途中旧号一律按新号走）能走回新行即成环，整单拒绝。
+    def mapped_blocked(row):
+        return [new_row["id"] if b in old_id_set else b
+                for b in (row.get("blocked_by") or ())
+                if isinstance(b, int)]
+
+    stack, seen = list(new_blocked), set()
+    while stack:
+        cur = stack.pop()
+        if not isinstance(cur, int):
+            continue
+        if cur == new_row["id"]:
+            raise BusinessError(
+                "supersedes 成环拒绝：rewiring 后沿 blocked_by 能走回"
+                f"新行 #{new_row['id']}，整单不落")
+        if cur in seen:
+            continue
+        seen.add(cur)
+        nxt = by_id.get(cur)
+        if nxt is not None and cur not in old_id_set:
+            stack.extend(mapped_blocked(nxt))
+    # ---- 校验全过，同动作改行（同一 commit 写集，见 cmd_add）----
+    meta = teamlib.parse_meta(new_row.get("meta") or "")
+    meta["supersedes"] = ",".join(str(o["id"]) for o in olds)
+    if mismatched:
+        meta["supersede_cross_ref_reason"] = reason
+    new_row["meta"] = teamlib.fmt_meta(meta)
     for old in olds:
         old["state"] = "done"
         old["lease_until"] = 0
@@ -1713,10 +1793,28 @@ def apply_supersedes(rows, new_row, old_ids, me, t):
         meta["superseded_by"] = str(new_row["id"])
         meta["superseded_at"] = str(t)
         meta["superseded_actor"] = me
+        if old in mismatched:
+            meta["supersede_cross_ref_reason"] = reason
         meta.pop("sla_nudged", None)
         meta.pop("check_escalated", None)
         old["meta"] = teamlib.fmt_meta(meta)
-    return olds
+    for r, hit in rewired:
+        blocked, done_tok = [], set()
+        for b in (r.get("blocked_by") or ()):
+            nb = new_row["id"] if b in old_id_set else b
+            if nb in done_tok:
+                continue
+            done_tok.add(nb)
+            blocked.append(nb)
+        r["blocked_by"] = blocked
+        r["updated"] = t  # gen 不动（仿 gate，免惊动持有者 gen 校验）
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        meta["rewired_from"] = ",".join(str(b) for b in hit)
+        meta["rewired_to"] = str(new_row["id"])
+        meta["rewired_at"] = str(t)
+        meta["rewired_actor"] = me
+        r["meta"] = teamlib.fmt_meta(meta)
+    return olds, rewired
 
 
 LONGFLOW_WORDS = ("总单", "总任务", "全量", "全流程", "长流程", "多阶段",
@@ -1757,7 +1855,7 @@ def parse_due(text, t):
 def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             kind="", due_text="", default="", parties=(), no_default=False,
             idem="", not_before_text="", broadcast=False,
-            not_before_approved=""):
+            not_before_approved="", supersedes_cross_ref_reason=""):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
         # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
@@ -1881,15 +1979,20 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"broadcast": "1"} if broadcast else {}),
                }),
                "branch": "", "next": "", "wo": ""}
-        olds = apply_supersedes(rows, row, list(supersedes), me, t)
+        olds, rewired = apply_supersedes(
+            rows, row, list(supersedes), me, t,
+            cross_ref_reason=supersedes_cross_ref_reason)
         # 硬依赖门控校验（ops#415 裁定）：blocked_by 挂工作行而已有
         # 对应审查行/含硬依赖语义时当场提示改挂审查行，不拦截落行
         warns = teamlib.hard_dep_warnings(rows, title, blocked_by)
         rows.append(row)
-        writes = [(row, None)] + writes_of(rows, shas, {o["id"] for o in olds})
-        return writes, (row, near, olds, warns)
+        writes = [(row, None)] + writes_of(
+            rows, shas,
+            {o["id"] for o in olds} | {r["id"] for r, _hit in rewired})
+        return writes, (row, near, olds, rewired, warns)
 
-    (row, near, olds, warns), _, _ = commit(fn, f"team add by {me}")
+    (row, near, olds, rewired, warns), _, _ = commit(
+        fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
     for w in warns:
         print(w)
@@ -1913,6 +2016,14 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
     for o in olds:
         print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，"
               f"gen={o['gen']}，不再催办／回弹）")
+    for r, hit in rewired:
+        print(f"rewired #{r['id']} blocked_by "
+              + "、".join(f"#{b}" for b in hit)
+              + f" -> #{row['id']}（gen={r['gen']} 不动）")
+    if any("supersede_cross_ref_reason" in teamlib.parse_meta(
+            o.get("meta") or "") for o in olds):
+        print("supersede cross-ref 豁免理由已记新旧行 meta："
+              + supersedes_cross_ref_reason.strip())
     notice = longflow_notice(title)
     if notice:
         print(notice)
@@ -2851,7 +2962,7 @@ def bai0():
         if cmd == "add":
             owner, title, ref, blocked, supersedes, design = "pool", "", "", [], [], ""
             kind = due_text = default = idem = not_before_text = ""
-            not_before_approved = ""
+            not_before_approved = supersedes_cross_ref_reason = ""
             parties, no_default, broadcast = [], False, False
             rest = args[1:]
             i = 0
@@ -2864,6 +2975,8 @@ def bai0():
                     supersedes = [int(x) for x in rest[i + 1].split(",")
                                   if x.strip().isdigit()]
                     i += 2
+                elif rest[i] == "--supersedes-cross-ref-reason":
+                    supersedes_cross_ref_reason = rest[i + 1]; i += 2
                 elif rest[i] == "--design":
                     design = rest[i + 1]; i += 2
                 elif rest[i] == "--kind":
@@ -2899,7 +3012,9 @@ def bai0():
                            parties=parties, no_default=no_default, idem=idem,
                            not_before_text=not_before_text,
                            broadcast=broadcast,
-                           not_before_approved=not_before_approved)
+                           not_before_approved=not_before_approved,
+                           supersedes_cross_ref_reason=(
+                               supersedes_cross_ref_reason))
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
             tid = _row_id_arg(rest, "claim")
