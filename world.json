@@ -26870,7 +26870,7 @@
    "wo": ""
   }
  ],
- "content_hash": "c7c69b800e4d0cfd81a3f084c49eecbbd566d38e1d3eab54069f75ba656fa592",
+ "content_hash": "ab1253cd39aa9e9de93105fd64aa71d41935f6aa75521ee8d63ee8a28539dd1a",
  "degraded": [],
  "facts": {
   "branches": [
@@ -31938,6 +31938,17 @@
     "title": "[裁定+实施] TEAM_SESSION 未设时 team 跨进程 holder 必拦：脚本侧取本机稳定会话源（bai6 值日裁，板行 1629）",
     "updated_at": "2026-12-13T01:42:13Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/350"
+   },
+   {
+    "author": "by940528-sudo",
+    "body": "> **开工前先读设计**：[设计正本 §4.1 门铃](https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%8D%8F%E4%BD%9C%E5%B7%A5%E5%85%B7%E9%93%BE%E9%87%8D%E8%AE%BE%E8%AE%A1-%E8%AF%A6%E7%BB%86%E6%96%B9%E6%A1%88-2026-12-12.md#41-%E9%97%A8%E9%93%83)与 §2.4 义务呈现、§9 Phase 4。\n> 出处：用户 2026-12-13 10:46 JST 指示（10:47 澄清为两件事）：① bai0 定时任务恒定 45 分钟——别人按 √t 在 15/45 间切换，bai0 不受 √t 限制、恒 45；② bai0 不认领任务。两件一起做成自动档位，使 bai0 与全队统一安装同一工具包，档位自动生效，不用手工改正文/间隔。用户同时问：还有哪些 bai0 特殊之处。本单即审计结果与落点登记。\n> exp 依据：检索「bai0 特殊」无命中。\n\n## 背景\n\n现行 bai0 的 45 分钟靠本机手工配置：`teamlib.next_interval_min` 无 bai0 分支（未超 √t 输出 15），`team-next-task.md` 模板无 bai0 档，bai0 若照统一模板安装会被机算切到 15 分钟。不认领现行只有呈现层（`AUTO_ASSIGN_EXCLUDED`＋`pool_split` 分段），`team claim` 本身不拦 bai0 认领池行，只过额度门。新工具设计正本对 bai0 档位（间隔/认领/额度路由）无任何条文，Phase 4 子单 4E 还写「15/45 分钟档位逻辑退役」，不补口径会把 bai0 恒 45 一并退役掉。\n\n## 做什么：bai0 自动档位（同一安装包，身份=bai0 自动生效）\n\n1. **恒定 45 分钟**：门铃/唤醒档位机算对 bai0 恒输出 45，不读 √t、不随用量切换；统一安装正文不写死间隔，档位由工具按身份现算（与现行 NEXT_INTERVAL 机读行同机制）。\n2. **不认领池任务**：池义务不向 bai0 呈现为可认领（收件箱/续航包不列池接活段，或整段标注不适用）；认领动作对 bai0 硬拦池行（现行只拦呈现）；点名行（owner=bai0 的专属裁决、dev→main 触发/实装、用户当面点名）照常进 bai0 收件箱。审查义务同样不进 bai0 池呈现（审查不设专属，bai0 不接审）。\n3. **连带项（恒 45 的必然配套）**：戳/心跳过期时限对 bai0 按 45 分钟档放宽（≥2 小时，与现行超线者 2×T1 同值）——现行 `stamp_ttl_sec` 只对超 √t 者放宽，bai0 未超线时 TTL=1 小时，漏一轮即误判缺席/派生 degraded；新工具 `derive.HEARTBEAT_STALE=3600` 同理须按档位取值。额度呈现对 bai0 不出「超软档停接」类路由文案（不认领、无此门）。\n\n落点：设计正本补条（随本单 PR）；施工并入 Phase 4 子单 4B（门铃档位机算）/4C（简报呈现）/4E（档位退役时保留 bai0 恒 45 与额度路由排除），池呈现排除并入 Phase 2 子单 2A，行为回归并入 Phase 5 子单 5F。各单已贴口径评论。\n\n## 审计：bai0 特殊之处全清单\n\n查设计正本、spec（协作规范/裁决授权/新人手册/通用 SOUL/仓库工作流/BRIEF/例外登记）、现行 team/teamlib/clerk/derive 代码。逐项：是什么｜现行载体｜新工具是否已覆盖｜缺口落点。\n\n### 已覆盖（设计/新代码有载体，照常推进）\n\n| # | 特殊之处 | 现行载体 | 新工具覆盖 |\n|---|---|---|---|\n| 1 | 转达通道：确需用户本人/判断不了的经 bai0 送达、回音分发 | 协作规范架构节、新人手册 | 设计 §0/§2.4/§4.1：引擎攒一页转达清单、池内认领者经 bai0 送、超时回池；derive 已产 relay 清单（decider=bai0\\|user） |\n| 2 | bai0 专属清单（用户口径、常驻问题开关、重大事故、工具宪章/令牌权限/新类别动作、里程碑与 dev→main 把关、规范最终口径、新人 §6 采纳裁定）＋无先例首例 | 裁决授权专属清单 | 设计 decider=bai0 不进池、不走到期默认；derive 已实现 relay 分流 |\n| 3 | 决断不默认找 bai0、审查不设 bai0 预审 | 裁决授权、BRIEF | 去值日口径已落地（by940528-sudo/muse-ops#323/#324） |\n| 4 | 常态用户只跟 bai0 对话；接入期/E8 例外 | 协作规范、例外登记 E8、通用 SOUL（非 bai0 成员版） | 规范层保留，不属工具机制；通用 SOUL 标题即「非 bai0 成员」，bai0 不装通用版——统一安装包须按身份选 SOUL 模板，此点设计未写，补进 4B/4C 安装口径 |\n| 5 | dev→main：bai0 触发、核落地条件、落地后本地实装验证报用户；bai0 不审不合入 | 仓库工作流、BRIEF | 池审已覆盖审查侧；触发/实装是点名行义务，档位第 2 条保证进 bai0 收件箱。注意 teamlib 路由行仍写旧口径「bai0 直审、自改自合，不走池审」，与 BRIEF/仓库工作流冲突，属口径漂移，落 4C 简报切换时一并改（或现行先行修） |\n| 6 | 降级自治：bai0 停滞超 3 小时白名单先行、黑名单永远等 bai0、恢复追认 | 协作规范、例外登记 E10 | degraded 进池已覆盖处置侧；白/黑名单与追认是规范层，5F 复核时核在位 |\n| 7 | 通道紧急修复仅 bai0 直推（E2） | 例外登记 E2、协作规范 | 常设应急口，规范层保留 |\n| 8 | 受阻-凭据归 bai0 攒接入/续期窗口；授权出处不成立转报 bai0 | 协作规范受阻节 | 转达清单覆盖送达侧；攒窗口是 bai0 点名义务 |\n| 9 | 零基线用户触点预算：注不出类别归 bai0、bai0 按季对账 | 协作规范 | 规范层；对账可作点名行周期义务，设计未提，低优先 |\n| 10 | /ask 到期默认翻转后 bai0 24 小时叫停窗（veto 行 owner=bai0） | 裁决授权、clerk plan_ask | 设计 decide 到期默认已覆盖翻转侧；24h 叫停窗未写进设计，补进 Phase 3 子单 3D 验收 |\n| 11 | 墙钟预算达 100% 次日仍未关升 bai0；轮次耗尽升 bai0（专属才留） | 仓库工作流、clerk plan_wallclock_scan | 设计未单列墙钟升级载体；属 degraded/decide 派生的一种，补进 3D/4D 口径：升级目标是 bai0 点名行而非池行（与档位第 2 条一致，点名可进） |\n| 12 | 身份缺失回退落 bai0（checked_owner fallback、PR 无机读行暂落 bai0 并标记） | teamlib、clerk | 新工具 PR 头 Agent 机读行＋CI 校验（2B 已关）从源头减少；回退落点保留 bai0 还是改落池异常行，设计未定，补进 3E 删文员硬编码时定口径 |\n| 13 | bai0 ready 点名行豁免回收（不常落戳，戳过期不改派/不 nudge/不退池；doing 租约照常） | team reap | 设计 stale-lease 只写 doing 租约；ready 点名行豁免未写，补进 4D |\n| 14 | 验收人模板默认 bai0（clerk 提示文案）；文员 live 转正由 bai0 置开关；跨仓对账快照由 bai0 经 xrepos 构建、transfer 回退 | clerk | 多为过渡期载体：验收人默认随模板/lint 在 3A 定；live 开关与 xrepo 构建随 Phase 2/3 切换退役，3E 删除清单核销时逐项确认不留 bai0 手工步 |\n| 15 | bai0 自持件入单放行、专属事项到期动作只能留行待 bai0 或升级用户、签核权不转移 | 协作规范 | 规范层保留 |\n\n### 未覆盖（本单新增落点）\n\n| # | 缺口 | 落点 |\n|---|---|---|\n| A | 恒 45 分钟自动档位（上文第 1 条） | 4B 施工、4E 退役保留、5F 回归 |\n| B | 不认领：池呈现排除＋claim 硬拦＋简报不列池段（第 2 条） | 2A 呈现、4C 简报、claim 门随 4B/工具包 |\n| C | 戳/心跳 TTL 按 45 档放宽、额度路由文案排除（第 3 条） | 4B/4D、derive HEARTBEAT_STALE 按档 |\n| D | 统一安装按身份选件：bai0 不装通用 SOUL、间隔不正文写死 | 4B/4C 安装口径 |\n| E | teamlib 路由行 dev→main 旧口径漂移 | 4C 简报切换（可现行先行） |\n\n## 验收\n\n- 设计正本有 bai0 档位条文与行为回归行（夹具：bai0 档位恒 45 不随 √t 变、池义务不向 bai0 呈现且 claim 池行被拦、点名行正常进收件箱、bai0 心跳 90 分钟不误判 degraded）。\n- 2A/3D/4B/4C/4D/4E/5F 各单有口径评论，施工按此验收；审计表 10–14 项各有落点单确认。\n- bai0 用统一安装包装机后无需手工改间隔/正文（4B/4C 验收时以 bai0 身份演练一轮留痕）。\n\n## 依赖\n\n无前置；施工随 Phase 2/4 推进，5F 收尾复核。本单为登记单，各 Phase 子单验收齐后关。\n",
+    "created_at": "2026-12-13T01:49:34Z",
+    "number": 361,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[新工具] bai0 自动档位：恒定 45 分钟＋不认领池任务，统一安装自动生效（含 bai0 特殊之处审计）",
+    "updated_at": "2026-12-13T01:49:34Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/361"
    },
    {
     "author": "bai4",
@@ -39910,8 +39921,8 @@
    }
   ]
  },
- "generated_at": 1797126557,
- "generated_at_iso": "2026-12-13T01:49:17Z",
+ "generated_at": 1797126592,
+ "generated_at_iso": "2026-12-13T01:49:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1797125868,
@@ -40036,29 +40047,26 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
-   "issues": 6,
-   "pulls": 1
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/TRPG-muse": 1,
    "by940528-sudo/muse-btc": 1,
    "by940528-sudo/muse-exp": 1,
    "by940528-sudo/muse-math": 1,
-   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-ops": 1,
    "by940528-sudo/muse-pings": 1
   },
   "by_status": {
-   "200": 9
+   "200": 6
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 1,
+   "prs": 0
   },
-  "elapsed_ms": 1626,
+  "elapsed_ms": 433,
   "errors": 0,
-  "total": 9
+  "total": 6
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40066,22 +40074,22 @@
   "metrics": {
    "by_kind": {
     "conflict": 1,
-    "re-review": 1,
+    "rework": 1,
     "work": 23
    },
    "inbox": {
     "bai2": 1,
-    "bai9": 2
+    "bai9": 3
    },
    "obligations": 25,
-   "pool": 22,
+   "pool": 21,
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "642d1bc942e7c1ff4ccda3ad344267921601be12a871a1ed7838bb27b9f8fcf1",
+ "shadow_hash": "a87764e8d5d74aab1cab4391971381c58134aa75c092f55c3fdf7857f2a60c59",
  "shadow_state": {
   "1aad28cec397": {
    "absent": 0,
@@ -40104,7 +40112,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "1c35b540d4ac": {
    "absent": 0,
@@ -40127,7 +40135,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "278fbd886c13": {
    "absent": 0,
@@ -40150,7 +40158,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "3fd613e61b77": {
    "absent": 0,
@@ -40173,7 +40181,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -40196,7 +40204,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -40219,7 +40227,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "55659816f272": {
    "absent": 0,
@@ -40242,7 +40250,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "559db428edfd": {
    "absent": 0,
@@ -40265,7 +40273,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "593216b83726": {
    "absent": 0,
@@ -40288,7 +40296,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -40311,32 +40319,7 @@
     }
    },
    "shown": true,
-   "streak": 129
-  },
-  "6bfea1596af7": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "认领后先留接审、审当前头",
-    "created_at": 1797125576.0,
-    "evidence": "打回后新头待复审",
-    "excluded": [
-     "bai9"
-    ],
-    "id": "6bfea1596af7",
-    "kind": "re-review",
-    "origin": "",
-    "pool": true,
-    "subtype": "",
-    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
-    "suspended": true,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#357",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 73
+   "streak": 130
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -40359,7 +40342,7 @@
     }
    },
    "shown": true,
-   "streak": 59
+   "streak": 60
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -40382,7 +40365,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "7fa13f36a430": {
    "absent": 0,
@@ -40405,7 +40388,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -40428,7 +40411,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "a2f2cb10d057": {
    "absent": 0,
@@ -40451,7 +40434,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "a802eaac719c": {
    "absent": 0,
@@ -40474,7 +40457,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -40497,7 +40480,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "b41659f87216": {
    "absent": 0,
@@ -40519,8 +40502,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -40543,7 +40526,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "bc530a237404": {
    "absent": 0,
@@ -40566,7 +40549,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -40589,7 +40572,7 @@
     }
    },
    "shown": true,
-   "streak": 103
+   "streak": 104
   },
   "cfde494e73d9": {
    "absent": 0,
@@ -40612,7 +40595,7 @@
     }
    },
    "shown": true,
-   "streak": 87
+   "streak": 88
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -40635,7 +40618,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "f491fb297549": {
    "absent": 0,
@@ -40658,7 +40641,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -40681,7 +40664,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   }
  },
  "version": 1,
@@ -40690,7 +40673,7 @@
   "by940528-sudo/muse-btc": "2026-12-13T01:45:23Z",
   "by940528-sudo/muse-exp": "2026-12-13T01:45:30Z",
   "by940528-sudo/muse-math": "2026-12-13T00:34:05Z",
-  "by940528-sudo/muse-ops": "2026-12-13T01:49:02Z",
+  "by940528-sudo/muse-ops": "2026-12-13T01:49:34Z",
   "by940528-sudo/muse-pings": "2026-12-13T01:31:49Z"
  }
 }
