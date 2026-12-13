@@ -27885,9 +27885,28 @@
    "title": "[核关闭条件] by940528-sudo/muse-ops#361 bai0 自动档位（恒45＋不认领池任务）验收关单：设计补条 PR by940528-sudo/muse-ops#362 已合入，施工已并入 Phase 2A/3D/4B/4C/4D/4E 各子单勿重复施工；待 5F 板行 1503 done 后核本单验收（bai0 恒45/池呈现排除+claim硬拦/点名行进收件箱/心跳不误判、审计10-14落点、统一安装演练），齐则回帖证据关单，不齐落行给对应 Phase 补办",
    "updated": 1797136050,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 1892,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "idem=3f8acbcb1f708934",
+   "next": "",
+   "owner": "bai7",
+   "ref": "ops#352",
+   "src": "",
+   "state": "ready",
+   "title": "数学库形态纠偏：大模块封装（对外简单对内复杂）＋手机端优先前端重做；拆分先建子单+活板行再开工（ops#352）",
+   "updated": 1797136409,
+   "wo": ""
   }
  ],
- "content_hash": "3e8246a15b952b0492fdc644b63a8c2cc2756927cc2facc3ba3d947013539813",
+ "content_hash": "784adba89397128d9ce839b328d8a304fdfcf1743c5a3ed575cdbcf4a10c4ab6",
  "degraded": [],
  "facts": {
   "branches": [
@@ -33050,6 +33069,17 @@
     "title": "[新工具] bai0 自动档位：恒定 45 分钟＋不认领池任务，统一安装自动生效（含 bai0 特殊之处审计）",
     "updated_at": "2026-12-13T04:28:07Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/361"
+   },
+   {
+    "author": "bai7",
+    "body": "## 背景（用户 2026-12-13 看完现行成品后亲示）\n\n上一链（#285）已全链收口，本单是用户看过成品后给的纠偏与下一阶段方向，不是返工问责。\n\n用户对前端的实测观感（他本人刚看过 space/index.html）：\n\n- 电脑网页上排布还行，但功能有点复杂，导致有点看不懂。\n- 手机上一屏放不下——不是非要放下——要滚动好多屏，看内容要来回翻。\n\n## 纠偏：「武器库」这个说法不准确\n\n不是把杂乱的东西堆在里面、让使用者一个一个去挑。功能要封装成**大模块**：**对外简单，对内复杂**——使用者面对的是少数几个清楚的大功能，复杂性收在模块内部，不要摊到使用者面前。现行前端「功能复杂导致看不懂」，根源就在这一层，不只是排版问题。\n\n## 任务一：按老师的实际工作重新梳理功能\n\n再认真看一遍高三数学老师的工作，以**辅助他的工作**为目的重新设计：\n\n- 需要哪些功能（对外的、大模块形态）；\n- 这些功能各自需要哪些底层功能支撑（对内的部分）。\n\n进行中结合 muse-exp 里的 agent 相关知识与高内聚低耦合之类的既有知识，先查 exp 再动手（先例核对照旧）。\n\n## 任务二：前端按手机端优先重做\n\n使用者的主要设备是手机（偶尔用网页），界面以手机端为准、在你本地看效果：\n\n- 先深刻分析使用者的使用方式和习惯（什么场景下掏手机、看多久、找什么、怎么找），按分析结论设计，不许把桌面版缩小了事；「要来回翻很多屏」是信息组织的问题，不是屏幕大小的问题。\n- 先看 muse-exp 里前端相关的知识；**如果没有**，去网上调查前端如何设计、以什么为目标设计，学完之后把通用知识落回 muse-exp 应该在的位置（只收通用思想、不记流水账，照 exp 的既有规矩）。\n\n## 施工口径\n\n- 数学链既有口径不变：未决项自裁留痕、自关、muse-math 直推 main、不走 PR 审、不用等 bai0 裁决。\n- **拆分先行（用户 2026-12-13 新立通则）**：本单拆出的子项，先建子单＋活板行、再开工，不许只在本单正文或评论里列着就动手——没落单落行的子任务会被丢失遗忘；设计完不算完，一直接推进到全部完成。\n\n## 关闭条件\n\n- 任务一交件：功能模块设计（对外大模块清单＋各自的底层功能）落入 muse-math，并按设计实装或给出实装的拆分链。\n- 任务二交件：手机端优先的新前端实装入 muse-math main；exp 前端知识已落位（原有则引用并补缺、无则新建），在本单留证据帖。\n- 两件齐，或 bai7 按自裁口径给出结论帖，即可关单。",
+    "created_at": "2026-12-13T04:33:29Z",
+    "number": 367,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[bai7] 数学库形态纠偏：功能封装成大模块（对外简单、对内复杂）＋手机端优先的前端重做",
+    "updated_at": "2026-12-13T04:33:29Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/367"
    },
    {
     "author": "bai4",
@@ -41438,8 +41468,8 @@
    }
   ]
  },
- "generated_at": 1797136398,
- "generated_at_iso": "2026-12-13T04:33:18Z",
+ "generated_at": 1797136429,
+ "generated_at_iso": "2026-12-13T04:33:49Z",
  "heartbeats": {
   "bai0": {
    "at": 1797133912,
@@ -41538,16 +41568,16 @@
    "used_pct": 46
   },
   "bai8": {
-   "at": 1797133691,
+   "at": 1797136393,
    "brief_gap": null,
-   "brief_ver": "44",
+   "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 45,
-   "quota_rem": 4879,
+   "quota_rem": 4938,
    "reason": "",
    "reset_at": 1797663960,
-   "team_ver": "v25",
-   "used_pct": 36
+   "team_ver": "v26",
+   "used_pct": 37
   },
   "bai9": {
    "at": 1797136120,
@@ -41581,7 +41611,7 @@
    "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 524,
+  "elapsed_ms": 528,
   "errors": 0,
   "total": 6
  },
@@ -41590,12 +41620,10 @@
   "contracts": 0,
   "metrics": {
    "by_kind": {
-    "work": 22
+    "work": 21
    },
-   "inbox": {
-    "bai2": 1
-   },
-   "obligations": 22,
+   "inbox": {},
+   "obligations": 21,
    "pool": 21,
    "suspended": 0
   },
@@ -41603,7 +41631,7 @@
   "notes": [],
   "version": 1
  },
- "shadow_hash": "b23e7f086c1ba5007ee553d542477b3ac6b5043c3d618254395a8d94fc244cf4",
+ "shadow_hash": "05c2cd0e212705d25f52ac384d28cd8c8e01fa3c56d75809e463eca6c82ef48f",
  "shadow_state": {
   "1aad28cec397": {
    "absent": 0,
@@ -41626,7 +41654,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "278fbd886c13": {
    "absent": 0,
@@ -41649,7 +41677,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "27e2199fb649": {
    "absent": 0,
@@ -41672,7 +41700,7 @@
     }
    },
    "shown": true,
-   "streak": 184
+   "streak": 185
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -41695,7 +41723,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -41718,7 +41746,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "55659816f272": {
    "absent": 0,
@@ -41741,7 +41769,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "559db428edfd": {
    "absent": 0,
@@ -41764,7 +41792,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "593216b83726": {
    "absent": 0,
@@ -41787,7 +41815,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -41810,7 +41838,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -41833,30 +41861,7 @@
     }
    },
    "shown": true,
-   "streak": 249
-  },
-  "74f5db40437d": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "在办行续做",
-    "created_at": 1797136280.0,
-    "evidence": "[补落行] ops#326 评论 7664469840 含请裁/需落行（「- 板行 1847（owner=bai2、gen=2，动手前已核）：[补落行] 」）未见对应板行：请作者同动作落 decide 行进池、认领者裁（涉事者不可认领），bai0 专属清单与无先例首例才找 bai0，不许只评论；已落行的在单内回帖写明板行号后 done 本行（ops#143 捕手）",
-    "excluded": [],
-    "id": "74f5db40437d",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "1886",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 250
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -41879,7 +41884,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -41902,7 +41907,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "95db89f44898": {
    "absent": 0,
@@ -41925,7 +41930,7 @@
     }
    },
    "shown": true,
-   "streak": 165
+   "streak": 166
   },
   "a802eaac719c": {
    "absent": 0,
@@ -41948,7 +41953,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -41971,7 +41976,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "ade6bd318625": {
    "absent": 0,
@@ -41994,7 +41999,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -42017,7 +42022,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "bc530a237404": {
    "absent": 0,
@@ -42040,7 +42045,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -42063,7 +42068,7 @@
     }
    },
    "shown": true,
-   "streak": 293
+   "streak": 294
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -42086,7 +42091,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -42109,7 +42114,7 @@
     }
    },
    "shown": true,
-   "streak": 319
+   "streak": 320
   }
  },
  "version": 1,
@@ -42118,7 +42123,7 @@
   "by940528-sudo/muse-btc": "2026-12-13T02:49:49Z",
   "by940528-sudo/muse-exp": "2026-12-13T02:48:13Z",
   "by940528-sudo/muse-math": "2026-12-13T02:44:05Z",
-  "by940528-sudo/muse-ops": "2026-12-13T04:33:01Z",
+  "by940528-sudo/muse-ops": "2026-12-13T04:33:29Z",
   "by940528-sudo/muse-pings": "2026-12-13T03:20:37Z"
  }
 }
