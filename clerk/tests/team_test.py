@@ -2,10 +2,15 @@
 """team 单测（外部评审 §3）：holder 会话锁、ready SLA、claim 额度门
 （含关行豁免）、cancel 销行／retype 转类型。
 team 是无扩展名脚本，用 importlib 按路径加载；只测纯函数，不碰网络。"""
+import contextlib
 import importlib.util
+import io
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -39,6 +44,91 @@ class HolderTest(unittest.TestCase):
             mkrow(holder=team.my_holder("bai4")), "bai4"))
         self.assertEqual(team.holder_conflict(
             mkrow(holder="bai4/deadbeef"), "bai4"), "bai4/deadbeef")
+
+
+class StableSessionTest(unittest.TestCase):
+    """ops#350：未设 TEAM_SESSION 时跨进程同一稳定会话号（claim→
+    dispatch/done 的 holder 判定不冲突）；显式不同值仍互拦；
+    稳定源不可用时确定性回退、不随机。"""
+
+    def _run_proc(self, code, env_extra):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("TEAM_SESSION", "TEAM_SESSION_FILE")}
+        env.update(env_extra)
+        loader = (
+            "import importlib.machinery, importlib.util, os, sys;"
+            f"sys.path.insert(0, {ROOT!r});"
+            "ld = importlib.machinery.SourceFileLoader("
+            f"'team_mod', os.path.join({ROOT!r}, 'team'));"
+            "spec = importlib.util.spec_from_loader('team_mod', ld);"
+            "team = importlib.util.module_from_spec(spec);"
+            "spec.loader.exec_module(team);")
+        out = subprocess.run([sys.executable, "-c", loader + code],
+                             capture_output=True, text=True, env=env,
+                             timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip()
+
+    def test_unset_cross_process_same_holder_no_conflict(self):
+        # 验收 1：两个独立进程先后取 holder（claim 写、dispatch/done
+        # 判冲突）必须同一值且无冲突
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "session")
+            env = {"TEAM_SESSION_FILE": path}
+            holder = self._run_proc("print(team.my_holder('bai2'))", env)
+            verdict = self._run_proc(
+                f"print(team.holder_conflict({{'holder': {holder!r}}},"
+                " 'bai2'))", env)
+            self.assertEqual(verdict, "None")
+            again = self._run_proc("print(team.my_holder('bai2'))", env)
+            self.assertEqual(again, holder)
+
+    def test_explicit_different_sessions_still_conflict(self):
+        # 验收 2：显式不同 TEAM_SESSION 仍互拦（--takeover 路径未改，
+        # 仍以 holder_conflict 为唯一判定入口）
+        holder = self._run_proc("print(team.my_holder('bai2'))",
+                                {"TEAM_SESSION": "aaa"})
+        self.assertEqual(holder, "bai2/aaa")
+        verdict = self._run_proc(
+            f"print(team.holder_conflict({{'holder': {holder!r}}}, 'bai2'))",
+            {"TEAM_SESSION": "bbb"})
+        self.assertEqual(verdict, "bai2/aaa")
+
+    def test_stable_file_created_once_and_reused(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "session")
+            first = team._stable_session(path)
+            self.assertTrue(os.path.exists(path))
+            self.assertEqual(team._stable_session(path), first)
+            other = team._stable_session(os.path.join(d, "other"))
+            self.assertNotEqual(other, first)
+
+    def test_unusable_stable_source_falls_back_deterministically(self):
+        # 验收 3：父目录不存在（不可写）与内容不合法都回退确定性
+        # 派生并向 stderr 提示，两次取值相同（不随机）
+        with tempfile.TemporaryDirectory() as d:
+            missing = os.path.join(d, "no-such-dir", "session")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                a = team._stable_session(missing)
+                b = team._stable_session(missing)
+            self.assertEqual(a, b)
+            self.assertTrue(a.startswith("host-"))
+            self.assertIn("回退", err.getvalue())
+            bad = os.path.join(d, "bad")
+            with open(bad, "w", encoding="utf-8") as f:
+                f.write("not a session!!\n")
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(team._stable_session(bad), a)
+
+    def test_explicit_env_wins_over_stable_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "session")
+            with mock.patch.dict(os.environ,
+                                 {"TEAM_SESSION": "explicit-1",
+                                  "TEAM_SESSION_FILE": path}):
+                self.assertEqual(team.resolve_session(), "explicit-1")
+            self.assertFalse(os.path.exists(path))
 
 
 class SlaTest(unittest.TestCase):
