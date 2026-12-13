@@ -37,9 +37,12 @@ def pr(num=1, **kw):
 
 
 def check(name="lint", conclusion="success", status="completed",
-          head="abc1234def", at=OLD):
-    return {"name": name, "status": status, "conclusion": conclusion,
-            "head_sha": head, "at": at, "source": "check-runs"}
+          head="abc1234def", at=OLD, rid=None):
+    c = {"name": name, "status": status, "conclusion": conclusion,
+         "head_sha": head, "at": at, "source": "check-runs"}
+    if rid is not None:
+        c["id"] = rid
+    return c
 
 
 class PredicateTest(unittest.TestCase):
@@ -384,6 +387,102 @@ class WorldioChecksTest(unittest.TestCase):
         self.assertEqual(deg, [])
 
 
+class CiWritebackRoundTripTest(unittest.TestCase):
+    """往返夹具（板行 2128，verdict 帖 7669362064 打回点 2）：
+    同名多跑经 ci_files 写回 -> _writeback_entries/_merge_writeback
+    读回后，ci_state 与 check_green 判读须与 derive 直读精确
+    读数一致——写回面不许折叠丢有效结论。"""
+
+    def roundtrip(self, checks):
+        direct = pr(checks=checks)
+        files = worldbuild.ci_files({"prs": [direct]}, NOW)
+        entries = []
+        for path, text in sorted(files.items()):
+            entries += worldio._writeback_entries(
+                REPO, "world/" + path, json.loads(text))
+        back = pr(checks=None, checks_error="403")
+        worldio._merge_writeback({(REPO, 1): back}, entries)
+        return direct, back
+
+    def assert_same(self, checks, state, value):
+        direct, back = self.roundtrip(checks)
+        for p in (direct, back):
+            self.assertEqual(D.ci_state(p, NOW)[0], state)
+            self.assertIs(D.eval_predicate(
+                f"check_green(lint, {REPO}#1)",
+                {"prs": [p]}, NOW)["value"], value)
+        # 多跑条目一条不丢（精确重复除外，本组无重复）
+        self.assertEqual(len(back["checks"]), len(checks))
+
+    def test_success_cancelled_both_orders_green(self):
+        # concurrency 活例形态：success 先、cancelled 后（旧折叠
+        # 只剩 cancelled 写回判红），及反序，往返皆绿。
+        self.assert_same(
+            [check(rid=1, at=OLD),
+             check(conclusion="cancelled", rid=2, at=OLD + 60)],
+            "green", True)
+        self.assert_same(
+            [check(conclusion="cancelled", rid=1, at=OLD),
+             check(rid=2, at=OLD + 60)],
+            "green", True)
+        # 同时刻靠 id 判先后：id 须随写回往返保留
+        self.assert_same(
+            [check(rid=1, at=OLD),
+             check(conclusion="cancelled", rid=2, at=OLD)],
+            "green", True)
+
+    def test_cancelled_alone_and_hard_failure_red(self):
+        self.assert_same(
+            [check(conclusion="cancelled", rid=1)], "red", False)
+        self.assert_same(
+            [check(rid=1, at=OLD),
+             check(conclusion="failure", rid=2, at=OLD + 60)],
+            "red", False)
+        # success 后 failure 再 cancelled：硬失败不被取消掩盖
+        self.assert_same(
+            [check(rid=1, at=OLD),
+             check(conclusion="failure", rid=2, at=OLD + 60),
+             check(conclusion="cancelled", rid=3, at=OLD + 120)],
+            "red", False)
+        # 同时刻 failure id 更大：往返靠 id 判红，不退兜底误判
+        self.assert_same(
+            [check(rid=1, at=OLD),
+             check(conclusion="failure", rid=2, at=OLD)],
+            "red", False)
+
+    def test_pending_and_unknown_roundtrip(self):
+        # cancelled + 同名在跑 pending；success 后更新一跑在飞
+        # pending，不抢先判绿（写回须保留在跑条目）
+        self.assert_same(
+            [check(conclusion="cancelled", rid=1, at=OLD),
+             check(status="in_progress", conclusion="", rid=2,
+                   at=OLD + 60)],
+            "pending", None)
+        self.assert_same(
+            [check(rid=1, at=OLD),
+             check(status="in_progress", conclusion="", rid=2,
+                   at=OLD + 60)],
+            "pending", None)
+        # 不可判读结论不被旧绿掩盖，往返仍 unknown
+        self.assert_same(
+            [check(rid=1, at=OLD),
+             check(conclusion="stale", rid=2, at=OLD + 60)],
+            "unknown", None)
+
+    def test_old_head_runs_do_not_pollute_current(self):
+        # 旧头 failure at 更新与当前头 success 并存：全部保留后
+        # 按头绑定仍判绿；只有旧头读数往返仍 unknown 不落 green
+        self.assert_same(
+            [check(rid=1, at=OLD),
+             check(head="9999999", conclusion="failure", rid=2,
+                   at=OLD + 9999)],
+            "green", True)
+        self.assert_same(
+            [check(head="9999999", rid=1)], "unknown", None)
+        self.assert_same(
+            [check(head="", rid=1)], "unknown", None)
+
+
 class WorldbuildCiTest(unittest.TestCase):
     def test_ci_files_and_managed(self):
         facts = {"prs": [pr(checks=[check(),
@@ -402,8 +501,9 @@ class WorldbuildCiTest(unittest.TestCase):
         self.assertFalse(worldbuild._is_managed("ci/sub/lint.json"))
 
     def test_ci_files_no_head_stamp(self):
-        # 无头条目不替填 PR 当前头；旧头条目保留旧头；同名旧头
-        # 写回 at 更新也不挤掉当前头读数。
+        # 无头条目不替填 PR 当前头；旧头条目保留旧头；同 PR 同名
+        # 多跑全部保留（板行 2128，不折叠）：当前头 success 与
+        # at 更新的旧头 failure 并存，读回方按头绑定判读。
         facts = {"prs": [
             pr(checks=[check(head="")]),
             pr(2, checks=[check(head="9999999")]),
@@ -411,11 +511,14 @@ class WorldbuildCiTest(unittest.TestCase):
                           check(head="9999999", at=OLD + 9999,
                                 conclusion="failure")])]}
         doc = json.loads(worldbuild.ci_files(facts, NOW)["ci/lint.json"])
-        by_pr = {e["pr"]: e for e in doc["entries"]}
-        self.assertEqual(by_pr[1]["head_sha"], "")
-        self.assertEqual(by_pr[2]["head_sha"], "9999999")
-        self.assertEqual(by_pr[3]["head_sha"], "abc1234def")
-        self.assertEqual(by_pr[3]["conclusion"], "success")
+        by_pr = {}
+        for e in doc["entries"]:
+            by_pr.setdefault(e["pr"], []).append(e)
+        self.assertEqual(by_pr[1][0]["head_sha"], "")
+        self.assertEqual(by_pr[2][0]["head_sha"], "9999999")
+        self.assertEqual(
+            {(e["head_sha"], e["conclusion"]) for e in by_pr[3]},
+            {("abc1234def", "success"), ("9999999", "failure")})
         self.assertTrue(all("_pr_head" not in e
                             for e in doc["entries"]))
 

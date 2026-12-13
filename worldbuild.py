@@ -160,12 +160,16 @@ def _ci_slug(name):
 def ci_files(facts, now):
     """检查事实 -> {ci/<检查名>.json: 文本} 写回文件集（设计
     §4.3.4 world/ci/<检查名>.json 在 world 分支的落点）。
-    每文件：{check, generated_at, entries:[{repo, pr, head_sha,
+    每文件：{check, generated_at, entries:[{repo, pr, id, head_sha,
     status, conclusion, at, source}]}，只收开放 PR 读数；head_sha
     原样保留读数自带的头——无头条目不替填 PR 当前头（填了等于给
     无头结论盖当前头戳，读回方无从分辨），旧头条目保留旧头，读回
-    方按头绑定判 unknown；检查事实取不到的 PR 不造条目。同 slug
-    不同原名加短哈希后缀防互覆。"""
+    方按头绑定判 unknown；检查事实取不到的 PR 不造条目。同 PR
+    同名多跑全部保留（板行 2128：折叠只留最新一条会丢有效结论
+    ——success 先、cancelled 后只剩 cancelled，写回读回判红而
+    derive 直读判绿），id 一并保留供读回方判多跑先后，有效结论
+    由读回方 _effective_check 同口径判读；仅精确重复条目去重
+    （重跑同内容零变化）。同 slug 不同原名加短哈希后缀防互覆。"""
     by_check = {}
     for pr in (facts or {}).get("prs") or []:
         if pr.get("state") != "open":
@@ -173,10 +177,12 @@ def ci_files(facts, now):
         for c in pr.get("checks") or []:
             if not isinstance(c, dict) or not c.get("name"):
                 continue
+            rid = c.get("id")
             by_check.setdefault(str(c["name"]), []).append({
                 "repo": pr.get("repo"), "pr": pr.get("number"),
+                "id": rid if isinstance(rid, int)
+                and not isinstance(rid, bool) else None,
                 "head_sha": c.get("head_sha") or "",
-                "_pr_head": pr.get("head_sha") or "",
                 "status": c.get("status") or "",
                 "conclusion": c.get("conclusion") or "",
                 "at": c.get("at") or "", "source": c.get("source") or "",
@@ -188,23 +194,21 @@ def ci_files(facts, now):
             slug = slug + "-" + hashlib.sha256(
                 name.encode()).hexdigest()[:8]
         used[slug] = name
-        # 同 PR 同名多跑（多 workflow 同 job 名）只留一条：当前头
-        # 读数优先于旧头/无头（旧头写回 at 更新也不许挤掉当前头
-        # 读数），同档取最新。
-        def rank(e):
-            head, pr_head = e["head_sha"], e["_pr_head"]
-            bound = bool(head and pr_head and (
-                pr_head.startswith(head) or head.startswith(pr_head)))
-            return (bound, str(e["at"]))
-        latest = {}
+        # 同 PR 同名多跑全部保留（见 docstring 板行 2128）；仅
+        # 精确重复去重，排序定序保证同内容重跑零变化。
+        seen, uniq = set(), []
         for e in by_check[name]:
-            k = (e["repo"], e["pr"])
-            if k not in latest or rank(e) >= rank(latest[k]):
-                latest[k] = e
+            k = json.dumps(e, ensure_ascii=False, sort_keys=True,
+                           default=str)
+            if k not in seen:
+                seen.add(k)
+                uniq.append(e)
         entries = sorted(
-            ({kk: vv for kk, vv in e.items() if kk != "_pr_head"}
-             for e in latest.values()),
-            key=lambda e: (str(e["repo"]), e["pr"] or 0))
+            uniq,
+            key=lambda e: (str(e["repo"]), e["pr"] or 0,
+                           e["id"] or 0, str(e["at"]),
+                           e["head_sha"], e["status"],
+                           e["conclusion"]))
         files[f"ci/{slug}.json"] = _json_text({
             "check": name, "generated_at": now, "entries": entries})
     return files

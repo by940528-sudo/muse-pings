@@ -394,10 +394,15 @@ def _writeback_entries(repo, fname, doc):
         pr_no = e.get("pr") or e.get("number")
         if not concl and not head:
             continue
+        rid = e.get("id")
         out.append({
             "repo": repo,
             "check": str(e.get("check") or e.get("name") or check),
             "pr": pr_no if isinstance(pr_no, int) else None,
+            # id 保留供同名多跑判先后（板行 2128 往返同判）；
+            # 无 id 的旧写回为 None，判读退 at/结论优先级兜底。
+            "id": rid if isinstance(rid, int)
+            and not isinstance(rid, bool) else None,
             "head_sha": head,
             "status": str(e.get("status") or "completed"),
             "conclusion": concl,
@@ -464,6 +469,7 @@ def _merge_writeback(prs, entries):
             "name": e["check"], "status": e["status"],
             "conclusion": e["conclusion"], "head_sha": e["head_sha"],
             "at": e["at"], "source": "writeback", "url": "",
+            "id": e.get("id"),
         } for e in mine]
         if pr.get("checks") is None:
             pr["checks"] = as_checks
