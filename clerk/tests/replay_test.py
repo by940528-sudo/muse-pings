@@ -1116,6 +1116,19 @@ class CrossRefLintTest(unittest.TestCase):
         actions = clerk_mod.plan(ev, [], NOW_I, set())
         self.assertIn("needs-human", [a["kind"] for a in actions])
 
+    def test_same_thread_tips_share_dedupe_src(self):
+        # 同单正文编辑后提示集合变化，去重键（src）须一致，
+        # 否则同 ref 落两行未 done 的重复提示（板行 2382/2386）。
+        srcs = []
+        for body in ("见 muse-pings PR #21 与行 #492",
+                     "只剩 muse-pings PR #21"):
+            ev = {"key": body, "type": "comment", "repo": "muse-ops",
+                  "number": 52, "body": body}
+            actions = clerk_mod.plan(ev, [], NOW_I, set())
+            srcs += [a["row"]["src"] for a in actions
+                     if a["kind"] == "needs-human"]
+        self.assertEqual(srcs, ["needs-human:cross-ref:ops#52"] * 2)
+
     def test_inline_code_and_draft_do_not_self_trigger(self):
         # 行内代码引反例不误报
         self.assertEqual(clerk_mod.cross_ref_lint(

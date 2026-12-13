@@ -4479,16 +4479,18 @@ def plan(ev, rows, now, seen, stamps=None):
         # 已关闭 PR 的迟到 pr-opened 已 noop，不再为其正文落 lint 行
         tips = cross_ref_lint(ev.get("body") or "", ev.get("repo") or "")
         if tips:
-            import hashlib
-            digest = hashlib.sha256(
-                "\n".join(tips).encode("utf-8")).hexdigest()[:12]
             owner = ev.get("signer") or "pool"
+            # 去重键只认 ref（by940528-sudo/muse-ops#436）：正文编辑后
+            # 提示集合变化若带 digest 入键，同单会再落一行未 done 的
+            # 重复提示（板行 2382/2386 同 ref 双行实测）；同 kind+src
+            # 未 done 行在板即 skipped_dup，提示行 done 后新裸引用
+            # 仍可新建，不靠 digest 区分。
             actions.append(needs_human(
                 "跨仓引用误链提示：" + "；".join(tips),
                 "引用格式提醒（裸 # 号只链本仓同号单）：\n"
                 + "\n".join(f"- {t}" for t in tips),
                 owner, thread_ref(ev),
-                f"needs-human:cross-ref:{thread_ref(ev)}:{digest}"))
+                f"needs-human:cross-ref:{thread_ref(ev)}"))
     return actions
 
 
