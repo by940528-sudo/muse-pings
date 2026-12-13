@@ -83,10 +83,17 @@ needs-human 不是日志草稿：live/shadow 下经 BoardWriter 真建板行给
   已随该补充先行落地（回放测试 D 组覆盖）；claim 门禁与自动指派的接线
   属后续步骤，不属 v0 干跑范围——v0 不调用它们。
 
+Phase 3 斜杠命令（by940528-sudo/muse-ops#302，设计 §5/§9）：
+/hold 暂停（meta hold，derive 义务 suspended、回收跳过）、/ready
+恢复、/close 销行关单、/handoff 回池（@对象 交接保留）、/done
+human: 落痕（derive human 谓词求值）。命令与义务变更对应表见
+plan_hold 上方留档段。
+
 事件范围：workflow 自动运行只有 schedule 定时轮询（ops#209）；
 schedule 轮带跨仓对账（第 4 步，覆盖全仓的 PR 与关联单；本仓
-只补开放 PR 的审查行）与 muse-pings 本仓斜杠命令扫描
-（/blocked、/handoff、/ask、/round 近 3 小时评论，plan_slash_scan）。
+只补开放 PR 的审查行）与斜杠命令扫描（近 3 小时评论，
+plan_slash_scan：muse-pings 本仓现行四命令＋五命令、muse-ops
+开放单与全仓开放 PR 只五命令，复用快照评论零新增 REST）。
 pull_request／issues／issue_comment 事件型保留供本地回放。
 transfer 暂存区（ops#87）：schedule 轮另扫 transfer/，按文件名内嵌的
 JST 时间戳加 48 小时判过期，过期文件计划删除（iolive 执行，影子模式
@@ -982,6 +989,302 @@ def plan_blocked(ev, rows, now):
              "update": {"id": row["id"], "set": {"blocked_by": new_blocked}}}]
 
 
+# ---------- Phase 3 斜杠命令（by940528-sudo/muse-ops#302，设计 §5/§9） ----------
+# 命令与义务变更对应关系（留档，验收口径）：
+#   /hold <原因>      本线程署名者行 meta hold 落痕 -> derive 该行
+#                     work/stale-lease/unblock 义务 suspended，不进
+#                     池建议/收件箱催办；team reap 改派/租约回收/SLA
+#                     跳过 held 行。原因必填，缺了建行请补。
+#   /ready            清除 hold -> 义务恢复呈现（claim 同样清 hold）。
+#   /close [理由]     署名者本线程行置 done；无他人未 done 行时关本单
+#                     ＋回执评论（幂等标记）。他人行在办只销自己行、
+#                     等其余行主各自 /close，最后一手触发关单。PR
+#                     线程不受理（合入/关闭走审查链）。close_when
+#                     自动关单引擎属子单 3C，不在此重复。
+#   /handoff [说明]   无 @对象＝回池（owner=pool、ready、gen+1、清
+#                     租约/holder/hold）；/handoff @对象 说明＝交接
+#                     给人（现行格式保留，见 plan_handoff）。
+#   /done human:<事项> 落痕进行 meta.human_done（JSON 条目：who/item/
+#                     by/src/at/ref 全称）-> derive human(谁:事项)
+#                     谓词求值，供 close_when 消费。显式 who 只许
+#                     本人，或 who=user 由 bai0 转达落痕。
+# 共用规则：署名认 [baiN] 或 Agent: baiN 机读行（设计 §5）；挂行＝
+# 本线程署名者未 done 行（doing 优先、同态最小行号，同 /blocked）；
+# 来源评论标记与主体变更同批落进行 meta（EXP-0013），轮询扫描 3
+# 小时窗重扫靠标记短路，不重复执行。扫描面复用快照已取评论
+# （muse-ops 开放单、全仓开放 PR、muse-pings 开放单），零新增 REST；
+# 现行四命令（/blocked /ask /round 及 /verdict 对账）扫描面不变。
+
+def parse_command_signer(body):
+    """斜杠命令署名：[baiN] 前缀或 Agent: baiN 机读行（设计 §5）。
+    引用块/代码块里的署名不认（clean_body 同口径）。"""
+    signer = parse_signer(body)
+    if signer:
+        return signer
+    m = re.search(r"^Agent:\s*(" + teamlib.MEMBER_SHAPE + r")\s*$",
+                  clean_body(body), re.M)
+    return m.group(1) if m else None
+
+
+def _cmd_src_key(ev):
+    cid = ev.get("comment_id")
+    return f"c{cid}" if cid is not None else None
+
+
+def _meta_srcs(meta, key):
+    return [t.strip() for t in (meta.get(key) or "").split(",")
+            if t.strip()]
+
+
+def _cmd_seen(rows, key, src_key):
+    """来源评论已执行过该命令（标记在任一行 meta，含已 done 行）。"""
+    return bool(src_key) and any(
+        src_key in _meta_srcs(teamlib.parse_meta(r.get("meta", "")), key)
+        for r in rows)
+
+
+def _with_cmd_src(meta, key, src_key):
+    if src_key:
+        meta[key] = ",".join((_meta_srcs(meta, key) + [src_key])[-20:])
+    return meta
+
+
+def _signer_rows(ev, rows, signer):
+    """本线程署名者未 done 行，doing 优先、同态最小行号。"""
+    ref = thread_ref(ev)
+    mine = [r for r in rows if r["ref"] == ref and r["state"] != "done"
+            and r["owner"] == signer]
+    mine.sort(key=lambda r: (0 if r["state"] == "doing" else 1, r["id"]))
+    return mine
+
+
+def _cmd_rest(body, name):
+    """命令后同行文本：剥首部 ｜ 分隔、压空白；无命令返回 None。"""
+    rest = find_command(body, name)
+    if rest is None:
+        return None
+    return " ".join(rest.lstrip("｜| ").split())
+
+
+def plan_hold(ev, rows, now, stamps=None):
+    """/hold <原因>：暂停本线程署名者行的义务呈现（见上表）。"""
+    reason = _cmd_rest(ev["body"], "/hold")
+    n = ev["number"]
+    signer = parse_command_signer(ev["body"])
+    if not signer:
+        return [noop(f"/hold 未署名 [代号]/Agent: 机读行，身份缺失，"
+                     f"无法确定署名者的行，不暂停（#{n}）")]
+    src_key = _cmd_src_key(ev)
+    if _cmd_seen(rows, "hold_src", src_key):
+        return [noop(f"/hold 来源评论已执行过（meta.hold_src={src_key}），"
+                     f"不再暂停")]
+    if not reason:
+        src = _needs_human_src(ev, "hold-no-reason", signer)
+        if _src_already_built(rows, src):
+            return [noop(f"/hold 来源评论已建过补原因行（src={src}），"
+                         f"不再建行")]
+        draft = (f"@{signer} 暂停请附一句原因：`/hold 原因`，"
+                 f"文员才能把暂停记到行上（#{n}）；恢复用 /ready。")
+        return [needs_human(
+            f"/hold 未附原因，行不动（#{n}），建行请 {signer} 补原因",
+            draft, signer, thread_ref(ev), src)]
+    mine = _signer_rows(ev, rows, signer)
+    if not mine:
+        return [noop(f"本线程无 {signer} 未 done 的行，/hold 无行可暂停（#{n}）")]
+    row = mine[0]
+    meta = teamlib.parse_meta(row.get("meta", ""))
+    if meta.get("hold") == reason:
+        return [noop(f"行 #{row['id']} 已在 hold（{reason}），不再重复登记")]
+    meta["hold"] = reason
+    meta["hold_by"] = signer
+    meta["hold_at"] = str(now)
+    # 全称 ref 供 derive 把 PR/合同义务与 held 行对齐挂起
+    meta["hold_ref"] = (f"{ev['repo']}#{n}" if "/" in str(ev["repo"])
+                        else f"by940528-sudo/{ev['repo']}#{n}")
+    _with_cmd_src(meta, "hold_src", src_key)
+    draft = (f"@{signer} 已暂停行 #{row['id']}：{reason}。"
+             f"义务呈现挂起、回收跳过；恢复发 /ready。")
+    return [{"kind": "hold-row",
+             "text": f"行 #{row['id']} hold 暂停：{reason}（{signer}）",
+             "writes": 1, "draft": draft,
+             "update": {"id": row["id"],
+                        "set": {"meta": teamlib.fmt_meta(meta)}}}]
+
+
+def plan_ready(ev, rows, now, stamps=None):
+    """/ready：清除本线程署名者 held 行的 hold，义务恢复呈现。"""
+    n = ev["number"]
+    signer = parse_command_signer(ev["body"])
+    if not signer:
+        return [noop(f"/ready 未署名 [代号]/Agent: 机读行，身份缺失，"
+                     f"无法确定署名者的行，不恢复（#{n}）")]
+    src_key = _cmd_src_key(ev)
+    if _cmd_seen(rows, "ready_src", src_key):
+        return [noop(f"/ready 来源评论已执行过（meta.ready_src={src_key}），"
+                     f"不再恢复")]
+    mine = _signer_rows(ev, rows, signer)
+    held = [r for r in mine if teamlib.is_held(r)]
+    if not held:
+        return [noop(f"本线程 {signer} 无 hold 中的行，/ready 无行可恢复（#{n}）")]
+    row = held[0]
+    meta = teamlib.parse_meta(row.get("meta", ""))
+    reason = meta.pop("hold", "")
+    meta.pop("hold_by", None)
+    meta.pop("hold_at", None)
+    meta.pop("hold_ref", None)
+    meta["ready_by"] = signer
+    meta["ready_at"] = str(now)
+    _with_cmd_src(meta, "ready_src", src_key)
+    draft = (f"@{signer} 已恢复行 #{row['id']}（原 hold：{reason}），"
+             f"义务呈现恢复。")
+    return [{"kind": "ready-row",
+             "text": f"行 #{row['id']} /ready 恢复（原 hold：{reason}）",
+             "writes": 1, "draft": draft,
+             "update": {"id": row["id"],
+                        "set": {"meta": teamlib.fmt_meta(meta)}}}]
+
+
+def plan_close_cmd(ev, rows, now, stamps=None):
+    """/close [理由]：销署名者本线程行；无他人未 done 行时关单。
+
+    关单动作与行销账分两写：行先 done（close_src 同批落痕），关单
+    PATCH 后置；关单失败时下轮重扫见 close_src 且无未 done 行，
+    只重发关单动作（回执评论带幂等标记不重复发），不重复销行。"""
+    reason = _cmd_rest(ev["body"], "/close") or ""
+    n = ev["number"]
+    if ev.get("is_pr"):
+        return [noop(f"/close 只在工单线程有效（#{n} 是 PR），"
+                     f"PR 合入/关闭走审查链，不执行")]
+    signer = parse_command_signer(ev["body"])
+    if not signer:
+        return [noop(f"/close 未署名 [代号]/Agent: 机读行，身份缺失，"
+                     f"不关单（#{n}）")]
+    ref = thread_ref(ev)
+    live = [r for r in rows if r["ref"] == ref and r["state"] != "done"]
+    mine = [r for r in live if r["owner"] == signer]
+    others = [r for r in live if r["owner"] != signer]
+    src_key = _cmd_src_key(ev)
+    seen = _cmd_seen(rows, "close_src", src_key)
+    if seen and mine:
+        return [noop(f"/close 来源评论已执行过（meta.close_src={src_key}），"
+                     f"新行不凭旧命令销账")]
+    if not mine and not seen:
+        return [noop(f"本线程无 {signer} 未 done 的行，/close 无行可销、"
+                     f"不代关（#{n}）")]
+    actions = []
+    for row in sorted(mine, key=lambda r: r["id"]):
+        meta = teamlib.parse_meta(row.get("meta", ""))
+        for k in ("hold", "hold_by", "hold_at", "hold_ref"):
+            meta.pop(k, None)
+        meta["close_by"] = signer
+        meta["close_at"] = str(now)
+        if reason:
+            meta["close_reason"] = reason
+        _with_cmd_src(meta, "close_src", src_key)
+        actions.append({
+            "kind": "close-row",
+            "text": f"行 #{row['id']} /close 销账 done（{signer}"
+                    f"{'：' + reason if reason else ''}）",
+            "writes": 1,
+            "draft": f"@{signer} 已销行 #{row['id']}（/close）。",
+            "update": {"id": row["id"],
+                       "set": {"state": "done", "lease_until": 0,
+                               "holder": "",
+                               "meta": teamlib.fmt_meta(meta)}}})
+    if others:
+        ids = "、".join(f"行 {r['id']}（{r['owner']}）" for r in others)
+        actions.append(noop(
+            f"/close 已销 {signer} 的行，本单仍有未 done 行 {ids}，"
+            f"等其行主各自 /close 后最后一手关单（#{n}）"))
+        return actions
+    done_ids = "、".join(str(r["id"]) for r in sorted(mine, key=lambda r: r["id"]))
+    body = (f"[clerk] /close 回执：{signer} 已销本单板行"
+            f"{(' ' + done_ids) if done_ids else ''}"
+            f"{'，理由：' + reason if reason else ''}，"
+            f"本单无未 done 行，文员关单。")
+    actions.append({
+        "kind": "close-issue",
+        "text": f"关单 #{n}（/close，{signer}）",
+        "writes": 1, "draft": None,
+        "close_issue": {"repo": ev["repo"], "number": n},
+        "comment": {"repo": ev["repo"], "number": n,
+                    "key": f"slash-close-{ev['repo']}-{n}-{src_key or 'nosrc'}",
+                    "body": body}})
+    return actions
+
+
+def _human_done_entries(meta):
+    try:
+        parsed = json.loads(meta.get("human_done") or "[]")
+    except (ValueError, TypeError):
+        return []
+    return [e for e in parsed if isinstance(e, dict)] \
+        if isinstance(parsed, list) else []
+
+
+def plan_done_human(ev, rows, now, stamps=None):
+    """/done human:<事项>：人工事项完成落痕（见上表）。"""
+    rest = find_command(ev["body"], "/done")
+    n = ev["number"]
+    signer = parse_command_signer(ev["body"])
+    if not signer:
+        return [noop(f"/done 未署名 [代号]/Agent: 机读行，身份缺失，"
+                     f"不落痕（#{n}）")]
+    m = re.match(r"^human\s*[:：]\s*(.+)$", (rest or "").strip(), re.S)
+    if not m:
+        return [noop(f"含 /done 但格式无法解析（须为 `/done human:<事项>`），"
+                     f"不落痕（#{n}）")]
+    item_part = re.split(r"[｜|]", m.group(1))[0].strip()
+    who, item = signer, " ".join(item_part.split())
+    wm = re.match(r"^(user|bai\d+)\s*[:：]\s*(.+)$", item)
+    if wm:
+        who, item = wm.group(1), wm.group(2).strip()
+    if not item:
+        return [noop(f"/done human: 未附事项，不落痕（#{n}）")]
+    if who != signer and not (who == "user" and signer == "bai0"):
+        return [noop(f"/done human:{who}:{item} 署名 {signer} 与事项"
+                     f"当事人不符（user 事项由 bai0 转达），不落痕（#{n}）")]
+    ref = thread_ref(ev)
+    src_key = _cmd_src_key(ev)
+    for r in rows:
+        if r["ref"] != ref:
+            continue
+        for e in _human_done_entries(teamlib.parse_meta(r.get("meta", ""))):
+            if src_key and e.get("src") == src_key:
+                return [noop(f"/done 来源评论已落痕（行 {r['id']} "
+                             f"meta.human_done src={src_key}），不再落痕")]
+            if e.get("who") == who and e.get("item") == item:
+                return [noop(f"human({who}:{item}) 已落痕（行 {r['id']}），"
+                             f"不再重复")]
+    full_ref = (f"{ev['repo']}#{n}" if "/" in str(ev["repo"])
+                else f"by940528-sudo/{ev['repo']}#{n}")
+    entry = {"who": who, "item": item, "by": signer,
+             "src": src_key or "", "at": now, "ref": full_ref}
+    mine = _signer_rows(ev, rows, signer)
+    draft = (f"@{signer} 已落痕 human({who}:{item})，"
+             f"close_when 谓词可求值。")
+    if mine:
+        row = mine[0]
+        meta = teamlib.parse_meta(row.get("meta", ""))
+        entries = _human_done_entries(meta) + [entry]
+        meta["human_done"] = json.dumps(entries, ensure_ascii=False)
+        return [{"kind": "done-human-row",
+                 "text": f"行 #{row['id']} 落痕 human({who}:{item})（{signer}）",
+                 "writes": 1, "draft": draft,
+                 "update": {"id": row["id"],
+                            "set": {"meta": teamlib.fmt_meta(meta)}}}]
+    # 署名者本线程无行（如 bai0 转达 user 事项）：建 done 落痕行，
+    # src 带来源评论去重，derive 读其 meta.human_done 求值。
+    meta = {"human_done": json.dumps([entry], ensure_ascii=False)}
+    return [{"kind": "done-human-row",
+             "text": f"建落痕行 human({who}:{item})（{signer} 本线程无行）",
+             "writes": 1, "draft": draft,
+             "row": {"owner": signer, "state": "done", "ref": ref,
+                     "kind": "check",
+                     "src": f"slash-done-human:{ref}:{src_key or signer}",
+                     "title": f"[human] {who}:{item} 已完成（{signer} 落痕）",
+                     "meta": teamlib.fmt_meta(meta)}}]
+
 # ---------- 第 3 步：定时扫描（老化／静默检出） ----------
 
 ASK_ROW_RE = re.compile(r"^\[问\]\s*(.+?)\s*｜\s*默认：(.+?)\s*｜\s*期限：\S+（至 (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) JST）")
@@ -1241,6 +1544,8 @@ def plan_lease_expired(rows, now):
     活着但没续做正是要检出的情形。"""
     out = []
     for r in rows:
+        if teamlib.is_held(r):
+            continue  # /hold 暂停行不回收租约（ops#302，同 team reap）
         if r["state"] == "doing" and r.get("lease_until") and r["lease_until"] < now:
             out.append({"kind": "lease-expired",
                         "text": f"行 #{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{int(r['gen'] or 0) + 1}）",
@@ -1343,37 +1648,59 @@ def _comment_epoch(c):
 
 
 def plan_slash_scan(ev, rows, now, stamps=None):
-    """斜杠命令轮询扫描（ops#209）：文员只有定时轮询后，muse-pings
-    本仓近期评论里的 /blocked、/handoff、/ask、/round 由 schedule
-    轮扫描执行（/verdict 后果已由跨仓对账落行，不在此重复处理，
-    EXP-0008）。证据面复用对账快照：开放 PR 评论（pr_comments，
-    本来就取）＋本仓开放 Issue 评论（issue_comments，xrepos 补取）。
+    """斜杠命令轮询扫描（ops#209＋by940528-sudo/muse-ops#302）：
+    文员只有定时轮询后，近期评论里的斜杠命令由 schedule 轮扫描
+    执行（/verdict 后果已由跨仓对账落行，不在此重复处理，EXP-0008）。
+    证据面复用对账快照已取评论、零新增 REST：muse-pings 开放
+    PR/Issue 评论（现行四命令 /blocked /handoff /ask /round＋
+    Phase 3 五命令）、muse-ops 开放单评论与全仓开放 PR 评论
+    （只执行 Phase 3 五命令 /hold /ready /close /handoff /done，
+    工单正本在 muse-ops，命令须在工单线程可用；现行四命令扫描面
+    不扩，/round 跨仓已有 plan_xrepo_rounds）。
 
     回看窗 3 小时：覆盖 schedule 投递延迟/丢弃造成的轮次间隔；
     窗外旧命令不重放（文员停机超窗的命令须重发或直接落板行）。
     窗内每轮重扫，幂等靠各 handler 的板上判据：/blocked 已登记
-    不重登、/handoff 按交接行 meta.handoff_src 的来源评论标记
-    短路（署名者同 ref 多行不逐轮级联交出）、/ask 按来源评论
-    src 去重（含已 done 行）、/round 按 meta.rounds_src 去重、
-    needs-human 的 src 带来源评论 id、含已 done 行去重。同轮
-    多条命令按评论时刻顺序规划，动作
+    不重登、/handoff 与五命令按行 meta 的来源评论标记短路（署名者
+    同 ref 多行不逐轮级联）、/ask 按来源评论 src 去重（含已 done
+    行）、/round 按 meta.rounds_src 去重、needs-human 的 src 带
+    来源评论 id、含已 done 行去重。一条评论只执行优先级最高的一
+    个命令（同现行口径）。同轮多条命令按评论时刻顺序规划，动作
     投影回本地行副本，后一条看到前一条的效果。noop 不产出
     （重扫日志不刷屏）；格式错误同事件时代只留 noop，不执行。"""
-    snap = (ev.get("xrepo") or {}).get("muse-pings") or {}
-    if snap.get("error"):
-        return []
-    pr_bodies = {str(pr.get("number")): pr.get("body") or ""
-                 for pr in snap.get("open_prs") or []}
+    xrepo = ev.get("xrepo") or {}
+    legacy = ("/blocked", "/handoff", "/ask", "/round")
+    phase3 = ("/hold", "/ready", "/close", "/handoff", "/done")
+    priority = ("/blocked", "/hold", "/ready", "/close", "/done",
+                "/handoff", "/ask", "/round")
+    surfaces = []  # (repo, is_pr, comments dict, 允许命令, pr 正文表)
+    for repo in sorted(xrepo):
+        snap = xrepo.get(repo) or {}
+        if snap.get("error"):
+            continue
+        pr_bodies = {str(pr.get("number")): pr.get("body") or ""
+                     for pr in snap.get("open_prs") or []}
+        if repo == "muse-pings":
+            surfaces.append((repo, True, snap.get("pr_comments") or {},
+                             legacy + phase3, pr_bodies))
+            surfaces.append((repo, False, snap.get("issue_comments") or {},
+                             legacy + phase3, {}))
+        else:
+            surfaces.append((repo, True, snap.get("pr_comments") or {},
+                             phase3, pr_bodies))
+            if repo == "muse-ops":
+                surfaces.append((repo, False,
+                                 snap.get("issue_comments") or {},
+                                 phase3, {}))
     found = []
-    for is_pr, key in ((True, "pr_comments"), (False, "issue_comments")):
-        for num, comments in (snap.get(key) or {}).items():
+    for repo, is_pr, comments_by_num, allowed, pr_bodies in surfaces:
+        for num, comments in comments_by_num.items():
             if not comments:
                 continue
             for c in comments:
                 body = c.get("body") or ""
-                cmds = [cmd for cmd in ("/blocked", "/handoff", "/ask",
-                                        "/round")
-                        if has_command(body, cmd)]
+                cmds = [cmd for cmd in priority
+                        if cmd in allowed and has_command(body, cmd)]
                 if not cmds:
                     continue
                 ts = _comment_epoch(c)
@@ -1383,12 +1710,13 @@ def plan_slash_scan(ev, rows, now, stamps=None):
                 if c.get("author_login") == "github-actions[bot]" \
                         or body.lstrip().startswith(PREFIX):
                     continue
-                found.append((ts, c.get("id") or 0, is_pr, num, c, cmds))
+                found.append((ts, c.get("id") or 0, repo, is_pr, num, c,
+                              cmds, pr_bodies))
     found.sort(key=lambda x: (x[0], x[1]))
     projected = [dict(r) for r in rows]
     actions = []
-    for _ts, _cid, is_pr, num, c, cmds in found:
-        cev = {"repo": "muse-pings", "number": int(num),
+    for _ts, _cid, repo, is_pr, num, c, cmds, pr_bodies in found:
+        cev = {"repo": repo, "number": int(num),
                "body": c.get("body") or "",
                "comment_id": c.get("id"),
                "author_association": c.get("author_association"),
@@ -1397,11 +1725,20 @@ def plan_slash_scan(ev, rows, now, stamps=None):
                "thread_body": pr_bodies.get(str(num), "")}
         if not event_authorized(cev):
             continue
-        if "/blocked" in cmds:
+        cmd = cmds[0]
+        if cmd == "/blocked":
             acts = plan_blocked(cev, projected, now)
-        elif "/handoff" in cmds:
+        elif cmd == "/hold":
+            acts = plan_hold(cev, projected, now, stamps)
+        elif cmd == "/ready":
+            acts = plan_ready(cev, projected, now, stamps)
+        elif cmd == "/close":
+            acts = plan_close_cmd(cev, projected, now, stamps)
+        elif cmd == "/done":
+            acts = plan_done_human(cev, projected, now, stamps)
+        elif cmd == "/handoff":
             acts = plan_handoff(cev, projected, now, stamps)
-        elif "/ask" in cmds:
+        elif cmd == "/ask":
             acts = plan_ask(cev, projected, now, stamps)
         else:
             acts = plan_round(cev, projected, now, stamps)
@@ -1431,7 +1768,6 @@ def plan_slash_scan(ev, rows, now, stamps=None):
                                   "title": "", "ref": "", "owner": "",
                                   **row})
     return actions
-
 
 def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟轮询）：斜杠命令扫描 -> 归档 -> 租约回收
@@ -2969,16 +3305,20 @@ def plan_ops_autoclose(ev, rows, now, stamps=None):
 
 
 def parse_handoff(body):
-    """`/handoff @对象 一句交接`（收敛稿 §4）。返回 {"target", "note"}；
-    note 为 None 表示缺交接说明；无 @对象返回 None。"""
+    """`/handoff @对象 一句交接` 交接给人（收敛稿 §4，现行格式）；
+    `/handoff [说明]` 无 @对象＝回池（by940528-sudo/muse-ops#302，
+    设计 §9 Phase 3）。返回 {"target", "note"}：target 为 None 表示
+    回池；@ 形态 note 为 None 表示缺交接说明。"""
     rest = find_command(body, "/handoff")
     if rest is None:
         return None
+    rest = rest.strip().lstrip("｜| ").strip()
     m0 = re.match(r"@(\S+)(?:\s+(.*))?$", rest, re.S)
-    if not m0:
-        return None
-    note = " ".join(m0.group(2).split()) if m0.group(2) else None
-    return {"target": m0.group(1), "note": note or None}
+    if m0:
+        note = " ".join(m0.group(2).split()) if m0.group(2) else None
+        return {"target": m0.group(1), "note": note or None}
+    return {"target": None,
+            "note": " ".join(rest.split()) or None}
 
 
 def plan_handoff(ev, rows, now, stamps=None):
@@ -2991,8 +3331,8 @@ def plan_handoff(ev, rows, now, stamps=None):
     h = parse_handoff(ev["body"])
     n = ev["number"]
     if not h:
-        return [noop("含 /handoff 但格式无法解析（须为 `/handoff @对象 一句交接`），不交接")]
-    signer = parse_signer(ev["body"])
+        return [noop("含 /handoff 但格式无法解析（须为 `/handoff @对象 一句交接` 或 `/handoff 说明` 回池），不交接")]
+    signer = parse_command_signer(ev["body"])
     if not signer:
         return [noop(f"/handoff 未署名 [代号]，身份缺失，无法确定署名者的行，不交接（#{n}）")]
     cid = ev.get("comment_id")
@@ -3000,9 +3340,9 @@ def plan_handoff(ev, rows, now, stamps=None):
     if src_key and any(src_key in _handoff_srcs(
             teamlib.parse_meta(r.get("meta", ""))) for r in rows):
         return [noop(f"/handoff 来源评论已交接过（meta.handoff_src={src_key}），不再交接")]
-    if h["target"] not in _members(rows, stamps):
+    if h["target"] and h["target"] not in _members(rows, stamps):
         return [noop(f"/handoff 对象 {h['target']} 不在现算成员集合，不交接（#{n}）")]
-    if not h["note"]:
+    if h["target"] and not h["note"]:
         src = _needs_human_src(ev, "handoff-no-note", signer)
         if _src_already_built(rows, src):
             return [noop(f"/handoff 来源评论已建过补说明行（src={src}），不再建行")]
@@ -3011,7 +3351,7 @@ def plan_handoff(ev, rows, now, stamps=None):
         return [needs_human(
             f"/handoff 未附交接说明，行不动（#{n}），建行请 {signer} 补说明",
             draft, signer, thread_ref(ev), src)]
-    if h["target"] == signer:
+    if h["target"] and h["target"] == signer:
         return [noop(f"/handoff 对象即署名者本人（{signer}），不交接（#{n}）")]
     ref = thread_ref(ev)
     mine = [r for r in rows if r["ref"] == ref and r["state"] != "done"
@@ -3020,18 +3360,31 @@ def plan_handoff(ev, rows, now, stamps=None):
         return [noop(f"本线程无 {signer} 未 done 的行，/handoff 无行可交（#{n}）")]
     mine.sort(key=lambda r: (0 if r["state"] == "doing" else 1, r["id"]))
     row = mine[0]
-    draft = (f"@{signer} 已把行 #{row['id']} 交接给 @{h['target']}：{h['note']}。"
-             f"请 @{h['target']} 落戳接手。")
-    upd = {"owner": h["target"], "gen": int(row["gen"] or 0) + 1}
+    target = h["target"] or "pool"
+    note = h["note"] or "（无说明）"
+    draft = (f"@{signer} 已把行 #{row['id']} "
+             + (f"交接给 @{target}：{note}。请 @{target} 落戳接手。"
+                if h["target"] else
+                f"回池供认领：{note}。"))
+    # 交接/回池同动作清租约、holder 与 hold：新 owner/池认领者
+    # 从 ready 起算，不继承上一手会话锁与暂停态。
+    upd = {"owner": target, "state": "ready", "lease_until": 0,
+           "holder": "", "gen": int(row["gen"] or 0) + 1}
+    meta = teamlib.parse_meta(row.get("meta", ""))
+    for k in ("hold", "hold_by", "hold_at", "hold_ref"):
+        meta.pop(k, None)
+    meta["handoff_note"] = note
+    meta["handoff_by"] = signer
     if src_key:
-        meta = teamlib.parse_meta(row.get("meta", ""))
         # 只留最近 20 个来源，防 meta 无限膨胀（同 rounds_src 口径）
         meta["handoff_src"] = ",".join(
             (_handoff_srcs(meta) + [src_key])[-20:])
-        upd["meta"] = teamlib.fmt_meta(meta)
+    upd["meta"] = teamlib.fmt_meta(meta)
     return [{"kind": "handoff-row",
-             "text": (f"行 #{row['id']} 交接：owner {signer}→{h['target']}"
-                      f"（gen {row['gen']}→{int(row['gen'] or 0) + 1}）：{h['note']}"),
+             "text": (f"行 #{row['id']} "
+                      + (f"交接：owner {signer}→{target}" if h["target"]
+                         else f"回池：owner {signer}→pool")
+                      + f"（gen {row['gen']}→{int(row['gen'] or 0) + 1}）：{note}"),
              "writes": 1, "draft": draft,
              "update": {"id": row["id"], "set": upd}}]
 
@@ -3072,7 +3425,8 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
 
     if t == "comment":
         body = ev["body"]
-        cmds = [c for c in ("/verdict", "/blocked", "/handoff", "/ask", "/round")
+        cmds = [c for c in ("/verdict", "/blocked", "/hold", "/ready",
+                            "/close", "/done", "/handoff", "/ask", "/round")
                 if has_command(body, c)]
         if cmds:
             if not event_authorized(ev):
@@ -3084,6 +3438,14 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             return plan_verdict(ev, rows, now, stamps)
         if "/blocked" in cmds:
             return plan_blocked(ev, rows, now)
+        if "/hold" in cmds:
+            return plan_hold(ev, rows, now, stamps)
+        if "/ready" in cmds:
+            return plan_ready(ev, rows, now, stamps)
+        if "/close" in cmds:
+            return plan_close_cmd(ev, rows, now, stamps)
+        if "/done" in cmds:
+            return plan_done_human(ev, rows, now, stamps)
         if "/handoff" in cmds:
             return plan_handoff(ev, rows, now, stamps)
         if "/ask" in cmds:

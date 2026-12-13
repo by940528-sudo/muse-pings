@@ -23,18 +23,24 @@
 True / False / None(unknown，带 reason)——事实取不到不误判（§2.2）。
 
 义务 kind 沿 §2.4 十类：work/review/rework/re-review/unblock/close/
-decide/stale-lease/conflict/degraded。呈现两路（去值日口径 ops#323/#324）：
+decide/stale-lease/conflict/degraded。斜杠命令（by940528-sudo/muse-ops#302，
+设计 §5）：板行 meta hold 非空＝/hold 暂停，该行 work/stale-lease/unblock
+义务标 suspended 不进池/收件箱催办，/ready 清除后恢复；human(谁:事项)
+谓词读板行 meta.human_done 落痕（/done human: 写入，条目带全称 ref 与
+合同 ref 对齐）。呈现两路（去值日口径 ops#323/#324）：
 已认领/定向义务进本人 inbox，待认领进 pool（decide/degraded 同样进池、
 涉事排除）；decider=bai0|user 不进池不产 duty，进 relay 转达清单。
 """
 import hashlib
+import json
 import re
+from urllib.parse import unquote
 from datetime import datetime, timezone
 
 # ---------------------------------------------------------------- 谓词库
 
 PREDICATES = ("pr_merged", "issue_closed", "verdict", "time",
-              "branch_pushed", "pr_mergeable")
+              "branch_pushed", "pr_mergeable", "human")
 _REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 _DUR = re.compile(r"^(\d+)(s|m|h|d)?$")
 
@@ -105,6 +111,7 @@ class Facts:
 
     def __init__(self, facts):
         facts = facts or {}
+        self.raw = facts
         self.prs = {(p.get("repo"), p.get("number")): p
                     for p in facts.get("prs") or []}
         self.issues = {(i.get("repo"), i.get("number")): i
@@ -150,7 +157,44 @@ def current_verdict(pr):
     return best, ""
 
 
-def eval_predicate(pred, facts, now):
+def _row_meta(row):
+    """板行 meta（字符串 k=v;k=v 百分号编码，或已解析 dict）-> dict。"""
+    meta = (row or {}).get("meta") or {}
+    if isinstance(meta, dict):
+        return meta
+    out = {}
+    for part in str(meta).split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            out[k.strip()] = unquote(v.strip())
+    return out
+
+
+def human_done_entries(facts, board):
+    """human 落痕条目全集：facts.human_done（IO 层直喂）＋板行
+    meta.human_done（JSON 列表，/done human: 落痕正本）。返回
+    (条目列表, 事实面是否在位)——两面皆缺时谓词 unknown，不误判。"""
+    entries, present = [], False
+    fx = facts if isinstance(facts, dict) else {}
+    if isinstance(fx.get("human_done"), list):
+        present = True
+        entries += [e for e in fx["human_done"] if isinstance(e, dict)]
+    if board is not None:
+        present = True
+        for r in board or []:
+            raw = _row_meta(r).get("human_done")
+            if not raw:
+                continue
+            try:
+                parsed = json.loads(raw)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(parsed, list):
+                entries += [e for e in parsed if isinstance(e, dict)]
+    return entries, present
+
+
+def eval_predicate(pred, facts, now, ctx=None, board=None):
     """谓词求值 -> {value: True|False|None, reason}。pred 可为字符串/dict。"""
     p = parse_predicate(pred)
     if p is None:
@@ -176,6 +220,25 @@ def eval_predicate(pred, facts, now):
         if within is None:
             return _tri(None, "within 时长不可解析")
         return _tri(now - pushed <= within)
+    if name == "human":
+        # human(谁:事项)：/done human: 落痕为据（设计 §2.2）。
+        # ctx=合同全称 ref 时只认同 ref 条目（无 ref 条目为调用方
+        # 已按单圈定的事实面，照认）；事实面缺失 unknown。
+        arg = args[0] if args else ""
+        who, sep, item = str(arg).partition(":")
+        if not sep or not who.strip() or not item.strip():
+            return _tri(None, f"human 参数须 谁:事项: {arg!r}")
+        entries, present = human_done_entries(
+            facts.raw if isinstance(facts, Facts) else facts, board)
+        if not present:
+            return _tri(None, "human 落痕事实面未取到")
+        for e in entries:
+            if ctx and e.get("ref") and e["ref"] != ctx:
+                continue
+            if (str(e.get("who") or "") == who.strip()
+                    and str(e.get("item") or "") == item.strip()):
+                return _tri(True)
+        return _tri(False, f"human({who.strip()}:{item.strip()}) 未落痕")
     if not args:
         return _tri(None, f"{name} 缺目标参数")
     if name == "issue_closed":
@@ -216,9 +279,10 @@ def _mergeable(pr):
             "blocked": "clean", "unstable": "clean"}.get(s, "unknown")
 
 
-def eval_all(preds, facts, now):
+def eval_all(preds, facts, now, ctx=None, board=None):
     """一组谓词 -> (all_true, any_unknown, 明细列表)。"""
-    detail = [{"pred": str(p), **eval_predicate(p, facts, now)}
+    detail = [{"pred": str(p),
+               **eval_predicate(p, facts, now, ctx=ctx, board=board)}
               for p in preds or []]
     return (all(d["value"] is True for d in detail),
             any(d["value"] is None for d in detail), detail)
@@ -265,6 +329,21 @@ def _candidates(fx, board, contracts, heartbeats, now):
         if r.get("ref"):
             covered.add(str(r["ref"]))
 
+    # /hold 暂停的全称 ref 集（meta hold_ref，clerk 落痕）：PR/合同
+    # 义务与板行义务同挂起，/ready 清除后恢复。
+    held_refs = {}
+    for r in rows:
+        if r.get("state") in ("done", "archived"):
+            continue
+        m = _row_meta(r)
+        if m.get("hold") and m.get("hold_ref"):
+            held_refs[m["hold_ref"]] = m["hold"]
+
+    def _hold_susp(ref):
+        hold = held_refs.get(ref)
+        return {"suspended": bool(hold),
+                "suspend_reason": f"hold 暂停：{hold}" if hold else ""}
+
     # --- PR 义务：review / rework / re-review / conflict
     for (repo, num), pr in sorted(fx.prs.items(),
                                    key=lambda kv: (str(kv[0][0]), kv[0][1])):
@@ -285,7 +364,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 assignee=None if to_pool else author, pool=to_pool,
                 subtype="merge-conflict", excluded=[author] if to_pool else [],
                 evidence=f"mergeable=dirty base={pr.get('base_ref')}",
-                command="合入目标分支解冲突后推新头"))
+                command="合入目标分支解冲突后推新头",
+                **_hold_susp(ref)))
         v, why = current_verdict(pr)
         if why:
             notes.append(f"{ref} verdict unknown: {why}")
@@ -294,13 +374,15 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            parse_time(v.get("at")) or created,
                            assignee=author or None, pool=not author,
                            evidence=f"verdict changes by {v.get('by')}",
-                           command="按打回意见返工推新头"))
+                           command="按打回意见返工推新头",
+                           **_hold_susp(ref)))
         elif v and v.get("value") in ("approve", "approve-final"):
             obs.append(_ob("review", "pr", ref,
                            parse_time(v.get("at")) or created,
                            assignee=v.get("by"), subtype="merge-ready",
                            evidence=f"verdict {v['value']} by {v.get('by')}",
-                           command="一审通过，审查者合入目标分支"))
+                           command="一审通过，审查者合入目标分支",
+                           **_hold_susp(ref)))
         else:
             stale = [x for x in pr.get("verdicts") or []
                      if x.get("value") == "changes"]
@@ -313,10 +395,13 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            evidence="open PR 待审" if kind == "review"
                            else "打回后新头待复审",
                            command="认领后先留接审、审当前头",
-                           suspended=conflict,
-                           suspend_reason=(f"与目标分支 {pr.get('base_ref')} "
-                                           "冲突，解冲突后恢复审查建议")
-                           if conflict else ""))
+                           suspended=conflict or ref in held_refs,
+                           suspend_reason=(
+                               f"hold 暂停：{held_refs[ref]}"
+                               if ref in held_refs else
+                               f"与目标分支 {pr.get('base_ref')} "
+                               "冲突，解冲突后恢复审查建议"
+                               if conflict else "")))
 
     # --- 工单合同义务：work / close / decide / degraded(unknown 谓词)
     for c in contracts or []:
@@ -330,15 +415,16 @@ def _candidates(fx, board, contracts, heartbeats, now):
         created = parse_time(issue.get("created_at")) or now
         origin = c.get("origin") or ""
         close_ok, close_unknown, close_detail = eval_all(
-            c.get("close_when"), fx, now)
+            c.get("close_when"), fx, now, ctx=ref, board=rows)
         if c.get("close_when") and close_ok:
             obs.append(_ob("close", "issue", ref, created, pool=True,
                            evidence="close_when 全真: " + "; ".join(
                                d["pred"] for d in close_detail),
-                           command="证据齐关单", origin=origin))
+                           command="证据齐关单", origin=origin,
+                           **_hold_susp(ref)))
             continue
         needs_ok, needs_unknown, needs_detail = eval_all(
-            c.get("needs"), fx, now)
+            c.get("needs"), fx, now, ctx=ref, board=rows)
         if needs_unknown or (c.get("close_when") and close_unknown):
             bad = [d for d in needs_detail + close_detail
                    if d["value"] is None]
@@ -348,13 +434,14 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            else [],
                            evidence="; ".join(f"{d['pred']}: {d['reason']}"
                                               for d in bad),
-                           command="补齐事实后重新求值", origin=origin))
+                           command="补齐事实后重新求值", origin=origin,
+                           **_hold_susp(ref)))
         elif needs_ok and ref not in covered \
                 and str(c.get("number")) not in covered:
             obs.append(_ob("work", "issue", ref, created, pool=True,
                            evidence="needs 全真且无板行覆盖",
                            command="认领开工，先读 origin 出处",
-                           origin=origin))
+                           origin=origin, **_hold_susp(ref)))
         decide = c.get("decide")
         if decide:
             decider = c.get("decider") or "pool"
@@ -369,19 +456,24 @@ def _candidates(fx, board, contracts, heartbeats, now):
                     + ([c["author"]] if c.get("author") else []),
                     evidence=decide.get("question", ""),
                     command="认领即唯一裁决者（CAS/gen 防双裁）",
-                    origin=origin))
+                    origin=origin, **_hold_susp(ref)))
 
     # --- 板行义务：work(ready/claimed) / stale-lease / unblock
+    # /hold 暂停行（meta hold 非空）义务标 suspended：呈现面可见
+    # 挂起原因，但不进池建议/收件箱催办（/ready 清除后恢复）。
     by_id = {r.get("id"): r for r in rows}
     for r in rows:
         state = r.get("state")
         if state in ("done", "archived"):
             continue
         created = float(r.get("updated") or now)
+        hold = _row_meta(r).get("hold") or ""
+        susp = {"suspended": bool(hold),
+                "suspend_reason": f"hold 暂停：{hold}" if hold else ""}
         if state in ("ready", "open") and r.get("owner") in ("pool", "", None):
             obs.append(_ob("work", "board", str(r.get("id")), created,
                            pool=True, evidence=r.get("title", ""),
-                           command="池内认领"))
+                           command="池内认领", **susp))
         elif state in ("doing", "claimed") and r.get("owner") \
                 and r.get("owner") != "pool":
             lease = float(r.get("lease_until") or 0)
@@ -391,20 +483,24 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                excluded=[r["owner"]],
                                evidence=f"租约过期 owner={r['owner']} "
                                         "且分支无新推送",
-                               command="送回池供认领，原行留痕"))
+                               command="送回池供认领，原行留痕", **susp))
             else:
                 obs.append(_ob("work", "board", str(r.get("id")), created,
                                assignee=r["owner"],
                                evidence=r.get("title", ""),
-                               command="在办行续做"))
+                               command="在办行续做", **susp))
         for blocker_id in r.get("blocked_by") or []:
             b = by_id.get(blocker_id)
             if b and b.get("state") not in ("done", "archived") \
                     and b.get("owner") not in ("pool", "", None):
+                bhold = _row_meta(b).get("hold") or ""
                 obs.append(_ob("unblock", "board", str(blocker_id), created,
                                assignee=b["owner"], subtype=f"for-{r.get('id')}",
                                evidence=f"板行 {r.get('id')} 被此行阻塞",
-                               command="先解阻塞行"))
+                               command="先解阻塞行",
+                               suspended=bool(bhold),
+                               suspend_reason=(f"hold 暂停：{bhold}"
+                                               if bhold else "")))
 
     # --- degraded：心跳过期/能力降级，进池且涉事排除（§4.1）
     for member, hb in sorted((heartbeats or {}).items()):
@@ -480,14 +576,15 @@ def derive(facts, board, contracts, heartbeats, now, prev=None):
                                  o["created_at"], o["id"]))
     inbox = {}
     for ob in present:
-        if ob["assignee"]:
+        if ob["assignee"] and not ob["suspended"]:
             inbox.setdefault(ob["assignee"], []).append(ob)
     for lst in inbox.values():
         lst.sort(key=lambda o: (URGENCY.get(o["kind"], 9),
                                 o["created_at"], o["id"]))
     actions = []
     for ob in present:
-        if ob["dissolving"] or ob["streak"] < APPEAR_STREAK:
+        if (ob["dissolving"] or ob["suspended"]
+                or ob["streak"] < APPEAR_STREAK):
             continue
         if ob["kind"] == "close":
             actions.append({"kind": "close-issue", "ref": ob["target"]["ref"],
