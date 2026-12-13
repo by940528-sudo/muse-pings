@@ -33,6 +33,7 @@ import teamlib
 READY_UNCLAIMED_SEC = 4 * 3600  # stuck「ready 无人认领」阈值（2026-12-11 裁定 4h）
 DISPATCH_CAP_SEC = 6 * 3600     # 派单悬置上限（ops#121 既定，与 team DISPATCH_CAP 同值）
 BLOCKER_IDLE_SEC = 3600         # stuck「blocker 静默卡人」阈值（ops#261 Phase 0）：被卡等待与 blocker 静默双超 1 小时才报，与 T1 同值
+BROADCAST_MAX_SEC = 24 * 3600   # 广播行预期等待上限（ops#286 板行 1912 裁定）：自 updated 起 24h 内不报 ready_unclaimed、归 expected_waiting，超 24h 未关恢复报（防真遗忘无人收尾）
 
 
 def expected_waiting_roots(index, now):
@@ -86,9 +87,38 @@ def expected_waiting_roots(index, now):
     return result
 
 
+def broadcast_waiting(rows, now):
+    """广播行预期等待项（ops#286 板行 1912 裁定 A 变体）：pool
+    ready、无 blocked_by 的广播行（teamlib.is_broadcast）自
+    updated 起未超 BROADCAST_MAX_SEC 时单列；超龄不再单列，
+    由 board_findings 报 ready_unclaimed。"""
+    out = []
+    for r in sorted(rows or (), key=lambda x: x["id"]):
+        if r.get("state") != "ready" or r.get("owner") != "pool" \
+                or r.get("blocked_by") or not teamlib.is_broadcast(r):
+            continue
+        updated = int(r.get("updated") or 0)
+        deadline = updated + BROADCAST_MAX_SEC
+        if not updated or now > deadline:
+            continue
+        out.append({
+            "category": "expected_waiting", "kind": "broadcast",
+            "row_id": r["id"], "owner": r.get("owner", ""),
+            "not_before": deadline, "broadcast_deadline": deadline,
+            "affected_row_ids": [],
+            "waiting_on": (f"#{r['id']} 广播行按设计不认领，"
+                           "等全队各自办完回帖后关行"),
+            "since": updated,
+            "action": "勿认领免堵他人；全员齐后认领关行，"
+                      "超 24h 未关巡查再报 ready_unclaimed"})
+    return out
+
+
 def expected_waiting(index, rows, now):
-    """预期等待单列呈现（不计卡住数、不触发巡查异常行）：按根行
-    聚合，下游受影响行以清单附在根项下（去重：同根只一条）。"""
+    """预期等待单列呈现（不计卡住数、不触发巡查异常行）：not_before
+    传递等待按根行聚合，下游受影响行以清单附在根项下（去重：同根
+    只一条）；广播行（broadcast_waiting）同段单列，已是 not_before
+    根的行不重复列。"""
     roots_map = expected_waiting_roots(index, now)
     by_root = {}
     for rid in sorted(roots_map):
@@ -102,7 +132,8 @@ def expected_waiting(index, rows, now):
         nb = teamlib.not_before(row)
         affected = by_root.get(root_id, [])
         out.append({
-            "category": "expected_waiting", "row_id": root_id,
+            "category": "expected_waiting", "kind": "not_before",
+            "row_id": root_id,
             "owner": row.get("owner", ""), "not_before": nb,
             "affected_row_ids": affected,
             "waiting_on": (f"#{root_id}（owner {row.get('owner', '')}）"
@@ -111,6 +142,10 @@ def expected_waiting(index, rows, now):
             "since": None,
             "action": "到期未动再报；到期后池内认领根行推进，"
                       "下游按 blocked_by 逐级解锁"})
+    seen = {e["row_id"] for e in out}
+    out.extend(e for e in broadcast_waiting(rows, now)
+               if e["row_id"] not in seen)
+    out.sort(key=lambda e: e["row_id"])
     return out
 
 
@@ -382,10 +417,22 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                         "改派流程接手（活的恢复与人解耦）")
         if r["state"] == "ready" and r["owner"] == "pool" \
                 and not r.get("blocked_by") and r["id"] not in exp_roots:
-            since = (ages or {}).get(r["id"])
-            if since is not None and now - since > ready_unclaimed_sec:
-                add("ready_unclaimed", r, "池中无人认领", since,
-                    "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁")
+            if teamlib.is_broadcast(r):
+                # 广播行按设计不认领（板行 1912 裁定）：24h 内归
+                # expected_waiting 不报；自 updated 超 24h 未关
+                # 恢复报，since 用 updated（裁定口径，不靠版本龄）。
+                updated = int(r.get("updated") or 0)
+                if updated and now - updated > BROADCAST_MAX_SEC:
+                    add("ready_unclaimed", r,
+                        "广播行超 24h 未关（按设计不认领的预期等待"
+                        "已过期）", updated,
+                        "核全队回帖是否齐：齐则认领关行，未齐催缺席"
+                        "成员并在单内留痕；确已遗忘则收尾关行")
+            else:
+                since = (ages or {}).get(r["id"])
+                if since is not None and now - since > ready_unclaimed_sec:
+                    add("ready_unclaimed", r, "池中无人认领", since,
+                        "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁")
         # dangling_block 只查非终结行（裁定三）：done 行悬空门控
         # 是历史数据（锚点板行 1548->1546），不报、不改数据。
         for miss in (index["dangling"].get(r["id"], ())

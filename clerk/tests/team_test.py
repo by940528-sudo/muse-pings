@@ -1499,6 +1499,40 @@ class GateTest(unittest.TestCase):
             team.apply_gate(rows, "bai9", 1480, add_blocked=[1786],
                             reason="x", t=T)
 
+    def test_cmd_add_broadcast_marker_and_guard(self):
+        orig = (team.begin, team.commit)
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_commit(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+        team.commit = fake_commit
+        try:
+            import contextlib, io
+            with contextlib.redirect_stdout(io.StringIO()):
+                # 显式 --broadcast：无前缀标题也带机器标记
+                team.cmd_add("bai9", "pool", "全队同步件", "ops#286",
+                             [], broadcast=True)
+                # 前缀标题自动带标记
+                team.cmd_add("bai9", "pool", "[通知] 核定时任务",
+                             "ops#286", [])
+            self.assertEqual(
+                [teamlib.parse_meta(r["meta"]).get("broadcast")
+                 for r in rows], ["1", "1"])
+            with self.assertRaises(team.BusinessError):
+                team.cmd_add("bai9", "bai1", "指名件", "ops#286", [],
+                             broadcast=True)
+            self.assertEqual(len(rows), 2)  # 拒绝未落行
+        finally:
+            team.begin, team.commit = orig
+
+    def test_pool_split_broadcast_not_claimable(self):
+        r = mkrow(id=1755, owner="pool", state="ready",
+                  title="[全队] 同步，勿认领")
+        ok, no = team.pool_split([r], "bai9", None, T)
+        self.assertEqual(ok, [])
+        self.assertIn("广播行勿认领", no[0][1])
+
     def test_pool_split_and_claim_not_before(self):
         r = mkrow(id=1786, owner="pool", state="ready",
                   meta=teamlib.fmt_meta({"not_before": str(T + 86400)}))

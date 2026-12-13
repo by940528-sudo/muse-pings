@@ -85,6 +85,12 @@ CAS 写、gen 不动，meta 留痕 gated_by/gated_at/gate_reason；目标行
 （meta，最早可动 epoch，与 due 截止分开）未到时 claim 机械拒绝、
 next 池呈现归接不了、stuck 传递预期等待单列不报卡住；0＝清除。
 add --not-before 同口径给新行落 meta not_before。
+add --broadcast 落广播行（ops#286 板行 1912 裁定 A 变体）：只许
+pool 行，meta broadcast=1 机器标记；标题以 [全队]/[通知] 开头的
+pool 行自动带标记。广播行按设计不认领（等全队各自办完回帖后
+关行），next 池呈现归接不了、patrol/stuck 24h 内归
+expected_waiting 单列不报 ready_unclaimed，超 24h 未关再报；
+全员齐后仍可 claim 关行（claim 不硬拦）。
 note <id> [--branch X] [--next "一句话"] [--wo ops#261] 给本人行写
 交接现状三列（branch/next/wo，ops#261 Phase 0）：只许本人未 done 行，
 CAS 写、gen 不动（沿 retype/dispatch 口径），更新 updated，doing 行
@@ -134,7 +140,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v26"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v27"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1289,6 +1295,8 @@ def fmt_row(r, by_id=None):
         if _p:
             _bits.append("当事人回避：" + "、".join(_p))
         s += "（" + "；".join(_bits) + "）"
+    if teamlib.is_broadcast(r) and r["state"] != "done":
+        s += "（广播行：勿认领，全队各自办完回帖后关行）"
     _nb = teamlib.not_before(r)
     if _nb and _nb > now() and r["state"] != "done":
         s += f"（预期等待：not_before {fmt_jst(_nb, '%m-%d %H:%M')} JST 后再动）"
@@ -1378,6 +1386,9 @@ def pool_split(pool_rows, me, qn, t, members=None):
             reason = "自己 PR 的审查行（防自审）"
         elif teamlib.decide_block(r, me):
             reason = "decide 当事人回避（裁决须非当事人认领）"
+        elif teamlib.is_broadcast(r):
+            reason = ("广播行勿认领（全队各自办完回帖后关行，"
+                      "超 24h 未关巡查再报）")
         elif teamlib.not_before(r) > t:
             reason = (f"预期等待：not_before "
                       f"{fmt_jst(teamlib.not_before(r), '%m-%d %H:%M')} "
@@ -1648,7 +1659,7 @@ def parse_due(text, t):
 
 def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             kind="", due_text="", default="", parties=(), no_default=False,
-            idem="", not_before_text=""):
+            idem="", not_before_text="", broadcast=False):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
         # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
@@ -1656,6 +1667,13 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         raise BusinessError(
             f"add refused: owner {owner!r} 不是合法 owner"
             "（pool 或 bai+数字代号），未落行")
+    if broadcast and owner != "pool":
+        raise BusinessError(
+            "add refused: 广播行只许落 pool（按设计不认领、等全队"
+            "回帖后关行），指名行不是广播行，未落行")
+    # 标题广播前缀的 pool 行自动带机器标记，新行不依赖标题写法
+    broadcast = broadcast or (owner == "pool" and teamlib.is_broadcast(
+        {"title": title, "meta": ""}))
     if kind and kind not in teamlib.ROW_KINDS:
         raise BusinessError(
             f"add refused: kind 非法：{kind!r}"
@@ -1730,6 +1748,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"no_default": "1"} if no_default else {}),
                    **({"idem": idem_key} if idem_key else {}),
                    **({"not_before": str(not_before)} if not_before else {}),
+                   **({"broadcast": "1"} if broadcast else {}),
                }),
                "branch": "", "next": "", "wo": ""}
         olds = apply_supersedes(rows, row, list(supersedes), me, t)
@@ -1739,6 +1758,10 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
 
     (row, near, olds), _, _ = commit(fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    if broadcast:
+        print("broadcast: 广播行 meta broadcast=1（勿认领免堵他人；"
+              "巡查 24h 内归预期等待单列，超 24h 未关再报；"
+              "全员齐后认领关行）")
     if kind == "decide":
         print(f"decide: 当事人回避 {'、'.join(teamlib.row_parties(row))}；"
               + (f"到期 {fmt_jst(due, '%m-%d %H:%M')} JST，默认「{default}」"
@@ -2622,7 +2645,7 @@ def bai0():
         if cmd == "add":
             owner, title, ref, blocked, supersedes, design = "pool", "", "", [], [], ""
             kind = due_text = default = idem = not_before_text = ""
-            parties, no_default = [], False
+            parties, no_default, broadcast = [], False, False
             rest = args[1:]
             i = 0
             while i < len(rest):
@@ -2651,6 +2674,8 @@ def bai0():
                     idem = rest[i + 1]; i += 2
                 elif rest[i] == "--no-default":
                     no_default = True; i += 1
+                elif rest[i] == "--broadcast":
+                    broadcast = True; i += 1
                 elif rest[i] == "--blocked-by":
                     blocked = [(int(x) if x.strip().isdigit() else x.strip())
                                for x in rest[i + 1].split(",") if x.strip()]
@@ -2663,7 +2688,8 @@ def bai0():
                            supersedes=supersedes, design=design, kind=kind,
                            due_text=due_text, default=default,
                            parties=parties, no_default=no_default, idem=idem,
-                           not_before_text=not_before_text)
+                           not_before_text=not_before_text,
+                           broadcast=broadcast)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
             tid = _row_id_arg(rest, "claim")

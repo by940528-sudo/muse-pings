@@ -448,5 +448,74 @@ class PrFindingsTest(unittest.TestCase):
                          ["pr_changes_no_rework"])
 
 
+
+class BroadcastTest(unittest.TestCase):
+    """ops#286 板行 1912 裁定 A 变体：广播行豁免/超 24h 再报/
+    普通 pool ready 超龄仍报（锚点板行 1755/1824/1837 形态）。"""
+
+    def rows(self, age_h=6):
+        return [
+            mkrow(1755, owner="pool", state="ready",
+                  title="[全队] 同步 SOUL，勿认领",
+                  updated=NOW - age_h * 3600),
+            mkrow(1824, owner="pool", state="ready",
+                  title="[全队] 核定时任务，勿认领",
+                  updated=NOW - 4 * 3600),
+            mkrow(1837, owner="pool", state="ready",
+                  title="[通知] 全队核定时任务",
+                  updated=NOW - 4 * 3600),
+            mkrow(2001, owner="pool", state="ready",
+                  title="普通池行标题无前缀",
+                  meta=teamlib.fmt_meta({"broadcast": "1"}),
+                  updated=NOW - 5 * 3600),
+            mkrow(2002, owner="pool", state="ready",
+                  title="普通 pool ready 行",
+                  updated=NOW - 6 * 3600),
+        ]
+
+    def test_broadcast_exempt_and_single_listed(self):
+        rows = self.rows()
+        idx = teamgraph.build_index(rows)
+        ages = {r["id"]: NOW - 6 * 3600 for r in rows}
+        f = teamgraph.board_findings(idx, rows, {}, NOW, ages=ages)
+        # 广播四行不报；普通行超 4h 仍报（豁免不放宽池行巡查）
+        self.assertEqual([(x["row_id"], x["category"]) for x in f],
+                         [(2002, "ready_unclaimed")])
+        exp = teamgraph.expected_waiting(idx, rows, NOW)
+        self.assertEqual([e["row_id"] for e in exp],
+                         [1755, 1824, 1837, 2001])
+        for e in exp:
+            self.assertEqual(e["kind"], "broadcast")
+            self.assertEqual(e["broadcast_deadline"],
+                             e["since"] + 24 * 3600)
+            self.assertIn("勿认领", e["action"])
+
+    def test_broadcast_over_24h_reports_again(self):
+        rows = self.rows(age_h=25)
+        idx = teamgraph.build_index(rows)
+        # 无版本龄也报：广播超龄口径自 updated 起（裁定）
+        f = teamgraph.board_findings(idx, rows, {}, NOW, ages=None)
+        cats = {(x["row_id"], x["category"]) for x in f}
+        self.assertIn((1755, "ready_unclaimed"), cats)
+        self.assertNotIn((1824, "ready_unclaimed"), cats)
+        exp_ids = [e["row_id"]
+                   for e in teamgraph.expected_waiting(idx, rows, NOW)]
+        self.assertNotIn(1755, exp_ids)  # 超龄不再单列预期等待
+        self.assertIn(1824, exp_ids)
+
+    def test_broadcast_marker_and_prefix_only(self):
+        self.assertTrue(teamlib.is_broadcast(
+            {"title": "[全队] x", "meta": ""}))
+        self.assertTrue(teamlib.is_broadcast(
+            {"title": "[通知] x", "meta": ""}))
+        self.assertTrue(teamlib.is_broadcast(
+            {"title": "x", "meta": "broadcast=1"}))
+        # 中段标记/普通行不豁免
+        self.assertFalse(teamlib.is_broadcast(
+            {"title": "讨论 [全队] 写法", "meta": ""}))
+        self.assertFalse(teamlib.is_broadcast(
+            {"title": "[实施] 普通行", "meta": ""}))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

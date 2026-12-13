@@ -116,7 +116,8 @@ def findings_hash(payload):
          f.get("ref") or "", f.get("waiting_on") or ""]
         for f in payload.get("findings") or ())
     exp_items = sorted(
-        [f.get("row_id"), f.get("not_before"),
+        [f.get("row_id"), f.get("kind") or "", f.get("not_before"),
+         f.get("broadcast_deadline"),
          f.get("affected_row_ids") or []]
         for f in payload.get("expected_waiting") or ())
     canon = json.dumps(
@@ -162,12 +163,19 @@ def render_md(inbox):
         lines += ["", f"## 预期等待 {len(exp)} 项（不计卡住数）", ""]
         for f in exp:
             affected = f.get("affected_row_ids") or []
-            lines.append(
-                f"- [expected_waiting] 板行 {f.get('row_id')} "
-                f"{f.get('waiting_on') or ''}，not_before="
-                f"{f.get('not_before')}，下游 "
-                f"{'、'.join('#' + str(x) for x in affected) or '无'}"
-                f"（owner {f.get('owner') or '?'}）")
+            if f.get("kind") == "broadcast":
+                lines.append(
+                    f"- [expected_waiting] 板行 {f.get('row_id')} "
+                    f"{f.get('waiting_on') or ''}，broadcast_deadline="
+                    f"{f.get('broadcast_deadline')}（超 24h 未关再报）"
+                    f"（owner {f.get('owner') or '?'}）")
+            else:
+                lines.append(
+                    f"- [expected_waiting] 板行 {f.get('row_id')} "
+                    f"{f.get('waiting_on') or ''}，not_before="
+                    f"{f.get('not_before')}，下游 "
+                    f"{'、'.join('#' + str(x) for x in affected) or '无'}"
+                    f"（owner {f.get('owner') or '?'}）")
             lines.append(f"  - 建议：{f.get('action') or ''}")
     d = inbox.get("disclosures") or {}
     notes = []
