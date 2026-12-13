@@ -87,8 +87,8 @@ class DiffTest(unittest.TestCase):
         self.assertIsNone(sd.diff({}, {})["rate"])
 
     def test_ci_rework_and_merge_ready_are_caliber(self):
-        # 活例 2026-12-13：muse-pings#96 CI 返工行（src clerk-ci-*）
-        # 与 muse-ops#381 merge-ready 义务均不计分母
+        # 活例 2026-12-13：by940528-sudo/muse-pings#96 CI 返工行（src clerk-ci-*）
+        # 与 by940528-sudo/muse-ops#381 merge-ready 义务均不计分母
         self.assertEqual(sd.classify_board_row(row(
             1, "work", "clerk-ci-muse-pings-96-781b49c",
             "[返工] muse-pings PR #96 CI 未过", ref="pings#96")),

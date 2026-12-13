@@ -15,11 +15,11 @@
 - 标题以 [返工] 开头或 src 以 xrepo-verdict- 开头 -> rework；但
   src 以 clerk-ci- 开头的 CI 返工行是 check_green 类义务（Phase 5
   by940528-sudo/muse-ops#312），derive 审查链不派此类，单列口径差
-  不计入分母（2026-12-13 解卡核查实证：muse-pings#96 三条 CI 返工行
+  不计入分母（2026-12-13 解卡核查实证：by940528-sudo/muse-pings#96 三条 CI 返工行
   被误计为影子漏派）
 - 影子 review 且 subtype=merge-ready 是「approve 后审查者合入」义务，
   文员侧对应 [复核] 行或无行直接合入，无同名审行可对，单列口径差
-  不计入分母（实证：muse-ops#353/#381 approve 后影子 merge-ready
+  不计入分母（实证：by940528-sudo/muse-ops#353、by940528-sudo/muse-ops#381 approve 后影子 merge-ready
   被误计为影子有·文员无）
 - [审催]/[催] 等 check 行是催办不是义务本体，不计
 - 样本量提示：并集 <20 键时单个差异即低于 95%，率须连同归因判读

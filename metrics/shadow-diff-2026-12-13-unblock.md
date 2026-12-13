@@ -14,11 +14,11 @@ not_before=2026-12-16 07:31 JST，影子窗起点 2026-12-13 07:31 JST）
 
 | 差异 | 归因 | 证据 |
 |---|---|---|
-| 影子有·文员无 review muse-ops#381 | 工具口径错 | 影子义务 subtype=merge-ready（approve 后审查者合入），文员侧是 [复核] 板行 1947；旧工具把 merge-ready 当普通 review 计分母 |
-| 文员有·影子无 rework muse-pings#96 | 工具口径错 | 板行 1930/1959/1960 是 CI 返工行（src=clerk-ci-*，check_green 类 Phase 5），derive 审查链不派此类；旧工具误计影子漏派 |
-| 文员有·影子无 review muse-pings#96 | 文员错（陈旧行） | 板行 1929 原审行仍 doing，PR 已打回推新头、复审行 1958 已落；影子正确只派 re-review |
+| 影子有·文员无 review by940528-sudo/muse-ops#381 | 工具口径错 | 影子义务 subtype=merge-ready（approve 后审查者合入），文员侧是 [复核] 板行 1947；旧工具把 merge-ready 当普通 review 计分母 |
+| 文员有·影子无 rework by940528-sudo/muse-pings#96 | 工具口径错 | 板行 1930/1959/1960 是 CI 返工行（src=clerk-ci-*，check_green 类 Phase 5），derive 审查链不派此类；旧工具误计影子漏派 |
+| 文员有·影子无 review by940528-sudo/muse-pings#96 | 文员错（陈旧行） | 板行 1929 原审行仍 doing，PR 已打回推新头、复审行 1958 已落；影子正确只派 re-review |
 
-同类活例在首日报告已出现（muse-ops#353 merge-ready 被记为影子错），
+同类活例在首日报告已出现（by940528-sudo/muse-ops#353 merge-ready 被记为影子错），
 说明是口径类问题不是单点数据问题。
 
 ## 工具修正（本 PR）
