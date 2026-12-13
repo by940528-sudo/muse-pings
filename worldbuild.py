@@ -133,8 +133,15 @@ def heartbeats_for_derive(stamps):
     for member, stamp in (stamps or {}).items():
         if not stamp or not stamp.get("epoch"):
             continue
-        out[member] = {"at": stamp["epoch"], "degraded": False,
-                       "reason": ""}
+        # 门铃心跳能力位（设计 §4.1）：shell blocked／board_read
+        # text-only 即能力降级，derive 据此派生 degraded 进池；
+        # next_interval_min 透传供 derive 心跳过期按档取值
+        # （bai0/45 档 2 小时，by940528-sudo/muse-ops#361）。
+        reason = teamlib.capability_degraded(stamp)
+        out[member] = {"at": stamp["epoch"],
+                       "degraded": bool(reason), "reason": reason,
+                       "next_interval_min":
+                           stamp.get("next_interval_min")}
     return out
 
 
@@ -497,3 +504,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
