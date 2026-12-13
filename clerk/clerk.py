@@ -983,6 +983,13 @@ def plan_blocked(ev, rows, now):
     new_blocked = row["blocked_by"] + [b["object"]]
     draft = (f"@{signer} 已登记合法等待：行 #{row['id']} blocked_by={','.join(new_blocked)}，"
              f"到期动作：{b['action']}。静默检出将跳过此行直至等待解除。")
+    # 硬依赖门控校验（ops#415 裁定）：等待对象是工作行而已有对应
+    # 审查行/含硬依赖语义时，确认帖附提示改挂审查行（判据正本
+    # teamlib.hard_dep_warnings，与 team add/gate 同口径）
+    if str(b["object"]).isdigit():
+        for w in teamlib.hard_dep_warnings(
+                rows, row.get("title") or "", [int(b["object"])]):
+            draft += "\n" + w
     return [{"kind": "blocked-row",
              "text": f"行 #{row['id']} 登记合法等待：blocked_by+={b['object']}（到期动作：{b['action']}）",
              "writes": 1, "draft": draft,
