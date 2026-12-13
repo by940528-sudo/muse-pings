@@ -457,6 +457,22 @@ class BlockingLinesTest(unittest.TestCase):
                 self.row(11, "bai6", state="doing")]
         self.assertEqual(teamlib.blocking_lines(rows, "bai6", NOW), [])
 
+    def test_replay_811_presents_within_15min(self):
+        # by940528-sudo/muse-ops#288 重放验收：被卡行 T0 落板（blocked_by 行主行），
+        # 呈现无阈值——行主首个 team next 即见；正常档间隔 15 分钟，
+        # 故最坏相位（落板恰在一轮之后）呈现时延 =15 分钟达标。
+        # 超线 45 分钟档为例外（by940528-sudo/muse-ops#196 降频口径），不在此断言内。
+        t0 = NOW
+        rows = [self.row(811, "bai6", state="doing", updated=t0 - 7200),
+                self.row(812, "bai2", blocked_by=[811], updated=t0)]
+        for dt in (60, 14 * 60, 15 * 60):
+            lines = teamlib.blocking_lines(rows, "bai6", t0 + dt)
+            self.assertEqual(len(lines), 1)
+            self.assertIn("#811", lines[0])
+            self.assertIn("#812（owner bai2", lines[0])
+            self.assertNotIn("【超1h】", lines[0])
+        self.assertLessEqual(teamlib.INTERVAL_UNDER_MIN, 15)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
