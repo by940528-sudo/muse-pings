@@ -35,6 +35,85 @@ DISPATCH_CAP_SEC = 6 * 3600     # 派单悬置上限（ops#121 既定，与 team
 BLOCKER_IDLE_SEC = 3600         # stuck「blocker 静默卡人」阈值（ops#261 Phase 0）：被卡等待与 blocker 静默双超 1 小时才报，与 T1 同值
 
 
+def expected_waiting_roots(index, now):
+    """每行预期等待根集合 {行号: {not_before 在未来的根行号}}；
+    非预期等待行不入表（ops#286 板行 1807 裁定二）。
+
+    判据：行自身 meta not_before 在未来即根；否则须有 blocked_by
+    且每个未满足前置都传递归到未来 not_before 根（done 前置视为
+    已满足、不计）。任一前置是自由文本门控、悬空行号、无
+    not_before 的未完行或环内行 -> 不是预期等待（照常报警，
+    防拿无期限等待藏卡死）。"""
+    by_id = index["by_id"]
+    memo = {}
+
+    def roots(rid, seen):
+        if rid in memo:
+            return memo[rid]
+        if rid in seen:
+            return None
+        row = by_id.get(rid)
+        if row is None or row.get("state") == "done":
+            return set()
+        if teamlib.not_before(row) > now:
+            memo[rid] = {rid}
+            return memo[rid]
+        blocked = row.get("blocked_by") or ()
+        if not blocked:
+            memo[rid] = None
+            return None
+        seen = seen | {rid}
+        out = set()
+        for b in blocked:
+            if not isinstance(b, int) or b not in by_id:
+                memo[rid] = None
+                return None
+            sub_roots = roots(b, seen)
+            if sub_roots is None:
+                memo[rid] = None
+                return None
+            out |= sub_roots
+        memo[rid] = out or None
+        return memo[rid]
+
+    result = {}
+    for rid, row in by_id.items():
+        if row.get("state") == "done" or row.get("virtual"):
+            continue
+        r = roots(rid, frozenset())
+        if r:
+            result[rid] = r
+    return result
+
+
+def expected_waiting(index, rows, now):
+    """预期等待单列呈现（不计卡住数、不触发巡查异常行）：按根行
+    聚合，下游受影响行以清单附在根项下（去重：同根只一条）。"""
+    roots_map = expected_waiting_roots(index, now)
+    by_root = {}
+    for rid in sorted(roots_map):
+        for root_id in sorted(roots_map[rid]):
+            if rid != root_id:
+                by_root.setdefault(root_id, []).append(rid)
+    out = []
+    for root_id in sorted(set(by_root) | {r for r in roots_map
+                                          if r in roots_map[r]}):
+        row = index["by_id"].get(root_id) or {}
+        nb = teamlib.not_before(row)
+        affected = by_root.get(root_id, [])
+        out.append({
+            "category": "expected_waiting", "row_id": root_id,
+            "owner": row.get("owner", ""), "not_before": nb,
+            "affected_row_ids": affected,
+            "waiting_on": (f"#{root_id}（owner {row.get('owner', '')}）"
+                           f"not_before 未到，下游 {len(affected)} 行"
+                           "预期等待"),
+            "since": None,
+            "action": "到期未动再报；到期后池内认领根行推进，"
+                      "下游按 blocked_by 逐级解锁"})
+    return out
+
+
 def dispatched_ts(row):
     """行 meta 的派单标记时刻；无标记／坏值返回 0（与 team 同口径）。"""
     v = teamlib.parse_meta(row.get("meta") or "").get("dispatched", "")
@@ -282,6 +361,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     "since": since, "action": action})
 
     in_cycle = {x for cyc in index["cycles"] for x in cyc}
+    exp_roots = expected_waiting_roots(index, now)
+    idle_candidates = []
     for r in sorted(rows or (), key=lambda x: x["id"]):
         dts = dispatched_ts(r)
         if r["state"] == "doing":
@@ -300,12 +381,15 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                         "owner 戳已过期：先敲 owner 确认存活；确认掉线按"
                         "改派流程接手（活的恢复与人解耦）")
         if r["state"] == "ready" and r["owner"] == "pool" \
-                and not r.get("blocked_by"):
+                and not r.get("blocked_by") and r["id"] not in exp_roots:
             since = (ages or {}).get(r["id"])
             if since is not None and now - since > ready_unclaimed_sec:
                 add("ready_unclaimed", r, "池中无人认领", since,
                     "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁")
-        for miss in index["dangling"].get(r["id"], ()):
+        # dangling_block 只查非终结行（裁定三）：done 行悬空门控
+        # 是历史数据（锚点板行 1548->1546），不报、不改数据。
+        for miss in (index["dangling"].get(r["id"], ())
+                     if r["state"] != "done" else ()):
             add("dangling_block", r, f"不存在的行 #{miss}", None,
                 "核对 blocked_by 是否笔误；目标行已归档误删则补行或解门控")
         # blocker_idle（ops#261 Phase 0）：被卡行等着、blocker 行却
@@ -315,7 +399,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         # 会低估不会高估），双超 blocker_idle_sec（1 小时，与 T1
         # 同值）才报；blocker owner 本人戳新鲜但在忙别的照样报，
         # 静默看行不看人。环内互卡由 cycle 类别覆盖，不重复报。
-        if r["state"] != "done" and r.get("updated") \
+        if r["state"] != "done" and r["id"] not in exp_roots \
+                and r.get("updated") \
                 and now - r["updated"] > blocker_idle_sec:
             for b in r.get("blocked_by") or ():
                 if not isinstance(b, int):
@@ -328,7 +413,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 if not tgt.get("updated") \
                         or now - tgt["updated"] <= blocker_idle_sec:
                     continue
-                out.append({
+                idle_candidates.append((r, tgt, {
                     "category": "blocker_idle", "row_id": r["id"],
                     "owner": tgt["owner"],
                     "waiting_on": (
@@ -340,7 +425,25 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     "since": r["updated"],
                     "action": f"催 {tgt['owner']} 推进或收口 #{b}"
                               "（done 解锁下游）；活已转手则改派/落行"
-                              "给接手人，不许只在评论里说"})
+                              "给接手人，不许只在评论里说"}))
+    # blocker_idle 去重（裁定二）：同一根因只报根因行一条——
+    # blocker 本人还被未完行卡住时，本条是传递等待，根因在更
+    # 上游，由直接等根因的那条报；下游受影响行清单附根因项。
+    for r, tgt, finding in idle_candidates:
+        if any(isinstance(b, int)
+               and (by_id.get(b) or {}).get("state") != "done"
+               and b in by_id
+               for b in tgt.get("blocked_by") or ()):
+            continue
+        affected = sorted(
+            x for x in _reachable(index, tgt["id"], index["children"])
+            if (by_id.get(x) or {}).get("state") != "done")
+        finding["affected_row_ids"] = affected
+        if len(affected) > 1:
+            finding["waiting_on"] += (
+                f"；下游共 {len(affected)} 行受影响"
+                f"（{'、'.join('#' + str(x) for x in affected)}）")
+        out.append(finding)
     for cyc in index["cycles"]:
         first = by_id.get(cyc[0]) or {"id": cyc[0], "owner": ""}
         chain = " → ".join(f"#{x}" for x in cyc + [cyc[0]])

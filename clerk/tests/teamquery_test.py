@@ -176,6 +176,25 @@ class ChainLoadStuckTest(unittest.TestCase):
         text = "\n".join(teamquery.fmt_stuck(res))
         self.assertIn("blocker 静默卡人", text)
 
+    def test_stuck_expected_waiting_not_counted(self):
+        rows = [mkrow(1786, owner="pool", state="ready",
+                      updated=NOW - 7200,
+                      meta=teamlib.fmt_meta(
+                          {"not_before": str(NOW + 86400)})),
+                mkrow(1480, owner="pool", state="ready",
+                      blocked_by=[1786], updated=NOW - 7200)]
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {}
+        res = teamquery.stuck_result(
+            snap, NOW, ages={1786: NOW - 5 * 3600}, xrepo={},
+            gh_by_ref={})
+        self.assertEqual(res["count"], 0)
+        self.assertEqual(len(res["expected_waiting"]), 1)
+        self.assertEqual(res["expected_waiting"][0]["row_id"], 1786)
+        text = "\n".join(teamquery.fmt_stuck(res))
+        self.assertIn("预期等待 1 项（不计卡住数）", text)
+        self.assertIn("#1786", text)
+
     def test_row_view_note_columns(self):
         # ops#261 Phase 0：row_view 带 branch/next/wo，show 文本呈现
         rows = [mkrow(1, state="doing", branch="work/bai1/x",

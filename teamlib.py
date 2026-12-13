@@ -47,7 +47,7 @@ MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）；已超 √t 线者放宽 2 小时，见 stamp_ttl_sec（用户 2026-12-12 定）
-QUERY_SCHEMA_VER = 3    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 4    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -88,6 +88,14 @@ def parse_meta(s):
         if k:
             out[k] = unquote(v.strip())
     return out
+
+
+def not_before(row):
+    """行 meta not_before（最早可动 epoch，ops#286 板行 1807 裁定二）；
+    与 due（截止）语义分开。无/坏值返回 0。标题里的日期不算数，
+    预期等待抑制只认此机器字段。"""
+    v = parse_meta((row or {}).get("meta") or "").get("not_before", "")
+    return int(v) if str(v).strip().isdigit() else 0
 
 
 def fmt_meta(d):
@@ -412,29 +420,37 @@ def repo_ref_alt():
 
 # ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------
 
-_LEGACY_PREFIX = {**REPO_SHORT,
-                  **{short: short for short in REPO_FULL}}
-_CANON_RE = re.compile(
-    r"^(" + "|".join(re.escape(s) for s in REPO_FULL) + r")#(\d+)$")
+_LEGACY_PREFIX = {**{k.lower(): v for k, v in REPO_SHORT.items()},
+                  **{short.lower(): short for short in REPO_FULL}}
+_REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
+               **{short.lower(): short for _n, short, _b in REPO_REGISTRY}}
+_CANON_RE = re.compile(r"^(?:([^/\s]+)/)?([A-Za-z0-9_-]+)#(\d+)$")
 _LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
 
 
 def make_ref(repo, number):
     """仓（全名或短名）+ 号 -> 规范 ref，如 make_ref('muse-ops', 27)='ops#27'。"""
-    short = REPO_SHORT.get(repo, _LEGACY_PREFIX.get(repo, repo))
+    short = _REPO_TOKEN.get(str(repo).lower(), repo)
     return f"{short}#{int(number)}"
 
 
 def parse_ref(ref):
-    """ref -> (仓短名, 号)；认不出返回 None。旧式在读入时规范化：
-    pr-N / issue-N（无前缀）按 trpg；<仓名>-pr-N 按该仓。"""
+    """ref -> (仓短名, 号)；认不出返回 None。短名（btc#2）、仓全名
+    （muse-btc#2）与 owner/repo#N 全称（by940528-sudo/muse-btc#2）
+    都认，统一规范化为短名（ops#286 板行 1807 裁定四）；注册表外
+    仓名/owner 仍认不出（gh_unknown 如实披露，不猜）。旧式在读入时
+    规范化：pr-N / issue-N（无前缀）按 trpg；<仓名>-pr-N 按该仓。"""
     s = (ref or "").strip()
     m = _CANON_RE.match(s)
     if m:
-        return m.group(1), int(m.group(2))
+        owner, token, num = m.group(1), m.group(2), m.group(3)
+        if owner and owner.lower() != ACCOUNT_LOGIN.lower():
+            return None
+        short = _REPO_TOKEN.get(token.lower())
+        return (short, int(num)) if short else None
     m = _LEGACY_RE.match(s)
     if m:
-        short = _LEGACY_PREFIX.get(m.group(1) or "", "trpg")
+        short = _LEGACY_PREFIX.get((m.group(1) or "").lower(), "trpg")
         return short, int(m.group(3))
     return None
 

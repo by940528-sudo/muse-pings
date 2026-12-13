@@ -54,6 +54,22 @@ class RefTest(unittest.TestCase):
         self.assertIsNone(teamlib.parse_ref("随便写写"))
         self.assertIsNone(teamlib.parse_ref(""))
 
+    def test_parse_ref_full_repo_name(self):
+        # ops#286 裁定四锚点：全名 ref 曾认不出致 gh_unknown
+        self.assertEqual(teamlib.parse_ref("muse-btc#2"), ("btc", 2))
+        self.assertEqual(teamlib.parse_ref("muse-btc#5"), ("btc", 5))
+        self.assertEqual(teamlib.parse_ref("muse-ops#286"), ("ops", 286))
+        self.assertEqual(teamlib.parse_ref(
+            "by940528-sudo/muse-btc#2"), ("btc", 2))
+        self.assertEqual(teamlib.normalize_ref("muse-btc#2"), "btc#2")
+        for name, short, _b in teamlib.REPO_REGISTRY:
+            self.assertEqual(teamlib.parse_ref(f"{name}#1"), (short, 1))
+        # 注册表外不猜
+        self.assertIsNone(teamlib.parse_ref("unknown-repo#1"))
+        self.assertIsNone(teamlib.parse_ref("other/muse-btc#2"))
+        self.assertEqual(teamlib.normalize_ref("unknown-repo#1"),
+                         "unknown-repo#1")
+
     def test_normalize_ref(self):
         self.assertEqual(teamlib.normalize_ref("muse-pings-issue-3"), "pings#3")
         self.assertEqual(teamlib.normalize_ref("trpg#9"), "trpg#9")

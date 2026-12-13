@@ -115,8 +115,12 @@ def findings_hash(payload):
         [f.get("category") or "", f.get("row_id"), f.get("owner") or "",
          f.get("ref") or "", f.get("waiting_on") or ""]
         for f in payload.get("findings") or ())
+    exp_items = sorted(
+        [f.get("row_id"), f.get("not_before"),
+         f.get("affected_row_ids") or []]
+        for f in payload.get("expected_waiting") or ())
     canon = json.dumps(
-        {"findings": items,
+        {"findings": items, "expected_waiting": exp_items,
          "unknown": unknown_count(payload.get("disclosures"))},
         ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(canon.encode()).hexdigest()
@@ -153,6 +157,18 @@ def render_md(inbox):
                          f"（owner {f.get('owner') or '?'}）")
             if f.get("action"):
                 lines.append(f"  - 建议：{f['action']}")
+    exp = inbox.get("expected_waiting") or []
+    if exp:
+        lines += ["", f"## 预期等待 {len(exp)} 项（不计卡住数）", ""]
+        for f in exp:
+            affected = f.get("affected_row_ids") or []
+            lines.append(
+                f"- [expected_waiting] 板行 {f.get('row_id')} "
+                f"{f.get('waiting_on') or ''}，not_before="
+                f"{f.get('not_before')}，下游 "
+                f"{'、'.join('#' + str(x) for x in affected) or '无'}"
+                f"（owner {f.get('owner') or '?'}）")
+            lines.append(f"  - 建议：{f.get('action') or ''}")
     d = inbox.get("disclosures") or {}
     notes = []
     if d.get("gh_unknown_refs"):
@@ -192,6 +208,7 @@ def write_inbox(inbox_dir, payload, wake, reasons, now, rest=None):
         "hash": h,
         "count": int(payload.get("count") or 0),
         "findings": payload.get("findings") or [],
+        "expected_waiting": payload.get("expected_waiting") or [],
         "disclosures": payload.get("disclosures") or {},
         "error": payload.get("error"),
         "rest": rest or {"delta": None, "unknown": "未测"},
