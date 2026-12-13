@@ -39,12 +39,14 @@ import re
 from urllib.parse import unquote
 from datetime import datetime, timezone
 
+import teamlib  # noqa: E402 租约/degraded 判据唯一正本（纯函数，无 IO）
+
+
 def _member_sort_key(name):
-    """代号按编号数值排（bai10/bai11 不排到 bai2 前）；与
-    teamlib.member_sort_key 同口径，本模块零 IO 不 import teamlib。"""
+    """代号按编号数值排（bai10/bai11 不排到 bai2 前，#101）；
+    与 teamlib.member_sort_key 同口径。"""
     m = re.fullmatch(r"bai(\d+)", name or "")
     return (0, int(m.group(1)), "") if m else (1, 0, name or "")
-
 
 # ---------------------------------------------------------------- 谓词库
 
@@ -516,15 +518,9 @@ POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 t
 
 
 def heartbeat_stale_sec(member, hb=None):
-    """心跳过期时限按档取值（by940528-sudo/muse-ops#361）：bai0 恒
-    45 分钟档、心跳带 next_interval_min=45 者，时限 2 小时（漏一轮
-    不误判缺席/degraded）；其余 1 小时。与 teamlib.stamp_ttl_sec
-    同口径（戳面判读在 teamlib、义务派生面在此）。"""
-    if member in POOL_EXCLUDED:
-        return HEARTBEAT_STALE_SLOW
-    if str((hb or {}).get("next_interval_min") or "") == "45":
-        return HEARTBEAT_STALE_SLOW
-    return HEARTBEAT_STALE
+    """心跳过期时限：判据正本 teamlib.heartbeat_stale_sec（bai0/45
+    档 ≥2 小时、其余下限 1 小时），此处只转调不另写一份。"""
+    return teamlib.heartbeat_stale_sec(member, hb)
 
 
 def _ob(kind, target_type, target, created, assignee=None, pool=False,
@@ -735,14 +731,25 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            command="池内认领", **susp))
         elif state in ("doing", "claimed") and r.get("owner") \
                 and r.get("owner") != "pool":
-            lease = float(r.get("lease_until") or 0)
-            if lease and lease < now and not _branch_fresh(fx, r, now):
-                obs.append(_ob("stale-lease", "board", str(r.get("id")),
-                               lease, pool=True,
-                               excluded=[r["owner"]],
-                               evidence=f"租约过期 owner={r['owner']} "
-                                        "且分支无新推送",
-                               command="送回池供认领，原行留痕", **susp))
+            pushed, known = _branch_fact(fx, r)
+            verdict = teamlib.lease_verdict(
+                r, now, branch_pushed_at=pushed,
+                branch_fact_known=known)
+            if verdict["unknown"]:
+                notes.append(
+                    f"板行 {r.get('id')} 分支 {r.get('branch')} 推送"
+                    "事实 unknown，stale-lease 不判（不误判）")
+            if verdict["stale"]:
+                lease = float(r.get("lease_until") or 0)
+                ob = _ob("stale-lease", "board", str(r.get("id")),
+                         lease, pool=True,
+                         excluded=[r["owner"]],
+                         evidence=f"租约过期 owner={r['owner']} "
+                                  "且分支无新推送（双条件）",
+                         command="送回池供认领，原行留痕", **susp)
+                ob["from_owner"] = r["owner"]
+                ob["expected_gen"] = r.get("gen")
+                obs.append(ob)
             else:
                 obs.append(_ob("work", "board", str(r.get("id")), created,
                                assignee=r["owner"],
@@ -764,14 +771,13 @@ def _candidates(fx, board, contracts, heartbeats, now):
     # --- degraded：心跳过期/能力降级，进池且涉事排除（§4.1）
     for member, hb in sorted((heartbeats or {}).items(),
                              key=lambda kv: _member_sort_key(kv[0])):
-        at = parse_time((hb or {}).get("at"))
-        if (hb or {}).get("degraded") or \
-                (at is not None
-                 and now - at > heartbeat_stale_sec(member, hb)):
+        at = parse_time((hb or {}).get("at", (hb or {}).get("epoch")))
+        verdict = teamlib.degraded_verdict(member, hb, now)
+        if verdict["degraded"]:
             obs.append(_ob("degraded", "member", member,
                            at or now, pool=True, subtype="heartbeat",
                            excluded=[member],
-                           evidence=(hb or {}).get("reason")
+                           evidence=verdict["reason"]
                            or "心跳过期/能力降级",
                            command="池内认领处置（涉事成员除外）"))
     # 同 id 去重（unblock 多等待者保留最早）
@@ -791,15 +797,24 @@ def _heartbeat_gone(heartbeats, member, now):
     return at is not None and now - at > heartbeat_stale_sec(member, hb)
 
 
-def _branch_fresh(fx, row, now):
+def _branch_fact(fx, row):
+    """行声明分支 -> (最新推送 epoch|None, 事实是否确知)。事实面有
+    该分支条目即确知（同名跨仓取最新推送，保守续期）；无条目＝
+    unknown，交 teamlib.lease_verdict 不误判。"""
     branch = row.get("branch")
     if not branch:
-        return False
-    for (repo, name), b in fx.branches.items():
-        if name == branch:
-            pushed = parse_time(b.get("head_pushed_at"))
-            return pushed is not None and now - pushed <= 2700
-    return False
+        return None, True
+    hits = [parse_time(b.get("head_pushed_at"))
+            for (repo, name), b in fx.branches.items() if name == branch]
+    hits = [h for h in hits if h is not None]
+    if hits:
+        return int(max(hits)), True
+    return None, False
+
+
+def _branch_fresh(fx, row, now):
+    pushed, _known = _branch_fact(fx, row)
+    return pushed is not None and now - pushed <= 2700
 
 
 # ---------------------------------------------------------------- 自动关单
@@ -1065,6 +1080,8 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
         elif ob["kind"] == "stale-lease":
             actions.append({"kind": "return-to-pool",
                             "row": ob["target"]["ref"],
+                            "from_owner": ob.get("from_owner"),
+                            "expected_gen": ob.get("expected_gen"),
                             "evidence": ob["evidence"]})
     for c in contracts or []:
         decide = c.get("decide") or {}

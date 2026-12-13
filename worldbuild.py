@@ -136,14 +136,18 @@ def heartbeats_for_derive(stamps):
     戳缺失/坏戳不进面（derive 对缺席成员不判 degraded，防误判）。"""
     out = {}
     for member, stamp in (stamps or {}).items():
-        if not stamp or not stamp.get("epoch"):
+        # worldio 戳面形状为 at、parse_stamp 形状为 epoch，双形状都认
+        # （ops#309：只读 epoch 时影子面心跳恒空、degraded 从未派生）
+        if not stamp or not (stamp.get("epoch") or stamp.get("at")):
             continue
         # 门铃心跳能力位（设计 §4.1）：shell blocked／board_read
         # text-only 即能力降级，derive 据此派生 degraded 进池；
         # next_interval_min 透传供 derive 心跳过期按档取值
         # （bai0/45 档 2 小时，by940528-sudo/muse-ops#361）。
         reason = teamlib.capability_degraded(stamp)
-        out[member] = {"at": stamp["epoch"],
+        if stamp.get("degraded") and not reason:
+            reason = stamp.get("reason") or "能力降级"
+        out[member] = {"at": stamp.get("epoch") or stamp.get("at"),
                        "degraded": bool(reason), "reason": reason,
                        "next_interval_min":
                            stamp.get("next_interval_min")}
@@ -227,7 +231,7 @@ def auto_close_mode(root="."):
 
 
 def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
-                 mode="A", proposal_records=None):
+                 mode="A", proposal_records=None, shadow_since=None):
     """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。
     哈希只算事实面（快照 content_hash）＋义务面（inbox/pool/relay），
     generated_at/rest/latency 样本不进哈希（同 worldio 口径）。"""
@@ -237,6 +241,27 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         heartbeats_for_derive(snapshot.get("heartbeats")), now,
         prev=prev_state, auto_close_mode=mode,
         proposal_records=proposal_records)
+    # stale-lease 影子留档（ops#309）：shadow_since 缺省取快照自带
+    # 或本轮 now 起算；would-return 动作与 degraded 义务逐轮留档，
+    # auto_enabled 机读（影子满一周才开自动，判据 teamlib）。
+    if shadow_since is None:
+        shadow_since = snapshot.get("stale_lease_shadow_since") or now
+    shadow_doc = {
+        "generated_at": now,
+        "shadow_since": shadow_since,
+        "auto_enabled": teamlib.stale_lease_auto(shadow_since, now),
+        # would-return 以义务面为准（动作面须防抖满 2 轮才出，
+        # 影子留档第一轮就须记下将送回池的行）
+        "stale_lease": [{"kind": "return-to-pool",
+                         "row": o["target"]["ref"],
+                         "from_owner": o.get("from_owner"),
+                         "expected_gen": o.get("expected_gen"),
+                         "evidence": o.get("evidence", "")}
+                        for o in result["obligations"]
+                        if o.get("kind") == "stale-lease"],
+        "degraded": [o for o in result["obligations"]
+                     if o.get("kind") == "degraded"],
+    }
     world_doc = dict(snapshot)
     world_doc["shadow"] = {
         "version": SHADOW_VERSION,
@@ -247,6 +272,8 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         "actions_proposed_not_executed": result["actions"],
         "auto_close_mode": mode,
         "proposals": result["proposals"],
+        "stale_lease_shadow_since": shadow_since,
+        "stale_lease_auto_enabled": shadow_doc["auto_enabled"],
     }
     world_doc["shadow_state"] = result["state"]
     files = {"world.json": _json_text(world_doc)}
@@ -274,6 +301,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
     files["metrics/latency.json"] = _json_text({
         "generated_at": now, "samples": samples,
         "summary": latency_summary(samples)})
+    files["metrics/stale-lease-shadow.json"] = _json_text(shadow_doc)
     core = {
         "world": snapshot.get("content_hash"),
         "inbox": {m: [o["id"] for o in obs]
@@ -379,6 +407,7 @@ def read_branch_file(root, branch, path):
 def _is_managed(path):
     """受管命名空间：影子产出自有文件，全量替换（见文件头第 3 点）。"""
     return (path in ("world.json", "metrics/latency.json",
+                     "metrics/stale-lease-shadow.json",
                      "proposals/proposals.json")
             or (path.startswith("inbox/") and path.endswith(".json")
                 and "/" not in path[len("inbox/"):])
@@ -559,9 +588,11 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
         samples.append({"event": event_name, "event_at": int(event_at),
                         "published_at": now,
                         "delay_s": max(0, int(now - event_at))})
+    prev_shadow_since = ((prev or {}).get("shadow") or {}).get(
+        "stale_lease_shadow_since")
     files, result, digest = build_shadow(
         snapshot, now, prev_state=prev_state, latency_samples=samples,
-        mode=auto_close_mode(root))
+        mode=auto_close_mode(root), shadow_since=prev_shadow_since)
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])
     world_doc["shadow_hash"] = digest

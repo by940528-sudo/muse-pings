@@ -1437,7 +1437,7 @@ def _silence_threshold(st, name=None):
     if name in teamlib.AUTO_ASSIGN_EXCLUDED:
         # bai0 恒 45 分钟档：静默阈值按 45 档放宽 ≥2 小时
         # （by940528-sudo/muse-ops#361），漏一轮不误判缺席。
-        return 2 * teamlib.T1_SEC, "阈值 120 分钟＝bai0 恒 45 档放宽（ops#361）"
+        return 2 * teamlib.T1_SEC, "阈值 120 分钟（≥2 小时）＝bai0 恒 45 档放宽（ops#309/#361）"
     interval = st.get("next_interval_min")
     if isinstance(interval, int) and interval > 0:
         thr_min = interval + SILENCE_GRACE_MIN
@@ -1542,22 +1542,87 @@ def plan_archive(rows, now):
             for r in cands[:teamlib.ARCHIVE_PER_RUN]]
 
 
-def plan_lease_expired(rows, now):
-    """doing 租约过期回收：回 ready（owner 不变、gen+1、清 holder），
-    下一轮 team next 即以 ready 可行动项呈现。不要求戳过期——owner
-    活着但没续做正是要检出的情形。"""
+def _branch_pushed_from_xrepo(ev):
+    """跨仓快照 PR 头 -> {分支名: 最新头时刻 epoch}。xrepos 快照
+    pr_heads/pr_checks 带 head_branch＋ts（by940528-sudo/muse-ops
+    #309）；无开放 PR 的分支不在面内，判读记 unknown 不送池。"""
+    out = {}
+    for data in ((ev or {}).get("xrepo") or {}).values():
+        if not data or data.get("error"):
+            continue
+        for key in ("pr_heads", "pr_checks"):
+            for info in (data.get(key) or {}).values():
+                if not info or not info.get("head_branch"):
+                    continue
+                ts = _epoch(info.get("ts"))
+                if not ts and info.get("ts"):
+                    try:
+                        from datetime import timezone as _tz
+                        ts = int(datetime.strptime(
+                            str(info["ts"]), "%Y-%m-%dT%H:%M:%SZ"
+                        ).replace(tzinfo=_tz.utc).timestamp())
+                    except ValueError:
+                        ts = 0
+                if ts and ts > out.get(info["head_branch"], 0):
+                    out[info["head_branch"]] = ts
+    return out
+
+
+def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
+    """doing 租约判读回收（by940528-sudo/muse-ops#309，判据正本
+    teamlib.lease_verdict）：分支推送续期中不回收；双条件 stale
+    时影子期回 ready（owner 不变、meta stale_shadow 留痕），自动
+    期送回 pool（meta returned_from/stale_lease 留痕）；分支事实
+    unknown 只回 ready owner 不变、不送池。stale_auto 缺省读
+    CLERK_STALE_LEASE_AUTO / CLERK_STALE_LEASE_SHADOW_SINCE 开关
+    （影子满一周才自动）。"""
+    if stale_auto is None:
+        stale_auto = teamlib.stale_lease_auto_from_env("CLERK", now)
+    branch_pushed = branch_pushed or {}
     out = []
     for r in rows:
         if teamlib.is_held(r):
             continue  # /hold 暂停行不回收租约（ops#302，同 team reap）
-        if r["state"] == "doing" and r.get("lease_until") and r["lease_until"] < now:
-            out.append({"kind": "lease-expired",
-                        "text": f"行 #{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{int(r['gen'] or 0) + 1}）",
+        if r["state"] != "doing" or not r.get("lease_until") \
+                or r["lease_until"] >= now:
+            continue
+        branch = r.get("branch") or ""
+        pushed = branch_pushed.get(branch) if branch else None
+        verdict = teamlib.lease_verdict(
+            r, now, branch_pushed_at=pushed,
+            branch_fact_known=bool(pushed))
+        if not verdict["stale"] and not verdict["unknown"]:
+            continue  # 推送续期/派单保护：零写保行
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        meta.pop("dispatched", None)
+        gen = int(r["gen"] or 0) + 1
+        if verdict["stale"] and stale_auto:
+            meta.update({"returned_from": r["owner"],
+                         "returned_at": str(now),
+                         "stale_lease": "returned"})
+            out.append({"kind": "stale-lease-return",
+                        "text": f"行 #{r['id']} stale-lease（租约过期且分支无新推送）→ 送回 pool（原 owner {r['owner']}，gen {r['gen']}→{gen}，meta returned_from 留痕）",
                         "writes": 1, "draft": None,
                         "update": {"id": r["id"],
-                                   "set": {"state": "ready", "lease_until": 0,
-                                           "holder": "",
-                                           "gen": int(r["gen"] or 0) + 1}}})
+                                   "set": {"owner": "pool",
+                                           "state": "ready",
+                                           "lease_until": 0,
+                                           "holder": "", "gen": gen,
+                                           "meta": teamlib.fmt_meta(meta)}}})
+        else:
+            if verdict["stale"]:
+                meta.update({"stale_shadow_from": r["owner"],
+                             "stale_shadow_at": str(now)})
+            why = ("影子期 would-return 留痕" if verdict["stale"]
+                   else "分支事实 unknown 不送池")
+            out.append({"kind": "lease-expired",
+                        "text": f"行 #{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{gen}；{why}）",
+                        "writes": 1, "draft": None,
+                        "update": {"id": r["id"],
+                                   "set": {"state": "ready",
+                                           "lease_until": 0,
+                                           "holder": "", "gen": gen,
+                                           "meta": teamlib.fmt_meta(meta)}}})
     return out
 
 
@@ -1782,7 +1847,8 @@ def plan_scan(ev, rows, now, stamps):
     actions = []
     actions += plan_slash_scan(ev, rows, now, stamps)
     actions += plan_archive(rows, now)
-    actions += plan_lease_expired(rows, now)
+    actions += plan_lease_expired(
+        rows, now, branch_pushed=_branch_pushed_from_xrepo(ev))
     actions += plan_aging(rows, now, stamps)
     actions += plan_silence(rows, now, stamps)
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
