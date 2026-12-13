@@ -60,6 +60,28 @@ class DecideTest(unittest.TestCase):
             self.assertIn("预期等待 1 项（不计卡住数）", md)
             self.assertIn("板行 1786", md)
 
+    def test_broadcast_expected_waiting_no_wake_rendered(self):
+        payload = {"count": 0, "findings": [], "disclosures": {},
+                   "expected_waiting": [{
+                       "category": "expected_waiting",
+                       "kind": "broadcast", "row_id": 1755,
+                       "owner": "pool",
+                       "not_before": NOW + 18 * 3600,
+                       "broadcast_deadline": NOW + 18 * 3600,
+                       "affected_row_ids": [],
+                       "waiting_on": "#1755 广播行按设计不认领",
+                       "action": "勿认领；超 24h 未关再报"}]}
+        wake, reasons = patrol.decide(payload)
+        self.assertFalse(wake)
+        with tempfile.TemporaryDirectory() as d:
+            changed, inbox = patrol.write_inbox(d, payload, wake,
+                                                reasons, NOW)
+            self.assertTrue(changed)
+            md = open(os.path.join(d, "patrol.md")).read()
+            self.assertIn("预期等待 1 项（不计卡住数）", md)
+            self.assertIn("broadcast_deadline=", md)
+            self.assertIn("超 24h 未关再报", md)
+
     def test_error_wakes(self):
         wake, reasons = patrol.decide({"error": "boom"})
         self.assertTrue(wake)

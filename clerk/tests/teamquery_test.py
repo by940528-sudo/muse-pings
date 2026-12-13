@@ -195,6 +195,26 @@ class ChainLoadStuckTest(unittest.TestCase):
         self.assertIn("预期等待 1 项（不计卡住数）", text)
         self.assertIn("#1786", text)
 
+    def test_stuck_broadcast_expected_waiting_not_counted(self):
+        rows = [mkrow(1755, owner="pool", state="ready",
+                      title="[全队] 同步，勿认领",
+                      updated=NOW - 6 * 3600),
+                mkrow(2002, owner="pool", state="ready",
+                      updated=NOW - 6 * 3600)]
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {}
+        res = teamquery.stuck_result(
+            snap, NOW,
+            ages={1755: NOW - 6 * 3600, 2002: NOW - 6 * 3600},
+            xrepo={}, gh_by_ref={})
+        self.assertEqual([f["row_id"] for f in res["findings"]], [2002])
+        self.assertEqual(len(res["expected_waiting"]), 1)
+        self.assertEqual(res["expected_waiting"][0]["kind"],
+                         "broadcast")
+        text = "\n".join(teamquery.fmt_stuck(res))
+        self.assertIn("广播行按设计不认领", text)
+        self.assertIn("未关再报", text)
+
     def test_row_view_note_columns(self):
         # ops#261 Phase 0：row_view 带 branch/next/wo，show 文本呈现
         rows = [mkrow(1, state="doing", branch="work/bai1/x",
