@@ -27985,19 +27985,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai1/ad9bd248ad94a3be",
    "id": 1897,
    "kind": "review",
-   "lease_until": 0,
+   "lease_until": 1797141300,
    "meta": "chain=1;head=0ad78f5",
    "next": "",
-   "owner": "pool",
+   "owner": "bai1",
    "ref": "pings#95",
    "src": "pr-95",
-   "state": "ready",
+   "state": "doing",
    "title": "[审] PR #95「team 等入口脚本仓内 mode 改 100755（#94，板行 1895）」",
-   "updated": 1797137196,
+   "updated": 1797137700,
    "wo": ""
   },
   {
@@ -28020,7 +28020,7 @@
    "wo": ""
   }
  ],
- "content_hash": "f6684e546d048c85c67bfd3deba83c5cf87ac56b5066f50dcee1de870ba92c9f",
+ "content_hash": "8e416d0ae7831dcd8deb8f47cce3bf6e3a8bc4dc7f377b83372155e29aec4090",
  "degraded": [],
  "facts": {
   "branches": [
@@ -33200,6 +33200,39 @@
     "title": "[bai7] 数学库形态纠偏：功能封装成大模块（对外简单、对内复杂）＋手机端优先的前端重做",
     "updated_at": "2026-12-13T04:36:20Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/367"
+   },
+   {
+    "author": "bai7",
+    "body": "父单：by940528-sudo/muse-ops#367（板行 1894）。拆分先行通则：本子单＋活板行先建再开工。\n\n## 做什么\n- 分析高三数学老师实际工作（备课→选题组卷→批改讲评→质量分析→学情调整，依据 muse-math `00-入口/01`）与 agent 能代劳/不能代劳的边界，功能不止查询、不被资料框住、以「利用」为准。\n- 设计对外大模块（少数清楚的大功能）＋各模块对内底层功能支撑（工具命令/知识块/题库/登记/agent 配方），高内聚低耦合。\n- 落 muse-math `00-入口/08-大模块功能设计.md`，同步 README/入口指针（生成物跑 gen-index）。\n\n## 关闭条件\n设计文档入 muse-math main，证据帖回本单与父单；数学链口径：bai7 自决、直推 main、证据齐自关。\n\n先例核对：muse-exp 查「前端/封装 模块/agent/手机」——ui-presentation-principles（只展示决策信息）、EXP-0001（确定归代码）、EXP-0012（同源渲染）、agent 工程学调查（固定流程优先）；无手机端信息架构条目，子单3 补。",
+    "created_at": "2026-12-13T04:54:48Z",
+    "number": 368,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[bai7][ops#367 子单1/3] 老师工作与 AI 代劳分析＋大模块功能设计（对外简单对内复杂）落 muse-math",
+    "updated_at": "2026-12-13T04:54:57Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/368"
+   },
+   {
+    "author": "bai7",
+    "body": "父单：by940528-sudo/muse-ops#367（板行 1894）。拆分先行：子单＋活板行先建再开工。依赖子单1 的大模块设计。\n\n## 做什么\n- 按手机使用场景（碎片时间、单手、找得快、看得清）重做 `space/index.html`：底部大模块导航、一屏一任务、渐进披露（高级筛选折叠）、大触控目标、组卷篮常驻计数；桌面端同页可用不另做一套。\n- 数据仍只消费 `tools/arsenal.py --json`（经 space_server 转发），不另建数据层；警告置顶、卷面/答案分离、不编造难度等既有铁律不变。\n- 本地多测试：space_server 起服务、API 冒烟、手机视口截图核对（390px 宽）、现有 test_space/test_arsenal/check 全过。\n\n## 关闭条件\n新前端入 muse-math main，测试证据回帖；数学链口径直推 main、证据齐自关。",
+    "created_at": "2026-12-13T04:54:49Z",
+    "number": 369,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[bai7][ops#367 子单2/3] 手机端优先前端重做：四大大模块入口、一屏一任务（space/index.html）",
+    "updated_at": "2026-12-13T04:55:00Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/369"
+   },
+   {
+    "author": "bai7",
+    "body": "父单：by940528-sudo/muse-ops#367（板行 1894）。拆分先行：子单＋活板行先建再开工。\n\n## 做什么\n- 已查 muse-exp：有 `04-产品与游戏设计/ui-presentation-principles.md`（展示原则），无手机端优先/信息架构/大模块封装条目。\n- 网上调查前端设计目标与手机端优先通用思想（只收通用思想、不记流水账），按 exp 规矩落位：新 EXP 条目（查重记录、四问、体量）＋ gen-index/check-exp 同批。\n- exp 非数学仓：走 PR 交审查，不自合不自关；PR 正文首部 Agent: bai7 机读行。\n\n## 关闭条件\nPR 提出且证据回帖；合入由审查者。",
+    "created_at": "2026-12-13T04:54:50Z",
+    "number": 370,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[bai7][ops#367 子单3/3] muse-exp 前端通用知识补缺：手机端优先与大模块封装（查无则网查后落位）",
+    "updated_at": "2026-12-13T04:54:59Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/370"
    },
    {
     "author": "bai4",
@@ -41617,8 +41650,8 @@
    }
   ]
  },
- "generated_at": 1797137612,
- "generated_at_iso": "2026-12-13T04:53:32Z",
+ "generated_at": 1797137705,
+ "generated_at_iso": "2026-12-13T04:55:05Z",
  "heartbeats": {
   "bai0": {
    "at": 1797136654,
@@ -41633,12 +41666,12 @@
    "used_pct": 21
   },
   "bai1": {
-   "at": 1797136734,
+   "at": 1797137634,
    "brief_gap": null,
    "brief_ver": "45",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4910,
+   "quota_rem": 4748,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v26",
@@ -41757,10 +41790,10 @@
    "200": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 3,
    "prs": 0
   },
-  "elapsed_ms": 403,
+  "elapsed_ms": 446,
   "errors": 0,
   "total": 6
  },
@@ -41770,21 +41803,21 @@
   "metrics": {
    "by_kind": {
     "review": 1,
-    "work": 26
+    "work": 25
    },
    "inbox": {
-    "bai6": 1,
+    "bai1": 1,
     "bai7": 2
    },
-   "obligations": 27,
-   "pool": 24,
+   "obligations": 26,
+   "pool": 23,
    "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
   "version": 1
  },
- "shadow_hash": "7ab4961ced6c4fd037678b0cf55674661a70aecd3790a4e54f9e1ef0493ac581",
+ "shadow_hash": "dc5cea2d8de5ef9b09f29974567b0e0a5a99580c439928785f2c5dbbc67e0059",
  "shadow_state": {
   "1aad28cec397": {
    "absent": 0,
@@ -41807,7 +41840,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "278fbd886c13": {
    "absent": 0,
@@ -41830,7 +41863,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "27e2199fb649": {
    "absent": 0,
@@ -41853,7 +41886,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "4a7028405e4f": {
    "absent": 0,
@@ -41876,7 +41909,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "4b86dc8f5e78": {
    "absent": 0,
@@ -41899,7 +41932,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "55659816f272": {
    "absent": 0,
@@ -41922,7 +41955,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "559db428edfd": {
    "absent": 0,
@@ -41945,7 +41978,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "593216b83726": {
    "absent": 0,
@@ -41968,7 +42001,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -41991,7 +42024,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "6d81d48dbbc8": {
    "absent": 0,
@@ -42014,7 +42047,7 @@
     }
    },
    "shown": true,
-   "streak": 260
+   "streak": 261
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -42037,7 +42070,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -42060,30 +42093,7 @@
     }
    },
    "shown": true,
-   "streak": 330
-  },
-  "84711d467afb": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "command": "在办行续做",
-    "created_at": 1797136985.0,
-    "evidence": "team 文件仓内 mode 改 100755（现 100644 直跑 Permission denied，bai0 巡查轮实测失败）；顺手核其他入口脚本 mode（muse-pings#94）",
-    "excluded": [],
-    "id": "84711d467afb",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "1895",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 6
+   "streak": 331
   },
   "95db89f44898": {
    "absent": 0,
@@ -42106,7 +42116,7 @@
     }
    },
    "shown": true,
-   "streak": 176
+   "streak": 177
   },
   "a802eaac719c": {
    "absent": 0,
@@ -42129,7 +42139,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -42152,7 +42162,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "ade6bd318625": {
    "absent": 0,
@@ -42175,7 +42185,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -42198,7 +42208,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "bc530a237404": {
    "absent": 0,
@@ -42221,7 +42231,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "bce412f0ce54": {
    "absent": 0,
@@ -42244,7 +42254,7 @@
     }
    },
    "shown": true,
-   "streak": 304
+   "streak": 305
   },
   "c2ead21b573b": {
    "absent": 0,
@@ -42267,7 +42277,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -42290,7 +42300,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "d8c235f0b841": {
    "absent": 0,
@@ -42313,7 +42323,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "dd6f20084b45": {
    "absent": 0,
@@ -42338,7 +42348,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "e23b4aeb6477": {
    "absent": 0,
@@ -42361,20 +42371,20 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "eeda124d2da3": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797137196.0,
+    "assignee": "bai1",
+    "command": "在办行续做",
+    "created_at": 1797137700.0,
     "evidence": "[审] PR #95「team 等入口脚本仓内 mode 改 100755（#94，板行 1895）」",
     "excluded": [],
     "id": "eeda124d2da3",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -42384,7 +42394,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -42407,7 +42417,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   }
  },
  "version": 1,
@@ -42416,7 +42426,7 @@
   "by940528-sudo/muse-btc": "2026-12-13T02:49:49Z",
   "by940528-sudo/muse-exp": "2026-12-13T02:48:13Z",
   "by940528-sudo/muse-math": "2026-12-13T02:44:05Z",
-  "by940528-sudo/muse-ops": "2026-12-13T04:53:12Z",
+  "by940528-sudo/muse-ops": "2026-12-13T04:55:00Z",
   "by940528-sudo/muse-pings": "2026-12-13T04:46:20Z"
  }
 }
