@@ -80,7 +80,15 @@ def _ob_line(ob):
     ref = target.get("ref") or ob.get("ref") or ""
     hint = _HINTS.get(ob.get("kind"), ob.get("command") or "")
     line = f"[{ob.get('kind')}] {ref} {ob.get('evidence') or ''}".strip()
-    if hint:
+    if ob.get("presentation") == "expanded":
+        line += "｜超时扩呈现"
+    elif ob.get("presentation") == "targeted":
+        line += "｜定向呈现（30 分钟无人认领后扩呈现）"
+    if ob.get("suspended") and ob.get("suspend_reason"):
+        line += f"｜挂起：{ob['suspend_reason']}"
+    if ob.get("pool") and ob.get("kind") in ("review", "re-review"):
+        line += f"｜认领：team claim {ref}"
+    elif hint:
         line += f"｜{hint}"
     return line
 

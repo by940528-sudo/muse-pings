@@ -252,6 +252,20 @@ def noop(text):
     return {"kind": "noop", "text": text, "writes": 0, "draft": None}
 
 
+# 评审链驱动开关（by940528-sudo/muse-ops#297）：derive 档文员不再
+# 预落待审/返工/复审/CI 返工/审查升级行，义务由 derive 派生进
+# 收件箱与池（认领时 team claim <ref> 落租约行）；legacy 档为回滚
+# 路径，旧落行判读全保留（删旧归 2D）。判读正本 teamlib。
+REVIEW_CHAIN_ROW_KINDS = frozenset({
+    "review-row", "rework-row", "rereview-row", "ci-rework-row",
+    "review-esc-row"})
+
+
+def review_chain_mode():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return teamlib.review_chain_mode(root)
+
+
 B_PROPOSAL_SRC_PREFIX = "b-proposal-"
 
 
@@ -823,6 +837,12 @@ def plan_verdict(ev, rows, now, stamps):
     row = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
                 and is_review_row(r)), None)
     if row is None:
+        if review_chain_mode() == "derive":
+            # 派生驱动：verdict 评论本身即事实，derive 据头绑定派生
+            # rework（打回进作者收件箱）/merge-ready（通过进审查者
+            # 收件箱），文员不落返工/复审行（by940528-sudo/muse-ops#297）。
+            return [noop(f"派生驱动档：PR #{n} /verdict 已记为事实，"
+                         "rework/re-review 由 derive 派生呈现，文员不落行")]
         return [noop(f"板上无 PR #{n} 的待审行，/verdict 无行可落")]
     # B2 重放补账：本评论的打回已计过轮（meta.rounds_src 有来源键）
     # 时 owner 已转作者、正常路径会 noop，账/耗尽池行若上次部分
@@ -860,6 +880,19 @@ def plan_verdict(ev, rows, now, stamps):
         return [needs_human(
             f"/verdict {action} 未附理由，行 #{row['id']} 不动，建行请 {signer} 补理由",
             draft, signer, ref, f"needs-human:verdict-no-reason:{ref}:{row['id']}")]
+    if review_chain_mode() == "derive":
+        # 认领租约行收口：verdict 已成事实，行 done 撤下；下一步
+        # 义务（rework 进作者收件箱 / merge-ready 进审查者收件箱）
+        # 由 derive 派生，不再转行给作者/标 merge 阶段。
+        meta = dict(teamlib.parse_meta(row.get("meta", "")))
+        meta["verdict"] = action
+        meta["verdict_by"] = signer
+        return [{"kind": "row-done",
+                 "text": (f"派生驱动档：认领行 #{row['id']} /verdict "
+                          f"{action} 收口 done，下一步义务由 derive 派生"),
+                 "writes": 1, "draft": None, "done": row["id"],
+                 "update": {"id": row["id"],
+                            "set": {"meta": teamlib.fmt_meta(meta)}}}]
     ml = parse_machine_line(ev.get("thread_body") or "",
                             _members(rows, stamps))
     gen1 = int(row["gen"] or 0) + 1
@@ -4643,6 +4676,16 @@ def plan(ev, rows, now, seen, stamps=None):
                 + "\n".join(f"- {t}" for t in tips),
                 owner, thread_ref(ev),
                 f"needs-human:cross-ref:{thread_ref(ev)}"))
+    if review_chain_mode() == "derive":
+        kept = [a for a in actions
+                if a.get("kind") not in REVIEW_CHAIN_ROW_KINDS]
+        dropped = len(actions) - len(kept)
+        if dropped:
+            kept.append(noop(
+                f"派生驱动档（by940528-sudo/muse-ops#297）：抑制文员预落评审行 {dropped} 件，"
+                "review/rework/re-review 由 derive 收件箱＋池认领呈现；"
+                "回滚改 clerk/review-chain-mode 为 legacy"))
+        actions = kept
     return actions
 
 

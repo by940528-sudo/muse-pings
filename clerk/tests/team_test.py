@@ -15,6 +15,9 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
+# 本文件为 legacy 回滚档回归（by940528-sudo/muse-ops#297 切换后文员落行旧路径保留
+# 一个 Phase）；derive 档夹具见 review_chain_test.py。
+os.environ.setdefault("TEAM_REVIEW_CHAIN_MODE", "legacy")
 import teamlib  # noqa: E402
 
 import importlib.machinery  # noqa: E402

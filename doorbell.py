@@ -82,12 +82,21 @@ def install_plan(member):
 
 
 def claimable_pool(obligations, member):
-    """池义务中本人可认领者：涉事排除不算；bai0 恒空（ops#361）。"""
+    """池义务中本人可认领者：涉事排除不算；bai0 恒空（ops#361）；
+    评审义务超时扩呈现前只向定向名单呈现（by940528-sudo/muse-ops#297），扩呈现后
+    全体适格成员可见（bai0 恒不扩到）。"""
     if member in teamlib.AUTO_ASSIGN_EXCLUDED:
         return []
-    return [o for o in obligations or []
-            if member not in (o.get("excluded") or [])
-            and not o.get("suspended")]
+    out = []
+    for o in obligations or []:
+        if member in (o.get("excluded") or []) or o.get("suspended"):
+            continue
+        presented = o.get("presented_to") or []
+        if o.get("presentation") == "targeted" and presented \
+                and member not in presented:
+            continue
+        out.append(o)
+    return out
 
 
 def inbox_digest(mine, pool_claimable):
@@ -230,14 +239,17 @@ def local_derive(root, member, prev_world, now, transport=None):
     _files, result, _digest = worldbuild.build_shadow(
         snapshot, now, prev_state=prev_state)
     return (result["inbox"].get(member) or [], result["pool"],
-            list(snapshot.get("degraded") or []))
+            list(snapshot.get("degraded") or []),
+            result.get("suspended") or [])
 
 
-def world_inbox(root, member, now, fresh_sec=WORLD_FRESH_SEC,
-                transport=None, derive_fn=None):
-    """收件箱判读：world 快照新鲜直接用；过期/缺失/坏档本地现算；
-    现算失败回退陈旧 world 收件箱并 degraded 标注（不冒充新鲜）。
-    返回 (mine, pool, source, degraded, world_generated_at)。"""
+def world_inbox_full(root, member, now, fresh_sec=WORLD_FRESH_SEC,
+                     transport=None, derive_fn=None):
+    """收件箱判读全量：world 快照新鲜直接用；过期/缺失/坏档本地
+    现算兜底；现算失败回退陈旧 world 并 degraded 标注（不冒充
+    新鲜）。返回 dict(mine, pool, suspended, source, degraded,
+    generated_at)；suspended＝挂起义务（冲突审查等，只呈现状态
+    不进可认领池，by940528-sudo/muse-ops#297）。"""
     degraded = []
     world_doc = None
     text = read_branch_file(root, WORLD_BRANCH, "world.json")
@@ -251,23 +263,27 @@ def world_inbox(root, member, now, fresh_sec=WORLD_FRESH_SEC,
              and now - generated <= fresh_sec)
 
     def from_world():
-        mine, pool = [], []
+        mine = []
         mine_text = read_branch_file(
             root, WORLD_BRANCH, f"inbox/{member}.json")
         if mine_text:
             mine = json.loads(mine_text).get("obligations") or []
-        # 本人 inbox 文件缺失＝影子组装时本人无义务（build_shadow
-        # 只写有义务成员），新鲜快照下按空读，不算 degraded。
         pool_text = read_branch_file(root, WORLD_BRANCH, "inbox/pool.json")
         if pool_text is None:
             raise ValueError("inbox/pool.json 缺失")
-        pool = json.loads(pool_text).get("obligations") or []
-        return mine, pool
+        pool_doc = json.loads(pool_text)
+        return (mine, pool_doc.get("obligations") or [],
+                pool_doc.get("suspended") or [])
+
+    def pack(mine, pool, suspended, source, deg):
+        return {"mine": mine, "pool": pool, "suspended": suspended,
+                "source": source, "degraded": deg,
+                "generated_at": generated}
 
     if fresh:
         try:
-            mine, pool = from_world()
-            return mine, pool, "world", degraded, generated
+            mine, pool, suspended = from_world()
+            return pack(mine, pool, suspended, "world", degraded)
         except (ValueError, AttributeError) as e:
             degraded.append(f"world 收件箱读取失败（{e}），转本地现算")
     else:
@@ -277,19 +293,31 @@ def world_inbox(root, member, now, fresh_sec=WORLD_FRESH_SEC,
             "本地现算兜底")
     derive_fn = derive_fn or local_derive
     try:
-        mine, pool, deg = derive_fn(root, member, world_doc, now,
-                                    transport=transport)
-        return mine, pool, "local-derive", degraded + list(deg), generated
+        got = derive_fn(root, member, world_doc, now,
+                        transport=transport)
+        mine, pool, deg = got[0], got[1], got[2]
+        suspended = got[3] if len(got) > 3 else []
+        return pack(mine, pool, suspended, "local-derive",
+                    degraded + list(deg))
     except Exception as e:
         degraded.append(f"本地现算失败：{e}")
     if world_doc is not None:
         try:
-            mine, pool = from_world()
+            mine, pool, suspended = from_world()
             degraded.append("回退陈旧 world 收件箱（标注陈旧，不冒充新鲜）")
-            return mine, pool, "world-stale", degraded, generated
+            return pack(mine, pool, suspended, "world-stale", degraded)
         except (ValueError, AttributeError) as e:
             degraded.append(f"陈旧 world 收件箱亦不可读：{e}")
-    return [], [], "degraded", degraded, generated
+    return pack([], [], [], "degraded", degraded)
+
+
+def world_inbox(root, member, now, fresh_sec=WORLD_FRESH_SEC,
+                transport=None, derive_fn=None):
+    """world_inbox_full 的五元组兼容面（门铃主流程/旧调用方）。"""
+    r = world_inbox_full(root, member, now, fresh_sec=fresh_sec,
+                         transport=transport, derive_fn=derive_fn)
+    return (r["mine"], r["pool"], r["source"], r["degraded"],
+            r["generated_at"])
 
 
 # ---------------------------------------------------------------- 状态/日志

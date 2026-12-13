@@ -44,6 +44,9 @@ FIX = os.path.join(HERE, "fixtures")
 NOW = "1796837700"  # 2026-12-10 02:35 JST
 NOW_I = 1796837700
 
+# 本文件为 legacy 回滚档回归（by940528-sudo/muse-ops#297 切换后文员落行旧路径保留
+# 一个 Phase）；derive 档夹具见 review_chain_test.py。
+os.environ.setdefault("TEAM_REVIEW_CHAIN_MODE", "legacy")
 sys.path.insert(0, os.path.join(HERE, ".."))
 import clerk as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
 

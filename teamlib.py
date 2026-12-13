@@ -26,6 +26,7 @@ issue 与 PR 共用编号空间，号即唯一定位线程。存量旧式（pr-N
 匹配只比规范化后的全等，不再「两式任一」。
 """
 import calendar
+import os
 import re
 import time
 from datetime import datetime, timezone, timedelta
@@ -90,6 +91,27 @@ QUERY_SCHEMA_VER = 7    # 查询面 --json 口径版本（teamquery 输出 schem
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
+
+# 评审链驱动开关（by940528-sudo/muse-ops#297，设计 §9 Phase 2 任务 1）：
+# derive＝review/rework/re-review 由派生义务驱动（收件箱＋本地现算、
+# 池认领、文员不再预落评审行）；legacy＝回滚档（文员落行旧路径保留
+# 一个 Phase，删旧归 2D）。正本文件 clerk/review-chain-mode，环境变量
+# TEAM_REVIEW_CHAIN_MODE 可覆盖（演练/回滚）；文件缺失或内容不可解析
+# 按 legacy——宁可回旧路径，不在开关不明时停落行致评审链无人呈现。
+REVIEW_CHAIN_MODES = ("derive", "legacy")
+
+def review_chain_mode(root=".", environ=None):
+    env = os.environ if environ is None else environ
+    raw = str(env.get("TEAM_REVIEW_CHAIN_MODE") or "").strip().lower()
+    if raw in REVIEW_CHAIN_MODES:
+        return raw
+    try:
+        with open(os.path.join(root or ".", "clerk", "review-chain-mode"),
+                  encoding="utf-8") as f:
+            raw = f.read().strip().lower()
+    except OSError:
+        return "legacy"
+    return raw if raw in REVIEW_CHAIN_MODES else "legacy"
 
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
