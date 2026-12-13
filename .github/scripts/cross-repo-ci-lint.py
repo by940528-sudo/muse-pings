@@ -20,7 +20,7 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
 """
 import json, os, re, subprocess, sys
 
-VERSION = "5"
+VERSION = "6"
 OWNER = "by940528-sudo"
 # 仓全名 -> (ref 短名, PR 目标分支)
 REPOS = {
@@ -85,7 +85,9 @@ def check_agent(body, board_owner=None):
 
 def fetch_board_owner(row):
     """现读 muse-pings 活板行 owner；返回 (owner, error)，二者恰一非空。
-    muse-pings 为公开仓，先带 GH_TOKEN 读（额度高），403/401 时无凭据重试。"""
+    muse-pings 为公开仓，先带 GH_TOKEN 读（同仓额度高），401/403/404 时
+    无凭据重试：非 muse-pings 仓的仓内 token 跨仓读板得 404（token 只对
+    本仓有效），该 404 不证明行不存在；无凭据重试仍 404 才报行不存在。"""
     import urllib.error, urllib.request
     url = (f"https://api.github.com/repos/{OWNER}/muse-pings"
            f"/contents/board/{row}.tsv?ref=main")
@@ -94,13 +96,13 @@ def fetch_board_owner(row):
         attempts.append({"Authorization": f"Bearer {os.environ['GH_TOKEN']}"})
     attempts.append({})
     last = None
-    for extra in attempts:
+    for idx, extra in enumerate(attempts):
         req = urllib.request.Request(url, headers={
             "Accept": "application/vnd.github.raw", **extra})
         try:
             text = urllib.request.urlopen(req, timeout=15).read().decode()
         except urllib.error.HTTPError as e:
-            if e.code == 404:
+            if e.code == 404 and idx == len(attempts) - 1:
                 return None, f"板行 {row} 在 muse-pings 活板不存在：PR 首部板行号写错或行未落板"
             last = f"HTTP {e.code}"
             continue
