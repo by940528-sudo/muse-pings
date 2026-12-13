@@ -38,13 +38,52 @@ JST = timezone(timedelta(hours=9))
 # 代号合法性看 MEMBER_SHAPE 形状——新人形状合法即准入，不靠往本
 # 名单里补名（2026-12-11 用户裁定改推导；ops#193 定形状准入）。
 MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
-           "bai7")
+           "bai7", "bai8", "bai9")  # 基线停更不挡人：bai10 起靠戳现算入集
 VALID_OWNERS = MEMBERS + ("pool",)
 # 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，
 # 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量，
 # 不许各处再写一份编号段）。
 MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
+
+def member_sort_key(name):
+    """代号排序唯一口径：按编号数值排，不按字典序——bai10/bai11
+    字典序会排到 bai2 前（2026-12-13 用户指出白十一隐患）。
+    非代号（pool 等）排在代号之后、彼此按字典序。"""
+    m = re.fullmatch(r"bai(\d+)", name or "")
+    return (0, int(m.group(1)), "") if m else (1, 0, name or "")
+
+
+_CN_DIGITS = "零一二三四五六七八九"
+
+def _cn_number(n):
+    """非负整数转中文数字：11->十一、20->二十、21->二十一、101->一百零一。
+    只供代号中文名生成，不作解析口径。"""
+    if n < 10:
+        return _CN_DIGITS[n]
+    if n < 100:
+        tens, ones = divmod(n, 10)
+        return ("" if tens == 1 else _CN_DIGITS[tens]) + "十" + \
+            (_CN_DIGITS[ones] if ones else "")
+    if n < 1000:
+        hundreds, rest = divmod(n, 100)
+        head = _CN_DIGITS[hundreds] + "百"
+        if rest == 0:
+            return head
+        if rest < 10:
+            return head + "零" + _CN_DIGITS[rest]
+        return head + _cn_number(rest)
+    return str(n)  # 千以上不造中文名，调用方回退代号本身
+
+
+def member_chinese_name(name):
+    """baiN -> 白<中文数字>（bai8->白八、bai10->白十、bai11->白十一）。
+    中文名不是单字：模板/IDENTITY name 不许按两字截断或单字替换。
+    非代号原样返回。"""
+    m = re.fullmatch(r"bai(\d+)", name or "")
+    if not m or int(m.group(1)) >= 1000:
+        return name
+    return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）；已超 √t 线者放宽 2 小时，见 stamp_ttl_sec（用户 2026-12-12 定）
 QUERY_SCHEMA_VER = 5    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
@@ -780,7 +819,7 @@ def derive_members(rows=(), stamp_names=()):
         o = (r or {}).get("owner")
         if o:
             names.add(o)
-    return sorted(names)
+    return sorted(names, key=member_sort_key)
 
 
 def valid_owner(name, members=None):
@@ -822,14 +861,14 @@ def presence_line(rows, stamps, me, now):
     blocked＝有 blocked_by 且未 done；他人不含本人与 pool（池行另段呈现）。"""
     ages = "／".join(
         f"{name} {_age_label(now - stamps[name]) if stamps.get(name) else '无戳'}"
-        for name in sorted(set(MEMBERS) | set(stamps)))
+        for name in sorted(set(MEMBERS) | set(stamps), key=member_sort_key))
     def counts(pred):
         per = {}
         for r in rows:
             if r.get("owner") in (me, "pool") or not pred(r):
                 continue
             per[r["owner"]] = per.get(r["owner"], 0) + 1
-        detail = "、".join(f"{n}×{per[n]}" for n in sorted(per))
+        detail = "、".join(f"{n}×{per[n]}" for n in sorted(per, key=member_sort_key))
         return sum(per.values()), detail
     n_ready, d_ready = counts(
         lambda r: r.get("state") == "ready" and not r.get("blocked_by"))
@@ -857,8 +896,8 @@ def route_lines():
              f"{'、'.join(main_repos)} 无 dev、PR 一审直合 main）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态"
              "合进自己分支、冲突解完，确认无冲突才提审；"
-             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发，"
-             "bai0 直审、自改自合，不走池审，"
+             f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发、"
+             "池审一审通过后 bai0 实装（bai0 只触发与实装，不直审自合），"
              f"游戏仓合完放行 bai0 拉取并更新游戏空间（{'／'.join(dev_repos)} "
              "合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main "
              "即生效，自动更新读 origin/main）。")

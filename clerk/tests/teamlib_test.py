@@ -232,7 +232,7 @@ class RouteLinesTest(unittest.TestCase):
                    "落 pool 行不指人", "丢活板池子不指人",
                    "一审制", "作者不自审", "一审通过由审查者合入",
                    "仅 TRPG-muse 与 muse-btc 有 dev→main", "由用户或 bai0 触发",
-                   "bai0 直审", "不走池审", "更新游戏空间", "合入目标分支",
+                   "池审一审通过后 bai0 实装", "不直审自合", "更新游戏空间", "合入目标分支",
                    "TRPG-muse 与 muse-btc 走 dev",
                    "muse-ops、muse-exp、muse-math、muse-pings 无 dev、PR 一审直合 main",
                    "origin/main"):
@@ -324,6 +324,32 @@ class DeriveMembersTest(unittest.TestCase):
     def test_derive_members_same_derivation(self):
         d = teamlib.derive_members(self.rows(), ["bai1", "bai8"])
         self.assertIn("bai8", d)
+
+
+class TwoDigitMemberTest(unittest.TestCase):
+    """bai10/bai11 兼容（2026-12-13 用户指出白十一隐患）：排序按
+    编号数值、中文名多字、形状准入不靠静态名单。"""
+
+    def test_sort_numeric_not_lexicographic(self):
+        names = ["bai11", "bai2", "bai10", "bai1", "pool", "bai9"]
+        self.assertEqual(sorted(names, key=teamlib.member_sort_key),
+                         ["bai1", "bai2", "bai9", "bai10", "bai11", "pool"])
+        m = teamlib.derive_members(
+            [{"owner": "bai11"}, {"owner": "bai2"}], {"bai10"})
+        self.assertEqual(m, ["bai2", "bai10", "bai11"])
+
+    def test_chinese_name_multi_char(self):
+        self.assertEqual(teamlib.member_chinese_name("bai8"), "白八")
+        self.assertEqual(teamlib.member_chinese_name("bai10"), "白十")
+        self.assertEqual(teamlib.member_chinese_name("bai11"), "白十一")
+        self.assertEqual(teamlib.member_chinese_name("bai20"), "白二十")
+        self.assertEqual(teamlib.member_chinese_name("bai21"), "白二十一")
+        self.assertEqual(teamlib.member_chinese_name("bai101"), "白一百零一")
+        self.assertEqual(teamlib.member_chinese_name("pool"), "pool")
+
+    def test_shape_admits_two_digit(self):
+        self.assertTrue(teamlib.valid_owner("bai11"))
+        self.assertEqual(teamlib.checked_owner("bai10"), ("bai10", False))
 
 
 class ArchiveTest(unittest.TestCase):

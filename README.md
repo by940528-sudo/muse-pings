@@ -10,6 +10,7 @@
 - `derive.py`：world-builder 纯函数核心 + 谓词库（ops#292 Phase 1A，影子期未切换；by940528-sudo/muse-ops#302 补 human 谓词与 /hold 义务挂起）；零 IO，输入输出形状见文件头，夹具 `clerk/tests/derive_test.py`、`clerk/tests/slashcmd_test.py`。
 - `worldbuild.py`＋`.github/workflows/world-shadow.yml`：world-builder 影子运行（by940528-sudo/muse-ops#294 Phase 1C）——沿文员双腿触发（事件＋`*/10` 轮询＋dispatch，另接跨仓 `repository_dispatch`），影子产出推 `world` 孤儿分支（`world.json`＋`inbox/`＋`metrics/latency.json`）供对比，不执行派生动作；跨仓转发端模板 `.github/forwarder-template.yml`，延迟实测 `metrics/event-latency-2026-12-13.md`。
 - `shadow_diff.py`：Phase 1 影子对比逐日 diff（by940528-sudo/muse-ops#296）——影子审查链义务（world 分支 inbox）vs 文员实际落行按 (kind, PR) 对齐算一致率、差异逐条列归因候选；逐日报告留档 `metrics/shadow-diff-*.md`，夹具 `clerk/tests/shadow_diff_test.py`。
+- `wakebrief.py`：唤醒简报＋续航包＋转达攒页纯函数（by940528-sudo/muse-ops#308，设计 §4.1/§4.2）；`team next` 默认紧凑呈现（首行轻轮、空轮一行、≤40 行、bai0 池段不适用），`TEAM_WAKE_BRIEF=full` 回滚全文，BRIEF 版号落后自动全文保学习差集；转达清单随 world 快照 `inbox/relay.json` 攒页（page＋delivery_obligations，认领逾 2 小时未送达超时回池）。
 - `team-next-task.md`：team next 预定任务正文模板（15/45 分钟档位每轮机算自切，ops#196）；任务定义在各机调度器、克隆自动更新不覆盖，模板变更须全员一次性更新正文。
 - `patrol.py`＋`.github/workflows/patrol.yml`：脚本巡查（ops#261 Phase 0），定时跑 `team stuck --strict`，结果进巡查收件箱 `inbox/patrol.{json,md}`（含单轮 REST 实测差值），非空才落 kind=check 异常行进池 owner=pool（src=patrol-stuck 幂等，不唤醒特定人），空不落行、零 LLM 空转；关停开关 `patrol-mode.txt`（script/legacy/off，legacy 切回旧 LLM 巡查）。
 - `beats/`、`pings/`、`queues/`：冻结勿写；`board-shadow/`、`clerk-drafts/` 为文员 shadow 输出。

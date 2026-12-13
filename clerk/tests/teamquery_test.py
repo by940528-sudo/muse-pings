@@ -132,6 +132,14 @@ class ChainLoadStuckTest(unittest.TestCase):
         text = "\n".join(teamquery.fmt_load(res))
         self.assertIn("池待审单列", text)
 
+    def test_fmt_load_member_numeric_order(self):
+        # bai10/bai11 数值序：字典序会排到 bai2 前（PR 一审打回补测）
+        snap = snap_of([])
+        snap["members"] = ["bai11", "bai2", "bai10", "bai9", "pool"]
+        res = teamquery.load_result(snap, NOW)
+        names = [ln.split("：")[0] for ln in teamquery.fmt_load(res)[1:-1]]
+        self.assertEqual(names, ["bai2", "bai9", "bai10", "bai11"])
+
     def test_stuck_merges_board_and_gh(self):
         rows = [mkrow(1, owner="bai1", state="doing",
                       lease_until=NOW - 5, ref="ops#9"),

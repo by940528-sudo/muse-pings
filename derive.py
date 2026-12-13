@@ -30,13 +30,21 @@ decide/stale-lease/conflict/degraded。斜杠命令（by940528-sudo/muse-ops#302
 谓词读板行 meta.human_done 落痕（/done human: 写入，条目带全称 ref 与
 合同 ref 对齐）。呈现两路（去值日口径 ops#323/#324）：
 已认领/定向义务进本人 inbox，待认领进 pool（decide/degraded 同样进池、
-涉事排除）；decider=bai0|user 不进池不产 duty，进 relay 转达清单。
+涉事排除）；decider=bai0|user 不产 decide duty，进 relay 转达清单（引擎攒页、
+送达义务进池认领、超时回池，呈现与判读在 wakebrief，ops#308）。
 """
 import hashlib
 import json
 import re
 from urllib.parse import unquote
 from datetime import datetime, timezone
+
+def _member_sort_key(name):
+    """代号按编号数值排（bai10/bai11 不排到 bai2 前）；与
+    teamlib.member_sort_key 同口径，本模块零 IO 不 import teamlib。"""
+    m = re.fullmatch(r"bai(\d+)", name or "")
+    return (0, int(m.group(1)), "") if m else (1, 0, name or "")
+
 
 # ---------------------------------------------------------------- 谓词库
 
@@ -698,7 +706,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
             if decider in ("bai0", "user"):
                 relay.append({"ref": ref, "decider": decider,
                               "question": decide.get("question", ""),
-                              "due": decide.get("due")})
+                              "due": decide.get("due"),
+                              "origin": origin, "created_at": created})
             else:
                 obs.append(_ob(
                     "decide", "issue", ref, created, pool=True,
@@ -753,7 +762,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                                if bhold else "")))
 
     # --- degraded：心跳过期/能力降级，进池且涉事排除（§4.1）
-    for member, hb in sorted((heartbeats or {}).items()):
+    for member, hb in sorted((heartbeats or {}).items(),
+                             key=lambda kv: _member_sort_key(kv[0])):
         at = parse_time((hb or {}).get("at"))
         if (hb or {}).get("degraded") or \
                 (at is not None
@@ -1067,7 +1077,8 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                             "ref": f"{c.get('repo')}#{c.get('number')}",
                             "default": decide["default"]})
     metrics = {"obligations": len(present), "pool": len(pool),
-               "inbox": {m: len(v) for m, v in sorted(inbox.items())},
+               "inbox": {m: len(v) for m, v in sorted(
+                inbox.items(), key=lambda kv: _member_sort_key(kv[0]))},
                "suspended": sum(1 for o in present if o["suspended"]),
                "by_kind": {k: sum(1 for o in present if o["kind"] == k)
                            for k in sorted({o["kind"] for o in present})},
