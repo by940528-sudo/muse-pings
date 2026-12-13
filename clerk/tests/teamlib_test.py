@@ -15,7 +15,9 @@ NOW = 1796837700
 def stamp(epoch, used=None, reset=None):
     d = {"epoch": epoch, "used_pct": used, "reset_at": reset,
          "quota_rem": None, "team_ver": None, "brief_ver": None,
-         "round_gap": None, "next_interval_min": None, "raw": {}}
+         "round_gap": None, "next_interval_min": None,
+         "board_read": None, "shell": None, "brief_ver_verified": None,
+         "quota": None, "doorbell_ver": None, "raw": {}}
     return d
 
 
@@ -409,6 +411,17 @@ class NextIntervalTest(unittest.TestCase):
         later = NOW + 3 * 86400  # t≈0.93，√t≈0.96 > 0.90
         self.assertEqual(teamlib.next_interval_min(meta, later), 15)
 
+    def test_bai0_always_45_regardless_of_quota(self):
+        # ops#361：bai0 恒 45，不读 √t（软档内/unknown 也不切 15）
+        for meta in ({"used_pct": "10", "reset_at": self.RESET},
+                     {"used_pct": "unknown", "reset_at": "unknown"},
+                     {}, None):
+            self.assertEqual(
+                teamlib.next_interval_min(meta, NOW, member="bai0"), 45)
+        self.assertEqual(teamlib.next_interval_min(
+            {"used_pct": "10", "reset_at": self.RESET}, NOW,
+            member="bai6"), 15)
+
     def test_stamp_roundtrip_next_interval(self):
         st = teamlib.parse_stamp(
             "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
@@ -438,6 +451,47 @@ class StampTtlTest(unittest.TestCase):
             self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW),
                              teamlib.T1_SEC)
 
+
+
+    def test_bai0_ttl_2h_even_under_line(self):
+        # ops#361：bai0 未超线 TTL 也放宽 2 小时，漏一轮不误判缺席
+        meta = {"used_pct": "10", "reset_at": self.RESET}
+        self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW, member="bai0"),
+                         2 * teamlib.T1_SEC)
+        self.assertEqual(teamlib.stamp_ttl_sec(
+            {"next_interval_min": "45"}, NOW, member="bai6"),
+            2 * teamlib.T1_SEC)
+
+
+class Bai0TierTest(unittest.TestCase):
+    """ops#361 bai0 自动档位：claim 硬拦/点名放行、额度文案、能力位。"""
+
+    def test_claim_pool_block_bai0_only_pool_rows(self):
+        self.assertIsNotNone(teamlib.claim_pool_block("bai0", "pool"))
+        self.assertIsNone(teamlib.claim_pool_block("bai0", "bai0"))
+        self.assertIsNone(teamlib.claim_pool_block("bai6", "pool"))
+
+    def test_quota_route_no_stop_text_for_bai0(self):
+        meta = {"used_pct": "99", "reset_at": "2026-12-13 14:35 JST"}
+        self.assertNotIn("停接池行新活",
+                         teamlib.quota_route_text("bai0", meta, NOW))
+        self.assertIn("停接池行新活",
+                      teamlib.quota_route_text("bai6", meta, NOW))
+
+    def test_capability_stamp_roundtrip_and_degraded(self):
+        lines = teamlib.capability_lines(
+            {"board_read": "text-only", "shell": "blocked",
+             "brief_ver_verified": "42", "quota": "unknown",
+             "bogus": "x"})
+        st = teamlib.parse_stamp(
+            "1796837700\n" + "\n".join(lines) + "\n")
+        self.assertEqual(st["board_read"], "text-only")
+        self.assertEqual(st["brief_ver_verified"], "42")
+        self.assertIn("shell=blocked",
+                      teamlib.capability_degraded(st))
+        self.assertEqual(teamlib.capability_degraded(
+            {"shell": "ok", "board_read": "full", "quota": "unknown"}),
+            "")
 
 
 class BlockingLinesTest(unittest.TestCase):
@@ -517,4 +571,5 @@ class FetchRefspecTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
 
