@@ -98,11 +98,13 @@ blocked_by 为逗号分隔的行号或自由文本，如 bai0＝外部人为门�
 文本门控不会被回收规则自动解除，next 如实打印。）
 """
 import calendar
+import hashlib
 import json
 import os
 import random
 import secrets
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -123,7 +125,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v23"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v24"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -727,19 +729,120 @@ def offline_diff(old_rows, new_rows, me):
 BEGIN_INFO = {}
 
 
-# ---------- 会话锁（holder 列，评审 §3-4） ----------
+# ---------- 会话锁（holder 列，评审 §3-4；by940528-sudo/muse-ops#350） ----------
+#
+# 会话号来源（现状）：
+# - 显式设了 TEAM_SESSION：以它为准。故意多会话隔离、takeover 演练、
+#   轮次正文带固定值都走这条；显式不同值之间 holder 仍互拦。
+# - 未设：取本机稳定会话文件 ~/.team-session（clone 之外、不进 git、
+#   不被 clone 同步覆盖；TEAM_SESSION_FILE 可改路径，供测试隔离）。
+#   文件不存在时生成一次并以 O_EXCL 原子落盘，此后同机同代号的
+#   父轮、子 agent 与后续轮次跨进程取到同一值，claim→dispatch/done
+#   不靠每轮带 TEAM_SESSION。不同机器各自生成、取值不同，跨机双开
+#   仍被 holder 拦下。
+# - 取舍：稳定源使同机同代号的 holder 成为「本机逻辑身份」，同机
+#   双开不再被 holder 区分；并发保护靠 gen/owner 核对、CAS 写、
+#   租约与 next 呈现。需要真隔离时显式设 TEAM_SESSION。
+# - 稳定文件读/写失败或内容不合法：回退确定性派生
+#   （hostname＋machine-id＋home 的 sha256 前缀）并向 stderr 提示，
+#   永不回退每进程随机——随机正是跨进程 holder 必拦的根因。
 
-SESSION = os.environ.get("TEAM_SESSION") or secrets.token_hex(4)
+_SESSION_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
+
+
+def _session_file():
+    return (os.environ.get("TEAM_SESSION_FILE")
+            or os.path.expanduser("~/.team-session"))
+
+
+def _fallback_session(reason):
+    parts = [socket.gethostname(), os.path.expanduser("~")]
+    try:
+        with open("/etc/machine-id", encoding="utf-8") as f:
+            parts.append(f.read().strip())
+    except OSError:
+        pass
+    digest = hashlib.sha256("\0".join(parts).encode()).hexdigest()[:16]
+    print(f"warning: 本机稳定会话文件不可用（{reason}），会话号回退"
+          f"确定性派生 host-{digest}（不随机）；修好会话文件或显式设 "
+          f"TEAM_SESSION 可恢复本机逻辑身份", file=sys.stderr)
+    return f"host-{digest}"
+
+
+def _read_session_file(path):
+    """读稳定会话文件：合法返回会话号，内容不合法返回 None，
+    文件不存在抛 FileNotFoundError，其余读错抛 OSError。"""
+    with open(path, encoding="utf-8") as f:
+        value = f.read().strip()
+    return value if _SESSION_RE.fullmatch(value) else None
+
+
+def _stable_session(path=None):
+    path = path or _session_file()
+    try:
+        value = _read_session_file(path)
+    except FileNotFoundError:
+        value = None
+        missing = True
+    except OSError as e:
+        return _fallback_session(f"读 {path} 失败：{e}")
+    else:
+        missing = False
+        if value:
+            return value
+    if not missing:
+        return _fallback_session(f"{path} 内容不合法")
+    value = secrets.token_hex(8)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        # 并发首创：另一进程刚建文件，等它写完再读同一值
+        for _ in range(50):
+            try:
+                got = _read_session_file(path)
+            except OSError:
+                got = None
+            if got:
+                return got
+            time.sleep(0.02)
+        return _fallback_session(f"并发创建 {path} 后读不到合法会话号")
+    except OSError as e:
+        return _fallback_session(f"写 {path} 失败：{e}")
+    try:
+        os.write(fd, (value + "\n").encode())
+    except OSError as e:
+        return _fallback_session(f"写 {path} 失败：{e}")
+    finally:
+        os.close(fd)
+    return value
+
+
+def resolve_session():
+    explicit = os.environ.get("TEAM_SESSION")
+    if explicit:
+        return explicit
+    return _stable_session()
+
+
+_SESSION = None
+
+
+def session_id():
+    global _SESSION
+    if _SESSION is None:
+        _SESSION = resolve_session()
+    return _SESSION
 
 
 def my_holder(me):
-    return f"{me}/{SESSION}"
+    return f"{me}/{session_id()}"
 
 
 def holder_conflict(r, me):
     """行被我另一会话持有 -> 返回 holder 串；无冲突返回 None。
-    holder 为空（老行）或正是我本会话 -> 无冲突。同代号双开时靠它
-    拦下第二个会话的误认领，--takeover 是确认旧会话已死后的接管口。"""
+    holder 为空（老行）或正是我本会话 -> 无冲突。显式不同
+    TEAM_SESSION 或跨机同代号时靠它拦下另一会话的误认领，
+    --takeover 是确认旧会话已死后的接管口。"""
     h = (r.get("holder") or "").strip()
     if not h or h == my_holder(me):
         return None
