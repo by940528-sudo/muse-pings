@@ -47,6 +47,9 @@ jobs:
     env:
       CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
       CLERK_LIVE_ENABLE: "1"
+      # 用户 2026-12-13 23:41 亲令:验收期改掉当场验收,禁止干等。
+      # stale-lease 影子留档核无误判(ops#309),自动送回池即刻开,不等一周窗。
+      CLERK_STALE_LEASE_AUTO: "1"
     steps:
       - uses: actions/checkout@v4
         with:
