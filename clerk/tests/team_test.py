@@ -1557,6 +1557,55 @@ class GateTest(unittest.TestCase):
 
 
 
+class ReviewDedupAdd2299Test(unittest.TestCase):
+    """板行 2299：team add 写时拒重——同 ref 已有未 done 一审行
+    （含文员自动行、任一 owner、ref 异写法）时手工一审行不新建；
+    复审标题、done 旧行、跨仓同号不拦。"""
+
+    def _add(self, rows, title, ref, **kw):
+        orig = (team.begin, team.commit)
+        team.begin = lambda me, write_stamp=False: T
+
+        def fake_commit(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.commit = fake_commit
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return team.cmd_add("bai2", "pool", title, ref, [],
+                                    kind="review", **kw)
+        finally:
+            team.begin, team.commit = orig
+
+    def test_manual_review_blocked_by_clerk_auto_row(self):
+        rows = [mkrow(id=2294, owner="pool", ref="trpg#372",
+                      kind="review", src="xrepo-pr-muse-trpg-372",
+                      title="[审] muse-trpg PR #372")]
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add(rows, "[审] muse-trpg PR #372 M1 开局会"
+                      "（带依赖门）", "muse-trpg#372")
+        self.assertIn("#2294", str(cm.exception))
+        self.assertEqual(len(rows), 1)  # 拒绝未落行
+
+    def test_rereview_done_and_cross_repo_not_blocked(self):
+        rows = [mkrow(id=2294, owner="bai6", state="done",
+                      ref="trpg#372", kind="review",
+                      src="xrepo-pr-muse-trpg-372",
+                      title="[审] muse-trpg PR #372"),
+                mkrow(id=2301, owner="pool", ref="ops#372",
+                      kind="review", src="xrepo-pr-muse-ops-372",
+                      title="[审] muse-ops PR #372")]
+        # done 旧行不挡新一审；ops#372 跨仓同号不误伤
+        self.assertEqual(self._add(
+            rows, "[审] muse-trpg PR #372 再审", "trpg#372"), 0)
+        # 复审标题与活一审行并存合法
+        self.assertEqual(self._add(
+            rows, "[复审] muse-trpg PR #372 返工新头",
+            "trpg#372"), 0)
+        self.assertEqual(len(rows), 4)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
