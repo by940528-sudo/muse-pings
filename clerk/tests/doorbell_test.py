@@ -112,6 +112,29 @@ class DoorbellRunTest(unittest.TestCase):
         # 现算兜底是设计内路径：现算为空可判空轮，不被陈旧义务污染
         self.assertIs(s["empty_round"], True)
 
+    def test_local_derive_degraded_never_empty(self):
+        # 板行 2049 返工：现算返回空义务但带数据源 degraded（义务集
+        # 可能不完整）时判 unknown，不冒充空轮；有义务仍 False。
+        def fake_derive(root, member, prev_world, now, transport=None):
+            return [], [], ["活板 fetch 失败：board 分支不可达"]
+
+        s = self.run_doorbell(derive_fn=fake_derive)   # 无 world 文件
+        self.assertEqual(s["source"], "local-derive")
+        self.assertEqual(s["mine"], 0)
+        self.assertEqual(s["pool_claimable"], 0)
+        self.assertIsNone(s["empty_round"])
+        self.assertTrue(any("活板 fetch 失败" in d
+                            for d in s["degraded"]))
+
+        def fake_derive_busy(root, member, prev_world, now,
+                             transport=None):
+            return [ob("a1")], [], ["戳读取失败：stamps 不可达"]
+
+        s2 = self.run_doorbell(derive_fn=fake_derive_busy)
+        self.assertEqual(s2["source"], "local-derive")
+        self.assertIs(s2["empty_round"], False)
+        self.assertTrue(any("戳读取失败" in d for d in s2["degraded"]))
+
     def test_degraded_never_empty(self):
         def boom(root, member, prev_world, now, transport=None):
             raise RuntimeError("REST down")
