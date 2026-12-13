@@ -296,7 +296,7 @@ def load_result(snap, now, ages=None, who=None):
 
 def fmt_load(res):
     lines = [f"全员负载（中位 {res['median_total']}；标量口径＝ready＋doing）"]
-    for name in sorted(res["people"]):
+    for name in sorted(res["people"], key=teamlib.member_sort_key):
         e = res["people"][name]
         bs = e["by_state"]
         age = (f"，最老在办 {_fmt_dur(e['doing_age']['oldest'])}"

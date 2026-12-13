@@ -1464,7 +1464,7 @@ def plan_silence(rows, now, stamps):
                      "无法核实成员新鲜度，本轮不点名、不建行")]
     live = [r for r in rows if r["state"] != "done"]
     actions = []
-    for name in sorted(stamps):
+    for name in sorted(stamps, key=teamlib.member_sort_key):
         st = stamps[name]
         if st is None:
             continue
