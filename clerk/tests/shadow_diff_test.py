@@ -13,8 +13,9 @@ def row(rid, kind="", src="", title="", ref="ops#1", state="ready"):
             "ref": ref, "state": state}
 
 
-def ob(kind, ref, oid="x"):
-    return {"kind": kind, "id": oid, "target": {"type": "pr", "ref": ref}}
+def ob(kind, ref, oid="x", subtype=""):
+    return {"kind": kind, "id": oid, "subtype": subtype,
+            "target": {"type": "pr", "ref": ref}}
 
 
 class ClassifyTest(unittest.TestCase):
@@ -57,14 +58,16 @@ class DiffTest(unittest.TestCase):
                  row(2, "review", "", "[复核]", ref="ops#353"),
                  row(3, "", "", "[返工]", ref="ops#357"),
                  row(4, "", "", "[返工]", ref="ops#357")]
-        bkeys, fuhe = sd.board_keys(board)
-        self.assertEqual(fuhe, [(2, "by940528-sudo/muse-ops#353")])
+        bkeys, caliber = sd.board_keys(board)
+        self.assertEqual(caliber,
+                         [(2, "by940528-sudo/muse-ops#353", "复核")])
         self.assertEqual(bkeys[("rework", "by940528-sudo/muse-ops#357")],
                          [3, 4])
-        skeys = sd.shadow_keys([
+        skeys, scaliber = sd.shadow_keys([
             ob("review", "by940528-sudo/muse-pings#87"),
             ob("re-review", "by940528-sudo/muse-ops#357"),
             ob("work", "by940528-sudo/muse-ops#296")])
+        self.assertEqual(scaliber, [])
         d = sd.diff(skeys, bkeys)
         self.assertEqual(d["matched"],
                          [("review", "by940528-sudo/muse-pings#87")])
@@ -82,6 +85,34 @@ class DiffTest(unittest.TestCase):
 
     def test_empty_rate_none(self):
         self.assertIsNone(sd.diff({}, {})["rate"])
+
+    def test_ci_rework_and_merge_ready_are_caliber(self):
+        # 活例 2026-12-13：muse-pings#96 CI 返工行（src clerk-ci-*）
+        # 与 muse-ops#381 merge-ready 义务均不计分母
+        self.assertEqual(sd.classify_board_row(row(
+            1, "work", "clerk-ci-muse-pings-96-781b49c",
+            "[返工] muse-pings PR #96 CI 未过", ref="pings#96")),
+            ("rework", "CI返工"))
+        bkeys, caliber = sd.board_keys([row(
+            1, "work", "clerk-ci-muse-pings-96-781b49c",
+            "[返工] muse-pings PR #96 CI 未过", ref="pings#96")])
+        self.assertEqual(bkeys, {})
+        self.assertEqual(caliber,
+                         [(1, "by940528-sudo/muse-pings#96", "CI返工")])
+        skeys, scaliber = sd.shadow_keys([ob(
+            "review", "by940528-sudo/muse-ops#381", oid="m1",
+            subtype="merge-ready")])
+        self.assertEqual(skeys, {})
+        self.assertEqual(scaliber,
+                         [("m1", "by940528-sudo/muse-ops#381")])
+
+    def test_render_small_sample_note(self):
+        world = {"generated_at": 1797142047, "board": [
+            row(1, "review", "pr-96", "[审] PR #96", ref="pings#96")],
+            "rest": {"total": 9}}
+        text, d = sd.render(world, [])
+        self.assertIn("样本量提示", text)
+        self.assertEqual(d["rate"], 0.0)
 
 
 if __name__ == "__main__":
