@@ -36982,9 +36982,47 @@
    "title": "[返工] muse-math#52 一审打回(bai2,评论7676274523)：补Agent:bai7机读行+自审记录+合入main最新解冲突+judgeE复核176与锚点判读原始记录入仓可复算；推新头后回原审查人bai2复审(核复审行已落,没落手工补落指回bai2)",
    "updated": 1797180641,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2431,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#427",
+   "src": "",
+   "state": "ready",
+   "title": "[审查] muse-math#54 ops#427分片S4合并扫描168卡(难度双判入卡+带图原图入仓+存疑登记,板行2323)：审查者pool,不自审;重点核Q-2026HDYM-10存疑待裁转watch与锚点机检冲突处置、上岗成绩与PR#52同名文件合并;合入main后板行2323关闭条件齐",
+   "updated": 1797180894,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2432,
+   "kind": "decide",
+   "lease_until": 0,
+   "meta": "parties=bai3",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#427",
+   "src": "bai3",
+   "state": "ready",
+   "title": "[决断] Q-2026HDYM-10存疑待裁转watch与锚点集冲突:该卡为difficulty-v1锚点,转watch后anchors-check/test_difficulty报非active;请裁锚点替换/机检豁免口径及该题题面答案口径(四选项均可实现,B有反例,证据见muse-math#54与ops#427 S4交件帖)",
+   "updated": 1797180906,
+   "wo": ""
   }
  ],
- "content_hash": "5de3b5837347cf49c29bfd52f006c0cf151d807ad2bc1d20a4f0e5cccbf95950",
+ "content_hash": "7ec22364b5bca5997bc28211a4df790b4dad3f8776fb79cb6846a82d94eb86ae",
  "degraded": [],
  "facts": {
   "branches": [
@@ -37940,6 +37978,12 @@
     "branch": "work/bai3/ops426-anchor-manifest-gate",
     "head_pushed_at": "2026-12-13T15:42:15Z",
     "head_sha": "899e6e5e26cf26fae7fb736c3f81adcfa7b4d1fe",
+    "repo": "by940528-sudo/muse-math"
+   },
+   {
+    "branch": "work/bai3/ops427-s4-scan",
+    "head_pushed_at": "2026-12-13T16:54:35Z",
+    "head_sha": "362578b46988015161296f15f2c6dddb468cad68",
     "repo": "by940528-sudo/muse-math"
    },
    {
@@ -51067,6 +51111,27 @@
     "verdicts": []
    },
    {
+    "author": "by940528-sudo",
+    "base_ref": "main",
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "362578b46988015161296f15f2c6dddb468cad68",
+    "created_at": "2026-12-13T16:54:50Z",
+    "head_branch": "work/bai3/ops427-s4-scan",
+    "head_pushed_at": "2026-12-13T16:54:35Z",
+    "head_sha": "362578b46988015161296f15f2c6dddb468cad68",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 54,
+    "repo": "by940528-sudo/muse-math",
+    "state": "open",
+    "title": "ops#427 分片S4合并扫描168卡：难度双判入卡+带图原图入仓+存疑登记（板行2323）",
+    "updated_at": "2026-12-13T16:54:50Z",
+    "url": "https://github.com/by940528-sudo/muse-math/pull/54",
+    "verdicts": []
+   },
+   {
     "author": "bai5",
     "base_ref": "main",
     "created_at": "2026-12-09T13:16:00Z",
@@ -60918,8 +60983,8 @@
    }
   ]
  },
- "generated_at": 1797180876,
- "generated_at_iso": "2026-12-13T16:54:36Z",
+ "generated_at": 1797180911,
+ "generated_at_iso": "2026-12-13T16:55:11Z",
  "heartbeats": {
   "bai0": {
    "at": 1797179830,
@@ -61056,30 +61121,33 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 4,
+   "check-runs": 5,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 1
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
-   "by940528-sudo/muse-math": 4,
+   "by940528-sudo/muse-math": 8,
    "by940528-sudo/muse-ops": 4,
    "by940528-sudo/muse-pings": 2,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 8,
-   "403": 4,
+   "200": 11,
+   "403": 5,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 0
+   "issues": 0,
+   "prs": 1
   },
-  "elapsed_ms": 2220,
+  "elapsed_ms": 3503,
   "errors": 0,
-  "total": 17
+  "total": 21
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -61132,7 +61200,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "179850f6cb3a943468057a0670e57d2b2d22e1418f94f8e84eb8c756111a5973",
+ "shadow_hash": "d450f5413b76ee2adcf34e4bdc5214c929901b973d24b0a6d3ef624548e78780",
  "shadow_state": {
   "02de2f3b565f": {
    "absent": 0,
@@ -61155,7 +61223,32 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
+  },
+  "0445d8924358": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "认领后先留接审、审当前头",
+    "created_at": 1797180890.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "by940528-sudo"
+    ],
+    "id": "0445d8924358",
+    "kind": "review",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-math#54",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "106ea7d5c14d": {
    "absent": 0,
@@ -61178,7 +61271,7 @@
     }
    },
    "shown": true,
-   "streak": 292
+   "streak": 293
   },
   "120a2f53b19c": {
    "absent": 0,
@@ -61201,7 +61294,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "148af0ecf427": {
    "absent": 0,
@@ -61224,7 +61317,30 @@
     }
    },
    "shown": true,
-   "streak": 258
+   "streak": 259
+  },
+  "15737a00ae0f": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797180894.0,
+    "evidence": "[审查] muse-math#54 ops#427分片S4合并扫描168卡(难度双判入卡+带图原图入仓+存疑登记,板行2323)：审查者pool,不自审;重点核Q-2026HDYM-10存疑待裁转watch与锚点机检冲突处置、上岗成绩与PR#52同名文件合并;合入main后板行2323关闭条件齐",
+    "excluded": [],
+    "id": "15737a00ae0f",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2431",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "15e1d8fb765c": {
    "absent": 0,
@@ -61247,7 +61363,7 @@
     }
    },
    "shown": true,
-   "streak": 236
+   "streak": 237
   },
   "1ddf63fa2f5f": {
    "absent": 0,
@@ -61270,7 +61386,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "1df72743792a": {
    "absent": 0,
@@ -61293,7 +61409,7 @@
     }
    },
    "shown": true,
-   "streak": 235
+   "streak": 236
   },
   "22e50cc2220a": {
    "absent": 0,
@@ -61316,7 +61432,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "24fd404ad239": {
    "absent": 0,
@@ -61339,7 +61455,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "316dcb3ed7a5": {
    "absent": 0,
@@ -61362,7 +61478,7 @@
     }
    },
    "shown": true,
-   "streak": 166
+   "streak": 167
   },
   "357b2889404b": {
    "absent": 0,
@@ -61385,7 +61501,7 @@
     }
    },
    "shown": true,
-   "streak": 713
+   "streak": 714
   },
   "3b2c62d60aa6": {
    "absent": 0,
@@ -61410,7 +61526,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "3b457a4d706a": {
    "absent": 0,
@@ -61433,7 +61549,7 @@
     }
    },
    "shown": true,
-   "streak": 238
+   "streak": 239
   },
   "40583f0a1856": {
    "absent": 0,
@@ -61456,7 +61572,7 @@
     }
    },
    "shown": true,
-   "streak": 260
+   "streak": 261
   },
   "41566ed566e6": {
    "absent": 0,
@@ -61479,7 +61595,7 @@
     }
    },
    "shown": true,
-   "streak": 676
+   "streak": 677
   },
   "442efebf412f": {
    "absent": 0,
@@ -61502,7 +61618,7 @@
     }
    },
    "shown": true,
-   "streak": 238
+   "streak": 239
   },
   "490fc65253f1": {
    "absent": 0,
@@ -61525,7 +61641,7 @@
     }
    },
    "shown": true,
-   "streak": 58
+   "streak": 59
   },
   "4c37a7546749": {
    "absent": 0,
@@ -61548,7 +61664,7 @@
     }
    },
    "shown": true,
-   "streak": 805
+   "streak": 806
   },
   "4d3f525d86f1": {
    "absent": 0,
@@ -61571,7 +61687,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "550c9f60f197": {
    "absent": 0,
@@ -61594,7 +61710,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "55659816f272": {
    "absent": 0,
@@ -61617,7 +61733,7 @@
     }
    },
    "shown": true,
-   "streak": 1325
+   "streak": 1326
   },
   "59a4152dd837": {
    "absent": 0,
@@ -61640,7 +61756,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "5ccf8fa80c71": {
    "absent": 0,
@@ -61663,7 +61779,7 @@
     }
    },
    "shown": true,
-   "streak": 235
+   "streak": 236
   },
   "613d78e88de6": {
    "absent": 0,
@@ -61686,7 +61802,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "6a32afc81a45": {
    "absent": 0,
@@ -61709,7 +61825,7 @@
     }
    },
    "shown": true,
-   "streak": 243
+   "streak": 244
   },
   "6af93bd9aa08": {
    "absent": 0,
@@ -61732,7 +61848,7 @@
     }
    },
    "shown": true,
-   "streak": 1325
+   "streak": 1326
   },
   "72abc111c418": {
    "absent": 0,
@@ -61755,7 +61871,7 @@
     }
    },
    "shown": true,
-   "streak": 98
+   "streak": 99
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -61778,7 +61894,7 @@
     }
    },
    "shown": true,
-   "streak": 1325
+   "streak": 1326
   },
   "77a9c41219e5": {
    "absent": 0,
@@ -61801,7 +61917,7 @@
     }
    },
    "shown": true,
-   "streak": 53
+   "streak": 54
   },
   "8074d765902d": {
    "absent": 0,
@@ -61824,7 +61940,7 @@
     }
    },
    "shown": true,
-   "streak": 166
+   "streak": 167
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -61847,7 +61963,7 @@
     }
    },
    "shown": true,
-   "streak": 1325
+   "streak": 1326
   },
   "8b818fd5ad68": {
    "absent": 0,
@@ -61870,7 +61986,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "8e5a82c5f502": {
    "absent": 0,
@@ -61893,7 +62009,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "91d8ce18b571": {
    "absent": 0,
@@ -61916,7 +62032,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "920659272d8e": {
    "absent": 0,
@@ -61939,7 +62055,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "9af8540df737": {
    "absent": 0,
@@ -61962,7 +62078,7 @@
     }
    },
    "shown": true,
-   "streak": 238
+   "streak": 239
   },
   "9b09b6997a5a": {
    "absent": 0,
@@ -61985,7 +62101,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "9bdcba385db9": {
    "absent": 0,
@@ -62008,7 +62124,7 @@
     }
    },
    "shown": true,
-   "streak": 166
+   "streak": 167
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -62031,7 +62147,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "aabde21cb8a4": {
    "absent": 0,
@@ -62054,7 +62170,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -62077,7 +62193,7 @@
     }
    },
    "shown": true,
-   "streak": 1325
+   "streak": 1326
   },
   "ade6bd318625": {
    "absent": 0,
@@ -62100,7 +62216,7 @@
     }
    },
    "shown": true,
-   "streak": 1012
+   "streak": 1013
   },
   "adea53c6df02": {
    "absent": 0,
@@ -62123,7 +62239,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "b5aab00f2c90": {
    "absent": 0,
@@ -62146,7 +62262,7 @@
     }
    },
    "shown": true,
-   "streak": 236
+   "streak": 237
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -62169,7 +62285,7 @@
     }
    },
    "shown": true,
-   "streak": 74
+   "streak": 75
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -62192,7 +62308,7 @@
     }
    },
    "shown": true,
-   "streak": 677
+   "streak": 678
   },
   "c728d2834b3b": {
    "absent": 0,
@@ -62215,7 +62331,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "c8f083f65825": {
    "absent": 0,
@@ -62238,7 +62354,7 @@
     }
    },
    "shown": true,
-   "streak": 166
+   "streak": 167
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -62261,7 +62377,7 @@
     }
    },
    "shown": true,
-   "streak": 1325
+   "streak": 1326
   },
   "d435d286d7de": {
    "absent": 0,
@@ -62284,7 +62400,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "d5b038b75e94": {
    "absent": 0,
@@ -62309,7 +62425,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "d8070757debe": {
    "absent": 0,
@@ -62332,7 +62448,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "dc15895bead2": {
    "absent": 0,
@@ -62355,7 +62471,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "e34c586f46cf": {
    "absent": 0,
@@ -62378,7 +62494,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "e7d07db53219": {
    "absent": 0,
@@ -62401,7 +62517,7 @@
     }
    },
    "shown": true,
-   "streak": 713
+   "streak": 714
   },
   "e832ec30793c": {
    "absent": 0,
@@ -62424,7 +62540,7 @@
     }
    },
    "shown": true,
-   "streak": 496
+   "streak": 497
   },
   "ea3765c2e27b": {
    "absent": 0,
@@ -62447,7 +62563,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "f3dde9239288": {
    "absent": 0,
@@ -62470,7 +62586,7 @@
     }
    },
    "shown": true,
-   "streak": 238
+   "streak": 239
   },
   "f51687fe0376": {
    "absent": 0,
@@ -62493,7 +62609,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -62516,7 +62632,7 @@
     }
    },
    "shown": true,
-   "streak": 427
+   "streak": 428
   },
   "f883fe4541dc": {
    "absent": 0,
@@ -62539,7 +62655,7 @@
     }
    },
    "shown": true,
-   "streak": 1325
+   "streak": 1326
   },
   "f8a4564b29eb": {
    "absent": 0,
@@ -62562,7 +62678,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "fbb10c2c21e1": {
    "absent": 0,
@@ -62585,7 +62701,30 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
+  },
+  "fc11374d4751": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797180906.0,
+    "evidence": "[决断] Q-2026HDYM-10存疑待裁转watch与锚点集冲突:该卡为difficulty-v1锚点,转watch后anchors-check/test_difficulty报非active;请裁锚点替换/机检豁免口径及该题题面答案口径(四选项均可实现,B有反例,证据见muse-math#54与ops#427 S4交件帖)",
+    "excluded": [],
+    "id": "fc11374d4751",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2432",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "version": 1,
@@ -62593,7 +62732,7 @@
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-13T09:33:18Z",
   "by940528-sudo/muse-exp": "2026-12-13T09:33:22Z",
-  "by940528-sudo/muse-math": "2026-12-13T16:49:34Z",
+  "by940528-sudo/muse-math": "2026-12-13T16:54:50Z",
   "by940528-sudo/muse-ops": "2026-12-13T16:54:18Z",
   "by940528-sudo/muse-pings": "2026-12-13T16:43:29Z",
   "by940528-sudo/muse-trpg": "2026-12-13T16:53:24Z"
