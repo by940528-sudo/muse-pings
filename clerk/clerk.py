@@ -1574,8 +1574,8 @@ def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
     时影子期回 ready（owner 不变、meta stale_shadow 留痕），自动
     期送回 pool（meta returned_from/stale_lease 留痕）；分支事实
     unknown 只回 ready owner 不变、不送池。stale_auto 缺省读
-    CLERK_STALE_LEASE_AUTO / CLERK_STALE_LEASE_SHADOW_SINCE 开关
-    （影子满一周才自动）。"""
+    开关判读 teamlib.stale_lease_auto_resolve（env 紧急 override
+    > 仓内文件 clerk/stale-lease-auto 正本 > 影子满一周门）。"""
     if stale_auto is None:
         stale_auto = teamlib.stale_lease_auto_from_env("CLERK", now)
     branch_pushed = branch_pushed or {}
