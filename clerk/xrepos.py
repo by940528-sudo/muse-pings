@@ -24,13 +24,17 @@
 
 输出快照与回放夹具同形（挂在 schedule 载荷的 xrepo 字段）：
   {仓短名(muse-exp 等): {
-      "open_prs":   [{"number", "title", "body"}...],
+      "open_prs":   [{"number", "title", "body", "created_at"}...],
+                                          # created_at 供 PR 证据
+                                          # 时间门（ops#467）
       "open_issues":[{"number", "title", "body", "created_at"}...],
                                           # M11 状态块维护消费（与 open_prs
                                           # 同一次列表读）；created_at 供
                                           # ops#84 B 无板行检出（仅读 muse-ops）
-      "merged_prs": [{"number", "title", "body", "merged_at", "base_ref"}...],
-                                          # 窗口内已合入；merged_at 供关单
+      "merged_prs": [{"number", "title", "body", "created_at",
+                      "merged_at", "base_ref"}...],
+                                          # 窗口内已合入；created_at 供
+                                          # 时间门（ops#467），merged_at 供关单
                                           # 催办计时，base_ref 只为关联
                                           # muse-ops 单的 PR 补取（关单
                                           # 文案写实际目标分支）
@@ -41,6 +45,7 @@
                                           # open（ops#195）
       "issue_bodies": {"<单号>": 正文},   # merged PR 关联单的正文
       "issue_states": {"<单号>": "open"/"closed"},
+      "issue_created_ats": {"<单号>": 创建时刻},  # 时间门（ops#467）
       "issue_comments": {"<单号>": [{"id", "body", "created_at",
                                       "html_url",
                                       "author_association",
@@ -153,9 +158,12 @@ class XRepoSource:
 
     @staticmethod
     def _pr_item(it):
+        # created_at 供 PR 证据时间门（by940528-sudo/muse-ops#467：
+        # 只认单子创建后新建的 PR 作证据）；列表响应自带，不增请求。
         return {"number": it.get("number"),
                 "title": it.get("title") or "",
                 "body": it.get("body") or "",
+                "created_at": it.get("created_at") or "",
                 "merged_at": (it.get("pull_request") or {}).get(
                     "merged_at") or "",
                 "base_ref": ""}
@@ -227,7 +235,7 @@ class XRepoSource:
             entry = {"open_prs": [], "open_issues": [], "merged_prs": [],
                      "closed_prs": [], "closed_issues": [],
                      "issue_bodies": {}, "issue_states": {},
-                     "issue_comments": {}, "pr_comments": {},
+                     "issue_created_ats": {}, "issue_comments": {}, "pr_comments": {},
                      "pr_heads": {}, "pr_checks": {}, "degraded": []}
             try:
                 opened, deg = self._list_issues(full, "open")
@@ -273,6 +281,8 @@ class XRepoSource:
                     d = self._get(full, f"issues/{no}") or {}
                     entry["issue_bodies"][str(no)] = d.get("body") or ""
                     entry["issue_states"][str(no)] = d.get("state") or ""
+                    entry["issue_created_ats"][str(no)] = (
+                        d.get("created_at") or "")
             except Exception as e:  # 单仓失败不拖垮整轮：标 error 待 planner 出声跳过
                 entry = {"error": f"{type(e).__name__}: {e}"}
             snap[repo] = entry
@@ -690,7 +700,8 @@ class XRepoSource:
             entry = {"open_prs": [], "open_issues": [],
                      "merged_prs": [], "closed_prs": [],
                      "closed_issues": [], "issue_bodies": {},
-                     "issue_states": {}, "issue_comments": {},
+                     "issue_states": {}, "issue_created_ats": {},
+                     "issue_comments": {},
                      "pr_comments": {}, "pr_heads": {},
                      "pr_checks": {}, "degraded": []}
             for n in open_prs:
@@ -698,6 +709,7 @@ class XRepoSource:
                     "number": n.get("number"),
                     "title": n.get("title") or "",
                     "body": n.get("body") or "",
+                    "created_at": n.get("createdAt") or "",
                     "merged_at": "",
                     "base_ref": n.get("baseRefName") or ""})
                 commits = ((n.get("commits") or {}).get("nodes")
@@ -756,6 +768,7 @@ class XRepoSource:
                 item = {"number": n.get("number"),
                         "title": n.get("title") or "",
                         "body": n.get("body") or "",
+                        "created_at": n.get("createdAt") or "",
                         "merged_at": n.get("mergedAt") or "",
                         "base_ref": n.get("baseRefName") or ""}
                 entry["closed_prs"].append(item)
@@ -766,6 +779,7 @@ class XRepoSource:
                     "number": n.get("number"),
                     "title": n.get("title") or "",
                     "body": n.get("body") or "",
+                    "created_at": n.get("createdAt") or "",
                     "merged_at": "", "base_ref": "",
                     "closed_at": n.get("closedAt") or ""})
             # merged PR 关联单正文/状态：先吃本仓列表已有事实，
@@ -773,24 +787,29 @@ class XRepoSource:
             by_number = {}
             for n in open_issues:
                 by_number[n.get("number")] = (n.get("body") or "",
-                                              "open")
+                                              "open",
+                                              n.get("createdAt") or "")
             for n in closed_issues:
                 by_number.setdefault(n.get("number"),
-                                     (n.get("body") or "", "closed"))
+                                     (n.get("body") or "", "closed",
+                                      n.get("createdAt") or ""))
             nums = []
             for pr in entry["merged_prs"]:
                 nums += ghsource.linked_issue_numbers(pr["body"])
             for no in dict.fromkeys(nums):
                 if no in by_number:
-                    body, state = by_number[no]
+                    body, state, created = by_number[no]
                     entry["issue_bodies"][str(no)] = body
                     entry["issue_states"][str(no)] = state
+                    entry["issue_created_ats"][str(no)] = created
                     continue
                 try:
                     d = self._get(f"{OWNER}/{repo}",
                                   f"issues/{no}") or {}
                     entry["issue_bodies"][str(no)] = d.get("body") or ""
                     entry["issue_states"][str(no)] = d.get("state") or ""
+                    entry["issue_created_ats"][str(no)] = (
+                        d.get("created_at") or "")
                 except Exception as e:
                     entry["degraded"].append(
                         f"{repo}#{no} 关联单读取失败"
