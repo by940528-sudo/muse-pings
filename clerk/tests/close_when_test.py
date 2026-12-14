@@ -148,13 +148,6 @@ class ALevelTest(unittest.TestCase):
         self.assertIn("/close", a[0]["comment"]["body"])
         self.assertIn("close-when", a[0]["comment"]["key"])
 
-    def test_excluded_when_autoclose_already_closing(self):
-        e = ev([issue(707)], comments={"707": []},
-               merged={"muse-trpg": [merged_pr()]})
-        a = clerk_mod.plan_close_when(e, [], NOW, mode="A",
-                                      exclude={707})
-        self.assertEqual(a, [])
-
 
 class BLevelTest(unittest.TestCase):
     def plan(self, e, rows=()):
@@ -163,19 +156,29 @@ class BLevelTest(unittest.TestCase):
     def test_old_issue_linked_merged_pr_proposed(self):
         e = ev([issue(710, body="旧单无合同。")], comments={"710": []},
                merged={"muse-pings": [merged_pr(
-                   n=50, base_ref="main", title="[bai1] 施工（ops#710）")]})
+                   n=50, base_ref="main", body="Closes by940528-sudo/muse-ops#710")]})
         a = self.plan(e)
         self.assertEqual(kinds(a), ["b-proposal", "b-proposal-row"])
         body = a[0]["comment"]["body"]
         self.assertIn("linked-merged-pr", body)
         self.assertIn("/hold", body)
 
+    def test_text_mention_no_proposal(self):
+        # ops#305/#48 型：标题/正文顺带提 ops#N 不是显式关联，
+        # 不生 B 级提议（文本关联已删）。
+        e = ev([issue(714, body="旧单。")], comments={"714": []},
+               merged={"muse-pings": [merged_pr(
+                   n=53, base_ref="main",
+                   title="施工涉及 ops#714",
+                   body="背景见 by940528-sudo/muse-ops#714")]})
+        self.assertEqual(self.plan(e), [])
+
     def test_pr_created_before_issue_no_proposal(self):
         # ops#467：关联 PR 建于单子之前（背景引用形态）不生
         # B 级提议、不落提议行。
         e = ev([issue(713, body="旧单。")], comments={"713": []},
                merged={"muse-pings": [merged_pr(
-                   n=52, base_ref="main", title="施工 ops#713",
+                   n=52, base_ref="main", body="Closes by940528-sudo/muse-ops#713",
                    created_ago=86400 + 3600)]})
         a = self.plan(e)
         self.assertNotIn("b-proposal", kinds(a))
@@ -184,12 +187,12 @@ class BLevelTest(unittest.TestCase):
     def test_proposal_idempotent(self):
         e = ev([issue(711, body="旧单。")], comments={"711": []},
                merged={"muse-pings": [merged_pr(
-                   n=51, base_ref="main", title="施工 ops#711")]})
+                   n=51, base_ref="main", body="Closes by940528-sudo/muse-ops#711")]})
         body = self.plan(e)[0]["comment"]["body"]
         e2 = ev([issue(711, body="旧单。")],
                 comments={"711": [comment(body)]},
                 merged={"muse-pings": [merged_pr(
-                    n=51, base_ref="main", title="施工 ops#711")]})
+                    n=51, base_ref="main", body="Closes by940528-sudo/muse-ops#711")]})
         a2 = self.plan(e2)
         self.assertNotIn("b-proposal", kinds(a2))
         # 统计 noop 出数：提议 1 待反馈 1
@@ -200,7 +203,7 @@ class BLevelTest(unittest.TestCase):
                  "ref": "ops#712", "blocked_by": []}]
         e = ev([issue(712, body="旧单。")], comments={"712": []},
                merged={"muse-pings": [merged_pr(
-                   n=52, base_ref="main", title="施工 ops#712")]})
+                   n=52, base_ref="main", body="Closes by940528-sudo/muse-ops#712")]})
         self.assertEqual(self.plan(e, rows), [])
         # 有 close_when 合同的单不走 B 级（A 级 pending 而非提议）
         e2 = ev([issue(713)], comments={"713": []},
@@ -221,7 +224,7 @@ class BLevelTest(unittest.TestCase):
         comments["799"] = []
         e = ev(issues, comments=comments,
                merged={"muse-pings": [merged_pr(
-                   n=60, base_ref="main", title="施工 ops#799")]})
+                   n=60, base_ref="main", body="Closes by940528-sudo/muse-ops#799")]})
         a = self.plan(e)
         self.assertNotIn("b-proposal", kinds(a))  # 已降 C 不再提议
         stat = [x["text"] for x in a if "驳回率" in x["text"]]
@@ -267,7 +270,7 @@ class BLevelTest(unittest.TestCase):
         comments["798"] = []
         e = ev(issues, comments=comments,
                merged={"muse-pings": [merged_pr(
-                   n=61, base_ref="main", title="施工 ops#798")]})
+                   n=61, base_ref="main", body="Closes by940528-sudo/muse-ops#798")]})
         self.assertIn("b-proposal", kinds(self.plan(e)))
 
 
@@ -299,7 +302,7 @@ class ProposalRowSyncTest(unittest.TestCase):
     def test_new_proposal_syncs_pool_row(self):
         e = ev([issue(710, body="旧单无合同。")], comments={"710": []},
                merged={"muse-pings": [merged_pr(
-                   n=50, base_ref="main", title="[bai1] 施工（ops#710）")]})
+                   n=50, base_ref="main", body="Closes by940528-sudo/muse-ops#710")]})
         a = self.plan(e)
         row = [x for x in a if x["kind"] == "b-proposal-row"][0]["row"]
         self.assertEqual(row["owner"], "pool")
@@ -315,7 +318,7 @@ class ProposalRowSyncTest(unittest.TestCase):
         e = ev([issue(711, body="旧单。")],
                comments={"711": [comment(f"[文员] B 级提议\n{marker}")]},
                merged={"muse-pings": [merged_pr(
-                   n=51, base_ref="main", title="施工 ops#711")]})
+                   n=51, base_ref="main", body="Closes by940528-sudo/muse-ops#711")]})
         a = self.plan(e, rows=[prop_row(711)])
         self.assertIn("b-proposal", kinds(a))
         self.assertNotIn("b-proposal-row", kinds(a))

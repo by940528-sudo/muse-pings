@@ -1167,13 +1167,13 @@ def proposal_stats(records):
 _CLOSES_RE = re.compile(
     r"\b(?:closes|fixes|resolves)\s+"
     r"(?:([\w.-]+/[\w.-]+)#(\d+)|#(\d+))", re.I)
-_OPS_SHORT_RE = re.compile(r"\bops#(\d+)\b")
-
-
+_ASSOC_RE = re.compile(
+    r"^关联\s*[:：]\s*([\w.-]+/[\w.-]+)#(\d+)\s*$", re.M)
 def pr_linked_issues(pr):
     """PR 显式关联的工单 ref 集（§5 关联以显式声明为准）：
-    Closes/Fixes/Resolves 全称或同仓 #N、ops#N 短称（现行约定）。
-    正文顺带提及全称不算关联（文本关联删除口径，Phase 3 删除清单）。"""
+    只认 Closes/Fixes/Resolves 全称或同仓 #N、PR 模板首部
+    「关联：owner/repo#N」整行声明。正文/标题顺带提及
+    ops#N 或全称不算关联（文本关联已删，ops#305 删除清单）。"""
     text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
     out = set()
     for repo, num, short in _CLOSES_RE.findall(text):
@@ -1181,8 +1181,8 @@ def pr_linked_issues(pr):
             out.add(f"{repo}#{num}")
         elif pr.get("repo"):
             out.add(f"{pr['repo']}#{short}")
-    for num in _OPS_SHORT_RE.findall(text):
-        out.add(f"by940528-sudo/muse-ops#{num}")
+    for repo, num in _ASSOC_RE.findall(text):
+        out.add(f"{repo}#{num}")
     return out
 
 

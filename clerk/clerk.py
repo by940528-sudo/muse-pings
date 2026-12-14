@@ -64,7 +64,7 @@ needs-human 不是日志草稿：live/shadow 下经 BoardWriter 真建板行给
   单据正文、PR 当前头），输出与夹具同形，plan 不感知来源。
 - 身份与授权（外部评审 P0-3/P0-5）：成员身份只来自机读行「执行人」
   与评论署名 [代号]，GitHub 登录名（全队同一账号）不当身份；取不到
-  落 bai0/pool 并标「身份缺失」；owner 合法性计划层现算成员闸先拦
+  落 pool 并标「身份缺失」；owner 合法性计划层现算成员闸先拦
   （拦下转 needs-human 真投递给 pool），iolive 写入边界形状回退兜底。
   评论命令入口先验 author_association 或登录名白名单。
 - 只做机械事：关闭条件是否为“机械”，只认单据正文里的一行声明
@@ -319,7 +319,7 @@ B_PROPOSAL_SRC_PREFIX = "b-proposal-"
 def is_b_proposal_row(row):
     """文员 B 级提议行（ops#438）：src=b-proposal-<ops 单号>、kind=check、
     pool 待判。它是提议本身的义务载体，不算「有人在办」的活行覆盖——
-    活行判据（提议生成／采纳关单／自动关单催办）一律排除它，否则
+    活行判据（提议生成／采纳关单）一律排除它，否则
     提议行一落就把后续提议与采纳关单挡死。"""
     return str((row or {}).get("src") or "").startswith(
         B_PROPOSAL_SRC_PREFIX)
@@ -810,20 +810,20 @@ def normalize_event(payload, event_name):
                 "pr_head": payload.get("pr_head") or "",
                 "key": f"comment-{comment.get('id')}"}
     if event_name == "schedule":
-        # xrepo：跨仓对账快照（M7）——真实运行由 bai0 经 xrepos 构建后
+        # xrepo：跨仓对账快照（M7）——真实运行由文员经 xrepos 构建后
         # 挂入载荷，回放夹具直接在载荷里给同形 dict；缺失为空 dict，
         # plan 对账段整段跳过。
         return {"type": "schedule", "repo": repo, "number": None,
                 "xrepo": payload.get("xrepo") or {},
                 # transfer_files：暂存区文件清单 [{name, sha}]（ops#87）——
                 # --source gh 时 ghsource 列 contents/transfer 挂入，
-                # 回放夹具同形注入；缺失为 None，bai0 回退读本地 transfer/。
+                # 回放夹具同形注入；缺失为 None，入口回退读本地 transfer/。
                 "transfer_files": payload.get("transfer_files"),
                 # archived_refs：归档行 ref 集（ops#84 B）——回放夹具注入，
                 # live 由 main() 读 board-archive 覆盖；缺失为空。
                 "archived_refs": payload.get("archived_refs") or [],
                 # archived_ids/archived_done：归档行 id 集与 ref->done
-                # 行 id（文员自动关单的板行证据），同上注入/覆盖口径。
+                # 行 id（归档判读），同上注入/覆盖口径。
                 "archived_srcs": payload.get("archived_srcs") or [],
                 "archived_ids": payload.get("archived_ids") or [],
                 "archived_done": payload.get("archived_done") or {},
@@ -1758,7 +1758,7 @@ def parse_transfer_name(name):
 def plan_transfer_cleanup(files, now):
     """transfer/ 过期清理（ops#87）：files 为 [{name, sha}] 或文件名列表，
     None 表示清单未取到（计划层跳过并出声，不当空目录；入口层
-    bai0() 在 transfer_files 为 None 时回退读本地 transfer/ 目录
+    main() 在 transfer_files 为 None 时回退读本地 transfer/ 目录
     清单、删除 sha 由 tree 快照补，故 gh 清单取失败实际走本地回退
     而非跳过——本地 checkout 即仓内现状，sha 校验兜底）。过期（放置时刻
     +48h <= now）-> transfer-expired 删除动作（iolive 走 Contents API
@@ -1944,7 +1944,7 @@ def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟轮询）：斜杠命令扫描 -> 归档 -> 租约回收
     -> 老化 -> 静默检出 -> 跨仓对账（M7）-> 状态块维护（M11，含
     板况刷新）-> 轻单抽查判定 -> 复盘计数校验 -> transfer 过期清理
-    （ops#87）-> ops 自动关单/催办（2026-12-12）-> 墙钟预算
+    （ops#87）-> close_when 自动关单/B 级提议（ops#303/#305）-> 墙钟预算
     （C5 T2）。"""
     actions = []
     actions += plan_slash_scan(ev, rows, now, stamps)
@@ -1957,12 +1957,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_ops_issue_coverage(ev, rows, now)
     actions += plan_ops_comment_escalation(ev, rows, now, stamps)
     actions += plan_user_mention_scan(ev, rows, now, stamps)
-    autoclose = plan_ops_autoclose(ev, rows, now, stamps)
-    actions += autoclose
-    actions += plan_close_when(
-        ev, rows, now, stamps,
-        exclude={(a.get("close_issue") or {}).get("number")
-                 for a in autoclose if a.get("close_issue")})
+    actions += plan_close_when(ev, rows, now, stamps)
     actions += plan_bookkeep_scan(ev, rows, now)
     actions += plan_light_sample_scan(ev, rows, now, stamps)
     actions += plan_recap_scan(ev, rows, now, stamps)
@@ -3703,281 +3698,12 @@ def plan_user_mention_scan(ev, rows, now, stamps=None):
 
 
 
-# ---------- 文员自动关单＋3 小时催办（2026-12-12 用户批准） ----------
-# 定位：《协作规范》关单节第 4 条「有完成证据未关」的机器代关——
-# 人工代关靠巡查扫活板，GitHub 单据侧没有捕手（2026-12-12 实测
-# 29 单 open 中 9 单证据齐全却无人关，最长滞留逾日）。证据三件套
-# 全齐才关：① 关联 PR 已合入其目标分支（2026-12-12 22:31 用户
-# 定口径：关单条件以 PR 合并目标分支为准，muse-trpg／muse-btc
-# 向 dev 合入即齐，不非要合入 main；不再按 base=main/dev 区分，
-# 也不再落「只合入 dev、未到 main」的 landing 催办）② 板行 done
-# 或作者/行 owner 亲笔「可关」③ 无未决阻塞（无活行、无
-# blocked_by 未清、无未决请裁）。判不准一律不关。
-# 关单不必须有验收（2026-12-12 用户新口径）：「可关」声明只认
-# 作者或本单板行 owner 的完成声明，不再解析正文「验收人」字段、
-# 不认验收人身份；缺证据催办同理落给行 owner／原作者，不设
-# 「缺验收」类别——补证据是干活的人的事，不等验收人点头。
-# base 没取到时已合入仍算落地证据（合入即入目标分支），关单文案
-# 写实际 base_ref、未知写「目标分支」（快照侧 degraded 已披露）。
-# 缺一环且 PR 合入满 3 小时、无活行覆盖
-# 所缺事项 -> 落催办行给责任人，同单同缺环只落一行（行 src＋单内
-# 文员标记评论双道幂等）。
-OPS_AUTOCLOSE_NUDGE_SEC = 3 * 3600
-_OPS_SHORT_REF_RE = re.compile(r"(?<![A-Za-z])ops#(\d+)")
-_OPS_PR_REF_RE = re.compile(
-    r"(" + teamlib.repo_ref_alt() + r")#(\d+)")
-_CLOSABLE_RE = re.compile(r"可关")
-_CLOSABLE_NEG_RE = re.compile(r"不可关|勿关|不能关|没法关|暂不可关")
-_RULING_ASK_RE = re.compile(r"请裁|待裁")
-_RULING_DONE_RE = re.compile(r"已裁|裁定")
-_EVIDENCE_POST_RE = re.compile(r"交件|验收|可关|证据")
-
-
-def _autoclose_linked_prs(snap, issue):
-    """ops 单 -> 已合入关联 PR 列表 [{repo, number, merged_at,
-    base_ref}]（关联口径与 xrepos._ops_linked_numbers 同形态：
-    PR 标题/正文点名 ops#N；本仓 PR 加 Closes/机读行；单正文
-    点名的 PR 恰在已合入快照内亦算）。
-    时间门（by940528-sudo/muse-ops#467）：采信入口统一过滤，
-    只认 PR created_at 晚于本单 created_at 者——正文引用旧 PR
-    多为背景出处、旧 PR 正文写本单号也不可能是给它的交件，
-    两路关联同门（derive.pr_evidence_admissible 唯一正本；
-    _derive 在本文件后段导入，运行时全局已就绪）。自动关单与
-    催办共用本列表，一处加门两处生效。"""
-    n = issue.get("number")
-    out, seen = [], set()
-
-    def add(repo, pr):
-        key = (repo, pr.get("number"))
-        if key in seen or pr.get("number") is None:
-            return
-        if not _derive.pr_evidence_admissible(
-                pr.get("created_at"), issue.get("created_at")):
-            return
-        seen.add(key)
-        out.append({"repo": repo, "number": pr["number"],
-                    "created_at": pr.get("created_at") or "",
-                    "merged_at": pr.get("merged_at") or "",
-                    "base_ref": pr.get("base_ref")})
-
-    for repo in XREPO_REPOS:
-        data = snap.get(repo) or {}
-        if data.get("error"):
-            continue
-        for pr in data.get("merged_prs") or []:
-            text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
-            linked = {int(x) for x in _OPS_SHORT_REF_RE.findall(text)}
-            if repo == "muse-ops":
-                linked |= set(_xrepo_linked(text))
-            if n in linked:
-                add(repo, pr)
-    by_key = {}
-    for repo in XREPO_REPOS:
-        data = snap.get(repo) or {}
-        for pr in data.get("merged_prs") or []:
-            by_key[(repo, pr.get("number"))] = pr
-    for repo, num in _OPS_PR_REF_RE.findall(issue.get("body") or ""):
-        pr = by_key.get((repo, int(num)))
-        if pr is not None:
-            add(repo, pr)
-    return out
-
-
-def _pr_target_branch(linked_pr):
-    """关联 PR 合入的目标分支名（关单文案用）：base 实读到就写
-    实际 base_ref（dev 亦然）；没取到（None 或空串）写「目标
-    分支」。判关不看它——已合入即入目标分支、即算落地证据
-    （2026-12-12 22:31 用户定口径），base 未知不挡关单。"""
-    return linked_pr.get("base_ref") or "目标分支"
-
-
-def _evidence_nudge_owner(mine, author):
-    """关单缺证据催办的落点（2026-12-12 新口径，不再认验收人）：
-    本单板行 owner（行号最大＝最近的责任行；文员自己的催办行
-    不算）-> 原作者 -> pool。"""
-    cands = [r for r in mine
-             if not str(r.get("src") or "").startswith(
-                 "ops-autoclose-nudge-")]
-    for r in sorted(cands, key=lambda r: r["id"], reverse=True):
-        owner = r.get("owner") or ""
-        if re.fullmatch(teamlib.MEMBER_SHAPE, owner):
-            return owner
-    return author or "pool"
-
-
-def plan_ops_autoclose(ev, rows, now, stamps=None):
-    """文员自动关单＋催办（仅 schedule 扫描、仅 muse-ops 开放单）。
-    消费 xrepo 快照的 muse-ops 条目（open_issues＋issue_comments）
-    与全仓 merged_prs；快照缺失/ops 读取失败整段跳过（失败已由
-    对账段出声）。评论读不到的单（issue_comments 为 None）跳过：
-    证据面不全不判。"""
-    snap = ev.get("xrepo") or {}
-    data = snap.get("muse-ops") or {}
-    if not data or data.get("error"):
-        return []
-    comments_map = data.get("issue_comments") or {}
-    archived_done = ev.get("archived_done") or {}
-    archived_ids = set(ev.get("archived_ids") or [])
-    by_id = {r["id"]: r for r in rows}
-    members = _members(rows, stamps)
-    actions = []
-    for issue in data.get("open_issues") or []:
-        n = issue.get("number")
-        if n is None:
-            continue
-        comments = comments_map.get(str(n), [])
-        if comments is None:
-            continue  # 评论读取失败：证据面不全，本轮不判（快照侧已披露）
-        linked = _autoclose_linked_prs(snap, issue)
-        if not linked:
-            continue  # 无已合入关联 PR：两职责都不触发
-        ref = teamlib.make_ref("muse-ops", n)
-        mine = [r for r in rows if r.get("ref") == ref]
-        # B 级提议行不算活行覆盖（ops#438）：证据齐照常自动关单、
-        # 缺环照常催办，提议行由 plan_close_when 自收口。
-        live = [r for r in mine if r["state"] in ("ready", "doing")
-                and not is_b_proposal_row(r)]
-        # 板行证据只认工作行 done：审查/核查行 done 是流程动作而非
-        # 本单完成证据，催办行自己 done 更不能反过来给自己作证。
-        done_rows = [r for r in mine if r["state"] == "done"
-                     and r.get("kind") not in ("review", "check")]
-        done_id = max((r["id"] for r in done_rows), default=None)
-        if done_id is None and ref in archived_done:
-            done_id = archived_done[ref]
-        row_evidence = done_id is not None
-        blocked_open = any(
-            r.get("blocked_by") and not teamlib.blocked_resolved(
-                r["blocked_by"], by_id, archived_ids)
-            for r in done_rows)
-        body = issue.get("body") or ""
-        author = parse_signer(body)
-        # 「可关」声明的认人范围（2026-12-12 新口径）：作者＋本单
-        # 板行 owner。两者都取不到时才放宽到全体成员（旧单据常
-        # 无署名、无板行，放宽保住可用性；代价是认人不严，靠
-        # ③无未决阻塞与声明型阻塞兜底）。
-        row_owners = {r.get("owner") for r in mine
-                      if re.fullmatch(teamlib.MEMBER_SHAPE,
-                                      r.get("owner") or "")}
-        marker = None
-        marker_idx = -1
-        pending_ruling = False
-        last_unmet = last_met = last_hold = -1
-        ev_link = f"https://github.com/by940528-sudo/muse-ops/issues/{n}"
-        for idx, c in enumerate(comments):
-            cb = c.get("body") or ""
-            if _RULING_DONE_RE.search(cb):
-                pending_ruling = False
-            if _RULING_ASK_RE.search(cb):
-                pending_ruling = True
-            # 声明型阻塞（实测形态）：验收/落地回帖亲笔「后半未满足」
-            # （ops#82）、落地人亲笔「（不关单）」（ops#110）——这类
-            # 声明不在请裁形态里，但同属③的未决阻塞；其后有「已
-            # 满足」回帖（或亲笔可关推翻暂缓）才解除，按时序后者胜。
-            if "未满足" in cb:
-                last_unmet = idx
-            elif "已满足" in cb or "全部满足" in cb:
-                last_met = idx
-            if re.search(r"不关单|暂不关|先不关", cb):
-                last_hold = idx
-            signer = parse_signer(cb)
-            if (signer and _CLOSABLE_RE.search(cb)
-                    and not _CLOSABLE_NEG_RE.search(cb)):
-                allowed = ({author} if author else set()) | row_owners
-                if not allowed:
-                    allowed = members
-                if signer in allowed:
-                    marker = c
-                    marker_idx = idx
-            if _EVIDENCE_POST_RE.search(cb) and c.get("html_url"):
-                ev_link = c["html_url"]
-        declared_open = last_unmet > last_met or last_hold > marker_idx
-        # linked 全是已合入关联 PR：合入即入其目标分支，①落地
-        # 证据恒齐（不分 base=main/dev，base 未知亦算），关单
-        # 只再看②③两环。
-        if ((row_evidence or marker) and not live
-                and not pending_ruling and not blocked_open
-                and not declared_open):
-            pr = max(linked, key=lambda p: _iso_epoch(p["merged_at"]))
-            branch = _pr_target_branch(pr)
-            if row_evidence:
-                middle = f"＋板行 #{done_id} done"
-            else:
-                middle = "＋作者/行 owner 亲笔「可关」"
-            actions.append({
-                "kind": "close-issue",
-                "text": (f"文员自动关单 muse-ops#{n}（PR {pr['repo']}"
-                         f"#{pr['number']} 已合入 {branch}，证据三件套齐）"),
-                "writes": 1, "draft": None,
-                "close_issue": {"repo": "muse-ops", "number": n},
-                "comment": {
-                    "repo": "muse-ops", "number": n,
-                    "key": f"autoclose-ops-{n}-pr-{pr['number']}",
-                    "body": (f"[文员] 自动关单：PR #{pr['number']} 已合入 "
-                             f"{pr['repo']} {branch}{middle}＋证据帖 "
-                             f"{ev_link}，按《协作规范》关单节文员"
-                             f"自动关单条执行。")}})
-            continue
-        # ---- 催办：合入满 3h、缺一环、无活行覆盖 ----
-        if live:
-            continue  # 活行正在覆盖所缺事项（或事项仍在办）：不催
-        merge_epochs = [_iso_epoch(p["merged_at"]) for p in linked]
-        latest_merge = max(merge_epochs) if merge_epochs else 0
-        if not latest_merge or now - latest_merge < OPS_AUTOCLOSE_NUDGE_SEC:
-            continue
-        # 不设 landing 环：合入目标分支（含 dev）即落地齐，
-        # 缺环只催下面可判定的几类。
-        if pending_ruling:
-            kind, label, owner = "ruling", "裁定", "pool"
-        elif blocked_open:
-            kind, label, owner = "blocked", "阻塞未清（blocked_by）", "pool"
-        elif declared_open:
-            kind, label, owner = (
-                "declared", "单内声明未满足/暂缓关单", "pool")
-        elif not row_evidence and not marker:
-            # 缺证据催办：不设「缺验收」类别（2026-12-12 新
-            # 口径），落给行 owner／原作者（见 _evidence_nudge_owner）。
-            kind, label = "evidence", "关单证据"
-            owner = _evidence_nudge_owner(mine, author)
-        else:
-            continue  # 证据齐却未关属判不准情形：不关也不催，留池内认领者判断
-        src = f"ops-autoclose-nudge-{n}-{kind}"
-        if any(r.get("src") == src for r in rows):
-            continue  # 同单同缺环已落行（含已 done 未归档）：不重复
-        if any(f"<!-- clerk:ops-nudge-{n}-{kind} -->" in (c.get("body") or "")
-               for c in comments):
-            continue  # 单内已有同缺环催办标记：行已归档也不重落
-        pr = max(linked, key=lambda p: _iso_epoch(p["merged_at"]))
-        actions.append({
-            "kind": "nudge-row",
-            "text": (f"文员催办落行给 {owner}：ref={ref}，"
-                     f"muse-ops#{n} 关单缺{label}（PR {pr['repo']}"
-                     f"#{pr['number']} 已合入满 3 小时）"),
-            "writes": 1, "draft": None,
-            "row": {"owner": owner, "state": "ready", "ref": ref,
-                    "kind": "check", "src": src,
-                    "title": (f"[催] ops#{n} 关单缺{label}：{pr['repo']} "
-                              f"PR #{pr['number']} 已合入满 3 小时未关单，"
-                              f"请补齐后关单（文员催办）")}})
-        actions.append({
-            "kind": "comment",
-            "text": (f"文员催办标记 muse-ops#{n}（缺{label}，"
-                     f"同缺环只催一次）"),
-            "writes": 1, "draft": None,
-            "comment": {
-                "repo": "muse-ops", "number": n,
-                "key": f"ops-nudge-{n}-{kind}",
-                "body": (f"[文员] 催办：本单关联 PR {pr['repo']}"
-                         f"#{pr['number']} 已合入满 3 小时，关单还缺"
-                         f"{label}，已落催办行给 {owner}（同一缺环"
-                         f"只催一次，补齐后请关单）。")}})
-    return actions
-
 # ---- close_when 自动关单 A 级＋旧单 B 级提议回路（ops#303）----
 # 设计 §5/§9 Phase 3 任务 3。判读纯函数在仓根 derive.py（与 world
 # 影子面同一口径），本段只做快照->事实面组装与动作计划，执行走
 # iolive 既有 close_issue/comment 真投递（防假执行）。范围：工单
-# 正本 muse-ops 开放单（§2.1）；评论证据面与 plan_ops_autoclose
-# 同源（xrepos issue_comments），评论读不到的单跳过不判。
+# 正本 muse-ops 开放单（§2.1）；评论证据面走 xrepos
+# issue_comments，评论读不到的单跳过不判。
 import derive as _derive  # noqa: E402 仓根纯函数核心（sys.path 已含仓根）
 import worldbuild as _worldbuild  # noqa: E402 合同解析唯一实现
 
@@ -4062,7 +3788,7 @@ def _proposal_records(comments_map):
     return records
 
 
-def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
+def plan_close_when(ev, rows, now, stamps=None, mode=None):
     """close_when A 级自动关单＋无合同旧单 B 级提议（ops#303）。
 
     A 级：合同 close_when 全真＋无活板行覆盖＋稳定期（pending 标记
@@ -4073,8 +3799,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
     提议不关单。B 级：无 close_when 旧单显式关联 PR 已合入目标
     分支＋无活行 -> 提议评论（同证据只提一次，标记幂等）；反馈
     驳回率超 30% 且样本≥10 的规则自动降 C、不再提议，统计每轮
-    noop 出数。exclude：本轮 plan_ops_autoclose 已关单号集（不重
-    复动作）。采纳执行（与 ops302 斜杠命令兼容）：B 级单无活板行，
+    noop 出数。采纳执行（与 ops302 斜杠命令兼容）：B 级单无活板行，
     /close 销行路径无行可销、不代关；提议后首个署名 /close 在此
     执行关单（仍无活行才关，有活行交行主 /close 最后一手口径；
     未署名 /close 只计反馈统计、不执行关单）。
@@ -4219,8 +3944,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
         n = rec.get("number")
         if rec.get("outcome") != "accept" or not rec.get("signer"):
             continue
-        if n is None or n not in open_numbers or n in exclude \
-                or n in closing:
+        if n is None or n not in open_numbers or n in closing:
             continue
         if teamlib.make_ref("muse-ops", n) in live_refs:
             continue  # 有活行：交 ops302 /close 行主口径，不代关
@@ -4242,7 +3966,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
         contract = by_number.get(n)
         if n is None or not contract or not contract.get("close_when"):
             continue
-        if n in exclude or n in closing:
+        if n in closing:
             continue
         comments = comments_map.get(str(n))
         if comments is None:
@@ -4313,7 +4037,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
         if not m or m.group(1) != f"{xrepos.OWNER}/muse-ops":
             continue  # 提议评论只发工单正本仓（评论面同源）
         n = int(m.group(2))
-        if n in exclude or n in closing:
+        if n in closing:
             continue
         comments = comments_map.get(str(n))
         if comments is None:
@@ -4513,7 +4237,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                 return [noop(f"PR #{ev['number']} 机读行仍缺（{reason}），补机读行行 #{fix[0]['id']} 已在，不再提醒")]
             if ml["author"]:
                 draft = (f"@{ml['author']} PR #{ev['number']} 正文开头缺有效的机读行（{reason}），审查义务无法派生呈现。\n"
-                         f"请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：bai0`。")
+                         f"请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：pool`。")
                 return [{"kind": "fix-machine-line-row",
                          "text": f"建「补机读行」行给 {ml['author']}：ref={ref}，PR #{ev['number']} 缺机读行（{reason}）",
                          "writes": 1, "draft": draft,
@@ -4522,7 +4246,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                                  "src": f"pr-{ev['number']}:machine-line",
                                  "title": f"[补机读行] PR #{ev['number']}（{reason}）"}}]
             draft = (f"PR #{ev['number']} 正文开头缺有效的机读行（{reason}），审查义务无法派生呈现，"
-                     f"也无法确定执行人代号。\n请执行人按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：bai0`。")
+                     f"也无法确定执行人代号。\n请执行人按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：pool`。")
             # 作者未知 -> 补行无处落：必须在 PR 上真发提示评论（2026-12-11
             # 修 #39/#45/#46：旧版只留日志草稿、评论从未发出，作者根本
             # 不知道行没建成）。评论带 clerk 幂等标记，重放不重复发。
@@ -4578,7 +4302,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
         owner, missing = teamlib.checked_owner(
             parse_machine_line(ev["body"], _members(rows, stamps))["author"],
             _members(rows, stamps))
-        mark = "（身份缺失：PR 正文无机读行执行人，暂落 bai0）" if missing else ""
+        mark = "（身份缺失：PR 正文无机读行执行人，暂落 pool）" if missing else ""
         actions = [{"kind": "check-closure-row",
                  "text": (f"建「核 PR 未合入关闭去向」行给 {owner}{mark}："
                           f"PR #{ev['number']} 未合入即关闭，其未完行 {ids} 不自动 done，"
@@ -4669,7 +4393,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                         parse_machine_line(ev["body"],
                                            _members(rows, stamps))["author"],
                         _members(rows, stamps))
-                mark2 = "（身份缺失，暂落 bai0）" if miss2 else ""
+                mark2 = "（身份缺失，暂落 pool）" if miss2 else ""
                 # M8：关闭条件三段化呈现＋归属记 meta；验收人以单据
                 # 正文声明为准（验收人：<代号>），无声明用行 owner；
                 # 旧口径「验收人：值日/pool」归池内认领者呈现。
@@ -4842,7 +4566,7 @@ def apply_shadow(actions, repo_root, rows, now):
     return result
 
 
-def bai0(argv=None):
+def main(argv=None):
     ap = argparse.ArgumentParser(description="文员（ops #27）：默认 dry-run，workflow 自动事件 live")
     ap.add_argument("--event-name", required=True,
                     choices=["pull_request", "issues", "issue_comment", "schedule"])
@@ -4865,8 +4589,8 @@ def bai0(argv=None):
     if args.dry_run:
         mode = "dry-run"  # --dry-run 真生效：旗标压过一切模式来源
     if mode == "live" and os.environ.get("CLERK_LIVE_ENABLE") != "1":
-        print(f"{PREFIX} 拒绝：live 接线已备但未放行——转正切换日由 bai0 置 "
-              f"CLERK_LIVE_ENABLE=1 后才可实写（转正门 #212），本次拒绝",
+        print(f"{PREFIX} 拒绝：live 接线已备但未放行——转正切换由池内认领者"
+              f"经 PR 置 CLERK_LIVE_ENABLE=1 后才可实写（转正门 #212），本次拒绝",
               file=sys.stderr)
         return 2
     degraded = []  # 降级计数随运行结果披露（ops#94），不静默
@@ -4934,7 +4658,7 @@ def bai0(argv=None):
                 import xrepos
                 # 对账范围即仓注册表全仓（xrepos.XREPO_REPOS 派生
                 # 自 teamlib.REPO_REGISTRY，含 muse-pings 本仓与
-                # muse-math）；状态块维护、自动关单/催办同吃此快照。
+                # muse-math）；状态块维护、close_when/B 级提议同吃此快照。
                 source = xrepos.XRepoSource(
                     api=clerk_issue_api, graphql=clerk_graphql_api)
                 snap = source.build_snapshot(now=now0)
@@ -4999,7 +4723,7 @@ def bai0(argv=None):
     if ev.get("type") in ("schedule", "comment"):
         # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档），
         # 归档目录与 board 同级；读不到即空集，不拖垮扫描。
-        # 文员自动关单另需归档行 id 集与 done 行 id（板行证据）。
+        # 归档行 id 集与 done 行 id 供提议行自收口判读。
         arch_rows = load_board(os.path.join(repo_root, "board-archive"))
         ev["archived_refs"] = sorted({
             r["ref"] for r in arch_rows if r.get("ref")})
@@ -5143,7 +4867,7 @@ def bai0(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(bai0())
+    sys.exit(main())
 
 
 
