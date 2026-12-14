@@ -5,7 +5,10 @@
 提交）后，戳增量 peek_stamp_delta 与调用数逐桶对账一致；打点
 零新增 REST（一次调用只发一次请求）；同一调用只入一账（ghclient
 不另记）；批量提交重跑幂等（新树同基树不建空提交）；新建分支
-路径；错误步抛 GhError 不静默跳过；git/ref/ 分桶折叠。
+路径（含新树同基树 changed=True）；保留基树既有 mode 不剥
+100755、显式 mode 覆盖、非法 mode 零调用拒绝、基树 truncated
+未显式 mode 拒绝；CLI 缺参/缺键收口非零退出不裸抛；错误步抛
+GhError 不静默跳过；git/ref/ 分桶折叠。
 用法：python3 clerk/tests/ghclient_test.py [-v]"""
 import json
 import os
@@ -37,16 +40,21 @@ def headers():
 class FakeGitHub:
     """按 (method, path 后缀) 回放 Git Data 流程，记录每次请求。"""
 
-    def __init__(self, tree_sha=NEW_TREE, branch_exists=True):
+    def __init__(self, tree_sha=NEW_TREE, branch_exists=True,
+                 truncated=False):
         self.opens = []
+        self.bodies = []
         self.tree_sha = tree_sha
         self.branch_exists = branch_exists
+        self.truncated = truncated
 
     def open(self, request, timeout=None):
         url = request.full_url
         method = request.get_method()
         self.opens.append((method, url))
-        path = url.split(f"/repos/{REPO}/", 1)[-1]
+        self.bodies.append(json.loads(request.data)
+                             if request.data else None)
+        path = url.split(f"/repos/{REPO}/", 1)[-1].split("?", 1)[0]
         routes = {
             ("GET", "git/ref/heads/work/x"):
                 (200, {"object": {"sha": BASE_SHA}})
@@ -55,6 +63,13 @@ class FakeGitHub:
                 (200, {"object": {"sha": BASE_SHA}}),
             ("GET", f"git/commits/{BASE_SHA}"):
                 (200, {"tree": {"sha": BASE_TREE}}),
+            ("GET", f"git/trees/{BASE_TREE}"):
+                (200, {"sha": BASE_TREE, "truncated": self.truncated,
+                       "tree": [
+                           {"path": "a.md", "mode": "100755",
+                            "type": "blob", "sha": "e" * 40},
+                           {"path": "b.md", "mode": "100644",
+                            "type": "blob", "sha": "f" * 40}]}),
             ("POST", "git/trees"): (201, {"sha": self.tree_sha}),
             ("POST", "git/commits"): (201, {"sha": NEW_SHA}),
             ("PATCH", "git/refs/heads/work/x"):
@@ -111,18 +126,25 @@ class GhclientTest(unittest.TestCase):
             REPO, "work/x", {"a.md": "x", "b.md": None}, "msg"))
         self.assertEqual(result, {"changed": True, "commit": NEW_SHA,
                                   "tree": NEW_TREE, "branch": "work/x"})
-        # 读 ref＋读 commit＋建树＋建 commit＋更新 ref＝5 次请求，
-        # 打点零新增（请求数即调用数），逐桶对账：
-        self.assertEqual(len(fake.opens), 5)
+        # 读 ref＋读 commit＋读基树＋建树＋建 commit＋更新 ref
+        # ＝6 次请求，打点零新增（请求数即调用数），逐桶对账：
+        self.assertEqual(len(fake.opens), 6)
         delta, _, _, _ = transport.peek_stamp_delta()
         self.assertEqual(delta, {
             "member|GET git/ref/{ref}@muse-pings": 1,
             "member|GET git/commits/{sha}@muse-pings": 1,
+            "member|GET git/trees/{sha}@muse-pings": 1,
             "member|POST git/trees@muse-pings": 1,
             "member|POST git/commits@muse-pings": 1,
             "member|PATCH git/refs/{ref}@muse-pings": 1,
         })
         self.assertEqual(sum(delta.values()), len(fake.opens))
+        # a.md 基树为 100755、未显式给 mode：原样保留不剥；
+        # b.md 删除条目带基树 mode。
+        entries = {e["path"]: e for e in fake.bodies[3]["tree"]}
+        self.assertEqual(entries["a.md"]["mode"], "100755")
+        self.assertEqual(entries["b.md"]["mode"], "100644")
+        self.assertIsNone(entries["b.md"]["sha"])
 
     def test_plain_call_counts_once_no_double_ledger(self):
         fake = FakeGitHub()
@@ -139,24 +161,24 @@ class GhclientTest(unittest.TestCase):
             REPO, "work/x", {"a.md": "x"}, "msg"))
         self.assertEqual(result["changed"], False)
         self.assertEqual(result["commit"], BASE_SHA)
-        # 停在 trees 步：3 次请求，无 commits/refs 写调用。
+        # 停在 trees 步：4 次请求，无 commits/refs 写调用。
         self.assertEqual([m for m, _ in fake.opens],
-                         ["GET", "GET", "POST"])
+                         ["GET", "GET", "GET", "POST"])
         delta, _, _, _ = transport.peek_stamp_delta()
-        self.assertEqual(sum(delta.values()), 3)
+        self.assertEqual(sum(delta.values()), 4)
 
     def test_new_branch_from_base(self):
         fake = FakeGitHub(branch_exists=False)
         result = self.run_with(fake, lambda: ghclient.batch_commit(
             REPO, "work/x", {"a.md": "x"}, "msg", base_branch="main"))
         self.assertTrue(result["changed"])
-        # 读目标 ref(404 也入账)＋读基 ref＋读 commit＋建树＋
-        # 建 commit＋建 ref＝6 次，逐次入账不漏 404。
-        self.assertEqual(len(fake.opens), 6)
+        # 读目标 ref(404 也入账)＋读基 ref＋读 commit＋读基树＋
+        # 建树＋建 commit＋建 ref＝7 次，逐次入账不漏 404。
+        self.assertEqual(len(fake.opens), 7)
         delta, _, _, _ = transport.peek_stamp_delta()
         self.assertEqual(delta["member|GET git/ref/{ref}@muse-pings"], 2)
         self.assertEqual(delta["member|POST git/refs@muse-pings"], 1)
-        self.assertEqual(sum(delta.values()), 6)
+        self.assertEqual(sum(delta.values()), 7)
 
     def test_error_step_raises_not_silent(self):
         fake = FakeGitHub(branch_exists=False)
@@ -164,6 +186,59 @@ class GhclientTest(unittest.TestCase):
             self.run_with(fake, lambda: ghclient.batch_commit(
                 REPO, "work/x", {"a.md": "x"}, "msg"))
         self.assertEqual(ctx.exception.status, 404)
+
+    def test_explicit_mode_overrides_and_new_file_default(self):
+        fake = FakeGitHub()
+        self.run_with(fake, lambda: ghclient.batch_commit(
+            REPO, "work/x",
+            {"a.md": {"content": "x", "mode": "100644"},
+             "c.sh": {"content": "y", "mode": "100755"},
+             "d.md": "z"}, "msg"))
+        entries = {e["path"]: e for e in fake.bodies[3]["tree"]}
+        self.assertEqual(entries["a.md"]["mode"], "100644")
+        self.assertEqual(entries["c.sh"]["mode"], "100755")
+        self.assertEqual(entries["d.md"]["mode"], "100644")
+
+    def test_invalid_mode_rejected_before_any_call(self):
+        fake = FakeGitHub()
+        with self.assertRaises(ValueError):
+            self.run_with(fake, lambda: ghclient.batch_commit(
+                REPO, "work/x",
+                {"a.md": {"content": "x", "mode": "100664"}}, "msg"))
+        self.assertEqual(fake.opens, [])
+
+    def test_truncated_base_tree_requires_explicit_mode(self):
+        fake = FakeGitHub(truncated=True)
+        with self.assertRaises(ValueError):
+            self.run_with(fake, lambda: ghclient.batch_commit(
+                REPO, "work/x", {"a.md": "x"}, "msg"))
+        # 停在读基树步：3 次请求，未建树。
+        self.assertEqual([m for m, _ in fake.opens],
+                         ["GET", "GET", "GET"])
+
+    def test_new_branch_same_tree_changed_true(self):
+        fake = FakeGitHub(tree_sha=BASE_TREE, branch_exists=False)
+        result = self.run_with(fake, lambda: ghclient.batch_commit(
+            REPO, "work/x", {"a.md": "x"}, "msg", base_branch="main"))
+        # ref 确已创建：commit 未动但 changed=True。
+        self.assertEqual(result, {"changed": True, "commit": BASE_SHA,
+                                  "tree": BASE_TREE, "branch": "work/x"})
+        self.assertEqual(len(fake.opens), 6)
+        delta, _, _, _ = transport.peek_stamp_delta()
+        self.assertEqual(sum(delta.values()), 6)
+
+    def test_cli_missing_args_no_traceback(self):
+        self.assertEqual(ghclient.main(["ghclient.py", "batch"]), 2)
+        self.assertEqual(
+            ghclient.main(["ghclient.py", "batch", "/nonexistent.json"]), 2)
+        spec = os.path.join(self.tmp.name, "spec.json")
+        with open(spec, "w", encoding="utf-8") as f:
+            json.dump({"repo": REPO}, f)
+        self.assertEqual(ghclient.main(["ghclient.py", "batch", spec]), 2)
+        self.assertEqual(ghclient.main(["ghclient.py"]), 2)
+        self.assertEqual(ghclient.main(
+            ["ghclient.py", "GET", REPO, "issues/487",
+             "--body-file"]), 2)
 
     def test_empty_files_rejected_before_any_call(self):
         fake = FakeGitHub()
