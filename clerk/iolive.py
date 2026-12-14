@@ -105,6 +105,34 @@ def _note_meta(existing_meta, draft):
     return teamlib.fmt_meta(meta)
 
 
+def _done_meta(existing_meta, action, now):
+    """文员销行 meta 单点留痕（板行 2671）：一切 row-done 落盘
+    必记 done_by/done_at/done_reason（理由取动作 text，缺时退
+    draft/kind），不许无理由销账——此前 text 只进日志、meta 无
+    销账理由，误销无从追责（muse-pings#121 板行 2658）。动作
+    自带 update.set.meta（如 /verdict 收口的 verdict/verdict_by）
+    同批合并落盘，不再被 done 分支吞掉；draft 仍走 note 键。"""
+    meta = teamlib.parse_meta(existing_meta or "")
+    upd = ((action.get("update") or {}).get("set") or {})
+    if upd.get("meta"):
+        meta.update(teamlib.parse_meta(upd["meta"]))
+    draft = action.get("draft")
+    if draft:
+        note = " ".join(str(draft).split())
+        if len(note) > 300:
+            note = note[:297] + "..."
+        if note:
+            meta["note"] = note
+    reason = " ".join(str(action.get("text") or draft
+                          or action.get("kind") or "row-done").split())
+    if len(reason) > 300:
+        reason = reason[:297] + "..."
+    meta["done_by"] = "clerk"
+    meta["done_at"] = str(now)
+    meta["done_reason"] = reason
+    return teamlib.fmt_meta(meta)
+
+
 class BoardWriter:
     """CAS 写板执行器。transport 须有 put_contents(repo, path, content,
     message, sha) -> (status, data)（team_transport 同形）。"""
@@ -318,10 +346,16 @@ class BoardWriter:
                     failed.append(a["done"])
                     continue
 
-                def _mark_done(r, _draft=a.get("draft")):
+                def _mark_done(r, _a=a):
+                    # update.set 的非 meta 字段同批落（如 lease
+                    # 清理）；meta 走 _done_meta 合并＋销行理由
+                    # 单点留痕（板行 2671）。
+                    for k, v in ((_a.get("update") or {})
+                                 .get("set") or {}).items():
+                        if k not in ("meta", "state"):
+                            r[k] = v
                     r["state"] = "done"
-                    if _draft:
-                        r["meta"] = _note_meta(r.get("meta"), _draft)
+                    r["meta"] = _done_meta(r.get("meta"), _a, now)
                     r["updated"] = now
 
                 sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
