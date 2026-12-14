@@ -53,7 +53,8 @@
   戳）而沉默的 owner 生效——试点期板上还有未迁移者的真实活，误划会让
   板说谎（2026-12-09 晚 5 行误划已回滚）。
 
-子命令：next / add / claim / done / dispatch / cancel / retype / note / gate / reap / quota / doctor
+子命令：next / add / claim / done / dispatch / cancel / retype / note / gate /
+correct-meta / reap / quota / doctor
 add --kind decide --owner pool --parties baiN[,baiM] [--due <epoch|YYYY-MM-DD
 HH:MM JST|+4h> --default <默认裁定>] [--no-default]（by940528-sudo/muse-ops#348）：
 决断落 decide 池行，认领即唯一裁决者（CAS/gen 防双裁）；当事人（--parties
@@ -109,6 +110,22 @@ add --not-before 同口径给新行落 meta not_before。纯等待上限
 --not-before-approved <批准出处链接>，出处入 meta
 not_before_approved、巡检仍单列可见。存量长等与无阻塞 3 小时
 未更新由 stuck/patrol 报 long_pure_wait / stale_unblocked。
+correct-meta <id> <key> <行号[,行号...]> --reason <单据/帖子链接>
+[--unmirrored-waiver <说明>] 存量引用型 meta 订正（v39 新增，
+出处板行 2816 裁定 A，by940528-sudo/muse-pings#132）。只许白名单键
+superseded_by/rewired_to/supersedes/rewired_from，白名单外硬拒；done 行
+可订正（存量订正本职场景），不限 owner；不动 owner/state/title/ref/
+blocked_by/kind/gen，CAS 写、updated 更新，meta 留痕 corrected_key/
+corrected_from/corrected_by/corrected_at/corrected_reason。--reason
+必填且须为 http(s) 链接出处，无出处不落；目标行须存在、禁自指、禁成环
+（superseded_by/supersedes 取代链与 rewired_to 链）、新值等于旧值
+（no-op）硬拒。互指校验（superseded_by↔目标 supersedes 含本行、
+supersedes↔各旧行 superseded_by 指本行、rewired_to↔目标 supersedes
+含 rewired_from、rewired_from↔rewired_to 目标 supersedes 含新值或各
+旧行 superseded_by 指 rewired_to）不满足时默认硬拒，须在 reason 帖
+说明并显式带 --unmirrored-waiver <说明> 才放行，豁免记 meta
+corrected_unmirrored，不许默认放行。只订正活板行、目标须为活板行，
+指向 board-archive/ 归档行硬拒并明示（归档行订正不在本命令范围）。
 add --broadcast 落广播行（by940528-sudo/muse-ops#286 板行 1912 裁定 A 变体）：只许
 pool 行，meta broadcast=1 机器标记；标题以 [全队]/[通知] 开头的
 pool 行自动带标记。广播行按设计不认领（等全队各自办完回帖后
@@ -165,7 +182,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v38"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v38＝by940528-sudo/muse-ops#462 用户评论 @ 点名行（clerk 无署名判据落行、next 续航包/池呈现置顶）；v37＝by940528-sudo/muse-ops#437 板行 2422 REST 打点（team_transport 收口分桶计数＋本机计数文件按限额窗滚动＋戳尾 rest_delta/rest_used/rest_rem 增量捎带＋文员/worldbuild 计数随既有提交捎带，打点零新增 REST）；v36＝by940528-sudo/muse-ops#297 评审链派生驱动切换（next 收件箱呈现＋本地现算兜底、team claim <ref> 池认领落租约行撤池、30 分钟超时扩呈现、冲突挂起呈现；clerk/review-chain-mode=legacy 回滚文员落行）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v39"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v39＝板行 2816 裁定 A（by940528-sudo/muse-pings#132）存量引用型 meta 订正命令 correct-meta（白名单 superseded_by/rewired_to/supersedes/rewired_from、CAS 写 gen 不动、--reason 链接出处必填、corrected_* 留痕、目标存在/互指/禁自指成环/no-op 硬拒、互指豁免显式参数记 meta、done 行可订正）；v38＝by940528-sudo/muse-ops#462 用户评论 @ 点名行（clerk 无署名判据落行、next 续航包/池呈现置顶）；v37＝by940528-sudo/muse-ops#437 板行 2422 REST 打点（team_transport 收口分桶计数＋本机计数文件按限额窗滚动＋戳尾 rest_delta/rest_used/rest_rem 增量捎带＋文员/worldbuild 计数随既有提交捎带，打点零新增 REST）；v36＝by940528-sudo/muse-ops#297 评审链派生驱动切换（next 收件箱呈现＋本地现算兜底、team claim <ref> 池认领落租约行撤池、30 分钟超时扩呈现、冲突挂起呈现；clerk/review-chain-mode=legacy 回滚文员落行）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -2723,6 +2740,218 @@ def cmd_gate(me, tid, add_blocked=(), remove_blocked=(),
     return 0
 
 
+
+CORRECT_META_KEYS = ("superseded_by", "rewired_to", "supersedes",
+                     "rewired_from")
+_CORRECT_META_SINGLE = ("superseded_by", "rewired_to")
+
+
+def _meta_id_list(value):
+    """meta 引用值 -> 行号列表；任一分量非正整数返回 None。"""
+    parts = [x.strip() for x in str(value or "").split(",")]
+    # 只认规范十进制行号：前导零/全角或上标等 Unicode 数字、空分量
+    # 一律拒，防同一行号多种写法绕 no-op 与互指判读（isdigit 对
+    # 上标数字为真而 int() 抛错，亦须在此挡下不崩命令）
+    if any(not x for x in parts) or not all(
+            re.fullmatch(r"[1-9][0-9]*", x) for x in parts):
+        return None
+    return [int(x) for x in parts]
+
+
+def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
+                       unmirrored_waiver="", archived_ids=()):
+    """存量引用型 meta 订正纯判据+改行（板行 2816 裁定 A，pings#132）。
+
+    只订正白名单键 superseded_by/rewired_to/supersedes/rewired_from
+    （前两键单行号、后两键行号列表）；done 行可订正、不限 owner（存量
+    残留多在他人 done 行，订正不转球）；不动 owner/state/title/ref/
+    blocked_by/kind/gen，只改该 meta 键＋corrected_* 留痕＋updated。
+    护栏全在改行前完成、任一不成立整笔拒绝 rows 不动：reason 必填且须
+    http(s) 链接出处；目标行存在；禁自指；取代链/rewired 链禁成环；
+    no-op（新值等于旧值）硬拒；互指不满足默认硬拒，显式
+    unmirrored_waiver 非空才放行且豁免记 meta。返回
+    (被改行, 旧值文本, 新值文本, 是否走了互指豁免)。"""
+    if key not in CORRECT_META_KEYS:
+        raise BusinessError(
+            f"correct-meta 只许订正引用型 meta 白名单键 "
+            f"{'/'.join(CORRECT_META_KEYS)}，{key!r} 硬拒")
+    reason = (reason or "").strip()
+    if not re.fullmatch(r"https?://\S+", reason):
+        raise BusinessError(
+            "correct-meta 须 --reason <单据/帖子链接出处>（http(s) "
+            "链接），无出处不落")
+    new_ids = _meta_id_list(value)
+    if new_ids is None:
+        raise BusinessError(
+            f"correct-meta 新值非法：{value!r}（须为行号或逗号分隔行号）")
+    if len(set(new_ids)) != len(new_ids):
+        raise BusinessError(f"correct-meta 新值含重复行号：{value!r}")
+    if key in _CORRECT_META_SINGLE and len(new_ids) != 1:
+        raise BusinessError(f"correct-meta {key} 只许单行号：{value!r}")
+    by_id = {r["id"]: r for r in rows}
+    r = by_id.get(tid)
+    if r is None:
+        raise BusinessError(f"no such task #{tid}")
+    if tid in new_ids:
+        raise BusinessError(f"#{tid} correct-meta {key} 禁自指")
+    missing = [x for x in new_ids if x not in by_id]
+    if missing:
+        archived = [x for x in missing if x in set(archived_ids or ())]
+        if archived:
+            raise BusinessError(
+                "correct-meta 目标行已归档（board-archive/）："
+                + "、".join(f"#{x}" for x in archived)
+                + "；本命令只订正活板行、目标须为活板行，归档行"
+                "订正不在本命令范围")
+        raise BusinessError(
+            "correct-meta 目标行不存在："
+            + "、".join(f"#{x}" for x in missing) + "，不落悬空引用")
+    meta = teamlib.parse_meta(r.get("meta") or "")
+    old = (meta.get(key) or "").strip()
+    new = ",".join(str(x) for x in new_ids)
+    old_ids = _meta_id_list(old)
+    if old == new or (old_ids is not None
+                      and set(old_ids) == set(new_ids)):
+        raise BusinessError(
+            f"#{tid} {key} 已是 {new}（no-op），correct-meta 硬拒")
+    # 互指校验：引用型 meta 两侧应能互相印证；对不上默认拒，
+    # 显式豁免才放行（裁定 A 条 4，不许默认放行）。
+    def ids_of(row, k):
+        return _meta_id_list(
+            teamlib.parse_meta((row or {}).get("meta") or "").get(k)
+        ) or []
+
+    unmirrored = ""
+    if key == "superseded_by":
+        if tid not in teamlib.supersedes_ids(by_id[new_ids[0]]):
+            unmirrored = (f"目标 #{new_ids[0]} supersedes 不含本行 "
+                          f"#{tid}")
+    elif key == "supersedes":
+        bad = [x for x in new_ids
+               if teamlib.superseded_by_id(by_id[x]) != tid]
+        if bad:
+            unmirrored = ("旧行 " + "、".join(f"#{x}" for x in bad)
+                          + f" superseded_by 未指本行 #{tid}")
+    elif key == "rewired_to":
+        from_ids = ids_of(r, "rewired_from")
+        if not from_ids:
+            unmirrored = "本行无 rewired_from，互指无从校验"
+        elif not set(from_ids) <= set(
+                teamlib.supersedes_ids(by_id[new_ids[0]])):
+            unmirrored = (f"目标 #{new_ids[0]} supersedes 未含 "
+                          f"rewired_from={','.join(map(str, from_ids))}")
+    elif key == "rewired_from":
+        to_ids = ids_of(r, "rewired_to")
+        to = to_ids[0] if len(to_ids) == 1 else None
+        mirrored = to is not None and to in by_id and (
+            set(new_ids) <= set(teamlib.supersedes_ids(by_id[to]))
+            or all(teamlib.superseded_by_id(by_id[x]) == to
+                   for x in new_ids))
+        if not mirrored:
+            unmirrored = ("rewired_to 目标 supersedes 未含新值且各旧行 "
+                          "superseded_by 未指 rewired_to")
+    waiver = (unmirrored_waiver or "").strip()
+    if unmirrored and not waiver:
+        raise BusinessError(
+            f"#{tid} correct-meta {key} 互指校验不满足：{unmirrored}，"
+            "默认硬拒；确须订正先在 --reason 帖说明，再显式带 "
+            "--unmirrored-waiver <说明> 放行（豁免记 meta）")
+    # 成环校验：只查新边是否成环，不查存量既有环——环形残留正是
+    # 本命令要能打破的（旧关系两侧镜像边一并剔除后再判，存量环
+    # 不挡破环订正、无关键订正不被既有环误挡）。取代边 old->new
+    # （superseded_by 与 supersedes 两侧合并），从本行沿出边走回
+    # 本行即新边成环；rewired_to 链同理单独查，rewired_from
+    # 不产生新边不查。
+    if key in ("superseded_by", "supersedes"):
+        edges = {}
+        for row in rows:
+            rid = row["id"]
+            by = teamlib.superseded_by_id(row)
+            if by is not None and not (
+                    (rid == tid and key == "superseded_by")
+                    or (key == "supersedes" and by == tid
+                        and old_ids and rid in old_ids)):
+                edges.setdefault(rid, []).append(by)
+            if rid == tid and key == "supersedes":
+                olds = new_ids
+            else:
+                olds = [o for o in teamlib.supersedes_ids(row)
+                        if not (key == "superseded_by" and o == tid
+                                and old_ids and rid in old_ids)]
+            for oid in olds:
+                edges.setdefault(oid, []).append(rid)
+        if key == "superseded_by":
+            edges.setdefault(tid, []).append(new_ids[0])
+        stack, seen = list(edges.get(tid) or ()), set()
+        while stack:
+            cur = stack.pop()
+            if cur == tid:
+                raise BusinessError(
+                    f"#{tid} correct-meta {key}={new} 会使取代链成环，"
+                    "拒绝")
+            if cur in seen:
+                continue
+            seen.add(cur)
+            stack.extend(edges.get(cur) or ())
+    if key == "rewired_to":
+        rewired_edges = {}
+        for row in rows:
+            rid = row["id"]
+            if rid == tid:
+                rewired_edges.setdefault(tid, []).append(new_ids[0])
+            else:
+                for to in ids_of(row, "rewired_to"):
+                    rewired_edges.setdefault(rid, []).append(to)
+        stack, seen = list(rewired_edges.get(tid) or ()), set()
+        while stack:
+            cur = stack.pop()
+            if cur == tid:
+                raise BusinessError(
+                    f"#{tid} correct-meta {key}={new} 会使 rewired 链"
+                    "成环，拒绝")
+            if cur in seen:
+                continue
+            seen.add(cur)
+            stack.extend(rewired_edges.get(cur) or ())
+    # ---- 校验全过，同动作改行（单行写集，CAS 见 cmd_correct_meta）----
+    meta[key] = new
+    meta["corrected_key"] = key
+    meta["corrected_from"] = old or "(空)"
+    meta["corrected_by"] = me
+    meta["corrected_at"] = str(t)
+    meta["corrected_reason"] = reason
+    if unmirrored:
+        meta["corrected_unmirrored"] = waiver
+    else:
+        meta.pop("corrected_unmirrored", None)
+    r["meta"] = teamlib.fmt_meta(meta)
+    r["updated"] = t
+    return r, old, new, bool(unmirrored)
+
+
+def cmd_correct_meta(me, tid, key, value, reason="",
+                     unmirrored_waiver=""):
+    """correct-meta 入口：走既有 commit CAS 写路（快照 sha 校验、
+    409 整笔重读重算，fn 可重入），gen 不动（沿 gate/note 口径）。"""
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        r, old, new, waived = apply_correct_meta(
+            rows, me, tid, key, value, reason, t,
+            unmirrored_waiver=unmirrored_waiver,
+            archived_ids=ARCHIVED_IDS)
+        return writes_of(rows, shas, {tid}), (r, old, new, waived)
+
+    (r, old, new, waived), _, _ = commit(
+        fn, f"team correct-meta #{tid} {key} by {me}")
+    print(f"corrected #{r['id']} {key} {old or '(空)'}->{new} "
+          f"gen={r['gen']}"
+          + ("（互指豁免已记 meta）" if waived else "")
+          + f" title={r['title']}")
+    return 0
+
+
 def cmd_reap(me):
     t = begin(me)
 
@@ -3314,6 +3543,31 @@ def bai0():
                             vals["--not-before"], vals["--reason"],
                             not_before_approved=vals[
                                 "--not-before-approved"])
+        if cmd == "correct-meta":
+            rest = args[1:]
+            tid = _row_id_arg(rest, "correct-meta")
+            if tid is None or len(rest) < 3:
+                if tid is not None:
+                    print("usage: team correct-meta <行号> <key> "
+                          "<行号[,行号...]> --reason <链接出处> "
+                          "[--unmirrored-waiver <说明>] --as <代号>",
+                          file=sys.stderr)
+                return 2
+            vals = {"--reason": "", "--unmirrored-waiver": ""}
+            i = 3
+            while i < len(rest):
+                if rest[i] in vals and i + 1 < len(rest):
+                    vals[rest[i]] = rest[i + 1]
+                    i += 2
+                else:
+                    print("usage: team correct-meta <行号> <key> "
+                          "<行号[,行号...]> --reason <链接出处> "
+                          "[--unmirrored-waiver <说明>] --as <代号>",
+                          file=sys.stderr)
+                    return 2
+            return cmd_correct_meta(
+                me, tid, rest[1], rest[2], vals["--reason"],
+                unmirrored_waiver=vals["--unmirrored-waiver"])
         if cmd == "done":
             rest = [a for a in args[1:] if not a.startswith("--")]
             tid = _row_id_arg(rest, "done")
