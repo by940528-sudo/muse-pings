@@ -54,6 +54,32 @@ class WakeBriefTest(unittest.TestCase):
                    "已派子 agent"):
             self.assertIn(kw, text)
 
+    def test_merge_ready_no_review_hint_and_origin(self):
+        # 板行 2976：merge-ready 不套 review「认领后先留接审」提示，
+        # 明呈合入动作；义务带 origin 时不报 origin 缺失
+        url = "https://github.com/by940528-sudo/muse-pings/pull/135"
+        inbox = [{"kind": "review", "subtype": "merge-ready",
+                  "target": {"type": "pr",
+                             "ref": "by940528-sudo/muse-pings#135"},
+                  "evidence": "verdict approve by bai5", "origin": url}]
+        text = "\n".join(wakebrief.render_wake_brief(
+            "bai5", rows=[], inbox=inbox, now=NOW))
+        self.assertIn("合入目标分支", text)
+        self.assertNotIn("认领后先留接审", text)
+        self.assertIn(f"origin: {url}", text)
+        self.assertNotIn("origin 缺失", text)
+
+    def test_second_review_hint_names_different_reviewer(self):
+        inbox = [{"kind": "review", "subtype": "second-review",
+                  "target": {"type": "pr",
+                             "ref": "by940528-sudo/muse-pings#135"},
+                  "evidence": "首审 approve，待第二审不同人",
+                  "origin": "https://github.com/by940528-sudo/"
+                            "muse-pings/pull/135"}]
+        text = "\n".join(wakebrief.render_wake_brief(
+            "bai5", rows=[], inbox=inbox, now=NOW))
+        self.assertIn("须与作者/首审不同人", text)
+
     def test_bai0_no_pool_segment(self):
         pool = [{"kind": "review", "target": {"type": "pr",
                                               "ref": "muse-pings#1"},

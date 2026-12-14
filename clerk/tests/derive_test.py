@@ -259,11 +259,92 @@ class ReviewChainTest(unittest.TestCase):
         self.assertFalse(D.claimable_by(r2["pool"][0], "bai1"))  # 作者除外
 
     def test_approve_merge_ready_to_reviewer(self):
+        # 单审 approve 仍 merge-ready（正例），且义务带 origin=PR 链接
         v = [{"value": "approve", "by": "bai3", "head_sha": "abc1234",
               "at": OLD}]
         r = run({"prs": [pr(verdicts=v)]})
         self.assertEqual(kinds(r["inbox"]["bai3"]), ["review"])
-        self.assertEqual(r["inbox"]["bai3"][0]["subtype"], "merge-ready")
+        ob = r["inbox"]["bai3"][0]
+        self.assertEqual(ob["subtype"], "merge-ready")
+        self.assertEqual(
+            ob["origin"],
+            "https://github.com/by940528-sudo/muse-pings/pull/1")
+
+    def second_row(self, **kw):
+        base = {"id": 2968, "owner": "pool", "state": "ready",
+                "ref": "pings#1", "kind": "review", "updated": OLD,
+                "title": "[复核] PR #1 池两审第二审（须不同人）"}
+        base.update(kw)
+        return base
+
+    def first_approve(self):
+        return [{"value": "approve", "by": "bai7",
+                 "head_sha": "abc1234", "at": OLD}]
+
+    def test_first_approve_with_pool_second_row_not_merge_ready(self):
+        # 板行 2976 实证形态：作者 bai1、首审 bai7 approve、复核行
+        # 2968 在池——不回派首审 merge，改派池第二审且排除作者/首审
+        r = run({"prs": [pr(verdicts=self.first_approve())]},
+                board=[self.second_row()])
+        self.assertNotIn("bai7", r["inbox"])
+        self.assertFalse(any(o["subtype"] == "merge-ready"
+                             for o in r["obligations"]))
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertIn("待第二审不同人", pool[0]["evidence"])
+        self.assertEqual(
+            pool[0]["origin"],
+            "https://github.com/by940528-sudo/muse-pings/pull/1")
+        self.assertFalse(D.claimable_by(pool[0], "bai1"))   # 作者
+        self.assertFalse(D.claimable_by(pool[0], "bai7"))   # 首审
+        self.assertTrue(D.claimable_by(pool[0], "bai5"))    # 不同人
+
+    def test_first_approve_claimed_second_row_directed(self):
+        r = run({"prs": [pr(verdicts=self.first_approve())]},
+                board=[self.second_row(owner="bai5", state="doing",
+                                       lease_until=NOW + 3600)])
+        self.assertNotIn("bai7", r["inbox"])
+        obs = r["inbox"]["bai5"]
+        self.assertEqual([o["subtype"] for o in obs], ["second-review"])
+        self.assertEqual(obs[0]["claimed_row"], 2968)
+
+    def test_second_approve_merge_ready_to_second_reviewer(self):
+        v = self.first_approve() + [
+            {"value": "approve", "by": "bai5", "head_sha": "abc1234",
+             "at": OLD + 60}]
+        # 复核行尚在池（残留）也不挡第二审已过的 merge-ready
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        obs = r["inbox"]["bai5"]
+        self.assertEqual([o["subtype"] for o in obs], ["merge-ready"])
+        self.assertNotIn("bai7", r["inbox"])
+
+    def test_approve_final_and_done_second_row_merge_ready(self):
+        v = [{"value": "approve-final", "by": "bai7",
+              "head_sha": "abc1234", "at": OLD}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        self.assertEqual(r["inbox"]["bai7"][0]["subtype"], "merge-ready")
+        r = run({"prs": [pr(verdicts=self.first_approve())]},
+                board=[self.second_row(state="done")])
+        self.assertEqual(r["inbox"]["bai7"][0]["subtype"], "merge-ready")
+
+    def test_legacy_second_row_without_kind_recognized(self):
+        # 存量复核行 kind 为空：[复核] 不在审查标题前缀表内，
+        # is_second_review_row 须独立认出，不误派首审 merge
+        r = run({"prs": [pr(verdicts=self.first_approve())]},
+                board=[self.second_row(kind="")])
+        self.assertNotIn("bai7", r["inbox"])
+        self.assertIn("second-review",
+                      [o["subtype"] for o in r["pool"]])
+
+    def test_stale_head_second_approve_not_counted(self):
+        v = self.first_approve() + [
+            {"value": "approve", "by": "bai5", "head_sha": "old9999",
+             "at": OLD + 60}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        self.assertFalse(any(o["subtype"] == "merge-ready"
+                             for o in r["obligations"]))
+        self.assertIn("second-review",
+                      [o["subtype"] for o in r["pool"]])
 
 
 class DecentralizedRouteTest(unittest.TestCase):

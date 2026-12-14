@@ -151,29 +151,52 @@ def _fact_link(kind, ref):
             f"{'pull' if kind == 'pr' else 'issues'}/{m.group(2)}")
 
 
+def _verdict_on_current_head(pr, v):
+    """单条 verdict 是否绑当前头（头 sha 对齐；无绑头须不早于头
+    推送，§2.2）。current_verdict 与 current_approvers 共用同一
+    判读面，不另写一份。"""
+    head = pr.get("head_sha") or ""
+    if not head:
+        return False
+    sha = v.get("head_sha") or ""
+    if sha:
+        return head.startswith(sha) or sha.startswith(head)
+    pushed = parse_time(pr.get("head_pushed_at"))
+    if pushed is None:
+        return True
+    at = parse_time(v.get("at"))
+    return at is not None and at >= pushed
+
+
 def current_verdict(pr):
     """当前头有效 verdict（头 sha 绑定；无绑头须不早于头推送，§2.2）。
     返回 (verdict|None, unknown_reason)。verdicts=None 表示事实未取到。"""
     if pr.get("verdicts") is None:
         return None, "verdict 事实未取到"
-    head = pr.get("head_sha") or ""
-    if not head:
+    if not (pr.get("head_sha") or ""):
         return None, "PR 当前头 sha 未取到"
-    pushed = parse_time(pr.get("head_pushed_at"))
     best = None
     for v in pr["verdicts"]:
-        sha = v.get("head_sha") or ""
-        if sha:
-            if not head.startswith(sha) and not sha.startswith(head):
-                continue
-        elif pushed is not None:
-            at = parse_time(v.get("at"))
-            if at is None or at < pushed:
-                continue
+        if not _verdict_on_current_head(pr, v):
+            continue
         if best is None or (parse_time(v.get("at")) or 0) >= \
                 (parse_time(best.get("at")) or 0):
             best = v
     return best, ""
+
+
+def current_approvers(pr):
+    """当前头 approve/approve-final 的不同审查者（按 verdict 时刻
+    升序去重）。池两审判读用：≥2 名不同人通过才算第二审已过，
+    只看最新一条 verdict 分不清首审与第二审（板行 2976）。"""
+    seen = []
+    verdicts = [v for v in pr.get("verdicts") or []
+                if v.get("value") in ("approve", "approve-final")
+                and v.get("by") and _verdict_on_current_head(pr, v)]
+    for v in sorted(verdicts, key=lambda x: parse_time(x.get("at")) or 0):
+        if v["by"] not in seen:
+            seen.append(v["by"])
+    return seen
 
 
 def _row_meta(row):
@@ -554,9 +577,11 @@ def claimable_by(ob, member):
     return True
 
 
-def _review_audience(rows, heartbeats, author, now):
+def _review_audience(rows, heartbeats, author, now, excluded=()):
     """评审池义务适格名单（§4.3：存活、额度内、作者以外；bai0 恒
-    排除）。成员集＝心跳面 ∪ 板行 owner 现算；心跳过期者不算存活，
+    排除）。excluded 为额外涉事排除（如池两审第二审排除首审，
+    板行 2976），与 excluded 字段同口径、不进定向呈现名单。
+    成员集＝心跳面 ∪ 板行 owner 现算；心跳过期者不算存活，
     无心跳事实者不误判缺席（保留适格，呈现层再按本人额度分段）；
     额度读心跳 used_pct/reset_at（worldbuild 透传戳面），超 √t 线
     不适格，unknown 按中间路径保留。按负载（ready+doing 行数）升序、
@@ -568,7 +593,7 @@ def _review_audience(rows, heartbeats, author, now):
             members.add(owner)
     out = []
     for m in members:
-        if m == author or m in POOL_EXCLUDED:
+        if m == author or m in POOL_EXCLUDED or m in excluded:
             continue
         hb = (heartbeats or {}).get(m) or {}
         at = parse_time(hb.get("at", hb.get("epoch")))
@@ -587,13 +612,14 @@ def _review_audience(rows, heartbeats, author, now):
     return out
 
 
-def _review_presentation(rows, heartbeats, author, created, now):
+def _review_presentation(rows, heartbeats, author, created, now,
+                         excluded=()):
     """评审义务呈现范围：产生后 30 分钟内定向呈现给低负载半数
     适格成员（至少 1 人；适格 ≤2 人时全员定向即全范围），超时
     扩呈现给全体适格成员。返回 (presentation, presented_to,
     expand_at)。适格名单为空（事实面缺成员）时 presented_to 为空
     ＝不定向拦截，呈现层按本人适格判，防事实缺失把义务藏死。"""
-    audience = _review_audience(rows, heartbeats, author, now)
+    audience = _review_audience(rows, heartbeats, author, now, excluded)
     expand_at = int(created) + REVIEW_EXPAND_AFTER
     if now >= expand_at:
         return "expanded", audience, expand_at
@@ -637,6 +663,9 @@ def _candidates(fx, board, contracts, heartbeats, now):
             continue
         ref = f"{repo}#{num}"
         author = pr.get("author") or ""
+        # PR 义务 origin 恒为 PR 链接（板行 2976）：wakebrief 据此
+        # 呈现出处，不再对 merge-ready 等 PR 义务报 origin 缺失。
+        origin = pr.get("url") or _fact_link("pr", ref)
         created = parse_time(pr.get("created_at")) or now
         mergeable = _mergeable(pr)
         conflict = mergeable == "dirty"
@@ -650,7 +679,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 assignee=None if to_pool else author, pool=to_pool,
                 subtype="merge-conflict", excluded=[author] if to_pool else [],
                 evidence=f"mergeable=dirty base={pr.get('base_ref')}",
-                command="合入目标分支解冲突后推新头",
+                command="合入目标分支解冲突后推新头", origin=origin,
                 **_hold_susp(ref)))
         # CI 红义务（check_green 全量面）：当前头红是作者义务，派生
         # rework(ci-red)；与 verdict 返工并存（两因两义务，id 带
@@ -665,7 +694,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 assignee=author or None, pool=not author,
                 subtype="ci-red",
                 evidence=f"当前头 {(pr.get('head_sha') or '')[:7]} CI 未过（{detail}）",
-                command="修 CI 推新头，复查全绿",
+                command="修 CI 推新头，复查全绿", origin=origin,
                 **_hold_susp(ref)))
         v, why = current_verdict(pr)
         if why:
@@ -675,26 +704,106 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            parse_time(v.get("at")) or created,
                            assignee=author or None, pool=not author,
                            evidence=f"verdict changes by {v.get('by')}",
-                           command="按打回意见返工推新头",
+                           command="按打回意见返工推新头", origin=origin,
                            **_hold_susp(ref)))
         elif v and v.get("value") in ("approve", "approve-final"):
-            # 合并门（§4.3.4 无保护等价口径）：approve＋CI 全绿才
-            # merge-ready；CI 红已另派 ci-red 返工，本义务挂起；
-            # pending/unknown 挂起等读数，不催审查者合红/未定头。
-            # ci=none（旧快照无检查面）不挂起，保持既有行为。
-            ci_susp = ci in ("red", "pending", "unknown")
-            susp = _hold_susp(ref)
-            if ci_susp and not susp["suspended"]:
-                susp = {"suspended": True,
-                        "suspend_reason": (
-                            "CI 红，作者修绿后恢复合并" if ci == "red"
-                            else "CI 未全绿（在跑/读数未到），全绿后恢复合并")}
-            obs.append(_ob("review", "pr", ref,
-                           parse_time(v.get("at")) or created,
-                           assignee=v.get("by"), subtype="merge-ready",
-                           evidence=f"verdict {v['value']} by {v.get('by')}",
-                           command="一审通过且 CI 全绿，审查者合入目标分支",
-                           **susp))
+            # 池两审判读（板行 2976）：同 ref 有未 done 复核/二审行
+            # 且当前头只有一名 approver 时，这条 approve 是首审、
+            # 不是终审——不向首审派 merge-ready，改派第二审义务：
+            # 复核行在池则进池（作者与首审排除、须不同人），已被
+            # 认领则定向认领者。终审成立才 merge-ready：approve-
+            # final 显式终审、或当前头已有 ≥2 名不同 approver
+            # （第二审已过，池里残留复核行不挡）、或无待办第二审行
+            # （单审）、或复核行认领者正是 approver 本人（其
+            # approve 即第二审结论，首审 verdict 事实面缺失时亦然）。
+            approvers = current_approvers(pr)
+            second_rows = [
+                r for r in rows
+                if r.get("state") not in ("done", "archived")
+                and teamlib.normalize_ref(r.get("ref") or "")
+                == teamlib.normalize_ref(ref)
+                and teamlib.is_second_review_row(r)]
+            second = second_rows[0] if second_rows else None
+            second_owner = (second or {}).get("owner")
+            claimed_second = second_owner not in (None, "", "pool")
+            final = (v.get("value") == "approve-final"
+                     or len(approvers) >= 2 or second is None
+                     or (claimed_second and second_owner == v.get("by")))
+            at = parse_time(v.get("at")) or created
+            if not final:
+                excluded = [x for x in [author] + approvers if x]
+                if claimed_second and second_owner not in excluded:
+                    ob = _ob(
+                        "review", "pr", ref, at,
+                        assignee=second_owner, subtype="second-review",
+                        excluded=excluded, origin=origin,
+                        evidence=(f"首审 verdict approve by {v.get('by')}，"
+                                  f"待第二审（板行 {second.get('id')} "
+                                  f"已认领 owner={second_owner}，须与作者/"
+                                  "首审不同人），首审不合入"),
+                        command="已接第二审，审当前头并 /verdict 落痕，"
+                                "通过后合入目标分支",
+                        suspended=conflict or ref in held_refs,
+                        suspend_reason=(
+                            f"hold 暂停：{held_refs[ref]}"
+                            if ref in held_refs else
+                            f"与目标分支 {pr.get('base_ref')} "
+                            "冲突，解冲突后恢复审查建议"
+                            if conflict else ""))
+                    ob["claimed_row"] = second.get("id")
+                    obs.append(ob)
+                else:
+                    # 复核行在池（或被作者/首审误认领）：进池待
+                    # 不同人认领，claim 资格由 excluded 机械排除。
+                    presentation, presented_to, expand_at = \
+                        _review_presentation(rows, heartbeats, author,
+                                             at, now, excluded)
+                    ob = _ob(
+                        "review", "pr", ref, at, pool=True,
+                        subtype="second-review", excluded=excluded,
+                        origin=origin,
+                        evidence=(f"首审 verdict approve by {v.get('by')}，"
+                                  f"待第二审不同人（复核板行 "
+                                  f"{second.get('id')} 在池，作者与首审"
+                                  "均不复审），首审不合入"),
+                        command=(f"team claim {ref} 认领复核行后先留"
+                                 "接审、只审当前头，通过后合入目标分支"),
+                        suspended=conflict or ref in held_refs,
+                        suspend_reason=(
+                            f"hold 暂停：{held_refs[ref]}"
+                            if ref in held_refs else
+                            f"与目标分支 {pr.get('base_ref')} "
+                            "冲突，解冲突后恢复审查建议"
+                            if conflict else ""))
+                    ob["presentation"] = presentation
+                    ob["presented_to"] = presented_to
+                    ob["expand_at"] = expand_at
+                    if presentation == "expanded":
+                        ob["evidence"] += \
+                            "（超时扩呈现：全体适格成员可认领）"
+                    obs.append(ob)
+            else:
+                # 合并门（§4.3.4 无保护等价口径）：终审 approve＋
+                # CI 全绿才 merge-ready；CI 红已另派 ci-red 返工，
+                # 本义务挂起；pending/unknown 挂起等读数，不催
+                # 审查者合红/未定头。ci=none（旧快照无检查面）
+                # 不挂起，保持既有行为。
+                ci_susp = ci in ("red", "pending", "unknown")
+                susp = _hold_susp(ref)
+                if ci_susp and not susp["suspended"]:
+                    susp = {"suspended": True,
+                            "suspend_reason": (
+                                "CI 红，作者修绿后恢复合并" if ci == "red"
+                                else "CI 未全绿（在跑/读数未到），"
+                                     "全绿后恢复合并")}
+                obs.append(_ob("review", "pr", ref, at,
+                               assignee=v.get("by"),
+                               subtype="merge-ready", origin=origin,
+                               evidence=f"verdict {v['value']} "
+                                        f"by {v.get('by')}",
+                               command="审查通过且 CI 全绿，审查者合入"
+                                       "目标分支并删源分支读回",
+                               **susp))
         else:
             stale = [x for x in pr.get("verdicts") or []
                      if x.get("value") == "changes"]
@@ -733,6 +842,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                      command=(f"team claim {ref} 认领后先留接审、审当前头"
                               if claimed is None
                               else "已接审，审当前头并 /verdict 落痕"),
+                     origin=origin,
                      suspended=conflict or ref in held_refs,
                      suspend_reason=(
                          f"hold 暂停：{held_refs[ref]}"

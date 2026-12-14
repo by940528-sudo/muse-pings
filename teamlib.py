@@ -152,6 +152,23 @@ def is_first_review_row(row):
     return not src.startswith(NON_FIRST_REVIEW_SRC_PREFIXES)
 
 
+# 第二审行判定正本（板行 2976）：池两审的复核/二审环节。只认标题
+# 前缀标记（同上，中段提及不算）；kind 非空且非 review 时不算
+# （kind 是状态机正本），kind 为空的存量行靠前缀认——[复核] 不在
+# REVIEW_TITLE_PREFIXES 内，旧行 kind 为空时 is_review_row 认不出，
+# 本判据须独立覆盖，否则 derive 会把首审 approve 误派 merge-ready。
+# [复审] 是打回返工后的再审、[返工] 是作者环节，都不是第二审，
+# 不在此列。
+SECOND_REVIEW_MARKS = ("[复核]", "[二审]")
+
+
+def is_second_review_row(row):
+    kind = (row.get("kind") or "")
+    if kind and kind != "review":
+        return False
+    return (row.get("title") or "").startswith(SECOND_REVIEW_MARKS)
+
+
 def live_first_review_rows(rows, ref, exclude_ids=()):
     """同 ref 未 done 一审行（ref 先规范化：trpg#372 与
     muse-trpg#372、by940528-sudo/muse-trpg#372 同判；跨仓同号
