@@ -234,7 +234,8 @@ def auto_close_mode(root="."):
 
 def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
                  mode="A", proposal_records=None, shadow_since=None,
-                 stale_auto=None, environ=None, root=None):
+                 stale_auto=None, environ=None, root=None,
+                 daily_pages=None):
     """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。
     哈希只算事实面（快照 content_hash）＋义务面（inbox/pool/relay），
     generated_at/rest/latency 样本不进哈希（同 worldio 口径）。"""
@@ -336,6 +337,12 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         "last_used": (snapshot.get("rest_buckets") or {}).get("last_used"),
         "last_remaining": (snapshot.get("rest_buckets") or {}).get(
             "last_remaining")})
+    # 每日五个数页（ops#493 板行 3296，设计 §3.3）：只带本轮
+    # 新生成页进文件集，已有页非受管、发布时保留不删；新页
+    # 发布由 publish_files 的未发布页检查保底，不进 digest
+    # （进 digest 会在次轮无新页时哈希翻转多发一提交）。
+    if daily_pages:
+        files.update(daily_pages)
     core = {
         "world": snapshot.get("content_hash"),
         "inbox": {m: [o["id"] for o in obs]
@@ -461,6 +468,35 @@ def _stale_managed(root, parent, files):
             if p and _is_managed(p) and p not in files]
 
 
+_DAILY_PAGE_RE = re.compile(r"^metrics/\d{4}-\d{2}-\d{2}\.md$")
+
+
+def _unpublished_daily_pages(root, parent, files):
+    """文件集里与父树内容不同的每日五个数页（新页保底发布，
+    不被 shadow 哈希去重挡住；ops#493 板行 3296）。"""
+    out = []
+    for path, text in sorted(files.items()):
+        if not _DAILY_PAGE_RE.match(path):
+            continue
+        rc, blob = _git(root, ["show", f"{parent}:{path}"])
+        if rc != 0 or blob.decode("utf-8", "replace") != text:
+            out.append(path)
+    return out
+
+
+def existing_daily_pages(root, branch="world"):
+    """world 分支已有每日五个数页日期集合。"""
+    rc, out = _git(root, ["ls-tree", "-r", "--name-only",
+                          f"origin/{branch}", "--", "metrics"])
+    if rc != 0:
+        return set()
+    dates = set()
+    for path in out.decode("utf-8", "replace").splitlines():
+        if _DAILY_PAGE_RE.match(path.strip()):
+            dates.add(path.strip()[len("metrics/"):-len(".md")])
+    return dates
+
+
 def publish_files(root, files, digest, branch="world", push=True):
     """文件集单提交推孤儿分支：与分支上现有 shadow 哈希相同且无陈旧
     受管文件则零提交（幂等重跑，EXP-0013）；受管命名空间全量替换
@@ -482,7 +518,8 @@ def publish_files(root, files, digest, branch="world", push=True):
                 old = json.loads(out.decode()).get("shadow_hash")
             except (ValueError, UnicodeDecodeError):
                 old = None
-            if old == digest and not _stale_managed(root, parent, files):
+            if old == digest and not _stale_managed(root, parent, files) \
+                    and not _unpublished_daily_pages(root, parent, files):
                 return {"published": False, "commit": parent,
                         "degraded": degraded,
                         "reason": "影子内容哈希未变，去重跳过"}
@@ -630,10 +667,22 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
                         "delay_s": max(0, int(now - event_at))})
     prev_shadow_since = ((prev or {}).get("shadow") or {}).get(
         "stale_lease_shadow_since")
+    # 每日五个数（ops#493 板行 3296）：缺页才生成（每日一次
+    # 重算、回补近 14 天缺页），失败 degraded 出声不冒充产出，
+    # 不阻断影子主产出。
+    daily_pages = {}
+    try:
+        import metrics_daily
+        daily_pages = metrics_daily.missing_pages(
+            root, api, now, existing_daily_pages(root, branch))
+    except Exception as e:  # noqa: BLE001 降级明说
+        degraded.append(f"每日五个数生成失败：{e}")
+        snapshot["degraded"] = degraded + list(
+            snapshot.get("degraded") or [])
     files, result, digest = build_shadow(
         snapshot, now, prev_state=prev_state, latency_samples=samples,
         mode=auto_close_mode(root), shadow_since=prev_shadow_since,
-        root=root)
+        root=root, daily_pages=daily_pages)
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])
     world_doc["shadow_hash"] = digest
@@ -652,6 +701,7 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
         "pool": result["metrics"]["pool"],
         "inbox_members": sorted(result["inbox"],
                                 key=teamlib.member_sort_key),
+        "daily_pages": sorted(daily_pages),
         "contracts": len(parse_contracts(snapshot["facts"].get("issues"))),
         "rest": snapshot.get("rest"),
         "latency": latency_summary(samples),
