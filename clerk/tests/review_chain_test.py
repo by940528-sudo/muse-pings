@@ -149,6 +149,10 @@ class ExpandPresentationTest(unittest.TestCase):
             doorbell.claimable_pool([ob], "bai1", NOW + 60), [])
         self.assertEqual(
             doorbell.claimable_pool([ob], "bai0", NOW + 60), [])
+        # wakebrief 标签同判据现算：expand_at 已过标超时扩呈现，
+        # 未过标定向呈现，不信快照旧标记
+        self.assertIn("超时扩呈现", wakebrief._ob_line(ob, NOW + 60))
+        self.assertIn("定向呈现", wakebrief._ob_line(ob, NOW - 1))
 
 
 class ConflictPresentationTest(unittest.TestCase):
