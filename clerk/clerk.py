@@ -1354,6 +1354,23 @@ def plan_done_human(ev, rows, now, stamps=None):
                      f"当事人不符（user 事项由 bai0 转达），不落痕（#{n}）")]
     ref = thread_ref(ev)
     src_key = _cmd_src_key(ev)
+    # 用户点名义务完成判据（设计 §2.4 第 5 点）：/done human:<评论id>:<目标>
+    # 直接销对应 user-mention 行（src 尾缀即义务 id）；只认本线程、
+    # 未 done、owner 为署名者或 pool（pool 行认领后 owner 即认领者）。
+    if re.fullmatch(r"\d+:(?:bai\d+|pool)", item):
+        for r in rows:
+            if (r["ref"] == ref and r["state"] != "done"
+                    and (r.get("src") or "").startswith("user-mention:")
+                    and (r.get("src") or "").endswith(":" + item)
+                    and r.get("owner") in (signer, "pool")):
+                meta = dict(teamlib.parse_meta(r.get("meta", "")))
+                meta["human_done_by"] = signer
+                return [{"kind": "row-done",
+                         "text": (f"用户点名义务 {item} 完成：行 #{r['id']} "
+                                  f"置 done（{signer} /done human: 落痕）"),
+                         "writes": 1, "draft": None, "done": r["id"],
+                         "update": {"id": r["id"],
+                                    "set": {"meta": teamlib.fmt_meta(meta)}}}]
     for r in rows:
         if r["ref"] != ref:
             continue
@@ -1962,6 +1979,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_xrepo_reconcile(ev, rows, now, stamps)
     actions += plan_ops_issue_coverage(ev, rows, now)
     actions += plan_ops_comment_escalation(ev, rows, now, stamps)
+    actions += plan_user_mention_scan(ev, rows, now, stamps)
     autoclose = plan_ops_autoclose(ev, rows, now, stamps)
     actions += autoclose
     actions += plan_close_when(
@@ -3759,6 +3777,155 @@ def plan_ops_comment_escalation(ev, rows, now, stamps=None):
             known_srcs.add(src)
     return actions
 
+# ---------- 用户评论 @ 点名自动落行（设计 §2.4 第 5 点，ops#462） ----------
+# 用户（共用账号、无署名）在评论写 @baiN -> 该成员点名 work 行；
+# @pool -> pool 行。判据：正文无整行 Agent: baiN 署名且无 [baiN]
+# 评论头署名（后者为实施补充、已在 ops#462 声明：现行成员帖多只
+# 带 [代号] 头，只认 Agent 行会批量误派生）；机器帖（文员标记、
+# 合同 lint 标记、github-actions[bot]）不派生。目标只认成员集合
+# （derive_members 现算）内代号与 pool，@bai0/不存在代号不派生；
+# 引用块/围栏/行内代码内 @ 不派生（clean_body＋行内代码剥除）。
+# 多目标逐人一行、同目标重复只一行；义务 id＝评论 id＋目标，
+# src=user-mention:<ref>:<评论id>:<目标> 幂等（板＋归档双查，
+# done/归档后重扫不复活；编辑新增目标补派生、删 @ 不撤回）。
+# 落点同评论请裁捕手一趟扫描、零新增读取：schedule 复用 xrepo
+# 已取评论面（全仓开放 PR 评论＋muse-ops/muse-pings 开放单评论，
+# 其余仓开放 Issue 评论不在快照面、不扩面），本仓评论事件即时
+# 一路。只判 T0 后创建或编辑的评论，存量无署名评论不回填。
+# 呈现最高优先级：meta user_mention=1，team next 续航包/池呈现
+# 置顶（teamlib.is_user_mention_row 唯一判据）。完成判据：回帖
+# 证据（带署名）后 /done human:<评论id>:<目标> 销行，或 team
+# done 本行；认出成员误发（无署名判据误判）补署名更正帖后消解。
+USER_MENTION_T0 = 1797239280  # 2026-12-14 18:08 JST（板行 2899 认领时刻）
+_USER_MENTION_RE = re.compile(
+    r"(?<![\w@/.~-])@(bai\d+|pool)\b")
+_AGENT_SIGNER_RE = re.compile(
+    r"^Agent:\s*" + teamlib.MEMBER_SHAPE + r"\s*$", re.M)
+_MACHINE_POST_MARKS = ("<!-- clerk:", "<!-- wo-contract-lint -->")
+
+
+def user_mention_targets(body, members):
+    """无署名评论的 @ 目标列表（保序去重）；成员署名/机器帖返回 []。
+
+    members 为 derive_members 现算集合；@bai0 与集合外代号不派生。"""
+    text = body or ""
+    if text.lstrip().startswith(PREFIX):
+        return []
+    if any(mark in text for mark in _MACHINE_POST_MARKS):
+        return []
+    cleaned = clean_body(text)
+    if _AGENT_SIGNER_RE.search(cleaned) or parse_signer(cleaned):
+        return []
+    cleaned = _INLINE_CODE_RE.sub(" ", cleaned)
+    allowed = {m for m in (members or ()) if m != "bai0"} | {"pool"}
+    out = []
+    for m in _USER_MENTION_RE.finditer(cleaned):
+        target = m.group(1)
+        if target in allowed and target not in out:
+            out.append(target)
+    return out
+
+
+def _user_mention_action(ref, comment_id, target, body, html_url):
+    excerpt = " ".join(clean_body(body).split())[:80]
+    origin = html_url or f"{ref} 评论 {comment_id}"
+    title = (f"[用户点名] @{target} {ref} 评论 {comment_id}：{excerpt}"
+             f"（无署名判据，origin {origin}；请读评论原文办理，"
+             f"回帖证据带 Agent 署名后 /done human:{comment_id}:{target} "
+             f"或 team done 本行；认出成员误发补署名更正帖后消解、"
+             f"不静默执行，ops#462）")
+    action = needs_human(
+        f"用户评论点名落行给 {target}：ref={ref}，评论 {comment_id}"
+        f"（无署名判据）",
+        f"用户点名 @{target}，评论原文：{origin}（无署名判据；"
+        f"完成：回帖证据带署名后 /done human:{comment_id}:{target}）",
+        target, ref, f"user-mention:{ref}:{comment_id}:{target}",
+        kind="work", title=title)
+    action["row"]["meta"] = teamlib.fmt_meta(
+        {"user_mention": "1", "design": origin})
+    return action
+
+
+def plan_user_mention_event(ev, rows, stamps=None):
+    """本仓评论事件一路：无署名评论 @ 点名即时落行。与斜杠命令同过
+    event_authorized 授权门（本仓 public，未过门不建行）。"""
+    body = ev.get("body") or ""
+    members = _members(rows, stamps)
+    targets = user_mention_targets(body, members)
+    if not targets:
+        return []
+    comment_id = ev.get("comment_id")
+    if not event_authorized(ev):
+        assoc = ev.get("author_association") or "未报"
+        login = ev.get("author_login") or ev.get("author") or "?"
+        return [noop(f"评论含 @ 点名但未通过授权校验"
+                     f"（author_association={assoc}，登录名 {login} "
+                     f"不在白名单），不落行（评论 {comment_id}）")]
+    ref = thread_ref(ev)
+    known_srcs = {(r.get("src") or "") for r in rows}
+    known_srcs.update(ev.get("archived_srcs") or [])
+    actions = []
+    for target in targets:
+        src = f"user-mention:{ref}:{comment_id}:{target}"
+        if src in known_srcs:
+            continue
+        actions.append(_user_mention_action(
+            ref, comment_id, target, body, ev.get("html_url") or ""))
+        known_srcs.add(src)
+    return actions
+
+
+def plan_user_mention_scan(ev, rows, now, stamps=None):
+    """定时扫描一路：复用 xrepo 已取评论面（全仓开放 PR 评论＋
+    muse-ops/muse-pings 开放单评论，零新增读取），T0 后创建或
+    编辑的无署名评论 @ 点名逐目标落行，src 板＋归档双查幂等。"""
+    xrepo = ev.get("xrepo") or {}
+    if not xrepo:
+        return []
+    members = _members(rows, stamps)
+    known_srcs = {(r.get("src") or "") for r in rows}
+    known_srcs.update(ev.get("archived_srcs") or [])
+    actions = []
+    for repo in sorted(xrepo):
+        snap = xrepo.get(repo) or {}
+        if snap.get("error"):
+            continue
+        surfaces = [snap.get("pr_comments") or {}]
+        if repo in ("muse-ops", "muse-pings"):
+            surfaces.append(snap.get("issue_comments") or {})
+        for comments_by_num in surfaces:
+            for num, comments in comments_by_num.items():
+                if not comments:
+                    continue
+                ref = teamlib.make_ref(repo, int(num))
+                for c in comments:
+                    created = _iso_epoch(c.get("created_at")) or 0
+                    updated = _iso_epoch(c.get("updated_at")) or 0
+                    if max(created, updated) <= USER_MENTION_T0:
+                        continue
+                    if c.get("author_login") == "github-actions[bot]":
+                        continue
+                    if c.get("author_association") \
+                            and not event_authorized(c):
+                        continue
+                    body = c.get("body") or ""
+                    targets = user_mention_targets(body, members)
+                    if not targets:
+                        continue
+                    comment_id = c.get("id") or (
+                        c.get("html_url") or "").rsplit("-", 1)[-1]
+                    for target in targets:
+                        src = (f"user-mention:{ref}:{comment_id}"
+                               f":{target}")
+                        if src in known_srcs:
+                            continue
+                        actions.append(_user_mention_action(
+                            ref, comment_id, target, body,
+                            c.get("html_url") or ""))
+                        known_srcs.add(src)
+    return actions
+
+
 
 # ---------- 文员自动关单＋3 小时催办（2026-12-12 用户批准） ----------
 # 定位：《协作规范》关单节第 4 条「有完成证据未关」的机器代关——
@@ -4526,9 +4693,10 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             return plan_ask(ev, rows, now, stamps)
         if "/round" in cmds:
             return plan_round(ev, rows, now, stamps)
+        mention = plan_user_mention_event(ev, rows, stamps)
         esc = plan_comment_escalation(ev, rows, stamps)
-        if esc:
-            return esc
+        if mention or esc:
+            return mention + esc
         return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
 
     if t == "pr-opened":
