@@ -874,7 +874,10 @@ def plan_verdict(ev, rows, now, stamps):
     文员不转返工/合入行。
     verdict 可绑头：approve@abc1234，与 PR 当前头（GhSource 补的
     pr_head）不一致即拒绝（新头一出旧审作废，机械执行）；审查行被
-    synchronize 标 stale 后不受理 verdict，须按新头重新接审。
+    synchronize 标 stale 后只由审查者绑头 verdict 自证清除（板行
+    3099 裁定）：绑头与现查当前头一致且署名即行 owner 才受理并清
+    stale，未绑头／绑旧头／当前头未读到一律拒绝并明示绑头正法；
+    作者编辑 PR、接审评论与 team claim 都不清 stale。
     理由对 approve 与 changes 都有（v2 §4 格式）。"""
     v = parse_verdict(ev["body"])
     n = ev["number"]
@@ -913,10 +916,26 @@ def plan_verdict(ev, rows, now, stamps):
     meta = teamlib.parse_meta(row.get("meta", ""))
     if "[合入]" in row["title"] or meta.get("stage") == "merge":
         return [noop(f"PR #{n} 已终审通过、待合入（行 #{row['id']}），/verdict 不再受理")]
-    if meta.get("stale") == "1":
-        return [noop(f"审查行 #{row['id']} 已因 PR 新头标 stale，/verdict 不受理；"
-                     f"请审查者按当前头重新接审（行刷新后清 stale）")]
-    if v["sha"]:
+    stale = meta.get("stale") == "1"
+    if stale:
+        # 板行 3099 裁定：stale 只由绑头 verdict 自证清除。署名=
+        # 行 owner 已在上方核过；此处再核绑头 == 现查当前头，
+        # 三者齐才受理（收口 meta 清 stale），否则拒绝并明示正法。
+        head = ev.get("pr_head") or ""
+        if not v["sha"] or not head or not head.startswith(v["sha"]):
+            if not v["sha"]:
+                why = "verdict 未绑头"
+            elif not head:
+                why = f"文员未读到 PR #{n} 当前头（需 --source gh 补齐）"
+            else:
+                why = (f"verdict 绑头 {v['sha']} 与 PR #{n} 当前头 "
+                       f"{head[:7]} 不一致，旧审作废")
+            return [noop(
+                f"审查行 #{row['id']} 已因 PR 新头标 stale，{why}，"
+                f"/verdict 不受理；请按当前头重审后发绑头 verdict"
+                f"（`/verdict {action}@<当前头> ｜ 理由`），绑头即清 "
+                f"stale，无需作者编辑 PR")]
+    elif v["sha"]:
         head = ev.get("pr_head") or ""
         if not head:
             return [noop(f"/verdict 标注头 {v['sha']}，但文员未读到 PR #{n} 当前头"
@@ -935,11 +954,13 @@ def plan_verdict(ev, rows, now, stamps):
     # 义务（rework 进作者收件箱 / merge-ready 进审查者收件箱）
     # 由 derive 派生，不转行给作者、不标 merge 阶段。
     meta = dict(teamlib.parse_meta(row.get("meta", "")))
+    meta.pop("stale", None)  # 绑头自证受理即清 stale（板行 3099）
     meta["verdict"] = action
     meta["verdict_by"] = signer
+    cleared = "（绑头自证清 stale）" if stale else ""
     return [{"kind": "row-done",
              "text": (f"派生驱动：认领行 #{row['id']} /verdict "
-                      f"{action} 收口 done，下一步义务由 derive 派生"),
+                      f"{action} 收口 done{cleared}，下一步义务由 derive 派生"),
              "writes": 1, "draft": None, "done": row["id"],
              "update": {"id": row["id"],
                         "set": {"meta": teamlib.fmt_meta(meta)}}}]
@@ -4516,8 +4537,9 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
             m0 = teamlib.parse_meta(r0.get("meta", ""))
             if ev.get("action") == "synchronize":
                 m0["stale"] = "1"  # 新头一出旧审作废：标 stale（评审 P1-8）
-            else:
-                m0.pop("stale", None)
+            # 非 synchronize（opened/reopened/edited）只刷新 head 等
+            # 字段，不清 stale（板行 3099 裁定）：作者编辑 PR 不证明
+            # 审查者看过新头，stale 只由绑头 verdict 自证清除。
             if ev.get("head"):
                 m0["head"] = ev["head"][:7]
             actions.append({"kind": "refresh-review-row",
