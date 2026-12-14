@@ -152,6 +152,59 @@ class ParseSrcTest(unittest.TestCase):
         self.assertIsNone(mp.parse_src(
             "needs-human:cross-ref:pings#50:71b30fc799f2", ""))
 
+    def test_new_src_types_3084(self):
+        # comment-escalation 不限 ops 仓（clerk 按 thread ref 生成）
+        self.assertEqual(
+            mp.parse_src("comment-escalation:pings#88:7650000002", ""),
+            ("comment", "muse-pings", 7650000002))
+        self.assertEqual(
+            mp.parse_src("comment-escalation:trpg#9:7650000003", ""),
+            ("comment", "muse-trpg", 7650000003))
+        # 旧仓名别名 TRPG-muse 与注册表外硬编码漏登的 muse-math
+        self.assertEqual(mp.parse_src("xrepo-pr-TRPG-muse-45", ""),
+                         ("pr_opened", "muse-trpg", 45))
+        self.assertEqual(mp.parse_src("xrepo-pr-muse-math-7", ""),
+                         ("pr_opened", "muse-math", 7))
+        self.assertEqual(
+            mp.parse_src("xrepo-verdict-TRPG-muse-45-c7650000004", ""),
+            ("comment", "muse-trpg", 7650000004))
+        self.assertIn("muse-math", mp.KNOWN_REPOS)
+
+    def test_derive_review_unpairable_3084(self):
+        # derive-review-* 明示不可配对：parse_src 不配，
+        # src_unpairable 给型名与理由供覆盖披露
+        for src in ("derive-review-pings-122", "derive-review-ops-9",
+                    "derive-review-trpg-45", "derive-review-math-7"):
+            self.assertIsNone(mp.parse_src(src, "pings#122"))
+            unp = mp.src_unpairable(src)
+            self.assertIsNotNone(unp)
+            self.assertEqual(unp[0], "derive-review-*")
+            self.assertIn("认领", unp[1])
+        self.assertEqual(
+            mp.src_pattern_key("clerk-ci-muse-pings-123-abc123def456"),
+            "clerk-ci-muse-pings-#-#")
+        self.assertIsNone(mp.src_unpairable("pr-21"))
+        self.assertIsNone(mp.src_unpairable(""))
+
+
+class FlatVersionsTest(unittest.TestCase):
+    def test_same_epoch_same_row_3084(self):
+        # 同行同 epoch 多版本：旧 sorted 元组第三元 dict 比较
+        # TypeError 崩溃（2026-12-14 验收实跑）；同键保原序
+        v1 = ver(100, row(state="ready"))
+        v2 = ver(100, row(state="doing"))
+        v3 = ver(100, row(state="done"))
+        versions = {7: [v1, v2, v3],
+                    3: [ver(100, row())],
+                    9: [ver(50, row()), ver(200, row())]}
+        flat = mp.flat_versions_sorted(versions, until=150)
+        self.assertEqual([(e, r) for e, r, _v in flat],
+                         [(50, 9), (100, 3), (100, 7), (100, 7),
+                          (100, 7)])
+        self.assertEqual([v["row"]["state"] for _e, r, v in flat
+                          if r == 7],
+                         ["ready", "doing", "done"])
+
 
 class GhParseTest(unittest.TestCase):
     """_gh 双接口兼容：api-get 信封优先，unknown command/非信封
