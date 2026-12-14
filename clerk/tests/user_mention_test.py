@@ -2,8 +2,9 @@
 """用户评论 @ 点名自动落行夹具（设计 §2.4 第 5 点，ops#462）。
 
 验收四项：无署名 @baiN 落点名行、@pool 落池行、带 Agent 署名
-不派生、重复扫描不叠行；另覆盖多目标/同目标去重、@bai0 与
-不存在代号、引用/代码块、T0 前存量不回填、编辑补派生、done/
+不派生、重复扫描不叠行；另覆盖多目标/同目标去重、@bai0 派生
+与不存在代号不派生（分开断言，ops#469）、引用/代码块、T0 前
+存量不回填、编辑补派生、done/
 归档不复活、/done human:<评论id>:<目标> 销行、呈现置顶判据。
 """
 import os
@@ -103,12 +104,40 @@ class UserMentionScanTest(unittest.TestCase):
         self.assertEqual([a["row"]["owner"] for a in acts],
                          ["bai8", "bai11", "pool"])
 
-    def test_bai0_unknown_and_code_quote_no_derive(self):
-        for body in ("@bai0 @bai99 看一下",
-                     "> @bai3 引用示例\n正文无点名",
+    def test_bai0_derives_named_row(self):  # ops#469
+        acts = self.scan([comment("@bai0 看一下这件事")])
+        self.assertEqual(len(acts), 1)
+        r = acts[0]["row"]
+        self.assertEqual((r["owner"], r["kind"], r["ref"]),
+                         ("bai0", "work", "ops#462"))
+        self.assertEqual(r["src"], "user-mention:ops#462:1001:bai0")
+        self.assertTrue(teamlib.is_user_mention_row(r))
+        # 与其他成员同规则：多目标逐人一行、重复扫描不叠行
+        acts = self.scan([comment("@bai0 @bai8 @bai0 一起看")])
+        self.assertEqual([a["row"]["owner"] for a in acts],
+                         ["bai0", "bai8"])
+        landed = row(9, owner="bai0", state="ready",
+                     src="user-mention:ops#462:1001:bai0")
+        self.assertEqual(
+            self.scan([comment("@bai0 看一下")], rows=[landed]), [])
+        # bai0 一时不在现算集合（无戳无行）时 @bai0 仍派生
+        self.assertEqual(
+            clerk_mod.user_mention_targets("@bai0 看", ["bai3"]),
+            ["bai0"])
+
+    def test_unknown_code_no_derive(self):
+        # 不存在代号仍不派生，与 @bai0 分开断言（ops#469）
+        self.assertEqual(self.scan([comment("@bai99 看一下")]), [])
+        acts = self.scan([comment("@bai0 @bai99 看一下")])
+        self.assertEqual([a["row"]["owner"] for a in acts], ["bai0"])
+
+    def test_code_quote_no_derive(self):
+        for body in ("> @bai3 引用示例\n正文无点名",
                      "```\n@bai3 代码示例\n```",
                      "行内 `@bai3` 示例",
-                     "邮箱 foo@bai3.example 不是点名"):
+                     "邮箱 foo@bai3.example 不是点名",
+                     "> @bai0 引用示例\n正文无点名",
+                     "行内 `@bai0` 示例"):
             self.assertEqual(self.scan([comment(body)]), [], body)
 
     def test_pre_t0_no_backfill_edit_after_t0_derives(self):
@@ -143,6 +172,11 @@ class UserMentionEventTest(unittest.TestCase):
               "author_login": "by940528-sudo"}
         acts = clerk_mod.plan_user_mention_event(ev, [row()], STAMPS)
         self.assertEqual([a["row"]["owner"] for a in acts], ["bai3"])
+        # 事件一路与扫描一路同判据：@bai0 同样派生（ops#469）
+        ev["body"] = "@bai0 看一下"
+        acts = clerk_mod.plan_user_mention_event(ev, [row()], STAMPS)
+        self.assertEqual([a["row"]["owner"] for a in acts], ["bai0"])
+        ev["body"] = "@bai3 看一下"
         ev["author_association"] = "NONE"
         ev["author_login"] = "external-user"
         acts = clerk_mod.plan_user_mention_event(ev, [row()], STAMPS)
@@ -163,6 +197,18 @@ class UserMentionEventTest(unittest.TestCase):
         # 他人不能销点名行
         ev["body"] = "Agent: bai8\n/done human:1001:bai3"
         acts = clerk_mod.plan_done_human(ev, [mention], NOW, STAMPS)
+        self.assertNotIn("row-done", [a["kind"] for a in acts])
+        # bai0 点名行同规则：bai0 署名 /done human:<id>:bai0 销行，
+        # 他人不能销（ops#469）
+        mention0 = row(10, owner="bai0", state="ready",
+                       src="user-mention:ops#462:1002:bai0")
+        ev["body"] = ("Agent: bai0\n已办完。\n"
+                      "/done human:1002:bai0")
+        acts = clerk_mod.plan_done_human(ev, [mention0], NOW, STAMPS)
+        self.assertEqual([(a["kind"], a["done"]) for a in acts],
+                         [("row-done", 10)])
+        ev["body"] = "Agent: bai8\n/done human:1002:bai0"
+        acts = clerk_mod.plan_done_human(ev, [mention0], NOW, STAMPS)
         self.assertNotIn("row-done", [a["kind"] for a in acts])
 
 
