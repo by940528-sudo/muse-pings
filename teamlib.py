@@ -749,8 +749,15 @@ def repo_ref_alt():
 
 _LEGACY_PREFIX = {**{k.lower(): v for k, v in REPO_SHORT.items()},
                   **{short.lower(): short for short in REPO_FULL}}
+# 旧仓名别名（板行 2671 同类）：游戏仓旧名 TRPG-muse 与注册表
+# muse-trpg 同仓，板上存量行两种 ref 写法并存（trpg#N 与
+# TRPG-muse#N）；不认别名时 make_ref/normalize_ref 异判，文员
+# 对账认不出同 PR 覆盖行（重复建行/误判取代）。别名只进 ref
+# 判读，不进注册表（对账范围仍以注册表为准）。
+_REPO_ALIAS = {"trpg-muse": "trpg"}
 _REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
-               **{short.lower(): short for _n, short, _b in REPO_REGISTRY}}
+               **{short.lower(): short for _n, short, _b in REPO_REGISTRY},
+               **_REPO_ALIAS}
 _CANON_RE = re.compile(r"^(?:([^/\s]+)/)?([A-Za-z0-9_-]+)#(\d+)$")
 _LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
 
