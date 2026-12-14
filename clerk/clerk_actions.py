@@ -35,7 +35,7 @@ from clerk_predicates import (  # noqa: E402
     _comment_epoch, WALLCLOCK_PER_RUN, BOOKKEEP_PER_RUN, XREPO_REPOS,
     _xrepo_linked, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers,
     _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set,
-    _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds, _ci_state,
+    _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds,
     _clerk_review_src_pr, _clerk_esc_src_pr, _is_clerk_auto_review_src, OPS_ISSUE_COVERAGE_T0,
     OPS_ISSUE_COVERAGE_GRACE_SEC, OPS_ISSUE_COVERAGE_EXEMPT, _iso_epoch, COMMENT_ESCALATION_T0,
     _escalation_hit, _escalation_covered, USER_MENTION_T0, user_mention_targets,
@@ -1855,57 +1855,24 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
 
 
 def plan_xrepo_ci_rows(repo, data, rows, now):
-    """⑥ CI 红存量行收尾（建行段 by940528-sudo/muse-ops#300 子单
-    2D-A 删除，派生单轨）：CI 红义务由 derive 派生进作者收件箱
-    （check_green 正本 by940528-sudo/muse-ops#312），文员不再建
-    CI 返工行。本段只销存量 clerk-ci 行：当前头回绿（含推新头
-    转绿）自动销该 PR 全部活 clerk-ci 行（ready/doing 皆销，
-    义务已客观满足，判读见 _ci_state）；PR 已关闭同销。"""
+    """⑥ CI 存量行收尾（CI 下架，by940528-sudo/muse-ops#473
+    用户裁定、by940528-sudo/muse-ops#489 通知）：CI 红不再是
+    处理事项，derive 不再派生 rework(ci-red)、文员不建 CI
+    返工行；存量 clerk-ci 行的义务已消灭，不等回绿/PR 关闭，
+    本仓全部活 clerk-ci 行（ready/doing）一律自动置 done。
+    手工行（src 非 clerk-ci- 前缀）不碰。"""
     actions = []
-    pr_checks = data.get("pr_checks") or {}
-    open_nums = {p.get("number") for p in data.get("open_prs") or []}
-    closed_nums = {p.get("number") for p in data.get("closed_prs") or []}
     src_prefix = f"clerk-ci-{repo}-"
-    # PR 已关闭：活 clerk-ci 行自动销（与 ③ 收尾同理，义务随 PR
-    # 关闭消灭；窗口外关闭快照看不见，属已知边界）。
     for r in rows:
         if r["state"] == "done":
             continue
-        src = r.get("src") or ""
-        if not src.startswith(src_prefix):
+        if not (r.get("src") or "").startswith(src_prefix):
             continue
-        tail = src[len(src_prefix):].split("-", 1)[0]
-        if tail.isdigit() and int(tail) in closed_nums \
-                and int(tail) not in open_nums:
-            actions.append({
-                "kind": "row-done",
-                "text": (f"CI 红提醒收尾：{repo} PR #{tail} 已关闭，"
-                         f"CI 返工行 #{r['id']} 自动置 done"),
-                "writes": 1, "draft": None, "done": r["id"]})
-    for pr in data.get("open_prs") or []:
-        n = pr.get("number")
-        if n is None:
-            continue
-        info = pr_checks.get(str(n))
-        if not info or not info.get("sha"):
-            continue  # 快照无此面（旧夹具）/读取失败已降级披露
-        state, failed = _ci_state(info, now)
-        ref = teamlib.make_ref(repo, n)
-        ref_rows = [r for r in rows
-                    if teamlib.normalize_ref(r.get("ref") or "")
-                    == ref]  # ref 异写法同判（板行 2671）
-        live_ci = [r for r in ref_rows if r["state"] != "done"
-                   and (r.get("src") or "").startswith(
-                       f"{src_prefix}{n}-")]
-        if state == "green":
-            for r in live_ci:
-                actions.append({
-                    "kind": "row-done",
-                    "text": (f"CI 红提醒收尾：{repo} PR #{n} 当前头 "
-                             f"{info['sha'][:7]} CI 已全过，返工行 "
-                             f"#{r['id']} 自动置 done"),
-                    "writes": 1, "draft": None, "done": r["id"]})
-            continue
+        actions.append({
+            "kind": "row-done",
+            "text": (f"CI 已下架收尾：{repo} CI 返工行 #{r['id']} "
+                     "义务消灭，自动置 done"),
+            "writes": 1, "draft": None, "done": r["id"]})
     return actions
 
 
@@ -2001,7 +1968,7 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
     ⑦ 跨仓轮次计数（C5 T1，板行 1729）：开放 PR 的 /verdict
        changes 与 /round 按评论全集机械计轮落账，判据正本
        plan_xrepo_rounds。
-    ⑥ CI 红存量行收尾：回绿/PR 关闭自动销存量 clerk-ci 行。
+    ⑥ CI 存量行收尾：CI 下架义务消灭，活 clerk-ci 行一律销。
        判据正本 plan_xrepo_ci_rows。
     ⑧ 一审行去重（板行 2299）：同 ref 两张活一审行（手工行与
        文员自动行竞态双建）保留依赖门目标/已认领/手工行，冗余
@@ -2081,7 +2048,7 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
         actions += plan_xrepo_rounds(
             repo, data, rows, stamps,
             archived_srcs=ev.get("archived_srcs") or ())
-        # ⑥ CI 红存量行收尾：全仓同跑，判据正本 plan_xrepo_ci_rows。
+        # ⑥ CI 存量行收尾：全仓同跑，判据正本 plan_xrepo_ci_rows。
         actions += plan_xrepo_ci_rows(repo, data, rows, now)
         if repo == "muse-pings":
             continue  # 本仓合入关单走事件链第 1 步，不代关

@@ -73,9 +73,10 @@ class ClerkSplitTest(unittest.TestCase):
                     name, seen,
                     f"{name} 同时定义于 {seen.get(name)} 与 {mod_name}")
                 seen[name] = mod_name
-        # 三块合计覆盖拆分前 clerk.py 全部 168 个顶层定义量级，
-        # 防搬移时整段丢失（精确行为由既有回归测试承重）。
-        self.assertGreaterEqual(len(seen), 168)
+        # 三块合计覆盖拆分前 clerk.py 全部顶层定义量级（原 168；
+        # CI 下架删 CI 判读 5 定义后 163，板行 3256），防搬移时
+        # 整段丢失（精确行为由既有回归测试承重）。
+        self.assertGreaterEqual(len(seen), 163)
 
     def test_clerk_facade_is_same_objects(self):
         for mod_name, mod in BLOCKS.items():

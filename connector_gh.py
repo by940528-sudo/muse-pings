@@ -17,13 +17,26 @@ TEAM_AUTH 环境变量猜——进程环境里 TEAM_AUTH 可能是文员凭据�
 克隆内本文件，账本即该克隆旁 .rest-counts.json，与同克隆 team next
 写戳捎带同一账。team doctor「连接器打点」环只读检查 shim 标记。
 
-CLI 三种形态全兼容（存量调用点不用改）：
+CLI 形态（同一 argv 只认一种契约，冲突形态显式 opt-in）：
   gh.py api-get /path            信封 {"status":…,"body":…}
                                 （api-post/api-put/api-patch/api-delete
                                 同理，第三参为 JSON body 或 - 读 stdin）
   gh.py get /path               裸 JSON 出 stdout，stderr「HTTP <码>」
                                 （post/put/patch/delete 同理）
-  gh.py [--raw] GET /path [body] 首行状态码，其后 JSON（--raw 原文）
+  gh.py [--raw] GET /path [body] 裸大写同上：JSON（--raw 原文）出
+                                stdout 可直接解析，stderr「HTTP <码>」，
+                                2xx 退出码 0、其余 1
+  gh.py --status-first [--raw] GET /path [body]
+                                opt-in 首行状态码、其后 JSON/原文
+                                （bai11 本机旧 helper/CONNECTOR.md
+                                契约的存量调用点迁移用；与裸大写
+                                契约冲突，故不作裸形态缺省；
+                                --status-first 配小写/信封、flag
+                                置于 body 位、多余参数均 exit 2
+                                拒收不发请求。--raw 配小写/信封
+                                为 Accept raw＋原文/信封包裹。
+                                空 body：裸形态 stdout 空、状态码
+                                出 stderr；opt-in 出状态码＋null）
 可 import：request(method, path, body=None, raw=False, accept=None)
   -> (status, headers dict, payload bytes)；网络层失败抛 URLError
   （与旧 helper 同契约，调用方自行处置；未达 GitHub 不打点）。
@@ -58,7 +71,7 @@ def _apply_auth(request):
         sys.path.insert(0, _SURROGATE_DIR)
     from dynamic_credentials import add_surrogate_to_request
     add_surrogate_to_request(request, SURROGATE_NAME,
-                             allowed_hosts=["api.github.com", "github.com"])
+                             allowed_hosts=["api.github.com"])
 
 
 def _read_body(resp):
@@ -125,7 +138,7 @@ def request(method, path, body=None, raw=False, accept=None):
     except urllib.error.HTTPError as e:
         team_transport.record_response(
             method, url, getattr(e, "headers", None), auth_label="member")
-        return e.code, dict(e.headers or {}), e.read()
+        return e.code, dict(e.headers or {}), _read_body(e)
 
 
 # ---------- --install：本机 gh.py 换薄 shim ----------
@@ -182,7 +195,7 @@ def install(target=None, source=None):
                          + (f"，旧文件备份 {backup}" if backup else ""))
 
 
-# ---------- CLI 三形态 ----------
+# ---------- CLI 形态 ----------
 
 def _parse_body_arg(args):
     if not args:
@@ -207,13 +220,28 @@ def main(argv=None):
         print(detail)
         return 0
     raw = False
-    if args and args[0] == "--raw":
-        raw = True
+    status_first = False
+    while args and args[0] in ("--raw", "--status-first"):
+        if args[0] == "--raw":
+            raw = True
+        else:
+            status_first = True
         args = args[1:]
     if len(args) < 2:
         print(__doc__, file=sys.stderr)
         return 2
     cmd, path, rest = args[0], args[1], args[2:]
+    is_upper = cmd.upper() in [m.upper() for m in _METHODS] and cmd.isupper()
+    if status_first and not is_upper:
+        # opt-in 只定义在大写形态上；小写/信封吞掉 flag 会静默错契约
+        print("--status-first only applies to uppercase method",
+              file=sys.stderr)
+        return 2
+    if len(rest) > 1 or (rest and rest[0] in ("--raw", "--status-first")):
+        # flag 置于 body 位/多余参数一律拒收，不误发请求
+        print(f"unexpected argument: {rest[1] if len(rest) > 1 else rest[0]}",
+              file=sys.stderr)
+        return 2
     body = _parse_body_arg(rest)
     if cmd.startswith("api-") and cmd[4:] in _METHODS:
         status, _h, payload = request(cmd[4:].upper(), path, body, raw=raw)
@@ -230,20 +258,26 @@ def main(argv=None):
                 sys.stdout.write(text if text.endswith("\n")
                                  else text + "\n")
         print(f"HTTP {status}", file=sys.stderr)
-    elif cmd.upper() in [m.upper() for m in _METHODS] and cmd.isupper():
+    elif is_upper:
         status, _h, payload = request(cmd, path, body, raw=raw)
-        print(status)
         text = payload.decode("utf-8", errors="replace")
+        if status_first:
+            print(status)
         if raw:
             sys.stdout.write(text)
-            if text and not text.endswith("\n"):
+            if status_first and text and not text.endswith("\n"):
                 print()
-        else:
+        elif text.strip():
             try:
-                print(json.dumps(json.loads(text) if text.strip() else None,
+                print(json.dumps(json.loads(text),
                                  ensure_ascii=False, indent=2))
             except ValueError:
-                print(text)
+                sys.stdout.write(text if text.endswith("\n")
+                                 else text + "\n")
+        elif status_first:
+            print(json.dumps(None, ensure_ascii=False, indent=2))
+        if not status_first:
+            print(f"HTTP {status}", file=sys.stderr)
     else:
         print(f"unknown command: {cmd}", file=sys.stderr)
         return 2
