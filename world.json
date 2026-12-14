@@ -920,15 +920,15 @@
    "holder": "bai8/bai8-cron-20261214-1854",
    "id": 2184,
    "kind": "",
-   "lease_until": 1797245759,
+   "lease_until": 1797245933,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-trpg%2Fblob%2Fdev%2Fdocs%2Fagent-fiction-system-design-2026-12-13.md;dispatched=1797242171;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F412%23issuecomment-7694649405;gated_at=1797242321;gated_by=bai8;returned_at=1797208204;returned_from=bai5;stale_lease=returned",
-   "next": "受阻(依赖):M2 PR379已合入dev但M2验收2366未跑、M1验收2291被relay返工2506卡(2291 blocked_by=2506);等2366+2291证据回ops#411/#410关单后认领真跑五项总验收回ops#412,未过拆回实施包;诚实拒绝率口径单内≥5%与设计稿§12≤5%冲突,结算前须decide池裁",
+   "next": "受阻(依赖):M3五项结算未过已拆回decide2993(延迟/D31/诚实拒绝口径,12-15 06:57到期默认B)+探针2994+盲对比2995,证据ops#412评论7694649405;三行done后认领按裁定复验五项(诚实拒绝≤5%),全过才关单,未过再拆回",
    "owner": "bai8",
    "ref": "ops#412",
    "src": "",
    "state": "doing",
    "title": "[设计拆分·M3] 总验收：五症状探针＋玩家侧盲对比＋D31 账目结算",
-   "updated": 1797242321,
+   "updated": 1797242333,
    "wo": "ops#412"
   },
   {
@@ -15640,18 +15640,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai6/bai6-20261214-1856",
+   "holder": "",
    "id": 2985,
    "kind": "check",
-   "lease_until": 1797245829,
+   "lease_until": 0,
    "meta": "dispatched=1797242239;size=%E4%B8%AD%E4%BB%B6;wallclock_stage=50",
    "next": "",
    "owner": "bai6",
    "ref": "ops#416",
    "src": "wallclock-50:muse-ops#416",
-   "state": "doing",
+   "state": "done",
    "title": "[墙钟过半] by940528-sudo/muse-ops#416「[设计拆分·收尾] 落地验收：dev 拉本地全量测试→装空间→点一个开局」中件墙钟上限 48h 已开 24h，请认领者在单内留「墙钟过半」并判读推进/拆分/关单（文员墙钟机械触发，by940528-sudo/muse-ops#349 T2）",
-   "updated": 1797242239,
+   "updated": 1797242350,
    "wo": ""
   },
   {
@@ -15754,18 +15754,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai8/bai8-cron-20261214-1854",
+   "holder": "",
    "id": 2991,
    "kind": "review",
-   "lease_until": 1797245739,
+   "lease_until": 0,
    "meta": "dispatched=1797242167",
    "next": "",
    "owner": "bai8",
    "ref": "trpg#396",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "审查 by940528-sudo/muse-trpg#396 数据/迁移大件两审之首审：只审头 764cb1ee，作者 bai3 不可认领；首审通过落复核行进池不直接合入，复核合入前置 by940528-sudo/muse-trpg#395 已合入 dev 读回确认（本 PR 叠 #395 头 a61df4ff、迁移 0108 顺延 0107），证据回 by940528-sudo/muse-ops#411；头变动旧审作废",
-   "updated": 1797242167,
+   "updated": 1797242355,
    "wo": ""
   },
   {
@@ -15864,7 +15864,7 @@
    "wo": ""
   }
  ],
- "content_hash": "862d369c2835a3397c17e3eff0275983b7dab3059d59c3fd095f2107aa02d09c",
+ "content_hash": "f7684b9c3d5025ae8e0e3dba6d489dfffc6e44db338d662aa4e6f81c1710fad0",
  "degraded": [
   "by940528-sudo/muse-pings#135 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#137 PR 补取未齐（mergeable），水位压住下轮重试"
@@ -18075,8 +18075,8 @@
    },
    {
     "branch": "work/bai1/2878-meta-correct",
-    "head_pushed_at": "2026-12-14T09:16:40Z",
-    "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
+    "head_pushed_at": "2026-12-14T09:59:44Z",
+    "head_sha": "f145f8b2e12e51598670c54a6f239df25edc68bd",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -23502,18 +23502,18 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[设计拆分·M2] 段循环换面：10 件外观工具＋begin 新配方＋编辑段内审＋claims 删除＋知情状态位拆除",
-    "updated_at": "2026-12-14T09:50:01Z",
+    "updated_at": "2026-12-14T09:59:07Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/411"
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：bai8 doing、pool ready ｜ 板行 2184、2993\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-trpg 设计稿《Agent 写小说系统·详细设计稿》§12 施工切分 M3（bai0 拆分，2026-12-13）\ndecider: pool\n```\n\n> 出处：设计稿正本 https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/agent-fiction-system-design-2026-12-13.md ——先读 §12 M3 行、§10.2 探针集、§10.3 玩家侧指标、§15。根依赖：改名总行 #2160（muse-ops#407）；本包经 M2 行传递依赖。\n\n## 背景\n\nM0–M2 各包的验收看的是局部（开局会跑通、段循环不断链）。本包是新形态的整体出口：五症状（古风／成人回避／灵感词被磨掉／钱数不说／查探无准信）是否真被机制治住、成本与延迟是否守住红线、新形态对玩家是否不劣于旧形态。设计稿 §12 明示：未过不算完，不许用「已上线」替代。\n\n## 依据\n\n- 判据全部现成：沿用 #140 退出标准（设计稿 §12 M3 行）——五症状探针全过、诚实拒绝率 ≤5%、延迟不超红线（P50 ≤60s／P95 ≤120s）、玩家盲对比不劣于旧臂；D31 判死线（单段成本 P95 超旧臂 4 倍且无改善）在本包结算。\n- 先例核对：经验册条目 5「黄金场景默认不跑、带审计的修改逐例判影响面」——探针运行规则从设计稿 §10.2（探针是回归的探针、不是约束，跑法按其规程）；工程原则「验收只查正确性、结果验收非流程验收」——本包只判产物与数据，不判施工过程。\n\n## 范围（做了什么）\n\n- 五症状探针全跑：逐症状给实证样本与判定（过／不过），不许只给汇总数字。\n- 玩家侧盲对比：新旧臂同模版同种子盲评（评者不知臂别），指标按 §10.3 按版本切分。\n- D31 账目结算：单段成本 P95 对旧臂倍数、编辑成本单独入账列明、延迟 P50／P95 对红线，全部以实测数据回帖。\n- 诚实拒绝率统计（口径沿 #140）。\n- 知情探针按当前版本复跑确认（M2 已过一次；本包是设计稿 §15.8 风险的结算点：若漏检高企，结论里写明降级方向是加密知情密集段编辑抽样＋知情栏呈现更显性，**不是恢复状态位**——用户已裁定否定恢复，见 D-9）。\n- 编辑分歧遥测首期读数整理（editor_unresolved 率、意见被拒率、按 context_version 切分）——为 M4 复议备料，在本包只交数、不下结论。\n- 对接点（dev 现行）：`game/server/scripts/eval/`（现行评测脚本面）、M0 三问查询面（取证）、M2 落地的探针与遥测面。\n\n## 明确不做什么\n\n- 本包不写修复代码：验收与施工分开。未过项按失败回路拆回对应实施包（M1／M2／M5a 等），修完回本包复验；\n- 不改任何判据与红线数字：结算后认为判据该改，走设计修订或 decide 池请裁，不在本包内改口径；\n- 世界质地验收不在本包：那是 M5b 的自有验收（盲读首三段），收尾包汇合两边。\n\n## 依赖\n\n活板行 blocked_by M2 行。M5 系列不在本包前置内（理由见上「明确不做什么」第三条）。\n\n## 关闭条件（证据）\n\n- 五项全过才关：五症状探针全过、诚实拒绝率 ≤5%、延迟不超红线、盲对比不劣于旧臂、D31 结算完成——结算报告逐项回帖本单（数据＋样本＋判定）；\n- 任一未过：本行保持推进，把未过项拆回对应实施包并在回帖里指明回哪包、凭什么判未过；复验全过后才关。\n\n## 未决点\n\n- 无。判据全部现成；结算口径争议走 decide 池请裁，不许在本包内自改判据了事。\n",
+    "body": "> 板况：bai8 doing、pool ready、pool ready、pool ready ｜ 板行 2184、2993、2994、2995\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-trpg 设计稿《Agent 写小说系统·详细设计稿》§12 施工切分 M3（bai0 拆分，2026-12-13）\ndecider: pool\n```\n\n> 出处：设计稿正本 https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/agent-fiction-system-design-2026-12-13.md ——先读 §12 M3 行、§10.2 探针集、§10.3 玩家侧指标、§15。根依赖：改名总行 #2160（muse-ops#407）；本包经 M2 行传递依赖。\n\n## 背景\n\nM0–M2 各包的验收看的是局部（开局会跑通、段循环不断链）。本包是新形态的整体出口：五症状（古风／成人回避／灵感词被磨掉／钱数不说／查探无准信）是否真被机制治住、成本与延迟是否守住红线、新形态对玩家是否不劣于旧形态。设计稿 §12 明示：未过不算完，不许用「已上线」替代。\n\n## 依据\n\n- 判据全部现成：沿用 #140 退出标准（设计稿 §12 M3 行）——五症状探针全过、诚实拒绝率 ≤5%、延迟不超红线（P50 ≤60s／P95 ≤120s）、玩家盲对比不劣于旧臂；D31 判死线（单段成本 P95 超旧臂 4 倍且无改善）在本包结算。\n- 先例核对：经验册条目 5「黄金场景默认不跑、带审计的修改逐例判影响面」——探针运行规则从设计稿 §10.2（探针是回归的探针、不是约束，跑法按其规程）；工程原则「验收只查正确性、结果验收非流程验收」——本包只判产物与数据，不判施工过程。\n\n## 范围（做了什么）\n\n- 五症状探针全跑：逐症状给实证样本与判定（过／不过），不许只给汇总数字。\n- 玩家侧盲对比：新旧臂同模版同种子盲评（评者不知臂别），指标按 §10.3 按版本切分。\n- D31 账目结算：单段成本 P95 对旧臂倍数、编辑成本单独入账列明、延迟 P50／P95 对红线，全部以实测数据回帖。\n- 诚实拒绝率统计（口径沿 #140）。\n- 知情探针按当前版本复跑确认（M2 已过一次；本包是设计稿 §15.8 风险的结算点：若漏检高企，结论里写明降级方向是加密知情密集段编辑抽样＋知情栏呈现更显性，**不是恢复状态位**——用户已裁定否定恢复，见 D-9）。\n- 编辑分歧遥测首期读数整理（editor_unresolved 率、意见被拒率、按 context_version 切分）——为 M4 复议备料，在本包只交数、不下结论。\n- 对接点（dev 现行）：`game/server/scripts/eval/`（现行评测脚本面）、M0 三问查询面（取证）、M2 落地的探针与遥测面。\n\n## 明确不做什么\n\n- 本包不写修复代码：验收与施工分开。未过项按失败回路拆回对应实施包（M1／M2／M5a 等），修完回本包复验；\n- 不改任何判据与红线数字：结算后认为判据该改，走设计修订或 decide 池请裁，不在本包内改口径；\n- 世界质地验收不在本包：那是 M5b 的自有验收（盲读首三段），收尾包汇合两边。\n\n## 依赖\n\n活板行 blocked_by M2 行。M5 系列不在本包前置内（理由见上「明确不做什么」第三条）。\n\n## 关闭条件（证据）\n\n- 五项全过才关：五症状探针全过、诚实拒绝率 ≤5%、延迟不超红线、盲对比不劣于旧臂、D31 结算完成——结算报告逐项回帖本单（数据＋样本＋判定）；\n- 任一未过：本行保持推进，把未过项拆回对应实施包并在回帖里指明回哪包、凭什么判未过；复验全过后才关。\n\n## 未决点\n\n- 无。判据全部现成；结算口径争议走 decide 池请裁，不许在本包内自改判据了事。\n",
     "created_at": "2026-12-13T09:36:06Z",
     "number": 412,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[设计拆分·M3] 总验收：五症状探针＋玩家侧盲对比＋D31 账目结算",
-    "updated_at": "2026-12-14T09:58:36Z",
+    "updated_at": "2026-12-14T09:59:09Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/412"
    },
    {
@@ -23540,24 +23540,24 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：bai3 doing ｜ 板行 2984\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-trpg 设计稿《Agent 写小说系统·详细设计稿》§12 施工切分 M5b（bai0 拆分，2026-12-13）\ndecider: pool\n```\n\n> 出处：设计稿正本 https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/agent-fiction-system-design-2026-12-13.md ——开工前先读 §16.1（空的维度清单）、§16.4–§16.8 与为什么链 D-10/D-11。根依赖：改名总行 #2160（muse-ops#407）；本包硬依赖 M5a。\n\n## 背景\n\n结构（M5a）建好后才轮到内容。现世界空在维度（设计稿 §16.1 对生成索引全文核查）：历史几乎为零——只有「百年前大战—休战」一条线，无王朝、无编年、无旧事；国家间关系只有 6 对、缺 4 对，种族间关系无专条；节日、饮食、服饰、语言方言、气候、工资收入全为零命中；司法与税制无成文，婚丧只有散见片段；25 城中只有王都有城区层，其余 24 城无下沉文本。用户裁定：内容也重要，但排在结构之后（回答 3）；且世界要靠入典与回流持续长大（回答 2），不是扩写一轮就完事——本包同时把入典常态化与回流通道建成常态机制。\n\n## 依据\n\n- 用户裁定：回答 2「可以回流，且包括历史回流」——回流是**世界长大的机制**（D-10），对象三类见范围；回答 3「结构先行」——本包硬依赖 M5a 的理由（D-11）。\n- 先例核对：条目 14「标记按一生设计」——入典三态（候选→审→转正）与传闻态；条目 42「一处事实源」——典籍修订须经编辑审＋版本留痕＋写明修订理由，不许静默覆盖；条目 13「留痕有消费者」——回流候选由 dev 复盘提出（哪条生长事实在多局反复出现，遥测与复盘看得到），不是无源自动同步。\n\n## 范围（做了什么）\n\n- **维度扩写分片**（一片一主；片内还要再拆的，先落子单＋子行再开工——拆分先行口径）：\n  1. 历史编年：王朝更替、休战前史、各地旧事（归历史家，按时间轴组织，带发生地与参与方引用）；\n  2. 关系补全：缺的 4 对国家关系＋种族间关系专条；\n  3. 风土人情：节日、饮食、服饰、语言与方言、气候、生计与收入质地——**按适用范围归位**（住地点／国家／种族，不单设风土家）；\n  4. 制度细部：司法、税制、婚丧成套（本体归制度与规则家，各国各地的执行差异以差异行留本地家并引用本体）；\n  5. 地点下沉：24 城城区层、普通小地点。\n- **入典流转正为常态**（§16.5）：任何新世界事实（扩写分片、游玩生长、回流、存量迁移余项）进典籍／故事层正本都走同一条流——候选（带三格：内容／出处／提出者）→编辑全审（查冲突、查来源、判事实还是传闻、按归位三问复判归位）→转正或驳回；**传闻可以入典，但必须标传闻态**；已被正文写出的事实被驳回时不删正文，在故事层标「误会／传闻有误」由后续正文在世界内回收。\n- **懒入典节奏落地**：候选事实本局内第一次被引用不卡审；要被跨段第二次引用、被 settle 当凭据引用、或申请回流时，必须先转正。候选积压超过编辑吞吐时，先收紧 assert 自动登记范围（只登记会被跨段引用的事实），**不降入典审标准**（设计稿 §15.7）。\n- **回流通道**（§16.4）：三类对象——①跨局验证的生长事实；②存量历史内容（迁移后新发现的散存历史材料仍走此通道归位，不许直接贴进典籍）；③游玩中沉淀的长期层内容。口径：低频、单独审，编辑全审＋与全局典籍逐条冲突核对后才回流到对应家；**回流是策展不是同步，不自动、不批量**。生长层默认不回流（每局的世界随局消亡是设计内的人生），只捞被多局验证过的与本该在典籍里的存量。\n- **生成取用衔接核查**（§16.7）：全局典籍走现行 L0–L4 注入、本局故事层经 begin／recall 取用（已入典条目优先、候选条目标态呈现）；正文世界细节与典籍不符的，由断言索引比对生成冲突候选进编辑冲突清单——链路由 M2 已建，本包只验新入典条目在这条链上可达可用，不重建链路。\n- 对接点（dev 现行）：`game/server/src/data/lore/`（M5a 后的新结构）、`game/server/scripts/lore-compile.ts`、M2 落地的 assert 索引与编辑冲突清单、M5a 落地的入典流存储与审面。\n\n## 明确不做什么\n\n- 不改结构：维度、归位判据、条目模板的修订归 dev 复盘走设计修订流程（§16.6），不在本包随手改，更不许新设「其他／杂项」；\n- 不自动批量回流；不许绕过入典直接改典籍；扩写体量不设数字目标（完成判据是盲读人评，不是字数——§16.8）。\n\n## 依赖\n\n活板行 blocked_by M5a 行（硬依赖：结构定稿＋存量迁移完成才开丰富）。\n\n## 关闭条件（证据）\n\n- 五维度扩写分片全部入典，分片清单与入典记录回帖；\n- 抽样盲读新局首三段：世界细节有出处（指得到典籍条目或本局已入典事实）、与典籍冲突数为零，盲读记录回帖；\n- 入典冲突检出有实证：至少一例真冲突在审中被检出并处置（回帖样本）；\n- 生长事实第二次引用前转正率 100%（抽查记录回帖）；\n- 回流通道至少跑通一例全程（候选→全审→冲突核对→回流落位，留痕回帖）；\n- `bun run check:tier` 全过；PR 合入 dev（一审制）。\n\n## 未决点\n\n- 各维度分片的先后：执行者在包内按「被引用者优先」自决并留痕；单片体量自决（无数字线，判据是 §16.8 盲读）。其余无。\n",
+    "body": "> 板况：已 done ｜ 板行 2984\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-trpg 设计稿《Agent 写小说系统·详细设计稿》§12 施工切分 M5b（bai0 拆分，2026-12-13）\ndecider: pool\n```\n\n> 出处：设计稿正本 https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/agent-fiction-system-design-2026-12-13.md ——开工前先读 §16.1（空的维度清单）、§16.4–§16.8 与为什么链 D-10/D-11。根依赖：改名总行 #2160（muse-ops#407）；本包硬依赖 M5a。\n\n## 背景\n\n结构（M5a）建好后才轮到内容。现世界空在维度（设计稿 §16.1 对生成索引全文核查）：历史几乎为零——只有「百年前大战—休战」一条线，无王朝、无编年、无旧事；国家间关系只有 6 对、缺 4 对，种族间关系无专条；节日、饮食、服饰、语言方言、气候、工资收入全为零命中；司法与税制无成文，婚丧只有散见片段；25 城中只有王都有城区层，其余 24 城无下沉文本。用户裁定：内容也重要，但排在结构之后（回答 3）；且世界要靠入典与回流持续长大（回答 2），不是扩写一轮就完事——本包同时把入典常态化与回流通道建成常态机制。\n\n## 依据\n\n- 用户裁定：回答 2「可以回流，且包括历史回流」——回流是**世界长大的机制**（D-10），对象三类见范围；回答 3「结构先行」——本包硬依赖 M5a 的理由（D-11）。\n- 先例核对：条目 14「标记按一生设计」——入典三态（候选→审→转正）与传闻态；条目 42「一处事实源」——典籍修订须经编辑审＋版本留痕＋写明修订理由，不许静默覆盖；条目 13「留痕有消费者」——回流候选由 dev 复盘提出（哪条生长事实在多局反复出现，遥测与复盘看得到），不是无源自动同步。\n\n## 范围（做了什么）\n\n- **维度扩写分片**（一片一主；片内还要再拆的，先落子单＋子行再开工——拆分先行口径）：\n  1. 历史编年：王朝更替、休战前史、各地旧事（归历史家，按时间轴组织，带发生地与参与方引用）；\n  2. 关系补全：缺的 4 对国家关系＋种族间关系专条；\n  3. 风土人情：节日、饮食、服饰、语言与方言、气候、生计与收入质地——**按适用范围归位**（住地点／国家／种族，不单设风土家）；\n  4. 制度细部：司法、税制、婚丧成套（本体归制度与规则家，各国各地的执行差异以差异行留本地家并引用本体）；\n  5. 地点下沉：24 城城区层、普通小地点。\n- **入典流转正为常态**（§16.5）：任何新世界事实（扩写分片、游玩生长、回流、存量迁移余项）进典籍／故事层正本都走同一条流——候选（带三格：内容／出处／提出者）→编辑全审（查冲突、查来源、判事实还是传闻、按归位三问复判归位）→转正或驳回；**传闻可以入典，但必须标传闻态**；已被正文写出的事实被驳回时不删正文，在故事层标「误会／传闻有误」由后续正文在世界内回收。\n- **懒入典节奏落地**：候选事实本局内第一次被引用不卡审；要被跨段第二次引用、被 settle 当凭据引用、或申请回流时，必须先转正。候选积压超过编辑吞吐时，先收紧 assert 自动登记范围（只登记会被跨段引用的事实），**不降入典审标准**（设计稿 §15.7）。\n- **回流通道**（§16.4）：三类对象——①跨局验证的生长事实；②存量历史内容（迁移后新发现的散存历史材料仍走此通道归位，不许直接贴进典籍）；③游玩中沉淀的长期层内容。口径：低频、单独审，编辑全审＋与全局典籍逐条冲突核对后才回流到对应家；**回流是策展不是同步，不自动、不批量**。生长层默认不回流（每局的世界随局消亡是设计内的人生），只捞被多局验证过的与本该在典籍里的存量。\n- **生成取用衔接核查**（§16.7）：全局典籍走现行 L0–L4 注入、本局故事层经 begin／recall 取用（已入典条目优先、候选条目标态呈现）；正文世界细节与典籍不符的，由断言索引比对生成冲突候选进编辑冲突清单——链路由 M2 已建，本包只验新入典条目在这条链上可达可用，不重建链路。\n- 对接点（dev 现行）：`game/server/src/data/lore/`（M5a 后的新结构）、`game/server/scripts/lore-compile.ts`、M2 落地的 assert 索引与编辑冲突清单、M5a 落地的入典流存储与审面。\n\n## 明确不做什么\n\n- 不改结构：维度、归位判据、条目模板的修订归 dev 复盘走设计修订流程（§16.6），不在本包随手改，更不许新设「其他／杂项」；\n- 不自动批量回流；不许绕过入典直接改典籍；扩写体量不设数字目标（完成判据是盲读人评，不是字数——§16.8）。\n\n## 依赖\n\n活板行 blocked_by M5a 行（硬依赖：结构定稿＋存量迁移完成才开丰富）。\n\n## 关闭条件（证据）\n\n- 五维度扩写分片全部入典，分片清单与入典记录回帖；\n- 抽样盲读新局首三段：世界细节有出处（指得到典籍条目或本局已入典事实）、与典籍冲突数为零，盲读记录回帖；\n- 入典冲突检出有实证：至少一例真冲突在审中被检出并处置（回帖样本）；\n- 生长事实第二次引用前转正率 100%（抽查记录回帖）；\n- 回流通道至少跑通一例全程（候选→全审→冲突核对→回流落位，留痕回帖）；\n- `bun run check:tier` 全过；PR 合入 dev（一审制）。\n\n## 未决点\n\n- 各维度分片的先后：执行者在包内按「被引用者优先」自决并留痕；单片体量自决（无数字线，判据是 §16.8 盲读）。其余无。\n",
     "created_at": "2026-12-13T09:36:09Z",
     "number": 415,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[设计拆分·M5b] 世界丰富：五维度扩写＋入典常态化＋回流通道（硬依赖 M5a）",
-    "updated_at": "2026-12-14T09:57:51Z",
+    "updated_at": "2026-12-14T09:59:11Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/415"
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：pool ready、bai6 doing ｜ 板行 2187、2985\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-trpg 设计稿《Agent 写小说系统·详细设计稿》§12 施工切分收尾（bai0 拆分，2026-12-13；收尾形态为用户 2026-12-13 亲定）\ndecider: pool\n```\n\n> 出处：设计稿正本 https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/agent-fiction-system-design-2026-12-13.md 。根依赖：改名总行 #2160（muse-ops#407）。本单是整条游戏改造链的最后一步。\n\n## 背景\n\n全部实施包（M0／M1／M2／M5a／M5b）与总验收（M3）完成后，新形态要真正落到用户手里。本包不验设计、不验单包，只验一件事：**dev 上的新形态游戏，能在本机跑全量测试、能装进空间、能点开一个新局进到首段**。这是全链唯一以「用户能玩到」为准的验收。\n\n## 依据\n\n- 收尾形态为用户 2026-12-13 亲定：活的最后一步＝把 dev 拉到本地跑测试 → 装空间 → 点一个开局；\n- 本机执行常设授权（2026-12-11，2026-12-12 经 muse-ops#159 扩清）：游戏本机运行／构建／测试与把游戏装进空间（Space 加载／实装）都在已放行之列，执行者不必为这类操作再请确认；\n- dev→main 落地**不在本包**：落地把关由用户与 bai0 另行（用户 2026-12-13 口径：搞好后再通知 bai0、另行落行再议）。\n\n## 范围（做了什么）\n\n- 把 muse-trpg 的 dev 拉到本地（注意仓已改名，remote 用新名 muse-trpg），跑全量测试（`bun run check:tier` 全量／里程碑档），结果留证回帖本单；\n- 将 dev 版游戏装进空间（走现行装机路径：Space 加载／实装），装机成功留证；\n- 点一个开局：新建局 → 开局会跑通（产物过存在性闸）→ 进入首段，全程留证（截图或日志指针回帖本单）。\n\n## 失败回路（不许在本包内修代码）\n\n- 全量测试红：按失败面回对应实施包修——在本单回帖指明回哪包、凭什么判，并给该包落回工行或子单；修完由原包复验，不在本包顺手改；\n- 装机失败：先查装机链路（值守／门铃／relay 类问题有前案，见 ops#342 相关板行与装机经验件）；查不清就落行升级，不许在本包里对装机链路大改；\n- 开局进不去首段：按现象归包（开局会产物问题回 M1、段循环问题回 M2、世界取用问题回 M5b），回帖指明归包与现象证据。\n\n## 明确不做什么\n\n- 不做 dev→main 落地；不在本包修任何代码（只验与回路）；不动老档（老档冻结口径不变）；不改任何判据。\n\n## 依赖\n\n活板行 blocked_by：M0、M1、M2、M3、M5a、M5b 全部六行完成才解锁。\nM4（证据门控复议）**不作前置**：它是不预先排期的复议包，其结论若产生施工另行成链，不挡收尾——此为拆分判断，留痕于此。\n\n## 关闭条件（证据）\n\n三项齐备才关：\n- 全量测试结果回帖（全过；或红项已全部按失败回路落行、且回帖说明红项不属本包责任面）；\n- 装空间成功证据回帖；\n- 开局进入首段证据回帖（开局会产物过闸＋首段已生成）。\n\n## 未决点\n\n- 装哪个空间、在谁的机器装：执行者按当时装机口径自决（现行白八装机线口径优先），留痕即可。其余无。\n",
+    "body": "> 板况：pool ready ｜ 板行 2187\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-trpg 设计稿《Agent 写小说系统·详细设计稿》§12 施工切分收尾（bai0 拆分，2026-12-13；收尾形态为用户 2026-12-13 亲定）\ndecider: pool\n```\n\n> 出处：设计稿正本 https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/agent-fiction-system-design-2026-12-13.md 。根依赖：改名总行 #2160（muse-ops#407）。本单是整条游戏改造链的最后一步。\n\n## 背景\n\n全部实施包（M0／M1／M2／M5a／M5b）与总验收（M3）完成后，新形态要真正落到用户手里。本包不验设计、不验单包，只验一件事：**dev 上的新形态游戏，能在本机跑全量测试、能装进空间、能点开一个新局进到首段**。这是全链唯一以「用户能玩到」为准的验收。\n\n## 依据\n\n- 收尾形态为用户 2026-12-13 亲定：活的最后一步＝把 dev 拉到本地跑测试 → 装空间 → 点一个开局；\n- 本机执行常设授权（2026-12-11，2026-12-12 经 muse-ops#159 扩清）：游戏本机运行／构建／测试与把游戏装进空间（Space 加载／实装）都在已放行之列，执行者不必为这类操作再请确认；\n- dev→main 落地**不在本包**：落地把关由用户与 bai0 另行（用户 2026-12-13 口径：搞好后再通知 bai0、另行落行再议）。\n\n## 范围（做了什么）\n\n- 把 muse-trpg 的 dev 拉到本地（注意仓已改名，remote 用新名 muse-trpg），跑全量测试（`bun run check:tier` 全量／里程碑档），结果留证回帖本单；\n- 将 dev 版游戏装进空间（走现行装机路径：Space 加载／实装），装机成功留证；\n- 点一个开局：新建局 → 开局会跑通（产物过存在性闸）→ 进入首段，全程留证（截图或日志指针回帖本单）。\n\n## 失败回路（不许在本包内修代码）\n\n- 全量测试红：按失败面回对应实施包修——在本单回帖指明回哪包、凭什么判，并给该包落回工行或子单；修完由原包复验，不在本包顺手改；\n- 装机失败：先查装机链路（值守／门铃／relay 类问题有前案，见 ops#342 相关板行与装机经验件）；查不清就落行升级，不许在本包里对装机链路大改；\n- 开局进不去首段：按现象归包（开局会产物问题回 M1、段循环问题回 M2、世界取用问题回 M5b），回帖指明归包与现象证据。\n\n## 明确不做什么\n\n- 不做 dev→main 落地；不在本包修任何代码（只验与回路）；不动老档（老档冻结口径不变）；不改任何判据。\n\n## 依赖\n\n活板行 blocked_by：M0、M1、M2、M3、M5a、M5b 全部六行完成才解锁。\nM4（证据门控复议）**不作前置**：它是不预先排期的复议包，其结论若产生施工另行成链，不挡收尾——此为拆分判断，留痕于此。\n\n## 关闭条件（证据）\n\n三项齐备才关：\n- 全量测试结果回帖（全过；或红项已全部按失败回路落行、且回帖说明红项不属本包责任面）；\n- 装空间成功证据回帖；\n- 开局进入首段证据回帖（开局会产物过闸＋首段已生成）。\n\n## 未决点\n\n- 装哪个空间、在谁的机器装：执行者按当时装机口径自决（现行白八装机线口径优先），留痕即可。其余无。\n",
     "created_at": "2026-12-13T09:36:10Z",
     "number": 416,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[设计拆分·收尾] 落地验收：dev 拉本地全量测试→装空间→点一个开局",
-    "updated_at": "2026-12-14T09:58:27Z",
+    "updated_at": "2026-12-14T09:59:53Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/416"
    },
    {
@@ -37867,262 +37867,42 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-14T09:43:08Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151541382935,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49257035034/job/151541382935"
-     },
-     {
-      "at": "2026-12-14T09:43:08Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151541222947,
+      "at": "2026-12-14T10:00:02Z",
+      "conclusion": "",
+      "head_sha": "f145f8b2e12e51598670c54a6f239df25edc68bd",
+      "id": 151551826687,
       "name": "clerk",
       "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49257035051/job/151541222947"
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49260126059/job/151551826687"
      },
      {
-      "at": "2026-12-14T09:42:43Z",
+      "at": "2026-12-14T10:00:05Z",
       "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151541221372,
+      "head_sha": "f145f8b2e12e51598670c54a6f239df25edc68bd",
+      "id": 151551743924,
       "name": "lint",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49257035119/job/151541221372"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49260126232/job/151551743924"
      },
      {
-      "at": "2026-12-14T09:38:54Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151538661192,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49256264000/job/151538661192"
-     },
-     {
-      "at": "2026-12-14T09:38:30Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151538599871,
+      "at": "2026-12-14T09:59:54Z",
+      "conclusion": "",
+      "head_sha": "f145f8b2e12e51598670c54a6f239df25edc68bd",
+      "id": 151551743792,
       "name": "shadow",
       "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49256264204/job/151538599871"
-     },
-     {
-      "at": "2026-12-14T09:38:21Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151538594908,
-      "name": "lint",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49256263956/job/151538594908"
-     },
-     {
-      "at": "2026-12-14T09:35:03Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151536303921,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49255590377/job/151536303921"
-     },
-     {
-      "at": "2026-12-14T09:34:44Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151536288293,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49255590376/job/151536288293"
-     },
-     {
-      "at": "2026-12-14T09:34:36Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151536287959,
-      "name": "lint",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49255590384/job/151536287959"
-     },
-     {
-      "at": "2026-12-14T09:28:02Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151532086411,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49254346093/job/151532086411"
-     },
-     {
-      "at": "2026-12-14T09:27:41Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151532082349,
-      "name": "lint",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49254346086/job/151532082349"
-     },
-     {
-      "at": "2026-12-14T09:27:46Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151532081957,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49254346101/job/151532081957"
-     },
-     {
-      "at": "2026-12-14T09:27:08Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151531657513,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49254215340/job/151531657513"
-     },
-     {
-      "at": "2026-12-14T09:26:54Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151531640650,
-      "name": "lint",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49254215288/job/151531640650"
-     },
-     {
-      "at": "2026-12-14T09:24:25Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151529833755,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49253676474/job/151529833755"
-     },
-     {
-      "at": "2026-12-14T09:23:58Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151529824685,
-      "name": "lint",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49253676476/job/151529824685"
-     },
-     {
-      "at": "2026-12-14T09:24:05Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151529824201,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49253676569/job/151529824201"
-     },
-     {
-      "at": "2026-12-14T09:20:18Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151527522014,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49252967868/job/151527522014"
-     },
-     {
-      "at": "2026-12-14T09:19:57Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151527418673,
-      "name": "lint",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49252967800/job/151527418673"
-     },
-     {
-      "at": "2026-12-14T09:19:23Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151526862739,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49252671298/job/151526862739"
-     },
-     {
-      "at": "2026-12-14T09:18:39Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151526518418,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49252671356/job/151526518418"
-     },
-     {
-      "at": "2026-12-14T09:18:18Z",
-      "conclusion": "failure",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151526409748,
-      "name": "lint",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49252671422/job/151526409748"
-     },
-     {
-      "at": "2026-12-14T09:17:40Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151526017059,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49252556857/job/151526017059"
-     },
-     {
-      "at": "2026-12-14T09:17:33Z",
-      "conclusion": "failure",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151526016737,
-      "name": "lint",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49252556859/job/151526016737"
-     },
-     {
-      "at": "2026-12-14T09:18:00Z",
-      "conclusion": "success",
-      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
-      "id": 151526016383,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49252556895/job/151526016383"
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49260126173/job/151551743792"
      }
     ],
     "checks_error": "",
-    "checks_head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
+    "checks_head_sha": "f145f8b2e12e51598670c54a6f239df25edc68bd",
     "created_at": "2026-12-14T09:17:18Z",
     "head_branch": "work/bai1/2878-meta-correct",
-    "head_pushed_at": "2026-12-14T09:16:40Z",
-    "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
+    "head_pushed_at": "2026-12-14T09:59:44Z",
+    "head_sha": "f145f8b2e12e51598670c54a6f239df25edc68bd",
     "mergeable": "unknown",
     "mergeable_since": "2026-12-14T09:55:28Z",
     "merged_at": "",
@@ -38130,7 +37910,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] team correct-meta 存量引用型meta订正命令（板行2878·裁定2816-A）",
-    "updated_at": "2026-12-14T09:55:28Z",
+    "updated_at": "2026-12-14T09:59:46Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/135",
     "verdicts": [
      {
@@ -38186,23 +37966,23 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-14T09:58:36Z",
-      "conclusion": "",
+      "at": "2026-12-14T09:58:47Z",
+      "conclusion": "success",
       "head_sha": "ae026e13df78e90d85f94fcd4170916291a34aa3",
       "id": 151550968499,
       "name": "lint",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49259899835/job/151550968499"
      },
      {
-      "at": "2026-12-14T09:58:36Z",
-      "conclusion": "",
+      "at": "2026-12-14T09:58:51Z",
+      "conclusion": "success",
       "head_sha": "ae026e13df78e90d85f94fcd4170916291a34aa3",
       "id": 151550965791,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49259899751/job/151550965791"
      },
      {
@@ -43326,14 +43106,21 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "open",
     "title": "[bai3] run_derived_cache 表本体退役：迁移 0108 整删表＋schema/引用清理（板行 2972，by940528-sudo/muse-ops#411 遗留，叠 #395 头待其先合入）",
-    "updated_at": "2026-12-14T09:56:59Z",
+    "updated_at": "2026-12-14T09:59:55Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/396",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-14T09:58:57Z",
+      "by": "by940528-sudo",
+      "head_sha": "764cb1ee",
+      "value": "approve"
+     }
+    ]
    }
   ]
  },
- "generated_at": 1797242323,
- "generated_at_iso": "2026-12-14T09:58:43Z",
+ "generated_at": 1797242405,
+ "generated_at_iso": "2026-12-14T10:00:05Z",
  "heartbeats": {
   "bai0": {
    "at": 1797241919,
@@ -43432,16 +43219,16 @@
    "used_pct": 85
   },
   "bai7": {
-   "at": 1797241484,
+   "at": 1797242391,
    "brief_gap": null,
    "brief_ver": "55",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4620,
+   "quota_rem": 3642,
    "reason": "",
    "reset_at": 1797606960,
-   "team_ver": "v37",
-   "used_pct": 61
+   "team_ver": "v38",
+   "used_pct": 62
   },
   "bai8": {
    "at": 1797242082,
@@ -43471,11 +43258,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 5,
-   "comments": 2,
-   "commits": 2,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 3
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -43483,20 +43270,20 @@
    "by940528-sudo/muse-math": 3,
    "by940528-sudo/muse-ops": 4,
    "by940528-sudo/muse-pings": 10,
-   "by940528-sudo/muse-trpg": 3
+   "by940528-sudo/muse-trpg": 6
   },
   "by_status": {
-   "200": 16,
+   "200": 19,
    "403": 3,
    "404": 5
   },
   "changed": {
    "issues": 4,
-   "prs": 2
+   "prs": 3
   },
-  "elapsed_ms": 3774,
+  "elapsed_ms": 4570,
   "errors": 0,
-  "total": 24
+  "total": 27
  },
  "rest_buckets": {
   "buckets": {
@@ -43505,6 +43292,7 @@
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -43512,19 +43300,21 @@
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}@muse-pings": 2,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "last_remaining": 3689,
+  "last_remaining": 3621,
   "last_reset": 1797244747,
-  "last_used": 1311,
-  "total": 24
+  "last_used": 1379,
+  "total": 27
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -43538,7 +43328,7 @@
     "review": 3,
     "rework": 4,
     "unblock": 4,
-    "work": 45
+    "work": 46
    },
    "inbox": {
     "bai1": 3,
@@ -43547,8 +43337,8 @@
     "bai6": 1,
     "bai8": 4
    },
-   "obligations": 58,
-   "pool": 38,
+   "obligations": 59,
+   "pool": 39,
    "proposals": {},
    "suspended": 2
   },
@@ -43568,7 +43358,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "326f6624223d1fa0a93c793e06935700915a5b3f30523e48b9174b771bee6333",
+ "shadow_hash": "2ccc979722291fbab04ec137af22bbb60f6d87b4a94f9a590547b358f2fc68e1",
  "shadow_state": {
   "02de2f3b565f": {
    "absent": 0,
@@ -43591,7 +43381,7 @@
     }
    },
    "shown": true,
-   "streak": 551
+   "streak": 552
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -43614,7 +43404,7 @@
     }
    },
    "shown": true,
-   "streak": 199
+   "streak": 200
   },
   "120a2f53b19c": {
    "absent": 0,
@@ -43637,7 +43427,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "135373264eee": {
    "absent": 0,
@@ -43660,7 +43450,7 @@
     }
    },
    "shown": true,
-   "streak": 199
+   "streak": 200
   },
   "148af0ecf427": {
    "absent": 0,
@@ -43683,7 +43473,39 @@
     }
    },
    "shown": true,
-   "streak": 548
+   "streak": 549
+  },
+  "1f38f09591de": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#135 认领后先留接审、审当前头",
+    "created_at": 1797242384.0,
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai1"
+    ],
+    "expand_at": 1797244184,
+    "id": "1f38f09591de",
+    "kind": "re-review",
+    "origin": "",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai2",
+     "bai4",
+     "bai6"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#135",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "20e8ad7327b3": {
    "absent": 0,
@@ -43706,7 +43528,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "24fd404ad239": {
    "absent": 0,
@@ -43729,7 +43551,7 @@
     }
    },
    "shown": true,
-   "streak": 786
+   "streak": 787
   },
   "3b457a4d706a": {
    "absent": 0,
@@ -43752,7 +43574,7 @@
     }
    },
    "shown": true,
-   "streak": 528
+   "streak": 529
   },
   "40583f0a1856": {
    "absent": 0,
@@ -43775,7 +43597,7 @@
     }
    },
    "shown": true,
-   "streak": 550
+   "streak": 551
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43798,7 +43620,7 @@
     }
    },
    "shown": true,
-   "streak": 966
+   "streak": 967
   },
   "481c3970e998": {
    "absent": 0,
@@ -43821,7 +43643,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "4ae0550f3a34": {
    "absent": 0,
@@ -43844,7 +43666,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "4b14c208dfd1": {
    "absent": 0,
@@ -43867,7 +43689,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43890,7 +43712,7 @@
     }
    },
    "shown": true,
-   "streak": 199
+   "streak": 200
   },
   "550c9f60f197": {
    "absent": 0,
@@ -43913,7 +43735,7 @@
     }
    },
    "shown": true,
-   "streak": 786
+   "streak": 787
   },
   "5ccf8fa80c71": {
    "absent": 0,
@@ -43936,10 +43758,10 @@
     }
    },
    "shown": true,
-   "streak": 525
+   "streak": 526
   },
   "5f09e1ad1701": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
@@ -43966,7 +43788,7 @@
    "obligation": {
     "assignee": "bai8",
     "command": "在办行续做",
-    "created_at": 1797242321.0,
+    "created_at": 1797242333.0,
     "evidence": "[设计拆分·M3] 总验收：五症状探针＋玩家侧盲对比＋D31 账目结算",
     "excluded": [],
     "id": "613d78e88de6",
@@ -43982,7 +43804,7 @@
     }
    },
    "shown": true,
-   "streak": 786
+   "streak": 787
   },
   "650c63e6bc06": {
    "absent": 0,
@@ -44005,7 +43827,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "660dd58838dd": {
    "absent": 0,
@@ -44028,7 +43850,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "6b60bc8af93f": {
    "absent": 0,
@@ -44051,7 +43873,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "6cf61bb25b68": {
    "absent": 0,
@@ -44074,7 +43896,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -44097,7 +43919,7 @@
     }
    },
    "shown": true,
-   "streak": 1615
+   "streak": 1616
   },
   "76d84be7b10b": {
    "absent": 0,
@@ -44117,8 +43939,8 @@
     "presentation": "targeted",
     "presented_to": [
      "bai2",
-     "bai7",
-     "bai6"
+     "bai6",
+     "bai7"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -44129,7 +43951,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "7b8ff0cbb2f9": {
    "absent": 0,
@@ -44152,7 +43974,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "7cda99a38e96": {
    "absent": 0,
@@ -44175,7 +43997,7 @@
     }
    },
    "shown": true,
-   "streak": 38
+   "streak": 39
   },
   "8389d2cae851": {
    "absent": 0,
@@ -44198,7 +44020,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -44221,7 +44043,7 @@
     }
    },
    "shown": true,
-   "streak": 1615
+   "streak": 1616
   },
   "8e5a82c5f502": {
    "absent": 0,
@@ -44244,7 +44066,7 @@
     }
    },
    "shown": true,
-   "streak": 786
+   "streak": 787
   },
   "91d8ce18b571": {
    "absent": 0,
@@ -44267,7 +44089,30 @@
     }
    },
    "shown": true,
-   "streak": 786
+   "streak": 787
+  },
+  "95109d4c2d53": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "by940528-sudo",
+    "command": "一审通过且 CI 全绿，审查者合入目标分支",
+    "created_at": 1797242337.0,
+    "evidence": "verdict approve by by940528-sudo",
+    "excluded": [],
+    "id": "95109d4c2d53",
+    "kind": "review",
+    "origin": "",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "CI 未全绿（在跑/读数未到），全绿后恢复合并",
+    "suspended": true,
+    "target": {
+     "ref": "by940528-sudo/muse-trpg#396",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "97d2729839a3": {
    "absent": 0,
@@ -44290,7 +44135,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "9861b9247a0a": {
    "absent": 0,
@@ -44313,7 +44158,7 @@
     }
    },
    "shown": true,
-   "streak": 181
+   "streak": 182
   },
   "9bb770160fef": {
    "absent": 0,
@@ -44336,7 +44181,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "a2956f287394": {
    "absent": 0,
@@ -44359,7 +44204,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -44382,7 +44227,7 @@
     }
    },
    "shown": true,
-   "streak": 363
+   "streak": 364
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -44405,10 +44250,10 @@
     }
    },
    "shown": true,
-   "streak": 180
+   "streak": 181
   },
   "a992844f0771": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai8",
     "claimed_row": 2991,
@@ -44454,7 +44299,7 @@
     }
    },
    "shown": true,
-   "streak": 786
+   "streak": 787
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -44477,7 +44322,7 @@
     }
    },
    "shown": true,
-   "streak": 1615
+   "streak": 1616
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -44500,7 +44345,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "ade6bd318625": {
    "absent": 0,
@@ -44523,7 +44368,7 @@
     }
    },
    "shown": true,
-   "streak": 1302
+   "streak": 1303
   },
   "adea53c6df02": {
    "absent": 0,
@@ -44546,7 +44391,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -44569,7 +44414,7 @@
     }
    },
    "shown": true,
-   "streak": 208
+   "streak": 209
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -44592,7 +44437,7 @@
     }
    },
    "shown": true,
-   "streak": 364
+   "streak": 365
   },
   "bbd2bf91e3c5": {
    "absent": 0,
@@ -44615,7 +44460,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "bc30eb22eba1": {
    "absent": 0,
@@ -44637,11 +44482,11 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bd332bba2415": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "command": "按打回意见返工推新头",
@@ -44684,7 +44529,7 @@
     }
    },
    "shown": true,
-   "streak": 967
+   "streak": 968
   },
   "c728d2834b3b": {
    "absent": 0,
@@ -44707,7 +44552,7 @@
     }
    },
    "shown": true,
-   "streak": 786
+   "streak": 787
   },
   "c9c68b403466": {
    "absent": 0,
@@ -44730,7 +44575,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -44753,7 +44598,7 @@
     }
    },
    "shown": true,
-   "streak": 180
+   "streak": 181
   },
   "ce60bacf48ae": {
    "absent": 0,
@@ -44776,7 +44621,7 @@
     }
    },
    "shown": true,
-   "streak": 184
+   "streak": 185
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -44799,7 +44644,7 @@
     }
    },
    "shown": true,
-   "streak": 1615
+   "streak": 1616
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -44822,7 +44667,7 @@
     }
    },
    "shown": true,
-   "streak": 180
+   "streak": 181
   },
   "e06ea0f55cdf": {
    "absent": 0,
@@ -44845,7 +44690,7 @@
     }
    },
    "shown": true,
-   "streak": 59
+   "streak": 60
   },
   "e21e178fcad9": {
    "absent": 0,
@@ -44868,7 +44713,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "f3dde9239288": {
    "absent": 0,
@@ -44891,7 +44736,7 @@
     }
    },
    "shown": true,
-   "streak": 528
+   "streak": 529
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -44914,7 +44759,7 @@
     }
    },
    "shown": true,
-   "streak": 717
+   "streak": 718
   },
   "fbcd82162726": {
    "absent": 0,
@@ -44937,7 +44782,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
@@ -44946,8 +44791,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T08:41:27Z",
   "by940528-sudo/muse-exp": "2026-12-14T07:58:26Z",
   "by940528-sudo/muse-math": "2026-12-14T09:56:04Z",
-  "by940528-sudo/muse-ops": "2026-12-14T09:58:36Z",
-  "by940528-sudo/muse-pings": "2026-12-14T09:55:28Z",
-  "by940528-sudo/muse-trpg": "2026-12-14T09:56:59Z"
+  "by940528-sudo/muse-ops": "2026-12-14T09:59:53Z",
+  "by940528-sudo/muse-pings": "2026-12-14T09:58:29Z",
+  "by940528-sudo/muse-trpg": "2026-12-14T09:59:55Z"
  }
 }
