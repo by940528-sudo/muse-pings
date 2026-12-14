@@ -2156,6 +2156,37 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
         self.assertIn("#2295", str(cm.exception))
         self.assertEqual(len(rows), 1)
 
+    def test_add_second_review_mark_warning(self):
+        # 板行 3117：add kind=review 标题含第二审语义但首标记未
+        # 被识别时当场提示（不拒绝落行）；[复审] 前缀行不提示。
+        rows = []
+        orig = (team.begin, team.commit)
+        team.begin = lambda me, write_stamp=False: T
+
+        def fake_commit(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.commit = fake_commit
+        try:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = team.cmd_add(
+                    "bai2", "pool", "[审] muse-pings PR #140 需二审"
+                    "不同人合入", "pings#140", [], kind="review")
+            self.assertEqual(rc, 0)
+            self.assertIn("二审标记未识别", buf.getvalue())
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = team.cmd_add(
+                    "bai2", "pool", "[复审] muse-pings PR #140 池两审"
+                    "第二审", "pings#140", [], kind="review")
+            self.assertEqual(rc, 0)
+            self.assertNotIn("二审标记未识别", buf.getvalue())
+        finally:
+            team.begin, team.commit = orig
+        self.assertEqual(len(rows), 2)  # 提示不拦截落行
+
     def test_retype_to_review_guarded(self):
         # 板行 2318 返工③：retype 转 review 是同类写时入口，
         # 同 ref 已有活一审行时拒绝且不改 kind；复审前缀行与
