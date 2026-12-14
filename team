@@ -409,8 +409,8 @@ def _summarize(data):
 
 
 def api_write_once(path, content, message, branch=None, known_sha=None):
-    """无条件写一个文件一次（先 GET 现行 sha 再 PUT——只用于本人戳文件
-    这类无条件覆盖安全的场景）。branch 非空时 sha 与 PUT 都对该分支
+    """无条件写一个文件一次（默认先 GET 现行 sha 再 PUT，known_sha
+    非空时跳过 GET——只用于本人戳文件这类无条件覆盖安全的场景）。branch 非空时 sha 与 PUT 都对该分支
     （戳写 stamps 孤儿分支）。known_sha 非空（read_state 刚 fetch 的
     stamps 树 blob sha，板行 3270）时跳过 GET 直接 PUT，冲突由
     api_write 重试轮回退 GET 路径。返回 (ok, status, detail)。"""

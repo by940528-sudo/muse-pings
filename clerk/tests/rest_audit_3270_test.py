@@ -216,6 +216,20 @@ class DeriveCacheTest(unittest.TestCase):
             self.tmp.name, "bai8", T + doorbell.DERIVE_CACHE_SEC + 1)
         self.assertEqual(len(self.calls), 2)
 
+    def test_malformed_cache_shape_rederives(self):
+        # 合法 JSON 但非 dict / 字段非 list 的坏档：走现算不冒泡
+        for bad in ("[1, 2]",
+                    json.dumps({"member": "bai8",
+                                "generated_at": self.generated,
+                                "at": T, "mine": "x", "pool": [],
+                                "suspended": [], "degraded": []})):
+            with open(doorbell._derive_cache_path(self.tmp.name, "bai8"),
+                      "w", encoding="utf-8") as f:
+                f.write(bad)
+            r = doorbell.world_inbox_full(self.tmp.name, "bai8", T)
+            self.assertEqual(r["mine"], [{"id": "m1"}])
+        self.assertEqual(len(self.calls), 2)
+
     def test_new_world_generation_rederives(self):
         doorbell.world_inbox_full(self.tmp.name, "bai8", T)
         self.generated = T - 1800  # world 已推进（仍过期）

@@ -261,11 +261,15 @@ def _derive_cache_read(root, member, now, generated):
             doc = json.load(f)
     except Exception:
         return None
+    if not isinstance(doc, dict):
+        return None  # 合法 JSON 但非 dict 的坏档同样走现算，不冒泡
     if (doc.get("member") != member
             or doc.get("generated_at") != generated
             or not isinstance(doc.get("at"), (int, float))
             or now - doc["at"] > DERIVE_CACHE_SEC
-            or doc["at"] > now):
+            or doc["at"] > now
+            or not all(isinstance(doc.get(k), list)
+                       for k in ("mine", "pool", "suspended", "degraded"))):
         return None
     return doc
 
