@@ -450,10 +450,18 @@ def commit(fn, message, retries=5):
         for row, expect in writes:
             ok, status, detail = api_cas_write(
                 row_path(row["id"]), dump_row(row), message, expect)
-            if not ok and expect is None and status in (422, 409):
+            if (not ok and expect is None and status in (422, 409)
+                    and len(writes) == 1):
                 # 新建行号被并发 add 抢先（评审第四节便宜事 3）：只把该行
                 # id 改为当前最大值+1 重试创建，不整笔重读全表——抢号是
                 # add 最高频的冲突形态，整笔重读要再付一遍读路成本。
+                # 但只许单行写集就地改号：多行写集（如 add --supersedes
+                # 同笔终结旧行＋rewiring 下游）里其余行已按旧号算好
+                # superseded_by／blocked_by／rewired_to，就地改号会让
+                # 它们仍指旧号（2026-12-14 板行 2650 被 2761 取代、
+                # 1497 却 rewired_to=2760 无关审查行，ops#310 板行
+                # 2763）。多行写集撞号一律走下方整笔重读重算，fn 以
+                # 最终行号重算全部引用，不逐字段打补丁改写。
                 for _bump in range(5):
                     row["id"] = teamlib.next_row_id(rows, ARCHIVED_IDS)
                     ok, status, detail = api_cas_write(

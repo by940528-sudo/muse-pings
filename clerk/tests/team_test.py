@@ -547,6 +547,72 @@ class WritePathTest(unittest.TestCase):
         self.assertEqual(calls["read"], 1)  # 没有整笔重读
         self.assertEqual(calls["put"], 2)
 
+    def test_supersedes_create_conflict_rereads_final_id_everywhere(self):
+        # 板行 2763（ops#310）：add --supersedes 新行号被并发抢先
+        # （2760→2761）时旧实现就地改号，下游 rewiring 与旧行
+        # superseded_by 仍写旧号。多行写集撞号必须整笔重读重算，
+        # 全部引用用最终行号；单行写集仍走上一条便宜路。
+        calls = {"read": 0}
+        puts = []  # (path, content, ok)
+
+        def fresh_rows(with_concurrent):
+            rows = [mkrow(id=10, owner="bai2", ref="ops#310"),
+                    mkrow(id=20, owner="pool", ref="ops#310",
+                          blocked_by=[10])]
+            if with_concurrent:
+                # 并发 add 已抢先落了 21（无关行）
+                rows.append(mkrow(id=21, owner="pool", ref="ops#999"))
+            return rows
+
+        def fake_read_state():
+            calls["read"] += 1
+            return fresh_rows(calls["read"] > 1), {}, {}, {}
+
+        def fake_cas(path, content, message, expect):
+            if expect is None and path == "board/21.tsv":
+                puts.append((path, content, False))
+                return False, 422, "already exists"
+            puts.append((path, content, True))
+            return True, 201 if expect is None else 200, ""
+
+        def fn(rows, stamps, shas):
+            # 仿 cmd_add --supersedes：新号取 max+1，同笔终结旧行
+            # ＋rewiring 下游，写集为多行
+            nid = teamlib.next_row_id(rows, team.ARCHIVED_IDS)
+            row = mkrow(id=nid, owner="pool", ref="ops#310")
+            olds, rewired = team.apply_supersedes(
+                rows, row, [10], "bai1", T)
+            rows.append(row)
+            writes = [(row, None)] + [
+                (r, "sha") for r in olds + [r for r, _hit in rewired]]
+            return writes, (row, olds, rewired)
+
+        orig_read, orig_cas = team.read_state, team.api_cas_write
+        team.read_state, team.api_cas_write = fake_read_state, fake_cas
+        try:
+            with mock.patch("time.sleep", lambda _s: None):
+                (row, olds, rewired), _rows, _stamps = team.commit(
+                    fn, "test add --supersedes")
+        finally:
+            team.read_state, team.api_cas_write = orig_read, orig_cas
+        self.assertEqual(calls["read"], 2)  # 多行写集撞号整笔重读
+        self.assertEqual(row["id"], 22)  # 最终行号（21 已被并发占用）
+        self.assertEqual(
+            teamlib.parse_meta(olds[0]["meta"])["superseded_by"], "22")
+        down = rewired[0][0]
+        self.assertEqual(down["blocked_by"], [22])
+        self.assertEqual(
+            teamlib.parse_meta(down["meta"])["rewired_to"], "22")
+        # 落盘内容同口径：成功写里无一处引用被抢走的 21，
+        # 且 21 的创建只失败一次、未被本笔写成
+        ok_puts = {p: c for p, c, ok in puts if ok}
+        self.assertEqual(
+            sorted(ok_puts),
+            ["board/10.tsv", "board/20.tsv", "board/22.tsv"])
+        self.assertIn("superseded_by=22", ok_puts["board/10.tsv"])
+        self.assertIn("rewired_to=22", ok_puts["board/20.tsv"])
+        self.assertNotIn("21", ok_puts["board/20.tsv"].split("\t")[3])
+
     def test_read_state_reads_disk_after_reset(self):
         import tempfile
         tmp = tempfile.mkdtemp()
