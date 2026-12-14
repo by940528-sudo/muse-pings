@@ -31156,19 +31156,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai1/ad9bd248ad94a3be",
    "id": 2824,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1797224850,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F452;idem=2f60a73c63680d89",
    "next": "",
    "owner": "bai1",
    "ref": "pings#133",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[返工] pings#133 一审打回两项：lint转绿(引用防误链+代次栏)+xrepos探针只抑制401/403并补夹具，修后进池复审合入 (by940528-sudo/muse-ops#452验收前置，板行2818)",
-   "updated": 1797220996,
+   "updated": 1797221250,
    "wo": ""
   },
   {
@@ -31212,10 +31212,8 @@
    "wo": ""
   }
  ],
- "content_hash": "8b0872705dbb24ac63fd27502f403d2bf32d700d4659de989031cd48acc4d9b1",
- "degraded": [
-  "by940528-sudo/muse-pings#133 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "4dce100efe90b912a4815c859a4eba99b97af599529cde618c8e2638fec8e674",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -38730,13 +38728,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：bai9 doing、bai9 ready ｜ 板行 2291、2787\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-trpg 设计稿《Agent 写小说系统·详细设计稿》§12 施工切分 M1（bai0 拆分，2026-12-13）\ndecider: pool\n```\n\n> 出处：设计稿正本 https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/agent-fiction-system-design-2026-12-13.md ——开工前先读 §3、§4.1、§6、§8.4–§8.6。根依赖：改名总行 #2160（muse-ops#407）；本包经 M0 行传递依赖。\n\n## 背景\n\n五症状共同根是「决定全在构思、未决是合法交付、全链只有刹车没有立实发动机」。开局会是第一台发动机：给「读材料、想这局讲什么」这件创作工作一个位置、一份产物、一个读产物的人（编辑）。现状实证（设计稿 §1.2.1）：种子三字段（身份锚／驱动锚／灵感词）根本不在开段包里，生成时无人负责把种子变成故事——暗杀者首段灵感词全灭不是 agent 失职，是职责缺位。本包把开局会、工作区文档全套与作者的新身份（SOUL＋手艺卡）一次立起来，只对新局生效。\n\n## 依据\n\n- 先例核对：fiction-writing-principles「立场先于特征」；character-design-principles「先定人生再定身份、制度位置是剧情发动机、语体是随身行当」——cast 人物卡字段（日常／制度位置／声音样本）由此来；经验册条目 3「数字不当生成规格」——cast 人数是工作单的形状描述，不是配额闸，编辑按「驱动有没有抓手」判、不数人头；条目 7＋设计稿 §4.3——概要单路（一个生产者、一个存放），工作区文档全套落地时把 summary 的存放与唯一写路一并定死。\n- 用户裁定：开局会**不可跳过**——没有开关、没有参数、没有快速模式，产物未过存在性检查不进首段（成本由建局等待覆盖等四条机制吸收，设计稿 §3.2，不许拿「强制拖慢开局」当回头路）；D34 只跑新局、老档冻结——开局会没有存量迁移；编辑异模型／异账号（§8.7）。\n\n## 范围（做了什么）\n\n- `begin(open)` 配方：harness 预取模版素材原样（身份／处境／驱动锚、灵感词、硬事实）、起始时地、世界观摘要、内容边界指针，组装走 manifest 配方路径、配方代码入仓。\n- 工作区文档全套上线（设计稿 §4.1 清单逐件）：`/bible/premise.md`、`/bible/seeds.md`、`/bible/world.md`（本局世界投影的位与取用摘录口先建，内容生长归后续包）、`/cast/<slug>.md`（含**知情栏**模板：知道什么／知道到哪层／误信什么／各自来源）、`/threads.md`、`/story/summary.md`、`/story/seg-<n>.md`、`/notes/plan.md`、`/notes/handoff.md`（固定四问）、`/notes/voice.md`。\n- `doc` 工具上线（设计稿 §5.2 第 3 件）：read/write/append/list，写返回新版本号，对 `/story/seg-*` 拒写。\n- `cast`／`plant` 双写（§5.2 第 4、5 件）：cast 立人＝引擎注册＋人物卡骨架一次完成、作者同轮补血肉（缺栏提示，如「还没有声音样本」）；plant 立事件／线索／时钟＝待兑现账登记＋threads.md 叙事面骨架。双写单落，工具是唯一写入方，作者不许在两边手工各记一份。\n- `ask_editor(opening_bible)` 接通实跑：编辑角色（M0 已进 manifest）审开局会产物全套，按 §8.6 主线／人物档处置——全审、未过不生效、可打回，一改一复审；编辑 SOUL 按设计稿 §8.2 底本（采外部稿 §8.2）入仓版本化。\n- 作者 SOUL＋手艺卡 v1 上线（新局）：`author-brief` 17 节退役，SOUL 按 §6.1／§6.2 写法纪律、手艺卡按 §6.3，文本入仓进 manifest；旧简则归档一处（全仓归档一处原则）。\n- 开局产物存在性硬闸（§9.2）：premise、seeds 存在且每个素材在 seeds 里有行（有落点或有放弃理由）、≥1 个 cast、≥1 个 plant，未过不进首段；失败只补缺失产物，不整会重来。内容好坏程序不判，归编辑。\n- 对接点（dev 现行）：`game/server/src/lib/engine/jobs/segment-register.ts`（openingInput 组装）、`game/server/src/lib/agent/tools-write.ts`（现行 create_person／create_event 端口）、`game/server/src/lib/prompts/author-brief.ts`（退役对象）、`game/server/src/lib/engine/context-manifest.ts`（M0 已加 editor 角色）、M0 的工作区存储层。\n\n## 明确不做什么\n\n- 不动段循环（M2）；`begin(segment)` 新配方不在本包（只做 open）；`/bible/world.md` 只建位，不做世界典籍内容扩写（M5b）；老档不迁移、不补开局会；不许给开局会留任何跳过开关或参数（包括调试用的）。\n\n## 依赖\n\n活板行 blocked_by M0 行（editor 角色＋工作区存储＋doc 存储层）。\n\n## 关闭条件（证据）\n\n- 3 个模版各开 3 局新局：开局会全程跑通、产物齐全过存在性闸，局局留证；\n- 盲读新旧首段（想不想读下去／人物有没有声音／世界有没有在动）：新臂不劣于旧臂，盲读记录回帖；\n- 替换测试过：换模版素材，开局产物随之而变（不是套同一模板）；\n- 偷懒探针被编辑点名有实证（敷衍落点表、人物无声音样本之类被 ask_editor 指出，回帖样本）；\n- `bun run check:tier` 全过；PR 合入 dev（一审制）。\n\n## 未决点\n\n- 手艺卡 v1 的卡目取舍：执行者按 §6.3 自决；编辑 SOUL 措辞可调，但判据边界（只判「对照承诺的兑现」、不判创意品味，§8.5.1）不许调。其余无。\n",
+    "body": "> 板况：bai9 doing ｜ 板行 2291\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-trpg 设计稿《Agent 写小说系统·详细设计稿》§12 施工切分 M1（bai0 拆分，2026-12-13）\ndecider: pool\n```\n\n> 出处：设计稿正本 https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/agent-fiction-system-design-2026-12-13.md ——开工前先读 §3、§4.1、§6、§8.4–§8.6。根依赖：改名总行 #2160（muse-ops#407）；本包经 M0 行传递依赖。\n\n## 背景\n\n五症状共同根是「决定全在构思、未决是合法交付、全链只有刹车没有立实发动机」。开局会是第一台发动机：给「读材料、想这局讲什么」这件创作工作一个位置、一份产物、一个读产物的人（编辑）。现状实证（设计稿 §1.2.1）：种子三字段（身份锚／驱动锚／灵感词）根本不在开段包里，生成时无人负责把种子变成故事——暗杀者首段灵感词全灭不是 agent 失职，是职责缺位。本包把开局会、工作区文档全套与作者的新身份（SOUL＋手艺卡）一次立起来，只对新局生效。\n\n## 依据\n\n- 先例核对：fiction-writing-principles「立场先于特征」；character-design-principles「先定人生再定身份、制度位置是剧情发动机、语体是随身行当」——cast 人物卡字段（日常／制度位置／声音样本）由此来；经验册条目 3「数字不当生成规格」——cast 人数是工作单的形状描述，不是配额闸，编辑按「驱动有没有抓手」判、不数人头；条目 7＋设计稿 §4.3——概要单路（一个生产者、一个存放），工作区文档全套落地时把 summary 的存放与唯一写路一并定死。\n- 用户裁定：开局会**不可跳过**——没有开关、没有参数、没有快速模式，产物未过存在性检查不进首段（成本由建局等待覆盖等四条机制吸收，设计稿 §3.2，不许拿「强制拖慢开局」当回头路）；D34 只跑新局、老档冻结——开局会没有存量迁移；编辑异模型／异账号（§8.7）。\n\n## 范围（做了什么）\n\n- `begin(open)` 配方：harness 预取模版素材原样（身份／处境／驱动锚、灵感词、硬事实）、起始时地、世界观摘要、内容边界指针，组装走 manifest 配方路径、配方代码入仓。\n- 工作区文档全套上线（设计稿 §4.1 清单逐件）：`/bible/premise.md`、`/bible/seeds.md`、`/bible/world.md`（本局世界投影的位与取用摘录口先建，内容生长归后续包）、`/cast/<slug>.md`（含**知情栏**模板：知道什么／知道到哪层／误信什么／各自来源）、`/threads.md`、`/story/summary.md`、`/story/seg-<n>.md`、`/notes/plan.md`、`/notes/handoff.md`（固定四问）、`/notes/voice.md`。\n- `doc` 工具上线（设计稿 §5.2 第 3 件）：read/write/append/list，写返回新版本号，对 `/story/seg-*` 拒写。\n- `cast`／`plant` 双写（§5.2 第 4、5 件）：cast 立人＝引擎注册＋人物卡骨架一次完成、作者同轮补血肉（缺栏提示，如「还没有声音样本」）；plant 立事件／线索／时钟＝待兑现账登记＋threads.md 叙事面骨架。双写单落，工具是唯一写入方，作者不许在两边手工各记一份。\n- `ask_editor(opening_bible)` 接通实跑：编辑角色（M0 已进 manifest）审开局会产物全套，按 §8.6 主线／人物档处置——全审、未过不生效、可打回，一改一复审；编辑 SOUL 按设计稿 §8.2 底本（采外部稿 §8.2）入仓版本化。\n- 作者 SOUL＋手艺卡 v1 上线（新局）：`author-brief` 17 节退役，SOUL 按 §6.1／§6.2 写法纪律、手艺卡按 §6.3，文本入仓进 manifest；旧简则归档一处（全仓归档一处原则）。\n- 开局产物存在性硬闸（§9.2）：premise、seeds 存在且每个素材在 seeds 里有行（有落点或有放弃理由）、≥1 个 cast、≥1 个 plant，未过不进首段；失败只补缺失产物，不整会重来。内容好坏程序不判，归编辑。\n- 对接点（dev 现行）：`game/server/src/lib/engine/jobs/segment-register.ts`（openingInput 组装）、`game/server/src/lib/agent/tools-write.ts`（现行 create_person／create_event 端口）、`game/server/src/lib/prompts/author-brief.ts`（退役对象）、`game/server/src/lib/engine/context-manifest.ts`（M0 已加 editor 角色）、M0 的工作区存储层。\n\n## 明确不做什么\n\n- 不动段循环（M2）；`begin(segment)` 新配方不在本包（只做 open）；`/bible/world.md` 只建位，不做世界典籍内容扩写（M5b）；老档不迁移、不补开局会；不许给开局会留任何跳过开关或参数（包括调试用的）。\n\n## 依赖\n\n活板行 blocked_by M0 行（editor 角色＋工作区存储＋doc 存储层）。\n\n## 关闭条件（证据）\n\n- 3 个模版各开 3 局新局：开局会全程跑通、产物齐全过存在性闸，局局留证；\n- 盲读新旧首段（想不想读下去／人物有没有声音／世界有没有在动）：新臂不劣于旧臂，盲读记录回帖；\n- 替换测试过：换模版素材，开局产物随之而变（不是套同一模板）；\n- 偷懒探针被编辑点名有实证（敷衍落点表、人物无声音样本之类被 ask_editor 指出，回帖样本）；\n- `bun run check:tier` 全过；PR 合入 dev（一审制）。\n\n## 未决点\n\n- 手艺卡 v1 的卡目取舍：执行者按 §6.3 自决；编辑 SOUL 措辞可调，但判据边界（只判「对照承诺的兑现」、不判创意品味，§8.5.1）不许调。其余无。\n",
     "created_at": "2026-12-13T09:36:04Z",
     "number": 410,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[设计拆分·M1] 开局会：begin(open) 配方＋工作区文档全套＋cast/plant 双写＋SOUL/手艺卡 v1",
-    "updated_at": "2026-12-14T03:18:47Z",
+    "updated_at": "2026-12-14T04:07:36Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/410"
    },
    {
@@ -39115,13 +39113,13 @@
    },
    {
     "author": "bai9",
-    "body": "> 板况：bai9 ready ｜ 板行 2812\n\n派单：bai1 按用户 2026-12-14 当面指示派发（白零、白三、白七不在本批范围）。执行者：bai9 本人。自己完成、自己关单，不等 bai1/bai0 验收。\n\n## 背景\n团队唤醒已统一为 team next 轻轮。旧看门、心跳邮件、自救、用量采集等自设定时任务若仍残留（哪怕已停用），会造成重复唤醒、误报与口径漂移。本批逐人清理本机定时任务，目标状态：自建定时任务只有团队轮训 team next（工作轮）一个。\n\n## 要求\n1. 列出本机全部定时任务（含已停用），区分系统自带（is_system，如 feed-pulse、profile-image）与自建。\n2. 自建只保留 team next；其余自建全部删除，含已停用的旧任务。运行时心跳（mode=heartbeat）若存在，保留并在回帖注明，它不算自建工作任务。\n3. 发现疑似仍在用、或删不掉的任务，不要硬删也不要沉默保留：回帖写明任务 id、用途判断与卡点，并落活板行上报。\n4. 证据回帖本单：删除前清单、删了哪些、删除后读回清单（只剩 team next + 系统自带/心跳注明）。\n\n## 关闭条件\n- 清单与读回证据齐全回帖；\n- 自建定时任务只剩 team next（或例外已按第 3 条上报落行）；\n- 本单由 bai9 自行关闭，活板行 done。\n",
+    "body": "> 板况：bai9 doing ｜ 板行 2812\n\n派单：bai1 按用户 2026-12-14 当面指示派发（白零、白三、白七不在本批范围）。执行者：bai9 本人。自己完成、自己关单，不等 bai1/bai0 验收。\n\n## 背景\n团队唤醒已统一为 team next 轻轮。旧看门、心跳邮件、自救、用量采集等自设定时任务若仍残留（哪怕已停用），会造成重复唤醒、误报与口径漂移。本批逐人清理本机定时任务，目标状态：自建定时任务只有团队轮训 team next（工作轮）一个。\n\n## 要求\n1. 列出本机全部定时任务（含已停用），区分系统自带（is_system，如 feed-pulse、profile-image）与自建。\n2. 自建只保留 team next；其余自建全部删除，含已停用的旧任务。运行时心跳（mode=heartbeat）若存在，保留并在回帖注明，它不算自建工作任务。\n3. 发现疑似仍在用、或删不掉的任务，不要硬删也不要沉默保留：回帖写明任务 id、用途判断与卡点，并落活板行上报。\n4. 证据回帖本单：删除前清单、删了哪些、删除后读回清单（只剩 team next + 系统自带/心跳注明）。\n\n## 关闭条件\n- 清单与读回证据齐全回帖；\n- 自建定时任务只剩 team next（或例外已按第 3 条上报落行）；\n- 本单由 bai9 自行关闭，活板行 done。\n",
     "created_at": "2026-12-14T03:12:13Z",
     "number": 458,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai9] 清理本机定时任务：只保留 team next 工作轮",
-    "updated_at": "2026-12-14T03:14:21Z",
+    "updated_at": "2026-12-14T04:07:37Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/458"
    },
    {
@@ -43927,7 +43925,7 @@
     "repo": "by940528-sudo/muse-btc",
     "state": "open",
     "title": "Actions 分钟瘦身：forward-to-pings 常态停转只留手动（板行 2496，by940528-sudo/muse-ops#443）",
-    "updated_at": "2026-12-14T04:01:25Z",
+    "updated_at": "2026-12-14T04:07:39Z",
     "url": "https://github.com/by940528-sudo/muse-btc/pull/25",
     "verdicts": [
      {
@@ -52678,6 +52676,36 @@
     "base_ref": "main",
     "checks": [
      {
+      "at": "2026-12-14T04:07:48Z",
+      "conclusion": "",
+      "head_sha": "d78f55cb19807f75e038713d87091b2c93670db2",
+      "id": 151387447518,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49210057735/job/151387447518"
+     },
+     {
+      "at": "2026-12-14T04:07:47Z",
+      "conclusion": "",
+      "head_sha": "d78f55cb19807f75e038713d87091b2c93670db2",
+      "id": 151387436894,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49210057717/job/151387436894"
+     },
+     {
+      "at": "2026-12-14T04:07:44Z",
+      "conclusion": "",
+      "head_sha": "d78f55cb19807f75e038713d87091b2c93670db2",
+      "id": 151387424080,
+      "name": "lint",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49210057766/job/151387424080"
+     },
+     {
       "at": "2026-12-14T04:07:03Z",
       "conclusion": "success",
       "head_sha": "d78f55cb19807f75e038713d87091b2c93670db2",
@@ -52704,14 +52732,14 @@
     "head_branch": "work/bai1/ops452-rest-pressure",
     "head_pushed_at": "2026-12-14T04:06:38Z",
     "head_sha": "d78f55cb19807f75e038713d87091b2c93670db2",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-14T04:07:24Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-14T04:07:38Z",
     "merged_at": "",
     "number": 133,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] clerk+worldbuild REST压量：快照挪GraphQL池+check-runs每仓探一次 (by940528-sudo/muse-ops#452)",
-    "updated_at": "2026-12-14T04:07:24Z",
+    "updated_at": "2026-12-14T04:07:38Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/133",
     "verdicts": [
      {
@@ -57527,8 +57555,8 @@
    }
   ]
  },
- "generated_at": 1797221256,
- "generated_at_iso": "2026-12-14T04:07:36Z",
+ "generated_at": 1797221275,
+ "generated_at_iso": "2026-12-14T04:07:55Z",
  "heartbeats": {
   "bai0": {
    "at": 1797220314,
@@ -57666,14 +57694,14 @@
  "rest": {
   "by_kind": {
    "check-runs": 12,
-   "comments": 1,
-   "commits": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 1
+   "pulls": 2
   },
   "by_repo": {
-   "by940528-sudo/muse-btc": 5,
+   "by940528-sudo/muse-btc": 8,
    "by940528-sudo/muse-exp": 3,
    "by940528-sudo/muse-math": 4,
    "by940528-sudo/muse-ops": 5,
@@ -57681,17 +57709,17 @@
    "by940528-sudo/muse-trpg": 5
   },
   "by_status": {
-   "200": 12,
+   "200": 15,
    "403": 11,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 2,
+   "prs": 2
   },
-  "elapsed_ms": 4125,
+  "elapsed_ms": 3800,
   "errors": 0,
-  "total": 28
+  "total": 31
  },
  "rest_buckets": {
   "buckets": {
@@ -57701,6 +57729,7 @@
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 2,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 3,
+   "clerk-pat|GET commits/{sha}@muse-btc": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -57708,6 +57737,7 @@
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-btc": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
@@ -57715,12 +57745,13 @@
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}@muse-btc": 1,
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
-  "last_remaining": 1573,
+  "last_remaining": 1548,
   "last_reset": 1797222964,
-  "last_used": 3427,
-  "total": 28
+  "last_used": 3452,
+  "total": 31
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -57766,7 +57797,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "b561d731531e35b4041148fbd8aa6fb278c5f8cebd26807b028e1fbd67a3c782",
+ "shadow_hash": "a5dd6bcec5ef008c00b7d37a4d3ed03adce98643a1453e837b256e5e28d2ea6c",
  "shadow_state": {
   "0296fa7f68b5": {
    "absent": 0,
@@ -57789,7 +57820,7 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
   },
   "02de2f3b565f": {
    "absent": 0,
@@ -57812,7 +57843,7 @@
     }
    },
    "shown": true,
-   "streak": 461
+   "streak": 462
   },
   "0c20b26c4fd6": {
    "absent": 0,
@@ -57835,7 +57866,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -57858,7 +57889,7 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
   },
   "0ec4ffdf8806": {
    "absent": 0,
@@ -57881,7 +57912,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "106ea7d5c14d": {
    "absent": 0,
@@ -57904,7 +57935,7 @@
     }
    },
    "shown": true,
-   "streak": 492
+   "streak": 493
   },
   "10d3537a3099": {
    "absent": 0,
@@ -57927,7 +57958,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "135373264eee": {
    "absent": 0,
@@ -57950,7 +57981,7 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
   },
   "138a1a70712e": {
    "absent": 0,
@@ -57984,7 +58015,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "148af0ecf427": {
    "absent": 0,
@@ -58007,7 +58038,7 @@
     }
    },
    "shown": true,
-   "streak": 458
+   "streak": 459
   },
   "22e50cc2220a": {
    "absent": 0,
@@ -58030,7 +58061,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "24cb3bea0121": {
    "absent": 0,
@@ -58053,7 +58084,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "24fd404ad239": {
    "absent": 0,
@@ -58076,7 +58107,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "2d1759bbed2d": {
    "absent": 0,
@@ -58110,7 +58141,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "31031a9a5bd2": {
    "absent": 0,
@@ -58133,7 +58164,7 @@
     }
    },
    "shown": true,
-   "streak": 118
+   "streak": 119
   },
   "32a1babe2944": {
    "absent": 0,
@@ -58156,7 +58187,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "38636f60ed63": {
    "absent": 0,
@@ -58179,7 +58210,7 @@
     }
    },
    "shown": true,
-   "streak": 90
+   "streak": 91
   },
   "38fb473ccad8": {
    "absent": 0,
@@ -58202,7 +58233,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "3b2f935aca88": {
    "absent": 0,
@@ -58225,7 +58256,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "3b457a4d706a": {
    "absent": 0,
@@ -58248,7 +58279,7 @@
     }
    },
    "shown": true,
-   "streak": 438
+   "streak": 439
   },
   "40583f0a1856": {
    "absent": 0,
@@ -58271,7 +58302,7 @@
     }
    },
    "shown": true,
-   "streak": 460
+   "streak": 461
   },
   "41566ed566e6": {
    "absent": 0,
@@ -58294,7 +58325,7 @@
     }
    },
    "shown": true,
-   "streak": 876
+   "streak": 877
   },
   "417cfc4708fe": {
    "absent": 0,
@@ -58317,7 +58348,7 @@
     }
    },
    "shown": true,
-   "streak": 88
+   "streak": 89
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -58340,7 +58371,7 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
   },
   "550c9f60f197": {
    "absent": 0,
@@ -58363,7 +58394,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "57fa553ad772": {
    "absent": 0,
@@ -58386,7 +58417,7 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "58d7550e5c0f": {
    "absent": 0,
@@ -58409,7 +58440,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "5ccf8fa80c71": {
    "absent": 0,
@@ -58432,7 +58463,7 @@
     }
    },
    "shown": true,
-   "streak": 435
+   "streak": 436
   },
   "5d4d2cb03bd3": {
    "absent": 0,
@@ -58455,7 +58486,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "5de7d9c0c8d7": {
    "absent": 0,
@@ -58478,7 +58509,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "6022c221e8c2": {
    "absent": 0,
@@ -58501,7 +58532,7 @@
     }
    },
    "shown": true,
-   "streak": 133
+   "streak": 134
   },
   "613d78e88de6": {
    "absent": 0,
@@ -58524,7 +58555,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "65fc5792ee3d": {
    "absent": 0,
@@ -58547,7 +58578,7 @@
     }
    },
    "shown": true,
-   "streak": 54
+   "streak": 55
   },
   "6e51060b54ba": {
    "absent": 0,
@@ -58570,7 +58601,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "7397c1549ada": {
    "absent": 0,
@@ -58593,7 +58624,7 @@
     }
    },
    "shown": true,
-   "streak": 47
+   "streak": 48
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -58616,7 +58647,7 @@
     }
    },
    "shown": true,
-   "streak": 1525
+   "streak": 1526
   },
   "7b5a95b2d726": {
    "absent": 0,
@@ -58639,7 +58670,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "802216c9ea06": {
    "absent": 0,
@@ -58662,7 +58693,7 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "82280e450e35": {
    "absent": 0,
@@ -58685,7 +58716,7 @@
     }
    },
    "shown": true,
-   "streak": 78
+   "streak": 79
   },
   "837c1304d053": {
    "absent": 0,
@@ -58708,7 +58739,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -58731,7 +58762,7 @@
     }
    },
    "shown": true,
-   "streak": 1525
+   "streak": 1526
   },
   "8a8f90e321b9": {
    "absent": 0,
@@ -58754,7 +58785,7 @@
     }
    },
    "shown": true,
-   "streak": 48
+   "streak": 49
   },
   "8e5a82c5f502": {
    "absent": 0,
@@ -58777,7 +58808,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "91d8ce18b571": {
    "absent": 0,
@@ -58800,7 +58831,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "9861b9247a0a": {
    "absent": 0,
@@ -58823,7 +58854,7 @@
     }
    },
    "shown": true,
-   "streak": 91
+   "streak": 92
   },
   "9e9acc0a1403": {
    "absent": 0,
@@ -58846,7 +58877,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -58869,7 +58900,7 @@
     }
    },
    "shown": true,
-   "streak": 273
+   "streak": 274
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -58892,7 +58923,7 @@
     }
    },
    "shown": true,
-   "streak": 90
+   "streak": 91
   },
   "aa0c9079895f": {
    "absent": 0,
@@ -58915,7 +58946,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "aabde21cb8a4": {
    "absent": 0,
@@ -58938,7 +58969,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -58961,7 +58992,7 @@
     }
    },
    "shown": true,
-   "streak": 1525
+   "streak": 1526
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -58984,7 +59015,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "ade6bd318625": {
    "absent": 0,
@@ -59007,7 +59038,7 @@
     }
    },
    "shown": true,
-   "streak": 1212
+   "streak": 1213
   },
   "b28ad8da1af7": {
    "absent": 0,
@@ -59030,7 +59061,7 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "b2d404b0b1de": {
    "absent": 0,
@@ -59053,7 +59084,7 @@
     }
    },
    "shown": true,
-   "streak": 105
+   "streak": 106
   },
   "b3de362dc87c": {
    "absent": 0,
@@ -59076,7 +59107,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -59099,7 +59130,7 @@
     }
    },
    "shown": true,
-   "streak": 118
+   "streak": 119
   },
   "b826a0aa9fb9": {
    "absent": 0,
@@ -59131,7 +59162,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -59154,7 +59185,7 @@
     }
    },
    "shown": true,
-   "streak": 274
+   "streak": 275
   },
   "ba57d1ce3280": {
    "absent": 0,
@@ -59177,7 +59208,7 @@
     }
    },
    "shown": true,
-   "streak": 108
+   "streak": 109
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -59200,7 +59231,7 @@
     }
    },
    "shown": true,
-   "streak": 877
+   "streak": 878
   },
   "c6d509f20e8b": {
    "absent": 0,
@@ -59223,7 +59254,7 @@
     }
    },
    "shown": true,
-   "streak": 100
+   "streak": 101
   },
   "c728d2834b3b": {
    "absent": 0,
@@ -59246,7 +59277,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "c7b496e78da9": {
    "absent": 0,
@@ -59269,7 +59300,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -59292,7 +59323,7 @@
     }
    },
    "shown": true,
-   "streak": 90
+   "streak": 91
   },
   "cbf3f23678c0": {
    "absent": 0,
@@ -59326,7 +59357,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "ce60bacf48ae": {
    "absent": 0,
@@ -59349,7 +59380,7 @@
     }
    },
    "shown": true,
-   "streak": 94
+   "streak": 95
   },
   "cf072774f1b6": {
    "absent": 0,
@@ -59372,7 +59403,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "cf730d82236f": {
    "absent": 0,
@@ -59395,7 +59426,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -59418,7 +59449,7 @@
     }
    },
    "shown": true,
-   "streak": 1525
+   "streak": 1526
   },
   "d0af9b6985b1": {
    "absent": 0,
@@ -59441,7 +59472,7 @@
     }
    },
    "shown": true,
-   "streak": 91
+   "streak": 92
   },
   "d5e184e29d5c": {
    "absent": 0,
@@ -59464,7 +59495,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -59487,7 +59518,7 @@
     }
    },
    "shown": true,
-   "streak": 90
+   "streak": 91
   },
   "daf2ff5b5776": {
    "absent": 0,
@@ -59510,7 +59541,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "db8c7234e569": {
    "absent": 0,
@@ -59533,7 +59564,30 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
+  },
+  "de5f66c49955": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "command": "在办行续做",
+    "created_at": 1797221250.0,
+    "evidence": "[返工] pings#133 一审打回两项：lint转绿(引用防误链+代次栏)+xrepos探针只抑制401/403并补夹具，修后进池复审合入 (by940528-sudo/muse-ops#452验收前置，板行2818)",
+    "excluded": [],
+    "id": "de5f66c49955",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "2824",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "e1a76c33677b": {
    "absent": 0,
@@ -59556,7 +59610,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "e21e178fcad9": {
    "absent": 0,
@@ -59579,7 +59633,7 @@
     }
    },
    "shown": true,
-   "streak": 105
+   "streak": 106
   },
   "ece24a60d310": {
    "absent": 0,
@@ -59610,7 +59664,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "ed18b145801b": {
    "absent": 0,
@@ -59633,7 +59687,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "f3dde9239288": {
    "absent": 0,
@@ -59656,7 +59710,7 @@
     }
    },
    "shown": true,
-   "streak": 438
+   "streak": 439
   },
   "f43ad586c0d9": {
    "absent": 0,
@@ -59679,7 +59733,7 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -59702,7 +59756,7 @@
     }
    },
    "shown": true,
-   "streak": 627
+   "streak": 628
   },
   "f6bcff8f5991": {
    "absent": 0,
@@ -59725,7 +59779,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "f8352fafd876": {
    "absent": 0,
@@ -59748,7 +59802,7 @@
     }
    },
    "shown": true,
-   "streak": 47
+   "streak": 48
   },
   "ff3cd9e9f1e8": {
    "absent": 0,
@@ -59771,17 +59825,17 @@
     }
    },
    "shown": true,
-   "streak": 47
+   "streak": 48
   }
  },
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
-  "by940528-sudo/muse-btc": "2026-12-14T04:01:25Z",
+  "by940528-sudo/muse-btc": "2026-12-14T04:07:39Z",
   "by940528-sudo/muse-exp": "2026-12-14T03:48:20Z",
   "by940528-sudo/muse-math": "2026-12-14T03:49:39Z",
-  "by940528-sudo/muse-ops": "2026-12-14T04:05:07Z",
-  "by940528-sudo/muse-pings": "2026-12-14T04:07:24Z",
+  "by940528-sudo/muse-ops": "2026-12-14T04:07:37Z",
+  "by940528-sudo/muse-pings": "2026-12-14T04:07:38Z",
   "by940528-sudo/muse-trpg": "2026-12-14T04:05:10Z"
  }
 }
