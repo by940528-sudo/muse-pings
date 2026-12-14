@@ -35,6 +35,17 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
 只写收件箱＋退出码，避免弄脏本机克隆工作区）。已有未 done 的
 巡查行不重落；转空时自动收尾未认领（ready）的巡查行，doing 的
 不抢（认领者已接手，由其 done）。
+
+整跳检出（板行 3294，归因 by940528-sudo/muse-ops#310 板行
+3271）：同轮读 stamps 分支近 26h 戳史，wholeskip 唯一判据检出
+同人 24h 内整跳头条 ≥3 次，--emit-row 时自动落 kind=check 行
+给本人（owner=本人、src=patrol-wholeskip）核 cron schedule 与
+戳 next_interval_min 一致并改档读回，带冷却防刷（未 done 不
+重落、done 后 24h 内不再落）。检出结果进收件箱 whole_skip 段
+并打印机读行 `patrol_wholeskip ...`；stamps 读不到记 error
+披露、不当干净也不假报检出（不单独触发池巡查行，避免本地
+非 git 根目录误唤醒；Actions 先 fetch stamps 分支保证可读）。
+整跳仍计头条，判定口径不变。
 """
 import argparse
 import hashlib
@@ -46,6 +57,7 @@ import time
 import urllib.request
 
 import teamlib
+import wholeskip
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 MODES = ("script", "off")
@@ -103,10 +115,10 @@ def decide(payload):
     return bool(reasons), reasons
 
 
-def findings_hash(payload):
+def findings_hash(payload, whole_skip=None):
     """收件箱内容哈希：只含判读实质（findings 关键字段＋unknown
-    计数），不含 generated_at——内容没变就不重写收件箱、不产生
-    提交 churn。"""
+    计数＋整跳检出逐人计数），不含 generated_at——内容没变就
+    不重写收件箱、不产生提交 churn。"""
     items = sorted(
         [f.get("category") or "", f.get("row_id"), f.get("owner") or "",
          f.get("ref") or "", f.get("waiting_on") or ""]
@@ -116,9 +128,15 @@ def findings_hash(payload):
          f.get("broadcast_deadline"),
          f.get("affected_row_ids") or []]
         for f in payload.get("expected_waiting") or ())
+    ws = whole_skip or {}
+    ws_items = sorted(
+        [m, v.get("count_24h")] for m, v in
+        (ws.get("members") or {}).items())
     canon = json.dumps(
         {"findings": items, "expected_waiting": exp_items,
-         "unknown": unknown_count(payload.get("disclosures"))},
+         "unknown": unknown_count(payload.get("disclosures")),
+         "whole_skip": ws_items,
+         "whole_skip_error": bool(ws.get("error"))},
         ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(canon.encode()).hexdigest()
 
@@ -183,15 +201,31 @@ def render_md(inbox):
     if notes:
         lines += ["", "## 读不到（不当干净）", ""]
         lines += [f"- {n}" for n in notes]
+    ws = inbox.get("whole_skip") or {}
+    if ws.get("members") or ws.get("error"):
+        lines += ["", "## 整跳检出（24h 内 ≥3 次落行给本人，"
+                  "板行 3294）", ""]
+        for m, v in sorted((ws.get("members") or {}).items()):
+            lines.append(
+                f"- {m}：整跳 {v['count_24h']} 次/24h，最近间隔 "
+                f"{v['last_gap_min']}min≈{v['last_multiple']}×"
+                f"{v['last_interval_min']}min 档；建议：核本机 "
+                f"team-next cron schedule 与戳 next_interval_min "
+                f"一致并改档读回，证据回帖 "
+                f"by940528-sudo/muse-ops#310")
+        if ws.get("error"):
+            lines.append(f"- 整跳检出 unknown：{ws['error']}"
+                         "（不当干净）")
     lines += ["", "处置完 done 巡查行（src=patrol-stuck）；"
               "巡查转空会自动收尾未认领行。开关 patrol-mode.txt"
               "（script/off）。"]
     return "\n".join(lines) + "\n"
 
 
-def write_inbox(inbox_dir, payload, wake, reasons, now, rest=None):
+def write_inbox(inbox_dir, payload, wake, reasons, now, rest=None,
+                whole_skip=None):
     """写收件箱 json+md；内容哈希未变不重写。返回 (changed, inbox)。"""
-    h = findings_hash(payload)
+    h = findings_hash(payload, whole_skip)
     json_path = os.path.join(inbox_dir, "patrol.json")
     if os.path.isfile(json_path):
         try:
@@ -215,6 +249,7 @@ def write_inbox(inbox_dir, payload, wake, reasons, now, rest=None):
         "disclosures": payload.get("disclosures") or {},
         "error": payload.get("error"),
         "rest": rest or {"delta": None, "unknown": "未测"},
+        "whole_skip": whole_skip or wholeskip.summarize({}),
     }
     os.makedirs(inbox_dir, exist_ok=True)
     for path, text in ((json_path, json.dumps(
@@ -343,6 +378,16 @@ def rest_delta(before, after):
             "reset": after["reset"]}
 
 
+def detect_whole_skip(root, now):
+    """读 stamps 历史并检出整跳。返回 (detections, summary)。
+
+    读不到时 detections 为空、summary.error 披露——不当干净、
+    不假报检出（板行 3294）。"""
+    stamps, error = wholeskip.load_stamp_history(root, now)
+    detections = wholeskip.detect(stamps, now) if not error else {}
+    return detections, wholeskip.summarize(detections, error)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="脚本巡查（ops#261 Phase 0）")
     ap.add_argument("--mode", choices=MODES, default=None,
@@ -368,9 +413,10 @@ def main(argv=None):
     payload = run_stuck(os.path.join(args.root, "team"))
     rest = rest_delta(rest_before, rate_limit_core())
     wake, reasons = decide(payload)
+    detections, ws_summary = detect_whole_skip(args.root, now)
     changed, inbox = write_inbox(
         os.path.join(args.root, "inbox"), payload, wake, reasons, now,
-        rest=rest)
+        rest=rest, whole_skip=ws_summary)
     print(f"巡查 {'非空' if wake else '空'}："
           f"{'；'.join(reasons) if reasons else '无卡住项'}"
           f"（收件箱{'已更新' if changed else '未变'} "
@@ -380,12 +426,27 @@ def main(argv=None):
               rest.get("delta"), rest.get("used_before"),
               rest.get("used_after"), rest.get("remaining_after"),
               rest.get("unknown") or ""))
+    ws_actions = []
     if args.emit_row:
         act = apply_board(os.path.join(args.root, "board"),
                           os.path.join(args.root, "board-archive"),
                           wake, inbox["hash"], now)
         print(f"巡查行动作：{act}")
-    return EXIT_WAKE if wake else EXIT_EMPTY
+        if detections:
+            ws_actions = wholeskip.apply_rows(
+                os.path.join(args.root, "board"),
+                os.path.join(args.root, "board-archive"),
+                detections, now)
+            print(f"整跳行动作：{ws_actions}")
+    print("patrol_wholeskip members=%s counts=%s rows=%s error=%s" % (
+        ",".join(sorted(detections)) or "-",
+        ",".join(f"{m}:{len(h)}" for m, h in
+                 sorted(detections.items())) or "-",
+        ",".join(f"{a['member']}:{a['action']}"
+                 + (f"#{a['row_id']}" if a.get("row_id") else "")
+                 for a in ws_actions) or "-",
+        ws_summary.get("error") or ""))
+    return EXIT_WAKE if (wake or detections) else EXIT_EMPTY
 
 
 if __name__ == "__main__":

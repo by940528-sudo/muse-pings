@@ -44,10 +44,13 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import teamlib  # noqa: E402
+import wholeskip  # noqa: E402
 
-SCRIPT_VERSION = ("metrics_phase0 v2 (ops#261 Phase 0, 裁定 "
+SCRIPT_VERSION = ("metrics_phase0 v3 (ops#261 Phase 0, 裁定 "
                   "7652436091; v2 板行 3084 修同 epoch 排序崩溃"
-                  "与派生延迟 src 配对覆盖，见 ops#300)")
+                  "与派生延迟 src 配对覆盖，见 ops#300; v3 板行 "
+                  "3294 排队段逐人拆整跳 vs 不规则，判据正本 "
+                  "wholeskip.py，判定口径不变)")
 JST = timezone(timedelta(hours=9))
 RELAY_RE = re.compile(
     r"转达用户|请 bai0 转达|经 bai0 转达|请转达|转达件|decider[:=] ?user")
@@ -131,20 +134,62 @@ def is_empty_round(rows, member):
 def queue_delays(stamps):
     """排队延迟：stamps 为单人时刻升序的戳 dict 列表。
     delay = 本戳 round_gap - 上一戳 next_interval_min*60（秒）。
-    返回逐轮记录（含覆盖标记）；旧戳无字段者 delay=None。"""
+    返回逐轮记录（含覆盖标记）；旧戳无字段者 delay=None。
+    整跳形态标注走 wholeskip 唯一判据（板行 3294）：间隔
+    ≈档位整数倍（±2min、≥2 倍）为整跳，判定口径不变、
+    整跳仍计头条。"""
     out = []
     for prev, cur in zip(stamps, stamps[1:]):
         gap = cur.get("round_gap")
         if gap is None:
             gap = cur["epoch"] - prev["epoch"]
         interval = prev.get("next_interval_min")
+        whole, multiple = wholeskip.classify_gap(gap, interval)
         out.append({
             "epoch": cur["epoch"], "gap_sec": gap,
             "prev_interval_min": interval,
             "delay_sec": (gap - interval * 60
                           if interval is not None else None),
+            "whole_skip": whole, "gap_multiple": multiple,
         })
     return out
+
+
+def queue_split(records):
+    """覆盖轮记录（带 member）-> 头条整跳/不规则拆分。
+
+    头条口径不变（间隔≤2h 且 delay>5min）；整跳为形态子类，
+    不规则=头条-整跳。逐人给覆盖/头条/整跳/不规则/整跳占比，
+    总量给整跳占比——归因不再靠临时脚本（板行 3271/3294）。"""
+    by_member = {}
+    for r in records:
+        m = by_member.setdefault(r["member"], {
+            "covered_rounds": 0, "headline_count": 0,
+            "whole_skip_count": 0, "irregular_count": 0})
+        m["covered_rounds"] += 1
+        if r["gap_sec"] <= wholeskip.HEADLINE_MAX_GAP_SEC \
+                and r["delay_sec"] is not None \
+                and r["delay_sec"] > wholeskip.HEADLINE_MIN_DELAY_SEC:
+            m["headline_count"] += 1
+            if r.get("whole_skip"):
+                m["whole_skip_count"] += 1
+            else:
+                m["irregular_count"] += 1
+    for m in by_member.values():
+        m["whole_skip_share_of_headline"] = (
+            m["whole_skip_count"] / m["headline_count"]
+            if m["headline_count"] else None)
+    headline = sum(m["headline_count"] for m in by_member.values())
+    whole = sum(m["whole_skip_count"] for m in by_member.values())
+    return {
+        "headline_whole_skip_count": whole,
+        "headline_irregular_count": headline - whole,
+        "whole_skip_share_of_headline": (
+            whole / headline if headline else None),
+        "by_member": dict(sorted(
+            by_member.items(),
+            key=lambda kv: (-kv[1]["headline_count"], kv[0]))),
+    }
 
 
 def _is_blocked(row, path):
@@ -1408,6 +1453,7 @@ def measure(clone, board_rev, stamps_rev, until, days, api,
             if rec["delay_sec"] is None:
                 continue
             queue_covered += 1
+            rec["member"] = member
             queue_all.append(rec)
     queue_head = [r for r in queue_all if r["gap_sec"] <= 2 * 3600
                   and r["delay_sec"] > 5 * 60]
@@ -1447,10 +1493,16 @@ def measure(clone, board_rev, stamps_rev, until, days, api,
                 1 for r in queue_all if r["gap_sec"] <= 2 * 3600
                 and r["delay_sec"] > 15 * 60),
             "positive_delay_min_gap_le2h": summarize(queue_pos),
+            # 板行 3294：头条逐人拆整跳 vs 不规则（判定口径
+            # 不变，整跳仍计头条；判据正本 wholeskip.py）
+            **queue_split(queue_all),
             "note": "delay=round_gap−上一戳 next_interval_min"
                     "×60；>2h 归停跳不算排队；主动离线/额度暂停"
                     "与被堵不可机械区分，为上界；旧戳无 "
-                    "next_interval_min 者剔除计覆盖率"},
+                    "next_interval_min 者剔除计覆盖率；整跳=间隔"
+                    "≈档位整数倍（±2min、≥2倍，整拍 coalesced "
+                    "或 cron schedule 与档位不符），不规则=头条"
+                    "-整跳，整跳仍计头条不改判定口径"},
     }
 
     # ----- 7. 文员逐日分钟 -----
@@ -1616,6 +1668,19 @@ def render_md(r):
         r["parent_round"]
     clerk = r["clerk_actions"]
     empty = nxt["empty_rounds_state_criterion"]
+    # 板行 3294：排队头条逐人拆整跳/不规则（旧 JSON 无此段时
+    # 显式 unknown，不崩、不编造）
+    _q = par["queue_delay"]
+    _split_members = "；".join(
+        f"{m} 整跳{v['whole_skip_count']}/不规则{v['irregular_count']}"
+        for m, v in (_q.get("by_member") or {}).items()
+        if v["headline_count"]) or "无头条"
+    queue_split_md = (
+        f"整跳 {_q['headline_whole_skip_count']} 轮"
+        f"（占头条 {_fr(_q['whole_skip_share_of_headline'])}）、"
+        f"不规则 {_q['headline_irregular_count']} 轮；逐人 "
+        f"{_split_members}"
+        if "headline_whole_skip_count" in _q else "整跳拆分 unknown")
     lines += [
         f"| 明确转达（下限） | {relay['explicit_count']} 件，"
         f"占新建行 {_fr(relay['explicit_ratio_of_new_rows'])} | "
@@ -1671,6 +1736,7 @@ def render_md(r):
         f"| 排队延迟 | 头条（间隔≤2h 且延迟>5min）"
         f"{par['queue_delay']['headline_gap_le2h_delay_gt5min_count']} 轮，"
         f">15min {par['queue_delay']['delay_gt15min_count']} 轮，"
+        f"{queue_split_md}，"
         f"正延迟分钟 {_fs(par['queue_delay']['positive_delay_min_gap_le2h'])} | "
         f"覆盖 {par['queue_delay']['covered_rounds']}/"
         f"{par['queue_delay']['rounds_in_window']} 轮 |",
