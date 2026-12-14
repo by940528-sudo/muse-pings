@@ -12399,15 +12399,15 @@
    "holder": "bai4/f681968e469c53ad",
    "id": 3312,
    "kind": "work",
-   "lease_until": 1797291889,
+   "lease_until": 1797294299,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fpull%2F482%23issuecomment-7714625492;dispatched=1797284705",
-   "next": "PR by940528-sudo/muse-pings#158 新头f5e4ea07已推(首审打回五条返工齐,mergeable=true);等池两审复审新头(派生义务进池,作者不手工落审行);派生审行出现则gate挂blocked_by之,合入读回后done本行并回帖by940528-sudo/muse-ops#482;下轮复查",
+   "next": "PR by940528-sudo/muse-pings#158 新头eb8561b5已推(复审打回三条返工齐:同步main解冲突TEAM_VER v49/混合绑头时序判/独立自审记录附PR正文,mergeable=true);等池两审复审新头(派生义务进池,作者不手工落审行);派生审行出现则gate挂blocked_by之,合入读回后done本行并回帖by940528-sudo/muse-ops#482;下轮复查",
    "owner": "bai4",
    "ref": "ops#482",
    "src": "",
    "state": "doing",
    "title": "[机制修复·派生第二审适格] 大件复核打回返工后确认复核须原复核者(超时回收落池才扩),但派生第二审呈现/claim只排除作者与当前approver、未编码原复核者约束,致bai10误认领板行3308(已交接bai1行3310)。修derive/presentation/claim同调判据:确认复核阶段定向原复核者、未超时他人claim硬拒并明示原因、超时扩呈现口径与spec一致;构造样本验收(原复核者可认领/他人未超时拒/超时扩呈现),PR向muse-pings main交池两审,证据回帖by940528-sudo/muse-ops#482;同类误认领凭机械判据不再发生",
-   "updated": 1797288289,
+   "updated": 1797290699,
    "wo": ""
   },
   {
@@ -12966,7 +12966,7 @@
    "wo": ""
   }
  ],
- "content_hash": "3ca2972b022795efd4638367956636fa1bc349e45a83b756f0b8613f569e1d32",
+ "content_hash": "5606288eea9807a5e53990b5741e2df93610544ac748ce27dc1a9dbcbbc7b15a",
  "degraded": [],
  "facts": {
   "branches": [
@@ -36888,13 +36888,33 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-14T23:24:09Z",
+      "at": "2026-12-14T23:24:58Z",
       "conclusion": "",
+      "head_sha": "eb8561b54b3fe2fcdeea54f226aeb1bc285d422e",
+      "id": 152114358323,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49419033421/job/152114358323"
+     },
+     {
+      "at": "2026-12-14T23:24:52Z",
+      "conclusion": "",
+      "head_sha": "eb8561b54b3fe2fcdeea54f226aeb1bc285d422e",
+      "id": 152114303122,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49419033410/job/152114303122"
+     },
+     {
+      "at": "2026-12-14T23:24:54Z",
+      "conclusion": "success",
       "head_sha": "eb8561b54b3fe2fcdeea54f226aeb1bc285d422e",
       "id": 152113876740,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49418929177/job/152113876740"
      },
      {
@@ -36914,14 +36934,14 @@
     "head_branch": "work/bai4/3312-confirm-reviewer",
     "head_pushed_at": "2026-12-14T23:24:00Z",
     "head_sha": "eb8561b54b3fe2fcdeea54f226aeb1bc285d422e",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-14T23:24:03Z",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-14T23:24:52Z",
     "merged_at": "",
     "number": 158,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai4] 派生第二审确认复核适格：原复核者定向呈现+claim硬拒（by940528-sudo/muse-ops#482 板行3312）",
-    "updated_at": "2026-12-14T23:24:39Z",
+    "updated_at": "2026-12-14T23:24:52Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/158",
     "verdicts": [
      {
@@ -42356,8 +42376,8 @@
    }
   ]
  },
- "generated_at": 1797290680,
- "generated_at_iso": "2026-12-14T23:24:40Z",
+ "generated_at": 1797290702,
+ "generated_at_iso": "2026-12-14T23:25:02Z",
  "heartbeats": {
   "bai0": {
    "at": 1797290531,
@@ -42372,12 +42392,12 @@
    "used_pct": 38
   },
   "bai1": {
-   "at": 1797288847,
+   "at": 1797290694,
    "brief_gap": null,
    "brief_ver": "61",
    "degraded": false,
-   "next_interval_min": 45,
-   "quota_rem": 4428,
+   "next_interval_min": 15,
+   "quota_rem": 3775,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v47",
@@ -42396,16 +42416,16 @@
    "used_pct": 44
   },
   "bai11": {
-   "at": 1797289460,
+   "at": 1797290697,
    "brief_gap": null,
    "brief_ver": "61",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4239,
+   "quota_rem": 3775,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v48",
-   "used_pct": 8
+   "used_pct": 9
   },
   "bai2": {
    "at": 1797290125,
@@ -42530,7 +42550,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3344,
+  "elapsed_ms": 4130,
   "errors": 0,
   "total": 22
  },
@@ -42555,9 +42575,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 3787,
+  "last_remaining": 3760,
   "last_reset": 1797291640,
-  "last_used": 1213,
+  "last_used": 1240,
   "total": 22
  },
  "shadow": {
@@ -43007,20 +43027,20 @@
     "review": 1,
     "rework": 4,
     "unblock": 2,
-    "work": 28
+    "work": 27
    },
    "graph_edges": 31,
    "graph_unknown": 0,
    "graph_unsatisfied": 26,
    "inbox": {
     "bai0": 1,
-    "bai11": 3,
+    "bai11": 2,
     "bai4": 1,
     "bai5": 1,
     "bai6": 3,
     "by940528-sudo": 2
    },
-   "obligations": 39,
+   "obligations": 38,
    "pool": 28,
    "proposals": {},
    "suspended": 0
@@ -43033,7 +43053,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "f5f72bd133a06b3bde628948a84f4793435925be2e84f0eb73c791a2faecdfdc",
+ "shadow_hash": "1b3d10b11cd2603cffda217350221928dbc2b113482aa7b4eacd342a1c0eff5a",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -43056,7 +43076,7 @@
     }
    },
    "shown": true,
-   "streak": 395
+   "streak": 396
   },
   "05f991c12323": {
    "absent": 0,
@@ -43079,7 +43099,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "09943794c461": {
    "absent": 0,
@@ -43102,7 +43122,7 @@
     }
    },
    "shown": true,
-   "streak": 66
+   "streak": 67
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -43125,7 +43145,7 @@
     }
    },
    "shown": true,
-   "streak": 657
+   "streak": 658
   },
   "170026c6a418": {
    "absent": 0,
@@ -43148,7 +43168,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "18d0423c7092": {
    "absent": 0,
@@ -43171,7 +43191,7 @@
     }
    },
    "shown": true,
-   "streak": 222
+   "streak": 223
   },
   "38c0aa87f017": {
    "absent": 0,
@@ -43194,30 +43214,7 @@
     }
    },
    "shown": true,
-   "streak": 26
-  },
-  "39bdf691db43": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "在办行续做",
-    "created_at": 1797289538.0,
-    "evidence": "[机制修复] 文员计轮更新覆盖 done 竞态：板行3331 done提交c86eedbef后3秒被文员update 404baa68e覆盖回doing（加rounds=1，rounds_src=c7716516523），重跑done才恢复；修clerk/team写路使计轮等元数据更新不得复活已done行（CAS冲突重读合并保留state/lease，覆盖整类同窗写），加并发模拟测试（done与rounds同窗两序均终态done且rounds保留），PR交池两审合入main，证据回帖by940528-sudo/muse-pings#159；关闭条件：修复合入读回+测试绿+同类还会不会再发生凭机制答清",
-    "excluded": [],
-    "id": "39bdf691db43",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3335",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 28
+   "streak": 27
   },
   "4041c2cd4f04": {
    "absent": 0,
@@ -43240,7 +43237,7 @@
     }
    },
    "shown": true,
-   "streak": 198
+   "streak": 199
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43263,7 +43260,7 @@
     }
    },
    "shown": true,
-   "streak": 1424
+   "streak": 1425
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -43286,7 +43283,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "462d7e107582": {
    "absent": 0,
@@ -43309,7 +43306,7 @@
     }
    },
    "shown": true,
-   "streak": 66
+   "streak": 67
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43332,7 +43329,7 @@
     }
    },
    "shown": true,
-   "streak": 657
+   "streak": 658
   },
   "6a3b06d1b89c": {
    "absent": 0,
@@ -43361,7 +43358,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "74194c3ea8d6": {
    "absent": 0,
@@ -43384,7 +43381,7 @@
     }
    },
    "shown": true,
-   "streak": 66
+   "streak": 67
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -43407,14 +43404,14 @@
     }
    },
    "shown": true,
-   "streak": 79
+   "streak": 80
   },
   "9906dee9cc18": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797288289.0,
+    "created_at": 1797290699.0,
     "evidence": "[机制修复·派生第二审适格] 大件复核打回返工后确认复核须原复核者(超时回收落池才扩),但派生第二审呈现/claim只排除作者与当前approver、未编码原复核者约束,致bai10误认领板行3308(已交接bai1行3310)。修derive/presentation/claim同调判据:确认复核阶段定向原复核者、未超时他人claim硬拒并明示原因、超时扩呈现口径与spec一致;构造样本验收(原复核者可认领/他人未超时拒/超时扩呈现),PR向muse-pings main交池两审,证据回帖by940528-sudo/muse-ops#482;同类误认领凭机械判据不再发生",
     "excluded": [],
     "id": "9906dee9cc18",
@@ -43430,7 +43427,7 @@
     }
    },
    "shown": true,
-   "streak": 111
+   "streak": 112
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43453,7 +43450,7 @@
     }
    },
    "shown": true,
-   "streak": 821
+   "streak": 822
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43476,7 +43473,7 @@
     }
    },
    "shown": true,
-   "streak": 222
+   "streak": 223
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43499,7 +43496,7 @@
     }
    },
    "shown": true,
-   "streak": 638
+   "streak": 639
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43522,7 +43519,7 @@
     }
    },
    "shown": true,
-   "streak": 597
+   "streak": 598
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43545,7 +43542,7 @@
     }
    },
    "shown": true,
-   "streak": 1760
+   "streak": 1761
   },
   "b1fc73608464": {
    "absent": 0,
@@ -43568,7 +43565,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "b3970c5cadca": {
    "absent": 0,
@@ -43591,7 +43588,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43614,7 +43611,7 @@
     }
    },
    "shown": true,
-   "streak": 666
+   "streak": 667
   },
   "b777a41aa439": {
    "absent": 0,
@@ -43637,7 +43634,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43660,7 +43657,7 @@
     }
    },
    "shown": true,
-   "streak": 822
+   "streak": 823
   },
   "bbd5312bf13f": {
    "absent": 0,
@@ -43683,7 +43680,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -43706,7 +43703,7 @@
     }
    },
    "shown": true,
-   "streak": 1425
+   "streak": 1426
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -43729,7 +43726,7 @@
     }
    },
    "shown": true,
-   "streak": 258
+   "streak": 259
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43752,7 +43749,7 @@
     }
    },
    "shown": true,
-   "streak": 638
+   "streak": 639
   },
   "cda2e8a4607d": {
    "absent": 0,
@@ -43783,7 +43780,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43806,7 +43803,7 @@
     }
    },
    "shown": true,
-   "streak": 2073
+   "streak": 2074
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -43829,7 +43826,7 @@
     }
    },
    "shown": true,
-   "streak": 638
+   "streak": 639
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43852,7 +43849,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "f3dcc9c32977": {
    "absent": 0,
@@ -43883,7 +43880,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43906,7 +43903,7 @@
     }
    },
    "shown": true,
-   "streak": 1175
+   "streak": 1176
   },
   "f63e1da71bdc": {
    "absent": 0,
@@ -43929,7 +43926,7 @@
     }
    },
    "shown": true,
-   "streak": 214
+   "streak": 215
   },
   "fca5868ec744": {
    "absent": 0,
@@ -43960,7 +43957,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
@@ -43970,7 +43967,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-14T19:45:40Z",
   "by940528-sudo/muse-ops": "2026-12-14T23:19:49Z",
-  "by940528-sudo/muse-pings": "2026-12-14T23:24:39Z",
+  "by940528-sudo/muse-pings": "2026-12-14T23:24:52Z",
   "by940528-sudo/muse-trpg": "2026-12-14T23:15:44Z"
  }
 }
