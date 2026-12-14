@@ -21,18 +21,15 @@ REST 实测：stuck 前后各读一次 CLERK_GH_TOKEN 的 /rate_limit
 机读行 `patrol_rest ...`；令牌缺失/读不到记 unknown，
 不编造。令牌只读环境变量，不打印、不落文件。
 
-关停开关（旧巡查保留一个 Phase，回滚路径）：仓内 patrol-mode.txt
-一行 script|legacy|off，环境变量 TEAM_PATROL_MODE 与 --mode 可
-覆盖（优先级 --mode > 环境变量 > 文件 > script）。
-  script  新巡查（默认）：如上。
-  legacy  切回旧巡查：本脚本不写收件箱、不落行；本地调用退出码
-          11 通知调度方按旧方式唤醒 LLM 扫板，Actions 侧只留
-          summary 说明（旧 cron 由调度方恢复）。
+关停开关：仓内 patrol-mode.txt 一行 script|off，环境变量
+TEAM_PATROL_MODE 与 --mode 可覆盖（优先级 --mode >
+环境变量 > 文件 > script）。旧 LLM 扫板（legacy）路径已按
+by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
+  script  脚本巡查（默认）：如上。
   off     全停：不跑 stuck、不写任何东西，退出码 0。
 
 退出码（本地调度/预检消费）：0=空或 off，不唤醒；10=非空，
-已落池异常行；11=legacy，唤醒旧巡查；2=参数/开关非法
-（也应唤醒人看，不静默）。
+已落池异常行；2=参数/开关非法（也应唤醒人看，不静默）。
 
 落行只在 --emit-row 时做（Actions workflow 传；本地默认不落行，
 只写收件箱＋退出码，避免弄脏本机克隆工作区）。已有未 done 的
@@ -51,12 +48,12 @@ import urllib.request
 import teamlib
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
-MODES = ("script", "legacy", "off")
+MODES = ("script", "off")
 SRC = "patrol-stuck"
 ROW_TITLE = ("[巡查异常] team stuck 有卡住项，请认领看收件箱 "
              "inbox/patrol.md 逐项处置（处置完 done 本行；"
              "巡查转空会自动收尾未认领行）")
-EXIT_EMPTY, EXIT_WAKE, EXIT_LEGACY, EXIT_BAD = 0, 10, 11, 2
+EXIT_EMPTY, EXIT_WAKE, EXIT_BAD = 0, 10, 2
 
 
 def resolve_mode(cli_mode=None, env=None, mode_file=None):
@@ -190,7 +187,7 @@ def render_md(inbox):
         lines += [f"- {n}" for n in notes]
     lines += ["", "处置完 done 巡查行（src=patrol-stuck）；"
               "巡查转空会自动收尾未认领行。开关 patrol-mode.txt"
-              "（script/legacy/off）。"]
+              "（script/off）。"]
     return "\n".join(lines) + "\n"
 
 
@@ -369,10 +366,6 @@ def main(argv=None):
     if mode == "off":
         print("巡查开关 off：不跑 stuck、不写收件箱、不落行。")
         return EXIT_EMPTY
-    if mode == "legacy":
-        print("巡查开关 legacy：已切回旧巡查，本脚本不写收件箱、"
-              "不落行；请按旧方式唤醒 LLM 扫板（旧 cron 由调度方恢复）。")
-        return EXIT_LEGACY
     rest_before = rate_limit_core()
     payload = run_stuck(os.path.join(args.root, "team"))
     rest = rest_delta(rest_before, rate_limit_core())
