@@ -92,6 +92,44 @@ SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
 
+
+def effective_presentation(ob, now=None):
+    """义务当前呈现态（板行 3156）：快照标 targeted 但 expand_at
+    已过即 expanded，与 presentation_allows 同一时刻判读，供
+    wakebrief 标签等呈现面现算，不信快照旧标记。"""
+    if ob.get("presentation") != "targeted":
+        return ob.get("presentation")
+    expand_at = ob.get("expand_at")
+    if now is None or expand_at is None:
+        return "targeted"
+    try:
+        return "expanded" if float(now) >= float(expand_at) \
+            else "targeted"
+    except (TypeError, ValueError):
+        return "targeted"
+
+
+def presentation_allows(ob, member, now=None):
+    """派生义务呈现判据唯一正本（板行 3156）：next 呈现、门铃池
+    过滤与 team claim 共用。world 快照可能生成在扩呈现前、仍标
+    presentation=targeted——判读必须带当前时刻核 expand_at，
+    now>=expand_at 即按 expanded 放行，不等快照刷新；未到
+    expand_at 只向 presented_to 名单开放。presented_to 为空＝
+    不定向拦截（事实缺失不藏死义务）。excluded/bai0 排除由
+    调用方判，本函数只判呈现范围，扩呈现不扩到被排除者。"""
+    presented = ob.get("presented_to") or []
+    if ob.get("presentation") != "targeted" or not presented:
+        return True
+    if member in presented:
+        return True
+    expand_at = ob.get("expand_at")
+    if now is None or expand_at is None:
+        return False
+    try:
+        return float(now) >= float(expand_at)
+    except (TypeError, ValueError):
+        return False
+
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")

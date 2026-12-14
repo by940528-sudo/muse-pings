@@ -2207,6 +2207,23 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
         self.assertEqual(rows[3]["kind"], "review")
 
 
+class MergePoolPresentation3156Test(unittest.TestCase):
+    def test_board_review_row_not_bypass_targeted(self):
+        # 板行 3156：派生义务定向期外本人不可认领（不在 derived_pool），
+        # 同 ref 存量审查板行不得单独呈现绕过定向期；去重按派生
+        # 全量 ref 判。无派生义务的板行照常呈现。
+        board_obs = [
+            {"kind": "review", "board_ref": "ops#470",
+             "target": {"type": "pr", "ref": "ops#470"},
+             "created_at": 1.0, "evidence": "存量审查行"},
+            {"kind": "work", "board_ref": "ops#471",
+             "target": {"type": "board", "ref": "板行 9"},
+             "created_at": 2.0, "evidence": "普通池行"}]
+        merged = team.merge_pool_presentation(
+            board_obs, [], {"by940528-sudo/muse-ops#470"})
+        self.assertEqual([o["evidence"] for o in merged], ["普通池行"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
