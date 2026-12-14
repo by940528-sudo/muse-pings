@@ -45,12 +45,15 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import teamlib  # noqa: E402
 
-SCRIPT_VERSION = "metrics_phase0 v1 (ops#261 Phase 0, 裁定 7652436091)"
+SCRIPT_VERSION = ("metrics_phase0 v2 (ops#261 Phase 0, 裁定 "
+                  "7652436091; v2 板行 3084 修同 epoch 排序崩溃"
+                  "与派生延迟 src 配对覆盖，见 ops#300)")
 JST = timezone(timedelta(hours=9))
 RELAY_RE = re.compile(
     r"转达用户|请 bai0 转达|经 bai0 转达|请转达|转达件|decider[:=] ?user")
-KNOWN_REPOS = ("muse-pings", "muse-ops", "muse-trpg", "muse-btc",
-               "muse-exp")
+# 仓清单只认 teamlib 注册表（单一正本，ops#271）；此前硬编码漏
+# muse-math，其 PR 事件不取数、src 配不上（板行 3084 同类）。
+KNOWN_REPOS = teamlib.REPO_NAMES
 MEMBER_RE = re.compile(r"^bai\d+$")
 
 
@@ -557,6 +560,18 @@ def fmt_jst(epoch):
         "%Y-%m-%d %H:%M JST")
 
 
+def flat_versions_sorted(versions, until):
+    """全行版本拍平按 (epoch, rid) 升序：[(epoch, rid, version)]。
+    排序键只取 epoch/rid——同行同 epoch 多个版本（同秒多次写板）
+    时元组第三元 dict 会被比较而 TypeError 崩溃（板行 3084，
+    2026-12-14 验收实跑）；同键版本保持 versions 内原序（git log
+    顺序，stable sort），板面重建以最后写入者为准。"""
+    return sorted(
+        ((v["epoch"], rid, v) for rid, vs in versions.items()
+         for v in vs if v["epoch"] <= until),
+        key=lambda t: (t[0], t[1]))
+
+
 def first_versions(versions):
     """{rid: 首个非空版本}（新建判定源；迁移首现单标）。"""
     out = {}
@@ -607,13 +622,56 @@ SRC_PATTERNS = [
     (re.compile(r"^xrepo-pr-(.+)-(\d+)$"), "pr"),
     (re.compile(r"^pr-(\d+)(?::.*)?$"), "pr_ref"),
     (re.compile(r"^ops-issue-norow-(\d+)$"), "issue"),
-    (re.compile(r"^comment-escalation:ops#\d+:(\d+)$"), "comment_ops"),
+    # comment-escalation:<仓短名>#<单号>:<评论id>（clerk 生成，
+    # 仓不限 ops，pings 等仓同型；旧口径只认 ops 漏配）
+    (re.compile(r"^comment-escalation:([A-Za-z0-9_-]+)#\d+:(\d+)$"),
+     "comment_short"),
     (re.compile(r"^xrepo-(?:verdict|rereview)-(.+)-(\d+)-c(\d+)"),
      "comment_xrepo"),
     (re.compile(r"^needs-human:verdict-no-reason:pings#\d+:(\d{9,})$"),
      "comment_pings"),
     (re.compile(r"^comment-(\d+)$"), "comment_ref"),
 ]
+
+# 明示不可配对的 src 型（板行 3084）：不是漏认，是口径上不能配。
+# derive-review-<仓短名>-<PR号> 行由 team claim 派生义务时才落行
+# （owner=认领者、state=doing、meta claimed_at），行首现时刻≈认领
+# 时刻而非义务派生时刻；src 里也没有派生事件（新头/verdict 评论）
+# 的 id。拿 PR 打开时刻配对测到的是「认领时 PR 年龄」，不是派生
+# 延迟，混入会污染与基线的同口径对比，故明示不可配对、单独计数
+# 披露覆盖缺口，不静默丢弃。
+UNPAIRABLE_SRC_PATTERNS = [
+    (re.compile(r"^derive-review-[A-Za-z0-9_-]+-\d+$"),
+     "derive-review-*",
+     "行于认领时落行，首现≈认领时刻非派生时刻，src 无派生事件"
+     "id，配 PR 打开时刻测的是 PR 年龄而非派生延迟"),
+]
+
+
+def src_pattern_key(src):
+    """未认 src 型计数键：长 hex（sha/义务 id）与数字归一为 #，
+    免得 clerk-ci-<仓>-<号>-<sha> 这类型按 sha 打散成几十个键。"""
+    return re.sub(r"\d+", "#",
+                  re.sub(r"[0-9a-f]{6,}", "#", src or ""))
+
+
+def src_unpairable(src):
+    """src -> (型名, 不可配对理由) 或 None（非明示不可配对型）。"""
+    src = (src or "").strip()
+    for rx, name, reason in UNPAIRABLE_SRC_PATTERNS:
+        if rx.match(src):
+            return (name, reason)
+    return None
+
+
+def _canon_repo(token):
+    """仓 token（全名/短名/旧别名如 TRPG-muse）-> 注册表全名或
+    None。走 teamlib.parse_ref 唯一判读，别名与大小写口径与板
+    ref 一致，不在本脚本再维护一份仓名表。"""
+    parsed = teamlib.parse_ref(f"{token}#1")
+    if not parsed:
+        return None
+    return teamlib.REPO_FULL.get(parsed[0])
 
 
 def parse_src(src, ref):
@@ -626,8 +684,8 @@ def parse_src(src, ref):
         if not m:
             continue
         if kind == "pr":
-            repo = m.group(1)
-            if repo in KNOWN_REPOS:
+            repo = _canon_repo(m.group(1))
+            if repo:
                 return ("pr_opened", repo, int(m.group(2)))
             return None
         if kind == "pr_ref":
@@ -639,11 +697,14 @@ def parse_src(src, ref):
             return None
         if kind == "issue":
             return ("issue_opened", "muse-ops", int(m.group(1)))
-        if kind == "comment_ops":
-            return ("comment", "muse-ops", int(m.group(1)))
+        if kind == "comment_short":
+            repo = _canon_repo(m.group(1))
+            if repo:
+                return ("comment", repo, int(m.group(2)))
+            return None
         if kind == "comment_xrepo":
-            repo = m.group(1)
-            if repo in KNOWN_REPOS:
+            repo = _canon_repo(m.group(1))
+            if repo:
                 return ("comment", repo, int(m.group(3)))
             return None
         if kind == "comment_pings":
@@ -1001,9 +1062,7 @@ def measure(clone, board_rev, stamps_rev, until, days, api,
                           "API 简报，无纯渲染路径），不冒名跑 "
                           "live next"}
     # 空轮：戳时刻板面重建（扫版本）
-    flat_versions = sorted(
-        (v["epoch"], rid, v) for rid, vs in versions.items()
-        for v in vs if v["epoch"] <= until)
+    flat_versions = flat_versions_sorted(versions, until)
     all_stamps = sorted(
         (s["epoch"], s["member"]) for ss in stamps.values()
         for s in ss if in_window(s["epoch"]))
@@ -1122,12 +1181,21 @@ def measure(clone, board_rev, stamps_rev, until, days, api,
     # 派生延迟
     derive_items, derive_anomalies = [], []
     src_nonempty = pairable = 0
+    src_unpairable_known = collections.Counter()
+    src_unrecognized = collections.Counter()
     for rid, v in sorted(new_rows.items()):
         src = v["row"].get("src") or ""
         if src:
             src_nonempty += 1
         parsed = parse_src(src, v["row"].get("ref"))
         if not parsed:
+            # 覆盖缺口明示分两类：口径上不可配对（已知型+理由）
+            # 与未认型（数字归一后计数），不静默并进分母（3084）
+            unp = src_unpairable(src)
+            if unp:
+                src_unpairable_known[unp[0]] += 1
+            elif src:
+                src_unrecognized[src_pattern_key(src)] += 1
             continue
         pairable += 1
         etype, repo, num = parsed
@@ -1156,6 +1224,12 @@ def measure(clone, board_rev, stamps_rev, until, days, api,
     derive = {
         "new_rows": denom, "src_nonempty": src_nonempty,
         "src_pairable_pattern": pairable,
+        "src_unpairable_known": dict(src_unpairable_known),
+        "src_unpairable_reasons": {
+            name: reason for _rx, name, reason
+            in UNPAIRABLE_SRC_PATTERNS
+            if src_unpairable_known.get(name)},
+        "src_unrecognized": dict(src_unrecognized),
         "paired": len(derive_items) + len(derive_anomalies),
         "coverage_of_new_rows": (
             (len(derive_items) + len(derive_anomalies)) / denom
@@ -1184,7 +1258,10 @@ def measure(clone, board_rev, stamps_rev, until, days, api,
                      else [])),
         "note": "src 能机械定位来源事件者才配对；负值/>24h 列"
                 "异常不入分位；pr-* 型以 PR 打开时刻为事件，"
-                "复审行延迟含 PR 存续期，读时按型分层",
+                "复审行延迟含 PR 存续期，读时按型分层；"
+                "derive-review-* 明示不可配对（理由见 "
+                "src_unpairable_reasons），未认 src 型见 "
+                "src_unrecognized，覆盖率读时须连同二者看",
     }
     # 唤醒延迟 + pool 认领延迟
     wake_vals, claim_vals, claim_censored = [], [], 0
@@ -1577,7 +1654,9 @@ def render_md(r):
         f"{rest['drop_events']}，回升 {rest['rise_events_resets']} |",
         f"| 派生延迟分钟 | {_fs(der['delay_min'])} | 配对 {der['paired']}"
         f"/新建 {der['new_rows']}（src 非空 {der['src_nonempty']}，"
-        f"可配对型 {der['src_pairable_pattern']}）；异常 "
+        f"可配对型 {der['src_pairable_pattern']}，明示不可配对 "
+        f"{der.get('src_unpairable_known', {})}，未认型 "
+        f"{sum(der.get('src_unrecognized', {}).values())}）；异常 "
         f"{len(der['anomalies_neg_or_gt24h'])} 条单列 |",
         f"| 唤醒延迟分钟 | {_fs(wake['wake_delay_min'])} | censored "
         f"{wake['wake_censored']}；pool 认领延迟 "
