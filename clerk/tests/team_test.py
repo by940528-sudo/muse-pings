@@ -1799,6 +1799,266 @@ class GateTest(unittest.TestCase):
 
 
 
+class CorrectMetaTest(unittest.TestCase):
+    """板行 2816 裁定 A：team correct-meta 存量引用型 meta 订正护栏。
+
+    夹具复刻 pings#132 存量残留形状：2650 done superseded_by=2760
+    （应 2761）、1497 rewired_from=2650/rewired_to=2760（应 2761）、
+    2761 supersedes=2650、2760 无关 done 行。"""
+
+    REASON = ("https://github.com/by940528-sudo/muse-pings/pull/132"
+              "#issuecomment-7690208869")
+
+    def rows(self):
+        def meta(**kw):
+            return teamlib.fmt_meta(kw)
+        return [
+            mkrow(id=2650, owner="bai2", state="done", gen=3,
+                  ref="ops#310", meta=meta(superseded_by="2760",
+                                           superseded_actor="bai2")),
+            mkrow(id=1497, owner="pool", state="ready", gen=5,
+                  ref="ops#310", blocked_by=[2649, 2651, 2761],
+                  meta=meta(rewired_from="2650", rewired_to="2760")),
+            mkrow(id=2761, owner="pool", state="ready", gen=1,
+                  ref="ops#310", blocked_by=[2705],
+                  meta=meta(supersedes="2650")),
+            mkrow(id=2760, owner="bai4", state="done", gen=2,
+                  ref="trpg#386"),
+            mkrow(id=2649, owner="bai2", state="done"),
+            mkrow(id=2651, owner="pool", state="ready"),
+            mkrow(id=2705, owner="pool", state="ready"),
+        ]
+
+    def test_correct_2650_1497_residual_mirror_aligned(self):
+        rows = self.rows()
+        r, old, new, waived = team.apply_correct_meta(
+            rows, "bai1", 2650, "superseded_by", "2761",
+            reason=self.REASON, t=T)
+        self.assertEqual((old, new, waived), ("2760", "2761", False))
+        # done 行可订正、他人行可订正；gen/owner/state/ref 不动
+        self.assertEqual((r["owner"], r["state"], r["gen"], r["ref"]),
+                         ("bai2", "done", 3, "ops#310"))
+        self.assertEqual(r["updated"], T)
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["superseded_by"], "2761")
+        self.assertEqual(meta["corrected_key"], "superseded_by")
+        self.assertEqual(meta["corrected_from"], "2760")
+        self.assertEqual(meta["corrected_by"], "bai1")
+        self.assertEqual(meta["corrected_at"], str(T))
+        self.assertEqual(meta["corrected_reason"], self.REASON)
+        self.assertNotIn("corrected_unmirrored", meta)
+        r2, old2, new2, waived2 = team.apply_correct_meta(
+            rows, "bai1", 1497, "rewired_to", "2761",
+            reason=self.REASON, t=T)
+        self.assertEqual((old2, new2, waived2), ("2760", "2761", False))
+        self.assertEqual(r2["blocked_by"], [2649, 2651, 2761])  # 不变
+        self.assertEqual(r2["gen"], 5)
+        self.assertEqual(teamlib.parse_meta(r2["meta"])["rewired_to"],
+                         "2761")
+        # 互指对齐：2761 supersedes=2650 ↔ 2650 superseded_by=2761
+        self.assertEqual(teamlib.supersedes_ids(rows[2]), [2650])
+
+    def test_correct_supersedes_and_rewired_from_list_keys(self):
+        rows = self.rows()
+        rows[2]["meta"] = teamlib.fmt_meta({"supersedes": "2760"})
+        rows[3]["meta"] = teamlib.fmt_meta({"superseded_by": "2761"})
+        # 两侧互指同时错位时先订正的一侧必然暂时不互指：默认拒，
+        # 显式豁免放行并留痕，另一侧订正后互指恢复
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(rows, "bai1", 2761, "supersedes",
+                                    "2650", reason=self.REASON, t=T)
+        _, _, _, waived0 = team.apply_correct_meta(
+            rows, "bai1", 2650, "superseded_by", "2761",
+            reason=self.REASON, t=T,
+            unmirrored_waiver="两侧同错，先订正 superseded_by 一侧")
+        self.assertTrue(waived0)
+        r, old, new, waived = team.apply_correct_meta(
+            rows, "bai1", 2761, "supersedes", "2650",
+            reason=self.REASON, t=T)
+        self.assertEqual((old, new, waived), ("2760", "2650", False))
+        # rewired_from 订正：1497 rewired_to 先订正到 2761 后互指成立
+        team.apply_correct_meta(rows, "bai1", 1497, "rewired_to",
+                                "2761", reason=self.REASON, t=T)
+        rows[1]["meta"] = teamlib.fmt_meta(
+            {**teamlib.parse_meta(rows[1]["meta"]),
+             "rewired_from": "2760"})
+        r, old, new, waived = team.apply_correct_meta(
+            rows, "bai1", 1497, "rewired_from", "2650",
+            reason=self.REASON, t=T)
+        self.assertEqual((old, new, waived), ("2760", "2650", False))
+
+    def test_guards_reject_and_leave_rows_untouched(self):
+        cases = [
+            # 白名单外键
+            (2650, "design", "2761", self.REASON, ""),
+            (2650, "owner", "2761", self.REASON, ""),
+            # 缺 reason / reason 非链接
+            (2650, "superseded_by", "2761", "", ""),
+            (2650, "superseded_by", "2761", "板行2816裁定", ""),
+            # 目标行不存在 / 本行不存在
+            (2650, "superseded_by", "9999", self.REASON, ""),
+            (9999, "superseded_by", "2761", self.REASON, ""),
+            # 自指
+            (2650, "superseded_by", "2650", self.REASON, ""),
+            # no-op
+            (2650, "superseded_by", "2760", self.REASON, ""),
+            (1497, "rewired_to", "2760", self.REASON, ""),
+            # 单值键给多值 / 非行号 / 重复
+            (2650, "superseded_by", "2761,2760", self.REASON, ""),
+            (2650, "superseded_by", "abc", self.REASON, ""),
+            # 非规范行号写法：前导零/全角/上标数字不许绕判读或崩命令
+            (2650, "superseded_by", "02761", self.REASON, ""),
+            (2650, "superseded_by", "２７６１", self.REASON, ""),
+            (2650, "superseded_by", "²", self.REASON, ""),
+            (2761, "supersedes", "2650,", self.REASON, ""),
+            (2761, "supersedes", "2650,,2760", self.REASON, ""),
+            (2761, "supersedes", "2650,2650", self.REASON, ""),
+            # 互指不满足且无豁免（2760 supersedes 不含 2650）
+            (2650, "superseded_by", "2760", self.REASON, "x"),  # no-op 先拒
+            (1497, "rewired_to", "2649", self.REASON, ""),
+        ]
+        for tid, key, value, reason, waiver in cases:
+            rows = self.rows()
+            before = [dict(r) for r in rows]
+            with self.assertRaises(team.BusinessError,
+                                   msg=f"{tid} {key}={value}"):
+                team.apply_correct_meta(
+                    rows, "bai1", tid, key, value, reason=reason, t=T,
+                    unmirrored_waiver=waiver)
+            self.assertEqual(rows, before, f"{tid} {key} 拒绝后改了行")
+
+    def test_unmirrored_needs_explicit_waiver_recorded(self):
+        rows = self.rows()
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(rows, "bai1", 1497, "rewired_to",
+                                    "2649", reason=self.REASON, t=T)
+        r, old, new, waived = team.apply_correct_meta(
+            rows, "bai1", 1497, "rewired_to", "2649",
+            reason=self.REASON, t=T,
+            unmirrored_waiver="2649 为裁定口径行，互指缺失已在帖中说明")
+        self.assertTrue(waived)
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertIn("互指缺失", meta["corrected_unmirrored"])
+        self.assertEqual(r["blocked_by"], [2649, 2651, 2761])
+
+    def test_cycle_rejected(self):
+        rows = self.rows()
+        # 2761 superseded_by 指回 2650：2650->2761->2650 成环
+        rows[2]["meta"] = teamlib.fmt_meta(
+            {"supersedes": "2650", "superseded_by": "2650"})
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(rows, "bai1", 2650,
+                                    "superseded_by", "2761",
+                                    reason=self.REASON, t=T)
+        # rewired 链成环：2761 rewired_to=1497，1497 改指 2761 成环
+        rows = self.rows()
+        rows[2]["meta"] = teamlib.fmt_meta(
+            {"supersedes": "2650", "rewired_from": "2650",
+             "rewired_to": "1497"})
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(rows, "bai1", 1497, "rewired_to",
+                                    "2761", reason=self.REASON, t=T)
+
+    def test_cmd_correct_meta_cas_conflict_rereads(self):
+        # CAS 冲突整笔重读重算走真 commit 路径（只 mock 读路/写路
+        # 边界）：首轮写 409 后重读新快照重算，不拿旧快照结果覆盖。
+        orig = (team.begin, team.read_state, team.api_cas_write)
+        team.begin = lambda me, write_stamp=False: T
+        try:
+            # 场景一：重读时 2650 已被他人订正到 2761，重算命中
+            # no-op 硬拒，不覆盖写
+            calls = {"read": 0, "put": 0}
+
+            def read_state_1():
+                calls["read"] += 1
+                rows = self.rows()
+                if calls["read"] > 1:
+                    rows[0]["meta"] = teamlib.fmt_meta(
+                        {"superseded_by": "2761"})
+                return rows, {}, {"board/2650.tsv": "sha"}, {}
+
+            def cas_409(path, content, message, expect):
+                calls["put"] += 1
+                return False, 409, "conflict"
+
+            team.read_state, team.api_cas_write = read_state_1, cas_409
+            with mock.patch("time.sleep", lambda _s: None):
+                with self.assertRaises(team.BusinessError):
+                    team.cmd_correct_meta(
+                        "bai1", 2650, "superseded_by", "2761",
+                        reason=self.REASON)
+            self.assertEqual(calls, {"read": 2, "put": 1})
+            # 场景二：重读后仍为旧值但 sha 已变，以新 sha 重写成功
+            calls = {"read": 0, "put": []}
+
+            def read_state_2():
+                calls["read"] += 1
+                sha = "sha-old" if calls["read"] == 1 else "sha-new"
+                return self.rows(), {}, {"board/2650.tsv": sha}, {}
+
+            def cas_once_409(path, content, message, expect):
+                calls["put"].append((path, expect))
+                if len(calls["put"]) == 1:
+                    return False, 409, "conflict"
+                return True, 200, ""
+
+            team.read_state, team.api_cas_write = read_state_2, cas_once_409
+            with mock.patch("time.sleep", lambda _s: None):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc = team.cmd_correct_meta(
+                        "bai1", 2650, "superseded_by", "2761",
+                        reason=self.REASON)
+            self.assertEqual(rc, 0)
+            self.assertEqual(calls["read"], 2)
+            self.assertEqual(calls["put"],
+                             [("board/2650.tsv", "sha-old"),
+                              ("board/2650.tsv", "sha-new")])
+        finally:
+            team.begin, team.read_state, team.api_cas_write = orig
+
+    def test_existing_cycle_can_be_broken_and_reorder_noop(self):
+        # 存量 2650<->2760 已成环（两侧镜像齐）：订正一侧破环须放行，
+        # 无关 rewired 订正不被既有环误挡；列表重排属 no-op 硬拒
+        rows = self.rows()
+        rows[0]["meta"] = teamlib.fmt_meta(
+            {"superseded_by": "2760", "supersedes": "2760"})
+        rows[3]["meta"] = teamlib.fmt_meta(
+            {"superseded_by": "2650", "supersedes": "2650"})
+        r, old, new, waived = team.apply_correct_meta(
+            rows, "bai1", 2650, "superseded_by", "2761",
+            reason=self.REASON, t=T)
+        self.assertEqual((old, new), ("2760", "2761"))
+        rows = self.rows()
+        rows[0]["meta"] = teamlib.fmt_meta(
+            {"superseded_by": "2760", "supersedes": "2760"})
+        rows[3]["meta"] = teamlib.fmt_meta(
+            {"superseded_by": "2650", "supersedes": "2650"})
+        team.apply_correct_meta(rows, "bai1", 1497, "rewired_to",
+                                "2761", reason=self.REASON, t=T)
+        rows = self.rows()
+        rows[2]["meta"] = teamlib.fmt_meta({"supersedes": "2650,2760"})
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(rows, "bai1", 2761, "supersedes",
+                                    "2760,2650", reason=self.REASON, t=T)
+        # supersedes 侧造环：2761 supersedes 含 2650 且 2761 已被
+        # 2650 取代（2761 superseded_by=2650）时再声明取代 2650 成环
+        rows = self.rows()
+        rows[2]["meta"] = teamlib.fmt_meta(
+            {"supersedes": "2760", "superseded_by": "2650"})
+        rows[0]["meta"] = teamlib.fmt_meta({"superseded_by": "2761"})
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(rows, "bai1", 2761, "supersedes",
+                                    "2650", reason=self.REASON, t=T)
+
+    def test_archived_target_rejected_explicitly(self):
+        rows = self.rows()
+        with self.assertRaises(team.BusinessError) as cm:
+            team.apply_correct_meta(
+                rows, "bai1", 2650, "superseded_by", "9999",
+                reason=self.REASON, t=T, archived_ids={9999})
+        self.assertIn("已归档", str(cm.exception))
+
+
 class ReviewDedupAdd2299Test(unittest.TestCase):
     """板行 2299：team add 写时拒重——同 ref 已有未 done 一审行
     （含文员自动行、任一 owner、ref 异写法）时手工一审行不新建；
