@@ -1535,18 +1535,29 @@ def derived_review_inbox(me, t):
             if o.get("kind") in kinds]
     suspended = [o for o in r.get("suspended") or []
                  if o.get("kind") in kinds]
+    # 派生全量 ref（含定向期外本人不可认领者）：存量审查板行去重
+    # 按全量判，防板行呈现绕过定向期（板行 3156）。
+    pool_all_refs = {teamlib.normalize_ref(
+        (o.get("target") or {}).get("ref") or "")
+        for o in r["pool"] if o.get("kind") in kinds}
     return {"mine": mine, "pool": pool, "suspended": suspended,
+            "pool_all_refs": pool_all_refs,
             "source": r["source"], "degraded": r["degraded"]}
 
 
-def merge_pool_presentation(board_obs, derived_pool):
+def merge_pool_presentation(board_obs, derived_pool,
+                            derived_all_refs=None):
     """池呈现两段排序快照口径（§2.4 第 3 点）：PR 目标段在前、
     工单/板行段在后，段内产生时刻升序、同时刻以 id/标题定序。
     同 ref 板行与派生义务并存时派生为准（板行是存量载体，不双份
-    呈现）；纯函数供夹具断言。"""
+    呈现）；去重按派生全量 ref（derived_all_refs，含定向期外
+    本人不可认领者），存量审查板行不绕过定向期单独呈现
+    （板行 3156）；纯函数供夹具断言。"""
     derived_refs = {teamlib.normalize_ref(
         (o.get("target") or {}).get("ref") or "")
         for o in derived_pool or []}
+    derived_refs |= {teamlib.normalize_ref(r or "")
+                     for r in derived_all_refs or ()}
     merged = list(derived_pool or [])
     for o in board_obs or []:
         ref = teamlib.normalize_ref(o.get("board_ref") or "")
@@ -1643,7 +1654,8 @@ def cmd_next(me):
         if _derived is not None:
             _inbox_obs = _derived["mine"]
             _pool_obs = merge_pool_presentation(
-                _pool_obs, _derived["pool"])
+                _pool_obs, _derived["pool"],
+                _derived.get("pool_all_refs"))
             _extra.append(
                 f"  [评审链派生驱动] 来源={_derived['source']}"
                 "（收件箱＋池认领）")
