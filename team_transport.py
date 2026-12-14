@@ -117,10 +117,8 @@ def route_bucket(method, url, auth_label=None):
     模板 ID 归一：数字段->{n}、sha 段->{sha}、contents/ 后路径
     折叠 {path}、branches/ 后折叠 {branch}、git/refs/ 与
     git/ref/ 后折叠 {ref}；非仓路径（rate_limit、search/code）
-    仓记 -。
-    auth_label 缺省按 TEAM_AUTH 环境推断（现行行为）；连接器路径
-    （connector_gh）由调用点明示 "member"，不靠环境变量猜凭据
-    身份（by940528-sudo/muse-ops#486）。"""
+    仓记 -。auth_label 缺省按 TEAM_AUTH 环境推断（现行行为）；
+    连接器路径由调用点明示 member，不靠环境猜（ops#486）。"""
     path = urllib.parse.urlparse(url).path.strip("/")
     segs = [urllib.parse.unquote(s) for s in path.split("/") if s]
     repo = "-"
@@ -223,7 +221,7 @@ def record_response(method, url, headers, auth_label=None):
     分池计额（by940528-sudo/muse-ops#452）：/graphql 只记 graphql_total，不进
     REST 分桶、不覆盖 REST 的 used/remaining/reset 最新值，
     免残差对账把 GraphQL 池读数误记进 REST 池。auth_label 见
-    route_bucket：缺省环境推断，连接器路径明示 member。"""
+    route_bucket（连接器明示 member，ops#486）。"""
     try:
         if urllib.parse.urlparse(url).path.rstrip("/") == "/graphql":
             with _COUNT_LOCK:
@@ -239,6 +237,7 @@ def record_response(method, url, headers, auth_label=None):
                 _PROC["last_used"] = used
             if rem is not None:
                 _PROC["last_remaining"] = rem
+                _PROC["last_remaining_at"] = time.time()
             if reset is not None:
                 _PROC["last_reset"] = reset
             d = _load_count_file()
@@ -261,6 +260,19 @@ def record_response(method, url, headers, auth_label=None):
             _save_count_file(d)
     except Exception:
         pass
+
+
+def last_response_remaining(max_age_sec=120):
+    """本进程最近一次 REST 响应头 x-ratelimit-remaining（无/过期
+    则 None）。与 snapshot_counts 不同：不读计数文件——文件里的
+    last_remaining 可能是数小时前别的进程留下的，拿它冒充新鲜
+    quota_rem 会冻结数字（板行 3270 审计时单测抓到）；本进程值
+    也只认 max_age_sec 内（next 路径 BRIEF 响应在数秒前）。"""
+    rem = _PROC.get("last_remaining")
+    at = _PROC.get("last_remaining_at")
+    if rem is None or at is None or time.time() - at > max_age_sec:
+        return None
+    return rem
 
 
 def snapshot_counts():
@@ -315,7 +327,8 @@ def commit_stamp_delta(snap):
 def _reset_counts_for_test():
     with _COUNT_LOCK:
         _PROC.update({"buckets": {}, "last_used": None,
-                      "last_remaining": None, "last_reset": None,
+                      "last_remaining": None, "last_remaining_at": None,
+                      "last_reset": None,
                       "graphql_total": 0})
 
 

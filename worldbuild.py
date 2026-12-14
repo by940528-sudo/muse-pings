@@ -102,17 +102,29 @@ def parse_contract(issue):
     if "wo" not in fields and not any(
             k in fields for k in ("needs", "close_when", "decider")):
         return None
+    decide = {}
+    if fields.get("decide_question"):
+        decide["question"] = fields["decide_question"]
+    if fields.get("decide_due"):
+        decide["due"] = fields["decide_due"]
+    if fields.get("decide_default"):
+        decide["default"] = fields["decide_default"]
     return {
         "repo": issue.get("repo"), "number": issue.get("number"),
         "needs": _split_list(fields["needs"]) if fields.get("needs") else [],
         "close_when": (_split_list(fields["close_when"])
                        if fields.get("close_when") else []),
+        "touches": _split_list(fields["touches"])
+        if fields.get("touches") else [],
         "decider": fields.get("decider") or "pool",
         "due": fields.get("due") or None,
         "origin": fields.get("origin") or "",
         "author": issue.get("author") or "",
         "involved": _split_list(fields["involved"])
         if fields.get("involved") else [],
+        # decide 三件（3D）：机读头 decide_question/decide_due/
+        # decide_default -> derive 合同 decide（问题/到期/默认）
+        "decide": decide or None,
         # 合同版本＝机读头原文哈希（§2.1：变更即新版本，回执引用）
         "version": hashlib.sha256(m.group(1).encode()).hexdigest()[:12],
     }
@@ -287,6 +299,9 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         "metrics": result["metrics"],
         "notes": result["notes"],
         "actions_proposed_not_executed": result["actions"],
+        # 依赖图呈现（§9 行为回归）：needs 链＋blocked_by 边与
+        # 满足态随 world 快照发布，不派生总单汇总义务
+        "dependency_graph": result.get("dependency_graph") or {},
         "auto_close_mode": mode,
         "proposals": result["proposals"],
         "stale_lease_shadow_since": shadow_since,
