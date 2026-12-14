@@ -1192,11 +1192,27 @@ class SuccessorRowTest(unittest.TestCase):
         ev = {"key": "pr-296:merged", "type": "pr-merged",
               "repo": "muse-trpg", "number": 296,
               "body": "Closes #80",
-              "issue_bodies": {"80": "关闭条件：机械"}}
+              "pr_created_at": "2026-12-11T02:00:00Z",
+              "issue_bodies": {"80": "关闭条件：机械"},
+              "issue_created_ats": {"80": "2026-12-11T01:00:00Z"}}
         actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
         kinds = [a["kind"] for a in actions]
         self.assertNotIn("successor-row", kinds)
         self.assertIn("close-issue", kinds)
+
+    def test_mech_close_blocked_when_pr_older_than_issue(self):
+        # ops#467：机械关单同过时间门——PR 建于关联单之前不代关，
+        # 落核关闭条件行交人工。
+        ev = {"key": "pr-297:merged", "type": "pr-merged",
+              "repo": "muse-trpg", "number": 297,
+              "body": "Closes #80",
+              "pr_created_at": "2026-12-10T02:00:00Z",
+              "issue_bodies": {"80": "关闭条件：机械"},
+              "issue_created_ats": {"80": "2026-12-11T01:00:00Z"}}
+        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        kinds = [a["kind"] for a in actions]
+        self.assertNotIn("close-issue", kinds)
+        self.assertIn("check-closure-row", kinds)
 
     def test_lease_expired_plan(self):
         rows = [self._row(lease_until=NOW_I - 1),
@@ -2977,9 +2993,13 @@ class OpsAutocloseTest(unittest.TestCase):
         return {"number": n, "title": f"单 {n}", "body": body,
                 "created_at": self._iso(self.NOW - 86400)}
 
-    def _pr(self, n, ops_n, merged_ago=7200, base_ref="main", repo=None):
+    def _pr(self, n, ops_n, merged_ago=7200, base_ref="main", repo=None,
+            created_ago=10800):
+        # created_at 默认晚于单子（NOW-86400），过时间门（ops#467）；
+        # 测旧 PR 时传 created_ago>86400。
         return {"number": n, "title": f"[bai1] 施工（ops#{ops_n}）",
-                "body": "", "merged_at": self._iso(self.NOW - merged_ago),
+                "body": "", "created_at": self._iso(self.NOW - created_ago),
+                "merged_at": self._iso(self.NOW - merged_ago),
                 "base_ref": base_ref}
 
     def _row(self, rid, ref, state="done", owner="bai1", src=""):
@@ -3028,6 +3048,7 @@ class OpsAutocloseTest(unittest.TestCase):
             comments={"621": [self._comment("[bai7] 交件回帖：证据在此")]},
             merged={"muse-math": [{"number": 71, "title": "数学施工",
                                    "body": "",
+                                   "created_at": self._iso(self.NOW - 10800),
                                    "merged_at": self._iso(self.NOW - 7200),
                                    "base_ref": "main"}]})
         rows = [self._row(931, "ops#621")]
@@ -3049,6 +3070,54 @@ class OpsAutocloseTest(unittest.TestCase):
         self.assertEqual(nudges[0]["row"]["src"],
                          "ops-autoclose-nudge-622-evidence")
         self.assertIn("muse-math PR #72", nudges[0]["row"]["title"])
+
+    def test_pr_created_before_issue_not_evidence_no_nudge(self):
+        # ops#467 回归（实例 ops#466）：单正文以背景引用旧 PR、
+        # PR 标题亦点名本单号，但 PR 建于单子之前 -> 不作证据：
+        # 合入满 3h 也不催办、不落行（此前误催即此形态）。
+        ev = self._ev(
+            [self._issue(623, body="背景：旧骨架已修，见 muse-trpg#392，"
+                                   "本单换骨架不重修。")],
+            merged={"muse-trpg": [self._pr(
+                392, 623, merged_ago=4 * 3600,
+                created_ago=86400 + 8 * 3600)]})
+        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
+        self.assertEqual(actions, [])
+
+    def test_pr_created_before_issue_not_evidence_no_close(self):
+        # 同门管自动关单：旧 PR＋板行 done＋证据帖齐全也不关
+        # （证据三件套的 PR 环不成立）。
+        ev = self._ev(
+            [self._issue(624)],
+            comments={"624": [self._comment("[bai1] 交件回帖")]},
+            merged={"muse-pings": [self._pr(
+                60, 624, created_ago=86400 + 3600)]})
+        rows = [self._row(940, "ops#624")]
+        actions = clerk_mod.plan_ops_autoclose(ev, rows, self.NOW)
+        self.assertEqual(actions, [])
+
+    def test_pr_created_same_second_as_issue_not_evidence(self):
+        # 边界：同刻不采信（「晚于」严格大于）。
+        ev = self._ev(
+            [self._issue(625)],
+            merged={"muse-pings": [self._pr(
+                61, 625, merged_ago=4 * 3600, created_ago=86400)]})
+        self.assertEqual(
+            clerk_mod.plan_ops_autoclose(ev, [], self.NOW), [])
+
+    def test_old_pr_ignored_new_pr_still_evidence(self):
+        # 旧新并存：旧 PR 被门过滤、新 PR 照常作证据催办，
+        # 催办文案只提新 PR。
+        ev = self._ev(
+            [self._issue(626)],
+            merged={"muse-pings": [
+                self._pr(62, 626, merged_ago=5 * 3600,
+                         created_ago=86400 + 3600),
+                self._pr(63, 626, merged_ago=4 * 3600)]})
+        actions = clerk_mod.plan_ops_autoclose(ev, [], self.NOW)
+        nudges = [a for a in actions if a["kind"] == "nudge-row"]
+        self.assertEqual(len(nudges), 1)
+        self.assertIn("PR #63", nudges[0]["row"]["title"])
 
     def test_marker_branch_closes_without_done_row(self):
         # 正文写了「验收人：bai2」也不再认验收人身份：本例无
@@ -3427,6 +3496,7 @@ class OpsAutocloseTest(unittest.TestCase):
                 if "issues?state=closed" in path:
                     return 200, [
                         {"number": 77, "title": "[bai7] 施工", "body": "",
+                         "created_at": self._iso(self.NOW - 10800),
                          "pull_request": {
                              "merged_at": self._iso(self.NOW - 7200)}}]
                 if path == "pulls/77":
