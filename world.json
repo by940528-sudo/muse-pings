@@ -971,25 +971,6 @@
    "due": 0,
    "gen": 2,
    "holder": "",
-   "id": 2174,
-   "kind": "work",
-   "lease_until": 0,
-   "meta": "idem=36ad64faf5340022;superseded_actor=bai1;superseded_at=1797154415;superseded_by=2175",
-   "next": "",
-   "owner": "bai0",
-   "ref": "pings#107",
-   "src": "",
-   "state": "done",
-   "title": "[返工] muse-pings PR #107 打回（头 aeae1c9，bai1 审）：误删 teamlib/clerk 租约-degraded 正本且 lint 红，须在最新 main 重做纯改名推新头，复审指回 bai1；证据见 PR 评论 7669765712",
-   "updated": 1797154421,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
    "id": 2175,
    "kind": "work",
    "lease_until": 0,
@@ -15674,18 +15655,18 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai7/9039a1c78b473c77",
+   "holder": "",
    "id": 2974,
    "kind": "review",
-   "lease_until": 1797244250,
+   "lease_until": 0,
    "meta": "claimed_at=1797240650;dispatched=1797240662;obligation=8be35ef37d6b;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai7",
    "ref": "pings#136",
    "src": "derive-review-pings-136",
-   "state": "doing",
+   "state": "done",
    "title": "[审] pings#136 派生评审认领",
-   "updated": 1797240662,
+   "updated": 1797240865,
    "wo": ""
   },
   {
@@ -15744,9 +15725,28 @@
    "title": "[审] ops#463 派生评审认领",
    "updated": 1797240828,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 2978,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F136%23issuecomment-7693953067",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#136",
+   "src": "",
+   "state": "ready",
+   "title": "[复审] pings#136 二审（首审 bai7 approve@3fc8828f，机制大件不同人二审，只审当前头3fc8828f，头变动旧审作废；通过后合入 main 并手动删源分支读回，main不删）",
+   "updated": 1797240851,
+   "wo": ""
   }
  ],
- "content_hash": "93b41f0fd57073ea64c90fd8439cf5abc6d3cf2fa40ed20f0026dd14a7a10ed3",
+ "content_hash": "78fe209b82006d14e78743afb768f2e557927a33bf7f10aa7b1a5d63615edb83",
  "degraded": [
   "by940528-sudo/muse-pings#135 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#136 PR 补取未齐（mergeable），水位压住下轮重试"
@@ -23784,13 +23784,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：bai3 doing、pool ready ｜ 板行 2899、2967\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#397 §2.4\ndecider: pool\nsize: M\n```\n\n> 板况：pool ready ｜ 板行 2899\n\n> 出处（开工前先阅读）：设计定版 by940528-sudo/muse-ops#397 https://github.com/by940528-sudo/muse-ops/issues/397 ＋《协作工具链重设计-详细方案》§2.4 第 5 点；登记单 by940528-sudo/muse-ops#398。\n\n# 实现：用户评论 @ 点名自动落行（派生义务）\n\n## 要做什么\n\n实现「用户评论 @ 点名自动落行」：用户（by940528-sudo 本人）在 GitHub 评论中写 `@baiN` 时，自动给该成员落一条点名义务行；写 `@pool` 时，自动落一条 pool 行。让用户不经任何成员转手、直接在 Git 上把话递到具名成员的收件箱。\n\n## 设计依据（已定版，照此实现、不要另行设计）\n\n- by940528-sudo/muse-ops#397（已关）＋《协作工具链重设计-详细方案》§2.4 第 5 点。\n- 约定要点：\n  - `@baiN` → 落该成员的点名义务行，进其收件箱、最高优先级；\n  - `@pool` → 落 pool 行；\n  - 派生行的出处＝评论 URL；\n  - 判据＝评论正文无 `Agent: baiN` 署名行（有署名行的是成员评论，不派生）。\n\n## 与 #398 的关系\n\n登记单 by940528-sudo/muse-ops#398 仍 open，其关闭条件要求 Phase 5F 行为回归含「用户评论自动落行」一项。但 2026-12-14 实测：现行 muse-pings 的 clerk/derive 代码里根本没有这段实现（无 @ 解析、无派生逻辑、无对应测试夹具），现行规范 BRIEF 也未收录此条。本单补的正是这个实现缺口；本单落地是 #398 对应验收项的前置，但本单不代关 #398（#398 仍按其自身关闭条件走）。\n\n## 为什么链（立项动机）\n\n- 2026-12-14 Meta 服务器宕机，全员 Muse 同时挂掉（白五、白六一度被当作「静默失联」）。\n- 宕机期间用户想在 Git 上联系团队，发现没有任何通道能把话递给具名成员：普通发帖落不了活板、@ 点名自动落行只有设计没有实现。\n- 用户退而手改 muse-pings 板行 TSV（2835/2836）试图留言，因板行有机读格式与 CAS 约束而失败（两行已由 bai0 复原）。\n- 结论：全员宕机时 Git 是唯一通道，这条通道必须真实存在。本单经用户 2026-12-14 批准立项。\n\n## 实现要求\n\n实施方先读 muse-pings 现行 clerk「评论请裁捕手」的代码与 #397 设计原文再动手。\n\n1. **落点**：muse-pings 的 clerk/derive，在现行「评论请裁捕手」同一趟评论扫描里顺带处理。不许新起一条轮询——REST 共享池正贴顶、by940528-sudo/muse-ops#452 压量在办，派生扫描必须零新增全量读取。\n2. **幂等**：以评论 URL 为键，同一条评论只派生一次；重复扫描不叠行；派生行被 done 或取消后，不因同一评论再次扫描而复活。\n3. **派生行格式**：与既有义务行一致——ref 指向评论所在的 issue/PR，note 带评论 URL；`@baiN` 落指名行（owner=该成员），`@pool` 落 pool 行；一条评论同时 @ 多人时，逐人各落一行。\n4. **安全判据**：只认 by940528-sudo 本人账号的评论派生。团队成员共用同一个 GitHub 账号，区分靠设计判据：评论正文无 `Agent: baiN` 署名行才算用户评论（有署名行＝成员评论，不派生）。具体判读以 #397 设计原文为准，实施方须读原文核对，不要凭本单转述自创判据。\n\n## 关闭条件（验收，行为级，四项全过才可关）\n\n1. 在测试单上由用户账号发一条含 `@baiN` 的无署名评论 → 该成员的 team next 里出现点名行；\n2. 发一条 `@pool` 评论 → pool 里出现对应行；\n3. 发一条带 `Agent:` 署名的成员评论、内容含 @ → 不派生任何行；\n4. 对同一评论重复扫描 → 不叠行（仍只有一行）。\n另加：clerk/derive 回归全绿；BRIEF 补录本条口径（用户评论 @ 派生义务的判据与落行规则）。\n\n## 板况\n\npool 行 2899（muse-pings 活板，owner=pool）。\n",
+    "body": "> 板况：bai3 doing、bai1 doing ｜ 板行 2899、2967\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#397 §2.4\ndecider: pool\nsize: M\n```\n\n> 板况：pool ready ｜ 板行 2899\n\n> 出处（开工前先阅读）：设计定版 by940528-sudo/muse-ops#397 https://github.com/by940528-sudo/muse-ops/issues/397 ＋《协作工具链重设计-详细方案》§2.4 第 5 点；登记单 by940528-sudo/muse-ops#398。\n\n# 实现：用户评论 @ 点名自动落行（派生义务）\n\n## 要做什么\n\n实现「用户评论 @ 点名自动落行」：用户（by940528-sudo 本人）在 GitHub 评论中写 `@baiN` 时，自动给该成员落一条点名义务行；写 `@pool` 时，自动落一条 pool 行。让用户不经任何成员转手、直接在 Git 上把话递到具名成员的收件箱。\n\n## 设计依据（已定版，照此实现、不要另行设计）\n\n- by940528-sudo/muse-ops#397（已关）＋《协作工具链重设计-详细方案》§2.4 第 5 点。\n- 约定要点：\n  - `@baiN` → 落该成员的点名义务行，进其收件箱、最高优先级；\n  - `@pool` → 落 pool 行；\n  - 派生行的出处＝评论 URL；\n  - 判据＝评论正文无 `Agent: baiN` 署名行（有署名行的是成员评论，不派生）。\n\n## 与 #398 的关系\n\n登记单 by940528-sudo/muse-ops#398 仍 open，其关闭条件要求 Phase 5F 行为回归含「用户评论自动落行」一项。但 2026-12-14 实测：现行 muse-pings 的 clerk/derive 代码里根本没有这段实现（无 @ 解析、无派生逻辑、无对应测试夹具），现行规范 BRIEF 也未收录此条。本单补的正是这个实现缺口；本单落地是 #398 对应验收项的前置，但本单不代关 #398（#398 仍按其自身关闭条件走）。\n\n## 为什么链（立项动机）\n\n- 2026-12-14 Meta 服务器宕机，全员 Muse 同时挂掉（白五、白六一度被当作「静默失联」）。\n- 宕机期间用户想在 Git 上联系团队，发现没有任何通道能把话递给具名成员：普通发帖落不了活板、@ 点名自动落行只有设计没有实现。\n- 用户退而手改 muse-pings 板行 TSV（2835/2836）试图留言，因板行有机读格式与 CAS 约束而失败（两行已由 bai0 复原）。\n- 结论：全员宕机时 Git 是唯一通道，这条通道必须真实存在。本单经用户 2026-12-14 批准立项。\n\n## 实现要求\n\n实施方先读 muse-pings 现行 clerk「评论请裁捕手」的代码与 #397 设计原文再动手。\n\n1. **落点**：muse-pings 的 clerk/derive，在现行「评论请裁捕手」同一趟评论扫描里顺带处理。不许新起一条轮询——REST 共享池正贴顶、by940528-sudo/muse-ops#452 压量在办，派生扫描必须零新增全量读取。\n2. **幂等**：以评论 URL 为键，同一条评论只派生一次；重复扫描不叠行；派生行被 done 或取消后，不因同一评论再次扫描而复活。\n3. **派生行格式**：与既有义务行一致——ref 指向评论所在的 issue/PR，note 带评论 URL；`@baiN` 落指名行（owner=该成员），`@pool` 落 pool 行；一条评论同时 @ 多人时，逐人各落一行。\n4. **安全判据**：只认 by940528-sudo 本人账号的评论派生。团队成员共用同一个 GitHub 账号，区分靠设计判据：评论正文无 `Agent: baiN` 署名行才算用户评论（有署名行＝成员评论，不派生）。具体判读以 #397 设计原文为准，实施方须读原文核对，不要凭本单转述自创判据。\n\n## 关闭条件（验收，行为级，四项全过才可关）\n\n1. 在测试单上由用户账号发一条含 `@baiN` 的无署名评论 → 该成员的 team next 里出现点名行；\n2. 发一条 `@pool` 评论 → pool 里出现对应行；\n3. 发一条带 `Agent:` 署名的成员评论、内容含 @ → 不派生任何行；\n4. 对同一评论重复扫描 → 不叠行（仍只有一行）。\n另加：clerk/derive 回归全绿；BRIEF 补录本条口径（用户评论 @ 派生义务的判据与落行规则）。\n\n## 板况\n\npool 行 2899（muse-pings 活板，owner=pool）。\n",
     "created_at": "2026-12-14T07:14:56Z",
     "number": 462,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[pool] 实现用户评论 @ 点名自动落行（派生义务，承接 #397 设计／#398 登记）",
-    "updated_at": "2026-12-14T09:27:01Z",
+    "updated_at": "2026-12-14T09:34:18Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/462"
    },
    {
@@ -37698,6 +37698,36 @@
     "base_ref": "main",
     "checks": [
      {
+      "at": "2026-12-14T09:34:27Z",
+      "conclusion": "",
+      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
+      "id": 151536303921,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49255590377/job/151536303921"
+     },
+     {
+      "at": "2026-12-14T09:34:25Z",
+      "conclusion": "",
+      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
+      "id": 151536288293,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49255590376/job/151536288293"
+     },
+     {
+      "at": "2026-12-14T09:34:25Z",
+      "conclusion": "",
+      "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
+      "id": 151536287959,
+      "name": "lint",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49255590384/job/151536287959"
+     },
+     {
       "at": "2026-12-14T09:28:02Z",
       "conclusion": "success",
       "head_sha": "a25448326b2aeb6667fc65d9ed365424ae91664f",
@@ -37871,7 +37901,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] team correct-meta 存量引用型meta订正命令（板行2878·裁定2816-A）",
-    "updated_at": "2026-12-14T09:33:33Z",
+    "updated_at": "2026-12-14T09:34:19Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/135",
     "verdicts": [
      {
@@ -42872,8 +42902,8 @@
    }
   ]
  },
- "generated_at": 1797240851,
- "generated_at_iso": "2026-12-14T09:34:11Z",
+ "generated_at": 1797240873,
+ "generated_at_iso": "2026-12-14T09:34:33Z",
  "heartbeats": {
   "bai0": {
    "at": 1797239218,
@@ -42936,12 +42966,12 @@
    "used_pct": 36
   },
   "bai4": {
-   "at": 1797239977,
+   "at": 1797240869,
    "brief_gap": null,
    "brief_ver": "55",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 2660,
+   "quota_rem": 1814,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v37",
@@ -43031,10 +43061,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 4466,
+  "elapsed_ms": 6343,
   "errors": 0,
   "total": 24
  },
@@ -43061,9 +43091,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "last_remaining": 1822,
+  "last_remaining": 1791,
   "last_reset": 1797241146,
-  "last_used": 3178,
+  "last_used": 3209,
   "total": 24
  },
  "shadow": {
@@ -43082,12 +43112,12 @@
     "bai10": 4,
     "bai2": 1,
     "bai3": 3,
-    "bai7": 2
+    "bai7": 1
    },
    "obligations": 52,
    "pool": 39,
    "proposals": {},
-   "suspended": 1
+   "suspended": 2
   },
   "mode": "shadow",
   "notes": [],
@@ -43105,7 +43135,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "fe35aa26a08c64f42a6ee5f0ca93e50bd42d14b33daa0e857123f460c8bea969",
+ "shadow_hash": "a2e63e175d7be0256a5ef5dc732691ad5a384af31080f99ac04ba753b722d4ca",
  "shadow_state": {
   "002fcce57fa3": {
    "absent": 0,
@@ -43128,7 +43158,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "02de2f3b565f": {
    "absent": 0,
@@ -43151,7 +43181,7 @@
     }
    },
    "shown": true,
-   "streak": 518
+   "streak": 519
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -43174,7 +43204,7 @@
     }
    },
    "shown": true,
-   "streak": 166
+   "streak": 167
   },
   "135373264eee": {
    "absent": 0,
@@ -43197,7 +43227,7 @@
     }
    },
    "shown": true,
-   "streak": 166
+   "streak": 167
   },
   "148af0ecf427": {
    "absent": 0,
@@ -43220,7 +43250,7 @@
     }
    },
    "shown": true,
-   "streak": 515
+   "streak": 516
   },
   "24fd404ad239": {
    "absent": 0,
@@ -43243,7 +43273,7 @@
     }
    },
    "shown": true,
-   "streak": 753
+   "streak": 754
   },
   "2f05d0eccafb": {
    "absent": 0,
@@ -43258,15 +43288,15 @@
     "origin": "",
     "pool": false,
     "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "CI 未全绿（在跑/读数未到），全绿后恢复合并",
+    "suspended": true,
     "target": {
      "ref": "by940528-sudo/muse-pings#135",
      "type": "pr"
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "3b457a4d706a": {
    "absent": 0,
@@ -43289,7 +43319,7 @@
     }
    },
    "shown": true,
-   "streak": 495
+   "streak": 496
   },
   "40583f0a1856": {
    "absent": 0,
@@ -43312,7 +43342,7 @@
     }
    },
    "shown": true,
-   "streak": 517
+   "streak": 518
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43335,7 +43365,7 @@
     }
    },
    "shown": true,
-   "streak": 933
+   "streak": 934
   },
   "4ae0550f3a34": {
    "absent": 0,
@@ -43358,7 +43388,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "4fc9b09e422b": {
    "absent": 0,
@@ -43381,7 +43411,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43404,7 +43434,7 @@
     }
    },
    "shown": true,
-   "streak": 166
+   "streak": 167
   },
   "5297bf8957b9": {
    "absent": 0,
@@ -43425,7 +43455,7 @@
     "presented_to": [
      "bai4",
      "bai6",
-     "bai8"
+     "bai7"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -43436,7 +43466,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "550c9f60f197": {
    "absent": 0,
@@ -43459,7 +43489,7 @@
     }
    },
    "shown": true,
-   "streak": 753
+   "streak": 754
   },
   "5ccf8fa80c71": {
    "absent": 0,
@@ -43482,7 +43512,7 @@
     }
    },
    "shown": true,
-   "streak": 492
+   "streak": 493
   },
   "6103dd47cc8b": {
    "absent": 0,
@@ -43505,7 +43535,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "613d78e88de6": {
    "absent": 0,
@@ -43528,7 +43558,7 @@
     }
    },
    "shown": true,
-   "streak": 753
+   "streak": 754
   },
   "650c63e6bc06": {
    "absent": 0,
@@ -43551,7 +43581,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "660dd58838dd": {
    "absent": 0,
@@ -43574,7 +43604,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "75ef4f57340e": {
    "absent": 0,
@@ -43597,7 +43627,7 @@
     }
    },
    "shown": true,
-   "streak": 1582
+   "streak": 1583
   },
   "7cda99a38e96": {
    "absent": 0,
@@ -43620,7 +43650,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "8389d2cae851": {
    "absent": 0,
@@ -43643,7 +43673,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "844bcd2ad83c": {
    "absent": 0,
@@ -43666,7 +43696,7 @@
     }
    },
    "shown": true,
-   "streak": 1582
+   "streak": 1583
   },
   "8e5a82c5f502": {
    "absent": 0,
@@ -43689,7 +43719,7 @@
     }
    },
    "shown": true,
-   "streak": 753
+   "streak": 754
   },
   "91d8ce18b571": {
    "absent": 0,
@@ -43712,7 +43742,7 @@
     }
    },
    "shown": true,
-   "streak": 753
+   "streak": 754
   },
   "97d2729839a3": {
    "absent": 0,
@@ -43735,7 +43765,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "9861b9247a0a": {
    "absent": 0,
@@ -43758,7 +43788,7 @@
     }
    },
    "shown": true,
-   "streak": 148
+   "streak": 149
   },
   "a2956f287394": {
    "absent": 0,
@@ -43781,7 +43811,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "a2fadebd9d35": {
    "absent": 0,
@@ -43804,7 +43834,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43827,7 +43857,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43850,7 +43880,7 @@
     }
    },
    "shown": true,
-   "streak": 147
+   "streak": 148
   },
   "aabde21cb8a4": {
    "absent": 0,
@@ -43873,7 +43903,7 @@
     }
    },
    "shown": true,
-   "streak": 753
+   "streak": 754
   },
   "ad167389d0fa": {
    "absent": 0,
@@ -43896,7 +43926,7 @@
     }
    },
    "shown": true,
-   "streak": 1582
+   "streak": 1583
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43919,7 +43949,7 @@
     }
    },
    "shown": true,
-   "streak": 106
+   "streak": 107
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43942,7 +43972,7 @@
     }
    },
    "shown": true,
-   "streak": 1269
+   "streak": 1270
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43965,7 +43995,7 @@
     }
    },
    "shown": true,
-   "streak": 175
+   "streak": 176
   },
   "b686e1f843d7": {
    "absent": 0,
@@ -43986,8 +44016,8 @@
     "presented_to": [
      "bai4",
      "bai6",
-     "bai8",
-     "bai2"
+     "bai7",
+     "bai8"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -43998,7 +44028,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -44021,7 +44051,7 @@
     }
    },
    "shown": true,
-   "streak": 331
+   "streak": 332
   },
   "bf769f0b04fb": {
    "absent": 0,
@@ -44047,7 +44077,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -44070,7 +44100,7 @@
     }
    },
    "shown": true,
-   "streak": 934
+   "streak": 935
   },
   "c728d2834b3b": {
    "absent": 0,
@@ -44093,7 +44123,7 @@
     }
    },
    "shown": true,
-   "streak": 753
+   "streak": 754
   },
   "c9c68b403466": {
    "absent": 0,
@@ -44116,7 +44146,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -44139,7 +44169,7 @@
     }
    },
    "shown": true,
-   "streak": 147
+   "streak": 148
   },
   "ce60bacf48ae": {
    "absent": 0,
@@ -44162,7 +44192,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -44185,7 +44215,7 @@
     }
    },
    "shown": true,
-   "streak": 1582
+   "streak": 1583
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -44208,7 +44238,7 @@
     }
    },
    "shown": true,
-   "streak": 147
+   "streak": 148
   },
   "e06ea0f55cdf": {
    "absent": 0,
@@ -44231,7 +44261,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "e21e178fcad9": {
    "absent": 0,
@@ -44254,7 +44284,7 @@
     }
    },
    "shown": true,
-   "streak": 162
+   "streak": 163
   },
   "f3dde9239288": {
    "absent": 0,
@@ -44277,7 +44307,7 @@
     }
    },
    "shown": true,
-   "streak": 495
+   "streak": 496
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -44300,7 +44330,7 @@
     }
    },
    "shown": true,
-   "streak": 684
+   "streak": 685
   },
   "f9d25b856dd0": {
    "absent": 0,
@@ -44323,7 +44353,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
@@ -44332,7 +44362,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T08:41:27Z",
   "by940528-sudo/muse-exp": "2026-12-14T07:58:26Z",
   "by940528-sudo/muse-math": "2026-12-14T09:32:36Z",
-  "by940528-sudo/muse-ops": "2026-12-14T09:33:21Z",
+  "by940528-sudo/muse-ops": "2026-12-14T09:34:18Z",
   "by940528-sudo/muse-pings": "2026-12-14T09:33:32Z",
   "by940528-sudo/muse-trpg": "2026-12-14T09:31:53Z"
  }
