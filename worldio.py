@@ -60,6 +60,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -143,10 +144,20 @@ def _iso(epoch):
         "%Y-%m-%dT%H:%M:%SZ")
 
 
+_AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + teamlib.MEMBER_SHAPE + r")\b")
+
+
+def _author_prefix(text):
+    """标题/评论首 [baiX] 署名前缀 -> 作者代号；认不出返回 None。
+    derive 作者归属的机械键（全队共用 GitHub 账号，login 分不出
+    成员）；板行 3053 删 ghread 两型事实包后本层自持。"""
+    m = _AUTHOR_PREFIX_RE.match(text or "")
+    return m.group(1) if m else None
+
+
 def _author(item):
-    """作者代号：标题 [baiX] 前缀优先（与 ghread.pr_author_hint
-    同口径），否则 GitHub login。"""
-    return (ghread.pr_author_hint(item.get("title") or "")
+    """作者代号：标题 [baiX] 前缀优先，否则 GitHub login。"""
+    return (_author_prefix(item.get("title") or "")
             or (item.get("user") or {}).get("login") or "")
 
 
@@ -306,7 +317,7 @@ def _supplement_pr(meter, pr, degraded):
                 verdicts.append({
                     "value": v["action"], "head_sha": v.get("sha") or "",
                     "at": c.get("created_at") or "",
-                    "by": (ghread.pr_author_hint(c.get("body") or "")
+                    "by": (_author_prefix(c.get("body") or "")
                            or (c.get("user") or {}).get("login") or "")})
         pr["verdicts"] = verdicts
     except Exception as e:

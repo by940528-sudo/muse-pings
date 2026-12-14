@@ -14,8 +14,9 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
-# QUERY_SCHEMA_VER=2（ops#131）：stuck findings 新增两型 PR 判据
-# 类别（pr_changes_no_rework / pr_head_no_review），字段只增不改义。
+# QUERY_SCHEMA_VER=8（by940528-sudo/muse-ops#300 板行 3053）：stuck 撤
+# pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与
+# pr_facts_unknown 披露，derive 义务替代呈现。
 # QUERY_SCHEMA_VER=7（by940528-sudo/muse-ops#379 板行 2365）：stuck findings 新增 zombie_issue 类（板行全 done 但 issue 仍 open，巡检读单范围补僵尸单）；旧 done 行 board_gh_conflict 逐行判据（只认 work/review kind、24h-30d 窗）由本类整类取代，disclosures 撤 gh_done_window_days。
 # QUERY_SCHEMA_VER=6（by940528-sudo/muse-ops#379 板行 2330）：stuck findings 新增 long_pure_wait/stale_unblocked 两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段
 # QUERY_SCHEMA_VER=5（by940528-sudo/muse-ops#286 板行 1912/1924）：expected_waiting 增
@@ -402,13 +403,12 @@ def _zombie_findings(snap, now, xrepo, gh_by_ref):
     return findings
 
 
-def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
-                 pr_facts=None):
-    """板侧谓词（teamgraph）＋GitHub 侧四类（open PR 无待审行、
-    板与 GitHub 打架、僵尸单 zombie_issue、ops#131 两型
-    post-verdict 无人接）拼合。xrepo 为 ghread.xrepo_snapshot
-    输出，gh_by_ref 为 {ref: ghread.ref_status|None}，pr_facts
-    为 [ghread.pr_facts|...]（均由 CLI 备好传入）。"""
+def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None):
+    """板侧谓词（teamgraph）＋GitHub 侧两类（板与 GitHub 打架、
+    僵尸单 zombie_issue）拼合。open PR 待审/返工/复审由 derive
+    review/rework/re-review 义务呈现（板行 3053 删 stuck 两型
+    判据与无待审行类）。xrepo 为 ghread.xrepo_snapshot 输出，
+    gh_by_ref 为 {ref: ghread.ref_status|None}（CLI 备好传入）。"""
     index = snap["index"]
     findings = teamgraph.board_findings(
         index, snap["rows"], snap["stamp_epochs"], now, ages)
@@ -418,21 +418,6 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
         error_repos = [k for k, v in xrepo.items() if "error" in v]
         if error_repos:
             out["disclosures"]["xrepo_error_repos"] = error_repos
-        covered = {r.get("ref") for r in snap["all_rows"]
-                   if r.get("ref") and snap["is_review_row"](r)}
-        for repo_full, entry in xrepo.items():
-            if "error" in entry:
-                continue
-            for pr in entry.get("open_prs") or ():
-                ref = teamlib.make_ref(repo_full, pr["number"])
-                if ref not in covered:
-                    findings.append({
-                        "category": "pr_no_review_row", "row_id": None,
-                        "owner": "pool", "ref": ref,
-                        "waiting_on": f"{ref} 无待审行（PR 开着没人审）",
-                        "since": None,
-                        "action": "文员对账应已补行；仍缺则手工落待审行"
-                                  "（kind=review、ref 指向该 PR）"})
     if gh_by_ref is not None:
         for r in sorted(snap["rows"], key=lambda x: x["id"]):
             ref = r.get("ref")
@@ -454,12 +439,6 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
                     "since": None,
                     "action": "核行去向：活已完则 done 收口；改目标续做"
                               "则更新行标题与 ref"})
-    if pr_facts is not None:
-        unknown = sum(1 for f in pr_facts if f.get("verdicts") is None)
-        if unknown:
-            out["disclosures"]["pr_facts_unknown"] = unknown
-        findings.extend(teamgraph.pr_findings(
-            snap["all_rows"], pr_facts, snap["is_review_row"]))
     findings.extend(_zombie_findings(snap, now, xrepo, gh_by_ref))
     if gh_unknown:
         out["disclosures"]["gh_unknown_refs"] = gh_unknown
@@ -477,11 +456,8 @@ _STUCK_LABEL = {
     "long_pure_wait": "长纯等待阻塞",
     "stale_unblocked": "无阻塞超 3 小时未动",
     "dangling_block": "悬空门控", "cycle": "依赖成环",
-    "pr_no_review_row": "open PR 无待审行",
     "board_gh_conflict": "板与 GitHub 打架",
     "zombie_issue": "僵尸单（行全 done 单未关）",
-    "pr_changes_no_rework": "打回无人返工",
-    "pr_head_no_review": "新头无人复审",
 }
 
 
@@ -514,9 +490,6 @@ def fmt_stuck(res):
     if d.get("gh_unknown_refs"):
         lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态"
                      "读不到（已计数，不当无问题）")
-    if d.get("pr_facts_unknown"):
-        lines.append(f"⚠ {d['pr_facts_unknown']} 个 PR 的审查结论"
-                     "读不到（两型判据本轮跳过，已计数，不当无问题）")
     if d.get("xrepo_error_repos"):
         lines.append(f"⚠ 跨仓快照失败的仓：{d['xrepo_error_repos']}"
                      "（这些仓的 PR 无行检查本轮缺省）")

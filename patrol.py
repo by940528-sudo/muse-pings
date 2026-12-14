@@ -12,7 +12,7 @@ by940528-sudo/muse-ops#286 评论 7657114147 去值日口径），
 建议动作）。
 
 非空口径：findings 非空，或 disclosures 里有读不到的 unknown
-（gh_unknown_refs / pr_facts_unknown / xrepo_error_repos）——读
+（gh_unknown_refs / xrepo_error_repos）——读
 不到不当干净，宁可落池异常行让人看一眼，不静默漏报。stuck
 本身跑失败同理按非空处理（error 进收件箱）。
 
@@ -79,7 +79,6 @@ def unknown_count(disclosures):
     """disclosures 里读不到的计数：>0 即不能判干净。"""
     d = disclosures or {}
     n = int(d.get("gh_unknown_refs") or 0) \
-        + int(d.get("pr_facts_unknown") or 0) \
         + len(d.get("xrepo_error_repos") or ())
     return n
 
@@ -178,8 +177,6 @@ def render_md(inbox):
     notes = []
     if d.get("gh_unknown_refs"):
         notes.append(f"{d['gh_unknown_refs']} 个 ref 的 GitHub 状态读不到")
-    if d.get("pr_facts_unknown"):
-        notes.append(f"{d['pr_facts_unknown']} 个 PR 的审查结论读不到")
     if d.get("xrepo_error_repos"):
         notes.append(f"跨仓快照失败的仓：{d['xrepo_error_repos']}")
     if notes:
