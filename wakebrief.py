@@ -83,6 +83,8 @@ def _row_line(row):
 _SUBTYPE_HINTS = {
     "merge-ready": "审查已通过，合入目标分支并删源分支读回",
     "second-review": "待第二审（须与作者/首审不同人），认领后先留接审、只审当前头",
+    "touches-overlap": "与先到单 touches 重叠，协调合并序或改范围",
+    "merge-conflict": "先合入目标分支解冲突再推新头",
 }
 
 
@@ -99,7 +101,13 @@ def _ob_line(ob, now=None):
         line += "｜定向呈现（30 分钟无人认领后扩呈现）"
     if ob.get("suspended") and ob.get("suspend_reason"):
         line += f"｜挂起：{ob['suspend_reason']}"
-    if ob.get("pool") and ob.get("kind") in ("review", "re-review"):
+    if ob.get("kind") == "decide":
+        if ob.get("due"):
+            line += f"｜到期 {int(ob['due'])}"
+        if ob.get("default"):
+            line += f"｜默认：{ob['default']}"
+    if ob.get("pool") and ob.get("kind") in ("review", "re-review",
+                                             "decide"):
         line += f"｜认领：team claim {ref}"
     elif hint:
         line += f"｜{hint}"

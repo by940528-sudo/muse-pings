@@ -74,7 +74,7 @@ from clerk_actions import (  # noqa: E402,F401
     plan_bookkeep_scan, plan_xrepo_verdict_rows,
     plan_xrepo_rounds, plan_xrepo_ci_rows, plan_review_dedup, plan_xrepo_reconcile,
     plan_ops_issue_coverage, _escalation_action, plan_comment_escalation, plan_ops_comment_escalation,
-    _user_mention_action, plan_user_mention_event, plan_user_mention_scan, plan_close_when,
+    _user_mention_action, plan_user_mention_event, plan_user_mention_scan, plan_close_when, plan_decide_default,
     plan_handoff, emit, apply_shadow,
 )
 from clerk_routing import (  # noqa: E402,F401
