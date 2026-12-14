@@ -56,8 +56,11 @@ def issue(n, body=WO):
             "created_at": iso(NOW - 86400)}
 
 
-def merged_pr(n=332, base_ref="dev", title="施工", body=""):
+def merged_pr(n=332, base_ref="dev", title="施工", body="",
+              created_ago=10800):
+    # created_at 默认晚于单子（NOW-86400），过时间门（ops#467）。
     return {"number": n, "title": title, "body": body,
+            "created_at": iso(NOW - created_ago),
             "merged_at": iso(NOW - 7200), "base_ref": base_ref}
 
 
@@ -94,6 +97,14 @@ class ALevelTest(unittest.TestCase):
         self.assertIn("逐项回执", a2[0]["comment"]["body"])
         self.assertIn("https://github.com/by940528-sudo/muse-trpg/pull/332",
                       a2[0]["comment"]["body"])
+
+    def test_pr_created_before_issue_never_closes(self):
+        # ops#467：close_when 点名的 PR 建于单子之前 -> 时间门
+        # 不采信，不 pending 不关（旧 PR 不是本单交件）。
+        e = ev([issue(708)], comments={"708": []},
+               merged={"muse-trpg": [merged_pr(
+                   created_ago=86400 + 3600)]})
+        self.assertEqual(self.plan(e), [])
 
     def test_unknown_predicate_never_closes(self):
         # PR 事实不在快照面 -> unknown，不 pending 不关（误关防护）
@@ -158,6 +169,17 @@ class BLevelTest(unittest.TestCase):
         body = a[0]["comment"]["body"]
         self.assertIn("linked-merged-pr", body)
         self.assertIn("/hold", body)
+
+    def test_pr_created_before_issue_no_proposal(self):
+        # ops#467：关联 PR 建于单子之前（背景引用形态）不生
+        # B 级提议、不落提议行。
+        e = ev([issue(713, body="旧单。")], comments={"713": []},
+               merged={"muse-pings": [merged_pr(
+                   n=52, base_ref="main", title="施工 ops#713",
+                   created_ago=86400 + 3600)]})
+        a = self.plan(e)
+        self.assertNotIn("b-proposal", kinds(a))
+        self.assertNotIn("b-proposal-row", kinds(a))
 
     def test_proposal_idempotent(self):
         e = ev([issue(711, body="旧单。")], comments={"711": []},
@@ -382,7 +404,7 @@ class DerivePureTest(unittest.TestCase):
                              "created_at": NOW - 7200}],
                  "prs": [{"repo": "by940528-sudo/muse-trpg", "number": 332,
                           "state": "closed", "merged_at": iso(NOW - 3600),
-                          "base_ref": "dev", "created_at": NOW - 7200}]}
+                          "base_ref": "dev", "created_at": NOW - 5400}]}
         r1 = D.derive(facts, [], [contract], {}, NOW)
         self.assertEqual(r1["actions"], [])  # 稳定期未满
         r2 = D.derive(facts, [], [contract], {}, NOW, prev=r1["state"])
@@ -394,6 +416,32 @@ class DerivePureTest(unittest.TestCase):
                       auto_close_mode="B")
         self.assertEqual([a["kind"] for a in rb["actions"]],
                          ["propose-close"])
+
+    def test_time_gate_helper_and_needs_exempt(self):
+        # ops#467 时间门判据本体＋needs 豁免：旧 PR 作前置依赖
+        # （needs）照常成立，作 close_when 证据被门拦。
+        self.assertTrue(D.pr_evidence_admissible(NOW - 10, NOW - 20))
+        self.assertFalse(D.pr_evidence_admissible(NOW - 20, NOW - 10))
+        self.assertFalse(D.pr_evidence_admissible(NOW - 10, NOW - 10))
+        self.assertFalse(D.pr_evidence_admissible("", NOW - 10))
+        self.assertFalse(D.pr_evidence_admissible(NOW - 10, None))
+        facts = {"issues": [{"repo": "by940528-sudo/muse-ops",
+                             "number": 11, "state": "open",
+                             "created_at": NOW - 7200}],
+                 "prs": [{"repo": "by940528-sudo/muse-trpg", "number": 300,
+                          "state": "closed",
+                          "created_at": NOW - 86400,
+                          "merged_at": iso(NOW - 3600),
+                          "base_ref": "dev"}]}
+        pred = ["pr_merged(by940528-sudo/muse-trpg#300)"]
+        ok, _u, _d = D.eval_all(
+            pred, facts, NOW, ctx="by940528-sudo/muse-ops#11")
+        self.assertTrue(ok)  # needs 口径：不传门旗
+        ok2, _u2, detail = D.eval_all(
+            pred, facts, NOW, ctx="by940528-sudo/muse-ops#11",
+            gate_pr_evidence=True)
+        self.assertFalse(ok2)
+        self.assertIn("时间门", detail[0]["reason"])
 
     def test_proposal_stats_thresholds(self):
         rec = ([{"rule": "r", "outcome": "reject"}] * 3
