@@ -50,7 +50,8 @@ def _member_sort_key(name):
 
 # ---------------------------------------------------------------- 谓词库
 
-PREDICATES = ("pr_merged", "issue_closed", "verdict", "time",
+PREDICATES = ("pr_merged", "pr_open", "pr_closed", "issue_closed",
+              "issue_opened", "wo_done", "row_done", "verdict", "time",
               "branch_pushed", "pr_mergeable", "human", "check_green")
 _REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 _DUR = re.compile(r"^(\d+)(s|m|h|d)?$")
@@ -440,7 +441,8 @@ def ci_state(pr, now):
 
 
 def eval_predicate(pred, facts, now, ctx=None, board=None,
-                   gate_pr_evidence=False):
+                   gate_pr_evidence=False, contracts=None,
+                   _wo_seen=(), _wo_depth=0):
     """谓词求值 -> {value: True|False|None, reason}。pred 可为字符串/dict。
     gate_pr_evidence=True（close_when 求值）时，PR 类谓词
     （pr_merged/verdict/pr_mergeable/check_green）先过时间门
@@ -524,6 +526,64 @@ def eval_predicate(pred, facts, now, ctx=None, board=None,
             return _tri(None, f"工单事实未取到: {args[0]}")
         return _tri(issue.get("state") == "closed",
                     link=issue.get("url") or _fact_link("issue", args[0]))
+    if name == "issue_opened":
+        # 拆分单 close_when＝链路单全部开出（§9 行为回归）：事实面
+        # 有此单（开/关皆算开出）为真；无此单判 False 而非
+        # unknown——安全方向是拆分单宁迟关不误关，且不给每个
+        # 待开子单派 degraded 噪音。
+        issue = fx.issue(args[0])
+        if issue is None:
+            return _tri(False, f"工单尚未开出（事实面无此单）: {args[0]}")
+        return _tri(True, link=issue.get("url")
+                    or _fact_link("issue", args[0]))
+    if name == "wo_done":
+        # 目标单 close_when 全真或已关（§2.2，递归深度上限 3、
+        # 成环 unknown）。无合同且未关＝未完成（False，不误关）。
+        ref = args[0]
+        if ref in _wo_seen:
+            return _tri(None, f"wo_done 递归成环: {ref}")
+        if _wo_depth >= 3:
+            return _tri(None, f"wo_done 递归超深度上限 3: {ref}")
+        issue = fx.issue(ref)
+        if issue is None:
+            return _tri(None, f"工单事实未取到: {ref}")
+        if issue.get("state") == "closed":
+            return _tri(True, link=issue.get("url")
+                        or _fact_link("issue", ref))
+        target = next((c for c in contracts or []
+                       if f"{c.get('repo')}#{c.get('number')}" == ref),
+                      None)
+        if target is None or not target.get("close_when"):
+            return _tri(False, "目标单无 close_when 合同且未关")
+        ok, unknown, _d = eval_all(
+            target["close_when"], fx, now, ctx=ref, board=board,
+            gate_pr_evidence=gate_pr_evidence, contracts=contracts,
+            _wo_seen=_wo_seen + (ref,), _wo_depth=_wo_depth + 1)
+        if unknown:
+            return _tri(None, "目标单 close_when 含 unknown 谓词")
+        return _tri(ok, "" if ok else "目标单 close_when 未全真")
+    if name == "row_done":
+        # 过渡期谓词（§2.2）：板行 done。板面未取到/行不在板
+        # unknown，不误判（归档行不在 board/ 快照内同此口径）。
+        m = re.fullmatch(r"(?:板行)?(\d+)", str(args[0]).strip())
+        if not m:
+            return _tri(None, f"row_done 参数须 板行N: {args[0]!r}")
+        if board is None:
+            return _tri(None, "板行事实面未取到")
+        row = next((r for r in board
+                    if str(r.get("id")) == m.group(1)), None)
+        if row is None:
+            return _tri(None, f"板行 {m.group(1)} 不在板面")
+        return _tri(row.get("state") in ("done", "archived"),
+                    "" if row.get("state") in ("done", "archived")
+                    else f"板行 {m.group(1)} state={row.get('state')}")
+    if name in ("pr_open", "pr_closed"):
+        pr0 = fx.pr(args[0])
+        if pr0 is None:
+            return _tri(None, f"PR 事实未取到: {args[0]}")
+        link0 = pr0.get("url") or _fact_link("pr", args[0])
+        return _tri(pr0.get("state") == ("open" if name == "pr_open"
+                                         else "closed"), link=link0)
     pr = fx.pr(args[0])
     if pr is None:
         return _tri(None, f"PR 事实未取到: {args[0]}")
@@ -564,13 +624,18 @@ def _mergeable(pr):
 
 
 def eval_all(preds, facts, now, ctx=None, board=None,
-             gate_pr_evidence=False):
+             gate_pr_evidence=False, contracts=None,
+             _wo_seen=(), _wo_depth=0):
     """一组谓词 -> (all_true, any_unknown, 明细列表)。
     gate_pr_evidence 透传 eval_predicate（close_when 传 True，
-    needs 不传，见 pr_evidence_admissible）。"""
+    needs 不传，见 pr_evidence_admissible）；contracts 供 wo_done
+    递归求值。"""
     detail = [{"pred": str(p),
                **eval_predicate(p, facts, now, ctx=ctx, board=board,
-                                gate_pr_evidence=gate_pr_evidence)}
+                                gate_pr_evidence=gate_pr_evidence,
+                                contracts=contracts,
+                                _wo_seen=_wo_seen,
+                                _wo_depth=_wo_depth)}
               for p in preds or []]
     return (all(d["value"] is True for d in detail),
             any(d["value"] is None for d in detail), detail)
@@ -678,6 +743,23 @@ def _review_presentation(rows, heartbeats, author, created, now,
     return "targeted", audience[:take], expand_at
 
 
+def _decide_coverage(rows):
+    """板行决断行覆盖表 -> (live, done)：归一 ref -> 行。合同
+    decide 接管/已裁抑制与默认动作抑制共用一处判据。"""
+    live, done = {}, {}
+    for r in rows or []:
+        if r.get("kind") != "decide":
+            continue
+        nref = teamlib.normalize_ref(r.get("ref") or "")
+        if not nref:
+            continue
+        if r.get("state") in ("done", "archived"):
+            done.setdefault(nref, r)
+        else:
+            live.setdefault(nref, r)
+    return live, done
+
+
 def _candidates(fx, board, contracts, heartbeats, now):
     obs, notes, relay = [], [], []
     rows = board or []
@@ -723,11 +805,16 @@ def _candidates(fx, board, contracts, heartbeats, now):
             author_gone = _heartbeat_gone(heartbeats, author, now)
             to_pool = author_gone or now - since > CONFLICT_POOL_AFTER \
                 or not author
+            # 转池不夺作者收件箱（3D）：作者恒为 assignee（义务在
+            # 作者收件箱按紧急度呈现），转池后 pool 另开认领面供
+            # 他人接手，作者在池面 excluded 防重复认领语义。
             obs.append(_ob(
                 "conflict", "pr", ref, since,
-                assignee=None if to_pool else author, pool=to_pool,
+                assignee=author or None, pool=to_pool,
                 subtype="merge-conflict", excluded=[author] if to_pool else [],
-                evidence=f"mergeable=dirty base={pr.get('base_ref')}",
+                evidence=(f"mergeable=dirty base={pr.get('base_ref')}"
+                          + ("（作者缺席/久等已转池，他人可认领接手）"
+                             if to_pool else "")),
                 command="合入目标分支解冲突后推新头", origin=origin,
                 **_hold_susp(ref)))
         # CI 红义务（check_green 全量面）：当前头红是作者义务，派生
@@ -909,6 +996,12 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 ob["claimed_row"] = claimed.get("id")
             obs.append(ob)
 
+    # 板行决断行覆盖表（3D）：合同 decide 的认领载体是板行
+    # decide 行（claim <ref> 落行，CAS/gen 防双裁）。有活决断行
+    # 覆盖的合同 decide 由板行段呈现（不双份）；已有 done 决断
+    # 行＝已裁，合同义务消解。ref 归一比对（板行短称 ops#N）。
+    decide_live, decide_done = _decide_coverage(rows)
+
     # --- 工单合同义务：work / close / decide / degraded(unknown 谓词)
     for c in contracts or []:
         ref = f"{c.get('repo')}#{c.get('number')}"
@@ -922,7 +1015,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
         origin = c.get("origin") or ""
         close_ok, close_unknown, close_detail = eval_all(
             c.get("close_when"), fx, now, ctx=ref, board=rows,
-            gate_pr_evidence=True)
+            gate_pr_evidence=True, contracts=contracts)
         if c.get("close_when") and close_ok:
             obs.append(_ob("close", "issue", ref, created, pool=True,
                            evidence="close_when 全真: " + "; ".join(
@@ -931,7 +1024,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            **_hold_susp(ref)))
             continue
         needs_ok, needs_unknown, needs_detail = eval_all(
-            c.get("needs"), fx, now, ctx=ref, board=rows)
+            c.get("needs"), fx, now, ctx=ref, board=rows,
+            contracts=contracts)
         if needs_unknown or (c.get("close_when") and close_unknown):
             bad = [d for d in needs_detail + close_detail
                    if d["value"] is None]
@@ -952,19 +1046,83 @@ def _candidates(fx, board, contracts, heartbeats, now):
         decide = c.get("decide")
         if decide:
             decider = c.get("decider") or "pool"
-            if decider in ("bai0", "user"):
+            nref = teamlib.normalize_ref(ref)
+            # 已裁/已默认生效/板行接管三态抑制（3D）：默认生效
+            # 记录由文员落标记评论、worldio 补取为
+            # issue.decide_defaulted；板行接管时义务在板行段呈现。
+            if issue.get("decide_defaulted"):
+                notes.append(f"{ref} decide 默认裁定已生效留痕，"
+                             "义务消解")
+            elif nref in decide_done:
+                notes.append(f"{ref} decide 已由板行 "
+                             f"{decide_done[nref].get('id')} 裁决，"
+                             "义务消解")
+            elif nref in decide_live:
+                pass  # 板行段 decide 义务呈现，不双份
+            elif decider in ("bai0", "user"):
                 relay.append({"ref": ref, "decider": decider,
                               "question": decide.get("question", ""),
                               "due": decide.get("due"),
                               "origin": origin, "created_at": created})
             else:
-                obs.append(_ob(
+                due = parse_time(decide.get("due"))
+                overdue = due is not None and now >= due
+                parties = list(c.get("involved") or []) + (
+                    [c["author"]] if c.get("author") else [])
+                ev = decide.get("question", "")
+                if decide.get("default"):
+                    ev += (f"；到期默认：{decide['default']}"
+                           + ("（已到期，无人接管将由文员执行"
+                              "默认并留痕）" if overdue else ""))
+                ob = _ob(
                     "decide", "issue", ref, created, pool=True,
-                    excluded=list(c.get("involved") or [])
-                    + ([c["author"]] if c.get("author") else []),
-                    evidence=decide.get("question", ""),
-                    command="认领即唯一裁决者（CAS/gen 防双裁）",
-                    origin=origin, **_hold_susp(ref)))
+                    excluded=parties, evidence=ev,
+                    command=(f"team claim {ref} 落决断行认领裁决"
+                             "（认领即唯一裁决者，CAS/gen 防双裁；"
+                             "当事人回避）"),
+                    origin=origin, **_hold_susp(ref))
+                ob["due"] = due
+                ob["default"] = decide.get("default") or ""
+                ob["decider"] = decider
+                ob["question"] = decide.get("question", "")
+                obs.append(ob)
+
+    # --- touches 重叠冲突（§4.3.5）：两开放合同 touches glob
+    # 重叠 -> 后到者 conflict 义务（协调合并序或改范围）。判读
+    # 只用合同面（零新增 REST）；PR 文件面重叠不在本件范围。
+    touched = []
+    for c in contracts or []:
+        ref = f"{c.get('repo')}#{c.get('number')}"
+        issue = fx.issue(ref)
+        if issue is None or issue.get("state") == "closed":
+            continue
+        globs = [g for g in c.get("touches") or [] if g]
+        if globs:
+            touched.append((parse_time(issue.get("created_at")) or now,
+                            c.get("number") or 0, ref, c, globs))
+    touched.sort(key=lambda x: (x[0], x[1]))
+    for i, (created_i, _n, ref_i, c_i, globs_i) in enumerate(touched):
+        hits = []
+        for _cj, _nj, ref_j, _c_j, globs_j in touched[:i]:
+            pair = [(a, b) for a in globs_i for b in globs_j
+                    if _touches_overlap(a, b)]
+            if pair:
+                hits.append((ref_j, pair))
+        if not hits:
+            continue
+        author_i = c_i.get("author") or ""
+        member_author = author_i if re.fullmatch(r"bai\d+", author_i) \
+            and author_i != "bai0" else ""
+        ev = "；".join(
+            f"touches 与 {ref_j} 重叠（"
+            + "、".join(f"{a}∩{b}" for a, b in pair[:3]) + "）"
+            for ref_j, pair in hits)
+        obs.append(_ob(
+            "conflict", "issue", ref_i, created_i,
+            assignee=member_author or None, pool=not member_author,
+            subtype="touches-overlap", evidence=ev,
+            command="与先到单协调合并序或改 touches 范围后更新合同",
+            origin=c_i.get("origin") or "", **_hold_susp(ref_i)))
 
     # --- 板行义务：work(ready/claimed) / stale-lease / unblock
     # /hold 暂停行（meta hold 非空）义务标 suspended：呈现面可见
@@ -978,6 +1136,63 @@ def _candidates(fx, board, contracts, heartbeats, now):
         hold = _row_meta(r).get("hold") or ""
         susp = {"suspended": bool(hold),
                 "suspend_reason": f"hold 暂停：{hold}" if hold else ""}
+        # 板行 decide 行（3D）：派生面与 team claim/reap 同口径——
+        # 池行进池当事人排除（teamlib.row_parties 唯一判据）、
+        # 已认领撤池定向裁决者（双认领只一裁的派生面，落盘
+        # CAS 在 team claim）；前置未满足/hold/not_before 挂起
+        # 不进池建议（team claim 对 blocked 行硬拒，同口径）。
+        # 到期默认执行归 team reap（meta defaulted 留痕），
+        # derive 只呈现不重复出动作。
+        if r.get("kind") == "decide":
+            parties = teamlib.row_parties(r)
+            meta_r = _row_meta(r)
+            due = parse_time(r.get("due"))
+            overdue = due is not None and now >= due
+            bits = [r.get("title", "")]
+            if due is not None:
+                bits.append(f"到期 {int(due)}")
+            if meta_r.get("default"):
+                bits.append(f"默认：{meta_r['default']}"
+                            + ("（已到期，默认裁定将由工具机械"
+                               "生效并留痕）" if overdue else ""))
+            if meta_r.get("no_default") == "1":
+                bits.append("不走默认（bai0 专属/无先例首例）")
+            ev = "；".join(b for b in bits if b)
+            unmet = bool(r.get("blocked_by")) and not \
+                teamlib.blocked_resolved(r.get("blocked_by"), by_id)
+            nb = teamlib.not_before(r)
+            susp_reason = ""
+            if hold:
+                susp_reason = f"hold 暂停：{hold}"
+            elif unmet:
+                susp_reason = "前置未满足，解锁后恢复裁决建议"
+            elif nb and nb > now:
+                susp_reason = "预期等待 not_before 未到"
+            dsusp = {"suspended": bool(susp_reason),
+                     "suspend_reason": susp_reason}
+            if state in ("ready", "open") and r.get("owner") in (
+                    "pool", "", None):
+                ob = _ob("decide", "board", str(r.get("id")), created,
+                         pool=True, excluded=parties, evidence=ev,
+                         command="认领即唯一裁决者（CAS/gen 防双裁）",
+                         **dsusp)
+                ob["due"] = due
+                ob["default"] = meta_r.get("default", "")
+                ob["decider"] = "pool"
+                obs.append(ob)
+            elif state in ("doing", "claimed") and r.get("owner") \
+                    and r.get("owner") != "pool":
+                ob = _ob("decide", "board", str(r.get("id")), created,
+                         assignee=r["owner"], excluded=parties,
+                         evidence=f"已认领裁决（板行 {r.get('id')}）：{ev}",
+                         command="裁决并回帖证据后 done 本行",
+                         **dsusp)
+                ob["claimed_row"] = r.get("id")
+                ob["due"] = due
+                ob["default"] = meta_r.get("default", "")
+                ob["decider"] = "pool"
+                obs.append(ob)
+            continue
         # 审查租约行不另派 work：PR 段 review/re-review 义务已覆盖
         # （认领撤池定向认领者），双份会让收件箱同一活出现两次。
         is_review = r.get("kind") == "review" or teamlib.is_review_row(r)
@@ -1012,18 +1227,91 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                assignee=r["owner"],
                                evidence=r.get("title", ""),
                                command="在办行续做", **susp))
+
+    # --- unblock 聚合（3D）：一阻塞行一义务，等待者聚合呈现
+    # （EXP-0007：等谁/等什么/已等多久一处写明）。等待来源两路：
+    # 板行 blocked_by、合同 needs 未满足谓词（目标单有成员板行
+    # 覆盖时归该行）。池阻塞行不派 unblock（池 work 义务覆盖，
+    # 无人是「卡别人」的行主）。等待者全 hold/not_before 未到
+    # 时义务挂起（预期等待不催办）；阻塞行自身被卡时证据注明
+    # 链根方向，行主先看自己被谁卡。
+    waiters = {}  # blocker_id -> [{label, created, active}]
+    def _waiter_active(row):
+        if _row_meta(row).get("hold"):
+            return False
+        nb = teamlib.not_before(row)
+        return not (nb and nb > now)
+    for r in rows:
+        if r.get("state") in ("done", "archived"):
+            continue
         for blocker_id in r.get("blocked_by") or []:
-            b = by_id.get(blocker_id)
-            if b and b.get("state") not in ("done", "archived") \
-                    and b.get("owner") not in ("pool", "", None):
-                bhold = _row_meta(b).get("hold") or ""
-                obs.append(_ob("unblock", "board", str(blocker_id), created,
-                               assignee=b["owner"], subtype=f"for-{r.get('id')}",
-                               evidence=f"板行 {r.get('id')} 被此行阻塞",
-                               command="先解阻塞行",
-                               suspended=bool(bhold),
-                               suspend_reason=(f"hold 暂停：{bhold}"
-                                               if bhold else "")))
+            if not isinstance(blocker_id, int):
+                continue
+            waiters.setdefault(blocker_id, []).append({
+                "label": f"板行 {r.get('id')}",
+                "created": float(r.get("updated") or now),
+                "active": _waiter_active(r)})
+    cover_row = {}
+    for r in rows:
+        if r.get("state") in ("done", "archived"):
+            continue
+        for v in (r.get("ref"), r.get("wo")):
+            if v:
+                cover_row.setdefault(teamlib.normalize_ref(str(v)), r)
+    for c in contracts or []:
+        ref = f"{c.get('repo')}#{c.get('number')}"
+        issue = fx.issue(ref)
+        if issue is None or issue.get("state") == "closed":
+            continue
+        _ok, _unk, detail = eval_all(
+            c.get("needs"), fx, now, ctx=ref, board=rows,
+            contracts=contracts)
+        for d in detail:
+            if d["value"] is not False:
+                continue
+            p = parse_predicate(d["pred"])
+            if not p or not p["args"]:
+                continue
+            brow = cover_row.get(teamlib.normalize_ref(p["args"][0]))
+            if brow is None or brow.get("id") is None:
+                continue
+            waiters.setdefault(brow["id"], []).append({
+                "label": ref,
+                "created": parse_time(issue.get("created_at")) or now,
+                "active": ref not in held_refs})
+    for blocker_id, ws in sorted(waiters.items()):
+        b = by_id.get(blocker_id)
+        if b is None or b.get("state") in ("done", "archived"):
+            continue
+        if b.get("owner") in ("pool", "", None):
+            continue
+        ws_sorted = sorted(ws, key=lambda w: (w["created"], w["label"]))
+        oldest = ws_sorted[0]["created"]
+        labels = "、".join(w["label"] for w in ws_sorted[:5])
+        if len(ws_sorted) > 5:
+            labels += f" 等 {len(ws_sorted)} 件"
+        ev = (f"卡住 {len(ws_sorted)} 件：{labels}；"
+              f"最老已等 {max(0, int(now - oldest)) // 60} 分钟")
+        b_blockers = [x for x in b.get("blocked_by") or []
+                      if isinstance(x, int)
+                      and (by_id.get(x) or {}).get("state")
+                      not in ("done", "archived")]
+        if b_blockers:
+            ev += ("；阻塞行自身被 "
+                   + "、".join(f"#{x}" for x in b_blockers) + " 卡住")
+        bhold = _row_meta(b).get("hold") or ""
+        if bhold:
+            susp = {"suspended": True,
+                    "suspend_reason": f"hold 暂停：{bhold}"}
+        elif not any(w["active"] for w in ws_sorted):
+            susp = {"suspended": True,
+                    "suspend_reason": "等待者均在预期等待（hold/"
+                                      "not_before），到期恢复催办"}
+        else:
+            susp = {"suspended": False, "suspend_reason": ""}
+        obs.append(_ob("unblock", "board", str(blocker_id), oldest,
+                       assignee=b["owner"], evidence=ev,
+                       command="先解阻塞行，下游在等", **susp))
 
     # --- degraded：心跳过期/能力降级，进池且涉事排除（§4.1）
     for member, hb in sorted((heartbeats or {}).items(),
@@ -1037,13 +1325,36 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            evidence=verdict["reason"]
                            or "心跳过期/能力降级",
                            command="池内认领处置（涉事成员除外）"))
-    # 同 id 去重（unblock 多等待者保留最早）
+    # 同 id 去重（同事实重复派生保留最早）
     dedup = {}
     for ob in obs:
         old = dedup.get(ob["id"])
         if old is None or ob["created_at"] < old["created_at"]:
             dedup[ob["id"]] = ob
     return list(dedup.values()), notes, relay
+
+
+def _glob_prefix(glob):
+    """glob -> 首个通配段前的字面段列表（重叠判读的保守近似）。"""
+    out = []
+    for seg in str(glob or "").split("/"):
+        if any(ch in seg for ch in "*?["):
+            break
+        out.append(seg)
+    return out
+
+
+def _touches_overlap(a, b):
+    """两 touches glob 是否重叠：字面前缀互为前缀（含相等）或
+    fnmatch 互配。保守判读：宁可多派一条协调义务，不漏报同段
+    双写（§4.3.5 所有权切分同口径）。"""
+    import fnmatch
+    pa, pb = _glob_prefix(a), _glob_prefix(b)
+    n = min(len(pa), len(pb))
+    if n and pa[:n] == pb[:n]:
+        return True
+    return fnmatch.fnmatch(str(a), str(b)) or \
+        fnmatch.fnmatch(str(b), str(a))
 
 
 def _heartbeat_gone(heartbeats, member, now):
@@ -1252,6 +1563,34 @@ def b_level_proposals(facts, contracts, board, records=None):
     return proposals, stats
 
 
+def decide_default_key(contract):
+    """合同 decide 默认生效记录的幂等键：合同版本＋默认文本摘要
+    ——条件/默认变更即新键、新记录（同 close 回执口径）。"""
+    decide = (contract or {}).get("decide") or {}
+    ev = hashlib.sha256(str(decide.get("default") or "").encode()
+                        ).hexdigest()[:12]
+    return f"decide-default:{contract_version(contract)}:{ev}"
+
+
+def decide_default_body(contract, now):
+    """合同 decide 到期默认生效记录评论（3D）：文员执行默认裁定
+    时落此记录，机读标记供 worldio 补取消解义务、文员跨轮幂等。
+    返回 (body, key)。"""
+    decide = (contract or {}).get("decide") or {}
+    key = decide_default_key(contract)
+    due = parse_time(decide.get("due"))
+    due_txt = (datetime.fromtimestamp(due, timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ") if due is not None else "（未记）")
+    body = (f"[文员] decide 到期默认裁定生效：问题「"
+            f"{decide.get('question', '')}」到期（{due_txt}）"
+            f"无人认领裁决，默认「{decide.get('default', '')}」"
+            f"机械生效。本记录为默认执行证据；不服默认走新 "
+            f"decide 行带新证据，不并行双裁。\n"
+            f"合同版本 `{contract_version(contract)}`。"
+            f"\n<!-- clerk:{key} -->")
+    return body, key
+
+
 def proposal_body(proposal):
     """B 级提议评论正文＋幂等 key：采纳回署名 /close（或直接关单），
     驳回回署名 /hold <原因>；反馈由 IO 层扫后续评论计入驳回率。
@@ -1267,6 +1606,60 @@ def proposal_body(proposal):
             "采纳/驳回计入本规则驳回率，超 30%（样本≥10）自动降 C。"
             f"\n<!-- clerk:{key} -->")
     return body, key
+
+
+def _dependency_graph(fx, board, contracts, now):
+    """依赖图（§9 行为回归：world 快照呈现依赖图）：合同 needs
+    边（谓词逐项满足态）＋板行 blocked_by 边（沿 superseded
+    链判解，teamlib.blocked_resolved 同口径逐边判）。纯函数，
+    与义务派生同事实面（EXP-0012：展示由同一事实生成）。"""
+    rows = board or []
+    by_id = {r.get("id"): r for r in rows}
+    nodes, edges = [], []
+    seen_nodes = set()
+
+    def node(ref, typ, state):
+        if ref not in seen_nodes:
+            seen_nodes.add(ref)
+            nodes.append({"ref": ref, "type": typ, "state": state})
+
+    for c in contracts or []:
+        ref = f"{c.get('repo')}#{c.get('number')}"
+        issue = fx.issue(ref)
+        node(ref, "issue", (issue or {}).get("state") or "unknown")
+        _ok, _unk, detail = eval_all(
+            c.get("needs"), fx, now, ctx=ref, board=rows,
+            contracts=contracts)
+        for d in detail:
+            p = parse_predicate(d["pred"])
+            to = p["args"][0] if p and p["args"] else d["pred"]
+            node(str(to), "issue" if _REF.match(str(to)) else "pred",
+                 "unknown")
+            edges.append({"from": ref, "to": str(to), "kind": "needs",
+                          "pred": d["pred"], "satisfied": d["value"]})
+    for r in rows:
+        if r.get("state") in ("done", "archived"):
+            continue
+        node(f"#{r.get('id')}", "board", r.get("state") or "")
+        for b in r.get("blocked_by") or []:
+            if not isinstance(b, int):
+                edges.append({"from": f"#{r.get('id')}", "to": str(b),
+                              "kind": "blocked_by", "pred": "",
+                              "satisfied": False})
+                continue
+            node(f"#{b}", "board",
+                 (by_id.get(b) or {}).get("state") or "unknown")
+            edges.append({
+                "from": f"#{r.get('id')}", "to": f"#{b}",
+                "kind": "blocked_by", "pred": "",
+                "satisfied": teamlib.blocked_resolved([b], by_id)})
+    summary = {
+        "edges": len(edges),
+        "satisfied": sum(1 for e in edges if e["satisfied"] is True),
+        "unsatisfied": sum(1 for e in edges if e["satisfied"] is False),
+        "unknown": sum(1 for e in edges if e["satisfied"] is None),
+    }
+    return {"nodes": nodes, "edges": edges, "summary": summary}
 
 
 def derive(facts, board, contracts, heartbeats, now, prev=None,
@@ -1334,7 +1727,8 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             contract = contracts_by_ref.get(ref) or {}
             _ok, _unk, detail = eval_all(
                 contract.get("close_when"), fx, now, ctx=ref,
-                gate_pr_evidence=True)
+                board=board, gate_pr_evidence=True,
+                contracts=contracts)
             receipt = close_receipt(ref, contract, detail, ob["streak"])
             if auto_close_mode == "B":
                 actions.append({"kind": "propose-close", "ref": ref,
@@ -1351,17 +1745,31 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                             "from_owner": ob.get("from_owner"),
                             "expected_gen": ob.get("expected_gen"),
                             "evidence": ob["evidence"]})
+    decide_live, decide_done = _decide_coverage(board)
     for c in contracts or []:
         decide = c.get("decide") or {}
         due = parse_time(decide.get("due"))
-        issue = fx.issue(f"{c.get('repo')}#{c.get('number')}")
+        ref = f"{c.get('repo')}#{c.get('number')}"
+        issue = fx.issue(ref)
+        # 板行决断行接管/已裁/已默认生效时不重复执行默认（3D）：
+        # 接管后默认归板行载体（team reap），已裁/已生效不重演。
         if decide.get("default") and due is not None and now >= due \
                 and (c.get("decider") or "pool") == "pool" \
-                and issue is not None and issue.get("state") != "closed":
-            actions.append({"kind": "decide-default",
-                            "ref": f"{c.get('repo')}#{c.get('number')}",
-                            "default": decide["default"]})
+                and issue is not None and issue.get("state") != "closed" \
+                and not issue.get("decide_defaulted") \
+                and teamlib.normalize_ref(ref) not in decide_live \
+                and teamlib.normalize_ref(ref) not in decide_done:
+            actions.append({"kind": "decide-default", "ref": ref,
+                            "default": decide["default"],
+                            "question": decide.get("question", ""),
+                            "due": due,
+                            "contract_version": contract_version(c),
+                            "record_key": decide_default_key(c)})
+    graph = _dependency_graph(fx, board, contracts, now)
     metrics = {"obligations": len(present), "pool": len(pool),
+               "graph_edges": len(graph["edges"]),
+               "graph_unsatisfied": graph["summary"]["unsatisfied"],
+               "graph_unknown": graph["summary"]["unknown"],
                "inbox": {m: len(v) for m, v in sorted(
                 inbox.items(), key=lambda kv: _member_sort_key(kv[0]))},
                "suspended": sum(1 for o in present if o["suspended"]),
@@ -1372,6 +1780,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
     return {"obligations": present, "inbox": inbox, "pool": pool,
             "suspended": [o for o in present if o["suspended"]],
             "relay": relay, "actions": actions, "proposals": proposals,
+            "dependency_graph": graph,
             "metrics": metrics,
             "notes": notes, "state": state}
 

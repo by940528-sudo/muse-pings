@@ -1963,6 +1963,7 @@ def plan_scan(ev, rows, now, stamps):
         ev, rows, now, stamps,
         exclude={(a.get("close_issue") or {}).get("number")
                  for a in autoclose if a.get("close_issue")})
+    actions += plan_decide_default(ev, rows, now, stamps)
     actions += plan_bookkeep_scan(ev, rows, now)
     actions += plan_light_sample_scan(ev, rows, now, stamps)
     actions += plan_recap_scan(ev, rows, now, stamps)
@@ -4060,6 +4061,56 @@ def _proposal_records(comments_map):
                             "proposal_url": c.get("html_url") or "",
                             "verdict_url": verdict_url})
     return records
+
+
+def plan_decide_default(ev, rows, now, stamps=None):
+    """合同 decide 到期默认执行（by940528-sudo/muse-ops#304，
+    设计 §2.4 第 3 点/§9 Phase 3 任务 4）：decider=pool 的合同
+    decide 到期、无板行决断行接管、无默认生效标记 -> 文员落
+    默认生效记录评论（标记幂等，记录体正本 derive.
+    decide_default_body）。decider=bai0|user 不走默认（专属
+    清单/无先例首例，derive 已分流 relay）；有活决断行接管时
+    默认归板行载体（team reap meta 留痕），文员不重复执行；
+    已有 done 决断行＝已裁，不执行。评论面读不到不判（误执
+    行防护，同 plan_close_when 口径）。"""
+    snap = ev.get("xrepo") or {}
+    data = snap.get("muse-ops") or {}
+    if not data or data.get("error"):
+        return []
+    comments_map = data.get("issue_comments") or {}
+    issues = [dict(it, repo=f"{xrepos.OWNER}/muse-ops", state="open")
+              for it in data.get("open_issues") or []]
+    contracts = _worldbuild.parse_contracts(issues)
+    live, done = _derive._decide_coverage(rows)
+    actions = []
+    for contract in contracts:
+        decide = contract.get("decide") or {}
+        if not decide.get("default"):
+            continue
+        if (contract.get("decider") or "pool") != "pool":
+            continue
+        due = _derive.parse_time(decide.get("due"))
+        if due is None or now < due:
+            continue
+        n = contract.get("number")
+        ref = f"{xrepos.OWNER}/muse-ops#{n}"
+        nref = teamlib.normalize_ref(ref)
+        if nref in live or nref in done:
+            continue
+        comments = comments_map.get(str(n))
+        if comments is None:
+            continue
+        body, key = _derive.decide_default_body(contract, now)
+        if any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
+               for c in comments):
+            continue
+        actions.append({
+            "kind": "decide-default", "writes": 1, "draft": None,
+            "text": f"decide 到期默认生效 muse-ops#{n}"
+                    f"（默认「{decide['default']}」，记录留痕）",
+            "comment": {"repo": "muse-ops", "number": n,
+                        "key": key, "body": body}})
+    return actions
 
 
 def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
