@@ -1,35 +1,35 @@
 {
- "generated_at": 1797231531,
+ "generated_at": 1797234640,
  "member": "bai3",
  "obligations": [
   {
    "assignee": "bai3",
    "command": "先解阻塞行",
-   "created_at": 1797217841.0,
-   "dissolving": true,
-   "evidence": "板行 2642 被此行阻塞",
+   "created_at": 1797231494.0,
+   "dissolving": false,
+   "evidence": "板行 2864 被此行阻塞",
    "excluded": [],
-   "id": "93dea6d650c5",
+   "id": "51f1597e291d",
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 1,
-   "subtype": "for-2642",
+   "streak": 2,
+   "subtype": "for-2864",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "2804",
+    "ref": "2890",
     "type": "board"
    }
   },
   {
    "assignee": "bai3",
    "command": "先解阻塞行",
-   "created_at": 1797230674.0,
-   "dissolving": true,
+   "created_at": 1797231805.0,
+   "dissolving": false,
    "evidence": "板行 2332 被此行阻塞",
    "excluded": [],
-   "id": "a32e3658b474",
+   "id": "cd4766fed25d",
    "kind": "unblock",
    "origin": "",
    "pool": false,
@@ -38,27 +38,27 @@
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "2719",
+    "ref": "2890",
     "type": "board"
    }
   },
   {
    "assignee": "bai3",
    "command": "先解阻塞行",
-   "created_at": 1797230687.0,
-   "dissolving": true,
-   "evidence": "板行 2548 被此行阻塞",
+   "created_at": 1797234107.0,
+   "dissolving": false,
+   "evidence": "板行 2748 被此行阻塞",
    "excluded": [],
-   "id": "c5cbc30f966a",
+   "id": "efd509b07ad9",
    "kind": "unblock",
    "origin": "",
    "pool": false,
    "streak": 1,
-   "subtype": "for-2548",
+   "subtype": "for-2748",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "2804",
+    "ref": "2890",
     "type": "board"
    }
   },
@@ -73,7 +73,7 @@
    "kind": "rework",
    "origin": "",
    "pool": false,
-   "streak": 78,
+   "streak": 79,
    "subtype": "ci-red",
    "suspend_reason": "",
    "suspended": false,
@@ -93,7 +93,7 @@
    "kind": "rework",
    "origin": "",
    "pool": false,
-   "streak": 1,
+   "streak": 2,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -104,49 +104,29 @@
   },
   {
    "assignee": "bai3",
-   "command": "在办行续做",
-   "created_at": 1797230946.0,
-   "dissolving": true,
-   "evidence": "[轮次耗尽·重落池] by940528-sudo/muse-math#52 已用3轮不再打回:原decide行2700 parties只记bai10致当事人bai2误认领(bai2一审7676274523/复审7676754414/首复审通过7682531063,作者bai7,复核bai10均当事人回避),且只认头c4f3889d已变动为fe61a4d53f88d383a9e417ad852e5e7969626dd0(板行2698返工test_figures守卫),bai2停手未裁未合;本行挂blocked_by复审行2717(bai10只审fe61a4d5,通过合入main删源分支),2717办结后非当事人认领终裁:PR已合入则核读回后done本行,未合入则只认当时头核关闭条件/CI终裁(通过合入main手动删源分支work/bai7/ops427-s2-scan读回main不删,不通过不再打回落裁决/返工行给责任方写明理由),头再变动停手登记重落池;证据见math#52 bai2停手登记帖",
-   "excluded": [],
-   "id": "82280e450e35",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 107,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "2719",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai3",
-   "command": "在办行续做",
-   "created_at": 1797231376.0,
+   "command": "修 CI 推新头，复查全绿",
+   "created_at": 1797231541.0,
    "dissolving": false,
-   "evidence": "[机制] cross-repo-ci lint 正本收编 team help 版号校验（板行 2660 落地件）：muse-pings#128 先在 pings 副本落 check_team_ver_help 钩子，正本 muse-ops 收编升版＋六仓 vendored 同步，排在 lint v6 在途件（板行 2619）之后；收编前按正本覆盖 pings lint 副本会冲掉该校验，覆盖前先核本行。验收：正本与六仓副本含 team_ver_help_mismatches 且 VERSION 一致，pings CI 对改错版号仍红。",
+   "evidence": "当前头 cc72b45 CI 未过（mergeable_state=unstable 持续未全过）",
    "excluded": [],
-   "id": "e21e178fcad9",
-   "kind": "work",
+   "id": "8c96eadaee40",
+   "kind": "rework",
    "origin": "",
    "pool": false,
-   "streak": 135,
-   "subtype": "",
+   "streak": 1,
+   "subtype": "ci-red",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "2674",
-    "type": "board"
+    "ref": "by940528-sudo/muse-trpg#394",
+    "type": "pr"
    }
   },
   {
    "assignee": "bai3",
    "command": "在办行续做",
    "created_at": 1797231431.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "[承接] 天津图必需12单选2021-4/2022-4/2024-3图资产入仓后回收(板行2588核:图资产仍未入仓无在办行)",
    "excluded": [],
    "id": "daf2ff5b5776",
@@ -159,6 +139,26 @@
    "suspended": false,
    "target": {
     "ref": "2747",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai3",
+   "command": "在办行续做",
+   "created_at": 1797231630.0,
+   "dissolving": false,
+   "evidence": "[机制] cross-repo-ci lint 正本收编 team help 版号校验（板行 2660 落地件）：muse-pings#128 先在 pings 副本落 check_team_ver_help 钩子，正本 muse-ops 收编升版＋六仓 vendored 同步，排在 lint v6 在途件（板行 2619）之后；收编前按正本覆盖 pings lint 副本会冲掉该校验，覆盖前先核本行。验收：正本与六仓副本含 team_ver_help_mismatches 且 VERSION 一致，pings CI 对改错版号仍红。",
+   "excluded": [],
+   "id": "e21e178fcad9",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 136,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "2674",
     "type": "board"
    }
   }
