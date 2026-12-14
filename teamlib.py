@@ -1423,9 +1423,8 @@ def derive_members(rows=(), stamp_names=()):
 
 
 def valid_owner(name, members=None):
-    """name 是否合法行 owner：pool（未认领伪 owner）与 bai0（checked_owner
-    的身份缺失回退落点——回退目标自身必须恒合法，否则回退构造性失效）
-    恒合法；derive_members 现算集合内合法；形状合 MEMBER_SHAPE
+    """name 是否合法行 owner：pool（未认领伪 owner，身份缺失回退
+    落点）与 bai0 恒合法；derive_members 现算集合内合法；形状合 MEMBER_SHAPE
     （bai+数字）亦合法——新人落首戳/首行前不在现算集合里，形状是
     他的准入口（ops#193），不许再靠静态名单挡人。members 是调用方
     有板/戳上下文时传的现算集合，只加分不设限。"""
@@ -1436,9 +1435,10 @@ def valid_owner(name, members=None):
     return bool(re.fullmatch(MEMBER_SHAPE, name or ""))
 
 
-def checked_owner(name, members=None, fallback="bai0"):
+def checked_owner(name, members=None, fallback="pool"):
     """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不合
-    valid_owner（现算集合与形状双关）-> 落 fallback 并标身份缺失。
+    valid_owner（现算集合与形状双关）-> 落 fallback（默认 pool 异常行，
+    不落 bai0，ops#305 核销）并标身份缺失。
     返回 (owner, missing)。members 口径同 valid_owner。"""
     if valid_owner(name, members):
         return name, False

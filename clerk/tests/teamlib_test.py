@@ -352,7 +352,7 @@ class DeriveMembersTest(unittest.TestCase):
         # （ops#193：形状是新人的入口，不靠静态名单）；非法形状
         # 仍判身份缺失、落回退。
         self.assertEqual(teamlib.checked_owner("bai9"), ("bai9", False))
-        self.assertEqual(teamlib.checked_owner("alice"), ("bai0", True))
+        self.assertEqual(teamlib.checked_owner("alice"), ("pool", True))
 
     def test_shape_gate_for_newcomer(self):
         # ops#193：不在任何名单/戳/活板里的新代号，形状合法即过
