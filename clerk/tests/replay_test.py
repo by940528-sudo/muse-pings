@@ -9,14 +9,13 @@
   D. 额度线函数（纯函数单测）：用户原例三点＋bai4 实况＋自动指派排除 bai0
   E. #89 单据关闭 -> 只置 ref=issue-89 的行 done；板视图 note 按实际匹配
      情况措辞，不谎称「全部板行 done」（自审新发现 S1）
-  F. PR 开出／更新（第 2 步）：机读行完整 -> 建或刷新待审行；缺机读行 ->
-     评论一次＋建「补机读行」行（已有补行不再提醒）；补上机读行后编辑事件 ->
-     建待审行＋补行置 done；变体标题（[一审]/[复审]/“审 PR …”）的待审行也
-     认得出，只刷新不重复建行（一审打回 B）
-  G. /verdict（第 2 步；2026-12-11 新规一审制）：一审通过／approve-final
-     -> 即终审转合入（审查者本人合入），不再自动指派二审；打回 -> 行回
-     作者；非审查者／未署名／无理由（approve 与 changes 均须理由，一审
-     打回 D）-> 不执行；变体标题行可落 verdict
+  F. PR 开出／更新（派生单轨）：机读行完整 -> 存量待审行刷新、无存量行
+     不预落待审行（derive 派生呈现）；缺机读行 -> 评论一次＋建「补机读
+     行」行（已有补行不再提醒）；补上机读行后编辑事件 -> 补行置 done；
+     变体标题（[一审]/[复审]/“审 PR …”）的待审行也认得出，只刷新
+  G. /verdict（2026-12-11 新规一审制＋派生单轨）：通过／approve-final／
+     打回 -> 认领行收口 done，下一步义务由 derive 派生，不转合入/返工
+     行；非审查者／未署名／无理由 -> 不执行；变体标题行可落 verdict
   H. /ask（第 2 步）：完整格式 -> 建行（默认与期限记进行标题，确认文本进 meta.note）
      （行号、owner）；缺省默认无、期限 4h；同请求行已在 -> 不再建行
   J. /blocked（第 3 步首件）：完整格式 -> 行 blocked_by＋对象，确认文本进 meta.note
@@ -26,7 +25,9 @@
   L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值按戳 next_interval_min 机算（间隔＋15 分钟宽限，15 档 30 分钟／45 档 60 分钟，无该字段回退 T1=1 小时）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级落池行／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1），确认文本进 meta.note；缺交接说明 -> needs-human 真建行请补；对象即本人／本线程无署名者行 -> 不交接
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
-  X. 跨仓对账（M7）：schedule 快照与活板对账——全仓（含本仓 muse-pings）开放 PR 缺审查行补建池子行（已有 done 行不复活；本仓只补审查行不代关）、已合入 PR 关联机械单真关单＋回执；单仓快照失败出声跳过；执行级断言验恰建一次与重放幂等
+  X. 跨仓对账（M7）：schedule 快照与活板对账——派生单轨不补建审查行，
+     存量行收尾/销重、已合入 PR 关联机械单真关单＋回执；单仓快照失败
+     出声跳过；执行级断言验重放幂等
 硬约束断言：回放前后夹具板行文件字节不变；--live 未放行时被拒绝（退出码 2）。
 
 用法：python3 clerk/tests/replay_test.py [-v]
@@ -44,9 +45,8 @@ FIX = os.path.join(HERE, "fixtures")
 NOW = "1796837700"  # 2026-12-10 02:35 JST
 NOW_I = 1796837700
 
-# 本文件为 legacy 回滚档回归（by940528-sudo/muse-ops#297 切换后文员落行旧路径保留
-# 一个 Phase）；derive 档夹具见 review_chain_test.py。
-os.environ.setdefault("TEAM_REVIEW_CHAIN_MODE", "legacy")
+# 派生单轨（by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关与文员
+# 落行判读生成器）；派生呈现夹具见 review_chain_test.py。
 sys.path.insert(0, os.path.join(HERE, ".."))
 import clerk as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
 
@@ -162,12 +162,13 @@ class ReplayTest(unittest.TestCase):
         self.assertNotIn("草稿｜", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
-        # F2. 机读行完整、待审行不在 -> 建待审行给审查者
+        # F2. 机读行完整、待审行不在 -> 不预落待审行，derive 派生呈现
         r2 = run_stamps("--event-name", "pull_request",
                  "--event-file", os.path.join(FIX, "pr-opened-204.json"),
                  "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertIn("建待审行给 bai3：ref=pings#204，PR #204「新建待审行 PR」，代次 2，验收人 bai0", r2.stdout)
+        self.assertIn("派生驱动：PR #204 待审义务由 derive 收件箱＋池认领呈现，文员不预落待审行", r2.stdout)
+        self.assertNotIn("建待审行给", r2.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
     def test_f_pr_opened_missing_machine_line(self):
@@ -178,7 +179,7 @@ class ReplayTest(unittest.TestCase):
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("建「补机读行」行给 bai4：ref=pings#203，PR #203 缺机读行（缺审查者）", r.stdout)
-        self.assertIn("草稿｜@bai4 PR #203 正文开头缺有效的机读行（缺审查者），文员无法建待审行。", r.stdout)
+        self.assertIn("草稿｜@bai4 PR #203 正文开头缺有效的机读行（缺审查者），审查义务无法派生呈现。", r.stdout)
         self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：bai0`。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         # F4. 缺机读行、补行已在 -> 不再提醒、不建行
@@ -197,18 +198,19 @@ class ReplayTest(unittest.TestCase):
                  "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r3.returncode, 0, r3.stderr)
         self.assertIn("PR #205 缺机读行（缺审查者），且执行人代号未知，补机读行行暂缓，在 PR 上发提示评论", r3.stdout)
-        self.assertIn("草稿｜PR #205 正文开头缺有效的机读行（缺审查者），文员无法建待审行，也无法确定执行人代号。", r3.stdout)
+        self.assertIn("草稿｜PR #205 正文开头缺有效的机读行（缺审查者），审查义务无法派生呈现，也无法确定执行人代号。", r3.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
     def test_f_pr_edited_adds_machine_line(self):
-        # F5. 补上机读行后编辑事件 -> 建待审行＋补行置 done
+        # F5. 补上机读行后编辑事件 -> 补行置 done，待审义务派生呈现
         before = digest_tree(os.path.join(FIX, "board-f"))
         r = run_stamps("--event-name", "pull_request",
                 "--event-file", os.path.join(FIX, "pr-edited-202.json"),
                 "--board-dir", os.path.join(FIX, "board-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("行 #402 置 done（机读行已补，ref=pings#202）", r.stdout)
-        self.assertIn("建待审行给 bai3：ref=pings#202，PR #202「补机读行后的 PR」，代次 2，验收人 bai0", r.stdout)
+        self.assertIn("派生驱动：PR #202 待审义务由 derive", r.stdout)
+        self.assertNotIn("建待审行给", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-f")))
 
@@ -234,45 +236,45 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-i")))
 
     def test_g_verdict_approve_to_merge(self):
-        # G1. 一审通过 -> 即终审转合入（一审制；不再自动指派二审）
+        # G1. 一审通过 -> 认领行收口 done，merge-ready 由 derive 派生
         before = digest_tree(os.path.join(FIX, "board-g"))
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "verdict-approve-211.json"),
                        "--board-dir", os.path.join(FIX, "board-g"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #411 终审通过，转合入（owner=bai2，审查者本人合入）", r.stdout)
+        self.assertIn("派生驱动：认领行 #411 /verdict approve 收口 done", r.stdout)
         self.assertNotIn("放行给二审", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-g")))
 
     def test_g_verdict_second_approve_to_merge(self):
-        # G2. 待审行（旧二审行）通过 -> 终审通过，转合入（审查者本人合入）
+        # G2. 待审行（旧二审行）通过 -> 同样收口 done
         before = digest_tree(os.path.join(FIX, "board-g"))
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "verdict-approve-212.json"),
                        "--board-dir", os.path.join(FIX, "board-g"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #412 终审通过，转合入（owner=bai3，审查者本人合入）", r.stdout)
+        self.assertIn("派生驱动：认领行 #412 /verdict approve 收口 done", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-g")))
 
     def test_g_verdict_approve_final(self):
-        # G3. 一审行上 approve-final -> 显式终审，转合入
+        # G3. 一审行上 approve-final -> 同义收口 done
         before = digest_tree(os.path.join(FIX, "board-g"))
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "verdict-final-211.json"),
                        "--board-dir", os.path.join(FIX, "board-g"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #411 终审通过，转合入（owner=bai2，审查者本人合入）", r.stdout)
+        self.assertIn("派生驱动：认领行 #411 /verdict approve-final 收口 done", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-g")))
 
     def test_g_verdict_changes_back_to_author(self):
-        # G4. 打回 -> 行回作者（gen+1），理由记进行动文本
+        # G4. 打回 -> 认领行收口 done，rework 由 derive 派生进作者收件箱
         before = digest_tree(os.path.join(FIX, "board-g"))
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "verdict-changes-213.json"),
                        "--board-dir", os.path.join(FIX, "board-g"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #413 回作者 bai4（gen 1→2）：打回——缺回放 E 用例", r.stdout)
+        self.assertIn("派生驱动：认领行 #413 /verdict changes 收口 done", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-g")))
 
     def test_g_verdict_guards(self):
@@ -298,23 +300,23 @@ class ReplayTest(unittest.TestCase):
 
     def test_g_verdict_variant_titles(self):
         # G6. 一审打回 B：变体标题的待审行也能落 /verdict——[一审]／[复审]／
-        # “审 PR …”行通过均即终审转合入（一审制，自由文本不解析链位）。
+        # “审 PR …”行通过均收口 done（一审制，自由文本不解析链位）。
         before = digest_tree(os.path.join(FIX, "board-i"))
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "verdict-approve-231.json"),
                        "--board-dir", os.path.join(FIX, "board-i"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #431 终审通过，转合入（owner=bai2，审查者本人合入）", r.stdout)
+        self.assertIn("派生驱动：认领行 #431 /verdict approve 收口 done", r.stdout)
         r2 = run_stamps("--event-name", "issue_comment",
                         "--event-file", os.path.join(FIX, "verdict-approve-232.json"),
                         "--board-dir", os.path.join(FIX, "board-i"))
         self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertIn("行 #432 终审通过，转合入（owner=bai2，审查者本人合入）", r2.stdout)
+        self.assertIn("派生驱动：认领行 #432 /verdict approve 收口 done", r2.stdout)
         r3 = run_stamps("--event-name", "issue_comment",
                         "--event-file", os.path.join(FIX, "verdict-approve-233.json"),
                         "--board-dir", os.path.join(FIX, "board-i"))
         self.assertEqual(r3.returncode, 0, r3.stderr)
-        self.assertIn("行 #433 终审通过，转合入（owner=bai3，审查者本人合入）", r3.stdout)
+        self.assertIn("派生驱动：认领行 #433 /verdict approve 收口 done", r3.stdout)
         self.assertIn("实际写入 0 项", r3.stdout)
         self.assertEqual(before, digest_tree(os.path.join(FIX, "board-i")))
 
@@ -606,20 +608,20 @@ class ReplayTest(unittest.TestCase):
     # ---------- S 组：外部评审批次 3（P1／§3／§7） ----------
 
     def test_s_verdict_big_tier_final_is_final(self):
-        # P1-7 改（一审制）：档位「大」approve-final 同样即终审，不再有链位门
+        # P1-7 改（一审制）：档位「大」approve-final 同样收口，不再有链位门
         r = run("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "verdict-final-big.json"),
                 "--board-dir", os.path.join(FIX, "board-g3"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #414 终审通过，转合入（owner=bai2，审查者本人合入）", r.stdout)
+        self.assertIn("派生驱动：认领行 #414 /verdict approve-final 收口 done", r.stdout)
 
     def test_s_verdict_small_tier_approve_is_final(self):
-        # P1-7：档位「小」approve 即终审（一审制下各档同口径）
+        # P1-7：档位「小」approve 即收口（一审制下各档同口径）
         r = run("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "verdict-approve-small.json"),
                 "--board-dir", os.path.join(FIX, "board-g3"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #415 终审通过，转合入", r.stdout)
+        self.assertIn("派生驱动：认领行 #415 /verdict approve 收口 done", r.stdout)
 
     def test_s_verdict_sha_mismatch_refused(self):
         # P1-8：verdict 绑头 sha 与 PR 当前头不一致 -> 拒绝
@@ -629,16 +631,16 @@ class ReplayTest(unittest.TestCase):
                 "--stamps-dir", os.path.join(FIX, "stamps-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("与 PR #211 当前头 abc1234 不一致，旧审作废", r.stdout)
-        self.assertNotIn("终审通过，转合入", r.stdout)
+        self.assertNotIn("收口 done", r.stdout)
 
     def test_s_verdict_sha_match_proceeds(self):
-        # P1-8：绑头一致 -> 正常终审转合入
+        # P1-8：绑头一致 -> 正常收口
         r = run("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "verdict-sha-match.json"),
                 "--board-dir", os.path.join(FIX, "board-g"),
                 "--stamps-dir", os.path.join(FIX, "stamps-f"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #411 终审通过，转合入", r.stdout)
+        self.assertIn("派生驱动：认领行 #411 /verdict approve 收口 done", r.stdout)
 
     def test_s_verdict_stale_row_refused(self):
         # P1-8：审查行被 synchronize 标 stale 后 verdict 不受理
@@ -772,12 +774,12 @@ class GhSourceShapeTest(unittest.TestCase):
 
     def test_q_real_comment_verdict_payload(self):
         # 真实形状的评论载荷：登录名是仓主账号、身份靠署名 [bai2]，
-        # author_association=OWNER 过授权门 -> verdict 正常终审转合入
+        # author_association=OWNER 过授权门 -> verdict 正常收口
         r = run_stamps("--event-name", "issue_comment",
                        "--event-file", os.path.join(FIX, "gh-comment-verdict.json"),
                        "--board-dir", os.path.join(FIX, "board-g"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("行 #411 终审通过，转合入", r.stdout)
+        self.assertIn("派生驱动：认领行 #411 /verdict approve 收口 done", r.stdout)
 
     def test_q_unauthorized_comment_refused(self):
         # author_association=NONE 的外部账号冒充 [bai2] 署名 -> 授权门拦下
@@ -1043,18 +1045,18 @@ class ShadowModeTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("模式 shadow", r.stdout)
         self.assertIn("影子执行", r.stdout)
-        # 真实板逐字节不变；影子板被播种且有写入（411 更新为待合入）
+        # 真实板逐字节不变；影子板被播种且有写入（411 收口 done）
         self.assertEqual(before, digest_tree(os.path.join(root, "board")))
         shadow = os.path.join(root, "board-shadow")
         self.assertTrue(os.path.isdir(shadow))
-        # 终审是改行（411 meta 置 stage=merge）：只影子板变
+        # 收口是改行（411 置 done、meta 记 verdict）：只影子板变
         with open(os.path.join(root, "board", "411.tsv"), encoding="utf-8") as f:
             real_411 = f.read()
         with open(os.path.join(shadow, "411.tsv"), encoding="utf-8") as f:
             shadow_411 = f.read()
         self.assertNotEqual(real_411, shadow_411)
-        self.assertIn("stage=merge", shadow_411)
-        self.assertNotIn("stage=merge", real_411)
+        self.assertIn("verdict=approve", shadow_411)
+        self.assertNotIn("verdict=approve", real_411)
         self.assertTrue(os.path.exists(os.path.join(shadow, ".seen.json")))
         # 草稿与 run 摘要落 clerk-drafts/
         drafts = os.listdir(os.path.join(root, "clerk-drafts"))
@@ -1529,8 +1531,8 @@ class XRepoSourceTest(unittest.TestCase):
 class XRepoReconcileTest(unittest.TestCase):
     """M7 组：跨仓对账（schedule 夹具快照）——计划级断言走子进程干跑；
     执行级断言经 iolive 在替身传输上验终态与幂等（同 M1 组口径）：
-    缺审查行恰建一次、第二轮扫描零重复、已关单不重复关、
-    陈旧快照重放不重复建行/不重复发回执。"""
+    派生单轨不补建审查行、机械关单恰一次、第二轮扫描零重复、
+    陈旧快照重放不重复发回执。"""
 
     def _fixture_ev_rows(self):
         with open(os.path.join(FIX, "scan-xrepo.json"), encoding="utf-8") as f:
@@ -1546,10 +1548,10 @@ class XRepoReconcileTest(unittest.TestCase):
                 "--board-dir", os.path.join(FIX, "board-xrepo"))
         self.assertEqual(r.returncode, 0, r.stderr)
         out = r.stdout
-        # ① 缺行补建：exp#16（带作者标）、ops#32（无机读行、无作者标）
-        self.assertIn("跨仓对账建待审行（池）：ref=exp#16", out)
-        self.assertIn("跨仓对账建待审行（池）：ref=ops#32", out)
-        # exp#15 已有 done 审查行（人工处置过）：不复活、不重建
+        # 派生单轨：开放 PR 缺审查行不补建（derive 派生呈现）
+        self.assertNotIn("跨仓对账建待审行", out)
+        self.assertNotIn("ref=exp#16", out)
+        self.assertNotIn("ref=ops#32", out)
         self.assertNotIn("ref=exp#15", out)
         # ② 机械关单：ops#78（Closes＋机械＋open）、exp#70（auto-close）
         self.assertIn("跨仓对账关单 muse-ops#78", out)
@@ -1607,22 +1609,15 @@ class XRepoReconcileTest(unittest.TestCase):
         ev, rows = self._fixture_ev_rows()
         actions = clerk_mod.plan(ev, rows, NOW_I, set())
         kinds = [a["kind"] for a in actions]
-        self.assertEqual(kinds.count("review-row"), 2)
+        self.assertEqual(kinds.count("review-row"), 0)
         self.assertEqual(kinds.count("close-issue"), 2)
         ft = self._issue_transport()
         w = iolive.BoardWriter(ft)
         res = w.apply(actions, rows, {}, NOW_I)
         self.assertEqual(res["failed"], [])
-        # 审查行恰建两行：池子行、ref/kind 对、标题作者标只在读得到时加
+        # 不补建审查行：板上无新行
         new_rows = [r for r in res["rows"] if r["id"] not in (701, 702)]
-        self.assertEqual(len(new_rows), 2)
-        by_ref = {r["ref"]: r for r in new_rows}
-        self.assertEqual(set(by_ref), {"exp#16", "ops#32"})
-        for r in new_rows:
-            self.assertEqual(r["owner"], "pool")
-            self.assertEqual(r["kind"], "review")
-        self.assertIn("作者 bai1 不自审", by_ref["exp#16"]["title"])
-        self.assertNotIn("不自审", by_ref["ops#32"]["title"])
+        self.assertEqual(new_rows, [])
         # 关单真投递到对应仓、终态 closed，回执带仓名幂等键
         self.assertEqual(
             ft.issues[("by940528-sudo/muse-ops", 78)]["state"], "closed")
@@ -1644,20 +1639,18 @@ class XRepoReconcileTest(unittest.TestCase):
         self.assertEqual(
             [a for a in actions2
              if a["kind"] in ("review-row", "close-issue")], [])
-        # 第一轮动作原样重放（快照陈旧）：不重复建行、不重复发回执评论
+        # 第一轮动作原样重放（快照陈旧）：不重复发回执评论
         res2 = w.apply(actions, res["rows"], {}, NOW_I)
         self.assertEqual(
-            len([r for r in res2["rows"] if r["ref"] in ("exp#16", "ops#32")]), 2)
+            len([r for r in res2["rows"] if r["ref"] in ("exp#16", "ops#32")]), 0)
         self.assertEqual(
             len(ft.issues[("by940528-sudo/muse-ops", 78)]["comments"]), 1)
         self.assertIn("close-muse-ops-78-pr-31", res2["comment_skipped"])
-        self.assertEqual(set(res2["skipped_dup"]),
-                         {"xrepo-pr-muse-exp-16", "xrepo-pr-muse-ops-32"})
 
-    def test_x_reconcile_pings_backfills_review_row_only(self):
-        # 2026-12-11：muse-pings 本仓入对账——开放 PR 缺审查行补建
-        # （与跨仓同一幂等判据：已有行不重建）；本仓已合入 PR 纵有
-        # 机械关闭声明也不由对账代关（走事件链第 1 步）。
+    def test_x_reconcile_pings_no_backfill_no_autoclose(self):
+        # muse-pings 本仓入对账：派生单轨开放 PR 缺审查行不补建；
+        # 本仓已合入 PR 纵有机械关闭声明也不由对账代关（走事件链
+        # 第 1 步）。
         import xrepos
         self.assertIn("muse-pings", xrepos.XREPO_REPOS)
         self.assertEqual(tuple(xrepos.XREPO_REPOS),
@@ -1679,20 +1672,16 @@ class XRepoReconcileTest(unittest.TestCase):
                  "updated": NOW_I, "kind": "review", "src": "pr-41",
                  "due": 0, "holder": "", "meta": ""}]
         actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
-        review = [a for a in actions if a["kind"] == "review-row"]
-        self.assertEqual(len(review), 1)
-        self.assertEqual(review[0]["row"]["ref"], "pings#40")
-        self.assertEqual(review[0]["row"]["owner"], "pool")
-        self.assertEqual(review[0]["row"]["src"],
-                         "xrepo-pr-muse-pings-40")
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "review-row"], [])
         self.assertEqual([a for a in actions if a.get("close_issue")], [])
 
 
 
 class MathXrepoTest(unittest.TestCase):
-    """by940528-sudo/muse-ops#271：muse-math 入对账范围——开放 PR
-    补待审行（ref=math#N 可解析）、引用正则全仓覆盖、注册表派生
-    一致（漏仓即红，防再漏）。"""
+    """by940528-sudo/muse-ops#271：muse-math 入对账范围——引用正则
+    全仓覆盖、注册表派生一致（漏仓即红，防再漏）；派生单轨开放
+    PR 不补待审行。"""
 
     def test_registry_derivations_cover_all_repos(self):
         import teamlib
@@ -1708,7 +1697,7 @@ class MathXrepoTest(unittest.TestCase):
         self.assertEqual(clerk_mod.REPO_ALIASES["math"], "muse-math")
         self.assertEqual(clerk_mod.REPO_ALIASES["exp"], "muse-exp")
 
-    def test_math_open_pr_backfills_review_row(self):
+    def test_math_open_pr_no_backfill(self):
         snap = {"muse-math": {
             "open_prs": [{"number": 80, "title": "数学待审",
                           "body": "代次：1｜执行人：bai7｜审查者：pool"}],
@@ -1716,16 +1705,14 @@ class MathXrepoTest(unittest.TestCase):
             "issue_bodies": {}, "issue_states": {}}}
         ev = {"type": "schedule", "xrepo": snap}
         actions = clerk_mod.plan_xrepo_reconcile(ev, [], NOW_I)
-        review = [a for a in actions if a["kind"] == "review-row"]
-        self.assertEqual(len(review), 1)
-        self.assertEqual(review[0]["row"]["ref"], "math#80")
-        self.assertEqual(review[0]["row"]["src"], "xrepo-pr-muse-math-80")
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "review-row"], [])
 
 
 class Ops195ReviewGuardTest(unittest.TestCase):
-    """ops#195 组：待审行保障补缺——事件轮对账建行（不再只挂
-    schedule）、文员行在 PR 关闭后自动收尾、池待审行超 T1 升级
-    落池催办。全部走 plan 级断言（纯函数），与 M7 组同口径。"""
+    """ops#195 组：存量待审行保障——事件轮对账（不再只挂
+    schedule）、文员行在 PR 关闭后自动收尾；派生单轨不补建、
+    不落审催行（超时扩呈现归 derive）。plan 级断言。"""
 
     def _row(self, **kw):
         r = {"id": 1, "owner": "pool", "state": "ready",
@@ -1765,9 +1752,9 @@ class Ops195ReviewGuardTest(unittest.TestCase):
                   for p in snap["muse-exp"]["closed_prs"]}
         self.assertEqual(closed, {14: "2026-12-11T01:00:00Z", 13: ""})
 
-    def test_event_run_reconcile_creates_row_no_double(self):
-        # 事件轮（本仓 PR opened）顺带对账：跨仓缺行照建；本仓 PR 的
-        # 待审行事件路已规划，对账不双建（planned_refs 排除）。
+    def test_event_run_reconcile_no_review_row(self):
+        # 事件轮（本仓 PR opened）顺带对账：本仓与跨仓开放 PR
+        # 均不预落待审行，义务由 derive 派生。
         snap = self._snap("muse-trpg", open_prs=[
             {"number": 400, "title": "跨仓新 PR", "body": ""}])
         snap.update(self._snap("muse-pings", open_prs=[
@@ -1779,17 +1766,10 @@ class Ops195ReviewGuardTest(unittest.TestCase):
               "body": "代次：1｜执行人：bai1｜审查者：bai2｜验收人：bai0",
               "xrepo": snap}
         actions = clerk_mod.plan(ev, [], NOW_I, set())
-        review = [a for a in actions if a["kind"] == "review-row"]
-        by_ref = {}
-        for a in review:
-            by_ref.setdefault(a["row"]["ref"], []).append(a)
-        self.assertEqual(set(by_ref), {"pings#900", "trpg#400"})
-        self.assertEqual(len(by_ref["pings#900"]), 1)
-        self.assertEqual(by_ref["pings#900"][0]["row"]["owner"], "bai2")
-        self.assertEqual(len(by_ref["trpg#400"]), 1)
-        self.assertEqual(by_ref["trpg#400"][0]["row"]["owner"], "pool")
-        self.assertEqual(by_ref["trpg#400"][0]["row"]["src"],
-                         "xrepo-pr-muse-trpg-400")
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "review-row"], [])
+        self.assertTrue(any("派生驱动：PR #900" in a["text"]
+                            for a in actions))
 
     def test_reconcile_autodone_closed_pr(self):
         # ③ 收尾：文员行对应 PR 已合入/已关闭且未认领 -> row-done；
@@ -1820,9 +1800,9 @@ class Ops195ReviewGuardTest(unittest.TestCase):
         self.assertEqual(
             [a for a in actions2 if a["kind"] == "row-done"], [])
 
-    def test_reconcile_escalates_stale_pool_review_row(self):
-        # ④ 升级：池待审行超 T1 无人认领 -> 池催办行恰一行；
-        # 升级行在板时不重落；未超 T1 不升。
+    def test_reconcile_no_esc_row_for_stale_pool(self):
+        # 派生单轨：池待审行超 T1 不再落审催行（30 分钟超时扩
+        # 呈现归 derive，见 review_chain_test）
         stale = self._row(id=21, ref="trpg#405",
                           src="xrepo-pr-muse-trpg-405",
                           updated=NOW_I - 2 * 3600)
@@ -1834,20 +1814,8 @@ class Ops195ReviewGuardTest(unittest.TestCase):
             {"number": 406, "title": "t", "body": ""}])
         ev = {"type": "schedule", "xrepo": snap}
         actions = clerk_mod.plan_xrepo_reconcile(ev, [stale, fresh], NOW_I)
-        esc = [a for a in actions if a["kind"] == "review-esc-row"]
-        self.assertEqual(len(esc), 1)
-        self.assertEqual(esc[0]["row"]["src"],
-                         "clerk-review-esc-muse-trpg-405")
-        self.assertEqual(esc[0]["row"]["kind"], "check")
-        self.assertEqual(esc[0]["row"]["ref"], "trpg#405")
-        self.assertIn("池内认领者", esc[0]["row"]["title"])
-        esc_row = dict(esc[0]["row"], id=30, blocked_by=[],
-                       lease_until=0, gen=1, updated=NOW_I, due=0,
-                       holder="")
-        actions2 = clerk_mod.plan_xrepo_reconcile(
-            ev, [stale, fresh, esc_row], NOW_I)
         self.assertEqual(
-            [a for a in actions2 if a["kind"] == "review-esc-row"], [])
+            [a for a in actions if a["kind"] == "review-esc-row"], [])
 
 
 class ReviewDedup2299Test(unittest.TestCase):
@@ -1998,9 +1966,9 @@ class StaleReviewGuard1713Test(unittest.TestCase):
             self.assertTrue(any("不建待审行" in a["text"]
                                 for a in actions), kw)
 
-    def test_reopened_pr_event_rebuilds_review_row(self):
+    def test_reopened_pr_event_no_review_row(self):
         # 关闭后重开：快照 open 名单优先（closed 窗口内仍有旧记录），
-        # 对账①不重建（done 行算已有），靠 pr-opened 事件路重建。
+        # 派生单轨不重建待审行，义务由 derive 重新派生。
         rows = [self._row(id=1616, owner="bai9", state="done")]
         snap = self._snap(
             "muse-pings",
@@ -2009,11 +1977,10 @@ class StaleReviewGuard1713Test(unittest.TestCase):
         ev = self._opened_ev(action="reopened", key="pr-80:reopened",
                              xrepo=snap)
         actions = clerk_mod.plan(ev, rows, NOW_I, set())
-        review = [a for a in actions if a["kind"] == "review-row"]
-        self.assertEqual(len(review), 1)
-        self.assertEqual(review[0]["row"]["owner"], "bai2")
-        self.assertEqual(review[0]["row"]["src"], "pr-80")
-        self.assertEqual(review[0]["row"]["ref"], "pings#80")
+        self.assertEqual(
+            [a for a in actions if a["kind"] == "review-row"], [])
+        self.assertTrue(any("派生驱动：PR #80" in a["text"]
+                            for a in actions))
 
     def test_enrich_current_state_overrides_stale_payload(self):
         # --source gh：enrich 现查当前状态覆盖载荷快照（板行 1713
@@ -2128,9 +2095,9 @@ class StaleReviewGuard1713Test(unittest.TestCase):
 
 
 class Ops197VerdictRowsTest(unittest.TestCase):
-    """ops#197 组：跨仓 PR /verdict 返工/复审行对账自动落——
-    changes 头未变落返工行回作者、返工新头落复审行指回原审查
-    人、手工兜底行已在板不重落、池行被取代收尾、重扫零重复。"""
+    """ops#197 组：跨仓 PR /verdict 对账收尾（派生单轨不建返工/
+    复审行，义务由 derive 派生）——池行被取代收尾、手工行覆盖、
+    重扫零重复。"""
 
     VTS = "2026-12-12T01:00:00Z"
     STAMPS = {"bai1": 1, "bai2": 1, "bai6": 1}
@@ -2167,60 +2134,44 @@ class Ops197VerdictRowsTest(unittest.TestCase):
         return clerk_mod.plan_xrepo_reconcile(
             ev, rows, NOW_I, self.STAMPS)
 
-    def test_changes_lands_rework_row_and_rescan_idempotent(self):
+    def test_changes_no_rework_row_rescan_idempotent(self):
         snap = self._snap([self._comment(
             "[bai1] /verdict changes@abc1234 ｜ 证据不足，补回放")])
         rows = [self._row()]
         actions = self._plan(snap, rows)
-        rework = [a for a in actions if a["kind"] == "rework-row"]
-        self.assertEqual(len(rework), 1)
-        self.assertEqual(rework[0]["row"]["owner"], "bai6")
-        self.assertEqual(rework[0]["row"]["ref"], "trpg#400")
-        self.assertEqual(rework[0]["row"]["src"],
-                         "xrepo-verdict-muse-trpg-400-c9001")
-        self.assertIn("[返工]", rework[0]["row"]["title"])
-        self.assertIn("复审指回 bai1", rework[0]["row"]["title"])
+        self.assertEqual(
+            [a for a in actions
+             if a["kind"] in ("rework-row", "rereview-row")], [])
         # 已认领审查行不被文员收尾（审查者本人 done）
         self.assertEqual(
             [a for a in actions if a["kind"] == "row-done"], [])
-        # 第二轮扫描（返工行已在板）：零重复
-        created = dict(rework[0]["row"], id=2, blocked_by=[],
-                       lease_until=0, gen=1, updated=NOW_I, due=0,
-                       holder="")
-        actions2 = self._plan(snap, rows + [created])
+        actions2 = self._plan(snap, rows)
         self.assertEqual(
             [a for a in actions2
              if a["kind"] in ("rework-row", "rereview-row")], [])
 
-    def test_new_head_lands_rereview_back_to_reviewer(self):
-        # 绑头打回后作者推新头：复审行指回原审查人，不落池
+    def test_new_head_no_rereview_row(self):
+        # 绑头打回后作者推新头：re-review 由 derive 派生，不落行
         snap = self._snap(
             [self._comment(
                 "[bai1] /verdict changes@abc1234 ｜ 证据不足")],
             head_sha="def5678cafebabe",
             head_ts="2026-12-12T02:00:00Z")
         actions = self._plan(snap, [self._row(state="done")])
-        rereview = [a for a in actions if a["kind"] == "rereview-row"]
-        self.assertEqual(len(rereview), 1)
-        self.assertEqual(rereview[0]["row"]["owner"], "bai1")
-        self.assertEqual(rereview[0]["row"]["kind"], "review")
         self.assertEqual(
-            rereview[0]["row"]["src"],
-            "xrepo-rereview-muse-trpg-400-c9001-def5678")
-        self.assertIn("[复审]", rereview[0]["row"]["title"])
-        self.assertEqual(
-            [a for a in actions if a["kind"] == "rework-row"], [])
+            [a for a in actions
+             if a["kind"] in ("rework-row", "rereview-row")], [])
 
     def test_unbound_verdict_new_head_by_time(self):
-        # 打回未绑头：头提交时刻晚于 verdict 评论即新头
+        # 打回未绑头：头提交时刻晚于 verdict 评论即新头，同样不落行
         snap = self._snap(
             [self._comment("[bai1] /verdict changes ｜ 证据不足")],
             head_sha="def5678cafebabe",
             head_ts="2026-12-12T02:00:00Z")
         actions = self._plan(snap, [self._row(state="done")])
         self.assertEqual(
-            len([a for a in actions
-                 if a["kind"] == "rereview-row"]), 1)
+            [a for a in actions
+             if a["kind"] in ("rework-row", "rereview-row")], [])
 
     def test_manual_rows_cover_and_pool_row_superseded(self):
         # 手工兜底返工行已在板（标题带评论 id）：不重落；
@@ -2239,14 +2190,14 @@ class Ops197VerdictRowsTest(unittest.TestCase):
             [a["done"] for a in actions if a["kind"] == "row-done"],
             [1])
 
-    def test_pool_verdict_lands_rework_and_dones_pool(self):
-        # 池行未认领时成员 verdict：返工行照落、池行收尾
+    def test_pool_verdict_dones_pool_no_rework_row(self):
+        # 池行未认领时成员 verdict：不落返工行、池行收尾
         snap = self._snap([self._comment(
             "[bai1] /verdict changes@abc1234 ｜ 证据不足")])
         actions = self._plan(
             snap, [self._row(owner="pool", state="ready")])
         self.assertEqual(
-            len([a for a in actions if a["kind"] == "rework-row"]), 1)
+            [a for a in actions if a["kind"] == "rework-row"], [])
         self.assertEqual(
             [a["done"] for a in actions if a["kind"] == "row-done"],
             [1])
@@ -2328,10 +2279,10 @@ class Ops197VerdictRowsTest(unittest.TestCase):
 
 
 class Ops401RereviewGateTest(unittest.TestCase):
-    """ops#401 组：返工未交件的在途新头不落可认领复审行、不计
-    轮（活例 TRPG-muse#364 两在途头 9401829/ca0a420）；返工行
-    done／作者请复审后正常落复审行；真返工打回正常计轮至预警；
-    同 PR 同头复审行去重。"""
+    """ops#401 组：返工未交件的在途新头不计轮、存量自动复审行
+    同门销（活例 TRPG-muse#364 两在途头 9401829/ca0a420）；
+    派生单轨不落复审行；真返工打回正常计轮至预警；同 PR 同头
+    复审行去重。"""
 
     STAMPS = {"bai1": 1, "bai6": 1, "bai8": 1}
 
@@ -2395,15 +2346,15 @@ class Ops401RereviewGateTest(unittest.TestCase):
         self.assertEqual(
             [a for a in acts if a["kind"] == "rereview-row"], [])
 
-    def test_rework_done_lands_rereview(self):
+    def test_rework_done_no_rereview_row(self):
+        # 交件后 re-review 由 derive 派生，文员不落复审行
         acts = clerk_mod.plan_xrepo_verdict_rows(
             "TRPG-muse", self._data([self._verdict()]),
             [self._row(), self._rework(state="done")], self.STAMPS)
-        rr = [a for a in acts if a["kind"] == "rereview-row"]
-        self.assertEqual(len(rr), 1)
-        self.assertEqual(rr[0]["row"]["owner"], "bai1")
+        self.assertEqual(
+            [a for a in acts if a["kind"] == "rereview-row"], [])
 
-    def test_author_request_lands_rereview(self):
+    def test_author_request_no_rereview_row(self):
         comments = [self._verdict(), self._comment(
             "[bai8] 返工交件，请复审新头 9401829", 102,
             "2026-12-13T03:00:00Z")]
@@ -2411,7 +2362,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
             "TRPG-muse", self._data(comments),
             [self._row(), self._rework()], self.STAMPS)
         self.assertEqual(
-            len([a for a in acts if a["kind"] == "rereview-row"]), 1)
+            [a for a in acts if a["kind"] == "rereview-row"], [])
 
     def test_same_head_rereview_dedup(self):
         # 同头已有池复审行＋手工复审行：不新建，ready 重复销一
@@ -2551,11 +2502,9 @@ class Ops401RereviewGateTest(unittest.TestCase):
 
 class ClerkPoolReview2671Test(unittest.TestCase):
     """板行 2671 组：文员误销 pool 复审行（muse-pings#121 板行
-    2658 落池 115 秒被销、补落 2670 再被销）。根因：derive 档
-    plan() 抑制新建复审行、却不抑制「被复审行取代」的池收尾
-    销行，且覆盖当前头的池行不算保留行。修至：PR open 且当前
-    头无 verdict 的审查行不得销（覆盖当前头的池行作保留行；
-    无活保留行时取代销行随新建行同抑制），销行 meta 必记理由
+    2658 落池 115 秒被销、补落 2670 再被销）。派生单轨下：PR
+    open 且当前头无 verdict 的审查行不得销（覆盖当前头的池行
+    作保留行；无活保留行时不销存量池行），销行 meta 必记理由
     （iolive 单点 done_by/done_at/done_reason）。"""
 
     NOW = 1797202805  # 2026-12-14 08:00 JST，误销时刻
@@ -2596,51 +2545,40 @@ class ClerkPoolReview2671Test(unittest.TestCase):
                 "sha": "f6e711dab27cd067c430762a9f968192d3a1dc1f",
                 "ts": "2026-12-13T22:57:00Z"}}}}
 
-    def _plan(self, rows, mode):
-        from unittest import mock
+    def _plan(self, rows):
         ev = {"type": "schedule", "key": "schedule",
               "xrepo": self._snap()}
         stamps = {m: {"epoch": self.NOW}
                   for m in ("bai1", "bai3", "bai10")}
-        with mock.patch.dict(os.environ,
-                             {"TEAM_REVIEW_CHAIN_MODE": mode}):
-            return clerk_mod.plan(ev, rows, self.NOW, set(),
-                                  stamps=stamps)
+        return clerk_mod.plan(ev, rows, self.NOW, set(),
+                              stamps=stamps)
 
     def test_accident_fixture_pool_rereview_not_cancelled(self):
         # 事故同型夹具（2658 与补落 2670 两种标题）：open PR＋
-        # 新头无 verdict 的 pool 复审行，derive/legacy 两档都不销、
-        # 不另建指名复审行（池行即保留行）
+        # 新头无 verdict 的 pool 复审行，不销、不另建指名复审行
+        # （池行即保留行）
         for title in (
                 "[复审] muse-pings PR #121 返工新头 f6e711da"
                 "（作者 bai10，板行 2653）",
                 "[复审·补落] muse-pings PR #121 返工新头 f6e711da"
                 "（作者 bai10，板行 2653）"):
-            for mode in ("derive", "legacy"):
-                acts = self._plan(self._rows(title), mode)
-                self.assertNotIn(
-                    2658, [a["done"] for a in acts if a.get("done")],
-                    (title, mode))
-                self.assertEqual(
-                    [a for a in acts if a["kind"] == "rereview-row"],
-                    [], (title, mode))
+            acts = self._plan(self._rows(title))
+            self.assertNotIn(
+                2658, [a["done"] for a in acts if a.get("done")], title)
+            self.assertEqual(
+                [a for a in acts if a["kind"] == "rereview-row"],
+                [], title)
 
-    def test_stale_pool_row_supersede_suppressed_in_derive(self):
-        # 旧头池行（不覆盖当前头）＋无活保留行：derive 档替代
-        # 复审行不落板，取代销行同抑制、存量行不孤儿销；legacy
-        # 档新建指名行同轮落地、旧池行照常收尾销
+    def test_stale_pool_row_not_cancelled_no_keeper(self):
+        # 旧头池行（不覆盖当前头）＋无活保留行：替代义务只在
+        # 派生面、未落板，存量行不孤儿销、不新建指名行
         rows = self._rows("[审] muse-pings PR #121 头 70d484f0",
                           pool_updated=self.NOW - 7200)
-        acts = self._plan(rows, "derive")
+        acts = self._plan(rows)
         self.assertNotIn(2658,
                          [a["done"] for a in acts if a.get("done")])
         self.assertEqual(
             [a for a in acts if a["kind"] == "rereview-row"], [])
-        acts = self._plan(rows, "legacy")
-        self.assertIn(2658,
-                      [a["done"] for a in acts if a.get("done")])
-        self.assertEqual(
-            len([a for a in acts if a["kind"] == "rereview-row"]), 1)
 
     def test_row_done_meta_records_reason(self):
         # 销行 meta 必记理由：iolive 单点落 done_by/done_at/
@@ -2667,7 +2605,7 @@ class ClerkPoolReview2671Test(unittest.TestCase):
                "meta": "chain=1"}
         act = {"kind": "row-done", "writes": 1, "draft": None,
                "done": 7,
-               "text": "派生驱动档：认领行 #7 /verdict approve "
+               "text": "派生驱动：认领行 #7 /verdict approve "
                        "收口 done",
                "update": {"id": 7, "set": {"meta": teamlib.fmt_meta(
                    {"chain": "1", "verdict": "approve",
@@ -3947,9 +3885,10 @@ class SlashScanTest(unittest.TestCase):
         self.assertIn("rounds-count", [a["kind"] for a in acts])
 
 class CiRedReminderTest(unittest.TestCase):
-    """CI 红提醒（用户 2026-12-13 先行件）：精确 check-runs 红落
-    作者返工行；令牌无 Checks 权限退 mergeable_state 持续判读
-    （头龄门槛内不落）；同头去重、手工行覆盖；回绿/关 PR 自动销。"""
+    """CI 红存量行收尾（派生单轨不建 CI 返工行，红义务由 derive
+    派生）：判绿口径精确 check-runs 优先、令牌无 Checks 权限退
+    mergeable_state 持续判读；回绿/关 PR 自动销存量 clerk-ci
+    行，红/pending 不销。"""
 
     SHA = "b1a330066915e80bf82d209397528a52c9653191"
 
@@ -3972,43 +3911,38 @@ class CiRedReminderTest(unittest.TestCase):
 
     def _plan(self, info, rows=(), closed=()):
         return clerk_mod.plan_xrepo_ci_rows(
-            "muse-trpg", self._data(info, closed), list(rows), NOW_I,
-            {"bai2": {}, "bai8": {}})
+            "muse-trpg", self._data(info, closed), list(rows), NOW_I)
 
-    def test_precise_red_lands_author_row(self):
-        acts = self._plan({
+    def test_precise_red_no_row_stock_kept(self):
+        info = {
             "sha": self.SHA, "ts": "", "mergeable_state": "unstable",
             "checks": [{"name": "lint", "status": "completed",
                         "conclusion": "failure"},
                        {"name": "test", "status": "in_progress",
                         "conclusion": ""}],
-            "checks_error": ""})
-        self.assertEqual(len(acts), 1)
-        row = acts[0]["row"]
-        self.assertEqual((row["owner"], row["kind"], row["ref"]),
-                         ("bai2", "work", "trpg#347"))
-        self.assertEqual(row["src"],
-                         "clerk-ci-muse-trpg-347-b1a3300")
-        self.assertIn("红项：lint", row["title"])
+            "checks_error": ""}
+        self.assertEqual(self._plan(info), [])
+        # 存量 CI 行在红时不销
+        self.assertEqual(self._plan(info, [self._row()]), [])
 
-    def test_unstable_fallback_needs_head_age(self):
+    def test_unstable_fallback_head_age(self):
         from datetime import datetime, timezone
         def iso(epoch):
             return datetime.fromtimestamp(
                 epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         base = {"sha": self.SHA, "mergeable_state": "unstable",
                 "checks": None, "checks_error": "403"}
-        young = self._plan({**base, "ts": iso(NOW_I - 600)})
-        self.assertEqual(young, [])  # 头龄 10 分钟：在跑不误报
-        old = self._plan({**base, "ts": iso(NOW_I - 3600)})
-        self.assertEqual(len(old), 1)
-        self.assertIn("mergeable_state=unstable", old[0]["row"]["title"])
+        for age in (600, 3600):  # pending 与 red 均不建行、不销存量
+            info = {**base, "ts": iso(NOW_I - age)}
+            self.assertEqual(self._plan(info), [], age)
+            self.assertEqual(self._plan(info, [self._row()]), [], age)
 
-    def test_dedup_and_manual_cover(self):
+    def test_red_no_row_regardless_stock(self):
         info = {"sha": self.SHA, "ts": "", "mergeable_state": "blocked",
                 "checks": [{"name": "ci", "status": "completed",
                             "conclusion": "failure"}],
                 "checks_error": ""}
+        self.assertEqual(self._plan(info), [])
         self.assertEqual(self._plan(info, [self._row()]), [])
         manual = self._row(src="", title="[返工] PR #347 CI 未过 头 b1a3300")
         self.assertEqual(self._plan(info, [manual]), [])
@@ -4025,7 +3959,7 @@ class CiRedReminderTest(unittest.TestCase):
             {"open_prs": [], "closed_prs": [{"number": 347,
                                              "merged_at": "x"}],
              "pr_checks": {}},
-            [self._row()], NOW_I, {"bai2": {}})
+            [self._row()], NOW_I)
         self.assertEqual([a.get("done") for a in acts], [9])
 
     def test_pending_and_dirty_no_row(self):
@@ -4073,8 +4007,8 @@ class CiRedReminderTest(unittest.TestCase):
             self.assertEqual([a.get("done") for a in acts], [9], checks)
 
     def test_cancelled_alone_or_other_name_still_red(self):
-        # cancelled 独存＝检查未过，仍落返工行；他名 success
-        # 不得替本名 cancelled 销账（防跨名误掩真红）。
+        # cancelled 独存＝检查未过，仍判红（不建行、存量不销）；
+        # 他名 success 不得替本名 cancelled 销账（防跨名误掩真红）。
         for checks in (
                 [{"name": "lint", "status": "completed",
                   "conclusion": "cancelled", "id": 11}],
@@ -4082,14 +4016,14 @@ class CiRedReminderTest(unittest.TestCase):
                   "conclusion": "cancelled", "id": 11},
                  {"name": "test", "status": "completed",
                   "conclusion": "success", "id": 12}]):
-            acts = self._plan(self._info(checks))
-            self.assertEqual(len(acts), 1, checks)
-            self.assertIn("红项：lint", acts[0]["row"]["title"])
+            self.assertEqual(self._plan(self._info(checks)), [], checks)
+            self.assertEqual(
+                self._plan(self._info(checks), [self._row()]), [], checks)
 
     def test_same_name_latest_conclusion_wins(self):
-        # 同名多跑以最新完成跑为准：重跑转绿不落行；转绿后
+        # 同名多跑以最新完成跑为准：重跑转绿销存量；转绿后
         # 又红（success 后 failure、或 success→failure→cancelled）
-        # 仍判红，不被旧 success 掩盖。
+        # 仍判红、不销存量，不被旧 success 掩盖。
         green = [{"name": "lint", "status": "completed",
                   "conclusion": "failure", "id": 11,
                   "completed_at": "2026-12-13T01:00:00Z"},
@@ -4108,11 +4042,12 @@ class CiRedReminderTest(unittest.TestCase):
                   "conclusion": "failure", "id": 12},
                  {"name": "lint", "status": "completed",
                   "conclusion": "cancelled", "id": 13}]):
-            acts = self._plan(self._info(checks))
-            self.assertEqual(len(acts), 1, checks)
+            self.assertEqual(self._plan(self._info(checks)), [], checks)
+            self.assertEqual(
+                self._plan(self._info(checks), [self._row()]), [], checks)
 
     def test_cancelled_with_same_name_running_is_pending(self):
-        # cancelled 后同名重跑在飞：pending 不落行，等结论。
+        # cancelled 后同名重跑在飞：pending 不销存量，等结论。
         checks = [{"name": "lint", "status": "completed",
                    "conclusion": "cancelled", "id": 11,
                    "completed_at": "2026-12-13T01:00:00Z"},

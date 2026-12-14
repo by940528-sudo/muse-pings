@@ -243,7 +243,7 @@ def human_done_entries(facts, board):
 # 为绿才算绿，事实经 check-runs 精确读数或各仓 world-ci 写回文件
 # （world/ci/<检查名>.json）供读回，写回/读数未到为 unknown，不拿
 # mergeable_state 冒充命名检查绿（它只说全部检查的聚合态，归 ci_state
-# 的红义务判读，与文员先行件 plan_xrepo_ci_rows 同口径）。
+# 的红义务判读；文员 plan_xrepo_ci_rows 只销存量 CI 行、判绿同口径）。
 CHECK_GREEN_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
 CHECK_RED_CONCLUSIONS = frozenset({
     "failure", "timed_out", "cancelled", "action_required",
