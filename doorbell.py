@@ -81,19 +81,20 @@ def install_plan(member):
     }
 
 
-def claimable_pool(obligations, member):
+def claimable_pool(obligations, member, now=None):
     """池义务中本人可认领者：涉事排除不算；bai0 恒空（ops#361）；
     评审义务超时扩呈现前只向定向名单呈现（by940528-sudo/muse-ops#297），扩呈现后
-    全体适格成员可见（bai0 恒不扩到）。"""
+    全体适格成员可见（bai0 恒不扩到）。呈现判读带 now 核
+    expand_at（板行 3156，与 claim 共用
+    teamlib.presentation_allows 唯一判据，快照 targeted 但
+    expand_at 已过即呈现）。"""
     if member in teamlib.AUTO_ASSIGN_EXCLUDED:
         return []
     out = []
     for o in obligations or []:
         if member in (o.get("excluded") or []) or o.get("suspended"):
             continue
-        presented = o.get("presented_to") or []
-        if o.get("presentation") == "targeted" and presented \
-                and member not in presented:
+        if not teamlib.presentation_allows(o, member, now):
             continue
         out.append(o)
     return out
@@ -448,7 +449,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     # unknown 不冒充空轮，有义务仍 False 并标注（板行 2049 返工）。
     source_degraded = [d for d in deg if "本地现算兜底" not in d]
     degraded += deg
-    pool_ok = claimable_pool(pool, member)
+    pool_ok = claimable_pool(pool, member, now)
     empty = judge_empty(mine, pool_ok, source_degraded)
     prev = load_state(state_dir, member)
     digest, added, gone = compare_inbox(prev.get("ids"), mine, pool_ok)
