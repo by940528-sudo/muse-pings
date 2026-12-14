@@ -337,6 +337,16 @@ def parse_meta(s):
 BROADCAST_TITLE_PREFIXES = ("[全队]", "[通知]")
 
 
+def is_user_mention_row(row):
+    """用户评论 @ 点名行判据（设计 §2.4 第 5 点，ops#462）：meta
+    user_mention=1 或 src 以 user-mention: 开头。呈现最高优先级
+    （续航包/池置顶）共用此判据，不认标题。"""
+    if str((row or {}).get("src") or "").startswith("user-mention:"):
+        return True
+    return parse_meta((row or {}).get("meta") or "").get(
+        "user_mention") == "1"
+
+
 def is_broadcast(row):
     """广播行判据唯一正本（by940528-sudo/muse-ops#286 板行 1912 裁定 A 变体）：标题以
     [全队]/[通知] 开头（存量行信号）或 meta broadcast=1（team add

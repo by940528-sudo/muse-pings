@@ -210,7 +210,9 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
     mine = [r for r in rows or ()
             if r.get("owner") == me and r.get("state") in
             ("doing", "ready", "review") and not r.get("blocked_by")]
-    mine.sort(key=lambda r: ({"doing": 0, "review": 1, "ready": 2}
+    # 用户点名行最高优先级（设计 §2.4 第 3/5 点）：续航包置顶。
+    mine.sort(key=lambda r: (0 if teamlib.is_user_mention_row(r) else 1,
+                             {"doing": 0, "review": 1, "ready": 2}
                              .get(r.get("state"), 3), r.get("id") or 0))
     pool_obs = [] if me == "bai0" else list(pool or ())
     relay_lines = render_relay_page(relay, rows, now)
