@@ -12605,15 +12605,15 @@
    "holder": "bai8/43601689becf5573",
    "id": 3270,
    "kind": "",
-   "lease_until": 1797285285,
+   "lease_until": 1797289080,
    "meta": "dispatched=1797284962",
-   "next": "PR #156 新头 b4b36aca 已按首审7713258542三点返工(TEAM_VER v46/doorbell-2/机读行+自审/docstring现状化,自审必改坏档校验已落地),checks 3项success,待re-review只审新头;合入后复测行3295;证据回帖 ops#310 评论7713582962;合入+证据齐后 done 本行",
+   "next": "PR #156 冲突已解:合入main dd61ed50,TEAM_VER顺延v47(v46=ghclient保留),新头d58b648b mergeable clean checks 2/2 success,解冲突帖评论7715246153,待第二审(行3315)只审新头;合入后复测行3295;合入+证据齐后 done 本行",
    "owner": "bai8",
    "ref": "ops#310",
    "src": "",
    "state": "doing",
    "title": "[Phase4降耗·team写路REST审计] ops#310 预检(板行3265,2026-12-15):近72h REST下限166662/2407戳=69.2 vs 线36.2,板提交6.01个/戳(12-14达8.91个/戳,当日REST/戳100.9),claim2208+done1870+dispatch1695+add1546提交。用戳内rest_delta分桶(ops#437打点)实测每类team命令REST成本,砍重复world fetch/读回(doorbell与next、写后全量读回),PR交池两审,证据回帖ops#310;验收:单命令REST成本表+同口径预检REST/戳较69.2下降且功能回归过",
-   "updated": 1797284962,
+   "updated": 1797285480,
    "wo": ""
   },
   {
@@ -13494,7 +13494,7 @@
    "wo": ""
   }
  ],
- "content_hash": "850ea1e32741c4f299fb113048ea59bf9098ed5642a18752bdf5e5f7950cff1b",
+ "content_hash": "d786d1e7a12b475bc00020ddc4ddddfdbbd699b9d6a4d3f32fd41ef530a64f2d",
  "degraded": [],
  "facts": {
   "branches": [
@@ -37321,14 +37321,14 @@
     "head_branch": "work/bai8/3270-rest-audit",
     "head_pushed_at": "2026-12-14T21:55:04Z",
     "head_sha": "d58b648b53d338c498d8b75537600540bacc2a5f",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-14T21:55:07Z",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-14T21:57:51Z",
     "merged_at": "",
     "number": 156,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai8] team 写路 REST 降耗：免重复 BRIEF/rate_limit/戳GET/branches/现算（板行 3270）",
-    "updated_at": "2026-12-14T21:55:07Z",
+    "updated_at": "2026-12-14T21:57:51Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/156",
     "verdicts": [
      {
@@ -42588,8 +42588,8 @@
    }
   ]
  },
- "generated_at": 1797285469,
- "generated_at_iso": "2026-12-14T21:57:49Z",
+ "generated_at": 1797285488,
+ "generated_at_iso": "2026-12-14T21:58:08Z",
  "heartbeats": {
   "bai0": {
    "at": 1797285134,
@@ -42739,58 +42739,58 @@
  "rest": {
   "by_kind": {
    "check-runs": 6,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 1
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 13,
+   "by940528-sudo/muse-pings": 10,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 19,
+   "200": 16,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 1
   },
-  "elapsed_ms": 3248,
+  "elapsed_ms": 3436,
   "errors": 0,
-  "total": 25
+  "total": 22
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 5,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 3117,
+  "last_remaining": 3060,
   "last_reset": 1797288027,
-  "last_used": 1883,
-  "total": 25
+  "last_used": 1940,
+  "total": 22
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -42830,7 +42830,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "958b77c9ef54b44970c8c4217517c09465c263391f7add884ba51fb89543ca75",
+ "shadow_hash": "f9c983773406a6f63410f5c226217cea71df4066fbe5f14957149ac950a8531a",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -42853,7 +42853,7 @@
     }
    },
    "shown": true,
-   "streak": 310
+   "streak": 311
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -42876,7 +42876,7 @@
     }
    },
    "shown": true,
-   "streak": 572
+   "streak": 573
   },
   "18d0423c7092": {
    "absent": 0,
@@ -42899,7 +42899,7 @@
     }
    },
    "shown": true,
-   "streak": 137
+   "streak": 138
   },
   "287d36790444": {
    "absent": 0,
@@ -42926,7 +42926,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "2a66985de6e9": {
    "absent": 0,
@@ -42959,7 +42959,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "39200b9c05b1": {
    "absent": 0,
@@ -42982,7 +42982,7 @@
     }
    },
    "shown": true,
-   "streak": 39
+   "streak": 40
   },
   "4041c2cd4f04": {
    "absent": 0,
@@ -43005,7 +43005,7 @@
     }
    },
    "shown": true,
-   "streak": 113
+   "streak": 114
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43028,7 +43028,7 @@
     }
    },
    "shown": true,
-   "streak": 1339
+   "streak": 1340
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -43051,7 +43051,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43074,14 +43074,14 @@
     }
    },
    "shown": true,
-   "streak": 572
+   "streak": 573
   },
   "71b6440cfcc9": {
    "absent": 0,
    "obligation": {
     "assignee": "bai8",
     "command": "在办行续做",
-    "created_at": 1797284962.0,
+    "created_at": 1797285480.0,
     "evidence": "[Phase4降耗·team写路REST审计] ops#310 预检(板行3265,2026-12-15):近72h REST下限166662/2407戳=69.2 vs 线36.2,板提交6.01个/戳(12-14达8.91个/戳,当日REST/戳100.9),claim2208+done1870+dispatch1695+add1546提交。用戳内rest_delta分桶(ops#437打点)实测每类team命令REST成本,砍重复world fetch/读回(doorbell与next、写后全量读回),PR交池两审,证据回帖ops#310;验收:单命令REST成本表+同口径预检REST/戳较69.2下降且功能回归过",
     "excluded": [],
     "id": "71b6440cfcc9",
@@ -43097,7 +43097,7 @@
     }
    },
    "shown": true,
-   "streak": 113
+   "streak": 114
   },
   "91d92ec108a3": {
    "absent": 0,
@@ -43120,7 +43120,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "925f66f7cd17": {
    "absent": 0,
@@ -43143,7 +43143,7 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
   },
   "9906dee9cc18": {
    "absent": 0,
@@ -43166,7 +43166,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43189,7 +43189,7 @@
     }
    },
    "shown": true,
-   "streak": 736
+   "streak": 737
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43212,7 +43212,7 @@
     }
    },
    "shown": true,
-   "streak": 137
+   "streak": 138
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43235,7 +43235,7 @@
     }
    },
    "shown": true,
-   "streak": 553
+   "streak": 554
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43258,7 +43258,7 @@
     }
    },
    "shown": true,
-   "streak": 512
+   "streak": 513
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43281,7 +43281,7 @@
     }
    },
    "shown": true,
-   "streak": 1675
+   "streak": 1676
   },
   "ae9b79a16d5d": {
    "absent": 0,
@@ -43304,7 +43304,7 @@
     }
    },
    "shown": true,
-   "streak": 61
+   "streak": 62
   },
   "b0252f333978": {
    "absent": 0,
@@ -43330,7 +43330,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "b1676957df57": {
    "absent": 0,
@@ -43363,7 +43363,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43386,7 +43386,7 @@
     }
    },
    "shown": true,
-   "streak": 581
+   "streak": 582
   },
   "b7e59c44a87b": {
    "absent": 0,
@@ -43409,7 +43409,7 @@
     }
    },
    "shown": true,
-   "streak": 83
+   "streak": 84
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43432,7 +43432,7 @@
     }
    },
    "shown": true,
-   "streak": 737
+   "streak": 738
   },
   "ba710f761acf": {
    "absent": 0,
@@ -43455,7 +43455,7 @@
     }
    },
    "shown": true,
-   "streak": 290
+   "streak": 291
   },
   "bbd5312bf13f": {
    "absent": 0,
@@ -43478,7 +43478,7 @@
     }
    },
    "shown": true,
-   "streak": 59
+   "streak": 60
   },
   "bd6610105092": {
    "absent": 0,
@@ -43501,7 +43501,7 @@
     }
    },
    "shown": true,
-   "streak": 137
+   "streak": 138
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -43524,7 +43524,7 @@
     }
    },
    "shown": true,
-   "streak": 1340
+   "streak": 1341
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -43547,7 +43547,7 @@
     }
    },
    "shown": true,
-   "streak": 173
+   "streak": 174
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43570,7 +43570,7 @@
     }
    },
    "shown": true,
-   "streak": 553
+   "streak": 554
   },
   "cbea5b322785": {
    "absent": 0,
@@ -43597,7 +43597,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "cdd7d4d7bf5a": {
    "absent": 0,
@@ -43620,7 +43620,7 @@
     }
    },
    "shown": true,
-   "streak": 155
+   "streak": 156
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43643,7 +43643,7 @@
     }
    },
    "shown": true,
-   "streak": 1988
+   "streak": 1989
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -43666,7 +43666,7 @@
     }
    },
    "shown": true,
-   "streak": 553
+   "streak": 554
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43689,7 +43689,7 @@
     }
    },
    "shown": true,
-   "streak": 66
+   "streak": 67
   },
   "de714586e57d": {
    "absent": 0,
@@ -43712,7 +43712,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "e583eab4afce": {
    "absent": 0,
@@ -43737,7 +43737,7 @@
     }
    },
    "shown": true,
-   "streak": 131
+   "streak": 132
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43760,7 +43760,7 @@
     }
    },
    "shown": true,
-   "streak": 1090
+   "streak": 1091
   },
   "f63e1da71bdc": {
    "absent": 0,
@@ -43783,7 +43783,7 @@
     }
    },
    "shown": true,
-   "streak": 129
+   "streak": 130
   },
   "ff63eee48c49": {
    "absent": 0,
@@ -43806,7 +43806,7 @@
     }
    },
    "shown": true,
-   "streak": 298
+   "streak": 299
   }
  },
  "version": 1,
@@ -43816,7 +43816,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-14T19:45:40Z",
   "by940528-sudo/muse-ops": "2026-12-14T21:56:57Z",
-  "by940528-sudo/muse-pings": "2026-12-14T21:57:20Z",
+  "by940528-sudo/muse-pings": "2026-12-14T21:57:51Z",
   "by940528-sudo/muse-trpg": "2026-12-14T21:52:20Z"
  }
 }
