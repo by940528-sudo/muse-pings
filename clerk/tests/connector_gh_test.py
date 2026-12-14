@@ -68,6 +68,8 @@ class FakeOpener:
 
     def open(self, request, timeout=None):
         self.opens.append((request.get_method(), request.full_url))
+        self.last_data = request.data
+        self.last_headers = dict(request.header_items())
         out = self.outcomes.pop(0)
         if isinstance(out, Exception):
             raise out
@@ -237,13 +239,64 @@ class CliFormsTest(ConnectorCountTest):
              "/repos/by940528-sudo/muse-ops/contents/x"])
         self.assertEqual((code, out), (0, "200\nplain text\n"))
 
+    def test_uppercase_flag_forms(self):
+        # bai10 现行大写 flag 契约：--include-status 信封可解析
+        code, out, _err, _o = self.cli(
+            [FakeResp()], ["GET", "/rate_limit", "--include-status"])
+        self.assertEqual(code, 0)
+        env = json.loads(out)
+        self.assertEqual(env["status"], 200)
+        self.assertEqual(env["body"], {"ok": True})
+        self.assertIn("x-ratelimit-used", env["headers"])
+        # --data body 真达请求
+        code, _out, _err, opener = self.cli(
+            [FakeResp(201)], ["POST", "/x", "--data", '{"a": 1}'])
+        self.assertEqual(code, 0)
+        self.assertEqual(opener.last_data, b'{"a": 1}')
+        # --data-file body 真达请求；- 读 stdin
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".json", delete=False) as f:
+            f.write('{"b": 2}')
+            fname = f.name
+        try:
+            code, _out, _err, opener = self.cli(
+                [FakeResp(201)], ["POST", "/x", "--data-file", fname])
+        finally:
+            os.unlink(fname)
+        self.assertEqual(code, 0)
+        self.assertEqual(opener.last_data, b'{"b": 2}')
+        with mock.patch.object(sys, "stdin", io.StringIO('{"c": 3}')):
+            code, _out, _err, opener = self.cli(
+                [FakeResp(201)], ["POST", "/x", "--data-file", "-"])
+        self.assertEqual(opener.last_data, b'{"c": 3}')
+        # --accept 定 Accept，配 --raw 取原文
+        code, out, _err, opener = self.cli(
+            [FakeResp(200, b"raw text\n")],
+            ["--raw", "GET", "/x", "--accept",
+             "application/vnd.github.raw+json"])
+        self.assertEqual((code, out), (0, "raw text\n"))
+        self.assertEqual(opener.last_headers.get("Accept"),
+                         "application/vnd.github.raw+json")
+        # -- 分隔逃逸：body 以 -- 开头照常发送
+        code, _out, _err, opener = self.cli(
+            [FakeResp(201)], ["POST", "/x", "--", "--not-a-flag"])
+        self.assertEqual(code, 0)
+        self.assertEqual(opener.last_data, b"--not-a-flag")
+
     def test_flag_misuse_rejected_no_request(self):
-        # --status-first 配小写/信封、flag 置 body 位、多余参数：exit 2 不发请求
+        # --status-first 配小写/信封、flag 置 body 位、多余参数、
+        # 未知 --* flag、大写 flag 配小写：exit 2 不发请求
         for argv in (["--status-first", "get", "/x"],
                      ["--status-first", "api-get", "/x"],
                      ["GET", "/x", "--raw"],
                      ["POST", "/x", "--status-first", "{}"],
-                     ["GET", "/x", "{}", "extra"]):
+                     ["GET", "/x", "{}", "extra"],
+                     ["GET", "/x", "--bogus"],
+                     ["POST", "/x", "--bogus", "{}"],
+                     ["get", "/x", "--include-status"],
+                     ["post", "/x", "--data", "{}"],
+                     ["POST", "/x", "--data"],
+                     ["POST", "/x", "{}", "--data", "{}"]):
             code, _out, _err, opener = self.cli([], argv)
             self.assertEqual(code, 2, argv)
             self.assertEqual(opener.opens, [], argv)

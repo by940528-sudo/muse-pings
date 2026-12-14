@@ -899,6 +899,55 @@ class IoLiveTest(unittest.TestCase):
         res2 = w.apply([self._ask_action()], res["rows"], {}, NOW_I)
         self.assertEqual(res2["written"], [10])
 
+    def test_r_archive_batch_single_call_and_atomic_failure(self):
+        # 板行 3268：具备 batch_archive 的传输整批一次调用归档多行，
+        # 提交信息列全行号；整批失败无一行被移走、全部进 failed。
+        import iolive
+
+        class BatchTransport:
+            def __init__(self, status=200):
+                self.calls = []
+                self.status = status
+
+            def put_contents(self, repo, path, content, message, sha=None):
+                raise AssertionError("批路径不许逐行 put")
+
+            def batch_archive(self, repo, entries, message):
+                self.calls.append((entries, message))
+                return self.status, {}
+
+        def done_row(rid):
+            return {"id": rid, "owner": "bai1", "state": "done",
+                    "blocked_by": [], "lease_until": 0, "gen": 1,
+                    "ref": "ops#53", "title": "归档行",
+                    "updated": NOW_I - 25 * 3600, "kind": "work",
+                    "src": "", "due": 0, "holder": "", "meta": ""}
+
+        acts = [{"kind": "archive-row", "text": "归档", "writes": 1,
+                 "draft": None, "archive": rid} for rid in (9, 10, 11)]
+        ft = BatchTransport()
+        w = iolive.BoardWriter(ft)
+        res = w.apply(acts, [done_row(r) for r in (9, 10, 11)], {}, NOW_I)
+        self.assertEqual(len(ft.calls), 1)
+        entries, msg = ft.calls[0]
+        self.assertEqual([p for p, _c in entries],
+                         ["board-archive/9.tsv", "board/9.tsv",
+                          "board-archive/10.tsv", "board/10.tsv",
+                          "board-archive/11.tsv", "board/11.tsv"])
+        self.assertTrue(msg.startswith("[clerk] archive batch 3 rows"))
+        for rid in (9, 10, 11):
+            self.assertIn(f"#{rid}", msg)
+        self.assertEqual(res["archived"], [9, 10, 11])
+        self.assertEqual(res["rows"], [])
+        self.assertEqual(res["failed"], [])
+
+        ft2 = BatchTransport(status=422)
+        w2 = iolive.BoardWriter(ft2)
+        res2 = w2.apply(acts, [done_row(r) for r in (9, 10, 11)], {}, NOW_I)
+        self.assertEqual(res2["archived"], [])
+        self.assertEqual(sorted(res2["failed"]), [9, 10, 11])
+        self.assertEqual(len(res2["rows"]), 3)
+
     def test_r_create_collision_retries_next_id(self):
         # 板行 508：快照陈旧分配到已存在 id，创建失败顺延重试不丢行
         import iolive

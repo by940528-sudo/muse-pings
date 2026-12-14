@@ -26,6 +26,17 @@ CLI 形态（同一 argv 只认一种契约，冲突形态显式 opt-in）：
   gh.py [--raw] GET /path [body] 裸大写同上：JSON（--raw 原文）出
                                 stdout 可直接解析，stderr「HTTP <码>」，
                                 2xx 退出码 0、其余 1
+  gh.py GET /path --include-status
+                                大写 flag 形态（bai10 现行契约）：
+                                信封 {"status":…,"headers":…,
+                                "body":…} 出 stdout
+  gh.py POST /path --data '<json>' | --data-file <file|->
+                                大写 flag 传 body（--data-file -
+                                读 stdin）；--accept <mime> 定 Accept
+                                （配 --raw 取原文）。body 以 -- 开头
+                                时用 -- 分隔逃逸：GET /path -- <body>。
+                                未知 --* flag 一律 exit 2 拒收
+                                不发请求，绝不当 body 发送
   gh.py --status-first [--raw] GET /path [body]
                                 opt-in 首行状态码、其后 JSON/原文
                                 （bai11 本机旧 helper/CONNECTOR.md
@@ -237,12 +248,64 @@ def main(argv=None):
         print("--status-first only applies to uppercase method",
               file=sys.stderr)
         return 2
-    if len(rest) > 1 or (rest and rest[0] in ("--raw", "--status-first")):
-        # flag 置于 body 位/多余参数一律拒收，不误发请求
-        print(f"unexpected argument: {rest[1] if len(rest) > 1 else rest[0]}",
-              file=sys.stderr)
-        return 2
-    body = _parse_body_arg(rest)
+    # 大写 flag 形态（bai10 现行契约）：--data/--data-file/
+    # --include-status/--accept 只定义在大写形态上；未知 --* flag
+    # 一律拒收不发请求，绝不当 body 发送（body 以 -- 开头用 -- 逃逸）
+    include_status = False
+    accept = None
+    body = None
+    body_set = False
+    i = 0
+    while i < len(rest):
+        arg = rest[i]
+        if arg == "--":
+            if body_set or i + 1 >= len(rest) or i + 2 != len(rest):
+                print("unexpected argument: --", file=sys.stderr)
+                return 2
+            body, body_set = rest[i + 1], True
+            i += 2
+        elif arg in ("--data", "--data-file", "--accept"):
+            if not is_upper or i + 1 >= len(rest):
+                print(f"unexpected argument: {arg}", file=sys.stderr)
+                return 2
+            value = rest[i + 1]
+            if arg == "--accept":
+                accept = value
+            else:
+                if body_set:
+                    print(f"unexpected argument: {arg}",
+                          file=sys.stderr)
+                    return 2
+                if arg == "--data":
+                    body = value
+                elif value == "-":
+                    body = sys.stdin.read()
+                else:
+                    try:
+                        with open(value, encoding="utf-8") as f:
+                            body = f.read()
+                    except OSError as e:
+                        print(f"--data-file: {e}", file=sys.stderr)
+                        return 2
+                body_set = True
+            i += 2
+        elif arg == "--include-status":
+            if not is_upper:
+                print("unexpected argument: --include-status",
+                      file=sys.stderr)
+                return 2
+            include_status = True
+            i += 1
+        elif arg.startswith("--"):
+            print(f"unexpected argument: {arg}", file=sys.stderr)
+            return 2
+        else:
+            if body_set:
+                print(f"unexpected argument: {arg}", file=sys.stderr)
+                return 2
+            body = sys.stdin.read() if arg == "-" else arg
+            body_set = True
+            i += 1
     if cmd.startswith("api-") and cmd[4:] in _METHODS:
         status, _h, payload = request(cmd[4:].upper(), path, body, raw=raw)
         print(json.dumps({"status": status,
@@ -259,8 +322,15 @@ def main(argv=None):
                                  else text + "\n")
         print(f"HTTP {status}", file=sys.stderr)
     elif is_upper:
-        status, _h, payload = request(cmd, path, body, raw=raw)
+        status, hdrs, payload = request(cmd, path, body, raw=raw,
+                                        accept=accept)
         text = payload.decode("utf-8", errors="replace")
+        if include_status:
+            print(json.dumps(
+                {"status": status, "headers": hdrs,
+                 "body": text if raw else _payload_json(payload)},
+                ensure_ascii=False))
+            return 0 if 200 <= status < 300 else 1
         if status_first:
             print(status)
         if raw:

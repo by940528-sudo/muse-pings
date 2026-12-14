@@ -290,5 +290,68 @@ class WorldbuildCountsTest(unittest.TestCase):
         self.assertEqual(digest, digest2)  # 计数变化不单独触发发布
 
 
+class BatchCommitTest(unittest.TestCase):
+    """板行 3268：batch_commit 固定 5 次 REST/批（与文件数无关），
+    ref 撞并发重读分支头只重试一次。"""
+
+    def _fake_api(self, ref_statuses):
+        calls = []
+
+        def fake(method, repo, path, body=None):
+            calls.append((method, path, body))
+            if path.startswith("git/ref/heads/"):
+                return 200, {"object": {"sha": "a" * 40}}
+            if path.startswith("git/commits/"):
+                return 200, {"tree": {"sha": "b" * 40}}
+            if path == "git/trees":
+                return 201, {"sha": "c" * 40}
+            if path == "git/commits":
+                return 201, {"sha": "d" * 40}
+            if path.startswith("git/refs/heads/"):
+                return ref_statuses.pop(0), {}
+            raise AssertionError(path)
+
+        return calls, fake
+
+    def test_five_rest_regardless_of_entries(self):
+        calls, fake = self._fake_api([200])
+        entries = [(f"board-archive/{i}.tsv", "x") for i in range(50)]
+        entries += [(f"board/{i}.tsv", None) for i in range(50)]
+        with mock.patch.object(transport, "call_api", fake):
+            st, _ = transport.batch_commit(
+                "by940528-sudo/muse-pings", "main", entries, "msg")
+        self.assertEqual(st, 200)
+        self.assertEqual(len(calls), 5)
+        tree_body = [b for _m, p, b in calls if p == "git/trees"][0]
+        self.assertEqual(len(tree_body["tree"]), 100)
+        deletes = [e for e in tree_body["tree"]
+                   if "sha" in e and e["sha"] is None]
+        self.assertEqual(len(deletes), 50)
+
+    def test_ref_conflict_retries_once(self):
+        calls, fake = self._fake_api([422, 200])
+        with mock.patch.object(transport, "call_api", fake):
+            st, _ = transport.batch_commit(
+                "by940528-sudo/muse-pings", "main",
+                [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
+                "msg")
+        self.assertEqual(st, 200)
+        self.assertEqual(len(calls), 10)
+
+    def test_step_failure_no_blind_retry(self):
+        calls = []
+
+        def fake(method, repo, path, body=None):
+            calls.append(path)
+            return 403, {}
+
+        with mock.patch.object(transport, "call_api", fake):
+            st, _ = transport.batch_commit(
+                "by940528-sudo/muse-pings", "main",
+                [("board-archive/9.tsv", "x")], "msg")
+        self.assertEqual(st, 403)
+        self.assertEqual(len(calls), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
