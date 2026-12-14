@@ -51,7 +51,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
 
-DOORBELL_VER = "doorbell-1"
+DOORBELL_VER = "doorbell-2"  # doorbell-2＝by940528-sudo/muse-ops#310 板行 3270 本地现算结果跨进程复用缓存（同 member/同 world generated_at/10 分钟内复用）
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"
 WORLD_BRANCH = "world"
