@@ -682,6 +682,9 @@ class StampFreshnessTest(unittest.TestCase):
         self.assertIsNone(pct)
 
     def test_rate_limit_success_and_failure(self):
+        # 板行 3270：rate_limit_remaining 先复用本进程响应头 remaining，
+        # 本测验 /rate_limit 回退路径，先清进程计数防前测响应头串入。
+        team.transport._reset_counts_for_test()
         orig = team.transport.call_root
         try:
             team.transport.call_root = lambda m, p: (
@@ -698,6 +701,7 @@ class StampFreshnessTest(unittest.TestCase):
             team.transport.call_root = orig
 
     def test_fresh_stamp_report_direct_read(self):
+        team.transport._reset_counts_for_test()  # 同上（板行 3270）
         orig_direct = team.subscription_status_report
         orig_call = team.transport.call_root
         try:
@@ -714,6 +718,7 @@ class StampFreshnessTest(unittest.TestCase):
             team.transport.call_root = orig_call
 
     def test_fresh_stamp_report_direct_failure_unknown_no_fallback(self):
+        team.transport._reset_counts_for_test()  # 同上（板行 3270）
         orig_direct = team.subscription_status_report
         orig_call = team.transport.call_root
         try:

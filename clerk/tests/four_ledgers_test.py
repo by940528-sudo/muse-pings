@@ -27,8 +27,9 @@ NOW = 1797200000
 # 关联单 #349：plan_xrepo_rounds 按 PR 的板行 ref 找承载行（返工
 # 板行 1763，bai1 一审打回条目 1）。关联单行在用例里显式写 ref。
 def row(id, owner="pool", state="ready", ref="ops#355", kind="review",
-        meta="", src="", title="[审] muse-ops PR #355"):
-    return {"id": id, "owner": owner, "state": state, "blocked_by": [],
+        meta="", src="", title="[审] muse-ops PR #355", blocked_by=None):
+    return {"id": id, "owner": owner, "state": state,
+            "blocked_by": list(blocked_by or []),
             "lease_until": 0, "gen": 1, "ref": ref, "title": title,
             "updated": NOW, "kind": kind, "src": src, "due": 0,
             "holder": "", "meta": meta}
@@ -97,6 +98,88 @@ class WallclockScanTest(unittest.TestCase):
         actions = clerk_mod.plan_wallclock_scan(ev, rows, NOW)
         self.assertEqual([a["row"]["src"] for a in actions],
                          ["wallclock-bai0:muse-ops#3"])
+
+    # ---- 门控期豁免四样本（by940528-sudo/muse-ops#324 板行
+    # 3287 裁定 A，板行 3304）：bai0 阶段窄判据 ----
+    def _bai0_issue(self, n=10):
+        return [{"number": n, "title": "伞单", "body": "",
+                 "created_at": iso(NOW - 80 * 3600)}]
+
+    def _carrier(self, blocked_by):
+        return row(100, ref="ops#10", kind="check",
+                   title="[核关闭条件] 前置全 done 后核关闭条件",
+                   blocked_by=blocked_by)
+
+    def _row_srcs(self, actions):
+        return [a["row"]["src"] for a in actions if a.get("row")]
+
+    def test_gated_carrier_not_escalated(self):
+        # 样本一：未 done 行全被未 done 前置门控＋载体行，
+        # 门控期不落 bai0 升级行（只出声披露）；50/100 不变
+        rows = [self._carrier([999]),
+                row(999, ref="ops#99", kind="work", title="[实施] 前置")]
+        actions = clerk_mod.plan_wallclock_scan(
+            self._ev(self._bai0_issue()), rows, NOW)
+        self.assertEqual(self._row_srcs(actions), [])
+        self.assertTrue(any("墙钟不升 bai0" in a["text"]
+                            for a in actions))
+        issue100 = [{"number": 10, "title": "伞单", "body": "",
+                     "created_at": iso(NOW - 50 * 3600)}]
+        actions = clerk_mod.plan_wallclock_scan(
+            self._ev(issue100), rows, NOW)
+        self.assertEqual(self._row_srcs(actions),
+                         ["wallclock-100:muse-ops#10"])
+
+    def test_unlocked_carrier_pool_check_first(self):
+        # 样本二：载体解锁（前置 done）先落池 check 行给
+        # 24h 处置窗，不在解锁瞬间直升 bai0
+        rows = [self._carrier([999]),
+                row(999, ref="ops#99", kind="work", state="done",
+                    title="[实施] 前置")]
+        actions = clerk_mod.plan_wallclock_scan(
+            self._ev(self._bai0_issue()), rows, NOW)
+        self.assertEqual(self._row_srcs(actions),
+                         ["wallclock-unlocked:muse-ops#10"])
+        r = actions[0]["row"]
+        self.assertEqual((r["owner"], r["kind"]), ("pool", "check"))
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["wallclock_unlocked_at"], str(NOW))
+
+    def test_unlocked_window_expired_escalates(self):
+        # 样本三：解锁处置窗未满不升，窗满仍未关升 bai0
+        carrier = self._carrier([999])
+        prereq = row(999, ref="ops#99", kind="work", state="done",
+                     title="[实施] 前置")
+        for since, expect in ((NOW - 3600, []),
+                              (NOW - 25 * 3600,
+                               ["wallclock-bai0:muse-ops#10"])):
+            unlocked = row(
+                101, ref="ops#10", kind="check",
+                src="wallclock-unlocked:muse-ops#10",
+                title="[墙钟解锁处置] 载体已解锁",
+                meta=teamlib.fmt_meta(
+                    {"wallclock_unlocked_at": str(since)}))
+            actions = clerk_mod.plan_wallclock_scan(
+                self._ev(self._bai0_issue()),
+                [carrier, prereq, unlocked], NOW)
+            self.assertEqual(self._row_srcs(actions), expect)
+            if expect:
+                self.assertEqual(actions[0]["row"]["owner"], "bai0")
+
+    def test_workable_row_escalates_despite_carrier(self):
+        # 样本四：有未门控可施工行照常升 bai0，不豁免；
+        # 载体从未门控（blocked_by 空）同样照常升
+        rows = [self._carrier([999]),
+                row(999, ref="ops#99", kind="work", title="[实施] 前置"),
+                row(102, ref="ops#10", kind="work", title="[实施] 可施工")]
+        actions = clerk_mod.plan_wallclock_scan(
+            self._ev(self._bai0_issue()), rows, NOW)
+        self.assertEqual(self._row_srcs(actions),
+                         ["wallclock-bai0:muse-ops#10"])
+        actions = clerk_mod.plan_wallclock_scan(
+            self._ev(self._bai0_issue()), [self._carrier([])], NOW)
+        self.assertEqual(self._row_srcs(actions),
+                         ["wallclock-bai0:muse-ops#10"])
 
     def test_rounds_exhausted_skips_wallclock(self):
         issues = [{"number": 7, "title": "耗尽单", "body": "",
