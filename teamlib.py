@@ -771,7 +771,19 @@ def next_row_id(rows, archived_ids=()):
 # ---------- done 行归档 ----------
 
 ARCHIVE_AFTER_SEC = 24 * 3600
-ARCHIVE_PER_RUN = 10  # 单轮归档上限
+# 归档批处理（板行 3268，by940528-sudo/muse-ops#310 预检）：旧口径
+# 每行 2 次 Contents REST＋2 个提交，近 72h [clerk] archive 提交
+# 4570 个占板提交 31.6%。现攒批后一次 Git Data tree/commit 整批
+# 归档（5 次 REST/批、1 个提交/批）：候选满 ARCHIVE_BATCH_MIN 才
+# 出批，单批至多 ARCHIVE_PER_RUN 行；低量期最老候选 done 超
+# ARCHIVE_FLUSH_AFTER_SEC 强制冲刷，归档延迟有界（done 行在板上
+# 多留至多约 2 天，blocked_by/覆盖判读对 done 行本就同等生效）。
+# 满批口径下提交/行 ≤1/25、REST/行 ≤5/25，较旧口径 2/行分别
+# 下降 ≥98%／≥90%，满 50 行批时为 99%／95%（冲刷批除外，
+# 冲刷只在低量期最老候选超龄时发生，频率有界）。
+ARCHIVE_PER_RUN = 50  # 单批归档上限
+ARCHIVE_BATCH_MIN = 25  # 攒批下限：不足不出批（冲刷除外）
+ARCHIVE_FLUSH_AFTER_SEC = 72 * 3600  # 最老候选 done 超此龄强制冲刷
 
 
 def archive_candidates(rows, now):
@@ -781,6 +793,22 @@ def archive_candidates(rows, now):
                    and r.get("updated")
                    and now - r["updated"] > ARCHIVE_AFTER_SEC),
                   key=lambda r: r["id"])
+
+
+def archive_batch(rows, now):
+    """本轮应归档的行（攒批判据单点，板行 3268）：候选满
+    ARCHIVE_BATCH_MIN 出批（至多 ARCHIVE_PER_RUN 行）；不足时
+    仅当最老候选 done 超 ARCHIVE_FLUSH_AFTER_SEC 才冲刷全部
+    候选，否则本轮不归档、候选留板等攒批——不丢行，只延迟。"""
+    cands = archive_candidates(rows, now)
+    if not cands:
+        return []
+    if len(cands) >= ARCHIVE_BATCH_MIN:
+        return cands[:ARCHIVE_PER_RUN]
+    oldest = min(r["updated"] for r in cands)
+    if now - oldest > ARCHIVE_FLUSH_AFTER_SEC:
+        return cands[:ARCHIVE_PER_RUN]
+    return []
 
 
 def blocked_resolved(blocked_by, by_id, archived_ids=()):

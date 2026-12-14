@@ -695,6 +695,13 @@ def main(argv=None):
             def delete_contents(self, repo, path, message, sha=None):
                 return team_transport.delete_contents(repo, path, message, sha)
 
+            def batch_archive(self, repo, entries, message):
+                # 整批归档一次 tree/commit 落 main（板行 3268）：
+                # 板正本在 main、写板凭据同 put_contents 口径；
+                # 5 次 REST/批，rest_delta 打点经 _request 自动分桶。
+                return team_transport.batch_commit(
+                    repo, "main", entries, message)
+
             def get_contents(self, repo, path):
                 """重读现行文件（iolive 冲突重试用）：Contents GET ->
                 (status, text, sha)，非 200 或形状不对原样回状态码。"""
@@ -759,7 +766,8 @@ def main(argv=None):
         f"comment_skipped={result.get('comment_skipped')} "
         f"patched={result.get('patched')} "
         f"patch_skipped={result.get('patch_skipped')} "
-        f"deleted={result.get('deleted')}")
+        f"deleted={result.get('deleted')} "
+        f"archived={result.get('archived')}")
     if mode == "shadow" and not result["failed"]:
         seen.add(ev["key"])  # 写成功后才记 seen（P0-6），影子 seen 随影子板提交
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),
