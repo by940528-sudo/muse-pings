@@ -15,6 +15,10 @@ gh_api.py，写路两度全灭（#254）。v4 起写传输收进本文件，team
 接口（供 team 调用）：
   call_root(method, path)        -> (status, data)（API 根路径，如 rate_limit）
   call_api(method, repo, path)   -> (status, data)（仓内任意 REST 路径）
+  call_graphql(query, variables) -> (status, data)（GraphQL 池，与 REST
+                                    分开计额，by940528-sudo/muse-ops#452；
+                                    计数单列 graphql_total，不进 REST
+                                    分桶、不覆盖 REST used/remaining）
   get_sha(repo, path, ref=None)  -> (status, sha|None)（ref 指定分支读 sha）
   put_contents(repo, path, content, message, sha=None, branch=None)
                                  -> (status, data)（branch 指定目标分支，
@@ -89,7 +93,7 @@ def _apply_auth(request):
 
 _COUNT_LOCK = threading.Lock()
 _PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
-         "last_reset": None}
+         "last_reset": None, "graphql_total": 0}
 
 
 def _auth_label():
@@ -205,8 +209,15 @@ def _header_int(headers, name):
 def record_response(method, url, headers):
     """记一次已收到响应的 REST 调用（成功与 HTTP 错误都记，网络层
     失败未达 GitHub 不记）。纯本地计数＋文件落盘，零 REST；
-    任何计数异常都吞掉，绝不影响请求结果。"""
+    任何计数异常都吞掉，绝不影响请求结果。GraphQL 与 REST
+    分池计额（ops#452）：/graphql 只记 graphql_total，不进
+    REST 分桶、不覆盖 REST 的 used/remaining/reset 最新值，
+    免残差对账把 GraphQL 池读数误记进 REST 池。"""
     try:
+        if urllib.parse.urlparse(url).path.rstrip("/") == "/graphql":
+            with _COUNT_LOCK:
+                _PROC["graphql_total"] = _PROC.get("graphql_total", 0) + 1
+            return
         bucket = route_bucket(method, url)
         used = _header_int(headers, "x-ratelimit-used")
         rem = _header_int(headers, "x-ratelimit-remaining")
@@ -243,13 +254,15 @@ def record_response(method, url, headers):
 
 def snapshot_counts():
     """本进程累计计数（文员/worldbuild 随既有提交捎带用）：
-    {buckets, total, last_used, last_remaining, last_reset}。"""
+    {buckets, total, last_used, last_remaining, last_reset,
+    graphql_total}。total 只算 REST 分桶，GraphQL 单列。"""
     with _COUNT_LOCK:
         buckets = dict(sorted(_PROC["buckets"].items()))
         return {"buckets": buckets, "total": sum(buckets.values()),
                 "last_used": _PROC["last_used"],
                 "last_remaining": _PROC["last_remaining"],
-                "last_reset": _PROC["last_reset"]}
+                "last_reset": _PROC["last_reset"],
+                "graphql_total": _PROC.get("graphql_total", 0)}
 
 
 def peek_stamp_delta():
@@ -291,7 +304,8 @@ def commit_stamp_delta(snap):
 def _reset_counts_for_test():
     with _COUNT_LOCK:
         _PROC.update({"buckets": {}, "last_used": None,
-                      "last_remaining": None, "last_reset": None})
+                      "last_remaining": None, "last_reset": None,
+                      "graphql_total": 0})
 
 
 def _request(method, url, body=None):
@@ -341,6 +355,17 @@ def call_root(method, path, body=None):
     """调用 API 根路径（{API}/<path>，如 rate_limit），供 team 写戳时查
     GitHub 限额用。"""
     return _request(method, f"{API}/{path}", body)
+
+
+def call_graphql(query, variables=None):
+    """调用 GraphQL（POST {API}/graphql）。返回 (status, data)，
+    data 为解析后 JSON（含 data/errors）；网络层失败返回
+    (0, 说明)。GraphQL 池与 REST 分开计额（ops#452 挪池），
+    计数见 record_response 的 graphql_total 单列。"""
+    body = {"query": query}
+    if variables:
+        body["variables"] = variables
+    return _request("POST", f"{API}/graphql", body)
 
 
 def get_sha(repo, path, ref=None):
