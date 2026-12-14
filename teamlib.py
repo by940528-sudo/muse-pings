@@ -130,6 +130,40 @@ def presentation_allows(ob, member, now=None):
     except (TypeError, ValueError):
         return False
 
+
+def confirm_review_block(ob, member, now=None):
+    """确认复核适格判据唯一正本（板行 3312）：大件复核打回返工后
+    首审复审通过、进入原复核者确认复核阶段（derive 义务带
+    confirm_reviewer）时，未超时只许原复核者认领，他人硬拒并
+    明示原因；到 expand_at（派生义务超时扩呈现时点，与呈现
+    同一时刻）后扩到全体适格成员（作者/首审/bai0 排除仍由
+    调用方判，本函数只判确认复核身份约束）。derive 呈现、
+    claimable_by、team claim（ref 与板行号两路）同调本函数，
+    不各写一份。expand_at 或 now 缺失＝无超时证据，按未超时
+    判（只放原复核者），不凭事实缺失放行他人。返回拒绝说明
+    或 None。"""
+    confirm = (ob or {}).get("confirm_reviewer")
+    if not confirm or member == confirm:
+        return None
+    expand_at = ob.get("expand_at")
+    if expand_at is not None and now is not None:
+        try:
+            if float(now) >= float(expand_at):
+                return None
+        except (TypeError, ValueError):
+            pass
+    when = ""
+    if expand_at is not None:
+        try:
+            when = ("，扩呈现时点 " + datetime.fromtimestamp(
+                float(expand_at), JST).strftime("%m-%d %H:%M") + " JST")
+        except (TypeError, ValueError, OverflowError, OSError):
+            when = ""
+    return (f"确认复核阶段：须原复核者 {confirm} 确认复核"
+            f"（复核打回返工后首审复审已通过），未超时{when}，"
+            f"{member} 不可认领；等原复核者认领或超时扩呈现后"
+            "全体适格成员可认领")
+
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
