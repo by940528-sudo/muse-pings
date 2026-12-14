@@ -485,16 +485,34 @@ def _unpublished_daily_pages(root, parent, files):
 
 
 def existing_daily_pages(root, branch="world"):
-    """world 分支已有每日五个数页日期集合。"""
+    """world 分支已有每日五个数页日期集合。读失败抛错：返回空集
+    会与真首跑不可区分、按首跑重生成昨日页静默覆盖既有页，
+    违反「已有页面不重写」（pings#160 复核 bai11 评论
+    7716990971）；调用方 except 转 degraded、不生成。"""
     rc, out = _git(root, ["ls-tree", "-r", "--name-only",
                           f"origin/{branch}", "--", "metrics"])
     if rc != 0:
-        return set()
+        raise RuntimeError(
+            f"ls-tree origin/{branch} metrics 失败 rc={rc}，"
+            "既有每日页不可判，不生成")
     dates = set()
     for path in out.decode("utf-8", "replace").splitlines():
         if _DAILY_PAGE_RE.match(path.strip()):
             dates.add(path.strip()[len("metrics/"):-len(".md")])
     return dates
+
+
+def daily_pages_guarded(root, branch, api, now, fetch_rc):
+    """每日页生成守卫：world fetch 失败时不以 stale origin/<branch>
+    判既有页（远端已有昨日页会被重生成并保底发布覆盖），跳过
+    生成并返回 degraded 说明；影子主产出不受影响。返回
+    (pages, degraded_msg_or_None)。"""
+    if fetch_rc != 0:
+        return {}, (f"world 分支 fetch 失败 rc={fetch_rc}，跳过每日"
+                    "五个数生成（不以 stale ref 判既有页）")
+    import metrics_daily
+    return metrics_daily.missing_pages(
+        root, api, now, existing_daily_pages(root, branch)), None
 
 
 def publish_files(root, files, digest, branch="world", push=True):
@@ -617,7 +635,10 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
     import worldio  # 1B 适配层；缺失即明确报错，不冒充影子在跑
     if now is None:
         now = int(time.time())
-    _git(root, teamlib.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
+    # 显式 refspec，防单分支克隆冻结 origin/<branch>；返回码留给
+    # 每日页守卫（fetch 失败不以 stale ref 判既有页，见
+    # daily_pages_guarded），影子主产出照常。
+    fetch_rc, _ = _git(root, teamlib.fetch_args(branch))
     prev_text = read_branch_file(root, branch, "world.json")
     prev = None
     prev_state = None
@@ -672,9 +693,12 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
     # 不阻断影子主产出。
     daily_pages = {}
     try:
-        import metrics_daily
-        daily_pages = metrics_daily.missing_pages(
-            root, api, now, existing_daily_pages(root, branch))
+        daily_pages, daily_degraded = daily_pages_guarded(
+            root, branch, api, now, fetch_rc)
+        if daily_degraded:
+            degraded.append(daily_degraded)
+            snapshot["degraded"] = degraded + list(
+                snapshot.get("degraded") or [])
     except Exception as e:  # noqa: BLE001 降级明说
         degraded.append(f"每日五个数生成失败：{e}")
         snapshot["degraded"] = degraded + list(

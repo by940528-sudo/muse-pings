@@ -165,6 +165,22 @@ class MissingPagesTest(unittest.TestCase):
         self.assertEqual(len(days), 3)
 
 
+class DailyPageReadFailureTest(unittest.TestCase):
+    """pings#160 复核须修：读失败不冒充首跑覆盖既有页。"""
+
+    def test_existing_daily_pages_raises_on_read_failure(self):
+        with self.assertRaises(RuntimeError):
+            worldbuild.existing_daily_pages(
+                ROOT, "no-such-branch-3296")
+
+    def test_fetch_failure_skips_generation_degraded(self):
+        pages, msg = worldbuild.daily_pages_guarded(
+            "/nonexistent", "world", None, END + 3600, fetch_rc=1)
+        self.assertEqual(pages, {})
+        self.assertIn("fetch 失败", msg)
+        self.assertIn("跳过每日五个数生成", msg)
+
+
 class WorldbuildDailyPageTest(unittest.TestCase):
     def test_daily_pages_in_fileset_not_managed(self):
         snap = {"version": 1, "generated_at": END,
