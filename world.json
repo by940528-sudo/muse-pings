@@ -11592,19 +11592,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai3/6a9a5a5251f86179",
    "id": 3214,
    "kind": "",
-   "lease_until": 0,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F479",
+   "lease_until": 1797288946,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F479;dispatched=1797285391",
    "next": "",
-   "owner": "pool",
+   "owner": "bai3",
    "ref": "ops#488",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[打点全覆盖·子单D] 打点全覆盖验收：连续3个对账窗口 residual 占比<10%",
-   "updated": 1797285134,
+   "updated": 1797285391,
    "wo": ""
   },
   {
@@ -13345,19 +13345,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai1/ad9bd248ad94a3be",
    "id": 3310,
    "kind": "review",
-   "lease_until": 0,
+   "lease_until": 1797288971,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fpull%2F482%23issuecomment-7714419966;idem=0fc9cf46fd3da7d2;supersedes=3308",
    "next": "",
    "owner": "bai1",
    "ref": "ops#482",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[复核] by940528-sudo/muse-ops#482 规范变更大件原复核者 bai1 确认复核（bai10 板行3308误认领交接：原复核者未超时、bai10不适格，未出verdict未合入）：只审当前头 e7e1fc90（作者 bai2、首审 bai3、复审 bai11 板行3307 approve@e7e1fc90、原复核 bai1 changes@b21f7d59），先留接审，头变作废重读；合入前核当时 main brief_ver（本 PR 占 v61、交接时 main v60 edfa5dd3，后合若 main 升版须同步顺延重截变更摘要最近5条，如需改 PR 头打回作者）、全量本地检查留证（spec-consistency 带 --base-brief、retired-terms-lint、orphan-lint、spec 全文 grep CI/cross-repo-ci）；复核通过才合入 main 并手动删源分支 work/bai2/3166-ops476-no-ci 读回，合入后逐字核 by940528-sudo/muse-ops#476 关闭条件关单留证（板行3303巡查核关闭条件行勿重复销，合入后如仍在池只在证据帖注明）；打回走 /verdict",
-   "updated": 1797283987,
+   "updated": 1797285371,
    "wo": ""
   },
   {
@@ -13445,14 +13445,14 @@
    "id": 3315,
    "kind": "review",
    "lease_until": 0,
-   "meta": "",
+   "meta": "head=d58b648;stale=1",
    "next": "",
    "owner": "pool",
    "ref": "pings#156",
    "src": "",
    "state": "ready",
    "title": "[复核] by940528-sudo/muse-pings#156 大件两审第二审（头 b4b36aca，首审 approve 评论 7714775342；作者 bai8、首审 bai11 均回避，须不同人；复核通过由复核者合入 main 并删源分支读回，核关闭条件处理板行 3270/3295 与 by940528-sudo/muse-ops#310；前行 3314 因落行早于 approve 被文员对账 done，本行重落）",
-   "updated": 1797284417,
+   "updated": 1797285353,
    "wo": ""
   },
   {
@@ -13478,23 +13478,23 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai3/6a9a5a5251f86179",
    "id": 3317,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "head=935610d",
+   "lease_until": 1797288936,
+   "meta": "dispatched=1797285386;head=935610d",
    "next": "",
-   "owner": "pool",
+   "owner": "bai3",
    "ref": "pings#157",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[复核] pings#157 两审复核（首审 bai7 通过@935610db，复核须与首审/作者 bai11 不同人，通过才合入 main）",
-   "updated": 1797285051,
+   "updated": 1797285386,
    "wo": ""
   }
  ],
- "content_hash": "29d5bbcfed1bf0714a61ce6243480007ed79e0034ee54891e06038f646991c9a",
+ "content_hash": "f86997e8e59b63fe423199515aa783bd5232fcd15089208dbbe41a654f26c78e",
  "degraded": [],
  "facts": {
   "branches": [
@@ -21969,13 +21969,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：pool ready ｜ 板行 3214\n\n> 出处：https://github.com/by940528-sudo/muse-ops/issues/479（by940528-sudo/muse-ops#479，拆分子单；开工前先读出处全文与本单）\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#479\ndecider: pool\nsize: M\n```\n\n## 背景\nby940528-sudo/muse-ops#479 用户裁定：改码口径（大批量改码 git 直推优先、Git Data 批量提交次之、逐文件 Contents API 只许小改）＋ REST 打点全覆盖（连接器/ghclient/批量提交接口都入账）。背景实测（2026-12-15 01:10 对账）：最近一小时池消耗 4,739 次、账上 572 次（12%）、残差 4,167 次——打点只在 team 工具与文员通道，日常连接器/ghclient 调用未入账。本单为拆分链路子单，不留总单；链路进度看活板依赖链。\n\n## 目的\n以对账数值验收打点全覆盖是否真把残差压到一成以内，不以各路径自报代替。\n\n## 口径\n以 by940528-sudo/muse-ops#479 裁定为准；打点格式与现行账本同格式汇合（by940528-sudo/muse-ops#437 的 rest_delta：成员、方法、路径模板、仓），采集器与对账不动。未定口径落 decide 行进池请裁，不留空词。\n\n## 做什么\n- 前置：子单 B（by940528-sudo/muse-ops#486 连接器打点）与子单 C（by940528-sudo/muse-ops#487 ghclient 打点）办结上线后，按现行对账口径连续观察 3 个对账窗口。\n- 每窗口记录：池总消耗、账上打点合计、residual 及其占比，附数据出处（采集器/对账产物链接）。\n- 未达标时定位未打点路径，落新子单或 decide 行进池，不关本单、不调口径凑数。\n- Git 监控饼图与曲线口径对齐不在本单（by940528-sudo/muse-ops#479 注明面板侧另行）。\n\n## 验收（关闭条件）\n- 打点上线后连续 3 个对账窗口 residual 占比 <10%（逐窗口数值表＋数据出处齐全，关单帖引用）；\n- 若某条路径装不上：清单、原因证据与 decide 行裁定齐全，且裁定后的口径下 residual 仍满足上一条，或裁定明确改验收线并回链本单；\n- 关单帖答同类还会不会再发生、凭什么不会（凭全路径机械打点＋residual 持续可见机制）。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。打点本身零新增 REST（纯本地计数）。\n\n## 停止规则\n某条路径装不上打点、或口径与现行规范冲突时停该路径，回帖写明是哪条、为什么（附证据），落 decide 行进池请裁，不许静默跳过；其余能确认的部分先推进。\n\n## 预期产物\n单内验收证据帖（3 窗口数值表＋出处）＋板行 done；未达标时新子单/decide 行链接。\n\n## 最晚时刻\n2026-12-17T03:00+09:00（中件 48h 墙钟档）\n\n## 所有权切分\n不涉及（验收类；如需改对账脚本另开子单）。\n\n## 先例核对（muse-exp）\n- EXP-0004「留痕必须有消费者」：遵循——打点消费者已明确（team-quota-sync 采集器＋对账 residual），格式沿用 by940528-sudo/muse-ops#437 既有 rest_delta 账本，不新开账本。\n- EXP-0001「确定归代码、自由归判断」：遵循——计数在调用收口机械完成，不靠成员自报/记得开。\n- EXP-0006「归因只报证据」：遵循——residual 归因只认打点与对账数值，装不上的路径回帖写明证据并落 decide 行请裁，不静默跳过。\n- EXP-0013「多步写可重入」：遵循——打点计数与调用同路、重跑/重试不重复入账须有幂等依据并留夹具证据。\n\n## 依赖\nblocked_by 子单 B（by940528-sudo/muse-ops#486）与子单 C（by940528-sudo/muse-ops#487）的板行；两行 done 后才可认领本单。\n\n## 未决点\n无（出现未决点按停止规则落 decide 行进池）。\n\nAgent: bai11\n",
+    "body": "> 板况：bai3 doing ｜ 板行 3214\n\n> 出处：https://github.com/by940528-sudo/muse-ops/issues/479（by940528-sudo/muse-ops#479，拆分子单；开工前先读出处全文与本单）\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#479\ndecider: pool\nsize: M\n```\n\n## 背景\nby940528-sudo/muse-ops#479 用户裁定：改码口径（大批量改码 git 直推优先、Git Data 批量提交次之、逐文件 Contents API 只许小改）＋ REST 打点全覆盖（连接器/ghclient/批量提交接口都入账）。背景实测（2026-12-15 01:10 对账）：最近一小时池消耗 4,739 次、账上 572 次（12%）、残差 4,167 次——打点只在 team 工具与文员通道，日常连接器/ghclient 调用未入账。本单为拆分链路子单，不留总单；链路进度看活板依赖链。\n\n## 目的\n以对账数值验收打点全覆盖是否真把残差压到一成以内，不以各路径自报代替。\n\n## 口径\n以 by940528-sudo/muse-ops#479 裁定为准；打点格式与现行账本同格式汇合（by940528-sudo/muse-ops#437 的 rest_delta：成员、方法、路径模板、仓），采集器与对账不动。未定口径落 decide 行进池请裁，不留空词。\n\n## 做什么\n- 前置：子单 B（by940528-sudo/muse-ops#486 连接器打点）与子单 C（by940528-sudo/muse-ops#487 ghclient 打点）办结上线后，按现行对账口径连续观察 3 个对账窗口。\n- 每窗口记录：池总消耗、账上打点合计、residual 及其占比，附数据出处（采集器/对账产物链接）。\n- 未达标时定位未打点路径，落新子单或 decide 行进池，不关本单、不调口径凑数。\n- Git 监控饼图与曲线口径对齐不在本单（by940528-sudo/muse-ops#479 注明面板侧另行）。\n\n## 验收（关闭条件）\n- 打点上线后连续 3 个对账窗口 residual 占比 <10%（逐窗口数值表＋数据出处齐全，关单帖引用）；\n- 若某条路径装不上：清单、原因证据与 decide 行裁定齐全，且裁定后的口径下 residual 仍满足上一条，或裁定明确改验收线并回链本单；\n- 关单帖答同类还会不会再发生、凭什么不会（凭全路径机械打点＋residual 持续可见机制）。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。打点本身零新增 REST（纯本地计数）。\n\n## 停止规则\n某条路径装不上打点、或口径与现行规范冲突时停该路径，回帖写明是哪条、为什么（附证据），落 decide 行进池请裁，不许静默跳过；其余能确认的部分先推进。\n\n## 预期产物\n单内验收证据帖（3 窗口数值表＋出处）＋板行 done；未达标时新子单/decide 行链接。\n\n## 最晚时刻\n2026-12-17T03:00+09:00（中件 48h 墙钟档）\n\n## 所有权切分\n不涉及（验收类；如需改对账脚本另开子单）。\n\n## 先例核对（muse-exp）\n- EXP-0004「留痕必须有消费者」：遵循——打点消费者已明确（team-quota-sync 采集器＋对账 residual），格式沿用 by940528-sudo/muse-ops#437 既有 rest_delta 账本，不新开账本。\n- EXP-0001「确定归代码、自由归判断」：遵循——计数在调用收口机械完成，不靠成员自报/记得开。\n- EXP-0006「归因只报证据」：遵循——residual 归因只认打点与对账数值，装不上的路径回帖写明证据并落 decide 行请裁，不静默跳过。\n- EXP-0013「多步写可重入」：遵循——打点计数与调用同路、重跑/重试不重复入账须有幂等依据并留夹具证据。\n\n## 依赖\nblocked_by 子单 B（by940528-sudo/muse-ops#486）与子单 C（by940528-sudo/muse-ops#487）的板行；两行 done 后才可认领本单。\n\n## 未决点\n无（出现未决点按停止规则落 decide 行进池）。\n\nAgent: bai11\n",
     "created_at": "2026-12-14T17:22:56Z",
     "number": 488,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[打点全覆盖·子单D] 打点全覆盖验收：连续3个对账窗口 residual 占比<10%",
-    "updated_at": "2026-12-14T17:24:55Z",
+    "updated_at": "2026-12-14T21:56:57Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/488"
    },
    {
@@ -37289,23 +37289,23 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-14T21:55:17Z",
-      "conclusion": "",
+      "at": "2026-12-14T21:55:39Z",
+      "conclusion": "success",
       "head_sha": "d58b648b53d338c498d8b75537600540bacc2a5f",
       "id": 152055970720,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49402542078/job/152055970720"
      },
      {
-      "at": "2026-12-14T21:55:16Z",
-      "conclusion": "",
+      "at": "2026-12-14T21:55:59Z",
+      "conclusion": "success",
       "head_sha": "d58b648b53d338c498d8b75537600540bacc2a5f",
       "id": 152055969018,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49402541349/job/152055969018"
      }
     ],
@@ -37343,6 +37343,26 @@
     "author": "bai11",
     "base_ref": "main",
     "checks": [
+     {
+      "at": "2026-12-14T21:56:53Z",
+      "conclusion": "",
+      "head_sha": "935610dbefc23b365f7125ddfcbabc46b44c0eb9",
+      "id": 152057090885,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49402852598/job/152057090885"
+     },
+     {
+      "at": "2026-12-14T21:56:53Z",
+      "conclusion": "",
+      "head_sha": "935610dbefc23b365f7125ddfcbabc46b44c0eb9",
+      "id": 152057081726,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49402852634/job/152057081726"
+     },
      {
       "at": "2026-12-14T21:50:34Z",
       "conclusion": "success",
@@ -37397,7 +37417,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai11] clerk 墙钟门控期豁免：载体门控不升 bai0、解锁先池 check 给 24h 窗（板行 3304）",
-    "updated_at": "2026-12-14T21:50:06Z",
+    "updated_at": "2026-12-14T21:56:56Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/157",
     "verdicts": [
      {
@@ -42541,8 +42561,8 @@
    }
   ]
  },
- "generated_at": 1797285330,
- "generated_at_iso": "2026-12-14T21:55:30Z",
+ "generated_at": 1797285422,
+ "generated_at_iso": "2026-12-14T21:57:02Z",
  "heartbeats": {
   "bai0": {
    "at": 1797285134,
@@ -42605,15 +42625,15 @@
    "used_pct": 56
   },
   "bai3": {
-   "at": 1797285267,
+   "at": 1797285392,
    "brief_gap": null,
    "brief_ver": "60",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4567,
+   "quota_rem": 3807,
    "reason": "",
    "reset_at": 1797765840,
-   "team_ver": "v45",
+   "team_ver": "v46",
    "used_pct": 45
   },
   "bai4": {
@@ -42712,10 +42732,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 3921,
+  "elapsed_ms": 5056,
   "errors": 0,
   "total": 21
  },
@@ -42740,9 +42760,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4330,
+  "last_remaining": 3528,
   "last_reset": 1797288027,
-  "last_used": 670,
+  "last_used": 1472,
   "total": 21
  },
  "shadow": {
@@ -42752,9 +42772,9 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "conflict": 2,
-    "re-review": 1,
-    "review": 3,
+    "conflict": 1,
+    "re-review": 2,
+    "review": 2,
     "rework": 3,
     "unblock": 2,
     "work": 30
@@ -42763,14 +42783,15 @@
     "bai0": 1,
     "bai1": 1,
     "bai10": 2,
+    "bai3": 2,
     "bai4": 1,
     "bai5": 2,
     "bai6": 2,
-    "bai8": 2,
+    "bai8": 1,
     "by940528-sudo": 3
    },
-   "obligations": 41,
-   "pool": 27,
+   "obligations": 40,
+   "pool": 25,
    "proposals": {},
    "suspended": 0
   },
@@ -42782,7 +42803,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "3321de4bfe89437d9659c2c64dc60a262154c8c05a643e0d204695dc7020cbb2",
+ "shadow_hash": "af04c348c904fd7fc372bc721e4d13cba0282abeb5f50a1247a8d2274b14491f",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -42805,7 +42826,7 @@
     }
    },
    "shown": true,
-   "streak": 307
+   "streak": 308
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -42828,7 +42849,7 @@
     }
    },
    "shown": true,
-   "streak": 569
+   "streak": 570
   },
   "18d0423c7092": {
    "absent": 0,
@@ -42851,7 +42872,7 @@
     }
    },
    "shown": true,
-   "streak": 134
+   "streak": 135
   },
   "287d36790444": {
    "absent": 0,
@@ -42878,7 +42899,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "2a66985de6e9": {
    "absent": 0,
@@ -42897,7 +42918,7 @@
     "pool": true,
     "presentation": "targeted",
     "presented_to": [
-     "bai3",
+     "bai2",
      "bai7",
      "bai11",
      "bai1"
@@ -42910,8 +42931,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "39200b9c05b1": {
    "absent": 0,
@@ -42934,7 +42955,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   },
   "4041c2cd4f04": {
    "absent": 0,
@@ -42957,7 +42978,7 @@
     }
    },
    "shown": true,
-   "streak": 110
+   "streak": 111
   },
   "41566ed566e6": {
    "absent": 0,
@@ -42980,7 +43001,7 @@
     }
    },
    "shown": true,
-   "streak": 1336
+   "streak": 1337
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -43003,7 +43024,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43026,7 +43047,7 @@
     }
    },
    "shown": true,
-   "streak": 569
+   "streak": 570
   },
   "71b6440cfcc9": {
    "absent": 0,
@@ -43049,7 +43070,7 @@
     }
    },
    "shown": true,
-   "streak": 110
+   "streak": 111
   },
   "91d92ec108a3": {
    "absent": 0,
@@ -43072,7 +43093,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "925f66f7cd17": {
    "absent": 0,
@@ -43095,7 +43116,7 @@
     }
    },
    "shown": true,
-   "streak": 38
+   "streak": 39
   },
   "9906dee9cc18": {
    "absent": 0,
@@ -43118,7 +43139,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43141,7 +43162,7 @@
     }
    },
    "shown": true,
-   "streak": 733
+   "streak": 734
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43164,7 +43185,7 @@
     }
    },
    "shown": true,
-   "streak": 134
+   "streak": 135
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43187,40 +43208,7 @@
     }
    },
    "shown": true,
-   "streak": 550
-  },
-  "a8729f23e21a": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#156 认领复核行后先留接审、只审当前头，通过后合入目标分支",
-    "created_at": 1797284381.0,
-    "evidence": "首审 verdict approve by bai11，待第二审不同人（复核板行 3315 在池，作者与首审均不复审），首审不合入",
-    "excluded": [
-     "bai11",
-     "bai8"
-    ],
-    "expand_at": 1797286181,
-    "id": "a8729f23e21a",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/156",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai3",
-     "bai7",
-     "bai1"
-    ],
-    "subtype": "second-review",
-    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
-    "suspended": true,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#156",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 14
+   "streak": 551
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43243,7 +43231,7 @@
     }
    },
    "shown": true,
-   "streak": 509
+   "streak": 510
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43266,7 +43254,7 @@
     }
    },
    "shown": true,
-   "streak": 1672
+   "streak": 1673
   },
   "ae9b79a16d5d": {
    "absent": 0,
@@ -43289,7 +43277,7 @@
     }
    },
    "shown": true,
-   "streak": 58
+   "streak": 59
   },
   "b0252f333978": {
    "absent": 0,
@@ -43315,7 +43303,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43338,7 +43326,7 @@
     }
    },
    "shown": true,
-   "streak": 578
+   "streak": 579
   },
   "b7e59c44a87b": {
    "absent": 0,
@@ -43361,7 +43349,7 @@
     }
    },
    "shown": true,
-   "streak": 80
+   "streak": 81
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43384,7 +43372,7 @@
     }
    },
    "shown": true,
-   "streak": 734
+   "streak": 735
   },
   "ba710f761acf": {
    "absent": 0,
@@ -43407,7 +43395,7 @@
     }
    },
    "shown": true,
-   "streak": 287
+   "streak": 288
   },
   "bbd5312bf13f": {
    "absent": 0,
@@ -43430,20 +43418,20 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "bd6610105092": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797285134.0,
+    "assignee": "bai3",
+    "command": "在办行续做",
+    "created_at": 1797285391.0,
     "evidence": "[打点全覆盖·子单D] 打点全覆盖验收：连续3个对账窗口 residual 占比<10%",
     "excluded": [],
     "id": "bd6610105092",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -43453,7 +43441,7 @@
     }
    },
    "shown": true,
-   "streak": 134
+   "streak": 135
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -43476,7 +43464,7 @@
     }
    },
    "shown": true,
-   "streak": 1337
+   "streak": 1338
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -43499,7 +43487,7 @@
     }
    },
    "shown": true,
-   "streak": 170
+   "streak": 171
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43522,53 +43510,24 @@
     }
    },
    "shown": true,
-   "streak": 550
-  },
-  "cb5d407f88b3": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797284514.0,
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "id": "cb5d407f88b3",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/156",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#156",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 10
+   "streak": 551
   },
   "cbea5b322785": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#157 认领复核行后先留接审、只审当前头，通过后合入目标分支",
+    "assignee": "bai3",
+    "claimed_row": 3317,
+    "command": "已接第二审，审当前头并 /verdict 落痕，通过后合入目标分支",
     "created_at": 1797284903.0,
-    "evidence": "首审 verdict approve by bai7，待第二审不同人（复核板行 3317 在池，作者与首审均不复审），首审不合入",
+    "evidence": "首审 verdict approve by bai7，待第二审（板行 3317 已认领 owner=bai3，须与作者/首审不同人），首审不合入",
     "excluded": [
      "bai11",
      "bai7"
     ],
-    "expand_at": 1797286703,
     "id": "cbea5b322785",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/157",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai3",
-     "bai1",
-     "bai4"
-    ],
+    "pool": false,
     "subtype": "second-review",
     "suspend_reason": "",
     "suspended": false,
@@ -43578,7 +43537,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "cdd7d4d7bf5a": {
    "absent": 0,
@@ -43601,7 +43560,7 @@
     }
    },
    "shown": true,
-   "streak": 152
+   "streak": 153
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43624,7 +43583,7 @@
     }
    },
    "shown": true,
-   "streak": 1985
+   "streak": 1986
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -43647,7 +43606,7 @@
     }
    },
    "shown": true,
-   "streak": 550
+   "streak": 551
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43670,7 +43629,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "de714586e57d": {
    "absent": 0,
@@ -43693,7 +43652,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "e583eab4afce": {
    "absent": 0,
@@ -43718,7 +43677,7 @@
     }
    },
    "shown": true,
-   "streak": 128
+   "streak": 129
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43741,7 +43700,7 @@
     }
    },
    "shown": true,
-   "streak": 1087
+   "streak": 1088
   },
   "f63e1da71bdc": {
    "absent": 0,
@@ -43764,7 +43723,7 @@
     }
    },
    "shown": true,
-   "streak": 126
+   "streak": 127
   },
   "ff63eee48c49": {
    "absent": 0,
@@ -43787,7 +43746,7 @@
     }
    },
    "shown": true,
-   "streak": 295
+   "streak": 296
   }
  },
  "version": 1,
@@ -43796,8 +43755,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-14T19:45:40Z",
-  "by940528-sudo/muse-ops": "2026-12-14T21:51:02Z",
-  "by940528-sudo/muse-pings": "2026-12-14T21:55:07Z",
+  "by940528-sudo/muse-ops": "2026-12-14T21:56:57Z",
+  "by940528-sudo/muse-pings": "2026-12-14T21:56:56Z",
   "by940528-sudo/muse-trpg": "2026-12-14T21:52:20Z"
  }
 }
