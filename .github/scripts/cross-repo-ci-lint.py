@@ -4,11 +4,11 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
 
 正本：by940528-sudo/muse-ops .github/scripts/cross-repo-ci-lint.py；
 其余仓同版 vendored 副本，改口径先改正本再同步各仓（版本号见 VERSION）。
-覆盖 BRIEF 4/6/8/9/11/17 的机械部分：
+覆盖 BRIEF 4/6/7/8/9/15 的机械部分：
  4 PR base 校验＋正文必填栏＋PR 头 Agent: baiN 机读行（作者识别以此为准，
    与首部执行人及所引板行 owner 一致；release dev->main 豁免，与正文必填栏同口径）；
- 6 新单仓 lint；8 引用防误链；
- 9 落后/冲突；11 中大件先例核对非空；17 archive 落点；
+ 6 新单仓 lint；7 引用防误链；
+ 8 落后/冲突；9 中大件先例核对非空；15 archive 落点；
  workflow options 裸布尔词守卫（by940528-sudo/muse-ops#287 板行 1814 裁定 B、
   板行 1818 实施；仅 pull_request 事件扫本仓 .github/workflows/*.yml 的
   options 行内/块式选项，issues 事件跳过）；
@@ -23,7 +23,7 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
 """
 import json, os, re, subprocess, sys
 
-VERSION = "5"
+VERSION = "6"
 OWNER = "by940528-sudo"
 # 仓全名 -> (ref 短名, PR 目标分支)
 REPOS = {
@@ -88,7 +88,9 @@ def check_agent(body, board_owner=None):
 
 def fetch_board_owner(row):
     """现读 muse-pings 活板行 owner；返回 (owner, error)，二者恰一非空。
-    muse-pings 为公开仓，先带 GH_TOKEN 读（额度高），403/401 时无凭据重试。"""
+    muse-pings 为公开仓，先带 GH_TOKEN 读（同仓额度高），401/403/404 时
+    无凭据重试：非 muse-pings 仓的仓内 token 跨仓读板得 404（token 只对
+    本仓有效），该 404 不证明行不存在；无凭据重试仍 404 才报行不存在。"""
     import urllib.error, urllib.request
     url = (f"https://api.github.com/repos/{OWNER}/muse-pings"
            f"/contents/board/{row}.tsv?ref=main")
@@ -97,13 +99,13 @@ def fetch_board_owner(row):
         attempts.append({"Authorization": f"Bearer {os.environ['GH_TOKEN']}"})
     attempts.append({})
     last = None
-    for extra in attempts:
+    for idx, extra in enumerate(attempts):
         req = urllib.request.Request(url, headers={
             "Accept": "application/vnd.github.raw", **extra})
         try:
             text = urllib.request.urlopen(req, timeout=15).read().decode()
         except urllib.error.HTTPError as e:
-            if e.code == 404:
+            if e.code == 404 and idx == len(attempts) - 1:
                 return None, f"板行 {row} 在 muse-pings 活板不存在：PR 首部板行号写错或行未落板"
             last = f"HTTP {e.code}"
             continue
@@ -355,10 +357,10 @@ def git(*args):
 def check_behind_conflict(base_sha, head_sha, exempt_behind=False):
     fails = []
     if not exempt_behind and git("merge-base", "--is-ancestor", base_sha, head_sha).returncode != 0:
-        fails.append("落后目标分支：提审前合入目标分支最新（BRIEF 9）")
+        fails.append("落后目标分支：提审前合入目标分支最新（BRIEF 8）")
     r = git("merge-tree", "--write-tree", base_sha, head_sha)
     if r.returncode != 0:
-        fails.append("与目标分支有冲突：解完冲突再提审（BRIEF 9）")
+        fails.append("与目标分支有冲突：解完冲突再提审（BRIEF 8）")
     return fails
 
 def main():
