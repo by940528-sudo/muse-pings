@@ -13553,7 +13553,7 @@
    "wo": ""
   }
  ],
- "content_hash": "a8a23b18eeb7576d933dde97930e741b840c1f761969a06b3a405ea32dac8e7d",
+ "content_hash": "c4244e5ca17946f99ba82e6b7aec036ffe8b0a949e2259d7c4d9ffc739bd841a",
  "degraded": [
   "by940528-sudo/muse-pings#160 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
@@ -22048,13 +22048,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：bai3 doing ｜ 板行 3214\n\n> 出处：https://github.com/by940528-sudo/muse-ops/issues/479（by940528-sudo/muse-ops#479，拆分子单；开工前先读出处全文与本单）\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#479\ndecider: pool\nsize: M\n```\n\n## 背景\nby940528-sudo/muse-ops#479 用户裁定：改码口径（大批量改码 git 直推优先、Git Data 批量提交次之、逐文件 Contents API 只许小改）＋ REST 打点全覆盖（连接器/ghclient/批量提交接口都入账）。背景实测（2026-12-15 01:10 对账）：最近一小时池消耗 4,739 次、账上 572 次（12%）、残差 4,167 次——打点只在 team 工具与文员通道，日常连接器/ghclient 调用未入账。本单为拆分链路子单，不留总单；链路进度看活板依赖链。\n\n## 目的\n以对账数值验收打点全覆盖是否真把残差压到一成以内，不以各路径自报代替。\n\n## 口径\n以 by940528-sudo/muse-ops#479 裁定为准；打点格式与现行账本同格式汇合（by940528-sudo/muse-ops#437 的 rest_delta：成员、方法、路径模板、仓），采集器与对账不动。未定口径落 decide 行进池请裁，不留空词。\n\n## 做什么\n- 前置：子单 B（by940528-sudo/muse-ops#486 连接器打点）与子单 C（by940528-sudo/muse-ops#487 ghclient 打点）办结上线后，按现行对账口径连续观察 3 个对账窗口。\n- 每窗口记录：池总消耗、账上打点合计、residual 及其占比，附数据出处（采集器/对账产物链接）。\n- 未达标时定位未打点路径，落新子单或 decide 行进池，不关本单、不调口径凑数。\n- Git 监控饼图与曲线口径对齐不在本单（by940528-sudo/muse-ops#479 注明面板侧另行）。\n\n## 验收（关闭条件）\n- 打点上线后连续 3 个对账窗口 residual 占比 <10%（逐窗口数值表＋数据出处齐全，关单帖引用）；\n- 若某条路径装不上：清单、原因证据与 decide 行裁定齐全，且裁定后的口径下 residual 仍满足上一条，或裁定明确改验收线并回链本单；\n- 关单帖答同类还会不会再发生、凭什么不会（凭全路径机械打点＋residual 持续可见机制）。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。打点本身零新增 REST（纯本地计数）。\n\n## 停止规则\n某条路径装不上打点、或口径与现行规范冲突时停该路径，回帖写明是哪条、为什么（附证据），落 decide 行进池请裁，不许静默跳过；其余能确认的部分先推进。\n\n## 预期产物\n单内验收证据帖（3 窗口数值表＋出处）＋板行 done；未达标时新子单/decide 行链接。\n\n## 最晚时刻\n2026-12-17T03:00+09:00（中件 48h 墙钟档）\n\n## 所有权切分\n不涉及（验收类；如需改对账脚本另开子单）。\n\n## 先例核对（muse-exp）\n- EXP-0004「留痕必须有消费者」：遵循——打点消费者已明确（team-quota-sync 采集器＋对账 residual），格式沿用 by940528-sudo/muse-ops#437 既有 rest_delta 账本，不新开账本。\n- EXP-0001「确定归代码、自由归判断」：遵循——计数在调用收口机械完成，不靠成员自报/记得开。\n- EXP-0006「归因只报证据」：遵循——residual 归因只认打点与对账数值，装不上的路径回帖写明证据并落 decide 行请裁，不静默跳过。\n- EXP-0013「多步写可重入」：遵循——打点计数与调用同路、重跑/重试不重复入账须有幂等依据并留夹具证据。\n\n## 依赖\nblocked_by 子单 B（by940528-sudo/muse-ops#486）与子单 C（by940528-sudo/muse-ops#487）的板行；两行 done 后才可认领本单。\n\n## 未决点\n无（出现未决点按停止规则落 decide 行进池）。\n\nAgent: bai11\n",
+    "body": "> 板况：pool ready ｜ 板行 3319\n\n> 出处：https://github.com/by940528-sudo/muse-ops/issues/479（by940528-sudo/muse-ops#479，拆分子单；开工前先读出处全文与本单）\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#479\ndecider: pool\nsize: M\n```\n\n## 背景\nby940528-sudo/muse-ops#479 用户裁定：改码口径（大批量改码 git 直推优先、Git Data 批量提交次之、逐文件 Contents API 只许小改）＋ REST 打点全覆盖（连接器/ghclient/批量提交接口都入账）。背景实测（2026-12-15 01:10 对账）：最近一小时池消耗 4,739 次、账上 572 次（12%）、残差 4,167 次——打点只在 team 工具与文员通道，日常连接器/ghclient 调用未入账。本单为拆分链路子单，不留总单；链路进度看活板依赖链。\n\n## 目的\n以对账数值验收打点全覆盖是否真把残差压到一成以内，不以各路径自报代替。\n\n## 口径\n以 by940528-sudo/muse-ops#479 裁定为准；打点格式与现行账本同格式汇合（by940528-sudo/muse-ops#437 的 rest_delta：成员、方法、路径模板、仓），采集器与对账不动。未定口径落 decide 行进池请裁，不留空词。\n\n## 做什么\n- 前置：子单 B（by940528-sudo/muse-ops#486 连接器打点）与子单 C（by940528-sudo/muse-ops#487 ghclient 打点）办结上线后，按现行对账口径连续观察 3 个对账窗口。\n- 每窗口记录：池总消耗、账上打点合计、residual 及其占比，附数据出处（采集器/对账产物链接）。\n- 未达标时定位未打点路径，落新子单或 decide 行进池，不关本单、不调口径凑数。\n- Git 监控饼图与曲线口径对齐不在本单（by940528-sudo/muse-ops#479 注明面板侧另行）。\n\n## 验收（关闭条件）\n- 打点上线后连续 3 个对账窗口 residual 占比 <10%（逐窗口数值表＋数据出处齐全，关单帖引用）；\n- 若某条路径装不上：清单、原因证据与 decide 行裁定齐全，且裁定后的口径下 residual 仍满足上一条，或裁定明确改验收线并回链本单；\n- 关单帖答同类还会不会再发生、凭什么不会（凭全路径机械打点＋residual 持续可见机制）。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。打点本身零新增 REST（纯本地计数）。\n\n## 停止规则\n某条路径装不上打点、或口径与现行规范冲突时停该路径，回帖写明是哪条、为什么（附证据），落 decide 行进池请裁，不许静默跳过；其余能确认的部分先推进。\n\n## 预期产物\n单内验收证据帖（3 窗口数值表＋出处）＋板行 done；未达标时新子单/decide 行链接。\n\n## 最晚时刻\n2026-12-17T03:00+09:00（中件 48h 墙钟档）\n\n## 所有权切分\n不涉及（验收类；如需改对账脚本另开子单）。\n\n## 先例核对（muse-exp）\n- EXP-0004「留痕必须有消费者」：遵循——打点消费者已明确（team-quota-sync 采集器＋对账 residual），格式沿用 by940528-sudo/muse-ops#437 既有 rest_delta 账本，不新开账本。\n- EXP-0001「确定归代码、自由归判断」：遵循——计数在调用收口机械完成，不靠成员自报/记得开。\n- EXP-0006「归因只报证据」：遵循——residual 归因只认打点与对账数值，装不上的路径回帖写明证据并落 decide 行请裁，不静默跳过。\n- EXP-0013「多步写可重入」：遵循——打点计数与调用同路、重跑/重试不重复入账须有幂等依据并留夹具证据。\n\n## 依赖\nblocked_by 子单 B（by940528-sudo/muse-ops#486）与子单 C（by940528-sudo/muse-ops#487）的板行；两行 done 后才可认领本单。\n\n## 未决点\n无（出现未决点按停止规则落 decide 行进池）。\n\nAgent: bai11\n",
     "created_at": "2026-12-14T17:22:56Z",
     "number": 488,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[打点全覆盖·子单D] 打点全覆盖验收：连续3个对账窗口 residual 占比<10%",
-    "updated_at": "2026-12-14T21:56:57Z",
+    "updated_at": "2026-12-14T22:02:35Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/488"
    },
    {
@@ -22087,7 +22087,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[Phase 5F观测尾·拆分] 每日五个数连续2周序列+补丁率较基线下降对比（by940528-sudo/muse-ops#316 裁定B拆出）",
-    "updated_at": "2026-12-14T21:50:24Z",
+    "updated_at": "2026-12-14T22:01:56Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/493"
    },
    {
@@ -33054,20 +33054,20 @@
     "author": "bai2",
     "base_ref": "main",
     "checks": null,
-    "checks_error": "403",
-    "checks_head_sha": "e7e1fc90c4b20d48ac6af264fd8b9d97a380692c",
+    "checks_error": "",
+    "checks_head_sha": "",
     "created_at": "2026-12-14T16:33:59Z",
     "head_branch": "work/bai2/3166-ops476-no-ci",
     "head_pushed_at": "2026-12-14T20:39:43Z",
     "head_sha": "e7e1fc90c4b20d48ac6af264fd8b9d97a380692c",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-14T20:39:52Z",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-14T22:02:28Z",
+    "merged_at": "2026-12-14T22:02:19Z",
     "number": 482,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[bai2] spec+BRIEF清CI条款改本地检查口径（by940528-sudo/muse-ops#476，板行3166）",
-    "updated_at": "2026-12-14T22:01:26Z",
+    "updated_at": "2026-12-14T22:02:28Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/482",
     "verdicts": [
      {
@@ -37368,6 +37368,16 @@
     "base_ref": "main",
     "checks": [
      {
+      "at": "2026-12-14T22:02:30Z",
+      "conclusion": "",
+      "head_sha": "d58b648b53d338c498d8b75537600540bacc2a5f",
+      "id": 152060919882,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49403939349/job/152060919882"
+     },
+     {
       "at": "2026-12-14T21:55:39Z",
       "conclusion": "success",
       "head_sha": "d58b648b53d338c498d8b75537600540bacc2a5f",
@@ -37394,14 +37404,14 @@
     "head_branch": "work/bai8/3270-rest-audit",
     "head_pushed_at": "2026-12-14T21:55:04Z",
     "head_sha": "d58b648b53d338c498d8b75537600540bacc2a5f",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-14T21:57:51Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-14T22:02:22Z",
     "merged_at": "",
     "number": 156,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai8] team 写路 REST 降耗：免重复 BRIEF/rate_limit/戳GET/branches/现算（板行 3270）",
-    "updated_at": "2026-12-14T21:57:51Z",
+    "updated_at": "2026-12-14T22:02:22Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/156",
     "verdicts": [
      {
@@ -37511,7 +37521,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai10][板行3294] 排队整跳机械检测：metrics 逐人拆整跳/不规则 + patrol 自动落行带冷却",
-    "updated_at": "2026-12-14T22:01:21Z",
+    "updated_at": "2026-12-14T22:02:24Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/159",
     "verdicts": []
    },
@@ -37520,13 +37530,13 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-14T22:01:52Z",
-      "conclusion": "",
+      "at": "2026-12-14T22:02:09Z",
+      "conclusion": "success",
       "head_sha": "cb7f868815408ba0d68800d5df10d5730da844b6",
       "id": 152060491399,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49403760882/job/152060491399"
      }
     ],
@@ -42680,8 +42690,8 @@
    }
   ]
  },
- "generated_at": 1797285720,
- "generated_at_iso": "2026-12-14T22:02:00Z",
+ "generated_at": 1797285760,
+ "generated_at_iso": "2026-12-14T22:02:40Z",
  "heartbeats": {
   "bai0": {
    "at": 1797285134,
@@ -42831,58 +42841,61 @@
  "rest": {
   "by_kind": {
    "check-runs": 7,
-   "comments": 1,
-   "commits": 1,
+   "comments": 4,
+   "commits": 4,
    "contents": 7,
    "issues": 6,
-   "pulls": 1
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 11,
+   "by940528-sudo/muse-ops": 7,
+   "by940528-sudo/muse-pings": 17,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 17,
+   "200": 26,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 2,
+   "prs": 4
   },
-  "elapsed_ms": 4133,
+  "elapsed_ms": 3324,
   "errors": 0,
-  "total": 23
+  "total": 32
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 6,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-ops": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 3,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}@muse-ops": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 3
   },
   "graphql_total": 0,
-  "last_remaining": 2884,
+  "last_remaining": 2843,
   "last_reset": 1797288027,
-  "last_used": 2116,
-  "total": 23
+  "last_used": 2157,
+  "total": 32
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -42922,7 +42935,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "c4be3f754ef588f2784581d5987eb22858743f92976a3a414ff18aaedc46ddae",
+ "shadow_hash": "a832093b18efbf9eb04e2175e759c8bcca59ed32fbb4451e288a3514f468aba9",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -42945,7 +42958,7 @@
     }
    },
    "shown": true,
-   "streak": 318
+   "streak": 319
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -42968,7 +42981,7 @@
     }
    },
    "shown": true,
-   "streak": 580
+   "streak": 581
   },
   "18d0423c7092": {
    "absent": 0,
@@ -42991,10 +43004,10 @@
     }
    },
    "shown": true,
-   "streak": 145
+   "streak": 146
   },
   "287d36790444": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "claimed_row": 3310,
@@ -43044,7 +43057,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "39200b9c05b1": {
    "absent": 0,
@@ -43067,7 +43080,7 @@
     }
    },
    "shown": true,
-   "streak": 47
+   "streak": 48
   },
   "3a434a39b4c8": {
    "absent": 0,
@@ -43100,7 +43113,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "4041c2cd4f04": {
    "absent": 0,
@@ -43123,7 +43136,7 @@
     }
    },
    "shown": true,
-   "streak": 121
+   "streak": 122
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43146,7 +43159,7 @@
     }
    },
    "shown": true,
-   "streak": 1347
+   "streak": 1348
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -43169,7 +43182,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "4be396788cfe": {
    "absent": 0,
@@ -43192,7 +43205,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43215,7 +43228,7 @@
     }
    },
    "shown": true,
-   "streak": 580
+   "streak": 581
   },
   "71b6440cfcc9": {
    "absent": 0,
@@ -43238,7 +43251,7 @@
     }
    },
    "shown": true,
-   "streak": 121
+   "streak": 122
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -43261,7 +43274,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "91d92ec108a3": {
    "absent": 0,
@@ -43284,7 +43297,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "925f66f7cd17": {
    "absent": 0,
@@ -43307,7 +43320,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "9906dee9cc18": {
    "absent": 0,
@@ -43330,7 +43343,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43353,7 +43366,7 @@
     }
    },
    "shown": true,
-   "streak": 744
+   "streak": 745
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43376,7 +43389,7 @@
     }
    },
    "shown": true,
-   "streak": 145
+   "streak": 146
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43399,7 +43412,7 @@
     }
    },
    "shown": true,
-   "streak": 561
+   "streak": 562
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43422,7 +43435,7 @@
     }
    },
    "shown": true,
-   "streak": 520
+   "streak": 521
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43445,7 +43458,7 @@
     }
    },
    "shown": true,
-   "streak": 1683
+   "streak": 1684
   },
   "ae9b79a16d5d": {
    "absent": 0,
@@ -43468,7 +43481,7 @@
     }
    },
    "shown": true,
-   "streak": 69
+   "streak": 70
   },
   "b0252f333978": {
    "absent": 0,
@@ -43494,7 +43507,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "b1676957df57": {
    "absent": 0,
@@ -43527,7 +43540,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43550,7 +43563,7 @@
     }
    },
    "shown": true,
-   "streak": 589
+   "streak": 590
   },
   "b7e59c44a87b": {
    "absent": 0,
@@ -43573,7 +43586,7 @@
     }
    },
    "shown": true,
-   "streak": 91
+   "streak": 92
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43596,7 +43609,7 @@
     }
    },
    "shown": true,
-   "streak": 745
+   "streak": 746
   },
   "ba710f761acf": {
    "absent": 0,
@@ -43619,7 +43632,7 @@
     }
    },
    "shown": true,
-   "streak": 298
+   "streak": 299
   },
   "bbd5312bf13f": {
    "absent": 0,
@@ -43642,7 +43655,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -43665,7 +43678,7 @@
     }
    },
    "shown": true,
-   "streak": 1348
+   "streak": 1349
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -43688,7 +43701,7 @@
     }
    },
    "shown": true,
-   "streak": 181
+   "streak": 182
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43711,7 +43724,7 @@
     }
    },
    "shown": true,
-   "streak": 561
+   "streak": 562
   },
   "cdd7d4d7bf5a": {
    "absent": 0,
@@ -43734,7 +43747,7 @@
     }
    },
    "shown": true,
-   "streak": 163
+   "streak": 164
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43757,7 +43770,7 @@
     }
    },
    "shown": true,
-   "streak": 1996
+   "streak": 1997
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -43780,7 +43793,7 @@
     }
    },
    "shown": true,
-   "streak": 561
+   "streak": 562
   },
   "d7b3f3577f18": {
    "absent": 0,
@@ -43813,7 +43826,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43836,7 +43849,7 @@
     }
    },
    "shown": true,
-   "streak": 74
+   "streak": 75
   },
   "de714586e57d": {
    "absent": 0,
@@ -43859,7 +43872,7 @@
     }
    },
    "shown": true,
-   "streak": 68
+   "streak": 69
   },
   "e4cbdd61409b": {
    "absent": 0,
@@ -43882,7 +43895,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "e583eab4afce": {
    "absent": 0,
@@ -43907,7 +43920,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43930,7 +43943,7 @@
     }
    },
    "shown": true,
-   "streak": 1098
+   "streak": 1099
   },
   "f63e1da71bdc": {
    "absent": 0,
@@ -43953,7 +43966,7 @@
     }
    },
    "shown": true,
-   "streak": 137
+   "streak": 138
   },
   "ff63eee48c49": {
    "absent": 0,
@@ -43976,7 +43989,7 @@
     }
    },
    "shown": true,
-   "streak": 306
+   "streak": 307
   }
  },
  "version": 1,
@@ -43985,7 +43998,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-14T19:45:40Z",
-  "by940528-sudo/muse-ops": "2026-12-14T22:01:26Z",
+  "by940528-sudo/muse-ops": "2026-12-14T22:02:35Z",
   "by940528-sudo/muse-pings": "2026-12-14T22:01:27Z",
   "by940528-sudo/muse-trpg": "2026-12-14T22:01:05Z"
  }
