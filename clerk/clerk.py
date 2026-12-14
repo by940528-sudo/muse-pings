@@ -3553,8 +3553,9 @@ def plan_ops_comment_escalation(ev, rows, now, stamps=None):
 # @pool -> pool 行。判据：正文无整行 Agent: baiN 署名且无 [baiN]
 # 评论头署名（后者为实施补充、已在 ops#462 声明：现行成员帖多只
 # 带 [代号] 头，只认 Agent 行会批量误派生）；机器帖（文员标记、
-# 合同 lint 标记、github-actions[bot]）不派生。目标只认成员集合
-# （derive_members 现算）内代号与 pool，@bai0/不存在代号不派生；
+# 合同 lint 标记、github-actions[bot]）不派生。目标认成员集合
+# （derive_members 现算）内代号（含 bai0，与其他成员同规则，
+# ops#469）与 pool；集合外不存在代号（如 @bai99）不派生；
 # 引用块/围栏/行内代码内 @ 不派生（clean_body＋行内代码剥除）。
 # 多目标逐人一行、同目标重复只一行；义务 id＝评论 id＋目标，
 # src=user-mention:<ref>:<评论id>:<目标> 幂等（板＋归档双查，
@@ -3578,7 +3579,8 @@ _MACHINE_POST_MARKS = ("<!-- clerk:", "<!-- wo-contract-lint -->")
 def user_mention_targets(body, members):
     """无署名评论的 @ 目标列表（保序去重）；成员署名/机器帖返回 []。
 
-    members 为 derive_members 现算集合；@bai0 与集合外代号不派生。"""
+    members 为 derive_members 现算集合；bai0 与其他成员同规则
+    派生（ops#469），集合外不存在代号不派生。"""
     text = body or ""
     if text.lstrip().startswith(PREFIX):
         return []
@@ -3588,7 +3590,10 @@ def user_mention_targets(body, members):
     if _AGENT_SIGNER_RE.search(cleaned) or parse_signer(cleaned):
         return []
     cleaned = _INLINE_CODE_RE.sub(" ", cleaned)
-    allowed = {m for m in (members or ()) if m != "bai0"} | {"pool"}
+    # bai0 恒入派生目标（与 teamlib.valid_owner 对 bai0 恒合法同
+    # 口径）：现算集合通常已含 bai0（戳/行），显式并入防其一时
+    # 不在集合时用户 @bai0 静默失效（ops#469）。
+    allowed = set(members or ()) | {"bai0", "pool"}
     out = []
     for m in _USER_MENTION_RE.finditer(cleaned):
         target = m.group(1)
