@@ -2430,9 +2430,11 @@ class Ops401RereviewGateTest(unittest.TestCase):
         self.assertNotIn(4, dones)    # 指名手工行保留为唯一行
 
     def test_pool_rereview_only_leaves_one_live_row(self):
-        # PR #106 打回（评论 7669456569）：池复审行独存＋返工行
-        # done——不得孤儿销行，最终恰一张活复审行（新建指名行，
-        # 池行同轮被取代收尾）
+        # 板行 2671（推翻 PR #106 旧口径）：池复审行独存且覆盖
+        # 当前头＋返工行 done——池行本身就是保留行，不新建指名
+        # 行、不销池行，最终恰一张活复审行。旧口径「建指名行
+        # 同轮销池行」在 derive 档指名行被抑制、销行照执行，
+        # 致 muse-pings#121 板行 2658/2670 两度孤儿误销。
         pool = self._row(id=3, owner="pool", state="ready", src="",
                          title="[复审] TRPG-muse PR #364 头 9401829")
         rows = [self._row(), self._rework(state="done"), pool]
@@ -2446,20 +2448,19 @@ class Ops401RereviewGateTest(unittest.TestCase):
                       and "[复审]" in r["title"]
                       and r["id"] not in dones]
         self.assertEqual(len(live_after) + len(new), 1)
-        self.assertEqual(len(new), 1)
-        self.assertEqual(new[0]["row"]["owner"], "bai1")
-        self.assertIn(3, dones)  # 池行被指名行同轮取代，非孤儿销
+        self.assertEqual(len(new), 0)
+        self.assertNotIn(3, dones)  # 覆盖当前头的池行不得销
 
     def test_pool_rereview_variants_leave_one_live_row(self):
-        # 同类形态：多张池 ready 复审行独存、已认领池复审行独存，
-        # 最终都恰一张活复审行
+        # 同类形态：多张池 ready 复审行独存（留最早、余者销重）、
+        # 已认领池复审行独存，最终都恰一张活复审行、不新建
         for extra, want_new in (
                 ([self._row(id=3, owner="pool", state="ready",
                             src="",
                             title="[复审] PR #364 头 9401829"),
                   self._row(id=4, owner="pool", state="ready",
                             src="",
-                            title="[复审] PR #364 头 9401829 再")], 1),
+                            title="[复审] PR #364 头 9401829 再")], 0),
                 ([self._row(id=3, owner="pool", state="doing",
                             src="",
                             title="[复审] PR #364 头 9401829")], 0)):
@@ -2546,6 +2547,141 @@ class Ops401RereviewGateTest(unittest.TestCase):
         acts = self._rounds(comments, rows)
         counts = [a for a in acts if a["kind"] == "rounds-count"]
         self.assertIn("rounds=2", counts[0]["update"]["set"]["meta"])
+
+
+class ClerkPoolReview2671Test(unittest.TestCase):
+    """板行 2671 组：文员误销 pool 复审行（muse-pings#121 板行
+    2658 落池 115 秒被销、补落 2670 再被销）。根因：derive 档
+    plan() 抑制新建复审行、却不抑制「被复审行取代」的池收尾
+    销行，且覆盖当前头的池行不算保留行。修至：PR open 且当前
+    头无 verdict 的审查行不得销（覆盖当前头的池行作保留行；
+    无活保留行时取代销行随新建行同抑制），销行 meta 必记理由
+    （iolive 单点 done_by/done_at/done_reason）。"""
+
+    NOW = 1797202805  # 2026-12-14 08:00 JST，误销时刻
+
+    def _rows(self, pool_title, pool_updated=None):
+        return [
+            {"id": 2599, "owner": "bai1", "state": "done",
+             "blocked_by": [], "lease_until": 0, "gen": 2,
+             "ref": "pings#121", "kind": "review", "src": "",
+             "title": "[复审] muse-pings PR #121 头 70d484f0",
+             "updated": self.NOW - 3600, "due": 0, "holder": "",
+             "meta": ""},
+            {"id": 2658, "owner": "pool", "state": "ready",
+             "blocked_by": [], "lease_until": 0, "gen": 1,
+             "ref": "pings#121", "kind": "review", "src": "",
+             "title": pool_title,
+             "updated": pool_updated or self.NOW - 115,
+             "due": 0, "holder": "", "meta": ""}]
+
+    def _snap(self):
+        return {"muse-pings": {
+            "open_prs": [{"number": 121, "title": "[bai10] REST 打点",
+                          "body": "代次：1｜执行人：bai10｜审查者：pool"
+                                  "｜验收人：bai0"}],
+            "closed_prs": [], "merged_prs": [], "issue_bodies": {},
+            "issue_states": {},
+            "pr_comments": {"121": [
+                {"id": 7681919129,
+                 "created_at": "2026-12-13T22:44:39Z",
+                 "author_association": "OWNER",
+                 "body": "[bai1 复审·打回]\n/verdict "
+                         "changes@70d484f0 ｜ 改 v37 后推新头重走池审"},
+                {"id": 7682119291,
+                 "created_at": "2026-12-13T22:57:46Z",
+                 "author_association": "OWNER",
+                 "body": "[bai10 返工交件] 新头 f6e711da，请复审"}]},
+            "pr_heads": {"121": {
+                "sha": "f6e711dab27cd067c430762a9f968192d3a1dc1f",
+                "ts": "2026-12-13T22:57:00Z"}}}}
+
+    def _plan(self, rows, mode):
+        from unittest import mock
+        ev = {"type": "schedule", "key": "schedule",
+              "xrepo": self._snap()}
+        stamps = {m: {"epoch": self.NOW}
+                  for m in ("bai1", "bai3", "bai10")}
+        with mock.patch.dict(os.environ,
+                             {"TEAM_REVIEW_CHAIN_MODE": mode}):
+            return clerk_mod.plan(ev, rows, self.NOW, set(),
+                                  stamps=stamps)
+
+    def test_accident_fixture_pool_rereview_not_cancelled(self):
+        # 事故同型夹具（2658 与补落 2670 两种标题）：open PR＋
+        # 新头无 verdict 的 pool 复审行，derive/legacy 两档都不销、
+        # 不另建指名复审行（池行即保留行）
+        for title in (
+                "[复审] muse-pings PR #121 返工新头 f6e711da"
+                "（作者 bai10，板行 2653）",
+                "[复审·补落] muse-pings PR #121 返工新头 f6e711da"
+                "（作者 bai10，板行 2653）"):
+            for mode in ("derive", "legacy"):
+                acts = self._plan(self._rows(title), mode)
+                self.assertNotIn(
+                    2658, [a["done"] for a in acts if a.get("done")],
+                    (title, mode))
+                self.assertEqual(
+                    [a for a in acts if a["kind"] == "rereview-row"],
+                    [], (title, mode))
+
+    def test_stale_pool_row_supersede_suppressed_in_derive(self):
+        # 旧头池行（不覆盖当前头）＋无活保留行：derive 档替代
+        # 复审行不落板，取代销行同抑制、存量行不孤儿销；legacy
+        # 档新建指名行同轮落地、旧池行照常收尾销
+        rows = self._rows("[审] muse-pings PR #121 头 70d484f0",
+                          pool_updated=self.NOW - 7200)
+        acts = self._plan(rows, "derive")
+        self.assertNotIn(2658,
+                         [a["done"] for a in acts if a.get("done")])
+        self.assertEqual(
+            [a for a in acts if a["kind"] == "rereview-row"], [])
+        acts = self._plan(rows, "legacy")
+        self.assertIn(2658,
+                      [a["done"] for a in acts if a.get("done")])
+        self.assertEqual(
+            len([a for a in acts if a["kind"] == "rereview-row"]), 1)
+
+    def test_row_done_meta_records_reason(self):
+        # 销行 meta 必记理由：iolive 单点落 done_by/done_at/
+        # done_reason，动作自带 update meta（verdict 收口）同批
+        # 合并、不被吞
+        import iolive
+        import teamlib
+
+        class FakeTransport:
+            def __init__(self):
+                self.puts = []
+
+            def put_contents(self, repo, path, content, message,
+                             sha=None):
+                self.puts.append((path, content, message, sha))
+                return 201, {}
+
+        ft = FakeTransport()
+        row = {"id": 7, "owner": "bai2", "state": "doing",
+               "blocked_by": [], "lease_until": 0, "gen": 1,
+               "ref": "pings#121", "kind": "review", "src": "",
+               "title": "[审] muse-pings PR #121",
+               "updated": self.NOW - 60, "due": 0, "holder": "",
+               "meta": "chain=1"}
+        act = {"kind": "row-done", "writes": 1, "draft": None,
+               "done": 7,
+               "text": "派生驱动档：认领行 #7 /verdict approve "
+                       "收口 done",
+               "update": {"id": 7, "set": {"meta": teamlib.fmt_meta(
+                   {"chain": "1", "verdict": "approve",
+                    "verdict_by": "bai2"})}}}
+        res = iolive.BoardWriter(ft).apply(
+            [act], [row], {"board/7.tsv": "sha7"}, self.NOW)
+        self.assertEqual(res["written"], [7])
+        meta = teamlib.parse_meta(res["rows"][0]["meta"])
+        self.assertEqual(meta.get("done_by"), "clerk")
+        self.assertEqual(meta.get("done_at"), str(self.NOW))
+        self.assertIn("/verdict approve", meta.get("done_reason", ""))
+        self.assertEqual(meta.get("verdict"), "approve")
+        self.assertEqual(meta.get("verdict_by"), "bai2")
+        self.assertEqual(res["rows"][0]["state"], "done")
 
 
 class Ops94Test(unittest.TestCase):
