@@ -16,10 +16,21 @@ on:
     types: [closed] # 单据关闭：该单全部板行 done / 板视图
   issue_comment:
     types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）
+  push:
+    # 轮询底线补强（by940528-sudo/muse-ops#443 影子期实测）：schedule
+    # 投递实测中位间隔 83 分钟（名义 30 分钟，近 30 次运行样本，ops#443 证据帖），
+    # 单靠定时扫描的跨仓感知延迟过长。成员 team 落行/销行必推 board/
+    # 到 main（成员令牌推送会触发 workflow），以此事件驱动一轮对账
+    # 扫描，忙时自动加密、闲时不空转。文员/patrol 写板走
+    # github.token（GITHUB_TOKEN 推送不触发 workflow），无自环。
+    branches: [main]
+    paths: ["board/**"]
   schedule:
-    # 每 30 分钟（错开整点/半点高峰，降 schedule 投递延迟与丢弃）：
-    # 定时扫描（对账／老化／静默／归档／斜杠命令扫描）。名义 48 次/天。
-    - cron: "7,37 * * * *"
+    # 每 15 分钟（错开整点/半点高峰，降 schedule 投递延迟与丢弃）：
+    # 定时扫描（对账／老化／静默／归档／斜杠命令扫描）。名义 96 次/天；
+    # 2026-12-14 由 30 分钟加密（ops#443：实测投递中位 83 分钟，
+    # 名义加密为实际节奏留余量；公开仓分钟免费）。
+    - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -143,8 +154,8 @@ jobs:
           CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
         run: |
           EVENT_NAME="${{ github.event_name }}"
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            EVENT_NAME="schedule" # 手动触发按定时扫描跑（clerk 无 dispatch 事件型）
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_NAME" = "push" ]; then
+            EVENT_NAME="schedule" # 手动/board 推送触发按定时扫描跑（clerk 无 dispatch/push 事件型）
           fi
           python3 clerk/clerk.py \
             --event-name "$EVENT_NAME" \
