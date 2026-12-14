@@ -1,5 +1,5 @@
 {
- "generated_at": 1797251632,
+ "generated_at": 1797251806,
  "member": "bai4",
  "obligations": [
   {
@@ -13,7 +13,7 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 10,
+   "streak": 11,
    "subtype": "for-2184",
    "suspend_reason": "",
    "suspended": false,
@@ -33,7 +33,7 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 10,
+   "streak": 11,
    "subtype": "for-3027",
    "suspend_reason": "",
    "suspended": false,
@@ -53,13 +53,97 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 9,
+   "streak": 10,
    "subtype": "for-3006",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "3056",
     "type": "board"
+   }
+  },
+  {
+   "assignee": "bai4",
+   "command": "先解阻塞行",
+   "created_at": 1797251455.0,
+   "dissolving": false,
+   "evidence": "板行 3071 被此行阻塞",
+   "excluded": [],
+   "id": "b4f6bfdc02f5",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "for-3071",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "3069",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai4",
+   "command": "先解阻塞行",
+   "created_at": 1797251479.0,
+   "dissolving": false,
+   "evidence": "板行 3057 被此行阻塞",
+   "excluded": [],
+   "id": "d75efabe92c4",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "for-3057",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "3069",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai4",
+   "command": "先解阻塞行",
+   "created_at": 1797251485.0,
+   "dissolving": false,
+   "evidence": "板行 3058 被此行阻塞",
+   "excluded": [],
+   "id": "0a1f58b16ae6",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "for-3058",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "3069",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai4",
+   "claimed_row": 3076,
+   "command": "已接第二审，审当前头并 /verdict 落痕，通过后合入目标分支",
+   "created_at": 1797251547.0,
+   "dissolving": false,
+   "evidence": "首审 verdict approve by by940528-sudo，待第二审（板行 3076 已认领 owner=bai4，须与作者/首审不同人），首审不合入",
+   "excluded": [
+    "bai3",
+    "by940528-sudo"
+   ],
+   "id": "a0723c4a5de9",
+   "kind": "review",
+   "origin": "https://github.com/by940528-sudo/muse-pings/pull/138",
+   "pool": false,
+   "streak": 2,
+   "subtype": "second-review",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "by940528-sudo/muse-pings#138",
+    "type": "pr"
    }
   },
   {
@@ -73,7 +157,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 56,
+   "streak": 57,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -85,7 +169,7 @@
   {
    "assignee": "bai4",
    "command": "在办行续做",
-   "created_at": 1797251094.0,
+   "created_at": 1797251653.0,
    "dissolving": false,
    "evidence": "[M3值守批次1/3·20段] 按板行3049裁C指定载体批量实跑:整局经生产链(玩家提交→服务端job→infer())推进累计>=20新臂生产段,三批合计>=60;开跑前回by940528-sudo/muse-ops#412声明carrier(全批单一carrier/context_version/model_id,中途变则分列不混比)/source=值守批次1(板行号)/预计成本(chars(prompt+result)口径+执行用量),累计10段回帖报数,跑后声明实际成本与段数;五表转储(jobs/segments/inference_requests/job_steps/editor_reviews)经export-telemetry.ts导出runs.json,落点by940528-sudo/muse-trpg dev分支game/server/scripts/eval/runs-m3-batch1.json(PR向dev池两审,开PR同动作落池审行),证据回ops#412;探针/盲对比段与团队子agent载体墙钟不充数,失败/拒绝段如实登记不删段;carrier不可用或生产链跑不通即同动作落decide池行请裁并标受阻,不空等至due;due2026-12-20 19:00 JST,逾期未满同动作落decide池行复议",
    "excluded": [],
@@ -93,12 +177,32 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 9,
+   "streak": 10,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "3056",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai4",
+   "command": "在办行续做",
+   "created_at": 1797251771.0,
+   "dissolving": false,
+   "evidence": "[M3前置·服务端动作面] 按板行3063裁B实施:by940528-sudo/muse-trpg dev新增(1)五表转储查询动作(jobs/segments/inference_requests/job_steps/editor_reviews,输出形状对齐export-telemetry.ts的TelemetryDump,source逐批必填,不直读app.db)(2)relay_enabled配置开关动作(可关relay走internal complete,状态可读回);含测试,PR向dev池两审开PR同动作落池审行,证据回by940528-sudo/muse-ops#412;动作面须防滥用(仅本机/管理面调用口径写明),不改infer()计数口径",
+   "excluded": [],
+   "id": "46090869efb4",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 3,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "3069",
     "type": "board"
    }
   }
