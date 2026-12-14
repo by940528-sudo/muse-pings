@@ -233,11 +233,14 @@ def confirm_reviewer(pr, author, approvers):
     非此形态返回 None（普通第二审照旧进池不同人认领）。
     判据只认 verdict 事实面（by/value/head_sha/at）：changes
     绑旧头（非当前头）时其前同头须有非作者非本人的
-    approve；changes 无绑头 sha（存量形态，事实面可选）时
-    以时序＋身份判：其前有非作者非本人的 approve、其后
-    有当前头 approver 的 approve（首审复审已通过），且
-    本人不在当前头 approvers 内（已确认过不算）、非作者。
-    首审打回（changes 前无他人 approve）两种形态都不判。
+    approve；任一侧无绑头 sha（存量形态，事实面每条
+    verdict 独立可选：changes 无绑头、或 changes 绑旧头
+    而先行 approve 无绑头）时以时序＋身份判：其前有
+    非作者非本人的 approve、其后有当前头 approver 的
+    approve（首审复审已通过），且本人不在当前头
+    approvers 内（已确认过不算）、非作者。两侧均绑头
+    且不同头有明确不同头证据，不判。
+    首审打回（changes 前无他人 approve）各形态都不判。
     多轮复核打回取最近一次。"""
     verdicts = [v for v in pr.get("verdicts") or [] if v.get("by")]
     verdicts.sort(key=lambda x: parse_time(x.get("at")) or 0)
@@ -253,16 +256,28 @@ def confirm_reviewer(pr, author, approvers):
         if csha and _sha_match(csha, head):
             continue
         if csha:
-            prior_approve = any(
+            prior_same_head = any(
                 a.get("value") in ("approve", "approve-final")
                 and a["by"] not in (author, who)
                 and _sha_match(a.get("head_sha") or "", csha)
                 for a in verdicts[:i])
-            if prior_approve:
+            if prior_same_head:
                 found = who
-            continue
-        # 无绑头 changes：时序＋身份判确认阶段（板行 3312
-        # 首审打回必改 3）。先行 approve 在前、当前头
+                continue
+            # 混合绑头（板行 3312 复审打回必改 2）：changes 绑
+            # 旧头、先行 approve 无绑头时同头关系无从核对，
+            # 与 changes 无绑头同类，走下方时序＋身份判；
+            # 先行 approve 绑不同头则有明确不同头证据，
+            # 不落时序判（prior 只认无绑头者）。
+            prior_unbound = any(
+                a.get("value") in ("approve", "approve-final")
+                and a["by"] not in (author, who)
+                and not (a.get("head_sha") or "")
+                for a in verdicts[:i])
+            if not prior_unbound:
+                continue
+        # 任一侧无绑头：时序＋身份判确认阶段（板行 3312
+        # 首审打回必改 3、复审打回必改 2）。先行 approve 在前、当前头
         # approver 的复审 approve 在后，中间的非作者非
         # approver changes 即复核打回；缺任一侧不判。
         prior_approve = any(
