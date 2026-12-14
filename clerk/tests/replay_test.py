@@ -642,13 +642,62 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("派生驱动：认领行 #411 /verdict approve 收口 done", r.stdout)
 
+    def _plan_fixture(self, name, event_name, board):
+        with open(os.path.join(FIX, name), encoding="utf-8") as f:
+            payload = json.load(f)
+        ev = clerk_mod.normalize_event(payload, event_name)
+        rows = clerk_mod.load_board(os.path.join(FIX, board))
+        stamps = {"bai2": NOW_I, "bai4": NOW_I}
+        return clerk_mod.plan(ev, rows, NOW_I, set(), stamps)
+
     def test_s_verdict_stale_row_refused(self):
-        # P1-8：审查行被 synchronize 标 stale 后 verdict 不受理
+        # P1-8＋板行 3099：stale 行未绑头 verdict 仍拒，文案明示
+        # 绑头正法（无需作者编辑 PR）
         r = run("--event-name", "issue_comment",
                 "--event-file", os.path.join(FIX, "verdict-stale.json"),
                 "--board-dir", os.path.join(FIX, "board-g4"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("已因 PR 新头标 stale", r.stdout)
+        self.assertIn("verdict 未绑头", r.stdout)
+        self.assertIn("请按当前头重审后发绑头 verdict"
+                      "（`/verdict approve@<当前头> ｜ 理由`），绑头即清 "
+                      "stale，无需作者编辑 PR", r.stdout)
+        self.assertNotIn("收口 done", r.stdout)
+
+    def test_s_verdict_stale_bound_current_head_clears(self):
+        # 板行 3099：stale 行绑当前头 verdict（署名=行 owner bai2）
+        # 受理收口，meta 无 stale
+        acts = self._plan_fixture("verdict-stale-bound-match.json",
+                                  "issue_comment", "board-g4")
+        done = [a for a in acts if a.get("done") == 416]
+        self.assertEqual(len(done), 1, acts)
+        self.assertIn("绑头自证清 stale", done[0]["text"])
+        meta = done[0]["update"]["set"]["meta"]
+        self.assertNotIn("stale", meta)
+        self.assertIn("verdict=approve", meta)
+
+    def test_s_verdict_stale_bound_old_head_refused(self):
+        # 板行 3099：stale 行绑旧头 verdict 拒，文案含绑头正法
+        r = run("--event-name", "issue_comment",
+                "--event-file",
+                os.path.join(FIX, "verdict-stale-bound-old.json"),
+                "--board-dir", os.path.join(FIX, "board-g4"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("绑头 fffffff 与 PR #216 当前头 abc1234 不一致",
+                      r.stdout)
+        self.assertIn("绑头即清 stale，无需作者编辑 PR", r.stdout)
+        self.assertNotIn("收口 done", r.stdout)
+
+    def test_s_pr_edited_keeps_stale(self):
+        # 板行 3099：edited 事件只刷新 head，stale 仍在（作者编辑
+        # PR 不再无条件清 stale）
+        acts = self._plan_fixture("pr-edited-216.json", "pull_request",
+                                  "board-g4")
+        refresh = [a for a in acts if a["kind"] == "refresh-review-row"]
+        self.assertEqual(len(refresh), 1, acts)
+        meta = refresh[0]["update"]["set"]["meta"]
+        self.assertIn("stale=1", meta)
+        self.assertIn("head=abc1234", meta)
 
     def test_s_quoted_command_not_executed(self):
         # P1-9：围栏代码块与 > 引用里的命令不触发；无行首命令的评论
