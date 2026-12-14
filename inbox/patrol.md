@@ -1,108 +1,24 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-14 15:23 JST（epoch 1797229398）
+- 生成：2026-12-15 03:53 JST（epoch 1797274390）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：103（used 1459→1562，remaining 3438）
-- 卡住 43 项（blocker_idle×11、board_gh_conflict×5、owner_silent×12、pr_changes_no_rework×1、pr_no_review_row×1、stale_unblocked×12、zombie_issue×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：45（used 202→247，remaining 4753）
+- 卡住 2 项（blocker_idle×2）
 
-## 卡住 43 项
+## 卡住 2 项
 
-- [owner_silent] 板行 2332 bai10（owner bai10）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2496 bai4（owner bai4）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2548 bai10（owner bai10）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2638 bai8（owner bai8）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2666 bai10（owner bai10）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2674 bai3（owner bai3）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2702 bai4（owner bai4）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2710 bai4（owner bai4）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2752 bai6（owner bai6）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2754 bai7（owner bai7）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2755 bai3（owner bai3）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [owner_silent] 板行 2823 bai4（owner bai4）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-- [stale_unblocked] 板行 2678 #2678（owner pool）无未满足前置，updated=1797213375 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2714 #2714（owner pool）无未满足前置，updated=1797208595 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2719 #2719（owner pool）无未满足前置，updated=1797209947 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2747 #2747（owner pool）无未满足前置，updated=1797212361 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2748 #2748（owner pool）无未满足前置，updated=1797212371 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2750 #2750（owner pool）无未满足前置，updated=1797212495 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2762 #2762（owner pool）无未满足前置，updated=1797213016 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2766 #2766（owner pool）无未满足前置，updated=1797213701 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2769 #2769（owner pool）无未满足前置，updated=1797213878 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2784 #2784（owner pool）无未满足前置，updated=1797216195 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2791 #2791（owner pool）无未满足前置，updated=1797217095 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 2804 #2804（owner pool）无未满足前置，updated=1797217798 起超 3 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [blocker_idle] 板行 2311 #2311（owner pool）等 #2702（owner bai4，doing）已 350 分钟，#2702 自 updated 起静默 139 分钟（owner bai4）
-  - 建议：催 bai4 推进或收口 #2702（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2332 #2332（owner bai10）等 #2719（owner pool，ready）已 159 分钟，#2719 自 updated 起静默 324 分钟；下游共 3 行受影响（#2077、#2305、#2332）（owner pool）
-  - 建议：催 pool 推进或收口 #2719（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2496 #2496（owner bai4）等 #2755（owner bai3，doing）已 162 分钟，#2755 自 updated 起静默 147 分钟（owner bai3）
-  - 建议：催 bai3 推进或收口 #2755（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2496 #2496（owner bai4）等 #2769（owner pool，ready）已 162 分钟，#2769 自 updated 起静默 258 分钟（owner pool）
-  - 建议：催 pool 推进或收口 #2769（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2496 #2496（owner bai4）等 #2791（owner pool，ready）已 162 分钟，#2791 自 updated 起静默 205 分钟（owner pool）
-  - 建议：催 pool 推进或收口 #2791（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2548 #2548（owner bai10）等 #2804（owner pool，ready）已 158 分钟，#2804 自 updated 起静默 193 分钟；下游共 3 行受影响（#2548、#2642、#2666）（owner pool）
-  - 建议：催 pool 推进或收口 #2804（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2642 #2642（owner pool）等 #2804（owner pool，ready）已 192 分钟，#2804 自 updated 起静默 193 分钟；下游共 3 行受影响（#2548、#2642、#2666）（owner pool）
-  - 建议：催 pool 推进或收口 #2804（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2666 #2666（owner bai10）等 #2706（owner pool，ready）已 158 分钟，#2706 自 updated 起静默 348 分钟（owner pool）
+- [blocker_idle] 板行 2666 #2666（owner pool）等 #2706（owner pool，ready）已 667 分钟，#2706 自 updated 起静默 1098 分钟（owner pool）
   - 建议：催 pool 推进或收口 #2706（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2666 #2666（owner bai10）等 #2804（owner pool，ready）已 158 分钟，#2804 自 updated 起静默 193 分钟；下游共 3 行受影响（#2548、#2642、#2666）（owner pool）
-  - 建议：催 pool 推进或收口 #2804（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2674 #2674（owner bai3）等 #2638（owner bai8，doing）已 261 分钟，#2638 自 updated 起静默 152 分钟（owner bai8）
-  - 建议：催 bai8 推进或收口 #2638（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 2705 #2705（owner pool）等 #2704（owner pool，ready）已 349 分钟，#2704 自 updated 起静默 349 分钟；下游共 9 行受影响（#1497、#1503、#1891、#2241、#2405、#2406、#2651、#2705、#2761）（owner pool）
+- [blocker_idle] 板行 2705 #2705（owner pool）等 #2704（owner pool，ready）已 1099 分钟，#2704 自 updated 起静默 1099 分钟；下游共 9 行受影响（#1497、#1503、#1891、#2241、#2405、#2406、#2651、#2705、#2761）（owner pool）
   - 建议：催 pool 推进或收口 #2704（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [pr_no_review_row] （trpg#393）trpg#393 无待审行（PR 开着没人审）（owner pool）
-  - 建议：文员对账应已补行；仍缺则手工落待审行（kind=review、ref 指向该 PR）
-- [board_gh_conflict] 板行 2638 （ops#444）ops#444 已合入但行 #2638 未 done（owner bai8）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
-- [board_gh_conflict] 板行 2678 （math#63）math#63 已合入但行 #2678 未 done（owner pool）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
-- [board_gh_conflict] 板行 2752 （trpg#389）trpg#389 已合入但行 #2752 未 done（owner bai6）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
-- [board_gh_conflict] 板行 2755 （btc#25）btc#25 已合入但行 #2755 未 done（owner bai3）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
-- [board_gh_conflict] 板行 2839 （btc#26）btc#26 已合入但行 #2839 未 done（owner bai0）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
-- [pr_changes_no_rework] （trpg#392）trpg#392 已打回（/verdict changes@a86090f8）但作者 bai4 名下无活行、亦无待审行——结论只落评论，返工无人欠（owner bai4）
-  - 建议：给作者 bai4 落返工行（kind=work、ref 指向 trpg#392、行内指到打回评论）；作者交件时须同落复审行
-- [zombie_issue] 板行 2779 （ops#415）ops#415 板行全 done（15 行）但 issue 仍 open「[设计拆分·M5b] 世界丰富：五维度扩写＋入典常态化＋回流通道（硬依赖 M5a」（owner pool）
-  - 建议：点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后
 
-## 预期等待 4 项（不计卡住数）
+## 预期等待 3 项（不计卡住数）
 
-- [expected_waiting] 板行 2561 #2561（owner pool）not_before 未到，下游 0 行预期等待（用户批准长等，出处 by940528-sudo/muse-ops#443 关闭条件明定：影子期全窗口至 2027-01-01＋额度重置后首周复测，事件驱动非纯等待），not_before=1798729200，下游 无（owner pool）
-  - 建议：到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁
-- [expected_waiting] 板行 2697 #2697（owner pool）not_before 未到，下游 3 行预期等待（用户批准长等，出处 by940528-sudo/muse-ops#300 关闭条件明定一周验收：切换 PR by940528-sudo/muse-pings#122 于 2026-12-13T18:44:12Z 合入，一周窗至 2026-12-21 03:44 JST，事件驱动非纯等待），not_before=1797792240，下游 #1490、#1491、#1500（owner pool）
-  - 建议：到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁
 - [expected_waiting] 板行 2704 #2704 广播行按设计不认领，等全队各自办完回帖后关行，broadcast_deadline=1797294821（超 24h 未关再报）（owner pool）
   - 建议：勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed
 - [expected_waiting] 板行 2706 #2706 广播行按设计不认领，等全队各自办完回帖后关行，broadcast_deadline=1797294895（超 24h 未关再报）（owner pool）
+  - 建议：勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed
+- [expected_waiting] 板行 3235 #3235 广播行按设计不认领，等全队各自办完回帖后关行，broadcast_deadline=1797356526（超 24h 未关再报）（owner pool）
   - 建议：勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。开关 patrol-mode.txt（script/off）。
