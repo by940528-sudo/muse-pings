@@ -753,8 +753,15 @@ def main(argv=None):
                      or iolive.REPO)
         _st, tree = team_transport.call_api(
             "GET", repo_full, "git/trees/HEAD?recursive=1")
+        # CAS 配对（板行 3335）：board 行内容取开局同步的本地快照
+        # （load_board(board_dir)），其 blob sha 必须由同一快照文件
+        # 本地现算——旧路在此现取远端 HEAD 树 sha 配快照旧行，
+        # 并发 done 恰落两读之间时新 sha＋旧行整行写回、已 done 行
+        # 被计轮等元数据更新复活（2026-12-15 板行 3331 实发）。
+        # transfer/ 删除无本地快照行内容、只删文件，仍用远端树 sha。
         shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
-                if x.get("path", "").startswith(("board/", "transfer/"))}
+                if x.get("path", "").startswith("transfer/")}
+        shas.update(iolive.snapshot_shas(board_dir))
         writer = iolive.BoardWriter(_RestTransport())
         writer.archived_ids = teamlib.archived_ids_in_dir(
             os.path.join(repo_root, "board-archive"))

@@ -22,10 +22,19 @@
   只重试一次；非冲突错误不重试。整轮退出分级见 grade_round()：
   个别行失败只警告退出 0，全灭/系统性错误才退出 1——失败行靠下一
   轮幂等重规划自愈，不许整轮判红放大成假事故，也不许静默吞。
+- CAS 配对（板行 3335）：rows 与 shas 必须同源同一快照。2026-12-15
+  实发：行内容取 workflow 开局同步的本地快照、blob sha 却在落盘时
+  现取远端 HEAD 树，done 提交恰落两读之间时新 sha 配旧行整行写回，
+  已 done 行被计轮更新复活回 doing。board 的 sha 一律由快照文件
+  本地现算（snapshot_shas），与行内容天然配对；并发改动必撞 409
+  走重读合并。合并亦守终态：重读行已 done 而快照未 done 时，元数据
+  更新只合并 meta 增量，不许改 state/lease_until/holder/owner
+  （整类同窗写同口径，不只计轮一条）。
 
 行文件读写：读走调用方给的快照（rows＋shas，与 team read_state 同形），
 写走 transport.put_contents(REPO, board/<id>.tsv, dump_row, msg, sha)。
 """
+import hashlib
 import os
 import re
 import sys
@@ -105,17 +114,62 @@ def _note_meta(existing_meta, draft):
     return teamlib.fmt_meta(meta)
 
 
-def _done_meta(existing_meta, action, now):
+def snapshot_shas(board_dir, prefix="board"):
+    """快照目录 *.tsv -> {f"{prefix}/<name>": git blob sha}，由文件
+    字节本地现算（sha1("blob <len>\\0"+bytes)，与 GitHub blob sha
+    同算法）。CAS 的 sha 必须与 rows 同源同一快照（板行 3335）：
+    拿落盘时现取的远端 sha 配快照旧行，等于无条件整行覆盖，并发
+    done 会被元数据更新复活。目录不存在回 {}（写时无 sha、撞
+    422/409 进 failed 出声，不静默覆盖）。"""
+    out = {}
+    if not board_dir or not os.path.isdir(board_dir):
+        return out
+    for name in sorted(os.listdir(board_dir)):
+        if not name.endswith(".tsv"):
+            continue
+        with open(os.path.join(board_dir, name), "rb") as f:
+            data = f.read()
+        out[f"{prefix}/{name}"] = hashlib.sha1(
+            b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+    return out
+
+
+def _merge_meta_delta(base_meta, target_meta, fresh_meta):
+    """meta 三方合并：只把 target 相对 base 的增量（改/增/删键）
+    重放到 fresh 上，fresh 里并发写入的其它键原样保留。计划层给的
+    update.set.meta 是按快照行拼的整串，冲突重放时整串覆盖会抹掉
+    并发 meta（如 done_by/verdict），故只重放增量（板行 3335）。"""
+    base = teamlib.parse_meta(base_meta or "")
+    target = teamlib.parse_meta(target_meta or "")
+    merged = teamlib.parse_meta(fresh_meta or "")
+    for k, v in target.items():
+        if base.get(k) != v:
+            merged[k] = v
+    for k in base:
+        if k not in target:
+            merged.pop(k, None)
+    return teamlib.fmt_meta(merged)
+
+
+def _done_meta(existing_meta, action, now, base_meta=None,
+               preserve_done=False):
     """文员销行 meta 单点留痕（板行 2671）：一切 row-done 落盘
     必记 done_by/done_at/done_reason（理由取动作 text，缺时退
     draft/kind），不许无理由销账——此前 text 只进日志、meta 无
     销账理由，误销无从追责（muse-pings#121 板行 2658）。动作
     自带 update.set.meta（如 /verdict 收口的 verdict/verdict_by）
-    同批合并落盘，不再被 done 分支吞掉；draft 仍走 note 键。"""
+    同批合并落盘，不再被 done 分支吞掉；draft 仍走 note 键。
+    base_meta 在位时 upd meta 只重放相对快照的增量（冲突重读合并，
+    不抹并发键）；preserve_done（重读行已被并发置 done）时保留
+    既有 done_by/done_at/done_reason，不改写销账事实。"""
     meta = teamlib.parse_meta(existing_meta or "")
     upd = ((action.get("update") or {}).get("set") or {})
     if upd.get("meta"):
-        meta.update(teamlib.parse_meta(upd["meta"]))
+        if base_meta is None:
+            meta.update(teamlib.parse_meta(upd["meta"]))
+        else:
+            meta = teamlib.parse_meta(_merge_meta_delta(
+                base_meta, upd["meta"], existing_meta))
     draft = action.get("draft")
     if draft:
         note = " ".join(str(draft).split())
@@ -127,9 +181,12 @@ def _done_meta(existing_meta, action, now):
                           or action.get("kind") or "row-done").split())
     if len(reason) > 300:
         reason = reason[:297] + "..."
-    meta["done_by"] = "clerk"
-    meta["done_at"] = str(now)
-    meta["done_reason"] = reason
+    # preserve_done：行已被并发置 done（team 侧 done 不写 done_by，
+    # 故不以 done_by 在位为条件），不冒记 clerk 销账事实。
+    if not preserve_done:
+        meta["done_by"] = "clerk"
+        meta["done_at"] = str(now)
+        meta["done_reason"] = reason
     return teamlib.fmt_meta(meta)
 
 
@@ -209,6 +266,13 @@ class BoardWriter:
         失败逐项进 failed 出声，不静默丢弃。"""
         rows = [dict(r) for r in rows]
         by_id = {r["id"]: r for r in rows}
+        # 规划快照 base（板行 3335 自审必改）：全部动作都对同一
+        # 快照规划，守卫与 meta 增量的 base 必须固定取快照值，
+        # 不能取执行时已被同批前一动作改写的 by_id 行——否则同轮
+        # 先 close 置 done、后租约回收 update 时 base 已是 done、
+        # 守卫失效，done 被同批动作复活；rounds 先落、lease 后写
+        # 时 rounds 还会被当删键抹掉。
+        base_by_id = {r["id"]: (r["state"], r.get("meta")) for r in rows}
         written, skipped_dup, failed, failed_detail = [], [], [], []
         closed, commented, comment_skipped = [], [], []
         patched, patch_skipped = [], []
@@ -355,16 +419,28 @@ class BoardWriter:
                     failed.append(a["done"])
                     continue
 
-                def _mark_done(r, _a=a):
+                base_state, base_meta = base_by_id.get(
+                    row["id"], (row["state"], row.get("meta")))
+
+                def _mark_done(r, _a=a, _bs=base_state, _bm=base_meta):
                     # update.set 的非 meta 字段同批落（如 lease
                     # 清理）；meta 走 _done_meta 合并＋销行理由
-                    # 单点留痕（板行 2671）。
+                    # 单点留痕（板行 2671）。冲突重读行已被并发置
+                    # done（快照未 done）时保留其 lease/holder 与
+                    # 销账事实，只合并 meta 增量（板行 3335）。
+                    already = r["state"] == "done" and _bs != "done"
                     for k, v in ((_a.get("update") or {})
                                  .get("set") or {}).items():
-                        if k not in ("meta", "state"):
-                            r[k] = v
+                        if k in ("meta", "state"):
+                            continue
+                        if already and k in ("lease_until", "holder",
+                                             "owner", "gen"):
+                            continue
+                        r[k] = v
                     r["state"] = "done"
-                    r["meta"] = _done_meta(r.get("meta"), _a, now)
+                    r["meta"] = _done_meta(r.get("meta"), _a, now,
+                                           base_meta=_bm,
+                                           preserve_done=already)
                     r["updated"] = now
 
                 sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
@@ -548,14 +624,37 @@ class BoardWriter:
                     failed.append(upd["id"])
                     continue
                 upd_set = dict(upd.get("set") or {})
+                base_state, base_meta = base_by_id.get(
+                    row["id"], (row["state"], row.get("meta")))
 
-                def _apply_upd(r, _set=upd_set, _draft=a.get("draft")):
-                    s = dict(_set)
-                    if _draft:
-                        s["meta"] = _note_meta(
-                            s.get("meta", r.get("meta")), _draft)
-                    for k, v in s.items():
+                def _apply_upd(r, _set=upd_set, _draft=a.get("draft"),
+                               _bs=base_state, _bm=base_meta):
+                    # 元数据更新不得复活已 done 行（板行 3335，整类
+                    # 同窗写）：现行行已 done 而规划快照未 done
+                    # （并发 done 先落，或同批前一动作刚置 done）
+                    # 时，只合并 meta 增量，state/lease_until/
+                    # holder/owner/gen（租约代次同属生命周期字段）
+                    # 保留现行终态值；meta 一律三方增量合并，不整串
+                    # 覆盖并发键（同键双改时本轮增量胜、last-writer，
+                    # 计轮靠 rounds_src 下轮重计自愈）。快照本就
+                    # done 的行（如计轮载体）不受此限，照常更新。
+                    # 防整行覆盖靠 CAS 配对（snapshot_shas）保证
+                    # 并发改动必撞 409、重读后进到这里。
+                    resurrect_guard = (r["state"] == "done"
+                                       and _bs != "done")
+                    for k, v in _set.items():
+                        if k == "meta":
+                            continue
+                        if resurrect_guard and k in (
+                                "state", "lease_until", "holder",
+                                "owner", "gen"):
+                            continue
                         r[k] = v
+                    if "meta" in _set:
+                        r["meta"] = _merge_meta_delta(
+                            _bm, _set["meta"], r.get("meta"))
+                    if _draft:
+                        r["meta"] = _note_meta(r.get("meta"), _draft)
                     r["updated"] = now
 
                 sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
