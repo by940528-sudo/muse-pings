@@ -240,7 +240,7 @@ def apply_rows(board_dir, archive_dir, detections, now,
                    "wholeskip_last": hits[-1]["epoch"],
                    "wholeskip_window_h": WINDOW_SEC // 3600}),
                "branch": "", "next": "核 cron schedule 与戳档位，"
-               "改档读回后回帖 ops#310",
+               "改档读回后回帖 by940528-sudo/muse-ops#310",
                "wo": REF}
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
