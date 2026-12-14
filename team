@@ -25,6 +25,9 @@
       round_gap: <与本人上一戳的间隔秒数，无上一戳写 none>
       next_interval_min: <15 或 45，本轮机算的预定任务档位，ops#196>
     文员按 team_ver / round_gap 标版本旧与间隔异常（收敛稿 §2 第 13 条）。
+    v41 起删 stuck 两型 PR 判据与 row_author 标题推断
+    （by940528-sudo/muse-ops#300 子单 2D-B：只认 meta author
+    机械键，derive 义务替代呈现）。
     v40 起评审链派生单轨（by940528-sudo/muse-ops#300 子单 2D-A：
     删回滚开关 review-chain-mode，文员不再预落评审行，义务恒由
     derive 派生进收件箱与池）。
@@ -185,7 +188,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v40"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v40＝by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关 review-chain-mode 与文员落行判读生成器（评审链派生单轨：next 收件箱/池认领恒派生，clerk 不再预落待审/返工/复审/CI 返工/审催行，存量行收尾与对账其余职责保留）；v39＝板行 2816 裁定 A（by940528-sudo/muse-pings#132）存量引用型 meta 订正命令 correct-meta（白名单 superseded_by/rewired_to/supersedes/rewired_from、CAS 写 gen 不动、--reason 链接出处必填、corrected_* 留痕、目标存在/互指/禁自指成环/no-op 硬拒、互指豁免显式参数记 meta、done 行可订正）；v38＝by940528-sudo/muse-ops#462 用户评论 @ 点名行（clerk 无署名判据落行、next 续航包/池呈现置顶）；v37＝by940528-sudo/muse-ops#437 板行 2422 REST 打点（team_transport 收口分桶计数＋本机计数文件按限额窗滚动＋戳尾 rest_delta/rest_used/rest_rem 增量捎带＋文员/worldbuild 计数随既有提交捎带，打点零新增 REST）；v36＝by940528-sudo/muse-ops#297 评审链派生驱动切换（next 收件箱呈现＋本地现算兜底、team claim <ref> 池认领落租约行撤池、30 分钟超时扩呈现、冲突挂起呈现；clerk/review-chain-mode=legacy 回滚文员落行）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v41"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v41＝by940528-sudo/muse-ops#300 板行 3053 删 stuck 两型 PR 判据与 row_author 标题推断（只认 meta author 机械键，derive 义务替代呈现，QUERY_SCHEMA_VER=8）；v40＝by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关 review-chain-mode 与文员落行判读生成器（评审链派生单轨：next 收件箱/池认领恒派生，clerk 不再预落待审/返工/复审/CI 返工/审催行，存量行收尾与对账其余职责保留）；v39＝板行 2816 裁定 A（by940528-sudo/muse-pings#132）存量引用型 meta 订正命令 correct-meta（白名单 superseded_by/rewired_to/supersedes/rewired_from、CAS 写 gen 不动、--reason 链接出处必填、corrected_* 留痕、目标存在/互指/禁自指成环/no-op 硬拒、互指豁免显式参数记 meta、done 行可订正）；v38＝by940528-sudo/muse-ops#462 用户评论 @ 点名行（clerk 无署名判据落行、next 续航包/池呈现置顶）；v37＝by940528-sudo/muse-ops#437 板行 2422 REST 打点（team_transport 收口分桶计数＋本机计数文件按限额窗滚动＋戳尾 rest_delta/rest_used/rest_rem 增量捎带＋文员/worldbuild 计数随既有提交捎带，打点零新增 REST）；v36＝by940528-sudo/muse-ops#297 评审链派生驱动切换（next 收件箱呈现＋本地现算兜底、team claim <ref> 池认领落租约行撤池、30 分钟超时扩呈现、冲突挂起呈现；clerk/review-chain-mode=legacy 回滚文员落行）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1437,26 +1440,15 @@ is_review_row = teamlib.is_review_row
 
 
 def row_author(r, members=None):
-    """审查行作者的本地机械推断（用于 next 呈现分段与 claim 防自审
-    硬拦截，不作审查结论依据）：1) meta 的 author= 键；2) 标题里
-    「分支 <代号>/」；3) 标题里 [<代号>] 标签（PR 标题的作者前缀
-    惯例）；4) 标题里「作者 <代号>」写法；5) 标题里「（<代号>，」
-    写法。推不出返回 None——未知不挡行，宁可多呈现不可错杀。
-    members 为 derive_members 现算集合（调用点有板/戳时必传，meta
-    作者认现算集）；无上下文时 meta 作者认 MEMBER_SHAPE 形状。
-    代号形状用 bai\\d+ 不写死编号段，新人自动可认。"""
+    """审查行作者的机械键（next 呈现分段与 claim 防自审硬拦截）：
+    只认 meta 的 author= 键（板行 3053 删标题推断四式，derive
+    义务为替代呈现）。推不出返回 None——未知不挡行。members 为
+    derive_members 现算集合（调用点有板/戳时必传）；无上下文时
+    meta 作者认 MEMBER_SHAPE 形状。"""
     a = teamlib.parse_meta(r.get("meta") or "").get("author")
     if a and (a in members if members is not None
               else bool(re.fullmatch(teamlib.MEMBER_SHAPE, a))):
         return a
-    title = r.get("title") or ""
-    for pat in (r"分支\s*(bai\d+)/",
-                r"\[(bai\d+)\]",
-                r"作者\s*[:：=]?\s*(bai\d+)\b",
-                r"[（(]\s*(bai\d+)\s*[,，]"):
-        m = re.search(pat, title)
-        if m:
-            return m.group(1)
     return None
 
 
@@ -1483,7 +1475,7 @@ def pool_split(pool_rows, me, qn, t, members=None):
     测试可断言）；接不了段同序。只影响呈现，不改任何行数据。
     接不了判据（复用 teamlib 口径）：
     - me 在 teamlib.AUTO_ASSIGN_EXCLUDED（bai0 不接池行，只走点名行）；
-    - 审查行且作者＝me（防自审，作者推断见 row_author）；
+    - 审查行且作者＝me（防自审，作者机械键见 row_author）；
     - 查看者已超 √t 软线（qn 为 teamlib.quota_numbers 的四数；
       qn 为 None＝额度 unknown，按第 5 步中间路径放行，不挡）。"""
     over = qn is not None and qn[0] > qn[2]
@@ -3266,8 +3258,8 @@ def cmd_load(me, who, as_json=False):
 
 
 def cmd_stuck(me, as_json=False, strict=False):
-    """查询面 stuck（只读）：板侧谓词＋跨仓 PR 无行＋板/GitHub
-    打架＋ops#131 两型（打回无人返工／新头无人复审），一次列全。
+    """查询面 stuck（只读）：板侧谓词＋板/GitHub 打架＋僵尸单，
+    一次列全（待审/返工/复审看 derive 义务呈现）。
     --strict 有卡住项退出码 1（供巡查脚本消费）。"""
     import boardsnap
     import ghread
@@ -3293,16 +3285,8 @@ def cmd_stuck(me, as_json=False, strict=False):
             refs.add(r["ref"])
     gh = {ref: ghread.ref_status(transport.call_api, ref)
           for ref in sorted(refs)}
-    facts = []
-    for repo_name, entry in xrepo.items():
-        if "error" in entry:
-            continue
-        for pr in entry.get("open_prs") or ():
-            ref = teamlib.make_ref(repo_name, pr["number"])
-            facts.append(ghread.pr_facts(transport.call_api, ref,
-                                         pr.get("title") or ""))
     res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo,
-                                 gh_by_ref=gh, pr_facts=facts)
+                                 gh_by_ref=gh)
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
