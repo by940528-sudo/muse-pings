@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", ".."))
 import patrol  # noqa: E402
 import teamlib  # noqa: E402
+import wholeskip  # noqa: E402
 
 NOW = 1796900000
 FINDING = {"category": "blocker_idle", "row_id": 20, "owner": "bai6",
@@ -186,6 +187,26 @@ class InboxBoardTest(unittest.TestCase):
         self.assertEqual(act["action"], "none")
         self.assertEqual(teamlib.load_board_dir(self.board)[0]["state"],
                          "doing")
+
+    def test_whole_skip_inbox_section_and_hash(self):
+        # 板行 3294：整跳检出进收件箱且参与哈希（检出变化
+        # 触发重写，无检出不渲染整跳段）
+        ws = wholeskip.summarize({"bai7": [
+            {"epoch": NOW, "gap_sec": 2700, "gap_multiple": 3,
+             "prev_interval_min": 15}] * 3})
+        changed, inbox = patrol.write_inbox(
+            self.inbox, CLEAN, False, [], NOW, whole_skip=ws)
+        self.assertTrue(changed)
+        self.assertEqual(
+            inbox["whole_skip"]["members"]["bai7"]["count_24h"], 3)
+        with open(os.path.join(self.inbox, "patrol.md")) as f:
+            md = f.read()
+        self.assertIn("整跳检出", md)
+        self.assertIn("bai7：整跳 3 次/24h", md)
+        changed2, _ = patrol.write_inbox(
+            self.inbox, CLEAN, False, [], NOW + 1800,
+            whole_skip=wholeskip.summarize({}))
+        self.assertTrue(changed2)
 
     def test_rest_delta_and_unknown(self):
         before = {"used": 100, "remaining": 4900, "reset": 999}

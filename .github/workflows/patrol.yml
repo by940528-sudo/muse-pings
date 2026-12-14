@@ -47,6 +47,9 @@ jobs:
           INPUT_MODE: ${{ inputs.mode }}
         run: |
           git pull -q --ff-only origin main || true
+          # 整跳检出读 stamps 分支戳史（板行 3294）：显式 fetch
+          # 保证 origin/stamps 可读，失败让 workflow 红不静默。
+          git fetch -q origin stamps:refs/remotes/origin/stamps
           ARGS="--emit-row"
           if [ -n "$INPUT_MODE" ] && [ "$INPUT_MODE" != "from-file" ]; then
             ARGS="$ARGS --mode $INPUT_MODE"
@@ -58,6 +61,8 @@ jobs:
           echo "patrol exit=$rc" >> "$GITHUB_STEP_SUMMARY"
           grep '^patrol_rest ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           grep '^巡查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^patrol_wholeskip ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^整跳行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           # 0=空/off 不落行；10=非空已落池异常行；
           # 其余（2=开关非法等）让 workflow 红，不静默。
           case "$rc" in
