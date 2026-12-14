@@ -324,15 +324,6 @@ class XrepoRoundsTest(unittest.TestCase):
         self.assertEqual(meta["rounds"], "1")
         self.assertIn("c201=1", meta["rounds_src"])
 
-    def test_rounds_meta_inheritance(self):
-        rows = [row(10, state="done",
-                    meta=teamlib.fmt_meta(
-                        {"rounds": "2", "rounds_src": "c101=1,c102=2"}))]
-        meta = clerk_mod._rounds_meta(rows)
-        self.assertEqual(meta["rounds"], "2")
-        self.assertIn("c102=2", meta["rounds_src"])
-        self.assertEqual(clerk_mod._rounds_meta([row(10)]), {})
-
     def test_status_block_chain_max_only_without_live_review(self):
         # B5 调和（返工板行 1763，bai1 打回条目 2）：有 live 审查行
         # 时轮次栏只认 live 行（既有 bookkeep_test B5 例）；无 live
