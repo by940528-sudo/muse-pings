@@ -94,23 +94,30 @@ class ModeTest(unittest.TestCase):
 
     def test_env_and_cli_precedence(self):
         self.assertEqual(
-            patrol.resolve_mode(env={"TEAM_PATROL_MODE": "legacy"}),
-            "legacy")
-        self.assertEqual(
-            patrol.resolve_mode("off", env={"TEAM_PATROL_MODE": "legacy"}),
+            patrol.resolve_mode(env={"TEAM_PATROL_MODE": "off"}),
             "off")
+        self.assertEqual(
+            patrol.resolve_mode("script",
+                                env={"TEAM_PATROL_MODE": "off"}),
+            "script")
 
     def test_mode_file_with_comment(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "patrol-mode.txt")
             with open(p, "w") as f:
-                f.write("# 开关\nlegacy\n")
+                f.write("# 开关\noff\n")
             self.assertEqual(patrol.resolve_mode(env={}, mode_file=p),
-                             "legacy")
+                             "off")
 
     def test_invalid_mode_raises(self):
         with self.assertRaises(ValueError):
             patrol.resolve_mode(env={"TEAM_PATROL_MODE": "banana"})
+
+    def test_legacy_mode_retired(self):
+        # ops#310 删除清单：旧 LLM 扫板 legacy 路径已退役，
+        # 开关再写 legacy 必须报错、不静默回旧巡查。
+        with self.assertRaises(ValueError):
+            patrol.resolve_mode(env={"TEAM_PATROL_MODE": "legacy"})
 
 
 class InboxBoardTest(unittest.TestCase):
@@ -215,11 +222,8 @@ class MainTest(unittest.TestCase):
         with open(os.path.join(root, "inbox", "patrol.json")) as f:
             self.assertTrue(json.load(f)["wake"])
 
-    def test_main_legacy_and_off(self):
+    def test_main_off(self):
         root = self._root_with_stub_team(DIRTY, 1)
-        self.assertEqual(
-            patrol.main(["--root", root, "--mode", "legacy"]),
-            patrol.EXIT_LEGACY)
         self.assertEqual(
             patrol.main(["--root", root, "--mode", "off"]),
             patrol.EXIT_EMPTY)
