@@ -84,6 +84,18 @@
       "error": "...",        # 该仓读取失败时只有此键
       "degraded": [...]}}    # 截断/非 list 逐项降级说明，planner 披露
 plan 侧只消费快照，不感知来源（与 GhSource 同分工）。
+
+REST 压量（by940528-sudo/muse-ops#452，打点定位承接 #437）：
+注入 graphql 传输时快照批量读走 GraphQL 池（与 REST 分开计额）：
+各仓开放/关闭 Issue 与 PR 列表、评论、头提交、base_ref 一次
+查询取齐（分页续查同走 GraphQL）；REST 只留两件 GraphQL 给不了
+的——开放 PR 逐张 pulls/{n} 取 mergeable_state（CI 红判读靠它，
+GraphQL mergeable 只有冲突口径）与 check-runs（每仓只探第一张，
+403 后本轮其余不再试，权限恢复下轮探针即发现）。GraphQL 任一
+仓失败整轮回退下方 REST 全量快照（保不卡单优先于省量），回退
+原因记 last_fallback 供调用方日志披露，不进 degraded 免刷行。
+未注入 graphql（单测/ghread）走 REST 路径，同享 pulls/commits
+同轮去重与 check-runs 每仓探一次。
 """
 import os
 import re
@@ -109,11 +121,17 @@ class XRepoSource:
     """只读跨仓源。api 为 (method, repo_full, path) -> (status, data)，
     与 GhSource 同注入法（单测可注入假 api）。"""
 
-    def __init__(self, api=None):
+    def __init__(self, api=None, graphql=None):
         if api is None:
             import team_transport
             api = team_transport.call_api
+            if graphql is None:
+                graphql = team_transport.call_graphql
         self._api = api
+        self._graphql = graphql
+        self.last_fallback = ""
+        self._pull_cache = {}
+        self._commit_ts_cache = {}
 
     def _get(self, repo_full, path):
         status, data = self._api("GET", repo_full, path)
@@ -156,7 +174,45 @@ class XRepoSource:
             nums += ghsource.linked_issue_numbers(text)
         return list(dict.fromkeys(nums))
 
+    def _pull(self, repo, n):
+        """pulls/{n} 同轮去重：verdict 头、CI 头、merged base_ref
+        三处消费同一响应，一轮只取一次（ops#452）。失败不缓存，
+        各消费处按原口径各自降级。"""
+        key = (repo, n)
+        if key not in self._pull_cache:
+            self._pull_cache[key] = self._get(
+                f"{OWNER}/{repo}", f"pulls/{n}") or {}
+        return self._pull_cache[key]
+
+    def _commit_ts(self, repo, sha):
+        """头提交时刻同轮去重（同 sha 只取一次，ops#452）。"""
+        key = (repo, sha)
+        if key not in self._commit_ts_cache:
+            cd = self._get(f"{OWNER}/{repo}", f"commits/{sha}") or {}
+            commit = cd.get("commit") or {}
+            self._commit_ts_cache[key] = (
+                (commit.get("committer") or {}).get("date")
+                or (commit.get("author") or {}).get("date") or "")
+        return self._commit_ts_cache[key]
+
     def build_snapshot(self, repos=XREPO_REPOS, now=None):
+        """快照入口：注入 graphql 时先走 GraphQL 挪池路径，任一
+        失败整轮回退 REST 全量（last_fallback 记原因）；未注入
+        直接 REST。两路产出同形，plan 侧不感知。"""
+        self._pull_cache = {}
+        self._commit_ts_cache = {}
+        self.last_fallback = ""
+        if self._graphql is not None:
+            try:
+                return self._build_snapshot_graphql(repos=repos,
+                                                     now=now)
+            except Exception as e:
+                self.last_fallback = f"{type(e).__name__}: {e}"
+                self._pull_cache = {}
+                self._commit_ts_cache = {}
+        return self._build_snapshot_rest(repos=repos, now=now)
+
+    def _build_snapshot_rest(self, repos=XREPO_REPOS, now=None):
         """各仓现状快照。now 为 epoch 秒（已合入 PR 的回看窗起点由此算）。
         单仓失败 -> 该仓 {"error": 说明}，其余仓照常。"""
         import ghsource
@@ -226,7 +282,7 @@ class XRepoSource:
         self._pr_checks_extras(snap)
         return snap
 
-    def _pr_checks_extras(self, snap):
+    def _pr_checks_extras(self, snap, known_heads=None):
         """CI 红提醒证据面补齐（全仓开放 PR）：逐 PR 补 pulls 状态
         （mergeable_state＋头 sha）与头提交时刻，并尝试 check-runs
         精确读数。实测（2026-12-13）全队细粒度令牌与 CLERK_GH_TOKEN
@@ -239,24 +295,30 @@ class XRepoSource:
         披露（每轮必现、披露即噪音），只记 checks_error 状态码
         交 planner 退持续判读；pulls 本身读失败记 None＋降级
         披露，planner 本轮跳过该 PR，不拿未知状态落行。"""
+        known_heads = known_heads or {}
         for repo, entry in snap.items():
             if not entry or entry.get("error"):
                 continue
             full = f"{OWNER}/{repo}"
+            # check-runs 每仓只探第一张（ops#452）：令牌无 Checks
+            # 权限是仓级事实，逐 PR 重试 403 是纯烧共享池；探针
+            # 失败后本轮其余 PR 直接记同一错误，权限恢复下轮
+            # 探针即发现。探针成功（本仓 github.token）才逐张取。
+            probe_error = None
             for pr in entry.get("open_prs") or []:
                 n = pr.get("number")
                 if n is None:
                     continue
                 try:
-                    d = self._get(full, f"pulls/{n}") or {}
+                    d = self._pull(repo, n)
                     sha = (d.get("head") or {}).get("sha") or ""
                     if not sha:
                         raise RuntimeError("pulls 响应无 head sha")
-                    cd = self._get(full, f"commits/{sha}") or {}
-                    commit = cd.get("commit") or {}
-                    ts = ((commit.get("committer") or {}).get("date")
-                          or (commit.get("author") or {}).get("date")
-                          or "")
+                    known = known_heads.get((repo, n))
+                    if known and known[0] == sha and known[1]:
+                        ts = known[1]  # GraphQL 已给头时刻，免 commits
+                    else:
+                        ts = self._commit_ts(repo, sha)
                 except Exception as e:
                     entry["pr_checks"][str(n)] = None
                     entry["degraded"].append(
@@ -265,6 +327,15 @@ class XRepoSource:
                         f"本轮跳过该 PR")
                     continue
                 checks, checks_error = None, ""
+                if probe_error is not None:
+                    entry["pr_checks"][str(n)] = {
+                        "sha": sha, "ts": ts,
+                        "mergeable_state": d.get("mergeable_state") or "",
+                        "checks": None, "checks_error": probe_error}
+                    _hb = (d.get("head") or {}).get("ref") or ""
+                    if _hb:
+                        entry["pr_checks"][str(n)]["head_branch"] = _hb
+                    continue
                 status, data = self._api(
                     "GET", full, f"commits/{sha}/check-runs")
                 if status == 200 and isinstance(data, dict):
@@ -281,6 +352,7 @@ class XRepoSource:
                     } for c in data.get("check_runs") or []]
                 else:
                     checks_error = str(status)
+                    probe_error = checks_error
                 entry["pr_checks"][str(n)] = {
                     "sha": sha, "ts": ts,
                     "mergeable_state": d.get("mergeable_state") or "",
@@ -329,15 +401,11 @@ class XRepoSource:
                 if not any("/verdict" in c["body"] for c in comments):
                     continue
                 try:
-                    d = self._get(full, f"pulls/{n}") or {}
+                    d = self._pull(repo, n)
                     sha = (d.get("head") or {}).get("sha") or ""
                     if not sha:
                         raise RuntimeError("pulls 响应无 head sha")
-                    cd = self._get(full, f"commits/{sha}") or {}
-                    commit = cd.get("commit") or {}
-                    ts = ((commit.get("committer") or {}).get("date")
-                          or (commit.get("author") or {}).get("date")
-                          or "")
+                    ts = self._commit_ts(repo, sha)
                     entry["pr_heads"][str(n)] = {"sha": sha, "ts": ts}
                     _hb = (d.get("head") or {}).get("ref") or ""
                     if _hb:
@@ -434,7 +502,7 @@ class XRepoSource:
                 continue
             seen_pr.add(key)
             try:
-                d = self._get(f"{OWNER}/{repo}", f"pulls/{pr['number']}") or {}
+                d = self._pull(repo, pr["number"])
                 pr["base_ref"] = (d.get("base") or {}).get("ref") or ""
             except Exception as e:
                 pr["base_ref"] = None
@@ -470,3 +538,258 @@ class XRepoSource:
                     f"（{type(e).__name__}: {e}），斜杠命令扫描"
                     f"本轮跳过该单")
 
+
+    # ---------- GraphQL 挪池路径（ops#452） ----------
+    _GQL_COMMENT_FIELDS = (
+        "databaseId body createdAt url authorAssociation "
+        "author { login }")
+    _GQL_ISSUE_FIELDS = (
+        "id number title body createdAt updatedAt closedAt "
+        "comments(first: 100) @include(if: $issueComments) "
+        "{ totalCount pageInfo { hasNextPage endCursor } "
+        "nodes { %s } }" % _GQL_COMMENT_FIELDS)
+    _GQL_PR_FIELDS = (
+        "id number title body createdAt updatedAt mergedAt closedAt "
+        "headRefOid headRefName baseRefName "
+        "commits(last: 1) { nodes { commit { committedDate } } } "
+        "comments(first: 100) { totalCount "
+        "pageInfo { hasNextPage endCursor } nodes { %s } }"
+        % _GQL_COMMENT_FIELDS)
+    _GQL_CLOSED_PR_FIELDS = (
+        "id number title body createdAt updatedAt mergedAt closedAt "
+        "baseRefName")
+
+    def _gql(self, query, variables):
+        status, data = self._graphql(query, variables)
+        if status != 200 or not isinstance(data, dict):
+            raise RuntimeError(f"GraphQL -> {status}")
+        if data.get("errors"):
+            raise RuntimeError(
+                f"GraphQL errors: {str(data['errors'])[:300]}")
+        if not isinstance(data.get("data"), dict):
+            raise RuntimeError("GraphQL 响应无 data")
+        return data["data"]
+
+    def _gql_connection(self, repo, kind, fields, issue_comments,
+                        since_iso=""):
+        """一仓一连接分页取全（updated 降序）。closed 连接遇
+        窗外条目即停分页；页数超限抛错整轮回退 REST，不拿
+        截断证据判读。"""
+        conn = {
+            "openIssues": "issues(states: OPEN",
+            "closedIssues": "issues(states: CLOSED",
+            "openPrs": "pullRequests(states: OPEN",
+            "closedPrs": "pullRequests(states: [MERGED, CLOSED]",
+        }[kind]
+        nodes, cursor = [], None
+        for _page in range(COMMENTS_MAX_PAGES):
+            after = ", after: $cursor" if cursor else ""
+            uses_var = "$issueComments" in fields
+            query = (
+                "query($owner: String!, $name: String!"
+                + (", $issueComments: Boolean!" if uses_var else "")
+                + (", $cursor: String!" if cursor else "")
+                + ") { repository(owner: $owner, name: $name) { "
+                + kind + ": " + conn
+                + ", first: 100, orderBy: {field: UPDATED_AT, "
+                "direction: DESC}" + after + ") { totalCount "
+                "pageInfo { hasNextPage endCursor } nodes { "
+                + fields + " } } } }")
+            variables = {"owner": OWNER, "name": repo}
+            if uses_var:
+                variables["issueComments"] = issue_comments
+            if cursor:
+                variables["cursor"] = cursor
+            data = self._gql(query, variables)
+            entry = ((data.get("repository") or {}).get(kind)
+                     or {})
+            batch = entry.get("nodes") or []
+            nodes += batch
+            page_info = entry.get("pageInfo") or {}
+            if not page_info.get("hasNextPage"):
+                return nodes
+            if since_iso and batch and (
+                    (batch[-1].get("updatedAt") or "") < since_iso):
+                return nodes  # 降序已出窗，后页只会更旧
+            cursor = page_info.get("endCursor")
+            if not cursor:
+                raise RuntimeError(f"{repo} {kind} 分页无 endCursor")
+        raise RuntimeError(
+            f"{repo} {kind} 超 {COMMENTS_MAX_PAGES * 100} 条分页上限")
+
+    def _gql_comments_all(self, node):
+        """节点评论分页取全；超限抛错由调用方记 None 跳过该单
+        （证据面不全不判，同 REST 口径）。"""
+        conn = node.get("comments") or {}
+        out = list(conn.get("nodes") or [])
+        page_info = conn.get("pageInfo") or {}
+        pages = 1
+        while page_info.get("hasNextPage"):
+            if pages >= COMMENTS_MAX_PAGES:
+                raise RuntimeError(
+                    f"评论超 {COMMENTS_MAX_PAGES * 100} 条分页上限")
+            query = (
+                "query($id: ID!, $cursor: String!) { node(id: $id) { "
+                "... on Issue { comments(first: 100, after: $cursor) "
+                "{ pageInfo { hasNextPage endCursor } nodes { "
+                + self._GQL_COMMENT_FIELDS + " } } } "
+                "... on PullRequest { comments(first: 100, "
+                "after: $cursor) { pageInfo { hasNextPage endCursor } "
+                "nodes { " + self._GQL_COMMENT_FIELDS + " } } } } }")
+            data = self._gql(query, {
+                "id": node.get("id"),
+                "cursor": page_info.get("endCursor")})
+            conn = (data.get("node") or {}).get("comments") or {}
+            out += conn.get("nodes") or []
+            page_info = conn.get("pageInfo") or {}
+            pages += 1
+        return [self._gql_comment_item(c) for c in out]
+
+    @staticmethod
+    def _gql_comment_item(c):
+        return {"id": c.get("databaseId"),
+                "body": c.get("body") or "",
+                "created_at": c.get("createdAt") or "",
+                "html_url": c.get("url") or "",
+                "author_association": c.get("authorAssociation"),
+                "author_login": (c.get("author") or {}).get("login")}
+
+    def _build_snapshot_graphql(self, repos=XREPO_REPOS, now=None):
+        """GraphQL 快照：形状与 REST 路径逐键同形。任一仓查询
+        失败抛错由 build_snapshot 整轮回退 REST；逐项失败
+        （评论分页、关联单补读）记 degraded/None 同 REST 口径。"""
+        import ghsource
+        if now is None:
+            import time
+            now = int(time.time())
+        since_iso = datetime.fromtimestamp(
+            now - MERGED_WINDOW_SEC, timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ")
+        snap = {}
+        known_heads = {}
+        for repo in repos:
+            issue_comments = repo in ("muse-ops", "muse-pings")
+            open_issues = self._gql_connection(
+                repo, "openIssues", self._GQL_ISSUE_FIELDS,
+                issue_comments)
+            closed_issues = [n for n in self._gql_connection(
+                repo, "closedIssues", self._GQL_ISSUE_FIELDS,
+                False, since_iso=since_iso)
+                if (n.get("updatedAt") or "") >= since_iso]
+            open_prs = self._gql_connection(
+                repo, "openPrs", self._GQL_PR_FIELDS, False)
+            closed_prs = [n for n in self._gql_connection(
+                repo, "closedPrs", self._GQL_CLOSED_PR_FIELDS,
+                False, since_iso=since_iso)
+                if (n.get("updatedAt") or "") >= since_iso]
+            entry = {"open_prs": [], "open_issues": [],
+                     "merged_prs": [], "closed_prs": [],
+                     "closed_issues": [], "issue_bodies": {},
+                     "issue_states": {}, "issue_comments": {},
+                     "pr_comments": {}, "pr_heads": {},
+                     "pr_checks": {}, "degraded": []}
+            for n in open_prs:
+                entry["open_prs"].append({
+                    "number": n.get("number"),
+                    "title": n.get("title") or "",
+                    "body": n.get("body") or "",
+                    "merged_at": "",
+                    "base_ref": n.get("baseRefName") or ""})
+                commits = ((n.get("commits") or {}).get("nodes")
+                           or [])
+                ts = ""
+                if commits:
+                    ts = ((commits[-1].get("commit") or {})
+                          .get("committedDate") or "")
+                known_heads[(repo, n.get("number"))] = (
+                    n.get("headRefOid") or "", ts,
+                    n.get("headRefName") or "")
+                try:
+                    comments = self._gql_comments_all(n)
+                except Exception as e:
+                    entry["pr_comments"][str(n.get("number"))] = None
+                    entry["degraded"].append(
+                        f"{repo} PR #{n.get('number')} 评论读取失败"
+                        f"（{type(e).__name__}: {e}），verdict 对账"
+                        f"本轮跳过该 PR")
+                    continue
+                entry["pr_comments"][str(n.get("number"))] = comments
+                if any("/verdict" in c["body"] for c in comments):
+                    sha, ts, branch = known_heads[
+                        (repo, n.get("number"))]
+                    if sha:
+                        head = {"sha": sha, "ts": ts}
+                        if branch:
+                            head["head_branch"] = branch
+                        entry["pr_heads"][str(n.get("number"))] = head
+                    else:
+                        entry["pr_heads"][str(n.get("number"))] = None
+                        entry["degraded"].append(
+                            f"{repo} PR #{n.get('number')} 当前头"
+                            f"读取失败（GraphQL 无 headRefOid），"
+                            f"verdict 对账本轮跳过该 PR")
+            for n in open_issues:
+                entry["open_issues"].append({
+                    "number": n.get("number"),
+                    "title": n.get("title") or "",
+                    "body": n.get("body") or "",
+                    "merged_at": "", "base_ref": "",
+                    "created_at": n.get("createdAt") or ""})
+                if issue_comments:
+                    try:
+                        entry["issue_comments"][
+                            str(n.get("number"))] = \
+                            self._gql_comments_all(n)
+                    except Exception as e:
+                        entry["issue_comments"][
+                            str(n.get("number"))] = None
+                        entry["degraded"].append(
+                            f"{repo}#{n.get('number')} 评论读取失败"
+                            f"（{type(e).__name__}: {e}），本轮跳过"
+                            f"该单")
+            for n in closed_prs:
+                item = {"number": n.get("number"),
+                        "title": n.get("title") or "",
+                        "body": n.get("body") or "",
+                        "merged_at": n.get("mergedAt") or "",
+                        "base_ref": n.get("baseRefName") or ""}
+                entry["closed_prs"].append(item)
+                if item["merged_at"]:
+                    entry["merged_prs"].append(dict(item))
+            for n in closed_issues:
+                entry["closed_issues"].append({
+                    "number": n.get("number"),
+                    "title": n.get("title") or "",
+                    "body": n.get("body") or "",
+                    "merged_at": "", "base_ref": "",
+                    "closed_at": n.get("closedAt") or ""})
+            # merged PR 关联单正文/状态：先吃本仓列表已有事实，
+            # 缺的（窗外关闭等）才 REST 逐个补读。
+            by_number = {}
+            for n in open_issues:
+                by_number[n.get("number")] = (n.get("body") or "",
+                                              "open")
+            for n in closed_issues:
+                by_number.setdefault(n.get("number"),
+                                     (n.get("body") or "", "closed"))
+            nums = []
+            for pr in entry["merged_prs"]:
+                nums += ghsource.linked_issue_numbers(pr["body"])
+            for no in dict.fromkeys(nums):
+                if no in by_number:
+                    body, state = by_number[no]
+                    entry["issue_bodies"][str(no)] = body
+                    entry["issue_states"][str(no)] = state
+                    continue
+                try:
+                    d = self._get(f"{OWNER}/{repo}",
+                                  f"issues/{no}") or {}
+                    entry["issue_bodies"][str(no)] = d.get("body") or ""
+                    entry["issue_states"][str(no)] = d.get("state") or ""
+                except Exception as e:
+                    entry["degraded"].append(
+                        f"{repo}#{no} 关联单读取失败"
+                        f"（{type(e).__name__}: {e}），本轮跳过")
+            snap[repo] = entry
+        self._pr_checks_extras(snap, known_heads=known_heads)
+        return snap
