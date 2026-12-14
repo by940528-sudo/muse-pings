@@ -369,6 +369,7 @@ class XRepoSource:
         return {"id": c.get("id"),
                 "body": c.get("body") or "",
                 "created_at": c.get("created_at") or "",
+                "updated_at": c.get("updated_at") or "",
                 "html_url": c.get("html_url") or "",
                 "author_association": c.get("author_association"),
                 "author_login": (c.get("user") or {}).get("login")}
@@ -544,7 +545,7 @@ class XRepoSource:
 
     # ---------- GraphQL 挪池路径（by940528-sudo/muse-ops#452） ----------
     _GQL_COMMENT_FIELDS = (
-        "databaseId body createdAt url authorAssociation "
+        "databaseId body createdAt updatedAt url authorAssociation "
         "author { login }")
     _GQL_ISSUE_FIELDS = (
         "id number title body createdAt updatedAt closedAt "
@@ -653,6 +654,7 @@ class XRepoSource:
         return {"id": c.get("databaseId"),
                 "body": c.get("body") or "",
                 "created_at": c.get("createdAt") or "",
+                "updated_at": c.get("updatedAt") or "",
                 "html_url": c.get("url") or "",
                 "author_association": c.get("authorAssociation"),
                 "author_login": (c.get("author") or {}).get("login")}
