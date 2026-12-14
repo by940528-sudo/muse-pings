@@ -131,7 +131,6 @@ def linked_issue_numbers(body):
 
 # ---------- 带时刻事实的时刻解析（branch_pushed_at 用） ----------
 
-import re as _re
 from datetime import datetime as _datetime, timezone as _timezone
 
 
