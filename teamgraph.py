@@ -101,6 +101,19 @@ def broadcast_updated(r):
         return 0
 
 
+def broadcast_in_window(r, now):
+    """窗内广播行判据（与 broadcast_waiting 单列同口径，唯一实现）：
+    pool ready、无 blocked_by、广播标记、updated 可信且未超
+    BROADCAST_MAX_SEC。窗内按设计不认领、等全队回帖，下游等它
+    属预期等待（by940528-sudo/muse-ops#492 板行 3258）；超窗/
+    updated 异常不豁免，照常报警防真遗忘。"""
+    if r.get("state") != "ready" or r.get("owner") != "pool" \
+            or r.get("blocked_by") or not teamlib.is_broadcast(r):
+        return False
+    updated = broadcast_updated(r)
+    return 0 < updated <= now <= updated + BROADCAST_MAX_SEC
+
+
 def broadcast_waiting(rows, now):
     """广播行预期等待项（by940528-sudo/muse-ops#286 板行 1912
     裁定 A 变体）：pool ready、无 blocked_by 的广播行
@@ -110,13 +123,10 @@ def broadcast_waiting(rows, now):
     不单列，同样由 board_findings 照报（防静默豁免无期限）。"""
     out = []
     for r in sorted(rows or (), key=lambda x: x["id"]):
-        if r.get("state") != "ready" or r.get("owner") != "pool" \
-                or r.get("blocked_by") or not teamlib.is_broadcast(r):
+        if not broadcast_in_window(r, now):
             continue
         updated = broadcast_updated(r)
         deadline = updated + BROADCAST_MAX_SEC
-        if updated <= 0 or updated > now or now > deadline:
-            continue
         out.append({
             "category": "expected_waiting", "kind": "broadcast",
             "row_id": r["id"], "owner": r.get("owner", ""),
@@ -163,8 +173,15 @@ def expected_waiting(index, rows, now):
             "action": "到期未动再报；到期后池内认领根行推进，"
                       "下游按 blocked_by 逐级解锁"})
     seen = {e["row_id"] for e in out}
-    out.extend(e for e in broadcast_waiting(rows, now)
-               if e["row_id"] not in seen)
+    for e in broadcast_waiting(rows, now):
+        if e["row_id"] in seen:
+            continue
+        # 下游等窗内广播行同属预期等待：清单附广播项呈现，
+        # 不再以 blocker_idle 误报卡住（ops#492 板行 3258）
+        e["affected_row_ids"] = sorted(
+            x for x in _reachable(index, e["row_id"], index["children"])
+            if (index["by_id"].get(x) or {}).get("state") != "done")
+        out.append(e)
     out.sort(key=lambda e: e["row_id"])
     return out
 
@@ -542,6 +559,13 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 if tgt is None or tgt.get("state") == "done" \
                         or tgt.get("virtual") \
                         or (r["id"] in in_cycle and b in in_cycle):
+                    continue
+                if broadcast_in_window(tgt, now):
+                    # 窗内广播 blocker 按设计不认领、等全队回帖：
+                    # 下游等待归 expected_waiting 单列，不报
+                    # blocker_idle 催 pool 收口（与勿认领口径冲突，
+                    # ops#492 板行 3258）；混合前置的普通 blocker
+                    # 仍逐项照报，超 24h 本判据失效恢复报警。
                     continue
                 if not tgt.get("updated") \
                         or now - tgt["updated"] <= blocker_idle_sec:
