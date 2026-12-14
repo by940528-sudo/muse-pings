@@ -536,6 +536,7 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
 
     # 先判变更、攒补取任务；补取并发跑，合并按仓序确定性收口。
     jobs = []       # (repo, pr dict, old dict|None, updated)
+    decide_jobs = []  # (repo, issue fact)：decide 标记补取（3D）
     per_repo = {}   # repo -> {max_updated, hold_at}
     for repo in repo_list:
         if repo not in listed:
@@ -563,8 +564,16 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
                 old = issues.get((repo, number))
                 if old and old.get("updated_at") == updated:
                     continue
-                issues[(repo, number)] = _issue_fact(repo, item)
+                fact = _issue_fact(repo, item)
+                issues[(repo, number)] = fact
                 changed["issues"] += 1
+                # decide 合同单补取默认生效标记（3D）：正文带
+                # decide_default 的开放单才付一次评论读数，标记
+                # 在册 -> derive 消解 decide 义务（文员执行留痕
+                # 的消解面）；无 decide 字段的单零新增 REST。
+                if fact["state"] == "open" and "decide_default" \
+                        in (fact.get("body") or ""):
+                    decide_jobs.append((repo, fact))
 
     def supplement(job):
         _repo, pr, _old, _updated = job
@@ -574,6 +583,27 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
 
     with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
         results = list(pool.map(supplement, jobs))
+
+    def supplement_decide(job):
+        repo, fact = job
+        deg = []
+        try:
+            key = ""
+            for c in _comments(meter, repo, fact["number"]):
+                m = re.search(r"<!-- clerk:(decide-default:[^>]+) -->",
+                              c.get("body") or "")
+                if m:
+                    key = m.group(1)
+            fact["decide_defaulted"] = bool(key)
+            fact["decide_default_key"] = key
+        except Exception as e:
+            deg.append(f"{repo}#{fact['number']} decide 标记补取失败"
+                       f"（{type(e).__name__}: {e}），义务暂不消解")
+        return deg
+
+    with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
+        for deg in pool.map(supplement_decide, decide_jobs):
+            degraded += deg
     for (repo, pr, old, updated), (ok, deg) in zip(jobs, results):
         degraded += deg
         missing = _pr_missing(pr)
