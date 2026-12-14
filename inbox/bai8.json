@@ -1,5 +1,5 @@
 {
- "generated_at": 1797218027,
+ "generated_at": 1797218205,
  "member": "bai8",
  "obligations": [
   {
@@ -13,32 +13,12 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 26,
+   "streak": 27,
    "subtype": "for-2674",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "2638",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai8",
-   "command": "先解阻塞行",
-   "created_at": 1797216395.0,
-   "dissolving": true,
-   "evidence": "板行 2642 被此行阻塞",
-   "excluded": [],
-   "id": "5f5688bf05e5",
-   "kind": "unblock",
-   "origin": "",
-   "pool": false,
-   "streak": 4,
-   "subtype": "for-2642",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "2773",
     "type": "board"
    }
   },
@@ -53,33 +33,13 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 5,
+   "streak": 6,
    "subtype": "for-2496",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "2758",
     "type": "board"
-   }
-  },
-  {
-   "assignee": "bai8",
-   "command": "修 CI 推新头，复查全绿",
-   "created_at": 1797212875.0,
-   "dissolving": true,
-   "evidence": "当前头 c02328b CI 未过（mergeable_state=unstable 持续未全过）",
-   "excluded": [],
-   "id": "4c3a8ea7632c",
-   "kind": "rework",
-   "origin": "",
-   "pool": false,
-   "streak": 23,
-   "subtype": "ci-red",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "by940528-sudo/muse-exp#38",
-    "type": "pr"
    }
   },
   {
@@ -93,35 +53,12 @@
    "kind": "rework",
    "origin": "",
    "pool": false,
-   "streak": 23,
+   "streak": 24,
    "subtype": "ci-red",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "by940528-sudo/muse-btc#27",
-    "type": "pr"
-   }
-  },
-  {
-   "assignee": "bai8",
-   "claimed_row": 2773,
-   "command": "已接审，审当前头并 /verdict 落痕",
-   "created_at": 1797213888.0,
-   "dissolving": true,
-   "evidence": "已认领审查（板行 2773，owner=bai8），已撤池",
-   "excluded": [
-    "bai10"
-   ],
-   "id": "dad3004f30ff",
-   "kind": "re-review",
-   "origin": "",
-   "pool": false,
-   "streak": 24,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "by940528-sudo/muse-ops#442",
     "type": "pr"
    }
   },
@@ -136,35 +73,12 @@
    "kind": "rework",
    "origin": "",
    "pool": false,
-   "streak": 16,
+   "streak": 17,
    "subtype": "ci-red",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "by940528-sudo/muse-trpg#391",
-    "type": "pr"
-   }
-  },
-  {
-   "assignee": "bai8",
-   "claimed_row": 2758,
-   "command": "已接审，审当前头并 /verdict 落痕",
-   "created_at": 1797212657.0,
-   "dissolving": true,
-   "evidence": "已认领审查（板行 2758，owner=bai8），已撤池",
-   "excluded": [
-    "by940528-sudo"
-   ],
-   "id": "ef50a3e69a9d",
-   "kind": "review",
-   "origin": "",
-   "pool": false,
-   "streak": 28,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "by940528-sudo/muse-math#66",
     "type": "pr"
    }
   },
@@ -179,7 +93,7 @@
    "kind": "review",
    "origin": "",
    "pool": false,
-   "streak": 1,
+   "streak": 2,
    "subtype": "merge-ready",
    "suspend_reason": "",
    "suspended": false,
@@ -191,7 +105,7 @@
   {
    "assignee": "bai8",
    "command": "在办行续做",
-   "created_at": 1797214606.0,
+   "created_at": 1797218165.0,
    "dissolving": false,
    "evidence": "[vendored同步] by940528-sudo/muse-ops PR #444 已合入 main（merge 17de2dd9ee372de54d22d4b036d54771260dfbab，BRIEF v52 删旧7/10/18，复核板行2624 approve@d4a8e38 评论7681441867）：五仓 vendored 副本 .github/scripts/cross-repo-ci-lint.py 与 .github/workflows/cross-repo-ci.yml 整件同步至 muse-ops main 17de2dd9 正本（v52 口径：头注 BRIEF 4/6/7/8/9/15、落后/冲突失败文案 BRIEF 8）；五仓现读回均为旧头注 4/6/8/9/11/17、VERSION 5 且与正本有漂移。目标分支：muse-pings/muse-exp/muse-math 向 main、muse-trpg/muse-btc 向 dev，各仓一 PR 池审合入。开工前先核既有同步行防重复（板行2619 链正本改后同步与本行同文件，整件同步正本可一并覆盖，勿双路同改）。验收：五仓目标分支两文件与正本逐字一致（读回 diff 为空）、各仓 cross-repo-ci 本地模拟或 CI 绿留证、证据回帖 by940528-sudo/muse-ops#444 后置 done",
    "excluded": [],
@@ -199,7 +113,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 88,
+   "streak": 89,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
