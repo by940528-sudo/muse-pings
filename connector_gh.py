@@ -33,7 +33,8 @@ CLI 形态（同一 argv 只认一种契约，冲突形态显式 opt-in）：
   gh.py POST /path --data '<json>' | --data-file <file|->
                                 大写 flag 传 body（--data-file -
                                 读 stdin）；--accept <mime> 定 Accept
-                                （配 --raw 取原文）。body 以 -- 开头
+                                （配 --raw 取原文，--raw 方法前后
+                                两位置都认）。body 以 -- 开头
                                 时用 -- 分隔逃逸：GET /path -- <body>。
                                 未知 --* flag 一律 exit 2 拒收
                                 不发请求，绝不当 body 发送
@@ -295,6 +296,14 @@ def main(argv=None):
                       file=sys.stderr)
                 return 2
             include_status = True
+            i += 1
+        elif arg == "--raw":
+            # 大写形态 --raw 方法前后两位置都认（bai10 现行文档
+            # 形态 GET /path --accept <mime> --raw）；小写/信封拒收
+            if not is_upper:
+                print("unexpected argument: --raw", file=sys.stderr)
+                return 2
+            raw = True
             i += 1
         elif arg.startswith("--"):
             print(f"unexpected argument: {arg}", file=sys.stderr)

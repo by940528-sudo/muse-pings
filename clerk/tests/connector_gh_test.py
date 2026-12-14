@@ -277,6 +277,15 @@ class CliFormsTest(ConnectorCountTest):
         self.assertEqual((code, out), (0, "raw text\n"))
         self.assertEqual(opener.last_headers.get("Accept"),
                          "application/vnd.github.raw+json")
+        # --raw 方法后位置兼容（bai10 文档形态 --accept … --raw）
+        code, out, _err, opener = self.cli(
+            [FakeResp(200, b"raw text\n")],
+            ["GET", "/x", "--accept",
+             "application/vnd.github.raw+json", "--raw"])
+        self.assertEqual((code, out), (0, "raw text\n"))
+        code, out, _err, _o = self.cli(
+            [FakeResp(200, b"raw text\n")], ["GET", "/x", "--raw"])
+        self.assertEqual((code, out), (0, "raw text\n"))
         # -- 分隔逃逸：body 以 -- 开头照常发送
         code, _out, _err, opener = self.cli(
             [FakeResp(201)], ["POST", "/x", "--", "--not-a-flag"])
@@ -288,7 +297,7 @@ class CliFormsTest(ConnectorCountTest):
         # 未知 --* flag、大写 flag 配小写：exit 2 不发请求
         for argv in (["--status-first", "get", "/x"],
                      ["--status-first", "api-get", "/x"],
-                     ["GET", "/x", "--raw"],
+                     ["get", "/x", "--raw"],
                      ["POST", "/x", "--status-first", "{}"],
                      ["GET", "/x", "{}", "extra"],
                      ["GET", "/x", "--bogus"],
