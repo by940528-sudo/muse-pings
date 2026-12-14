@@ -14,6 +14,9 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
   options 行内/块式选项，issues 事件跳过）；
  工单机读头合同 lint（by940528-sudo/muse-ops#301，tools/wo-contract-lint.py，
  仅 muse-ops 仓内有该工具时生效，vendored 副本无工具自动跳过）。
+ team help 版号校验（by940528-sudo/muse-ops#437 板行 2660）：仅仓根有
+ team 文件时生效（muse-pings），其余仓自动跳过；正本收编与六仓同步
+ 待 pool 同步行（lint v6 在途，先后顺序见该行）。
 存量 PR 无 Agent 行不设豁免：下次 edited/synchronize/reopened 触发本校验
 即红，作者在正文首部补 Agent: baiN 后转绿，未补不合入。
 仓清单与 muse-pings teamlib.REPO_REGISTRY 对齐（六仓，含 muse-math）。
@@ -242,6 +245,84 @@ def check_wo_contract(title, body):
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return [f"合同 lint：{e}" for e in mod.lint(title, body)["errors"]]
 
+def team_ver_help_mismatches(src):
+    """team help 说明版号与 TEAM_VER 变更日志一致性唯一判据
+    （by940528-sudo/muse-ops#437 板行 2660，EXP-0012 手写副本分叉根治）。
+
+    事实源＝TEAM_VER 行尾变更日志链（vN＝出处单号＋说明，逐版递减）。
+    校验三层，覆盖同类分叉而非只钉当前一句：
+    1. TEAM_VER 与日志最高条目一致、条目逐版连续递减无重复；
+    2. help（模块 docstring）不出现高于 TEAM_VER 的未来版号；
+    3. help 中日志覆盖范围内的「vN 起…」说明句必须在句内带 ops#
+       出处锚点，且锚点须出现在变更日志 vN 条目中——版号写错
+       （如 REST 打点句误写 v35、事实 v37）或出处写错都红。
+       日志起点之前的历史版号（v6/v7 戳格式等）无日志条目可对，豁免。
+    """
+    fails = []
+    m = re.search(r'^TEAM_VER\s*=\s*"v(\d+)"\s*#(.*)$', src, re.M)
+    if not m:
+        return ["team 未找到 TEAM_VER 定义行"]
+    ver, log = int(m.group(1)), m.group(2)
+    marks = list(re.finditer(r"v(\d+)＝", log))
+    entries, order = {}, []
+    for i, mk in enumerate(marks):
+        n = int(mk.group(1))
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(log)
+        if n in entries:
+            fails.append(f"变更日志 v{n} 条目重复")
+        entries[n], order = log[mk.end():end], order + [n]
+    if not entries:
+        return fails + ["TEAM_VER 行无变更日志条目（vN＝…）"]
+    if max(entries) != ver:
+        fails.append(f"TEAM_VER=v{ver} 与变更日志最高条目 "
+                     f"v{max(entries)} 不一致")
+    if order != list(range(max(entries), min(entries) - 1, -1)):
+        fails.append(f"变更日志条目须自 v{max(entries)} 起逐版递减"
+                     f"连续，现顺序 {order}")
+    doc_m = re.search(r'"""(.*?)"""', src, re.S)
+    doc = doc_m.group(1) if doc_m else ""
+    for vm in re.finditer(r"\bv(\d+)\b", doc):
+        if int(vm.group(1)) > ver:
+            fails.append(f"help 说明出现未来版号 v{vm.group(1)}"
+                         f"（TEAM_VER=v{ver}）")
+    for cm in re.finditer(r"\bv(\d+)\s*起", doc):
+        n = int(cm.group(1))
+        if n < min(entries):
+            continue
+        window = re.split(r"[。：]", doc[cm.end():cm.end() + 160],
+                          maxsplit=1)[0]
+        refs = {int(x) for x in
+                re.findall(r"(?:muse-ops|ops)\s*#(\d+)", window)}
+        if n not in entries:
+            fails.append(f"help 说明「v{n} 起…」在变更日志无对应条目")
+            continue
+        if not refs:
+            fails.append(f"help 说明「v{n} 起…」缺 ops# 出处锚点，"
+                         f"无法与变更日志 v{n} 条目机械对齐"
+                         f"（句内写明出处单号）")
+            continue
+        entry_refs = {int(x) for x in
+                      re.findall(r"(?:muse-ops|ops)\s*#(\d+)",
+                                 entries[n])}
+        if not refs & entry_refs:
+            fails.append(
+                f"help 说明「v{n} 起…（ops#{sorted(refs)[0]}）」与"
+                f"变更日志 v{n} 条目出处 "
+                f"{['ops#' + str(x) for x in sorted(entry_refs)] or '无'} "
+                f"不一致：版号或出处有一处手写分叉")
+    return list(dict.fromkeys(fails))
+
+def check_team_ver_help(root="."):
+    """仓根有 team 文件才校验（muse-pings）；其余仓 vendored 副本
+    无此文件自动跳过，同 wo-contract 的在位才生效口径。"""
+    path = os.path.join(root, "team")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    return [f"team help 版号校验：{e}"
+            for e in team_ver_help_mismatches(src)]
+
 def comment_wo_lint(repo, number, fails):
     """lint 结果回帖：同一条标记评论更新、不刷屏；通过后改 ✅。"""
     import urllib.request
@@ -323,6 +404,7 @@ def main():
         readme = open("README.md").read() if os.path.exists("README.md") else ""
         fails += check_archive(paths, readme)
         fails += check_workflow_options()
+        fails += check_team_ver_help()
         fails += check_behind_conflict(pr["base"]["sha"], pr["head"]["sha"], release)
     for f in fails:
         print(f"FAIL {f}")
