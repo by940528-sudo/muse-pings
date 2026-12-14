@@ -426,6 +426,35 @@ class ReviewChainTest(unittest.TestCase):
         self.assertFalse(D.claimable_by(ob, "bai1", NOW))
         self.assertIsNone(D.teamlib.confirm_review_block(ob, "bai9", NOW))
 
+    def test_confirm_review_unbound_changes_by_sequence(self):
+        # 板行 3312 首审打回必改 3：changes 无绑头 sha 时以
+        # 时序＋身份判确认阶段（先行 approve→无绑头 changes→
+        # 首审复审 approve 当前头），不进普通池。
+        v = [{"value": "approve", "by": "bai7", "head_sha": "old1111",
+              "at": OLD},
+             {"value": "changes", "by": "bai5", "at": OLD + 60},
+             {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+              "at": NOW - 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(pool[0]["confirm_reviewer"], "bai5")
+        self.assertEqual(pool[0]["presented_to"], ["bai5"])
+        self.assertTrue(D.claimable_by(pool[0], "bai5", NOW))
+        self.assertFalse(D.claimable_by(pool[0], "bai9", NOW))
+
+    def test_unbound_first_review_changes_not_confirm_stage(self):
+        # 反例：无绑头 changes 前无他人 approve（首审打回），
+        # 时序判据不误判确认阶段。
+        v = [{"value": "changes", "by": "bai5", "at": OLD},
+             {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+              "at": NOW - 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertNotIn("confirm_reviewer", pool[0])
+        self.assertTrue(D.claimable_by(pool[0], "bai9", NOW))
+
     def test_first_review_changes_not_confirm_stage(self):
         # 反例：旧头 changes 前无同头 approve（首审打回形态），
         # 不判确认阶段，普通第二审进池不同人可认领。

@@ -339,6 +339,119 @@ class ClaimGateTest(unittest.TestCase):
 
 
 
+class ConfirmReviewClaimTest(unittest.TestCase):
+    """板行 3312 首审打回必改 4：确认复核阶段 team claim 两路
+    （claim <ref> 与 claim <板行号>）硬拒无测试。作者 bai1、
+    首审 bai7、原复核者 bai5；未超时非原复核者两路均被拒
+    且原因明示原复核者，原复核者可认领，超时后适格成员
+    可认领（作者/首审/bai0 仍拒）。mock begin/commit/义务
+    事实，不碰网络。"""
+
+    def obligation(self, expand_at):
+        return {"id": "ob-confirm", "kind": "review",
+                "subtype": "second-review", "pool": True,
+                "target": {"type": "pr", "ref": "pings#158"},
+                "excluded": ["bai1", "bai7"], "suspended": False,
+                "presentation": "targeted",
+                "presented_to": ["bai5", "bai9"],
+                "confirm_reviewer": "bai5", "expand_at": expand_at}
+
+    def second_row(self):
+        return mkrow(id=9, owner="pool", ref="pings#158",
+                     title="[复核] pings#158 池两审复核",
+                     kind="review", meta="author=bai1")
+
+    def harness(self, rows, expand_at):
+        orig = (team.begin, team.commit, team.print_task_brief,
+                team._second_review_obligation)
+        ob = self.obligation(expand_at)
+
+        def fake_begin(m, write_stamp=False):
+            team.BEGIN_INFO["report"] = dict(QuotaGateTest.UNDER)
+            team.BEGIN_INFO["rows_at_begin"] = rows
+            return T
+
+        def fake_commit(fn, message):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.begin, team.commit = fake_begin, fake_commit
+        team.print_task_brief = lambda *a, **k: None
+        team._second_review_obligation = lambda me, ref, t: ob
+        return orig, ob
+
+    def restore(self, orig):
+        (team.begin, team.commit, team.print_task_brief,
+         team._second_review_obligation) = orig
+
+    def run_board_claim(self, me, expand_at):
+        rows = [self.second_row()]
+        orig, _ob = self.harness(rows, expand_at)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_claim(me, 9)
+        finally:
+            self.restore(orig)
+        return rc, rows[0]
+
+    def run_ref_claim(self, me, expand_at):
+        import doorbell
+        rows = []
+        orig, ob = self.harness(rows, expand_at)
+        orig_world = doorbell.world_inbox_full
+        doorbell.world_inbox_full = (
+            lambda root, m, t: {"pool": [ob], "suspended": []})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_claim_ref(me, "pings#158")
+        finally:
+            doorbell.world_inbox_full = orig_world
+            self.restore(orig)
+        return rc, rows
+
+    def test_board_claim_unexpired_non_confirm_refused(self):
+        for me in ("bai9", "bai7"):
+            with self.assertRaises(team.BusinessError) as cm:
+                self.run_board_claim(me, T + 1800)
+            self.assertIn("原复核者 bai5", str(cm.exception), me)
+
+    def test_board_claim_confirm_reviewer_and_expanded(self):
+        rc, row = self.run_board_claim("bai5", T + 1800)
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]), ("bai5", "doing"))
+        rc, row = self.run_board_claim("bai9", T - 1)
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]), ("bai9", "doing"))
+
+    def test_board_claim_expanded_author_first_bai0_refused(self):
+        for me in ("bai1", "bai7", "bai0"):
+            with self.assertRaises(team.BusinessError, msg=me):
+                self.run_board_claim(me, T - 1)
+
+    def test_ref_claim_unexpired_non_confirm_refused(self):
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_ref_claim("bai9", T + 1800)
+        self.assertIn("原复核者 bai5", str(cm.exception))
+        # 首审 bai7 先撞涉事排除，同样被拒
+        with self.assertRaises(team.BusinessError):
+            self.run_ref_claim("bai7", T + 1800)
+
+    def test_ref_claim_confirm_reviewer_and_expanded(self):
+        rc, rows = self.run_ref_claim("bai5", T + 1800)
+        self.assertEqual(rc, 0)
+        self.assertEqual((rows[0]["owner"], rows[0]["state"]),
+                         ("bai5", "doing"))
+        rc, rows = self.run_ref_claim("bai9", T - 1)
+        self.assertEqual(rc, 0)
+        self.assertEqual((rows[0]["owner"], rows[0]["state"]),
+                         ("bai9", "doing"))
+
+    def test_ref_claim_expanded_author_first_bai0_refused(self):
+        for me in ("bai1", "bai7", "bai0"):
+            with self.assertRaises(team.BusinessError, msg=me):
+                self.run_ref_claim(me, T - 1)
+
+
 class FetchRefStatusTest(unittest.TestCase):
     """fetch_ref_status 异常路径（bai1 审 PR #17 打回项）：pulls 端点
     抛异常时不得 UnboundLocalError，状态按 issues 端点降级返回，

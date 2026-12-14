@@ -2381,6 +2381,12 @@ def cmd_claim(me, tid, takeover=False):
             # teamlib.confirm_review_block 唯一判据。
             if _confirm_ob is not None and \
                     teamlib.is_second_review_row(r):
+                if me in (_confirm_ob.get("excluded") or []):
+                    raise BusinessError(
+                        f"#{tid} 涉事排除（作者/首审不可复核，"
+                        "池两审须不同人；确认复核须原复核者 "
+                        f"{_confirm_ob.get('confirm_reviewer')}）"
+                        "：claim 拒绝")
                 _cblock = teamlib.confirm_review_block(
                     _confirm_ob, me, t)
                 if _cblock:

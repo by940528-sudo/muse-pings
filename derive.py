@@ -231,11 +231,13 @@ def confirm_reviewer(pr, author, approvers):
     原复核者确认复核、超时回收落池才扩。返回原复核者代号，
     非此形态返回 None（普通第二审照旧进池不同人认领）。
     判据只认 verdict 事实面（by/value/head_sha/at）：changes
-    须绑旧头（非当前头）、其前同头有非作者非本人的 approve、
+    绑旧头（非当前头）时其前同头须有非作者非本人的
+    approve；changes 无绑头 sha（存量形态，事实面可选）时
+    以时序＋身份判：其前有非作者非本人的 approve、其后
+    有当前头 approver 的 approve（首审复审已通过），且
     本人不在当前头 approvers 内（已确认过不算）、非作者。
-    多轮复核打回取最近一次。verdict 无绑头 sha 时同头关系
-    无从机械核对，不判确认阶段（事实缺失不藏死义务，照旧
-    进池，标题约束仍靠审查者亲核）。"""
+    首审打回（changes 前无他人 approve）两种形态都不判。
+    多轮复核打回取最近一次。"""
     verdicts = [v for v in pr.get("verdicts") or [] if v.get("by")]
     verdicts.sort(key=lambda x: parse_time(x.get("at")) or 0)
     head = pr.get("head_sha") or ""
@@ -247,14 +249,30 @@ def confirm_reviewer(pr, author, approvers):
         if who == author or who in approvers:
             continue
         csha = c.get("head_sha") or ""
-        if not csha or _sha_match(csha, head):
+        if csha and _sha_match(csha, head):
             continue
+        if csha:
+            prior_approve = any(
+                a.get("value") in ("approve", "approve-final")
+                and a["by"] not in (author, who)
+                and _sha_match(a.get("head_sha") or "", csha)
+                for a in verdicts[:i])
+            if prior_approve:
+                found = who
+            continue
+        # 无绑头 changes：时序＋身份判确认阶段（板行 3312
+        # 首审打回必改 3）。先行 approve 在前、当前头
+        # approver 的复审 approve 在后，中间的非作者非
+        # approver changes 即复核打回；缺任一侧不判。
         prior_approve = any(
             a.get("value") in ("approve", "approve-final")
             and a["by"] not in (author, who)
-            and _sha_match(a.get("head_sha") or "", csha)
             for a in verdicts[:i])
-        if prior_approve:
+        later_reapprove = any(
+            a.get("value") in ("approve", "approve-final")
+            and a["by"] in approvers and a["by"] != who
+            for a in verdicts[i + 1:])
+        if prior_approve and later_reapprove:
             found = who
     return found
 
