@@ -217,6 +217,50 @@ class KindAndReviewTest(unittest.TestCase):
         self.assertFalse(teamlib.is_review_row(
             {"kind": "", "title": "讨论 [审] 标记的普通行"}))
 
+    def test_second_review_mark_variants(self):
+        # 板行 3117：[复审] 标题二审行（板行 3100 实证）及存量变体
+        # 须被 is_second_review_row 识别；合入承接/中段提及不误认。
+        for title in ("[复审] pings#140 池两审第二审",
+                      "[复核] PR 池两审", "[二审] PR 池两审",
+                      "[复核/二审] PR", "[复核/第二审] PR",
+                      "[二审·重落] PR", "[复审·补落] PR",
+                      "【复审】PR", "复核 by bai7 只审当前头"):
+            self.assertTrue(teamlib.is_second_review_row(
+                {"kind": "review", "title": title}), title)
+            # kind 为空存量行同样认（derive 独立覆盖）
+            self.assertTrue(teamlib.is_second_review_row(
+                {"kind": "", "title": title}), title)
+            # 变体行不计一审，不挡同 ref 一审去重
+            self.assertFalse(teamlib.is_first_review_row(
+                {"kind": "review", "src": "", "title": title}), title)
+        for title in ("[复核确认·bai10] 请确认合入",
+                      "[续办复核合入] 内容复核已过",
+                      "[审] PR 返工后[复审]指回原审查人",
+                      "[审查] PR 首审通过落复核行",
+                      "[返工] PR 按打回意见改"):
+            self.assertFalse(teamlib.is_second_review_row(
+                {"kind": "review", "title": title}), title)
+        # kind 非 review 时标题标记不算（kind 是状态机正本）
+        self.assertFalse(teamlib.is_second_review_row(
+            {"kind": "work", "title": "[二审] 讨论二审标记"}))
+        # [首审]/[复核] kind 空旧行认作审查行
+        self.assertTrue(teamlib.is_review_row(
+            {"kind": "", "title": "[首审] PR"}))
+        self.assertTrue(teamlib.is_review_row(
+            {"kind": "", "title": "[复核] PR"}))
+
+    def test_second_review_mark_warning(self):
+        # 板行 3117 add 守卫判据：语义在、标记未识别才提示
+        w = teamlib.second_review_mark_warning(
+            "review", "[审] PR 需二审不同人合入")
+        self.assertIn("二审标记未识别", w)
+        self.assertIsNone(teamlib.second_review_mark_warning(
+            "review", "[复审] PR 池两审第二审"))
+        self.assertIsNone(teamlib.second_review_mark_warning(
+            "review", "[审] PR 只审当前头"))
+        self.assertIsNone(teamlib.second_review_mark_warning(
+            "work", "[实施] 二审标记整类修法"))
+
 
 
 class RouteLinesTest(unittest.TestCase):

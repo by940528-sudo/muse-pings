@@ -337,6 +337,25 @@ class ReviewChainTest(unittest.TestCase):
         self.assertIn("second-review",
                       [o["subtype"] for o in r["pool"]])
 
+    def test_fushen_title_second_row_not_merge_ready(self):
+        # 板行 3117 实证形态（板行 3100/pings#140）：二审行标题以
+        # [复审] 开头、首审已 approve——derive 须派第二审义务进池
+        # （排除作者/首审），不向首审派 merge-ready；[复核/二审]
+        # 变体同判。
+        for title in ("[复审] PR #1 池两审复核（须不同人）",
+                      "[复核/二审] PR #1 池两审第二审"):
+            r = run({"prs": [pr(verdicts=self.first_approve())]},
+                    board=[self.second_row(title=title)])
+            self.assertNotIn("bai7", r["inbox"], title)
+            self.assertFalse(any(o["subtype"] == "merge-ready"
+                                 for o in r["obligations"]), title)
+            pool = [o for o in r["pool"]
+                    if o["subtype"] == "second-review"]
+            self.assertEqual(len(pool), 1, title)
+            self.assertFalse(D.claimable_by(pool[0], "bai1"), title)
+            self.assertFalse(D.claimable_by(pool[0], "bai7"), title)
+            self.assertTrue(D.claimable_by(pool[0], "bai5"), title)
+
     def test_stale_head_second_approve_not_counted(self):
         v = self.first_approve() + [
             {"value": "approve", "by": "bai5", "head_sha": "old9999",
