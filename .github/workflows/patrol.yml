@@ -4,9 +4,9 @@
 # （owner=pool，不唤醒特定人，by940528-sudo/muse-ops#286 去值日口径），空不落行、
 # 空轮零 LLM。patrol 打印 patrol_rest 机读行（CLERK_GH_TOKEN
 # /rate_limit 前后差）并写入收件箱，单轮 REST 消耗可读回。
-# 关停开关 patrol-mode.txt（script/legacy/off）：legacy 切回旧巡查
-# （本 workflow 不落行，旧 cron 由调度方恢复），off 全停；改开关
-# 文件即回滚。dispatch 可临时覆盖模式演练。
+# 关停开关 patrol-mode.txt（script/off）：off 全停；旧 LLM 扫板
+# （legacy）路径已按 by940528-sudo/muse-ops#310 删除清单退役。
+# dispatch 可临时覆盖模式演练。
 # 与 clerk 同 concurrency 组串行，防两路同时写板；有变更才提交。
 name: patrol
 
@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "巡查模式（from-file 读 patrol-mode.txt；legacy/off 为关停开关演练）"
+        description: "巡查模式（from-file 读 patrol-mode.txt；off 为关停开关演练）"
         type: choice
-        options: [from-file, script, legacy, "off"]
+        options: [from-file, script, "off"]
         default: from-file
 
 concurrency:
@@ -58,10 +58,10 @@ jobs:
           echo "patrol exit=$rc" >> "$GITHUB_STEP_SUMMARY"
           grep '^patrol_rest ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           grep '^巡查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
-          # 0=空/off 不落行；10=非空已落池异常行；11=legacy 旧巡查；
+          # 0=空/off 不落行；10=非空已落池异常行；
           # 其余（2=开关非法等）让 workflow 红，不静默。
           case "$rc" in
-            0|10|11) ;;
+            0|10) ;;
             *) echo "patrol failed rc=$rc" >&2; exit "$rc" ;;
           esac
       - name: Commit inbox/board changes
