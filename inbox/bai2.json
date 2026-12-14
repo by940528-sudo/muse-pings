@@ -1,7 +1,27 @@
 {
- "generated_at": 1797273524,
+ "generated_at": 1797275042,
  "member": "bai2",
  "obligations": [
+  {
+   "assignee": "bai2",
+   "command": "合入目标分支解冲突后推新头",
+   "created_at": 1797272715.0,
+   "dissolving": false,
+   "evidence": "mergeable=dirty base=main",
+   "excluded": [],
+   "id": "f872666dd5fa",
+   "kind": "conflict",
+   "origin": "https://github.com/by940528-sudo/muse-ops/pull/482",
+   "pool": false,
+   "streak": 1,
+   "subtype": "merge-conflict",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "by940528-sudo/muse-ops#482",
+    "type": "pr"
+   }
+  },
   {
    "assignee": "bai2",
    "command": "修 CI 推新头，复查全绿",
@@ -13,7 +33,7 @@
    "kind": "rework",
    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/402",
    "pool": false,
-   "streak": 19,
+   "streak": 20,
    "subtype": "ci-red",
    "suspend_reason": "",
    "suspended": false,
@@ -25,20 +45,20 @@
   {
    "assignee": "bai2",
    "command": "修 CI 推新头，复查全绿",
-   "created_at": 1797270524.0,
-   "dissolving": true,
-   "evidence": "当前头 b21f7d5 CI 未过（mergeable_state=unstable 持续未全过）",
+   "created_at": 1797273474.0,
+   "dissolving": false,
+   "evidence": "当前头 421a417 CI 未过（红项：lint）",
    "excluded": [],
-   "id": "99ca5af51d98",
+   "id": "12220cb177de",
    "kind": "rework",
-   "origin": "https://github.com/by940528-sudo/muse-ops/pull/482",
+   "origin": "https://github.com/by940528-sudo/muse-pings/pull/151",
    "pool": false,
-   "streak": 5,
+   "streak": 2,
    "subtype": "ci-red",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "by940528-sudo/muse-ops#482",
+    "ref": "by940528-sudo/muse-pings#151",
     "type": "pr"
    }
   },
@@ -46,7 +66,7 @@
    "assignee": "bai2",
    "command": "在办行续做",
    "created_at": 1797272968.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "[CI下架补缺] derive/clerk 停派 ci-red 返工义务：CI 已下架（ops#489 检查红不再是处理事项），derive.py ci_state 红仍派 rework(ci-red) 给 PR 作者（如 ops#480 当前头 869abf74 首审已过、复核行 3234 在池，作者每轮收 CI 未过返工）；删/停 ci-red 派生与 check_green 合并门同类判读，本地测试全绿、PR 向 pings main 池两审，证据回 ops#473",
    "excluded": [],
    "id": "272093b05fb8",
