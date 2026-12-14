@@ -769,7 +769,10 @@ def normalize_event(payload, event_name):
                 "xrepo": payload.get("xrepo") or {}}
         if payload.get("action") == "closed" and pr.get("merged"):
             return {**base, "type": "pr-merged",
+                    "pr_created_at": pr.get("created_at") or "",
                     "issue_bodies": payload.get("issue_bodies") or {},
+                    "issue_created_ats": payload.get(
+                        "issue_created_ats") or {},
                     "key": f"pr-{pr.get('number')}:merged"}
         if payload.get("action") == "closed":
             return {**base, "type": "pr-closed",
@@ -3235,6 +3238,16 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
                 body = bodies.get(str(no), "")
                 if not body or not MECH_RE.search(body):
                     continue  # 无机械声明走人工，与本仓 pr-merged 同口径
+                # 时间门（ops#467）：PR 建于关联单之前不作关单证据，
+                # 不代关并出声（留人工核关闭条件）。
+                if not _derive.pr_evidence_admissible(
+                        pr.get("created_at"),
+                        (data.get("issue_created_ats") or {}).get(
+                            str(no))):
+                    actions.append(noop(
+                        f"跨仓对账不代关 {repo}#{no}：PR #{pn} 创建"
+                        "不晚于本单创建时间，时间门不采信（ops#467）"))
+                    continue
                 closed_once.add((repo, no))
                 actions.append({
                     "kind": "close-issue",
@@ -3698,7 +3711,13 @@ def _autoclose_linked_prs(snap, issue):
     """ops 单 -> 已合入关联 PR 列表 [{repo, number, merged_at,
     base_ref}]（关联口径与 xrepos._ops_linked_numbers 同形态：
     PR 标题/正文点名 ops#N；本仓 PR 加 Closes/机读行；单正文
-    点名的 PR 恰在已合入快照内亦算）。"""
+    点名的 PR 恰在已合入快照内亦算）。
+    时间门（by940528-sudo/muse-ops#467）：采信入口统一过滤，
+    只认 PR created_at 晚于本单 created_at 者——正文引用旧 PR
+    多为背景出处、旧 PR 正文写本单号也不可能是给它的交件，
+    两路关联同门（derive.pr_evidence_admissible 唯一正本；
+    _derive 在本文件后段导入，运行时全局已就绪）。自动关单与
+    催办共用本列表，一处加门两处生效。"""
     n = issue.get("number")
     out, seen = [], set()
 
@@ -3706,8 +3725,12 @@ def _autoclose_linked_prs(snap, issue):
         key = (repo, pr.get("number"))
         if key in seen or pr.get("number") is None:
             return
+        if not _derive.pr_evidence_admissible(
+                pr.get("created_at"), issue.get("created_at")):
+            return
         seen.add(key)
         out.append({"repo": repo, "number": pr["number"],
+                    "created_at": pr.get("created_at") or "",
                     "merged_at": pr.get("merged_at") or "",
                     "base_ref": pr.get("base_ref")})
 
@@ -3956,6 +3979,7 @@ def _close_facts(snap):
                 prs.append({"repo": full, "number": pr.get("number"),
                             "state": state, "title": pr.get("title") or "",
                             "body": pr.get("body") or "",
+                            "created_at": pr.get("created_at"),
                             "merged_at": pr.get("merged_at"),
                             "base_ref": pr.get("base_ref")})
         seen_issue = set()
@@ -4201,7 +4225,9 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None, exclude=()):
         if ref in live_refs:
             continue  # 活行覆盖：有人在办，不自动关（误关防护）
         ok, unknown, detail = _derive.eval_all(
-            contract["close_when"], facts, now)
+            contract["close_when"], facts, now,
+            ctx=f"{xrepos.OWNER}/muse-ops#{n}",
+            gate_pr_evidence=True)
         if not ok:
             continue  # false/unknown 都不关；unknown 义务面另行呈现
         receipt = _derive.close_receipt(
@@ -4590,7 +4616,13 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                     now, ev, f"pr-{ev['number']}"))
                 continue
             body = (ev.get("issue_bodies") or {}).get(str(no), "")
-            if body and MECH_RE.search(body):
+            # 时间门（ops#467）：PR 建于关联单之前不作关单证据，
+            # 不代关、落核关闭条件行交人工（下方 else 路）。
+            if body and MECH_RE.search(body) and \
+                    _derive.pr_evidence_admissible(
+                        ev.get("pr_created_at"),
+                        (ev.get("issue_created_ats") or {}).get(
+                            str(no))):
                 actions.append({"kind": "close-issue",
                                 "text": f"关单 #{no}（关闭条件：机械，Closes 关键字）",
                                 "writes": 1, "draft": None,

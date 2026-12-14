@@ -156,7 +156,8 @@ class StaleRecycleTest(unittest.TestCase):
         contracts = [{"repo": "by940528-sudo/muse-ops", "number": 10,
                       "close_when": [
                           "pr_merged(by940528-sudo/muse-trpg#332)"]}]
-        facts = {"issues": [issue()],
+        # 单早于 PR 创建（时间门 ops#467：PR 须晚于单子才作证据）
+        facts = {"issues": [issue(created_at=OLD - 7200)],
                  "prs": [pr(332, repo="by940528-sudo/muse-trpg",
                             state="closed", merged_at=OLD, base_ref="dev")]}
         r1 = run(facts, contracts=contracts)

@@ -62,6 +62,13 @@ class GhSource:
         data = self._get(repo, f"issues/{number}")
         return (data or {}).get("body") or ""
 
+    def issue_meta(self, repo, number):
+        """单据正文＋创建时间一次取齐（created_at 供 PR 证据
+        时间门 ops#467，不增请求）。"""
+        data = self._get(repo, f"issues/{number}") or {}
+        return {"body": data.get("body") or "",
+                "created_at": data.get("created_at") or ""}
+
     def pr_head(self, repo, number):
         data = self._get(repo, f"pulls/{number}")
         return ((data or {}).get("head") or {}).get("sha") or ""
@@ -105,15 +112,18 @@ class GhSource:
         if event_name == "pull_request":
             pr = payload.get("pull_request") or {}
             if payload.get("action") == "closed" and pr.get("merged"):
-                bodies = {}
+                bodies, created_ats = {}, {}
                 for no in linked_issue_numbers(pr.get("body")):
                     try:
-                        bodies[str(no)] = self.issue_body(repo, no)
+                        meta = self.issue_meta(repo, no)
+                        bodies[str(no)] = meta["body"]
+                        created_ats[str(no)] = meta["created_at"]
                     except Exception as e:
                         self.degraded.append(
                             f"单 #{no} 正文补齐失败（{type(e).__name__}: {e}）")
                 if bodies:
                     payload["issue_bodies"] = bodies
+                    payload["issue_created_ats"] = created_ats
             elif payload.get("action") in ("opened", "synchronize",
                                             "reopened", "edited"):
                 try:
