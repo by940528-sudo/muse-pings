@@ -115,8 +115,9 @@ _SHA_SEG = re.compile(r"^[0-9a-f]{7,40}$")
 def route_bucket(method, url):
     """(method, url) -> 分桶键「<auth>|<METHOD> <模板>@<仓>」。
     模板 ID 归一：数字段->{n}、sha 段->{sha}、contents/ 后路径
-    折叠 {path}、branches/ 后折叠 {branch}、git/refs/ 后折叠
-    {ref}；非仓路径（rate_limit、search/code）仓记 -。"""
+    折叠 {path}、branches/ 后折叠 {branch}、git/refs/ 与
+    git/ref/ 后折叠 {ref}；非仓路径（rate_limit、search/code）
+    仓记 -。"""
     path = urllib.parse.urlparse(url).path.strip("/")
     segs = [urllib.parse.unquote(s) for s in path.split("/") if s]
     repo = "-"
@@ -134,6 +135,12 @@ def route_bucket(method, url):
             break
         if s == "refs" and i + 1 < len(segs) and out[-1:] == ["git"]:
             out += ["refs", "{ref}"]
+            break
+        if s == "ref" and i + 1 < len(segs) and out[-1:] == ["git"]:
+            # GET git/ref/heads/<分支>（单数，批量提交读 ref 用，
+            # by940528-sudo/muse-ops#487）：与 git/refs/ 同口径折叠，
+            # 防分支名逐段进桶。
+            out += ["ref", "{ref}"]
             break
         if s.isdigit():
             out.append("{n}")
@@ -228,6 +235,7 @@ def record_response(method, url, headers):
                 _PROC["last_used"] = used
             if rem is not None:
                 _PROC["last_remaining"] = rem
+                _PROC["last_remaining_at"] = time.time()
             if reset is not None:
                 _PROC["last_reset"] = reset
             d = _load_count_file()
@@ -250,6 +258,19 @@ def record_response(method, url, headers):
             _save_count_file(d)
     except Exception:
         pass
+
+
+def last_response_remaining(max_age_sec=120):
+    """本进程最近一次 REST 响应头 x-ratelimit-remaining（无/过期
+    则 None）。与 snapshot_counts 不同：不读计数文件——文件里的
+    last_remaining 可能是数小时前别的进程留下的，拿它冒充新鲜
+    quota_rem 会冻结数字（板行 3270 审计时单测抓到）；本进程值
+    也只认 max_age_sec 内（next 路径 BRIEF 响应在数秒前）。"""
+    rem = _PROC.get("last_remaining")
+    at = _PROC.get("last_remaining_at")
+    if rem is None or at is None or time.time() - at > max_age_sec:
+        return None
+    return rem
 
 
 def snapshot_counts():
@@ -304,7 +325,8 @@ def commit_stamp_delta(snap):
 def _reset_counts_for_test():
     with _COUNT_LOCK:
         _PROC.update({"buckets": {}, "last_used": None,
-                      "last_remaining": None, "last_reset": None,
+                      "last_remaining": None, "last_remaining_at": None,
+                      "last_reset": None,
                       "graphql_total": 0})
 
 
@@ -391,3 +413,55 @@ def delete_contents(repo, path, message, sha=None):
     if sha:
         body["sha"] = sha
     return call("DELETE", repo, path, body)
+
+
+def batch_commit(repo, branch, entries, message):
+    """Git Data 一次 tree/commit 落多文件（板行 3268，clerk 归档
+    批处理）：entries 为 [(path, content)]，content 为 None 表示
+    删除该路径。固定 5 次 REST/批（读 ref、读 commit、建 tree、
+    建 commit、更新 ref），与文件数无关；旧逐文件 Contents 路径
+    为 2 次 REST＋2 个提交/行。ref 更新撞并发（409/422）时重读
+    分支头、基于新头重建 tree/commit 只重试一次（force=False，
+    不覆盖并发提交）；其余步骤失败立即返回、不盲重试。返回
+    (status, data)，status 取末次调用状态码。"""
+    tree_entries = []
+    for path, content in entries:
+        if content is None:
+            tree_entries.append({"path": path, "mode": "100644",
+                                 "type": "blob", "sha": None})
+        else:
+            tree_entries.append({"path": path, "mode": "100644",
+                                 "type": "blob", "content": content})
+    status, data = 0, None
+    for attempt in range(2):
+        status, data = call_api("GET", repo, f"git/ref/heads/{branch}")
+        head = ((data or {}).get("object") or {}).get("sha") \
+            if isinstance(data, dict) else None
+        if status != 200 or not head:
+            return status, data
+        status, data = call_api("GET", repo, f"git/commits/{head}")
+        base_tree = ((data or {}).get("tree") or {}).get("sha") \
+            if isinstance(data, dict) else None
+        if status != 200 or not base_tree:
+            return status, data
+        status, data = call_api("POST", repo, "git/trees",
+                                {"base_tree": base_tree,
+                                 "tree": tree_entries})
+        tree_sha = (data or {}).get("sha") if isinstance(data, dict) else None
+        if status not in (200, 201) or not tree_sha:
+            return status, data
+        status, data = call_api("POST", repo, "git/commits",
+                                {"message": message, "tree": tree_sha,
+                                 "parents": [head]})
+        commit_sha = (data or {}).get("sha") \
+            if isinstance(data, dict) else None
+        if status not in (200, 201) or not commit_sha:
+            return status, data
+        status, data = call_api("PATCH", repo, f"git/refs/heads/{branch}",
+                                {"sha": commit_sha, "force": False})
+        if status in (200, 201):
+            return status, data
+        if status not in (409, 422) or attempt == 1:
+            return status, data
+        # ref 撞并发：循环重读分支头后重建，只重试一次。
+    return status, data

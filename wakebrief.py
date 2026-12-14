@@ -88,15 +88,16 @@ _SUBTYPE_HINTS = {
 }
 
 
-def _ob_line(ob):
+def _ob_line(ob, now=None):
     target = ob.get("target") or {}
     ref = target.get("ref") or ob.get("ref") or ""
     hint = (_SUBTYPE_HINTS.get(ob.get("subtype"))
             or _HINTS.get(ob.get("kind"), ob.get("command") or ""))
     line = f"[{ob.get('kind')}] {ref} {ob.get('evidence') or ''}".strip()
-    if ob.get("presentation") == "expanded":
+    _pres = teamlib.effective_presentation(ob, now)
+    if _pres == "expanded":
         line += "｜超时扩呈现"
-    elif ob.get("presentation") == "targeted":
+    elif _pres == "targeted":
         line += "｜定向呈现（30 分钟无人认领后扩呈现）"
     if ob.get("suspended") and ob.get("suspend_reason"):
         line += f"｜挂起：{ob['suspend_reason']}"
@@ -237,7 +238,7 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
     # 可截段（显示序：收件箱→池/bai0 标注→转达；每段 header＋
     # 逐件单元，截断以件为单位不留孤儿 origin 行）。
     inbox_seg = (["-- 收件箱 --"] if inbox else [],
-                 [["  " + _ob_line(ob),
+                 [["  " + _ob_line(ob, now),
                    "    " + origin_line(obligation=ob)]
                   for ob in inbox or ()])
     if me == "bai0":
@@ -245,7 +246,7 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
                      "只办点名行与转达清单） --"], [])
     else:
         pool_seg = (["-- 池里可认领 --"] if pool_obs else [],
-                    [["  " + _ob_line(ob)] for ob in pool_obs])
+                    [["  " + _ob_line(ob, now)] for ob in pool_obs])
     relay_seg = (relay_lines[:1],
                  [relay_lines[i:i + 2]
                   for i in range(1, len(relay_lines), 2)])

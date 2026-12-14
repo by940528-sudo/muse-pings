@@ -682,6 +682,9 @@ class StampFreshnessTest(unittest.TestCase):
         self.assertIsNone(pct)
 
     def test_rate_limit_success_and_failure(self):
+        # 板行 3270：rate_limit_remaining 先复用本进程响应头 remaining，
+        # 本测验 /rate_limit 回退路径，先清进程计数防前测响应头串入。
+        team.transport._reset_counts_for_test()
         orig = team.transport.call_root
         try:
             team.transport.call_root = lambda m, p: (
@@ -698,6 +701,7 @@ class StampFreshnessTest(unittest.TestCase):
             team.transport.call_root = orig
 
     def test_fresh_stamp_report_direct_read(self):
+        team.transport._reset_counts_for_test()  # 同上（板行 3270）
         orig_direct = team.subscription_status_report
         orig_call = team.transport.call_root
         try:
@@ -714,6 +718,7 @@ class StampFreshnessTest(unittest.TestCase):
             team.transport.call_root = orig_call
 
     def test_fresh_stamp_report_direct_failure_unknown_no_fallback(self):
+        team.transport._reset_counts_for_test()  # 同上（板行 3270）
         orig_direct = team.subscription_status_report
         orig_call = team.transport.call_root
         try:
@@ -2205,6 +2210,23 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
         self.assertEqual(rows[2]["kind"], "review")
         self.assertEqual(self._retype(rows, 2312, "review"), 0)
         self.assertEqual(rows[3]["kind"], "review")
+
+
+class MergePoolPresentation3156Test(unittest.TestCase):
+    def test_board_review_row_not_bypass_targeted(self):
+        # 板行 3156：派生义务定向期外本人不可认领（不在 derived_pool），
+        # 同 ref 存量审查板行不得单独呈现绕过定向期；去重按派生
+        # 全量 ref 判。无派生义务的板行照常呈现。
+        board_obs = [
+            {"kind": "review", "board_ref": "ops#470",
+             "target": {"type": "pr", "ref": "ops#470"},
+             "created_at": 1.0, "evidence": "存量审查行"},
+            {"kind": "work", "board_ref": "ops#471",
+             "target": {"type": "board", "ref": "板行 9"},
+             "created_at": 2.0, "evidence": "普通池行"}]
+        merged = team.merge_pool_presentation(
+            board_obs, [], {"by940528-sudo/muse-ops#470"})
+        self.assertEqual([o["evidence"] for o in merged], ["普通池行"])
 
 
 if __name__ == "__main__":

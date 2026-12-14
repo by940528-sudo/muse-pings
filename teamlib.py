@@ -92,6 +92,44 @@ SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
 
+
+def effective_presentation(ob, now=None):
+    """义务当前呈现态（板行 3156）：快照标 targeted 但 expand_at
+    已过即 expanded，与 presentation_allows 同一时刻判读，供
+    wakebrief 标签等呈现面现算，不信快照旧标记。"""
+    if ob.get("presentation") != "targeted":
+        return ob.get("presentation")
+    expand_at = ob.get("expand_at")
+    if now is None or expand_at is None:
+        return "targeted"
+    try:
+        return "expanded" if float(now) >= float(expand_at) \
+            else "targeted"
+    except (TypeError, ValueError):
+        return "targeted"
+
+
+def presentation_allows(ob, member, now=None):
+    """派生义务呈现判据唯一正本（板行 3156）：next 呈现、门铃池
+    过滤与 team claim 共用。world 快照可能生成在扩呈现前、仍标
+    presentation=targeted——判读必须带当前时刻核 expand_at，
+    now>=expand_at 即按 expanded 放行，不等快照刷新；未到
+    expand_at 只向 presented_to 名单开放。presented_to 为空＝
+    不定向拦截（事实缺失不藏死义务）。excluded/bai0 排除由
+    调用方判，本函数只判呈现范围，扩呈现不扩到被排除者。"""
+    presented = ob.get("presented_to") or []
+    if ob.get("presentation") != "targeted" or not presented:
+        return True
+    if member in presented:
+        return True
+    expand_at = ob.get("expand_at")
+    if now is None or expand_at is None:
+        return False
+    try:
+        return float(now) >= float(expand_at)
+    except (TypeError, ValueError):
+        return False
+
 BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
@@ -733,7 +771,19 @@ def next_row_id(rows, archived_ids=()):
 # ---------- done 行归档 ----------
 
 ARCHIVE_AFTER_SEC = 24 * 3600
-ARCHIVE_PER_RUN = 10  # 单轮归档上限
+# 归档批处理（板行 3268，by940528-sudo/muse-ops#310 预检）：旧口径
+# 每行 2 次 Contents REST＋2 个提交，近 72h [clerk] archive 提交
+# 4570 个占板提交 31.6%。现攒批后一次 Git Data tree/commit 整批
+# 归档（5 次 REST/批、1 个提交/批）：候选满 ARCHIVE_BATCH_MIN 才
+# 出批，单批至多 ARCHIVE_PER_RUN 行；低量期最老候选 done 超
+# ARCHIVE_FLUSH_AFTER_SEC 强制冲刷，归档延迟有界（done 行在板上
+# 多留至多约 2 天，blocked_by/覆盖判读对 done 行本就同等生效）。
+# 满批口径下提交/行 ≤1/25、REST/行 ≤5/25，较旧口径 2/行分别
+# 下降 ≥98%／≥90%，满 50 行批时为 99%／95%（冲刷批除外，
+# 冲刷只在低量期最老候选超龄时发生，频率有界）。
+ARCHIVE_PER_RUN = 50  # 单批归档上限
+ARCHIVE_BATCH_MIN = 25  # 攒批下限：不足不出批（冲刷除外）
+ARCHIVE_FLUSH_AFTER_SEC = 72 * 3600  # 最老候选 done 超此龄强制冲刷
 
 
 def archive_candidates(rows, now):
@@ -743,6 +793,22 @@ def archive_candidates(rows, now):
                    and r.get("updated")
                    and now - r["updated"] > ARCHIVE_AFTER_SEC),
                   key=lambda r: r["id"])
+
+
+def archive_batch(rows, now):
+    """本轮应归档的行（攒批判据单点，板行 3268）：候选满
+    ARCHIVE_BATCH_MIN 出批（至多 ARCHIVE_PER_RUN 行）；不足时
+    仅当最老候选 done 超 ARCHIVE_FLUSH_AFTER_SEC 才冲刷全部
+    候选，否则本轮不归档、候选留板等攒批——不丢行，只延迟。"""
+    cands = archive_candidates(rows, now)
+    if not cands:
+        return []
+    if len(cands) >= ARCHIVE_BATCH_MIN:
+        return cands[:ARCHIVE_PER_RUN]
+    oldest = min(r["updated"] for r in cands)
+    if now - oldest > ARCHIVE_FLUSH_AFTER_SEC:
+        return cands[:ARCHIVE_PER_RUN]
+    return []
 
 
 def blocked_resolved(blocked_by, by_id, archived_ids=()):
@@ -1385,9 +1451,8 @@ def derive_members(rows=(), stamp_names=()):
 
 
 def valid_owner(name, members=None):
-    """name 是否合法行 owner：pool（未认领伪 owner）与 bai0（checked_owner
-    的身份缺失回退落点——回退目标自身必须恒合法，否则回退构造性失效）
-    恒合法；derive_members 现算集合内合法；形状合 MEMBER_SHAPE
+    """name 是否合法行 owner：pool（未认领伪 owner，身份缺失回退
+    落点）与 bai0 恒合法；derive_members 现算集合内合法；形状合 MEMBER_SHAPE
     （bai+数字）亦合法——新人落首戳/首行前不在现算集合里，形状是
     他的准入口（ops#193），不许再靠静态名单挡人。members 是调用方
     有板/戳上下文时传的现算集合，只加分不设限。"""
@@ -1398,9 +1463,10 @@ def valid_owner(name, members=None):
     return bool(re.fullmatch(MEMBER_SHAPE, name or ""))
 
 
-def checked_owner(name, members=None, fallback="bai0"):
+def checked_owner(name, members=None, fallback="pool"):
     """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不合
-    valid_owner（现算集合与形状双关）-> 落 fallback 并标身份缺失。
+    valid_owner（现算集合与形状双关）-> 落 fallback（默认 pool 异常行，
+    不落 bai0，ops#305 核销）并标身份缺失。
     返回 (owner, missing)。members 口径同 valid_owner。"""
     if valid_owner(name, members):
         return name, False

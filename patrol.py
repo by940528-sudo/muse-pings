@@ -163,7 +163,8 @@ def render_md(inbox):
                 lines.append(
                     f"- [expected_waiting] 板行 {f.get('row_id')} "
                     f"{f.get('waiting_on') or ''}，broadcast_deadline="
-                    f"{f.get('broadcast_deadline')}（超 24h 未关再报）"
+                    f"{f.get('broadcast_deadline')}（超 24h 未关再报），下游 "
+                    f"{'、'.join('#' + str(x) for x in affected) or '无'}"
                     f"（owner {f.get('owner') or '?'}）")
             else:
                 lines.append(

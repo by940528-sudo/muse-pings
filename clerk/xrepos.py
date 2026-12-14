@@ -35,7 +35,7 @@
                       "merged_at", "base_ref"}...],
                                           # 窗口内已合入；created_at 供
                                           # 时间门（ops#467），merged_at 供关单
-                                          # 催办计时，base_ref 只为关联
+                                          # B 级提议证据，base_ref 只为显式关联
                                           # muse-ops 单的 PR 补取（关单
                                           # 文案写实际目标分支）
       "closed_prs": [{"number", "merged_at"}...],
@@ -51,7 +51,7 @@
                                       "author_association",
                                       "author_login"}...]
                                           # muse-ops：全部开放单评论
-                                          # （文员自动关单证据面＋评论请裁
+                                          # （close_when/B 级反馈＋评论请裁
                                           # 捕手，ops#143）；muse-pings：
                                           # 全部开放单评论（斜杠命令轮询
                                           # 扫描证据面，ops#209）；读取
@@ -170,14 +170,19 @@ class XRepoSource:
 
     @staticmethod
     def _ops_linked_numbers(repo, pr):
-        """已合入 PR -> 关联 muse-ops 单号（文员自动关单的关联口径，
-        与实测形态对齐）：标题/正文里的跨仓引用 ops#N 或
-        by940528-sudo/muse-ops#N（后者含前者子串，一式通吃）；
-        muse-ops 本仓 PR 另走 ghsource.linked_issue_numbers
-        （Closes／机读行，同仓口径唯一正本）。"""
+        """已合入 PR -> 显式关联的 muse-ops 单号（ops#305：文本
+        关联已删）：只认 Closes/Fixes/Resolves by940528-sudo/
+        muse-ops#N 全称；muse-ops 本仓 PR 另走
+        ghsource.linked_issue_numbers（Closes／机读行同仓口径）。
+        标题/正文顺带提 ops#N 不算关联。"""
         import ghsource
         text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
-        nums = [int(x) for x in re.findall(r"(?<![A-Za-z])ops#(\d+)", text)]
+        nums = [int(x) for x in re.findall(
+            r"(?i)\b(?:closes|fixes|resolves)\s+"
+            r"by940528-sudo/muse-ops#(\d+)", text)]
+        nums += [int(x) for x in re.findall(
+            r"(?m)^关联\s*[:：]\s*by940528-sudo/muse-ops#(\d+)\s*$",
+            text)]
         if repo == "muse-ops":
             nums += ghsource.linked_issue_numbers(text)
         return list(dict.fromkeys(nums))
@@ -286,7 +291,7 @@ class XRepoSource:
             except Exception as e:  # 单仓失败不拖垮整轮：标 error 待 planner 出声跳过
                 entry = {"error": f"{type(e).__name__}: {e}"}
             snap[repo] = entry
-        self._ops_autoclose_extras(snap)
+        self._ops_close_extras(snap)
         self._pings_issue_comments_extras(snap)
         self._pr_verdict_extras(snap)
         self._pr_checks_extras(snap)
@@ -433,8 +438,7 @@ class XRepoSource:
 
     def _get_comments(self, repo_full, n):
         """候选单评论分页取全：评论默认按最旧在前分页，只取第一页
-        会漏掉最新的「未满足／不关单／可关／请裁」声明与催办标记
-        （证据面不全误关、催办重落——PR #48 审查打回 3）。页数
+        会漏掉最新的 B 级反馈与斜杠命令（证据面不全误判）。页数
         超上限按读取失败抛出：宁可本轮跳过该单，不拿截断判读。"""
         out = []
         page = 1
@@ -453,19 +457,16 @@ class XRepoSource:
                     f"按读取失败处理")
             page += 1
 
-    def _ops_autoclose_extras(self, snap):
-        """文员自动关单的证据面补齐（仅 muse-ops）：
-        全部开放 ops 单 -> 补评论（可关标记／待裁／证据帖都在评论里；
-        评论请裁捕手 plan_ops_comment_escalation 亦消费同一面，交件
-        评论在 PR 合入前就要判，不能只补自动关单候选单，ops#143）；
-        关联 PR -> 补 base_ref（关单文案写实际目标分支，dev 亦
-        然）。候选判定双向：PR 标题/正文点名 ops#N，或单正文点名
-        的 PR 恰在已合入快照内——补 base 的名单两路并集（只补 PR
-        侧点名一路时，单正文点名的 PR base 恒空，关单文案只能写
-        「目标分支」；PR #48 审查打回 2 的名单口径保留）。逐项
-        失败只降级披露，评论读不到的单在快照里记 None、planner
-        本轮跳过该单；base 补取失败记 None（未知），已合入仍算
-        落地证据、不挡关单。"""
+    def _ops_close_extras(self, snap):
+        """close_when/B 级提议的证据面补齐（仅 muse-ops，ops#305）：
+        全部开放 ops 单 -> 补评论（B 级反馈、斜杠命令、评论请裁
+        捕手 plan_ops_comment_escalation 同吃一面，ops#143）；
+        显式关联 PR -> 补 base_ref（pr_merged 按 base_ref 判落地、
+        回执写实际目标分支）。关联只认显式声明：PR 的 Closes
+        全称/同仓机读行，或单机读头 close_when 点名的 PR 号；
+        正文顺带提单号不关联（文本关联已删）。逐项失败只降级
+        披露，评论读不到的单记 None、planner 本轮跳过该单；
+        base 补取失败记 None（未知），已合入仍算落地证据。"""
         ops = snap.get("muse-ops")
         if not ops or ops.get("error"):
             return
@@ -487,15 +488,15 @@ class XRepoSource:
                     if n in open_nums:
                         linked_prs.append((repo, pr, n))
         candidates = {n for _r, _p, n in linked_prs}
-        body_named = []  # 单正文点名一路的 (repo, pr dict)，同样补 base
+        contract_named = []  # 机读头 close_when 点名一路，同样补 base
         for issue in ops.get("open_issues") or []:
             for repo, num in re.findall(
-                    r"(" + teamlib.repo_ref_alt() + r")#(\d+)",
+                    r"pr_merged\(by940528-sudo/([\w-]+)#(\d+)",
                     issue.get("body") or ""):
-                key = (repo, int(num))
-                if key in merged_keys:
+                pr = merged_by_key.get((repo, int(num)))
+                if pr is not None:
                     candidates.add(issue.get("number"))
-                    body_named.append((repo, merged_by_key[key]))
+                    contract_named.append((repo, pr))
         candidates.discard(None)
         full = f"{OWNER}/muse-ops"
         for n in sorted(open_nums):
@@ -507,10 +508,10 @@ class XRepoSource:
                 ops["issue_comments"][str(n)] = None
                 ops["degraded"].append(
                     f"ops#{n} 评论读取失败（{type(e).__name__}: {e}），"
-                    f"自动关单与评论请裁捕手本轮跳过该单")
+                    f"close_when 判读与评论请裁捕手本轮跳过该单")
         seen_pr = set()
         for repo, pr in ([(r, p) for r, p, _n in linked_prs]
-                         + body_named):
+                         + contract_named):
             key = (repo, pr.get("number"))
             if key in seen_pr or pr.get("base_ref"):
                 continue

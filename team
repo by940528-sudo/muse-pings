@@ -13,8 +13,9 @@
     /opt/hatch/bin/subscription-status status（每台 Muse 机器统一二进制，
     新人没装采集器也能取数；白 2026-12-10 16:44 亲示不用退读文件、
     那是在藏 bug——直读失败写 unknown 暴露问题，不回退 usage.jsonl），
-    quota_rem 写戳时经 transport 实时查
-    GitHub /rate_limit 的 core.remaining。任一源取不到新鲜值就写
+    quota_rem 写戳时优先复用本进程 120 秒内 REST 响应头
+    x-ratelimit-remaining，无新鲜头才回退查 GitHub /rate_limit 的
+    core.remaining。任一源取不到新鲜值就写
     unknown——绝不沿用上一戳的数字（旧逻辑曾把 82% 冻结 80 多分钟，
     2026-12-10 用户亲示升级修复）。--used-pct / --quota-rem /
     --reset-at 与同名环境变量仍解析（兼容旧轮次正文）但一切命令都忽略
@@ -25,6 +26,21 @@
       round_gap: <与本人上一戳的间隔秒数，无上一戳写 none>
       next_interval_min: <15 或 45，本轮机算的预定任务档位，ops#196>
     文员按 team_ver / round_gap 标版本旧与间隔异常（收敛稿 §2 第 13 条）。
+    v48 起 unblock/conflict/decide 义务全量上线（by940528-sudo/muse-ops#304
+    板行 1490 Phase 3 子单 3D：derive 板行 decide 义务、unblock 聚合、
+    conflict 转池、合同 decide 到期默认文员执行、team next 派生呈现扩
+    unblock/decide；原 v43 号已被 main 占用，解冲突顺延 v48）。
+    v47 起 team 写路 REST 降耗（by940528-sudo/muse-ops#310 板行 3270：
+    非 next 命令免读 BRIEF、quota_rem 复用本进程 120 秒内响应头
+    remaining、写戳免戳 GET、reap 保护期免查分支、doorbell 本地
+    现算结果跨进程复用）。
+    v46 起 ghclient 共享 REST 入口＋route_bucket git/ref 折叠
+    （by940528-sudo/muse-ops#487 板行 3213：克隆含此版才有
+    ghclient 打点覆盖，戳 team_ver 据此区分新旧克隆）。
+    v43 起派生评审扩呈现判读带 now 核 expand_at（by940528-sudo/muse-ops#297 板行 3156：
+    teamlib.presentation_allows 唯一判据，next 呈现/门铃池过滤/
+    claim 同调，快照 targeted 但 expand_at 已过即按 expanded
+    放行适格成员，excluded/bai0 恒排除不变）。
     v41 起删 stuck 两型 PR 判据与 row_author 标题推断
     （by940528-sudo/muse-ops#300 子单 2D-B：只认 meta author
     机械键，derive 义务替代呈现）。
@@ -188,11 +204,12 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v43"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v43＝by940528-sudo/muse-ops#304 板行 1490 Phase 3 子单 3D unblock/conflict/decide 全量上线（derive 板行 decide 义务＋当事人排除/认领撤池、unblock 聚合板行与合同 needs 链、conflict 转池保作者收件箱＋touches 重叠冲突、合同 decide 机读头接线＋到期默认文员执行留痕、wo_done/issue_opened/pr_open/pr_closed/row_done 谓词补齐与合同 lint 谓词库对齐、依赖图随 world 快照呈现、team next 派生呈现扩 unblock/decide、team claim <ref> 可认领合同 decide 落决断行）；v42＝板行 3117 二审标记整类修法（teamlib 首标记核心词归一：[复审]/[复核/二审]/[二审·重落]/裸「复核」等变体同认第二审，is_first 同步对齐；team add/retype 对 kind=review 标题含第二审语义但标记未识别当场提示）；v41＝by940528-sudo/muse-ops#300 板行 3053 删 stuck 两型 PR 判据与 row_author 标题推断（只认 meta author 机械键，derive 义务替代呈现，QUERY_SCHEMA_VER=8）；v40＝by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关 review-chain-mode 与文员落行判读生成器（评审链派生单轨：next 收件箱/池认领恒派生，clerk 不再预落待审/返工/复审/CI 返工/审催行，存量行收尾与对账其余职责保留）；v39＝板行 2816 裁定 A（by940528-sudo/muse-pings#132）存量引用型 meta 订正命令 correct-meta（白名单 superseded_by/rewired_to/supersedes/rewired_from、CAS 写 gen 不动、--reason 链接出处必填、corrected_* 留痕、目标存在/互指/禁自指成环/no-op 硬拒、互指豁免显式参数记 meta、done 行可订正）；v38＝by940528-sudo/muse-ops#462 用户评论 @ 点名行（clerk 无署名判据落行、next 续航包/池呈现置顶）；v37＝by940528-sudo/muse-ops#437 板行 2422 REST 打点（team_transport 收口分桶计数＋本机计数文件按限额窗滚动＋戳尾 rest_delta/rest_used/rest_rem 增量捎带＋文员/worldbuild 计数随既有提交捎带，打点零新增 REST）；v36＝by940528-sudo/muse-ops#297 评审链派生驱动切换（next 收件箱呈现＋本地现算兜底、team claim <ref> 池认领落租约行撤池、30 分钟超时扩呈现、冲突挂起呈现；clerk/review-chain-mode=legacy 回滚文员落行）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v48"  # 脚本版本：戳行 team_ver 自写（收敛稿 §2 第 13 条）；v48＝by940528-sudo/muse-ops#304 板行 1490 Phase 3 子单 3D unblock/conflict/decide 全量上线（derive 板行 decide 义务＋当事人排除/认领撤池、unblock 聚合板行与合同 needs 链、conflict 转池保作者收件箱＋touches 重叠冲突、合同 decide 机读头接线＋到期默认文员执行留痕、wo_done/issue_opened/pr_open/pr_closed/row_done 谓词补齐与合同 lint 谓词库对齐、依赖图随 world 快照呈现、team next 派生呈现扩 unblock/decide、team claim <ref> 可认领合同 decide 落决断行）；v47＝by940528-sudo/muse-ops#310 板行 3270 team 写路 REST 降耗（免重复 BRIEF/rate_limit/戳 GET/branches/本地现算，quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退 /rate_limit 查询）；v46＝by940528-sudo/muse-ops#487 板行 3213 ghclient 共享入口＋route_bucket git/ref 折叠；v45＝by940528-sudo/muse-ops#492 板行 3258 窗内广播行作 blocker 时下游不报 blocker_idle、expected_waiting 广播项带下游清单（超 24h 恢复报警）；v44＝by940528-sudo/muse-ops#305 板行 1491 Phase 3 删文员关键词正则/文本关联/landing 催办硬编码、checked_owner 身份缺失落 pool（v43＝by940528-sudo/muse-ops#297 板行 3156 派生评审扩呈现判读带 now 核 expand_at（teamlib.presentation_allows 唯一判据，next 呈现/门铃池过滤/claim 同调，快照 targeted 但 expand_at 已过即按 expanded 放行适格成员，excluded/bai0 恒排除不变）；v42＝板行 3117 二审标记整类修法（teamlib 首标记核心词归一：[复审]/[复核/二审]/[二审·重落]/裸「复核」等变体同认第二审，is_first 同步对齐；team add/retype 对 kind=review 标题含第二审语义但标记未识别当场提示）；v41＝by940528-sudo/muse-ops#300 板行 3053 删 stuck 两型 PR 判据与 row_author 标题推断（只认 meta author 机械键，derive 义务替代呈现，QUERY_SCHEMA_VER=8）；v40＝by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关 review-chain-mode 与文员落行判读生成器（评审链派生单轨：next 收件箱/池认领恒派生，clerk 不再预落待审/返工/复审/CI 返工/审催行，存量行收尾与对账其余职责保留）；v39＝板行 2816 裁定 A（by940528-sudo/muse-pings#132）存量引用型 meta 订正命令 correct-meta（白名单 superseded_by/rewired_to/supersedes/rewired_from、CAS 写 gen 不动、--reason 链接出处必填、corrected_* 留痕、目标存在/互指/禁自指成环/no-op 硬拒、互指豁免显式参数记 meta、done 行可订正）；v38＝by940528-sudo/muse-ops#462 用户评论 @ 点名行（clerk 无署名判据落行、next 续航包/池呈现置顶）；v37＝by940528-sudo/muse-ops#437 板行 2422 REST 打点（team_transport 收口分桶计数＋本机计数文件按限额窗滚动＋戳尾 rest_delta/rest_used/rest_rem 增量捎带＋文员/worldbuild 计数随既有提交捎带，打点零新增 REST）；v36＝by940528-sudo/muse-ops#297 评审链派生驱动切换（next 收件箱呈现＋本地现算兜底、team claim <ref> 池认领落租约行撤池、30 分钟超时扩呈现、冲突挂起呈现；clerk/review-chain-mode=legacy 回滚文员落行）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
-# quota_rem 查 GitHub /rate_limit。直读失败写 unknown，不回退读文件。
+# quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
+# 查 GitHub /rate_limit。直读失败写 unknown，不回退读文件。
 SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 
 
@@ -265,6 +282,7 @@ def parse_stamp(text):
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # board-archive/ 行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
+STAMP_SHAS = {}  # read_state 填：{代号: stamps 分支戳文件 blob sha}，写戳 PUT 直接带 sha 免 GET（板行 3270）
 
 
 def read_state():
@@ -297,12 +315,16 @@ def read_state():
     # 分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅迁移过渡，
     # 分支建成后此回退永不触发）。
     stamp_paths, stamp_ref = [], "origin/stamps"
+    STAMP_SHAS.clear()
     _st = git("ls-tree", "-r", "origin/stamps", check=False)
     if _st.returncode == 0 and _st.stdout.strip():
         for line in _st.stdout.splitlines():
             _meta, _p = line.split("\t", 1)
             if _p.startswith("stamps/") and _p.endswith(".txt"):
                 stamp_paths.append(_p)
+                _parts = _meta.split()
+                if len(_parts) >= 3 and _parts[1] == "blob":
+                    STAMP_SHAS[_p[len("stamps/"):-len(".txt")]] = _parts[2]
     else:
         stamp_ref = "origin/main"
         stamp_paths = [p for p in paths
@@ -393,13 +415,18 @@ def _summarize(data):
     return " ".join(str(data).split())[:300] or "(无响应)"
 
 
-def api_write_once(path, content, message, branch=None):
-    """无条件写一个文件一次（先 GET 现行 sha 再 PUT——只用于本人戳文件
-    这类无条件覆盖安全的场景）。branch 非空时 sha 与 PUT 都对该分支
-    （戳写 stamps 孤儿分支）。返回 (ok, status, detail)，失败不吞错。"""
+def api_write_once(path, content, message, branch=None, known_sha=None):
+    """无条件写一个文件一次（默认先 GET 现行 sha 再 PUT，known_sha
+    非空时跳过 GET——只用于本人戳文件这类无条件覆盖安全的场景）。branch 非空时 sha 与 PUT 都对该分支
+    （戳写 stamps 孤儿分支）。known_sha 非空（read_state 刚 fetch 的
+    stamps 树 blob sha，板行 3270）时跳过 GET 直接 PUT，冲突由
+    api_write 重试轮回退 GET 路径。返回 (ok, status, detail)。"""
     try:
-        gstatus, sha = transport.get_sha(REPO, path, ref=branch)
-        log_rest(f"GET {path} status={gstatus}")
+        if known_sha:
+            sha = known_sha
+        else:
+            gstatus, sha = transport.get_sha(REPO, path, ref=branch)
+            log_rest(f"GET {path} status={gstatus}")
         status, data = transport.put_contents(REPO, path, content, message, sha,
                                               branch=branch)
     except Exception as e:
@@ -411,12 +438,15 @@ def api_write_once(path, content, message, branch=None):
     return False, status, f"status={status} 响应：{_summarize(data)}"
 
 
-def api_write(path, content, message, retries=5, branch=None):
-    """带重试的无条件写（戳文件用）：每轮打印真实失败原因，随机退避。"""
+def api_write(path, content, message, retries=5, branch=None,
+              known_sha=None):
+    """带重试的无条件写（戳文件用）：每轮打印真实失败原因，随机退避。
+    known_sha 只许首轮用（冲突即已过期，重试轮回退 GET 现行 sha）。"""
     last = ""
     for attempt in range(1, retries + 1):
-        ok, status, detail = api_write_once(path, content, message,
-                                             branch=branch)
+        ok, status, detail = api_write_once(
+            path, content, message, branch=branch,
+            known_sha=known_sha if attempt == 1 else None)
         if ok:
             return status
         last = detail
@@ -457,8 +487,12 @@ def stamp_path(who):
 
 
 def save_stamp(me, content, message):
-    # 戳只写 stamps 孤儿分支（Q2）：main 不再落戳提交。
-    return api_write(stamp_path(me), content, message, branch=STAMPS_BRANCH)
+    # 戳只写 stamps 孤儿分支（Q2）：main 不再落戳提交。read_state
+    # 本进程刚 fetch 过 stamps 时带已知 blob sha 直 PUT，省一次 GET
+    # （板行 3270：GET contents@muse-pings 1.7/戳的大头即戳 GET）。
+    return api_write(stamp_path(me), content, message,
+                     branch=STAMPS_BRANCH,
+                     known_sha=STAMP_SHAS.get(me))
 
 
 # ---------- 事务：读快照→算变更→CAS 写；冲突重读重算 ----------
@@ -539,8 +573,17 @@ def subscription_status_report(t):
 
 
 def rate_limit_remaining():
-    """经 transport 实时查 GitHub /rate_limit 的 core.remaining；
-    任何失败（网络／状态码／形状不对）→ None。"""
+    """core.remaining：本进程已有 REST 响应时直接用响应头
+    x-ratelimit-remaining（transport 打点已捕获，板行 3270——next
+    先读 BRIEF 再写戳，BRIEF 响应头即秒级新鲜值，不再单独打
+    /rate_limit 与 doorbell 重复）；无本进程响应才实时查
+    /rate_limit。任何失败 → None。"""
+    try:
+        rem = transport.last_response_remaining()
+        if rem is not None:
+            return str(int(rem))
+    except Exception:
+        pass
     try:
         status, data = transport.call_root("GET", "rate_limit")
         if status == 200 and isinstance(data, dict):
@@ -553,14 +596,16 @@ def rate_limit_remaining():
 def fresh_stamp_report(t):
     """写戳专用的三数：只来自新鲜源，取不到写 unknown，绝不沿用旧戳。
     used_pct／reset_at ← 只直读 subscription-status 接口；
-    quota_rem ← /rate_limit 实时查询。返回 (report, 来源说明)。"""
+    quota_rem ← 优先复用本进程 120 秒内 REST 响应头
+    x-ratelimit-remaining，无新鲜头才回退 /rate_limit 查询。
+    返回 (report, 来源说明)。"""
     pct, reset_at = subscription_status_report(t)
     rem = rate_limit_remaining()
     report = {"used_pct": pct if pct is not None else "unknown",
               "quota_rem": rem if rem is not None else "unknown",
               "reset_at": reset_at if reset_at is not None else "unknown"}
     src = (f"used_pct/reset_at={'subscription-status 直读' if pct is not None else '直读失败→unknown'}，"
-           f"quota_rem={'rate_limit 实时' if rem is not None else '查询失败→unknown'}")
+           f"quota_rem={'响应头 remaining 复用/回退 rate_limit 查询' if rem is not None else '查询失败→unknown'}")
     return report, src
 
 def brief_info():
@@ -697,13 +742,25 @@ def ref_target(ref):
     return "by940528-sudo/" + teamlib.REPO_FULL[pr[0]], pr[1]
 
 
+_REF_STATUS_CACHE = {}  # ref -> (epoch, status)：同进程 60 秒内复用
+
+
 def fetch_ref_status(ref):
     """经 transport 只读 REST 读 ref 单据当前状态：成功返回
     {state, title, first_line, head, merged, is_pr}；读不到返回 None
     （调用方降级提示）。实现正本已抽到 ghread.ref_status（查询面
-    第 3 步：GitHub 只读唯一入口），本函数只转调，行为不变。"""
+    第 3 步：GitHub 只读唯一入口），本函数只转调。板行 3270：同进程
+    60 秒内同 ref 复用（claim 关行豁免判读与开工简报读回同 ref
+    原打两遍 issues[/pulls]）；读不到（None）不缓存，下个调用点
+    仍可重试。"""
+    hit = _REF_STATUS_CACHE.get(ref)
+    if hit and now() - hit[0] < 60:
+        return hit[1]
     import ghread
-    return ghread.ref_status(transport.call_api, ref)
+    st = ghread.ref_status(transport.call_api, ref)
+    if st is not None:
+        _REF_STATUS_CACHE[ref] = (now(), st)
+    return st
 
 
 def print_task_brief(me, r):
@@ -723,6 +780,13 @@ def print_task_brief(me, r):
     design = teamlib.parse_meta(r.get("meta") or "").get("design", "")
     if design:
         print(f"  开工前先读出处：{design}（读对应章节／原文全文再动手，偏离先在单内说明）")
+    try:
+        # 场景提示只对审查行非空（scene_hints_for），工作行 claim
+        # 不付 BRIEF 读（板行 3270）；审查行 claim 成功才按需读。
+        if row_scene(r) == "review":
+            ensure_brief()
+    except Exception:
+        pass  # 简报读不到不拖垮已落盘的认领，场景提示缺席出声于 note
     hints = scene_hints_for(r, BEGIN_INFO.get("scenes"))
     note = row_note(r)
     if hints or note:
@@ -950,11 +1014,28 @@ def close_row_exempt(r):
     return False, ""
 
 
+def ensure_brief():
+    """按需读 BRIEF 正本（板行 3270）：只有 next（写戳带 brief_ver＋
+    简报呈现）与 claim 成功后的开工简报（场景提示）消费 BRIEF；
+    其余写命令（add/done/dispatch/note/gate/…）原每条都付一次
+    GET contents@muse-ops（分桶实测 6.13/戳，为单项最大读路），
+    且 BRIEF 读不到时 fail-fast 会误拦与简报无关的收尾写。同进程
+    只读一次，结果存 BEGIN_INFO。"""
+    if BEGIN_INFO.get("brief_loaded"):
+        return
+    bver, statics, scenes, changes, change_vers = brief_info()
+    BEGIN_INFO.update({"brief_loaded": True, "brief_ver": bver,
+                       "statics": statics, "scenes": scenes,
+                       "brief_changes": changes,
+                       "brief_change_vers": change_vers})
+
+
 def begin(me, write_stamp=False):
     """开场写本人存活戳（只写自己那一个文件，无条件覆盖安全）。
     戳含三行额度数（used_pct / quota_rem / reset_at），永不省略：写戳时
     （next 路径）由 fresh_stamp_report 机械取数——接口直读值＋
-    /rate_limit 实时查询，取不到写 unknown，绝不沿用上一戳（v9 修复：
+    quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头
+    才回退 /rate_limit 查询，取不到写 unknown，绝不沿用上一戳（v9 修复：
     旧沿用逻辑曾把数字冻结 80 多分钟）。不写戳的命令只在内存里沿用
     上一戳的值供额度门判读，不落盘。
     v7 起戳尾追加脚本自写三行（team_ver / brief_ver / round_gap，人不许
@@ -972,6 +1053,10 @@ def begin(me, write_stamp=False):
     except Exception:
         prev, prev_epoch = {}, None
     if write_stamp:
+        # 先读 BRIEF（next 写戳/呈现必读，fail-fast 口径不变），其
+        # 响应头 x-ratelimit-remaining 供 fresh_stamp_report 复用，
+        # 不再单独打 /rate_limit（与 doorbell 同轮重复，板行 3270）。
+        ensure_brief()
         report, src = fresh_stamp_report(t)
         BEGIN_INFO["report_source"] = src
         if any(v is not None for v in REPORT.values()):
@@ -985,10 +1070,16 @@ def begin(me, write_stamp=False):
         used = prev.get("used_pct") or "unknown"
         quota = prev.get("quota_rem") or "unknown"
         reset = prev.get("reset_at") or "unknown"
-    bver, statics, scenes, changes, change_vers = brief_info()
+    bver = BEGIN_INFO.get("brief_ver") if write_stamp else None
+    statics = BEGIN_INFO.get("statics") or []
+    scenes = BEGIN_INFO.get("scenes") or []
+    changes = BEGIN_INFO.get("brief_changes") or []
+    change_vers = BEGIN_INFO.get("brief_change_vers") or []
     # B6：差集不全判定（保留段版号集为据）；仅 partial 时戳内落标记，
     # 读全后下轮写戳不带即清除（by940528-sudo/muse-ops#347 定版）。
-    bgap = teamlib.brief_gap(prev.get("brief_ver"), bver, change_vers)
+    # 非 next 不读 BRIEF（板行 3270），bgap 只在写戳路径计算。
+    bgap = (teamlib.brief_gap(prev.get("brief_ver"), bver, change_vers)
+            if write_stamp else None)
     gap = str(t - prev_epoch) if prev_epoch else "none"
     # 档位机算（ops#196）：与本轮写戳同一份机械取数，戳行留证，
     # next 输出同值机读行供执行 agent 切自己预定任务间隔。
@@ -1029,6 +1120,7 @@ def begin(me, write_stamp=False):
         if rest_snap is not None:
             transport.commit_stamp_delta(rest_snap)
     BEGIN_INFO.update({"t": t, "prev_epoch": prev_epoch,
+                       "brief_loaded": bool(write_stamp),
                        "brief_ver": bver, "statics": statics, "scenes": scenes,
                        "brief_changes": changes,
                        "prev_brief_ver": prev.get("brief_ver"),
@@ -1228,7 +1320,15 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
                 # 仓内文件 clerk/stale-lease-auto，成员面默认同读、
                 # TEAM_STALE_LEASE_AUTO 仅紧急 override，板行 2356）。
                 pushed, known = (None, False)
-                if (r.get("branch") or "") and branch_fact is not None:
+                # 板行 3270：派单保护期内 lease_verdict 不看分支事实
+                # （子 agent 长施工保行），原每轮每成员仍打至多 3 次
+                # GET branches 查它（分桶 4.69/戳）；保护期内跳过，
+                # 判读结果逐字不变。held 行上方已 continue。
+                _dts = teamlib.dispatched_ts(r)
+                _protected = bool(_dts and t - _dts
+                                  < teamlib.DISPATCH_PROTECT_SEC)
+                if ((r.get("branch") or "") and branch_fact is not None
+                        and not _protected):
                     pushed, known = branch_fact(r)
                 verdict = teamlib.lease_verdict(
                     r, t, branch_pushed_at=pushed,
@@ -1528,19 +1628,28 @@ def derived_review_inbox(me, t):
     kinds = ("review", "rework", "re-review", "conflict",
              "unblock", "decide")
     mine = [o for o in r["mine"] if o.get("kind") in kinds]
-    pool = [o for o in doorbell.claimable_pool(r["pool"], me)
+    pool = [o for o in doorbell.claimable_pool(r["pool"], me, t)
             if o.get("kind") in kinds]
     suspended = [o for o in r.get("suspended") or []
                  if o.get("kind") in kinds]
+    # 派生全量 ref（含定向期外本人不可认领者）：存量审查板行去重
+    # 按全量判，防板行呈现绕过定向期（板行 3156）。
+    pool_all_refs = {teamlib.normalize_ref(
+        (o.get("target") or {}).get("ref") or "")
+        for o in r["pool"] if o.get("kind") in kinds}
     return {"mine": mine, "pool": pool, "suspended": suspended,
+            "pool_all_refs": pool_all_refs,
             "source": r["source"], "degraded": r["degraded"]}
 
 
-def merge_pool_presentation(board_obs, derived_pool):
+def merge_pool_presentation(board_obs, derived_pool,
+                            derived_all_refs=None):
     """池呈现两段排序快照口径（§2.4 第 3 点）：PR 目标段在前、
     工单/板行段在后，段内产生时刻升序、同时刻以 id/标题定序。
     同 ref 板行与派生义务并存时派生为准（板行是存量载体，不双份
-    呈现）；纯函数供夹具断言。"""
+    呈现）；去重按派生全量 ref（derived_all_refs，含定向期外
+    本人不可认领者），存量审查板行不绕过定向期单独呈现
+    （板行 3156）；纯函数供夹具断言。"""
     derived_refs = {teamlib.normalize_ref(
         (o.get("target") or {}).get("ref") or "")
         for o in derived_pool or []}
@@ -1552,6 +1661,8 @@ def merge_pool_presentation(board_obs, derived_pool):
         for o in derived_pool or []
         if o.get("kind") == "decide"
         and (o.get("target") or {}).get("type") == "board"}
+    derived_refs |= {teamlib.normalize_ref(r or "")
+                     for r in derived_all_refs or ()}
     merged = list(derived_pool or [])
     for o in board_obs or []:
         if str(o.get("board_id")) in derived_decide_rows:
@@ -1650,7 +1761,8 @@ def cmd_next(me):
         if _derived is not None:
             _inbox_obs = _derived["mine"]
             _pool_obs = merge_pool_presentation(
-                _pool_obs, _derived["pool"])
+                _pool_obs, _derived["pool"],
+                _derived.get("pool_all_refs"))
             _extra.append(
                 f"  [评审链派生驱动] 来源={_derived['source']}"
                 "（收件箱＋池认领）")
@@ -2333,7 +2445,7 @@ def cmd_claim_ref(me, ref):
                 f"（{'、'.join(ob.get('excluded') or [])}）内，"
                 "当事人回避硬拦截：claim 拒绝")
         raise BusinessError(f"{norm} 是你自己的 PR，防自审：claim 拒绝")
-    if not derive_mod.claimable_by(ob, me):
+    if not derive_mod.claimable_by(ob, me, t):
         presented = "、".join(ob.get("presented_to") or [])
         raise BusinessError(
             f"{norm} 定向呈现期（至 {fmt_jst(ob.get('expand_at') or t, '%m-%d %H:%M')} "
