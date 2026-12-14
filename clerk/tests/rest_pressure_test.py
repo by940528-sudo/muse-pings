@@ -6,6 +6,8 @@
   PR pulls/{n}（mergeable_state）＋check-runs 每仓探一次；
 - GraphQL 失败整轮回退 REST 全量、last_fallback 留痕；
 - REST 路径 check-runs 403 后同仓其余 PR 不再试；
+- xrepos 探针仅 401/403 抑制同仓其余 PR，404/5xx 等单 PR/
+  瞬时错误不抑制、第二张仍实际尝试（bai3 一审打回项）；
 - worldio check-runs 每仓探一次（403 后其余记同一错误）；
 - team_transport GraphQL 计数单列，不进 REST 分桶、不覆盖
   REST used/remaining。
@@ -69,7 +71,7 @@ class FakeGraphQL:
         if "openPrs:" in query:
             nodes = [{
                 "id": "P1", "number": 10, "title": "[bai1] 改动",
-                "body": "ops#452", "createdAt": "2026-12-14T00:00:00Z",
+                "body": "by940528-sudo/muse-ops#452", "createdAt": "2026-12-14T00:00:00Z",
                 "updatedAt": "2026-12-14T03:00:00Z",
                 "mergedAt": None, "closedAt": None,
                 "headRefOid": "a" * 40, "headRefName": "work/bai1/x",
@@ -172,6 +174,29 @@ class GraphQLSnapshotTest(unittest.TestCase):
             "commits/" + "a" * 40 + "/check-runs",
             "pulls/10", "pulls/11"])
         self.assertEqual(len(gql.calls), 4)  # 一仓四连接
+
+    def test_probe_suppresses_only_401_403(self):
+        # 401/403＝仓级无 Checks 权限：探一次即抑制第二张；
+        # 404/500＝单 PR/瞬时错误：第二张仍实际尝试，不记
+        # 同一错误跳过（与 worldio 口径一致）。
+        for status, want_calls in ((401, 1), (403, 1),
+                                   (404, 2), (500, 2)):
+            with self.subTest(status=status):
+                rest = FakeRest(check_status=status)
+                src = xrepos.XRepoSource(api=rest,
+                                         graphql=FakeGraphQL())
+                snap = src.build_snapshot(repos=("muse-ops",),
+                                          now=NOW)
+                e = snap["muse-ops"]
+                check_calls = [p for _, _, p in rest.calls
+                               if p.endswith("/check-runs")]
+                self.assertEqual(len(check_calls), want_calls)
+                self.assertEqual(
+                    e["pr_checks"]["10"]["checks_error"],
+                    str(status))
+                self.assertEqual(
+                    e["pr_checks"]["11"]["checks_error"],
+                    str(status))
 
     def test_graphql_failure_falls_back_to_rest(self):
         rest, gql = FakeRest(), FakeGraphQL(fail=True)

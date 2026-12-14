@@ -176,7 +176,7 @@ class XRepoSource:
 
     def _pull(self, repo, n):
         """pulls/{n} 同轮去重：verdict 头、CI 头、merged base_ref
-        三处消费同一响应，一轮只取一次（ops#452）。失败不缓存，
+        三处消费同一响应，一轮只取一次（by940528-sudo/muse-ops#452）。失败不缓存，
         各消费处按原口径各自降级。"""
         key = (repo, n)
         if key not in self._pull_cache:
@@ -185,7 +185,7 @@ class XRepoSource:
         return self._pull_cache[key]
 
     def _commit_ts(self, repo, sha):
-        """头提交时刻同轮去重（同 sha 只取一次，ops#452）。"""
+        """头提交时刻同轮去重（同 sha 只取一次，by940528-sudo/muse-ops#452）。"""
         key = (repo, sha)
         if key not in self._commit_ts_cache:
             cd = self._get(f"{OWNER}/{repo}", f"commits/{sha}") or {}
@@ -300,10 +300,12 @@ class XRepoSource:
             if not entry or entry.get("error"):
                 continue
             full = f"{OWNER}/{repo}"
-            # check-runs 每仓只探第一张（ops#452）：令牌无 Checks
-            # 权限是仓级事实，逐 PR 重试 403 是纯烧共享池；探针
-            # 失败后本轮其余 PR 直接记同一错误，权限恢复下轮
-            # 探针即发现。探针成功（本仓 github.token）才逐张取。
+            # check-runs 每仓只探第一张（by940528-sudo/muse-ops#452）：令牌无 Checks
+            # 权限是仓级事实，逐 PR 重试 403 是纯烧共享池；仅探针
+            # 401/403（仓级无权限）才抑制本轮其余 PR 并记同一
+            # 错误，权限恢复下轮探针即发现。404/5xx 等单 PR/
+            # 瞬时错误不抑制，其余 PR 照常逐张尝试（与 worldio
+            # 同口径）。探针成功（本仓 github.token）才逐张取。
             probe_error = None
             for pr in entry.get("open_prs") or []:
                 n = pr.get("number")
@@ -352,7 +354,8 @@ class XRepoSource:
                     } for c in data.get("check_runs") or []]
                 else:
                     checks_error = str(status)
-                    probe_error = checks_error
+                    if status in (401, 403):
+                        probe_error = checks_error
                 entry["pr_checks"][str(n)] = {
                     "sha": sha, "ts": ts,
                     "mergeable_state": d.get("mergeable_state") or "",
@@ -539,7 +542,7 @@ class XRepoSource:
                     f"本轮跳过该单")
 
 
-    # ---------- GraphQL 挪池路径（ops#452） ----------
+    # ---------- GraphQL 挪池路径（by940528-sudo/muse-ops#452） ----------
     _GQL_COMMENT_FIELDS = (
         "databaseId body createdAt url authorAssociation "
         "author { login }")

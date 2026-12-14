@@ -210,7 +210,7 @@ def record_response(method, url, headers):
     """记一次已收到响应的 REST 调用（成功与 HTTP 错误都记，网络层
     失败未达 GitHub 不记）。纯本地计数＋文件落盘，零 REST；
     任何计数异常都吞掉，绝不影响请求结果。GraphQL 与 REST
-    分池计额（ops#452）：/graphql 只记 graphql_total，不进
+    分池计额（by940528-sudo/muse-ops#452）：/graphql 只记 graphql_total，不进
     REST 分桶、不覆盖 REST 的 used/remaining/reset 最新值，
     免残差对账把 GraphQL 池读数误记进 REST 池。"""
     try:
@@ -360,7 +360,7 @@ def call_root(method, path, body=None):
 def call_graphql(query, variables=None):
     """调用 GraphQL（POST {API}/graphql）。返回 (status, data)，
     data 为解析后 JSON（含 data/errors）；网络层失败返回
-    (0, 说明)。GraphQL 池与 REST 分开计额（ops#452 挪池），
+    (0, 说明)。GraphQL 池与 REST 分开计额（by940528-sudo/muse-ops#452 挪池），
     计数见 record_response 的 graphql_total 单列。"""
     body = {"query": query}
     if variables:

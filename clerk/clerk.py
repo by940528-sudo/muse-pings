@@ -265,7 +265,7 @@ def emit_rest_counts(repo_root, ev_type, mode, now):
            "mode": mode, "buckets": snap["buckets"],
            "total": snap["total"], "last_used": snap["last_used"],
            "last_remaining": snap["last_remaining"],
-           # GraphQL 池单列（ops#452 挪池），不进 REST total/分桶
+           # GraphQL 池单列（by940528-sudo/muse-ops#452 挪池），不进 REST total/分桶
            "graphql_total": snap.get("graphql_total", 0)}
     if ev_type == "schedule" and mode == "live":
         # 预记写回自身两次调用（GET sha＋PUT，actions-token 身份）
@@ -4970,7 +4970,7 @@ def bai0(argv=None):
                         os.environ["TEAM_AUTH"] = old
 
         def clerk_graphql_api(query, variables=None):
-            """GraphQL 批量读（ops#452 挪池）：凭据切换同
+            """GraphQL 批量读（by940528-sudo/muse-ops#452 挪池）：凭据切换同
             clerk_issue_api——CLERK_GH_TOKEN 在位时用之（全仓
             Issues/PR 读权限在它名下），调用后恢复。"""
             old = os.environ.get("TEAM_AUTH")

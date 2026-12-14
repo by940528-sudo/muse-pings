@@ -603,7 +603,7 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
     # 保留旧事实（与增量降级同口径，不拿半截读数覆盖）。
     open_prs = [pr for pr in prs.values()
                 if pr.get("state") == "open" and pr["repo"] in listed]
-    # check-runs 每仓只探第一张（ops#452）：令牌无 Checks 权限
+    # check-runs 每仓只探第一张（by940528-sudo/muse-ops#452）：令牌无 Checks 权限
     # 是仓级事实，逐 PR 重试 403 纯烧共享池（实测一轮 13 次全
     # 403）。探针按仓序/号序确定性先行；探针 401/403 后本仓
     # 其余 PR 直接记同一错误，权限恢复下轮探针即发现；探针
