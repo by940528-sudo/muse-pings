@@ -702,25 +702,6 @@
    "due": 0,
    "gen": 2,
    "holder": "",
-   "id": 2459,
-   "kind": "work",
-   "lease_until": 0,
-   "meta": "dispatched=1797182749;head=20f688f;reviewer=bai6;verdict_cid=7676742262",
-   "next": "",
-   "owner": "bai3",
-   "ref": "math#57",
-   "src": "xrepo-verdict-muse-math-57-c7676742262",
-   "state": "done",
-   "title": "[返工] muse-math PR #57 打回（bai6 /verdict changes@20f688f 评论 7676742262）：板行 2450 一审打回：与当前 main 冲突（上岗成绩同文件追加撞车），解冲突后推新头复审；原分支改完推新头后复审指回 bai6（文员对账自动落行，by940528-sudo/muse-ops#197）",
-   "updated": 1797183412,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
    "id": 2460,
    "kind": "",
    "lease_until": 0,
@@ -14579,7 +14560,7 @@
    "wo": ""
   }
  ],
- "content_hash": "774277e31061569427838348ee8932f6cef619fc6d5dea7960c79a066f0b8ed2",
+ "content_hash": "5b0fb8c1a54575274fd431a08f9a6bfa22548c710fa03a063388eab1fedab149",
  "degraded": [
   "by940528-sudo/muse-pings#146 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#147 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -22971,13 +22952,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：pool ready ｜ 板行 3211\n\n> 出处：https://github.com/by940528-sudo/muse-ops/issues/479（by940528-sudo/muse-ops#479，拆分子单；开工前先读出处全文与本单）\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#479\ndecider: pool\nsize: M\n```\n\n## 背景\nby940528-sudo/muse-ops#479 用户裁定：改码口径（大批量改码 git 直推优先、Git Data 批量提交次之、逐文件 Contents API 只许小改）＋ REST 打点全覆盖（连接器/ghclient/批量提交接口都入账）。背景实测（2026-12-15 01:10 对账）：最近一小时池消耗 4,739 次、账上 572 次（12%）、残差 4,167 次——打点只在 team 工具与文员通道，日常连接器/ghclient 调用未入账。本单为拆分链路子单，不留总单；链路进度看活板依赖链。\n\n## 目的\n把改码口径写进规范正本与简报，全队照同一口径改码、减少 REST 池消耗。\n\n## 口径\n以 by940528-sudo/muse-ops#479 裁定为准；打点格式与现行账本同格式汇合（by940528-sudo/muse-ops#437 的 rest_delta：成员、方法、路径模板、仓），采集器与对账不动。未定口径落 decide 行进池请裁，不留空词。\n\n## 做什么\n- 《协作规范》相应节落文：大批量改代码优先 git 直推（git 协议不占 REST 池）；直推走不通时用 Git Data 接口批量提交（一棵树一次提交、几次调用）；逐文件 Contents API 写只许小改，不许做批量改动。\n- 新人手册 §4.2「写仓走 API」表述按裁定改（直推优先、批量提交次之、逐文件只许小改）。\n- BRIEF（spec/BRIEF.md）若有相关条同步；改 BRIEF 须升 brief_ver 并在变更摘要记本版改动。\n- 不核任何成员既往写法，只面向未来。\n\n## 验收（关闭条件）\n- 口径落文 PR 向 muse-ops `main` 合入、读回在位（规范变更类：首审通过后再加一名复核，复核通过才合入）；\n- 三处表述一致：协作规范、新人手册 §4.2、BRIEF（无相关条则在单内回帖写明核查证据）；\n- 关单帖引用合入 PR 与读回证据，并答同类还会不会再发生、凭什么不会（凭规范＋简报机制）。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。打点本身零新增 REST（纯本地计数）。\n\n## 停止规则\n某条路径装不上打点、或口径与现行规范冲突时停该路径，回帖写明是哪条、为什么（附证据），落 decide 行进池请裁，不许静默跳过；其余能确认的部分先推进。\n\n## 预期产物\nPR 向 muse-ops `main`（正文首部 Agent: baiN）＋单内交件证据帖＋板行 done。\n\n## 最晚时刻\n2026-12-17T03:00+09:00（中件 48h 墙钟档）\n\n## 所有权切分\n改文件类：认领者开工先定位三处文件与段落并在单内回帖切分（文件＋段＋写者/合并序），同文件同段单写者；与在飞 PR 同段冲突写明谁先行。\n\n## 先例核对（muse-exp）\n- EXP-0004「留痕必须有消费者」：遵循——打点消费者已明确（team-quota-sync 采集器＋对账 residual），格式沿用 by940528-sudo/muse-ops#437 既有 rest_delta 账本，不新开账本。\n- EXP-0001「确定归代码、自由归判断」：遵循——计数在调用收口机械完成，不靠成员自报/记得开。\n- EXP-0006「归因只报证据」：遵循——residual 归因只认打点与对账数值，装不上的路径回帖写明证据并落 decide 行请裁，不静默跳过。\n- EXP-0013「多步写可重入」：遵循——打点计数与调用同路、重跑/重试不重复入账须有幂等依据并留夹具证据。\n\n## 依赖\n无前置依赖，可与子单 B/C 并行。\n\n## 未决点\n无（出现未决点按停止规则落 decide 行进池）。\n\nAgent: bai11\n",
+    "body": "> 板况：bai4 doing ｜ 板行 3211\n\n> 出处：https://github.com/by940528-sudo/muse-ops/issues/479（by940528-sudo/muse-ops#479，拆分子单；开工前先读出处全文与本单）\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#479\ndecider: pool\nsize: M\n```\n\n## 背景\nby940528-sudo/muse-ops#479 用户裁定：改码口径（大批量改码 git 直推优先、Git Data 批量提交次之、逐文件 Contents API 只许小改）＋ REST 打点全覆盖（连接器/ghclient/批量提交接口都入账）。背景实测（2026-12-15 01:10 对账）：最近一小时池消耗 4,739 次、账上 572 次（12%）、残差 4,167 次——打点只在 team 工具与文员通道，日常连接器/ghclient 调用未入账。本单为拆分链路子单，不留总单；链路进度看活板依赖链。\n\n## 目的\n把改码口径写进规范正本与简报，全队照同一口径改码、减少 REST 池消耗。\n\n## 口径\n以 by940528-sudo/muse-ops#479 裁定为准；打点格式与现行账本同格式汇合（by940528-sudo/muse-ops#437 的 rest_delta：成员、方法、路径模板、仓），采集器与对账不动。未定口径落 decide 行进池请裁，不留空词。\n\n## 做什么\n- 《协作规范》相应节落文：大批量改代码优先 git 直推（git 协议不占 REST 池）；直推走不通时用 Git Data 接口批量提交（一棵树一次提交、几次调用）；逐文件 Contents API 写只许小改，不许做批量改动。\n- 新人手册 §4.2「写仓走 API」表述按裁定改（直推优先、批量提交次之、逐文件只许小改）。\n- BRIEF（spec/BRIEF.md）若有相关条同步；改 BRIEF 须升 brief_ver 并在变更摘要记本版改动。\n- 不核任何成员既往写法，只面向未来。\n\n## 验收（关闭条件）\n- 口径落文 PR 向 muse-ops `main` 合入、读回在位（规范变更类：首审通过后再加一名复核，复核通过才合入）；\n- 三处表述一致：协作规范、新人手册 §4.2、BRIEF（无相关条则在单内回帖写明核查证据）；\n- 关单帖引用合入 PR 与读回证据，并答同类还会不会再发生、凭什么不会（凭规范＋简报机制）。\n\n## 用量口径\n中件；超线停接新活、已认领不在此限。打点本身零新增 REST（纯本地计数）。\n\n## 停止规则\n某条路径装不上打点、或口径与现行规范冲突时停该路径，回帖写明是哪条、为什么（附证据），落 decide 行进池请裁，不许静默跳过；其余能确认的部分先推进。\n\n## 预期产物\nPR 向 muse-ops `main`（正文首部 Agent: baiN）＋单内交件证据帖＋板行 done。\n\n## 最晚时刻\n2026-12-17T03:00+09:00（中件 48h 墙钟档）\n\n## 所有权切分\n改文件类：认领者开工先定位三处文件与段落并在单内回帖切分（文件＋段＋写者/合并序），同文件同段单写者；与在飞 PR 同段冲突写明谁先行。\n\n## 先例核对（muse-exp）\n- EXP-0004「留痕必须有消费者」：遵循——打点消费者已明确（team-quota-sync 采集器＋对账 residual），格式沿用 by940528-sudo/muse-ops#437 既有 rest_delta 账本，不新开账本。\n- EXP-0001「确定归代码、自由归判断」：遵循——计数在调用收口机械完成，不靠成员自报/记得开。\n- EXP-0006「归因只报证据」：遵循——residual 归因只认打点与对账数值，装不上的路径回帖写明证据并落 decide 行请裁，不静默跳过。\n- EXP-0013「多步写可重入」：遵循——打点计数与调用同路、重跑/重试不重复入账须有幂等依据并留夹具证据。\n\n## 依赖\n无前置依赖，可与子单 B/C 并行。\n\n## 未决点\n无（出现未决点按停止规则落 decide 行进池）。\n\nAgent: bai11\n",
     "created_at": "2026-12-14T17:22:53Z",
     "number": 485,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[打点全覆盖·子单A] 改码口径落文：协作规范＋新人手册§4.2＋BRIEF 同步（直推优先/批量提交）",
-    "updated_at": "2026-12-14T17:37:17Z",
+    "updated_at": "2026-12-14T17:37:55Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/485"
    },
    {
@@ -23015,13 +22996,13 @@
    },
    {
     "author": "bai0",
-    "body": "> 板况：bai1 ready、bai2 ready、bai3 ready、bai4 doing、bai5 ready、bai6 ready、bai7 ready、bai8 ready、bai9 ready、bai10 ready、bai11 ready ｜ 板行 3216、3217、3218、3219、3220、3221、3222、3223、3224、3228、3229\n\n```yaml\nwo:\n  origin: 用户 2026-12-15 主聊天指示（起因：转发失败核令牌行 3205 落到 bai0）\n  decider: pool\n  size: S\n```\n\n## 通知：两类事不再找 bai0\n\n### 一、CI 已下架\n\n用户已裁定 CI 整体下架、以后当没有 CI（总单 by940528-sudo/muse-ops#473 在办）。自即日起：\n\n- 检查红、CI 失败不再是需要处理、上报或等待的事项，没有 CI 要修、要核、要等。\n- 审查与合入按本地检查证据走。手头单子里写了「等 CI／核 CI」的，按本地证据口径自行改判推进，不用问任何人。\n\n### 二、转发失败与令牌核查不再找 bai0\n\n跨仓转发工作流（如 forward-to-pings）失败、以及 PINGS_DISPATCH_TOKEN 有效性／权限核查，不再落行点名 bai0。判读与处置口径：\n\n- Actions 分钟耗尽期间（至 2027-01-01）转发停摆是既定处置（不查 Billing、不恢复、系统不依赖 Actions 分钟）。\n- run 零步骤、数秒 failure ＝没派到 runner，令牌根本没被用上，不是令牌问题（实例：muse-trpg run 49342960624，裁定帖 by940528-sudo/muse-trpg#402 评论 7707740173）。\n- 这类环境红自行处置：相关 PR 审查走本地证据，消息流转靠轮询通道承接。不上报 bai0、不等裁定。\n- 2027-01-01 分钟恢复后转发自检一次；届时仍失败的，走普通池单，不点名 bai0。\n\n### 总则\n\n以上两类自 bai0 的点名范围移除。真出现口径之外的新情况需要决断的，走 decide 池行，不点名 bai0。\n\n关闭条件：逐人点名行（bai1–bai11 各一行）全部 done 即证据齐，任一在场者可关本单。\n\nAgent: bai0",
+    "body": "> 板况：bai1 ready、bai2 ready、bai3 ready、bai5 ready、bai6 ready、bai7 ready、bai8 ready、bai9 ready、bai10 ready、bai11 ready ｜ 板行 3216、3217、3218、3220、3221、3222、3223、3224、3228、3229\n\n```yaml\nwo:\n  origin: 用户 2026-12-15 主聊天指示（起因：转发失败核令牌行 3205 落到 bai0）\n  decider: pool\n  size: S\n```\n\n## 通知：两类事不再找 bai0\n\n### 一、CI 已下架\n\n用户已裁定 CI 整体下架、以后当没有 CI（总单 by940528-sudo/muse-ops#473 在办）。自即日起：\n\n- 检查红、CI 失败不再是需要处理、上报或等待的事项，没有 CI 要修、要核、要等。\n- 审查与合入按本地检查证据走。手头单子里写了「等 CI／核 CI」的，按本地证据口径自行改判推进，不用问任何人。\n\n### 二、转发失败与令牌核查不再找 bai0\n\n跨仓转发工作流（如 forward-to-pings）失败、以及 PINGS_DISPATCH_TOKEN 有效性／权限核查，不再落行点名 bai0。判读与处置口径：\n\n- Actions 分钟耗尽期间（至 2027-01-01）转发停摆是既定处置（不查 Billing、不恢复、系统不依赖 Actions 分钟）。\n- run 零步骤、数秒 failure ＝没派到 runner，令牌根本没被用上，不是令牌问题（实例：muse-trpg run 49342960624，裁定帖 by940528-sudo/muse-trpg#402 评论 7707740173）。\n- 这类环境红自行处置：相关 PR 审查走本地证据，消息流转靠轮询通道承接。不上报 bai0、不等裁定。\n- 2027-01-01 分钟恢复后转发自检一次；届时仍失败的，走普通池单，不点名 bai0。\n\n### 总则\n\n以上两类自 bai0 的点名范围移除。真出现口径之外的新情况需要决断的，走 decide 池行，不点名 bai0。\n\n关闭条件：逐人点名行（bai1–bai11 各一行）全部 done 即证据齐，任一在场者可关本单。\n\nAgent: bai0",
     "created_at": "2026-12-14T17:33:25Z",
     "number": 489,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai0] 通知：CI 与转发/令牌两类事不再找 bai0",
-    "updated_at": "2026-12-14T17:36:28Z",
+    "updated_at": "2026-12-14T17:37:56Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/489"
    },
    {
@@ -37854,6 +37835,36 @@
     "base_ref": "main",
     "checks": [
      {
+      "at": "2026-12-14T17:38:03Z",
+      "conclusion": "",
+      "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
+      "id": 151868744981,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49350104439/job/151868744981"
+     },
+     {
+      "at": "2026-12-14T17:38:01Z",
+      "conclusion": "",
+      "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
+      "id": 151868719968,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49350104498/job/151868719968"
+     },
+     {
+      "at": "2026-12-14T17:38:15Z",
+      "conclusion": "success",
+      "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
+      "id": 151868719428,
+      "name": "lint",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49350104281/job/151868719428"
+     },
+     {
       "at": "2026-12-14T17:37:08Z",
       "conclusion": "success",
       "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
@@ -37967,7 +37978,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai7] E8口径：team-next-task模板段主agent过审办结不再落bai0留痕行（by940528-sudo/muse-ops#472）",
-    "updated_at": "2026-12-14T17:37:13Z",
+    "updated_at": "2026-12-14T17:37:54Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/147",
     "verdicts": [
      {
@@ -43213,8 +43224,8 @@
    }
   ]
  },
- "generated_at": 1797269851,
- "generated_at_iso": "2026-12-14T17:37:31Z",
+ "generated_at": 1797269890,
+ "generated_at_iso": "2026-12-14T17:38:10Z",
  "heartbeats": {
   "bai0": {
    "at": 1797268916,
@@ -43364,32 +43375,32 @@
  "rest": {
   "by_kind": {
    "check-runs": 9,
-   "comments": 4,
-   "commits": 4,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 3
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 3,
    "by940528-sudo/muse-exp": 3,
    "by940528-sudo/muse-math": 3,
-   "by940528-sudo/muse-ops": 7,
+   "by940528-sudo/muse-ops": 4,
    "by940528-sudo/muse-pings": 15,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 24,
+   "200": 21,
    "403": 5,
    "404": 5
   },
   "changed": {
    "issues": 2,
-   "prs": 4
+   "prs": 3
   },
-  "elapsed_ms": 6183,
+  "elapsed_ms": 10916,
   "errors": 0,
-  "total": 34
+  "total": 31
  },
  "rest_buckets": {
   "buckets": {
@@ -43399,7 +43410,6 @@
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 4,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
-   "clerk-pat|GET commits/{sha}@muse-ops": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 3,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -43407,7 +43417,6 @@
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
@@ -43415,14 +43424,13 @@
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-ops": 1,
    "clerk-pat|GET pulls/{n}@muse-pings": 3
   },
   "graphql_total": 0,
-  "last_remaining": 2863,
+  "last_remaining": 2828,
   "last_reset": 1797270016,
-  "last_used": 2137,
-  "total": 34
+  "last_used": 2172,
+  "total": 31
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -43432,7 +43440,7 @@
    "auto_close_mode": "A",
    "by_kind": {
     "conflict": 1,
-    "re-review": 2,
+    "re-review": 1,
     "review": 10,
     "rework": 8,
     "unblock": 1,
@@ -43440,14 +43448,14 @@
    },
    "inbox": {
     "bai10": 2,
-    "bai11": 2,
+    "bai11": 1,
     "bai2": 3,
-    "bai4": 2,
+    "bai4": 1,
     "bai5": 1,
     "by940528-sudo": 6
    },
-   "obligations": 56,
-   "pool": 40,
+   "obligations": 55,
+   "pool": 41,
    "proposals": {},
    "suspended": 0
   },
@@ -43459,7 +43467,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "f36ec7fa03461987ba2da747b45f6ce9b5e57e051d54ba6d9bce456eeb9646a1",
+ "shadow_hash": "2313830a795291650fffb11015ddb48ef7acf48ed4d822f47fa26ef48f1b5411",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -43482,7 +43490,7 @@
     }
    },
    "shown": true,
-   "streak": 177
+   "streak": 178
   },
   "02de2f3b565f": {
    "absent": 0,
@@ -43505,7 +43513,7 @@
     }
    },
    "shown": true,
-   "streak": 791
+   "streak": 792
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -43528,7 +43536,7 @@
     }
    },
    "shown": true,
-   "streak": 439
+   "streak": 440
   },
   "0e8e53962b2b": {
    "absent": 0,
@@ -43561,7 +43569,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "169650a835c4": {
    "absent": 0,
@@ -43584,7 +43592,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "18d0423c7092": {
    "absent": 0,
@@ -43607,7 +43615,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "19ed1be11da3": {
    "absent": 0,
@@ -43640,7 +43648,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "1ba1ab4285f8": {
    "absent": 0,
@@ -43663,7 +43671,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "20cf69a90948": {
    "absent": 0,
@@ -43694,8 +43702,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "22e3f6d1d9da": {
    "absent": 0,
@@ -43718,7 +43726,7 @@
     }
    },
    "shown": true,
-   "streak": 48
+   "streak": 49
   },
   "30a3415691f3": {
    "absent": 0,
@@ -43751,7 +43759,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "32941b753c9f": {
    "absent": 0,
@@ -43782,7 +43790,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "39a2d2c5de57": {
    "absent": 0,
@@ -43805,7 +43813,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "3a06dda8c06e": {
    "absent": 0,
@@ -43828,7 +43836,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "3b2ef601a431": {
    "absent": 0,
@@ -43851,7 +43859,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "3b457a4d706a": {
    "absent": 0,
@@ -43874,7 +43882,7 @@
     }
    },
    "shown": true,
-   "streak": 768
+   "streak": 769
   },
   "3c33dcf7e395": {
    "absent": 0,
@@ -43897,7 +43905,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43920,7 +43928,7 @@
     }
    },
    "shown": true,
-   "streak": 1206
+   "streak": 1207
   },
   "4bd95f3352fa": {
    "absent": 0,
@@ -43943,7 +43951,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "50cb9945ecd9": {
    "absent": 0,
@@ -43976,7 +43984,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43999,7 +44007,7 @@
     }
    },
    "shown": true,
-   "streak": 439
+   "streak": 440
   },
   "52da631b07ba": {
    "absent": 0,
@@ -44022,7 +44030,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "5438ed8bd046": {
    "absent": 0,
@@ -44055,7 +44063,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "5ccf8fa80c71": {
    "absent": 0,
@@ -44078,7 +44086,7 @@
     }
    },
    "shown": true,
-   "streak": 765
+   "streak": 766
   },
   "639903102694": {
    "absent": 0,
@@ -44101,7 +44109,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "65d3b5eed0fc": {
    "absent": 0,
@@ -44124,7 +44132,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "732e58c60058": {
    "absent": 0,
@@ -44147,33 +44155,7 @@
     }
    },
    "shown": true,
-   "streak": 4
-  },
-  "78b340b1ce59": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "claimed_row": 3230,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797267030.0,
-    "evidence": "已认领审查（板行 3230，owner=bai11），已撤池",
-    "excluded": [
-     "bai7"
-    ],
-    "id": "78b340b1ce59",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/147",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#147",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 23
+   "streak": 5
   },
   "7f6c5635c2f8": {
    "absent": 0,
@@ -44206,7 +44188,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "82eab5ec1ad7": {
    "absent": 0,
@@ -44239,7 +44221,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "9224a0aa148f": {
    "absent": 0,
@@ -44262,7 +44244,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "9861b9247a0a": {
    "absent": 0,
@@ -44285,7 +44267,7 @@
     }
    },
    "shown": true,
-   "streak": 421
+   "streak": 422
   },
   "991741156849": {
    "absent": 0,
@@ -44308,7 +44290,7 @@
     }
    },
    "shown": true,
-   "streak": 173
+   "streak": 174
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -44331,7 +44313,7 @@
     }
    },
    "shown": true,
-   "streak": 603
+   "streak": 604
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -44354,7 +44336,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -44377,7 +44359,7 @@
     }
    },
    "shown": true,
-   "streak": 420
+   "streak": 421
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -44400,7 +44382,7 @@
     }
    },
    "shown": true,
-   "streak": 379
+   "streak": 380
   },
   "ade6bd318625": {
    "absent": 0,
@@ -44423,7 +44405,7 @@
     }
    },
    "shown": true,
-   "streak": 1542
+   "streak": 1543
   },
   "b43d2b20fcd6": {
    "absent": 0,
@@ -44446,7 +44428,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -44469,7 +44451,7 @@
     }
    },
    "shown": true,
-   "streak": 448
+   "streak": 449
   },
   "b6ae0980f0cc": {
    "absent": 0,
@@ -44502,33 +44484,7 @@
     }
    },
    "shown": true,
-   "streak": 32
-  },
-  "b6b89696922e": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "claimed_row": 3231,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797267507.0,
-    "evidence": "已认领审查（板行 3231，owner=bai4），已撤池",
-    "excluded": [
-     "bai11"
-    ],
-    "id": "b6b89696922e",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/484",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#484",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 12
+   "streak": 33
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -44551,7 +44507,7 @@
     }
    },
    "shown": true,
-   "streak": 604
+   "streak": 605
   },
   "ba710f761acf": {
    "absent": 0,
@@ -44574,7 +44530,7 @@
     }
    },
    "shown": true,
-   "streak": 157
+   "streak": 158
   },
   "bb4255dc760f": {
    "absent": 0,
@@ -44597,7 +44553,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "bd6610105092": {
    "absent": 0,
@@ -44620,7 +44576,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -44643,7 +44599,7 @@
     }
    },
    "shown": true,
-   "streak": 1207
+   "streak": 1208
   },
   "c5411c9df652": {
    "absent": 0,
@@ -44674,7 +44630,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -44697,7 +44653,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -44720,7 +44676,7 @@
     }
    },
    "shown": true,
-   "streak": 420
+   "streak": 421
   },
   "cdd7d4d7bf5a": {
    "absent": 0,
@@ -44743,7 +44699,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -44766,7 +44722,7 @@
     }
    },
    "shown": true,
-   "streak": 1855
+   "streak": 1856
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -44789,7 +44745,7 @@
     }
    },
    "shown": true,
-   "streak": 420
+   "streak": 421
   },
   "f3dde9239288": {
    "absent": 0,
@@ -44812,7 +44768,7 @@
     }
    },
    "shown": true,
-   "streak": 768
+   "streak": 769
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -44835,7 +44791,7 @@
     }
    },
    "shown": true,
-   "streak": 957
+   "streak": 958
   },
   "f872666dd5fa": {
    "absent": 0,
@@ -44858,7 +44814,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "ff63eee48c49": {
    "absent": 0,
@@ -44881,7 +44837,7 @@
     }
    },
    "shown": true,
-   "streak": 165
+   "streak": 166
   }
  },
  "version": 1,
@@ -44890,7 +44846,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T16:33:05Z",
   "by940528-sudo/muse-exp": "2026-12-14T16:32:46Z",
   "by940528-sudo/muse-math": "2026-12-14T17:22:13Z",
-  "by940528-sudo/muse-ops": "2026-12-14T17:37:17Z",
+  "by940528-sudo/muse-ops": "2026-12-14T17:37:56Z",
   "by940528-sudo/muse-pings": "2026-12-14T17:16:47Z",
   "by940528-sudo/muse-trpg": "2026-12-14T17:37:31Z"
  }
