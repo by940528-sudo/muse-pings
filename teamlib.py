@@ -98,54 +98,117 @@ ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
 # 审查行判定正本（ops#93：team 与 clerk 原双份且语义分歧，此处唯一定义；
 # clerk 侧改引在文员单）。kind 列是状态机正本：kind 非空只认 kind；
-# 旧行 kind 为空时回退标题前缀（标题中段出现标记不算，防误判普通行）。
-REVIEW_TITLE_PREFIXES = ("[审]", "[审查]", "[审合]", "[一审]", "[二审]",
-                         "[复审]", "[合入]", "审 ")
+# 旧行 kind 为空时回退标题首标记（标题中段出现标记不算，防误判普通行）。
+#
+# 首标记归一（板行 3117）：存量标题标记写法不止 [复核]/[二审] 一种——
+# [复审]（板行 3100 池两审第二审实证，旧标记集不认致 derive 把首审
+# approve 误判终审派 merge-ready）、[复核/二审]、[复核/第二审]、
+# [二审·重落]、[复审·补落]、裸前缀「复核 by…」都曾真实落板。故判据
+# 不再逐字比对整串前缀，只取标题首标记的核心词：首个 [...]／【...】
+# 内按 /·・-—:：空白 切出的第一段，或裸前缀核心词（后跟空白/冒号）。
+# [复核确认·bai10]／[续办复核合入] 这类合入承接行核心词不是复核，
+# 不误认第二审；中段提及（如「[审] …返工后[复审]指回」）核心词是
+# 审，仍是一审，不许中段逃逸（板行 2318）。
+REVIEW_MARK_CORES = frozenset({
+    "审", "审查", "审合", "一审", "首审", "二审", "第二审",
+    "复审", "再审", "复核", "终审", "合入"})
+# 第二审核心词（板行 2976＋3117）：池两审的复核/二审环节。复审/再审
+# 原指打回返工后的再审，但实证中已被用作池两审第二审标记（板行
+# 3100）；两种读法下该行未办结前都不该向首审派 merge-ready（返工
+# 再审行被原审查人认领时 derive 以「认领者＝approver」判终审放行，
+# 见 derive 池两审判读），故一并认作第二审，宁可多等一审不同人
+# 也不误合。kind 非空且非 review 时不算（kind 是状态机正本），
+# kind 为空的存量行靠首标记认，本判据须独立覆盖 is_review_row
+# 认不出的旧行，否则 derive 会把首审 approve 误派 merge-ready。
+REVIEW_TITLE_PREFIXES = tuple(f"[{c}]" for c in
+                              ("审", "审查", "审合", "一审", "首审", "二审",
+                               "第二审", "复审", "再审", "复核", "终审",
+                               "合入")) + ("审 ",)
+SECOND_REVIEW_CORES = frozenset({
+    "复核", "二审", "第二审", "复审", "再审", "终审"})
+SECOND_REVIEW_MARKS = tuple(f"[{c}]" for c in
+                            ("复核", "二审", "第二审", "复审", "再审", "终审"))
+# 一审行判定正本（板行 2299）：同 ref 只许一张活一审行。复审/复核/
+# 二审/返工是审查链后继环节，与一审行同 ref 并存合法，不计入一审
+# 去重；审催行 kind=check 本就不算审查行。team add 写时拒重、team
+# retype 转 review 守卫、文员对账事后销重、iolive 落盘去重共用本
+# 判据，不另立解析。非一审只认首标记核心词（同上归一，[复核/二审]
+# 等变体不再被误计一审挡新建）。
+NON_FIRST_REVIEW_CORES = SECOND_REVIEW_CORES | {"返工"}
+NON_FIRST_REVIEW_MARKS = tuple(f"[{c}]" for c in
+                               ("复审", "复核", "二审", "返工"))
+NON_FIRST_REVIEW_SRC_PREFIXES = ("xrepo-rereview-", "clerk-review-esc-")
+
+_LEADING_MARK_RE = re.compile(r"^\s*[\[【]\s*([^\]】]{1,24}?)\s*[\]】]")
+_BARE_MARK_RE = re.compile(
+    r"^\s*(第二审|复核|二审|复审|再审|终审|首审|一审|审查|审合|合入|返工|审)"
+    r"(?=[\s:：])")
+_MARK_SPLIT_RE = re.compile(r"[/·・\-—:：\s]+")
+
+
+def leading_mark_core(title):
+    """标题首标记核心词（无首标记返回空串）。判据唯一实现，审查/
+    一审/第二审三判据共用，不另立解析。"""
+    t = title or ""
+    m = _LEADING_MARK_RE.match(t)
+    if m:
+        parts = [x for x in _MARK_SPLIT_RE.split(m.group(1).strip()) if x]
+        return parts[0] if parts else ""
+    m = _BARE_MARK_RE.match(t)
+    return m.group(1) if m else ""
 
 
 def is_review_row(row):
     kind = (row.get("kind") or "")
     if kind:
         return kind == "review"
-    return (row.get("title") or "").startswith(REVIEW_TITLE_PREFIXES)
-
-
-# 一审行判定正本（板行 2299）：同 ref 只许一张活一审行。复审/复核/
-# 二审/返工是审查链后继环节，与一审行同 ref 并存合法，不计入一审
-# 去重；审催行 kind=check 本就不算审查行。team add 写时拒重、team
-# retype 转 review 守卫、文员对账事后销重、iolive 落盘去重共用本
-# 判据，不另立解析。非一审标记只认标题前缀（板行 2318 返工：中段
-# 提及如「[审] …返工后[复审]指回」仍是一审行，不许中段逃逸；存量
-# 标记行全为前缀，改前缀判定不伤存量）。
-NON_FIRST_REVIEW_MARKS = ("[复审]", "[复核]", "[二审]", "[返工]")
-NON_FIRST_REVIEW_SRC_PREFIXES = ("xrepo-rereview-", "clerk-review-esc-")
+    return leading_mark_core(row.get("title") or "") in REVIEW_MARK_CORES
 
 
 def is_first_review_row(row):
     if not is_review_row(row):
         return False
-    title = row.get("title") or ""
-    if title.startswith(NON_FIRST_REVIEW_MARKS):
+    if leading_mark_core(row.get("title") or "") in NON_FIRST_REVIEW_CORES:
         return False
     src = row.get("src") or ""
     return not src.startswith(NON_FIRST_REVIEW_SRC_PREFIXES)
-
-
-# 第二审行判定正本（板行 2976）：池两审的复核/二审环节。只认标题
-# 前缀标记（同上，中段提及不算）；kind 非空且非 review 时不算
-# （kind 是状态机正本），kind 为空的存量行靠前缀认——[复核] 不在
-# REVIEW_TITLE_PREFIXES 内，旧行 kind 为空时 is_review_row 认不出，
-# 本判据须独立覆盖，否则 derive 会把首审 approve 误派 merge-ready。
-# [复审] 是打回返工后的再审、[返工] 是作者环节，都不是第二审，
-# 不在此列。
-SECOND_REVIEW_MARKS = ("[复核]", "[二审]")
 
 
 def is_second_review_row(row):
     kind = (row.get("kind") or "")
     if kind and kind != "review":
         return False
-    return (row.get("title") or "").startswith(SECOND_REVIEW_MARKS)
+    return leading_mark_core(row.get("title") or "") in SECOND_REVIEW_CORES
+
+
+# add/retype 造行入口守卫（板行 3117）：kind=review（或 kind 空但标题
+# 呈审查行形态）的行标题含第二审语义、却没被 is_second_review_row
+# 认出时当场提示——这类行落板后 derive 不认第二审，首审 approve 会
+# 被误判终审派 merge-ready（板行 3100 实证）。只提示不拒绝：首审行
+# 标题正文提及「首审通过落复核行」是合法写法，硬拒会误伤；提示把
+# 判据端到落行人面前，确属第二审就改首标记重落。team add 与
+# team retype 转 review 同调本函数，不另写条件。
+SECOND_REVIEW_SEMANTIC_WORDS = ("第二审", "二审", "复核", "复审",
+                                "再审", "终审")
+
+
+def second_review_mark_warning(kind, title):
+    if kind and kind != "review":
+        return None
+    row = {"kind": kind or "", "title": title or ""}
+    if not kind and not is_review_row(row):
+        return None
+    if is_second_review_row(row):
+        return None
+    hit = [w for w in SECOND_REVIEW_SEMANTIC_WORDS if w in (title or "")]
+    if not hit:
+        return None
+    return ("⚠ 二审标记未识别：标题含" + "/".join(hit) +
+            "语义但首标记不是 [二审]/[复核]/[复审]，derive 不会把"
+            "本行认作第二审，首审 approve 可能被误判终审派 "
+            "merge-ready；若本行就是第二审，请以 [二审] 前缀标题"
+            "--supersedes 取代本行重落；若只是提及后续环节可忽略"
+            "（板行 3117）")
 
 
 def live_first_review_rows(rows, ref, exclude_ids=()):
