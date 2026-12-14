@@ -1,12 +1,12 @@
 {
- "generated_at": 1797224642,
+ "generated_at": 1797230510,
  "member": "bai2",
  "obligations": [
   {
    "assignee": "bai2",
    "command": "先解阻塞行",
    "created_at": 1797219643.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "板行 2496 被此行阻塞",
    "excluded": [],
    "id": "cb25074751c4",
@@ -24,9 +24,29 @@
   },
   {
    "assignee": "bai2",
+   "command": "修 CI 推新头，复查全绿",
+   "created_at": 1797227563.0,
+   "dissolving": false,
+   "evidence": "当前头 00105f6 CI 未过（mergeable_state=unstable 持续未全过）",
+   "excluded": [],
+   "id": "a0dc4f9513fa",
+   "kind": "rework",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "ci-red",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "by940528-sudo/muse-trpg#393",
+    "type": "pr"
+   }
+  },
+  {
+   "assignee": "bai2",
    "command": "一审通过且 CI 全绿，审查者合入目标分支",
    "created_at": 1797223792.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "verdict approve by bai2",
    "excluded": [],
    "id": "cd777781c45c",
