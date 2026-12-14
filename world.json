@@ -13591,10 +13591,8 @@
    "wo": ""
   }
  ],
- "content_hash": "718becaafa7e2d7466972fc75995633052041ac534e6dfd3a961d448c9d45d55",
- "degraded": [
-  "by940528-sudo/muse-pings#156 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "2267a28057e326224fa585ea68a92f40574a99404f1dc82fd8ab66c3ffbb0603",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -37412,6 +37410,16 @@
     "base_ref": "main",
     "checks": [
      {
+      "at": "2026-12-14T22:10:36Z",
+      "conclusion": "",
+      "head_sha": "d58b648b53d338c498d8b75537600540bacc2a5f",
+      "id": 152066506254,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49405455153/job/152066506254"
+     },
+     {
       "at": "2026-12-14T22:02:49Z",
       "conclusion": "success",
       "head_sha": "d58b648b53d338c498d8b75537600540bacc2a5f",
@@ -42780,8 +42788,8 @@
    }
   ]
  },
- "generated_at": 1797286222,
- "generated_at_iso": "2026-12-14T22:10:22Z",
+ "generated_at": 1797286245,
+ "generated_at_iso": "2026-12-14T22:10:45Z",
  "heartbeats": {
   "bai0": {
    "at": 1797285134,
@@ -42931,58 +42939,52 @@
  "rest": {
   "by_kind": {
    "check-runs": 7,
-   "comments": 1,
-   "commits": 1,
    "contents": 7,
-   "issues": 6,
-   "pulls": 1
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 11,
+   "by940528-sudo/muse-pings": 8,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 17,
+   "200": 14,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 1
+   "prs": 0
   },
-  "elapsed_ms": 6286,
+  "elapsed_ms": 3928,
   "errors": 0,
-  "total": 23
+  "total": 20
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 6,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "last_remaining": 2565,
+  "last_remaining": 2555,
   "last_reset": 1797288027,
-  "last_used": 2435,
-  "total": 23
+  "last_used": 2445,
+  "total": 20
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -42992,8 +42994,8 @@
    "auto_close_mode": "A",
    "by_kind": {
     "conflict": 1,
-    "re-review": 2,
-    "review": 3,
+    "re-review": 1,
+    "review": 4,
     "rework": 3,
     "unblock": 3,
     "work": 29
@@ -43006,12 +43008,11 @@
     "bai4": 1,
     "bai5": 2,
     "bai6": 2,
-    "bai7": 1,
     "bai8": 1,
     "by940528-sudo": 3
    },
    "obligations": 41,
-   "pool": 25,
+   "pool": 26,
    "proposals": {},
    "suspended": 0
   },
@@ -43023,7 +43024,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "5d0ffddb84625fc0708e6e9304a5c3f77cf0d7aae9572cec688e0b692ad57258",
+ "shadow_hash": "f3ee396035b4d6b445e2fa149b59ca0a02c269b1d9be86302661be722e877046",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -43046,7 +43047,7 @@
     }
    },
    "shown": true,
-   "streak": 324
+   "streak": 325
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -43069,7 +43070,7 @@
     }
    },
    "shown": true,
-   "streak": 586
+   "streak": 587
   },
   "18d0423c7092": {
    "absent": 0,
@@ -43092,33 +43093,7 @@
     }
    },
    "shown": true,
-   "streak": 151
-  },
-  "2a66985de6e9": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai7",
-    "claimed_row": 3315,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797285304.0,
-    "evidence": "已认领审查（板行 3315，owner=bai7），已撤池",
-    "excluded": [
-     "bai8"
-    ],
-    "id": "2a66985de6e9",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/156",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#156",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 17
+   "streak": 152
   },
   "3a434a39b4c8": {
    "absent": 0,
@@ -43150,7 +43125,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "4041c2cd4f04": {
    "absent": 0,
@@ -43173,7 +43148,7 @@
     }
    },
    "shown": true,
-   "streak": 127
+   "streak": 128
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43196,7 +43171,7 @@
     }
    },
    "shown": true,
-   "streak": 1353
+   "streak": 1354
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -43219,7 +43194,7 @@
     }
    },
    "shown": true,
-   "streak": 79
+   "streak": 80
   },
   "4be396788cfe": {
    "absent": 0,
@@ -43242,7 +43217,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43265,7 +43240,7 @@
     }
    },
    "shown": true,
-   "streak": 586
+   "streak": 587
   },
   "71b6440cfcc9": {
    "absent": 0,
@@ -43288,7 +43263,7 @@
     }
    },
    "shown": true,
-   "streak": 127
+   "streak": 128
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -43311,7 +43286,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "91d92ec108a3": {
    "absent": 0,
@@ -43334,7 +43309,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "925f66f7cd17": {
    "absent": 0,
@@ -43357,7 +43332,7 @@
     }
    },
    "shown": true,
-   "streak": 55
+   "streak": 56
   },
   "9906dee9cc18": {
    "absent": 0,
@@ -43380,7 +43355,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43403,7 +43378,7 @@
     }
    },
    "shown": true,
-   "streak": 750
+   "streak": 751
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43426,7 +43401,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43449,7 +43424,7 @@
     }
    },
    "shown": true,
-   "streak": 567
+   "streak": 568
   },
   "a8729f23e21a": {
    "absent": 0,
@@ -43480,8 +43455,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43504,7 +43479,7 @@
     }
    },
    "shown": true,
-   "streak": 526
+   "streak": 527
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43527,7 +43502,7 @@
     }
    },
    "shown": true,
-   "streak": 1689
+   "streak": 1690
   },
   "b0252f333978": {
    "absent": 0,
@@ -43553,7 +43528,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "b1676957df57": {
    "absent": 0,
@@ -43585,7 +43560,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43608,7 +43583,7 @@
     }
    },
    "shown": true,
-   "streak": 595
+   "streak": 596
   },
   "b7e59c44a87b": {
    "absent": 0,
@@ -43631,7 +43606,7 @@
     }
    },
    "shown": true,
-   "streak": 97
+   "streak": 98
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43654,7 +43629,7 @@
     }
    },
    "shown": true,
-   "streak": 751
+   "streak": 752
   },
   "ba710f761acf": {
    "absent": 0,
@@ -43677,7 +43652,7 @@
     }
    },
    "shown": true,
-   "streak": 304
+   "streak": 305
   },
   "bbd5312bf13f": {
    "absent": 0,
@@ -43700,7 +43675,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -43723,7 +43698,7 @@
     }
    },
    "shown": true,
-   "streak": 1354
+   "streak": 1355
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -43746,7 +43721,7 @@
     }
    },
    "shown": true,
-   "streak": 187
+   "streak": 188
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43769,7 +43744,7 @@
     }
    },
    "shown": true,
-   "streak": 567
+   "streak": 568
   },
   "cdd7d4d7bf5a": {
    "absent": 0,
@@ -43792,7 +43767,7 @@
     }
    },
    "shown": true,
-   "streak": 169
+   "streak": 170
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43815,7 +43790,7 @@
     }
    },
    "shown": true,
-   "streak": 2002
+   "streak": 2003
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -43838,7 +43813,7 @@
     }
    },
    "shown": true,
-   "streak": 567
+   "streak": 568
   },
   "d7b3f3577f18": {
    "absent": 0,
@@ -43870,7 +43845,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43893,7 +43868,7 @@
     }
    },
    "shown": true,
-   "streak": 80
+   "streak": 81
   },
   "de714586e57d": {
    "absent": 0,
@@ -43916,7 +43891,7 @@
     }
    },
    "shown": true,
-   "streak": 74
+   "streak": 75
   },
   "e4cbdd61409b": {
    "absent": 0,
@@ -43939,7 +43914,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "e583eab4afce": {
    "absent": 0,
@@ -43964,7 +43939,7 @@
     }
    },
    "shown": true,
-   "streak": 145
+   "streak": 146
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43987,7 +43962,7 @@
     }
    },
    "shown": true,
-   "streak": 1104
+   "streak": 1105
   },
   "f63e1da71bdc": {
    "absent": 0,
@@ -44010,7 +43985,7 @@
     }
    },
    "shown": true,
-   "streak": 143
+   "streak": 144
   },
   "ff63eee48c49": {
    "absent": 0,
@@ -44033,7 +44008,7 @@
     }
    },
    "shown": true,
-   "streak": 312
+   "streak": 313
   }
  },
  "version": 1,
