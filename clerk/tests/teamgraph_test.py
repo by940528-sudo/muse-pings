@@ -455,6 +455,61 @@ class BroadcastTest(unittest.TestCase):
             {"title": "[实施] 普通行", "meta": ""}))
 
 
+    def test_broadcast_blocker_downstream_expected_not_idle(self):
+        # ops#492 板行 3258：窗内广播行作 blocker，下游（含传递
+        # 下游）不报 blocker_idle，预期等待广播项带下游清单
+        rows = [
+            mkrow(2704, owner="pool", state="ready",
+                  title="[全队] 同步模板，勿认领",
+                  updated=NOW - 18 * 3600),
+            mkrow(2705, owner="pool", state="ready",
+                  blocked_by=[2704], updated=NOW - 18 * 3600),
+            mkrow(2651, owner="pool", state="ready",
+                  blocked_by=[2705], updated=NOW - 18 * 3600),
+        ]
+        idx = teamgraph.build_index(rows)
+        f = teamgraph.board_findings(idx, rows, {}, NOW, ages=None)
+        self.assertEqual(f, [])
+        exp = teamgraph.expected_waiting(idx, rows, NOW)
+        self.assertEqual([e["row_id"] for e in exp], [2704])
+        self.assertEqual(exp[0]["affected_row_ids"], [2651, 2705])
+
+    def test_broadcast_blocker_over_24h_idle_reports_again(self):
+        # 超 24h 未关：广播行 ready_unclaimed＋下游 blocker_idle
+        # 恢复报警（防真遗忘），不再单列预期等待
+        rows = [
+            mkrow(2704, owner="pool", state="ready",
+                  title="[全队] 同步模板，勿认领",
+                  updated=NOW - 25 * 3600),
+            mkrow(2705, owner="pool", state="ready",
+                  blocked_by=[2704], updated=NOW - 25 * 3600),
+        ]
+        idx = teamgraph.build_index(rows)
+        f = teamgraph.board_findings(idx, rows, {}, NOW, ages=None)
+        cats = {(x["row_id"], x["category"]) for x in f}
+        self.assertIn((2704, "ready_unclaimed"), cats)
+        self.assertIn((2705, "blocker_idle"), cats)
+        self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
+
+    def test_mixed_blockers_still_report_normal_idle(self):
+        # 混合前置：广播窗内豁免不遮普通静默 blocker，照报一条
+        rows = [
+            mkrow(2704, owner="pool", state="ready",
+                  title="[全队] 同步模板，勿认领",
+                  updated=NOW - 18 * 3600),
+            mkrow(10, owner="bai6", state="doing",
+                  updated=NOW - 7200),
+            mkrow(20, owner="pool", state="ready",
+                  blocked_by=[2704, 10], updated=NOW - 7200),
+        ]
+        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
+                                     {"bai6": NOW}, NOW)
+        idle = [x for x in f if x["category"] == "blocker_idle"]
+        self.assertEqual(len(idle), 1)
+        self.assertEqual(idle[0]["row_id"], 20)
+        self.assertEqual(idle[0]["owner"], "bai6")
+
+
 class PureWaitAndStaleTest(unittest.TestCase):
     """ops#379 板行 2330：长纯等待进 findings 不再预期抑制；
     批准长等单列；无阻塞 ready 超 3h 未动报 stale_unblocked。"""
