@@ -1283,8 +1283,9 @@ def plan_close_cmd(ev, rows, now, stamps=None):
             meta.pop(k, None)
         meta["close_by"] = signer
         meta["close_at"] = str(now)
-        if reason:
-            meta["close_reason"] = reason
+        # 销行 meta 必记理由（板行 2671）：未附理由也落明示缺省，
+        # 不留无理由销账。
+        meta["close_reason"] = reason or "（/close 未附理由）"
         _with_cmd_src(meta, "close_src", src_key)
         actions.append({
             "kind": "close-row",
@@ -2402,6 +2403,27 @@ def _rounds_skip_set(ref_rows):
     return out
 
 
+def _pool_review_covers_head(row, head7, head_ts, verdict_ts):
+    """未认领池审查行是否已覆盖 PR 当前头（板行 2671）：meta.head
+    指当前头、标题带当前头 sha7，或标题带「复审」且行更新不早于
+    新头推送（未带 sha 的手工复审行惯例）。覆盖当前头的池行就是
+    现行审查义务载体——作者返工交件后手工落池请复审（活例
+    muse-pings#121 板行 2658/2670），文员不得把它当被取代行销掉：
+    derive 档替代复审行被抑制不落板，销池行即孤儿销行、PR 无在
+    审行。旧头池行（标题指旧头、更新早于新头）不算覆盖。"""
+    if (row.get("owner") != "pool" or row.get("state") != "ready"
+            or not is_review_row(row)):
+        return False
+    if teamlib.parse_meta(row.get("meta", "")).get("head") == head7:
+        return True
+    title = row.get("title") or ""
+    if head7 and head7 in title:
+        return True
+    since = head_ts or verdict_ts
+    return bool(since and "复审" in title
+                and (row.get("updated") or 0) >= since)
+
+
 def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
     """⑤ verdict 返工/复审对账（ops#197）：跨仓 PR 评论不进本仓
     事件面，/verdict changes 后返工行、返工新头后复审行此前靠
@@ -2424,11 +2446,18 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
     可认领复审行（选不落行而非 blocked 行：返工行 done／请复审
     后下轮对账自然落行，不多一张等解锁的行）；存量文员自动
     复审行（ready、指当前头）同门自动销，手工行不销只出声。
-    同 PR 同头复审只留一行：已有活复审行指当前头不另建（未认领
-    池复审行除外——它随后被池收尾取代，认它作覆盖会孤儿销行、
-    本轮无替代行，故照旧建指名复审行并同轮销池行），多张 ready
-    重复行保留指名行（其次最早）、余者自动销重；池收尾永不销
-    本轮判定的保留行（覆盖行与交件门明示不销的手工行）。"""
+    同 PR 同头复审只留一行：已有活复审行指当前头不另建，多张
+    ready 重复行保留指名行（其次最早）、余者自动销重；池收尾
+    永不销本轮判定的保留行（覆盖行与交件门明示不销的手工行）。
+    未认领池审查行覆盖当前头时它本身就是保留行（板行 2671，
+    判据 _pool_review_covers_head）：不另建指名行、不被池收尾
+    取代销——旧口径「池行不作覆盖、建指名行同轮销池行」在
+    derive 档失效（指名行被 plan() 抑制不落板、销行照执行，
+    muse-pings#121 板行 2658/2670 两度误销），且作者手工落池
+    即明示走池审。无活保留行、靠本轮新建复审行取代的池收尾
+    销行带 review_chain_supersede 标记，derive 档随新建行一并
+    抑制（替代义务未落板前不销存量行）；legacy 档照旧执行，
+    新建行同轮落地承接。"""
     actions = []
     members = _members(rows, stamps)
     pr_comments = data.get("pr_comments") or {}
@@ -2444,7 +2473,9 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                    for c in comments):
             continue
         ref = teamlib.make_ref(repo, n)
-        ref_rows = [r for r in rows if r["ref"] == ref]
+        ref_rows = [r for r in rows
+                    if teamlib.normalize_ref(r.get("ref") or "")
+                    == ref]  # ref 异写法同判（板行 2671）
         ml = parse_machine_line(pr.get("body") or "", members)
         author = ml.get("author")
         if not author and (pr.get("title") or "").startswith("["):
@@ -2576,13 +2607,32 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                          r.get("meta", "")).get("head") == head7),
                     None)
             if not cover:
+                # 板行 2671：未认领池审查行已覆盖当前头（作者
+                # 返工交件手工落池请复审）即保留行，不另建指名
+                # 行、不被池收尾取代销；多张覆盖池行留最早、
+                # 余者销重（保留行在板，销重不孤儿）。
+                pool_covers = sorted(
+                    (r for r in ref_rows
+                     if _pool_review_covers_head(
+                         r, head7, head_ts, v["ts"])),
+                    key=lambda r: r["id"])
+                if pool_covers:
+                    cover = pool_covers[0]
+                    for dup in pool_covers[1:]:
+                        actions.append({
+                            "kind": "row-done",
+                            "text": (f"verdict 对账销重：{repo} "
+                                     f"PR #{n} 同头 {head7} 池复审"
+                                     f"行重复，保留 "
+                                     f"#{cover['id']}、销 "
+                                     f"#{dup['id']}（板行 2671）"),
+                            "writes": 1, "draft": None,
+                            "done": dup["id"]})
+            if not cover:
                 # ops#401 去重：同 PR 同头已有活复审行（手工行/
-                # 他人行/已认领池行）即覆盖，不再建第二行；未认
-                # 领池复审行不作覆盖——池收尾段会把它当被取代行
-                # 销掉，认覆盖即孤儿销行、本轮无替代行（PR #106
-                # 打回，评论 7669456569）。池行独存时照旧建指名
-                # 复审行、池行同轮被收尾取代，义务同轮有着落；
-                # 多张 ready 重复行保留指名行、余者销重。
+                # 他人行/已认领池行）即覆盖，不再建第二行；
+                # 多张 ready 重复行保留指名行、余者销重。未认领
+                # 池行覆盖当前头已在上段作保留行，不进此段。
                 live_rr = sorted(
                     (r for r in ref_rows
                      if r["state"] != "done"
@@ -2629,8 +2679,17 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
         # 池待审行被取代，自动收尾，免他人再认领审旧头。本轮判
         # 定保留的行（覆盖行、交件门明示不销的手工行）不在收尾
         # 之列——保留行被同轮收尾销掉即孤儿销行、无替代行。
+        # 板行 2671：新头无 verdict 时，若无活保留行、替代复审
+        # 行只是本轮计划新建（derive 档被抑制不落板），收尾销行
+        # 带 review_chain_supersede 标记随新建行一并抑制——PR
+        # open 且当前头无 verdict 的审查行不得在替代义务未落板
+        # 时被销。已有活保留行时收尾属销重、照常执行；头未变
+        # （当前头已有 verdict）收尾照常执行。
         if isinstance(cover, dict):
             keep_ids.add(cover["id"])
+        keeper_live = (isinstance(cover, dict)
+                       and cover.get("state") != "done")
+        supersede_only = new_head and not keeper_live
         already_done = {a["done"] for a in actions
                         if a["kind"] == "row-done"}
         for r in ref_rows:
@@ -2638,12 +2697,15 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                     and is_review_row(r)
                     and r["id"] not in already_done
                     and r["id"] not in keep_ids):
-                actions.append({
+                act = {
                     "kind": "row-done",
                     "text": (f"verdict 对账收尾：{repo} PR #{n} 已"
                              f"打回，池待审行 #{r['id']} 被返工/复审"
                              f"行取代，自动置 done"),
-                    "writes": 1, "draft": None, "done": r["id"]})
+                    "writes": 1, "draft": None, "done": r["id"]}
+                if supersede_only:
+                    act["review_chain_supersede"] = True
+                actions.append(act)
     return actions
 
 
@@ -2762,7 +2824,9 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
                    for c in comments):
             continue
         ref = teamlib.make_ref(repo, n)
-        ref_rows = [r for r in rows if r["ref"] == ref]
+        ref_rows = [r for r in rows
+                    if teamlib.normalize_ref(r.get("ref") or "")
+                    == ref]  # ref 异写法同判（板行 2671）
         carrier = _rounds_carrier(ref_rows)
         if carrier is None:
             continue
@@ -3058,7 +3122,9 @@ def plan_xrepo_ci_rows(repo, data, rows, now, stamps=None):
             continue  # 快照无此面（旧夹具）/读取失败已降级披露
         state, failed = _ci_state(info, now)
         ref = teamlib.make_ref(repo, n)
-        ref_rows = [r for r in rows if r["ref"] == ref]
+        ref_rows = [r for r in rows
+                    if teamlib.normalize_ref(r.get("ref") or "")
+                    == ref]  # ref 异写法同判（板行 2671）
         live_ci = [r for r in ref_rows if r["state"] != "done"
                    and (r.get("src") or "").startswith(
                        f"{src_prefix}{n}-")]
@@ -4730,13 +4796,19 @@ def plan(ev, rows, now, seen, stamps=None):
                 owner, thread_ref(ev),
                 f"needs-human:cross-ref:{thread_ref(ev)}"))
     if review_chain_mode() == "derive":
+        # 板行 2671：抑制预落评审行时，靠新建行取代存量池行的
+        # 收尾销行（review_chain_supersede）必须同抑制——只抑
+        # 制建行、不抑制销行，存量池复审行被孤儿销掉、PR 无在
+        # 审行（muse-pings#121 板行 2658/2670）。有活保留行的
+        # 销重与当前头已有 verdict 的收尾不带标记、照常执行。
         kept = [a for a in actions
-                if a.get("kind") not in REVIEW_CHAIN_ROW_KINDS]
+                if a.get("kind") not in REVIEW_CHAIN_ROW_KINDS
+                and not a.get("review_chain_supersede")]
         dropped = len(actions) - len(kept)
         if dropped:
             kept.append(noop(
-                f"派生驱动档（by940528-sudo/muse-ops#297）：抑制文员预落评审行 {dropped} 件，"
-                "review/rework/re-review 由 derive 收件箱＋池认领呈现；"
+                f"派生驱动档（by940528-sudo/muse-ops#297）：抑制文员预落评审行/取代销行 {dropped} 件，"
+                "review/rework/re-review 由 derive 收件箱＋池认领呈现，存量池审查行不销；"
                 "回滚改 clerk/review-chain-mode 为 legacy"))
         actions = kept
     return actions
