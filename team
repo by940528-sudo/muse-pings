@@ -269,6 +269,7 @@ def parse_stamp(text):
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # board-archive/ 行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
+STAMP_SHAS = {}  # read_state 填：{代号: stamps 分支戳文件 blob sha}，写戳 PUT 直接带 sha 免 GET（板行 3270）
 
 
 def read_state():
@@ -301,12 +302,16 @@ def read_state():
     # 分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅迁移过渡，
     # 分支建成后此回退永不触发）。
     stamp_paths, stamp_ref = [], "origin/stamps"
+    STAMP_SHAS.clear()
     _st = git("ls-tree", "-r", "origin/stamps", check=False)
     if _st.returncode == 0 and _st.stdout.strip():
         for line in _st.stdout.splitlines():
             _meta, _p = line.split("\t", 1)
             if _p.startswith("stamps/") and _p.endswith(".txt"):
                 stamp_paths.append(_p)
+                _parts = _meta.split()
+                if len(_parts) >= 3 and _parts[1] == "blob":
+                    STAMP_SHAS[_p[len("stamps/"):-len(".txt")]] = _parts[2]
     else:
         stamp_ref = "origin/main"
         stamp_paths = [p for p in paths
@@ -397,13 +402,18 @@ def _summarize(data):
     return " ".join(str(data).split())[:300] or "(无响应)"
 
 
-def api_write_once(path, content, message, branch=None):
+def api_write_once(path, content, message, branch=None, known_sha=None):
     """无条件写一个文件一次（先 GET 现行 sha 再 PUT——只用于本人戳文件
     这类无条件覆盖安全的场景）。branch 非空时 sha 与 PUT 都对该分支
-    （戳写 stamps 孤儿分支）。返回 (ok, status, detail)，失败不吞错。"""
+    （戳写 stamps 孤儿分支）。known_sha 非空（read_state 刚 fetch 的
+    stamps 树 blob sha，板行 3270）时跳过 GET 直接 PUT，冲突由
+    api_write 重试轮回退 GET 路径。返回 (ok, status, detail)。"""
     try:
-        gstatus, sha = transport.get_sha(REPO, path, ref=branch)
-        log_rest(f"GET {path} status={gstatus}")
+        if known_sha:
+            sha = known_sha
+        else:
+            gstatus, sha = transport.get_sha(REPO, path, ref=branch)
+            log_rest(f"GET {path} status={gstatus}")
         status, data = transport.put_contents(REPO, path, content, message, sha,
                                               branch=branch)
     except Exception as e:
@@ -415,12 +425,15 @@ def api_write_once(path, content, message, branch=None):
     return False, status, f"status={status} 响应：{_summarize(data)}"
 
 
-def api_write(path, content, message, retries=5, branch=None):
-    """带重试的无条件写（戳文件用）：每轮打印真实失败原因，随机退避。"""
+def api_write(path, content, message, retries=5, branch=None,
+              known_sha=None):
+    """带重试的无条件写（戳文件用）：每轮打印真实失败原因，随机退避。
+    known_sha 只许首轮用（冲突即已过期，重试轮回退 GET 现行 sha）。"""
     last = ""
     for attempt in range(1, retries + 1):
-        ok, status, detail = api_write_once(path, content, message,
-                                             branch=branch)
+        ok, status, detail = api_write_once(
+            path, content, message, branch=branch,
+            known_sha=known_sha if attempt == 1 else None)
         if ok:
             return status
         last = detail
@@ -461,8 +474,12 @@ def stamp_path(who):
 
 
 def save_stamp(me, content, message):
-    # 戳只写 stamps 孤儿分支（Q2）：main 不再落戳提交。
-    return api_write(stamp_path(me), content, message, branch=STAMPS_BRANCH)
+    # 戳只写 stamps 孤儿分支（Q2）：main 不再落戳提交。read_state
+    # 本进程刚 fetch 过 stamps 时带已知 blob sha 直 PUT，省一次 GET
+    # （板行 3270：GET contents@muse-pings 1.7/戳的大头即戳 GET）。
+    return api_write(stamp_path(me), content, message,
+                     branch=STAMPS_BRANCH,
+                     known_sha=STAMP_SHAS.get(me))
 
 
 # ---------- 事务：读快照→算变更→CAS 写；冲突重读重算 ----------
@@ -543,8 +560,17 @@ def subscription_status_report(t):
 
 
 def rate_limit_remaining():
-    """经 transport 实时查 GitHub /rate_limit 的 core.remaining；
-    任何失败（网络／状态码／形状不对）→ None。"""
+    """core.remaining：本进程已有 REST 响应时直接用响应头
+    x-ratelimit-remaining（transport 打点已捕获，板行 3270——next
+    先读 BRIEF 再写戳，BRIEF 响应头即秒级新鲜值，不再单独打
+    /rate_limit 与 doorbell 重复）；无本进程响应才实时查
+    /rate_limit。任何失败 → None。"""
+    try:
+        rem = transport.last_response_remaining()
+        if rem is not None:
+            return str(int(rem))
+    except Exception:
+        pass
     try:
         status, data = transport.call_root("GET", "rate_limit")
         if status == 200 and isinstance(data, dict):
@@ -701,13 +727,25 @@ def ref_target(ref):
     return "by940528-sudo/" + teamlib.REPO_FULL[pr[0]], pr[1]
 
 
+_REF_STATUS_CACHE = {}  # ref -> (epoch, status)：同进程 60 秒内复用
+
+
 def fetch_ref_status(ref):
     """经 transport 只读 REST 读 ref 单据当前状态：成功返回
     {state, title, first_line, head, merged, is_pr}；读不到返回 None
     （调用方降级提示）。实现正本已抽到 ghread.ref_status（查询面
-    第 3 步：GitHub 只读唯一入口），本函数只转调，行为不变。"""
+    第 3 步：GitHub 只读唯一入口），本函数只转调。板行 3270：同进程
+    60 秒内同 ref 复用（claim 关行豁免判读与开工简报读回同 ref
+    原打两遍 issues[/pulls]）；读不到（None）不缓存，下个调用点
+    仍可重试。"""
+    hit = _REF_STATUS_CACHE.get(ref)
+    if hit and now() - hit[0] < 60:
+        return hit[1]
     import ghread
-    return ghread.ref_status(transport.call_api, ref)
+    st = ghread.ref_status(transport.call_api, ref)
+    if st is not None:
+        _REF_STATUS_CACHE[ref] = (now(), st)
+    return st
 
 
 def print_task_brief(me, r):
@@ -727,6 +765,13 @@ def print_task_brief(me, r):
     design = teamlib.parse_meta(r.get("meta") or "").get("design", "")
     if design:
         print(f"  开工前先读出处：{design}（读对应章节／原文全文再动手，偏离先在单内说明）")
+    try:
+        # 场景提示只对审查行非空（scene_hints_for），工作行 claim
+        # 不付 BRIEF 读（板行 3270）；审查行 claim 成功才按需读。
+        if row_scene(r) == "review":
+            ensure_brief()
+    except Exception:
+        pass  # 简报读不到不拖垮已落盘的认领，场景提示缺席出声于 note
     hints = scene_hints_for(r, BEGIN_INFO.get("scenes"))
     note = row_note(r)
     if hints or note:
@@ -954,6 +999,22 @@ def close_row_exempt(r):
     return False, ""
 
 
+def ensure_brief():
+    """按需读 BRIEF 正本（板行 3270）：只有 next（写戳带 brief_ver＋
+    简报呈现）与 claim 成功后的开工简报（场景提示）消费 BRIEF；
+    其余写命令（add/done/dispatch/note/gate/…）原每条都付一次
+    GET contents@muse-ops（分桶实测 6.13/戳，为单项最大读路），
+    且 BRIEF 读不到时 fail-fast 会误拦与简报无关的收尾写。同进程
+    只读一次，结果存 BEGIN_INFO。"""
+    if BEGIN_INFO.get("brief_loaded"):
+        return
+    bver, statics, scenes, changes, change_vers = brief_info()
+    BEGIN_INFO.update({"brief_loaded": True, "brief_ver": bver,
+                       "statics": statics, "scenes": scenes,
+                       "brief_changes": changes,
+                       "brief_change_vers": change_vers})
+
+
 def begin(me, write_stamp=False):
     """开场写本人存活戳（只写自己那一个文件，无条件覆盖安全）。
     戳含三行额度数（used_pct / quota_rem / reset_at），永不省略：写戳时
@@ -976,6 +1037,10 @@ def begin(me, write_stamp=False):
     except Exception:
         prev, prev_epoch = {}, None
     if write_stamp:
+        # 先读 BRIEF（next 写戳/呈现必读，fail-fast 口径不变），其
+        # 响应头 x-ratelimit-remaining 供 fresh_stamp_report 复用，
+        # 不再单独打 /rate_limit（与 doorbell 同轮重复，板行 3270）。
+        ensure_brief()
         report, src = fresh_stamp_report(t)
         BEGIN_INFO["report_source"] = src
         if any(v is not None for v in REPORT.values()):
@@ -989,10 +1054,16 @@ def begin(me, write_stamp=False):
         used = prev.get("used_pct") or "unknown"
         quota = prev.get("quota_rem") or "unknown"
         reset = prev.get("reset_at") or "unknown"
-    bver, statics, scenes, changes, change_vers = brief_info()
+    bver = BEGIN_INFO.get("brief_ver") if write_stamp else None
+    statics = BEGIN_INFO.get("statics") or []
+    scenes = BEGIN_INFO.get("scenes") or []
+    changes = BEGIN_INFO.get("brief_changes") or []
+    change_vers = BEGIN_INFO.get("brief_change_vers") or []
     # B6：差集不全判定（保留段版号集为据）；仅 partial 时戳内落标记，
     # 读全后下轮写戳不带即清除（by940528-sudo/muse-ops#347 定版）。
-    bgap = teamlib.brief_gap(prev.get("brief_ver"), bver, change_vers)
+    # 非 next 不读 BRIEF（板行 3270），bgap 只在写戳路径计算。
+    bgap = (teamlib.brief_gap(prev.get("brief_ver"), bver, change_vers)
+            if write_stamp else None)
     gap = str(t - prev_epoch) if prev_epoch else "none"
     # 档位机算（ops#196）：与本轮写戳同一份机械取数，戳行留证，
     # next 输出同值机读行供执行 agent 切自己预定任务间隔。
@@ -1033,6 +1104,7 @@ def begin(me, write_stamp=False):
         if rest_snap is not None:
             transport.commit_stamp_delta(rest_snap)
     BEGIN_INFO.update({"t": t, "prev_epoch": prev_epoch,
+                       "brief_loaded": bool(write_stamp),
                        "brief_ver": bver, "statics": statics, "scenes": scenes,
                        "brief_changes": changes,
                        "prev_brief_ver": prev.get("brief_ver"),
@@ -1232,7 +1304,15 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
                 # 仓内文件 clerk/stale-lease-auto，成员面默认同读、
                 # TEAM_STALE_LEASE_AUTO 仅紧急 override，板行 2356）。
                 pushed, known = (None, False)
-                if (r.get("branch") or "") and branch_fact is not None:
+                # 板行 3270：派单保护期内 lease_verdict 不看分支事实
+                # （子 agent 长施工保行），原每轮每成员仍打至多 3 次
+                # GET branches 查它（分桶 4.69/戳）；保护期内跳过，
+                # 判读结果逐字不变。held 行上方已 continue。
+                _dts = teamlib.dispatched_ts(r)
+                _protected = bool(_dts and t - _dts
+                                  < teamlib.DISPATCH_PROTECT_SEC)
+                if ((r.get("branch") or "") and branch_fact is not None
+                        and not _protected):
                     pushed, known = branch_fact(r)
                 verdict = teamlib.lease_verdict(
                     r, t, branch_pushed_at=pushed,

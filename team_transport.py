@@ -228,6 +228,7 @@ def record_response(method, url, headers):
                 _PROC["last_used"] = used
             if rem is not None:
                 _PROC["last_remaining"] = rem
+                _PROC["last_remaining_at"] = time.time()
             if reset is not None:
                 _PROC["last_reset"] = reset
             d = _load_count_file()
@@ -250,6 +251,19 @@ def record_response(method, url, headers):
             _save_count_file(d)
     except Exception:
         pass
+
+
+def last_response_remaining(max_age_sec=120):
+    """本进程最近一次 REST 响应头 x-ratelimit-remaining（无/过期
+    则 None）。与 snapshot_counts 不同：不读计数文件——文件里的
+    last_remaining 可能是数小时前别的进程留下的，拿它冒充新鲜
+    quota_rem 会冻结数字（板行 3270 审计时单测抓到）；本进程值
+    也只认 max_age_sec 内（next 路径 BRIEF 响应在数秒前）。"""
+    rem = _PROC.get("last_remaining")
+    at = _PROC.get("last_remaining_at")
+    if rem is None or at is None or time.time() - at > max_age_sec:
+        return None
+    return rem
 
 
 def snapshot_counts():
@@ -304,7 +318,8 @@ def commit_stamp_delta(snap):
 def _reset_counts_for_test():
     with _COUNT_LOCK:
         _PROC.update({"buckets": {}, "last_used": None,
-                      "last_remaining": None, "last_reset": None,
+                      "last_remaining": None, "last_remaining_at": None,
+                      "last_reset": None,
                       "graphql_total": 0})
 
 

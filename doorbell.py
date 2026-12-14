@@ -56,6 +56,7 @@ REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"
 WORLD_BRANCH = "world"
 WORLD_FRESH_SEC = 15 * 60       # 设计 §3.4：快照 ≤15 分钟直接用
+DERIVE_CACHE_SEC = 10 * 60      # 板行 3270：本地现算结果跨进程复用窗
 SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 _MEMBER = re.compile(r"^bai\d+$")
 
@@ -244,6 +245,46 @@ def local_derive(root, member, prev_world, now, transport=None):
             result.get("suspended") or [])
 
 
+def _derive_cache_path(root, member):
+    return os.path.join(root, f".derive-cache-{member}.json")
+
+
+def _derive_cache_read(root, member, now, generated):
+    """本地现算缓存读（板行 3270）：world 过期时 doorbell 与紧随的
+    team next 原各跑一遍 worldio 全仓 REST 现算（同轮重复）；首跑
+    结果落克隆旁未跟踪缓存，同 member、同一 world generated_at、
+    10 分钟内（world 新鲜线 15 分钟之内）复用。坏档/过期/键不符
+    返回 None 走现算，绝不冒充。"""
+    try:
+        with open(_derive_cache_path(root, member),
+                  encoding="utf-8") as f:
+            doc = json.load(f)
+    except Exception:
+        return None
+    if (doc.get("member") != member
+            or doc.get("generated_at") != generated
+            or not isinstance(doc.get("at"), (int, float))
+            or now - doc["at"] > DERIVE_CACHE_SEC
+            or doc["at"] > now):
+        return None
+    return doc
+
+
+def _derive_cache_write(root, member, now, generated, mine, pool,
+                        suspended, deg):
+    try:
+        path = _derive_cache_path(root, member)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"member": member, "at": now,
+                       "generated_at": generated, "mine": mine,
+                       "pool": pool, "suspended": suspended,
+                       "degraded": list(deg)}, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except Exception:
+        pass  # 缓存写失败只失复用机会，不拖垮判读
+
+
 def world_inbox_full(root, member, now, fresh_sec=WORLD_FRESH_SEC,
                      transport=None, derive_fn=None):
     """收件箱判读全量：world 快照新鲜直接用；过期/缺失/坏档本地
@@ -292,12 +333,26 @@ def world_inbox_full(root, member, now, fresh_sec=WORLD_FRESH_SEC,
             "world 快照过期/缺失"
             f"（generated_at={generated}，新鲜线 {fresh_sec}s），"
             "本地现算兜底")
+    # 板行 3270：生产现算（未注入 derive_fn）先查同轮缓存——
+    # doorbell 刚现算过时 team next 直接复用，零 REST；注入假件的
+    # 单测路径不读不写缓存，行为逐字不变。
+    if derive_fn is None:
+        cached = _derive_cache_read(root, member, now, generated)
+        if cached is not None:
+            return pack(cached.get("mine") or [],
+                        cached.get("pool") or [],
+                        cached.get("suspended") or [],
+                        "local-derive",
+                        degraded + list(cached.get("degraded") or []))
     derive_fn = derive_fn or local_derive
     try:
         got = derive_fn(root, member, world_doc, now,
                         transport=transport)
         mine, pool, deg = got[0], got[1], got[2]
         suspended = got[3] if len(got) > 3 else []
+        if derive_fn is local_derive:
+            _derive_cache_write(root, member, now, generated, mine,
+                                pool, suspended, deg)
         return pack(mine, pool, suspended, "local-derive",
                     degraded + list(deg))
     except Exception as e:
