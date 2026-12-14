@@ -1,5 +1,5 @@
 {
- "generated_at": 1797208411,
+ "generated_at": 1797208563,
  "member": "bai10",
  "obligations": [
   {
@@ -13,7 +13,7 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 1,
+   "streak": 2,
    "subtype": "for-2305",
    "suspend_reason": "",
    "suspended": false,
@@ -33,7 +33,7 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 1,
+   "streak": 2,
    "subtype": "for-2291",
    "suspend_reason": "",
    "suspended": false,
@@ -53,7 +53,7 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 1,
+   "streak": 2,
    "subtype": "for-2366",
    "suspend_reason": "",
    "suspended": false,
@@ -73,7 +73,7 @@
    "kind": "rework",
    "origin": "",
    "pool": false,
-   "streak": 19,
+   "streak": 20,
    "subtype": "ci-red",
    "suspend_reason": "",
    "suspended": false,
@@ -87,7 +87,7 @@
    "claimed_row": 2701,
    "command": "已接审，审当前头并 /verdict 落痕",
    "created_at": 1797198989.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "已认领审查（板行 2701，owner=bai10），已撤池",
    "excluded": [
     "bai2"
@@ -116,7 +116,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 19,
+   "streak": 20,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -128,108 +128,8 @@
   {
    "assignee": "bai10",
    "command": "在办行续做",
-   "created_at": 1797208315.0,
-   "dissolving": false,
-   "evidence": "[催] ops#441 关单缺裁定：muse-pings PR #124 已合入满 3 小时未关单，请补齐后关单（文员催办）",
-   "excluded": [],
-   "id": "51f7b6b2a038",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 19,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "2666",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai10",
-   "command": "在办行续做",
-   "created_at": 1797208334.0,
-   "dissolving": false,
-   "evidence": "[决断] M2验收实测关闭条件未全达(延迟载体口径未达红线/拦截下降无旧基线/三表未删):接受证据关单解锁下游,还是指定生产载体重跑?证据ops#411终报7682493716,板行2366卡bai5行2184",
-   "excluded": [],
-   "id": "d2919ab733c5",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 15,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "2679",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai10",
-   "command": "在办行续做",
-   "created_at": 1797208338.0,
-   "dissolving": false,
-   "evidence": "[返工·M1] muse-trpg cast 注册被盲铸 seed_samples 契约矛盾拦死+testGetRunJob 驱动轮询挂死：盲铸 system 说不预写口癖、schema 无下限、校验须3-5句，36次盲铸29次空仅3次过，作者被误导盲试 voiceSamples 格式7/9局卡 cast 缺项；两臂 poll 步数6-8后>100s不返回无新请求。证据 by940528-sudo/muse-ops#410 评论7682003002（板行2291真模型重跑，dev d18f9f23）；修至 cast 注册不靠抽奖、报错点名真因、驱动轮询不挂死并补回归，合入 dev 后板行2291 重跑验收",
-   "excluded": [],
-   "id": "d73f4e64e954",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 19,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "2654",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai10",
-   "command": "在办行续做",
-   "created_at": 1797208343.0,
-   "dissolving": false,
-   "evidence": "[题库优化子单·收口] ops#429 核关闭条件：前置/S1-S5/扩库全done后核811入卡覆盖与清单闭环,证据回帖ops#387并回帖ops#402明示触发满足,随后done板行2305解锁2077；未齐不done",
-   "excluded": [],
-   "id": "5ccf8fa80c71",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 345,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "2332",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai10",
-   "command": "在办行续做",
-   "created_at": 1797208348.0,
-   "dissolving": false,
-   "evidence": "[实施] muse-ops 基线孤儿债：tools/actions-minutes-measure.py 无引用致 orphan-lint 1 failure（main 现行与 PR #442 头 c7697c30 同红、非 PR #442 引入，判读见交件帖 7683573124）；认领者判读该工具现行用途后二选一处置——在 tools/orphan-allowlist.txt 登记现行用途并举证，或补真实引用/删除文件，改完跑 orphan-lint+spec-consistency 全量零失败留证、PR 向 main 池审；与 PR #442 合入解耦、不阻塞板行 2682 复核（复核按零新增失败口径判读）",
-   "excluded": [],
-   "id": "839b917533ce",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 4,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "2699",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai10",
-   "command": "在办行续做",
    "created_at": 1797208352.0,
-   "dissolving": false,
+   "dissolving": true,
    "evidence": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）",
    "excluded": [],
    "id": "684507d6a055",
@@ -242,6 +142,106 @@
    "suspended": false,
    "target": {
     "ref": "2694",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai10",
+   "command": "在办行续做",
+   "created_at": 1797208443.0,
+   "dissolving": false,
+   "evidence": "[决断] M2验收实测关闭条件未全达(延迟载体口径未达红线/拦截下降无旧基线/三表未删):接受证据关单解锁下游,还是指定生产载体重跑?证据ops#411终报7682493716,板行2366卡bai5行2184",
+   "excluded": [],
+   "id": "d2919ab733c5",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 16,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "2679",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai10",
+   "command": "在办行续做",
+   "created_at": 1797208443.0,
+   "dissolving": false,
+   "evidence": "[返工·M1] muse-trpg cast 注册被盲铸 seed_samples 契约矛盾拦死+testGetRunJob 驱动轮询挂死：盲铸 system 说不预写口癖、schema 无下限、校验须3-5句，36次盲铸29次空仅3次过，作者被误导盲试 voiceSamples 格式7/9局卡 cast 缺项；两臂 poll 步数6-8后>100s不返回无新请求。证据 by940528-sudo/muse-ops#410 评论7682003002（板行2291真模型重跑，dev d18f9f23）；修至 cast 注册不靠抽奖、报错点名真因、驱动轮询不挂死并补回归，合入 dev 后板行2291 重跑验收",
+   "excluded": [],
+   "id": "d73f4e64e954",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 20,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "2654",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai10",
+   "command": "在办行续做",
+   "created_at": 1797208444.0,
+   "dissolving": false,
+   "evidence": "[实施] muse-ops 基线孤儿债：tools/actions-minutes-measure.py 无引用致 orphan-lint 1 failure（main 现行与 PR #442 头 c7697c30 同红、非 PR #442 引入，判读见交件帖 7683573124）；认领者判读该工具现行用途后二选一处置——在 tools/orphan-allowlist.txt 登记现行用途并举证，或补真实引用/删除文件，改完跑 orphan-lint+spec-consistency 全量零失败留证、PR 向 main 池审；与 PR #442 合入解耦、不阻塞板行 2682 复核（复核按零新增失败口径判读）",
+   "excluded": [],
+   "id": "839b917533ce",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 5,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "2699",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai10",
+   "command": "在办行续做",
+   "created_at": 1797208493.0,
+   "dissolving": false,
+   "evidence": "[题库优化子单·收口] ops#429 核关闭条件：前置/S1-S5/扩库全done后核811入卡覆盖与清单闭环,证据回帖ops#387并回帖ops#402明示触发满足,随后done板行2305解锁2077；未齐不done",
+   "excluded": [],
+   "id": "5ccf8fa80c71",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 346,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "2332",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai10",
+   "command": "在办行续做",
+   "created_at": 1797208525.0,
+   "dissolving": false,
+   "evidence": "[催] ops#441 关单缺裁定：muse-pings PR #124 已合入满 3 小时未关单，请补齐后关单（文员催办）",
+   "excluded": [],
+   "id": "51f7b6b2a038",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 20,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "2666",
     "type": "board"
    }
   }
