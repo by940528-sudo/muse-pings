@@ -391,3 +391,55 @@ def delete_contents(repo, path, message, sha=None):
     if sha:
         body["sha"] = sha
     return call("DELETE", repo, path, body)
+
+
+def batch_commit(repo, branch, entries, message):
+    """Git Data 一次 tree/commit 落多文件（板行 3268，clerk 归档
+    批处理）：entries 为 [(path, content)]，content 为 None 表示
+    删除该路径。固定 5 次 REST/批（读 ref、读 commit、建 tree、
+    建 commit、更新 ref），与文件数无关；旧逐文件 Contents 路径
+    为 2 次 REST＋2 个提交/行。ref 更新撞并发（409/422）时重读
+    分支头、基于新头重建 tree/commit 只重试一次（force=False，
+    不覆盖并发提交）；其余步骤失败立即返回、不盲重试。返回
+    (status, data)，status 取末次调用状态码。"""
+    tree_entries = []
+    for path, content in entries:
+        if content is None:
+            tree_entries.append({"path": path, "mode": "100644",
+                                 "type": "blob", "sha": None})
+        else:
+            tree_entries.append({"path": path, "mode": "100644",
+                                 "type": "blob", "content": content})
+    status, data = 0, None
+    for attempt in range(2):
+        status, data = call_api("GET", repo, f"git/ref/heads/{branch}")
+        head = ((data or {}).get("object") or {}).get("sha") \
+            if isinstance(data, dict) else None
+        if status != 200 or not head:
+            return status, data
+        status, data = call_api("GET", repo, f"git/commits/{head}")
+        base_tree = ((data or {}).get("tree") or {}).get("sha") \
+            if isinstance(data, dict) else None
+        if status != 200 or not base_tree:
+            return status, data
+        status, data = call_api("POST", repo, "git/trees",
+                                {"base_tree": base_tree,
+                                 "tree": tree_entries})
+        tree_sha = (data or {}).get("sha") if isinstance(data, dict) else None
+        if status not in (200, 201) or not tree_sha:
+            return status, data
+        status, data = call_api("POST", repo, "git/commits",
+                                {"message": message, "tree": tree_sha,
+                                 "parents": [head]})
+        commit_sha = (data or {}).get("sha") \
+            if isinstance(data, dict) else None
+        if status not in (200, 201) or not commit_sha:
+            return status, data
+        status, data = call_api("PATCH", repo, f"git/refs/heads/{branch}",
+                                {"sha": commit_sha, "force": False})
+        if status in (200, 201):
+            return status, data
+        if status not in (409, 422) or attempt == 1:
+            return status, data
+        # ref 撞并发：循环重读分支头后重建，只重试一次。
+    return status, data
