@@ -14,16 +14,16 @@ PR 头 Agent 机读行设计 §4.3/§9 Phase 2，by940528-sudo/muse-ops#298）�
   options 行内/块式选项，issues 事件跳过）；
  工单机读头合同 lint（by940528-sudo/muse-ops#301，tools/wo-contract-lint.py，
  仅 muse-ops 仓内有该工具时生效，vendored 副本无工具自动跳过）。
- team help 版号校验（by940528-sudo/muse-ops#437 板行 2660）：仅仓根有
- team 文件时生效（muse-pings），其余仓自动跳过；正本收编与六仓同步
- 待 pool 同步行（lint v6 在途，先后顺序见该行）。
+ team help 版号校验（by940528-sudo/muse-ops#437 板行 2660，板行 2674
+ 正本收编升 v7）：仅仓根有 team 文件时生效（muse-pings），其余仓
+ 自动跳过。
 存量 PR 无 Agent 行不设豁免：下次 edited/synchronize/reopened 触发本校验
 即红，作者在正文首部补 Agent: baiN 后转绿，未补不合入。
 仓清单与 muse-pings teamlib.REPO_REGISTRY 对齐（六仓，含 muse-math）。
 """
 import json, os, re, subprocess, sys
 
-VERSION = "6"
+VERSION = "7"
 OWNER = "by940528-sudo"
 # 仓全名 -> (ref 短名, PR 目标分支)
 REPOS = {
