@@ -115,8 +115,9 @@ _SHA_SEG = re.compile(r"^[0-9a-f]{7,40}$")
 def route_bucket(method, url):
     """(method, url) -> 分桶键「<auth>|<METHOD> <模板>@<仓>」。
     模板 ID 归一：数字段->{n}、sha 段->{sha}、contents/ 后路径
-    折叠 {path}、branches/ 后折叠 {branch}、git/refs/ 后折叠
-    {ref}；非仓路径（rate_limit、search/code）仓记 -。"""
+    折叠 {path}、branches/ 后折叠 {branch}、git/refs/ 与
+    git/ref/ 后折叠 {ref}；非仓路径（rate_limit、search/code）
+    仓记 -。"""
     path = urllib.parse.urlparse(url).path.strip("/")
     segs = [urllib.parse.unquote(s) for s in path.split("/") if s]
     repo = "-"
@@ -134,6 +135,12 @@ def route_bucket(method, url):
             break
         if s == "refs" and i + 1 < len(segs) and out[-1:] == ["git"]:
             out += ["refs", "{ref}"]
+            break
+        if s == "ref" and i + 1 < len(segs) and out[-1:] == ["git"]:
+            # GET git/ref/heads/<分支>（单数，批量提交读 ref 用，
+            # by940528-sudo/muse-ops#487）：与 git/refs/ 同口径折叠，
+            # 防分支名逐段进桶。
+            out += ["ref", "{ref}"]
             break
         if s.isdigit():
             out.append("{n}")
