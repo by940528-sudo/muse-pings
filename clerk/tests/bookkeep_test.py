@@ -4,8 +4,10 @@
 覆盖：
   A. bookkeep 纯函数：状态块插入/指针更新/叙事保留/轮次栏/幂等/
      旧式写法归一；轮次账首行格式与解析往返、预警/耗尽标记。
-  B. plan 层：/verdict 打回机械计数（meta.rounds+1＋轮次账落关联单）、
-     第 3 轮耗尽落池行；/round 异议往返计数、打回不走 /round 防双计；
+  B. plan 层：/verdict 派生单轨只收口认领行（计轮归对账 ⑦
+     plan_xrepo_rounds，见 four_ledgers_test）、已计轮 verdict
+     重放补账＋第 3 轮耗尽落池行；/round 异议往返计数、打回不走
+     /round 防双计；
      schedule 状态块对账（缺块补、已正确跳过、无行跳过、单轮上限）。
   C. iolive 执行层：patch-body 重读正文再拼（不覆盖人工同期改帖）、
      已正确跳过、读失败出声不盲写；轮次账评论幂等标记防重复。
@@ -19,9 +21,6 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-# 本文件为 legacy 回滚档回归（by940528-sudo/muse-ops#297 切换后文员落行旧路径保留
-# 一个 Phase）；derive 档夹具见 review_chain_test.py。
-os.environ.setdefault("TEAM_REVIEW_CHAIN_MODE", "legacy")
 import bookkeep  # noqa: E402
 import ghsource  # noqa: E402
 import clerk as clerk_mod  # noqa: E402
@@ -94,28 +93,24 @@ def verdict_ev(body, thread_body="> 交件待审 ｜ 板行 700\n\n代次：2｜
 
 
 class PlanRoundsTest(unittest.TestCase):
-    def test_verdict_changes_counts_and_ledgers(self):
+    def test_verdict_changes_closes_row_no_count(self):
+        # 派生单轨：verdict 只收口认领行 done，不转行、不在本路
+        # 计轮（计轮归对账 ⑦ 按评论全集扫描，four_ledgers_test）
         rows = [row(700, owner="bai1", ref="pings#39",
                     meta=teamlib.fmt_meta({"chain": "1", "rounds": "1"}))]
         ev = verdict_ev("[bai1] /verdict changes ｜ 证据不足")
         actions = clerk_mod.plan(ev, rows, NOW, set())
-        kinds = [a["kind"] for a in actions]
-        self.assertIn("verdict-return", kinds)
-        upd = next(a for a in actions if a["kind"] == "verdict-return")
-        meta = teamlib.parse_meta(upd["update"]["set"]["meta"])
-        self.assertEqual(meta["rounds"], "2")
-        ledger = next(a for a in actions if a["kind"] == "rounds-ledger")
-        self.assertEqual(ledger["comment"]["number"], 83)  # 落关联单
-        self.assertEqual(ledger["comment"]["repo"], "muse-ops")
-        self.assertTrue(ledger["comment"]["body"].startswith(
-            "轮次：2/3｜事件：打回｜经手：bai1"))
-        self.assertIn("轮次预警", ledger["comment"]["body"])
-        self.assertEqual(ledger["comment"]["key"],
-                         "rounds-muse-pings-39-555")
+        self.assertEqual([a["kind"] for a in actions], ["row-done"])
+        meta = teamlib.parse_meta(actions[0]["update"]["set"]["meta"])
+        self.assertEqual(meta["rounds"], "1")
+        self.assertEqual(meta["verdict"], "changes")
+        self.assertEqual(meta["verdict_by"], "bai1")
 
     def test_third_round_exhausted_pool_row(self):
-        rows = [row(700, owner="bai1", ref="pings#39",
-                    meta=teamlib.fmt_meta({"rounds": "2"}))]
+        # 已计满 3 轮的 verdict 重放补账：耗尽 decide/池行照落
+        rows = [row(700, owner="bai6", ref="pings#39",
+                    meta=teamlib.fmt_meta(
+                        {"rounds": "3", "rounds_src": "c555=3"}))]
         actions = clerk_mod.plan(
             verdict_ev("[bai1] /verdict changes ｜ 仍不行"), rows, NOW, set())
         pool = next(a for a in actions
@@ -312,29 +307,33 @@ class ReworkB2IdempotentTest(unittest.TestCase):
         self.assertEqual(
             teamlib.parse_meta(rows[0]["meta"])["rounds"], "2")
 
-    def test_verdict_replay_after_return_reledgers(self):
-        rows = [row(700, owner="bai1", ref="pings#39",
-                    meta=teamlib.fmt_meta({"rounds": "2"}))]
+    def test_verdict_replay_after_counted_reledgers(self):
+        # 对账 ⑦ 已计轮（meta.rounds_src 在册）后同一 verdict
+        # 重放：不重复计数、不收口，补缺失账/耗尽池行
+        rows = [row(700, owner="bai6", ref="pings#39",
+                    meta=teamlib.fmt_meta(
+                        {"rounds": "3", "rounds_src": "c555=3"}))]
         ev = verdict_ev("[bai1] /verdict changes ｜ 不行")
-        first = clerk_mod.plan(ev, rows, NOW, set())
-        self.assertIn("rounds-exhausted-row", [a["kind"] for a in first])
-        rows = self._apply_meta(rows, first)  # owner 已转作者 bai6
-        self.assertEqual(rows[0]["owner"], "bai6")
-        # 账 POST 上次失败后重跑同一 verdict：不 noop 吞账，补账+池行
         again = clerk_mod.plan(ev, rows, NOW, set())
         kinds = [a["kind"] for a in again]
         self.assertIn("rounds-ledger", kinds)
         self.assertIn("rounds-exhausted-row", kinds)
         self.assertNotIn("verdict-return", kinds)
+        self.assertNotIn("row-done", kinds)
         ledger = next(a for a in again if a["kind"] == "rounds-ledger")
         self.assertTrue(ledger["comment"]["body"].startswith("轮次：3/3"))
+        self.assertEqual(ledger["comment"]["number"], 83)  # 落关联单
+        self.assertEqual(ledger["comment"]["repo"], "muse-ops")
+        self.assertEqual(ledger["comment"]["key"],
+                         "rounds-muse-pings-39-555")
 
     def test_group_kept_whole_no_circuit_breaker(self):
         # 熔断已删（2026-12-11，main，用户亲示）：B2「动作组不拆散」
         # 由不设写入上限满足——emit 全数保留、apply 整组执行，
         # 不再有 circuit-dropped/dropped 静默丢弃路径。
-        rows = [row(700, owner="bai1", ref="pings#39",
-                    meta=teamlib.fmt_meta({"rounds": "2"}))]
+        rows = [row(700, owner="bai6", ref="pings#39",
+                    meta=teamlib.fmt_meta(
+                        {"rounds": "3", "rounds_src": "c555=3"}))]
         actions = clerk_mod.plan(
             verdict_ev("[bai1] /verdict changes ｜ 不行"), rows, NOW, set())
         self.assertTrue(all(a.get("group") for a in actions
@@ -346,7 +345,7 @@ class ReworkB2IdempotentTest(unittest.TestCase):
         res = iolive.BoardWriter(t).apply(kept, rows, {}, NOW)
         self.assertNotIn("dropped", res)
         self.assertEqual(res["failed"], [])
-        # 整组都落了：计数行更新＋账评论＋耗尽池行（或状态块维护）
+        # 整组都落了：账评论＋耗尽池行
         self.assertTrue(res["written"])
         self.assertTrue(res["commented"] or res["patched"]
                         or res["patch_skipped"])
@@ -387,7 +386,7 @@ class ReworkB4LedgerTargetTest(unittest.TestCase):
         rows = [row(700, owner="bai1", ref="pings#39", meta="")]
         ev = verdict_ev("[bai1] /verdict changes ｜ 不行",
                         thread_body=thread_body)
-        acts = clerk_mod.plan(ev, rows, NOW, set())
+        acts = clerk_mod.rounds_actions(ev, rows[0], 1, "打回", "bai1")
         led = next(a for a in acts if a["kind"] == "rounds-ledger")
         return led["comment"]["repo"], led["comment"]["number"]
 
@@ -484,9 +483,10 @@ class ReworkSuggestionsTest(unittest.TestCase):
               "body": "代次：2｜执行人：bai6｜审查者：pool\n正文\n"}
         acts = clerk_mod.plan(ev, [], NOW, set())
         kinds = [a["kind"] for a in acts]
-        self.assertIn("review-row", kinds)
-        # 无已有行：不预估 id 写状态块（schedule 下轮以真实 id 补）
+        # 派生单轨：不预落待审行，无已有行不预估 id 写状态块
+        self.assertNotIn("review-row", kinds)
         self.assertNotIn("status-block", kinds)
+        self.assertTrue(any("派生驱动" in a["text"] for a in acts))
 
 
 if __name__ == "__main__":

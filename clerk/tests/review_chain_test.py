@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""评审链派生驱动切换夹具（by940528-sudo/muse-ops#297，设计 §9
-Phase 2 任务 1）：收件箱呈现＋本地现算口径、池认领撤池、30 分钟
-超时扩呈现（bai0/作者恒排除）、冲突挂起不进审查建议、回滚开关
-legacy 恢复文员落行、池呈现两段排序快照。
+"""评审链派生单轨夹具（by940528-sudo/muse-ops#297 切换、
+by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关与文员落行判读
+生成器，设计 §9 Phase 2）：收件箱呈现＋本地现算口径、池认领撤池、
+30 分钟超时扩呈现（bai0/作者恒排除）、冲突挂起不进审查建议、
+文员不预落评审行、池呈现两段排序快照。
 
 用法：python3 clerk/tests/review_chain_test.py [-v]
 """
 import os
 import sys
 import unittest
-from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
@@ -49,23 +49,6 @@ def row(rid, owner, ref="ops#1", kind="review", title="[审] ops#1",
 def run(facts=None, board=None, heartbeats=None, now=NOW, prev=None):
     return D.derive(facts or {}, board or [], [], heartbeats or {},
                     now, prev=prev)
-
-
-class SwitchTest(unittest.TestCase):
-    def test_mode_file_derive_and_env_rollback(self):
-        root = os.path.join(HERE, "..", "..")
-        with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(teamlib.review_chain_mode(root), "derive")
-        with mock.patch.dict(os.environ,
-                             {"TEAM_REVIEW_CHAIN_MODE": "legacy"}):
-            self.assertEqual(teamlib.review_chain_mode(root), "legacy")
-        with mock.patch.dict(os.environ,
-                             {"TEAM_REVIEW_CHAIN_MODE": "bogus"}):
-            # 非法值不猜：回文件正本
-            self.assertEqual(teamlib.review_chain_mode(root), "derive")
-        self.assertEqual(
-            teamlib.review_chain_mode("/nonexistent", environ={}),
-            "legacy")  # 开关不明回旧路径，不停落行致无人呈现
 
 
 class PoolClaimTest(unittest.TestCase):
@@ -152,37 +135,51 @@ class ConflictPresentationTest(unittest.TestCase):
         self.assertIn("冲突", line)
 
 
-class ClerkSwitchTest(unittest.TestCase):
+class ClerkSingleTrackTest(unittest.TestCase):
     EV = {"type": "pr-opened", "key": "pr-opened-1", "number": 1,
           "repo": "muse-ops", "title": "示例",
           "body": "Agent: bai1\n审查者：pool\n执行人：bai1",
           "head": "abc1234def"}
 
-    def _kinds(self, mode):
-        with mock.patch.dict(os.environ,
-                             {"TEAM_REVIEW_CHAIN_MODE": mode}):
-            acts = clerk_mod.plan(dict(self.EV), [], NOW, set(),
-                                  stamps={"bai1": NOW, "bai2": NOW})
-        return [a["kind"] for a in acts], acts
+    def test_switch_deleted(self):
+        self.assertFalse(hasattr(teamlib, "review_chain_mode"))
+        root = os.path.join(HERE, "..", "..")
+        self.assertFalse(os.path.exists(
+            os.path.join(root, "clerk", "review-chain-mode")))
+        self.assertFalse(os.path.exists(
+            os.path.join(root, "clerk", "review-chain-mode.README.md")))
 
-    def test_derive_suppresses_review_row_legacy_restores(self):
-        kinds, acts = self._kinds("derive")
+    def test_pr_opened_no_review_row(self):
+        acts = clerk_mod.plan(dict(self.EV), [], NOW, set(),
+                              stamps={"bai1": NOW, "bai2": NOW})
+        kinds = [a["kind"] for a in acts]
         self.assertNotIn("review-row", kinds)
-        self.assertTrue(any("派生驱动档" in a["text"] for a in acts))
-        kinds2, _ = self._kinds("legacy")
-        self.assertIn("review-row", kinds2)  # 回滚开关可切回
+        self.assertTrue(any("派生驱动" in a["text"] for a in acts))
 
-    def test_verdict_without_row_derive_noop(self):
+    def test_verdict_without_row_noop(self):
         ev = {"type": "comment", "key": "c1", "number": 1,
               "repo": "muse-ops", "is_pr": True,
               "body": "[bai2] /verdict changes@abc1234 ｜ 需改",
               "author_association": "OWNER", "author_login": "x"}
-        with mock.patch.dict(os.environ,
-                             {"TEAM_REVIEW_CHAIN_MODE": "derive"}):
-            acts = clerk_mod.plan(ev, [], NOW, set(),
-                                  stamps={"bai1": NOW, "bai2": NOW})
+        acts = clerk_mod.plan(ev, [], NOW, set(),
+                              stamps={"bai1": NOW, "bai2": NOW})
         self.assertEqual([a["kind"] for a in acts], ["noop"])
         self.assertIn("derive 派生", acts[0]["text"])
+
+    def test_verdict_claimed_row_done_no_transfer(self):
+        # 认领租约行 verdict 收口 done，不转返工/合入行
+        ev = {"type": "comment", "key": "c2", "number": 1,
+              "repo": "muse-ops", "is_pr": True,
+              "body": "[bai2] /verdict changes@abc1234 ｜ 需改",
+              "author_association": "OWNER", "author_login": "x",
+              "pr_head": "abc1234def"}
+        rows = [row(9, "bai2", ref="ops#1")]
+        acts = clerk_mod.plan(ev, rows, NOW, set(),
+                              stamps={"bai1": NOW, "bai2": NOW})
+        self.assertEqual([a["kind"] for a in acts], ["row-done"])
+        self.assertEqual(acts[0]["done"], 9)
+        self.assertIn("verdict=changes",
+                      acts[0]["update"]["set"]["meta"])
 
 
 class PoolOrderSnapshotTest(unittest.TestCase):
