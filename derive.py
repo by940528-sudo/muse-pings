@@ -609,21 +609,21 @@ def _ob(kind, target_type, target, created, assignee=None, pool=False,
             "suspended": suspended, "suspend_reason": suspend_reason}
 
 
-def claimable_by(ob, member):
+def claimable_by(ob, member, now=None):
     """池义务认领资格：涉事排除（decide/degraded/审查作者不可认领）；
     bai0 不认领池任务（ops#361），池义务对 bai0 恒不可认领，
     点名义务走 assignee 进本人收件箱、不经本函数。评审义务超时扩
     呈现前（presentation=targeted 且 presented_to 非空）只向定向
     呈现名单开放认领，扩呈现后向全体适格成员开放（bai0/作者恒
-    排除，扩呈现不扩到 bai0，by940528-sudo/muse-ops#297 口径补充）。"""
+    排除，扩呈现不扩到 bai0，by940528-sudo/muse-ops#297 口径补充）。
+    呈现判读带 now 核 expand_at（板行 3156：快照 targeted 但
+    expand_at 已过即按 expanded 放行，与 next 呈现共用
+    teamlib.presentation_allows 唯一判据）。"""
     if member in POOL_EXCLUDED or ob.get("suspended"):
         return False
     if not ob.get("pool") or member in ob.get("excluded", []):
         return False
-    presented = ob.get("presented_to") or []
-    if ob.get("presentation") == "targeted" and presented:
-        return member in presented
-    return True
+    return teamlib.presentation_allows(ob, member, now)
 
 
 def _review_audience(rows, heartbeats, author, now, excluded=()):
