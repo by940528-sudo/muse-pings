@@ -82,9 +82,14 @@ class Phase3ReplayTest(unittest.TestCase):
                 "```\n正文。")
         e = ev([issue(122, body)], comments={"122": []},
                merged={"muse-trpg": [merged_pr(319, base_ref="dev")]})
-        # check_green 未真：不关、不催落地 main、无任何催办行
-        self.assert_no_nudge_no_close(self.plan(e))
-        self.assertEqual(self.plan(e), [])
+        # CI 下架（by940528-sudo/muse-ops#473/#489，板行 3256）：
+        # check_green 存量条款恒真，pr_merged(into=dev) 已真即
+        # close_when 全真——进 A 级稳定期（首扫 pending 标记、
+        # 复核仍全真才关）、不催落地 main（dev 即落地）。
+        acts = self.plan(e)
+        self.assertIn("close-when-pending", kinds(acts))
+        for a in acts:
+            self.assertNotIn("landing", a.get("text") or "")
 
     def test_pings48_text_mention_no_association(self):
         pr = {"repo": "by940528-sudo/muse-pings", "number": 48,

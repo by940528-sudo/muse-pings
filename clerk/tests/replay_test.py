@@ -3518,20 +3518,19 @@ class SlashScanTest(unittest.TestCase):
         self.assertIn("rounds-count", [a["kind"] for a in acts])
 
 class CiRedReminderTest(unittest.TestCase):
-    """CI 红存量行收尾（派生单轨不建 CI 返工行，红义务由 derive
-    派生）：判绿口径精确 check-runs 优先、令牌无 Checks 权限退
-    mergeable_state 持续判读；回绿/关 PR 自动销存量 clerk-ci
-    行，红/pending 不销。"""
+    """CI 存量行收尾（CI 下架 by940528-sudo/muse-ops#473/#489，
+    板行 3256）：CI 红义务已消灭，存量 clerk-ci 活行不等回绿/
+    PR 关闭一律自动销；手工行、已 done 行、他仓行不碰。"""
 
     SHA = "b1a330066915e80bf82d209397528a52c9653191"
 
-    def _data(self, info, closed=()):
+    def _data(self, info=None, closed=()):
         return {"open_prs": [{
                     "number": 347, "title": "[bai2] 服务结算",
                     "body": "状态：交池审｜审查者：pool"}],
                 "closed_prs": [{"number": n, "merged_at": ""}
                                for n in closed],
-                "pr_checks": {"347": info}}
+                "pr_checks": {"347": info} if info else {}}
 
     def _row(self, **kw):
         r = {"id": 9, "owner": "bai2", "state": "ready",
@@ -3542,152 +3541,34 @@ class CiRedReminderTest(unittest.TestCase):
         r.update(kw)
         return r
 
-    def _plan(self, info, rows=(), closed=()):
+    def _plan(self, info=None, rows=(), closed=()):
         return clerk_mod.plan_xrepo_ci_rows(
             "muse-trpg", self._data(info, closed), list(rows), NOW_I)
 
-    def test_precise_red_no_row_stock_kept(self):
-        info = {
-            "sha": self.SHA, "ts": "", "mergeable_state": "unstable",
-            "checks": [{"name": "lint", "status": "completed",
-                        "conclusion": "failure"},
-                       {"name": "test", "status": "in_progress",
-                        "conclusion": ""}],
-            "checks_error": ""}
-        self.assertEqual(self._plan(info), [])
-        # 存量 CI 行在红时不销
-        self.assertEqual(self._plan(info, [self._row()]), [])
+    def test_stock_row_done_regardless_ci_state(self):
+        # 红/pending/事实缺失任一形态：存量行都销，不等回绿
+        infos = [
+            {"sha": self.SHA, "ts": "", "mergeable_state": "unstable",
+             "checks": [{"name": "lint", "status": "completed",
+                         "conclusion": "failure"}],
+             "checks_error": ""},
+            {"sha": self.SHA, "ts": "", "mergeable_state": "blocked",
+             "checks": None, "checks_error": "403"},
+            None,
+        ]
+        for info in infos:
+            self.assertEqual(self._plan(info), [], info)
+            acts = self._plan(info, [self._row(state="doing")])
+            self.assertEqual([a.get("done") for a in acts], [9], info)
+            self.assertIn("CI 已下架", acts[0]["text"])
 
-    def test_unstable_fallback_head_age(self):
-        from datetime import datetime, timezone
-        def iso(epoch):
-            return datetime.fromtimestamp(
-                epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        base = {"sha": self.SHA, "mergeable_state": "unstable",
-                "checks": None, "checks_error": "403"}
-        for age in (600, 3600):  # pending 与 red 均不建行、不销存量
-            info = {**base, "ts": iso(NOW_I - age)}
-            self.assertEqual(self._plan(info), [], age)
-            self.assertEqual(self._plan(info, [self._row()]), [], age)
-
-    def test_red_no_row_regardless_stock(self):
-        info = {"sha": self.SHA, "ts": "", "mergeable_state": "blocked",
-                "checks": [{"name": "ci", "status": "completed",
-                            "conclusion": "failure"}],
-                "checks_error": ""}
-        self.assertEqual(self._plan(info), [])
-        self.assertEqual(self._plan(info, [self._row()]), [])
-        manual = self._row(src="", title="[返工] PR #347 CI 未过 头 b1a3300")
-        self.assertEqual(self._plan(info, [manual]), [])
-
-    def test_green_and_closed_auto_done(self):
-        green = {"sha": self.SHA, "ts": "", "mergeable_state": "clean",
-                 "checks": [{"name": "ci", "status": "completed",
-                             "conclusion": "success"}],
-                 "checks_error": ""}
-        acts = self._plan(green, [self._row(state="doing")])
-        self.assertEqual([a.get("done") for a in acts], [9])
-        acts = clerk_mod.plan_xrepo_ci_rows(
-            "muse-trpg",
-            {"open_prs": [], "closed_prs": [{"number": 347,
-                                             "merged_at": "x"}],
-             "pr_checks": {}},
-            [self._row()], NOW_I)
-        self.assertEqual([a.get("done") for a in acts], [9])
-
-    def test_pending_and_dirty_no_row(self):
-        pending = {"sha": self.SHA, "ts": "",
-                   "mergeable_state": "unstable",
-                   "checks": [{"name": "ci", "status": "in_progress",
-                               "conclusion": ""}],
-                   "checks_error": ""}
-        self.assertEqual(self._plan(pending), [])
-        dirty = {"sha": self.SHA, "ts": "", "mergeable_state": "dirty",
-                 "checks": None, "checks_error": "403"}
-        self.assertEqual(self._plan(dirty), [])
-
-    def _info(self, checks):
-        return {"sha": self.SHA, "ts": "", "mergeable_state": "clean",
-                "checks": checks, "checks_error": ""}
-
-    def test_cancelled_superseded_by_same_name_success(self):
-        # 板行 2063 活例 muse-pings#99：concurrency 取消重复跑，
-        # 同名 lint cancelled 与 success 并存不得判红落行；
-        # 已误落的返工行应按回绿自动销。两种先后都绿：
-        # cancelled 先完成（常态）与 cancelled 后完成（重复跑
-        # 晚取消）——cancelled 不是对代码的裁决。
-        for checks in (
-                [{"name": "lint", "status": "completed",
-                  "conclusion": "cancelled", "id": 11,
-                  "completed_at": "2026-12-13T01:00:00Z"},
-                 {"name": "lint", "status": "completed",
-                  "conclusion": "success", "id": 12,
-                  "completed_at": "2026-12-13T01:05:00Z"}],
-                [{"name": "lint", "status": "completed",
-                  "conclusion": "success", "id": 11,
-                  "completed_at": "2026-12-13T01:00:00Z"},
-                 {"name": "lint", "status": "completed",
-                  "conclusion": "cancelled", "id": 12,
-                  "completed_at": "2026-12-13T01:05:00Z"}],
-                # 旧快照无 id/时刻：success 覆盖 cancelled 兜底判绿
-                [{"name": "lint", "status": "completed",
-                  "conclusion": "cancelled"},
-                 {"name": "lint", "status": "completed",
-                  "conclusion": "success"}]):
-            self.assertEqual(self._plan(self._info(checks)), [], checks)
-            acts = self._plan(self._info(checks),
-                              [self._row(state="doing")])
-            self.assertEqual([a.get("done") for a in acts], [9], checks)
-
-    def test_cancelled_alone_or_other_name_still_red(self):
-        # cancelled 独存＝检查未过，仍判红（不建行、存量不销）；
-        # 他名 success 不得替本名 cancelled 销账（防跨名误掩真红）。
-        for checks in (
-                [{"name": "lint", "status": "completed",
-                  "conclusion": "cancelled", "id": 11}],
-                [{"name": "lint", "status": "completed",
-                  "conclusion": "cancelled", "id": 11},
-                 {"name": "test", "status": "completed",
-                  "conclusion": "success", "id": 12}]):
-            self.assertEqual(self._plan(self._info(checks)), [], checks)
-            self.assertEqual(
-                self._plan(self._info(checks), [self._row()]), [], checks)
-
-    def test_same_name_latest_conclusion_wins(self):
-        # 同名多跑以最新完成跑为准：重跑转绿销存量；转绿后
-        # 又红（success 后 failure、或 success→failure→cancelled）
-        # 仍判红、不销存量，不被旧 success 掩盖。
-        green = [{"name": "lint", "status": "completed",
-                  "conclusion": "failure", "id": 11,
-                  "completed_at": "2026-12-13T01:00:00Z"},
-                 {"name": "lint", "status": "completed",
-                  "conclusion": "success", "id": 12,
-                  "completed_at": "2026-12-13T01:05:00Z"}]
-        self.assertEqual(self._plan(self._info(green)), [])
-        for checks in (
-                [{"name": "lint", "status": "completed",
-                  "conclusion": "success", "id": 11},
-                 {"name": "lint", "status": "completed",
-                  "conclusion": "failure", "id": 12}],
-                [{"name": "lint", "status": "completed",
-                  "conclusion": "success", "id": 11},
-                 {"name": "lint", "status": "completed",
-                  "conclusion": "failure", "id": 12},
-                 {"name": "lint", "status": "completed",
-                  "conclusion": "cancelled", "id": 13}]):
-            self.assertEqual(self._plan(self._info(checks)), [], checks)
-            self.assertEqual(
-                self._plan(self._info(checks), [self._row()]), [], checks)
-
-    def test_cancelled_with_same_name_running_is_pending(self):
-        # cancelled 后同名重跑在飞：pending 不销存量，等结论。
-        checks = [{"name": "lint", "status": "completed",
-                   "conclusion": "cancelled", "id": 11,
-                   "completed_at": "2026-12-13T01:00:00Z"},
-                  {"name": "lint", "status": "in_progress",
-                   "conclusion": "", "id": 12,
-                   "started_at": "2026-12-13T01:01:00Z"}]
-        self.assertEqual(self._plan(self._info(checks)), [])
+    def test_manual_done_and_other_repo_rows_kept(self):
+        manual = self._row(src="", title="[返工] PR #347 CI 未过")
+        self.assertEqual(self._plan(None, [manual]), [])
+        self.assertEqual(
+            self._plan(None, [self._row(state="done")]), [])
+        other = self._row(src="clerk-ci-muse-ops-347-b1a3300")
+        self.assertEqual(self._plan(None, [other]), [])
 
     def test_snapshot_checks_carry_run_order_fields(self):
         # 快照须带 id/started_at/completed_at，同名多跑才判得了
