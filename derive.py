@@ -73,6 +73,25 @@ def parse_time(v):
     return dt.timestamp()
 
 
+def pr_evidence_admissible(pr_created_at, issue_created_at):
+    """PR 证据时间门（by940528-sudo/muse-ops#467，用户 2026-12-14
+    定）：文员拿 PR 当某单证据时（关单证据判定／自动关单／B 级
+    提议／催办共用本入口），只认 PR created_at 严格晚于该单
+    created_at 的 PR——交件必然发生在派单之后，这是因果不是
+    启发式；单子出生前就存在的 PR 只能是背景/先例引用，不可能
+    是这张单的交付（实例：muse-ops#466 正文引用旧 PR
+    muse-trpg#392，文员据此误催）。同刻不采信（「晚于」严格
+    大于）；任一时刻缺失/不可解析不采信（判不准不关不催，
+    与文员既有口径一致；快照与事实面均已带 created_at）。
+    注意：needs 依赖谓词引用旧 PR 是合法形态（等前置 PR 合入
+    才开工），不在本门范围——本门只管「拿 PR 当本单交付证据」。"""
+    pr_t = parse_time(pr_created_at)
+    issue_t = parse_time(issue_created_at)
+    if pr_t is None or issue_t is None:
+        return False
+    return pr_t > issue_t
+
+
 def _dur(v):
     m = _DUR.match(str(v).strip())
     if not m:
@@ -420,13 +439,33 @@ def ci_state(pr, now):
     return "unknown", []
 
 
-def eval_predicate(pred, facts, now, ctx=None, board=None):
-    """谓词求值 -> {value: True|False|None, reason}。pred 可为字符串/dict。"""
+def eval_predicate(pred, facts, now, ctx=None, board=None,
+                   gate_pr_evidence=False):
+    """谓词求值 -> {value: True|False|None, reason}。pred 可为字符串/dict。
+    gate_pr_evidence=True（close_when 求值）时，PR 类谓词
+    （pr_merged/verdict/pr_mergeable/check_green）先过时间门
+    pr_evidence_admissible（ops#467）：PR 创建不晚于 ctx 单
+    创建即 False，不作本单关单证据；needs 求值不传此旗，
+    旧 PR 作前置依赖照常成立。"""
     p = parse_predicate(pred)
     if p is None:
         return _tri(None, f"谓词不可解析或不在库内: {pred!r}")
     name, args, kw = p["name"], p["args"], p["kwargs"]
     fx = facts if isinstance(facts, Facts) else Facts(facts)
+
+    def _time_gate(pr, ref):
+        """时间门拦截 -> _tri(False)；放行 -> None。ctx 单事实
+        取不到时同样不采信（无从证明 PR 晚于单子）。"""
+        if not gate_pr_evidence:
+            return None
+        issue = fx.issue(ctx) if ctx else None
+        if pr_evidence_admissible(
+                pr.get("created_at"),
+                (issue or {}).get("created_at")):
+            return None
+        return _tri(False, f"PR {ref} 创建不晚于本单创建时间，"
+                           "时间门不采信为关单证据（ops#467）",
+                    pr.get("url") or _fact_link("pr", ref))
     if name == "time":
         t = parse_time(args[0]) if args else None
         if t is None:
@@ -473,6 +512,9 @@ def eval_predicate(pred, facts, now, ctx=None, board=None):
         pr = fx.pr(ref)
         if pr is None:
             return _tri(None, f"PR 事实未取到: {ref}")
+        gated = _time_gate(pr, ref)
+        if gated is not None:
+            return gated
         return check_green_value(pr, check_name)
     if not args:
         return _tri(None, f"{name} 缺目标参数")
@@ -485,6 +527,9 @@ def eval_predicate(pred, facts, now, ctx=None, board=None):
     pr = fx.pr(args[0])
     if pr is None:
         return _tri(None, f"PR 事实未取到: {args[0]}")
+    gated = _time_gate(pr, args[0])
+    if gated is not None:
+        return gated
     if name == "pr_merged":
         # into 省略＝合入其 base_ref 即落地（§2.2），不硬编码 main
         link = pr.get("url") or _fact_link("pr", args[0])
@@ -518,10 +563,14 @@ def _mergeable(pr):
             "blocked": "clean", "unstable": "clean"}.get(s, "unknown")
 
 
-def eval_all(preds, facts, now, ctx=None, board=None):
-    """一组谓词 -> (all_true, any_unknown, 明细列表)。"""
+def eval_all(preds, facts, now, ctx=None, board=None,
+             gate_pr_evidence=False):
+    """一组谓词 -> (all_true, any_unknown, 明细列表)。
+    gate_pr_evidence 透传 eval_predicate（close_when 传 True，
+    needs 不传，见 pr_evidence_admissible）。"""
     detail = [{"pred": str(p),
-               **eval_predicate(p, facts, now, ctx=ctx, board=board)}
+               **eval_predicate(p, facts, now, ctx=ctx, board=board,
+                                gate_pr_evidence=gate_pr_evidence)}
               for p in preds or []]
     return (all(d["value"] is True for d in detail),
             any(d["value"] is None for d in detail), detail)
@@ -872,7 +921,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
         created = parse_time(issue.get("created_at")) or now
         origin = c.get("origin") or ""
         close_ok, close_unknown, close_detail = eval_all(
-            c.get("close_when"), fx, now, ctx=ref, board=rows)
+            c.get("close_when"), fx, now, ctx=ref, board=rows,
+            gate_pr_evidence=True)
         if c.get("close_when") and close_ok:
             obs.append(_ob("close", "issue", ref, created, pool=True,
                            evidence="close_when 全真: " + "; ".join(
@@ -1171,6 +1221,7 @@ def b_level_proposals(facts, contracts, board, records=None):
             merged_by_issue.setdefault(ref, []).append(
                 {"repo": repo, "number": num,
                  "base_ref": pr.get("base_ref"),
+                 "created_at": pr.get("created_at"),
                  "merged_at": pr.get("merged_at"),
                  "link": pr.get("url") or _fact_link(
                      "pr", f"{repo}#{num}")})
@@ -1184,7 +1235,11 @@ def b_level_proposals(facts, contracts, board, records=None):
             continue
         if ref in live_refs or str(num) in live_refs:
             continue
-        linked = merged_by_issue.get(ref)
+        # 时间门（ops#467）：只认单子创建后新建的 PR 作提议证据，
+        # 旧 PR 引用（背景/先例）不生提议。
+        linked = [p for p in merged_by_issue.get(ref) or []
+                  if pr_evidence_admissible(p.get("created_at"),
+                                            issue.get("created_at"))]
         if not linked:
             continue
         pr = max(linked, key=lambda p: parse_time(p["merged_at"]) or 0)
@@ -1278,7 +1333,8 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             ref = ob["target"]["ref"]
             contract = contracts_by_ref.get(ref) or {}
             _ok, _unk, detail = eval_all(
-                contract.get("close_when"), fx, now)
+                contract.get("close_when"), fx, now, ctx=ref,
+                gate_pr_evidence=True)
             receipt = close_receipt(ref, contract, detail, ob["streak"])
             if auto_close_mode == "B":
                 actions.append({"kind": "propose-close", "ref": ref,
