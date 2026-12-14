@@ -603,8 +603,29 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
     # 保留旧事实（与增量降级同口径，不拿半截读数覆盖）。
     open_prs = [pr for pr in prs.values()
                 if pr.get("state") == "open" and pr["repo"] in listed]
+    # check-runs 每仓只探第一张（ops#452）：令牌无 Checks 权限
+    # 是仓级事实，逐 PR 重试 403 纯烧共享池（实测一轮 13 次全
+    # 403）。探针按仓序/号序确定性先行；探针 401/403 后本仓
+    # 其余 PR 直接记同一错误，权限恢复下轮探针即发现；探针
+    # 成功才并发刷其余。判读层对 checks=None＋error 的退路
+    # （mergeable_state/writeback）不变，不卡单。
+    by_repo = {}
+    for pr in sorted(open_prs,
+                     key=lambda p: (str(p["repo"]), p["number"])):
+        by_repo.setdefault(pr["repo"], []).append(pr)
+    rest_prs = []
+    for repo in sorted(by_repo, key=str):
+        first, others = by_repo[repo][0], by_repo[repo][1:]
+        _fetch_checks(meter, first)
+        if first.get("checks_error") in ("401", "403"):
+            for pr in others:
+                pr["checks"] = None
+                pr["checks_error"] = first["checks_error"]
+                pr["checks_head_sha"] = pr.get("head_sha") or ""
+        else:
+            rest_prs += others
     with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-        list(pool.map(lambda pr: _fetch_checks(meter, pr), open_prs))
+        list(pool.map(lambda pr: _fetch_checks(meter, pr), rest_prs))
     ci_writeback = []
     for repo in repo_list:
         if repo in listed:
