@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""connector_gh 单测（by940528-sudo/muse-ops#486，板行 3212）。
+
+钉计数行为不钉形状（EXP-0011）：假 opener 回放响应，断言连接器
+调用经 team_transport 入同一账本——路径模板归一、HTTP 错误计数、
+Git Data 接口计数、GraphQL 不进 REST 桶、网络层失败不记、打点
+零新增请求；auth_label 明示 member 不受 TEAM_AUTH 环境影响；
+三 CLI 形态输出契约；--install 备份不覆写且重跑幂等；doctor
+连接器打点环只 WARN 不 FAIL。
+用法：python3 clerk/tests/connector_gh_test.py [-v]"""
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import urllib.error
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+
+import connector_gh  # noqa: E402
+import team_transport as transport  # noqa: E402
+
+_loader = importlib.machinery.SourceFileLoader(
+    "team_mod", os.path.join(ROOT, "team"))
+_spec = importlib.util.spec_from_loader("team_mod", _loader)
+team = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(team)
+
+API = "https://api.github.com"
+RESET = 9999999999
+
+
+def headers(used=7, rem=4993):
+    return {"x-ratelimit-used": str(used),
+            "x-ratelimit-remaining": str(rem),
+            "x-ratelimit-reset": str(RESET)}
+
+
+class FakeResp:
+    def __init__(self, status=200, body=b'{"ok": true}', hdrs=None):
+        self.status = status
+        self.headers = hdrs if hdrs is not None else headers()
+        self._body = body
+
+    def read(self):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class FakeOpener:
+    """按队列回放响应/异常，记录每次打开的请求（零新增断言用）。"""
+
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+        self.opens = []
+
+    def open(self, request, timeout=None):
+        self.opens.append((request.get_method(), request.full_url))
+        out = self.outcomes.pop(0)
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+
+class ConnectorCountTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {
+            "TEAM_REST_COUNT_FILE": os.path.join(self.tmp.name, "c.json"),
+            # 环境里是文员凭据时连接器仍须明示 member，不靠环境猜
+            "TEAM_AUTH": "env:CLERK_GH_TOKEN"})
+        self.env.start()
+        transport._reset_counts_for_test()
+        self.auth = mock.patch.object(connector_gh, "_apply_auth",
+                                      lambda req: None)
+        self.auth.start()
+        self.read = mock.patch.object(connector_gh, "_read_body",
+                                      lambda resp: resp.read())
+        self.read.start()
+
+    def tearDown(self):
+        self.read.stop()
+        self.auth.stop()
+        self.env.stop()
+        self.tmp.cleanup()
+        transport._reset_counts_for_test()
+
+    def run_with(self, outcomes, fn):
+        opener = FakeOpener(outcomes)
+        with mock.patch.object(connector_gh, "_opener",
+                               return_value=opener):
+            result = fn()
+        return result, opener
+
+    def test_counts_into_same_ledger_normalized(self):
+        (status, _h, payload), opener = self.run_with(
+            [FakeResp()], lambda: connector_gh.request(
+                "GET", "/repos/by940528-sudo/muse-ops/issues/486"))
+        self.assertEqual((status, json.loads(payload)), (200, {"ok": True}))
+        self.assertEqual(len(opener.opens), 1)  # 打点零新增请求
+        snap = transport.snapshot_counts()
+        self.assertEqual(snap["buckets"],
+                         {"member|GET issues/{n}@muse-ops": 1})
+        self.assertEqual(snap["last_used"], 7)
+        # 同一账本文件：戳增量 peek 看得见连接器调用
+        delta, used, rem, _snap = transport.peek_stamp_delta()
+        self.assertEqual(delta, {"member|GET issues/{n}@muse-ops": 1})
+        self.assertEqual((used, rem), (7, 4993))
+
+    def test_git_data_and_http_error_counted(self):
+        err = urllib.error.HTTPError(
+            f"{API}/repos/by940528-sudo/muse-pings/git/trees",
+            422, "unprocessable", headers(9, 4991), None)
+        err.read = lambda: b'{"message": "bad tree"}'
+        (status, _h, _p), opener = self.run_with(
+            [FakeResp(201, b'{"sha": "abc"}'), err],
+            lambda: (connector_gh.request(
+                "POST", "/repos/by940528-sudo/muse-pings/git/blobs",
+                {"content": "x"}),
+                connector_gh.request(
+                    "POST", "/repos/by940528-sudo/muse-pings/git/trees",
+                    {"tree": []}))[1])
+        self.assertEqual(status, 422)  # HTTP 错误不抛、照常返回
+        self.assertEqual(len(opener.opens), 2)
+        self.assertEqual(transport.snapshot_counts()["buckets"], {
+            "member|POST git/blobs@muse-pings": 1,
+            "member|POST git/trees@muse-pings": 1})
+
+    def test_graphql_not_in_rest_bucket(self):
+        self.run_with([FakeResp()], lambda: connector_gh.request(
+            "POST", "/graphql", {"query": "{ viewer { login } }"}))
+        snap = transport.snapshot_counts()
+        self.assertEqual(snap["buckets"], {})
+        self.assertEqual(snap["total"], 0)
+        self.assertEqual(snap["graphql_total"], 1)
+
+    def test_network_failure_not_counted_and_raises(self):
+        opener = FakeOpener([urllib.error.URLError("down")])
+        with mock.patch.object(connector_gh, "_opener",
+                               return_value=opener):
+            with self.assertRaises(urllib.error.URLError):
+                connector_gh.request("GET", "/rate_limit")
+        self.assertEqual(transport.snapshot_counts()["total"], 0)
+        self.assertEqual(transport.peek_stamp_delta()[0], {})
+
+    def test_auth_label_default_behavior_unchanged(self):
+        # team_transport 缺省仍按环境推断（文员池），明示才覆盖
+        url = f"{API}/repos/by940528-sudo/muse-pings/contents/board/1.tsv"
+        self.assertTrue(transport.route_bucket("PUT", url)
+                        .startswith("clerk-pat|"))
+        self.assertTrue(transport.route_bucket(
+            "PUT", url, auth_label="member").startswith("member|"))
+
+
+class CliFormsTest(ConnectorCountTest):
+    def cli(self, outcomes, argv):
+        out, err = io.StringIO(), io.StringIO()
+        opener = FakeOpener(outcomes)
+        with mock.patch.object(connector_gh, "_opener",
+                               return_value=opener):
+            with redirect_stdout(out), redirect_stderr(err):
+                code = connector_gh.main(argv)
+        return code, out.getvalue(), err.getvalue(), opener
+
+    def test_api_get_envelope(self):
+        code, out, _err, opener = self.cli(
+            [FakeResp()], ["api-get", "/rate_limit"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out),
+                         {"status": 200, "body": {"ok": True}})
+        self.assertEqual(len(opener.opens), 1)
+        self.assertEqual(transport.snapshot_counts()["buckets"],
+                         {"member|GET rate_limit@-": 1})
+
+    def test_lowercase_bare_json_http_stderr(self):
+        code, out, err, _o = self.cli([FakeResp()], ["get", "/rate_limit"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), {"ok": True})
+        self.assertIn("HTTP 200", err)
+
+    def test_uppercase_status_first_line_and_raw(self):
+        code, out, _err, _o = self.cli([FakeResp()], ["GET", "/rate_limit"])
+        self.assertEqual(code, 0)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "200")
+        self.assertEqual(json.loads("\n".join(lines[1:])), {"ok": True})
+        code, out, _err, _o = self.cli(
+            [FakeResp(200, b"plain text\n")],
+            ["--raw", "GET", "/repos/by940528-sudo/muse-ops/contents/x"])
+        self.assertEqual((code, out), (0, "200\nplain text\n"))
+
+    def test_unknown_command(self):
+        code, _out, err, opener = self.cli([], ["frobnicate", "/x"])
+        self.assertEqual(code, 2)
+        self.assertIn("unknown command: frobnicate", err)
+        self.assertEqual(opener.opens, [])
+
+
+class LedgerPathTest(unittest.TestCase):
+    def test_ledger_resolution_priority(self):
+        with mock.patch.dict(os.environ,
+                             {"TEAM_REST_COUNT_FILE": "/x/c.json",
+                              "TEAM_CLONE": "/clone"}):
+            self.assertEqual(connector_gh._ledger_path(), "/x/c.json")
+        with mock.patch.dict(os.environ, {"TEAM_CLONE": "/clone"}):
+            os.environ.pop("TEAM_REST_COUNT_FILE", None)
+            self.assertEqual(connector_gh._ledger_path(),
+                             "/clone/.rest-counts.json")
+
+
+class InstallTest(unittest.TestCase):
+    def test_install_backup_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "bin", "gh.py")
+            os.makedirs(os.path.dirname(target))
+            with open(target, "w") as f:
+                f.write("# old helper\n")
+            action, _detail = connector_gh.install(target)
+            self.assertEqual(action, "installed")
+            with open(target) as f:
+                shim = f.read()
+            self.assertIn(connector_gh.SHIM_MARKER, shim)
+            backup = target + ".pre-connector-gh"
+            with open(backup) as f:
+                self.assertEqual(f.read(), "# old helper\n")
+            # 重跑幂等：无操作、不新增备份、不覆写
+            action, _detail = connector_gh.install(target)
+            self.assertEqual(action, "already")
+            self.assertFalse(os.path.exists(backup + ".2"))
+            with open(target) as f:
+                self.assertEqual(f.read(), shim)
+
+    def test_install_never_overwrites_existing_backup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "gh.py")
+            with open(target, "w") as f:
+                f.write("# current\n")
+            with open(target + ".pre-connector-gh", "w") as f:
+                f.write("# earlier backup\n")
+            connector_gh.install(target)
+            with open(target + ".pre-connector-gh") as f:
+                self.assertEqual(f.read(), "# earlier backup\n")
+            with open(target + ".pre-connector-gh.2") as f:
+                self.assertEqual(f.read(), "# current\n")
+
+
+class DoctorConnectorTest(unittest.TestCase):
+    def test_warn_with_install_command_never_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = os.path.join(tmp, "gh.py")
+            with open(gh, "w") as f:
+                f.write("# old helper without marker\n")
+            status, detail = team.doctor_connector_check(
+                gh_path=gh, clone="/clone")
+            self.assertEqual(status, "WARN")
+            self.assertIn("python3 /clone/connector_gh.py --install",
+                          detail)
+            # 文件缺失同样只 WARN
+            status, detail = team.doctor_connector_check(
+                gh_path=os.path.join(tmp, "missing.py"), clone="/clone")
+            self.assertEqual(status, "WARN")
+            self.assertIn("--install", detail)
+
+    def test_pass_when_shim_installed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = os.path.join(tmp, "gh.py")
+            connector_gh.install(gh)
+            status, _detail = team.doctor_connector_check(
+                gh_path=gh, clone="/clone")
+            self.assertEqual(status, "PASS")
+
+
+if __name__ == "__main__":
+    unittest.main()
