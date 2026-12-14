@@ -884,12 +884,13 @@ def plan_silence(rows, now, stamps):
 
 
 def plan_archive(rows, now):
-    """done 超 24h 行归档：移 board-archive/，单轮上限 ARCHIVE_PER_RUN。"""
-    cands = teamlib.archive_candidates(rows, now)
+    """done 超 24h 行归档：移 board-archive/。攒批判据走
+    teamlib.archive_batch（板行 3268）：满批才出、不足等攒批或
+    超龄冲刷，执行层整批一次 tree/commit 落盘。"""
     return [{"kind": "archive-row",
              "text": f"归档行 #{r['id']}（done 超 24h，移 board-archive/）",
              "writes": 1, "draft": None, "archive": r["id"]}
-            for r in cands[:teamlib.ARCHIVE_PER_RUN]]
+            for r in teamlib.archive_batch(rows, now)]
 
 
 def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):

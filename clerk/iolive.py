@@ -213,6 +213,15 @@ class BoardWriter:
         closed, commented, comment_skipped = [], [], []
         patched, patch_skipped = [], []
         deleted = []
+        archived = []
+        # 归档批处理（板行 3268）：传输具备 batch_archive 时，本轮
+        # 全部 archive 动作在首个 archive 动作处整批一次落盘
+        # （一次 tree/commit，提交信息列全行号供对账）；不具备时
+        # 回退旧逐行路径（单测假传输/影子外旧调用方同形兼容）。
+        archive_ids = [a["archive"] for a in actions
+                       if a.get("archive") and a.get("writes")]
+        batch_archive = getattr(self.transport, "batch_archive", None)
+        archive_batch_done = False
         # 熔断已删（2026-12-11，main）：计轮动作组（B2 group 标记）
         # 整组全数执行、不拆散丢弃，失败逐项进 failed 出声；
         # transfer 删除（ops#87）同口径，不设写入上限、不做熔断记账。
@@ -371,6 +380,48 @@ class BoardWriter:
                     failed_detail.append((row["id"], status))
                 continue
             if a.get("archive") and a.get("writes"):
+                if batch_archive is not None:
+                    if archive_batch_done:
+                        continue  # 已随整批处理，不逐行重复落盘
+                    archive_batch_done = True
+                    batch_rows, seen_ids = [], set()
+                    for rid in archive_ids:
+                        if rid in seen_ids:
+                            continue
+                        seen_ids.add(rid)
+                        r = by_id.get(rid)
+                        if r is None or r["state"] != "done":
+                            failed.append(rid)
+                        else:
+                            batch_rows.append(r)
+                    if batch_rows:
+                        entries = []
+                        for r in batch_rows:
+                            entries.append(
+                                (f"{self.archive_dir_name}/{r['id']}.tsv",
+                                 teamlib.dump_row(r)))
+                            entries.append(
+                                (f"{self.board_dir_name}/{r['id']}.tsv",
+                                 None))
+                        ids = [r["id"] for r in batch_rows]
+                        msg = (f"{COMMIT_PREFIX} archive batch "
+                               f"{len(ids)} rows\n\n"
+                               + " ".join(f"#{i}" for i in ids))
+                        st, _ = batch_archive(self.repo, entries, msg)
+                        if st in (200, 201):
+                            for r in batch_rows:
+                                rows.remove(r)
+                                del by_id[r["id"]]
+                                self.archived_ids.add(r["id"])
+                                written.append(r["id"])
+                                archived.append(r["id"])
+                        else:
+                            # 整批原子失败：无一行被移走，全部进
+                            # failed 出声，下一轮攒批重规划重试。
+                            for r in batch_rows:
+                                failed.append(r["id"])
+                                failed_detail.append((r["id"], st))
+                    continue
                 row = by_id.get(a["archive"])
                 if row is None or row["state"] != "done":
                     failed.append(a["archive"])
@@ -400,6 +451,7 @@ class BoardWriter:
                     del by_id[row["id"]]
                     self.archived_ids.add(row["id"])
                     written.append(row["id"])
+                    archived.append(row["id"])
                 else:
                     failed.append(row["id"])
                     if st2 is not None:
@@ -523,7 +575,7 @@ class BoardWriter:
                 "closed": closed, "commented": commented,
                 "comment_skipped": comment_skipped,
                 "patched": patched, "patch_skipped": patch_skipped,
-                "deleted": deleted}
+                "deleted": deleted, "archived": archived}
 
 
 class LocalTransport:
@@ -550,6 +602,17 @@ class LocalTransport:
             os.remove(dest)
         except FileNotFoundError:
             return 404, {}
+        return 200, {}
+
+    def batch_archive(self, repo, entries, message):
+        """影子整批归档（板行 3268）：entries 同 live 口径
+        [(path, content|None)]，本地逐文件落盘、workflow 统一
+        提交，影子板与 live 归档结果同形。"""
+        for path, content in entries:
+            if content is None:
+                self.delete_contents(repo, path, message)
+            else:
+                self.put_contents(repo, path, content, message)
         return 200, {}
 
     def get_contents(self, repo, path):
