@@ -264,7 +264,9 @@ def emit_rest_counts(repo_root, ev_type, mode, now):
     doc = {"generated_at": now, "source": "clerk", "event": ev_type,
            "mode": mode, "buckets": snap["buckets"],
            "total": snap["total"], "last_used": snap["last_used"],
-           "last_remaining": snap["last_remaining"]}
+           "last_remaining": snap["last_remaining"],
+           # GraphQL 池单列（by940528-sudo/muse-ops#452 挪池），不进 REST total/分桶
+           "graphql_total": snap.get("graphql_total", 0)}
     if ev_type == "schedule" and mode == "live":
         # 预记写回自身两次调用（GET sha＋PUT，actions-token 身份）
         for key in ("actions-token|GET contents/{path}@muse-pings",
@@ -4967,6 +4969,23 @@ def bai0(argv=None):
                     else:
                         os.environ["TEAM_AUTH"] = old
 
+        def clerk_graphql_api(query, variables=None):
+            """GraphQL 批量读（by940528-sudo/muse-ops#452 挪池）：凭据切换同
+            clerk_issue_api——CLERK_GH_TOKEN 在位时用之（全仓
+            Issues/PR 读权限在它名下），调用后恢复。"""
+            old = os.environ.get("TEAM_AUTH")
+            switched = bool(os.environ.get("CLERK_GH_TOKEN"))
+            if switched:
+                os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+            try:
+                return team_transport.call_graphql(query, variables)
+            finally:
+                if switched:
+                    if old is None:
+                        os.environ.pop("TEAM_AUTH", None)
+                    else:
+                        os.environ["TEAM_AUTH"] = old
+
         repo_info = payload.get("repository") or {}
         repo_full = (repo_info.get("full_name")
                      or f"by940528-sudo/{repo_info.get('name', 'muse-pings')}")
@@ -4979,8 +4998,13 @@ def bai0(argv=None):
                 # 对账范围即仓注册表全仓（xrepos.XREPO_REPOS 派生
                 # 自 teamlib.REPO_REGISTRY，含 muse-pings 本仓与
                 # muse-math）；状态块维护、自动关单/催办同吃此快照。
-                snap = xrepos.XRepoSource(
-                    api=clerk_issue_api).build_snapshot(now=now0)
+                source = xrepos.XRepoSource(
+                    api=clerk_issue_api, graphql=clerk_graphql_api)
+                snap = source.build_snapshot(now=now0)
+                if source.last_fallback:
+                    log(f"跨仓快照 GraphQL 失败回退 REST 全量"
+                        f"（{source.last_fallback}），本轮 REST "
+                        f"用量回旧口径、不卡单")
                 n_open = sum(len((v or {}).get("open_prs") or [])
                              for v in snap.values())
                 log(f"跨仓对账快照已建：{len(snap)} 仓开放 PR "
