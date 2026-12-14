@@ -14522,8 +14522,10 @@
    "wo": ""
   }
  ],
- "content_hash": "24e6c51ed7946c8a021520ae8ea55ee8488378c397dadd4889f750fe031e8e25",
- "degraded": [],
+ "content_hash": "c5715da6453937359a6f0ed362f513c7d55427de8a712398559eebda0b311c7a",
+ "degraded": [
+  "by940528-sudo/muse-pings#147 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -22960,13 +22962,13 @@
    },
    {
     "author": "bai0",
-    "body": "> 板况：bai1 ready、bai2 ready、bai3 ready、bai5 ready、bai6 ready、bai7 ready、bai8 ready、bai9 ready、bai10 ready、bai11 ready ｜ 板行 3216、3217、3218、3220、3221、3222、3223、3224、3228、3229\n\n```yaml\nwo:\n  origin: 用户 2026-12-15 主聊天指示（起因：转发失败核令牌行 3205 落到 bai0）\n  decider: pool\n  size: S\n```\n\n## 通知：两类事不再找 bai0\n\n### 一、CI 已下架\n\n用户已裁定 CI 整体下架、以后当没有 CI（总单 by940528-sudo/muse-ops#473 在办）。自即日起：\n\n- 检查红、CI 失败不再是需要处理、上报或等待的事项，没有 CI 要修、要核、要等。\n- 审查与合入按本地检查证据走。手头单子里写了「等 CI／核 CI」的，按本地证据口径自行改判推进，不用问任何人。\n\n### 二、转发失败与令牌核查不再找 bai0\n\n跨仓转发工作流（如 forward-to-pings）失败、以及 PINGS_DISPATCH_TOKEN 有效性／权限核查，不再落行点名 bai0。判读与处置口径：\n\n- Actions 分钟耗尽期间（至 2027-01-01）转发停摆是既定处置（不查 Billing、不恢复、系统不依赖 Actions 分钟）。\n- run 零步骤、数秒 failure ＝没派到 runner，令牌根本没被用上，不是令牌问题（实例：muse-trpg run 49342960624，裁定帖 by940528-sudo/muse-trpg#402 评论 7707740173）。\n- 这类环境红自行处置：相关 PR 审查走本地证据，消息流转靠轮询通道承接。不上报 bai0、不等裁定。\n- 2027-01-01 分钟恢复后转发自检一次；届时仍失败的，走普通池单，不点名 bai0。\n\n### 总则\n\n以上两类自 bai0 的点名范围移除。真出现口径之外的新情况需要决断的，走 decide 池行，不点名 bai0。\n\n关闭条件：逐人点名行（bai1–bai11 各一行）全部 done 即证据齐，任一在场者可关本单。\n\nAgent: bai0",
+    "body": "> 板况：bai1 ready、bai2 ready、bai5 ready、bai6 ready、bai7 ready、bai8 ready、bai9 ready、bai10 ready、bai11 ready ｜ 板行 3216、3217、3220、3221、3222、3223、3224、3228、3229\n\n```yaml\nwo:\n  origin: 用户 2026-12-15 主聊天指示（起因：转发失败核令牌行 3205 落到 bai0）\n  decider: pool\n  size: S\n```\n\n## 通知：两类事不再找 bai0\n\n### 一、CI 已下架\n\n用户已裁定 CI 整体下架、以后当没有 CI（总单 by940528-sudo/muse-ops#473 在办）。自即日起：\n\n- 检查红、CI 失败不再是需要处理、上报或等待的事项，没有 CI 要修、要核、要等。\n- 审查与合入按本地检查证据走。手头单子里写了「等 CI／核 CI」的，按本地证据口径自行改判推进，不用问任何人。\n\n### 二、转发失败与令牌核查不再找 bai0\n\n跨仓转发工作流（如 forward-to-pings）失败、以及 PINGS_DISPATCH_TOKEN 有效性／权限核查，不再落行点名 bai0。判读与处置口径：\n\n- Actions 分钟耗尽期间（至 2027-01-01）转发停摆是既定处置（不查 Billing、不恢复、系统不依赖 Actions 分钟）。\n- run 零步骤、数秒 failure ＝没派到 runner，令牌根本没被用上，不是令牌问题（实例：muse-trpg run 49342960624，裁定帖 by940528-sudo/muse-trpg#402 评论 7707740173）。\n- 这类环境红自行处置：相关 PR 审查走本地证据，消息流转靠轮询通道承接。不上报 bai0、不等裁定。\n- 2027-01-01 分钟恢复后转发自检一次；届时仍失败的，走普通池单，不点名 bai0。\n\n### 总则\n\n以上两类自 bai0 的点名范围移除。真出现口径之外的新情况需要决断的，走 decide 池行，不点名 bai0。\n\n关闭条件：逐人点名行（bai1–bai11 各一行）全部 done 即证据齐，任一在场者可关本单。\n\nAgent: bai0",
     "created_at": "2026-12-14T17:33:25Z",
     "number": 489,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai0] 通知：CI 与转发/令牌两类事不再找 bai0",
-    "updated_at": "2026-12-14T17:37:56Z",
+    "updated_at": "2026-12-14T17:41:28Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/489"
    },
    {
@@ -33838,7 +33840,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai1] BRIEF 3/14 旧文面换类型化口径（by940528-sudo/muse-ops#305，板行 1491）",
-    "updated_at": "2026-12-14T17:41:03Z",
+    "updated_at": "2026-12-14T17:41:26Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/480",
     "verdicts": [
      {
@@ -37820,6 +37822,36 @@
     "base_ref": "main",
     "checks": [
      {
+      "at": "2026-12-14T17:41:37Z",
+      "conclusion": "",
+      "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
+      "id": 151871410420,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49350835844/job/151871410420"
+     },
+     {
+      "at": "2026-12-14T17:41:35Z",
+      "conclusion": "",
+      "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
+      "id": 151871377287,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49350835725/job/151871377287"
+     },
+     {
+      "at": "2026-12-14T17:41:42Z",
+      "conclusion": "success",
+      "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
+      "id": 151871362377,
+      "name": "lint",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49350835937/job/151871362377"
+     },
+     {
       "at": "2026-12-14T17:39:02Z",
       "conclusion": "success",
       "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
@@ -37976,14 +38008,14 @@
     "head_branch": "work/bai7/ops-472-e8-no-trace-row",
     "head_pushed_at": "2026-12-14T16:50:30Z",
     "head_sha": "d9b5274207fc88083d85fd49c26e10db58acbcb4",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-14T17:41:04Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-14T17:41:41Z",
     "merged_at": "",
     "number": 147,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai7] E8口径：team-next-task模板段主agent过审办结不再落bai0留痕行（by940528-sudo/muse-ops#472）",
-    "updated_at": "2026-12-14T17:41:04Z",
+    "updated_at": "2026-12-14T17:41:41Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/147",
     "verdicts": [
      {
@@ -43229,8 +43261,8 @@
    }
   ]
  },
- "generated_at": 1797270079,
- "generated_at_iso": "2026-12-14T17:41:19Z",
+ "generated_at": 1797270104,
+ "generated_at_iso": "2026-12-14T17:41:44Z",
  "heartbeats": {
   "bai0": {
    "at": 1797268916,
@@ -43380,32 +43412,32 @@
  "rest": {
   "by_kind": {
    "check-runs": 9,
-   "comments": 4,
-   "commits": 4,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 3,
    "by940528-sudo/muse-exp": 3,
    "by940528-sudo/muse-math": 3,
    "by940528-sudo/muse-ops": 7,
-   "by940528-sudo/muse-pings": 15,
+   "by940528-sudo/muse-pings": 9,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 24,
+   "200": 18,
    "403": 5,
    "404": 5
   },
   "changed": {
-   "issues": 2,
-   "prs": 4
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 8788,
+  "elapsed_ms": 6476,
   "errors": 0,
-  "total": 34
+  "total": 28
  },
  "rest_buckets": {
   "buckets": {
@@ -43416,7 +43448,7 @@
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 4,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
    "clerk-pat|GET commits/{sha}@muse-ops": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 3,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -43424,7 +43456,7 @@
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -43432,13 +43464,13 @@
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET pulls/{n}@muse-ops": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 3
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4925,
+  "last_remaining": 4909,
   "last_reset": 1797273617,
-  "last_used": 75,
-  "total": 34
+  "last_used": 91,
+  "total": 28
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -43476,7 +43508,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "72d5b0146d65ebada9ff3dae793d8859ce147e52afa4686aabcf64cfcf72f161",
+ "shadow_hash": "53c155aec317792d69b723cf35caf77f1bca2f25d7967ee65f48ed0c6d59e919",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -43499,7 +43531,7 @@
     }
    },
    "shown": true,
-   "streak": 180
+   "streak": 181
   },
   "022ccd20e47f": {
    "absent": 0,
@@ -43522,7 +43554,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "02de2f3b565f": {
    "absent": 0,
@@ -43545,7 +43577,7 @@
     }
    },
    "shown": true,
-   "streak": 794
+   "streak": 795
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -43568,7 +43600,7 @@
     }
    },
    "shown": true,
-   "streak": 442
+   "streak": 443
   },
   "0e8e53962b2b": {
    "absent": 0,
@@ -43602,7 +43634,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "169650a835c4": {
    "absent": 0,
@@ -43625,7 +43657,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "18d0423c7092": {
    "absent": 0,
@@ -43648,7 +43680,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "19ed1be11da3": {
    "absent": 0,
@@ -43682,7 +43714,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   },
   "1ba1ab4285f8": {
    "absent": 0,
@@ -43705,7 +43737,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "20cf69a90948": {
    "absent": 0,
@@ -43732,7 +43764,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "22e3f6d1d9da": {
    "absent": 0,
@@ -43755,7 +43787,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "30a3415691f3": {
    "absent": 0,
@@ -43789,7 +43821,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "32941b753c9f": {
    "absent": 0,
@@ -43820,7 +43852,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "39a2d2c5de57": {
    "absent": 0,
@@ -43843,7 +43875,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "3a06dda8c06e": {
    "absent": 0,
@@ -43866,7 +43898,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "3b2ef601a431": {
    "absent": 0,
@@ -43889,7 +43921,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "3b457a4d706a": {
    "absent": 0,
@@ -43912,7 +43944,7 @@
     }
    },
    "shown": true,
-   "streak": 771
+   "streak": 772
   },
   "3c33dcf7e395": {
    "absent": 0,
@@ -43935,7 +43967,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43958,7 +43990,7 @@
     }
    },
    "shown": true,
-   "streak": 1209
+   "streak": 1210
   },
   "4bd95f3352fa": {
    "absent": 0,
@@ -43981,7 +44013,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "50cb9945ecd9": {
    "absent": 0,
@@ -44015,7 +44047,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -44038,7 +44070,7 @@
     }
    },
    "shown": true,
-   "streak": 442
+   "streak": 443
   },
   "52da631b07ba": {
    "absent": 0,
@@ -44061,7 +44093,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "5438ed8bd046": {
    "absent": 0,
@@ -44095,7 +44127,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "5ccf8fa80c71": {
    "absent": 0,
@@ -44118,7 +44150,7 @@
     }
    },
    "shown": true,
-   "streak": 768
+   "streak": 769
   },
   "639903102694": {
    "absent": 0,
@@ -44141,7 +44173,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "65d3b5eed0fc": {
    "absent": 0,
@@ -44164,7 +44196,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "7f6c5635c2f8": {
    "absent": 0,
@@ -44198,7 +44230,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "82eab5ec1ad7": {
    "absent": 0,
@@ -44232,7 +44264,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "9224a0aa148f": {
    "absent": 0,
@@ -44255,7 +44287,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "9861b9247a0a": {
    "absent": 0,
@@ -44278,7 +44310,7 @@
     }
    },
    "shown": true,
-   "streak": 424
+   "streak": 425
   },
   "991741156849": {
    "absent": 0,
@@ -44301,7 +44333,7 @@
     }
    },
    "shown": true,
-   "streak": 176
+   "streak": 177
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -44324,7 +44356,7 @@
     }
    },
    "shown": true,
-   "streak": 606
+   "streak": 607
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -44347,7 +44379,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -44370,7 +44402,7 @@
     }
    },
    "shown": true,
-   "streak": 423
+   "streak": 424
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -44393,7 +44425,7 @@
     }
    },
    "shown": true,
-   "streak": 382
+   "streak": 383
   },
   "ade6bd318625": {
    "absent": 0,
@@ -44416,7 +44448,7 @@
     }
    },
    "shown": true,
-   "streak": 1545
+   "streak": 1546
   },
   "b43d2b20fcd6": {
    "absent": 0,
@@ -44439,7 +44471,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -44462,7 +44494,7 @@
     }
    },
    "shown": true,
-   "streak": 451
+   "streak": 452
   },
   "b6ae0980f0cc": {
    "absent": 0,
@@ -44496,7 +44528,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -44519,7 +44551,7 @@
     }
    },
    "shown": true,
-   "streak": 607
+   "streak": 608
   },
   "ba710f761acf": {
    "absent": 0,
@@ -44542,7 +44574,7 @@
     }
    },
    "shown": true,
-   "streak": 160
+   "streak": 161
   },
   "bb4255dc760f": {
    "absent": 0,
@@ -44565,7 +44597,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "bd6610105092": {
    "absent": 0,
@@ -44588,7 +44620,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "c2af5b3f19fb": {
    "absent": 0,
@@ -44619,7 +44651,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -44642,7 +44674,7 @@
     }
    },
    "shown": true,
-   "streak": 1210
+   "streak": 1211
   },
   "c5411c9df652": {
    "absent": 0,
@@ -44668,7 +44700,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -44691,7 +44723,7 @@
     }
    },
    "shown": true,
-   "streak": 43
+   "streak": 44
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -44714,7 +44746,7 @@
     }
    },
    "shown": true,
-   "streak": 423
+   "streak": 424
   },
   "cdd7d4d7bf5a": {
    "absent": 0,
@@ -44737,7 +44769,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -44760,7 +44792,7 @@
     }
    },
    "shown": true,
-   "streak": 1858
+   "streak": 1859
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -44783,7 +44815,7 @@
     }
    },
    "shown": true,
-   "streak": 423
+   "streak": 424
   },
   "e583eab4afce": {
    "absent": 0,
@@ -44806,7 +44838,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "f3dde9239288": {
    "absent": 0,
@@ -44829,7 +44861,7 @@
     }
    },
    "shown": true,
-   "streak": 771
+   "streak": 772
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -44852,7 +44884,7 @@
     }
    },
    "shown": true,
-   "streak": 960
+   "streak": 961
   },
   "f872666dd5fa": {
    "absent": 0,
@@ -44875,7 +44907,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "ff63eee48c49": {
    "absent": 0,
@@ -44898,7 +44930,7 @@
     }
    },
    "shown": true,
-   "streak": 168
+   "streak": 169
   }
  },
  "version": 1,
@@ -44907,8 +44939,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T16:33:05Z",
   "by940528-sudo/muse-exp": "2026-12-14T16:32:46Z",
   "by940528-sudo/muse-math": "2026-12-14T17:22:13Z",
-  "by940528-sudo/muse-ops": "2026-12-14T17:41:03Z",
-  "by940528-sudo/muse-pings": "2026-12-14T17:41:04Z",
+  "by940528-sudo/muse-ops": "2026-12-14T17:41:28Z",
+  "by940528-sudo/muse-pings": "2026-12-14T17:41:41Z",
   "by940528-sudo/muse-trpg": "2026-12-14T17:39:23Z"
  }
 }
