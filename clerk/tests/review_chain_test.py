@@ -118,6 +118,38 @@ class ExpandPresentationTest(unittest.TestCase):
         self.assertFalse(D.claimable_by(ob2, "bai0"))
         self.assertIn("超时扩呈现", ob2["evidence"])
 
+    def test_stale_targeted_snapshot_expands_by_expand_at(self):
+        # 板行 3156：world 快照生成在扩呈现前（仍标 targeted），
+        # 判读带 now 核 expand_at——已过即按 expanded 放行适格
+        # 成员，不等快照刷新；未过仍拒；excluded/bai0 过期仍拒。
+        # claim（derive.claimable_by）与呈现（doorbell.claimable_pool）
+        # 共用 teamlib.presentation_allows 同一判据，三面同判。
+        ob = {"id": "rev1", "kind": "review", "pool": True,
+              "presentation": "targeted",
+              "presented_to": ["bai3", "bai4", "bai7"],
+              "expand_at": NOW, "excluded": ["bai1", "bai2"],
+              "suspended": False}
+        # expand_at 未过：名单外拒、名单内放行
+        self.assertFalse(D.claimable_by(ob, "bai8", NOW - 1))
+        self.assertEqual(
+            doorbell.claimable_pool([ob], "bai8", NOW - 1), [])
+        self.assertTrue(D.claimable_by(ob, "bai3", NOW - 1))
+        # expand_at 已过（含恰等）：名单外适格成员放行
+        self.assertTrue(D.claimable_by(ob, "bai8", NOW))
+        self.assertEqual(
+            [o["id"] for o in
+             doorbell.claimable_pool([ob], "bai8", NOW + 60)],
+            ["rev1"])
+        self.assertTrue(teamlib.presentation_allows(ob, "bai8", NOW))
+        # excluded（作者/首审）与 bai0 过期仍拒
+        self.assertFalse(D.claimable_by(ob, "bai1", NOW + 60))
+        self.assertFalse(D.claimable_by(ob, "bai2", NOW + 60))
+        self.assertFalse(D.claimable_by(ob, "bai0", NOW + 60))
+        self.assertEqual(
+            doorbell.claimable_pool([ob], "bai1", NOW + 60), [])
+        self.assertEqual(
+            doorbell.claimable_pool([ob], "bai0", NOW + 60), [])
+
 
 class ConflictPresentationTest(unittest.TestCase):
     def test_conflict_suspends_review_author_inbox_shows(self):
