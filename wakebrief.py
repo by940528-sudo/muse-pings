@@ -77,10 +77,20 @@ def _row_line(row):
     return " ".join(bits)
 
 
+# subtype 提示优先于 kind（板行 2976）：merge-ready 是「已通过、
+# 待合入」不是待审，套 review 的「认领后先留接审」会把首审/终审
+# 误导回接审；second-review 明示须不同人。
+_SUBTYPE_HINTS = {
+    "merge-ready": "审查已通过，合入目标分支并删源分支读回",
+    "second-review": "待第二审（须与作者/首审不同人），认领后先留接审、只审当前头",
+}
+
+
 def _ob_line(ob):
     target = ob.get("target") or {}
     ref = target.get("ref") or ob.get("ref") or ""
-    hint = _HINTS.get(ob.get("kind"), ob.get("command") or "")
+    hint = (_SUBTYPE_HINTS.get(ob.get("subtype"))
+            or _HINTS.get(ob.get("kind"), ob.get("command") or ""))
     line = f"[{ob.get('kind')}] {ref} {ob.get('evidence') or ''}".strip()
     if ob.get("presentation") == "expanded":
         line += "｜超时扩呈现"
