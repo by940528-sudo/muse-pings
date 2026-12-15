@@ -272,6 +272,31 @@ class ClaimRefDeciderTest(unittest.TestCase):
         self.assertIn("decider=bai5 专属", str(cm.exception))
         self.assertEqual(rows, [])
 
+    def test_decider_claim_ref_existing_pool_row_materializes(self):
+        # 板行 3513 返工（pings#173 必改 2）：既有无标识 pool
+        # decide 行经 claim <ref> 被 decider 本人认领，物化 meta
+        # decider/no_default，与板行号 claim 同口径
+        row = mkrow(meta=teamlib.fmt_meta({"parties": "bai10"}))
+        rc, _ = self.run_claim_ref(
+            "bai5", contract_decide_ob(), [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]),
+                         ("bai5", "doing"))
+        meta = teamlib.parse_meta(row["meta"])
+        self.assertEqual(meta["decider"], "bai5")
+        self.assertEqual(meta["no_default"], "1")
+
+    def test_decider_claim_ref_mine_row_materializes(self):
+        # 同上 mine 路径：本人名下既有无标识行续办亦物化
+        row = mkrow(owner="bai5",
+                    meta=teamlib.fmt_meta({"parties": "bai10"}))
+        rc, _ = self.run_claim_ref(
+            "bai5", contract_decide_ob(), [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual(row["state"], "doing")
+        self.assertEqual(
+            teamlib.parse_meta(row["meta"])["decider"], "bai5")
+
     def test_pool_decide_over_quota_still_blocked(self):
         rows = []
         with self.assertRaises(team.BusinessError) as cm:
@@ -377,6 +402,49 @@ class LegacyContractFallbackTest(unittest.TestCase):
         self.assertEqual(meta["decider"], "bai0")  # 物化自愈
         self.assertNotIn("defaulted", meta)
         self.assertTrue(any("专属裁定不走默认" in c for c in changes))
+
+    def test_pool_contract_deciders_shared_helper(self):
+        # 板行 3513 返工（pings#173 必改 1）：紧凑/full 两路共用
+        # pool_contract_deciders 取数；helper 结果喂 pool_split，
+        # 非 decider 不呈现可认领、decider 本人可接、核查失败
+        # fail-closed
+        self.stub(("bai0", None))
+        row = self.legacy()
+        deciders, errors = team.pool_contract_deciders([row])
+        self.assertEqual((deciders, errors), ({50: "bai0"}, {}))
+        ok, no = team.pool_split([row], "bai8", None, T,
+                                 contract_deciders=deciders,
+                                 contract_errors=errors)
+        self.assertEqual(ok, [])
+        self.assertIn("decider=bai0 专属", no[0][1])
+        ok0, _ = team.pool_split([row], "bai0", None, T,
+                                 contract_deciders=deciders,
+                                 contract_errors=errors)
+        self.assertEqual(len(ok0), 1)
+        self.stub(("", "合同 decider 核查失败（ops#505 status=0）"))
+        deciders, errors = team.pool_contract_deciders([row])
+        self.assertEqual(deciders, {})
+        self.assertIn(50, errors)
+        # 已带 meta decider 的行不现查（不进两 dict）
+        self.stub(("bai0", None))
+        self.assertEqual(
+            team.pool_contract_deciders([mkrow()]), ({}, {}))
+
+    def test_reap_materializes_even_when_due_alerted(self):
+        # 板行 3513 返工（pings#173 必改 3）：due_alerted=1 时
+        # 物化仍须落盘（入 changed），否则每轮 reap 重复现查
+        self.stub(("bai0", None))
+        row = self.legacy(due=T - 1, meta=teamlib.fmt_meta(
+            {"parties": "bai10", "default": "按方案甲",
+             "due_alerted": "1"}))
+        _changes, changed = team.reap([row], {}, T)
+        self.assertIn(50, changed)
+        meta = teamlib.parse_meta(row["meta"])
+        self.assertEqual(meta["decider"], "bai0")
+        self.assertEqual(meta["no_default"], "1")
+        self.assertNotIn("defaulted", meta)
+        self.assertEqual((row["owner"], row["state"]),
+                         ("pool", "ready"))
 
     def test_reap_contract_check_failure_no_default(self):
         self.stub(("", "合同 decider 核查失败（ops#505 status=0）"))
