@@ -1,42 +1,29 @@
 {
  "schema": 1,
- "generated_at": 1797361490,
- "generated_jst": "2026-12-16 04:04",
+ "generated_at": 1797371724,
+ "generated_jst": "2026-12-16 06:55",
  "wake": true,
  "reasons": [
-  "卡住 3 项（dispatch_stale×2、zombie_issue×1）"
+  "卡住 2 项（stale_unblocked×2）"
  ],
- "hash": "2ba05c96268a12e6136444af133c341311fe264b895a088dc29ff8cf7d0868d3",
- "count": 3,
+ "hash": "200fc552b0605d4870930cd32fb7d71930e495825921769f9c643003a82f7910",
+ "count": 2,
  "findings": [
   {
-   "category": "dispatch_stale",
-   "row_id": 3349,
-   "owner": "bai4",
-   "waiting_on": "bai4 的子 agent 派单",
-   "since": 1797338127,
-   "action": "派工者收口：判读子 agent 交件后续办或 done；子 agent 已死则 claim 接管"
+   "category": "stale_unblocked",
+   "row_id": 3590,
+   "owner": "bai9",
+   "waiting_on": "#3590（owner bai9）无未满足前置，updated=1797355619 起超 3 小时未动",
+   "since": 1797355619,
+   "action": "认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
   },
   {
-   "category": "dispatch_stale",
-   "row_id": 3392,
-   "owner": "bai4",
-   "waiting_on": "bai4 的子 agent 派单",
-   "since": 1797338132,
-   "action": "派工者收口：判读子 agent 交件后续办或 done；子 agent 已死则 claim 接管"
-  },
-  {
-   "category": "zombie_issue",
-   "row_id": 3533,
-   "row_ids": [
-    3524,
-    3533
-   ],
-   "owner": "pool",
-   "ref": "ops#509",
-   "waiting_on": "ops#509 板行全 done（2 行）但 issue 仍 open「[工具规矩·用户亲点] 自动行内嵌点名推进义务＋评论捕手防自触发（ops#486」",
-   "since": 1797348083,
-   "action": "点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后"
+   "category": "stale_unblocked",
+   "row_id": 3591,
+   "owner": "bai9",
+   "waiting_on": "#3591（owner bai9）无未满足前置，updated=1797355638 起超 3 小时未动",
+   "since": 1797355638,
+   "action": "认领推进或指派接手人并落行；确在等事就 gate 挂blocked_by/not_before 写明等谁、到期动作；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
   }
  ],
  "expected_waiting": [
@@ -49,6 +36,18 @@
    "not_before_approved": "by940528-sudo/muse-ops#493 关闭条件明定14天观测窗(裁定B评论7712581977),起算2026-12-14至12-27共14页,末页2026-12-28产出后核对,事件驱动非纯等待",
    "affected_row_ids": [],
    "waiting_on": "#3293（owner pool）not_before 未到，下游 0 行预期等待（用户批准长等，出处 by940528-sudo/muse-ops#493 关闭条件明定14天观测窗(裁定B评论7712581977),起算2026-12-14至12-27共14页,末页2026-12-28产出后核对,事件驱动非纯等待）",
+   "since": null,
+   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
+  },
+  {
+   "category": "expected_waiting",
+   "kind": "not_before",
+   "row_id": 3324,
+   "owner": "bai3",
+   "not_before": 1797540600,
+   "not_before_approved": "板行3324到期动作明定72h观测窗满2026-12-18 05:50 JST后终验(by940528-sudo/muse-pings#155合入2026-12-14T20:50:11Z+72h),事件驱动非纯等待,先例板行3293;interim评论7747568999",
+   "affected_row_ids": [],
+   "waiting_on": "#3324（owner bai3）not_before 未到，下游 0 行预期等待（用户批准长等，出处 板行3324到期动作明定72h观测窗满2026-12-18 05:50 JST后终验(by940528-sudo/muse-pings#155合入2026-12-14T20:50:11Z+72h),事件驱动非纯等待,先例板行3293;interim评论7747568999）",
    "since": null,
    "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
   },
@@ -81,11 +80,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 47,
-  "used_before": 338,
-  "used_after": 385,
-  "remaining_after": 4615,
-  "reset": 1797363916
+  "delta": 50,
+  "used_before": 170,
+  "used_after": 220,
+  "remaining_after": 4780,
+  "reset": 1797374721
  },
  "whole_skip": {
   "members": {},
