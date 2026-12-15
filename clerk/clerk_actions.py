@@ -113,7 +113,10 @@ def needs_human(text, draft, owner, ref, src, kind="ask", title=None):
             "draft": draft,
             "row": {"owner": owner, "state": "ready", "ref": ref,
                     "kind": kind, "src": src,
-                    "title": title or f"[问] {text[:60]}", "meta": ""}}
+                    # 自动行自带点名推进义务（ops#509）：生成端
+                    # 机械写入，不靠落行人手写。
+                    "title": teamlib.with_advance_duty(
+                        title or f"[问] {text[:60]}"), "meta": ""}}
 
 
 def board_view(issue_no, rows, note, now):
@@ -2358,7 +2361,7 @@ def plan_comment_escalation(ev, rows, stamps=None):
     archived_ids = ev.get("archived_ids") or []
     archived_srcs = ev.get("archived_srcs") or []
     if _escalation_covered(body, comment_id, rows, archived_ids,
-                           archived_srcs):
+                           archived_srcs, signer=parse_signer(body)):
         return [noop(f"评论含请裁/需落行但已有覆盖板行（评论 {comment_id}），"
                      f"捕手不重复建行")]
     src = f"comment-escalation:{thread_ref(ev)}:{comment_id}"
@@ -2406,7 +2409,8 @@ def plan_ops_comment_escalation(ev, rows, now, stamps=None):
             if src in known_srcs:
                 continue
             if _escalation_covered(body, comment_id, rows, archived_ids,
-                                   ev.get("archived_srcs") or []):
+                                   ev.get("archived_srcs") or [],
+                                   signer=parse_signer(body)):
                 continue
             actions.append(_escalation_action(
                 ref, comment_id, hit, parse_signer(body), rows, stamps))

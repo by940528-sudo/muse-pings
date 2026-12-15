@@ -673,6 +673,12 @@ class BoardWriter:
                     # 准入，ops#193）；成员判定的正本在计划层
                     # （derive_members 现算，见 clerk._members）。
                     continue
+                # 自动行点名推进义务兜底（ops#509）：文员一切
+                # 自动落行（needs_human 已带者幂等不重复、直构
+                # row 载荷者在此补齐）；落盘即 done 的落痕行不带。
+                if new.get("state") != "done":
+                    new["title"] = teamlib.with_advance_duty(
+                        new.get("title") or "")
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])

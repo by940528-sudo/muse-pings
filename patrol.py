@@ -76,9 +76,10 @@ import wholeskip
 _DIR = os.path.dirname(os.path.abspath(__file__))
 MODES = ("script", "off")
 SRC = "patrol-stuck"
-ROW_TITLE = ("[巡查异常] team stuck 有卡住项，请认领看收件箱 "
-             "inbox/patrol.md 逐项处置（处置完 done 本行；"
-             "巡查转空会自动收尾未认领行）")
+ROW_TITLE = teamlib.with_advance_duty(
+    "[巡查异常] team stuck 有卡住项，请认领看收件箱 "
+    "inbox/patrol.md 逐项处置（处置完 done 本行；"
+    "巡查转空会自动收尾未认领行）")  # 点名推进义务 ops#509
 EXIT_EMPTY, EXIT_WAKE, EXIT_BAD = 0, 10, 2
 
 
@@ -378,16 +379,18 @@ def apply_stale_entity_rows(board_dir, archive_dir, payload, now):
                "owner": "pool", "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
                "ref": ref,
-               "title": (f"[久未更新检查] {ref}"
-                         f"（{'PR' if kind == 'pr' else '单'}）"
-                         f"非阻塞但最后更新超 3 小时"
-                         + (f"「{title}」" if title else "")
-                         + "：请认领检查，先定位是不是工具问题"
-                           "（检测漏报/派生/门铃/文员判读/状态同步），"
-                           "是工具问题同链立行修工具面向整类；是人"
-                           "的等待/裁决按常例落行或 gate 写明等谁、"
-                           "到期动作；禁止自动评论/刷 updated 销账"
-                           "（ops#499）"),
+               # 点名推进义务由生成端机械写入（ops#509）
+               "title": teamlib.with_advance_duty(
+                   f"[久未更新检查] {ref}"
+                   f"（{'PR' if kind == 'pr' else '单'}）"
+                   f"非阻塞但最后更新超 3 小时"
+                   + (f"「{title}」" if title else "")
+                   + "：请认领检查，先定位是不是工具问题"
+                     "（检测漏报/派生/门铃/文员判读/状态同步），"
+                     "是工具问题同链立行修工具面向整类；是人"
+                     "的等待/裁决按常例落行或 gate 写明等谁、"
+                     "到期动作；禁止自动评论/刷 updated 销账"
+                     "（ops#499）"),
                "updated": now, "kind": "check",
                "src": prefix + ref, "due": 0, "holder": "",
                "meta": teamlib.fmt_meta({
