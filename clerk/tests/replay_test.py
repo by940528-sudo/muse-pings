@@ -3049,13 +3049,16 @@ class OpsIssueCoverageTest(unittest.TestCase):
                     {"number": 15, "title": "PR", "body": "",
                      "pull_request": {"url": "u"}},
                     {"number": 71, "title": "普通单", "body": "",
-                     "created_at": "2026-12-11T10:00:00Z"}]
+                     "created_at": "2026-12-11T10:00:00Z",
+                     "updated_at": "2026-12-11T11:00:00Z"}]
             return 200, []
         snap = xrepos.XRepoSource(api=api).build_snapshot(
             repos=("muse-ops", "muse-exp"), now=NOW_I)
+        # updated_at 一并入快照（ops#499 久未更新检测，零新增请求）
         want = [{"number": 71, "title": "普通单", "body": "",
                  "merged_at": "", "base_ref": "",
-                 "created_at": "2026-12-11T10:00:00Z"}]
+                 "created_at": "2026-12-11T10:00:00Z",
+                 "updated_at": "2026-12-11T11:00:00Z"}]
         self.assertEqual(snap["muse-ops"]["open_issues"], want)
         self.assertEqual(snap["muse-exp"]["open_issues"], want)
 

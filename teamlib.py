@@ -87,7 +87,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）；已超 √t 线者放宽 2 小时，见 stamp_ttl_sec（用户 2026-12-12 定）
-QUERY_SCHEMA_VER = 8    # 查询面 --json 口径版本（teamquery 输出 schema 字段；口径变更才递增，随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 9    # 9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -505,6 +505,12 @@ NOT_BEFORE_MAX_SEC = 3 * 3600
 # stale_unblocked）。与纯等待上限同值但语义不同，分开命名防改一处
 # 误伤另一处。
 STALE_UNBLOCKED_SEC = 3 * 3600
+# 单/PR 级久未更新上限（by940528-sudo/muse-ops#499 板行 3417，
+# 用户 2026-12-15 亲示）：非阻塞 open 单/PR 的 updated_at 超
+# 3 小时即异常（teamquery stale_entity，patrol 按对象落 pool
+# 检查行）。与行级 stale_unblocked 同值不同对象，分开命名防
+# 改一处误伤另一处；判据单一正本在此，teamquery/patrol 共用。
+STALE_ENTITY_SEC = 3 * 3600
 
 
 def not_before_approved(row):

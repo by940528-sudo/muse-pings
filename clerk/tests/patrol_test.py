@@ -251,5 +251,101 @@ class MainTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(root, "inbox")))
 
 
+class StaleEntityRowTest(unittest.TestCase):
+    """久未更新检查行（ops#499）：按对象落 pool 行、src/meta 机读
+    标记、幂等不重落、对象更新后收尾未认领行、聚合行不重复。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.board = os.path.join(self.tmp.name, "board")
+        self.arch = os.path.join(self.tmp.name, "board-archive")
+        os.makedirs(self.board)
+        os.makedirs(self.arch)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _payload(self, refs=("ops#465",), **kw):
+        payload = {"count": len(refs), "disclosures": {},
+                   "findings": [{
+                       "category": "stale_entity", "row_id": None,
+                       "owner": "pool", "ref": ref,
+                       "entity_kind": "pr",
+                       "entity_updated_at": NOW - 5 * 3600,
+                       "entity_title": "久未更新的 PR",
+                       "waiting_on": f"{ref} 超 3 小时",
+                       "since": NOW - 5 * 3600,
+                       "action": "定位工具问题"} for ref in refs]}
+        payload.update(kw)
+        return payload
+
+    def test_add_once_with_machine_marker_then_exists(self):
+        acts = patrol.apply_stale_entity_rows(
+            self.board, self.arch, self._payload(), NOW)
+        self.assertEqual([(a["action"], a["ref"]) for a in acts],
+                         [("added", "ops#465")])
+        rows = teamlib.load_board_dir(self.board)
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual((r["owner"], r["kind"], r["state"], r["ref"]),
+                         ("pool", "check", "ready", "ops#465"))
+        self.assertEqual(r["src"], "patrol-stale-entity:ops#465")
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["stale_entity"], "1")
+        self.assertEqual(meta["stale_ref"], "ops#465")
+        self.assertEqual(meta["detected_at"], str(NOW))
+        self.assertIn("[久未更新检查]", r["title"])
+        self.assertIn("工具问题", r["title"])
+        # 幂等：同对象活检查行不重落
+        acts = patrol.apply_stale_entity_rows(
+            self.board, self.arch, self._payload(), NOW + 1800)
+        self.assertEqual([a["action"] for a in acts], ["exists"])
+        self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
+
+    def test_auto_close_when_entity_updated_doing_not_yanked(self):
+        patrol.apply_stale_entity_rows(
+            self.board, self.arch, self._payload(), NOW)
+        empty = {"count": 0, "findings": [], "disclosures": {}}
+        acts = patrol.apply_stale_entity_rows(
+            self.board, self.arch, empty, NOW + 3600)
+        self.assertEqual([a["action"] for a in acts], ["closed"])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual(r["state"], "done")
+        self.assertIn("patrol_closed=entity_updated", r["meta"])
+        # doing 行不抢；xrepo 读失败轮不收尾
+        patrol.apply_stale_entity_rows(
+            self.board, self.arch, self._payload(("ops#466",)), NOW)
+        rows = teamlib.load_board_dir(self.board)
+        live = [r for r in rows if r["state"] != "done"][0]
+        live["state"] = "doing"
+        with open(os.path.join(self.board, f"{live['id']}.tsv"),
+                  "w") as f:
+            f.write(teamlib.dump_row(live))
+        acts = patrol.apply_stale_entity_rows(
+            self.board, self.arch, empty, NOW + 7200)
+        self.assertEqual(acts, [])
+        live["state"] = "ready"
+        with open(os.path.join(self.board, f"{live['id']}.tsv"),
+                  "w") as f:
+            f.write(teamlib.dump_row(live))
+        err = {"count": 0, "findings": [],
+               "disclosures": {"xrepo_error_repos": ["muse-ops"]}}
+        acts = patrol.apply_stale_entity_rows(
+            self.board, self.arch, err, NOW + 7200)
+        self.assertEqual(acts, [])
+
+    def test_aggregate_row_excludes_stale_only(self):
+        self.assertFalse(patrol.aggregate_wake(self._payload()))
+        mixed = self._payload()
+        mixed["findings"].append(FINDING)
+        self.assertTrue(patrol.aggregate_wake(mixed))
+        self.assertTrue(patrol.aggregate_wake(
+            {"error": "boom", "findings": [], "disclosures": {}}))
+        # decide 仍唤醒（检查行已落池，退出码非空）
+        wake, reasons = patrol.decide(self._payload())
+        self.assertTrue(wake)
+        self.assertIn("stale_entity×1", reasons[0])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

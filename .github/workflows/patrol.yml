@@ -63,6 +63,8 @@ jobs:
           grep '^巡查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           grep '^patrol_wholeskip ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           grep '^整跳行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^patrol_stale_entity ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^久未更新检查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           # 0=空/off 不落行；10=非空已落池异常行；
           # 其余（2=开关非法等）让 workflow 红，不静默。
           case "$rc" in

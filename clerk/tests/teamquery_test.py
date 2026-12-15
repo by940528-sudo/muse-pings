@@ -328,5 +328,185 @@ class ZombieIssueTest(unittest.TestCase):
         self.assertEqual(len(self._zombies(res)), 1)
 
 
+
+
+class StaleEntityTest(unittest.TestCase):
+    """单/PR 级久未更新（ops#499 板行 3417）：非阻塞 open 单/PR
+    updated_at 超 3h 报 stale_entity，含无行单/doing/PR；与
+    stale_unblocked/zombie_issue/long_pure_wait 去重，阻塞与
+    预期等待抑制。"""
+
+    def _iso(self, epoch):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(
+            epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _res(self, rows, issues=(), prs=(), repo="muse-ops"):
+        snap = snap_of(rows)
+        # doing 行 owner 戳新鲜，免 owner_silent 干扰断言
+        snap["stamp_epochs"] = {r["owner"]: NOW for r in rows}
+        xrepo = {repo: {"open_prs": list(prs),
+                        "open_issues": list(issues),
+                        "merged_prs": [], "issue_bodies": {},
+                        "issue_states": {}}}
+        return teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
+                                      gh_by_ref={})
+
+    def _stale(self, res):
+        return [f for f in res["findings"]
+                if f["category"] == "stale_entity"]
+
+    def _issue(self, n, age_h, title="单"):
+        return {"number": n, "title": title, "body": "",
+                "created_at": self._iso(NOW - 86400),
+                "updated_at": self._iso(NOW - int(age_h * 3600))}
+
+    def test_no_row_issue_and_pr_reported_fresh_and_archive_not(self):
+        res = self._res([], issues=[
+            self._issue(499, 4), self._issue(500, 2),
+            self._issue(501, 30, title="【档案】长期记录"),
+            {"number": 502, "title": "无时刻", "body": "",
+             "created_at": "", "updated_at": ""}],
+            prs=[self._issue(465, 20, title="PR")])
+        stale = self._stale(res)
+        self.assertEqual([(f["ref"], f["entity_kind"]) for f in stale],
+                         [("ops#465", "pr"), ("ops#499", "issue")])
+        self.assertIn("工具问题", stale[0]["action"])
+        self.assertEqual(
+            res["disclosures"]["stale_entity_unknown_updated"], 1)
+        self.assertIn("久未更新", "\n".join(teamquery.fmt_stuck(res)))
+
+    def test_doing_reported_blocked_and_expected_waiting_suppressed(self):
+        rows = [mkrow(1, state="doing", ref="ops#10",
+                      lease_until=NOW + 3600),
+                mkrow(2, state="ready", ref="ops#11", blocked_by=[3]),
+                mkrow(3, state="doing", ref="ops#99",
+                      lease_until=NOW + 3600),
+                mkrow(4, state="ready", ref="ops#12",
+                      meta=teamlib.fmt_meta(
+                          {"not_before": NOW + 3600}))]
+        res = self._res(rows, issues=[self._issue(10, 5),
+                                      self._issue(11, 5),
+                                      self._issue(12, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#10"])
+
+    def test_dedup_stale_unblocked_zombie_long_pure_wait(self):
+        # stale_unblocked：ready 行超 3h 未动，单也超 3h，只报行级
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#20",
+                      updated=NOW - 4 * 3600)]
+        res = self._res(rows, issues=[self._issue(20, 5)])
+        cats = [f["category"] for f in res["findings"]]
+        self.assertIn("stale_unblocked", cats)
+        self.assertEqual(self._stale(res), [])
+        # zombie：行全 done 超宽限，只报 zombie；宽限内都不报
+        rows = [mkrow(1, state="done", ref="ops#21",
+                      updated=NOW - 4 * 3600)]
+        res = self._res(rows, issues=[self._issue(21, 9)])
+        cats = [f["category"] for f in res["findings"]]
+        self.assertIn("zombie_issue", cats)
+        self.assertEqual(self._stale(res), [])
+        rows = [mkrow(1, state="done", ref="ops#21",
+                      updated=NOW - 3600)]
+        res = self._res(rows, issues=[self._issue(21, 9)])
+        self.assertEqual(self._stale(res), [])
+        # long_pure_wait：超 3h 无批准纯等待，只报该类
+        rows = [mkrow(1, state="ready", ref="ops#22",
+                      meta=teamlib.fmt_meta(
+                          {"not_before": NOW + 5 * 3600}))]
+        res = self._res(rows, issues=[self._issue(22, 5)])
+        cats = [f["category"] for f in res["findings"]]
+        self.assertIn("long_pure_wait", cats)
+        self.assertEqual(self._stale(res), [])
+
+    def test_norow_row_and_cooldown_suppress_then_retrigger(self):
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#30",
+                      kind="check", src="ops-issue-norow-30",
+                      updated=NOW - 600)]
+        res = self._res(rows, issues=[self._issue(30, 5)])
+        self.assertEqual(self._stale(res), [])
+        # 检查行 done 后冷却 3h 内不重复触发，静默再满 3h 再报
+        def check_row(detected):
+            return mkrow(2, owner="pool", state="done", ref="ops#31",
+                         kind="check",
+                         src="patrol-stale-entity:ops#31",
+                         updated=detected + 600,
+                         meta=teamlib.fmt_meta(
+                             {"stale_entity": "1",
+                              "detected_at": detected}))
+        res = self._res([check_row(NOW - 3600)],
+                        issues=[self._issue(31, 5)])
+        self.assertEqual(self._stale(res), [])
+        res = self._res([check_row(NOW - 4 * 3600)],
+                        issues=[self._issue(31, 8)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#31"])
+
+    def test_blocked_substantive_with_live_check_row_suppressed(self):
+        # 审查必改 1（pings#166）：非阻塞判定排除检查行本身，
+        # 实质行全阻塞＋同 ref ready 检查行 -> 无 finding，
+        # patrol 随即自动收尾该检查行；仅检查行（无实质行）
+        # 照报保 exists 幂等。
+        check = mkrow(9, owner="pool", state="ready", ref="ops#32",
+                      kind="check",
+                      src="patrol-stale-entity:ops#32",
+                      updated=NOW - 600,
+                      meta=teamlib.fmt_meta(
+                          {"stale_entity": "1",
+                           "detected_at": NOW - 600}))
+        rows = [mkrow(1, state="ready", ref="ops#32",
+                      blocked_by=[2]),
+                mkrow(2, state="doing", ref="ops#99",
+                      lease_until=NOW + 3600),
+                check]
+        res = self._res(rows, issues=[self._issue(32, 5)])
+        self.assertEqual(self._stale(res), [])
+        # 预期等待同理
+        rows[0] = mkrow(1, state="ready", ref="ops#32",
+                        meta=teamlib.fmt_meta(
+                            {"not_before": NOW + 3600}))
+        res = self._res(rows, issues=[self._issue(32, 5)])
+        self.assertEqual(self._stale(res), [])
+        # 仅检查行、无实质行：照报
+        res = self._res([check], issues=[self._issue(32, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#32"])
+
+    def test_cooldown_from_done_time_not_detection(self):
+        # 审查必改 2（pings#166）：检查耗时超 3h，done 后仍
+        # 冷却 3h（基准 max(detected_at, 行 updated)）。
+        def check_row(detected, updated, **meta):
+            m = {"stale_entity": "1", "detected_at": detected}
+            m.update(meta)
+            return mkrow(2, owner="pool", state="done", ref="ops#33",
+                         kind="check",
+                         src="patrol-stale-entity:ops#33",
+                         updated=updated,
+                         meta=teamlib.fmt_meta(m))
+        res = self._res(
+            [check_row(NOW - 4 * 3600, NOW - 600)],
+            issues=[self._issue(33, 8)])
+        self.assertEqual(self._stale(res), [])
+        res = self._res(
+            [check_row(NOW - 8 * 3600, NOW - 4 * 3600)],
+            issues=[self._issue(33, 12)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#33"])
+        # patrol 自动收尾不启动冷却（转阻塞解除后照报）
+        res = self._res(
+            [check_row(NOW - 4 * 3600, NOW - 600,
+                       patrol_closed="entity_updated")],
+            issues=[self._issue(33, 8)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#33"])
+
+    def test_pr_all_rows_done_still_reported(self):
+        rows = [mkrow(1, state="done", ref="ops#40", kind="review",
+                      updated=NOW - 4 * 3600)]
+        res = self._res(rows, prs=[self._issue(40, 6, title="PR")])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#40"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
