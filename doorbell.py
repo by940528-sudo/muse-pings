@@ -88,12 +88,18 @@ def claimable_pool(obligations, member, now=None):
     全体适格成员可见（bai0 恒不扩到）。呈现判读带 now 核
     expand_at（板行 3156，与 claim 共用
     teamlib.presentation_allows 唯一判据，快照 targeted 但
-    expand_at 已过即呈现）。"""
+    expand_at 已过即呈现）。确认复核阶段（义务带
+    confirm_reviewer，板行 3312）同调
+    teamlib.confirm_review_block：呈现名单误含非原复核者
+    时未超时也不可见，不只靠名单数据正确性（板行 3308
+    实证即呈现名单含非原复核者被机械放行）。"""
     if member in teamlib.AUTO_ASSIGN_EXCLUDED:
         return []
     out = []
     for o in obligations or []:
         if member in (o.get("excluded") or []) or o.get("suspended"):
+            continue
+        if teamlib.confirm_review_block(o, member, now):
             continue
         if not teamlib.presentation_allows(o, member, now):
             continue

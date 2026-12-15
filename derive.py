@@ -220,6 +220,79 @@ def current_approvers(pr):
     return seen
 
 
+def _sha_match(a, b):
+    return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
+
+
+def confirm_reviewer(pr, author, approvers):
+    """确认复核阶段的原复核者（板行 3312）：大件复核打回的机械
+    形态＝同一旧头先有他人 approve、后有复核者 changes（复核
+    打回），返工推新头后首审复审 approve（当前头 approvers）。
+    此时第二审义务不是普通池两审：按《仓库工作流》大件条须
+    原复核者确认复核、超时回收落池才扩。返回原复核者代号，
+    非此形态返回 None（普通第二审照旧进池不同人认领）。
+    判据只认 verdict 事实面（by/value/head_sha/at）：changes
+    绑旧头（非当前头）时其前同头须有非作者非本人的
+    approve；任一侧无绑头 sha（存量形态，事实面每条
+    verdict 独立可选：changes 无绑头、或 changes 绑旧头
+    而先行 approve 无绑头）时以时序＋身份判：其前有
+    非作者非本人的 approve、其后有当前头 approver 的
+    approve（首审复审已通过），且本人不在当前头
+    approvers 内（已确认过不算）、非作者。两侧均绑头
+    且不同头有明确不同头证据，不判。
+    首审打回（changes 前无他人 approve）各形态都不判。
+    多轮复核打回取最近一次。"""
+    verdicts = [v for v in pr.get("verdicts") or [] if v.get("by")]
+    verdicts.sort(key=lambda x: parse_time(x.get("at")) or 0)
+    head = pr.get("head_sha") or ""
+    found = None
+    for i, c in enumerate(verdicts):
+        if c.get("value") != "changes":
+            continue
+        who = c["by"]
+        if who == author or who in approvers:
+            continue
+        csha = c.get("head_sha") or ""
+        if csha and _sha_match(csha, head):
+            continue
+        if csha:
+            prior_same_head = any(
+                a.get("value") in ("approve", "approve-final")
+                and a["by"] not in (author, who)
+                and _sha_match(a.get("head_sha") or "", csha)
+                for a in verdicts[:i])
+            if prior_same_head:
+                found = who
+                continue
+            # 混合绑头（板行 3312 复审打回必改 2）：changes 绑
+            # 旧头、先行 approve 无绑头时同头关系无从核对，
+            # 与 changes 无绑头同类，走下方时序＋身份判；
+            # 先行 approve 绑不同头则有明确不同头证据，
+            # 不落时序判（prior 只认无绑头者）。
+            prior_unbound = any(
+                a.get("value") in ("approve", "approve-final")
+                and a["by"] not in (author, who)
+                and not (a.get("head_sha") or "")
+                for a in verdicts[:i])
+            if not prior_unbound:
+                continue
+        # 任一侧无绑头：时序＋身份判确认阶段（板行 3312
+        # 首审打回必改 3、复审打回必改 2）。先行 approve 在前、当前头
+        # approver 的复审 approve 在后，中间的非作者非
+        # approver changes 即复核打回；缺任一侧不判。
+        prior_approve = any(
+            a.get("value") in ("approve", "approve-final")
+            and a["by"] not in (author, who)
+            for a in verdicts[:i])
+        later_reapprove = any(
+            a.get("value") in ("approve", "approve-final")
+            and a["by"] in approvers and a["by"] != who
+            for a in verdicts[i + 1:])
+        if prior_approve and later_reapprove:
+            found = who
+    return found
+
+
 def _row_meta(row):
     """板行 meta（字符串 k=v;k=v 百分号编码，或已解析 dict）-> dict。"""
     meta = (row or {}).get("meta") or {}
@@ -518,10 +591,15 @@ def claimable_by(ob, member, now=None):
     排除，扩呈现不扩到 bai0，by940528-sudo/muse-ops#297 口径补充）。
     呈现判读带 now 核 expand_at（板行 3156：快照 targeted 但
     expand_at 已过即按 expanded 放行，与 next 呈现共用
-    teamlib.presentation_allows 唯一判据）。"""
+    teamlib.presentation_allows 唯一判据）。确认复核阶段
+    （义务带 confirm_reviewer，板行 3312）未超时只许原复核者
+    认领，与呈现/claim 共用 teamlib.confirm_review_block
+    唯一判据——呈现名单即使误含他人也不放行。"""
     if member in POOL_EXCLUDED or ob.get("suspended"):
         return False
     if not ob.get("pool") or member in ob.get("excluded", []):
+        return False
+    if teamlib.confirm_review_block(ob, member, now):
         return False
     return teamlib.presentation_allows(ob, member, now)
 
@@ -688,7 +766,21 @@ def _candidates(fx, board, contracts, heartbeats, now):
             at = parse_time(v.get("at")) or created
             if not final:
                 excluded = [x for x in [author] + approvers if x]
-                if claimed_second and second_owner not in excluded:
+                # 确认复核阶段（板行 3312）：复核打回返工后首审
+                # 复审通过，第二审须原复核者确认，未超时不进
+                # 普通池呈现——定向原复核者一人，超时（与评审
+                # 义务同一 30 分钟扩呈现口径）回收落池扩到全体
+                # 适格成员。已被非原复核者误认领的复核行不定向
+                # 误认领者，义务仍回池定向原复核者（claim 侧
+                # 同调 teamlib.confirm_review_block 硬拒他人）。
+                confirm = confirm_reviewer(pr, author, approvers)
+                expand_at = int(at) + REVIEW_EXPAND_AFTER
+                confirm_expanded = bool(confirm) and now >= expand_at
+                claimed_ok = claimed_second and \
+                    second_owner not in excluded and \
+                    (not confirm or confirm_expanded
+                     or second_owner == confirm)
+                if claimed_ok:
                     ob = _ob(
                         "review", "pr", ref, at,
                         assignee=second_owner, subtype="second-review",
@@ -707,21 +799,38 @@ def _candidates(fx, board, contracts, heartbeats, now):
                             "冲突，解冲突后恢复审查建议"
                             if conflict else ""))
                     ob["claimed_row"] = second.get("id")
+                    if confirm:
+                        ob["confirm_reviewer"] = confirm
+                        ob["expand_at"] = expand_at
                     obs.append(ob)
                 else:
-                    # 复核行在池（或被作者/首审误认领）：进池待
-                    # 不同人认领，claim 资格由 excluded 机械排除。
-                    presentation, presented_to, expand_at = \
-                        _review_presentation(rows, heartbeats, author,
-                                             at, now, excluded)
+                    # 复核行在池（或被作者/首审/非原复核者误认
+                    # 领）：进池待认领，claim 资格由 excluded＋
+                    # 确认复核判据机械排除。确认阶段未超时只
+                    # 定向呈现原复核者一人，不取低负载半数名单
+                    # （板行 3308 误认领实证：定向名单含非原
+                    # 复核者即被机械放行）。
+                    if confirm and not confirm_expanded:
+                        presentation = "targeted"
+                        presented_to = [confirm]
+                    else:
+                        presentation, presented_to, expand_at = \
+                            _review_presentation(rows, heartbeats,
+                                                 author, at, now,
+                                                 excluded)
                     ob = _ob(
                         "review", "pr", ref, at, pool=True,
                         subtype="second-review", excluded=excluded,
                         origin=origin,
                         evidence=(f"首审 verdict approve by {v.get('by')}，"
-                                  f"待第二审不同人（复核板行 "
-                                  f"{second.get('id')} 在池，作者与首审"
-                                  "均不复审），首审不合入"),
+                                  + (f"确认复核阶段：待原复核者 "
+                                     f"{confirm} 确认复核（复核板行 "
+                                     f"{second.get('id')} 在池，未超时"
+                                     "他人不可认领），首审不合入"
+                                     if confirm else
+                                     f"待第二审不同人（复核板行 "
+                                     f"{second.get('id')} 在池，作者与"
+                                     "首审均不复审），首审不合入")),
                         command=(f"team claim {ref} 认领复核行后先留"
                                  "接审、只审当前头，通过后合入目标分支"),
                         suspended=conflict or ref in held_refs,
@@ -734,6 +843,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                     ob["presentation"] = presentation
                     ob["presented_to"] = presented_to
                     ob["expand_at"] = expand_at
+                    if confirm:
+                        ob["confirm_reviewer"] = confirm
                     if presentation == "expanded":
                         ob["evidence"] += \
                             "（超时扩呈现：全体适格成员可认领）"

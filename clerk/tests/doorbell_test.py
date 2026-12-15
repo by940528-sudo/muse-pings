@@ -213,6 +213,28 @@ class PureJudgeTest(unittest.TestCase):
             ["p1"])
         self.assertEqual(doorbell.claimable_pool(pool, "bai0"), [])
 
+    def test_claimable_pool_confirm_review_mislisted_hidden(self):
+        # 板行 3312 首审打回必改 2：确认复核义务呈现名单误含
+        # 非原复核者（bai9）时，未超时对 bai9 不可见、原复核
+        # 者 bai5 可见、超时扩呈现后 bai9 可见。呈现面同调
+        # teamlib.confirm_review_block，不只靠名单数据正确性。
+        o = ob("c1", kind="review", ref="pings#158",
+               excluded=["bai1", "bai7"])
+        o.update({"presentation": "targeted",
+                  "presented_to": ["bai5", "bai9"],
+                  "confirm_reviewer": "bai5",
+                  "expand_at": NOW + 1800})
+        self.assertEqual(doorbell.claimable_pool([o], "bai9", NOW), [])
+        self.assertEqual(
+            [x["id"] for x in doorbell.claimable_pool([o], "bai5", NOW)],
+            ["c1"])
+        self.assertEqual(
+            [x["id"] for x in doorbell.claimable_pool(
+                [o], "bai9", NOW + 1800)],
+            ["c1"])
+        self.assertEqual(doorbell.claimable_pool([o], "bai7", NOW), [])
+        self.assertEqual(doorbell.claimable_pool([o], "bai1", NOW), [])
+
 
 if __name__ == "__main__":
     unittest.main()

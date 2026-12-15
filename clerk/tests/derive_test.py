@@ -366,6 +366,155 @@ class ReviewChainTest(unittest.TestCase):
         self.assertIn("second-review",
                       [o["subtype"] for o in r["pool"]])
 
+    def confirm_verdicts(self, approve_at):
+        # 板行 3312/3308 实证形态：作者 bai1、首审 bai7 approve
+        # 旧头、原复核者 bai5 同头 changes 打回、返工新头后
+        # bai7 首审复审 approve 当前头——第二审是确认复核，
+        # 不是普通池两审。
+        return [
+            {"value": "approve", "by": "bai7", "head_sha": "old1111",
+             "at": OLD},
+            {"value": "changes", "by": "bai5", "head_sha": "old1111",
+             "at": OLD + 60},
+            {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+             "at": approve_at}]
+
+    def test_confirm_review_targeted_to_original_reviewer(self):
+        # 样本一＋二：未超时只定向呈现原复核者且其可认领；
+        # 他人（bai9）不可认领且硬拒原因明示原复核者。
+        r = run({"prs": [pr(verdicts=self.confirm_verdicts(NOW - 600))]},
+                board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        ob = pool[0]
+        self.assertEqual(ob["confirm_reviewer"], "bai5")
+        self.assertEqual(ob["presentation"], "targeted")
+        self.assertEqual(ob["presented_to"], ["bai5"])
+        self.assertIn("确认复核阶段", ob["evidence"])
+        self.assertTrue(D.claimable_by(ob, "bai5", NOW))
+        self.assertFalse(D.claimable_by(ob, "bai9", NOW))
+        self.assertFalse(D.claimable_by(ob, "bai7", NOW))   # 首审
+        self.assertFalse(D.claimable_by(ob, "bai1", NOW))   # 作者
+        block = D.teamlib.confirm_review_block(ob, "bai9", NOW)
+        self.assertIn("原复核者 bai5", block)
+        self.assertIsNone(D.teamlib.confirm_review_block(ob, "bai5", NOW))
+
+    def test_confirm_review_misclaimed_row_not_directed(self):
+        # 存量复核行已被非原复核者误认领：义务不定向误认领者，
+        # 仍回池定向原复核者（板行 3308 形态的在途纠正）。
+        r = run({"prs": [pr(verdicts=self.confirm_verdicts(NOW - 600))]},
+                board=[self.second_row(owner="bai9", state="doing",
+                                       lease_until=NOW + 3600)])
+        self.assertNotIn("bai9", r["inbox"])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(pool[0]["presented_to"], ["bai5"])
+
+    def test_confirm_review_expands_after_timeout(self):
+        # 样本三：首审复审 approve 已超 30 分钟扩呈现时点，
+        # 全体适格成员可认领（作者/首审恒排除不变）。
+        r = run({"prs": [pr(verdicts=self.confirm_verdicts(OLD + 120))]},
+                board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        ob = pool[0]
+        self.assertEqual(ob["confirm_reviewer"], "bai5")
+        self.assertEqual(ob["presentation"], "expanded")
+        self.assertTrue(D.claimable_by(ob, "bai9", NOW))
+        self.assertTrue(D.claimable_by(ob, "bai5", NOW))
+        self.assertFalse(D.claimable_by(ob, "bai7", NOW))
+        self.assertFalse(D.claimable_by(ob, "bai1", NOW))
+        self.assertIsNone(D.teamlib.confirm_review_block(ob, "bai9", NOW))
+
+    def test_confirm_review_unbound_changes_by_sequence(self):
+        # 板行 3312 首审打回必改 3：changes 无绑头 sha 时以
+        # 时序＋身份判确认阶段（先行 approve→无绑头 changes→
+        # 首审复审 approve 当前头），不进普通池。
+        v = [{"value": "approve", "by": "bai7", "head_sha": "old1111",
+              "at": OLD},
+             {"value": "changes", "by": "bai5", "at": OLD + 60},
+             {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+              "at": NOW - 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(pool[0]["confirm_reviewer"], "bai5")
+        self.assertEqual(pool[0]["presented_to"], ["bai5"])
+        self.assertTrue(D.claimable_by(pool[0], "bai5", NOW))
+        self.assertFalse(D.claimable_by(pool[0], "bai9", NOW))
+
+    def test_confirm_review_mixed_bound_by_sequence(self):
+        # 板行 3312 复审打回必改 2：混合绑头——先行 approve
+        # 无绑头、changes 绑旧头，与 changes 无绑头同类，
+        # 时序＋身份判确认阶段定向原复核者。
+        v = [{"value": "approve", "by": "bai7", "at": OLD},
+             {"value": "changes", "by": "bai5", "head_sha": "old1111",
+              "at": OLD + 60},
+             {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+              "at": NOW - 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(pool[0]["confirm_reviewer"], "bai5")
+        self.assertEqual(pool[0]["presented_to"], ["bai5"])
+        self.assertTrue(D.claimable_by(pool[0], "bai5", NOW))
+        self.assertFalse(D.claimable_by(pool[0], "bai9", NOW))
+        block = D.teamlib.confirm_review_block(pool[0], "bai9", NOW)
+        self.assertIn("原复核者 bai5", block)
+
+    def test_mixed_first_review_changes_not_confirm_stage(self):
+        # 反例：混合形态下首审打回——绑头 changes 前无他人
+        # approve（无绑头者亦无），时序判据不误判确认阶段。
+        v = [{"value": "changes", "by": "bai5", "head_sha": "old1111",
+              "at": OLD},
+             {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+              "at": NOW - 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertNotIn("confirm_reviewer", pool[0])
+        self.assertTrue(D.claimable_by(pool[0], "bai9", NOW))
+
+    def test_both_bound_different_heads_not_confirm_stage(self):
+        # 反例：先行 approve 与 changes 两侧均绑头且不同头，
+        # 有明确不同头证据，不落时序判、不判确认阶段。
+        v = [{"value": "approve", "by": "bai7", "head_sha": "old2222",
+              "at": OLD},
+             {"value": "changes", "by": "bai5", "head_sha": "old1111",
+              "at": OLD + 60},
+             {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+              "at": NOW - 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertNotIn("confirm_reviewer", pool[0])
+        self.assertTrue(D.claimable_by(pool[0], "bai9", NOW))
+
+    def test_unbound_first_review_changes_not_confirm_stage(self):
+        # 反例：无绑头 changes 前无他人 approve（首审打回），
+        # 时序判据不误判确认阶段。
+        v = [{"value": "changes", "by": "bai5", "at": OLD},
+             {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+              "at": NOW - 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertNotIn("confirm_reviewer", pool[0])
+        self.assertTrue(D.claimable_by(pool[0], "bai9", NOW))
+
+    def test_first_review_changes_not_confirm_stage(self):
+        # 反例：旧头 changes 前无同头 approve（首审打回形态），
+        # 不判确认阶段，普通第二审进池不同人可认领。
+        v = [{"value": "changes", "by": "bai5", "head_sha": "old1111",
+              "at": OLD},
+             {"value": "approve", "by": "bai7", "head_sha": "abc1234",
+              "at": NOW - 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertNotIn("confirm_reviewer", pool[0])
+        self.assertTrue(D.claimable_by(pool[0], "bai9", NOW))
+
 
 class DecentralizedRouteTest(unittest.TestCase):
     """去值日口径（ops#323/#324）：decide/degraded 进池、无 duty。"""
