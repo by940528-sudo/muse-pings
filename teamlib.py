@@ -634,24 +634,6 @@ def row_idem(row):
     return parse_meta((row or {}).get("meta") or "").get("idem", "")
 
 
-def brief_gap(prev_ver, cur_ver, retained_vers):
-    """B6 差集完整性：本人戳版 prev、当前版 cur、变更摘要保留段版号集
-    retained_vers。落后且未读版超出保留段（prev < 保留段最旧版-1，
-    或保留段为空无法证明完整）返回 'partial'，否则 None（差集完整
-    或未落后）。带 partial 标记不算已学习当前版。"""
-    try:
-        prev, cur = int(prev_ver), int(cur_ver)
-    except (TypeError, ValueError):
-        return None
-    if prev >= cur:
-        return None
-    vers = [int(v) for v in retained_vers or ()
-            if str(v).strip().isdigit()]
-    if not vers or prev < min(vers) - 1:
-        return "partial"
-    return None
-
-
 # 关闭条件三段（M8）：证据／转交／判断。单据正文逐行声明，形如
 #   证据：<...>
 #   转交：<...>

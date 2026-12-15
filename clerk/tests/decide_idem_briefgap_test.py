@@ -165,12 +165,10 @@ class AddDecideIdemTest(unittest.TestCase):
 
 
 class BriefGapTest(unittest.TestCase):
-    def test_gap_partial_beyond_retained(self):
-        self.assertEqual(teamlib.brief_gap("34", "40", [36, 37, 38, 39, 40]),
-                         "partial")
-        self.assertIsNone(teamlib.brief_gap("35", "40", [36, 37, 38, 39, 40]))
-        self.assertIsNone(teamlib.brief_gap("40", "40", [36, 37, 38, 39, 40]))
-        self.assertEqual(teamlib.brief_gap("39", "40", []), "partial")
+    def test_brief_gap_retired(self):
+        # 学习差集打印/brief_gap 已退役（by940528-sudo/muse-ops#310
+        # 板行 2705）：判据函数删除，旧戳字段仍可解析兼容。
+        self.assertFalse(hasattr(teamlib, "brief_gap"))
 
     def test_stamp_parse_brief_gap_and_clear(self):
         st = teamlib.parse_stamp(

@@ -46,6 +46,29 @@ class FakeTransport:
         return 200, {"resources": {"core": {"remaining": 4000}}}
 
 
+class HeartbeatContentTest(unittest.TestCase):
+    """板行 2705：心跳为唯一写戳路径，round_gap/team_ver/rest
+    打点随心跳，brief_ver_verified 沿用上一戳不被 none 覆盖。"""
+
+    def test_migrated_fields(self):
+        prev = teamlib.parse_stamp(
+            f"{NOW - 900}\nused_pct: 9\nteam_ver: v50\n"
+            "brief_ver: 62\nbrief_ver_verified: 62\n"
+            "doorbell_ver: doorbell-2\n")
+        content = doorbell.heartbeat_content(
+            NOW, UNDER, {"board_read": "full", "shell": "ok",
+                         "brief_ver_verified": "none", "quota": "ok"},
+            15, prev, team_ver="v51",
+            rest_lines=["rest_delta: none", "rest_used: 1",
+                        "rest_rem: 2"])
+        self.assertIn("team_ver: v51\n", content)
+        self.assertIn("brief_ver: 62\n", content)
+        self.assertIn("brief_ver_verified: 62\n", content)
+        self.assertIn("round_gap: 900\n", content)
+        self.assertIn("doorbell_ver: doorbell-3\n", content)
+        self.assertIn("rest_delta: none\n", content)
+
+
 class DoorbellRunTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

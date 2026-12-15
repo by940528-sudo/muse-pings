@@ -51,7 +51,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
 
-DOORBELL_VER = "doorbell-2"  # doorbell-2＝by940528-sudo/muse-ops#310 板行 3270 本地现算结果跨进程复用缓存（同 member/同 world generated_at/10 分钟内复用）
+DOORBELL_VER = "doorbell-3"  # doorbell-3＝by940528-sudo/muse-ops#310 板行 2705 脚本心跳为唯一写戳路径（round_gap/team_ver/rest 打点随心跳迁移，team next 不再写戳）；doorbell-2＝板行 3270 本地现算结果跨进程复用缓存
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"
 WORLD_BRANCH = "world"
@@ -137,21 +137,44 @@ def judge_empty(mine, pool_claimable, degraded):
     return True
 
 
+def _team_ver(root):
+    """本机克隆 team 脚本版号（TEAM_VER 定义行唯一正本在 team 文件，
+    门铃只读不另立一份）；读不到返回 None，心跳沿用上一戳。"""
+    try:
+        with open(os.path.join(root, "team"), encoding="utf-8") as f:
+            m = re.search(r'^TEAM_VER\s*=\s*"(v\d+)"', f.read(), re.M)
+        return m.group(1) if m else None
+    except OSError:
+        return None
+
+
 def heartbeat_content(now, report, capability, interval_min,
-                      prev_stamp=None):
-    """心跳戳文本：与 team next 写戳同一格式（首行 epoch、三数、
-    档位行），尾加能力位与 doorbell_ver；team_ver/brief_ver 沿用
-    上一戳（门铃不冒充 team 版本），无上一戳写 none。"""
+                      prev_stamp=None, team_ver=None, rest_lines=()):
+    """心跳戳文本（唯一写戳路径，by940528-sudo/muse-ops#310 板行
+    2705）：首行 epoch、三数、team_ver（本机克隆现行版，读不到沿用
+    上一戳）、brief_ver/brief_ver_verified 沿用上一戳（学习差集打印
+    与 brief_gap 已退役，版号只作能力位留痕、不再逐轮更新）、
+    round_gap（与上一戳间隔秒）、档位行、能力位、doorbell_ver，
+    尾随 REST 打点三行（rest_lines 由写路 peek 捎带）。"""
     prev_raw = (prev_stamp or {}).get("raw") or {}
+    prev_epoch = (prev_stamp or {}).get("epoch")
+    cap = dict(capability or {})
+    if not cap.get("brief_ver_verified") or \
+            cap.get("brief_ver_verified") == "none":
+        cap["brief_ver_verified"] = \
+            prev_raw.get("brief_ver_verified") or "none"
     lines = [str(int(now)),
              f"used_pct: {report.get('used_pct') or 'unknown'}",
              f"quota_rem: {report.get('quota_rem') or 'unknown'}",
              f"reset_at: {report.get('reset_at') or 'unknown'}",
-             f"team_ver: {prev_raw.get('team_ver') or 'none'}",
+             f"team_ver: {team_ver or prev_raw.get('team_ver') or 'none'}",
              f"brief_ver: {prev_raw.get('brief_ver') or 'none'}",
+             "round_gap: " + (str(int(now) - int(prev_epoch))
+                              if prev_epoch else "none"),
              f"next_interval_min: {interval_min}"]
-    lines += teamlib.capability_lines(capability)
+    lines += teamlib.capability_lines(cap)
     lines.append(f"doorbell_ver: {DOORBELL_VER}")
+    lines += list(rest_lines or ())
     return "\n".join(lines) + "\n"
 
 
@@ -496,9 +519,28 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         prev_text = read_branch_file(root, STAMPS_BRANCH,
                                      f"stamps/{member}.txt")
         prev_stamp = teamlib.parse_stamp(prev_text) if prev_text else None
-        content = heartbeat_content(now, report, cap, interval, prev_stamp)
+        # REST 打点增量随心跳捎带（原 team next 写戳捎带，板行 2705
+        # 随唯一写戳路径迁移）：peek 不销账，写成后才 commit。
+        rest_snap = None
+        rest_lines = []
+        try:
+            import team_transport as _transport
+            _delta, _used, _rem, rest_snap = \
+                _transport.peek_stamp_delta()
+            rest_lines = teamlib.rest_stamp_lines(_delta, _used, _rem)
+        except Exception:
+            rest_snap = None
+        content = heartbeat_content(now, report, cap, interval, prev_stamp,
+                                    team_ver=_team_ver(root),
+                                    rest_lines=rest_lines)
         ok, note = write_heartbeat(member, content, transport=transport)
         heartbeat = {"written": ok, "note": note}
+        if ok and rest_snap is not None:
+            try:
+                import team_transport as _transport
+                _transport.commit_stamp_delta(rest_snap)
+            except Exception:
+                pass
         if not ok:
             degraded.append(note)
     # 2) fetch world（＋stamps 供现算心跳面），失败记 degraded 继续
