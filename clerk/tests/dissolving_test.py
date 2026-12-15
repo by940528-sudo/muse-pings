@@ -282,6 +282,70 @@ class ClaimFreshBlockTest(unittest.TestCase):
             self.assertEqual((rows[0]["owner"], rows[0]["state"]),
                              ("bai6", "doing"))
 
+    def test_history_changes_author_claim_second_refused(self):
+        # 板行 3577 claim 面：历任 changes 作者不得充第二审。
+        # 快照 subtype=review、无待办第二审行（大件现查形态：
+        # big=True、approvers=[bai1]），claim 现查以 excluded
+        # 硬拒旧头打回者 bai2，不落行；适格者 bai6 可认领。
+        fresh = pr_facts(big=True, verdicts=[
+            {"value": "changes", "head_sha": "oldhead999",
+             "at": OLD + 50, "by": "bai2"},
+            approve("bai1")])
+        ob = second_ob(subtype="review", excluded=["bai3"])
+        with ClaimHarness(self, [], ob, fresh) as h:
+            with self.assertRaises(team.BusinessError) as cm:
+                h.claim("bai2")
+            self.assertIn("第二审涉事排除名单", str(cm.exception))
+            self.assertFalse(h.committed)
+        rows = []
+        with ClaimHarness(self, rows, ob, fresh) as h:
+            rc = h.claim("bai6")
+            self.assertEqual(rc, 0)
+            self.assertEqual(rows[0]["owner"], "bai6")
+
+    def test_self_approve_changes_author_rereview_not_blocked(self):
+        # pings#180 一审必改 1 回归：作者自 approve 不计数
+        # （approvers=0，derive 走 re-review 池），claim 现查
+        # second_stage 不成立，旧头打回者 bai2 复审不被
+        # excluded 新拦误拒。approvers≥2 终审成立时合入者
+        # 经板行号 claim 残留行（check_dissolved=False）同
+        # 不进第二审拦。
+        fresh = pr_facts(big=True, verdicts=[
+            {"value": "changes", "head_sha": "oldhead999",
+             "at": OLD + 50, "by": "bai2"},
+            approve("bai3")])
+        ob = second_ob(subtype="re-review", excluded=["bai3"])
+        rows = []
+        with ClaimHarness(self, rows, ob, fresh) as h:
+            rc = h.claim("bai2")
+            self.assertEqual(rc, 0)
+            self.assertEqual(rows[0]["owner"], "bai2")
+        fresh = pr_facts(verdicts=[approve("bai1"),
+                                   approve("bai6", at=OLD + 200)])
+        with ClaimHarness(self, [board_row()], second_ob(),
+                          fresh) as h:
+            self.assertIsNone(team._claim_fresh_block(
+                "bai6", "math#78", second_ob(), [board_row()],
+                check_dissolved=False))
+
+    def test_confirm_reviewer_claim_second_not_blocked(self):
+        # 板行 3577 例外 claim 面：确认复核原复核者 bai2
+        # （旧头 bai1 approve 后 bai2 changes 打回、新头
+        # bai1 复审 approve）不在 excluded 内，claim 第二审
+        # 不被新拦误拒；旧头 approver 之外历任者仍排除。
+        fresh = pr_facts(verdicts=[
+            {"value": "approve", "head_sha": "oldhead999",
+             "at": OLD + 50, "by": "bai1"},
+            {"value": "changes", "head_sha": "oldhead999",
+             "at": OLD + 80, "by": "bai2"},
+            approve("bai1")])
+        rows = [board_row()]
+        with ClaimHarness(self, rows, second_ob(), fresh) as h:
+            rc = h.claim("bai2")
+            self.assertEqual(rc, 0)
+            self.assertEqual((rows[0]["owner"], rows[0]["state"]),
+                             ("bai2", "doing"))
+
     def test_normal_open_review_claim_succeeds(self):
         rows = []
         ob = second_ob(kind="review", subtype="",

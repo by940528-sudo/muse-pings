@@ -931,10 +931,19 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
     # by940528-sudo/muse-ops#500 裁定三/验收 3）。最新 verdict
     # 为 changes 的 re-review 形态不在此列，同审查者复审新头
     # 是正常路径，不误拦。
-    second_stage = (ob or {}).get("subtype") == "second-review" \
+    # 第二审阶段以现查事实对齐 derive 成立条件（pings#180
+    # 一审必改）：当前头适格 approvers 恰 1 名才进第二审
+    # 排除。approvers=0（作者自 approve/身份未知 approve，
+    # derive 走普通 review/re-review 池）不进此拦，打回者
+    # 复审新头照常；approvers≥2 终审已成立不进此拦，合入
+    # 者经板行号 claim 残留行承接合入/收尾照常（消解/终审
+    # 由 review_obligation_dissolved 既有判据处置）。快照
+    # subtype=second-review 同受此门控。
+    second_stage = len(info.get("approvers") or []) == 1 and (
+        (ob or {}).get("subtype") == "second-review"
         or (info.get("latest_verdict") == "approve"
             and (info.get("second_pending")
-                 or info.get("big") is not False))
+                 or info.get("big") is not False)))
     if second_stage and me in info["approvers"]:
         return (f"{norm} 你（{me}）已是当前头 approver"
                 f"（approver 名单：{'、'.join(info['approvers'])}），"
