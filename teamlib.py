@@ -1391,7 +1391,7 @@ def quota_numbers(meta, t):
     return u, tt, limit, ("unknown" if qr in (None, "") else qr)
 
 
-def stamp_ttl_sec(meta, t, member=None):
+def stamp_ttl_sec(meta, t, member):
     """戳过期时限（秒，板行 3384 裁定）：只按身份常量——bai0
     恒 45 分钟一轮为 2×T1，其余恒 15 分钟一轮回到 T1=1 小时
     （漏两轮仍在窗内）；不读 √t 用量与旧戳 next_interval_min。

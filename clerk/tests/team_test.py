@@ -1714,6 +1714,7 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
             team.BEGIN_INFO.clear()
             team.BEGIN_INFO.update(orig[3])
         text = out.getvalue()
+        self.assertNotIn("NEXT_INTERVAL_MIN", text)
         seg = [ln for ln in text.splitlines() if "[被改派走的]" in ln]
         self.assertEqual(len(seg), 15)  # 全量，无「另 N 行」截断
         self.assertNotIn("另 5 行", text)

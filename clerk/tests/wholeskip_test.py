@@ -124,6 +124,8 @@ class ApplyRowsTest(unittest.TestCase):
                               "ops#310"))
             self.assertIn("cron schedule", r["title"])
             self.assertIn("恒定间隔", r["title"])
+            self.assertIn("恒定", r["next"])
+            self.assertNotIn("戳档位", r["next"])
         self.assertNotEqual(rows["bai0"]["id"], rows["bai7"]["id"])
         # 未 done 不重落
         acts2 = wholeskip.apply_rows(self.board, self.arch,

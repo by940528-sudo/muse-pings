@@ -272,6 +272,25 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(plan6["heartbeat_ttl_sec"], 3600)
 
 
+class MainOutputTest(unittest.TestCase):
+    def test_no_next_interval_machine_line(self):
+        # 板行 3384：stdout 不再输出 NEXT_INTERVAL_MIN 机读行
+        import contextlib
+        import io
+        orig = doorbell.run
+        doorbell.run = lambda *a, **k: {
+            "member": "bai6", "locked": False, "empty_round": True,
+            "source": "world", "inbox_digest": "x"}
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(doorbell.main(["--as", "bai6"]), 0)
+        finally:
+            doorbell.run = orig
+        self.assertNotIn("NEXT_INTERVAL_MIN", out.getvalue())
+        self.assertIn("EMPTY_ROUND=1", out.getvalue())
+
+
 class PureJudgeTest(unittest.TestCase):
     def test_judge_empty(self):
         self.assertIs(doorbell.judge_empty([], [], []), True)

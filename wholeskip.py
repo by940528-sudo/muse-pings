@@ -243,8 +243,9 @@ def apply_rows(board_dir, archive_dir, detections, now,
                    "wholeskip_count": len(hits),
                    "wholeskip_last": hits[-1]["epoch"],
                    "wholeskip_window_h": WINDOW_SEC // 3600}),
-               "branch": "", "next": "核 cron schedule 与戳档位，"
-               "改档读回后回帖 by940528-sudo/muse-ops#310",
+               "branch": "", "next": "核 cron schedule 是否为恒定"
+               "间隔（其余15m/bai0 45m），改正并 cron.view 读回后"
+               "回帖 by940528-sudo/muse-ops#310",
                "wo": REF}
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
