@@ -235,6 +235,26 @@ class SeedTest(unittest.TestCase):
         self.assertEqual(prev["facts"]["prs"], [])
 
 
+class FreshSkipTest(unittest.TestCase):
+    """ops#498 新鲜守卫：补漏型触发年龄 <240 秒跳过，实体事件
+    与手动触发不拦。"""
+
+    def test_matrix(self):
+        f = worldbuild.fresh_skip_reason
+        prev = {"generated_at": NOW - 60}
+        stale = {"client_payload": {"event": "stale-refresh"}}
+        entity = {"client_payload": {"event": "pull_request"}}
+        self.assertIsNotNone(f("schedule", None, prev, NOW))
+        self.assertIsNotNone(f("repository_dispatch", stale, prev, NOW))
+        self.assertIsNone(f("repository_dispatch", entity, prev, NOW))
+        self.assertIsNone(f("workflow_dispatch", None, prev, NOW))
+        self.assertIsNone(f("pull_request", None, prev, NOW))
+        old = {"generated_at": NOW - 240}
+        self.assertIsNone(f("schedule", None, old, NOW))
+        self.assertIsNone(f("schedule", None, None, NOW))
+        self.assertIsNone(f("schedule", None, {}, NOW))
+
+
 if __name__ == "__main__":
     unittest.main()
 

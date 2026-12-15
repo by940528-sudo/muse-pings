@@ -1,10 +1,15 @@
 # world-shadow：world-builder 影子运行（by940528-sudo/muse-ops#294，
-# 设计 §3.4/§9 Phase 1 任务 3）。沿文员双腿触发：事件腿
-# （pull_request/issues closed/issue_comment）＋ schedule */10 轮询腿
-# ＋ workflow_dispatch；另接 repository_dispatch 跨仓转发事件
-# （event_type=cross-repo-event，转发端模板见
-# .github/forwarder-template.yml；凭据未齐前转发未成立、事件腿只覆盖
-# 本仓，其余仓靠轮询腿增量对账＋本地现算，验证结论留档 by940528-sudo/muse-ops#294）。
+# 设计 §3.4/§9 Phase 1 任务 3）。触发腿：本仓事件腿
+# （pull_request/issues closed/issue_comment）＋门铃陈旧触发腿
+# （by940528-sudo/muse-ops#498：全队任一成员 doorbell 见 world.json
+# 年龄 >300 秒即发 repository_dispatch stale-refresh，跨仓新鲜度
+# 目标 ≤10 分钟；生成侧新鲜守卫年龄 <240 秒跳过补漏型触发，REST
+# 入账见 metrics/world-freshness-2026-12-15.md）＋ schedule */10
+# 轮询补漏腿＋ workflow_dispatch；另接 repository_dispatch 跨仓
+# 转发事件（event_type=cross-repo-event，转发端模板见
+# .github/forwarder-template.yml；私有仓 Actions 分钟耗尽至
+# 2027-01-01 且 ops#443 分钟账下常态停转，转发未成立期间跨仓
+# 新鲜度靠门铃陈旧触发腿，转发重启用后自动退为补漏）。
 # 影子模式只产出 world 孤儿分支（world.json＋inbox/＋metrics/）供
 # 子单 1E 对比，不执行 derive actions、不落板行、不关单；现行文员
 # 路径照常。代码只跑基线分支版（同 clerk 口径，不跑 PR 头代码）。
