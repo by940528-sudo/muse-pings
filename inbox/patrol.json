@@ -1,34 +1,42 @@
 {
  "schema": 1,
- "generated_at": 1797336816,
- "generated_jst": "2026-12-15 21:13",
+ "generated_at": 1797361490,
+ "generated_jst": "2026-12-16 04:04",
  "wake": true,
  "reasons": [
-  "卡住 2 项（blocker_idle×1、board_gh_conflict×1）"
+  "卡住 3 项（dispatch_stale×2、zombie_issue×1）"
  ],
- "hash": "ef9e2682285b66861e6a434c487b068709b5486842bcf70c328a92d0e3a00782",
- "count": 2,
+ "hash": "2ba05c96268a12e6136444af133c341311fe264b895a088dc29ff8cf7d0868d3",
+ "count": 3,
  "findings": [
   {
-   "category": "blocker_idle",
-   "row_id": 3480,
-   "owner": "bai7",
-   "waiting_on": "#3480（owner bai7）等 #3454（owner bai7，ready）已 99 分钟，#3454 自 updated 起静默 303 分钟；下游共 2 行受影响（#3480、#3481）",
-   "since": 1797330851,
-   "action": "催 bai7 推进或收口 #3454（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    3480,
-    3481
-   ]
+   "category": "dispatch_stale",
+   "row_id": 3349,
+   "owner": "bai4",
+   "waiting_on": "bai4 的子 agent 派单",
+   "since": 1797338127,
+   "action": "派工者收口：判读子 agent 交件后续办或 done；子 agent 已死则 claim 接管"
   },
   {
-   "category": "board_gh_conflict",
-   "row_id": 3504,
-   "owner": "bai3",
-   "ref": "ops#507",
-   "waiting_on": "ops#507 已合入但行 #3504 未 done",
-   "since": null,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+   "category": "dispatch_stale",
+   "row_id": 3392,
+   "owner": "bai4",
+   "waiting_on": "bai4 的子 agent 派单",
+   "since": 1797338132,
+   "action": "派工者收口：判读子 agent 交件后续办或 done；子 agent 已死则 claim 接管"
+  },
+  {
+   "category": "zombie_issue",
+   "row_id": 3533,
+   "row_ids": [
+    3524,
+    3533
+   ],
+   "owner": "pool",
+   "ref": "ops#509",
+   "waiting_on": "ops#509 板行全 done（2 行）但 issue 仍 open「[工具规矩·用户亲点] 自动行内嵌点名推进义务＋评论捕手防自触发（ops#486」",
+   "since": 1797348083,
+   "action": "点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后"
   }
  ],
  "expected_waiting": [
@@ -46,23 +54,11 @@
   },
   {
    "category": "expected_waiting",
-   "kind": "not_before",
-   "row_id": 3325,
-   "owner": "bai11",
-   "not_before": 1797345000,
-   "not_before_approved": "",
-   "affected_row_ids": [],
-   "waiting_on": "#3325（owner bai11）not_before 未到，下游 0 行预期等待",
-   "since": null,
-   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
-  },
-  {
-   "category": "expected_waiting",
    "kind": "broadcast",
-   "row_id": 3482,
+   "row_id": 3596,
    "owner": "pool",
-   "not_before": 1797416979,
-   "broadcast_deadline": 1797416979,
+   "not_before": 1797442973,
+   "broadcast_deadline": 1797442973,
    "affected_row_ids": [
     1497,
     1503,
@@ -74,8 +70,8 @@
     2761,
     3392
    ],
-   "waiting_on": "#3482 广播行按设计不认领，等全队各自办完回帖后关行",
-   "since": 1797330579,
+   "waiting_on": "#3596 广播行按设计不认领，等全队各自办完回帖后关行",
+   "since": 1797356573,
    "action": "勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed"
   }
  ],
@@ -85,11 +81,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 27,
-  "used_before": 815,
-  "used_after": 842,
-  "remaining_after": 4158,
-  "reset": 1797338688
+  "delta": 47,
+  "used_before": 338,
+  "used_after": 385,
+  "remaining_after": 4615,
+  "reset": 1797363916
  },
  "whole_skip": {
   "members": {},
