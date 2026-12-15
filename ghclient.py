@@ -14,7 +14,8 @@ transport 收口记一次，本文件自身不另记（同一调用只入一账�
 接口：
   call_api(method, repo, path, body=None) -> (status, data)
   call_root(method, path, body=None)      -> (status, data)
-  batch_commit(repo, branch, files, message, base_branch=None)
+  batch_commit(repo, branch, files, message, base_branch=None,
+               expect_shas=None)
       Git Data 批量提交：一棵树一次提交多文件。files 为
       {仓内路径: 文本内容}，值为 None 表示删该文件；值也可为
       {"content": 文本或 None, "mode": "100644"|"100755"}
@@ -25,6 +26,18 @@ transport 收口记一次，本文件自身不另记（同一调用只入一账�
       给 mode 时拒绝执行（不猜 mode），请逐文件显式给 mode。
       流程读 ref→读 commit→读基树→POST git/trees→
       POST git/commits→更新/新建 ref，逐次调用逐次入账。
+      expect_shas 可选 {路径: snapshot blob sha}（板行 3364，
+      出处 muse-pings#162 bai8 复核另单）：备料时记下的基底
+      快照，写入前对基树逐项核对，任一不符（备料后被并发
+      改过／已不在／基树 truncated 读不到）抛 GhError 409
+      且零写入，错误带每项 path 与期望/实际 sha，调用方重读
+      合并后重试——否则以旧克隆内容整批覆盖可吞并发更新，
+      调用内 ref 非 force 只护调用窗、护不住备料到调用之间。
+      期望值为 None 表示备料时该路径不存在（新建文件防撞
+      并发新建）。核对与落盘的原子性靠 ref 更新 force=False：
+      核对后分支头再动，PATCH 必撞非快进拒绝抛错，不带旧
+      核对落盘。本函数本就读基树保 mode，核对零新增 REST。
+      不传 expect_shas 时行为与旧版完全一致（向后兼容）。
       新树与基树相同（内容已在位）且分支已存在则停在 trees
       步、不建空提交，重跑幂等（EXP-0013）。branch 不存在且
       给了 base_branch 时以 base_branch 为基新建分支。
@@ -40,6 +53,8 @@ transport 收口记一次，本文件自身不另记（同一调用只入一账�
   python3 ghclient.py batch <清单.json>
       清单：{"repo": "...", "branch": "...", "message": "...",
              "base_branch": "..."(可选),
+             "expect_shas": {"路径": "snapshot blob sha" 或 null}
+                            (可选，语义同上),
              "files": {"路径": "内容" 或 null 或
                         {"content": "内容", "mode": "100755"}}}
 认证与 team 同口径：TEAM_AUTH 环境变量（见 team_transport 文件头）。
@@ -97,9 +112,31 @@ def _normalize_files(files):
     return out
 
 
-def batch_commit(repo, branch, files, message, base_branch=None):
-    """Git Data 批量提交（见文件头）。files 非空 dict。"""
+def _normalize_expect_shas(expect_shas):
+    """expect_shas -> {路径: sha 或 None}；非法形态在任何 REST
+    调用前拒绝（零调用），不静默猜。None 期望＝备料时不存在。"""
+    if expect_shas is None:
+        return {}
+    if not isinstance(expect_shas, dict):
+        raise ValueError(
+            "batch_commit: expect_shas 须为 {路径: snapshot blob sha} dict")
+    out = {}
+    for path, sha in expect_shas.items():
+        if not isinstance(path, str) or not path:
+            raise ValueError(f"batch_commit: expect_shas 路径 {path!r} 非法")
+        if sha is not None and (not isinstance(sha, str) or not sha):
+            raise ValueError(
+                f"batch_commit: expect_shas[{path}] 须为 blob sha 文本或 None")
+        out[path] = sha
+    return out
+
+
+def batch_commit(repo, branch, files, message, base_branch=None,
+                 expect_shas=None):
+    """Git Data 批量提交（见文件头）。files 非空 dict；
+    expect_shas 可选 snapshot 核对，不符抛 GhError 409 零写入。"""
     files = _normalize_files(files)
+    expect_shas = _normalize_expect_shas(expect_shas)
     creating = False
     status, data = call_api("GET", repo, f"git/ref/heads/{branch}")
     if status == 404 and base_branch:
@@ -116,6 +153,20 @@ def batch_commit(repo, branch, files, message, base_branch=None):
         "GET", repo, f"git/trees/{base_tree}?recursive=1"))
     base_modes = {e["path"]: e["mode"] for e in base.get("tree", [])
                   if e.get("type") == "blob"}
+    if expect_shas:
+        base_shas = {e["path"]: e.get("sha") for e in base.get("tree", [])
+                     if e.get("type") == "blob"}
+        mismatched = [{"path": path, "expected": sha,
+                       "actual": base_shas.get(path)}
+                      for path, sha in sorted(expect_shas.items())
+                      if base_shas.get(path) != sha]
+        if mismatched:
+            # 备料后基底已被并发改动：零写入报错（至此只有 GET），
+            # 调用方重读合并后以新 snapshot 重试。truncated 时
+            # 读不到的路径 actual=None 同样不符，fail-closed。
+            raise GhError("expect_shas 基树核对", 409, {
+                "expect_shas_mismatch": mismatched,
+                "base_tree_truncated": bool(base.get("truncated"))})
     if base.get("truncated") and any(
             mode is None for _, mode in files.values()):
         raise ValueError(
@@ -148,8 +199,11 @@ def batch_commit(repo, branch, files, message, base_branch=None):
         _expect("建分支 ref", call_api("POST", repo, "git/refs", {
             "ref": f"refs/heads/{branch}", "sha": new_sha}))
     else:
+        # force=False 明写：核对后分支头再动必撞非快进拒绝，
+        # 不带旧核对落盘（expect_shas 原子性靠此）。
         _expect("更新分支 ref", call_api(
-            "PATCH", repo, f"git/refs/heads/{branch}", {"sha": new_sha}))
+            "PATCH", repo, f"git/refs/heads/{branch}",
+            {"sha": new_sha, "force": False}))
     # changed 含新建 ref：新建分支即使 commit 未动也确有变化。
     return {"changed": creating or new_sha != base_sha,
             "commit": new_sha, "tree": tree["sha"], "branch": branch}
@@ -181,7 +235,8 @@ def main(argv):
         try:
             result = batch_commit(spec["repo"], spec["branch"],
                                   spec["files"], spec["message"],
-                                  spec.get("base_branch"))
+                                  spec.get("base_branch"),
+                                  spec.get("expect_shas"))
         except GhError as e:
             print(f"HTTP {e.status}")
             print(json.dumps({"error": str(e)}, ensure_ascii=False))
