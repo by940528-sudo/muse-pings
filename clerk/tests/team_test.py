@@ -377,7 +377,8 @@ class ConfirmReviewClaimTest(unittest.TestCase):
 
     def harness(self, rows, expand_at):
         orig = (team.begin, team.commit, team.print_task_brief,
-                team._second_review_obligation)
+                team._second_review_obligation,
+                team._claim_fresh_block)
         ob = self.obligation(expand_at)
 
         def fake_begin(m, write_stamp=False):
@@ -392,11 +393,15 @@ class ConfirmReviewClaimTest(unittest.TestCase):
         team.begin, team.commit = fake_begin, fake_commit
         team.print_task_brief = lambda *a, **k: None
         team._second_review_obligation = lambda me, ref, t: ob
+        # 事实复核硬拦（muse-ops#500）本类只验确认复核判据，
+        # 现查面 mock 放行；硬拦本身见 dissolving_test。
+        team._claim_fresh_block = lambda *a, **k: None
         return orig, ob
 
     def restore(self, orig):
         (team.begin, team.commit, team.print_task_brief,
-         team._second_review_obligation) = orig
+         team._second_review_obligation,
+         team._claim_fresh_block) = orig
 
     def run_board_claim(self, me, expand_at):
         rows = [self.second_row()]

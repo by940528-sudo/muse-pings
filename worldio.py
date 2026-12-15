@@ -144,21 +144,18 @@ def _iso(epoch):
         "%Y-%m-%dT%H:%M:%SZ")
 
 
-_AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + teamlib.MEMBER_SHAPE + r")\b")
-
-
 def _author_prefix(text):
     """标题/评论首 [baiX] 署名前缀 -> 作者代号；认不出返回 None。
-    derive 作者归属的机械键（全队共用 GitHub 账号，login 分不出
-    成员）；板行 3053 删 ghread 两型事实包后本层自持。"""
-    m = _AUTHOR_PREFIX_RE.match(text or "")
-    return m.group(1) if m else None
+    身份识别正本 teamlib（muse-ops#500 裁定四），此处只转调。"""
+    return teamlib.author_prefix(text)
 
 
 def _author(item):
-    """作者代号：标题 [baiX] 前缀优先，否则 GitHub login。"""
-    return (_author_prefix(item.get("title") or "")
-            or (item.get("user") or {}).get("login") or "")
+    """作者代号：标题首署名 -> 正文 Agent 行 -> 未知空值。
+    禁止回退共享 login（muse-ops#500 裁定四：login 分不出
+    成员，回退即把身份未知冒充已知、污染 excluded）。"""
+    return teamlib.author_identity(item.get("title") or "",
+                                   item.get("body") or "")
 
 
 def _issue_fact(repo, item):
@@ -314,11 +311,23 @@ def _supplement_pr(meter, pr, degraded):
         for c in _comments(meter, repo, n):
             v = ghread.parse_verdict(c.get("body") or "")
             if v:
-                verdicts.append({
-                    "value": v["action"], "head_sha": v.get("sha") or "",
-                    "at": c.get("created_at") or "",
-                    "by": (_author_prefix(c.get("body") or "")
-                           or (c.get("user") or {}).get("login") or "")})
+                # 身份顺序（muse-ops#500 裁定四）：首署名 ->
+                # Agent 行 -> 板行号反查 owner（assemble 读板后
+                # 补齐，此处先带 board_row 线索）-> 未知空值；
+                # 禁回退共享 login。
+                by, board_row = teamlib.identity_clues(
+                    c.get("body") or "")
+                entry = {"value": v["action"],
+                         "head_sha": v.get("sha") or "",
+                         "at": c.get("created_at") or "", "by": by}
+                if board_row is not None and not by:
+                    entry["board_row"] = board_row
+                elif not by:
+                    degraded.append(
+                        f"{repo}#{n} verdict 身份未知 degraded："
+                        "署名/Agent 行/板行号均认不出，不计数"
+                        "不排除，请补署名")
+                verdicts.append(entry)
         pr["verdicts"] = verdicts
     except Exception as e:
         ok = False
@@ -834,6 +843,22 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     else:
         board, heartbeats = [], {}
         degraded.append("未给 repo_root：板/戳未读（git 面跳过）")
+    # verdict 板行号线索反查 owner 补齐 by（muse-ops#500 裁定
+    # 四第三顺位，owner 以活板为准）；查不到保持未知并出声。
+    owners = {r.get("id"): r.get("owner") for r in board or []}
+    for pr in (got["facts"].get("prs") or []):
+        for v in pr.get("verdicts") or []:
+            row_id = v.pop("board_row", None)
+            if row_id is None or v.get("by"):
+                continue
+            owner = owners.get(row_id) or ""
+            if re.fullmatch(teamlib.MEMBER_SHAPE, owner):
+                v["by"] = owner
+            else:
+                degraded.append(
+                    f"{pr.get('repo')}#{pr.get('number')} verdict "
+                    f"身份未知 degraded：板行 {row_id} owner "
+                    f"{owner or '查不到'} 非成员代号，不计数不排除")
     snap = {"version": SNAPSHOT_VERSION, "generated_at": now,
             "generated_at_iso": _iso(now),
             "watermarks": got["watermarks"], "facts": got["facts"],

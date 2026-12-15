@@ -112,7 +112,10 @@ def claimable_pool(obligations, member, now=None):
         return []
     out = []
     for o in obligations or []:
-        if member in (o.get("excluded") or []) or o.get("suspended"):
+        # dissolving 已消解留痕不呈现（muse-ops#500 裁定一、二，
+        # 与 derive.claimable_by 同判据）。
+        if member in (o.get("excluded") or []) or o.get("suspended") \
+                or o.get("dissolving"):
             continue
         if teamlib.confirm_review_block(o, member, now):
             continue
