@@ -447,14 +447,25 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     在 zombie 宽限内亦不报（关单窗口，超宽限由 zombie 报）；
     已有活的无板行检出行（src=ops-issue-norow-*，ops#84 B）
     覆盖同一单时不叠第二张检查行。冷却：同对象久未更新检查行
-    已 done 且检出时刻（meta.detected_at）在本轮静默段内、距今
-    未超 3 小时不再报——板上处置不更新单/PR 的 updated_at，
-    无冷却则检查行一 done 下一巡查即叠新行；静默再满 3 小时
-    仍未更新则再报（新一段）。活的检查行不抑制 finding（与
-    其它 finding 同口径呈现，patrol 落行层按 src 幂等、对象
-    更新后 patrol 自动收尾未认领检查行）。
+    已 done（人工处置，非 patrol 自动收尾）且冷却基准
+    max(meta.detected_at, 检查行 updated 即 done 时刻）在本轮
+    静默段内、距今未超 3 小时不再报——板上处置不更新单/PR
+    的 updated_at，无冷却则检查行一 done 下一巡查即叠新行，
+    检查耗时超 3 小时时只按检出时刻算亦然（by940528-sudo/
+    muse-pings#166 审查必改 2）；done 后静默再满 3 小时仍未
+    更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，
+    对象已更新/转阻塞）不启动冷却：对象更新后新一段静默本就
+    照报，转阻塞后解除阻塞亦不该被收尾时刻压住。活的检查行
+    不抑制 finding（与其它 finding 同口径呈现，patrol 落行层
+    按 src 幂等、对象更新/转阻塞后 patrol 自动收尾未认领
+    检查行——转阻塞收尾靠非阻塞判定排除检查行本身，见下）。
 
-    非阻塞口径：无活行即非阻塞；有活行时，至少一行未被未满足
+    非阻塞口径只看实质活行（排除本检测检查行，审查必改 1：
+    检查行 ready 无 blocked_by，若算进活行则实质行全转阻塞后
+    finding 仍报、ready 检查行永不自动收尾）：无实质活行即
+    非阻塞（无行单或仅检查行照报保 patrol exists 幂等，实质
+    行全 done 的 issue 归 zombie 除外）；有实质活行时，至少
+    一行未被未满足
     前置（blocked_by 文本门控/未 done 行/悬空号）卡住、且不在
     预期等待（not_before 未到含传递等待、窗内广播行、held、
     decide 裁决窗未到）才算非阻塞——全部活行都在阻塞/预期
@@ -535,6 +546,14 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
                 continue
             rows = rows_by_ref.get(ref) or []
             live = [r for r in rows if r["state"] != "done"]
+            substantive = [r for r in rows if not (
+                r.get("src") or "").startswith(
+                STALE_ENTITY_SRC_PREFIX)]
+            # 非阻塞判定只看实质活行：本检测检查行本身不算
+            # （审查必改 1），否则实质行全转阻塞后 finding 仍
+            # 报、ready 检查行永不自动收尾。
+            live_sub = [r for r in substantive
+                        if r["state"] != "done"]
             if any((r.get("src") or "").startswith(
                     "ops-issue-norow-") for r in live):
                 continue  # 已有无板行检查行覆盖，不叠行
@@ -544,28 +563,33 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
                         r.get("src") or "").startswith(
                         STALE_ENTITY_SRC_PREFIX):
                     continue
-                det = teamlib.parse_meta(
-                    r.get("meta") or "").get("detected_at", "")
+                meta = teamlib.parse_meta(r.get("meta") or "")
+                if meta.get("patrol_closed"):
+                    continue  # 自动收尾不启动冷却，见头注
+                det = meta.get("detected_at", "")
+                # 冷却基准 max(检出, done 时刻)（审查必改 2）：
+                # 检查耗时超 3h 时 done 后仍冷却满 3h。
                 if det.isdigit() and updated <= int(det) and \
-                        now - int(det) <= teamlib.STALE_ENTITY_SEC:
+                        now - max(int(det), r.get("updated") or 0) \
+                        <= teamlib.STALE_ENTITY_SEC:
                     cooled = True
                     break
             if cooled:
                 continue  # 本段静默已检查过，冷却内不重复触发
-            substantive = [r for r in rows if not (
-                r.get("src") or "").startswith(
-                STALE_ENTITY_SRC_PREFIX)]
-            if not live and substantive and kind == "issue":
+            if not live_sub and substantive and kind == "issue":
                 # 实质行全 done 的 issue 归 zombie_issue（含宽限
                 # 窗）：宽限内是关单窗口、超宽限 zombie 已报
-                # （covered）。只有本检测检查行 done 不算此形态，
-                # 冷却后静默再满 3h 照常再触发。
+                # （covered）；尚有活检查行时抑制 finding，
+                # patrol 随即自动收尾该 ready 检查行。只有本
+                # 检测检查行 done 不算此形态，冷却后静默再满
+                # 3h 照常再触发。
                 continue
-            if live and all(_row_blocked(r) for r in live):
+            if live_sub and all(_row_blocked(r) for r in live_sub):
                 continue  # 阻塞/预期等待中，非本检测对象
             findings.append({
                 "category": "stale_entity",
-                "row_id": min((r["id"] for r in live), default=None),
+                "row_id": min((r["id"] for r in live_sub),
+                              default=None),
                 "row_ids": sorted(r["id"] for r in rows),
                 "owner": "pool", "ref": ref,
                 "entity_kind": kind,
@@ -576,8 +600,8 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
                     f"非阻塞但最后更新超 "
                     f"{teamlib.STALE_ENTITY_SEC // 3600} 小时"
                     + (f"「{title[:40]}」" if title else "")
-                    + ("，无活板行" if not live else
-                       f"，活行 {'、'.join('#' + str(r['id']) for r in live)}")),
+                    + ("，无实质活板行" if not live_sub else
+                       f"，活行 {'、'.join('#' + str(r['id']) for r in live_sub)}")),
                 "since": updated,
                 "action": "认领检查：先定位是不是工具问题（检测"
                           "漏报、派生/门铃/文员判读错误、状态同步"
