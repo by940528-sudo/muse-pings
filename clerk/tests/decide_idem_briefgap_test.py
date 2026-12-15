@@ -22,6 +22,7 @@ spec = importlib.util.spec_from_loader("team_mod2", _loader)
 team = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(team)
 
+team.contract_decider_for_ref = lambda ref: ("", None)
 T = 1796837700
 UNDER = {"used_pct": "10", "quota_rem": "4000",
          "reset_at": "2026-12-16 20:06 JST"}
@@ -44,6 +45,7 @@ def run_cmd(fn, rows, *a, **kw):
 
     def fake_begin(m, write_stamp=False):
         team.BEGIN_INFO["report"] = dict(UNDER)
+        team.BEGIN_INFO["rows_at_begin"] = rows
         return T
 
     def fake_commit(f, message):
@@ -52,11 +54,14 @@ def run_cmd(fn, rows, *a, **kw):
 
     team.begin, team.commit = fake_begin, fake_commit
     team.print_task_brief = lambda *x, **k: None
+    _orig_cdec = team.contract_decider_for_ref
+    team.contract_decider_for_ref = lambda ref: ("", None)
     try:
         with contextlib.redirect_stdout(out):
             rc = fn(*a, **kw)
     finally:
         team.begin, team.commit, team.print_task_brief = orig
+        team.contract_decider_for_ref = _orig_cdec
     return rc, out.getvalue()
 
 
