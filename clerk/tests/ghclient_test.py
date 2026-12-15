@@ -7,7 +7,13 @@
 不另记）；批量提交重跑幂等（新树同基树不建空提交）；新建分支
 路径（含新树同基树 changed=True）；保留基树既有 mode 不剥
 100755、显式 mode 覆盖、非法 mode 零调用拒绝、基树 truncated
-未显式 mode 拒绝；CLI 缺参/缺键收口非零退出不裸抛；错误步抛
+未显式 mode 拒绝；expect_shas 并发模拟（板行 3364）：备料后
+基树被并发改动报错零写入、全符正常提交（含期望 None 防撞
+并发新建）、不传旧行为不变、truncated 读不到 fail-closed
+（含期望 None 不放行、已读回相符不误拦）、非 blob 条目
+不读作不存在、非法形态零调用拒绝、CLI 清单透传；CLI
+缺参/缺键收口非零
+退出不裸抛；错误步抛
 GhError 不静默跳过；git/ref/ 分桶折叠。
 用法：python3 clerk/tests/ghclient_test.py [-v]"""
 import json
@@ -41,12 +47,13 @@ class FakeGitHub:
     """按 (method, path 后缀) 回放 Git Data 流程，记录每次请求。"""
 
     def __init__(self, tree_sha=NEW_TREE, branch_exists=True,
-                 truncated=False):
+                 truncated=False, extra_tree=()):
         self.opens = []
         self.bodies = []
         self.tree_sha = tree_sha
         self.branch_exists = branch_exists
         self.truncated = truncated
+        self.extra_tree = list(extra_tree)
 
     def open(self, request, timeout=None):
         url = request.full_url
@@ -69,7 +76,8 @@ class FakeGitHub:
                            {"path": "a.md", "mode": "100755",
                             "type": "blob", "sha": "e" * 40},
                            {"path": "b.md", "mode": "100644",
-                            "type": "blob", "sha": "f" * 40}]}),
+                            "type": "blob", "sha": "f" * 40}]
+                       + self.extra_tree}),
             ("POST", "git/trees"): (201, {"sha": self.tree_sha}),
             ("POST", "git/commits"): (201, {"sha": NEW_SHA}),
             ("PATCH", "git/refs/heads/work/x"):
@@ -246,6 +254,137 @@ class GhclientTest(unittest.TestCase):
             self.run_with(fake, lambda: ghclient.batch_commit(
                 REPO, "work/x", {}, "msg"))
         self.assertEqual(fake.opens, [])
+
+    def test_expect_shas_concurrent_change_zero_write(self):
+        # 备料时 a.md 为 0*40，落盘前基树已是 e*40（并发改过）：
+        # 409 报错指出 path/期望/实际，且只有 GET、零写入。
+        fake = FakeGitHub()
+        with self.assertRaises(ghclient.GhError) as ctx:
+            self.run_with(fake, lambda: ghclient.batch_commit(
+                REPO, "work/x", {"a.md": "stale"}, "msg",
+                expect_shas={"a.md": "0" * 40, "b.md": "f" * 40}))
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertEqual(ctx.exception.data["expect_shas_mismatch"],
+                         [{"path": "a.md", "expected": "0" * 40,
+                           "actual": "e" * 40}])
+        self.assertEqual([m for m, _ in fake.opens],
+                         ["GET", "GET", "GET"])
+
+    def test_expect_shas_all_match_commits(self):
+        # 全符（含 c.md 期望 None＝备料时不存在）正常提交；
+        # 核对复用既有基树读，仍 6 次请求零新增 REST；
+        # ref 更新明写 force=False 护核对后窗口。
+        fake = FakeGitHub()
+        result = self.run_with(fake, lambda: ghclient.batch_commit(
+            REPO, "work/x", {"a.md": "x", "c.md": "y"}, "msg",
+            expect_shas={"a.md": "e" * 40, "c.md": None}))
+        self.assertTrue(result["changed"])
+        self.assertEqual(len(fake.opens), 6)
+        self.assertEqual(fake.bodies[5],
+                         {"sha": NEW_SHA, "force": False})
+
+    def test_expect_shas_absent_old_behavior(self):
+        # 不传 expect_shas：旧行为不变，基底已前进也照常覆盖
+        # （向后兼容，核对是调用方 opt-in）。
+        fake = FakeGitHub()
+        result = self.run_with(fake, lambda: ghclient.batch_commit(
+            REPO, "work/x", {"a.md": "stale"}, "msg"))
+        self.assertTrue(result["changed"])
+        self.assertEqual(len(fake.opens), 6)
+
+    def test_expect_shas_truncated_unreadable_fail_closed(self):
+        # truncated 且期望路径读不到：即使显式 mode 绕过 mode
+        # 拒绝，expect 核对仍 fail-closed 零写入。
+        fake = FakeGitHub(truncated=True)
+        with self.assertRaises(ghclient.GhError) as ctx:
+            self.run_with(fake, lambda: ghclient.batch_commit(
+                REPO, "work/x",
+                {"z.md": {"content": "x", "mode": "100644"}}, "msg",
+                expect_shas={"z.md": "1" * 40}))
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertTrue(ctx.exception.data["base_tree_truncated"])
+        self.assertEqual([m for m, _ in fake.opens],
+                         ["GET", "GET", "GET"])
+
+    def test_expect_shas_truncated_none_expect_fail_closed(self):
+        # truncated＋期望 None（备料时不存在）＋显式 mode：
+        # 路径未读回时读不到≠确实不存在，截断面外可能已被
+        # 并发新建，一律 409 零写入，不许 None==None 放行。
+        fake = FakeGitHub(truncated=True)
+        with self.assertRaises(ghclient.GhError) as ctx:
+            self.run_with(fake, lambda: ghclient.batch_commit(
+                REPO, "work/x",
+                {"z.md": {"content": "x", "mode": "100644"}}, "msg",
+                expect_shas={"z.md": None}))
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertTrue(ctx.exception.data["base_tree_truncated"])
+        self.assertEqual(ctx.exception.data["expect_shas_mismatch"],
+                         [{"path": "z.md", "expected": None,
+                           "actual": None}])
+        self.assertEqual([m for m, _ in fake.opens],
+                         ["GET", "GET", "GET"])
+
+    def test_expect_shas_truncated_read_back_match_commits(self):
+        # truncated 但期望路径已读回且 sha 相符：正常提交，
+        # 防 fail-closed 修过头误拦可核对路径。
+        fake = FakeGitHub(truncated=True)
+        result = self.run_with(fake, lambda: ghclient.batch_commit(
+            REPO, "work/x",
+            {"a.md": {"content": "x", "mode": "100755"}}, "msg",
+            expect_shas={"a.md": "e" * 40}))
+        self.assertTrue(result["changed"])
+        self.assertEqual(len(fake.opens), 6)
+
+    def test_expect_shas_non_blob_entry_not_absent(self):
+        # 期望 None 的路径现为 tree/commit 条目：算已存在、
+        # 判不符零写入，不读作不存在（同形漏检）。
+        for entry_type, mode in (("tree", "040000"),
+                                 ("commit", "160000")):
+            fake = FakeGitHub(extra_tree=[
+                {"path": "c.md", "mode": mode,
+                 "type": entry_type, "sha": "9" * 40}])
+            with self.assertRaises(ghclient.GhError) as ctx:
+                self.run_with(fake, lambda: ghclient.batch_commit(
+                    REPO, "work/x", {"c.md": "x"}, "msg",
+                    expect_shas={"c.md": None}))
+            self.assertEqual(ctx.exception.status, 409)
+            self.assertEqual(
+                ctx.exception.data["expect_shas_mismatch"],
+                [{"path": "c.md", "expected": None,
+                  "actual": "9" * 40, "actual_type": entry_type}])
+            self.assertEqual([m for m, _ in fake.opens],
+                             ["GET", "GET", "GET"])
+
+    def test_expect_shas_invalid_rejected_before_any_call(self):
+        fake = FakeGitHub()
+        for bad in (["a.md"], {"a.md": 123}, {"": "e" * 40}):
+            with self.assertRaises(ValueError):
+                self.run_with(fake, lambda bad=bad: ghclient.batch_commit(
+                    REPO, "work/x", {"a.md": "x"}, "msg",
+                    expect_shas=bad))
+        self.assertEqual(fake.opens, [])
+
+    def test_cli_manifest_passes_expect_shas(self):
+        spec = os.path.join(self.tmp.name, "spec.json")
+        with open(spec, "w", encoding="utf-8") as f:
+            json.dump({"repo": REPO, "branch": "work/x",
+                       "files": {"a.md": "stale"}, "message": "msg",
+                       "expect_shas": {"a.md": "0" * 40}}, f)
+        fake = FakeGitHub()
+        rc = self.run_with(
+            fake, lambda: ghclient.main(["ghclient.py", "batch", spec]))
+        self.assertEqual(rc, 1)  # 409 收口非零，不裸抛
+        self.assertEqual([m for m, _ in fake.opens],
+                         ["GET", "GET", "GET"])
+        with open(spec, "w", encoding="utf-8") as f:
+            json.dump({"repo": REPO, "branch": "work/x",
+                       "files": {"a.md": "x"}, "message": "msg",
+                       "expect_shas": {"a.md": "e" * 40}}, f)
+        fake = FakeGitHub()
+        rc = self.run_with(
+            fake, lambda: ghclient.main(["ghclient.py", "batch", spec]))
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(fake.opens), 6)
 
 
 if __name__ == "__main__":
