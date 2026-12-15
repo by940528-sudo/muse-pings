@@ -3425,6 +3425,104 @@ class CommentEscalationTest(unittest.TestCase):
             self.assertEqual(clerk_mod.plan_ops_comment_escalation(
                 ev, [self._row()], self.NOW), [], body)
 
+    def test_ops486_false_positive_chain_no_new_rows(self):
+        # by940528-sudo/muse-ops#509 回归夹具：ops#486 真实误报链
+        # 评论 7731335266→7731423079→7731437799（板行
+        # 3476/3477/3478）。首帖「无停件请裁项」是否定结论；核销帖
+        # 引用条件句「落decide行进池请裁」与「请裁条件未触发」；
+        # 收口帖引用「无停件请裁项」。三帖捕手零新行。
+        chain = (
+            "[bai7] 板行 3437 实施证据\n## 能力缺口\n"
+            "无。GET/POST/PUT/PATCH 四方法 gh.py 均具备，"
+            "无停件请裁项。\nAgent: bai7",
+            "[bai7] 板行 3476 补落行核查：捕手误报，无 decide 行可落。\n"
+            "已读评论 7731335266 全文。其为板行 3437 实施证据帖，"
+            "末节「能力缺口」原文：「无。GET/POST/PUT/PATCH 四方法 "
+            "gh.py 均具备，无停件请裁项。」\n"
+            "对照板行 3437 条件句：「若某helper有gh.py不具备的"
+            "能力,停该件逐条回帖举证并落decide行进池请裁」——评论"
+            "明确回答无能力缺失、无停件请裁项，即请裁条件未触发，"
+            "无待裁事项。故不落空 decide 行；捕手系命中「请裁」"
+            "字面触发误报。\n本行 3476 证据齐后 done 收口。\n"
+            "Agent: bai7",
+            "[bai7] 收口：板行 3476 已 done。依据见上一帖评论 "
+            "7731423079：评论 7731335266 明确「无停件请裁项」，"
+            "捕手误报，无 decide 行可落。\nAgent: bai7",
+        )
+        catcher = self._row(3476, "[补落行] ops#486 评论 7731335266",
+                            src="comment-escalation:ops#486:7731335266")
+        catcher["owner"] = "bai7"
+        for i, body in enumerate(chain):
+            ev = self._ev([self._comment(body, cid=7731335266 + i)])
+            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+                ev, [catcher], self.NOW), [], body)
+        # 正例不误杀：新事项、无对应行的正常请裁仍落行，且新行
+        # 自带点名推进义务段（ops#509 自动行模板）。
+        genuine = "[bai2] 新事项：两方案冲突，请裁定走哪条。"
+        ev = self._ev([self._comment(genuine, cid=60)])
+        actions = clerk_mod.plan_ops_comment_escalation(
+            ev, [self._row()], self.NOW)
+        self.assertEqual(len(actions), 1)
+        self.assertIn("【点名推进义务】", actions[0]["row"]["title"])
+        self.assertIn("先落指名行给该成员", actions[0]["row"]["title"])
+        # 引用条件句不吞同帖引号外真请裁；「无对应行需落行」是
+        # 真请求不被否定支吞。
+        for j, body in enumerate((
+                "[bai7] 引用条件句「落decide行进池请裁」，但本件另有"
+                "新事需落行请 bai5 裁。",
+                "[bai2] 无对应板行，需落行处理此事。",
+                # 无逗号形态的动词性真请求不被否定支吞
+                # （pings#174 一审打回第 2 条）
+                "[bai2] 无对应板行请裁定走哪条。",
+                "[bai2] 没有对应行请裁定走哪条。",
+                "[bai2] 未见覆盖行请裁定走哪条。",
+                "[bai2] 不存在对应板行请裁定走哪条。")):
+            ev = self._ev([self._comment(body, cid=61 + j)])
+            self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+                ev, [self._row()], self.NOW)), 1, body)
+        # 名词性否定结论仍不触发
+        for k, body in enumerate((
+                "[bai2] 无停件请裁项。",
+                "[bai2] 无待裁事项。",
+                "[bai2] 没有请裁事项。",
+                "[bai2] 未见待裁事宜。")):
+            ev = self._ev([self._comment(body, cid=80 + k)])
+            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+                ev, [self._row()], self.NOW), [], body)
+
+    def test_catcher_row_closure_post_structural_no_retrigger(self):
+        # 结构性防自触发（ops#509）：本人就自己名下捕手行的核销/
+        # 收口帖，残留裸「请裁」回指不生成新行；同帖另起强形态
+        # 新请裁照常建行；他人引用同一捕手行不算核销帖。
+        catcher = self._row(3476, "[补落行] ops#486 评论 1",
+                            src="comment-escalation:ops#486:1")
+        catcher["owner"] = "bai7"
+        closure = ("[bai7] 板行 3476 核销收口：原帖请裁字面系回指，"
+                   "事项本身无待办。")
+        ev = self._ev([self._comment(closure, cid=70)])
+        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            ev, [catcher], self.NOW), [])
+        reopened = closure + "另有一新事需落行请 bai5 裁。"
+        ev = self._ev([self._comment(reopened, cid=71)])
+        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            ev, [catcher], self.NOW)), 1)
+        # 同帖另起裸请裁定（另/新事项语境）不被核销判定吞掉
+        # （pings#174 一审打回第 3 条）
+        bare = ("[bai7] 板行 3476 核销：条件未触发。"
+                "另有一新事项请裁定走哪条。")
+        ev = self._ev([self._comment(bare, cid=73)])
+        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            ev, [catcher], self.NOW)), 1)
+        bare2 = ("[bai7] 板行 3476 核销收口。"
+                 "请裁定另一新事项走哪条。")
+        ev = self._ev([self._comment(bare2, cid=74)])
+        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            ev, [catcher], self.NOW)), 1)
+        other = closure.replace("[bai7]", "[bai2]")
+        ev = self._ev([self._comment(other, cid=72)])
+        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            ev, [catcher], self.NOW)), 1)
+
     def test_comment_event_archived_coverage(self):
         # 事件路与扫描路同口径：明写已落行且行已归档、src 已归档，
         # 均不重复建行

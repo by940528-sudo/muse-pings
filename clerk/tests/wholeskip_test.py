@@ -123,6 +123,9 @@ class ApplyRowsTest(unittest.TestCase):
                              ("ready", "check", "patrol-wholeskip",
                               "ops#310"))
             self.assertIn("cron schedule", r["title"])
+            # 自动行自带点名推进义务段（ops#509，pings#174
+            # 一审打回第 1 条：直写 board 不经 BoardWriter）
+            self.assertIn("【点名推进义务】", r["title"])
             self.assertIn("恒定间隔", r["title"])
             self.assertIn("恒定", r["next"])
             self.assertNotIn("戳档位", r["next"])

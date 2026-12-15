@@ -161,6 +161,8 @@ class InboxBoardTest(unittest.TestCase):
         self.assertEqual((r["owner"], r["kind"], r["src"], r["state"]),
                          ("pool", "check", "patrol-stuck", "ready"))
         self.assertIn("inbox/patrol.md", r["title"])
+        # 自动行自带点名推进义务（ops#509）
+        self.assertIn("【点名推进义务】", r["title"])
         # 幂等：仍非空不重落
         act2 = patrol.apply_board(self.board, self.arch, True,
                                   "b" * 64, NOW + 1800)
@@ -296,6 +298,7 @@ class StaleEntityRowTest(unittest.TestCase):
         self.assertEqual(meta["detected_at"], str(NOW))
         self.assertIn("[久未更新检查]", r["title"])
         self.assertIn("工具问题", r["title"])
+        self.assertIn("【点名推进义务】", r["title"])
         # 幂等：同对象活检查行不重落
         acts = patrol.apply_stale_entity_rows(
             self.board, self.arch, self._payload(), NOW + 1800)

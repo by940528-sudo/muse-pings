@@ -143,6 +143,32 @@ SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
 
+# 自动行点名推进处置义务（by940528-sudo/muse-ops#509 板行 3524）：
+# 工具生成的一切自动板行（评论捕手行、巡查 stale/异常行、文员
+# needs-human 与其余自动落行）在行文模板里自带本段，由生成端
+# 机械写入、不靠落行人手写（EXP-0001 确定归代码）。被自动行叫
+# 起来的人处置终点不是核销自己这行，而是事项往前走一步：等
+# 具体成员先落指名行给该成员（消费者是其本人 team next，
+# EXP-0004；「在等谁」按板面/评论实据判，EXP-0006），等外部
+# 条件写明等什么与到期动作（EXP-0007）。生成点统一走
+# with_advance_duty 追加（幂等，已含标记不重复）；存量行不
+# 追溯改写，新规矩自合入后生成的行起生效。
+ADVANCE_DUTY_MARK = "【点名推进义务】"
+AUTO_ROW_ADVANCE_DUTY = (
+    ADVANCE_DUTY_MARK
+    + "办结本行前先判本事项还在等谁：等具体成员的，先落指名行"
+      "给该成员（写清等他做什么）再关本行；等外部条件的，写明"
+      "等什么、到期动作（gate/blocked_by）；只核销本行、事项未"
+      "推进的关行不算处置（by940528-sudo/muse-ops#509）")
+
+
+def with_advance_duty(title):
+    """自动行标题追加点名推进义务段（幂等）。空标题原样返回。"""
+    title = (title or "").strip()
+    if not title or ADVANCE_DUTY_MARK in title:
+        return title
+    return f"{title}；{AUTO_ROW_ADVANCE_DUTY}"
+
 
 def effective_presentation(ob, now=None):
     """义务当前呈现态（板行 3156）：快照标 targeted 但 expand_at

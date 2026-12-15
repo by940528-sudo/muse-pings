@@ -1012,10 +1012,29 @@ _ESCALATION_DONE_RE = re.compile(r"已裁|裁定如下|值日裁定|按裁决授
 
 
 # 否定形态：无需/不需/不用/不必＋落行/请裁是明确的非请求，判读前剥掉；
-# 剥除不跨句读标点，避免吞掉同句后半的真请裁。
+# 剥除不跨句读标点，避免吞掉同句后半的真请裁。无/没有/不存在/
+# 未见＋请裁/待裁（名词性「无停件请裁项」「无待裁事项」，
+# by940528-sudo/muse-ops#509 误报链首帖评论 7731335266）同为
+# 明确非请求一并剥除；该支只认请裁/待裁不认需落行——「无对应行
+# 需落行」是真请求，不得吞。无/没有/不存在/未见支只认名词性
+# 否定结论（请裁项/请裁事项/待裁事项一类）：「无对应板行请裁定
+# 走哪条」是动词性真请求，无逗号形态同样不许吞（pings#174
+# 一审打回第 2 条）。「请裁条件未触发」是核销结论句，不是新
+# 请求，同样剥除。
 _ESCALATION_NEG_RE = re.compile(
     r"(?:无需|无须|不需|不用|不必|不需要)[^。；;，、\n]{0,8}?"
-    r"(?:落行|请裁|请[^。；;，、\n]{0,8}?裁|裁)")
+    r"(?:落行|请裁|请[^。；;，、\n]{0,8}?裁|裁)"
+    r"|(?:无|没有|不存在|未见)[^。；;，、\n]{0,10}?"
+    r"(?:请裁|待裁)(?:项|事项|事宜)"
+    r"|请裁条件未触发|未触发请裁条件")
+
+# 引用语境：行内引号（「」『』“”）内是引用原文（单据验收/停止
+# 规则条件句、原帖措辞），不是作者本人的新请求，判读前剥除
+# （by940528-sudo/muse-ops#509：核销帖引用「…落decide行进池
+# 请裁」条件句再次触发捕手形成自触发链，板行 3477）。作者本人
+# 的请求写在引号外照常触发；整帖只有引号内字面不建行。
+_ESCALATION_QUOTED_RE = re.compile(
+    r"「[^」\n]*」|『[^』\n]*』|“[^”\n]*”")
 
 
 # 裁决段内另起新请裁的强形态：需落行/请…落行/请<人>裁。
@@ -1065,6 +1084,16 @@ _LANDED_ROW_RE = re.compile(
     r"(?:待[^。\n]{0,12}?处置|已覆盖(?![不没无])|覆盖(?![不没无]))")
 
 
+def _escalation_clean(body):
+    """捕手判读前清洗（唯一口径）：引用块/代码块（clean_body）、
+    行内引号引用原文、否定形态、描述性枚举形态逐层剥除，剩下的
+    才是作者本人的请求面。_escalation_hit 与核销帖结构判定共用，
+    两面不许各剥一套。"""
+    text = _ESCALATION_QUOTED_RE.sub("", clean_body(body))
+    return _ESCALATION_DESCRIPTIVE_RE.sub(
+        "", _ESCALATION_NEG_RE.sub("", text))
+
+
 def _escalation_hit(body):
     """评论正文是否含未办结的请裁/需落行形态；引用块、代码块不触发。
 
@@ -1072,10 +1101,11 @@ def _escalation_hit(body):
     常为标题行＋逐项行，逐行判会把逐项行误判为新请裁。取舍：裁决段
     内只有强形态（需落行/请…落行/请<人>裁）才算同帖另起的新请裁，
     裸「请裁」回指不触发；裁决标记之前的行照常判。否定形态
-    （无需/不需/不用/不必＋落行/请裁）与描述性枚举形态
-    （请裁或/请裁、/请裁事项/请裁默认）判读前剥除，不触发。"""
-    text = _ESCALATION_DESCRIPTIVE_RE.sub(
-        "", _ESCALATION_NEG_RE.sub("", clean_body(body)))
+    （无需/不需/不用/不必＋落行/请裁、无…请裁项、请裁条件未
+    触发）、描述性枚举形态（请裁或/请裁、/请裁事项/请裁默认）
+    与行内引号引用原文判读前剥除，不触发
+    （by940528-sudo/muse-ops#509 防自触发）。"""
+    text = _escalation_clean(body)
     in_ruling = False
     for line in text.splitlines():
         if _ESCALATION_DONE_RE.search(line):
@@ -1087,8 +1117,51 @@ def _escalation_hit(body):
     return None
 
 
+# 捕手行核销/收口帖结论标记：结论为条件未触发/误报/已收口。
+_ESCALATION_CLOSURE_RE = re.compile(
+    r"收口|核销|误报|条件未触发|已\s*done|done\s*收口")
+# 核销帖同帖另起新事项的裸请裁（另/新事项语境＋请裁定/请裁决，
+# 或请裁定＋另一/新…）：是新请求不是回指，不算核销帖
+# （pings#174 一审打回第 3 条，静默吞掉即误杀正例）。
+_ESCALATION_NEW_MATTER_RE = re.compile(
+    r"(?:另|新事项|新事)[^。\n]{0,20}?请裁"
+    r"|请裁(?:定|决)[^。\n]{0,12}?(?:另|新)")
+_CITED_ROW_RE = re.compile(r"板行\s*\**(\d+)")
+
+
+def _escalation_self_closure(body, signer, rows):
+    """结构性防自触发（by940528-sudo/muse-ops#509）：同一人就
+    自己名下某捕手行（src=comment-escalation:…）发的核销/收口帖，
+    结论为条件未触发/误报/已收口时，帖中残留的请裁/落行字面是
+    对原事项的回指，不再生成新行——误报链在生成端断掉，不靠被
+    叫起来的人反复核销。判据认板面结构（被引行是捕手行、owner
+    与署名者同人）不靠关键词堆叠；同帖另起强形态新请裁
+    （需落行/请…落行/请<人>裁，清洗后仍在）不算核销帖，照常
+    建行，正例不误杀；同帖另起新事项的裸请裁（另/新事项语境）
+    同样不算核销帖。"""
+    if not signer:
+        return False
+    text = clean_body(body)
+    if not _ESCALATION_CLOSURE_RE.search(text):
+        return False
+    cleaned = _escalation_clean(body)
+    if _ESCALATION_STRONG_RE.search(cleaned):
+        return False
+    if _ESCALATION_NEW_MATTER_RE.search(cleaned):
+        return False
+    by_id = {r.get("id"): r for r in rows}
+    for m in _CITED_ROW_RE.finditer(text):
+        row = by_id.get(int(m.group(1)))
+        if row is None:
+            continue
+        if (row.get("src") or "").startswith("comment-escalation:") \
+                and row.get("owner") == signer:
+            return True
+    return False
+
+
 def _escalation_covered(body, comment_id, rows, archived_ids,
-                        archived_srcs=()):
+                        archived_srcs=(), signer=None):
     if comment_id:
         cid = str(comment_id)
         for r in rows:
@@ -1101,7 +1174,7 @@ def _escalation_covered(body, comment_id, rows, archived_ids,
         rid = next(g for g in m.groups() if g is not None)
         if int(rid) in known:
             return True
-    return False
+    return _escalation_self_closure(body, signer, rows)
 
 
 # ---------- 用户评论 @ 点名自动落行（设计 §2.4 第 5 点，ops#462） ----------
