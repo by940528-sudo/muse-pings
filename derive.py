@@ -246,7 +246,11 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
     （旧 id 方案）过渡判据：id 匹配且认领时刻不早于当前头
     推送（或头推送时刻未知）才算办结当前头；id 不匹配（新
     方案义务遇存量行）时只对 review/re-review/conflict 且
-    同 ref、src 为派生认领行、认领不早于头推送者认办结——
+    同 ref、src 类别与义务 kind 对应（conflict 只认
+    derive-conflict-、review/re-review 只认 derive-review-，
+    异类 done 行不跨类消解，板行 3572 首审必改）、认领不
+    早于头推送者认办结；kind 不在三类（含空）不走过渡
+    （fail-closed，不靠调用方传参）——
     second-review/merge-ready 不走此过渡（approver 判据已
     覆盖，防首审 done 行误挡第二审）。认领早于头推送＝审的
     是旧头，永不挡新头义务（ops#508 行 3503 形态）。"""
@@ -272,13 +276,14 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
             continue
         if subtype in ("second-review", "merge-ready"):
             continue
-        if kind and kind not in ("review", "re-review", "conflict"):
+        if kind not in ("review", "re-review", "conflict"):
             continue
         if not ref or teamlib.normalize_ref(r.get("ref") or "") != \
                 teamlib.normalize_ref(ref):
             continue
-        if not str(r.get("src") or "").startswith(
-                ("derive-review-", "derive-conflict-")):
+        want_src = "derive-conflict-" if kind == "conflict" \
+            else "derive-review-"
+        if not str(r.get("src") or "").startswith(want_src):
             continue
         if pushed is not None and claimed is not None and \
                 claimed >= pushed:

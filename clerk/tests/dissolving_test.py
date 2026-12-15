@@ -454,6 +454,55 @@ class HeadBoundObligationTest(unittest.TestCase):
         self.assertEqual(len(obs), 1)
         self.assertEqual(obs[0]["head_sha"], self.NEW_HEAD)
 
+    def test_legacy_transition_no_cross_kind_block(self):
+        # 板行 3572 首审必改 1：存量过渡按 kind 对应 src，
+        # 异类 done 行不跨类消解义务（两方向），同类仍认
+        # 办结；kind 空不走过渡（fail-closed）。
+        # 方向一：同头 dirty＋存量 review done 行（认领不
+        # 早于头推送）-> conflict 义务照常呈现。
+        facts = {"prs": [pr_facts(
+            repo="by940528-sudo/muse-pings", number=2, author="bai1",
+            head_sha=self.NEW_HEAD, head_pushed_at=OLD,
+            created_at=OLD, mergeable="dirty",
+            mergeable_since=OLD)]}
+        done_review = board_row(
+            id=3606, owner="bai6", state="done", ref="pings#2",
+            src="derive-review-pings-2",
+            meta=f"obligation=legacyrev123;claimed_at={OLD + 60}")
+        r = D.derive(facts, [done_review], [], {}, T)
+        self.assertEqual(
+            len([o for o in r["obligations"]
+                 if o["kind"] == "conflict"]), 1)
+        # 同类存量 conflict done 行仍认办结当前头冲突义务。
+        done_conflict = board_row(
+            id=3607, owner="bai6", state="done", ref="pings#2",
+            kind="conflict", src="derive-conflict-pings-2",
+            meta=f"obligation=legacycon123;claimed_at={OLD + 60}")
+        r = D.derive(facts, [done_conflict], [], {}, T)
+        self.assertEqual(
+            [o for o in r["obligations"]
+             if o["kind"] == "conflict"], [])
+        # 方向二：干净 PR＋存量 conflict done 行 -> review
+        # 义务照常呈现（同类 review 存量行认办结已由
+        # test_derive_same_head_done_not_presented_legacy_
+        # transition 覆盖）。
+        facts2 = {"prs": [pr_facts(
+            repo="by940528-sudo/muse-pings", number=2, author="bai1",
+            head_sha=self.NEW_HEAD, head_pushed_at=OLD,
+            created_at=OLD)]}
+        r = D.derive(facts2, [done_conflict], [], {}, T)
+        self.assertEqual(
+            len([o for o in r["pool"] if o["kind"] == "review"]), 1)
+        # kind 空/异类不走过渡：判据正本 fail-closed。
+        self.assertIsNone(D.done_obligation_row(
+            [done_review], obligation_id="newob123",
+            ref="pings#2", head=self.NEW_HEAD,
+            head_pushed_at=OLD, kind=""))
+        self.assertIsNone(D.done_obligation_row(
+            [done_review], obligation_id="newob123",
+            ref="pings#2", head=self.NEW_HEAD,
+            head_pushed_at=OLD, kind="conflict"))
+
 
 class IdentityTest(unittest.TestCase):
     """验收 5：verdict 身份顺序与未知不回退 login。"""
