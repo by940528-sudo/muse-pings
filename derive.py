@@ -681,11 +681,15 @@ def claimable_by(ob, member, now=None):
     唯一判据——呈现名单即使误含他人也不放行。"""
     # dissolving＝已消解防抖留痕（muse-ops#500 裁定一）：不得
     # 呈现、不可认领，恒拒；防闪烁靠 streak 出现防抖。
-    if member in POOL_EXCLUDED or ob.get("suspended") \
-            or ob.get("dissolving"):
+    if ob.get("suspended") or ob.get("dissolving"):
         return False
+    if member in POOL_EXCLUDED and ob.get("decider") != member:
+        return False  # bai0 池排除，decider=bai0 专属义务除外（A5）
     if not ob.get("pool") or member in ob.get("excluded", []):
         return False
+    _dec = ob.get("decider") or ""
+    if _dec and _dec != "pool" and member != _dec:
+        return False  # decider 专属义务只 decider 本人可认（A5）
     if teamlib.confirm_review_block(ob, member, now):
         return False
     return teamlib.presentation_allows(ob, member, now)
@@ -1086,8 +1090,10 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 notes.append(f"{ref} decide 已由板行 "
                              f"{decide_done[nref].get('id')} 裁决，"
                              "义务消解")
-            elif nref in decide_live:
-                pass  # 板行段 decide 义务呈现，不双份
+            elif nref in decide_live and (
+                    decider == "pool"
+                    or teamlib.row_decider(decide_live[nref]) == decider):
+                pass  # 板行段 decide 义务呈现（decider 对齐才算送达）
             elif decider in ("bai0", "user"):
                 relay.append({"ref": ref, "decider": decider,
                               "question": decide.get("question", ""),
@@ -1103,12 +1109,19 @@ def _candidates(fx, board, contracts, heartbeats, now):
                     ev += (f"；到期默认：{decide['default']}"
                            + ("（已到期，无人接管将由文员执行"
                               "默认并留痕）" if overdue else ""))
+                _directed = decider != "pool"
                 ob = _ob(
-                    "decide", "issue", ref, created, pool=True,
-                    excluded=parties, evidence=ev,
+                    "decide", "issue", ref, created,
+                    assignee=decider if _directed else None,
+                    pool=not _directed,
+                    excluded=parties,
+                    evidence=(f"decider={decider} 专属：{ev}"
+                              if _directed else ev),
                     command=(f"team claim {ref} 落决断行认领裁决"
                              "（认领即唯一裁决者，CAS/gen 防双裁；"
-                             "当事人回避）"),
+                             "当事人回避"
+                             + (f"；只 decider {decider} 本人可认领"
+                                if _directed else "") + "）"),
                     origin=origin, **_hold_susp(ref))
                 ob["due"] = due
                 ob["default"] = decide.get("default") or ""
@@ -1157,6 +1170,15 @@ def _candidates(fx, board, contracts, heartbeats, now):
     # /hold 暂停行（meta hold 非空）义务标 suspended：呈现面可见
     # 挂起原因，但不进池建议/收件箱催办（/ready 清除后恢复）。
     by_id = {r.get("id"): r for r in rows}
+    # 合同 decider 回退（A5 存量行）：板行无 meta decider 但合同
+    # 机读头 decider=baiN 时，呈现按专属定向 decider 本人、不进
+    # 他人池（3485 型送达事故的存量面；认领门正本仍是行 meta）。
+    _contract_decider = {}
+    for c in contracts or []:
+        _d = c.get("decider") or ""
+        if _d and _d not in ("pool", "user"):
+            _contract_decider[teamlib.normalize_ref(
+                f"{c.get('repo')}#{c.get('number')}")] = _d
     for r in rows:
         state = r.get("state")
         if state in ("done", "archived"):
@@ -1201,13 +1223,21 @@ def _candidates(fx, board, contracts, heartbeats, now):
                      "suspend_reason": susp_reason}
             if state in ("ready", "open") and r.get("owner") in (
                     "pool", "", None):
+                _dec = teamlib.row_decider(r) or _contract_decider.get(
+                    teamlib.normalize_ref(r.get("ref") or ""), "")
                 ob = _ob("decide", "board", str(r.get("id")), created,
-                         pool=True, excluded=parties, evidence=ev,
-                         command="认领即唯一裁决者（CAS/gen 防双裁）",
+                         assignee=_dec or None, pool=not _dec,
+                         excluded=parties,
+                         evidence=(f"decider={_dec} 专属：{ev}"
+                                   if _dec else ev),
+                         command=(f"team claim {r.get('id')} 认领裁决"
+                                  f"（只 decider {_dec} 本人可认领）"
+                                  if _dec else
+                                  "认领即唯一裁决者（CAS/gen 防双裁）"),
                          **dsusp)
                 ob["due"] = due
                 ob["default"] = meta_r.get("default", "")
-                ob["decider"] = "pool"
+                ob["decider"] = _dec or "pool"
                 obs.append(ob)
             elif state in ("doing", "claimed") and r.get("owner") \
                     and r.get("owner") != "pool":
@@ -1219,7 +1249,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 ob["claimed_row"] = r.get("id")
                 ob["due"] = due
                 ob["default"] = meta_r.get("default", "")
-                ob["decider"] = "pool"
+                ob["decider"] = teamlib.row_decider(r) or "pool"
                 obs.append(ob)
             continue
         # 审查租约行不另派 work：PR 段 review/re-review 义务已覆盖
