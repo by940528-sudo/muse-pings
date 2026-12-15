@@ -13086,14 +13086,14 @@
    "id": 3348,
    "kind": "review",
    "lease_until": 1797296534,
-   "meta": "dispatched=1797292952;head=f189899",
+   "meta": "dispatched=1797292952;done_at=1797293186;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%233348%20%2Fverdict%20approve%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;head=f189899;verdict=approve;verdict_by=bai7",
    "next": "",
    "owner": "bai7",
    "ref": "pings#161",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[复核][大件第二审] by940528-sudo/muse-pings#161 头f189899c 首审bai1已approve（板行3346）；复核者须非bai1非作者bai11，只审当前头、新头旧审作废；复核通过才合入main并全量检查留证、手动删源分支work/bai11/3335-clerk-done-race读回、证据回帖by940528-sudo/muse-pings#159核板行3335关闭条件；确认归档写路残余（batch_archive吞并发rounds更新、不复活）边界是否另单跟进",
-   "updated": 1797292952,
+   "updated": 1797293186,
    "wo": ""
   },
   {
@@ -13194,7 +13194,7 @@
    "wo": ""
   }
  ],
- "content_hash": "a04566fd4ca7309247c4a15ac77cae53ff2dbbe5a40f377e48f3b1385da55a49",
+ "content_hash": "8669230123647d5cb18d31d0b25a11c119c7560e862c64f5aa81bd95c20a21e2",
  "degraded": [],
  "facts": {
   "branches": [
@@ -15870,8 +15870,8 @@
    },
    {
     "branch": "work/bai4/3312-confirm-reviewer",
-    "head_pushed_at": "2026-12-14T23:24:00Z",
-    "head_sha": "eb8561b54b3fe2fcdeea54f226aeb1bc285d422e",
+    "head_pushed_at": "2026-12-15T00:06:08Z",
+    "head_sha": "84f5140af15d6450c5f96f18201c18092ffba1fa",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -37069,21 +37069,21 @@
    {
     "author": "bai4",
     "base_ref": "main",
-    "checks": null,
-    "checks_error": "503",
-    "checks_head_sha": "eb8561b54b3fe2fcdeea54f226aeb1bc285d422e",
+    "checks": [],
+    "checks_error": "",
+    "checks_head_sha": "84f5140af15d6450c5f96f18201c18092ffba1fa",
     "created_at": "2026-12-14T21:57:14Z",
     "head_branch": "work/bai4/3312-confirm-reviewer",
-    "head_pushed_at": "2026-12-14T23:24:00Z",
-    "head_sha": "eb8561b54b3fe2fcdeea54f226aeb1bc285d422e",
-    "mergeable": "dirty",
-    "mergeable_since": "2026-12-14T23:45:01Z",
+    "head_pushed_at": "2026-12-15T00:06:08Z",
+    "head_sha": "84f5140af15d6450c5f96f18201c18092ffba1fa",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-15T00:06:10Z",
     "merged_at": "",
     "number": 158,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai4] 派生第二审确认复核适格：原复核者定向呈现+claim硬拒（by940528-sudo/muse-ops#482 板行3312）",
-    "updated_at": "2026-12-14T23:45:01Z",
+    "updated_at": "2026-12-15T00:06:10Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/158",
     "verdicts": [
      {
@@ -37189,67 +37189,32 @@
    {
     "author": "bai11",
     "base_ref": "main",
-    "checks": [
-     {
-      "at": "2026-12-14T23:45:52Z",
-      "conclusion": "success",
-      "head_sha": "f189899c81010cab2c385b07790f5728c57afac4",
-      "id": 152126276034,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49422457204/job/152126276034"
-     },
-     {
-      "at": "2026-12-14T23:45:52Z",
-      "conclusion": "success",
-      "head_sha": "f189899c81010cab2c385b07790f5728c57afac4",
-      "id": 152126155686,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49422457175/job/152126155686"
-     },
-     {
-      "at": "2026-12-14T23:44:38Z",
-      "conclusion": "success",
-      "head_sha": "f189899c81010cab2c385b07790f5728c57afac4",
-      "id": 152125570626,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49422279281/job/152125570626"
-     },
-     {
-      "at": "2026-12-14T23:41:08Z",
-      "conclusion": "success",
-      "head_sha": "f189899c81010cab2c385b07790f5728c57afac4",
-      "id": 152123629942,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49421733781/job/152123629942"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "f189899c81010cab2c385b07790f5728c57afac4",
+    "checks_head_sha": "",
     "created_at": "2026-12-14T23:24:03Z",
     "head_branch": "work/bai11/3335-clerk-done-race",
     "head_pushed_at": "2026-12-14T23:23:42Z",
     "head_sha": "f189899c81010cab2c385b07790f5728c57afac4",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-15T00:03:34Z",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-15T00:06:13Z",
+    "merged_at": "2026-12-15T00:06:13Z",
     "number": 161,
     "repo": "by940528-sudo/muse-pings",
-    "state": "open",
+    "state": "closed",
     "title": "[bai11][板行3335] 文员 CAS 配对修复：计轮等元数据更新不得复活已 done 行",
-    "updated_at": "2026-12-15T00:03:34Z",
+    "updated_at": "2026-12-15T00:06:13Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/161",
     "verdicts": [
      {
       "at": "2026-12-14T23:44:01Z",
       "by": "bai1",
+      "head_sha": "f189899c",
+      "value": "approve"
+     },
+     {
+      "at": "2026-12-15T00:06:05Z",
+      "by": "bai7",
       "head_sha": "f189899c",
       "value": "approve"
      }
@@ -42388,8 +42353,8 @@
    }
   ]
  },
- "generated_at": 1797293058,
- "generated_at_iso": "2026-12-15T00:04:18Z",
+ "generated_at": 1797293185,
+ "generated_at_iso": "2026-12-15T00:06:25Z",
  "heartbeats": {
   "bai0": {
    "at": 1797290531,
@@ -42428,12 +42393,12 @@
    "used_pct": 45
   },
   "bai11": {
-   "at": 1797292165,
+   "at": 1797293116,
    "brief_gap": null,
    "brief_ver": "61",
    "degraded": false,
    "next_interval_min": 15,
-   "quota_rem": 4803,
+   "quota_rem": 4445,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v49",
@@ -42538,7 +42503,7 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 3,
+   "check-runs": 2,
    "comments": 2,
    "commits": 2,
    "contents": 7,
@@ -42550,27 +42515,26 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 10,
+   "by940528-sudo/muse-pings": 9,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
    "200": 15,
    "403": 1,
-   "404": 5,
-   "503": 1
+   "404": 5
   },
   "changed": {
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 2463,
+  "elapsed_ms": 2875,
   "errors": 0,
-  "total": 22
+  "total": 21
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -42588,10 +42552,10 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "last_remaining": 4461,
+  "last_remaining": 4417,
   "last_reset": 1797295241,
-  "last_used": 539,
-  "total": 22
+  "last_used": 583,
+  "total": 21
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -43014,11 +42978,6 @@
      "type": "board"
     },
     {
-     "ref": "#3348",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#3349",
      "state": "ready",
      "type": "board"
@@ -43055,9 +43014,9 @@
     "by940528-sudo": 2
    },
    "obligations": 35,
-   "pool": 24,
+   "pool": 25,
    "proposals": {},
-   "suspended": 1
+   "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
@@ -43067,7 +43026,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "048f0ad4cd5b85a1495f8f02075308a5172d2f892d38238b6841e84ceae7afb6",
+ "shadow_hash": "43a026c91a21e12060b335faa5d94e7e0ca0d08c8cb7fc390428f3cf770457ca",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -43090,7 +43049,7 @@
     }
    },
    "shown": true,
-   "streak": 441
+   "streak": 442
   },
   "09943794c461": {
    "absent": 0,
@@ -43113,7 +43072,7 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -43136,7 +43095,7 @@
     }
    },
    "shown": true,
-   "streak": 703
+   "streak": 704
   },
   "18d0423c7092": {
    "absent": 0,
@@ -43159,10 +43118,10 @@
     }
    },
    "shown": true,
-   "streak": 268
+   "streak": 269
   },
   "22a568e087d0": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai4",
     "command": "合入目标分支解冲突后推新头",
@@ -43190,7 +43149,7 @@
     "assignee": "bai6",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797280400.0,
-    "evidence": "卡住 1 件：板行 3293；最老已等 210 分钟",
+    "evidence": "卡住 1 件：板行 3293；最老已等 213 分钟",
     "excluded": [],
     "id": "38c0aa87f017",
     "kind": "unblock",
@@ -43205,7 +43164,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "4041c2cd4f04": {
    "absent": 0,
@@ -43228,7 +43187,7 @@
     }
    },
    "shown": true,
-   "streak": 244
+   "streak": 245
   },
   "41566ed566e6": {
    "absent": 0,
@@ -43251,7 +43210,7 @@
     }
    },
    "shown": true,
-   "streak": 1470
+   "streak": 1471
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -43274,7 +43233,7 @@
     }
    },
    "shown": true,
-   "streak": 196
+   "streak": 197
   },
   "462d7e107582": {
    "absent": 0,
@@ -43297,7 +43256,7 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43320,7 +43279,7 @@
     }
    },
    "shown": true,
-   "streak": 703
+   "streak": 704
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -43343,7 +43302,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "6a564dea3075": {
    "absent": 0,
@@ -43366,10 +43325,10 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "71f5df9bf3e3": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai7",
     "claimed_row": 3348,
@@ -43416,7 +43375,7 @@
     }
    },
    "shown": true,
-   "streak": 125
+   "streak": 126
   },
   "9906dee9cc18": {
    "absent": 0,
@@ -43439,7 +43398,7 @@
     }
    },
    "shown": true,
-   "streak": 157
+   "streak": 158
   },
   "9a73156ed37b": {
    "absent": 0,
@@ -43471,7 +43430,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43494,7 +43453,7 @@
     }
    },
    "shown": true,
-   "streak": 867
+   "streak": 868
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43517,7 +43476,7 @@
     }
    },
    "shown": true,
-   "streak": 268
+   "streak": 269
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43540,7 +43499,7 @@
     }
    },
    "shown": true,
-   "streak": 684
+   "streak": 685
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43563,7 +43522,7 @@
     }
    },
    "shown": true,
-   "streak": 643
+   "streak": 644
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43586,7 +43545,7 @@
     }
    },
    "shown": true,
-   "streak": 1806
+   "streak": 1807
   },
   "b3970c5cadca": {
    "absent": 0,
@@ -43594,7 +43553,7 @@
     "assignee": "bai0",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797286394.0,
-    "evidence": "卡住 1 件：板行 3261；最老已等 111 分钟",
+    "evidence": "卡住 1 件：板行 3261；最老已等 113 分钟",
     "excluded": [],
     "id": "b3970c5cadca",
     "kind": "unblock",
@@ -43609,7 +43568,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43632,7 +43591,7 @@
     }
    },
    "shown": true,
-   "streak": 712
+   "streak": 713
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43655,7 +43614,7 @@
     }
    },
    "shown": true,
-   "streak": 868
+   "streak": 869
   },
   "bbd5312bf13f": {
    "absent": 0,
@@ -43678,7 +43637,7 @@
     }
    },
    "shown": true,
-   "streak": 190
+   "streak": 191
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -43701,7 +43660,7 @@
     }
    },
    "shown": true,
-   "streak": 1471
+   "streak": 1472
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -43724,7 +43683,7 @@
     }
    },
    "shown": true,
-   "streak": 304
+   "streak": 305
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43747,7 +43706,7 @@
     }
    },
    "shown": true,
-   "streak": 684
+   "streak": 685
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43770,7 +43729,7 @@
     }
    },
    "shown": true,
-   "streak": 2119
+   "streak": 2120
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -43793,7 +43752,7 @@
     }
    },
    "shown": true,
-   "streak": 684
+   "streak": 685
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43816,7 +43775,7 @@
     }
    },
    "shown": true,
-   "streak": 197
+   "streak": 198
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43839,7 +43798,7 @@
     }
    },
    "shown": true,
-   "streak": 1221
+   "streak": 1222
   },
   "f63e1da71bdc": {
    "absent": 0,
@@ -43862,41 +43821,39 @@
     }
    },
    "shown": true,
-   "streak": 260
+   "streak": 261
   },
   "fca5868ec744": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "team claim by940528-sudo/muse-pings#158 认领后先留接审、审当前头",
-    "created_at": 1797290640.0,
-    "evidence": "打回后新头待复审（超时扩呈现：全体适格成员可认领）",
+    "created_at": 1797293168.0,
+    "evidence": "打回后新头待复审",
     "excluded": [
      "bai4"
     ],
-    "expand_at": 1797292440,
+    "expand_at": 1797294968,
     "id": "fca5868ec744",
     "kind": "re-review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/158",
     "pool": true,
-    "presentation": "expanded",
+    "presentation": "targeted",
     "presented_to": [
      "bai1",
      "bai2",
-     "bai11",
-     "bai7",
-     "bai8"
+     "bai7"
     ],
     "subtype": "",
-    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
-    "suspended": true,
+    "suspend_reason": "",
+    "suspended": false,
     "target": {
      "ref": "by940528-sudo/muse-pings#158",
      "type": "pr"
     }
    },
    "shown": true,
-   "streak": 48
+   "streak": 49
   }
  },
  "version": 1,
@@ -43906,7 +43863,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-14T19:45:40Z",
   "by940528-sudo/muse-ops": "2026-12-14T23:58:03Z",
-  "by940528-sudo/muse-pings": "2026-12-15T00:04:00Z",
+  "by940528-sudo/muse-pings": "2026-12-15T00:06:13Z",
   "by940528-sudo/muse-trpg": "2026-12-14T23:30:26Z"
  }
 }
