@@ -292,7 +292,9 @@ class WorldbuildCountsTest(unittest.TestCase):
 
 class BatchCommitTest(unittest.TestCase):
     """板行 3268：batch_commit 固定 5 次 REST/批（与文件数无关），
-    ref 撞并发重读分支头只重试一次。"""
+    ref 撞并发重读分支头只重试一次。板行 3354：带 expect_shas
+    时每轮多读 1 次基树核对 snapshot sha，不符回 409 零写入，
+    ref 撞并发重试轮重新核对（不带旧核对落盘）。"""
 
     def _fake_api(self, ref_statuses):
         calls = []
@@ -337,6 +339,87 @@ class BatchCommitTest(unittest.TestCase):
                 "msg")
         self.assertEqual(st, 200)
         self.assertEqual(len(calls), 10)
+    def _fake_api_tree(self, tree_entries, ref_statuses):
+        calls = []
+
+        def fake(method, repo, path, body=None):
+            calls.append((method, path, body))
+            if path.startswith("git/ref/heads/"):
+                return 200, {"object": {"sha": "a" * 40}}
+            if path.startswith("git/commits/"):
+                return 200, {"tree": {"sha": "b" * 40}}
+            if path.startswith("git/trees/"):
+                return 200, {"tree": tree_entries}
+            if path == "git/trees":
+                return 201, {"sha": "c" * 40}
+            if path == "git/commits":
+                return 201, {"sha": "d" * 40}
+            if path.startswith("git/refs/heads/"):
+                return ref_statuses.pop(0), {}
+            raise AssertionError(path)
+
+        return calls, fake
+
+    def test_expect_shas_match_six_rest(self):
+        tree = [{"path": "board/9.tsv", "type": "blob", "sha": "s9"}]
+        calls, fake = self._fake_api_tree(tree, [200])
+        with mock.patch.object(transport, "call_api", fake):
+            st, _ = transport.batch_commit(
+                "by940528-sudo/muse-pings", "main",
+                [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
+                "msg", expect_shas={"board/9.tsv": "s9"})
+        self.assertEqual(st, 200)
+        self.assertEqual(len(calls), 6)  # 5 + 基树核对 1
+
+    def test_expect_shas_mismatch_409_zero_write(self):
+        # 快照后并发 rounds 更新已落（基树 sha 变）：409 且不建
+        # tree/commit、不动 ref，stale 副本不覆盖。
+        tree = [{"path": "board/9.tsv", "type": "blob", "sha": "s9new"}]
+        calls, fake = self._fake_api_tree(tree, [200])
+        with mock.patch.object(transport, "call_api", fake):
+            st, data = transport.batch_commit(
+                "by940528-sudo/muse-pings", "main",
+                [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
+                "msg", expect_shas={"board/9.tsv": "s9"})
+        self.assertEqual(st, 409)
+        self.assertEqual(data["expect_shas_mismatch"], ["board/9.tsv"])
+        paths = [path for _m, path, _b in calls]
+        self.assertNotIn("git/trees", paths)
+        self.assertNotIn("git/commits", paths)
+        self.assertFalse(any(p.startswith("git/refs/") for p in paths))
+
+    def test_expect_shas_rechecked_after_ref_conflict(self):
+        # 第一轮核对通过但 ref 撞并发；重试轮基树已变（并发更新
+        # 落在两轮之间）须重新核对并 409，不带旧核对落盘。
+        trees = [[{"path": "board/9.tsv", "type": "blob", "sha": "s9"}],
+                 [{"path": "board/9.tsv", "type": "blob",
+                   "sha": "s9new"}]]
+        calls = []
+
+        def fake(method, repo, path, body=None):
+            calls.append(path)
+            if path.startswith("git/ref/heads/"):
+                return 200, {"object": {"sha": "a" * 40}}
+            if path.startswith("git/commits/"):
+                return 200, {"tree": {"sha": "b" * 40}}
+            if path.startswith("git/trees/"):
+                return 200, {"tree": trees.pop(0)}
+            if path == "git/trees":
+                return 201, {"sha": "c" * 40}
+            if path == "git/commits":
+                return 201, {"sha": "d" * 40}
+            if path.startswith("git/refs/heads/"):
+                return 422, {}
+            raise AssertionError(path)
+
+        with mock.patch.object(transport, "call_api", fake):
+            st, _ = transport.batch_commit(
+                "by940528-sudo/muse-pings", "main",
+                [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
+                "msg", expect_shas={"board/9.tsv": "s9"})
+        self.assertEqual(st, 409)
+        self.assertEqual(
+            sum(1 for p in calls if p.startswith("git/trees/")), 2)
 
     def test_step_failure_no_blind_retry(self):
         calls = []

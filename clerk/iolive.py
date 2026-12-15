@@ -33,8 +33,17 @@
 
 行文件读写：读走调用方给的快照（rows＋shas，与 team read_state 同形），
 写走 transport.put_contents(REPO, board/<id>.tsv, dump_row, msg, sha)。
+- 归档同窗（板行 3354）：归档是整批「写副本＋删原件」，同样必须
+  带 snapshot sha 核对——旧路以快照行内容整批覆盖＋删除、不核 sha，
+  快照与落盘之间并发的 rounds 等 meta 更新会被 stale 归档副本吞掉
+  （不复活、但更新丢失）。现行：batch entries 附 expect_shas，落盘层
+  对基树/本地文件核对，不符回 409 且零写入；本层重读现行行（仍
+  done 才归档）以新内容＋新 sha 只重试一次。逐行回退路径同口径：
+  删原件 CAS 撞 409 时重读合并重写副本，不拿新 sha 直接删。无
+  snapshot sha 的行不归档（failed 出声），不无条件覆盖。
 """
 import hashlib
+import inspect
 import os
 import re
 import sys
@@ -250,6 +259,124 @@ class BoardWriter:
         if status in (200, 201):
             return status, fresh
         return status, None
+
+    def _call_batch_archive(self, batch_archive, entries, msg, expect):
+        """调传输 batch_archive 并传 expect_shas（板行 3354）。传输
+        不支持 expect_shas 形参时回 (409, 原因) 零写入——核不了
+        snapshot sha 的整批覆盖不许落盘（fail-closed），不降级成
+        旧的无条件覆盖。"""
+        try:
+            params = inspect.signature(batch_archive).parameters
+        except (TypeError, ValueError):
+            params = {}
+        if "expect_shas" not in params and not any(
+                v.kind == inspect.Parameter.VAR_KEYWORD
+                for v in params.values()):
+            return CONFLICT_STATUS, "batch-archive-no-expect-sha"
+        return batch_archive(self.repo, entries, msg, expect_shas=expect)
+
+    def _archive_batch(self, batch_archive, batch_rows, shas):
+        """整批归档（板行 3354）：entries 以快照行内容＋snapshot
+        sha 核对落盘；撞 409（快照后有行被并发改过）时逐行重读
+        现行行，仍 done 的以新内容＋新 sha 只重试一次（并发
+        rounds 等 meta 更新随副本保留、不被 stale 快照吞掉），
+        已非 done／读不到的行不归档、进 failed 出声。无 snapshot
+        sha 的行不进批。返回 (成功行 id 列表, [(行 id, 状态/原因)])。"""
+        pending, failed_detail = [], []
+        for r in batch_rows:
+            sha = shas.get(f"{self.board_dir_name}/{r['id']}.tsv")
+            if not sha:
+                failed_detail.append((r["id"], "archive-no-snapshot-sha"))
+            else:
+                pending.append((r, sha))
+        for attempt in range(2):
+            if not pending:
+                break
+            entries, expect = [], {}
+            for r, sha in pending:
+                entries.append((f"{self.archive_dir_name}/{r['id']}.tsv",
+                                teamlib.dump_row(r)))
+                board_path = f"{self.board_dir_name}/{r['id']}.tsv"
+                entries.append((board_path, None))
+                expect[board_path] = sha
+            ids = [r["id"] for r, _sha in pending]
+            msg = (f"{COMMIT_PREFIX} archive batch {len(ids)} rows\n\n"
+                   + " ".join(f"#{i}" for i in ids))
+            st, _data = self._call_batch_archive(
+                batch_archive, entries, msg, expect)
+            if st in (200, 201):
+                return ids, failed_detail
+            if st != CONFLICT_STATUS or attempt == 1:
+                failed_detail.extend((i, st) for i in ids)
+                return [], failed_detail
+            # 409：重读合并后只重试一次。重读行仍 done 才以新内容
+            # 归档；状态已变（被重开等）或读不到的不动原件。
+            retry = []
+            for r, _sha in pending:
+                fresh, fresh_sha = self._read_current(
+                    f"{self.board_dir_name}/{r['id']}.tsv")
+                if (fresh is None or fresh.get("id") != r["id"]
+                        or not fresh_sha):
+                    failed_detail.append((r["id"], "archive-reread-failed"))
+                elif fresh.get("state") != "done":
+                    failed_detail.append(
+                        (r["id"], "archive-no-longer-done"))
+                else:
+                    retry.append((fresh, fresh_sha))
+            pending = retry
+        return [], failed_detail
+
+    def _archive_one(self, row, shas):
+        """逐行归档回退（无 batch_archive 的传输，板行 3354 同
+        口径）：先写归档副本再删原件；删原件 CAS（snapshot sha）
+        撞 409 时重读现行行，仍 done 才以新内容重写副本（副本已
+        存在则带其 sha 覆盖 stale 副本）后以新 sha 删，只重试
+        一次——不拿新 sha 直接删、吞并发更新。无 snapshot sha
+        不归档。返回 (成功 bool, 失败状态/原因或 None)。"""
+        board_path = f"{self.board_dir_name}/{row['id']}.tsv"
+        archive_path = f"{self.archive_dir_name}/{row['id']}.tsv"
+        cur, cur_sha = row, shas.get(board_path)
+        if not cur_sha:
+            return False, "archive-no-snapshot-sha"
+        dele = getattr(self.transport, "delete_contents", None)
+        if dele is None:
+            return False, "no-delete-transport"
+        msg = f"{COMMIT_PREFIX} archive #{row['id']}"
+        archive_sha = None
+        for attempt in range(2):
+            content = teamlib.dump_row(cur)
+            st, _ = self.transport.put_contents(
+                self.repo, archive_path, content, msg, archive_sha)
+            if st == 422 and archive_sha is None:
+                # 归档副本已存在：读回核对，内容不同（stale 副本）
+                # 带其 sha 覆盖，相同则幂等继续删原件。
+                _old, archive_sha = self._read_current(archive_path)
+                if not archive_sha:
+                    return False, st
+                if teamlib.dump_row(_old) != content:
+                    st, _ = self.transport.put_contents(
+                        self.repo, archive_path, content, msg, archive_sha)
+                    if st not in (200, 201):
+                        return False, st
+            elif st not in (200, 201):
+                return False, st
+            st2, _ = dele(self.repo, board_path, msg, cur_sha)
+            if st2 in (200, 201):
+                return True, None
+            if st2 != CONFLICT_STATUS or attempt == 1:
+                return False, st2
+            fresh, fresh_sha = self._read_current(board_path)
+            if fresh is None or fresh.get("id") != row["id"] \
+                    or not fresh_sha:
+                return False, "archive-reread-failed"
+            if fresh.get("state") != "done":
+                return False, "archive-no-longer-done"
+            cur, cur_sha = fresh, fresh_sha
+            # 下一轮重写副本须带副本现行 sha（首轮新建的副本 sha
+            # 本层拿不到，读回取；读不到则下一轮 put 无 sha 撞
+            # 422 后再读回覆盖，仍不吞更新）。
+            _old, archive_sha = self._read_current(archive_path)
+        return False, CONFLICT_STATUS
 
     def apply(self, actions, rows, shas, now):
         """执行 plan 动作里带结构化载荷的部分（row=新建行，update=改行）。
@@ -471,57 +598,25 @@ class BoardWriter:
                         else:
                             batch_rows.append(r)
                     if batch_rows:
-                        entries = []
+                        ok_ids, batch_failed = self._archive_batch(
+                            batch_archive, batch_rows, shas)
+                        ok_set = set(ok_ids)
                         for r in batch_rows:
-                            entries.append(
-                                (f"{self.archive_dir_name}/{r['id']}.tsv",
-                                 teamlib.dump_row(r)))
-                            entries.append(
-                                (f"{self.board_dir_name}/{r['id']}.tsv",
-                                 None))
-                        ids = [r["id"] for r in batch_rows]
-                        msg = (f"{COMMIT_PREFIX} archive batch "
-                               f"{len(ids)} rows\n\n"
-                               + " ".join(f"#{i}" for i in ids))
-                        st, _ = batch_archive(self.repo, entries, msg)
-                        if st in (200, 201):
-                            for r in batch_rows:
+                            if r["id"] in ok_set:
                                 rows.remove(r)
                                 del by_id[r["id"]]
                                 self.archived_ids.add(r["id"])
                                 written.append(r["id"])
                                 archived.append(r["id"])
-                        else:
-                            # 整批原子失败：无一行被移走，全部进
-                            # failed 出声，下一轮攒批重规划重试。
-                            for r in batch_rows:
-                                failed.append(r["id"])
-                                failed_detail.append((r["id"], st))
+                        for rid, st in batch_failed:
+                            failed.append(rid)
+                            failed_detail.append((rid, st))
                     continue
                 row = by_id.get(a["archive"])
                 if row is None or row["state"] != "done":
                     failed.append(a["archive"])
                     continue
-                # 先写归档副本再删原件，任一步失败下轮重试幂等。
-                msg = f"{COMMIT_PREFIX} archive #{row['id']}"
-                st, _ = self.transport.put_contents(
-                    self.repo, f"{self.archive_dir_name}/{row['id']}.tsv",
-                    teamlib.dump_row(row), msg, None)
-                ok = st in (200, 201, 422)  # 422：归档副本已存在
-                st2 = None
-                if ok:
-                    dele = getattr(self.transport, "delete_contents", None)
-                    if dele is None:
-                        ok = False
-                    else:
-                        path = f"{self.board_dir_name}/{row['id']}.tsv"
-                        st2, _ = dele(self.repo, path, msg, shas.get(path))
-                        if st2 == CONFLICT_STATUS:
-                            # 删原件撞并发改动：重读新 sha 只重试一次
-                            _cur, fresh_sha = self._read_current(path)
-                            if fresh_sha:
-                                st2, _ = dele(self.repo, path, msg, fresh_sha)
-                        ok = st2 in (200, 201)
+                ok, fail_st = self._archive_one(row, shas)
                 if ok:
                     rows.remove(row)
                     del by_id[row["id"]]
@@ -530,8 +625,8 @@ class BoardWriter:
                     archived.append(row["id"])
                 else:
                     failed.append(row["id"])
-                    if st2 is not None:
-                        failed_detail.append((row["id"], st2))
+                    if fail_st is not None:
+                        failed_detail.append((row["id"], fail_st))
                 continue
             payload = a.get("row") or a.get("update")
             if not payload or not a.get("writes"):
@@ -703,10 +798,24 @@ class LocalTransport:
             return 404, {}
         return 200, {}
 
-    def batch_archive(self, repo, entries, message):
+    def batch_archive(self, repo, entries, message, expect_shas=None):
         """影子整批归档（板行 3268）：entries 同 live 口径
         [(path, content|None)]，本地逐文件落盘、workflow 统一
-        提交，影子板与 live 归档结果同形。"""
+        提交，影子板与 live 归档结果同形。expect_shas（板行
+        3354）：落盘前逐一核对本地文件 blob sha，任一不符回
+        409 且零写入，与 live 基树核对同口径。"""
+        for path, expect in (expect_shas or {}).items():
+            dest = os.path.join(self.root, path)
+            try:
+                with open(dest, "rb") as f:
+                    data = f.read()
+            except FileNotFoundError:
+                return CONFLICT_STATUS, {}
+            actual = hashlib.sha1(
+                b"blob " + str(len(data)).encode() + b"\0"
+                + data).hexdigest()
+            if actual != expect:
+                return CONFLICT_STATUS, {}
         for path, content in entries:
             if content is None:
                 self.delete_contents(repo, path, message)
@@ -715,14 +824,18 @@ class LocalTransport:
         return 200, {}
 
     def get_contents(self, repo, path):
-        """影子重读：本地文件即当前行，sha 不适用回 None（本地写
-        不带 sha 校验、不会撞 409，此口仅为与 live 传输同形）。"""
+        """影子重读：本地文件即当前行，sha 由文件字节现算 blob
+        sha（板行 3354：归档 409 重读合并要拿新 sha 重试，与
+        live Contents GET 同形）。"""
         dest = os.path.join(self.root, path)
         try:
-            with open(dest, encoding="utf-8") as f:
-                return 200, f.read(), None
+            with open(dest, "rb") as f:
+                data = f.read()
         except FileNotFoundError:
             return 404, None, None
+        sha = hashlib.sha1(
+            b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+        return 200, data.decode("utf-8"), sha
 
     # 影子 issue 侧：关单/评论只落
     # root/clerk-issues-shadow/<仓短名>/<号>.json（S1：全仓同号

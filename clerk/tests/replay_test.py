@@ -912,8 +912,9 @@ class IoLiveTest(unittest.TestCase):
             def put_contents(self, repo, path, content, message, sha=None):
                 raise AssertionError("批路径不许逐行 put")
 
-            def batch_archive(self, repo, entries, message):
-                self.calls.append((entries, message))
+            def batch_archive(self, repo, entries, message,
+                              expect_shas=None):
+                self.calls.append((entries, message, expect_shas))
                 return self.status, {}
 
         def done_row(rid):
@@ -927,9 +928,13 @@ class IoLiveTest(unittest.TestCase):
                  "draft": None, "archive": rid} for rid in (9, 10, 11)]
         ft = BatchTransport()
         w = iolive.BoardWriter(ft)
-        res = w.apply(acts, [done_row(r) for r in (9, 10, 11)], {}, NOW_I)
+        snap_shas = {f"board/{r}.tsv": f"sha{r}" for r in (9, 10, 11)}
+        res = w.apply(acts, [done_row(r) for r in (9, 10, 11)],
+                      snap_shas, NOW_I)
         self.assertEqual(len(ft.calls), 1)
-        entries, msg = ft.calls[0]
+        entries, msg, expect = ft.calls[0]
+        # 板行 3354：整批必须带 snapshot sha 核对，不无条件覆盖
+        self.assertEqual(expect, snap_shas)
         self.assertEqual([p for p, _c in entries],
                          ["board-archive/9.tsv", "board/9.tsv",
                           "board-archive/10.tsv", "board/10.tsv",
@@ -943,7 +948,8 @@ class IoLiveTest(unittest.TestCase):
 
         ft2 = BatchTransport(status=422)
         w2 = iolive.BoardWriter(ft2)
-        res2 = w2.apply(acts, [done_row(r) for r in (9, 10, 11)], {}, NOW_I)
+        res2 = w2.apply(acts, [done_row(r) for r in (9, 10, 11)],
+                        snap_shas, NOW_I)
         self.assertEqual(res2["archived"], [])
         self.assertEqual(sorted(res2["failed"]), [9, 10, 11])
         self.assertEqual(len(res2["rows"]), 3)
