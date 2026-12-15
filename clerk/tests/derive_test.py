@@ -246,6 +246,18 @@ class ConflictTest(unittest.TestCase):
         self.assertEqual(len(conflict), 1)
         self.assertFalse(D.claimable_by(conflict[0], "bai1"))
 
+    def test_claimed_conflict_withdraws_from_pool(self):
+        facts = {"prs": [pr(mergeable="dirty", mergeable_since=OLD)]}
+        board = [{"id": 7, "owner": "bai11", "state": "doing",
+                  "title": "[冲突] 认领", "kind": "conflict",
+                  "ref": "by940528-sudo/muse-pings#1",
+                  "src": "derive-conflict-pings-1",
+                  "updated": NOW, "lease_until": NOW + 3600}]
+        r = run(facts, board=board,
+                heartbeats={"bai1": {"at": NOW - 7200}})
+        self.assertNotIn("conflict", kinds(r["pool"]))
+        self.assertIn("conflict", kinds(r["inbox"]["bai11"]))
+
 
 class ReviewChainTest(unittest.TestCase):
     def test_changes_rework_then_new_head_rereview(self):

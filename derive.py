@@ -786,9 +786,21 @@ def _candidates(fx, board, contracts, heartbeats, now):
             # 转池不夺作者收件箱（3D）：作者恒为 assignee（义务在
             # 作者收件箱按紧急度呈现），转池后 pool 另开认领面供
             # 他人接手，作者在池面 excluded 防重复认领语义。
+            claimed_c = next(
+                (r for r in rows
+                 if r.get("state") not in ("done", "archived")
+                 and teamlib.normalize_ref(r.get("ref") or "")
+                 == teamlib.normalize_ref(ref)
+                 and (r.get("kind") == "conflict"
+                      or (r.get("src") or "").startswith(
+                          "derive-conflict-"))
+                 and r.get("owner") not in (None, "", "pool", author)),
+                None)
             obs.append(_ob(
                 "conflict", "pr", ref, since,
-                assignee=author or None, pool=to_pool,
+                assignee=(claimed_c["owner"] if claimed_c
+                          else author or None),
+                pool=to_pool and claimed_c is None,
                 subtype="merge-conflict", excluded=[author] if to_pool else [],
                 evidence=(f"mergeable=dirty base={pr.get('base_ref')}"
                           + ("（作者缺席/久等已转池，他人可认领接手）"

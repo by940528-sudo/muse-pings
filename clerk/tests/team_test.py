@@ -471,6 +471,52 @@ class ConfirmReviewClaimTest(unittest.TestCase):
                 self.run_ref_claim(me, T - 1)
 
 
+class ConflictClaimRefTest(unittest.TestCase):
+    """板行 3456：conflict 池义务 claim 入口；同 ref 挂起审查
+    并存时认领 conflict 不被挡，作者 excluded。"""
+
+    def run_claim(self, me):
+        rows = []
+        orig = (team.begin, team.commit, team.print_task_brief)
+        obs = [
+            {"id": "ob-rev", "kind": "review", "pool": True,
+             "target": {"type": "pr", "ref": "ops#465"},
+             "excluded": ["bai1"], "suspended": True,
+             "suspend_reason": "冲突，解冲突后恢复审查建议"},
+            {"id": "ob-conf", "kind": "conflict", "pool": True,
+             "target": {"type": "pr", "ref": "ops#465"},
+             "excluded": ["bai1"], "suspended": False}]
+        def fake_begin(m, write_stamp=False):
+            team.BEGIN_INFO["report"] = dict(QuotaGateTest.UNDER)
+            team.BEGIN_INFO["rows_at_begin"] = rows
+            return T
+        team.begin = fake_begin
+        team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+        team.print_task_brief = lambda *a, **k: None
+        import doorbell
+        orig_world = doorbell.world_inbox_full
+        doorbell.world_inbox_full = (
+            lambda root, m, t: {"pool": obs[1:], "suspended": obs[:1]})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_claim_ref(me, "ops#465")
+        finally:
+            doorbell.world_inbox_full = orig_world
+            team.begin, team.commit, team.print_task_brief = orig
+        return rc, rows
+
+    def test_conflict_claimable_despite_suspended_review(self):
+        rc, rows = self.run_claim("bai11")
+        self.assertEqual(rc, 0)
+        self.assertEqual((rows[0]["owner"], rows[0]["kind"],
+                          rows[0]["state"]),
+                         ("bai11", "conflict", "doing"))
+
+    def test_conflict_author_excluded(self):
+        with self.assertRaises(team.BusinessError):
+            self.run_claim("bai1")
+
+
 class FetchRefStatusTest(unittest.TestCase):
     """fetch_ref_status 异常路径（bai1 审 PR #17 打回项）：pulls 端点
     抛异常时不得 UnboundLocalError，状态按 issues 端点降级返回，
