@@ -681,10 +681,25 @@ def row_excluded(row):
     return out
 
 
+def row_decider(row):
+    """decide 行专属裁决者（meta decider，by940528-sudo/muse-ops#505
+    一档-A5）：合法 bai 代号才认，缺失/非法返回 ""（池裁决）。"""
+    d = parse_meta((row or {}).get("meta") or "").get("decider", "")
+    return d if re.fullmatch(MEMBER_SHAPE, d or "") else ""
+
+
 def decide_block(row, me):
-    """decide 行当事人门：me 是当事人返回可读拒绝理由，否则 None。"""
+    """decide 行认领门（唯一判据，claim/next 池呈现/derive 共用）：
+    带 meta decider 的专属行只有 decider 本人可认领（A5）；其余
+    当事人（parties＋src＋author）回避。me 被拦返回理由，否则 None。"""
     if (row or {}).get("kind") != "decide":
         return None
+    decider = row_decider(row)
+    if decider and me != decider:
+        return (f"#{row['id']} 是 decider={decider} 专属 decide 行，"
+                f"你（{me}）不是 decider，认领门硬拦截：claim 拒绝。"
+                f"专属裁决只由 {decider} 本人认领裁定，不进池代裁、"
+                f"不走到期默认。")
     parties = row_parties(row)
     if me in parties:
         return (f"#{row['id']} 是 decide 决断行，你（{me}）在当事人名单"
@@ -1458,12 +1473,14 @@ def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
             and stamp_fresh and quota_ok)
 
 
-def claim_pool_block(member, row_owner):
+def claim_pool_block(member, row_owner, row=None):
     """认领硬拦（by940528-sudo/muse-ops#361）：bai0 不认领池任务。
     池行（owner=pool）对 bai0 返回拒绝理由；点名行（owner 已是
     bai0 本人，专属裁决／dev→main 触发实装／用户当面点名）与
     其余成员一律放行返回 None。呈现层排除（AUTO_ASSIGN_EXCLUDED
     ＋pool_split）之外，claim 动作本身同口径硬拦，不靠呈现自觉。"""
+    if row is not None and row_decider(row) == member:
+        return None  # decider 专属行对本人等同点名行（A5 送达面）
     if member in AUTO_ASSIGN_EXCLUDED and row_owner == "pool":
         return (f"{member} 不认领池任务（bai0 自动档位，"
                 "by940528-sudo/muse-ops#361）：池行留池等池内成员认领；"

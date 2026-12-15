@@ -110,10 +110,14 @@ def claimable_pool(obligations, member, now=None):
     teamlib.confirm_review_block：呈现名单误含非原复核者
     时未超时也不可见，不只靠名单数据正确性（板行 3308
     实证即呈现名单含非原复核者被机械放行）。"""
-    if member in teamlib.AUTO_ASSIGN_EXCLUDED:
-        return []
     out = []
     for o in obligations or []:
+        _dec = o.get("decider") or ""
+        if _dec and _dec != "pool" and member != _dec:
+            continue  # decider 专属义务不进他人池呈现（A5）
+        if member in teamlib.AUTO_ASSIGN_EXCLUDED \
+                and _dec != member:
+            continue  # bai0 不接池，decider=bai0 专属除外
         # dissolving 已消解留痕不呈现（muse-ops#500 裁定一、二，
         # 与 derive.claimable_by 同判据）。
         if member in (o.get("excluded") or []) or o.get("suspended") \

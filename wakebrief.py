@@ -102,6 +102,8 @@ def _ob_line(ob, now=None):
     if ob.get("suspended") and ob.get("suspend_reason"):
         line += f"｜挂起：{ob['suspend_reason']}"
     if ob.get("kind") == "decide":
+        if ob.get("decider") and ob["decider"] != "pool":
+            line += f"｜decider={ob['decider']} 专属"
         if ob.get("due"):
             line += f"｜到期 {int(ob['due'])}"
         if ob.get("default"):
@@ -223,7 +225,9 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
     mine.sort(key=lambda r: (0 if teamlib.is_user_mention_row(r) else 1,
                              {"doing": 0, "review": 1, "ready": 2}
                              .get(r.get("state"), 3), r.get("id") or 0))
-    pool_obs = [] if me == "bai0" else list(pool or ())
+    pool_obs = ([o for o in pool or ()
+                 if (o.get("decider") or "") == me]
+                if me == "bai0" else list(pool or ()))
     relay_lines = render_relay_page(relay, rows, now)
     if not (mine or inbox or pool_obs or relay_lines or extra):
         return [FIRST_LINE + " 无义务：落心跳确认即收轮。"]
@@ -241,9 +245,13 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
                  [["  " + _ob_line(ob, now),
                    "    " + origin_line(obligation=ob)]
                   for ob in inbox or ()])
-    if me == "bai0":
+    if me == "bai0" and not pool_obs:
         pool_seg = (["-- 池接活段：不适用（bai0 不认领池任务，"
-                     "只办点名行与转达清单） --"], [])
+                     "只办点名行、decider=bai0 专属行与转达清单） --"],
+                    [])
+    elif me == "bai0":
+        pool_seg = (["-- decider=bai0 专属行（本人认领裁决） --"],
+                    [["  " + _ob_line(ob, now)] for ob in pool_obs])
     else:
         pool_seg = (["-- 池里可认领 --"] if pool_obs else [],
                     [["  " + _ob_line(ob, now)] for ob in pool_obs])

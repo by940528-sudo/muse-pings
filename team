@@ -91,12 +91,16 @@
 
 子命令：next / add / claim / done / dispatch / cancel / retype / note / gate /
 correct-meta / reap / quota / doctor
-add --kind decide --owner pool --parties baiN[,baiM] [--due <epoch|YYYY-MM-DD
-HH:MM JST|+4h> --default <默认裁定>] [--no-default]（by940528-sudo/muse-ops#348）：
-决断落 decide 池行，认领即唯一裁决者（CAS/gen 防双裁）；当事人（--parties
-声明＋发起人 src＋meta author）claim 硬拒；pool ready 到期无人认领且带
---default 时 reap 机械执行默认（置 done、meta defaulted 留痕），--no-default
-（bai0 专属/无先例首例）或无默认不翻转、只标 due_alerted 升级提示。
+add --kind decide --owner pool --parties baiN[,baiM] [--decider baiN]
+[--due <epoch|YYYY-MM-DD HH:MM JST|+4h> --default <默认裁定>] [--no-default]
+（by940528-sudo/muse-ops#348、#505 一档-A5）：决断落 decide 池行，认领即
+唯一裁决者（CAS/gen 防双裁）；当事人（--parties 声明＋发起人 src＋meta
+author）claim 硬拒；带 --decider 的专属行（bai0 专属裁定等）只有 decider
+本人可 claim、进 decider 本人 next 收件箱不进他人池呈现（bai0 本人认领
+不受池行硬拦），且不走到期默认（与 --default 互斥、自动 no_default）；
+无 decider 的 pool ready 行到期无人认领且带 --default 时 reap 机械执行
+默认（置 done、meta defaulted 留痕），--no-default 或无默认不翻转、只标
+due_alerted 升级提示。
 add 幂等键（C4）：指名行自动派生 meta.idem（对象＋ref＋标题摘要），--idem
 显式给键；同键已有未 done 行合并提示拒绝新建（催原行，--supersedes 除外），
 done 办结同键未 done 行批量销账留痕。
@@ -224,7 +228,7 @@ DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # �
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 BOARD_HDR = teamlib.BOARD_HDR
 
-TEAM_VER = "v54"  # 脚本版本：戳行 team_ver 由门铃心跳写本机克隆版号；v54＝by940528-sudo/muse-ops#310 板行 3392 删除清单第 5 项（恒定间隔其余 15/bai0 45，删 next_interval_min √t 机算/戳行/NEXT_INTERVAL_MIN 机读行/模板档位自切，√t 保留引擎路由/claim 额度门，戳 TTL 与心跳过期按身份常量）（原 v53 号与 main 的 by940528-sudo/muse-ops#465 板行 3462 撞号，同步 main 解冲突顺延 v54）；v53＝by940528-sudo/muse-ops#465 板行 3462 复核适格推头者排除（worldio/ghread 头提交署名取 head_pusher、derive.review_excluded 作者＋推头者＋首审唯一判据进义务 excluded 与定向呈现、claim 现查硬拒推头者且池审查行全覆盖、add --excluded 落行机读名单 teamlib.row_excluded 与 next 呈现同调）；v52＝by940528-sudo/muse-ops#304 板行 3456 conflict 池义务 claim 入口（claim <ref> 认领 conflict 落租约行撤池、同 ref 挂起审查不挡、作者 excluded/防双接/额度门同口径，derive 见冲突租约行撤池定向）；v51＝by940528-sudo/muse-ops#310 板行 2705 删除清单四项退役（LLM 写存活戳路径删、门铃脚本心跳为唯一写戳路径且 round_gap/team_ver/rest 打点随心跳迁移；claim 续租删、续期靠分支推送/team note/dispatch；学习差集打印与 brief_gap 删、next 紧凑呈现不读 BRIEF；退避不断戳文案删、心跳与档位解耦；15/45 档位逻辑未删、待 decide 裁定）；v50＝by940528-sudo/muse-ops#482 板行 3312 派生第二审确认复核适格（derive 识别原复核者定向呈现、teamlib.confirm_review_block 唯一判据、claim ref/板行号两路未超时他人硬拒明示、超时扩呈现）；v49＝by940528-sudo/muse-ops#486 板行 3212 连接器侧 REST 打点入戳（connector_gh 共享 helper 三 CLI 形态＋大写 flag 形态 --data/--data-file/--include-status/--accept/--raw 两位置＋未知 flag 拒收、--install 薄 shim、team_transport auth_label 明示、doctor 连接器打点只读 WARN 环；解冲突保留 ops#310 v47 写路降耗与 v48 条目原文）；v48＝by940528-sudo/muse-ops#304 板行 1490 Phase 3 子单 3D unblock/conflict/decide 全量上线（derive 板行 decide 义务＋当事人排除/认领撤池、unblock 聚合板行与合同 needs 链、conflict 转池保作者收件箱＋touches 重叠冲突、合同 decide 机读头接线＋到期默认文员执行留痕、wo_done/issue_opened/pr_open/pr_closed/row_done 谓词补齐与合同 lint 谓词库对齐、依赖图随 world 快照呈现、team next 派生呈现扩 unblock/decide、team claim <ref> 可认领合同 decide 落决断行）；v47＝by940528-sudo/muse-ops#310 板行 3270 team 写路 REST 降耗（免重复 BRIEF/rate_limit/戳 GET/branches/本地现算，quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退 /rate_limit 查询）；v46＝by940528-sudo/muse-ops#487 板行 3213 ghclient 共享入口＋route_bucket git/ref 折叠；v45＝by940528-sudo/muse-ops#492 板行 3258 窗内广播行作 blocker 时下游不报 blocker_idle、expected_waiting 广播项带下游清单（超 24h 恢复报警）；v44＝by940528-sudo/muse-ops#305 板行 1491 Phase 3 删文员关键词正则/文本关联/landing 催办硬编码、checked_owner 身份缺失落 pool（v43＝by940528-sudo/muse-ops#297 板行 3156 派生评审扩呈现判读带 now 核 expand_at（teamlib.presentation_allows 唯一判据，next 呈现/门铃池过滤/claim 同调，快照 targeted 但 expand_at 已过即按 expanded 放行适格成员，excluded/bai0 恒排除不变）；v42＝板行 3117 二审标记整类修法（teamlib 首标记核心词归一：[复审]/[复核/二审]/[二审·重落]/裸「复核」等变体同认第二审，is_first 同步对齐；team add/retype 对 kind=review 标题含第二审语义但标记未识别当场提示）；v41＝by940528-sudo/muse-ops#300 板行 3053 删 stuck 两型 PR 判据与 row_author 标题推断（只认 meta author 机械键，derive 义务替代呈现，QUERY_SCHEMA_VER=8）；v40＝by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关 review-chain-mode 与文员落行判读生成器（评审链派生单轨：next 收件箱/池认领恒派生，clerk 不再预落待审/返工/复审/CI 返工/审催行，存量行收尾与对账其余职责保留）；v39＝板行 2816 裁定 A（by940528-sudo/muse-pings#132）存量引用型 meta 订正命令 correct-meta（白名单 superseded_by/rewired_to/supersedes/rewired_from、CAS 写 gen 不动、--reason 链接出处必填、corrected_* 留痕、目标存在/互指/禁自指成环/no-op 硬拒、互指豁免显式参数记 meta、done 行可订正）；v38＝by940528-sudo/muse-ops#462 用户评论 @ 点名行（clerk 无署名判据落行、next 续航包/池呈现置顶）；v37＝by940528-sudo/muse-ops#437 板行 2422 REST 打点（team_transport 收口分桶计数＋本机计数文件按限额窗滚动＋戳尾 rest_delta/rest_used/rest_rem 增量捎带＋文员/worldbuild 计数随既有提交捎带，打点零新增 REST）；v36＝by940528-sudo/muse-ops#297 评审链派生驱动切换（next 收件箱呈现＋本地现算兜底、team claim <ref> 池认领落租约行撤池、30 分钟超时扩呈现、冲突挂起呈现；clerk/review-chain-mode=legacy 回滚文员落行）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
+TEAM_VER = "v55"  # 脚本版本：戳行 team_ver 由门铃心跳写本机克隆版号；v55＝by940528-sudo/muse-ops#505 板行 3490 一档-A5 decider 认领门＋送达呈现（add --decider 落 meta decider、teamlib.row_decider/decide_block 唯一判据 claim/claim-ref/池呈现同调、derive 板行与合同 decide 不再硬编码 decider=pool 进池而定向 decider 本人收件箱、合同 relay 只被 decider 对齐的活行抑制、bai0 本人认领专属行不受池行硬拦、decider 行不走到期默认）；v54＝by940528-sudo/muse-ops#310 板行 3392 删除清单第 5 项（恒定间隔其余 15/bai0 45，删 next_interval_min √t 机算/戳行/NEXT_INTERVAL_MIN 机读行/模板档位自切，√t 保留引擎路由/claim 额度门，戳 TTL 与心跳过期按身份常量）（原 v53 号与 main 的 by940528-sudo/muse-ops#465 板行 3462 撞号，同步 main 解冲突顺延 v54）；v53＝by940528-sudo/muse-ops#465 板行 3462 复核适格推头者排除（worldio/ghread 头提交署名取 head_pusher、derive.review_excluded 作者＋推头者＋首审唯一判据进义务 excluded 与定向呈现、claim 现查硬拒推头者且池审查行全覆盖、add --excluded 落行机读名单 teamlib.row_excluded 与 next 呈现同调）；v52＝by940528-sudo/muse-ops#304 板行 3456 conflict 池义务 claim 入口（claim <ref> 认领 conflict 落租约行撤池、同 ref 挂起审查不挡、作者 excluded/防双接/额度门同口径，derive 见冲突租约行撤池定向）；v51＝by940528-sudo/muse-ops#310 板行 2705 删除清单四项退役（LLM 写存活戳路径删、门铃脚本心跳为唯一写戳路径且 round_gap/team_ver/rest 打点随心跳迁移；claim 续租删、续期靠分支推送/team note/dispatch；学习差集打印与 brief_gap 删、next 紧凑呈现不读 BRIEF；退避不断戳文案删、心跳与档位解耦；15/45 档位逻辑未删、待 decide 裁定）；v50＝by940528-sudo/muse-ops#482 板行 3312 派生第二审确认复核适格（derive 识别原复核者定向呈现、teamlib.confirm_review_block 唯一判据、claim ref/板行号两路未超时他人硬拒明示、超时扩呈现）；v49＝by940528-sudo/muse-ops#486 板行 3212 连接器侧 REST 打点入戳（connector_gh 共享 helper 三 CLI 形态＋大写 flag 形态 --data/--data-file/--include-status/--accept/--raw 两位置＋未知 flag 拒收、--install 薄 shim、team_transport auth_label 明示、doctor 连接器打点只读 WARN 环；解冲突保留 ops#310 v47 写路降耗与 v48 条目原文）；v48＝by940528-sudo/muse-ops#304 板行 1490 Phase 3 子单 3D unblock/conflict/decide 全量上线（derive 板行 decide 义务＋当事人排除/认领撤池、unblock 聚合板行与合同 needs 链、conflict 转池保作者收件箱＋touches 重叠冲突、合同 decide 机读头接线＋到期默认文员执行留痕、wo_done/issue_opened/pr_open/pr_closed/row_done 谓词补齐与合同 lint 谓词库对齐、依赖图随 world 快照呈现、team next 派生呈现扩 unblock/decide、team claim <ref> 可认领合同 decide 落决断行）；v47＝by940528-sudo/muse-ops#310 板行 3270 team 写路 REST 降耗（免重复 BRIEF/rate_limit/戳 GET/branches/本地现算，quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退 /rate_limit 查询）；v46＝by940528-sudo/muse-ops#487 板行 3213 ghclient 共享入口＋route_bucket git/ref 折叠；v45＝by940528-sudo/muse-ops#492 板行 3258 窗内广播行作 blocker 时下游不报 blocker_idle、expected_waiting 广播项带下游清单（超 24h 恢复报警）；v44＝by940528-sudo/muse-ops#305 板行 1491 Phase 3 删文员关键词正则/文本关联/landing 催办硬编码、checked_owner 身份缺失落 pool（v43＝by940528-sudo/muse-ops#297 板行 3156 派生评审扩呈现判读带 now 核 expand_at（teamlib.presentation_allows 唯一判据，next 呈现/门铃池过滤/claim 同调，快照 targeted 但 expand_at 已过即按 expanded 放行适格成员，excluded/bai0 恒排除不变）；v42＝板行 3117 二审标记整类修法（teamlib 首标记核心词归一：[复审]/[复核/二审]/[二审·重落]/裸「复核」等变体同认第二审，is_first 同步对齐；team add/retype 对 kind=review 标题含第二审语义但标记未识别当场提示）；v41＝by940528-sudo/muse-ops#300 板行 3053 删 stuck 两型 PR 判据与 row_author 标题推断（只认 meta author 机械键，derive 义务替代呈现，QUERY_SCHEMA_VER=8）；v40＝by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关 review-chain-mode 与文员落行判读生成器（评审链派生单轨：next 收件箱/池认领恒派生，clerk 不再预落待审/返工/复审/CI 返工/审催行，存量行收尾与对账其余职责保留）；v39＝板行 2816 裁定 A（by940528-sudo/muse-pings#132）存量引用型 meta 订正命令 correct-meta（白名单 superseded_by/rewired_to/supersedes/rewired_from、CAS 写 gen 不动、--reason 链接出处必填、corrected_* 留痕、目标存在/互指/禁自指成环/no-op 硬拒、互指豁免显式参数记 meta、done 行可订正）；v38＝by940528-sudo/muse-ops#462 用户评论 @ 点名行（clerk 无署名判据落行、next 续航包/池呈现置顶）；v37＝by940528-sudo/muse-ops#437 板行 2422 REST 打点（team_transport 收口分桶计数＋本机计数文件按限额窗滚动＋戳尾 rest_delta/rest_used/rest_rem 增量捎带＋文员/worldbuild 计数随既有提交捎带，打点零新增 REST）；v36＝by940528-sudo/muse-ops#297 评审链派生驱动切换（next 收件箱呈现＋本地现算兜底、team claim <ref> 池认领落租约行撤池、30 分钟超时扩呈现、冲突挂起呈现；clerk/review-chain-mode=legacy 回滚文员落行）；v35＝by940528-sudo/muse-ops#384 板行 2411 supersede 机械 rewiring（add --supersedes 同 commit 改写未 done 下游 blocked_by、ref 同单校验＋--supersedes-cross-ref-reason 跨单豁免、自指/成环整单拒、blocked_resolved 沿 superseded_by 链判 successor）；v34＝by940528-sudo/muse-ops#415 板行 2353 硬依赖门控挂审查行（teamlib.hard_dep_warnings/review_done_block 唯一判据，team add/gate 与文员 /blocked 同调提示改挂、审查行 done 时 PR 未合入拒解锁下游）；v33＝by940528-sudo/muse-ops#379 板行 2365 僵尸单巡检（stuck 新增 zombie_issue：板行全 done 超 3 小时 issue 仍 open 即报，按 ref 聚合不限 kind，判读走 xrepo open_issues 快照零新增 REST，撤旧 done 行逐 ref 查询与 24h-30d 窗，QUERY_SCHEMA_VER=7）；v32＝by940528-sudo/muse-ops#379 板行 2330 纯等待机械拦截（add/gate not_before 超 3 小时硬拒绝、用户批准长等带出处豁免，teamlib.check_not_before 唯一判据；stuck 新增 long_pure_wait/stale_unblocked，QUERY_SCHEMA_VER=6）；v31＝by940528-sudo/muse-ops#309 租约推送续期/stale-lease 影子一周再自动送回池/degraded 全量（teamlib.lease_verdict/degraded_verdict 判据唯一正本，derive/team/clerk 三面同口径，world metrics/stale-lease-shadow.json 留档）；v30＝by940528-sudo/muse-ops#308 唤醒简报切换（wakebrief 续航包/空轮一行/bai0 池段不适用/转达攒页，TEAM_WAKE_BRIEF=full 回滚全文；v29＝门铃与 bai0 自动档位（by940528-sudo/muse-ops#307/#361，已合入 main））；v28＝by940528-sudo/muse-ops#302 斜杠命令 /hold /ready /close /handoff /done human:（held 行 meta hold：reap 改派/租约回收/SLA 跳过、fmt_row 呈现、claim 清 hold；命令执行在 clerk）；v27＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1，add --broadcast 入口、next 池呈现归接不了、patrol/stuck 24h 内 expected_waiting 单列超龄再报、QUERY_SCHEMA_VER=5）；v26＝by940528-sudo/muse-ops#286 板行 1808（team gate 原地补门控＋meta not_before 预期等待：claim/next/stuck 同口径、dangling_block 跳 done、全名 ref 规范化、QUERY_SCHEMA_VER=4）；v25＝fetch 显式 refspec（单分支克隆裸 fetch 不更新 origin/stamps，戳视图冻结致 round_gap 累计/brief_gap 永不清除，2026-12-13 bai8 实测；teamlib.fetch_args 唯一实现，team/clerk/worldio/worldbuild 同口径）；v24＝by940528-sudo/muse-ops#350（未设 TEAM_SESSION 时会话号取本机稳定会话文件、显式值仍互拦、稳定源不可用确定性回退不随机）；v23＝by940528-sudo/muse-ops#348（decide kind/due+default/当事人门/到期默认＋C4 幂等键＋B6 brief_gap）；v22＝ops#261 Phase 0（next「你在卡别人」段＋板行 branch/next/wo 三列＋team note＋stuck blocker_idle 判据，QUERY_SCHEMA_VER=3）；v21＝戳过期自适应（已超 √t 线者 2 小时、其余 1 小时：teamlib.stamp_ttl_sec 唯一实现，stamp_stale／pick_new_owner／quota 视图／teamgraph stamp_fresh 同口径，用户 2026-12-12 定）；v20＝ops#203 reap 防误伤三项（改派前二次读戳断言、同 ref 自派链推进中只 nudge 不改派不退 pool、离线摘要「被改派走」全量置顶不截断）；v19＝ops#196 预定任务 15/45 档位机算自切（teamlib.next_interval_min＋next 输出 NEXT_INTERVAL_MIN 机读行＋戳行 next_interval_min；正文模板 team-next-task.md）；v18＝ops#131 stuck 两型判据（打回无人返工／新头无人复审：ghread 带时刻判读＋头时刻、teamgraph.pr_findings、QUERY_SCHEMA_VER=2）；v17＝查询面第 4 步（stuck/load/chain＋五命令 --json 全量、schema 定版 QUERY_SCHEMA_VER=1）；v16＝查询面第 3 步（find：ghread GitHub 只读唯一入口，fetch_ref_status 抽取转调）；v15＝查询面第 2 步（show：只读快照 boardsnap＋历史 boardhist＋teamquery，零写）；v14＝派单标记（team dispatch）＋待收口段＋带标记行租约回收豁免（6 小时上限）＋row_note 续租文案改对（ops#121）；v13＝戳迁 stamps 分支＋BRIEF 直读 ops 正本＋学习回执机械化
 
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
@@ -1346,7 +1350,8 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
         if meta_r.get("defaulted") == "1":
             continue
         default = meta_r.get("default", "")
-        if default and meta_r.get("no_default") != "1":
+        _decider = teamlib.row_decider(r)
+        if default and meta_r.get("no_default") != "1" and not _decider:
             r["state"] = "done"
             r["lease_until"] = 0
             r["holder"] = ""
@@ -1365,11 +1370,14 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
             meta_r["due_alerted"] = "1"
             r["meta"] = teamlib.fmt_meta(meta_r)
             changed.add(r["id"])
-            why = ("声明 --no-default（bai0 专属/无先例首例）"
+            why = (f"decider={_decider} 专属裁定不走默认"
+                   if _decider else
+                   "声明 --no-default（bai0 专属/无先例首例）"
                    if meta_r.get("no_default") == "1" else "未带默认裁定")
             changes.append(
                 f"⚠ decide 行 #{r['id']} 已到期且{why} -> 不走默认，"
-                f"行留池等非当事人认领裁决")
+                + (f"等 decider {_decider} 本人认领裁决" if _decider
+                   else "行留池等非当事人认领裁决"))
     # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
     # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
     # 2×T1 仍无动作 -> 退回 pool（gen+1）。戳过期者走上面的改派规则。
@@ -1474,6 +1482,9 @@ def fmt_row(r, by_id=None):
             _bits.append(f"默认：{_m['default']}")
         if _m.get("no_default") == "1":
             _bits.append("不走默认")
+        _dec = teamlib.row_decider(r)
+        if _dec:
+            _bits.append(f"decider={_dec} 专属（只 {_dec} 可认领）")
         _p = teamlib.row_parties(r)
         if _p:
             _bits.append("当事人回避：" + "、".join(_p))
@@ -1550,7 +1561,12 @@ def pool_split(pool_rows, me, qn, t, members=None):
     ok, no = [], []
     for r in pool_rows:
         reason = None
-        if me in teamlib.AUTO_ASSIGN_EXCLUDED:
+        _dec = teamlib.row_decider(r)
+        if _dec and _dec == me and not teamlib.decide_block(r, me):
+            reason = None  # decider 专属行对本人等同点名行（A5）
+        elif _dec and _dec != me:
+            reason = f"decider={_dec} 专属 decide 行（只 {_dec} 可认领）"
+        elif me in teamlib.AUTO_ASSIGN_EXCLUDED:
             reason = "bai0 不接池行（只走点名行）"
         elif me in teamlib.row_excluded(r):
             reason = "涉事排除（meta excluded 点名本人，不可认领）"
@@ -1565,7 +1581,7 @@ def pool_split(pool_rows, me, qn, t, members=None):
             reason = (f"预期等待：not_before "
                       f"{fmt_jst(teamlib.not_before(r), '%m-%d %H:%M')} "
                       "JST 后再认领")
-        elif over:
+        elif over and _dec != me:
             reason = "你已超软档（停接池行新活）"
         if reason:
             no.append((r, reason))
@@ -1706,7 +1722,9 @@ def cmd_next(me):
         _extra.extend("  [我被卡住] " + fmt_row(r, by_id)
                       for r in mine_blocked)
         _pool_obs = [{
-            "kind": "review" if is_review_row(r) else "work",
+            "kind": ("decide" if r.get("kind") == "decide" else
+                     "review" if is_review_row(r) else "work"),
+            "decider": teamlib.row_decider(r),
             "target": {"type": "pr" if is_review_row(r) and r.get("ref")
                        else "board",
                        "ref": r["ref"] if is_review_row(r) and r.get("ref")
@@ -1724,6 +1742,13 @@ def cmd_next(me):
             _extra.append(f"  [派生收件箱 degraded] {e}（回退板行呈现）")
         if _derived is not None:
             _inbox_obs = _derived["mine"]
+            _mine_decide_rows = {
+                str((o.get("target") or {}).get("ref"))
+                for o in _inbox_obs if o.get("kind") == "decide"
+                and (o.get("target") or {}).get("type") == "board"}
+            _pool_obs = [o for o in _pool_obs
+                         if str(o.get("board_id"))
+                         not in _mine_decide_rows]
             _pool_obs = merge_pool_presentation(
                 _pool_obs, _derived["pool"],
                 _derived.get("pool_all_refs"))
@@ -2052,7 +2077,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             kind="", due_text="", default="", parties=(), no_default=False,
             idem="", not_before_text="", broadcast=False,
             not_before_approved="", supersedes_cross_ref_reason="",
-            excluded=()):
+            excluded=(), decider=""):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
         # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
@@ -2098,6 +2123,23 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         if no_default and default:
             raise BusinessError(
                 "add refused: --no-default 与 --default 互斥，未落行")
+    if decider:
+        if kind != "decide":
+            raise BusinessError(
+                "add refused: --decider 只许 decide 行，未落行")
+        if not re.fullmatch(teamlib.MEMBER_SHAPE, decider):
+            raise BusinessError(
+                f"add refused: --decider {decider!r} 非法代号"
+                "（须 bai+数字），未落行")
+        if decider in parties or decider == me:
+            raise BusinessError(
+                f"add refused: decider {decider} 在当事人/发起人内，"
+                "专属裁决者不得同时是当事人，未落行")
+        if default:
+            raise BusinessError(
+                "add refused: decider 专属行不走到期默认，"
+                "--decider 与 --default 互斥，未落行")
+        no_default = True
     t = begin(me)
     due = parse_due(due_text, t) if due_text else 0
     not_before = parse_due(not_before_text, t) if not_before_text else 0
@@ -2173,6 +2215,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"parties": ",".join(parties)} if parties else {}),
                    **({"default": default} if default else {}),
                    **({"no_default": "1"} if no_default else {}),
+                   **({"decider": decider} if decider else {}),
                    **({"idem": idem_key} if idem_key else {}),
                    **({"not_before": str(not_before)} if not_before else {}),
                    **({"not_before_approved": not_before_approved.strip()}
@@ -2213,6 +2256,8 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
               "全员齐后认领关行）")
     if kind == "decide":
         print(f"decide: 当事人回避 {'、'.join(teamlib.row_parties(row))}；"
+              + (f"decider={decider} 专属（只 {decider} 可认领、进其"
+                 "本人 next，不进他人池）；" if decider else "")
               + (f"到期 {fmt_jst(due, '%m-%d %H:%M')} JST，默认「{default}」"
                  "无人认领到期由工具机械生效并留痕" if default else
                  "无默认裁定（到期不翻转、升级提示，行留池）"))
@@ -2388,12 +2433,14 @@ def cmd_claim(me, tid, takeover=False):
                         f"#{tid} {_cblock}：claim 拒绝")
             # bai0 不认领池任务硬拦（ops#361）：呈现排除之外 claim
             # 动作本身拒绝；点名行 owner 已是本人不进本分支照常办。
-            _pool_block = teamlib.claim_pool_block(me, r["owner"])
+            _pool_block = teamlib.claim_pool_block(me, r["owner"], r)
             if _pool_block:
                 raise BusinessError(_pool_block)
             # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
             # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
             verdict, gate_msg = claim_quota_gate(me, t)
+            if verdict == "block" and teamlib.row_decider(r) == me:
+                verdict, gate_msg = "ok", None  # 专属行等同点名行
             if verdict == "block":
                 exempt, why = close_row_exempt(r)
                 if not exempt:
@@ -2439,9 +2486,6 @@ def cmd_claim_ref(me, ref):
     if parsed is None:
         raise BusinessError(f"claim ref 不可解析：{ref!r}（须如 ops#297）")
     norm = teamlib.normalize_ref(ref)
-    block = teamlib.claim_pool_block(me, "pool")
-    if block:
-        raise BusinessError(block)
     t = begin(me)
     # claimable 过滤会藏掉定向期外/冲突义务，须看全量池判拒绝理由。
     import doorbell
@@ -2449,7 +2493,8 @@ def cmd_claim_ref(me, ref):
     root = CLONE if os.path.isdir(os.path.join(CLONE, "board")) \
         else _script_root()
     full = doorbell.world_inbox_full(root, me, t)
-    obs = [o for o in full["pool"] + full.get("suspended", [])
+    obs = [o for o in full["pool"] + full.get("mine", [])
+           + full.get("suspended", [])
            if o.get("kind") in ("review", "re-review", "decide", "conflict")
            and teamlib.normalize_ref(
                (o.get("target") or {}).get("ref") or "") == norm]
@@ -2460,6 +2505,15 @@ def cmd_claim_ref(me, ref):
     obs.sort(key=lambda o: (not derive_mod.claimable_by(o, me, t),
                             bool(o.get("suspended"))))
     ob = obs[0]
+    _ob_decider = ob.get("decider") or ""
+    if _ob_decider and _ob_decider != "pool" and me != _ob_decider:
+        raise BusinessError(
+            f"{norm} 是 decider={_ob_decider} 专属 decide 义务，"
+            f"你（{me}）不是 decider，认领门硬拦截：claim 拒绝")
+    if _ob_decider != me:
+        block = teamlib.claim_pool_block(me, "pool")
+        if block:
+            raise BusinessError(block)
     if ob.get("suspended"):
         raise BusinessError(
             f"{norm} 义务挂起：{ob.get('suspend_reason') or '挂起'}"
@@ -2495,6 +2549,10 @@ def cmd_claim_ref(me, ref):
     def fn(rows, stamps, shas):
         stamps[me] = t
         verdict, gate_msg = claim_quota_gate(me, t)
+        if verdict == "block" and _ob_decider == me:
+            # decider 本人定向义务等同点名行，额度门豁免
+            # （与板行 claim/pool_split 同口径，pings#171 复审）
+            verdict, gate_msg = "ok", None
         if verdict == "block":
             raise BusinessError(gate_msg)
         is_decide = ob.get("kind") == "decide"
@@ -2542,6 +2600,9 @@ def cmd_claim_ref(me, ref):
             _meta = {"obligation": ob.get("id") or "",
                      "claimed_at": str(t),
                      "parties": ",".join(ob.get("excluded") or [])}
+            if _ob_decider and _ob_decider != "pool":
+                _meta["decider"] = _ob_decider
+                _meta["no_default"] = "1"
             if ob.get("default"):
                 _meta["default"] = ob["default"]
             row = {"id": nid, "owner": me, "state": "doing",
@@ -3655,6 +3716,7 @@ def bai0():
             not_before_approved = supersedes_cross_ref_reason = ""
             parties, no_default, broadcast = [], False, False
             excluded = []
+            decider = ""
             rest = args[1:]
             i = 0
             while i < len(rest):
@@ -3679,6 +3741,8 @@ def bai0():
                 elif rest[i] == "--excluded":
                     excluded = [x.strip() for x in rest[i + 1].split(",")
                                 if x.strip()]; i += 2
+                elif rest[i] == "--decider":
+                    decider = rest[i + 1]; i += 2
                 elif rest[i] == "--parties":
                     parties = [x.strip() for x in rest[i + 1].split(",")
                                if x.strip()]; i += 2
@@ -3704,6 +3768,7 @@ def bai0():
                            supersedes=supersedes, design=design, kind=kind,
                            due_text=due_text, default=default,
                            parties=parties, no_default=no_default, idem=idem,
+                           decider=decider,
                            not_before_text=not_before_text,
                            broadcast=broadcast,
                            not_before_approved=not_before_approved,
