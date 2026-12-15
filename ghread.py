@@ -226,6 +226,8 @@ def pr_review_facts(api, ref, board_rows=None):
             "merged_at": d.get("merged_at") or "",
             "base_ref": (d.get("base") or {}).get("ref") or "",
             "head_branch": (d.get("head") or {}).get("ref") or "",
+            "head_repo": (((d.get("head") or {}).get("repo")
+                           or {}).get("full_name") or ""),
             "head_sha": head_sha, "head_pushed_at": head_pushed_at,
             "author": teamlib.author_identity(d.get("title") or "",
                                               d.get("body") or ""),

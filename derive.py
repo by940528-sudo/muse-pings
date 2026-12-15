@@ -376,8 +376,10 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
     供 claim approver 硬拦按现查阶段判、不信快照 subtype
     （by940528-sudo/muse-ops#500 返工，bai3 一审必改）。
     消解条件任一成立：PR state!=open；
-    当前头 approve-final（大件除外：大件单人 approve-final
-    不消解第二审义务，板行 3554）；≥2 名不同成员当前头适格
+    当前头适格 approver 的 approve-final（大件除外：大件单人
+    approve-final 不消解第二审义务，板行 3554；作者/推头者/
+    身份未知者自发 approve-final 不在适格 approvers 内，不消解，
+    板行 3561 返工）；≥2 名不同成员当前头适格
     approve（verdict_chain 口径：非作者/推头者、changes 之后、
     未知身份不计数）；一般件单审 1 名 approver 且无待办第二
     审行（大件无第二审行不消解，derive 派生 second-review
@@ -426,6 +428,7 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
                       + "、".join(approvers)
                       + "），终审成立，义务已消解"), info
     if v and v.get("value") == "approve-final" \
+            and v.get("by") in approvers \
             and chain["big"] is False:
         return True, (f"当前头已有 approve-final by {v.get('by') or '未知'}"
                       "，终审成立，义务已消解"), info
@@ -1020,7 +1023,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
             final = (len(approvers) >= 2
                      or (claimed_second and second_owner == v.get("by"))
                      or (chain["big"] is False
-                         and (v.get("value") == "approve-final"
+                         and ((v.get("value") == "approve-final"
+                               and v.get("by") in approvers)
                               or second is None)))
             at = parse_time(v.get("at")) or created
             if not final:

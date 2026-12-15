@@ -2054,7 +2054,10 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
     （链不齐/无痕迹/痕迹与链不符）自动落 decide 行进池请非当事
     人裁。幂等：src=merge-audit-<仓>-<号>-<头8>，同 src 行任一
     状态在板或已归档即不重落。证据不全（评论/头/文件清单读不
-    到）只 noop 披露不判违规；裁定前合入不回溯。"""
+    到、merge commit message 读不到、verdict 时刻读不到）只
+    noop 披露不判违规；verdict 只计合入时刻（merged_at）及
+    之前者，合入后补发不补齐缺环、也不误判合规合入（板行
+    3561 返工）；裁定前合入不回溯。"""
     actions = []
     known_srcs = {r.get("src") for r in rows}
     known_srcs.update(ev.get("archived_srcs") or [])
@@ -2069,21 +2072,36 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
             continue
         ref = teamlib.make_ref(repo, n)
         if pr.get("comments") is None or not head \
-                or "changed_files" not in pr:
+                or "changed_files" not in pr \
+                or pr.get("merge_commit_message") is None:
             actions.append(noop(
                 f"verdict 链对账跳过 {ref}：已合入事实不全"
-                "（评论/头/改动文件读不到），本轮不判违规"))
+                "（评论/头/改动文件/merge commit message 读不到，"
+                "读不到痕迹与确认无痕迹须区分），本轮不判违规"))
             continue
         verdicts = []
+        verdict_time_unknown = False
         for c in pr.get("comments") or []:
             v = parse_verdict(c.get("body") or "")
             if v:
+                at_epoch = _derive.parse_time(
+                    c.get("created_at"))
+                if not at_epoch:
+                    verdict_time_unknown = True
+                    break
+                if at_epoch > merged_epoch:
+                    continue
                 verdicts.append({
                     "value": v["action"],
                     "head_sha": v.get("sha") or "",
                     "at": c.get("created_at") or "",
                     "by": teamlib.resolve_identity(
                         c.get("body") or "", rows)})
+        if verdict_time_unknown:
+            actions.append(noop(
+                f"verdict 链对账跳过 {ref}：verdict 评论时刻"
+                "读不到，无法按 merged_at 截断，本轮不判违规"))
+            continue
         fact = {"repo": f"by940528-sudo/{repo}", "number": n,
                 "state": "closed", "merged_at": pr.get("merged_at"),
                 "head_sha": head,

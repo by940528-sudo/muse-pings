@@ -3042,7 +3042,12 @@ def cmd_merge(me, ref, dry_run=False):
     # 明示待手工删，不谎报全办结。
     branch = pr.get("head_branch") or ""
     rc = 0
-    if branch and branch not in ("main", "dev", "master", "stamps"):
+    if branch and pr.get("head_repo") != repo:
+        # fork PR（或 head 仓读不到）：源分支不在本仓，不删，
+        # 防误删本仓同名分支（板行 3561 审查建议项）。
+        print(f"源分支 {branch} 属 {pr.get('head_repo') or '未知仓'}"
+              "，非本仓，不删")
+    elif branch and branch not in ("main", "dev", "master", "stamps"):
         from urllib.parse import quote
         st, _d = transport.call_api(
             "DELETE", repo,
