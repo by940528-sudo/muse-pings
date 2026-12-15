@@ -61,6 +61,7 @@ from clerk_predicates import (  # noqa: E402,F401
     _escalation_hit, _escalation_covered, USER_MENTION_T0, _USER_MENTION_RE,
     _AGENT_SIGNER_RE, _MACHINE_POST_MARKS, user_mention_targets, _B_PROPOSAL_MARKER_RE,
     _close_facts, _proposal_records, parse_handoff, _pr_closed_now,
+    ORIGIN_CHECK_T0, ORIGIN_CHECK_GRACE_SEC, ORIGIN_DERIVED_RE, _ORIGIN_VALUE_RE, _WO_HEAD_RE, origin_missing,
 )
 from clerk_actions import (  # noqa: E402,F401
     emit_rest_counts, noop, needs_human, board_view,
@@ -73,7 +74,7 @@ from clerk_actions import (  # noqa: E402,F401
     WALLCLOCK_UNLOCKED_WINDOW_SEC, _wallclock_bai0_gate,
     plan_bookkeep_scan, plan_xrepo_verdict_rows,
     plan_xrepo_rounds, plan_xrepo_ci_rows, plan_review_dedup, plan_xrepo_reconcile,
-    plan_ops_issue_coverage, _escalation_action, plan_comment_escalation, plan_ops_comment_escalation,
+    plan_ops_issue_coverage, plan_origin_check_scan, _escalation_action, plan_comment_escalation, plan_ops_comment_escalation,
     _user_mention_action, plan_user_mention_event, plan_user_mention_scan, plan_close_when, plan_decide_default,
     plan_handoff, emit, apply_shadow,
 )
