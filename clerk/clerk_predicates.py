@@ -917,6 +917,63 @@ OPS_ISSUE_COVERAGE_GRACE_SEC = 2 * 3600
 OPS_ISSUE_COVERAGE_EXEMPT = ("总单", "档案")
 
 
+# ---------- 二档-B5：拆分/派生/续办单缺 origin 文员落 check 行 ----------
+# 口径：by940528-sudo/muse-ops#505 评论 7733274713 bai0 裁定二档-B5
+# 改后采纳（范围补续办对齐三处；强度选文员落 check 行、不硬拦）；
+# 规范文本随 by940528-sudo/muse-ops#508 落地，机械承载本件（板行
+# 3500）。判据与合同 lint 正本 tools/wo-contract-lint.py 同组词/
+# 同 origin 形态（跨仓镜像，改一处须同步另一处）：标题含拆分/派生
+# 类词即派生单，机读头 origin 须为 by940528-sudo/<仓>#N[ §…] 或
+# 本仓 GitHub issue/pull/blob URL；无机读头、origin 缺失/为空/形态
+# 不合规一律算缺。T0 后新建单才检（不回扫存量，防上线洪峰），建单
+# 30 分钟宽限给开单人自改/lint 提示窗口；补齐或关单后未认领
+# check 行由扫描自动销（clerk_actions.plan_origin_check_scan）。
+ORIGIN_CHECK_T0 = 1797336600  # 2026-12-15 21:10 JST（本件实施时刻）
+
+
+ORIGIN_CHECK_GRACE_SEC = 30 * 60
+
+
+ORIGIN_DERIVED_RE = re.compile(
+    r"Phase|拆分|派生|子单|子任务|续办|返工|复审|按设计|设计实施|承接|落实.*裁定")
+
+
+_ORIGIN_VALUE_RE = re.compile(
+    r"^(?:by940528-sudo/[A-Za-z0-9_.-]+#\d+(?:\s+§\S.*)?|"
+    r"https://github\.com/by940528-sudo/[A-Za-z0-9_.-]+/"
+    r"(?:issues|pull)/\d+(?:#\S*)?|"
+    r"https://github\.com/by940528-sudo/[A-Za-z0-9_.-]+/blob/\S+)$")
+
+
+_WO_HEAD_RE = re.compile(r"^```yaml[ \t]+wo[ \t]*\n(.*?)^```[ \t]*$",
+                         re.M | re.S)
+
+
+def origin_missing(title, body):
+    """派生类单缺合规 origin -> 命中的标题词；否则 None。
+
+    非派生类标题恒 None（不误报）；派生类标题下机读头 origin
+    合规才放行，其余（无头/缺字段/空值/形态不合规）返回命中词
+    供落行标题写明判据。"""
+    m = ORIGIN_DERIVED_RE.search(title or "")
+    if not m:
+        return None
+    head = _WO_HEAD_RE.search(body or "")
+    if head:
+        # 解析镜像 lint parse_head：键不认缩进、重复字段取末值，
+        # 否则 lint 仍红而 check 行已被销/未落，判据两面不一致。
+        val = None
+        for line in head.group(1).splitlines():
+            kv = re.match(r"^origin:\s*(.*)$", line.rstrip())
+            if kv:
+                val = re.split(r"\s+#", kv.group(1), maxsplit=1)[0].strip()
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+                    val = val[1:-1]
+        if val is not None and _ORIGIN_VALUE_RE.match(val):
+            return None
+    return m.group(0)
+
+
 def _iso_epoch(s):
     try:
         return int(datetime.fromisoformat(
