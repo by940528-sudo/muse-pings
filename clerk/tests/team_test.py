@@ -517,6 +517,16 @@ class ConflictClaimRefTest(unittest.TestCase):
             self.run_claim("bai1")
 
 
+class EmptyRefClaimTest(unittest.TestCase):
+    """板行 3470 必改 3：空/不可解析 ref 不硬拒。"""
+
+    def test_empty_ref_no_fresh_block(self):
+        ob = {"kind": "review"}
+        self.assertIsNone(team._claim_fresh_block("bai11", "", ob, []))
+        self.assertIsNone(
+            team._claim_fresh_block("bai11", "不是ref", ob, []))
+
+
 class FetchRefStatusTest(unittest.TestCase):
     """fetch_ref_status 异常路径（bai1 审 PR #17 打回项）：pulls 端点
     抛异常时不得 UnboundLocalError，状态按 issues 端点降级返回，
@@ -1241,6 +1251,18 @@ class CheckRowExemptTest(unittest.TestCase):
         ok2, no2 = team.pool_split([r2], "bai2", None, T)
         self.assertEqual(ok2, [])
         self.assertIn("涉事排除", no2[0][1])
+
+    def test_pool_row_excluded_list_presentation(self):
+        # 板行 3462：meta excluded 名单（add --excluded 落行）
+        # 与存量单值 exclude 同判据，next 池呈现归接不了。
+        r = mkrow(id=24, owner="pool", kind="review",
+                  title="[复核] ops#465", meta="excluded=bai0,bai2,bai1")
+        for me in ("bai0", "bai2", "bai1"):
+            ok, no = team.pool_split([r], me, None, T)
+            self.assertEqual(ok, [], me)
+            self.assertTrue(no[0][1], me)  # bai0 先撞不接池行
+        ok, no = team.pool_split([r], "bai9", None, T)
+        self.assertEqual([x["id"] for x in ok], [24])
 
 
 class StampsBranchWriteTest(unittest.TestCase):

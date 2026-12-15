@@ -253,6 +253,34 @@ class ClaimFreshBlockTest(unittest.TestCase):
             self.assertEqual((rows[0]["owner"], rows[0]["state"]),
                              ("bai6", "doing"))
 
+    def test_head_pusher_claim_refused_eligible_ok(self):
+        # 板行 3462：作者 bai3、首审 bai1 approve、推头者
+        # bai2——快照 excluded 未含推头者时 claim 现查仍硬拒
+        # 推头者（不落行），适格者 bai6 可认领，作者/首审
+        # 排除不变。
+        rows = [board_row()]
+        fresh = pr_facts(verdicts=[approve("bai1")],
+                         head_pusher="bai2")
+        with ClaimHarness(self, rows, second_ob(), fresh) as h:
+            with self.assertRaises(team.BusinessError) as cm:
+                h.claim("bai2")
+            self.assertIn("推头者", str(cm.exception))
+            self.assertFalse(h.committed)
+            self.assertEqual((rows[0]["owner"], rows[0]["state"]),
+                             ("pool", "ready"))
+        for me in ("bai3", "bai1"):
+            with ClaimHarness(self, [board_row()], second_ob(),
+                              fresh) as h:
+                with self.assertRaises(team.BusinessError, msg=me):
+                    h.claim(me)
+                self.assertFalse(h.committed)
+        rows = [board_row()]
+        with ClaimHarness(self, rows, second_ob(), fresh) as h:
+            rc = h.claim("bai6")
+            self.assertEqual(rc, 0)
+            self.assertEqual((rows[0]["owner"], rows[0]["state"]),
+                             ("bai6", "doing"))
+
     def test_normal_open_review_claim_succeeds(self):
         rows = []
         ob = second_ob(kind="review", subtype="",

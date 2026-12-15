@@ -6,7 +6,7 @@
 
   facts = {
     "prs": [{repo, number, state, merged_at, base_ref, head_sha,
-             head_pushed_at, created_at, author, mergeable,
+             head_pushed_at, head_pusher, created_at, author, mergeable,
              mergeable_since, verdicts: [{value, head_sha, at, by}] | None,
              title, url}],  # CI 已下架（by940528-sudo/muse-ops#473）：
              # checks 等 CI 事实 IO 层即使仍喂入，本模块一律忽略，
@@ -206,6 +206,22 @@ def current_verdict(pr):
     return best, ""
 
 
+def review_excluded(pr, author=None, approvers=()):
+    """复核适格排除名单唯一判据（板行 3462）：作者＋当前头
+    推头者（head_pusher，含解冲突推头者）＋当前头 approver
+    （首审）。派生义务 excluded、定向呈现名单、已认领判读与
+    claim 现查（review_obligation_dissolved info）共用，不各
+    写一份；推头者身份未知（空）不排除、不冒充。"""
+    if author is None:
+        author = (pr or {}).get("author") or ""
+    out = []
+    for x in [author, (pr or {}).get("head_pusher") or ""] \
+            + list(approvers or ()):
+        if x and x not in out:
+            out.append(x)
+    return out
+
+
 def current_approvers(pr):
     """当前头 approve/approve-final 的不同审查者（按 verdict 时刻
     升序去重）。池两审判读用：≥2 名不同人通过才算第二审已过，
@@ -248,6 +264,8 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
         and teamlib.is_second_review_row(r)
         for r in board or []) if ref else False
     info = {"author": pr.get("author") or "",
+            "head_pusher": pr.get("head_pusher") or "",
+            "excluded": review_excluded(pr, approvers=approvers),
             "approvers": approvers,
             "state": pr.get("state") or "",
             "merged_at": pr.get("merged_at") or "",
@@ -312,7 +330,11 @@ def confirm_reviewer(pr, author, approvers):
         if c.get("value") != "changes":
             continue
         who = c["by"]
-        if who == author or who in approvers:
+        if who == author or who in approvers \
+                or who == (pr.get("head_pusher") or ""):
+            # 推头者不确认复核自己推的头（板行 3462）：确认
+            # 阶段不成立，落普通第二审池呈现（excluded 含推
+            # 头者），防定向死等被排除者。
             continue
         csha = c.get("head_sha") or ""
         if csha and _sha_match(csha, head):
@@ -848,7 +870,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                      or (claimed_second and second_owner == v.get("by")))
             at = parse_time(v.get("at")) or created
             if not final:
-                excluded = [x for x in [author] + approvers if x]
+                excluded = review_excluded(pr, author, approvers)
                 # 确认复核阶段（板行 3312）：复核打回返工后首审
                 # 复审通过，第二审须原复核者确认，未超时不进
                 # 普通池呈现——定向原复核者一人，超时（与评审
@@ -871,7 +893,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                         evidence=(f"首审 verdict approve by {v.get('by')}，"
                                   f"待第二审（板行 {second.get('id')} "
                                   f"已认领 owner={second_owner}，须与作者/"
-                                  "首审不同人），首审不合入"),
+                                  "首审/推头者不同人），首审不合入"),
                         command="已接第二审，审当前头并 /verdict 落痕，"
                                 "通过后合入目标分支",
                         suspended=conflict or ref in held_refs,
@@ -911,7 +933,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                      f"{second.get('id')} 在池，未超时"
                                      "他人不可认领），首审不合入"
                                      if confirm else
-                                     f"待第二审不同人（复核板行 "
+                                     f"待第二审不同人（作者/首审/推头者排除，复核板行 "
                                      f"{second.get('id')} 在池，作者与"
                                      "首审均不复审），首审不合入")),
                         command=(f"team claim {ref} 认领复核行后先留"
@@ -953,6 +975,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
             # 已认领撤池（by940528-sudo/muse-ops#297）：同 ref 有未 done 审查租约行且
             # owner 非 pool/作者＝已有人认领，义务定向进认领者收件箱、
             # 不再进池供他人认领（防双审）；pool 存量行不算已认领。
+            excluded = review_excluded(pr, author)
             claimed = None
             for r in rows:
                 if r.get("state") in ("done", "archived"):
@@ -963,16 +986,19 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 if not (r.get("kind") == "review"
                         or teamlib.is_review_row(r)):
                     continue
-                if r.get("owner") in (None, "", "pool", author):
+                # 作者/推头者误认领不算已认领撤池（板行 3462）：
+                # 义务留池供适格者，claim 现查同判据硬拒本人。
+                if r.get("owner") in (None, "", "pool") \
+                        or r.get("owner") in excluded:
                     continue
                 claimed = r
                 break
             presentation, presented_to, expand_at = _review_presentation(
-                rows, heartbeats, author, at, now)
+                rows, heartbeats, author, at, now, excluded)
             ob = _ob(kind, "pr", ref, at,
                      assignee=claimed["owner"] if claimed else None,
                      pool=claimed is None,
-                     excluded=[author] if author else [],
+                     excluded=excluded,
                      evidence=(f"已认领审查（板行 {claimed['id']}，"
                                f"owner={claimed['owner']}），已撤池"
                                if claimed else
@@ -1203,6 +1229,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
             if not is_review:
                 obs.append(_ob("work", "board", str(r.get("id")), created,
                                pool=True, evidence=r.get("title", ""),
+                               excluded=teamlib.row_excluded(r),
                                command="池内认领", **susp))
         elif state in ("doing", "claimed") and r.get("owner") \
                 and r.get("owner") != "pool":

@@ -132,8 +132,10 @@ def pr_review_facts(api, ref, board_rows=None):
     复核。身份识别同 teamlib 口径（首署名 -> Agent 行 -> 板行号
     反查 owner -> 未知，禁回退 login）。任一步读不到返回 None
     （调用方拒绝新建认领行并明示稍后重试，不凭缺失放行）。
-    REST 成本：pulls 1 + 评论分页（通常 1）+ 无绑头 verdict 时
-    头提交 1，调用方 60 秒同 ref 缓存复用。"""
+    REST 成本：pulls 1 + 评论分页（通常 1）+ 头提交 1（推头者
+    适格判读恒需，板行 3462），调用方 60 秒同 ref 缓存复用。
+    ref 非 PR（pulls 404）返回 {"not_pr": True} 与读失败 None
+    区分：非 PR 无推头者、不硬拒认领。"""
     tgt = ref_target(ref)
     if tgt is None:
         return None
@@ -142,6 +144,9 @@ def pr_review_facts(api, ref, board_rows=None):
         status, d = api("GET", repo, f"pulls/{num}")
     except Exception:
         return None
+    if status == 404:
+        return {"not_pr": True, "state": "", "verdicts": [],
+                "author": "", "head_pusher": "", "url": ""}
     if status != 200 or not isinstance(d, dict):
         return None
     head_sha = ((d.get("head") or {}).get("sha") or "")
@@ -175,20 +180,24 @@ def pr_review_facts(api, ref, board_rows=None):
                 "by": teamlib.resolve_identity(c.get("body") or "",
                                                board_rows),
                 "url": c.get("html_url") or ""})
-    head_pushed_at = ""
-    if any(not v["head_sha"] for v in verdicts):
-        try:
-            status, cd = api("GET", repo, f"commits/{head_sha}")
-        except Exception:
-            return None
-        if status != 200 or not isinstance(cd, dict):
-            return None
-        commit = cd.get("commit") or {}
-        head_pushed_at = ((commit.get("committer") or {}).get("date")
-                          or (commit.get("author") or {}).get("date")
-                          or "")
-        if not head_pushed_at:
-            return None
+    # 头提交恒读（板行 3462）：推头者身份（提交信息署名，
+    # teamlib 同口径）进复核适格判读，解冲突推头者与作者
+    # 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
+    # None（调用方拒绝认领稍后重试，不凭缺失放行）。
+    try:
+        status, cd = api("GET", repo, f"commits/{head_sha}")
+    except Exception:
+        return None
+    if status != 200 or not isinstance(cd, dict):
+        return None
+    commit = cd.get("commit") or {}
+    head_pushed_at = ((commit.get("committer") or {}).get("date")
+                      or (commit.get("author") or {}).get("date")
+                      or "")
+    if not head_pushed_at:
+        return None
+    head_pusher = teamlib.resolve_identity(
+        commit.get("message") or "", board_rows)
     short = teamlib.normalize_ref(ref)
     return {"repo": repo, "number": num,
             "state": d.get("state") or "",
@@ -198,7 +207,8 @@ def pr_review_facts(api, ref, board_rows=None):
                                               d.get("body") or ""),
             "title": d.get("title") or "",
             "url": d.get("html_url") or "",
-            "ref": short, "verdicts": verdicts}
+            "ref": short, "verdicts": verdicts,
+            "head_pusher": head_pusher}
 
 
 def linked_issue_numbers(body):
