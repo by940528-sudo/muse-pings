@@ -12,10 +12,12 @@ team_transport.record_response 入同一账本（克隆旁 .rest-counts.json，
 调用点明示 auth_label="member"（连接器拿的是成员令牌），不靠
 TEAM_AUTH 环境变量猜——进程环境里 TEAM_AUTH 可能是文员凭据。
 
-安装（各机一次）：python3 <克隆>/connector_gh.py --install
+安装：team next/doctor 自动维持在位（by940528-sudo/muse-ops#510，
+未装/指向落后自动换 shim、已装零动作、失败落本人 check 行），成员
+无需人工装机；手动兜底 python3 <克隆>/connector_gh.py --install。
 把本机 gh.py 换成薄 shim（旧文件备份不覆写、重跑幂等），shim 转调
 克隆内本文件，账本即该克隆旁 .rest-counts.json，与同克隆 team next
-写戳捎带同一账。team doctor「连接器打点」环只读检查 shim 标记。
+写戳捎带同一账。
 
 CLI 形态（同一 argv 只认一种契约，冲突形态显式 opt-in）：
   gh.py api-get /path            信封 {"status":…,"body":…}

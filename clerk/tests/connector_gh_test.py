@@ -374,29 +374,92 @@ class InstallTest(unittest.TestCase):
 
 
 class DoctorConnectorTest(unittest.TestCase):
-    def test_warn_with_install_command_never_fail(self):
+    """ops#510：未装/落后自动安装，已装零动作，失败落行去重。"""
+
+    def test_auto_install_uninstalled_with_backup(self):
         with tempfile.TemporaryDirectory() as tmp:
             gh = os.path.join(tmp, "gh.py")
             with open(gh, "w") as f:
                 f.write("# old helper without marker\n")
             status, detail = team.doctor_connector_check(
+                gh_path=gh, clone=ROOT, me="bai3")
+            self.assertEqual(status, "PASS")
+            self.assertIn("已自动安装", detail)
+            with open(gh) as f:
+                self.assertIn(connector_gh.SHIM_MARKER, f.read())
+            with open(gh + ".pre-connector-gh") as f:
+                self.assertEqual(f.read(),
+                                 "# old helper without marker\n")
+            # 已装重跑零动作：无新备份、说明不含自动安装字样
+            status, detail = team.doctor_connector_check(
+                gh_path=gh, clone=ROOT, me="bai3")
+            self.assertEqual(status, "PASS")
+            self.assertNotIn("已自动安装", detail)
+            self.assertFalse(os.path.exists(gh + ".pre-connector-gh.2"))
+
+    def test_auto_install_missing_file_and_stale_shim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = os.path.join(tmp, "bin", "gh.py")
+            status, detail = team.doctor_connector_check(
+                gh_path=gh, clone=ROOT, me="bai3")
+            self.assertEqual((status, "已自动安装" in detail),
+                             ("PASS", True))
+            # shim 指向已不存在的旧克隆＝版本落后，自动重装指现行
+            with open(gh, "w") as f:
+                f.write(connector_gh._shim_text("/gone/connector_gh.py"))
+            status, detail = team.doctor_connector_check(
+                gh_path=gh, clone=ROOT, me="bai3")
+            self.assertEqual(status, "PASS")
+            self.assertIn("已自动安装", detail)
+            with open(gh) as f:
+                self.assertIn(os.path.join(ROOT, "connector_gh.py"),
+                              f.read())
+
+    def test_failure_warns_and_rows_once_no_duplicate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = os.path.join(tmp, "gh.py")
+            os.makedirs(gh)  # target 是目录：安装必失败
+            rows = []
+            def add_row(me, title, ref, kind, idem):
+                rows.append((me, title, ref, kind, idem))
+            for _ in range(2):  # 连跑两次只落一行
+                status, detail = team.doctor_connector_check(
+                    gh_path=gh, clone=ROOT, me="bai3", add_row=add_row)
+                self.assertEqual(status, "WARN")
+                self.assertIn("自动安装失败", detail)
+                self.assertIn("--install", detail)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0][0], "bai3")
+            self.assertEqual(rows[0][2], "ops#510")
+            self.assertEqual(rows[0][3], "check")
+            self.assertEqual(
+                rows[0][4], "connector-gh-auto-install-fail:bai3")
+
+    def test_missing_source_warns_never_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = os.path.join(tmp, "gh.py")
+            with open(gh, "w") as f:
+                f.write("# old helper\n")
+            status, detail = team.doctor_connector_check(
                 gh_path=gh, clone="/clone")
             self.assertEqual(status, "WARN")
             self.assertIn("python3 /clone/connector_gh.py --install",
                           detail)
-            # 文件缺失同样只 WARN
-            status, detail = team.doctor_connector_check(
-                gh_path=os.path.join(tmp, "missing.py"), clone="/clone")
-            self.assertEqual(status, "WARN")
-            self.assertIn("--install", detail)
+            with open(gh) as f:  # 失败不动原文件
+                self.assertEqual(f.read(), "# old helper\n")
 
-    def test_pass_when_shim_installed(self):
+    def test_opt_out_only_warns(self):
         with tempfile.TemporaryDirectory() as tmp:
             gh = os.path.join(tmp, "gh.py")
-            connector_gh.install(gh)
-            status, _detail = team.doctor_connector_check(
-                gh_path=gh, clone="/clone")
-            self.assertEqual(status, "PASS")
+            with open(gh, "w") as f:
+                f.write("# old helper\n")
+            with mock.patch.dict(
+                    os.environ, {"TEAM_CONNECTOR_AUTO_INSTALL": "0"}):
+                status, detail = team.doctor_connector_check(
+                    gh_path=gh, clone=ROOT, me="bai3")
+            self.assertEqual(status, "WARN")
+            with open(gh) as f:
+                self.assertEqual(f.read(), "# old helper\n")
 
 
 if __name__ == "__main__":
