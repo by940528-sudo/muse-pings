@@ -599,6 +599,19 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
                         in (fact.get("body") or ""):
                     decide_jobs.append((repo, fact))
 
+    # 存量快照缺键强制补取一次（板行 3470 必改 2）：prev 中
+    # _pr_incomplete 的开放 PR 即使本轮 since 列表未返回也补取，
+    # 补齐后下轮零补取；只补缺键存量、一次收敛。
+    _job_keys = {(j[0], j[1].get("number")) for j in jobs}
+    for (repo, number), old in sorted(prs.items(),
+                                      key=lambda kv: (str(kv[0][0]),
+                                                      kv[0][1] or 0)):
+        if repo not in listed or (repo, number) in _job_keys:
+            continue
+        if old.get("state") == "open" and _pr_incomplete(old):
+            pr = dict(old)
+            jobs.append((repo, pr, old, old.get("updated_at") or ""))
+
     def supplement(job):
         _repo, pr, _old, _updated = job
         deg = []

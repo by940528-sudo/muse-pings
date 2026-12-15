@@ -140,6 +140,26 @@ class FetchFactsTest(unittest.TestCase):
         pr = self.fetch()["facts"]["prs"][0]
         self.assertEqual(pr["head_pusher"], "")
 
+    def test_legacy_missing_head_pusher_force_supplement_once(self):
+        # 板行 3470 必改 2：存量快照缺 head_pusher 键、增量列表
+        # 不返回该 PR 时强制补取一次，补齐后下轮零补取。
+        first = self.fetch()
+        legacy = dict(first["facts"]["prs"][0])
+        del legacy["head_pusher"]
+        prev = {"facts": {"prs": [legacy], "issues": [],
+                          "branches": []},
+                "watermarks": first["watermarks"]}
+        self.api.items = []
+        self.api.calls.clear()
+        got = self.fetch(prev=prev)
+        self.assertIn("head_pusher", got["facts"]["prs"][0])
+        prev2 = {"facts": got["facts"],
+                 "watermarks": got["watermarks"]}
+        self.api.calls.clear()
+        self.fetch(prev=prev2)
+        self.assertFalse(any(c[1].startswith("pulls/")
+                             for c in self.api.calls))
+
     def test_incremental_boundary_dedup_zero_supplement(self):
         first = self.fetch()
         prev = {"facts": first["facts"],
