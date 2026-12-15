@@ -341,6 +341,63 @@ class ReviewChainTest(unittest.TestCase):
         self.assertFalse(D.claimable_by(pool[0], "bai2", NOW))
         self.assertTrue(D.claimable_by(pool[0], "bai5", NOW))
 
+    def test_prior_verdict_authors_excluded_second_review(self):
+        # 板行 3577 实证形态（pings#178）：作者 bai1、首审 bai3
+        # 对旧头 changes、返工新头后 bai7 approve 当前头——
+        # 第二审 excluded 含历任 verdict 作者 bai3，不得再充
+        # 第二审；适格者照常认领。旧头 approver 同口径。
+        v = [{"value": "changes", "by": "bai3",
+              "head_sha": "old1111", "at": OLD},
+             {"value": "approve", "by": "bai7",
+              "head_sha": "abc1234", "at": OLD + 600}]
+        r = run({"prs": [pr(verdicts=v)]}, board=[self.second_row()],
+                heartbeats={m: {"at": NOW} for m in
+                            ("bai3", "bai5", "bai9")})
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(sorted(pool[0]["excluded"]),
+                         ["bai1", "bai3", "bai7"])
+        self.assertNotIn("bai3", pool[0].get("presented_to") or [])
+        self.assertFalse(D.claimable_by(pool[0], "bai3", NOW))
+        self.assertTrue(D.claimable_by(pool[0], "bai5", NOW))
+        # claim 现查面同判据：dissolved info.excluded 含 bai3
+        _d, _why, info = D.review_obligation_dissolved(
+            pr(verdicts=v), board=[self.second_row()],
+            subtype="second-review")
+        self.assertIn("bai3", info["excluded"])
+        # 旧头 approver（bai3 先 approve 旧头、bai7 approve
+        # 当前头）同样不得充第二审
+        v2 = [{"value": "approve", "by": "bai3",
+               "head_sha": "old1111", "at": OLD},
+              {"value": "approve", "by": "bai7",
+               "head_sha": "abc1234", "at": OLD + 600}]
+        r = run({"prs": [pr(verdicts=v2)]}, board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertIn("bai3", pool[0]["excluded"])
+        self.assertFalse(D.claimable_by(pool[0], "bai3", NOW))
+
+    def test_prior_reviewer_rereview_and_confirm_not_excluded(self):
+        # 对齐两条既有路径：①re-review 阶段打回者复审新头
+        # 不排除；②确认复核原复核者不排除（须本人确认），
+        # 其余历任（首审 bai7）仍排除。
+        v = [{"value": "changes", "by": "bai3",
+              "head_sha": "old1111", "at": OLD}]
+        r = run({"prs": [pr(verdicts=v, head_sha="fff9999eee",
+                            head_pushed_at=NOW - 1000)]})
+        pool = [o for o in r["pool"] if o["kind"] == "re-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertNotIn("bai3", pool[0]["excluded"])
+        self.assertTrue(D.claimable_by(pool[0], "bai3", NOW))
+        r = run({"prs": [pr(verdicts=self.confirm_verdicts(NOW - 600))]},
+                board=[self.second_row()])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(pool[0]["confirm_reviewer"], "bai5")
+        self.assertNotIn("bai5", pool[0]["excluded"])
+        self.assertIn("bai7", pool[0]["excluded"])
+        self.assertTrue(D.claimable_by(pool[0], "bai5", NOW))
+
     def test_head_pusher_misclaimed_row_stays_pool(self):
         # 推头者已误认领复核/首审行：义务不定向误认领者，
         # 留池供适格者（在途纠正，与确认复核误认领同口径）。
