@@ -46,6 +46,19 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
 披露、不当干净也不假报检出（不单独触发池巡查行，避免本地
 非 git 根目录误唤醒；Actions 先 fetch stamps 分支保证可读）。
 整跳仍计头条，判定口径不变。
+
+单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417）：
+stuck 的 stale_entity finding（非阻塞 open 单/PR 最后更新超
+3 小时，判据正本 teamquery）不进聚合巡查行，--emit-row 时按
+对象各落一张 pool 检查行（kind=check、src=patrol-stale-entity:
+<ref>、meta stale_entity=1/stale_ref/stale_kind/
+entity_updated_at/detected_at 机读标记，采集器按 src 前缀＋
+detected_at 按小时复算本检测丢进 pool 的件数）；同对象已有活
+检查行不重落（src 幂等），对象更新/转阻塞后自动收尾未认领
+（ready）检查行、doing 不抢，xrepo 读失败轮不收尾（读不到不
+当已更新）。处置口径写在行标题/next：先定位工具问题、是就同
+链立行修工具面向整类（工具自优化闭环），禁止刷 updated 销账。
+聚合巡查行只管其余 finding/unknown/error，不与检查行重复。
 """
 import argparse
 import hashlib
@@ -57,6 +70,7 @@ import time
 import urllib.request
 
 import teamlib
+import teamquery
 import wholeskip
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +105,7 @@ def unknown_count(disclosures):
     """disclosures 里读不到的计数：>0 即不能判干净。"""
     d = disclosures or {}
     n = int(d.get("gh_unknown_refs") or 0) \
+        + int(d.get("stale_entity_unknown_updated") or 0) \
         + len(d.get("xrepo_error_repos") or ())
     return n
 
@@ -113,6 +128,18 @@ def decide(payload):
     if unk:
         reasons.append(f"GitHub 侧 {unk} 处读不到（unknown 不当干净）")
     return bool(reasons), reasons
+
+
+def aggregate_wake(payload):
+    """聚合巡查行（src=patrol-stuck）是否非空：stale_entity 已按
+    对象落检查行，不再进聚合行重复唤醒；其余 finding、unknown、
+    error 照旧。"""
+    if payload.get("error"):
+        return True
+    if unknown_count(payload.get("disclosures")):
+        return True
+    return any(f.get("category") != "stale_entity"
+               for f in payload.get("findings") or ())
 
 
 def findings_hash(payload, whole_skip=None):
@@ -196,6 +223,10 @@ def render_md(inbox):
     notes = []
     if d.get("gh_unknown_refs"):
         notes.append(f"{d['gh_unknown_refs']} 个 ref 的 GitHub 状态读不到")
+    if d.get("stale_entity_unknown_updated"):
+        notes.append(
+            f"{d['stale_entity_unknown_updated']} 个 open 单/PR 的 "
+            "updated_at 读不到（久未更新检测跳过并计数）")
     if d.get("xrepo_error_repos"):
         notes.append(f"跨仓快照失败的仓：{d['xrepo_error_repos']}")
     if notes:
@@ -310,6 +341,96 @@ def apply_board(board_dir, archive_dir, wake, h, now):
             f.write(teamlib.dump_row(r))
         closed.append(r["id"])
     return {"action": "closed" if closed else "none", "row_ids": closed}
+
+
+def apply_stale_entity_rows(board_dir, archive_dir, payload, now):
+    """stale_entity finding 按对象落 pool 检查行（幂等，ops#499）。
+    返回动作 dict 列表 [{action: added/exists/closed/id_taken,
+    ref, row_id}]。同对象已有活检查行（src 前缀＋ref）不重落；
+    本轮无 finding 的 ready 检查行自动 done（对象已更新/转阻塞/
+    已关），doing 不抢；payload error 或 xrepo 有仓读失败时不
+    收尾（读不到不当已更新），落行照常（已检出的对象证据在手）。
+    """
+    findings = [f for f in payload.get("findings") or ()
+                if f.get("category") == "stale_entity" and f.get("ref")]
+    rows = teamlib.load_board_dir(board_dir)
+    arch = teamlib.archived_ids_in_dir(archive_dir)
+    prefix = teamquery.STALE_ENTITY_SRC_PREFIX
+    live_checks = {}
+    for r in rows:
+        src = r.get("src") or ""
+        if src.startswith(prefix) and r["state"] != "done":
+            live_checks.setdefault(src[len(prefix):], r)
+    actions = []
+    seen_refs = set()
+    for f in findings:
+        ref = f["ref"]
+        if ref in seen_refs:
+            continue
+        seen_refs.add(ref)
+        if ref in live_checks:
+            actions.append({"action": "exists", "ref": ref,
+                            "row_id": live_checks[ref]["id"]})
+            continue
+        kind = f.get("entity_kind") or "issue"
+        title = (f.get("entity_title") or "")[:40]
+        row = {"id": teamlib.next_row_id(rows, arch),
+               "owner": "pool", "state": "ready",
+               "blocked_by": [], "lease_until": 0, "gen": 1,
+               "ref": ref,
+               "title": (f"[久未更新检查] {ref}"
+                         f"（{'PR' if kind == 'pr' else '单'}）"
+                         f"非阻塞但最后更新超 3 小时"
+                         + (f"「{title}」" if title else "")
+                         + "：请认领检查，先定位是不是工具问题"
+                           "（检测漏报/派生/门铃/文员判读/状态同步），"
+                           "是工具问题同链立行修工具面向整类；是人"
+                           "的等待/裁决按常例落行或 gate 写明等谁、"
+                           "到期动作；禁止自动评论/刷 updated 销账"
+                           "（ops#499）"),
+               "updated": now, "kind": "check",
+               "src": prefix + ref, "due": 0, "holder": "",
+               "meta": teamlib.fmt_meta({
+                   "stale_entity": "1", "stale_ref": ref,
+                   "stale_kind": kind,
+                   "entity_updated_at":
+                       f.get("entity_updated_at") or "",
+                   "detected_at": now}),
+               "branch": "",
+               "next": "检查久未更新原因并同步定位工具问题"
+                       "（ops#499 工具自优化处置口径）",
+               "wo": "ops#499"}
+        os.makedirs(board_dir, exist_ok=True)
+        path = os.path.join(board_dir, f"{row['id']}.tsv")
+        if os.path.exists(path):
+            actions.append({"action": "id_taken", "ref": ref,
+                            "row_id": row["id"]})
+            continue
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(teamlib.dump_row(row))
+        rows.append(row)
+        live_checks[ref] = row
+        actions.append({"action": "added", "ref": ref,
+                        "row_id": row["id"]})
+    disclosures = payload.get("disclosures") or {}
+    if not payload.get("error") and not disclosures.get(
+            "xrepo_error_repos"):
+        for ref, r in sorted(live_checks.items()):
+            if ref in seen_refs or r["state"] != "ready":
+                continue  # 仍久未更新，或 doing 已被认领者接手
+            r["state"] = "done"
+            r["gen"] = int(r.get("gen") or 1) + 1
+            r["updated"] = now
+            r["lease_until"] = 0
+            meta = teamlib.parse_meta(r.get("meta") or "")
+            meta["patrol_closed"] = "entity_updated"
+            r["meta"] = teamlib.fmt_meta(meta)
+            path = os.path.join(board_dir, f"{r['id']}.tsv")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(teamlib.dump_row(r))
+            actions.append({"action": "closed", "ref": ref,
+                            "row_id": r["id"]})
+    return actions
 
 
 def run_stuck(team_path=None):
@@ -427,17 +548,29 @@ def main(argv=None):
               rest.get("used_after"), rest.get("remaining_after"),
               rest.get("unknown") or ""))
     ws_actions = []
+    stale_actions = []
     if args.emit_row:
         act = apply_board(os.path.join(args.root, "board"),
                           os.path.join(args.root, "board-archive"),
-                          wake, inbox["hash"], now)
+                          aggregate_wake(payload), inbox["hash"], now)
         print(f"巡查行动作：{act}")
+        stale_actions = apply_stale_entity_rows(
+            os.path.join(args.root, "board"),
+            os.path.join(args.root, "board-archive"), payload, now)
+        if stale_actions:
+            print(f"久未更新检查行动作：{stale_actions}")
         if detections:
             ws_actions = wholeskip.apply_rows(
                 os.path.join(args.root, "board"),
                 os.path.join(args.root, "board-archive"),
                 detections, now)
             print(f"整跳行动作：{ws_actions}")
+    print("patrol_stale_entity added=%s exists=%s closed=%s refs=%s" % (
+        sum(1 for a in stale_actions if a["action"] == "added"),
+        sum(1 for a in stale_actions if a["action"] == "exists"),
+        sum(1 for a in stale_actions if a["action"] == "closed"),
+        ",".join(a["ref"] for a in stale_actions
+                 if a["action"] == "added") or "-"))
     print("patrol_wholeskip members=%s counts=%s rows=%s error=%s" % (
         ",".join(sorted(detections)) or "-",
         ",".join(f"{m}:{len(h)}" for m, h in

@@ -24,10 +24,12 @@
 
 输出快照与回放夹具同形（挂在 schedule 载荷的 xrepo 字段）：
   {仓短名(muse-exp 等): {
-      "open_prs":   [{"number", "title", "body", "created_at"}...],
+      "open_prs":   [{"number", "title", "body", "created_at",
+                                          "updated_at"}...],
                                           # created_at 供 PR 证据
                                           # 时间门（ops#467）
-      "open_issues":[{"number", "title", "body", "created_at"}...],
+      "open_issues":[{"number", "title", "body", "created_at",
+                                          "updated_at"}...],
                                           # M11 状态块维护消费（与 open_prs
                                           # 同一次列表读）；created_at 供
                                           # ops#84 B 无板行检出（仅读 muse-ops）
@@ -159,11 +161,14 @@ class XRepoSource:
     @staticmethod
     def _pr_item(it):
         # created_at 供 PR 证据时间门（by940528-sudo/muse-ops#467：
-        # 只认单子创建后新建的 PR 作证据）；列表响应自带，不增请求。
+        # 只认单子创建后新建的 PR 作证据）；updated_at 供单/PR 级
+        # 久未更新检测（by940528-sudo/muse-ops#499 板行 3417，
+        # teamquery stale_entity）；列表响应自带，不增请求。
         return {"number": it.get("number"),
                 "title": it.get("title") or "",
                 "body": it.get("body") or "",
                 "created_at": it.get("created_at") or "",
+                "updated_at": it.get("updated_at") or "",
                 "merged_at": (it.get("pull_request") or {}).get(
                     "merged_at") or "",
                 "base_ref": ""}
@@ -711,6 +716,7 @@ class XRepoSource:
                     "title": n.get("title") or "",
                     "body": n.get("body") or "",
                     "created_at": n.get("createdAt") or "",
+                    "updated_at": n.get("updatedAt") or "",
                     "merged_at": "",
                     "base_ref": n.get("baseRefName") or ""})
                 commits = ((n.get("commits") or {}).get("nodes")
@@ -752,7 +758,8 @@ class XRepoSource:
                     "title": n.get("title") or "",
                     "body": n.get("body") or "",
                     "merged_at": "", "base_ref": "",
-                    "created_at": n.get("createdAt") or ""})
+                    "created_at": n.get("createdAt") or "",
+                    "updated_at": n.get("updatedAt") or ""})
                 if issue_comments:
                     try:
                         entry["issue_comments"][
@@ -770,6 +777,7 @@ class XRepoSource:
                         "title": n.get("title") or "",
                         "body": n.get("body") or "",
                         "created_at": n.get("createdAt") or "",
+                        "updated_at": n.get("updatedAt") or "",
                         "merged_at": n.get("mergedAt") or "",
                         "base_ref": n.get("baseRefName") or ""}
                 entry["closed_prs"].append(item)
@@ -781,6 +789,7 @@ class XRepoSource:
                     "title": n.get("title") or "",
                     "body": n.get("body") or "",
                     "created_at": n.get("createdAt") or "",
+                    "updated_at": n.get("updatedAt") or "",
                     "merged_at": "", "base_ref": "",
                     "closed_at": n.get("closedAt") or ""})
             # merged PR 关联单正文/状态：先吃本仓列表已有事实，
