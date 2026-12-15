@@ -12299,23 +12299,23 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai11/bai11-20261215-1418",
    "id": 3436,
    "kind": "decide",
-   "lease_until": 0,
+   "lease_until": 1797315620,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F486%23issuecomment-7724212108;parties=bai7",
    "next": "",
-   "owner": "pool",
+   "owner": "bai11",
    "ref": "ops#486",
    "src": "bai7",
-   "state": "ready",
+   "state": "doing",
    "title": "[请裁·bai7本机] ops#486 评论 7724212108：广播行3349份额已装gh.py shim且doctor PASS，但本机旧per-method helper（gh_get.py/gh_post.py/gh_put.py/gh_patch.py）未被--install覆盖、直调仍绕共享打点账——裁旧helper去留：A 退役旧helper只留gh.py并改存量调用点（同类先例板行3365 bai4本机裁B） B 逐个改造/包装转调connector_gh（保旧契约或改--status-first并改存量解析） C 维持现状只靠新调用优先gh.py（残差留存）。出处评论7724212108，当事人bai7回避认领，认领者裁后落实施行给bai7",
-   "updated": 1797311923,
+   "updated": 1797312020,
    "wo": ""
   }
  ],
- "content_hash": "7688290cfa389dc7226b14efd3a8fb53648c66f445d992f822a713c2d2721475",
+ "content_hash": "d0b560d03e80987d0d308841883c93d0e693e93584eb149b2885857bcc096c6b",
  "degraded": [
   "by940528-sudo/muse-pings#167 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
@@ -36828,23 +36828,43 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-15T05:19:37Z",
+      "at": "2026-12-15T05:20:20Z",
       "conclusion": "",
+      "head_sha": "83010b72def4736aeee6edc24952792014766576",
+      "id": 152288232234,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49470168633/job/152288232234"
+     },
+     {
+      "at": "2026-12-15T05:20:19Z",
+      "conclusion": "",
+      "head_sha": "83010b72def4736aeee6edc24952792014766576",
+      "id": 152288231351,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49470168635/job/152288231351"
+     },
+     {
+      "at": "2026-12-15T05:20:16Z",
+      "conclusion": "success",
       "head_sha": "83010b72def4736aeee6edc24952792014766576",
       "id": 152287912940,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49470070470/job/152287912940"
      },
      {
-      "at": "2026-12-15T05:19:36Z",
-      "conclusion": "",
+      "at": "2026-12-15T05:19:54Z",
+      "conclusion": "success",
       "head_sha": "83010b72def4736aeee6edc24952792014766576",
       "id": 152287909594,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49470070390/job/152287909594"
      },
      {
@@ -37121,7 +37141,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai6] 派生评审义务消解治根：dissolving 不呈现不可认领＋claim 事实复核硬拦＋verdict 身份顺序 (by940528-sudo/muse-ops#500 板行3422)",
-    "updated_at": "2026-12-15T05:19:30Z",
+    "updated_at": "2026-12-15T05:20:14Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/167",
     "verdicts": [
      {
@@ -42432,8 +42452,8 @@
    }
   ]
  },
- "generated_at": 1797311987,
- "generated_at_iso": "2026-12-15T05:19:47Z",
+ "generated_at": 1797312027,
+ "generated_at_iso": "2026-12-15T05:20:27Z",
  "heartbeats": {
   "bai0": {
    "at": 1797309423,
@@ -42603,10 +42623,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 2840,
+  "elapsed_ms": 3002,
   "errors": 0,
   "total": 19
  },
@@ -42632,9 +42652,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 3860,
+  "last_remaining": 3836,
   "last_reset": 1797313266,
-  "last_used": 1140,
+  "last_used": 1164,
   "total": 19
  },
  "shadow": {
@@ -43013,7 +43033,7 @@
     },
     {
      "ref": "#3436",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -43027,21 +43047,21 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
+    "decide": 1,
     "review": 1,
     "rework": 3,
     "unblock": 2,
-    "work": 24
+    "work": 23
    },
    "graph_edges": 28,
    "graph_unknown": 0,
    "graph_unsatisfied": 25,
    "inbox": {
     "bai10": 1,
-    "bai11": 4,
+    "bai11": 5,
     "bai2": 2,
     "bai4": 1,
     "bai6": 2,
-    "bai7": 1,
     "by940528-sudo": 2
    },
    "obligations": 30,
@@ -43057,7 +43077,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "59eef1e2e8e0fb41207befa9a906e146c3561ef31164e4ea917094e6befdd5e8",
+ "shadow_hash": "f27b1aba72a8abca84e489313a8ad9b8a94599bb5a709220d77dcc10dcc0e9c6",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -43080,7 +43100,7 @@
     }
    },
    "shown": true,
-   "streak": 583
+   "streak": 584
   },
   "09943794c461": {
    "absent": 0,
@@ -43103,7 +43123,7 @@
     }
    },
    "shown": true,
-   "streak": 254
+   "streak": 255
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -43126,7 +43146,7 @@
     }
    },
    "shown": true,
-   "streak": 845
+   "streak": 846
   },
   "18d0423c7092": {
    "absent": 0,
@@ -43149,7 +43169,7 @@
     }
    },
    "shown": true,
-   "streak": 410
+   "streak": 411
   },
   "38cfd1cf582e": {
    "absent": 0,
@@ -43157,7 +43177,7 @@
     "assignee": "bai2",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797212954.0,
-    "evidence": "卡住 2 件：板行 2761、板行 2651；最老已等 1650 分钟；阻塞行自身被 #3392 卡住",
+    "evidence": "卡住 2 件：板行 2761、板行 2651；最老已等 1651 分钟；阻塞行自身被 #3392 卡住",
     "excluded": [],
     "id": "38cfd1cf582e",
     "kind": "unblock",
@@ -43172,7 +43192,7 @@
     }
    },
    "shown": true,
-   "streak": 81
+   "streak": 82
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -43195,7 +43215,7 @@
     }
    },
    "shown": true,
-   "streak": 338
+   "streak": 339
   },
   "462d7e107582": {
    "absent": 0,
@@ -43218,7 +43238,7 @@
     }
    },
    "shown": true,
-   "streak": 254
+   "streak": 255
   },
   "4c877923ff2b": {
    "absent": 0,
@@ -43241,7 +43261,7 @@
     }
    },
    "shown": true,
-   "streak": 54
+   "streak": 55
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43264,7 +43284,7 @@
     }
    },
    "shown": true,
-   "streak": 845
+   "streak": 846
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -43287,7 +43307,7 @@
     }
    },
    "shown": true,
-   "streak": 80
+   "streak": 81
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -43310,7 +43330,7 @@
     }
    },
    "shown": true,
-   "streak": 160
+   "streak": 161
   },
   "6a564dea3075": {
    "absent": 0,
@@ -43333,7 +43353,7 @@
     }
    },
    "shown": true,
-   "streak": 159
+   "streak": 160
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -43356,7 +43376,7 @@
     }
    },
    "shown": true,
-   "streak": 267
+   "streak": 268
   },
   "80df7a6549e4": {
    "absent": 0,
@@ -43379,7 +43399,7 @@
     }
    },
    "shown": true,
-   "streak": 80
+   "streak": 81
   },
   "81a6d5f344e4": {
    "absent": 0,
@@ -43402,7 +43422,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "987daa53f88e": {
    "absent": 0,
@@ -43425,7 +43445,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43448,7 +43468,7 @@
     }
    },
    "shown": true,
-   "streak": 1009
+   "streak": 1010
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43471,7 +43491,7 @@
     }
    },
    "shown": true,
-   "streak": 410
+   "streak": 411
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43494,7 +43514,7 @@
     }
    },
    "shown": true,
-   "streak": 826
+   "streak": 827
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43517,7 +43537,7 @@
     }
    },
    "shown": true,
-   "streak": 785
+   "streak": 786
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43540,25 +43560,26 @@
     }
    },
    "shown": true,
-   "streak": 1948
+   "streak": 1949
   },
   "b1f3a553f7e8": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "认领即唯一裁决者（CAS/gen 防双裁）",
-    "created_at": 1797311923.0,
+    "assignee": "bai11",
+    "claimed_row": 3436,
+    "command": "裁决并回帖证据后 done 本行",
+    "created_at": 1797312020.0,
     "decider": "pool",
     "default": "",
     "due": 0.0,
-    "evidence": "[请裁·bai7本机] ops#486 评论 7724212108：广播行3349份额已装gh.py shim且doctor PASS，但本机旧per-method helper（gh_get.py/gh_post.py/gh_put.py/gh_patch.py）未被--install覆盖、直调仍绕共享打点账——裁旧helper去留：A 退役旧helper只留gh.py并改存量调用点（同类先例板行3365 bai4本机裁B） B 逐个改造/包装转调connector_gh（保旧契约或改--status-first并改存量解析） C 维持现状只靠新调用优先gh.py（残差留存）。出处评论7724212108，当事人bai7回避认领，认领者裁后落实施行给bai7；到期 0",
+    "evidence": "已认领裁决（板行 3436）：[请裁·bai7本机] ops#486 评论 7724212108：广播行3349份额已装gh.py shim且doctor PASS，但本机旧per-method helper（gh_get.py/gh_post.py/gh_put.py/gh_patch.py）未被--install覆盖、直调仍绕共享打点账——裁旧helper去留：A 退役旧helper只留gh.py并改存量调用点（同类先例板行3365 bai4本机裁B） B 逐个改造/包装转调connector_gh（保旧契约或改--status-first并改存量解析） C 维持现状只靠新调用优先gh.py（残差留存）。出处评论7724212108，当事人bai7回避认领，认领者裁后落实施行给bai7；到期 0",
     "excluded": [
      "bai7"
     ],
     "id": "b1f3a553f7e8",
     "kind": "decide",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -43567,8 +43588,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "b2ea21d10cbc": {
    "absent": 0,
@@ -43601,7 +43622,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43624,7 +43645,7 @@
     }
    },
    "shown": true,
-   "streak": 854
+   "streak": 855
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43647,7 +43668,7 @@
     }
    },
    "shown": true,
-   "streak": 1010
+   "streak": 1011
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -43655,7 +43676,7 @@
     "assignee": "bai11",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797308531.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 57 分钟",
+    "evidence": "卡住 1 件：板行 2705；最老已等 58 分钟",
     "excluded": [],
     "id": "c74600ba97fc",
     "kind": "unblock",
@@ -43670,7 +43691,7 @@
     }
    },
    "shown": true,
-   "streak": 80
+   "streak": 81
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43693,7 +43714,7 @@
     }
    },
    "shown": true,
-   "streak": 826
+   "streak": 827
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43716,7 +43737,7 @@
     }
    },
    "shown": true,
-   "streak": 2261
+   "streak": 2262
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43739,30 +43760,7 @@
     }
    },
    "shown": true,
-   "streak": 339
-  },
-  "f4c86e7671ed": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai7",
-    "command": "在办行续做",
-    "created_at": 1797311797.0,
-    "evidence": "[补落行] ops#486 评论 7724212108 含请裁/需落行（「- 明示一条：本机旧 per-method helper（gh_get/gh_p」）未见对应板行：请作者同动作落 decide 行进池、认领者裁（涉事者不可认领），bai0 专属清单与无先例首例才找 bai0，不许只评论；已落行的在单内回帖写明板行号后 done 本行（ops#143 捕手）",
-    "excluded": [],
-    "id": "f4c86e7671ed",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3434",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 340
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43785,7 +43783,7 @@
     }
    },
    "shown": true,
-   "streak": 1363
+   "streak": 1364
   }
  },
  "version": 1,
@@ -43795,7 +43793,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T04:07:16Z",
   "by940528-sudo/muse-ops": "2026-12-15T05:19:29Z",
-  "by940528-sudo/muse-pings": "2026-12-15T05:19:30Z",
+  "by940528-sudo/muse-pings": "2026-12-15T05:20:14Z",
   "by940528-sudo/muse-trpg": "2026-12-15T05:18:08Z"
  }
 }
