@@ -70,6 +70,16 @@ class DetectTest(unittest.TestCase):
             wholeskip.detect({"bai7": stamps([45, 15, 45])}, NOW),
             {})
 
+    def test_new_stamps_without_field_use_identity(self):
+        # 新戳无 next_interval_min：bai7 按恒 15 检整跳，
+        # bai0 按恒 45（90min=2 倍）
+        seq7 = stamps([45, 45, 45], interval=None)
+        self.assertEqual(len(wholeskip.detect(
+            {"bai7": seq7}, NOW)["bai7"]), 3)
+        seq0 = stamps([90, 90, 90], interval=None)
+        self.assertEqual(len(wholeskip.detect(
+            {"bai0": seq0}, NOW)["bai0"]), 3)
+
     def test_irregular_headline_not_detected(self):
         # 不规则头条（delay>5min）三次也不触发整跳落行
         det = wholeskip.detect({"bai9": stamps([26, 38, 24])}, NOW)
@@ -113,7 +123,7 @@ class ApplyRowsTest(unittest.TestCase):
                              ("ready", "check", "patrol-wholeskip",
                               "ops#310"))
             self.assertIn("cron schedule", r["title"])
-            self.assertIn("next_interval_min", r["title"])
+            self.assertIn("恒定间隔", r["title"])
         self.assertNotEqual(rows["bai0"]["id"], rows["bai7"]["id"])
         # 未 done 不重落
         acts2 = wholeskip.apply_rows(self.board, self.arch,

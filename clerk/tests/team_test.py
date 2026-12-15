@@ -998,8 +998,8 @@ class LeaseExpiredTest(unittest.TestCase):
 
 
 class StampTtlReapTest(unittest.TestCase):
-    """用户 2026-12-12：超 √t 线者戳过期 2 小时，reap 不得在 1–2 小时
-    窗内把其 ready 行改派走（ops#203 同型防复发）；满 2 小时照常改派。"""
+    """板行 3384：非 bai0 戳 TTL 恒 T1=1 小时，超 √t 线不放宽；
+    戳龄 90 分钟 ready 行照常改派，bai0 另有 2 小时放宽。"""
 
     def setUp(self):
         from datetime import datetime, timedelta
@@ -1015,13 +1015,13 @@ class StampTtlReapTest(unittest.TestCase):
         team.STAMP_META.clear()
         team.STAMP_META.update(self._saved)
 
-    def test_over_line_owner_not_reassigned_at_90min(self):
+    def test_over_line_owner_reassigned_at_90min(self):
         rows = [mkrow(id=21, owner="bai2", gen=1,
                       updated=T - team.T1 - 1)]
         changes, changed = team.reap(
             rows, {"bai2": T - 5400, "bai5": T}, T)
-        self.assertEqual(rows[0]["owner"], "bai2")
-        self.assertNotIn(21, changed)
+        self.assertEqual(rows[0]["owner"], "bai5")
+        self.assertIn(21, changed)
 
     def test_over_line_owner_reassigned_after_2h(self):
         rows = [mkrow(id=22, owner="bai2", gen=1,
@@ -1546,31 +1546,28 @@ class MicrofixOps88Test(unittest.TestCase):
         self.assertIsNone(team._row_id_arg(["-1"], "claim"))
 
 
-class NextIntervalStampTest(unittest.TestCase):
-    """ops#196/板行 2705：begin 读门铃心跳上一戳三数机算档位，
-    BEGIN_INFO 与 next 机读行 NEXT_INTERVAL_MIN 同值（戳行由
-    门铃写，team 不写戳）。"""
+class ConstantIntervalBeginTest(unittest.TestCase):
+    """板行 3384：begin 不再机算档位，BEGIN_INFO 无
+    next_interval_min；间隔按身份恒定（其余 15/bai0 45）。"""
 
-    def _begin_with_stamp(self, stamp_meta):
+    def _begin_with_stamp(self, stamp_meta, member="bai2"):
         orig = (team.read_state, dict(team.BEGIN_INFO))
-        team.read_state = lambda: ([], {"bai2": T}, {},
-                                   {"bai2": dict(stamp_meta)})
+        team.read_state = lambda: ([], {member: T}, {},
+                                   {member: dict(stamp_meta)})
         try:
-            team.begin("bai2")
-            return team.BEGIN_INFO["next_interval_min"]
+            team.begin(member)
+            return dict(team.BEGIN_INFO)
         finally:
             team.read_state = orig[0]
             team.BEGIN_INFO.clear(); team.BEGIN_INFO.update(orig[1])
 
-    def test_over_line_45(self):
-        self.assertEqual(self._begin_with_stamp(QuotaGateTest.OVER), 45)
-
-    def test_under_line_15(self):
-        self.assertEqual(self._begin_with_stamp(QuotaGateTest.UNDER), 15)
-
-    def test_unknown_15(self):
-        self.assertEqual(self._begin_with_stamp(QuotaGateTest.UNKNOWN), 15)
-
+    def test_begin_no_interval_computation_any_quota(self):
+        for meta in (QuotaGateTest.OVER, QuotaGateTest.UNDER,
+                     QuotaGateTest.UNKNOWN):
+            info = self._begin_with_stamp(meta)
+            self.assertNotIn("next_interval_min", info)
+        self.assertEqual(teamlib.wake_interval_min("bai2"), 15)
+        self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
 
 class RestampGuardTest(unittest.TestCase):
     """ops#203 ①：reap 改派前二次读戳断言。复刻 2026-12-12 实测
@@ -1706,7 +1703,7 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
         team.BEGIN_INFO.update({
             "prev_epoch": T - 3600, "rows_at_begin": new_rows,
             "brief_ver": "20", "statics": [], "report": {},
-            "report_source": "", "next_interval_min": 15,
+            "report_source": "",
             "prev_brief_ver": None, "stamp_meta": {}})
         out = io.StringIO()
         try:

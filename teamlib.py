@@ -137,7 +137,7 @@ def member_chinese_name(name):
         return name
     return "白" + _cn_number(int(m.group(1)))
 
-T1_SEC = 60 * 60        # 成员存活／回收阈值：戳龄超 1 小时判静默（白 2026-12-10 亲示；超软档 45 分钟一轮、未超 15 分钟一轮，1 小时留余量）；已超 √t 线者放宽 2 小时，见 stamp_ttl_sec（用户 2026-12-12 定）
+T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
 QUERY_SCHEMA_VER = 9    # 9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
@@ -1190,19 +1190,13 @@ def stale_lease_auto_from_env(prefix, now, environ=None, root=None,
 
 
 def heartbeat_stale_sec(member, hb=None):
-    """心跳过期时限：bai0 ≥2 小时（恒 45 档、漏一轮不误派，
-    by940528-sudo/muse-ops#309/#361）；45 档成员同放宽 2 小时；
-    其余下限 1 小时（间隔+15 分钟宽限不足 1 小时按 1 小时）。"""
+    """心跳过期时限（板行 3384 裁定）：只按身份常量——bai0 恒
+    45 分钟一轮放宽 2 小时（漏一轮不误派，by940528-sudo/
+    muse-ops#309/#361），其余恒 15 分钟一轮为 T1=1 小时；
+    不读用量/旧戳档位字段。hb 参数保留兼容旧调用形状。"""
     if member in AUTO_ASSIGN_EXCLUDED:
         return 2 * T1_SEC
-    interval = (hb or {}).get("next_interval_min")
-    try:
-        interval = int(interval)
-    except (TypeError, ValueError):
-        interval = 0
-    if interval >= 45:
-        return 2 * T1_SEC
-    return max(T1_SEC, interval * 60 + 15 * 60)
+    return T1_SEC
 
 
 def degraded_verdict(member, hb, now):
@@ -1282,7 +1276,8 @@ def parse_stamp(text):
     返回 {epoch, used_pct, quota_rem, reset_at, team_ver, brief_ver,
     round_gap, next_interval_min, board_read, shell,
     brief_ver_verified, quota, raw}：数值字段为 int 或 None
-    （reset_at 为 epoch，next_interval_min 为 15/45 或 None），
+    （reset_at 为 epoch；next_interval_min 只解析旧戳存量字段
+    15/45，新戳不再产生、缺失为 None），
     raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
@@ -1397,47 +1392,46 @@ def quota_numbers(meta, t):
 
 
 def stamp_ttl_sec(meta, t, member=None):
-    """戳过期时限（秒）：45 分钟档者 2×T1、其余 T1（用户 2026-12-12 定；
-    bai0 恒 45 档同此放宽，by940528-sudo/muse-ops#361）。
-    45 分钟才一轮者一次落戳失败即越过 1 小时被当缺席（ops#203 同型），
-    故放宽一倍：已超 √t 线者、戳内 next_interval_min=45 者、身份
-    bai0（恒 45、不读 √t，未超线也放宽，漏一轮不误判缺席）皆 2×T1；
-    额度 unknown 且无 45 档证据按未超线算，不凭空放宽。
+    """戳过期时限（秒，板行 3384 裁定）：只按身份常量——bai0
+    恒 45 分钟一轮为 2×T1，其余恒 15 分钟一轮回到 T1=1 小时
+    （漏两轮仍在窗内）；不读 √t 用量与旧戳 next_interval_min。
     一切戳新鲜判读（reap 改派／候选人新鲜关／视图）共用本函数，
-    调用方有代号时传 member，不许各写一份。"""
+    调用方有代号时传 member。meta/t 参数保留兼容旧调用形状。"""
     if member in AUTO_ASSIGN_EXCLUDED:
-        return 2 * T1_SEC
-    if str((meta or {}).get("next_interval_min") or "") == "45":
-        return 2 * T1_SEC
-    qn = quota_numbers(meta, t)
-    if qn is not None and qn[0] > qn[2]:
         return 2 * T1_SEC
     return T1_SEC
 
 
-# team next 预定任务档位（ops#196）：未超 √t 软线 15 分钟一轮，
-# 超线 45 分钟一轮。档位只调预定任务的实际间隔，永不跳过 team next
-# 落戳（ops#198 用户口径：退避不许断戳、已分配活照常推进）。
-INTERVAL_UNDER_MIN = 15
-INTERVAL_OVER_MIN = 45
+# team next 预定任务间隔（板行 3384 裁定，ops#310 删除清单第 5 项）：
+# 只按身份定版、安装时一次设入 schedule，不再按 √t 机算自切；
+# √t 保留为引擎路由/claim 额度门（quota_numbers/pool_split/
+# claim_quota_gate/derive 评审适格），不兼任降频。
+WAKE_INTERVAL_MIN = 15
+WAKE_INTERVAL_BAI0_MIN = 45
 
 
-def next_interval_min(meta, t, member=None):
-    """本轮应把 team next 预定任务切到的间隔（分钟）：脚本自算，
-    执行 agent 照 team next 输出的 NEXT_INTERVAL_MIN 机读行用
-    cron.update 切自己任务的 schedule（机制内自算自切，ops#196）。
-    身份 bai0 恒 45（用户 2026-12-13 定，by940528-sudo/muse-ops#361）：
-    不读 √t、不随用量切换，统一安装正文不写死间隔、档位按身份现算。
-    其余成员：超 √t 线 → 45；软档内 → 15；额度 unknown → 15
-    （中间路径：先保连接与落戳，不因取不到数降频）。√t 随时间推移
-    一周内可多次跨线，本函数每轮现算、双向切换，不靠人工改周期。"""
+def wake_interval_min(member):
+    """本人 team-next 预定任务恒定间隔（分钟）：bai0 恒 45
+    （by940528-sudo/muse-ops#361，不认领池任务不变），其余
+    成员恒 15，不随用量切换。唯一实现，模板/安装/指标共用。"""
     if member in AUTO_ASSIGN_EXCLUDED:
-        return INTERVAL_OVER_MIN
-    qn = quota_numbers(meta, t)
-    if qn is not None and qn[0] > qn[2]:
-        return INTERVAL_OVER_MIN
-    return INTERVAL_UNDER_MIN
+        return WAKE_INTERVAL_BAI0_MIN
+    return WAKE_INTERVAL_MIN
 
+
+def stamp_expected_interval_min(member, stamp=None):
+    """一枚戳的期望唤醒间隔（分钟）：旧戳带 next_interval_min
+    存量字段（15/45）沿用其值判读历史轮次；新戳无此字段，
+    按身份常量（wake_interval_min）。指标/整跳/静默阈值共用，
+    不回改基线（板行 3384 裁定第 4 点）。"""
+    v = (stamp or {}).get("next_interval_min")
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        v = None
+    if v in (WAKE_INTERVAL_MIN, WAKE_INTERVAL_BAI0_MIN):
+        return v
+    return wake_interval_min(member)
 
 def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
     """自动指派适格（布尔版，D 组回放口径）：非作者、非上一环、戳新鲜、

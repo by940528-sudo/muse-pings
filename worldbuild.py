@@ -155,8 +155,8 @@ def heartbeats_for_derive(stamps):
             continue
         # 门铃心跳能力位（设计 §4.1）：shell blocked／board_read
         # text-only 即能力降级，derive 据此派生 degraded 进池；
-        # next_interval_min 透传供 derive 心跳过期按档取值
-        # （bai0/45 档 2 小时，by940528-sudo/muse-ops#361）。
+        # next_interval_min 只透传旧戳存量字段（新戳不再产生）；
+        # derive 心跳过期按身份常量（bai0 2 小时、其余 1 小时）。
         reason = teamlib.capability_degraded(stamp)
         if stamp.get("degraded") and not reason:
             reason = stamp.get("reason") or "能力降级"

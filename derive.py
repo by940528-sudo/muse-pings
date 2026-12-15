@@ -620,14 +620,14 @@ APPEAR_STREAK = 2        # 义务出现须持续 ≥2 次 derive（§2.4 防抖�
 APPEAR_AGE = 300         # 或已持续 ≥5 分钟
 CONFLICT_POOL_AFTER = 3600   # 作者缺席/久等转 pool 阈值（§2.4 第 4 点）
 HEARTBEAT_STALE = 3600
-HEARTBEAT_STALE_SLOW = 7200   # 45 分钟档（bai0 恒 45／超 √t 线）放宽 ≥2 小时
+HEARTBEAT_STALE_SLOW = 7200   # bai0 恒 45 分钟放宽 ≥2 小时（其余恒 15 分钟为 1 小时）
 REVIEW_EXPAND_AFTER = 1800  # 评审池义务 30 分钟无人认领超时扩呈现（§4.3）
 POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 teamlib.AUTO_ASSIGN_EXCLUDED 同口径；derive 零 IO 不 import teamlib，此处镜像常量、改口径两处同改）
 
 
 def heartbeat_stale_sec(member, hb=None):
-    """心跳过期时限：判据正本 teamlib.heartbeat_stale_sec（bai0/45
-    档 ≥2 小时、其余下限 1 小时），此处只转调不另写一份。"""
+    """心跳过期时限：判据正本 teamlib.heartbeat_stale_sec（bai0
+    ≥2 小时、其余 1 小时，身份常量），此处只转调不另写一份。"""
     return teamlib.heartbeat_stale_sec(member, hb)
 
 

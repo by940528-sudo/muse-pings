@@ -64,14 +64,15 @@ class HeartbeatContentTest(unittest.TestCase):
         content = doorbell.heartbeat_content(
             NOW, UNDER, {"board_read": "full", "shell": "ok",
                          "brief_ver_verified": "none", "quota": "ok"},
-            15, prev, team_ver="v51",
+            prev, team_ver="v51",
             rest_lines=["rest_delta: none", "rest_used: 1",
                         "rest_rem: 2"])
         self.assertIn("team_ver: v51\n", content)
         self.assertIn("brief_ver: 62\n", content)
         self.assertIn("brief_ver_verified: 62\n", content)
         self.assertIn("round_gap: 900\n", content)
-        self.assertIn("doorbell_ver: doorbell-4\n", content)
+        self.assertIn("doorbell_ver: doorbell-5\n", content)
+        self.assertNotIn("next_interval_min", content)
         self.assertIn("rest_delta: none\n", content)
 
 
@@ -196,7 +197,8 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(st["quota"], "ok")
         self.assertEqual(st["brief_ver_verified"], "42")
         self.assertEqual(st["doorbell_ver"], doorbell.DOORBELL_VER)
-        self.assertEqual(s["next_interval_min"], 15)
+        self.assertNotIn("next_interval_min", s)
+        self.assertIsNone(st["next_interval_min"])
 
     def test_single_instance_lock(self):
         lock = doorbell.SingleInstance(self.state, "bai6")
@@ -253,7 +255,7 @@ class DoorbellRunTest(unittest.TestCase):
         self.files[("world", "inbox/pool.json")] = json.dumps(
             {"obligations": [ob("p1", ref="2")]})
         s = self.run_doorbell(member="bai0")
-        self.assertEqual(s["next_interval_min"], 45)
+        self.assertNotIn("next_interval_min", s)
         self.assertEqual(s["mine"], 1)
         self.assertEqual(s["pool_claimable"], 0)
         self.assertNotIn("停接池行新活", s["quota_route"])
@@ -261,8 +263,13 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertIn("恒定 45", plan["interval_rule"])
         self.assertIn("不装通用 SOUL", plan["soul_template"])
         self.assertFalse(plan["interval_hardcoded_in_body"])
+        self.assertEqual(plan["interval_min"], 45)
+        self.assertEqual(plan["heartbeat_ttl_sec"], 2 * 3600)
         plan6 = doorbell.install_plan("bai6")
         self.assertIn("通用 SOUL", plan6["soul_template"])
+        self.assertEqual(plan6["interval_min"], 15)
+        self.assertIn("恒定 15", plan6["interval_rule"])
+        self.assertEqual(plan6["heartbeat_ttl_sec"], 3600)
 
 
 class PureJudgeTest(unittest.TestCase):

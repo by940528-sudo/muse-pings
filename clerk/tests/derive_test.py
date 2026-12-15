@@ -567,15 +567,15 @@ class DecentralizedRouteTest(unittest.TestCase):
         self.assertNotIn("work", kinds(r["pool"]))   # unknown 不误派 work
 
     def test_bai0_heartbeat_90min_not_degraded(self):
-        # ops#361：bai0 恒 45 档，心跳 90 分钟不误判 degraded；
-        # 45 档成员同理，15 档成员 90 分钟照常判过期
+        # bai0 恒 45 心跳 90 分钟不误判 degraded；其余恒 15，
+        # 90 分钟照常判过期（旧戳 45 字段不放宽，板行 3384）
         r = run(heartbeats={"bai0": {"at": NOW - 90 * 60},
                             "bai6": {"at": NOW - 90 * 60,
                                      "next_interval_min": 45},
                             "bai5": {"at": NOW - 90 * 60}})
         degraded = [o for o in r["pool"] if o["kind"] == "degraded"]
-        self.assertEqual([o["target"]["ref"] for o in degraded],
-                         ["bai5"])
+        self.assertEqual(sorted(o["target"]["ref"] for o in degraded),
+                         ["bai5", "bai6"])
 
     def test_bai0_never_claimable_pool(self):
         r = run(board=[{"id": 7, "owner": "pool", "state": "ready",
