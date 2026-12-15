@@ -22,7 +22,7 @@
      （到期动作记入计划文本）；缺到期动作 -> needs-human 真建行请补，不登记；对象已在等 -> 不重复；
      本线程无署名者未 done 的行 -> 不登记
   K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（bai0 24 小时否决窗）；未到期／已翻转不动；到期无默认 -> 不翻转，只置 due_alerted 标记
-  L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值按戳 next_interval_min 机算（间隔＋15 分钟宽限，15 档 30 分钟／45 档 60 分钟，无该字段回退 T1=1 小时）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级落池行／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
+  L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值＝期望间隔＋15 分钟宽限（旧戳沿用 next_interval_min 字段、新戳按身份常量其余 15→30 分钟/bai0 120 分钟）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级落池行／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1），确认文本进 meta.note；缺交接说明 -> needs-human 真建行请补；对象即本人／本线程无署名者行 -> 不交接
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
   X. 跨仓对账（M7）：schedule 快照与活板对账——派生单轨不补建审查行，
@@ -476,10 +476,10 @@ class ReplayTest(unittest.TestCase):
     def test_l_silence_l1_ask_all_row_states(self):
         # L1（ops#198）. bai2 静默 200 分钟且有未阻塞行 -> /ask；bai3
         # 全行合法等待、bai4 无行 -> 同样 /ask（断戳本身即处置对象），
-        # 文案注明行况；戳无 next_interval_min 时阈值回退 T1；无 L2
+        # 文案注明行况；新戳无字段按身份常量阈值 30 分钟；无 L2
         r = self._scan("stamps-l1", "board-l1")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("L1 静默检出：bai2 戳龄 200 分钟（>阈值回退 T1=1 小时", r.stdout)
+        self.assertIn("L1 静默检出：bai2 戳龄 200 分钟（>阈值 30 分钟＝期望间隔 15 分钟＋15 分钟宽限", r.stdout)
         self.assertIn("有未阻塞行 #601 在办", r.stdout)
         self.assertIn("L1 静默检出：bai3", r.stdout)
         self.assertIn("名下行全在合法等待", r.stdout)
@@ -498,7 +498,7 @@ class ReplayTest(unittest.TestCase):
         # 阈值来源。无活行同样落（行况注明、ref 挂 ops#198）
         acts = self._silence_plan(31, 15)
         self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
-        self.assertIn("阈值 30 分钟＝预定间隔 15 分钟＋15 分钟宽限",
+        self.assertIn("阈值 30 分钟＝期望间隔 15 分钟＋15 分钟宽限",
                       acts[0]["text"])
         self.assertIn("名下无未完行", acts[0]["text"])
         self.assertEqual(acts[0]["row"]["owner"], "bai2")
@@ -508,7 +508,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(self._silence_plan(50, 45), [])
         acts = self._silence_plan(61, 45)
         self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
-        self.assertIn("阈值 60 分钟＝预定间隔 45 分钟＋15 分钟宽限",
+        self.assertIn("阈值 60 分钟＝期望间隔 45 分钟＋15 分钟宽限",
                       acts[0]["text"])
 
     def test_l_silence_no_work_and_no_duplicate_ask(self):
@@ -542,7 +542,7 @@ class ReplayTest(unittest.TestCase):
         # L2. bai6 已被 /ask 且 70 分钟（>两轮）无应答 -> 升级，不再重复 /ask
         r = self._scan("stamps-l2", "board-l2")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("L1 升级：bai6 静默 300 分钟（阈值回退 T1=1 小时", r.stdout)
+        self.assertIn("L1 升级：bai6 静默 300 分钟（阈值 30 分钟＝期望间隔 15 分钟＋15 分钟宽限", r.stdout)
         self.assertIn("文员 /ask 已两轮", r.stdout)
         self.assertIn("升级行进池", r.stdout)
         self.assertNotIn("L1 静默检出：bai6", r.stdout)
@@ -750,10 +750,10 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("建「核关闭条件」行给 bai4", r.stdout)
 
     def test_s_silence_t1_threshold(self):
-        # P1-1：戳无 next_interval_min 回退 T1，戳龄 100 分钟（>60）即判静默
+        # 新戳无字段按身份常量阈值 30 分钟，戳龄 100 分钟即判静默
         r = self._scan("stamps-l5", "board-l5")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("L1 静默检出：bai2 戳龄 100 分钟（>阈值回退 T1=1 小时", r.stdout)
+        self.assertIn("L1 静默检出：bai2 戳龄 100 分钟（>阈值 30 分钟＝期望间隔 15 分钟＋15 分钟宽限", r.stdout)
 
 
 class GhSourceShapeTest(unittest.TestCase):

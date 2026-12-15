@@ -132,8 +132,14 @@ class QueueDelayTest(unittest.TestCase):
         out = mp.queue_delays(stamps)
         self.assertEqual(out[0]["delay_sec"], 1500 - 900)
         self.assertEqual(out[1]["delay_sec"], 2700 - 2700)
+        # 新戳无字段：按身份常量（bai7 恒 15），不再剔除覆盖
         stamps[0]["next_interval_min"] = None
-        self.assertIsNone(mp.queue_delays(stamps)[0]["delay_sec"])
+        out2 = mp.queue_delays(stamps, member="bai7")
+        self.assertEqual(out2[0]["prev_interval_min"], 15)
+        self.assertEqual(out2[0]["delay_sec"], 1500 - 900)
+        # bai0 新戳按恒 45
+        out0 = mp.queue_delays(stamps, member="bai0")
+        self.assertEqual(out0[0]["prev_interval_min"], 45)
 
     def test_whole_skip_split_by_member(self):
         # 板行 3294 构造样本：bai7 15min 档整 45min 两次（整跳）

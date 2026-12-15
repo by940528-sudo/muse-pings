@@ -214,7 +214,7 @@ class PublishTest(unittest.TestCase):
 class HeartbeatCapabilityTest(unittest.TestCase):
     def test_capability_degraded_and_interval_passthrough(self):
         # 门铃能力位（设计 §4.1）：shell blocked 即降级进 derive 面；
-        # next_interval_min 透传供心跳过期按档取值（ops#361）
+        # next_interval_min 只透传旧戳存量字段（新戳不再产生）
         hb = worldbuild.heartbeats_for_derive({
             "bai6": {"epoch": NOW, "shell": "blocked",
                      "board_read": "full", "next_interval_min": 15},

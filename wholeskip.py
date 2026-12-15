@@ -2,15 +2,16 @@
 """wholeskip — 排队整跳机械检测（板行 3294，归因见
 by940528-sudo/muse-ops#310 板行 3271 评论 7712932007）。
 
-整跳：本轮间隔 ≈ 上一戳档位（next_interval_min）的整数倍
-（±2min、≥2 倍），即整拍 coalesced 或实际 cron schedule 与戳
-档位不符（二者戳面不可分）。72h 头条 143 中整跳 80（56%），
+整跳：本轮间隔 ≈ 上一戳期望间隔的整数倍（旧戳沿用
+next_interval_min 存量字段、新戳按身份常量其余 15/bai0 45，
+板行 3384 裁定；±2min、≥2 倍），即整拍 coalesced 或实际
+cron schedule 与恒定间隔不符（二者戳面不可分）。72h 头条 143 中整跳 80（56%），
 此前只能靠临时脚本归因、靠本人每轮自查 cron，漏改一轮即整窗
 污染指标且无人可见。本模块是整跳判据唯一实现，两个消费者同调：
 
   metrics_phase0 排队段逐人拆整跳 vs 不规则输出；
   patrol 检出同人 24h 内整跳头条 ≥3 次自动落行给本人核
-  cron schedule 与戳 next_interval_min 一致并改档读回，
+  cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，
   带冷却防刷（已有未 done 行不重落；上一行 done 后 24h 内
   不再落）。
 
@@ -54,19 +55,21 @@ def classify_gap(gap_sec, interval_min):
     return False, None
 
 
-def stamp_records(stamps):
+def stamp_records(stamps, member=None):
     """单人戳 dict 列表（时刻升序）-> 逐轮记录。
 
     与 metrics_phase0.queue_delays 同口径：gap 取本戳
-    round_gap（缺失时 epoch 差），delay=gap-上一戳档位×60；
-    另带 whole_skip/gap_multiple 形态标注与 headline 标记
-    （间隔≤2h 且 delay>5min，判定口径不变）。"""
+    round_gap（缺失时 epoch 差），delay=gap-上一戳期望间隔×60
+    （旧戳存量字段/新戳身份常量）；另带 whole_skip/gap_multiple
+    形态标注与 headline 标记（间隔≤2h 且 delay>5min，
+    判定口径不变）。"""
     out = []
     for prev, cur in zip(stamps, stamps[1:]):
         gap = cur.get("round_gap")
         if gap is None:
             gap = cur["epoch"] - prev["epoch"]
-        interval = prev.get("next_interval_min")
+        interval = teamlib.stamp_expected_interval_min(
+            member or prev.get("member") or cur.get("member"), prev)
         delay = gap - interval * 60 if interval is not None else None
         whole, multiple = classify_gap(gap, interval)
         out.append({
@@ -91,7 +94,8 @@ def detect(stamps_by_member, now, window_sec=WINDOW_SEC,
         if not MEMBER_RE.match(member or ""):
             continue
         hits = [r for r in stamp_records(
-                    sorted(stamps, key=lambda s: s["epoch"]))
+                    sorted(stamps, key=lambda s: s["epoch"]),
+                    member=member)
                 if r["headline"] and r["whole_skip"]
                 and now - window_sec < r["epoch"] <= now]
         if len(hits) >= threshold:
@@ -194,9 +198,9 @@ def row_title(member, hits):
     return (
         f"[整跳催改·{member}] 24h 内整跳 {len(hits)} 次"
         f"（最近间隔 {round(last['gap_sec'] / 60)}min≈"
-        f"{last['gap_multiple']}×{last['prev_interval_min']}min 档，"
-        f"patrol 机械检出）：请核本机 team-next cron schedule 与戳 "
-        f"next_interval_min 是否一致，不符改档并 cron.view 读回，"
+        f"{last['gap_multiple']}×{last['prev_interval_min']}min 期望间隔，"
+        f"patrol 机械检出）：请核本机 team-next cron schedule 是否为"
+        f"恒定间隔（其余 15m/bai0 45m），不符改正并 cron.view 读回，"
         f"证据回帖 by940528-sudo/muse-ops#310 后 done 本行；"
         f"已一致则回帖说明整拍 coalesced 证据后 done")
 
@@ -239,8 +243,9 @@ def apply_rows(board_dir, archive_dir, detections, now,
                    "wholeskip_count": len(hits),
                    "wholeskip_last": hits[-1]["epoch"],
                    "wholeskip_window_h": WINDOW_SEC // 3600}),
-               "branch": "", "next": "核 cron schedule 与戳档位，"
-               "改档读回后回帖 by940528-sudo/muse-ops#310",
+               "branch": "", "next": "核 cron schedule 是否为恒定"
+               "间隔（其余15m/bai0 45m），改正并 cron.view 读回后"
+               "回帖 by940528-sudo/muse-ops#310",
                "wo": REF}
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")

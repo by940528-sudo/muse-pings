@@ -131,19 +131,21 @@ def is_empty_round(rows, member):
     return (not mine_ready and not mine_doing), pool_claimable
 
 
-def queue_delays(stamps):
+def queue_delays(stamps, member=None):
     """排队延迟：stamps 为单人时刻升序的戳 dict 列表。
-    delay = 本戳 round_gap - 上一戳 next_interval_min*60（秒）。
-    返回逐轮记录（含覆盖标记）；旧戳无字段者 delay=None。
-    整跳形态标注走 wholeskip 唯一判据（板行 3294）：间隔
-    ≈档位整数倍（±2min、≥2 倍）为整跳，判定口径不变、
-    整跳仍计头条。"""
+    delay = 本戳 round_gap - 上一戳期望间隔*60（秒）；期望间隔
+    旧戳沿用 next_interval_min 存量字段、新戳按身份常量
+    （其余 15、bai0 45；板行 3384 裁定，口径变更不回改基线）。
+    member 缺省时取戳内 member 字段。返回逐轮记录；整跳形态
+    标注走 wholeskip 唯一判据（板行 3294）：间隔≈期望间隔
+    整数倍（±2min、≥2 倍）为整跳，判定口径不变、整跳仍计头条。"""
     out = []
     for prev, cur in zip(stamps, stamps[1:]):
         gap = cur.get("round_gap")
         if gap is None:
             gap = cur["epoch"] - prev["epoch"]
-        interval = prev.get("next_interval_min")
+        interval = teamlib.stamp_expected_interval_min(
+            member or prev.get("member") or cur.get("member"), prev)
         whole, multiple = wholeskip.classify_gap(gap, interval)
         out.append({
             "epoch": cur["epoch"], "gap_sec": gap,
@@ -1447,7 +1449,7 @@ def measure(clone, board_rev, stamps_rev, until, days, api,
             child_censored += 1
     queue_all, queue_covered = [], 0
     for member in members:
-        for rec in queue_delays(stamps[member]):
+        for rec in queue_delays(stamps[member], member=member):
             if not in_window(rec["epoch"]):
                 continue
             if rec["delay_sec"] is None:
@@ -1496,12 +1498,15 @@ def measure(clone, board_rev, stamps_rev, until, days, api,
             # 板行 3294：头条逐人拆整跳 vs 不规则（判定口径
             # 不变，整跳仍计头条；判据正本 wholeskip.py）
             **queue_split(queue_all),
-            "note": "delay=round_gap−上一戳 next_interval_min"
-                    "×60；>2h 归停跳不算排队；主动离线/额度暂停"
-                    "与被堵不可机械区分，为上界；旧戳无 "
-                    "next_interval_min 者剔除计覆盖率；整跳=间隔"
-                    "≈档位整数倍（±2min、≥2倍，整拍 coalesced "
-                    "或 cron schedule 与档位不符），不规则=头条"
+            "note": "delay=round_gap−上一戳期望间隔×60（旧戳沿用"
+                    "next_interval_min 存量字段、新戳按身份常量"
+                    "其余15/bai0 45，板行3384裁定口径变更不回改"
+                    "基线；无字段戳一律按身份常量计 delay，"
+                    "覆盖率口径随之变化、与旧窗不可直接比）；"
+                    ">2h 归停跳不算排队；主动离线/额度暂停"
+                    "与被堵不可机械区分，为上界；整跳=间隔"
+                    "≈期望间隔整数倍（±2min、≥2倍，整拍 coalesced "
+                    "或 cron schedule 与恒定间隔不符），不规则=头条"
                     "-整跳，整跳仍计头条不改判定口径"},
     }
 

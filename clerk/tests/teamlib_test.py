@@ -506,83 +506,64 @@ class IsCheckRowTest(unittest.TestCase):
         self.assertFalse(teamlib.is_check_row(None))
 
 
-class NextIntervalTest(unittest.TestCase):
-    """ops#196：15/45 档位机算。t=0.5（重置前 3.5 天）时 √t≈0.71。"""
+class WakeIntervalTest(unittest.TestCase):
+    """板行 3384 裁定锁定：其余成员任意用量恒 15、bai0 恒 45，
+    删 next_interval_min √t 机算；√t 只作路由/claim 额度门。"""
 
-    RESET = "2026-12-13 14:35 JST"
+    def test_non_bai0_always_15_regardless_of_quota(self):
+        for member in ("bai1", "bai6", "bai11", "bai99"):
+            self.assertEqual(teamlib.wake_interval_min(member), 15)
+        # 超线不改间隔，但额度判读仍超线（claim 门另测）
+        meta = {"used_pct": "90", "reset_at": "2026-12-13 14:35 JST"}
+        qn = teamlib.quota_numbers(meta, NOW)
+        self.assertGreater(qn[0], qn[2])
+        self.assertEqual(teamlib.wake_interval_min("bai6"), 15)
+        self.assertFalse(hasattr(teamlib, "next_interval_min"))
 
-    def test_under_line_15(self):
-        meta = {"used_pct": "50", "reset_at": self.RESET}
-        self.assertEqual(teamlib.next_interval_min(meta, NOW), 15)
+    def test_bai0_always_45(self):
+        self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
 
-    def test_over_line_45(self):
-        meta = {"used_pct": "90", "reset_at": self.RESET}
-        self.assertEqual(teamlib.next_interval_min(meta, NOW), 45)
-
-    def test_unknown_15_keeps_connection(self):
-        for meta in ({"used_pct": "unknown", "reset_at": "unknown"},
-                     {"used_pct": None, "reset_at": None}, {}, None):
-            self.assertEqual(teamlib.next_interval_min(meta, NOW), 15)
-
-    def test_crossing_both_ways_as_sqrt_t_moves(self):
-        # 同一 used_pct=90：周期早段超线 45，t 推进后 √t 追上回 15；
-        # 一周内多次跨线靠每轮现算双向切，不靠人工改周期。
-        meta = {"used_pct": "90", "reset_at": self.RESET}
-        self.assertEqual(teamlib.next_interval_min(meta, NOW), 45)
-        later = NOW + 3 * 86400  # t≈0.93，√t≈0.96 > 0.90
-        self.assertEqual(teamlib.next_interval_min(meta, later), 15)
-
-    def test_bai0_always_45_regardless_of_quota(self):
-        # ops#361：bai0 恒 45，不读 √t（软档内/unknown 也不切 15）
-        for meta in ({"used_pct": "10", "reset_at": self.RESET},
-                     {"used_pct": "unknown", "reset_at": "unknown"},
-                     {}, None):
-            self.assertEqual(
-                teamlib.next_interval_min(meta, NOW, member="bai0"), 45)
-        self.assertEqual(teamlib.next_interval_min(
-            {"used_pct": "10", "reset_at": self.RESET}, NOW,
-            member="bai6"), 15)
-
-    def test_stamp_roundtrip_next_interval(self):
+    def test_old_stamp_field_parse_compat_new_stamp_absent(self):
         st = teamlib.parse_stamp(
             "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
         self.assertEqual(st["next_interval_min"], 45)
         self.assertEqual(st["raw"]["next_interval_min"], "45")
-        st_old = teamlib.parse_stamp("1796837700\nused_pct: 90\n")
-        self.assertIsNone(st_old["next_interval_min"])
+        st_new = teamlib.parse_stamp("1796837700\nused_pct: 90\n")
+        self.assertIsNone(st_new["next_interval_min"])
+        # 期望间隔：旧戳沿用字段、新戳按身份常量
+        self.assertEqual(
+            teamlib.stamp_expected_interval_min("bai6", st), 45)
+        self.assertEqual(
+            teamlib.stamp_expected_interval_min("bai6", st_new), 15)
+        self.assertEqual(
+            teamlib.stamp_expected_interval_min("bai0", st_new), 45)
 
 
 class StampTtlTest(unittest.TestCase):
-    """戳过期自适应（用户 2026-12-12）：超 √t 线者 2 小时、其余 1 小时。
-    与 NextIntervalTest 同一夹具：t=0.5、√t≈0.71。"""
+    """戳 TTL 按身份常量（板行 3384）：非 bai0 恒 T1=1 小时
+    （超线/旧戳 45 字段都不放宽），bai0 恒 2 小时。"""
 
     RESET = "2026-12-13 14:35 JST"
 
-    def test_under_line_1h(self):
-        meta = {"used_pct": "50", "reset_at": self.RESET}
-        self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW), teamlib.T1_SEC)
-
-    def test_over_line_2h(self):
-        meta = {"used_pct": "90", "reset_at": self.RESET}
-        self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW), 2 * teamlib.T1_SEC)
-
-    def test_unknown_1h(self):
-        for meta in ({"used_pct": "unknown", "reset_at": "unknown"},
+    def test_non_bai0_always_1h(self):
+        for meta in ({"used_pct": "50", "reset_at": self.RESET},
+                     {"used_pct": "90", "reset_at": self.RESET},
+                     {"next_interval_min": "45"},
+                     {"used_pct": "unknown", "reset_at": "unknown"},
                      {}, None):
-            self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW),
-                             teamlib.T1_SEC)
+            self.assertEqual(
+                teamlib.stamp_ttl_sec(meta, NOW, member="bai6"),
+                teamlib.T1_SEC)
+            self.assertEqual(
+                teamlib.heartbeat_stale_sec("bai6", meta),
+                teamlib.T1_SEC)
 
-
-
-    def test_bai0_ttl_2h_even_under_line(self):
-        # ops#361：bai0 未超线 TTL 也放宽 2 小时，漏一轮不误判缺席
+    def test_bai0_ttl_2h(self):
         meta = {"used_pct": "10", "reset_at": self.RESET}
         self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW, member="bai0"),
                          2 * teamlib.T1_SEC)
-        self.assertEqual(teamlib.stamp_ttl_sec(
-            {"next_interval_min": "45"}, NOW, member="bai6"),
-            2 * teamlib.T1_SEC)
-
+        self.assertEqual(teamlib.heartbeat_stale_sec("bai0", meta),
+                         2 * teamlib.T1_SEC)
 
 class Bai0TierTest(unittest.TestCase):
     """ops#361 bai0 自动档位：claim 硬拦/点名放行、额度文案、能力位。"""
@@ -650,9 +631,8 @@ class BlockingLinesTest(unittest.TestCase):
 
     def test_replay_811_presents_within_15min(self):
         # by940528-sudo/muse-ops#288 重放验收：被卡行 T0 落板（blocked_by 行主行），
-        # 呈现无阈值——行主首个 team next 即见；正常档间隔 15 分钟，
-        # 故最坏相位（落板恰在一轮之后）呈现时延 =15 分钟达标。
-        # 超线 45 分钟档为例外（by940528-sudo/muse-ops#196 降频口径），不在此断言内。
+        # 呈现无阈值——行主首个 team next 即见；恒定间隔 15 分钟
+        # （板行 3384，超线也不降频），最坏相位呈现时延 =15 分钟。
         t0 = NOW
         rows = [self.row(811, "bai6", state="doing", updated=t0 - 7200),
                 self.row(812, "bai2", blocked_by=[811], updated=t0)]
@@ -662,7 +642,7 @@ class BlockingLinesTest(unittest.TestCase):
             self.assertIn("#811", lines[0])
             self.assertIn("#812（owner bai2", lines[0])
             self.assertNotIn("【超1h】", lines[0])
-        self.assertLessEqual(teamlib.INTERVAL_UNDER_MIN, 15)
+        self.assertLessEqual(teamlib.wake_interval_min('bai6'), 15)
 
 
 
@@ -726,13 +706,14 @@ class QuotaNumbersIntShapeTest(unittest.TestCase):
                 {"used_pct": "50", "reset_at": "2026-12-13 14:35 JST"},
                 NOW))
 
-    def test_int_over_line_drives_interval_and_ttl(self):
+    def test_int_over_line_quota_but_constant_interval_ttl(self):
         meta = {"used_pct": 90, "reset_at": self.RESET_EPOCH}
         qn = teamlib.quota_numbers(meta, NOW)
-        self.assertGreater(qn[0], qn[2])
-        self.assertEqual(teamlib.next_interval_min(meta, NOW), 45)
-        self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW),
-                         2 * teamlib.T1_SEC)
+        self.assertGreater(qn[0], qn[2])  # √t 路由/claim 门保留
+        self.assertEqual(teamlib.wake_interval_min("bai6"), 15)
+        self.assertEqual(
+            teamlib.stamp_ttl_sec(meta, NOW, member="bai6"),
+            teamlib.T1_SEC)
 
     def test_used_pct_zero_int_not_missing(self):
         qn = teamlib.quota_numbers(

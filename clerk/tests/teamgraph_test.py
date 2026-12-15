@@ -164,9 +164,10 @@ class LoadTest(unittest.TestCase):
         self.assertTrue(b["stamp_fresh"])
         self.assertEqual(b["quota"]["state"], "ok")
 
-    def test_over_line_stamp_fresh_for_two_hours(self):
-        # 用户 2026-12-12：超 √t 线者戳过期放宽 2 小时（45 分钟一轮，
-        # 一次落戳失败不该被当缺席）；未超线者仍是 1 小时。
+    def test_stamp_fresh_ttl_by_identity_constant(self):
+        # 板行 3384 裁定（ops#310）：恒定间隔后戳 TTL 只按身份常量——
+        # 非 bai0 恒 T1=1 小时（超 √t 线也不放宽，√t 只作路由/claim 门），
+        # bai0 恒 2 小时。戳龄 90 分钟：非 bai0 不新鲜、bai0 仍新鲜。
         from datetime import datetime, timedelta
         reset = (datetime.fromtimestamp(NOW, teamlib.JST)
                  + timedelta(days=3.5)).strftime("%Y-%m-%d %H:%M JST")
@@ -175,11 +176,15 @@ class LoadTest(unittest.TestCase):
                                         stamp(NOW - 5400, 95, reset),
                                         NOW, None)
         self.assertEqual(over["quota"]["state"], "over")
-        self.assertTrue(over["stamp_fresh"])
+        self.assertFalse(over["stamp_fresh"])
         under = teamgraph.load_breakdown(rows, "bai8",
                                          stamp(NOW - 5400, 10, reset),
                                          NOW, None)
         self.assertFalse(under["stamp_fresh"])
+        bai0 = teamgraph.load_breakdown(
+            [mkrow(1, owner="bai0", state="doing")], "bai0",
+            stamp(NOW - 5400, 95, reset), NOW, None)
+        self.assertTrue(bai0["stamp_fresh"])
 
     def test_age_unknown_when_no_version_time(self):
         rows = [mkrow(1, owner="bai8", state="doing")]

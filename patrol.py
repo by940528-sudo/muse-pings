@@ -40,7 +40,7 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
 3271）：同轮读 stamps 分支近 26h 戳史，wholeskip 唯一判据检出
 同人 24h 内整跳头条 ≥3 次，--emit-row 时自动落 kind=check 行
 给本人（owner=本人、src=patrol-wholeskip）核 cron schedule 与
-戳 next_interval_min 一致并改档读回，带冷却防刷（未 done 不
+恒定间隔（其余 15m/bai0 45m）一致并读回，带冷却防刷（未 done 不
 重落、done 后 24h 内不再落）。检出结果进收件箱 whole_skip 段
 并打印机读行 `patrol_wholeskip ...`；stamps 读不到记 error
 披露、不当干净也不假报检出（不单独触发池巡查行，避免本地
@@ -241,8 +241,8 @@ def render_md(inbox):
                 f"- {m}：整跳 {v['count_24h']} 次/24h，最近间隔 "
                 f"{v['last_gap_min']}min≈{v['last_multiple']}×"
                 f"{v['last_interval_min']}min 档；建议：核本机 "
-                f"team-next cron schedule 与戳 next_interval_min "
-                f"一致并改档读回，证据回帖 "
+                f"team-next cron schedule 与恒定间隔（其余 15m/"
+                f"bai0 45m）一致并读回，证据回帖 "
                 f"by940528-sudo/muse-ops#310")
         if ws.get("error"):
             lines.append(f"- 整跳检出 unknown：{ws['error']}"
