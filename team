@@ -245,11 +245,20 @@ SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 # 事故形态：从正本克隆之外的野副本调用 team，fetch/reset 只对齐
 # TEAM_CLONE 正本，执行代码冻在副本复制那天且全程无报错（bai0
 # 2026-12-15 第三次冻版定因）。判据：执行文件位于 CLONE 内＝正本，
-# 靠既有 fetch+reset 自愈，放行；不在 CLONE 内但实际执行的四件
-# （team 本体＋同目录导入的 teamlib/team_transport/wakebrief）与
-# 正本逐字节一致＝同版代码，放行；否则响亮失败。纯本地文件比对，
-# 零新增 REST。doctor 不走硬拦（诊断入口），其版本环用同一判据报差。
-SELFCHECK_FILES = ("team", "teamlib.py", "team_transport.py", "wakebrief.py")
+# 靠既有 fetch+reset 自愈，放行；不在 CLONE 内但实际执行的全部
+# 文件（team 本体＋同目录导入闭包全集，含惰性导入的 derive/ghread
+# 等——只比 team 本体与顶层模块会放行「新 team＋旧 derive」的部分
+# 更新副本，静默跑旧逻辑，与本件要消的同类）与正本逐字节一致＝
+# 同版代码，放行；否则响亮失败。纯本地文件比对，零新增 REST。
+# doctor 不走硬拦（诊断入口），其版本环用同一判据报差。名单与
+# 导入闭包的相等由 team_selfcheck_test 以 AST 实测钉死，新增同
+# 目录导入而未扩名单时夹具变红，不靠人记。
+SELFCHECK_FILES = (
+    "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
+    "derive.py", "doorbell.py", "ghread.py", "metrics_daily.py",
+    "metrics_phase0.py", "team_transport.py", "teamgraph.py",
+    "teamlib.py", "teamquery.py", "wakebrief.py", "wholeskip.py",
+    "worldbuild.py", "worldio.py")
 
 
 def _sha256_file(path):

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """team 启动自检夹具（by940528-sudo/muse-ops#511 板行 3527）。
 
-判据正本在 team.executing_copy_check：执行副本四件（team/teamlib/
-team_transport/wakebrief）与 TEAM_CLONE 正本逐字节一致才放行，
-过期野副本响亮失败（两处路径/版本/正解）。三形态：野副本旧版
-调用失败、正本调用正常、TEAM_CLONE 指向副本调用正常；同版野副本
-与正本未建克隆放行。doctor 版本环同判据（嵌套函数不单测，样例
-输出附 PR）。
+判据正本在 team.executing_copy_check：执行副本的 team 本体＋同
+目录导入闭包全集（SELFCHECK_FILES，含惰性导入的 derive/ghread
+等）与 TEAM_CLONE 正本逐字节一致才放行，过期野副本响亮失败
+（两处路径/版本/正解）。三形态：野副本旧版调用失败、正本调用
+正常、TEAM_CLONE 指向副本调用正常；同版野副本与正本未建克隆
+放行。doctor 版本环同判据（嵌套函数不单测，样例输出附 PR）。
+名单与 AST 实测导入闭包相等在本夹具钉死：新增同目录导入未扩
+名单即变红。
 """
+import ast
 import importlib.machinery
 import importlib.util
 import os
@@ -77,6 +80,46 @@ class ExecutingCopyCheckTest(unittest.TestCase):
         self.assertIsNotNone(bad)
         self.assertIn("teamlib.py", bad)
 
+    def test_stale_derive_only_fails(self):
+        # team 本体同版、仅惰性导入的 derive.py 冻版（部分更新的野
+        # 副本）：旧判据只比四件会放行、静默跑旧派生逻辑，须拦。
+        wild = make_copy(os.path.join(self.tmp, "wild"), ver="v56",
+                         tweak="derive.py")
+        bad = team.executing_copy_check(wild, self.clone)
+        self.assertIsNotNone(bad)
+        self.assertIn("derive.py", bad)
+
+    def test_selfcheck_files_equal_import_closure(self):
+        # 名单＝team 同目录导入闭包全集（AST 实测，含惰性导入与
+        # 传递导入）：将来新增同目录导入而未扩 SELFCHECK_FILES，
+        # 本例变红，不让同类漏覆盖靠人记。
+        local = {f[:-3]: f for f in os.listdir(ROOT)
+                 if f.endswith(".py")}
+
+        def local_imports(path):
+            with open(path, encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            mods = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    mods.update(a.name.split(".")[0] for a in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    mods.add(node.module.split(".")[0])
+            return {m for m in mods if m in local}
+
+        seen, stack = set(), ["team"]
+        while stack:
+            cur = stack.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            path = os.path.join(ROOT, "team" if cur == "team"
+                                else local[cur])
+            stack.extend(local_imports(path) - seen)
+        closure = {"team" if s == "team" else s + ".py" for s in seen}
+        self.assertEqual(set(FILES), closure)
+        self.assertEqual(len(FILES), len(set(FILES)))
+
     def test_missing_sibling_fails(self):
         wild = make_copy(os.path.join(self.tmp, "wild"), ver="v56")
         os.remove(os.path.join(wild, "wakebrief.py"))
@@ -86,7 +129,7 @@ class ExecutingCopyCheckTest(unittest.TestCase):
 
 
 class SelfcheckSubprocessTest(unittest.TestCase):
-    """真复制四件到临时目录调用（验收三形态）。放行形态用未知命令
+    """真复制闭包全集到临时目录调用（验收三形态）。放行形态用未知命令
     探针：自检通过后才轮到命令判定（rc=2 unknown），全程零网络。"""
 
     def setUp(self):
