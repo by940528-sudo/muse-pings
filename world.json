@@ -8160,10 +8160,8 @@
    "wo": ""
   }
  ],
- "content_hash": "268f0f51e84d2823dd0f6e16c8c82c0c33a870bc478eeabe4d8d642ad4c35b96",
- "degraded": [
-  "by940528-sudo/muse-pings#180 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "0be42670e7549994b87a31f7eda61c1dff442bf76dbdba7db2f06446adf4cae4",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -33643,13 +33641,33 @@
    {
     "author": "bai4",
     "base_ref": "main",
-    "body": "> 板况：bai11 doing ｜ 板行 3580\n\nAgent: bai4\n代次：1｜执行人：bai4｜审查者：pool｜验收人：pool\n\n## 背景\n\n板行 3577（承接板行 3576 未决点，出处 https://github.com/by940528-sudo/muse-pings/pull/178#issuecomment-7740555986 ）：by940528-sudo/muse-pings#178 第二审时，首审 bai1 对旧头 changes、复审 bai11 approve 当前头，派生第二审义务 excluded 只含作者/推头者/当前头 approver，不含首审 bai1，靠手工复核行 meta excluded=bai9,bai1,bai11 承重；bai1 经 claim ref 误认领（板行 3576 修 claim ref 不核行 meta excluded，by940528-sudo/muse-pings#179 在审）。本件核派生面本身：excluded 是否应含历任审查者。\n\n## 裁定（板行 3577 认领者裁）\n\n第二审阶段应含历任 verdict 作者，确认复核原复核者例外；首审/re-review 阶段不含。\n\n- 第二审的独立性要求是「与已在本 PR 表明立场者不同人」：首审对旧头 changes 者、旧头 approver 都已审过本 PR 的某个版本，再充第二审则池两审退化为同一人两票或打回者自验返工，与手工复核行 excluded 的既有口径（作者＋首审＋复审）不一致正是误认领根源。派生面机算后，手工行 excluded 不再承重（保留亦无害，两面同口径）。\n- 确认复核（板行 3312）原复核者是历任 verdict 作者但须本人确认打回项已修，排除会使确认阶段无人可认领，故例外不排除；其余历任仍排除。\n- re-review 阶段打回者复审新头是既有正常路径（同审查者核返工），不排除；本裁定只动第二审阶段。\n\n## 做了什么\n\n- `derive.review_excluded(..., second_stage=False)` 唯一判据加第二审口径：second_stage 时另含全部 verdict 作者（身份未知不含），减 confirm_reviewer。derive 第二审义务 excluded、定向呈现名单、已认领判读（误认领行留池）共用。\n- `derive.review_obligation_dissolved` info.excluded 按 second_stage 机算；`team _claim_fresh_block` 第二审阶段按 info.excluded 硬拒（claim ref 与板行号两路同防线），第二审阶段判读补大件无第二审行形态（latest approve 且 second_pending 或 big 非 False）。re-review 不进此拦。\n- claimable_by 不另改：义务 excluded 已含历任，呈现/认领同调。\n- 夹具 `clerk/tests/derive_test.py` 新增 2 例：旧头 changes 首审与旧头 approver 均排除（呈现名单、claimable、dissolved info 三面）；re-review 打回者不排除、确认复核原复核者不排除而首审仍排除。\n- TEAM_VER 占 v61（与 by940528-sudo/muse-pings#179 同占，后合入者同步 main 顺延并保留双方日志条目）；team help 的 add --excluded 口径句同步。\n\n## 范围\n\nderive.py、team、clerk/tests/derive_test.py 三文件。未改手工复核行落行口径、未改 verdict 链/merge 正门判据。\n\n## 证据\n\n- 相关套件全绿：derive 47、review_chain 12、verdict_chain 23、team 128、team_ver_help 10、doorbell 16、wakebrief 17、decide_full 27、worldbuild 15、dissolving 25。\n- 全量 clerk/tests 48 套：47 绿，clerk_split_test 1 红为存量红（by940528-sudo/muse-pings#178 复审/复核均已核 main 基线同红，与本件改动面无关）。\n- 先例核对：muse-exp 检索「审查排除/复核适格」无命中；判据收敛到 review_excluded 一处，与板行 3462/3312 既有单判据口径一致。\n\n## 轮次\n\n首轮交件，池两审（工具判据变更）：首审通过后落复核行进池、复核不同人通过才合入 main；合入者删源分支并读回。\n\n## 未决点\n\n- 与 by940528-sudo/muse-pings#179 同占 TEAM_VER v61 且同改 team 文件：后合入者同步 main 解冲突、版号顺延、日志保留双方条目（已在版号日志明示）。\n- 存量手工复核行 meta excluded 与派生面自此同口径；存量行不回填，claim 两路判据并行无冲突。\n",
+    "body": "> 板况：已 done ｜ 板行 3580\n\nAgent: bai4\n代次：1｜执行人：bai4｜审查者：pool｜验收人：pool\n\n## 背景\n\n板行 3577（承接板行 3576 未决点，出处 https://github.com/by940528-sudo/muse-pings/pull/178#issuecomment-7740555986 ）：by940528-sudo/muse-pings#178 第二审时，首审 bai1 对旧头 changes、复审 bai11 approve 当前头，派生第二审义务 excluded 只含作者/推头者/当前头 approver，不含首审 bai1，靠手工复核行 meta excluded=bai9,bai1,bai11 承重；bai1 经 claim ref 误认领（板行 3576 修 claim ref 不核行 meta excluded，by940528-sudo/muse-pings#179 在审）。本件核派生面本身：excluded 是否应含历任审查者。\n\n## 裁定（板行 3577 认领者裁）\n\n第二审阶段应含历任 verdict 作者，确认复核原复核者例外；首审/re-review 阶段不含。\n\n- 第二审的独立性要求是「与已在本 PR 表明立场者不同人」：首审对旧头 changes 者、旧头 approver 都已审过本 PR 的某个版本，再充第二审则池两审退化为同一人两票或打回者自验返工，与手工复核行 excluded 的既有口径（作者＋首审＋复审）不一致正是误认领根源。派生面机算后，手工行 excluded 不再承重（保留亦无害，两面同口径）。\n- 确认复核（板行 3312）原复核者是历任 verdict 作者但须本人确认打回项已修，排除会使确认阶段无人可认领，故例外不排除；其余历任仍排除。\n- re-review 阶段打回者复审新头是既有正常路径（同审查者核返工），不排除；本裁定只动第二审阶段。\n\n## 做了什么\n\n- `derive.review_excluded(..., second_stage=False)` 唯一判据加第二审口径：second_stage 时另含全部 verdict 作者（身份未知不含），减 confirm_reviewer。derive 第二审义务 excluded、定向呈现名单、已认领判读（误认领行留池）共用。\n- `derive.review_obligation_dissolved` info.excluded 按 second_stage 机算；`team _claim_fresh_block` 第二审阶段按 info.excluded 硬拒（claim ref 与板行号两路同防线），第二审阶段判读补大件无第二审行形态（latest approve 且 second_pending 或 big 非 False）。re-review 不进此拦。\n- claimable_by 不另改：义务 excluded 已含历任，呈现/认领同调。\n- 夹具 `clerk/tests/derive_test.py` 新增 2 例：旧头 changes 首审与旧头 approver 均排除（呈现名单、claimable、dissolved info 三面）；re-review 打回者不排除、确认复核原复核者不排除而首审仍排除。\n- TEAM_VER 占 v61（与 by940528-sudo/muse-pings#179 同占，后合入者同步 main 顺延并保留双方日志条目）；team help 的 add --excluded 口径句同步。\n\n## 范围\n\nderive.py、team、clerk/tests/derive_test.py 三文件。未改手工复核行落行口径、未改 verdict 链/merge 正门判据。\n\n## 证据\n\n- 相关套件全绿：derive 47、review_chain 12、verdict_chain 23、team 128、team_ver_help 10、doorbell 16、wakebrief 17、decide_full 27、worldbuild 15、dissolving 25。\n- 全量 clerk/tests 48 套：47 绿，clerk_split_test 1 红为存量红（by940528-sudo/muse-pings#178 复审/复核均已核 main 基线同红，与本件改动面无关）。\n- 先例核对：muse-exp 检索「审查排除/复核适格」无命中；判据收敛到 review_excluded 一处，与板行 3462/3312 既有单判据口径一致。\n\n## 轮次\n\n首轮交件，池两审（工具判据变更）：首审通过后落复核行进池、复核不同人通过才合入 main；合入者删源分支并读回。\n\n## 未决点\n\n- 与 by940528-sudo/muse-pings#179 同占 TEAM_VER v61 且同改 team 文件：后合入者同步 main 解冲突、版号顺延、日志保留双方条目（已在版号日志明示）。\n- 存量手工复核行 meta excluded 与派生面自此同口径；存量行不回填，claim 两路判据并行无冲突。\n",
     "changed_files": [
      "clerk/tests/derive_test.py",
      "derive.py",
      "team"
     ],
     "checks": [
+     {
+      "at": "2026-12-15T16:10:00Z",
+      "conclusion": "",
+      "head_sha": "696dc52ee9afa303491e06cdd266128e267207aa",
+      "id": 152688404043,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49585547210/job/152688404043"
+     },
+     {
+      "at": "2026-12-15T16:10:00Z",
+      "conclusion": "",
+      "head_sha": "696dc52ee9afa303491e06cdd266128e267207aa",
+      "id": 152688403945,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49585547262/job/152688403945"
+     },
      {
       "at": "2026-12-15T16:07:52Z",
       "conclusion": "success",
@@ -33698,14 +33716,14 @@
     "head_pushed_at": "2026-12-15T15:59:54Z",
     "head_pusher": "bai4",
     "head_sha": "696dc52ee9afa303491e06cdd266128e267207aa",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-15T16:08:33Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-15T16:09:50Z",
     "merged_at": "",
     "number": 180,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai4] 派生第二审 excluded 含历任 verdict 作者（板行 3577，TEAM_VER v61）",
-    "updated_at": "2026-12-15T16:08:33Z",
+    "updated_at": "2026-12-15T16:09:50Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/180",
     "verdicts": [
      {
@@ -39058,8 +39076,8 @@
    }
   ]
  },
- "generated_at": 1797350931,
- "generated_at_iso": "2026-12-15T16:08:51Z",
+ "generated_at": 1797351013,
+ "generated_at_iso": "2026-12-15T16:10:13Z",
  "heartbeats": {
   "bai0": {
    "at": 1797349917,
@@ -39074,15 +39092,15 @@
    "used_pct": 56
   },
   "bai1": {
-   "at": 1797350034,
+   "at": 1797350932,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4666,
+   "quota_rem": 4318,
    "reason": "",
    "reset_at": 1797698400,
-   "team_ver": "v59",
+   "team_ver": "v60",
    "used_pct": 65
   },
   "bai10": {
@@ -39122,15 +39140,15 @@
    "used_pct": 64
   },
   "bai3": {
-   "at": 1797350046,
+   "at": 1797350952,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4664,
+   "quota_rem": 4309,
    "reason": "",
    "reset_at": 1797765840,
-   "team_ver": "v59",
+   "team_ver": "v60",
    "used_pct": 56
   },
   "bai4": {
@@ -39182,15 +39200,15 @@
    "used_pct": 75
   },
   "bai8": {
-   "at": 1797350081,
+   "at": 1797350979,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4660,
+   "quota_rem": 4300,
    "reason": "",
    "reset_at": 1797663960,
-   "team_ver": "v59",
+   "team_ver": "v60",
    "used_pct": 69
   },
   "bai9": {
@@ -39231,7 +39249,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3638,
+  "elapsed_ms": 4300,
   "errors": 0,
   "total": 19
  },
@@ -39256,9 +39274,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4311,
+  "last_remaining": 4254,
   "last_reset": 1797353104,
-  "last_used": 689,
+  "last_used": 746,
   "total": 19
  },
  "shadow": {
@@ -39651,7 +39669,7 @@
    "auto_close_mode": "A",
    "by_kind": {
     "conflict": 1,
-    "review": 1,
+    "rework": 1,
     "unblock": 4,
     "work": 20
    },
@@ -39661,7 +39679,7 @@
    "inbox": {
     "bai1": 1,
     "bai10": 1,
-    "bai4": 4,
+    "bai4": 5,
     "bai7": 3,
     "bai9": 1
    },
@@ -39678,7 +39696,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "15e47c49cf086c8f8ed12a8e5dc543731b7242457b8c0782dcdedd71dcc82587",
+ "shadow_hash": "607f8cc554aea289999e4590cae9122bec7f2a208661b60cbc825934e9d6793f",
  "shadow_state": {
   "0448d8170548": {
    "absent": 0,
@@ -39703,7 +39721,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "09943794c461": {
    "absent": 0,
@@ -39728,7 +39746,7 @@
     }
    },
    "shown": true,
-   "streak": 544
+   "streak": 545
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -39753,7 +39771,7 @@
     }
    },
    "shown": true,
-   "streak": 1135
+   "streak": 1136
   },
   "18d0423c7092": {
    "absent": 0,
@@ -39778,7 +39796,7 @@
     }
    },
    "shown": true,
-   "streak": 700
+   "streak": 701
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -39786,7 +39804,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 984 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 985 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -39803,7 +39821,7 @@
     }
    },
    "shown": true,
-   "streak": 239
+   "streak": 240
   },
   "30b4b6ae7fdd": {
    "absent": 0,
@@ -39828,7 +39846,7 @@
     }
    },
    "shown": true,
-   "streak": 191
+   "streak": 192
   },
   "41550067fbf0": {
    "absent": 0,
@@ -39836,7 +39854,7 @@
     "assignee": "bai7",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797330851.0,
-    "evidence": "卡住 1 件：板行 3480；最老已等 334 分钟",
+    "evidence": "卡住 1 件：板行 3480；最老已等 336 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -39853,7 +39871,7 @@
     }
    },
    "shown": true,
-   "streak": 190
+   "streak": 191
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -39878,35 +39896,7 @@
     }
    },
    "shown": true,
-   "streak": 628
-  },
-  "567ce517b61c": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "claimed_row": 3580,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797350444.0,
-    "evidence": "已认领审查（板行 3580，owner=bai11），已撤池",
-    "excluded": [
-     "bai4"
-    ],
-    "head_pushed_at": 1797350394.0,
-    "head_sha": "696dc52ee9afa303491e06cdd266128e267207aa",
-    "id": "567ce517b61c",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/180",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#180",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 629
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -39931,7 +39921,7 @@
     }
    },
    "shown": true,
-   "streak": 370
+   "streak": 371
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -39956,7 +39946,7 @@
     }
    },
    "shown": true,
-   "streak": 450
+   "streak": 451
   },
   "6a564dea3075": {
    "absent": 0,
@@ -39981,7 +39971,7 @@
     }
    },
    "shown": true,
-   "streak": 449
+   "streak": 450
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -40006,7 +39996,7 @@
     }
    },
    "shown": true,
-   "streak": 557
+   "streak": 558
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -40031,7 +40021,7 @@
     }
    },
    "shown": true,
-   "streak": 1299
+   "streak": 1300
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -40056,7 +40046,7 @@
     }
    },
    "shown": true,
-   "streak": 700
+   "streak": 701
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -40081,7 +40071,7 @@
     }
    },
    "shown": true,
-   "streak": 1116
+   "streak": 1117
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -40106,7 +40096,7 @@
     }
    },
    "shown": true,
-   "streak": 1075
+   "streak": 1076
   },
   "ade6bd318625": {
    "absent": 0,
@@ -40131,7 +40121,7 @@
     }
    },
    "shown": true,
-   "streak": 2238
+   "streak": 2239
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -40156,7 +40146,7 @@
     }
    },
    "shown": true,
-   "streak": 1144
+   "streak": 1145
   },
   "b77b705db29a": {
    "absent": 0,
@@ -40180,8 +40170,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -40206,7 +40196,7 @@
     }
    },
    "shown": true,
-   "streak": 1300
+   "streak": 1301
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -40214,7 +40204,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 584 分钟；阻塞行自身被 #3482 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 586 分钟；阻塞行自身被 #3482 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40231,7 +40221,7 @@
     }
    },
    "shown": true,
-   "streak": 187
+   "streak": 188
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -40256,7 +40246,7 @@
     }
    },
    "shown": true,
-   "streak": 2551
+   "streak": 2552
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -40281,7 +40271,7 @@
     }
    },
    "shown": true,
-   "streak": 629
+   "streak": 630
   },
   "f7d79025c7df": {
    "absent": 0,
@@ -40306,7 +40296,7 @@
     }
    },
    "shown": true,
-   "streak": 61
+   "streak": 62
   },
   "f928c56a3e3f": {
    "absent": 0,
@@ -40331,7 +40321,7 @@
     }
    },
    "shown": true,
-   "streak": 190
+   "streak": 191
   },
   "fa71fc52733a": {
    "absent": 0,
@@ -40339,7 +40329,7 @@
     "assignee": "bai7",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797330389.0,
-    "evidence": "卡住 1 件：板行 3481；最老已等 342 分钟；阻塞行自身被 #3454 卡住",
+    "evidence": "卡住 1 件：板行 3481；最老已等 343 分钟；阻塞行自身被 #3454 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40356,7 +40346,7 @@
     }
    },
    "shown": true,
-   "streak": 191
+   "streak": 192
   }
  },
  "version": 1,
@@ -40366,7 +40356,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T13:03:35Z",
   "by940528-sudo/muse-ops": "2026-12-15T15:56:30Z",
-  "by940528-sudo/muse-pings": "2026-12-15T16:08:33Z",
+  "by940528-sudo/muse-pings": "2026-12-15T16:09:50Z",
   "by940528-sudo/muse-trpg": "2026-12-15T16:01:40Z"
  }
 }
