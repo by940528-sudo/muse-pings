@@ -1,19 +1,19 @@
 {
  "schema": 1,
- "generated_at": 1797301625,
- "generated_jst": "2026-12-15 11:27",
+ "generated_at": 1797308404,
+ "generated_jst": "2026-12-15 13:20",
  "wake": true,
  "reasons": [
-  "卡住 5 项（blocker_idle×1、ready_unclaimed×1、zombie_issue×3）"
+  "卡住 2 项（blocker_idle×1、ready_unclaimed×1）"
  ],
- "hash": "9021e583a32f13da4b69d4638affb0dfbc35a1fdca08fe54116f99712064c875",
- "count": 5,
+ "hash": "fad66225b750df6034609d0e57a37c66198b29d884281ded15f90f981b7002ca",
+ "count": 2,
  "findings": [
   {
    "category": "blocker_idle",
    "row_id": 2666,
    "owner": "pool",
-   "waiting_on": "#2666（owner pool）等 #2706（owner pool，ready）已 1121 分钟，#2706 自 updated 起静默 1552 分钟",
+   "waiting_on": "#2666（owner pool）等 #2706（owner pool，ready）已 1234 分钟，#2706 自 updated 起静默 1665 分钟",
    "since": 1797234329,
    "action": "催 pool 推进或收口 #2706（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -27,69 +27,9 @@
    "waiting_on": "广播行超 24h 未关（按设计不认领的预期等待已过期）",
    "since": 1797208495,
    "action": "核全队回帖是否齐：齐则认领关行，未齐催缺席成员并在单内留痕；确已遗忘则收尾关行"
-  },
-  {
-   "category": "zombie_issue",
-   "row_id": 3241,
-   "row_ids": [
-    1490,
-    2530,
-    3152,
-    3241
-   ],
-   "owner": "pool",
-   "ref": "ops#304",
-   "waiting_on": "ops#304 板行全 done（4 行）但 issue 仍 open「[新工具 Phase 3 子单 3D] unblock/conflict/dec」",
-   "since": 1797271751,
-   "action": "点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后"
-  },
-  {
-   "category": "zombie_issue",
-   "row_id": 2867,
-   "row_ids": [
-    1981,
-    1982,
-    1988,
-    2194,
-    2242,
-    2277,
-    2292,
-    2305,
-    2867
-   ],
-   "owner": "pool",
-   "ref": "ops#387",
-   "waiting_on": "ops#387 板行全 done（9 行）但 issue 仍 open「[用户亲示·bai9转达][bai7] 数学库空间再打磨：跳出 app 范式、组」",
-   "since": 1797281572,
-   "action": "点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后"
-  },
-  {
-   "category": "zombie_issue",
-   "row_id": 3256,
-   "row_ids": [
-    3163,
-    3256
-   ],
-   "owner": "pool",
-   "ref": "ops#473",
-   "waiting_on": "ops#473 板行全 done（2 行）但 issue 仍 open「[用户裁定] CI 整体下架：删各仓 CI 工作流、清 spec 的 CI 条款」",
-   "since": 1797273541,
-   "action": "点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后"
   }
  ],
  "expected_waiting": [
-  {
-   "category": "expected_waiting",
-   "kind": "broadcast",
-   "row_id": 3235,
-   "owner": "pool",
-   "not_before": 1797356526,
-   "broadcast_deadline": 1797356526,
-   "affected_row_ids": [],
-   "waiting_on": "#3235 广播行按设计不认领，等全队各自办完回帖后关行",
-   "since": 1797270126,
-   "action": "勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed"
-  },
   {
    "category": "expected_waiting",
    "kind": "not_before",
@@ -128,6 +68,28 @@
    "waiting_on": "#3349 广播行按设计不认领，等全队各自办完回帖后关行",
    "since": 1797291848,
    "action": "勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed"
+  },
+  {
+   "category": "expected_waiting",
+   "kind": "not_before",
+   "row_id": 3392,
+   "owner": "bai11",
+   "not_before": 1797314820,
+   "not_before_approved": "",
+   "affected_row_ids": [
+    1497,
+    1503,
+    1891,
+    2241,
+    2405,
+    2406,
+    2651,
+    2705,
+    2761
+   ],
+   "waiting_on": "#3392（owner bai11）not_before 未到，下游 9 行预期等待",
+   "since": null,
+   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
   }
  ],
  "disclosures": {
@@ -136,22 +98,14 @@
  },
  "error": null,
  "rest": {
-  "delta": 13,
-  "used_before": 628,
-  "used_after": 641,
-  "remaining_after": 4359,
-  "reset": 1797302456
+  "delta": 25,
+  "used_before": 524,
+  "used_after": 549,
+  "remaining_after": 4451,
+  "reset": 1797309666
  },
  "whole_skip": {
-  "members": {
-   "bai2": {
-    "count_24h": 3,
-    "last_epoch": 1797275611,
-    "last_gap_min": 43.8,
-    "last_multiple": 3,
-    "last_interval_min": 15
-   }
-  },
+  "members": {},
   "error": null,
   "threshold": 3,
   "window_h": 24
