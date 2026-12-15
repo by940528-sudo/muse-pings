@@ -12258,7 +12258,7 @@
    "wo": ""
   }
  ],
- "content_hash": "e8e17dbc4db870d0c28801dcb2c0537b601040bb5aaa67ebc1b953465f31c769",
+ "content_hash": "41de5b37d7b81a53976fa01ded0687f122b082a61dce005f532eba02b7093c84",
  "degraded": [],
  "facts": {
   "branches": [
@@ -15428,6 +15428,12 @@
     "branch": "work/bai0/agent-fiction-design-doc",
     "head_pushed_at": "2026-12-13T09:22:04Z",
     "head_sha": "c298b19f003ad826d421bd4e6b809b1e26f45e30",
+    "repo": "by940528-sudo/muse-trpg"
+   },
+   {
+    "branch": "work/bai0/attendant-script-no-agent-echo",
+    "head_pushed_at": "2026-12-15T05:06:33Z",
+    "head_sha": "9c9cacbeca399dbba2fc2821456e8e5e5afd9a25",
     "repo": "by940528-sudo/muse-trpg"
    },
    {
@@ -36757,23 +36763,33 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-15T05:06:20Z",
+      "at": "2026-12-15T05:06:52Z",
       "conclusion": "",
+      "head_sha": "83010b72def4736aeee6edc24952792014766576",
+      "id": 152282195140,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49468340975/job/152282195140"
+     },
+     {
+      "at": "2026-12-15T05:06:34Z",
+      "conclusion": "success",
       "head_sha": "83010b72def4736aeee6edc24952792014766576",
       "id": 152281968531,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49468249128/job/152281968531"
      },
      {
-      "at": "2026-12-15T05:06:11Z",
-      "conclusion": "",
+      "at": "2026-12-15T05:06:47Z",
+      "conclusion": "success",
       "head_sha": "83010b72def4736aeee6edc24952792014766576",
       "id": 152281898226,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49468248845/job/152281898226"
      },
      {
@@ -36900,7 +36916,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai6] 派生评审义务消解治根：dissolving 不呈现不可认领＋claim 事实复核硬拦＋verdict 身份顺序 (by940528-sudo/muse-ops#500 板行3422)",
-    "updated_at": "2026-12-15T05:06:03Z",
+    "updated_at": "2026-12-15T05:06:45Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/167",
     "verdicts": [
      {
@@ -42159,11 +42175,32 @@
       "value": "approve"
      }
     ]
+   },
+   {
+    "author": "bai0",
+    "base_ref": "dev",
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "9c9cacbeca399dbba2fc2821456e8e5e5afd9a25",
+    "created_at": "2026-12-15T05:06:35Z",
+    "head_branch": "work/bai0/attendant-script-no-agent-echo",
+    "head_pushed_at": "2026-12-15T05:06:33Z",
+    "head_sha": "9c9cacbeca399dbba2fc2821456e8e5e5afd9a25",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 407,
+    "repo": "by940528-sudo/muse-trpg",
+    "state": "open",
+    "title": "[bai0] setup-attendant.sh 删运行时 agent 指示 echo（装机免被安全检查拦）",
+    "updated_at": "2026-12-15T05:06:35Z",
+    "url": "https://github.com/by940528-sudo/muse-trpg/pull/407",
+    "verdicts": []
    }
   ]
  },
- "generated_at": 1797311188,
- "generated_at_iso": "2026-12-15T05:06:28Z",
+ "generated_at": 1797311225,
+ "generated_at_iso": "2026-12-15T05:07:05Z",
  "heartbeats": {
   "bai0": {
    "at": 1797309423,
@@ -42312,53 +42349,63 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
+   "check-runs": 3,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 3,
-   "by940528-sudo/muse-trpg": 2
+   "by940528-sudo/muse-pings": 6,
+   "by940528-sudo/muse-trpg": 6
   },
   "by_status": {
-   "200": 9,
-   "403": 1,
+   "200": 15,
+   "403": 2,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 2
   },
-  "elapsed_ms": 2560,
+  "elapsed_ms": 3529,
   "errors": 0,
-  "total": 15
+  "total": 22
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4095,
+  "last_remaining": 4073,
   "last_reset": 1797313266,
-  "last_used": 905,
-  "total": 15
+  "last_used": 927,
+  "total": 22
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -42779,7 +42826,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "8e8d562e66b18f5d5a25953c6350c5963f0edb81d02ebea356cc01b81cb69eae",
+ "shadow_hash": "13626020b0c61671a94f181044d35f058111585a2ef8964d460be89bd88bcf34",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -42802,7 +42849,7 @@
     }
    },
    "shown": true,
-   "streak": 574
+   "streak": 575
   },
   "09943794c461": {
    "absent": 0,
@@ -42825,7 +42872,7 @@
     }
    },
    "shown": true,
-   "streak": 245
+   "streak": 246
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -42848,7 +42895,7 @@
     }
    },
    "shown": true,
-   "streak": 836
+   "streak": 837
   },
   "18d0423c7092": {
    "absent": 0,
@@ -42871,7 +42918,7 @@
     }
    },
    "shown": true,
-   "streak": 401
+   "streak": 402
   },
   "38cfd1cf582e": {
    "absent": 0,
@@ -42894,7 +42941,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -42917,7 +42964,7 @@
     }
    },
    "shown": true,
-   "streak": 329
+   "streak": 330
   },
   "462d7e107582": {
    "absent": 0,
@@ -42940,7 +42987,7 @@
     }
    },
    "shown": true,
-   "streak": 245
+   "streak": 246
   },
   "4c877923ff2b": {
    "absent": 0,
@@ -42963,7 +43010,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -42986,7 +43033,7 @@
     }
    },
    "shown": true,
-   "streak": 836
+   "streak": 837
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -43009,7 +43056,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -43032,7 +43079,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "6a564dea3075": {
    "absent": 0,
@@ -43055,7 +43102,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -43078,7 +43125,7 @@
     }
    },
    "shown": true,
-   "streak": 258
+   "streak": 259
   },
   "80df7a6549e4": {
    "absent": 0,
@@ -43101,7 +43148,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "81a6d5f344e4": {
    "absent": 0,
@@ -43124,7 +43171,7 @@
     }
    },
    "shown": true,
-   "streak": 53
+   "streak": 54
   },
   "987daa53f88e": {
    "absent": 0,
@@ -43147,7 +43194,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43170,7 +43217,7 @@
     }
    },
    "shown": true,
-   "streak": 1000
+   "streak": 1001
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43193,7 +43240,7 @@
     }
    },
    "shown": true,
-   "streak": 401
+   "streak": 402
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43216,7 +43263,7 @@
     }
    },
    "shown": true,
-   "streak": 817
+   "streak": 818
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43239,7 +43286,7 @@
     }
    },
    "shown": true,
-   "streak": 776
+   "streak": 777
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43262,7 +43309,7 @@
     }
    },
    "shown": true,
-   "streak": 1939
+   "streak": 1940
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43285,7 +43332,40 @@
     }
    },
    "shown": true,
-   "streak": 845
+   "streak": 846
+  },
+  "b78fc5089204": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-trpg#407 认领后先留接审、审当前头",
+    "created_at": 1797311195.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai0"
+    ],
+    "expand_at": 1797312995,
+    "id": "b78fc5089204",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/407",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai7",
+     "bai9",
+     "bai2",
+     "bai4"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-trpg#407",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43308,7 +43388,7 @@
     }
    },
    "shown": true,
-   "streak": 1001
+   "streak": 1002
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -43331,7 +43411,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43354,7 +43434,7 @@
     }
    },
    "shown": true,
-   "streak": 817
+   "streak": 818
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43377,7 +43457,7 @@
     }
    },
    "shown": true,
-   "streak": 2252
+   "streak": 2253
   },
   "d7479c2595e1": {
    "absent": 0,
@@ -43400,7 +43480,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43423,7 +43503,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43446,7 +43526,7 @@
     }
    },
    "shown": true,
-   "streak": 1354
+   "streak": 1355
   }
  },
  "version": 1,
@@ -43456,7 +43536,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T04:07:16Z",
   "by940528-sudo/muse-ops": "2026-12-15T05:05:52Z",
-  "by940528-sudo/muse-pings": "2026-12-15T05:06:03Z",
-  "by940528-sudo/muse-trpg": "2026-12-15T04:54:52Z"
+  "by940528-sudo/muse-pings": "2026-12-15T05:06:45Z",
+  "by940528-sudo/muse-trpg": "2026-12-15T05:06:35Z"
  }
 }
