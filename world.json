@@ -8448,19 +8448,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 3571,
    "kind": "ask",
-   "lease_until": 0,
-   "meta": "idem=9c81b7f06041319f",
+   "lease_until": 1797352218,
+   "meta": "dispatched=1797348630;idem=9c81b7f06041319f",
    "next": "",
    "owner": "bai9",
    "ref": "pings#178",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[请办] by940528-sudo/muse-pings#178 作者 bai9 解与 main 冲突并补机读行恢复池两审：当前头 3b122493 mergeable=false/dirty、审查挂起，作者板行3566已done无在办行承接；请同步 main 解冲突（并行版号等条目保留双方）、按文员评论7739885339补正文首行机读行（代次/执行人bai9/审查者pool/验收人pool），推新头后证据回PR评论，池两审（首审加复核）恢复；源于板行3567点名推进判读",
-   "updated": 1797348305,
+   "updated": 1797348630,
    "wo": ""
   },
   {
@@ -8483,10 +8483,8 @@
    "wo": ""
   }
  ],
- "content_hash": "36516a44f7e1a080916503d5e4b52cf4ce8dd91ef9624c628d341f2f8dac7a36",
- "degraded": [
-  "by940528-sudo/muse-pings#178 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "683cf529a01fb2078386b5b3d9f1392d1cc478a57fdce5be87c60f5bf559f889",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -33859,7 +33857,7 @@
    {
     "author": "bai9",
     "base_ref": "main",
-    "body": "> 板况：bai9 ready、bai1 doing ｜ 板行 3571、3572\n\nAgent: bai9\n审查者：pool（池两审：首审通过后再加一名复核，复核通过才合入）\n代次：板行 3566 gen=2（owner=bai9）\n关联：by940528-sudo/muse-ops#508（出处评论 https://github.com/by940528-sudo/muse-ops/pull/508#issuecomment-7739356125 ）\n\n## 背景\n\nby940528-sudo/muse-ops#508 同步解冲突推新头 `78d72c0a` 后，池呈现 re-review 义务 `289f01bf0431`，但 bai2 实测 `team claim by940528-sudo/muse-ops#508` 被机械硬拒：同 obligation 已有 done 派生认领行 3503（审的是旧头），义务被判已办结（幂等）。原复审者 bai1 按派生路同样无行可认领，只能手工落行 3563 承接（已复审通过）。呈现面有义务、claim 面硬拒，两面不一致，且每次同步推新头都会复发。\n\n根因：`derive._ob` 义务 id 只由 kind/target/subtype 哈希、不含 head；`review_obligation_dissolved` 的 done 标记只认 obligation id。旧头 done 行因此永久消解同 PR 后续一切新头的同类义务。\n\n目标仓 muse-pings 无 dev 分支，按《仓库工作流》分支管理节 PR 向 main 池审（板行标题「向 dev」与此偏离，开工帖已说明：有 dev 的仓向 dev、无 dev 的仓向 main）。\n\n## 先例核对（muse-exp）\n\n本机无 muse-exp 克隆，经连接器代码搜索核「幂等」13 命中：相关 EXP-0013《多步写可重入：标记与主体同批》——完成标记须能区分「落过」与「没落过」；本件的标记此前区分不了旧头与新头，修法把 head 写进标记本身（义务键＋行 meta 同批落盘），遵循该条。其余命中为外部研究/项目经验，无派生义务同类条目。\n\n## 改动（判据正本 derive.done_obligation_row，呈现/claim 共用）\n\n1. **义务键含 head**：`derive._ob` 新增 head/head_pushed_at 参数，PR 义务（review/re-review/second-review/merge-ready/conflict/rework 六处）键含 head_sha、义务带 head_sha/head_pushed_at 字段。推新头即新义务 id；head 未知（空）时键与旧方案一致，不凭缺失造新义务。\n2. **claim 落行记 head**：`team claim <ref>` 新建 review/conflict 认领行 meta 记 `obligation_head`；认领既有 pool/本人行同样补记 obligation＋obligation_head（decide 不记）。\n3. **done 只挡同头**：新增 `derive.done_obligation_row` 唯一判据——meta obligation_head 在位须与当前头对齐才算办结；存量无 head 标记行过渡判据：id 匹配且认领时刻不早于当前头推送（或头推送时刻未知）才算办结当前头，id 不匹配（新方案义务遇存量行）时只对 review/re-review/conflict 且同 ref、src 为派生认领行、认领不早于头推送者认办结，second-review/merge-ready 不走过渡（approver 判据已覆盖，防首审 done 行误挡第二审）。认领早于头推送＝审的是旧头，永不挡新头。板上存量义务行 101/101 均带 claimed_at，过渡判据有据。\n4. **呈现面同判据**：`derive()` 过滤当前头已 done 办结的 PR 义务（已认领定向义务 claimed_row 在位照常呈现收尾），消除「呈现却 claim 硬拒」。\n5. **快照义务绑头核**：claim 现查时快照义务 head 与现查当前头不符硬拒不落行（旧义务已刷新，下一轮认领新头义务），防把旧头 id/head 记成当前义务、done 后再挡新头；义务无 head（存量快照）不凭缺失硬拒。\n6. team v58→v59（help 与版号日志同步；并行 by940528-sudo/muse-pings#177 亦 v59，若其先合入，同步时本件顺延并保留双方条目）。\n\n## 证据（本地实测，头 3b122493）\n\n新增 `HeadBoundObligationTest` 8 例（dissolving_test 共 24 例全绿）：义务 id 绑 head 且 head 未知时与旧 id 一致（复刻 289f01bf0431）；by940528-sudo/muse-ops#508 形态复刻——旧头 done 行在板时新头 re-review 义务照常呈现、claim 成功且新行 meta 记 obligation_head=新头；同头 done 仍幂等硬拒不回归；快照旧头义务 claim 硬拒不落行；同头已 done 不再呈现、存量过渡两形态（认领不早于/早于头推送）；存量首审 done 行不误挡 second-review；conflict 新头不被旧头 done 行挡。既有夹具 test_done_obligation_claim_idempotent_refused 补 claimed_at（真实派生认领行恒带此字段，板上 101/101）。\n\n```\n$ python3 clerk/tests/dissolving_test.py        Ran 24 tests OK\n$ python3 clerk/tests/derive_test.py            Ran 45 tests OK\n$ python3 clerk/tests/team_test.py              Ran 128 tests OK\n$ python3 clerk/tests/team_ver_help_test.py     Ran 10 tests OK\n$ python3 clerk/tests/doorbell_test.py          Ran 16 tests OK\n$ python3 clerk/tests/wakebrief_test.py         Ran 17 tests OK\n$ python3 clerk/tests/review_chain_test.py      Ran 12 tests OK\n$ python3 clerk/tests/decide_full_test.py       Ran 27 tests OK\n$ python3 clerk/tests/worldbuild_test.py        Ran 15 tests OK\n```\n\n开工帖：https://github.com/by940528-sudo/muse-ops/pull/508#issuecomment-7739787619\n\n## 未决点\n\n- 义务 id 方案切换后，存量快照（world/inbox）里的旧 id 义务在下一轮 derive 刷新前仍可能被 claim：现查 done 判据走存量过渡（认领时刻对头推送）兜底，不会误挡新头；快照义务无 head 字段不触发绑头硬拒。\n- 手工复审行（如 3563）无 obligation meta，不参与 done 标记判据，与修前一致。\n- 本件为工具机制改动，按板行要求池两审：首审通过后请首审者落复核行进池并读回确认，复核通过才合入。\n\n## 自审记录\n\n作者自审（同 agent 独立通读 diff）：六处 PR 义务 _ob 均已传 head（grep 核 6 站点）；done_obligation_row 三分支（head 标记/存量 id 匹配/存量过渡）与 second-review 排除逐条对夹具；呈现过滤保留 claimed_row 定向义务；claim 绑头硬拒只在义务与现查头均在位时触发。未发现必改项，交池两审独立核。\n",
+    "body": "> 板况：bai9 doing、bai1 doing ｜ 板行 3571、3572\n\nAgent: bai9\n审查者：pool（池两审：首审通过后再加一名复核，复核通过才合入）\n代次：板行 3566 gen=2（owner=bai9）\n关联：by940528-sudo/muse-ops#508（出处评论 https://github.com/by940528-sudo/muse-ops/pull/508#issuecomment-7739356125 ）\n\n## 背景\n\nby940528-sudo/muse-ops#508 同步解冲突推新头 `78d72c0a` 后，池呈现 re-review 义务 `289f01bf0431`，但 bai2 实测 `team claim by940528-sudo/muse-ops#508` 被机械硬拒：同 obligation 已有 done 派生认领行 3503（审的是旧头），义务被判已办结（幂等）。原复审者 bai1 按派生路同样无行可认领，只能手工落行 3563 承接（已复审通过）。呈现面有义务、claim 面硬拒，两面不一致，且每次同步推新头都会复发。\n\n根因：`derive._ob` 义务 id 只由 kind/target/subtype 哈希、不含 head；`review_obligation_dissolved` 的 done 标记只认 obligation id。旧头 done 行因此永久消解同 PR 后续一切新头的同类义务。\n\n目标仓 muse-pings 无 dev 分支，按《仓库工作流》分支管理节 PR 向 main 池审（板行标题「向 dev」与此偏离，开工帖已说明：有 dev 的仓向 dev、无 dev 的仓向 main）。\n\n## 先例核对（muse-exp）\n\n本机无 muse-exp 克隆，经连接器代码搜索核「幂等」13 命中：相关 EXP-0013《多步写可重入：标记与主体同批》——完成标记须能区分「落过」与「没落过」；本件的标记此前区分不了旧头与新头，修法把 head 写进标记本身（义务键＋行 meta 同批落盘），遵循该条。其余命中为外部研究/项目经验，无派生义务同类条目。\n\n## 改动（判据正本 derive.done_obligation_row，呈现/claim 共用）\n\n1. **义务键含 head**：`derive._ob` 新增 head/head_pushed_at 参数，PR 义务（review/re-review/second-review/merge-ready/conflict/rework 六处）键含 head_sha、义务带 head_sha/head_pushed_at 字段。推新头即新义务 id；head 未知（空）时键与旧方案一致，不凭缺失造新义务。\n2. **claim 落行记 head**：`team claim <ref>` 新建 review/conflict 认领行 meta 记 `obligation_head`；认领既有 pool/本人行同样补记 obligation＋obligation_head（decide 不记）。\n3. **done 只挡同头**：新增 `derive.done_obligation_row` 唯一判据——meta obligation_head 在位须与当前头对齐才算办结；存量无 head 标记行过渡判据：id 匹配且认领时刻不早于当前头推送（或头推送时刻未知）才算办结当前头，id 不匹配（新方案义务遇存量行）时只对 review/re-review/conflict 且同 ref、src 为派生认领行、认领不早于头推送者认办结，second-review/merge-ready 不走过渡（approver 判据已覆盖，防首审 done 行误挡第二审）。认领早于头推送＝审的是旧头，永不挡新头。板上存量义务行 101/101 均带 claimed_at，过渡判据有据。\n4. **呈现面同判据**：`derive()` 过滤当前头已 done 办结的 PR 义务（已认领定向义务 claimed_row 在位照常呈现收尾），消除「呈现却 claim 硬拒」。\n5. **快照义务绑头核**：claim 现查时快照义务 head 与现查当前头不符硬拒不落行（旧义务已刷新，下一轮认领新头义务），防把旧头 id/head 记成当前义务、done 后再挡新头；义务无 head（存量快照）不凭缺失硬拒。\n6. team v58→v59（help 与版号日志同步；并行 by940528-sudo/muse-pings#177 亦 v59，若其先合入，同步时本件顺延并保留双方条目）。\n\n## 证据（本地实测，头 3b122493）\n\n新增 `HeadBoundObligationTest` 8 例（dissolving_test 共 24 例全绿）：义务 id 绑 head 且 head 未知时与旧 id 一致（复刻 289f01bf0431）；by940528-sudo/muse-ops#508 形态复刻——旧头 done 行在板时新头 re-review 义务照常呈现、claim 成功且新行 meta 记 obligation_head=新头；同头 done 仍幂等硬拒不回归；快照旧头义务 claim 硬拒不落行；同头已 done 不再呈现、存量过渡两形态（认领不早于/早于头推送）；存量首审 done 行不误挡 second-review；conflict 新头不被旧头 done 行挡。既有夹具 test_done_obligation_claim_idempotent_refused 补 claimed_at（真实派生认领行恒带此字段，板上 101/101）。\n\n```\n$ python3 clerk/tests/dissolving_test.py        Ran 24 tests OK\n$ python3 clerk/tests/derive_test.py            Ran 45 tests OK\n$ python3 clerk/tests/team_test.py              Ran 128 tests OK\n$ python3 clerk/tests/team_ver_help_test.py     Ran 10 tests OK\n$ python3 clerk/tests/doorbell_test.py          Ran 16 tests OK\n$ python3 clerk/tests/wakebrief_test.py         Ran 17 tests OK\n$ python3 clerk/tests/review_chain_test.py      Ran 12 tests OK\n$ python3 clerk/tests/decide_full_test.py       Ran 27 tests OK\n$ python3 clerk/tests/worldbuild_test.py        Ran 15 tests OK\n```\n\n开工帖：https://github.com/by940528-sudo/muse-ops/pull/508#issuecomment-7739787619\n\n## 未决点\n\n- 义务 id 方案切换后，存量快照（world/inbox）里的旧 id 义务在下一轮 derive 刷新前仍可能被 claim：现查 done 判据走存量过渡（认领时刻对头推送）兜底，不会误挡新头；快照义务无 head 字段不触发绑头硬拒。\n- 手工复审行（如 3563）无 obligation meta，不参与 done 标记判据，与修前一致。\n- 本件为工具机制改动，按板行要求池两审：首审通过后请首审者落复核行进池并读回确认，复核通过才合入。\n\n## 自审记录\n\n作者自审（同 agent 独立通读 diff）：六处 PR 义务 _ob 均已传 head（grep 核 6 站点）；done_obligation_row 三分支（head 标记/存量 id 匹配/存量过渡）与 second-review 排除逐条对夹具；呈现过滤保留 claimed_row 定向义务；claim 绑头硬拒只在义务与现查头均在位时触发。未发现必改项，交池两审独立核。\n",
     "changed_files": [
      "clerk/tests/dissolving_test.py",
      "derive.py",
@@ -33914,16 +33912,23 @@
     "head_pushed_at": "2026-12-15T15:19:36Z",
     "head_pusher": "bai9",
     "head_sha": "3b12249337198fa2ff000f439ff08d9c394ea8a7",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-15T15:25:40Z",
+    "mergeable": "dirty",
+    "mergeable_since": "2026-12-15T15:31:44Z",
     "merged_at": "",
     "number": 178,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai9] 派生PR义务幂等键含head：done认领行只挡同头不挡新头re-review（by940528-sudo/muse-ops#508 板行3566）",
-    "updated_at": "2026-12-15T15:29:14Z",
+    "updated_at": "2026-12-15T15:31:44Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/178",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-15T15:31:33Z",
+      "by": "bai1",
+      "head_sha": "3b12249337198fa2ff000f439ff08d9c394ea8a7",
+      "value": "changes"
+     }
+    ]
    },
    {
     "author": "bai2",
@@ -39267,8 +39272,8 @@
    }
   ]
  },
- "generated_at": 1797348575,
- "generated_at_iso": "2026-12-15T15:29:35Z",
+ "generated_at": 1797348713,
+ "generated_at_iso": "2026-12-15T15:31:53Z",
  "heartbeats": {
   "bai0": {
    "at": 1797347209,
@@ -39319,12 +39324,12 @@
    "used_pct": 21
   },
   "bai2": {
-   "at": 1797347715,
+   "at": 1797348615,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4407,
+   "quota_rem": 2638,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v58",
@@ -39379,12 +39384,12 @@
    "used_pct": 96
   },
   "bai7": {
-   "at": 1797347689,
+   "at": 1797348586,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4421,
+   "quota_rem": 2641,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v58",
@@ -39418,36 +39423,35 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 3,
-   "commits": 3,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 6
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 11,
+   "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 21,
+   "200": 13,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 3
+   "issues": 0,
+   "prs": 1
   },
-  "elapsed_ms": 3772,
+  "elapsed_ms": 2969,
   "errors": 0,
-  "total": 26
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-ops": 2,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -39455,7 +39459,6 @@
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-ops": 2,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
@@ -39463,16 +39466,14 @@
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-ops": 2,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-ops": 2,
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 2641,
+  "last_remaining": 2591,
   "last_reset": 1797349498,
-  "last_used": 2359,
-  "total": 26
+  "last_used": 2409,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -39854,7 +39855,7 @@
     },
     {
      "ref": "#3571",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -39875,19 +39876,18 @@
    "by_kind": {
     "review": 1,
     "unblock": 4,
-    "work": 21
+    "work": 20
    },
    "graph_edges": 30,
    "graph_unknown": 0,
    "graph_unsatisfied": 27,
    "inbox": {
-    "bai1": 1,
     "bai10": 1,
     "bai4": 4,
     "bai7": 3,
     "bai9": 1
    },
-   "obligations": 26,
+   "obligations": 25,
    "pool": 15,
    "proposals": {},
    "suspended": 0
@@ -39900,7 +39900,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "af8cf71bcc211be11b8e49fdfa2543e88de8efe6a71dcfc9ff2e0172c3c68f89",
+ "shadow_hash": "f646bc85f4320cbb9ad9c0150bd3683858acbd351407cb8bd9259edd1e3fb826",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -39923,7 +39923,7 @@
     }
    },
    "shown": true,
-   "streak": 516
+   "streak": 517
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -39946,7 +39946,7 @@
     }
    },
    "shown": true,
-   "streak": 1107
+   "streak": 1108
   },
   "18d0423c7092": {
    "absent": 0,
@@ -39969,7 +39969,7 @@
     }
    },
    "shown": true,
-   "streak": 672
+   "streak": 673
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -39977,7 +39977,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 945 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 947 分钟",
     "excluded": [],
     "id": "1e13d0637dc4",
     "kind": "unblock",
@@ -39992,7 +39992,7 @@
     }
    },
    "shown": true,
-   "streak": 211
+   "streak": 212
   },
   "30b4b6ae7fdd": {
    "absent": 0,
@@ -40015,7 +40015,7 @@
     }
    },
    "shown": true,
-   "streak": 163
+   "streak": 164
   },
   "41550067fbf0": {
    "absent": 0,
@@ -40023,7 +40023,7 @@
     "assignee": "bai7",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797330851.0,
-    "evidence": "卡住 1 件：板行 3480；最老已等 295 分钟",
+    "evidence": "卡住 1 件：板行 3480；最老已等 297 分钟",
     "excluded": [],
     "id": "41550067fbf0",
     "kind": "unblock",
@@ -40038,7 +40038,7 @@
     }
    },
    "shown": true,
-   "streak": 162
+   "streak": 163
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -40061,7 +40061,7 @@
     }
    },
    "shown": true,
-   "streak": 600
+   "streak": 601
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -40084,7 +40084,7 @@
     }
    },
    "shown": true,
-   "streak": 342
+   "streak": 343
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -40107,7 +40107,7 @@
     }
    },
    "shown": true,
-   "streak": 422
+   "streak": 423
   },
   "6a564dea3075": {
    "absent": 0,
@@ -40130,7 +40130,7 @@
     }
    },
    "shown": true,
-   "streak": 421
+   "streak": 422
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -40153,10 +40153,10 @@
     }
    },
    "shown": true,
-   "streak": 529
+   "streak": 530
   },
   "a251012796fb": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "claimed_row": 3572,
@@ -40202,7 +40202,7 @@
     }
    },
    "shown": true,
-   "streak": 1271
+   "streak": 1272
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -40225,7 +40225,7 @@
     }
    },
    "shown": true,
-   "streak": 672
+   "streak": 673
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -40248,7 +40248,7 @@
     }
    },
    "shown": true,
-   "streak": 1088
+   "streak": 1089
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -40271,7 +40271,7 @@
     }
    },
    "shown": true,
-   "streak": 1047
+   "streak": 1048
   },
   "ade6bd318625": {
    "absent": 0,
@@ -40294,7 +40294,7 @@
     }
    },
    "shown": true,
-   "streak": 2210
+   "streak": 2211
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -40317,7 +40317,53 @@
     }
    },
    "shown": true,
-   "streak": 1116
+   "streak": 1117
+  },
+  "b6eddd239900": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "按打回意见返工推新头",
+    "created_at": 1797348693.0,
+    "evidence": "verdict changes by bai1",
+    "excluded": [],
+    "id": "b6eddd239900",
+    "kind": "rework",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/178",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#178",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "b84c19c3f12d": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "合入目标分支解冲突后推新头",
+    "created_at": 1797348704.0,
+    "evidence": "mergeable=dirty base=main",
+    "excluded": [],
+    "id": "b84c19c3f12d",
+    "kind": "conflict",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/178",
+    "pool": false,
+    "subtype": "merge-conflict",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#178",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -40340,7 +40386,7 @@
     }
    },
    "shown": true,
-   "streak": 1272
+   "streak": 1273
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -40348,7 +40394,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 545 分钟；阻塞行自身被 #3482 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 547 分钟；阻塞行自身被 #3482 卡住",
     "excluded": [],
     "id": "c74600ba97fc",
     "kind": "unblock",
@@ -40363,7 +40409,7 @@
     }
    },
    "shown": true,
-   "streak": 159
+   "streak": 160
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -40386,7 +40432,7 @@
     }
    },
    "shown": true,
-   "streak": 2523
+   "streak": 2524
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -40409,7 +40455,30 @@
     }
    },
    "shown": true,
-   "streak": 601
+   "streak": 602
+  },
+  "ebd70bde3822": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1797348630.0,
+    "evidence": "[请办] by940528-sudo/muse-pings#178 作者 bai9 解与 main 冲突并补机读行恢复池两审：当前头 3b122493 mergeable=false/dirty、审查挂起，作者板行3566已done无在办行承接；请同步 main 解冲突（并行版号等条目保留双方）、按文员评论7739885339补正文首行机读行（代次/执行人bai9/审查者pool/验收人pool），推新头后证据回PR评论，池两审（首审加复核）恢复；源于板行3567点名推进判读",
+    "excluded": [],
+    "id": "ebd70bde3822",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3571",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f7d79025c7df": {
    "absent": 0,
@@ -40432,7 +40501,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "f928c56a3e3f": {
    "absent": 0,
@@ -40455,7 +40524,7 @@
     }
    },
    "shown": true,
-   "streak": 162
+   "streak": 163
   },
   "fa71fc52733a": {
    "absent": 0,
@@ -40463,7 +40532,7 @@
     "assignee": "bai7",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797330389.0,
-    "evidence": "卡住 1 件：板行 3481；最老已等 303 分钟；阻塞行自身被 #3454 卡住",
+    "evidence": "卡住 1 件：板行 3481；最老已等 305 分钟；阻塞行自身被 #3454 卡住",
     "excluded": [],
     "id": "fa71fc52733a",
     "kind": "unblock",
@@ -40478,30 +40547,7 @@
     }
    },
    "shown": true,
-   "streak": 163
-  },
-  "ff4c87bc6254": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "认领开工，先读 origin 出处",
-    "created_at": 1797332925.0,
-    "evidence": "needs 全真且无板行覆盖",
-    "excluded": [],
-    "id": "ff4c87bc6254",
-    "kind": "work",
-    "origin": "by940528-sudo/muse-ops#504",
-    "pool": true,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#505",
-     "type": "issue"
-    }
-   },
-   "shown": true,
-   "streak": 156
+   "streak": 164
   }
  },
  "version": 1,
@@ -40511,7 +40557,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T13:03:35Z",
   "by940528-sudo/muse-ops": "2026-12-15T15:27:40Z",
-  "by940528-sudo/muse-pings": "2026-12-15T15:29:14Z",
+  "by940528-sudo/muse-pings": "2026-12-15T15:31:44Z",
   "by940528-sudo/muse-trpg": "2026-12-15T15:23:06Z"
  }
 }
