@@ -2510,6 +2510,32 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
         self.assertEqual(self._retype(rows, 2312, "review"), 0)
         self.assertEqual(rows[3]["kind"], "review")
 
+    def test_add_review_ref_title_mismatch_refused(self):
+        # 板行 3611：add kind=review ref 与标题 PR 号不一致落行前
+        # 硬拒明示两处号码、不落行；一致照常落行；kind 空审查
+        # 形态手工行同受守卫；retype 转 review 同口径拒且不改 kind。
+        rows = []
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add(rows, "[复核] by940528-sudo/muse-ops#517 "
+                      "规范变更大件复核", "ops#515")
+        self.assertIn("ops#515", str(cm.exception))
+        self.assertIn("muse-ops#517", str(cm.exception))
+        self.assertEqual(len(rows), 0)
+        with self.assertRaises(team.BusinessError):
+            self._add(rows, "[复核] ops#517 复核", "ops#515", kind="")
+        self.assertEqual(len(rows), 0)
+        self.assertEqual(self._add(
+            rows, "[复核] by940528-sudo/muse-ops#517 复核",
+            "ops#517"), 0)
+        self.assertEqual(len(rows), 1)
+        rows.append(mkrow(id=3612, owner="pool", ref="ops#515",
+                          kind="work",
+                          title="[复核] muse-ops#517 手工行"))
+        with self.assertRaises(team.BusinessError) as cm:
+            self._retype(rows, 3612, "review")
+        self.assertIn("ops#515", str(cm.exception))
+        self.assertEqual(rows[1]["kind"], "work")  # 拒绝未改行
+
 
 class MergePoolPresentation3156Test(unittest.TestCase):
     def test_board_review_row_not_bypass_targeted(self):
