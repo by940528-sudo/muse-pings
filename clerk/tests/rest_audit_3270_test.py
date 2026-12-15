@@ -35,41 +35,35 @@ T = 1797280000
 
 
 class BeginBriefTest(unittest.TestCase):
+    """板行 2705：begin 不写戳、不读 BRIEF，额度读门铃心跳上一戳；
+    离线窗口 prev_epoch = 戳 epoch - round_gap。"""
+
     def setUp(self):
         self.orig = (team.read_state, team.brief_info,
-                     team.fresh_stamp_report, team.save_stamp,
                      dict(team.BEGIN_INFO))
         self.brief_calls = []
-        team.read_state = lambda: ([], {"bai8": T - 900}, {},
+        team.read_state = lambda: ([], {"bai8": T}, {},
                                    {"bai8": {"used_pct": "10",
                                              "quota_rem": "4000",
                                              "reset_at": "x",
-                                             "brief_ver": "60"}})
+                                             "brief_ver": "60",
+                                             "round_gap": "900"}})
         team.brief_info = lambda: (self.brief_calls.append(1),
                                    ("61", ["s"], [], [], [61]))[1]
-        team.fresh_stamp_report = lambda t: (
-            {"used_pct": "10", "quota_rem": "3999", "reset_at": "x"},
-            "test")
-        self.saved = {}
-        team.save_stamp = lambda me, content, msg: self.saved.update(
-            content=content)
         team.BEGIN_INFO.clear()
 
     def tearDown(self):
-        (team.read_state, team.brief_info, team.fresh_stamp_report,
-         team.save_stamp) = self.orig[:4]
+        (team.read_state, team.brief_info) = self.orig[:2]
         team.BEGIN_INFO.clear()
-        team.BEGIN_INFO.update(self.orig[4])
+        team.BEGIN_INFO.update(self.orig[2])
 
-    def test_non_next_begin_skips_brief(self):
+    def test_begin_skips_brief_and_stamp_write(self):
         team.begin("bai8")
         self.assertEqual(self.brief_calls, [])
         self.assertEqual(team.BEGIN_INFO["report"]["used_pct"], "10")
-
-    def test_next_begin_reads_brief_and_stamps_ver(self):
-        team.begin("bai8", write_stamp=True)
-        self.assertEqual(self.brief_calls, [1])
-        self.assertIn("brief_ver: 61\n", self.saved["content"])
+        self.assertEqual(team.BEGIN_INFO["prev_epoch"], T - 900)
+        self.assertFalse(hasattr(team, "save_stamp"))
+        self.assertFalse(hasattr(team, "fresh_stamp_report"))
 
 
 class RateLimitHeaderTest(unittest.TestCase):

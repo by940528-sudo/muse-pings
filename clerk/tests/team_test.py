@@ -263,6 +263,20 @@ class ClaimGateTest(unittest.TestCase):
         self.assertEqual(row["owner"], "pool")
         self.assertEqual(row["state"], "ready")
 
+    def test_reclaim_own_doing_does_not_renew_lease(self):
+        # 板行 2705：claim 续租退役，重 claim 本人 doing 不续
+        # lease_until（续期靠分支推送/team note/dispatch）。
+        row = mkrow(id=1, owner="bai2", state="doing",
+                    lease_until=T + 600, holder="bai2/sess")
+        orig_holder = team.my_holder
+        team.my_holder = lambda me: "bai2/sess"
+        try:
+            rc, _out = self.run_claim([row], dict(QuotaGateTest.UNDER))
+        finally:
+            team.my_holder = orig_holder
+        self.assertEqual(rc, 0)
+        self.assertEqual(row["lease_until"], T + 600)
+
     def test_bai0_pool_claim_hard_blocked_named_allowed(self):
         # ops#361：bai0 认领池行硬拦（额度软档内也拦）、行不被改动；
         # 点名行 owner=bai0 照常认领
@@ -813,39 +827,11 @@ class StampFreshnessTest(unittest.TestCase):
         finally:
             team.transport.call_root = orig
 
-    def test_fresh_stamp_report_direct_read(self):
-        team.transport._reset_counts_for_test()  # 同上（板行 3270）
-        orig_direct = team.subscription_status_report
-        orig_call = team.transport.call_root
-        try:
-            team.subscription_status_report = lambda t: (
-                "40", "2026-12-14 20:44 JST")
-            team.transport.call_root = lambda m, p: (
-                200, {"resources": {"core": {"remaining": 3700}}})
-            report, src = team.fresh_stamp_report(self.T)
-            self.assertEqual(report, {"used_pct": "40", "quota_rem": "3700",
-                                      "reset_at": "2026-12-14 20:44 JST"})
-            self.assertIn("直读", src)
-        finally:
-            team.subscription_status_report = orig_direct
-            team.transport.call_root = orig_call
-
-    def test_fresh_stamp_report_direct_failure_unknown_no_fallback(self):
-        team.transport._reset_counts_for_test()  # 同上（板行 3270）
-        orig_direct = team.subscription_status_report
-        orig_call = team.transport.call_root
-        try:
-            team.subscription_status_report = lambda t: (None, None)
-            team.transport.call_root = lambda m, p: (503, {})
-            report, _src = team.fresh_stamp_report(self.T)
-            self.assertEqual(report, {"used_pct": "unknown",
-                                      "quota_rem": "unknown",
-                                      "reset_at": "unknown"})
-            # 无文件回退入口
-            self.assertFalse(hasattr(team, "usage_file_report"))
-        finally:
-            team.subscription_status_report = orig_direct
-            team.transport.call_root = orig_call
+    def test_llm_stamp_write_path_retired(self):
+        # 板行 2705：team 不再写戳/取数写戳，唯一写戳路径是门铃心跳。
+        self.assertFalse(hasattr(team, "fresh_stamp_report"))
+        self.assertFalse(hasattr(team, "save_stamp"))
+        self.assertFalse(hasattr(team, "subscription_status_report"))
 
 
 class PoolSplitTest(unittest.TestCase):
@@ -1207,25 +1193,11 @@ class CheckRowExemptTest(unittest.TestCase):
 
 
 class StampsBranchWriteTest(unittest.TestCase):
-    """Q2：戳写只落 stamps 孤儿分支（sha 与 PUT 都带分支），不碰 main。"""
+    """板行 2705：team 无写戳入口（门铃 doorbell.write_heartbeat
+    只落 stamps 分支，覆盖在 doorbell_test）。"""
 
-    def test_save_stamp_targets_stamps_branch(self):
-        seen = {}
-        orig = (team.transport.get_sha, team.transport.put_contents)
-        try:
-            team.transport.get_sha = lambda repo, path, ref=None: (
-                seen.setdefault("ref", ref), (200, "shaX"))[1]
-            def fake_put(repo, path, content, message, sha=None, branch=None):
-                seen["branch"] = branch
-                seen["sha"] = sha
-                return 200, {}
-            team.transport.put_contents = fake_put
-            team.save_stamp("bai2", "123\n", "team stamp by bai2")
-        finally:
-            team.transport.get_sha, team.transport.put_contents = orig
-        self.assertEqual(seen["ref"], "stamps")
-        self.assertEqual(seen["branch"], "stamps")
-        self.assertEqual(seen["sha"], "shaX")
+    def test_team_has_no_stamp_write(self):
+        self.assertFalse(hasattr(team, "save_stamp"))
 
 
 class BriefOpsSourceTest(unittest.TestCase):
@@ -1524,41 +1496,29 @@ class MicrofixOps88Test(unittest.TestCase):
 
 
 class NextIntervalStampTest(unittest.TestCase):
-    """ops#196：begin 写戳同轮机算档位，戳行与 BEGIN_INFO 同值，
-    next 输出机读行 NEXT_INTERVAL_MIN 取此值。"""
+    """ops#196/板行 2705：begin 读门铃心跳上一戳三数机算档位，
+    BEGIN_INFO 与 next 机读行 NEXT_INTERVAL_MIN 同值（戳行由
+    门铃写，team 不写戳）。"""
 
-    def _begin_with_report(self, report):
-        orig = (team.read_state, team.brief_info,
-                team.fresh_stamp_report, team.save_stamp,
-                dict(team.BEGIN_INFO))
-        saved = {}
-        team.read_state = lambda: ([], {"bai2": T - 900}, {}, {"bai2": {}})
-        team.brief_info = lambda: ("16", [], [], [], [])
-        team.fresh_stamp_report = lambda t: (dict(report), "test")
-        team.save_stamp = lambda me, content, msg: saved.update(
-            me=me, content=content)
+    def _begin_with_stamp(self, stamp_meta):
+        orig = (team.read_state, dict(team.BEGIN_INFO))
+        team.read_state = lambda: ([], {"bai2": T}, {},
+                                   {"bai2": dict(stamp_meta)})
         try:
-            team.begin("bai2", write_stamp=True)
-            return saved["content"], team.BEGIN_INFO["next_interval_min"]
+            team.begin("bai2")
+            return team.BEGIN_INFO["next_interval_min"]
         finally:
-            (team.read_state, team.brief_info, team.fresh_stamp_report,
-             team.save_stamp) = orig[:4]
-            team.BEGIN_INFO.clear(); team.BEGIN_INFO.update(orig[4])
+            team.read_state = orig[0]
+            team.BEGIN_INFO.clear(); team.BEGIN_INFO.update(orig[1])
 
-    def test_over_line_stamp_45(self):
-        content, interval = self._begin_with_report(QuotaGateTest.OVER)
-        self.assertEqual(interval, 45)
-        self.assertIn("next_interval_min: 45\n", content)
+    def test_over_line_45(self):
+        self.assertEqual(self._begin_with_stamp(QuotaGateTest.OVER), 45)
 
-    def test_under_line_stamp_15(self):
-        content, interval = self._begin_with_report(QuotaGateTest.UNDER)
-        self.assertEqual(interval, 15)
-        self.assertIn("next_interval_min: 15\n", content)
+    def test_under_line_15(self):
+        self.assertEqual(self._begin_with_stamp(QuotaGateTest.UNDER), 15)
 
-    def test_unknown_stamp_15(self):
-        content, interval = self._begin_with_report(QuotaGateTest.UNKNOWN)
-        self.assertEqual(interval, 15)
-        self.assertIn("next_interval_min: 15\n", content)
+    def test_unknown_15(self):
+        self.assertEqual(self._begin_with_stamp(QuotaGateTest.UNKNOWN), 15)
 
 
 class RestampGuardTest(unittest.TestCase):
