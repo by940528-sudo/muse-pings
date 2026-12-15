@@ -225,7 +225,11 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
     """派生评审义务消解判据唯一正本（by940528-sudo/muse-ops#500
     裁定一）：呈现/claim 复核共用，不许各面自写。返回
     (dissolved, reason, info)；info 带 author/approvers/state/
-    merged_at 供报错留痕。消解条件任一成立：PR state!=open；
+    merged_at 供报错留痕，并带现查阶段 latest_verdict（当前头
+    最新 verdict 值）与 second_pending（板上有待办第二审行），
+    供 claim approver 硬拦按现查阶段判、不信快照 subtype
+    （by940528-sudo/muse-ops#500 返工，bai3 一审必改）。
+    消解条件任一成立：PR state!=open；
     当前头 approve-final；≥2 名不同成员当前头 approve（未知
     身份不计数，current_approvers 已跳过空 by）；单审 1 名
     approver 且无待办第二审行；同 obligation id 已有 done
@@ -234,11 +238,22 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
     state!=open 与 done 标记）。"""
     pr = pr or {}
     approvers = current_approvers(pr)
+    v, _why = current_verdict(pr)
+    ref = f"{pr.get('repo')}#{pr.get('number')}" \
+        if pr.get("repo") and pr.get("number") else ""
+    second_pending = any(
+        r.get("state") not in ("done", "archived")
+        and teamlib.normalize_ref(r.get("ref") or "")
+        == teamlib.normalize_ref(ref)
+        and teamlib.is_second_review_row(r)
+        for r in board or []) if ref else False
     info = {"author": pr.get("author") or "",
             "approvers": approvers,
             "state": pr.get("state") or "",
             "merged_at": pr.get("merged_at") or "",
-            "url": pr.get("url") or ""}
+            "url": pr.get("url") or "",
+            "latest_verdict": (v or {}).get("value") or "",
+            "second_pending": second_pending}
     if obligation_id:
         for r in board or []:
             if r.get("state") in ("done", "archived") and \
@@ -253,7 +268,6 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
                       + "，义务已消解"), info
     if subtype == "merge-ready":
         return False, "", info
-    v, _why = current_verdict(pr)
     if v and v.get("value") == "approve-final":
         return True, (f"当前头已有 approve-final by {v.get('by') or '未知'}"
                       "，终审成立，义务已消解"), info
@@ -262,14 +276,6 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
                       + "、".join(approvers)
                       + "），终审成立，义务已消解"), info
     if len(approvers) == 1:
-        ref = f"{pr.get('repo')}#{pr.get('number')}" \
-            if pr.get("repo") and pr.get("number") else ""
-        second_pending = any(
-            r.get("state") not in ("done", "archived")
-            and teamlib.normalize_ref(r.get("ref") or "")
-            == teamlib.normalize_ref(ref)
-            and teamlib.is_second_review_row(r)
-            for r in board or []) if ref else False
         if not second_pending:
             return True, (f"单审 approver {approvers[0]} 且无待办"
                           "第二审行，终审成立，义务已消解"), info

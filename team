@@ -758,8 +758,17 @@ def _claim_fresh_block(me, ref, ob, rows):
     if me and me == info["author"]:
         return (f"{norm} 是你自己的 PR（现查作者 {me}），"
                 f"防自审：claim 硬拒、不落行（证据 {evidence}）")
-    if (ob or {}).get("subtype") == "second-review" \
-            and me in info["approvers"]:
+    # approver 拦按现查阶段判，不只信快照 subtype：快照在首审
+    # approve 前生成时 subtype 仍是 review、presented_to 含首审
+    # 者，现查已是「最新 verdict=approve＋待办第二审行」阶段，
+    # 当前头 approver 认领即首审自复核，恒拒（bai3 一审必改，
+    # by940528-sudo/muse-ops#500 裁定三/验收 3）。最新 verdict
+    # 为 changes 的 re-review 形态不在此列，同审查者复审新头
+    # 是正常路径，不误拦。
+    second_stage = (ob or {}).get("subtype") == "second-review" \
+        or (info.get("latest_verdict") == "approve"
+            and info.get("second_pending"))
+    if second_stage and me in info["approvers"]:
         return (f"{norm} 你（{me}）已是当前头 approver"
                 f"（approver 名单：{'、'.join(info['approvers'])}），"
                 "第二审须不同人：claim 硬拒、不落行"

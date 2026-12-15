@@ -181,6 +181,52 @@ class ClaimFreshBlockTest(unittest.TestCase):
             self.assertIn("approver", str(cm.exception))
             self.assertFalse(h.committed)
 
+    def test_stale_review_obligation_first_reviewer_refused(self):
+        # bai3 一审必改形态：快照在首审 approve 前生成，义务
+        # subtype=review、excluded 缺首审 bai1、presented_to 含
+        # bai1；claim 现查 approvers=[bai1] 且待办第二审行在池。
+        # approver 拦按现查阶段判，首审者硬拒不落行（不因快照
+        # subtype 不是 second-review 放行自复核）。
+        rows = [board_row()]
+        ob = second_ob(subtype="review", excluded=["bai3"],
+                       presentation="targeted",
+                       presented_to=["bai1"], expand_at=T + 1800)
+        fresh = pr_facts(verdicts=[approve("bai1")])
+        with ClaimHarness(self, rows, ob, fresh) as h:
+            with self.assertRaises(team.BusinessError) as cm:
+                h.claim("bai1")
+            self.assertIn("approver", str(cm.exception))
+            self.assertFalse(h.committed)
+            self.assertEqual((rows[0]["owner"], rows[0]["state"]),
+                             ("pool", "ready"))
+
+    def test_re_review_same_reviewer_claim_not_blocked(self):
+        # 不误拦 re-review：最新 verdict=changes 时同审查者复审
+        # 是正常路径。形态一（现查判据面）：同头先 approve 后
+        # changes、第二审行在池，approver 拦不触发。形态二
+        # （认领面）：changes 绑旧头、作者推新头，同审查者
+        # claim re-review 义务成功落行。
+        rows = [board_row()]
+        fresh = pr_facts(verdicts=[
+            approve("bai1", at=OLD + 100),
+            {"value": "changes", "head_sha": "5e9694d4",
+             "at": OLD + 200, "by": "bai1"}])
+        with ClaimHarness(self, rows, second_ob(), fresh) as h:
+            self.assertIsNone(team._claim_fresh_block(
+                "bai1", "math#78",
+                second_ob(subtype="review"), rows))
+        rows = []
+        ob = second_ob(kind="review", subtype="re-review",
+                       excluded=["bai3"])
+        fresh = pr_facts(
+            head_sha="newhead1234",
+            verdicts=[{"value": "changes", "head_sha": "5e9694d4",
+                       "at": OLD + 100, "by": "bai1"}])
+        with ClaimHarness(self, rows, ob, fresh) as h:
+            rc = h.claim("bai1")
+            self.assertEqual(rc, 0)
+            self.assertEqual(rows[0]["owner"], "bai1")
+
     def test_done_obligation_claim_idempotent_refused(self):
         rows = [board_row(id=3409, owner="bai11", state="done",
                           meta="obligation=31c540fcb3e1")]
