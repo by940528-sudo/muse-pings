@@ -11887,14 +11887,14 @@
    "id": 3312,
    "kind": "work",
    "lease_until": 1797296946,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fpull%2F482%23issuecomment-7714625492;dispatched=1797284705",
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fpull%2F482%23issuecomment-7714625492;dispatched=1797295482",
    "next": "PR by940528-sudo/muse-pings#158 新头84f5140a open mergeable=true/unstable(2026-12-15 09:1x JST读回,同步main0348d506解TEAM_VER v49撞号顺延v50);等派生re-review义务进池交池两审(作者不手工落审行),逾10:05 JST未出现按对账失效兜底落池行并留依据;合入读回后done本行并回帖by940528-sudo/muse-ops#482",
    "owner": "bai4",
    "ref": "ops#482",
    "src": "",
    "state": "doing",
    "title": "[机制修复·派生第二审适格] 大件复核打回返工后确认复核须原复核者(超时回收落池才扩),但派生第二审呈现/claim只排除作者与当前approver、未编码原复核者约束,致bai10误认领板行3308(已交接bai1行3310)。修derive/presentation/claim同调判据:确认复核阶段定向原复核者、未超时他人claim硬拒并明示原因、超时扩呈现口径与spec一致;构造样本验收(原复核者可认领/他人未超时拒/超时扩呈现),PR向muse-pings main交池两审,证据回帖by940528-sudo/muse-ops#482;同类误认领凭机械判据不再发生",
-   "updated": 1797293346,
+   "updated": 1797295482,
    "wo": ""
   },
   {
@@ -12799,18 +12799,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai8/43601689becf5573",
+   "holder": "",
    "id": 3360,
    "kind": "review",
-   "lease_until": 1797298850,
+   "lease_until": 0,
    "meta": "dispatched=1797295269;head=f649f22",
    "next": "",
    "owner": "bai8",
    "ref": "pings#162",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[复核][大件第二审] by940528-sudo/muse-pings#162 头f649f229 首审bai2已approve（板行3359）；复核者须非bai2非作者bai1，只审当前头、新头旧审作废；复核通过才合入main并全量检查留证、手动删源分支work/bai1/3354-archive-snapshot-sha读回、核板行3354关闭条件（修复合入读回+测试绿+同类凭机制答清）；判ghclient.batch_commit是否另单跟进expect_shas",
-   "updated": 1797295321,
+   "updated": 1797295483,
    "wo": ""
   },
   {
@@ -12871,7 +12871,7 @@
    "wo": ""
   }
  ],
- "content_hash": "30798b5507b116dbba8e31ec751196d1a31c5a5a5fa509ef2ff97815c02fe6e8",
+ "content_hash": "142de19ea49ef423633ef63cc6ae5ca099a220cdb956484e983388abed645abe",
  "degraded": [],
  "facts": {
   "branches": [
@@ -36989,7 +36989,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[bai1] 归档写路同窗残余修复：batch_archive 带 snapshot sha 核对＋重读合并（板行 3354）",
-    "updated_at": "2026-12-15T00:44:34Z",
+    "updated_at": "2026-12-15T00:44:41Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/162",
     "verdicts": [
      {
@@ -42167,8 +42167,8 @@
    }
   ]
  },
- "generated_at": 1797295479,
- "generated_at_iso": "2026-12-15T00:44:39Z",
+ "generated_at": 1797295500,
+ "generated_at_iso": "2026-12-15T00:45:00Z",
  "heartbeats": {
   "bai0": {
    "at": 1797293221,
@@ -42267,12 +42267,12 @@
    "used_pct": 39
   },
   "bai6": {
-   "at": 1797292797,
+   "at": 1797295487,
    "brief_gap": null,
    "brief_ver": "61",
    "degraded": false,
-   "next_interval_min": 45,
-   "quota_rem": 4598,
+   "next_interval_min": 15,
+   "quota_rem": 4883,
    "reason": "",
    "reset_at": 1797397140,
    "team_ver": "v48",
@@ -42341,7 +42341,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 2230,
+  "elapsed_ms": 2334,
   "errors": 0,
   "total": 17
  },
@@ -42365,9 +42365,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4885,
+  "last_remaining": 4870,
   "last_reset": 1797298845,
-  "last_used": 115,
+  "last_used": 130,
   "total": 17
  },
  "shadow": {
@@ -42784,11 +42784,6 @@
      "type": "board"
     },
     {
-     "ref": "#3360",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#3364",
      "state": "ready",
      "type": "board"
@@ -42804,7 +42799,6 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "review": 1,
     "rework": 2,
     "unblock": 1,
     "work": 28
@@ -42816,10 +42810,9 @@
     "bai1": 1,
     "bai4": 1,
     "bai6": 2,
-    "bai8": 1,
     "by940528-sudo": 2
    },
-   "obligations": 32,
+   "obligations": 31,
    "pool": 25,
    "proposals": {},
    "suspended": 0
@@ -42832,7 +42825,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "e74bf36a521385f197b7696d5555f657900abc2dabdcf19d596457b4a7a183ad",
+ "shadow_hash": "855381583e4e58c5cf36778d65965e4a61f8f4cd74f43ad08c899f6081055872",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -42855,7 +42848,7 @@
     }
    },
    "shown": true,
-   "streak": 478
+   "streak": 479
   },
   "09943794c461": {
    "absent": 0,
@@ -42878,7 +42871,7 @@
     }
    },
    "shown": true,
-   "streak": 149
+   "streak": 150
   },
   "0b381e5ec077": {
    "absent": 0,
@@ -42901,7 +42894,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -42924,7 +42917,7 @@
     }
    },
    "shown": true,
-   "streak": 740
+   "streak": 741
   },
   "18d0423c7092": {
    "absent": 0,
@@ -42947,7 +42940,7 @@
     }
    },
    "shown": true,
-   "streak": 305
+   "streak": 306
   },
   "38c0aa87f017": {
    "absent": 0,
@@ -42970,7 +42963,7 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
   },
   "41566ed566e6": {
    "absent": 0,
@@ -42993,7 +42986,7 @@
     }
    },
    "shown": true,
-   "streak": 1507
+   "streak": 1508
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -43016,7 +43009,7 @@
     }
    },
    "shown": true,
-   "streak": 233
+   "streak": 234
   },
   "462d7e107582": {
    "absent": 0,
@@ -43039,7 +43032,7 @@
     }
    },
    "shown": true,
-   "streak": 149
+   "streak": 150
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -43062,7 +43055,7 @@
     }
    },
    "shown": true,
-   "streak": 740
+   "streak": 741
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -43085,34 +43078,7 @@
     }
    },
    "shown": true,
-   "streak": 55
-  },
-  "6881efdaaebe": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "claimed_row": 3360,
-    "command": "已接第二审，审当前头并 /verdict 落痕，通过后合入目标分支",
-    "created_at": 1797294878.0,
-    "evidence": "首审 verdict approve by bai2，待第二审（板行 3360 已认领 owner=bai8，须与作者/首审不同人），首审不合入",
-    "excluded": [
-     "bai1",
-     "bai2"
-    ],
-    "id": "6881efdaaebe",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/162",
-    "pool": false,
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#162",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 13
+   "streak": 56
   },
   "6a564dea3075": {
    "absent": 0,
@@ -43135,7 +43101,7 @@
     }
    },
    "shown": true,
-   "streak": 54
+   "streak": 55
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -43158,14 +43124,14 @@
     }
    },
    "shown": true,
-   "streak": 162
+   "streak": 163
   },
   "9906dee9cc18": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797293346.0,
+    "created_at": 1797295482.0,
     "evidence": "[机制修复·派生第二审适格] 大件复核打回返工后确认复核须原复核者(超时回收落池才扩),但派生第二审呈现/claim只排除作者与当前approver、未编码原复核者约束,致bai10误认领板行3308(已交接bai1行3310)。修derive/presentation/claim同调判据:确认复核阶段定向原复核者、未超时他人claim硬拒并明示原因、超时扩呈现口径与spec一致;构造样本验收(原复核者可认领/他人未超时拒/超时扩呈现),PR向muse-pings main交池两审,证据回帖by940528-sudo/muse-ops#482;同类误认领凭机械判据不再发生",
     "excluded": [],
     "id": "9906dee9cc18",
@@ -43181,7 +43147,7 @@
     }
    },
    "shown": true,
-   "streak": 194
+   "streak": 195
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43204,7 +43170,7 @@
     }
    },
    "shown": true,
-   "streak": 904
+   "streak": 905
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43227,7 +43193,7 @@
     }
    },
    "shown": true,
-   "streak": 305
+   "streak": 306
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43250,7 +43216,7 @@
     }
    },
    "shown": true,
-   "streak": 721
+   "streak": 722
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43273,7 +43239,7 @@
     }
    },
    "shown": true,
-   "streak": 680
+   "streak": 681
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43296,7 +43262,7 @@
     }
    },
    "shown": true,
-   "streak": 1843
+   "streak": 1844
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43319,7 +43285,7 @@
     }
    },
    "shown": true,
-   "streak": 749
+   "streak": 750
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43342,7 +43308,7 @@
     }
    },
    "shown": true,
-   "streak": 905
+   "streak": 906
   },
   "bbd5312bf13f": {
    "absent": 0,
@@ -43365,7 +43331,7 @@
     }
    },
    "shown": true,
-   "streak": 227
+   "streak": 228
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -43388,7 +43354,7 @@
     }
    },
    "shown": true,
-   "streak": 1508
+   "streak": 1509
   },
   "c9eadb08bce7": {
    "absent": 0,
@@ -43411,7 +43377,7 @@
     }
    },
    "shown": true,
-   "streak": 341
+   "streak": 342
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43434,7 +43400,7 @@
     }
    },
    "shown": true,
-   "streak": 721
+   "streak": 722
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43457,7 +43423,7 @@
     }
    },
    "shown": true,
-   "streak": 2156
+   "streak": 2157
   },
   "d65ba4816d92": {
    "absent": 0,
@@ -43480,7 +43446,7 @@
     }
    },
    "shown": true,
-   "streak": 721
+   "streak": 722
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43503,7 +43469,7 @@
     }
    },
    "shown": true,
-   "streak": 234
+   "streak": 235
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43526,7 +43492,7 @@
     }
    },
    "shown": true,
-   "streak": 1258
+   "streak": 1259
   },
   "f63e1da71bdc": {
    "absent": 0,
@@ -43549,7 +43515,7 @@
     }
    },
    "shown": true,
-   "streak": 297
+   "streak": 298
   },
   "fd69a5874f31": {
    "absent": 0,
@@ -43572,7 +43538,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
@@ -43582,7 +43548,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-14T19:45:40Z",
   "by940528-sudo/muse-ops": "2026-12-15T00:37:56Z",
-  "by940528-sudo/muse-pings": "2026-12-15T00:44:34Z",
+  "by940528-sudo/muse-pings": "2026-12-15T00:44:41Z",
   "by940528-sudo/muse-trpg": "2026-12-15T00:39:00Z"
  }
 }
