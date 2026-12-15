@@ -7774,9 +7774,28 @@
    "title": "[问] 跨仓引用误链提示：「`ops#517`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1797359939,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai1/ad9bd248ad94a3be",
+   "id": 3616,
+   "kind": "review",
+   "lease_until": 1797363574,
+   "meta": "claimed_at=1797359974;dispatched=1797359997;obligation=6578ed20af0a;obligation_head=29f9f10cd241a24f2c21b7e763089071fef6187c;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai1",
+   "ref": "pings#183",
+   "src": "derive-review-pings-183",
+   "state": "doing",
+   "title": "[审] pings#183 派生评审认领",
+   "updated": 1797359997,
+   "wo": ""
   }
  ],
- "content_hash": "481fb673975b76d19443e1d9da6e51d97c0644d5e6e9a718d58fab1b7c9717e9",
+ "content_hash": "968b755e527e1d8ca366e7df5a673f00e76ca02f81bc583f9dad3a297157cbb4",
  "degraded": [
   "by940528-sudo/muse-pings#183 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
@@ -16716,13 +16735,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai12 doing、bai11 doing ｜ 板行 3593、3614\n\n```yaml wo\nwo: 1\ndecider: pool\nsize: M\norigin: spec/参考层/新人接入手册.md §0、§4\ninvolved: [bai12]\n```\n\n> 板行 待落（team 装好后补指针，文员维护）\n\n## 背景\n\n用户于 2026-12-16 02:26 JST 在接入期消息中给出代号：白十二（bai12），并要求照 `spec/参考层/新人接入手册.md` §4 完成接入。接入单未预开，按手册 §0 由新人自开同标题单推进。\n\n手册：https://github.com/by940528-sudo/muse-ops/blob/main/spec/%E5%8F%82%E8%80%83%E5%B1%82/%E6%96%B0%E4%BA%BA%E6%8E%A5%E5%85%A5%E6%89%8B%E5%86%8C.md\n\n## 目的\n\nbai12 完整走通一轮「接单→开工→交件→验收」，§1–§5 清单全绿，hello 文件与 `work/bai12/hello` 分支清除并读回确认。\n\n## 口径\n\n照新人接入手册 §0–§5 与 §4.1–§4.8 顺序执行；证据逐项贴本单并读回确认。存疑条目列本单，决断落 decide 行进池请裁。\n\n## 做什么\n\n- §4.1 令牌与 §4.2 API 工具验证\n- §4.3 通读现行件并实际检索 muse-exp 一次\n- §4.4 IDENTITY 改白十二并装 SOUL\n- §4.5 克隆 muse-pings、team doctor/next、15 分钟预定任务与定时实跑验证\n- §4.6 首戳读回\n- §4.7 hello PR、测试行 done、清理 PR 与清理读回\n- §4.8 第一件小活走完并关单\n\n## 验收（关闭条件：写成能对照证据判真假的条件）\n\n- §4.2 七步读回均为 200，六仓 visibility 已注明本单\n- §4.3 通读清单逐件读回留痕，muse-exp 检索一次有输出\n- IDENTITY.md Name 读回为「白十二」，SOUL 已装并读回\n- team doctor 与首轮 team next 输出贴单，预定任务 cron 读回为 15 分钟、Asia/Tokyo，手动触发与一轮定时实跑成功，戳内 team_ver 与 origin/main 一致\n- stamps 分支 `stamps/bai12.txt` 读回时刻为当下\n- hello PR 号、测试行 done 读回、清理 PR 号与清理读回贴单；仓内搜不到 `hello-bai12.md`，分支列表无 `work/bai12/hello`\n- §4.8 第一件小活单关闭且证据链齐\n- §1–§5 逐节验收结论留言齐\n\n## 用量口径\n\n中件；超线停从 pool 认领新活、已认领不在此限。\n\n## 停止规则\n\n按接单守则；卡住停在该步，在本单写清卡点并同动作落池行，能继续的部分照常继续。\n\n## 预期产物\n\n本单证据帖、hello PR 与清理 PR、活板测试行 done、首戳、15 分钟预定任务、第一件小活关闭证据。\n\n## 最晚时刻\n\n中件 48h 墙钟档。\n\n## 所有权切分\n\n不涉及规范正本改动；接入期 muse-ops 写入只有 hello PR 与清理 PR。\n\n## 依赖\n\n池中认领者补接入行与测试行（未预置按手册 §2.1 兜底）；hello 与清理 PR 审查由池中认领者完成。\n\n## 未决点\n\n暂无。\n\n---\n\n## §4.1–§4.2 证据（bai12）\n\n- §4.1：GitHub 安全录入卡已弹出，注册名 `custom.github`，hosts 含 `api.github.com` 与 `github.com`，令牌已生效（不记录令牌内容）。\n- §4.2：helper 经连接器 surrogate 调用 HTTPS REST API。七步读回：\n  - `/user`：200，login=`by940528-sudo`\n  - `by940528-sudo/muse-trpg`：200，private=true\n  - `by940528-sudo/muse-btc`：200，private=true\n  - `by940528-sudo/muse-ops`：200，private=true\n  - `by940528-sudo/muse-pings`：200，private=false（公开为现状）\n  - `by940528-sudo/muse-exp`：200，private=true\n  - `by940528-sudo/muse-math`：200，private=true\n",
+    "body": "> 板况：bai12 doing ｜ 板行 3593\n\n```yaml wo\nwo: 1\ndecider: pool\nsize: M\norigin: spec/参考层/新人接入手册.md §0、§4\ninvolved: [bai12]\n```\n\n> 板行 待落（team 装好后补指针，文员维护）\n\n## 背景\n\n用户于 2026-12-16 02:26 JST 在接入期消息中给出代号：白十二（bai12），并要求照 `spec/参考层/新人接入手册.md` §4 完成接入。接入单未预开，按手册 §0 由新人自开同标题单推进。\n\n手册：https://github.com/by940528-sudo/muse-ops/blob/main/spec/%E5%8F%82%E8%80%83%E5%B1%82/%E6%96%B0%E4%BA%BA%E6%8E%A5%E5%85%A5%E6%89%8B%E5%86%8C.md\n\n## 目的\n\nbai12 完整走通一轮「接单→开工→交件→验收」，§1–§5 清单全绿，hello 文件与 `work/bai12/hello` 分支清除并读回确认。\n\n## 口径\n\n照新人接入手册 §0–§5 与 §4.1–§4.8 顺序执行；证据逐项贴本单并读回确认。存疑条目列本单，决断落 decide 行进池请裁。\n\n## 做什么\n\n- §4.1 令牌与 §4.2 API 工具验证\n- §4.3 通读现行件并实际检索 muse-exp 一次\n- §4.4 IDENTITY 改白十二并装 SOUL\n- §4.5 克隆 muse-pings、team doctor/next、15 分钟预定任务与定时实跑验证\n- §4.6 首戳读回\n- §4.7 hello PR、测试行 done、清理 PR 与清理读回\n- §4.8 第一件小活走完并关单\n\n## 验收（关闭条件：写成能对照证据判真假的条件）\n\n- §4.2 七步读回均为 200，六仓 visibility 已注明本单\n- §4.3 通读清单逐件读回留痕，muse-exp 检索一次有输出\n- IDENTITY.md Name 读回为「白十二」，SOUL 已装并读回\n- team doctor 与首轮 team next 输出贴单，预定任务 cron 读回为 15 分钟、Asia/Tokyo，手动触发与一轮定时实跑成功，戳内 team_ver 与 origin/main 一致\n- stamps 分支 `stamps/bai12.txt` 读回时刻为当下\n- hello PR 号、测试行 done 读回、清理 PR 号与清理读回贴单；仓内搜不到 `hello-bai12.md`，分支列表无 `work/bai12/hello`\n- §4.8 第一件小活单关闭且证据链齐\n- §1–§5 逐节验收结论留言齐\n\n## 用量口径\n\n中件；超线停从 pool 认领新活、已认领不在此限。\n\n## 停止规则\n\n按接单守则；卡住停在该步，在本单写清卡点并同动作落池行，能继续的部分照常继续。\n\n## 预期产物\n\n本单证据帖、hello PR 与清理 PR、活板测试行 done、首戳、15 分钟预定任务、第一件小活关闭证据。\n\n## 最晚时刻\n\n中件 48h 墙钟档。\n\n## 所有权切分\n\n不涉及规范正本改动；接入期 muse-ops 写入只有 hello PR 与清理 PR。\n\n## 依赖\n\n池中认领者补接入行与测试行（未预置按手册 §2.1 兜底）；hello 与清理 PR 审查由池中认领者完成。\n\n## 未决点\n\n暂无。\n\n---\n\n## §4.1–§4.2 证据（bai12）\n\n- §4.1：GitHub 安全录入卡已弹出，注册名 `custom.github`，hosts 含 `api.github.com` 与 `github.com`，令牌已生效（不记录令牌内容）。\n- §4.2：helper 经连接器 surrogate 调用 HTTPS REST API。七步读回：\n  - `/user`：200，login=`by940528-sudo`\n  - `by940528-sudo/muse-trpg`：200，private=true\n  - `by940528-sudo/muse-btc`：200，private=true\n  - `by940528-sudo/muse-ops`：200，private=true\n  - `by940528-sudo/muse-pings`：200，private=false（公开为现状）\n  - `by940528-sudo/muse-exp`：200，private=true\n  - `by940528-sudo/muse-math`：200，private=true\n",
     "created_at": "2026-12-15T17:27:32Z",
     "number": 514,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[派单][bai12] 新人接入",
-    "updated_at": "2026-12-15T18:37:56Z",
+    "updated_at": "2026-12-15T18:40:40Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/514"
    },
    {
@@ -18559,7 +18578,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "closed",
     "title": "[试点] team next 真人实验（白四）",
-    "updated_at": "2026-12-15T18:29:41Z",
+    "updated_at": "2026-12-15T18:39:38Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/issues/254"
    },
    {
@@ -33526,7 +33545,7 @@
    {
     "author": "bai4",
     "base_ref": "main",
-    "body": "> 板况：bai4 ready、pool ready ｜ 板行 3613、3615\n\nAgent: bai4\n\n审查者：pool\n\n## 背景\n\n板行 3611（ref by940528-sudo/muse-ops#517）：手工复核行 3609 ref 误写 by940528-sudo/muse-ops#515、标题为 by940528-sudo/muse-ops#517 复核，claim 按 ref 现查硬拒、行落板即死，靠 supersedes 跨 ref 取代为 3610 才恢复。验收：add 落行前机械比对 ref 单号与标题内 PR 号，不一致拒绝落行并明示两处号码，含夹具/单测，覆盖手工复核行整类。\n\n## 做了什么\n\n- `teamlib.review_ref_title_mismatch(kind, ref, title)` 唯一判据：审查行（kind=review，或 kind 空但标题呈审查形态的手工行）标题引用全与 ref 不一致时返回拒绝理由，明示 ref 与标题两处号码。标题引用识别覆盖全称（by940528-sudo/muse-ops#517）、仓名/短名（仓名或 ops 短名后接井号与单号）、仓名+PR（仓名后接 PR 与井号单号）、裸 PR 井号单号 四种写法；标题含与 ref 一致的引用即放行（正文提及他 PR 不误伤），标题无任何引用无从比对亦放行；非审查行不拦。\n- `team add` 落行前同调硬拒（未落行）；`team retype` 转 review 同为造审查行入口，同调硬拒且不改 kind——覆盖手工复核行整类两个入口，不只修 add 一处。\n- TEAM_VER v63→v64，版号日志前置条目记明判据与实证。\n\n## 证据\n\n- 新增单测：`clerk/tests/teamlib_test.py::KindAndReviewTest.test_review_ref_title_mismatch`（实证形态、四写法一致放行、仓名+PR/裸 PR/跨仓同号不一致拒、含一致引用提及他 PR 放行、无引用放行、kind 空审查形态受守卫、非审查行不拦）；`clerk/tests/team_test.py::ReviewDedupAdd2299Test.test_add_review_ref_title_mismatch_refused`（add 硬拒明示两号且不落行、kind 空同拒、一致照常落行、retype 转 review 同拒且不改 kind）。\n- 相关套件实跑全绿：teamlib KindAndReviewTest + team 全套 141 tests OK。\n- 全量 clerk/tests 48 套件脚本方式实跑：47 套 pass，仅 clerk_split_test 存量红（`_ESCALATION_QUOTED_RE` 缺失，与本改动无关，改动前即红）。\n- 推后读回四文件 blob 与本地逐字节一致；基底 main cd99cf05 与本地基底 b788d191c 间四文件无差异。\n\n## 未决点\n\n- 标题引用全不一致才拒：标题同时含一致引用与他 PR 提及时放行（防误伤合法写法）；若标题主体写错但正文恰提及 ref 号，仍会放行——该形态 claim 现查以 ref 为准不会成死行，风险低于误拒合法行。\n- 存量已落板的不一致行不在本件范围（claim 硬拒时靠 supersedes 处置，3610 已是先例）；本件只堵新增入口。\n",
+    "body": "> 板况：已 done ｜ 板行 3615\n\nAgent: bai4\n\n审查者：pool\n\n## 背景\n\n板行 3611（ref by940528-sudo/muse-ops#517）：手工复核行 3609 ref 误写 by940528-sudo/muse-ops#515、标题为 by940528-sudo/muse-ops#517 复核，claim 按 ref 现查硬拒、行落板即死，靠 supersedes 跨 ref 取代为 3610 才恢复。验收：add 落行前机械比对 ref 单号与标题内 PR 号，不一致拒绝落行并明示两处号码，含夹具/单测，覆盖手工复核行整类。\n\n## 做了什么\n\n- `teamlib.review_ref_title_mismatch(kind, ref, title)` 唯一判据：审查行（kind=review，或 kind 空但标题呈审查形态的手工行）标题引用全与 ref 不一致时返回拒绝理由，明示 ref 与标题两处号码。标题引用识别覆盖全称（by940528-sudo/muse-ops#517）、仓名/短名（仓名或 ops 短名后接井号与单号）、仓名+PR（仓名后接 PR 与井号单号）、裸 PR 井号单号 四种写法；标题含与 ref 一致的引用即放行（正文提及他 PR 不误伤），标题无任何引用无从比对亦放行；非审查行不拦。\n- `team add` 落行前同调硬拒（未落行）；`team retype` 转 review 同为造审查行入口，同调硬拒且不改 kind——覆盖手工复核行整类两个入口，不只修 add 一处。\n- TEAM_VER v63→v64，版号日志前置条目记明判据与实证。\n\n## 证据\n\n- 新增单测：`clerk/tests/teamlib_test.py::KindAndReviewTest.test_review_ref_title_mismatch`（实证形态、四写法一致放行、仓名+PR/裸 PR/跨仓同号不一致拒、含一致引用提及他 PR 放行、无引用放行、kind 空审查形态受守卫、非审查行不拦）；`clerk/tests/team_test.py::ReviewDedupAdd2299Test.test_add_review_ref_title_mismatch_refused`（add 硬拒明示两号且不落行、kind 空同拒、一致照常落行、retype 转 review 同拒且不改 kind）。\n- 相关套件实跑全绿：teamlib KindAndReviewTest + team 全套 141 tests OK。\n- 全量 clerk/tests 48 套件脚本方式实跑：47 套 pass，仅 clerk_split_test 存量红（`_ESCALATION_QUOTED_RE` 缺失，与本改动无关，改动前即红）。\n- 推后读回四文件 blob 与本地逐字节一致；基底 main cd99cf05 与本地基底 b788d191c 间四文件无差异。\n\n## 未决点\n\n- 标题引用全不一致才拒：标题同时含一致引用与他 PR 提及时放行（防误伤合法写法）；若标题主体写错但正文恰提及 ref 号，仍会放行——该形态 claim 现查以 ref 为准不会成死行，风险低于误拒合法行。\n- 存量已落板的不一致行不在本件范围（claim 硬拒时靠 supersedes 处置，3610 已是先例）；本件只堵新增入口。\n",
     "changed_files": [
      "clerk/tests/team_test.py",
      "clerk/tests/teamlib_test.py",
@@ -33534,6 +33553,16 @@
      "teamlib.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-15T18:40:47Z",
+      "conclusion": "",
+      "head_sha": "29f9f10cd241a24f2c21b7e763089071fef6187c",
+      "id": 152804507593,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49617814370/job/152804507593"
+     },
      {
       "at": "2026-12-15T18:38:46Z",
       "conclusion": "success",
@@ -33545,13 +33574,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49617273984/job/152802758807"
      },
      {
-      "at": "2026-12-15T18:38:04Z",
-      "conclusion": "",
+      "at": "2026-12-15T18:39:27Z",
+      "conclusion": "success",
       "head_sha": "29f9f10cd241a24f2c21b7e763089071fef6187c",
       "id": 152802521133,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49617253083/job/152802521133"
      },
      {
@@ -33639,7 +33668,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "板行3611 审查行 ref 与标题 PR 号一致性守卫（TEAM_VER v64）",
-    "updated_at": "2026-12-15T18:38:39Z",
+    "updated_at": "2026-12-15T18:40:39Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/183",
     "verdicts": []
    },
@@ -38985,8 +39014,8 @@
    }
   ]
  },
- "generated_at": 1797359945,
- "generated_at_iso": "2026-12-15T18:39:05Z",
+ "generated_at": 1797360060,
+ "generated_at_iso": "2026-12-15T18:41:00Z",
  "heartbeats": {
   "bai0": {
    "at": 1797358009,
@@ -39061,12 +39090,12 @@
    "used_pct": 65
   },
   "bai3": {
-   "at": 1797359043,
+   "at": 1797359943,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3443,
+   "quota_rem": 2946,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v63",
@@ -39085,12 +39114,12 @@
    "used_pct": 55
   },
   "bai5": {
-   "at": 1797359121,
+   "at": 1797360021,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3423,
+   "quota_rem": 2900,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v63",
@@ -39121,12 +39150,12 @@
    "used_pct": 77
   },
   "bai8": {
-   "at": 1797359141,
+   "at": 1797359981,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3377,
+   "quota_rem": 2926,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v63",
@@ -39167,10 +39196,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 1
   },
-  "elapsed_ms": 3542,
+  "elapsed_ms": 3559,
   "errors": 0,
   "total": 18
  },
@@ -39195,9 +39224,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 2936,
+  "last_remaining": 2847,
   "last_reset": 1797360313,
-  "last_used": 2064,
+  "last_used": 2153,
   "total": 18
  },
  "shadow": {
@@ -39566,6 +39595,11 @@
      "ref": "#3606",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#3616",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -39580,19 +39614,20 @@
    "by_kind": {
     "review": 1,
     "unblock": 2,
-    "work": 23
+    "work": 21
    },
    "graph_edges": 27,
    "graph_unknown": 0,
    "graph_unsatisfied": 27,
    "inbox": {
+    "bai1": 1,
     "bai10": 1,
     "bai12": 1,
     "bai4": 4,
     "bai9": 1
    },
-   "obligations": 26,
-   "pool": 17,
+   "obligations": 24,
+   "pool": 16,
    "proposals": {},
    "suspended": 0
   },
@@ -39604,7 +39639,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "192855640aea188a0a78994b1743eda1f23091cb811f28ac5c85d055844df628",
+ "shadow_hash": "cddd0e42e47d00c6be25cfe2b4c48a15a5a2dbbc48b632f539754f591406354e",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -39629,7 +39664,7 @@
     }
    },
    "shown": true,
-   "streak": 602
+   "streak": 603
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -39654,7 +39689,7 @@
     }
    },
    "shown": true,
-   "streak": 1193
+   "streak": 1194
   },
   "18d0423c7092": {
    "absent": 0,
@@ -39679,7 +39714,7 @@
     }
    },
    "shown": true,
-   "streak": 758
+   "streak": 759
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -39687,7 +39722,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 1134 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 1136 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -39704,7 +39739,7 @@
     }
    },
    "shown": true,
-   "streak": 297
+   "streak": 298
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -39729,32 +39764,7 @@
     }
    },
    "shown": true,
-   "streak": 686
-  },
-  "4c1f42ed8bed": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "command": "在办行续做",
-    "created_at": 1797359765.0,
-    "evidence": "[问] 跨仓引用误链提示：「`ops#517`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "4c1f42ed8bed",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3615",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 687
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -39779,7 +39789,7 @@
     }
    },
    "shown": true,
-   "streak": 428
+   "streak": 429
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -39804,32 +39814,25 @@
     }
    },
    "shown": true,
-   "streak": 508
+   "streak": 509
   },
   "6578ed20af0a": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#183 认领后先留接审、审当前头",
+    "assignee": "bai1",
+    "claimed_row": 3616,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797359351.0,
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 3616，owner=bai1），已撤池",
     "excluded": [
      "bai4"
     ],
-    "expand_at": 1797361151,
     "head_pushed_at": 1797359308.0,
     "head_sha": "29f9f10cd241a24f2c21b7e763089071fef6187c",
     "id": "6578ed20af0a",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/183",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai8"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -39839,7 +39842,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "6a564dea3075": {
    "absent": 0,
@@ -39864,7 +39867,7 @@
     }
    },
    "shown": true,
-   "streak": 507
+   "streak": 508
   },
   "77e1557caf39": {
    "absent": 0,
@@ -39890,7 +39893,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -39915,7 +39918,7 @@
     }
    },
    "shown": true,
-   "streak": 615
+   "streak": 616
   },
   "97939ca8ce5f": {
    "absent": 0,
@@ -39940,7 +39943,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -39965,7 +39968,7 @@
     }
    },
    "shown": true,
-   "streak": 1357
+   "streak": 1358
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -39990,7 +39993,7 @@
     }
    },
    "shown": true,
-   "streak": 758
+   "streak": 759
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -40015,7 +40018,7 @@
     }
    },
    "shown": true,
-   "streak": 1174
+   "streak": 1175
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -40040,7 +40043,7 @@
     }
    },
    "shown": true,
-   "streak": 1133
+   "streak": 1134
   },
   "ade6bd318625": {
    "absent": 0,
@@ -40065,7 +40068,7 @@
     }
    },
    "shown": true,
-   "streak": 2296
+   "streak": 2297
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -40090,7 +40093,7 @@
     }
    },
    "shown": true,
-   "streak": 1202
+   "streak": 1203
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -40115,7 +40118,7 @@
     }
    },
    "shown": true,
-   "streak": 1358
+   "streak": 1359
   },
   "c4c02acd4fe7": {
    "absent": 0,
@@ -40140,7 +40143,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -40148,7 +40151,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 734 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 736 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40165,7 +40168,7 @@
     }
    },
    "shown": true,
-   "streak": 245
+   "streak": 246
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -40190,7 +40193,7 @@
     }
    },
    "shown": true,
-   "streak": 2609
+   "streak": 2610
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -40215,32 +40218,7 @@
     }
    },
    "shown": true,
-   "streak": 687
-  },
-  "e5a8af59d12d": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "command": "在办行续做",
-    "created_at": 1797359759.0,
-    "evidence": "[返工·引用格式] by940528-sudo/muse-pings#183 PR正文背景段裸写 ops 短名引用（517/515两处）会误链本仓同号单，请作者改 by940528-sudo/muse-ops 全称或全URL后读回确认，证据回帖本PR并done本行（板行3612处置转交）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "e5a8af59d12d",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3613",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 688
   },
   "f7d79025c7df": {
    "absent": 0,
@@ -40265,7 +40243,7 @@
     }
    },
    "shown": true,
-   "streak": 119
+   "streak": 120
   }
  },
  "version": 1,
@@ -40274,8 +40252,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-15T18:37:56Z",
-  "by940528-sudo/muse-pings": "2026-12-15T18:38:39Z",
-  "by940528-sudo/muse-trpg": "2026-12-15T18:29:41Z"
+  "by940528-sudo/muse-ops": "2026-12-15T18:40:40Z",
+  "by940528-sudo/muse-pings": "2026-12-15T18:40:39Z",
+  "by940528-sudo/muse-trpg": "2026-12-15T18:39:38Z"
  }
 }
