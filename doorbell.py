@@ -54,6 +54,7 @@ import argparse
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -151,16 +152,32 @@ def judge_empty(mine, pool_claimable, degraded):
     return True
 
 
+def _epoch_or_none(value):
+    """epoch 归一：有限数值（bool 除外）原样返回，其余一律 None
+    （缺失/坏档）。world.json 与本地状态都是外部档，字段类型坏
+    （字符串/对象/NaN 等）不得让门铃整轮崩，归一后按缺失处理。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value):
+        return None
+    return value
+
+
 def world_refresh_decision(generated, now, last=None):
     """陈旧触发判读（ops#498，纯函数）：返回 (是否触发, 理由)。
-    generated 为 world.json generated_at（None＝缺失/坏档）；
-    last 为本地状态上次成功触发 {generated_at, at}。新鲜不触发；
-    同一 generated_at 已在抑制窗内触发过不重发（防环/防重复）；
-    其余触发——含缺失/坏档（生成侧重读即自愈）。"""
+    generated 为 world.json generated_at（None/非数值＝缺失/坏档）；
+    last 为本地状态上次成功触发 {generated_at, at}（非 dict 或
+    at 非数值按无抑制处理）。新鲜不触发；同一 generated_at 已在
+    抑制窗内触发过不重发（防环/防重复）；其余触发——含缺失/坏档
+    （生成侧重读即自愈）。"""
+    generated = _epoch_or_none(generated)
     if generated is not None and now - generated <= WORLD_REFRESH_STALE_SEC:
         return False, f"world 新鲜（age={now - generated}s）"
-    if last and last.get("generated_at") == generated \
-            and now - (last.get("at") or 0) < WORLD_REFRESH_RETRY_SEC:
+    last_at = _epoch_or_none(last.get("at")) if isinstance(last, dict) \
+        else None
+    if isinstance(last, dict) \
+            and _epoch_or_none(last.get("generated_at")) == generated \
+            and last_at is not None \
+            and now - last_at < WORLD_REFRESH_RETRY_SEC:
         return False, "同一 generated_at 已触发、抑制窗内不重发"
     age = "缺失/坏档" if generated is None else f"age={now - generated}s"
     return True, f"world 陈旧（{age}），触发 stale-refresh"
@@ -611,9 +628,10 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     # （其他成员门铃亦可补触发）。
     refresh_last = prev.get("world_refresh_last")
     want, why = world_refresh_decision(generated, now, refresh_last)
+    generated_epoch = _epoch_or_none(generated)
     refresh = {"triggered": False, "status": None,
-               "age_s": (None if generated is None
-                         else now - generated),
+               "age_s": (None if generated_epoch is None
+                         else now - generated_epoch),
                "reason": why}
     if want and dry_run:
         refresh["reason"] = why + "（dry-run 不发送）"

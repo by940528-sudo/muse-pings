@@ -313,6 +313,18 @@ class WorldRefreshDecisionTest(unittest.TestCase):
         self.assertTrue(d(NOW - 3600, NOW, last_old)[0])  # 窗满重试
         # generated_at 已前进（别人触发成功）不受旧抑制影响
         self.assertTrue(d(NOW - 900, NOW, last)[0])
+        # 坏档类型守卫（pings#165 审查必改）：非数值 generated_at
+        # 按缺失触发、不抛 TypeError 崩门铃整轮
+        for bad in ("1797300000", {"t": NOW}, [NOW], True, float("nan")):
+            self.assertTrue(d(bad, NOW)[0], repr(bad))
+        # 本地状态 last.at 非数值／last 非 dict 按无抑制处理
+        bad_at = {"generated_at": NOW - 3600, "at": "刚才"}
+        self.assertTrue(d(NOW - 3600, NOW, bad_at)[0])
+        self.assertTrue(d(NOW - 3600, NOW, "坏状态")[0])
+        # last.generated_at 非数值与坏档 generated 同归一为 None：
+        # 抑制窗内仍不重发（同值抑制语义不因坏档失效）
+        bad_both = {"generated_at": "坏", "at": NOW - 60}
+        self.assertFalse(d("坏", NOW, bad_both)[0])
 
 
 if __name__ == "__main__":
