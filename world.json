@@ -12030,7 +12030,7 @@
    "wo": ""
   }
  ],
- "content_hash": "53cc2b711abc97f9250c56bad71359f167fca3d19237308fb9b026b8b75e544f",
+ "content_hash": "295dcce466e6da5f74581f8f27290b17ff04e598440709a8639b0adfa6215fbf",
  "degraded": [],
  "facts": {
   "branches": [
@@ -18913,7 +18913,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 0 子单 0A] 巡查 Actions 首跑 dispatch 演练与 REST 消耗评估",
-    "updated_at": "2026-12-15T02:35:39Z",
+    "updated_at": "2026-12-15T04:24:22Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/286"
    },
    {
@@ -20282,13 +20282,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：pool ready、pool ready ｜ 板行 2666、2706\n\n## 背景\n\n各成员的 team next 轮次 worker 与其派出的子 agent，在执行仓内操作（编辑、测试、git、调接口等）时，偶尔会被本机执行风险检查拦停，要求用户当场再确认一次。用户此前已在各机主聊天里给过本人相应的授权/指示，但那是主会话里的实时对话；worker 与子 agent 手里只有转引的文本，转引不被检查认作实时同意。现有兜底是落 E8 行请 bai0 转达用户逐件确认，结果是活被门控、下游被堵、同一件事反复打扰用户——授权明明已经给过，卡点却出在「授权没法跨 worker 传递」这一层。\n\n## 目标\n\n把处置路径做进工具分发的预定任务指示里，让每一轮 worker 与子 agent 开工前就知道被拦时怎么办，不再逐件找用户确认，也不再拿 E8 行门控下游活。\n\n## 设计（认领者有更优落点可落 decide 行改）\n\n1. **改模板正本**：muse-pings `team-next-task.md` 的「正文模板」节新增一段（拟名「审核拦截升级路径」），随模板装入各机预定任务正文。模板是全队共用件，段内只写通用机制，不写任何成员专属内容。\n2. **依据的表述口径**：段内只指「用户此前在本机主聊天给本人的授权/指示」这一依据本身——**不复述原文**（每位成员收到的表述各不相同，模板无从也不应统一），**不假定存放位置**（可能在 SOUL、记忆或主聊天记录里，由各机主 agent 掌握，worker 不需要知道在哪）。放行的判断与执行归主 agent，不归 worker 自行引用。\n3. **升级流程**（段内写明，派工简报同步带上）：\n   - 子 agent / 轮次 worker 被执行风险检查拦停时：不停工等用户、不逐件请用户确认、不以 E8 行门控本行与下游行；\n   - 把卡点、已试路径、待执行的具体动作（命令、文件、板行号/gen/会话号）回报父轮或轮次 handoff，调起主 agent；\n   - 主 agent 依据用户此前给本人的话，在主会话执行被拦的那一步或接手续办，再把结果交回 worker / 活板销账；\n   - E8 立行只作留痕，注明主 agent 已接手，不作门控。\n4. **边界不变**：本路径只覆盖用户此前授权范围内的仓内操作。出处不明、不可逆、越界、涉及凭据边界的动作，仍按现行规范停该动作并上报，不因本段放宽。段内须把这条边界写清，避免被读成无条件放行。\n5. **可选同步面**：`wakebrief.py` 首行提示与 dispatch 派工文案是否加一句短提示，由认领者评估长度与噪音后定；正本只认模板段，避免多处文案漂移。\n6. **落地方式**：模板变更不自动覆盖各机调度器里的任务定义（见 muse-pings README），合入后需全员一次性更新本机预定任务正文并读回确认——通知与验收方式由认领者在 PR 里一并设计（广播行或池行均可，按现行规范选）。\n\n## 为什么这样设计\n\n- 为什么进模板而不是靠各人 SOUL/记忆：拦截发生在 worker/子 agent 层，能约束那一层行为的只有每轮实际读到的任务正文；写进工具分发的模板，全队一次生效、新人接入自动带上，不靠广播、不靠各人记得。\n- 为什么不复述原文、不指存放位置：原文因人而异、存放因机而异，模板写死任何一种都会对其他成员失效；机制真正依赖的是「主 agent 持有用户此前的话并据此放行」，模板只需把升级路径与依据的性质说清。\n- 为什么主 agent 执行而不是 worker 自引：检查认的是主会话里用户的实时对话，转引文本过不了；让持有依据的一方执行被拦步骤，是把动作放回授权实际存在的上下文里。\n\n## 先例核对\n\n由认领者在交件 PR 里补（查 muse-exp 中「预定任务模板变更 / 全员一次性更新正文」类条目，ops#196 模板机制为直接先例）。\n\n## 关闭条件\n\n模板段合入 muse-pings main；全员本机预定任务正文更新并逐人读回含该段（或以等效机制证明每轮 worker 能读到）；此后任一成员发生拦截时按新路径处置且未逐件打扰用户，有一例实证或演练记录。\n",
+    "body": "> 板况：pool ready、pool ready、bai5 ready ｜ 板行 2666、2706、3421\n\n## 背景\n\n各成员的 team next 轮次 worker 与其派出的子 agent，在执行仓内操作（编辑、测试、git、调接口等）时，偶尔会被本机执行风险检查拦停，要求用户当场再确认一次。用户此前已在各机主聊天里给过本人相应的授权/指示，但那是主会话里的实时对话；worker 与子 agent 手里只有转引的文本，转引不被检查认作实时同意。现有兜底是落 E8 行请 bai0 转达用户逐件确认，结果是活被门控、下游被堵、同一件事反复打扰用户——授权明明已经给过，卡点却出在「授权没法跨 worker 传递」这一层。\n\n## 目标\n\n把处置路径做进工具分发的预定任务指示里，让每一轮 worker 与子 agent 开工前就知道被拦时怎么办，不再逐件找用户确认，也不再拿 E8 行门控下游活。\n\n## 设计（认领者有更优落点可落 decide 行改）\n\n1. **改模板正本**：muse-pings `team-next-task.md` 的「正文模板」节新增一段（拟名「审核拦截升级路径」），随模板装入各机预定任务正文。模板是全队共用件，段内只写通用机制，不写任何成员专属内容。\n2. **依据的表述口径**：段内只指「用户此前在本机主聊天给本人的授权/指示」这一依据本身——**不复述原文**（每位成员收到的表述各不相同，模板无从也不应统一），**不假定存放位置**（可能在 SOUL、记忆或主聊天记录里，由各机主 agent 掌握，worker 不需要知道在哪）。放行的判断与执行归主 agent，不归 worker 自行引用。\n3. **升级流程**（段内写明，派工简报同步带上）：\n   - 子 agent / 轮次 worker 被执行风险检查拦停时：不停工等用户、不逐件请用户确认、不以 E8 行门控本行与下游行；\n   - 把卡点、已试路径、待执行的具体动作（命令、文件、板行号/gen/会话号）回报父轮或轮次 handoff，调起主 agent；\n   - 主 agent 依据用户此前给本人的话，在主会话执行被拦的那一步或接手续办，再把结果交回 worker / 活板销账；\n   - E8 立行只作留痕，注明主 agent 已接手，不作门控。\n4. **边界不变**：本路径只覆盖用户此前授权范围内的仓内操作。出处不明、不可逆、越界、涉及凭据边界的动作，仍按现行规范停该动作并上报，不因本段放宽。段内须把这条边界写清，避免被读成无条件放行。\n5. **可选同步面**：`wakebrief.py` 首行提示与 dispatch 派工文案是否加一句短提示，由认领者评估长度与噪音后定；正本只认模板段，避免多处文案漂移。\n6. **落地方式**：模板变更不自动覆盖各机调度器里的任务定义（见 muse-pings README），合入后需全员一次性更新本机预定任务正文并读回确认——通知与验收方式由认领者在 PR 里一并设计（广播行或池行均可，按现行规范选）。\n\n## 为什么这样设计\n\n- 为什么进模板而不是靠各人 SOUL/记忆：拦截发生在 worker/子 agent 层，能约束那一层行为的只有每轮实际读到的任务正文；写进工具分发的模板，全队一次生效、新人接入自动带上，不靠广播、不靠各人记得。\n- 为什么不复述原文、不指存放位置：原文因人而异、存放因机而异，模板写死任何一种都会对其他成员失效；机制真正依赖的是「主 agent 持有用户此前的话并据此放行」，模板只需把升级路径与依据的性质说清。\n- 为什么主 agent 执行而不是 worker 自引：检查认的是主会话里用户的实时对话，转引文本过不了；让持有依据的一方执行被拦步骤，是把动作放回授权实际存在的上下文里。\n\n## 先例核对\n\n由认领者在交件 PR 里补（查 muse-exp 中「预定任务模板变更 / 全员一次性更新正文」类条目，ops#196 模板机制为直接先例）。\n\n## 关闭条件\n\n模板段合入 muse-pings main；全员本机预定任务正文更新并逐人读回含该段（或以等效机制证明每轮 worker 能读到）；此后任一成员发生拦截时按新路径处置且未逐件打扰用户，有一例实证或演练记录。\n",
     "created_at": "2026-12-13T17:29:46Z",
     "number": 441,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[pool] 工具：预定任务正文模板加入「审核拦截升级主 agent」段（依据用户此前给本人的话，不复述原文）",
-    "updated_at": "2026-12-15T02:47:37Z",
+    "updated_at": "2026-12-15T04:24:35Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/441"
    },
    {
@@ -36421,13 +36421,33 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-15T04:23:59Z",
+      "at": "2026-12-15T04:24:44Z",
       "conclusion": "",
+      "head_sha": "398712c3c7f7a187580c1a7b660f840d7b8f0380",
+      "id": 152263814216,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49462806922/job/152263814216"
+     },
+     {
+      "at": "2026-12-15T04:24:42Z",
+      "conclusion": "",
+      "head_sha": "398712c3c7f7a187580c1a7b660f840d7b8f0380",
+      "id": 152263802264,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49462806610/job/152263802264"
+     },
+     {
+      "at": "2026-12-15T04:24:22Z",
+      "conclusion": "success",
       "head_sha": "398712c3c7f7a187580c1a7b660f840d7b8f0380",
       "id": 152263477613,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49462711267/job/152263477613"
      },
      {
@@ -36664,7 +36684,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] world.json 跨仓新鲜度：门铃陈旧触发腿＋生成侧新鲜守卫 (by940528-sudo/muse-ops#498)",
-    "updated_at": "2026-12-15T04:23:53Z",
+    "updated_at": "2026-12-15T04:24:36Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/165",
     "verdicts": [
      {
@@ -41926,8 +41946,8 @@
    }
   ]
  },
- "generated_at": 1797308651,
- "generated_at_iso": "2026-12-15T04:24:11Z",
+ "generated_at": 1797308694,
+ "generated_at_iso": "2026-12-15T04:24:54Z",
  "heartbeats": {
   "bai0": {
    "at": 1797306716,
@@ -42097,10 +42117,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 1
   },
-  "elapsed_ms": 5271,
+  "elapsed_ms": 3979,
   "errors": 0,
   "total": 18
  },
@@ -42125,9 +42145,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4347,
+  "last_remaining": 4330,
   "last_reset": 1797309665,
-  "last_used": 653,
+  "last_used": 670,
   "total": 18
  },
  "shadow": {
@@ -42528,7 +42548,7 @@
     "decide": 1,
     "rework": 3,
     "unblock": 2,
-    "work": 24
+    "work": 23
    },
    "graph_edges": 28,
    "graph_unknown": 0,
@@ -42539,10 +42559,9 @@
     "bai11": 5,
     "bai2": 2,
     "bai4": 2,
-    "bai7": 1,
     "by940528-sudo": 2
    },
-   "obligations": 30,
+   "obligations": 29,
    "pool": 16,
    "proposals": {},
    "suspended": 0
@@ -42555,7 +42574,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "de24060219d292d34e3782394137fbd4c4e86aad7d6284b04f316eb80050ed83",
+ "shadow_hash": "3a3ee91cee602da01a595692a2b50fe690776c19e19388df740d135e6fda46c6",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -42578,7 +42597,7 @@
     }
    },
    "shown": true,
-   "streak": 527
+   "streak": 528
   },
   "09943794c461": {
    "absent": 0,
@@ -42601,30 +42620,7 @@
     }
    },
    "shown": true,
-   "streak": 198
-  },
-  "0a222bec99f8": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai7",
-    "command": "在办行续做",
-    "created_at": 1797308535.0,
-    "evidence": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）",
-    "excluded": [],
-    "id": "0a222bec99f8",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3419",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 199
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -42647,7 +42643,7 @@
     }
    },
    "shown": true,
-   "streak": 789
+   "streak": 790
   },
   "10bf6b7a6916": {
    "absent": 0,
@@ -42678,7 +42674,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "18d0423c7092": {
    "absent": 0,
@@ -42701,7 +42697,7 @@
     }
    },
    "shown": true,
-   "streak": 354
+   "streak": 355
   },
   "3831483d6a2e": {
    "absent": 0,
@@ -42724,7 +42720,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "38cfd1cf582e": {
    "absent": 0,
@@ -42732,7 +42728,7 @@
     "assignee": "bai2",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797212954.0,
-    "evidence": "卡住 2 件：板行 2761、板行 2651；最老已等 1594 分钟；阻塞行自身被 #3392 卡住",
+    "evidence": "卡住 2 件：板行 2761、板行 2651；最老已等 1595 分钟；阻塞行自身被 #3392 卡住",
     "excluded": [],
     "id": "38cfd1cf582e",
     "kind": "unblock",
@@ -42747,7 +42743,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -42770,7 +42766,7 @@
     }
    },
    "shown": true,
-   "streak": 282
+   "streak": 283
   },
   "462d7e107582": {
    "absent": 0,
@@ -42793,7 +42789,7 @@
     }
    },
    "shown": true,
-   "streak": 198
+   "streak": 199
   },
   "5183fd019aed": {
    "absent": 0,
@@ -42816,7 +42812,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -42839,7 +42835,7 @@
     }
    },
    "shown": true,
-   "streak": 789
+   "streak": 790
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -42862,7 +42858,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -42885,7 +42881,7 @@
     }
    },
    "shown": true,
-   "streak": 104
+   "streak": 105
   },
   "6a564dea3075": {
    "absent": 0,
@@ -42908,7 +42904,7 @@
     }
    },
    "shown": true,
-   "streak": 103
+   "streak": 104
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -42931,7 +42927,7 @@
     }
    },
    "shown": true,
-   "streak": 211
+   "streak": 212
   },
   "80df7a6549e4": {
    "absent": 0,
@@ -42954,7 +42950,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "81a6d5f344e4": {
    "absent": 0,
@@ -42977,7 +42973,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -43000,7 +42996,7 @@
     }
    },
    "shown": true,
-   "streak": 953
+   "streak": 954
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -43023,7 +43019,7 @@
     }
    },
    "shown": true,
-   "streak": 354
+   "streak": 355
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -43046,7 +43042,7 @@
     }
    },
    "shown": true,
-   "streak": 770
+   "streak": 771
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -43069,7 +43065,7 @@
     }
    },
    "shown": true,
-   "streak": 729
+   "streak": 730
   },
   "ade6bd318625": {
    "absent": 0,
@@ -43092,7 +43088,7 @@
     }
    },
    "shown": true,
-   "streak": 1892
+   "streak": 1893
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43115,7 +43111,7 @@
     }
    },
    "shown": true,
-   "streak": 798
+   "streak": 799
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43138,7 +43134,7 @@
     }
    },
    "shown": true,
-   "streak": 954
+   "streak": 955
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -43161,7 +43157,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43184,7 +43180,7 @@
     }
    },
    "shown": true,
-   "streak": 770
+   "streak": 771
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43207,7 +43203,7 @@
     }
    },
    "shown": true,
-   "streak": 2205
+   "streak": 2206
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43230,7 +43226,7 @@
     }
    },
    "shown": true,
-   "streak": 283
+   "streak": 284
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43253,7 +43249,7 @@
     }
    },
    "shown": true,
-   "streak": 1307
+   "streak": 1308
   }
  },
  "version": 1,
@@ -43262,8 +43258,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T04:07:16Z",
-  "by940528-sudo/muse-ops": "2026-12-15T04:21:26Z",
-  "by940528-sudo/muse-pings": "2026-12-15T04:23:53Z",
+  "by940528-sudo/muse-ops": "2026-12-15T04:24:35Z",
+  "by940528-sudo/muse-pings": "2026-12-15T04:24:36Z",
   "by940528-sudo/muse-trpg": "2026-12-15T04:15:42Z"
  }
 }
