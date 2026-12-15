@@ -1,102 +1,43 @@
 {
  "schema": 1,
- "generated_at": 1797314964,
- "generated_jst": "2026-12-15 15:09",
- "wake": true,
- "reasons": [
-  "卡住 2 项（stale_entity×2）"
- ],
- "hash": "3a5587d555372ec72c90a7c39584841703af47d4f5e1de2bf349c41b8f875272",
- "count": 2,
- "findings": [
-  {
-   "category": "stale_entity",
-   "row_id": null,
-   "row_ids": [],
-   "owner": "pool",
-   "ref": "ops#465",
-   "entity_kind": "pr",
-   "entity_updated_at": 1797256718,
-   "entity_title": "[规范] BRIEF 第3条：关单门控废除日历观察窗（by940528-sudo/muse-ops#464）",
-   "waiting_on": "ops#465（PR）非阻塞但最后更新超 3 小时「[规范] BRIEF 第3条：关单门控废除日历观察窗（by940528-sudo」，无实质活板行",
-   "since": 1797256718,
-   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": null,
-   "row_ids": [
-    3396
-   ],
-   "owner": "pool",
-   "ref": "ops#497",
-   "entity_kind": "pr",
-   "entity_updated_at": 1797304087,
-   "entity_title": "[规范同步] ops#310 板行2705 删除清单四项退役 spec 同步（BRIEF v63）",
-   "waiting_on": "ops#497（PR）非阻塞但最后更新超 3 小时「[规范同步] ops#310 板行2705 删除清单四项退役 spec 同步（B」，无实质活板行",
-   "since": 1797304087,
-   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
-  }
- ],
+ "generated_at": 1797323222,
+ "generated_jst": "2026-12-15 17:27",
+ "wake": false,
+ "reasons": [],
+ "hash": "4e1894a46144901cd6969e48fab438809136c05e0dbe2611d9750c4e7d8f5d76",
+ "count": 0,
+ "findings": [],
  "expected_waiting": [
   {
    "category": "expected_waiting",
    "kind": "not_before",
    "row_id": 3293,
-   "owner": "bai4",
+   "owner": "pool",
    "not_before": 1798419600,
    "not_before_approved": "by940528-sudo/muse-ops#493 关闭条件明定14天观测窗(裁定B评论7712581977),起算2026-12-14至12-27共14页,末页2026-12-28产出后核对,事件驱动非纯等待",
    "affected_row_ids": [],
-   "waiting_on": "#3293（owner bai4）not_before 未到，下游 0 行预期等待（用户批准长等，出处 by940528-sudo/muse-ops#493 关闭条件明定14天观测窗(裁定B评论7712581977),起算2026-12-14至12-27共14页,末页2026-12-28产出后核对,事件驱动非纯等待）",
+   "waiting_on": "#3293（owner pool）not_before 未到，下游 0 行预期等待（用户批准长等，出处 by940528-sudo/muse-ops#493 关闭条件明定14天观测窗(裁定B评论7712581977),起算2026-12-14至12-27共14页,末页2026-12-28产出后核对,事件驱动非纯等待）",
    "since": null,
    "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
-  },
-  {
-   "category": "expected_waiting",
-   "kind": "not_before",
-   "row_id": 3325,
-   "owner": "bai11",
-   "not_before": 1797322680,
-   "not_before_approved": "",
-   "affected_row_ids": [],
-   "waiting_on": "#3325（owner bai11）not_before 未到，下游 0 行预期等待",
-   "since": null,
-   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
-  },
-  {
-   "category": "expected_waiting",
-   "kind": "broadcast",
-   "row_id": 3349,
-   "owner": "pool",
-   "not_before": 1797378248,
-   "broadcast_deadline": 1797378248,
-   "affected_row_ids": [
-    3319,
-    3350
-   ],
-   "waiting_on": "#3349 广播行按设计不认领，等全队各自办完回帖后关行",
-   "since": 1797291848,
-   "action": "勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed"
   },
   {
    "category": "expected_waiting",
    "kind": "not_before",
    "row_id": 3392,
    "owner": "bai11",
-   "not_before": 1797322020,
+   "not_before": 1797330360,
    "not_before_approved": "",
    "affected_row_ids": [
     1497,
     1503,
     1891,
-    2241,
     2405,
     2406,
     2651,
     2705,
     2761
    ],
-   "waiting_on": "#3392（owner bai11）not_before 未到，下游 9 行预期等待",
+   "waiting_on": "#3392（owner bai11）not_before 未到，下游 8 行预期等待",
    "since": null,
    "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
   }
@@ -107,11 +48,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 12,
-  "used_before": 198,
-  "used_after": 210,
-  "remaining_after": 4790,
-  "reset": 1797316880
+  "delta": 23,
+  "used_before": 864,
+  "used_after": 887,
+  "remaining_after": 4113,
+  "reset": 1797324165
  },
  "whole_skip": {
   "members": {},
