@@ -1,12 +1,36 @@
 {
  "schema": 1,
- "generated_at": 1797330476,
- "generated_jst": "2026-12-15 19:27",
- "wake": false,
- "reasons": [],
- "hash": "8fe9d195ff4489625a61cd07722019b34184628409b111a4ca7954e315adcce5",
- "count": 0,
- "findings": [],
+ "generated_at": 1797336816,
+ "generated_jst": "2026-12-15 21:13",
+ "wake": true,
+ "reasons": [
+  "卡住 2 项（blocker_idle×1、board_gh_conflict×1）"
+ ],
+ "hash": "ef9e2682285b66861e6a434c487b068709b5486842bcf70c328a92d0e3a00782",
+ "count": 2,
+ "findings": [
+  {
+   "category": "blocker_idle",
+   "row_id": 3480,
+   "owner": "bai7",
+   "waiting_on": "#3480（owner bai7）等 #3454（owner bai7，ready）已 99 分钟，#3454 自 updated 起静默 303 分钟；下游共 2 行受影响（#3480、#3481）",
+   "since": 1797330851,
+   "action": "催 bai7 推进或收口 #3454（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    3480,
+    3481
+   ]
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 3504,
+   "owner": "bai3",
+   "ref": "ops#507",
+   "waiting_on": "ops#507 已合入但行 #3504 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+  }
+ ],
  "expected_waiting": [
   {
    "category": "expected_waiting",
@@ -25,7 +49,7 @@
    "kind": "not_before",
    "row_id": 3325,
    "owner": "bai11",
-   "not_before": 1797334200,
+   "not_before": 1797345000,
    "not_before_approved": "",
    "affected_row_ids": [],
    "waiting_on": "#3325（owner bai11）not_before 未到，下游 0 行预期等待",
@@ -34,11 +58,11 @@
   },
   {
    "category": "expected_waiting",
-   "kind": "not_before",
-   "row_id": 3392,
-   "owner": "bai11",
-   "not_before": 1797332040,
-   "not_before_approved": "",
+   "kind": "broadcast",
+   "row_id": 3482,
+   "owner": "pool",
+   "not_before": 1797416979,
+   "broadcast_deadline": 1797416979,
    "affected_row_ids": [
     1497,
     1503,
@@ -47,22 +71,11 @@
     2406,
     2651,
     2705,
-    2761
+    2761,
+    3392
    ],
-   "waiting_on": "#3392（owner bai11）not_before 未到，下游 8 行预期等待",
-   "since": null,
-   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
-  },
-  {
-   "category": "expected_waiting",
-   "kind": "broadcast",
-   "row_id": 3474,
-   "owner": "pool",
-   "not_before": 1797413502,
-   "broadcast_deadline": 1797413502,
-   "affected_row_ids": [],
-   "waiting_on": "#3474 广播行按设计不认领，等全队各自办完回帖后关行",
-   "since": 1797327102,
+   "waiting_on": "#3482 广播行按设计不认领，等全队各自办完回帖后关行",
+   "since": 1797330579,
    "action": "勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed"
   }
  ],
@@ -72,11 +85,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 14,
-  "used_before": 278,
-  "used_after": 292,
-  "remaining_after": 4708,
-  "reset": 1797331424
+  "delta": 27,
+  "used_before": 815,
+  "used_after": 842,
+  "remaining_after": 4158,
+  "reset": 1797338688
  },
  "whole_skip": {
   "members": {},
