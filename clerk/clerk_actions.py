@@ -103,7 +103,8 @@ def noop(text):
     return {"kind": "noop", "text": text, "writes": 0, "draft": None}
 
 
-def needs_human(text, draft, owner, ref, src, kind="ask", title=None):
+def needs_human(text, draft, owner, ref, src, kind="ask", title=None,
+                meta=""):
     """needs-human 真投递（ops#94）：带 row 载荷，live/shadow 经
     BoardWriter 真建板行给 owner（draft 进新行 meta.note），同
     (kind, src) 未 done 行在板则 skipped_dup 不重建；写失败进
@@ -116,7 +117,7 @@ def needs_human(text, draft, owner, ref, src, kind="ask", title=None):
                     # 自动行自带点名推进义务（ops#509）：生成端
                     # 机械写入，不靠落行人手写。
                     "title": teamlib.with_advance_duty(
-                        title or f"[问] {text[:60]}"), "meta": ""}}
+                        title or f"[问] {text[:60]}"), "meta": meta}}
 
 
 def board_view(issue_no, rows, note, now):
@@ -2045,6 +2046,115 @@ def plan_review_dedup(rows):
     return actions
 
 
+def plan_merged_verdict_audit(repo, data, rows, ev):
+    """已合入 PR verdict 链对账（板行 3554 裁定旁门/板行 3555）：
+    全队共用账号，merge 接口无法对个人封死，team merge 正门可
+    被绕过——文员对裁定后合入的 PR 机械核合入头 verdict 链
+    （derive.verdict_chain 唯一判据）与 merge-trace 痕迹，违规
+    （链不齐/无痕迹/痕迹与链不符）自动落 decide 行进池请非当事
+    人裁。幂等：src=merge-audit-<仓>-<号>-<头8>，同 src 行任一
+    状态在板或已归档即不重落。证据不全（评论/头/文件清单读不
+    到）只 noop 披露不判违规；裁定前合入不回溯。"""
+    actions = []
+    known_srcs = {r.get("src") for r in rows}
+    known_srcs.update(ev.get("archived_srcs") or [])
+    for pr in data.get("merged_prs") or []:
+        merged_epoch = _derive.parse_time(pr.get("merged_at")) or 0
+        if merged_epoch < _derive.MERGE_AUDIT_EPOCH:
+            continue
+        n = pr.get("number")
+        head = pr.get("head_sha") or ""
+        src = f"merge-audit-{repo}-{n}-{head[:8]}"
+        if src in known_srcs:
+            continue
+        ref = teamlib.make_ref(repo, n)
+        if pr.get("comments") is None or not head \
+                or "changed_files" not in pr:
+            actions.append(noop(
+                f"verdict 链对账跳过 {ref}：已合入事实不全"
+                "（评论/头/改动文件读不到），本轮不判违规"))
+            continue
+        verdicts = []
+        for c in pr.get("comments") or []:
+            v = parse_verdict(c.get("body") or "")
+            if v:
+                verdicts.append({
+                    "value": v["action"],
+                    "head_sha": v.get("sha") or "",
+                    "at": c.get("created_at") or "",
+                    "by": teamlib.resolve_identity(
+                        c.get("body") or "", rows)})
+        fact = {"repo": f"by940528-sudo/{repo}", "number": n,
+                "state": "closed", "merged_at": pr.get("merged_at"),
+                "head_sha": head,
+                "head_pushed_at": pr.get("head_pushed_at") or "",
+                "head_pusher": teamlib.resolve_identity(
+                    pr.get("head_commit_message") or "", rows),
+                "author": teamlib.author_identity(
+                    pr.get("title") or "", pr.get("body") or ""),
+                "title": pr.get("title") or "",
+                "body": pr.get("body") or "",
+                "changed_files": pr.get("changed_files"),
+                "changed_files_truncated":
+                    bool(pr.get("changed_files_truncated")),
+                "verdicts": verdicts}
+        chain = _derive.verdict_chain(fact)
+        if chain["big"] is None:
+            actions.append(noop(
+                f"verdict 链对账跳过 {ref}：{chain['big_reason']}"
+                "，本轮不判违规"))
+            continue
+        trace = _derive.parse_merge_trace(
+            pr.get("merge_commit_message"))
+        violations = list(chain["missing"])
+        if trace is None:
+            violations.append(
+                "merge commit 无 merge-trace 痕迹（未经 team "
+                "merge 正门合入）")
+        else:
+            if not head.startswith(trace["head"]):
+                violations.append(
+                    f"merge-trace 头 {trace['head'][:8]} 与合入头 "
+                    f"{head[:8]} 不符")
+            merger_chain = _derive.verdict_chain(
+                fact, merger=trace["merger"])
+            for m in merger_chain["missing"]:
+                if m not in violations:
+                    violations.append(m)
+            if trace["approvers"] != chain["approvers"]:
+                violations.append(
+                    f"merge-trace approvers "
+                    f"{'、'.join(trace['approvers']) or '无'} 与现查"
+                    f"链 {'、'.join(chain['approvers']) or '无'} 不符")
+        if not violations:
+            continue
+        parties = [x for x in [fact["author"], fact["head_pusher"]]
+                   + chain["approvers"]
+                   + ([trace["merger"]] if trace else [])
+                   if x and teamlib.valid_owner(x)]
+        parties = list(dict.fromkeys(parties))
+        evidence = (
+            f"{ref} 已于 {pr.get('merged_at')} 合入"
+            f"（合入头 {head[:8]}，"
+            f"{'大件' if chain['big'] else '一般件'}"
+            f"{'：' + chain['big_reason'] if chain['big_reason'] else ''}，"
+            f"当前头适格 approver："
+            f"{'、'.join(chain['approvers']) or '无'}），"
+            "verdict 链对账违规：" + "；".join(violations)
+            + "。请非当事人认领裁决（复盘/补机制/残留清理），"
+            "出处板行 3554 裁定 by940528-sudo/muse-ops#512 "
+            "comment 7738168049。")
+        actions.append(needs_human(
+            f"verdict 链对账违规落 decide 行进池：{ref}",
+            evidence, "pool", ref, src, kind="decide",
+            title=(f"[决断] {ref} 合入 verdict 链对账违规"
+                   "（跳审/绕正门），请非当事人裁"),
+            meta=teamlib.fmt_meta({
+                "parties": ",".join(parties), "no_default": "1",
+                "author": fact["author"]})))
+    return actions
+
+
 def plan_xrepo_reconcile(ev, rows, now, stamps=None):
     """跨仓对账（M7）：拿全仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
     与活板对账，只补有真实消费者的缺，不新造动作类型。评审链
@@ -2080,6 +2190,9 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
        文员自动行竞态双建）保留依赖门目标/已认领/手工行，冗余
        文员自动行未认领自动销、已认领出声待让路。判据正本
        plan_review_dedup。
+    ⑨ 已合入 PR verdict 链对账（板行 3555）：裁定后合入者核
+       合入头 verdict 链＋merge-trace，违规落 decide 行进池。
+       判据正本 plan_merged_verdict_audit。
     muse-pings 本仓只做 ③⑤⑥⑦⑧：②不适用于本仓——本仓合入关单
     有事件链第 1 步的核行流程，不由对账代关。
     快照缺失（未接 gh 源的干跑）-> 整段跳过；单仓 error -> 出声跳过；
@@ -2156,6 +2269,9 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
             archived_srcs=ev.get("archived_srcs") or ())
         # ⑥ CI 存量行收尾：全仓同跑，判据正本 plan_xrepo_ci_rows。
         actions += plan_xrepo_ci_rows(repo, data, rows, now)
+        # ⑨ 已合入 PR verdict 链对账（板行 3555）：全仓同跑
+        # （含本仓），违规自动落 decide 行进池。
+        actions += plan_merged_verdict_audit(repo, data, rows, ev)
         if repo == "muse-pings":
             continue  # 本仓合入关单走事件链第 1 步，不代关
         bodies = data.get("issue_bodies") or {}

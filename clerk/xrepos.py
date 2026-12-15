@@ -39,7 +39,15 @@
                                           # 时间门（ops#467），merged_at 供关单
                                           # B 级提议证据，base_ref 只为显式关联
                                           # muse-ops 单的 PR 补取（关单
-                                          # 文案写实际目标分支）
+                                          # 文案写实际目标分支）。裁定后
+                                          # （derive.MERGE_AUDIT_EPOCH）合入
+                                          # 者另带 verdict 链对账事实：
+                                          # head_sha/head_pushed_at/
+                                          # head_commit_message/comments/
+                                          # changed_files(+truncated)/
+                                          # merge_commit_message，缺失/
+                                          # None＝读不到，planner 不判
+                                          # 违规只披露（板行 3555）
       "closed_prs": [{"number", "merged_at"}...],
                                           # 窗口内已关闭 PR 全集（含未合入
                                           # 关闭，merged_at 空）；供对账收尾
@@ -299,8 +307,75 @@ class XRepoSource:
         self._ops_close_extras(snap)
         self._pings_issue_comments_extras(snap)
         self._pr_verdict_extras(snap)
+        self._merged_chain_extras(snap)
         self._pr_checks_extras(snap)
         return snap
+
+    def _merged_chain_extras(self, snap):
+        """已合入 PR verdict 链对账事实补齐（板行 3555，REST
+        路径；GraphQL 路径同形字段随批量查询带回）：只补裁定
+        后（derive.MERGE_AUDIT_EPOCH）合入者——历史合入不回溯。
+        逐项失败记 comments=None＋degraded，planner 本轮跳过
+        不判违规（证据不全不落行）。"""
+        import derive as _derive
+        for repo, entry in snap.items():
+            if not entry or entry.get("error"):
+                continue
+            full = f"{OWNER}/{repo}"
+            for pr in entry.get("merged_prs") or []:
+                merged_epoch = _derive.parse_time(
+                    pr.get("merged_at")) or 0
+                if merged_epoch < _derive.MERGE_AUDIT_EPOCH:
+                    continue
+                n = pr.get("number")
+                try:
+                    d = self._pull(repo, n)
+                    head_sha = (d.get("head") or {}).get("sha") or ""
+                    if not head_sha:
+                        raise RuntimeError("pulls 响应无 head sha")
+                    pr["head_sha"] = head_sha
+                    pr["base_ref"] = (d.get("base") or {}).get(
+                        "ref") or pr.get("base_ref") or ""
+                    cd = self._get(full, f"commits/{head_sha}") or {}
+                    commit = cd.get("commit") or {}
+                    pr["head_pushed_at"] = (
+                        (commit.get("committer") or {}).get("date")
+                        or (commit.get("author") or {}).get("date")
+                        or "")
+                    pr["head_commit_message"] = \
+                        commit.get("message") or ""
+                    merge_sha = d.get("merge_commit_sha") or ""
+                    if merge_sha:
+                        md = self._get(
+                            full, f"commits/{merge_sha}") or {}
+                        pr["merge_commit_message"] = (
+                            (md.get("commit") or {}).get("message"))
+                    else:
+                        pr["merge_commit_message"] = None
+                    files, page = [], 1
+                    while True:
+                        data = self._get(
+                            full, f"pulls/{n}/files"
+                                  f"?per_page={PER_PAGE}&page={page}")
+                        if not isinstance(data, list):
+                            raise RuntimeError("files 返回非 list")
+                        files += [f.get("filename") or ""
+                                  for f in data
+                                  if isinstance(f, dict)]
+                        if len(data) < PER_PAGE:
+                            break
+                        page += 1
+                        if page > 30:
+                            raise RuntimeError("改动文件超 3000")
+                    pr["changed_files"] = files
+                    pr["comments"] = [self._comment_item(c) for c in
+                                      self._get_comments(full, n)]
+                except Exception as e:
+                    pr["comments"] = None
+                    entry["degraded"].append(
+                        f"{repo} PR #{n} 已合入 verdict 链事实读取"
+                        f"失败（{type(e).__name__}: {e}），对账本轮"
+                        "跳过该 PR")
 
     def _pr_checks_extras(self, snap, known_heads=None):
         """CI 红提醒证据面补齐（全仓开放 PR）：逐 PR 补 pulls 状态
@@ -577,7 +652,13 @@ class XRepoSource:
         % _GQL_COMMENT_FIELDS)
     _GQL_CLOSED_PR_FIELDS = (
         "id number title body createdAt updatedAt mergedAt closedAt "
-        "baseRefName")
+        "baseRefName headRefOid "
+        "commits(last: 1) { nodes { commit { committedDate message } } } "
+        "mergeCommit { oid message } "
+        "files(first: 100) { totalCount nodes { path } } "
+        "comments(first: 100) { totalCount "
+        "pageInfo { hasNextPage endCursor } nodes { %s } }"
+        % _GQL_COMMENT_FIELDS)
 
     def _gql(self, query, variables):
         status, data = self._graphql(query, variables)
@@ -782,7 +863,43 @@ class XRepoSource:
                         "base_ref": n.get("baseRefName") or ""}
                 entry["closed_prs"].append(item)
                 if item["merged_at"]:
-                    entry["merged_prs"].append(dict(item))
+                    merged_item = dict(item)
+                    # verdict 链对账事实（板行 3555）：只给裁定
+                    # 后合入者填，历史合入不回溯对账。
+                    import derive as _derive
+                    merged_epoch = _derive.parse_time(
+                        item["merged_at"]) or 0
+                    if merged_epoch >= _derive.MERGE_AUDIT_EPOCH:
+                        commits = ((n.get("commits") or {})
+                                   .get("nodes") or [])
+                        commit = (commits[-1].get("commit") or {}) \
+                            if commits else {}
+                        files = n.get("files") or {}
+                        merged_item.update({
+                            "head_sha": n.get("headRefOid") or "",
+                            "head_pushed_at":
+                                commit.get("committedDate") or "",
+                            "head_commit_message":
+                                commit.get("message") or "",
+                            "merge_commit_message":
+                                (n.get("mergeCommit") or {})
+                                .get("message"),
+                            "changed_files": [
+                                f.get("path") or ""
+                                for f in files.get("nodes") or []],
+                            "changed_files_truncated":
+                                (files.get("totalCount") or 0) > 100,
+                        })
+                        try:
+                            merged_item["comments"] = \
+                                self._gql_comments_all(n)
+                        except Exception as e:
+                            merged_item["comments"] = None
+                            entry["degraded"].append(
+                                f"{repo} PR #{n.get('number')} 已合入"
+                                f"评论读取失败（{type(e).__name__}: "
+                                f"{e}），verdict 链对账本轮跳过")
+                    entry["merged_prs"].append(merged_item)
             for n in closed_issues:
                 entry["closed_issues"].append({
                     "number": n.get("number"),

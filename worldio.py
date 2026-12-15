@@ -180,7 +180,12 @@ def _pr_fact(repo, item):
             "created_at": item.get("created_at") or "",
             "updated_at": item.get("updated_at") or "",
             "author": _author(item), "title": item.get("title") or "",
+            "body": item.get("body") or "",
             "url": item.get("html_url") or "", "verdicts": None,
+            # 改动文件清单（板行 3555 大件判据：触 spec/ 即规范
+            # 变更大件须双审）；None＝未补取/取不到，derive 判
+            # unknown 不派 merge-ready。
+            "changed_files": None,
             "checks": None, "checks_error": "", "checks_head_sha": ""}
 
 
@@ -206,6 +211,10 @@ def _pr_missing(pr):
         missing.append("head_pusher")
     if pr.get("verdicts") is None:
         missing.append("verdicts")
+    if pr.get("changed_files") is None:
+        # 存量快照无此键/补取失败同判未齐（板行 3555）：大件
+        # 判据靠它，缺失时 derive 不派 merge-ready 兜底。
+        missing.append("changed_files")
     if pr.get("state") == "open" \
             and pr.get("mergeable") in ("", "unknown", None):
         missing.append("mergeable")
@@ -321,6 +330,27 @@ def _supplement_pr(meter, pr, degraded):
             pr["head_pushed_at"] = ""
             degraded.append(f"{repo}#{n} 头提交时刻读取失败"
                             f"（{type(e).__name__}: {e}）")
+    try:
+        files, page = [], 1
+        while True:
+            data = _get(meter, repo,
+                        f"pulls/{n}/files?per_page={PER_PAGE}"
+                        f"&page={page}")
+            if not isinstance(data, list):
+                raise RuntimeError("files 返回非 list")
+            files += [f.get("filename") or "" for f in data
+                      if isinstance(f, dict)]
+            if len(data) < PER_PAGE:
+                break
+            page += 1
+            if page > 30:
+                raise RuntimeError("改动文件超 3000，清单截断不判")
+        pr["changed_files"] = files
+    except Exception as e:
+        ok = False
+        pr["changed_files"] = None
+        degraded.append(f"{repo}#{n} 改动文件清单读取失败"
+                        f"（{type(e).__name__}: {e}），大件判 unknown")
     try:
         verdicts = []
         for c in _comments(meter, repo, n):

@@ -198,14 +198,40 @@ def pr_review_facts(api, ref, board_rows=None):
         return None
     head_pusher = teamlib.resolve_identity(
         commit.get("message") or "", board_rows)
+    # 改动文件清单（板行 3555 大件判据）：取不到记 None 交
+    # verdict_chain 判 unknown 拒绝合入，不拖垮 claim 现查。
+    changed_files, page = [], 1
+    while True:
+        try:
+            status, data = api(
+                "GET", repo,
+                f"pulls/{num}/files?per_page=100&page={page}")
+        except Exception:
+            changed_files = None
+            break
+        if status != 200 or not isinstance(data, list):
+            changed_files = None
+            break
+        changed_files += [f.get("filename") or "" for f in data
+                          if isinstance(f, dict)]
+        if len(data) < 100:
+            break
+        page += 1
+        if page > 30:
+            changed_files = None
+            break
     short = teamlib.normalize_ref(ref)
     return {"repo": repo, "number": num,
             "state": d.get("state") or "",
             "merged_at": d.get("merged_at") or "",
+            "base_ref": (d.get("base") or {}).get("ref") or "",
+            "head_branch": (d.get("head") or {}).get("ref") or "",
             "head_sha": head_sha, "head_pushed_at": head_pushed_at,
             "author": teamlib.author_identity(d.get("title") or "",
                                               d.get("body") or ""),
             "title": d.get("title") or "",
+            "body": d.get("body") or "",
+            "changed_files": changed_files,
             "url": d.get("html_url") or "",
             "ref": short, "verdicts": verdicts,
             "head_pusher": head_pusher}
