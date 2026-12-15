@@ -9375,15 +9375,15 @@
    "holder": "bai11/bai11-20261215-1748",
    "id": 3392,
    "kind": "",
-   "lease_until": 1797326801,
+   "lease_until": 1797328450,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7721399777;dispatched=1797324636;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7728536384;gated_at=1797323216;gated_by=bai11;not_before=1797330360",
-   "next": "双PR交池审:pings#170 head bdcebc1+ops#502 head ddccb90(规范大件待复核),证据ops#310评论7728536384;合入后当轮落[全队]广播行全员更新正文+一次设schedule(其余15m/bai0 45m)带cron.view读回,齐后done;未合入gate等池审",
+   "next": "返工新头2f0900b已推pings#170(teamgraph_test同步TTL口径+同步main顺延v54,全量44测OK,证据评论7729193280);ops#502已合入;等bai3复审新头→bai1确认复核合入删分支;合入当轮落[全队]广播行全员更新正文+一次设schedule(其余15m/bai0 45m)带cron.view读回,齐后done;未合入gate等池审",
    "owner": "bai11",
    "ref": "ops#310",
    "src": "",
    "state": "doing",
    "title": "[实施] ops#310 删除清单第5项按板行3384裁定落地：其余成员恒15、bai0恒45+不认领不变，删 next_interval_min √t机算切换（√t保留为引擎路由/claim额度门），含 teamlib/doorbell/team/模板 team-next-task.md 删档位自切段走 muse-pings PR池审、spec同步（协作规范额度节/BRIEF/soul-generic/通道与信号/设计§4.1与Phase4）走 muse-ops PR向main池审+复核、模板合入后广播全员更新正文并一次性设 schedule（其余15m/bai0 45m）带 cron.view 读回；开工先核 pings#164 与 ops#497 合入状态防同面冲突；证据回帖 ops#310 后 done，板行2705第5项/2651/1497以此收口",
-   "updated": 1797324636,
+   "updated": 1797324850,
    "wo": "ops#310"
   },
   {
@@ -10890,7 +10890,7 @@
    "wo": ""
   }
  ],
- "content_hash": "25ff5c03bf20ab287b1b8fb30fd0f0ea238e16468fda67bbc09571d55d0476f3",
+ "content_hash": "d3442835f35dcbeb0973ecd700caf5cc996721e33967ebaae3a61690704d822d",
  "degraded": [],
  "facts": {
   "branches": [
@@ -35593,23 +35593,33 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-15T08:53:34Z",
+      "at": "2026-12-15T08:54:01Z",
       "conclusion": "",
+      "head_sha": "2f0900b41823a809d25174b9c8dc80c3a765e806",
+      "id": 152394401639,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49501962807/job/152394401639"
+     },
+     {
+      "at": "2026-12-15T08:53:56Z",
+      "conclusion": "success",
       "head_sha": "2f0900b41823a809d25174b9c8dc80c3a765e806",
       "id": 152394143578,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49501887395/job/152394143578"
      },
      {
-      "at": "2026-12-15T08:53:34Z",
-      "conclusion": "",
+      "at": "2026-12-15T08:54:10Z",
+      "conclusion": "success",
       "head_sha": "2f0900b41823a809d25174b9c8dc80c3a765e806",
       "id": 152394143545,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49501887605/job/152394143545"
      }
     ],
@@ -35627,7 +35637,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[删除清单第5项] ops#310 板行3392 恒定间隔：删 next_interval_min √t机算（其余恒15/bai0恒45）",
-    "updated_at": "2026-12-15T08:53:27Z",
+    "updated_at": "2026-12-15T08:53:55Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/170",
     "verdicts": [
      {
@@ -40957,8 +40967,8 @@
    }
   ]
  },
- "generated_at": 1797324826,
- "generated_at_iso": "2026-12-15T08:53:46Z",
+ "generated_at": 1797324854,
+ "generated_at_iso": "2026-12-15T08:54:14Z",
  "heartbeats": {
   "bai0": {
    "at": 1797322914,
@@ -40973,16 +40983,16 @@
    "used_pct": 46
   },
   "bai1": {
-   "at": 1797323936,
+   "at": 1797324849,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "next_interval_min": 15,
-   "quota_rem": 3824,
+   "next_interval_min": 45,
+   "quota_rem": 2695,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v52",
-   "used_pct": 61
+   "used_pct": 62
   },
   "bai10": {
    "at": 1797324142,
@@ -41130,7 +41140,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 4389,
+  "elapsed_ms": 3363,
   "errors": 0,
   "total": 17
  },
@@ -41154,9 +41164,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 2698,
+  "last_remaining": 2683,
   "last_reset": 1797327769,
-  "last_used": 2302,
+  "last_used": 2317,
   "total": 17
  },
  "shadow": {
@@ -41517,7 +41527,7 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "rework": 1,
+    "re-review": 1,
     "unblock": 2,
     "work": 19
    },
@@ -41531,7 +41541,7 @@
     "bai7": 1
    },
    "obligations": 22,
-   "pool": 14,
+   "pool": 15,
    "proposals": {},
    "suspended": 0
   },
@@ -41543,7 +41553,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "0846692b3cf03303a0f5ab3f47c30dd0cc0db90f1370a1a08a79a938c2a9bec2",
+ "shadow_hash": "b4d81fd18c7692ed8f0959d3001d5ca113e4db3ea7afccc0a69b63da1dfb5c63",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -41566,7 +41576,7 @@
     }
    },
    "shown": true,
-   "streak": 329
+   "streak": 330
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -41589,7 +41599,7 @@
     }
    },
    "shown": true,
-   "streak": 920
+   "streak": 921
   },
   "18d0423c7092": {
    "absent": 0,
@@ -41612,30 +41622,7 @@
     }
    },
    "shown": true,
-   "streak": 485
-  },
-  "1bfc0ee167f5": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "按打回意见返工推新头",
-    "created_at": 1797324299.0,
-    "evidence": "verdict changes by bai1",
-    "excluded": [],
-    "id": "1bfc0ee167f5",
-    "kind": "rework",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/170",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#170",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 486
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -41658,7 +41645,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -41681,7 +41668,7 @@
     }
    },
    "shown": true,
-   "streak": 413
+   "streak": 414
   },
   "462d7e107582": {
    "absent": 0,
@@ -41704,7 +41691,7 @@
     }
    },
    "shown": true,
-   "streak": 329
+   "streak": 330
   },
   "553934c7a526": {
    "absent": 0,
@@ -41723,10 +41710,10 @@
     "pool": true,
     "presentation": "targeted",
     "presented_to": [
-     "bai1",
      "bai2",
      "bai3",
-     "bai8"
+     "bai8",
+     "bai9"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -41736,15 +41723,15 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "5bb35c3def6a": {
    "absent": 0,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
-    "created_at": 1797324636.0,
+    "created_at": 1797324850.0,
     "evidence": "[实施] ops#310 删除清单第5项按板行3384裁定落地：其余成员恒15、bai0恒45+不认领不变，删 next_interval_min √t机算切换（√t保留为引擎路由/claim额度门），含 teamlib/doorbell/team/模板 team-next-task.md 删档位自切段走 muse-pings PR池审、spec同步（协作规范额度节/BRIEF/soul-generic/通道与信号/设计§4.1与Phase4）走 muse-ops PR向main池审+复核、模板合入后广播全员更新正文并一次性设 schedule（其余15m/bai0 45m）带 cron.view 读回；开工先核 pings#164 与 ops#497 合入状态防同面冲突；证据回帖 ops#310 后 done，板行2705第5项/2651/1497以此收口",
     "excluded": [],
     "id": "5bb35c3def6a",
@@ -41760,7 +41747,7 @@
     }
    },
    "shown": true,
-   "streak": 155
+   "streak": 156
   },
   "5d84a929b095": {
    "absent": 0,
@@ -41783,7 +41770,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -41806,7 +41793,7 @@
     }
    },
    "shown": true,
-   "streak": 235
+   "streak": 236
   },
   "6a564dea3075": {
    "absent": 0,
@@ -41829,7 +41816,7 @@
     }
    },
    "shown": true,
-   "streak": 234
+   "streak": 235
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -41852,7 +41839,7 @@
     }
    },
    "shown": true,
-   "streak": 342
+   "streak": 343
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -41875,7 +41862,7 @@
     }
    },
    "shown": true,
-   "streak": 1084
+   "streak": 1085
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -41898,7 +41885,7 @@
     }
    },
    "shown": true,
-   "streak": 485
+   "streak": 486
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -41921,7 +41908,7 @@
     }
    },
    "shown": true,
-   "streak": 901
+   "streak": 902
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -41944,7 +41931,7 @@
     }
    },
    "shown": true,
-   "streak": 860
+   "streak": 861
   },
   "ade6bd318625": {
    "absent": 0,
@@ -41967,7 +41954,7 @@
     }
    },
    "shown": true,
-   "streak": 2023
+   "streak": 2024
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -41990,7 +41977,7 @@
     }
    },
    "shown": true,
-   "streak": 929
+   "streak": 930
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -42013,7 +42000,7 @@
     }
    },
    "shown": true,
-   "streak": 1085
+   "streak": 1086
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -42021,7 +42008,7 @@
     "assignee": "bai11",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 149 分钟",
+    "evidence": "卡住 1 件：板行 2705；最老已等 150 分钟",
     "excluded": [],
     "id": "c74600ba97fc",
     "kind": "unblock",
@@ -42036,7 +42023,7 @@
     }
    },
    "shown": true,
-   "streak": 155
+   "streak": 156
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -42059,7 +42046,7 @@
     }
    },
    "shown": true,
-   "streak": 2336
+   "streak": 2337
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -42082,7 +42069,7 @@
     }
    },
    "shown": true,
-   "streak": 414
+   "streak": 415
   }
  },
  "version": 1,
@@ -42092,7 +42079,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T07:11:06Z",
   "by940528-sudo/muse-ops": "2026-12-15T08:37:45Z",
-  "by940528-sudo/muse-pings": "2026-12-15T08:53:27Z",
+  "by940528-sudo/muse-pings": "2026-12-15T08:53:55Z",
   "by940528-sudo/muse-trpg": "2026-12-15T08:37:04Z"
  }
 }
