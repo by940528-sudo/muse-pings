@@ -206,12 +206,20 @@ def current_verdict(pr):
     return best, ""
 
 
-def review_excluded(pr, author=None, approvers=()):
+def review_excluded(pr, author=None, approvers=(),
+                    second_stage=False):
     """复核适格排除名单唯一判据（板行 3462）：作者＋当前头
     推头者（head_pusher，含解冲突推头者）＋当前头 approver
     （首审）。派生义务 excluded、定向呈现名单、已认领判读与
     claim 现查（review_obligation_dissolved info）共用，不各
-    写一份；推头者身份未知（空）不排除、不冒充。"""
+    写一份；推头者身份未知（空）不排除、不冒充。
+    第二审阶段（second_stage，板行 3577 裁定）另含历任
+    verdict 作者：首审对旧头 changes 者、旧头 approver 等
+    已在本 PR 发过 verdict 者不得再充第二审（手工复核行
+    excluded 名单与派生面同口径，不再靠落行人手工补）；
+    唯一例外是确认复核的原复核者（confirm_reviewer，复核
+    打回后须本人确认，不排除）。首审/re-review 阶段不含
+    历任：打回者复审新头是既有正常路径，不误拦。"""
     if author is None:
         author = (pr or {}).get("author") or ""
     out = []
@@ -219,6 +227,13 @@ def review_excluded(pr, author=None, approvers=()):
             + list(approvers or ()):
         if x and x not in out:
             out.append(x)
+    if second_stage:
+        confirm = confirm_reviewer(pr or {}, author,
+                                   list(approvers or ()))
+        for v in (pr or {}).get("verdicts") or []:
+            x = v.get("by") or ""
+            if x and x != confirm and x not in out:
+                out.append(x)
     return out
 
 
@@ -458,7 +473,8 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
         for r in board or []) if ref else False
     info = {"author": pr.get("author") or "",
             "head_pusher": pr.get("head_pusher") or "",
-            "excluded": review_excluded(pr, approvers=approvers),
+            "excluded": review_excluded(pr, approvers=approvers,
+                                        second_stage=True),
             "approvers": approvers,
             "state": pr.get("state") or "",
             "merged_at": pr.get("merged_at") or "",
@@ -1102,7 +1118,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                               or second is None)))
             at = parse_time(v.get("at")) or created
             if not final:
-                excluded = review_excluded(pr, author, approvers)
+                excluded = review_excluded(
+                    pr, author, approvers, second_stage=True)
                 # 确认复核阶段（板行 3312）：复核打回返工后首审
                 # 复审通过，第二审须原复核者确认，未超时不进
                 # 普通池呈现——定向原复核者一人，超时（与评审
