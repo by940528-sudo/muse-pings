@@ -1433,6 +1433,10 @@ def _candidates(fx, board, contracts, heartbeats, now):
     # /hold 暂停行（meta hold 非空）义务标 suspended：呈现面可见
     # 挂起原因，但不进池建议/收件箱催办（/ready 清除后恢复）。
     by_id = {r.get("id"): r for r in rows}
+    archived_ids = {r.get("id") for r in rows
+                    if r.get("state") == "archived"}
+    live_by_id = {i: r for i, r in by_id.items()
+                  if r.get("state") != "archived"}
     # 合同 decider 回退（A5 存量行）：板行无 meta decider 但合同
     # 机读头 decider=baiN 时，呈现按专属定向 decider 本人、不进
     # 他人池（3485 型送达事故的存量面；认领门正本仍是行 meta）。
@@ -1448,8 +1452,30 @@ def _candidates(fx, board, contracts, heartbeats, now):
             continue
         created = float(r.get("updated") or now)
         hold = _row_meta(r).get("hold") or ""
-        susp = {"suspended": bool(hold),
-                "suspend_reason": f"hold 暂停：{hold}" if hold else ""}
+        # 挂起判据唯一口径（by940528-sudo/muse-ops#518 板行
+        # 3622）：hold／blocked_by 未解／not_before 未到三者
+        # 任一，板行义务（decide/work/stale-lease）一律挂起带
+        # 原因，与 team claim 硬拒、team next 池呈现同口径；
+        # 门铃 claimable_pool 只消费 suspended 标记，不另核
+        # 被卡。blocked 判解走 teamlib.blocked_resolved（沿
+        # superseded_by 链、归档号算解）。
+        _blocked = r.get("blocked_by") or []
+        _nb = teamlib.not_before(r)
+        if hold:
+            _reason = f"hold 暂停：{hold}"
+        elif _blocked and not teamlib.blocked_resolved(
+                _blocked, live_by_id, archived_ids):
+            _names = "、".join(
+                f"#{b}" if isinstance(b, int) else str(b)
+                for b in _blocked)
+            _reason = (f"前置未满足（blocked_by {_names}），"
+                       "解锁后恢复")
+        elif _nb and _nb > now:
+            _reason = "预期等待 not_before 未到"
+        else:
+            _reason = ""
+        susp = {"suspended": bool(_reason),
+                "suspend_reason": _reason}
         # 板行 decide 行（3D）：派生面与 team claim/reap 同口径——
         # 池行进池当事人排除（teamlib.row_parties 唯一判据）、
         # 已认领撤池定向裁决者（双认领只一裁的派生面，落盘
@@ -1472,18 +1498,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
             if meta_r.get("no_default") == "1":
                 bits.append("不走默认（bai0 专属/无先例首例）")
             ev = "；".join(b for b in bits if b)
-            unmet = bool(r.get("blocked_by")) and not \
-                teamlib.blocked_resolved(r.get("blocked_by"), by_id)
-            nb = teamlib.not_before(r)
-            susp_reason = ""
-            if hold:
-                susp_reason = f"hold 暂停：{hold}"
-            elif unmet:
-                susp_reason = "前置未满足，解锁后恢复裁决建议"
-            elif nb and nb > now:
-                susp_reason = "预期等待 not_before 未到"
-            dsusp = {"suspended": bool(susp_reason),
-                     "suspend_reason": susp_reason}
+            dsusp = susp  # 挂起判据正本见上方 susp（ops#518）
             if state in ("ready", "open") and r.get("owner") in (
                     "pool", "", None):
                 _dec = teamlib.row_decider(r) or _contract_decider.get(
