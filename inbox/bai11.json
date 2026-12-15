@@ -1,5 +1,5 @@
 {
- "generated_at": 1797308349,
+ "generated_at": 1797308503,
  "member": "bai11",
  "obligations": [
   {
@@ -7,13 +7,13 @@
    "command": "先解阻塞行，下游在等",
    "created_at": 1797305450.0,
    "dissolving": false,
-   "evidence": "卡住 1 件：板行 2705；最老已等 48 分钟",
+   "evidence": "卡住 1 件：板行 2705；最老已等 50 分钟",
    "excluded": [],
    "id": "c74600ba97fc",
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 20,
+   "streak": 21,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -33,7 +33,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 194,
+   "streak": 195,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -53,12 +53,60 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 20,
+   "streak": 21,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "3392",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai11",
+   "command": "在办行续做",
+   "created_at": 1797308412.0,
+   "dissolving": false,
+   "evidence": "[实施] 单/PR 级久未更新检测（超3h落pool检查行）＋工具自优化处置口径",
+   "excluded": [],
+   "id": "81a6d5f344e4",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 3,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "3417",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai11",
+   "claimed_row": 3416,
+   "command": "裁决并回帖证据后 done 本行",
+   "created_at": 1797308408.0,
+   "decider": "pool",
+   "default": "derive/next/claim 三面同判据：PR 已 merged/closed 或首审+复核两条 approve verdict 齐备时，派生评审义务即消解、不再呈现与认领；claim 时机械复核 PR 状态与 verdict 链，已消解直接拒认领并留痕",
+   "dissolving": false,
+   "due": 1797394407.0,
+   "evidence": "已认领裁决（板行 3416）：[decide] 派生评审义务在 PR 合入后仍重复呈现认领治根：math#78 两审齐（首审bai1行3393、复核bai6行3402）并于2026-12-15 12:48 JST合入main后，仍派生认领行3409/3410/3411/3412/3413/3415共6次（含首审者bai1被呈现二审、不适格）；请裁 derive 消解判据与 claim 适格硬拦口径，覆盖整类已消解义务重复派生；到期 1797394407；默认：derive/next/claim 三面同判据：PR 已 merged/closed 或首审+复核两条 approve verdict 齐备时，派生评审义务即消解、不再呈现与认领；claim 时机械复核 PR 状态与 verdict 链，已消解直接拒认领并留痕",
+   "excluded": [
+    "bai1",
+    "bai3",
+    "bai6"
+   ],
+   "id": "10bf6b7a6916",
+   "kind": "decide",
+   "origin": "",
+   "pool": false,
+   "streak": 6,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "3416",
     "type": "board"
    }
   }
