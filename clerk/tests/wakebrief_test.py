@@ -65,6 +65,7 @@ class WakeBriefTest(unittest.TestCase):
         text = "\n".join(wakebrief.render_wake_brief(
             "bai5", rows=[], inbox=inbox, now=NOW))
         self.assertIn("合入目标分支", text)
+        self.assertIn("team merge 正门", text)
         self.assertNotIn("认领后先留接审", text)
         self.assertIn(f"origin: {url}", text)
         self.assertNotIn("origin 缺失", text)
