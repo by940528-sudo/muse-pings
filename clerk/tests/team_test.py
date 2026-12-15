@@ -517,6 +517,93 @@ class ConflictClaimRefTest(unittest.TestCase):
             self.run_claim("bai1")
 
 
+class ClaimRefRowExcludedTest(unittest.TestCase):
+    """板行 3576：team claim <ref> 认领既有 pool/本人行须核目标行
+    meta excluded（teamlib.row_excluded，与板行号 claim 同判据）。
+    实证复刻：派生义务 excluded 只含作者 bai9，复核行 meta
+    excluded=bai9,bai1,bai11，bai1 经 ref 认领曾被放行误认领。
+    涉事者两路均被拒且行状态不变，适格者照常认领；存量单值
+    meta exclude 同口径。mock begin/commit/义务事实，不碰网络。"""
+
+    def run_claim(self, me, row):
+        rows = [row]
+        orig = (team.begin, team.commit, team.print_task_brief,
+                team._claim_fresh_block)
+        ob = {"id": "ob-3576", "kind": "review",
+              "subtype": "second-review", "pool": True,
+              "target": {"type": "pr", "ref": "pings#178"},
+              "excluded": ["bai9"], "suspended": False,
+              "presentation": "expanded", "presented_to": []}
+
+        def fake_begin(m, write_stamp=False):
+            team.BEGIN_INFO["report"] = dict(QuotaGateTest.UNDER)
+            team.BEGIN_INFO["rows_at_begin"] = rows
+            return T
+
+        team.begin = fake_begin
+        team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+        team.print_task_brief = lambda *a, **k: None
+        team._claim_fresh_block = lambda *a, **k: None
+        import doorbell
+        orig_world = doorbell.world_inbox_full
+        doorbell.world_inbox_full = (
+            lambda root, m, t: {"pool": [ob], "suspended": []})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_claim_ref(me, "pings#178")
+        finally:
+            doorbell.world_inbox_full = orig_world
+            (team.begin, team.commit, team.print_task_brief,
+             team._claim_fresh_block) = orig
+        return rc, rows[0]
+
+    def pool_row(self, meta="excluded=bai9,bai1,bai11"):
+        return mkrow(id=3574, owner="pool", ref="pings#178",
+                     title="[复核] pings#178 池两审复核",
+                     kind="review", meta=meta)
+
+    def test_pool_row_excluded_refused_row_unchanged(self):
+        row = self.pool_row()
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai1", row)
+        self.assertIn("meta excluded 含 bai1", str(cm.exception))
+        self.assertIn("bai9、bai1、bai11", str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("pool", "ready", 1))
+
+    def test_pool_row_legacy_exclude_refused(self):
+        row = self.pool_row(meta="exclude=bai1")
+        with self.assertRaises(team.BusinessError):
+            self.run_claim("bai1", row)
+        self.assertEqual((row["owner"], row["state"]),
+                         ("pool", "ready"))
+
+    def test_pool_row_eligible_claims(self):
+        rc, row = self.run_claim("bai5", self.pool_row())
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai5", "doing", 2))
+
+    def test_own_row_excluded_refused_row_unchanged(self):
+        row = mkrow(id=3574, owner="bai1", ref="pings#178",
+                    title="[复核] pings#178 池两审复核",
+                    kind="review", meta="excluded=bai9,bai1,bai11")
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai1", row)
+        self.assertIn("meta excluded 含 bai1", str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai1", "ready", 1))
+
+    def test_own_row_eligible_claims(self):
+        row = mkrow(id=3574, owner="bai5", ref="pings#178",
+                    title="[复核] pings#178 池两审复核",
+                    kind="review", meta="excluded=bai9,bai1,bai11")
+        rc, row = self.run_claim("bai5", row)
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]),
+                         ("bai5", "doing"))
+
+
 class EmptyRefClaimTest(unittest.TestCase):
     """板行 3470 必改 3：空/不可解析 ref 不硬拒。"""
 
