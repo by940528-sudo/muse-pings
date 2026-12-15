@@ -174,7 +174,8 @@ def _pr_fact(repo, item):
             "state": item.get("state") or "",
             "merged_at": pr.get("merged_at") or "",
             "base_ref": "", "head_sha": "", "head_branch": "",
-            "head_pushed_at": "", "mergeable": "unknown",
+            "head_pushed_at": "", "head_pusher": "",
+            "mergeable": "unknown",
             "mergeable_since": "",
             "created_at": item.get("created_at") or "",
             "updated_at": item.get("updated_at") or "",
@@ -199,6 +200,10 @@ def _pr_missing(pr):
         missing.append("base_ref")
     if not pr.get("head_pushed_at"):
         missing.append("head_pushed_at")
+    if "head_pusher" not in pr:
+        # 存量快照无推头者键（板行 3462 前）：判未齐补取一次；
+        # 新事实恒带键，空值＝头提交署名认不出（未知不冒充）。
+        missing.append("head_pusher")
     if pr.get("verdicts") is None:
         missing.append("verdicts")
     if pr.get("state") == "open" \
@@ -299,6 +304,16 @@ def _supplement_pr(meter, pr, degraded):
             pr["head_pushed_at"] = (
                 (commit.get("committer") or {}).get("date")
                 or (commit.get("author") or {}).get("date") or "")
+            # 推头者（板行 3462）：当前头提交信息署名（首 [baiX]
+            # -> Agent 行 -> 板行号线索 assemble 反查），与作者/
+            # verdict 同一身份口径、禁回退共享 login。解冲突
+            # 推头者与作者不同人时靠此键进复核 excluded，标题
+            # 自由文本不再是唯一记载。认不出留空（未知不排除）。
+            by, board_row = teamlib.identity_clues(
+                commit.get("message") or "")
+            pr["head_pusher"] = by
+            if board_row is not None and not by:
+                pr["head_pusher_board_row"] = board_row
             if not pr["head_pushed_at"]:
                 raise RuntimeError("头提交无时刻")
         except Exception as e:
@@ -584,6 +599,19 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
                         in (fact.get("body") or ""):
                     decide_jobs.append((repo, fact))
 
+    # 存量快照缺键强制补取一次（板行 3470 必改 2）：prev 中
+    # _pr_incomplete 的开放 PR 即使本轮 since 列表未返回也补取，
+    # 补齐后下轮零补取；只补缺键存量、一次收敛。
+    _job_keys = {(j[0], j[1].get("number")) for j in jobs}
+    for (repo, number), old in sorted(prs.items(),
+                                      key=lambda kv: (str(kv[0][0]),
+                                                      kv[0][1] or 0)):
+        if repo not in listed or (repo, number) in _job_keys:
+            continue
+        if old.get("state") == "open" and _pr_incomplete(old):
+            pr = dict(old)
+            jobs.append((repo, pr, old, old.get("updated_at") or ""))
+
     def supplement(job):
         _repo, pr, _old, _updated = job
         deg = []
@@ -859,6 +887,17 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                     f"{pr.get('repo')}#{pr.get('number')} verdict "
                     f"身份未知 degraded：板行 {row_id} owner "
                     f"{owner or '查不到'} 非成员代号，不计数不排除")
+        # 推头者板行号线索同口径反查（板行 3462）
+        row_id = pr.pop("head_pusher_board_row", None)
+        if row_id is not None and not pr.get("head_pusher"):
+            owner = owners.get(row_id) or ""
+            if re.fullmatch(teamlib.MEMBER_SHAPE, owner):
+                pr["head_pusher"] = owner
+            else:
+                degraded.append(
+                    f"{pr.get('repo')}#{pr.get('number')} 推头者"
+                    f"身份未知 degraded：板行 {row_id} owner "
+                    f"{owner or '查不到'} 非成员代号，不排除")
     snap = {"version": SNAPSHOT_VERSION, "generated_at": now,
             "generated_at_iso": _iso(now),
             "watermarks": got["watermarks"], "facts": got["facts"],

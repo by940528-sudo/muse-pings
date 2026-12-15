@@ -666,6 +666,21 @@ def row_parties(row):
     return out
 
 
+def row_excluded(row):
+    """板行机读涉事排除名单（板行 3462）：meta excluded（逗号
+    名单，team add --excluded 落行）＋存量单值 meta exclude
+    同口径合并去重。复核行落行时作者/首审/推头者写进 excluded，
+    claim 硬拦与 next 池呈现共用本判据，不靠标题自由文本。"""
+    meta = parse_meta((row or {}).get("meta") or "")
+    out = []
+    for key in ("excluded", "exclude"):
+        for p in meta.get(key, "").split(","):
+            p = p.strip()
+            if p and p not in out:
+                out.append(p)
+    return out
+
+
 def decide_block(row, me):
     """decide 行当事人门：me 是当事人返回可读拒绝理由，否则 None。"""
     if (row or {}).get("kind") != "decide":
