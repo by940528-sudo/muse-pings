@@ -1016,12 +1016,16 @@ _ESCALATION_DONE_RE = re.compile(r"已裁|裁定如下|值日裁定|按裁决授
 # 未见＋请裁/待裁（名词性「无停件请裁项」「无待裁事项」，
 # by940528-sudo/muse-ops#509 误报链首帖评论 7731335266）同为
 # 明确非请求一并剥除；该支只认请裁/待裁不认需落行——「无对应行
-# 需落行」是真请求，不得吞。「请裁条件未触发」是核销结论句，
-# 不是新请求，同样剥除。
+# 需落行」是真请求，不得吞。无/没有/不存在/未见支只认名词性
+# 否定结论（请裁项/请裁事项/待裁事项一类）：「无对应板行请裁定
+# 走哪条」是动词性真请求，无逗号形态同样不许吞（pings#174
+# 一审打回第 2 条）。「请裁条件未触发」是核销结论句，不是新
+# 请求，同样剥除。
 _ESCALATION_NEG_RE = re.compile(
     r"(?:无需|无须|不需|不用|不必|不需要)[^。；;，、\n]{0,8}?"
     r"(?:落行|请裁|请[^。；;，、\n]{0,8}?裁|裁)"
-    r"|(?:无|没有|不存在|未见)[^。；;，、\n]{0,10}?(?:请裁|待裁)"
+    r"|(?:无|没有|不存在|未见)[^。；;，、\n]{0,10}?"
+    r"(?:请裁|待裁)(?:项|事项|事宜)"
     r"|请裁条件未触发|未触发请裁条件")
 
 # 引用语境：行内引号（「」『』“”）内是引用原文（单据验收/停止
@@ -1116,6 +1120,12 @@ def _escalation_hit(body):
 # 捕手行核销/收口帖结论标记：结论为条件未触发/误报/已收口。
 _ESCALATION_CLOSURE_RE = re.compile(
     r"收口|核销|误报|条件未触发|已\s*done|done\s*收口")
+# 核销帖同帖另起新事项的裸请裁（另/新事项语境＋请裁定/请裁决，
+# 或请裁定＋另一/新…）：是新请求不是回指，不算核销帖
+# （pings#174 一审打回第 3 条，静默吞掉即误杀正例）。
+_ESCALATION_NEW_MATTER_RE = re.compile(
+    r"(?:另|新事项|新事)[^。\n]{0,20}?请裁"
+    r"|请裁(?:定|决)[^。\n]{0,12}?(?:另|新)")
 _CITED_ROW_RE = re.compile(r"板行\s*\**(\d+)")
 
 
@@ -1127,13 +1137,17 @@ def _escalation_self_closure(body, signer, rows):
     叫起来的人反复核销。判据认板面结构（被引行是捕手行、owner
     与署名者同人）不靠关键词堆叠；同帖另起强形态新请裁
     （需落行/请…落行/请<人>裁，清洗后仍在）不算核销帖，照常
-    建行，正例不误杀。"""
+    建行，正例不误杀；同帖另起新事项的裸请裁（另/新事项语境）
+    同样不算核销帖。"""
     if not signer:
         return False
     text = clean_body(body)
     if not _ESCALATION_CLOSURE_RE.search(text):
         return False
-    if _ESCALATION_STRONG_RE.search(_escalation_clean(body)):
+    cleaned = _escalation_clean(body)
+    if _ESCALATION_STRONG_RE.search(cleaned):
+        return False
+    if _ESCALATION_NEW_MATTER_RE.search(cleaned):
         return False
     by_id = {r.get("id"): r for r in rows}
     for m in _CITED_ROW_RE.finditer(text):

@@ -3470,10 +3470,25 @@ class CommentEscalationTest(unittest.TestCase):
         for j, body in enumerate((
                 "[bai7] 引用条件句「落decide行进池请裁」，但本件另有"
                 "新事需落行请 bai5 裁。",
-                "[bai2] 无对应板行，需落行处理此事。")):
+                "[bai2] 无对应板行，需落行处理此事。",
+                # 无逗号形态的动词性真请求不被否定支吞
+                # （pings#174 一审打回第 2 条）
+                "[bai2] 无对应板行请裁定走哪条。",
+                "[bai2] 没有对应行请裁定走哪条。",
+                "[bai2] 未见覆盖行请裁定走哪条。",
+                "[bai2] 不存在对应板行请裁定走哪条。")):
             ev = self._ev([self._comment(body, cid=61 + j)])
             self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
                 ev, [self._row()], self.NOW)), 1, body)
+        # 名词性否定结论仍不触发
+        for k, body in enumerate((
+                "[bai2] 无停件请裁项。",
+                "[bai2] 无待裁事项。",
+                "[bai2] 没有请裁事项。",
+                "[bai2] 未见待裁事宜。")):
+            ev = self._ev([self._comment(body, cid=80 + k)])
+            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+                ev, [self._row()], self.NOW), [], body)
 
     def test_catcher_row_closure_post_structural_no_retrigger(self):
         # 结构性防自触发（ops#509）：本人就自己名下捕手行的核销/
@@ -3489,6 +3504,18 @@ class CommentEscalationTest(unittest.TestCase):
             ev, [catcher], self.NOW), [])
         reopened = closure + "另有一新事需落行请 bai5 裁。"
         ev = self._ev([self._comment(reopened, cid=71)])
+        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            ev, [catcher], self.NOW)), 1)
+        # 同帖另起裸请裁定（另/新事项语境）不被核销判定吞掉
+        # （pings#174 一审打回第 3 条）
+        bare = ("[bai7] 板行 3476 核销：条件未触发。"
+                "另有一新事项请裁定走哪条。")
+        ev = self._ev([self._comment(bare, cid=73)])
+        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            ev, [catcher], self.NOW)), 1)
+        bare2 = ("[bai7] 板行 3476 核销收口。"
+                 "请裁定另一新事项走哪条。")
+        ev = self._ev([self._comment(bare2, cid=74)])
         self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
             ev, [catcher], self.NOW)), 1)
         other = closure.replace("[bai7]", "[bai2]")

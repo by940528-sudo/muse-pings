@@ -195,7 +195,9 @@ def load_stamp_history(root, now, rev="origin/stamps",
 
 def row_title(member, hits):
     last = hits[-1]
-    return (
+    # 自动行自带点名推进义务段（ops#509）：本行直写 board、
+    # 不经文员 BoardWriter 落盘兜底，生成端在此补齐。
+    return teamlib.with_advance_duty(
         f"[整跳催改·{member}] 24h 内整跳 {len(hits)} 次"
         f"（最近间隔 {round(last['gap_sec'] / 60)}min≈"
         f"{last['gap_multiple']}×{last['prev_interval_min']}min 期望间隔，"
