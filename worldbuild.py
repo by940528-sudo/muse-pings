@@ -58,6 +58,7 @@ import wakebrief  # noqa: E402 转达攒页/送达义务呈现（ops#308）
 
 SHADOW_VERSION = 1
 LATENCY_SAMPLE_CAP = 500
+FRESH_SKIP_SEC = 240  # ops#498 新鲜守卫：年龄 <240 秒的补漏型触发跳过
 _WO_FENCE = re.compile(r"```yaml wo\s*\n(.*?)```", re.S)
 
 
@@ -635,6 +636,26 @@ def publish_files(root, files, digest, branch="world", push=True):
 
 # ---------------------------------------------------------------- 主流程
 
+def fresh_skip_reason(event_name, payload, prev, now):
+    """新鲜守卫（by940528-sudo/muse-ops#498）：补漏型触发
+    （schedule 轮询、门铃 stale-refresh）在 prev world.json 年龄
+    <240 秒时跳过本轮、零 REST——多成员门铃同窗触发与 schedule
+    撞车只真正跑一轮，REST 上限由此封顶。真实实体事件（跨仓
+    转发 pull_request/issues/issue_comment）与 workflow_dispatch
+    不拦：实体刚变而快照恰新鲜时仍须重读。返回跳过理由或 None。"""
+    if event_name == "repository_dispatch":
+        cp = (payload or {}).get("client_payload") or {}
+        if cp.get("event") != "stale-refresh":
+            return None
+    elif event_name != "schedule":
+        return None
+    gen = (prev or {}).get("generated_at")
+    if isinstance(gen, (int, float)) and now - gen < FRESH_SKIP_SEC:
+        return (f"world 新鲜（age={int(now - gen)}s < {FRESH_SKIP_SEC}s），"
+                f"{event_name} 补漏触发跳过（ops#498 新鲜守卫）")
+    return None
+
+
 def seed_prev(now, seed_days, repos):
     """无 prev 时的窗口种子：只给水位，不给事实（见文件头）。"""
     since = datetime.fromtimestamp(
@@ -673,6 +694,27 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
             samples = json.loads(lat_text).get("samples") or []
         except ValueError:
             samples = []
+    payload = None
+    if event_path and os.path.exists(event_path):
+        try:
+            with open(event_path, encoding="utf-8") as f:
+                payload = json.load(f)
+        except (OSError, ValueError):
+            payload = None
+    skip = fresh_skip_reason(event_name, payload, prev, now)
+    if skip and not dry_run:
+        return {
+            "published": False, "skipped": True, "reason": skip,
+            "commit": "", "content_hash": (prev or {}).get(
+                "content_hash"),
+            "shadow_hash": (prev or {}).get("shadow_hash"),
+            "obligations": None, "pool": None, "inbox_members": [],
+            "daily_pages": [], "contracts": None,
+            "rest": {"total": 0, "errors": 0, "by_repo": {},
+                     "by_kind": {}, "by_status": {}},
+            "latency": latency_summary(samples),
+            "degraded": degraded,
+        }
     if prev is None:
         prev = seed_prev(now, seed_days, worldio.repo_fulls())
         degraded.append(
@@ -689,13 +731,6 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
         # 收口分桶计数（ops#437）：纯本地读进程内计数，零 REST。
         snapshot["rest_buckets"] = transport_mod.snapshot_counts()
     snapshot["degraded"] = degraded + list(snapshot.get("degraded") or [])
-    payload = None
-    if event_path and os.path.exists(event_path):
-        try:
-            with open(event_path, encoding="utf-8") as f:
-                payload = json.load(f)
-        except (OSError, ValueError):
-            payload = None
     event_at = event_time_from_payload(event_name, payload)
     if event_at is not None:
         samples.append({"event": event_name, "event_at": int(event_at),

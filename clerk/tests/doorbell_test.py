@@ -31,8 +31,10 @@ def ob(oid, kind="work", ref="1", excluded=()):
 
 
 class FakeTransport:
-    def __init__(self):
+    def __init__(self, dispatch_status=204):
         self.puts = []
+        self.dispatches = []
+        self.dispatch_status = dispatch_status
 
     def get_sha(self, repo, path, ref=None):
         return 200, "sha0"
@@ -41,6 +43,10 @@ class FakeTransport:
                      branch=None):
         self.puts.append((path, content, branch))
         return 200, {}
+
+    def call_api(self, method, repo, path, body=None):
+        self.dispatches.append((method, repo, path, body))
+        return self.dispatch_status, ""
 
     def call_root(self, method, path):
         return 200, {"resources": {"core": {"remaining": 4000}}}
@@ -65,7 +71,7 @@ class HeartbeatContentTest(unittest.TestCase):
         self.assertIn("brief_ver: 62\n", content)
         self.assertIn("brief_ver_verified: 62\n", content)
         self.assertIn("round_gap: 900\n", content)
-        self.assertIn("doorbell_ver: doorbell-3\n", content)
+        self.assertIn("doorbell_ver: doorbell-4\n", content)
         self.assertIn("rest_delta: none\n", content)
 
 
@@ -109,6 +115,8 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(s["mine"], 0)
         self.assertEqual(s["pool_claimable"], 0)
         self.assertTrue(s["heartbeat"]["written"])
+        self.assertEqual(self.transport.dispatches, [])
+        self.assertFalse(s["world_refresh"]["triggered"])
 
     def test_nonempty_and_digest_compare(self):
         self.set_world(NOW - 60, [ob("a1")], [ob("p1", ref="2")])
@@ -201,6 +209,40 @@ class DoorbellRunTest(unittest.TestCase):
         finally:
             lock.release()
 
+    def test_stale_world_triggers_refresh_once(self):
+        # ops#498：world 年龄 >300 秒发 stale-refresh dispatch；
+        # 同 generated_at 抑制窗内第二轮不重发（防环）。
+        self.set_world(NOW - 3600, [], [])
+        derive = lambda root, member, prev, now, transport=None: ([], [], [])
+        s1 = self.run_doorbell(derive_fn=derive)
+        self.assertTrue(s1["world_refresh"]["triggered"])
+        self.assertEqual(s1["world_refresh"]["status"], 204)
+        self.assertEqual(len(self.transport.dispatches), 1)
+        method, repo, path, body = self.transport.dispatches[0]
+        self.assertEqual((method, repo, path),
+                         ("POST", "by940528-sudo/muse-pings", "dispatches"))
+        self.assertEqual(body["event_type"], "cross-repo-event")
+        self.assertEqual(body["client_payload"]["event"], "stale-refresh")
+        self.assertEqual(body["client_payload"]["requester"], "bai6")
+        s2 = self.run_doorbell(derive_fn=derive)
+        self.assertFalse(s2["world_refresh"]["triggered"])
+        self.assertEqual(len(self.transport.dispatches), 1)
+
+    def test_refresh_failure_degraded_not_empty_flip(self):
+        # 触发失败 degraded 出声，但不改空轮判读；失败不写抑制
+        # 状态，下轮可重试。
+        self.transport.dispatch_status = 403
+        self.set_world(NOW - 3600, [], [])
+        derive = lambda root, member, prev, now, transport=None: ([], [], [])
+        s = self.run_doorbell(derive_fn=derive)
+        self.assertFalse(s["world_refresh"]["triggered"])
+        self.assertEqual(s["world_refresh"]["status"], 403)
+        self.assertTrue(any("陈旧触发失败" in d for d in s["degraded"]))
+        self.assertIs(s["empty_round"], True)
+        self.transport.dispatch_status = 204
+        s2 = self.run_doorbell(derive_fn=derive)
+        self.assertTrue(s2["world_refresh"]["triggered"])
+
     def test_bai0_auto_tier(self):
         # bai0：恒 45（用量软档内也不切 15）、池义务不可认领、
         # 额度文案无停接、本人点名义务照常呈现
@@ -257,6 +299,20 @@ class PureJudgeTest(unittest.TestCase):
             ["c1"])
         self.assertEqual(doorbell.claimable_pool([o], "bai7", NOW), [])
         self.assertEqual(doorbell.claimable_pool([o], "bai1", NOW), [])
+
+
+class WorldRefreshDecisionTest(unittest.TestCase):
+    def test_decision_matrix(self):
+        d = doorbell.world_refresh_decision
+        self.assertFalse(d(NOW - 300, NOW)[0])       # 恰 300 不触发
+        self.assertTrue(d(NOW - 301, NOW)[0])
+        self.assertTrue(d(None, NOW)[0])             # 缺失/坏档触发
+        last = {"generated_at": NOW - 3600, "at": NOW - 60}
+        self.assertFalse(d(NOW - 3600, NOW, last)[0])  # 抑制窗内
+        last_old = {"generated_at": NOW - 3600, "at": NOW - 300}
+        self.assertTrue(d(NOW - 3600, NOW, last_old)[0])  # 窗满重试
+        # generated_at 已前进（别人触发成功）不受旧抑制影响
+        self.assertTrue(d(NOW - 900, NOW, last)[0])
 
 
 if __name__ == "__main__":

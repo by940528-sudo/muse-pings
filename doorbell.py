@@ -18,6 +18,18 @@ B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保�
    时本地跑 worldio 取事实＋worldbuild/derive 同一纯函数核心现算
    收件箱；本地只呈现不执行派生动作（自动动作 Actions 侧单一
    执行），不发布 world 分支。
+5. 陈旧触发腿（by940528-sudo/muse-ops#498）：world.json 年龄
+   >300 秒（或缺失/坏档）时发 1 次 repository_dispatch
+   （event_type=cross-repo-event、载荷 event=stale-refresh、不带
+   正文）触发 muse-pings 本仓 world-shadow 事件腿增量重读，跨仓
+   新鲜度目标 ≤10 分钟。不依赖私有仓 Actions 分钟（耗尽至
+   2027-01-01）与 GitHub schedule 投递（实测中位约 76 分钟），
+   不新增定时任务——搭每机唯一唤醒源 team-next 的门铃段，全队
+   任一成员门铃都可触发。防环三重：载荷无正文无级联；本地状态
+   记上次触发的 generated_at、同值 300 秒内不重发；生成侧
+   worldbuild 新鲜守卫（年龄 <240 秒跳过）使多成员同窗触发只
+   真正跑一轮。dispatch 经 team_transport 收口计数，分桶
+   POST dispatches@muse-pings 随下轮心跳 rest_delta 入账。
 
 bai0 自动档位（同一安装包按身份现算，不手工改正文/间隔）：
 身份 bai0 唤醒间隔恒 45 分钟（teamlib.next_interval_min）、
@@ -51,11 +63,13 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
 
-DOORBELL_VER = "doorbell-3"  # doorbell-3＝by940528-sudo/muse-ops#310 板行 2705 脚本心跳为唯一写戳路径（round_gap/team_ver/rest 打点随心跳迁移，team next 不再写戳）；doorbell-2＝板行 3270 本地现算结果跨进程复用缓存
+DOORBELL_VER = "doorbell-4"  # doorbell-4＝by940528-sudo/muse-ops#498 陈旧触发腿（world 年龄 >300 秒发 stale-refresh dispatch）；doorbell-3＝by940528-sudo/muse-ops#310 板行 2705 脚本心跳为唯一写戳路径（round_gap/team_ver/rest 打点随心跳迁移，team next 不再写戳）；doorbell-2＝板行 3270 本地现算结果跨进程复用缓存
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"
 WORLD_BRANCH = "world"
 WORLD_FRESH_SEC = 15 * 60       # 设计 §3.4：快照 ≤15 分钟直接用
+WORLD_REFRESH_STALE_SEC = 300   # ops#498：年龄 >300 秒触发重读
+WORLD_REFRESH_RETRY_SEC = 300   # 同 generated_at 触发后抑制窗
 DERIVE_CACHE_SEC = 10 * 60      # 板行 3270：本地现算结果跨进程复用窗
 SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 _MEMBER = re.compile(r"^bai\d+$")
@@ -135,6 +149,38 @@ def judge_empty(mine, pool_claimable, degraded):
     if degraded:
         return None
     return True
+
+
+def world_refresh_decision(generated, now, last=None):
+    """陈旧触发判读（ops#498，纯函数）：返回 (是否触发, 理由)。
+    generated 为 world.json generated_at（None＝缺失/坏档）；
+    last 为本地状态上次成功触发 {generated_at, at}。新鲜不触发；
+    同一 generated_at 已在抑制窗内触发过不重发（防环/防重复）；
+    其余触发——含缺失/坏档（生成侧重读即自愈）。"""
+    if generated is not None and now - generated <= WORLD_REFRESH_STALE_SEC:
+        return False, f"world 新鲜（age={now - generated}s）"
+    if last and last.get("generated_at") == generated \
+            and now - (last.get("at") or 0) < WORLD_REFRESH_RETRY_SEC:
+        return False, "同一 generated_at 已触发、抑制窗内不重发"
+    age = "缺失/坏档" if generated is None else f"age={now - generated}s"
+    return True, f"world 陈旧（{age}），触发 stale-refresh"
+
+
+def trigger_world_refresh(member, generated, now, transport=None):
+    """发 repository_dispatch 触发 world-shadow（ops#498）。
+    载荷只带事件型/请求者/所见 generated_at/发送时刻，不带正文
+    （无级联面）；经 team_transport 收口，REST 分桶入账。
+    返回 (是否成功, HTTP 状态)。"""
+    if transport is None:
+        import team_transport as transport  # noqa: F811 写传输正本
+    status, _data = transport.call_api(
+        "POST", REPO, "dispatches",
+        {"event_type": "cross-repo-event",
+         "client_payload": {"event": "stale-refresh",
+                            "requester": member,
+                            "world_generated_at": generated,
+                            "sent_at": now}})
+    return status in (200, 201, 204), status
 
 
 def _team_ver(root):
@@ -559,6 +605,31 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     pool_ok = claimable_pool(pool, member, now)
     empty = judge_empty(mine, pool_ok, source_degraded)
     prev = load_state(state_dir, member)
+    # 4) 陈旧触发腿（ops#498）：world 年龄 >300 秒发 dispatch 触发
+    # 生成侧重读。触发失败只记 degraded 出声，不改空轮判读（收件
+    # 箱数据源与触发腿是两件事）；成功才写抑制状态，失败下轮重试
+    # （其他成员门铃亦可补触发）。
+    refresh_last = prev.get("world_refresh_last")
+    want, why = world_refresh_decision(generated, now, refresh_last)
+    refresh = {"triggered": False, "status": None,
+               "age_s": (None if generated is None
+                         else now - generated),
+               "reason": why}
+    if want and dry_run:
+        refresh["reason"] = why + "（dry-run 不发送）"
+    elif want:
+        try:
+            ok, status = trigger_world_refresh(
+                member, generated, now, transport=transport)
+        except Exception as e:  # 传输异常出声，不拖垮门铃整轮
+            ok, status = False, 0
+            degraded.append(f"world 陈旧触发异常：{e}")
+        refresh.update(triggered=ok, status=status)
+        if ok:
+            refresh_last = {"generated_at": generated, "at": now}
+        elif status:
+            degraded.append(
+                f"world 陈旧触发失败 status={status}（{why}）")
     digest, added, gone = compare_inbox(prev.get("ids"), mine, pool_ok)
     summary = {
         "member": member, "at": now, "locked": False,
@@ -569,7 +640,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         "next_interval_min": interval,
         "mine": len(mine), "pool_claimable": len(pool_ok),
         "empty_round": empty, "inbox_digest": digest,
-        "added": added, "gone": gone,
+        "added": added, "gone": gone, "world_refresh": refresh,
         "obligations": [{"id": o.get("id"), "kind": o.get("kind"),
                          "target": o.get("target")}
                         for o in mine + pool_ok],
@@ -581,6 +652,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     if not dry_run:
         save_state(state_dir, member,
                    {"digest": digest, "at": now, "source": source,
+                    "world_refresh_last": refresh_last,
                     "ids": sorted({o.get("id") for o in mine + pool_ok
                                    if o.get("id")})})
     return summary
