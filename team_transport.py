@@ -112,12 +112,13 @@ def _auth_label():
 _SHA_SEG = re.compile(r"^[0-9a-f]{7,40}$")
 
 
-def route_bucket(method, url):
+def route_bucket(method, url, auth_label=None):
     """(method, url) -> 分桶键「<auth>|<METHOD> <模板>@<仓>」。
     模板 ID 归一：数字段->{n}、sha 段->{sha}、contents/ 后路径
     折叠 {path}、branches/ 后折叠 {branch}、git/refs/ 与
     git/ref/ 后折叠 {ref}；非仓路径（rate_limit、search/code）
-    仓记 -。"""
+    仓记 -。auth_label 缺省按 TEAM_AUTH 环境推断（现行行为）；
+    连接器路径由调用点明示 member，不靠环境猜（ops#486）。"""
     path = urllib.parse.urlparse(url).path.strip("/")
     segs = [urllib.parse.unquote(s) for s in path.split("/") if s]
     repo = "-"
@@ -150,7 +151,7 @@ def route_bucket(method, url):
             out.append(s)
         i += 1
     template = "/".join(out) or "(root)"
-    return f"{_auth_label()}|{method.upper()} {template}@{repo}"
+    return f"{auth_label or _auth_label()}|{method.upper()} {template}@{repo}"
 
 
 def _count_file():
@@ -213,19 +214,20 @@ def _header_int(headers, name):
         return None
 
 
-def record_response(method, url, headers):
+def record_response(method, url, headers, auth_label=None):
     """记一次已收到响应的 REST 调用（成功与 HTTP 错误都记，网络层
     失败未达 GitHub 不记）。纯本地计数＋文件落盘，零 REST；
     任何计数异常都吞掉，绝不影响请求结果。GraphQL 与 REST
     分池计额（by940528-sudo/muse-ops#452）：/graphql 只记 graphql_total，不进
     REST 分桶、不覆盖 REST 的 used/remaining/reset 最新值，
-    免残差对账把 GraphQL 池读数误记进 REST 池。"""
+    免残差对账把 GraphQL 池读数误记进 REST 池。auth_label 见
+    route_bucket（连接器明示 member，ops#486）。"""
     try:
         if urllib.parse.urlparse(url).path.rstrip("/") == "/graphql":
             with _COUNT_LOCK:
                 _PROC["graphql_total"] = _PROC.get("graphql_total", 0) + 1
             return
-        bucket = route_bucket(method, url)
+        bucket = route_bucket(method, url, auth_label=auth_label)
         used = _header_int(headers, "x-ratelimit-used")
         rem = _header_int(headers, "x-ratelimit-remaining")
         reset = _header_int(headers, "x-ratelimit-reset")

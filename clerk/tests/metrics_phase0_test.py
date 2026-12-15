@@ -135,6 +135,36 @@ class QueueDelayTest(unittest.TestCase):
         stamps[0]["next_interval_min"] = None
         self.assertIsNone(mp.queue_delays(stamps)[0]["delay_sec"])
 
+    def test_whole_skip_split_by_member(self):
+        # 板行 3294 构造样本：bai7 15min 档整 45min 两次（整跳）
+        # + 不规则 26min 一次；bai9 不规则头条一次。头条口径
+        # 不变，整跳仍计头条。
+        def seq(gaps, interval=15):
+            epochs, e = [0], 0
+            for g in gaps:
+                e += g * 60
+                epochs.append(e)
+            return [{"epoch": ep,
+                     "round_gap": (gaps[i - 1] * 60 if i else None),
+                     "next_interval_min": interval}
+                    for i, ep in enumerate(epochs)]
+        records = []
+        for member, gaps in (("bai7", [45, 45, 26, 15]),
+                             ("bai9", [26, 15])):
+            for rec in mp.queue_delays(seq(gaps)):
+                rec["member"] = member
+                records.append(rec)
+        split = mp.queue_split(records)
+        self.assertEqual(split["headline_whole_skip_count"], 2)
+        self.assertEqual(split["headline_irregular_count"], 2)
+        self.assertEqual(split["whole_skip_share_of_headline"], 0.5)
+        self.assertEqual(split["by_member"]["bai7"], {
+            "covered_rounds": 4, "headline_count": 3,
+            "whole_skip_count": 2, "irregular_count": 1,
+            "whole_skip_share_of_headline": 2 / 3})
+        self.assertEqual(
+            split["by_member"]["bai9"]["whole_skip_count"], 0)
+
 
 class ParseSrcTest(unittest.TestCase):
     def test_patterns(self):
