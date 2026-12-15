@@ -20,6 +20,13 @@ workflow 开局同步的本地快照，blob sha 却在落盘时现取远端 HEAD
      复活（base 须为规划快照，非已被前一动作改写的行）
   G. 同轮 rounds 先落、lease 后写：lease 的 meta 增量不得把
      rounds/rounds_src 当删键抹掉
+  H. 归档整批同窗（板行 3354）：快照 done 行落盘前并发 rounds
+     更新，batch expect_shas 核对撞 409、重读合并后归档副本带
+     rounds，不被 stale 快照吞掉
+  I. 归档时现行行已非 done／无 snapshot sha：不归档、进 failed，
+     原件不动（fail-closed，不无条件覆盖）
+  J. 逐行归档回退同窗：删原件 CAS 撞 409 后重读合并重写副本，
+     不拿新 sha 直接删
 
 用法：python3 clerk/tests/iolive_race_test.py [-v]
 """
@@ -252,6 +259,138 @@ class DoneRoundsRaceTest(unittest.TestCase):
         self.assertEqual(meta["rounds"], "1")
         self.assertIn("c7716516523", meta["rounds_src"])
         self.assertEqual(meta["returned_from"], "bai1")
+
+
+class ArchiveRemote:
+    """替身远端（归档同窗）：path -> [text, sha]。batch_archive
+    按 expect_shas 核对现行 sha，任一不符回 409 零写入（同
+    team_transport.batch_commit 基树核对口径）；put 既有文件无
+    sha 回 422、sha 不符回 409，delete sha 不符回 409（同
+    GitHub Contents 口径）。"""
+
+    def __init__(self, files):
+        self.files = {path: [text, sha] for path, (text, sha)
+                      in files.items()}
+        self.batch_calls = []
+
+    def batch_archive(self, repo, entries, message, expect_shas=None):
+        self.batch_calls.append((entries, dict(expect_shas or {})))
+        for path, sha in (expect_shas or {}).items():
+            cur = self.files.get(path)
+            if cur is None or cur[1] != sha:
+                return 409, {}
+        for path, content in entries:
+            if content is None:
+                self.files.pop(path, None)
+            else:
+                self.files[path] = [content, f"sha-a{len(self.batch_calls)}"]
+        return 200, {}
+
+    def put_contents(self, repo, path, content, message, sha=None):
+        cur = self.files.get(path)
+        if cur is not None and sha is None:
+            return 422, {}
+        if cur is not None and sha != cur[1]:
+            return 409, {}
+        self.files[path] = [content, f"sha-p{len(content)}"]
+        return 201, {}
+
+    def delete_contents(self, repo, path, message, sha=None):
+        cur = self.files.get(path)
+        if cur is None:
+            return 404, {}
+        if sha != cur[1]:
+            return 409, {}
+        del self.files[path]
+        return 200, {}
+
+    def get_contents(self, repo, path):
+        cur = self.files.get(path)
+        if cur is None:
+            return 404, None, None
+        return 200, cur[0], cur[1]
+
+    def archived(self, rid=3331):
+        return teamlib.parse_board(
+            self.files[f"board-archive/{rid}.tsv"][0])[0]
+
+
+def archive_action(rid=3331):
+    return {"kind": "archive-row", "text": "归档", "writes": 1,
+            "draft": None, "archive": rid}
+
+
+class ArchiveRaceTest(unittest.TestCase):
+    def test_h_batch_archive_keeps_concurrent_rounds(self):
+        # 快照=done（无 rounds，sha-snap）；落盘前并发 rounds 更新
+        # 先落远端（sha-rounds）。旧路整批覆盖＋删除会把 rounds
+        # 吞掉；现行 expect 核对撞 409 后重读合并重试。
+        snap = done_row()
+        fresh = done_row(meta=snap["meta"]
+                         + ";rounds=1;rounds_src=c7716516523%3D1")
+        ft = ArchiveRemote(
+            {"board/3331.tsv": (teamlib.dump_row(fresh), "sha-rounds")})
+        res = iolive.BoardWriter(ft).apply(
+            [archive_action()], [snap],
+            {"board/3331.tsv": "sha-snap"}, NOW)
+        self.assertEqual(res["archived"], [3331])
+        self.assertEqual(res["failed"], [])
+        self.assertEqual(len(ft.batch_calls), 2)  # 409 后只重试一次
+        self.assertEqual(ft.batch_calls[0][1],
+                         {"board/3331.tsv": "sha-snap"})
+        self.assertEqual(ft.batch_calls[1][1],
+                         {"board/3331.tsv": "sha-rounds"})
+        self.assertNotIn("board/3331.tsv", ft.files)
+        meta = teamlib.parse_meta(ft.archived()["meta"])
+        self.assertEqual(meta["rounds"], "1")  # 并发更新不被吞
+        self.assertEqual(ft.archived()["state"], "done")
+
+    def test_i_batch_archive_no_longer_done_and_no_sha(self):
+        # 现行行已被重开（非 done）：不归档、原件不动、进 failed。
+        snap = done_row()
+        reopened = review_row()
+        ft = ArchiveRemote(
+            {"board/3331.tsv": (teamlib.dump_row(reopened), "sha-re")})
+        res = iolive.BoardWriter(ft).apply(
+            [archive_action()], [snap],
+            {"board/3331.tsv": "sha-snap"}, NOW)
+        self.assertEqual(res["archived"], [])
+        self.assertEqual(res["failed"], [3331])
+        self.assertIn(("archive-no-longer-done"),
+                      [st for _i, st in res["failed_detail"]])
+        self.assertIn("board/3331.tsv", ft.files)
+        self.assertNotIn("board-archive/3331.tsv", ft.files)
+        # 无 snapshot sha：fail-closed，batch 一次都不调。
+        ft2 = ArchiveRemote(
+            {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
+        res2 = iolive.BoardWriter(ft2).apply(
+            [archive_action()], [done_row()], {}, NOW)
+        self.assertEqual(res2["archived"], [])
+        self.assertEqual(res2["failed"], [3331])
+        self.assertEqual(ft2.batch_calls, [])
+        self.assertIn("board/3331.tsv", ft2.files)
+
+    def test_j_single_archive_keeps_concurrent_rounds(self):
+        # 无 batch_archive 的传输走逐行回退：删原件 CAS 撞 409
+        # 后重读合并重写副本，不拿新 sha 直接删吞 rounds。
+        snap = done_row()
+        fresh = done_row(meta=snap["meta"]
+                         + ";rounds=1;rounds_src=c7716516523%3D1")
+
+        class SingleRemote(ArchiveRemote):
+            batch_archive = None
+
+        ft = SingleRemote(
+            {"board/3331.tsv": (teamlib.dump_row(fresh), "sha-rounds")})
+        # BoardWriter 以 getattr 判 batch 能力：None 视为不具备
+        res = iolive.BoardWriter(ft).apply(
+            [archive_action()], [snap],
+            {"board/3331.tsv": "sha-snap"}, NOW)
+        self.assertEqual(res["archived"], [3331])
+        self.assertEqual(res["failed"], [])
+        self.assertNotIn("board/3331.tsv", ft.files)
+        meta = teamlib.parse_meta(ft.archived()["meta"])
+        self.assertEqual(meta["rounds"], "1")
 
 
 if __name__ == "__main__":

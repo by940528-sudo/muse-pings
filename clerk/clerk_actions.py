@@ -2871,7 +2871,14 @@ def apply_shadow(actions, repo_root, rows, now):
     writer.simulate_file_deletes = True  # 影子只模拟删 transfer，不动真文件
     writer.archived_ids = teamlib.archived_ids_in_dir(
         os.path.join(repo_root, "board-shadow-archive"))
-    result = writer.apply(actions, rows, {}, now)
+    # 归档 snapshot sha 核对（板行 3354）：影子行快照与影子板
+    # 文件同源，sha 由影子板文件本地现算，与 live 同口径；
+    # 不给 sha 时归档行会 fail-closed 进 failed、影子失真。
+    result = writer.apply(
+        actions, rows,
+        iolive.snapshot_shas(os.path.join(repo_root, "board-shadow"),
+                             prefix="board-shadow"),
+        now)
     drafts_dir = os.path.join(repo_root, "clerk-drafts")
     os.makedirs(drafts_dir, exist_ok=True)
     n = 0

@@ -695,12 +695,16 @@ def main(argv=None):
             def delete_contents(self, repo, path, message, sha=None):
                 return team_transport.delete_contents(repo, path, message, sha)
 
-            def batch_archive(self, repo, entries, message):
+            def batch_archive(self, repo, entries, message,
+                              expect_shas=None):
                 # 整批归档一次 tree/commit 落 main（板行 3268）：
                 # 板正本在 main、写板凭据同 put_contents 口径；
-                # 5 次 REST/批，rest_delta 打点经 _request 自动分桶。
+                # expect_shas 为 snapshot sha 核对（板行 3354），
+                # 带核对时 6 次 REST/批，rest_delta 打点经
+                # _request 自动分桶。
                 return team_transport.batch_commit(
-                    repo, "main", entries, message)
+                    repo, "main", entries, message,
+                    expect_shas=expect_shas)
 
             def get_contents(self, repo, path):
                 """重读现行文件（iolive 冲突重试用）：Contents GET ->
