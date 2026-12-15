@@ -81,7 +81,7 @@ def _row_line(row):
 # 待合入」不是待审，套 review 的「认领后先留接审」会把首审/终审
 # 误导回接审；second-review 明示须不同人。
 _SUBTYPE_HINTS = {
-    "merge-ready": "审查已通过，合入目标分支并删源分支读回",
+    "merge-ready": "审查已通过，跑 team merge 正门合入目标分支（核 verdict 链＋merge-trace＋删源分支读回，禁止直调 merge API/gh merge-pr）",
     "second-review": "待第二审（须与作者/首审不同人），认领后先留接审、只审当前头",
     "touches-overlap": "与先到单 touches 重叠，协调合并序或改范围",
     "merge-conflict": "先合入目标分支解冲突再推新头",
