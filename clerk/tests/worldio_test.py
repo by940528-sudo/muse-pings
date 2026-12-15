@@ -42,6 +42,7 @@ class FakeApi:
         self.fail_pulls = False
         self.fail_commits = False
         self.mergeable_state = "clean"
+        self.commit_message = ""
 
     def __call__(self, method, repo, path):
         self.calls.append((repo, path))
@@ -74,7 +75,8 @@ class FakeApi:
         if base.startswith("commits/"):
             if self.fail_commits:
                 return 500, {"message": "boom"}
-            return 200, {"commit": {"committer": {
+            return 200, {"commit": {"message": self.commit_message,
+                                    "committer": {
                 "date": "2026-12-13T00:30:00Z"}}}
         if base.endswith("/comments"):
             return 200, self.comments
@@ -126,6 +128,17 @@ class FetchFactsTest(unittest.TestCase):
         self.assertEqual(pr["checks"][0]["conclusion"], "success")
         self.assertEqual(got["facts"]["ci_writeback"], [])
         self.assertEqual(got["degraded"], [])
+
+    def test_head_pusher_from_commit_message(self):
+        # 板行 3462：头提交署名进事实面 head_pusher（作者
+        # bai2、解冲突推头者 bai9 不同人）；无署名留空未知。
+        self.api.commit_message = "merge main 解冲突\n\nAgent: bai9\n"
+        pr = self.fetch()["facts"]["prs"][0]
+        self.assertEqual(pr["author"], "bai2")
+        self.assertEqual(pr["head_pusher"], "bai9")
+        self.api.commit_message = "无署名提交"
+        pr = self.fetch()["facts"]["prs"][0]
+        self.assertEqual(pr["head_pusher"], "")
 
     def test_incremental_boundary_dedup_zero_supplement(self):
         first = self.fetch()
@@ -244,7 +257,8 @@ class FetchFactsTest(unittest.TestCase):
         complete = {"state": "open", "head_sha": "abc",
                     "head_branch": "work/bai2/x", "base_ref": "main",
                     "head_pushed_at": "2026-12-13T00:30:00Z",
-                    "mergeable": "clean", "verdicts": []}
+                    "mergeable": "clean", "verdicts": [],
+                    "head_pusher": "bai2"}
         self.assertFalse(worldio._pr_incomplete(complete))
         for field, empty in [("head_sha", ""), ("head_branch", ""),
                              ("base_ref", ""), ("head_pushed_at", ""),
@@ -253,6 +267,9 @@ class FetchFactsTest(unittest.TestCase):
             pr = dict(complete, **{field: empty})
             self.assertTrue(worldio._pr_incomplete(pr), field)
             self.assertIn(field, worldio._pr_missing(pr))
+        legacy = dict(complete); del legacy["head_pusher"]
+        self.assertTrue(worldio._pr_incomplete(legacy))
+        self.assertIn("head_pusher", worldio._pr_missing(legacy))
         closed = dict(complete, state="closed", mergeable="unknown")
         self.assertFalse(worldio._pr_incomplete(closed))
 

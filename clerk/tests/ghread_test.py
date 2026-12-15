@@ -86,6 +86,32 @@ class VerdictTest(unittest.TestCase):
         self.assertIsNone(ghread.entity_verdicts(fake_api({}), "exp#16"))
 
 
+class PrReviewFactsTest(unittest.TestCase):
+    def test_head_pusher_from_commit_agent_line(self):
+        # 板行 3462：头提交 Agent 行署名即推头者机读事实；
+        # 作者取 PR 正文 Agent 行，两者不同人。
+        api = fake_api({
+            ("by940528-sudo/muse-ops", "pulls/465"): (200, {
+                "state": "open", "title": "[规范] x",
+                "body": "Agent: bai0\n正文",
+                "html_url": "https://example.invalid/465",
+                "head": {"sha": "9db6775e6d03"}}),
+            ("by940528-sudo/muse-ops", "issues/465/comments"):
+                (200, []),
+            ("by940528-sudo/muse-ops", "commits/9db6775e6d03"):
+                (200, {"commit": {
+                    "message": "merge main 解冲突\n\nAgent: bai2\n",
+                    "committer": {"date": "2026-12-15T07:18:03Z"}}}),
+        })
+        pr = ghread.pr_review_facts(api, "ops#465", [])
+        self.assertEqual(pr["author"], "bai0")
+        self.assertEqual(pr["head_pusher"], "bai2")
+
+    def test_not_pr_distinguished_from_failure(self):
+        pr = ghread.pr_review_facts(fake_api({}), "ops#116", [])
+        self.assertTrue(pr["not_pr"])
+
+
 class XRepoShapeTest(unittest.TestCase):
     def test_snapshot_shape(self):
         def api(method, repo, path):

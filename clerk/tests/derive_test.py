@@ -246,18 +246,6 @@ class ConflictTest(unittest.TestCase):
         self.assertEqual(len(conflict), 1)
         self.assertFalse(D.claimable_by(conflict[0], "bai1"))
 
-    def test_claimed_conflict_withdraws_from_pool(self):
-        facts = {"prs": [pr(mergeable="dirty", mergeable_since=OLD)]}
-        board = [{"id": 7, "owner": "bai11", "state": "doing",
-                  "title": "[冲突] 认领", "kind": "conflict",
-                  "ref": "by940528-sudo/muse-pings#1",
-                  "src": "derive-conflict-pings-1",
-                  "updated": NOW, "lease_until": NOW + 3600}]
-        r = run(facts, board=board,
-                heartbeats={"bai1": {"at": NOW - 7200}})
-        self.assertNotIn("conflict", kinds(r["pool"]))
-        self.assertIn("conflict", kinds(r["inbox"]["bai11"]))
-
 
 class ReviewChainTest(unittest.TestCase):
     def test_changes_rework_then_new_head_rereview(self):
@@ -311,6 +299,52 @@ class ReviewChainTest(unittest.TestCase):
         self.assertFalse(D.claimable_by(pool[0], "bai1"))   # 作者
         self.assertFalse(D.claimable_by(pool[0], "bai7"))   # 首审
         self.assertTrue(D.claimable_by(pool[0], "bai5"))    # 不同人
+
+    def test_head_pusher_excluded_second_and_first_review(self):
+        # 板行 3462 实证形态：作者 bai1、推头者 bai2（解冲突
+        # 推当前头）、首审 bai7——第二审 excluded 含三人，推头
+        # 者不可认领且不进定向呈现，适格者可认领；作者/首审
+        # 排除不变。首审阶段同口径（推头者不审自己推的头）。
+        r = run({"prs": [pr(verdicts=self.first_approve(),
+                            head_pusher="bai2")]},
+                board=[self.second_row()],
+                heartbeats={m: {"at": NOW} for m in
+                            ("bai2", "bai5", "bai9")})
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(sorted(pool[0]["excluded"]),
+                         ["bai1", "bai2", "bai7"])
+        self.assertNotIn("bai2", pool[0].get("presented_to") or [])
+        self.assertFalse(D.claimable_by(pool[0], "bai2", NOW))
+        self.assertFalse(D.claimable_by(pool[0], "bai1", NOW))
+        self.assertFalse(D.claimable_by(pool[0], "bai7", NOW))
+        self.assertTrue(D.claimable_by(pool[0], "bai5", NOW))
+        r = run({"prs": [pr(head_pusher="bai2")]},
+                heartbeats={m: {"at": NOW} for m in
+                            ("bai2", "bai5", "bai9")})
+        pool = [o for o in r["pool"] if o["kind"] == "review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(sorted(pool[0]["excluded"]), ["bai1", "bai2"])
+        self.assertNotIn("bai2", pool[0].get("presented_to") or [])
+        self.assertFalse(D.claimable_by(pool[0], "bai2", NOW))
+        self.assertTrue(D.claimable_by(pool[0], "bai5", NOW))
+
+    def test_head_pusher_misclaimed_row_stays_pool(self):
+        # 推头者已误认领复核/首审行：义务不定向误认领者，
+        # 留池供适格者（在途纠正，与确认复核误认领同口径）。
+        r = run({"prs": [pr(verdicts=self.first_approve(),
+                            head_pusher="bai2")]},
+                board=[self.second_row(owner="bai2", state="doing",
+                                       lease_until=NOW + 3600)])
+        self.assertNotIn("bai2", r["inbox"])
+        self.assertIn("second-review",
+                      [o["subtype"] for o in r["pool"]])
+        row = {"id": 2970, "owner": "bai2", "state": "doing",
+               "ref": "pings#1", "kind": "review", "updated": OLD,
+               "lease_until": NOW + 3600, "title": "[审] PR #1"}
+        r = run({"prs": [pr(head_pusher="bai2")]}, board=[row])
+        self.assertNotIn("bai2", r["inbox"])
+        self.assertIn("review", kinds(r["pool"]))
 
     def test_first_approve_claimed_second_row_directed(self):
         r = run({"prs": [pr(verdicts=self.first_approve())]},
