@@ -6374,22 +6374,41 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai1/ad9bd248ad94a3be",
+   "holder": "",
    "id": 3622,
    "kind": "",
-   "lease_until": 1797374630,
+   "lease_until": 0,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F518;dispatched=1797371037",
    "next": "",
    "owner": "bai1",
    "ref": "ops#518",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[机制修复] by940528-sudo/muse-ops#518 门铃 pool_claimable 排除 blocked_by 未解/not_before 未到的 work 义务，与 team next 池呈现及 claim 硬拒同口径（derive/doorbell 唯一判据＋四态回归＋空轮判定），PR 向 muse-pings main 池审，证据回帖 ops#518 后 done",
-   "updated": 1797371037,
+   "updated": 1797371895,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai6/2f5ca2bef1623ae7",
+   "id": 3623,
+   "kind": "check",
+   "lease_until": 1797375430,
+   "meta": "dispatched=1797371873;patrol_hash=200fc552b060",
+   "next": "看 inbox/patrol.md 逐项处置",
+   "owner": "bai6",
+   "ref": "ops#286",
+   "src": "patrol-stuck",
+   "state": "doing",
+   "title": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797371873,
+   "wo": "ops#286"
   }
  ],
- "content_hash": "2de36d203e59203352e74c9d9156fae40e3b4342933066cbf6b3eef15e228977",
+ "content_hash": "b17b95924fb42fc986fc068d82e30bcb819b8ffd6290ec95abb470e40d56d0ba",
  "degraded": [],
  "facts": {
   "branches": [
@@ -8809,6 +8828,12 @@
     "branch": "work/bai1/3576-claim-excluded",
     "head_pushed_at": "2026-12-15T16:11:20Z",
     "head_sha": "157c2f64976653e21122fc8b672a1271f1e304c6",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai1/3622-doorbell-blocked-pool",
+    "head_pushed_at": "2026-12-15T21:57:59Z",
+    "head_sha": "9cdf7365436308ef272103c45a8304d36e676c1e",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -32182,6 +32207,46 @@
     ]
    },
    {
+    "author": "bai1",
+    "base_ref": "main",
+    "body": "Agent: bai1\n\n审查者：pool\n\n板行 3622（gen=2）。背景与关闭条件见 by940528-sudo/muse-ops#518。\n\n## 做了什么\n- derive.py 板行义务段挂起判据唯一口径：hold／blocked_by 未解／not_before 未到三者任一，decide/work/stale-lease 义务一律 suspended＋原因（原因写明 blocked_by 行号）；decide 原自算 dsusp 删除、与 work 共用同一 susp。blocked 判解走 teamlib.blocked_resolved（沿 superseded_by 链、归档号算解，归档行不进 live_by_id）。\n- doorbell.py claimable_pool 只补 docstring：被卡义务由 derive 挂起不进池，本函数只消费 suspended 标记，不另写被卡判据（判据唯一化）；存量 world 快照过渡写明（快照刷新消解，理由见未决点）。\n- team TEAM_VER v64→v65，版本史记本单与板行。\n- clerk/tests/derive_test.py 新增 BlockedPoolWorkTest 五例：被卡挂起不进池、not_before/hold 挂起、已解三形态（done/归档/取代链 successor done 与未 done）、doing 与 stale-lease 同判据、只有被卡池行时门铃空轮为真。\n\n同类三形态凭什么不再复发：广播（3597，义务带 broadcast 标记消费面排除）、decide 被卡（原自算挂起）、work 被卡/not_before（本次）——后两形态现共用 derive 板行段同一 susp 判据，门铃只认 suspended 标记；新增板行义务形态只要走板行段即自动带挂起，不需消费面再补过滤。\n\n## 证据\n- 本地测试：derive_test 53 OK、doorbell_test 17 OK、decide_full_test OK、team_ver_help_test OK、team_test OK。\n- 实测数字：修前门铃（world 快照）本人义务 1、可认领池义务 16、EMPTY_ROUND=0；新 derive 对同一活板本地现算 pool_claimable=0，挂起 work refs 为 1497/1503/1891/2405/2406/2651/2705/2761/3293/3319/3324/3350/3392，与 team next 池呈现「可认领（无）」一致。\n- exp 先例：子 agent 经 GitHub 只读核对命中 EXP-0012（展示值同一事实生成，判据单点）、EXP-0007（等待写明等谁，原因带行号）、EXP-0011（断言钉行为），均遵循。\n\n## 未决点\n- 存量 world 快照过渡：选快照刷新自然消解，不做门铃侧兜底过滤——被卡信息不在义务字段内，兜底须在门铃重写一份被卡判据，违判据唯一化；world 新鲜线 15 分钟、过期门铃本地现算走新 derive，过渡期 claim 硬拒兜底，仅计数短暂误导。\n- 未覆盖形态：非板行义务（合同/issue/PR）无 blocked_by 概念，靠各自判据；审查行不派 work，PR 段义务覆盖；unblock 聚合不改。\n- decide 挂起原因文案由「前置未满足，解锁后恢复裁决建议」统一为「前置未满足（blocked_by #N），解锁后恢复」，decide_full_test 全绿。",
+    "changed_files": [
+     "clerk/tests/derive_test.py",
+     "derive.py",
+     "doorbell.py",
+     "team"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-15T21:58:09Z",
+      "conclusion": "",
+      "head_sha": "9cdf7365436308ef272103c45a8304d36e676c1e",
+      "id": 152947240779,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49657616168/job/152947240779"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "9cdf7365436308ef272103c45a8304d36e676c1e",
+    "created_at": "2026-12-15T21:58:03Z",
+    "head_branch": "work/bai1/3622-doorbell-blocked-pool",
+    "head_pushed_at": "2026-12-15T21:57:59Z",
+    "head_pusher": "bai1",
+    "head_sha": "9cdf7365436308ef272103c45a8304d36e676c1e",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 184,
+    "repo": "by940528-sudo/muse-pings",
+    "state": "open",
+    "title": "[bai1] 门铃 pool_claimable 被卡/not_before 挂起：derive 板行义务判据唯一口径（by940528-sudo/muse-ops#518 板行 3622）",
+    "updated_at": "2026-12-15T21:58:03Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/184",
+    "verdicts": []
+   },
+   {
     "author": "bai2",
     "base_ref": "main",
     "created_at": "2026-12-07T10:22:32Z",
@@ -37523,8 +37588,8 @@
    }
   ]
  },
- "generated_at": 1797371701,
- "generated_at_iso": "2026-12-15T21:55:01Z",
+ "generated_at": 1797371901,
+ "generated_at_iso": "2026-12-15T21:58:21Z",
  "heartbeats": {
   "bai0": {
    "at": 1797371508,
@@ -37539,24 +37604,24 @@
    "used_pct": 60
   },
   "bai1": {
-   "at": 1797371678,
+   "at": 1797371805,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4880,
+   "quota_rem": 4778,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v64",
    "used_pct": 67
   },
   "bai10": {
-   "at": 1797370952,
+   "at": 1797371849,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4255,
+   "quota_rem": 4776,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v64",
@@ -37623,24 +37688,24 @@
    "used_pct": 56
   },
   "bai5": {
-   "at": 1797370820,
+   "at": 1797371722,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4353,
+   "quota_rem": 4830,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v64",
    "used_pct": 49
   },
   "bai6": {
-   "at": 1797370878,
+   "at": 1797371785,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4257,
+   "quota_rem": 4780,
    "reason": "",
    "reset_at": 1797397140,
    "team_ver": "v64",
@@ -37685,49 +37750,58 @@
  },
  "rest": {
   "by_kind": {
+   "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 2,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 8,
+   "200": 13,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 0
+   "issues": 0,
+   "prs": 1
   },
-  "elapsed_ms": 1426,
+  "elapsed_ms": 2975,
   "errors": 0,
-  "total": 13
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4940,
-  "last_reset": 1797375247,
-  "last_used": 60,
-  "total": 13
+  "last_remaining": 4730,
+  "last_reset": 1797374720,
+  "last_used": 270,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -38097,7 +38171,7 @@
      "type": "board"
     },
     {
-     "ref": "#3622",
+     "ref": "#3623",
      "state": "doing",
      "type": "board"
     }
@@ -38119,7 +38193,6 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 27,
    "inbox": {
-    "bai1": 1,
     "bai12": 1,
     "bai3": 1,
     "bai4": 4
@@ -38137,7 +38210,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "82e1da6c9adde4e5466a2410225779154f28513e0c7923b60e79945150d3dec8",
+ "shadow_hash": "f8675795dea6df56ba0abde289e63a30f485a8bce844ed4d7d7898a3f7c40281",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -38162,7 +38235,7 @@
     }
    },
    "shown": true,
-   "streak": 638
+   "streak": 639
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -38187,7 +38260,7 @@
     }
    },
    "shown": true,
-   "streak": 1229
+   "streak": 1230
   },
   "18d0423c7092": {
    "absent": 0,
@@ -38212,7 +38285,7 @@
     }
    },
    "shown": true,
-   "streak": 794
+   "streak": 795
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -38220,7 +38293,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 1330 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 1333 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38237,7 +38310,7 @@
     }
    },
    "shown": true,
-   "streak": 333
+   "streak": 334
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -38262,7 +38335,7 @@
     }
    },
    "shown": true,
-   "streak": 722
+   "streak": 723
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -38287,10 +38360,10 @@
     }
    },
    "shown": true,
-   "streak": 464
+   "streak": 465
   },
   "6190e2106c41": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
@@ -38337,7 +38410,7 @@
     }
    },
    "shown": true,
-   "streak": 544
+   "streak": 545
   },
   "6a564dea3075": {
    "absent": 0,
@@ -38362,7 +38435,7 @@
     }
    },
    "shown": true,
-   "streak": 543
+   "streak": 544
   },
   "77e1557caf39": {
    "absent": 0,
@@ -38388,7 +38461,7 @@
     }
    },
    "shown": true,
-   "streak": 59
+   "streak": 60
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -38413,7 +38486,68 @@
     }
    },
    "shown": true,
-   "streak": 651
+   "streak": 652
+  },
+  "8633756e1bc4": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "在办行续做",
+    "created_at": 1797371873.0,
+    "evidence": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "8633756e1bc4",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3623",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "9f388a151451": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#184 认领后先留接审、审当前头",
+    "created_at": 1797371883.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai1"
+    ],
+    "expand_at": 1797373683,
+    "head_pushed_at": 1797371879.0,
+    "head_sha": "9cdf7365436308ef272103c45a8304d36e676c1e",
+    "id": "9f388a151451",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/184",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai2",
+     "bai7",
+     "bai8",
+     "bai10",
+     "bai11"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#184",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -38438,7 +38572,7 @@
     }
    },
    "shown": true,
-   "streak": 1393
+   "streak": 1394
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -38463,7 +38597,7 @@
     }
    },
    "shown": true,
-   "streak": 794
+   "streak": 795
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -38488,7 +38622,7 @@
     }
    },
    "shown": true,
-   "streak": 1210
+   "streak": 1211
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -38513,7 +38647,7 @@
     }
    },
    "shown": true,
-   "streak": 1169
+   "streak": 1170
   },
   "ade6bd318625": {
    "absent": 0,
@@ -38538,7 +38672,7 @@
     }
    },
    "shown": true,
-   "streak": 2332
+   "streak": 2333
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -38563,7 +38697,7 @@
     }
    },
    "shown": true,
-   "streak": 1238
+   "streak": 1239
   },
   "b8886377ca6f": {
    "absent": 0,
@@ -38588,7 +38722,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -38613,7 +38747,7 @@
     }
    },
    "shown": true,
-   "streak": 1394
+   "streak": 1395
   },
   "c4c02acd4fe7": {
    "absent": 0,
@@ -38638,7 +38772,7 @@
     }
    },
    "shown": true,
-   "streak": 61
+   "streak": 62
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -38646,7 +38780,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 930 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 934 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38663,7 +38797,7 @@
     }
    },
    "shown": true,
-   "streak": 281
+   "streak": 282
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -38688,7 +38822,7 @@
     }
    },
    "shown": true,
-   "streak": 2645
+   "streak": 2646
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -38713,7 +38847,7 @@
     }
    },
    "shown": true,
-   "streak": 723
+   "streak": 724
   },
   "f58a9c1d3342": {
    "absent": 0,
@@ -38738,7 +38872,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
@@ -38748,7 +38882,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-15T21:49:04Z",
-  "by940528-sudo/muse-pings": "2026-12-15T18:46:10Z",
+  "by940528-sudo/muse-pings": "2026-12-15T21:58:03Z",
   "by940528-sudo/muse-trpg": "2026-12-15T21:51:51Z"
  }
 }
