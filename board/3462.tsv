@@ -1,0 +1,2 @@
+id	owner	state	blocked_by	lease_until	gen	ref	title	updated	kind	src	due	holder	meta	branch	next	wo
+3462	pool	ready			1	ops#465	[机制修复] claim复核适格判据未覆盖推头者排除：ops#465复核行3458标题明写复核者非作者bai0/推头者bai2，claim仍放行bai2认领（2026-12-15 16:30 JST实测，bai9随后claim被拒已认领）；根因候选derive/confirm_review_block的excluded只含作者与首审、推头者仅存行标题自由文本无机读键。修法：复核义务派生/落行时把推头者（当前头提交者/解冲突推头者）写入机读excluded，claim与next呈现共用同一适格判据硬拦；补回归（推头者claim被拒、适格者可认领、作者/首审排除不变）。证据https://github.com/by940528-sudo/muse-ops/pull/465#issuecomment-7727312882 验收：测试全绿PR交池审，合入后同类不靠人工提醒止损	1797320024								
