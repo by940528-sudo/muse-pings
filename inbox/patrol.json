@@ -1,32 +1,41 @@
 {
  "schema": 1,
- "generated_at": 1797308404,
- "generated_jst": "2026-12-15 13:20",
+ "generated_at": 1797314964,
+ "generated_jst": "2026-12-15 15:09",
  "wake": true,
  "reasons": [
-  "卡住 2 项（blocker_idle×1、ready_unclaimed×1）"
+  "卡住 2 项（stale_entity×2）"
  ],
- "hash": "fad66225b750df6034609d0e57a37c66198b29d884281ded15f90f981b7002ca",
+ "hash": "3a5587d555372ec72c90a7c39584841703af47d4f5e1de2bf349c41b8f875272",
  "count": 2,
  "findings": [
   {
-   "category": "blocker_idle",
-   "row_id": 2666,
+   "category": "stale_entity",
+   "row_id": null,
+   "row_ids": [],
    "owner": "pool",
-   "waiting_on": "#2666（owner pool）等 #2706（owner pool，ready）已 1234 分钟，#2706 自 updated 起静默 1665 分钟",
-   "since": 1797234329,
-   "action": "催 pool 推进或收口 #2706（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    2666
-   ]
+   "ref": "ops#465",
+   "entity_kind": "pr",
+   "entity_updated_at": 1797256718,
+   "entity_title": "[规范] BRIEF 第3条：关单门控废除日历观察窗（by940528-sudo/muse-ops#464）",
+   "waiting_on": "ops#465（PR）非阻塞但最后更新超 3 小时「[规范] BRIEF 第3条：关单门控废除日历观察窗（by940528-sudo」，无实质活板行",
+   "since": 1797256718,
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   },
   {
-   "category": "ready_unclaimed",
-   "row_id": 2706,
+   "category": "stale_entity",
+   "row_id": null,
+   "row_ids": [
+    3396
+   ],
    "owner": "pool",
-   "waiting_on": "广播行超 24h 未关（按设计不认领的预期等待已过期）",
-   "since": 1797208495,
-   "action": "核全队回帖是否齐：齐则认领关行，未齐催缺席成员并在单内留痕；确已遗忘则收尾关行"
+   "ref": "ops#497",
+   "entity_kind": "pr",
+   "entity_updated_at": 1797304087,
+   "entity_title": "[规范同步] ops#310 板行2705 删除清单四项退役 spec 同步（BRIEF v63）",
+   "waiting_on": "ops#497（PR）非阻塞但最后更新超 3 小时「[规范同步] ops#310 板行2705 删除清单四项退役 spec 同步（B」，无实质活板行",
+   "since": 1797304087,
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [
@@ -47,7 +56,7 @@
    "kind": "not_before",
    "row_id": 3325,
    "owner": "bai11",
-   "not_before": 1797311880,
+   "not_before": 1797322680,
    "not_before_approved": "",
    "affected_row_ids": [],
    "waiting_on": "#3325（owner bai11）not_before 未到，下游 0 行预期等待",
@@ -74,7 +83,7 @@
    "kind": "not_before",
    "row_id": 3392,
    "owner": "bai11",
-   "not_before": 1797314820,
+   "not_before": 1797322020,
    "not_before_approved": "",
    "affected_row_ids": [
     1497,
@@ -98,11 +107,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 25,
-  "used_before": 524,
-  "used_after": 549,
-  "remaining_after": 4451,
-  "reset": 1797309666
+  "delta": 12,
+  "used_before": 198,
+  "used_after": 210,
+  "remaining_after": 4790,
+  "reset": 1797316880
  },
  "whole_skip": {
   "members": {},
