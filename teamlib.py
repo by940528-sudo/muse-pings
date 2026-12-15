@@ -688,15 +688,29 @@ def row_decider(row):
     return d if re.fullmatch(MEMBER_SHAPE, d or "") else ""
 
 
-def decide_block(row, me):
+def effective_decider(row, contract_decider=""):
+    """decide 行有效专属裁决者：meta decider 优先；无标识存量行
+    回退 ref 单机读合同 decider（与 derive 呈现同判据，板行 3502）。
+    合同 decider 只认合法 bai 代号（pool/user 不算专属，与 derive
+    _contract_decider 同口径）。"""
+    d = row_decider(row)
+    if d:
+        return d
+    c = contract_decider or ""
+    return c if re.fullmatch(MEMBER_SHAPE, c) else ""
+
+
+def decide_block(row, me, contract_decider=""):
     """decide 行认领门（唯一判据，claim/next 池呈现/derive 共用）：
-    带 meta decider 的专属行只有 decider 本人可认领（A5）；其余
-    当事人（parties＋src＋author）回避。me 被拦返回理由，否则 None。"""
+    专属行（meta decider，或无标识时回退合同 decider，板行 3502）
+    只有 decider 本人可认领（A5）；其余当事人（parties＋src＋
+    author）回避。me 被拦返回理由，否则 None。"""
     if (row or {}).get("kind") != "decide":
         return None
-    decider = row_decider(row)
+    decider = effective_decider(row, contract_decider)
     if decider and me != decider:
-        return (f"#{row['id']} 是 decider={decider} 专属 decide 行，"
+        src = "" if row_decider(row) else "（行面无 meta decider，合同 decider 回退判据）"
+        return (f"#{row['id']} 是 decider={decider} 专属 decide 行{src}，"
                 f"你（{me}）不是 decider，认领门硬拦截：claim 拒绝。"
                 f"专属裁决只由 {decider} 本人认领裁定，不进池代裁、"
                 f"不走到期默认。")
