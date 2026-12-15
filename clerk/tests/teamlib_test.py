@@ -261,6 +261,35 @@ class KindAndReviewTest(unittest.TestCase):
         self.assertIsNone(teamlib.second_review_mark_warning(
             "work", "[实施] 二审标记整类修法"))
 
+    def test_review_ref_title_mismatch(self):
+        # 板行 3611：审查行 ref 与标题 PR 号不一致硬拒判据
+        m = teamlib.review_ref_title_mismatch
+        # 实证形态：ref ops#515、标题全称 ops#517
+        err = m("review", "ops#515",
+                "[复核] by940528-sudo/muse-ops#517 规范变更大件复核")
+        self.assertIn("ops#515", err)
+        self.assertIn("muse-ops#517", err)
+        # 一致放行：全称/短名/仓名+PR/裸 PR 四写法
+        self.assertIsNone(m("review", "ops#517",
+                            "[复核] by940528-sudo/muse-ops#517 复核"))
+        self.assertIsNone(m("review", "ops#517", "[复核] ops#517 复核"))
+        self.assertIsNone(m("review", "pings#140",
+                            "[审] muse-pings PR #140 需二审"))
+        self.assertIsNone(m("review", "pings#140", "[审] PR #140"))
+        # 不一致拒：仓名+PR、裸 PR、跨仓同号
+        self.assertIsNotNone(m("review", "pings#141",
+                               "[审] muse-pings PR #140"))
+        self.assertIsNotNone(m("review", "ops#515", "[复核] PR #517"))
+        self.assertIsNotNone(m("review", "ops#517",
+                               "[复核] muse-pings#517 复核"))
+        # 标题含一致引用时提及他 PR 不误伤；无引用无从比对放行
+        self.assertIsNone(m("review", "ops#517",
+                            "[复核] ops#517 与 pings#179 同占版号"))
+        self.assertIsNone(m("review", "ops#517", "[复核] 只审当前头"))
+        # kind 空但标题呈审查形态同受守卫；非审查行不拦
+        self.assertIsNotNone(m("", "ops#515", "[复核] ops#517"))
+        self.assertIsNone(m("work", "ops#515", "[实施] ops#517 落地"))
+
 
 
 class RouteLinesTest(unittest.TestCase):

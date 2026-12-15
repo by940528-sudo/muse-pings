@@ -360,6 +360,62 @@ def second_review_mark_warning(kind, title):
             "（板行 3117）")
 
 
+# add/retype 造审查行入口守卫（板行 3611）：审查行 ref 与标题内
+# PR 号不一致时落行前硬拒——实证板行 3609 ref 误写 ops#515、标题
+# 为 ops#517 复核，claim 按 ref 现查硬拒、行落板即死，靠 supersedes
+# 跨 ref 取代为 3610 才恢复。判据唯一正本在此，team add 与 team
+# retype 转 review 同调，不另写条件。标题引用识别覆盖全称
+# （by940528-sudo/muse-ops#517）、仓名/短名（muse-ops#517、
+# ops#517）、仓名+PR（muse-pings PR #140）与裸 PR #N 四种写法；
+# 标题含与 ref 一致的引用即放行（正文提及他 PR 不误伤），标题无
+# 任何引用无从比对亦放行；只有「标题引用全与 ref 不一致」才拒，
+# 拒绝明示 ref 与标题两处号码。kind 空但标题呈审查行形态的手工
+# 行同受守卫，不许漏带 --kind 绕过（同板行 2318 口径）。
+_TITLE_REF_RE = None
+
+
+def _title_ref_re():
+    global _TITLE_REF_RE
+    if _TITLE_REF_RE is None:
+        tokens = sorted(_REPO_TOKEN, key=len, reverse=True)
+        alt = "|".join(re.escape(t) for t in tokens)
+        _TITLE_REF_RE = re.compile(
+            r"(?<![A-Za-z0-9_-])(?:"
+            + re.escape(ACCOUNT_LOGIN) + r"/)?(" + alt + r")"
+            r"(?:\s*PR)?\s*#(\d+)"
+            r"|(?<![A-Za-z0-9_-])PR\s*#(\d+)",
+            re.IGNORECASE)
+    return _TITLE_REF_RE
+
+
+def review_ref_title_mismatch(kind, ref, title):
+    """审查行 ref 与标题内 PR 号不一致 -> 拒绝理由；一致/无从
+    比对 -> None。"""
+    if not is_review_row({"kind": kind or "", "title": title or ""}):
+        return None
+    parsed = parse_ref(ref)
+    if parsed is None:
+        return None
+    want_short, want_num = parsed
+    found = []          # (仓短名或 None, 号, 原文)
+    for m in _title_ref_re().finditer(title or ""):
+        if m.group(1):
+            short = _REPO_TOKEN.get(m.group(1).lower())
+            found.append((short, int(m.group(2)), m.group(0)))
+        else:
+            found.append((None, int(m.group(3)), m.group(0)))
+    if not found:
+        return None
+    for short, num, _raw in found:
+        if num == want_num and short in (None, want_short):
+            return None
+    shown = "、".join(raw for _s, _n, raw in found)
+    return (f"审查行 ref {normalize_ref(ref)} 与标题内 PR 号不一致"
+            f"（标题引用：{shown}），落板后 claim 按 ref 现查必硬拒"
+            "成死行；请核对后改 --ref 或标题使两处号码一致再落"
+            "（板行 3611）")
+
+
 def live_first_review_rows(rows, ref, exclude_ids=()):
     """同 ref 未 done 一审行（ref 先规范化：trpg#372 与
     muse-trpg#372、by940528-sudo/muse-trpg#372 同判；跨仓同号
