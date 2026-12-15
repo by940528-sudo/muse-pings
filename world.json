@@ -39700,8 +39700,8 @@
    }
   ]
  },
- "generated_at": 1797344445,
- "generated_at_iso": "2026-12-15T14:20:45Z",
+ "generated_at": 1797344467,
+ "generated_at_iso": "2026-12-15T14:21:07Z",
  "heartbeats": {
   "bai0": {
    "at": 1797336413,
@@ -39851,60 +39851,51 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 3,
-   "commits": 3,
    "contents": 7,
-   "issues": 6,
-   "pulls": 3
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 10,
-   "by940528-sudo/muse-pings": 5,
+   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-pings": 2,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 17,
+   "200": 8,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 3
+   "issues": 0,
+   "prs": 0
   },
-  "elapsed_ms": 3579,
+  "elapsed_ms": 3248,
   "errors": 0,
-  "total": 23
+  "total": 14
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
-   "clerk-pat|GET commits/{sha}@muse-ops": 2,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-ops": 2,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-ops": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "last_remaining": 1115,
+  "last_remaining": 1104,
   "last_reset": 1797345894,
-  "last_used": 3885,
-  "total": 23
+  "last_used": 3896,
+  "total": 14
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40357,9 +40348,11 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
+    "conflict": 1,
+    "decide": 1,
     "degraded": 1,
-    "re-review": 2,
-    "unblock": 4,
+    "re-review": 1,
+    "unblock": 5,
     "work": 24
    },
    "graph_edges": 31,
@@ -40367,11 +40360,12 @@
    "graph_unsatisfied": 28,
    "inbox": {
     "bai10": 1,
-    "bai11": 3,
+    "bai11": 4,
     "bai4": 5,
-    "bai7": 3
+    "bai7": 3,
+    "bai9": 2
    },
-   "obligations": 31,
+   "obligations": 33,
    "pool": 17,
    "proposals": {},
    "suspended": 1
@@ -40384,7 +40378,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "0fb8cf9bb63c3f22250c824837f5893ac68c5b0fb2d5e5875a461de1b8426644",
+ "shadow_hash": "217ad9d989f0b137b70dfda16cb9d9e420b7cf710fec9bcb591ebad95d1f79a3",
  "shadow_state": {
   "00eff3269404": {
    "absent": 0,
@@ -40407,7 +40401,7 @@
     }
    },
    "shown": true,
-   "streak": 55
+   "streak": 56
   },
   "01c10a2099ad": {
    "absent": 0,
@@ -40415,7 +40409,7 @@
     "assignee": null,
     "command": "池内认领处置（涉事成员除外）",
     "created_at": 1797336413.0,
-    "evidence": "心跳过期（133 分钟）",
+    "evidence": "心跳过期（134 分钟）",
     "excluded": [
      "bai0"
     ],
@@ -40432,7 +40426,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "07f6d9b862fd": {
    "absent": 0,
@@ -40462,8 +40456,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "088af11af955": {
    "absent": 0,
@@ -40486,33 +40480,7 @@
     }
    },
    "shown": true,
-   "streak": 2
-  },
-  "08c963c185cb": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai10",
-    "claimed_row": 3551,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797343803.0,
-    "evidence": "已认领审查（板行 3551，owner=bai10），已撤池",
-    "excluded": [
-     "bai3"
-    ],
-    "id": "08c963c185cb",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/176",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#176",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 11
+   "streak": 3
   },
   "09943794c461": {
    "absent": 0,
@@ -40535,7 +40503,7 @@
     }
    },
    "shown": true,
-   "streak": 481
+   "streak": 482
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -40558,7 +40526,7 @@
     }
    },
    "shown": true,
-   "streak": 1072
+   "streak": 1073
   },
   "18d0423c7092": {
    "absent": 0,
@@ -40581,7 +40549,7 @@
     }
    },
    "shown": true,
-   "streak": 637
+   "streak": 638
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -40604,7 +40572,7 @@
     }
    },
    "shown": true,
-   "streak": 176
+   "streak": 177
   },
   "289f01bf0431": {
    "absent": 0,
@@ -40640,7 +40608,7 @@
     }
    },
    "shown": true,
-   "streak": 70
+   "streak": 71
   },
   "30b4b6ae7fdd": {
    "absent": 0,
@@ -40663,7 +40631,7 @@
     }
    },
    "shown": true,
-   "streak": 128
+   "streak": 129
   },
   "41550067fbf0": {
    "absent": 0,
@@ -40686,7 +40654,7 @@
     }
    },
    "shown": true,
-   "streak": 127
+   "streak": 128
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -40709,7 +40677,7 @@
     }
    },
    "shown": true,
-   "streak": 565
+   "streak": 566
   },
   "462d7e107582": {
    "absent": 0,
@@ -40732,7 +40700,7 @@
     }
    },
    "shown": true,
-   "streak": 481
+   "streak": 482
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -40755,7 +40723,7 @@
     }
    },
    "shown": true,
-   "streak": 307
+   "streak": 308
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -40778,7 +40746,7 @@
     }
    },
    "shown": true,
-   "streak": 387
+   "streak": 388
   },
   "6a564dea3075": {
    "absent": 0,
@@ -40801,7 +40769,7 @@
     }
    },
    "shown": true,
-   "streak": 386
+   "streak": 387
   },
   "7199033e815d": {
    "absent": 0,
@@ -40809,7 +40777,7 @@
     "assignee": "bai9",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797344275.0,
-    "evidence": "卡住 1 件：板行 3507；最老已等 2 分钟",
+    "evidence": "卡住 1 件：板行 3507；最老已等 3 分钟",
     "excluded": [],
     "id": "7199033e815d",
     "kind": "unblock",
@@ -40823,8 +40791,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -40847,7 +40815,7 @@
     }
    },
    "shown": true,
-   "streak": 494
+   "streak": 495
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -40870,7 +40838,7 @@
     }
    },
    "shown": true,
-   "streak": 1236
+   "streak": 1237
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -40893,7 +40861,7 @@
     }
    },
    "shown": true,
-   "streak": 637
+   "streak": 638
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -40916,7 +40884,7 @@
     }
    },
    "shown": true,
-   "streak": 1053
+   "streak": 1054
   },
   "a8e373bb31d8": {
    "absent": 0,
@@ -40938,8 +40906,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -40962,7 +40930,7 @@
     }
    },
    "shown": true,
-   "streak": 1012
+   "streak": 1013
   },
   "ade6bd318625": {
    "absent": 0,
@@ -40985,7 +40953,7 @@
     }
    },
    "shown": true,
-   "streak": 2175
+   "streak": 2176
   },
   "b542eb5de982": {
    "absent": 0,
@@ -41008,7 +40976,7 @@
     }
    },
    "shown": true,
-   "streak": 95
+   "streak": 96
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -41031,7 +40999,7 @@
     }
    },
    "shown": true,
-   "streak": 1081
+   "streak": 1082
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -41054,7 +41022,7 @@
     }
    },
    "shown": true,
-   "streak": 1237
+   "streak": 1238
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -41062,7 +41030,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 476 分钟；阻塞行自身被 #3482 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 477 分钟；阻塞行自身被 #3482 卡住",
     "excluded": [],
     "id": "c74600ba97fc",
     "kind": "unblock",
@@ -41077,7 +41045,7 @@
     }
    },
    "shown": true,
-   "streak": 124
+   "streak": 125
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -41100,7 +41068,7 @@
     }
    },
    "shown": true,
-   "streak": 2488
+   "streak": 2489
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -41123,7 +41091,7 @@
     }
    },
    "shown": true,
-   "streak": 566
+   "streak": 567
   },
   "f928c56a3e3f": {
    "absent": 0,
@@ -41146,7 +41114,7 @@
     }
    },
    "shown": true,
-   "streak": 127
+   "streak": 128
   },
   "fa71fc52733a": {
    "absent": 0,
@@ -41169,7 +41137,7 @@
     }
    },
    "shown": true,
-   "streak": 128
+   "streak": 129
   },
   "ff4c87bc6254": {
    "absent": 0,
@@ -41192,7 +41160,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   }
  },
  "version": 1,
