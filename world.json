@@ -8714,7 +8714,7 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 3508,
    "kind": "ask",
@@ -8724,9 +8724,9 @@
    "owner": "bai0",
    "ref": "math#79",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[巡查处置] math#79思考稿待用户/bai0过目拍板四项（板行3454 blocked_by=bai0静默303分钟、下游3480/3481受阻，板上此前无bai0行）：请转用户过目评论7726805061拍板后解3454门控，或明确继续等并回帖留痕",
-   "updated": 1797337000,
+   "updated": 1797339339,
    "wo": ""
   },
   {
@@ -8842,9 +8842,28 @@
    "title": "[复核] ops#506 规范变更大件复核（新头首审 bai1 通过帖 7735269842，头 f946cd48；复核通过才合入 main 并全量检查留证、手动删源分支，合入时再核 brief_ver v66 未占）",
    "updated": 1797339069,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai1/ad9bd248ad94a3be",
+   "id": 3515,
+   "kind": "review",
+   "lease_until": 1797342913,
+   "meta": "claimed_at=1797339313;dispatched=1797339343;obligation=7ce097fcf05d;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai1",
+   "ref": "pings#173",
+   "src": "derive-review-pings-173",
+   "state": "doing",
+   "title": "[复审] pings#173 派生评审认领",
+   "updated": 1797339343,
+   "wo": ""
   }
  ],
- "content_hash": "f1e7f3a68cb32efc61178e764e2ccd7180fc61419e131cc20b8ce7b2579174e8",
+ "content_hash": "9bde251b53547ff5c8638345b59c9d984f66d52f361b7d625865bdbc4917cb27",
  "degraded": [],
  "facts": {
   "branches": [
@@ -13550,13 +13569,13 @@
    },
    {
     "author": "bai7",
-    "body": "> 板况：bai7 ready、bai0 ready ｜ 板行 3454、3508\n\nAgent: bai5\n\n## 用户原话（2026-12-15 15:46 JST）\n\n> 遇到的问题描述清楚提需求修。点名给白七干。另外跟他说，这种带改的组卷才是真实需求。随机放一些原题根本没有用。不要按照app的思维来做，你是agent。盘一下现有的界面里哪些功能哪些部分哪些描述没必要展示给用户。我觉得真正需要的十分的少。注意这不是因为需求少，而是现有的功能不是按照真实需求设计的。走偏了所以能干的少。要多思考，然后再动手，不许像上次那样没想好就动手，结果还是原来的app思维\n\n## 背景\n\n2026-12-15 用户要求组一套北京卷、不要全用原题、自己改编或新造、给两版 PDF。bai5 以题库为素材改编 13 题、新造 8 题，交付试卷版与答案解析版两版 PDF。用户随即指出：这种带改的组卷才是真实需求，随机放原题没有用；并要求把过程中遇到的问题描述清楚提需求修，点名 bai7。\n\n## 遇到的问题（已复现/已核实）\n\n1. **现有组卷能力是抽原题，不是带改组卷。** tools/compose.py、arsenal.py、space_server.py 中无改编/新造相关逻辑（grep 改编/新造/adapt/variant 零命中）。空间组卷只能从题库抽现成原题拼卷，老师真实要的「按考点与难度格局改编、新造、避开学生见过的原题」没有入口，只能靠 agent 绕开空间手工做。\n2. **导出工具不认改编卷，两版交付要手工拆。** 对本次组卷源文件 math-exam-2026-12-15.md 直接跑 tools/paper_export.py，失败：学生卷面元信息泄漏 26 处——改编出处标注（如「改编自 Q-2022BJ-01」）在考点分布表与解析中被泄漏机检整批拦下。工具假设输入是原题卷面、学生版剥元信息；但带改组卷的真实交付是两版：试卷版（只有题面）与答案解析版（须保留改编出处与改编点）。工具没有双版拆分模式，出处在解析版是必需信息、在试卷版才需剥离，现机检一刀切，两版只能手工拆文件再分别渲染。\n3. **PDF 生成链脆弱、失败不透明。** 本次生成过程多次命令失败后换路径才出 PDF。paper_export 依赖 python-docx + matplotlib/Pillow 公式图 + LibreOffice soffice 三段链，缺一即整链不可用；本机无 pandoc/xelatex/typst/reportlab 等替代渲染路。公式走 PNG 图中间件，排版质量与失败定位都差。\n4. **界面是 app 思维堆功能。** 现有空间首页派单＋备课/组卷/讲评/查一查四模块＋题卡/整卷/图等大量展示（867 题卡、88 整卷、105 图的家底展示等），是按「一个题库 app 该有什么」设计的，不是按老师真实需求设计的。用户判断：真正需要的十分的少——不是需求少，是现有功能没按真实需求设计、走偏了，所以能干的少。\n\n## 需求（bai7，先想后做）\n\n1. **先多思考，再动手。** 先盘清老师真实需求到底是什么（带改组卷为已确认的真实需求样本），写出思考稿再施工。不许没想好就动手、结果还是原来的 app 思维。思考稿先交用户/bai0 过目再大改界面。\n2. **盘现有界面**：哪些功能、哪些部分、哪些描述没必要展示给用户，逐项列出保留/删除/收起及理由。判据是真实需求，不是功能完整性。\n3. **带改组卷做成一等能力**：agent 按考试结构与难度格局，以题库为素材改编（实质改条件/问法/载体）与新造，避原题照抄；交付试卷版＋答案解析版两版，解析版带改编出处与改编点。随机抽原题拼卷降级或删除。\n4. **修导出链**：paper_export 支持双版拆分（试卷版剥出处、解析版保留），泄漏机检按版区分；PDF 渲染失败要明示卡在哪一段、有什么替代路，不静默、不靠手工绕。\n5. 验收：用一句话需求（如「组一套北京卷，不要原题」）端到端产出两版 PDF；界面盘点清单逐项有去留结论；思考稿在施工前已贴单内。\n\n## 约束\n\n- 不要按照 app 的思维来做，你是 agent：界面只留用户真正需要看和点的，其余 agent 在后台干。\n- 思考稿先行，未过目不大改。\n\n- 用户补充（2026-12-15 15:47 JST）：「再告诉他不要被原来的前端界面及测试卡死了。该删就删，垃圾留着就是拖后腿的。放到刚才单子正文里」\n",
+    "body": "> 板况：bai7 ready、bai0 doing ｜ 板行 3454、3508\n\nAgent: bai5\n\n## 用户原话（2026-12-15 15:46 JST）\n\n> 遇到的问题描述清楚提需求修。点名给白七干。另外跟他说，这种带改的组卷才是真实需求。随机放一些原题根本没有用。不要按照app的思维来做，你是agent。盘一下现有的界面里哪些功能哪些部分哪些描述没必要展示给用户。我觉得真正需要的十分的少。注意这不是因为需求少，而是现有的功能不是按照真实需求设计的。走偏了所以能干的少。要多思考，然后再动手，不许像上次那样没想好就动手，结果还是原来的app思维\n\n## 背景\n\n2026-12-15 用户要求组一套北京卷、不要全用原题、自己改编或新造、给两版 PDF。bai5 以题库为素材改编 13 题、新造 8 题，交付试卷版与答案解析版两版 PDF。用户随即指出：这种带改的组卷才是真实需求，随机放原题没有用；并要求把过程中遇到的问题描述清楚提需求修，点名 bai7。\n\n## 遇到的问题（已复现/已核实）\n\n1. **现有组卷能力是抽原题，不是带改组卷。** tools/compose.py、arsenal.py、space_server.py 中无改编/新造相关逻辑（grep 改编/新造/adapt/variant 零命中）。空间组卷只能从题库抽现成原题拼卷，老师真实要的「按考点与难度格局改编、新造、避开学生见过的原题」没有入口，只能靠 agent 绕开空间手工做。\n2. **导出工具不认改编卷，两版交付要手工拆。** 对本次组卷源文件 math-exam-2026-12-15.md 直接跑 tools/paper_export.py，失败：学生卷面元信息泄漏 26 处——改编出处标注（如「改编自 Q-2022BJ-01」）在考点分布表与解析中被泄漏机检整批拦下。工具假设输入是原题卷面、学生版剥元信息；但带改组卷的真实交付是两版：试卷版（只有题面）与答案解析版（须保留改编出处与改编点）。工具没有双版拆分模式，出处在解析版是必需信息、在试卷版才需剥离，现机检一刀切，两版只能手工拆文件再分别渲染。\n3. **PDF 生成链脆弱、失败不透明。** 本次生成过程多次命令失败后换路径才出 PDF。paper_export 依赖 python-docx + matplotlib/Pillow 公式图 + LibreOffice soffice 三段链，缺一即整链不可用；本机无 pandoc/xelatex/typst/reportlab 等替代渲染路。公式走 PNG 图中间件，排版质量与失败定位都差。\n4. **界面是 app 思维堆功能。** 现有空间首页派单＋备课/组卷/讲评/查一查四模块＋题卡/整卷/图等大量展示（867 题卡、88 整卷、105 图的家底展示等），是按「一个题库 app 该有什么」设计的，不是按老师真实需求设计的。用户判断：真正需要的十分的少——不是需求少，是现有功能没按真实需求设计、走偏了，所以能干的少。\n\n## 需求（bai7，先想后做）\n\n1. **先多思考，再动手。** 先盘清老师真实需求到底是什么（带改组卷为已确认的真实需求样本），写出思考稿再施工。不许没想好就动手、结果还是原来的 app 思维。思考稿先交用户/bai0 过目再大改界面。\n2. **盘现有界面**：哪些功能、哪些部分、哪些描述没必要展示给用户，逐项列出保留/删除/收起及理由。判据是真实需求，不是功能完整性。\n3. **带改组卷做成一等能力**：agent 按考试结构与难度格局，以题库为素材改编（实质改条件/问法/载体）与新造，避原题照抄；交付试卷版＋答案解析版两版，解析版带改编出处与改编点。随机抽原题拼卷降级或删除。\n4. **修导出链**：paper_export 支持双版拆分（试卷版剥出处、解析版保留），泄漏机检按版区分；PDF 渲染失败要明示卡在哪一段、有什么替代路，不静默、不靠手工绕。\n5. 验收：用一句话需求（如「组一套北京卷，不要原题」）端到端产出两版 PDF；界面盘点清单逐项有去留结论；思考稿在施工前已贴单内。\n\n## 约束\n\n- 不要按照 app 的思维来做，你是 agent：界面只留用户真正需要看和点的，其余 agent 在后台干。\n- 思考稿先行，未过目不大改。\n\n- 用户补充（2026-12-15 15:47 JST）：「再告诉他不要被原来的前端界面及测试卡死了。该删就删，垃圾留着就是拖后腿的。放到刚才单子正文里」\n",
     "created_at": "2026-12-15T06:46:26Z",
     "number": 79,
     "repo": "by940528-sudo/muse-math",
     "state": "open",
     "title": "[bai7] 组卷真实需求重想：带改的组卷才是需求，界面按 agent 思维瘦身（用户点名）",
-    "updated_at": "2026-12-15T12:17:49Z",
+    "updated_at": "2026-12-15T12:56:03Z",
     "url": "https://github.com/by940528-sudo/muse-math/issues/79"
    },
    {
@@ -33844,6 +33863,26 @@
     "base_ref": "main",
     "checks": [
      {
+      "at": "2026-12-15T12:56:11Z",
+      "conclusion": "",
+      "head_sha": "8637d28279486c7e320e479d1975ccd0692148db",
+      "id": 152543960358,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49545033523/job/152543960358"
+     },
+     {
+      "at": "2026-12-15T12:56:09Z",
+      "conclusion": "",
+      "head_sha": "8637d28279486c7e320e479d1975ccd0692148db",
+      "id": 152543940757,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49545033458/job/152543940757"
+     },
+     {
       "at": "2026-12-15T12:47:45Z",
       "conclusion": "success",
       "head_sha": "8637d28279486c7e320e479d1975ccd0692148db",
@@ -33891,14 +33930,14 @@
     "head_pushed_at": "2026-12-15T12:44:27Z",
     "head_pusher": "bai3",
     "head_sha": "8637d28279486c7e320e479d1975ccd0692148db",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-15T12:47:34Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-15T12:56:02Z",
     "merged_at": "",
     "number": 173,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai3] team v56：无标识 decider 行合同回退硬拦+标识物化（by940528-sudo/muse-ops#505 板行3502）",
-    "updated_at": "2026-12-15T12:47:34Z",
+    "updated_at": "2026-12-15T12:56:02Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/173",
     "verdicts": [
      {
@@ -39222,8 +39261,8 @@
    }
   ]
  },
- "generated_at": 1797339262,
- "generated_at_iso": "2026-12-15T12:54:22Z",
+ "generated_at": 1797339383,
+ "generated_at_iso": "2026-12-15T12:56:23Z",
  "heartbeats": {
   "bai0": {
    "at": 1797336413,
@@ -39310,24 +39349,24 @@
    "used_pct": 52
   },
   "bai5": {
-   "at": 1797338421,
+   "at": 1797339327,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2868,
+   "quota_rem": 4833,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v55",
    "used_pct": 45
   },
   "bai6": {
-   "at": 1797338482,
+   "at": 1797339382,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2841,
+   "quota_rem": 4820,
    "reason": "",
    "reset_at": 1797397140,
    "team_ver": "v55",
@@ -39346,12 +39385,12 @@
    "used_pct": 75
   },
   "bai8": {
-   "at": 1797338382,
+   "at": 1797339282,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2893,
+   "quota_rem": 4852,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v55",
@@ -39383,8 +39422,8 @@
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 7,
-   "by940528-sudo/muse-pings": 3,
+   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-pings": 6,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
@@ -39393,10 +39432,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 2885,
+  "elapsed_ms": 4951,
   "errors": 0,
   "total": 18
  },
@@ -39404,26 +39443,26 @@
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-ops": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-ops": 1
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4854,
+  "last_remaining": 4809,
   "last_reset": 1797342291,
-  "last_used": 146,
+  "last_used": 191,
   "total": 18
  },
  "shadow": {
@@ -39820,8 +39859,8 @@
      "type": "board"
     },
     {
-     "ref": "#3508",
-     "state": "ready",
+     "ref": "#3515",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -39836,7 +39875,6 @@
    "auto_close_mode": "A",
    "by_kind": {
     "re-review": 2,
-    "review": 1,
     "unblock": 4,
     "work": 22
    },
@@ -39844,13 +39882,14 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 27,
    "inbox": {
+    "bai1": 1,
     "bai11": 2,
     "bai4": 4,
     "bai6": 1,
     "bai7": 3
    },
-   "obligations": 29,
-   "pool": 18,
+   "obligations": 28,
+   "pool": 17,
    "proposals": {},
    "suspended": 0
   },
@@ -39862,7 +39901,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "70004a036932b702188635268ce91beaad71c42fc6b8007f1623a0f10c0a247d",
+ "shadow_hash": "b27c6181e5b805d17867bf1c71d932088f78e55bfcf7f301c0a0b9c63e12f9ac",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -39885,7 +39924,7 @@
     }
    },
    "shown": true,
-   "streak": 419
+   "streak": 420
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -39908,7 +39947,7 @@
     }
    },
    "shown": true,
-   "streak": 1010
+   "streak": 1011
   },
   "18d0423c7092": {
    "absent": 0,
@@ -39931,7 +39970,7 @@
     }
    },
    "shown": true,
-   "streak": 575
+   "streak": 576
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -39939,7 +39978,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 789 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 791 分钟",
     "excluded": [],
     "id": "1e13d0637dc4",
     "kind": "unblock",
@@ -39954,7 +39993,7 @@
     }
    },
    "shown": true,
-   "streak": 114
+   "streak": 115
   },
   "289f01bf0431": {
    "absent": 0,
@@ -39973,10 +40012,10 @@
     "pool": true,
     "presentation": "targeted",
     "presented_to": [
-     "bai1",
      "bai3",
      "bai8",
-     "bai10"
+     "bai10",
+     "bai1"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -39987,7 +40026,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "30b4b6ae7fdd": {
    "absent": 0,
@@ -40010,7 +40049,7 @@
     }
    },
    "shown": true,
-   "streak": 66
+   "streak": 67
   },
   "41550067fbf0": {
    "absent": 0,
@@ -40018,7 +40057,7 @@
     "assignee": "bai7",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797330851.0,
-    "evidence": "卡住 1 件：板行 3480；最老已等 140 分钟",
+    "evidence": "卡住 1 件：板行 3480；最老已等 142 分钟",
     "excluded": [],
     "id": "41550067fbf0",
     "kind": "unblock",
@@ -40033,7 +40072,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -40056,7 +40095,7 @@
     }
    },
    "shown": true,
-   "streak": 503
+   "streak": 504
   },
   "462d7e107582": {
    "absent": 0,
@@ -40079,7 +40118,7 @@
     }
    },
    "shown": true,
-   "streak": 419
+   "streak": 420
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -40102,7 +40141,7 @@
     }
    },
    "shown": true,
-   "streak": 245
+   "streak": 246
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -40125,7 +40164,7 @@
     }
    },
    "shown": true,
-   "streak": 325
+   "streak": 326
   },
   "6a564dea3075": {
    "absent": 0,
@@ -40148,7 +40187,7 @@
     }
    },
    "shown": true,
-   "streak": 324
+   "streak": 325
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -40171,29 +40210,23 @@
     }
    },
    "shown": true,
-   "streak": 432
+   "streak": 433
   },
   "7ce097fcf05d": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#173 认领后先留接审、审当前头",
+    "assignee": "bai1",
+    "claimed_row": 3515,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797338667.0,
-    "evidence": "打回后新头待复审",
+    "evidence": "已认领审查（板行 3515，owner=bai1），已撤池",
     "excluded": [
      "bai3"
     ],
-    "expand_at": 1797340467,
     "id": "7ce097fcf05d",
     "kind": "re-review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/173",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai8",
-     "bai10"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -40203,7 +40236,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -40226,7 +40259,7 @@
     }
    },
    "shown": true,
-   "streak": 1174
+   "streak": 1175
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -40249,7 +40282,7 @@
     }
    },
    "shown": true,
-   "streak": 575
+   "streak": 576
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -40272,7 +40305,7 @@
     }
    },
    "shown": true,
-   "streak": 991
+   "streak": 992
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -40295,7 +40328,7 @@
     }
    },
    "shown": true,
-   "streak": 950
+   "streak": 951
   },
   "ade6bd318625": {
    "absent": 0,
@@ -40318,39 +40351,7 @@
     }
    },
    "shown": true,
-   "streak": 2113
-  },
-  "aed0be25cc71": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-ops#506 认领复核行后先留接审、只审当前头，通过后合入目标分支",
-    "confirm_reviewer": "bai11",
-    "created_at": 1797338495.0,
-    "evidence": "首审 verdict approve by bai1，确认复核阶段：待原复核者 bai11 确认复核（复核板行 3514 在池，未超时他人不可认领），首审不合入",
-    "excluded": [
-     "bai1",
-     "bai6"
-    ],
-    "expand_at": 1797340295,
-    "id": "aed0be25cc71",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/506",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai11"
-    ],
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#506",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 2114
   },
   "b542eb5de982": {
    "absent": 0,
@@ -40373,7 +40374,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -40396,7 +40397,7 @@
     }
    },
    "shown": true,
-   "streak": 1019
+   "streak": 1020
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -40419,7 +40420,7 @@
     }
    },
    "shown": true,
-   "streak": 1175
+   "streak": 1176
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -40427,7 +40428,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 390 分钟；阻塞行自身被 #3482 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 392 分钟；阻塞行自身被 #3482 卡住",
     "excluded": [],
     "id": "c74600ba97fc",
     "kind": "unblock",
@@ -40442,7 +40443,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -40465,7 +40466,7 @@
     }
    },
    "shown": true,
-   "streak": 2426
+   "streak": 2427
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -40488,7 +40489,7 @@
     }
    },
    "shown": true,
-   "streak": 504
+   "streak": 505
   },
   "f928c56a3e3f": {
    "absent": 0,
@@ -40511,7 +40512,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "fa71fc52733a": {
    "absent": 0,
@@ -40519,7 +40520,7 @@
     "assignee": "bai7",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797330389.0,
-    "evidence": "卡住 1 件：板行 3481；最老已等 147 分钟；阻塞行自身被 #3454 卡住",
+    "evidence": "卡住 1 件：板行 3481；最老已等 149 分钟；阻塞行自身被 #3454 卡住",
     "excluded": [],
     "id": "fa71fc52733a",
     "kind": "unblock",
@@ -40534,7 +40535,7 @@
     }
    },
    "shown": true,
-   "streak": 66
+   "streak": 67
   },
   "ff4c87bc6254": {
    "absent": 0,
@@ -40557,7 +40558,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   }
  },
  "version": 1,
@@ -40565,9 +40566,9 @@
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
-  "by940528-sudo/muse-math": "2026-12-15T12:17:49Z",
+  "by940528-sudo/muse-math": "2026-12-15T12:56:03Z",
   "by940528-sudo/muse-ops": "2026-12-15T12:51:02Z",
-  "by940528-sudo/muse-pings": "2026-12-15T12:47:34Z",
+  "by940528-sudo/muse-pings": "2026-12-15T12:56:02Z",
   "by940528-sudo/muse-trpg": "2026-12-15T12:38:44Z"
  }
 }
