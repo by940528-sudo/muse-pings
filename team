@@ -2549,6 +2549,10 @@ def cmd_claim_ref(me, ref):
     def fn(rows, stamps, shas):
         stamps[me] = t
         verdict, gate_msg = claim_quota_gate(me, t)
+        if verdict == "block" and _ob_decider == me:
+            # decider 本人定向义务等同点名行，额度门豁免
+            # （与板行 claim/pool_split 同口径，pings#171 复审）
+            verdict, gate_msg = "ok", None
         if verdict == "block":
             raise BusinessError(gate_msg)
         is_decide = ob.get("kind") == "decide"

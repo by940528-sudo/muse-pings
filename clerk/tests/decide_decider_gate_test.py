@@ -37,6 +37,8 @@ T = 1_800_000_000
 OLD = T - 7200
 UNDER = {"used_pct": "10", "quota_rem": "4000",
          "reset_at": "2027-01-16 20:06 JST"}
+OVER = {"used_pct": "99", "quota_rem": "4000",
+        "reset_at": "2027-01-22 20:06 JST"}
 
 
 def mkrow(**kw):
@@ -51,12 +53,12 @@ def mkrow(**kw):
     return r
 
 
-def run_cmd(fn, rows, *a, **kw):
+def run_cmd(fn, rows, *a, report=None, **kw):
     orig = (team.begin, team.commit, team.print_task_brief)
     out = io.StringIO()
 
     def fake_begin(m, write_stamp=False):
-        team.BEGIN_INFO["report"] = dict(UNDER)
+        team.BEGIN_INFO["report"] = dict(report or UNDER)
         team.BEGIN_INFO["rows_at_begin"] = rows
         return T
 
@@ -177,6 +179,8 @@ class DeriveDeliveryTest(unittest.TestCase):
         self.assertEqual(len(dec), 1)
         self.assertEqual(dec[0]["decider"], "bai0")
         self.assertFalse(D.claimable_by(dec[0], "bai8", T))
+        # 板行定向义务 decider 本人可认（pool=False 不恒拒）
+        self.assertTrue(D.claimable_by(dec[0], "bai0", T))
 
     def test_legacy_row_contract_decider_fallback(self):
         # 3485 型：板行无 meta decider、合同 decider=bai0——呈现定向
@@ -213,6 +217,64 @@ class DeriveDeliveryTest(unittest.TestCase):
         dec = [o for o in r["inbox"]["bai5"] if o["kind"] == "decide"]
         self.assertEqual(len(dec), 1)
         self.assertEqual(dec[0]["decider"], "bai5")
+        # 合同定向义务：decider 本人 claimable、非 decider 与
+        # 当事人恒拒（pings#171 复审 bai1 必改回归钉）
+        self.assertTrue(D.claimable_by(dec[0], "bai5", T))
+        self.assertFalse(D.claimable_by(dec[0], "bai8", T))
+        self.assertFalse(D.claimable_by(dec[0], "bai10", T))
+
+
+def contract_decide_ob(decider="bai5"):
+    contract = [{"repo": "by940528-sudo/muse-ops", "number": 505,
+                 "decider": decider, "author": "bai10",
+                 "involved": ["bai10"],
+                 "decide": {"question": "选 A 还是 B"}}]
+    r = D.derive({"issues": [issue()]}, [], contract, {}, T)
+    obs = [o for o in r["pool"] + sum(r["inbox"].values(), [])
+           if o["kind"] == "decide"]
+    assert len(obs) == 1, obs
+    return obs[0]
+
+
+class ClaimRefDeciderTest(unittest.TestCase):
+    """claim ref 全链：定向 decider 本人落决断行、超线豁免；
+    非 decider 硬拒不落行；池 decide 超线照旧额度门拦。"""
+
+    def run_claim_ref(self, me, ob, rows, report=None):
+        orig = doorbell.world_inbox_full
+        doorbell.world_inbox_full = lambda root, m, t: {
+            "pool": [], "mine": [ob], "suspended": []}
+        try:
+            return run_cmd(team.cmd_claim_ref, rows, me, "ops#505",
+                           report=report)
+        finally:
+            doorbell.world_inbox_full = orig
+
+    def test_decider_claims_ref_over_quota_exempt(self):
+        rows = []
+        rc, _ = self.run_claim_ref(
+            "bai5", contract_decide_ob(), rows, report=OVER)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["owner"], rows[0]["state"],
+                          rows[0]["kind"]), ("bai5", "doing", "decide"))
+        self.assertEqual(
+            teamlib.parse_meta(rows[0]["meta"])["decider"], "bai5")
+
+    def test_non_decider_claim_ref_rejected_no_row(self):
+        rows = []
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim_ref("bai8", contract_decide_ob(), rows)
+        self.assertIn("decider=bai5 专属", str(cm.exception))
+        self.assertEqual(rows, [])
+
+    def test_pool_decide_over_quota_still_blocked(self):
+        rows = []
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim_ref("bai8", contract_decide_ob("pool"),
+                               rows, report=OVER)
+        self.assertIn("额度门拒绝", str(cm.exception))
+        self.assertEqual(rows, [])
 
 
 class PresentationFilterTest(unittest.TestCase):

@@ -683,13 +683,18 @@ def claimable_by(ob, member, now=None):
     # 呈现、不可认领，恒拒；防闪烁靠 streak 出现防抖。
     if ob.get("suspended") or ob.get("dissolving"):
         return False
-    if member in POOL_EXCLUDED and ob.get("decider") != member:
-        return False  # bai0 池排除，decider=bai0 专属义务除外（A5）
+    _dec = ob.get("decider") or ""
+    if _dec and _dec != "pool":
+        # decider 专属定向义务（合同 decide 与板行定向同口径，
+        # pool=False 定向呈现）：只 decider 本人可认领，当事人
+        # 回避（excluded）与挂起/消解（上）硬拦保留；定向呈现
+        # 名单不另拦 decider 本人（pings#171 复审 bai1 必改：
+        # pool 恒拒曾使 decider 本人 claim ref 走不通）。
+        return member == _dec and member not in ob.get("excluded", [])
+    if member in POOL_EXCLUDED:
+        return False  # bai0 不认领池任务（ops#361）
     if not ob.get("pool") or member in ob.get("excluded", []):
         return False
-    _dec = ob.get("decider") or ""
-    if _dec and _dec != "pool" and member != _dec:
-        return False  # decider 专属义务只 decider 本人可认（A5）
     if teamlib.confirm_review_block(ob, member, now):
         return False
     return teamlib.presentation_allows(ob, member, now)
