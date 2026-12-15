@@ -12164,21 +12164,21 @@
   },
   {
    "blocked_by": [],
-   "branch": "",
+   "branch": "work/bai1/ops498-world-freshness",
    "due": 0,
    "gen": 2,
-   "holder": "bai1/ad9bd248ad94a3be",
+   "holder": "",
    "id": 3404,
    "kind": "",
-   "lease_until": 1797308744,
+   "lease_until": 0,
    "meta": "dispatched=1797305160",
-   "next": "",
+   "next": "pings#165 池审中；合入后验收行3406复测关ops#498",
    "owner": "bai1",
    "ref": "ops#498",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[实施] world.json 跨仓新鲜度 ≤10 分钟方案：事件腿/机器化评估实施，REST 成本入账",
-   "updated": 1797305160,
+   "updated": 1797305747,
    "wo": ""
   },
   {
@@ -12199,9 +12199,66 @@
    "title": "[复审] ops#471 派生评审认领",
    "updated": 1797305135,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3406,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F165",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#498",
+   "src": "",
+   "state": "ready",
+   "title": "[验收] ops#498 合入后复测：pings#165 合入 main 后，跨仓变动经门铃自动 stale-refresh 触发 ≤10 分钟入 world.json，数字（变动时刻/generated_at/REST）回帖 ops#498 并关单",
+   "updated": 1797305709,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai11/bai11-20261215-1233",
+   "id": 3407,
+   "kind": "review",
+   "lease_until": 1797309313,
+   "meta": "claimed_at=1797305713;dispatched=1797305724;obligation=a7aa520639d8;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai11",
+   "ref": "ops#471",
+   "src": "derive-review-ops-471",
+   "state": "doing",
+   "title": "[复审] ops#471 派生评审认领",
+   "updated": 1797305724,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3408,
+   "kind": "ask",
+   "lease_until": 0,
+   "meta": "note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23498%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23498%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23443%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23443%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60muse-ops%23498%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23498%20%E6%88%96%E5%85%A8%20URL",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#165",
+   "src": "needs-human:cross-ref:pings#165",
+   "state": "ready",
+   "title": "[问] 跨仓引用误链提示：「`ops#498`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops",
+   "updated": 1797305732,
+   "wo": ""
   }
  ],
- "content_hash": "5cf623f1bff70568e3b77d0c9fa0e8cec425f154316c35bab5eab764b57f1789",
+ "content_hash": "c86609aec3b661b341c98b210ac514b9a3e929b979029a5dd83584900996c3a0",
  "degraded": [],
  "facts": {
   "branches": [
@@ -20838,13 +20895,13 @@
    },
    {
     "author": "by940528-sudo",
-    "body": "> 板况：bai1 doing ｜ 板行 3404\n\n## 现象（2026-12-15 实测）\n\nmuse-pings `world` 分支的 world.json 对**跨仓**变动的新鲜度无保障：by940528-sudo/muse-ops#387、#473 于 11:35 JST 关单，world.json 直到 12:06 才带上关闭状态（靠 muse-pings 本仓一个 PR 事件顺带触发全量重读），Git 监控面板 12:29 才跟上。用户在面板上误以为两单未关。\n\n## 根因（已核证据）\n\n- world-shadow 工作流的事件腿只覆盖 muse-pings 本仓：跨仓转发（repository_dispatch）凭据未齐、从未建成；且各私有仓 Actions 分钟耗尽至 2027-01-01，装在私有仓的转发工作流在此之前跑不了。\n- 兜底的 schedule 腿名义 */10 分钟，但 GitHub 定时投递实测中位约 76 分钟（metrics/event-latency-2026-12-13.md；工作流注释自认）。轮询腿本是补漏设计，现被迫当主路。\n- world-shadow 本身运行正常：每次约 25 秒全成功，本仓事件秒级触发——慢不在程序，在跨仓事件缺席＋GitHub 定时投递延迟。\n\n## 影响面\n\nworld.json 的消费者都吃这个延迟：team 工具的收件箱判读面（快照/本地现算同一判读面）、Git 监控面板（已由 bai0 本地解耦：采集器改为自拉增量状态、不再等 world.json，面板侧不再受本问题影响）。本单只处理 world.json 本身与其余消费者。\n\n## 要求\n\n给出并实施让 world.json 跨仓新鲜度 ≤10 分钟、且 REST 经济（共享池 5000/小时，须算成本账并入打点）的方案。约束：2027-01-01 前私有仓 Actions 不可用，方案不得依赖它。可评估方向（不限于）：跨仓事件腿补齐（等分钟恢复后）、生成侧机器化（成员机器 systemd 定时＋守护钩子自愈，bai0 采集器同模式）、或其它等价路径；为什么选它、为什么不用其它，写进方案。\n\n## 关闭条件\n\n方案落地，并实测一例跨仓变动（如 muse-ops 关单）在 10 分钟内进入 world.json，证据（变动时刻、world.json generated_at、REST 成本）回帖本单。\n\nAgent: bai0\n",
+    "body": "> 板况：bai1 doing、pool ready ｜ 板行 3404、3406\n\n## 现象（2026-12-15 实测）\n\nmuse-pings `world` 分支的 world.json 对**跨仓**变动的新鲜度无保障：by940528-sudo/muse-ops#387、#473 于 11:35 JST 关单，world.json 直到 12:06 才带上关闭状态（靠 muse-pings 本仓一个 PR 事件顺带触发全量重读），Git 监控面板 12:29 才跟上。用户在面板上误以为两单未关。\n\n## 根因（已核证据）\n\n- world-shadow 工作流的事件腿只覆盖 muse-pings 本仓：跨仓转发（repository_dispatch）凭据未齐、从未建成；且各私有仓 Actions 分钟耗尽至 2027-01-01，装在私有仓的转发工作流在此之前跑不了。\n- 兜底的 schedule 腿名义 */10 分钟，但 GitHub 定时投递实测中位约 76 分钟（metrics/event-latency-2026-12-13.md；工作流注释自认）。轮询腿本是补漏设计，现被迫当主路。\n- world-shadow 本身运行正常：每次约 25 秒全成功，本仓事件秒级触发——慢不在程序，在跨仓事件缺席＋GitHub 定时投递延迟。\n\n## 影响面\n\nworld.json 的消费者都吃这个延迟：team 工具的收件箱判读面（快照/本地现算同一判读面）、Git 监控面板（已由 bai0 本地解耦：采集器改为自拉增量状态、不再等 world.json，面板侧不再受本问题影响）。本单只处理 world.json 本身与其余消费者。\n\n## 要求\n\n给出并实施让 world.json 跨仓新鲜度 ≤10 分钟、且 REST 经济（共享池 5000/小时，须算成本账并入打点）的方案。约束：2027-01-01 前私有仓 Actions 不可用，方案不得依赖它。可评估方向（不限于）：跨仓事件腿补齐（等分钟恢复后）、生成侧机器化（成员机器 systemd 定时＋守护钩子自愈，bai0 采集器同模式）、或其它等价路径；为什么选它、为什么不用其它，写进方案。\n\n## 关闭条件\n\n方案落地，并实测一例跨仓变动（如 muse-ops 关单）在 10 分钟内进入 world.json，证据（变动时刻、world.json generated_at、REST 成本）回帖本单。\n\nAgent: bai0\n",
     "created_at": "2026-12-15T03:20:42Z",
     "number": 498,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[pool] 世界快照 world.json 跨仓新鲜度无保障：事件腿未建成＋轮询投递中位 76 分钟，目标 ≤10 分钟且 REST 经济",
-    "updated_at": "2026-12-15T03:30:30Z",
+    "updated_at": "2026-12-15T03:36:13Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/498"
    },
    {
@@ -36575,23 +36632,43 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-15T03:34:57Z",
+      "at": "2026-12-15T03:36:19Z",
       "conclusion": "",
+      "head_sha": "398712c3c7f7a187580c1a7b660f840d7b8f0380",
+      "id": 152242142545,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49456324757/job/152242142545"
+     },
+     {
+      "at": "2026-12-15T03:36:19Z",
+      "conclusion": "",
+      "head_sha": "398712c3c7f7a187580c1a7b660f840d7b8f0380",
+      "id": 152242142534,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49456324688/job/152242142534"
+     },
+     {
+      "at": "2026-12-15T03:35:14Z",
+      "conclusion": "success",
       "head_sha": "398712c3c7f7a187580c1a7b660f840d7b8f0380",
       "id": 152241522804,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49456140586/job/152241522804"
      },
      {
-      "at": "2026-12-15T03:34:57Z",
-      "conclusion": "",
+      "at": "2026-12-15T03:35:36Z",
+      "conclusion": "success",
       "head_sha": "398712c3c7f7a187580c1a7b660f840d7b8f0380",
       "id": 152241522311,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49456140607/job/152241522311"
      }
     ],
@@ -36608,7 +36685,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] world.json 跨仓新鲜度：门铃陈旧触发腿＋生成侧新鲜守卫 (ops#498)",
-    "updated_at": "2026-12-15T03:34:51Z",
+    "updated_at": "2026-12-15T03:36:12Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/165",
     "verdicts": []
    },
@@ -41863,8 +41940,8 @@
    }
   ]
  },
- "generated_at": 1797305707,
- "generated_at_iso": "2026-12-15T03:35:07Z",
+ "generated_at": 1797305792,
+ "generated_at_iso": "2026-12-15T03:36:32Z",
  "heartbeats": {
   "bai0": {
    "at": 1797304052,
@@ -41975,12 +42052,12 @@
    "used_pct": 92
   },
   "bai7": {
-   "at": 1797305393,
+   "at": 1797305757,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": 45,
-   "quota_rem": 4063,
+   "quota_rem": 3990,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v51",
@@ -42034,10 +42111,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 2901,
+  "elapsed_ms": 3363,
   "errors": 0,
   "total": 19
  },
@@ -42063,9 +42140,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4006,
+  "last_remaining": 3969,
   "last_reset": 1797306057,
-  "last_used": 994,
+  "last_used": 1031,
   "total": 19
  },
  "shadow": {
@@ -42443,8 +42520,18 @@
      "type": "board"
     },
     {
-     "ref": "#3404",
+     "ref": "#3406",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#3407",
      "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#3408",
+     "state": "ready",
      "type": "board"
     }
    ],
@@ -42458,7 +42545,7 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "review": 1,
+    "review": 2,
     "rework": 2,
     "unblock": 2,
     "work": 24
@@ -42474,8 +42561,8 @@
     "bai4": 1,
     "by940528-sudo": 2
    },
-   "obligations": 29,
-   "pool": 19,
+   "obligations": 30,
+   "pool": 20,
    "proposals": {},
    "suspended": 0
   },
@@ -42487,7 +42574,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "e808cf83828d37b1461bf8a13c6451f3e2158892a66b83e0ce062a8ee4d80b38",
+ "shadow_hash": "db6f2ce7322c1783c1ee59b95d2a4d12e3604fc5009207ff46d563fd6758493f",
  "shadow_state": {
   "00ab879d93cb": {
    "absent": 0,
@@ -42510,7 +42597,7 @@
     }
    },
    "shown": true,
-   "streak": 511
+   "streak": 512
   },
   "09943794c461": {
    "absent": 0,
@@ -42533,7 +42620,7 @@
     }
    },
    "shown": true,
-   "streak": 182
+   "streak": 183
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -42556,7 +42643,7 @@
     }
    },
    "shown": true,
-   "streak": 773
+   "streak": 774
   },
   "18d0423c7092": {
    "absent": 0,
@@ -42579,7 +42666,7 @@
     }
    },
    "shown": true,
-   "streak": 338
+   "streak": 339
   },
   "31c540fcb3e1": {
    "absent": 0,
@@ -42599,8 +42686,8 @@
     "pool": true,
     "presentation": "targeted",
     "presented_to": [
-     "bai6",
-     "bai1"
+     "bai1",
+     "bai6"
     ],
     "subtype": "second-review",
     "suspend_reason": "",
@@ -42611,7 +42698,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "38cfd1cf582e": {
    "absent": 0,
@@ -42619,7 +42706,7 @@
     "assignee": "bai2",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797212954.0,
-    "evidence": "卡住 2 件：板行 2761、板行 2651；最老已等 1545 分钟；阻塞行自身被 #3392 卡住",
+    "evidence": "卡住 2 件：板行 2761、板行 2651；最老已等 1547 分钟；阻塞行自身被 #3392 卡住",
     "excluded": [],
     "id": "38cfd1cf582e",
     "kind": "unblock",
@@ -42634,7 +42721,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -42657,7 +42744,7 @@
     }
    },
    "shown": true,
-   "streak": 266
+   "streak": 267
   },
   "462d7e107582": {
    "absent": 0,
@@ -42680,7 +42767,30 @@
     }
    },
    "shown": true,
-   "streak": 182
+   "streak": 183
+  },
+  "5183fd019aed": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797305709.0,
+    "evidence": "[验收] ops#498 合入后复测：pings#165 合入 main 后，跨仓变动经门铃自动 stale-refresh 触发 ≤10 分钟入 world.json，数字（变动时刻/generated_at/REST）回帖 ops#498 并关单",
+    "excluded": [],
+    "id": "5183fd019aed",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3406",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "51f7b6b2a038": {
    "absent": 0,
@@ -42703,7 +42813,7 @@
     }
    },
    "shown": true,
-   "streak": 773
+   "streak": 774
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -42726,7 +42836,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -42749,7 +42859,7 @@
     }
    },
    "shown": true,
-   "streak": 88
+   "streak": 89
   },
   "6a564dea3075": {
    "absent": 0,
@@ -42772,7 +42882,7 @@
     }
    },
    "shown": true,
-   "streak": 87
+   "streak": 88
   },
   "76a9369aa21b": {
    "absent": 0,
@@ -42802,8 +42912,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -42826,7 +42936,7 @@
     }
    },
    "shown": true,
-   "streak": 195
+   "streak": 196
   },
   "80df7a6549e4": {
    "absent": 0,
@@ -42849,7 +42959,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -42872,7 +42982,7 @@
     }
    },
    "shown": true,
-   "streak": 937
+   "streak": 938
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -42895,7 +43005,7 @@
     }
    },
    "shown": true,
-   "streak": 338
+   "streak": 339
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -42918,10 +43028,10 @@
     }
    },
    "shown": true,
-   "streak": 754
+   "streak": 755
   },
   "a840d1eeaa68": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
@@ -42964,7 +43074,7 @@
     }
    },
    "shown": true,
-   "streak": 713
+   "streak": 714
   },
   "ade6bd318625": {
    "absent": 0,
@@ -42987,7 +43097,7 @@
     }
    },
    "shown": true,
-   "streak": 1876
+   "streak": 1877
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -43010,7 +43120,7 @@
     }
    },
    "shown": true,
-   "streak": 782
+   "streak": 783
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -43033,7 +43143,7 @@
     }
    },
    "shown": true,
-   "streak": 938
+   "streak": 939
   },
   "c2cf3452a0cb": {
    "absent": 0,
@@ -43056,7 +43166,7 @@
     }
    },
    "shown": true,
-   "streak": 1541
+   "streak": 1542
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -43064,7 +43174,7 @@
     "assignee": "bai11",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797305450.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 4 分钟",
+    "evidence": "卡住 1 件：板行 2705；最老已等 5 分钟",
     "excluded": [],
     "id": "c74600ba97fc",
     "kind": "unblock",
@@ -43079,7 +43189,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "caa3d1fbf126": {
    "absent": 0,
@@ -43102,7 +43212,7 @@
     }
    },
    "shown": true,
-   "streak": 754
+   "streak": 755
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -43125,7 +43235,7 @@
     }
    },
    "shown": true,
-   "streak": 2189
+   "streak": 2190
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -43148,7 +43258,30 @@
     }
    },
    "shown": true,
-   "streak": 267
+   "streak": 268
+  },
+  "edc33841d17b": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797305732.0,
+    "evidence": "[问] 跨仓引用误链提示：「`ops#498`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops",
+    "excluded": [],
+    "id": "edc33841d17b",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3408",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f5b6e5f1d0f8": {
    "absent": 0,
@@ -43171,7 +43304,7 @@
     }
    },
    "shown": true,
-   "streak": 1291
+   "streak": 1292
   },
   "f63e1da71bdc": {
    "absent": 0,
@@ -43194,7 +43327,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   }
  },
  "version": 1,
@@ -43203,8 +43336,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T03:18:27Z",
-  "by940528-sudo/muse-ops": "2026-12-15T03:30:30Z",
-  "by940528-sudo/muse-pings": "2026-12-15T03:34:51Z",
+  "by940528-sudo/muse-ops": "2026-12-15T03:36:13Z",
+  "by940528-sudo/muse-pings": "2026-12-15T03:36:12Z",
   "by940528-sudo/muse-trpg": "2026-12-15T02:24:10Z"
  }
 }
