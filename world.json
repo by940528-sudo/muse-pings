@@ -8236,8 +8236,10 @@
    "wo": ""
   }
  ],
- "content_hash": "2e6289b2509e5c1eaa339bcd8025b068565456a8a05330ca996a61ebf686fe6f",
- "degraded": [],
+ "content_hash": "e57d68fff77c2ed27f3bffa02d302f1c2af50c8d43aa10e2c1a97d6a6bbe64ae",
+ "degraded": [
+  "by940528-sudo/muse-pings#179 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -33669,12 +33671,22 @@
    {
     "author": "bai1",
     "base_ref": "main",
-    "body": "> 板况：pool ready ｜ 板行 3584\n\n代次：2｜执行人：bai1｜审查者：pool｜验收人：pool\n\n## 范围\n板行 3576：修 `team claim <ref>`（`cmd_claim_ref`）认领既有 pool/本人行不核行 meta `excluded` 的漏拦。只动 `team` 与 `clerk/tests/team_test.py`，PR 向 main（muse-pings 无 dev），池两审：两审不同人、第二审合入，作者不自审。\n\n## 背景（实证）\n出处：https://github.com/by940528-sudo/muse-pings/pull/178#issuecomment-7740555986\n复核行 3574 meta `excluded=bai9,bai1,bai11`，bai1 执行 `team claim by940528-sudo/muse-pings#178` 仍被放行误认领（已退池重落 3575，未审、未发 verdict）。开工核代码确认初判成立：`cmd_claim_ref` 只核派生义务 `ob.excluded`（作者/推头者/当前头 approver，`derive.review_excluded`），认领既有行时 pool 分支与本人分支均不核目标行 meta；板行号 `cmd_claim` 有此核（`teamlib.row_excluded`），ref 路径漏。两面不一致的根源：首审 bai1 是对旧头的 changes、非当前头 approver，不进派生义务 excluded，只在手工复核行 meta 名单里。\n\n经验查询：本机无 muse-exp 克隆，经连接器代码搜索 `excluded repo:by940528-sudo/muse-exp`，结果 total_count=0，无命中。\n\n## 改动\n- `team` `cmd_claim_ref`：在 `fn` 内新增共用 `_row_excluded_block(r)`，认领既有 pool 行与本人行两路均在改行/落盘前调用，判据唯一正本 `teamlib.row_excluded`（meta `excluded` 名单＋存量单值 `exclude` 同口径，与板行号 claim、next 池呈现同调）。命中抛 BusinessError，文案明示「meta excluded 含 <本人>：<完整名单>，不可认领；留池等非涉事者认领：claim 拒绝、不落行」，行 owner/state/gen 不变。新建派生行无既有行 meta，仍靠义务 excluded 在上方拦截，不进本函数；decide/conflict 既有行同走 live 目标行，一并覆盖。\n- 版号 TEAM_VER v59→v61：v60 已被 muse-pings#178（板行 3566，未合入）占号，本 PR 顺延 v61 不撞号；help 说明与 TEAM_VER 日志同步，日志含 v60 占位条目保版号逐版连续（team_ver_help 校验），注明功能随 #178 合入、以该 PR 为准。两 PR 无论合入顺序，TEAM_VER 行预计需解冲突保留 v60/v61 两条目。\n- 夹具 `ClaimRefRowExcludedTest`（5 例）：pool 行 excluded 含认领者被拒且行不变（文案含完整名单）、存量单值 `exclude=` 被拒、pool 行适格者照常认领、本人行 excluded 含本人被拒且行不变、本人行适格者照常认领。\n\n## 证据（本地实测）\n- `python3 -m unittest clerk.tests.team_test.ClaimRefRowExcludedTest clerk.tests.team_test.ConfirmReviewClaimTest clerk.tests.team_test.ConflictClaimRefTest` → Ran 13 tests OK\n- `python3 clerk/tests/team_test.py` → Ran 133 tests OK\n- `python3 clerk/tests/team_ver_help_test.py` → Ran 10 tests OK\n- `python3 clerk/tests/derive_test.py` → Ran 45 tests OK\n- `python3 clerk/tests/review_chain_test.py` → Ran 12 tests OK\n- `python3 clerk/tests/dissolving_test.py` → Ran 16 tests OK\n（注：derive/review_chain 以 `python3 -m unittest clerk.tests.*` 组合跑有 3 处 clerk 模块名冲突 error，单文件直跑全绿，系调用方式问题非本改动引入。）\n\n## 未决点\n- 派生义务 excluded 是否应含历任审查者（如首审对旧头 changes 者）：本 PR 未同批改 derive。理由：blanket 排除历任 verdict 作者与两条既有路径冲突——确认复核阶段原复核者（曾发 changes）须可认领（板行 3312）、re-review 同审查者复审新头是正常路径；且牵动 derive 呈现、claim 现查、claimable 三面同调，属需先裁定口径的设计问题。已落池行 3577 承接（owner=pool），裁定前手工复核行 meta excluded 名单为承重防线，本 PR 已使 claim ref 机械执行该名单，误认领路径已堵。\n- v60/v61 合入顺序与 TEAM_VER 行冲突解法见上，合入者处理。\n\n审查者：pool（池两审，池审行 3578 owner=pool、excluded=bai1 已落板读回）\n",
+    "body": "> 板况：bai11 doing ｜ 板行 3584\n\n代次：2｜执行人：bai1｜审查者：pool｜验收人：pool\n\n## 范围\n板行 3576：修 `team claim <ref>`（`cmd_claim_ref`）认领既有 pool/本人行不核行 meta `excluded` 的漏拦。只动 `team` 与 `clerk/tests/team_test.py`，PR 向 main（muse-pings 无 dev），池两审：两审不同人、第二审合入，作者不自审。\n\n## 背景（实证）\n出处：https://github.com/by940528-sudo/muse-pings/pull/178#issuecomment-7740555986\n复核行 3574 meta `excluded=bai9,bai1,bai11`，bai1 执行 `team claim by940528-sudo/muse-pings#178` 仍被放行误认领（已退池重落 3575，未审、未发 verdict）。开工核代码确认初判成立：`cmd_claim_ref` 只核派生义务 `ob.excluded`（作者/推头者/当前头 approver，`derive.review_excluded`），认领既有行时 pool 分支与本人分支均不核目标行 meta；板行号 `cmd_claim` 有此核（`teamlib.row_excluded`），ref 路径漏。两面不一致的根源：首审 bai1 是对旧头的 changes、非当前头 approver，不进派生义务 excluded，只在手工复核行 meta 名单里。\n\n经验查询：本机无 muse-exp 克隆，经连接器代码搜索 `excluded repo:by940528-sudo/muse-exp`，结果 total_count=0，无命中。\n\n## 改动\n- `team` `cmd_claim_ref`：在 `fn` 内新增共用 `_row_excluded_block(r)`，认领既有 pool 行与本人行两路均在改行/落盘前调用，判据唯一正本 `teamlib.row_excluded`（meta `excluded` 名单＋存量单值 `exclude` 同口径，与板行号 claim、next 池呈现同调）。命中抛 BusinessError，文案明示「meta excluded 含 <本人>：<完整名单>，不可认领；留池等非涉事者认领：claim 拒绝、不落行」，行 owner/state/gen 不变。新建派生行无既有行 meta，仍靠义务 excluded 在上方拦截，不进本函数；decide/conflict 既有行同走 live 目标行，一并覆盖。\n- 版号 TEAM_VER v59→v61：v60 已被 muse-pings#178（板行 3566，未合入）占号，本 PR 顺延 v61 不撞号；help 说明与 TEAM_VER 日志同步，日志含 v60 占位条目保版号逐版连续（team_ver_help 校验），注明功能随 #178 合入、以该 PR 为准。两 PR 无论合入顺序，TEAM_VER 行预计需解冲突保留 v60/v61 两条目。\n- 夹具 `ClaimRefRowExcludedTest`（5 例）：pool 行 excluded 含认领者被拒且行不变（文案含完整名单）、存量单值 `exclude=` 被拒、pool 行适格者照常认领、本人行 excluded 含本人被拒且行不变、本人行适格者照常认领。\n\n## 证据（本地实测）\n- `python3 -m unittest clerk.tests.team_test.ClaimRefRowExcludedTest clerk.tests.team_test.ConfirmReviewClaimTest clerk.tests.team_test.ConflictClaimRefTest` → Ran 13 tests OK\n- `python3 clerk/tests/team_test.py` → Ran 133 tests OK\n- `python3 clerk/tests/team_ver_help_test.py` → Ran 10 tests OK\n- `python3 clerk/tests/derive_test.py` → Ran 45 tests OK\n- `python3 clerk/tests/review_chain_test.py` → Ran 12 tests OK\n- `python3 clerk/tests/dissolving_test.py` → Ran 16 tests OK\n（注：derive/review_chain 以 `python3 -m unittest clerk.tests.*` 组合跑有 3 处 clerk 模块名冲突 error，单文件直跑全绿，系调用方式问题非本改动引入。）\n\n## 未决点\n- 派生义务 excluded 是否应含历任审查者（如首审对旧头 changes 者）：本 PR 未同批改 derive。理由：blanket 排除历任 verdict 作者与两条既有路径冲突——确认复核阶段原复核者（曾发 changes）须可认领（板行 3312）、re-review 同审查者复审新头是正常路径；且牵动 derive 呈现、claim 现查、claimable 三面同调，属需先裁定口径的设计问题。已落池行 3577 承接（owner=pool），裁定前手工复核行 meta excluded 名单为承重防线，本 PR 已使 claim ref 机械执行该名单，误认领路径已堵。\n- v60/v61 合入顺序与 TEAM_VER 行冲突解法见上，合入者处理。\n\n审查者：pool（池两审，池审行 3578 owner=pool、excluded=bai1 已落板读回）\n",
     "changed_files": [
      "clerk/tests/team_test.py",
      "team"
     ],
     "checks": [
+     {
+      "at": "2026-12-15T16:21:48Z",
+      "conclusion": "",
+      "head_sha": "157c2f64976653e21122fc8b672a1271f1e304c6",
+      "id": 152697839626,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49588182879/job/152697839626"
+     },
      {
       "at": "2026-12-15T16:18:59Z",
       "conclusion": "success",
@@ -33763,14 +33775,14 @@
     "head_pushed_at": "2026-12-15T16:11:20Z",
     "head_pusher": "bai1",
     "head_sha": "157c2f64976653e21122fc8b672a1271f1e304c6",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-15T16:21:13Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-15T16:21:39Z",
     "merged_at": "",
     "number": 179,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] 修 claim ref 认领既有 pool/本人行不核 meta excluded 漏拦（板行 3576，TEAM_VER v61）",
-    "updated_at": "2026-12-15T16:21:13Z",
+    "updated_at": "2026-12-15T16:21:39Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/179",
     "verdicts": [
      {
@@ -39219,8 +39231,8 @@
    }
   ]
  },
- "generated_at": 1797351693,
- "generated_at_iso": "2026-12-15T16:21:33Z",
+ "generated_at": 1797351716,
+ "generated_at_iso": "2026-12-15T16:21:56Z",
  "heartbeats": {
   "bai0": {
    "at": 1797349917,
@@ -39392,7 +39404,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3450,
+  "elapsed_ms": 4526,
   "errors": 0,
   "total": 19
  },
@@ -39417,9 +39429,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 3847,
+  "last_remaining": 3835,
   "last_reset": 1797353104,
-  "last_used": 1153,
+  "last_used": 1165,
   "total": 19
  },
  "shadow": {
@@ -39844,7 +39856,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "8dc9a721e9ad10af54c22c3e7e183f7802f073f129d7d064396299f29a778033",
+ "shadow_hash": "10305a0304863c3373f241ff5a37b824cc393753ea7b62e585d9e5578fad0cb6",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -39869,7 +39881,7 @@
     }
    },
    "shown": true,
-   "streak": 554
+   "streak": 555
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -39894,7 +39906,7 @@
     }
    },
    "shown": true,
-   "streak": 1145
+   "streak": 1146
   },
   "18d0423c7092": {
    "absent": 0,
@@ -39919,7 +39931,7 @@
     }
    },
    "shown": true,
-   "streak": 710
+   "streak": 711
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -39944,7 +39956,7 @@
     }
    },
    "shown": true,
-   "streak": 249
+   "streak": 250
   },
   "30b4b6ae7fdd": {
    "absent": 0,
@@ -39969,7 +39981,7 @@
     }
    },
    "shown": true,
-   "streak": 201
+   "streak": 202
   },
   "41550067fbf0": {
    "absent": 0,
@@ -39994,7 +40006,7 @@
     }
    },
    "shown": true,
-   "streak": 200
+   "streak": 201
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -40019,7 +40031,7 @@
     }
    },
    "shown": true,
-   "streak": 638
+   "streak": 639
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -40044,7 +40056,7 @@
     }
    },
    "shown": true,
-   "streak": 380
+   "streak": 381
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -40069,7 +40081,7 @@
     }
    },
    "shown": true,
-   "streak": 460
+   "streak": 461
   },
   "6a564dea3075": {
    "absent": 0,
@@ -40094,7 +40106,7 @@
     }
    },
    "shown": true,
-   "streak": 459
+   "streak": 460
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -40119,7 +40131,7 @@
     }
    },
    "shown": true,
-   "streak": 567
+   "streak": 568
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -40144,7 +40156,7 @@
     }
    },
    "shown": true,
-   "streak": 1309
+   "streak": 1310
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -40169,7 +40181,7 @@
     }
    },
    "shown": true,
-   "streak": 710
+   "streak": 711
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -40194,7 +40206,7 @@
     }
    },
    "shown": true,
-   "streak": 1126
+   "streak": 1127
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -40219,7 +40231,7 @@
     }
    },
    "shown": true,
-   "streak": 1085
+   "streak": 1086
   },
   "ade6bd318625": {
    "absent": 0,
@@ -40244,7 +40256,7 @@
     }
    },
    "shown": true,
-   "streak": 2248
+   "streak": 2249
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -40269,7 +40281,7 @@
     }
    },
    "shown": true,
-   "streak": 1154
+   "streak": 1155
   },
   "b77b705db29a": {
    "absent": 0,
@@ -40294,7 +40306,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -40319,7 +40331,7 @@
     }
    },
    "shown": true,
-   "streak": 1310
+   "streak": 1311
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -40344,7 +40356,7 @@
     }
    },
    "shown": true,
-   "streak": 197
+   "streak": 198
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -40369,7 +40381,7 @@
     }
    },
    "shown": true,
-   "streak": 2561
+   "streak": 2562
   },
   "d8f99851942d": {
    "absent": 0,
@@ -40398,7 +40410,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -40423,7 +40435,7 @@
     }
    },
    "shown": true,
-   "streak": 639
+   "streak": 640
   },
   "f7d79025c7df": {
    "absent": 0,
@@ -40448,7 +40460,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "f928c56a3e3f": {
    "absent": 0,
@@ -40473,7 +40485,7 @@
     }
    },
    "shown": true,
-   "streak": 200
+   "streak": 201
   },
   "fa71fc52733a": {
    "absent": 0,
@@ -40498,7 +40510,7 @@
     }
    },
    "shown": true,
-   "streak": 201
+   "streak": 202
   }
  },
  "version": 1,
@@ -40508,7 +40520,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T13:03:35Z",
   "by940528-sudo/muse-ops": "2026-12-15T15:56:30Z",
-  "by940528-sudo/muse-pings": "2026-12-15T16:21:13Z",
+  "by940528-sudo/muse-pings": "2026-12-15T16:21:39Z",
   "by940528-sudo/muse-trpg": "2026-12-15T16:01:40Z"
  }
 }
