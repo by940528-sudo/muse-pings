@@ -34,7 +34,12 @@ transport 收口记一次，本文件自身不另记（同一调用只入一账�
       合并后重试——否则以旧克隆内容整批覆盖可吞并发更新，
       调用内 ref 非 force 只护调用窗、护不住备料到调用之间。
       期望值为 None 表示备料时该路径不存在（新建文件防撞
-      并发新建）。核对与落盘的原子性靠 ref 更新 force=False：
+      并发新建）；但基树 truncated 且期望路径未在读回列表
+      出现时，「读不到」与「确实不存在」不可区分，不论期望
+      sha 或 None 一律判不符 fail-closed（路径已读回且相符
+      才放行）；路径现为 tree/commit 等非 blob 条目同样判
+      不符，不读作不存在。核对与落盘的原子性靠 ref 更新
+      force=False：
       核对后分支头再动，PATCH 必撞非快进拒绝抛错，不带旧
       核对落盘。本函数本就读基树保 mode，核对零新增 REST。
       不传 expect_shas 时行为与旧版完全一致（向后兼容）。
@@ -154,19 +159,36 @@ def batch_commit(repo, branch, files, message, base_branch=None,
     base_modes = {e["path"]: e["mode"] for e in base.get("tree", [])
                   if e.get("type") == "blob"}
     if expect_shas:
-        base_shas = {e["path"]: e.get("sha") for e in base.get("tree", [])
-                     if e.get("type") == "blob"}
-        mismatched = [{"path": path, "expected": sha,
-                       "actual": base_shas.get(path)}
-                      for path, sha in sorted(expect_shas.items())
-                      if base_shas.get(path) != sha]
+        truncated = bool(base.get("truncated"))
+        # 核对面收全部条目类型：非 blob（tree/commit）也算
+        # 路径已存在，不读作不存在（期望 None 防撞同形漏检）。
+        base_entries = {e["path"]: e for e in base.get("tree", [])
+                        if e.get("path")}
+        mismatched = []
+        for path, sha in sorted(expect_shas.items()):
+            entry = base_entries.get(path)
+            if entry is None:
+                # truncated 时未读回＝读不到，与确实不存在不可
+                # 区分：不论期望 sha 或 None 一律不符，防截断
+                # 面外并发新建被静默吞掉。未 truncated 且期望
+                # None 才是确认不存在、放行。
+                if truncated or sha is not None:
+                    mismatched.append({"path": path, "expected": sha,
+                                       "actual": None})
+            elif entry.get("type") != "blob":
+                mismatched.append({"path": path, "expected": sha,
+                                   "actual": entry.get("sha"),
+                                   "actual_type": entry.get("type")})
+            elif entry.get("sha") != sha:
+                mismatched.append({"path": path, "expected": sha,
+                                   "actual": entry.get("sha")})
         if mismatched:
-            # 备料后基底已被并发改动：零写入报错（至此只有 GET），
-            # 调用方重读合并后以新 snapshot 重试。truncated 时
-            # 读不到的路径 actual=None 同样不符，fail-closed。
+            # 备料后基底已被并发改动／读不到：零写入报错
+            # （至此只有 GET），调用方重读合并后以新
+            # snapshot 重试。
             raise GhError("expect_shas 基树核对", 409, {
                 "expect_shas_mismatch": mismatched,
-                "base_tree_truncated": bool(base.get("truncated"))})
+                "base_tree_truncated": truncated})
     if base.get("truncated") and any(
             mode is None for _, mode in files.values()):
         raise ValueError(

@@ -9,8 +9,10 @@
 100755、显式 mode 覆盖、非法 mode 零调用拒绝、基树 truncated
 未显式 mode 拒绝；expect_shas 并发模拟（板行 3364）：备料后
 基树被并发改动报错零写入、全符正常提交（含期望 None 防撞
-并发新建）、不传旧行为不变、truncated 读不到 fail-closed、
-非法形态零调用拒绝、CLI 清单透传；CLI 缺参/缺键收口非零
+并发新建）、不传旧行为不变、truncated 读不到 fail-closed
+（含期望 None 不放行、已读回相符不误拦）、非 blob 条目
+不读作不存在、非法形态零调用拒绝、CLI 清单透传；CLI
+缺参/缺键收口非零
 退出不裸抛；错误步抛
 GhError 不静默跳过；git/ref/ 分桶折叠。
 用法：python3 clerk/tests/ghclient_test.py [-v]"""
@@ -45,12 +47,13 @@ class FakeGitHub:
     """按 (method, path 后缀) 回放 Git Data 流程，记录每次请求。"""
 
     def __init__(self, tree_sha=NEW_TREE, branch_exists=True,
-                 truncated=False):
+                 truncated=False, extra_tree=()):
         self.opens = []
         self.bodies = []
         self.tree_sha = tree_sha
         self.branch_exists = branch_exists
         self.truncated = truncated
+        self.extra_tree = list(extra_tree)
 
     def open(self, request, timeout=None):
         url = request.full_url
@@ -73,7 +76,8 @@ class FakeGitHub:
                            {"path": "a.md", "mode": "100755",
                             "type": "blob", "sha": "e" * 40},
                            {"path": "b.md", "mode": "100644",
-                            "type": "blob", "sha": "f" * 40}]}),
+                            "type": "blob", "sha": "f" * 40}]
+                       + self.extra_tree}),
             ("POST", "git/trees"): (201, {"sha": self.tree_sha}),
             ("POST", "git/commits"): (201, {"sha": NEW_SHA}),
             ("PATCH", "git/refs/heads/work/x"):
@@ -301,6 +305,55 @@ class GhclientTest(unittest.TestCase):
         self.assertTrue(ctx.exception.data["base_tree_truncated"])
         self.assertEqual([m for m, _ in fake.opens],
                          ["GET", "GET", "GET"])
+
+    def test_expect_shas_truncated_none_expect_fail_closed(self):
+        # truncated＋期望 None（备料时不存在）＋显式 mode：
+        # 路径未读回时读不到≠确实不存在，截断面外可能已被
+        # 并发新建，一律 409 零写入，不许 None==None 放行。
+        fake = FakeGitHub(truncated=True)
+        with self.assertRaises(ghclient.GhError) as ctx:
+            self.run_with(fake, lambda: ghclient.batch_commit(
+                REPO, "work/x",
+                {"z.md": {"content": "x", "mode": "100644"}}, "msg",
+                expect_shas={"z.md": None}))
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertTrue(ctx.exception.data["base_tree_truncated"])
+        self.assertEqual(ctx.exception.data["expect_shas_mismatch"],
+                         [{"path": "z.md", "expected": None,
+                           "actual": None}])
+        self.assertEqual([m for m, _ in fake.opens],
+                         ["GET", "GET", "GET"])
+
+    def test_expect_shas_truncated_read_back_match_commits(self):
+        # truncated 但期望路径已读回且 sha 相符：正常提交，
+        # 防 fail-closed 修过头误拦可核对路径。
+        fake = FakeGitHub(truncated=True)
+        result = self.run_with(fake, lambda: ghclient.batch_commit(
+            REPO, "work/x",
+            {"a.md": {"content": "x", "mode": "100755"}}, "msg",
+            expect_shas={"a.md": "e" * 40}))
+        self.assertTrue(result["changed"])
+        self.assertEqual(len(fake.opens), 6)
+
+    def test_expect_shas_non_blob_entry_not_absent(self):
+        # 期望 None 的路径现为 tree/commit 条目：算已存在、
+        # 判不符零写入，不读作不存在（同形漏检）。
+        for entry_type, mode in (("tree", "040000"),
+                                 ("commit", "160000")):
+            fake = FakeGitHub(extra_tree=[
+                {"path": "c.md", "mode": mode,
+                 "type": entry_type, "sha": "9" * 40}])
+            with self.assertRaises(ghclient.GhError) as ctx:
+                self.run_with(fake, lambda: ghclient.batch_commit(
+                    REPO, "work/x", {"c.md": "x"}, "msg",
+                    expect_shas={"c.md": None}))
+            self.assertEqual(ctx.exception.status, 409)
+            self.assertEqual(
+                ctx.exception.data["expect_shas_mismatch"],
+                [{"path": "c.md", "expected": None,
+                  "actual": "9" * 40, "actual_type": entry_type}])
+            self.assertEqual([m for m, _ in fake.opens],
+                             ["GET", "GET", "GET"])
 
     def test_expect_shas_invalid_rejected_before_any_call(self):
         fake = FakeGitHub()
