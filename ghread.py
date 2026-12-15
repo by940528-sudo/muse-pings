@@ -124,6 +124,83 @@ def entity_verdicts(api, ref):
     return verdicts_in_comments(bodies)
 
 
+def pr_review_facts(api, ref, board_rows=None):
+    """claim 落行前现查的 PR 评审事实（by940528-sudo/muse-ops#500
+    裁定三）：pulls 详情 + 评论 verdict 链，形状与 worldio PR
+    事实同构（state/merged_at/head_sha/head_pushed_at/author/
+    verdicts/url），供 derive.review_obligation_dissolved 同判据
+    复核。身份识别同 teamlib 口径（首署名 -> Agent 行 -> 板行号
+    反查 owner -> 未知，禁回退 login）。任一步读不到返回 None
+    （调用方拒绝新建认领行并明示稍后重试，不凭缺失放行）。
+    REST 成本：pulls 1 + 评论分页（通常 1）+ 无绑头 verdict 时
+    头提交 1，调用方 60 秒同 ref 缓存复用。"""
+    tgt = ref_target(ref)
+    if tgt is None:
+        return None
+    repo, num = tgt
+    try:
+        status, d = api("GET", repo, f"pulls/{num}")
+    except Exception:
+        return None
+    if status != 200 or not isinstance(d, dict):
+        return None
+    head_sha = ((d.get("head") or {}).get("sha") or "")
+    if not head_sha:
+        return None
+    comments, page = [], 1
+    while True:
+        try:
+            status, data = api(
+                "GET", repo,
+                f"issues/{num}/comments?per_page=100&page={page}")
+        except Exception:
+            return None
+        if status != 200 or not isinstance(data, list):
+            return None
+        comments += data
+        if len(data) < 100:
+            break
+        page += 1
+        if page > 10:
+            return None
+    verdicts = []
+    for c in comments:
+        if not isinstance(c, dict):
+            continue
+        v = parse_verdict(c.get("body") or "")
+        if v:
+            verdicts.append({
+                "value": v["action"], "head_sha": v.get("sha") or "",
+                "at": c.get("created_at") or "",
+                "by": teamlib.resolve_identity(c.get("body") or "",
+                                               board_rows),
+                "url": c.get("html_url") or ""})
+    head_pushed_at = ""
+    if any(not v["head_sha"] for v in verdicts):
+        try:
+            status, cd = api("GET", repo, f"commits/{head_sha}")
+        except Exception:
+            return None
+        if status != 200 or not isinstance(cd, dict):
+            return None
+        commit = cd.get("commit") or {}
+        head_pushed_at = ((commit.get("committer") or {}).get("date")
+                          or (commit.get("author") or {}).get("date")
+                          or "")
+        if not head_pushed_at:
+            return None
+    short = teamlib.normalize_ref(ref)
+    return {"repo": repo, "number": num,
+            "state": d.get("state") or "",
+            "merged_at": d.get("merged_at") or "",
+            "head_sha": head_sha, "head_pushed_at": head_pushed_at,
+            "author": teamlib.author_identity(d.get("title") or "",
+                                              d.get("body") or ""),
+            "title": d.get("title") or "",
+            "url": d.get("html_url") or "",
+            "ref": short, "verdicts": verdicts}
+
+
 def linked_issue_numbers(body):
     """PR 正文关联单号（ghsource 唯一实现，只转调）。"""
     return _ghsource().linked_issue_numbers(body)

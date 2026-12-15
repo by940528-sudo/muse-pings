@@ -721,6 +721,52 @@ def fetch_ref_status(ref):
     return st
 
 
+_CLAIM_FRESH_CACHE = {}  # ref -> (epoch, pr facts)：60 秒同 ref 复用
+
+
+def _claim_fresh_block(me, ref, ob, rows):
+    """claim 落行前事实复核硬拦（by940528-sudo/muse-ops#500
+    裁定三，核心防线）：现查 PR+verdict 链（ghread 只读入口，
+    60 秒同 ref 缓存），与 derive.review_obligation_dissolved
+    同判据重算。返回拒绝理由或 None（可认领）。五类硬拒不落
+    行、不占额度门：PR merged/closed、终审成立、认领者∈
+    {作者}∪{当前头 approver}（第二审）、同 obligation done
+    行、事实现查失败（拒绝新建认领行、义务仍在池下一轮可
+    认领，不藏死）。decide 义务不走 PR 复核。"""
+    if (ob or {}).get("kind") == "decide":
+        return None
+    norm = teamlib.normalize_ref(ref or "")
+    hit = _CLAIM_FRESH_CACHE.get(norm)
+    if hit and now() - hit[0] < 60:
+        pr = hit[1]
+    else:
+        import ghread
+        pr = ghread.pr_review_facts(transport.call_api, norm, rows)
+        if pr is not None:
+            _CLAIM_FRESH_CACHE[norm] = (now(), pr)
+    if pr is None:
+        return (f"{norm} 事实现查失败（PR/verdict 链读不到）："
+                "claim 拒绝、不落行，稍后重试（义务仍在池中，"
+                "不凭缺失放行）")
+    import derive as derive_mod
+    dissolved, reason, info = derive_mod.review_obligation_dissolved(
+        pr, board=rows, obligation_id=(ob or {}).get("id"),
+        subtype=(ob or {}).get("subtype") or "")
+    evidence = pr.get("url") or norm
+    if dissolved:
+        return f"{norm} {reason}：claim 硬拒、不落行（证据 {evidence}）"
+    if me and me == info["author"]:
+        return (f"{norm} 是你自己的 PR（现查作者 {me}），"
+                f"防自审：claim 硬拒、不落行（证据 {evidence}）")
+    if (ob or {}).get("subtype") == "second-review" \
+            and me in info["approvers"]:
+        return (f"{norm} 你（{me}）已是当前头 approver"
+                f"（approver 名单：{'、'.join(info['approvers'])}），"
+                "第二审须不同人：claim 硬拒、不落行"
+                f"（证据 {evidence}）")
+    return None
+
+
 def print_task_brief(me, r):
     """认领成功后的开工简报（第 4 步：在使用点灌入，拿到输出不查文档
     就能正确开工）：干什么／单据现状（刚读回）／注意什么／办完怎么办。"""
@@ -2198,6 +2244,19 @@ def cmd_claim(me, tid, takeover=False):
                 and teamlib.is_second_review_row(_r):
             _confirm_ob = _second_review_obligation(
                 me, _r.get("ref"), t)
+            # 落行前事实复核硬拦（muse-ops#500 裁定三）：池中
+            # 第二审行按板行号 claim 与 claim <ref> 同防线，
+            # 现查 PR 已 merged/终审/本人 approver/同义务
+            # done/事实失败均硬拒不落行。
+            _ob_like = _confirm_ob or {
+                "id": teamlib.parse_meta(
+                    _r.get("meta") or "").get("obligation") or "",
+                "kind": "review", "subtype": "second-review"}
+            _fresh = _claim_fresh_block(
+                me, _r.get("ref"), _ob_like,
+                BEGIN_INFO.get("rows_at_begin") or [])
+            if _fresh:
+                raise BusinessError(_fresh)
             break
 
     def fn(rows, stamps, shas):
@@ -2359,6 +2418,13 @@ def cmd_claim_ref(me, ref):
         raise BusinessError(
             f"{norm} 义务挂起：{ob.get('suspend_reason') or '挂起'}"
             "——挂起不认领，条件解除后恢复")
+    # 落行前事实复核硬拦（muse-ops#500 裁定三）：快照再旧也
+    # 不许认领已消解义务；excluded/approver 由现查事实重算，
+    # 不只信快照名单。decide 义务不走 PR 复核（函数内跳过）。
+    _fresh = _claim_fresh_block(
+        me, norm, ob, BEGIN_INFO.get("rows_at_begin") or [])
+    if _fresh:
+        raise BusinessError(_fresh)
     if me in (ob.get("excluded") or []):
         if ob.get("kind") == "decide":
             raise BusinessError(

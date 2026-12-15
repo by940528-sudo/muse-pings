@@ -47,6 +47,57 @@ VALID_OWNERS = MEMBERS + ("pool",)
 MEMBER_SHAPE = r"bai\d+"
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
+# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队
+# 共用 GitHub 账号，login 分不出成员，禁止回退 login 冒充身份。
+# 识别顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 明示板行号
+# 反查板行 owner -> 未知（空值）。worldio/ghread/team 共用。
+_AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
+_AGENT_LINE_RE = re.compile(
+    r"^Agent:[ \t]*(" + MEMBER_SHAPE + r")[ \t]*$", re.M)
+_BOARD_ROW_RE = re.compile(r"板行\s*#?(\d+)")
+
+
+def author_prefix(text):
+    """文本首 [baiX] 署名前缀 -> 代号；认不出 None。"""
+    m = _AUTHOR_PREFIX_RE.match(text or "")
+    return m.group(1) if m else None
+
+
+def agent_line(text):
+    """文本内 Agent: baiN 机读行 -> 代号；无 None。"""
+    m = _AGENT_LINE_RE.search(text or "")
+    return m.group(1) if m else None
+
+
+def identity_clues(text):
+    """署名线索 -> (by, board_row)：by 认首署名/Agent 行，
+    board_row 为文本明示的第一个板行号（by 已认出时仍带回
+    供核对，调用方按顺序取舍）。"""
+    by = author_prefix(text) or agent_line(text) or ""
+    m = _BOARD_ROW_RE.search(text or "")
+    return by, (int(m.group(1)) if m else None)
+
+
+def resolve_identity(text, board_rows=None):
+    """按裁定顺序识别作者/审查者代号；认不出返回空（未知，
+    不回退共享 login）。board_rows 为板行 dict 列表，板行号
+    反查 owner 以活板为准（owner 非代号形状不认）。"""
+    by, row_id = identity_clues(text)
+    if by:
+        return by
+    if row_id is not None:
+        for r in board_rows or []:
+            if r.get("id") == row_id:
+                owner = r.get("owner") or ""
+                return owner if re.fullmatch(MEMBER_SHAPE, owner) else ""
+    return ""
+
+
+def author_identity(title, body=""):
+    """PR/issue 作者代号：标题首署名 -> 正文 Agent 行 -> 未知
+    空值（不回退 login，by940528-sudo/muse-ops#500 裁定四）。"""
+    return author_prefix(title) or agent_line(body) or ""
+
 def member_sort_key(name):
     """代号排序唯一口径：按编号数值排，不按字典序——bai10/bai11
     字典序会排到 bai2 前（2026-12-13 用户指出白十一隐患）。

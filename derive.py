@@ -220,6 +220,62 @@ def current_approvers(pr):
     return seen
 
 
+def review_obligation_dissolved(pr, board=None, obligation_id=None,
+                                subtype=""):
+    """派生评审义务消解判据唯一正本（by940528-sudo/muse-ops#500
+    裁定一）：呈现/claim 复核共用，不许各面自写。返回
+    (dissolved, reason, info)；info 带 author/approvers/state/
+    merged_at 供报错留痕。消解条件任一成立：PR state!=open；
+    当前头 approve-final；≥2 名不同成员当前头 approve（未知
+    身份不计数，current_approvers 已跳过空 by）；单审 1 名
+    approver 且无待办第二审行；同 obligation id 已有 done
+    派生认领行（幂等完成标记，EXP-0013）。merge-ready 子型
+    本身即终审后合入义务，不因终审判消解（其消解只看
+    state!=open 与 done 标记）。"""
+    pr = pr or {}
+    approvers = current_approvers(pr)
+    info = {"author": pr.get("author") or "",
+            "approvers": approvers,
+            "state": pr.get("state") or "",
+            "merged_at": pr.get("merged_at") or "",
+            "url": pr.get("url") or ""}
+    if obligation_id:
+        for r in board or []:
+            if r.get("state") in ("done", "archived") and \
+                    _row_meta(r).get("obligation") == obligation_id:
+                return True, (f"同 obligation {obligation_id} 已有 "
+                              f"done 派生认领行 #{r.get('id')}，"
+                              "义务已办结（幂等）"), info
+    if info["state"] != "open":
+        return True, (f"PR state={info['state'] or 'unknown'}"
+                      + (f" merged_at={info['merged_at']}"
+                         if info["merged_at"] else "")
+                      + "，义务已消解"), info
+    if subtype == "merge-ready":
+        return False, "", info
+    v, _why = current_verdict(pr)
+    if v and v.get("value") == "approve-final":
+        return True, (f"当前头已有 approve-final by {v.get('by') or '未知'}"
+                      "，终审成立，义务已消解"), info
+    if len(approvers) >= 2:
+        return True, ("当前头已有两名不同 approver（"
+                      + "、".join(approvers)
+                      + "），终审成立，义务已消解"), info
+    if len(approvers) == 1:
+        ref = f"{pr.get('repo')}#{pr.get('number')}" \
+            if pr.get("repo") and pr.get("number") else ""
+        second_pending = any(
+            r.get("state") not in ("done", "archived")
+            and teamlib.normalize_ref(r.get("ref") or "")
+            == teamlib.normalize_ref(ref)
+            and teamlib.is_second_review_row(r)
+            for r in board or []) if ref else False
+        if not second_pending:
+            return True, (f"单审 approver {approvers[0]} 且无待办"
+                          "第二审行，终审成立，义务已消解"), info
+    return False, "", info
+
+
 def _sha_match(a, b):
     return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
 
@@ -595,7 +651,10 @@ def claimable_by(ob, member, now=None):
     （义务带 confirm_reviewer，板行 3312）未超时只许原复核者
     认领，与呈现/claim 共用 teamlib.confirm_review_block
     唯一判据——呈现名单即使误含他人也不放行。"""
-    if member in POOL_EXCLUDED or ob.get("suspended"):
+    # dissolving＝已消解防抖留痕（muse-ops#500 裁定一）：不得
+    # 呈现、不可认领，恒拒；防闪烁靠 streak 出现防抖。
+    if member in POOL_EXCLUDED or ob.get("suspended") \
+            or ob.get("dissolving"):
         return False
     if not ob.get("pool") or member in ob.get("excluded", []):
         return False
@@ -731,6 +790,12 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 command="合入目标分支解冲突后推新头", origin=origin,
                 **_hold_susp(ref)))
         v, why = current_verdict(pr)
+        # 有 verdict 但身份未知须 degraded 出声不静默（muse-ops#500
+        # 裁定四）：未知 approve 不计数、不进 excluded。
+        if any(not x.get("by") for x in pr.get("verdicts") or []):
+            notes.append(f"{ref} verdict 身份未知 degraded：有 "
+                         "/verdict 但署名/Agent 行/板行号均认不出，"
+                         "不计数不排除，请补署名")
         if why:
             notes.append(f"{ref} verdict unknown: {why}")
         elif v and v.get("value") == "changes":
@@ -1614,12 +1679,16 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
         state[oid] = {**old, "absent": absent}
         present.append(ob)
 
-    pool = sorted((o for o in present if o["pool"] and not o["suspended"]),
+    # dissolving 只留 obligations/state/metrics 内部留痕，不进
+    # pool/inbox 呈现面（muse-ops#500 裁定一、二）。
+    pool = sorted((o for o in present if o["pool"]
+                   and not o["suspended"] and not o["dissolving"]),
                   key=lambda o: (0 if o["target"]["type"] == "pr" else 1,
                                  o["created_at"], o["id"]))
     inbox = {}
     for ob in present:
-        if ob["assignee"] and not ob["suspended"]:
+        if ob["assignee"] and not ob["suspended"] \
+                and not ob["dissolving"]:
             inbox.setdefault(ob["assignee"], []).append(ob)
     for lst in inbox.values():
         lst.sort(key=lambda o: (URGENCY.get(o["kind"], 9),
