@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""verdict 链机械核防跳审合入夹具（板行 3554 裁定/板行 3555，
+by940528-sudo/muse-ops#512 形态）。
+
+用法：python3 clerk/tests/verdict_chain_test.py [-v]
+覆盖验收：打回后无复审通过合入被正门拒绝、被文员对账检出落
+decide；大件单 approve 不派 merge-ready 改派 second-review 进
+池；双 approve 不同人正常合入（合入者为第二审）；旧头 approve
+不计数；一般件一审 approve 可合入。
+"""
+import importlib.machinery
+import importlib.util
+import os
+import sys
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "clerk"))
+import derive as D  # noqa: E402
+import ghread  # noqa: E402
+import clerk_actions as CA  # noqa: E402
+
+_loader = importlib.machinery.SourceFileLoader(
+    "team_mod_vc", os.path.join(ROOT, "team"))
+_spec = importlib.util.spec_from_loader("team_mod_vc", _loader)
+team = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(team)
+
+NOW = 1_800_000_000
+OLD = NOW - 7200
+HEAD = "b4b26a7618f3b08fe7487fc05d31ba8f0f862527"
+
+
+def pr(**kw):
+    base = {"repo": "by940528-sudo/muse-ops", "number": 512,
+            "state": "open", "base_ref": "main", "head_sha": HEAD,
+            "head_branch": "work/bai0/x",
+            "head_repo": "by940528-sudo/muse-ops",
+            "head_pushed_at": OLD,
+            "author": "bai0", "head_pusher": "bai0",
+            "created_at": OLD, "mergeable": "clean",
+            "title": "[bai0] 新人手册拆分", "body": "",
+            "changed_files": ["spec/协作规范.md"], "verdicts": []}
+    base.update(kw)
+    return base
+
+
+def v(value, by, sha=HEAD, at=OLD):
+    return {"value": value, "by": by, "head_sha": sha, "at": at}
+
+
+def derive_obs(fact, board=None):
+    r = D.derive({"prs": [fact]}, board or [], [], {}, NOW, None)
+    return r
+
+
+class ChainTest(unittest.TestCase):
+    def test_ops512_shape_rejected(self):
+        # ops#512 形态：规范大件、一审 bai8 打回（旧头）、作者
+        # 返工推新头、无复审通过、无复核——链不齐，缺环明示。
+        fact = pr(verdicts=[v("changes", "bai8", sha="oldhead123")])
+        chain = D.verdict_chain(fact, merger="bai0")
+        self.assertTrue(chain["big"])
+        self.assertFalse(chain["ok"])
+        self.assertTrue(any("缺第1审" in m for m in chain["missing"]))
+        self.assertTrue(any("作者/推头者" in m
+                            for m in chain["missing"]))
+
+    def test_changes_on_current_head_blocks(self):
+        fact = pr(changed_files=["team"],
+                  verdicts=[v("approve", "bai1", at=OLD),
+                            v("changes", "bai2", at=OLD + 60)])
+        chain = D.verdict_chain(fact, merger="bai1")
+        self.assertFalse(chain["ok"])
+        self.assertTrue(any("打回后无复审通过" in m
+                            for m in chain["missing"]))
+
+    def test_old_head_approve_not_counted(self):
+        fact = pr(changed_files=["team"],
+                  verdicts=[v("approve", "bai1", sha="oldhead123")])
+        chain = D.verdict_chain(fact, merger="bai1")
+        self.assertFalse(chain["ok"])
+        self.assertEqual(chain["approvers"], [])
+
+    def test_general_one_approve_ok(self):
+        fact = pr(changed_files=["team"], author="bai1",
+                  head_pusher="bai1",
+                  verdicts=[v("approve", "bai2")])
+        self.assertTrue(D.verdict_chain(fact, merger="bai2")["ok"])
+        # 合入者非审查者/作者自审 approve 均不放行
+        self.assertFalse(D.verdict_chain(fact, merger="bai3")["ok"])
+        self_fact = pr(changed_files=["team"], author="bai1",
+                       head_pusher="bai1",
+                       verdicts=[v("approve", "bai1")])
+        self.assertFalse(
+            D.verdict_chain(self_fact, merger="bai1")["ok"])
+
+    def test_big_double_approve_second_merges(self):
+        fact = pr(verdicts=[v("approve", "bai8", at=OLD),
+                            v("approve", "bai1", at=OLD + 60)])
+        self.assertTrue(D.verdict_chain(fact, merger="bai1")["ok"])
+        # 第一审合入大件被拒；单 approve 被拒
+        self.assertFalse(D.verdict_chain(fact, merger="bai8")["ok"])
+        single = pr(verdicts=[v("approve", "bai8")])
+        chain = D.verdict_chain(single, merger="bai8")
+        self.assertFalse(chain["ok"])
+        self.assertTrue(any("缺第2审" in m for m in chain["missing"]))
+
+    def test_big_declared_and_unknown(self):
+        declared = pr(changed_files=["x.md"], body="大小：大件\n")
+        self.assertTrue(D.big_change(declared)[0])
+        unknown = pr(changed_files=None)
+        self.assertIsNone(D.big_change(unknown)[0])
+        self.assertFalse(D.verdict_chain(
+            unknown, merger="bai1")["ok"])
+
+
+class DeriveTest(unittest.TestCase):
+    def test_big_single_approve_second_review_pool(self):
+        # 大件无第二审行：不派 merge-ready，派 second-review 进
+        # 池且排除作者/首审。
+        r = derive_obs(pr(verdicts=[v("approve", "bai8")]))
+        self.assertFalse(any(o.get("subtype") == "merge-ready"
+                             for o in r["obligations"]))
+        pool = [o for o in r["pool"]
+                if o.get("subtype") == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertIn("大件无第二审行", pool[0]["evidence"])
+        self.assertFalse(D.claimable_by(pool[0], "bai0", NOW))
+        self.assertFalse(D.claimable_by(pool[0], "bai8", NOW))
+        self.assertTrue(D.claimable_by(pool[0], "bai1", NOW))
+
+    def test_big_approve_final_single_not_final(self):
+        r = derive_obs(pr(verdicts=[v("approve-final", "bai8")]))
+        self.assertFalse(any(o.get("subtype") == "merge-ready"
+                             for o in r["obligations"]))
+        self.assertIn("second-review",
+                      [o.get("subtype") for o in r["pool"]])
+
+    def test_big_double_approve_merge_ready_to_second(self):
+        r = derive_obs(pr(verdicts=[v("approve", "bai8", at=OLD),
+                                    v("approve", "bai1",
+                                      at=OLD + 60)]))
+        obs = r["inbox"]["bai1"]
+        self.assertEqual([o["subtype"] for o in obs], ["merge-ready"])
+        self.assertIn("team merge", obs[0]["command"])
+
+    def test_self_approve_final_not_dissolved(self):
+        # 必改 1（板行 3561）：一般件作者/推头者/身份未知者自发
+        # approve-final 不在适格 approvers 内，不消解审查义务。
+        for by in ("bai0", ""):
+            dissolved, _r, info = D.review_obligation_dissolved(
+                pr(changed_files=["team"],
+                   verdicts=[v("approve-final", by)]),
+                board=[], subtype="review")
+            self.assertFalse(dissolved, by)
+            self.assertEqual(info["approvers"], [])
+        dissolved, _r, _i = D.review_obligation_dissolved(
+            pr(changed_files=["team"], head_pusher="bai2",
+               verdicts=[v("approve-final", "bai2")]),
+            board=[], subtype="review")
+        self.assertFalse(dissolved)
+        # 适格审查者 approve-final 照常消解（正例）
+        dissolved, _r, _i = D.review_obligation_dissolved(
+            pr(changed_files=["team"],
+               verdicts=[v("approve-final", "bai8")]),
+            board=[], subtype="review")
+        self.assertTrue(dissolved)
+
+    def test_author_final_after_first_not_dissolved_second(self):
+        # 池两审一般件：首审 approve 后作者补 approve-final，
+        # 待办第二审行在板——不消解、不派 merge-ready，第二审
+        # 义务仍进池（derive 终审判读与 dissolved 同口径）。
+        fact = pr(changed_files=["team"],
+                  verdicts=[v("approve", "bai8", at=OLD),
+                            v("approve-final", "bai0", at=OLD + 60)])
+        board = [{"id": 2968, "owner": "pool", "state": "ready",
+                  "ref": "ops#512", "kind": "review",
+                  "updated": OLD,
+                  "title": "[复核] PR #512 池两审第二审"}]
+        dissolved, _r, _i = D.review_obligation_dissolved(
+            fact, board=board, subtype="second-review")
+        self.assertFalse(dissolved)
+        r = derive_obs(fact, board=board)
+        self.assertFalse(any(o.get("subtype") == "merge-ready"
+                             for o in r["obligations"]))
+        self.assertIn("second-review",
+                      [o.get("subtype") for o in r["pool"]])
+
+    def test_big_single_not_dissolved(self):
+        dissolved, _reason, info = D.review_obligation_dissolved(
+            pr(verdicts=[v("approve", "bai8")]), board=[],
+            subtype="second-review")
+        self.assertFalse(dissolved)
+        self.assertTrue(info["big"])
+
+
+def merged_pr(**kw):
+    base = {"number": 512, "title": "[bai0] 新人手册拆分",
+            "body": "", "created_at": "2026-12-15T10:00:00Z",
+            "merged_at": "2026-12-15T15:11:41Z",
+            "base_ref": "main", "head_sha": HEAD,
+            "head_pushed_at": "2026-12-15T14:00:00Z",
+            "head_commit_message": "[bai0] 返工",
+            "merge_commit_message": "Merge pull request #512",
+            "changed_files": ["spec/协作规范.md"],
+            "comments": [{"body": "[bai8] 打回\n/verdict changes "
+                                  "head=oldhead123",
+                          "created_at": "2026-12-15T13:00:00Z"}]}
+    base.update(kw)
+    return base
+
+
+class AuditTest(unittest.TestCase):
+    def audit(self, item, rows=None, ev=None):
+        return CA.plan_merged_verdict_audit(
+            "muse-ops", {"merged_prs": [item]}, rows or [], ev or {})
+
+    def test_ops512_shape_detected_decide_pool(self):
+        actions = self.audit(merged_pr())
+        rows = [a for a in actions if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]["row"]
+        self.assertEqual(row["owner"], "pool")
+        self.assertEqual(row["kind"], "decide")
+        self.assertEqual(row["ref"], "ops#512")
+        self.assertIn("parties=bai0", row["meta"].replace("%2C", ",")
+                      if "parties" in row["meta"] else "")
+        self.assertIn("无 merge-trace", rows[0]["draft"])
+
+    def test_compliant_merge_no_row(self):
+        comments = [
+            {"body": "[bai8] 通过\n/verdict approve head=" + HEAD[:8],
+             "created_at": "2026-12-15T14:01:00Z"},
+            {"body": "[bai1] 复核通过\n/verdict approve head="
+                     + HEAD[:8],
+             "created_at": "2026-12-15T14:02:00Z"}]
+        item = merged_pr(
+            comments=comments,
+            merge_commit_message=(
+                f"Merge ops#512 into main\n\nmerge-trace: "
+                f"head={HEAD} merger=bai1 approvers=bai8,bai1 "
+                "big=yes"))
+        self.assertEqual(self.audit(item), [])
+
+    def test_bypass_no_trace_detected_even_if_chain_ok(self):
+        comments = [{"body": "[bai2] 通过\n/verdict approve head="
+                             + HEAD[:8],
+                     "created_at": "2026-12-15T14:01:00Z"}]
+        item = merged_pr(
+            title="[bai1] 小改", changed_files=["team"],
+            head_commit_message="[bai1] 小改", comments=comments)
+        actions = self.audit(item)
+        self.assertEqual(len([a for a in actions if a.get("row")]), 1)
+
+    def compliant(self, extra_comments=()):
+        comments = [
+            {"body": "[bai8] 通过\n/verdict approve head=" + HEAD[:8],
+             "created_at": "2026-12-15T14:01:00Z"},
+            {"body": "[bai1] 复核通过\n/verdict approve head="
+                     + HEAD[:8],
+             "created_at": "2026-12-15T14:02:00Z"}]
+        comments += list(extra_comments)
+        return merged_pr(
+            comments=comments,
+            merge_commit_message=(
+                f"Merge ops#512 into main\n\nmerge-trace: "
+                f"head={HEAD} merger=bai1 approvers=bai8,bai1 "
+                "big=yes"))
+
+    def test_post_merge_verdicts_ignored(self):
+        # 必改 2（板行 3561）：合入后补 approve/changes 不计入
+        # 合入时刻链——合规合入不误报。
+        extra = [
+            {"body": "[bai2] 补\n/verdict approve head=" + HEAD[:8],
+             "created_at": "2026-12-15T16:00:00Z"},
+            {"body": "[bai3] 后发现问题\n/verdict changes head="
+                     + HEAD[:8],
+             "created_at": "2026-12-15T16:01:00Z"}]
+        self.assertEqual(self.audit(self.compliant(extra)), [])
+
+    def test_post_merge_approve_does_not_fill_gap(self):
+        # 合入时缺第二审、合入后补 approve——仍判违规落 decide。
+        item = self.compliant()
+        item["comments"] = [
+            item["comments"][0],
+            {"body": "[bai1] 补\n/verdict approve head=" + HEAD[:8],
+             "created_at": "2026-12-15T16:00:00Z"}]
+        rows = [a for a in self.audit(item) if a.get("row")]
+        self.assertEqual(len(rows), 1)
+
+    def test_verdict_time_unknown_skips(self):
+        item = self.compliant()
+        item["comments"][0]["created_at"] = ""
+        actions = self.audit(item)
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertTrue(any("时刻" in a.get("text", "")
+                            for a in actions))
+
+    def test_merge_message_none_skips_empty_violates(self):
+        # 必改 3（板行 3561）：message 读不到（None/缺键）跳过
+        # 披露不判违规；空字符串＝确认无痕迹，照判违规。
+        for item in (merged_pr(merge_commit_message=None),):
+            actions = self.audit(item)
+            self.assertFalse(any(a.get("row") for a in actions))
+            self.assertTrue(any("读不到" in a.get("text", "")
+                                for a in actions))
+        item = merged_pr()
+        del item["merge_commit_message"]
+        self.assertFalse(
+            any(a.get("row") for a in self.audit(item)))
+        rows = [a for a in self.audit(
+            merged_pr(merge_commit_message="")) if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("无 merge-trace", rows[0]["draft"])
+
+    def test_idempotent_and_pre_epoch(self):
+        src = f"merge-audit-muse-ops-512-{HEAD[:8]}"
+        rows = [{"id": 1, "owner": "pool", "state": "done",
+                 "src": src, "kind": "decide", "ref": "ops#512",
+                 "title": "x"}]
+        self.assertEqual(self.audit(merged_pr(), rows=rows), [])
+        self.assertEqual(
+            self.audit(merged_pr(), ev={"archived_srcs": [src]}), [])
+        pre = merged_pr(merged_at="2026-12-15T14:11:41Z")
+        self.assertEqual(self.audit(pre), [])
+
+
+class TeamMergeTest(unittest.TestCase):
+    def run_merge(self, fact, me="bai1"):
+        calls = []
+
+        def fake_api(method, repo, path, body=None):
+            calls.append((method, path, body))
+            if method == "PUT":
+                return 200, {"merged": True, "sha": "abc123"}
+            if method == "DELETE":
+                return 204, {}
+            if path.startswith("branches/"):
+                return 404, {}
+            return 200, {"merged": True,
+                         "merged_at": "2026-12-15T15:00:00Z"}
+
+        with mock.patch.object(team, "begin", return_value=NOW), \
+                mock.patch.object(ghread, "pr_review_facts",
+                                  return_value=fact), \
+                mock.patch.object(team.transport, "call_api",
+                                  side_effect=fake_api):
+            rc = team.cmd_merge(me, "ops#512")
+        return rc, calls
+
+    def test_reject_before_merge_api(self):
+        # ops#512 形态：正门拒绝，merge 接口根本不调用。
+        fact = pr(verdicts=[v("changes", "bai8", sha="oldhead123")])
+        rc, calls = self.run_merge(fact, me="bai8")
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+
+    def test_fork_head_branch_not_deleted(self):
+        # 审查建议项：fork PR 源分支不在本仓，不删同名分支。
+        fact = pr(head_repo="someone/muse-ops",
+                  verdicts=[v("approve", "bai8", at=OLD),
+                            v("approve", "bai1", at=OLD + 60)])
+        rc, calls = self.run_merge(fact, me="bai1")
+        self.assertEqual(rc, 0)
+        self.assertFalse(any(c[0] == "DELETE" for c in calls))
+
+    def test_big_double_approve_merges_with_trace(self):
+        fact = pr(verdicts=[v("approve", "bai8", at=OLD),
+                            v("approve", "bai1", at=OLD + 60)])
+        rc, calls = self.run_merge(fact, me="bai1")
+        self.assertEqual(rc, 0)
+        put = [c for c in calls if c[0] == "PUT"][0]
+        self.assertIn("merge-trace:", put[2]["commit_message"])
+        self.assertIn("merger=bai1", put[2]["commit_message"])
+        self.assertTrue(any(c[0] == "DELETE" for c in calls))
+
+
+if __name__ == "__main__":
+    unittest.main()

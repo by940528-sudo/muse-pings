@@ -286,6 +286,136 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
     return None
 
 
+# ---------------------------------------------------- verdict 链机械核
+# 板行 3554 裁定（by940528-sudo/muse-ops#512 跳审合入）：合入前
+# 机械核当前头 verdict 链为正门（team merge）、derive 大件无第二
+# 审行派 second-review 兜底、文员对已合入 PR 对账为旁门，三面共用
+# 本节判据，不各写一份。大件＝规范变更/钱与数据类：改动面触
+# spec/，或派单/PR 显式声明该类/大件/双审。changed_files 键缺失
+# ＝旧事实面（worldio 补取迁移前），按未声明判、靠补取收敛；
+# 显式 None＝清单取不到，判 unknown 不放行（判不准不合入）。
+
+_BIG_DECL_RE = re.compile(
+    r"(?:大小|分档|规模)\s*[:：]\s*大件"
+    r"|[\[【]大件[\]】]"
+    r"|(?:大件|双审|复核|规范变更|钱与数据类?)\s*[:：]\s*"
+    r"(?:是|需要|须|yes|true)"
+    r"|类别\s*[:：][^\n]*(?:规范变更|钱与数据)"
+    r"|(?:规范变更|钱与数据)类大件", re.I)
+
+# 对账回溯门：裁定落行时刻（2026-12-15 23:24 JST 前后）之前合入
+# 的 PR 不 retroactive 落 decide（存量形态已由板行 3554 本身裁过，
+# 全量回溯只会刷屏）；此后合入一律对账，含本机制合入前的窗口。
+MERGE_AUDIT_EPOCH = 1797344640  # 2026-12-15T14:24:00Z
+
+
+def big_change(pr):
+    """PR 是否大件（规范变更/钱与数据类，须双人 approve）。
+    返回 (True|False|None, 依据)：None＝改动文件清单显式取不到
+    且无声明，判不准。"""
+    pr = pr or {}
+    if pr.get("big") is True or pr.get("size_class") == "大件":
+        return True, "事实面声明大件"
+    files = pr.get("changed_files", [])
+    if isinstance(files, (list, tuple)):
+        spec = [f for f in files
+                if str(f).startswith("spec/") or "/spec/" in str(f)]
+        if spec:
+            return True, f"改动面触 spec/（{spec[0]}）"
+    text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
+    if _BIG_DECL_RE.search(text):
+        return True, "标题/正文声明大件/规范变更/钱与数据类"
+    if files is None or pr.get("changed_files_truncated"):
+        return None, "改动文件清单未取全，大件与否判不准"
+    return False, ""
+
+
+def verdict_chain(pr, merger=None):
+    """当前头 verdict 链机械核（板行 3554 裁定正门判据）。
+    一般件：当前头一名非作者、非推头者 approve 且其后无
+    changes，合入者须为该 approver；大件：两名不同人 approve
+    （均非作者/推头者、绑当前头、changes 之后），合入者须为
+    第二审者。旧头 verdict 不计数；身份未知不计数。
+    返回 dict：ok/big/big_reason/approvers/need/missing 列表
+    （缺哪一环逐项写明，供合入拒绝与对账落行共用）。"""
+    pr = pr or {}
+    big, big_reason = big_change(pr)
+    author = pr.get("author") or ""
+    pusher = pr.get("head_pusher") or ""
+    missing = []
+    if pr.get("verdicts") is None:
+        missing.append("verdict 事实未取到")
+    if not (pr.get("head_sha") or ""):
+        missing.append("PR 当前头 sha 未取到")
+    if big is None:
+        missing.append(big_reason)
+    verdicts = [v for v in pr.get("verdicts") or []
+                if _verdict_on_current_head(pr, v)]
+    verdicts.sort(key=lambda x: parse_time(x.get("at")) or 0)
+    last_changes = None
+    for i, v in enumerate(verdicts):
+        if v.get("value") == "changes":
+            last_changes = i
+    approvers = []
+    for v in verdicts[(last_changes + 1) if last_changes is not None
+                      else 0:]:
+        if v.get("value") not in ("approve", "approve-final"):
+            continue
+        by = v.get("by") or ""
+        if not by or by in (author, pusher) or by in approvers:
+            continue
+        approvers.append(by)
+    if verdicts and verdicts[-1].get("value") == "changes":
+        missing.append(
+            f"当前头最新 verdict=changes by "
+            f"{verdicts[-1].get('by') or '未知'}，打回后无复审通过")
+    need = 2 if big else 1
+    if len(approvers) < need and not missing:
+        missing.append(
+            f"缺第{len(approvers) + 1}审 approve"
+            f"（{'大件须双人' if big else '一般件须一审'}，当前头"
+            f"适格 approver：{'、'.join(approvers) or '无'}）")
+    if merger:
+        if merger in (author, pusher):
+            missing.append(f"合入者 {merger} 是作者/推头者，不得合入")
+        elif big and len(approvers) >= 2 and merger != approvers[1]:
+            missing.append(
+                f"大件合入者须为第二审者 {approvers[1]}，"
+                f"不是 {merger}")
+        elif not big and approvers and merger not in approvers:
+            missing.append(
+                f"合入者须为审查者 {'、'.join(approvers)}，"
+                f"不是 {merger}")
+    return {"ok": not missing, "big": big, "big_reason": big_reason,
+            "approvers": approvers, "need": need, "missing": missing,
+            "author": author, "head_pusher": pusher}
+
+
+_MERGE_TRACE_RE = re.compile(
+    r"^merge-trace:\s*head=([0-9a-f]{7,40})\s+merger=(bai\d+)\s+"
+    r"approvers=([\w,]+)\s+big=(yes|no)\s*$", re.M)
+
+
+def merge_trace_line(pr, merger, chain):
+    """team merge 合规合入的机读痕迹行（写进 merge commit
+    message，与合入原子同生，供文员对账区分正门/绕过）。"""
+    return (f"merge-trace: head={pr.get('head_sha') or ''} "
+            f"merger={merger} "
+            f"approvers={','.join(chain.get('approvers') or [])} "
+            f"big={'yes' if chain.get('big') else 'no'}")
+
+
+def parse_merge_trace(message):
+    """merge commit message -> 痕迹 dict 或 None（无痕迹＝未经
+    team merge 正门合入）。"""
+    m = _MERGE_TRACE_RE.search(message or "")
+    if not m:
+        return None
+    return {"head": m.group(1), "merger": m.group(2),
+            "approvers": [x for x in m.group(3).split(",") if x],
+            "big": m.group(4) == "yes"}
+
+
 def review_obligation_dissolved(pr, board=None, obligation_id=None,
                                 subtype="", kind=""):
     """派生评审义务消解判据唯一正本（by940528-sudo/muse-ops#500
@@ -296,16 +426,22 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
     供 claim approver 硬拦按现查阶段判、不信快照 subtype
     （by940528-sudo/muse-ops#500 返工，bai3 一审必改）。
     消解条件任一成立：PR state!=open；
-    当前头 approve-final；≥2 名不同成员当前头 approve（未知
-    身份不计数，current_approvers 已跳过空 by）；单审 1 名
-    approver 且无待办第二审行；同 obligation id 已有 done
+    当前头适格 approver 的 approve-final（大件除外：大件单人
+    approve-final 不消解第二审义务，板行 3554；作者/推头者/
+    身份未知者自发 approve-final 不在适格 approvers 内，不消解，
+    板行 3561 返工）；≥2 名不同成员当前头适格
+    approve（verdict_chain 口径：非作者/推头者、changes 之后、
+    未知身份不计数）；一般件单审 1 名 approver 且无待办第二
+    审行（大件无第二审行不消解，derive 派生 second-review
+    兜底）；同 obligation id 已有 done
     派生认领行且该行办结的是当前头（幂等完成标记，
     EXP-0013；旧头 done 行不挡新头义务，板行 3566，
     判据正本 done_obligation_row）。merge-ready 子型
     本身即终审后合入义务，不因终审判消解（其消解只看
     state!=open 与 done 标记）。"""
     pr = pr or {}
-    approvers = current_approvers(pr)
+    chain = verdict_chain(pr)
+    approvers = chain["approvers"]
     v, _why = current_verdict(pr)
     ref = f"{pr.get('repo')}#{pr.get('number')}" \
         if pr.get("repo") and pr.get("number") else ""
@@ -323,7 +459,8 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
             "merged_at": pr.get("merged_at") or "",
             "url": pr.get("url") or "",
             "latest_verdict": (v or {}).get("value") or "",
-            "second_pending": second_pending}
+            "second_pending": second_pending,
+            "big": chain["big"], "chain_missing": chain["missing"]}
     if obligation_id:
         done_row = done_obligation_row(
             board, obligation_id=obligation_id, ref=ref,
@@ -342,15 +479,17 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
                       + "，义务已消解"), info
     if subtype == "merge-ready":
         return False, "", info
-    if v and v.get("value") == "approve-final":
-        return True, (f"当前头已有 approve-final by {v.get('by') or '未知'}"
-                      "，终审成立，义务已消解"), info
     if len(approvers) >= 2:
         return True, ("当前头已有两名不同 approver（"
                       + "、".join(approvers)
                       + "），终审成立，义务已消解"), info
+    if v and v.get("value") == "approve-final" \
+            and v.get("by") in approvers \
+            and chain["big"] is False:
+        return True, (f"当前头已有 approve-final by {v.get('by') or '未知'}"
+                      "，终审成立，义务已消解"), info
     if len(approvers) == 1:
-        if not second_pending:
+        if not second_pending and chain["big"] is False:
             return True, (f"单审 approver {approvers[0]} 且无待办"
                           "第二审行，终审成立，义务已消解"), info
     return False, "", info
@@ -923,17 +1062,24 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            head=pr.get("head_sha") or "",
                            head_pushed_at=pr.get("head_pushed_at"),
                            **_hold_susp(ref)))
-        elif v and v.get("value") in ("approve", "approve-final"):
+        elif v and v.get("value") in ("approve", "approve-final") \
+                and verdict_chain(pr)["approvers"]:
             # 池两审判读（板行 2976）：同 ref 有未 done 复核/二审行
             # 且当前头只有一名 approver 时，这条 approve 是首审、
             # 不是终审——不向首审派 merge-ready，改派第二审义务：
             # 复核行在池则进池（作者与首审排除、须不同人），已被
-            # 认领则定向认领者。终审成立才 merge-ready：approve-
-            # final 显式终审、或当前头已有 ≥2 名不同 approver
-            # （第二审已过，池里残留复核行不挡）、或无待办第二审行
-            # （单审）、或复核行认领者正是 approver 本人（其
-            # approve 即第二审结论，首审 verdict 事实面缺失时亦然）。
-            approvers = current_approvers(pr)
+            # 认领则定向认领者。终审成立才 merge-ready：当前头已
+            # 有 ≥2 名不同适格 approver（第二审已过，池里残留复核
+            # 行不挡）、或复核行认领者正是 approver 本人（其
+            # approve 即第二审结论，首审 verdict 事实面缺失时亦
+            # 然）、或一般件（approve-final 显式终审／无待办第二
+            # 审行单审）。大件（规范/钱/数据）或大件判不准时单
+            # approve 永不终审：无第二审行也不派 merge-ready，
+            # 改派 second-review 进池派生兜底（板行 3554 裁定，
+            # 复核行不再依赖首审者手动落行）。作者/推头者自
+            # approve 不进适格 approvers，落下方普通 review 池。
+            chain = verdict_chain(pr)
+            approvers = chain["approvers"]
             second_rows = [
                 r for r in rows
                 if r.get("state") not in ("done", "archived")
@@ -943,9 +1089,12 @@ def _candidates(fx, board, contracts, heartbeats, now):
             second = second_rows[0] if second_rows else None
             second_owner = (second or {}).get("owner")
             claimed_second = second_owner not in (None, "", "pool")
-            final = (v.get("value") == "approve-final"
-                     or len(approvers) >= 2 or second is None
-                     or (claimed_second and second_owner == v.get("by")))
+            final = (len(approvers) >= 2
+                     or (claimed_second and second_owner == v.get("by"))
+                     or (chain["big"] is False
+                         and ((v.get("value") == "approve-final"
+                               and v.get("by") in approvers)
+                              or second is None)))
             at = parse_time(v.get("at")) or created
             if not final:
                 excluded = review_excluded(pr, author, approvers)
@@ -973,7 +1122,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                   f"已认领 owner={second_owner}，须与作者/"
                                   "首审/推头者不同人），首审不合入"),
                         command="已接第二审，审当前头并 /verdict 落痕，"
-                                "通过后合入目标分支",
+                                "通过后跑 team merge 合入目标分支",
                         suspended=conflict or ref in held_refs,
                         suspend_reason=(
                             f"hold 暂停：{held_refs[ref]}"
@@ -1010,14 +1159,17 @@ def _candidates(fx, board, contracts, heartbeats, now):
                         evidence=(f"首审 verdict approve by {v.get('by')}，"
                                   + (f"确认复核阶段：待原复核者 "
                                      f"{confirm} 确认复核（复核板行 "
-                                     f"{second.get('id')} 在池，未超时"
+                                     f"{second.get('id') if second else '无'} 在池，未超时"
                                      "他人不可认领），首审不合入"
                                      if confirm else
-                                     f"待第二审不同人（作者/首审/推头者排除，复核板行 "
-                                     f"{second.get('id')} 在池，作者与"
-                                     "首审均不复审），首审不合入")),
+                                     f"待第二审不同人（作者/首审/推头者排除，"
+                                     + (f"复核板行 {second.get('id')} 在池"
+                                        if second else
+                                        "大件无第二审行，派生兜底进池"
+                                        f"（{chain['big_reason'] or '大件判不准'}）")
+                                     + "，作者与首审均不复审），首审不合入")),
                         command=(f"team claim {ref} 认领复核行后先留"
-                                 "接审、只审当前头，通过后合入目标分支"),
+                                 "接审、只审当前头，通过后跑 team merge 合入"),
                         suspended=conflict or ref in held_refs,
                         suspend_reason=(
                             f"hold 暂停：{held_refs[ref]}"
@@ -1037,15 +1189,20 @@ def _candidates(fx, board, contracts, heartbeats, now):
                             "（超时扩呈现：全体适格成员可认领）"
                     obs.append(ob)
             else:
-                # merge-ready：终审 approve 即派审查者合入；
-                # CI 已下架，不作合并门（本地检查证据走审查）。
+                # merge-ready：终审成立派合入者（大件＝第二审者，
+                # 一般件＝审查者）经 team merge 正门合入（合入前
+                # 机械核 verdict 链，板行 3554）；CI 已下架，不作
+                # 合并门（本地检查证据走审查）。
+                merger = approvers[1] if len(approvers) >= 2 \
+                    else approvers[0]
                 obs.append(_ob("review", "pr", ref, at,
-                               assignee=v.get("by"),
+                               assignee=merger,
                                subtype="merge-ready", origin=origin,
                                evidence=f"verdict {v['value']} "
                                         f"by {v.get('by')}",
-                               command="审查通过，审查者合入"
-                                       "目标分支并删源分支读回",
+                               command=f"审查通过，合入者跑 team merge "
+                                       f"{ref} 合入目标分支（正门机械核 "
+                                       "verdict 链并删源分支读回）",
                                head=pr.get("head_sha") or "",
                                head_pushed_at=pr.get("head_pushed_at"),
                                **_hold_susp(ref)))
