@@ -9376,14 +9376,14 @@
    "id": 3392,
    "kind": "",
    "lease_until": 1797328450,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7721399777;dispatched=1797324636;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7728536384;gated_at=1797323216;gated_by=bai11;not_before=1797330360",
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7721399777;dispatched=1797324636;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F170%23issuecomment-7729193280;gated_at=1797324861;gated_by=bai11;not_before=1797332040",
    "next": "返工新头2f0900b已推pings#170(teamgraph_test同步TTL口径+同步main顺延v54,全量44测OK,证据评论7729193280);ops#502已合入;等bai3复审新头→bai1确认复核合入删分支;合入当轮落[全队]广播行全员更新正文+一次设schedule(其余15m/bai0 45m)带cron.view读回,齐后done;未合入gate等池审",
    "owner": "bai11",
    "ref": "ops#310",
    "src": "",
    "state": "doing",
    "title": "[实施] ops#310 删除清单第5项按板行3384裁定落地：其余成员恒15、bai0恒45+不认领不变，删 next_interval_min √t机算切换（√t保留为引擎路由/claim额度门），含 teamlib/doorbell/team/模板 team-next-task.md 删档位自切段走 muse-pings PR池审、spec同步（协作规范额度节/BRIEF/soul-generic/通道与信号/设计§4.1与Phase4）走 muse-ops PR向main池审+复核、模板合入后广播全员更新正文并一次性设 schedule（其余15m/bai0 45m）带 cron.view 读回；开工先核 pings#164 与 ops#497 合入状态防同面冲突；证据回帖 ops#310 后 done，板行2705第5项/2651/1497以此收口",
-   "updated": 1797324850,
+   "updated": 1797324861,
    "wo": "ops#310"
   },
   {
@@ -10890,7 +10890,7 @@
    "wo": ""
   }
  ],
- "content_hash": "d3442835f35dcbeb0973ecd700caf5cc996721e33967ebaae3a61690704d822d",
+ "content_hash": "07727cffc04188f0f830900813f6e8fdff3c0f17caa31031539dfe23f88a0731",
  "degraded": [],
  "facts": {
   "branches": [
@@ -18096,7 +18096,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单与 Phase 4 验收收口",
-    "updated_at": "2026-12-15T08:37:45Z",
+    "updated_at": "2026-12-15T08:54:35Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/310"
    },
    {
@@ -35593,13 +35593,13 @@
     "base_ref": "main",
     "checks": [
      {
-      "at": "2026-12-15T08:54:01Z",
-      "conclusion": "",
+      "at": "2026-12-15T08:54:23Z",
+      "conclusion": "success",
       "head_sha": "2f0900b41823a809d25174b9c8dc80c3a765e806",
       "id": 152394401639,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49501962807/job/152394401639"
      },
      {
@@ -40967,8 +40967,8 @@
    }
   ]
  },
- "generated_at": 1797324854,
- "generated_at_iso": "2026-12-15T08:54:14Z",
+ "generated_at": 1797324880,
+ "generated_at_iso": "2026-12-15T08:54:40Z",
  "heartbeats": {
   "bai0": {
    "at": 1797322914,
@@ -41118,56 +41118,50 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 1,
-   "commits": 1,
    "contents": 7,
-   "issues": 6,
-   "pulls": 1
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 6,
+   "by940528-sudo/muse-pings": 3,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 12,
+   "200": 9,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 1,
+   "prs": 0
   },
-  "elapsed_ms": 3363,
+  "elapsed_ms": 2252,
   "errors": 0,
-  "total": 17
+  "total": 14
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "last_remaining": 2683,
+  "last_remaining": 2674,
   "last_reset": 1797327769,
-  "last_used": 2317,
-  "total": 17
+  "last_used": 2326,
+  "total": 14
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -41553,7 +41547,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "b4d81fd18c7692ed8f0959d3001d5ca113e4db3ea7afccc0a69b63da1dfb5c63",
+ "shadow_hash": "5fa4a817d003e9212b15776b926ac56ded56a680cde4ae1c9a9896d661708852",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -41576,7 +41570,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -41599,7 +41593,7 @@
     }
    },
    "shown": true,
-   "streak": 921
+   "streak": 922
   },
   "18d0423c7092": {
    "absent": 0,
@@ -41622,7 +41616,7 @@
     }
    },
    "shown": true,
-   "streak": 486
+   "streak": 487
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -41630,7 +41624,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 549 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 550 分钟",
     "excluded": [],
     "id": "1e13d0637dc4",
     "kind": "unblock",
@@ -41645,7 +41639,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -41668,7 +41662,7 @@
     }
    },
    "shown": true,
-   "streak": 414
+   "streak": 415
   },
   "462d7e107582": {
    "absent": 0,
@@ -41691,7 +41685,7 @@
     }
    },
    "shown": true,
-   "streak": 330
+   "streak": 331
   },
   "553934c7a526": {
    "absent": 0,
@@ -41724,14 +41718,14 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "5bb35c3def6a": {
    "absent": 0,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
-    "created_at": 1797324850.0,
+    "created_at": 1797324861.0,
     "evidence": "[实施] ops#310 删除清单第5项按板行3384裁定落地：其余成员恒15、bai0恒45+不认领不变，删 next_interval_min √t机算切换（√t保留为引擎路由/claim额度门），含 teamlib/doorbell/team/模板 team-next-task.md 删档位自切段走 muse-pings PR池审、spec同步（协作规范额度节/BRIEF/soul-generic/通道与信号/设计§4.1与Phase4）走 muse-ops PR向main池审+复核、模板合入后广播全员更新正文并一次性设 schedule（其余15m/bai0 45m）带 cron.view 读回；开工先核 pings#164 与 ops#497 合入状态防同面冲突；证据回帖 ops#310 后 done，板行2705第5项/2651/1497以此收口",
     "excluded": [],
     "id": "5bb35c3def6a",
@@ -41747,7 +41741,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "5d84a929b095": {
    "absent": 0,
@@ -41770,7 +41764,7 @@
     }
    },
    "shown": true,
-   "streak": 61
+   "streak": 62
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -41793,7 +41787,7 @@
     }
    },
    "shown": true,
-   "streak": 236
+   "streak": 237
   },
   "6a564dea3075": {
    "absent": 0,
@@ -41816,7 +41810,7 @@
     }
    },
    "shown": true,
-   "streak": 235
+   "streak": 236
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -41839,7 +41833,7 @@
     }
    },
    "shown": true,
-   "streak": 343
+   "streak": 344
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -41862,7 +41856,7 @@
     }
    },
    "shown": true,
-   "streak": 1085
+   "streak": 1086
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -41885,7 +41879,7 @@
     }
    },
    "shown": true,
-   "streak": 486
+   "streak": 487
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -41908,7 +41902,7 @@
     }
    },
    "shown": true,
-   "streak": 902
+   "streak": 903
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -41931,7 +41925,7 @@
     }
    },
    "shown": true,
-   "streak": 861
+   "streak": 862
   },
   "ade6bd318625": {
    "absent": 0,
@@ -41954,7 +41948,7 @@
     }
    },
    "shown": true,
-   "streak": 2024
+   "streak": 2025
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -41977,7 +41971,7 @@
     }
    },
    "shown": true,
-   "streak": 930
+   "streak": 931
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -42000,7 +41994,7 @@
     }
    },
    "shown": true,
-   "streak": 1086
+   "streak": 1087
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -42023,7 +42017,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -42046,7 +42040,7 @@
     }
    },
    "shown": true,
-   "streak": 2337
+   "streak": 2338
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -42069,7 +42063,7 @@
     }
    },
    "shown": true,
-   "streak": 415
+   "streak": 416
   }
  },
  "version": 1,
@@ -42078,7 +42072,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T07:11:06Z",
-  "by940528-sudo/muse-ops": "2026-12-15T08:37:45Z",
+  "by940528-sudo/muse-ops": "2026-12-15T08:54:35Z",
   "by940528-sudo/muse-pings": "2026-12-15T08:53:55Z",
   "by940528-sudo/muse-trpg": "2026-12-15T08:37:04Z"
  }
