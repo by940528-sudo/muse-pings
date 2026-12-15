@@ -57,6 +57,8 @@ class FakeApi:
             rows = [it for it in self.items
                     if not since or it["updated_at"] >= since]
             return 200, rows
+        if base.endswith("/files"):
+            return 200, [{"filename": "team"}]
         if base.startswith("pulls/"):
             if self.fail_pulls:
                 return 500, {"message": "boom"}
@@ -118,12 +120,14 @@ class FetchFactsTest(unittest.TestCase):
             "head_pushed_at": "2026-12-13T00:30:00Z"}])
         self.assertEqual(got["watermarks"][REPO], "2026-12-13T01:00:00Z")
         self.assertEqual(got["changed"], {"prs": 1, "issues": 1})
-        # 计量：列表 1 + pulls 1 + commits 1 + 评论 1
-        # + check-runs 1（开放 PR 每轮刷，ops#312）+ 写回目录 1
-        self.assertEqual(got["rest"]["total"], 6)
+        # 计量：列表 1 + pulls 1 + files 1（大件判据，板行 3555）
+        # + commits 1 + 评论 1 + check-runs 1（开放 PR 每轮刷，
+        # ops#312）+ 写回目录 1
+        self.assertEqual(got["rest"]["total"], 7)
         self.assertEqual(got["rest"]["by_kind"],
                          {"check-runs": 1, "comments": 1, "commits": 1,
-                          "contents": 1, "issues": 1, "pulls": 1})
+                          "contents": 1, "issues": 1, "pulls": 2})
+        self.assertEqual(pr["changed_files"], ["team"])
         self.assertEqual(pr["checks"][0]["name"], "lint")
         self.assertEqual(pr["checks"][0]["conclusion"], "success")
         self.assertEqual(got["facts"]["ci_writeback"], [])
@@ -278,11 +282,13 @@ class FetchFactsTest(unittest.TestCase):
                     "head_branch": "work/bai2/x", "base_ref": "main",
                     "head_pushed_at": "2026-12-13T00:30:00Z",
                     "mergeable": "clean", "verdicts": [],
+                    "changed_files": ["team"],
                     "head_pusher": "bai2"}
         self.assertFalse(worldio._pr_incomplete(complete))
         for field, empty in [("head_sha", ""), ("head_branch", ""),
                              ("base_ref", ""), ("head_pushed_at", ""),
                              ("verdicts", None),
+                             ("changed_files", None),
                              ("mergeable", "unknown")]:
             pr = dict(complete, **{field: empty})
             self.assertTrue(worldio._pr_incomplete(pr), field)
