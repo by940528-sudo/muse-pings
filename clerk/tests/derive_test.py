@@ -738,6 +738,108 @@ class ReviewAudienceIntHeartbeatTest(unittest.TestCase):
         self.assertTrue(D.claimable_by(review[0], "bai7"))
 
 
+class BlockedPoolWorkTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#518 板行 3622：pool work 被卡/
+    not_before/hold 挂起不进池，已解照常可认领；doing 与
+    stale-lease 同判据；只有被卡池行时门铃空轮为真。"""
+
+    def _work(self, r, ref):
+        obs = [o for o in r["obligations"]
+               if o["kind"] in ("work", "stale-lease")
+               and o["target"]["ref"] == str(ref)]
+        self.assertEqual(len(obs), 1)
+        return obs[0]
+
+    def test_blocked_pool_work_suspended(self):
+        board = [{"id": 10, "owner": "pool", "state": "ready",
+                  "title": "下游", "blocked_by": [11],
+                  "updated": OLD},
+                 {"id": 11, "owner": "bai2", "state": "doing",
+                  "title": "前置", "updated": OLD,
+                  "lease_until": NOW + 3600}]
+        r = run(board=board)
+        ob = self._work(r, 10)
+        self.assertTrue(ob["suspended"])
+        self.assertIn("#11", ob["suspend_reason"])
+        self.assertNotIn(ob["id"], [o["id"] for o in r["pool"]])
+        self.assertFalse(D.claimable_by(ob, "bai8", NOW))
+
+    def test_not_before_and_hold_pool_work_suspended(self):
+        board = [{"id": 12, "owner": "pool", "state": "ready",
+                  "title": "预期等待", "updated": OLD,
+                  "meta": f"not_before={NOW + 3600}"},
+                 {"id": 13, "owner": "pool", "state": "ready",
+                  "title": "暂停", "updated": OLD,
+                  "meta": "hold=等用户"}]
+        r = run(board=board)
+        self.assertTrue(self._work(r, 12)["suspended"])
+        self.assertTrue(self._work(r, 13)["suspended"])
+        self.assertEqual(r["pool"], [])
+
+    def test_resolved_blocked_pool_work_claimable(self):
+        for state in ("done", "archived"):
+            board = [{"id": 20, "owner": "pool", "state": "ready",
+                      "title": "下游", "blocked_by": [21],
+                      "updated": OLD},
+                     {"id": 21, "owner": "bai2", "state": state,
+                      "title": "前置", "updated": OLD}]
+            ob = self._work(run(board=board), 20)
+            self.assertFalse(ob["suspended"], state)
+            self.assertTrue(D.claimable_by(ob, "bai8", NOW))
+        # 取代链：successor done 已解，未 done 仍挂起
+        base = [{"id": 20, "owner": "pool", "state": "ready",
+                 "title": "下游", "blocked_by": [21],
+                 "updated": OLD},
+                {"id": 21, "owner": "bai2", "state": "done",
+                 "title": "旧前置", "updated": OLD,
+                 "meta": "superseded_by=22"}]
+        succ_done = {"id": 22, "owner": "bai2", "state": "done",
+                     "title": "新前置", "updated": OLD}
+        self.assertFalse(
+            self._work(run(board=base + [succ_done]), 20)
+            ["suspended"])
+        succ_doing = {"id": 22, "owner": "bai2", "state": "doing",
+                      "title": "新前置", "updated": OLD,
+                      "lease_until": NOW + 3600}
+        self.assertTrue(
+            self._work(run(board=base + [succ_doing]), 20)
+            ["suspended"])
+
+    def test_doing_and_stale_lease_blocked_suspended(self):
+        board = [{"id": 30, "owner": "bai3", "state": "doing",
+                  "title": "在办被卡", "blocked_by": [31],
+                  "updated": OLD, "lease_until": NOW + 3600},
+                 {"id": 31, "owner": "bai2", "state": "doing",
+                  "title": "前置", "updated": OLD,
+                  "lease_until": NOW + 3600},
+                 {"id": 32, "owner": "bai4", "state": "doing",
+                  "title": "过期被卡", "blocked_by": [31],
+                  "updated": OLD, "lease_until": NOW - 3600}]
+        r = run(board=board)
+        self.assertTrue(self._work(r, 30)["suspended"])
+        stale = self._work(r, 32)
+        self.assertEqual(stale["kind"], "stale-lease")
+        self.assertTrue(stale["suspended"])
+        self.assertNotIn(stale["id"],
+                         [o["id"] for o in r["pool"]])
+
+    def test_only_blocked_pool_rows_empty_round(self):
+        import doorbell
+        board = [{"id": 40, "owner": "pool", "state": "ready",
+                  "title": "下游", "blocked_by": [41],
+                  "updated": OLD},
+                 {"id": 41, "owner": "bai2", "state": "doing",
+                  "title": "前置", "updated": OLD,
+                  "lease_until": NOW + 3600},
+                 {"id": 42, "owner": "pool", "state": "ready",
+                  "title": "预期等待", "updated": OLD,
+                  "meta": f"not_before={NOW + 3600}"}]
+        r = run(board=board)
+        pool_ok = doorbell.claimable_pool(r["pool"], "bai8", NOW)
+        self.assertEqual(pool_ok, [])
+        self.assertIs(doorbell.judge_empty([], pool_ok, []), True)
+
+
 if __name__ == "__main__":
     unittest.main()
 
