@@ -236,6 +236,61 @@ def current_approvers(pr):
     return seen
 
 
+def done_obligation_row(board, obligation_id="", ref="", head="",
+                        head_pushed_at=None, kind="", subtype=""):
+    """done 派生认领行是否已办结「当前头」义务（板行 3566）：
+    呈现过滤与 claim 消解共用唯一判据。义务 id 含 head 维度
+    （_ob head 参数）后，旧头 done 行 id 与新头义务不同、天然
+    不挡；再叠 meta obligation_head 对齐核，防快照义务 id 与
+    现查头错位时误消解。存量无 obligation_head 的 done 行
+    （旧 id 方案）过渡判据：id 匹配且认领时刻不早于当前头
+    推送（或头推送时刻未知）才算办结当前头；id 不匹配（新
+    方案义务遇存量行）时只对 review/re-review/conflict 且
+    同 ref、src 类别与义务 kind 对应（conflict 只认
+    derive-conflict-、review/re-review 只认 derive-review-，
+    异类 done 行不跨类消解，板行 3572 首审必改）、认领不
+    早于头推送者认办结；kind 不在三类（含空）不走过渡
+    （fail-closed，不靠调用方传参）——
+    second-review/merge-ready 不走此过渡（approver 判据已
+    覆盖，防首审 done 行误挡第二审）。认领早于头推送＝审的
+    是旧头，永不挡新头义务（ops#508 行 3503 形态）。"""
+    pushed = parse_time(head_pushed_at)
+    for r in board or []:
+        if r.get("state") not in ("done", "archived"):
+            continue
+        meta = _row_meta(r)
+        ob_id = meta.get("obligation") or ""
+        if not ob_id:
+            continue
+        ob_head = meta.get("obligation_head") or ""
+        if ob_head:
+            if obligation_id and ob_id == obligation_id and \
+                    (not head or _sha_match(ob_head, head)):
+                return r
+            continue
+        claimed = parse_time(meta.get("claimed_at"))
+        if obligation_id and ob_id == obligation_id:
+            if pushed is None or (claimed is not None
+                                  and claimed >= pushed):
+                return r
+            continue
+        if subtype in ("second-review", "merge-ready"):
+            continue
+        if kind not in ("review", "re-review", "conflict"):
+            continue
+        if not ref or teamlib.normalize_ref(r.get("ref") or "") != \
+                teamlib.normalize_ref(ref):
+            continue
+        want_src = "derive-conflict-" if kind == "conflict" \
+            else "derive-review-"
+        if not str(r.get("src") or "").startswith(want_src):
+            continue
+        if pushed is not None and claimed is not None and \
+                claimed >= pushed:
+            return r
+    return None
+
+
 # ---------------------------------------------------- verdict 链机械核
 # 板行 3554 裁定（by940528-sudo/muse-ops#512 跳审合入）：合入前
 # 机械核当前头 verdict 链为正门（team merge）、derive 大件无第二
@@ -367,7 +422,7 @@ def parse_merge_trace(message):
 
 
 def review_obligation_dissolved(pr, board=None, obligation_id=None,
-                                subtype=""):
+                                subtype="", kind=""):
     """派生评审义务消解判据唯一正本（by940528-sudo/muse-ops#500
     裁定一）：呈现/claim 复核共用，不许各面自写。返回
     (dissolved, reason, info)；info 带 author/approvers/state/
@@ -384,7 +439,9 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
     未知身份不计数）；一般件单审 1 名 approver 且无待办第二
     审行（大件无第二审行不消解，derive 派生 second-review
     兜底）；同 obligation id 已有 done
-    派生认领行（幂等完成标记，EXP-0013）。merge-ready 子型
+    派生认领行且该行办结的是当前头（幂等完成标记，
+    EXP-0013；旧头 done 行不挡新头义务，板行 3566，
+    判据正本 done_obligation_row）。merge-ready 子型
     本身即终审后合入义务，不因终审判消解（其消解只看
     state!=open 与 done 标记）。"""
     pr = pr or {}
@@ -410,12 +467,16 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
             "second_pending": second_pending,
             "big": chain["big"], "chain_missing": chain["missing"]}
     if obligation_id:
-        for r in board or []:
-            if r.get("state") in ("done", "archived") and \
-                    _row_meta(r).get("obligation") == obligation_id:
-                return True, (f"同 obligation {obligation_id} 已有 "
-                              f"done 派生认领行 #{r.get('id')}，"
-                              "义务已办结（幂等）"), info
+        done_row = done_obligation_row(
+            board, obligation_id=obligation_id, ref=ref,
+            head=pr.get("head_sha") or "",
+            head_pushed_at=pr.get("head_pushed_at"),
+            kind=kind, subtype=subtype)
+        if done_row is not None:
+            return True, (f"同 obligation {obligation_id}（当前头 "
+                          f"{(pr.get('head_sha') or '')[:8]}）已有 "
+                          f"done 派生认领行 #{done_row.get('id')}，"
+                          "义务已办结（幂等）"), info
     if info["state"] != "open":
         return True, (f"PR state={info['state'] or 'unknown'}"
                       + (f" merged_at={info['merged_at']}"
@@ -794,15 +855,24 @@ def heartbeat_stale_sec(member, hb=None):
 
 def _ob(kind, target_type, target, created, assignee=None, pool=False,
         subtype="", excluded=(), evidence="", command="", origin="",
-        suspended=False, suspend_reason=""):
+        suspended=False, suspend_reason="", head="",
+        head_pushed_at=None):
+    # PR 义务幂等键含 head 维度（板行 3566）：同一 PR 推新头
+    # 即新义务，旧头 done 认领行不挡新头 review/re-review/
+    # second-review/merge-ready/conflict/rework。head 未知
+    # （空）时键与旧方案一致，不凭缺失造新义务。
     key = f"{kind}:{target_type}:{target}:{subtype}"
+    if head:
+        key += f":{head}"
     return {"id": hashlib.sha256(key.encode()).hexdigest()[:12],
             "kind": kind, "subtype": subtype,
             "target": {"type": target_type, "ref": target},
             "created_at": created, "assignee": assignee, "pool": pool,
             "excluded": sorted(set(excluded)), "evidence": evidence,
             "command": command, "origin": origin,
-            "suspended": suspended, "suspend_reason": suspend_reason}
+            "suspended": suspended, "suspend_reason": suspend_reason,
+            "head_sha": head or "",
+            "head_pushed_at": parse_time(head_pushed_at)}
 
 
 def claimable_by(ob, member, now=None):
@@ -976,6 +1046,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                           + ("（作者缺席/久等已转池，他人可认领接手）"
                              if to_pool else "")),
                 command="合入目标分支解冲突后推新头", origin=origin,
+                head=pr.get("head_sha") or "",
+                head_pushed_at=pr.get("head_pushed_at"),
                 **_hold_susp(ref)))
         v, why = current_verdict(pr)
         # 有 verdict 但身份未知须 degraded 出声不静默（muse-ops#500
@@ -992,6 +1064,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            assignee=author or None, pool=not author,
                            evidence=f"verdict changes by {v.get('by')}",
                            command="按打回意见返工推新头", origin=origin,
+                           head=pr.get("head_sha") or "",
+                           head_pushed_at=pr.get("head_pushed_at"),
                            **_hold_susp(ref)))
         elif v and v.get("value") in ("approve", "approve-final") \
                 and verdict_chain(pr)["approvers"]:
@@ -1060,7 +1134,9 @@ def _candidates(fx, board, contracts, heartbeats, now):
                             if ref in held_refs else
                             f"与目标分支 {pr.get('base_ref')} "
                             "冲突，解冲突后恢复审查建议"
-                            if conflict else ""))
+                            if conflict else ""),
+                        head=pr.get("head_sha") or "",
+                        head_pushed_at=pr.get("head_pushed_at"))
                     ob["claimed_row"] = second.get("id")
                     if confirm:
                         ob["confirm_reviewer"] = confirm
@@ -1105,7 +1181,9 @@ def _candidates(fx, board, contracts, heartbeats, now):
                             if ref in held_refs else
                             f"与目标分支 {pr.get('base_ref')} "
                             "冲突，解冲突后恢复审查建议"
-                            if conflict else ""))
+                            if conflict else ""),
+                        head=pr.get("head_sha") or "",
+                        head_pushed_at=pr.get("head_pushed_at"))
                     ob["presentation"] = presentation
                     ob["presented_to"] = presented_to
                     ob["expand_at"] = expand_at
@@ -1130,6 +1208,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                command=f"审查通过，合入者跑 team merge "
                                        f"{ref} 合入目标分支（正门机械核 "
                                        "verdict 链并删源分支读回）",
+                               head=pr.get("head_sha") or "",
+                               head_pushed_at=pr.get("head_pushed_at"),
                                **_hold_susp(ref)))
         else:
             stale = [x for x in pr.get("verdicts") or []
@@ -1180,7 +1260,9 @@ def _candidates(fx, board, contracts, heartbeats, now):
                          if ref in held_refs else
                          f"与目标分支 {pr.get('base_ref')} "
                          "冲突，解冲突后恢复审查建议"
-                         if conflict else ""))
+                         if conflict else ""),
+                     head=pr.get("head_sha") or "",
+                     head_pushed_at=pr.get("head_pushed_at"))
             if claimed is None:
                 ob["presentation"] = presentation
                 ob["presented_to"] = presented_to
@@ -1896,6 +1978,20 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
     state, present = {}, []
     cand_ids = set()
     for ob in candidates:
+        # 呈现面与 claim 面同判据（板行 3566）：当前头义务已
+        # 有 done 派生认领行办结即不再呈现，不再出现「池里
+        # 呈现 re-review、claim 却被幂等硬拒」的两面不一致；
+        # 旧头 done 行不挡新头义务呈现。已认领定向义务
+        # （claimed_row 在位）照常呈现给认领者收尾。
+        if (ob.get("target") or {}).get("type") == "pr" and \
+                not ob.get("claimed_row") and done_obligation_row(
+                    board, obligation_id=ob.get("id") or "",
+                    ref=(ob.get("target") or {}).get("ref") or "",
+                    head=ob.get("head_sha") or "",
+                    head_pushed_at=ob.get("head_pushed_at"),
+                    kind=ob.get("kind") or "",
+                    subtype=ob.get("subtype") or "") is not None:
+            continue
         cand_ids.add(ob["id"])
         streak = (prev.get(ob["id"]) or {}).get("streak", 0) + 1
         shown = streak >= APPEAR_STREAK or now - ob["created_at"] >= APPEAR_AGE
