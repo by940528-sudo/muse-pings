@@ -304,6 +304,23 @@ class PureJudgeTest(unittest.TestCase):
             ["p1"])
         self.assertEqual(doorbell.claimable_pool(pool, "bai0"), [])
 
+    def test_claimable_pool_excludes_broadcast(self):
+        # 板行 3597：广播行不进门铃 obligations/pool_claimable
+        # （3474/3482 误认领根因）。meta broadcast=1 无前缀标题
+        # 靠 derive 标记排除；存量快照无标记靠 evidence 标题
+        # 前缀回退排除；普通池行照常可认领。
+        marked = ob("b1", ref="3596")
+        marked.update({"broadcast": True, "evidence": "全队同步件"})
+        legacy = ob("b2", ref="3482")
+        legacy["evidence"] = "[全队] 恒定间隔模板更新，勿认领"
+        pool = [marked, legacy, ob("p1")]
+        self.assertEqual(
+            [o["id"] for o in doorbell.claimable_pool(pool, "bai8")],
+            ["p1"])
+        self.assertIs(doorbell.judge_empty(
+            [], doorbell.claimable_pool([marked, legacy], "bai8"),
+            []), True)
+
     def test_claimable_pool_confirm_review_mislisted_hidden(self):
         # 板行 3312 首审打回必改 2：确认复核义务呈现名单误含
         # 非原复核者（bai9）时，未超时对 bai9 不可见、原复核

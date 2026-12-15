@@ -906,6 +906,8 @@ def claimable_by(ob, member, now=None):
     唯一判据——呈现名单即使误含他人也不放行。"""
     # dissolving＝已消解防抖留痕（muse-ops#500 裁定一）：不得
     # 呈现、不可认领，恒拒；防闪烁靠 streak 出现防抖。
+    if teamlib.is_broadcast_obligation(ob):
+        return False  # 广播行勿认领（板行 3597），关行走显式 flag
     if ob.get("suspended") or ob.get("dissolving"):
         return False
     _dec = ob.get("decider") or ""
@@ -1499,6 +1501,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 ob["due"] = due
                 ob["default"] = meta_r.get("default", "")
                 ob["decider"] = _dec or "pool"
+                if teamlib.is_broadcast(r):
+                    ob["broadcast"] = True
                 obs.append(ob)
             elif state in ("doing", "claimed") and r.get("owner") \
                     and r.get("owner") != "pool":
@@ -1518,10 +1522,17 @@ def _candidates(fx, board, contracts, heartbeats, now):
         is_review = r.get("kind") == "review" or teamlib.is_review_row(r)
         if state in ("ready", "open") and r.get("owner") in ("pool", "", None):
             if not is_review:
-                obs.append(_ob("work", "board", str(r.get("id")), created,
-                               pool=True, evidence=r.get("title", ""),
-                               excluded=teamlib.row_excluded(r),
-                               command="池内认领", **susp))
+                _wob = _ob("work", "board", str(r.get("id")), created,
+                           pool=True, evidence=r.get("title", ""),
+                           excluded=teamlib.row_excluded(r),
+                           command="池内认领", **susp)
+                if teamlib.is_broadcast(r):
+                    # 广播行义务带机器标记（板行 3597）：门铃/
+                    # claimable 按标记排除，meta broadcast=1
+                    # 无前缀标题也不进可认领清单。
+                    _wob["broadcast"] = True
+                    _wob["command"] = "广播行勿认领，全员齐后关行"
+                obs.append(_wob)
         elif state in ("doing", "claimed") and r.get("owner") \
                 and r.get("owner") != "pool":
             pushed, known = _branch_fact(fx, r)

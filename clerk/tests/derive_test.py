@@ -44,6 +44,26 @@ def kinds(obs):
     return [o["kind"] for o in obs]
 
 
+class BroadcastObligationTest(unittest.TestCase):
+    """板行 3597：广播板行派生义务带 broadcast 标记且
+    claimable_by 恒拒（门铃同判据排除），普通池行不受影响。"""
+
+    def test_broadcast_row_obligation_marked_not_claimable(self):
+        board = [
+            {"id": 3596, "owner": "pool", "state": "ready",
+             "ref": "ops#310", "title": "全队同步件",
+             "meta": "broadcast=1", "updated": OLD},
+            {"id": 3597, "owner": "pool", "state": "ready",
+             "ref": "ops#310", "title": "普通池行", "updated": OLD}]
+        r = run(board=board)
+        by_ref = {(o["target"]["ref"]): o for o in r["pool"]
+                  if o["kind"] == "work"}
+        self.assertTrue(by_ref["3596"].get("broadcast"))
+        self.assertFalse(D.claimable_by(by_ref["3596"], "bai8", NOW))
+        self.assertNotIn("broadcast", by_ref["3597"])
+        self.assertTrue(D.claimable_by(by_ref["3597"], "bai8", NOW))
+
+
 class PredicateTest(unittest.TestCase):
     def ev(self, pred, facts):
         return D.eval_predicate(pred, facts, NOW)["value"]

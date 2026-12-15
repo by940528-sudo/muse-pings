@@ -550,6 +550,40 @@ def is_broadcast(row):
         BROADCAST_TITLE_PREFIXES)
 
 
+def is_broadcast_obligation(ob):
+    """派生义务的广播判据（板行 3597）：derive 落义务时把板行
+    is_broadcast 结果记 ob["broadcast"]=True（meta broadcast=1
+    无前缀标题也带得过来）；存量 world 快照义务无此字段时，
+    板行 work/decide 义务 evidence 即行标题，按标题前缀回退
+    判读（3474/3482 型 [全队] 行旧快照也排除）。meta 字段若
+    在义务上出现同 is_broadcast 口径。门铃 claimable_pool、
+    derive.claimable_by 共用本判据，与 team next 池呈现
+    （pool_split is_broadcast）同源。"""
+    ob = ob or {}
+    if ob.get("broadcast") in (True, 1, "1"):
+        return True
+    title = ob.get("title") or ""
+    if not title and ob.get("kind") in ("work", "decide") \
+            and (ob.get("target") or {}).get("type") == "board":
+        title = ob.get("evidence") or ""
+    meta = ob.get("meta") or ""
+    return is_broadcast({"title": title,
+                         "meta": meta if isinstance(meta, str) else ""})
+
+
+def broadcast_claim_block(row, close_broadcast=False):
+    """广播行 claim 硬拒判据（板行 3597）：广播行按设计不认领，
+    默认 claim 硬拒并明示关行路径；全员齐后在场者显式
+    --close-broadcast 才放行认领关行。team claim 板行号与
+    claim <ref> 认领既有广播行共用。非广播行/带 flag 返回
+    None。"""
+    if close_broadcast or not is_broadcast(row):
+        return None
+    return (f"#{(row or {}).get('id')} 广播行勿认领、全员齐后带"
+            "显式 flag 关行（team claim --close-broadcast "
+            f"{(row or {}).get('id')}）：claim 拒绝、行状态不变")
+
+
 def hold_reason(row):
     """行 meta hold（/hold 暂停原因，by940528-sudo/muse-ops#302）：
     非空即 held——义务呈现挂起、回收/改派/SLA 跳过，/ready 或
