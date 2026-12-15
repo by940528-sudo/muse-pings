@@ -229,7 +229,7 @@ class QuotaGateTest(unittest.TestCase):
 class ClaimGateTest(unittest.TestCase):
     """cmd_claim 集成：mock begin/commit/brief，只验门在落盘前的行为。"""
 
-    def run_claim(self, rows, report, me="bai2", tid=1, ref_status=None):
+    def run_claim(self, rows, report, me="bai2", tid=1, ref_status=None, **kw):
         import contextlib
         import io
         orig = (team.begin, team.commit, team.print_task_brief,
@@ -249,7 +249,7 @@ class ClaimGateTest(unittest.TestCase):
         team.fetch_ref_status = lambda ref: ref_status
         try:
             with contextlib.redirect_stdout(out):
-                rc = team.cmd_claim(me, tid)
+                rc = team.cmd_claim(me, tid, **kw)
         finally:
             (team.begin, team.commit, team.print_task_brief,
              team.fetch_ref_status) = orig
@@ -351,6 +351,74 @@ class ClaimGateTest(unittest.TestCase):
         self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
 
 
+
+
+class BroadcastClaimTest(unittest.TestCase):
+    """板行 3597：team claim 广播行默认硬拒（meta broadcast=1
+    无前缀/标题前缀两形态）、行状态不变，明示广播行勿认领、
+    全员齐后带显式 flag 关行；--close-broadcast 放行认领关行；
+    claim <ref> 认领既有广播行同口径。"""
+
+    def test_board_claim_broadcast_refused_flag_allows(self):
+        gate = ClaimGateTest("test_pool_claim_allowed_under_line")
+        for row in (mkrow(id=3596, owner="pool", title="全队同步件",
+                          meta="broadcast=1"),
+                    mkrow(id=3596, owner="pool",
+                          title="[全队] 同步，勿认领")):
+            with self.assertRaises(team.BusinessError) as cm:
+                gate.run_claim([row], dict(QuotaGateTest.UNDER),
+                               tid=3596)
+            self.assertIn("广播行勿认领、全员齐后带显式 flag 关行",
+                          str(cm.exception))
+            self.assertIn("--close-broadcast", str(cm.exception))
+            self.assertEqual((row["owner"], row["state"], row["gen"]),
+                             ("pool", "ready", 1))
+            rc, _out = gate.run_claim(
+                [row], dict(QuotaGateTest.UNDER), tid=3596,
+                close_broadcast=True)
+            self.assertEqual(rc, 0)
+            self.assertEqual((row["owner"], row["state"]),
+                             ("bai2", "doing"))
+
+    def test_ref_claim_existing_broadcast_row_refused_flag_allows(self):
+        def run(me, row, **kw):
+            rows = [row]
+            orig = (team.begin, team.commit, team.print_task_brief,
+                    team._claim_fresh_block)
+            ob = {"id": "ob-3597", "kind": "review", "pool": True,
+                  "target": {"type": "pr", "ref": "pings#180"},
+                  "excluded": [], "suspended": False,
+                  "presentation": "expanded", "presented_to": []}
+            def fake_begin(m, write_stamp=False):
+                team.BEGIN_INFO["report"] = dict(QuotaGateTest.UNDER)
+                team.BEGIN_INFO["rows_at_begin"] = rows
+                return T
+            team.begin = fake_begin
+            team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+            team.print_task_brief = lambda *a, **k: None
+            team._claim_fresh_block = lambda *a, **k: None
+            import doorbell
+            orig_world = doorbell.world_inbox_full
+            doorbell.world_inbox_full = (
+                lambda root, m, t: {"pool": [ob], "suspended": []})
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    return team.cmd_claim_ref(me, "pings#180", **kw)
+            finally:
+                doorbell.world_inbox_full = orig_world
+                (team.begin, team.commit, team.print_task_brief,
+                 team._claim_fresh_block) = orig
+        row = mkrow(id=3596, owner="pool", ref="pings#180",
+                    title="[全队] 同步，勿认领", kind="review",
+                    meta="broadcast=1")
+        with self.assertRaises(team.BusinessError) as cm:
+            run("bai8", row)
+        self.assertIn("广播行勿认领", str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("pool", "ready", 1))
+        self.assertEqual(run("bai8", row, close_broadcast=True), 0)
+        self.assertEqual((row["owner"], row["state"]),
+                         ("bai8", "doing"))
 
 
 class ConfirmReviewClaimTest(unittest.TestCase):

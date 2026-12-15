@@ -100,7 +100,10 @@ def install_plan(member):
 
 
 def claimable_pool(obligations, member, now=None):
-    """池义务中本人可认领者：涉事排除不算；bai0 恒空（ops#361）；
+    """池义务中本人可认领者：广播行恒排除（板行 3597，与 team
+    next 池呈现归接不了同判据 teamlib.is_broadcast_obligation，
+    obligations/pool_claimable 不含广播行，防 3474/3482 误认领）；
+    涉事排除不算；bai0 恒空（ops#361）；
     评审义务超时扩呈现前只向定向名单呈现（by940528-sudo/muse-ops#297），扩呈现后
     全体适格成员可见（bai0 恒不扩到）。呈现判读带 now 核
     expand_at（板行 3156，与 claim 共用
@@ -112,6 +115,8 @@ def claimable_pool(obligations, member, now=None):
     实证即呈现名单含非原复核者被机械放行）。"""
     out = []
     for o in obligations or []:
+        if teamlib.is_broadcast_obligation(o):
+            continue  # 广播行勿认领（板行 3597）：不进可认领清单
         _dec = o.get("decider") or ""
         if _dec and _dec != "pool" and member != _dec:
             continue  # decider 专属义务不进他人池呈现（A5）
