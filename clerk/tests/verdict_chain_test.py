@@ -6,7 +6,9 @@ by940528-sudo/muse-ops#512 形态）。
 覆盖验收：打回后无复审通过合入被正门拒绝、被文员对账检出落
 decide；大件单 approve 不派 merge-ready 改派 second-review 进
 池；双 approve 不同人正常合入（合入者为第二审）；旧头 approve
-不计数；一般件一审 approve 可合入。
+不计数；一般件一审 approve 可合入。板行 3673 裁定三例（实证
+trpg#410 用户当面指派直合被误判）：豁免合入留痕对账不落
+decide、无痕直合仍落 decide、豁免缺依据指针正门拒绝。
 """
 import importlib.machinery
 import importlib.util
@@ -317,6 +319,62 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertIn("无 merge-trace", rows[0]["draft"])
 
+    def exempt_item(self, trace_tail, **kw):
+        # trpg#410 形态：大件、当前头无 approver（旧头 changes）、
+        # 用户当面指派直合——痕迹尾由用例给定。
+        return merged_pr(
+            merge_commit_message=(
+                f"Merge ops#512 into main\n\nmerge-trace: "
+                f"head={HEAD} merger=bai0 approvers=- big=yes"
+                + trace_tail), **kw)
+
+    def test_exempt_trace_audit_no_decide(self):
+        # 夹具①（板行 3674）：豁免合入留完整痕迹（类型＋依据
+        # 指针）→ 对账降知悉 noop、不落 decide，尽管链缺环。
+        basis = ("https://github.com/by940528-sudo/muse-trpg"
+                 "/pull/410#issuecomment-7761981382")
+        actions = self.audit(self.exempt_item(
+            f" exempt=user-direct basis={basis}"))
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertTrue(any("知悉" in a.get("text", "")
+                            and "user-direct" in a["text"]
+                            and basis in a["text"]
+                            for a in actions))
+        # 短引用指针同认
+        actions = self.audit(self.exempt_item(
+            " exempt=user-direct basis=ops#525"))
+        self.assertFalse(any(a.get("row") for a in actions))
+
+    def test_no_trace_direct_merge_still_decide(self):
+        # 夹具②：无痕直合（trpg#410 原形态）仍落 decide。
+        rows = [a for a in self.audit(merged_pr()) if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["row"]["kind"], "decide")
+        self.assertIn("无 merge-trace", rows[0]["draft"])
+
+    def test_exempt_trace_missing_basis_still_decide(self):
+        # 豁免痕迹缺依据指针/指针不合式/类型未知：仍落 decide，
+        # 且证据专判缺环（不与无痕混同）。
+        for tail, needle in (
+                (" exempt=user-direct", "豁免缺依据指针"),
+                (" exempt=user-direct basis=用户说的",
+                 "豁免缺依据指针"),
+                (" exempt=whatever basis=ops#525", "豁免类型")):
+            rows = [a for a in self.audit(self.exempt_item(tail))
+                    if a.get("row")]
+            self.assertEqual(len(rows), 1, tail)
+            self.assertIn(needle, rows[0]["draft"])
+
+    def test_exempt_trace_head_mismatch_still_decide(self):
+        # 豁免不豁免痕迹失真：头不符仍落 decide。
+        item = self.exempt_item(
+            " exempt=user-direct basis=ops#525")
+        item["merge_commit_message"] = item[
+            "merge_commit_message"].replace(HEAD, "c" * 40)
+        rows = [a for a in self.audit(item) if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("不符", rows[0]["draft"])
+
     def test_idempotent_and_pre_epoch(self):
         src = f"merge-audit-muse-ops-512-{HEAD[:8]}"
         rows = [{"id": 1, "owner": "pool", "state": "done",
@@ -330,7 +388,7 @@ class AuditTest(unittest.TestCase):
 
 
 class TeamMergeTest(unittest.TestCase):
-    def run_merge(self, fact, me="bai1"):
+    def run_merge(self, fact, me="bai1", **kw):
         calls = []
 
         def fake_api(method, repo, path, body=None):
@@ -349,7 +407,7 @@ class TeamMergeTest(unittest.TestCase):
                                   return_value=fact), \
                 mock.patch.object(team.transport, "call_api",
                                   side_effect=fake_api):
-            rc = team.cmd_merge(me, "ops#512")
+            rc = team.cmd_merge(me, "ops#512", **kw)
         return rc, calls
 
     def test_reject_before_merge_api(self):
@@ -377,6 +435,37 @@ class TeamMergeTest(unittest.TestCase):
         self.assertIn("merge-trace:", put[2]["commit_message"])
         self.assertIn("merger=bai1", put[2]["commit_message"])
         self.assertTrue(any(c[0] == "DELETE" for c in calls))
+
+
+    def test_exempt_missing_basis_rejected_at_gate(self):
+        # 夹具③（板行 3674）：豁免缺依据指针正门拒绝，merge
+        # 接口不调用；指针不合式/类型未知/只有 basis 同拒。
+        fact = pr(verdicts=[v("changes", "bai8", sha="oldhead123")])
+        for kw in ({"exempt": "user-direct"},
+                   {"exempt": "user-direct", "basis": ""},
+                   {"exempt": "user-direct", "basis": "用户说的"},
+                   {"exempt": "whatever", "basis": "ops#525"},
+                   {"basis": "ops#525"}):
+            rc, calls = self.run_merge(fact, me="bai0", **kw)
+            self.assertEqual(rc, 1, kw)
+            self.assertFalse(any(c[0] == "PUT" for c in calls), kw)
+
+    def test_exempt_merge_with_trace(self):
+        # 夹具①正门侧：链缺环（大件无 approver、合入者为作者）
+        # 用户直达豁免带指针走正门合入，痕迹结构化标注豁免
+        # 类型与依据指针，且可被 parse_merge_trace 读回判完整。
+        fact = pr(verdicts=[v("changes", "bai8", sha="oldhead123")])
+        basis = ("https://github.com/by940528-sudo/muse-trpg"
+                 "/pull/410#issuecomment-7761981382")
+        rc, calls = self.run_merge(
+            fact, me="bai0", exempt="user-direct", basis=basis)
+        self.assertEqual(rc, 0)
+        put = [c for c in calls if c[0] == "PUT"][0]
+        trace = D.parse_merge_trace(put[2]["commit_message"])
+        self.assertEqual(trace["exempt"], "user-direct")
+        self.assertEqual(trace["basis"], basis)
+        self.assertEqual(trace["approvers"], [])
+        self.assertTrue(D.merge_exempt_valid(trace)[0])
 
 
 if __name__ == "__main__":
