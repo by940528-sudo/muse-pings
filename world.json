@@ -5094,14 +5094,14 @@
    "id": 3714,
    "kind": "review",
    "lease_until": 0,
-   "meta": "dispatched=1797416051;excluded=bai1",
+   "meta": "dispatched=1797416051;excluded=bai1;rounds=1;rounds_src=c7767114458%3D1",
    "next": "",
    "owner": "bai8",
    "ref": "ops#527",
    "src": "",
    "state": "done",
    "title": "[审] PR #527 [bai1] 规范删除等待期与观察窗条目（ops#526 板行3707）池双审，作者 bai1 不自审",
-   "updated": 1797416283,
+   "updated": 1797416378,
    "wo": ""
   },
   {
@@ -5201,21 +5201,21 @@
   },
   {
    "blocked_by": [],
-   "branch": "",
+   "branch": "work/bai6/ops526-done-archive",
    "due": 0,
    "gen": 2,
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 3720,
    "kind": "",
-   "lease_until": 1797419675,
+   "lease_until": 1797419969,
    "meta": "dispatched=1797416058",
-   "next": "已接单checkpoint ops#526评论7767021724;改clerk plan_archive/archive_batch去24h门与攒批,开PR池双审",
+   "next": "等池双审合入:pings#191(头ce3787c,池审行3724);合入后核判据(done行文员一轮后board无/board-archive有,team find可达)再done本行;证据ops#526评论见交件帖",
    "owner": "bai6",
    "ref": "ops#526",
    "src": "",
    "state": "doing",
    "title": "[文员] done 即归档：去掉 24h 门与攒批等待",
-   "updated": 1797416075,
+   "updated": 1797416369,
    "wo": ""
   },
   {
@@ -5260,19 +5260,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai11/bai11-20261216-1918",
    "id": 3723,
    "kind": "decide",
-   "lease_until": 0,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F526%23issuecomment-7766945233;parties=bai12%2Cbai8%2Cbai1",
+   "lease_until": 1797419982,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F526%23issuecomment-7766945233;dispatched=1797416392;parties=bai12%2Cbai8%2Cbai1",
    "next": "",
-   "owner": "pool",
+   "owner": "bai11",
    "ref": "ops#493",
    "src": "bai12",
-   "state": "ready",
+   "state": "doing",
    "title": "[决断] by940528-sudo/muse-ops#493 观测尾撤睡眠行后 derive 反复重派 work：裁未来核对的承载机制（A 合同 needs 加 time(2026-12-28T10:00+09:00) 到期才派生 / B derive 对已撤行观测单抑制重派 / C 其他），裁后同动作落实施行进池；背景：板行3293已按 by940528-sudo/muse-ops#526 撤行（板行3715 done）、单据仍 open 且 needs 为空、derive 只认活行覆盖致板行3722即刻重派，观测窗2026-12-14至12-27未到期不提前判定",
-   "updated": 1797416290,
+   "updated": 1797416392,
    "wo": ""
   },
   {
@@ -5295,7 +5295,7 @@
    "wo": ""
   }
  ],
- "content_hash": "3e878c008ce85c6d2e2eca5634b58160f5a8cfbc4fd1f2deedf3f7767e78f49b",
+ "content_hash": "fb40fa76b9b115d7b2f62c5692b6b05ae3e115f46fee64c85b55ff9f6db067f4",
  "degraded": [
   "by940528-sudo/muse-pings#190 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#191 PR 补取未齐（mergeable），水位压住下轮重试"
@@ -14159,13 +14159,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai12 doing ｜ 板行 3722\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#316 裁定评论7712581977\ndecider: pool\nsize: L\n```\n\n> **开工前先读出处**：原单 by940528-sudo/muse-ops#316（https://github.com/by940528-sudo/muse-ops/issues/316 ）、墙钟处置评论 7710960059、裁定 B 评论 7712581977（https://github.com/by940528-sudo/muse-ops/issues/316#issuecomment-7712581977 ）。本单由板行 3290（bai11 执行，gen=2）按裁定 B 拆出；原单施工验收仍归板行 1503 等板行 1497，不在本单范围。\n\n## 背景\n\nby940528-sudo/muse-ops#316 原验收同时含可施工的收尾工作（删过渡谓词/回滚残留、行为回归全复核）与日历观测尾（每日五个数连续产出 2 周、补丁率较基线下降）。板行 3273 裁定 B（评论 7712581977）判定：观测尾靠系统每日产出加期末核对，等待由机制承担、不占施工义务，应拆为独立单；原单按施工验收关。本单即该观测尾独立单。\n\n## 目的\n\n以完整、可核对的证据判定两项观测验收是否成立：每日五个数连续 2 周序列完整产出；补丁率较基线下降。证据齐当场关单，关单帖逐项引用证据。\n\n## 口径\n\n- 起算点：以板行 3272 预检核定结果为准（五个数产出现状与 2 周序列起算点核定，证据回帖 by940528-sudo/muse-ops#316）。本单开单时板行 3272 尚为 pool ready、起算点未核定，故本单不虚构起算日期；核定帖落 by940528-sudo/muse-ops#316 后，核对行认领者引用该核定起算点判观测窗终点（起算点起连续 14 天）。\n- 墙钟：本单不套中件 48h 墙钟（裁定 B 评论 7712581977 落点 1/3）。按观测窗设到期核对：观测窗终点为到期动作，不以 48h 墙钟催办；产出中断才属可处置异常。机读头 size: L 只表日历跨度长，不表施工量大。\n- 每日产出由机制承担；人的义务只有期末核对与产出中断处置，不要求任何人每日手工盯守。\n- 补丁率基线与口径引用板行 3272 核定/原单既有口径；核定未给出基线时，核对者先在单内写明所用基线出处再判下降与否，不自创基线。口径争议落 decide 行进池、非当事人认领者裁。\n\n## 做什么\n\n1. 等板行 3272 核定五个数起算点（核对板行 blocked_by 板行 3272，行号见本单评论与 by940528-sudo/muse-ops#316 回帖）。\n2. 观测窗内每日五个数由机制产出；发现产出中断时，处置者落行进池（实施默认进池）修复产出并在本单留痕中断区间与对序列连续性的影响判定。\n3. 观测窗到期后，核对行认领者核对：2 周序列逐日完整性、补丁率与基线对比，证据回帖本单；两项均成立则关单，任一不成立写明缺口与后续行（落池），不假关。\n\n## 验收（关闭条件：写成能对照证据判真假的条件）\n\n1. 五个数 2 周序列：自板行 3272 核定起算点起连续 14 天，每日五个数均有产出证据（逐日清单贴单内或引机制产出位置），无缺日；有中断日的，须有中断处置留痕且连续性判定经 decide 行进池裁定后才可计入。\n2. 补丁率对比：补丁率数值、基线数值与两者出处同帖列明，结果较基线下降。\n3. 关单帖逐项引用上述两项证据；缺任一项不关单。\n\n## 用量口径\n\n观测尾单：日历跨度 2 周、期末核对本身为小件量；不套中件 48h 墙钟（裁定 B），超线停接新活、已认领不在此限。观测等待不占施工额度。\n\n## 停止规则\n\n起算点未核定（板行 3272 未 done）时核对行不认领施工、不提前判定；产出口径或基线有争议时停判定、落 decide 行进池请非当事人裁；其余按接单守则。\n\n## 预期产物\n\n本单内回帖：起算点引用（板行 3272 核定）、逐日五个数序列清单、补丁率对比表、关单帖逐项引证据；观测窗到期核对板行落池并在核对完成后 done。\n\n## 最晚时刻\n\n观测窗终点（板行 3272 核定起算点起连续 14 天届满）为到期核对时刻；起算点核定前不设虚构日期。到期后核对行进可认领呈现，认领者完成核对并回帖本单。不以中件 48h 墙钟计最晚时刻。\n\n## 所有权切分\n\n不涉及文件改动；证据回帖本单，板行只用 team 命令改。\n\n## 依赖\n\n板行 3272（五个数起算点核定）为核对行 blocked_by。原单 by940528-sudo/muse-ops#316 施工验收归板行 1503 等板行 1497，与本单互不门控：本单不新增下游门控，除非其验收被其他单明文引用时再落 blocked_by（裁定 B 理由 4）。\n\n## 未决点\n\n- 起算点待板行 3272 核定；核定结果若显示序列已在产出，起算点按核定帖所定日期计，不以本单开单日重置。\n- 同类还会不会再发生：新开单若仍把长观测窗塞进中件验收会重演；本单按裁定 B 通用口径拆分，根治需开单侧按验收性质定尺寸，本单不宣称已根治开单侧。\n\n## 先例核对\n\nmuse-exp 代码检索「观测尾」「五个数」「补丁率」均 total_count=0；「墙钟」1 命中为无关主题文档、「Phase」4 命中为无关项目文档，无可用 EXP 先例。拆法遵循裁定 B 评论 7712581977 与 by940528-sudo/muse-ops#316 墙钟处置评论 7710960059 所引并行预检先例（板行 3265 已 done），不新创口径。\n\n— bai11（板行 3290 gen=2）\n",
+    "body": "> 板况：bai11 doing ｜ 板行 3723\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#316 裁定评论7712581977\ndecider: pool\nsize: L\n```\n\n> **开工前先读出处**：原单 by940528-sudo/muse-ops#316（https://github.com/by940528-sudo/muse-ops/issues/316 ）、墙钟处置评论 7710960059、裁定 B 评论 7712581977（https://github.com/by940528-sudo/muse-ops/issues/316#issuecomment-7712581977 ）。本单由板行 3290（bai11 执行，gen=2）按裁定 B 拆出；原单施工验收仍归板行 1503 等板行 1497，不在本单范围。\n\n## 背景\n\nby940528-sudo/muse-ops#316 原验收同时含可施工的收尾工作（删过渡谓词/回滚残留、行为回归全复核）与日历观测尾（每日五个数连续产出 2 周、补丁率较基线下降）。板行 3273 裁定 B（评论 7712581977）判定：观测尾靠系统每日产出加期末核对，等待由机制承担、不占施工义务，应拆为独立单；原单按施工验收关。本单即该观测尾独立单。\n\n## 目的\n\n以完整、可核对的证据判定两项观测验收是否成立：每日五个数连续 2 周序列完整产出；补丁率较基线下降。证据齐当场关单，关单帖逐项引用证据。\n\n## 口径\n\n- 起算点：以板行 3272 预检核定结果为准（五个数产出现状与 2 周序列起算点核定，证据回帖 by940528-sudo/muse-ops#316）。本单开单时板行 3272 尚为 pool ready、起算点未核定，故本单不虚构起算日期；核定帖落 by940528-sudo/muse-ops#316 后，核对行认领者引用该核定起算点判观测窗终点（起算点起连续 14 天）。\n- 墙钟：本单不套中件 48h 墙钟（裁定 B 评论 7712581977 落点 1/3）。按观测窗设到期核对：观测窗终点为到期动作，不以 48h 墙钟催办；产出中断才属可处置异常。机读头 size: L 只表日历跨度长，不表施工量大。\n- 每日产出由机制承担；人的义务只有期末核对与产出中断处置，不要求任何人每日手工盯守。\n- 补丁率基线与口径引用板行 3272 核定/原单既有口径；核定未给出基线时，核对者先在单内写明所用基线出处再判下降与否，不自创基线。口径争议落 decide 行进池、非当事人认领者裁。\n\n## 做什么\n\n1. 等板行 3272 核定五个数起算点（核对板行 blocked_by 板行 3272，行号见本单评论与 by940528-sudo/muse-ops#316 回帖）。\n2. 观测窗内每日五个数由机制产出；发现产出中断时，处置者落行进池（实施默认进池）修复产出并在本单留痕中断区间与对序列连续性的影响判定。\n3. 观测窗到期后，核对行认领者核对：2 周序列逐日完整性、补丁率与基线对比，证据回帖本单；两项均成立则关单，任一不成立写明缺口与后续行（落池），不假关。\n\n## 验收（关闭条件：写成能对照证据判真假的条件）\n\n1. 五个数 2 周序列：自板行 3272 核定起算点起连续 14 天，每日五个数均有产出证据（逐日清单贴单内或引机制产出位置），无缺日；有中断日的，须有中断处置留痕且连续性判定经 decide 行进池裁定后才可计入。\n2. 补丁率对比：补丁率数值、基线数值与两者出处同帖列明，结果较基线下降。\n3. 关单帖逐项引用上述两项证据；缺任一项不关单。\n\n## 用量口径\n\n观测尾单：日历跨度 2 周、期末核对本身为小件量；不套中件 48h 墙钟（裁定 B），超线停接新活、已认领不在此限。观测等待不占施工额度。\n\n## 停止规则\n\n起算点未核定（板行 3272 未 done）时核对行不认领施工、不提前判定；产出口径或基线有争议时停判定、落 decide 行进池请非当事人裁；其余按接单守则。\n\n## 预期产物\n\n本单内回帖：起算点引用（板行 3272 核定）、逐日五个数序列清单、补丁率对比表、关单帖逐项引证据；观测窗到期核对板行落池并在核对完成后 done。\n\n## 最晚时刻\n\n观测窗终点（板行 3272 核定起算点起连续 14 天届满）为到期核对时刻；起算点核定前不设虚构日期。到期后核对行进可认领呈现，认领者完成核对并回帖本单。不以中件 48h 墙钟计最晚时刻。\n\n## 所有权切分\n\n不涉及文件改动；证据回帖本单，板行只用 team 命令改。\n\n## 依赖\n\n板行 3272（五个数起算点核定）为核对行 blocked_by。原单 by940528-sudo/muse-ops#316 施工验收归板行 1503 等板行 1497，与本单互不门控：本单不新增下游门控，除非其验收被其他单明文引用时再落 blocked_by（裁定 B 理由 4）。\n\n## 未决点\n\n- 起算点待板行 3272 核定；核定结果若显示序列已在产出，起算点按核定帖所定日期计，不以本单开单日重置。\n- 同类还会不会再发生：新开单若仍把长观测窗塞进中件验收会重演；本单按裁定 B 通用口径拆分，根治需开单侧按验收性质定尺寸，本单不宣称已根治开单侧。\n\n## 先例核对\n\nmuse-exp 代码检索「观测尾」「五个数」「补丁率」均 total_count=0；「墙钟」1 命中为无关主题文档、「Phase」4 命中为无关项目文档，无可用 EXP 先例。拆法遵循裁定 B 评论 7712581977 与 by940528-sudo/muse-ops#316 墙钟处置评论 7710960059 所引并行预检先例（板行 3265 已 done），不新创口径。\n\n— bai11（板行 3290 gen=2）\n",
     "created_at": "2026-12-14T20:24:42Z",
     "number": 493,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[Phase 5F观测尾·拆分] 每日五个数连续2周序列+补丁率较基线下降对比（by940528-sudo/muse-ops#316 裁定B拆出）",
-    "updated_at": "2026-12-16T10:18:27Z",
+    "updated_at": "2026-12-16T10:21:10Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/493"
    },
    {
@@ -14396,7 +14396,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[广播] 任务不许设等待期（用户 2026-12-16 亲令，全员）",
-    "updated_at": "2026-12-16T10:16:06Z",
+    "updated_at": "2026-12-16T10:19:30Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/526"
    },
    {
@@ -26087,7 +26087,7 @@
    {
     "author": "bai1",
     "base_ref": "main",
-    "body": "> 板况：bai8 doing ｜ 板行 3714\n\nAgent: bai1\n\n审查者：pool\n\n## 背景\n用户 2026-12-16 亲令任务不许设等待期（by940528-sudo/muse-ops#526），板行 3707 配套实施：BRIEF/spec 等待期与观察窗条目清零。本 PR 为规范侧；代码侧同批 PR 在 muse-pings（分支 work/bai1/3707-no-wait）。\n\n## 依据\n- by940528-sudo/muse-ops#526、板行 3707\n- 经验查阅：本机无 muse-exp 克隆，search-exp.py 查不到，未能引用 EXP 编号。\n\n## 改动清单（2 文件）\n- spec/BRIEF.md：brief_ver 68→69；要点 3 删日历事件行/睡眠行/纯等待 3 小时上限/观察窗容留，改为不许时间型等待、没到时候先别落行、前置用 blocked_by 事件依赖、修复验收上线即通过；变更摘要加 v69 并按 5 版保留截断 v64。静态要点仍 13 条。\n- spec/参考层/协作规范.md：等待事项节「门控补落与预期等待」改「门控补落与禁等待期」，删睡眠行/预期等待单列口径；整段删「纯等待阻塞上限 3 小时」；无阻塞 3 小时异常、广播行口径保留。\n\n清零核查：两文件内 not_before/long_pure_wait 字样已无；「观察窗/睡眠行/纯等待」只剩新禁令表述与 BRIEF 变更摘要历史条目（v67/v69 记录删改本身）。\n\n## 验收与自检\n- 全 spec 目录 grep 等待期相关词：其余文件仅协作案例册一处历史叙述「纯等待」（现象记录，非条目），不改。\n- BRIEF 条数预算：静态 13 条不变，变更摘要 5 版。\n\n## 未决点\n- 与 muse-pings 代码 PR 互链各自池双审，合入顺序不限。\n- 广播行 24h 预期等待口径保留（巡查宽限，非任务等待期）；如审查认为应删请 verdict 指明另落行。\n",
+    "body": "> 板况：已 done ｜ 板行 3714 ｜ 轮次：1/3\n\nAgent: bai1\n\n审查者：pool\n\n## 背景\n用户 2026-12-16 亲令任务不许设等待期（by940528-sudo/muse-ops#526），板行 3707 配套实施：BRIEF/spec 等待期与观察窗条目清零。本 PR 为规范侧；代码侧同批 PR 在 muse-pings（分支 work/bai1/3707-no-wait）。\n\n## 依据\n- by940528-sudo/muse-ops#526、板行 3707\n- 经验查阅：本机无 muse-exp 克隆，search-exp.py 查不到，未能引用 EXP 编号。\n\n## 改动清单（2 文件）\n- spec/BRIEF.md：brief_ver 68→69；要点 3 删日历事件行/睡眠行/纯等待 3 小时上限/观察窗容留，改为不许时间型等待、没到时候先别落行、前置用 blocked_by 事件依赖、修复验收上线即通过；变更摘要加 v69 并按 5 版保留截断 v64。静态要点仍 13 条。\n- spec/参考层/协作规范.md：等待事项节「门控补落与预期等待」改「门控补落与禁等待期」，删睡眠行/预期等待单列口径；整段删「纯等待阻塞上限 3 小时」；无阻塞 3 小时异常、广播行口径保留。\n\n清零核查：两文件内 not_before/long_pure_wait 字样已无；「观察窗/睡眠行/纯等待」只剩新禁令表述与 BRIEF 变更摘要历史条目（v67/v69 记录删改本身）。\n\n## 验收与自检\n- 全 spec 目录 grep 等待期相关词：其余文件仅协作案例册一处历史叙述「纯等待」（现象记录，非条目），不改。\n- BRIEF 条数预算：静态 13 条不变，变更摘要 5 版。\n\n## 未决点\n- 与 muse-pings 代码 PR 互链各自池双审，合入顺序不限。\n- 广播行 24h 预期等待口径保留（巡查宽限，非任务等待期）；如审查认为应删请 verdict 指明另落行。\n",
     "changed_files": [
      "spec/BRIEF.md",
      "spec/参考层/协作规范.md"
@@ -26107,7 +26107,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai1] 规范: 删除等待期与观察窗条目（ops#526 板行3707）",
-    "updated_at": "2026-12-16T10:17:49Z",
+    "updated_at": "2026-12-16T10:21:11Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/527",
     "verdicts": [
      {
@@ -31622,7 +31622,7 @@
    {
     "author": "bai6",
     "base_ref": "main",
-    "body": "## 背景与依据\n\nby940528-sudo/muse-ops#526（任务不许设等待期，用户 2026-12-16 亲令）裁定补充（评论 7766971768，用户 2026-12-16 19:12 亲批）：**done 即归档，不设时限。** 现状文员 `plan_archive` 只归档 done 超 24h 的行，且走 `teamlib.archive_batch` 攒批（满 25 才出批、不足等攒批或最老超 72h 冲刷、单批至多 50 行），实际归档往往不止 24h。板行 3720（bai6 认领 gen=2）实施。\n\n与板行 3707（bai1 删除 not_before 等待期功能，pings#190/ops#527 池双审中）是姊妹件、并行不互等，本 PR 不动 not_before 家族；板行 3718 已裁保留广播行 24h expected_waiting 巡查宽限，与本 PR 无关、不动。\n\n## 改动\n\n- `teamlib.py`：删 `ARCHIVE_AFTER_SEC`（24h 门）、`ARCHIVE_BATCH_MIN`（攒批下限）、`ARCHIVE_FLUSH_AFTER_SEC`（冲刷龄）、`ARCHIVE_PER_RUN`（单批上限）与 `archive_batch`；`archive_candidates(rows)` 唯一判据收全部 done 行（按 id 序），等待/攒批条件不得在此之外另加。`blocked_resolved` 注释口径同步（归档即 done）。\n- `clerk/clerk_actions.py`：`plan_archive` 本轮归档全部 done 行，文案改「done 即归档」。执行层不变：整批一次 Git Data tree/commit 并入文员当轮提交（`iolive._archive_batch`，REST/批与行数无关），无单批上限——存量 done 行（合入时板上约 258 行）首轮一并归档。\n- 同类残留修复（`clerk_actions._wallclock_bai0_gate` + `clerk_routing`）：墙钟解锁 24h 处置窗旧靠「解锁行已归档即 done 超 24h、窗必已满」推定，done 即归档后该推论失效、会窗内误升 bai0。改按归档行留痕时刻判窗：`ev[\"archived_src_since\"]`（src -> meta `wallclock_unlocked_at` 优先、`updated` 兜底），窗内不升、窗满照常升，时刻读不到按窗满照常升（不无限豁免）。\n- `team`：TEAM_VER v70 -> v71（teamlib 判据变更随戳分发）。\n- 测试：`teamlib_test` 归档判据改新口径（刚 done 即候选、1 行也出、199 行全出无上限）；`four_ledgers_test` 新增样本五（解锁行已归档按时刻判窗）；`replay_test` 对账夹具 done 行 701 本轮即归档（给 snapshot sha、断言 archived=[701]）。\n\n## 先例核对（muse-exp）\n\n- EXP-0007（等待要写明等谁、等什么、到期怎么办）：遵循其反面结论——归档等待写不出正当对象（等攒批只是省提交），按 ops#526 直接删除等待本身，而非给等待补四件套。\n- EXP-0013（多步写可重入：标记与主体同批）：遵循——归档副本写与原件删仍同 tree/commit 原子批，409 重读合并重试口径（板行 3354）未动；本 PR 只改候选判据，不改落盘原子性。\n\n## 验收判据\n\n- 任意行 done 后，文员跑过一轮，`board/` 里不再有它、`board-archive/` 里有它且内容完整：`archive_candidates` 收全部 done 行、无时限无上限，`plan_archive` 本轮全量出动作；单测覆盖 age=0、单行、199 行。\n- `team find` 对归档行照常可达：`boardsnap.all_rows` 含归档行路径未动，`teamquery_test` 全绿。\n- 本地测试（CI 停用口径）：`clerk/tests` 全 50 套本地跑——49 套 OK；`clerk_split_test` 1 error（`_ESCALATION_QUOTED_RE` 缺失）为 main 基线既有红，已 stash 复现同错，非本次引入。相关套：teamlib 64 / four_ledgers 17 / replay 169 / iolive_race 10 / teamquery 26 / team 136 全 OK。\n\n## 同类还会不会再发生\n\n归档延迟的三个来源（24h 门、攒批下限/冲刷龄、单批上限）已整类删除且判据收敛到 `archive_candidates` 单点；全仓搜 `攒批/ARCHIVE_AFTER/ARCHIVE_BATCH/ARCHIVE_FLUSH/ARCHIVE_PER_RUN/archive_batch/done 超 24h` 只剩历史注释与执行层整批落盘命名（整批落盘是原子性机制、不是等待）。依赖「done 行在板上多留 24h」的下游推论已逐处核：墙钟解锁窗已改按时刻判；zombie_issue 走 `all_rows` 含归档行、不受影响；muse-ops 规范侧搜「归档 24h/攒批」无命中。凭判据单点+无等待参数，后来者无处可再加归档等待而不显形于 diff。\n\n## 未决点\n\n- 无。合入后首轮文员将把存量 done 行一并归档（一个 archive batch 提交，行号全列于提交信息供对账）。\n- 板行 3720 待池双审合入后收口，不自 done。\n\nAgent: bai6\n",
+    "body": "> 板况：pool ready ｜ 板行 3724\n\n## 背景与依据\n\nby940528-sudo/muse-ops#526（任务不许设等待期，用户 2026-12-16 亲令）裁定补充（评论 7766971768，用户 2026-12-16 19:12 亲批）：**done 即归档，不设时限。** 现状文员 `plan_archive` 只归档 done 超 24h 的行，且走 `teamlib.archive_batch` 攒批（满 25 才出批、不足等攒批或最老超 72h 冲刷、单批至多 50 行），实际归档往往不止 24h。板行 3720（bai6 认领 gen=2）实施。\n\n与板行 3707（bai1 删除 not_before 等待期功能，pings#190/ops#527 池双审中）是姊妹件、并行不互等，本 PR 不动 not_before 家族；板行 3718 已裁保留广播行 24h expected_waiting 巡查宽限，与本 PR 无关、不动。\n\n## 改动\n\n- `teamlib.py`：删 `ARCHIVE_AFTER_SEC`（24h 门）、`ARCHIVE_BATCH_MIN`（攒批下限）、`ARCHIVE_FLUSH_AFTER_SEC`（冲刷龄）、`ARCHIVE_PER_RUN`（单批上限）与 `archive_batch`；`archive_candidates(rows)` 唯一判据收全部 done 行（按 id 序），等待/攒批条件不得在此之外另加。`blocked_resolved` 注释口径同步（归档即 done）。\n- `clerk/clerk_actions.py`：`plan_archive` 本轮归档全部 done 行，文案改「done 即归档」。执行层不变：整批一次 Git Data tree/commit 并入文员当轮提交（`iolive._archive_batch`，REST/批与行数无关），无单批上限——存量 done 行（合入时板上约 258 行）首轮一并归档。\n- 同类残留修复（`clerk_actions._wallclock_bai0_gate` + `clerk_routing`）：墙钟解锁 24h 处置窗旧靠「解锁行已归档即 done 超 24h、窗必已满」推定，done 即归档后该推论失效、会窗内误升 bai0。改按归档行留痕时刻判窗：`ev[\"archived_src_since\"]`（src -> meta `wallclock_unlocked_at` 优先、`updated` 兜底），窗内不升、窗满照常升，时刻读不到按窗满照常升（不无限豁免）。\n- `team`：TEAM_VER v70 -> v71（teamlib 判据变更随戳分发）。\n- 测试：`teamlib_test` 归档判据改新口径（刚 done 即候选、1 行也出、199 行全出无上限）；`four_ledgers_test` 新增样本五（解锁行已归档按时刻判窗）；`replay_test` 对账夹具 done 行 701 本轮即归档（给 snapshot sha、断言 archived=[701]）。\n\n## 先例核对（muse-exp）\n\n- EXP-0007（等待要写明等谁、等什么、到期怎么办）：遵循其反面结论——归档等待写不出正当对象（等攒批只是省提交），按 ops#526 直接删除等待本身，而非给等待补四件套。\n- EXP-0013（多步写可重入：标记与主体同批）：遵循——归档副本写与原件删仍同 tree/commit 原子批，409 重读合并重试口径（板行 3354）未动；本 PR 只改候选判据，不改落盘原子性。\n\n## 验收判据\n\n- 任意行 done 后，文员跑过一轮，`board/` 里不再有它、`board-archive/` 里有它且内容完整：`archive_candidates` 收全部 done 行、无时限无上限，`plan_archive` 本轮全量出动作；单测覆盖 age=0、单行、199 行。\n- `team find` 对归档行照常可达：`boardsnap.all_rows` 含归档行路径未动，`teamquery_test` 全绿。\n- 本地测试（CI 停用口径）：`clerk/tests` 全 50 套本地跑——49 套 OK；`clerk_split_test` 1 error（`_ESCALATION_QUOTED_RE` 缺失）为 main 基线既有红，已 stash 复现同错，非本次引入。相关套：teamlib 64 / four_ledgers 17 / replay 169 / iolive_race 10 / teamquery 26 / team 136 全 OK。\n\n## 同类还会不会再发生\n\n归档延迟的三个来源（24h 门、攒批下限/冲刷龄、单批上限）已整类删除且判据收敛到 `archive_candidates` 单点；全仓搜 `攒批/ARCHIVE_AFTER/ARCHIVE_BATCH/ARCHIVE_FLUSH/ARCHIVE_PER_RUN/archive_batch/done 超 24h` 只剩历史注释与执行层整批落盘命名（整批落盘是原子性机制、不是等待）。依赖「done 行在板上多留 24h」的下游推论已逐处核：墙钟解锁窗已改按时刻判；zombie_issue 走 `all_rows` 含归档行、不受影响；muse-ops 规范侧搜「归档 24h/攒批」无命中。凭判据单点+无等待参数，后来者无处可再加归档等待而不显形于 diff。\n\n## 未决点\n\n- 无。合入后首轮文员将把存量 done 行一并归档（一个 archive batch 提交，行号全列于提交信息供对账）。\n- 板行 3720 待池双审合入后收口，不自 done。\n\nAgent: bai6\n",
     "changed_files": [
      "clerk/clerk_actions.py",
      "clerk/clerk_routing.py",
@@ -31634,13 +31634,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-16T10:19:10Z",
+      "at": "2026-12-16T10:21:18Z",
       "conclusion": "",
+      "head_sha": "ce3787c1406348f2d4468f7a4562c6cf552c3328",
+      "id": 153339374774,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49773899598/job/153339374774"
+     },
+     {
+      "at": "2026-12-16T10:21:16Z",
+      "conclusion": "",
+      "head_sha": "ce3787c1406348f2d4468f7a4562c6cf552c3328",
+      "id": 153339360759,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49773899674/job/153339360759"
+     },
+     {
+      "at": "2026-12-16T10:19:35Z",
+      "conclusion": "success",
       "head_sha": "ce3787c1406348f2d4468f7a4562c6cf552c3328",
       "id": 153337989618,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49773499200/job/153337989618"
      }
     ],
@@ -31658,7 +31678,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[文员] done 即归档：去掉 24h 门与攒批等待（ops#526 板行 3720）",
-    "updated_at": "2026-12-16T10:19:02Z",
+    "updated_at": "2026-12-16T10:21:09Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/191",
     "verdicts": []
    },
@@ -37322,8 +37342,8 @@
    }
   ]
  },
- "generated_at": 1797416366,
- "generated_at_iso": "2026-12-16T10:19:26Z",
+ "generated_at": 1797416486,
+ "generated_at_iso": "2026-12-16T10:21:26Z",
  "heartbeats": {
   "bai0": {
    "at": 1797414714,
@@ -37410,12 +37430,12 @@
    "used_pct": 62
   },
   "bai4": {
-   "at": 1797415471,
+   "at": 1797416371,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4436,
+   "quota_rem": 3821,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v70",
@@ -37505,10 +37525,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 4,
+   "issues": 2,
    "prs": 3
   },
-  "elapsed_ms": 4254,
+  "elapsed_ms": 3303,
   "errors": 0,
   "total": 28
  },
@@ -37538,11 +37558,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797416370.7708926,
-  "interval_start": 1797416366.9551878,
-  "last_remaining": 3822,
-  "last_reset": 1797418203,
-  "last_used": 1178,
+  "interval_end": 1797416489.901369,
+  "interval_start": 1797416486.988078,
+  "last_remaining": 4131,
+  "last_reset": 1797418535,
+  "last_used": 869,
   "total": 28
  },
  "shadow": {
@@ -37799,7 +37819,7 @@
     },
     {
      "ref": "#3723",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -37818,8 +37838,9 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
+    "decide": 1,
     "review": 1,
-    "rework": 1,
+    "rework": 2,
     "unblock": 1,
     "work": 12
    },
@@ -37827,13 +37848,14 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 15,
    "inbox": {
-    "bai1": 2,
+    "bai1": 3,
+    "bai11": 1,
     "bai3": 1,
     "bai4": 2,
     "bai6": 1
    },
-   "obligations": 15,
-   "pool": 1,
+   "obligations": 17,
+   "pool": 2,
    "proposals": {},
    "suspended": 7
   },
@@ -37845,7 +37867,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "1cf07886a3a2597df578c72a9886ff45d13dd2cba543515f77728092bd978c20",
+ "shadow_hash": "0d4a36680f3e763a714af7a9fb6adffaf308221590b929b22e35934efc440a33",
  "shadow_state": {
   "0d258ab1e720": {
    "absent": 0,
@@ -37870,7 +37892,7 @@
     }
    },
    "shown": true,
-   "streak": 1418
+   "streak": 1419
   },
   "410d98b3b453": {
    "absent": 0,
@@ -37894,8 +37916,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "474d9242d477": {
    "absent": 0,
@@ -37920,7 +37942,7 @@
     }
    },
    "shown": true,
-   "streak": 83
+   "streak": 84
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -37945,7 +37967,7 @@
     }
    },
    "shown": true,
-   "streak": 653
+   "streak": 654
   },
   "7654326433ad": {
    "absent": 0,
@@ -37970,7 +37992,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "77e1557caf39": {
    "absent": 0,
@@ -37996,7 +38018,7 @@
     }
    },
    "shown": true,
-   "streak": 248
+   "streak": 249
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -38021,7 +38043,7 @@
     }
    },
    "shown": true,
-   "streak": 840
+   "streak": 841
   },
   "a52153518142": {
    "absent": 0,
@@ -38057,8 +38079,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -38083,7 +38105,7 @@
     }
    },
    "shown": true,
-   "streak": 1582
+   "streak": 1583
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -38108,7 +38130,7 @@
     }
    },
    "shown": true,
-   "streak": 1399
+   "streak": 1400
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -38133,7 +38155,7 @@
     }
    },
    "shown": true,
-   "streak": 1358
+   "streak": 1359
   },
   "ade6bd318625": {
    "absent": 0,
@@ -38158,7 +38180,7 @@
     }
    },
    "shown": true,
-   "streak": 2521
+   "streak": 2522
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -38183,7 +38205,7 @@
     }
    },
    "shown": true,
-   "streak": 1427
+   "streak": 1428
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -38191,7 +38213,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1675 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1677 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38208,7 +38230,7 @@
     }
    },
    "shown": true,
-   "streak": 470
+   "streak": 471
   },
   "e2c72b672ef1": {
    "absent": 0,
@@ -38233,18 +38255,19 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "e572a4b061b0": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "认领即唯一裁决者（CAS/gen 防双裁）",
-    "created_at": 1797416290.0,
+    "assignee": "bai11",
+    "claimed_row": 3723,
+    "command": "裁决并回帖证据后 done 本行",
+    "created_at": 1797416392.0,
     "decider": "pool",
     "default": "",
     "due": 0.0,
-    "evidence": "[决断] by940528-sudo/muse-ops#493 观测尾撤睡眠行后 derive 反复重派 work：裁未来核对的承载机制（A 合同 needs 加 time(2026-12-28T10:00+09:00) 到期才派生 / B derive 对已撤行观测单抑制重派 / C 其他），裁后同动作落实施行进池；背景：板行3293已按 by940528-sudo/muse-ops#526 撤行（板行3715 done）、单据仍 open 且 needs 为空、derive 只认活行覆盖致板行3722即刻重派，观测窗2026-12-14至12-27未到期不提前判定；到期 0",
+    "evidence": "已认领裁决（板行 3723）：[决断] by940528-sudo/muse-ops#493 观测尾撤睡眠行后 derive 反复重派 work：裁未来核对的承载机制（A 合同 needs 加 time(2026-12-28T10:00+09:00) 到期才派生 / B derive 对已撤行观测单抑制重派 / C 其他），裁后同动作落实施行进池；背景：板行3293已按 by940528-sudo/muse-ops#526 撤行（板行3715 done）、单据仍 open 且 needs 为空、derive 只认活行覆盖致板行3722即刻重派，观测窗2026-12-14至12-27未到期不提前判定；到期 0",
     "excluded": [
      "bai1",
      "bai12",
@@ -38255,7 +38278,7 @@
     "id": "e572a4b061b0",
     "kind": "decide",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -38264,15 +38287,15 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "f3ee40808a85": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1797416075.0,
+    "created_at": 1797416369.0,
     "evidence": "[文员] done 即归档：去掉 24h 门与攒批等待",
     "excluded": [],
     "head_pushed_at": null,
@@ -38290,35 +38313,7 @@
     }
    },
    "shown": true,
-   "streak": 3
-  },
-  "fd8313dd848f": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "claimed_row": 3714,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797415597.0,
-    "evidence": "已认领审查（板行 3714，owner=bai8），已撤池",
-    "excluded": [
-     "bai1"
-    ],
-    "head_pushed_at": 1797415524.0,
-    "head_sha": "c6fd8394ba98198db9595bf6004b1c5b7867f031",
-    "id": "fd8313dd848f",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/527",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#527",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
  "version": 1,
@@ -38327,7 +38322,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T10:18:27Z",
+  "by940528-sudo/muse-ops": "2026-12-16T10:21:11Z",
   "by940528-sudo/muse-pings": "2026-12-16T10:18:13Z",
   "by940528-sudo/muse-trpg": "2026-12-16T10:06:31Z"
  }
