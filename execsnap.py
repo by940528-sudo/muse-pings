@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""execsnap — 执行件启动快照（by940528-sudo/muse-ops#524）。
+
+事故形态：team 每轮 read_state 对克隆 reset --hard 对齐
+origin/main，逐文件更新非原子；进程已 import 旧 teamlib 时，
+reset 中途把 doorbell.py/derive.py 换成引用新函数的版本，
+惰性 import 载入新件与已载入旧件混载，派生收件箱抛
+AttributeError 走 degraded（2026-12-16 同日两次）。
+
+根治（候选 A）：入口进程在 import 任何同目录模块之前，把执行
+闭包全集快照到临时目录并从快照 re-exec；reset 只动克隆，
+在跑进程的 import 路径恒在快照内，代码集冻结于启动时刻，
+下一轮进程自然取新版。快照拷贝本身可能与并发 reset 竞态：
+拷贝后逐文件复核源哈希与快照一致，不一致整份重拷（上限
+5 次），不让混载从拷贝窗漏进来；仍不一致响亮失败，不静默
+跑混载代码。
+
+启动自检判据（ops#511 野副本）同住本文件：父进程快照前以
+原执行目录对 TEAM_CLONE 正本判读，子进程（快照内）不再判
+——快照与正本的差异正是 reset 已推进的正常形态，不是野
+副本。doctor 不走快照（诊断入口，版本环须看原执行目录）。
+
+环境开关：TEAM_EXEC_SNAPSHOT=1 标记快照子进程（防递归）；
+=0 关闭快照（回滚/夹具直跑，派生 degraded 仍有子进程重试
+兜底，见 team.derived_review_inbox）。
+"""
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+# 执行闭包全集：team 本体＋同目录导入闭包（含惰性导入）。
+# 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
+SELFCHECK_FILES = (
+    "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
+    "derive.py", "doorbell.py", "execsnap.py", "ghread.py",
+    "metrics_daily.py", "metrics_phase0.py", "team_transport.py",
+    "teamgraph.py", "teamlib.py", "teamquery.py", "wakebrief.py",
+    "wholeskip.py", "worldbuild.py", "worldio.py")
+
+# 快照额外件：ghread 惰性载入的 clerk 子件，及按 __file__ 相对
+# 现读的仓内开关文件（快照缺了会静默改判读，须同行）。
+SNAPSHOT_EXTRA_FILES = (
+    "clerk/stale-lease-auto", "clerk/auto-close-mode")
+
+SNAPSHOT_ENV = "TEAM_EXEC_SNAPSHOT"
+ORIGIN_ENV = "TEAM_EXEC_ORIGIN"
+_COPY_ATTEMPTS = 5
+
+
+def _sha256_file(path):
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def _team_ver_of(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            m = re.search(r'^TEAM_VER\s*=\s*"(v\d+)"', f.read(), re.M)
+        return m.group(1) if m else "未知"
+    except OSError:
+        return "未知"
+
+
+def executing_copy_check(exec_dir, clone):
+    """执行副本与正本一致性判据（ops#511 唯一实现）：放行返回
+    None；不一致返回响亮失败信息。正本尚未建克隆无可比对，
+    放行。"""
+    exec_dir = os.path.realpath(exec_dir)
+    clone = os.path.realpath(clone)
+    if exec_dir == clone:
+        return None
+    if not os.path.isfile(os.path.join(clone, "team")):
+        return None
+    diffs = [n for n in SELFCHECK_FILES
+             if _sha256_file(os.path.join(exec_dir, n))
+             != _sha256_file(os.path.join(clone, n))]
+    if not diffs:
+        return None
+    exec_team = os.path.join(exec_dir, "team")
+    clone_team = os.path.join(clone, "team")
+    return (f"error: 正在执行的 team 不是正本克隆的版本，"
+            f"拒绝静默跑旧代码（ops#511）\n"
+            f"  执行副本：{exec_team}（{_team_ver_of(exec_team)}）\n"
+            f"  正本克隆：{clone_team}（{_team_ver_of(clone_team)}，"
+            f"TEAM_CLONE={clone}）\n"
+            f"  不一致文件：{'、'.join(diffs)}\n"
+            f"  正解：改从正本调用 python3 {clone_team} <命令>；"
+            f"或设 TEAM_CLONE={exec_dir} 使本副本成为正本"
+            f"（将被 fetch+reset 对齐 origin/main）")
+
+
+def snapshot_relpaths(origin):
+    """快照文件清单（相对 origin）：闭包全集＋clerk 子件全集
+    （ghread 惰性载入 clerk/clerk.py 及其同目录导入）＋开关
+    文件。只收存在者；缺件由子进程 import 如实失败，与原地
+    执行同形态，不在此另造错误。"""
+    rels = list(SELFCHECK_FILES) + list(SNAPSHOT_EXTRA_FILES)
+    clerk_dir = os.path.join(origin, "clerk")
+    try:
+        rels += ["clerk/" + n for n in sorted(os.listdir(clerk_dir))
+                 if n.endswith(".py")]
+    except OSError:
+        pass
+    return [r for r in rels
+            if os.path.isfile(os.path.join(origin, r))]
+
+
+def make_snapshot(origin):
+    """把执行闭包快照到临时目录并复核源未在拷贝中途变化；
+    返回快照目录。源持续变化（并发 reset 未停）重试上限后
+    抛 RuntimeError 响亮失败。"""
+    origin = os.path.realpath(origin)
+    for _attempt in range(_COPY_ATTEMPTS):
+        snap = tempfile.mkdtemp(prefix="team-exec-")
+        try:
+            rels = snapshot_relpaths(origin)
+            for rel in rels:
+                dst = os.path.join(snap, rel)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copyfile(os.path.join(origin, rel), dst)
+            # 复核：拷贝期间源被 reset 换过任一文件（或文件集
+            # 变化）即整份重拷，混载不从拷贝窗漏入。
+            if snapshot_relpaths(origin) == rels and all(
+                    _sha256_file(os.path.join(origin, r))
+                    == _sha256_file(os.path.join(snap, r))
+                    for r in rels):
+                return snap
+        except Exception:
+            shutil.rmtree(snap, ignore_errors=True)
+            raise
+        shutil.rmtree(snap, ignore_errors=True)
+        time.sleep(0.05)
+    raise RuntimeError(
+        "执行件快照拷贝期间源文件持续变化（并发 reset 未停），"
+        "拒绝跑可能混载的代码（by940528-sudo/muse-ops#524）；"
+        "稍后重跑")
+
+
+def should_snapshot(argv, environ=None):
+    """是否走快照：已在快照子进程内或显式关闭时不走；doctor
+    是诊断入口不走（版本环须看原执行目录）。命令判定与
+    team.bai0 同口径剥 --as/额度自报 flag 对。"""
+    env = os.environ if environ is None else environ
+    if env.get(SNAPSHOT_ENV) in ("0", "1"):
+        return False
+    args = list(argv)
+    for flag in ("--as", "--used-pct", "--quota-rem", "--reset-at"):
+        if flag in args:
+            i = args.index(flag)
+            del args[i:i + 2]
+    return not args or args[0] != "doctor"
+
+
+def reexec(entry_path, argv, clone=None):
+    """快照后从快照 re-exec 入口件，返回子进程退出码；不走
+    快照时返回 None（调用方原地继续）。clone 非空时先做野
+    副本自检（ops#511），不一致打印并返回 1，不快照。"""
+    if not should_snapshot(argv):
+        return None
+    origin = os.path.realpath(os.path.dirname(
+        os.path.abspath(entry_path)))
+    if clone:
+        bad = executing_copy_check(origin, clone)
+        if bad:
+            print(bad, file=sys.stderr)
+            return 1
+    try:
+        snap = make_snapshot(origin)
+    except Exception as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    env = dict(os.environ)
+    env[SNAPSHOT_ENV] = "1"
+    env[ORIGIN_ENV] = origin
+    # REST 打点账本原落执行目录旁（team_transport 缺省口径）；
+    # 快照是临时目录，明示回原目录防账本随快照销毁丢失。
+    env.setdefault("TEAM_REST_COUNT_FILE",
+                   os.path.join(origin, ".rest-counts.json"))
+    entry = os.path.join(snap, os.path.basename(entry_path))
+    try:
+        return subprocess.run(
+            [sys.executable, entry] + list(argv), env=env).returncode
+    except KeyboardInterrupt:
+        return 130
+    finally:
+        shutil.rmtree(snap, ignore_errors=True)

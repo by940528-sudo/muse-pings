@@ -71,7 +71,7 @@ class HeartbeatContentTest(unittest.TestCase):
         self.assertIn("brief_ver: 62\n", content)
         self.assertIn("brief_ver_verified: 62\n", content)
         self.assertIn("round_gap: 900\n", content)
-        self.assertIn("doorbell_ver: doorbell-5\n", content)
+        self.assertIn("doorbell_ver: doorbell-6\n", content)
         self.assertNotIn("next_interval_min", content)
         self.assertIn("rest_delta: none\n", content)
 
