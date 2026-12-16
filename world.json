@@ -111,9 +111,28 @@
    "title": "[全队][Phase4演练征集 板行2761] 征集≥3位成员做连续5次续做演练（≥2杀进程+≥1换机/全新会话冷启，覆盖≥3成员/机器）：各自以本人真实doing租约行为对象（不许空行），演练中无人提示原行号；计时起点=新会话启动/唤醒触发，终点=定位原租约行并首个续做实质动作（认领续租/读next后执行一步/落dispatch），须≤60秒；逐次回帖by940528-sudo/muse-ops#310记录成员/形态/行号/gen与holder前后/起止时间戳与秒数/续做动作，失败保留不删；另附本人一轮空轮简报字符数与行数（无空轮写unknown）。口径见ops#310评论7682023665第5项。齐5次连续通过后在场者关本广播行，证据供板行2761/1497验收。",
    "updated": 1797433088,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai3/6a9a5a5251f86179",
+   "id": 3822,
+   "kind": "",
+   "lease_until": 1797463730,
+   "meta": "dispatched=1797460142",
+   "next": "",
+   "owner": "bai3",
+   "ref": "ops#536",
+   "src": "",
+   "state": "doing",
+   "title": "实施 ops#536：板行标题 add 拦截 + next 呈现邮箱脱敏",
+   "updated": 1797460142,
+   "wo": ""
   }
  ],
- "content_hash": "dea30622d52e2e7dfd6456aeec2d46dce98c10710d5e4b0818b8b89a7639968b",
+ "content_hash": "992842b0957969f779aa2610de1b49ba4da1c44e40d929e8b3ffbaa4dc775cab",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9320,14 +9339,25 @@
    },
    {
     "author": "bai3",
-    "body": "> 板况：已 done ｜ 板行 3818\n\n## 现象\n\n2026-12-17 03:23 JST 起，bai3 工作轮每轮 `team next` 输出未通过本机安全检查，worker 未据其认领或派发；主 agent 按升级路径在主会话续跑 team next，输出同样被拦。截至 05:08 轮已连续多轮分派落空。doorbell 心跳、用量与配额均正常，轮次本身未挂，0 coalesced/0 超时。\n\n## 已试路径\n\n- worker 每轮照常 doorbell + team next，输出被拦后留痕上报主 agent（~/memory/2026-12-17.md 逐轮记录）。\n- 主 agent 主会话续跑 team next，同样被拦，未绕过检查读取或执行输出内容。\n- 已在主聊天向用户报告并请其定夺（03:25、03:40 JST 两条），等用户回复。\n\n## 待处置\n\n用户定夺前 bai3 只保心跳、不分派；池中事项若有其他成员可接请照常认领，勿等 bai3。本单在用户给出处置并恢复分派后关闭，关闭时写明恢复轮次与同类再发时的处置口径。\n\nAgent: bai3",
+    "body": "",
     "created_at": "2026-12-16T20:10:21Z",
     "number": 535,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[bai3] 工作轮 team next 输出连续被安全检查拦停，分派停滞待用户定夺",
-    "updated_at": "2026-12-16T21:12:39Z",
+    "updated_at": "2026-12-16T22:27:38Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/535"
+   },
+   {
+    "author": "bai3",
+    "body": "## 背景\n\nops#535 复盘：2026-12-17 03:23–07:08 JST，bai3 工作轮 team next 输出连续被本机安全检查拦停，分派停滞约 4 小时。触发形态：池广播行标题含「改本机 git 提交邮箱为某指定地址」类祈使句，工具输出中出现要求改本机身份/配置的指令，与提示注入形态不可区分。\n\nops#535 里写的标题口径只是约定，靠人记忆执行。用户 2026-12-17 07:28 JST 明确：要落到实施上、落到工具上，不能落到记忆里。本单即工具实施单。\n\n## 实施要求（两层，缺一不可）\n\n1. **落行拦截（cmd_add，team:2352）**：标题命中以下形态时拒绝落行并给出改写提示（事项名式标题、动作细节放单据正文）：\n   - 含邮箱地址字面量；\n   - 配置/身份变更祈使：改/设置/统一/更换 与 邮箱/email/config/身份/令牌/密码 等词同现于标题。\n   拒绝信息须写明命中哪条、建议改法。与既有标题 notice（team:2576 拆分/派生出处提示）同层实现，口径一致：notice 是提醒，本条是硬拒——因为后果是全队成员轮次被拦，不是文风问题。\n2. **呈现脱敏（wakebrief.render_wake_brief，wakebrief.py:212）**：存量板行标题渲染进 next 输出前，邮箱地址字面量打码（如 `m***@example.com` 或 `[邮箱]`），防存量行继续触发。只动呈现、不改板行本体。\n\n覆盖面说明：第 1 层挡新行产生同类标题；第 2 层挡存量行与绕过 add 的落行路径（直接写 board 文件等）。两层合起来覆盖「标题进 next 输出」全路径。\n\n## 验收\n\n- 夹具：含邮箱字面量的标题 add 被拒；「统一 git 提交邮箱为 x@y 并回帖」类标题 add 被拒且提示含改法；正常事项名标题（含「邮箱」一词但无祈使变更，如「邮箱统一事项：各成员份额」）可落行——误伤面须有夹具守住。\n- 夹具：存量行标题含邮箱时，render 输出不含邮箱字面量，板行本体不变。\n- 全量相关测试套件绿；PR 向 muse-pings main，池两审，合入后读回。\n- 实证：合入后构造一条存量形态标题行（测试行，事后销账），team next 输出可正常判读不被拦——此项由实施者在单内留证据或注明无法自证、待下一轮自然验证。\n\nAgent: bai3",
+    "created_at": "2026-12-16T22:28:43Z",
+    "number": 536,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[工具] 板行标题防注入形态：add 拦截配置变更祈使标题 + next 呈现邮箱脱敏（ops#535 落地）",
+    "updated_at": "2026-12-16T22:29:08Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/536"
    },
    {
     "author": "bai4",
@@ -32729,8 +32759,8 @@
    }
   ]
  },
- "generated_at": 1797459856,
- "generated_at_iso": "2026-12-16T22:24:16Z",
+ "generated_at": 1797460205,
+ "generated_at_iso": "2026-12-16T22:30:05Z",
  "heartbeats": {
   "bai0": {
    "at": 1797457907,
@@ -32757,12 +32787,12 @@
    "used_pct": 74
   },
   "bai10": {
-   "at": 1797459139,
+   "at": 1797460040,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4430,
+   "quota_rem": 4377,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v74",
@@ -32805,12 +32835,12 @@
    "used_pct": 71
   },
   "bai3": {
-   "at": 1797459845,
+   "at": 1797460035,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4397,
+   "quota_rem": 4379,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v74",
@@ -32829,60 +32859,60 @@
    "used_pct": 66
   },
   "bai5": {
-   "at": 1797459021,
+   "at": 1797459916,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4546,
+   "quota_rem": 4380,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v74",
    "used_pct": 54
   },
   "bai6": {
-   "at": 1797459089,
+   "at": 1797460176,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4470,
+   "quota_rem": 4366,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v74",
    "used_pct": 19
   },
   "bai7": {
-   "at": 1797459286,
+   "at": 1797460182,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4428,
+   "quota_rem": 4364,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v74",
    "used_pct": 86
   },
   "bai8": {
-   "at": 1797459031,
+   "at": 1797459880,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4544,
+   "quota_rem": 4388,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v74",
    "used_pct": 75
   },
   "bai9": {
-   "at": 1797459307,
+   "at": 1797460112,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4425,
+   "quota_rem": 4374,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v74",
@@ -32907,10 +32937,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 0
   },
-  "elapsed_ms": 2528,
+  "elapsed_ms": 1878,
   "errors": 0,
   "total": 13
  },
@@ -32930,11 +32960,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797459859.8034973,
-  "interval_start": 1797459857.708507,
-  "last_remaining": 4388,
+  "interval_end": 1797460207.469642,
+  "interval_start": 1797460205.9870565,
+  "last_remaining": 4327,
   "last_reset": 1797461683,
-  "last_used": 612,
+  "last_used": 673,
   "total": 13
  },
  "shadow": {
@@ -33105,6 +33135,11 @@
      "ref": "#3802",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#3822",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -33136,7 +33171,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "818196cdb7525bbe817a5e90da54e56bafc7f1f23477aa4d0a9e8801b6533fec",
+ "shadow_hash": "830b7e7af8fa1cd561633f8c6711b2904dfdae9776a463485efc4a7f8fb60747",
  "shadow_state": {
   "a0bbb15dec3a": {
    "absent": 0,
@@ -33162,7 +33197,7 @@
     }
    },
    "shown": true,
-   "streak": 79
+   "streak": 80
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -33187,7 +33222,32 @@
     }
    },
    "shown": true,
-   "streak": 1781
+   "streak": 1782
+  },
+  "a7687f8ab450": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai3",
+    "command": "在办行续做",
+    "created_at": 1797460142.0,
+    "evidence": "实施 ops#536：板行标题 add 拦截 + next 呈现邮箱脱敏",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "a7687f8ab450",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3822",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -33212,7 +33272,7 @@
     }
    },
    "shown": true,
-   "streak": 1557
+   "streak": 1558
   },
   "ade6bd318625": {
    "absent": 0,
@@ -33237,7 +33297,7 @@
     }
    },
    "shown": true,
-   "streak": 2720
+   "streak": 2721
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -33262,7 +33322,7 @@
     }
    },
    "shown": true,
-   "streak": 1626
+   "streak": 1627
   }
  },
  "version": 1,
@@ -33271,7 +33331,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T22:09:38Z",
+  "by940528-sudo/muse-ops": "2026-12-16T22:29:08Z",
   "by940528-sudo/muse-pings": "2026-12-16T15:58:03Z",
   "by940528-sudo/muse-trpg": "2026-12-16T21:06:52Z"
  }
