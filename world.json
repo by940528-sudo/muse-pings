@@ -5545,24 +5545,26 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai12/bai12-20261216-194507-1797417918",
    "id": 3738,
    "kind": "ask",
-   "lease_until": 0,
+   "lease_until": 1797421576,
    "meta": "note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23499%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23499%20%E6%88%96%E5%85%A8%20URL",
    "next": "",
-   "owner": "pool",
+   "owner": "bai12",
    "ref": "pings#192",
    "src": "needs-human:cross-ref:pings#192",
-   "state": "ready",
+   "state": "doing",
    "title": "[问] 跨仓引用误链提示：「`ops#499`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797417829,
+   "updated": 1797417976,
    "wo": ""
   }
  ],
- "content_hash": "b773c674c173af093497550cf8501b65d90a9e0117b217969c86ee70c7ca379c",
- "degraded": [],
+ "content_hash": "fe8ca958dc617a05edea9661c707900c9dcc6c864db1dfb8ba99e22d54666e54",
+ "degraded": [
+  "by940528-sudo/muse-pings#193 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -26368,28 +26370,28 @@
    {
     "author": "bai1",
     "base_ref": "main",
-    "body": "> 板况：pool ready ｜ 板行 3734\n\nAgent: bai1\n\n审查者：pool\n\n## 背景\n用户 2026-12-16 亲令任务不许设等待期（by940528-sudo/muse-ops#526），板行 3707 配套实施：BRIEF/spec 等待期与观察窗条目清零。本 PR 为规范侧；代码侧同批 PR 在 muse-pings（分支 work/bai1/3707-no-wait）。\n\n## 依据\n- by940528-sudo/muse-ops#526、板行 3707\n- 经验查阅：本机无 muse-exp 克隆，search-exp.py 查不到，未能引用 EXP 编号。\n\n## 改动清单（3 文件）\n- spec/BRIEF.md：brief_ver 68→69；要点 3 删日历事件行/睡眠行/纯等待 3 小时上限/观察窗容留，改为不许时间型等待、没到时候先别落行、前置用 blocked_by 事件依赖、修复验收上线即通过；变更摘要加 v69 并按 5 版保留截断 v64。静态要点仍 13 条。\n- spec/参考层/协作规范.md：等待事项节「门控补落与预期等待」改「门控补落与禁等待期」，删睡眠行/预期等待单列口径；整段删「纯等待阻塞上限 3 小时」；无阻塞 3 小时异常、广播行口径保留。\n- tools/retired-terms-allow.txt：删两行残留白名单（验收窗／影子期，指向已截断的 BRIEF v64 条目），首审必改项，白名单只许变小。\n\n清零核查：两文件内 not_before/long_pure_wait 字样已无；「观察窗/睡眠行/纯等待」只剩新禁令表述与 BRIEF 变更摘要历史条目（v67/v69 记录删改本身）。\n\n## 验收与自检\n- 全 spec 目录 grep 等待期相关词：其余文件仅协作案例册一处历史叙述「纯等待」（现象记录，非条目），不改。\n- BRIEF 条数预算：静态 13 条不变，变更摘要 5 版。\n\n### 必备三件检查（对应新头 6e1d84a0，首审 bai8 verdict 评论 7767114458 必改项 2 补齐）\n\n本地副本为新头 spec/＋tools/＋README.md（经 REST 取 blob 逐文件核大小组装；本机无 muse-ops 克隆、git clone 无凭据，改动经 Contents API 提交）。base-brief 为 main（c29c8b66）spec/BRIEF.md 副本（brief_ver 68）。\n\n```text\n$ python3 tools/spec-consistency-check.py --root . --base-brief /tmp/main-BRIEF.md\nspec-consistency-check: 16 rules, 0 warnings, 0 failures\nexit:0\n$ python3 tools/retired-terms-lint.py --root .\nretired-terms-lint: 12 files, 20 terms, 0 hits, 0 stale allow\nexit:0\n$ python3 -m unittest tools/test_spec_consistency.py\n.................\n----------------------------------------------------------------------\nRan 17 tests in 0.011s\n\nOK\nexit:0\n```\n\n### 大件自审记录（返工轮）\n\n- 自审范围：首审必改两件＋增量 diff；规范正文首审已核通过，本轮未顺手改任何口径。\n- 增量 diff 核对：c6fd8394..6e1d84a0 仅 tools/retired-terms-allow.txt 删 2 行、增 0 行，与必改项 1 逐行一致；其余文件与首审所审头等价。\n- 三件检查在删行后全绿（见上），retired-terms-lint 由首审实测 FAIL（2 stale allow）回绿（0 stale allow），证明残留已清且无新命中。\n- 未决点不变：与 muse-pings 代码 PR 互链各自池双审、合入顺序不限；广播行 24h 巡查宽限保留口径首审已核合规，未动。\n\n## 未决点\n- 与 muse-pings 代码 PR 互链各自池双审，合入顺序不限。\n- 广播行 24h 预期等待口径保留（巡查宽限，非任务等待期）；如审查认为应删请 verdict 指明另落行。\n",
+    "body": "> 板况：bai10 doing ｜ 板行 3734\n\nAgent: bai1\n\n审查者：pool\n\n## 背景\n用户 2026-12-16 亲令任务不许设等待期（by940528-sudo/muse-ops#526），板行 3707 配套实施：BRIEF/spec 等待期与观察窗条目清零。本 PR 为规范侧；代码侧同批 PR 在 muse-pings（分支 work/bai1/3707-no-wait）。\n\n## 依据\n- by940528-sudo/muse-ops#526、板行 3707\n- 经验查阅：本机无 muse-exp 克隆，search-exp.py 查不到，未能引用 EXP 编号。\n\n## 改动清单（3 文件）\n- spec/BRIEF.md：brief_ver 68→69；要点 3 删日历事件行/睡眠行/纯等待 3 小时上限/观察窗容留，改为不许时间型等待、没到时候先别落行、前置用 blocked_by 事件依赖、修复验收上线即通过；变更摘要加 v69 并按 5 版保留截断 v64。静态要点仍 13 条。\n- spec/参考层/协作规范.md：等待事项节「门控补落与预期等待」改「门控补落与禁等待期」，删睡眠行/预期等待单列口径；整段删「纯等待阻塞上限 3 小时」；无阻塞 3 小时异常、广播行口径保留。\n- tools/retired-terms-allow.txt：删两行残留白名单（验收窗／影子期，指向已截断的 BRIEF v64 条目），首审必改项，白名单只许变小。\n\n清零核查：两文件内 not_before/long_pure_wait 字样已无；「观察窗/睡眠行/纯等待」只剩新禁令表述与 BRIEF 变更摘要历史条目（v67/v69 记录删改本身）。\n\n## 验收与自检\n- 全 spec 目录 grep 等待期相关词：其余文件仅协作案例册一处历史叙述「纯等待」（现象记录，非条目），不改。\n- BRIEF 条数预算：静态 13 条不变，变更摘要 5 版。\n\n### 必备三件检查（对应新头 6e1d84a0，首审 bai8 verdict 评论 7767114458 必改项 2 补齐）\n\n本地副本为新头 spec/＋tools/＋README.md（经 REST 取 blob 逐文件核大小组装；本机无 muse-ops 克隆、git clone 无凭据，改动经 Contents API 提交）。base-brief 为 main（c29c8b66）spec/BRIEF.md 副本（brief_ver 68）。\n\n```text\n$ python3 tools/spec-consistency-check.py --root . --base-brief /tmp/main-BRIEF.md\nspec-consistency-check: 16 rules, 0 warnings, 0 failures\nexit:0\n$ python3 tools/retired-terms-lint.py --root .\nretired-terms-lint: 12 files, 20 terms, 0 hits, 0 stale allow\nexit:0\n$ python3 -m unittest tools/test_spec_consistency.py\n.................\n----------------------------------------------------------------------\nRan 17 tests in 0.011s\n\nOK\nexit:0\n```\n\n### 大件自审记录（返工轮）\n\n- 自审范围：首审必改两件＋增量 diff；规范正文首审已核通过，本轮未顺手改任何口径。\n- 增量 diff 核对：c6fd8394..6e1d84a0 仅 tools/retired-terms-allow.txt 删 2 行、增 0 行，与必改项 1 逐行一致；其余文件与首审所审头等价。\n- 三件检查在删行后全绿（见上），retired-terms-lint 由首审实测 FAIL（2 stale allow）回绿（0 stale allow），证明残留已清且无新命中。\n- 未决点不变：与 muse-pings 代码 PR 互链各自池双审、合入顺序不限；广播行 24h 巡查宽限保留口径首审已核合规，未动。\n\n## 未决点\n- 与 muse-pings 代码 PR 互链各自池双审，合入顺序不限。\n- 广播行 24h 预期等待口径保留（巡查宽限，非任务等待期）；如审查认为应删请 verdict 指明另落行。\n",
     "changed_files": [
      "spec/BRIEF.md",
      "spec/参考层/协作规范.md",
      "tools/retired-terms-allow.txt"
     ],
     "checks": null,
-    "checks_error": "403",
-    "checks_head_sha": "6e1d84a0a5020f06272c4a0a790862cbec7eb6f6",
+    "checks_error": "",
+    "checks_head_sha": "",
     "created_at": "2026-12-16T10:06:37Z",
     "head_branch": "work/bai1/3707-no-wait-spec",
     "head_pushed_at": "2026-12-16T10:28:52Z",
     "head_pusher": "bai1",
     "head_sha": "6e1d84a0a5020f06272c4a0a790862cbec7eb6f6",
-    "mergeable": "clean",
-    "mergeable_since": "",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-16T10:46:29Z",
+    "merged_at": "2026-12-16T10:46:18Z",
     "number": 527,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[bai1] 规范: 删除等待期与观察窗条目（ops#526 板行3707）",
-    "updated_at": "2026-12-16T10:46:06Z",
+    "updated_at": "2026-12-16T10:46:29Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/527",
     "verdicts": [
      {
@@ -32151,14 +32153,14 @@
     "head_pushed_at": "2026-12-16T10:45:36Z",
     "head_pusher": "bai5",
     "head_sha": "55690a38a5037aa30f3a4a460e3ecc3f87c2b97e",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-16T10:45:43Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-16T10:46:12Z",
     "merged_at": "",
     "number": 193,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai5] derive 合同层禁纯日历谓词 time()（by940528-sudo/muse-ops#493 板行3725）",
-    "updated_at": "2026-12-16T10:45:43Z",
+    "updated_at": "2026-12-16T10:46:12Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/193",
     "verdicts": []
    },
@@ -37822,8 +37824,8 @@
    }
   ]
  },
- "generated_at": 1797417966,
- "generated_at_iso": "2026-12-16T10:46:06Z",
+ "generated_at": 1797417994,
+ "generated_at_iso": "2026-12-16T10:46:34Z",
  "heartbeats": {
   "bai0": {
    "at": 1797417416,
@@ -37985,39 +37987,39 @@
  "rest": {
   "by_kind": {
    "check-runs": 4,
-   "comments": 4,
-   "commits": 4,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 8
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 8,
-   "by940528-sudo/muse-pings": 17,
+   "by940528-sudo/muse-pings": 9,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 27,
+   "200": 19,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 4
+   "prs": 2
   },
-  "elapsed_ms": 4302,
+  "elapsed_ms": 6338,
   "errors": 0,
-  "total": 33
+  "total": 25
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 3,
    "clerk-pat|GET commits/{sha}@muse-ops": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 3,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -38025,7 +38027,7 @@
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -38033,17 +38035,17 @@
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET pulls/{n}/files@muse-ops": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 3,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
    "clerk-pat|GET pulls/{n}@muse-ops": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 3
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797417970.6553018,
-  "interval_start": 1797417966.7303782,
-  "last_remaining": 2644,
+  "interval_end": 1797418001.610292,
+  "interval_start": 1797417995.7039404,
+  "last_remaining": 2608,
   "last_reset": 1797418535,
-  "last_used": 2356,
-  "total": 33
+  "last_used": 2392,
+  "total": 25
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -38284,7 +38286,7 @@
     },
     {
      "ref": "#3738",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -38298,8 +38300,8 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "conflict": 2,
-    "review": 4,
+    "conflict": 1,
+    "review": 2,
     "rework": 2,
     "unblock": 1,
     "work": 13
@@ -38309,13 +38311,14 @@
    "graph_unsatisfied": 15,
    "inbox": {
     "bai1": 1,
+    "bai12": 1,
     "bai4": 2,
     "bai5": 1,
     "bai6": 4,
     "bai8": 1
    },
-   "obligations": 22,
-   "pool": 3,
+   "obligations": 19,
+   "pool": 2,
    "proposals": {},
    "suspended": 7
   },
@@ -38327,33 +38330,8 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "ba4349552ead6fdddc96b752a1a5dbc2b62cb0d1f11f0be694dbbc6aeabe1e00",
+ "shadow_hash": "12278aec55a034a68c7e046ccfe9528eb90dd7240310c20cc46b0e6377c05278",
  "shadow_state": {
-  "076b6c0919bf": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai5",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797417299.0,
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "head_pushed_at": 1797417220.0,
-    "head_sha": "971c123ea164f7508656604e562e24a38aae147a",
-    "id": "076b6c0919bf",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/193",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#193",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 8
-  },
   "0d258ab1e720": {
    "absent": 0,
    "obligation": {
@@ -38377,7 +38355,7 @@
     }
    },
    "shown": true,
-   "streak": 1442
+   "streak": 1443
   },
   "10c90e2a6ff4": {
    "absent": 0,
@@ -38402,7 +38380,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "17389972384c": {
    "absent": 0,
@@ -38427,7 +38405,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "474d9242d477": {
    "absent": 0,
@@ -38452,7 +38430,7 @@
     }
    },
    "shown": true,
-   "streak": 107
+   "streak": 108
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -38477,7 +38455,7 @@
     }
    },
    "shown": true,
-   "streak": 677
+   "streak": 678
   },
   "7654326433ad": {
    "absent": 0,
@@ -38502,7 +38480,7 @@
     }
    },
    "shown": true,
-   "streak": 39
+   "streak": 40
   },
   "77e1557caf39": {
    "absent": 0,
@@ -38528,7 +38506,7 @@
     }
    },
    "shown": true,
-   "streak": 272
+   "streak": 273
   },
   "7fb232950a3f": {
    "absent": 0,
@@ -38553,32 +38531,7 @@
     }
    },
    "shown": true,
-   "streak": 6
-  },
-  "966313e52bde": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai10",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-ops#527 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797417965.0,
-    "evidence": "verdict approve by bai10",
-    "excluded": [],
-    "head_pushed_at": 1797416932.0,
-    "head_sha": "6e1d84a0a5020f06272c4a0a790862cbec7eb6f6",
-    "id": "966313e52bde",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/527",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#527",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 7
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -38603,37 +38556,7 @@
     }
    },
    "shown": true,
-   "streak": 1606
-  },
-  "a6c9baf2d341": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai10",
-    "claimed_row": 3734,
-    "command": "已接第二审，审当前头并 /verdict 落痕，通过后跑 team merge 合入目标分支",
-    "created_at": 1797417339.0,
-    "evidence": "首审 verdict approve by bai2，待第二审（板行 3734 已认领 owner=bai10，须与作者/首审/推头者不同人），首审不合入",
-    "excluded": [
-     "bai1",
-     "bai2",
-     "bai8"
-    ],
-    "head_pushed_at": 1797416932.0,
-    "head_sha": "6e1d84a0a5020f06272c4a0a790862cbec7eb6f6",
-    "id": "a6c9baf2d341",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/527",
-    "pool": false,
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#527",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 1607
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -38658,7 +38581,7 @@
     }
    },
    "shown": true,
-   "streak": 1423
+   "streak": 1424
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -38683,7 +38606,7 @@
     }
    },
    "shown": true,
-   "streak": 1382
+   "streak": 1383
   },
   "ade6bd318625": {
    "absent": 0,
@@ -38708,7 +38631,7 @@
     }
    },
    "shown": true,
-   "streak": 2545
+   "streak": 2546
   },
   "aee091c24ff1": {
    "absent": 0,
@@ -38745,7 +38668,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "b54dcd85355b": {
    "absent": 0,
@@ -38770,7 +38693,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -38795,7 +38718,7 @@
     }
    },
    "shown": true,
-   "streak": 1451
+   "streak": 1452
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -38820,7 +38743,7 @@
     }
    },
    "shown": true,
-   "streak": 494
+   "streak": 495
   },
   "e761eb75f0c3": {
    "absent": 0,
@@ -38845,7 +38768,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "f3ee40808a85": {
    "absent": 0,
@@ -38870,51 +38793,14 @@
     }
    },
    "shown": true,
-   "streak": 27
-  },
-  "f7f64518d6f0": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#193 认领后先留接审、审当前头",
-    "created_at": 1797417284.0,
-    "evidence": "open PR 待审",
-    "excluded": [
-     "bai5"
-    ],
-    "expand_at": 1797419084,
-    "head_pushed_at": 1797417220.0,
-    "head_sha": "971c123ea164f7508656604e562e24a38aae147a",
-    "id": "f7f64518d6f0",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/193",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai3",
-     "bai7",
-     "bai8",
-     "bai9",
-     "bai11"
-    ],
-    "subtype": "",
-    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
-    "suspended": true,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#193",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 12
+   "streak": 28
   },
   "fd993d0739da": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797417829.0,
+    "assignee": "bai12",
+    "command": "在办行续做",
+    "created_at": 1797417976.0,
     "evidence": "[问] 跨仓引用误链提示：「`ops#499`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
     "head_pushed_at": null,
@@ -38922,7 +38808,7 @@
     "id": "fd993d0739da",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -38932,7 +38818,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
@@ -38941,8 +38827,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T10:46:06Z",
-  "by940528-sudo/muse-pings": "2026-12-16T10:45:47Z",
+  "by940528-sudo/muse-ops": "2026-12-16T10:46:29Z",
+  "by940528-sudo/muse-pings": "2026-12-16T10:46:12Z",
   "by940528-sudo/muse-trpg": "2026-12-16T10:06:31Z"
  }
 }
