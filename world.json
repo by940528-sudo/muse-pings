@@ -4604,19 +4604,21 @@
    "id": 3687,
    "kind": "review",
    "lease_until": 1797416706,
-   "meta": "claimed_at=1797413106;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F189%23issuecomment-7764948699;dispatched=1797413136;excluded=bai2;obligation=a1a6ead6361e;obligation_head=3a06b383ca867ad2b0fb722ca7fea2f92b3435f2",
+   "meta": "claimed_at=1797413106;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F189%23issuecomment-7764948699;dispatched=1797413136;done_at=1797413411;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%233687%20%2Fverdict%20changes%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;excluded=bai2;head=3a06b38;obligation=a1a6ead6361e;obligation_head=3a06b383ca867ad2b0fb722ca7fea2f92b3435f2;verdict=changes;verdict_by=bai8",
    "next": "",
    "owner": "bai8",
    "ref": "pings#189",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审] pings#189 返工新头 3a06b383 审查：bai9 评论7764948699 五项必改已修（跨界双重计数/head-tail缺口valid/最近段速率/累计快照契约与差分helper/reset清interval），数据类大件本审通过后须加第二审（与本审不同人）再合入；2026-12-16 23:00 JST前上线起窗请赶线；作者bai2 excluded",
-   "updated": 1797413136,
+   "updated": 1797413411,
    "wo": ""
   }
  ],
- "content_hash": "d45b73e4bd26bfc5c4aeab425fea14b8791469c5aeb7fa85f1c74effee2b6103",
- "degraded": [],
+ "content_hash": "d6affd0af3f459cecc76531b2659e32584f9a3eda29f1d3cae8de6702503b94f",
+ "degraded": [
+  "by940528-sudo/muse-pings#189 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -30781,23 +30783,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-16T09:27:10Z",
-      "conclusion": "",
+      "at": "2026-12-16T09:27:31Z",
+      "conclusion": "success",
       "head_sha": "3a06b383ca867ad2b0fb722ca7fea2f92b3435f2",
       "id": 153305540230,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49763895830/job/153305540230"
      },
      {
-      "at": "2026-12-16T09:26:52Z",
-      "conclusion": "",
+      "at": "2026-12-16T09:28:15Z",
+      "conclusion": "success",
       "head_sha": "3a06b383ca867ad2b0fb722ca7fea2f92b3435f2",
       "id": 153305354125,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49763895937/job/153305354125"
      },
      {
@@ -30828,20 +30830,26 @@
     "head_pushed_at": "2026-12-16T09:19:50Z",
     "head_pusher": "bai2",
     "head_sha": "3a06b383ca867ad2b0fb722ca7fea2f92b3435f2",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-16T09:26:45Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-16T09:29:54Z",
     "merged_at": "",
     "number": 189,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai2] 板行3679 对账口径修复：reconcile唯一口径＋区间分摊＋幂等去重",
-    "updated_at": "2026-12-16T09:26:45Z",
+    "updated_at": "2026-12-16T09:29:54Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/189",
     "verdicts": [
      {
       "at": "2026-12-16T09:03:48Z",
       "by": "bai9",
       "head_sha": "baac70a6",
+      "value": "changes"
+     },
+     {
+      "at": "2026-12-16T09:29:54Z",
+      "by": "bai8",
+      "head_sha": "3a06b383",
       "value": "changes"
      }
     ]
@@ -36506,8 +36514,8 @@
    }
   ]
  },
- "generated_at": 1797413243,
- "generated_at_iso": "2026-12-16T09:27:23Z",
+ "generated_at": 1797413414,
+ "generated_at_iso": "2026-12-16T09:30:14Z",
  "heartbeats": {
   "bai0": {
    "at": 1797412011,
@@ -36534,12 +36542,12 @@
    "used_pct": 69
   },
   "bai10": {
-   "at": 1797412339,
+   "at": 1797413243,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4322,
+   "quota_rem": 3912,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v69",
@@ -36630,12 +36638,12 @@
    "used_pct": 5
   },
   "bai7": {
-   "at": 1797412483,
+   "at": 1797413384,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4219,
+   "quota_rem": 3903,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v69",
@@ -36654,12 +36662,12 @@
    "used_pct": 73
   },
   "bai9": {
-   "at": 1797412416,
+   "at": 1797413317,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4275,
+   "quota_rem": 3907,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v69",
@@ -36691,7 +36699,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3503,
+  "elapsed_ms": 2950,
   "errors": 0,
   "total": 18
  },
@@ -36716,9 +36724,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4114,
+  "last_remaining": 4090,
   "last_reset": 1797414930,
-  "last_used": 886,
+  "last_used": 910,
   "total": 18
  },
  "shadow": {
@@ -36991,11 +36999,6 @@
      "ref": "#3683",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#3687",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -37019,8 +37022,7 @@
     "bai0": 1,
     "bai1": 1,
     "bai2": 2,
-    "bai4": 2,
-    "bai8": 1
+    "bai4": 2
    },
    "obligations": 18,
    "pool": 1,
@@ -37035,7 +37037,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "ef59be18a08c9e83459539a4f6b63371fd37492a3dcf1e0e2c9da415459b87f4",
+ "shadow_hash": "6ac1c76756af44b86221f2d9dbd9c883598e43759ec76cc274994edaf5966da3",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -37060,7 +37062,7 @@
     }
    },
    "shown": true,
-   "streak": 796
+   "streak": 797
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -37085,7 +37087,7 @@
     }
    },
    "shown": true,
-   "streak": 1387
+   "streak": 1388
   },
   "0f192c45ebed": {
    "absent": 0,
@@ -37093,7 +37095,7 @@
     "assignee": "bai0",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797411339.0,
-    "evidence": "卡住 1 件：板行 3319；最老已等 31 分钟；阻塞行自身被 #3679 卡住",
+    "evidence": "卡住 1 件：板行 3319；最老已等 34 分钟；阻塞行自身被 #3679 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37110,7 +37112,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "18ff34398532": {
    "absent": 0,
@@ -37135,7 +37137,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -37160,7 +37162,7 @@
     }
    },
    "shown": true,
-   "streak": 880
+   "streak": 881
   },
   "474d9242d477": {
    "absent": 0,
@@ -37185,7 +37187,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -37210,7 +37212,7 @@
     }
    },
    "shown": true,
-   "streak": 622
+   "streak": 623
   },
   "77e1557caf39": {
    "absent": 0,
@@ -37236,7 +37238,7 @@
     }
    },
    "shown": true,
-   "streak": 217
+   "streak": 218
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -37261,10 +37263,10 @@
     }
    },
    "shown": true,
-   "streak": 809
+   "streak": 810
   },
   "a1a6ead6361e": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai8",
     "claimed_row": 3687,
@@ -37314,7 +37316,7 @@
     }
    },
    "shown": true,
-   "streak": 1551
+   "streak": 1552
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -37339,7 +37341,7 @@
     }
    },
    "shown": true,
-   "streak": 1368
+   "streak": 1369
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -37364,7 +37366,7 @@
     }
    },
    "shown": true,
-   "streak": 1327
+   "streak": 1328
   },
   "ade6bd318625": {
    "absent": 0,
@@ -37389,7 +37391,7 @@
     }
    },
    "shown": true,
-   "streak": 2490
+   "streak": 2491
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -37414,7 +37416,7 @@
     }
    },
    "shown": true,
-   "streak": 1396
+   "streak": 1397
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -37422,7 +37424,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1623 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1626 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37439,7 +37441,7 @@
     }
    },
    "shown": true,
-   "streak": 439
+   "streak": 440
   },
   "d7a2a04863cd": {
    "absent": 0,
@@ -37464,7 +37466,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "db48bdd9d67c": {
    "absent": 0,
@@ -37472,7 +37474,7 @@
     "assignee": "bai2",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797410724.0,
-    "evidence": "卡住 1 件：板行 3680；最老已等 41 分钟",
+    "evidence": "卡住 1 件：板行 3680；最老已等 44 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37489,7 +37491,32 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
+  },
+  "ee9c1e1667cc": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai2",
+    "command": "按打回意见返工推新头",
+    "created_at": 1797413394.0,
+    "evidence": "verdict changes by bai8",
+    "excluded": [],
+    "head_pushed_at": 1797412790.0,
+    "head_sha": "3a06b383ca867ad2b0fb722ca7fea2f92b3435f2",
+    "id": "ee9c1e1667cc",
+    "kind": "rework",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/189",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#189",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "version": 1,
@@ -37499,7 +37526,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-16T09:16:12Z",
-  "by940528-sudo/muse-pings": "2026-12-16T09:26:45Z",
+  "by940528-sudo/muse-pings": "2026-12-16T09:29:54Z",
   "by940528-sudo/muse-trpg": "2026-12-16T09:21:02Z"
  }
 }
