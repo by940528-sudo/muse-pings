@@ -2345,8 +2345,12 @@ def plan_ops_issue_coverage(ev, rows, now):
     data = (ev.get("xrepo") or {}).get("muse-ops") or {}
     if not data or data.get("error"):
         return []
-    covered = {r.get("ref") for r in rows}
-    covered.update(ev.get("archived_refs") or [])
+    # 归一比对（by940528-sudo/muse-ops#520 审计同类）：判读侧
+    # ref 由 make_ref 归一，覆盖集同走 normalize_ref，不靠板行
+    # 解析恰好已归一（含回放夹具注入的 archived_refs 原文）。
+    covered = {teamlib.normalize_ref(r.get("ref") or "") for r in rows}
+    covered.update(teamlib.normalize_ref(x)
+                   for x in ev.get("archived_refs") or [])
     actions = []
     for issue in data.get("open_issues") or []:
         n = issue.get("number")
