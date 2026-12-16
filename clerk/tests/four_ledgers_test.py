@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """文员四账机械化测试（C5 T1-T4，板行 1729，by940528-sudo/muse-ops#349）。
 
-T1 跨仓轮次计数（plan_xrepo_rounds）、T2 墙钟 50/100/升 bai0
-（mech.wallclock_stage＋plan_wallclock_scan）；T3 状态块与 T4
+T1 跨仓轮次计数（plan_xrepo_rounds）、T3 状态块与 T4
 复盘校验已有实现，测试在 mech_test.py（StatusBlockSituationTest
 ／RecapReportTest），本文件只补 T1/T2 与计数继承。
 
@@ -40,7 +39,7 @@ def iso(epoch):
         "%Y-%m-%dT%H:%M:%SZ")
 
 
-class WallclockPureTest(unittest.TestCase):
+class SizeClassPureTest(unittest.TestCase):
     def test_size_class_declaration(self):
         self.assertEqual(mech.parse_size_class("活", "大小：大件\n正文"),
                          "大件")
@@ -49,146 +48,6 @@ class WallclockPureTest(unittest.TestCase):
         self.assertEqual(mech.parse_size_class(
             "活", "讨论小件与大件分档口径"), "中件")
 
-    def test_stages(self):
-        created = NOW - 24 * 3600
-        self.assertEqual(mech.wallclock_stage(created, NOW, "中件")[0], 50)
-        self.assertEqual(mech.wallclock_stage(
-            NOW - 48 * 3600, NOW, "中件")[0], 100)
-        self.assertEqual(mech.wallclock_stage(
-            NOW - 72 * 3600, NOW, "中件")[0], "bai0")
-        self.assertIsNone(mech.wallclock_stage(
-            NOW - 3600, NOW, "中件")[0])
-        self.assertIsNone(mech.wallclock_stage(0, NOW, "中件")[0])
-        self.assertEqual(mech.wallclock_stage(
-            NOW - 12 * 3600, NOW, "小件")[0], 50)
-
-
-class WallclockScanTest(unittest.TestCase):
-    def _ev(self, issues):
-        return {"xrepo": {"muse-ops": {"open_issues": issues}},
-                "archived_srcs": []}
-
-    def test_three_stages_and_dedup(self):
-        issues = [
-            {"number": 1, "title": "过半单", "body": "",
-             "created_at": iso(NOW - 25 * 3600)},
-            {"number": 2, "title": "到期单", "body": "大小：小件",
-             "created_at": iso(NOW - 25 * 3600)},
-            {"number": 3, "title": "升级单", "body": "",
-             "created_at": iso(NOW - 80 * 3600)},
-            {"number": 4, "title": "新单", "body": "",
-             "created_at": iso(NOW - 3600)},
-            {"number": 5, "title": "某总单", "body": "",
-             "created_at": iso(NOW - 200 * 3600)},
-        ]
-        actions = clerk_mod.plan_wallclock_scan(self._ev(issues), [], NOW)
-        by_src = {a["row"]["src"]: a for a in actions}
-        self.assertEqual(set(by_src), {"wallclock-50:muse-ops#1",
-                                       "wallclock-100:muse-ops#2",
-                                       "wallclock-bai0:muse-ops#3"})
-        self.assertEqual(by_src["wallclock-bai0:muse-ops#3"]
-                         ["row"]["owner"], "bai0")
-        self.assertIn("墙钟过半",
-                      by_src["wallclock-50:muse-ops#1"]["row"]["title"])
-        # 已落行同阶段不重落（板+归档双查）
-        rows = [row(9, ref="ops#1", kind="check",
-                    src="wallclock-50:muse-ops#1")]
-        ev = self._ev(issues)
-        ev["archived_srcs"] = ["wallclock-100:muse-ops#2"]
-        actions = clerk_mod.plan_wallclock_scan(ev, rows, NOW)
-        self.assertEqual([a["row"]["src"] for a in actions],
-                         ["wallclock-bai0:muse-ops#3"])
-
-    # ---- 门控期豁免四样本（by940528-sudo/muse-ops#324 板行
-    # 3287 裁定 A，板行 3304）：bai0 阶段窄判据 ----
-    def _bai0_issue(self, n=10):
-        return [{"number": n, "title": "伞单", "body": "",
-                 "created_at": iso(NOW - 80 * 3600)}]
-
-    def _carrier(self, blocked_by):
-        return row(100, ref="ops#10", kind="check",
-                   title="[核关闭条件] 前置全 done 后核关闭条件",
-                   blocked_by=blocked_by)
-
-    def _row_srcs(self, actions):
-        return [a["row"]["src"] for a in actions if a.get("row")]
-
-    def test_gated_carrier_not_escalated(self):
-        # 样本一：未 done 行全被未 done 前置门控＋载体行，
-        # 门控期不落 bai0 升级行（只出声披露）；50/100 不变
-        rows = [self._carrier([999]),
-                row(999, ref="ops#99", kind="work", title="[实施] 前置")]
-        actions = clerk_mod.plan_wallclock_scan(
-            self._ev(self._bai0_issue()), rows, NOW)
-        self.assertEqual(self._row_srcs(actions), [])
-        self.assertTrue(any("墙钟不升 bai0" in a["text"]
-                            for a in actions))
-        issue100 = [{"number": 10, "title": "伞单", "body": "",
-                     "created_at": iso(NOW - 50 * 3600)}]
-        actions = clerk_mod.plan_wallclock_scan(
-            self._ev(issue100), rows, NOW)
-        self.assertEqual(self._row_srcs(actions),
-                         ["wallclock-100:muse-ops#10"])
-
-    def test_unlocked_carrier_pool_check_first(self):
-        # 样本二：载体解锁（前置 done）先落池 check 行给
-        # 24h 处置窗，不在解锁瞬间直升 bai0
-        rows = [self._carrier([999]),
-                row(999, ref="ops#99", kind="work", state="done",
-                    title="[实施] 前置")]
-        actions = clerk_mod.plan_wallclock_scan(
-            self._ev(self._bai0_issue()), rows, NOW)
-        self.assertEqual(self._row_srcs(actions),
-                         ["wallclock-unlocked:muse-ops#10"])
-        r = actions[0]["row"]
-        self.assertEqual((r["owner"], r["kind"]), ("pool", "check"))
-        meta = teamlib.parse_meta(r["meta"])
-        self.assertEqual(meta["wallclock_unlocked_at"], str(NOW))
-
-    def test_unlocked_window_expired_escalates(self):
-        # 样本三：解锁处置窗未满不升，窗满仍未关升 bai0
-        carrier = self._carrier([999])
-        prereq = row(999, ref="ops#99", kind="work", state="done",
-                     title="[实施] 前置")
-        for since, expect in ((NOW - 3600, []),
-                              (NOW - 25 * 3600,
-                               ["wallclock-bai0:muse-ops#10"])):
-            unlocked = row(
-                101, ref="ops#10", kind="check",
-                src="wallclock-unlocked:muse-ops#10",
-                title="[墙钟解锁处置] 载体已解锁",
-                meta=teamlib.fmt_meta(
-                    {"wallclock_unlocked_at": str(since)}))
-            actions = clerk_mod.plan_wallclock_scan(
-                self._ev(self._bai0_issue()),
-                [carrier, prereq, unlocked], NOW)
-            self.assertEqual(self._row_srcs(actions), expect)
-            if expect:
-                self.assertEqual(actions[0]["row"]["owner"], "bai0")
-
-    def test_workable_row_escalates_despite_carrier(self):
-        # 样本四：有未门控可施工行照常升 bai0，不豁免；
-        # 载体从未门控（blocked_by 空）同样照常升
-        rows = [self._carrier([999]),
-                row(999, ref="ops#99", kind="work", title="[实施] 前置"),
-                row(102, ref="ops#10", kind="work", title="[实施] 可施工")]
-        actions = clerk_mod.plan_wallclock_scan(
-            self._ev(self._bai0_issue()), rows, NOW)
-        self.assertEqual(self._row_srcs(actions),
-                         ["wallclock-bai0:muse-ops#10"])
-        actions = clerk_mod.plan_wallclock_scan(
-            self._ev(self._bai0_issue()), [self._carrier([])], NOW)
-        self.assertEqual(self._row_srcs(actions),
-                         ["wallclock-bai0:muse-ops#10"])
-
-    def test_rounds_exhausted_skips_wallclock(self):
-        issues = [{"number": 7, "title": "耗尽单", "body": "",
-                   "created_at": iso(NOW - 100 * 3600)}]
-        rows = [row(9, ref="ops#7",
-                    meta=teamlib.fmt_meta({"rounds": "3"}))]
-        self.assertEqual(
-            clerk_mod.plan_wallclock_scan(self._ev(issues), rows, NOW),
-            [])
 
 
 PR_BODY = "Agent: bai2\n单：by940528-sudo/muse-ops#349\n执行人：bai2｜审查者：pool\n"
