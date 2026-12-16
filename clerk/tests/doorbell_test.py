@@ -328,6 +328,8 @@ class PureJudgeTest(unittest.TestCase):
         # teamlib.confirm_review_block，不只靠名单数据正确性。
         o = ob("c1", kind="review", ref="pings#158",
                excluded=["bai1", "bai7"])
+        o["target"] = {"type": "pr", "ref": "pings#158"}  # derive
+        # review 义务 target 恒 pr（登记表 ops#519 按 target 分路）
         o.update({"presentation": "targeted",
                   "presented_to": ["bai5", "bai9"],
                   "confirm_reviewer": "bai5",

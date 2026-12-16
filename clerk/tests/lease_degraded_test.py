@@ -129,7 +129,9 @@ class DeriveLeaseDegradedTest(unittest.TestCase):
         stale = [o for o in r1["pool"] if o["kind"] == "stale-lease"]
         self.assertEqual(len(stale), 1)
         self.assertFalse(D.claimable_by(stale[0], "bai4"))  # 原 owner 除外
-        self.assertTrue(D.claimable_by(stale[0], "bai5"))
+        # ops#519 裁定细则 4：stale-lease 消费者是机器动作
+        # （return-to-pool），成员不可认领、不进 doorbell 计数
+        self.assertFalse(D.claimable_by(stale[0], "bai5"))
         r2 = self.run_derive(board=[row()], prev=r1["state"])
         acts = [a for a in r2["actions"] if a["kind"] == "return-to-pool"]
         self.assertEqual(len(acts), 1)

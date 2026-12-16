@@ -245,6 +245,134 @@ BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
              "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
+# 派生义务 kind → 呈现/认领路径单一登记表（by940528-sudo/muse-ops#519
+# 裁定 A 板行 3627）：derive 全部义务 kind 在此一处登记，team next
+# 池呈现/收件箱/挂起段、doorbell claimable_pool 可认领计数与空轮
+# 判定、team claim <ref> 可认领面、wakebrief 认领提示一律从本表
+# 派生，不再各写一份字面名单（两处名单漂移正是 work-issue/
+# degraded-issue 有计数无呈现、close/stale-lease 有计数无成员
+# 消费者的根因，EXP-0012 展示与计数同源、EXP-0004 无成员消费者
+# 不进成员计数）。新增 derive kind 必须先在此登记路径，枚举夹具
+# （clerk/tests/obligation_routes_test.py）断言 derive 全部 kind
+# 均有登记，未登记即测试失败。
+# 字段：rank=next 池呈现序（审查/决断在 work 之前，裁定细则 3）；
+# pool_targets=next 池派生呈现的 target.type（空＝不走派生池呈现，
+# 板行载体/机器动作另见 board_carrier/machine）；inbox=assignee
+# 本人收件箱派生呈现；suspended=挂起段呈现（target 限定同
+# pool_targets，unblock 例外按板行目标）；claim_ref_targets=
+# team claim <ref> 可认领的 target.type；count_targets=doorbell
+# 成员可认领计数口径（含板行载体形态：呈现走板行、计数仍是一项，
+# 与 next 池呈现项数对账；close/stale-lease 消费者是文员/IO
+# 机器动作，恒空不计数）。
+OBLIGATION_ROUTES = {
+    "unblock": {"rank": 0, "pool_targets": (), "inbox": True,
+                "suspended": True, "board_carrier": True,
+                "machine": False, "claim_ref_targets": (),
+                "count_targets": ()},
+    "conflict": {"rank": 1, "pool_targets": ("pr", "issue"),
+                 "inbox": True, "suspended": True,
+                 "board_carrier": False, "machine": False,
+                 "claim_ref_targets": ("pr", "issue"),
+                 "count_targets": ("pr", "issue")},
+    "rework": {"rank": 2, "pool_targets": ("pr",), "inbox": True,
+               "suspended": True, "board_carrier": False,
+               "machine": False, "claim_ref_targets": (),
+               "count_targets": ("pr",)},
+    "re-review": {"rank": 3, "pool_targets": ("pr",), "inbox": True,
+                  "suspended": True, "board_carrier": False,
+                  "machine": False, "claim_ref_targets": ("pr",),
+                  "count_targets": ("pr",)},
+    "review": {"rank": 4, "pool_targets": ("pr",), "inbox": True,
+               "suspended": True, "board_carrier": False,
+               "machine": False, "claim_ref_targets": ("pr",),
+               "count_targets": ("pr",)},
+    "decide": {"rank": 5, "pool_targets": ("issue", "board"),
+               "inbox": True, "suspended": True,
+               "board_carrier": True, "machine": False,
+               "claim_ref_targets": ("issue",),
+               "count_targets": ("issue", "board")},
+    # work 两形态分路（裁定细则 1）：target=issue 无板行载体，
+    # 走 next 池派生呈现＋claim <ref> 落租约行；target=board
+    # 已有板行呈现，不进派生呈现防双份，计数仍计一项。
+    "work": {"rank": 6, "pool_targets": ("issue",), "inbox": False,
+             "suspended": True, "board_carrier": True,
+             "machine": False, "claim_ref_targets": ("issue",),
+             "count_targets": ("issue", "board")},
+    # degraded 与 work 同构漏网（裁定细则 4）：issue 形态进池
+    # 呈现＋claim <ref> 落 check 行（作者 excluded 硬拦不变）；
+    # member 形态（心跳过期）同进池呈现供他人处置，无 ref
+    # 不走 claim <ref>，呈现行 command 明示处置动作。
+    "degraded": {"rank": 7, "pool_targets": ("issue", "member"),
+                 "inbox": False, "suspended": True,
+                 "board_carrier": False, "machine": False,
+                 "claim_ref_targets": ("issue",),
+                 "count_targets": ("issue", "member")},
+    "close": {"rank": 99, "pool_targets": (), "inbox": False,
+              "suspended": False, "board_carrier": False,
+              "machine": True, "claim_ref_targets": (),
+              "count_targets": ()},
+    "stale-lease": {"rank": 99, "pool_targets": (), "inbox": False,
+                    "suspended": False, "board_carrier": True,
+                    "machine": True, "claim_ref_targets": (),
+                    "count_targets": ()},
+}
+OBLIGATION_KINDS = tuple(OBLIGATION_ROUTES)
+
+
+def _obligation_target_type(ob):
+    return ((ob or {}).get("target") or {}).get("type") or ""
+
+
+def obligation_route(ob):
+    """义务的登记路径；未登记 kind 返回 None（呈现/计数/认领
+    一律 fail-closed 不放行，靠枚举夹具在上线前拦下）。"""
+    return OBLIGATION_ROUTES.get((ob or {}).get("kind"))
+
+
+def obligation_rank(ob):
+    route = obligation_route(ob)
+    return route["rank"] if route else 99
+
+
+def obligation_in_next_pool(ob):
+    """next 池派生呈现判据（登记表唯一口径）。"""
+    route = obligation_route(ob)
+    return bool(route) and _obligation_target_type(ob) in \
+        route["pool_targets"]
+
+
+def obligation_in_inbox(ob):
+    """本人收件箱派生呈现判据：work/degraded 无 assignee 不进
+    收件箱（裁定细则 1），close/stale-lease 机器动作不进。"""
+    route = obligation_route(ob)
+    return bool(route) and route["inbox"]
+
+
+def obligation_suspended_presented(ob):
+    """挂起段呈现判据：与池呈现同 target 限定（work-board
+    挂起走板行面不双份，close/stale-lease 不进成员呈现）。"""
+    route = obligation_route(ob)
+    if not route or not route["suspended"]:
+        return False
+    if route["pool_targets"]:
+        return _obligation_target_type(ob) in route["pool_targets"]
+    return True
+
+
+def obligation_member_counted(ob):
+    """doorbell 成员可认领计数判据（与呈现同登记表派生）：
+    close/stale-lease 机器消费者恒不计，空轮判定随之。"""
+    route = obligation_route(ob)
+    return bool(route) and _obligation_target_type(ob) in \
+        route["count_targets"]
+
+
+def obligation_claim_ref(ob):
+    """team claim <ref> 可认领判据（登记表唯一口径）。"""
+    route = obligation_route(ob)
+    return bool(route) and _obligation_target_type(ob) in \
+        route["claim_ref_targets"]
+
 # 审查行判定正本（ops#93：team 与 clerk 原双份且语义分歧，此处唯一定义；
 # clerk 侧改引在文员单）。kind 列是状态机正本：kind 非空只认 kind；
 # 旧行 kind 为空时回退标题首标记（标题中段出现标记不算，防误判普通行）。
