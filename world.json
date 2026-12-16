@@ -4820,10 +4820,31 @@
    "title": "外审b977a0c1采纳项实施＋测试菜单（回档/导出）＋面板高度＋目录重构：正本 muse-trpg docs/audit-external-2026-12-16-b977a0c1.md 末尾补充节，先读该节再开工，落 dev 走池审",
    "updated": 1797402265,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai2/aa7ce8338237d8d7",
+   "id": 3671,
+   "kind": "review",
+   "lease_until": 1797406256,
+   "meta": "claimed_at=1797402656;dispatched=1797402775;obligation=127cb8e792d3;obligation_head=65af4185f60cbe250bdbafe02c70d915b6cf8fb1;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai2",
+   "ref": "trpg#410",
+   "src": "derive-review-trpg-410",
+   "state": "doing",
+   "title": "[审] trpg#410 派生评审认领",
+   "updated": 1797402775,
+   "wo": ""
   }
  ],
- "content_hash": "c90e388dd23a9046288d111c33cf3b5575360773fe66cba0481d5f7a9fef461f",
- "degraded": [],
+ "content_hash": "8e4b44a6f78b2c3eeca2f4040a1524ed7e321f7560bec8eed35ccfd1ac012454",
+ "degraded": [
+  "by940528-sudo/muse-trpg#410 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -9304,8 +9325,8 @@
    },
    {
     "branch": "work/bai6/ops525-audit-3670",
-    "head_pushed_at": "2026-12-16T06:23:58Z",
-    "head_sha": "65af4185f60cbe250bdbafe02c70d915b6cf8fb1",
+    "head_pushed_at": "2026-12-16T06:38:10Z",
+    "head_sha": "e0f742f836b9bc877dc0fd3023f26dbb47b45dae",
     "repo": "by940528-sudo/muse-trpg"
    },
    {
@@ -36260,13 +36281,14 @@
    {
     "author": "bai6",
     "base_ref": "dev",
-    "body": "## 背景\n\n板行 3670 / by940528-sudo/muse-ops#525：外审报告（评审 dev-b977a0c1）采纳项实施＋测试菜单（回档/导出）＋面板展开高度＋目录结构重构。实施正本为 `docs/audit-external-2026-12-16-b977a0c1.md` 末尾「补充设计与实施口径（bai0）」节，逐条照它执行；不做清单（样本、格式下沉、物品走账本）未顺手做。\n\n## 已完成（本 draft 检查点）\n\n- 任务 1 账本数字校验：dispatch 全部数字参数走校验函数，字符串数字回人话错误；`applyTally` 入口再断言；单测覆盖增减/设定/目标/分钟字符串被拒、余额不变。\n- 任务 2 发布口径改真话＋摘要/停点必填：删补默认值，缺项拒收不写文件，补档提示带「回合还开着」。\n- 任务 3 删 soul 七步直线与底线第 5 条收尾硬规。\n- 任务 4 地图随人走：桌面卡文件头「此刻地点」，收笔时代码抄该地与父级链进地图；写错地名只留日志。收尾卡随之改口径。\n- 任务 5 人物「所见」取正文原话标段号（找不到退回作者版/「未见」）；「此刻」面板显示并标几段未更新（提交时代码记录）。\n- 任务 8 委托软超时 8 分钟，超时回「没有回音，请自行判断」，回合不作废。\n- 任务 9 文档对齐：ASSEMBLY/README/探针说明与现行实现一致（十三件工具、测试菜单口径）。\n- 任务 6 采纳部分：回合头加前提摘要＋文风行＋最近 3 段停点原文；开局卡教立前提文件头两行。样本不做、语感卡不动。\n- 补充设计 A 测试菜单：菜单栏最右「测试」页签；回档（每回合开始快照存存档内 `.snapshots/`，作者与面板不可见、索引跳过；列点、两步确认、恢复存档与账本、其后段落清除、运行中拒绝）；导出最近一段作者操作流程 md（每步三级标题＋调用代码块＋返回全文代码块＋分隔线；轨迹日志改记返回全文）。\n- 补充设计 B 面板展开高度：六面板＋测试页从菜单栏下方展开，高度取内容、上限视口高−顶栏−输入区、超限内部滚动，正文留在下方，输入框不被遮。\n- 补充设计 C 目录重构：`game/v3/` 上移为 game 本体，删 `game/docs/`，引用改新路径。两处地面真相：现行客户端本就在 `game/client/`（路径不变）；`game/v3/package.json`/`bun.lock` 与 game 层同名文件相撞，按补充节 game 层四件保持不动，v3 的两份不覆盖上移。\n- 探针用例过期名已改现行名（桌面卡/记账/世界/规则/钱.md/手艺/成人.md 等），新增开局重复度用例（只量不改）。\n\n## 测试\n\n- `cd game && bun test`：187 pass / 0 fail（基线 174）。\n- 服务端与客户端 TypeScript 类型检查均干净。\n\n## 未完成（转正式前补）\n\n- 回归探针真回合重跑（钱数/查探/古风/尺度/账本原子性）与开局重复度 5 局实测，判定写回用例。\n- 作者行为类改动（任务 2、3、回合头锚）真回合轨迹证据。\n",
+    "body": "> 板况：bai2 doing ｜ 板行 3671\n\n## 背景\n\n板行 3670 / by940528-sudo/muse-ops#525：外审报告（评审 dev-b977a0c1）采纳项实施＋测试菜单（回档/导出）＋面板展开高度＋目录结构重构。实施正本为 `docs/audit-external-2026-12-16-b977a0c1.md` 末尾「补充设计与实施口径（bai0）」节，逐条照它执行；不做清单（样本、格式下沉、物品走账本）未顺手做。\n\n## 已完成（本 draft 检查点）\n\n- 任务 1 账本数字校验：dispatch 全部数字参数走校验函数，字符串数字回人话错误；`applyTally` 入口再断言；单测覆盖增减/设定/目标/分钟字符串被拒、余额不变。\n- 任务 2 发布口径改真话＋摘要/停点必填：删补默认值，缺项拒收不写文件，补档提示带「回合还开着」。\n- 任务 3 删 soul 七步直线与底线第 5 条收尾硬规。\n- 任务 4 地图随人走：桌面卡文件头「此刻地点」，收笔时代码抄该地与父级链进地图；写错地名只留日志。收尾卡随之改口径。\n- 任务 5 人物「所见」取正文原话标段号（找不到退回作者版/「未见」）；「此刻」面板显示并标几段未更新（提交时代码记录）。\n- 任务 8 委托软超时 8 分钟，超时回「没有回音，请自行判断」，回合不作废。\n- 任务 9 文档对齐：ASSEMBLY/README/探针说明与现行实现一致（十三件工具、测试菜单口径）。\n- 任务 6 采纳部分：回合头加前提摘要＋文风行＋最近 3 段停点原文；开局卡教立前提文件头两行。样本不做、语感卡不动。\n- 补充设计 A 测试菜单：菜单栏最右「测试」页签；回档（每回合开始快照存存档内 `.snapshots/`，作者与面板不可见、索引跳过；列点、两步确认、恢复存档与账本、其后段落清除、运行中拒绝）；导出最近一段作者操作流程 md（每步三级标题＋调用代码块＋返回全文代码块＋分隔线；轨迹日志改记返回全文）。\n- 补充设计 B 面板展开高度：六面板＋测试页从菜单栏下方展开，高度取内容、上限视口高−顶栏−输入区、超限内部滚动，正文留在下方，输入框不被遮。\n- 补充设计 C 目录重构：`game/v3/` 上移为 game 本体，删 `game/docs/`，引用改新路径。两处地面真相：现行客户端本就在 `game/client/`（路径不变）；`game/v3/package.json`/`bun.lock` 与 game 层同名文件相撞，按补充节 game 层四件保持不动，v3 的两份不覆盖上移。\n- 探针用例过期名已改现行名（桌面卡/记账/世界/规则/钱.md/手艺/成人.md 等），新增开局重复度用例（只量不改）。\n\n## 测试\n\n- `cd game && bun test`：187 pass / 0 fail（基线 174）。\n- 服务端与客户端 TypeScript 类型检查均干净。\n\n## 未完成（转正式前补）\n\n- 回归探针真回合重跑（钱数/查探/古风/尺度/账本原子性）与开局重复度 5 局实测，判定写回用例。\n- 作者行为类改动（任务 2、3、回合头锚）真回合轨迹证据。\n",
     "changed_files": [
      "README.md",
      "game/ASSEMBLY.md",
      "game/README.md",
      "game/client/src/App.tsx",
      "game/client/src/api.ts",
+     "game/client/tsconfig.json",
      "game/content/craft/人物.md",
      "game/content/craft/人物意志.md",
      "game/content/craft/停点.md",
@@ -36547,27 +36569,27 @@
     ],
     "checks": null,
     "checks_error": "403",
-    "checks_head_sha": "65af4185f60cbe250bdbafe02c70d915b6cf8fb1",
+    "checks_head_sha": "e0f742f836b9bc877dc0fd3023f26dbb47b45dae",
     "created_at": "2026-12-16T06:24:13Z",
     "head_branch": "work/bai6/ops525-audit-3670",
-    "head_pushed_at": "2026-12-16T06:23:58Z",
+    "head_pushed_at": "2026-12-16T06:38:10Z",
     "head_pusher": "bai6",
-    "head_sha": "65af4185f60cbe250bdbafe02c70d915b6cf8fb1",
-    "mergeable": "clean",
-    "mergeable_since": "",
+    "head_sha": "e0f742f836b9bc877dc0fd3023f26dbb47b45dae",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-16T06:38:13Z",
     "merged_at": "",
     "number": 410,
     "repo": "by940528-sudo/muse-trpg",
     "state": "open",
     "title": "[bai6] 外审采纳项＋测试菜单（回档/导出）＋面板高度＋目录重构（板行3670，ops#525）",
-    "updated_at": "2026-12-16T06:24:13Z",
+    "updated_at": "2026-12-16T06:38:13Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/410",
     "verdicts": []
    }
   ]
  },
- "generated_at": 1797402614,
- "generated_at_iso": "2026-12-16T06:30:14Z",
+ "generated_at": 1797403101,
+ "generated_at_iso": "2026-12-16T06:38:21Z",
  "heartbeats": {
   "bai0": {
    "at": 1797401208,
@@ -36606,36 +36628,36 @@
    "used_pct": 55
   },
   "bai11": {
-   "at": 1797401941,
+   "at": 1797402843,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4711,
+   "quota_rem": 4282,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v68",
    "used_pct": 26
   },
   "bai12": {
-   "at": 1797401710,
+   "at": 1797402617,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4724,
+   "quota_rem": 4434,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v68",
    "used_pct": 4
   },
   "bai2": {
-   "at": 1797401711,
+   "at": 1797402623,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4724,
+   "quota_rem": 4422,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v68",
@@ -36654,12 +36676,12 @@
    "used_pct": 60
   },
   "bai4": {
-   "at": 1797402035,
+   "at": 1797402880,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4705,
+   "quota_rem": 4242,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v68",
@@ -36729,8 +36751,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -36738,42 +36763,46 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 2,
-   "by940528-sudo/muse-trpg": 3
+   "by940528-sudo/muse-trpg": 9
   },
   "by_status": {
-   "200": 8,
+   "200": 14,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 2036,
+  "elapsed_ms": 4471,
   "errors": 0,
-  "total": 14
+  "total": 20
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-trpg": 3,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4232,
+  "last_remaining": 3977,
   "last_reset": 1797404122,
-  "last_used": 768,
-  "total": 14
+  "last_used": 1023,
+  "total": 20
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37033,6 +37062,11 @@
      "ref": "#3670",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#3671",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -37045,7 +37079,7 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "review": 1,
+    "review": 2,
     "unblock": 2,
     "work": 13
    },
@@ -37053,11 +37087,12 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 16,
    "inbox": {
+    "bai2": 1,
     "bai4": 2,
     "bai6": 1
    },
-   "obligations": 16,
-   "pool": 2,
+   "obligations": 17,
+   "pool": 1,
    "proposals": {},
    "suspended": 11
   },
@@ -37069,7 +37104,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "3b1661be38c25413c0c2db1ead82b7aab2ba104b543fab6420fa297458ee17e9",
+ "shadow_hash": "81664259bbf25ab11e643a4fa632f2a13d7cf5ade0c8b3bc95575f2e7c75b291",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -37094,7 +37129,7 @@
     }
    },
    "shown": true,
-   "streak": 753
+   "streak": 754
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -37119,7 +37154,7 @@
     }
    },
    "shown": true,
-   "streak": 1344
+   "streak": 1345
   },
   "0efd2da94e0b": {
    "absent": 0,
@@ -37127,7 +37162,7 @@
     "assignee": "bai0",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797397181.0,
-    "evidence": "卡住 1 件：板行 3319；最老已等 90 分钟",
+    "evidence": "卡住 1 件：板行 3319；最老已等 98 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37144,10 +37179,10 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "127cb8e792d3": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "team claim by940528-sudo/muse-trpg#410 认领后先留接审、审当前头",
@@ -37205,7 +37240,7 @@
     }
    },
    "shown": true,
-   "streak": 837
+   "streak": 838
   },
   "474d9242d477": {
    "absent": 0,
@@ -37230,7 +37265,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -37255,7 +37290,7 @@
     }
    },
    "shown": true,
-   "streak": 579
+   "streak": 580
   },
   "77e1557caf39": {
    "absent": 0,
@@ -37281,7 +37316,7 @@
     }
    },
    "shown": true,
-   "streak": 174
+   "streak": 175
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -37306,7 +37341,7 @@
     }
    },
    "shown": true,
-   "streak": 766
+   "streak": 767
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -37331,7 +37366,35 @@
     }
    },
    "shown": true,
-   "streak": 1508
+   "streak": 1509
+  },
+  "a5717c40147b": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai2",
+    "claimed_row": 3671,
+    "command": "已接审，审当前头并 /verdict 落痕",
+    "created_at": 1797402253.0,
+    "evidence": "已认领审查（板行 3671，owner=bai2），已撤池",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": 1797403090.0,
+    "head_sha": "e0f742f836b9bc877dc0fd3023f26dbb47b45dae",
+    "id": "a5717c40147b",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/410",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-trpg#410",
+     "type": "pr"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -37356,7 +37419,7 @@
     }
    },
    "shown": true,
-   "streak": 1325
+   "streak": 1326
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -37381,7 +37444,7 @@
     }
    },
    "shown": true,
-   "streak": 1284
+   "streak": 1285
   },
   "ade6bd318625": {
    "absent": 0,
@@ -37406,7 +37469,7 @@
     }
    },
    "shown": true,
-   "streak": 2447
+   "streak": 2448
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -37431,7 +37494,7 @@
     }
    },
    "shown": true,
-   "streak": 1353
+   "streak": 1354
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -37439,7 +37502,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1446 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1454 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37456,7 +37519,7 @@
     }
    },
    "shown": true,
-   "streak": 396
+   "streak": 397
   },
   "ec60025ae8a8": {
    "absent": 0,
@@ -37481,7 +37544,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
  "version": 1,
@@ -37492,6 +37555,6 @@
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-16T06:24:21Z",
   "by940528-sudo/muse-pings": "2026-12-16T04:13:19Z",
-  "by940528-sudo/muse-trpg": "2026-12-16T06:24:13Z"
+  "by940528-sudo/muse-trpg": "2026-12-16T06:38:13Z"
  }
 }
