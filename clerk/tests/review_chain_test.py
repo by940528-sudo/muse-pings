@@ -125,6 +125,7 @@ class ExpandPresentationTest(unittest.TestCase):
         # claim（derive.claimable_by）与呈现（doorbell.claimable_pool）
         # 共用 teamlib.presentation_allows 同一判据，三面同判。
         ob = {"id": "rev1", "kind": "review", "pool": True,
+              "target": {"type": "pr", "ref": "pings#158"},
               "presentation": "targeted",
               "presented_to": ["bai3", "bai4", "bai7"],
               "expand_at": NOW, "excluded": ["bai1", "bai2"],

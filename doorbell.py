@@ -117,12 +117,20 @@ def claimable_pool(obligations, member, now=None):
     derive 挂起判据唯一口径标 suspended 不进池
     （by940528-sudo/muse-ops#518 板行 3622，与广播行 3597
     同类）；本函数 suspended 排除为同判据消费面，不另核
-    被卡。存量 world 快照（旧 derive 生成、无 suspended
+    被卡。kind 路径先过 teamlib 登记表成员计数判据
+    （ops#519）：work-issue/degraded 进计数且 next 同步呈现，
+    close/stale-lease 机器动作不计数。存量 world 快照（旧 derive 生成、无 suspended
     标记）靠快照刷新消解：world 新鲜线 15 分钟、过期门铃
     本地现算走新 derive；过渡期 claim 硬拒兜底，不会误认领
     成功，仅计数短暂误导。"""
     out = []
     for o in obligations or []:
+        if not teamlib.obligation_member_counted(o):
+            continue  # 登记表外/机器动作（close/stale-lease，
+            # by940528-sudo/muse-ops#519 裁定细则 4/5）：消费者是
+            # 文员/IO 机器动作，不进成员可认领计数与空轮判定；
+            # 判据与 next 呈现共用 teamlib.OBLIGATION_ROUTES
+            # 单一登记表，不在此另写 kind 名单
         if teamlib.is_broadcast_obligation(o):
             continue  # 广播行勿认领（板行 3597）：不进可认领清单
         _dec = o.get("decider") or ""
@@ -166,7 +174,12 @@ def compare_inbox(prev_ids, mine, pool_claimable):
 def judge_empty(mine, pool_claimable, degraded):
     """空轮判定：本人＋可认领池皆空且数据源可用才 True；
     degraded 且无任何义务数据时 None（unknown，不冒充空轮）；
-    有义务恒 False（degraded 只另行标注）。"""
+    有义务恒 False（degraded 只另行标注）。机器动作义务
+    （close/stale-lease，登记表 machine 且无收件箱路径）不算
+    成员义务：仅有 close 时空轮为真（ops#519 验收判据）。"""
+    mine = [o for o in mine or []
+            if not ((teamlib.obligation_route(o) or {}).get("machine")
+                    and not teamlib.obligation_in_inbox(o))]
     if mine or pool_claimable:
         return False
     if degraded:

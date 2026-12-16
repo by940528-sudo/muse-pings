@@ -108,8 +108,10 @@ def _ob_line(ob, now=None):
             line += f"｜到期 {int(ob['due'])}"
         if ob.get("default"):
             line += f"｜默认：{ob['default']}"
-    if ob.get("pool") and ob.get("kind") in ("review", "re-review",
-                                             "decide"):
+    if ob.get("pool") and teamlib.obligation_claim_ref(ob):
+        # 认领提示按登记表派生（ops#519）：review/re-review/
+        # decide/conflict/work-issue/degraded-issue 均带
+        # team claim <ref> 入口，不再在此另写 kind 名单
         line += f"｜认领：team claim {ref}"
     elif hint:
         line += f"｜{hint}"

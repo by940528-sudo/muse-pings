@@ -906,6 +906,10 @@ def claimable_by(ob, member, now=None):
     唯一判据——呈现名单即使误含他人也不放行。"""
     # dissolving＝已消解防抖留痕（muse-ops#500 裁定一）：不得
     # 呈现、不可认领，恒拒；防闪烁靠 streak 出现防抖。
+    if (teamlib.obligation_route(ob) or {}).get("machine"):
+        return False  # close/stale-lease 消费者是文员/IO 机器
+        # 动作（ops#519 裁定细则 4），成员不可认领、不进计数；
+        # 路径判据与呈现/计数共用 teamlib 登记表
     if teamlib.is_broadcast_obligation(ob):
         return False  # 广播行勿认领（板行 3597），关行走显式 flag
     if ob.get("suspended") or ob.get("dissolving"):
@@ -1331,13 +1335,13 @@ def _candidates(fx, board, contracts, heartbeats, now):
                            else [],
                            evidence="; ".join(f"{d['pred']}: {d['reason']}"
                                               for d in bad),
-                           command="补齐事实后重新求值", origin=origin,
+                           command=f"team claim {ref} 认领落 check 行，补齐事实后重新求值", origin=origin,
                            **_hold_susp(ref)))
         elif needs_ok and ref not in covered \
                 and str(c.get("number")) not in covered:
             obs.append(_ob("work", "issue", ref, created, pool=True,
                            evidence="needs 全真且无板行覆盖",
-                           command="认领开工，先读 origin 出处",
+                           command=f"team claim {ref} 认领开工，先读 origin 出处",
                            origin=origin, **_hold_susp(ref)))
         decide = c.get("decide")
         if decide:
