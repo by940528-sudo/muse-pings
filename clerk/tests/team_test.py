@@ -2557,6 +2557,146 @@ class AddTeachingNotice536Test(unittest.TestCase):
             team.begin, team.commit = orig
 
 
+class CliGuard3848Test(unittest.TestCase):
+    """板行 3848：全子命令 --help/-h 只打印用法零副作用、未知
+    flag/缺值拒收。实证 add --help 曾把 --help 当标题落垃圾行
+    3845。值位 --help/--as 是值不触发；-- 分隔后标题照常。"""
+
+    def guard(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            rc, args, globals_ = team._cli_guard(argv)
+        return rc, args, globals_, out.getvalue(), err.getvalue()
+
+    def test_help_every_command_zero_side_effect(self):
+        for cmd in sorted(team._COMMAND_FLAGS):
+            if cmd.startswith("_"):
+                continue
+            for flag in ("--help", "-h"):
+                rc, args, _g, out, _e = self.guard(
+                    [cmd, flag, "--as", "bai10"])
+                self.assertEqual(rc, 0, (cmd, flag))
+                self.assertIn("usage: team " + cmd, out)
+                self.assertEqual(args, [])
+
+    def test_top_level_help(self):
+        for argv in (["--help"], ["-h"], ["help"],
+                     ["--as", "bai10", "--help"]):
+            rc, _a, _g, out, _e = self.guard(argv)
+            self.assertEqual(rc, 0, argv)
+            self.assertIn("team —", out)
+        rc, _a, _g, out, _e = self.guard(["help", "add"])
+        self.assertEqual(rc, 0)
+        self.assertIn("usage: team add", out)
+
+    def test_unknown_flag_refused_every_command(self):
+        for cmd in sorted(team._COMMAND_FLAGS):
+            rc, _a, _g, _o, err = self.guard(
+                [cmd, "--bogus-flag", "--as", "bai10"])
+            self.assertEqual(rc, 2, cmd)
+            self.assertIn("未知 flag", err)
+
+    def test_missing_value_and_bool_with_value_refused(self):
+        rc, _a, _g, _o, err = self.guard(["add", "--owner"])
+        self.assertEqual(rc, 2)
+        self.assertIn("缺值", err)
+        rc, _a, _g, _o, err = self.guard(
+            ["claim", "1", "--takeover=yes", "--as", "bai10"])
+        self.assertEqual(rc, 2)
+        self.assertIn("不带值", err)
+
+    def test_value_position_help_and_as_are_values(self):
+        rc, args, globals_, _o, _e = self.guard(
+            ["note", "7", "--next", "--help", "--as", "bai10"])
+        self.assertIsNone(rc)
+        self.assertEqual(args, ["note", "7", "--next", "--help"])
+        self.assertEqual(globals_["as"], "bai10")
+        rc, args, globals_, _o, _e = self.guard(
+            ["add", "--ref", "ops#379", "--design", "--as",
+             "标题", "--as", "bai10"])
+        self.assertIsNone(rc)
+        self.assertIn("--as", args)  # design 的值原样保留
+        self.assertEqual(globals_["as"], "bai10")
+
+    def test_equals_form_expanded_and_dashdash_escape(self):
+        rc, args, globals_, _o, _e = self.guard(
+            ["add", "--owner=bai1", "--", "--help",
+             "--as", "bai10"])
+        # -- 后全部是位置参数（含 --as 字面），不抽全局
+        self.assertIsNone(rc)
+        self.assertEqual(args, ["add", "--owner", "bai1",
+                                "--help", "--as", "bai10"])
+        self.assertEqual(globals_, {})
+
+    def test_normal_forms_unchanged(self):
+        rc, args, globals_, _o, _e = self.guard(
+            ["claim", "pings#199", "--as", "bai3"])
+        self.assertIsNone(rc)
+        self.assertEqual(args, ["claim", "pings#199"])
+        self.assertEqual(globals_["as"], "bai3")
+        rc, args, _g, _o, _e = self.guard(["show", "3848", "--json"])
+        self.assertIsNone(rc)
+        self.assertEqual(args, ["show", "3848", "--json"])
+
+
+class ClaimRefBoardFallback3848Test(unittest.TestCase):
+    """板行 3848 呈现/认领同口径：next 呈现新鲜 pool 板行、
+    派生义务因 world 快照滞后缺席时，claim <ref> 回退认领
+    同 ref 板行（实证 pings#199 二审）；他人在办明示行号。"""
+
+    def run_claim(self, me, rows):
+        orig = (team.begin, team.cmd_claim)
+        calls = []
+
+        def fake_begin(m, write_stamp=False):
+            team.BEGIN_INFO["rows_at_begin"] = rows
+            return T
+
+        team.begin = fake_begin
+        team.cmd_claim = lambda m, tid, close_broadcast=False: (
+            calls.append((m, tid, close_broadcast)) or 0)
+        import doorbell
+        orig_world = doorbell.world_inbox_full
+        doorbell.world_inbox_full = (
+            lambda root, m, t: {"pool": [], "mine": [],
+                                "suspended": []})
+        try:
+            rc = team.cmd_claim_ref(me, "pings#199")
+        finally:
+            doorbell.world_inbox_full = orig_world
+            team.begin, team.cmd_claim = orig
+        return rc, calls
+
+    def test_pool_second_review_row_claimable_by_ref(self):
+        row = mkrow(id=3846, owner="pool", ref="pings#199",
+                    title="[复审] pings#199 二审", kind="review",
+                    meta="excluded=bai4,bai1")
+        rc, calls = self.run_claim("bai3", [row])
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls, [("bai3", 3846, False)])
+
+    def test_own_row_preferred_and_blocked_deprioritized(self):
+        rows = [mkrow(id=10, owner="pool", ref="pings#199"),
+                mkrow(id=11, owner="bai3", ref="pings#199",
+                      blocked_by=[9]),
+                mkrow(id=12, owner="bai3", ref="pings#199")]
+        rc, calls = self.run_claim("bai3", rows)
+        self.assertEqual(calls, [("bai3", 12, False)])
+
+    def test_other_owner_contention_names_row(self):
+        row = mkrow(id=3846, owner="bai5", state="doing",
+                    ref="pings#199", kind="review")
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim("bai3", [row])
+        self.assertIn("3846", str(cm.exception))
+        self.assertIn("bai5", str(cm.exception))
+
+    def test_no_row_no_obligation_still_refused(self):
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai3", [])
+        self.assertIn("无可认领派生义务", str(cm.exception))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
