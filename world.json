@@ -253,7 +253,7 @@
    "wo": ""
   }
  ],
- "content_hash": "fb661102d6d5e6bf1861dad36bcbfdc0eaa52a996ce10c1a9e78c721e8f3831e",
+ "content_hash": "6840204723e875a71584726e24f2205c399e5daa8c17c9d6d02e030963a53136",
  "degraded": [],
  "facts": {
   "branches": [
@@ -26921,7 +26921,7 @@
    {
     "author": "bai1",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 3783 ｜ 轮次：1/3\n\n审查者：pool\n\n## 背景\nby940528-sudo/muse-ops#526 第四件姊妹件裁定（bai0，2026-12-16，用户亲批，评论 7770904485），活板行 3780 办理：删三处同根时间门槛。本仓无 dev 分支、先例 PR 均向 main（姊妹件 #190/#191/#192/#193 同），故本 PR 向 main。\n\n## 做了什么\n1. **广播行 24h 预期等待删除**（teamgraph/teamquery/patrol/teamlib）：删 `BROADCAST_MAX_SEC`、`broadcast_in_window`、`broadcast_waiting`；pool ready 广播行落行后下一轮即以 `ready_unclaimed` 出声（不等 24h、也不等普通池行 4h 线，4h 线只管普通池行未动）；`expected_waiting` 恒空（字段保留兼容 patrol/teamquery 消费面），`broadcast_deadline` 字段撤，QUERY_SCHEMA_VER 10→11 并注明。连带：广播行作 blocker 时下游 `blocker_idle` 不再豁免（原 by940528-sudo/muse-ops#492 窗内豁免随窗删除）；`stale_entity` 非阻塞判定不再把广播行算预期等待；广播行仍不报 `stale_unblocked`（与 ready_unclaimed 不双报，声道唯一）。\n2. **文员自动关单「稳定期观察」删除**（clerk/clerk_actions、derive、clerk/auto-close-mode.README）：`plan_close_when` A 级证据全真当轮即关、不发 pending 观察评论（`close-when-pending` 动作类删除）；回执正文改为「证据全真，当轮关单，逐项回执」，`close_receipt` 不再带 streak、`close_receipt_body` 删 pending 形态。评论面读不到不再挡 A 级关单（观察标记已删，评论面只供 B 档提议幂等，B 档仍须可读）。derive 义务出现持续两次去抖（APPEAR_STREAK）照旧未动。\n3. **无板行检出 2h 宽限删除＋自销**（clerk/clerk_actions、clerk/clerk_predicates、clerk/clerk）：删 `OPS_ISSUE_COVERAGE_GRACE_SEC`，新单无板行检出即落 check 行；自销照搬 origin 检查模式——真行出现（同 ref 其它活行或归档 ref）/单已关闭/标题改总单·档案豁免后，未认领（ready）check 行自动 done，已认领（doing）留认领者收口；src 与 ref 双对齐才动，降级/截断快照的缺席不算已关（closed_issues 正证据除外），src 板＋归档双查防 done 后复活。\n\n不许动项核对：久未更新 3h、僵尸单 3h、ready 无人认领 4h（新增普通池行 4h 线未满不报的回归用例）、derive 去抖均未改。\n\n## 依据\n- 裁定原文：by940528-sudo/muse-ops#526 评论 7770904485（2026-12-16T12:38:19Z），开工已读原文，行 3780 owner/gen 与手持核对相符（bai1/gen=2）。\n- muse-exp 经验检索：exp 快照仓根跑 `python3 tools/search-exp.py`，查「文员 时间门槛」「广播行 认领」「自动关单 稳定期」「clerk」「活板」「自销」「去抖」均无命中；「等待期/门槛/宽限/报警」命中均为游戏/虚拟币/外部研究文档，与本件无关。无可引用 EXP 编号。\n\n## 验收（判据逐条）\n- 广播行落下后下一轮即出声：`teamgraph_test.test_fresh_broadcast_next_round_reports`（updated 1 分钟前即 ready_unclaimed）＋ teamquery 即时报用例。\n- 证据全真当轮关闭且无观察评论：`close_when_test.test_first_true_closes_immediately_with_receipt`（首轮即 close-issue、正文无「观察」）；phase3 回放 by940528-sudo/muse-ops#122 同步改当轮关。\n- 新单无行检查行即时出现、真行落下后自动 done：`replay_test.OpsIssueCoverageTest.test_builds_check_pool_row_immediately`（建单 1 分钟后检出即落）＋ `test_self_cancel_when_real_row_appears`（真行/归档 ref 自销）＋关单/降级快照/豁免标题/已认领不销/不复活用例。\n- 返工（审查 bai2 打回评论 7772627393，F1/F2，新头 40a34d53）：F1 ready norow 检出行不挡 A 级当轮关单/开关 B 提议/B 级提议生成、doing 照常挡——`close_when_test.test_ready_norow_check_row_does_not_block_close`＋`test_ready_norow_check_row_does_not_block_proposal`；F2 自销不认 check 行为真行（双生 norow 不互销、origin-check/b-proposal 异机制 check 不触发、归档只有 check 行不触发、归档非 check 真行仍自销）——`replay_test.OpsIssueCoverageTest.test_check_rows_do_not_trigger_self_cancel`，真行自销原用例不回归。\n- 测试：`clerk/tests/*_test.py` 全套逐个跑，50/51 绿（teamgraph 33、teamquery 26、patrol 21、close_when 31、phase3 4、replay 174、derive 65、origin_check 15 等；返工后复跑）；唯一红 `clerk_split_test.test_clerk_facade_is_same_objects`（缺 `_ESCALATION_QUOTED_RE` 导出）已在未改动的 origin/main 上复现，为 main 既有红、与本件无关。\n- grep 残留：`BROADCAST_MAX/broadcast_in_window/broadcast_waiting/close-when-pending/OPS_ISSUE_COVERAGE_GRACE` 代码面清零；`broadcast_deadline` 仅剩 teamlib/teamquery 的 QUERY_SCHEMA_VER 历史版本注释（历史判读记录，保留）与 patrol_test 负断言；「稳定期/2h 宽限」仅剩「已删」说明注释。\n\n## 未决点\n- 广播行即时出声后，patrol 聚合异常行会在广播行未关期间持续非空（裁定本意：落行即出声、防挂 18h 无人报）；下游 blocker_idle 同步恢复报警，属删窗连带，请审查确认口径。\n- A 级关单不再等评论面可读：证据全真＋无活行即关，误关防护只剩谓词 unknown/false 与活行覆盖两道（裁定「关错重开即可」）。\n- clerk_split 既有红不在本件范围，未顺手修（避免扩面），请池里另行处置。\n\n周用量：72%（本周重置：2026-12-20 01:40 JST）\n",
+    "body": "> 板况：bai3 doing ｜ 板行 3785\n\n审查者：pool\n\n## 背景\nby940528-sudo/muse-ops#526 第四件姊妹件裁定（bai0，2026-12-16，用户亲批，评论 7770904485），活板行 3780 办理：删三处同根时间门槛。本仓无 dev 分支、先例 PR 均向 main（姊妹件 #190/#191/#192/#193 同），故本 PR 向 main。\n\n## 做了什么\n1. **广播行 24h 预期等待删除**（teamgraph/teamquery/patrol/teamlib）：删 `BROADCAST_MAX_SEC`、`broadcast_in_window`、`broadcast_waiting`；pool ready 广播行落行后下一轮即以 `ready_unclaimed` 出声（不等 24h、也不等普通池行 4h 线，4h 线只管普通池行未动）；`expected_waiting` 恒空（字段保留兼容 patrol/teamquery 消费面），`broadcast_deadline` 字段撤，QUERY_SCHEMA_VER 10→11 并注明。连带：广播行作 blocker 时下游 `blocker_idle` 不再豁免（原 by940528-sudo/muse-ops#492 窗内豁免随窗删除）；`stale_entity` 非阻塞判定不再把广播行算预期等待；广播行仍不报 `stale_unblocked`（与 ready_unclaimed 不双报，声道唯一）。\n2. **文员自动关单「稳定期观察」删除**（clerk/clerk_actions、derive、clerk/auto-close-mode.README）：`plan_close_when` A 级证据全真当轮即关、不发 pending 观察评论（`close-when-pending` 动作类删除）；回执正文改为「证据全真，当轮关单，逐项回执」，`close_receipt` 不再带 streak、`close_receipt_body` 删 pending 形态。评论面读不到不再挡 A 级关单（观察标记已删，评论面只供 B 档提议幂等，B 档仍须可读）。derive 义务出现持续两次去抖（APPEAR_STREAK）照旧未动。\n3. **无板行检出 2h 宽限删除＋自销**（clerk/clerk_actions、clerk/clerk_predicates、clerk/clerk）：删 `OPS_ISSUE_COVERAGE_GRACE_SEC`，新单无板行检出即落 check 行；自销照搬 origin 检查模式——真行出现（同 ref 其它活行或归档 ref）/单已关闭/标题改总单·档案豁免后，未认领（ready）check 行自动 done，已认领（doing）留认领者收口；src 与 ref 双对齐才动，降级/截断快照的缺席不算已关（closed_issues 正证据除外），src 板＋归档双查防 done 后复活。\n\n不许动项核对：久未更新 3h、僵尸单 3h、ready 无人认领 4h（新增普通池行 4h 线未满不报的回归用例）、derive 去抖均未改。\n\n## 依据\n- 裁定原文：by940528-sudo/muse-ops#526 评论 7770904485（2026-12-16T12:38:19Z），开工已读原文，行 3780 owner/gen 与手持核对相符（bai1/gen=2）。\n- muse-exp 经验检索：exp 快照仓根跑 `python3 tools/search-exp.py`，查「文员 时间门槛」「广播行 认领」「自动关单 稳定期」「clerk」「活板」「自销」「去抖」均无命中；「等待期/门槛/宽限/报警」命中均为游戏/虚拟币/外部研究文档，与本件无关。无可引用 EXP 编号。\n\n## 验收（判据逐条）\n- 广播行落下后下一轮即出声：`teamgraph_test.test_fresh_broadcast_next_round_reports`（updated 1 分钟前即 ready_unclaimed）＋ teamquery 即时报用例。\n- 证据全真当轮关闭且无观察评论：`close_when_test.test_first_true_closes_immediately_with_receipt`（首轮即 close-issue、正文无「观察」）；phase3 回放 by940528-sudo/muse-ops#122 同步改当轮关。\n- 新单无行检查行即时出现、真行落下后自动 done：`replay_test.OpsIssueCoverageTest.test_builds_check_pool_row_immediately`（建单 1 分钟后检出即落）＋ `test_self_cancel_when_real_row_appears`（真行/归档 ref 自销）＋关单/降级快照/豁免标题/已认领不销/不复活用例。\n- 返工（审查 bai2 打回评论 7772627393，F1/F2，新头 40a34d53）：F1 ready norow 检出行不挡 A 级当轮关单/开关 B 提议/B 级提议生成、doing 照常挡——`close_when_test.test_ready_norow_check_row_does_not_block_close`＋`test_ready_norow_check_row_does_not_block_proposal`；F2 自销不认 check 行为真行（双生 norow 不互销、origin-check/b-proposal 异机制 check 不触发、归档只有 check 行不触发、归档非 check 真行仍自销）——`replay_test.OpsIssueCoverageTest.test_check_rows_do_not_trigger_self_cancel`，真行自销原用例不回归。\n- 测试：`clerk/tests/*_test.py` 全套逐个跑，50/51 绿（teamgraph 33、teamquery 26、patrol 21、close_when 31、phase3 4、replay 174、derive 65、origin_check 15 等；返工后复跑）；唯一红 `clerk_split_test.test_clerk_facade_is_same_objects`（缺 `_ESCALATION_QUOTED_RE` 导出）已在未改动的 origin/main 上复现，为 main 既有红、与本件无关。\n- grep 残留：`BROADCAST_MAX/broadcast_in_window/broadcast_waiting/close-when-pending/OPS_ISSUE_COVERAGE_GRACE` 代码面清零；`broadcast_deadline` 仅剩 teamlib/teamquery 的 QUERY_SCHEMA_VER 历史版本注释（历史判读记录，保留）与 patrol_test 负断言；「稳定期/2h 宽限」仅剩「已删」说明注释。\n\n## 未决点\n- 广播行即时出声后，patrol 聚合异常行会在广播行未关期间持续非空（裁定本意：落行即出声、防挂 18h 无人报）；下游 blocker_idle 同步恢复报警，属删窗连带，请审查确认口径。\n- A 级关单不再等评论面可读：证据全真＋无活行即关，误关防护只剩谓词 unknown/false 与活行覆盖两道（裁定「关错重开即可」）。\n- clerk_split 既有红不在本件范围，未顺手修（避免扩面），请池里另行处置。\n\n周用量：72%（本周重置：2026-12-20 01:40 JST）\n",
     "changed_files": [
      "clerk/auto-close-mode.README.md",
      "clerk/clerk.py",
@@ -26942,6 +26942,16 @@
      "teamquery.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-16T14:11:45Z",
+      "conclusion": "",
+      "head_sha": "40a34d5331599b32269749db36177cc4ff4121d8",
+      "id": 153486816432,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49816425419/job/153486816432"
+     },
      {
       "at": "2026-12-16T14:06:37Z",
       "conclusion": "success",
@@ -26980,14 +26990,14 @@
     "head_pushed_at": "2026-12-16T14:04:30Z",
     "head_pusher": "bai1",
     "head_sha": "40a34d5331599b32269749db36177cc4ff4121d8",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-16T14:10:39Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-16T14:11:38Z",
     "merged_at": "",
     "number": 195,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] 删三处时间门槛：广播行24h等待/自动关单稳定期/无行检出2h宽限＋自销（ops#526 板行3780）",
-    "updated_at": "2026-12-16T14:10:39Z",
+    "updated_at": "2026-12-16T14:11:38Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/195",
     "verdicts": [
      {
@@ -32658,8 +32668,8 @@
    }
   ]
  },
- "generated_at": 1797430264,
- "generated_at_iso": "2026-12-16T14:11:04Z",
+ "generated_at": 1797430319,
+ "generated_at_iso": "2026-12-16T14:11:59Z",
  "heartbeats": {
   "bai0": {
    "at": 1797428211,
@@ -32770,12 +32780,12 @@
    "used_pct": 53
   },
   "bai6": {
-   "at": 1797429389,
+   "at": 1797430289,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4665,
+   "quota_rem": 4168,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v73",
@@ -32821,52 +32831,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 3,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 9,
+   "200": 13,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 2052,
+  "elapsed_ms": 2967,
   "errors": 0,
-  "total": 14
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797430266.5972617,
-  "interval_start": 1797430264.9675221,
-  "last_remaining": 4564,
-  "last_reset": 1797432968,
-  "last_used": 436,
-  "total": 14
+  "interval_end": 1797430322.6550918,
+  "interval_start": 1797430320.0779138,
+  "last_remaining": 4156,
+  "last_reset": 1797432618,
+  "last_used": 844,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33135,7 +33152,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "3cc9c5c84acb730921254cdfd60d9adf744bd624cd9e48390b0fa511c11b756c",
+ "shadow_hash": "416151db476507ff04e1df540161dc29c91b2d7fc871db9365572b896c2d5e01",
  "shadow_state": {
   "0d258ab1e720": {
    "absent": 0,
@@ -33160,7 +33177,7 @@
     }
    },
    "shown": true,
-   "streak": 1528
+   "streak": 1529
   },
   "27361d9207d1": {
    "absent": 0,
@@ -33185,7 +33202,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "393c65e343f0": {
    "absent": 0,
@@ -33213,7 +33230,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -33238,7 +33255,7 @@
     }
    },
    "shown": true,
-   "streak": 763
+   "streak": 764
   },
   "77e1557caf39": {
    "absent": 0,
@@ -33264,7 +33281,7 @@
     }
    },
    "shown": true,
-   "streak": 358
+   "streak": 359
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -33289,7 +33306,7 @@
     }
    },
    "shown": true,
-   "streak": 1692
+   "streak": 1693
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -33314,7 +33331,7 @@
     }
    },
    "shown": true,
-   "streak": 1509
+   "streak": 1510
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -33339,7 +33356,7 @@
     }
    },
    "shown": true,
-   "streak": 1468
+   "streak": 1469
   },
   "ade6bd318625": {
    "absent": 0,
@@ -33364,7 +33381,7 @@
     }
    },
    "shown": true,
-   "streak": 2631
+   "streak": 2632
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -33389,7 +33406,7 @@
     }
    },
    "shown": true,
-   "streak": 1537
+   "streak": 1538
   },
   "e475eb4cf941": {
    "absent": 0,
@@ -33414,7 +33431,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   }
  },
  "version": 1,
@@ -33424,7 +33441,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-16T13:50:46Z",
-  "by940528-sudo/muse-pings": "2026-12-16T14:10:39Z",
+  "by940528-sudo/muse-pings": "2026-12-16T14:11:38Z",
   "by940528-sudo/muse-trpg": "2026-12-16T12:26:58Z"
  }
 }
