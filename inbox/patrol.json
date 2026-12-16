@@ -1,49 +1,34 @@
 {
  "schema": 1,
- "generated_at": 1797402586,
- "generated_jst": "2026-12-16 15:29",
- "wake": false,
- "reasons": [],
- "hash": "d815debdcae139cc7e9fc6a5d3cad04e02f0e3d808cccfb32363f63b10f692d4",
- "count": 0,
- "findings": [],
+ "generated_at": 1797417343,
+ "generated_jst": "2026-12-16 19:35",
+ "wake": true,
+ "reasons": [
+  "卡住 2 项（board_gh_conflict×2）"
+ ],
+ "hash": "ad581398c5c8c1998b0284b8d4866e1a0a7b6eda295e5b58693fc2f1263da4f0",
+ "count": 2,
+ "findings": [
+  {
+   "category": "board_gh_conflict",
+   "row_id": 3725,
+   "owner": "bai5",
+   "ref": "ops#493",
+   "waiting_on": "ops#493 已关闭但行 #3725 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 3732,
+   "owner": "bai7",
+   "ref": "pings#190",
+   "waiting_on": "pings#190 已合入但行 #3732 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+  }
+ ],
  "expected_waiting": [
-  {
-   "category": "expected_waiting",
-   "kind": "not_before",
-   "row_id": 3293,
-   "owner": "pool",
-   "not_before": 1798419600,
-   "not_before_approved": "by940528-sudo/muse-ops#493 关闭条件明定14天观测窗(裁定B评论7712581977),起算2026-12-14至12-27共14页,末页2026-12-28产出后核对,事件驱动非纯等待",
-   "affected_row_ids": [],
-   "waiting_on": "#3293（owner pool）not_before 未到，下游 0 行预期等待（用户批准长等，出处 by940528-sudo/muse-ops#493 关闭条件明定14天观测窗(裁定B评论7712581977),起算2026-12-14至12-27共14页,末页2026-12-28产出后核对,事件驱动非纯等待）",
-   "since": null,
-   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
-  },
-  {
-   "category": "expected_waiting",
-   "kind": "not_before",
-   "row_id": 3319,
-   "owner": "bai3",
-   "not_before": 1797407700,
-   "not_before_approved": "",
-   "affected_row_ids": [],
-   "waiting_on": "#3319（owner bai3）not_before 未到，下游 0 行预期等待",
-   "since": null,
-   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
-  },
-  {
-   "category": "expected_waiting",
-   "kind": "not_before",
-   "row_id": 3324,
-   "owner": "pool",
-   "not_before": 1797540600,
-   "not_before_approved": "板行3324到期动作明定72h观测窗满2026-12-18 05:50 JST后终验(by940528-sudo/muse-pings#155合入2026-12-14T20:50:11Z+72h),事件驱动非纯等待,先例板行3293;interim评论7747568999",
-   "affected_row_ids": [],
-   "waiting_on": "#3324（owner pool）not_before 未到，下游 0 行预期等待（用户批准长等，出处 板行3324到期动作明定72h观测窗满2026-12-18 05:50 JST后终验(by940528-sudo/muse-pings#155合入2026-12-14T20:50:11Z+72h),事件驱动非纯等待,先例板行3293;interim评论7747568999）",
-   "since": null,
-   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
-  },
   {
    "category": "expected_waiting",
    "kind": "broadcast",
@@ -63,18 +48,6 @@
    "waiting_on": "#3596 广播行按设计不认领，等全队各自办完回帖后关行",
    "since": 1797356573,
    "action": "勿认领免堵他人；全员齐后认领关行，超 24h 未关巡查再报 ready_unclaimed"
-  },
-  {
-   "category": "expected_waiting",
-   "kind": "not_before",
-   "row_id": 3665,
-   "owner": "bai0",
-   "not_before": 1797407700,
-   "not_before_approved": "",
-   "affected_row_ids": [],
-   "waiting_on": "#3665（owner bai0）not_before 未到，下游 0 行预期等待",
-   "since": null,
-   "action": "到期未动再报；到期后池内认领根行推进，下游按 blocked_by 逐级解锁"
   }
  ],
  "disclosures": {
@@ -83,11 +56,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 71,
-  "used_before": 556,
-  "used_after": 627,
-  "remaining_after": 4373,
-  "reset": 1797403785
+  "delta": 107,
+  "used_before": 1954,
+  "used_after": 2061,
+  "remaining_after": 2939,
+  "reset": 1797418204
  },
  "whole_skip": {
   "members": {},
