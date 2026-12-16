@@ -36,62 +36,6 @@ BLOCKER_IDLE_SEC = 3600         # stuck「blocker 静默卡人」阈值（ops#26
 BROADCAST_MAX_SEC = 24 * 3600   # 广播行预期等待上限（by940528-sudo/muse-ops#286 板行 1912 裁定）：自 updated 起 24h 内不报 ready_unclaimed、归 expected_waiting，超 24h 未关恢复报（防真遗忘无人收尾）
 
 
-def expected_waiting_roots(index, now):
-    """每行预期等待根集合 {行号: {not_before 在未来的根行号}}；
-    非预期等待行不入表（ops#286 板行 1807 裁定二）。
-
-    判据：行自身 meta not_before 在未来即根；否则须有 blocked_by
-    且每个未满足前置都传递归到未来 not_before 根（done 前置视为
-    已满足、不计）。任一前置是自由文本门控、悬空行号、无
-    not_before 的未完行或环内行 -> 不是预期等待（照常报警，
-    防拿无期限等待藏卡死）。"""
-    by_id = index["by_id"]
-    memo = {}
-
-    def roots(rid, seen):
-        if rid in memo:
-            return memo[rid]
-        if rid in seen:
-            return None
-        row = by_id.get(rid)
-        if row is None or row.get("state") == "done":
-            return set()
-        if teamlib.not_before(row) > now:
-            if teamlib.is_long_pure_wait(row, now):
-                # 长纯等待（剩余超 3 小时无批准出处，ops#379
-                # 板行 2330）不是预期等待：不抑制本行与下游报警，
-                # 由 board_findings 报 long_pure_wait
-                memo[rid] = None
-                return None
-            memo[rid] = {rid}
-            return memo[rid]
-        blocked = row.get("blocked_by") or ()
-        if not blocked:
-            memo[rid] = None
-            return None
-        seen = seen | {rid}
-        out = set()
-        for b in blocked:
-            if not isinstance(b, int) or b not in by_id:
-                memo[rid] = None
-                return None
-            sub_roots = roots(b, seen)
-            if sub_roots is None:
-                memo[rid] = None
-                return None
-            out |= sub_roots
-        memo[rid] = out or None
-        return memo[rid]
-
-    result = {}
-    for rid, row in by_id.items():
-        if row.get("state") == "done" or row.get("virtual"):
-            continue
-        r = roots(rid, frozenset())
-        if r:
-            result[rid] = r
-    return result
-
 
 def broadcast_updated(r):
     """广播行 updated 解析：缺失/坏值返回 0（异常口径）。"""
@@ -130,7 +74,7 @@ def broadcast_waiting(rows, now):
         out.append({
             "category": "expected_waiting", "kind": "broadcast",
             "row_id": r["id"], "owner": r.get("owner", ""),
-            "not_before": deadline, "broadcast_deadline": deadline,
+            "broadcast_deadline": deadline,
             "affected_row_ids": [],
             "waiting_on": (f"#{r['id']} 广播行按设计不认领，"
                            "等全队各自办完回帖后关行"),
@@ -141,41 +85,12 @@ def broadcast_waiting(rows, now):
 
 
 def expected_waiting(index, rows, now):
-    """预期等待单列呈现（不计卡住数、不触发巡查异常行）：not_before
-    传递等待按根行聚合，下游受影响行以清单附在根项下（去重：同根
-    只一条）；广播行（broadcast_waiting）同段单列，已是 not_before
-    根的行不重复列。"""
-    roots_map = expected_waiting_roots(index, now)
-    by_root = {}
-    for rid in sorted(roots_map):
-        for root_id in sorted(roots_map[rid]):
-            if rid != root_id:
-                by_root.setdefault(root_id, []).append(rid)
+    """预期等待单列呈现（不计卡住数、不触发巡查异常行）：只剩
+    广播行（broadcast_waiting）一项——任务等待期已删
+    （by940528-sudo/muse-ops#526 板行 3707），存量行 meta 残留
+    不再抑制任何报警。广播项附下游受影响行清单。"""
     out = []
-    for root_id in sorted(set(by_root) | {r for r in roots_map
-                                          if r in roots_map[r]}):
-        row = index["by_id"].get(root_id) or {}
-        nb = teamlib.not_before(row)
-        affected = by_root.get(root_id, [])
-        approved = teamlib.not_before_approved(row)
-        out.append({
-            "category": "expected_waiting", "kind": "not_before",
-            "row_id": root_id,
-            "owner": row.get("owner", ""), "not_before": nb,
-            "not_before_approved": approved,
-            "affected_row_ids": affected,
-            "waiting_on": (f"#{root_id}（owner {row.get('owner', '')}）"
-                           f"not_before 未到，下游 {len(affected)} 行"
-                           "预期等待"
-                           + (f"（用户批准长等，出处 {approved}）"
-                              if approved else "")),
-            "since": None,
-            "action": "到期未动再报；到期后池内认领根行推进，"
-                      "下游按 blocked_by 逐级解锁"})
-    seen = {e["row_id"] for e in out}
     for e in broadcast_waiting(rows, now):
-        if e["row_id"] in seen:
-            continue
         # 下游等窗内广播行同属预期等待：清单附广播项呈现，
         # 不再以 blocker_idle 误报卡住（ops#492 板行 3258）
         e["affected_row_ids"] = sorted(
@@ -433,7 +348,6 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     "since": since, "action": action})
 
     in_cycle = {x for cyc in index["cycles"] for x in cyc}
-    exp_roots = expected_waiting_roots(index, now)
 
     def _unblocked(r):
         # 无未满足前置：blocked_by 为空，或每项都是已 done 行。
@@ -451,13 +365,12 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         # 异常。只判 ready：doing 已有 lease_expired（1h）/
         # dispatch_stale（6h）覆盖，不重复报。广播行按设计等
         # 全队（24h 口径单列）、held 行已声明暂停、decide 带
-        # 未来 due 是裁决窗、not_before 未到是预期等待——四者
-        # 不算「无阻塞静默」，各自有单列/到期机制。
+        # 未来 due 是裁决窗——三者不算「无阻塞静默」，各自有
+        # 单列/到期机制。任务等待期已删（ops#526 板行 3707），
+        # 存量 meta 残留不豁免。
         if r["state"] != "ready" or not _unblocked(r):
             return False
         if teamlib.is_broadcast(r) or teamlib.is_held(r):
-            return False
-        if teamlib.not_before(r) > now:
             return False
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return False
@@ -482,35 +395,20 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     add("owner_silent", r, r["owner"], ep,
                         "owner 戳已过期：先敲 owner 确认存活；确认掉线按"
                         "改派流程接手（活的恢复与人解耦）")
-        if teamlib.is_long_pure_wait(r, now):
-            # 存量长纯等待（旧工具/手改/批准出处缺失绕过写路）：
-            # 巡检对比发现即报，处置登记 ops#379（patrol 落池
-            # check 行，认领者处置并登记，不靠自动刷评论）
-            add("long_pure_wait", r,
-                f"#{r['id']}（owner {r['owner']}）not_before="
-                f"{teamlib.not_before(r)} 剩余超 3 小时且无用户"
-                "批准出处，纯等待阻塞",
-                r.get("updated") or None,
-                "清除/缩短 not_before 至 3 小时内，或改事件驱动"
-                "（blocked_by 挂前置/验收行）；确须长等先取得用户"
-                "批准并以 team gate --not-before-approved <批准"
-                "出处> 重落；处置与结论登记 "
-                "by940528-sudo/muse-ops#379。禁止只刷 updated/"
-                "评论销账")
         stale = _stale_unblocked(r)
         if stale:
             add("stale_unblocked", r,
                 f"#{r['id']}（owner {r['owner']}）无未满足前置，"
                 f"updated={r['updated']} 起超 3 小时未动",
                 r["updated"],
-                "认领推进或指派接手人并落行；确在等事就 gate 挂"
-                "blocked_by/not_before 写明等谁、到期动作；结论"
+                "认领推进或指派接手人并落行；确在等前置就 gate 挂"
+                "blocked_by 写明等谁、到期动作（任务不许设等待期，"
+                "by940528-sudo/muse-ops#526）；结论"
                 "登记 by940528-sudo/muse-ops#379。禁止为销账"
                 "自动评论/刷 updated（用户 2026-12-13 23:45 "
                 "亲令：治阻塞不治形式）")
         if r["state"] == "ready" and r["owner"] == "pool" \
-                and not r.get("blocked_by") and r["id"] not in exp_roots \
-                and not stale:
+                and not r.get("blocked_by") and not stale:
             if teamlib.is_broadcast(r):
                 # 广播行按设计不认领（板行 1912 裁定）：24h 内归
                 # expected_waiting 不报；自 updated 超 24h 未关
@@ -549,8 +447,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         # 会低估不会高估），双超 blocker_idle_sec（1 小时，与 T1
         # 同值）才报；blocker owner 本人戳新鲜但在忙别的照样报，
         # 静默看行不看人。环内互卡由 cycle 类别覆盖，不重复报。
-        if r["state"] != "done" and r["id"] not in exp_roots \
-                and r.get("updated") \
+        if r["state"] != "done" and r.get("updated") \
                 and now - r["updated"] > blocker_idle_sec:
             for b in r.get("blocked_by") or ():
                 if not isinstance(b, int):
@@ -609,9 +506,9 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     "waiting_on": f"依赖成环：{chain}", "since": None,
                     "action": "裁决拆环：环内至少一行的 blocked_by 须改指"
                               "或销行，链长数字对环内行只作参考"})
-    order = {"long_pure_wait": 0, "dispatch_stale": 1,
-             "lease_expired": 2, "owner_silent": 3,
-             "stale_unblocked": 4, "blocker_idle": 5,
-             "ready_unclaimed": 6, "dangling_block": 7, "cycle": 8}
+    order = {"dispatch_stale": 0,
+             "lease_expired": 1, "owner_silent": 2,
+             "stale_unblocked": 3, "blocker_idle": 4,
+             "ready_unclaimed": 5, "dangling_block": 6, "cycle": 7}
     out.sort(key=lambda f: (order.get(f["category"], 9), f["row_id"]))
     return out

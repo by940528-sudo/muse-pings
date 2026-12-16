@@ -14,6 +14,7 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=10（by940528-sudo/muse-ops#526 板行 3707）：等待期功能删除，stuck 撤 long_pure_wait 类、expected_waiting 只剩广播行项（无 not_before 字段）。
 # QUERY_SCHEMA_VER=9（by940528-sudo/muse-ops#499 板行 3417）：stuck
 # findings 新增 stale_entity 类（非阻塞单/PR 最后更新超 3 小时，
 # 单/PR 级含无行单；patrol 按对象落 pool 检查行）。
@@ -441,8 +442,8 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
 
     覆盖 stale_unblocked（行级 ready）与 zombie_issue（行全
     done 单未关）漏的形态：无行单、doing 态久未动、PR 久未动。
-    去重（硬要求）：同 ref 已有 stale_unblocked/zombie_issue/
-    long_pure_wait finding 不重复报（同一对象同一时刻只许一张
+    去重（硬要求）：同 ref 已有 stale_unblocked/zombie_issue
+    finding 不重复报（同一对象同一时刻只许一张
     活检查行，patrol 落行层再按 src 幂等）；行全 done 的 issue
     在 zombie 宽限内亦不报（关单窗口，超宽限由 zombie 报）；
     已有活的无板行检出行（src=ops-issue-norow-*，ops#84 B）
@@ -467,12 +468,11 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     行全 done 的 issue 归 zombie 除外）；有实质活行时，至少
     一行未被未满足
     前置（blocked_by 文本门控/未 done 行/悬空号）卡住、且不在
-    预期等待（not_before 未到含传递等待、窗内广播行、held、
-    decide 裁决窗未到）才算非阻塞——全部活行都在阻塞/预期
-    等待中则抑制，expected_waiting 既有口径优先（冲突处按既有
-    口径处理，ops#499 留痕）；long_pure_wait（超 3h 无批准的
-    纯等待）不是预期等待、照报（且与 long_pure_wait finding
-    去重后只剩一报）。档案单按设计常驻，与 zombie 同豁免。
+    预期等待（窗内广播行、held、decide 裁决窗未到）才算非
+    阻塞——全部活行都在阻塞/预期等待中则抑制，
+    expected_waiting 既有口径优先（冲突处按既有口径处理，
+    ops#499 留痕）。任务等待期已删（ops#526 板行 3707），
+    存量 meta 残留不抑制。档案单按设计常驻，与 zombie 同豁免。
     updated_at 缺失/坏值的对象不判、计数披露（不猜时刻）。
     返回 (findings, updated_unknown_count)。
     """
@@ -490,24 +490,18 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     covered_refs = set()
     for f in prior_findings or ():
         if f.get("category") not in ("stale_unblocked",
-                                     "zombie_issue",
-                                     "long_pure_wait"):
+                                     "zombie_issue"):
             continue
         ref = f.get("ref") or (by_id.get(f.get("row_id")) or {}).get(
             "ref")
         if ref:
             covered_refs.add(ref)
-    exp_roots = teamgraph.expected_waiting_roots(index, now)
 
     def _row_blocked(r):
         # 活行是否处于阻塞/预期等待（非阻塞口径，见函数头注）。
-        if r["id"] in exp_roots:
-            return True
         if teamlib.is_held(r):
             return True
         if teamgraph.broadcast_in_window(r, now):
-            return True
-        if teamlib.not_before(r) > now:
             return True
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return True
@@ -672,7 +666,6 @@ _STUCK_LABEL = {
     "dispatch_stale": "派单悬置", "lease_expired": "租约过期",
     "owner_silent": "持活者静默", "blocker_idle": "blocker 静默卡人",
     "ready_unclaimed": "ready 无人认领",
-    "long_pure_wait": "长纯等待阻塞",
     "stale_unblocked": "无阻塞超 3 小时未动",
     "dangling_block": "悬空门控", "cycle": "依赖成环",
     "board_gh_conflict": "板与 GitHub 打架",
@@ -696,15 +689,10 @@ def fmt_stuck(res):
     if exp:
         lines.append(f"-- 预期等待 {len(exp)} 项（不计卡住数） --")
         for f in exp:
-            if f.get("kind") == "broadcast":
-                lines.append(
-                    f"[预期等待] {f['waiting_on']}，"
-                    f"{_fmt_ts(f.get('broadcast_deadline'))} JST "
-                    "前未关再报")
-            else:
-                lines.append(
-                    f"[预期等待] {f['waiting_on']}，等到 "
-                    f"{_fmt_ts(f.get('not_before'))} JST 后再动")
+            lines.append(
+                f"[预期等待] {f['waiting_on']}，"
+                f"{_fmt_ts(f.get('broadcast_deadline'))} JST "
+                "前未关再报")
             lines.append(f"  建议：{f['action']}")
     d = res["disclosures"]
     if d.get("gh_unknown_refs"):

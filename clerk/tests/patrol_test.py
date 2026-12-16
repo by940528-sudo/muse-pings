@@ -42,32 +42,12 @@ class DecideTest(unittest.TestCase):
         self.assertTrue(wake)
         self.assertIn("3 处读不到", reasons[0])
 
-    def test_expected_waiting_no_wake_but_rendered(self):
-        payload = {"count": 0, "findings": [], "disclosures": {},
-                   "expected_waiting": [{
-                       "category": "expected_waiting", "row_id": 1786,
-                       "owner": "pool", "not_before": NOW + 86400,
-                       "affected_row_ids": [1480],
-                       "waiting_on": "#1786 下游 1 行预期等待",
-                       "action": "到期未动再报"}]}
-        wake, reasons = patrol.decide(payload)
-        self.assertFalse(wake)
-        with tempfile.TemporaryDirectory() as d:
-            changed, inbox = patrol.write_inbox(d, payload, wake,
-                                                reasons, NOW)
-            self.assertTrue(changed)
-            self.assertEqual(inbox["expected_waiting"][0]["row_id"], 1786)
-            md = open(os.path.join(d, "patrol.md")).read()
-            self.assertIn("预期等待 1 项（不计卡住数）", md)
-            self.assertIn("板行 1786", md)
-
     def test_broadcast_expected_waiting_no_wake_rendered(self):
         payload = {"count": 0, "findings": [], "disclosures": {},
                    "expected_waiting": [{
                        "category": "expected_waiting",
                        "kind": "broadcast", "row_id": 1755,
                        "owner": "pool",
-                       "not_before": NOW + 18 * 3600,
                        "broadcast_deadline": NOW + 18 * 3600,
                        "affected_row_ids": [],
                        "waiting_on": "#1755 广播行按设计不认领",
