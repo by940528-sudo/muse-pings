@@ -184,6 +184,23 @@ def is_b_proposal_row(row):
         B_PROPOSAL_SRC_PREFIX)
 
 
+NOROW_SRC_RE = re.compile(r"ops-issue-norow-(\d+)")
+
+
+def is_norow_check_row(row):
+    """文员无板行检出行（ops#84 B，by940528-sudo/muse-ops#526
+    板行 3780）：src=ops-issue-norow-<ops 单号>、kind=check。
+    它是「尚无真行」的检出标记本身，不是真行、也不算有人在办：
+    未认领（ready）时活行覆盖判据须排除它，否则检出行首扫即落、
+    A 级证据后全真被自家 check 行挡死、且自销只在真行/关单/
+    豁免时触发而互锁（PR #195 审查 F1）；已认领（doing）说明
+    有人接手判读，照常算活行挡关单，留认领者收口。"""
+    row = row or {}
+    return (row.get("kind") == "check"
+            and NOROW_SRC_RE.fullmatch(str(row.get("src") or ""))
+            is not None)
+
+
 # ---------- 额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充） ----------
 
 # 额度线函数正本在 teamlib（评审第五节：只留一份）；此处别名供旧调用点。
@@ -901,16 +918,16 @@ def _is_clerk_auto_review_src(src):
 
 
 # ---------- ops#84 B：muse-ops 开放 Issue 无板行检出 ----------
-# 裁定口径（ops#84 评论 7617068550）：仅 muse-ops、仅 T0 后新建的
-# open Issue、建单 2h 后仍无对应 ref 板行（任一状态含归档算覆盖）、
-# 标题含「总单」或「档案」豁免 -> 建 kind=check 池行，幂等。
-# T0 以常量记上线时刻：取本件实施时刻（2026-12-11 19:16 JST）；
-# 实际合入时刻由 bai5 在 ops#84 回帖明记，偏差窗内新建单仍享 2h
-# 宽限且有行即覆盖，不回扫存量。改 T0 只改此常量。
+# 裁定口径（ops#84 评论 7617068550；2h 宽限已删并加自销，
+# by940528-sudo/muse-ops#526 板行 3780 裁定评论 7770904485）：
+# 仅 muse-ops、仅 T0 后新建的 open Issue、无对应 ref 板行
+# （任一状态含归档算覆盖）、标题含「总单」或「档案」豁免 ->
+# 检出即建 kind=check 池行（不设宽限窗），幂等；真行出现/
+# 单关闭/标题改豁免后未认领 check 行由扫描自动销（照搬 origin
+# 检查自销模式，clerk_actions.plan_ops_issue_coverage）。
+# T0 以常量记上线时刻：取本件实施时刻（2026-12-11 19:16 JST），
+# 不回扫存量。改 T0 只改此常量。
 OPS_ISSUE_COVERAGE_T0 = 1796984179  # 2026-12-11 19:16 JST
-
-
-OPS_ISSUE_COVERAGE_GRACE_SEC = 2 * 3600
 
 
 OPS_ISSUE_COVERAGE_EXEMPT = ("总单", "档案")

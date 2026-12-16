@@ -33,8 +33,6 @@ import teamlib
 READY_UNCLAIMED_SEC = 4 * 3600  # stuck「ready 无人认领」阈值（2026-12-11 裁定 4h）
 DISPATCH_CAP_SEC = 6 * 3600     # 派单悬置上限（ops#121 既定，与 team DISPATCH_CAP 同值）
 BLOCKER_IDLE_SEC = 3600         # stuck「blocker 静默卡人」阈值（ops#261 Phase 0）：被卡等待与 blocker 静默双超 1 小时才报，与 T1 同值
-BROADCAST_MAX_SEC = 24 * 3600   # 广播行预期等待上限（by940528-sudo/muse-ops#286 板行 1912 裁定）：自 updated 起 24h 内不报 ready_unclaimed、归 expected_waiting，超 24h 未关恢复报（防真遗忘无人收尾）
-
 
 
 def broadcast_updated(r):
@@ -45,60 +43,15 @@ def broadcast_updated(r):
         return 0
 
 
-def broadcast_in_window(r, now):
-    """窗内广播行判据（与 broadcast_waiting 单列同口径，唯一实现）：
-    pool ready、无 blocked_by、广播标记、updated 可信且未超
-    BROADCAST_MAX_SEC。窗内按设计不认领、等全队回帖，下游等它
-    属预期等待（by940528-sudo/muse-ops#492 板行 3258）；超窗/
-    updated 异常不豁免，照常报警防真遗忘。"""
-    if r.get("state") != "ready" or r.get("owner") != "pool" \
-            or r.get("blocked_by") or not teamlib.is_broadcast(r):
-        return False
-    updated = broadcast_updated(r)
-    return 0 < updated <= now <= updated + BROADCAST_MAX_SEC
-
-
-def broadcast_waiting(rows, now):
-    """广播行预期等待项（by940528-sudo/muse-ops#286 板行 1912
-    裁定 A 变体）：pool ready、无 blocked_by 的广播行
-    （teamlib.is_broadcast）自 updated 起未超 BROADCAST_MAX_SEC
-    时单列；超龄不再单列，由 board_findings 报
-    ready_unclaimed；updated 缺失/异常（<=0 或在未来）不豁免、
-    不单列，同样由 board_findings 照报（防静默豁免无期限）。"""
-    out = []
-    for r in sorted(rows or (), key=lambda x: x["id"]):
-        if not broadcast_in_window(r, now):
-            continue
-        updated = broadcast_updated(r)
-        deadline = updated + BROADCAST_MAX_SEC
-        out.append({
-            "category": "expected_waiting", "kind": "broadcast",
-            "row_id": r["id"], "owner": r.get("owner", ""),
-            "broadcast_deadline": deadline,
-            "affected_row_ids": [],
-            "waiting_on": (f"#{r['id']} 广播行按设计不认领，"
-                           "等全队各自办完回帖后关行"),
-            "since": updated,
-            "action": "勿认领免堵他人；全员齐后认领关行，"
-                      "超 24h 未关巡查再报 ready_unclaimed"})
-    return out
-
-
 def expected_waiting(index, rows, now):
-    """预期等待单列呈现（不计卡住数、不触发巡查异常行）：只剩
-    广播行（broadcast_waiting）一项——任务等待期已删
-    （by940528-sudo/muse-ops#526 板行 3707），存量行 meta 残留
-    不再抑制任何报警。广播项附下游受影响行清单。"""
-    out = []
-    for e in broadcast_waiting(rows, now):
-        # 下游等窗内广播行同属预期等待：清单附广播项呈现，
-        # 不再以 blocker_idle 误报卡住（ops#492 板行 3258）
-        e["affected_row_ids"] = sorted(
-            x for x in _reachable(index, e["row_id"], index["children"])
-            if (index["by_id"].get(x) or {}).get("state") != "done")
-        out.append(e)
-    out.sort(key=lambda e: e["row_id"])
-    return out
+    """预期等待单列呈现（不计卡住数、不触发巡查异常行）：恒空。
+
+    任务等待期已删（by940528-sudo/muse-ops#526 板行 3707），
+    广播行 24h 预期等待窗亦删（同单板行 3780，裁定评论
+    7770904485）：广播行落行后下一轮即以 ready_unclaimed 出声，
+    不再单列。字段保留为空表，兼容 patrol/teamquery 消费面与
+    查询 schema（QUERY_SCHEMA_VER=11）。"""
+    return []
 
 
 def dispatched_ts(row):
@@ -363,11 +316,12 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     def _stale_unblocked(r):
         # 用户 2026-12-13 23:45 亲令：无前置阻塞 3 小时未更新即
         # 异常。只判 ready：doing 已有 lease_expired（1h）/
-        # dispatch_stale（6h）覆盖，不重复报。广播行按设计等
-        # 全队（24h 口径单列）、held 行已声明暂停、decide 带
-        # 未来 due 是裁决窗——三者不算「无阻塞静默」，各自有
-        # 单列/到期机制。任务等待期已删（ops#526 板行 3707），
-        # 存量 meta 残留不豁免。
+        # dispatch_stale（6h）覆盖，不重复报。广播行落行即以
+        # ready_unclaimed 出声（ops#526 板行 3780 删 24h 预期
+        # 等待窗），不与 stale_unblocked 双报；held 行已声明
+        # 暂停、decide 带未来 due 是裁决窗——不算「无阻塞
+        # 静默」，各有单列/到期机制。任务等待期已删（同单
+        # 板行 3707），存量 meta 残留不豁免。
         if r["state"] != "ready" or not _unblocked(r):
             return False
         if teamlib.is_broadcast(r) or teamlib.is_held(r):
@@ -410,25 +364,29 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         if r["state"] == "ready" and r["owner"] == "pool" \
                 and not r.get("blocked_by") and not stale:
             if teamlib.is_broadcast(r):
-                # 广播行按设计不认领（板行 1912 裁定）：24h 内归
-                # expected_waiting 不报；自 updated 超 24h 未关
-                # 恢复报，since 用 updated（裁定口径，不靠版本龄）。
+                # 广播行按设计不认领、等全队回帖后关行，但不再
+                # 设预期等待窗（by940528-sudo/muse-ops#526 板行
+                # 3780，裁定评论 7770904485）：落行后下一轮检出
+                # 即以 ready_unclaimed 出声，不等 24h、也不等
+                # ready 无人认领 4h 线（该线只管普通池行）。
+                # since 用 updated（不靠版本龄）；updated 缺失/
+                # 异常照报并披露异常值，防静默无期限。
                 updated = broadcast_updated(r)
                 if updated <= 0 or updated > now:
-                    # updated 缺失/异常不豁免：无可信起点就不能
-                    # 证明在 24h 窗内，照报并披露异常值。
                     add("ready_unclaimed", r,
-                        f"广播行 updated 异常（{updated}，缺失或在"
-                        "未来），无可信 24h 豁免起点",
+                        f"广播行未关（updated 异常：{updated}，"
+                        "缺失或在未来）",
                         updated if updated > 0 else None,
                         "核行数据 updated 来源并修正；全队回帖齐则"
-                        "认领关行，未齐催缺席成员并在单内留痕")
-                elif now - updated > BROADCAST_MAX_SEC:
+                        "带 --close-broadcast 认领关行，未齐催缺席"
+                        "成员并在单内留痕")
+                else:
                     add("ready_unclaimed", r,
-                        "广播行超 24h 未关（按设计不认领的预期等待"
-                        "已过期）", updated,
-                        "核全队回帖是否齐：齐则认领关行，未齐催缺席"
-                        "成员并在单内留痕；确已遗忘则收尾关行")
+                        "广播行未关（按设计不认领，等全队回帖后"
+                        "关行；无预期等待窗，落行即出声）", updated,
+                        "核全队回帖是否齐：齐则带 --close-broadcast "
+                        "认领关行，未齐催缺席成员并在单内留痕；"
+                        "确已遗忘则收尾关行")
             else:
                 since = (ages or {}).get(r["id"])
                 if since is not None and now - since > ready_unclaimed_sec:
@@ -456,13 +414,6 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 if tgt is None or tgt.get("state") == "done" \
                         or tgt.get("virtual") \
                         or (r["id"] in in_cycle and b in in_cycle):
-                    continue
-                if broadcast_in_window(tgt, now):
-                    # 窗内广播 blocker 按设计不认领、等全队回帖：
-                    # 下游等待归 expected_waiting 单列，不报
-                    # blocker_idle 催 pool 收口（与勿认领口径冲突，
-                    # ops#492 板行 3258）；混合前置的普通 blocker
-                    # 仍逐项照报，超 24h 本判据失效恢复报警。
                     continue
                 if not tgt.get("updated") \
                         or now - tgt["updated"] <= blocker_idle_sec:

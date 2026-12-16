@@ -23,7 +23,8 @@ import worldbuild as _worldbuild  # noqa: E402 合同解析唯一实现
 from clerk_predicates import (  # noqa: E402
     PREFIX, MECH_RE, clean_body, find_command,
     has_command, parse_verdict, log, jst,
-    B_PROPOSAL_SRC_PREFIX, is_b_proposal_row, _members, parse_machine_line,
+    B_PROPOSAL_SRC_PREFIX, is_b_proposal_row, is_norow_check_row,
+    _members, parse_machine_line,
     parse_signer, fmt_duration, parse_ask, parse_blocked,
     thread_ref, _round_src_key, event_authorized, is_review_row,
     _needs_human_src, _src_already_built, _handoff_srcs, parse_command_signer,
@@ -37,7 +38,7 @@ from clerk_predicates import (  # noqa: E402
     _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set,
     _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds,
     _clerk_review_src_pr, _clerk_esc_src_pr, _is_clerk_auto_review_src, OPS_ISSUE_COVERAGE_T0,
-    OPS_ISSUE_COVERAGE_GRACE_SEC, OPS_ISSUE_COVERAGE_EXEMPT, _iso_epoch, COMMENT_ESCALATION_T0,
+    OPS_ISSUE_COVERAGE_EXEMPT, _iso_epoch, COMMENT_ESCALATION_T0,
     ORIGIN_CHECK_T0, ORIGIN_CHECK_GRACE_SEC, origin_missing,
     _escalation_hit, _escalation_covered, USER_MENTION_T0, user_mention_targets,
     _close_facts, _proposal_records, parse_handoff,
@@ -2187,45 +2188,128 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
 
 
 def plan_ops_issue_coverage(ev, rows, now):
-    """开放 Issue 无板行检出（ops#84 B）：消费 xrepo 快照里 muse-ops 的
-    open_issues，与活板＋归档行 ref 对账，只补缺。幂等三道：已有任一
-    状态 ref 行（含本检出建的 check 行本身）即覆盖；iolive 按
-    (kind, src) 去重；单据关闭后不再出现在 open_issues。快照缺失或
-    muse-ops 读取失败时整段跳过（失败已由跨仓对账段出声）。"""
+    """开放 Issue 无板行检出（ops#84 B；2h 宽限已删＋自销，
+    by940528-sudo/muse-ops#526 板行 3780）：消费 xrepo 快照里
+    muse-ops 的 open_issues，与活板＋归档行 ref 对账，只补缺。
+    新单无板行检出即落 check 行，不设宽限窗。幂等三道：已有
+    任一状态 ref 行（含本检出建的 check 行本身）即覆盖；src
+    板＋归档双查，同单至多一行，done/归档后不复活（认领者判
+    误报销行是合法出口，不与之拉锯，照 origin 检查口径）；
+    iolive 按 (kind, src) 去重。自销（照搬 origin 检查模式）：
+    真行出现（同 ref 其它非 check 行或非 check 归档行 ref；
+    check 行不算真行——双生 norow/异机制 check 互销会把无行
+    盲区钉死，PR #195 审查 F2）/单已关闭/标题改
+    「总单」「档案」豁免后，未认领（ready）的 check 行自动
+    done，已认领（doing）行留认领者自行 done。快照缺失或
+    muse-ops 读取失败时整段跳过（失败已由跨仓对账段出声）；
+    单据缺席销行只认快照完整（无 degraded）或 closed_issues
+    正证据，截断快照的缺席不算已关。now 保留入参兼容调用面
+    （宽限删除后判据不再用时刻）。"""
     data = (ev.get("xrepo") or {}).get("muse-ops") or {}
     if not data or data.get("error"):
         return []
+    if not isinstance(data.get("open_issues"), list):
+        return []  # 快照形态不全：不落行不销行，degraded 已由快照侧披露
+    issues = {it.get("number"): it for it in data["open_issues"]
+              if it.get("number") is not None}
+    closed_nums = {it.get("number")
+                   for it in data.get("closed_issues") or []
+                   if isinstance(it, dict)}
+    snapshot_complete = not data.get("degraded")
     # 归一比对（by940528-sudo/muse-ops#520 审计同类）：判读侧
     # ref 由 make_ref 归一，覆盖集同走 normalize_ref，不靠板行
     # 解析恰好已归一（含回放夹具注入的 archived_refs 原文）。
+    archived_refs = {teamlib.normalize_ref(x)
+                     for x in ev.get("archived_refs") or []}
     covered = {teamlib.normalize_ref(r.get("ref") or "") for r in rows}
-    covered.update(teamlib.normalize_ref(x)
-                   for x in ev.get("archived_refs") or [])
+    covered.update(archived_refs)
+    known_srcs = {(r.get("src") or "") for r in rows}
+    known_srcs.update(ev.get("archived_srcs") or [])
+    # 归档真行 ref 集（F2）：archived_refs 不分 kind，归档的
+    # check 行 ref 不能冒充「真行已落」触发自销。live 由
+    # clerk_routing 按归档行 kind 现算 archived_real_refs
+    # （kind!=check）；缺该字段的回放夹具退 archived_srcs
+    # 对照——同单 check 类 src 在归档集时不认该归档 ref 为
+    # 真行（宁可留行等关单/豁免自销，不误销出盲区）。
+    if ev.get("archived_real_refs") is not None:
+        archived_real_refs = {teamlib.normalize_ref(x)
+                              for x in ev["archived_real_refs"]}
+    else:
+        archived_real_refs = None  # 逐单按 archived_srcs 对照判
+    archived_srcs = set(ev.get("archived_srcs") or [])
     actions = []
-    for issue in data.get("open_issues") or []:
-        n = issue.get("number")
-        if n is None:
+    # 自销：只销本机制未认领行，src 与 ref 双对齐才动。
+    for r in rows:
+        m = re.fullmatch(r"ops-issue-norow-(\d+)", r.get("src") or "")
+        if not m or r.get("state") != "ready" or r.get("kind") != "check":
             continue
+        n = int(m.group(1))
+        ref = teamlib.make_ref("muse-ops", n)
+        if teamlib.normalize_ref(r.get("ref") or "") != \
+                teamlib.normalize_ref(ref):
+            continue  # src 与 ref 对不上：判不准，不动
+        # 真行＝同 ref 其它非 check 行（F2 从严：任意机制的
+        # check 行都不算真行，不只同 src 双生）。
+        others = [x for x in rows
+                  if x.get("id") != r.get("id")
+                  and x.get("kind") != "check"
+                  and teamlib.normalize_ref(x.get("ref") or "")
+                  == teamlib.normalize_ref(ref)]
+        if archived_real_refs is not None:
+            archived_real = (teamlib.normalize_ref(ref)
+                             in archived_real_refs)
+        else:
+            check_srcs = {f"ops-issue-norow-{n}",
+                          f"origin-check:muse-ops#{n}",
+                          f"{B_PROPOSAL_SRC_PREFIX}{n}"}
+            archived_real = (
+                teamlib.normalize_ref(ref) in archived_refs
+                and not check_srcs & archived_srcs)
+        issue = issues.get(n)
+        if others or archived_real:
+            why = f"by940528-sudo/muse-ops#{n} 真行已落（同 ref 板行在册）"
+        elif issue is None:
+            if n not in closed_nums and not snapshot_complete:
+                continue  # 截断/降级快照的缺席不证明已关闭，不误销
+            why = f"by940528-sudo/muse-ops#{n} 已关闭（不在开放单快照）"
+        elif any(mark in (issue.get("title") or "")
+                 for mark in OPS_ISSUE_COVERAGE_EXEMPT):
+            why = (f"by940528-sudo/muse-ops#{n} 标题已改总单/档案"
+                   "豁免类")
+        else:
+            continue
+        actions.append({
+            "kind": "row-done",
+            "text": f"无板行 check 自销：{why}，文员 check 行 "
+                    f"#{r['id']} 自动置 done",
+            "writes": 1, "draft": None, "done": r["id"]})
+    # 无行检出即落行（无宽限窗）。
+    for n, issue in sorted(issues.items()):
         title = (issue.get("title") or "").strip()
         if any(mark in title for mark in OPS_ISSUE_COVERAGE_EXEMPT):
             continue
         created = _iso_epoch(issue.get("created_at"))
         if not created or created <= OPS_ISSUE_COVERAGE_T0:
             continue  # T0 前存量不回扫；建单时刻读不到不误报
-        if now - created < OPS_ISSUE_COVERAGE_GRACE_SEC:
-            continue  # 2h 宽限：给落行动作留竞态窗口
         ref = teamlib.make_ref("muse-ops", n)
-        if ref in covered:
+        if teamlib.normalize_ref(ref) in covered:
+            continue
+        src = f"ops-issue-norow-{n}"
+        if src in known_srcs:
             continue
         actions.append({
             "kind": "check-row",
             "text": (f"无板行检出建 check 行（池）：ref={ref}，"
-                     f"muse-ops#{n}「{title[:60]}」建单超 2h 仍无对应板行"),
+                     f"muse-ops#{n}「{title[:60]}」无对应板行"
+                     "（检出即落，无宽限）"),
             "writes": 1, "draft": None,
             "row": {"owner": "pool", "state": "ready", "ref": ref,
-                    "kind": "check", "src": f"ops-issue-norow-{n}",
+                    "kind": "check", "src": src,
                     "title": (f"[检] muse-ops#{n}「{title[:40]}」"
-                              f"无对应板行：请落行或关单（ops#84 B）")}})
+                              "无对应板行：请落行或关单，真行落下后"
+                              "本行文员自动销（ops#84 B，"
+                              "by940528-sudo/muse-ops#526 板行 3780）")}})
+        known_srcs.add(src)
     return actions
 
 
@@ -2566,10 +2650,14 @@ def plan_decide_default(ev, rows, now, stamps=None):
 def plan_close_when(ev, rows, now, stamps=None, mode=None):
     """close_when A 级自动关单＋无合同旧单 B 级提议（ops#303）。
 
-    A 级：合同 close_when 全真＋无活板行覆盖＋稳定期（pending 标记
-    评论为第 1 次全真，本轮复核仍全真且合同版本/证据摘要未变才
-    关，连续 2 次扫描成立，§5）-> 关单＋逐项回执评论。谓词
-    unknown/false、活行覆盖、评论面读不到：一律不关（误关防护）。
+    A 级：合同 close_when 全真＋无活板行覆盖 -> 当轮关单＋逐项
+    回执评论，不等下一轮扫描、不留观察评论（稳定期已删，
+    by940528-sudo/muse-ops#526 板行 3780，裁定评论 7770904485；
+    关错重开即可）。谓词 unknown/false、活行覆盖：一律不关
+    （误关防护）；活行覆盖不含文员自建待判行——b-proposal
+    提议行与未认领 norow 检出行（PR #195 审查 F1），norow
+    已认领照常挡。评论面读不到不挡 A 级关单（观察标记已删，
+    评论面只供 B 级提议幂等）；B 档提议仍须评论面可读。
     开关 mode=B（clerk/auto-close-mode，回滚口径）：全真只发 B 级
     提议不关单。B 级：无 close_when 旧单显式关联 PR 已合入目标
     分支＋无活行 -> 提议评论（同证据只提一次，标记幂等）；反馈
@@ -2599,9 +2687,16 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     by_number = {c["number"]: c for c in contracts}
     records = _proposal_records(comments_map)
     stats = _derive.proposal_stats(records)
+    # 活行覆盖排除文员自建待判行：b-proposal 提议行（ops#438）
+    # 与未认领 norow 检出行（PR #195 审查 F1）都不算有人在办，
+    # 否则 A 级当轮关单/B 级提议与采纳被自家 check 行挡死互锁；
+    # norow 已认领（doing）说明有人接手判读，照常挡、留认领者
+    # 收口。B 级提议生成侧 derive.b_level_proposals 同口径。
     live_refs = {r.get("ref") for r in rows
                  if r.get("state") in ("ready", "doing")
-                 and not is_b_proposal_row(r)}
+                 and not is_b_proposal_row(r)
+                 and not (r.get("state") == "ready"
+                          and is_norow_check_row(r))}
     actions = []
     for rule, st in sorted(stats.items()):
         rate = ("无样本" if st["reject_rate"] is None
@@ -2744,8 +2839,8 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
         if n in closing:
             continue
         comments = comments_map.get(str(n))
-        if comments is None:
-            continue  # 评论面读不到：稳定期/幂等无从判，本轮不判
+        if comments is None and mode == "B":
+            continue  # B 档提议幂等靠评论面，读不到本轮不提议
         ref = teamlib.make_ref("muse-ops", n)
         if ref in live_refs:
             continue  # 活行覆盖：有人在办，不自动关（误关防护）
@@ -2756,7 +2851,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
         if not ok:
             continue  # false/unknown 都不关；unknown 义务面另行呈现
         receipt = _derive.close_receipt(
-            f"{xrepos.OWNER}/muse-ops#{n}", contract, detail, streak=2)
+            f"{xrepos.OWNER}/muse-ops#{n}", contract, detail)
         if mode == "B":
             proposal = {"rule": _derive.RULE_CLOSE_WHEN,
                         "ref": f"{xrepos.OWNER}/muse-ops#{n}",
@@ -2782,25 +2877,11 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             ensure_proposal_row(n, proposal["rule"],
                                 proposal["evidence"])
             continue
-        _pending_body, pending_key = _derive.close_receipt_body(
-            receipt, pending=True)
-        seen_pending = any(
-            f"<!-- clerk:{pending_key} -->" in (c.get("body") or "")
-            for c in comments)
-        if not seen_pending:
-            body, key = _derive.close_receipt_body(receipt, pending=True)
-            actions.append({
-                "kind": "close-when-pending", "writes": 1, "draft": None,
-                "text": f"close_when 全真稳定期观察 muse-ops#{n}"
-                        "（第 1 次，下轮复核）",
-                "comment": {"repo": "muse-ops", "number": n,
-                            "key": key, "body": body}})
-            continue
-        body, key = _derive.close_receipt_body(receipt, pending=False)
+        body, key = _derive.close_receipt_body(receipt)
         actions.append({
             "kind": "close-issue", "writes": 1, "draft": None,
-            "text": f"文员自动关单 muse-ops#{n}（close_when 全真＋"
-                    "稳定期满，逐项回执）",
+            "text": f"文员自动关单 muse-ops#{n}（close_when 证据"
+                    "全真，当轮关单，逐项回执）",
             "close_issue": {"repo": "muse-ops", "number": n},
             "comment": {"repo": "muse-ops", "number": n,
                         "key": key, "body": body}})

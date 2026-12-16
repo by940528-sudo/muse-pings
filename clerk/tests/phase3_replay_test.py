@@ -7,7 +7,7 @@
 - pings#48 误关联：正文满篇 ops#N 无显式声明，不关联、不提议。
 - ops#82 / ops#110 声明只在评论：自然语言「未满足/不关单」
   不再被关键词正则判读；human 谓词未落 /done 前不关单，
-  显式命令落痕后才走 A 级稳定期关单。
+  显式命令落痕后才走 A 级当轮关单（无稳定期观察）。
 无误催无误关：四例均断言无 nudge-row、无 landing 催办行。
 用法：python3 clerk/tests/phase3_replay_test.py [-v]
 """
@@ -84,10 +84,10 @@ class Phase3ReplayTest(unittest.TestCase):
                merged={"muse-trpg": [merged_pr(319, base_ref="dev")]})
         # CI 下架（by940528-sudo/muse-ops#473/#489，板行 3256）：
         # check_green 存量条款恒真，pr_merged(into=dev) 已真即
-        # close_when 全真——进 A 级稳定期（首扫 pending 标记、
-        # 复核仍全真才关）、不催落地 main（dev 即落地）。
+        # close_when 全真——A 级当轮关单（无稳定期观察，
+        # ops#526 板行 3780）、不催落地 main（dev 即落地）。
         acts = self.plan(e)
-        self.assertIn("close-when-pending", kinds(acts))
+        self.assertEqual(kinds(acts), ["close-issue"])
         for a in acts:
             self.assertNotIn("landing", a.get("text") or "")
 

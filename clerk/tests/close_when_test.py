@@ -3,8 +3,9 @@
 （by940528-sudo/muse-ops#303，设计 §5/§9 Phase 3 任务 3）。
 
 用法：python3 clerk/tests/close_when_test.py [-v]
-覆盖：A 级稳定期两段（pending->关单逐项回执）、误关防护
-（unknown/false/活行/评论面缺失/合同变更重置稳定期）、开关降 B、
+覆盖：A 级证据全真当轮关单＋逐项回执（无稳定期观察，
+by940528-sudo/muse-ops#526 板行 3780）、误关防护
+（unknown/false/活行）、开关降 B、
 B 级提议（显式关联已合入 PR、无合同、无活行、幂等）、反馈回路
 驳回率统计与超阈值自动降 C、derive 层回执/提议纯函数；
 ops#438 提议同步落 pool 行（同单去重一单一活行）、存量 pending
@@ -77,37 +78,37 @@ class ALevelTest(unittest.TestCase):
     def plan(self, e, rows=(), mode="A"):
         return clerk_mod.plan_close_when(e, list(rows), NOW, mode=mode)
 
-    def test_first_true_pending_then_close_with_receipt(self):
+    def test_first_true_closes_immediately_with_receipt(self):
+        # 判据：证据全真当轮关闭、无观察评论（稳定期已删）
         e = ev([issue(700)], comments={"700": []},
                merged={"muse-trpg": [merged_pr()]})
         a1 = self.plan(e)
-        self.assertEqual(kinds(a1), ["close-when-pending"])
-        pending_body = a1[0]["comment"]["body"]
-        self.assertIn("pr_merged(by940528-sudo/muse-trpg#332)` = true",
-                      pending_body)
-        self.assertIn("已合入 dev", pending_body)  # base_ref 落地判据
-        self.assertIn("合同版本", pending_body)
-        # 第二轮：pending 标记在册且仍全真 -> 关单＋逐项回执
-        e2 = ev([issue(700)], comments={"700": [comment(pending_body)]},
-                merged={"muse-trpg": [merged_pr()]})
-        a2 = self.plan(e2)
-        self.assertEqual(kinds(a2), ["close-issue"])
-        self.assertEqual(a2[0]["close_issue"],
+        self.assertEqual(kinds(a1), ["close-issue"])
+        self.assertEqual(a1[0]["close_issue"],
                          {"repo": "muse-ops", "number": 700})
-        self.assertIn("逐项回执", a2[0]["comment"]["body"])
+        body = a1[0]["comment"]["body"]
+        self.assertIn("pr_merged(by940528-sudo/muse-trpg#332)` = true",
+                      body)
+        self.assertIn("已合入 dev", body)  # base_ref 落地判据
+        self.assertIn("合同版本", body)
+        self.assertIn("逐项回执", body)
+        self.assertIn("当轮关单", body)
+        self.assertNotIn("观察", body)
         self.assertIn("https://github.com/by940528-sudo/muse-trpg/pull/332",
-                      a2[0]["comment"]["body"])
+                      body)
+        self.assertTrue(a1[0]["comment"]["key"].startswith(
+            "close-when-receipt:"))
 
     def test_pr_created_before_issue_never_closes(self):
         # ops#467：close_when 点名的 PR 建于单子之前 -> 时间门
-        # 不采信，不 pending 不关（旧 PR 不是本单交件）。
+        # 不采信，不关（旧 PR 不是本单交件）。
         e = ev([issue(708)], comments={"708": []},
                merged={"muse-trpg": [merged_pr(
                    created_ago=86400 + 3600)]})
         self.assertEqual(self.plan(e), [])
 
     def test_unknown_predicate_never_closes(self):
-        # PR 事实不在快照面 -> unknown，不 pending 不关（误关防护）
+        # PR 事实不在快照面 -> unknown，不关（误关防护）
         e = ev([issue(701)], comments={"701": []})
         self.assertEqual(self.plan(e), [])
 
@@ -124,21 +125,37 @@ class ALevelTest(unittest.TestCase):
                merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(self.plan(e, rows), [])
 
-    def test_comments_unreadable_skips(self):
+    def test_ready_norow_check_row_does_not_block_close(self):
+        # PR #195 审查 F1：文员自建 norow 检出行未认领（ready）
+        # 不是有人在办，证据全真照样当轮关单（否则首扫落行后
+        # 互锁）；已认领（doing）有人接手判读，照常挡关单。
+        e = ev([issue(707)], comments={"707": []},
+               merged={"muse-trpg": [merged_pr()]})
+        ready = [{"id": 900, "owner": "pool", "state": "ready",
+                  "ref": "ops#707", "kind": "check",
+                  "src": "ops-issue-norow-707", "blocked_by": []}]
+        self.assertEqual(kinds(self.plan(e, ready)), ["close-issue"])
+        # 开关 B 档降提议同口径：ready norow 不挡提议生成
+        self.assertEqual(kinds(self.plan(e, ready, mode="B")),
+                         ["b-proposal", "b-proposal-row"])
+        doing = [dict(ready[0], state="doing", owner="bai1")]
+        self.assertEqual(self.plan(e, doing), [])
+
+    def test_comments_unreadable_a_closes_b_skips(self):
+        # 评论面读不到不挡 A 级当轮关单（观察标记已删）；B 档
+        # 提议幂等靠评论面，读不到本轮不提议
         e = ev([issue(704)], comments={"704": None},
                merged={"muse-trpg": [merged_pr()]})
-        self.assertEqual(self.plan(e), [])
+        self.assertEqual(kinds(self.plan(e)), ["close-issue"])
+        self.assertEqual(self.plan(e, mode="B"), [])
 
-    def test_contract_change_resets_stability(self):
-        e = ev([issue(705)], comments={"705": []},
-               merged={"muse-trpg": [merged_pr()]})
-        pending = self.plan(e)[0]["comment"]["body"]
+    def test_contract_change_still_closes_immediately(self):
+        # 无稳定期：合同变更不重置任何等待，证据全真仍当轮关
         changed = WO.replace("origin: by940528-sudo/muse-ops#264 §9",
                              "origin: by940528-sudo/muse-ops#264 §9 改")
-        e2 = ev([issue(705, body=changed)],
-                comments={"705": [comment(pending)]},
-                merged={"muse-trpg": [merged_pr()]})
-        self.assertEqual(kinds(self.plan(e2)), ["close-when-pending"])
+        e = ev([issue(705, body=changed)], comments={"705": []},
+               merged={"muse-trpg": [merged_pr()]})
+        self.assertEqual(kinds(self.plan(e)), ["close-issue"])
 
     def test_mode_b_proposes_instead_of_close(self):
         e = ev([issue(706)], comments={"706": []},
@@ -205,10 +222,26 @@ class BLevelTest(unittest.TestCase):
                merged={"muse-pings": [merged_pr(
                    n=52, base_ref="main", body="Closes by940528-sudo/muse-ops#712")]})
         self.assertEqual(self.plan(e, rows), [])
-        # 有 close_when 合同的单不走 B 级（A 级 pending 而非提议）
+        # 有 close_when 合同的单不走 B 级（A 级当轮关而非提议）
         e2 = ev([issue(713)], comments={"713": []},
                 merged={"muse-trpg": [merged_pr()]})
-        self.assertEqual(kinds(self.plan(e2)), ["close-when-pending"])
+        self.assertEqual(kinds(self.plan(e2)), ["close-issue"])
+
+    def test_ready_norow_check_row_does_not_block_proposal(self):
+        # PR #195 审查 F1 B 级同口径：ready norow 检出行不挡
+        # B 级提议生成（derive.b_level_proposals 活行集同排除），
+        # doing norow 照常挡（有人接手判读）。
+        e = ev([issue(715, body="旧单。")], comments={"715": []},
+               merged={"muse-pings": [merged_pr(
+                   n=54, base_ref="main",
+                   body="Closes by940528-sudo/muse-ops#715")]})
+        ready = [{"id": 901, "owner": "pool", "state": "ready",
+                  "ref": "ops#715", "kind": "check",
+                  "src": "ops-issue-norow-715", "blocked_by": []}]
+        self.assertEqual(kinds(self.plan(e, ready)),
+                         ["b-proposal", "b-proposal-row"])
+        doing = [dict(ready[0], state="doing", owner="bai1")]
+        self.assertEqual(self.plan(e, doing), [])
 
     def test_feedback_reject_rate_and_demotion(self):
         # 10 条已决反馈：4 驳回 6 采纳 -> 驳回率 40% > 30% 降 C
@@ -409,7 +442,7 @@ class DerivePureTest(unittest.TestCase):
                           "state": "closed", "merged_at": iso(NOW - 3600),
                           "base_ref": "dev", "created_at": NOW - 5400}]}
         r1 = D.derive(facts, [], [contract], {}, NOW)
-        self.assertEqual(r1["actions"], [])  # 稳定期未满
+        self.assertEqual(r1["actions"], [])  # derive 义务去抖未满（照旧不删）
         r2 = D.derive(facts, [], [contract], {}, NOW, prev=r1["state"])
         self.assertEqual([a["kind"] for a in r2["actions"]], ["close-issue"])
         receipt = r2["actions"][0]["receipt"]

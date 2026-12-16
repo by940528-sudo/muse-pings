@@ -2987,7 +2987,9 @@ class MachineLineWindowTest(unittest.TestCase):
 
 class OpsIssueCoverageTest(unittest.TestCase):
     """ops#84 B：muse-ops 开放 Issue 无板行检出——仅 T0 后新建、
-    2h 宽限、总单/档案豁免、任一状态（含归档）ref 行算覆盖、幂等。"""
+    检出即落行（2h 宽限已删，by940528-sudo/muse-ops#526 板行
+    3780）、总单/档案豁免、任一状态（含归档）ref 行算覆盖、
+    幂等、真行出现/关单后 check 行自销（照搬 origin 模式）。"""
     T0 = clerk_mod.OPS_ISSUE_COVERAGE_T0
 
     def _iso(self, epoch):
@@ -2995,38 +2997,53 @@ class OpsIssueCoverageTest(unittest.TestCase):
         return datetime.fromtimestamp(
             epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    def _ev(self, issues, archived_refs=None):
-        return {"type": "schedule", "repo": "muse-pings", "number": None,
-                "key": "schedule", "archived_refs": archived_refs or [],
-                "xrepo": {"muse-ops": {"open_prs": [], "merged_prs": [],
-                                       "open_issues": issues,
-                                       "issue_bodies": {},
-                                       "issue_states": {}}}}
+    def _ev(self, issues, archived_refs=None, archived_srcs=None,
+            closed_issues=None, degraded=None,
+            archived_real_refs=None):
+        data = {"open_prs": [], "merged_prs": [],
+                "open_issues": issues,
+                "closed_issues": closed_issues or [],
+                "issue_bodies": {}, "issue_states": {}}
+        if degraded:
+            data["degraded"] = degraded
+        ev = {"type": "schedule", "repo": "muse-pings", "number": None,
+              "key": "schedule", "archived_refs": archived_refs or [],
+              "archived_srcs": archived_srcs or [],
+              "xrepo": {"muse-ops": data}}
+        if archived_real_refs is not None:
+            ev["archived_real_refs"] = archived_real_refs
+        return ev
 
     def _issue(self, n, title="普通单", created=None):
         return {"number": n, "title": title,
                 "created_at": self._iso(
                     self.T0 + 60 if created is None else created)}
 
-    def test_builds_check_pool_row_after_grace(self):
+    def _check_row(self, n, rid=900, state="ready"):
+        return {"id": rid, "ref": f"ops#{n}", "state": state,
+                "kind": "check", "src": f"ops-issue-norow-{n}",
+                "owner": "pool"}
+
+    def test_builds_check_pool_row_immediately(self):
+        # 判据：新单无行检查行即时出现（建单 1 分钟后检出即落，
+        # 无 2h 宽限）
         ev = self._ev([self._issue(500)])
         actions = clerk_mod.plan_ops_issue_coverage(
-            ev, [], self.T0 + 3 * 3600)
+            ev, [], self.T0 + 120)
         self.assertEqual(len(actions), 1)
         row = actions[0]["row"]
         self.assertEqual((row["owner"], row["state"], row["ref"],
                           row["kind"], row["src"]),
                          ("pool", "ready", "ops#500", "check",
                           "ops-issue-norow-500"))
-        # 幂等：check 行本身即覆盖，第二轮零动作
-        rows2 = [{"ref": "ops#500", "state": "ready", "kind": "check"}]
+        # 幂等：check 行本身即覆盖，第二轮零动作（不自销：真行
+        # 未出现、单未关）
         self.assertEqual(clerk_mod.plan_ops_issue_coverage(
-            ev, rows2, self.T0 + 4 * 3600), [])
+            ev, [self._check_row(500)], self.T0 + 180), [])
 
-    def test_grace_pre_t0_and_exempt(self):
+    def test_pre_t0_exempt_and_no_created(self):
         now = self.T0 + 3 * 3600
         cases = [
-            self._issue(501, created=self.T0 + 2 * 3600),   # 未满 2h 宽限
             self._issue(502, created=self.T0 - 3600),       # T0 前存量
             self._issue(503, title="[总单] 某计划"),          # 总单豁免
             self._issue(504, title="某档案单"),              # 档案豁免
@@ -3034,18 +3051,129 @@ class OpsIssueCoverageTest(unittest.TestCase):
         ]
         self.assertEqual(clerk_mod.plan_ops_issue_coverage(
             self._ev(cases), [], now), [])
+        # 旧宽限窗内（建单未满 2h）照样即时落行
+        actions = clerk_mod.plan_ops_issue_coverage(
+            self._ev([self._issue(501, created=self.T0 + 2 * 3600)]),
+            [], now)
+        self.assertEqual([a["kind"] for a in actions], ["check-row"])
 
     def test_covered_by_done_or_archived_row(self):
         now = self.T0 + 3 * 3600
         ev = self._ev([self._issue(506), self._issue(507)],
                       archived_refs=["ops#507"])
-        rows = [{"ref": "ops#506", "state": "done", "kind": "work"}]
+        rows = [{"id": 1, "ref": "ops#506", "state": "done",
+                 "kind": "work", "src": ""}]
         self.assertEqual(
             clerk_mod.plan_ops_issue_coverage(ev, rows, now), [])
 
+    def test_self_cancel_when_real_row_appears(self):
+        # 判据：真行落下后检查行自动 done
+        now = self.T0 + 3 * 3600
+        ev = self._ev([self._issue(510)])
+        rows = [self._check_row(510),
+                {"id": 901, "ref": "ops#510", "state": "doing",
+                 "kind": "work", "src": "", "owner": "bai1"}]
+        actions = clerk_mod.plan_ops_issue_coverage(ev, rows, now)
+        self.assertEqual([(a["kind"], a["done"]) for a in actions],
+                         [("row-done", 900)])
+        # 真行已 done 归档（archived_refs 在册）同样自销
+        ev2 = self._ev([self._issue(511)],
+                       archived_refs=["ops#511"])
+        actions = clerk_mod.plan_ops_issue_coverage(
+            ev2, [self._check_row(511)], now)
+        self.assertEqual([(a["kind"], a["done"]) for a in actions],
+                         [("row-done", 900)])
+
+    def test_check_rows_do_not_trigger_self_cancel(self):
+        # PR #195 审查 F2：check 行不是真行——双生 norow 不互销、
+        # 异机制 check（origin/b-proposal）同 ref 不使 norow 自销，
+        # 否则单仍无真行而盲区被归档双查钉死。
+        now = self.T0 + 3 * 3600
+        ev = self._ev([self._issue(517)])
+        twin = [self._check_row(517, rid=900),
+                self._check_row(517, rid=901)]
+        self.assertEqual(
+            clerk_mod.plan_ops_issue_coverage(ev, twin, now), [])
+        for src in ("origin-check:muse-ops#517", "b-proposal-517"):
+            rows = [self._check_row(517),
+                    {"id": 902, "ref": "ops#517", "state": "ready",
+                     "kind": "check", "src": src, "owner": "pool"}]
+            self.assertEqual(
+                clerk_mod.plan_ops_issue_coverage(ev, rows, now), [],
+                src)
+        # 归档侧同口径：归档 ref 只有 check 行（archived_real_refs
+        # 空集，live 按 kind 现算）不自销；夹具缺该字段时退
+        # archived_srcs 对照，check 类 src 在册同样不自销。
+        ev2 = self._ev([self._issue(518)],
+                       archived_refs=["ops#518"],
+                       archived_real_refs=[])
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            ev2, [self._check_row(518)], now), [])
+        ev3 = self._ev([self._issue(519)],
+                       archived_refs=["ops#519"],
+                       archived_srcs=["origin-check:muse-ops#519"])
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            ev3, [self._check_row(519)], now), [])
+        # 归档确有非 check 真行（kind 现算集在册）仍自销，
+        # 即使同单 check src 也已归档不误挡。
+        ev4 = self._ev([self._issue(520)],
+                       archived_refs=["ops#520"],
+                       archived_srcs=["ops-issue-norow-520"],
+                       archived_real_refs=["ops#520"])
+        actions = clerk_mod.plan_ops_issue_coverage(
+            ev4, [self._check_row(520)], now)
+        self.assertEqual([(a["kind"], a["done"]) for a in actions],
+                         [("row-done", 900)])
+
+    def test_self_cancel_on_close_not_on_degraded_absence(self):
+        now = self.T0 + 3 * 3600
+        rows = [self._check_row(512)]
+        # 单已关闭（不在开放快照、快照完整）-> 自销
+        actions = clerk_mod.plan_ops_issue_coverage(
+            self._ev([]), rows, now)
+        self.assertEqual([(a["kind"], a["done"]) for a in actions],
+                         [("row-done", 900)])
+        # 降级/截断快照缺席不证明已关闭 -> 不误销
+        actions = clerk_mod.plan_ops_issue_coverage(
+            self._ev([], degraded=["open_issues 截断"]), rows, now)
+        self.assertEqual(actions, [])
+        # closed_issues 正证据在降级快照下仍自销
+        actions = clerk_mod.plan_ops_issue_coverage(
+            self._ev([], closed_issues=[{"number": 512}],
+                     degraded=["open_issues 截断"]), rows, now)
+        self.assertEqual([(a["kind"], a["done"]) for a in actions],
+                         [("row-done", 900)])
+
+    def test_self_cancel_exempt_title_and_claimed_kept(self):
+        now = self.T0 + 3 * 3600
+        # 标题改总单豁免 -> 自销
+        actions = clerk_mod.plan_ops_issue_coverage(
+            self._ev([self._issue(513, title="[总单] 改名")]),
+            [self._check_row(513)], now)
+        self.assertEqual([(a["kind"], a["done"]) for a in actions],
+                         [("row-done", 900)])
+        # 已认领（doing）check 行不自动销，留认领者收口
+        rows = [self._check_row(514, state="doing"),
+                {"id": 902, "ref": "ops#514", "state": "ready",
+                 "kind": "work", "src": "", "owner": "pool"}]
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            self._ev([self._issue(514)]), rows, now), [])
+        # src/ref 对不上判不准，不动
+        bad = dict(self._check_row(515), ref="ops#999")
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            self._ev([]), [bad], now), [])
+
+    def test_done_check_row_not_revived(self):
+        # 认领者销行后 src 归档在册：仍无真行也不复活（照 origin）
+        now = self.T0 + 3 * 3600
+        ev = self._ev([self._issue(516)],
+                      archived_srcs=["ops-issue-norow-516"])
+        self.assertEqual(
+            clerk_mod.plan_ops_issue_coverage(ev, [], now), [])
+
     def test_snapshot_open_issues_all_repos_with_created_at(self):
         # main 的 M11 已把 open_issues 扩到全仓（状态块维护消费 body）；
-        # ops#84 B 只读 muse-ops 并靠 created_at 判宽限，两口径并存。
+        # ops#84 B 只读 muse-ops 并靠 created_at 判 T0，两口径并存。
         import xrepos
         def api(method, repo, path):
             if "issues?state=open" in path:

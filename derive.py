@@ -1837,7 +1837,8 @@ def _branch_fresh(fx, row, now):
 
 # ---------------------------------------------------------------- 自动关单
 # 设计 §5/§9 Phase 3 任务 3（by940528-sudo/muse-ops#303）：A 级自动
-# 关单（close_when 全真＋稳定期＋逐项回执）、开关降 B 级提议、无合同
+# 关单（close_when 全真当轮即关＋逐项回执，无稳定期观察——
+# by940528-sudo/muse-ops#526 板行 3780）、开关降 B 级提议、无合同
 # 旧单 B 级提议＋反馈回路（驳回率超阈值自动降 C）。本节纯函数，
 # 执行（关单/发提议评论）归 IO 层（文员扫描）。
 
@@ -1850,7 +1851,7 @@ RULE_CLOSE_WHEN = "close-when"
 def contract_version(contract):
     """合同版本：机读头原文哈希（worldbuild 解析时带 version）优先，
     无原文时以 close_when/needs 规范化内容哈希——条件变更即新版本，
-    回执与稳定期标记引用版本号（§2.1）。"""
+    回执标记引用版本号（§2.1）。"""
     v = (contract or {}).get("version")
     if v:
         return str(v)
@@ -1860,20 +1861,21 @@ def contract_version(contract):
         core, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def close_receipt(ref, contract, detail, streak):
-    """A 级关单逐项回执（§5：谓词逐项取值、合同版本、事实链接）。"""
+def close_receipt(ref, contract, detail):
+    """A 级关单逐项回执（§5：谓词逐项取值、合同版本、事实链接）。
+    稳定期已删（by940528-sudo/muse-ops#526 板行 3780）：证据全真
+    当轮即关，回执不带扫描计数。derive 义务出现持续两次去抖
+    （APPEAR_STREAK）不在本件范围、照旧。"""
     return {"ref": ref, "contract_version": contract_version(contract),
-            "streak": streak,
             "predicates": [{"pred": d["pred"], "value": d["value"],
                             "reason": d.get("reason", ""),
                             "link": d.get("link", "")} for d in detail]}
 
 
-def close_receipt_body(receipt, pending=False):
-    """回执评论正文。pending=True 为稳定期观察标记（第 1 次全真，
-    下一轮复核仍全真才关）；False 为关单回执。机读标记行供 IO 层
-    跨轮认稳定期与幂等，key 含合同版本＋证据摘要——条件/证据变
-    即新标记、稳定期重置。"""
+def close_receipt_body(receipt):
+    """关单回执评论正文（无观察评论：证据全真当轮关单只发本条，
+    by940528-sudo/muse-ops#526 板行 3780）。机读标记行供 IO 层
+    幂等，key 含合同版本＋证据摘要——条件/证据变即新标记。"""
     lines = []
     for p in receipt["predicates"]:
         val = {True: "true", False: "false", None: "unknown"}[p["value"]]
@@ -1886,14 +1888,8 @@ def close_receipt_body(receipt, pending=False):
     ev = hashlib.sha256(json.dumps(
         receipt["predicates"], ensure_ascii=False,
         sort_keys=True).encode()).hexdigest()[:12]
-    key = (f"close-when-{'pending' if pending else 'receipt'}:"
-           f"{receipt['contract_version']}:{ev}")
-    if pending:
-        head = ("[文员] close_when 全真，自动关单稳定期观察中"
-                "（连续 2 次扫描全真后关单，本条为第 1 次）：")
-    else:
-        head = ("[文员] 自动关单：close_when 全真且稳定期已满"
-                f"（连续 {receipt['streak']} 次扫描全真），逐项回执：")
+    key = f"close-when-receipt:{receipt['contract_version']}:{ev}"
+    head = "[文员] 自动关单：close_when 证据全真，当轮关单，逐项回执："
     return (f"{head}\n" + "\n".join(lines)
             + f"\n合同版本 `{receipt['contract_version']}`。"
             + f"\n<!-- clerk:{key} -->"), key
@@ -1963,6 +1959,15 @@ def b_level_proposals(facts, contracts, board, records=None):
         # 本身的待判行，不算「有人在办」的活行覆盖：否则提议行一
         # 落，后续新证据提议与采纳关单都被自己挡住。
         if str(r.get("src") or "").startswith("b-proposal-"):
+            continue
+        # 文员无板行检出行未认领（ready）同理不算活行覆盖
+        # （PR #195 审查 F1，判据正本 clerk_predicates.
+        # is_norow_check_row，本模块零依赖内联同形）：检出行
+        # 首扫即落，算覆盖则 B 级提议永不生成；已认领（doing）
+        # 有人接手判读，照常挡。
+        if (r.get("state") == "ready" and r.get("kind") == "check"
+                and re.fullmatch(r"ops-issue-norow-\d+",
+                                 str(r.get("src") or ""))):
             continue
         if r.get("state") in ("ready", "doing", "open", "claimed"):
             for v in (r.get("ref"), r.get("wo")):
@@ -2188,15 +2193,17 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                 or ob["streak"] < APPEAR_STREAK):
             continue
         if ob["kind"] == "close":
-            # A 级：稳定期满才出关单动作，带逐项回执；开关降 B 时
-            # 同条件只出提议动作（回滚口径，§9 Phase 3）。
+            # A 级：义务去抖满（APPEAR_STREAK，照旧不删）即出
+            # 关单动作带逐项回执，无稳定期观察（ops#526 板行
+            # 3780）；开关降 B 时同条件只出提议动作（回滚口径，
+            # §9 Phase 3）。
             ref = ob["target"]["ref"]
             contract = contracts_by_ref.get(ref) or {}
             _ok, _unk, detail = eval_all(
                 contract.get("close_when"), fx, now, ctx=ref,
                 board=board, gate_pr_evidence=True,
                 contracts=contracts)
-            receipt = close_receipt(ref, contract, detail, ob["streak"])
+            receipt = close_receipt(ref, contract, detail)
             if auto_close_mode == "B":
                 actions.append({"kind": "propose-close", "ref": ref,
                                 "rule": RULE_CLOSE_WHEN,
