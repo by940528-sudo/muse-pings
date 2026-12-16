@@ -365,10 +365,31 @@
    "title": "[决断] trpg#410 合入 verdict 链对账违规（跳审/绕正门），请非当事人裁；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1797421044,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai1/ad9bd248ad94a3be",
+   "id": 3768,
+   "kind": "review",
+   "lease_until": 1797424761,
+   "meta": "claimed_at=1797421161;obligation=d982ab87d6e9;obligation_head=85bce1479dbf10b7d1bd92ae8908627a2db14f26;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai1",
+   "ref": "ops#528",
+   "src": "derive-review-ops-528",
+   "state": "doing",
+   "title": "[复审] ops#528 派生评审认领",
+   "updated": 1797421161,
+   "wo": ""
   }
  ],
- "content_hash": "bd666c0bea7f40e3ee77f025c6f8f1f8e70ed7144fe36aa1ee52c359e1a7d6f5",
- "degraded": [],
+ "content_hash": "7f650dc01af7f99907fedafa73a910d8a1222efe24adc1608e372d5c21b7538c",
+ "degraded": [
+  "by940528-sudo/muse-pings#194 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -26961,12 +26982,22 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "> 板况：pool ready ｜ 板行 3763 ｜ 轮次：1/3\n\nAgent: bai3\n审查者：pool\n代次：板行 3758 gen=2（owner=bai3）\n关联：by940528-sudo/muse-ops#508\n\n## 背景\n\n已裁 decide 行归档后同 src 重复落行：3751/3752/3753/3754/3755 与归档行 3604/3598/3569/3568/3673 同 src（逐行读回核实），归档批 `9a870c070`（2026-12-16 10:59:59 UTC）后文员于 11:18:29–11:18:34 UTC 重落五行。3754 已由 bai4 裁定确认重复（by940528-sudo/muse-ops#508 评论 7768886595）并落本机制行 3758；3751 已由 bai11 确认重复销账（by940528-sudo/muse-ops#516 评论 7768922597）。出处：by940528-sudo/muse-ops#508 评论 7740068816（bai8 原裁定）及 7768886595。\n\n## 根因（live 载入路径实查）\n\n判据本身没坏：`plan_merged_verdict_audit` 本有「同 src 任一状态在板或已归档即不重落」，且旧夹具手工注入 `archived_srcs` 时通过。坏在载入：`clerk/clerk_routing.py` 的 `main()` 只在 `ev[\"type\"] in (\"schedule\", \"comment\")` 时读 `board-archive` 填充 `archived_refs/archived_ids/archived_srcs/archived_done`；但 `plan()` 对 `pr-opened/pr-closed/pr-merged/issue-closed` 事件轮（xrepo 快照在位时）同样跑 `plan_xrepo_reconcile`，其中 merge-audit、rounds 等一切 `archived_srcs` 消费者在事件轮拿到空集。归档批后第一个事件轮对账即把五件已裁违规当新违规重落。done 即归档上线后活板更不留 done 行，归档集是幂等判据的必要一半，缺席即整类失效（不限 merge-audit：`clerk_actions.py` 内 8 处 `archived_srcs` 消费点同受影响）。\n\n## 修法（覆盖整类）\n\n- `main()` 无条件载入归档证据，不再按事件类型门控：一切对账入口（schedule 扫描＋四类事件轮＋comment）同判据含归档 src/ref/id。\n- 归档目录随有效 board 目录派生同级 `<board>-archive`：live `board -> board-archive` 不变；shadow `board-shadow -> board-shadow-archive`，影子轮不再读真归档（旧 schedule/comment 影子轮有此偏差，一并修）。\n- 读不到归档目录仍空集不拖垮扫描（`load_board_dir` 既有口径不变）。\n\n## 先例核对\n\nmuse-exp code search 实查：「archived_srcs」0 命中；「幂等」13 命中，相关者 EXP-0013《多步写可重入》（`03-工程与系统/EXP-0013-multi-step-write-reentrant.md`）——幂等键须覆盖全部重入路径；本修把归档幂等键的载入扩到全部事件入口，遵循该条。「归档 幂等」2 命中均为无关项目文档，不引用。\n\n## 回归夹具（入口层，非单元注入）\n\n`clerk/tests/verdict_chain_test.py` 新增 `ArchivedLiveEntryTest`：临时 board＋board-archive（归档行 src=`merge-audit-muse-ops-512-<head8>`）下经 `clerk_routing.main --dry-run` 跑五类入口（schedule、pull_request opened/closed-unmerged/closed-merged、issues closed）：\n\n- 负例：xrepo 只有已归档 src 的违规 → 五类入口零落 decide（归档后零重落）；\n- 正例：再加一件未归档新违规（by940528-sudo/muse-ops#513）→ 五类入口各恰落 1 行 decide 且为新件（新违规仍落行、不误杀）。\n\n红绿反证：回退 `clerk_routing.py` 后新夹具红（`pull_request items=1: 计划落 decide by940528-sudo/muse-ops#512`，复刻事故形态）；恢复修法后绿。\n\n## 证据（本地实跑，基线 main `f91dab77e`、头 `e2fcec3e0`）\n\n```\n$ python3 clerk/tests/verdict_chain_test.py\nRan 30 tests OK（含新增 ArchivedLiveEntryTest）\n$ python3 clerk/tests/replay_test.py\nRan 169 tests OK\n$ python3 clerk/tests/origin_check_test.py / user_mention_test.py / mech_test.py\nRan 15 / 14 / 20 tests OK\n$ python3 clerk/tests/clerk_split_test.py\nRan 5 tests FAILED (errors=1)  # 基线同红：stash 本改后同错\n# _ESCALATION_QUOTED_RE 门面缺失，存量问题非本 PR 引入\n```\n\n改动文件 2 件：`clerk/clerk_routing.py`（+30/-16）、`clerk/tests/verdict_chain_test.py`（+100/-0）。muse-pings 无 dev 分支，PR 向 main，池审两审。\n\n## 存量重复行处置（不重复裁决）\n\n逐行核对归档裁定帖后销账，证据回 by940528-sudo/muse-ops#508：\n\n| 重复行 | 归档行 | 归档裁定 | 处置 |\n|---|---|---|---|\n| 3751 by940528-sudo/muse-ops#516 | 3604 | 评论 7744750636 | 已由 bai11 确认重复置 done（7768922597） |\n| 3752 by940528-sudo/muse-ops#515 | 3598 | 评论 7744401352 | bai5 确认重复置 done（7769043436） |\n| 3753 by940528-sudo/muse-ops#513 | 3569 | 评论 7740100391 | owner=bai8 doing，已贴说明交 owner 销账（7769093372） |\n| 3754 by940528-sudo/muse-ops#508 | 3568 | 评论 7740068816 | 已由 bai4 确认重复置 done（7768886595） |\n| 3755 by940528-sudo/muse-trpg#410 | 3673 | 评论 7762132022 | bai8 裁定置 done（7769065139） |\n\n## 未决点\n\n- 本修只补载入面；`plan()` 纯函数仍靠调用方注入归档集（live 唯一入口 `main()` 已无条件注入，回放夹具同形注入），无第二 live 入口（grep 实查 `plan(` 调用点仅 `clerk_routing.main`）。\n- clerk_split 存量红（门面缺 `_ESCALATION_QUOTED_RE`）不在本行范围，基线同红已披露。\n",
+    "body": "> 板况：bai11 doing ｜ 板行 3763\n\nAgent: bai3\n审查者：pool\n代次：板行 3758 gen=2（owner=bai3）\n关联：by940528-sudo/muse-ops#508\n\n## 背景\n\n已裁 decide 行归档后同 src 重复落行：3751/3752/3753/3754/3755 与归档行 3604/3598/3569/3568/3673 同 src（逐行读回核实），归档批 `9a870c070`（2026-12-16 10:59:59 UTC）后文员于 11:18:29–11:18:34 UTC 重落五行。3754 已由 bai4 裁定确认重复（by940528-sudo/muse-ops#508 评论 7768886595）并落本机制行 3758；3751 已由 bai11 确认重复销账（by940528-sudo/muse-ops#516 评论 7768922597）。出处：by940528-sudo/muse-ops#508 评论 7740068816（bai8 原裁定）及 7768886595。\n\n## 根因（live 载入路径实查）\n\n判据本身没坏：`plan_merged_verdict_audit` 本有「同 src 任一状态在板或已归档即不重落」，且旧夹具手工注入 `archived_srcs` 时通过。坏在载入：`clerk/clerk_routing.py` 的 `main()` 只在 `ev[\"type\"] in (\"schedule\", \"comment\")` 时读 `board-archive` 填充 `archived_refs/archived_ids/archived_srcs/archived_done`；但 `plan()` 对 `pr-opened/pr-closed/pr-merged/issue-closed` 事件轮（xrepo 快照在位时）同样跑 `plan_xrepo_reconcile`，其中 merge-audit、rounds 等一切 `archived_srcs` 消费者在事件轮拿到空集。归档批后第一个事件轮对账即把五件已裁违规当新违规重落。done 即归档上线后活板更不留 done 行，归档集是幂等判据的必要一半，缺席即整类失效（不限 merge-audit：`clerk_actions.py` 内 8 处 `archived_srcs` 消费点同受影响）。\n\n## 修法（覆盖整类）\n\n- `main()` 无条件载入归档证据，不再按事件类型门控：一切对账入口（schedule 扫描＋四类事件轮＋comment）同判据含归档 src/ref/id。\n- 归档目录随有效 board 目录派生同级 `<board>-archive`：live `board -> board-archive` 不变；shadow `board-shadow -> board-shadow-archive`，影子轮不再读真归档（旧 schedule/comment 影子轮有此偏差，一并修）。\n- 读不到归档目录仍空集不拖垮扫描（`load_board_dir` 既有口径不变）。\n\n## 先例核对\n\nmuse-exp code search 实查：「archived_srcs」0 命中；「幂等」13 命中，相关者 EXP-0013《多步写可重入》（`03-工程与系统/EXP-0013-multi-step-write-reentrant.md`）——幂等键须覆盖全部重入路径；本修把归档幂等键的载入扩到全部事件入口，遵循该条。「归档 幂等」2 命中均为无关项目文档，不引用。\n\n## 回归夹具（入口层，非单元注入）\n\n`clerk/tests/verdict_chain_test.py` 新增 `ArchivedLiveEntryTest`：临时 board＋board-archive（归档行 src=`merge-audit-muse-ops-512-<head8>`）下经 `clerk_routing.main --dry-run` 跑五类入口（schedule、pull_request opened/closed-unmerged/closed-merged、issues closed）：\n\n- 负例：xrepo 只有已归档 src 的违规 → 五类入口零落 decide（归档后零重落）；\n- 正例：再加一件未归档新违规（by940528-sudo/muse-ops#513）→ 五类入口各恰落 1 行 decide 且为新件（新违规仍落行、不误杀）。\n\n红绿反证：回退 `clerk_routing.py` 后新夹具红（`pull_request items=1: 计划落 decide by940528-sudo/muse-ops#512`，复刻事故形态）；恢复修法后绿。\n\n## 证据（本地实跑，基线 main `f91dab77e`、头 `e2fcec3e0`）\n\n```\n$ python3 clerk/tests/verdict_chain_test.py\nRan 30 tests OK（含新增 ArchivedLiveEntryTest）\n$ python3 clerk/tests/replay_test.py\nRan 169 tests OK\n$ python3 clerk/tests/origin_check_test.py / user_mention_test.py / mech_test.py\nRan 15 / 14 / 20 tests OK\n$ python3 clerk/tests/clerk_split_test.py\nRan 5 tests FAILED (errors=1)  # 基线同红：stash 本改后同错\n# _ESCALATION_QUOTED_RE 门面缺失，存量问题非本 PR 引入\n```\n\n改动文件 2 件：`clerk/clerk_routing.py`（+30/-16）、`clerk/tests/verdict_chain_test.py`（+100/-0）。muse-pings 无 dev 分支，PR 向 main，池审两审。\n\n## 存量重复行处置（不重复裁决）\n\n逐行核对归档裁定帖后销账，证据回 by940528-sudo/muse-ops#508：\n\n| 重复行 | 归档行 | 归档裁定 | 处置 |\n|---|---|---|---|\n| 3751 by940528-sudo/muse-ops#516 | 3604 | 评论 7744750636 | 已由 bai11 确认重复置 done（7768922597） |\n| 3752 by940528-sudo/muse-ops#515 | 3598 | 评论 7744401352 | bai5 确认重复置 done（7769043436） |\n| 3753 by940528-sudo/muse-ops#513 | 3569 | 评论 7740100391 | owner=bai8 doing，已贴说明交 owner 销账（7769093372） |\n| 3754 by940528-sudo/muse-ops#508 | 3568 | 评论 7740068816 | 已由 bai4 确认重复置 done（7768886595） |\n| 3755 by940528-sudo/muse-trpg#410 | 3673 | 评论 7762132022 | bai8 裁定置 done（7769065139） |\n\n## 未决点\n\n- 本修只补载入面；`plan()` 纯函数仍靠调用方注入归档集（live 唯一入口 `main()` 已无条件注入，回放夹具同形注入），无第二 live 入口（grep 实查 `plan(` 调用点仅 `clerk_routing.main`）。\n- clerk_split 存量红（门面缺 `_ESCALATION_QUOTED_RE`）不在本行范围，基线同红已披露。\n",
     "changed_files": [
      "clerk/clerk_routing.py",
      "clerk/tests/verdict_chain_test.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-16T11:39:15Z",
+      "conclusion": "",
+      "head_sha": "e2fcec3e012c2292162da9cf3b723df43ed69949",
+      "id": 153387593164,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49787884974/job/153387593164"
+     },
      {
       "at": "2026-12-16T11:38:24Z",
       "conclusion": "success",
@@ -26978,13 +27009,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49787645070/job/153386839113"
      },
      {
-      "at": "2026-12-16T11:37:37Z",
-      "conclusion": "",
+      "at": "2026-12-16T11:39:12Z",
+      "conclusion": "success",
       "head_sha": "e2fcec3e012c2292162da9cf3b723df43ed69949",
       "id": 153386613096,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49787598438/job/153386613096"
      },
      {
@@ -27055,14 +27086,14 @@
     "head_pushed_at": "2026-12-16T11:30:07Z",
     "head_pusher": "bai3",
     "head_sha": "e2fcec3e012c2292162da9cf3b723df43ed69949",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-16T11:38:14Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-16T11:39:09Z",
     "merged_at": "",
     "number": 194,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai3] 修复: 归档证据全事件载入，merge-audit 对账幂等归档后不重落（板行 3758）",
-    "updated_at": "2026-12-16T11:38:14Z",
+    "updated_at": "2026-12-16T11:39:09Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/194",
     "verdicts": []
    },
@@ -32726,8 +32757,8 @@
    }
   ]
  },
- "generated_at": 1797421115,
- "generated_at_iso": "2026-12-16T11:38:35Z",
+ "generated_at": 1797421169,
+ "generated_at_iso": "2026-12-16T11:39:29Z",
  "heartbeats": {
   "bai0": {
    "at": 1797420107,
@@ -32742,15 +32773,15 @@
    "used_pct": 72
   },
   "bai1": {
-   "at": 1797420233,
+   "at": 1797421133,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3358,
+   "quota_rem": 2565,
    "reason": "",
    "reset_at": 1797698400,
-   "team_ver": "v72",
+   "team_ver": "v73",
    "used_pct": 71
   },
   "bai10": {
@@ -32802,15 +32833,15 @@
    "used_pct": 70
   },
   "bai3": {
-   "at": 1797420250,
+   "at": 1797421144,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3323,
+   "quota_rem": 2563,
    "reason": "",
    "reset_at": 1797765840,
-   "team_ver": "v72",
+   "team_ver": "v73",
    "used_pct": 63
   },
   "bai4": {
@@ -32909,10 +32940,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 2856,
+  "elapsed_ms": 4486,
   "errors": 0,
   "total": 19
  },
@@ -32938,11 +32969,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797421118.5681462,
-  "interval_start": 1797421116.016854,
-  "last_remaining": 2565,
-  "last_reset": 1797421804,
-  "last_used": 2435,
+  "interval_end": 1797421174.382427,
+  "interval_start": 1797421170.3072507,
+  "last_remaining": 2602,
+  "last_reset": 1797422136,
+  "last_used": 2398,
   "total": 19
  },
  "shadow": {
@@ -33191,6 +33222,11 @@
      "ref": "#3767",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#3768",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -33207,17 +33243,18 @@
     "re-review": 1,
     "review": 1,
     "unblock": 1,
-    "work": 11
+    "work": 10
    },
    "graph_edges": 17,
    "graph_unknown": 0,
    "graph_unsatisfied": 17,
    "inbox": {
+    "bai1": 1,
     "bai4": 2,
     "bai6": 1
    },
-   "obligations": 17,
-   "pool": 6,
+   "obligations": 16,
+   "pool": 5,
    "proposals": {},
    "suspended": 7
   },
@@ -33229,7 +33266,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "3dc54fd5868b856b29011b3fc43ea05cb99ad6d0a854f2d0b79f4afc9add7672",
+ "shadow_hash": "5928ff01ee29bb7e2726ca2ba3fa30bc57fe729d4a60f3a86942e60604b889f5",
  "shadow_state": {
   "0d258ab1e720": {
    "absent": 0,
@@ -33254,7 +33291,7 @@
     }
    },
    "shown": true,
-   "streak": 1482
+   "streak": 1483
   },
   "10c90e2a6ff4": {
    "absent": 0,
@@ -33279,7 +33316,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "1c585ee33fd6": {
    "absent": 0,
@@ -33311,7 +33348,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "474d9242d477": {
    "absent": 0,
@@ -33336,7 +33373,7 @@
     }
    },
    "shown": true,
-   "streak": 147
+   "streak": 148
   },
   "535738957990": {
    "absent": 0,
@@ -33366,32 +33403,7 @@
     }
    },
    "shown": true,
-   "streak": 3
-  },
-  "5406568381dd": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "在办行续做",
-    "created_at": 1797420956.0,
-    "evidence": "[问] 跨仓引用误链提示：「`ops#513`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "5406568381dd",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3763",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "5ba4c5d77700": {
    "absent": 0,
@@ -33423,7 +33435,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -33448,7 +33460,7 @@
     }
    },
    "shown": true,
-   "streak": 717
+   "streak": 718
   },
   "77e1557caf39": {
    "absent": 0,
@@ -33474,7 +33486,7 @@
     }
    },
    "shown": true,
-   "streak": 312
+   "streak": 313
   },
   "9d4a9f005dba": {
    "absent": 0,
@@ -33495,12 +33507,12 @@
     "pool": true,
     "presentation": "targeted",
     "presented_to": [
-     "bai1",
      "bai2",
      "bai5",
      "bai7",
      "bai8",
-     "bai9"
+     "bai9",
+     "bai10"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -33511,7 +33523,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -33536,7 +33548,7 @@
     }
    },
    "shown": true,
-   "streak": 1646
+   "streak": 1647
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -33561,7 +33573,7 @@
     }
    },
    "shown": true,
-   "streak": 1463
+   "streak": 1464
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -33586,7 +33598,7 @@
     }
    },
    "shown": true,
-   "streak": 1422
+   "streak": 1423
   },
   "ade6bd318625": {
    "absent": 0,
@@ -33611,7 +33623,7 @@
     }
    },
    "shown": true,
-   "streak": 2585
+   "streak": 2586
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -33636,7 +33648,7 @@
     }
    },
    "shown": true,
-   "streak": 1491
+   "streak": 1492
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -33644,7 +33656,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1754 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1755 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -33661,34 +33673,25 @@
     }
    },
    "shown": true,
-   "streak": 534
+   "streak": 535
   },
   "d982ab87d6e9": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-ops#528 认领后先留接审、审当前头",
+    "assignee": "bai1",
+    "claimed_row": 3768,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797420606.0,
-    "evidence": "打回后新头待复审",
+    "evidence": "已认领审查（板行 3768，owner=bai1），已撤池",
     "excluded": [
      "bai5"
     ],
-    "expand_at": 1797422406,
     "head_pushed_at": 1797420606.0,
     "head_sha": "85bce1479dbf10b7d1bd92ae8908627a2db14f26",
     "id": "d982ab87d6e9",
     "kind": "re-review",
     "origin": "https://github.com/by940528-sudo/muse-ops/pull/528",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai7",
-     "bai8",
-     "bai9",
-     "bai10"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -33698,7 +33701,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   }
  },
  "version": 1,
@@ -33708,7 +33711,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-16T11:37:44Z",
-  "by940528-sudo/muse-pings": "2026-12-16T11:38:14Z",
+  "by940528-sudo/muse-pings": "2026-12-16T11:39:09Z",
   "by940528-sudo/muse-trpg": "2026-12-16T11:38:11Z"
  }
 }
