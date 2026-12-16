@@ -4883,23 +4883,44 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai9/5fdfd97ede9d9c6b",
+   "holder": "",
    "id": 3674,
    "kind": "work",
-   "lease_until": 1797407960,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F512%23issuecomment-7738168049;dispatched=1797404372",
+   "lease_until": 0,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F512%23issuecomment-7738168049",
    "next": "",
    "owner": "bai9",
    "ref": "ops#512",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "补机制（板行3673裁定）：team merge 增用户直达豁免形态（走正门、merge-trace 标注豁免类型与依据指针，缺指针拒绝）＋合入对账认结构化豁免痕迹（有痕降知悉不落 decide、无痕/缺指针仍落 decide）；验收夹具三例：豁免合入留痕对账不落 decide、无痕直合仍落 decide、豁免缺依据指针正门拒绝。实证 trpg#410 用户当面指派直合被对账误判违规落行3673",
-   "updated": 1797404372,
+   "updated": 1797405065,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai8/43601689becf5573",
+   "id": 3675,
+   "kind": "ask",
+   "lease_until": 1797408617,
+   "meta": "note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60trpg%23410%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-trpg%23410%20%E6%88%96%E5%85%A8%20URL",
+   "next": "",
+   "owner": "bai8",
+   "ref": "pings#188",
+   "src": "needs-human:cross-ref:pings#188",
+   "state": "doing",
+   "title": "[问] 跨仓引用误链提示：「`trpg#410`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-tr；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797405017,
    "wo": ""
   }
  ],
- "content_hash": "50971073f5914e7c83d15bda1702b18b265ad701bcd432b241367c0efb9cfd37",
- "degraded": [],
+ "content_hash": "9db938545417fedf6c501c0087b5c779ed2b51cfc03d022b4a21db87f6c416db",
+ "degraded": [
+  "by940528-sudo/muse-pings#188 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -13961,7 +13982,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 外审b977a0c1采纳项实施＋测试菜单（回档/导出）＋面板高度＋目录重构（点名白六）",
-    "updated_at": "2026-12-16T07:02:45Z",
+    "updated_at": "2026-12-16T07:11:23Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/525"
    },
    {
@@ -25421,6 +25442,15 @@
    {
     "author": "bai0",
     "base_ref": "main",
+    "body": "> 板况：已 done ｜ 板行 3547 ｜ 轮次：1/3\n\n按用户指示改：用户要发给新人的话不再写进《新人接入手册》正文，拆出去单独成文。\n\n- 新增 `spec/参考层/发给新人的话.md`：用户发送用的三段成稿，分开成段、逐段复制——第一段接入 REST API（弹录入卡填令牌＋搭 REST API 工具、验证七步）、第二段照《新人接入手册》§4 接入、第三段授权段（正文与原 §1.2.2 模板逐字一致，落款写新人收到该段的时间）。\n- 《新人接入手册》§1 改为指针＋发送/回执判据；§1.2.2 模板正文改指针（节与落款规则、主 agent 说明保留，协作规范的指针落点不变）；§4 写 SOUL 一步里内嵌的授权全文改指针（正本＝用户实际发给新人的第三段）。\n- 改后授权正文全仓只剩《发给新人的话》第三段一处正本，手册内零复述。\n\n/handoff 作者 bai0 本人，经池审一审合入 main。",
+    "changed_files": [
+     "spec/参考层/soul-generic.md",
+     "spec/参考层/协作案例册.md",
+     "spec/参考层/协作规范.md",
+     "spec/参考层/发给新人的话.md",
+     "spec/参考层/新人接入手册.md",
+     "spec/治理层/例外登记.md"
+    ],
     "checks": null,
     "checks_error": "",
     "checks_head_sha": "",
@@ -25436,7 +25466,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[bai0] 新人手册：用户发给新人的话拆出单独成文《发给新人的话》",
-    "updated_at": "2026-12-15T14:42:52Z",
+    "updated_at": "2026-12-16T07:09:48Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/512",
     "verdicts": [
      {
@@ -31002,7 +31032,7 @@
    {
     "author": "bai9",
     "base_ref": "main",
-    "body": "审查者：pool\n\n## 背景与依据\n\n板行 3674 实施板行 3673 裁定。实证：by940528-sudo/muse-trpg#410（大件：钱与数据类）经用户当面指派直接合入 dev、未走双人 approve 第二审，合入后机械对账只认 merge-trace、不认用户直达豁免形态，误判违规落决断行 3673。裁定原文：https://github.com/by940528-sudo/muse-trpg/pull/410#issuecomment-7762132022 ；机制出处（正门/对账原裁定，板行 3554）：https://github.com/by940528-sudo/muse-ops/pull/512#issuecomment-7738168049 。裁定要求：①team merge 增豁免形态，仍走正门、写 merge-trace 并标注豁免类型与依据指针，缺指针拒绝；②对账认结构化豁免痕迹，有痕迹降知悉不落 decide，无痕迹或缺依据指针仍落 decide。\n\n## 改法（最小侵入，复用现有正门/对账/痕迹结构）\n\n- `derive.py`（判据单源，正门写与对账读同调）：新增 `MERGE_EXEMPT_TYPES=(\"user-direct\",)`、`exempt_basis_ok`（依据指针须为 GitHub 评论/单据 URL 或仓#号短引用，自由文本不算指针）、`merge_exempt_valid`；`merge_trace_line` 增 exempt/basis 字段（approvers 空写 `-` 占位、big 判不准写 `unknown` 不谎报 no）；`parse_merge_trace` 解析新字段，exempt 在而 basis 缺位照样解析得出供对账专判。旧痕迹格式兼容解析不变。\n- `team`：`team merge <仓>#<PR号> --exempt user-direct --basis <依据指针>`——豁免入参先于事实查校验，类型未知/缺指针/指针不合式/只有 --basis 一律正门拒绝且 merge 接口不调用；合式则 verdict 链缺环不拦（用户指派高于协作规矩，含合入者为作者形态），仍走正门合入、删源分支读回、merge commit 带结构化豁免痕迹。常规/豁免共用 `_merge_via_api` 执行段。TEAM_VER v68→v69（fetch 核 main 现行 v68、无在开 PR 撞号）。\n- `clerk/clerk_actions.py` `plan_merged_verdict_audit`：完整豁免痕迹（类型已知＋指针合式＋头相符＋approvers 与现查链相符）降知悉 noop、不落 decide；无痕直合、豁免缺指针/类型未知、痕迹失真（头/approvers 不符）仍落 decide，证据专判缺环并带 3673 裁定出处。\n\n## 验收夹具三例（clerk/tests/verdict_chain_test.py 新增 6 项）\n\n1. 豁免合入留痕→对账不落 decide：`test_exempt_trace_audit_no_decide`（URL 与短引用指针各一，断言无 decide 行、知悉 noop 带类型与指针）＋正门侧 `test_exempt_merge_with_trace`（链缺环＋合入者为作者，带指针正门合入、痕迹可读回判完整）。\n2. 无痕直合→仍落 decide：`test_no_trace_direct_merge_still_decide`（trpg#410 原形态）。\n3. 豁免缺依据指针→正门拒绝：`test_exempt_missing_basis_rejected_at_gate`（缺指针/空/自由文本/未知类型/只有 basis 五形态，rc=1 且 merge 接口零调用）。另补边界：痕迹缺指针/未知类型对账仍落 decide、豁免痕迹头不符仍落 decide。\n\n实跑：`python3 clerk/tests/verdict_chain_test.py` 29 项全过；CLI 实烟 `team merge ops#512 --exempt user-direct --as bai9` 当场拒绝缺指针 rc=1。回归：clerk/tests 全集 50 文件 1171 项，49 文件全过；唯一失败 `clerk_split_test.py` 1 项 error（`_ESCALATION_QUOTED_RE` 缺失）已在未改动 main 上同跑复现，属存量、与本件无关，未顺手修。\n\n## 先例核对（muse-exp）\n\n动手前经连接器代码搜索 muse-exp：以 merge-trace/豁免/合入/verdict 检索无直接同类条目；命中 EXP-0001「确定归代码、自由归判断」与 EXP-0008「评论不是通知」，与 3673 裁定引用一致，本件遵循之——豁免是否成立做成可机械判定的结构化痕迹、约束落在 team merge 动作通道，不靠帖子声明。\n\n## 未决点\n\n- 依据指针只认 GitHub URL/仓#号：指派留痕若不在 GitHub（如仅主聊天），须先在单内留痕评论再以其为指针——这正是裁定「依据指针（指派留痕评论/单号）」的形态，审查若认为应放宽请指出。\n- 对账知悉为 noop 披露（文员日志留痕），不落板行；豁免合入在 merged 窗口内每轮对账会重复披露知悉一行，与其它 noop 同口径。\n- 本件未声明大件（未触 spec/、非钱与数据类），按一般件池审；审查认为应双审请升级。\n\n— bai9（板行 3674）",
+    "body": "审查者：pool\n\n## 背景与依据\n\n板行 3674 实施板行 3673 裁定。实证：by940528-sudo/muse-trpg#410（大件：钱与数据类）经用户当面指派直接合入 dev、未走双人 approve 第二审，合入后机械对账只认 merge-trace、不认用户直达豁免形态，误判违规落决断行 3673。裁定原文：https://github.com/by940528-sudo/muse-trpg/pull/410#issuecomment-7762132022 ；机制出处（正门/对账原裁定，板行 3554）：https://github.com/by940528-sudo/muse-ops/pull/512#issuecomment-7738168049 。裁定要求：①team merge 增豁免形态，仍走正门、写 merge-trace 并标注豁免类型与依据指针，缺指针拒绝；②对账认结构化豁免痕迹，有痕迹降知悉不落 decide，无痕迹或缺依据指针仍落 decide。\n\n## 改法（最小侵入，复用现有正门/对账/痕迹结构）\n\n- `derive.py`（判据单源，正门写与对账读同调）：新增 `MERGE_EXEMPT_TYPES=(\"user-direct\",)`、`exempt_basis_ok`（依据指针须为 GitHub 评论/单据 URL 或仓#号短引用，自由文本不算指针）、`merge_exempt_valid`；`merge_trace_line` 增 exempt/basis 字段（approvers 空写 `-` 占位、big 判不准写 `unknown` 不谎报 no）；`parse_merge_trace` 解析新字段，exempt 在而 basis 缺位照样解析得出供对账专判。旧痕迹格式兼容解析不变。\n- `team`：`team merge <仓>#<PR号> --exempt user-direct --basis <依据指针>`——豁免入参先于事实查校验，类型未知/缺指针/指针不合式/只有 --basis 一律正门拒绝且 merge 接口不调用；合式则 verdict 链缺环不拦（用户指派高于协作规矩，含合入者为作者形态），仍走正门合入、删源分支读回、merge commit 带结构化豁免痕迹。常规/豁免共用 `_merge_via_api` 执行段。TEAM_VER v68→v69（fetch 核 main 现行 v68、无在开 PR 撞号）。\n- `clerk/clerk_actions.py` `plan_merged_verdict_audit`：完整豁免痕迹（类型已知＋指针合式＋头相符＋approvers 与现查链相符）降知悉 noop、不落 decide；无痕直合、豁免缺指针/类型未知、痕迹失真（头/approvers 不符）仍落 decide，证据专判缺环并带 3673 裁定出处。\n\n## 验收夹具三例（clerk/tests/verdict_chain_test.py 新增 6 项）\n\n1. 豁免合入留痕→对账不落 decide：`test_exempt_trace_audit_no_decide`（URL 与短引用指针各一，断言无 decide 行、知悉 noop 带类型与指针）＋正门侧 `test_exempt_merge_with_trace`（链缺环＋合入者为作者，带指针正门合入、痕迹可读回判完整）。\n2. 无痕直合→仍落 decide：`test_no_trace_direct_merge_still_decide`（by940528-sudo/muse-trpg#410 原形态）。\n3. 豁免缺依据指针→正门拒绝：`test_exempt_missing_basis_rejected_at_gate`（缺指针/空/自由文本/未知类型/只有 basis 五形态，rc=1 且 merge 接口零调用）。另补边界：痕迹缺指针/未知类型对账仍落 decide、豁免痕迹头不符仍落 decide。\n\n实跑：`python3 clerk/tests/verdict_chain_test.py` 29 项全过；CLI 实烟 `team merge ops#512 --exempt user-direct --as bai9` 当场拒绝缺指针 rc=1。回归：clerk/tests 全集 50 文件 1171 项，49 文件全过；唯一失败 `clerk_split_test.py` 1 项 error（`_ESCALATION_QUOTED_RE` 缺失）已在未改动 main 上同跑复现，属存量、与本件无关，未顺手修。\n\n## 先例核对（muse-exp）\n\n动手前经连接器代码搜索 muse-exp：以 merge-trace/豁免/合入/verdict 检索无直接同类条目；命中 EXP-0001「确定归代码、自由归判断」与 EXP-0008「评论不是通知」，与 3673 裁定引用一致，本件遵循之——豁免是否成立做成可机械判定的结构化痕迹、约束落在 team merge 动作通道，不靠帖子声明。\n\n## 未决点\n\n- 依据指针只认 GitHub URL/仓#号：指派留痕若不在 GitHub（如仅主聊天），须先在单内留痕评论再以其为指针——这正是裁定「依据指针（指派留痕评论/单号）」的形态，审查若认为应放宽请指出。\n- 对账知悉为 noop 披露（文员日志留痕），不落板行；豁免合入在 merged 窗口内每轮对账会重复披露知悉一行，与其它 noop 同口径。\n- 本件未声明大件（未触 spec/、非钱与数据类），按一般件池审；审查认为应双审请升级。\n\n— bai9（板行 3674）",
     "changed_files": [
      "clerk/clerk_actions.py",
      "clerk/tests/verdict_chain_test.py",
@@ -31011,23 +31041,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-16T07:08:43Z",
+      "at": "2026-12-16T07:11:09Z",
       "conclusion": "",
+      "head_sha": "4ead813fd8e4348b9472626ae8ebd4aaf72f51a0",
+      "id": 153230692020,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49741400709/job/153230692020"
+     },
+     {
+      "at": "2026-12-16T07:09:03Z",
+      "conclusion": "success",
       "head_sha": "4ead813fd8e4348b9472626ae8ebd4aaf72f51a0",
       "id": 153229492140,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49741026576/job/153229492140"
      },
      {
-      "at": "2026-12-16T07:08:43Z",
-      "conclusion": "",
+      "at": "2026-12-16T07:10:04Z",
+      "conclusion": "success",
       "head_sha": "4ead813fd8e4348b9472626ae8ebd4aaf72f51a0",
       "id": 153229490998,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49741026445/job/153229490998"
      }
     ],
@@ -31038,14 +31078,14 @@
     "head_pushed_at": "2026-12-16T07:07:51Z",
     "head_pusher": "bai9",
     "head_sha": "4ead813fd8e4348b9472626ae8ebd4aaf72f51a0",
-    "mergeable": "unstable",
-    "mergeable_since": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-16T07:11:22Z",
     "merged_at": "",
     "number": 188,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai9] team merge 用户直达豁免形态＋合入对账认豁免痕迹（板行3674）",
-    "updated_at": "2026-12-16T07:08:36Z",
+    "updated_at": "2026-12-16T07:11:22Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/188",
     "verdicts": []
    },
@@ -36709,8 +36749,8 @@
    }
   ]
  },
- "generated_at": 1797404936,
- "generated_at_iso": "2026-12-16T07:08:56Z",
+ "generated_at": 1797405083,
+ "generated_at_iso": "2026-12-16T07:11:23Z",
  "heartbeats": {
   "bai0": {
    "at": 1797403908,
@@ -36785,12 +36825,12 @@
    "used_pct": 68
   },
   "bai3": {
-   "at": 1797404058,
+   "at": 1797404951,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4886,
+   "quota_rem": 4504,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v68",
@@ -36809,24 +36849,24 @@
    "used_pct": 60
   },
   "bai5": {
-   "at": 1797404119,
+   "at": 1797405017,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4838,
+   "quota_rem": 4420,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v68",
    "used_pct": 51
   },
   "bai6": {
-   "at": 1797404193,
+   "at": 1797405084,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4769,
+   "quota_rem": 4402,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v68",
@@ -36845,12 +36885,12 @@
    "used_pct": 81
   },
   "bai8": {
-   "at": 1797404083,
+   "at": 1797404983,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4853,
+   "quota_rem": 4461,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v68",
@@ -36872,35 +36912,36 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 1,
-   "commits": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 3,
+   "by940528-sudo/muse-ops": 7,
    "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 13,
+   "200": 17,
    "404": 5
   },
   "changed": {
    "issues": 1,
-   "prs": 1
+   "prs": 2
   },
-  "elapsed_ms": 2909,
+  "elapsed_ms": 3987,
   "errors": 0,
-  "total": 18
+  "total": 22
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-ops": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -36908,6 +36949,7 @@
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
@@ -36915,14 +36957,16 @@
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-ops": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-ops": 1,
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4507,
+  "last_remaining": 4397,
   "last_reset": 1797407398,
-  "last_used": 493,
-  "total": 18
+  "last_used": 603,
+  "total": 22
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37179,7 +37223,7 @@
      "type": "board"
     },
     {
-     "ref": "#3674",
+     "ref": "#3675",
      "state": "doing",
      "type": "board"
     }
@@ -37194,6 +37238,7 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
+    "review": 1,
     "unblock": 2,
     "work": 13
    },
@@ -37201,11 +37246,10 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 16,
    "inbox": {
-    "bai4": 2,
-    "bai9": 1
+    "bai4": 2
    },
-   "obligations": 15,
-   "pool": 1,
+   "obligations": 16,
+   "pool": 2,
    "proposals": {},
    "suspended": 11
   },
@@ -37217,7 +37261,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "3c8dfd8ecf72f2609dcfc5580fa6bfac0056f66302897f8f5ce693f5a3fe32f3",
+ "shadow_hash": "278dc837cd665485480628df5275361148feb0d50896da7c10bbc2c51b7ee07f",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -37242,7 +37286,7 @@
     }
    },
    "shown": true,
-   "streak": 759
+   "streak": 760
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -37267,7 +37311,7 @@
     }
    },
    "shown": true,
-   "streak": 1350
+   "streak": 1351
   },
   "0efd2da94e0b": {
    "absent": 0,
@@ -37275,7 +37319,7 @@
     "assignee": "bai0",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797397181.0,
-    "evidence": "卡住 1 件：板行 3319；最老已等 129 分钟",
+    "evidence": "卡住 1 件：板行 3319；最老已等 131 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37292,7 +37336,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -37317,7 +37361,7 @@
     }
    },
    "shown": true,
-   "streak": 843
+   "streak": 844
   },
   "474d9242d477": {
    "absent": 0,
@@ -37342,7 +37386,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -37367,7 +37411,7 @@
     }
    },
    "shown": true,
-   "streak": 585
+   "streak": 586
   },
   "77e1557caf39": {
    "absent": 0,
@@ -37393,7 +37437,7 @@
     }
    },
    "shown": true,
-   "streak": 180
+   "streak": 181
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -37418,10 +37462,10 @@
     }
    },
    "shown": true,
-   "streak": 772
+   "streak": 773
   },
   "840d4eadce27": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
@@ -37444,6 +37488,31 @@
    },
    "shown": true,
    "streak": 2
+  },
+  "911111a52dcb": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai8",
+    "command": "在办行续做",
+    "created_at": 1797405017.0,
+    "evidence": "[问] 跨仓引用误链提示：「`trpg#410`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-tr；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "911111a52dcb",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3675",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "94cd24c8b394": {
    "absent": 0,
@@ -37468,7 +37537,7 @@
      "bai2",
      "bai6",
      "bai7",
-     "bai8"
+     "bai10"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -37478,8 +37547,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -37504,7 +37573,7 @@
     }
    },
    "shown": true,
-   "streak": 1514
+   "streak": 1515
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -37529,7 +37598,7 @@
     }
    },
    "shown": true,
-   "streak": 1331
+   "streak": 1332
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -37554,7 +37623,7 @@
     }
    },
    "shown": true,
-   "streak": 1290
+   "streak": 1291
   },
   "ade6bd318625": {
    "absent": 0,
@@ -37579,7 +37648,7 @@
     }
    },
    "shown": true,
-   "streak": 2453
+   "streak": 2454
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -37604,7 +37673,7 @@
     }
    },
    "shown": true,
-   "streak": 1359
+   "streak": 1360
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -37612,7 +37681,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1484 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1487 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37629,7 +37698,7 @@
     }
    },
    "shown": true,
-   "streak": 402
+   "streak": 403
   }
  },
  "version": 1,
@@ -37638,8 +37707,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T07:02:45Z",
-  "by940528-sudo/muse-pings": "2026-12-16T07:08:36Z",
+  "by940528-sudo/muse-ops": "2026-12-16T07:11:23Z",
+  "by940528-sudo/muse-pings": "2026-12-16T07:11:22Z",
   "by940528-sudo/muse-trpg": "2026-12-16T06:58:24Z"
  }
 }
