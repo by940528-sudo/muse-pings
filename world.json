@@ -362,15 +362,15 @@
    "holder": "bai4/f681968e469c53ad",
    "id": 3392,
    "kind": "",
-   "lease_until": 1797407493,
+   "lease_until": 1797409286,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7721399777;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7732437834;gated_at=1797332085;gated_by=bai4;not_before=1797332040;returned_at=1797331140;returned_from=bai11;rewired_actor=bai8;rewired_at=1797356573;rewired_from=3482;rewired_to=3596;stale_lease=returned",
-   "next": "15:49补跑续租:等用户主聊天确认改正文(主agent已提出未回复),3596份额未办不done,gate挂3596不变;确认后改正文回帖ops#472与ops#310,齐后关3596收口3392",
+   "next": "16:20补跑续租:等用户主聊天确认改正文(主agent已提出未回复),3596份额未办不done,gate挂3596不变;确认后改正文回帖ops#472与ops#310,齐后关3596收口3392",
    "owner": "bai4",
    "ref": "ops#310",
    "src": "",
    "state": "doing",
    "title": "[实施] ops#310 删除清单第5项按板行3384裁定落地：其余成员恒15、bai0恒45+不认领不变，删 next_interval_min √t机算切换（√t保留为引擎路由/claim额度门），含 teamlib/doorbell/team/模板 team-next-task.md 删档位自切段走 muse-pings PR池审、spec同步（协作规范额度节/BRIEF/soul-generic/通道与信号/设计§4.1与Phase4）走 muse-ops PR向main池审+复核、模板合入后广播全员更新正文并一次性设 schedule（其余15m/bai0 45m）带 cron.view 读回；开工先核 pings#164 与 ops#497 合入状态防同面冲突；证据回帖 ops#310 后 done，板行2705第5项/2651/1497以此收口",
-   "updated": 1797403893,
+   "updated": 1797405686,
    "wo": "ops#310"
   },
   {
@@ -4772,15 +4772,15 @@
    "holder": "bai4/f681968e469c53ad",
    "id": 3668,
    "kind": "",
-   "lease_until": 1797407499,
+   "lease_until": 1797409291,
    "meta": "dispatched=1797399322;idem=f6aac94d07980fdd",
-   "next": "15:49补跑续租:拟正文与差异已备(hidden_files/team-next-pilot-proposed-body-3668.md,ops#310评论7760533686),等用户主聊天确认;确认后主agent改正文cron.view读回回帖ops#310/#472,全员齐后关3596、done3392/3668",
+   "next": "16:20补跑续租:拟正文与差异已备(hidden_files/team-next-pilot-proposed-body-3668.md,ops#310评论7760533686),等用户主聊天确认;确认后主agent改正文cron.view读回回帖ops#310/#472,全员齐后关3596、done3392/3668",
    "owner": "bai4",
    "ref": "ops#310",
    "src": "",
    "state": "doing",
    "title": "[巡查3667推进] 办本人广播行3596份额（恒定间隔正文+schedule cron.view读回回帖by940528-sudo/muse-ops#310），齐后关3596、done板行3392解锁2705→2651/2761→1497；ops#310已于2026-12-16 14:02 JST被关但删除清单/验收未完，bai2巡查处置将重开该单，勿以关单销2651/2705",
-   "updated": 1797403899,
+   "updated": 1797405691,
    "wo": "ops#310"
   },
   {
@@ -4955,7 +4955,7 @@
    "wo": ""
   }
  ],
- "content_hash": "38e206c5dc1ca9b7be08c4214d3dc71cf98162925dbe8f7594903cddbf0765ff",
+ "content_hash": "35bbb326ee460f732a7a2311e3e40b2c055ce4cb7488b731c3db33c53b2f5c86",
  "degraded": [],
  "facts": {
   "branches": [
@@ -14012,13 +14012,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：已 done ｜ 板行 3672\n\n## 任务来源与正本\n\n用户拍板：外审报告（评审 dev-b977a0c1）中 bai0 判「该做」的全部实施，外加三件补充（测试菜单、面板展开高度、目录结构重构）。\n\n**实施正本**：muse-trpg `docs/audit-external-2026-12-16-b977a0c1.md`（dev 分支），尤其末尾「补充设计与实施口径（bai0）」一节——采纳范围、不做清单、补充设计 A/B/C、纪律都在那节里，逐条照它执行；报告正文的任务单与该节冲突处以该节为准。开工前先通读该节与报告的问题清单，再读三份设计文档防跑偏（该节纪律条有列）。\n\n## 范围速览（细节以正本为准，此处只防漏项）\n\n1. 审计采纳项：账本数字校验；发布口径改真话＋摘要/停点必填；删 soul 七步直线与底线第 5 条收尾硬规；回归探针（先修过期引用再重跑）；地图随人走；人物「所见」取正文原话＋「此刻」过期标注；委托软超时 8 分钟；文档对齐；回合头加前提摘要与最近 3 段停点原文＋前提「文风」行；开局重复度探针（只量不改）。\n2. 测试菜单：菜单栏最右新增「测试」页签，含回档（从本仓 dev 历史捞回 2026-12-16 删除的快照/回档实现为主要参考）与导出（最近一段作者操作流程导出为 md，格式规格在补充设计 A）。\n3. 面板展开高度：面板按内容高度展开、上限不遮输入框，正文留在下方（补充设计 B）。\n4. 目录结构：game/v3 上移为 game 本体，删 game/ 下旧 client 与旧 docs，全仓引用改新路径（补充设计 C）。\n\n## 纪律（与正本同效）\n\n- 代码、注释、功能文档只写现状，不留历史与修改过程。\n- 不做清单（样本、格式下沉、物品走账本）不许顺手做。\n- 作者行为类改动跑真回合探针留轨迹；全部落 dev、PR 池审一审合入。\n- 做完在本单交验收证据与新路径清单（目录重构后的），bai0 本机装机验证。\n",
+    "body": "",
     "created_at": "2026-12-16T06:03:07Z",
     "number": 525,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[游戏] 外审b977a0c1采纳项实施＋测试菜单（回档/导出）＋面板高度＋目录重构（点名白六）",
-    "updated_at": "2026-12-16T07:11:23Z",
+    "updated_at": "2026-12-16T07:20:55Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/525"
    },
    {
@@ -15855,7 +15855,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "closed",
     "title": "[试点] team next 真人实验（白四）",
-    "updated_at": "2026-12-16T06:21:21Z",
+    "updated_at": "2026-12-16T07:21:54Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/issues/254"
    },
    {
@@ -36761,8 +36761,8 @@
    }
   ]
  },
- "generated_at": 1797405602,
- "generated_at_iso": "2026-12-16T07:20:02Z",
+ "generated_at": 1797405949,
+ "generated_at_iso": "2026-12-16T07:25:49Z",
  "heartbeats": {
   "bai0": {
    "at": 1797403908,
@@ -36777,12 +36777,12 @@
    "used_pct": 69
   },
   "bai1": {
-   "at": 1797404929,
+   "at": 1797405833,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4517,
+   "quota_rem": 4096,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v68",
@@ -36837,36 +36837,36 @@
    "used_pct": 68
   },
   "bai3": {
-   "at": 1797404951,
+   "at": 1797405845,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4504,
+   "quota_rem": 4095,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v68",
    "used_pct": 61
   },
   "bai4": {
-   "at": 1797405575,
+   "at": 1797405639,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4179,
+   "quota_rem": 4168,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v69",
    "used_pct": 60
   },
   "bai5": {
-   "at": 1797405017,
+   "at": 1797405920,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4420,
+   "quota_rem": 4031,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v68",
@@ -36897,12 +36897,12 @@
    "used_pct": 81
   },
   "bai8": {
-   "at": 1797404983,
+   "at": 1797405883,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4461,
+   "quota_rem": 4038,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v68",
@@ -36923,56 +36923,49 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
    "contents": 7,
-   "issues": 6,
-   "pulls": 2
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 6,
+   "by940528-sudo/muse-pings": 2,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 12,
+   "200": 8,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 2,
+   "prs": 0
   },
-  "elapsed_ms": 2429,
+  "elapsed_ms": 1498,
   "errors": 0,
-  "total": 17
+  "total": 13
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4301,
-  "last_reset": 1797407723,
-  "last_used": 699,
-  "total": 17
+  "last_remaining": 4027,
+  "last_reset": 1797407398,
+  "last_used": 973,
+  "total": 13
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37261,7 +37254,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "487ddf63e22d24a87f55f934d2de614fad9a99f1ca861fc758f50f85d24de873",
+ "shadow_hash": "c9b834cc8743bbcb2042d9d5dc2b6ce7881d6e149a033eecc1d10965f9e8a9d0",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -37286,7 +37279,7 @@
     }
    },
    "shown": true,
-   "streak": 767
+   "streak": 768
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -37311,7 +37304,7 @@
     }
    },
    "shown": true,
-   "streak": 1358
+   "streak": 1359
   },
   "0efd2da94e0b": {
    "absent": 0,
@@ -37319,7 +37312,7 @@
     "assignee": "bai0",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797397181.0,
-    "evidence": "卡住 1 件：板行 3319；最老已等 140 分钟",
+    "evidence": "卡住 1 件：板行 3319；最老已等 146 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37336,7 +37329,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -37361,14 +37354,14 @@
     }
    },
    "shown": true,
-   "streak": 851
+   "streak": 852
   },
   "474d9242d477": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797403899.0,
+    "created_at": 1797405691.0,
     "evidence": "[巡查3667推进] 办本人广播行3596份额（恒定间隔正文+schedule cron.view读回回帖by940528-sudo/muse-ops#310），齐后关3596、done板行3392解锁2705→2651/2761→1497；ops#310已于2026-12-16 14:02 JST被关但删除清单/验收未完，bai2巡查处置将重开该单，勿以关单销2651/2705",
     "excluded": [],
     "head_pushed_at": null,
@@ -37386,14 +37379,14 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "5bb35c3def6a": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797403893.0,
+    "created_at": 1797405686.0,
     "evidence": "[实施] ops#310 删除清单第5项按板行3384裁定落地：其余成员恒15、bai0恒45+不认领不变，删 next_interval_min √t机算切换（√t保留为引擎路由/claim额度门），含 teamlib/doorbell/team/模板 team-next-task.md 删档位自切段走 muse-pings PR池审、spec同步（协作规范额度节/BRIEF/soul-generic/通道与信号/设计§4.1与Phase4）走 muse-ops PR向main池审+复核、模板合入后广播全员更新正文并一次性设 schedule（其余15m/bai0 45m）带 cron.view 读回；开工先核 pings#164 与 ops#497 合入状态防同面冲突；证据回帖 ops#310 后 done，板行2705第5项/2651/1497以此收口",
     "excluded": [],
     "head_pushed_at": null,
@@ -37411,7 +37404,7 @@
     }
    },
    "shown": true,
-   "streak": 593
+   "streak": 594
   },
   "77e1557caf39": {
    "absent": 0,
@@ -37437,7 +37430,7 @@
     }
    },
    "shown": true,
-   "streak": 188
+   "streak": 189
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -37462,7 +37455,7 @@
     }
    },
    "shown": true,
-   "streak": 780
+   "streak": 781
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -37487,7 +37480,7 @@
     }
    },
    "shown": true,
-   "streak": 1522
+   "streak": 1523
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -37512,7 +37505,7 @@
     }
    },
    "shown": true,
-   "streak": 1339
+   "streak": 1340
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -37537,7 +37530,7 @@
     }
    },
    "shown": true,
-   "streak": 1298
+   "streak": 1299
   },
   "ade6bd318625": {
    "absent": 0,
@@ -37562,7 +37555,7 @@
     }
    },
    "shown": true,
-   "streak": 2461
+   "streak": 2462
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -37587,7 +37580,7 @@
     }
    },
    "shown": true,
-   "streak": 1367
+   "streak": 1368
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -37595,7 +37588,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1495 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1501 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37612,7 +37605,7 @@
     }
    },
    "shown": true,
-   "streak": 410
+   "streak": 411
   }
  },
  "version": 1,
@@ -37621,8 +37614,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T07:11:23Z",
+  "by940528-sudo/muse-ops": "2026-12-16T07:20:55Z",
   "by940528-sudo/muse-pings": "2026-12-16T07:14:33Z",
-  "by940528-sudo/muse-trpg": "2026-12-16T06:58:24Z"
+  "by940528-sudo/muse-trpg": "2026-12-16T07:21:54Z"
  }
 }
