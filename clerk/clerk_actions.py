@@ -894,13 +894,14 @@ def plan_silence(rows, now, stamps):
 
 
 def plan_archive(rows, now):
-    """done 超 24h 行归档：移 board-archive/。攒批判据走
-    teamlib.archive_batch（板行 3268）：满批才出、不足等攒批或
-    超龄冲刷，执行层整批一次 tree/commit 落盘。"""
+    """done 即归档（by940528-sudo/muse-ops#526，板行 3720）：全部
+    done 行本轮移 board-archive/，无 24h 门、无攒批等待；候选判据
+    单点 teamlib.archive_candidates，执行层整批一次 tree/commit
+    并入文员当轮提交。"""
     return [{"kind": "archive-row",
-             "text": f"归档行 #{r['id']}（done 超 24h，移 board-archive/）",
+             "text": f"归档行 #{r['id']}（done 即归档，移 board-archive/）",
              "writes": 1, "draft": None, "archive": r["id"]}
-            for r in teamlib.archive_batch(rows, now)]
+            for r in teamlib.archive_candidates(rows)]
 
 
 def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
@@ -1302,8 +1303,12 @@ def _wallclock_bai0_gate(ev, rows, ref, n, now):
     或有未门控可施工行，含未处置的 50/100 墙钟行——只豁免
     全部剩余义务都在等前置的单，不掏空墙钟）。本机制自己的
     wallclock-unlocked 行不计入可施工行，否则解锁行一落下轮
-    即被判可施工直升 bai0、处置窗形同虚设。解锁行已归档
-    （done 超 24h 才归档）即窗必已满，照常升。门控判定复用
+    即被判可施工直升 bai0、处置窗形同虚设。解锁行已归档不再
+    证明窗满（done 即归档，by940528-sudo/muse-ops#526 板行
+    3720）：按归档行留痕的解锁时刻（ev archived_src_since，
+    meta wallclock_unlocked_at 优先、updated 兜底）判窗，窗内
+    不升、窗满照常升；时刻读不到按窗满照常升（不无限豁免）。
+    门控判定复用
     teamlib.blocked_resolved（含 superseded 链与归档号口径），
     不另写一套。"""
     by_id = {r["id"]: r for r in rows}
@@ -1337,7 +1342,13 @@ def _wallclock_bai0_gate(ev, rows, ref, n, now):
         (r for r in rows if (r.get("src") or "") == unlocked_src), None)
     if unlocked_row is None:
         if unlocked_src in (ev.get("archived_srcs") or ()):
-            return None, ""  # 解锁行已归档，处置窗必已满
+            since = int((ev.get("archived_src_since") or {})
+                        .get(unlocked_src) or 0)
+            if since and now - since < WALLCLOCK_UNLOCKED_WINDOW_SEC:
+                left_h = (WALLCLOCK_UNLOCKED_WINDOW_SEC
+                          - (now - since)) / 3600
+                return "window", f"处置窗余 {left_h:.0f}h"
+            return None, ""  # 解锁行已归档且处置窗已满，照常升
         return "unlocked", "、".join(f"板行 {r['id']}" for r in carriers)
     meta = teamlib.parse_meta(unlocked_row.get("meta") or "")
     try:
