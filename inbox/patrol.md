@@ -1,16 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-16 14:28 JST（epoch 1797398934）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：86（used 686→772，remaining 4228）
-- 卡住 2 项（board_gh_conflict×2）
-
-## 卡住 2 项
-
-- [board_gh_conflict] 板行 2651 （ops#310）ops#310 已关闭但行 #2651 未 done（owner pool）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
-- [board_gh_conflict] 板行 2705 （ops#310）ops#310 已关闭但行 #2705 未 done（owner pool）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
+- 生成：2026-12-16 15:29 JST（epoch 1797402586）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：71（used 556→627，remaining 4373）
 
 ## 预期等待 5 项（不计卡住数）
 
