@@ -877,6 +877,40 @@ class BlockedPoolWorkTest(unittest.TestCase):
             self._work(run(board=base + [succ_doing]), 20)
             ["suspended"])
 
+    def test_cancelled_predecessor_downstream_claimable(self):
+        # ops#534 板行 3807：cancel 前置→下游可认领呈现（与 done
+        # 同等）；含残留形态 cancelled_by 但 state 非 done、取代
+        # 链 successor 被 cancel；混未终结前置仍挂起不误解。
+        def board(blocked, extra):
+            return [{"id": 20, "owner": "pool", "state": "ready",
+                     "title": "下游", "blocked_by": blocked,
+                     "updated": OLD}] + extra
+        for state in ("done", "ready"):
+            r = run(board=board([21], [
+                {"id": 21, "owner": "pool", "state": state,
+                 "title": "已作废前置", "updated": OLD,
+                 "meta": "cancelled_by=bai0"}]))
+            ob = self._work(r, 20)
+            self.assertFalse(ob["suspended"], state)
+            self.assertIn(ob["id"], [o["id"] for o in r["pool"]])
+            self.assertTrue(D.claimable_by(ob, "bai8", NOW))
+        r = run(board=board([21], [
+            {"id": 21, "owner": "bai2", "state": "done",
+             "title": "旧前置", "updated": OLD,
+             "meta": "superseded_by=22"},
+            {"id": 22, "owner": "pool", "state": "ready",
+             "title": "successor 已作废", "updated": OLD,
+             "meta": "cancelled_by=bai1"}]))
+        self.assertFalse(self._work(r, 20)["suspended"])
+        r = run(board=board([21, 22], [
+            {"id": 21, "owner": "pool", "state": "ready",
+             "title": "已作废前置", "updated": OLD,
+             "meta": "cancelled_by=bai0"},
+            {"id": 22, "owner": "bai2", "state": "doing",
+             "title": "未终结前置", "updated": OLD,
+             "lease_until": NOW + 3600}]))
+        self.assertTrue(self._work(r, 20)["suspended"])
+
     def test_doing_and_stale_lease_blocked_suspended(self):
         board = [{"id": 30, "owner": "bai3", "state": "doing",
                   "title": "在办被卡", "blocked_by": [31],

@@ -500,6 +500,74 @@ class ArchiveTest(unittest.TestCase):
 
 
 
+class CancelUnblocksTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#534 板行 3807：cancel 与 done 同列
+    依赖解除。整类形态：正规 cancel（done+cancelled_by）、存量
+    残留（cancelled_by 但 state 非 done）、取代链 successor 被
+    cancel、cancel 行带 superseded_by 不追 successor、cancel 与
+    未终结/文本门控混合不误解、归档/presence/blocking 同口径。"""
+
+    def r(self, rid, state="ready", meta="", blocked_by=(), owner="pool"):
+        return {"id": rid, "owner": owner, "state": state,
+                "meta": meta, "blocked_by": list(blocked_by),
+                "updated": NOW - 7200, "title": f"行{rid}", "ref": ""}
+
+    def test_cancelled_predecessor_resolves(self):
+        # 正规 cancel 与残留 cancel（state 未同步 done）同解
+        for state in ("done", "ready", "doing"):
+            by_id = {10: self.r(10, state=state,
+                                meta="cancelled_by=bai0")}
+            self.assertTrue(
+                teamlib.blocked_resolved([10], by_id), state)
+            self.assertTrue(teamlib.is_cancelled(by_id[10]))
+            self.assertTrue(teamlib.dependency_terminal(by_id[10]))
+        # 无 cancelled_by 的未终结行不解（不靠 state 猜）
+        by_id = {10: self.r(10, state="ready")}
+        self.assertFalse(teamlib.blocked_resolved([10], by_id))
+        self.assertFalse(teamlib.dependency_terminal(by_id[10]))
+        self.assertFalse(teamlib.dependency_terminal(None))
+
+    def test_cancel_mixed_predecessors(self):
+        by_id = {10: self.r(10, meta="cancelled_by=bai0"),
+                 11: self.r(11, state="done"),
+                 12: self.r(12, state="doing", owner="bai2")}
+        # cancel+done 全终结才解；混未终结/文本门控/悬空不解
+        self.assertTrue(teamlib.blocked_resolved([10, 11], by_id))
+        self.assertFalse(teamlib.blocked_resolved([10, 12], by_id))
+        self.assertFalse(teamlib.blocked_resolved([10, "bai0"], by_id))
+        self.assertFalse(teamlib.blocked_resolved([10, 99], by_id))
+
+    def test_cancel_on_superseded_chain(self):
+        # successor 被 cancel（残留 state）→ 指旧号算解
+        by_id = {10: self.r(10, state="done", meta="superseded_by=11"),
+                 11: self.r(11, state="ready",
+                            meta="cancelled_by=bai1")}
+        self.assertTrue(teamlib.blocked_resolved([10], by_id))
+        # 本行被 cancel 即终结，不追 successor 死活
+        by_id = {10: self.r(10, state="ready",
+                            meta="cancelled_by=bai0;superseded_by=11"),
+                 11: self.r(11, state="doing", owner="bai2")}
+        self.assertTrue(teamlib.blocked_resolved([10], by_id))
+
+    def test_cancelled_row_archives_and_presentation(self):
+        rows = [self.r(10, state="ready", meta="cancelled_by=bai0"),
+                self.r(11, state="ready"),
+                self.r(20, owner="bai2", blocked_by=[10]),
+                self.r(21, owner="bai2", blocked_by=[11])]
+        # cancelled 残留行同 done 归档，普通 ready 不归档
+        self.assertEqual(
+            [r["id"] for r in teamlib.archive_candidates(rows)], [10])
+        # presence：cancel 前置的下游计 ready 不计 blocked
+        line = teamlib.presence_line(rows, {}, "bai5", NOW)
+        self.assertIn("他人 ready 1（bai2×1）", line)
+        self.assertIn("blocked 1（bai2×1）", line)
+        # blocking：cancel 的本人行不再卡别人
+        mine = [self.r(10, state="doing", owner="bai6",
+                       meta="cancelled_by=bai0"),
+                self.r(20, owner="bai2", blocked_by=[10])]
+        self.assertEqual(teamlib.blocking_lines(mine, "bai6", NOW), [])
+
+
 class IsCheckRowTest(unittest.TestCase):
     """ops#132：kind 已声明行只认 kind，标题兜底仅限无 kind 旧行。"""
 

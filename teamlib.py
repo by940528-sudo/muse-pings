@@ -610,7 +610,7 @@ def hard_dep_warnings(rows, downstream_title, blocked_ids):
         if not isinstance(b, int):
             continue
         tgt = by_id.get(b)
-        if tgt is None or tgt.get("state") == "done":
+        if tgt is None or dependency_terminal(tgt):
             continue
         if (tgt.get("kind") or "") not in ("", "work"):
             continue
@@ -1087,10 +1087,34 @@ def next_row_id(rows, archived_ids=()):
 # 归档行照常可达，boardsnap all_rows 含归档行）。
 
 
+def is_cancelled(row):
+    """行是否已被 cancel（meta cancelled_by 非空，by940528-sudo/
+    muse-ops#534 板行 3807）。team cancel 正规路径同时置
+    state=done，但 cancel 语义只认 cancelled_by 这一机读标记：
+    存量/手工残留行 state 未同步 done 时仍是「作废」的确定结论。"""
+    return bool(parse_meta((row or {}).get("meta") or "").get(
+        "cancelled_by"))
+
+
+def dependency_terminal(row):
+    """行作为 blocked_by 前置是否已终结（依赖解除判据单点，
+    by940528-sudo/muse-ops#534 板行 3807 用户裁定：cancel 与
+    done 同列依赖解除）。done/archived/cancelled 任一即终结；
+    其余状态（ready/doing/review 等）未终结。所有依赖解除面
+    （blocked_resolved、呈现、claim 前 reap、巡查、派生）同走
+    本判据，不许各面自写 state=="done"。"""
+    if not row:
+        return False
+    return row.get("state") in ("done", "archived") or is_cancelled(row)
+
+
 def archive_candidates(rows):
     """全部 done 行（不设时限、不攒批），按 id 序。判据单点：
-    plan_archive 只走这里，等待/攒批条件不得在此之外另加。"""
-    return sorted((r for r in rows or () if r["state"] == "done"),
+    plan_archive 只走这里，等待/攒批条件不得在此之外另加。
+    cancelled 行同 done 归档（ops#534 板行 3807）：cancel 是
+    终结结论，残留 state 非 done 的 cancelled 行不许永留板面。"""
+    return sorted((r for r in rows or ()
+                   if r["state"] == "done" or is_cancelled(r)),
                   key=lambda r: r["id"])
 
 
@@ -1101,7 +1125,12 @@ def blocked_resolved(blocked_by, by_id, archived_ids=()):
     本身未被取代才算解——存量残留（下游仍指旧号）不提前解锁。链上
     成环／断链（successor 不在板且未归档）按未解。含自由文本门控永
     不自动解；指向不存在行号不算解（防笔误误解）；已归档行号算解
-    （归档即 done，链跟到归档号同理）。"""
+    （归档即 done，链跟到归档号同理）。cancel 与 done 同列依赖
+    解除（by940528-sudo/muse-ops#534 板行 3807）：链上任一行被
+    cancel（meta cancelled_by）即终结——cancel 是「作废」的确定
+    结论，不再沿 superseded_by 追 successor（successor 是另一件
+    活，其死活不决定本行作废与否）；successor 被 cancel 同理算解。
+    终结判据单点 dependency_terminal。"""
     if not blocked_by:
         return False
     arch = {int(x) for x in archived_ids or ()}
@@ -1115,11 +1144,13 @@ def blocked_resolved(blocked_by, by_id, archived_ids=()):
             row = (by_id or {}).get(cur)
             if row is None:
                 return cur in arch
+            if is_cancelled(row):
+                return True
             succ = superseded_by_id(row)
             if succ is not None:
                 cur = succ
                 continue
-            return row.get("state") == "done"
+            return dependency_terminal(row)
 
     return all(isinstance(b, int) and one(b) for b in blocked_by)
 
@@ -1764,8 +1795,10 @@ def _age_label(sec):
 def presence_line(rows, stamps, me, now):
     """team next 头部一行（ops#84 A）：全员戳龄＋他人 ready/blocked 计数。
     纯呈现、零新行：替代周期人工扫的信息面，异常行进池由认领者处置。
-    stamps 为 {代号: epoch}；ready＝state ready 且无 blocked_by，
-    blocked＝有 blocked_by 且未 done；他人不含本人与 pool（池行另段呈现）。"""
+    stamps 为 {代号: epoch}；ready＝state ready 且无未解 blocked_by
+    （前置全终结含 cancel 算已解，ops#534 板行 3807，与 reap 清
+    门控同口径），blocked＝有未解 blocked_by 且未 done；他人不含
+    本人与 pool（池行另段呈现）。"""
     ages = "／".join(
         f"{name} {_age_label(now - stamps[name]) if stamps.get(name) else '无戳'}"
         for name in sorted(set(MEMBERS) | set(stamps), key=member_sort_key))
@@ -1777,10 +1810,16 @@ def presence_line(rows, stamps, me, now):
             per[r["owner"]] = per.get(r["owner"], 0) + 1
         detail = "、".join(f"{n}×{per[n]}" for n in sorted(per, key=member_sort_key))
         return sum(per.values()), detail
+    _by_id = {r["id"]: r for r in rows or () if r.get("id") is not None}
+
+    def _unresolved(r):
+        bb = r.get("blocked_by") or []
+        return bool(bb) and not blocked_resolved(bb, _by_id)
+
     n_ready, d_ready = counts(
-        lambda r: r.get("state") == "ready" and not r.get("blocked_by"))
+        lambda r: r.get("state") == "ready" and not _unresolved(r))
     n_blocked, d_blocked = counts(
-        lambda r: bool(r.get("blocked_by")) and r.get("state") != "done")
+        lambda r: _unresolved(r) and r.get("state") != "done")
     line = f"全员戳龄：{ages}；他人 ready {n_ready}"
     if d_ready:
         line += f"（{d_ready}）"
@@ -1826,14 +1865,14 @@ def blocking_lines(rows, me, now):
     by_id = {r["id"]: r for r in rows or ()}
     pairs = []
     for r in rows or ():
-        if r.get("state") == "done" or r.get("owner") == me:
+        if dependency_terminal(r) or r.get("owner") == me:
             continue
         for b in r.get("blocked_by") or ():
             if not isinstance(b, int):
                 continue
             mine = by_id.get(b)
             if mine is None or mine.get("owner") != me \
-                    or mine.get("state") == "done":
+                    or dependency_terminal(mine):
                 continue
             wait = now - r["updated"] if r.get("updated") else None
             pairs.append((wait, mine, r))
