@@ -126,6 +126,34 @@ class XRepoShapeTest(unittest.TestCase):
             self.assertEqual(entry["open_prs"][0]["number"], 7)
             self.assertIn("issue_states", entry)
 
+    def test_open_snapshot_light_and_deadline_unknown(self):
+        # ops#379 板行 3832：轻快照每仓只发 open 列表 1 请求，
+        # 不发 closed/extras；deadline 已过则全仓 budget unknown
+        # 且零请求。
+        import time
+        calls = []
+
+        def api(method, repo, path):
+            calls.append((repo, path))
+            return 200, [{"number": 7, "title": "t", "body": "",
+                          "pull_request": {"merged_at": None}},
+                         {"number": 8, "title": "i", "body": ""}]
+        snap = ghread.xrepo_open_snapshot(api)
+        import teamlib
+        self.assertEqual(set(snap), set(teamlib.REPO_NAMES))
+        self.assertEqual(len(calls), len(teamlib.REPO_NAMES))
+        self.assertTrue(all("state=open" in path
+                            for _repo, path in calls))
+        for entry in snap.values():
+            self.assertEqual(entry["open_prs"][0]["number"], 7)
+            self.assertEqual(entry["open_issues"][0]["number"], 8)
+        calls.clear()
+        snap = ghread.xrepo_open_snapshot(
+            api, deadline=time.monotonic() - 1)
+        self.assertEqual(calls, [])
+        for entry in snap.values():
+            self.assertIn("budget-exceeded", entry["error"])
+
     def test_linked_numbers_passthrough(self):
         body = "Closes #12\n单：#34"
         self.assertEqual(ghread.linked_issue_numbers(body),

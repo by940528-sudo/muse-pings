@@ -330,6 +330,34 @@ class ZombieIssueTest(unittest.TestCase):
 
 
 
+class StuckBudgetDisclosureTest(unittest.TestCase):
+    """时延预算降级披露（ops#379 板行 3832）：unknown_segments
+    恒 present，文本明示未读不当干净，本地段先行呈现。"""
+
+    def test_unknown_segments_disclosed_not_clean(self):
+        snap = snap_of([])
+        res = teamquery.stuck_result(
+            snap, NOW, ages={}, xrepo={}, gh_by_ref={},
+            unknown_segments=["xrepo:muse-ops", "ref:ops#1"],
+            budget_sec=55, elapsed_sec=55.04)
+        d = res["disclosures"]
+        self.assertEqual(d["unknown_segments"],
+                         ["xrepo:muse-ops", "ref:ops#1"])
+        self.assertEqual(d["budget_sec"], 55)
+        self.assertEqual(d["elapsed_sec"], 55.0)
+        text = "\n".join(teamquery.fmt_stuck(res))
+        self.assertIn("unknown", text)
+        self.assertNotIn("都干净", text)
+
+    def test_no_unknown_empty_list_and_local_segment(self):
+        snap = snap_of([])
+        res = teamquery.stuck_result(snap, NOW, ages={})
+        self.assertEqual(res["disclosures"]["unknown_segments"], [])
+        local = "\n".join(teamquery.fmt_stuck(res, local_only=True))
+        self.assertIn("本地板面段", local)
+        self.assertIn("跨仓段进行中", local)
+
+
 class StaleEntityTest(unittest.TestCase):
     """单/PR 级久未更新（ops#499 板行 3417）：非阻塞 open 单/PR
     updated_at 超 3h 报 stale_entity，含无行单/doing/PR；与

@@ -268,6 +268,15 @@ def xrepo_snapshot(api, now=None):
     return xrepos.XRepoSource(api).build_snapshot(now=now)
 
 
+def xrepo_open_snapshot(api, deadline=None, progress=None):
+    """open 列表轻快照（xrepos.XRepoSource.build_open_snapshot
+    唯一实现，只转调；by940528-sudo/muse-ops#379 板行 3832）。
+    供只消费 open 面的查询面用，deadline/progress 语义同实现。"""
+    xrepos = _load("xrepos_mod_ghread", os.path.join("clerk", "xrepos.py"))
+    return xrepos.XRepoSource(api).build_open_snapshot(
+        deadline=deadline, progress=progress)
+
+
 def branch_pushed_at(api, branch, ref=""):
     """分支头推送时刻 -> (epoch|None, known)。按 ref 仓 ->
     muse-pings -> muse-ops 顺序查（行 branch 列不带仓名），同名
