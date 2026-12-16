@@ -840,6 +840,79 @@ class BlockedPoolWorkTest(unittest.TestCase):
         self.assertIs(doorbell.judge_empty([], pool_ok, []), True)
 
 
+class CoveredRefTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#520 板行 3629：工单 work 义务覆盖
+    判读 ref 归一化。板行 ref 解析后为短称（ops#10）、合同 ref
+    为全称，两边同走 teamlib.normalize_ref；旧判读拿全称与裸号
+    比原文，短称覆盖行永不对上、已覆盖工单照常进池。"""
+
+    CONTRACT = [{"repo": "by940528-sudo/muse-ops", "number": 10,
+                 "needs": []}]
+
+    def _issue_work(self, board):
+        r = run({"issues": [issue()]}, board=board,
+                contracts=self.CONTRACT)
+        return [o for o in r["pool"] if o["kind"] == "work"
+                and o["target"].get("type") == "issue"]
+
+    def _row(self, **kw):
+        base = {"id": 7, "owner": "bai3", "state": "doing",
+                "title": "覆盖行", "updated": OLD,
+                "lease_until": NOW + 3600}
+        base.update(kw)
+        return base
+
+    def test_short_ref_row_covers(self):
+        self.assertEqual(
+            self._issue_work([self._row(ref="ops#10")]), [])
+
+    def test_full_ref_row_covers(self):
+        self.assertEqual(self._issue_work(
+            [self._row(ref="by940528-sudo/muse-ops#10")]), [])
+
+    def test_wo_column_covers(self):
+        for wo in ("ops#10", "by940528-sudo/muse-ops#10"):
+            self.assertEqual(self._issue_work(
+                [self._row(ref="ops#99", wo=wo)]), [], wo)
+
+    def test_done_or_archived_row_does_not_cover(self):
+        for state in ("done", "archived"):
+            got = self._issue_work(
+                [self._row(ref="ops#10", state=state)])
+            self.assertEqual(len(got), 1, state)
+
+    def test_no_covering_row_derives_work(self):
+        self.assertEqual(len(self._issue_work([])), 1)
+        # 裸号 wo 无仓维度不算覆盖（跨仓同号防误覆盖，ops#520）
+        self.assertEqual(len(self._issue_work(
+            [self._row(ref="ops#99", wo="10")])), 1)
+
+    def test_only_covered_issue_empty_round(self):
+        import doorbell
+        r = run({"issues": [issue()]},
+                board=[self._row(ref="ops#10")],
+                contracts=self.CONTRACT)
+        pool_ok = doorbell.claimable_pool(r["pool"], "bai8", NOW)
+        self.assertEqual(pool_ok, [])
+        self.assertIs(doorbell.judge_empty([], pool_ok, []), True)
+
+    def test_b_level_short_ref_row_covers(self):
+        """审计同类：B 级提议活行覆盖旧手写展开只认 ops 短称，
+        trpg#10 展开成不存在仓名永不对上；归一后覆盖。"""
+        facts = {"issues": [issue(
+                     10, repo="by940528-sudo/muse-trpg",
+                     created_at=OLD - 7200)],
+                 "prs": [pr(5, repo="by940528-sudo/muse-trpg",
+                            state="closed", merged_at=OLD,
+                            base_ref="dev",
+                            body="Closes by940528-sudo/muse-trpg#10")]}
+        board = [self._row(ref="trpg#10")]
+        proposals, _ = D.b_level_proposals(facts, [], board)
+        self.assertEqual(proposals, [])
+        proposals, _ = D.b_level_proposals(facts, [], [])
+        self.assertEqual(len(proposals), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
 

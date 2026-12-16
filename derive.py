@@ -906,10 +906,13 @@ def claimable_by(ob, member, now=None):
     唯一判据——呈现名单即使误含他人也不放行。"""
     # dissolving＝已消解防抖留痕（muse-ops#500 裁定一）：不得
     # 呈现、不可认领，恒拒；防闪烁靠 streak 出现防抖。
-    if (teamlib.obligation_route(ob) or {}).get("machine"):
-        return False  # close/stale-lease 消费者是文员/IO 机器
-        # 动作（ops#519 裁定细则 4），成员不可认领、不进计数；
-        # 路径判据与呈现/计数共用 teamlib 登记表
+    _route = teamlib.obligation_route(ob)
+    if _route is None or _route.get("machine"):
+        return False  # 未登记 kind 纵深 fail-closed（板行 3640
+        # 返工建议 1：本函数是认领资格唯一判据，不靠入口先过滤）；
+        # close/stale-lease 消费者是文员/IO 机器动作（ops#519
+        # 裁定细则 4），成员不可认领、不进计数；路径判据与
+        # 呈现/计数共用 teamlib 登记表
     if teamlib.is_broadcast_obligation(ob):
         return False  # 广播行勿认领（板行 3597），关行走显式 flag
     if ob.get("suspended") or ob.get("dissolving"):
@@ -1000,30 +1003,59 @@ def _decide_coverage(rows):
     return live, done
 
 
+def _degraded_coverage(rows):
+    """活 check/derive-degraded 行覆盖集：归一 ref 集。
+
+    degraded-issue 认领落 check 行（src=derive-degraded-*，
+    by940528-sudo/muse-ops#519 裁定细则 4）后义务须撤池，
+    与 work/decide/conflict 认领后撤池同口径（板行 3640
+    返工必改 2）；同 ref 已有活 check 行（池行未认领亦然，
+    板行段呈现不双份）同样抑制派生。ref 两侧同走
+    teamlib.normalize_ref：claim 落行 ref 为短称、合同 ref
+    为全称，不归一永不对上（与 covered 集同一覆盖面）。"""
+    out = set()
+    for r in rows or []:
+        if r.get("state") in ("done", "archived"):
+            continue
+        if r.get("kind") != "check" and not str(
+                r.get("src") or "").startswith("derive-degraded-"):
+            continue
+        nref = teamlib.normalize_ref(r.get("ref") or "")
+        if nref:
+            out.add(nref)
+    return out
+
+
 def _candidates(fx, board, contracts, heartbeats, now):
     obs, notes, relay = [], [], []
     rows = board or []
+    # 覆盖集归一 ref（by940528-sudo/muse-ops#520 板行 3629）：
+    # 板行 ref 经解析已是短称（ops#486）、wo 列为自由文本同形态，
+    # 合同 ref 为全称（by940528-sudo/muse-ops#486）；两边同走
+    # teamlib.normalize_ref 唯一实现才对得上。裸号不进覆盖集：
+    # wo 口径为 ops#N 形态（team note --wo ops#261），裸号无仓
+    # 维度、跨仓同号会误覆盖，故判读侧亦不再比裸号。
     covered = set()
     for r in rows:
         if r.get("state") in ("done", "archived"):
             continue
-        if r.get("wo"):
-            covered.add(str(r["wo"]))
-        if r.get("ref"):
-            covered.add(str(r["ref"]))
+        for v in (r.get("wo"), r.get("ref")):
+            if v:
+                covered.add(teamlib.normalize_ref(str(v)))
 
-    # /hold 暂停的全称 ref 集（meta hold_ref，clerk 落痕）：PR/合同
-    # 义务与板行义务同挂起，/ready 清除后恢复。
+    # /hold 暂停的 ref 集（meta hold_ref，clerk 落全称）：PR/合同
+    # 义务与板行义务同挂起，/ready 清除后恢复。键与判读同走
+    # normalize_ref（ops#520 审计同类：不靠两边恰好同为全称）。
     held_refs = {}
     for r in rows:
         if r.get("state") in ("done", "archived"):
             continue
         m = _row_meta(r)
         if m.get("hold") and m.get("hold_ref"):
-            held_refs[m["hold_ref"]] = m["hold"]
+            held_refs[teamlib.normalize_ref(m["hold_ref"])] = m["hold"]
 
     def _hold_susp(ref):
-        hold = held_refs.get(ref)
+        hold = held_refs.get(teamlib.normalize_ref(ref))
         return {"suspended": bool(hold),
                 "suspend_reason": f"hold 暂停：{hold}" if hold else ""}
 
@@ -1151,10 +1183,10 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                   "首审/推头者不同人），首审不合入"),
                         command="已接第二审，审当前头并 /verdict 落痕，"
                                 "通过后跑 team merge 合入目标分支",
-                        suspended=conflict or ref in held_refs,
+                        suspended=conflict or teamlib.normalize_ref(ref) in held_refs,
                         suspend_reason=(
-                            f"hold 暂停：{held_refs[ref]}"
-                            if ref in held_refs else
+                            f"hold 暂停：{held_refs[teamlib.normalize_ref(ref)]}"
+                            if teamlib.normalize_ref(ref) in held_refs else
                             f"与目标分支 {pr.get('base_ref')} "
                             "冲突，解冲突后恢复审查建议"
                             if conflict else ""),
@@ -1198,10 +1230,10 @@ def _candidates(fx, board, contracts, heartbeats, now):
                                      + "，作者与首审均不复审），首审不合入")),
                         command=(f"team claim {ref} 认领复核行后先留"
                                  "接审、只审当前头，通过后跑 team merge 合入"),
-                        suspended=conflict or ref in held_refs,
+                        suspended=conflict or teamlib.normalize_ref(ref) in held_refs,
                         suspend_reason=(
-                            f"hold 暂停：{held_refs[ref]}"
-                            if ref in held_refs else
+                            f"hold 暂停：{held_refs[teamlib.normalize_ref(ref)]}"
+                            if teamlib.normalize_ref(ref) in held_refs else
                             f"与目标分支 {pr.get('base_ref')} "
                             "冲突，解冲突后恢复审查建议"
                             if conflict else ""),
@@ -1277,10 +1309,10 @@ def _candidates(fx, board, contracts, heartbeats, now):
                               if claimed is None
                               else "已接审，审当前头并 /verdict 落痕"),
                      origin=origin,
-                     suspended=conflict or ref in held_refs,
+                     suspended=conflict or teamlib.normalize_ref(ref) in held_refs,
                      suspend_reason=(
-                         f"hold 暂停：{held_refs[ref]}"
-                         if ref in held_refs else
+                         f"hold 暂停：{held_refs[teamlib.normalize_ref(ref)]}"
+                         if teamlib.normalize_ref(ref) in held_refs else
                          f"与目标分支 {pr.get('base_ref')} "
                          "冲突，解冲突后恢复审查建议"
                          if conflict else ""),
@@ -1301,6 +1333,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
     # 覆盖的合同 decide 由板行段呈现（不双份）；已有 done 决断
     # 行＝已裁，合同义务消解。ref 归一比对（板行短称 ops#N）。
     decide_live, decide_done = _decide_coverage(rows)
+    degraded_live = _degraded_coverage(rows)
 
     # --- 工单合同义务：work / close / decide / degraded(unknown 谓词)
     for c in contracts or []:
@@ -1329,16 +1362,21 @@ def _candidates(fx, board, contracts, heartbeats, now):
         if needs_unknown or (c.get("close_when") and close_unknown):
             bad = [d for d in needs_detail + close_detail
                    if d["value"] is None]
-            obs.append(_ob("degraded", "issue", ref, created, pool=True,
-                           subtype="predicate-unknown",
-                           excluded=[c.get("author")] if c.get("author")
-                           else [],
-                           evidence="; ".join(f"{d['pred']}: {d['reason']}"
-                                              for d in bad),
-                           command=f"team claim {ref} 认领落 check 行，补齐事实后重新求值", origin=origin,
-                           **_hold_susp(ref)))
-        elif needs_ok and ref not in covered \
-                and str(c.get("number")) not in covered:
+            # 已认领/已有活 check 行覆盖则撤池（板行 3640 必改 2）：
+            # 不抑制则已认领 degraded 继续占池呈现与 doorbell
+            # 可认领计数、他人 claim 吃 contention。
+            if teamlib.normalize_ref(ref) not in degraded_live:
+                obs.append(_ob(
+                    "degraded", "issue", ref, created, pool=True,
+                    subtype="predicate-unknown",
+                    excluded=[c.get("author")] if c.get("author")
+                    else [],
+                    evidence="; ".join(
+                        f"{d['pred']}: {d['reason']}" for d in bad),
+                    command=f"team claim {ref} 认领落 check 行，"
+                            "补齐事实后重新求值",
+                    origin=origin, **_hold_susp(ref)))
+        elif needs_ok and teamlib.normalize_ref(ref) not in covered:
             obs.append(_ob("work", "issue", ref, created, pool=True,
                            evidence="needs 全真且无板行覆盖",
                            command=f"team claim {ref} 认领开工，先读 origin 出处",
@@ -1629,7 +1667,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
             waiters.setdefault(brow["id"], []).append({
                 "label": ref,
                 "created": parse_time(issue.get("created_at")) or now,
-                "active": ref not in held_refs})
+                "active": teamlib.normalize_ref(ref) not in held_refs})
     for blocker_id, ws in sorted(waiters.items()):
         b = by_id.get(blocker_id)
         if b is None or b.get("state") in ("done", "archived"):
@@ -1855,7 +1893,8 @@ def b_level_proposals(facts, contracts, board, records=None):
     stats 里留数。返回 (proposals, stats)。"""
     fx = Facts(facts)
     stats = proposal_stats(records)
-    contracted = {f"{c.get('repo')}#{c.get('number')}"
+    contracted = {teamlib.normalize_ref(
+                      f"{c.get('repo')}#{c.get('number')}")
                   for c in contracts or [] if c.get("close_when")}
     live_refs = set()
     for r in board or []:
@@ -1866,14 +1905,11 @@ def b_level_proposals(facts, contracts, board, records=None):
             continue
         if r.get("state") in ("ready", "doing", "open", "claimed"):
             for v in (r.get("ref"), r.get("wo")):
-                if not v:
-                    continue
-                live_refs.add(str(v))
-                # 板行短称 ops#N / <仓>#N 展开为全称再比（活板 ref 形态）
-                m = re.fullmatch(r"([\w-]+)#(\d+)", str(v))
-                if m:
-                    repo = "muse-ops" if m.group(1) == "ops" else m.group(1)
-                    live_refs.add(f"by940528-sudo/{repo}#{m.group(2)}")
+                if v:
+                    # 归一比对（ops#520 审计同类）：旧手写展开只认
+                    # ops 短称、其余短称（trpg/btc/pings 等）展开
+                    # 成不存在的仓名永不对上；同走 normalize_ref。
+                    live_refs.add(teamlib.normalize_ref(str(v)))
     merged_by_issue = {}
     for (repo, num), pr in sorted(fx.prs.items(),
                                   key=lambda kv: (str(kv[0][0]), kv[0][1])):
@@ -1893,9 +1929,10 @@ def b_level_proposals(facts, contracts, board, records=None):
     for (repo, num), issue in sorted(
             fx.issues.items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
         ref = f"{repo}#{num}"
-        if issue.get("state") != "open" or ref in contracted:
+        if issue.get("state") != "open" \
+                or teamlib.normalize_ref(ref) in contracted:
             continue
-        if ref in live_refs or str(num) in live_refs:
+        if teamlib.normalize_ref(ref) in live_refs:
             continue
         # 时间门（ops#467）：只认单子创建后新建的 PR 作提议证据，
         # 旧 PR 引用（背景/先例）不生提议。

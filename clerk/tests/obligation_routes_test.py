@@ -7,7 +7,8 @@
 - work-issue/degraded-issue 进 next 池呈现带 claim 提示，
   work-board 不双份，suspended 只进挂起段，bai0/excluded 不可见；
 - team claim <ref> 认领 work 落 doing 租约行、degraded 落
-  check 行，下一轮 derive work 撤池；竞态同 ref 板行优先/
+  check 行，下一轮 derive 两者均撤池（真实 claim 落行喂
+  derive，板行 3640 必改 1/2）；竞态同 ref 板行优先/
   他人 doing contention 不双接；
 - 同 ref pool 板行呈现不双份（板行优先），review/decide 排
   work 之前；
@@ -87,6 +88,9 @@ class RegistryEnumerationTest(unittest.TestCase):
         self.assertFalse(teamlib.obligation_in_inbox(fake))
         self.assertFalse(teamlib.obligation_member_counted(fake))
         self.assertFalse(teamlib.obligation_claim_ref(fake))
+        # claimable_by 是认领资格唯一判据，未登记 kind 直接
+        # False（板行 3640 建议 1 纵深 fail-closed）
+        self.assertFalse(D.claimable_by(fake, "bai8", T))
         self.assertEqual(doorbell.claimable_pool([fake], "bai8", T), [])
 
 
@@ -288,22 +292,73 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         with self.assertRaises(team.ContentionError):
             self.run_claim("bai8", o, rows=[review_row])
 
-    def test_derive_work_withdraws_after_claim_row(self):
+    def _contract_facts(self, needs):
         facts = {"issues": [{"repo": "by940528-sudo/muse-ops",
                              "number": 486, "state": "open",
                              "created_at": T - 7200, "author": "bai0"}]}
         contracts = [{"repo": "by940528-sudo/muse-ops", "number": 486,
-                      "needs": [], "origin": "ops#519"}]
+                      "needs": needs, "origin": "ops#519"}]
+        return facts, contracts
+
+    def test_derive_work_withdraws_after_claim_row(self):
+        # 真实路径（板行 3640 必改 1）：derive 派生 -> team claim
+        # 落行（ref 为短称、非合同全称）-> 再 derive 撤池；手工
+        # 全称 ref 板行会掩盖 ref 形态对不齐，不再那样构造。
+        facts, contracts = self._contract_facts([])
         r1 = D.derive(facts, [], contracts, {}, T)
-        self.assertIn("work", [o["kind"] for o in r1["pool"]])
-        board = [mkrow(id=42, owner="bai8", state="doing",
-                       ref="by940528-sudo/muse-ops#486",
-                       lease_until=T + 3600, updated=T)]
-        r2 = D.derive(facts, board, contracts, {}, T)
+        work = [o for o in r1["pool"] if o["kind"] == "work"
+                and o["target"]["type"] == "issue"]
+        self.assertEqual(len(work), 1)
+        rc, rows = self.run_claim("bai8", work[0], rows=[])
+        self.assertEqual(rc, 0)
+        self.assertNotEqual(rows[0]["ref"],
+                            "by940528-sudo/muse-ops#486")
+        r2 = D.derive(facts, rows, contracts, {}, T)
         self.assertNotIn(
             "work",
             [o["kind"] for o in r2["pool"]
              if o["target"]["type"] == "issue"])
+        # 同 ref 短名 pool 板行覆盖时不双派 work-issue（计数与
+        # 呈现项数一致，覆盖判据两侧 normalize_ref 归一）
+        for ref in ("ops#486", "muse-ops#486"):
+            board = [mkrow(id=42, owner="pool", ref=ref)]
+            r3 = D.derive(facts, board, contracts, {}, T)
+            self.assertNotIn(
+                "work",
+                [o["kind"] for o in r3["pool"]
+                 if o["target"]["type"] == "issue"], ref)
+
+    def test_derive_degraded_withdraws_after_claim_row(self):
+        # 真实路径（板行 3640 必改 2）：unknown 谓词派生
+        # degraded-issue -> team claim 落 check 行 -> 再 derive
+        # 撤池，不继续占池呈现与可认领计数。
+        facts, contracts = self._contract_facts(
+            ["pr_merged(by940528-sudo/muse-pings#404)"])
+        r1 = D.derive(facts, [], contracts, {}, T)
+        degraded = [o for o in r1["pool"] if o["kind"] == "degraded"]
+        self.assertEqual(len(degraded), 1)
+        rc, rows = self.run_claim("bai8", degraded[0], rows=[])
+        self.assertEqual(rc, 0)
+        self.assertEqual(rows[0]["kind"], "check")
+        r2 = D.derive(facts, rows, contracts, {}, T)
+        self.assertNotIn("degraded",
+                         [o["kind"] for o in r2["pool"]])
+        self.assertEqual(
+            doorbell.claimable_pool(r2["pool"], "bai9", T), [])
+        # 短名/全称 check 行与 derive-degraded src 行均覆盖；
+        # done check 行不覆盖（办结后事实仍 unknown 应再派生）
+        for row in (mkrow(id=43, owner="bai8", state="doing",
+                          kind="check", ref="muse-ops#486"),
+                    mkrow(id=44, owner="pool", kind="",
+                          src="derive-degraded-ops-486",
+                          ref="ops#486")):
+            r3 = D.derive(facts, [row], contracts, {}, T)
+            self.assertNotIn("degraded",
+                             [o["kind"] for o in r3["pool"]], row)
+        done = mkrow(id=45, owner="bai8", state="done", kind="check",
+                     src="derive-degraded-ops-486", ref="ops#486")
+        r4 = D.derive(facts, [done], contracts, {}, T)
+        self.assertIn("degraded", [o["kind"] for o in r4["pool"]])
 
 
 if __name__ == "__main__":
