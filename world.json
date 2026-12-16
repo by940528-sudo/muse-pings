@@ -223,7 +223,7 @@
    "src": "derive-review-pings-196",
    "state": "doing",
    "title": "[审] pings#196 派生评审认领",
-   "updated": 1797436443,
+   "updated": 1797436562,
    "wo": ""
   },
   {
@@ -246,7 +246,7 @@
    "wo": ""
   }
  ],
- "content_hash": "07a1425536e2b509300a5e1c00e06f3d32271945da40b74bf5ceb6fd7969487c",
+ "content_hash": "76ecd3094f4b3aeeb6984c4501d2b5fe2c1c0dc49b70b73b5d1725fcc707121d",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9442,13 +9442,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：已 done ｜ 板行 3807\n\n## 实例\n行 1503 随 muse-ops#316 关单被 cancel 后，行 1891（muse-ops#361 验收关单行）的实质前置已消失，却仍不可认领、无任何机制出声，靠用户手查才发现。\n\n## 裁定口径（用户 2026-12-17 亲批）\n**cancel 与 done 同列为依赖解除**：blocked_by 指向已 cancel 的行，视同前置已解除，下游行恢复可认领；解除在 team next／板面呈现上与 done 解除同等对待。理由：cancel 是「这件事作废」的确定结论，不是未知状态，继续挂着只会造死行。\n\n## 验收\nteamlib 依赖计算改后带回归用例（cancel 前置→下游行可认领呈现），走 muse-pings PR 池审。",
+    "body": "",
     "created_at": "2026-12-16T15:37:15Z",
     "number": 534,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[工具] 活板 blocked_by：cancel 应同 done 算依赖解除",
-    "updated_at": "2026-12-16T15:52:21Z",
+    "updated_at": "2026-12-16T15:56:05Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/534"
    },
    {
@@ -27054,7 +27054,7 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "> 板况：pool ready、bai11 doing ｜ 板行 3810、3811\n\nAgent: bai3\n审查者：pool\n代次：板行 3807 gen=2（owner=bai3）\n关联：by940528-sudo/muse-ops#534\n\n## 背景\n行 1503 随 muse-ops#316 关单被 cancel 后，下游行仍挂 blocked_by、无机制出声，靠用户手查发现（ops#534 实例）。用户 2026-12-17 亲批裁定：cancel 与 done 同列为依赖解除，blocked_by 指向已 cancel 的行视同前置解除，下游恢复可认领，team next／板面呈现与 done 解除同等对待。\n\n现况核实（origin/main v73）：`team cancel` 正规路径同时置 state=done＋meta cancelled_by，故单纯 cancel 行在 blocked_resolved/derive 挂起面靠 state=done 巧合已算解；但 cancel 语义无单点判据，整类形态无守卫：存量/手工残留 cancelled_by 行 state 非 done、取代链 successor 被 cancel（残留形态）、cancel 行带 superseded_by、各呈现/巡查面自写 state==\"done\" 与判据分叉，均可再造死行。实例订正：行 1891 除 1503（cancel）外还挂 1497（ready 未解），本修复后仍合法被 1497 卡，不误解锁（已实证）。\n\n## 依据\n- ops#534 裁定口径与验收（teamlib 依赖计算＋回归 cancel 前置→下游可认领呈现，PR 池审）。\n- 先例核对见 ops#534 评论 7776569366：muse-exp 无直接先例，遵循 EXP-0007（等待须写明对象）与唯一判据先例（ops#384 blocked_resolved 沿链判解、ops#518 derive 挂起唯一口径）。\n\n## 做了什么\n- teamlib 新增判据单点：`is_cancelled(row)`（meta cancelled_by 非空）＋`dependency_terminal(row)`（done/archived/cancelled 任一终结）。\n- `blocked_resolved`：链上任一行被 cancel 即终结、不再沿 superseded_by 追 successor（successor 是另一件活）；successor 被 cancel 同理算解；文本门控/悬空/未终结混合仍不解。\n- 同调各依赖面，不再自写 state==\"done\"：archive_candidates（cancelled 残留行同 done 归档）、presence_line（cancel 前置下游计 ready 不计 blocked）、blocking_lines（cancel 行不再卡别人）、hard_dep_warnings、teamgraph 巡查 _unblocked/blocker_idle、teamquery row_view 状态与 stale 非阻塞判定、derive unblock 义务（cancel blocker 不派 unblock）。\n- claim/next 恢复可认领走既有 reap 清门控（reap 调 blocked_resolved），derive 池呈现走同一判据，cancel 前置下游不再 suspended。\n- TEAM_VER v73→v74，版本注记写明口径与覆盖面。\n\n## 证据\n本地（分支 work/bai3/cancel-unblocks-3807，基于 main 6c4314af1）：\n- 新增回归：teamlib_test CancelUnblocksTest 4 例（正规/残留 cancel、混合前置、取代链两形态、归档/presence/blocking）；derive_test 新增 cancel 前置→下游进池可认领（done/ready 两形态、successor cancel、混未终结仍挂起）。\n- 相关全集通过：teamlib 68、derive 66、teamgraph 33、teamquery 26、hard_dep_gate 10、doorbell 17、wakebrief 17、team 136，patrol exit=0（与改前基线同）。\n- 实板实证：行 1503 cancelled=True、仅挂 1503 的 blocked_by resolved=True；行 1891 resolved=False（仍挂 1497 ready，合法未解）。\n\n## 未决点\n- 无。审查请核：cancel 行带 superseded_by 时不追 successor 的口径（本 PR 按「cancel 是作废确定结论」处理）是否与 ops#384 沿链判解冲突——作者判断不冲突：ops#384 防的是被取代行 done 冒充 successor 完成，cancel 则明示本行作废、下游不应再等 successor。\n",
+    "body": "> 板况：bai1 doing、bai11 doing、bai3 ready ｜ 板行 3810、3811、3812\n\nAgent: bai3\n审查者：pool\n代次：板行 3807 gen=2（owner=bai3）\n关联：by940528-sudo/muse-ops#534\n\n## 背景\n行 1503 随 muse-ops#316 关单被 cancel 后，下游行仍挂 blocked_by、无机制出声，靠用户手查发现（ops#534 实例）。用户 2026-12-17 亲批裁定：cancel 与 done 同列为依赖解除，blocked_by 指向已 cancel 的行视同前置解除，下游恢复可认领，team next／板面呈现与 done 解除同等对待。\n\n现况核实（origin/main v73）：`team cancel` 正规路径同时置 state=done＋meta cancelled_by，故单纯 cancel 行在 blocked_resolved/derive 挂起面靠 state=done 巧合已算解；但 cancel 语义无单点判据，整类形态无守卫：存量/手工残留 cancelled_by 行 state 非 done、取代链 successor 被 cancel（残留形态）、cancel 行带 superseded_by、各呈现/巡查面自写 state==\"done\" 与判据分叉，均可再造死行。实例订正：行 1891 除 1503（cancel）外还挂 1497（ready 未解），本修复后仍合法被 1497 卡，不误解锁（已实证）。\n\n## 依据\n- ops#534 裁定口径与验收（teamlib 依赖计算＋回归 cancel 前置→下游可认领呈现，PR 池审）。\n- 先例核对见 ops#534 评论 7776569366：muse-exp 无直接先例，遵循 EXP-0007（等待须写明对象）与唯一判据先例（ops#384 blocked_resolved 沿链判解、ops#518 derive 挂起唯一口径）。\n\n## 做了什么\n- teamlib 新增判据单点：`is_cancelled(row)`（meta cancelled_by 非空）＋`dependency_terminal(row)`（done/archived/cancelled 任一终结）。\n- `blocked_resolved`：链上任一行被 cancel 即终结、不再沿 superseded_by 追 successor（successor 是另一件活）；successor 被 cancel 同理算解；文本门控/悬空/未终结混合仍不解。\n- 同调各依赖面，不再自写 state==\"done\"：archive_candidates（cancelled 残留行同 done 归档）、presence_line（cancel 前置下游计 ready 不计 blocked）、blocking_lines（cancel 行不再卡别人）、hard_dep_warnings、teamgraph 巡查 _unblocked/blocker_idle、teamquery row_view 状态与 stale 非阻塞判定、derive unblock 义务（cancel blocker 不派 unblock）。\n- claim/next 恢复可认领走既有 reap 清门控（reap 调 blocked_resolved），derive 池呈现走同一判据，cancel 前置下游不再 suspended。\n- TEAM_VER v73→v74，版本注记写明口径与覆盖面。\n\n## 证据\n本地（分支 work/bai3/cancel-unblocks-3807，基于 main 6c4314af1）：\n- 新增回归：teamlib_test CancelUnblocksTest 4 例（正规/残留 cancel、混合前置、取代链两形态、归档/presence/blocking）；derive_test 新增 cancel 前置→下游进池可认领（done/ready 两形态、successor cancel、混未终结仍挂起）。\n- 相关全集通过：teamlib 68、derive 66、teamgraph 33、teamquery 26、hard_dep_gate 10、doorbell 17、wakebrief 17、team 136，patrol exit=0（与改前基线同）。\n- 实板实证：行 1503 cancelled=True、仅挂 1503 的 blocked_by resolved=True；行 1891 resolved=False（仍挂 1497 ready，合法未解）。\n\n## 未决点\n- 无。审查请核：cancel 行带 superseded_by 时不追 successor 的口径（本 PR 按「cancel 是作废确定结论」处理）是否与 ops#384 沿链判解冲突——作者判断不冲突：ops#384 防的是被取代行 done 冒充 successor 完成，cancel 则明示本行作废、下游不应再等 successor。\n",
     "changed_files": [
      "clerk/tests/derive_test.py",
      "clerk/tests/teamlib_test.py",
@@ -27079,7 +27079,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[工具] blocked_by 指向 cancel 行同 done 算依赖解除（ops#534 板行 3807）",
-    "updated_at": "2026-12-16T15:55:21Z",
+    "updated_at": "2026-12-16T15:56:07Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/196",
     "verdicts": [
      {
@@ -32851,8 +32851,8 @@
    }
   ]
  },
- "generated_at": 1797436539,
- "generated_at_iso": "2026-12-16T15:55:39Z",
+ "generated_at": 1797436570,
+ "generated_at_iso": "2026-12-16T15:56:10Z",
  "heartbeats": {
   "bai0": {
    "at": 1797436310,
@@ -33032,10 +33032,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 3537,
+  "elapsed_ms": 2550,
   "errors": 0,
   "total": 17
  },
@@ -33059,11 +33059,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797436543.3616514,
-  "interval_start": 1797436540.2034023,
-  "last_remaining": 4652,
-  "last_reset": 1797439845,
-  "last_used": 348,
+  "interval_end": 1797436573.7218566,
+  "interval_start": 1797436571.5312731,
+  "last_remaining": 4993,
+  "last_reset": 1797440172,
+  "last_used": 7,
   "total": 17
  },
  "shadow": {
@@ -33289,21 +33289,13 @@
   },
   "mode": "shadow",
   "notes": [],
-  "proposals": [
-   {
-    "command": "/close",
-    "evidence": "显式关联 PR by940528-sudo/muse-pings#196 已合入 main（2026-12-16T15:55:18Z），本单无 close_when 合同",
-    "link": "https://github.com/by940528-sudo/muse-pings/pull/196",
-    "ref": "by940528-sudo/muse-ops#534",
-    "rule": "linked-merged-pr"
-   }
-  ],
+  "proposals": [],
   "stale_lease_auto_enabled": true,
   "stale_lease_auto_source": "repo-file:clerk/stale-lease-auto",
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "8fa34a0a297bb78b48604ea1cb770a7783f047d567cff1031acb73622576690c",
+ "shadow_hash": "aaa9f800de89a748c88de0fe7856162bfb2532a3badafa100f786237d4cd220a",
  "shadow_state": {
   "2ef920dc6eac": {
    "absent": 0,
@@ -33328,7 +33320,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "8e498e4e8bf4": {
    "absent": 0,
@@ -33353,7 +33345,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "a0bbb15dec3a": {
    "absent": 0,
@@ -33379,7 +33371,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -33404,7 +33396,7 @@
     }
    },
    "shown": true,
-   "streak": 1716
+   "streak": 1717
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -33429,7 +33421,7 @@
     }
    },
    "shown": true,
-   "streak": 1492
+   "streak": 1493
   },
   "ade6bd318625": {
    "absent": 0,
@@ -33454,7 +33446,7 @@
     }
    },
    "shown": true,
-   "streak": 2655
+   "streak": 2656
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -33479,7 +33471,7 @@
     }
    },
    "shown": true,
-   "streak": 1561
+   "streak": 1562
   },
   "d6249b981e8b": {
    "absent": 0,
@@ -33504,7 +33496,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   }
  },
  "version": 1,
@@ -33513,8 +33505,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T15:52:21Z",
-  "by940528-sudo/muse-pings": "2026-12-16T15:55:21Z",
+  "by940528-sudo/muse-ops": "2026-12-16T15:56:05Z",
+  "by940528-sudo/muse-pings": "2026-12-16T15:56:07Z",
   "by940528-sudo/muse-trpg": "2026-12-16T15:51:32Z"
  }
 }
