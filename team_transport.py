@@ -93,7 +93,8 @@ def _apply_auth(request):
 
 _COUNT_LOCK = threading.Lock()
 _PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
-         "last_reset": None, "graphql_total": 0}
+         "last_reset": None, "graphql_total": 0, "first_at": None,
+         "last_at": None}
 
 
 def _auth_label():
@@ -233,6 +234,10 @@ def record_response(method, url, headers, auth_label=None):
         reset = _header_int(headers, "x-ratelimit-reset")
         with _COUNT_LOCK, _CountFileLock():
             _PROC["buckets"][bucket] = _PROC["buckets"].get(bucket, 0) + 1
+            _now = time.time()
+            if _PROC.get("first_at") is None:
+                _PROC["first_at"] = _now
+            _PROC["last_at"] = _now
             if used is not None:
                 _PROC["last_used"] = used
             if rem is not None:
@@ -285,7 +290,11 @@ def snapshot_counts():
                 "last_used": _PROC["last_used"],
                 "last_remaining": _PROC["last_remaining"],
                 "last_reset": _PROC["last_reset"],
-                "graphql_total": _PROC.get("graphql_total", 0)}
+                "graphql_total": _PROC.get("graphql_total", 0),
+                # 增量所属区间（ops#488 板行 3679）：采集侧按区间
+                # 分摊归窗，不按落戳/快照时刻整段归窗。
+                "interval_start": _PROC.get("first_at"),
+                "interval_end": _PROC.get("last_at")}
 
 
 def peek_stamp_delta():

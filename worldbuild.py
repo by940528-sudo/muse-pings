@@ -352,7 +352,11 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         "total": (snapshot.get("rest_buckets") or {}).get("total"),
         "last_used": (snapshot.get("rest_buckets") or {}).get("last_used"),
         "last_remaining": (snapshot.get("rest_buckets") or {}).get(
-            "last_remaining")})
+            "last_remaining"),
+        "interval_start": (snapshot.get("rest_buckets") or {}).get(
+            "interval_start"),
+        "interval_end": (snapshot.get("rest_buckets") or {}).get(
+            "interval_end")})
     # 每日五个数页（ops#493 板行 3296，设计 §3.3）：只带本轮
     # 新生成页进文件集，已有页非受管、发布时保留不删；新页
     # 发布由 publish_files 的未发布页检查保底，不进 digest
