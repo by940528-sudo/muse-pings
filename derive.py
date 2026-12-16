@@ -1547,14 +1547,14 @@ def _candidates(fx, board, contracts, heartbeats, now):
         created = float(r.get("updated") or now)
         hold = _row_meta(r).get("hold") or ""
         # 挂起判据唯一口径（by940528-sudo/muse-ops#518 板行
-        # 3622）：hold／blocked_by 未解／not_before 未到三者
-        # 任一，板行义务（decide/work/stale-lease）一律挂起带
+        # 3622，等待期删除见 ops#526 板行 3707）：hold／
+        # blocked_by 未解任一，板行义务（decide/work/
+        # stale-lease）一律挂起带
         # 原因，与 team claim 硬拒、team next 池呈现同口径；
         # 门铃 claimable_pool 只消费 suspended 标记，不另核
         # 被卡。blocked 判解走 teamlib.blocked_resolved（沿
         # superseded_by 链、归档号算解）。
         _blocked = r.get("blocked_by") or []
-        _nb = teamlib.not_before(r)
         if hold:
             _reason = f"hold 暂停：{hold}"
         elif _blocked and not teamlib.blocked_resolved(
@@ -1564,8 +1564,6 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 for b in _blocked)
             _reason = (f"前置未满足（blocked_by {_names}），"
                        "解锁后恢复")
-        elif _nb and _nb > now:
-            _reason = "预期等待 not_before 未到"
         else:
             _reason = ""
         susp = {"suspended": bool(_reason),
@@ -1573,7 +1571,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
         # 板行 decide 行（3D）：派生面与 team claim/reap 同口径——
         # 池行进池当事人排除（teamlib.row_parties 唯一判据）、
         # 已认领撤池定向裁决者（双认领只一裁的派生面，落盘
-        # CAS 在 team claim）；前置未满足/hold/not_before 挂起
+        # CAS 在 team claim）；前置未满足/hold 挂起
         # 不进池建议（team claim 对 blocked 行硬拒，同口径）。
         # 到期默认执行归 team reap（meta defaulted 留痕），
         # derive 只呈现不重复出动作。
@@ -1673,15 +1671,12 @@ def _candidates(fx, board, contracts, heartbeats, now):
     # （EXP-0007：等谁/等什么/已等多久一处写明）。等待来源两路：
     # 板行 blocked_by、合同 needs 未满足谓词（目标单有成员板行
     # 覆盖时归该行）。池阻塞行不派 unblock（池 work 义务覆盖，
-    # 无人是「卡别人」的行主）。等待者全 hold/not_before 未到
-    # 时义务挂起（预期等待不催办）；阻塞行自身被卡时证据注明
+    # 无人是「卡别人」的行主）。等待者全 hold 时义务挂起
+    # （预期等待不催办）；阻塞行自身被卡时证据注明
     # 链根方向，行主先看自己被谁卡。
     waiters = {}  # blocker_id -> [{label, created, active}]
     def _waiter_active(row):
-        if _row_meta(row).get("hold"):
-            return False
-        nb = teamlib.not_before(row)
-        return not (nb and nb > now)
+        return not _row_meta(row).get("hold")
     for r in rows:
         if r.get("state") in ("done", "archived"):
             continue
@@ -1746,8 +1741,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
                     "suspend_reason": f"hold 暂停：{bhold}"}
         elif not any(w["active"] for w in ws_sorted):
             susp = {"suspended": True,
-                    "suspend_reason": "等待者均在预期等待（hold/"
-                                      "not_before），到期恢复催办"}
+                    "suspend_reason": "等待者均在预期等待（hold），"
+                                      "/ready 恢复催办"}
         else:
             susp = {"suspended": False, "suspend_reason": ""}
         obs.append(_ob("unblock", "board", str(blocker_id), oldest,

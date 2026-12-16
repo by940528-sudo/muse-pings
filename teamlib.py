@@ -138,7 +138,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
-QUERY_SCHEMA_VER = 9    # 9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 10    # 10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -779,26 +779,9 @@ def is_held(row):
     return bool(hold_reason(row))
 
 
-def not_before(row):
-    """行 meta not_before（最早可动 epoch，ops#286 板行 1807 裁定二）；
-    与 due（截止）语义分开。无/坏值返回 0。标题里的日期不算数，
-    预期等待抑制只认此机器字段。"""
-    v = parse_meta((row or {}).get("meta") or "").get("not_before", "")
-    return int(v) if str(v).strip().isdigit() else 0
-
-
-# 纯等待上限（by940528-sudo/muse-ops#379 板行 2330，用户
-# 2026-12-13 23:41 JST 亲令「不允许 3 小时以上的纯等待阻塞」）：
-# not_before 距落行/改行时刻超过 3 小时即纯等待阻塞，team add/gate
-# 硬拒绝（恰好 3 小时放行——「3 小时以上」按 >3h 读，边界写死在此
-# 一处，写路与巡检共用同一判据，不许两处各写一个数）。唯一豁免＝
-# 用户批准的长等：落行时显式带批准出处（meta not_before_approved），
-# 巡检仍单列可见、可审计；无出处不豁免，工具不替用户批准。
-NOT_BEFORE_MAX_SEC = 3 * 3600
 # 无前置阻塞行静默上限（用户 2026-12-13 23:45 JST 亲令）：ready 且
 # 无未满足前置、updated 超 3 小时未动即异常（teamgraph
-# stale_unblocked）。与纯等待上限同值但语义不同，分开命名防改一处
-# 误伤另一处。
+# stale_unblocked）。
 STALE_UNBLOCKED_SEC = 3 * 3600
 # 单/PR 级久未更新上限（by940528-sudo/muse-ops#499 板行 3417，
 # 用户 2026-12-15 亲示）：非阻塞 open 单/PR 的 updated_at 超
@@ -806,44 +789,6 @@ STALE_UNBLOCKED_SEC = 3 * 3600
 # 检查行）。与行级 stale_unblocked 同值不同对象，分开命名防
 # 改一处误伤另一处；判据单一正本在此，teamquery/patrol 共用。
 STALE_ENTITY_SEC = 3 * 3600
-
-
-def not_before_approved(row):
-    """行 meta not_before_approved（用户批准长等的出处链接/单号）；
-    无/空返回空串。只认机器字段，标题/评论里写「已批准」不算数。"""
-    return parse_meta((row or {}).get("meta") or "").get(
-        "not_before_approved", "").strip()
-
-
-def check_not_before(nb, now, approved=""):
-    """落行/改行 not_before 判据唯一正本：合法返回 None，超限返回
-    可读拒绝理由。nb<=now（已到期/清除）与 nb-now<=3h 合法；
-    nb-now>3h 须带非空批准出处才合法。"""
-    if not nb or nb - now <= NOT_BEFORE_MAX_SEC:
-        return None
-    if (approved or "").strip():
-        return None
-    return (f"not_before 距现在 {nb - now} 秒（约 "
-            f"{(nb - now) / 3600:.2f} 小时），超过 "
-            f"{NOT_BEFORE_MAX_SEC // 3600} 小时纯等待上限（用户 "
-            "2026-12-13 23:41 亲令：不允许 3 小时以上纯等待阻塞，"
-            "by940528-sudo/muse-ops#379 板行 2330）：拒绝落行。"
-            "改法三选一：缩到 3 小时内；改事件驱动（blocked_by 挂"
-            "前置行/验收行，事件成立即动，不靠等时间）；确须长等先"
-            "取得用户批准，再以 --not-before-approved <批准出处"
-            "链接> 重落（出处入 meta、巡检仍单列可见）")
-
-
-def is_long_pure_wait(row, now):
-    """存量行长纯等待判据（巡检用，与 check_not_before 同口径）：
-    未 done、not_before 剩余超 3 小时、且无批准出处。批准长等不算
-    异常（expected_waiting 单列）；剩余已缩到 3 小时内不算——危害
-    是当下还要干等多久，不是当初设了多久。"""
-    if (row or {}).get("state") == "done":
-        return False
-    nb = not_before(row)
-    return bool(nb) and nb - now > NOT_BEFORE_MAX_SEC \
-        and not not_before_approved(row)
 
 
 def fmt_meta(d):
@@ -1131,45 +1076,22 @@ def next_row_id(rows, archived_ids=()):
 
 # ---------- done 行归档 ----------
 
-ARCHIVE_AFTER_SEC = 24 * 3600
-# 归档批处理（板行 3268，by940528-sudo/muse-ops#310 预检）：旧口径
-# 每行 2 次 Contents REST＋2 个提交，近 72h [clerk] archive 提交
-# 4570 个占板提交 31.6%。现攒批后一次 Git Data tree/commit 整批
-# 归档（5 次 REST/批、1 个提交/批）：候选满 ARCHIVE_BATCH_MIN 才
-# 出批，单批至多 ARCHIVE_PER_RUN 行；低量期最老候选 done 超
-# ARCHIVE_FLUSH_AFTER_SEC 强制冲刷，归档延迟有界（done 行在板上
-# 多留至多约 2 天，blocked_by/覆盖判读对 done 行本就同等生效）。
-# 满批口径下提交/行 ≤1/25、REST/行 ≤5/25，较旧口径 2/行分别
-# 下降 ≥98%／≥90%，满 50 行批时为 99%／95%（冲刷批除外，
-# 冲刷只在低量期最老候选超龄时发生，频率有界）。
-ARCHIVE_PER_RUN = 50  # 单批归档上限
-ARCHIVE_BATCH_MIN = 25  # 攒批下限：不足不出批（冲刷除外）
-ARCHIVE_FLUSH_AFTER_SEC = 72 * 3600  # 最老候选 done 超此龄强制冲刷
+# done 即归档（by940528-sudo/muse-ops#526 评论 7766971768，用户
+# 2026-12-16 19:12 亲批，板行 3720）：行一 done，文员下一轮即移
+# board-archive/，不设时限——旧口径 done 超 24h 门＋攒批（满 25 才
+# 出批、不足等攒批或最老超 72h 冲刷，板行 3268）整类删除：等待期
+# 不许以归档延迟形态残留。执行层仍整批一次 Git Data tree/commit
+# 落盘（clerk/iolive._archive_batch，5-6 次 REST/批与行数无关），
+# 归档并入文员当轮提交；无单批上限，任意行 done 后文员跑过一轮，
+# board/ 不再有它、board-archive/ 有它且内容完整（team find 对
+# 归档行照常可达，boardsnap all_rows 含归档行）。
 
 
-def archive_candidates(rows, now):
-    """done 且 updated 距今超 24h 的行（updated 即置 done 时刻），按 id 序。"""
-    return sorted((r for r in rows or ()
-                   if r["state"] == "done"
-                   and r.get("updated")
-                   and now - r["updated"] > ARCHIVE_AFTER_SEC),
+def archive_candidates(rows):
+    """全部 done 行（不设时限、不攒批），按 id 序。判据单点：
+    plan_archive 只走这里，等待/攒批条件不得在此之外另加。"""
+    return sorted((r for r in rows or () if r["state"] == "done"),
                   key=lambda r: r["id"])
-
-
-def archive_batch(rows, now):
-    """本轮应归档的行（攒批判据单点，板行 3268）：候选满
-    ARCHIVE_BATCH_MIN 出批（至多 ARCHIVE_PER_RUN 行）；不足时
-    仅当最老候选 done 超 ARCHIVE_FLUSH_AFTER_SEC 才冲刷全部
-    候选，否则本轮不归档、候选留板等攒批——不丢行，只延迟。"""
-    cands = archive_candidates(rows, now)
-    if not cands:
-        return []
-    if len(cands) >= ARCHIVE_BATCH_MIN:
-        return cands[:ARCHIVE_PER_RUN]
-    oldest = min(r["updated"] for r in cands)
-    if now - oldest > ARCHIVE_FLUSH_AFTER_SEC:
-        return cands[:ARCHIVE_PER_RUN]
-    return []
 
 
 def blocked_resolved(blocked_by, by_id, archived_ids=()):
@@ -1179,7 +1101,7 @@ def blocked_resolved(blocked_by, by_id, archived_ids=()):
     本身未被取代才算解——存量残留（下游仍指旧号）不提前解锁。链上
     成环／断链（successor 不在板且未归档）按未解。含自由文本门控永
     不自动解；指向不存在行号不算解（防笔误误解）；已归档行号算解
-    （归档即 done 超 24h，链跟到归档号同理）。"""
+    （归档即 done，链跟到归档号同理）。"""
     if not blocked_by:
         return False
     arch = {int(x) for x in archived_ids or ()}

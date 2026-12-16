@@ -292,9 +292,8 @@ class FindingsTest(unittest.TestCase):
 
 
 class ExpectedWaitingTest(unittest.TestCase):
-    """ops#286 板行 1807 裁定二/三：not_before 传递预期等待抑制、
-    到期恢复、混合/无 not_before 不抑制、dangling 跳 done、
-    blocker_idle 同根去重。"""
+    """等待期已删（ops#526 板行 3707）：存量残留不抑制报警；
+    dangling 跳 done、blocker_idle 同根去重照旧。"""
 
     def nb(self, ts):
         return teamlib.fmt_meta({"not_before": str(ts)})
@@ -308,41 +307,16 @@ class ExpectedWaitingTest(unittest.TestCase):
                 mkrow(1482, owner="pool", state="ready",
                       blocked_by=[1480], updated=NOW - 7200)]
 
-    def test_future_not_before_suppresses_chain(self):
-        rows = self.phase_rows(NOW + 2 * 3600)  # 3h 内预期等待（ops#379 后长窗不再预期）
+    def test_wait_residue_does_not_suppress_chain(self):
+        rows = self.phase_rows(NOW + 86400)
         idx = teamgraph.build_index(rows)
         f = teamgraph.board_findings(
             idx, rows, {}, NOW,
             ages={1786: NOW - 5 * 3600, 1480: NOW - 5 * 3600})
-        self.assertEqual(f, [])
-        exp = teamgraph.expected_waiting(idx, rows, NOW)
-        self.assertEqual(len(exp), 1)
-        self.assertEqual(exp[0]["row_id"], 1786)
-        self.assertEqual(exp[0]["affected_row_ids"], [1480, 1482])
-        self.assertEqual(exp[0]["not_before"], NOW + 2 * 3600)
-
-    def test_expired_not_before_reports_again(self):
-        rows = self.phase_rows(NOW - 7200)
-        f = teamgraph.board_findings(
-            teamgraph.build_index(rows), rows, {}, NOW,
-            ages={1786: NOW - 5 * 3600})
         cats = {(x["row_id"], x["category"]) for x in f}
         self.assertIn((1786, "ready_unclaimed"), cats)
         self.assertIn((1480, "blocker_idle"), cats)
-
-    def test_mixed_and_no_not_before_not_suppressed(self):
-        rows = [mkrow(1, owner="pool", meta=self.nb(NOW + 2 * 3600),
-                      updated=NOW - 7200),
-                mkrow(2, owner="bai6", state="doing",
-                      updated=NOW - 7200),
-                mkrow(3, owner="pool", blocked_by=[1, 2],
-                      updated=NOW - 7200),
-                mkrow(4, owner="pool", blocked_by=[2],
-                      updated=NOW - 7200)]
-        f = teamgraph.board_findings(teamgraph.build_index(rows), rows,
-                                     {"bai6": NOW}, NOW)
-        idle = {x["row_id"] for x in f if x["category"] == "blocker_idle"}
-        self.assertEqual(idle, {3, 4})
+        self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
 
     def test_dangling_skips_done_anchor_1548(self):
         rows = [mkrow(1548, owner="bai7", state="done",
@@ -516,8 +490,9 @@ class BroadcastTest(unittest.TestCase):
 
 
 class PureWaitAndStaleTest(unittest.TestCase):
-    """ops#379 板行 2330：长纯等待进 findings 不再预期抑制；
-    批准长等单列；无阻塞 ready 超 3h 未动报 stale_unblocked。"""
+    """等待期已删（ops#526 板行 3707）：无 long_pure_wait 类、
+    残留不单列不豁免；无阻塞 ready 超 3h 未动报
+    stale_unblocked。"""
 
     def nb(self, ts, approved=""):
         d = {"not_before": str(ts)}
@@ -525,40 +500,24 @@ class PureWaitAndStaleTest(unittest.TestCase):
             d["not_before_approved"] = approved
         return teamlib.fmt_meta(d)
 
-    def test_long_pure_wait_reported_not_suppressed(self):
+    def test_wait_residue_no_finding_no_expected(self):
         rows = [mkrow(1786, owner="pool", updated=NOW - 100,
-                      meta=self.nb(NOW + 86400)),
+                      meta=self.nb(NOW + 86400,
+                                   "https://example/user-approval")),
                 mkrow(1480, owner="pool", blocked_by=[1786],
                       updated=NOW - 7200)]
         idx = teamgraph.build_index(rows)
         f = teamgraph.board_findings(idx, rows, {}, NOW)
-        cats = {(x["row_id"], x["category"]) for x in f}
-        self.assertIn((1786, "long_pure_wait"), cats)
-        self.assertIn("ops#379", [x for x in f
-                                  if x["category"] == "long_pure_wait"
-                                  ][0]["action"])
+        self.assertNotIn("long_pure_wait",
+                         [x["category"] for x in f])
         self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
-
-    def test_approved_long_wait_expected_and_visible(self):
-        rows = [mkrow(1786, owner="pool", updated=NOW - 100,
-                      meta=self.nb(NOW + 86400,
-                                   "https://example/user-approval"))]
-        idx = teamgraph.build_index(rows)
-        self.assertEqual(teamgraph.board_findings(idx, rows, {}, NOW),
-                         [])
-        exp = teamgraph.expected_waiting(idx, rows, NOW)
-        self.assertEqual(exp[0]["not_before_approved"],
-                         "https://example/user-approval")
-        self.assertIn("用户批准长等", exp[0]["waiting_on"])
-
-    def test_exactly_3h_not_long(self):
-        rows = [mkrow(1, owner="pool", updated=NOW - 100,
-                      meta=self.nb(NOW + 3 * 3600))]
-        idx = teamgraph.build_index(rows)
-        self.assertEqual(teamgraph.board_findings(idx, rows, {}, NOW),
-                         [])
-        self.assertEqual(len(teamgraph.expected_waiting(idx, rows,
-                                                        NOW)), 1)
+        # 残留不豁免 stale_unblocked：无阻塞超 3h 照报
+        rows = [mkrow(1, owner="bai3", updated=NOW - 3 * 3600 - 1,
+                      meta=self.nb(NOW + 86400))]
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows, {"bai3": NOW}, NOW)
+        self.assertIn((1, "stale_unblocked"),
+                      {(x["row_id"], x["category"]) for x in f})
 
     def test_stale_unblocked_named_and_pool_no_double(self):
         rows = [mkrow(1, owner="bai3", updated=NOW - 3 * 3600 - 1),

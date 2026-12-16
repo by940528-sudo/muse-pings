@@ -894,13 +894,14 @@ def plan_silence(rows, now, stamps):
 
 
 def plan_archive(rows, now):
-    """done 超 24h 行归档：移 board-archive/。攒批判据走
-    teamlib.archive_batch（板行 3268）：满批才出、不足等攒批或
-    超龄冲刷，执行层整批一次 tree/commit 落盘。"""
+    """done 即归档（by940528-sudo/muse-ops#526，板行 3720）：全部
+    done 行本轮移 board-archive/，无 24h 门、无攒批等待；候选判据
+    单点 teamlib.archive_candidates，执行层整批一次 tree/commit
+    并入文员当轮提交。"""
     return [{"kind": "archive-row",
-             "text": f"归档行 #{r['id']}（done 超 24h，移 board-archive/）",
+             "text": f"归档行 #{r['id']}（done 即归档，移 board-archive/）",
              "writes": 1, "draft": None, "archive": r["id"]}
-            for r in teamlib.archive_batch(rows, now)]
+            for r in teamlib.archive_candidates(rows)]
 
 
 def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
