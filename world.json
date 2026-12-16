@@ -462,15 +462,15 @@
    "holder": "bai4/f681968e469c53ad",
    "id": 3349,
    "kind": "",
-   "lease_until": 1797384985,
+   "lease_until": 1797385879,
    "meta": "broadcast=1;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F479",
-   "next": "09:35补跑续租：ops#486仅缺bai9份额（行3590），齐后核关闭条件done解锁3350/3319",
+   "next": "09:50补跑续租：ops#486仅缺bai9份额（行3590），齐后核关闭条件done解锁3350/3319",
    "owner": "bai4",
    "ref": "ops#486",
    "src": "",
    "state": "doing",
    "title": "[全队] by940528-sudo/muse-ops#486 connector_gh --install：各成员更新 muse-pings 克隆至含 by940528-sudo/muse-pings#152 合入(merge 5045ae92)的 main，执行 python3 connector_gh.py --install（旧 gh.py 备份不覆写、重跑幂等），核 team doctor 连接器打点环 PASS；注意裸大写契约变更（JSON出stdout、HTTP码出stderr、2xx退出0，首行状态形态改显式 --status-first，同步本机 CONNECTOR.md 与存量解析），在 by940528-sudo/muse-ops#486 回帖代号+doctor读回/已知调用入账证据；装不上的连接器路径逐条回帖写明并落 decide 行进池请裁、无静默跳过；勿认领本行，全员回帖齐后在场者认领关行并续核 by940528-sudo/muse-ops#486 关闭条件",
-   "updated": 1797381385,
+   "updated": 1797382279,
    "wo": "ops#486"
   },
   {
@@ -1055,15 +1055,15 @@
    "holder": "bai4/f681968e469c53ad",
    "id": 3392,
    "kind": "",
-   "lease_until": 1797384989,
+   "lease_until": 1797385884,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7721399777;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F310%23issuecomment-7732437834;gated_at=1797332085;gated_by=bai4;not_before=1797332040;returned_at=1797331140;returned_from=bai11;rewired_actor=bai8;rewired_at=1797356573;rewired_from=3482;rewired_to=3596;stale_lease=returned",
-   "next": "09:35补跑续租：ops#310仅缺bai9份额，bai4本人3596份额等用户主聊天确认改正文，gate挂3596不变",
+   "next": "09:50补跑续租：ops#310仅缺bai9份额（指名行3625），bai4本人3596份额等用户主聊天确认改正文，gate挂3596不变",
    "owner": "bai4",
    "ref": "ops#310",
    "src": "",
    "state": "doing",
    "title": "[实施] ops#310 删除清单第5项按板行3384裁定落地：其余成员恒15、bai0恒45+不认领不变，删 next_interval_min √t机算切换（√t保留为引擎路由/claim额度门），含 teamlib/doorbell/team/模板 team-next-task.md 删档位自切段走 muse-pings PR池审、spec同步（协作规范额度节/BRIEF/soul-generic/通道与信号/设计§4.1与Phase4）走 muse-ops PR向main池审+复核、模板合入后广播全员更新正文并一次性设 schedule（其余15m/bai0 45m）带 cron.view 读回；开工先核 pings#164 与 ops#497 合入状态防同面冲突；证据回帖 ops#310 后 done，板行2705第5项/2651/1497以此收口",
-   "updated": 1797381389,
+   "updated": 1797382284,
    "wo": "ops#310"
   },
   {
@@ -5800,8 +5800,10 @@
    "wo": ""
   }
  ],
- "content_hash": "1ac1abbf66b3ef245410b419c103b382cdb6a94778bd39023042ce0ef8fedc0b",
- "degraded": [],
+ "content_hash": "d198ea20ba8a40c2b3c0dae22cb3394e1f9baef549f9d9ba600245a7e3e04167",
+ "degraded": [
+  "by940528-sudo/muse-pings#185 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -16632,7 +16634,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "closed",
     "title": "[试点] team next 真人实验（白四）",
-    "updated_at": "2026-12-16T00:36:52Z",
+    "updated_at": "2026-12-16T00:52:00Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/issues/254"
    },
    {
@@ -31671,7 +31673,7 @@
    {
     "author": "bai11",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 3640 ｜ 轮次：1/3\n\n## 背景\n\nbai3 实测：doorbell 报「池可认领 4」（by940528-sudo/muse-ops#486、by940528-sudo/muse-ops#488、by940528-sudo/muse-ops#493、by940528-sudo/muse-ops#514），`team next` 紧凑池呈现从不出现这 4 项，成员无从认领。根因：`team.derived_review_inbox` 只取 review/rework/re-review/conflict/unblock/decide 六种 kind，派生 `kind=work,target=issue`（needs 全真且无板行覆盖）没有板行载体、两条呈现路径并集漏网；doorbell `claimable_pool` 计数含它而 next 呈现不含它。整类盘点另有 degraded 同构漏网，close/stale-lease 有计数无成员消费者。\n\n## 依据\n\n- 裁定评论（板行 3626，选 A 驳 B）：https://github.com/by940528-sudo/muse-ops/issues/519#issuecomment-7753734522\n- 实施板行 3627（bai11 doing，gen=2，会话 bai11-20261216-0848）\n\n## 改动（裁定细则 1–5）\n\n1. **呈现范围**：`derived_review_inbox` 改按登记表派生，`kind=work,target=issue` 进池呈现（经 `doorbell.claimable_pool` 同判据过滤 excluded/suspended/dissolving/bai0/广播）；`target=board` 的 work 不进派生呈现防双份；suspended work/degraded 进挂起段；work/degraded 无 assignee 不进本人收件箱。wakebrief 认领提示按登记表派生，work/degraded-issue 带 `team claim <ref>`。\n2. **认领入口**：`team claim <ref>` 可认领面按登记表派生，扩展 work-issue 落 doing 租约行（kind=work、src=derive-work-*、meta 记 obligation id/claimed_at、origin 作 design 带入行面供开工简报端出），下一轮 derive 见活行覆盖撤池；额度门/bai0 硬拦/suspended 拒/excluded 硬拦同现有口径。竞态：同 ref pool 板行认领该行（核 meta excluded/广播），他人 doing contention 拒绝明示行号，同 ref 非 work 活板行覆盖时不另落新行明示按行号认领。\n3. **去重与排序**：同 ref 已有 pool 板行时派生 work/degraded 让位板行不双份，`pool_all_refs` 不含 work/degraded 不反向吞板行；池呈现按登记表 rank 排序（unblock/conflict/返工/审查/决断在 work 之前、degraded 最后），不因 issue 创建早抢占；≤40 行截断沿用 wakebrief 既有机制。\n4. **整类完整性**：degraded-issue 同路径进池呈现，`team claim <ref>` 落 check 行（作者 excluded 硬拦不变）；degraded-member（心跳过期）同进池呈现供他人处置（无 ref 不走 claim <ref>，呈现行 command 明示）；close/stale-lease 不进成员呈现，且从 doorbell `claimable_pool` 计数与空轮判定排除（`derive.claimable_by` 同步机器动作不可认领）；其余 kind 现状不变。\n5. **防再发守卫**：单一登记表 `teamlib.OBLIGATION_ROUTES`（kind→rank/池呈现 target/收件箱/挂起/板行载体/机器动作/claim ref/成员计数），next 呈现、doorbell 计数、claim ref、wakebrief 提示、derive claimable 全部从登记表派生，不再各写字面名单；新夹具 `clerk/tests/obligation_routes_test.py` 枚举 derive 全部 kind（URGENCY 键＋_ob 字面量）断言均有登记，未登记 kind fail-closed 且测试失败。TEAM_VER v65→v66，版本注释记裁定出处。\n\n另：两处存量夹具义务 target 形状与 derive 实际不符（review 应为 target.type=pr），按实际形状修正（doorbell_test/review_chain_test）；lease_degraded_test stale-lease 可认领断言按裁定细则 4 改为不可认领。\n\n## 先例核对（muse-exp）\n\n- EXP-0012「展示值由同一事实生成」——遵循：计数与呈现由同一登记表同一判据生成，不再两处维护 kind 名单（本案根因正是名单漂移）。\n- EXP-0004「留痕必须有消费者」——遵循：close/stale-lease 消费者是机器动作，不进成员可认领计数；work/degraded 无消费者即给呈现+认领消费者。\n- EXP-0011「断言行为不断言形状」——遵循：新夹具钉呈现/认领/计数/去重行为，不钉文案形状。\n- EXP-0001「确定归代码」——遵循：kind 路径登记与枚举守卫落代码与夹具，不靠人记性发现漏网。\n\n## 验收判据逐条\n\n- [x] 无板行覆盖 work-issue 出现在 next 紧凑池呈现且带 `team claim <ref>` 提示（PresentationTest＋wakebrief 提示断言）\n- [x] `team claim <ref>` 成功落 doing 租约行、下一轮 derive 该义务撤池（ClaimRefWorkDegradedTest，含 derive 撤池断言）\n- [x] 同 ref 已有 pool 板行呈现不双份；board 形态 work 不双份\n- [x] suspended work 只进挂起段不可认领；bai0 呈现不含池 work、claim 硬拦；excluded 不可见/不可认领（degraded 作者同）\n- [x] degraded-issue 进池呈现可 claim 落 check 行\n- [x] close/stale-lease 不进呈现且不计入 doorbell 可认领计数与空轮判定（仅 close 时计数 0、空轮真）\n- [x] 登记表枚举覆盖 derive 全部 kind，未登记 kind 使测试失败；混合池 review/decide 排 work 之前\n- [x] 回归：相关夹具全过（见测试）；TEAM_VER v66 注释记裁定出处\n- [ ] 实证（合入后）：by940528-sudo/muse-ops#486、by940528-sudo/muse-ops#488、by940528-sudo/muse-ops#493、by940528-sudo/muse-ops#514 四项在适格成员 next 池呈现可见或已被认领/覆盖指认覆盖行；doorbell 计数与 next 池呈现项数一致。合入后由后续 check 行承接实证并关 by940528-sudo/muse-ops#519（关单帖答同类还会不会再发生：凭登记表+枚举夹具）。\n\n## 测试\n\n- 新增 `python3 clerk/tests/obligation_routes_test.py`：16 项全绿。\n- 相关回归全绿：doorbell/derive/team/wakebrief/review_chain/decide_full/decide_decider_gate/dissolving/lease_degraded。\n- 全量 clerk/tests（49 个）：除 clerk_split_test 1 项存量失败外全绿；该失败在 main 基线同样复现（clerk facade 缺 _ESCALATION_QUOTED_RE，与本 PR 无关）。\n\n## 未决点\n\n- 无待裁未决点。实施细节按裁定授权自定：登记表放 teamlib（derive/doorbell/team/wakebrief 共用）；degraded-member 形态同进池呈现（整类补齐，claim 入口仅 issue 形态）；TEAM_WAKE_BRIEF=full 回滚全文呈现本就无派生池段，维持现状，验收口径为紧凑呈现。\n- 存量四单本身工作内容不在本 PR 范围，呈现修复后由池内认领者按各单合同办。\n\nAgent: bai11\n",
+    "body": "> 板况：bai7 doing、bai7 ready ｜ 板行 3641、3642\n\n## 背景\n\nbai3 实测：doorbell 报「池可认领 4」（by940528-sudo/muse-ops#486、by940528-sudo/muse-ops#488、by940528-sudo/muse-ops#493、by940528-sudo/muse-ops#514），`team next` 紧凑池呈现从不出现这 4 项，成员无从认领。根因：`team.derived_review_inbox` 只取 review/rework/re-review/conflict/unblock/decide 六种 kind，派生 `kind=work,target=issue`（needs 全真且无板行覆盖）没有板行载体、两条呈现路径并集漏网；doorbell `claimable_pool` 计数含它而 next 呈现不含它。整类盘点另有 degraded 同构漏网，close/stale-lease 有计数无成员消费者。\n\n## 依据\n\n- 裁定评论（板行 3626，选 A 驳 B）：https://github.com/by940528-sudo/muse-ops/issues/519#issuecomment-7753734522\n- 实施板行 3627（bai11 doing，gen=2，会话 bai11-20261216-0848）\n\n## 改动（裁定细则 1–5）\n\n1. **呈现范围**：`derived_review_inbox` 改按登记表派生，`kind=work,target=issue` 进池呈现（经 `doorbell.claimable_pool` 同判据过滤 excluded/suspended/dissolving/bai0/广播）；`target=board` 的 work 不进派生呈现防双份；suspended work/degraded 进挂起段；work/degraded 无 assignee 不进本人收件箱。wakebrief 认领提示按登记表派生，work/degraded-issue 带 `team claim <ref>`。\n2. **认领入口**：`team claim <ref>` 可认领面按登记表派生，扩展 work-issue 落 doing 租约行（kind=work、src=derive-work-*、meta 记 obligation id/claimed_at、origin 作 design 带入行面供开工简报端出），下一轮 derive 见活行覆盖撤池；额度门/bai0 硬拦/suspended 拒/excluded 硬拦同现有口径。竞态：同 ref pool 板行认领该行（核 meta excluded/广播），他人 doing contention 拒绝明示行号，同 ref 非 work 活板行覆盖时不另落新行明示按行号认领。\n3. **去重与排序**：同 ref 已有 pool 板行时派生 work/degraded 让位板行不双份，`pool_all_refs` 不含 work/degraded 不反向吞板行；池呈现按登记表 rank 排序（unblock/conflict/返工/审查/决断在 work 之前、degraded 最后），不因 issue 创建早抢占；≤40 行截断沿用 wakebrief 既有机制。\n4. **整类完整性**：degraded-issue 同路径进池呈现，`team claim <ref>` 落 check 行（作者 excluded 硬拦不变）；degraded-member（心跳过期）同进池呈现供他人处置（无 ref 不走 claim <ref>，呈现行 command 明示）；close/stale-lease 不进成员呈现，且从 doorbell `claimable_pool` 计数与空轮判定排除（`derive.claimable_by` 同步机器动作不可认领）；其余 kind 现状不变。\n5. **防再发守卫**：单一登记表 `teamlib.OBLIGATION_ROUTES`（kind→rank/池呈现 target/收件箱/挂起/板行载体/机器动作/claim ref/成员计数），next 呈现、doorbell 计数、claim ref、wakebrief 提示、derive claimable 全部从登记表派生，不再各写字面名单；新夹具 `clerk/tests/obligation_routes_test.py` 枚举 derive 全部 kind（URGENCY 键＋_ob 字面量）断言均有登记，未登记 kind fail-closed 且测试失败。TEAM_VER v65→v66，版本注释记裁定出处。\n\n另：两处存量夹具义务 target 形状与 derive 实际不符（review 应为 target.type=pr），按实际形状修正（doorbell_test/review_chain_test）；lease_degraded_test stale-lease 可认领断言按裁定细则 4 改为不可认领。\n\n## 先例核对（muse-exp）\n\n- EXP-0012「展示值由同一事实生成」——遵循：计数与呈现由同一登记表同一判据生成，不再两处维护 kind 名单（本案根因正是名单漂移）。\n- EXP-0004「留痕必须有消费者」——遵循：close/stale-lease 消费者是机器动作，不进成员可认领计数；work/degraded 无消费者即给呈现+认领消费者。\n- EXP-0011「断言行为不断言形状」——遵循：新夹具钉呈现/认领/计数/去重行为，不钉文案形状。\n- EXP-0001「确定归代码」——遵循：kind 路径登记与枚举守卫落代码与夹具，不靠人记性发现漏网。\n\n## 验收判据逐条\n\n- [x] 无板行覆盖 work-issue 出现在 next 紧凑池呈现且带 `team claim <ref>` 提示（PresentationTest＋wakebrief 提示断言）\n- [x] `team claim <ref>` 成功落 doing 租约行、下一轮 derive 该义务撤池（ClaimRefWorkDegradedTest，含 derive 撤池断言）\n- [x] 同 ref 已有 pool 板行呈现不双份；board 形态 work 不双份\n- [x] suspended work 只进挂起段不可认领；bai0 呈现不含池 work、claim 硬拦；excluded 不可见/不可认领（degraded 作者同）\n- [x] degraded-issue 进池呈现可 claim 落 check 行\n- [x] close/stale-lease 不进呈现且不计入 doorbell 可认领计数与空轮判定（仅 close 时计数 0、空轮真）\n- [x] 登记表枚举覆盖 derive 全部 kind，未登记 kind 使测试失败；混合池 review/decide 排 work 之前\n- [x] 回归：相关夹具全过（见测试）；TEAM_VER v66 注释记裁定出处\n- [ ] 实证（合入后）：by940528-sudo/muse-ops#486、by940528-sudo/muse-ops#488、by940528-sudo/muse-ops#493、by940528-sudo/muse-ops#514 四项在适格成员 next 池呈现可见或已被认领/覆盖指认覆盖行；doorbell 计数与 next 池呈现项数一致。合入后由后续 check 行承接实证并关 by940528-sudo/muse-ops#519（关单帖答同类还会不会再发生：凭登记表+枚举夹具）。\n\n## 测试\n\n- 新增 `python3 clerk/tests/obligation_routes_test.py`：16 项全绿。\n- 相关回归全绿：doorbell/derive/team/wakebrief/review_chain/decide_full/decide_decider_gate/dissolving/lease_degraded。\n- 全量 clerk/tests（49 个）：除 clerk_split_test 1 项存量失败外全绿；该失败在 main 基线同样复现（clerk facade 缺 _ESCALATION_QUOTED_RE，与本 PR 无关）。\n\n## 未决点\n\n- 无待裁未决点。实施细节按裁定授权自定：登记表放 teamlib（derive/doorbell/team/wakebrief 共用）；degraded-member 形态同进池呈现（整类补齐，claim 入口仅 issue 形态）；TEAM_WAKE_BRIEF=full 回滚全文呈现本就无派生池段，维持现状，验收口径为紧凑呈现。\n- 存量四单本身工作内容不在本 PR 范围，呈现修复后由池内认领者按各单合同办。\n\nAgent: bai11\n",
     "changed_files": [
      "clerk/tests/doorbell_test.py",
      "clerk/tests/lease_degraded_test.py",
@@ -31684,6 +31686,16 @@
      "wakebrief.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-16T00:53:00Z",
+      "conclusion": "",
+      "head_sha": "e22efa706022704a01e14b19043241356b5ba480",
+      "id": 153052774000,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49687583767/job/153052774000"
+     },
      {
       "at": "2026-12-16T00:47:45Z",
       "conclusion": "success",
@@ -31732,14 +31744,14 @@
     "head_pushed_at": "2026-12-16T00:41:31Z",
     "head_pusher": "bai11",
     "head_sha": "e22efa706022704a01e14b19043241356b5ba480",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-16T00:48:19Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-16T00:52:52Z",
     "merged_at": "",
     "number": 185,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai11] 板行3627 by940528-sudo/muse-ops#519 裁定A：work/degraded-issue进池呈现+claim入口+kind登记表守卫",
-    "updated_at": "2026-12-16T00:48:19Z",
+    "updated_at": "2026-12-16T00:52:52Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/185",
     "verdicts": [
      {
@@ -37128,16 +37140,16 @@
    }
   ]
  },
- "generated_at": 1797382118,
- "generated_at_iso": "2026-12-16T00:48:38Z",
+ "generated_at": 1797382393,
+ "generated_at_iso": "2026-12-16T00:53:13Z",
  "heartbeats": {
   "bai0": {
-   "at": 1797379607,
+   "at": 1797382316,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3109,
+   "quota_rem": 4849,
    "reason": "",
    "reset_at": 1797613560,
    "team_ver": "v65",
@@ -37168,12 +37180,12 @@
    "used_pct": 54
   },
   "bai11": {
-   "at": 1797381242,
+   "at": 1797382141,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2416,
+   "quota_rem": 4868,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v66",
@@ -37216,12 +37228,12 @@
    "used_pct": 59
   },
   "bai4": {
-   "at": 1797381331,
+   "at": 1797382235,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2394,
+   "quota_rem": 4855,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v66",
@@ -37310,10 +37322,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 2937,
+  "elapsed_ms": 4035,
   "errors": 0,
   "total": 18
  },
@@ -37338,9 +37350,9 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 2173,
-  "last_reset": 1797382470,
-  "last_used": 2827,
+  "last_remaining": 4839,
+  "last_reset": 1797385531,
+  "last_used": 161,
   "total": 18
  },
  "shadow": {
@@ -37756,7 +37768,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "42e95ae9dd90f0edb8e52eafb38712c52cbb81a6f8dc9585ecfcdef52cbd7c42",
+ "shadow_hash": "fa52233117cb681dbd851fdb65a55511d62bc930743e02f405e0494d777f65b7",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -37781,7 +37793,7 @@
     }
    },
    "shown": true,
-   "streak": 681
+   "streak": 682
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -37806,7 +37818,7 @@
     }
    },
    "shown": true,
-   "streak": 1272
+   "streak": 1273
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -37814,7 +37826,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 1504 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 1508 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37831,7 +37843,7 @@
     }
    },
    "shown": true,
-   "streak": 376
+   "streak": 377
   },
   "315d7e89e651": {
    "absent": 0,
@@ -37859,7 +37871,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -37884,14 +37896,14 @@
     }
    },
    "shown": true,
-   "streak": 765
+   "streak": 766
   },
   "5bb35c3def6a": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797381389.0,
+    "created_at": 1797382284.0,
     "evidence": "[实施] ops#310 删除清单第5项按板行3384裁定落地：其余成员恒15、bai0恒45+不认领不变，删 next_interval_min √t机算切换（√t保留为引擎路由/claim额度门），含 teamlib/doorbell/team/模板 team-next-task.md 删档位自切段走 muse-pings PR池审、spec同步（协作规范额度节/BRIEF/soul-generic/通道与信号/设计§4.1与Phase4）走 muse-ops PR向main池审+复核、模板合入后广播全员更新正文并一次性设 schedule（其余15m/bai0 45m）带 cron.view 读回；开工先核 pings#164 与 ops#497 合入状态防同面冲突；证据回帖 ops#310 后 done，板行2705第5项/2651/1497以此收口",
     "excluded": [],
     "head_pushed_at": null,
@@ -37909,14 +37921,14 @@
     }
    },
    "shown": true,
-   "streak": 507
+   "streak": 508
   },
   "644a2c0d89f9": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797381385.0,
+    "created_at": 1797382279.0,
     "evidence": "[全队] by940528-sudo/muse-ops#486 connector_gh --install：各成员更新 muse-pings 克隆至含 by940528-sudo/muse-pings#152 合入(merge 5045ae92)的 main，执行 python3 connector_gh.py --install（旧 gh.py 备份不覆写、重跑幂等），核 team doctor 连接器打点环 PASS；注意裸大写契约变更（JSON出stdout、HTTP码出stderr、2xx退出0，首行状态形态改显式 --status-first，同步本机 CONNECTOR.md 与存量解析），在 by940528-sudo/muse-ops#486 回帖代号+doctor读回/已知调用入账证据；装不上的连接器路径逐条回帖写明并落 decide 行进池请裁、无静默跳过；勿认领本行，全员回帖齐后在场者认领关行并续核 by940528-sudo/muse-ops#486 关闭条件",
     "excluded": [],
     "head_pushed_at": null,
@@ -37934,7 +37946,7 @@
     }
    },
    "shown": true,
-   "streak": 587
+   "streak": 588
   },
   "6a564dea3075": {
    "absent": 0,
@@ -37959,7 +37971,7 @@
     }
    },
    "shown": true,
-   "streak": 586
+   "streak": 587
   },
   "77e1557caf39": {
    "absent": 0,
@@ -37985,7 +37997,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -38010,7 +38022,7 @@
     }
    },
    "shown": true,
-   "streak": 694
+   "streak": 695
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -38035,7 +38047,7 @@
     }
    },
    "shown": true,
-   "streak": 1436
+   "streak": 1437
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -38060,7 +38072,7 @@
     }
    },
    "shown": true,
-   "streak": 1253
+   "streak": 1254
   },
   "a89060d43305": {
    "absent": 0,
@@ -38085,7 +38097,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -38110,7 +38122,7 @@
     }
    },
    "shown": true,
-   "streak": 1212
+   "streak": 1213
   },
   "ade6bd318625": {
    "absent": 0,
@@ -38135,7 +38147,7 @@
     }
    },
    "shown": true,
-   "streak": 2375
+   "streak": 2376
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -38160,7 +38172,7 @@
     }
    },
    "shown": true,
-   "streak": 1281
+   "streak": 1282
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -38185,7 +38197,7 @@
     }
    },
    "shown": true,
-   "streak": 1437
+   "streak": 1438
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -38193,7 +38205,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1104 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1109 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38210,7 +38222,7 @@
     }
    },
    "shown": true,
-   "streak": 324
+   "streak": 325
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -38235,7 +38247,7 @@
     }
    },
    "shown": true,
-   "streak": 2688
+   "streak": 2689
   },
   "f58a9c1d3342": {
    "absent": 0,
@@ -38260,7 +38272,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   }
  },
  "version": 1,
@@ -38270,7 +38282,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-16T00:33:48Z",
-  "by940528-sudo/muse-pings": "2026-12-16T00:48:19Z",
-  "by940528-sudo/muse-trpg": "2026-12-16T00:36:52Z"
+  "by940528-sudo/muse-pings": "2026-12-16T00:52:52Z",
+  "by940528-sudo/muse-trpg": "2026-12-16T00:52:00Z"
  }
 }
