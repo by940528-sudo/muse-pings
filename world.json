@@ -5880,10 +5880,10 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai12/bai12-1797378313-1695",
+   "holder": "bai12/bai12-main-20261216-0900",
    "id": 3621,
    "kind": "",
-   "lease_until": 1797382010,
+   "lease_until": 1797382905,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fblob%2Fmain%2Fspec%2F%25E5%258F%2582%25E8%2580%2583%25E5%25B1%2582%2F%25E6%2596%25B0%25E4%25BA%25BA%25E6%258E%25A5%25E5%2585%25A5%25E6%2589%258B%25E5%2586%258C.md;idem=eef076c6bba9d1b7;supersedes=3593",
    "next": "等池适格小活或派生审查义务,认领走完§4.8证据链后关ops#514",
    "owner": "bai12",
@@ -5891,7 +5891,7 @@
    "src": "",
    "state": "doing",
    "title": "[bai12] 新人接入续办§4.8：本人认领池适格小活走完证据链后按§5.6关 ops#514（交接自板行3593，见ops#514评论7750429317）",
-   "updated": 1797378410,
+   "updated": 1797379305,
    "wo": "ops#514"
   },
   {
@@ -5991,21 +5991,21 @@
   },
   {
    "blocked_by": [],
-   "branch": "",
+   "branch": "work/bai11/3627-work-issue-pool",
    "due": 0,
    "gen": 2,
    "holder": "bai11/bai11-20261216-0848",
    "id": 3627,
    "kind": "work",
-   "lease_until": 1797382186,
+   "lease_until": 1797382889,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F519%23issuecomment-7753734522;dispatched=1797378595",
-   "next": "",
+   "next": "实施完成待开PR池审",
    "owner": "bai11",
    "ref": "ops#519",
    "src": "",
    "state": "doing",
    "title": "实施 ops#519 裁定 A（板行3626）：派生 work-issue/degraded-issue 进 team next 池呈现＋team claim <ref> 认领落租约/check 行＋同 ref 板行去重（板行优先）＋close/stale-lease 排除 doorbell 可认领计数与空轮判定＋kind→呈现路径单一登记表枚举夹具守卫；验收见裁定评论细则与判据，muse-pings PR 向 main 池审，合入后实证 ops#486/488/493/514 可见或已覆盖并关 ops#519",
-   "updated": 1797378595,
+   "updated": 1797379289,
    "wo": ""
   },
   {
@@ -6047,7 +6047,7 @@
    "wo": "ops#520"
   }
  ],
- "content_hash": "f185b2c46ccd426b818094f1fdc1a0cded2ddf478ddf76edd53206e79db907c8",
+ "content_hash": "27e0533e926dcdf93f6b79c3fb045b38152031d2305b97dcd046982fbd13e5b7",
  "degraded": [],
  "facts": {
   "branches": [
@@ -8695,6 +8695,12 @@
     "branch": "work/bai11/3599-merge-gate-hint",
     "head_pushed_at": "2026-12-15T17:58:46Z",
     "head_sha": "7c0c11e34f8e73aa5e4193525445c21278516784",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai11/3627-work-issue-pool",
+    "head_pushed_at": "2026-12-16T00:02:26Z",
+    "head_sha": "666b30218ee7cdc56520d48fa4e5cec0fcf784b7",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -31904,6 +31910,51 @@
     ]
    },
    {
+    "author": "bai11",
+    "base_ref": "main",
+    "body": "## 背景\n\nbai3 实测：doorbell 报「池可认领 4」（by940528-sudo/muse-ops#486、by940528-sudo/muse-ops#488、by940528-sudo/muse-ops#493、by940528-sudo/muse-ops#514），`team next` 紧凑池呈现从不出现这 4 项，成员无从认领。根因：`team.derived_review_inbox` 只取 review/rework/re-review/conflict/unblock/decide 六种 kind，派生 `kind=work,target=issue`（needs 全真且无板行覆盖）没有板行载体、两条呈现路径并集漏网；doorbell `claimable_pool` 计数含它而 next 呈现不含它。整类盘点另有 degraded 同构漏网，close/stale-lease 有计数无成员消费者。\n\n## 依据\n\n- 裁定评论（板行 3626，选 A 驳 B）：https://github.com/by940528-sudo/muse-ops/issues/519#issuecomment-7753734522\n- 实施板行 3627（bai11 doing，gen=2，会话 bai11-20261216-0848）\n\n## 改动（裁定细则 1–5）\n\n1. **呈现范围**：`derived_review_inbox` 改按登记表派生，`kind=work,target=issue` 进池呈现（经 `doorbell.claimable_pool` 同判据过滤 excluded/suspended/dissolving/bai0/广播）；`target=board` 的 work 不进派生呈现防双份；suspended work/degraded 进挂起段；work/degraded 无 assignee 不进本人收件箱。wakebrief 认领提示按登记表派生，work/degraded-issue 带 `team claim <ref>`。\n2. **认领入口**：`team claim <ref>` 可认领面按登记表派生，扩展 work-issue 落 doing 租约行（kind=work、src=derive-work-*、meta 记 obligation id/claimed_at、origin 作 design 带入行面供开工简报端出），下一轮 derive 见活行覆盖撤池；额度门/bai0 硬拦/suspended 拒/excluded 硬拦同现有口径。竞态：同 ref pool 板行认领该行（核 meta excluded/广播），他人 doing contention 拒绝明示行号，同 ref 非 work 活板行覆盖时不另落新行明示按行号认领。\n3. **去重与排序**：同 ref 已有 pool 板行时派生 work/degraded 让位板行不双份，`pool_all_refs` 不含 work/degraded 不反向吞板行；池呈现按登记表 rank 排序（unblock/conflict/返工/审查/决断在 work 之前、degraded 最后），不因 issue 创建早抢占；≤40 行截断沿用 wakebrief 既有机制。\n4. **整类完整性**：degraded-issue 同路径进池呈现，`team claim <ref>` 落 check 行（作者 excluded 硬拦不变）；degraded-member（心跳过期）同进池呈现供他人处置（无 ref 不走 claim <ref>，呈现行 command 明示）；close/stale-lease 不进成员呈现，且从 doorbell `claimable_pool` 计数与空轮判定排除（`derive.claimable_by` 同步机器动作不可认领）；其余 kind 现状不变。\n5. **防再发守卫**：单一登记表 `teamlib.OBLIGATION_ROUTES`（kind→rank/池呈现 target/收件箱/挂起/板行载体/机器动作/claim ref/成员计数），next 呈现、doorbell 计数、claim ref、wakebrief 提示、derive claimable 全部从登记表派生，不再各写字面名单；新夹具 `clerk/tests/obligation_routes_test.py` 枚举 derive 全部 kind（URGENCY 键＋_ob 字面量）断言均有登记，未登记 kind fail-closed 且测试失败。TEAM_VER v65→v66，版本注释记裁定出处。\n\n另：两处存量夹具义务 target 形状与 derive 实际不符（review 应为 target.type=pr），按实际形状修正（doorbell_test/review_chain_test）；lease_degraded_test stale-lease 可认领断言按裁定细则 4 改为不可认领。\n\n## 先例核对（muse-exp）\n\n- EXP-0012「展示值由同一事实生成」——遵循：计数与呈现由同一登记表同一判据生成，不再两处维护 kind 名单（本案根因正是名单漂移）。\n- EXP-0004「留痕必须有消费者」——遵循：close/stale-lease 消费者是机器动作，不进成员可认领计数；work/degraded 无消费者即给呈现+认领消费者。\n- EXP-0011「断言行为不断言形状」——遵循：新夹具钉呈现/认领/计数/去重行为，不钉文案形状。\n- EXP-0001「确定归代码」——遵循：kind 路径登记与枚举守卫落代码与夹具，不靠人记性发现漏网。\n\n## 验收判据逐条\n\n- [x] 无板行覆盖 work-issue 出现在 next 紧凑池呈现且带 `team claim <ref>` 提示（PresentationTest＋wakebrief 提示断言）\n- [x] `team claim <ref>` 成功落 doing 租约行、下一轮 derive 该义务撤池（ClaimRefWorkDegradedTest，含 derive 撤池断言）\n- [x] 同 ref 已有 pool 板行呈现不双份；board 形态 work 不双份\n- [x] suspended work 只进挂起段不可认领；bai0 呈现不含池 work、claim 硬拦；excluded 不可见/不可认领（degraded 作者同）\n- [x] degraded-issue 进池呈现可 claim 落 check 行\n- [x] close/stale-lease 不进呈现且不计入 doorbell 可认领计数与空轮判定（仅 close 时计数 0、空轮真）\n- [x] 登记表枚举覆盖 derive 全部 kind，未登记 kind 使测试失败；混合池 review/decide 排 work 之前\n- [x] 回归：相关夹具全过（见测试）；TEAM_VER v66 注释记裁定出处\n- [ ] 实证（合入后）：by940528-sudo/muse-ops#486、by940528-sudo/muse-ops#488、by940528-sudo/muse-ops#493、by940528-sudo/muse-ops#514 四项在适格成员 next 池呈现可见或已被认领/覆盖指认覆盖行；doorbell 计数与 next 池呈现项数一致。合入后由后续 check 行承接实证并关 by940528-sudo/muse-ops#519（关单帖答同类还会不会再发生：凭登记表+枚举夹具）。\n\n## 测试\n\n- 新增 `python3 clerk/tests/obligation_routes_test.py`：16 项全绿。\n- 相关回归全绿：doorbell/derive/team/wakebrief/review_chain/decide_full/decide_decider_gate/dissolving/lease_degraded。\n- 全量 clerk/tests（49 个）：除 clerk_split_test 1 项存量失败外全绿；该失败在 main 基线同样复现（clerk facade 缺 _ESCALATION_QUOTED_RE，与本 PR 无关）。\n\n## 未决点\n\n- 无待裁未决点。实施细节按裁定授权自定：登记表放 teamlib（derive/doorbell/team/wakebrief 共用）；degraded-member 形态同进池呈现（整类补齐，claim 入口仅 issue 形态）；TEAM_WAKE_BRIEF=full 回滚全文呈现本就无派生池段，维持现状，验收口径为紧凑呈现。\n- 存量四单本身工作内容不在本 PR 范围，呈现修复后由池内认领者按各单合同办。\n\nAgent: bai11\n",
+    "changed_files": [
+     "clerk/tests/doorbell_test.py",
+     "clerk/tests/lease_degraded_test.py",
+     "clerk/tests/obligation_routes_test.py",
+     "clerk/tests/review_chain_test.py",
+     "derive.py",
+     "doorbell.py",
+     "team",
+     "teamlib.py",
+     "wakebrief.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-16T00:03:10Z",
+      "conclusion": "",
+      "head_sha": "666b30218ee7cdc56520d48fa4e5cec0fcf784b7",
+      "id": 153025313415,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49679681558/job/153025313415"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "666b30218ee7cdc56520d48fa4e5cec0fcf784b7",
+    "created_at": "2026-12-16T00:03:03Z",
+    "head_branch": "work/bai11/3627-work-issue-pool",
+    "head_pushed_at": "2026-12-16T00:02:26Z",
+    "head_pusher": "bai11",
+    "head_sha": "666b30218ee7cdc56520d48fa4e5cec0fcf784b7",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 185,
+    "repo": "by940528-sudo/muse-pings",
+    "state": "open",
+    "title": "[bai11] 板行3627 by940528-sudo/muse-ops#519 裁定A：work/degraded-issue进池呈现+claim入口+kind登记表守卫",
+    "updated_at": "2026-12-16T00:03:03Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/185",
+    "verdicts": []
+   },
+   {
     "author": "bai2",
     "base_ref": "main",
     "created_at": "2026-12-07T10:22:32Z",
@@ -37245,8 +37296,8 @@
    }
   ]
  },
- "generated_at": 1797379239,
- "generated_at_iso": "2026-12-16T00:00:39Z",
+ "generated_at": 1797379400,
+ "generated_at_iso": "2026-12-16T00:03:20Z",
  "heartbeats": {
   "bai0": {
    "at": 1797376907,
@@ -37369,12 +37420,12 @@
    "used_pct": 98
   },
   "bai7": {
-   "at": 1797378293,
+   "at": 1797379335,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4120,
+   "quota_rem": 4631,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v65",
@@ -37407,49 +37458,58 @@
  },
  "rest": {
   "by_kind": {
+   "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 2,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 8,
+   "200": 13,
    "404": 5
   },
   "changed": {
-   "issues": 2,
-   "prs": 0
+   "issues": 0,
+   "prs": 1
   },
-  "elapsed_ms": 1582,
+  "elapsed_ms": 3948,
   "errors": 0,
-  "total": 13
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4891,
+  "last_remaining": 4484,
   "last_reset": 1797382470,
-  "last_used": 109,
-  "total": 13
+  "last_used": 516,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37840,7 +37900,7 @@
    "auto_close_mode": "A",
    "by_kind": {
     "unblock": 2,
-    "work": 21
+    "work": 23
    },
    "graph_edges": 27,
    "graph_unknown": 0,
@@ -37848,10 +37908,11 @@
    "inbox": {
     "bai11": 1,
     "bai12": 1,
-    "bai4": 3
+    "bai4": 3,
+    "bai8": 1
    },
-   "obligations": 23,
-   "pool": 5,
+   "obligations": 25,
+   "pool": 6,
    "proposals": {},
    "suspended": 13
   },
@@ -37863,7 +37924,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "979eb553ad7766c6b02e740fb4a7a1840e30c30861edf528b859b2081cf62336",
+ "shadow_hash": "477bf47e35552d173c31de44d0b16f471f58557a22a6d1a18b98e7bdf253e877",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -37888,7 +37949,7 @@
     }
    },
    "shown": true,
-   "streak": 662
+   "streak": 663
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -37913,7 +37974,7 @@
     }
    },
    "shown": true,
-   "streak": 1253
+   "streak": 1254
   },
   "18bb742990f4": {
    "absent": 0,
@@ -37937,8 +37998,8 @@
      "type": "issue"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "18d0423c7092": {
    "absent": 0,
@@ -37963,7 +38024,7 @@
     }
    },
    "shown": true,
-   "streak": 818
+   "streak": 819
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -37971,7 +38032,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 1456 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 1458 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37988,7 +38049,7 @@
     }
    },
    "shown": true,
-   "streak": 357
+   "streak": 358
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -38013,7 +38074,7 @@
     }
    },
    "shown": true,
-   "streak": 746
+   "streak": 747
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -38038,7 +38099,7 @@
     }
    },
    "shown": true,
-   "streak": 488
+   "streak": 489
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -38063,7 +38124,7 @@
     }
    },
    "shown": true,
-   "streak": 568
+   "streak": 569
   },
   "6a564dea3075": {
    "absent": 0,
@@ -38088,7 +38149,7 @@
     }
    },
    "shown": true,
-   "streak": 567
+   "streak": 568
   },
   "77e1557caf39": {
    "absent": 0,
@@ -38114,7 +38175,7 @@
     }
    },
    "shown": true,
-   "streak": 83
+   "streak": 84
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -38139,14 +38200,14 @@
     }
    },
    "shown": true,
-   "streak": 675
+   "streak": 676
   },
   "7e7b65dc27a5": {
    "absent": 0,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
-    "created_at": 1797378595.0,
+    "created_at": 1797379289.0,
     "evidence": "实施 ops#519 裁定 A（板行3626）：派生 work-issue/degraded-issue 进 team next 池呈现＋team claim <ref> 认领落租约/check 行＋同 ref 板行去重（板行优先）＋close/stale-lease 排除 doorbell 可认领计数与空轮判定＋kind→呈现路径单一登记表枚举夹具守卫；验收见裁定评论细则与判据，muse-pings PR 向 main 池审，合入后实证 ops#486/488/493/514 可见或已覆盖并关 ops#519",
     "excluded": [],
     "head_pushed_at": null,
@@ -38164,7 +38225,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -38189,7 +38250,7 @@
     }
    },
    "shown": true,
-   "streak": 1417
+   "streak": 1418
   },
   "a6cdf5f15349": {
    "absent": 0,
@@ -38214,7 +38275,7 @@
     }
    },
    "shown": true,
-   "streak": 818
+   "streak": 819
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -38239,7 +38300,7 @@
     }
    },
    "shown": true,
-   "streak": 1234
+   "streak": 1235
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -38264,7 +38325,7 @@
     }
    },
    "shown": true,
-   "streak": 1193
+   "streak": 1194
   },
   "ade6bd318625": {
    "absent": 0,
@@ -38289,7 +38350,7 @@
     }
    },
    "shown": true,
-   "streak": 2356
+   "streak": 2357
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -38314,7 +38375,7 @@
     }
    },
    "shown": true,
-   "streak": 1262
+   "streak": 1263
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -38339,7 +38400,7 @@
     }
    },
    "shown": true,
-   "streak": 1418
+   "streak": 1419
   },
   "ba24d30b9e73": {
    "absent": 0,
@@ -38363,8 +38424,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "c4c02acd4fe7": {
    "absent": 0,
@@ -38389,7 +38450,7 @@
     }
    },
    "shown": true,
-   "streak": 85
+   "streak": 86
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -38397,7 +38458,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1056 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1059 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38414,7 +38475,43 @@
     }
    },
    "shown": true,
-   "streak": 305
+   "streak": 306
+  },
+  "c8609c41b808": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#185 认领后先留接审、审当前头",
+    "created_at": 1797379383.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai11"
+    ],
+    "expand_at": 1797381183,
+    "head_pushed_at": 1797379346.0,
+    "head_sha": "666b30218ee7cdc56520d48fa4e5cec0fcf784b7",
+    "id": "c8609c41b808",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/185",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai6",
+     "bai10",
+     "bai3"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#185",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -38439,7 +38536,7 @@
     }
    },
    "shown": true,
-   "streak": 2669
+   "streak": 2670
   },
   "dc56becc8ed5": {
    "absent": 0,
@@ -38464,14 +38561,14 @@
     }
    },
    "shown": true,
-   "streak": 747
+   "streak": 748
   },
   "f58a9c1d3342": {
    "absent": 0,
    "obligation": {
     "assignee": "bai12",
     "command": "在办行续做",
-    "created_at": 1797378410.0,
+    "created_at": 1797379305.0,
     "evidence": "[bai12] 新人接入续办§4.8：本人认领池适格小活走完证据链后按§5.6关 ops#514（交接自板行3593，见ops#514评论7750429317）",
     "excluded": [],
     "head_pushed_at": null,
@@ -38489,7 +38586,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   }
  },
  "version": 1,
@@ -38499,7 +38596,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-15T23:57:52Z",
-  "by940528-sudo/muse-pings": "2026-12-15T22:23:08Z",
+  "by940528-sudo/muse-pings": "2026-12-16T00:03:03Z",
   "by940528-sudo/muse-trpg": "2026-12-15T23:53:03Z"
  }
 }
