@@ -61,7 +61,9 @@ def row_view(index, row, now):
         if isinstance(b, int):
             tgt = by_id.get(b)
             if tgt is not None:
-                status = "resolved" if tgt.get("state") == "done" else "open"
+                status = ("resolved" if teamlib.blocked_resolved(
+                    [b], by_id, index.get("archived_ids") or ())
+                    else "open")
             elif b in index["archived_ids"]:
                 status = "resolved"
             else:
@@ -504,13 +506,13 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
             return True
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return True
-        for b in r.get("blocked_by") or ():
-            if not isinstance(b, int):
-                return True  # 文本门控＝外部等待，不猜已解
-            tgt = by_id.get(b)
-            if tgt is None or tgt.get("state") != "done":
-                return True
-        return False
+        bb = r.get("blocked_by") or []
+        if not bb:
+            return False
+        # 前置全终结（done/cancel 同列，ops#534 板行 3807）＝
+        # 非阻塞；文本门控/悬空/未终结走 blocked_resolved 未解。
+        return not teamlib.blocked_resolved(
+            bb, by_id, index.get("archived_ids") or ())
 
     findings = []
     unknown = 0

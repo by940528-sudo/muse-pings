@@ -1731,7 +1731,7 @@ def _candidates(fx, board, contracts, heartbeats, now):
                 "active": teamlib.normalize_ref(ref) not in held_refs})
     for blocker_id, ws in sorted(waiters.items()):
         b = by_id.get(blocker_id)
-        if b is None or b.get("state") in ("done", "archived"):
+        if b is None or teamlib.dependency_terminal(b):
             continue
         if b.get("owner") in ("pool", "", None):
             continue
@@ -1744,8 +1744,8 @@ def _candidates(fx, board, contracts, heartbeats, now):
               f"最老已等 {max(0, int(now - oldest)) // 60} 分钟")
         b_blockers = [x for x in b.get("blocked_by") or []
                       if isinstance(x, int)
-                      and (by_id.get(x) or {}).get("state")
-                      not in ("done", "archived")]
+                      and not teamlib.dependency_terminal(
+                          by_id.get(x))]
         if b_blockers:
             ev += ("；阻塞行自身被 "
                    + "、".join(f"#{x}" for x in b_blockers) + " 卡住")

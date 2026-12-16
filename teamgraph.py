@@ -303,15 +303,13 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     in_cycle = {x for cyc in index["cycles"] for x in cyc}
 
     def _unblocked(r):
-        # 无未满足前置：blocked_by 为空，或每项都是已 done 行。
-        # 文本门控/悬空行号/未 done 前置都算有阻塞（不猜已解）。
-        for b in r.get("blocked_by") or ():
-            if not isinstance(b, int):
-                return False
-            tgt = by_id.get(b)
-            if tgt is None or tgt.get("state") != "done":
-                return False
-        return True
+        # 无未满足前置：blocked_by 为空，或每项前置已终结
+        # （done/cancel 同列解除，ops#534 板行 3807，判据单点
+        # teamlib.blocked_resolved 沿 superseded 链/归档判解）。
+        # 文本门控/悬空行号/未终结前置都算有阻塞（不猜已解）。
+        bb = r.get("blocked_by") or []
+        return not bb or teamlib.blocked_resolved(
+            bb, by_id, index.get("archived_ids") or ())
 
     def _stale_unblocked(r):
         # 用户 2026-12-13 23:45 亲令：无前置阻塞 3 小时未更新即
@@ -411,7 +409,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 if not isinstance(b, int):
                     continue
                 tgt = by_id.get(b)
-                if tgt is None or tgt.get("state") == "done" \
+                if tgt is None or teamlib.dependency_terminal(tgt) \
                         or tgt.get("virtual") \
                         or (r["id"] in in_cycle and b in in_cycle):
                     continue
@@ -435,9 +433,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     # blocker 本人还被未完行卡住时，本条是传递等待，根因在更
     # 上游，由直接等根因的那条报；下游受影响行清单附根因项。
     for r, tgt, finding in idle_candidates:
-        if any(isinstance(b, int)
-               and (by_id.get(b) or {}).get("state") != "done"
-               and b in by_id
+        if any(isinstance(b, int) and b in by_id
+               and not teamlib.dependency_terminal(by_id.get(b))
                for b in tgt.get("blocked_by") or ()):
             continue
         affected = sorted(
