@@ -39,17 +39,6 @@ def iso(epoch):
         "%Y-%m-%dT%H:%M:%SZ")
 
 
-class SizeClassPureTest(unittest.TestCase):
-    def test_size_class_declaration(self):
-        self.assertEqual(mech.parse_size_class("活", "大小：大件\n正文"),
-                         "大件")
-        self.assertEqual(mech.parse_size_class("[小件] 活", ""), "小件")
-        # 正文随口提及不认，无声明默认中件
-        self.assertEqual(mech.parse_size_class(
-            "活", "讨论小件与大件分档口径"), "中件")
-
-
-
 PR_BODY = "Agent: bai2\n单：by940528-sudo/muse-ops#349\n执行人：bai2｜审查者：pool\n"
 
 

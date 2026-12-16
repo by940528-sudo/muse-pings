@@ -222,21 +222,3 @@ def recap_report(items):
             anomalies.append({"number": number, "home": home,
                               "problems": problems})
     return {"checked": checked, "anomalies": anomalies, "totals": totals}
-
-
-# ---------- 单据大小类判定 ----------
-
-_SIZE_DECL_RE = re.compile(
-    r"^(?:大小|分档|规模)\s*[:：]\s*(小件|中件|大件|轻单)\b")
-_SIZE_TITLE_RE = re.compile(r"[\[【](小件|中件|大件|轻单)[\]】]")
-
-
-def parse_size_class(title, body):
-    """单据大小类：正文机读声明行优先，标题方括号标次之，
-    无声明默认中件（spec 未分级口径）。"""
-    for line in _visible_lines(body):
-        m = _SIZE_DECL_RE.match(line)
-        if m:
-            return m.group(1)
-    m = _SIZE_TITLE_RE.search(title or "")
-    return m.group(1) if m else "中件"
