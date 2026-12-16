@@ -658,7 +658,6 @@ def _comment_epoch(c):
         return None
 
 
-WALLCLOCK_PER_RUN = 10  # 单轮墙钟落行上限：存量超龄单分轮消化（同状态块节流口径）
 
 
 BOOKKEEP_PER_RUN = 10  # 单轮状态块维护上限：存量补块分轮消化（熔断已删，此为单轮工作量节流）

@@ -165,11 +165,6 @@ def normalize_event(payload, event_name):
                 # archived_ids/archived_done：归档行 id 集与 ref->done
                 # 行 id（归档判读），同上注入/覆盖口径。
                 "archived_srcs": payload.get("archived_srcs") or [],
-                # archived_src_since：归档行 src->解锁/更新时刻
-                # （done 即归档后归档本身不证明处置窗满，墙钟
-                # 解锁窗判读用；live 由 main() 覆盖）。
-                "archived_src_since":
-                    payload.get("archived_src_since") or {},
                 "archived_ids": payload.get("archived_ids") or [],
                 "archived_done": payload.get("archived_done") or {},
                 "key": "schedule"}
@@ -651,19 +646,6 @@ def main(argv=None):
         ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
         ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
                                       if r.get("src")})
-        ev["archived_src_since"] = {}
-        for r in arch_rows:
-            if not r.get("src"):
-                continue
-            meta = teamlib.parse_meta(r.get("meta") or "")
-            try:
-                since = int(meta.get("wallclock_unlocked_at") or 0)
-            except ValueError:
-                since = 0
-            since = since or int(r.get("updated") or 0)
-            if since:
-                ev["archived_src_since"][r["src"]] = max(
-                    ev["archived_src_since"].get(r["src"], 0), since)
         ev["archived_done"] = {}
         for r in arch_rows:
             if (r.get("state") == "done" and r.get("ref")

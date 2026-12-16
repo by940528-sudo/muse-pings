@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mech — 文员机械化纯函数（板行 1187；四账合并落地补墙钟判定，板行 1729）。
+"""mech — 文员机械化纯函数（板行 1187；四账合并落地）。
 
 出处：by940528-sudo/muse-ops#211 之 2.5（轻单 1/3 抽查哈希判定）、
 by940528-sudo/muse-ops#212 之 3.1（状态块首行按板行自动刷新，板况
@@ -222,47 +222,3 @@ def recap_report(items):
             anomalies.append({"number": number, "home": home,
                               "problems": problems})
     return {"checked": checked, "anomalies": anomalies, "totals": totals}
-
-
-# ---------- 墙钟预算判定（C5 T2，板行 1729） ----------
-
-# 开单→关单墙钟上限（《仓库工作流》CR 节「墙钟预算」）：小件 24h／
-# 中件 48h／大件 96h，未分级按中件；轻单是非代码记录类，按小件
-# 24h。大小类由派单时在 Issue 正文写一行「大小：小件/中件/大件/
-# 轻单」机读声明（或标题方括号标），无声明默认中件——正文里随口
-# 提及大小词不认，防规范类单据讨论分档时被误判。
-WALLCLOCK_LIMIT_HOURS = {"小件": 24, "轻单": 24, "中件": 48, "大件": 96}
-_SIZE_DECL_RE = re.compile(
-    r"^(?:大小|分档|规模)\s*[:：]\s*(小件|中件|大件|轻单)\b")
-_SIZE_TITLE_RE = re.compile(r"[\[【](小件|中件|大件|轻单)[\]】]")
-
-
-def parse_size_class(title, body):
-    """单据大小类：正文机读声明行优先，标题方括号标次之，
-    无声明默认中件（spec 未分级口径）。"""
-    for line in _visible_lines(body):
-        m = _SIZE_DECL_RE.match(line)
-        if m:
-            return m.group(1)
-    m = _SIZE_TITLE_RE.search(title or "")
-    return m.group(1) if m else "中件"
-
-
-def wallclock_stage(created_epoch, now, size_class):
-    """墙钟阶段判定：返回 (stage, limit_hours, age_hours)，
-    stage ∈ {None, 50, 100, "bai0"}。达上限 50% -> 50（落池行
-    留「墙钟过半」），达 100% -> 100（落池行处置），100% 后再
-    过 24h 仍未关 -> "bai0"（升 bai0）。建单时刻读不到或未到
-    50% 返回 stage=None，不误报。已分类停摆窗口扣除不在此纯
-    函数内（事故台账开账面未入快照，planner 侧披露边界）。"""
-    limit = WALLCLOCK_LIMIT_HOURS.get(size_class, 48)
-    if not created_epoch or not now or now <= created_epoch:
-        return None, limit, 0
-    age_h = (now - created_epoch) / 3600
-    if age_h >= limit + 24:
-        return "bai0", limit, age_h
-    if age_h >= limit:
-        return 100, limit, age_h
-    if age_h >= limit / 2:
-        return 50, limit, age_h
-    return None, limit, age_h
