@@ -185,11 +185,12 @@ class ChainLoadStuckTest(unittest.TestCase):
         text = "\n".join(teamquery.fmt_stuck(res))
         self.assertIn("blocker 静默卡人", text)
 
-    def test_stuck_expected_waiting_not_counted(self):
+    def test_stuck_wait_residue_not_hidden(self):
+        # 等待期已删（ops#526）：残留行照常报卡住、不进预期等待
         rows = [mkrow(1786, owner="pool", state="ready",
                       updated=NOW - 7200,
                       meta=teamlib.fmt_meta(
-                          {"not_before": str(NOW + 2 * 3600)})),
+                          {"not_before": str(NOW + 86400)})),
                 mkrow(1480, owner="pool", state="ready",
                       blocked_by=[1786], updated=NOW - 7200)]
         snap = snap_of(rows)
@@ -197,12 +198,10 @@ class ChainLoadStuckTest(unittest.TestCase):
         res = teamquery.stuck_result(
             snap, NOW, ages={1786: NOW - 5 * 3600}, xrepo={},
             gh_by_ref={})
-        self.assertEqual(res["count"], 0)
-        self.assertEqual(len(res["expected_waiting"]), 1)
-        self.assertEqual(res["expected_waiting"][0]["row_id"], 1786)
-        text = "\n".join(teamquery.fmt_stuck(res))
-        self.assertIn("预期等待 1 项（不计卡住数）", text)
-        self.assertIn("#1786", text)
+        self.assertGreaterEqual(res["count"], 1)
+        self.assertEqual(res["expected_waiting"], [])
+        self.assertNotIn("long_pure_wait",
+                         [f["category"] for f in res["findings"]])
 
     def test_stuck_broadcast_expected_waiting_not_counted(self):
         rows = [mkrow(1755, owner="pool", state="ready",
@@ -333,8 +332,8 @@ class ZombieIssueTest(unittest.TestCase):
 class StaleEntityTest(unittest.TestCase):
     """单/PR 级久未更新（ops#499 板行 3417）：非阻塞 open 单/PR
     updated_at 超 3h 报 stale_entity，含无行单/doing/PR；与
-    stale_unblocked/zombie_issue/long_pure_wait 去重，阻塞与
-    预期等待抑制。"""
+    stale_unblocked/zombie_issue 去重，阻塞与预期等待抑制；
+    等待期残留不抑制（ops#526）。"""
 
     def _iso(self, epoch):
         from datetime import datetime, timezone
@@ -388,10 +387,11 @@ class StaleEntityTest(unittest.TestCase):
         res = self._res(rows, issues=[self._issue(10, 5),
                                       self._issue(11, 5),
                                       self._issue(12, 5)])
+        # ops#12 只有等待期残留：不抑制，照报 stale_entity
         self.assertEqual([f["ref"] for f in self._stale(res)],
-                         ["ops#10"])
+                         ["ops#10", "ops#12"])
 
-    def test_dedup_stale_unblocked_zombie_long_pure_wait(self):
+    def test_dedup_stale_unblocked_zombie(self):
         # stale_unblocked：ready 行超 3h 未动，单也超 3h，只报行级
         rows = [mkrow(1, owner="pool", state="ready", ref="ops#20",
                       updated=NOW - 4 * 3600)]
@@ -410,14 +410,15 @@ class StaleEntityTest(unittest.TestCase):
                       updated=NOW - 3600)]
         res = self._res(rows, issues=[self._issue(21, 9)])
         self.assertEqual(self._stale(res), [])
-        # long_pure_wait：超 3h 无批准纯等待，只报该类
+        # 等待期残留：无 long_pure_wait 类，stale_entity 照报
         rows = [mkrow(1, state="ready", ref="ops#22",
                       meta=teamlib.fmt_meta(
                           {"not_before": NOW + 5 * 3600}))]
         res = self._res(rows, issues=[self._issue(22, 5)])
         cats = [f["category"] for f in res["findings"]]
-        self.assertIn("long_pure_wait", cats)
-        self.assertEqual(self._stale(res), [])
+        self.assertNotIn("long_pure_wait", cats)
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#22"])
 
     def test_norow_row_and_cooldown_suppress_then_retrigger(self):
         rows = [mkrow(1, owner="pool", state="ready", ref="ops#30",
@@ -461,12 +462,13 @@ class StaleEntityTest(unittest.TestCase):
                 check]
         res = self._res(rows, issues=[self._issue(32, 5)])
         self.assertEqual(self._stale(res), [])
-        # 预期等待同理
+        # 等待期残留不抑制：实质行无阻塞，照报
         rows[0] = mkrow(1, state="ready", ref="ops#32",
                         meta=teamlib.fmt_meta(
                             {"not_before": NOW + 3600}))
         res = self._res(rows, issues=[self._issue(32, 5)])
-        self.assertEqual(self._stale(res), [])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#32"])
         # 仅检查行、无实质行：照报
         res = self._res([check], issues=[self._issue(32, 5)])
         self.assertEqual([f["ref"] for f in self._stale(res)],

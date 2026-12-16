@@ -121,7 +121,7 @@ def claimable_pool(obligations, member, now=None):
     teamlib.confirm_review_block：呈现名单误含非原复核者
     时未超时也不可见，不只靠名单数据正确性（板行 3308
     实证即呈现名单含非原复核者被机械放行）。被卡
-    （blocked_by 未解）/not_before 未到/hold 的板行义务由
+    （blocked_by 未解）/hold 的板行义务由
     derive 挂起判据唯一口径标 suspended 不进池
     （by940528-sudo/muse-ops#518 板行 3622，与广播行 3597
     同类）；本函数 suspended 排除为同判据消费面，不另核
