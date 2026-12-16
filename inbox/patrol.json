@@ -1,14 +1,22 @@
 {
  "schema": 1,
- "generated_at": 1797434909,
- "generated_jst": "2026-12-17 00:28",
+ "generated_at": 1797454813,
+ "generated_jst": "2026-12-17 06:00",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 2 项（dispatch_stale×1、ready_unclaimed×1）"
  ],
- "hash": "767dcd82feb9ebe7fcb02e9d26cd6658f998a21b4ec580287b9f0179c7d437ce",
- "count": 1,
+ "hash": "dd0df55a7b4ac82eed628a00d75cf353eed4e3755352c0c576adf116e31af210",
+ "count": 2,
  "findings": [
+  {
+   "category": "dispatch_stale",
+   "row_id": 2761,
+   "owner": "bai1",
+   "waiting_on": "bai1 的子 agent 派单",
+   "since": 1797432960,
+   "action": "派工者收口：判读子 agent 交件后续办或 done；子 agent 已死则 claim 接管"
+  },
   {
    "category": "ready_unclaimed",
    "row_id": 3802,
@@ -25,11 +33,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 97,
-  "used_before": 1400,
-  "used_after": 1497,
-  "remaining_after": 3503,
-  "reset": 1797436220
+  "delta": 112,
+  "used_before": 123,
+  "used_after": 235,
+  "remaining_after": 4765,
+  "reset": 1797458065
  },
  "whole_skip": {
   "members": {},
