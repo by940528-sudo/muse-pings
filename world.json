@@ -187,9 +187,28 @@
    "title": "[问] by940528-sudo/muse-pings#197 评论 7788066582 跨仓引用全称改正（bai4 本人一审评论，裸引用改 by940528-sudo/muse-ops#536，板行 3824 点名推进）",
    "updated": 1797460927,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3828,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#310",
+   "src": "",
+   "state": "ready",
+   "title": "[收尾] ops#310 已关单，遗留 open 行逐行处置（1497/2651/2705/2761/3392/3596/3778 等以现读为准）：实质已办的 done、被关单处置覆盖的 cancel，1497 收尾后 1891 自动解锁",
+   "updated": 1797461156,
+   "wo": ""
   }
  ],
- "content_hash": "c7cb91a717ed62d801f5bea6c67b5f3838d01be010e61ab8a254331e86894695",
+ "content_hash": "4c25fd02b48dea723bf097398a815457aae10d172303c29046c3934efbee6314",
  "degraded": [],
  "facts": {
   "branches": [
@@ -8044,7 +8063,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[新工具] bai0 自动档位：恒定 45 分钟＋不认领池任务，统一安装自动生效（含 bai0 特殊之处审计）",
-    "updated_at": "2026-12-16T15:30:53Z",
+    "updated_at": "2026-12-16T22:46:09Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/361"
    },
    {
@@ -9413,13 +9432,13 @@
    },
    {
     "author": "bai3",
-    "body": "> 板况：已 done ｜ 板行 3822\n\n## 背景\n\nops#535 复盘：2026-12-17 03:23–07:08 JST，bai3 工作轮 team next 输出连续被本机安全检查拦停，分派停滞约 4 小时。触发形态：池广播行标题含「改本机 git 提交邮箱为某指定地址」类祈使句，工具输出中出现要求改本机身份/配置的指令，与提示注入形态不可区分。\n\nops#535 里写的标题口径只是约定，靠人记忆执行。用户 2026-12-17 07:28 JST 明确：要落到实施上、落到工具上，不能落到记忆里。本单即工具实施单。\n\n## 实施要求（两层，缺一不可）\n\n1. **落行拦截（cmd_add，team:2352）**：标题命中以下形态时拒绝落行并给出改写提示（事项名式标题、动作细节放单据正文）：\n   - 含邮箱地址字面量；\n   - 配置/身份变更祈使：改/设置/统一/更换 与 邮箱/email/config/身份/令牌/密码 等词同现于标题。\n   拒绝信息须写明命中哪条、建议改法。与既有标题 notice（team:2576 拆分/派生出处提示）同层实现，口径一致：notice 是提醒，本条是硬拒——因为后果是全队成员轮次被拦，不是文风问题。\n2. **呈现脱敏（wakebrief.render_wake_brief，wakebrief.py:212）**：存量板行标题渲染进 next 输出前，邮箱地址字面量打码（如 `m***@example.com` 或 `[邮箱]`），防存量行继续触发。只动呈现、不改板行本体。\n\n覆盖面说明：第 1 层挡新行产生同类标题；第 2 层挡存量行与绕过 add 的落行路径（直接写 board 文件等）。两层合起来覆盖「标题进 next 输出」全路径。\n\n## 验收\n\n- 夹具：含邮箱字面量的标题 add 被拒；「统一 git 提交邮箱为 x@y 并回帖」类标题 add 被拒且提示含改法；正常事项名标题（含「邮箱」一词但无祈使变更，如「邮箱统一事项：各成员份额」）可落行——误伤面须有夹具守住。\n- 夹具：存量行标题含邮箱时，render 输出不含邮箱字面量，板行本体不变。\n- 全量相关测试套件绿；PR 向 muse-pings main，池两审，合入后读回。\n- 实证：合入后构造一条存量形态标题行（测试行，事后销账），team next 输出可正常判读不被拦——此项由实施者在单内留证据或注明无法自证、待下一轮自然验证。\n\nAgent: bai3",
+    "body": "",
     "created_at": "2026-12-16T22:28:43Z",
     "number": 536,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[工具] 板行标题防注入形态：add 拦截配置变更祈使标题 + next 呈现邮箱脱敏（ops#535 落地）",
-    "updated_at": "2026-12-16T22:34:52Z",
+    "updated_at": "2026-12-16T22:46:50Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/536"
    },
    {
@@ -27086,7 +27105,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "team/wakebrief: 通用教学提示常驻（add 无条件 notice＋简报呈现头，by940528-sudo/muse-ops#536）",
-    "updated_at": "2026-12-16T22:44:52Z",
+    "updated_at": "2026-12-16T22:46:33Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/197",
     "verdicts": [
      {
@@ -32858,8 +32877,8 @@
    }
   ]
  },
- "generated_at": 1797461133,
- "generated_at_iso": "2026-12-16T22:45:33Z",
+ "generated_at": 1797461212,
+ "generated_at_iso": "2026-12-16T22:46:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1797460608,
@@ -33020,51 +33039,58 @@
  },
  "rest": {
   "by_kind": {
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 2,
+   "by940528-sudo/muse-pings": 6,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 8,
+   "200": 12,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 0
+   "issues": 2,
+   "prs": 1
   },
-  "elapsed_ms": 1303,
+  "elapsed_ms": 4228,
   "errors": 0,
-  "total": 13
+  "total": 17
  },
  "rest_buckets": {
   "buckets": {
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797461134.6744564,
-  "interval_start": 1797461133.7478518,
-  "last_remaining": 3591,
+  "interval_end": 1797461216.8834066,
+  "interval_start": 1797461213.1752846,
+  "last_remaining": 3560,
   "last_reset": 1797461788,
-  "last_used": 1409,
-  "total": 13
+  "last_used": 1440,
+  "total": 17
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33244,6 +33270,11 @@
      "ref": "#3827",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#3828",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -33275,7 +33306,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "2b19691ac4e5450efd57e96e9f09fa9e496ba17f321ce2b1b32b8af63580cd6f",
+ "shadow_hash": "ac4573dccc06c138d218ab0385c1cf52c1ddd4ea16f5c68dde6ac0b0b72ce78a",
  "shadow_state": {
   "a0bbb15dec3a": {
    "absent": 0,
@@ -33301,7 +33332,7 @@
     }
    },
    "shown": true,
-   "streak": 95
+   "streak": 96
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -33326,7 +33357,32 @@
     }
    },
    "shown": true,
-   "streak": 1797
+   "streak": 1798
+  },
+  "ab0160115028": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797461156.0,
+    "evidence": "[收尾] ops#310 已关单，遗留 open 行逐行处置（1497/2651/2705/2761/3392/3596/3778 等以现读为准）：实质已办的 done、被关单处置覆盖的 cancel，1497 收尾后 1891 自动解锁",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "ab0160115028",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3828",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -33351,7 +33407,7 @@
     }
    },
    "shown": true,
-   "streak": 1573
+   "streak": 1574
   },
   "ade6bd318625": {
    "absent": 0,
@@ -33376,7 +33432,7 @@
     }
    },
    "shown": true,
-   "streak": 2736
+   "streak": 2737
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -33401,7 +33457,7 @@
     }
    },
    "shown": true,
-   "streak": 1642
+   "streak": 1643
   }
  },
  "version": 1,
@@ -33410,8 +33466,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T22:34:52Z",
-  "by940528-sudo/muse-pings": "2026-12-16T22:44:52Z",
+  "by940528-sudo/muse-ops": "2026-12-16T22:46:50Z",
+  "by940528-sudo/muse-pings": "2026-12-16T22:46:33Z",
   "by940528-sudo/muse-trpg": "2026-12-16T22:39:56Z"
  }
 }
