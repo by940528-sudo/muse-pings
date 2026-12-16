@@ -66,7 +66,11 @@ def emit_rest_counts(repo_root, ev_type, mode, now):
            "total": snap["total"], "last_used": snap["last_used"],
            "last_remaining": snap["last_remaining"],
            # GraphQL 池单列（by940528-sudo/muse-ops#452 挪池），不进 REST total/分桶
-           "graphql_total": snap.get("graphql_total", 0)}
+           "graphql_total": snap.get("graphql_total", 0),
+           # 增量区间（ops#488 板行 3679）：对账按区间分摊归窗，
+           # 同一 generated_at 快照重复读入由对账侧幂等去重。
+           "interval_start": snap.get("interval_start"),
+           "interval_end": snap.get("interval_end")}
     if ev_type == "schedule" and mode == "live":
         # 预记写回自身两次调用（GET sha＋PUT，actions-token 身份）
         for key in ("actions-token|GET contents/{path}@muse-pings",

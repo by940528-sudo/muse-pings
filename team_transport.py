@@ -93,7 +93,8 @@ def _apply_auth(request):
 
 _COUNT_LOCK = threading.Lock()
 _PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
-         "last_reset": None, "graphql_total": 0}
+         "last_reset": None, "graphql_total": 0, "first_at": None,
+         "last_at": None}
 
 
 def _auth_label():
@@ -233,6 +234,10 @@ def record_response(method, url, headers, auth_label=None):
         reset = _header_int(headers, "x-ratelimit-reset")
         with _COUNT_LOCK, _CountFileLock():
             _PROC["buckets"][bucket] = _PROC["buckets"].get(bucket, 0) + 1
+            _now = time.time()
+            if _PROC.get("first_at") is None:
+                _PROC["first_at"] = _now
+            _PROC["last_at"] = _now
             if used is not None:
                 _PROC["last_used"] = used
             if rem is not None:
@@ -278,14 +283,21 @@ def last_response_remaining(max_age_sec=120):
 def snapshot_counts():
     """本进程累计计数（文员/worldbuild 随既有提交捎带用）：
     {buckets, total, last_used, last_remaining, last_reset,
-    graphql_total}。total 只算 REST 分桶，GraphQL 单列。"""
+    graphql_total, interval_start, interval_end}。total 只算
+    REST 分桶，GraphQL 单列；interval_start/end 为本进程首/末
+    记时刻（未记过为 None），buckets 为进程累计——对账侧同一
+    进程 successive 快照须只取末份或先差分（reconcile 契约）。"""
     with _COUNT_LOCK:
         buckets = dict(sorted(_PROC["buckets"].items()))
         return {"buckets": buckets, "total": sum(buckets.values()),
                 "last_used": _PROC["last_used"],
                 "last_remaining": _PROC["last_remaining"],
                 "last_reset": _PROC["last_reset"],
-                "graphql_total": _PROC.get("graphql_total", 0)}
+                "graphql_total": _PROC.get("graphql_total", 0),
+                # 增量所属区间（ops#488 板行 3679）：采集侧按区间
+                # 分摊归窗，不按落戳/快照时刻整段归窗。
+                "interval_start": _PROC.get("first_at"),
+                "interval_end": _PROC.get("last_at")}
 
 
 def peek_stamp_delta():
@@ -329,7 +341,8 @@ def _reset_counts_for_test():
         _PROC.update({"buckets": {}, "last_used": None,
                       "last_remaining": None, "last_remaining_at": None,
                       "last_reset": None,
-                      "graphql_total": 0})
+                      "graphql_total": 0, "first_at": None,
+                      "last_at": None})
 
 
 def _request(method, url, body=None):
