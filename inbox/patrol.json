@@ -1,35 +1,45 @@
 {
  "schema": 1,
- "generated_at": 1797458357,
- "generated_jst": "2026-12-17 06:59",
+ "generated_at": 1797465186,
+ "generated_jst": "2026-12-17 08:53",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 1 项（ready_unclaimed×1）",
+  "GitHub 侧 11 处读不到（unknown 不当干净）"
  ],
- "hash": "767dcd82feb9ebe7fcb02e9d26cd6658f998a21b4ec580287b9f0179c7d437ce",
+ "hash": "c3c975e7bc9a993f45090a1bbe913bfa22d80a8592b7139bd3922d345bb275c4",
  "count": 1,
  "findings": [
   {
    "category": "ready_unclaimed",
-   "row_id": 3802,
+   "row_id": 3855,
    "owner": "pool",
    "waiting_on": "广播行未关（按设计不认领，等全队回帖后关行；无预期等待窗，落行即出声）",
-   "since": 1797433088,
+   "since": 1797464133,
    "action": "核全队回帖是否齐：齐则带 --close-broadcast 认领关行，未齐催缺席成员并在单内留痕；确已遗忘则收尾关行"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
-  "bad_files": []
+  "bad_files": [],
+  "xrepo_error_repos": [
+   "muse-ops",
+   "muse-trpg",
+   "muse-btc",
+   "muse-exp",
+   "muse-math",
+   "muse-pings"
+  ],
+  "gh_unknown_refs": 5
  },
  "error": null,
  "rest": {
-  "delta": 113,
-  "used_before": 218,
-  "used_after": 331,
-  "remaining_after": 4669,
-  "reset": 1797461684
+  "delta": 0,
+  "used_before": 5000,
+  "used_after": 5000,
+  "remaining_after": 0,
+  "reset": 1797465285
  },
  "whole_skip": {
   "members": {},
