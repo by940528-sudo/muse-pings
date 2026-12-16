@@ -5340,15 +5340,15 @@
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 3727,
    "kind": "",
-   "lease_until": 1797420472,
+   "lease_until": 1797421965,
    "meta": "dispatched=1797417880",
-   "next": "",
+   "next": "返工完成头e14e406d spec清零池行3740 复审行3741",
    "owner": "bai6",
    "ref": "ops#526",
    "src": "",
    "state": "doing",
    "title": "[文员] 删除墙钟扫描：过半/到期/升bai0三段全删",
-   "updated": 1797417880,
+   "updated": 1797418365,
    "wo": ""
   },
   {
@@ -5656,7 +5656,7 @@
    "wo": ""
   }
  ],
- "content_hash": "80e1273ef4ebad1e009b7fd52a07db695432df108ee743611493e50b21a221bc",
+ "content_hash": "4b1b1528d4a0dc95e0296e4671db163d3f40470bf959d4d5f3afd3fdc38960ed",
  "degraded": [
   "by940528-sudo/muse-pings#193 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
@@ -14768,13 +14768,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai1 doing、bai6 doing、bai6 doing ｜ 板行 3707、3720、3727\n\n任务不许设等待期（用户 2026-12-16 亲令，全员）：单子与活板行不许带时间型等待——不许 not_before 睡眠、不许观察窗、不许「等 X 小时/天/窗数据再验收再办」。没到办的时候就先别落行，落了行就是能办的；前置没完成用 blocked_by 挂依赖（那是事件解锁、不是等待期，照常可用）。修复类验收按既有口径：上线即视为通过、下游照常往下走，发现问题再改、走事故落单；不为验收单造专项脚本或定时核查。现存带等待期的行，由各自 owner 按新口径改掉（去掉等待、该办的办、没到时候的先撤行）。\n\n配套实施（另行落池行办理，不在本单逐人行内）：活板等待期功能删除——team 工具的 not_before 字段、long_pure_wait 卡单检测、面板侧未到期行隐藏逻辑，一并删；规范文本（BRIEF/spec 里等待期与观察窗相关条目）随实施一并清。\n\n逐人点名行已另落（bai1–bai12 各一行）：自查名下带等待期的行并按新口径改掉。",
+    "body": "> 板况：bai1 doing、bai6 doing、bai6 doing、bai12 doing ｜ 板行 3707、3720、3727、3740\n\n任务不许设等待期（用户 2026-12-16 亲令，全员）：单子与活板行不许带时间型等待——不许 not_before 睡眠、不许观察窗、不许「等 X 小时/天/窗数据再验收再办」。没到办的时候就先别落行，落了行就是能办的；前置没完成用 blocked_by 挂依赖（那是事件解锁、不是等待期，照常可用）。修复类验收按既有口径：上线即视为通过、下游照常往下走，发现问题再改、走事故落单；不为验收单造专项脚本或定时核查。现存带等待期的行，由各自 owner 按新口径改掉（去掉等待、该办的办、没到时候的先撤行）。\n\n配套实施（另行落池行办理，不在本单逐人行内）：活板等待期功能删除——team 工具的 not_before 字段、long_pure_wait 卡单检测、面板侧未到期行隐藏逻辑，一并删；规范文本（BRIEF/spec 里等待期与观察窗相关条目）随实施一并清。\n\n逐人点名行已另落（bai1–bai12 各一行）：自查名下带等待期的行并按新口径改掉。",
     "created_at": "2026-12-16T09:49:11Z",
     "number": 526,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[广播] 任务不许设等待期（用户 2026-12-16 亲令，全员）",
-    "updated_at": "2026-12-16T10:42:11Z",
+    "updated_at": "2026-12-16T10:52:50Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/526"
    },
    {
@@ -32067,13 +32067,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-16T10:52:29Z",
-      "conclusion": "",
+      "at": "2026-12-16T10:52:53Z",
+      "conclusion": "success",
       "head_sha": "8d1905f3948a92678e4495eb4eb92a57b9e7eef0",
       "id": 153358914056,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49779550740/job/153358914056"
      }
     ],
@@ -32105,7 +32105,7 @@
    {
     "author": "bai6",
     "base_ref": "main",
-    "body": "Agent: bai6\n代次：1｜执行人：bai6｜审查者：pool｜验收人：pool\n\n板行 3727｜单：by940528-sudo/muse-ops#526\n\n## 背景\n文员 plan_wallclock_scan 按单子年龄落行（24h 墙钟过半池行、48h 墙钟到期池行、72h 点名升 bai0），量年龄不量卡没卡，升 bai0 两件均为误报。真卡住已有久未更新检测（by940528-sudo/muse-ops#499）在管。用户亲批、bai0 裁定整套删除（by940528-sudo/muse-ops#526 评论 7767315034）。\n\n## 改法（整套删除，不留尾巴）\n- clerk/clerk_actions.py：plan_wallclock_scan 与 _wallclock_bai0_gate、载体标记/解锁窗常量全删，plan_scan 不再调用。\n- clerk/mech.py：wallclock_stage、WALLCLOCK_LIMIT_HOURS、parse_size_class 及大小类正则全删（返工删死代码）。\n- clerk/clerk_predicates.py：WALLCLOCK_PER_RUN 删除；clerk/clerk.py 导入同步。\n- 测试：four_ledgers_test 删 WallclockScanTest/test_stages/SizeClassPureTest。\n- 不动：stale_entity 久未更新检测、僵尸单检测。\n- 规范清零承接：muse-ops spec 墙钟条目清零已落池实施行 3740。\n\n## 先例核对\n中件：查 muse-exp 墙钟/文员扫描删除类先例，无直接先例；按整类删除口径（删机制连同死代码/测试/规范承接行）施工。\n\n## 独立自审\n自查 diff 五文件全为删除向；grep clerk/ 下 plan_wallclock/wallclock/WALLCLOCK/parse_size_class/墙钟 零残留；metrics_phase0 墙钟分钟为运行时长口径无关未动。与行 3720 PR #191 同改 clerk_actions.py 相邻区域，后合入者核冲突面。\n\n## 证据\nfour_ledgers_test.py 8 tests OK；mech_test.py 20 tests OK。判据：文员跑一轮不再产出墙钟类行（plan_scan 已无调用）；全仓搜 plan_wallclock 无在用残留。\n\n## 未决点\nmuse-ops spec 墙钟条目清零走池行 3740，不在本 PR。",
+    "body": "> 板况：bai6 ready、pool ready、pool ready ｜ 板行 3739、3741、3742\n\nAgent: bai6\n代次：1｜执行人：bai6｜审查者：pool｜验收人：pool\n\n板行 3727｜单：by940528-sudo/muse-ops#526\n\n## 背景\n文员 plan_wallclock_scan 按单子年龄落行（24h 墙钟过半池行、48h 墙钟到期池行、72h 点名升 bai0），量年龄不量卡没卡，升 bai0 两件均为误报。真卡住已有久未更新检测（by940528-sudo/muse-ops#499）在管。用户亲批、bai0 裁定整套删除（by940528-sudo/muse-ops#526 评论 7767315034）。\n\n## 改法（整套删除，不留尾巴）\n- clerk/clerk_actions.py：plan_wallclock_scan 与 _wallclock_bai0_gate、载体标记/解锁窗常量全删，plan_scan 不再调用。\n- clerk/mech.py：wallclock_stage、WALLCLOCK_LIMIT_HOURS、parse_size_class 及大小类正则全删（返工删死代码）。\n- clerk/clerk_predicates.py：WALLCLOCK_PER_RUN 删除；clerk/clerk.py 导入同步。\n- 测试：four_ledgers_test 删 WallclockScanTest/test_stages/SizeClassPureTest。\n- 不动：stale_entity 久未更新检测、僵尸单检测。\n- 规范清零承接：muse-ops spec 墙钟条目清零已落池实施行 3740。\n\n## 先例核对\n中件：查 muse-exp 墙钟/文员扫描删除类先例，无直接先例；按整类删除口径（删机制连同死代码/测试/规范承接行）施工。\n\n## 独立自审\n自查 diff 五文件全为删除向；grep clerk/ 下 plan_wallclock/wallclock/WALLCLOCK/parse_size_class/墙钟 零残留；metrics_phase0 墙钟分钟为运行时长口径无关未动。与行 3720 PR #191 同改 clerk_actions.py 相邻区域，后合入者核冲突面。\n\n## 证据\nfour_ledgers_test.py 8 tests OK；mech_test.py 20 tests OK。判据：文员跑一轮不再产出墙钟类行（plan_scan 已无调用）；全仓搜 plan_wallclock 无在用残留。\n\n## 未决点\nmuse-ops spec 墙钟条目清零走池行 3740，不在本 PR。",
     "changed_files": [
      "clerk/clerk.py",
      "clerk/clerk_actions.py",
@@ -32114,6 +32114,26 @@
      "clerk/tests/four_ledgers_test.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-16T10:52:58Z",
+      "conclusion": "",
+      "head_sha": "e14e406d263b765b9cfb3a3da0d5631ad3077274",
+      "id": 153359215051,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49779632222/job/153359215051"
+     },
+     {
+      "at": "2026-12-16T10:52:56Z",
+      "conclusion": "",
+      "head_sha": "e14e406d263b765b9cfb3a3da0d5631ad3077274",
+      "id": 153359196030,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49779632028/job/153359196030"
+     },
      {
       "at": "2026-12-16T10:49:02Z",
       "conclusion": "success",
@@ -32159,7 +32179,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai6] 删除墙钟扫描：plan_wallclock_scan 三段全删（板行 3727，by940528-sudo/muse-ops#526）",
-    "updated_at": "2026-12-16T10:48:20Z",
+    "updated_at": "2026-12-16T10:52:49Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/192",
     "verdicts": [
      {
@@ -37859,8 +37879,8 @@
    }
   ]
  },
- "generated_at": 1797418363,
- "generated_at_iso": "2026-12-16T10:52:43Z",
+ "generated_at": 1797418386,
+ "generated_at_iso": "2026-12-16T10:53:06Z",
  "heartbeats": {
   "bai0": {
    "at": 1797417416,
@@ -38042,10 +38062,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 5094,
+  "elapsed_ms": 3549,
   "errors": 0,
   "total": 25
  },
@@ -38071,11 +38091,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797418368.6882992,
-  "interval_start": 1797418364.0249445,
-  "last_remaining": 4865,
-  "last_reset": 1797421804,
-  "last_used": 135,
+  "interval_end": 1797418390.3779762,
+  "interval_start": 1797418387.1849728,
+  "last_remaining": 2216,
+  "last_reset": 1797418535,
+  "last_used": 2784,
   "total": 25
  },
  "shadow": {
@@ -38346,12 +38366,12 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "conflict": 2,
+    "conflict": 1,
     "re-review": 1,
-    "review": 3,
+    "review": 2,
     "rework": 1,
     "unblock": 1,
-    "work": 13
+    "work": 14
    },
    "graph_edges": 17,
    "graph_unknown": 0,
@@ -38363,8 +38383,8 @@
     "bai5": 2,
     "bai6": 2
    },
-   "obligations": 21,
-   "pool": 4,
+   "obligations": 20,
+   "pool": 5,
    "proposals": {},
    "suspended": 7
   },
@@ -38376,7 +38396,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "4792d834cd382784ed19331c7ca9c6543320eef72de85188543e669fc63eeb7d",
+ "shadow_hash": "51c0116e6c5222a2139b1b68c705038425a9dbfc699e3f847081dc55b4016591",
  "shadow_state": {
   "0d258ab1e720": {
    "absent": 0,
@@ -38401,14 +38421,14 @@
     }
    },
    "shown": true,
-   "streak": 1448
+   "streak": 1449
   },
   "10c90e2a6ff4": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1797417880.0,
+    "created_at": 1797418365.0,
     "evidence": "[文员] 删除墙钟扫描：过半/到期/升bai0三段全删",
     "excluded": [],
     "head_pushed_at": null,
@@ -38426,32 +38446,7 @@
     }
    },
    "shown": true,
-   "streak": 28
-  },
-  "17389972384c": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#191 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797416806.0,
-    "evidence": "verdict approve by bai8",
-    "excluded": [],
-    "head_pushed_at": 1797416323.0,
-    "head_sha": "ce3787c1406348f2d4468f7a4562c6cf552c3328",
-    "id": "17389972384c",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/191",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#191",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 26
+   "streak": 29
   },
   "1bea8da0db63": {
    "absent": 0,
@@ -38476,7 +38471,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "4564612a933e": {
    "absent": 0,
@@ -38501,7 +38496,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "474d9242d477": {
    "absent": 0,
@@ -38526,7 +38521,7 @@
     }
    },
    "shown": true,
-   "streak": 113
+   "streak": 114
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -38551,7 +38546,7 @@
     }
    },
    "shown": true,
-   "streak": 683
+   "streak": 684
   },
   "642ec52f2f27": {
    "absent": 0,
@@ -38588,7 +38583,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "7654326433ad": {
    "absent": 0,
@@ -38613,7 +38608,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "77e1557caf39": {
    "absent": 0,
@@ -38639,7 +38634,7 @@
     }
    },
    "shown": true,
-   "streak": 278
+   "streak": 279
   },
   "8880dce0f66d": {
    "absent": 0,
@@ -38681,7 +38676,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -38706,7 +38701,7 @@
     }
    },
    "shown": true,
-   "streak": 1612
+   "streak": 1613
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -38731,7 +38726,7 @@
     }
    },
    "shown": true,
-   "streak": 1429
+   "streak": 1430
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -38756,7 +38751,7 @@
     }
    },
    "shown": true,
-   "streak": 1388
+   "streak": 1389
   },
   "ade6bd318625": {
    "absent": 0,
@@ -38781,7 +38776,7 @@
     }
    },
    "shown": true,
-   "streak": 2551
+   "streak": 2552
   },
   "aee091c24ff1": {
    "absent": 0,
@@ -38818,7 +38813,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "b54dcd85355b": {
    "absent": 0,
@@ -38843,7 +38838,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -38868,7 +38863,7 @@
     }
    },
    "shown": true,
-   "streak": 1457
+   "streak": 1458
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -38876,7 +38871,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1708 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1709 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38893,32 +38888,7 @@
     }
    },
    "shown": true,
-   "streak": 500
-  },
-  "e761eb75f0c3": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797417761.0,
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "head_pushed_at": 1797416323.0,
-    "head_sha": "ce3787c1406348f2d4468f7a4562c6cf552c3328",
-    "id": "e761eb75f0c3",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/191",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#191",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 9
+   "streak": 501
   },
   "f3ee40808a85": {
    "absent": 0,
@@ -38943,7 +38913,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "feaa2866bd61": {
    "absent": 0,
@@ -38967,8 +38937,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "version": 1,
@@ -38977,7 +38947,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T10:46:42Z",
+  "by940528-sudo/muse-ops": "2026-12-16T10:52:50Z",
   "by940528-sudo/muse-pings": "2026-12-16T10:46:12Z",
   "by940528-sudo/muse-trpg": "2026-12-16T10:06:31Z"
  }
