@@ -811,8 +811,8 @@ class ReviewAudienceIntHeartbeatTest(unittest.TestCase):
 
 class BlockedPoolWorkTest(unittest.TestCase):
     """by940528-sudo/muse-ops#518 板行 3622：pool work 被卡/
-    not_before/hold 挂起不进池，已解照常可认领；doing 与
-    stale-lease 同判据；只有被卡池行时门铃空轮为真。"""
+    hold 挂起不进池，已解照常可认领；doing 与 stale-lease
+    同判据；等待期残留不挂起（ops#526 板行 3707）。"""
 
     def _work(self, r, ref):
         obs = [o for o in r["obligations"]
@@ -835,17 +835,18 @@ class BlockedPoolWorkTest(unittest.TestCase):
         self.assertNotIn(ob["id"], [o["id"] for o in r["pool"]])
         self.assertFalse(D.claimable_by(ob, "bai8", NOW))
 
-    def test_not_before_and_hold_pool_work_suspended(self):
+    def test_wait_residue_not_suspended_hold_suspended(self):
         board = [{"id": 12, "owner": "pool", "state": "ready",
-                  "title": "预期等待", "updated": OLD,
+                  "title": "残留行", "updated": OLD,
                   "meta": f"not_before={NOW + 3600}"},
                  {"id": 13, "owner": "pool", "state": "ready",
                   "title": "暂停", "updated": OLD,
                   "meta": "hold=等用户"}]
         r = run(board=board)
-        self.assertTrue(self._work(r, 12)["suspended"])
+        self.assertFalse(self._work(r, 12)["suspended"])
         self.assertTrue(self._work(r, 13)["suspended"])
-        self.assertEqual(r["pool"], [])
+        self.assertEqual([o["target"]["ref"] for o in r["pool"]],
+                         ["12"])
 
     def test_resolved_blocked_pool_work_claimable(self):
         for state in ("done", "archived"):
@@ -903,12 +904,14 @@ class BlockedPoolWorkTest(unittest.TestCase):
                   "title": "前置", "updated": OLD,
                   "lease_until": NOW + 3600},
                  {"id": 42, "owner": "pool", "state": "ready",
-                  "title": "预期等待", "updated": OLD,
+                  "title": "残留行", "updated": OLD,
                   "meta": f"not_before={NOW + 3600}"}]
         r = run(board=board)
         pool_ok = doorbell.claimable_pool(r["pool"], "bai8", NOW)
-        self.assertEqual(pool_ok, [])
-        self.assertIs(doorbell.judge_empty([], pool_ok, []), True)
+        # 等待期残留行可认领：不再空轮（ops#526）
+        self.assertEqual([o["target"]["ref"] for o in pool_ok],
+                         ["42"])
+        self.assertIs(doorbell.judge_empty([], pool_ok, []), False)
 
 
 class CoveredRefTest(unittest.TestCase):
