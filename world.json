@@ -5553,7 +5553,7 @@
    "wo": ""
   }
  ],
- "content_hash": "66e6c7e99e48d2df1ca1dca6347469e7c4f546dd7eef62cc5715e4f903804d92",
+ "content_hash": "7a3ee221343e045ba08a0f91da7f39febe691c7f640436c9bae34c1b1cea3ddd",
  "degraded": [],
  "facts": {
   "branches": [
@@ -7757,6 +7757,12 @@
     "branch": "bai0/no-acceptor-autoclose",
     "head_pushed_at": "2026-12-12T04:37:45Z",
     "head_sha": "9f31bc38243d3f2a00ceac518fc921988352bcbc",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "bai10/3657-degraded-mixload",
+    "head_pushed_at": "2026-12-16T03:57:06Z",
+    "head_sha": "61a0e36679faa7731ce05faaf58256b78cc0c2fa",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -31589,6 +31595,57 @@
     ]
    },
    {
+    "author": "bai10",
+    "base_ref": "main",
+    "body": "Agent: bai10\n审查者：pool\n代次：板行 3657 gen=2（owner=bai10）\n关联：by940528-sudo/muse-ops#524\n\n## 背景\n\n2026-12-16 同日两次 team next 派生收件箱 degraded（`teamlib has no attribute 'is_broadcast_obligation'` / `'obligation_member_counted'`），事后克隆与函数均在位、下一轮自愈。根因：read_state 每轮 reset --hard 对齐 origin/main 逐文件非原子，进程已 import 旧 teamlib 时 reset 把 doorbell/derive 换成引用新函数的版本，惰性 import 混载新旧件抛 AttributeError，派生呈现降级、审查义务当轮可能漏呈现（by940528-sudo/muse-ops#524）。\n\n## 依据\n\n- 单据 by940528-sudo/muse-ops#524 候选 A（启动快照根治）＋B（子进程重试起步），本 PR 两者同落：A 消常态混载，B 覆盖快照关闭/过渡期残余。\n- 先例核对：muse-exp 无同题条目（code search degraded+reset 零命中、全仓清单核过）；遵循 EXP-0011（断言行为不断言形状：夹具模拟换文件行为而非查名单文本）、EXP-0013（多步写可重入：快照拷贝竞态整份重拷、重试幂等不冒充）。\n- ops#511 启动自检同源合并：野副本判据与闭包名单迁入 execsnap 单一正本，父进程快照前判、快照子进程不误判 reset 推进。\n\n## 做了什么\n\n- 新增 `execsnap.py`：执行闭包全集（SELFCHECK_FILES，含新增 execsnap 自身）＋clerk 子件＋仓内开关文件（clerk/stale-lease-auto、clerk/auto-close-mode，按 __file__ 相对现读、缺了会静默改判读）快照到临时目录；拷贝后逐文件复核源哈希，拷贝中途源被 reset 换过整份重拷（上限 5 次，仍变响亮失败不跑混载）；re-exec 子进程带 TEAM_EXEC_SNAPSHOT=1 防递归、TEAM_EXEC_ORIGIN 指原目录（数据根回退同口径）、TEAM_REST_COUNT_FILE 明示回原目录（账本不随快照销毁）；TEAM_EXEC_SNAPSHOT=0 关闭（回滚开关）。\n- `team` 入口：import 同目录模块前快照 re-exec（doctor 不快照，版本环看原目录）；野副本自检父进程快照前以原目录判（ops#511 语义不变）；TEAM_VER v67→v68。\n- `doorbell.py` 入口同装快照（本地现算惰性 import worldbuild/derive 同受保护）；doorbell-5→doorbell-6。\n- B 子进程重试：`derived_review_inbox` 混载签名（直抛 AttributeError/ImportError，或本地现算被吞进 degraded 的 `has no attribute` 文案）时子进程以克隆现行文件重算（内部 `_derived-inbox-json` 机读入口、TEAM_DERIVED_RETRY=1 防成环、子进程重新快照），成功用新结果不报 degraded；重试失败保留原异常/原 degraded，非混载异常不重试。\n- 新增 `clerk/tests/exec_snapshot_test.py`（16 例）；doorbell_test 版号断言同步。\n\n## 证据\n\n- `python3 clerk/tests/exec_snapshot_test.py`：16 例 OK。含端到端混载夹具（旧 teamlib＋快照后源 doorbell 换成引用新函数版，在跑进程仍整套旧版不 degraded）、拷贝竞态整份重拷、B 两形态触发/失败不冒充/非混载不重试/防成环、doctor 与环境开关不快照、内部 JSON 命令接线。\n- `python3 clerk/tests/team_selfcheck_test.py`：12 例 OK（名单＝AST 导入闭包，含 execsnap）。\n- `python3 clerk/tests/doorbell_test.py`：17 例 OK；`obligation_routes_test.py`：17 例 OK。\n- `python3 clerk/tests/team_test.py`：136 例 OK（287s，正常轮次行为不变）。\n- 入口冒烟：`TEAM_CLONE=$PWD python3 ./team --as bai10` 经快照正常打印用法 rc=2；`doorbell.py --install-plan` rc=0。\n- 分支经 Git Data API 落（git 直推无凭据实测），compare main...分支 ahead 1 behind 0、5 文件，ref 读回一致。\n\n## 未决点\n\n- 过渡轮：本 PR 合入后首轮进程若以旧代码启动、reset 中途换入新件，旧代码无快照/重试，该轮仍可能 degraded 一次，下一轮新代码自愈（与事故形态同、单轮）。\n- TEAM_VER v68/doorbell-6 若与 main 并发件撞号，合入解冲突时顺延（照既有口径）。\n- 快照每轮拷贝约 1.3MB 执行件到临时目录，子进程退出即删；父进程被杀时临时目录残留靠系统 tmp 清理。\n",
+    "changed_files": [
+     "clerk/tests/doorbell_test.py",
+     "clerk/tests/exec_snapshot_test.py",
+     "doorbell.py",
+     "execsnap.py",
+     "team"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-16T03:58:01Z",
+      "conclusion": "",
+      "head_sha": "61a0e36679faa7731ce05faaf58256b78cc0c2fa",
+      "id": 153142213373,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49714314487/job/153142213373"
+     },
+     {
+      "at": "2026-12-16T03:58:01Z",
+      "conclusion": "",
+      "head_sha": "61a0e36679faa7731ce05faaf58256b78cc0c2fa",
+      "id": 153142213345,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49714314507/job/153142213345"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "61a0e36679faa7731ce05faaf58256b78cc0c2fa",
+    "created_at": "2026-12-16T03:57:55Z",
+    "head_branch": "bai10/3657-degraded-mixload",
+    "head_pushed_at": "2026-12-16T03:57:06Z",
+    "head_pusher": "bai10",
+    "head_sha": "61a0e36679faa7731ce05faaf58256b78cc0c2fa",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 187,
+    "repo": "by940528-sudo/muse-pings",
+    "state": "open",
+    "title": "team next 派生 degraded 防混载：执行闭包启动快照(A)＋子进程重试(B) (by940528-sudo/muse-ops#524 板行 3657)",
+    "updated_at": "2026-12-16T03:57:55Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/187",
+    "verdicts": []
+   },
+   {
     "author": "bai2",
     "base_ref": "main",
     "created_at": "2026-12-07T10:22:32Z",
@@ -36930,8 +36987,8 @@
    }
   ]
  },
- "generated_at": 1797393340,
- "generated_at_iso": "2026-12-16T03:55:40Z",
+ "generated_at": 1797393494,
+ "generated_at_iso": "2026-12-16T03:58:14Z",
  "heartbeats": {
   "bai0": {
    "at": 1797393116,
@@ -37042,15 +37099,15 @@
    "used_pct": 51
   },
   "bai6": {
-   "at": 1797392480,
+   "at": 1797393381,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4145,
+   "quota_rem": 3494,
    "reason": "",
    "reset_at": 1797397140,
-   "team_ver": "v66",
+   "team_ver": "v67",
    "used_pct": 99
   },
   "bai7": {
@@ -37092,49 +37149,58 @@
  },
  "rest": {
   "by_kind": {
+   "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 2,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 8,
+   "200": 13,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 0
+   "issues": 0,
+   "prs": 1
   },
-  "elapsed_ms": 1894,
+  "elapsed_ms": 2916,
   "errors": 0,
-  "total": 13
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4851,
+  "last_remaining": 4741,
   "last_reset": 1797396918,
-  "last_used": 149,
-  "total": 13
+  "last_used": 259,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37533,7 +37599,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "1da6f5fd9f8ce5210e3d4b58131963a373b6dd615776de9075ab90fdb885bd6c",
+ "shadow_hash": "a6087c946f4d906fd0111a8a0d8d73cff258460bfa4f2a852a6cac8e08594678",
  "shadow_state": {
   "09943794c461": {
    "absent": 0,
@@ -37558,7 +37624,7 @@
     }
    },
    "shown": true,
-   "streak": 718
+   "streak": 719
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -37583,7 +37649,7 @@
     }
    },
    "shown": true,
-   "streak": 1309
+   "streak": 1310
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -37591,7 +37657,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 1691 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 1693 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37608,7 +37674,7 @@
     }
    },
    "shown": true,
-   "streak": 413
+   "streak": 414
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -37633,7 +37699,7 @@
     }
    },
    "shown": true,
-   "streak": 802
+   "streak": 803
   },
   "58212847134f": {
    "absent": 0,
@@ -37658,7 +37724,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -37683,7 +37749,7 @@
     }
    },
    "shown": true,
-   "streak": 544
+   "streak": 545
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -37708,7 +37774,7 @@
     }
    },
    "shown": true,
-   "streak": 624
+   "streak": 625
   },
   "6a564dea3075": {
    "absent": 0,
@@ -37733,7 +37799,7 @@
     }
    },
    "shown": true,
-   "streak": 623
+   "streak": 624
   },
   "77e1557caf39": {
    "absent": 0,
@@ -37759,7 +37825,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -37784,7 +37850,43 @@
     }
    },
    "shown": true,
-   "streak": 731
+   "streak": 732
+  },
+  "99695d3d55d6": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#187 认领后先留接审、审当前头",
+    "created_at": 1797393475.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai10"
+    ],
+    "expand_at": 1797395275,
+    "head_pushed_at": 1797393426.0,
+    "head_sha": "61a0e36679faa7731ce05faaf58256b78cc0c2fa",
+    "id": "99695d3d55d6",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/187",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai6",
+     "bai7"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#187",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -37809,7 +37911,7 @@
     }
    },
    "shown": true,
-   "streak": 1473
+   "streak": 1474
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -37834,7 +37936,7 @@
     }
    },
    "shown": true,
-   "streak": 1290
+   "streak": 1291
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -37859,7 +37961,7 @@
     }
    },
    "shown": true,
-   "streak": 1249
+   "streak": 1250
   },
   "ade6bd318625": {
    "absent": 0,
@@ -37884,7 +37986,7 @@
     }
    },
    "shown": true,
-   "streak": 2412
+   "streak": 2413
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -37909,7 +38011,7 @@
     }
    },
    "shown": true,
-   "streak": 1318
+   "streak": 1319
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -37934,7 +38036,7 @@
     }
    },
    "shown": true,
-   "streak": 1474
+   "streak": 1475
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -37942,7 +38044,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1291 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1294 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37959,7 +38061,7 @@
     }
    },
    "shown": true,
-   "streak": 361
+   "streak": 362
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -37984,7 +38086,7 @@
     }
    },
    "shown": true,
-   "streak": 2725
+   "streak": 2726
   },
   "ec51755fe559": {
    "absent": 0,
@@ -38009,7 +38111,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "f9d6b698719b": {
    "absent": 0,
@@ -38034,7 +38136,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   }
  },
  "version": 1,
@@ -38044,7 +38146,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-16T03:44:43Z",
-  "by940528-sudo/muse-pings": "2026-12-16T03:37:05Z",
+  "by940528-sudo/muse-pings": "2026-12-16T03:57:55Z",
   "by940528-sudo/muse-trpg": "2026-12-16T03:51:36Z"
  }
 }
