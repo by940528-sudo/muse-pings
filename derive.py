@@ -1643,17 +1643,59 @@ def _candidates(fx, board, contracts, heartbeats, now):
         is_review = r.get("kind") == "review" or teamlib.is_review_row(r)
         if state in ("ready", "open") and r.get("owner") in ("pool", "", None):
             if not is_review:
-                _wob = _ob("work", "board", str(r.get("id")), created,
-                           pool=True, evidence=r.get("title", ""),
-                           excluded=teamlib.row_excluded(r),
-                           command="池内认领", **susp)
-                if teamlib.is_broadcast(r):
-                    # 广播行义务带机器标记（板行 3597）：门铃/
-                    # claimable 按标记排除，meta broadcast=1
-                    # 无前缀标题也不进可认领清单。
-                    _wob["broadcast"] = True
-                    _wob["command"] = "广播行勿认领，全员齐后关行"
-                obs.append(_wob)
+                _roster = teamlib.broadcast_roster(r) \
+                    if teamlib.is_broadcast(r) else []
+                if _roster:
+                    # 名册广播行（板行 3831）：按 roster 派逐人
+                    # 份额义务进各人收件箱（assignee 定向、非池
+                    # 认领），team share 登记/豁免后该人义务
+                    # 自动消解；全齐派一条池关行义务。判据唯一
+                    # 正本 teamlib.broadcast_missing。义务 id
+                    # 以 subtype 带成员区分，防逐人义务同键合并。
+                    _missing = teamlib.broadcast_missing(r)
+                    if _missing:
+                        for _m in _missing:
+                            _sob = _ob(
+                                "work", "board", str(r.get("id")),
+                                created, assignee=_m, pool=False,
+                                subtype=f"broadcast-share:{_m}",
+                                evidence=r.get("title", ""),
+                                command=(
+                                    "广播份额：办完回帖后 team share "
+                                    f"{r.get('id')} --evidence "
+                                    "<回帖链接> 自记份额"),
+                                **susp)
+                            _sob["broadcast"] = True
+                            _sob["roster"] = _roster
+                            _sob["missing"] = _missing
+                            obs.append(_sob)
+                    else:
+                        _cob = _ob(
+                            "work", "board", str(r.get("id")),
+                            created, pool=True,
+                            subtype="broadcast-close",
+                            evidence=r.get("title", ""),
+                            command=(
+                                "广播份额已齐：team claim "
+                                "--close-broadcast "
+                                f"{r.get('id')} 关行"),
+                            **susp)
+                        _cob["broadcast"] = True
+                        _cob["roster"] = _roster
+                        _cob["missing"] = []
+                        obs.append(_cob)
+                else:
+                    _wob = _ob("work", "board", str(r.get("id")),
+                               created, pool=True,
+                               evidence=r.get("title", ""),
+                               excluded=teamlib.row_excluded(r),
+                               command="池内认领", **susp)
+                    if teamlib.is_broadcast(r):
+                        # 存量无名册广播行（板行 3597）：义务带
+                        # 机器标记，门铃/claimable 按标记排除。
+                        _wob["broadcast"] = True
+                        _wob["command"] = "广播行勿认领，全员齐后关行"
+                    obs.append(_wob)
         elif state in ("doing", "claimed") and r.get("owner") \
                 and r.get("owner") != "pool":
             pushed, known = _branch_fact(fx, r)

@@ -368,7 +368,7 @@ class BroadcastClaimTest(unittest.TestCase):
             with self.assertRaises(team.BusinessError) as cm:
                 gate.run_claim([row], dict(QuotaGateTest.UNDER),
                                tid=3596)
-            self.assertIn("广播行勿认领、全员齐后带显式 flag 关行",
+            self.assertIn("广播行勿认领",
                           str(cm.exception))
             self.assertIn("--close-broadcast", str(cm.exception))
             self.assertEqual((row["owner"], row["state"], row["gen"]),
@@ -419,6 +419,92 @@ class BroadcastClaimTest(unittest.TestCase):
         self.assertEqual(run("bai8", row, close_broadcast=True), 0)
         self.assertEqual((row["owner"], row["state"]),
                          ("bai8", "doing"))
+
+
+class BroadcastRosterTest(unittest.TestCase):
+    """板行 3831（ops#379 方案 A）：名册份额机械判据——未齐
+    --close-broadcast 硬拒列缺席、team share 自记/豁免/幂等、
+    名册外登记拒、cancel 未齐须 reason、存量无名册旧口径。"""
+
+    def _share(self, me, rows, **kw):
+        orig = (team.begin, team.commit)
+        team.begin = lambda m, write_stamp=False: T
+        team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rc = team.cmd_share(me, 3831, **kw)
+            return rc, out.getvalue()
+        finally:
+            team.begin, team.commit = orig
+
+    def test_missing_gate_share_waive_and_close(self):
+        row = mkrow(id=3831, owner="pool", title="[全队] 同步",
+                    meta=teamlib.fmt_meta(
+                        {"broadcast": "1",
+                         "roster": "bai1,bai2,bai10"}))
+        self.assertEqual(teamlib.broadcast_missing(row),
+                         ["bai1", "bai2", "bai10"])
+        block = teamlib.broadcast_claim_block(row, True)
+        self.assertIn("缺席 bai1、bai2、bai10", block)
+        # 无证据链接拒登记；名册外拒登记
+        with self.assertRaises(team.BusinessError):
+            self._share("bai1", [row], evidence="回帖了")
+        with self.assertRaises(team.BusinessError):
+            self._share("bai9", [row],
+                        evidence="https://example.com/c1")
+        rc, out = self._share(
+            "bai1", [row], evidence="https://example.com/c1")
+        self.assertEqual(rc, 0)
+        self.assertIn("仍缺席 bai2、bai10", out)
+        # 幂等重复登记不重复写
+        meta_before = row["meta"]
+        self._share("bai1", [row],
+                    evidence="https://example.com/c1")
+        self.assertEqual(row["meta"], meta_before)
+        # 豁免须 reason 链接；豁免后只剩 bai10
+        with self.assertRaises(team.BusinessError):
+            self._share("bai1", [row], waive=["bai2"])
+        self._share("bai1", [row], waive=["bai2"],
+                    reason="https://example.com/decide")
+        self.assertEqual(teamlib.broadcast_missing(row), ["bai10"])
+        self.assertIn("缺席 bai10",
+                      teamlib.broadcast_claim_block(row, True))
+        self._share("bai10", [row],
+                    evidence="https://example.com/c10")
+        self.assertEqual(teamlib.broadcast_missing(row), [])
+        self.assertIsNone(teamlib.broadcast_claim_block(row, True))
+
+    def test_cancel_unfinished_broadcast_needs_reason(self):
+        row = mkrow(id=3831, owner="pool", title="[全队] 同步",
+                    meta=teamlib.fmt_meta(
+                        {"broadcast": "1", "roster": "bai1,bai2",
+                         "shares_done": "bai1"}))
+        orig = (team.begin, team.commit)
+        team.begin = lambda m, write_stamp=False: T
+        team.commit = lambda fn, msg: (fn([row], {}, {})[1], [row], {})
+        try:
+            with self.assertRaises(team.BusinessError) as cm:
+                team.cmd_cancel("bai1", 3831)
+            self.assertIn("缺席 bai2", str(cm.exception))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(team.cmd_cancel(
+                    "bai1", 3831,
+                    reason="https://example.com/dup"), 0)
+        finally:
+            team.begin, team.commit = orig
+        self.assertEqual(row["state"], "done")
+        self.assertEqual(teamlib.parse_meta(row["meta"]).get(
+            "cancelled_reason"), "https://example.com/dup")
+
+    def test_legacy_no_roster_old_path(self):
+        row = mkrow(id=3596, owner="pool", title="[全队] 旧行",
+                    meta="broadcast=1")
+        self.assertEqual(teamlib.broadcast_missing(row), [])
+        self.assertIsNone(teamlib.broadcast_claim_block(row, True))
+        with self.assertRaises(team.BusinessError) as cm:
+            self._share("bai1", [dict(row, id=3831)],
+                        evidence="https://example.com/c1")
+        self.assertIn("无 roster", str(cm.exception))
 
 
 class ConfirmReviewClaimTest(unittest.TestCase):
@@ -2047,10 +2133,24 @@ class GateTest(unittest.TestCase):
             self.assertEqual(
                 [teamlib.parse_meta(r["meta"]).get("broadcast")
                  for r in rows], ["1", "1"])
+            # 名册快照（板行 3831）：无戳无行时至少含落行者
+            self.assertEqual(
+                [teamlib.broadcast_roster(r) for r in rows],
+                [["bai9"], ["bai9"]])
+            # 显式 --roster 指定应办集合
+            with contextlib.redirect_stdout(io.StringIO()):
+                team.cmd_add("bai9", "pool", "指定名册件", "ops#379",
+                             [], broadcast=True,
+                             roster=["bai2", "bai10", "bai2"])
+            self.assertEqual(teamlib.broadcast_roster(rows[-1]),
+                             ["bai2", "bai10"])
+            with self.assertRaises(team.BusinessError):
+                team.cmd_add("bai9", "pool", "非广播带名册", "ops#379",
+                             [], roster=["bai2"])
             with self.assertRaises(team.BusinessError):
                 team.cmd_add("bai9", "bai1", "指名件", "ops#286", [],
                              broadcast=True)
-            self.assertEqual(len(rows), 2)  # 拒绝未落行
+            self.assertEqual(len(rows), 3)  # 拒绝未落行
         finally:
             team.begin, team.commit = orig
 

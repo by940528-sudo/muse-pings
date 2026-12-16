@@ -343,7 +343,15 @@ def obligation_in_next_pool(ob):
 
 def obligation_in_inbox(ob):
     """本人收件箱派生呈现判据：work/degraded 无 assignee 不进
-    收件箱（裁定细则 1），close/stale-lease 机器动作不进。"""
+    收件箱（裁定细则 1），close/stale-lease 机器动作不进。
+    例外：广播逐人份额义务（kind=work、subtype=
+    broadcast-share:<本人>、assignee 定向，板行 3831）进
+    本人收件箱——板行面只列缺席名单，份额义务须送达本人
+    才不靠巡查催办。"""
+    if (ob or {}).get("kind") == "work" and str(
+            (ob or {}).get("subtype") or "").startswith(
+            "broadcast-share:") and (ob or {}).get("assignee"):
+        return True
     route = obligation_route(ob)
     return bool(route) and route["inbox"]
 
@@ -755,17 +763,70 @@ def is_broadcast_obligation(ob):
                          "meta": meta if isinstance(meta, str) else ""})
 
 
+def _member_list(value):
+    """meta 逗号名单 -> 去重、形状合法、成员序的代号列表。"""
+    out = []
+    for x in str(value or "").split(","):
+        x = x.strip()
+        if x and re.fullmatch(MEMBER_SHAPE, x) and x not in out:
+            out.append(x)
+    return sorted(out, key=member_sort_key)
+
+
+def broadcast_roster(row):
+    """广播行名册快照（板行 3831，ops#379 方案 A）：落行时
+    meta roster=baiN,... 冻结应办份额集合，后入队者不在名册
+    内不被追溯义务、离队/缺席走豁免留痕。存量无 roster 行
+    返回 []（旧口径，不凭现算成员追溯造义务防死锁）。"""
+    return _member_list(parse_meta(
+        (row or {}).get("meta") or "").get("roster", ""))
+
+
+def broadcast_shares_done(row):
+    """已机读登记的份额（meta shares_done，team share 自记）与
+    已豁免份额（meta shares_waived，team share --waive 带理由
+    链接留痕）合并集；只认名册内成员，名册外残留不算齐。"""
+    meta = parse_meta((row or {}).get("meta") or "")
+    roster = set(broadcast_roster(row))
+    done = set(_member_list(meta.get("shares_done", "")))
+    waived = set(_member_list(meta.get("shares_waived", "")))
+    return sorted((done | waived) & roster, key=member_sort_key)
+
+
+def broadcast_missing(row):
+    """名册内尚未登记份额/豁免的成员（关行机械判据与逐人
+    份额义务、巡查缺席名单共用唯一判据）。无名册返回 []，
+    与 broadcast_roster 的存量旧口径一致。"""
+    done = set(broadcast_shares_done(row))
+    return [m for m in broadcast_roster(row) if m not in done]
+
+
 def broadcast_claim_block(row, close_broadcast=False):
-    """广播行 claim 硬拒判据（板行 3597）：广播行按设计不认领，
-    默认 claim 硬拒并明示关行路径；全员齐后在场者显式
-    --close-broadcast 才放行认领关行。team claim 板行号与
-    claim <ref> 认领既有广播行共用。非广播行/带 flag 返回
-    None。"""
-    if close_broadcast or not is_broadcast(row):
+    """广播行 claim 硬拒判据（板行 3597＋3831）：广播行按设计
+    不认领，默认 claim 硬拒并明示份额登记路径；带
+    --close-broadcast 时，带名册行须名册份额全登记/豁免
+    （broadcast_missing 为空）才放行关行，未齐硬拒并列缺席
+    名单——关行不再靠回帖人工对账。存量无名册行维持旧口径
+    （显式 flag 即放行），不追溯锁死。team claim 板行号与
+    claim <ref> 认领既有广播行共用。非广播行返回 None。"""
+    if not is_broadcast(row):
         return None
-    return (f"#{(row or {}).get('id')} 广播行勿认领、全员齐后带"
-            "显式 flag 关行（team claim --close-broadcast "
-            f"{(row or {}).get('id')}）：claim 拒绝、行状态不变")
+    rid = (row or {}).get("id")
+    missing = broadcast_missing(row)
+    if close_broadcast:
+        if not missing:
+            return None
+        return (f"#{rid} 广播行份额未齐、拒绝关行：缺席 "
+                f"{'、'.join(missing)}（本人办完回帖后 "
+                f"team share {rid} --evidence <回帖链接> 自记"
+                "份额；确需豁免缺席者 team share "
+                f"{rid} --waive <代号> --reason <裁定/说明链接>"
+                " 留痕）：claim 拒绝、行状态不变")
+    hint = (f"，缺席 {'、'.join(missing)}" if missing else "")
+    return (f"#{rid} 广播行勿认领{hint}：本人份额办完回帖后 "
+            f"team share {rid} --evidence <回帖链接> 自记；"
+            "全员齐后带显式 flag 关行（team claim "
+            f"--close-broadcast {rid}）：claim 拒绝、行状态不变")
 
 
 def hold_reason(row):
