@@ -393,6 +393,26 @@ class ClosedIssueOpenRowsTest(unittest.TestCase):
                      if f["category"] == "board_gh_conflict"]
         self.assertEqual([f["row_id"] for f in conflicts], [2])
 
+    def test_gh_unknown_counts_all_kinds_query_surface(self):
+        # 板行 3847 一审必改：gh_unknown 计数须与 cmd_stuck
+        # 逐 ref 查询面同口径（ready/doing 实质行全 kind，
+        # 排除巡查/cancelled），按 ref 去重；只数 work/review
+        # 时 check/decide/ask 行的读失败披露为 0。
+        rows = [mkrow(1, state="ready", ref="ops#310", kind="check"),
+                mkrow(2, state="doing", ref="ops#310", kind="decide"),
+                mkrow(3, state="ready", ref="ops#311", kind="ask"),
+                mkrow(4, state="ready", ref="ops#312", kind="check",
+                      src="patrol-closed-issue:ops#312"),
+                mkrow(5, state="ready", ref="ops#313", kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"cancelled_by": "bai1"})),
+                mkrow(6, state="done", ref="ops#314", kind="work")]
+        gh = {"ops#310": None, "ops#311": None, "ops#312": None,
+              "ops#313": None, "ops#314": None}
+        res = self._res(rows, gh=gh)
+        self.assertEqual(res["disclosures"]["gh_unknown_refs"], 2)
+        self.assertEqual(self._closed(res), [])
+
     def test_open_issue_and_all_done_not_reported(self):
         rows = [mkrow(1, state="ready", ref="ops#99", kind="work"),
                 mkrow(2, state="done", ref="ops#98", kind="work")]

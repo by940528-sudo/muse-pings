@@ -388,6 +388,14 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
             self.board, self.arch, payload, NOW + 1800)
         self.assertEqual([a["action"] for a in acts], ["exists"])
         self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
+        # 逐 ref 读失败轮不收尾（板行 3847 一审必改：窗外老
+        # 关单只靠逐 ref 证据，gh_unknown 时 findings 为空
+        # 不等于已消解）
+        unk = self._payload([], disclosures={"gh_unknown_refs": 1})
+        self.assertEqual(patrol.apply_closed_issue_rows(
+            self.board, self.arch, unk, NOW + 3600), [])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual(r["state"], "ready")
         # xrepo 读失败轮不收尾（读不到不当已消解）
         err = self._payload(
             [], disclosures={"xrepo_error_repos": ["muse-ops"]})

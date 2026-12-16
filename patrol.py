@@ -70,7 +70,9 @@ patrol-stale-row:<行号>、meta stale_row=1/stale_row_id/
 detected_at），不再只躺收件箱/聚合行。三类与 stale_entity
 同机制：src 幂等不重落、finding 消解后自动收尾未认领行、
 doing 不抢、读不到不当已消解（GH 侧两类 xrepo 读失败轮
-不收尾，行级板侧只看 payload error）；人工 done 后冷却在
+不收尾，closed_issue 类另加逐 ref 读失败 gh_unknown 轮不
+收尾——窗外老关单只靠逐 ref 证据，板行 3847；行级板侧只
+看 payload error）；人工 done 后冷却在
 teamquery 判读侧（同 stale_entity 口径）。聚合巡查行排除
 三类，不重复唤醒。
 """
@@ -361,6 +363,20 @@ def _gh_side_close_ok(payload):
         "xrepo_error_repos")
 
 
+def _closed_issue_close_ok(payload):
+    """closed_issue 收尾行专属收尾门（板行 3847 一审必改）：
+    检出证据一半来自逐 ref 查询（窗外老关单只靠 gh_by_ref），
+    故除 xrepo 读失败外，任一 ref 读失败（gh_unknown_refs>0）
+    轮也不自动收尾——该轮 findings 为空分不清「已消解」与
+    「没读到」。取舍：只用既有计数整类保守挡收尾（不改
+    disclosures schema 带 unknown 清单逐 ref 放行），代价是
+    无关 ref 读失败时收尾延后一轮，换整类不误收尾、不 churn
+    行号。stale_entity 证据只走 xrepo，不受此门影响。"""
+    disclosures = payload.get("disclosures") or {}
+    return _gh_side_close_ok(payload) and not disclosures.get(
+        "gh_unknown_refs")
+
+
 def _finding_row_specs():
     """自动落行三类的登记表（ops#537）：类别 -> 落行规格。
     key(finding)->幂等键（src 后缀）；build(finding, now)->
@@ -445,7 +461,7 @@ def _finding_row_specs():
             "key": lambda f: f.get("ref"),
             "build": closed_issue_build,
             "close_reason": "closed_rows_resolved",
-            "close_ok": _gh_side_close_ok},
+            "close_ok": _closed_issue_close_ok},
         "stale_unblocked": {
             "prefix": teamquery.STALE_ROW_SRC_PREFIX,
             "key": lambda f: (str(f["row_id"])

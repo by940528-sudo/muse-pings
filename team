@@ -4291,14 +4291,11 @@ def cmd_stuck(me, as_json=False, strict=False):
     # 逐 ref 正证据；open 行数远少于 done 行，REST 有界。
     # 巡查机制行与 cancelled 行不查：前者 ref 正是已关单/
     # 检查对象，后者已终结）。
-    refs = set()
-    for r in snap["rows"]:
-        if r["state"] in ("ready", "doing") and r.get("ref") \
-                and not teamlib.is_patrol_row(r) \
-                and not teamlib.is_cancelled(r):
-            refs.add(r["ref"])
+    # 查询面判据单一正本 teamlib.stuck_gh_query_refs（板行
+    # 3847）：stuck_result 的 gh_unknown 披露按同一清单计数。
+    refs = teamlib.stuck_gh_query_refs(snap["rows"])
     gh = {ref: ghread.ref_status(transport.call_api, ref)
-          for ref in sorted(refs)}
+          for ref in refs}
     res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo,
                                  gh_by_ref=gh)
     if as_json:

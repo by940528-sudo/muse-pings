@@ -808,6 +808,21 @@ def is_patrol_row(row):
     return (row.get("src") or "").startswith(PATROL_SRC_PREFIXES)
 
 
+def stuck_gh_query_refs(rows):
+    """team stuck 逐 ref 查询面单一正本（板行 3847 一审必改）：
+    ready/doing 实质行全 kind 的 ref 去重排序，排除巡查机制行
+    （ref 正是已关单/检查对象）与 cancelled 行（已终结）。
+    cmd_stuck 按此清单逐 ref 查状态，teamquery.stuck_result 按
+    同一清单数 gh_unknown_refs 披露——查询面与披露面同源，
+    不再各写一份 kind 过滤而漂移（旧披露只数 work/review，
+    check/decide 等 kind 行的读失败看不见）。"""
+    return sorted({r["ref"] for r in rows
+                   if r.get("state") in ("ready", "doing")
+                   and r.get("ref")
+                   and not is_patrol_row(r)
+                   and not is_cancelled(r)})
+
+
 def fmt_meta(d):
     """dict -> meta 列文本（键字典序，确定性；空 dict -> 空串）。"""
     if not d:

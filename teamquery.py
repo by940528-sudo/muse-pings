@@ -762,6 +762,16 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None):
         if error_repos:
             out["disclosures"]["xrepo_error_repos"] = error_repos
     if gh_by_ref is not None:
+        # gh_unknown 按实际查询面计数（板行 3847 一审必改）：
+        # 与 cmd_stuck 共用 teamlib.stuck_gh_query_refs 单一
+        # 正本（ready/doing 实质行全 kind，排除巡查/cancelled，
+        # 按 ref 去重），不再只数 work/review 行——否则名下
+        # 只有 check/decide 等 kind 行的已关单读失败时披露
+        # 为 0，patrol 收尾门看不见。board_gh_conflict 逐行报
+        # 仍只 work/review（下循环），与披露计数分开。
+        gh_unknown = sum(
+            1 for ref in teamlib.stuck_gh_query_refs(snap["rows"])
+            if gh_by_ref.get(ref) is None)
         for r in sorted(snap["rows"], key=lambda x: x["id"]):
             ref = r.get("ref")
             if not ref or r["state"] == "done":
@@ -770,7 +780,6 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None):
                 continue
             st = gh_by_ref.get(ref)
             if st is None:
-                gh_unknown += 1
                 continue
             if teamlib.normalize_ref(ref) in closed_refs \
                     and not st.get("merged"):
