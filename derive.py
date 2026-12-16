@@ -411,29 +411,81 @@ def verdict_chain(pr, merger=None):
             "author": author, "head_pusher": pusher}
 
 
+# 用户直达豁免形态（板行 3673 裁定，实证 trpg#410 用户当面指派
+# 直合被对账误判违规）：豁免合入仍走 team merge 正门，痕迹行在
+# 常规字段后结构化标注 exempt=<类型> basis=<依据指针>；对账认
+# 完整豁免痕迹（类型已知＋指针合式＋头相符）降知悉不落 decide，
+# 无痕/缺指针/类型未知仍落 decide。类型与指针判据只此一份，
+# team 正门（写）与文员对账（读）同调，不各写一份。
+MERGE_EXEMPT_TYPES = ("user-direct",)
+
+# 依据指针＝指派留痕的可机读定位：GitHub 评论/PR/单据 URL，或
+# 仓#号短引用（可带 #issuecomment-<id>）。无空格（痕迹行单行
+# 空格分隔）；自由文本不算指针，防「basis=用户说的」式空转豁免。
+_EXEMPT_BASIS_RE = re.compile(
+    r"^(?:https://github\.com/[^\s]+"
+    r"|[A-Za-z][\w.-]*(?:/[\w.-]+)?#\d+"
+    r"(?:#issuecomment-\d+)?)$")
+
+
+def exempt_basis_ok(basis):
+    """豁免依据指针是否合式（非空且为 URL/仓#号定位）。"""
+    return bool(basis) and bool(_EXEMPT_BASIS_RE.match(str(basis)))
+
+
 _MERGE_TRACE_RE = re.compile(
     r"^merge-trace:\s*head=([0-9a-f]{7,40})\s+merger=(bai\d+)\s+"
-    r"approvers=([\w,]+)\s+big=(yes|no)\s*$", re.M)
+    r"approvers=([\w,-]+)\s+big=(yes|no|unknown)"
+    r"(?:\s+exempt=([\w-]+)(?:\s+basis=(\S+))?)?\s*$", re.M)
 
 
-def merge_trace_line(pr, merger, chain):
+def merge_trace_line(pr, merger, chain, exempt=None, basis=None):
     """team merge 合规合入的机读痕迹行（写进 merge commit
-    message，与合入原子同生，供文员对账区分正门/绕过）。"""
-    return (f"merge-trace: head={pr.get('head_sha') or ''} "
+    message，与合入原子同生，供文员对账区分正门/绕过）。
+    豁免形态（板行 3673）追加 exempt/basis 字段；approvers
+    为空写 '-' 占位（豁免合入可无 approver，字段不缺位）；
+    big 判不准（None）写 unknown，不谎报 no。"""
+    big = chain.get("big")
+    line = (f"merge-trace: head={pr.get('head_sha') or ''} "
             f"merger={merger} "
-            f"approvers={','.join(chain.get('approvers') or [])} "
-            f"big={'yes' if chain.get('big') else 'no'}")
+            f"approvers={','.join(chain.get('approvers') or []) or '-'} "
+            f"big={'unknown' if big is None else 'yes' if big else 'no'}")
+    if exempt:
+        line += f" exempt={exempt}"
+        if basis:
+            line += f" basis={basis}"
+    return line
 
 
 def parse_merge_trace(message):
     """merge commit message -> 痕迹 dict 或 None（无痕迹＝未经
-    team merge 正门合入）。"""
+    team merge 正门合入）。豁免字段缺位时 exempt/basis 为
+    None；exempt 在而 basis 缺位照样解析得出（对账据此专判
+    「豁免缺依据指针」，不与无痕混同）。"""
     m = _MERGE_TRACE_RE.search(message or "")
     if not m:
         return None
     return {"head": m.group(1), "merger": m.group(2),
-            "approvers": [x for x in m.group(3).split(",") if x],
-            "big": m.group(4) == "yes"}
+            "approvers": [x for x in m.group(3).split(",")
+                          if x and x != "-"],
+            "big": m.group(4) == "yes",
+            "big_unknown": m.group(4) == "unknown",
+            "exempt": m.group(5), "basis": m.group(6)}
+
+
+def merge_exempt_valid(trace):
+    """结构化豁免痕迹是否完整（板行 3673 对账判据）：类型已知
+    且依据指针合式。返回 (valid, 缺环说明)；无 exempt 字段时
+    valid=False 且说明为空（常规合入，不走豁免判读）。头相符
+    由对账另核（痕迹本身不带合入头对照）。"""
+    if not trace or not trace.get("exempt"):
+        return False, ""
+    if trace["exempt"] not in MERGE_EXEMPT_TYPES:
+        return False, f"merge-trace 豁免类型 {trace['exempt']} 未知"
+    if not exempt_basis_ok(trace.get("basis")):
+        return False, ("merge-trace 豁免缺依据指针"
+                       "（basis 缺位或不合式）")
+    return True, ""
 
 
 def review_obligation_dissolved(pr, board=None, obligation_id=None,

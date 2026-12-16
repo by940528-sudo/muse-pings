@@ -2051,8 +2051,8 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
     全队共用账号，merge 接口无法对个人封死，team merge 正门可
     被绕过——文员对裁定后合入的 PR 机械核合入头 verdict 链
     （derive.verdict_chain 唯一判据）与 merge-trace 痕迹，违规
-    （链不齐/无痕迹/痕迹与链不符）自动落 decide 行进池请非当事
-    人裁。幂等：src=merge-audit-<仓>-<号>-<头8>，同 src 行任一
+    （链不齐/无痕迹/痕迹与链不符/豁免缺依据指针）自动落
+    decide 行进池请非当事人裁。幂等：src=merge-audit-<仓>-<号>-<头8>，同 src 行任一
     状态在板或已归档即不重落。证据不全（评论/头/文件清单读不
     到、merge commit message 读不到、verdict 时刻读不到）只
     noop 披露不判违规；verdict 只计合入时刻（merged_at）及
@@ -2124,21 +2124,40 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
             continue
         trace = _derive.parse_merge_trace(
             pr.get("merge_commit_message"))
+        # 用户直达豁免（板行 3673 裁定，实证 trpg#410）：完整
+        # 结构化豁免痕迹（类型已知＋依据指针合式＋头相符）降
+        # 知悉不落 decide——verdict 链缺环系用户指派豁免，不
+        # 再误判违规；痕迹 approvers 与现查链不符仍判（痕迹
+        # 失真不豁免）。豁免缺指针/类型未知/无痕直合照旧落
+        # decide（现行违规路径不变）。
+        exempt_ok, exempt_gap = _derive.merge_exempt_valid(trace)
+        if exempt_ok and head.startswith(trace["head"]) \
+                and trace["approvers"] == chain["approvers"]:
+            actions.append(noop(
+                f"verdict 链对账知悉 {ref}：用户直达豁免合入"
+                f"（exempt={trace['exempt']}，依据指针 "
+                f"{trace['basis']}，合入者 {trace['merger']}，"
+                f"合入头 {head[:8]}），结构化豁免痕迹完整，"
+                "不落 decide（板行 3673 裁定）"))
+            continue
         violations = list(chain["missing"])
         if trace is None:
             violations.append(
                 "merge commit 无 merge-trace 痕迹（未经 team "
                 "merge 正门合入）")
         else:
+            if exempt_gap:
+                violations.append(exempt_gap)
             if not head.startswith(trace["head"]):
                 violations.append(
                     f"merge-trace 头 {trace['head'][:8]} 与合入头 "
                     f"{head[:8]} 不符")
-            merger_chain = _derive.verdict_chain(
-                fact, merger=trace["merger"])
-            for m in merger_chain["missing"]:
-                if m not in violations:
-                    violations.append(m)
+            if not trace.get("exempt"):
+                merger_chain = _derive.verdict_chain(
+                    fact, merger=trace["merger"])
+                for m in merger_chain["missing"]:
+                    if m not in violations:
+                        violations.append(m)
             if trace["approvers"] != chain["approvers"]:
                 violations.append(
                     f"merge-trace approvers "
@@ -2161,7 +2180,12 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
             "verdict 链对账违规：" + "；".join(violations)
             + "。请非当事人认领裁决（复盘/补机制/残留清理），"
             "出处板行 3554 裁定 by940528-sudo/muse-ops#512 "
-            "comment 7738168049。")
+            "comment 7738168049"
+            + ("；豁免形态出处板行 3673 裁定 "
+               "by940528-sudo/muse-trpg#410 "
+               "comment 7762132022" if trace
+               and trace.get("exempt") else "")
+            + "。")
         actions.append(needs_human(
             f"verdict 链对账违规落 decide 行进池：{ref}",
             evidence, "pool", ref, src, kind="decide",
