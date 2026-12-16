@@ -135,6 +135,45 @@ class AccountedTest(unittest.TestCase):
         self.assertAlmostEqual(out["accounted"], 224)
         self.assertEqual(out["duplicates_dropped"], 0)
 
+    def test_bucket_disappearance_is_new_process(self):
+        # bai8 必改复现：prev buckets={a:100,b:50}、doc 只剩
+        # {a:120}（桶 b 消失=累计回落到 0），旧判读只查 doc
+        # 现有桶给 diff 20；真增量为新进程整份 120。
+        prev = {"source": "clerk", "interval_end": 1000,
+                "total": 150, "buckets": {"a": 100, "b": 50}}
+        doc = {"source": "clerk", "interval_start": 1500,
+               "interval_end": 2000, "total": 120,
+               "buckets": {"a": 120}}
+        rec = reconcile.snapshot_increment(prev, doc)
+        self.assertEqual(rec["buckets"], {"a": 120})
+        self.assertEqual(rec["total"], 120)
+        # 整份计区间取 doc 自带，不错分到 prev 末记之后
+        self.assertEqual(
+            (rec["interval_start"], rec["interval_end"]), (1500, 2000))
+
+    def test_interval_start_change_is_new_process(self):
+        # 两份 interval_start 均在位且不同即新进程：即使桶
+        # 单调不回落也整份计（新进程累计恰超旧进程时桶判读
+        # 会漏判）；相同则同进程差分，桶消失只按现存桶差分、
+        # 不整份重计。
+        prev = {"source": "clerk", "interval_start": 400,
+                "interval_end": 1000, "total": 100,
+                "buckets": {"a": 100}}
+        doc = {"source": "clerk", "interval_start": 1500,
+               "interval_end": 2000, "total": 130,
+               "buckets": {"a": 130}}
+        rec = reconcile.snapshot_increment(prev, doc)
+        self.assertEqual(rec["total"], 130)
+        self.assertEqual(
+            (rec["interval_start"], rec["interval_end"]), (1500, 2000))
+        same = dict(doc, interval_start=400, total=120,
+                    buckets={"a": 120})
+        prev2 = dict(prev, total=150, buckets={"a": 100, "b": 50})
+        rec2 = reconcile.snapshot_increment(prev2, same)
+        self.assertEqual(rec2["buckets"], {"a": 20})
+        self.assertEqual(rec2["total"], 20)
+        self.assertEqual(rec2["interval_start"], 1000)
+
     def test_interval_end_none_and_bucket_composition_key(self):
         # 次要披露：interval_end=None 不 KeyError，退化为
         # interval_start 点记录；同 source/区间/总量但桶构成

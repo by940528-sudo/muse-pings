@@ -189,25 +189,45 @@ def snapshot_increment(prev_doc, doc):
     """同一进程 successive 累计快照差分 -> 增量对账记录。
 
     prev_doc 为 None 时等同 snapshot_record(doc)（进程首份，
-    累计即增量）。区间为 [prev 末记, doc 末记]（末记优先
-    interval_end、回退 generated_at）；桶逐键相减，任一桶回落
-    视为新进程累计重起、整份 doc 按增量计。采集侧对同一进程
-    的 successive doc 逐份差分后入 accounted，各增量之和恒等
-    于末份累计，不重复计前段。"""
+    累计即增量）。同进程差分区间为 [prev 末记, doc 末记]
+    （末记优先 interval_end、回退 generated_at），桶逐键
+    相减。新进程判读：两份 doc 的 interval_start（进程首记）
+    均在位时以其为准——同进程 successive doc 该值恒同，
+    不同即新进程；任一缺位时回退桶回落判读，遍历
+    prev∪doc 桶键、缺席按 0（prev 有而 doc 缺席的桶在累计
+    语义下即回落到 0，clerk 每轮新进程桶集合随本轮调用
+    类型增减、桶消失是正常形态，只查 doc 现有桶会漏判而
+    少算整份）。新进程整份 doc 按增量计，区间取 doc 自带
+    [interval_start, interval_end]（缺 interval_start 才回退
+    prev 末记），免新进程增量被错分到 prev 末记之后的窗。
+    采集侧对同一进程的 successive doc 逐份差分后入
+    accounted，各增量之和恒等于末份累计，不重复计前段。"""
     if prev_doc is None:
         return snapshot_record(doc)
     rec = snapshot_record(doc)
     prev_rec = snapshot_record(prev_doc)
     prev_buckets = prev_rec["buckets"] or {}
     buckets = rec["buckets"] or {}
-    if buckets and not any(v < prev_buckets.get(k, 0)
-                            for k, v in buckets.items()):
+    _ps, _ds = prev_doc.get("interval_start"), doc.get("interval_start")
+    if _ps is not None and _ds is not None:
+        new_process = int(_ps) != int(_ds)
+    else:
+        new_process = any(buckets.get(k, 0) < prev_buckets.get(k, 0)
+                          for k in set(prev_buckets) | set(buckets))
+    if new_process:
+        diff = dict(buckets)
+        total = rec.get("total")
+        if total is None and buckets:
+            total = sum(buckets.values())
+        start = int(_ds) if _ds is not None else prev_rec["interval_end"]
+        return {"source": rec["source"], "interval_start": start,
+                "interval_end": rec["interval_end"],
+                "buckets": diff, "total": total}
+    if buckets:
         diff = {k: v - prev_buckets.get(k, 0)
                 for k, v in buckets.items()
-                if v - prev_buckets.get(k, 0)}
+                if v - prev_buckets.get(k, 0) > 0}
         total = sum(diff.values())
-    elif buckets:
-        diff, total = dict(buckets), rec.get("total")
     else:
         diff = {}
         _pt, _t = prev_rec.get("total"), rec.get("total")
