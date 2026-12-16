@@ -153,7 +153,6 @@ def findings_hash(payload, whole_skip=None):
         for f in payload.get("findings") or ())
     exp_items = sorted(
         [f.get("row_id"), f.get("kind") or "",
-         f.get("broadcast_deadline"),
          f.get("affected_row_ids") or []]
         for f in payload.get("expected_waiting") or ())
     ws = whole_skip or {}
@@ -207,8 +206,7 @@ def render_md(inbox):
             affected = f.get("affected_row_ids") or []
             lines.append(
                 f"- [expected_waiting] 板行 {f.get('row_id')} "
-                f"{f.get('waiting_on') or ''}，broadcast_deadline="
-                f"{f.get('broadcast_deadline')}（超 24h 未关再报），下游 "
+                f"{f.get('waiting_on') or ''}，下游 "
                 f"{'、'.join('#' + str(x) for x in affected) or '无'}"
                 f"（owner {f.get('owner') or '?'}）")
             lines.append(f"  - 建议：{f.get('action') or ''}")

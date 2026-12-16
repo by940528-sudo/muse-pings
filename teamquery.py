@@ -14,6 +14,7 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=11（by940528-sudo/muse-ops#526 板行 3780）：广播行 24h 预期等待窗删除，落行后下一轮即报 ready_unclaimed，expected_waiting 恒空（字段保留）、broadcast_deadline 撤。
 # QUERY_SCHEMA_VER=10（by940528-sudo/muse-ops#526 板行 3707）：等待期功能删除，stuck 撤 long_pure_wait 类、expected_waiting 只剩广播行项（无 not_before 字段）。
 # QUERY_SCHEMA_VER=9（by940528-sudo/muse-ops#499 板行 3417）：stuck
 # findings 新增 stale_entity 类（非阻塞单/PR 最后更新超 3 小时，
@@ -468,11 +469,11 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     行全 done 的 issue 归 zombie 除外）；有实质活行时，至少
     一行未被未满足
     前置（blocked_by 文本门控/未 done 行/悬空号）卡住、且不在
-    预期等待（窗内广播行、held、decide 裁决窗未到）才算非
-    阻塞——全部活行都在阻塞/预期等待中则抑制，
-    expected_waiting 既有口径优先（冲突处按既有口径处理，
-    ops#499 留痕）。任务等待期已删（ops#526 板行 3707），
-    存量 meta 残留不抑制。档案单按设计常驻，与 zombie 同豁免。
+    预期等待（held、decide 裁决窗未到）才算非
+    阻塞——全部活行都在阻塞/预期等待中则抑制。任务等待期
+    已删（ops#526 板行 3707）、广播行预期等待窗已删（同单
+    板行 3780），存量 meta 残留与广播行均不抑制。档案单按
+    设计常驻，与 zombie 同豁免。
     updated_at 缺失/坏值的对象不判、计数披露（不猜时刻）。
     返回 (findings, updated_unknown_count)。
     """
@@ -500,8 +501,6 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     def _row_blocked(r):
         # 活行是否处于阻塞/预期等待（非阻塞口径，见函数头注）。
         if teamlib.is_held(r):
-            return True
-        if teamgraph.broadcast_in_window(r, now):
             return True
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return True
@@ -689,10 +688,7 @@ def fmt_stuck(res):
     if exp:
         lines.append(f"-- 预期等待 {len(exp)} 项（不计卡住数） --")
         for f in exp:
-            lines.append(
-                f"[预期等待] {f['waiting_on']}，"
-                f"{_fmt_ts(f.get('broadcast_deadline'))} JST "
-                "前未关再报")
+            lines.append(f"[预期等待] {f['waiting_on']}")
             lines.append(f"  建议：{f['action']}")
     d = res["disclosures"]
     if d.get("gh_unknown_refs"):

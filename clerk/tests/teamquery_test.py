@@ -203,25 +203,26 @@ class ChainLoadStuckTest(unittest.TestCase):
         self.assertNotIn("long_pure_wait",
                          [f["category"] for f in res["findings"]])
 
-    def test_stuck_broadcast_expected_waiting_not_counted(self):
+    def test_stuck_broadcast_reports_immediately(self):
+        # 广播行无预期等待窗（ops#526 板行 3780）：落行下一轮即
+        # 报 ready_unclaimed，expected_waiting 恒空
         rows = [mkrow(1755, owner="pool", state="ready",
                       title="[全队] 同步，勿认领",
-                      updated=NOW - 6 * 3600),
+                      updated=NOW - 60),
                 mkrow(2002, owner="pool", state="ready",
                       updated=NOW - 6 * 3600)]
         snap = snap_of(rows)
         snap["stamp_epochs"] = {}
         res = teamquery.stuck_result(
             snap, NOW,
-            ages={1755: NOW - 6 * 3600, 2002: NOW - 6 * 3600},
+            ages={1755: NOW - 60, 2002: NOW - 6 * 3600},
             xrepo={}, gh_by_ref={})
-        self.assertEqual([f["row_id"] for f in res["findings"]], [2002])
-        self.assertEqual(len(res["expected_waiting"]), 1)
-        self.assertEqual(res["expected_waiting"][0]["kind"],
-                         "broadcast")
+        cats = {(f["row_id"], f["category"]) for f in res["findings"]}
+        self.assertIn((1755, "ready_unclaimed"), cats)
+        self.assertEqual(res["expected_waiting"], [])
         text = "\n".join(teamquery.fmt_stuck(res))
-        self.assertIn("广播行按设计不认领", text)
-        self.assertIn("未关再报", text)
+        self.assertIn("广播行未关", text)
+        self.assertIn("无预期等待窗", text)
 
     def test_row_view_note_columns(self):
         # ops#261 Phase 0：row_view 带 branch/next/wo，show 文本呈现

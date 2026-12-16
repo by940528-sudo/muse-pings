@@ -178,7 +178,7 @@ class SplitChainTest(unittest.TestCase):
         r1 = run({"issues": [issue(30), issue(31)]}, contracts=split)
         self.assertNotIn("close", kinds(r1["pool"]))
         self.assertEqual(r1["actions"], [])
-        # 开齐：close 义务出现，稳定期满出关单动作
+        # 开齐：close 义务出现，去抖满出关单动作（无稳定期）
         facts = {"issues": [issue(30), issue(31), issue(32)]}
         r2 = run(facts, contracts=split)
         self.assertIn("close", kinds(r2["pool"]))

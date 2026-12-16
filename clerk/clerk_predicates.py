@@ -901,16 +901,16 @@ def _is_clerk_auto_review_src(src):
 
 
 # ---------- ops#84 B：muse-ops 开放 Issue 无板行检出 ----------
-# 裁定口径（ops#84 评论 7617068550）：仅 muse-ops、仅 T0 后新建的
-# open Issue、建单 2h 后仍无对应 ref 板行（任一状态含归档算覆盖）、
-# 标题含「总单」或「档案」豁免 -> 建 kind=check 池行，幂等。
-# T0 以常量记上线时刻：取本件实施时刻（2026-12-11 19:16 JST）；
-# 实际合入时刻由 bai5 在 ops#84 回帖明记，偏差窗内新建单仍享 2h
-# 宽限且有行即覆盖，不回扫存量。改 T0 只改此常量。
+# 裁定口径（ops#84 评论 7617068550；2h 宽限已删并加自销，
+# by940528-sudo/muse-ops#526 板行 3780 裁定评论 7770904485）：
+# 仅 muse-ops、仅 T0 后新建的 open Issue、无对应 ref 板行
+# （任一状态含归档算覆盖）、标题含「总单」或「档案」豁免 ->
+# 检出即建 kind=check 池行（不设宽限窗），幂等；真行出现/
+# 单关闭/标题改豁免后未认领 check 行由扫描自动销（照搬 origin
+# 检查自销模式，clerk_actions.plan_ops_issue_coverage）。
+# T0 以常量记上线时刻：取本件实施时刻（2026-12-11 19:16 JST），
+# 不回扫存量。改 T0 只改此常量。
 OPS_ISSUE_COVERAGE_T0 = 1796984179  # 2026-12-11 19:16 JST
-
-
-OPS_ISSUE_COVERAGE_GRACE_SEC = 2 * 3600
 
 
 OPS_ISSUE_COVERAGE_EXEMPT = ("总单", "档案")

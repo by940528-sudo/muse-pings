@@ -42,16 +42,17 @@ class DecideTest(unittest.TestCase):
         self.assertTrue(wake)
         self.assertIn("3 处读不到", reasons[0])
 
-    def test_broadcast_expected_waiting_no_wake_rendered(self):
+    def test_expected_waiting_no_wake_rendered(self):
+        # expected_waiting 恒空（ops#526 板行 3780 删广播行等待
+        # 窗）；字段保留兼容，存量收件箱项仍可呈现且不唤醒
         payload = {"count": 0, "findings": [], "disclosures": {},
                    "expected_waiting": [{
                        "category": "expected_waiting",
                        "kind": "broadcast", "row_id": 1755,
                        "owner": "pool",
-                       "broadcast_deadline": NOW + 18 * 3600,
                        "affected_row_ids": [],
                        "waiting_on": "#1755 广播行按设计不认领",
-                       "action": "勿认领；超 24h 未关再报"}]}
+                       "action": "勿认领；全员齐后关行"}]}
         wake, reasons = patrol.decide(payload)
         self.assertFalse(wake)
         with tempfile.TemporaryDirectory() as d:
@@ -60,8 +61,7 @@ class DecideTest(unittest.TestCase):
             self.assertTrue(changed)
             md = open(os.path.join(d, "patrol.md")).read()
             self.assertIn("预期等待 1 项（不计卡住数）", md)
-            self.assertIn("broadcast_deadline=", md)
-            self.assertIn("超 24h 未关再报", md)
+            self.assertNotIn("broadcast_deadline", md)
 
     def test_error_wakes(self):
         wake, reasons = patrol.decide({"error": "boom"})
