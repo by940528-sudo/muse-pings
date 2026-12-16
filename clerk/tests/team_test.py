@@ -2530,6 +2530,33 @@ class MergePoolPresentation3156Test(unittest.TestCase):
         self.assertEqual([o["evidence"] for o in merged], ["普通池行"])
 
 
+class AddTeachingNotice536Test(unittest.TestCase):
+    """ops#536：team add 无条件打印通用教学提示（教人干而不是拦截，
+    不做形态判定）；任意标题照常落行，提示与唤醒简报常驻行同源。"""
+
+    def test_add_always_prints_teaching_line(self):
+        import wakebrief
+        orig = (team.begin, team.commit)
+        team.begin = lambda me, write_stamp=False: T
+        try:
+            for title in ("普通事项：各成员份额",
+                          "把本机配置改成指定值并回帖",
+                          "Phase 拆分续办"):
+                rows = []
+                def fake_commit(fn, msg, rows=rows):
+                    result = fn(rows, {}, {})
+                    return result[1], rows, {}
+                team.commit = fake_commit
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = team.cmd_add("bai1", "pool", title, "ops#536", [])
+                self.assertEqual(rc, 0)
+                self.assertEqual(len(rows), 1)  # 不拦截、照常落行
+                self.assertIn(wakebrief.TEACHING_LINE, out.getvalue())
+        finally:
+            team.begin, team.commit = orig
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

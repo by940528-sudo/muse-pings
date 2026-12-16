@@ -2575,6 +2575,9 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
     elif re.search(r"Phase|拆分|派生|子单|子任务|续办|返工|复审|按设计|设计实施|承接|落实.*裁定", title) and "http" not in title:
         print("notice: 标题像拆分／派生单但没带出处链接——补 add --design <出处URL>（设计稿／裁定帖／总单），"
               "并把链接贴单正文顶部、写进机读头 origin 字段，写明开工前先阅读出处，免执行者凭标题猜口径")
+    # 通用教学提示（ops#536）：无条件打印、不做形态判定、不拦截——
+    # 教人干而不是拦截，与唤醒简报常驻行共用 wakebrief 常量。
+    print(wakebrief.TEACHING_LINE)
     for o in olds:
         print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，"
               f"gen={o['gen']}，不再催办／回弹）")
