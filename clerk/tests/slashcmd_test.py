@@ -153,9 +153,12 @@ class HoldReadyTest(unittest.TestCase):
                           "verdicts": []}],
                  "issues": [{"repo": "by940528-sudo/muse-ops",
                              "number": 302, "state": "open",
+                             "created_at": OLD, "author": "bai0"},
+                            {"repo": "by940528-sudo/muse-ops",
+                             "number": 303, "state": "closed",
                              "created_at": OLD, "author": "bai0"}]}
         contracts = [{"repo": "by940528-sudo/muse-ops", "number": 302,
-                      "needs": [], "close_when": ["time(1)"],
+                      "needs": [], "close_when": ["issue_closed(by940528-sudo/muse-ops#303)"],
                       "decider": "pool", "origin": ""}]
         out = D.derive(facts, board, contracts, {}, NOW)
         kinds = {(o["kind"], o["suspended"])

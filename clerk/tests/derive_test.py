@@ -109,11 +109,17 @@ class PredicateTest(unittest.TestCase):
         self.assertIs(self.ev("verdict(by940528-sudo/muse-pings#1, approve)",
                               {"prs": [pr()]}), False)
 
-    def test_time(self):
-        self.assertIs(self.ev(f"time({NOW - 1})", {}), True)
-        self.assertIs(self.ev(f"time({NOW + 60})", {}), False)
-        self.assertIs(self.ev("time(2026-12-13T01:30+09:00)", {}), True)
-        self.assertIs(self.ev("time(不是时刻)", {}), None)
+    def test_time_predicate_banned(self):
+        # 板行 3725（ops#526、ops#493 板行 3723 裁 C）：time()
+        # 纯日历谓词废止——过去/未来时刻一律 unknown（派
+        # degraded 待改），不因到期变真、不因未到期静默等待。
+        for pred in (f"time({NOW - 1})", f"time({NOW + 60})",
+                     "time(2026-12-13T01:30+09:00)", "time(不是时刻)"):
+            r = D.eval_predicate(pred, {}, NOW)
+            self.assertIs(r["value"], None, pred)
+            self.assertIn("已废止", r["reason"], pred)
+        self.assertNotIn("time", D.PREDICATES)
+        self.assertIsNone(D.parse_predicate(f"time({NOW - 1})"))
 
     def test_branch_pushed(self):
         f = {"branches": [{"repo": "by940528-sudo/muse-pings",
@@ -141,9 +147,17 @@ class PredicateTest(unittest.TestCase):
         self.assertIsNone(D.parse_predicate("nope(x)"))
         self.assertIsNone(D.parse_predicate("pr_merged"))
         p = D.parse_predicate(
-            {"name": "time", "args": [str(NOW - 1)], "kwargs": {}})
-        self.assertEqual(p["name"], "time")
-        self.assertIs(self.ev(p, {}), True)
+            {"name": "issue_closed",
+             "args": ["by940528-sudo/muse-ops#5"], "kwargs": {}})
+        self.assertEqual(p["name"], "issue_closed")
+        self.assertIs(self.ev(p, {"issues": [issue(5, state="closed")]}),
+                      True)
+        # dict 形态 time 同样被拦（不绕字符串解析）
+        self.assertIsNone(D.parse_predicate(
+            {"name": "time", "args": [str(NOW - 1)], "kwargs": {}}))
+        self.assertIs(self.ev(
+            {"name": "time", "args": [str(NOW - 1)], "kwargs": {}}, {}),
+            None)
 
 
 class StaleRecycleTest(unittest.TestCase):
@@ -185,6 +199,63 @@ class StaleRecycleTest(unittest.TestCase):
         self.assertEqual(r1["actions"], [])      # A 级须稳定 ≥2 次
         r2 = run(facts, contracts=contracts, prev=r1["state"])
         self.assertEqual([a["kind"] for a in r2["actions"]], ["close-issue"])
+
+
+class CalendarWaitBanTest(unittest.TestCase):
+    """板行 3725 合同层：time() needs/close_when 被拦、事件
+    needs 假不派真派、已撤行不抑制重派、单关后不重派。"""
+
+    def contract(self, **kw):
+        c = {"repo": "by940528-sudo/muse-ops", "number": 493,
+             "needs": [], "origin": "by940528-sudo/muse-ops#493"}
+        c.update(kw)
+        return [c]
+
+    def test_time_needs_degraded_not_work_even_when_due(self):
+        for when in (NOW - 86400, NOW + 86400):
+            r = run({"issues": [issue(493)]},
+                    contracts=self.contract(needs=[f"time({when})"]))
+            self.assertNotIn("work", kinds(r["pool"]), when)
+            deg = [o for o in r["pool"] if o["kind"] == "degraded"]
+            self.assertEqual(len(deg), 1, when)
+            self.assertIn("已废止", deg[0]["evidence"])
+
+    def test_time_close_when_never_closes(self):
+        r = run({"issues": [issue(493)]},
+                contracts=self.contract(
+                    close_when=[f"time({NOW - 86400})"]))
+        self.assertNotIn("close", kinds(r["pool"]))
+        self.assertNotIn("work", kinds(r["pool"]))
+        self.assertIn("degraded", kinds(r["pool"]))
+        self.assertEqual(r["actions"], [])
+
+    def test_event_needs_false_no_work_true_work(self):
+        needs = ["issue_closed(by940528-sudo/muse-ops#20)"]
+        r = run({"issues": [issue(493), issue(20)]},
+                contracts=self.contract(needs=needs))
+        self.assertNotIn("work", kinds(r["pool"]))
+        r = run({"issues": [issue(493), issue(20, state="closed")]},
+                contracts=self.contract(needs=needs))
+        self.assertIn("work", kinds(r["pool"]))
+
+    def test_cancelled_row_does_not_suppress_rederive(self):
+        # 裁 C 不采 B：已撤（done/cancelled）行不作抑制键——
+        # open 单 needs 全真且无活行覆盖照常派 work，问题在
+        # 上游（关单/改合同）解决，不在 derive 隐藏等待。
+        board = [{"id": 3293, "owner": "pool", "state": "done",
+                  "ref": "ops#493", "title": "已撤观测核对行",
+                  "updated": OLD, "meta": "cancelled_by=bai8"}]
+        r = run({"issues": [issue(493)]}, board=board,
+                contracts=self.contract())
+        self.assertIn("work", kinds(r["pool"]))
+
+    def test_closed_issue_not_rederived(self):
+        # ops#493 关单后：合同仍在册也不再派生任何义务。
+        r = run({"issues": [issue(493, state="closed")]},
+                contracts=self.contract())
+        self.assertEqual(
+            [o for o in r["pool"]
+             if "493" in str(o["target"].get("ref"))], [])
 
 
 class PoolOrderTest(unittest.TestCase):
