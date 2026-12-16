@@ -1960,6 +1960,15 @@ def b_level_proposals(facts, contracts, board, records=None):
         # 落，后续新证据提议与采纳关单都被自己挡住。
         if str(r.get("src") or "").startswith("b-proposal-"):
             continue
+        # 文员无板行检出行未认领（ready）同理不算活行覆盖
+        # （PR #195 审查 F1，判据正本 clerk_predicates.
+        # is_norow_check_row，本模块零依赖内联同形）：检出行
+        # 首扫即落，算覆盖则 B 级提议永不生成；已认领（doing）
+        # 有人接手判读，照常挡。
+        if (r.get("state") == "ready" and r.get("kind") == "check"
+                and re.fullmatch(r"ops-issue-norow-\d+",
+                                 str(r.get("src") or ""))):
+            continue
         if r.get("state") in ("ready", "doing", "open", "claimed"):
             for v in (r.get("ref"), r.get("wo")):
                 if v:

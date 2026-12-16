@@ -162,6 +162,11 @@ def normalize_event(payload, event_name):
                 # archived_refs：归档行 ref 集（ops#84 B）——回放夹具注入，
                 # live 由 main() 读 board-archive 覆盖；缺失为空。
                 "archived_refs": payload.get("archived_refs") or [],
+                # archived_real_refs：归档非 check 行 ref 集（PR #195
+                # 审查 F2，norow 自销判真行用）；缺失为 None 表示
+                # 夹具未给、消费侧退 archived_srcs 对照，live 由
+                # main() 按归档行 kind 覆盖为确切集（可为空集）。
+                "archived_real_refs": payload.get("archived_real_refs"),
                 # archived_ids/archived_done：归档行 id 集与 ref->done
                 # 行 id（归档判读），同上注入/覆盖口径。
                 "archived_srcs": payload.get("archived_srcs") or [],
@@ -657,6 +662,12 @@ def main(argv=None):
         os.path.basename(_board_abs) + "-archive"))
     ev["archived_refs"] = sorted({
         r["ref"] for r in arch_rows if r.get("ref")})
+    # archived_real_refs：归档非 check 行 ref 集（PR #195 审查
+    # F2）——norow 自销「真行已落」只认它，归档 check 行 ref
+    # 不冒充真行；archived_refs 全集仍供覆盖/防复活判据。
+    ev["archived_real_refs"] = sorted({
+        r["ref"] for r in arch_rows
+        if r.get("ref") and r.get("kind") != "check"})
     ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
     ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
                                   if r.get("src")})

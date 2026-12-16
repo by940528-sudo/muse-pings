@@ -184,6 +184,23 @@ def is_b_proposal_row(row):
         B_PROPOSAL_SRC_PREFIX)
 
 
+NOROW_SRC_RE = re.compile(r"ops-issue-norow-(\d+)")
+
+
+def is_norow_check_row(row):
+    """文员无板行检出行（ops#84 B，by940528-sudo/muse-ops#526
+    板行 3780）：src=ops-issue-norow-<ops 单号>、kind=check。
+    它是「尚无真行」的检出标记本身，不是真行、也不算有人在办：
+    未认领（ready）时活行覆盖判据须排除它，否则检出行首扫即落、
+    A 级证据后全真被自家 check 行挡死、且自销只在真行/关单/
+    豁免时触发而互锁（PR #195 审查 F1）；已认领（doing）说明
+    有人接手判读，照常算活行挡关单，留认领者收口。"""
+    row = row or {}
+    return (row.get("kind") == "check"
+            and NOROW_SRC_RE.fullmatch(str(row.get("src") or ""))
+            is not None)
+
+
 # ---------- 额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充） ----------
 
 # 额度线函数正本在 teamlib（评审第五节：只留一份）；此处别名供旧调用点。

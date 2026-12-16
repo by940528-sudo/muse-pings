@@ -125,6 +125,22 @@ class ALevelTest(unittest.TestCase):
                merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(self.plan(e, rows), [])
 
+    def test_ready_norow_check_row_does_not_block_close(self):
+        # PR #195 审查 F1：文员自建 norow 检出行未认领（ready）
+        # 不是有人在办，证据全真照样当轮关单（否则首扫落行后
+        # 互锁）；已认领（doing）有人接手判读，照常挡关单。
+        e = ev([issue(707)], comments={"707": []},
+               merged={"muse-trpg": [merged_pr()]})
+        ready = [{"id": 900, "owner": "pool", "state": "ready",
+                  "ref": "ops#707", "kind": "check",
+                  "src": "ops-issue-norow-707", "blocked_by": []}]
+        self.assertEqual(kinds(self.plan(e, ready)), ["close-issue"])
+        # 开关 B 档降提议同口径：ready norow 不挡提议生成
+        self.assertEqual(kinds(self.plan(e, ready, mode="B")),
+                         ["b-proposal", "b-proposal-row"])
+        doing = [dict(ready[0], state="doing", owner="bai1")]
+        self.assertEqual(self.plan(e, doing), [])
+
     def test_comments_unreadable_a_closes_b_skips(self):
         # 评论面读不到不挡 A 级当轮关单（观察标记已删）；B 档
         # 提议幂等靠评论面，读不到本轮不提议
@@ -210,6 +226,22 @@ class BLevelTest(unittest.TestCase):
         e2 = ev([issue(713)], comments={"713": []},
                 merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(kinds(self.plan(e2)), ["close-issue"])
+
+    def test_ready_norow_check_row_does_not_block_proposal(self):
+        # PR #195 审查 F1 B 级同口径：ready norow 检出行不挡
+        # B 级提议生成（derive.b_level_proposals 活行集同排除），
+        # doing norow 照常挡（有人接手判读）。
+        e = ev([issue(715, body="旧单。")], comments={"715": []},
+               merged={"muse-pings": [merged_pr(
+                   n=54, base_ref="main",
+                   body="Closes by940528-sudo/muse-ops#715")]})
+        ready = [{"id": 901, "owner": "pool", "state": "ready",
+                  "ref": "ops#715", "kind": "check",
+                  "src": "ops-issue-norow-715", "blocked_by": []}]
+        self.assertEqual(kinds(self.plan(e, ready)),
+                         ["b-proposal", "b-proposal-row"])
+        doing = [dict(ready[0], state="doing", owner="bai1")]
+        self.assertEqual(self.plan(e, doing), [])
 
     def test_feedback_reject_rate_and_demotion(self):
         # 10 条已决反馈：4 驳回 6 采纳 -> 驳回率 40% > 30% 降 C

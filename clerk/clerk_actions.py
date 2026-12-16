@@ -23,7 +23,8 @@ import worldbuild as _worldbuild  # noqa: E402 合同解析唯一实现
 from clerk_predicates import (  # noqa: E402
     PREFIX, MECH_RE, clean_body, find_command,
     has_command, parse_verdict, log, jst,
-    B_PROPOSAL_SRC_PREFIX, is_b_proposal_row, _members, parse_machine_line,
+    B_PROPOSAL_SRC_PREFIX, is_b_proposal_row, is_norow_check_row,
+    _members, parse_machine_line,
     parse_signer, fmt_duration, parse_ask, parse_blocked,
     thread_ref, _round_src_key, event_authorized, is_review_row,
     _needs_human_src, _src_already_built, _handoff_srcs, parse_command_signer,
@@ -2195,7 +2196,9 @@ def plan_ops_issue_coverage(ev, rows, now):
     板＋归档双查，同单至多一行，done/归档后不复活（认领者判
     误报销行是合法出口，不与之拉锯，照 origin 检查口径）；
     iolive 按 (kind, src) 去重。自销（照搬 origin 检查模式）：
-    真行出现（同 ref 其它活行或归档 ref）/单已关闭/标题改
+    真行出现（同 ref 其它非 check 行或非 check 归档行 ref；
+    check 行不算真行——双生 norow/异机制 check 互销会把无行
+    盲区钉死，PR #195 审查 F2）/单已关闭/标题改
     「总单」「档案」豁免后，未认领（ready）的 check 行自动
     done，已认领（doing）行留认领者自行 done。快照缺失或
     muse-ops 读取失败时整段跳过（失败已由跨仓对账段出声）；
@@ -2222,6 +2225,18 @@ def plan_ops_issue_coverage(ev, rows, now):
     covered.update(archived_refs)
     known_srcs = {(r.get("src") or "") for r in rows}
     known_srcs.update(ev.get("archived_srcs") or [])
+    # 归档真行 ref 集（F2）：archived_refs 不分 kind，归档的
+    # check 行 ref 不能冒充「真行已落」触发自销。live 由
+    # clerk_routing 按归档行 kind 现算 archived_real_refs
+    # （kind!=check）；缺该字段的回放夹具退 archived_srcs
+    # 对照——同单 check 类 src 在归档集时不认该归档 ref 为
+    # 真行（宁可留行等关单/豁免自销，不误销出盲区）。
+    if ev.get("archived_real_refs") is not None:
+        archived_real_refs = {teamlib.normalize_ref(x)
+                              for x in ev["archived_real_refs"]}
+    else:
+        archived_real_refs = None  # 逐单按 archived_srcs 对照判
+    archived_srcs = set(ev.get("archived_srcs") or [])
     actions = []
     # 自销：只销本机制未认领行，src 与 ref 双对齐才动。
     for r in rows:
@@ -2233,12 +2248,25 @@ def plan_ops_issue_coverage(ev, rows, now):
         if teamlib.normalize_ref(r.get("ref") or "") != \
                 teamlib.normalize_ref(ref):
             continue  # src 与 ref 对不上：判不准，不动
+        # 真行＝同 ref 其它非 check 行（F2 从严：任意机制的
+        # check 行都不算真行，不只同 src 双生）。
         others = [x for x in rows
                   if x.get("id") != r.get("id")
+                  and x.get("kind") != "check"
                   and teamlib.normalize_ref(x.get("ref") or "")
                   == teamlib.normalize_ref(ref)]
+        if archived_real_refs is not None:
+            archived_real = (teamlib.normalize_ref(ref)
+                             in archived_real_refs)
+        else:
+            check_srcs = {f"ops-issue-norow-{n}",
+                          f"origin-check:muse-ops#{n}",
+                          f"{B_PROPOSAL_SRC_PREFIX}{n}"}
+            archived_real = (
+                teamlib.normalize_ref(ref) in archived_refs
+                and not check_srcs & archived_srcs)
         issue = issues.get(n)
-        if others or teamlib.normalize_ref(ref) in archived_refs:
+        if others or archived_real:
             why = f"by940528-sudo/muse-ops#{n} 真行已落（同 ref 板行在册）"
         elif issue is None:
             if n not in closed_nums and not snapshot_complete:
@@ -2626,7 +2654,9 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     回执评论，不等下一轮扫描、不留观察评论（稳定期已删，
     by940528-sudo/muse-ops#526 板行 3780，裁定评论 7770904485；
     关错重开即可）。谓词 unknown/false、活行覆盖：一律不关
-    （误关防护）。评论面读不到不挡 A 级关单（观察标记已删，
+    （误关防护）；活行覆盖不含文员自建待判行——b-proposal
+    提议行与未认领 norow 检出行（PR #195 审查 F1），norow
+    已认领照常挡。评论面读不到不挡 A 级关单（观察标记已删，
     评论面只供 B 级提议幂等）；B 档提议仍须评论面可读。
     开关 mode=B（clerk/auto-close-mode，回滚口径）：全真只发 B 级
     提议不关单。B 级：无 close_when 旧单显式关联 PR 已合入目标
@@ -2657,9 +2687,16 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     by_number = {c["number"]: c for c in contracts}
     records = _proposal_records(comments_map)
     stats = _derive.proposal_stats(records)
+    # 活行覆盖排除文员自建待判行：b-proposal 提议行（ops#438）
+    # 与未认领 norow 检出行（PR #195 审查 F1）都不算有人在办，
+    # 否则 A 级当轮关单/B 级提议与采纳被自家 check 行挡死互锁；
+    # norow 已认领（doing）说明有人接手判读，照常挡、留认领者
+    # 收口。B 级提议生成侧 derive.b_level_proposals 同口径。
     live_refs = {r.get("ref") for r in rows
                  if r.get("state") in ("ready", "doing")
-                 and not is_b_proposal_row(r)}
+                 and not is_b_proposal_row(r)
+                 and not (r.get("state") == "ready"
+                          and is_norow_check_row(r))}
     actions = []
     for rule, st in sorted(stats.items()):
         rate = ("无样本" if st["reject_rate"] is None

@@ -2998,17 +2998,21 @@ class OpsIssueCoverageTest(unittest.TestCase):
             epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def _ev(self, issues, archived_refs=None, archived_srcs=None,
-            closed_issues=None, degraded=None):
+            closed_issues=None, degraded=None,
+            archived_real_refs=None):
         data = {"open_prs": [], "merged_prs": [],
                 "open_issues": issues,
                 "closed_issues": closed_issues or [],
                 "issue_bodies": {}, "issue_states": {}}
         if degraded:
             data["degraded"] = degraded
-        return {"type": "schedule", "repo": "muse-pings", "number": None,
-                "key": "schedule", "archived_refs": archived_refs or [],
-                "archived_srcs": archived_srcs or [],
-                "xrepo": {"muse-ops": data}}
+        ev = {"type": "schedule", "repo": "muse-pings", "number": None,
+              "key": "schedule", "archived_refs": archived_refs or [],
+              "archived_srcs": archived_srcs or [],
+              "xrepo": {"muse-ops": data}}
+        if archived_real_refs is not None:
+            ev["archived_real_refs"] = archived_real_refs
+        return ev
 
     def _issue(self, n, title="普通单", created=None):
         return {"number": n, "title": title,
@@ -3077,6 +3081,47 @@ class OpsIssueCoverageTest(unittest.TestCase):
                        archived_refs=["ops#511"])
         actions = clerk_mod.plan_ops_issue_coverage(
             ev2, [self._check_row(511)], now)
+        self.assertEqual([(a["kind"], a["done"]) for a in actions],
+                         [("row-done", 900)])
+
+    def test_check_rows_do_not_trigger_self_cancel(self):
+        # PR #195 审查 F2：check 行不是真行——双生 norow 不互销、
+        # 异机制 check（origin/b-proposal）同 ref 不使 norow 自销，
+        # 否则单仍无真行而盲区被归档双查钉死。
+        now = self.T0 + 3 * 3600
+        ev = self._ev([self._issue(517)])
+        twin = [self._check_row(517, rid=900),
+                self._check_row(517, rid=901)]
+        self.assertEqual(
+            clerk_mod.plan_ops_issue_coverage(ev, twin, now), [])
+        for src in ("origin-check:muse-ops#517", "b-proposal-517"):
+            rows = [self._check_row(517),
+                    {"id": 902, "ref": "ops#517", "state": "ready",
+                     "kind": "check", "src": src, "owner": "pool"}]
+            self.assertEqual(
+                clerk_mod.plan_ops_issue_coverage(ev, rows, now), [],
+                src)
+        # 归档侧同口径：归档 ref 只有 check 行（archived_real_refs
+        # 空集，live 按 kind 现算）不自销；夹具缺该字段时退
+        # archived_srcs 对照，check 类 src 在册同样不自销。
+        ev2 = self._ev([self._issue(518)],
+                       archived_refs=["ops#518"],
+                       archived_real_refs=[])
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            ev2, [self._check_row(518)], now), [])
+        ev3 = self._ev([self._issue(519)],
+                       archived_refs=["ops#519"],
+                       archived_srcs=["origin-check:muse-ops#519"])
+        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+            ev3, [self._check_row(519)], now), [])
+        # 归档确有非 check 真行（kind 现算集在册）仍自销，
+        # 即使同单 check src 也已归档不误挡。
+        ev4 = self._ev([self._issue(520)],
+                       archived_refs=["ops#520"],
+                       archived_srcs=["ops-issue-norow-520"],
+                       archived_real_refs=["ops#520"])
+        actions = clerk_mod.plan_ops_issue_coverage(
+            ev4, [self._check_row(520)], now)
         self.assertEqual([(a["kind"], a["done"]) for a in actions],
                          [("row-done", 900)])
 
