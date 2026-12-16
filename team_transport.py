@@ -283,7 +283,10 @@ def last_response_remaining(max_age_sec=120):
 def snapshot_counts():
     """本进程累计计数（文员/worldbuild 随既有提交捎带用）：
     {buckets, total, last_used, last_remaining, last_reset,
-    graphql_total}。total 只算 REST 分桶，GraphQL 单列。"""
+    graphql_total, interval_start, interval_end}。total 只算
+    REST 分桶，GraphQL 单列；interval_start/end 为本进程首/末
+    记时刻（未记过为 None），buckets 为进程累计——对账侧同一
+    进程 successive 快照须只取末份或先差分（reconcile 契约）。"""
     with _COUNT_LOCK:
         buckets = dict(sorted(_PROC["buckets"].items()))
         return {"buckets": buckets, "total": sum(buckets.values()),
@@ -338,7 +341,8 @@ def _reset_counts_for_test():
         _PROC.update({"buckets": {}, "last_used": None,
                       "last_remaining": None, "last_remaining_at": None,
                       "last_reset": None,
-                      "graphql_total": 0})
+                      "graphql_total": 0, "first_at": None,
+                      "last_at": None})
 
 
 def _request(method, url, body=None):

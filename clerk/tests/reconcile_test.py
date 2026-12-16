@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """对账口径夹具（by940528-sudo/muse-ops#488 板行 3679，3678 裁 A）。
 
-覆盖：重置段校正回收合成真值（误差界内）、窗首尾外推、采样
-缺口窗 invalid、accounted 区间分摊跨窗守恒、同一快照重复读入
-恰入账一次、actions-token 不进 residual、已知 N 次调用经
+覆盖：重置段校正回收合成真值（误差界内）、窗首尾外推、跨窗界
+采样不双重计数、head/tail 缺口进 max_gap 判 invalid、首尾外推
+用最近段速率、采样缺口窗 invalid、accounted 区间分摊跨窗守恒、
+同一快照重复读入恰入账一次、successive 累计快照差分不重计、
+interval_end 优先与 None 兼容、actions-token 不进 residual、
+已知 N 次调用经
 record_response 入账恰 N 次且戳增量 peek/commit 只销一次。
 用法：python3 clerk/tests/reconcile_test.py [-v]"""
 import os
@@ -51,6 +54,40 @@ class PoolTotalTest(unittest.TestCase):
         self.assertAlmostEqual(out["pool_total"], 2400, places=6)
         self.assertGreaterEqual(out["error_bound"], 1200)
 
+    def test_cross_boundary_samples_not_double_counted(self):
+        # bai9 必改 1 复现：跨窗界段插值已覆盖整窗，head/tail
+        # 未覆盖跨度为 0，真值 1200（旧口径多算 head+tail=600）。
+        samples = [(-300, 0), (300, 600), (900, 1200), (1500, 1800)]
+        out = reconcile.pool_total(samples, 0, 1200)
+        self.assertEqual(out["head_gap_sec"], 0)
+        self.assertEqual(out["tail_gap_sec"], 0)
+        self.assertAlmostEqual(out["pool_total"], 1200, places=6)
+        self.assertTrue(out["valid"])
+
+    def test_head_tail_gap_invalidates_window(self):
+        # bai9 必改 2 复现：窗 83% 靠外推，head/tail 缺口进
+        # max_gap 后 valid=False（旧口径 max_gap=300 漏放）。
+        samples = [(2000, 2000), (2300, 2300), (2600, 2600)]
+        out = reconcile.pool_total(samples, 0, 3600)
+        self.assertEqual(out["head_gap_sec"], 2000)
+        self.assertEqual(out["tail_gap_sec"], 1000)
+        self.assertEqual(out["max_gap_sec"], 2000)
+        self.assertFalse(out["valid"])
+
+    def test_edge_extrapolation_uses_nearest_segment_rate(self):
+        # bai9 必改 3：段速率不等时 head 用首段速率、tail 用
+        # 末段速率（非中位数）。head 例：速率 1 与 4，中位数
+        # 2.5 会给 1500，最近段口径应为 600。
+        out = reconcile.pool_total(
+            [(0, 0), (300, 300), (600, 1500)], -600, 600)
+        self.assertAlmostEqual(out["correction"], 600, places=6)
+        self.assertAlmostEqual(out["pool_total"], 2100, places=6)
+        # tail 例（镜像）：速率 4 与 1，tail 用末段速率 1。
+        out = reconcile.pool_total(
+            [(0, 0), (300, 1200), (600, 1500)], 0, 1200)
+        self.assertAlmostEqual(out["correction"], 600, places=6)
+        self.assertAlmostEqual(out["pool_total"], 2100, places=6)
+
     def test_sampling_gap_invalidates_window(self):
         samples = [(0, 0), (300, 300), (2400, 2400), (3600, 3600)]
         out = reconcile.pool_total(samples, 0, 3600)
@@ -79,6 +116,40 @@ class AccountedTest(unittest.TestCase):
         self.assertEqual(out["duplicates_dropped"], 2)
         self.assertAlmostEqual(out["accounted"], 124)
         self.assertAlmostEqual(out["non_shared"], 2)
+
+    def test_successive_cumulative_snapshots_diffed(self):
+        # bai9 必改 4 复现：同一进程两份累计 doc 直接入账得
+        # 348（真值 224）；按契约差分后恰 224。snapshot_record
+        # 优先取 doc interval_end 而非 generated_at。
+        doc1 = {"source": "clerk", "generated_at": 1100,
+                "interval_start": 400, "interval_end": 1000,
+                "total": 124, "buckets": {"clerk-pat|GET x": 124}}
+        doc2 = {"source": "clerk", "generated_at": 2100,
+                "interval_start": 400, "interval_end": 2000,
+                "total": 224, "buckets": {"clerk-pat|GET x": 224}}
+        self.assertEqual(
+            reconcile.snapshot_record(doc1)["interval_end"], 1000)
+        recs = [reconcile.snapshot_increment(None, doc1),
+                reconcile.snapshot_increment(doc1, doc2)]
+        out = reconcile.accounted(recs, 0, 3600)
+        self.assertAlmostEqual(out["accounted"], 224)
+        self.assertEqual(out["duplicates_dropped"], 0)
+
+    def test_interval_end_none_and_bucket_composition_key(self):
+        # 次要披露：interval_end=None 不 KeyError，退化为
+        # interval_start 点记录；同 source/区间/总量但桶构成
+        # 不同的合法记录不被幂等键误丢。
+        rec = {"source": "x", "interval_start": 100,
+               "interval_end": None, "total": 5}
+        out = reconcile.accounted([rec], 0, 3600)
+        self.assertAlmostEqual(out["accounted"], 5)
+        a = {"source": "x", "interval_start": 0, "interval_end": 600,
+             "buckets": {"member|GET a": 10}}
+        b = {"source": "x", "interval_start": 0, "interval_end": 600,
+             "buckets": {"member|GET b": 10}}
+        out = reconcile.accounted([a, b, dict(a)], 0, 3600)
+        self.assertAlmostEqual(out["accounted"], 20)
+        self.assertEqual(out["duplicates_dropped"], 1)
 
     def test_stamp_record_interval(self):
         rec = reconcile.stamp_record("bai2", 0, 3600,
@@ -114,6 +185,15 @@ class KnownCallsTest(unittest.TestCase):
                 transport.commit_stamp_delta(s)
                 delta2, _u, _r, _s = transport.peek_stamp_delta()
                 self.assertEqual(sum(delta2.values()), 0)
+
+
+    def test_reset_counts_for_test_clears_interval(self):
+        # bai9 必改 5：first_at/last_at 不跨用例泄漏。
+        transport._PROC.update({"first_at": 111, "last_at": 222})
+        transport._reset_counts_for_test()
+        snap = transport.snapshot_counts()
+        self.assertIsNone(snap["interval_start"])
+        self.assertIsNone(snap["interval_end"])
 
 
 class WindowTest(unittest.TestCase):

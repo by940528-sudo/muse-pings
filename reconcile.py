@@ -11,16 +11,28 @@
 1. 池总量 pool_total：used 采样曲线分段积分。无重置段按两端
    used 差（窗界处线性插值）；重置段（used 回落）用量不可直接
    观测，以窗内无重置段速率中位数乘段长校正，误差界取窗内
-   速率 min/max 乘段长与校正值之差的最大者；窗首/尾无采样段
-   以最近段速率外推并全额计入误差界。采样最大间隔超
-   gap_max 的窗 valid=False，不计入连续窗（顺延取窗）。
-2. accounted：记录带增量区间 [interval_start, interval_end]，
-   跨窗按区间与窗的重叠时长比例机械分摊（各窗分摊之和恒等于
-   记录总量）；无区间（start>=end）按 end 时刻点归窗。
-   actions-token 桶不占共享池，单列 non_shared 不进 residual。
+   速率 min/max 乘段长与校正值之差的最大者；窗首/尾未被分段
+   覆盖的跨度（跨窗界段的插值部分已计入 raw，不再外推，防
+   双重计数）以最近段速率外推（首段速率算 head、末段速率算
+   tail，该段为重置段时回退速率中位数）并全额计入误差界。
+   采样最大间隔（含未覆盖 head/tail）超 gap_max 的窗
+   valid=False，不计入连续窗（顺延取窗）。已知局限：重置段
+   内 used 爬回超过段首时该对采样看似无重置，重置前消耗不
+   可见、会低估；速率中位数按段等权（非按段长加权），短段
+   与长段同权。
+2. accounted：记录须为增量（不是进程累计快照本身），带增量
+   区间 [interval_start, interval_end]，跨窗按区间与窗的重叠
+   时长比例机械分摊（各窗分摊之和恒等于记录总量）；无区间
+   （start>=end）按 end 时刻点归窗。actions-token 桶不占共享
+   池，单列 non_shared 不进 residual。累计快照契约：
+   snapshot_counts 的 buckets 是进程累计、interval 为
+   [进程首记, 末记]，同一进程先后两份累计 doc 直接入
+   accounted 会重复计入前段——采集侧须只取每进程末份，或用
+   snapshot_increment 对 successive 快照先差分再入账。
 3. 恰入账一次：记录以 (source, interval_start, interval_end,
-   total) 为幂等键去重（显式 key 优先），重复读入的同一快照
-   只计一次，去重数在结果中披露。
+   total, 桶构成) 为幂等键去重（显式 key 优先；同区间同总量
+   但桶构成不同的合法记录不互丢），重复读入的同一快照只计
+   一次，去重数在结果中披露。
 4. residual = 池总量 - accounted，判定线 |residual|/池总量<10%
    逐窗判定（3678 裁定），本模块只出数值与披露，不判达标。
 """
@@ -35,7 +47,6 @@ def _segments(samples, t0, t1):
     窗界落在无重置段内时 used 线性插值。返回 (segments, resets,
     max_gap, head_gap, tail_gap)。"""
     pts = sorted((int(t), float(u)) for t, u in samples)
-    inside = [(t, u) for t, u in pts if t0 <= t <= t1]
     max_gap = 0
     for (ta, _), (tb, _) in zip(pts, pts[1:]):
         if tb > t0 and ta < t1:
@@ -52,8 +63,13 @@ def _segments(samples, t0, t1):
             fa = ua + (ub - ua) * (a - ta) / (tb - ta)
             fb = ua + (ub - ua) * (b - ta) / (tb - ta)
             segs.append((a, b, fa, fb))
-    head = (inside[0][0] - t0) if inside else (t1 - t0)
-    tail = (t1 - inside[-1][0]) if inside else 0
+    # head/tail 是 segs 未覆盖跨度，不是窗内首/末采样到窗界的
+    # 距离：跨窗界段的插值部分已在 segs/raw 内，按首/末采样算
+    # 会把跨界段重复外推（bai9 审查必改 1）。
+    head = (segs[0][0] - t0) if segs else (t1 - t0)
+    tail = (t1 - segs[-1][1]) if segs else 0
+    # 未覆盖 head/tail 也是观测缺口，进 max_gap 判 valid（必改 2）
+    max_gap = max(max_gap, head, tail)
     return segs, resets, max_gap, head, tail
 
 
@@ -73,8 +89,15 @@ def pool_total(samples, t0, t1, gap_max=GAP_MAX_SEC):
             correction += est
             error += max(est - rate_lo * (b - a),
                          rate_hi * (b - a) - est, 0.0)
-    # 窗首/尾无采样段外推（最近段速率），全额计入误差界
-    edge = rate_med * (head + tail)
+    # 窗首/尾未覆盖跨度外推：head 用首段速率、tail 用末段速率
+    # （最近段速率，必改 3），该段为重置段（速率不可观测）时
+    # 回退窗内速率中位数；外推量全额计入误差界。
+    def _seg_rate(seg):
+        a, b, fa, fb = seg
+        return (fb - fa) / (b - a) if fa is not None and b > a else rate_med
+    head_rate = _seg_rate(segs[0]) if segs else rate_med
+    tail_rate = _seg_rate(segs[-1]) if segs else rate_med
+    edge = head_rate * head + tail_rate * tail
     correction += edge
     error += edge
     return {"pool_total": raw + correction, "raw_positive": raw,
@@ -98,17 +121,28 @@ def _record_total(rec):
 def accounted(records, t0, t1):
     """窗 [t0,t1] accounted（区间分摊＋幂等去重）与披露。
     records=[{source, interval_start, interval_end, buckets|total,
-    key?}]。"""
+    key?}]，记录须为增量（累计快照契约见模块 docstring 第 2
+    条）。interval_start/interval_end 任一为 None 时退化为另一
+    端的点记录；两者皆 None 为无时刻记录，按窗首点计（调用方
+    应避免）。"""
     seen, dup = set(), 0
     total = non_shared = 0.0
     by_source = {}
     for rec in records:
-        _s = rec.get("interval_start")
-        start = int(rec["interval_end"] if _s is None else _s)
-        end = int(rec["interval_end"])
+        _s, _e = rec.get("interval_start"), rec.get("interval_end")
+        if _s is None and _e is None:
+            start = end = int(t0)
+        elif _s is None:
+            start = end = int(_e)
+        elif _e is None:
+            start = end = int(_s)
+        else:
+            start, end = int(_s), int(_e)
         shared, non = _record_total(rec)
+        _buckets = rec.get("buckets") or {}
         key = rec.get("key") or (rec.get("source"), start, end,
-                                 shared + non)
+                                 shared + non,
+                                 tuple(sorted(_buckets.items())))
         if key in seen:
             dup += 1
             continue
@@ -128,14 +162,61 @@ def accounted(records, t0, t1):
 
 def snapshot_record(doc, prev_generated_at=None):
     """机器消费者快照（clerk/worldbuild metrics doc）-> 对账记录。
-    区间优先取 doc 自带 interval_start（发射端进程首记时刻），
-    缺失回退上一快照 generated_at，再缺失为点记录。"""
-    end = int(doc["generated_at"])
-    start = doc.get("interval_start") or prev_generated_at or end
+    区间优先取 doc 自带 interval_start/interval_end（发射端进程
+    首/末记时刻）；interval_end 缺失才回退 generated_at（末记
+    早于 generated_at，用后者会拉长区间稀释分摊），
+    interval_start 缺失回退上一快照 generated_at，再缺失为点
+    记录。注意 doc 是进程累计快照：同一进程多份 successive
+    doc 不得直接逐份入 accounted（契约见模块 docstring 第 2
+    条），只取末份或先经 snapshot_increment 差分。"""
+    _e = doc.get("interval_end")
+    if _e is None:
+        _e = doc.get("generated_at")
+    _s = doc.get("interval_start")
+    if _s is None:
+        _s = prev_generated_at
+    if _e is None:
+        _e = _s if _s is not None else 0
+    if _s is None:
+        _s = _e
     return {"source": doc.get("source") or "?",
-            "interval_start": int(start), "interval_end": end,
+            "interval_start": int(_s), "interval_end": int(_e),
             "buckets": doc.get("buckets") or {},
             "total": doc.get("total")}
+
+
+def snapshot_increment(prev_doc, doc):
+    """同一进程 successive 累计快照差分 -> 增量对账记录。
+
+    prev_doc 为 None 时等同 snapshot_record(doc)（进程首份，
+    累计即增量）。区间为 [prev 末记, doc 末记]（末记优先
+    interval_end、回退 generated_at）；桶逐键相减，任一桶回落
+    视为新进程累计重起、整份 doc 按增量计。采集侧对同一进程
+    的 successive doc 逐份差分后入 accounted，各增量之和恒等
+    于末份累计，不重复计前段。"""
+    if prev_doc is None:
+        return snapshot_record(doc)
+    rec = snapshot_record(doc)
+    prev_rec = snapshot_record(prev_doc)
+    prev_buckets = prev_rec["buckets"] or {}
+    buckets = rec["buckets"] or {}
+    if buckets and not any(v < prev_buckets.get(k, 0)
+                            for k, v in buckets.items()):
+        diff = {k: v - prev_buckets.get(k, 0)
+                for k, v in buckets.items()
+                if v - prev_buckets.get(k, 0)}
+        total = sum(diff.values())
+    elif buckets:
+        diff, total = dict(buckets), rec.get("total")
+    else:
+        diff = {}
+        _pt, _t = prev_rec.get("total"), rec.get("total")
+        total = (_t - _pt) if (_t is not None and _pt is not None
+                                and _t >= _pt) else _t
+    return {"source": rec["source"],
+            "interval_start": prev_rec["interval_end"],
+            "interval_end": rec["interval_end"],
+            "buckets": diff, "total": total}
 
 
 def stamp_record(member, prev_epoch, epoch, delta):
