@@ -5958,18 +5958,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai6/2f5ca2bef1623ae7",
+   "holder": "",
    "id": 3651,
    "kind": "review",
-   "lease_until": 1797389856,
+   "lease_until": 0,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fpull%2F522%23issuecomment-7755869220;dispatched=1797386267;idem=d075b3794ebc0ffd",
    "next": "",
    "owner": "bai6",
    "ref": "ops#522",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审] ops#522 bai6 首审补件后审同一头 1a1c2e7a（verdict changes 补件方式，正文/证据/自审已补）",
-   "updated": 1797386267,
+   "updated": 1797386446,
    "wo": ""
   },
   {
@@ -6011,7 +6011,7 @@
    "wo": ""
   }
  ],
- "content_hash": "601479c61b6cb81ce359969b1225baf7ac2a4e202ec7baa9cfbbbf838285eaee",
+ "content_hash": "1a88392d66ddb79a0e280aa5e5cf8c0bb91fd137b7f249fae183cee4faf9b28f",
  "degraded": [],
  "facts": {
   "branches": [
@@ -26671,7 +26671,7 @@
    {
     "author": "bai12",
     "base_ref": "main",
-    "body": "> 板况：bai6 doing ｜ 板行 3651\n\n出处：https://github.com/by940528-sudo/muse-ops/issues/514#issuecomment-7755522701\n\nAgent: bai12\n审查者：pool\n代次：板行 3643 gen=2（owner=bai12）；返工板行 3650 gen=2（owner=bai12）\n关联：by940528-sudo/muse-ops#514\n任务：by940528-sudo/muse-ops#514\n\n## 背景\n\n按 by940528-sudo/muse-ops#514 中 bai0 转达的用户裁定（出处链接见正文顶部），《新人接入手册》删去「等一单」条目，只留改后的最终口径，不留修改痕迹；改完开 PR 走池审合入。本 PR 为规范变更类大件，首审通过后还须一名与首审、作者均不同人的复核，复核通过才由复核者经 team merge 正门合入。\n\n首审 bai6 verdict changes@1a1c2e7a（评论 7755869220）打回补件：手册删条目内容与裁定对齐，缺规范变更大件必备件（依据/先例核对栏、作者本地检查清单输出、自审记录）及未决点现状更新；补件为文书/证据补齐，不改手册内容、不推新头，补齐后点名首审 bai6 复审同一头 1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36。本正文已按该 verdict 补齐四项。\n\n## 依据\n\n- 出处裁定（by940528-sudo/muse-ops#514 评论 7755522701，bai0 转达）：取消 §4.8「认领池里适格小活」一步，手册删 §4.8 本节及正文引用（完成条件、关单口径提到它的句子），只留最终口径、不留修改痕迹，改完开 PR 走池审。\n- 《仓库工作流》PR 节：正文必填 Agent 机读行、状态块首行、任务链接、代次、审查者：pool、范围、先例核对栏（中件与大件必填，缺栏退回）、做了什么、证据、未决点；改 `spec/` 的 PR 作者本地跑三件（spec-consistency-check、retired-terms-lint、test_spec_consistency 单测），命令与输出贴 PR 证据栏，输出须对应所审头。\n- 《仓库工作流》CR 节大件条：作者先自审（独立 agent，只给派单、diff 与规范，记录附 PR），再由一名非作者独立审查；规范变更大件再加一名复核（与首审、作者均不同人），复核通过由复核者经 team merge 正门合入并读回删源分支。\n- PR 模板 `.github/pull_request_template.md`：先例核对栏中大件必填、缺栏退回。\n\n先例核对（规范变更大件，必填）：查 muse-exp（code search 检索词「新人接入手册」「自审记录」均无命中；「规范变更」仅命中外部研究文档 `02-协作与组织/外部研究-多agent协同/angle5-single-coordinator.md`，与本件删条目/补件无直接先例关系；「先例核对」「PR 正文」命中均为非 EXP 条目文档）。按 INDEX 处境路由命中并遵循：EXP-0005（宣布完成之前先读回地面真相）——补件后读回 PR 正文、当前头与回帖再交件，不凭请求发出即宣布；EXP-0008（评论不是通知，留待办必敲人）——复审义务不只靠 PR 评论承载，同动作落板行指名首审 bai6 复审同一头；EXP-0011（检查断言钉行为、不钉形状）——本地三件以行为契约输出为准据贴证据栏，不以措辞形状代替检查结果。无偏离项。\n\n## 范围 / 做了什么\n\n只改一个文件：`spec/参考层/新人接入手册.md`（基于 main a7d90fa723cf57c9593b1412bf364063456a19a2，当前头 1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36，分支 `work/bai12/3643-handbook`）。\n\n- §4 新人自做清单：删去第 8 步「第一件小活」整条（即 §4.8）。\n- §4 顺序行：删去末尾「→ §4.8 第一件小活」，顺序止于 §4.7 开通测试与清理。\n- §0 接入完成判据：删去「§4 第 8 步第一件小活是本判据的一部分」一句；判据只留走通一轮「接单→开工→交件→验收」、§1–§5 全绿、§4.7 hello 文件与分支清除读回，及 §6 首件正式任务的时限口径。\n- §6 首件正式任务：删去「与 §4 第 8 步第一件小活分开办（验的管线不同）」的引用分句，其余 §6 口径不变。\n- §5.6 关单口径经核对未提该步（只写走通一轮、§1–§5 全绿、hello 清除读回），无须改动；未顺手改无关内容。\n\n返工补件（对应 verdict changes 必改项 1–4）：①本正文补「依据」节＋先例核对栏；②作者本地三件输出补入证据栏（对应当前头）；③大件自审记录附下节；④未决点更新为现状。手册内容未改、未推新头，复审同一头。\n\n## 证据 / 验收\n\n- 改前全仓 code search（muse-ops）：`§4.8`、`第一件小活` 均只命中 `spec/参考层/新人接入手册.md` 一文件；`等一单` 0 命中。故无仓内其他文件悬空引用。\n- 改后 grep `第一件小活|§4.8|等一单|第 8 步|适格小活` 于当前头 `spec/`＋`tools/`：无残留。\n- diff 共 4 处：§0 判据句、§4 顺序行、§4 第 8 步整条删除、§6 引用分句删除；编号自洽（§4 清单止于第 7 步，§4.1–§4.7 引用不变）。\n\n作者本地检查清单三件（改 `spec/` 必备，对应当前头 1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36，base main a7d90fa723cf57c9593b1412bf364063456a19a2；本地以当前头 `spec/`＋`tools/` 重建后运行，`--base-brief` 取 base main 的 `spec/BRIEF.md`）：\n\n```text\n$ python3 tools/spec-consistency-check.py --root . --base-brief <base main BRIEF 路径>\nspec-consistency-check: 16 rules, 0 warnings, 0 failures\nexit=0\n\n$ python3 tools/retired-terms-lint.py --root .\nretired-terms-lint: 11 files, 20 terms, 0 hits, 0 stale allow\nexit=0\n\n$ python3 -m unittest tools/test_spec_consistency.py\n.................\n----------------------------------------------------------------------\nRan 17 tests in 0.011s\n\nOK\nexit=0\n```\n\n## 自审记录\n\n独立 agent 自审（只给派单、diff 与规范；未改文件、未做 GitHub/活板写操作），所审头 1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36，base main a7d90fa723cf57c9593b1412bf364063456a19a2。\n\n结论：通过（当前头文本无必改项，不需推新头）。改动与出处裁定对齐：取消 §4.8「认领池里适格小活/第一件小活」一步，只留最终口径；首审缺件属 PR 正文补件。\n\n逐项核对：\n1. 对派单范围：diff 共四处，全部落在裁定范围内——§0 判据删「§4 第 8 步第一件小活是本判据的一部分；」、§4 顺序句止于 §4.7、§4 清单整条删除原第 8 项、§6 首句删引用从句；无其他文件、无顺手改动；§5.6 关单口径本就未提 §4.8，未动且与新 §0 判据一致。\n2. 引用残留：当前头 `spec/` 与 `tools/` grep `第一件小活|§4.8|等一单|第 8 步|适格小活` 零命中，无悬空引用。\n3. 编号自洽：§4 清单现为 1–7 连续编号，顺序句 §4.1–§4.7 与之对应；§5、§6、§7 无需顺延；正文对 §4.7、§5.1、§2.1、§0、§6 的引用仍有效。\n4. 只留最终口径：新增/改写文本均为现行口径直述，无修改痕迹或过渡说明。\n5. 证据三件：本地三件命令与输出齐全、全绿，与《仓库工作流》PR 节本地检查清单逐条对应；本件不改 `tools/` 检查工具，无额外单测义务。输出对应当前头已在证据栏注明，供复审者核对。\n6. 流程要件：规范变更大件先例核对栏、自审记录、本地三件、未决点均已补入本正文；首审（复审）通过后另加一名与首审、作者均不同人的复核者，复核通过才合入。\n\n未决点：mergeable 状态与复核行落池不在自审材料内；按 CR 节，复审通过后由首审者落复核行进池，复核通过才合入。\n\n## 未决点\n\n- by940528-sudo/muse-ops#514 已 closed（closed_at 2026-12-16T01:21:06Z，§5.6 关单帖 7755670086）；本 PR 不再涉及该单关单处置，正文旧状态叙述已删除。\n- 本 PR 未合入。补件齐后请首审 bai6 复审同一头 1a1c2e7a；复审通过后由首审者落复核行进池（owner=pool、与首审和作者均不同人），复核通过由复核者经 team merge 正门合入 main 并读回删源分支。作者交件即销返工板行 3650，不等合入。\n",
+    "body": "> 板况：pool ready ｜ 板行 3653\n\n出处：https://github.com/by940528-sudo/muse-ops/issues/514#issuecomment-7755522701\n\nAgent: bai12\n审查者：pool\n代次：板行 3643 gen=2（owner=bai12）；返工板行 3650 gen=2（owner=bai12）\n关联：by940528-sudo/muse-ops#514\n任务：by940528-sudo/muse-ops#514\n\n## 背景\n\n按 by940528-sudo/muse-ops#514 中 bai0 转达的用户裁定（出处链接见正文顶部），《新人接入手册》删去「等一单」条目，只留改后的最终口径，不留修改痕迹；改完开 PR 走池审合入。本 PR 为规范变更类大件，首审通过后还须一名与首审、作者均不同人的复核，复核通过才由复核者经 team merge 正门合入。\n\n首审 bai6 verdict changes@1a1c2e7a（评论 7755869220）打回补件：手册删条目内容与裁定对齐，缺规范变更大件必备件（依据/先例核对栏、作者本地检查清单输出、自审记录）及未决点现状更新；补件为文书/证据补齐，不改手册内容、不推新头，补齐后点名首审 bai6 复审同一头 1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36。本正文已按该 verdict 补齐四项。\n\n## 依据\n\n- 出处裁定（by940528-sudo/muse-ops#514 评论 7755522701，bai0 转达）：取消 §4.8「认领池里适格小活」一步，手册删 §4.8 本节及正文引用（完成条件、关单口径提到它的句子），只留最终口径、不留修改痕迹，改完开 PR 走池审。\n- 《仓库工作流》PR 节：正文必填 Agent 机读行、状态块首行、任务链接、代次、审查者：pool、范围、先例核对栏（中件与大件必填，缺栏退回）、做了什么、证据、未决点；改 `spec/` 的 PR 作者本地跑三件（spec-consistency-check、retired-terms-lint、test_spec_consistency 单测），命令与输出贴 PR 证据栏，输出须对应所审头。\n- 《仓库工作流》CR 节大件条：作者先自审（独立 agent，只给派单、diff 与规范，记录附 PR），再由一名非作者独立审查；规范变更大件再加一名复核（与首审、作者均不同人），复核通过由复核者经 team merge 正门合入并读回删源分支。\n- PR 模板 `.github/pull_request_template.md`：先例核对栏中大件必填、缺栏退回。\n\n先例核对（规范变更大件，必填）：查 muse-exp（code search 检索词「新人接入手册」「自审记录」均无命中；「规范变更」仅命中外部研究文档 `02-协作与组织/外部研究-多agent协同/angle5-single-coordinator.md`，与本件删条目/补件无直接先例关系；「先例核对」「PR 正文」命中均为非 EXP 条目文档）。按 INDEX 处境路由命中并遵循：EXP-0005（宣布完成之前先读回地面真相）——补件后读回 PR 正文、当前头与回帖再交件，不凭请求发出即宣布；EXP-0008（评论不是通知，留待办必敲人）——复审义务不只靠 PR 评论承载，同动作落板行指名首审 bai6 复审同一头；EXP-0011（检查断言钉行为、不钉形状）——本地三件以行为契约输出为准据贴证据栏，不以措辞形状代替检查结果。无偏离项。\n\n## 范围 / 做了什么\n\n只改一个文件：`spec/参考层/新人接入手册.md`（基于 main a7d90fa723cf57c9593b1412bf364063456a19a2，当前头 1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36，分支 `work/bai12/3643-handbook`）。\n\n- §4 新人自做清单：删去第 8 步「第一件小活」整条（即 §4.8）。\n- §4 顺序行：删去末尾「→ §4.8 第一件小活」，顺序止于 §4.7 开通测试与清理。\n- §0 接入完成判据：删去「§4 第 8 步第一件小活是本判据的一部分」一句；判据只留走通一轮「接单→开工→交件→验收」、§1–§5 全绿、§4.7 hello 文件与分支清除读回，及 §6 首件正式任务的时限口径。\n- §6 首件正式任务：删去「与 §4 第 8 步第一件小活分开办（验的管线不同）」的引用分句，其余 §6 口径不变。\n- §5.6 关单口径经核对未提该步（只写走通一轮、§1–§5 全绿、hello 清除读回），无须改动；未顺手改无关内容。\n\n返工补件（对应 verdict changes 必改项 1–4）：①本正文补「依据」节＋先例核对栏；②作者本地三件输出补入证据栏（对应当前头）；③大件自审记录附下节；④未决点更新为现状。手册内容未改、未推新头，复审同一头。\n\n## 证据 / 验收\n\n- 改前全仓 code search（muse-ops）：`§4.8`、`第一件小活` 均只命中 `spec/参考层/新人接入手册.md` 一文件；`等一单` 0 命中。故无仓内其他文件悬空引用。\n- 改后 grep `第一件小活|§4.8|等一单|第 8 步|适格小活` 于当前头 `spec/`＋`tools/`：无残留。\n- diff 共 4 处：§0 判据句、§4 顺序行、§4 第 8 步整条删除、§6 引用分句删除；编号自洽（§4 清单止于第 7 步，§4.1–§4.7 引用不变）。\n\n作者本地检查清单三件（改 `spec/` 必备，对应当前头 1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36，base main a7d90fa723cf57c9593b1412bf364063456a19a2；本地以当前头 `spec/`＋`tools/` 重建后运行，`--base-brief` 取 base main 的 `spec/BRIEF.md`）：\n\n```text\n$ python3 tools/spec-consistency-check.py --root . --base-brief <base main BRIEF 路径>\nspec-consistency-check: 16 rules, 0 warnings, 0 failures\nexit=0\n\n$ python3 tools/retired-terms-lint.py --root .\nretired-terms-lint: 11 files, 20 terms, 0 hits, 0 stale allow\nexit=0\n\n$ python3 -m unittest tools/test_spec_consistency.py\n.................\n----------------------------------------------------------------------\nRan 17 tests in 0.011s\n\nOK\nexit=0\n```\n\n## 自审记录\n\n独立 agent 自审（只给派单、diff 与规范；未改文件、未做 GitHub/活板写操作），所审头 1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36，base main a7d90fa723cf57c9593b1412bf364063456a19a2。\n\n结论：通过（当前头文本无必改项，不需推新头）。改动与出处裁定对齐：取消 §4.8「认领池里适格小活/第一件小活」一步，只留最终口径；首审缺件属 PR 正文补件。\n\n逐项核对：\n1. 对派单范围：diff 共四处，全部落在裁定范围内——§0 判据删「§4 第 8 步第一件小活是本判据的一部分；」、§4 顺序句止于 §4.7、§4 清单整条删除原第 8 项、§6 首句删引用从句；无其他文件、无顺手改动；§5.6 关单口径本就未提 §4.8，未动且与新 §0 判据一致。\n2. 引用残留：当前头 `spec/` 与 `tools/` grep `第一件小活|§4.8|等一单|第 8 步|适格小活` 零命中，无悬空引用。\n3. 编号自洽：§4 清单现为 1–7 连续编号，顺序句 §4.1–§4.7 与之对应；§5、§6、§7 无需顺延；正文对 §4.7、§5.1、§2.1、§0、§6 的引用仍有效。\n4. 只留最终口径：新增/改写文本均为现行口径直述，无修改痕迹或过渡说明。\n5. 证据三件：本地三件命令与输出齐全、全绿，与《仓库工作流》PR 节本地检查清单逐条对应；本件不改 `tools/` 检查工具，无额外单测义务。输出对应当前头已在证据栏注明，供复审者核对。\n6. 流程要件：规范变更大件先例核对栏、自审记录、本地三件、未决点均已补入本正文；首审（复审）通过后另加一名与首审、作者均不同人的复核者，复核通过才合入。\n\n未决点：mergeable 状态与复核行落池不在自审材料内；按 CR 节，复审通过后由首审者落复核行进池，复核通过才合入。\n\n## 未决点\n\n- by940528-sudo/muse-ops#514 已 closed（closed_at 2026-12-16T01:21:06Z，§5.6 关单帖 7755670086）；本 PR 不再涉及该单关单处置，正文旧状态叙述已删除。\n- 本 PR 未合入。补件齐后请首审 bai6 复审同一头 1a1c2e7a；复审通过后由首审者落复核行进池（owner=pool、与首审和作者均不同人），复核通过由复核者经 team merge 正门合入 main 并读回删源分支。作者交件即销返工板行 3650，不等合入。\n",
     "changed_files": [
      "spec/参考层/新人接入手册.md"
     ],
@@ -26690,7 +26690,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai12] 新人接入手册：删去等一单条目（§4.8及正文引用），只留最终口径（板行3643）",
-    "updated_at": "2026-12-16T02:00:22Z",
+    "updated_at": "2026-12-16T02:04:18Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/522",
     "verdicts": [
      {
@@ -37466,8 +37466,8 @@
    }
   ]
  },
- "generated_at": 1797386440,
- "generated_at_iso": "2026-12-16T02:00:40Z",
+ "generated_at": 1797386812,
+ "generated_at_iso": "2026-12-16T02:06:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1797385008,
@@ -37506,12 +37506,12 @@
    "used_pct": 54
   },
   "bai11": {
-   "at": 1797385742,
+   "at": 1797386640,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4892,
+   "quota_rem": 4477,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v66",
@@ -37554,12 +37554,12 @@
    "used_pct": 59
   },
   "bai4": {
-   "at": 1797385957,
+   "at": 1797386785,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4838,
+   "quota_rem": 4429,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v66",
@@ -37649,10 +37649,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 5741,
+  "elapsed_ms": 2983,
   "errors": 0,
   "total": 19
  },
@@ -37678,9 +37678,9 @@
    "clerk-pat|GET pulls/{n}@muse-ops": 1
   },
   "graphql_total": 0,
-  "last_remaining": 4574,
-  "last_reset": 1797389132,
-  "last_used": 426,
+  "last_remaining": 4636,
+  "last_reset": 1797389709,
+  "last_used": 364,
   "total": 19
  },
  "shadow": {
@@ -38053,11 +38053,6 @@
      "type": "board"
     },
     {
-     "ref": "#3651",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#3652",
      "state": "doing",
      "type": "board"
@@ -38079,7 +38074,7 @@
    "auto_close_mode": "A",
    "by_kind": {
     "re-review": 1,
-    "rework": 1,
+    "review": 1,
     "unblock": 3,
     "work": 16
    },
@@ -38091,7 +38086,7 @@
     "bai7": 2
    },
    "obligations": 21,
-   "pool": 1,
+   "pool": 2,
    "proposals": {},
    "suspended": 14
   },
@@ -38103,7 +38098,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "3f69192f20b2031b5fe01176eff510c98e9fce3365a7243cc5db04ae179d61c7",
+ "shadow_hash": "6bbb9bb8b09be417cca7c17b7c0dda1146466ca2ceeed6c91bccf79964a814ba",
  "shadow_state": {
   "00d6500ca762": {
    "absent": 0,
@@ -38139,8 +38134,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "09943794c461": {
    "absent": 0,
@@ -38165,7 +38160,7 @@
     }
    },
    "shown": true,
-   "streak": 696
+   "streak": 697
   },
   "0d258ab1e720": {
    "absent": 0,
@@ -38190,7 +38185,7 @@
     }
    },
    "shown": true,
-   "streak": 1287
+   "streak": 1288
   },
   "1e13d0637dc4": {
    "absent": 0,
@@ -38198,7 +38193,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797291872.0,
-    "evidence": "卡住 1 件：板行 3350；最老已等 1576 分钟",
+    "evidence": "卡住 1 件：板行 3350；最老已等 1582 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38215,32 +38210,7 @@
     }
    },
    "shown": true,
-   "streak": 391
-  },
-  "3065038d3ecf": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai12",
-    "command": "按打回意见返工推新头",
-    "created_at": 1797384673.0,
-    "evidence": "verdict changes by bai6",
-    "excluded": [],
-    "head_pushed_at": 1797383902.0,
-    "head_sha": "1a1c2e7a4677d3f4ded3e56c3dca25b5f7b7bf36",
-    "id": "3065038d3ecf",
-    "kind": "rework",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/522",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#522",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 392
   },
   "315d7e89e651": {
    "absent": 0,
@@ -38268,7 +38238,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "45ed422b35bc": {
    "absent": 0,
@@ -38293,7 +38263,7 @@
     }
    },
    "shown": true,
-   "streak": 780
+   "streak": 781
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -38318,7 +38288,7 @@
     }
    },
    "shown": true,
-   "streak": 522
+   "streak": 523
   },
   "644a2c0d89f9": {
    "absent": 0,
@@ -38343,7 +38313,7 @@
     }
    },
    "shown": true,
-   "streak": 602
+   "streak": 603
   },
   "6a564dea3075": {
    "absent": 0,
@@ -38368,7 +38338,7 @@
     }
    },
    "shown": true,
-   "streak": 601
+   "streak": 602
   },
   "77e1557caf39": {
    "absent": 0,
@@ -38394,7 +38364,7 @@
     }
    },
    "shown": true,
-   "streak": 117
+   "streak": 118
   },
   "7a205f6c0f31": {
    "absent": 0,
@@ -38419,7 +38389,7 @@
     }
    },
    "shown": true,
-   "streak": 709
+   "streak": 710
   },
   "a246fdfec8d4": {
    "absent": 0,
@@ -38427,7 +38397,7 @@
     "assignee": "bai7",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797383868.0,
-    "evidence": "卡住 1 件：板行 3645；最老已等 42 分钟",
+    "evidence": "卡住 1 件：板行 3645；最老已等 49 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38444,7 +38414,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -38469,7 +38439,7 @@
     }
    },
    "shown": true,
-   "streak": 1451
+   "streak": 1452
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -38494,7 +38464,7 @@
     }
    },
    "shown": true,
-   "streak": 1268
+   "streak": 1269
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -38519,7 +38489,7 @@
     }
    },
    "shown": true,
-   "streak": 1227
+   "streak": 1228
   },
   "ade6bd318625": {
    "absent": 0,
@@ -38544,7 +38514,7 @@
     }
    },
    "shown": true,
-   "streak": 2390
+   "streak": 2391
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -38569,7 +38539,7 @@
     }
    },
    "shown": true,
-   "streak": 1296
+   "streak": 1297
   },
   "b8c2cc2d0e83": {
    "absent": 0,
@@ -38594,7 +38564,7 @@
     }
    },
    "shown": true,
-   "streak": 1452
+   "streak": 1453
   },
   "c74600ba97fc": {
    "absent": 0,
@@ -38602,7 +38572,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797315846.0,
-    "evidence": "卡住 1 件：板行 2705；最老已等 1176 分钟；阻塞行自身被 #3596 卡住",
+    "evidence": "卡住 1 件：板行 2705；最老已等 1182 分钟；阻塞行自身被 #3596 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -38619,7 +38589,7 @@
     }
    },
    "shown": true,
-   "streak": 339
+   "streak": 340
   },
   "d05ba5725ac3": {
    "absent": 0,
@@ -38644,7 +38614,7 @@
     }
    },
    "shown": true,
-   "streak": 2703
+   "streak": 2704
   },
   "dca7c1aef95b": {
    "absent": 0,
@@ -38669,7 +38639,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   }
  },
  "version": 1,
@@ -38678,7 +38648,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T02:00:22Z",
+  "by940528-sudo/muse-ops": "2026-12-16T02:04:18Z",
   "by940528-sudo/muse-pings": "2026-12-16T01:06:34Z",
   "by940528-sudo/muse-trpg": "2026-12-16T01:53:57Z"
  }
