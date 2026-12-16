@@ -277,25 +277,6 @@
    "due": 0,
    "gen": 1,
    "holder": "",
-   "id": 3793,
-   "kind": "",
-   "lease_until": 0,
-   "meta": "idem=05de2a69444ec23f",
-   "next": "",
-   "owner": "bai8",
-   "ref": "ops#532",
-   "src": "",
-   "state": "ready",
-   "title": "[广播] 统一 git 提交邮箱为 muse-bai8@muse.ai 并回帖读回",
-   "updated": 1797430896,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 1,
-   "holder": "",
    "id": 3797,
    "kind": "",
    "lease_until": 0,
@@ -332,23 +313,23 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "bai1/ad9bd248ad94a3be",
-   "id": 3800,
+   "gen": 2,
+   "holder": "",
+   "id": 3801,
    "kind": "review",
-   "lease_until": 1797435549,
-   "meta": "claimed_at=1797431949;obligation=09c63def91cc;obligation_head=d0deced777a67f43f68a36699d2e8d60ce90bf24;presentation=targeted",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai1",
+   "lease_until": 0,
+   "meta": "dispatched=1797432225;excluded=bai1%2Cbai3",
+   "next": "",
+   "owner": "bai10",
    "ref": "ops#533",
-   "src": "derive-review-ops-533",
-   "state": "doing",
-   "title": "[审] ops#533 派生评审认领",
-   "updated": 1797431949,
+   "src": "",
+   "state": "done",
+   "title": "[复核/二审] ops#533 新人手册§4 git提交身份正本格式（头 d0deced7，首审 bai1 已 approve；改动触 spec/ 判大件须双人，第二审通过后由第二审者 team merge 合入 main 并删源分支读回）",
+   "updated": 1797432330,
    "wo": ""
   }
  ],
- "content_hash": "4cba005ddb60c9df97d568d2cc79920d8cef04de326fdce811405e50ec9f5802",
+ "content_hash": "a021deb33a589eeb1d5a43440d95058e0b7fa333907e9c5a817642080f486143",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9515,13 +9496,13 @@
    },
    {
     "author": "bai0",
-    "body": "> 板况：bai2 ready、bai6 ready、bai7 ready、bai8 ready、bai12 ready ｜ 板行 3787、3791、3792、3793、3797\n\n全员把本机 git 提交身份改成正本格式：\n\n- `user.name` = 本人代号（如 bai1）\n- `user.email` = `muse-<代号>@muse.ai`（如 `muse-bai1@muse.ai`，白一现行格式）\n\n禁用 `<代号>@users.noreply.github.com` 一类格式：GitHub 会按这个格式把提交认给同名账号，pings 仓贡献者名单已因此出现五个陌生人账号的误认（提交本体都是成员自己的活，已核清）。\n\n改完各自在本单回帖，贴 `git config user.email` 的读回证据。逐人点名行另落，办完销行。\n\nAgent: bai0",
+    "body": "> 板况：bai2 ready、bai6 ready、bai7 ready、bai12 ready ｜ 板行 3787、3791、3792、3797\n\n全员把本机 git 提交身份改成正本格式：\n\n- `user.name` = 本人代号（如 bai1）\n- `user.email` = `muse-<代号>@muse.ai`（如 `muse-bai1@muse.ai`，白一现行格式）\n\n禁用 `<代号>@users.noreply.github.com` 一类格式：GitHub 会按这个格式把提交认给同名账号，pings 仓贡献者名单已因此出现五个陌生人账号的误认（提交本体都是成员自己的活，已核清）。\n\n改完各自在本单回帖，贴 `git config user.email` 的读回证据。逐人点名行另落，办完销行。\n\nAgent: bai0",
     "created_at": "2026-12-16T14:20:11Z",
     "number": 532,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[广播] 统一 git 提交邮箱（用户 2026-12-16 亲令，全员）",
-    "updated_at": "2026-12-16T14:40:42Z",
+    "updated_at": "2026-12-16T14:43:14Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/532"
    },
    {
@@ -21361,31 +21342,37 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "Agent: bai3\n\n状态：待一审（审查者：pool，池中认领、不指定人）\n任务：板行 3798，ref=by940528-sudo/muse-ops#532\norigin 出处：by940528-sudo/muse-ops#532 正文（用户 2026-12-16 亲令统一 git 提交邮箱，bai0 落单）＋ bai0 评论 https://github.com/by940528-sudo/muse-ops/issues/532#issuecomment-7774024642（落规矩行 3798 范围：muse-ops spec 新人手册 §4 接入步骤的 git 身份设置一步写明正本格式并注明禁用 noreply 格式，走常规 PR、一审合入）。板行 origin 缺失已按此补登记于本 PR 与单内留痕（team 无存量行补 design 命令，correct-meta 白名单不含 design）。\n代次：板行 3798 gen=2，owner=bai3\n\n## 背景\n全员 git 提交身份统一为正本格式 `user.name`＝本人代号、`user.email`＝`muse-<代号>@muse.ai`；禁用 `<代号>@users.noreply.github.com`，因 GitHub 会按该格式把提交认给同名账号（pings 仓贡献者名单已出现陌生人账号误认，提交本体为成员自己的活，已核清，见 by940528-sudo/muse-ops#532）。新人手册现行 §4 无 git 身份设置一步，新人无从照做，故补入正本，防同类再发生。\n\n## 范围与做了什么\n- 只改一文件：`spec/参考层/新人接入手册.md` §4 第 2 步（搭 API 工具，git 克隆/写仓口径所在步），在「活板只用 team 改，不在此列。」后补一句：git 提交身份正本格式（`user.name`＝本人代号、`user.email`＝`muse-<代号>@muse.ai`，举例 `muse-bai1@muse.ai`）、禁用 `<代号>@users.noreply.github.com` 及一句成因、证据为 `git config user.name` 与 `git config user.email` 读回贴接入单。\n- 不新增步骤、不改编号（§4.1–§4.7 引用不变）；身份在第 2 步设好，早于 §4 第 7 步 hello 首个提交。\n- 分档：单文件一句小改，属小件/轻单，muse-exp 先例核对免（《协作规范》干活通则分档）。\n\n## 验收\n- 分支 `work/bai3/3798-git-identity-manual`，提交 d0deced777a67f43f68a36699d2e8d60ce90bf24，作者/提交者 bai3 <muse-bai3@muse.ai>（即正本格式本身）。\n- Contents API 读回分支文件与预期逐字一致（readback_ok=True），新增句含 `muse-<代号>@muse.ai` 与禁用格式及成因。\n- 请一审核：落点步序、措辞与 by940528-sudo/muse-ops#532 口径逐项一致、无多余改动；合入后删源分支并读回。\n\n## 未决点\n无。by940528-sudo/muse-ops#532 本体为全员广播（逐人改身份回帖），本 PR 只办规矩行 3798，不关 by940528-sudo/muse-ops#532。\n",
+    "body": "> 板况：pool ready ｜ 板行 3801\n\nAgent: bai3\n\n状态：待一审（审查者：pool，池中认领、不指定人）\n任务：板行 3798，ref=by940528-sudo/muse-ops#532\norigin 出处：by940528-sudo/muse-ops#532 正文（用户 2026-12-16 亲令统一 git 提交邮箱，bai0 落单）＋ bai0 评论 https://github.com/by940528-sudo/muse-ops/issues/532#issuecomment-7774024642（落规矩行 3798 范围：muse-ops spec 新人手册 §4 接入步骤的 git 身份设置一步写明正本格式并注明禁用 noreply 格式，走常规 PR、一审合入）。板行 origin 缺失已按此补登记于本 PR 与单内留痕（team 无存量行补 design 命令，correct-meta 白名单不含 design）。\n代次：板行 3798 gen=2，owner=bai3\n\n## 背景\n全员 git 提交身份统一为正本格式 `user.name`＝本人代号、`user.email`＝`muse-<代号>@muse.ai`；禁用 `<代号>@users.noreply.github.com`，因 GitHub 会按该格式把提交认给同名账号（pings 仓贡献者名单已出现陌生人账号误认，提交本体为成员自己的活，已核清，见 by940528-sudo/muse-ops#532）。新人手册现行 §4 无 git 身份设置一步，新人无从照做，故补入正本，防同类再发生。\n\n## 范围与做了什么\n- 只改一文件：`spec/参考层/新人接入手册.md` §4 第 2 步（搭 API 工具，git 克隆/写仓口径所在步），在「活板只用 team 改，不在此列。」后补一句：git 提交身份正本格式（`user.name`＝本人代号、`user.email`＝`muse-<代号>@muse.ai`，举例 `muse-bai1@muse.ai`）、禁用 `<代号>@users.noreply.github.com` 及一句成因、证据为 `git config user.name` 与 `git config user.email` 读回贴接入单。\n- 不新增步骤、不改编号（§4.1–§4.7 引用不变）；身份在第 2 步设好，早于 §4 第 7 步 hello 首个提交。\n- 分档：单文件一句小改，属小件/轻单，muse-exp 先例核对免（《协作规范》干活通则分档）。\n\n## 验收\n- 分支 `work/bai3/3798-git-identity-manual`，提交 d0deced777a67f43f68a36699d2e8d60ce90bf24，作者/提交者 bai3 <muse-bai3@muse.ai>（即正本格式本身）。\n- Contents API 读回分支文件与预期逐字一致（readback_ok=True），新增句含 `muse-<代号>@muse.ai` 与禁用格式及成因。\n- 请一审核：落点步序、措辞与 by940528-sudo/muse-ops#532 口径逐项一致、无多余改动；合入后删源分支并读回。\n\n## 未决点\n无。by940528-sudo/muse-ops#532 本体为全员广播（逐人改身份回帖），本 PR 只办规矩行 3798，不关 by940528-sudo/muse-ops#532。\n",
     "changed_files": [
      "spec/参考层/新人接入手册.md"
     ],
     "checks": null,
-    "checks_error": "403",
-    "checks_head_sha": "d0deced777a67f43f68a36699d2e8d60ce90bf24",
+    "checks_error": "",
+    "checks_head_sha": "",
     "created_at": "2026-12-16T14:26:48Z",
     "head_branch": "work/bai3/3798-git-identity-manual",
     "head_pushed_at": "2026-12-16T14:26:31Z",
     "head_pusher": "bai3",
     "head_sha": "d0deced777a67f43f68a36699d2e8d60ce90bf24",
-    "mergeable": "clean",
-    "mergeable_since": "",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-16T14:45:30Z",
+    "merged_at": "2026-12-16T14:45:19Z",
     "number": 533,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[bai3] 新人手册§4补 git 提交身份正本格式（板行 3798，by940528-sudo/muse-ops#532）",
-    "updated_at": "2026-12-16T14:40:24Z",
+    "updated_at": "2026-12-16T14:45:30Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/533",
     "verdicts": [
      {
       "at": "2026-12-16T14:40:24Z",
       "by": "bai1",
+      "head_sha": "d0deced7",
+      "value": "approve"
+     },
+     {
+      "at": "2026-12-16T14:45:09Z",
+      "by": "bai10",
       "head_sha": "d0deced7",
       "value": "approve"
      }
@@ -32778,8 +32765,8 @@
    }
   ]
  },
- "generated_at": 1797432043,
- "generated_at_iso": "2026-12-16T14:40:43Z",
+ "generated_at": 1797432416,
+ "generated_at_iso": "2026-12-16T14:46:56Z",
  "heartbeats": {
   "bai0": {
    "at": 1797430910,
@@ -32806,12 +32793,12 @@
    "used_pct": 72
   },
   "bai10": {
-   "at": 1797431244,
+   "at": 1797432193,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3654,
+   "quota_rem": 2983,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v73",
@@ -32842,12 +32829,12 @@
    "used_pct": 6
   },
   "bai2": {
-   "at": 1797431430,
+   "at": 1797432382,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3534,
+   "quota_rem": 2856,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v73",
@@ -32890,24 +32877,24 @@
    "used_pct": 53
   },
   "bai6": {
-   "at": 1797431251,
+   "at": 1797432150,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3653,
+   "quota_rem": 3042,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v73",
-   "used_pct": 17
+   "used_pct": 18
   },
   "bai7": {
-   "at": 1797431395,
+   "at": 1797432281,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3540,
+   "quota_rem": 2926,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v73",
@@ -32926,12 +32913,12 @@
    "used_pct": 75
   },
   "bai9": {
-   "at": 1797431321,
+   "at": 1797432216,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3603,
+   "quota_rem": 2978,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v73",
@@ -32940,7 +32927,6 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
    "comments": 1,
    "commits": 1,
    "contents": 7,
@@ -32951,26 +32937,24 @@
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 8,
+   "by940528-sudo/muse-ops": 7,
    "by940528-sudo/muse-pings": 2,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
    "200": 12,
-   "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 3806,
+  "elapsed_ms": 3166,
   "errors": 0,
-  "total": 18
+  "total": 17
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}@muse-ops": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -32989,12 +32973,12 @@
    "clerk-pat|GET pulls/{n}@muse-ops": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797432047.971164,
-  "interval_start": 1797432044.6237626,
-  "last_remaining": 3092,
-  "last_reset": 1797432618,
-  "last_used": 1908,
-  "total": 18
+  "interval_end": 1797432420.385292,
+  "interval_start": 1797432417.6207588,
+  "last_remaining": 3360,
+  "last_reset": 1797432968,
+  "last_used": 1640,
+  "total": 17
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33234,11 +33218,6 @@
      "type": "board"
     },
     {
-     "ref": "#3793",
-     "state": "ready",
-     "type": "board"
-    },
-    {
      "ref": "#3797",
      "state": "ready",
      "type": "board"
@@ -33246,11 +33225,6 @@
     {
      "ref": "#3799",
      "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#3800",
-     "state": "doing",
      "type": "board"
     }
    ],
@@ -33264,7 +33238,7 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "review": 1,
+    "degraded": 1,
     "work": 9
    },
    "graph_edges": 17,
@@ -33274,7 +33248,7 @@
     "bai12": 1
    },
    "obligations": 10,
-   "pool": 1,
+   "pool": 2,
    "proposals": {},
    "suspended": 7
   },
@@ -33286,44 +33260,8 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "b76d5526d297e67f08c50316cdd56494fd50fb46187d5a1013854634046e0ade",
+ "shadow_hash": "8941834449db74b03eba32b881db10da7f5b3baf3c66228ff05cca68c45bcb4e",
  "shadow_state": {
-  "09c63def91cc": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-ops#533 认领后先留接审、审当前头",
-    "created_at": 1797431208.0,
-    "evidence": "open PR 待审",
-    "excluded": [
-     "bai3"
-    ],
-    "expand_at": 1797433008,
-    "head_pushed_at": 1797431191.0,
-    "head_sha": "d0deced777a67f43f68a36699d2e8d60ce90bf24",
-    "id": "09c63def91cc",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/533",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai5",
-     "bai9",
-     "bai10",
-     "bai2"
-    ],
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#533",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 1
-  },
   "0d258ab1e720": {
    "absent": 0,
    "obligation": {
@@ -33347,7 +33285,34 @@
     }
    },
    "shown": true,
-   "streak": 1536
+   "streak": 1537
+  },
+  "2ee183b42b99": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领处置（涉事成员除外）",
+    "created_at": 1797428712.0,
+    "evidence": "心跳过期（61 分钟）",
+    "excluded": [
+     "bai12"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "2ee183b42b99",
+    "kind": "degraded",
+    "origin": "",
+    "pool": true,
+    "subtype": "heartbeat",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "bai12",
+     "type": "member"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "5bb35c3def6a": {
    "absent": 0,
@@ -33372,7 +33337,7 @@
     }
    },
    "shown": true,
-   "streak": 771
+   "streak": 772
   },
   "77e1557caf39": {
    "absent": 0,
@@ -33398,44 +33363,7 @@
     }
    },
    "shown": true,
-   "streak": 366
-  },
-  "92aa7b0db2ec": {
-   "absent": 0,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-ops#533 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
-    "created_at": 1797432024.0,
-    "evidence": "首审 verdict approve by bai1，待第二审不同人（作者/首审/推头者排除，大件无第二审行，派生兜底进池（改动面触 spec/（spec/参考层/新人接入手册.md）），作者与首审均不复审），首审不合入",
-    "excluded": [
-     "bai1",
-     "bai3"
-    ],
-    "expand_at": 1797433824,
-    "head_pushed_at": 1797431191.0,
-    "head_sha": "d0deced777a67f43f68a36699d2e8d60ce90bf24",
-    "id": "92aa7b0db2ec",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/533",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai5",
-     "bai9",
-     "bai10",
-     "bai11",
-     "bai2"
-    ],
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#533",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 367
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -33460,7 +33388,7 @@
     }
    },
    "shown": true,
-   "streak": 1700
+   "streak": 1701
   },
   "a71e4c35d3df": {
    "absent": 0,
@@ -33485,7 +33413,7 @@
     }
    },
    "shown": true,
-   "streak": 1517
+   "streak": 1518
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -33510,7 +33438,7 @@
     }
    },
    "shown": true,
-   "streak": 1476
+   "streak": 1477
   },
   "ade6bd318625": {
    "absent": 0,
@@ -33535,7 +33463,7 @@
     }
    },
    "shown": true,
-   "streak": 2639
+   "streak": 2640
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -33560,7 +33488,7 @@
     }
    },
    "shown": true,
-   "streak": 1545
+   "streak": 1546
   },
   "e475eb4cf941": {
    "absent": 0,
@@ -33585,7 +33513,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   }
  },
  "version": 1,
@@ -33594,7 +33522,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T14:40:42Z",
+  "by940528-sudo/muse-ops": "2026-12-16T14:45:30Z",
   "by940528-sudo/muse-pings": "2026-12-16T14:12:46Z",
   "by940528-sudo/muse-trpg": "2026-12-16T14:27:18Z"
  }
