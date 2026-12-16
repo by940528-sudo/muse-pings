@@ -482,6 +482,10 @@ class ArchivedLiveEntryTest(unittest.TestCase):
     五类对账入口（schedule 扫描＋pr-opened/pr-closed/
     pr-merged/issue-closed 事件轮）同判据：已归档 src 的
     违规零落行（负例），未归档的新违规仍落 decide（正例）。
+    板行 3760/3764 补：多次归档后同 src 零重落——同一 src
+    先后三行 done 归档（3568->3754->3759 形态）及另两件
+    同 src 多次归档（3598->3752->3761、3604->3751->3762
+    形态）在五类入口仍零重落，不因归档次数/件数失效。
     """
 
     HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\t"
@@ -496,12 +500,23 @@ class ArchivedLiveEntryTest(unittest.TestCase):
             f.write(self.HDR)
             f.write("1\tbai3\tdoing\t\t\t1\tops#1\t在办\t"
                     f"{NOW}\t\t\t\t\t\t\t\t\n")
-        src = f"merge-audit-muse-ops-512-{HEAD[:8]}"
-        with open(os.path.join(tmp, "board-archive", "3568.tsv"),
-                  "w", encoding="utf-8") as f:
-            f.write(self.HDR)
-            f.write("3568\tbai8\tdone\t\t\t2\tops#512\t已裁\t"
-                    f"{NOW}\tdecide\t{src}\t\t\t\t\t\t\n")
+        # 多次归档：每件 src 各有三行 done 归档（原裁/重复裁/
+        # 再落裁），归档集须整类挡住第四次重落（3760/3764）。
+        archived = [
+            (3568, 512, HEAD), (3754, 512, HEAD), (3759, 512, HEAD),
+            (3598, 515, "e" * 40), (3752, 515, "e" * 40),
+            (3761, 515, "e" * 40),
+            (3604, 516, "f" * 40), (3751, 516, "f" * 40),
+            (3762, 516, "f" * 40),
+        ]
+        for rid, num, head in archived:
+            src = f"merge-audit-muse-ops-{num}-{head[:8]}"
+            with open(os.path.join(tmp, "board-archive",
+                                   f"{rid}.tsv"), "w",
+                      encoding="utf-8") as f:
+                f.write(self.HDR)
+                f.write(f"{rid}\tbai8\tdone\t\t\t2\tops#{num}\t"
+                        f"已裁\t{NOW}\tdecide\t{src}\t\t\t\t\t\t\n")
         return tmp
 
     def _events(self, xrepo):
@@ -547,11 +562,18 @@ class ArchivedLiveEntryTest(unittest.TestCase):
         return out.getvalue()
 
     def test_archived_src_no_reland_all_entries_new_still_lands(self):
-        archived_item = merged_pr()  # src 已在 board-archive
+        # 三件均已多次归档（512/515/516 形态），零重落
+        archived_items = [
+            merged_pr(),
+            merged_pr(number=515, head_sha="e" * 40,
+                      title="[bai12] 已裁件"),
+            merged_pr(number=516, head_sha="f" * 40,
+                      title="[bai12] 已裁件"),
+        ]
         new_item = merged_pr(number=513, head_sha="c" * 40,
                              title="[bai4] 新违规")
-        for items, want in (([archived_item], 0),
-                            ([archived_item, new_item], 1)):
+        for items, want in ((archived_items, 0),
+                            (archived_items + [new_item], 1)):
             xrepo = {"muse-ops": {
                 "merged_prs": items, "open_prs": [],
                 "closed_prs": []}}
