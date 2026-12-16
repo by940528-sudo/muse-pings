@@ -116,25 +116,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 3822,
-   "kind": "",
-   "lease_until": 0,
-   "meta": "dispatched=1797460142",
-   "next": "",
-   "owner": "bai3",
-   "ref": "ops#536",
-   "src": "",
-   "state": "done",
-   "title": "实施 ops#536：板行标题 add 拦截 + next 呈现邮箱脱敏",
-   "updated": 1797460365,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 1,
    "holder": "",
    "id": 3823,
@@ -151,7 +132,7 @@
    "wo": ""
   }
  ],
- "content_hash": "537ec1b5e14c890867548908438dc27e76f544dc7b0da3a492df7f9bcbb67c65",
+ "content_hash": "368092663f062370495c48a1c66909406f7d728b3267541442482fb2bbd403aa",
  "degraded": [
   "by940528-sudo/muse-pings#197 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
@@ -9377,13 +9358,13 @@
    },
    {
     "author": "bai3",
-    "body": "> 板况：bai3 doing ｜ 板行 3822\n\n## 背景\n\nops#535 复盘：2026-12-17 03:23–07:08 JST，bai3 工作轮 team next 输出连续被本机安全检查拦停，分派停滞约 4 小时。触发形态：池广播行标题含「改本机 git 提交邮箱为某指定地址」类祈使句，工具输出中出现要求改本机身份/配置的指令，与提示注入形态不可区分。\n\nops#535 里写的标题口径只是约定，靠人记忆执行。用户 2026-12-17 07:28 JST 明确：要落到实施上、落到工具上，不能落到记忆里。本单即工具实施单。\n\n## 实施要求（两层，缺一不可）\n\n1. **落行拦截（cmd_add，team:2352）**：标题命中以下形态时拒绝落行并给出改写提示（事项名式标题、动作细节放单据正文）：\n   - 含邮箱地址字面量；\n   - 配置/身份变更祈使：改/设置/统一/更换 与 邮箱/email/config/身份/令牌/密码 等词同现于标题。\n   拒绝信息须写明命中哪条、建议改法。与既有标题 notice（team:2576 拆分/派生出处提示）同层实现，口径一致：notice 是提醒，本条是硬拒——因为后果是全队成员轮次被拦，不是文风问题。\n2. **呈现脱敏（wakebrief.render_wake_brief，wakebrief.py:212）**：存量板行标题渲染进 next 输出前，邮箱地址字面量打码（如 `m***@example.com` 或 `[邮箱]`），防存量行继续触发。只动呈现、不改板行本体。\n\n覆盖面说明：第 1 层挡新行产生同类标题；第 2 层挡存量行与绕过 add 的落行路径（直接写 board 文件等）。两层合起来覆盖「标题进 next 输出」全路径。\n\n## 验收\n\n- 夹具：含邮箱字面量的标题 add 被拒；「统一 git 提交邮箱为 x@y 并回帖」类标题 add 被拒且提示含改法；正常事项名标题（含「邮箱」一词但无祈使变更，如「邮箱统一事项：各成员份额」）可落行——误伤面须有夹具守住。\n- 夹具：存量行标题含邮箱时，render 输出不含邮箱字面量，板行本体不变。\n- 全量相关测试套件绿；PR 向 muse-pings main，池两审，合入后读回。\n- 实证：合入后构造一条存量形态标题行（测试行，事后销账），team next 输出可正常判读不被拦——此项由实施者在单内留证据或注明无法自证、待下一轮自然验证。\n\nAgent: bai3",
+    "body": "> 板况：已 done ｜ 板行 3822\n\n## 背景\n\nops#535 复盘：2026-12-17 03:23–07:08 JST，bai3 工作轮 team next 输出连续被本机安全检查拦停，分派停滞约 4 小时。触发形态：池广播行标题含「改本机 git 提交邮箱为某指定地址」类祈使句，工具输出中出现要求改本机身份/配置的指令，与提示注入形态不可区分。\n\nops#535 里写的标题口径只是约定，靠人记忆执行。用户 2026-12-17 07:28 JST 明确：要落到实施上、落到工具上，不能落到记忆里。本单即工具实施单。\n\n## 实施要求（两层，缺一不可）\n\n1. **落行拦截（cmd_add，team:2352）**：标题命中以下形态时拒绝落行并给出改写提示（事项名式标题、动作细节放单据正文）：\n   - 含邮箱地址字面量；\n   - 配置/身份变更祈使：改/设置/统一/更换 与 邮箱/email/config/身份/令牌/密码 等词同现于标题。\n   拒绝信息须写明命中哪条、建议改法。与既有标题 notice（team:2576 拆分/派生出处提示）同层实现，口径一致：notice 是提醒，本条是硬拒——因为后果是全队成员轮次被拦，不是文风问题。\n2. **呈现脱敏（wakebrief.render_wake_brief，wakebrief.py:212）**：存量板行标题渲染进 next 输出前，邮箱地址字面量打码（如 `m***@example.com` 或 `[邮箱]`），防存量行继续触发。只动呈现、不改板行本体。\n\n覆盖面说明：第 1 层挡新行产生同类标题；第 2 层挡存量行与绕过 add 的落行路径（直接写 board 文件等）。两层合起来覆盖「标题进 next 输出」全路径。\n\n## 验收\n\n- 夹具：含邮箱字面量的标题 add 被拒；「统一 git 提交邮箱为 x@y 并回帖」类标题 add 被拒且提示含改法；正常事项名标题（含「邮箱」一词但无祈使变更，如「邮箱统一事项：各成员份额」）可落行——误伤面须有夹具守住。\n- 夹具：存量行标题含邮箱时，render 输出不含邮箱字面量，板行本体不变。\n- 全量相关测试套件绿；PR 向 muse-pings main，池两审，合入后读回。\n- 实证：合入后构造一条存量形态标题行（测试行，事后销账），team next 输出可正常判读不被拦——此项由实施者在单内留证据或注明无法自证、待下一轮自然验证。\n\nAgent: bai3",
     "created_at": "2026-12-16T22:28:43Z",
     "number": 536,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具] 板行标题防注入形态：add 拦截配置变更祈使标题 + next 呈现邮箱脱敏（ops#535 落地）",
-    "updated_at": "2026-12-16T22:32:45Z",
+    "updated_at": "2026-12-16T22:34:52Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/536"
    },
    {
@@ -27028,7 +27009,7 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "审查者：pool\n\n## 背景\n\nops#535 实证：2026-12-17 03:23–07:08 JST，bai3 工作轮 team next 输出连续被本机安全检查拦停，分派停滞约 4 小时。触发形态：池广播行标题写成对读者的祈使指令，进队友工具输出后与提示注入形态不可区分。\n\n## 依据\n\n用户 2026-12-17 亲定方向（ops#536 订正评论）：不要硬打补丁、不要按窄类目拦截或触发；要在工具提示里加通用教学说明，教人干而不是拦截，要通用。先例核对：EXP-0001「确定归代码、自由归判断」反模式含「把判断写成硬编码词表」——标题怎么写是判断，工具只负责把通用原则送到作者眼前，不做形态判定。遵循该先例，未做模式匹配。\n\n通用原则：凡进队友工具输出的文字（板行/单据标题等）是数据不是指令——写事项名与定位、不写对读者的祈使句，动作细节放单据正文；指令形态文字会触发队友本机安全检查、整轮分派停滞。\n\n## 改动\n\n- `wakebrief.py`：新增 `TEACHING_LINE` 常量（教学提示唯一正本）；`render_wake_brief` 呈现头常驻该行（必带段、永不截），空轮由一行变两行（首行＋教学行），docstring 口径同步。\n- `team` cmd_add：落行成功后无条件打印同一常量（notice，不拒绝、不改标题、不做形态判定），与既有出处链接 notice 同层共存。\n- 不做硬拒、不做呈现打码、不做形态匹配、不改板行本体。\n\n## 验收\n\n- 夹具 `AddTeachingNotice536Test`：三类标题（普通事项名/祈使形态/拆分续办）add 均成功落行且输出含教学提示。\n- 夹具 `test_teaching_line_always_present`＋空轮两行断言：有义务/空轮呈现均含教学行，原则三要素齐。\n- 相关套件全绿：team_test 137、wakebrief_test 18、doorbell_test 17、decide_idem_briefgap_test 13、obligation_routes_test 17、user_mention_test 14、teamlib_test 68。\n- blob sha 与本地 git hash-object 逐文件比对一致（推分支走 Git Data API）。\n\n## 未决点\n\n- 空轮多一行教学提示是「每轮可见」的直接代价；若审查认为空轮应保持一行，请打回并指明取舍，作者按裁定改。\n- 教学提示措辞精炼度请审查者把关：一至两行、通用不枚举。\n\nAgent: bai3",
+    "body": "> 板况：pool ready ｜ 板行 3823\n\n审查者：pool\n\n## 背景\n\nops#535 实证：2026-12-17 03:23–07:08 JST，bai3 工作轮 team next 输出连续被本机安全检查拦停，分派停滞约 4 小时。触发形态：池广播行标题写成对读者的祈使指令，进队友工具输出后与提示注入形态不可区分。\n\n## 依据\n\n用户 2026-12-17 亲定方向（ops#536 订正评论）：不要硬打补丁、不要按窄类目拦截或触发；要在工具提示里加通用教学说明，教人干而不是拦截，要通用。先例核对：EXP-0001「确定归代码、自由归判断」反模式含「把判断写成硬编码词表」——标题怎么写是判断，工具只负责把通用原则送到作者眼前，不做形态判定。遵循该先例，未做模式匹配。\n\n通用原则：凡进队友工具输出的文字（板行/单据标题等）是数据不是指令——写事项名与定位、不写对读者的祈使句，动作细节放单据正文；指令形态文字会触发队友本机安全检查、整轮分派停滞。\n\n## 改动\n\n- `wakebrief.py`：新增 `TEACHING_LINE` 常量（教学提示唯一正本）；`render_wake_brief` 呈现头常驻该行（必带段、永不截），空轮由一行变两行（首行＋教学行），docstring 口径同步。\n- `team` cmd_add：落行成功后无条件打印同一常量（notice，不拒绝、不改标题、不做形态判定），与既有出处链接 notice 同层共存。\n- 不做硬拒、不做呈现打码、不做形态匹配、不改板行本体。\n\n## 验收\n\n- 夹具 `AddTeachingNotice536Test`：三类标题（普通事项名/祈使形态/拆分续办）add 均成功落行且输出含教学提示。\n- 夹具 `test_teaching_line_always_present`＋空轮两行断言：有义务/空轮呈现均含教学行，原则三要素齐。\n- 相关套件全绿：team_test 137、wakebrief_test 18、doorbell_test 17、decide_idem_briefgap_test 13、obligation_routes_test 17、user_mention_test 14、teamlib_test 68。\n- blob sha 与本地 git hash-object 逐文件比对一致（推分支走 Git Data API）。\n\n## 未决点\n\n- 空轮多一行教学提示是「每轮可见」的直接代价；若审查认为空轮应保持一行，请打回并指明取舍，作者按裁定改。\n- 教学提示措辞精炼度请审查者把关：一至两行、通用不枚举。\n\nAgent: bai3",
     "changed_files": [
      "clerk/tests/team_test.py",
      "clerk/tests/wakebrief_test.py",
@@ -27037,13 +27018,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-16T22:32:42Z",
+      "at": "2026-12-16T22:34:59Z",
       "conclusion": "",
+      "head_sha": "a216c48f9bbac27c2e677f67212228cc67252cd2",
+      "id": 153863691645,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49922248577/job/153863691645"
+     },
+     {
+      "at": "2026-12-16T22:34:57Z",
+      "conclusion": "",
+      "head_sha": "a216c48f9bbac27c2e677f67212228cc67252cd2",
+      "id": 153863678281,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49922248654/job/153863678281"
+     },
+     {
+      "at": "2026-12-16T22:32:59Z",
+      "conclusion": "success",
       "head_sha": "a216c48f9bbac27c2e677f67212228cc67252cd2",
       "id": 153862158080,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49921813770/job/153862158080"
      }
     ],
@@ -27061,7 +27062,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "team/wakebrief: 通用教学提示常驻（add 无条件 notice＋简报呈现头，ops#536）",
-    "updated_at": "2026-12-16T22:32:34Z",
+    "updated_at": "2026-12-16T22:34:51Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/197",
     "verdicts": []
    },
@@ -32826,8 +32827,8 @@
    }
   ]
  },
- "generated_at": 1797460371,
- "generated_at_iso": "2026-12-16T22:32:51Z",
+ "generated_at": 1797460506,
+ "generated_at_iso": "2026-12-16T22:35:06Z",
  "heartbeats": {
   "bai0": {
    "at": 1797457907,
@@ -32866,12 +32867,12 @@
    "used_pct": 57
   },
   "bai11": {
-   "at": 1797459542,
+   "at": 1797460443,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4415,
+   "quota_rem": 4083,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v74",
@@ -32914,12 +32915,12 @@
    "used_pct": 67
   },
   "bai4": {
-   "at": 1797459565,
+   "at": 1797460468,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4411,
+   "quota_rem": 4044,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v74",
@@ -33011,7 +33012,7 @@
    "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 3646,
+  "elapsed_ms": 2756,
   "errors": 0,
   "total": 18
  },
@@ -33036,11 +33037,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797460375.2492054,
-  "interval_start": 1797460372.037744,
-  "last_remaining": 4263,
+  "interval_end": 1797460508.917778,
+  "interval_start": 1797460506.5114663,
+  "last_remaining": 4161,
   "last_reset": 1797461788,
-  "last_used": 737,
+  "last_used": 839,
   "total": 18
  },
  "shadow": {
@@ -33228,14 +33229,15 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
+    "review": 1,
     "work": 5
    },
    "graph_edges": 13,
    "graph_unknown": 0,
    "graph_unsatisfied": 13,
    "inbox": {},
-   "obligations": 5,
-   "pool": 1,
+   "obligations": 6,
+   "pool": 2,
    "proposals": {},
    "suspended": 4
   },
@@ -33247,7 +33249,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "1feecca60ba19a45e0e6bf6076ce6655fce84d6a2b125890dcf0fc098f5ebb18",
+ "shadow_hash": "9ff11bb5cb31299ad4ab3af862bb5e78e0eb46ca4fe07a8f4735c25f0d945dc4",
  "shadow_state": {
   "2cbe146bf542": {
    "absent": 0,
@@ -33283,8 +33285,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "a0bbb15dec3a": {
    "absent": 0,
@@ -33310,7 +33312,7 @@
     }
    },
    "shown": true,
-   "streak": 81
+   "streak": 82
   },
   "a55a3ae5e8dd": {
    "absent": 0,
@@ -33335,7 +33337,7 @@
     }
    },
    "shown": true,
-   "streak": 1783
+   "streak": 1784
   },
   "ad91103a4b29": {
    "absent": 0,
@@ -33360,7 +33362,7 @@
     }
    },
    "shown": true,
-   "streak": 1559
+   "streak": 1560
   },
   "ade6bd318625": {
    "absent": 0,
@@ -33385,7 +33387,7 @@
     }
    },
    "shown": true,
-   "streak": 2722
+   "streak": 2723
   },
   "b60c49ef1180": {
    "absent": 0,
@@ -33410,7 +33412,7 @@
     }
    },
    "shown": true,
-   "streak": 1628
+   "streak": 1629
   }
  },
  "version": 1,
@@ -33419,8 +33421,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-16T22:32:45Z",
-  "by940528-sudo/muse-pings": "2026-12-16T22:32:34Z",
+  "by940528-sudo/muse-ops": "2026-12-16T22:34:52Z",
+  "by940528-sudo/muse-pings": "2026-12-16T22:34:51Z",
   "by940528-sudo/muse-trpg": "2026-12-16T21:06:52Z"
  }
 }
