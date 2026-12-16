@@ -51,8 +51,18 @@ def _member_sort_key(name):
 
 # ---------------------------------------------------------------- 谓词库
 
+# 纯日历谓词 time() 已废止（by940528-sudo/muse-ops#526 任务不许
+# 设等待期、by940528-sudo/muse-ops#493 板行 3723 裁 C、板行
+# 3725 实施）：needs/close_when 写 time(...) 与 not_before 睡眠
+# 同形——唯一解锁条件是时钟走过某时刻，换承载层不换性质。故
+# time 不在谓词库内，eval_predicate 对其显式判 unknown（派
+# degraded 待改，不派 work/close、不静默等待）；合同改事件谓词
+# （产物/前置完成事件）或关/撤单。日期页存在、满 N 天数据等
+# 以日期流逝为实质的写法同属日历伪装，不新增此类谓词。
+# branch_pushed(within=) 保留：解锁事件是分支推送，within 只判
+# 推送新鲜度，不是等时钟到期。
 PREDICATES = ("pr_merged", "pr_open", "pr_closed", "issue_closed",
-              "issue_opened", "wo_done", "row_done", "verdict", "time",
+              "issue_opened", "wo_done", "row_done", "verdict",
               "branch_pushed", "pr_mergeable", "human", "check_green")
 _REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 _DUR = re.compile(r"^(\d+)(s|m|h|d)?$")
@@ -709,6 +719,15 @@ def eval_predicate(pred, facts, now, ctx=None, board=None,
     pr_evidence_admissible（ops#467）：PR 创建不晚于 ctx 单
     创建即 False，不作本单关单证据；needs 求值不传此旗，
     旧 PR 作前置依赖照常成立。"""
+    _raw_name = (pred.get("name") if isinstance(pred, dict)
+                 else (re.match(r"^(\w+)\(", str(pred).strip()) or
+                       [None, None])[1])
+    if _raw_name == "time":
+        return _tri(None, "time() 纯日历谓词已废止"
+                    "（by940528-sudo/muse-ops#526、"
+                    "by940528-sudo/muse-ops#493 板行 3723 裁 C）："
+                    "needs/close_when 不许以时钟到期为解锁条件，"
+                    "改事件谓词（产物/前置完成）或关/撤单")
     p = parse_predicate(pred)
     if p is None:
         return _tri(None, f"谓词不可解析或不在库内: {pred!r}")
@@ -728,11 +747,6 @@ def eval_predicate(pred, facts, now, ctx=None, board=None,
         return _tri(False, f"PR {ref} 创建不晚于本单创建时间，"
                            "时间门不采信为关单证据（ops#467）",
                     pr.get("url") or _fact_link("pr", ref))
-    if name == "time":
-        t = parse_time(args[0]) if args else None
-        if t is None:
-            return _tri(None, "time 参数不可解析")
-        return _tri(now >= t, "" if now >= t else "未到期")
     if name == "branch_pushed":
         if not args or ":" not in args[0]:
             return _tri(None, "branch_pushed 参数须为 repo:branch")
