@@ -330,6 +330,156 @@ class ZombieIssueTest(unittest.TestCase):
 
 
 
+class ClosedIssueOpenRowsTest(unittest.TestCase):
+    """反向僵尸（ops#537 板行 3830）：issue 已 closed 名下仍有
+    open 实质行。实例形态 muse-ops#310 关单时 7 行还 open。"""
+
+    def _res(self, rows, closed_issues=(), gh=None, arch=()):
+        snap = snap_of(rows, arch=arch)
+        snap["stamp_epochs"] = {}
+        xrepo = {"muse-ops": {"open_prs": [], "open_issues": [],
+                              "closed_issues": list(closed_issues),
+                              "merged_prs": [], "issue_bodies": {},
+                              "issue_states": {}}}
+        return teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
+                                      gh_by_ref=gh or {})
+
+    def _closed(self, res):
+        return [f for f in res["findings"]
+                if f["category"] == "closed_issue_open_rows"]
+
+    def test_closed_issue_open_rows_any_kind_once_per_issue(self):
+        rows = [mkrow(1497, state="ready", ref="ops#310", kind="",
+                      updated=NOW - 9 * 3600),
+                mkrow(1500, state="doing", ref="ops#310", kind="check",
+                      updated=NOW - 100),
+                mkrow(1501, state="done", ref="ops#310", kind="work"),
+                # 巡查机制行与 cancelled 行不算实质行
+                mkrow(1502, state="ready", ref="ops#310", kind="check",
+                      src="patrol-closed-issue:ops#310"),
+                mkrow(1503, state="ready", ref="ops#310", kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"cancelled_by": "bai1"}))]
+        res = self._res(rows, [{"number": 310, "title": "总单",
+                                "closed_at": ""}])
+        c = self._closed(res)
+        self.assertEqual(len(c), 1)  # 一单一报，不逐行重复
+        self.assertEqual(c[0]["ref"], "ops#310")
+        self.assertEqual(c[0]["row_ids"], [1497, 1500])
+        self.assertEqual(c[0]["owner"], "pool")
+        self.assertIn("done/cancel", c[0]["action"])
+        self.assertIn("回帖", c[0]["action"])
+        self.assertIn("反向僵尸", "\n".join(teamquery.fmt_stuck(res)))
+        # 去重：同行不再报 stale_unblocked（1497 已静默 9h）
+        cats = {(f["row_id"], f["category"])
+                for f in res["findings"]}
+        self.assertNotIn((1497, "stale_unblocked"), cats)
+
+    def test_gh_by_ref_old_closed_and_pr_not_counted(self):
+        # 窗外老关单靠逐 ref 正证据；已关 PR 不是已关单
+        rows = [mkrow(1, state="ready", ref="ops#99", kind="ask"),
+                mkrow(2, state="ready", ref="ops#100", kind="review")]
+        gh = {"ops#99": {"state": "closed", "title": "老单",
+                         "merged": False, "is_pr": False,
+                         "closed_at": ""},
+              "ops#100": {"state": "closed", "title": "PR",
+                          "merged": True, "is_pr": True,
+                          "closed_at": ""}}
+        res = self._res(rows, gh=gh)
+        self.assertEqual([f["ref"] for f in self._closed(res)],
+                         ["ops#99"])
+        # work/review 行的 board_gh_conflict 不与反向僵尸双报
+        conflicts = [f for f in res["findings"]
+                     if f["category"] == "board_gh_conflict"]
+        self.assertEqual([f["row_id"] for f in conflicts], [2])
+
+    def test_open_issue_and_all_done_not_reported(self):
+        rows = [mkrow(1, state="ready", ref="ops#99", kind="work"),
+                mkrow(2, state="done", ref="ops#98", kind="work")]
+        res = self._res(rows, [{"number": 98, "title": "已收完",
+                                "closed_at": ""}])
+        self.assertEqual(self._closed(res), [])
+
+    def test_cooldown_after_human_done_check_row(self):
+        rows = [mkrow(1, state="ready", ref="ops#310", kind="work")]
+        done_check = mkrow(
+            9, owner="pool", state="done", ref="ops#310",
+            kind="check", src="patrol-closed-issue:ops#310",
+            updated=NOW - 600,
+            meta=teamlib.fmt_meta(
+                {"closed_issue": "1",
+                 "detected_at": str(NOW - 3600)}))
+        closed = [{"number": 310, "title": "总单", "closed_at": ""}]
+        res = self._res(rows, closed, arch=[done_check])
+        self.assertEqual(self._closed(res), [])  # 冷却窗内不重报
+        # patrol 自动收尾不启动冷却：消解后复发照报
+        auto = dict(done_check)
+        auto["meta"] = teamlib.fmt_meta(
+            {"closed_issue": "1", "detected_at": str(NOW - 3600),
+             "patrol_closed": "closed_rows_resolved"})
+        res = self._res(rows, closed, arch=[auto])
+        self.assertEqual(len(self._closed(res)), 1)
+        # 冷却窗满仍 open 再报（新一段）
+        old = dict(done_check)
+        old["updated"] = NOW - 4 * 3600
+        old["meta"] = teamlib.fmt_meta(
+            {"closed_issue": "1",
+             "detected_at": str(NOW - 5 * 3600)})
+        res = self._res(rows, closed, arch=[old])
+        self.assertEqual(len(self._closed(res)), 1)
+
+
+class StaleRowCooldownTest(unittest.TestCase):
+    """stale_unblocked 自动落行配套（ops#537）：检查行人工
+    done 后冷却、巡查机制行不自触发。"""
+
+    def _res(self, rows, arch=()):
+        snap = snap_of(rows, arch=arch)
+        snap["stamp_epochs"] = {}
+        return teamquery.stuck_result(snap, NOW, ages={}, xrepo={},
+                                      gh_by_ref={})
+
+    def test_stale_row_reported_with_ref(self):
+        rows = [mkrow(7, state="ready", ref="ops#537", kind="work",
+                      updated=NOW - 4 * 3600)]
+        res = self._res(rows)
+        stale = [f for f in res["findings"]
+                 if f["category"] == "stale_unblocked"]
+        self.assertEqual(len(stale), 1)
+        self.assertEqual(stale[0]["ref"], "ops#537")
+
+    def test_patrol_check_row_not_self_triggering(self):
+        rows = [mkrow(8, owner="pool", state="ready", ref="ops#537",
+                      kind="check", src="patrol-stale-row:7",
+                      updated=NOW - 9 * 3600)]
+        res = self._res(rows)
+        self.assertNotIn("stale_unblocked",
+                         [f["category"] for f in res["findings"]])
+
+    def test_cooldown_after_human_done(self):
+        rows = [mkrow(7, state="ready", ref="ops#537", kind="work",
+                      updated=NOW - 9 * 3600)]
+        done_check = mkrow(
+            9, owner="pool", state="done", ref="ops#537",
+            kind="check", src="patrol-stale-row:7",
+            updated=NOW - 600,
+            meta=teamlib.fmt_meta(
+                {"stale_row": "1",
+                 "detected_at": str(NOW - 3600)}))
+        res = self._res(rows, arch=[done_check])
+        self.assertNotIn("stale_unblocked",
+                         [f["category"] for f in res["findings"]])
+        # 行在检出后又动过又静默超窗：新一段照报（检查行
+        # done 虽近，基准 updated 晚于检出时刻不冷却）
+        rows[0]["updated"] = NOW - 4 * 3600
+        done_check["meta"] = teamlib.fmt_meta(
+            {"stale_row": "1",
+             "detected_at": str(NOW - 8 * 3600)})
+        res = self._res(rows, arch=[done_check])
+        self.assertIn("stale_unblocked",
+                      [f["category"] for f in res["findings"]])
+
+
 class StaleEntityTest(unittest.TestCase):
     """单/PR 级久未更新（ops#499 板行 3417）：非阻塞 open 单/PR
     updated_at 超 3h 报 stale_entity，含无行单/doing/PR；与

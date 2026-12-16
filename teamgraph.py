@@ -297,7 +297,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
 
     def add(cat, r, waiting_on, since, action):
         out.append({"category": cat, "row_id": r["id"],
-                    "owner": r["owner"], "waiting_on": waiting_on,
+                    "owner": r["owner"], "ref": r.get("ref") or "",
+                    "waiting_on": waiting_on,
                     "since": since, "action": action})
 
     in_cycle = {x for cyc in index["cycles"] for x in cyc}
@@ -323,6 +324,11 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         if r["state"] != "ready" or not _unblocked(r):
             return False
         if teamlib.is_broadcast(r) or teamlib.is_held(r):
+            return False
+        # 巡查机制行不自触发（ops#537 板行 3830）：stale 检查行
+        # 本身 ready 无阻塞，超 3 小时再报会为检查行叠检查行；
+        # 机制行有自动收尾生命周期，不算实质静默行。
+        if teamlib.is_patrol_row(r):
             return False
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return False

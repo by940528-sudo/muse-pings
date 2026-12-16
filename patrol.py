@@ -59,6 +59,20 @@ detected_at 按小时复算本检测丢进 pool 的件数）；同对象已有�
 当已更新）。处置口径写在行标题/next：先定位工具问题、是就同
 链立行修工具面向整类（工具自优化闭环），禁止刷 updated 销账。
 聚合巡查行只管其余 finding/unknown/error，不与检查行重复。
+
+反向僵尸与行级久未动（by940528-sudo/muse-ops#537 板行 3830）：
+closed_issue_open_rows（issue 已 closed 名下仍有 open 实质行）
+按单落 pool 收尾行（src=patrol-closed-issue:<ref>、meta
+closed_issue=1/closed_ref/open_row_ids/detected_at），义务＝
+逐行判 done/cancel 并回帖关单单据；stale_unblocked（行级
+ready 无阻塞超 3 小时未动）按行落 pool 检查行（src=
+patrol-stale-row:<行号>、meta stale_row=1/stale_row_id/
+detected_at），不再只躺收件箱/聚合行。三类与 stale_entity
+同机制：src 幂等不重落、finding 消解后自动收尾未认领行、
+doing 不抢、读不到不当已消解（GH 侧两类 xrepo 读失败轮
+不收尾，行级板侧只看 payload error）；人工 done 后冷却在
+teamquery 判读侧（同 stale_entity 口径）。聚合巡查行排除
+三类，不重复唤醒。
 """
 import argparse
 import hashlib
@@ -76,6 +90,10 @@ import wholeskip
 _DIR = os.path.dirname(os.path.abspath(__file__))
 MODES = ("script", "off")
 SRC = "patrol-stuck"
+# 已按对象/行自动落 pool 检查行的 finding 类别（ops#537）：
+# 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
+ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows",
+                  "stale_unblocked")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看收件箱 "
     "inbox/patrol.md 逐项处置（处置完 done 本行；"
@@ -132,14 +150,15 @@ def decide(payload):
 
 
 def aggregate_wake(payload):
-    """聚合巡查行（src=patrol-stuck）是否非空：stale_entity 已按
-    对象落检查行，不再进聚合行重复唤醒；其余 finding、unknown、
-    error 照旧。"""
+    """聚合巡查行（src=patrol-stuck）是否非空：已按对象/行落
+    检查行的三类（stale_entity/closed_issue_open_rows/
+    stale_unblocked，ops#537）不再进聚合行重复唤醒；其余
+    finding、unknown、error 照旧。"""
     if payload.get("error"):
         return True
     if unknown_count(payload.get("disclosures")):
         return True
-    return any(f.get("category") != "stale_entity"
+    return any(f.get("category") not in ROW_CATEGORIES
                for f in payload.get("findings") or ())
 
 
@@ -334,96 +353,202 @@ def apply_board(board_dir, archive_dir, wake, h, now):
     return {"action": "closed" if closed else "none", "row_ids": closed}
 
 
-def apply_stale_entity_rows(board_dir, archive_dir, payload, now):
-    """stale_entity finding 按对象落 pool 检查行（幂等，ops#499）。
-    返回动作 dict 列表 [{action: added/exists/closed/id_taken,
-    ref, row_id}]。同对象已有活检查行（src 前缀＋ref）不重落；
-    本轮无 finding 的 ready 检查行自动 done（对象已更新/转阻塞/
-    已关），doing 不抢；payload error 或 xrepo 有仓读失败时不
-    收尾（读不到不当已更新），落行照常（已检出的对象证据在手）。
+def _gh_side_close_ok(payload):
+    """GH 侧 finding 的自动收尾门：payload error 或 xrepo 有仓
+    读失败时不收尾（读不到不当已消解）。"""
+    disclosures = payload.get("disclosures") or {}
+    return not payload.get("error") and not disclosures.get(
+        "xrepo_error_repos")
+
+
+def _finding_row_specs():
+    """自动落行三类的登记表（ops#537）：类别 -> 落行规格。
+    key(finding)->幂等键（src 后缀）；build(finding, now)->
+    (ref, title, next, wo, meta)；close_reason 自动收尾 meta
+    标记；close_ok(payload) 本轮可否自动收尾。新增同机制
+    类别只加一行登记＋ROW_CATEGORIES，不复制落行逻辑。"""
+    def stale_entity_build(f, now):
+        ref = f["ref"]
+        kind = f.get("entity_kind") or "issue"
+        title = (f.get("entity_title") or "")[:40]
+        return (ref,
+                teamlib.with_advance_duty(
+                    f"[久未更新检查] {ref}"
+                    f"（{'PR' if kind == 'pr' else '单'}）"
+                    f"非阻塞但最后更新超 3 小时"
+                    + (f"「{title}」" if title else "")
+                    + "：请认领检查，先定位是不是工具问题"
+                      "（检测漏报/派生/门铃/文员判读/状态同步），"
+                      "是工具问题同链立行修工具面向整类；是人"
+                      "的等待/裁决按常例落行或 gate 写明等谁、"
+                      "到期动作；禁止自动评论/刷 updated 销账"
+                      "（ops#499）"),
+                "检查久未更新原因并同步定位工具问题"
+                "（ops#499 工具自优化处置口径）",
+                "ops#499",
+                {"stale_entity": "1", "stale_ref": ref,
+                 "stale_kind": kind,
+                 "entity_updated_at":
+                     f.get("entity_updated_at") or "",
+                 "detected_at": now})
+
+    def closed_issue_build(f, now):
+        ref = f["ref"]
+        ids = f.get("row_ids") or []
+        title = (f.get("entity_title") or "")[:40]
+        return (ref,
+                teamlib.with_advance_duty(
+                    f"[关单收尾] {ref} 已 closed 但名下仍有 "
+                    f"{len(ids)} 行 open"
+                    f"（{'、'.join('#' + str(i) for i in ids)}）"
+                    + (f"「{title}」" if title else "")
+                    + "：请认领逐行判 done/cancel（活已完/"
+                      "已转手落新行改指/作废 cancel），并回帖"
+                      "关单单据写明每行去向；确需续办重开单或"
+                      "落新单改指，不许留 open 行挂已关单"
+                      "（ops#537）"),
+                "逐行判 done/cancel 并回帖关单单据（ops#537）",
+                "ops#537",
+                {"closed_issue": "1", "closed_ref": ref,
+                 "open_row_ids": ",".join(str(i) for i in ids),
+                 "detected_at": now})
+
+    def stale_row_build(f, now):
+        rid = f["row_id"]
+        ref = f.get("ref") or "ops#537"
+        return (ref,
+                teamlib.with_advance_duty(
+                    f"[行级久未动检查] 板行 #{rid}"
+                    f"（owner {f.get('owner') or '?'}"
+                    + (f"，{f['ref']}" if f.get("ref") else "")
+                    + "）ready 无未满足前置但超 3 小时未动："
+                      "请认领推进或指派接手人并落行；确在等"
+                      "前置就 gate 挂 blocked_by 写明等谁、"
+                      "到期动作；禁止自动评论/刷 updated 销账"
+                      "（ops#537）"),
+                "推进或指派接手人并落行，或 gate 写明等谁"
+                "（ops#537）",
+                "ops#537",
+                {"stale_row": "1", "stale_row_id": rid,
+                 "stale_owner": f.get("owner") or "",
+                 "detected_at": now})
+
+    return {
+        "stale_entity": {
+            "prefix": teamquery.STALE_ENTITY_SRC_PREFIX,
+            "key": lambda f: f.get("ref"),
+            "build": stale_entity_build,
+            "close_reason": "entity_updated",
+            "close_ok": _gh_side_close_ok},
+        "closed_issue_open_rows": {
+            "prefix": teamquery.CLOSED_ISSUE_SRC_PREFIX,
+            "key": lambda f: f.get("ref"),
+            "build": closed_issue_build,
+            "close_reason": "closed_rows_resolved",
+            "close_ok": _gh_side_close_ok},
+        "stale_unblocked": {
+            "prefix": teamquery.STALE_ROW_SRC_PREFIX,
+            "key": lambda f: (str(f["row_id"])
+                              if f.get("row_id") is not None
+                              else None),
+            "build": stale_row_build,
+            # 行级板侧判据：xrepo 读失败不影响消解判定，
+            # 只 payload error（无 findings 可信面）不收尾。
+            "close_reason": "stale_row_resolved",
+            "close_ok": lambda payload: not payload.get("error")},
+    }
+
+
+def apply_finding_rows(board_dir, archive_dir, payload, now,
+                       category):
+    """一类 finding 按对象/行落 pool 检查行（幂等，ops#499/
+    ops#537 同机制）。返回动作 dict 列表 [{action:
+    added/exists/closed/id_taken, ref, row_id}]（ref 为幂等键：
+    单/PR 类是 ref，行级类是行号字符串）。同键已有活检查行
+    （src 前缀＋键）不重落；本轮无 finding 的 ready 检查行
+    自动 done（对象已消解），doing 不抢；close_ok 不过轮
+    不收尾（读不到不当已消解），落行照常（已检出证据在手）。
     """
+    spec = _finding_row_specs()[category]
+    prefix = spec["prefix"]
     findings = [f for f in payload.get("findings") or ()
-                if f.get("category") == "stale_entity" and f.get("ref")]
+                if f.get("category") == category
+                and spec["key"](f)]
     rows = teamlib.load_board_dir(board_dir)
     arch = teamlib.archived_ids_in_dir(archive_dir)
-    prefix = teamquery.STALE_ENTITY_SRC_PREFIX
     live_checks = {}
     for r in rows:
         src = r.get("src") or ""
         if src.startswith(prefix) and r["state"] != "done":
             live_checks.setdefault(src[len(prefix):], r)
     actions = []
-    seen_refs = set()
+    seen_keys = set()
     for f in findings:
-        ref = f["ref"]
-        if ref in seen_refs:
+        key = spec["key"](f)
+        if key in seen_keys:
             continue
-        seen_refs.add(ref)
-        if ref in live_checks:
-            actions.append({"action": "exists", "ref": ref,
-                            "row_id": live_checks[ref]["id"]})
+        seen_keys.add(key)
+        if key in live_checks:
+            actions.append({"action": "exists", "ref": key,
+                            "row_id": live_checks[key]["id"]})
             continue
-        kind = f.get("entity_kind") or "issue"
-        title = (f.get("entity_title") or "")[:40]
+        ref, title, nxt, wo, meta = spec["build"](f, now)
         row = {"id": teamlib.next_row_id(rows, arch),
                "owner": "pool", "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
-               "ref": ref,
-               # 点名推进义务由生成端机械写入（ops#509）
-               "title": teamlib.with_advance_duty(
-                   f"[久未更新检查] {ref}"
-                   f"（{'PR' if kind == 'pr' else '单'}）"
-                   f"非阻塞但最后更新超 3 小时"
-                   + (f"「{title}」" if title else "")
-                   + "：请认领检查，先定位是不是工具问题"
-                     "（检测漏报/派生/门铃/文员判读/状态同步），"
-                     "是工具问题同链立行修工具面向整类；是人"
-                     "的等待/裁决按常例落行或 gate 写明等谁、"
-                     "到期动作；禁止自动评论/刷 updated 销账"
-                     "（ops#499）"),
+               "ref": ref, "title": title,
                "updated": now, "kind": "check",
-               "src": prefix + ref, "due": 0, "holder": "",
-               "meta": teamlib.fmt_meta({
-                   "stale_entity": "1", "stale_ref": ref,
-                   "stale_kind": kind,
-                   "entity_updated_at":
-                       f.get("entity_updated_at") or "",
-                   "detected_at": now}),
-               "branch": "",
-               "next": "检查久未更新原因并同步定位工具问题"
-                       "（ops#499 工具自优化处置口径）",
-               "wo": "ops#499"}
+               "src": prefix + key, "due": 0, "holder": "",
+               "meta": teamlib.fmt_meta(meta),
+               "branch": "", "next": nxt, "wo": wo}
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
         if os.path.exists(path):
-            actions.append({"action": "id_taken", "ref": ref,
+            actions.append({"action": "id_taken", "ref": key,
                             "row_id": row["id"]})
             continue
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(teamlib.dump_row(row))
         rows.append(row)
-        live_checks[ref] = row
-        actions.append({"action": "added", "ref": ref,
+        live_checks[key] = row
+        actions.append({"action": "added", "ref": key,
                         "row_id": row["id"]})
-    disclosures = payload.get("disclosures") or {}
-    if not payload.get("error") and not disclosures.get(
-            "xrepo_error_repos"):
-        for ref, r in sorted(live_checks.items()):
-            if ref in seen_refs or r["state"] != "ready":
-                continue  # 仍久未更新，或 doing 已被认领者接手
+    if spec["close_ok"](payload):
+        for key, r in sorted(live_checks.items()):
+            if key in seen_keys or r["state"] != "ready":
+                continue  # 仍未消解，或 doing 已被认领者接手
             r["state"] = "done"
             r["gen"] = int(r.get("gen") or 1) + 1
             r["updated"] = now
             r["lease_until"] = 0
             meta = teamlib.parse_meta(r.get("meta") or "")
-            meta["patrol_closed"] = "entity_updated"
+            meta["patrol_closed"] = spec["close_reason"]
             r["meta"] = teamlib.fmt_meta(meta)
             path = os.path.join(board_dir, f"{r['id']}.tsv")
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(teamlib.dump_row(r))
-            actions.append({"action": "closed", "ref": ref,
+            actions.append({"action": "closed", "ref": key,
                             "row_id": r["id"]})
     return actions
+
+
+def apply_stale_entity_rows(board_dir, archive_dir, payload, now):
+    """stale_entity 按对象落 pool 检查行（ops#499，机制见
+    apply_finding_rows）。"""
+    return apply_finding_rows(board_dir, archive_dir, payload, now,
+                              "stale_entity")
+
+
+def apply_closed_issue_rows(board_dir, archive_dir, payload, now):
+    """closed_issue_open_rows 按单落 pool 收尾行（ops#537）。"""
+    return apply_finding_rows(board_dir, archive_dir, payload, now,
+                              "closed_issue_open_rows")
+
+
+def apply_stale_row_rows(board_dir, archive_dir, payload, now):
+    """stale_unblocked 按行落 pool 检查行（ops#537）。"""
+    return apply_finding_rows(board_dir, archive_dir, payload, now,
+                              "stale_unblocked")
 
 
 def run_stuck(team_path=None):
@@ -541,29 +666,37 @@ def main(argv=None):
               rest.get("used_after"), rest.get("remaining_after"),
               rest.get("unknown") or ""))
     ws_actions = []
-    stale_actions = []
+    row_actions = {cat: [] for cat in ROW_CATEGORIES}
     if args.emit_row:
         act = apply_board(os.path.join(args.root, "board"),
                           os.path.join(args.root, "board-archive"),
                           aggregate_wake(payload), inbox["hash"], now)
         print(f"巡查行动作：{act}")
-        stale_actions = apply_stale_entity_rows(
-            os.path.join(args.root, "board"),
-            os.path.join(args.root, "board-archive"), payload, now)
-        if stale_actions:
-            print(f"久未更新检查行动作：{stale_actions}")
+        for cat in ROW_CATEGORIES:
+            row_actions[cat] = apply_finding_rows(
+                os.path.join(args.root, "board"),
+                os.path.join(args.root, "board-archive"),
+                payload, now, cat)
+            if row_actions[cat]:
+                print(f"{cat} 检查行动作：{row_actions[cat]}")
         if detections:
             ws_actions = wholeskip.apply_rows(
                 os.path.join(args.root, "board"),
                 os.path.join(args.root, "board-archive"),
                 detections, now)
             print(f"整跳行动作：{ws_actions}")
-    print("patrol_stale_entity added=%s exists=%s closed=%s refs=%s" % (
-        sum(1 for a in stale_actions if a["action"] == "added"),
-        sum(1 for a in stale_actions if a["action"] == "exists"),
-        sum(1 for a in stale_actions if a["action"] == "closed"),
-        ",".join(a["ref"] for a in stale_actions
-                 if a["action"] == "added") or "-"))
+    for cat, label in (("stale_entity", "patrol_stale_entity"),
+                       ("closed_issue_open_rows",
+                        "patrol_closed_issue"),
+                       ("stale_unblocked", "patrol_stale_row")):
+        acts = row_actions[cat]
+        print("%s added=%s exists=%s closed=%s refs=%s" % (
+            label,
+            sum(1 for a in acts if a["action"] == "added"),
+            sum(1 for a in acts if a["action"] == "exists"),
+            sum(1 for a in acts if a["action"] == "closed"),
+            ",".join(a["ref"] for a in acts
+                     if a["action"] == "added") or "-"))
     print("patrol_wholeskip members=%s counts=%s rows=%s error=%s" % (
         ",".join(sorted(detections)) or "-",
         ",".join(f"{m}:{len(h)}" for m, h in
