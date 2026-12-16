@@ -32,7 +32,7 @@ from clerk_predicates import (  # noqa: E402
     SCAN_CYCLE_SEC, _is_silence_row, _silence_ask_row, _silence_esc_row,
     SILENCE_REF, _silence_threshold, _branch_pushed_from_xrepo, TRANSFER_DIR,
     TRANSFER_TTL_SEC, TRANSFER_KEEP, parse_transfer_name, SLASH_SCAN_WINDOW_SEC,
-    _comment_epoch, WALLCLOCK_PER_RUN, BOOKKEEP_PER_RUN, XREPO_REPOS,
+    _comment_epoch, BOOKKEEP_PER_RUN, XREPO_REPOS,
     _xrepo_linked, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers,
     _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set,
     _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds,
@@ -894,13 +894,14 @@ def plan_silence(rows, now, stamps):
 
 
 def plan_archive(rows, now):
-    """done 超 24h 行归档：移 board-archive/。攒批判据走
-    teamlib.archive_batch（板行 3268）：满批才出、不足等攒批或
-    超龄冲刷，执行层整批一次 tree/commit 落盘。"""
+    """done 即归档（by940528-sudo/muse-ops#526，板行 3720）：全部
+    done 行本轮移 board-archive/，无 24h 门、无攒批等待；候选判据
+    单点 teamlib.archive_candidates，执行层整批一次 tree/commit
+    并入文员当轮提交。"""
     return [{"kind": "archive-row",
-             "text": f"归档行 #{r['id']}（done 超 24h，移 board-archive/）",
+             "text": f"归档行 #{r['id']}（done 即归档，移 board-archive/）",
              "writes": 1, "draft": None, "archive": r["id"]}
-            for r in teamlib.archive_batch(rows, now)]
+            for r in teamlib.archive_candidates(rows)]
 
 
 def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
@@ -1139,8 +1140,7 @@ def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟轮询）：斜杠命令扫描 -> 归档 -> 租约回收
     -> 老化 -> 静默检出 -> 跨仓对账（M7）-> 状态块维护（M11，含
     板况刷新）-> 轻单抽查判定 -> 复盘计数校验 -> transfer 过期清理
-    （ops#87）-> close_when 自动关单/B 级提议（ops#303/#305）-> 墙钟预算
-    （C5 T2）。"""
+    （ops#87）-> close_when 自动关单/B 级提议（ops#303/#305）。"""
     actions = []
     actions += plan_slash_scan(ev, rows, now, stamps)
     actions += plan_archive(rows, now)
@@ -1158,7 +1158,6 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_bookkeep_scan(ev, rows, now)
     actions += plan_light_sample_scan(ev, rows, now, stamps)
     actions += plan_recap_scan(ev, rows, now, stamps)
-    actions += plan_wallclock_scan(ev, rows, now, stamps)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
     # 同轮去重（ops#438）：认领者 /close 时斜杠路径已销提议行＋关单，
     # B 级采纳/自收口不重复发关单与 row-done（二者不重复）。
@@ -1282,183 +1281,6 @@ def plan_recap_scan(ev, rows, now, stamps=None):
         known_srcs.add(src)
     return actions
 
-
-
-# 墙钟门控期豁免（by940528-sudo/muse-ops#324 板行 3287 裁定 A，
-# 板行 3304）：核关闭条件载体行标题标记与解锁处置窗。
-WALLCLOCK_CARRIER_MARKS = ("核关闭条件", "关闭条件核查")
-WALLCLOCK_UNLOCKED_WINDOW_SEC = 24 * 3600
-
-
-def _wallclock_bai0_gate(ev, rows, ref, n, now):
-    """bai0 升级阶段窄判据（裁定 A）：返回 (verdict, detail)。
-
-    verdict="exempt"：该 ref 未 done 行全部被未 done 前置门控
-    （无未门控 ready/doing 行）且含核关闭条件载体行，门控期
-    不落 bai0 升级行；"unlocked"：载体曾门控现已解锁（
-    blocked_by 非空且全解）且除载体外无未门控可施工行，先落
-    池 check 行给 24h 处置窗；"window"：解锁行已落且处置窗
-    未满，不升；None：照常升 bai0（无载体行、载体从未门控、
-    或有未门控可施工行，含未处置的 50/100 墙钟行——只豁免
-    全部剩余义务都在等前置的单，不掏空墙钟）。本机制自己的
-    wallclock-unlocked 行不计入可施工行，否则解锁行一落下轮
-    即被判可施工直升 bai0、处置窗形同虚设。解锁行已归档
-    （done 超 24h 才归档）即窗必已满，照常升。门控判定复用
-    teamlib.blocked_resolved（含 superseded 链与归档号口径），
-    不另写一套。"""
-    by_id = {r["id"]: r for r in rows}
-    archived_ids = ev.get("archived_ids") or []
-    unlocked_src = f"wallclock-unlocked:muse-ops#{n}"
-    mine = [r for r in rows
-            if r.get("ref") == ref and r.get("state") != "done"
-            and (r.get("src") or "") != unlocked_src]
-    carriers = [r for r in mine if any(
-        mark in (r.get("title") or "")
-        for mark in WALLCLOCK_CARRIER_MARKS)]
-    if not carriers:
-        return None, ""
-
-    def gated(r):
-        return bool(r.get("blocked_by")) and not teamlib.blocked_resolved(
-            r.get("blocked_by"), by_id, archived_ids)
-
-    def unlocked_carrier(r):
-        return bool(r.get("blocked_by")) and teamlib.blocked_resolved(
-            r.get("blocked_by"), by_id, archived_ids)
-
-    workable = [r for r in mine if not gated(r)]
-    if not workable:
-        return "exempt", "、".join(f"板行 {r['id']}" for r in carriers)
-    if not all(unlocked_carrier(r) for r in workable):
-        return None, ""
-    # 只剩已解锁载体可施工：先池 check 给处置窗，窗满才升 bai0，
-    # 不以门控期累积的年龄在解锁瞬间直接升级。
-    unlocked_row = next(
-        (r for r in rows if (r.get("src") or "") == unlocked_src), None)
-    if unlocked_row is None:
-        if unlocked_src in (ev.get("archived_srcs") or ()):
-            return None, ""  # 解锁行已归档，处置窗必已满
-        return "unlocked", "、".join(f"板行 {r['id']}" for r in carriers)
-    meta = teamlib.parse_meta(unlocked_row.get("meta") or "")
-    try:
-        since = int(meta.get("wallclock_unlocked_at") or 0)
-    except ValueError:
-        since = 0
-    since = since or int(unlocked_row.get("updated") or 0)
-    if since and now - since < WALLCLOCK_UNLOCKED_WINDOW_SEC:
-        left_h = (WALLCLOCK_UNLOCKED_WINDOW_SEC - (now - since)) / 3600
-        return "window", f"处置窗余 {left_h:.0f}h"
-    return None, ""
-
-
-def plan_wallclock_scan(ev, rows, now, stamps=None):
-    """墙钟预算机械触发（C5 T2，板行 1729）：定时扫描 muse-ops
-    开放单（新单统一开 muse-ops，墙钟正本在此；其余仓存量单
-    不扫），按开单时刻＋大小类（mech.parse_size_class 机读
-    声明，无声明中件 48h）判定阶段：50% 落池 check 行请认领
-    者在单内留「墙钟过半」，100% 落池 check 行请认领者处置，
-    100% 后次日仍未关落行给 bai0 升级。幂等：src 带单号＋
-    阶段，板+归档双查，同阶段只落一次；阶段推进（50->100->
-    bai0）逐级新落。轮次已耗尽（同 ref 链 rounds>=上限）的
-    单不进墙钟段（spec：直接按轮次段走，不重复升级）。bai0
-    升级阶段加门控期豁免窄判据（by940528-sudo/muse-ops#324
-    板行 3287 裁定 A，判据正本 _wallclock_bai0_gate）：剩余
-    义务全被前置门控且含核关闭条件载体行时门控期不升 bai0
-    （50/100 处置行不变），载体解锁后先落池 check 行
-    （src wallclock-unlocked）给 24h 处置窗、窗满仍未关才升，
-    有未门控可施工行照常升不豁免；豁免/窗内每轮出声披露，
-    不静默。标题
-    含总单/档案豁免（与无板行检出同口径）。单轮上限分轮消化
-    并出声披露余量。边界：已分类停摆/停跳窗口扣除需事故
-    台账开账面入快照，本期不扣——停摆期超龄单会照常落行，
-    认领者在单内注明扣除即可销行，不静默误判关单。"""
-    data = (ev.get("xrepo") or {}).get("muse-ops") or {}
-    if not data or data.get("error"):
-        return []
-    known_srcs = {(r.get("src") or "") for r in rows}
-    known_srcs.update(ev.get("archived_srcs") or ())
-    rounds_by_ref = {}
-    for r in rows:
-        rounds_by_ref[r["ref"]] = max(
-            rounds_by_ref.get(r["ref"], 0), bookkeep.rounds_of(r))
-    candidates, disclosures = [], []
-    for issue in data.get("open_issues") or []:
-        n = issue.get("number")
-        if n is None:
-            continue
-        title = (issue.get("title") or "").strip()
-        if any(mark in title for mark in OPS_ISSUE_COVERAGE_EXEMPT):
-            continue
-        ref = teamlib.make_ref("muse-ops", n)
-        if rounds_by_ref.get(ref, 0) >= bookkeep.ROUND_LIMIT:
-            continue
-        size = mech.parse_size_class(title, issue.get("body") or "")
-        stage, limit_h, age_h = mech.wallclock_stage(
-            _iso_epoch(issue.get("created_at")), now, size)
-        if stage is None:
-            continue
-        src = f"wallclock-{stage}:muse-ops#{n}"
-        if src in known_srcs:
-            continue
-        if stage == "bai0":
-            verdict, detail = _wallclock_bai0_gate(ev, rows, ref, n, now)
-            if verdict in ("exempt", "window"):
-                # 只出声不落行，不占单轮落行上限（否则最老的
-                # 豁免单每轮占位、饿死真落行）
-                why = (f"载体行（{detail}）被未 done 前置门控，"
-                       "门控期豁免" if verdict == "exempt"
-                       else f"载体已解锁，{detail}，窗满仍未关才升")
-                disclosures.append(noop(
-                    f"墙钟不升 bai0：by940528-sudo/muse-ops#{n} "
-                    f"{size}上限 {limit_h}h 已开 {age_h:.0f}h，{why}"
-                    f"（by940528-sudo/muse-ops#324 板行 3287 裁定 A）"))
-                continue
-            if verdict == "unlocked":
-                stage = "unlocked"
-                src = f"wallclock-unlocked:muse-ops#{n}"
-        candidates.append((age_h, n, title, ref, size, stage,
-                           limit_h, src))
-    candidates.sort(reverse=True)  # 最老先落，分轮消化不饿死老单
-    actions = []
-    for age_h, n, title, ref, size, stage, limit_h, src in \
-            candidates[:WALLCLOCK_PER_RUN]:
-        if stage == "unlocked":
-            owner, mark = "pool", "墙钟解锁处置"
-            ask = ("核关闭条件载体行已解锁，请认领者 24h 处置窗内"
-                   "核关闭条件（齐则关单、不齐落行补办），"
-                   "窗满仍未关文员升 bai0")
-        elif stage == 50:
-            owner, mark = "pool", "墙钟过半"
-            ask = "请认领者在单内留「墙钟过半」并判读推进/拆分/关单"
-        elif stage == 100:
-            owner, mark = "pool", "墙钟到期"
-            ask = "请认领者处置（推进/拆分/关单），次日仍未关文员升 bai0"
-        else:
-            owner, mark = "bai0", "墙钟升级"
-            ask = "墙钟到期后次日仍未关，升 bai0 处置"
-        actions.append({
-            "kind": "wallclock-row",
-            "text": (f"{mark}落行给 {owner}：by940528-sudo/muse-ops"
-                     f"#{n} {size}上限 {limit_h}h，已开 {age_h:.0f}h"),
-            "writes": 1, "draft": None,
-            "row": {"owner": owner, "state": "ready", "ref": ref,
-                    "kind": "check", "src": src,
-                    "title": (f"[{mark}] by940528-sudo/muse-ops#{n}"
-                              f"「{title[:40]}」{size}墙钟上限 "
-                              f"{limit_h}h 已开 {age_h:.0f}h，{ask}"
-                              f"（文员墙钟机械触发，"
-                              f"by940528-sudo/muse-ops#349 T2）"),
-                    "meta": teamlib.fmt_meta(
-                        {"wallclock_stage": str(stage),
-                         "size": size,
-                         **({"wallclock_unlocked_at": str(now)}
-                            if stage == "unlocked" else {})})}})
-    capped = len(candidates) - WALLCLOCK_PER_RUN
-    if capped > 0:
-        actions.append(noop(
-            f"墙钟落行本轮上限 {WALLCLOCK_PER_RUN} 项，"
-            f"余 {capped} 项下轮续办（最老优先）"))
-    return actions + disclosures
 
 
 def plan_bookkeep_scan(ev, rows, now):

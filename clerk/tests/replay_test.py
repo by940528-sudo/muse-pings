@@ -1733,8 +1733,12 @@ class XRepoReconcileTest(unittest.TestCase):
         self.assertEqual(kinds.count("close-issue"), 2)
         ft = self._issue_transport()
         w = iolive.BoardWriter(ft)
-        res = w.apply(actions, rows, {}, NOW_I)
+        # done 即归档（by940528-sudo/muse-ops#526 板行 3720）：
+        # 夹具 done 行 701 本轮即归档，给 snapshot sha 走逐行回退
+        res = w.apply(actions, rows, {"board/701.tsv": "sha701"}, NOW_I)
         self.assertEqual(res["failed"], [])
+        self.assertEqual(res["archived"], [701])
+        self.assertNotIn(701, [r["id"] for r in res["rows"]])
         # 不补建审查行：板上无新行
         new_rows = [r for r in res["rows"] if r["id"] not in (701, 702)]
         self.assertEqual(new_rows, [])

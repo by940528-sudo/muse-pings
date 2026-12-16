@@ -432,28 +432,24 @@ class ArchiveTest(unittest.TestCase):
         return {"id": rid, "owner": "bai1", "state": state,
                 "blocked_by": [], "updated": self.NOW - age}
 
-    def test_candidates_done_over_24h_only(self):
-        rows = [self.row(1), self.row(2, age=3600),
-                self.row(3, state="ready"), self.row(4, age=24 * 3600)]
-        got = [r["id"] for r in teamlib.archive_candidates(rows, self.NOW)]
-        self.assertEqual(got, [1])
+    def test_candidates_all_done_immediately(self):
+        # done 即归档（by940528-sudo/muse-ops#526 板行 3720）：
+        # 无 24h 门——刚 done（age=0）与久 done 同为候选，非 done 不入
+        rows = [self.row(1), self.row(2, age=0), self.row(3, age=3600),
+                self.row(4, state="ready"), self.row(5, state="doing")]
+        got = [r["id"] for r in teamlib.archive_candidates(rows)]
+        self.assertEqual(got, [1, 2, 3])
 
-    def test_batch_holds_below_min_until_flush_age(self):
-        # 板行 3268 攒批：候选不足下限且最老未超冲刷龄 -> 本轮不出批
-        rows = [self.row(i) for i in range(1, teamlib.ARCHIVE_BATCH_MIN)]
-        self.assertEqual(teamlib.archive_batch(rows, self.NOW), [])
-        # 最老候选 done 超冲刷龄 -> 全部冲刷，不无限滞留
-        rows[0] = self.row(1, age=teamlib.ARCHIVE_FLUSH_AFTER_SEC + 1)
-        got = [r["id"] for r in teamlib.archive_batch(rows, self.NOW)]
-        self.assertEqual(got, list(range(1, teamlib.ARCHIVE_BATCH_MIN)))
-
-    def test_batch_full_and_capped(self):
-        rows = [self.row(i) for i in range(1, 200)]
-        got = [r["id"] for r in teamlib.archive_batch(rows, self.NOW)]
-        self.assertEqual(got, list(range(1, teamlib.ARCHIVE_PER_RUN + 1)))
-        rows = [self.row(i) for i in range(1, teamlib.ARCHIVE_BATCH_MIN + 1)]
-        got = [r["id"] for r in teamlib.archive_batch(rows, self.NOW)]
-        self.assertEqual(len(got), teamlib.ARCHIVE_BATCH_MIN)
+    def test_candidates_no_batch_wait_or_cap(self):
+        # 无攒批下限、无单批上限：1 行也出、199 行全出，
+        # 不存在「等攒批/等冲刷龄/超上限留待下轮」的等待形态
+        self.assertEqual(
+            [r["id"] for r in teamlib.archive_candidates([self.row(1)])],
+            [1])
+        rows = [self.row(i, age=0) for i in range(1, 200)]
+        got = [r["id"] for r in teamlib.archive_candidates(rows)]
+        self.assertEqual(got, list(range(1, 200)))
+        self.assertEqual(teamlib.archive_candidates([]), [])
 
     def test_next_id_never_reuses_archived(self):
         self.assertEqual(teamlib.next_row_id([self.row(3)], {9, 7}), 10)
