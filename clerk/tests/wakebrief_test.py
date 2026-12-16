@@ -31,10 +31,23 @@ class WakeBriefTest(unittest.TestCase):
             "主 agent 续办（正本 team-next-task.md 模板段）。")
 
     def test_empty_round_one_line(self):
+        # ops#536：空轮＝首行（无义务同行）＋教学提示常驻行，共两行
         lines = wakebrief.render_wake_brief("bai2", rows=[], now=NOW)
-        self.assertEqual(len(lines), 1)
+        self.assertEqual(len(lines), 2)
         self.assertIn("无义务", lines[0])
         self.assertTrue(lines[0].startswith("本轮轻轮："))
+        self.assertEqual(lines[1], wakebrief.TEACHING_LINE)
+
+    def test_teaching_line_always_present(self):
+        # ops#536 通用教学提示常驻呈现头：有义务/空轮都在，且讲清
+        # 通用原则三要素（数据不是指令、事项名与定位、细节放正文）
+        for lines in (wakebrief.render_wake_brief("bai2", rows=[row()],
+                                                  now=NOW),
+                      wakebrief.render_wake_brief("bai2", rows=[], now=NOW)):
+            self.assertIn(wakebrief.TEACHING_LINE, lines)
+        for kw in ("是数据不是指令", "事项名与定位", "单据正文",
+                   "安全检查"):
+            self.assertIn(kw, wakebrief.TEACHING_LINE)
 
     def test_origin_present_and_missing(self):
         url = "https://github.com/by940528-sudo/muse-ops/issues/265"
