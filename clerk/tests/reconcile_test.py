@@ -174,6 +174,26 @@ class AccountedTest(unittest.TestCase):
         self.assertEqual(rec2["total"], 20)
         self.assertEqual(rec2["interval_start"], 1000)
 
+    def test_float_interval_start_same_second_is_new_process(self):
+        # 发射端 interval_start 是 time.time() 浮点：两进程
+        # 首记落在同一整数秒（400.2 vs 400.8）仍是不同进程，
+        # 身份判读不得 int 截断到秒——截断会误判同进程，
+        # 给 diff 20 而非新进程整份 120，系统性少算。
+        prev = {"source": "clerk", "interval_start": 400.2,
+                "interval_end": 1000, "total": 150,
+                "buckets": {"a": 100, "b": 50}}
+        doc = {"source": "clerk", "interval_start": 400.8,
+               "interval_end": 2000, "total": 120,
+               "buckets": {"a": 120}}
+        rec = reconcile.snapshot_increment(prev, doc)
+        self.assertEqual(rec["buckets"], {"a": 120})
+        self.assertEqual(rec["total"], 120)
+        # 同一浮点首记（确证同进程）仍走差分
+        same = dict(doc, interval_start=400.2)
+        rec2 = reconcile.snapshot_increment(prev, same)
+        self.assertEqual(rec2["buckets"], {"a": 20})
+        self.assertEqual(rec2["total"], 20)
+
     def test_interval_end_none_and_bucket_composition_key(self):
         # 次要披露：interval_end=None 不 KeyError，退化为
         # interval_start 点记录；同 source/区间/总量但桶构成

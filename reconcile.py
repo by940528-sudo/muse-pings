@@ -193,7 +193,10 @@ def snapshot_increment(prev_doc, doc):
     （末记优先 interval_end、回退 generated_at），桶逐键
     相减。新进程判读：两份 doc 的 interval_start（进程首记）
     均在位时以其为准——同进程 successive doc 该值恒同，
-    不同即新进程；任一缺位时回退桶回落判读，遍历
+    不同即新进程；身份直比原始值不截断到秒（发射端
+    first_at 是 time.time() 浮点，两进程首记可落在同一
+    整数秒，int 截断会误判同进程而系统性少算；区间落账
+    仍 int 化）；任一缺位时回退桶回落判读，遍历
     prev∪doc 桶键、缺席按 0（prev 有而 doc 缺席的桶在累计
     语义下即回落到 0，clerk 每轮新进程桶集合随本轮调用
     类型增减、桶消失是正常形态，只查 doc 现有桶会漏判而
@@ -210,7 +213,7 @@ def snapshot_increment(prev_doc, doc):
     buckets = rec["buckets"] or {}
     _ps, _ds = prev_doc.get("interval_start"), doc.get("interval_start")
     if _ps is not None and _ds is not None:
-        new_process = int(_ps) != int(_ds)
+        new_process = _ps != _ds
     else:
         new_process = any(buckets.get(k, 0) < prev_buckets.get(k, 0)
                           for k in set(prev_buckets) | set(buckets))
