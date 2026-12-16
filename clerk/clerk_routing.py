@@ -636,22 +636,36 @@ def main(argv=None):
             log(f"影子去重记录已载入（{seen_file}）")
         board_dir = shadow_dir
     rows = load_board(board_dir)
-    if ev.get("type") in ("schedule", "comment"):
-        # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档），
-        # 归档目录与 board 同级；读不到即空集，不拖垮扫描。
-        # 归档行 id 集与 done 行 id 供提议行自收口判读。
-        arch_rows = load_board(os.path.join(repo_root, "board-archive"))
-        ev["archived_refs"] = sorted({
-            r["ref"] for r in arch_rows if r.get("ref")})
-        ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
-        ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
-                                      if r.get("src")})
-        ev["archived_done"] = {}
-        for r in arch_rows:
-            if (r.get("state") == "done" and r.get("ref")
-                    and r.get("kind") not in ("review", "check")):
-                ev["archived_done"][r["ref"]] = max(
-                    ev["archived_done"].get(r["ref"], 0), r["id"])
+    # 归档证据无条件载入（板行 3758）：一切对账入口同判据含
+    # 归档 src/ref/id。旧门控只给 schedule/comment 载入，但
+    # plan() 对 pr-opened/pr-closed/pr-merged/issue-closed
+    # 事件轮同样跑 plan_xrepo_reconcile（含 merge-audit、
+    # rounds 等一切 archived_srcs 消费者），事件轮 ev 无
+    # archived_srcs -> 已裁 decide 行归档后同 src 重复落行
+    # （实证 3751-3755 与归档 3604/3598/3569/3568/3673
+    # 同 src）。done 即归档后活板更不留 done 行，归档集是
+    # 幂等判据的必要一半，任何事件类型都不得缺席。
+    # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档）；
+    # 归档行 id 集与 done 行 id 供提议行自收口判读。
+    # 归档目录随有效 board 目录派生同级 "<board>-archive"
+    # （live board->board-archive，shadow
+    # board-shadow->board-shadow-archive，不读真归档）；
+    # 读不到即空集，不拖垮扫描。
+    _board_abs = os.path.abspath(board_dir)
+    arch_rows = load_board(os.path.join(
+        os.path.dirname(_board_abs),
+        os.path.basename(_board_abs) + "-archive"))
+    ev["archived_refs"] = sorted({
+        r["ref"] for r in arch_rows if r.get("ref")})
+    ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
+    ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
+                                  if r.get("src")})
+    ev["archived_done"] = {}
+    for r in arch_rows:
+        if (r.get("state") == "done" and r.get("ref")
+                and r.get("kind") not in ("review", "check")):
+            ev["archived_done"][r["ref"]] = max(
+                ev["archived_done"].get(r["ref"], 0), r["id"])
     stamps_dir = args.stamps_dir
     if stamps_dir is None:
         stamps_dir = os.path.join(repo_root, "stamps")

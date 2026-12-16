@@ -10,10 +10,14 @@ decide；大件单 approve 不派 merge-ready 改派 second-review 进
 trpg#410 用户当面指派直合被误判）：豁免合入留痕对账不落
 decide、无痕直合仍落 decide、豁免缺依据指针正门拒绝。
 """
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
+import json
 import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -24,6 +28,7 @@ sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import derive as D  # noqa: E402
 import ghread  # noqa: E402
 import clerk_actions as CA  # noqa: E402
+import clerk_routing as CR  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod_vc", os.path.join(ROOT, "team"))
@@ -466,6 +471,123 @@ class TeamMergeTest(unittest.TestCase):
         self.assertEqual(trace["basis"], basis)
         self.assertEqual(trace["approvers"], [])
         self.assertTrue(D.merge_exempt_valid(trace)[0])
+
+
+class ArchivedLiveEntryTest(unittest.TestCase):
+    """板行 3758 回归：归档后零重落须在 live 入口层成立，
+    不只 plan_merged_verdict_audit 单元层（旧夹具手工注入
+    archived_srcs，漏了 main() 只给 schedule/comment 载入
+    归档集、事件轮对账 ev 无 archived_srcs 的整类失效，
+    实证 3751-3755 与归档行同 src 重落）。
+    五类对账入口（schedule 扫描＋pr-opened/pr-closed/
+    pr-merged/issue-closed 事件轮）同判据：已归档 src 的
+    违规零落行（负例），未归档的新违规仍落 decide（正例）。
+    板行 3760/3764 补：多次归档后同 src 零重落——同一 src
+    先后三行 done 归档（3568->3754->3759 形态）及另两件
+    同 src 多次归档（3598->3752->3761、3604->3751->3762
+    形态）在五类入口仍零重落，不因归档次数/件数失效。
+    """
+
+    HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\t"
+           "ref\ttitle\tupdated\tkind\tsrc\tdue\tholder\tmeta\t"
+           "branch\tnext\two\n")
+
+    def _root(self, tmp):
+        for d in ("board", "board-archive", "stamps"):
+            os.makedirs(os.path.join(tmp, d))
+        with open(os.path.join(tmp, "board", "1.tsv"), "w",
+                  encoding="utf-8") as f:
+            f.write(self.HDR)
+            f.write("1\tbai3\tdoing\t\t\t1\tops#1\t在办\t"
+                    f"{NOW}\t\t\t\t\t\t\t\t\n")
+        # 多次归档：每件 src 各有三行 done 归档（原裁/重复裁/
+        # 再落裁），归档集须整类挡住第四次重落（3760/3764）。
+        archived = [
+            (3568, 512, HEAD), (3754, 512, HEAD), (3759, 512, HEAD),
+            (3598, 515, "e" * 40), (3752, 515, "e" * 40),
+            (3761, 515, "e" * 40),
+            (3604, 516, "f" * 40), (3751, 516, "f" * 40),
+            (3762, 516, "f" * 40),
+        ]
+        for rid, num, head in archived:
+            src = f"merge-audit-muse-ops-{num}-{head[:8]}"
+            with open(os.path.join(tmp, "board-archive",
+                                   f"{rid}.tsv"), "w",
+                      encoding="utf-8") as f:
+                f.write(self.HDR)
+                f.write(f"{rid}\tbai8\tdone\t\t\t2\tops#{num}\t"
+                        f"已裁\t{NOW}\tdecide\t{src}\t\t\t\t\t\t\n")
+        return tmp
+
+    def _events(self, xrepo):
+        repo = {"name": "muse-pings",
+                "full_name": "by940528-sudo/muse-pings"}
+
+        def pr(action, merged):
+            return ("pull_request", {
+                "action": action, "repository": repo,
+                "xrepo": xrepo,
+                "pull_request": {
+                    "number": 999, "state": "closed" if merged
+                    else "open", "merged": merged,
+                    "title": "[bai3] 触发事件", "body": "",
+                    "head": {"sha": "d" * 40},
+                    "base": {"ref": "main"},
+                    "user": {"login": "by940528-sudo"}}})
+
+        return [
+            ("schedule", {"repository": repo, "xrepo": xrepo,
+                          "transfer_files": []}),
+            pr("opened", False),
+            pr("closed", False),
+            pr("closed", True),
+            ("issues", {"action": "closed", "repository": repo,
+                        "xrepo": xrepo,
+                        "issue": {"number": 999, "body": ""}}),
+        ]
+
+    def _run(self, root, event_name, payload):
+        path = os.path.join(root, "event.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = CR.main([
+                "--event-name", event_name,
+                "--event-file", path,
+                "--board-dir", os.path.join(root, "board"),
+                "--stamps-dir", os.path.join(root, "stamps"),
+                "--now", str(NOW), "--dry-run"])
+        self.assertEqual(rc, 0)
+        return out.getvalue()
+
+    def test_archived_src_no_reland_all_entries_new_still_lands(self):
+        # 三件均已多次归档（512/515/516 形态），零重落
+        archived_items = [
+            merged_pr(),
+            merged_pr(number=515, head_sha="e" * 40,
+                      title="[bai12] 已裁件"),
+            merged_pr(number=516, head_sha="f" * 40,
+                      title="[bai12] 已裁件"),
+        ]
+        new_item = merged_pr(number=513, head_sha="c" * 40,
+                             title="[bai4] 新违规")
+        for items, want in ((archived_items, 0),
+                            (archived_items + [new_item], 1)):
+            xrepo = {"muse-ops": {
+                "merged_prs": items, "open_prs": [],
+                "closed_prs": []}}
+            for event_name, payload in self._events(xrepo):
+                with tempfile.TemporaryDirectory() as tmp:
+                    out = self._run(self._root(tmp), event_name,
+                                    payload)
+                hits = [ln for ln in out.splitlines()
+                        if "verdict 链对账违规落 decide" in ln]
+                self.assertEqual(
+                    len(hits), want,
+                    f"{event_name} items={len(items)}: {hits}")
+                if want:
+                    self.assertIn("ops#513", hits[0])
 
 
 if __name__ == "__main__":
