@@ -166,6 +166,24 @@ class WallclockScanTest(unittest.TestCase):
             if expect:
                 self.assertEqual(actions[0]["row"]["owner"], "bai0")
 
+    def test_unlocked_archived_window_by_since(self):
+        # 样本五（by940528-sudo/muse-ops#526 板行 3720）：done 即
+        # 归档后解锁行已归档不再证明处置窗满——按归档留痕时刻
+        # 判窗，窗内不升 bai0、窗满照常升
+        carrier = self._carrier([999])
+        prereq = row(999, ref="ops#99", kind="work", state="done",
+                     title="[实施] 前置")
+        for since, expect in ((NOW - 3600, []),
+                              (NOW - 25 * 3600,
+                               ["wallclock-bai0:muse-ops#10"])):
+            ev = self._ev(self._bai0_issue())
+            ev["archived_srcs"] = ["wallclock-unlocked:muse-ops#10"]
+            ev["archived_src_since"] = {
+                "wallclock-unlocked:muse-ops#10": since}
+            actions = clerk_mod.plan_wallclock_scan(
+                ev, [carrier, prereq], NOW)
+            self.assertEqual(self._row_srcs(actions), expect)
+
     def test_workable_row_escalates_despite_carrier(self):
         # 样本四：有未门控可施工行照常升 bai0，不豁免；
         # 载体从未门控（blocked_by 空）同样照常升
