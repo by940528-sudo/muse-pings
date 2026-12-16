@@ -63,9 +63,17 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import execsnap  # noqa: E402 执行件快照（ops#524）
+if __name__ == "__main__":
+    # 启动快照（ops#524 候选 A）：import 同目录模块前快照
+    # 执行闭包 re-exec，并发 reset 换文件不混载在跑门铃
+    # （本地现算惰性 import worldbuild/derive 同受保护）。
+    _snap_rc = execsnap.reexec(__file__, sys.argv[1:])
+    if _snap_rc is not None:
+        raise SystemExit(_snap_rc)
 import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
 
-DOORBELL_VER = "doorbell-5"  # doorbell-5＝by940528-sudo/muse-ops#310 板行 3392 删除清单第 5 项（恒定间隔：其余恒 15、bai0 恒 45，删 next_interval_min 机算/戳行/机读行，√t 保留路由/claim 门）；doorbell-4＝by940528-sudo/muse-ops#498 陈旧触发腿（world 年龄 >300 秒发 stale-refresh dispatch）；doorbell-3＝by940528-sudo/muse-ops#310 板行 2705 脚本心跳为唯一写戳路径（round_gap/team_ver/rest 打点随心跳迁移，team next 不再写戳）；doorbell-2＝板行 3270 本地现算结果跨进程复用缓存
+DOORBELL_VER = "doorbell-6"  # doorbell-6＝by940528-sudo/muse-ops#524 板行 3657 执行闭包启动快照防混载（execsnap）；doorbell-5＝by940528-sudo/muse-ops#310 板行 3392 删除清单第 5 项（恒定间隔：其余恒 15、bai0 恒 45，删 next_interval_min 机算/戳行/机读行，√t 保留路由/claim 门）；doorbell-4＝by940528-sudo/muse-ops#498 陈旧触发腿（world 年龄 >300 秒发 stale-refresh dispatch）；doorbell-3＝by940528-sudo/muse-ops#310 板行 2705 脚本心跳为唯一写戳路径（round_gap/team_ver/rest 打点随心跳迁移，team next 不再写戳）；doorbell-2＝板行 3270 本地现算结果跨进程复用缓存
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"
 WORLD_BRANCH = "world"
