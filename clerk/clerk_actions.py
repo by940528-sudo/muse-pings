@@ -513,6 +513,16 @@ def plan_blocked(ev, rows, now):
         for w in teamlib.hard_dep_warnings(
                 rows, row.get("title") or "", [int(b["object"])]):
             draft += "\n" + w
+    # 标题门控一致性复核（by940528-sudo/muse-ops#379 方案 C
+    # 板行 3834）：/blocked 改 blocked_by 后同判据复核，只提示
+    # 不回滚文员已登记等待（避免文员链卡死，巡查
+    # title_gate_mismatch 兜底）；判据单点
+    # teamlib.title_gate_errors 与 team add/gate 同调。
+    for err in teamlib.title_gate_errors(
+            rows, row.get("title") or "", new_blocked,
+            kind=row.get("kind") or "", meta=row.get("meta") or ""):
+        draft += ("\n标题门控一致性提示（登记不回滚，请补齐）："
+                  + err)
     return [{"kind": "blocked-row",
              "text": f"行 #{row['id']} 登记合法等待：blocked_by+={b['object']}（到期动作：{b['action']}）",
              "writes": 1, "draft": draft,

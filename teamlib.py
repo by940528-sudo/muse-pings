@@ -138,7 +138,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
-QUERY_SCHEMA_VER = 13    # 13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 14    # 14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -674,6 +674,118 @@ def review_done_block(row, downstream_ids, pr_status):
         f"{row.get('ref')} 的 PR merged 状态未读到——done 将解锁下"
         "游，请先人工核 PR 已合入，未合入先改挂下游承接行"
         "（by940528-sudo/muse-ops#415 裁定）")
+
+
+# ---------- 标题门控与机读门控一致性（by940528-sudo/muse-ops#379
+# 方案 C，板行 3834 池审收敛后实施） ----------
+# 标题已明示的门控声明（前置行号/触发型押后）与机读字段
+# （blocked_by/meta hold）不一致时，行呈现为可认领、认领者按
+# 标题才知要等——登记实证：板行 1621 标题列 1490/1495/1496/
+# 1503 全 done 后而 blocked_by 漏挂 1503；板行 2077 标题
+# 「触发=题库优化完成，未触发不认领」无机读门控。判据唯一正本
+# 在此：team add 落行前、team gate 改后终态、文员 /blocked
+# 登记后（只提示）、teamgraph 巡查存量检出（title_gate_mismatch）
+# 同调，不在各入口复制拼装判读（EXP-0012）。
+# 收敛口径（池审五项）：判读前剥引号段（同 by940528-sudo/
+# muse-ops#509 捕手剥引用口径，另剥行内代码段）；弱触发词
+# （押后/触发=）只认本行自身属性形态（标题起始/顶层声明），
+# kind=decide/check 的描述性提及与广播行豁免，强声明（未触发
+# 不认领等）除引号段外一律生效；标题前置行已终结（done/cancel/
+# 已归档，沿 superseded 链判解同 blocked_resolved）视为已满足
+# 不要求挂 blocked_by（gate 现行硬拒给已 done 行补门控，要求
+# 挂齐终结行会造无解拒绝）；广播行按设计不认领，前置/弱触发
+# 豁免（强声明仍生效）。
+
+_TITLE_GATE_QUOTED_RE = re.compile(
+    r"「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|`[^`\n]*`")
+_TITLE_GATE_ROWLIST = r"板行\s*(\d+(?:\s*[/、,，]\s*\d+)*)"
+_TITLE_GATE_PREREQ_RES = (
+    # 板行 N[/M…] …全 done/done/合入/办结/收口/关单…后
+    # （含「待 …板行 N done 后」「板行 N（…）done 且…后」
+    # 「等板行 N …合入后」与斜杠/顿号行号列）
+    re.compile(_TITLE_GATE_ROWLIST
+               + r"[^，。；]{0,30}?(?:全\s*done|done|合入|办结|收口|关单)"
+                 r"[^，。；]{0,10}?后"),
+    # 等板行 N / 前置：板行 N（无完成词也算前置声明）
+    re.compile(r"(?:等|前置\s*[：:])\s*" + _TITLE_GATE_ROWLIST),
+)
+_TITLE_GATE_STRONG_RE = re.compile(
+    r"未触发不认领|未触发勿认领|未触发不得认领"
+    r"|触发前不认领|触发前勿认领")
+# 弱触发只认标题起始（剥标签后）的自身属性形态，中段描述性
+# 提及不触发；[押后]/[触发…] 标签形态同样锚定标题起始
+# （允许前置其它标签），中段方括号标签是描述性提及不触发
+# （by940528-sudo/muse-pings#203 bai1 changes）。
+_TITLE_GATE_WEAK_RE = re.compile(
+    r"^押后(?=[\s：:，,。；;]|$)|^（押后）|^触发\s*=")
+_TITLE_GATE_WEAK_TAG_RE = re.compile(
+    r"^(?:\[[^\]]*\]\s*)*?\[(?:押后|触发[^\]]*)\]")
+_TITLE_GATE_TAG_RE = re.compile(r"^(?:\[[^\]]*\]\s*)+")
+
+
+def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
+                      archived_ids=()):
+    """标题门控声明与机读门控不一致 -> 错误文案列表（空＝一致）。
+
+    两条：①标题声明前置行号（形态见 _TITLE_GATE_PREREQ_RES）
+    须在 blocked_by 内，缺挂明示缺哪行；已终结/已归档前置
+    （blocked_resolved 沿 superseded 链判解）豁免。②触发型
+    标题（强声明一律、弱触发词只认本行自身属性形态且
+    decide/check/广播豁免）须带机读门控：blocked_by 非空或
+    meta hold 非空（hold 文案含恢复责任人代号由落行端校验，
+    存量 /hold 原因在此只认非空）。rows 为判读时活板行集
+    （终结判读用），archived_ids 为归档行号集。"""
+    text = _TITLE_GATE_QUOTED_RE.sub("", title or "")
+    meta_d = meta if isinstance(meta, dict) else parse_meta(meta or "")
+    broadcast = meta_d.get("broadcast") == "1" or \
+        text.lstrip().startswith(BROADCAST_TITLE_PREFIXES)
+    # blocked_by 元素可能是行号 int 或文员 /blocked 登记的数字
+    # 字符串，统一归一 int 再比对（自由文本门控原样保留，只作
+    # 「带机读门控」判读）。
+    blocked = [int(b.strip().lstrip("#"))
+               if isinstance(b, str)
+               and b.strip().lstrip("#").isdigit()
+               else b for b in (blocked_by or ())]
+    errors = []
+    if not broadcast:
+        want = []
+        for rx in _TITLE_GATE_PREREQ_RES:
+            for m in rx.finditer(text):
+                for part in re.split(r"[/、,，]", m.group(1)):
+                    n = int(part.strip())
+                    if n not in want:
+                        want.append(n)
+        by_id = {r.get("id"): r for r in rows or ()}
+        missing = [n for n in want
+                   if n not in blocked
+                   and not blocked_resolved([n], by_id, archived_ids)]
+        if missing:
+            ids = "、".join(f"#{n}" for n in missing)
+            errors.append(
+                f"标题声明前置板行 {ids} 须挂 blocked_by，当前"
+                "机读门控未挂——落行带 --blocked-by "
+                + ",".join(str(n) for n in missing)
+                + "（存量行用 team gate 补挂），或改标题去掉"
+                "前置声明；前置已终结/已归档自动豁免"
+                "（by940528-sudo/muse-ops#379 方案 C）")
+    strong = bool(_TITLE_GATE_STRONG_RE.search(text))
+    weak = False
+    if not strong and not broadcast and kind not in ("decide", "check"):
+        own = _TITLE_GATE_TAG_RE.sub("", text.lstrip())
+        # 标签形态（[押后]/[触发…]）锚定标题起始（允许前置
+        # 其它标签）在剥标签前判读，起始/顶层声明在剥标签后
+        # 判读；中段描述性提及（含方括号标签）不触发。
+        weak = bool(_TITLE_GATE_WEAK_TAG_RE.search(text.lstrip())
+                    or _TITLE_GATE_WEAK_RE.search(own))
+    if (strong or weak) and not blocked \
+            and not (meta_d.get("hold") or "").strip():
+        errors.append(
+            "触发型标题（未触发不认领/押后/触发=）须带机读门控："
+            "blocked_by 挂触发条件对应行（无对应行先落触发行再"
+            "挂），或 --hold 写明恢复责任人代号兜底；只有标题"
+            "声明的行呈现为可认领（by940528-sudo/muse-ops#379 "
+            "方案 C）")
+    return errors
 
 
 # ---------- git fetch 显式 refspec（唯一实现） ----------

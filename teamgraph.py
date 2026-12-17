@@ -408,6 +408,24 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                      if r["state"] != "done" else ()):
             add("dangling_block", r, f"不存在的行 #{miss}", None,
                 "核对 blocked_by 是否笔误；目标行已归档误删则补行或解门控")
+        # title_gate_mismatch（by940528-sudo/muse-ops#379 方案 C
+        # 板行 3834）：存量未 done 行标题门控声明与机读门控
+        # （blocked_by/hold）不一致——落行端 add/gate 已硬拒新
+        # 增不一致，存量靠巡查同判据检出落 check 行处置。判据
+        # 单点 teamlib.title_gate_errors（引号段/已终结前置/
+        # decide·check 描述性弱触发/广播行豁免同落行端口径，
+        # 防巡查刷误报）。
+        if r["state"] != "done":
+            for err in teamlib.title_gate_errors(
+                    rows, r.get("title") or "",
+                    r.get("blocked_by") or (), kind=r.get("kind") or "",
+                    meta=r.get("meta") or "",
+                    archived_ids=index.get("archived_ids") or ()):
+                add("title_gate_mismatch", r, err, r.get("updated"),
+                    "按标题声明补机读门控（team gate 挂 blocked_by，"
+                    "或 /hold 写明恢复责任人），或确认标题声明已"
+                    "失效后落行说明并关行/取代换行改标题；结论"
+                    "登记 by940528-sudo/muse-ops#379")
         # blocker_idle（ops#261 Phase 0）：被卡行等着、blocker 行却
         # 静默——球在 blocker owner 手里没人催。口径写明：被卡等待
         # 自被卡行 updated 起算、blocker 静默自 blocker 行 updated
@@ -469,6 +487,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     order = {"dispatch_stale": 0,
              "lease_expired": 1, "owner_silent": 2,
              "stale_unblocked": 3, "blocker_idle": 4,
-             "ready_unclaimed": 5, "dangling_block": 6, "cycle": 7}
+             "ready_unclaimed": 5, "dangling_block": 6, "cycle": 7,
+             "title_gate_mismatch": 8}
     out.sort(key=lambda f: (order.get(f["category"], 9), f["row_id"]))
     return out
