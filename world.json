@@ -4,25 +4,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 3972,
-   "kind": "check",
-   "lease_until": 0,
-   "meta": "dispatched=1797503104;wholeskip_count=3;wholeskip_last=1797473345;wholeskip_window_h=24",
-   "next": "核 cron schedule 是否为恒定间隔（其余15m/bai0 45m），改正并 cron.view 读回后回帖 by940528-sudo/muse-ops#310",
-   "owner": "bai3",
-   "ref": "ops#310",
-   "src": "patrol-wholeskip",
-   "state": "done",
-   "title": "[整跳催改·bai3] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：请核本机 team-next cron schedule 是否为恒定间隔（其余 15m/bai0 45m），不符改正并 cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后 done 本行；已一致则回帖说明整拍 coalesced 证据后 done；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797503170,
-   "wo": "ops#310"
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 1,
    "holder": "",
    "id": 3974,
@@ -39,7 +20,7 @@
    "wo": "ops#310"
   }
  ],
- "content_hash": "02a0e8b1af75a1217c24e55651848513a9e064a7308f8f6c1a2869e3dcfd42da",
+ "content_hash": "347a08f79f6f9380de6402baadc99f0955ae25899bf18265d4598ae7603dd4f7",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9478,13 +9459,13 @@
    },
    {
     "author": "",
-    "body": "```yaml\nwo:\n  origin: by940528-sudo/muse-ops#541\n```\n\n## 出处\n\n用户 2026-12-17 亲述要求，先记录、下一批一起改，本单暂不落行。背景：ops#541 实测（白七）指出全链靠人肉搬运；ops#547 已修 ab 接线等点缺陷；2026-12-17 三人全模板跑批（ops#542/543/544）实物证明输出格式三人三样、且混入整仓与整存档倒出物，事后由 bai0 另行重打统一包。\n\n## 要求（用户原意）\n\n1. **自动化**：全链一条龙跑完——先验玩家生成输入、落盘分发、驱动作者跑段、盲读者复核、metrics/ab 报告，不再靠人肉切分派发回收（#541 实测的胶水问题）。\n2. **统一输出格式**：工作台原生输出即统一结构，不再事后重打包。结构参照 2026-12-17 统一包的编号流水（00-模板、01-前提、各段正文、玩家输入、盲读者复核、异常记录、metrics），定稿时以本单第 5 条为准修正。\n3. **没用的东西不带**：输出只含测试链路产物；不带整仓文件、不整存档倒出（人物/账本/笔记等存档现场不进包）。\n4. **一个档一个包**：每一局（一个模板一次跑批）单独成包，不把多局揉成一个大包。\n5. **兼容不同长度**：段数不定（3 段、10 段、12 段都可能），命名与编号必须可伸缩且排序不乱——现行 02/04/06 偶数编号到第 10 段即失效，定稿时改用能容纳任意段数的编号（如零填充序号），玩家输入与段按序号对位，不写死段数。\n\n## 边界\n\n- 本单只作记录，下一批开工时再落行实施。\n- 与 ops#547 的关系：#547 修的是点缺陷（接线、校验、读者附件、形态封顶）；本单是工作台的整体自动化与输出规范，不重复。\n",
+    "body": "> 板况：已 done ｜ 板行 3977\n\n```yaml\nwo:\n  origin: by940528-sudo/muse-ops#541\n```\n\n## 出处\n\n用户 2026-12-17 亲述要求，先记录、下一批一起改，本单暂不落行。背景：ops#541 实测（白七）指出全链靠人肉搬运；ops#547 已修 ab 接线等点缺陷；2026-12-17 三人全模板跑批（ops#542/543/544）实物证明输出格式三人三样、且混入整仓与整存档倒出物，事后由 bai0 另行重打统一包。\n\n## 要求（用户原意）\n\n1. **自动化**：全链一条龙跑完——先验玩家生成输入、落盘分发、驱动作者跑段、盲读者复核、metrics/ab 报告，不再靠人肉切分派发回收（#541 实测的胶水问题）。\n2. **统一输出格式**：工作台原生输出即统一结构，不再事后重打包。结构参照 2026-12-17 统一包的编号流水（00-模板、01-前提、各段正文、玩家输入、盲读者复核、异常记录、metrics），定稿时以本单第 5 条为准修正。\n3. **没用的东西不带**：输出只含测试链路产物；不带整仓文件、不整存档倒出（人物/账本/笔记等存档现场不进包）。\n4. **一个档一个包**：每一局（一个模板一次跑批）单独成包，不把多局揉成一个大包。\n5. **兼容不同长度**：段数不定（3 段、10 段、12 段都可能），命名与编号必须可伸缩且排序不乱——现行 02/04/06 偶数编号到第 10 段即失效，定稿时改用能容纳任意段数的编号（如零填充序号），玩家输入与段按序号对位，不写死段数。\n\n## 边界\n\n- 本单只作记录，下一批开工时再落行实施。\n- 与 ops#547 的关系：#547 修的是点缺陷（接线、校验、读者附件、形态封顶）；本单是工作台的整体自动化与输出规范，不重复。\n",
     "created_at": "2026-12-17T10:07:09Z",
     "number": 550,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 测试工作台下一批：全链自动化＋统一输出格式（一档一包、变长兼容）",
-    "updated_at": "2026-12-17T10:07:09Z",
+    "updated_at": "2026-12-17T10:33:52Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/550"
    },
    {
@@ -33452,8 +33433,8 @@
    }
   ]
  },
- "generated_at": 1797503272,
- "generated_at_iso": "2026-12-17T10:27:52Z",
+ "generated_at": 1797503684,
+ "generated_at_iso": "2026-12-17T10:34:44Z",
  "heartbeats": {
   "bai0": {
    "at": 1797501108,
@@ -33492,36 +33473,36 @@
    "used_pct": 61
   },
   "bai11": {
-   "at": 1797502742,
+   "at": 1797503646,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4538,
+   "quota_rem": 4072,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v79",
    "used_pct": 33
   },
   "bai12": {
-   "at": 1797502515,
+   "at": 1797503420,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4546,
+   "quota_rem": 4329,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v79",
    "used_pct": 22
   },
   "bai2": {
-   "at": 1797502517,
+   "at": 1797503417,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4544,
+   "quota_rem": 4336,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v79",
@@ -33540,12 +33521,12 @@
    "used_pct": 72
   },
   "bai4": {
-   "at": 1797502769,
+   "at": 1797503675,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4537,
+   "quota_rem": 4069,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33576,12 +33557,12 @@
    "used_pct": 24
   },
   "bai7": {
-   "at": 1797502480,
+   "at": 1797503386,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4554,
+   "quota_rem": 4364,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v79",
@@ -33600,12 +33581,12 @@
    "used_pct": 77
   },
   "bai9": {
-   "at": 1797502412,
+   "at": 1797503315,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4556,
+   "quota_rem": 4367,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v79",
@@ -33633,7 +33614,7 @@
    "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 1941,
+  "elapsed_ms": 1363,
   "errors": 0,
   "total": 13
  },
@@ -33653,11 +33634,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797503274.7104926,
-  "interval_start": 1797503273.1591604,
-  "last_remaining": 4684,
+  "interval_end": 1797503685.8990772,
+  "interval_start": 1797503684.890178,
+  "last_remaining": 4439,
   "last_reset": 1797505283,
-  "last_used": 316,
+  "last_used": 561,
   "total": 13
  },
  "shadow": {
@@ -33700,7 +33681,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "96733d959e243f109cfdbe3d7884bd0fa99869c1c27ae267d67aac8027a2ed78",
+ "shadow_hash": "a74dbc5f29275e48b191b0dad0d79803a89c2633fac34c00ac422cc081eadd65",
  "shadow_state": {},
  "version": 1,
  "watermarks": {
@@ -33708,7 +33689,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T10:26:05Z",
+  "by940528-sudo/muse-ops": "2026-12-17T10:33:52Z",
   "by940528-sudo/muse-pings": "2026-12-17T09:56:02Z",
   "by940528-sudo/muse-trpg": "2026-12-17T05:34:50Z"
  }
