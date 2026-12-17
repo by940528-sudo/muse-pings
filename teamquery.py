@@ -14,6 +14,7 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=15（by940528-sudo/muse-ops#549 板行 3973）：zombie_issue finding 增 entity_title，patrol 按单落 pool 收尾行（src=patrol-zombie-issue:<ref>）不再只进聚合巡查行；档案豁免改标题形态判读（teamlib.is_archive_title），子串「档案」误豁免整类修复；行全终结含 cancelled 残留态。
 # QUERY_SCHEMA_VER=14（by940528-sudo/muse-ops#379 板行 3834 方案 C）：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 落行校验同调；引号段/已终结前置/decide·check 描述性弱触发/广播行豁免同落行端口径）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，顺延 14）
 # QUERY_SCHEMA_VER=13（by940528-sudo/muse-ops#379 板行 3832）：stuck 时延预算降级，disclosures 新增 unknown_segments（预算耗尽/在途超时未读段清单，含本地 ages 段）/budget_sec/elapsed_sec/xrepo_degraded；逐 ref 查询面走 teamlib.stuck_gh_query_refs 全 kind（不打掉反向僵尸）；字段只增。
 # QUERY_SCHEMA_VER=12（by940528-sudo/muse-ops#537 板行 3830）：stuck findings 新增 closed_issue_open_rows 类（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行）；stale_unblocked 接 patrol 按行自动落检查行（不再只进聚合巡查行）；板侧 finding 增 ref 字段。
@@ -341,10 +342,10 @@ def fmt_load(res):
 # board_gh_conflict 的 24h 窗（那是逐行判据的关单链宽限，僵尸单
 # 三例 ops#407/#417/#382 均在 24h 内被用户点名，24h 窗等于不报）。
 ZOMBIE_GRACE_SEC = 3 * 3600
-# 档案单按设计常驻（与 clerk 无板行检出 OPS_ISSUE_COVERAGE_EXEMPT
-# 同口径的档案一词）；总单不豁免——spec「禁长流程总单」明示拆分
-# 达成即关，总单板行全 done 仍 open 正是要报的僵尸形态。
-ZOMBIE_EXEMPT_MARKS = ("档案",)
+# 档案单按设计常驻豁免（标题形态判读 teamlib.is_archive_title，
+# 与 clerk 无板行检出同正本；子串含「档案」不豁免，ops#549）；
+# 总单不豁免——spec「禁长流程总单」明示拆分达成即关，总单板行
+# 全 done 仍 open 正是要报的僵尸形态。
 
 # 巡查自动落行 src 前缀（机读标记单一正本在 teamlib，patrol
 # 转引落行、采集器按前缀＋meta.detected_at 按小时复算本检测
@@ -353,6 +354,7 @@ ZOMBIE_EXEMPT_MARKS = ("档案",)
 STALE_ENTITY_SRC_PREFIX = teamlib.STALE_ENTITY_SRC_PREFIX
 CLOSED_ISSUE_SRC_PREFIX = teamlib.CLOSED_ISSUE_SRC_PREFIX
 STALE_ROW_SRC_PREFIX = teamlib.STALE_ROW_SRC_PREFIX
+ZOMBIE_ISSUE_SRC_PREFIX = teamlib.ZOMBIE_ISSUE_SRC_PREFIX
 # 巡查检查行人工 done 后冷却窗（与 stale_entity 同口径）：处置
 # 不更新对象状态，无冷却则检查行一 done 下一巡查即叠新行；
 # done 后静默再满窗仍未消解则再报（新一段）。patrol 自动收尾
@@ -382,10 +384,16 @@ def _patrol_cooled(rows, src, now, basis_epoch=None):
 
 
 def _zombie_findings(snap, now, xrepo, gh_by_ref):
-    """僵尸单（by940528-sudo/muse-ops#379 板行 2365）：issue 仍
-    open、ref 它的板行存在且全部 done、末行 done 超宽限 -> 一单
-    一条 zombie_issue finding，交 patrol 落池 check 行、认领者
-    点开核关闭条件（齐了当场关、未齐落行给责任人）。
+    """僵尸单（by940528-sudo/muse-ops#379 板行 2365，收尾行
+    by940528-sudo/muse-ops#549 板行 3973）：issue 仍 open、ref
+    它的实质板行存在且全部终结（done/cancelled，残留态 cancelled
+    同列终结）、末行终结超宽限 -> 一单一条 zombie_issue
+    finding，交 patrol 按单落池收尾行（src 机读标记见
+    ZOMBIE_ISSUE_SRC_PREFIX，一事一报不重复落行）、认领者点开
+    核关闭条件（齐了当场关、未齐落行给责任人）。收尾行人工
+    done 后冷却窗内不重报（_patrol_cooled，与反向僵尸同口径：
+    判未齐已落行补齐者 done 收尾行后不被下一巡查叠新行，
+    窗满仍 open 再报）。
 
     覆盖整类而非三例：判据按 ref 聚合（不逐行重复报）、不限
     kind（旧判据只认 work/review，ops#407 十六行 kind 为空/
@@ -427,19 +435,25 @@ def _zombie_findings(snap, now, xrepo, gh_by_ref):
     findings = []
     for ref in sorted(open_issues):
         rows = rows_by_ref.get(ref)
-        if not rows or any(r["state"] != "done" for r in rows):
+        if not rows or any(not teamlib.dependency_terminal(r)
+                           for r in rows):
             continue
         title = open_issues[ref]
-        if any(mark in title for mark in ZOMBIE_EXEMPT_MARKS):
+        if teamlib.is_archive_title(title):
             continue
         last_done = max(r.get("updated") or now for r in rows)
         if now - last_done <= ZOMBIE_GRACE_SEC:
             continue  # 关单动作宽限内，不报
+        if _patrol_cooled(snap["all_rows"],
+                          ZOMBIE_ISSUE_SRC_PREFIX + ref, now,
+                          basis_epoch=last_done):
+            continue  # 收尾行已人工处置，冷却内不重报
         findings.append({
             "category": "zombie_issue",
             "row_id": max(r["id"] for r in rows),
             "row_ids": sorted(r["id"] for r in rows),
             "owner": "pool", "ref": ref,
+            "entity_title": title,
             "waiting_on": f"{ref} 板行全 done（{len(rows)} 行）"
                           f"但 issue 仍 open"
                           + (f"「{title[:40]}」" if title else ""),
@@ -645,7 +659,7 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
                 continue
             ref = teamlib.make_ref(repo_full, it["number"])
             title = (it.get("title") or "").strip()
-            if any(mark in title for mark in ZOMBIE_EXEMPT_MARKS):
+            if teamlib.is_archive_title(title):
                 continue
             updated = _iso_epoch(it.get("updated_at"))
             if updated is None:
@@ -656,14 +670,15 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
             if ref in covered_refs:
                 continue
             rows = rows_by_ref.get(ref) or []
-            live = [r for r in rows if r["state"] != "done"]
+            live = [r for r in rows
+                    if not teamlib.dependency_terminal(r)]
             substantive = [r for r in rows
                            if not teamlib.is_patrol_row(r)]
             # 非阻塞判定只看实质活行：本检测检查行本身不算
             # （审查必改 1），否则实质行全转阻塞后 finding 仍
             # 报、ready 检查行永不自动收尾。
             live_sub = [r for r in substantive
-                        if r["state"] != "done"]
+                        if not teamlib.dependency_terminal(r)]
             if any((r.get("src") or "").startswith(
                     "ops-issue-norow-") for r in live):
                 continue  # 已有无板行检查行覆盖，不叠行

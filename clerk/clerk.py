@@ -56,7 +56,7 @@ from clerk_predicates import (  # noqa: E402,F401
     REREVIEW_REQUEST_MARKS, _open_rework_rows, _author_rereview_request, _rework_submitted,
     _rounds_skip_set, _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds,
     _clerk_review_src_pr, _clerk_esc_src_pr, _is_clerk_auto_review_src,
-    OPS_ISSUE_COVERAGE_T0, OPS_ISSUE_COVERAGE_EXEMPT, _iso_epoch,
+    OPS_ISSUE_COVERAGE_T0, _iso_epoch,
     COMMENT_ESCALATION_T0, _ESCALATION_RE, _ESCALATION_DONE_RE, _ESCALATION_NEG_RE,
     _ESCALATION_STRONG_RE, _ESCALATION_DESCRIPTIVE_RE, _NEG_PREFIX, _LANDED_ROW_RE,
     _escalation_hit, _escalation_covered, USER_MENTION_T0, _USER_MENTION_RE,

@@ -921,7 +921,8 @@ def _is_clerk_auto_review_src(src):
 # 裁定口径（ops#84 评论 7617068550；2h 宽限已删并加自销，
 # by940528-sudo/muse-ops#526 板行 3780 裁定评论 7770904485）：
 # 仅 muse-ops、仅 T0 后新建的 open Issue、无对应 ref 板行
-# （任一状态含归档算覆盖）、标题含「总单」或「档案」豁免 ->
+# （任一状态含归档算覆盖）、标题为总单/档案单形态豁免
+# （teamlib.is_standing_title，子串提及不豁免，ops#549）->
 # 检出即建 kind=check 池行（不设宽限窗），幂等；真行出现/
 # 单关闭/标题改豁免后未认领 check 行由扫描自动销（照搬 origin
 # 检查自销模式，clerk_actions.plan_ops_issue_coverage）。
@@ -930,7 +931,6 @@ def _is_clerk_auto_review_src(src):
 OPS_ISSUE_COVERAGE_T0 = 1796984179  # 2026-12-11 19:16 JST
 
 
-OPS_ISSUE_COVERAGE_EXEMPT = ("总单", "档案")
 
 
 # ---------- 二档-B5：拆分/派生/续办单缺 origin 文员落 check 行 ----------
