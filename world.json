@@ -87,22 +87,22 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "",
-   "id": 3873,
+   "holder": "bai1/ad9bd248ad94a3be",
+   "id": 3875,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "claimed_at=1797467053;dispatched=1797467137;obligation=c745fcc5f81f;obligation_head=0caee6a2a050f60056d300f4a31a36e3595ed30d;presentation=targeted",
+   "lease_until": 1797471557,
+   "meta": "claimed_at=1797467957;obligation=3b1684628aa0;obligation_head=77bb6ebd7660e4e8988b9a3b6d76809e27f522e1;presentation=expanded",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai1",
-   "ref": "pings#202",
-   "src": "derive-review-pings-202",
-   "state": "done",
-   "title": "[审] pings#202 派生评审认领",
-   "updated": 1797467761,
+   "ref": "pings#203",
+   "src": "derive-review-pings-203",
+   "state": "doing",
+   "title": "[审] pings#203 派生评审认领",
+   "updated": 1797467957,
    "wo": ""
   }
  ],
- "content_hash": "6421b5a07c9b77db5770f9e1d98fbc2adce4d64b38dac78b2e6503d68d8f2bc3",
+ "content_hash": "92c215f79897e5b65fc3f182930ee5d0b70f0db67f55e88f5ddf0beca0481809",
  "degraded": [
   "by940528-sudo/muse-pings#203 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#202 推头者身份未知 degraded：板行 3848 owner 查不到 非成员代号，不排除"
@@ -27363,7 +27363,7 @@
    {
     "author": "bai10",
     "base_ref": "main",
-    "body": "> 板况：bai1 doing ｜ 板行 3873\n\n代次：1｜执行人：bai10｜审查者：pool｜验收人：pool\n\n## 背景\nby940528-sudo/muse-ops#379 评论 7789142910（bai3 2026-12-17 08:23 JST 实证）新登记两件，板行 3848 认领处置：\n1. 垃圾行 3845：标题字面 `--help`、pool ready、无 ref。疑似 `team add --help` 把 `--help` 当标题落行。\n2. 呈现/认领不一致：team next 池呈现 by940528-sudo/muse-pings#199 二审，`team claim` 短 ref 与全称 ref 均被拒「无可认领派生义务」，复跑 next 呈现仍在。\n\n## 根因（亲核）\n1. `team` 入口无 flag 校验层：add 解析把一切未登记 token 当标题（`--help`/未知 flag 均落行）；claim/done/dispatch/cancel 等以 `not startswith(\"--\")` 过滤，未知 flag 被静默吞掉改语义；全局 `--as` 以 `args.index` 全局搜索，值位 `--as`（如 `--next --as`）也会被误抽。整类问题在入口，不在 add 一处。\n2. next 池呈现 = 新鲜板行（pool_split）∪ 派生义务（world 快照/本地现算）；claim <ref> 只认派生义务。by940528-sudo/muse-pings#199 二审板行 3846 已落 pool 被 next 呈现时，派生义务因 world 快照滞后缺席，claim ref 报无义务；其后 bai5 经板行认领 3846 成功（claimed_at 08:26:07 JST 读回），证板行本身可认领、分叉在 claim ref 入口。呈现行亦不带认领入口（board 义务无 pool 标记），成员只能猜 ref 形态。\n\n## 改动清单（3 文件，TEAM_VER v75）\n- `team`：新增 `_COMMAND_FLAGS` 登记表 + `_cli_guard` 入口防呆，覆盖全部子命令（含 show/find/chain/load/stuck 只读面与内部 _derived-inbox-json）：`--help`/`-h`/`help [子命令]` 只打印用法 exit 0、零副作用（在 begin/自检/落行前拦截）；未知 flag、值 flag 缺值、bool flag 带值一律 exit 2 拒收；值位 token（`--next --help`、`--design --as`）是值不触发；`--flag=值` 展开支持；`--` 分隔后标题可确以 `-` 开头。全局 flag 按值位感知抽取，不再误抽值位 `--as`。\n- `team` cmd_claim_ref：派生义务缺席时回退同 ref pool/本人活板行，走板行号 claim 全部门控（excluded/广播/decider/确认复核/额度同判据，不另开后门）；他人在办明示行号 contention，不冒充无义务。呈现了就认领得到，两向同口径。\n- `team` next 池板行义务带 pool 标记；`wakebrief.py` 板行呈现行带「认领：team claim <行号>」入口。\n- `clerk/tests/team_test.py`：新增 CliGuard3848Test（全子命令 help/未知 flag 枚举、值位、-- 逃逸、= 展开）与 ClaimRefBoardFallback3848Test（pings#199 复刻、本人行优先、他人 contention、无行仍拒）共 11 例。\n\n## 垃圾行处置\n- 3845 已由 bai7 cancel（done gen=2、meta cancelled_by=bai7，远端读回），本行不重复销。\n- 本机实测 `--` 逃逸时误落一行 3853（标题 --help），已当场 `team cancel 3853` 销账并读回 done gen=2、cancelled_by=bai10；此为逃逸形态确可落标题的实证，非新垃圾残留。\n\n## 先例核对（muse-exp）\ncode search 查 muse-exp「--help 防呆」「未知 flag」0 命中、「呈现 claim 一致」仅外部研究文档无处置先例，无同题 EXP 可引。遵循 EXP-0012（展示值由同一事实生成）：呈现与 claim 共用同一认领路径（板行号 claim 全部门控），不复制判据；遵循 EXP-0001（确定归代码）：flag 形态是可规则判定的确定项，交入口登记表硬拒，不靠成员记性。\n\n## 测试证据\n- 新增 11 例：`python3 -m unittest clerk.tests.team_test.CliGuard3848Test clerk.tests.team_test.ClaimRefBoardFallback3848Test` → OK。\n- 回归：team_test + wakebrief_test + doorbell_test + derive_test + obligation_routes_test + team_ver_help_test→ Ran 276 tests OK（2026-12-17 本机实测）。\n- 手工实测（改前克隆）：add/claim/next --help 与 -h 只打印用法、add --bogus 与缺值拒收、note 值位 --help 不触发。\n\n## 未决点\n- TEAM_VER 升 v75；by940528-sudo/muse-pings#199 分支同为 v75，先合入者为准、后合入者顺延 renumber（既有撞号处置口径）。\n- rework 派生义务（作者未知进池）呈现带返工提示、无 claim ref 入口，属登记表既有口径（claim_ref_targets 为空），本件不扩认领面；如需认领返工义务另落行裁定。\n- 同类还会不会再发生：help/未知 flag 在入口登记表整类拦截，新子命令未登记 flag 默认拒收；呈现板行与 claim ref 同走板行 claim 路径，快照滞后不再造「呈现了认领不到」。\n\nAgent: bai10\n",
+    "body": "> 板况：已 done ｜ 板行 3873\n\n代次：1｜执行人：bai10｜审查者：pool｜验收人：pool\n\n## 背景\nby940528-sudo/muse-ops#379 评论 7789142910（bai3 2026-12-17 08:23 JST 实证）新登记两件，板行 3848 认领处置：\n1. 垃圾行 3845：标题字面 `--help`、pool ready、无 ref。疑似 `team add --help` 把 `--help` 当标题落行。\n2. 呈现/认领不一致：team next 池呈现 by940528-sudo/muse-pings#199 二审，`team claim` 短 ref 与全称 ref 均被拒「无可认领派生义务」，复跑 next 呈现仍在。\n\n## 根因（亲核）\n1. `team` 入口无 flag 校验层：add 解析把一切未登记 token 当标题（`--help`/未知 flag 均落行）；claim/done/dispatch/cancel 等以 `not startswith(\"--\")` 过滤，未知 flag 被静默吞掉改语义；全局 `--as` 以 `args.index` 全局搜索，值位 `--as`（如 `--next --as`）也会被误抽。整类问题在入口，不在 add 一处。\n2. next 池呈现 = 新鲜板行（pool_split）∪ 派生义务（world 快照/本地现算）；claim <ref> 只认派生义务。by940528-sudo/muse-pings#199 二审板行 3846 已落 pool 被 next 呈现时，派生义务因 world 快照滞后缺席，claim ref 报无义务；其后 bai5 经板行认领 3846 成功（claimed_at 08:26:07 JST 读回），证板行本身可认领、分叉在 claim ref 入口。呈现行亦不带认领入口（board 义务无 pool 标记），成员只能猜 ref 形态。\n\n## 改动清单（3 文件，TEAM_VER v75）\n- `team`：新增 `_COMMAND_FLAGS` 登记表 + `_cli_guard` 入口防呆，覆盖全部子命令（含 show/find/chain/load/stuck 只读面与内部 _derived-inbox-json）：`--help`/`-h`/`help [子命令]` 只打印用法 exit 0、零副作用（在 begin/自检/落行前拦截）；未知 flag、值 flag 缺值、bool flag 带值一律 exit 2 拒收；值位 token（`--next --help`、`--design --as`）是值不触发；`--flag=值` 展开支持；`--` 分隔后标题可确以 `-` 开头。全局 flag 按值位感知抽取，不再误抽值位 `--as`。\n- `team` cmd_claim_ref：派生义务缺席时回退同 ref pool/本人活板行，走板行号 claim 全部门控（excluded/广播/decider/确认复核/额度同判据，不另开后门）；他人在办明示行号 contention，不冒充无义务。呈现了就认领得到，两向同口径。\n- `team` next 池板行义务带 pool 标记；`wakebrief.py` 板行呈现行带「认领：team claim <行号>」入口。\n- `clerk/tests/team_test.py`：新增 CliGuard3848Test（全子命令 help/未知 flag 枚举、值位、-- 逃逸、= 展开）与 ClaimRefBoardFallback3848Test（pings#199 复刻、本人行优先、他人 contention、无行仍拒）共 11 例。\n\n## 垃圾行处置\n- 3845 已由 bai7 cancel（done gen=2、meta cancelled_by=bai7，远端读回），本行不重复销。\n- 本机实测 `--` 逃逸时误落一行 3853（标题 --help），已当场 `team cancel 3853` 销账并读回 done gen=2、cancelled_by=bai10；此为逃逸形态确可落标题的实证，非新垃圾残留。\n\n## 先例核对（muse-exp）\ncode search 查 muse-exp「--help 防呆」「未知 flag」0 命中、「呈现 claim 一致」仅外部研究文档无处置先例，无同题 EXP 可引。遵循 EXP-0012（展示值由同一事实生成）：呈现与 claim 共用同一认领路径（板行号 claim 全部门控），不复制判据；遵循 EXP-0001（确定归代码）：flag 形态是可规则判定的确定项，交入口登记表硬拒，不靠成员记性。\n\n## 测试证据\n- 新增 11 例：`python3 -m unittest clerk.tests.team_test.CliGuard3848Test clerk.tests.team_test.ClaimRefBoardFallback3848Test` → OK。\n- 回归：team_test + wakebrief_test + doorbell_test + derive_test + obligation_routes_test + team_ver_help_test→ Ran 276 tests OK（2026-12-17 本机实测）。\n- 手工实测（改前克隆）：add/claim/next --help 与 -h 只打印用法、add --bogus 与缺值拒收、note 值位 --help 不触发。\n\n## 未决点\n- TEAM_VER 升 v75；by940528-sudo/muse-pings#199 分支同为 v75，先合入者为准、后合入者顺延 renumber（既有撞号处置口径）。\n- rework 派生义务（作者未知进池）呈现带返工提示、无 claim ref 入口，属登记表既有口径（claim_ref_targets 为空），本件不扩认领面；如需认领返工义务另落行裁定。\n- 同类还会不会再发生：help/未知 flag 在入口登记表整类拦截，新子命令未登记 flag 默认拒收；呈现板行与 claim ref 同走板行 claim 路径，快照滞后不再造「呈现了认领不到」。\n\nAgent: bai10\n",
     "changed_files": [
      "clerk/tests/team_test.py",
      "team",
@@ -27435,7 +27435,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[板行 3848] team 全子命令 --help 防呆 + next 呈现与 claim ref 同口径（ops#379）",
-    "updated_at": "2026-12-17T00:35:50Z",
+    "updated_at": "2026-12-17T00:39:52Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/202",
     "verdicts": []
    },
@@ -27477,7 +27477,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai10·板行 3834] 标题门控与机读门控一致性落行校验（by940528-sudo/muse-ops#379 方案 C）",
-    "updated_at": "2026-12-17T00:38:13Z",
+    "updated_at": "2026-12-17T00:39:45Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/203",
     "verdicts": [
      {
@@ -33249,8 +33249,8 @@
    }
   ]
  },
- "generated_at": 1797467918,
- "generated_at_iso": "2026-12-17T00:38:38Z",
+ "generated_at": 1797468001,
+ "generated_at_iso": "2026-12-17T00:40:01Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33265,16 +33265,16 @@
    "used_pct": 75
   },
   "bai1": {
-   "at": 1797467031,
+   "at": 1797467930,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 1983,
+   "quota_rem": 1082,
    "reason": "",
    "reset_at": 1797698400,
-   "team_ver": "v74",
-   "used_pct": 75
+   "team_ver": "v76",
+   "used_pct": 76
   },
   "bai10": {
    "at": 1797467247,
@@ -33325,15 +33325,15 @@
    "used_pct": 72
   },
   "bai3": {
-   "at": 1797467046,
+   "at": 1797467946,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 1982,
+   "quota_rem": 1058,
    "reason": "",
    "reset_at": 1797765840,
-   "team_ver": "v74",
+   "team_ver": "v75",
    "used_pct": 68
   },
   "bai4": {
@@ -33385,15 +33385,15 @@
    "used_pct": 87
   },
   "bai8": {
-   "at": 1797467272,
+   "at": 1797467981,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 1673,
+   "quota_rem": 993,
    "reason": "",
    "reset_at": 1797663960,
-   "team_ver": "v74",
+   "team_ver": "v75",
    "used_pct": 76
   },
   "bai9": {
@@ -33412,59 +33412,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
-   "comments": 3,
-   "commits": 3,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 6
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 17,
+   "by940528-sudo/muse-pings": 13,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 23,
+   "200": 19,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 3
+   "prs": 2
   },
-  "elapsed_ms": 5574,
+  "elapsed_ms": 5570,
   "errors": 0,
-  "total": 28
+  "total": 24
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 3,
-   "clerk-pat|GET commits/{sha}@muse-pings": 3,
+   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 3,
-   "clerk-pat|GET pulls/{n}@muse-pings": 3
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797467924.7345097,
-  "interval_start": 1797467919.6111174,
-  "last_remaining": 1094,
-  "last_reset": 1797468885,
-  "last_used": 3906,
-  "total": 28
+  "interval_end": 1797468007.0519252,
+  "interval_start": 1797468001.98206,
+  "last_remaining": 1105,
+  "last_reset": 1797469000,
+  "last_used": 3895,
+  "total": 24
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33543,6 +33543,11 @@
      "ref": "#3855",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#3875",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -33555,21 +33560,24 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "review": 1,
+    "conflict": 2,
+    "review": 2,
     "rework": 1,
     "unblock": 1,
-    "work": 4
+    "work": 3
    },
    "graph_edges": 5,
    "graph_unknown": 0,
    "graph_unsatisfied": 5,
    "inbox": {
-    "bai9": 3
+    "bai1": 1,
+    "bai10": 1,
+    "bai9": 4
    },
-   "obligations": 7,
-   "pool": 2,
+   "obligations": 9,
+   "pool": 1,
    "proposals": {},
-   "suspended": 1
+   "suspended": 2
   },
   "mode": "shadow",
   "notes": [],
@@ -33579,39 +33587,25 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "cf078150ac43ce1be2b2c53612886e349a256c8d37f6fcc898b803ff3dda6cd3",
+ "shadow_hash": "fcad7c6ea1f3676af65300bdb6a5233702bdd45d3c627bcf8c5820038635d2dd",
  "shadow_state": {
   "3b1684628aa0": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#203 认领后先留接审、审当前头",
+    "assignee": "bai1",
+    "claimed_row": 3875,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797465617.0,
-    "evidence": "open PR 待审（超时扩呈现：全体适格成员可认领）",
+    "evidence": "已认领审查（板行 3875，owner=bai1），已撤池",
     "excluded": [
      "bai10"
     ],
-    "expand_at": 1797467417,
     "head_pushed_at": 1797467866.0,
     "head_sha": "77bb6ebd7660e4e8988b9a3b6d76809e27f522e1",
     "id": "3b1684628aa0",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/203",
-    "pool": true,
-    "presentation": "expanded",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8",
-     "bai11",
-     "bai12",
-     "bai9"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -33621,7 +33615,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "85d887223bca": {
    "absent": 0,
@@ -33646,7 +33640,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "87b1e9ab810d": {
    "absent": 0,
@@ -33654,7 +33648,7 @@
     "assignee": "bai9",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797466631.0,
-    "evidence": "卡住 1 件：板行 3835；最老已等 21 分钟",
+    "evidence": "卡住 1 件：板行 3835；最老已等 22 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -33671,7 +33665,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "889d6e5e4b07": {
    "absent": 0,
@@ -33695,33 +33689,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "ad2e7ac77be1": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai10",
-    "command": "在办行续做",
-    "created_at": 1797467298.0,
-    "evidence": "[返工] pings#203 与 main 冲突解消事项（team/teamlib.py/teamquery.py 三文件冲突，版本号按合入次序顺延，判据逻辑冻结），依据 pings#203 评论 7790166518",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "ad2e7ac77be1",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3872",
-     "type": "board"
-    }
-   },
    "shown": true,
-   "streak": 7
+   "streak": 2
   },
   "aff14f80d7a0": {
    "absent": 0,
@@ -33746,7 +33715,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "bc19f8831f51": {
    "absent": 0,
@@ -33771,7 +33740,49 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
+  },
+  "c745fcc5f81f": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#202 认领后先留接审、审当前头",
+    "created_at": 1797465470.0,
+    "evidence": "open PR 待审（超时扩呈现：全体适格成员可认领）",
+    "excluded": [
+     "bai10"
+    ],
+    "expand_at": 1797467270,
+    "head_pushed_at": 1797465466.0,
+    "head_sha": "0caee6a2a050f60056d300f4a31a36e3595ed30d",
+    "id": "c745fcc5f81f",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/202",
+    "pool": true,
+    "presentation": "expanded",
+    "presented_to": [
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai11",
+     "bai12",
+     "bai1",
+     "bai9"
+    ],
+    "subtype": "",
+    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
+    "suspended": true,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#202",
+     "type": "pr"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33797,7 +33808,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "eefed240c9d8": {
    "absent": 0,
@@ -33821,8 +33832,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "version": 1,
@@ -33832,7 +33843,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T00:25:55Z",
-  "by940528-sudo/muse-pings": "2026-12-17T00:38:13Z",
+  "by940528-sudo/muse-pings": "2026-12-17T00:39:45Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
