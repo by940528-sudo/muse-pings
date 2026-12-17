@@ -20,7 +20,7 @@
    "wo": ""
   }
  ],
- "content_hash": "74a1143ecf7dbe4535f1a293d57393260440dd4188039e6ce9715b0c1ede5cd4",
+ "content_hash": "218bf034969244031c596dbee183f5f4d0f6f5c4e33e45c6b652b130c7710961",
  "degraded": [],
  "facts": {
   "branches": [
@@ -3316,6 +3316,12 @@
     "branch": "work/bai8/3878-fetch-ref-status-test",
     "head_pushed_at": "2026-12-17T01:12:46Z",
     "head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai8/3988-wholeskip-wording",
+    "head_pushed_at": "2026-12-17T15:02:40Z",
+    "head_sha": "c335880d823190558ffa0f9f6b641a3fb4f04724",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -27537,6 +27543,54 @@
     ]
    },
    {
+    "author": "",
+    "base_ref": "main",
+    "body": "## 背景\n\n板行 3988（ref by940528-sudo/muse-ops#310）：bai3 板行 3987 证据帖（ops#310 评论 7809543458）显示 cron.view 为恒定 15m、cron.runs 近 120 轮相邻 scheduled_for 全为 900s，但 patrol 仍检出 24h 内整跳 3 次落催改行。两套口径看似矛盾，需核清并避免同类催改行反复生成时文案误导。\n\n## 核查结论（本轮读回）\n\n- bai3 戳序列（stamps 分支历史，wholeskip.load_stamp_history 现算）：2026-12-17 00:09、00:24、00:39、01:09、01:24、02:09 JST，00:54、01:39、01:54 三拍无戳，epoch 间隔与 round_gap 一致为 1801/1796/2699s，patrol 判定本身无误。\n- 与 bai3 的 cron.runs 证据合看：调度每 900s 照常触发，缺的是心跳戳——成因是轮次已触发但心跳未落戳（门铃执行前失败或心跳写失败），既非 schedule 不符，也非整拍 coalesced。\n- 现行 wholeskip 行文案只有二分（改 schedule／已一致则说明 coalesced 证据），装不下第三类成因，成员只能硬套 coalesced 或反复核 schedule，冷却过后同类行还会再落。\n\n## 改动\n\n- wholeskip.py 模块说明：整跳成因改为三类（coalesced／schedule 不符／心跳未落戳），注明 patrol 看不到成员本机 cron.runs、区分靠成员回帖证据、文案不预设成因。\n- row_title 与 apply_rows 的 next：schedule 已一致时证据项改为 cron.runs 相邻 scheduled_for 间隔与失败轮计数，coalesced 与心跳未落戳按证据区分。\n- 判定口径不变：classify_gap/detect/阈值/冷却未动，整跳仍计头条。\n- clerk/tests/wholeskip_test.py 新增 RowTitleTest 锁定第三分支文案。\n\n## 验收\n\n- python3 clerk/tests/wholeskip_test.py：9 tests OK。\n- python3 clerk/tests/patrol_test.py：通过（exit 0）。\n\n## 未决点\n\n- 心跳未落戳的当轮根因（执行风险拦截 vs 写失败 403）在 patrol 侧不可见，本 PR 只修文案口径；若后续同类行证据显示写失败占比高，再另行评估 write_heartbeat 对 403 的重试。\n",
+    "changed_files": [
+     "clerk/tests/wholeskip_test.py",
+     "wholeskip.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-17T15:02:53Z",
+      "conclusion": "",
+      "head_sha": "c335880d823190558ffa0f9f6b641a3fb4f04724",
+      "id": 154409037794,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50083152315/job/154409037794"
+     },
+     {
+      "at": "2026-12-17T15:02:53Z",
+      "conclusion": "",
+      "head_sha": "c335880d823190558ffa0f9f6b641a3fb4f04724",
+      "id": 154409037740,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50083152323/job/154409037740"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "c335880d823190558ffa0f9f6b641a3fb4f04724",
+    "created_at": "2026-12-17T15:02:44Z",
+    "head_branch": "work/bai8/3988-wholeskip-wording",
+    "head_pushed_at": "2026-12-17T15:02:40Z",
+    "head_pusher": "bai8",
+    "head_sha": "c335880d823190558ffa0f9f6b641a3fb4f04724",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 206,
+    "repo": "by940528-sudo/muse-pings",
+    "state": "open",
+    "title": "[wholeskip] 整跳催改文案补心跳未落戳分支（板行 3988）",
+    "updated_at": "2026-12-17T15:02:44Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/206",
+    "verdicts": []
+   },
+   {
     "author": "bai2",
     "base_ref": "main",
     "created_at": "2026-12-07T10:22:32Z",
@@ -33488,8 +33542,8 @@
    }
   ]
  },
- "generated_at": 1797519628,
- "generated_at_iso": "2026-12-17T15:00:28Z",
+ "generated_at": 1797519783,
+ "generated_at_iso": "2026-12-17T15:03:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1797517316,
@@ -33540,24 +33594,24 @@
    "used_pct": 33
   },
   "bai12": {
-   "at": 1797518766,
+   "at": 1797519726,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4269,
+   "quota_rem": 4966,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v79",
    "used_pct": 22
   },
   "bai2": {
-   "at": 1797518757,
+   "at": 1797519643,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4272,
+   "quota_rem": 4970,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v79",
@@ -33650,51 +33704,60 @@
  },
  "rest": {
   "by_kind": {
+   "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 2,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 8,
+   "200": 13,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 2456,
+  "elapsed_ms": 3961,
   "errors": 0,
-  "total": 13
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797519631.2123666,
-  "interval_start": 1797519629.5198753,
-  "last_remaining": 4987,
-  "last_reset": 1797522923,
-  "last_used": 13,
-  "total": 13
+  "interval_end": 1797519787.5327652,
+  "interval_start": 1797519784.0456622,
+  "last_remaining": 4368,
+  "last_reset": 1797519908,
+  "last_used": 632,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33740,7 +33803,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "57d51900acfe03c1874efcd803f148d1f295d0219de74c259f1763802d4d2dd2",
+ "shadow_hash": "7b9a93aaa4e79a4986345c439e996083826b3047396a9d79a23a058b57e184ba",
  "shadow_state": {
   "718309b23292": {
    "absent": 0,
@@ -33765,7 +33828,44 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
+  },
+  "f45e5be16446": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#206 认领后先留接审、审当前头",
+    "created_at": 1797519764.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai8"
+    ],
+    "expand_at": 1797521564,
+    "head_pushed_at": 1797519760.0,
+    "head_sha": "c335880d823190558ffa0f9f6b641a3fb4f04724",
+    "id": "f45e5be16446",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/206",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#206",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "version": 1,
@@ -33775,7 +33875,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T14:42:03Z",
-  "by940528-sudo/muse-pings": "2026-12-17T09:56:02Z",
+  "by940528-sudo/muse-pings": "2026-12-17T15:02:44Z",
   "by940528-sudo/muse-trpg": "2026-12-17T12:20:22Z"
  }
 }
