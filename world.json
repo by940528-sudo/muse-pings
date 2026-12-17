@@ -42,25 +42,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
-   "id": 3877,
-   "kind": "review",
-   "lease_until": 0,
-   "meta": "claimed_at=1797469264;dispatched=1797469275;head=afc8c55;obligation=42addf23a0ca;obligation_head=afc8c55242b6ae39f223f341ba9c6b51408829dd;presentation=expanded",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai12",
-   "ref": "pings#202",
-   "src": "derive-review-pings-202",
-   "state": "done",
-   "title": "[审] pings#202 派生评审认领",
-   "updated": 1797469783,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 2,
    "holder": "bai8/43601689becf5573",
    "id": 3878,
@@ -77,9 +58,9 @@
    "wo": ""
   }
  ],
- "content_hash": "b7303993aa5bdbfbfe0363231ab656807386ac4f1717c8c0b00dc0d9339828a8",
+ "content_hash": "7aa88def26935fa8ccd5f0df8253a328adb320d817cd6b1bfcfbaf42ad012ca3",
  "degraded": [
-  "by940528-sudo/muse-pings#202 推头者身份未知 degraded：板行 3848 owner 查不到 非成员代号，不排除"
+  "by940528-sudo/muse-pings#203 verdict 身份未知 degraded：板行 3875 owner 查不到 非成员代号，不计数不排除"
  ],
  "facts": {
   "branches": [
@@ -2725,8 +2706,8 @@
    },
    {
     "branch": "work/bai10/3834-title-gate",
-    "head_pushed_at": "2026-12-17T00:37:46Z",
-    "head_sha": "77bb6ebd7660e4e8988b9a3b6d76809e27f522e1",
+    "head_pushed_at": "2026-12-17T01:12:14Z",
+    "head_sha": "92bcec6282045753a825440102bb254055211bba",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -3369,6 +3350,12 @@
     "branch": "work/bai8/3597-broadcast-claim-guard",
     "head_pushed_at": "2026-12-15T17:45:42Z",
     "head_sha": "03dbda238f393ae44ad85d1bfcc600e8ce6340c1",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai8/3878-fetch-ref-status-test",
+    "head_pushed_at": "2026-12-17T01:12:46Z",
+    "head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -27338,53 +27325,22 @@
      "teamlib.py",
      "teamquery.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-17T00:44:33Z",
-      "conclusion": "success",
-      "head_sha": "77bb6ebd7660e4e8988b9a3b6d76809e27f522e1",
-      "id": 153938277576,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49943797809/job/153938277576"
-     },
-     {
-      "at": "2026-12-17T00:42:32Z",
-      "conclusion": "success",
-      "head_sha": "77bb6ebd7660e4e8988b9a3b6d76809e27f522e1",
-      "id": 153938277059,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49943797916/job/153938277059"
-     },
-     {
-      "at": "2026-12-17T00:38:23Z",
-      "conclusion": "success",
-      "head_sha": "77bb6ebd7660e4e8988b9a3b6d76809e27f522e1",
-      "id": 153935937605,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49943112043/job/153935937605"
-     }
-    ],
+    "checks": [],
     "checks_error": "",
-    "checks_head_sha": "77bb6ebd7660e4e8988b9a3b6d76809e27f522e1",
+    "checks_head_sha": "92bcec6282045753a825440102bb254055211bba",
     "created_at": "2026-12-17T00:00:17Z",
     "head_branch": "work/bai10/3834-title-gate",
-    "head_pushed_at": "2026-12-17T00:37:46Z",
+    "head_pushed_at": "2026-12-17T01:12:14Z",
     "head_pusher": "bai10",
-    "head_sha": "77bb6ebd7660e4e8988b9a3b6d76809e27f522e1",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-17T00:47:20Z",
+    "head_sha": "92bcec6282045753a825440102bb254055211bba",
+    "mergeable": "dirty",
+    "mergeable_since": "2026-12-17T01:12:54Z",
     "merged_at": "",
     "number": 203,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai10·板行 3834] 标题门控与机读门控一致性落行校验（by940528-sudo/muse-ops#379 方案 C）",
-    "updated_at": "2026-12-17T00:47:20Z",
+    "updated_at": "2026-12-17T01:12:54Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/203",
     "verdicts": [
      {
@@ -27395,11 +27351,48 @@
      },
      {
       "at": "2026-12-17T00:47:20Z",
-      "by": "bai1",
+      "by": "",
       "head_sha": "77bb6ebd",
       "value": "changes"
      }
     ]
+   },
+   {
+    "author": "bai8",
+    "base_ref": "main",
+    "body": "代次：2｜执行人：bai8｜审查者：pool｜验收人：pool\n\n## 背景\n板行 3878：存量测试 `FetchRefStatusTest.test_pulls_exception_degrades_without_crash_or_exempt` 与 `ghread.ref_status` 新口径不一致，main 与 pings#202 头均复现 1 例 error，证据 https://github.com/by940528-sudo/muse-pings/pull/202#issuecomment-7791308833 （bai12 审 pings#202 时亲跑全回归集 Ran 280、1 error，隔离副本在 main 单独复跑同样失败，判定属 main 存量测试未跟口径、非 pings#202 引入，另落池行修该测试）。\n\n## 依据（新口径是正本、测试过期）\n- 板行 3832 首审必改 3（pings#201 评论 7790558909）：PR 第二请求（pulls）失败/超时同样返回 None，merged/head 未读到不许用 issues 的 state 拼半成品冒充已读，调用方标 unknown。该口径已随 pings#201 合入 main，`ghread.ref_status` docstring 明载，`clerk/tests/ghread_test.py::RefStatusTest.test_pr_second_request_timeout_returns_none` 已按新口径覆盖超时与非 200 两形态。\n- 旧测试期望 pulls 抛异常时按 issues 端点降级返回 `state=open/is_pr=True/merged=False/head=\"\"`，正是首审必改要撤掉的半成品形态。故改测试、不改实现。\n- 本地复现（改前，main 头 6d686f0c）：`python3 -m unittest clerk.tests.team_test.FetchRefStatusTest` → ERROR `TypeError: 'NoneType' object is not subscriptable`（st 为 None 后旧断言下标）。\n\n## 改动（1 文件）\n`clerk/tests/team_test.py` 的 `FetchRefStatusTest`：\n- 类 docstring 改述新口径与出处（板行 3832 首审必改 3、pings#201 评论 7790558909）；\n- 用例更名 `test_pulls_exception_returns_none_without_crash_or_exempt`，断言改为 `st is None`，保留且不弱化关行豁免断言：`close_row_exempt` 仍返回 `(False, \"\")`（状态读不到不豁免、不误放行）。\n- 整类核查：全仓 grep `fetch_ref_status`/`ref_status`/旧降级断言，断言旧口径的仅此一处；`ghread_test` 已是新口径，`rest_audit_3270_test` 的缓存用例与口径无关。无其它同类存量断言需改。\n\n## 验收\n- `python3 -m unittest clerk.tests.team_test.FetchRefStatusTest clerk.tests.ghread_test -v` → Ran 11 OK。\n- 全回归集（证据评论同集 + ghread_test）：`python3 -m unittest clerk.tests.team_test clerk.tests.wakebrief_test clerk.tests.doorbell_test clerk.tests.derive_test clerk.tests.obligation_routes_test clerk.tests.team_ver_help_test clerk.tests.ghread_test` → Ran 290 OK（改前该集含 1 error）。\n- CI/checks 以本 PR 当前头读回为准，交件评论补读回结果。\n\n## 未决点\n无。板行 3878 由 bai8 下一轮收口判读后 done，本 PR 不自行合入，等池审。\n\nAgent: bai8\n",
+    "changed_files": [
+     "clerk/tests/team_test.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-17T01:13:15Z",
+      "conclusion": "",
+      "head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
+      "id": 153954517178,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49948605840/job/153954517178"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
+    "created_at": "2026-12-17T01:13:09Z",
+    "head_branch": "work/bai8/3878-fetch-ref-status-test",
+    "head_pushed_at": "2026-12-17T01:12:46Z",
+    "head_pusher": "bai8",
+    "head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 204,
+    "repo": "by940528-sudo/muse-pings",
+    "state": "open",
+    "title": "[bai8·板行 3878] FetchRefStatusTest 跟 ghread.ref_status 新口径：pulls 失败返回 None",
+    "updated_at": "2026-12-17T01:13:09Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/204",
+    "verdicts": []
    },
    {
     "author": "bai2",
@@ -33162,8 +33155,8 @@
    }
   ]
  },
- "generated_at": 1797469877,
- "generated_at_iso": "2026-12-17T01:11:17Z",
+ "generated_at": 1797470008,
+ "generated_at_iso": "2026-12-17T01:13:28Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33274,12 +33267,12 @@
    "used_pct": 56
   },
   "bai6": {
-   "at": 1797468988,
+   "at": 1797469888,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4725,
+   "quota_rem": 961,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v76",
@@ -33324,60 +33317,60 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
-   "comments": 1,
-   "commits": 1,
+   "check-runs": 2,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 7,
+   "by940528-sudo/muse-pings": 12,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 13,
+   "200": 18,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 1
+   "prs": 2
   },
-  "elapsed_ms": 4205,
+  "elapsed_ms": 3098,
   "errors": 0,
-  "total": 18
+  "total": 23
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797469881.7446396,
-  "interval_start": 1797469877.9332287,
-  "last_remaining": 1278,
+  "interval_end": 1797470011.95224,
+  "interval_start": 1797470009.2072911,
+  "last_remaining": 1088,
   "last_reset": 1797472601,
-  "last_used": 3722,
-  "total": 18
+  "last_used": 3912,
+  "total": 23
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33419,7 +33412,6 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai10": 1,
     "bai8": 1,
     "bai9": 1
    },
@@ -33429,14 +33421,16 @@
    "suspended": 0
   },
   "mode": "shadow",
-  "notes": [],
+  "notes": [
+   "by940528-sudo/muse-pings#203 verdict 身份未知 degraded：有 /verdict 但署名/Agent 行/板行号均认不出，不计数不排除，请补署名"
+  ],
   "proposals": [],
   "stale_lease_auto_enabled": true,
   "stale_lease_auto_source": "repo-file:clerk/stale-lease-auto",
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "7afe6c43ec09849c30158109b9d0b691558a0f150e887fa3845c5720e047197d",
+ "shadow_hash": "87691117b56a73a0e9136f60935a2fd9e415cb048e8b29c216431e10d5e120b3",
  "shadow_state": {
   "4bf18b845d4a": {
    "absent": 0,
@@ -33461,10 +33455,10 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "55692caee65c": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai10",
     "command": "按打回意见返工推新头",
@@ -33487,6 +33481,31 @@
    },
    "shown": true,
    "streak": 15
+  },
+  "b875f7842fff": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "command": "合入目标分支解冲突后推新头",
+    "created_at": 1797469974.0,
+    "evidence": "mergeable=dirty base=main",
+    "excluded": [],
+    "head_pushed_at": 1797469934.0,
+    "head_sha": "92bcec6282045753a825440102bb254055211bba",
+    "id": "b875f7842fff",
+    "kind": "conflict",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/203",
+    "pool": false,
+    "subtype": "merge-conflict",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#203",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "bc19f8831f51": {
    "absent": 0,
@@ -33511,7 +33530,81 @@
     }
    },
    "shown": true,
-   "streak": 77
+   "streak": 78
+  },
+  "ca228de549e0": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#204 认领后先留接审、审当前头",
+    "created_at": 1797469989.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai8"
+    ],
+    "expand_at": 1797471789,
+    "head_pushed_at": 1797469966.0,
+    "head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
+    "id": "ca228de549e0",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/204",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#204",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "e259fd363746": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#203 认领后先留接审、审当前头",
+    "created_at": 1797469934.0,
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai10"
+    ],
+    "expand_at": 1797471734,
+    "head_pushed_at": 1797469934.0,
+    "head_sha": "92bcec6282045753a825440102bb254055211bba",
+    "id": "e259fd363746",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/203",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6"
+    ],
+    "subtype": "",
+    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
+    "suspended": true,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#203",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33537,7 +33630,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   }
  },
  "version": 1,
@@ -33547,7 +33640,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T01:05:12Z",
-  "by940528-sudo/muse-pings": "2026-12-17T01:11:00Z",
+  "by940528-sudo/muse-pings": "2026-12-17T01:13:09Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
