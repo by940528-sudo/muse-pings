@@ -330,6 +330,64 @@ class ZombieIssueTest(unittest.TestCase):
 
 
 
+class StuckBudgetDisclosureTest(unittest.TestCase):
+    """时延预算降级披露（ops#379 板行 3832）：unknown_segments
+    恒 present，文本明示未读不当干净，本地段先行呈现。"""
+
+    def test_unknown_segments_disclosed_not_clean(self):
+        snap = snap_of([])
+        res = teamquery.stuck_result(
+            snap, NOW, ages={}, xrepo={}, gh_by_ref={},
+            unknown_segments=["xrepo:muse-ops", "ref:ops#1"],
+            budget_sec=55, elapsed_sec=55.04)
+        d = res["disclosures"]
+        self.assertEqual(d["unknown_segments"],
+                         ["xrepo:muse-ops", "ref:ops#1"])
+        self.assertEqual(d["budget_sec"], 55)
+        self.assertEqual(d["elapsed_sec"], 55.0)
+        text = "\n".join(teamquery.fmt_stuck(res))
+        self.assertIn("unknown", text)
+        self.assertNotIn("都干净", text)
+
+    def test_all_kind_ref_budget_unknown_and_closed_read(self):
+        # 首审必改 1：查询面全 kind（check/decide），预算耗尽
+        # 时 ref 进 unknown_segments 且 gh_unknown 计数；未耗尽
+        # 读到已关单时 closed_issue_open_rows 照常判读。
+        rows = [mkrow(1, state="ready", ref="ops#310", kind="check"),
+                mkrow(2, state="doing", ref="ops#310", kind="decide")]
+        self.assertEqual(teamlib.stuck_gh_query_refs(rows),
+                         ["ops#310"])
+        snap = snap_of(rows)
+        res = teamquery.stuck_result(
+            snap, NOW, ages={}, xrepo={},
+            gh_by_ref={"ops#310": None},
+            unknown_segments=["local:ages", "ref:ops#310"],
+            budget_sec=5, elapsed_sec=5.0)
+        self.assertEqual(res["disclosures"]["unknown_segments"],
+                         ["local:ages", "ref:ops#310"])
+        self.assertEqual(res["disclosures"]["gh_unknown_refs"], 1)
+        self.assertNotIn("closed_issue_open_rows",
+                         [f["category"] for f in res["findings"]])
+        res = teamquery.stuck_result(
+            snap, NOW, ages={}, xrepo={},
+            gh_by_ref={"ops#310": {"state": "closed", "title": "总单",
+                                   "merged": False, "is_pr": False,
+                                   "closed_at": ""}},
+            unknown_segments=[], budget_sec=55, elapsed_sec=1.0)
+        closed = [f for f in res["findings"]
+                  if f["category"] == "closed_issue_open_rows"]
+        self.assertEqual(len(closed), 1)
+        self.assertEqual(closed[0]["row_ids"], [1, 2])
+
+    def test_no_unknown_empty_list_and_local_segment(self):
+        snap = snap_of([])
+        res = teamquery.stuck_result(snap, NOW, ages={})
+        self.assertEqual(res["disclosures"]["unknown_segments"], [])
+        local = "\n".join(teamquery.fmt_stuck(res, local_only=True))
+        self.assertIn("本地板面段", local)
+        self.assertIn("跨仓段进行中", local)
+
+
 class ClosedIssueOpenRowsTest(unittest.TestCase):
     """反向僵尸（ops#537 板行 3830）：issue 已 closed 名下仍有
     open 实质行。实例形态 muse-ops#310 关单时 7 行还 open。"""
