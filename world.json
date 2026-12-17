@@ -20,7 +20,7 @@
    "wo": "ops#310"
   }
  ],
- "content_hash": "aa389e4d28e3367e9366d720ebf0e91d1bdc20076d02782be02f8d2db0f20efc",
+ "content_hash": "0fb430ff8999a88d6a1a50c7f5c8c0e35ef85ac84d300724caed3dc19c4fa156",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9420,13 +9420,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：已 done ｜ 板行 3935\n\n出处（裁定帖，开工前先读全文）：https://github.com/by940528-sudo/muse-ops/issues/541#issuecomment-7794716563\n实测报告：https://github.com/by940528-sudo/muse-ops/issues/541#issuecomment-7794270384\n\n## 任务\n\n按裁定帖修测试工作台（muse-trpg dev：`game/src/playtest.ts`＋`tools/playtest/`），分首单与后续单两阶段、顺序执行，目标分支 muse-trpg `dev`，PR 向 dev 池审（审查非作者、验收复测非 bai12）。\n\n### 首单（P0/P1 数据可信性）\n\n1. ab CLI 复述接线：玩家输入传给 `summarizeSide` 并与段落同序对应；无输入时复述行显示「未测」不得显示 0；夹具复现实测型场景（带输入复述段数与库函数一致）。\n2. 静默错误整类校验：ab 段数不等/目录为空、player-check 空文件、`--seeds 0`/非数字均报错且退出码非 0；段落文件自然序排序。每种输入一例测试。\n3. `buildReaderPrompt` 带前提/人物档案/玩家初始设定附件（口径同 `复核.md`），缺项时提示内明示缺项；单测覆盖。\n4. ab 报告增加末句「是……还是……？」式选择句段数计数（只报事实、不做语义判断）；夹具验收。\n\n### 后续单（P2/P3，首单合入 dev 后开工）\n\n1. 目标字数形态封顶：每形态上限、多步保底让位于原型合理上限；数值依据在 PR 内逐项说明；种子扫描断言无目标超形态上限。\n2. 口癖提示约束（偶尔出现、不逐字贴头尾）；player-check 补形态覆盖与目标达成率；对话占比口径明示或改按引号内字数计。\n3. CLI 落盘与入口：player-prompts `--out`＋回收格式（支持多行）、盲读者/计划判官/metrics CLI 入口、turn/模板/原型种子区间/`--screen-file`、README 同步；验收为按 README 走小链无需自写脚本。\n\n## 明确不做\n\n驱动/派发编排（第二层另行裁定）；不改模板年龄与世界观数值；不改生产复核卡内容；metrics 不加语义判断；不在本单扩跑批样本（跑批见 by940528-sudo/muse-ops#542、by940528-sudo/muse-ops#543、by940528-sudo/muse-ops#544，其 ab 报告以首单修复版复算为准、旧版复述行视为未测）。\n\n## 完工证据\n\n每单 PR 附裁定帖链接，完工回帖逐条对账验收口径；相关单测绿并附命令输出摘要。\n",
+    "body": "",
     "created_at": "2026-12-17T04:07:35Z",
     "number": 547,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[游戏] 测试工作台修法：首单 ab复述接线+校验+读者带档案，后续单形态封顶+CLI落盘/入口（裁定 by940528-sudo/muse-ops#541 板行3926）",
-    "updated_at": "2026-12-17T04:39:36Z",
+    "updated_at": "2026-12-17T09:23:08Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/547"
    },
    {
@@ -33365,8 +33365,8 @@
    }
   ]
  },
- "generated_at": 1797499179,
- "generated_at_iso": "2026-12-17T09:19:39Z",
+ "generated_at": 1797499513,
+ "generated_at_iso": "2026-12-17T09:25:13Z",
  "heartbeats": {
   "bai0": {
    "at": 1797498407,
@@ -33381,12 +33381,12 @@
    "used_pct": 75
   },
   "bai1": {
-   "at": 1797498533,
+   "at": 1797499432,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4962,
+   "quota_rem": 4916,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v79",
@@ -33441,12 +33441,12 @@
    "used_pct": 74
   },
   "bai3": {
-   "at": 1797498548,
+   "at": 1797499451,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4961,
+   "quota_rem": 4914,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v79",
@@ -33501,12 +33501,12 @@
    "used_pct": 91
   },
   "bai8": {
-   "at": 1797498596,
+   "at": 1797499484,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4960,
+   "quota_rem": 4913,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v79",
@@ -33543,10 +33543,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 1980,
+  "elapsed_ms": 1757,
   "errors": 0,
   "total": 13
  },
@@ -33566,11 +33566,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797499182.0360076,
-  "interval_start": 1797499180.5076447,
-  "last_remaining": 4918,
+  "interval_end": 1797499515.2577574,
+  "interval_start": 1797499513.8816128,
+  "last_remaining": 4801,
   "last_reset": 1797501618,
-  "last_used": 82,
+  "last_used": 199,
   "total": 13
  },
  "shadow": {
@@ -33613,7 +33613,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "e7d480201b8cfcd877b751cf887f6faa3820b75443799987bac7deef64d1a0d9",
+ "shadow_hash": "5465d91ad0b43416f871cccaba7785fd0ada2081786d56b6c4f200eccaf8cd3c",
  "shadow_state": {},
  "version": 1,
  "watermarks": {
@@ -33621,7 +33621,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T08:46:25Z",
+  "by940528-sudo/muse-ops": "2026-12-17T09:23:08Z",
   "by940528-sudo/muse-pings": "2026-12-17T01:24:50Z",
   "by940528-sudo/muse-trpg": "2026-12-17T05:34:50Z"
  }
