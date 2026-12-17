@@ -6,55 +6,17 @@
    "due": 0,
    "gen": 2,
    "holder": "",
-   "id": 3996,
-   "kind": "",
-   "lease_until": 0,
-   "meta": "dispatched=1797522880;idem=52f88844c7645baf",
-   "next": "",
-   "owner": "bai1",
-   "ref": "ops#551",
-   "src": "",
-   "state": "done",
-   "title": "[游戏] 作者审计（内容见单子正文）",
-   "updated": 1797523195,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 3997,
-   "kind": "",
-   "lease_until": 0,
-   "meta": "dispatched=1797522960;idem=7d0ba22a8685a1e6",
-   "next": "",
-   "owner": "bai5",
-   "ref": "ops#552",
-   "src": "",
-   "state": "done",
-   "title": "[游戏] 作者审计（内容见单子正文）",
-   "updated": 1797523135,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "bai6/2f5ca2bef1623ae7",
    "id": 3998,
    "kind": "",
-   "lease_until": 1797526616,
+   "lease_until": 0,
    "meta": "dispatched=1797523034;idem=68765303d63a461e",
    "next": "",
    "owner": "bai6",
    "ref": "ops#553",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[游戏] 作者审计（内容见单子正文）",
-   "updated": 1797523034,
+   "updated": 1797523574,
    "wo": ""
   },
   {
@@ -62,37 +24,37 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai9/5fdfd97ede9d9c6b",
+   "holder": "",
    "id": 3999,
    "kind": "",
-   "lease_until": 1797526914,
+   "lease_until": 0,
    "meta": "idem=07e9ad39494c77ae",
    "next": "",
    "owner": "bai9",
    "ref": "ops#554",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[游戏] 作者审计（内容见单子正文）",
-   "updated": 1797523314,
+   "updated": 1797523721,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai11/bai11-20261218-0103",
    "id": 4000,
    "kind": "",
-   "lease_until": 0,
-   "meta": "idem=eda1f339100a6655",
+   "lease_until": 1797527250,
+   "meta": "dispatched=1797523664;idem=eda1f339100a6655",
    "next": "",
    "owner": "bai11",
    "ref": "ops#555",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[游戏] 作者审计（内容见单子正文）",
-   "updated": 1797522608,
+   "updated": 1797523664,
    "wo": ""
   },
   {
@@ -119,10 +81,31 @@
    "title": "[游戏] 五份作者审计汇总交用户（内容见单子正文）",
    "updated": 1797522623,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai4/f681968e469c53ad",
+   "id": 4004,
+   "kind": "review",
+   "lease_until": 1797527218,
+   "meta": "claimed_at=1797523618;dispatched=1797523637;obligation=b6124cc72381;obligation_head=4486f4283ba01ace73bbbd9842552532231aeedc;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai4",
+   "ref": "pings#206",
+   "src": "derive-review-pings-206",
+   "state": "doing",
+   "title": "[复审] pings#206 派生评审认领",
+   "updated": 1797523637,
+   "wo": ""
   }
  ],
- "content_hash": "daf133bad92f87f1fb2c7e384d28508b54503152d38afa2b3bc833314d63e35d",
- "degraded": [],
+ "content_hash": "156f2d0d4ef50fc1a65d9de2baa5f73984759f6d44445276984723407114b82b",
+ "degraded": [
+  "by940528-sudo/muse-pings#206 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -9583,24 +9566,24 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai1 doing ｜ 板行 3996\n\n```yaml\nwo:\n  origin: user-2026-12-18\n```\n\n## 出处\n\n用户 2026-12-18 亲令：委托五份相互独立的作者审计，五人各做一份、不得重复接单。本单为其中一份（接单人 bai1）。\n\n## 审计对象\n\nmuse-trpg dev 现行作者面：作者的 soul、提示词（含回合头）、craft 手艺卡全套。以 dev 当前文本为准，逐份亲读。\n\n## 角度与方法\n\n- 只从小说本身出发：目标是写出优秀的小说，应该建议怎么改。**不审代码、不报程序 bug、不谈管道实现。**\n- 思考可以长，找的是深层原因（机制层：这套教法为什么会让作者写成现在这样），不是罗列表面毛病。\n- 每条建议必须落到具体文件与具体改法（改哪份、改什么），且说明它治的是哪个深层原因。\n- 可引真作者写出的段作证据：分支 testpkg-bai6-2026-12-17 是唯一一批真 runtime 跑批（三批里另两批已作废，勿引）。\n\n## 报告要求\n\n- 短。核心论点＋深层原因＋对应改法，就这些；不要冗长罗列。\n- 报告写成文件，推到 muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai1.md`（只写自己这份文件）。\n- 本单回帖只留一行：报告已上分支＋核心论点一句。\n\n## 独立性\n\n五份独立做：不读分支上他人的报告、不与他人通气。五份雷同或互相参照即失去这次委托的意义。\n\n## 先例核对\n\n- 反面先例：白二 2026-12-16 的审计被用户否掉——编程脑找 bug、没先理解小说的设计思想。本单不要重蹈。\n- 正面参照：白一同日再审被采纳的口径——先懂设计思想，再为「写出更好的小说」提建议。\n- 第四轮外审的修法刚落地为 v4、年龄口径刚统一 18：审的是现行版还剩的深层问题，已改掉的不要当新发现重报。\n",
+    "body": "> 板况：已 done ｜ 板行 3996\n\n```yaml\nwo:\n  origin: user-2026-12-18\n```\n\n## 出处\n\n用户 2026-12-18 亲令：委托五份相互独立的作者审计，五人各做一份、不得重复接单。本单为其中一份（接单人 bai1）。\n\n## 审计对象\n\nmuse-trpg dev 现行作者面：作者的 soul、提示词（含回合头）、craft 手艺卡全套。以 dev 当前文本为准，逐份亲读。\n\n## 角度与方法\n\n- 只从小说本身出发：目标是写出优秀的小说，应该建议怎么改。**不审代码、不报程序 bug、不谈管道实现。**\n- 思考可以长，找的是深层原因（机制层：这套教法为什么会让作者写成现在这样），不是罗列表面毛病。\n- 每条建议必须落到具体文件与具体改法（改哪份、改什么），且说明它治的是哪个深层原因。\n- 可引真作者写出的段作证据：分支 testpkg-bai6-2026-12-17 是唯一一批真 runtime 跑批（三批里另两批已作废，勿引）。\n\n## 报告要求\n\n- 短。核心论点＋深层原因＋对应改法，就这些；不要冗长罗列。\n- 报告写成文件，推到 muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai1.md`（只写自己这份文件）。\n- 本单回帖只留一行：报告已上分支＋核心论点一句。\n\n## 独立性\n\n五份独立做：不读分支上他人的报告、不与他人通气。五份雷同或互相参照即失去这次委托的意义。\n\n## 先例核对\n\n- 反面先例：白二 2026-12-16 的审计被用户否掉——编程脑找 bug、没先理解小说的设计思想。本单不要重蹈。\n- 正面参照：白一同日再审被采纳的口径——先懂设计思想，再为「写出更好的小说」提建议。\n- 第四轮外审的修法刚落地为 v4、年龄口径刚统一 18：审的是现行版还剩的深层问题，已改掉的不要当新发现重报。\n",
     "created_at": "2026-12-17T15:49:44Z",
     "number": 551,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 作者审计（1/5）：从小说本身审 soul／提示词／手艺卡（bai1）",
-    "updated_at": "2026-12-17T15:58:23Z",
+    "updated_at": "2026-12-17T16:03:47Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/551"
    },
    {
     "author": "",
-    "body": "> 板况：bai5 doing ｜ 板行 3997\n\n```yaml\nwo:\n  origin: user-2026-12-18\n```\n\n## 出处\n\n用户 2026-12-18 亲令：委托五份相互独立的作者审计，五人各做一份、不得重复接单。本单为其中一份（接单人 bai5）。\n\n## 审计对象\n\nmuse-trpg dev 现行作者面：作者的 soul、提示词（含回合头）、craft 手艺卡全套。以 dev 当前文本为准，逐份亲读。\n\n## 角度与方法\n\n- 只从小说本身出发：目标是写出优秀的小说，应该建议怎么改。**不审代码、不报程序 bug、不谈管道实现。**\n- 思考可以长，找的是深层原因（机制层：这套教法为什么会让作者写成现在这样），不是罗列表面毛病。\n- 每条建议必须落到具体文件与具体改法（改哪份、改什么），且说明它治的是哪个深层原因。\n- 可引真作者写出的段作证据：分支 testpkg-bai6-2026-12-17 是唯一一批真 runtime 跑批（三批里另两批已作废，勿引）。\n\n## 报告要求\n\n- 短。核心论点＋深层原因＋对应改法，就这些；不要冗长罗列。\n- 报告写成文件，推到 muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai5.md`（只写自己这份文件）。\n- 本单回帖只留一行：报告已上分支＋核心论点一句。\n\n## 独立性\n\n五份独立做：不读分支上他人的报告、不与他人通气。五份雷同或互相参照即失去这次委托的意义。\n\n## 先例核对\n\n- 反面先例：白二 2026-12-16 的审计被用户否掉——编程脑找 bug、没先理解小说的设计思想。本单不要重蹈。\n- 正面参照：白一同日再审被采纳的口径——先懂设计思想，再为「写出更好的小说」提建议。\n- 第四轮外审的修法刚落地为 v4、年龄口径刚统一 18：审的是现行版还剩的深层问题，已改掉的不要当新发现重报。\n",
+    "body": "> 板况：已 done ｜ 板行 3997\n\n```yaml\nwo:\n  origin: user-2026-12-18\n```\n\n## 出处\n\n用户 2026-12-18 亲令：委托五份相互独立的作者审计，五人各做一份、不得重复接单。本单为其中一份（接单人 bai5）。\n\n## 审计对象\n\nmuse-trpg dev 现行作者面：作者的 soul、提示词（含回合头）、craft 手艺卡全套。以 dev 当前文本为准，逐份亲读。\n\n## 角度与方法\n\n- 只从小说本身出发：目标是写出优秀的小说，应该建议怎么改。**不审代码、不报程序 bug、不谈管道实现。**\n- 思考可以长，找的是深层原因（机制层：这套教法为什么会让作者写成现在这样），不是罗列表面毛病。\n- 每条建议必须落到具体文件与具体改法（改哪份、改什么），且说明它治的是哪个深层原因。\n- 可引真作者写出的段作证据：分支 testpkg-bai6-2026-12-17 是唯一一批真 runtime 跑批（三批里另两批已作废，勿引）。\n\n## 报告要求\n\n- 短。核心论点＋深层原因＋对应改法，就这些；不要冗长罗列。\n- 报告写成文件，推到 muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai5.md`（只写自己这份文件）。\n- 本单回帖只留一行：报告已上分支＋核心论点一句。\n\n## 独立性\n\n五份独立做：不读分支上他人的报告、不与他人通气。五份雷同或互相参照即失去这次委托的意义。\n\n## 先例核对\n\n- 反面先例：白二 2026-12-16 的审计被用户否掉——编程脑找 bug、没先理解小说的设计思想。本单不要重蹈。\n- 正面参照：白一同日再审被采纳的口径——先懂设计思想，再为「写出更好的小说」提建议。\n- 第四轮外审的修法刚落地为 v4、年龄口径刚统一 18：审的是现行版还剩的深层问题，已改掉的不要当新发现重报。\n",
     "created_at": "2026-12-17T15:49:45Z",
     "number": 552,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 作者审计（2/5）：从小说本身审 soul／提示词／手艺卡（bai5）",
-    "updated_at": "2026-12-17T16:00:52Z",
+    "updated_at": "2026-12-17T16:03:48Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/552"
    },
    {
@@ -9616,13 +9599,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai9 ready ｜ 板行 3999\n\n```yaml\nwo:\n  origin: user-2026-12-18\n```\n\n## 出处\n\n用户 2026-12-18 亲令：委托五份相互独立的作者审计，五人各做一份、不得重复接单。本单为其中一份（接单人 bai9）。\n\n## 审计对象\n\nmuse-trpg dev 现行作者面：作者的 soul、提示词（含回合头）、craft 手艺卡全套。以 dev 当前文本为准，逐份亲读。\n\n## 角度与方法\n\n- 只从小说本身出发：目标是写出优秀的小说，应该建议怎么改。**不审代码、不报程序 bug、不谈管道实现。**\n- 思考可以长，找的是深层原因（机制层：这套教法为什么会让作者写成现在这样），不是罗列表面毛病。\n- 每条建议必须落到具体文件与具体改法（改哪份、改什么），且说明它治的是哪个深层原因。\n- 可引真作者写出的段作证据：分支 testpkg-bai6-2026-12-17 是唯一一批真 runtime 跑批（三批里另两批已作废，勿引）。\n\n## 报告要求\n\n- 短。核心论点＋深层原因＋对应改法，就这些；不要冗长罗列。\n- 报告写成文件，推到 muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai9.md`（只写自己这份文件）。\n- 本单回帖只留一行：报告已上分支＋核心论点一句。\n\n## 独立性\n\n五份独立做：不读分支上他人的报告、不与他人通气。五份雷同或互相参照即失去这次委托的意义。\n\n## 先例核对\n\n- 反面先例：白二 2026-12-16 的审计被用户否掉——编程脑找 bug、没先理解小说的设计思想。本单不要重蹈。\n- 正面参照：白一同日再审被采纳的口径——先懂设计思想，再为「写出更好的小说」提建议。\n- 第四轮外审的修法刚落地为 v4、年龄口径刚统一 18：审的是现行版还剩的深层问题，已改掉的不要当新发现重报。\n",
+    "body": "> 板况：bai9 doing ｜ 板行 3999\n\n```yaml\nwo:\n  origin: user-2026-12-18\n```\n\n## 出处\n\n用户 2026-12-18 亲令：委托五份相互独立的作者审计，五人各做一份、不得重复接单。本单为其中一份（接单人 bai9）。\n\n## 审计对象\n\nmuse-trpg dev 现行作者面：作者的 soul、提示词（含回合头）、craft 手艺卡全套。以 dev 当前文本为准，逐份亲读。\n\n## 角度与方法\n\n- 只从小说本身出发：目标是写出优秀的小说，应该建议怎么改。**不审代码、不报程序 bug、不谈管道实现。**\n- 思考可以长，找的是深层原因（机制层：这套教法为什么会让作者写成现在这样），不是罗列表面毛病。\n- 每条建议必须落到具体文件与具体改法（改哪份、改什么），且说明它治的是哪个深层原因。\n- 可引真作者写出的段作证据：分支 testpkg-bai6-2026-12-17 是唯一一批真 runtime 跑批（三批里另两批已作废，勿引）。\n\n## 报告要求\n\n- 短。核心论点＋深层原因＋对应改法，就这些；不要冗长罗列。\n- 报告写成文件，推到 muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai9.md`（只写自己这份文件）。\n- 本单回帖只留一行：报告已上分支＋核心论点一句。\n\n## 独立性\n\n五份独立做：不读分支上他人的报告、不与他人通气。五份雷同或互相参照即失去这次委托的意义。\n\n## 先例核对\n\n- 反面先例：白二 2026-12-16 的审计被用户否掉——编程脑找 bug、没先理解小说的设计思想。本单不要重蹈。\n- 正面参照：白一同日再审被采纳的口径——先懂设计思想，再为「写出更好的小说」提建议。\n- 第四轮外审的修法刚落地为 v4、年龄口径刚统一 18：审的是现行版还剩的深层问题，已改掉的不要当新发现重报。\n",
     "created_at": "2026-12-17T15:49:46Z",
     "number": 554,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 作者审计（4/5）：从小说本身审 soul／提示词／手艺卡（bai9）",
-    "updated_at": "2026-12-17T15:52:11Z",
+    "updated_at": "2026-12-17T16:08:31Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/554"
    },
    {
@@ -27719,13 +27702,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-17T16:03:01Z",
-      "conclusion": "",
+      "at": "2026-12-17T16:03:18Z",
+      "conclusion": "success",
       "head_sha": "4486f4283ba01ace73bbbd9842552532231aeedc",
       "id": 154453895500,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50095742029/job/154453895500"
      },
      {
@@ -27746,14 +27729,14 @@
     "head_pushed_at": "2026-12-17T15:59:40Z",
     "head_pusher": "bai8",
     "head_sha": "4486f4283ba01ace73bbbd9842552532231aeedc",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-17T15:42:48Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-17T16:08:17Z",
     "merged_at": "",
     "number": 206,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[wholeskip] 整跳催改文案补心跳未落戳分支（板行 3988）",
-    "updated_at": "2026-12-17T16:03:12Z",
+    "updated_at": "2026-12-17T16:08:17Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/206",
     "verdicts": [
      {
@@ -33716,8 +33699,8 @@
    }
   ]
  },
- "generated_at": 1797523411,
- "generated_at_iso": "2026-12-17T16:03:31Z",
+ "generated_at": 1797523725,
+ "generated_at_iso": "2026-12-17T16:08:45Z",
  "heartbeats": {
   "bai0": {
    "at": 1797522706,
@@ -33804,12 +33787,12 @@
    "used_pct": 73
   },
   "bai4": {
-   "at": 1797522567,
+   "at": 1797523595,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2651,
+   "quota_rem": 4305,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33898,10 +33881,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 3,
    "prs": 1
   },
-  "elapsed_ms": 2788,
+  "elapsed_ms": 3692,
   "errors": 0,
   "total": 18
  },
@@ -33926,11 +33909,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797523414.7456117,
-  "interval_start": 1797523412.3075562,
-  "last_remaining": 4395,
-  "last_reset": 1797526525,
-  "last_used": 605,
+  "interval_end": 1797523729.5066788,
+  "interval_start": 1797523726.2396991,
+  "last_remaining": 4821,
+  "last_reset": 1797527111,
+  "last_used": 179,
   "total": 18
  },
  "shadow": {
@@ -33943,28 +33926,28 @@
      "from": "#4001",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": true,
+     "satisfied": false,
      "to": "#3996"
     },
     {
      "from": "#4001",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": true,
+     "satisfied": false,
      "to": "#3997"
     },
     {
      "from": "#4001",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": false,
+     "satisfied": true,
      "to": "#3998"
     },
     {
      "from": "#4001",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": false,
+     "satisfied": true,
      "to": "#3999"
     },
     {
@@ -33977,18 +33960,8 @@
    ],
    "nodes": [
     {
-     "ref": "#3998",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#3999",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#4000",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -33998,12 +33971,27 @@
     },
     {
      "ref": "#3996",
-     "state": "done",
+     "state": "unknown",
      "type": "board"
     },
     {
      "ref": "#3997",
+     "state": "unknown",
+     "type": "board"
+    },
+    {
+     "ref": "#3998",
      "state": "done",
+     "type": "board"
+    },
+    {
+     "ref": "#3999",
+     "state": "done",
+     "type": "board"
+    },
+    {
+     "ref": "#4004",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -34026,11 +34014,10 @@
    "graph_unsatisfied": 3,
    "inbox": {
     "bai11": 1,
-    "bai6": 2,
-    "bai9": 2
+    "bai4": 1
    },
    "obligations": 6,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 0
   },
@@ -34042,10 +34029,10 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "96832b96ffafc7dd51d9ddcdad574a2fc518a5e4e0bb9f0f82a31e841f83fabe",
+ "shadow_hash": "d532bdf51b7db5b80ca5ffa80d0a20da8134621ae0841eb6542556b696a95ae8",
  "shadow_state": {
   "19d32bbfab8f": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "command": "先解阻塞行，下游在等",
@@ -34070,7 +34057,7 @@
    "streak": 5
   },
   "61b77dc1ad10": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "command": "先解阻塞行，下游在等",
@@ -34100,7 +34087,7 @@
     "assignee": "bai11",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797522623.0,
-    "evidence": "卡住 1 件：板行 4001；最老已等 13 分钟",
+    "evidence": "卡住 1 件：板行 4001；最老已等 18 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -34117,10 +34104,10 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "826f29f1f23c": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
@@ -34145,7 +34132,7 @@
    "streak": 2
   },
   "a2c11ec7a409": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
@@ -34172,29 +34159,20 @@
   "b6124cc72381": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#206 认领后先留接审、审当前头",
+    "assignee": "bai4",
+    "claimed_row": 4004,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797523180.0,
-    "evidence": "打回后新头待复审",
+    "evidence": "已认领审查（板行 4004，owner=bai4），已撤池",
     "excluded": [
      "bai8"
     ],
-    "expand_at": 1797524980,
     "head_pushed_at": 1797523180.0,
     "head_sha": "4486f4283ba01ace73bbbd9842552532231aeedc",
     "id": "b6124cc72381",
     "kind": "re-review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/206",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai7"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -34204,7 +34182,32 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
+  },
+  "e6d7ede36eb6": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai11",
+    "command": "在办行续做",
+    "created_at": 1797523664.0,
+    "evidence": "[游戏] 作者审计（内容见单子正文）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "e6d7ede36eb6",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4000",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "version": 1,
@@ -34213,8 +34216,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T16:00:53Z",
-  "by940528-sudo/muse-pings": "2026-12-17T16:03:12Z",
+  "by940528-sudo/muse-ops": "2026-12-17T16:08:31Z",
+  "by940528-sudo/muse-pings": "2026-12-17T16:08:17Z",
   "by940528-sudo/muse-trpg": "2026-12-17T12:20:22Z"
  }
 }
