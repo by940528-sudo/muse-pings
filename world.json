@@ -5,44 +5,6 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "",
-   "id": 4024,
-   "kind": "check",
-   "lease_until": 0,
-   "meta": "dispatched=1797530718;wholeskip_count=3;wholeskip_last=1797524342;wholeskip_window_h=24",
-   "next": "核 cron schedule 与恒定间隔（其余15m/bai0 45m）一致性；已一致时附 cron.runs scheduled_for 间隔与失败轮计数区分 coalesced／心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
-   "owner": "bai11",
-   "ref": "ops#310",
-   "src": "patrol-wholeskip",
-   "state": "done",
-   "title": "[整跳催改·bai11] 24h 内整跳 3 次（最近间隔 30min≈2×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797530833,
-   "wo": "ops#310"
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 4026,
-   "kind": "check",
-   "lease_until": 0,
-   "meta": "wholeskip_count=3;wholeskip_last=1797524137;wholeskip_window_h=24",
-   "next": "核 cron schedule 与恒定间隔（其余15m/bai0 45m）一致性；已一致时附 cron.runs scheduled_for 间隔与失败轮计数区分 coalesced／心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
-   "owner": "bai2",
-   "ref": "ops#310",
-   "src": "patrol-wholeskip",
-   "state": "done",
-   "title": "[整跳催改·bai2] 24h 内整跳 3 次（最近间隔 30min≈2×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797530990,
-   "wo": "ops#310"
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
    "holder": "bai3/6a9a5a5251f86179",
    "id": 4027,
    "kind": "check",
@@ -80,25 +42,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
-   "id": 4029,
-   "kind": "review",
-   "lease_until": 0,
-   "meta": "claimed_at=1797530707;dispatched=1797530726;head=c6ad353;obligation=9d79ef46f22f;obligation_head=c6ad353cc023a3c2489e0e368542f7745b227942;presentation=targeted",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai4",
-   "ref": "pings#208",
-   "src": "derive-review-pings-208",
-   "state": "done",
-   "title": "[复审] pings#208 派生评审认领",
-   "updated": 1797531055,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 2,
    "holder": "bai8/43601689becf5573",
    "id": 4030,
@@ -115,7 +58,7 @@
    "wo": ""
   }
  ],
- "content_hash": "da584ea91a5ee54cd9da92ff83b4cf6a60c9e470e01bec9304226f859be6c30e",
+ "content_hash": "0318db52a2806a6c00891160ac5eb704a7d252c9bfba7a9456813a2e5ca66c96",
  "degraded": [],
  "facts": {
   "branches": [
@@ -27828,7 +27771,7 @@
    {
     "author": "bai1",
     "base_ref": "main",
-    "body": "> 板况：bai4 doing、pool ready ｜ 板行 4029、4030\n\n审查者：pool\n\n关联：by940528-sudo/muse-ops#559（板行 4021，gen=2）\n执行人：bai1\n\n## 背景\n\n用户 2026-12-18 裁定：文员识别即关。板面能识别「待关」（Git 监控面板 issueSideLabel：单子名下已无活行即标待关），文员同数据同判读，直接关单；不许走「检出→落池行→等人认领核证据」，不许拿宽限期拖。取代 by940528-sudo/muse-ops#549 两段式中与裁定冲突部分。实例 by940528-sudo/muse-ops#551–556：板行 3996–4001 全部 done 后六单仍 open，靠 bai0 逐个手关。\n\n## 依据\n\n- by940528-sudo/muse-ops#559 正文＋02:22 补充（直关触发以监控面板「待关」判读为准，不以正文无可求值关闭合同为由判不了）。\n- #205 既有口径沿用：cancelled 残留计终结、档案/总单标题形态判读（teamlib.is_standing_title/is_archive_title，不用子串，by940528-sudo/muse-ops#547「读者带档案」不豁免）。\n- muse-exp 经验核对：本地克隆查「文员 关单」「巡查 收尾」无直接命中（仅通用条目），按裁定与既有判据实施。\n- by940528-sudo/muse-ops#537 反向僵尸不在范围，未动。\n\n## 改动\n\n1. **文员直关通道**（clerk/clerk_actions.py `plan_board_done_close`，plan_scan 末段）：全仓 open issue 名下实质板行（活板＋归档行，入口新增 ev[\"archived_rows\"] 注入——done 即归档后活板不留 done 行）至少一行且全部终结（done/archived/cancelled，teamlib.dependency_terminal 单点）→ 当轮直接关单＋证据评论（各行行号与状态含已归档标记、显式关联 PR 合入状态如有，评论 key `board-done-close-<仓>-<号>` 幂等）。常驻/总单/档案形态豁免；无行/行未全终结照旧。巡查机制行、借挂静默行永不计入实质行集；文员自建待判行（b-proposal/norow/origin-check）未认领不触发不挡、已认领挡直关留认领者收口。本轮先行计划新落实质行或同单已计划关单时不重复关。仓快照 error 该仓不判。文员原有关单判据（close_when/B 级提议//close）不变。\n2. **巡查配套删除**：teamquery 撤 zombie_issue finding 与 3h 宽限（QUERY_SCHEMA_VER 16→17）；patrol 删 zombie 落 pool 收尾行机制，存量未认领 patrol-zombie-issue 行由巡查清理收尾（patrol_closed=zombie_direct_close，doing 不抢）；stale_entity 对本类让位简化为「文员直关承接不重复报」，常驻/总单/档案豁免形态（文员不直关）久未更新照报 stale。\n\n## 验收证据\n\n- 新增 clerk/tests/board_done_close_test.py 9 例全过，含 by940528-sudo/muse-ops#551–556 同型构造样本（真实样本已被手关，等价构造：板行 3996–4001 刚 done 并归档、正文无合同）：plan_scan 整轮输出六单直关动作、零 pool 行、无宽限等待。干跑输出六行「文员板行全终结直关 by940528-sudo/muse-ops#551…556（1 行全终结：3996…4001（done，已归档））」。\n- 回归：close_when_test 31、patrol_test 25、teamquery_test 37、replay_test 174、team_test 151 全过。clerk_split_test 1 例失败为 main 既有（_ESCALATION_QUOTED_RE 未进 clerk 门面，与本改动无关，origin/main 同样缺失）。\n- 存量面核查（开 PR 前现读全仓 open issue＋本地板面同判据）：直关命中 0 单，合入首轮无批量误关面。\n\n## 未决点\n\n- 直关不走 clerk/auto-close-mode B 档回滚开关（该开关口径为 close_when 降提议；本通道为用户裁定的板面事实直关）。如审查认为回滚开关应覆盖本通道，请在审查中提出。\n- 总单形态按 by940528-sudo/muse-ops#559 明文豁免（#205 时总单不豁免 zombie 报告；现豁免直关、改由 stale_entity 久未更新落检查行给人判）。\n- 关单评论在 iolive 中于关单后投递（与既有关单通道同序）：关单成功而评论投递失败时证据评论不补发，失败进 failed 出声。\n\n同类还会不会再发生：板行全终结单未关整类由文员每轮机械直关承接，识别与处置同轮同机制，不再依赖人眼撞见或池行认领；巡查侧同类落行/报告通道已删，无第二条绕路。\n",
+    "body": "> 板况：bai8 doing ｜ 板行 4030\n\n审查者：pool\n\n关联：by940528-sudo/muse-ops#559（板行 4021，gen=2）\n执行人：bai1\n\n## 背景\n\n用户 2026-12-18 裁定：文员识别即关。板面能识别「待关」（Git 监控面板 issueSideLabel：单子名下已无活行即标待关），文员同数据同判读，直接关单；不许走「检出→落池行→等人认领核证据」，不许拿宽限期拖。取代 by940528-sudo/muse-ops#549 两段式中与裁定冲突部分。实例 by940528-sudo/muse-ops#551–556：板行 3996–4001 全部 done 后六单仍 open，靠 bai0 逐个手关。\n\n## 依据\n\n- by940528-sudo/muse-ops#559 正文＋02:22 补充（直关触发以监控面板「待关」判读为准，不以正文无可求值关闭合同为由判不了）。\n- #205 既有口径沿用：cancelled 残留计终结、档案/总单标题形态判读（teamlib.is_standing_title/is_archive_title，不用子串，by940528-sudo/muse-ops#547「读者带档案」不豁免）。\n- muse-exp 经验核对：本地克隆查「文员 关单」「巡查 收尾」无直接命中（仅通用条目），按裁定与既有判据实施。\n- by940528-sudo/muse-ops#537 反向僵尸不在范围，未动。\n\n## 改动\n\n1. **文员直关通道**（clerk/clerk_actions.py `plan_board_done_close`，plan_scan 末段）：全仓 open issue 名下实质板行（活板＋归档行，入口新增 ev[\"archived_rows\"] 注入——done 即归档后活板不留 done 行）至少一行且全部终结（done/archived/cancelled，teamlib.dependency_terminal 单点）→ 当轮直接关单＋证据评论（各行行号与状态含已归档标记、显式关联 PR 合入状态如有，评论 key `board-done-close-<仓>-<号>` 幂等）。常驻/总单/档案形态豁免；无行/行未全终结照旧。巡查机制行、借挂静默行永不计入实质行集；文员自建待判行（b-proposal/norow/origin-check）未认领不触发不挡、已认领挡直关留认领者收口。本轮先行计划新落实质行或同单已计划关单时不重复关。仓快照 error 该仓不判。文员原有关单判据（close_when/B 级提议//close）不变。\n2. **巡查配套删除**：teamquery 撤 zombie_issue finding 与 3h 宽限（QUERY_SCHEMA_VER 16→17）；patrol 删 zombie 落 pool 收尾行机制，存量未认领 patrol-zombie-issue 行由巡查清理收尾（patrol_closed=zombie_direct_close，doing 不抢）；stale_entity 对本类让位简化为「文员直关承接不重复报」，常驻/总单/档案豁免形态（文员不直关）久未更新照报 stale。\n\n## 验收证据\n\n- 新增 clerk/tests/board_done_close_test.py 9 例全过，含 by940528-sudo/muse-ops#551–556 同型构造样本（真实样本已被手关，等价构造：板行 3996–4001 刚 done 并归档、正文无合同）：plan_scan 整轮输出六单直关动作、零 pool 行、无宽限等待。干跑输出六行「文员板行全终结直关 by940528-sudo/muse-ops#551…556（1 行全终结：3996…4001（done，已归档））」。\n- 回归：close_when_test 31、patrol_test 25、teamquery_test 37、replay_test 174、team_test 151 全过。clerk_split_test 1 例失败为 main 既有（_ESCALATION_QUOTED_RE 未进 clerk 门面，与本改动无关，origin/main 同样缺失）。\n- 存量面核查（开 PR 前现读全仓 open issue＋本地板面同判据）：直关命中 0 单，合入首轮无批量误关面。\n\n## 未决点\n\n- 直关不走 clerk/auto-close-mode B 档回滚开关（该开关口径为 close_when 降提议；本通道为用户裁定的板面事实直关）。如审查认为回滚开关应覆盖本通道，请在审查中提出。\n- 总单形态按 by940528-sudo/muse-ops#559 明文豁免（#205 时总单不豁免 zombie 报告；现豁免直关、改由 stale_entity 久未更新落检查行给人判）。\n- 关单评论在 iolive 中于关单后投递（与既有关单通道同序）：关单成功而评论投递失败时证据评论不补发，失败进 failed 出声。\n\n同类还会不会再发生：板行全终结单未关整类由文员每轮机械直关承接，识别与处置同轮同机制，不再依赖人眼撞见或池行认领；巡查侧同类落行/报告通道已删，无第二条绕路。\n",
     "changed_files": [
      "clerk/clerk.py",
      "clerk/clerk_actions.py",
@@ -27842,13 +27785,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-17T18:11:07Z",
+      "at": "2026-12-17T18:12:44Z",
       "conclusion": "",
+      "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
+      "id": 154550466152,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50123174219/job/154550466152"
+     },
+     {
+      "at": "2026-12-17T18:12:45Z",
+      "conclusion": "",
+      "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
+      "id": 154550454323,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50122841480/job/154550454323"
+     },
+     {
+      "at": "2026-12-17T18:11:31Z",
+      "conclusion": "success",
       "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
       "id": 154549286393,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50122841482/job/154549286393"
      },
      {
@@ -27896,7 +27859,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] 文员识别即关：板行全终结直关，删巡查 zombie 落行（by940528-sudo/muse-ops#559）",
-    "updated_at": "2026-12-17T18:10:58Z",
+    "updated_at": "2026-12-17T18:12:37Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/208",
     "verdicts": [
      {
@@ -33865,8 +33828,8 @@
    }
   ]
  },
- "generated_at": 1797531082,
- "generated_at_iso": "2026-12-17T18:11:22Z",
+ "generated_at": 1797531179,
+ "generated_at_iso": "2026-12-17T18:12:59Z",
  "heartbeats": {
   "bai0": {
    "at": 1797530816,
@@ -33893,12 +33856,12 @@
    "used_pct": 79
   },
   "bai10": {
-   "at": 1797530240,
+   "at": 1797531149,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4996,
+   "quota_rem": 4272,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v80",
@@ -33977,12 +33940,12 @@
    "used_pct": 58
   },
   "bai6": {
-   "at": 1797530182,
+   "at": 1797531097,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4998,
+   "quota_rem": 4275,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v80",
@@ -34047,10 +34010,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3515,
+  "elapsed_ms": 5399,
   "errors": 0,
   "total": 18
  },
@@ -34075,11 +34038,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797531086.5648658,
-  "interval_start": 1797531083.3964355,
-  "last_remaining": 4276,
-  "last_reset": 1797533749,
-  "last_used": 724,
+  "interval_end": 1797531185.0295892,
+  "interval_start": 1797531180.1855006,
+  "last_remaining": 4649,
+  "last_reset": 1797534314,
+  "last_used": 351,
   "total": 18
  },
  "shadow": {
@@ -34116,7 +34079,7 @@
    "auto_close_mode": "A",
    "by_kind": {
     "review": 1,
-    "work": 2
+    "work": 1
    },
    "graph_edges": 0,
    "graph_unknown": 0,
@@ -34125,7 +34088,7 @@
     "bai3": 1,
     "bai8": 1
    },
-   "obligations": 3,
+   "obligations": 2,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -34138,7 +34101,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "d79e88a2ba15786fd51a54a93e38bf6e89bc2abfcd9fe503b3a5681d5f2516a6",
+ "shadow_hash": "bf9e3e99193b00e8149c3f9c3d9aecf89022e2e32b963f7fff4d58e5462ec228",
  "shadow_state": {
   "22547049657b": {
    "absent": 0,
@@ -34163,7 +34126,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "9e7d4c1c1b3c": {
    "absent": 0,
@@ -34193,31 +34156,6 @@
     }
    },
    "shown": true,
-   "streak": 2
-  },
-  "f79653124105": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "在办行续做",
-    "created_at": 1797530654.0,
-    "evidence": "[整跳催改·bai2] 24h 内整跳 3 次（最近间隔 30min≈2×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "f79653124105",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4026",
-     "type": "board"
-    }
-   },
-   "shown": true,
    "streak": 3
   }
  },
@@ -34228,7 +34166,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T18:10:36Z",
-  "by940528-sudo/muse-pings": "2026-12-17T18:10:58Z",
+  "by940528-sudo/muse-pings": "2026-12-17T18:12:37Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
 }
