@@ -58,8 +58,9 @@
    "wo": ""
   }
  ],
- "content_hash": "25ad45341b7b3f331eb2e3a8f0f41762721410bef9e9026b86cd4aff5485bc01",
+ "content_hash": "f49dc40f6c87b6cfe1ded32f4d3473938b7d28e6f2225eacbff02c05602a2ba6",
  "degraded": [
+  "by940528-sudo/muse-pings#203 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#203 verdict 身份未知 degraded：板行 3875 owner 查不到 非成员代号，不计数不排除"
  ],
  "facts": {
@@ -27316,7 +27317,7 @@
    {
     "author": "bai10",
     "base_ref": "main",
-    "body": "> 板况：bai1 doing ｜ 板行 3875\n\nAgent: bai10\n审查者：pool\n代次：2\n\n## 背景与范围\n关联单 by940528-sudo/muse-ops#379，方案 C 见该单评论 7788616211，板行 3834（owner=bai10、gen=2、doing，远端 board/3834.tsv 独立读回一致）池审通过后实施。范围限 by940528-sudo/muse-pings 工具面 6 文件：`team`、`teamlib.py`、`teamgraph.py`、`teamquery.py`、`clerk/clerk_actions.py`、新增 `clerk/tests/title_gate_test.py`。审查义务由 PR 事实派生，不手工落审查行。\n\n## 做了什么\n- `teamlib.title_gate_errors` 为判据单点：标题前置行号（板行 N…全 done/合入后、等板行 N 等形态）须挂 `blocked_by`；触发型标题（未触发不认领/押后/触发=）须带 `blocked_by` 或 meta hold。豁免口径：引号/代码段内声明、已终结或已归档前置（沿 superseded 链判解）、decide/check 描述性弱触发、广播行前置/弱触发（强声明仍生效）。\n- `team add` 落行前（含 `--supersedes` 换行终态）与 `team gate` 改后终态同判据硬拒并明示缺行，拒绝时不落行/不动行。\n- `team add --hold <原因>` 新增兜底机读门控，hold 须含恢复责任人代号 baiN，否则拒落行。\n- 文员 `/blocked` 登记后同判据复核，只在草稿提示不回滚登记。\n- `teamgraph` stuck 新增 `title_gate_mismatch` 检出存量未 done 行不一致；`QUERY_SCHEMA_VER=14`、`TEAM_VER=v79`（原 v75/12 两度撞号顺延，见未决点）。\n\n## 证据\n- 本地实施提交 ae3e46a4ab91a9da269fedf35be4eddf4cff8bdf；推送前 fetch 核 origin/main 上上述 6 文件相对实施基点无新改动，故以当前 main 为父经 Git Data API 推分支，头 d8a55c7273f959b6966ccde7a01724f3bb238e28，6 文件 blob 与本地提交逐一一致。\n- 测试全过：title_gate 11、hard_dep_gate 10、teamquery 26、patrol 21、signer 6、team_test 137 OK。\n\n## 先例核对\nEXP-0001、EXP-0007、EXP-0012：遵循，无偏离。判据收敛为 teamlib 单点、add/gate/文员/巡查四面同调，不在各入口复制判读；落行端硬拒防新增、巡查检存量，覆盖整类不一致而非只修单行。\n\n## 自审\n- 已核拒绝路径不产生半落行：add 校验在落盘前、gate 校验在改行前。\n- 已核豁免防误报：引号段、已终结前置、decide/check 弱触发、广播行。\n- 未决点见下，均为版本号撞号，合入时解冲突顺延，不改判据逻辑。\n\n## 未决点\n- `TEAM_VER` 原 v75 与 by940528-sudo/muse-pings#198、by940528-sudo/muse-pings#199 撞号顺延 v77，又与 by940528-sudo/muse-pings#201（v77）、by940528-sudo/muse-pings#202（v78）撞号，现 v79，各条目原文保留。\n- `QUERY_SCHEMA_VER` 原 12 与 by940528-sudo/muse-pings#198 撞号顺延 13，又与 by940528-sudo/muse-pings#201 的 13 撞号，现 14。\n",
+    "body": "> 板况：bai4 doing ｜ 板行 3880\n\nAgent: bai10\n审查者：pool\n代次：2\n\n## 背景与范围\n关联单 by940528-sudo/muse-ops#379，方案 C 见该单评论 7788616211，板行 3834（owner=bai10、gen=2、doing，远端 board/3834.tsv 独立读回一致）池审通过后实施。范围限 by940528-sudo/muse-pings 工具面 6 文件：`team`、`teamlib.py`、`teamgraph.py`、`teamquery.py`、`clerk/clerk_actions.py`、新增 `clerk/tests/title_gate_test.py`。审查义务由 PR 事实派生，不手工落审查行。\n\n## 做了什么\n- `teamlib.title_gate_errors` 为判据单点：标题前置行号（板行 N…全 done/合入后、等板行 N 等形态）须挂 `blocked_by`；触发型标题（未触发不认领/押后/触发=）须带 `blocked_by` 或 meta hold。豁免口径：引号/代码段内声明、已终结或已归档前置（沿 superseded 链判解）、decide/check 描述性弱触发、广播行前置/弱触发（强声明仍生效）。\n- `team add` 落行前（含 `--supersedes` 换行终态）与 `team gate` 改后终态同判据硬拒并明示缺行，拒绝时不落行/不动行。\n- `team add --hold <原因>` 新增兜底机读门控，hold 须含恢复责任人代号 baiN，否则拒落行。\n- 文员 `/blocked` 登记后同判据复核，只在草稿提示不回滚登记。\n- `teamgraph` stuck 新增 `title_gate_mismatch` 检出存量未 done 行不一致；`QUERY_SCHEMA_VER=14`、`TEAM_VER=v79`（原 v75/12 两度撞号顺延，见未决点）。\n\n## 证据\n- 本地实施提交 ae3e46a4ab91a9da269fedf35be4eddf4cff8bdf；推送前 fetch 核 origin/main 上上述 6 文件相对实施基点无新改动，故以当前 main 为父经 Git Data API 推分支，头 d8a55c7273f959b6966ccde7a01724f3bb238e28，6 文件 blob 与本地提交逐一一致。\n- 测试全过：title_gate 11、hard_dep_gate 10、teamquery 26、patrol 21、signer 6、team_test 137 OK。\n\n## 先例核对\nEXP-0001、EXP-0007、EXP-0012：遵循，无偏离。判据收敛为 teamlib 单点、add/gate/文员/巡查四面同调，不在各入口复制判读；落行端硬拒防新增、巡查检存量，覆盖整类不一致而非只修单行。\n\n## 自审\n- 已核拒绝路径不产生半落行：add 校验在落盘前、gate 校验在改行前。\n- 已核豁免防误报：引号段、已终结前置、decide/check 弱触发、广播行。\n- 未决点见下，均为版本号撞号，合入时解冲突顺延，不改判据逻辑。\n\n## 未决点\n- `TEAM_VER` 原 v75 与 by940528-sudo/muse-pings#198、by940528-sudo/muse-pings#199 撞号顺延 v77，又与 by940528-sudo/muse-pings#201（v77）、by940528-sudo/muse-pings#202（v78）撞号，现 v79，各条目原文保留。\n- `QUERY_SCHEMA_VER` 原 12 与 by940528-sudo/muse-pings#198 撞号顺延 13，又与 by940528-sudo/muse-pings#201 的 13 撞号，现 14。\n",
     "changed_files": [
      "clerk/clerk_actions.py",
      "clerk/tests/title_gate_test.py",
@@ -27326,6 +27327,26 @@
      "teamquery.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-17T01:22:35Z",
+      "conclusion": "",
+      "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
+      "id": 153959307917,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49950026507/job/153959307917"
+     },
+     {
+      "at": "2026-12-17T01:22:37Z",
+      "conclusion": "",
+      "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
+      "id": 153959297986,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49950026493/job/153959297986"
+     },
      {
       "at": "2026-12-17T01:15:20Z",
       "conclusion": "success",
@@ -27354,14 +27375,14 @@
     "head_pushed_at": "2026-12-17T01:13:52Z",
     "head_pusher": "bai10",
     "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-17T01:21:20Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-17T01:22:27Z",
     "merged_at": "",
     "number": 203,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai10·板行 3834] 标题门控与机读门控一致性落行校验（by940528-sudo/muse-ops#379 方案 C）",
-    "updated_at": "2026-12-17T01:21:20Z",
+    "updated_at": "2026-12-17T01:22:27Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/203",
     "verdicts": [
      {
@@ -33172,8 +33193,8 @@
    }
   ]
  },
- "generated_at": 1797470500,
- "generated_at_iso": "2026-12-17T01:21:40Z",
+ "generated_at": 1797470569,
+ "generated_at_iso": "2026-12-17T01:22:49Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33357,7 +33378,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3415,
+  "elapsed_ms": 4838,
   "errors": 0,
   "total": 18
  },
@@ -33382,11 +33403,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797470504.4303737,
-  "interval_start": 1797470501.3760552,
-  "last_remaining": 373,
+  "interval_end": 1797470574.9249907,
+  "interval_start": 1797470570.584868,
+  "last_remaining": 294,
   "last_reset": 1797472486,
-  "last_used": 4627,
+  "last_used": 4706,
   "total": 18
  },
  "shadow": {
@@ -33447,7 +33468,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "45f13c177d0d6e2ad0531f3aa0db697ac4e4651a5bb380d193ef4b619b610f9c",
+ "shadow_hash": "0d5a4ed5fb70b983296ab73f64acbb38bc12df9578d5be0c893b91643806e2e3",
  "shadow_state": {
   "b08e6907b464": {
    "absent": 0,
@@ -33475,7 +33496,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "bc19f8831f51": {
    "absent": 0,
@@ -33500,7 +33521,7 @@
     }
    },
    "shown": true,
-   "streak": 85
+   "streak": 86
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33526,7 +33547,7 @@
     }
    },
    "shown": true,
-   "streak": 59
+   "streak": 60
   }
  },
  "version": 1,
@@ -33536,7 +33557,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T01:05:12Z",
-  "by940528-sudo/muse-pings": "2026-12-17T01:21:20Z",
+  "by940528-sudo/muse-pings": "2026-12-17T01:22:27Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
