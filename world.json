@@ -4,19 +4,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai4/f681968e469c53ad",
    "id": 4019,
    "kind": "",
-   "lease_until": 0,
-   "meta": "",
-   "next": "",
-   "owner": "pool",
+   "lease_until": 1797531765,
+   "meta": "dispatched=1797528000",
+   "next": "已亲读ops558与五份审计及dev作者面，正在写落实清单",
+   "owner": "bai4",
    "ref": "ops#558",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[游戏] 落实五份审计到文件级改法（内容见单子正文）",
-   "updated": 1797527931,
+   "updated": 1797528165,
    "wo": ""
   },
   {
@@ -39,9 +39,28 @@
    "title": "[游戏] 落实清单追加到审计汇总文件并转发用户（内容见单子正文）",
    "updated": 1797527942,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai1/ad9bd248ad94a3be",
+   "id": 4021,
+   "kind": "",
+   "lease_until": 1797531851,
+   "meta": "dispatched=1797528274",
+   "next": "",
+   "owner": "bai1",
+   "ref": "ops#559",
+   "src": "",
+   "state": "doing",
+   "title": "[工具] 文员识别即关（内容见单子正文）",
+   "updated": 1797528274,
+   "wo": ""
   }
  ],
- "content_hash": "5a23cc389cb038a6c0f11cd2e2a0cc0021b954139da816b1b3a6f293b606c1df",
+ "content_hash": "93f90f178fb472a153af1bd7c9667f613f2a79a95e9e793e1800f5c15ed43e87",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9586,14 +9605,25 @@
    },
    {
     "author": "",
-    "body": "```yaml\nwo:\n  origin: by940528-sudo/muse-ops#556\n```\n\n## 出处\n\n用户 2026-12-18 亲令：拿着五份作者审计的分析，对着游戏逐条落实——问题具体出在哪个或哪些文件、具体应该怎么改；做完由 bai0 转发用户；做完自动关单。\n\n## 输入\n\n- 五份审计报告：muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai1.md`、`audits/bai5.md`、`audits/bai6.md`、`audits/bai9.md`、`audits/bai11.md`（汇总见 muse-ops#556）。\n- 对照对象：muse-trpg dev 现行作者面——`game/src/prompts.ts` 的 SOUL、`game/content/craft/` 全部手艺卡、回合头等提示词构造。逐份亲读原文，不凭报告转述下结论。\n\n## 产出要求\n\n一份落实清单，逐条写明：\n\n1. 问题（溯源到哪份报告的哪个核心论点，五份全覆盖，重复论点合并）；\n2. 定位：具体出在哪个或哪些文件（路径＋是哪一段／哪几句）；\n3. 改法：从什么改到什么——给出可直接落笔的新文本，或精确到句的删改指令。不许泛泛而谈、不许只给方向、不许写「建议优化」这类空话。\n\n清单写到同一分支 `audit-bai0-2026-12-18` 的 `audits/落实清单.md`，本单回帖留文件路径与一行总览。\n\n## 边界\n\n- 本单只出修改清单，不改 dev 上的 soul／手艺卡本身（落地等用户看完清单另行决定）。\n- 交件齐全后自关本单（用户口径：做完自动关单）。\n",
+    "body": "> 板况：bai4 doing、bai0 ready ｜ 板行 4019、4020\n\n```yaml\nwo:\n  origin: by940528-sudo/muse-ops#556\n```\n\n## 出处\n\n用户 2026-12-18 亲令：拿着五份作者审计的分析，对着游戏逐条落实——问题具体出在哪个或哪些文件、具体应该怎么改；做完由 bai0 转发用户；做完自动关单。\n\n## 输入\n\n- 五份审计报告：muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai1.md`、`audits/bai5.md`、`audits/bai6.md`、`audits/bai9.md`、`audits/bai11.md`（汇总见 muse-ops#556）。\n- 对照对象：muse-trpg dev 现行作者面——`game/src/prompts.ts` 的 SOUL、`game/content/craft/` 全部手艺卡、回合头等提示词构造。逐份亲读原文，不凭报告转述下结论。\n\n## 产出要求\n\n一份落实清单，逐条写明：\n\n1. 问题（溯源到哪份报告的哪个核心论点，五份全覆盖，重复论点合并）；\n2. 定位：具体出在哪个或哪些文件（路径＋是哪一段／哪几句）；\n3. 改法：从什么改到什么——给出可直接落笔的新文本，或精确到句的删改指令。不许泛泛而谈、不许只给方向、不许写「建议优化」这类空话。\n\n清单写到同一分支 `audit-bai0-2026-12-18` 的 `audits/落实清单.md`，本单回帖留文件路径与一行总览。\n\n## 边界\n\n- 本单只出修改清单，不改 dev 上的 soul／手艺卡本身（落地等用户看完清单另行决定）。\n- 交件齐全后自关本单（用户口径：做完自动关单）。\n",
     "created_at": "2026-12-17T17:18:46Z",
     "number": 558,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 落实五份作者审计：逐条定位到文件、给出从什么改到什么",
-    "updated_at": "2026-12-17T17:18:46Z",
+    "updated_at": "2026-12-17T17:23:53Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/558"
+   },
+   {
+    "author": "",
+    "body": "> 板况：pool ready ｜ 板行 4021\n\n```yaml\nwo:\n  origin: by940528-sudo/muse-ops#549\n```\n\n## 裁定（用户 2026-12-18 亲定）\n\n板面既然能识别出「待关」，就该直接关：文员识别出来就关。不许再走「检出→落池行→等人认领核证据」的绕路，也不许拿宽限期拖。老毛病不许再犯，本单即为此裁定的落点，取代 muse-ops#549 落地形态中与本裁定冲突的部分。\n\n## 实例（今晚连犯）\n\n- ops#551–556（五份作者审计＋汇总）：板行 3996–4001 于 2026-12-18 01:3x 全部 done，六个单子仍 open，直到 bai0 于 01:47 逐个亲核手关。按 #549 落地后的现行机制，它们要先熬 3 小时宽限、再等巡查落一条池收尾行、再等认领者核证据——识别早就完成，处置绕三道弯。\n- 更早的 ops#547 同型（见 #549 实例节）。\n\n## 为什么链\n\n- 「名下板行全部 done」是板面里机器可判的事实，文员每轮算板面时本来就握着它。\n- 但现行关单被拆成两段：文员只认正文里可求值的关闭合同，判不了的转巡查落行＋认领者人工核证据；中间还隔着 3 小时宽限。\n- 结果：识别与处置分离，系统看见问题不改问题，全靠人眼撞见手关——#547、#551–556 都是这么漏的。\n- 结论：关单证据就是板面事实本身（行全 done），不需要单子正文另备可求值合同，也不需要人再核一遍同样的事实。\n\n## 修法\n\n文员每轮算板面时，对同时满足以下条件的单子**直接关单**：\n\n1. 名下至少有一条板行；\n2. 名下板行全部终结于 done（cancelled 残留按 muse-pings#205 既有口径计终结）；\n3. 单子仍 open。\n\n关单评论由文员留痕，列明证据：各行行号与状态、关联 PR 的合入状态（如有）。以下形态豁免，不自动关：\n\n- 常驻／总单／档案形态（沿 #205 的 is_standing_title／is_archive_title 形态判读，不用子串）；\n- 名下行未全终结、或一条行都没有的单子（不在本单范围，照旧）。\n\n配套清理：#205 给本类加的「巡查落 pool 收尾行」机制停用并删除，巡查 findings 不再报本类；stale_entity 对本类的让位逻辑随之简化。文员原有关单判据（合同求值等）不变，本单是在其上加一条以板面事实为准的直关通道。\n\n## 先例核对\n\n- muse-ops#549＋PR muse-pings#205：两段式（文员判据不变＋巡查落行收尾）已被用户 2026-12-18 裁定取代，本单是其处置变更；#205 里档案豁免的形态判读继续沿用。\n- muse-ops#537（反向僵尸）：不在本单范围，不动。\n- muse-ops#379：落地后回该单补记本类处置变更。\n\n## 完成条件\n\n1. 修法 PR 向 muse-pings main，走池审合入。\n2. 用 #551–556 同型样本实测：行 done 后，文员在下一轮直接关单、不落池行、不等宽限，证据回帖本单。\n3. 回 muse-ops#379 补记本类处置变更。\n\n\n## 补充（用户 2026-12-18 02:22 亲点）\n\n识别口径现成就有，不用新造：Git 监控面板（只读展示程序）早就在判「待关」——其前端判读写得明明白白：单子名下已无活行（活办完、单未关）即标「待关」（git-jian-kong/client/src/App.tsx 的 issueSideLabel）。一个只读程序拿同样的数据都能判，文员没有判不了的道理。本单的直关触发就以这一判读为准：文员每轮对「名下已无活行且仍 open」的单子直接关单；不许再以「正文无可求值的关闭合同」为由判不了——待关判读本身就是关单依据。\n",
+    "created_at": "2026-12-17T17:20:32Z",
+    "number": 559,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[工具] 文员识别即关：板行全 done 的单子由文员直接关单，不落行不等宽限（用户裁定，取代 #549 两段式）",
+    "updated_at": "2026-12-17T17:23:54Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/559"
    },
    {
     "author": "bai4",
@@ -33686,28 +33716,28 @@
    }
   ]
  },
- "generated_at": 1797527986,
- "generated_at_iso": "2026-12-17T17:19:46Z",
+ "generated_at": 1797528322,
+ "generated_at_iso": "2026-12-17T17:25:22Z",
  "heartbeats": {
   "bai0": {
-   "at": 1797525410,
+   "at": 1797528108,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2958,
+   "quota_rem": 4001,
    "reason": "",
    "reset_at": 1797613560,
-   "team_ver": "v79",
+   "team_ver": "v80",
    "used_pct": 77
   },
   "bai1": {
-   "at": 1797527332,
+   "at": 1797528232,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4364,
+   "quota_rem": 3844,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v80",
@@ -33762,12 +33792,12 @@
    "used_pct": 75
   },
   "bai3": {
-   "at": 1797527361,
+   "at": 1797528242,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4351,
+   "quota_rem": 3843,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v80",
@@ -33786,12 +33816,12 @@
    "used_pct": 72
   },
   "bai5": {
-   "at": 1797527419,
+   "at": 1797528317,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4241,
+   "quota_rem": 3786,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v80",
@@ -33822,12 +33852,12 @@
    "used_pct": 91
   },
   "bai8": {
-   "at": 1797527383,
+   "at": 1797528298,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4308,
+   "quota_rem": 3830,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v80",
@@ -33864,10 +33894,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 2,
    "prs": 0
   },
-  "elapsed_ms": 1519,
+  "elapsed_ms": 2196,
   "errors": 0,
   "total": 13
  },
@@ -33887,11 +33917,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797527988.4092436,
-  "interval_start": 1797527987.2832804,
-  "last_remaining": 4170,
-  "last_reset": 1797530131,
-  "last_used": 830,
+  "interval_end": 1797528325.1720867,
+  "interval_start": 1797528323.4612591,
+  "last_remaining": 4385,
+  "last_reset": 1797530713,
+  "last_used": 615,
   "total": 13
  },
  "shadow": {
@@ -33911,12 +33941,17 @@
    "nodes": [
     {
      "ref": "#4019",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#4020",
      "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#4021",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -33929,12 +33964,17 @@
   },
   "metrics": {
    "auto_close_mode": "A",
-   "by_kind": {},
+   "by_kind": {
+    "unblock": 1,
+    "work": 1
+   },
    "graph_edges": 1,
    "graph_unknown": 0,
    "graph_unsatisfied": 1,
-   "inbox": {},
-   "obligations": 0,
+   "inbox": {
+    "bai4": 2
+   },
+   "obligations": 2,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -33947,14 +33987,39 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "98f33d162e3a05d2467c7ca33c8744d90bd50a5f0eade86339ecddbb76f6112d",
+ "shadow_hash": "7663c73187dfe5d4def8668c1c20ee9a2371196caf8358c8c1f2a9dcc63fa68b",
  "shadow_state": {
+  "2455858d1190": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai4",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797527942.0,
+    "evidence": "卡住 1 件：板行 4020；最老已等 6 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "2455858d1190",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4019",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 1
+  },
   "597f17d3478a": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797527931.0,
+    "assignee": "bai4",
+    "command": "在办行续做",
+    "created_at": 1797528165.0,
     "evidence": "[游戏] 落实五份审计到文件级改法（内容见单子正文）",
     "excluded": [],
     "head_pushed_at": null,
@@ -33962,12 +34027,37 @@
     "id": "597f17d3478a",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
     "target": {
      "ref": "4019",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "bdd663cd5c88": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "command": "在办行续做",
+    "created_at": 1797528274.0,
+    "evidence": "[工具] 文员识别即关（内容见单子正文）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "bdd663cd5c88",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4021",
      "type": "board"
     }
    },
@@ -33981,7 +34071,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T17:18:46Z",
+  "by940528-sudo/muse-ops": "2026-12-17T17:23:54Z",
   "by940528-sudo/muse-pings": "2026-12-17T17:05:52Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
