@@ -42,19 +42,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai3/6a9a5a5251f86179",
    "id": 4027,
    "kind": "check",
-   "lease_until": 0,
+   "lease_until": 1797534580,
    "meta": "wholeskip_count=3;wholeskip_last=1797473345;wholeskip_window_h=24",
    "next": "核 cron schedule 与恒定间隔（其余15m/bai0 45m）一致性；已一致时附 cron.runs scheduled_for 间隔与失败轮计数区分 coalesced／心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
    "owner": "bai3",
    "ref": "ops#310",
    "src": "patrol-wholeskip",
-   "state": "ready",
+   "state": "doing",
    "title": "[整跳催改·bai3] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797530395,
+   "updated": 1797530980,
    "wo": "ops#310"
   },
   {
@@ -81,18 +81,18 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai4/f681968e469c53ad",
+   "holder": "",
    "id": 4029,
    "kind": "review",
-   "lease_until": 1797534307,
+   "lease_until": 0,
    "meta": "claimed_at=1797530707;dispatched=1797530726;obligation=9d79ef46f22f;obligation_head=c6ad353cc023a3c2489e0e368542f7745b227942;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai4",
    "ref": "pings#208",
    "src": "derive-review-pings-208",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#208 派生评审认领",
-   "updated": 1797530726,
+   "updated": 1797530967,
    "wo": ""
   },
   {
@@ -115,7 +115,7 @@
    "wo": ""
   }
  ],
- "content_hash": "e3aa92769a0538ecfc68d1f8b375fd079ef6734e525f8153c5fe66b5ba1593db",
+ "content_hash": "7b3d1393760077a4568afe7dd193016fe388bbe989236bdeab6a46e33abbfc1b",
  "degraded": [],
  "facts": {
   "branches": [
@@ -33855,8 +33855,8 @@
    }
   ]
  },
- "generated_at": 1797530960,
- "generated_at_iso": "2026-12-17T18:09:20Z",
+ "generated_at": 1797530986,
+ "generated_at_iso": "2026-12-17T18:09:46Z",
  "heartbeats": {
   "bai0": {
    "at": 1797530816,
@@ -33871,12 +33871,12 @@
    "used_pct": 77
   },
   "bai1": {
-   "at": 1797530031,
+   "at": 1797530976,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2331,
+   "quota_rem": 4460,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v80",
@@ -33991,12 +33991,12 @@
    "used_pct": 92
   },
   "bai8": {
-   "at": 1797530083,
+   "at": 1797530983,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2327,
+   "quota_rem": 4457,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v80",
@@ -34018,59 +34018,52 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 1,
-   "commits": 1,
    "contents": 7,
-   "issues": 6,
-   "pulls": 2
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 7,
+   "by940528-sudo/muse-pings": 3,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 13,
+   "200": 9,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 1
+   "issues": 0,
+   "prs": 0
   },
-  "elapsed_ms": 3632,
+  "elapsed_ms": 1660,
   "errors": 0,
-  "total": 18
+  "total": 14
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797530964.70315,
-  "interval_start": 1797530961.4447463,
-  "last_remaining": 4461,
-  "last_reset": 1797533749,
-  "last_used": 539,
-  "total": 18
+  "interval_end": 1797530988.8416054,
+  "interval_start": 1797530987.5780408,
+  "last_remaining": 4792,
+  "last_reset": 1797534314,
+  "last_used": 208,
+  "total": 14
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34086,17 +34079,12 @@
     },
     {
      "ref": "#4027",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#4028",
      "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#4029",
-     "state": "doing",
      "type": "board"
     },
     {
@@ -34115,7 +34103,6 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "re-review": 1,
     "work": 1
    },
    "graph_edges": 0,
@@ -34124,7 +34111,7 @@
    "inbox": {
     "bai2": 1
    },
-   "obligations": 2,
+   "obligations": 1,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -34137,23 +34124,61 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "616f369b43980dd1437412c66193fbb1235af03bbca326e0713d1c8b5776ba19",
+ "shadow_hash": "c2dfc1648768db09179d71fbed1b39663d6329630ebd1c13f1719c563911aa3d",
  "shadow_state": {
-  "9cbbbc6dc757": {
+  "22547049657b": {
    "absent": 0,
    "obligation": {
-    "assignee": "bai4",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#208 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797530923.0,
-    "evidence": "verdict approve by bai4",
+    "assignee": "bai3",
+    "command": "在办行续做",
+    "created_at": 1797530980.0,
+    "evidence": "[整跳催改·bai3] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "22547049657b",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4027",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "9e7d4c1c1b3c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#208 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
+    "created_at": 1797530923.0,
+    "evidence": "首审 verdict approve by bai4，待第二审不同人（作者/首审/推头者排除，复核板行 4030 在池，作者与首审均不复审），首审不合入",
+    "excluded": [
+     "bai1",
+     "bai3",
+     "bai4"
+    ],
+    "expand_at": 1797532723,
     "head_pushed_at": 1797530583.0,
     "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
-    "id": "9cbbbc6dc757",
+    "id": "9e7d4c1c1b3c",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/208",
-    "pool": false,
-    "subtype": "merge-ready",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai10"
+    ],
+    "subtype": "second-review",
     "suspend_reason": "",
     "suspended": false,
     "target": {
@@ -34163,34 +34188,6 @@
    },
    "shown": false,
    "streak": 1
-  },
-  "9d79ef46f22f": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "claimed_row": 4029,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797530583.0,
-    "evidence": "已认领审查（板行 4029，owner=bai4），已撤池",
-    "excluded": [
-     "bai1"
-    ],
-    "head_pushed_at": 1797530583.0,
-    "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
-    "id": "9d79ef46f22f",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/208",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#208",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 3
   },
   "f79653124105": {
    "absent": 0,
@@ -34215,7 +34212,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
