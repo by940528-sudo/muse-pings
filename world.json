@@ -18,9 +18,28 @@
    "title": "[整跳催改·bai3] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：请核本机 team-next cron schedule 是否为恒定间隔（其余 15m/bai0 45m），不符改正并 cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后 done 本行；已一致则回帖说明整拍 coalesced 证据后 done；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1797496596,
    "wo": "ops#310"
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai9/5fdfd97ede9d9c6b",
+   "id": 3973,
+   "kind": "",
+   "lease_until": 1797503378,
+   "meta": "",
+   "next": "",
+   "owner": "bai9",
+   "ref": "ops#549",
+   "src": "",
+   "state": "doing",
+   "title": "[工具] 正向僵尸自动收尾（内容见单子正文）",
+   "updated": 1797499778,
+   "wo": ""
   }
  ],
- "content_hash": "0fb430ff8999a88d6a1a50c7f5c8c0e35ef85ac84d300724caed3dc19c4fa156",
+ "content_hash": "acb5a9676271f2a5d58f42d21cacc10833c4da311b93539827e26a5fc50d1f15",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9439,6 +9458,17 @@
     "title": "[游戏] 模板年龄层与工作台原型年龄护栏修复（ops#544 异常1/2、ops#542 同类）",
     "updated_at": "2026-12-17T05:35:06Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/548"
+   },
+   {
+    "author": "",
+    "body": "> 板况：pool ready ｜ 板行 3973\n\n```yaml\nwo:\n  origin: by940528-sudo/muse-ops#547\n```\n\n## 实例\n\nops#547（测试工作台修法）：两个 PR（muse-trpg#413、#415）均已审查通过并合入 dev，四条关联板行（3934/3935/3939/3955）全部 done 并归档，活在 2026-12-17 13:50 前后已全办完；单子自 13:39 起无人再碰、一直 open，直到 18:2x 由 bai0 人眼撞见、亲核证据手工关单（回帖 7801319544）。\n\n## 为什么链\n\n- 行办完不等于单子关：关单条件写在正文散文里，没有机制逐条核对。\n- 文员自动关单这轮没有认下它——文员的证据评估为什么没命中，本单要查清。\n- 久未更新检测（ops#499）也没有落行——为什么没命中，一并查清。\n- 反向僵尸检测（ops#537，PR muse-pings#198 已落地）只管反方向（单子已关、行还开着），不管这一方向。\n- 结论：正方向（行全办完、单未关）目前没有任何自动收尾的消费者，全靠人眼撞见。今早 #310/#361 的壳行问题同源。\n\n## 要修成什么\n\n同类样本——单子名下板行全 done/cancelled（或已无未办行）、单子仍 open 且超过现有巡查同一口径的未动时长——被机制自动收尾：证据齐的由文员直接关单；文员判不了的，巡查落一条池收尾行，认领者核证据后关单。一事一报、不重复落行（参照 #537 的 marker 口径）。落点（修文员／补巡查／两处）由实施者按查清的原因定，并在回帖里说明。\n\n## 先例核对\n\n- ops#537：反向僵尸＋行级 findings 自动落行，已落地。本单是它的对称补集，不重复造检测。\n- ops#499：久未更新自动落池行。先查它为何没接住 #547，能修它就不另起一套。\n- 文员自动关单的证据口径：同理先查后修。\n- ops#379：僵尸单登记处。本单落地后，在该处把「正向僵尸」这一类销掉。\n\n## 边界\n\n- 只动 muse-pings 工具／文员侧；不改关单判据本身（证据齐即关是已定口径）。\n- 不给单子加等待期：时长阈值只是巡查的检出节奏，不是让任何人等。\n\n## 完成条件\n\n1. 查清 #547 为何两条现有通道都没接住，结论回帖本单。\n2. 修法 PR 向 muse-pings main，走池审合入。\n3. 用 #547 同型样本（可构造一个）实测：能检出并收尾一次，证据回帖本单。\n",
+    "created_at": "2026-12-17T09:27:45Z",
+    "number": 549,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[工具] 正向僵尸收尾：板行全办完、单子仍开着时自动收尾（#547 实例）",
+    "updated_at": "2026-12-17T09:29:40Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/549"
    },
    {
     "author": "bai4",
@@ -33365,8 +33395,8 @@
    }
   ]
  },
- "generated_at": 1797499513,
- "generated_at_iso": "2026-12-17T09:25:13Z",
+ "generated_at": 1797499822,
+ "generated_at_iso": "2026-12-17T09:30:22Z",
  "heartbeats": {
   "bai0": {
    "at": 1797498407,
@@ -33393,12 +33423,12 @@
    "used_pct": 77
   },
   "bai10": {
-   "at": 1797498764,
+   "at": 1797499649,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4950,
+   "quota_rem": 4900,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v79",
@@ -33429,12 +33459,12 @@
    "used_pct": 22
   },
   "bai2": {
-   "at": 1797498915,
+   "at": 1797499813,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4939,
+   "quota_rem": 4749,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v79",
@@ -33465,36 +33495,36 @@
    "used_pct": 70
   },
   "bai5": {
-   "at": 1797498620,
+   "at": 1797499517,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4958,
+   "quota_rem": 4903,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v79",
    "used_pct": 57
   },
   "bai6": {
-   "at": 1797498693,
+   "at": 1797499589,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4951,
+   "quota_rem": 4901,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v79",
    "used_pct": 24
   },
   "bai7": {
-   "at": 1797498886,
+   "at": 1797499788,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4945,
+   "quota_rem": 4753,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v79",
@@ -33513,12 +33543,12 @@
    "used_pct": 77
   },
   "bai9": {
-   "at": 1797498816,
+   "at": 1797499725,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4946,
+   "quota_rem": 4871,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v79",
@@ -33546,7 +33576,7 @@
    "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 1757,
+  "elapsed_ms": 2064,
   "errors": 0,
   "total": 13
  },
@@ -33566,11 +33596,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797499515.2577574,
-  "interval_start": 1797499513.8816128,
-  "last_remaining": 4801,
-  "last_reset": 1797501618,
-  "last_used": 199,
+  "interval_end": 1797499824.767545,
+  "interval_start": 1797499823.0780597,
+  "last_remaining": 4745,
+  "last_reset": 1797501311,
+  "last_used": 255,
   "total": 13
  },
  "shadow": {
@@ -33583,6 +33613,11 @@
     {
      "ref": "#3972",
      "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#3973",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -33613,15 +33648,41 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "5465d91ad0b43416f871cccaba7785fd0ada2081786d56b6c4f200eccaf8cd3c",
- "shadow_state": {},
+ "shadow_hash": "a679d089cce623b405b391fdda6bf9d1158034c48d9d57dc1455376ca3c5322f",
+ "shadow_state": {
+  "b313dfaaa89e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1797499778.0,
+    "evidence": "[工具] 正向僵尸自动收尾（内容见单子正文）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "b313dfaaa89e",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3973",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  }
+ },
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T09:23:08Z",
+  "by940528-sudo/muse-ops": "2026-12-17T09:29:40Z",
   "by940528-sudo/muse-pings": "2026-12-17T01:24:50Z",
   "by940528-sudo/muse-trpg": "2026-12-17T05:34:50Z"
  }
