@@ -1,14 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-17 14:29 JST（epoch 1797485382）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 1008→1013，remaining 3987）
-- 卡住 1 项（zombie_issue×1）
-
-## 卡住 1 项
-
-- [zombie_issue] 板行 3893 （ops#539）ops#539 板行全 done（5 行）但 issue 仍 open「[实施] team next 输出被标记时远端 board tsv 读回自恢复前」（owner pool）
-  - 建议：点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后
+- 生成：2026-12-17 15:31 JST（epoch 1797489096）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 899→899，remaining 4101）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
