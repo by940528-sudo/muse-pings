@@ -1,14 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-17 17:36 JST（epoch 1797496596）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 553→553，remaining 4447）
-- 卡住 1 项（zombie_issue×1）
-
-## 卡住 1 项
-
-- [zombie_issue] 板行 3952 （ops#541）ops#541 板行全 done（8 行）但 issue 仍 open「[游戏] 测试工作台实测：全链跑通与可用性评估」（owner pool）
-  - 建议：点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后
+- 生成：2026-12-17 18:34 JST（epoch 1797500088）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 552→552，remaining 4448）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
