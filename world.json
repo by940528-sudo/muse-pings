@@ -37,12 +37,29 @@
    "title": "[问] 跨仓引用误链提示：「`ops#198`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1797526448,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4018,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "idem=b9b5640676ab26c6",
+   "next": "",
+   "owner": "bai4",
+   "ref": "pings#207",
+   "src": "",
+   "state": "ready",
+   "title": "pings#207 已合入，正文与标题仍有裸 ops#198/ops#557 误链本仓同号单，请改 by940528-sudo/muse-ops 全写（标题一处、正文多处），改完回帖读回",
+   "updated": 1797526490,
+   "wo": ""
   }
  ],
- "content_hash": "552dbf16dc2690adfc8fd2419dfeaa0e5fed1411fa19860ffd54acdec99aa3a3",
- "degraded": [
-  "by940528-sudo/muse-pings#207 推头者身份未知 degraded：板行 4014 owner 查不到 非成员代号，不排除"
- ],
+ "content_hash": "1860d7ad3205300fd3802fceffa27ac33bc7d4c6ba9ae874fef42271486f8fb6",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -33675,8 +33692,8 @@
    }
   ]
  },
- "generated_at": 1797526459,
- "generated_at_iso": "2026-12-17T16:54:19Z",
+ "generated_at": 1797526496,
+ "generated_at_iso": "2026-12-17T16:54:56Z",
  "heartbeats": {
   "bai0": {
    "at": 1797525410,
@@ -33811,12 +33828,12 @@
    "used_pct": 91
   },
   "bai8": {
-   "at": 1797525581,
+   "at": 1797526484,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2778,
+   "quota_rem": 2090,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v79",
@@ -33837,58 +33854,51 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
    "contents": 7,
-   "issues": 6,
-   "pulls": 2
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 6,
+   "by940528-sudo/muse-pings": 2,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 12,
+   "200": 8,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 1
+   "prs": 0
   },
-  "elapsed_ms": 3906,
+  "elapsed_ms": 1844,
   "errors": 0,
-  "total": 17
+  "total": 13
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797526463.6737735,
-  "interval_start": 1797526460.1974194,
-  "last_remaining": 3074,
-  "last_reset": 1797527111,
-  "last_used": 1926,
-  "total": 17
+  "interval_end": 1797526498.4772134,
+  "interval_start": 1797526497.030722,
+  "last_remaining": 2083,
+  "last_reset": 1797526525,
+  "last_used": 2917,
+  "total": 13
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33906,6 +33916,11 @@
      "ref": "#4017",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#4018",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -33917,12 +33932,16 @@
   },
   "metrics": {
    "auto_close_mode": "A",
-   "by_kind": {},
+   "by_kind": {
+    "work": 1
+   },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
-   "inbox": {},
-   "obligations": 0,
+   "inbox": {
+    "bai1": 1
+   },
+   "obligations": 1,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -33935,7 +33954,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "6b96f67467d8dc382e3fac0b251a0131f76ac5138c0093d1a792fb5221aa58be",
+ "shadow_hash": "9ff19487ae4920977ccf865276d8b65e956e7afe66bd76e3772e653b3799df80",
  "shadow_state": {
   "b8f6340a55be": {
    "absent": 0,
@@ -33959,8 +33978,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "version": 1,
