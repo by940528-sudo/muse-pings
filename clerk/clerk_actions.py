@@ -1173,6 +1173,40 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_recap_scan(ev, rows, now, stamps)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
     actions += plan_board_done_close(ev, rows, now, planned=actions)
+    # 直关抑制提议（PR #208 一审必改）：plan_close_when 先于直关
+    # 判读，无合同旧单＋关联 PR 已合入＋名下行全终结时同轮既产
+    # B 级提议评论/pool 行又直关（A 级 mode=B 降提议同形）——提议
+    # 邀人对已关单回 /close//hold、pool 行可被认领白耗人力，与
+    # ops#559「识别即关、不落池行」冲突。本轮被直关的单，其
+    # b-proposal/b-proposal-row/b-proposal-row-note 一律抑制；
+    # 存量提议行下轮由 plan_close_when 自收口（单已关）done。
+    direct_closed_refs = {
+        teamlib.make_ref(a["close_issue"]["repo"],
+                         a["close_issue"]["number"])
+        for a in actions
+        if a.get("kind") == "close-issue" and a.get("close_issue")
+        and str((a.get("comment") or {}).get("key") or "")
+        .startswith("board-done-close-")}
+    if direct_closed_refs:
+        rows_by_id = {r.get("id"): r for r in rows or ()}
+
+        def _proposal_ref(a):
+            comment = a.get("comment") or {}
+            if comment.get("repo") and comment.get("number"):
+                return teamlib.make_ref(comment["repo"],
+                                        comment["number"])
+            new_row = a.get("row") or {}
+            if new_row.get("ref"):
+                return teamlib.normalize_ref(new_row["ref"])
+            target = rows_by_id.get((a.get("update") or {}).get("id"))
+            if target:
+                return teamlib.normalize_ref(target.get("ref") or "")
+            return None
+
+        actions = [a for a in actions if not (
+            a.get("kind") in ("b-proposal", "b-proposal-row",
+                              "b-proposal-row-note")
+            and _proposal_ref(a) in direct_closed_refs)]
     # 同轮去重（ops#438）：认领者 /close 时斜杠路径已销提议行＋关单，
     # B 级采纳/自收口不重复发关单与 row-done（二者不重复）。
     slash_closed = {(a.get("close_issue") or {}).get("number")

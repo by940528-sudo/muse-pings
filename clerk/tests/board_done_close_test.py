@@ -165,6 +165,41 @@ class BoardDoneCloseTest(unittest.TestCase):
         e["xrepo"]["muse-ops"] = {"error": "boom"}
         self.assertEqual(self.plan(e, [row(1, "ops#40")]), [])
 
+    def test_plan_scan_direct_close_suppresses_b_proposal(self):
+        # PR #208 一审必改：无合同旧单＋Closes 关联已合入 PR＋
+        # 名下行全终结（归档 done）时，plan_close_when 先产 B 级
+        # 提议、直关后到——本轮被直关的单只许 close-issue，
+        # 无 b-proposal 评论、无 b-proposal-row pool 行；未被
+        # 直关的同形单（无板行）提议照旧，不误伤。
+        archived = [row(3996, "ops#549")]
+        merged = {"muse-pings": [
+            {"number": 205, "title": "修法",
+             "body": "Closes by940528-sudo/muse-ops#549",
+             "created_at": iso(NOW - 7200),
+             "merged_at": iso(NOW - 3600), "base_ref": "main"},
+            {"number": 206, "title": "修法二",
+             "body": "Closes by940528-sudo/muse-ops#550",
+             "created_at": iso(NOW - 7200),
+             "merged_at": iso(NOW - 3600), "base_ref": "main"}]}
+        e = ev({"muse-ops": [issue(549, body="旧单无合同。"),
+                              issue(550, body="旧单无合同。")]},
+               archived=archived, merged=merged)
+        e["xrepo"]["muse-ops"]["issue_comments"] = {"549": [],
+                                                    "550": []}
+        actions = clerk_mod.plan_scan(e, [], NOW, {})
+        self.assertEqual(closes(actions), [("muse-ops", 549)])
+        self.assertEqual(
+            [a for a in actions if a.get("kind") in
+             ("b-proposal", "b-proposal-row",
+              "b-proposal-row-note")
+             and ((a.get("comment") or {}).get("number") == 549
+                  or (a.get("row") or {}).get("ref") == "ops#549")],
+            [])
+        self.assertEqual(
+            [a["kind"] for a in actions
+             if a.get("kind") in ("b-proposal", "b-proposal-row")],
+            ["b-proposal", "b-proposal-row"])  # ops#550 提议保留
+
     def test_plan_scan_integration_no_pool_row(self):
         archived = [row(3996, "ops#551")]
         e = ev({"muse-ops": [issue(551)]}, archived=archived)
