@@ -160,5 +160,17 @@ class ApplyRowsTest(unittest.TestCase):
         self.assertEqual(len(self.rows()), 4)
 
 
+class RowTitleTest(unittest.TestCase):
+    def test_title_covers_heartbeat_not_landed(self):
+        # 板行 3988：schedule 已一致且 cron.runs 全 900s 时，
+        # 缺拍成因是心跳未落戳而非 coalesced，文案不预设二分
+        hits = wholeskip.stamp_records(
+            stamps([45, 45, 45]), member="bai3")
+        title = wholeskip.row_title("bai3", hits)
+        self.assertIn("cron.runs", title)
+        self.assertIn("心跳未落戳", title)
+        self.assertNotIn("已一致则回帖说明整拍 coalesced", title)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -4,8 +4,12 @@ by940528-sudo/muse-ops#310 板行 3271 评论 7712932007）。
 
 整跳：本轮间隔 ≈ 上一戳期望间隔的整数倍（旧戳沿用
 next_interval_min 存量字段、新戳按身份常量其余 15/bai0 45，
-板行 3384 裁定；±2min、≥2 倍），即整拍 coalesced 或实际
-cron schedule 与恒定间隔不符（二者戳面不可分）。72h 头条 143 中整跳 80（56%），
+板行 3384 裁定；±2min、≥2 倍），成因至少三类且戳面不可分：
+整拍 coalesced、实际 cron schedule 与恒定间隔不符、或轮次
+已触发但心跳未落戳（门铃执行前失败／心跳写失败，板行 3988：
+bai3 cron.runs 相邻 scheduled_for 全为 900s 而戳序列缺拍）。
+patrol 看不到成员本机 cron.runs，区分靠成员回帖的
+scheduled_for 间隔与失败轮计数，行文案不预设成因。72h 头条 143 中整跳 80（56%），
 此前只能靠临时脚本归因、靠本人每轮自查 cron，漏改一轮即整窗
 污染指标且无人可见。本模块是整跳判据唯一实现，两个消费者同调：
 
@@ -201,10 +205,12 @@ def row_title(member, hits):
         f"[整跳催改·{member}] 24h 内整跳 {len(hits)} 次"
         f"（最近间隔 {round(last['gap_sec'] / 60)}min≈"
         f"{last['gap_multiple']}×{last['prev_interval_min']}min 期望间隔，"
-        f"patrol 机械检出）：请核本机 team-next cron schedule 是否为"
-        f"恒定间隔（其余 15m/bai0 45m），不符改正并 cron.view 读回，"
-        f"证据回帖 by940528-sudo/muse-ops#310 后 done 本行；"
-        f"已一致则回帖说明整拍 coalesced 证据后 done")
+        f"patrol 机械检出）：核对项为本机 team-next cron schedule"
+        f"与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并"
+        f"cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后"
+        f"done 本行；schedule 已一致时证据项为 cron.runs 相邻"
+        f"scheduled_for 间隔与失败轮计数，整拍 coalesced 与"
+        f"心跳未落戳按证据区分、不预设成因")
 
 
 def apply_rows(board_dir, archive_dir, detections, now,
@@ -245,9 +251,10 @@ def apply_rows(board_dir, archive_dir, detections, now,
                    "wholeskip_count": len(hits),
                    "wholeskip_last": hits[-1]["epoch"],
                    "wholeskip_window_h": WINDOW_SEC // 3600}),
-               "branch": "", "next": "核 cron schedule 是否为恒定"
-               "间隔（其余15m/bai0 45m），改正并 cron.view 读回后"
-               "回帖 by940528-sudo/muse-ops#310",
+               "branch": "", "next": "核 cron schedule 与恒定间隔"
+               "（其余15m/bai0 45m）一致性；已一致时附 cron.runs "
+               "scheduled_for 间隔与失败轮计数区分 coalesced／"
+               "心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
                "wo": REF}
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
