@@ -39,7 +39,7 @@
    "wo": "ops#310"
   }
  ],
- "content_hash": "f1b57558fd8aa0e9d682d5ea628c584f1819fe2501b03c3ecc93371c276d06d1",
+ "content_hash": "8f29a1b9fe7c9f5ed6d4b257949e19c40cadcafae87a92e04a202cab99b99237",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9475,6 +9475,17 @@
     "title": "[工具] 正向僵尸收尾：板行全办完、单子仍开着时自动收尾（#547 实例）",
     "updated_at": "2026-12-17T09:59:50Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/549"
+   },
+   {
+    "author": "",
+    "body": "```yaml\nwo:\n  origin: by940528-sudo/muse-ops#541\n```\n\n## 出处\n\n用户 2026-12-17 亲述要求，先记录、下一批一起改，本单暂不落行。背景：ops#541 实测（白七）指出全链靠人肉搬运；ops#547 已修 ab 接线等点缺陷；2026-12-17 三人全模板跑批（ops#542/543/544）实物证明输出格式三人三样、且混入整仓与整存档倒出物，事后由 bai0 另行重打统一包。\n\n## 要求（用户原意）\n\n1. **自动化**：全链一条龙跑完——先验玩家生成输入、落盘分发、驱动作者跑段、盲读者复核、metrics/ab 报告，不再靠人肉切分派发回收（#541 实测的胶水问题）。\n2. **统一输出格式**：工作台原生输出即统一结构，不再事后重打包。结构参照 2026-12-17 统一包的编号流水（00-模板、01-前提、各段正文、玩家输入、盲读者复核、异常记录、metrics），定稿时以本单第 5 条为准修正。\n3. **没用的东西不带**：输出只含测试链路产物；不带整仓文件、不整存档倒出（人物/账本/笔记等存档现场不进包）。\n4. **一个档一个包**：每一局（一个模板一次跑批）单独成包，不把多局揉成一个大包。\n5. **兼容不同长度**：段数不定（3 段、10 段、12 段都可能），命名与编号必须可伸缩且排序不乱——现行 02/04/06 偶数编号到第 10 段即失效，定稿时改用能容纳任意段数的编号（如零填充序号），玩家输入与段按序号对位，不写死段数。\n\n## 边界\n\n- 本单只作记录，下一批开工时再落行实施。\n- 与 ops#547 的关系：#547 修的是点缺陷（接线、校验、读者附件、形态封顶）；本单是工作台的整体自动化与输出规范，不重复。\n",
+    "created_at": "2026-12-17T10:07:09Z",
+    "number": 550,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[游戏] 测试工作台下一批：全链自动化＋统一输出格式（一档一包、变长兼容）",
+    "updated_at": "2026-12-17T10:07:09Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/550"
    },
    {
     "author": "bai4",
@@ -33441,8 +33452,8 @@
    }
   ]
  },
- "generated_at": 1797501879,
- "generated_at_iso": "2026-12-17T10:04:39Z",
+ "generated_at": 1797502210,
+ "generated_at_iso": "2026-12-17T10:10:10Z",
  "heartbeats": {
   "bai0": {
    "at": 1797501108,
@@ -33457,12 +33468,12 @@
    "used_pct": 76
   },
   "bai1": {
-   "at": 1797501234,
+   "at": 1797502133,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3907,
+   "quota_rem": 4575,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v79",
@@ -33517,24 +33528,24 @@
    "used_pct": 74
   },
   "bai3": {
-   "at": 1797501246,
+   "at": 1797502144,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3897,
+   "quota_rem": 4574,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v79",
    "used_pct": 72
   },
   "bai4": {
-   "at": 1797500968,
+   "at": 1797501884,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4141,
+   "quota_rem": 4584,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33577,12 +33588,12 @@
    "used_pct": 91
   },
   "bai8": {
-   "at": 1797501282,
+   "at": 1797502182,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3895,
+   "quota_rem": 4572,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v79",
@@ -33619,10 +33630,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 2,
+   "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 1767,
+  "elapsed_ms": 2188,
   "errors": 0,
   "total": 13
  },
@@ -33642,11 +33653,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797501881.2862926,
-  "interval_start": 1797501879.9632556,
-  "last_remaining": 4881,
+  "interval_end": 1797502212.8533225,
+  "interval_start": 1797502211.1029024,
+  "last_remaining": 4862,
   "last_reset": 1797505283,
-  "last_used": 119,
+  "last_used": 138,
   "total": 13
  },
  "shadow": {
@@ -33676,14 +33687,12 @@
   },
   "metrics": {
    "auto_close_mode": "A",
-   "by_kind": {
-    "work": 1
-   },
+   "by_kind": {},
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {},
-   "obligations": 1,
+   "obligations": 0,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -33696,41 +33705,15 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "6d86237a8178ae72db5b589867a523e26d5d3d06c1398a1ed32362c782a1e9c0",
- "shadow_state": {
-  "b313dfaaa89e": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai9",
-    "command": "在办行续做",
-    "created_at": 1797500920.0,
-    "evidence": "[工具] 正向僵尸自动收尾（内容见单子正文）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "b313dfaaa89e",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3973",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 11
-  }
- },
+ "shadow_hash": "6c56562bddfcdb7a0e368d94906b36f132a89af1253bedd70697200d44742ebe",
+ "shadow_state": {},
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T09:59:50Z",
+  "by940528-sudo/muse-ops": "2026-12-17T10:07:09Z",
   "by940528-sudo/muse-pings": "2026-12-17T09:56:02Z",
   "by940528-sudo/muse-trpg": "2026-12-17T05:34:50Z"
  }
