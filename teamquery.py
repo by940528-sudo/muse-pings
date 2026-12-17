@@ -14,7 +14,8 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
-# QUERY_SCHEMA_VER=12（by940528-sudo/muse-ops#379 板行 3832）：stuck 时延预算降级，disclosures 新增 unknown_segments（预算耗尽未读段清单）/budget_sec/elapsed_sec/xrepo_degraded；字段只增。
+# QUERY_SCHEMA_VER=13（by940528-sudo/muse-ops#379 板行 3832）：stuck 时延预算降级，disclosures 新增 unknown_segments（预算耗尽/在途超时未读段清单，含本地 ages 段）/budget_sec/elapsed_sec/xrepo_degraded；逐 ref 查询面走 teamlib.stuck_gh_query_refs 全 kind（不打掉反向僵尸）；字段只增。
+# QUERY_SCHEMA_VER=12（by940528-sudo/muse-ops#537 板行 3830）：stuck findings 新增 closed_issue_open_rows 类（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行）；stale_unblocked 接 patrol 按行自动落检查行（不再只进聚合巡查行）；板侧 finding 增 ref 字段。
 # QUERY_SCHEMA_VER=11（by940528-sudo/muse-ops#526 板行 3780）：广播行 24h 预期等待窗删除，落行后下一轮即报 ready_unclaimed，expected_waiting 恒空（字段保留）、broadcast_deadline 撤。
 # QUERY_SCHEMA_VER=10（by940528-sudo/muse-ops#526 板行 3707）：等待期功能删除，stuck 撤 long_pure_wait 类、expected_waiting 只剩广播行项（无 not_before 字段）。
 # QUERY_SCHEMA_VER=9（by940528-sudo/muse-ops#499 板行 3417）：stuck
@@ -344,10 +345,39 @@ ZOMBIE_GRACE_SEC = 3 * 3600
 # 达成即关，总单板行全 done 仍 open 正是要报的僵尸形态。
 ZOMBIE_EXEMPT_MARKS = ("档案",)
 
-# 久未更新检查行 src 前缀（patrol 落行机读标记正本在此，patrol
-# 转引本常量落行、采集器按此前缀＋meta.detected_at 按小时复算
-# 本检测丢进 pool 的件数，by940528-sudo/muse-ops#499）。
-STALE_ENTITY_SRC_PREFIX = "patrol-stale-entity:"
+# 巡查自动落行 src 前缀（机读标记单一正本在 teamlib，patrol
+# 转引落行、采集器按前缀＋meta.detected_at 按小时复算本检测
+# 丢进 pool 的件数；stale_entity by940528-sudo/muse-ops#499，
+# closed_issue/stale_row by940528-sudo/muse-ops#537 板行 3830）。
+STALE_ENTITY_SRC_PREFIX = teamlib.STALE_ENTITY_SRC_PREFIX
+CLOSED_ISSUE_SRC_PREFIX = teamlib.CLOSED_ISSUE_SRC_PREFIX
+STALE_ROW_SRC_PREFIX = teamlib.STALE_ROW_SRC_PREFIX
+# 巡查检查行人工 done 后冷却窗（与 stale_entity 同口径）：处置
+# 不更新对象状态，无冷却则检查行一 done 下一巡查即叠新行；
+# done 后静默再满窗仍未消解则再报（新一段）。patrol 自动收尾
+# （meta.patrol_closed）不启动冷却。
+PATROL_COOLDOWN_SEC = 3 * 3600
+
+
+def _patrol_cooled(rows, src, now, basis_epoch=None):
+    """同 src 巡查检查行已人工 done 且在冷却窗内 -> True。
+    basis_epoch 为对象本段静默/关闭的基准时刻：基准晚于检出
+    时刻说明是新一段（行又动过/单重开再关），不冷却。"""
+    for r in rows:
+        if r["state"] != "done" or (r.get("src") or "") != src:
+            continue
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        if meta.get("patrol_closed"):
+            continue
+        det = meta.get("detected_at", "")
+        if not det.isdigit():
+            continue
+        if basis_epoch and basis_epoch > int(det):
+            continue
+        if now - max(int(det), r.get("updated") or 0) \
+                <= PATROL_COOLDOWN_SEC:
+            return True
+    return False
 
 
 def _zombie_findings(snap, now, xrepo, gh_by_ref):
@@ -373,11 +403,10 @@ def _zombie_findings(snap, now, xrepo, gh_by_ref):
     rows_by_ref = {}
     for r in snap["all_rows"]:
         ref = r.get("ref")
-        # 久未更新检查行不算实质行：只有检查行 done 的单不是
-        # 僵尸形态（ops#499 冷却后再触发归 stale_entity）。
-        if ref and not r.get("virtual") and not (
-                r.get("src") or "").startswith(
-                STALE_ENTITY_SRC_PREFIX):
+        # 巡查机制行不算实质行：只有机制行 done 的单不是
+        # 僵尸形态（ops#499/ops#537，teamlib.is_patrol_row）。
+        if ref and not r.get("virtual") \
+                and not teamlib.is_patrol_row(r):
             rows_by_ref.setdefault(ref, []).append(r)
     open_issues = {}  # ref -> title
     if xrepo is not None:
@@ -432,6 +461,90 @@ def _iso_epoch(s):
                    .replace(tzinfo=timezone.utc).timestamp())
     except (ValueError, TypeError):
         return None
+
+
+def _closed_issue_findings(snap, now, xrepo, gh_by_ref):
+    """反向僵尸（by940528-sudo/muse-ops#537 板行 3830，bai0
+    裁定）：issue 已 closed、名下仍有 open 实质行（ready/doing
+    均算，不限 kind）-> 一单一一条 closed_issue_open_rows
+    finding，交 patrol 按单落 pool 收尾行（src 机读标记见
+    CLOSED_ISSUE_SRC_PREFIX），收尾义务＝逐行判 done/cancel
+    并回帖关单单据。实例：muse-ops#310 关单时名下 7 行还
+    open，收口行又拖住下游验收行数日无人出声——正向
+    zombie_issue（行全 done 单未关）结构性看不见这一形态。
+
+    已关证据只认正证据，不靠缺席推断（缺席分不清已关单/
+    已关 PR/写错的 ref）：xrepo 快照 closed_issues（近窗
+    已关单，与 open 列表同一次读，零新增 REST）＋gh_by_ref
+    逐 ref 状态（cmd_stuck 对 open 实质行 ref 全量查，不限
+    kind，覆盖窗外老关单）。xrepo 某仓 error 时该仓只靠
+    gh_by_ref（disclosures 已报 xrepo_error_repos）。
+    实质行排除巡查机制行（收尾行 ref 正是已关单，算进去
+    永不消解；其余巡查行有自动收尾生命周期）与 cancelled
+    行（已终结，ops#534）；虚拟行不算。收尾行人工 done 后
+    冷却窗内不重报（_patrol_cooled），窗满行仍 open 再报。
+    """
+    closed = {}  # ref -> {title, closed_at(epoch|None)}
+    if xrepo is not None:
+        for repo_full, entry in xrepo.items():
+            if not entry or "error" in entry:
+                continue
+            for issue in entry.get("closed_issues") or ():
+                if issue.get("number") is None:
+                    continue
+                ref = teamlib.make_ref(repo_full, issue["number"])
+                closed[ref] = {
+                    "title": (issue.get("title") or "").strip(),
+                    "closed_at": _iso_epoch(issue.get("closed_at"))}
+    if gh_by_ref:
+        for ref, st in gh_by_ref.items():
+            if st and st.get("state") == "closed" \
+                    and not st.get("is_pr"):
+                ref = teamlib.normalize_ref(ref)
+                cur = closed.setdefault(ref, {"title": "",
+                                              "closed_at": None})
+                cur["title"] = cur["title"] or \
+                    (st.get("title") or "").strip()
+                cur["closed_at"] = cur["closed_at"] or \
+                    _iso_epoch(st.get("closed_at"))
+    if not closed:
+        return []
+    open_by_ref = {}
+    for r in snap["all_rows"]:
+        if r.get("virtual") or r["state"] not in ("ready", "doing"):
+            continue
+        if teamlib.is_patrol_row(r) or teamlib.is_cancelled(r):
+            continue
+        ref = teamlib.normalize_ref(r.get("ref") or "")
+        if ref in closed:
+            open_by_ref.setdefault(ref, []).append(r)
+    findings = []
+    for ref in sorted(open_by_ref):
+        rows = sorted(open_by_ref[ref], key=lambda r: r["id"])
+        info = closed[ref]
+        if _patrol_cooled(snap["all_rows"],
+                          CLOSED_ISSUE_SRC_PREFIX + ref, now,
+                          basis_epoch=info["closed_at"]):
+            continue
+        ids = [r["id"] for r in rows]
+        findings.append({
+            "category": "closed_issue_open_rows",
+            "row_id": ids[0], "row_ids": ids,
+            "owner": "pool", "ref": ref,
+            "entity_title": info["title"],
+            "closed_at": info["closed_at"],
+            "waiting_on": f"{ref} 已 closed 但名下仍有 "
+                          f"{len(rows)} 行 open"
+                          f"（{'、'.join('#' + str(i) for i in ids)}）"
+                          + (f"「{info['title'][:40]}」"
+                             if info["title"] else ""),
+            "since": info["closed_at"],
+            "action": "认领收尾：逐行判 done/cancel（活已完/"
+                      "已转手落新行改指/作废 cancel），并回帖"
+                      "关单单据写明每行去向；确需续办则重开单"
+                      "或落新单改指，不许留 open 行挂已关单"
+                      "（by940528-sudo/muse-ops#537）"})
+    return findings
 
 
 def _stale_entity_findings(snap, now, xrepo, prior_findings):
@@ -494,7 +607,8 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     covered_refs = set()
     for f in prior_findings or ():
         if f.get("category") not in ("stale_unblocked",
-                                     "zombie_issue"):
+                                     "zombie_issue",
+                                     "closed_issue_open_rows"):
             continue
         ref = f.get("ref") or (by_id.get(f.get("row_id")) or {}).get(
             "ref")
@@ -542,9 +656,8 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
                 continue
             rows = rows_by_ref.get(ref) or []
             live = [r for r in rows if r["state"] != "done"]
-            substantive = [r for r in rows if not (
-                r.get("src") or "").startswith(
-                STALE_ENTITY_SRC_PREFIX)]
+            substantive = [r for r in rows
+                           if not teamlib.is_patrol_row(r)]
             # 非阻塞判定只看实质活行：本检测检查行本身不算
             # （审查必改 1），否则实质行全转阻塞后 finding 仍
             # 报、ready 检查行永不自动收尾。
@@ -615,14 +728,36 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
 def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
                  unknown_segments=None, budget_sec=None,
                  elapsed_sec=None):
-    """板侧谓词（teamgraph）＋GitHub 侧两类（板与 GitHub 打架、
-    僵尸单 zombie_issue）拼合。open PR 待审/返工/复审由 derive
+    """板侧谓词（teamgraph）＋GitHub 侧三类（板与 GitHub 打架、
+    僵尸单 zombie_issue、反向僵尸 closed_issue_open_rows）拼合。
+    open PR 待审/返工/复审由 derive
     review/rework/re-review 义务呈现（板行 3053 删 stuck 两型
     判据与无待审行类）。xrepo 为 ghread.xrepo_snapshot 输出，
     gh_by_ref 为 {ref: ghread.ref_status|None}（CLI 备好传入）。"""
     index = snap["index"]
     findings = teamgraph.board_findings(
         index, snap["rows"], snap["stamp_epochs"], now, ages)
+    # 反向僵尸先算（ops#537）：同单 open 行的 board_gh_conflict
+    # 逐行报与 stale_unblocked/ready_unclaimed 行级报都由按单
+    # 收尾行一并承接，不双报叠行。
+    closed_findings = _closed_issue_findings(snap, now, xrepo,
+                                             gh_by_ref)
+    closed_refs = {f["ref"] for f in closed_findings}
+    closed_row_ids = {i for f in closed_findings
+                      for i in f["row_ids"]}
+    findings = [f for f in findings
+                if not (f["category"] in ("stale_unblocked",
+                                          "ready_unclaimed")
+                        and f["row_id"] in closed_row_ids)]
+    # stale_unblocked 检查行人工 done 后冷却（ops#537，与
+    # stale_entity 同口径）：行本段静默已检查过，窗内不重报，
+    # 窗满仍静默再报；行又动过（updated 晚于检出）是新一段。
+    findings = [f for f in findings
+                if f["category"] != "stale_unblocked"
+                or not _patrol_cooled(
+                    snap["all_rows"],
+                    STALE_ROW_SRC_PREFIX + str(f["row_id"]), now,
+                    basis_epoch=f.get("since"))]
     out = _base("stuck", snap, now)
     gh_unknown = 0
     if xrepo is not None:
@@ -642,6 +777,16 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
     if elapsed_sec is not None:
         out["disclosures"]["elapsed_sec"] = round(elapsed_sec, 1)
     if gh_by_ref is not None:
+        # gh_unknown 按实际查询面计数（板行 3847 一审必改）：
+        # 与 cmd_stuck 共用 teamlib.stuck_gh_query_refs 单一
+        # 正本（ready/doing 实质行全 kind，排除巡查/cancelled，
+        # 按 ref 去重），不再只数 work/review 行——否则名下
+        # 只有 check/decide 等 kind 行的已关单读失败时披露
+        # 为 0，patrol 收尾门看不见。board_gh_conflict 逐行报
+        # 仍只 work/review（下循环），与披露计数分开。
+        gh_unknown = sum(
+            1 for ref in teamlib.stuck_gh_query_refs(snap["rows"])
+            if gh_by_ref.get(ref) is None)
         for r in sorted(snap["rows"], key=lambda x: x["id"]):
             ref = r.get("ref")
             if not ref or r["state"] == "done":
@@ -650,8 +795,10 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
                 continue
             st = gh_by_ref.get(ref)
             if st is None:
-                gh_unknown += 1
                 continue
+            if teamlib.normalize_ref(ref) in closed_refs \
+                    and not st.get("merged"):
+                continue  # 已关单 open 行归反向僵尸按单收尾
             if st.get("merged") or st.get("state") == "closed":
                 findings.append({
                     "category": "board_gh_conflict", "row_id": r["id"],
@@ -663,6 +810,7 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
                     "action": "核行去向：活已完则 done 收口；改目标续做"
                               "则更新行标题与 ref"})
     findings.extend(_zombie_findings(snap, now, xrepo, gh_by_ref))
+    findings.extend(closed_findings)
     stale_entities, stale_unknown = _stale_entity_findings(
         snap, now, xrepo, findings)
     findings.extend(stale_entities)
@@ -686,6 +834,7 @@ _STUCK_LABEL = {
     "dangling_block": "悬空门控", "cycle": "依赖成环",
     "board_gh_conflict": "板与 GitHub 打架",
     "zombie_issue": "僵尸单（行全 done 单未关）",
+    "closed_issue_open_rows": "反向僵尸（单已关行未收）",
     "stale_entity": "久未更新（单/PR 级超 3 小时）",
 }
 
@@ -729,8 +878,8 @@ def fmt_stuck(res, local_only=False):
     if d.get("xrepo_degraded"):
         lines.append(f"⚠ 跨仓列表降级：{d['xrepo_degraded']}")
     if unknown:
-        lines.append(f"⚠ 时延预算耗尽，{len(unknown)} 段 unknown"
-                     f"（未读不当干净）：{unknown}")
+        lines.append(f"⚠ 时延预算内未读完，{len(unknown)} 段 "
+                     f"unknown（未读不当干净）：{unknown}")
     if not local_only:
         lines.append("（只报告不处置：补行/改派/关单请走原命令，评论不承载义务）")
     return lines

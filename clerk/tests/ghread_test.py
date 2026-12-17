@@ -60,6 +60,22 @@ class RefStatusTest(unittest.TestCase):
         self.assertIsNone(ghread.ref_status(fake_api({}), "ops#999"))
         self.assertIsNone(ghread.ref_status(fake_api({}), "胡言乱语"))
 
+    def test_pr_second_request_timeout_returns_none(self):
+        # 板行 3832 首审必改 3：issues 读到、pulls 在途超时，
+        # 不许拼半成品（merged=False 冒充已读），整体 unknown。
+        def api(method, repo, path):
+            if path == "issues/16":
+                return 200, {"state": "closed", "title": "t",
+                             "body": "", "pull_request": {"url": "x"}}
+            raise TimeoutError("stuck 时延预算耗尽")
+        self.assertIsNone(ghread.ref_status(api, "exp#16"))
+        # pulls 非 200 同口径
+        api2 = fake_api({
+            ("by940528-sudo/muse-exp", "issues/16"): (200, {
+                "state": "open", "title": "t", "body": "",
+                "pull_request": {"url": "x"}})})
+        self.assertIsNone(ghread.ref_status(api2, "exp#16"))
+
 
 class VerdictTest(unittest.TestCase):
     BODIES = ["[bai2] /verdict approve@abc1234 ｜ 结构对",
