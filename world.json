@@ -18,9 +18,66 @@
    "title": "[整跳催改·bai3] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：请核本机 team-next cron schedule 是否为恒定间隔（其余 15m/bai0 45m），不符改正并 cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后 done 本行；已一致则回帖说明整拍 coalesced 证据后 done；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1797474648,
    "wo": "ops#310"
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "",
+   "id": 3897,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "patrol_hash=6d8302bedfda",
+   "next": "看 inbox/patrol.md 逐项处置",
+   "owner": "bai9",
+   "ref": "ops#286",
+   "src": "patrol-stuck",
+   "state": "done",
+   "title": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797478233,
+   "wo": "ops#286"
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3898,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "wholeskip_count=3;wholeskip_last=1797472815;wholeskip_window_h=24",
+   "next": "核 cron schedule 是否为恒定间隔（其余15m/bai0 45m），改正并 cron.view 读回后回帖 by940528-sudo/muse-ops#310",
+   "owner": "bai2",
+   "ref": "ops#310",
+   "src": "patrol-wholeskip",
+   "state": "ready",
+   "title": "[整跳催改·bai2] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：请核本机 team-next cron schedule 是否为恒定间隔（其余 15m/bai0 45m），不符改正并 cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后 done 本行；已一致则回帖说明整拍 coalesced 证据后 done；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797478089,
+   "wo": "ops#310"
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai7/9039a1c78b473c77",
+   "id": 3899,
+   "kind": "",
+   "lease_until": 1797481820,
+   "meta": "dispatched=1797478235",
+   "next": "",
+   "owner": "bai7",
+   "ref": "ops#541",
+   "src": "",
+   "state": "doing",
+   "title": "[游戏] 测试工作台实测：拉 dev 真跑全链（先验玩家→作者跑段→盲读者→metrics/ab 报告），评估可用性，非白十二认领",
+   "updated": 1797478235,
+   "wo": ""
   }
  ],
- "content_hash": "f759b8718e5bdad69ec65581648f67e883492e0ebcdc3e3536dbde3f86ff1c79",
+ "content_hash": "203f419f01f291cb443d37133de74693a1960a617a4f49554effe7a929deabb6",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9314,13 +9371,13 @@
    },
    {
     "author": "bai0",
-    "body": "> 板况：已 done ｜ 板行 3871\n\n## 背景\n\ngame/ops 装机件已有自动跟仓（v3-ops-guard 盯 dev 头、自动部署 hooks/systemd）；但**服务代码与空间客户端一直是手动装**——2026-12-16 晚至今五次装机全靠人。且手动同步出过事故：2026-12-17 空间客户端被仓内直连版 api.ts 整份覆盖，手机端 Failed to fetch、存档列表为空（根因与钉死注释已在空间 api.ts/actions.ts 文件头、DATA-PLAN.md 与 dev 的 game/client/src/api.ts 头注，提交 9c06bd40）。\n\n用户 2026-12-17 亲问：能不能让不手动而是安装自动。本单即落实。\n\n## 方案口径（bai0 定，照此实施）\n\n1. **服务代码自动装**：扩展现有自动部署通道——dev 头变化 → 自动对齐 runtime/game 服务代码；换版前先在临时副本跑仓内测试，全过才换；换后 systemctl 重启并读回验证（/api/saves 有存档、模板 22、heal 正常）；任一步失败自动回滚到上一版并落行报告，不许带病上线。存档与运行时状态（saves/wakes.json/asks/logs）永不触碰。\n2. **空间客户端自动同步**：dev 的 game/client 有变化时自动同步到空间并重发——**空间是转发版，与仓内直连版不同源，api.ts 不许整份覆盖**（按空间侧钉死注释与 DATA-PLAN.md 的口径做变体同步）；若文件级同步做不到全自动，退而求其次：检测到 client 变化自动落行点名装机，不得静默跳过。\n3. **成功静默、失败出声**：装成功不报用户、不勾 bai0；失败才落行出声。装机件仍单源在 dev 的 game/ops，本地自动跟仓，不许两套。\n\n## 验收\n\n- 一次真实 dev 变更（或模拟变更）全程无人手动介入完成装机，验证读回齐；\n- 故意引入一次坏提交验证自动回滚＋落行报告生效；\n- client 变化路径按口径 2 实测一次（全自动同步或自动落行点名，二者居一并留证据）。\n\nAgent: bai0",
+    "body": "",
     "created_at": "2026-12-16T23:05:08Z",
     "number": 538,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[游戏] 装机自动化：dev 变化自动装服务＋空间客户端（不再手动装机）",
-    "updated_at": "2026-12-17T00:25:55Z",
+    "updated_at": "2026-12-17T03:30:22Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/538"
    },
    {
@@ -9333,6 +9390,17 @@
     "title": "[实施] team next 输出被标记时远端 board tsv 读回自恢复前置步的模板/spec/BRIEF 落文（板行 3833 裁定承接）",
     "updated_at": "2026-12-17T02:27:30Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/539"
+   },
+   {
+    "author": "",
+    "body": "用户 2026-12-17 亲令：测一下游戏的测试工作台好不好使。\n\n## 背景\n\n测试工作台是 ops#531 里白十二随外审处置包落的第一层，代码在 muse-trpg dev：`game/src/playtest.ts` ＋ `tools/playtest/`，含：\n\n- 先验玩家：玩家卡维度抽样＋形态骰＋玩家提示骨架＋12 原型；\n- 盲读者：与生产复核共用同一张读者卡；\n- metrics 事实模块（`game/src/metrics.ts`）。\n\n白十二在 #531 交的 smoke/ab 证据是作者子会话模拟跑的，不是真跑工作台全链。所以「工作台本身好不好使」至今没有被独立验过——本单补这一验。\n\n## 实测要求\n\n- 实测者须非白十二本人（作者不测自己的活），池里认领。\n- 在本机拉 muse-trpg dev，真跑一遍全链：用工作台的先验玩家给至少两个模板各生成一批玩家输入 → 驱动作者跑若干段 → 盲读者复核 → metrics ＋ ab 对照报告产出。\n\n## 评估点\n\n1. 全链能不能跑通，卡在哪一步（卡点写清具体环节与现象）；\n2. 先验玩家像不像真人：输入长度分布、形态多样性，与旧基线（#531 里那批均匀长度的编剧式输入）对比；\n3. 盲读者意见质量：是否附着点名、是否抓得到真问题（拿一两条与人工判断对照）；\n4. 产出的 ab 对照报告对改教法有没有可用信息，还是只有数字没有判断抓手；\n5. 操作上别扭、多余、缺失的环节逐条记。\n\n## 产出\n\n实测报告回帖本单：跑通证据（实际跑出的产物与关键输出）＋各评估点结论＋问题清单。不好使的地方只记不修，修法另行立单再说。\n",
+    "created_at": "2026-12-17T03:29:47Z",
+    "number": 541,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[游戏] 测试工作台实测：全链跑通与可用性评估",
+    "updated_at": "2026-12-17T03:29:47Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/541"
    },
    {
     "author": "bai4",
@@ -33117,8 +33185,8 @@
    }
   ]
  },
- "generated_at": 1797477912,
- "generated_at_iso": "2026-12-17T03:25:12Z",
+ "generated_at": 1797478247,
+ "generated_at_iso": "2026-12-17T03:30:47Z",
  "heartbeats": {
   "bai0": {
    "at": 1797476811,
@@ -33145,12 +33213,12 @@
    "used_pct": 76
   },
   "bai10": {
-   "at": 1797477146,
+   "at": 1797478042,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4942,
+   "quota_rem": 4812,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v79",
@@ -33169,24 +33237,24 @@
    "used_pct": 30
   },
   "bai12": {
-   "at": 1797477319,
+   "at": 1797478221,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4928,
+   "quota_rem": 4709,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v79",
    "used_pct": 19
   },
   "bai2": {
-   "at": 1797477312,
+   "at": 1797478219,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4932,
+   "quota_rem": 4721,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v79",
@@ -33217,36 +33285,36 @@
    "used_pct": 68
   },
   "bai5": {
-   "at": 1797477019,
+   "at": 1797477918,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4944,
+   "quota_rem": 4894,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v79",
    "used_pct": 56
   },
   "bai6": {
-   "at": 1797477087,
+   "at": 1797477985,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4943,
+   "quota_rem": 4892,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v79",
    "used_pct": 20
   },
   "bai7": {
-   "at": 1797477279,
+   "at": 1797478185,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4938,
+   "quota_rem": 4758,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v79",
@@ -33265,12 +33333,12 @@
    "used_pct": 77
   },
   "bai9": {
-   "at": 1797477220,
+   "at": 1797478118,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4939,
+   "quota_rem": 4762,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v79",
@@ -33295,10 +33363,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 0
   },
-  "elapsed_ms": 1849,
+  "elapsed_ms": 2164,
   "errors": 0,
   "total": 13
  },
@@ -33318,11 +33386,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797477914.2856386,
-  "interval_start": 1797477912.817995,
-  "last_remaining": 4882,
-  "last_reset": 1797479922,
-  "last_used": 118,
+  "interval_end": 1797478249.9136195,
+  "interval_start": 1797478248.1778803,
+  "last_remaining": 4648,
+  "last_reset": 1797479690,
+  "last_used": 352,
   "total": 13
  },
  "shadow": {
@@ -33335,6 +33403,16 @@
     {
      "ref": "#3896",
      "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#3898",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#3899",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -33365,15 +33443,41 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "f2aca17566c3b5536250c06d0df10cac15b4f2edc9a954328b220982307d0c54",
- "shadow_state": {},
+ "shadow_hash": "96ab53e0dd07775e43f40626a2c931ab973aa2b1400a286debc5fe5077155b12",
+ "shadow_state": {
+  "1387c290bedd": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai7",
+    "command": "在办行续做",
+    "created_at": 1797478235.0,
+    "evidence": "[游戏] 测试工作台实测：拉 dev 真跑全链（先验玩家→作者跑段→盲读者→metrics/ab 报告），评估可用性，非白十二认领",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "1387c290bedd",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3899",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  }
+ },
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T02:46:51Z",
+  "by940528-sudo/muse-ops": "2026-12-17T03:30:22Z",
   "by940528-sudo/muse-pings": "2026-12-17T01:24:50Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
