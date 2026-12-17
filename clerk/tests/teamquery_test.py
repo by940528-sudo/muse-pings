@@ -516,6 +516,47 @@ class ClosedIssueOpenRowsTest(unittest.TestCase):
         self.assertEqual(res["disclosures"]["gh_unknown_refs"], 2)
         self.assertEqual(self._closed(res), [])
 
+    def test_silence_rows_exempt_closed_ref(self):
+        # ops#557 板行 4014：无活行成员静默问行/升级行 ref 回退
+        # SILENCE_REF（ops#198 已关单），巡查不因该行落关单收尾
+        # 行（否则收尾-再生循环）；借挂活行 ref、该单随后关闭
+        # 同口径。xrepo 近窗与逐 ref 正证据两路都豁免。
+        rows = [mkrow(4005, owner="bai2", state="ready",
+                      ref="ops#198", kind="silence",
+                      src="clerk-silence-bai2"),
+                mkrow(4007, owner="pool", state="ready",
+                      ref="ops#198", kind="silence",
+                      src="clerk-silence-esc-bai12"),
+                # kind 丢失、只剩 src 的机制行同样豁免
+                mkrow(4008, owner="bai7", state="ready",
+                      ref="ops#198", kind="",
+                      src="clerk-silence-bai7")]
+        res = self._res(rows, [{"number": 198, "title": "退避",
+                                "closed_at": ""}])
+        self.assertEqual(self._closed(res), [])
+        gh = {"ops#198": {"state": "closed", "title": "退避",
+                          "merged": False, "is_pr": False,
+                          "closed_at": ""}}
+        self.assertEqual(self._closed(self._res(rows, gh=gh)), [])
+        # 查询面同口径：只有静默行的 ref 不进逐 ref 查询
+        self.assertEqual(teamlib.stuck_gh_query_refs(rows), [])
+
+    def test_silence_mixed_with_substantive_row(self):
+        # 同单另有实质行时照常报反向僵尸，row_ids 只列实质行
+        # （收尾者无权销他人静默行，不进收尾义务清单）；标题含
+        # 「静默」的实质行不靠标题豁免。
+        rows = [mkrow(1, state="ready", ref="ops#198",
+                      kind="silence", src="clerk-silence-bai2"),
+                mkrow(2, state="doing", ref="ops#198", kind="work",
+                      title="静默阈值调整")]
+        res = self._res(rows, [{"number": 198, "title": "退避",
+                                "closed_at": ""}])
+        c = self._closed(res)
+        self.assertEqual(len(c), 1)
+        self.assertEqual(c[0]["row_ids"], [2])
+        self.assertEqual(teamlib.stuck_gh_query_refs(rows),
+                         ["ops#198"])
+
     def test_open_issue_and_all_done_not_reported(self):
         rows = [mkrow(1, state="ready", ref="ops#99", kind="work"),
                 mkrow(2, state="done", ref="ops#98", kind="work")]
