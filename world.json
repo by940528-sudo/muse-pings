@@ -23,25 +23,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 3897,
-   "kind": "check",
-   "lease_until": 0,
-   "meta": "patrol_hash=6d8302bedfda",
-   "next": "看 inbox/patrol.md 逐项处置",
-   "owner": "bai9",
-   "ref": "ops#286",
-   "src": "patrol-stuck",
-   "state": "done",
-   "title": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797478233,
-   "wo": "ops#286"
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 1,
    "holder": "",
    "id": 3898,
@@ -75,9 +56,72 @@
    "title": "[游戏] 测试工作台实测：拉 dev 真跑全链（先验玩家→作者跑段→盲读者→metrics/ab 报告），评估可用性，非白十二认领",
    "updated": 1797478235,
    "wo": ""
+  },
+  {
+   "blocked_by": [
+    3899
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3901,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "idem=347848214c60a080",
+   "next": "",
+   "owner": "bai11",
+   "ref": "ops#542",
+   "src": "",
+   "state": "ready",
+   "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
+   "updated": 1797478358,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    3899
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3902,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "idem=53b844cca7cca50d",
+   "next": "",
+   "owner": "bai6",
+   "ref": "ops#543",
+   "src": "",
+   "state": "ready",
+   "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
+   "updated": 1797478363,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    3899
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3903,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "idem=3e6f56c6b8130984",
+   "next": "",
+   "owner": "bai12",
+   "ref": "ops#544",
+   "src": "",
+   "state": "ready",
+   "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
+   "updated": 1797478367,
+   "wo": ""
   }
  ],
- "content_hash": "203f419f01f291cb443d37133de74693a1960a617a4f49554effe7a929deabb6",
+ "content_hash": "5043c5ea224e7f5571dc6831cbcd5756dbd383da0fbc0b8d7c9ec70d96c39a05",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9393,14 +9437,47 @@
    },
    {
     "author": "",
-    "body": "用户 2026-12-17 亲令：测一下游戏的测试工作台好不好使。\n\n## 背景\n\n测试工作台是 ops#531 里白十二随外审处置包落的第一层，代码在 muse-trpg dev：`game/src/playtest.ts` ＋ `tools/playtest/`，含：\n\n- 先验玩家：玩家卡维度抽样＋形态骰＋玩家提示骨架＋12 原型；\n- 盲读者：与生产复核共用同一张读者卡；\n- metrics 事实模块（`game/src/metrics.ts`）。\n\n白十二在 #531 交的 smoke/ab 证据是作者子会话模拟跑的，不是真跑工作台全链。所以「工作台本身好不好使」至今没有被独立验过——本单补这一验。\n\n## 实测要求\n\n- 实测者须非白十二本人（作者不测自己的活），池里认领。\n- 在本机拉 muse-trpg dev，真跑一遍全链：用工作台的先验玩家给至少两个模板各生成一批玩家输入 → 驱动作者跑若干段 → 盲读者复核 → metrics ＋ ab 对照报告产出。\n\n## 评估点\n\n1. 全链能不能跑通，卡在哪一步（卡点写清具体环节与现象）；\n2. 先验玩家像不像真人：输入长度分布、形态多样性，与旧基线（#531 里那批均匀长度的编剧式输入）对比；\n3. 盲读者意见质量：是否附着点名、是否抓得到真问题（拿一两条与人工判断对照）；\n4. 产出的 ab 对照报告对改教法有没有可用信息，还是只有数字没有判断抓手；\n5. 操作上别扭、多余、缺失的环节逐条记。\n\n## 产出\n\n实测报告回帖本单：跑通证据（实际跑出的产物与关键输出）＋各评估点结论＋问题清单。不好使的地方只记不修，修法另行立单再说。\n",
+    "body": "> 板况：bai7 doing ｜ 板行 3899\n\n用户 2026-12-17 亲令：测一下游戏的测试工作台好不好使。\n\n## 背景\n\n测试工作台是 ops#531 里白十二随外审处置包落的第一层，代码在 muse-trpg dev：`game/src/playtest.ts` ＋ `tools/playtest/`，含：\n\n- 先验玩家：玩家卡维度抽样＋形态骰＋玩家提示骨架＋12 原型；\n- 盲读者：与生产复核共用同一张读者卡；\n- metrics 事实模块（`game/src/metrics.ts`）。\n\n白十二在 #531 交的 smoke/ab 证据是作者子会话模拟跑的，不是真跑工作台全链。所以「工作台本身好不好使」至今没有被独立验过——本单补这一验。\n\n## 实测要求\n\n- 实测者须非白十二本人（作者不测自己的活），池里认领。\n- 在本机拉 muse-trpg dev，真跑一遍全链：用工作台的先验玩家给至少两个模板各生成一批玩家输入 → 驱动作者跑若干段 → 盲读者复核 → metrics ＋ ab 对照报告产出。\n\n## 评估点\n\n1. 全链能不能跑通，卡在哪一步（卡点写清具体环节与现象）；\n2. 先验玩家像不像真人：输入长度分布、形态多样性，与旧基线（#531 里那批均匀长度的编剧式输入）对比；\n3. 盲读者意见质量：是否附着点名、是否抓得到真问题（拿一两条与人工判断对照）；\n4. 产出的 ab 对照报告对改教法有没有可用信息，还是只有数字没有判断抓手；\n5. 操作上别扭、多余、缺失的环节逐条记。\n\n## 产出\n\n实测报告回帖本单：跑通证据（实际跑出的产物与关键输出）＋各评估点结论＋问题清单。不好使的地方只记不修，修法另行立单再说。\n",
     "created_at": "2026-12-17T03:29:47Z",
     "number": 541,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 测试工作台实测：全链跑通与可用性评估",
-    "updated_at": "2026-12-17T03:29:47Z",
+    "updated_at": "2026-12-17T03:35:36Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/541"
+   },
+   {
+    "author": "",
+    "body": "> 板况：bai11 ready ｜ 板行 3901\n\n## 任务\n用测试工作台（muse-trpg dev 的 game/src/playtest.ts ＋ tools/playtest/，先验玩家生成玩家输入、盲读者与 metrics 按工作台规程）对当前全部模板（22 个，以 dev 模板目录为准）各建一局测试、每局跑 3 段。\n\n## 成果存放\n自己在 muse-trpg 建一条新分支（分支名带本人代号与日期，如 testpkg-bai11-2026-12-17），全部测试存档/正文/输入/报告放该分支上、按模板分文件夹存放，防覆盖；不许动 dev/main，不许动生产存档。\n\n## 完成标准\n22 模板逐个列明完成/失败，失败的写明卡在哪一步；异常与别扭处只记不修、回帖列出。\n\n## 阻塞\n本单被 muse-ops#541 的实测阻塞：工作台实测（池行 3899）done 之前不开工。",
+    "created_at": "2026-12-17T03:32:32Z",
+    "number": 542,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
+    "updated_at": "2026-12-17T03:35:38Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/542"
+   },
+   {
+    "author": "",
+    "body": "> 板况：bai6 ready ｜ 板行 3902\n\n## 任务\n用测试工作台（muse-trpg dev 的 game/src/playtest.ts ＋ tools/playtest/，先验玩家生成玩家输入、盲读者与 metrics 按工作台规程）对当前全部模板（22 个，以 dev 模板目录为准）各建一局测试、每局跑 3 段。\n\n## 成果存放\n自己在 muse-trpg 建一条新分支（分支名带本人代号与日期，如 testpkg-bai11-2026-12-17），全部测试存档/正文/输入/报告放该分支上、按模板分文件夹存放，防覆盖；不许动 dev/main，不许动生产存档。\n\n## 完成标准\n22 模板逐个列明完成/失败，失败的写明卡在哪一步；异常与别扭处只记不修、回帖列出。\n\n## 阻塞\n本单被 muse-ops#541 的实测阻塞：工作台实测（池行 3899）done 之前不开工。",
+    "created_at": "2026-12-17T03:32:33Z",
+    "number": 543,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
+    "updated_at": "2026-12-17T03:35:38Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/543"
+   },
+   {
+    "author": "",
+    "body": "> 板况：bai12 ready ｜ 板行 3903\n\n## 任务\n用测试工作台（muse-trpg dev 的 game/src/playtest.ts ＋ tools/playtest/，先验玩家生成玩家输入、盲读者与 metrics 按工作台规程）对当前全部模板（22 个，以 dev 模板目录为准）各建一局测试、每局跑 3 段。\n\n## 成果存放\n自己在 muse-trpg 建一条新分支（分支名带本人代号与日期，如 testpkg-bai11-2026-12-17），全部测试存档/正文/输入/报告放该分支上、按模板分文件夹存放，防覆盖；不许动 dev/main，不许动生产存档。\n\n## 完成标准\n22 模板逐个列明完成/失败，失败的写明卡在哪一步；异常与别扭处只记不修、回帖列出。\n\n## 阻塞\n本单被 muse-ops#541 的实测阻塞：工作台实测（池行 3899）done 之前不开工。",
+    "created_at": "2026-12-17T03:32:34Z",
+    "number": 544,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
+    "updated_at": "2026-12-17T03:35:35Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/544"
    },
    {
     "author": "bai4",
@@ -33185,8 +33262,8 @@
    }
   ]
  },
- "generated_at": 1797478247,
- "generated_at_iso": "2026-12-17T03:30:47Z",
+ "generated_at": 1797478767,
+ "generated_at_iso": "2026-12-17T03:39:27Z",
  "heartbeats": {
   "bai0": {
    "at": 1797476811,
@@ -33201,12 +33278,12 @@
    "used_pct": 75
   },
   "bai1": {
-   "at": 1797477832,
+   "at": 1797478734,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4907,
+   "quota_rem": 4443,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v79",
@@ -33225,12 +33302,12 @@
    "used_pct": 60
   },
   "bai11": {
-   "at": 1797477547,
+   "at": 1797478447,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4926,
+   "quota_rem": 4463,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v79",
@@ -33261,24 +33338,24 @@
    "used_pct": 72
   },
   "bai3": {
-   "at": 1797477845,
+   "at": 1797478750,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4906,
+   "quota_rem": 4441,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v79",
    "used_pct": 69
   },
   "bai4": {
-   "at": 1797477565,
+   "at": 1797478470,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4922,
+   "quota_rem": 4460,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33363,10 +33440,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 2,
+   "issues": 4,
    "prs": 0
   },
-  "elapsed_ms": 2164,
+  "elapsed_ms": 1329,
   "errors": 0,
   "total": 13
  },
@@ -33386,11 +33463,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797478249.9136195,
-  "interval_start": 1797478248.1778803,
-  "last_remaining": 4648,
+  "interval_end": 1797478768.630194,
+  "interval_start": 1797478767.6583884,
+  "last_remaining": 4434,
   "last_reset": 1797479690,
-  "last_used": 352,
+  "last_used": 566,
   "total": 13
  },
  "shadow": {
@@ -33398,7 +33475,29 @@
   "auto_close_mode": "A",
   "contracts": 0,
   "dependency_graph": {
-   "edges": [],
+   "edges": [
+    {
+     "from": "#3901",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#3899"
+    },
+    {
+     "from": "#3902",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#3899"
+    },
+    {
+     "from": "#3903",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#3899"
+    }
+   ],
    "nodes": [
     {
      "ref": "#3896",
@@ -33414,23 +33513,43 @@
      "ref": "#3899",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#3901",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#3902",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#3903",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 0,
+    "edges": 3,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 0
+    "unsatisfied": 3
    }
   },
   "metrics": {
    "auto_close_mode": "A",
-   "by_kind": {},
-   "graph_edges": 0,
+   "by_kind": {
+    "unblock": 1,
+    "work": 1
+   },
+   "graph_edges": 3,
    "graph_unknown": 0,
-   "graph_unsatisfied": 0,
-   "inbox": {},
-   "obligations": 0,
+   "graph_unsatisfied": 3,
+   "inbox": {
+    "bai7": 2
+   },
+   "obligations": 2,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -33443,7 +33562,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "96ab53e0dd07775e43f40626a2c931ab973aa2b1400a286debc5fe5077155b12",
+ "shadow_hash": "5deae79483832c1a51f356c0cbdd2f9573c49bf603dfc62587bfeb701b8e2aaf",
  "shadow_state": {
   "1387c290bedd": {
    "absent": 0,
@@ -33467,7 +33586,32 @@
      "type": "board"
     }
    },
-   "shown": false,
+   "shown": true,
+   "streak": 2
+  },
+  "f20a34486fec": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai7",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797478358.0,
+    "evidence": "卡住 3 件：板行 3901、板行 3902、板行 3903；最老已等 6 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f20a34486fec",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3899",
+     "type": "board"
+    }
+   },
+   "shown": true,
    "streak": 1
   }
  },
@@ -33477,7 +33621,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T03:30:22Z",
+  "by940528-sudo/muse-ops": "2026-12-17T03:35:38Z",
   "by940528-sudo/muse-pings": "2026-12-17T01:24:50Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
