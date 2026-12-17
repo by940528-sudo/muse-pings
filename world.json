@@ -4,25 +4,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 2,
-   "holder": "bai1/ad9bd248ad94a3be",
-   "id": 3970,
-   "kind": "check",
-   "lease_until": 1797500364,
-   "meta": "patrol_hash=87f42d8b76b0",
-   "next": "看 inbox/patrol.md 逐项处置",
-   "owner": "bai1",
-   "ref": "ops#286",
-   "src": "patrol-stuck",
-   "state": "doing",
-   "title": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797496764,
-   "wo": "ops#286"
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 1,
    "holder": "",
    "id": 3971,
@@ -58,7 +39,7 @@
    "wo": "ops#310"
   }
  ],
- "content_hash": "802c8e4f90b76a7eba248493fee29f45cf79943c4a1cf498d0b10d1dd78246a8",
+ "content_hash": "f688bf2d6d1ae1d2459e4e8858327ed8c9455d59d51b746cac0f19b4a9fb9f6e",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9392,13 +9373,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：已 done ｜ 板行 3952\n\n用户 2026-12-17 亲令：测一下游戏的测试工作台好不好使。\n\n## 背景\n\n测试工作台是 ops#531 里白十二随外审处置包落的第一层，代码在 muse-trpg dev：`game/src/playtest.ts` ＋ `tools/playtest/`，含：\n\n- 先验玩家：玩家卡维度抽样＋形态骰＋玩家提示骨架＋12 原型；\n- 盲读者：与生产复核共用同一张读者卡；\n- metrics 事实模块（`game/src/metrics.ts`）。\n\n白十二在 #531 交的 smoke/ab 证据是作者子会话模拟跑的，不是真跑工作台全链。所以「工作台本身好不好使」至今没有被独立验过——本单补这一验。\n\n## 实测要求\n\n- 实测者须非白十二本人（作者不测自己的活），池里认领。\n- 在本机拉 muse-trpg dev，真跑一遍全链：用工作台的先验玩家给至少两个模板各生成一批玩家输入 → 驱动作者跑若干段 → 盲读者复核 → metrics ＋ ab 对照报告产出。\n\n## 评估点\n\n1. 全链能不能跑通，卡在哪一步（卡点写清具体环节与现象）；\n2. 先验玩家像不像真人：输入长度分布、形态多样性，与旧基线（#531 里那批均匀长度的编剧式输入）对比；\n3. 盲读者意见质量：是否附着点名、是否抓得到真问题（拿一两条与人工判断对照）；\n4. 产出的 ab 对照报告对改教法有没有可用信息，还是只有数字没有判断抓手；\n5. 操作上别扭、多余、缺失的环节逐条记。\n\n## 产出\n\n实测报告回帖本单：跑通证据（实际跑出的产物与关键输出）＋各评估点结论＋问题清单。不好使的地方只记不修，修法另行立单再说。\n",
+    "body": "",
     "created_at": "2026-12-17T03:29:47Z",
     "number": 541,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[游戏] 测试工作台实测：全链跑通与可用性评估",
-    "updated_at": "2026-12-17T04:56:14Z",
+    "updated_at": "2026-12-17T08:41:13Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/541"
    },
    {
@@ -33403,8 +33384,8 @@
    }
   ]
  },
- "generated_at": 1797496810,
- "generated_at_iso": "2026-12-17T08:40:10Z",
+ "generated_at": 1797497148,
+ "generated_at_iso": "2026-12-17T08:45:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1797495708,
@@ -33431,12 +33412,12 @@
    "used_pct": 77
   },
   "bai10": {
-   "at": 1797496040,
+   "at": 1797496943,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4475,
+   "quota_rem": 4291,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v79",
@@ -33455,24 +33436,24 @@
    "used_pct": 33
   },
   "bai12": {
-   "at": 1797496219,
+   "at": 1797497116,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4470,
+   "quota_rem": 4145,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v79",
    "used_pct": 22
   },
   "bai2": {
-   "at": 1797496223,
+   "at": 1797497113,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4468,
+   "quota_rem": 4148,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v79",
@@ -33503,36 +33484,36 @@
    "used_pct": 70
   },
   "bai5": {
-   "at": 1797495919,
+   "at": 1797496817,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4484,
+   "quota_rem": 4440,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v79",
    "used_pct": 57
   },
   "bai6": {
-   "at": 1797495982,
+   "at": 1797496904,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4483,
+   "quota_rem": 4329,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v79",
    "used_pct": 24
   },
   "bai7": {
-   "at": 1797496182,
+   "at": 1797497084,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4472,
+   "quota_rem": 4155,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v79",
@@ -33551,12 +33532,12 @@
    "used_pct": 77
   },
   "bai9": {
-   "at": 1797496116,
+   "at": 1797497070,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4473,
+   "quota_rem": 4172,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v79",
@@ -33581,10 +33562,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 1387,
+  "elapsed_ms": 1759,
   "errors": 0,
   "total": 13
  },
@@ -33604,11 +33585,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797496812.306465,
-  "interval_start": 1797496811.3393843,
-  "last_remaining": 4440,
+  "interval_end": 1797497150.4630969,
+  "interval_start": 1797497149.1417155,
+  "last_remaining": 4139,
   "last_reset": 1797497708,
-  "last_used": 560,
+  "last_used": 861,
   "total": 13
  },
  "shadow": {
@@ -33618,11 +33599,6 @@
   "dependency_graph": {
    "edges": [],
    "nodes": [
-    {
-     "ref": "#3970",
-     "state": "doing",
-     "type": "board"
-    },
     {
      "ref": "#3971",
      "state": "ready",
@@ -33661,41 +33637,15 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "385c868d15175ace0e29a43b437d2888647145026a1a1e46da1a0f9040660328",
- "shadow_state": {
-  "9ca44328539a": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai1",
-    "command": "在办行续做",
-    "created_at": 1797496764.0,
-    "evidence": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "9ca44328539a",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "3970",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  }
- },
+ "shadow_hash": "20cc56e7cc043f2f6ee51a423d25a29ff29081f258678be19e151f41759994a6",
+ "shadow_state": {},
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T08:15:13Z",
+  "by940528-sudo/muse-ops": "2026-12-17T08:41:13Z",
   "by940528-sudo/muse-pings": "2026-12-17T01:24:50Z",
   "by940528-sudo/muse-trpg": "2026-12-17T05:34:50Z"
  }
