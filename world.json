@@ -8,15 +8,15 @@
    "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 3832,
    "kind": "",
-   "lease_until": 1797471080,
+   "lease_until": 1797472144,
    "meta": "dispatched=1797467485",
-   "next": "PR pings#201 与 main 冲突(dirty,头4cc11927b4),解冲突推新头恢复池审,合入后复核stuck实测并done3832",
+   "next": "PR pings#201 新头84c9e5e6已解冲突+首审返工(评论7790906417),mergeable=true待池审重新派生,合入后复核stuck实测并done3832",
    "owner": "bai9",
    "ref": "ops#379",
    "src": "",
    "state": "doing",
    "title": "[方案池审] team stuck 时延预算与进度降级方案 B（本地判据先行＋跨仓段超时 unknown 披露），方案见 by940528-sudo/muse-ops#379 评论 7788616211，池审通过后修复并回帖证据",
-   "updated": 1797467485,
+   "updated": 1797468544,
    "wo": "ops#379"
   },
   {
@@ -83,8 +83,10 @@
    "wo": ""
   }
  ],
- "content_hash": "df52746a463ed08ec7b819bc189c213d15e38fe2b5e4145fafb6f9cc3559ff77",
- "degraded": [],
+ "content_hash": "5af21034e89515d06f29cd915845abc590adcacc833669610afdaf7e6b7fd100",
+ "degraded": [
+  "by940528-sudo/muse-pings#201 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -27265,13 +27267,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-17T00:48:32Z",
-      "conclusion": "",
+      "at": "2026-12-17T00:48:51Z",
+      "conclusion": "success",
       "head_sha": "84c9e5e6ab0a256e7e1a9f5958bae4bded5fb963",
       "id": 153941713053,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49944797961/job/153941713053"
      },
      {
@@ -27302,14 +27304,14 @@
     "head_pushed_at": "2026-12-17T00:46:42Z",
     "head_pusher": "bai9",
     "head_sha": "84c9e5e6ab0a256e7e1a9f5958bae4bded5fb963",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-17T00:47:38Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-17T00:48:49Z",
     "merged_at": "",
     "number": 201,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai9·板行 3832] team stuck 时延预算与进度降级（ops#379 方案 B）",
-    "updated_at": "2026-12-17T00:48:25Z",
+    "updated_at": "2026-12-17T00:48:49Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/201",
     "verdicts": [
      {
@@ -33235,8 +33237,8 @@
    }
   ]
  },
- "generated_at": 1797468521,
- "generated_at_iso": "2026-12-17T00:48:41Z",
+ "generated_at": 1797468553,
+ "generated_at_iso": "2026-12-17T00:49:13Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33420,7 +33422,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 4580,
+  "elapsed_ms": 6204,
   "errors": 0,
   "total": 20
  },
@@ -33445,11 +33447,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797468526.790496,
-  "interval_start": 1797468522.645451,
-  "last_remaining": 642,
+  "interval_end": 1797468559.837431,
+  "interval_start": 1797468554.1349618,
+  "last_remaining": 515,
   "last_reset": 1797469000,
-  "last_used": 4358,
+  "last_used": 4485,
   "total": 20
  },
  "shadow": {
@@ -33568,7 +33570,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "45af1f3b9f410af7541ce9970f65611a3b0c4201364ca7321a0f36983031cdd1",
+ "shadow_hash": "a594b74cf71d63edf7dc31c407f444486b5533c66f564269923b9fb88ffa4f63",
  "shadow_state": {
   "55692caee65c": {
    "absent": 0,
@@ -33593,14 +33595,14 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "85d887223bca": {
    "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1797467485.0,
+    "created_at": 1797468544.0,
     "evidence": "[方案池审] team stuck 时延预算与进度降级方案 B（本地判据先行＋跨仓段超时 unknown 披露），方案见 by940528-sudo/muse-ops#379 评论 7788616211，池审通过后修复并回帖证据",
     "excluded": [],
     "head_pushed_at": null,
@@ -33618,7 +33620,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "87b1e9ab810d": {
    "absent": 0,
@@ -33626,7 +33628,7 @@
     "assignee": "bai9",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797466631.0,
-    "evidence": "卡住 1 件：板行 3835；最老已等 31 分钟",
+    "evidence": "卡住 1 件：板行 3835；最老已等 32 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -33643,7 +33645,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "889d6e5e4b07": {
    "absent": 0,
@@ -33668,7 +33670,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "bc19f8831f51": {
    "absent": 0,
@@ -33693,7 +33695,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "c745fcc5f81f": {
    "absent": 0,
@@ -33735,7 +33737,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "ced86de969fe": {
    "absent": 0,
@@ -33772,7 +33774,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33798,7 +33800,7 @@
     }
    },
    "shown": true,
-   "streak": 39
+   "streak": 40
   }
  },
  "version": 1,
@@ -33808,7 +33810,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T00:25:55Z",
-  "by940528-sudo/muse-pings": "2026-12-17T00:48:25Z",
+  "by940528-sudo/muse-pings": "2026-12-17T00:48:49Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
