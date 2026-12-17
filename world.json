@@ -83,7 +83,7 @@
    "wo": ""
   }
  ],
- "content_hash": "a66f3a3eb60ad099d9add07ba50e84307bb0770753ff337f73ca322ad3d61b9e",
+ "content_hash": "df52746a463ed08ec7b819bc189c213d15e38fe2b5e4145fafb6f9cc3559ff77",
  "degraded": [],
  "facts": {
   "branches": [
@@ -27250,7 +27250,7 @@
    {
     "author": "bai9",
     "base_ref": "main",
-    "body": "代次：1｜执行人：bai9｜审查者：pool｜验收人：pool\n\n> 板况：已 done ｜ 板行 3850\n\n## 背景\nby940528-sudo/muse-ops#379 未解决项 #7（登记评论 7672425389）：`team stuck` 超时零输出。方案 B（时延预算＋进度降级，评论 7788616211）经板行 3832 池审通过，审结论与根因细化见 by940528-sudo/muse-ops#379 评论 7789057631。\n\n## 根因（实测）\n- 旧版 `timeout 100 team stuck --as bai9`：100 秒超时、零输出（exit 124）。\n- 分段插桩：boardsnap 2.0s、boardhist ages 11.5s，其后 `ghread.xrepo_snapshot` 全量跨仓快照串行 REST，100 秒内 123 个请求未完成（每仓 open+closed 列表后逐 PR 拉 pulls/commits/files/comments extras）。\n- stuck 判读只消费 open_issues/open_prs（number/title/updated_at），取数面远超判读面；且整命令无总预算、无进度、末尾一次性输出。\n\n## 改动\n- `clerk/xrepos.py`：新增 `build_open_snapshot` 轻快照（每仓 open 列表 1 请求，复用 `_list_issues`/`_pr_item` 单点；deadline 到期仓标 budget unknown；progress 分段回调）。全量快照路径不变。\n- `ghread.py`：`xrepo_open_snapshot` 转调单点。\n- `team` cmd_stuck：总预算缺省 55s（`TEAM_STUCK_BUDGET_SEC` 可调）；本地板面段先行输出；分段进度出 stderr（--json stdout 纯 JSON）；单请求超时 min(15s, 剩余预算)；预算耗尽仓/ref 段 unknown 披露。TEAM_VER v75。\n- `team_transport.py`：`_request`/`call`/`call_api`/`call_root`/`call_graphql` 新增 timeout 参数，缺省 60 与历史一致。\n- `teamquery.py`/`teamlib.py`：disclosures 新增 `unknown_segments`（恒 present）/`budget_sec`/`elapsed_sec`/`xrepo_degraded`，QUERY_SCHEMA_VER=12；文本明示 unknown 不当干净，本地段呈现形态。\n- 夹具：ghread 轻快照每仓 1 请求＋deadline 零请求全 unknown；teamquery unknown 披露不当干净＋本地段呈现。\n\n## 验收证据\n- 夹具：teamquery 28、ghread 9、patrol 21、teamgraph 33、team_ver_help 10、ghclient 20、rest_counts 19，全 OK。\n- 实测新版 `timeout 70 team stuck --as bai9`：20.9s 完成，本地段先行、跨仓 6 仓＋2 ref 分段进度，unknown 段 0。\n- 小预算降级 `TEAM_STUCK_BUDGET_SEC=14 stuck --json`：15.8s 返回可解析 JSON（schema 12），unknown_segments 列 6 仓＋3 ref，count 不冒充干净。\n- 未决点：本地 ages 段约 13s（boardhist 逐行 git log）为现时延大头，在 55s 预算内；后续若板历史继续膨胀需另行优化，本件不扩围。\n\n关联单：by940528-sudo/muse-ops#379（板行 3832）\n\nAgent: bai9\n",
+    "body": "代次：1｜执行人：bai9｜审查者：pool｜验收人：pool\n\n> 板况：已 done ｜ 板行 3850\n\n## 背景\nby940528-sudo/muse-ops#379 未解决项 #7（登记评论 7672425389）：`team stuck` 超时零输出。方案 B（时延预算＋进度降级，评论 7788616211）经板行 3832 池审通过，审结论与根因细化见 by940528-sudo/muse-ops#379 评论 7789057631。\n\n## 根因（实测）\n- 旧版 `timeout 100 team stuck --as bai9`：100 秒超时、零输出（exit 124）。\n- 分段插桩：boardsnap 2.0s、boardhist ages 11.5s，其后 `ghread.xrepo_snapshot` 全量跨仓快照串行 REST，100 秒内 123 个请求未完成（每仓 open+closed 列表后逐 PR 拉 pulls/commits/files/comments extras）。\n- stuck 判读只消费 open_issues/open_prs（number/title/updated_at），取数面远超判读面；且整命令无总预算、无进度、末尾一次性输出。\n\n## 改动\n- `clerk/xrepos.py`：新增 `build_open_snapshot` 轻快照（每仓 open 列表 1 请求，复用 `_list_issues`/`_pr_item` 单点；deadline 到期仓标 budget unknown；progress 分段回调）。全量快照路径不变。\n- `ghread.py`：`xrepo_open_snapshot` 转调单点。\n- `team` cmd_stuck：总预算缺省 55s（`TEAM_STUCK_BUDGET_SEC` 可调）；本地板面段先行输出；分段进度出 stderr（--json stdout 纯 JSON）；单请求超时 min(15s, 剩余预算)；预算耗尽仓/ref 段 unknown 披露。TEAM_VER v77（同步 main 解冲突顺延：v75＝板行 3830 反向僵尸、v76＝板行 3831 广播名册，注释保留三方条目）。\n- `team_transport.py`：`_request`/`call`/`call_api`/`call_root`/`call_graphql` 新增 timeout 参数，缺省 60 与历史一致。\n- `teamquery.py`/`teamlib.py`：disclosures 新增 `unknown_segments`（恒 present）/`budget_sec`/`elapsed_sec`/`xrepo_degraded`，QUERY_SCHEMA_VER=13（原 12 与 main 板行 3830 撞号顺延）；文本明示 unknown 不当干净，本地段呈现形态。\n- 夹具：ghread 轻快照每仓 1 请求＋deadline 零请求全 unknown；teamquery unknown 披露不当干净＋本地段呈现。\n\n## 验收证据\n- 夹具（新头 84c9e5e6）：teamquery 37、ghread 10、boardhist 5、patrol 24、teamgraph 33、team_ver_help 10、ghclient 20、rest_counts 19、teamlib 68、derive 67，全 OK。\n- 实测新版 `timeout 70 team stuck --as bai9 --json`：33.5s 完成（elapsed 33.0，schema 13），本地段先行 progress、跨仓 6 仓＋6 ref 分段进度，unknown 段 0。\n- 小预算降级 `TEAM_STUCK_BUDGET_SEC=6 stuck --json`：6.6s 返回可解析 JSON（schema 13），unknown_segments 含 local:ages＋3 仓＋6 ref，gh_unknown_refs=6，count 不冒充干净。\n- 首审 changes（评论 7790558909）三件必改已办：逐 ref 查询面走 teamlib.stuck_gh_query_refs 全 kind（反向僵尸不被收窄打掉，夹具覆盖预算耗尽 unknown＋未耗尽 closed_issue_open_rows）；本地段先 progress、ages 上限总预算一半超时降级 local:ages unknown（boardhist.ages_for_budget）；ref 第二请求 pulls 超时/失败 ref_status 返回 None 统一标 unknown（夹具覆盖）。\n- 未决点：本地 ages 段约 12s（boardhist 逐行 git log）为现时延大头，在 55s 预算内且受预算约束降级；后续若板历史继续膨胀需另行优化，本件不扩围。\n\n关联单：by940528-sudo/muse-ops#379（板行 3832）\n\nAgent: bai9\n",
     "changed_files": [
      "boardhist.py",
      "clerk/tests/boardhist_test.py",
@@ -27265,6 +27265,16 @@
     ],
     "checks": [
      {
+      "at": "2026-12-17T00:48:32Z",
+      "conclusion": "",
+      "head_sha": "84c9e5e6ab0a256e7e1a9f5958bae4bded5fb963",
+      "id": 153941713053,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49944797961/job/153941713053"
+     },
+     {
       "at": "2026-12-17T00:47:51Z",
       "conclusion": "",
       "head_sha": "84c9e5e6ab0a256e7e1a9f5958bae4bded5fb963",
@@ -27275,13 +27285,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49944676048/job/153941346094"
      },
      {
-      "at": "2026-12-17T00:47:50Z",
-      "conclusion": "",
+      "at": "2026-12-17T00:48:09Z",
+      "conclusion": "success",
       "head_sha": "84c9e5e6ab0a256e7e1a9f5958bae4bded5fb963",
       "id": 153941343400,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49944676077/job/153941343400"
      }
     ],
@@ -27299,7 +27309,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai9·板行 3832] team stuck 时延预算与进度降级（ops#379 方案 B）",
-    "updated_at": "2026-12-17T00:47:38Z",
+    "updated_at": "2026-12-17T00:48:25Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/201",
     "verdicts": [
      {
@@ -33225,8 +33235,8 @@
    }
   ]
  },
- "generated_at": 1797468480,
- "generated_at_iso": "2026-12-17T00:48:00Z",
+ "generated_at": 1797468521,
+ "generated_at_iso": "2026-12-17T00:48:41Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33388,59 +33398,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 13,
+   "by940528-sudo/muse-pings": 9,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 19,
+   "200": 15,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 1
   },
-  "elapsed_ms": 4596,
+  "elapsed_ms": 4580,
   "errors": 0,
-  "total": 24
+  "total": 20
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 3,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797468485.082973,
-  "interval_start": 1797468480.9036272,
-  "last_remaining": 575,
-  "last_reset": 1797468885,
-  "last_used": 4425,
-  "total": 24
+  "interval_end": 1797468526.790496,
+  "interval_start": 1797468522.645451,
+  "last_remaining": 642,
+  "last_reset": 1797469000,
+  "last_used": 4358,
+  "total": 20
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33531,9 +33541,10 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "conflict": 2,
+    "conflict": 1,
+    "re-review": 1,
     "review": 1,
-    "rework": 2,
+    "rework": 1,
     "unblock": 1,
     "work": 3
    },
@@ -33544,8 +33555,8 @@
     "bai10": 2,
     "bai9": 2
    },
-   "obligations": 9,
-   "pool": 1,
+   "obligations": 8,
+   "pool": 2,
    "proposals": {},
    "suspended": 2
   },
@@ -33557,7 +33568,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "860f2ab40349165154d284666e86ecacc0f0a078808b1d1f9307a0911cd4e6ea",
+ "shadow_hash": "45af1f3b9f410af7541ce9970f65611a3b0c4201364ca7321a0f36983031cdd1",
  "shadow_state": {
   "55692caee65c": {
    "absent": 0,
@@ -33582,7 +33593,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "85d887223bca": {
    "absent": 0,
@@ -33607,7 +33618,7 @@
     }
    },
    "shown": true,
-   "streak": 64
+   "streak": 65
   },
   "87b1e9ab810d": {
    "absent": 0,
@@ -33615,7 +33626,7 @@
     "assignee": "bai9",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797466631.0,
-    "evidence": "卡住 1 件：板行 3835；最老已等 30 分钟",
+    "evidence": "卡住 1 件：板行 3835；最老已等 31 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -33632,7 +33643,7 @@
     }
    },
    "shown": true,
-   "streak": 64
+   "streak": 65
   },
   "889d6e5e4b07": {
    "absent": 0,
@@ -33657,32 +33668,7 @@
     }
    },
    "shown": true,
-   "streak": 5
-  },
-  "aff14f80d7a0": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai9",
-    "command": "按打回意见返工推新头",
-    "created_at": 1797467535.0,
-    "evidence": "verdict changes by bai8",
-    "excluded": [],
-    "head_pushed_at": 1797463603.0,
-    "head_sha": "4cc11927b49c9df137e81b653953c75cedb6d397",
-    "id": "aff14f80d7a0",
-    "kind": "rework",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/201",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#201",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 9
+   "streak": 6
   },
   "bc19f8831f51": {
    "absent": 0,
@@ -33707,7 +33693,7 @@
     }
    },
    "shown": true,
-   "streak": 64
+   "streak": 65
   },
   "c745fcc5f81f": {
    "absent": 0,
@@ -33749,7 +33735,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "ced86de969fe": {
    "absent": 0,
@@ -33785,8 +33771,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33812,32 +33798,7 @@
     }
    },
    "shown": true,
-   "streak": 38
-  },
-  "eefed240c9d8": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai9",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797467715.0,
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "head_pushed_at": 1797463603.0,
-    "head_sha": "4cc11927b49c9df137e81b653953c75cedb6d397",
-    "id": "eefed240c9d8",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/201",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#201",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 39
   }
  },
  "version": 1,
@@ -33847,7 +33808,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T00:25:55Z",
-  "by940528-sudo/muse-pings": "2026-12-17T00:47:38Z",
+  "by940528-sudo/muse-pings": "2026-12-17T00:48:25Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
