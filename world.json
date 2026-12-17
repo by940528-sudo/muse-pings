@@ -1,6 +1,6 @@
 {
  "board": [],
- "content_hash": "7f0dea72a91cc4ae43ad1b134e6a4ec0100d2bb38b61534eac4ff2e82089681d",
+ "content_hash": "7b07b7e49feca36828cbf1fb087a97b149a5a17c4a3550b076e56c87afb61e19",
  "degraded": [],
  "facts": {
   "branches": [
@@ -3858,8 +3858,8 @@
    },
    {
     "branch": "work/bai1/ops550-playtest-pipeline",
-    "head_pushed_at": "2026-12-17T11:15:52Z",
-    "head_sha": "43042ac35f0027655a3b0b94d032c4ff832386bc",
+    "head_pushed_at": "2026-12-17T11:51:28Z",
+    "head_sha": "e8e3494b5370f527207e6e69b52268a802e37407",
     "repo": "by940528-sudo/muse-trpg"
    },
    {
@@ -33420,7 +33420,7 @@
    {
     "author": "bai1",
     "base_ref": "dev",
-    "body": "> 板况：已 done ｜ 板行 3982\n\n审查者：pool\n\n任务链接：by940528-sudo/muse-ops#550（板行 3978）\n代次：2\n范围：game/src/playtest-package.ts、game/src/playtest-package.test.ts、tools/playtest/pipeline.ts、tools/playtest/pipeline.test.ts、tools/playtest/README.md\n轮次：0/3\n当前周用量：unknown（本轮未取到系统用量戳）\n\n## 背景\nops#541 实测全链靠人肉搬运；ops#547 修点缺陷；ops#542/543/544 三人跑批输出三人三样、混入整仓/整存档倒出，且只有白六批是真 runtime 作者，其余子会话分角/摘要体作废。用户 2026-12-17 要求全链自动化＋统一输出（一档一包、变长兼容）＋真作者/真并行真随机/作者轨迹入包。\n\n## 做了什么\n- `tools/playtest/pipeline.ts run` 一条命令跑完：并行开局（作者只经生产 runtime 链：薄接口开局/提交输入，作者会话由唤起方领包经网关写段）→ 每局独立模拟玩家（独立会话 id＋独立派生种子）生成输入、先验判读（「我先」>20% 不驱动作者）→ 逐段驱动作者 → 盲读者逐段复核（每段独立空白会话）→ metrics（可选 --ab-baseline-root 出 ab）→ 一档一包。模拟玩家/盲读者经 --asks-dir 文件协议（与生产委托同形）或 --runner-cmd 派发空白会话，编排不扮角色。\n- 统一包原生即统一结构（`game/src/playtest-package.ts`）：00-模板、01-前提（种子来源/独立会话元数据）、逐段三件（玩家输入/正文/作者轨迹，输入与所驱动段同号对位）、盲读者复核、异常记录、metrics、[ab]、manifest.json。编号零填充可伸缩（流水宽度随文件总数、段号至少三位），3/10/12/100 段字典序即阅读序，旧 02/04/06 偶数编号作废。\n- 只含链路产物：打包白名单，整仓/整存档倒出（人物/账本/笔记等）进不了包；verify 查多余文件/禁止文件名/哈希/排序，任一不过退出码非 0。另有 pack 模式把既有存档（正文/收件/轨迹）打统一包。\n- 真作者机制：逐段核 runtime 轨迹 turn-NNNN.jsonl（最后一次尝试 turn_done 收尾、含发布且发布正文与落盘逐字一致、调用记账对上）。无轨迹/对不上＝非 runtime：拒绝计入作者段（metrics/ab 排除）、异常记录点名、整包 valid=false、退出码非 0。作者轨迹文件含读了哪些卡与文件、几步、工具计数及逐步原样调用/返回。\n- 真随机：主种子缺省 crypto randomInt，来源写进包；每局种子由主种子+局序+模板派生，同主种子可复现、局间互不相同。\n\n## 依据\n- ops#550 正文五条＋2026-12-17 补充三条；ops#541/#547 现状（第一层小链）；game/ASSEMBLY.md runtime 装配（网关/唤起队列/轨迹日志）。\n- 经验库：EXP-0001（确定归代码：编号/校验/种子派生全机械）、EXP-0004（留痕须有消费者：轨迹入包供读包方核作者流程，manifest 供 verify）、EXP-0011（断言行为不认形状：真作者只认轨迹事实不看文风字数）。查词：测试工作台/自动化/输出格式/真作者（muse-exp 无同题条目，命中上述通用条）。\n\n## 证据\n- `bun test game/src/playtest-package.test.ts tools/playtest/pipeline.test.ts`：19 pass / 0 fail。覆盖：3/10/12/100 段编号排序与对位、12 段成包白名单无存档倒出、假作者（无轨迹/正文不一致/作废/未收尾/记账对不上）拒绝、重试取最后尝试、独立种子派生、两模板并行全链干跑（桩薄接口落段写轨迹＋假 runner 扮空白会话：独立玩家会话、读者每段新会话、真作者 3/3、验包通过）、pack 真/假作者两路。\n- 未核实：真 runtime 全链实跑（真作者会话被唤起写段）未在本机跑——本机无生产装配在岗（网关+唤起钩子）；编排对接口/轨迹的假设均按 ASSEMBLY.md 与 api.ts/http.ts/host.ts 现行形状，干跑桩同形。装机侧首跑即验收，建议首跑用 1 模板×3 段核轨迹路径与唤起。\n\n## 未决点\n- 盲读者附件人物档案：为守「不整存档倒出」，编排不从存档抽人物档案，提示内明示缺项；若读包方需要档案附件，应另定白名单抽取口径。\n- 先验玩家门只卡各局第 2 段输入的汇总判读（分布判读需多份样本）；后续段输入在 metrics 内全量判读但不中途拦作者。\n",
+    "body": "Agent: bai1\n\n> 板况：已 done ｜ 板行 3982\n\n审查者：pool\n\n任务链接：by940528-sudo/muse-ops#550（板行 3978）\n代次：2\n范围：game/src/playtest-package.ts、game/src/playtest-package.test.ts、tools/playtest/pipeline.ts、tools/playtest/pipeline.test.ts、tools/playtest/README.md\n轮次：0/3\n当前周用量：unknown（本轮未取到系统用量戳）\n\n## 背景\nops#541 实测全链靠人肉搬运；ops#547 修点缺陷；ops#542/543/544 三人跑批输出三人三样、混入整仓/整存档倒出，且只有白六批是真 runtime 作者，其余子会话分角/摘要体作废。用户 2026-12-17 要求全链自动化＋统一输出（一档一包、变长兼容）＋真作者/真并行真随机/作者轨迹入包。\n\n## 做了什么\n- `tools/playtest/pipeline.ts run` 一条命令跑完：并行开局（作者只经生产 runtime 链：薄接口开局/提交输入，作者会话由唤起方领包经网关写段）→ 每局独立模拟玩家（独立会话 id＋独立派生种子）生成输入、先验判读（「我先」>20% 不驱动作者）→ 逐段驱动作者 → 盲读者逐段复核（每段独立空白会话）→ metrics（可选 --ab-baseline-root 出 ab）→ 一档一包。模拟玩家/盲读者经 --asks-dir 文件协议（与生产委托同形）或 --runner-cmd 派发空白会话，编排不扮角色。\n- 统一包原生即统一结构（`game/src/playtest-package.ts`）：00-模板、01-前提（种子来源/独立会话元数据）、逐段三件（玩家输入/正文/作者轨迹，输入与所驱动段同号对位）、盲读者复核、异常记录、metrics、[ab]、manifest.json。编号零填充可伸缩（流水宽度随文件总数、段号至少三位），3/10/12/100 段字典序即阅读序，旧 02/04/06 偶数编号作废。\n- 只含链路产物：打包白名单，整仓/整存档倒出（人物/账本/笔记等）进不了包；verify 查多余文件/禁止文件名/哈希/排序，任一不过退出码非 0。另有 pack 模式把既有存档（正文/收件/轨迹）打统一包。\n- 真作者机制：逐段核 runtime 轨迹 turn-NNNN.jsonl（最后一次尝试 turn_done 收尾、含发布且发布正文与落盘逐字一致、调用记账对上）。无轨迹/对不上＝非 runtime：拒绝计入作者段（metrics/ab 排除）、异常记录点名、整包 valid=false、退出码非 0。作者轨迹文件含读了哪些卡与文件、几步、工具计数及逐步原样调用/返回。\n- 真随机：主种子缺省 crypto randomInt，来源写进包；每局种子由主种子+局序+模板派生，同主种子可复现、局间互不相同。\n- 包自证来历（ops#550 完成判据，返工补齐）：manifest 记模板、所用 dev 提交号（`run --dev-commit` 参数或 `PLAYTEST_DEV_COMMIT` 环境传入，来源入包，缺失报错不产包）、作者会话标识（存档 id）与逐段源轨迹文件指向/包内轨迹指向/回合开始时刻、模拟玩家会话/种子/原型（必记）与逐段形态、本局起止时间（开局前→最后一段落盘，并行几局时间窗重叠可核真并行）、段数、盲读者是否真跑。未知项以 null＋`manifest.unknown` 清单明示（pack 既有存档），`valid=false` 且 verify 判坏，不冒充自证；pack 补录参数（`--dev-commit/--author-session/--started-at/--finished-at/--master-seed/--game-seed/--player-session/--archetype/--shapes/--reader-file`）齐全才可能验包通过。verify 独立复核 valid 与逐段真作者判定及来历完整性一致、files 与布局逐项对应（kind/segment/漏项重项）、unknown 按字段复算，改 valid/删 files 条目/抹 unknown 均判坏。\n\n## 依据\n- ops#550 正文五条＋2026-12-17 补充三条；ops#541/#547 现状（第一层小链）；game/ASSEMBLY.md runtime 装配（网关/唤起队列/轨迹日志）。\n- 经验库：EXP-0001（确定归代码：编号/校验/种子派生全机械）、EXP-0004（留痕须有消费者：轨迹入包供读包方核作者流程，manifest 供 verify）、EXP-0011（断言行为不认形状：真作者只认轨迹事实不看文风字数）。查词：测试工作台/自动化/输出格式/真作者（muse-exp 无同题条目，命中上述通用条）。\n\n## 证据\n- `bun test game/src/playtest-package.test.ts tools/playtest/pipeline.test.ts`：24 pass / 0 fail（返工后，792 expect）。覆盖：3/10/12/100 段编号排序与对位、12 段成包白名单无存档倒出、假作者（无轨迹/正文不一致/作废/未收尾/记账对不上）拒绝、重试取最后尝试、独立种子派生、两模板并行全链干跑（桩薄接口落段写轨迹＋假 runner 扮空白会话：独立玩家会话、读者每段新会话、真作者 3/3、验包通过）、pack 真/假作者两路；返工新增：manifest 缺完成判据三项未知明示且 verify 判坏（改 valid/抹 unknown 蒙不过）、改 valid 判坏（好包改 false/假作者包改 true）、删 files 条目/改 kind 判坏、run 缺 dev 提交号报错、pack 未知项不冒充自证（退出码 1）与补录齐全验包通过、两局作者会话互不相同且起止时间窗重叠。\n- 返工新头 e8e3494b5370f527207e6e69b52268a802e37407（原头 43042ac，同头两审 bai11 评论 7804399666、bai5 评论 7804496411 三项必改逐项处置见返工说明评论），mergeable 读回 clean。\n- 未核实：真 runtime 全链实跑（真作者会话被唤起写段）未在本机跑——本机无生产装配在岗（网关+唤起钩子）；编排对接口/轨迹的假设均按 ASSEMBLY.md 与 api.ts/http.ts/host.ts 现行形状，干跑桩同形。装机侧首跑即验收，建议首跑用 1 模板×3 段核轨迹路径与唤起。\n\n## 未决点\n- 盲读者附件人物档案：为守「不整存档倒出」，编排不从存档抽人物档案，提示内明示缺项；若读包方需要档案附件，应另定白名单抽取口径。\n- 先验玩家门只卡各局第 2 段输入的汇总判读（分布判读需多份样本）；后续段输入在 metrics 内全量判读但不中途拦作者。\n\n## 作者自审记录\n- 首交自审（中件以上，补记）：逐条对 ops#550 五条＋补充三条自查——自动化一条龙（run 并行开局→先验门→逐段驱动→盲读者→metrics/ab→一档一包）、统一结构原生输出、白名单只带链路产物、一档一包、零填充编号变长兼容、真作者只认轨迹事实（发布正文逐字对上＋记账）、独立玩家/独立种子/主种子来源入包、作者轨迹入包；范围 5 文件无越界、无密钥痕迹。首交漏项（两审指出）：完成判据 manifest 自证三项、verify 自洽、PR 正文 Agent 行与本自审记录——返工已补。\n- 返工自审（新头 e8e3494）：① manifest 三项逐项落点核对（provenance/unknown/逐段指向与形态/原型必记），pack 未知 null 明示且 verify 按字段复算判坏、补录齐全才通过，run 缺提交号报错；② verify 不再信任 valid/files 自述，改 valid、删 files 条目、改 kind、抹 unknown 均有单测判坏；③ PR 正文首部 Agent 行与本记录补齐。本地五文件先与原头 43042ac blob 逐一对齐再改，返工不扩范围（仍原 5 文件）；测试 24 pass / 0 fail。未核实项沿用：真 runtime 实跑未核实（装机首跑验收）、盲读者档案/先验门口径待读包方定；本地 typecheck 因缺 @types/bun 依赖未跑成，非本改动引入（单测经 bun 直接执行全绿）。\n",
     "changed_files": [
      "game/src/playtest-package.test.ts",
      "game/src/playtest-package.ts",
@@ -33430,12 +33430,12 @@
     ],
     "checks": null,
     "checks_error": "403",
-    "checks_head_sha": "43042ac35f0027655a3b0b94d032c4ff832386bc",
+    "checks_head_sha": "e8e3494b5370f527207e6e69b52268a802e37407",
     "created_at": "2026-12-17T11:16:59Z",
     "head_branch": "work/bai1/ops550-playtest-pipeline",
-    "head_pushed_at": "2026-12-17T11:15:52Z",
+    "head_pushed_at": "2026-12-17T11:51:28Z",
     "head_pusher": "bai1",
-    "head_sha": "43042ac35f0027655a3b0b94d032c4ff832386bc",
+    "head_sha": "e8e3494b5370f527207e6e69b52268a802e37407",
     "mergeable": "clean",
     "mergeable_since": "",
     "merged_at": "",
@@ -33443,7 +33443,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "open",
     "title": "[bai1] 测试工作台全链自动化＋统一输出包（ops#550）",
-    "updated_at": "2026-12-17T11:33:03Z",
+    "updated_at": "2026-12-17T11:53:52Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/416",
     "verdicts": [
      {
@@ -33462,8 +33462,8 @@
    }
   ]
  },
- "generated_at": 1797508183,
- "generated_at_iso": "2026-12-17T11:49:43Z",
+ "generated_at": 1797508533,
+ "generated_at_iso": "2026-12-17T11:55:33Z",
  "heartbeats": {
   "bai0": {
    "at": 1797506507,
@@ -33478,12 +33478,12 @@
    "used_pct": 77
   },
   "bai1": {
-   "at": 1797507534,
+   "at": 1797508506,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3677,
+   "quota_rem": 3591,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v79",
@@ -33538,36 +33538,36 @@
    "used_pct": 75
   },
   "bai3": {
-   "at": 1797507543,
+   "at": 1797508442,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3675,
+   "quota_rem": 3598,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v79",
    "used_pct": 72
   },
   "bai4": {
-   "at": 1797507318,
+   "at": 1797508222,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3679,
+   "quota_rem": 3618,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
    "used_pct": 70
   },
   "bai5": {
-   "at": 1797507619,
+   "at": 1797508521,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3660,
+   "quota_rem": 4996,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v79",
@@ -33598,12 +33598,12 @@
    "used_pct": 91
   },
   "bai8": {
-   "at": 1797507585,
+   "at": 1797508491,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3664,
+   "quota_rem": 3594,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v79",
@@ -33625,8 +33625,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -33634,44 +33637,48 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 2,
-   "by940528-sudo/muse-trpg": 3
+   "by940528-sudo/muse-trpg": 7
   },
   "by_status": {
-   "200": 8,
+   "200": 12,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 2252,
+  "elapsed_ms": 3547,
   "errors": 0,
-  "total": 14
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797508185.7299464,
-  "interval_start": 1797508183.9538078,
-  "last_remaining": 3464,
+  "interval_end": 1797508537.4238708,
+  "interval_start": 1797508534.253993,
+  "last_remaining": 3434,
   "last_reset": 1797508885,
-  "last_used": 1536,
-  "total": 14
+  "last_used": 1566,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33695,9 +33702,7 @@
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
-   "inbox": {
-    "bai1": 1
-   },
+   "inbox": {},
    "obligations": 1,
    "pool": 0,
    "proposals": {},
@@ -33711,10 +33716,47 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "92798a019fd4a73f8c2169bb8994f367bcea6cf64e49fa83a088170d0eb31a42",
+ "shadow_hash": "ada39a5dca52c41bee2f59dd4a4a62613606c0a03aae3cce5aabb6e23cc451f3",
  "shadow_state": {
-  "ea194670e897": {
+  "26e49b046d94": {
    "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-trpg#416 认领后先留接审、审当前头",
+    "created_at": 1797508288.0,
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai1"
+    ],
+    "expand_at": 1797510088,
+    "head_pushed_at": 1797508288.0,
+    "head_sha": "e8e3494b5370f527207e6e69b52268a802e37407",
+    "id": "26e49b046d94",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/416",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-trpg#416",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "ea194670e897": {
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "command": "按打回意见返工推新头",
@@ -33747,6 +33789,6 @@
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T11:30:21Z",
   "by940528-sudo/muse-pings": "2026-12-17T09:56:02Z",
-  "by940528-sudo/muse-trpg": "2026-12-17T11:33:03Z"
+  "by940528-sudo/muse-trpg": "2026-12-17T11:53:52Z"
  }
 }
