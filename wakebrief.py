@@ -116,7 +116,11 @@ def _ob_line(ob, now=None):
             line += f"｜到期 {int(ob['due'])}"
         if ob.get("default"):
             line += f"｜默认：{ob['default']}"
-    if ob.get("pool") and teamlib.obligation_claim_ref(ob):
+    if ob.get("pool") and ob.get("board_id"):
+        # 板行池呈现认领入口写行号（板行 3848）：与 claim <ref>
+        # 回退同口径，呈现行自带可执行入口不靠猜 ref 形态。
+        line += f"｜认领：team claim {ob['board_id']}"
+    elif ob.get("pool") and teamlib.obligation_claim_ref(ob):
         # 认领提示按登记表派生（ops#519）：review/re-review/
         # decide/conflict/work-issue/degraded-issue 均带
         # team claim <ref> 入口，不再在此另写 kind 名单
