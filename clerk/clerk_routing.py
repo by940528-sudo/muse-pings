@@ -172,6 +172,10 @@ def normalize_event(payload, event_name):
                 "archived_srcs": payload.get("archived_srcs") or [],
                 "archived_ids": payload.get("archived_ids") or [],
                 "archived_done": payload.get("archived_done") or {},
+                # archived_rows：归档行全集（ops#559 板行全终结
+                # 直关判读＋证据面）；回放夹具注入，live 由
+                # main() 读 board-archive 覆盖；缺失为空。
+                "archived_rows": payload.get("archived_rows") or [],
                 "key": "schedule"}
     return None
 
@@ -671,6 +675,7 @@ def main(argv=None):
     ev["archived_ids"] = sorted({r["id"] for r in arch_rows})
     ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
                                   if r.get("src")})
+    ev["archived_rows"] = arch_rows
     ev["archived_done"] = {}
     for r in arch_rows:
         if (r.get("state") == "done" and r.get("ref")

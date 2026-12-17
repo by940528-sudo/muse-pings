@@ -246,11 +246,10 @@ class ChainLoadStuckTest(unittest.TestCase):
 
 
 
-class ZombieIssueTest(unittest.TestCase):
-    """僵尸单（ops#379 板行 2365）：板行全 done 但 issue 仍 open。
-    三例形态：公告单 kind 空/silence（ops#407）、自查单 kind
-    空/check/ask（ops#382）——旧判据只认 work/review 永不触发；
-    无板行单（ops#417）归 clerk ops#84 B，不在本类重复报。"""
+class BoardDoneNoFindingTest(unittest.TestCase):
+    """板行全终结单未关（ops#559）：文员直关承接，巡查 findings
+    不再报本类（原 zombie_issue 类已撤），stale_entity 也不叠
+    报；常驻/总单形态文员不直关，久未更新照报 stale。"""
 
     def _res(self, rows, open_issues, repo="muse-ops"):
         snap = snap_of(rows)
@@ -261,117 +260,45 @@ class ZombieIssueTest(unittest.TestCase):
         return teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
                                       gh_by_ref={})
 
-    def _zombies(self, res):
-        return [f for f in res["findings"]
-                if f["category"] == "zombie_issue"]
+    def _issue(self, n, title):
+        return {"number": n, "title": title, "body": "",
+                "created_at": "",
+                "updated_at": "2020-01-01T00:00:00Z"}
 
-    def test_all_done_any_kind_reported_once_per_issue(self):
-        rows = [mkrow(2151, state="done", ref="ops#407", kind="",
-                      updated=NOW - 4 * 3600),
-                mkrow(2153, state="done", ref="ops#407", kind="silence",
-                      updated=NOW - 4 * 3600),
-                mkrow(2160, state="done", ref="ops#407", kind="check",
-                      updated=NOW - 4 * 3600)]
-        res = self._res(rows, [{"number": 407, "title": "【公告】改名",
-                                "body": "", "created_at": ""}])
-        z = self._zombies(res)
-        self.assertEqual(len(z), 1)  # 一单一报，不逐行重复
-        self.assertEqual(z[0]["ref"], "ops#407")
-        self.assertEqual(z[0]["row_ids"], [2151, 2153, 2160])
-        self.assertIn("核关闭条件", z[0]["action"])
-        self.assertIn("僵尸单", "\n".join(teamquery.fmt_stuck(res)))
+    def test_all_done_not_reported_no_grace_no_stale(self):
+        # 行刚 done（原宽限内）与久 done 都不报：无宽限概念，
+        # 文员下一轮直关，巡查不落行不叠 stale。
+        for age in (60, 4 * 3600, 90 * 86400):
+            rows = [mkrow(1, state="done", ref="ops#407", kind="",
+                          updated=NOW - age),
+                    mkrow(2, state="ready", ref="ops#407",
+                          updated=NOW - age,
+                          meta=teamlib.fmt_meta(
+                              {"cancelled_by": "bai1"}))]
+            res = self._res(rows, [self._issue(407, "工作单")])
+            cats = [f["category"] for f in res["findings"]]
+            self.assertNotIn("zombie_issue", cats)
+            self.assertNotIn("stale_entity", cats)
 
-    def test_not_reported_within_grace_or_rows_open(self):
-        rows = [mkrow(1, state="done", ref="ops#382", kind="ask",
-                      updated=NOW - 3600)]  # 宽限 3h 内
-        res = self._res(rows, [{"number": 382, "title": "自查",
-                                "body": "", "created_at": ""}])
-        self.assertEqual(self._zombies(res), [])
-        rows.append(mkrow(2, state="ready", ref="ops#382", kind="",
-                          updated=NOW - 9 * 3600))
-        rows[0]["updated"] = NOW - 9 * 3600
-        res = self._res(rows, [{"number": 382, "title": "自查",
-                                "body": "", "created_at": ""}])
-        self.assertEqual(self._zombies(res), [])  # 还有未 done 行
-
-    def test_no_row_issue_not_reported_here(self):
-        # ops#417 形态：无板行 open issue 归 clerk ops#84 B 检出，
-        # stuck 不重复报（防双落行）。
-        res = self._res([], [{"number": 417, "title": "team next 崩溃",
-                              "body": "", "created_at": ""}])
-        self.assertEqual(self._zombies(res), [])
-
-    def test_archive_exempt_and_old_zombie_still_reported(self):
-        rows = [mkrow(1, state="done", ref="ops#10", kind="",
-                      updated=NOW - 90 * 86400),
-                mkrow(2, state="done", ref="ops#11", kind="",
-                      updated=NOW - 90 * 86400)]
-        res = self._res(rows, [
-            {"number": 10, "title": "【档案】长期记录", "body": "",
-             "created_at": ""},
-            {"number": 11, "title": "老僵尸", "body": "",
-             "created_at": ""}])
-        # 档案豁免；90 天老僵尸照报（旧 30d 窗外不可见已撤）
-        self.assertEqual([f["ref"] for f in self._zombies(res)],
-                         ["ops#11"])
-
-    def test_archive_mention_not_exempt_cancelled_terminal(self):
-        # ops#549 实例形态：标题顺带提及「档案」不是档案单，
-        # 不豁免（旧子串口径把 ops#547 双通道整类压掉）；
-        # cancelled 残留态（state 未同步 done）同列终结。
+    def test_archive_mention_not_exempt_from_direct_close_path(self):
+        # 标题顺带提及「档案」不是档案单（ops#547 形态）：归
+        # 文员直关，巡查不报（旧子串口径曾双通道整类压掉）。
         rows = [mkrow(3934, state="done", ref="ops#547",
-                      updated=NOW - 4 * 3600),
-                mkrow(3935, state="ready", ref="ops#547",
-                      updated=NOW - 4 * 3600,
-                      meta=teamlib.fmt_meta(
-                          {"cancelled_by": "bai1"}))]
-        res = self._res(rows, [{
-            "number": 547,
-            "title": "[游戏] 测试工作台修法：读者带档案",
-            "body": "", "created_at": "",
-            "updated_at": "2020-01-01T00:00:00Z"}])
-        z = self._zombies(res)
-        self.assertEqual([f["ref"] for f in z], ["ops#547"])
-        self.assertEqual(z[0]["entity_title"],
-                         "[游戏] 测试工作台修法：读者带档案")
-        # 去重：同单不再叠 stale_entity（ops#499 通道让位本类）
-        self.assertEqual(
-            [f for f in res["findings"]
-             if f["category"] == "stale_entity"], [])
-
-    def test_closeout_row_cooldown_after_manual_done(self):
-        # 收尾行人工 done（判未齐已落行补齐）后冷却内不重报；
-        # patrol 自动收尾（patrol_closed）不启动冷却。
-        base = [mkrow(1, state="done", ref="ops#547",
-                      updated=NOW - 9 * 3600)]
-        issue = [{"number": 547, "title": "工作单", "body": "",
-                  "created_at": ""}]
-        check = mkrow(2, owner="pool", state="done", ref="ops#547",
-                      kind="check", updated=NOW - 3600,
-                      src="patrol-zombie-issue:ops#547",
-                      meta=teamlib.fmt_meta(
-                          {"zombie_issue": "1",
-                           "detected_at": NOW - 7200}))
-        self.assertEqual(
-            self._zombies(self._res(base + [check], issue)), [])
-        check["meta"] = teamlib.fmt_meta(
-            {"zombie_issue": "1", "detected_at": NOW - 7200,
-             "patrol_closed": "zombie_resolved"})
-        self.assertEqual(
-            len(self._zombies(self._res(base + [check], issue))), 1)
-
-    def test_gh_by_ref_fallback_when_no_xrepo(self):
-        rows = [mkrow(1, state="done", ref="ops#407", kind="",
                       updated=NOW - 4 * 3600)]
-        snap = snap_of(rows)
-        snap["stamp_epochs"] = {}
-        gh = {"ops#407": {"state": "open", "title": "公告",
-                           "first_line": "", "head": "",
-                           "merged": False, "is_pr": False}}
-        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo=None,
-                                     gh_by_ref=gh)
-        self.assertEqual(len(self._zombies(res)), 1)
+        res = self._res(rows, [self._issue(
+            547, "[游戏] 测试工作台修法：读者带档案")])
+        self.assertEqual(res["findings"], [])
 
+    def test_standing_title_still_stale_reported(self):
+        # 总单/档案形态文员不直关：行全终结＋久未更新照报
+        # stale_entity 落检查行给人判（档案标题另有 stale
+        # 豁免，不在此列）。
+        rows = [mkrow(1, state="done", ref="ops#10",
+                      updated=NOW - 90 * 86400)]
+        res = self._res(rows, [self._issue(10, "改造总单")])
+        stale = [f for f in res["findings"]
+                 if f["category"] == "stale_entity"]
+        self.assertEqual([f["ref"] for f in stale], ["ops#10"])
 
 
 
@@ -647,7 +574,7 @@ class StaleRowCooldownTest(unittest.TestCase):
 class StaleEntityTest(unittest.TestCase):
     """单/PR 级久未更新（ops#499 板行 3417）：非阻塞 open 单/PR
     updated_at 超 3h 报 stale_entity，含无行单/doing/PR；与
-    stale_unblocked/zombie_issue 去重，阻塞与预期等待抑制；
+    stale_unblocked 去重、板行全终结让文员直关，阻塞与预期等待抑制；
     等待期残留不抑制（ops#526）。"""
 
     def _iso(self, epoch):
@@ -706,7 +633,7 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#10", "ops#12"])
 
-    def test_dedup_stale_unblocked_zombie(self):
+    def test_dedup_stale_unblocked_board_done(self):
         # stale_unblocked：ready 行超 3h 未动，单也超 3h，只报行级
         rows = [mkrow(1, owner="pool", state="ready", ref="ops#20",
                       updated=NOW - 4 * 3600)]
@@ -714,12 +641,12 @@ class StaleEntityTest(unittest.TestCase):
         cats = [f["category"] for f in res["findings"]]
         self.assertIn("stale_unblocked", cats)
         self.assertEqual(self._stale(res), [])
-        # zombie：行全 done 超宽限，只报 zombie；宽限内都不报
+        # 板行全终结：文员直关承接，巡查不报 zombie 也不叠 stale
         rows = [mkrow(1, state="done", ref="ops#21",
                       updated=NOW - 4 * 3600)]
         res = self._res(rows, issues=[self._issue(21, 9)])
         cats = [f["category"] for f in res["findings"]]
-        self.assertIn("zombie_issue", cats)
+        self.assertNotIn("zombie_issue", cats)
         self.assertEqual(self._stale(res), [])
         rows = [mkrow(1, state="done", ref="ops#21",
                       updated=NOW - 3600)]

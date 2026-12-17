@@ -1151,7 +1151,9 @@ def plan_scan(ev, rows, now, stamps):
     """定时扫描（每 30 分钟轮询）：斜杠命令扫描 -> 归档 -> 租约回收
     -> 老化 -> 静默检出 -> 跨仓对账（M7）-> 状态块维护（M11，含
     板况刷新）-> 轻单抽查判定 -> 复盘计数校验 -> transfer 过期清理
-    （ops#87）-> close_when 自动关单/B 级提议（ops#303/#305）。"""
+    （ops#87）-> close_when 自动关单/B 级提议（ops#303/#305）
+    -> 板行全终结直关（ops#559，置末段吃本轮已计划动作防撞：
+    本轮新落实质行的单不关）。"""
     actions = []
     actions += plan_slash_scan(ev, rows, now, stamps)
     actions += plan_archive(rows, now)
@@ -1170,6 +1172,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_light_sample_scan(ev, rows, now, stamps)
     actions += plan_recap_scan(ev, rows, now, stamps)
     actions += plan_transfer_cleanup(ev.get("transfer_files"), now)
+    actions += plan_board_done_close(ev, rows, now, planned=actions)
     # 同轮去重（ops#438）：认领者 /close 时斜杠路径已销提议行＋关单，
     # B 级采纳/自收口不重复发关单与 row-done（二者不重复）。
     slash_closed = {(a.get("close_issue") or {}).get("number")
@@ -2919,6 +2922,148 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
                         "key": key, "body": body}})
         ensure_proposal_row(n, proposal["rule"],
                             proposal["evidence"])
+    return actions
+
+
+# ---- 板行全终结直关（by940528-sudo/muse-ops#559，用户裁定）----
+# 取代 #549 两段式中与裁定冲突部分：识别即关，不落池行、不等
+# 宽限、不要求正文可求值关闭合同。触发判读与 Git 监控面板
+# 「待关」同口径：单子名下已无活行且仍 open。文员原有关单判据
+# （close_when 合同求值、B 级提议、/close 等）不变，本段是其上
+# 以板面事实为准的直关通道；巡查 zombie_issue 落行机制已删
+# （patrol/teamquery 同步），本类不再有第二条处置通道。
+
+def _board_done_substantive(row):
+    """行是否计入直关判读的实质行集：巡查机制行（自带自动收尾
+    生命周期）、文员静默行（ref 借挂，#557 同口径）永不计；
+    文员自建待判行（b-proposal 提议行、无板行检出行、origin
+    检查行）未认领（ready/done）不计——否则自家 check 行挡死
+    直关或冒充实质行触发；已认领（doing）说明有人接手判读，
+    计入且其未终结态挡直关，留认领者收口（同 plan_close_when
+    活行覆盖口径）。"""
+    if teamlib.is_patrol_row(row) or teamlib.is_silence_row(row):
+        return False
+    src = row.get("src") or ""
+    if (is_b_proposal_row(row) or is_norow_check_row(row)
+            or src.startswith("origin-check:")):
+        return row.get("state") == "doing"
+    return True
+
+
+def plan_board_done_close(ev, rows, now, planned=()):
+    """板行全终结直关（ops#559）：全仓 open issue 名下实质板行
+    （活板＋归档行，ev["archived_rows"] 由入口读 board-archive
+    注入——done 即归档后活板不留 done 行，归档集是判据的必要
+    一半）至少一行且全部终结（done/archived/cancelled，
+    teamlib.dependency_terminal 单点）-> 当轮直接关单＋证据
+    评论（各行行号与状态、显式关联 PR 合入状态，如有）。
+    常驻/总单/档案形态（teamlib.is_standing_title 形态判读，
+    子串提及不豁免）不自动关；无行或行未全终结照旧（无行单
+    归 ops#84 B 检出，活行归其 owner）。仓快照 error/形态不全
+    该仓不判（读不到不当已终结）；open 列表截断不挡——在列
+    即 open 的正证据，终结事实在板面。planned 为本轮先行计划
+    动作：同单已计划关单不重复；本轮新落实质行/更新行回活态
+    的单本轮不关（新义务已产生，下轮按新板面重判），机制行
+    落行不挡（同 _board_done_substantive 口径）。评论 key 幂等
+    （iolive 发前查标记），关单走 iolive close_issue 真投递。"""
+    snap = ev.get("xrepo") or {}
+    if not snap:
+        return []
+    archived = ev.get("archived_rows") or []
+    archived_ids = {r.get("id") for r in archived}
+    rows_by_ref = {}
+    seen_ids = set()
+    for r in list(rows or ()) + list(archived):
+        if r.get("id") in seen_ids:
+            continue  # 活板与归档同 id 只计一次（归档迁移竞态）
+        seen_ids.add(r.get("id"))
+        ref = teamlib.normalize_ref(r.get("ref") or "")
+        if ref and _board_done_substantive(r):
+            rows_by_ref.setdefault(ref, []).append(r)
+    planned_close = {((a.get("close_issue") or {}).get("repo"),
+                      (a.get("close_issue") or {}).get("number"))
+                     for a in planned or ()
+                     if a.get("close_issue")}
+    by_id = {r.get("id"): r for r in rows or ()}
+    planned_live_refs = set()
+    for a in planned or ():
+        new_row = a.get("row") or {}
+        if new_row.get("ref") and _board_done_substantive(
+                dict(new_row, state=new_row.get("state") or "ready")):
+            planned_live_refs.add(
+                teamlib.normalize_ref(new_row["ref"]))
+        upd = a.get("update") or {}
+        target = by_id.get(upd.get("id"))
+        if target and (upd.get("set") or {}).get("state") \
+                in ("ready", "doing"):
+            planned_live_refs.add(
+                teamlib.normalize_ref(target.get("ref") or ""))
+    facts = _close_facts(snap)
+    actions = []
+    for repo in XREPO_REPOS:
+        data = snap.get(repo) or {}
+        if data.get("error") \
+                or not isinstance(data.get("open_issues"), list):
+            continue
+        for issue in sorted(data["open_issues"],
+                            key=lambda it: it.get("number") or 0):
+            n = issue.get("number")
+            if n is None or (repo, n) in planned_close:
+                continue
+            if teamlib.is_standing_title(issue.get("title") or ""):
+                continue
+            ref = teamlib.make_ref(repo, n)
+            if ref in planned_live_refs:
+                continue
+            issue_rows = sorted(rows_by_ref.get(ref) or (),
+                                key=lambda r: r.get("id") or 0)
+            if not issue_rows or any(
+                    not teamlib.dependency_terminal(r)
+                    for r in issue_rows):
+                continue
+            row_evidence = "、".join(
+                "#%s（%s%s）" % (
+                    r["id"],
+                    "cancelled" if teamlib.is_cancelled(r)
+                    else r.get("state"),
+                    "，已归档" if r.get("id") in archived_ids
+                    else "")
+                for r in issue_rows)
+            full_ref = f"{xrepos.OWNER}/{repo}#{n}"
+            pr_evidence = []
+            for pr in facts["prs"]:
+                if full_ref not in _derive.pr_linked_issues(pr):
+                    continue
+                pr_ref = teamlib.make_ref(
+                    pr["repo"].split("/")[-1], pr["number"])
+                if pr.get("merged_at"):
+                    pr_evidence.append(
+                        f"{pr_ref} 已合入"
+                        + (f" {pr['base_ref']}"
+                           if pr.get("base_ref") else ""))
+                elif pr.get("state") == "open":
+                    pr_evidence.append(f"{pr_ref} 仍 open（未合入）")
+                else:
+                    pr_evidence.append(f"{pr_ref} 已关闭（未合入）")
+            body = (
+                f"[文员] 板行全终结直关 {full_ref}：名下实质板行"
+                f" {len(issue_rows)} 行全部终结（{row_evidence}），"
+                "单子仍 open，按板面事实直接关单（识别即关，"
+                "by940528-sudo/muse-ops#559 用户裁定；不落池行、"
+                "不等宽限、不要求正文关闭合同）。"
+                + ("显式关联 PR：" + "、".join(pr_evidence) + "。"
+                   if pr_evidence else
+                   "无显式关联 PR（快照面内）。")
+                + "如关错请重开并落新行。")
+            actions.append({
+                "kind": "close-issue", "writes": 1, "draft": None,
+                "text": f"文员板行全终结直关 {repo}#{n}"
+                        f"（{len(issue_rows)} 行全终结："
+                        f"{row_evidence}）",
+                "close_issue": {"repo": repo, "number": n},
+                "comment": {"repo": repo, "number": n,
+                            "key": f"board-done-close-{repo}-{n}",
+                            "body": body}})
     return actions
 
 
