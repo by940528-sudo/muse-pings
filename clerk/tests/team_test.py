@@ -769,11 +769,13 @@ class EmptyRefClaimTest(unittest.TestCase):
 
 
 class FetchRefStatusTest(unittest.TestCase):
-    """fetch_ref_status 异常路径（bai1 审 PR #17 打回项）：pulls 端点
-    抛异常时不得 UnboundLocalError，状态按 issues 端点降级返回，
-    关行豁免照拦（不误放行）。"""
+    """fetch_ref_status 异常路径：pulls 端点抛异常时不得崩溃，
+    整体返回 None（板行 3832 首审必改 3，pings#201 评论
+    7790558909：merged/head 未读到不许用 issues 的 state 拼
+    半成品冒充已读，调用方标 unknown），关行豁免照拦
+    （状态读不到不豁免，不误放行）。"""
 
-    def test_pulls_exception_degrades_without_crash_or_exempt(self):
+    def test_pulls_exception_returns_none_without_crash_or_exempt(self):
         orig = team.transport.call_api
 
         def fake_call_api(method, repo, path):
@@ -785,15 +787,13 @@ class FetchRefStatusTest(unittest.TestCase):
         team.transport.call_api = fake_call_api
         try:
             st = team.fetch_ref_status("pings#16")
-            exempt, _why = team.close_row_exempt(
+            exempt, why = team.close_row_exempt(
                 mkrow(id=1, owner="pool", ref="pings#16"))
         finally:
             team.transport.call_api = orig
-        self.assertEqual(st["state"], "open")
-        self.assertTrue(st["is_pr"])
-        self.assertFalse(st["merged"])
-        self.assertEqual(st["head"], "")
+        self.assertIsNone(st)
         self.assertFalse(exempt)
+        self.assertEqual(why, "")
 
 
 class CancelRetypeTest(unittest.TestCase):
