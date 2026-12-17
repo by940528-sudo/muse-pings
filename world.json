@@ -58,9 +58,8 @@
    "wo": ""
   }
  ],
- "content_hash": "f49dc40f6c87b6cfe1ded32f4d3473938b7d28e6f2225eacbff02c05602a2ba6",
+ "content_hash": "706aff37c0d34511f3b3238b250906cb3d12d506b2a7569e2cb35be1d75db887",
  "degraded": [
-  "by940528-sudo/muse-pings#203 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#203 verdict 身份未知 degraded：板行 3875 owner 查不到 非成员代号，不计数不排除"
  ],
  "facts": {
@@ -27338,13 +27337,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49950026507/job/153959307917"
      },
      {
-      "at": "2026-12-17T01:22:37Z",
-      "conclusion": "",
+      "at": "2026-12-17T01:22:59Z",
+      "conclusion": "success",
       "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
       "id": 153959297986,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49950026493/job/153959297986"
      },
      {
@@ -27375,14 +27374,14 @@
     "head_pushed_at": "2026-12-17T01:13:52Z",
     "head_pusher": "bai10",
     "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-17T01:22:27Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-17T01:24:00Z",
     "merged_at": "",
     "number": 203,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai10·板行 3834] 标题门控与机读门控一致性落行校验（by940528-sudo/muse-ops#379 方案 C）",
-    "updated_at": "2026-12-17T01:22:27Z",
+    "updated_at": "2026-12-17T01:24:00Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/203",
     "verdicts": [
      {
@@ -27396,6 +27395,12 @@
       "by": "",
       "head_sha": "77bb6ebd",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-17T01:24:00Z",
+      "by": "bai4",
+      "head_sha": "faeca3c3",
+      "value": "approve"
      }
     ]
    },
@@ -33193,8 +33198,8 @@
    }
   ]
  },
- "generated_at": 1797470569,
- "generated_at_iso": "2026-12-17T01:22:49Z",
+ "generated_at": 1797470660,
+ "generated_at_iso": "2026-12-17T01:24:20Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33209,15 +33214,15 @@
    "used_pct": 75
   },
   "bai1": {
-   "at": 1797469736,
+   "at": 1797470630,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 1770,
+   "quota_rem": 249,
    "reason": "",
    "reset_at": 1797698400,
-   "team_ver": "v76",
+   "team_ver": "v77",
    "used_pct": 76
   },
   "bai10": {
@@ -33269,16 +33274,16 @@
    "used_pct": 72
   },
   "bai3": {
-   "at": 1797469742,
+   "at": 1797470646,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 1738,
+   "quota_rem": 218,
    "reason": "",
    "reset_at": 1797765840,
-   "team_ver": "v76",
-   "used_pct": 68
+   "team_ver": "v77",
+   "used_pct": 69
   },
   "bai4": {
    "at": 1797470374,
@@ -33378,7 +33383,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 4838,
+  "elapsed_ms": 4436,
   "errors": 0,
   "total": 18
  },
@@ -33403,11 +33408,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797470574.9249907,
-  "interval_start": 1797470570.584868,
-  "last_remaining": 294,
+  "interval_end": 1797470665.5960178,
+  "interval_start": 1797470661.546593,
+  "last_remaining": 176,
   "last_reset": 1797472486,
-  "last_used": 4706,
+  "last_used": 4824,
   "total": 18
  },
  "shadow": {
@@ -33450,7 +33455,6 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai4": 1,
     "bai9": 1
    },
    "obligations": 3,
@@ -33468,10 +33472,35 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "0d5a4ed5fb70b983296ab73f64acbb38bc12df9578d5be0c893b91643806e2e3",
+ "shadow_hash": "7ab740e457e34691b5767f79662265ec726b6a55c34aa7ca2bfb3c5dd1e6efcf",
  "shadow_state": {
-  "b08e6907b464": {
+  "5d3ee9c3a91a": {
    "absent": 0,
+   "obligation": {
+    "assignee": "bai4",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#203 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1797470640.0,
+    "evidence": "verdict approve by bai4",
+    "excluded": [],
+    "head_pushed_at": 1797470032.0,
+    "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
+    "id": "5d3ee9c3a91a",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/203",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#203",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "b08e6907b464": {
+   "absent": 1,
    "obligation": {
     "assignee": "bai4",
     "claimed_row": 3880,
@@ -33521,7 +33550,7 @@
     }
    },
    "shown": true,
-   "streak": 86
+   "streak": 87
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33547,7 +33576,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   }
  },
  "version": 1,
@@ -33557,7 +33586,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T01:05:12Z",
-  "by940528-sudo/muse-pings": "2026-12-17T01:22:27Z",
+  "by940528-sudo/muse-pings": "2026-12-17T01:24:00Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
