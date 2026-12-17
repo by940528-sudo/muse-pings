@@ -60,6 +60,20 @@ detected_at 按小时复算本检测丢进 pool 的件数）；同对象已有�
 链立行修工具面向整类（工具自优化闭环），禁止刷 updated 销账。
 聚合巡查行只管其余 finding/unknown/error，不与检查行重复。
 
+正向僵尸收尾（by940528-sudo/muse-ops#549 板行 3973）：
+zombie_issue（板行全 done/cancelled 超 3 小时、issue 仍 open）
+按单落 pool 收尾行（src=patrol-zombie-issue:<ref>、meta
+zombie_issue=1/zombie_ref/done_row_ids/detected_at），义务＝
+核关闭条件：证据齐当场关单并回帖引证据，未齐落行给责任人
+补齐。此前本类只进聚合巡查行（src=patrol-stuck 一行多事、
+认领者处置完即 done，单事无独立消费者），且 stale_entity
+按去重口径把行全 done 形态让给本类——两条通道都没落到
+按单收尾行，ops#547 靠人眼撞见。与下三类同机制：src 幂等
+不重落、消解自动收尾未认领行、doing 不抢、xrepo 读失败轮
+不收尾；人工 done 后冷却在 teamquery 判读侧。文员自动关单
+判据不变（close_when/机械声明/显式关联 PR 证据齐才代关），
+判不了的由本收尾行认领者核证据关单。
+
 反向僵尸与行级久未动（by940528-sudo/muse-ops#537 板行 3830）：
 closed_issue_open_rows（issue 已 closed 名下仍有 open 实质行）
 按单落 pool 收尾行（src=patrol-closed-issue:<ref>、meta
@@ -74,7 +88,7 @@ doing 不抢、读不到不当已消解（GH 侧两类 xrepo 读失败轮
 收尾——窗外老关单只靠逐 ref 证据，板行 3847；行级板侧只
 看 payload error）；人工 done 后冷却在
 teamquery 判读侧（同 stale_entity 口径）。聚合巡查行排除
-三类，不重复唤醒。
+四类，不重复唤醒。
 """
 import argparse
 import hashlib
@@ -95,7 +109,7 @@ SRC = "patrol-stuck"
 # 已按对象/行自动落 pool 检查行的 finding 类别（ops#537）：
 # 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
 ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows",
-                  "stale_unblocked")
+                  "stale_unblocked", "zombie_issue")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看收件箱 "
     "inbox/patrol.md 逐项处置（处置完 done 本行；"
@@ -153,9 +167,9 @@ def decide(payload):
 
 def aggregate_wake(payload):
     """聚合巡查行（src=patrol-stuck）是否非空：已按对象/行落
-    检查行的三类（stale_entity/closed_issue_open_rows/
-    stale_unblocked，ops#537）不再进聚合行重复唤醒；其余
-    finding、unknown、error 照旧。"""
+    检查行的四类（stale_entity/closed_issue_open_rows/
+    stale_unblocked/zombie_issue，ops#537/ops#549）不再进聚合
+    行重复唤醒；其余 finding、unknown、error 照旧。"""
     if payload.get("error"):
         return True
     if unknown_count(payload.get("disclosures")):
@@ -378,7 +392,7 @@ def _closed_issue_close_ok(payload):
 
 
 def _finding_row_specs():
-    """自动落行三类的登记表（ops#537）：类别 -> 落行规格。
+    """自动落行四类的登记表（ops#537/ops#549）：类别 -> 落行规格。
     key(finding)->幂等键（src 后缀）；build(finding, now)->
     (ref, title, next, wo, meta)；close_reason 自动收尾 meta
     标记；close_ok(payload) 本轮可否自动收尾。新增同机制
@@ -429,6 +443,27 @@ def _finding_row_specs():
                  "open_row_ids": ",".join(str(i) for i in ids),
                  "detected_at": now})
 
+    def zombie_issue_build(f, now):
+        ref = f["ref"]
+        ids = f.get("row_ids") or []
+        title = (f.get("entity_title") or "")[:40]
+        return (ref,
+                teamlib.with_advance_duty(
+                    f"[僵尸单收尾] {ref} 板行全 done/cancelled"
+                    f"（{'、'.join('#' + str(i) for i in ids)}）"
+                    f"但 issue 仍 open"
+                    + (f"「{title}」" if title else "")
+                    + "：请认领逐字核关闭条件，证据齐当场关单"
+                      "并回帖引证据；未齐落行给责任人补齐"
+                      "（评论不承载义务），不许只催验收人或"
+                      "留待以后（ops#549）"),
+                "核关闭条件：证据齐关单回帖，未齐落行补齐"
+                "（ops#549）",
+                "ops#549",
+                {"zombie_issue": "1", "zombie_ref": ref,
+                 "done_row_ids": ",".join(str(i) for i in ids),
+                 "detected_at": now})
+
     def stale_row_build(f, now):
         rid = f["row_id"]
         ref = f.get("ref") or "ops#537"
@@ -462,6 +497,12 @@ def _finding_row_specs():
             "build": closed_issue_build,
             "close_reason": "closed_rows_resolved",
             "close_ok": _closed_issue_close_ok},
+        "zombie_issue": {
+            "prefix": teamquery.ZOMBIE_ISSUE_SRC_PREFIX,
+            "key": lambda f: f.get("ref"),
+            "build": zombie_issue_build,
+            "close_reason": "zombie_resolved",
+            "close_ok": _gh_side_close_ok},
         "stale_unblocked": {
             "prefix": teamquery.STALE_ROW_SRC_PREFIX,
             "key": lambda f: (str(f["row_id"])
@@ -559,6 +600,12 @@ def apply_closed_issue_rows(board_dir, archive_dir, payload, now):
     """closed_issue_open_rows 按单落 pool 收尾行（ops#537）。"""
     return apply_finding_rows(board_dir, archive_dir, payload, now,
                               "closed_issue_open_rows")
+
+
+def apply_zombie_issue_rows(board_dir, archive_dir, payload, now):
+    """zombie_issue 按单落 pool 收尾行（ops#549）。"""
+    return apply_finding_rows(board_dir, archive_dir, payload, now,
+                              "zombie_issue")
 
 
 def apply_stale_row_rows(board_dir, archive_dir, payload, now):
@@ -704,7 +751,8 @@ def main(argv=None):
     for cat, label in (("stale_entity", "patrol_stale_entity"),
                        ("closed_issue_open_rows",
                         "patrol_closed_issue"),
-                       ("stale_unblocked", "patrol_stale_row")):
+                       ("stale_unblocked", "patrol_stale_row"),
+                       ("zombie_issue", "patrol_zombie_issue")):
         acts = row_actions[cat]
         print("%s added=%s exists=%s closed=%s refs=%s" % (
             label,

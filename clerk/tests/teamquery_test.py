@@ -315,6 +315,51 @@ class ZombieIssueTest(unittest.TestCase):
         self.assertEqual([f["ref"] for f in self._zombies(res)],
                          ["ops#11"])
 
+    def test_archive_mention_not_exempt_cancelled_terminal(self):
+        # ops#549 实例形态：标题顺带提及「档案」不是档案单，
+        # 不豁免（旧子串口径把 ops#547 双通道整类压掉）；
+        # cancelled 残留态（state 未同步 done）同列终结。
+        rows = [mkrow(3934, state="done", ref="ops#547",
+                      updated=NOW - 4 * 3600),
+                mkrow(3935, state="ready", ref="ops#547",
+                      updated=NOW - 4 * 3600,
+                      meta=teamlib.fmt_meta(
+                          {"cancelled_by": "bai1"}))]
+        res = self._res(rows, [{
+            "number": 547,
+            "title": "[游戏] 测试工作台修法：读者带档案",
+            "body": "", "created_at": "",
+            "updated_at": "2020-01-01T00:00:00Z"}])
+        z = self._zombies(res)
+        self.assertEqual([f["ref"] for f in z], ["ops#547"])
+        self.assertEqual(z[0]["entity_title"],
+                         "[游戏] 测试工作台修法：读者带档案")
+        # 去重：同单不再叠 stale_entity（ops#499 通道让位本类）
+        self.assertEqual(
+            [f for f in res["findings"]
+             if f["category"] == "stale_entity"], [])
+
+    def test_closeout_row_cooldown_after_manual_done(self):
+        # 收尾行人工 done（判未齐已落行补齐）后冷却内不重报；
+        # patrol 自动收尾（patrol_closed）不启动冷却。
+        base = [mkrow(1, state="done", ref="ops#547",
+                      updated=NOW - 9 * 3600)]
+        issue = [{"number": 547, "title": "工作单", "body": "",
+                  "created_at": ""}]
+        check = mkrow(2, owner="pool", state="done", ref="ops#547",
+                      kind="check", updated=NOW - 3600,
+                      src="patrol-zombie-issue:ops#547",
+                      meta=teamlib.fmt_meta(
+                          {"zombie_issue": "1",
+                           "detected_at": NOW - 7200}))
+        self.assertEqual(
+            self._zombies(self._res(base + [check], issue)), [])
+        check["meta"] = teamlib.fmt_meta(
+            {"zombie_issue": "1", "detected_at": NOW - 7200,
+             "patrol_closed": "zombie_resolved"})
+        self.assertEqual(
+            len(self._zombies(self._res(base + [check], issue))), 1)
+
     def test_gh_by_ref_fallback_when_no_xrepo(self):
         rows = [mkrow(1, state="done", ref="ops#407", kind="",
                       updated=NOW - 4 * 3600)]

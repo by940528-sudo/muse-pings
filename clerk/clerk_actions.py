@@ -38,7 +38,7 @@ from clerk_predicates import (  # noqa: E402
     _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set,
     _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds,
     _clerk_review_src_pr, _clerk_esc_src_pr, _is_clerk_auto_review_src, OPS_ISSUE_COVERAGE_T0,
-    OPS_ISSUE_COVERAGE_EXEMPT, _iso_epoch, COMMENT_ESCALATION_T0,
+    _iso_epoch, COMMENT_ESCALATION_T0,
     ORIGIN_CHECK_T0, ORIGIN_CHECK_GRACE_SEC, origin_missing,
     _escalation_hit, _escalation_covered, USER_MENTION_T0, user_mention_targets,
     _close_facts, _proposal_records, parse_handoff,
@@ -2282,8 +2282,7 @@ def plan_ops_issue_coverage(ev, rows, now):
             if n not in closed_nums and not snapshot_complete:
                 continue  # 截断/降级快照的缺席不证明已关闭，不误销
             why = f"by940528-sudo/muse-ops#{n} 已关闭（不在开放单快照）"
-        elif any(mark in (issue.get("title") or "")
-                 for mark in OPS_ISSUE_COVERAGE_EXEMPT):
+        elif teamlib.is_standing_title(issue.get("title") or ""):
             why = (f"by940528-sudo/muse-ops#{n} 标题已改总单/档案"
                    "豁免类")
         else:
@@ -2296,7 +2295,7 @@ def plan_ops_issue_coverage(ev, rows, now):
     # 无行检出即落行（无宽限窗）。
     for n, issue in sorted(issues.items()):
         title = (issue.get("title") or "").strip()
-        if any(mark in title for mark in OPS_ISSUE_COVERAGE_EXEMPT):
+        if teamlib.is_standing_title(title):
             continue
         created = _iso_epoch(issue.get("created_at"))
         if not created or created <= OPS_ISSUE_COVERAGE_T0:
