@@ -1,6 +1,6 @@
 {
  "board": [],
- "content_hash": "04160d8bd71305929067cb2098ecbf3f8deaf22b5089177a671b97975f6c9270",
+ "content_hash": "f7a6ec459eeb9eeab459b7ad1c259be91dd0db3b2f71dda3e3169d5faa29398b",
  "degraded": [],
  "facts": {
   "branches": [
@@ -27727,13 +27727,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-17T17:49:14Z",
+      "at": "2026-12-17T17:49:32Z",
       "conclusion": "",
+      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
+      "id": 154533786500,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50118356253/job/154533786500"
+     },
+     {
+      "at": "2026-12-17T17:49:30Z",
+      "conclusion": "failure",
       "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
       "id": 154533561506,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50118356223/job/154533561506"
      },
      {
@@ -33764,8 +33774,8 @@
    }
   ]
  },
- "generated_at": 1797529762,
- "generated_at_iso": "2026-12-17T17:49:22Z",
+ "generated_at": 1797529785,
+ "generated_at_iso": "2026-12-17T17:49:45Z",
  "heartbeats": {
   "bai0": {
    "at": 1797528108,
@@ -33852,12 +33862,12 @@
    "used_pct": 74
   },
   "bai4": {
-   "at": 1797528875,
+   "at": 1797529766,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3198,
+   "quota_rem": 2335,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v80",
@@ -33927,59 +33937,52 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 1,
-   "commits": 1,
    "contents": 7,
-   "issues": 6,
-   "pulls": 2
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 7,
+   "by940528-sudo/muse-pings": 3,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 13,
+   "200": 9,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 1
+   "issues": 0,
+   "prs": 0
   },
-  "elapsed_ms": 2992,
+  "elapsed_ms": 1982,
   "errors": 0,
-  "total": 18
+  "total": 14
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797529765.5332904,
-  "interval_start": 1797529762.8380358,
-  "last_remaining": 3227,
+  "interval_end": 1797529787.9941275,
+  "interval_start": 1797529786.3438456,
+  "last_remaining": 3215,
   "last_reset": 1797530713,
-  "last_used": 1773,
-  "total": 18
+  "last_used": 1785,
+  "total": 14
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34019,7 +34022,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "cc6f43c3f057a2436f4c51a7f81e2f4ef1f05e027ea1d5ddf5c4a901fc29a72a",
+ "shadow_hash": "6b491736e09ef97951873f24f6a154d869d556674bdd3708299ff9e351939634",
  "shadow_state": {
   "f86bae4523d3": {
    "absent": 0,
@@ -34044,7 +34047,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   }
  },
  "version": 1,
