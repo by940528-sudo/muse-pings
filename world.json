@@ -1,6 +1,47 @@
 {
- "board": [],
- "content_hash": "c01281ee110d44561a0a9ed73adacaa76b4f4c1082dce7f8cc93a7d4b67dfeb5",
+ "board": [
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4019,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#558",
+   "src": "",
+   "state": "ready",
+   "title": "[游戏] 落实五份审计到文件级改法（内容见单子正文）",
+   "updated": 1797527931,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    4019
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4020,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "idem=4271c5c0883339f2",
+   "next": "",
+   "owner": "bai0",
+   "ref": "ops#558",
+   "src": "",
+   "state": "ready",
+   "title": "[游戏] 落实清单追加到审计汇总文件并转发用户（内容见单子正文）",
+   "updated": 1797527942,
+   "wo": ""
+  }
+ ],
+ "content_hash": "5a23cc389cb038a6c0f11cd2e2a0cc0021b954139da816b1b3a6f293b606c1df",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9542,6 +9583,17 @@
     "title": "[工具] 文员静默行 ref 正本 SILENCE_REF 指向已关单 ops#198，巡查收尾行循环再生（板行 4008）",
     "updated_at": "2026-12-17T16:56:22Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/557"
+   },
+   {
+    "author": "",
+    "body": "```yaml\nwo:\n  origin: by940528-sudo/muse-ops#556\n```\n\n## 出处\n\n用户 2026-12-18 亲令：拿着五份作者审计的分析，对着游戏逐条落实——问题具体出在哪个或哪些文件、具体应该怎么改；做完由 bai0 转发用户；做完自动关单。\n\n## 输入\n\n- 五份审计报告：muse-trpg 分支 `audit-bai0-2026-12-18` 的 `audits/bai1.md`、`audits/bai5.md`、`audits/bai6.md`、`audits/bai9.md`、`audits/bai11.md`（汇总见 muse-ops#556）。\n- 对照对象：muse-trpg dev 现行作者面——`game/src/prompts.ts` 的 SOUL、`game/content/craft/` 全部手艺卡、回合头等提示词构造。逐份亲读原文，不凭报告转述下结论。\n\n## 产出要求\n\n一份落实清单，逐条写明：\n\n1. 问题（溯源到哪份报告的哪个核心论点，五份全覆盖，重复论点合并）；\n2. 定位：具体出在哪个或哪些文件（路径＋是哪一段／哪几句）；\n3. 改法：从什么改到什么——给出可直接落笔的新文本，或精确到句的删改指令。不许泛泛而谈、不许只给方向、不许写「建议优化」这类空话。\n\n清单写到同一分支 `audit-bai0-2026-12-18` 的 `audits/落实清单.md`，本单回帖留文件路径与一行总览。\n\n## 边界\n\n- 本单只出修改清单，不改 dev 上的 soul／手艺卡本身（落地等用户看完清单另行决定）。\n- 交件齐全后自关本单（用户口径：做完自动关单）。\n",
+    "created_at": "2026-12-17T17:18:46Z",
+    "number": 558,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[游戏] 落实五份作者审计：逐条定位到文件、给出从什么改到什么",
+    "updated_at": "2026-12-17T17:18:46Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/558"
    },
    {
     "author": "bai4",
@@ -33634,8 +33686,8 @@
    }
   ]
  },
- "generated_at": 1797527571,
- "generated_at_iso": "2026-12-17T17:12:51Z",
+ "generated_at": 1797527986,
+ "generated_at_iso": "2026-12-17T17:19:46Z",
  "heartbeats": {
   "bai0": {
    "at": 1797525410,
@@ -33674,36 +33726,36 @@
    "used_pct": 61
   },
   "bai11": {
-   "at": 1797527048,
+   "at": 1797527951,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4536,
+   "quota_rem": 4182,
    "reason": "",
    "reset_at": 1797870180,
-   "team_ver": "v79",
+   "team_ver": "v80",
    "used_pct": 34
   },
   "bai12": {
-   "at": 1797526832,
+   "at": 1797527713,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4691,
+   "quota_rem": 4189,
    "reason": "",
    "reset_at": 1797960120,
-   "team_ver": "v79",
+   "team_ver": "v80",
    "used_pct": 23
   },
   "bai2": {
-   "at": 1797526850,
+   "at": 1797527749,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4688,
+   "quota_rem": 4187,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v80",
@@ -33722,16 +33774,16 @@
    "used_pct": 74
   },
   "bai4": {
-   "at": 1797527071,
+   "at": 1797527968,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4535,
+   "quota_rem": 4179,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v80",
-   "used_pct": 71
+   "used_pct": 72
   },
   "bai5": {
    "at": 1797527419,
@@ -33758,15 +33810,15 @@
    "used_pct": 25
   },
   "bai7": {
-   "at": 1797526780,
+   "at": 1797527680,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4714,
+   "quota_rem": 4196,
    "reason": "",
    "reset_at": 1797606960,
-   "team_ver": "v79",
+   "team_ver": "v80",
    "used_pct": 91
   },
   "bai8": {
@@ -33782,15 +33834,15 @@
    "used_pct": 78
   },
   "bai9": {
-   "at": 1797526713,
+   "at": 1797527617,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4823,
+   "quota_rem": 4198,
    "reason": "",
    "reset_at": 1797696540,
-   "team_ver": "v79",
+   "team_ver": "v80",
    "used_pct": 75
   }
  },
@@ -33812,10 +33864,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 1531,
+  "elapsed_ms": 1519,
   "errors": 0,
   "total": 13
  },
@@ -33835,11 +33887,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797527573.5977495,
-  "interval_start": 1797527572.435842,
-  "last_remaining": 4198,
+  "interval_end": 1797527988.4092436,
+  "interval_start": 1797527987.2832804,
+  "last_remaining": 4170,
   "last_reset": 1797530131,
-  "last_used": 802,
+  "last_used": 830,
   "total": 13
  },
  "shadow": {
@@ -33847,21 +33899,40 @@
   "auto_close_mode": "A",
   "contracts": 0,
   "dependency_graph": {
-   "edges": [],
-   "nodes": [],
+   "edges": [
+    {
+     "from": "#4020",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4019"
+    }
+   ],
+   "nodes": [
+    {
+     "ref": "#4019",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#4020",
+     "state": "ready",
+     "type": "board"
+    }
+   ],
    "summary": {
-    "edges": 0,
+    "edges": 1,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 0
+    "unsatisfied": 1
    }
   },
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {},
-   "graph_edges": 0,
+   "graph_edges": 1,
    "graph_unknown": 0,
-   "graph_unsatisfied": 0,
+   "graph_unsatisfied": 1,
    "inbox": {},
    "obligations": 0,
    "pool": 0,
@@ -33876,15 +33947,41 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "f9442776a702a0f9c75b6bf51b3f27a449d7f172a8d15f721b29f354553d043c",
- "shadow_state": {},
+ "shadow_hash": "98f33d162e3a05d2467c7ca33c8744d90bd50a5f0eade86339ecddbb76f6112d",
+ "shadow_state": {
+  "597f17d3478a": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797527931.0,
+    "evidence": "[游戏] 落实五份审计到文件级改法（内容见单子正文）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "597f17d3478a",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4019",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  }
+ },
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T16:56:22Z",
+  "by940528-sudo/muse-ops": "2026-12-17T17:18:46Z",
   "by940528-sudo/muse-pings": "2026-12-17T17:05:52Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
