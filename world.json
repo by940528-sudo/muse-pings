@@ -8,15 +8,15 @@
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 3902,
    "kind": "",
-   "lease_until": 1797488078,
-   "meta": "dispatched=1797483682;idem=53b844cca7cca50d;returned_at=1797483648;returned_from=bai6;stale_lease=returned",
-   "next": "17/22满3段,12局已上分支56ad0f1e;剩5局作者在跑,补输入/盲读者/metrics后回执销账",
+   "lease_until": 1797490432,
+   "meta": "dispatched=1797486734;idem=53b844cca7cca50d;returned_at=1797483648;returned_from=bai6;stale_lease=returned",
+   "next": "22/22满3段idle;分支cbcef777缺魔族主和派使节+根manifest/metrics;本地inputs/readers/metrics均22齐,重打包补传后回执销账",
    "owner": "bai6",
    "ref": "ops#543",
    "src": "",
    "state": "doing",
    "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
-   "updated": 1797484478,
+   "updated": 1797486832,
    "wo": ""
   },
   {
@@ -42,7 +42,7 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 3965,
    "kind": "silence",
@@ -52,13 +52,13 @@
    "owner": "bai6",
    "ref": "ops#543",
    "src": "clerk-silence-bai6",
-   "state": "ready",
+   "state": "done",
    "title": "[问] 静默确认：bai6 请回岗落戳；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797485612,
+   "updated": 1797486768,
    "wo": ""
   }
  ],
- "content_hash": "daf326319f34baabb9662bb40324b8a2eb25b66bf98f1e18b78da19acf04ac64",
+ "content_hash": "6cb5c57b1f6679aa58111a21a70e33f0f998b825b3a56e1a60c461683c0124ed",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9414,13 +9414,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai6 doing、bai6 ready ｜ 板行 3902、3965\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#541\ndecider: pool\nsize: M\n```\n\n## 任务\n用测试工作台（muse-trpg dev 的 game/src/playtest.ts ＋ tools/playtest/，先验玩家生成玩家输入、盲读者与 metrics 按工作台规程）对当前全部模板（22 个，以 dev 模板目录为准）各建一局测试、每局跑 3 段。\n\n## 成果存放\n自己在 muse-trpg 建一条新分支（分支名带本人代号与日期，如 testpkg-bai11-2026-12-17），全部测试存档/正文/输入/报告放该分支上、按模板分文件夹存放，防覆盖；不许动 dev/main，不许动生产存档。\n\n## 完成标准\n22 模板逐个列明完成/失败，失败的写明卡在哪一步；异常与别扭处只记不修、回帖列出。\n\n## 阻塞\n本单被 muse-ops#541 的实测阻塞：工作台实测（池行 3899）done 之前不开工。",
+    "body": "> 板况：bai6 doing、bai6 doing ｜ 板行 3902、3965\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#541\ndecider: pool\nsize: M\n```\n\n## 任务\n用测试工作台（muse-trpg dev 的 game/src/playtest.ts ＋ tools/playtest/，先验玩家生成玩家输入、盲读者与 metrics 按工作台规程）对当前全部模板（22 个，以 dev 模板目录为准）各建一局测试、每局跑 3 段。\n\n## 成果存放\n自己在 muse-trpg 建一条新分支（分支名带本人代号与日期，如 testpkg-bai11-2026-12-17），全部测试存档/正文/输入/报告放该分支上、按模板分文件夹存放，防覆盖；不许动 dev/main，不许动生产存档。\n\n## 完成标准\n22 模板逐个列明完成/失败，失败的写明卡在哪一步；异常与别扭处只记不修、回帖列出。\n\n## 阻塞\n本单被 muse-ops#541 的实测阻塞：工作台实测（池行 3899）done 之前不开工。",
     "created_at": "2026-12-17T03:32:33Z",
     "number": 543,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
-    "updated_at": "2026-12-17T05:35:52Z",
+    "updated_at": "2026-12-17T05:54:05Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/543"
    },
    {
@@ -33403,8 +33403,8 @@
    }
   ]
  },
- "generated_at": 1797486566,
- "generated_at_iso": "2026-12-17T05:49:26Z",
+ "generated_at": 1797486910,
+ "generated_at_iso": "2026-12-17T05:55:10Z",
  "heartbeats": {
   "bai0": {
    "at": 1797484910,
@@ -33419,12 +33419,12 @@
    "used_pct": 75
   },
   "bai1": {
-   "at": 1797485931,
+   "at": 1797486833,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3527,
+   "quota_rem": 3360,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v79",
@@ -33479,24 +33479,24 @@
    "used_pct": 73
   },
   "bai3": {
-   "at": 1797485944,
+   "at": 1797486846,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3526,
+   "quota_rem": 3338,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v79",
    "used_pct": 71
   },
   "bai4": {
-   "at": 1797485669,
+   "at": 1797486569,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3819,
+   "quota_rem": 3489,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33515,16 +33515,16 @@
    "used_pct": 57
   },
   "bai6": {
-   "at": 1797483576,
+   "at": 1797486673,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4840,
+   "quota_rem": 3481,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v79",
-   "used_pct": 22
+   "used_pct": 24
   },
   "bai7": {
    "at": 1797486285,
@@ -33539,12 +33539,12 @@
    "used_pct": 90
   },
   "bai8": {
-   "at": 1797485984,
+   "at": 1797486886,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3524,
+   "quota_rem": 3331,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v79",
@@ -33581,10 +33581,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 2124,
+  "elapsed_ms": 1425,
   "errors": 0,
   "total": 13
  },
@@ -33604,11 +33604,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797486568.847505,
-  "interval_start": 1797486567.2347581,
-  "last_remaining": 3489,
-  "last_reset": 1797486893,
-  "last_used": 1511,
+  "interval_end": 1797486912.3953183,
+  "interval_start": 1797486911.2898042,
+  "last_remaining": 3303,
+  "last_reset": 1797487138,
+  "last_used": 1697,
   "total": 13
  },
  "shadow": {
@@ -33630,11 +33630,6 @@
     },
     {
      "ref": "#3964",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#3965",
      "state": "ready",
      "type": "board"
     }
@@ -33670,14 +33665,14 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "d72110bf2729444ad6b5bfeeb44ce8191474c688ded18f30c2c9a6532e4753b1",
+ "shadow_hash": "bcd971515de309751e836752ecbbad9a30fd2d802bce1b786c86fb6bbe634984",
  "shadow_state": {
   "9f309f729f9f": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1797484478.0,
+    "created_at": 1797486832.0,
     "evidence": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
     "excluded": [],
     "head_pushed_at": null,
@@ -33695,7 +33690,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   }
  },
  "version": 1,
@@ -33704,7 +33699,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T05:35:52Z",
+  "by940528-sudo/muse-ops": "2026-12-17T05:54:05Z",
   "by940528-sudo/muse-pings": "2026-12-17T01:24:50Z",
   "by940528-sudo/muse-trpg": "2026-12-17T05:34:50Z"
  }
