@@ -47,18 +47,18 @@
    "id": 3880,
    "kind": "review",
    "lease_until": 1797474006,
-   "meta": "claimed_at=1797470406;dispatched=1797470432;obligation=b08e6907b464;obligation_head=faeca3c30a40caef947aa81fb1f88197ec95b53f;presentation=targeted",
+   "meta": "claimed_at=1797470406;dispatched=1797470432;head=faeca3c;obligation=b08e6907b464;obligation_head=faeca3c30a40caef947aa81fb1f88197ec95b53f;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai4",
    "ref": "pings#203",
    "src": "derive-review-pings-203",
    "state": "doing",
    "title": "[复审] pings#203 派生评审认领",
-   "updated": 1797470432,
+   "updated": 1797470676,
    "wo": ""
   }
  ],
- "content_hash": "706aff37c0d34511f3b3238b250906cb3d12d506b2a7569e2cb35be1d75db887",
+ "content_hash": "e816a296f8f2c188b76a4e20a0f5f0aab327c06d16e6e71fcd8697d29703a416",
  "degraded": [
   "by940528-sudo/muse-pings#203 verdict 身份未知 degraded：板行 3875 owner 查不到 非成员代号，不计数不排除"
  ],
@@ -27325,63 +27325,22 @@
      "teamlib.py",
      "teamquery.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-17T01:22:35Z",
-      "conclusion": "",
-      "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-      "id": 153959307917,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "in_progress",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49950026507/job/153959307917"
-     },
-     {
-      "at": "2026-12-17T01:22:59Z",
-      "conclusion": "success",
-      "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-      "id": 153959297986,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49950026493/job/153959297986"
-     },
-     {
-      "at": "2026-12-17T01:15:20Z",
-      "conclusion": "success",
-      "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-      "id": 153955435240,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49948878104/job/153955435240"
-     },
-     {
-      "at": "2026-12-17T01:14:40Z",
-      "conclusion": "success",
-      "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-      "id": 153955016602,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49948755567/job/153955016602"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
+    "checks_head_sha": "",
     "created_at": "2026-12-17T00:00:17Z",
     "head_branch": "work/bai10/3834-title-gate",
     "head_pushed_at": "2026-12-17T01:13:52Z",
     "head_pusher": "bai10",
     "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-17T01:24:00Z",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-17T01:24:50Z",
+    "merged_at": "2026-12-17T01:24:33Z",
     "number": 203,
     "repo": "by940528-sudo/muse-pings",
-    "state": "open",
+    "state": "closed",
     "title": "[bai10·板行 3834] 标题门控与机读门控一致性落行校验（by940528-sudo/muse-ops#379 方案 C）",
-    "updated_at": "2026-12-17T01:24:00Z",
+    "updated_at": "2026-12-17T01:24:50Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/203",
     "verdicts": [
      {
@@ -33198,8 +33157,8 @@
    }
   ]
  },
- "generated_at": 1797470660,
- "generated_at_iso": "2026-12-17T01:24:20Z",
+ "generated_at": 1797470691,
+ "generated_at_iso": "2026-12-17T01:24:51Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33334,15 +33293,15 @@
    "used_pct": 87
   },
   "bai8": {
-   "at": 1797469781,
+   "at": 1797470683,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 1524,
+   "quota_rem": 149,
    "reason": "",
    "reset_at": 1797663960,
-   "team_ver": "v76",
+   "team_ver": "v78",
    "used_pct": 76
   },
   "bai9": {
@@ -33360,7 +33319,6 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
    "comments": 1,
    "commits": 1,
    "contents": 7,
@@ -33372,24 +33330,23 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 7,
+   "by940528-sudo/muse-pings": 6,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 13,
+   "200": 12,
    "404": 5
   },
   "changed": {
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 4436,
+  "elapsed_ms": 3309,
   "errors": 0,
-  "total": 18
+  "total": 17
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -33408,12 +33365,12 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797470665.5960178,
-  "interval_start": 1797470661.546593,
-  "last_remaining": 176,
-  "last_reset": 1797472486,
-  "last_used": 4824,
-  "total": 18
+  "interval_end": 1797470695.4919925,
+  "interval_start": 1797470692.5755994,
+  "last_remaining": 502,
+  "last_reset": 1797472601,
+  "last_used": 4498,
+  "total": 17
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33448,7 +33405,6 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "re-review": 1,
     "work": 2
    },
    "graph_edges": 0,
@@ -33457,76 +33413,21 @@
    "inbox": {
     "bai9": 1
    },
-   "obligations": 3,
+   "obligations": 2,
    "pool": 1,
    "proposals": {},
    "suspended": 0
   },
   "mode": "shadow",
-  "notes": [
-   "by940528-sudo/muse-pings#203 verdict 身份未知 degraded：有 /verdict 但署名/Agent 行/板行号均认不出，不计数不排除，请补署名"
-  ],
+  "notes": [],
   "proposals": [],
   "stale_lease_auto_enabled": true,
   "stale_lease_auto_source": "repo-file:clerk/stale-lease-auto",
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "7ab740e457e34691b5767f79662265ec726b6a55c34aa7ca2bfb3c5dd1e6efcf",
+ "shadow_hash": "bc90c68403272f701039726e9415a91da0caad3492131b252bd47097ffa928c4",
  "shadow_state": {
-  "5d3ee9c3a91a": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai4",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#203 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797470640.0,
-    "evidence": "verdict approve by bai4",
-    "excluded": [],
-    "head_pushed_at": 1797470032.0,
-    "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-    "id": "5d3ee9c3a91a",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/203",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#203",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
-  "b08e6907b464": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "claimed_row": 3880,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797470032.0,
-    "evidence": "已认领审查（板行 3880，owner=bai4），已撤池",
-    "excluded": [
-     "bai10"
-    ],
-    "head_pushed_at": 1797470032.0,
-    "head_sha": "faeca3c30a40caef947aa81fb1f88197ec95b53f",
-    "id": "b08e6907b464",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/203",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#203",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 8
-  },
   "bc19f8831f51": {
    "absent": 0,
    "obligation": {
@@ -33550,7 +33451,7 @@
     }
    },
    "shown": true,
-   "streak": 87
+   "streak": 88
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33576,7 +33477,7 @@
     }
    },
    "shown": true,
-   "streak": 61
+   "streak": 62
   }
  },
  "version": 1,
@@ -33586,7 +33487,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T01:05:12Z",
-  "by940528-sudo/muse-pings": "2026-12-17T01:24:00Z",
+  "by940528-sudo/muse-pings": "2026-12-17T01:24:50Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
