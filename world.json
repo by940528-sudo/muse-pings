@@ -1,6 +1,26 @@
 {
- "board": [],
- "content_hash": "5a8a08566366b8f3ebecedd4b0019d443651c1bbfb52e910046025520c754627",
+ "board": [
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3987,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "wholeskip_count=3;wholeskip_last=1797473345;wholeskip_window_h=24",
+   "next": "核 cron schedule 是否为恒定间隔（其余15m/bai0 45m），改正并 cron.view 读回后回帖 by940528-sudo/muse-ops#310",
+   "owner": "bai3",
+   "ref": "ops#310",
+   "src": "patrol-wholeskip",
+   "state": "ready",
+   "title": "[整跳催改·bai3] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：请核本机 team-next cron schedule 是否为恒定间隔（其余 15m/bai0 45m），不符改正并 cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后 done 本行；已一致则回帖说明整拍 coalesced 证据后 done；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797518076,
+   "wo": "ops#310"
+  }
+ ],
+ "content_hash": "99bf6e2f151b250d1dd16a48a399d35db591a529f1658f1216a0cad99811aa7f",
  "degraded": [],
  "facts": {
   "branches": [
@@ -33468,8 +33488,8 @@
    }
   ]
  },
- "generated_at": 1797517625,
- "generated_at_iso": "2026-12-17T14:27:05Z",
+ "generated_at": 1797518104,
+ "generated_at_iso": "2026-12-17T14:35:04Z",
  "heartbeats": {
   "bai0": {
    "at": 1797517316,
@@ -33496,12 +33516,12 @@
    "used_pct": 78
   },
   "bai10": {
-   "at": 1797516822,
+   "at": 1797517689,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4669,
+   "quota_rem": 4619,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v79",
@@ -33520,24 +33540,24 @@
    "used_pct": 33
   },
   "bai12": {
-   "at": 1797516990,
+   "at": 1797517925,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4652,
+   "quota_rem": 4606,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v79",
    "used_pct": 22
   },
   "bai2": {
-   "at": 1797516978,
+   "at": 1797517865,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4653,
+   "quota_rem": 4608,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v79",
@@ -33556,12 +33576,12 @@
    "used_pct": 73
   },
   "bai4": {
-   "at": 1797517172,
+   "at": 1797518073,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4651,
+   "quota_rem": 4604,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33592,12 +33612,12 @@
    "used_pct": 24
   },
   "bai7": {
-   "at": 1797516895,
+   "at": 1797517788,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4667,
+   "quota_rem": 4616,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v79",
@@ -33616,12 +33636,12 @@
    "used_pct": 77
   },
   "bai9": {
-   "at": 1797516821,
+   "at": 1797517716,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4669,
+   "quota_rem": 4618,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v79",
@@ -33649,7 +33669,7 @@
    "issues": 0,
    "prs": 0
   },
-  "elapsed_ms": 2040,
+  "elapsed_ms": 2169,
   "errors": 0,
   "total": 13
  },
@@ -33669,11 +33689,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797517628.3332372,
-  "interval_start": 1797517626.7600238,
-  "last_remaining": 4619,
+  "interval_end": 1797518106.676721,
+  "interval_start": 1797518104.9943383,
+  "last_remaining": 4597,
   "last_reset": 1797519317,
-  "last_used": 381,
+  "last_used": 403,
   "total": 13
  },
  "shadow": {
@@ -33682,7 +33702,13 @@
   "contracts": 0,
   "dependency_graph": {
    "edges": [],
-   "nodes": [],
+   "nodes": [
+    {
+     "ref": "#3987",
+     "state": "ready",
+     "type": "board"
+    }
+   ],
    "summary": {
     "edges": 0,
     "satisfied": 0,
@@ -33710,7 +33736,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "aa4b93cb56ba664918a9f32c855ecfad6951e58166c97aed0c6b4fd8a5f958bf",
+ "shadow_hash": "1176566de9a82b18d40e1ec75a0f38e071f8a0236202b629d0d5812aabde60d0",
  "shadow_state": {},
  "version": 1,
  "watermarks": {
