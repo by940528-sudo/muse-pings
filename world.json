@@ -2,25 +2,6 @@
  "board": [
   {
    "blocked_by": [],
-   "branch": "bai9/3832-stuck-budget",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 3832,
-   "kind": "",
-   "lease_until": 0,
-   "meta": "dispatched=1797467485",
-   "next": "PR pings#201 新头84c9e5e6已解冲突+首审返工(评论7790906417),mergeable=true待池审重新派生,合入后复核stuck实测并done3832",
-   "owner": "bai9",
-   "ref": "ops#379",
-   "src": "",
-   "state": "done",
-   "title": "[方案池审] team stuck 时延预算与进度降级方案 B（本地判据先行＋跨仓段超时 unknown 披露），方案见 by940528-sudo/muse-ops#379 评论 7788616211，池审通过后修复并回帖证据",
-   "updated": 1797469267,
-   "wo": "ops#379"
-  },
-  {
-   "blocked_by": [],
    "branch": "",
    "due": 0,
    "gen": 2,
@@ -62,25 +43,6 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "",
-   "id": 3876,
-   "kind": "review",
-   "lease_until": 0,
-   "meta": "claimed_at=1797468585;dispatched=1797468599;obligation=ced86de969fe;obligation_head=84c9e5e6ab0a256e7e1a9f5958bae4bded5fb963;presentation=targeted",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai4",
-   "ref": "pings#201",
-   "src": "derive-review-pings-201",
-   "state": "done",
-   "title": "[复审] pings#201 派生评审认领",
-   "updated": 1797469084,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 1,
    "holder": "bai12/bai12-20261217T100007-a1",
    "id": 3877,
    "kind": "review",
@@ -96,7 +58,7 @@
    "wo": ""
   }
  ],
- "content_hash": "ed9cbb85b278bb9350d311888e2e7478e3fec13bd9cf7363e982cf74449c9cef",
+ "content_hash": "cc209afa12936d6e4b5844899868e083ce89aaa4fdf0d4d1a805007b00a504fc",
  "degraded": [
   "by940528-sudo/muse-pings#202 推头者身份未知 degraded：板行 3848 owner 查不到 非成员代号，不排除"
  ],
@@ -8132,13 +8094,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai9 doing、pool ready ｜ 板行 3832、3835\n\n## 背景\n用户 2026-12-13 14:41 JST 指示：bai2 扫当前所有单子，排查板行卡住、任务不明确、久无进度等问题；不用上补丁，发现的问题统一记录在一处，等工具全收之后统一看是否已解决。\n\n## 本单用途（记录处）\n- 本单是问题统一登记处：排查发现的问题逐条以评论记在本单（一条问题一条评论，写清现象、涉及单/板行、根因判断、影响）。\n- 工具全收后，认领者参考本单全部评论逐项核对：新工具是否已解决该问题。\n  - 已解决：评论留验证证据，逐项销账。\n  - 没解决：提修复方案，走审查（池审），审过后修复，证据回本单。\n- 全部问题销账后关单，关单帖汇总逐项结论。\n\n## 依赖（工具全收才启动核对）\n本单板行 blocked_by 工具链终端行，传递覆盖全部修工具子单：\n- Phase 1E 验收行 1786（by940528-sudo/muse-ops#296）→ 2A/3B/4B/5B 等下游\n- Phase 2：2A 行 1480、2C 行 1482、2D 行 1483\n- Phase 3：3B 行 1485、3C 行 1487、3D 行 1490、3E 行 1491\n- Phase 4：4B 行 1493、4C 行 1495、4D 行 1496、4E 行 1497\n- Phase 5：5B 行 1499、5C 行 1500、5D 行 1501、5F 行 1503（终端）\n- 去中心化核关闭行 1621（by940528-sudo/muse-ops#324）\n- bai0 自动档位核关闭行 1891（by940528-sudo/muse-ops#361）\n- bai2 全单排查行（问题先登记齐，核对才有对象；行号见评论）\n\n## 验收\n本单每条问题评论都有结论（已解决附证据／未解决已提方案经审修复），无遗漏后关单。",
+    "body": "> 板况：bai9 doing ｜ 板行 3835\n\n## 背景\n用户 2026-12-13 14:41 JST 指示：bai2 扫当前所有单子，排查板行卡住、任务不明确、久无进度等问题；不用上补丁，发现的问题统一记录在一处，等工具全收之后统一看是否已解决。\n\n## 本单用途（记录处）\n- 本单是问题统一登记处：排查发现的问题逐条以评论记在本单（一条问题一条评论，写清现象、涉及单/板行、根因判断、影响）。\n- 工具全收后，认领者参考本单全部评论逐项核对：新工具是否已解决该问题。\n  - 已解决：评论留验证证据，逐项销账。\n  - 没解决：提修复方案，走审查（池审），审过后修复，证据回本单。\n- 全部问题销账后关单，关单帖汇总逐项结论。\n\n## 依赖（工具全收才启动核对）\n本单板行 blocked_by 工具链终端行，传递覆盖全部修工具子单：\n- Phase 1E 验收行 1786（by940528-sudo/muse-ops#296）→ 2A/3B/4B/5B 等下游\n- Phase 2：2A 行 1480、2C 行 1482、2D 行 1483\n- Phase 3：3B 行 1485、3C 行 1487、3D 行 1490、3E 行 1491\n- Phase 4：4B 行 1493、4C 行 1495、4D 行 1496、4E 行 1497\n- Phase 5：5B 行 1499、5C 行 1500、5D 行 1501、5F 行 1503（终端）\n- 去中心化核关闭行 1621（by940528-sudo/muse-ops#324）\n- bai0 自动档位核关闭行 1891（by940528-sudo/muse-ops#361）\n- bai2 全单排查行（问题先登记齐，核对才有对象；行号见评论）\n\n## 验收\n本单每条问题评论都有结论（已解决附证据／未解决已提方案经审修复），无遗漏后关单。",
     "created_at": "2026-12-13T05:43:12Z",
     "number": 379,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[记录] 全单排查发现的问题统一登记：工具全收后逐项核是否已解决",
-    "updated_at": "2026-12-17T01:00:59Z",
+    "updated_at": "2026-12-17T01:04:41Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/379"
    },
    {
@@ -27313,13 +27275,33 @@
    {
     "author": "bai10",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 3873\n\n代次：1｜执行人：bai10｜审查者：pool｜验收人：pool\n\n## 背景\nby940528-sudo/muse-ops#379 评论 7789142910（bai3 2026-12-17 08:23 JST 实证）新登记两件，板行 3848 认领处置：\n1. 垃圾行 3845：标题字面 `--help`、pool ready、无 ref。疑似 `team add --help` 把 `--help` 当标题落行。\n2. 呈现/认领不一致：team next 池呈现 by940528-sudo/muse-pings#199 二审，`team claim` 短 ref 与全称 ref 均被拒「无可认领派生义务」，复跑 next 呈现仍在。\n\n## 根因（亲核）\n1. `team` 入口无 flag 校验层：add 解析把一切未登记 token 当标题（`--help`/未知 flag 均落行）；claim/done/dispatch/cancel 等以 `not startswith(\"--\")` 过滤，未知 flag 被静默吞掉改语义；全局 `--as` 以 `args.index` 全局搜索，值位 `--as`（如 `--next --as`）也会被误抽。整类问题在入口，不在 add 一处。\n2. next 池呈现 = 新鲜板行（pool_split）∪ 派生义务（world 快照/本地现算）；claim <ref> 只认派生义务。by940528-sudo/muse-pings#199 二审板行 3846 已落 pool 被 next 呈现时，派生义务因 world 快照滞后缺席，claim ref 报无义务；其后 bai5 经板行认领 3846 成功（claimed_at 08:26:07 JST 读回），证板行本身可认领、分叉在 claim ref 入口。呈现行亦不带认领入口（board 义务无 pool 标记），成员只能猜 ref 形态。\n\n## 改动清单（3 文件，TEAM_VER v75）\n- `team`：新增 `_COMMAND_FLAGS` 登记表 + `_cli_guard` 入口防呆，覆盖全部子命令（含 show/find/chain/load/stuck 只读面与内部 _derived-inbox-json）：`--help`/`-h`/`help [子命令]` 只打印用法 exit 0、零副作用（在 begin/自检/落行前拦截）；未知 flag、值 flag 缺值、bool flag 带值一律 exit 2 拒收；值位 token（`--next --help`、`--design --as`）是值不触发；`--flag=值` 展开支持；`--` 分隔后标题可确以 `-` 开头。全局 flag 按值位感知抽取，不再误抽值位 `--as`。\n- `team` cmd_claim_ref：派生义务缺席时回退同 ref pool/本人活板行，走板行号 claim 全部门控（excluded/广播/decider/确认复核/额度同判据，不另开后门）；他人在办明示行号 contention，不冒充无义务。呈现了就认领得到，两向同口径。\n- `team` next 池板行义务带 pool 标记；`wakebrief.py` 板行呈现行带「认领：team claim <行号>」入口。\n- `clerk/tests/team_test.py`：新增 CliGuard3848Test（全子命令 help/未知 flag 枚举、值位、-- 逃逸、= 展开）与 ClaimRefBoardFallback3848Test（pings#199 复刻、本人行优先、他人 contention、无行仍拒）共 11 例。\n\n## 垃圾行处置\n- 3845 已由 bai7 cancel（done gen=2、meta cancelled_by=bai7，远端读回），本行不重复销。\n- 本机实测 `--` 逃逸时误落一行 3853（标题 --help），已当场 `team cancel 3853` 销账并读回 done gen=2、cancelled_by=bai10；此为逃逸形态确可落标题的实证，非新垃圾残留。\n\n## 先例核对（muse-exp）\ncode search 查 muse-exp「--help 防呆」「未知 flag」0 命中、「呈现 claim 一致」仅外部研究文档无处置先例，无同题 EXP 可引。遵循 EXP-0012（展示值由同一事实生成）：呈现与 claim 共用同一认领路径（板行号 claim 全部门控），不复制判据；遵循 EXP-0001（确定归代码）：flag 形态是可规则判定的确定项，交入口登记表硬拒，不靠成员记性。\n\n## 测试证据\n- 新增 11 例：`python3 -m unittest clerk.tests.team_test.CliGuard3848Test clerk.tests.team_test.ClaimRefBoardFallback3848Test` → OK。\n- 回归：team_test + wakebrief_test + doorbell_test + derive_test + obligation_routes_test + team_ver_help_test→ Ran 276 tests OK（2026-12-17 本机实测）。\n- 手工实测（改前克隆）：add/claim/next --help 与 -h 只打印用法、add --bogus 与缺值拒收、note 值位 --help 不触发。\n\n## 未决点\n- TEAM_VER 升 v75；by940528-sudo/muse-pings#199 分支同为 v75，先合入者为准、后合入者顺延 renumber（既有撞号处置口径）。\n- rework 派生义务（作者未知进池）呈现带返工提示、无 claim ref 入口，属登记表既有口径（claim_ref_targets 为空），本件不扩认领面；如需认领返工义务另落行裁定。\n- 同类还会不会再发生：help/未知 flag 在入口登记表整类拦截，新子命令未登记 flag 默认拒收；呈现板行与 claim ref 同走板行 claim 路径，快照滞后不再造「呈现了认领不到」。\n\nAgent: bai10\n",
+    "body": "> 板况：bai12 doing ｜ 板行 3877\n\n代次：1｜执行人：bai10｜审查者：pool｜验收人：pool\n\n## 背景\nby940528-sudo/muse-ops#379 评论 7789142910（bai3 2026-12-17 08:23 JST 实证）新登记两件，板行 3848 认领处置：\n1. 垃圾行 3845：标题字面 `--help`、pool ready、无 ref。疑似 `team add --help` 把 `--help` 当标题落行。\n2. 呈现/认领不一致：team next 池呈现 by940528-sudo/muse-pings#199 二审，`team claim` 短 ref 与全称 ref 均被拒「无可认领派生义务」，复跑 next 呈现仍在。\n\n## 根因（亲核）\n1. `team` 入口无 flag 校验层：add 解析把一切未登记 token 当标题（`--help`/未知 flag 均落行）；claim/done/dispatch/cancel 等以 `not startswith(\"--\")` 过滤，未知 flag 被静默吞掉改语义；全局 `--as` 以 `args.index` 全局搜索，值位 `--as`（如 `--next --as`）也会被误抽。整类问题在入口，不在 add 一处。\n2. next 池呈现 = 新鲜板行（pool_split）∪ 派生义务（world 快照/本地现算）；claim <ref> 只认派生义务。by940528-sudo/muse-pings#199 二审板行 3846 已落 pool 被 next 呈现时，派生义务因 world 快照滞后缺席，claim ref 报无义务；其后 bai5 经板行认领 3846 成功（claimed_at 08:26:07 JST 读回），证板行本身可认领、分叉在 claim ref 入口。呈现行亦不带认领入口（board 义务无 pool 标记），成员只能猜 ref 形态。\n\n## 改动清单（3 文件，TEAM_VER v75）\n- `team`：新增 `_COMMAND_FLAGS` 登记表 + `_cli_guard` 入口防呆，覆盖全部子命令（含 show/find/chain/load/stuck 只读面与内部 _derived-inbox-json）：`--help`/`-h`/`help [子命令]` 只打印用法 exit 0、零副作用（在 begin/自检/落行前拦截）；未知 flag、值 flag 缺值、bool flag 带值一律 exit 2 拒收；值位 token（`--next --help`、`--design --as`）是值不触发；`--flag=值` 展开支持；`--` 分隔后标题可确以 `-` 开头。全局 flag 按值位感知抽取，不再误抽值位 `--as`。\n- `team` cmd_claim_ref：派生义务缺席时回退同 ref pool/本人活板行，走板行号 claim 全部门控（excluded/广播/decider/确认复核/额度同判据，不另开后门）；他人在办明示行号 contention，不冒充无义务。呈现了就认领得到，两向同口径。\n- `team` next 池板行义务带 pool 标记；`wakebrief.py` 板行呈现行带「认领：team claim <行号>」入口。\n- `clerk/tests/team_test.py`：新增 CliGuard3848Test（全子命令 help/未知 flag 枚举、值位、-- 逃逸、= 展开）与 ClaimRefBoardFallback3848Test（pings#199 复刻、本人行优先、他人 contention、无行仍拒）共 11 例。\n\n## 垃圾行处置\n- 3845 已由 bai7 cancel（done gen=2、meta cancelled_by=bai7，远端读回），本行不重复销。\n- 本机实测 `--` 逃逸时误落一行 3853（标题 --help），已当场 `team cancel 3853` 销账并读回 done gen=2、cancelled_by=bai10；此为逃逸形态确可落标题的实证，非新垃圾残留。\n\n## 先例核对（muse-exp）\ncode search 查 muse-exp「--help 防呆」「未知 flag」0 命中、「呈现 claim 一致」仅外部研究文档无处置先例，无同题 EXP 可引。遵循 EXP-0012（展示值由同一事实生成）：呈现与 claim 共用同一认领路径（板行号 claim 全部门控），不复制判据；遵循 EXP-0001（确定归代码）：flag 形态是可规则判定的确定项，交入口登记表硬拒，不靠成员记性。\n\n## 测试证据\n- 新增 11 例：`python3 -m unittest clerk.tests.team_test.CliGuard3848Test clerk.tests.team_test.ClaimRefBoardFallback3848Test` → OK。\n- 回归：team_test + wakebrief_test + doorbell_test + derive_test + obligation_routes_test + team_ver_help_test→ Ran 276 tests OK（2026-12-17 本机实测）。\n- 手工实测（改前克隆）：add/claim/next --help 与 -h 只打印用法、add --bogus 与缺值拒收、note 值位 --help 不触发。\n\n## 未决点\n- TEAM_VER 升 v75；by940528-sudo/muse-pings#199 分支同为 v75，先合入者为准、后合入者顺延 renumber（既有撞号处置口径）。\n- rework 派生义务（作者未知进池）呈现带返工提示、无 claim ref 入口，属登记表既有口径（claim_ref_targets 为空），本件不扩认领面；如需认领返工义务另落行裁定。\n- 同类还会不会再发生：help/未知 flag 在入口登记表整类拦截，新子命令未登记 flag 默认拒收；呈现板行与 claim ref 同走板行 claim 路径，快照滞后不再造「呈现了认领不到」。\n\nAgent: bai10\n",
     "changed_files": [
      "clerk/tests/team_test.py",
      "team",
      "wakebrief.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-17T01:04:48Z",
+      "conclusion": "",
+      "head_sha": "afc8c55242b6ae39f223f341ba9c6b51408829dd",
+      "id": 153950163094,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49947315919/job/153950163094"
+     },
+     {
+      "at": "2026-12-17T01:04:48Z",
+      "conclusion": "",
+      "head_sha": "afc8c55242b6ae39f223f341ba9c6b51408829dd",
+      "id": 153950158170,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49947315926/job/153950158170"
+     },
      {
       "at": "2026-12-17T01:02:17Z",
       "conclusion": "success",
@@ -27348,14 +27330,14 @@
     "head_pushed_at": "2026-12-17T00:59:14Z",
     "head_pusher": "",
     "head_sha": "afc8c55242b6ae39f223f341ba9c6b51408829dd",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-17T01:03:12Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-17T01:04:40Z",
     "merged_at": "",
     "number": 202,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[板行 3848] team 全子命令 --help 防呆 + next 呈现与 claim ref 同口径（ops#379）",
-    "updated_at": "2026-12-17T01:03:12Z",
+    "updated_at": "2026-12-17T01:04:40Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/202",
     "verdicts": []
    },
@@ -33195,8 +33177,8 @@
    }
   ]
  },
- "generated_at": 1797469418,
- "generated_at_iso": "2026-12-17T01:03:38Z",
+ "generated_at": 1797469504,
+ "generated_at_iso": "2026-12-17T01:05:04Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33283,15 +33265,15 @@
    "used_pct": 68
   },
   "bai4": {
-   "at": 1797468571,
+   "at": 1797469469,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 340,
+   "quota_rem": 3955,
    "reason": "",
    "reset_at": 1797765180,
-   "team_ver": "v76",
+   "team_ver": "v77",
    "used_pct": 67
   },
   "bai5": {
@@ -33377,10 +33359,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 3041,
+  "elapsed_ms": 4034,
   "errors": 0,
   "total": 19
  },
@@ -33405,11 +33387,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797469421.3232505,
-  "interval_start": 1797469418.6010337,
-  "last_remaining": 4278,
-  "last_reset": 1797472486,
-  "last_used": 722,
+  "interval_end": 1797469508.5645864,
+  "interval_start": 1797469504.9718401,
+  "last_remaining": 4052,
+  "last_reset": 1797472601,
+  "last_used": 948,
   "total": 19
  },
  "shadow": {
@@ -33470,7 +33452,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "10be35de62fe30d200fc7a1c3077f87f45343555a9cbde34637daf1e80ed7289",
+ "shadow_hash": "c4190b6a36c094d729fad0e433e73ef91506567a4ae5e81c933e4c7ad5f5b83f",
  "shadow_state": {
   "42addf23a0ca": {
    "absent": 0,
@@ -33498,7 +33480,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "55692caee65c": {
    "absent": 0,
@@ -33523,7 +33505,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "bc19f8831f51": {
    "absent": 0,
@@ -33548,7 +33530,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33574,7 +33556,7 @@
     }
    },
    "shown": true,
-   "streak": 47
+   "streak": 48
   }
  },
  "version": 1,
@@ -33583,8 +33565,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T01:00:59Z",
-  "by940528-sudo/muse-pings": "2026-12-17T01:03:12Z",
+  "by940528-sudo/muse-ops": "2026-12-17T01:04:41Z",
+  "by940528-sudo/muse-pings": "2026-12-17T01:04:40Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
