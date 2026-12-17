@@ -50,7 +50,8 @@ def ref_target(ref):
 
 
 def ref_status(api, ref):
-    """单实体状态：{state, title, first_line, head, merged, is_pr}；
+    """单实体状态：{state, title, first_line, head, merged, is_pr,
+    closed_at}；
     读不到返回 None（调用方标 unknown，不许渲染成无问题）。
     读法与 team.fetch_ref_status 原实现一致（issues 端点判 PR、
     再补 pulls 取头与合入），team 现有调用点已改转调本函数。"""
@@ -68,7 +69,8 @@ def ref_status(api, ref):
     first = next((l.strip() for l in body.splitlines() if l.strip()), "")
     out = {"state": data.get("state"), "title": data.get("title") or "",
            "first_line": first[:120],
-           "head": "", "merged": False, "is_pr": "pull_request" in data}
+           "head": "", "merged": False, "is_pr": "pull_request" in data,
+           "closed_at": data.get("closed_at") or ""}
     if "pull_request" in data:
         try:
             ps, pdata = api("GET", repo, f"pulls/{num}")

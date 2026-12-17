@@ -64,6 +64,43 @@ class BroadcastObligationTest(unittest.TestCase):
         self.assertTrue(D.claimable_by(by_ref["3597"], "bai8", NOW))
 
 
+    def test_roster_share_obligations_per_member(self):
+        """板行 3831：名册广播行按缺席逐人派份额义务进本人
+        收件箱，登记后消解；全齐只派关行义务不派份额。"""
+        import teamlib
+        board = [{"id": 3831, "owner": "pool", "state": "ready",
+                  "ref": "ops#379", "title": "[全队] 同步",
+                  "meta": "broadcast=1;roster=bai1,bai2,bai10;"
+                          "shares_done=bai1",
+                  "updated": OLD}]
+        r = run(board=board)
+        share = [o for o in r["obligations"]
+                 if str(o.get("subtype") or "").startswith(
+                     "broadcast-share:")]
+        self.assertEqual(sorted(o["assignee"] for o in share),
+                         ["bai10", "bai2"])
+        self.assertTrue(all(o["broadcast"] and not o["pool"]
+                            for o in share))
+        self.assertEqual(
+            sorted(m for m, obs in r["inbox"].items()
+                   if any(o in share for o in obs)),
+            ["bai10", "bai2"])
+        self.assertTrue(all(teamlib.obligation_in_inbox(o)
+                            for o in share))
+        self.assertFalse(any(D.claimable_by(o, o["assignee"], NOW)
+                             for o in share))
+        board[0]["meta"] = ("broadcast=1;roster=bai1,bai2;"
+                            "shares_done=bai1;shares_waived=bai2")
+        r2 = run(board=board)
+        self.assertFalse([o for o in r2["obligations"]
+                          if str(o.get("subtype") or "").startswith(
+                              "broadcast-share:")])
+        close = [o for o in r2["pool"]
+                 if o.get("subtype") == "broadcast-close"]
+        self.assertEqual(len(close), 1)
+        self.assertEqual(close[0]["missing"], [])
+
+
 class PredicateTest(unittest.TestCase):
     def ev(self, pred, facts):
         return D.eval_predicate(pred, facts, NOW)["value"]

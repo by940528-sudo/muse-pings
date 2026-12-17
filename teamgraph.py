@@ -297,7 +297,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
 
     def add(cat, r, waiting_on, since, action):
         out.append({"category": cat, "row_id": r["id"],
-                    "owner": r["owner"], "waiting_on": waiting_on,
+                    "owner": r["owner"], "ref": r.get("ref") or "",
+                    "waiting_on": waiting_on,
                     "since": since, "action": action})
 
     in_cycle = {x for cyc in index["cycles"] for x in cyc}
@@ -323,6 +324,11 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         if r["state"] != "ready" or not _unblocked(r):
             return False
         if teamlib.is_broadcast(r) or teamlib.is_held(r):
+            return False
+        # 巡查机制行不自触发（ops#537 板行 3830）：stale 检查行
+        # 本身 ready 无阻塞，超 3 小时再报会为检查行叠检查行；
+        # 机制行有自动收尾生命周期，不算实质静默行。
+        if teamlib.is_patrol_row(r):
             return False
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return False
@@ -370,21 +376,27 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 # since 用 updated（不靠版本龄）；updated 缺失/
                 # 异常照报并披露异常值，防静默无期限。
                 updated = broadcast_updated(r)
+                _miss = teamlib.broadcast_missing(r)
+                _miss_txt = (f"缺席 {'、'.join(_miss)}"
+                             if _miss else
+                             ("份额已齐" if teamlib.broadcast_roster(r)
+                              else "存量无名册、回帖对账"))
                 if updated <= 0 or updated > now:
                     add("ready_unclaimed", r,
                         f"广播行未关（updated 异常：{updated}，"
                         "缺失或在未来）",
                         updated if updated > 0 else None,
-                        "核行数据 updated 来源并修正；全队回帖齐则"
-                        "带 --close-broadcast 认领关行，未齐催缺席"
-                        "成员并在单内留痕")
+                        "核行数据 updated 来源并修正；"
+                        + _miss_txt
+                        + "；齐则带 --close-broadcast 认领关行，"
+                        "未齐催缺席成员 team share 登记份额")
                 else:
                     add("ready_unclaimed", r,
-                        "广播行未关（按设计不认领，等全队回帖后"
-                        "关行；无预期等待窗，落行即出声）", updated,
-                        "核全队回帖是否齐：齐则带 --close-broadcast "
-                        "认领关行，未齐催缺席成员并在单内留痕；"
-                        "确已遗忘则收尾关行")
+                        "广播行未关（按设计不认领；无预期等待窗，"
+                        "落行即出声；" + _miss_txt + "）", updated,
+                        "齐则带 --close-broadcast 认领关行，未齐"
+                        "催缺席成员 team share 登记份额；确属误建"
+                        "cancel --reason <说明链接> 销行留痕")
             else:
                 since = (ages or {}).get(r["id"])
                 if since is not None and now - since > ready_unclaimed_sec:
