@@ -97,14 +97,23 @@ class TitleGateErrorsTest(unittest.TestCase):
 
     def test_weak_trigger_own_attribute_only(self):
         for title in ("[押后] 等外部条件", "押后：等外部条件",
-                      "[方案] 触发=外部条件"):
+                      "[方案] 触发=外部条件",
+                      "[方案][押后] 等外部条件",
+                      "[方案] [触发=外部条件] 等外部条件"):
             self.assertEqual(len(teamlib.title_gate_errors(
                 self.rows, title, [])), 1, title)
-        # 中段描述性提及不触发
+        # 中段描述性提及不触发（含中段方括号标签，
+        # by940528-sudo/muse-pings#203 bai1 changes 探针）
         self.assertEqual(teamlib.title_gate_errors(
             self.rows, "标题含（押后）描述存量", []), [])
         self.assertEqual(teamlib.title_gate_errors(
             self.rows, "存量押后件处置", []), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, "处置[押后]标记误报机制", []), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, "处置[触发条件]字段命名", []), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, "[方案] 处置[押后]标记误报机制", []), [])
 
     def test_decide_check_broadcast_exemptions(self):
         # 决断行描述他行押后形态须可认领（板行 2301 实证）

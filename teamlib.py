@@ -713,9 +713,13 @@ _TITLE_GATE_STRONG_RE = re.compile(
     r"未触发不认领|未触发勿认领|未触发不得认领"
     r"|触发前不认领|触发前勿认领")
 # 弱触发只认标题起始（剥标签后）的自身属性形态，中段描述性
-# 提及不触发；[押后]/[触发…] 标签形态另在原文判读。
+# 提及不触发；[押后]/[触发…] 标签形态同样锚定标题起始
+# （允许前置其它标签），中段方括号标签是描述性提及不触发
+# （by940528-sudo/muse-pings#203 bai1 changes）。
 _TITLE_GATE_WEAK_RE = re.compile(
     r"^押后(?=[\s：:，,。；;]|$)|^（押后）|^触发\s*=")
+_TITLE_GATE_WEAK_TAG_RE = re.compile(
+    r"^(?:\[[^\]]*\]\s*)*?\[(?:押后|触发[^\]]*)\]")
 _TITLE_GATE_TAG_RE = re.compile(r"^(?:\[[^\]]*\]\s*)+")
 
 
@@ -768,9 +772,10 @@ def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
     weak = False
     if not strong and not broadcast and kind not in ("decide", "check"):
         own = _TITLE_GATE_TAG_RE.sub("", text.lstrip())
-        # 标签形态（[押后]/[触发…]）在剥标签前判读，起始/顶层
-        # 声明在剥标签后判读；中段描述性提及不触发。
-        weak = bool(re.search(r"\[押后\]|\[触发[^\]]*\]", text)
+        # 标签形态（[押后]/[触发…]）锚定标题起始（允许前置
+        # 其它标签）在剥标签前判读，起始/顶层声明在剥标签后
+        # 判读；中段描述性提及（含方括号标签）不触发。
+        weak = bool(_TITLE_GATE_WEAK_TAG_RE.search(text.lstrip())
                     or _TITLE_GATE_WEAK_RE.search(own))
     if (strong or weak) and not blocked \
             and not (meta_d.get("hold") or "").strip():
