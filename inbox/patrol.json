@@ -1,35 +1,82 @@
 {
  "schema": 1,
- "generated_at": 1797515058,
- "generated_jst": "2026-12-17 22:44",
- "wake": false,
- "reasons": [],
- "hash": "4fba34b620d5b7db8e63ebbad3ad78e726fd6499b20f7ae54e3a8fa48fbc91f3",
- "count": 0,
- "findings": [],
+ "generated_at": 1797524811,
+ "generated_jst": "2026-12-18 01:26",
+ "wake": true,
+ "reasons": [
+  "卡住 1 项（closed_issue_open_rows×1）"
+ ],
+ "hash": "9c5fdfad1f3de23c3c7f9e1594c99b1535b7d2804946ab685931f9b394ee27c7",
+ "count": 1,
+ "findings": [
+  {
+   "category": "closed_issue_open_rows",
+   "row_id": 4005,
+   "row_ids": [
+    4005,
+    4006,
+    4007
+   ],
+   "owner": "pool",
+   "ref": "ops#198",
+   "entity_title": "[bai7 自查复盘] 戳停跳超45分钟：退避逻辑跳过 team next 导致断戳，请 pool 修复",
+   "closed_at": 1797078486,
+   "waiting_on": "ops#198 已 closed 但名下仍有 3 行 open（#4005、#4006、#4007）「[bai7 自查复盘] 戳停跳超45分钟：退避逻辑跳过 team next 导致」",
+   "since": 1797078486,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 10.8
+  "elapsed_sec": 14.6
  },
  "error": null,
  "rest": {
   "delta": 0,
-  "used_before": 154,
-  "used_after": 154,
-  "remaining_after": 4846,
-  "reset": 1797515717
+  "used_before": 1396,
+  "used_after": 1396,
+  "remaining_after": 3604,
+  "reset": 1797526526
  },
  "whole_skip": {
   "members": {
+   "bai11": {
+    "count_24h": 3,
+    "last_epoch": 1797524342,
+    "last_gap_min": 30.0,
+    "last_multiple": 2,
+    "last_interval_min": 15
+   },
+   "bai12": {
+    "count_24h": 3,
+    "last_epoch": 1797524109,
+    "last_gap_min": 30.0,
+    "last_multiple": 2,
+    "last_interval_min": 15
+   },
+   "bai2": {
+    "count_24h": 3,
+    "last_epoch": 1797524137,
+    "last_gap_min": 30.0,
+    "last_multiple": 2,
+    "last_interval_min": 15
+   },
    "bai3": {
     "count_24h": 3,
     "last_epoch": 1797473345,
     "last_gap_min": 45.0,
     "last_multiple": 3,
+    "last_interval_min": 15
+   },
+   "bai9": {
+    "count_24h": 3,
+    "last_epoch": 1797524015,
+    "last_gap_min": 30.0,
+    "last_multiple": 2,
     "last_interval_min": 15
    }
   },
