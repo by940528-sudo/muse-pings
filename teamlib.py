@@ -138,7 +138,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
-QUERY_SCHEMA_VER = 15    # 15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 16    # 16＝by940528-sudo/muse-ops#557 板行 4014：closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF ops#198 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -1006,10 +1006,26 @@ def is_patrol_row(row):
     return (row.get("src") or "").startswith(PATROL_SRC_PREFIXES)
 
 
+def is_silence_row(row):
+    """行是否为文员静默问行/升级行（by940528-sudo/muse-ops#557
+    板行 4014）：kind=silence 优先，src=clerk-silence* 兜底
+    （机制生成行 kind 丢失仍认）。静默行 ref 是借挂的：成员名下
+    无活行时回退 SILENCE_REF（正本单 ops#198 已关单），有活行
+    时借该行 ref、该单也可能随后关闭——ref 已关不代表静默行
+    义务未处置，其生命周期归文员静默检出（回岗落戳销行/两轮
+    无应答升级），不归反向僵尸收尾。故 closed_issue_open_rows
+    与 stuck 逐 ref 查询面整类豁免本判据命中的行；不靠标题猜
+    （标题含「静默」的实质行不豁免）。"""
+    return (row.get("kind") == "silence"
+            or (row.get("src") or "").startswith("clerk-silence"))
+
+
 def stuck_gh_query_refs(rows):
     """team stuck 逐 ref 查询面单一正本（板行 3847 一审必改）：
     ready/doing 实质行全 kind 的 ref 去重排序，排除巡查机制行
-    （ref 正是已关单/检查对象）与 cancelled 行（已终结）。
+    （ref 正是已关单/检查对象）、cancelled 行（已终结）与静默
+    行（ref 借挂、已关不触发收尾，见 is_silence_row；同 ref
+    另有实质行时该 ref 照常进查询面）。
     cmd_stuck 按此清单逐 ref 查状态，teamquery.stuck_result 按
     同一清单数 gh_unknown_refs 披露——查询面与披露面同源，
     不再各写一份 kind 过滤而漂移（旧披露只数 work/review，
@@ -1018,7 +1034,8 @@ def stuck_gh_query_refs(rows):
                    if r.get("state") in ("ready", "doing")
                    and r.get("ref")
                    and not is_patrol_row(r)
-                   and not is_cancelled(r)})
+                   and not is_cancelled(r)
+                   and not is_silence_row(r)})
 
 
 def fmt_meta(d):

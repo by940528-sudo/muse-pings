@@ -587,7 +587,13 @@ def _silence_esc_row(live, name):
 SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 期望间隔（旧戳字段/身份常量）+ 宽限
 
 
-SILENCE_REF = "ops#198"  # 成员名下无活行可挂时，静默问行/升级行的 ref 正本单
+# 成员名下无活行可挂时，静默问行/升级行的 ref 正本单。ops#198
+# 已关单（2026-12-12）不换指：换任何一张单都只是把「正本单终
+# 会关闭」延后，且常开单会让 done 静默行触发 zombie_issue。
+# 整类修法在巡查侧：closed_issue_open_rows 豁免静默行
+# （teamlib.is_silence_row，by940528-sudo/muse-ops#557 板行
+# 4014），静默行挂已关单不再再生关单收尾行。
+SILENCE_REF = "ops#198"
 
 
 def _silence_threshold(st, name=None):

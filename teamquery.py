@@ -495,8 +495,13 @@ def _closed_issue_findings(snap, now, xrepo, gh_by_ref):
     kind，覆盖窗外老关单）。xrepo 某仓 error 时该仓只靠
     gh_by_ref（disclosures 已报 xrepo_error_repos）。
     实质行排除巡查机制行（收尾行 ref 正是已关单，算进去
-    永不消解；其余巡查行有自动收尾生命周期）与 cancelled
-    行（已终结，ops#534）；虚拟行不算。收尾行人工 done 后
+    永不消解；其余巡查行有自动收尾生命周期）、cancelled
+    行（已终结，ops#534）与文员静默行（ref 借挂：无活行
+    回退 SILENCE_REF 正本单 ops#198 已关单、借挂活行单也
+    可能随后关闭，静默行生命周期归文员检出不归关单收尾，
+    算进去即巡查收尾行循环再生，by940528-sudo/muse-ops
+    #557 板行 4014；同单另有实质行时照常报、row_ids 只列
+    实质行）；虚拟行不算。收尾行人工 done 后
     冷却窗内不重报（_patrol_cooled），窗满行仍 open 再报。
     """
     closed = {}  # ref -> {title, closed_at(epoch|None)}
@@ -528,7 +533,8 @@ def _closed_issue_findings(snap, now, xrepo, gh_by_ref):
     for r in snap["all_rows"]:
         if r.get("virtual") or r["state"] not in ("ready", "doing"):
             continue
-        if teamlib.is_patrol_row(r) or teamlib.is_cancelled(r):
+        if (teamlib.is_patrol_row(r) or teamlib.is_cancelled(r)
+                or teamlib.is_silence_row(r)):
             continue
         ref = teamlib.normalize_ref(r.get("ref") or "")
         if ref in closed:
