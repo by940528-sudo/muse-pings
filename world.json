@@ -24,18 +24,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai12/bai12-20261218-0300-a1",
+   "holder": "",
    "id": 4025,
    "kind": "check",
-   "lease_until": 1797534050,
+   "lease_until": 0,
    "meta": "wholeskip_count=3;wholeskip_last=1797524109;wholeskip_window_h=24",
    "next": "核 cron schedule 与恒定间隔（其余15m/bai0 45m）一致性；已一致时附 cron.runs scheduled_for 间隔与失败轮计数区分 coalesced／心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
    "owner": "bai12",
    "ref": "ops#310",
    "src": "patrol-wholeskip",
-   "state": "doing",
+   "state": "done",
    "title": "[整跳催改·bai12] 24h 内整跳 3 次（最近间隔 30min≈2×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797530450,
+   "updated": 1797530509,
    "wo": "ops#310"
   },
   {
@@ -96,7 +96,7 @@
    "wo": "ops#310"
   }
  ],
- "content_hash": "3ea721ea42678d23fb284368cbba5bd89bfc4e2f8965e7d8d4dbee512d7ad1a3",
+ "content_hash": "383aedd773f8ce4d1c06e2d028c0e7ab9ac5b0ccb26c3df977f00e6500beebf5",
  "degraded": [],
  "facts": {
   "branches": [
@@ -2604,8 +2604,8 @@
    },
    {
     "branch": "work/bai1/board-done-direct-close",
-    "head_pushed_at": "2026-12-17T17:34:05Z",
-    "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
+    "head_pushed_at": "2026-12-17T18:03:03Z",
+    "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -7662,7 +7662,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单与 Phase 4 验收收口",
-    "updated_at": "2026-12-17T16:41:45Z",
+    "updated_at": "2026-12-17T18:01:45Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/310"
    },
    {
@@ -27823,83 +27823,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-17T17:49:53Z",
-      "conclusion": "success",
-      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
-      "id": 154533786500,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50118356253/job/154533786500"
-     },
-     {
-      "at": "2026-12-17T17:49:30Z",
-      "conclusion": "failure",
-      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
-      "id": 154533561506,
+      "at": "2026-12-17T18:03:22Z",
+      "conclusion": "",
+      "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
+      "id": 154543612565,
       "name": "clerk",
       "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50118356223/job/154533561506"
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50121199771/job/154543612565"
      },
      {
-      "at": "2026-12-17T17:47:20Z",
-      "conclusion": "success",
-      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
-      "id": 154531976893,
+      "at": "2026-12-17T18:03:30Z",
+      "conclusion": "",
+      "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
+      "id": 154543517283,
       "name": "shadow",
       "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50117823060/job/154531976893"
-     },
-     {
-      "at": "2026-12-17T17:46:27Z",
-      "conclusion": "success",
-      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
-      "id": 154529622678,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50117185738/job/154529622678"
-     },
-     {
-      "at": "2026-12-17T17:43:52Z",
-      "conclusion": "success",
-      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
-      "id": 154529418834,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50117185715/job/154529418834"
-     },
-     {
-      "at": "2026-12-17T17:43:20Z",
-      "conclusion": "success",
-      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
-      "id": 154527327652,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50116591204/job/154527327652"
-     },
-     {
-      "at": "2026-12-17T17:35:09Z",
-      "conclusion": "success",
-      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
-      "id": 154523230812,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50115439835/job/154523230812"
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50121199985/job/154543517283"
      }
     ],
     "checks_error": "",
-    "checks_head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
+    "checks_head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
     "created_at": "2026-12-17T17:34:38Z",
     "head_branch": "work/bai1/board-done-direct-close",
-    "head_pushed_at": "2026-12-17T17:34:05Z",
+    "head_pushed_at": "2026-12-17T18:03:03Z",
     "head_pusher": "bai1",
-    "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
+    "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
     "mergeable": "unstable",
     "mergeable_since": "2026-12-17T17:46:24Z",
     "merged_at": "",
@@ -27907,7 +27857,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] 文员识别即关：板行全终结直关，删巡查 zombie 落行（by940528-sudo/muse-ops#559）",
-    "updated_at": "2026-12-17T17:49:04Z",
+    "updated_at": "2026-12-17T18:03:26Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/208",
     "verdicts": [
      {
@@ -33870,8 +33820,8 @@
    }
   ]
  },
- "generated_at": 1797530483,
- "generated_at_iso": "2026-12-17T18:01:23Z",
+ "generated_at": 1797530623,
+ "generated_at_iso": "2026-12-17T18:03:43Z",
  "heartbeats": {
   "bai0": {
    "at": 1797528108,
@@ -34033,52 +33983,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 3,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 9,
+   "200": 13,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 0
+   "issues": 1,
+   "prs": 1
   },
-  "elapsed_ms": 1719,
+  "elapsed_ms": 3803,
   "errors": 0,
-  "total": 14
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797530485.594431,
-  "interval_start": 1797530484.2094283,
-  "last_remaining": 3147,
+  "interval_end": 1797530627.8841252,
+  "interval_start": 1797530624.453385,
+  "last_remaining": 3016,
   "last_reset": 1797530713,
-  "last_used": 1853,
-  "total": 14
+  "last_used": 1984,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34090,11 +34047,6 @@
     {
      "ref": "#4024",
      "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#4025",
-     "state": "doing",
      "type": "board"
     },
     {
@@ -34128,9 +34080,7 @@
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
-   "inbox": {
-    "bai1": 1
-   },
+   "inbox": {},
    "obligations": 1,
    "pool": 0,
    "proposals": {},
@@ -34144,35 +34094,47 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "9525ccffef1628fa1a896a06ae0867374e4935bf99d508c1b3e5ced337ca85c5",
+ "shadow_hash": "10936283e3f17271effa86ed82083d09cc946b6b6ba7396080b075886993a718",
  "shadow_state": {
-  "60c2c4157540": {
+  "9d79ef46f22f": {
    "absent": 0,
    "obligation": {
-    "assignee": "bai12",
-    "command": "在办行续做",
-    "created_at": 1797530450.0,
-    "evidence": "[整跳催改·bai12] 24h 内整跳 3 次（最近间隔 30min≈2×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "60c2c4157540",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#208 认领后先留接审、审当前头",
+    "created_at": 1797530583.0,
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai1"
+    ],
+    "expand_at": 1797532383,
+    "head_pushed_at": 1797530583.0,
+    "head_sha": "c6ad353cc023a3c2489e0e368542f7745b227942",
+    "id": "9d79ef46f22f",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/208",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai10"
+    ],
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "4025",
-     "type": "board"
+     "ref": "by940528-sudo/muse-pings#208",
+     "type": "pr"
     }
    },
    "shown": false,
    "streak": 1
   },
   "f86bae4523d3": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "command": "按打回意见返工推新头",
@@ -34203,8 +34165,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T17:49:05Z",
-  "by940528-sudo/muse-pings": "2026-12-17T17:49:04Z",
+  "by940528-sudo/muse-ops": "2026-12-17T18:01:45Z",
+  "by940528-sudo/muse-pings": "2026-12-17T18:03:26Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
 }
