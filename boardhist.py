@@ -12,13 +12,18 @@
 """
 import atexit
 import subprocess
+import time
 
 import teamlib
 
 
-def _git(clone, *args):
-    r = subprocess.run(["git", "-C", clone] + list(args),
-                       capture_output=True, text=True, timeout=120)
+def _git(clone, *args, timeout=120):
+    try:
+        r = subprocess.run(["git", "-C", clone] + list(args),
+                           capture_output=True, text=True,
+                           timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise TimeoutError("boardhist git 超时（预算耗尽）")
     if r.returncode != 0:
         return ""
     return r.stdout
@@ -105,13 +110,25 @@ def _row_at(clone, sha, rid):
     return None
 
 
-def row_versions(clone, rid):
+def row_versions(clone, rid, deadline=None):
     """该行全部版本 [(epoch, row|None)]，时刻升序。None＝该提交后
-    文件不存在（删除点；归档是移动，删除点后通常紧跟归档版本）。"""
+    文件不存在（删除点；归档是移动，删除点后通常紧跟归档版本）。
+    deadline 为 time.monotonic() 时刻（板行 3832 本地段预算）：
+    git log 超时按剩余预算截断，逐版本读 blob 前核到期，
+    到期抛 TimeoutError 不返回半截版本序列冒充完整。"""
+    timeout = 120
+    if deadline is not None:
+        rem = deadline - time.monotonic()
+        if rem <= 0:
+            raise TimeoutError("boardhist 预算耗尽")
+        timeout = min(120, rem)
     out = _git(clone, "log", "--reverse", "--format=%H %ct", "--",
-               f"board/{rid}.tsv", f"board-archive/{rid}.tsv")
+               f"board/{rid}.tsv", f"board-archive/{rid}.tsv",
+               timeout=timeout)
     versions = []
     for line in out.splitlines():
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError("boardhist 预算耗尽")
         parts = line.split()
         if len(parts) != 2:
             continue
@@ -184,6 +201,26 @@ def ages_for(clone, rids):
     """批量取版本进入时刻 {rid: epoch|None}（load/stuck 的年龄源）。
     逐行走版本——只对需要年龄的行调用（在办/池 ready），不全板走。"""
     return {rid: entered_at(row_versions(clone, rid)) for rid in rids}
+
+
+def ages_for_budget(clone, rids, deadline):
+    """带预算的 ages_for（板行 3832 首审必改 2）：deadline 为
+    time.monotonic() 时刻。返回 (ages, unfinished)：预算内算完
+    的行 ages 为进入时刻（无版本 None），未算完的行 ages 为
+    None 且列入 unfinished，调用方标 unknown 不当干净。"""
+    ages, unfinished = {}, []
+    for rid in rids:
+        if unfinished or time.monotonic() >= deadline:
+            ages[rid] = None
+            unfinished.append(rid)
+            continue
+        try:
+            ages[rid] = entered_at(
+                row_versions(clone, rid, deadline=deadline))
+        except TimeoutError:
+            ages[rid] = None
+            unfinished.append(rid)
+    return ages, unfinished
 
 
 def board_commits(clone):

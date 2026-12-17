@@ -345,7 +345,7 @@ def _reset_counts_for_test():
                       "last_at": None})
 
 
-def _request(method, url, body=None):
+def _request(method, url, body=None, timeout=60):
     """唯一请求实现：call/call_api/call_root 只差 URL 拼法（ops#93
     三份合一），请求/异常处理只此一份。网络层失败返回 (0, 说明)，
     HTTP 错误返回 (状态码, 解析后响应)，不吞错。"""
@@ -356,7 +356,7 @@ def _request(method, url, body=None):
         request.add_header("Content-Type", "application/json")
     _apply_auth(request)
     try:
-        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=60) as resp:
+        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=timeout) as resp:
             record_response(method, url, getattr(resp, "headers", None))
             text = resp.read().decode()
             try:
@@ -374,27 +374,30 @@ def _request(method, url, body=None):
         return 0, f"network error: {e}"
 
 
-def call(method, repo, path, body=None, ref=None):
+def call(method, repo, path, body=None, ref=None, timeout=60):
     """调用 Contents API。返回 (status, data)；网络层失败返回 (0, 说明)。
     ref 非空时 GET 带 ?ref=<分支>（读非默认分支文件，如 stamps 分支）。"""
     url = f"{API}/repos/{repo}/contents/{urllib.parse.quote(path, safe='/')}"
     if ref:
         url += "?ref=" + urllib.parse.quote(ref, safe="")
-    return _request(method, url, body)
+    return _request(method, url, body, timeout=timeout)
 
 
-def call_api(method, repo, path, body=None):
-    """调用任意 REST 路径（{API}/repos/<repo>/<path>），供 team 读单据现状用。"""
-    return _request(method, f"{API}/repos/{repo}/{path}", body)
+def call_api(method, repo, path, body=None, timeout=60):
+    """调用任意 REST 路径（{API}/repos/<repo>/<path>），供 team 读单据现状用。
+    timeout 为单请求超时秒（缺省 60 与历史一致；有总预算的查询面
+    传 min(单请求上限, 剩余预算)，by940528-sudo/muse-ops#379 板行 3832）。"""
+    return _request(method, f"{API}/repos/{repo}/{path}", body,
+                    timeout=timeout)
 
 
-def call_root(method, path, body=None):
+def call_root(method, path, body=None, timeout=60):
     """调用 API 根路径（{API}/<path>，如 rate_limit），供 team 写戳时查
     GitHub 限额用。"""
-    return _request(method, f"{API}/{path}", body)
+    return _request(method, f"{API}/{path}", body, timeout=timeout)
 
 
-def call_graphql(query, variables=None):
+def call_graphql(query, variables=None, timeout=60):
     """调用 GraphQL（POST {API}/graphql）。返回 (status, data)，
     data 为解析后 JSON（含 data/errors）；网络层失败返回
     (0, 说明)。GraphQL 池与 REST 分开计额（by940528-sudo/muse-ops#452 挪池），
@@ -402,7 +405,7 @@ def call_graphql(query, variables=None):
     body = {"query": query}
     if variables:
         body["variables"] = variables
-    return _request("POST", f"{API}/graphql", body)
+    return _request("POST", f"{API}/graphql", body, timeout=timeout)
 
 
 def get_sha(repo, path, ref=None):

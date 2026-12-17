@@ -74,6 +74,20 @@ class HistRepo(unittest.TestCase):
         self.assertEqual(boardhist.entered_at(vs), E4)
         self.assertEqual(boardhist.ages_for(self.dir, [5]), {5: E4})
 
+    def test_ages_for_budget_deadline_degrades_unknown(self):
+        # 板行 3832 首审必改 2：ages 受预算约束，deadline 已过
+        # 不发起 git、行列 unfinished 供标 unknown；预算充足
+        # 时与 ages_for 同结果且 unfinished 为空。
+        import time
+        ages, unfinished = boardhist.ages_for_budget(
+            self.dir, [5, 6], time.monotonic() - 1)
+        self.assertEqual(ages, {5: None, 6: None})
+        self.assertEqual(unfinished, [5, 6])
+        ages, unfinished = boardhist.ages_for_budget(
+            self.dir, [5], time.monotonic() + 60)
+        self.assertEqual(ages, {5: E4})
+        self.assertEqual(unfinished, [])
+
     def test_dispatched_marker_events(self):
         vs = [(E1, row(state="doing")),
               (E2, row(state="doing",

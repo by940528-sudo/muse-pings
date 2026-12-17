@@ -238,6 +238,48 @@ class XRepoSource:
                 self._commit_ts_cache = {}
         return self._build_snapshot_rest(repos=repos, now=now)
 
+    def build_open_snapshot(self, repos=XREPO_REPOS, deadline=None,
+                            progress=None):
+        """open 列表轻快照（by940528-sudo/muse-ops#379 板行 3832）：
+        只取各仓 open 列表（每仓 1 请求），产出 {仓: {open_prs,
+        open_issues, degraded}} 或 {仓: {error}}，形状为全量快照
+        的子集，供只消费 open 面（number/title/updated_at）的
+        查询面（team stuck zombie/stale_entity）用，不付 closed
+        列表与逐 PR extras 的串行 REST 税。列表读法与条目形状
+        复用 _list_issues/_pr_item 单点，不另拼口径。deadline 为
+        time.monotonic() 时刻：到期后未读的仓标 error（预算
+        unknown），不发起新请求；progress(repo) 每仓读前回调
+        （分段进度）。单仓失败只标该仓 error，与全量同口径。"""
+        import time as _time
+        snap = {}
+        for repo in repos:
+            full = f"{OWNER}/{repo}"
+            if deadline is not None and _time.monotonic() >= deadline:
+                snap[repo] = {"error": "budget-exceeded: 时延预算耗尽，"
+                                       "该仓 open 列表未读（unknown）"}
+                continue
+            if progress is not None:
+                progress(repo)
+            entry = {"open_prs": [], "open_issues": [], "degraded": []}
+            try:
+                opened, deg = self._list_issues(full, "open")
+                if deg:
+                    entry["degraded"].append(deg)
+                if len(opened) >= PER_PAGE:
+                    entry["degraded"].append(
+                        f"open 列表命中 per_page={PER_PAGE} 上限，"
+                        f"可能截断、对账不全")
+                entry["open_prs"] = [self._pr_item(it) for it in opened
+                                     if "pull_request" in it]
+                entry["open_issues"] = [
+                    {**self._pr_item(it),
+                     "created_at": it.get("created_at") or ""}
+                    for it in opened if "pull_request" not in it]
+            except Exception as e:
+                entry = {"error": f"{type(e).__name__}: {e}"}
+            snap[repo] = entry
+        return snap
+
     def _build_snapshot_rest(self, repos=XREPO_REPOS, now=None):
         """各仓现状快照。now 为 epoch 秒（已合入 PR 的回看窗起点由此算）。
         单仓失败 -> 该仓 {"error": 说明}，其余仓照常。"""
