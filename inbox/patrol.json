@@ -1,37 +1,56 @@
 {
  "schema": 1,
- "generated_at": 1797465186,
- "generated_jst": "2026-12-17 08:53",
+ "generated_at": 1797470853,
+ "generated_jst": "2026-12-17 10:27",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）",
-  "GitHub 侧 11 处读不到（unknown 不当干净）"
+  "卡住 2 项（ready_unclaimed×1、zombie_issue×1）"
  ],
- "hash": "c3c975e7bc9a993f45090a1bbe913bfa22d80a8592b7139bd3922d345bb275c4",
- "count": 1,
+ "hash": "0b1774508ecd65365116d12918ae2fb3a97891d3c120292ee869ad42a7ab2f6e",
+ "count": 2,
  "findings": [
   {
    "category": "ready_unclaimed",
    "row_id": 3855,
    "owner": "pool",
-   "waiting_on": "广播行未关（按设计不认领，等全队回帖后关行；无预期等待窗，落行即出声）",
+   "ref": "ops#539",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；存量无名册、回帖对账）",
    "since": 1797464133,
-   "action": "核全队回帖是否齐：齐则带 --close-broadcast 认领关行，未齐催缺席成员并在单内留痕；确已遗忘则收尾关行"
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "zombie_issue",
+   "row_id": 3819,
+   "row_ids": [
+    3786,
+    3787,
+    3788,
+    3789,
+    3790,
+    3791,
+    3792,
+    3793,
+    3794,
+    3795,
+    3796,
+    3797,
+    3798,
+    3819
+   ],
+   "owner": "pool",
+   "ref": "ops#532",
+   "waiting_on": "ops#532 板行全 done（14 行）但 issue 仍 open「[广播] 统一 git 提交邮箱（用户 2026-12-16 亲令，全员）」",
+   "since": 1797455651,
+   "action": "点开核关闭条件：证据齐当场关单并回帖引证据；未齐落行给责任人补齐（评论不承载义务），不许只催验收人或留待以后"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "xrepo_error_repos": [
-   "muse-ops",
-   "muse-trpg",
-   "muse-btc",
-   "muse-exp",
-   "muse-math",
-   "muse-pings"
-  ],
-  "gh_unknown_refs": 5
+  "unknown_segments": [],
+  "budget_sec": 55.0,
+  "elapsed_sec": 16.9
  },
  "error": null,
  "rest": {
@@ -39,7 +58,7 @@
   "used_before": 5000,
   "used_after": 5000,
   "remaining_after": 0,
-  "reset": 1797465285
+  "reset": 1797472487
  },
  "whole_skip": {
   "members": {},
