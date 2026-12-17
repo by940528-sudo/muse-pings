@@ -62,22 +62,41 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai9/5fdfd97ede9d9c6b",
+   "holder": "",
    "id": 3975,
    "kind": "ask",
-   "lease_until": 1797504536,
+   "lease_until": 0,
    "meta": "note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23547%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23547%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23549%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23549%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60muse-trpg%23413%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-trpg%23413%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23499%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23499%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23...",
    "next": "",
    "owner": "bai9",
    "ref": "pings#205",
    "src": "needs-human:cross-ref:pings#205",
-   "state": "doing",
+   "state": "done",
    "title": "[问] 跨仓引用误链提示：「`ops#547`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797500936,
+   "updated": 1797500948,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai4/f681968e469c53ad",
+   "id": 3976,
+   "kind": "review",
+   "lease_until": 1797504582,
+   "meta": "claimed_at=1797500982;dispatched=1797501004;obligation=ed7c6d43a2b9;obligation_head=6af249a4e5eb0f76d9be428211fe662148462186;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai4",
+   "ref": "pings#205",
+   "src": "derive-review-pings-205",
+   "state": "doing",
+   "title": "[审] pings#205 派生评审认领",
+   "updated": 1797501004,
    "wo": ""
   }
  ],
- "content_hash": "7bee19f98a702a40c990800b2b397c0bb602f3f2899327c17fa5236230d19552",
+ "content_hash": "3c83cda922844f81c41a40d7c7d1d1c58f95856bc0d5d96e321a682e159369b0",
  "degraded": [],
  "facts": {
   "branches": [
@@ -27539,7 +27558,7 @@
    {
     "author": "bai9",
     "base_ref": "main",
-    "body": "Agent: bai9\n审查者：pool\n代次：2\n\n## 背景\n\nby940528-sudo/muse-ops#549（板行 3973）：正向僵尸收尾。实例 by940528-sudo/muse-ops#547 板行 3934/3935/3939 于 2026-12-17 13:36 JST 前全 done、单子此后无人再碰，直到 18:23 由 bai0 人眼撞见手工关单。查清两条现有通道为何都没接住后修机制，面向整类。\n\n## 查清结论（证据见 by940528-sudo/muse-ops#549 回帖）\n\n1. **文员自动关单没命中**：by940528-sudo/muse-ops#547 正文无 close_when 合同（A 级无谓词可求）、无「关闭条件：机械/auto-close: yes」声明；两个合入 PR（by940528-sudo/muse-trpg#413/by940528-sudo/muse-trpg#415）正文只有「修法单：…#547」顺带提及，无 Closes/Fixes/Resolves、无「关联：」整行声明，B 级 linked-merged-pr 显式关联规则不认。文员判据本身无误判，是证据形态不在自动关单口径内——本 PR 不改关单判据。\n2. **久未更新检测（by940528-sudo/muse-ops#499）没落行**：stale_entity 按去重口径把「实质行全 done」形态让给 zombie_issue（teamquery 明文），本应由 zombie 接住；但 zombie 与 stale_entity 共用的档案豁免是子串判读——标题含「档案」即豁免，by940528-sudo/muse-ops#547 标题「…读者带档案…」被误豁免，双通道同被压。17:36 巡查收件箱只有 by940528-sudo/muse-ops#541 一条 zombie_issue，by940528-sudo/muse-ops#547 不在 findings 即实证。\n3. **zombie 即便检出也无按单消费者**：zombie_issue 此前只进聚合巡查行（patrol-stuck 一行多事），不像反向僵尸（by940528-sudo/muse-ops#537）按单落收尾行；聚合行被认领处置完即 done，单事无独立收尾义务载体。\n\n## 修法（落点：补巡查＋修豁免判读，不动文员关单判据）\n\n- **档案豁免改标题形态判读**（teamlib.is_archive_title/is_standing_title 单一正本）：只认【档案】/[档案] 标签或「档案单」名词、「总单」名词形态；「带档案」「档案沉淀」等顺带提及不豁免。teamquery（zombie/stale_entity）与 clerk 无板行检出共用，删旧子串表 OPS_ISSUE_COVERAGE_EXEMPT/ZOMBIE_EXEMPT_MARKS。\n- **zombie_issue 按单落 pool 收尾行**（patrol 登记表加一类，与 by940528-sudo/muse-ops#537 三类同机制）：src=patrol-zombie-issue:<ref>、meta zombie_issue/zombie_ref/done_row_ids/detected_at 机读标记；src 幂等一事一报不重复落行，聚合巡查行排除本类，消解（单已关/新行出现）自动收尾未认领行、doing 不抢、xrepo 读失败轮不收尾。收尾行义务＝逐字核关闭条件，证据齐关单回帖、未齐落行补齐。\n- **判读补齐**：行全终结含 cancelled 残留态（dependency_terminal 同口径）；收尾行人工 done 后 3h 冷却不重报（与反向僵尸同口径），patrol 自动收尾不启动冷却；finding 增 entity_title，QUERY_SCHEMA_VER 14→15。\n\n## 先例核对\n\n- 查 muse-exp（code search）：「僵尸」1 命中外部研究、「自动关单」1 命中 failure-modes、「巡查落行/一事一报」0 命中。命中 EXP-0008《评论不是通知，留待办必敲人》——遵循：检出必须落板行敲到认领者，不只躺收件箱/聚合行；EXP-0004《留痕必须有消费者》——遵循：src/meta 机读标记消费者为采集器按小时复算＋patrol 幂等/收尾判读；EXP-0001《确定归代码》——遵循：豁免形态与落行幂等写死代码并加断言，关单证据判断留认领者。\n- by940528-sudo/muse-ops#537 反向僵尸 PR by940528-sudo/muse-pings#198：同登记表机制、marker 口径、冷却口径，本 PR 是其对称补集，不另造检测。\n- by940528-sudo/muse-ops#499：stale_entity 去重让位口径不变，修的是让位后接住方（zombie）的豁免误判与落行消费者缺失。\n- by940528-sudo/muse-ops#379 僵尸单登记：本类即其 zombie_issue，落地后回该单销「正向僵尸」类（该单已 closed，回帖留痕）。\n\n## 验收\n\n- 新增回归：teamquery 带档案标题照报＋cancelled 终结＋去重不叠 stale_entity、收尾行冷却；patrol zombie 落行/幂等/xrepo 失败不收尾/消解收尾/聚合排除。\n- 实测同型样本（by940528-sudo/muse-ops#547 三行 done、17:36 巡查时刻构造）：findings=[zombie_issue by940528-sudo/muse-ops#547]→patrol 落收尾行 added→重跑 exists→单关闭后 closed（patrol_closed=zombie_resolved）。证据回帖 by940528-sudo/muse-ops#549。\n- 测试：teamquery_test 39、patrol_test 25、teamlib_test 68、replay_test 174 全绿。\n\n## 边界\n\n只动 muse-pings 工具/文员侧；不改关单判据；时长阈值沿用现有 3h 巡查口径，不给单子加等待期。\n",
+    "body": "> 板况：pool ready ｜ 板行 3975\n\nAgent: bai9\n审查者：pool\n代次：2\n\n## 背景\n\nby940528-sudo/muse-ops#549（板行 3973）：正向僵尸收尾。实例 by940528-sudo/muse-ops#547 板行 3934/3935/3939 于 2026-12-17 13:36 JST 前全 done、单子此后无人再碰，直到 18:23 由 bai0 人眼撞见手工关单。查清两条现有通道为何都没接住后修机制，面向整类。\n\n## 查清结论（证据见 by940528-sudo/muse-ops#549 回帖）\n\n1. **文员自动关单没命中**：by940528-sudo/muse-ops#547 正文无 close_when 合同（A 级无谓词可求）、无「关闭条件：机械/auto-close: yes」声明；两个合入 PR（by940528-sudo/muse-trpg#413/by940528-sudo/muse-trpg#415）正文只有「修法单：…#547」顺带提及，无 Closes/Fixes/Resolves、无「关联：」整行声明，B 级 linked-merged-pr 显式关联规则不认。文员判据本身无误判，是证据形态不在自动关单口径内——本 PR 不改关单判据。\n2. **久未更新检测（by940528-sudo/muse-ops#499）没落行**：stale_entity 按去重口径把「实质行全 done」形态让给 zombie_issue（teamquery 明文），本应由 zombie 接住；但 zombie 与 stale_entity 共用的档案豁免是子串判读——标题含「档案」即豁免，by940528-sudo/muse-ops#547 标题「…读者带档案…」被误豁免，双通道同被压。17:36 巡查收件箱只有 by940528-sudo/muse-ops#541 一条 zombie_issue，by940528-sudo/muse-ops#547 不在 findings 即实证。\n3. **zombie 即便检出也无按单消费者**：zombie_issue 此前只进聚合巡查行（patrol-stuck 一行多事），不像反向僵尸（by940528-sudo/muse-ops#537）按单落收尾行；聚合行被认领处置完即 done，单事无独立收尾义务载体。\n\n## 修法（落点：补巡查＋修豁免判读，不动文员关单判据）\n\n- **档案豁免改标题形态判读**（teamlib.is_archive_title/is_standing_title 单一正本）：只认【档案】/[档案] 标签或「档案单」名词、「总单」名词形态；「带档案」「档案沉淀」等顺带提及不豁免。teamquery（zombie/stale_entity）与 clerk 无板行检出共用，删旧子串表 OPS_ISSUE_COVERAGE_EXEMPT/ZOMBIE_EXEMPT_MARKS。\n- **zombie_issue 按单落 pool 收尾行**（patrol 登记表加一类，与 by940528-sudo/muse-ops#537 三类同机制）：src=patrol-zombie-issue:<ref>、meta zombie_issue/zombie_ref/done_row_ids/detected_at 机读标记；src 幂等一事一报不重复落行，聚合巡查行排除本类，消解（单已关/新行出现）自动收尾未认领行、doing 不抢、xrepo 读失败轮不收尾。收尾行义务＝逐字核关闭条件，证据齐关单回帖、未齐落行补齐。\n- **判读补齐**：行全终结含 cancelled 残留态（dependency_terminal 同口径）；收尾行人工 done 后 3h 冷却不重报（与反向僵尸同口径），patrol 自动收尾不启动冷却；finding 增 entity_title，QUERY_SCHEMA_VER 14→15。\n\n## 先例核对\n\n- 查 muse-exp（code search）：「僵尸」1 命中外部研究、「自动关单」1 命中 failure-modes、「巡查落行/一事一报」0 命中。命中 EXP-0008《评论不是通知，留待办必敲人》——遵循：检出必须落板行敲到认领者，不只躺收件箱/聚合行；EXP-0004《留痕必须有消费者》——遵循：src/meta 机读标记消费者为采集器按小时复算＋patrol 幂等/收尾判读；EXP-0001《确定归代码》——遵循：豁免形态与落行幂等写死代码并加断言，关单证据判断留认领者。\n- by940528-sudo/muse-ops#537 反向僵尸 PR by940528-sudo/muse-pings#198：同登记表机制、marker 口径、冷却口径，本 PR 是其对称补集，不另造检测。\n- by940528-sudo/muse-ops#499：stale_entity 去重让位口径不变，修的是让位后接住方（zombie）的豁免误判与落行消费者缺失。\n- by940528-sudo/muse-ops#379 僵尸单登记：本类即其 zombie_issue，落地后回该单销「正向僵尸」类（该单已 closed，回帖留痕）。\n\n## 验收\n\n- 新增回归：teamquery 带档案标题照报＋cancelled 终结＋去重不叠 stale_entity、收尾行冷却；patrol zombie 落行/幂等/xrepo 失败不收尾/消解收尾/聚合排除。\n- 实测同型样本（by940528-sudo/muse-ops#547 三行 done、17:36 巡查时刻构造）：findings=[zombie_issue by940528-sudo/muse-ops#547]→patrol 落收尾行 added→重跑 exists→单关闭后 closed（patrol_closed=zombie_resolved）。证据回帖 by940528-sudo/muse-ops#549。\n- 测试：teamquery_test 39、patrol_test 25、teamlib_test 68、replay_test 174 全绿。\n\n## 边界\n\n只动 muse-pings 工具/文员侧；不改关单判据；时长阈值沿用现有 3h 巡查口径，不给单子加等待期。\n",
     "changed_files": [
      "clerk/clerk.py",
      "clerk/clerk_actions.py",
@@ -27552,13 +27571,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-17T09:48:49Z",
+      "at": "2026-12-17T09:50:03Z",
       "conclusion": "",
+      "head_sha": "6af249a4e5eb0f76d9be428211fe662148462186",
+      "id": 154206709821,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50024671681/job/154206709821"
+     },
+     {
+      "at": "2026-12-17T09:50:02Z",
+      "conclusion": "",
+      "head_sha": "6af249a4e5eb0f76d9be428211fe662148462186",
+      "id": 154206701099,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50024671723/job/154206701099"
+     },
+     {
+      "at": "2026-12-17T09:49:07Z",
+      "conclusion": "success",
       "head_sha": "6af249a4e5eb0f76d9be428211fe662148462186",
       "id": 154205952428,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50024428419/job/154205952428"
      },
      {
@@ -27599,14 +27638,14 @@
     "head_pushed_at": "2026-12-17T09:44:05Z",
     "head_pusher": "bai9",
     "head_sha": "6af249a4e5eb0f76d9be428211fe662148462186",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-17T09:48:33Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-17T09:49:55Z",
     "merged_at": "",
     "number": 205,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[patrol] 正向僵尸按单落收尾行＋档案豁免标题形态判读 (ops#549 板行3973)",
-    "updated_at": "2026-12-17T09:48:33Z",
+    "updated_at": "2026-12-17T09:49:55Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/205",
     "verdicts": []
    },
@@ -33513,8 +33552,8 @@
    }
   ]
  },
- "generated_at": 1797500942,
- "generated_at_iso": "2026-12-17T09:49:02Z",
+ "generated_at": 1797501015,
+ "generated_at_iso": "2026-12-17T09:50:15Z",
  "heartbeats": {
   "bai0": {
    "at": 1797498407,
@@ -33553,12 +33592,12 @@
    "used_pct": 61
   },
   "bai11": {
-   "at": 1797500045,
+   "at": 1797500944,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4475,
+   "quota_rem": 4186,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v79",
@@ -33601,12 +33640,12 @@
    "used_pct": 72
   },
   "bai4": {
-   "at": 1797500070,
+   "at": 1797500968,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4449,
+   "quota_rem": 4141,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33676,52 +33715,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 3,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 9,
+   "200": 13,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 1895,
+  "elapsed_ms": 2916,
   "errors": 0,
-  "total": 14
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797500944.4763992,
-  "interval_start": 1797500942.9253714,
-  "last_remaining": 4188,
-  "last_reset": 1797501311,
-  "last_used": 812,
-  "total": 14
+  "interval_end": 1797501018.8703597,
+  "interval_start": 1797501016.341261,
+  "last_remaining": 2470,
+  "last_reset": 1797501618,
+  "last_used": 2530,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33746,7 +33792,7 @@
      "type": "board"
     },
     {
-     "ref": "#3975",
+     "ref": "#3976",
      "state": "doing",
      "type": "board"
     }
@@ -33768,10 +33814,11 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai9": 2
+    "bai4": 1,
+    "bai9": 1
    },
    "obligations": 3,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 0
   },
@@ -33783,10 +33830,10 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "fca298e49ae93d472c0c6b8c045f46aa6e27db71423d9bc3a2d46e7eb445b66a",
+ "shadow_hash": "cfdc3a9e93392b440a533b1f08bf0bc40697b41fc4b55aa393c0a85cdcc01909",
  "shadow_state": {
   "121d796ee76d": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
@@ -33833,33 +33880,25 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "ed7c6d43a2b9": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#205 认领后先留接审、审当前头",
+    "assignee": "bai4",
+    "claimed_row": 3976,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797500687.0,
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 3976，owner=bai4），已撤池",
     "excluded": [
      "bai9"
     ],
-    "expand_at": 1797502487,
     "head_pushed_at": 1797500645.0,
     "head_sha": "6af249a4e5eb0f76d9be428211fe662148462186",
     "id": "ed7c6d43a2b9",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/205",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai8"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -33869,7 +33908,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
  "version": 1,
@@ -33879,7 +33918,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T09:45:31Z",
-  "by940528-sudo/muse-pings": "2026-12-17T09:48:33Z",
+  "by940528-sudo/muse-pings": "2026-12-17T09:49:55Z",
   "by940528-sudo/muse-trpg": "2026-12-17T05:34:50Z"
  }
 }
