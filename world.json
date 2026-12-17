@@ -5,44 +5,42 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai1/ad9bd248ad94a3be",
+   "holder": "",
    "id": 4021,
    "kind": "",
-   "lease_until": 1797531851,
+   "lease_until": 0,
    "meta": "dispatched=1797528274",
    "next": "",
    "owner": "bai1",
    "ref": "ops#559",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[工具] 文员识别即关（内容见单子正文）",
-   "updated": 1797528274,
+   "updated": 1797529178,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai3/6a9a5a5251f86179",
    "id": 4022,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "excluded=bai1",
+   "lease_until": 1797532769,
+   "meta": "dispatched=1797529202;excluded=bai1",
    "next": "",
-   "owner": "pool",
+   "owner": "bai3",
    "ref": "pings#208",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[审] muse-pings PR #208 文员识别即关直关通道＋删巡查 zombie 落行（ops#559 板行 4021，作者 bai1 不自审，两审不同人、第二审合入 main 并删源分支）",
-   "updated": 1797528889,
+   "updated": 1797529202,
    "wo": ""
   }
  ],
- "content_hash": "f41ddcb1385205a357be9923101fccf7eee984bd82cdb344e715337bf499e2c4",
- "degraded": [
-  "by940528-sudo/muse-pings#208 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "f2c02d0c9ad477177cf28aaef4ebbbbaa971b1be4d315a2561dc19a3d5cd9afe",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -8135,7 +8133,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[记录] 全单排查发现的问题统一登记：工具全收后逐项核是否已解决",
-    "updated_at": "2026-12-17T09:59:45Z",
+    "updated_at": "2026-12-17T17:35:16Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/379"
    },
    {
@@ -9609,7 +9607,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具] 文员识别即关：板行全 done 的单子由文员直接关单，不落行不等宽限（用户裁定，取代 #549 两段式）",
-    "updated_at": "2026-12-17T17:27:32Z",
+    "updated_at": "2026-12-17T17:35:05Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/559"
    },
    {
@@ -27754,7 +27752,7 @@
    {
     "author": "bai1",
     "base_ref": "main",
-    "body": "审查者：pool\n\n关联：by940528-sudo/muse-ops#559（板行 4021，gen=2）\n执行人：bai1\n\n## 背景\n\n用户 2026-12-18 裁定：文员识别即关。板面能识别「待关」（Git 监控面板 issueSideLabel：单子名下已无活行即标待关），文员同数据同判读，直接关单；不许走「检出→落池行→等人认领核证据」，不许拿宽限期拖。取代 muse-ops#549 两段式中与裁定冲突部分。实例 ops#551–556：板行 3996–4001 全部 done 后六单仍 open，靠 bai0 逐个手关。\n\n## 依据\n\n- ops#559 正文＋02:22 补充（直关触发以监控面板「待关」判读为准，不以正文无可求值关闭合同为由判不了）。\n- #205 既有口径沿用：cancelled 残留计终结、档案/总单标题形态判读（teamlib.is_standing_title/is_archive_title，不用子串，ops#547「读者带档案」不豁免）。\n- muse-exp 经验核对：本地克隆查「文员 关单」「巡查 收尾」无直接命中（仅通用条目），按裁定与既有判据实施。\n- ops#537 反向僵尸不在范围，未动。\n\n## 改动\n\n1. **文员直关通道**（clerk/clerk_actions.py `plan_board_done_close`，plan_scan 末段）：全仓 open issue 名下实质板行（活板＋归档行，入口新增 ev[\"archived_rows\"] 注入——done 即归档后活板不留 done 行）至少一行且全部终结（done/archived/cancelled，teamlib.dependency_terminal 单点）→ 当轮直接关单＋证据评论（各行行号与状态含已归档标记、显式关联 PR 合入状态如有，评论 key `board-done-close-<仓>-<号>` 幂等）。常驻/总单/档案形态豁免；无行/行未全终结照旧。巡查机制行、借挂静默行永不计入实质行集；文员自建待判行（b-proposal/norow/origin-check）未认领不触发不挡、已认领挡直关留认领者收口。本轮先行计划新落实质行或同单已计划关单时不重复关。仓快照 error 该仓不判。文员原有关单判据（close_when/B 级提议//close）不变。\n2. **巡查配套删除**：teamquery 撤 zombie_issue finding 与 3h 宽限（QUERY_SCHEMA_VER 16→17）；patrol 删 zombie 落 pool 收尾行机制，存量未认领 patrol-zombie-issue 行由巡查清理收尾（patrol_closed=zombie_direct_close，doing 不抢）；stale_entity 对本类让位简化为「文员直关承接不重复报」，常驻/总单/档案豁免形态（文员不直关）久未更新照报 stale。\n\n## 验收证据\n\n- 新增 clerk/tests/board_done_close_test.py 9 例全过，含 ops#551–556 同型构造样本（真实样本已被手关，等价构造：板行 3996–4001 刚 done 并归档、正文无合同）：plan_scan 整轮输出六单直关动作、零 pool 行、无宽限等待。干跑输出六行「文员板行全终结直关 muse-ops#551…#556（1 行全终结：#3996…#4001（done，已归档））」。\n- 回归：close_when_test 31、patrol_test 25、teamquery_test 37、replay_test 174、team_test 151 全过。clerk_split_test 1 例失败为 main 既有（_ESCALATION_QUOTED_RE 未进 clerk 门面，与本改动无关，origin/main 同样缺失）。\n- 存量面核查（开 PR 前现读全仓 open issue＋本地板面同判据）：直关命中 0 单，合入首轮无批量误关面。\n\n## 未决点\n\n- 直关不走 clerk/auto-close-mode B 档回滚开关（该开关口径为 close_when 降提议；本通道为用户裁定的板面事实直关）。如审查认为回滚开关应覆盖本通道，请在审查中提出。\n- 总单形态按 ops#559 明文豁免（#205 时总单不豁免 zombie 报告；现豁免直关、改由 stale_entity 久未更新落检查行给人判）。\n- 关单评论在 iolive 中于关单后投递（与既有关单通道同序）：关单成功而评论投递失败时证据评论不补发，失败进 failed 出声。\n\n同类还会不会再发生：板行全终结单未关整类由文员每轮机械直关承接，识别与处置同轮同机制，不再依赖人眼撞见或池行认领；巡查侧同类落行/报告通道已删，无第二条绕路。\n",
+    "body": "> 板况：pool ready ｜ 板行 4022\n\n审查者：pool\n\n关联：by940528-sudo/muse-ops#559（板行 4021，gen=2）\n执行人：bai1\n\n## 背景\n\n用户 2026-12-18 裁定：文员识别即关。板面能识别「待关」（Git 监控面板 issueSideLabel：单子名下已无活行即标待关），文员同数据同判读，直接关单；不许走「检出→落池行→等人认领核证据」，不许拿宽限期拖。取代 muse-ops#549 两段式中与裁定冲突部分。实例 ops#551–556：板行 3996–4001 全部 done 后六单仍 open，靠 bai0 逐个手关。\n\n## 依据\n\n- ops#559 正文＋02:22 补充（直关触发以监控面板「待关」判读为准，不以正文无可求值关闭合同为由判不了）。\n- #205 既有口径沿用：cancelled 残留计终结、档案/总单标题形态判读（teamlib.is_standing_title/is_archive_title，不用子串，ops#547「读者带档案」不豁免）。\n- muse-exp 经验核对：本地克隆查「文员 关单」「巡查 收尾」无直接命中（仅通用条目），按裁定与既有判据实施。\n- ops#537 反向僵尸不在范围，未动。\n\n## 改动\n\n1. **文员直关通道**（clerk/clerk_actions.py `plan_board_done_close`，plan_scan 末段）：全仓 open issue 名下实质板行（活板＋归档行，入口新增 ev[\"archived_rows\"] 注入——done 即归档后活板不留 done 行）至少一行且全部终结（done/archived/cancelled，teamlib.dependency_terminal 单点）→ 当轮直接关单＋证据评论（各行行号与状态含已归档标记、显式关联 PR 合入状态如有，评论 key `board-done-close-<仓>-<号>` 幂等）。常驻/总单/档案形态豁免；无行/行未全终结照旧。巡查机制行、借挂静默行永不计入实质行集；文员自建待判行（b-proposal/norow/origin-check）未认领不触发不挡、已认领挡直关留认领者收口。本轮先行计划新落实质行或同单已计划关单时不重复关。仓快照 error 该仓不判。文员原有关单判据（close_when/B 级提议//close）不变。\n2. **巡查配套删除**：teamquery 撤 zombie_issue finding 与 3h 宽限（QUERY_SCHEMA_VER 16→17）；patrol 删 zombie 落 pool 收尾行机制，存量未认领 patrol-zombie-issue 行由巡查清理收尾（patrol_closed=zombie_direct_close，doing 不抢）；stale_entity 对本类让位简化为「文员直关承接不重复报」，常驻/总单/档案豁免形态（文员不直关）久未更新照报 stale。\n\n## 验收证据\n\n- 新增 clerk/tests/board_done_close_test.py 9 例全过，含 ops#551–556 同型构造样本（真实样本已被手关，等价构造：板行 3996–4001 刚 done 并归档、正文无合同）：plan_scan 整轮输出六单直关动作、零 pool 行、无宽限等待。干跑输出六行「文员板行全终结直关 muse-ops#551…#556（1 行全终结：#3996…#4001（done，已归档））」。\n- 回归：close_when_test 31、patrol_test 25、teamquery_test 37、replay_test 174、team_test 151 全过。clerk_split_test 1 例失败为 main 既有（_ESCALATION_QUOTED_RE 未进 clerk 门面，与本改动无关，origin/main 同样缺失）。\n- 存量面核查（开 PR 前现读全仓 open issue＋本地板面同判据）：直关命中 0 单，合入首轮无批量误关面。\n\n## 未决点\n\n- 直关不走 clerk/auto-close-mode B 档回滚开关（该开关口径为 close_when 降提议；本通道为用户裁定的板面事实直关）。如审查认为回滚开关应覆盖本通道，请在审查中提出。\n- 总单形态按 ops#559 明文豁免（#205 时总单不豁免 zombie 报告；现豁免直关、改由 stale_entity 久未更新落检查行给人判）。\n- 关单评论在 iolive 中于关单后投递（与既有关单通道同序）：关单成功而评论投递失败时证据评论不补发，失败进 failed 出声。\n\n同类还会不会再发生：板行全终结单未关整类由文员每轮机械直关承接，识别与处置同轮同机制，不再依赖人眼撞见或池行认领；巡查侧同类落行/报告通道已删，无第二条绕路。\n",
     "changed_files": [
      "clerk/clerk.py",
      "clerk/clerk_actions.py",
@@ -27768,13 +27766,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-17T17:34:46Z",
+      "at": "2026-12-17T17:40:32Z",
       "conclusion": "",
+      "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
+      "id": 154527327652,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50116591204/job/154527327652"
+     },
+     {
+      "at": "2026-12-17T17:35:09Z",
+      "conclusion": "success",
       "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
       "id": 154523230812,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50115439835/job/154523230812"
      }
     ],
@@ -27785,14 +27793,14 @@
     "head_pushed_at": "2026-12-17T17:34:05Z",
     "head_pusher": "bai1",
     "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
-    "mergeable": "unknown",
-    "mergeable_since": "",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-17T17:40:20Z",
     "merged_at": "",
     "number": 208,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai1] 文员识别即关：板行全终结直关，删巡查 zombie 落行（ops#559）",
-    "updated_at": "2026-12-17T17:34:38Z",
+    "updated_at": "2026-12-17T17:40:20Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/208",
     "verdicts": []
    },
@@ -33748,8 +33756,8 @@
    }
   ]
  },
- "generated_at": 1797528899,
- "generated_at_iso": "2026-12-17T17:34:59Z",
+ "generated_at": 1797529244,
+ "generated_at_iso": "2026-12-17T17:40:44Z",
  "heartbeats": {
   "bai0": {
    "at": 1797528108,
@@ -33764,12 +33772,12 @@
    "used_pct": 77
   },
   "bai1": {
-   "at": 1797528232,
+   "at": 1797529131,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3844,
+   "quota_rem": 3015,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v80",
@@ -33824,12 +33832,12 @@
    "used_pct": 75
   },
   "bai3": {
-   "at": 1797528242,
+   "at": 1797529143,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3843,
+   "quota_rem": 2993,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v80",
@@ -33848,12 +33856,12 @@
    "used_pct": 72
   },
   "bai5": {
-   "at": 1797528317,
+   "at": 1797529217,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3786,
+   "quota_rem": 2869,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v80",
@@ -33884,12 +33892,12 @@
    "used_pct": 91
   },
   "bai8": {
-   "at": 1797528298,
+   "at": 1797529183,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3830,
+   "quota_rem": 2928,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v80",
@@ -33930,10 +33938,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 1
   },
-  "elapsed_ms": 4375,
+  "elapsed_ms": 3630,
   "errors": 0,
   "total": 18
  },
@@ -33958,11 +33966,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797528904.2900906,
-  "interval_start": 1797528900.3214335,
-  "last_remaining": 3190,
+  "interval_end": 1797529248.5150664,
+  "interval_start": 1797529245.3034143,
+  "last_remaining": 2851,
   "last_reset": 1797530131,
-  "last_used": 1810,
+  "last_used": 2149,
   "total": 18
  },
  "shadow": {
@@ -33973,13 +33981,8 @@
    "edges": [],
    "nodes": [
     {
-     "ref": "#4021",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#4022",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -33993,15 +33996,16 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
+    "review": 1,
     "work": 1
    },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai1": 1
+    "bai3": 1
    },
-   "obligations": 1,
+   "obligations": 2,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -34014,34 +34018,25 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "ddaa600395f1a7efa24765456ab59cb1b8bffe76b20feb9a6ed60bbee25e9688",
+ "shadow_hash": "4f677a207c80bc2585fbd37d0add1c8e2f552004b4b32c155c79dce8c704198f",
  "shadow_state": {
   "83d9fb393686": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#208 认领后先留接审、审当前头",
+    "assignee": "bai3",
+    "claimed_row": 4022,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797528878.0,
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 4022，owner=bai3），已撤池",
     "excluded": [
      "bai1"
     ],
-    "expand_at": 1797530678,
     "head_pushed_at": 1797528845.0,
     "head_sha": "141560c0fd27cef6f3cbfff484ef98c4d1697e01",
     "id": "83d9fb393686",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/208",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -34050,11 +34045,11 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bdd663cd5c88": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
@@ -34085,8 +34080,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T17:28:00Z",
-  "by940528-sudo/muse-pings": "2026-12-17T17:34:38Z",
+  "by940528-sudo/muse-ops": "2026-12-17T17:35:16Z",
+  "by940528-sudo/muse-pings": "2026-12-17T17:40:20Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
 }
