@@ -1,6 +1,26 @@
 {
- "board": [],
- "content_hash": "17f51eb27a6fd27f73b823e50f3e4e228967119c24fbe8d904879f0987d281d9",
+ "board": [
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai4/f681968e469c53ad",
+   "id": 3983,
+   "kind": "review",
+   "lease_until": 1797512769,
+   "meta": "claimed_at=1797509169;obligation=26e49b046d94;obligation_head=e8e3494b5370f527207e6e69b52268a802e37407;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai4",
+   "ref": "trpg#416",
+   "src": "derive-review-trpg-416",
+   "state": "doing",
+   "title": "[复审] trpg#416 派生评审认领",
+   "updated": 1797509169,
+   "wo": ""
+  }
+ ],
+ "content_hash": "80bae3ad6da5aec5d5bf0f31b397dc66a381855c1e36f1431b25e3c31ea02523",
  "degraded": [],
  "facts": {
   "branches": [
@@ -33462,16 +33482,16 @@
    }
   ]
  },
- "generated_at": 1797508869,
- "generated_at_iso": "2026-12-17T12:01:09Z",
+ "generated_at": 1797509245,
+ "generated_at_iso": "2026-12-17T12:07:25Z",
  "heartbeats": {
   "bai0": {
-   "at": 1797506507,
+   "at": 1797509216,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4325,
+   "quota_rem": 4948,
    "reason": "",
    "reset_at": 1797613560,
    "team_ver": "v79",
@@ -33502,12 +33522,12 @@
    "used_pct": 61
   },
   "bai11": {
-   "at": 1797508159,
+   "at": 1797509050,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3629,
+   "quota_rem": 4964,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v79",
@@ -33550,12 +33570,12 @@
    "used_pct": 72
   },
   "bai4": {
-   "at": 1797508222,
+   "at": 1797509112,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3618,
+   "quota_rem": 4957,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33645,7 +33665,7 @@
    "issues": 0,
    "prs": 0
   },
-  "elapsed_ms": 2493,
+  "elapsed_ms": 2385,
   "errors": 0,
   "total": 14
  },
@@ -33666,11 +33686,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797508872.3240921,
-  "interval_start": 1797508870.2928054,
-  "last_remaining": 3407,
-  "last_reset": 1797508885,
-  "last_used": 1593,
+  "interval_end": 1797509248.3419788,
+  "interval_start": 1797509246.4060793,
+  "last_remaining": 4915,
+  "last_reset": 1797512114,
+  "last_used": 85,
   "total": 14
  },
  "shadow": {
@@ -33679,7 +33699,13 @@
   "contracts": 0,
   "dependency_graph": {
    "edges": [],
-   "nodes": [],
+   "nodes": [
+    {
+     "ref": "#3983",
+     "state": "doing",
+     "type": "board"
+    }
+   ],
    "summary": {
     "edges": 0,
     "satisfied": 0,
@@ -33695,9 +33721,11 @@
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
-   "inbox": {},
+   "inbox": {
+    "bai4": 1
+   },
    "obligations": 1,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 0
   },
@@ -33709,34 +33737,25 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "bd1571bf7e9b4101961c91abf359102d25c1e8c424a7f5f39f0809dc72cc6a7a",
+ "shadow_hash": "8f1648115e3583b649dfc1d6cd6f06b77b0e4fd091483f4c9e0713bf9c205596",
  "shadow_state": {
   "26e49b046d94": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-trpg#416 认领后先留接审、审当前头",
+    "assignee": "bai4",
+    "claimed_row": 3983,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797508288.0,
-    "evidence": "打回后新头待复审",
+    "evidence": "已认领审查（板行 3983，owner=bai4），已撤池",
     "excluded": [
      "bai1"
     ],
-    "expand_at": 1797510088,
     "head_pushed_at": 1797508288.0,
     "head_sha": "e8e3494b5370f527207e6e69b52268a802e37407",
     "id": "26e49b046d94",
     "kind": "re-review",
     "origin": "https://github.com/by940528-sudo/muse-trpg/pull/416",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -33746,7 +33765,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
