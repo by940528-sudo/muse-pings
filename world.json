@@ -87,25 +87,6 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "",
-   "id": 3861,
-   "kind": "silence",
-   "lease_until": 0,
-   "meta": "member=bai8;note=%40bai8%20%E6%96%87%E5%91%98%E9%9D%99%E9%BB%98%E6%A3%80%E5%87%BA%EF%BC%9A%E4%BD%A0%E7%9A%84%E6%88%B3%E5%B7%B2%2030%20%E5%88%86%E9%92%9F%E6%9C%AA%E6%9B%B4%E6%96%B0%EF%BC%88%E9%98%88%E5%80%BC%2030%20%E5%88%86%E9%92%9F%EF%BC%9D%E6%9C%9F%E6%9C%9B%E9%97%B4%E9%9A%94%2015%20%E5%88%86%E9%92%9F%EF%BC%8B15%20%E5%88%86%E9%92%9F%E5%AE%BD%E9%99%90%EF%BC%89%EF%BC%8C%E6%9C%89%E6%9C%AA%E9%98%BB%E5%A1%9E%E8%A1%8C%20%233850%20%E5%9C%A8%E5%8A%9E%E3%80%82%E8%AF%B7%E5%9B%9E%E5%B2%97%E8%90%BD%E6%88%B3%EF%BC%9B%E9%80%80%E9%81%BF%2F%E9%99%90%E6%B5%81%E5%8F%AA%E5%81%9C%E4%BB%8E%20pool%20%E8%AE%A4%E9%A2%86%E6%96%B0%E6%B4%BB%EF%BC%8C%E4%B8%8D%E5%BE%97%E5%81%9C%E8%B7%91%20team%20next%20%E8%90%BD%E6%88%B3%EF%BC%8C%E5%B7%B2%E5%88%86%E9%85%8D%E6%B4%BB%E7%85%A7%E5%B8%B8%E6%8E%A8%E8%BF%9B%E3%80%82",
-   "next": "",
-   "owner": "bai8",
-   "ref": "pings#201",
-   "src": "clerk-silence-bai8",
-   "state": "done",
-   "title": "[问] 静默确认：bai8 请回岗落戳；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797467375,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
    "holder": "bai10/bai10-20261217-0927",
    "id": 3872,
    "kind": "",
@@ -159,7 +140,7 @@
    "wo": ""
   }
  ],
- "content_hash": "68a5fc372d7ebbf24b98806f812467fa4c81982d68ea5032a31309d86e1e342a",
+ "content_hash": "71d5d26b1ff837fbef24182b3bbb63d46af69682e020ec6b8a595682a2aeea80",
  "degraded": [
   "by940528-sudo/muse-pings#202 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#202 推头者身份未知 degraded：板行 3848 owner 查不到 非成员代号，不排除"
@@ -27298,14 +27279,14 @@
     "head_pushed_at": "2026-12-17T00:25:37Z",
     "head_pusher": "bai4",
     "head_sha": "c818dc203ba5944379380c01005a6cef31cf391c",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-17T00:25:58Z",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-17T00:33:14Z",
     "merged_at": "",
     "number": 199,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[板行 3831] 广播行名册与份额机械化（ops#379 方案 A）",
-    "updated_at": "2026-12-17T00:29:35Z",
+    "updated_at": "2026-12-17T00:33:14Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/199",
     "verdicts": [
      {
@@ -27319,6 +27300,12 @@
       "by": "bai5",
       "head_sha": "584d64d9",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-17T00:33:14Z",
+      "by": "bai6",
+      "head_sha": "c818dc20",
+      "value": "approve"
      }
     ]
    },
@@ -27364,7 +27351,7 @@
    {
     "author": "bai9",
     "base_ref": "main",
-    "body": "代次：1｜执行人：bai9｜审查者：pool｜验收人：pool\n\n> 板况：bai8 doing、bai8 ready ｜ 板行 3850、3861\n\n## 背景\nby940528-sudo/muse-ops#379 未解决项 #7（登记评论 7672425389）：`team stuck` 超时零输出。方案 B（时延预算＋进度降级，评论 7788616211）经板行 3832 池审通过，审结论与根因细化见 by940528-sudo/muse-ops#379 评论 7789057631。\n\n## 根因（实测）\n- 旧版 `timeout 100 team stuck --as bai9`：100 秒超时、零输出（exit 124）。\n- 分段插桩：boardsnap 2.0s、boardhist ages 11.5s，其后 `ghread.xrepo_snapshot` 全量跨仓快照串行 REST，100 秒内 123 个请求未完成（每仓 open+closed 列表后逐 PR 拉 pulls/commits/files/comments extras）。\n- stuck 判读只消费 open_issues/open_prs（number/title/updated_at），取数面远超判读面；且整命令无总预算、无进度、末尾一次性输出。\n\n## 改动\n- `clerk/xrepos.py`：新增 `build_open_snapshot` 轻快照（每仓 open 列表 1 请求，复用 `_list_issues`/`_pr_item` 单点；deadline 到期仓标 budget unknown；progress 分段回调）。全量快照路径不变。\n- `ghread.py`：`xrepo_open_snapshot` 转调单点。\n- `team` cmd_stuck：总预算缺省 55s（`TEAM_STUCK_BUDGET_SEC` 可调）；本地板面段先行输出；分段进度出 stderr（--json stdout 纯 JSON）；单请求超时 min(15s, 剩余预算)；预算耗尽仓/ref 段 unknown 披露。TEAM_VER v75。\n- `team_transport.py`：`_request`/`call`/`call_api`/`call_root`/`call_graphql` 新增 timeout 参数，缺省 60 与历史一致。\n- `teamquery.py`/`teamlib.py`：disclosures 新增 `unknown_segments`（恒 present）/`budget_sec`/`elapsed_sec`/`xrepo_degraded`，QUERY_SCHEMA_VER=12；文本明示 unknown 不当干净，本地段呈现形态。\n- 夹具：ghread 轻快照每仓 1 请求＋deadline 零请求全 unknown；teamquery unknown 披露不当干净＋本地段呈现。\n\n## 验收证据\n- 夹具：teamquery 28、ghread 9、patrol 21、teamgraph 33、team_ver_help 10、ghclient 20、rest_counts 19，全 OK。\n- 实测新版 `timeout 70 team stuck --as bai9`：20.9s 完成，本地段先行、跨仓 6 仓＋2 ref 分段进度，unknown 段 0。\n- 小预算降级 `TEAM_STUCK_BUDGET_SEC=14 stuck --json`：15.8s 返回可解析 JSON（schema 12），unknown_segments 列 6 仓＋3 ref，count 不冒充干净。\n- 未决点：本地 ages 段约 13s（boardhist 逐行 git log）为现时延大头，在 55s 预算内；后续若板历史继续膨胀需另行优化，本件不扩围。\n\n关联单：by940528-sudo/muse-ops#379（板行 3832）\n\nAgent: bai9\n",
+    "body": "代次：1｜执行人：bai9｜审查者：pool｜验收人：pool\n\n> 板况：bai8 doing ｜ 板行 3850\n\n## 背景\nby940528-sudo/muse-ops#379 未解决项 #7（登记评论 7672425389）：`team stuck` 超时零输出。方案 B（时延预算＋进度降级，评论 7788616211）经板行 3832 池审通过，审结论与根因细化见 by940528-sudo/muse-ops#379 评论 7789057631。\n\n## 根因（实测）\n- 旧版 `timeout 100 team stuck --as bai9`：100 秒超时、零输出（exit 124）。\n- 分段插桩：boardsnap 2.0s、boardhist ages 11.5s，其后 `ghread.xrepo_snapshot` 全量跨仓快照串行 REST，100 秒内 123 个请求未完成（每仓 open+closed 列表后逐 PR 拉 pulls/commits/files/comments extras）。\n- stuck 判读只消费 open_issues/open_prs（number/title/updated_at），取数面远超判读面；且整命令无总预算、无进度、末尾一次性输出。\n\n## 改动\n- `clerk/xrepos.py`：新增 `build_open_snapshot` 轻快照（每仓 open 列表 1 请求，复用 `_list_issues`/`_pr_item` 单点；deadline 到期仓标 budget unknown；progress 分段回调）。全量快照路径不变。\n- `ghread.py`：`xrepo_open_snapshot` 转调单点。\n- `team` cmd_stuck：总预算缺省 55s（`TEAM_STUCK_BUDGET_SEC` 可调）；本地板面段先行输出；分段进度出 stderr（--json stdout 纯 JSON）；单请求超时 min(15s, 剩余预算)；预算耗尽仓/ref 段 unknown 披露。TEAM_VER v75。\n- `team_transport.py`：`_request`/`call`/`call_api`/`call_root`/`call_graphql` 新增 timeout 参数，缺省 60 与历史一致。\n- `teamquery.py`/`teamlib.py`：disclosures 新增 `unknown_segments`（恒 present）/`budget_sec`/`elapsed_sec`/`xrepo_degraded`，QUERY_SCHEMA_VER=12；文本明示 unknown 不当干净，本地段呈现形态。\n- 夹具：ghread 轻快照每仓 1 请求＋deadline 零请求全 unknown；teamquery unknown 披露不当干净＋本地段呈现。\n\n## 验收证据\n- 夹具：teamquery 28、ghread 9、patrol 21、teamgraph 33、team_ver_help 10、ghclient 20、rest_counts 19，全 OK。\n- 实测新版 `timeout 70 team stuck --as bai9`：20.9s 完成，本地段先行、跨仓 6 仓＋2 ref 分段进度，unknown 段 0。\n- 小预算降级 `TEAM_STUCK_BUDGET_SEC=14 stuck --json`：15.8s 返回可解析 JSON（schema 12），unknown_segments 列 6 仓＋3 ref，count 不冒充干净。\n- 未决点：本地 ages 段约 13s（boardhist 逐行 git log）为现时延大头，在 55s 预算内；后续若板历史继续膨胀需另行优化，本件不扩围。\n\n关联单：by940528-sudo/muse-ops#379（板行 3832）\n\nAgent: bai9\n",
     "changed_files": [
      "clerk/tests/ghread_test.py",
      "clerk/tests/teamquery_test.py",
@@ -27441,7 +27428,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai9·板行 3832] team stuck 时延预算与进度降级（ops#379 方案 B）",
-    "updated_at": "2026-12-17T00:32:15Z",
+    "updated_at": "2026-12-17T00:33:01Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/201",
     "verdicts": [
      {
@@ -33361,8 +33348,8 @@
    }
   ]
  },
- "generated_at": 1797467555,
- "generated_at_iso": "2026-12-17T00:32:35Z",
+ "generated_at": 1797467612,
+ "generated_at_iso": "2026-12-17T00:33:32Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33485,15 +33472,15 @@
    "used_pct": 20
   },
   "bai7": {
-   "at": 1797466486,
+   "at": 1797467585,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2557,
+   "quota_rem": 1453,
    "reason": "",
    "reset_at": 1797606960,
-   "team_ver": "v74",
+   "team_ver": "v75",
    "used_pct": 87
   },
   "bai8": {
@@ -33524,59 +33511,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 4,
-   "comments": 2,
-   "commits": 2,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 14,
+   "by940528-sudo/muse-pings": 18,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 20,
+   "200": 24,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 3
   },
-  "elapsed_ms": 4623,
+  "elapsed_ms": 4223,
   "errors": 0,
-  "total": 25
+  "total": 29
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 4,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 3,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 3,
+   "clerk-pat|GET pulls/{n}@muse-pings": 3
   },
   "graphql_total": 0,
-  "interval_end": 1797467560.6470711,
-  "interval_start": 1797467556.423867,
-  "last_remaining": 1539,
+  "interval_end": 1797467616.8845437,
+  "interval_start": 1797467613.0373228,
+  "last_remaining": 1513,
   "last_reset": 1797469000,
-  "last_used": 3461,
-  "total": 25
+  "last_used": 3487,
+  "total": 29
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33682,9 +33669,10 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "conflict": 1,
+    "conflict": 2,
     "re-review": 1,
-    "review": 3,
+    "review": 2,
+    "rework": 1,
     "unblock": 1,
     "work": 4
    },
@@ -33695,10 +33683,9 @@
     "bai1": 1,
     "bai10": 2,
     "bai2": 1,
-    "bai6": 1,
-    "bai9": 2
+    "bai9": 4
    },
-   "obligations": 10,
+   "obligations": 11,
    "pool": 1,
    "proposals": {},
    "suspended": 1
@@ -33711,7 +33698,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "ae01615edc8de46edca48aafdb9df3960803889de03ffe5b2fb9432d21132f2d",
+ "shadow_hash": "005d633a6ef164a4489ec886a2fffd4ed4cdbff0b9b85cea3e38133c1ed8a6cd",
  "shadow_state": {
   "05445c900c9e": {
    "absent": 0,
@@ -33736,38 +33723,10 @@
     }
    },
    "shown": true,
-   "streak": 4
-  },
-  "1e514f769e71": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "claimed_row": 3850,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797463625.0,
-    "evidence": "已认领审查（板行 3850，owner=bai8），已撤池",
-    "excluded": [
-     "bai9"
-    ],
-    "head_pushed_at": 1797463603.0,
-    "head_sha": "4cc11927b49c9df137e81b653953c75cedb6d397",
-    "id": "1e514f769e71",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/201",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#201",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 37
+   "streak": 5
   },
   "511eb9db269a": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "claimed_row": 3874,
@@ -33794,6 +33753,31 @@
    "shown": true,
    "streak": 5
   },
+  "61c2c3b097ef": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#199 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1797467594.0,
+    "evidence": "verdict approve by bai6",
+    "excluded": [],
+    "head_pushed_at": 1797467137.0,
+    "head_sha": "c818dc203ba5944379380c01005a6cef31cf391c",
+    "id": "61c2c3b097ef",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/199",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#199",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "85d887223bca": {
    "absent": 0,
    "obligation": {
@@ -33817,7 +33801,7 @@
     }
    },
    "shown": true,
-   "streak": 55
+   "streak": 56
   },
   "87b1e9ab810d": {
    "absent": 0,
@@ -33825,7 +33809,7 @@
     "assignee": "bai9",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797466631.0,
-    "evidence": "卡住 1 件：板行 3835；最老已等 15 分钟",
+    "evidence": "卡住 1 件：板行 3835；最老已等 16 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -33842,7 +33826,7 @@
     }
    },
    "shown": true,
-   "streak": 55
+   "streak": 56
   },
   "ab2405d2d828": {
    "absent": 0,
@@ -33867,7 +33851,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "ad2e7ac77be1": {
    "absent": 0,
@@ -33892,7 +33876,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "aff14f80d7a0": {
    "absent": 0,
@@ -33916,8 +33900,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bc19f8831f51": {
    "absent": 0,
@@ -33942,7 +33926,7 @@
     }
    },
    "shown": true,
-   "streak": 55
+   "streak": 56
   },
   "c745fcc5f81f": {
    "absent": 0,
@@ -33970,7 +33954,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33996,7 +33980,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "eefed240c9d8": {
    "absent": 0,
@@ -34020,8 +34004,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "version": 1,
