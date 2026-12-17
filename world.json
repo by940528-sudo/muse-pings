@@ -1,6 +1,26 @@
 {
- "board": [],
- "content_hash": "5c2eaa386f1372b56abc542766011be27116dbffc38715ac950cb1d6fb9797e9",
+ "board": [
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3986,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "wholeskip_count=3;wholeskip_last=1797473345;wholeskip_window_h=24",
+   "next": "核 cron schedule 是否为恒定间隔（其余15m/bai0 45m），改正并 cron.view 读回后回帖 by940528-sudo/muse-ops#310",
+   "owner": "bai3",
+   "ref": "ops#310",
+   "src": "patrol-wholeskip",
+   "state": "ready",
+   "title": "[整跳催改·bai3] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：请核本机 team-next cron schedule 是否为恒定间隔（其余 15m/bai0 45m），不符改正并 cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后 done 本行；已一致则回帖说明整拍 coalesced 证据后 done；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797515058,
+   "wo": "ops#310"
+  }
+ ],
+ "content_hash": "4d75d263f1377247eac2361831366936d2a18c82d5d74bb9350353aa8ffeb68d",
  "degraded": [],
  "facts": {
   "branches": [
@@ -33468,8 +33488,8 @@
    }
   ]
  },
- "generated_at": 1797515040,
- "generated_at_iso": "2026-12-17T13:44:00Z",
+ "generated_at": 1797515376,
+ "generated_at_iso": "2026-12-17T13:49:36Z",
  "heartbeats": {
   "bai0": {
    "at": 1797514619,
@@ -33508,36 +33528,36 @@
    "used_pct": 61
   },
   "bai11": {
-   "at": 1797514442,
+   "at": 1797515348,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4884,
+   "quota_rem": 4836,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v79",
    "used_pct": 33
   },
   "bai12": {
-   "at": 1797514219,
+   "at": 1797515126,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4893,
+   "quota_rem": 4839,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v79",
    "used_pct": 22
   },
   "bai2": {
-   "at": 1797514267,
+   "at": 1797515145,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4885,
+   "quota_rem": 4838,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v79",
@@ -33556,12 +33576,12 @@
    "used_pct": 73
   },
   "bai4": {
-   "at": 1797514467,
+   "at": 1797515372,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4882,
+   "quota_rem": 4833,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33592,12 +33612,12 @@
    "used_pct": 24
   },
   "bai7": {
-   "at": 1797514186,
+   "at": 1797515093,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4899,
+   "quota_rem": 4846,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v79",
@@ -33649,7 +33669,7 @@
    "issues": 0,
    "prs": 0
   },
-  "elapsed_ms": 1975,
+  "elapsed_ms": 1373,
   "errors": 0,
   "total": 13
  },
@@ -33669,11 +33689,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797515042.3988993,
-  "interval_start": 1797515040.8312798,
-  "last_remaining": 4871,
-  "last_reset": 1797516306,
-  "last_used": 129,
+  "interval_end": 1797515378.4013126,
+  "interval_start": 1797515377.3999355,
+  "last_remaining": 4826,
+  "last_reset": 1797515716,
+  "last_used": 174,
   "total": 13
  },
  "shadow": {
@@ -33682,7 +33702,13 @@
   "contracts": 0,
   "dependency_graph": {
    "edges": [],
-   "nodes": [],
+   "nodes": [
+    {
+     "ref": "#3986",
+     "state": "ready",
+     "type": "board"
+    }
+   ],
    "summary": {
     "edges": 0,
     "satisfied": 0,
@@ -33710,7 +33736,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "dfb9e4e8edf58afd40143412f7d7a2824856bb6f82e9145a9f0aa1380b21e173",
+ "shadow_hash": "21677970c063475e2d45df25432781ab9e9b96d476239d856032aeab066cd3de",
  "shadow_state": {},
  "version": 1,
  "watermarks": {
