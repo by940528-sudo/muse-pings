@@ -54,12 +54,36 @@
    "src": "derive-review-pings-203",
    "state": "done",
    "title": "[复审] pings#203 派生评审认领",
-   "updated": 1797470697,
+   "updated": 1797470829,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 3881,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "patrol_hash=0b1774508ecd",
+   "next": "看 inbox/patrol.md 逐项处置",
+   "owner": "pool",
+   "ref": "ops#286",
+   "src": "patrol-stuck",
+   "state": "ready",
+   "title": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797470853,
+   "wo": "ops#286"
   }
  ],
- "content_hash": "eb39622ee724f33cd3f4d89c57113b39663ade572159ddc4ec9af31326fe1214",
- "degraded": [],
+ "content_hash": "61e616a69d64f405d9c07091e3f17d6f01285e74d7207cac28bdca1108169f6b",
+ "degraded": [
+  "by940528-sudo/muse-btc world-ci 写回目录读取失败（403）",
+  "by940528-sudo/muse-exp world-ci 写回目录读取失败（403）",
+  "by940528-sudo/muse-ops world-ci 写回目录读取失败（403）",
+  "by940528-sudo/muse-pings world-ci 写回目录读取失败（403）"
+ ],
  "facts": {
   "branches": [
    {
@@ -4881,19 +4905,7 @@
     "repo": "by940528-sudo/muse-trpg"
    }
   ],
-  "ci_writeback": [
-   {
-    "at": "2026-12-13T17:14:43.700244+00:00",
-    "check": "spec-consistency",
-    "conclusion": "success",
-    "head_sha": "021adc36216fa257949b44826beed295f0b039e9",
-    "id": null,
-    "pr": null,
-    "repo": "by940528-sudo/muse-ops",
-    "source_file": "world/ci/spec-consistency.json",
-    "status": "completed"
-   }
-  ],
+  "ci_writeback": [],
   "issues": [
    {
     "author": "bai1",
@@ -33155,8 +33167,8 @@
    }
   ]
  },
- "generated_at": 1797470712,
- "generated_at_iso": "2026-12-17T01:25:12Z",
+ "generated_at": 1797471708,
+ "generated_at_iso": "2026-12-17T01:41:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33255,27 +33267,27 @@
    "used_pct": 67
   },
   "bai5": {
-   "at": 1797469823,
+   "at": 1797470717,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 1310,
+   "quota_rem": 131,
    "reason": "",
    "reset_at": 1797855960,
-   "team_ver": "v76",
+   "team_ver": "v78",
    "used_pct": 56
   },
   "bai6": {
-   "at": 1797469888,
+   "at": 1797470782,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 961,
+   "quota_rem": 63,
    "reason": "",
    "reset_at": 1798002660,
-   "team_ver": "v76",
+   "team_ver": "v78",
    "used_pct": 20
   },
   "bai7": {
@@ -33317,35 +33329,36 @@
  },
  "rest": {
   "by_kind": {
-   "contents": 7,
+   "contents": 6,
    "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 3,
+   "by940528-sudo/muse-ops": 2,
    "by940528-sudo/muse-pings": 2,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 8,
-   "404": 5
+   "200": 6,
+   "403": 4,
+   "404": 2
   },
   "changed": {
    "issues": 0,
    "prs": 0
   },
-  "elapsed_ms": 2471,
+  "elapsed_ms": 968,
   "errors": 0,
-  "total": 13
+  "total": 12
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
-   "clerk-pat|GET contents/{path}@muse-ops": 2,
+   "clerk-pat|GET contents/{path}@muse-ops": 1,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
@@ -33356,12 +33369,12 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797470715.7977002,
-  "interval_start": 1797470713.8347208,
-  "last_remaining": 131,
+  "interval_end": 1797471709.2327023,
+  "interval_start": 1797471708.6334658,
+  "last_remaining": 0,
   "last_reset": 1797472486,
-  "last_used": 4869,
-  "total": 13
+  "last_used": 5000,
+  "total": 12
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33379,6 +33392,11 @@
      "ref": "#3855",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#3881",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -33391,7 +33409,7 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "work": 2
+    "work": 3
    },
    "graph_edges": 0,
    "graph_unknown": 0,
@@ -33399,8 +33417,8 @@
    "inbox": {
     "bai9": 1
    },
-   "obligations": 2,
-   "pool": 1,
+   "obligations": 3,
+   "pool": 2,
    "proposals": {},
    "suspended": 0
   },
@@ -33412,8 +33430,33 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "0a9b2e243641b9aaff2bb0420cfbdea7a6af7deb41a5d83981a57c9b1efe1cb4",
+ "shadow_hash": "759d3c931c8b009e23df71c5021eaccfdd85e4b81d4ee3c784ae1d80a4e49b9d",
  "shadow_state": {
+  "7ba1ff37d35c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797470853.0,
+    "evidence": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "7ba1ff37d35c",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "3881",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 1
+  },
   "bc19f8831f51": {
    "absent": 0,
    "obligation": {
@@ -33437,7 +33480,7 @@
     }
    },
    "shown": true,
-   "streak": 89
+   "streak": 90
   },
   "ee39a930172b": {
    "absent": 0,
@@ -33463,7 +33506,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   }
  },
  "version": 1,
