@@ -62,22 +62,22 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai2/aa7ce8338237d8d7",
+   "holder": "",
    "id": 3879,
    "kind": "review",
-   "lease_until": 1797473734,
+   "lease_until": 0,
    "meta": "claimed_at=1797470134;obligation=ca228de549e0;obligation_head=30d58809fb714056f36e8fe1fa8624051cc38d77;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai2",
    "ref": "pings#204",
    "src": "derive-review-pings-204",
-   "state": "doing",
+   "state": "done",
    "title": "[审] pings#204 派生评审认领",
-   "updated": 1797470134,
+   "updated": 1797470212,
    "wo": ""
   }
  ],
- "content_hash": "88803123a4aed02b00c014f6888cede11154ae71ede6926681ad1e9a009d0731",
+ "content_hash": "490053fcb9caa5b6218b531d237e9150cbf38752deb35e251e6a29c59b32eabd",
  "degraded": [],
  "facts": {
   "branches": [
@@ -27402,35 +27402,31 @@
     "changed_files": [
      "clerk/tests/team_test.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-17T01:13:35Z",
-      "conclusion": "success",
-      "head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
-      "id": 153954517178,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/49948605840/job/153954517178"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
+    "checks_head_sha": "",
     "created_at": "2026-12-17T01:13:09Z",
     "head_branch": "work/bai8/3878-fetch-ref-status-test",
     "head_pushed_at": "2026-12-17T01:12:46Z",
     "head_pusher": "bai8",
     "head_sha": "30d58809fb714056f36e8fe1fa8624051cc38d77",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-17T01:16:00Z",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-17T01:16:48Z",
+    "merged_at": "2026-12-17T01:16:45Z",
     "number": 204,
     "repo": "by940528-sudo/muse-pings",
-    "state": "open",
+    "state": "closed",
     "title": "[bai8·板行 3878] FetchRefStatusTest 跟 ghread.ref_status 新口径：pulls 失败返回 None",
-    "updated_at": "2026-12-17T01:16:00Z",
+    "updated_at": "2026-12-17T01:16:48Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/204",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-17T01:16:36Z",
+      "by": "bai2",
+      "head_sha": "30d5880",
+      "value": "approve"
+     }
+    ]
    },
    {
     "author": "bai2",
@@ -33193,8 +33189,8 @@
    }
   ]
  },
- "generated_at": 1797470181,
- "generated_at_iso": "2026-12-17T01:16:21Z",
+ "generated_at": 1797470215,
+ "generated_at_iso": "2026-12-17T01:16:55Z",
  "heartbeats": {
   "bai0": {
    "at": 1797466011,
@@ -33317,15 +33313,15 @@
    "used_pct": 20
   },
   "bai7": {
-   "at": 1797469182,
+   "at": 1797470193,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4565,
+   "quota_rem": 608,
    "reason": "",
    "reset_at": 1797606960,
-   "team_ver": "v76",
+   "team_ver": "v77",
    "used_pct": 87
   },
   "bai8": {
@@ -33355,7 +33351,7 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
+   "check-runs": 1,
    "comments": 1,
    "commits": 1,
    "contents": 7,
@@ -33367,24 +33363,24 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 8,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 14,
+   "200": 13,
    "404": 5
   },
   "changed": {
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3793,
+  "elapsed_ms": 4482,
   "errors": 0,
-  "total": 19
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -33403,12 +33399,12 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797470185.2981641,
-  "interval_start": 1797470181.9024034,
-  "last_remaining": 908,
+  "interval_end": 1797470220.085925,
+  "interval_start": 1797470216.0501144,
+  "last_remaining": 892,
   "last_reset": 1797472601,
-  "last_used": 4092,
-  "total": 19
+  "last_used": 4108,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -33425,11 +33421,6 @@
     {
      "ref": "#3855",
      "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#3879",
-     "state": "doing",
      "type": "board"
     }
    ],
@@ -33451,7 +33442,6 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai2": 1,
     "bai9": 1
    },
    "obligations": 4,
@@ -33469,7 +33459,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "4ddfcdc054eb5b31a9cf56d56a61b4336712dd93e00afcbbdbaab2f85d80e43a",
+ "shadow_hash": "a91fbeb77c4bf3fe4b74bd4d912d69bf3411f926e86f718d4a8772ad70f7ddd2",
  "shadow_state": {
   "b08e6907b464": {
    "absent": 0,
@@ -33491,11 +33481,11 @@
     "presentation": "targeted",
     "presented_to": [
      "bai1",
+     "bai2",
      "bai3",
      "bai4",
      "bai5",
-     "bai6",
-     "bai7"
+     "bai6"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -33506,7 +33496,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "bc19f8831f51": {
    "absent": 0,
@@ -33531,10 +33521,10 @@
     }
    },
    "shown": true,
-   "streak": 82
+   "streak": 83
   },
   "ca228de549e0": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai2",
     "claimed_row": 3879,
@@ -33585,7 +33575,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   }
  },
  "version": 1,
@@ -33595,7 +33585,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T01:05:12Z",
-  "by940528-sudo/muse-pings": "2026-12-17T01:16:00Z",
+  "by940528-sudo/muse-pings": "2026-12-17T01:16:48Z",
   "by940528-sudo/muse-trpg": "2026-12-17T00:26:55Z"
  }
 }
