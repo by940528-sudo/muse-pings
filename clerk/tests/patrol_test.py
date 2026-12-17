@@ -438,54 +438,40 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         r = teamlib.load_board_dir(self.board)[0]
         self.assertIn("patrol_closed=stale_row_resolved", r["meta"])
 
-    def _zombie_finding(self):
-        return {"category": "zombie_issue", "row_id": 3939,
-                "row_ids": [3934, 3935, 3939], "owner": "pool",
-                "ref": "ops#547",
-                "entity_title": "[游戏] 测试工作台修法：读者带档案",
-                "waiting_on": "ops#547 板行全 done 但 issue 仍 open",
-                "since": NOW - 4 * 3600, "action": "核关闭条件"}
-
-    def test_zombie_issue_row_add_exists_close(self):
-        # 正向僵尸按单落收尾行（ops#549）：src/meta 机读标记、
-        # 幂等不重落、xrepo 读失败轮不收尾、消解自动收尾。
-        payload = self._payload([self._zombie_finding()])
-        acts = patrol.apply_zombie_issue_rows(
-            self.board, self.arch, payload, NOW)
-        self.assertEqual([(a["action"], a["ref"]) for a in acts],
-                         [("added", "ops#547")])
-        r = teamlib.load_board_dir(self.board)[0]
-        self.assertEqual((r["owner"], r["kind"], r["state"], r["ref"]),
-                         ("pool", "check", "ready", "ops#547"))
-        self.assertEqual(r["src"], "patrol-zombie-issue:ops#547")
-        meta = teamlib.parse_meta(r["meta"])
-        self.assertEqual(meta["zombie_issue"], "1")
-        self.assertEqual(meta["zombie_ref"], "ops#547")
-        self.assertEqual(meta["done_row_ids"], "3934,3935,3939")
-        self.assertEqual(meta["detected_at"], str(NOW))
-        self.assertIn("[僵尸单收尾]", r["title"])
-        self.assertIn("核关闭条件", r["title"])
-        self.assertIn("【点名推进义务】", r["title"])
-        self.assertTrue(teamlib.is_patrol_row(r))
-        acts = patrol.apply_zombie_issue_rows(
-            self.board, self.arch, payload, NOW + 1800)
-        self.assertEqual([a["action"] for a in acts], ["exists"])
-        self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
-        err = self._payload(
-            [], disclosures={"xrepo_error_repos": ["muse-ops"]})
-        self.assertEqual(patrol.apply_zombie_issue_rows(
-            self.board, self.arch, err, NOW + 3600), [])
-        acts = patrol.apply_zombie_issue_rows(
-            self.board, self.arch, self._payload([]), NOW + 3600)
-        self.assertEqual([a["action"] for a in acts], ["closed"])
-        r = teamlib.load_board_dir(self.board)[0]
-        self.assertEqual(r["state"], "done")
-        self.assertIn("patrol_closed=zombie_resolved", r["meta"])
+    def test_zombie_closeout_rows_cleaned_not_created(self):
+        # ops#559：zombie 落行机制已删——巡查不再按单落收尾行，
+        # 存量未认领收尾行清理收尾，doing 不抢。
+        self.assertNotIn("zombie_issue", patrol.ROW_CATEGORIES)
+        self.assertFalse(hasattr(patrol, "apply_zombie_issue_rows"))
+        def mk(rid, state):
+            return {"id": rid, "owner": "pool", "state": state,
+                    "blocked_by": [], "lease_until": 0, "gen": 1,
+                    "ref": "ops#547", "title": "[僵尸单收尾] 存量",
+                    "updated": NOW - 3600, "kind": "check",
+                    "src": "patrol-zombie-issue:ops#547", "due": 0,
+                    "holder": "", "meta": teamlib.fmt_meta(
+                        {"zombie_issue": "1", "detected_at": NOW - 3600}),
+                    "branch": "", "next": "", "wo": "ops#549"}
+        for r in (mk(1, "ready"), mk(2, "doing")):
+            with open(os.path.join(self.board, f"{r['id']}.tsv"),
+                      "w", encoding="utf-8") as f:
+                f.write(teamlib.dump_row(r))
+        acts = patrol.cleanup_zombie_issue_rows(self.board, NOW)
+        self.assertEqual([(a["action"], a["ref"], a["row_id"])
+                          for a in acts],
+                         [("closed", "ops#547", 1)])
+        rows = {r["id"]: r for r in teamlib.load_board_dir(self.board)}
+        self.assertEqual(rows[1]["state"], "done")
+        self.assertIn("patrol_closed=zombie_direct_close",
+                      rows[1]["meta"])
+        self.assertEqual(rows[2]["state"], "doing")  # 已认领不抢
+        # 幂等：再跑无动作
+        self.assertEqual(
+            patrol.cleanup_zombie_issue_rows(self.board, NOW + 60), [])
 
     def test_aggregate_row_excludes_row_categories(self):
         payload = self._payload([self._closed_finding(),
-                                 self._stale_finding(),
-                                 self._zombie_finding()])
+                                 self._stale_finding()])
         self.assertFalse(patrol.aggregate_wake(payload))
         payload["findings"].append(FINDING)
         self.assertTrue(patrol.aggregate_wake(payload))
