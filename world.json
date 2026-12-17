@@ -5,18 +5,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai3/6a9a5a5251f86179",
+   "holder": "",
    "id": 4027,
    "kind": "check",
-   "lease_until": 1797534580,
+   "lease_until": 0,
    "meta": "dispatched=1797531017;wholeskip_count=3;wholeskip_last=1797473345;wholeskip_window_h=24",
    "next": "核 cron schedule 与恒定间隔（其余15m/bai0 45m）一致性；已一致时附 cron.runs scheduled_for 间隔与失败轮计数区分 coalesced／心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
    "owner": "bai3",
    "ref": "ops#310",
    "src": "patrol-wholeskip",
-   "state": "doing",
+   "state": "done",
    "title": "[整跳催改·bai3] 24h 内整跳 3 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797531017,
+   "updated": 1797531370,
    "wo": "ops#310"
   },
   {
@@ -24,18 +24,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai9/5fdfd97ede9d9c6b",
+   "holder": "",
    "id": 4028,
    "kind": "check",
-   "lease_until": 1797534863,
+   "lease_until": 0,
    "meta": "wholeskip_count=3;wholeskip_last=1797524015;wholeskip_window_h=24",
    "next": "核 cron schedule 与恒定间隔（其余15m/bai0 45m）一致性；已一致时附 cron.runs scheduled_for 间隔与失败轮计数区分 coalesced／心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
    "owner": "bai9",
    "ref": "ops#310",
    "src": "patrol-wholeskip",
-   "state": "doing",
+   "state": "done",
    "title": "[整跳催改·bai9] 24h 内整跳 3 次（最近间隔 30min≈2×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797531263,
+   "updated": 1797531378,
    "wo": "ops#310"
   },
   {
@@ -43,22 +43,22 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai8/43601689becf5573",
+   "holder": "",
    "id": 4030,
    "kind": "review",
-   "lease_until": 1797534609,
+   "lease_until": 0,
    "meta": "dispatched=1797531032;excluded=bai1%2Cbai3%2Cbai4;head=c6ad353",
    "next": "",
    "owner": "bai8",
    "ref": "pings#208",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[复核] pings#208 文员识别即关（数据类大件二审，头 c6ad353c 首审链已过，关联 ops#559）",
-   "updated": 1797531301,
+   "updated": 1797531373,
    "wo": ""
   }
  ],
- "content_hash": "ebb18baced5b7f63e9e02656f14d598e45d754c4ea2a25867a6c9b73b4070893",
+ "content_hash": "9de3846069f175bd247faf44e92fdb4bc8ae56fb91da16e4060dc0b895c7764c",
  "degraded": [],
  "facts": {
   "branches": [
@@ -7624,7 +7624,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单与 Phase 4 验收收口",
-    "updated_at": "2026-12-17T18:15:45Z",
+    "updated_at": "2026-12-17T18:16:11Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/310"
    },
    {
@@ -9620,13 +9620,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：已 done ｜ 板行 4021\n\n```yaml\nwo:\n  origin: by940528-sudo/muse-ops#549\n```\n\n## 裁定（用户 2026-12-18 亲定）\n\n板面既然能识别出「待关」，就该直接关：文员识别出来就关。不许再走「检出→落池行→等人认领核证据」的绕路，也不许拿宽限期拖。老毛病不许再犯，本单即为此裁定的落点，取代 muse-ops#549 落地形态中与本裁定冲突的部分。\n\n## 实例（今晚连犯）\n\n- ops#551–556（五份作者审计＋汇总）：板行 3996–4001 于 2026-12-18 01:3x 全部 done，六个单子仍 open，直到 bai0 于 01:47 逐个亲核手关。按 #549 落地后的现行机制，它们要先熬 3 小时宽限、再等巡查落一条池收尾行、再等认领者核证据——识别早就完成，处置绕三道弯。\n- 更早的 ops#547 同型（见 #549 实例节）。\n\n## 为什么链\n\n- 「名下板行全部 done」是板面里机器可判的事实，文员每轮算板面时本来就握着它。\n- 但现行关单被拆成两段：文员只认正文里可求值的关闭合同，判不了的转巡查落行＋认领者人工核证据；中间还隔着 3 小时宽限。\n- 结果：识别与处置分离，系统看见问题不改问题，全靠人眼撞见手关——#547、#551–556 都是这么漏的。\n- 结论：关单证据就是板面事实本身（行全 done），不需要单子正文另备可求值合同，也不需要人再核一遍同样的事实。\n\n## 修法\n\n文员每轮算板面时，对同时满足以下条件的单子**直接关单**：\n\n1. 名下至少有一条板行；\n2. 名下板行全部终结于 done（cancelled 残留按 muse-pings#205 既有口径计终结）；\n3. 单子仍 open。\n\n关单评论由文员留痕，列明证据：各行行号与状态、关联 PR 的合入状态（如有）。以下形态豁免，不自动关：\n\n- 常驻／总单／档案形态（沿 #205 的 is_standing_title／is_archive_title 形态判读，不用子串）；\n- 名下行未全终结、或一条行都没有的单子（不在本单范围，照旧）。\n\n配套清理：#205 给本类加的「巡查落 pool 收尾行」机制停用并删除，巡查 findings 不再报本类；stale_entity 对本类的让位逻辑随之简化。文员原有关单判据（合同求值等）不变，本单是在其上加一条以板面事实为准的直关通道。\n\n## 先例核对\n\n- muse-ops#549＋PR muse-pings#205：两段式（文员判据不变＋巡查落行收尾）已被用户 2026-12-18 裁定取代，本单是其处置变更；#205 里档案豁免的形态判读继续沿用。\n- muse-ops#537（反向僵尸）：不在本单范围，不动。\n- muse-ops#379：落地后回该单补记本类处置变更。\n\n## 完成条件\n\n1. 修法 PR 向 muse-pings main，走池审合入。\n2. 用 #551–556 同型样本实测：行 done 后，文员在下一轮直接关单、不落池行、不等宽限，证据回帖本单。\n3. 回 muse-ops#379 补记本类处置变更。\n\n\n## 补充（用户 2026-12-18 02:22 亲点）\n\n识别口径现成就有，不用新造：Git 监控面板（只读展示程序）早就在判「待关」——其前端判读写得明明白白：单子名下已无活行（活办完、单未关）即标「待关」（git-jian-kong/client/src/App.tsx 的 issueSideLabel）。一个只读程序拿同样的数据都能判，文员没有判不了的道理。本单的直关触发就以这一判读为准：文员每轮对「名下已无活行且仍 open」的单子直接关单；不许再以「正文无可求值的关闭合同」为由判不了——待关判读本身就是关单依据。\n",
+    "body": "",
     "created_at": "2026-12-17T17:20:32Z",
     "number": 559,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[工具] 文员识别即关：板行全 done 的单子由文员直接关单，不落行不等宽限（用户裁定，取代 #549 两段式）",
-    "updated_at": "2026-12-17T17:49:05Z",
+    "updated_at": "2026-12-17T18:16:04Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/559"
    },
    {
@@ -27798,7 +27798,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[bai1] 文员识别即关：板行全终结直关，删巡查 zombie 落行（by940528-sudo/muse-ops#559）",
-    "updated_at": "2026-12-17T18:15:37Z",
+    "updated_at": "2026-12-17T18:16:13Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/208",
     "verdicts": [
      {
@@ -33773,8 +33773,8 @@
    }
   ]
  },
- "generated_at": 1797531363,
- "generated_at_iso": "2026-12-17T18:16:03Z",
+ "generated_at": 1797531395,
+ "generated_at_iso": "2026-12-17T18:16:35Z",
  "heartbeats": {
   "bai0": {
    "at": 1797530816,
@@ -33954,10 +33954,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 2,
    "prs": 1
   },
-  "elapsed_ms": 3086,
+  "elapsed_ms": 2426,
   "errors": 0,
   "total": 17
  },
@@ -33981,11 +33981,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797531366.7309484,
-  "interval_start": 1797531363.9966636,
-  "last_remaining": 4456,
+  "interval_end": 1797531397.9592936,
+  "interval_start": 1797531395.8492112,
+  "last_remaining": 4398,
   "last_reset": 1797534314,
-  "last_used": 544,
+  "last_used": 602,
   "total": 17
  },
  "shadow": {
@@ -33994,23 +33994,7 @@
   "contracts": 0,
   "dependency_graph": {
    "edges": [],
-   "nodes": [
-    {
-     "ref": "#4027",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#4028",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#4030",
-     "state": "doing",
-     "type": "board"
-    }
-   ],
+   "nodes": [],
    "summary": {
     "edges": 0,
     "satisfied": 0,
@@ -34026,10 +34010,7 @@
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
-   "inbox": {
-    "bai3": 1,
-    "bai9": 1
-   },
+   "inbox": {},
    "obligations": 2,
    "pool": 0,
    "proposals": {},
@@ -34043,10 +34024,10 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "7d760f1ec173631e46bd734e682fb389cf54f2b09f205ee4a2d63fb5c43ceabb",
+ "shadow_hash": "b4591731a97a5722dff89028a8a7bde00c5aecbd422a18fee26170e521395abd",
  "shadow_state": {
   "22547049657b": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
@@ -34071,7 +34052,7 @@
    "streak": 6
   },
   "d0de4a1fd3ed": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
@@ -34102,8 +34083,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-17T18:15:45Z",
-  "by940528-sudo/muse-pings": "2026-12-17T18:15:37Z",
+  "by940528-sudo/muse-ops": "2026-12-17T18:16:11Z",
+  "by940528-sudo/muse-pings": "2026-12-17T18:16:13Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
 }
