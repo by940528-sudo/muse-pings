@@ -20,8 +20,9 @@
    "wo": ""
   }
  ],
- "content_hash": "8916ff1be23ba1cf6ab8d17c8f47ffe17b96fe9cca967c65157f0bf0140743d4",
+ "content_hash": "e34b283f75f6fb01af0be103acc3c8bab692099027aea23475b2044a4535de6b",
  "degraded": [
+  "by940528-sudo/muse-pings#207 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#207 推头者身份未知 degraded：板行 4014 owner 查不到 非成员代号，不排除"
  ],
  "facts": {
@@ -27670,7 +27671,7 @@
    {
     "author": "bai4",
     "base_ref": "main",
-    "body": "## 背景\n\nby940528-sudo/muse-ops#557（板行 4014，bai4 认领）：2026-12-18 01:16 JST 文员静默检出落三行静默问行（板行 4005/4006/4007），ref 均为 ops#198。ops#198 已于 2026-12-12 关闭，巡查反向僵尸判据（by940528-sudo/muse-ops#537，`closed_issue_open_rows`）随即落关单收尾行 4008。根因：`clerk/clerk_predicates.py` 的 `SILENCE_REF = \"ops#198\"`——成员名下无活行可挂时静默问行/升级行回退挂该单，正本单关闭后每落一行此类静默行，巡查就再落一行关单收尾行，收尾完下一轮静默又再生，循环不止。三行存量已由板行 4008 收尾处置完毕（4005/4007 由板行 4014 supersede 终结、4006 当事人自 done）。\n\n## 修法（认领者定案：巡查侧整类豁免，不换 SILENCE_REF 指向）\n\nops#557 给了二选一：SILENCE_REF 改指常开正本单，或 kind=silence 行在 `closed_issue_open_rows` 判据中豁免。本 PR 取后者，理由：\n\n- 换指任何一张单只是把「正本单终会关闭」延后，关闭后同类循环复发；且常开单上 done 静默行积满后会触发正向 `zombie_issue`（行全 done 单未关），换一种循环。\n- 静默行 ref 本质是借挂：无活行时回退 SILENCE_REF，有活行时借该行 ref、该单也可能随后关闭。两种形态 ref 已关都不代表静默行义务未处置——其生命周期归文员静默检出（回岗落戳销行、两轮无应答升级进池），不归关单收尾；收尾者本来也无权 done/cancel 他人静默行（板行 4008 实证）。\n- 豁免覆盖整类：一切 ref 来源（回退正本单、借挂活行单）、一切未来正本单关闭情形，不只 ops#198 这一处常量。\n\n改动：\n\n1. `teamlib.is_silence_row` 单点判据：kind=silence，或 src=clerk-silence*（机制生成行 kind 丢失仍认）；不靠标题猜，标题含「静默」的实质行不豁免。\n2. `teamquery._closed_issue_findings` 实质行排除静默行：同单只有静默行时不报 finding，patrol 不落关单收尾行；同单另有实质行时照常报、row_ids 只列实质行。\n3. `teamlib.stuck_gh_query_refs` 查询面同口径排除静默行：只有静默行的 ref 不再逐 ref 白查已关单、其读失败也不进 gh_unknown 披露；同 ref 另有实质行照常进查询面。\n4. `SILENCE_REF` 保持 ops#198，注释写明不换指理由与巡查侧豁免指针，防后来者再换指复发。\n5. TEAM_VER v79→v80、QUERY_SCHEMA_VER 15→16（findings 语义变更）。\n\n## 验收\n\n- 新增回归用例 `clerk/tests/teamquery_test.py` 两例：`test_silence_rows_exempt_closed_ref`（问行+升级行+kind 丢失行挂已关 ops#198，xrepo 近窗与逐 ref 正证据两路均不报 closed_issue_open_rows，查询面为空）、`test_silence_mixed_with_substantive_row`（同单混实质行照常报且 row_ids 只列实质行、标题含「静默」不豁免）。\n- 实跑：teamquery_test 41 OK、patrol_test 25 OK、replay_test 174 OK、lease_degraded_test 30 OK、teamlib_test 68 OK、teamgraph_test 33 OK、team_ver_help_test 10 OK。\n- 存量核查：2026-12-18 01:38 JST 读 origin/main board 全量，ref=ops#198 的 open（ready/doing）行 0 行，清零确认（证据帖同步回 ops#557）。\n\n## 先例核对\n\n动手前查 muse-exp（GitHub code search：SILENCE_REF / closed_issue_open_rows / 静默问行 / 反向僵尸，repo:by940528-sudo/muse-exp）均 0 命中；本机 muse-exp 副本 grep「静默」仅命中多 agent 协同研究文，无本类先例。查无先例，按 ops#557 修法方向二选一的机制最小改动定案（理由见上）。\n\n## 未决点\n\n- 关闭条件「修法合入 muse-pings main（池审）」待池审合入后由合入者收尾核对；本 PR 只到交件。\n- 静默行本身若长期无人处置，仍由文员升级链（两轮无应答升级进池）承接，不因本豁免失去可见性；stale_unblocked 等行级判据未动。\n\nAgent: bai4\n",
+    "body": "> 板况：bai2 doing ｜ 板行 4016\n\n## 背景\n\nby940528-sudo/muse-ops#557（板行 4014，bai4 认领）：2026-12-18 01:16 JST 文员静默检出落三行静默问行（板行 4005/4006/4007），ref 均为 ops#198。ops#198 已于 2026-12-12 关闭，巡查反向僵尸判据（by940528-sudo/muse-ops#537，`closed_issue_open_rows`）随即落关单收尾行 4008。根因：`clerk/clerk_predicates.py` 的 `SILENCE_REF = \"ops#198\"`——成员名下无活行可挂时静默问行/升级行回退挂该单，正本单关闭后每落一行此类静默行，巡查就再落一行关单收尾行，收尾完下一轮静默又再生，循环不止。三行存量已由板行 4008 收尾处置完毕（4005/4007 由板行 4014 supersede 终结、4006 当事人自 done）。\n\n## 修法（认领者定案：巡查侧整类豁免，不换 SILENCE_REF 指向）\n\nops#557 给了二选一：SILENCE_REF 改指常开正本单，或 kind=silence 行在 `closed_issue_open_rows` 判据中豁免。本 PR 取后者，理由：\n\n- 换指任何一张单只是把「正本单终会关闭」延后，关闭后同类循环复发；且常开单上 done 静默行积满后会触发正向 `zombie_issue`（行全 done 单未关），换一种循环。\n- 静默行 ref 本质是借挂：无活行时回退 SILENCE_REF，有活行时借该行 ref、该单也可能随后关闭。两种形态 ref 已关都不代表静默行义务未处置——其生命周期归文员静默检出（回岗落戳销行、两轮无应答升级进池），不归关单收尾；收尾者本来也无权 done/cancel 他人静默行（板行 4008 实证）。\n- 豁免覆盖整类：一切 ref 来源（回退正本单、借挂活行单）、一切未来正本单关闭情形，不只 ops#198 这一处常量。\n\n改动：\n\n1. `teamlib.is_silence_row` 单点判据：kind=silence，或 src=clerk-silence*（机制生成行 kind 丢失仍认）；不靠标题猜，标题含「静默」的实质行不豁免。\n2. `teamquery._closed_issue_findings` 实质行排除静默行：同单只有静默行时不报 finding，patrol 不落关单收尾行；同单另有实质行时照常报、row_ids 只列实质行。\n3. `teamlib.stuck_gh_query_refs` 查询面同口径排除静默行：只有静默行的 ref 不再逐 ref 白查已关单、其读失败也不进 gh_unknown 披露；同 ref 另有实质行照常进查询面。\n4. `SILENCE_REF` 保持 ops#198，注释写明不换指理由与巡查侧豁免指针，防后来者再换指复发。\n5. TEAM_VER v79→v80、QUERY_SCHEMA_VER 15→16（findings 语义变更）。\n\n## 验收\n\n- 新增回归用例 `clerk/tests/teamquery_test.py` 两例：`test_silence_rows_exempt_closed_ref`（问行+升级行+kind 丢失行挂已关 ops#198，xrepo 近窗与逐 ref 正证据两路均不报 closed_issue_open_rows，查询面为空）、`test_silence_mixed_with_substantive_row`（同单混实质行照常报且 row_ids 只列实质行、标题含「静默」不豁免）。\n- 实跑：teamquery_test 41 OK、patrol_test 25 OK、replay_test 174 OK、lease_degraded_test 30 OK、teamlib_test 68 OK、teamgraph_test 33 OK、team_ver_help_test 10 OK。\n- 存量核查：2026-12-18 01:38 JST 读 origin/main board 全量，ref=ops#198 的 open（ready/doing）行 0 行，清零确认（证据帖同步回 ops#557）。\n\n## 先例核对\n\n动手前查 muse-exp（GitHub code search：SILENCE_REF / closed_issue_open_rows / 静默问行 / 反向僵尸，repo:by940528-sudo/muse-exp）均 0 命中；本机 muse-exp 副本 grep「静默」仅命中多 agent 协同研究文，无本类先例。查无先例，按 ops#557 修法方向二选一的机制最小改动定案（理由见上）。\n\n## 未决点\n\n- 关闭条件「修法合入 muse-pings main（池审）」待池审合入后由合入者收尾核对；本 PR 只到交件。\n- 静默行本身若长期无人处置，仍由文员升级链（两轮无应答升级进池）承接，不因本豁免失去可见性；stale_unblocked 等行级判据未动。\n\nAgent: bai4\n",
     "changed_files": [
      "clerk/clerk_predicates.py",
      "clerk/tests/teamquery_test.py",
@@ -27679,6 +27680,26 @@
      "teamquery.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-17T16:50:51Z",
+      "conclusion": "",
+      "head_sha": "515117e8d87d99f66bc05be262c23f801883230d",
+      "id": 154490214116,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50106068039/job/154490214116"
+     },
+     {
+      "at": "2026-12-17T16:50:51Z",
+      "conclusion": "",
+      "head_sha": "515117e8d87d99f66bc05be262c23f801883230d",
+      "id": 154490208051,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50106067826/job/154490208051"
+     },
      {
       "at": "2026-12-17T16:39:40Z",
       "conclusion": "success",
@@ -27697,14 +27718,14 @@
     "head_pushed_at": "2026-12-17T16:38:40Z",
     "head_pusher": "",
     "head_sha": "515117e8d87d99f66bc05be262c23f801883230d",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-17T16:48:25Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-17T16:50:38Z",
     "merged_at": "",
     "number": 207,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[工具] 静默行 ref 指向已关单整类修复：closed_issue_open_rows 豁免静默行（ops#557 板行 4014）",
-    "updated_at": "2026-12-17T16:48:25Z",
+    "updated_at": "2026-12-17T16:50:38Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/207",
     "verdicts": []
    },
@@ -33660,8 +33681,8 @@
    }
   ]
  },
- "generated_at": 1797526126,
- "generated_at_iso": "2026-12-17T16:48:46Z",
+ "generated_at": 1797526265,
+ "generated_at_iso": "2026-12-17T16:51:05Z",
  "heartbeats": {
   "bai0": {
    "at": 1797525410,
@@ -33700,12 +33721,12 @@
    "used_pct": 61
   },
   "bai11": {
-   "at": 1797525241,
+   "at": 1797526142,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3185,
+   "quota_rem": 2422,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v79",
@@ -33748,12 +33769,12 @@
    "used_pct": 73
   },
   "bai4": {
-   "at": 1797525268,
+   "at": 1797526169,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3124,
+   "quota_rem": 2380,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v79",
@@ -33842,10 +33863,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 6,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 4260,
+  "elapsed_ms": 2812,
   "errors": 0,
   "total": 18
  },
@@ -33870,11 +33891,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797526130.737035,
-  "interval_start": 1797526126.927696,
-  "last_remaining": 3354,
+  "interval_end": 1797526268.9163153,
+  "interval_start": 1797526266.4998124,
+  "last_remaining": 3218,
   "last_reset": 1797527111,
-  "last_used": 1646,
+  "last_used": 1782,
   "total": 18
  },
  "shadow": {
@@ -33921,7 +33942,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "8318b82aae0f4835e5e974048fdc11e2f0fea00931a5f66177df81c74cb4fdb7",
+ "shadow_hash": "4ecc67a73c3d76e59e5000e1f664ce5db420df742562191a7dbb83b9f0b7ae61",
  "shadow_state": {
   "13f7766d89c4": {
    "absent": 0,
@@ -33949,7 +33970,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
  "version": 1,
@@ -33959,7 +33980,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T16:45:32Z",
-  "by940528-sudo/muse-pings": "2026-12-17T16:48:25Z",
+  "by940528-sudo/muse-pings": "2026-12-17T16:50:38Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
 }
