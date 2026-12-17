@@ -53,6 +53,9 @@ def ref_status(api, ref):
     """单实体状态：{state, title, first_line, head, merged, is_pr,
     closed_at}；
     读不到返回 None（调用方标 unknown，不许渲染成无问题）。
+    PR 的第二请求（pulls）失败/超时同样返回 None：merged/head
+    未读到不许用 issues 的 state 拼半成品冒充已读（板行 3832
+    首审必改 3，pings#201 评论 7790558909）。
     读法与 team.fetch_ref_status 原实现一致（issues 端点判 PR、
     再补 pulls 取头与合入），team 现有调用点已改转调本函数。"""
     tgt = ref_target(ref)
@@ -75,11 +78,12 @@ def ref_status(api, ref):
         try:
             ps, pdata = api("GET", repo, f"pulls/{num}")
         except Exception:
-            ps, pdata = None, None
-        if ps == 200 and isinstance(pdata, dict):
-            out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
-            out["merged"] = bool(pdata.get("merged"))
-            out["state"] = pdata.get("state")
+            return None
+        if ps != 200 or not isinstance(pdata, dict):
+            return None
+        out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
+        out["merged"] = bool(pdata.get("merged"))
+        out["state"] = pdata.get("state")
     return out
 
 
@@ -268,6 +272,15 @@ def xrepo_snapshot(api, now=None):
     issue_bodies, issue_states, error?, degraded[]}}）。"""
     xrepos = _load("xrepos_mod_ghread", os.path.join("clerk", "xrepos.py"))
     return xrepos.XRepoSource(api).build_snapshot(now=now)
+
+
+def xrepo_open_snapshot(api, deadline=None, progress=None):
+    """open 列表轻快照（xrepos.XRepoSource.build_open_snapshot
+    唯一实现，只转调；by940528-sudo/muse-ops#379 板行 3832）。
+    供只消费 open 面的查询面用，deadline/progress 语义同实现。"""
+    xrepos = _load("xrepos_mod_ghread", os.path.join("clerk", "xrepos.py"))
+    return xrepos.XRepoSource(api).build_open_snapshot(
+        deadline=deadline, progress=progress)
 
 
 def branch_pushed_at(api, branch, ref=""):

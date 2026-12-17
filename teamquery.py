@@ -14,6 +14,7 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=13（by940528-sudo/muse-ops#379 板行 3832）：stuck 时延预算降级，disclosures 新增 unknown_segments（预算耗尽/在途超时未读段清单，含本地 ages 段）/budget_sec/elapsed_sec/xrepo_degraded；逐 ref 查询面走 teamlib.stuck_gh_query_refs 全 kind（不打掉反向僵尸）；字段只增。
 # QUERY_SCHEMA_VER=12（by940528-sudo/muse-ops#537 板行 3830）：stuck findings 新增 closed_issue_open_rows 类（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行）；stale_unblocked 接 patrol 按行自动落检查行（不再只进聚合巡查行）；板侧 finding 增 ref 字段。
 # QUERY_SCHEMA_VER=11（by940528-sudo/muse-ops#526 板行 3780）：广播行 24h 预期等待窗删除，落行后下一轮即报 ready_unclaimed，expected_waiting 恒空（字段保留）、broadcast_deadline 撤。
 # QUERY_SCHEMA_VER=10（by940528-sudo/muse-ops#526 板行 3707）：等待期功能删除，stuck 撤 long_pure_wait 类、expected_waiting 只剩广播行项（无 not_before 字段）。
@@ -724,7 +725,9 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
 
 
 
-def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None):
+def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
+                 unknown_segments=None, budget_sec=None,
+                 elapsed_sec=None):
     """板侧谓词（teamgraph）＋GitHub 侧三类（板与 GitHub 打架、
     僵尸单 zombie_issue、反向僵尸 closed_issue_open_rows）拼合。
     open PR 待审/返工/复审由 derive
@@ -761,6 +764,18 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None):
         error_repos = [k for k, v in xrepo.items() if "error" in v]
         if error_repos:
             out["disclosures"]["xrepo_error_repos"] = error_repos
+        degraded = [f"{k}: {d}" for k, v in xrepo.items()
+                    for d in (v.get("degraded") or ())]
+        if degraded:
+            out["disclosures"]["xrepo_degraded"] = degraded
+    # 时延预算降级披露（ops#379 板行 3832）：预算耗尽未读的段
+    # 列 unknown_segments，恒 present（空＝全段读完）；budget/
+    # elapsed 供消费方核时延。读不到不当干净。
+    out["disclosures"]["unknown_segments"] = list(unknown_segments or ())
+    if budget_sec is not None:
+        out["disclosures"]["budget_sec"] = budget_sec
+    if elapsed_sec is not None:
+        out["disclosures"]["elapsed_sec"] = round(elapsed_sec, 1)
     if gh_by_ref is not None:
         # gh_unknown 按实际查询面计数（板行 3847 一审必改）：
         # 与 cmd_stuck 共用 teamlib.stuck_gh_query_refs 单一
@@ -824,11 +839,19 @@ _STUCK_LABEL = {
 }
 
 
-def fmt_stuck(res):
+def fmt_stuck(res, local_only=False):
+    unknown = (res.get("disclosures") or {}).get("unknown_segments") or []
     if not res["findings"]:
-        lines = ["无卡住项（板侧＋GitHub 侧都干净）"]
+        if local_only:
+            lines = ["[本地板面段] 无卡住项（跨仓段进行中）"]
+        elif unknown:
+            lines = ["无已确认卡住项（有段 unknown，未读不当干净，见下）"]
+        else:
+            lines = ["无卡住项（板侧＋GitHub 侧都干净）"]
     else:
-        lines = [f"卡住 {res['count']} 项："]
+        head = "[本地板面段] " if local_only else ""
+        tail = "（跨仓段进行中）" if local_only else ""
+        lines = [f"{head}卡住 {res['count']} 项{tail}："]
         for f in res["findings"]:
             label = _STUCK_LABEL.get(f["category"], f["category"])
             since = (f"（自 {_fmt_ts(f['since'])} 起）"
@@ -852,7 +875,13 @@ def fmt_stuck(res):
     if d.get("xrepo_error_repos"):
         lines.append(f"⚠ 跨仓快照失败的仓：{d['xrepo_error_repos']}"
                      "（这些仓的 PR 无行检查本轮缺省）")
-    lines.append("（只报告不处置：补行/改派/关单请走原命令，评论不承载义务）")
+    if d.get("xrepo_degraded"):
+        lines.append(f"⚠ 跨仓列表降级：{d['xrepo_degraded']}")
+    if unknown:
+        lines.append(f"⚠ 时延预算内未读完，{len(unknown)} 段 "
+                     f"unknown（未读不当干净）：{unknown}")
+    if not local_only:
+        lines.append("（只报告不处置：补行/改派/关单请走原命令，评论不承载义务）")
     return lines
 
 
