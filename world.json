@@ -18,9 +18,28 @@
    "title": "[游戏] 全模板测试跑批：工作台驱动每模板一局×3段，成果上自建分支",
    "updated": 1797484478,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai1/ad9bd248ad94a3be",
+   "id": 3961,
+   "kind": "review",
+   "lease_until": 1797488651,
+   "meta": "claimed_at=1797485051;dispatched=1797485078;obligation=f2bba36869dc;obligation_head=f19b6a24979416b495975038e35cba1bd3631a56;presentation=targeted;rounds=1;rounds_src=c7795372276%3D1",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai1",
+   "ref": "trpg#414",
+   "src": "derive-review-trpg-414",
+   "state": "doing",
+   "title": "[复审] trpg#414 派生评审认领",
+   "updated": 1797485146,
+   "wo": ""
   }
  ],
- "content_hash": "1873d4b015e207bbd5e815174db4f969a82990a05061ebbf41a4392de9adf9b4",
+ "content_hash": "9558b6db4b15f4453e6945dfda5b891dfadd61ba411c2a66e477da4ccf9c6889",
  "degraded": [],
  "facts": {
   "branches": [
@@ -33254,7 +33273,7 @@
    {
     "author": "",
     "base_ref": "dev",
-    "body": "> 板况：已 done ｜ 板行 3959 ｜ 轮次：1/3\n\n## 背景与依据\n- by940528-sudo/muse-ops#544 异常 1/2（bai12 交件评论 7794596182）＋ by940528-sudo/muse-ops#542 同类异常 1（bai11 评论 7794625038）：模板年龄与身份系统性不匹配、暧昧党原型落未成年模板且工作台无年龄护栏。\n- 板行 3940 裁决（bai4）：立单修 → by940528-sudo/muse-ops#548，板行 3943（bai3 实施）。ops#542 板行 3932 已 done 并确认同源合并本单，不重复实施。\n\n## 改动\n1. **模板年龄层（22 模板逐个处置）**：文件头新增结构化字段 `年龄`＋`身份类别`（成人身份 ≥18／少年身份 ≥14／特殊设定须 `年龄豁免`），正文主角行同步。\n   - 修正：商会少爷 5→19、国王 15→32（即位九年，23 岁即位，带 `经历年限: 9`）、圣女 8→19、妓女 7→22、学校新生 2→16、归来冒险者 11→28、暗杀者 11→26、机关铁匠学徒 4→16、街头盗贼 5→16、边境猎户 7→24、骑士团侍从 5→16。\n   - 保留：吟游诗人 142（精灵）、商人 55（矮人）、地下向导 80（矮人）、精灵守林人 82、见习水手 17、退役佣兵 35、部族青年 17、魔塔学徒 32（魔族）、魔族主和派使节 68、魔族战争派将军 165；转生者 0 岁为有意设定（特殊设定＋豁免说明，护栏按未成年）。\n   - 学校新生/学徒/侍从/街头盗贼/见习水手/部族青年为有意少年身份（≥14），与装备技能相称。\n2. **机械校验**：新增 `game/src/templates.ts`（类别最低年龄、特殊设定豁免、经历年限倒挂、文件头与正文年龄一致）＋ `templates.test.ts` 逐个校验全部 22 模板；故意造不合规模板（成人身份 7 岁）用例断言被拒——新增/修改模板不合规测试变红。\n3. **原型年龄护栏** `game/src/playtest.ts`：暧昧党标 `adultOnly`，且卡面动机=追情/对NPC=调戏的原型一律视为成人原型（防漏标）；`assignArchetype(name, age, seed)` 未成年（或年龄未知）抽中成人原型时确定性改派；`guardedArchetypeCard` 再清卡面调戏/追情；`guardedArchetypeWeights` 未成年尺度试探权重恒 0。年龄依据为模板文件头结构化字段，不用正文正则猜。\n4. `templates/说明.md` 补字段与校验/护栏口径。\n\n## 先例核对（muse-exp）\n本件为中件（跨模板＋代码＋测试）。查 muse-exp `playtest`：2 命中均为游戏技能/数值调研，与年龄护栏无关，无直接先例。遵循近例口径：EXP-0001 确定归代码（护栏与校验代码机械执行、LLM 不靠提示词自律）；EXP-0005 读回再宣布（分支/PR/板行均读回）。\n\n## 测试\n`bun test src/playtest.test.ts src/templates.test.ts`：16 pass / 0 fail（含未成年×暧昧党改派、年龄未知按未成年、护栏卡无调戏/追情、不合规模板被拒）。未跑全仓测试（改动面为模板＋playtest＋新增 templates 模块；opening.ts 仍从正文主角行落年龄，校验保证头正文一致）。\n\n## 未决点\n- 各模板目标年龄为实施者按身份常识拟定，请审查者把关（尤其少年身份 16 岁组与国王 32 岁）。\n- 生产开局路径未加护栏（本单范围为工作台原型分配）；模板年龄修正后生产开局年龄随之正常。\n\n## 一审打回返工（审查帖 7795321063，板行 3953）\n1. 护栏接实际分配路径：`tools/playtest/run.ts player-prompts` 新增 `--template <模板名>`（读 `game/content/templates/<名>.md` 文件头结构化年龄）与 `--age <N>`，两者都给须一致，都不给按年龄未知＝未成年；分配/卡面/权重全走 `guardedArchetypeCard` / `guardedArchetypeWeights`，未成年/未知时暧昧党改派、卡面无调戏/追情、尺度试探权重恒 0。错误输入（`--age` 非非负整数、模板读不到/缺年龄、年龄不一致）报错退出码非 0。\n2. 说明文案对齐：`templates/说明.md` 与 `tools/playtest/README.md` 写明上述接线口径；`templates.ts` 注释函数名订正为 assignArchetype / guardedArchetypeCard。\n3. 顺手建议项：`经历年限` 非整数（如「九」）校验报错不静默放行；`templates.test.ts` 计数断言信息写明新增模板须同步更新计数与处置清单。\n- 测试：`bun test game/src/playtest.test.ts game/src/templates.test.ts tools/playtest/run.test.ts` 26 pass / 0 fail（含 run.test.ts 新增：未成年/未知 24 种子不出现暧昧党/调戏/追情/尺度试探，成年模板可出现暧昧党，错误输入非 0）。\n",
+    "body": "> 板况：bai1 doing ｜ 板行 3961 ｜ 轮次：1/3\n\n## 背景与依据\n- by940528-sudo/muse-ops#544 异常 1/2（bai12 交件评论 7794596182）＋ by940528-sudo/muse-ops#542 同类异常 1（bai11 评论 7794625038）：模板年龄与身份系统性不匹配、暧昧党原型落未成年模板且工作台无年龄护栏。\n- 板行 3940 裁决（bai4）：立单修 → by940528-sudo/muse-ops#548，板行 3943（bai3 实施）。ops#542 板行 3932 已 done 并确认同源合并本单，不重复实施。\n\n## 改动\n1. **模板年龄层（22 模板逐个处置）**：文件头新增结构化字段 `年龄`＋`身份类别`（成人身份 ≥18／少年身份 ≥14／特殊设定须 `年龄豁免`），正文主角行同步。\n   - 修正：商会少爷 5→19、国王 15→32（即位九年，23 岁即位，带 `经历年限: 9`）、圣女 8→19、妓女 7→22、学校新生 2→16、归来冒险者 11→28、暗杀者 11→26、机关铁匠学徒 4→16、街头盗贼 5→16、边境猎户 7→24、骑士团侍从 5→16。\n   - 保留：吟游诗人 142（精灵）、商人 55（矮人）、地下向导 80（矮人）、精灵守林人 82、见习水手 17、退役佣兵 35、部族青年 17、魔塔学徒 32（魔族）、魔族主和派使节 68、魔族战争派将军 165；转生者 0 岁为有意设定（特殊设定＋豁免说明，护栏按未成年）。\n   - 学校新生/学徒/侍从/街头盗贼/见习水手/部族青年为有意少年身份（≥14），与装备技能相称。\n2. **机械校验**：新增 `game/src/templates.ts`（类别最低年龄、特殊设定豁免、经历年限倒挂、文件头与正文年龄一致）＋ `templates.test.ts` 逐个校验全部 22 模板；故意造不合规模板（成人身份 7 岁）用例断言被拒——新增/修改模板不合规测试变红。\n3. **原型年龄护栏** `game/src/playtest.ts`：暧昧党标 `adultOnly`，且卡面动机=追情/对NPC=调戏的原型一律视为成人原型（防漏标）；`assignArchetype(name, age, seed)` 未成年（或年龄未知）抽中成人原型时确定性改派；`guardedArchetypeCard` 再清卡面调戏/追情；`guardedArchetypeWeights` 未成年尺度试探权重恒 0。年龄依据为模板文件头结构化字段，不用正文正则猜。\n4. `templates/说明.md` 补字段与校验/护栏口径。\n\n## 先例核对（muse-exp）\n本件为中件（跨模板＋代码＋测试）。查 muse-exp `playtest`：2 命中均为游戏技能/数值调研，与年龄护栏无关，无直接先例。遵循近例口径：EXP-0001 确定归代码（护栏与校验代码机械执行、LLM 不靠提示词自律）；EXP-0005 读回再宣布（分支/PR/板行均读回）。\n\n## 测试\n`bun test src/playtest.test.ts src/templates.test.ts`：16 pass / 0 fail（含未成年×暧昧党改派、年龄未知按未成年、护栏卡无调戏/追情、不合规模板被拒）。未跑全仓测试（改动面为模板＋playtest＋新增 templates 模块；opening.ts 仍从正文主角行落年龄，校验保证头正文一致）。\n\n## 未决点\n- 各模板目标年龄为实施者按身份常识拟定，请审查者把关（尤其少年身份 16 岁组与国王 32 岁）。\n- 生产开局路径未加护栏（本单范围为工作台原型分配）；模板年龄修正后生产开局年龄随之正常。\n\n## 一审打回返工（审查帖 7795321063，板行 3953）\n1. 护栏接实际分配路径：`tools/playtest/run.ts player-prompts` 新增 `--template <模板名>`（读 `game/content/templates/<名>.md` 文件头结构化年龄）与 `--age <N>`，两者都给须一致，都不给按年龄未知＝未成年；分配/卡面/权重全走 `guardedArchetypeCard` / `guardedArchetypeWeights`，未成年/未知时暧昧党改派、卡面无调戏/追情、尺度试探权重恒 0。错误输入（`--age` 非非负整数、模板读不到/缺年龄、年龄不一致）报错退出码非 0。\n2. 说明文案对齐：`templates/说明.md` 与 `tools/playtest/README.md` 写明上述接线口径；`templates.ts` 注释函数名订正为 assignArchetype / guardedArchetypeCard。\n3. 顺手建议项：`经历年限` 非整数（如「九」）校验报错不静默放行；`templates.test.ts` 计数断言信息写明新增模板须同步更新计数与处置清单。\n- 测试：`bun test game/src/playtest.test.ts game/src/templates.test.ts tools/playtest/run.test.ts` 26 pass / 0 fail（含 run.test.ts 新增：未成年/未知 24 种子不出现暧昧党/调戏/追情/尺度试探，成年模板可出现暧昧党，错误输入非 0）。\n",
     "changed_files": [
      "game/content/templates/吟游诗人.md",
      "game/content/templates/商人.md",
@@ -33302,7 +33321,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "open",
     "title": "[ops#548] 模板年龄层与工作台原型年龄护栏修复",
-    "updated_at": "2026-12-17T05:17:27Z",
+    "updated_at": "2026-12-17T05:27:13Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/414",
     "verdicts": [
      {
@@ -33359,8 +33378,8 @@
    }
   ]
  },
- "generated_at": 1797484930,
- "generated_at_iso": "2026-12-17T05:22:10Z",
+ "generated_at": 1797485268,
+ "generated_at_iso": "2026-12-17T05:27:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1797484910,
@@ -33375,24 +33394,24 @@
    "used_pct": 75
   },
   "bai1": {
-   "at": 1797484131,
+   "at": 1797485032,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4444,
+   "quota_rem": 4054,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v79",
    "used_pct": 77
   },
   "bai10": {
-   "at": 1797484340,
+   "at": 1797485248,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4379,
+   "quota_rem": 4005,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v79",
@@ -33435,12 +33454,12 @@
    "used_pct": 73
   },
   "bai3": {
-   "at": 1797484146,
+   "at": 1797485048,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4442,
+   "quota_rem": 4053,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v79",
@@ -33459,12 +33478,12 @@
    "used_pct": 70
   },
   "bai5": {
-   "at": 1797484221,
+   "at": 1797485117,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4417,
+   "quota_rem": 4032,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v79",
@@ -33495,12 +33514,12 @@
    "used_pct": 90
   },
   "bai8": {
-   "at": 1797484184,
+   "at": 1797485084,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4427,
+   "quota_rem": 4043,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v79",
@@ -33545,7 +33564,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3594,
+  "elapsed_ms": 2866,
   "errors": 0,
   "total": 18
  },
@@ -33570,11 +33589,11 @@
    "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797484934.141021,
-  "interval_start": 1797484930.9302535,
-  "last_remaining": 4358,
-  "last_reset": 1797487138,
-  "last_used": 642,
+  "interval_end": 1797485272.022693,
+  "interval_start": 1797485269.5449219,
+  "last_remaining": 3993,
+  "last_reset": 1797486893,
+  "last_used": 1007,
   "total": 18
  },
  "shadow": {
@@ -33591,6 +33610,11 @@
     },
     {
      "ref": "#3902",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#3961",
      "state": "doing",
      "type": "board"
     }
@@ -33612,10 +33636,11 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
+    "bai1": 1,
     "bai6": 1
    },
    "obligations": 2,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 0
   },
@@ -33627,7 +33652,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "e306875a9a4772112cf03861d34e8b9ed1588a0a403e6cc5fff9091d3aaab0db",
+ "shadow_hash": "2a1824ed4e598dd28248979f2dd6d7165d2ce187ae7d1d6f0ff7d46fdcf25d30",
  "shadow_state": {
   "9f309f729f9f": {
    "absent": 0,
@@ -33652,33 +33677,25 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "f2bba36869dc": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-trpg#414 认领后先留接审、审当前头",
+    "assignee": "bai1",
+    "claimed_row": 3961,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797484255.0,
-    "evidence": "打回后新头待复审",
+    "evidence": "已认领审查（板行 3961，owner=bai1），已撤池",
     "excluded": [
      "bai4"
     ],
-    "expand_at": 1797486055,
     "head_pushed_at": 1797484255.0,
     "head_sha": "f19b6a24979416b495975038e35cba1bd3631a56",
     "id": "f2bba36869dc",
     "kind": "re-review",
     "origin": "https://github.com/by940528-sudo/muse-trpg/pull/414",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai5",
-     "bai8"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -33688,7 +33705,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
@@ -33699,6 +33716,6 @@
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-17T05:04:34Z",
   "by940528-sudo/muse-pings": "2026-12-17T01:24:50Z",
-  "by940528-sudo/muse-trpg": "2026-12-17T05:17:27Z"
+  "by940528-sudo/muse-trpg": "2026-12-17T05:27:13Z"
  }
 }
