@@ -330,5 +330,126 @@ class StaleEntityRowTest(unittest.TestCase):
         self.assertIn("stale_entity×1", reasons[0])
 
 
+class ClosedIssueStaleRowTest(unittest.TestCase):
+    """反向僵尸收尾行＋行级久未动检查行（ops#537）：按单/按行
+    落 pool 行、src/meta 机读标记、幂等、消解自动收尾、聚合行
+    不重复。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.board = os.path.join(self.tmp.name, "board")
+        self.arch = os.path.join(self.tmp.name, "board-archive")
+        os.makedirs(self.board)
+        os.makedirs(self.arch)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _payload(self, findings, **kw):
+        payload = {"count": len(findings), "disclosures": {},
+                   "findings": findings}
+        payload.update(kw)
+        return payload
+
+    def _closed_finding(self):
+        return {"category": "closed_issue_open_rows", "row_id": 1497,
+                "row_ids": [1497, 1500], "owner": "pool",
+                "ref": "ops#310", "entity_title": "总单",
+                "waiting_on": "ops#310 已 closed 但名下仍有 2 行 open",
+                "since": NOW - 86400, "action": "逐行判 done/cancel"}
+
+    def _stale_finding(self):
+        return {"category": "stale_unblocked", "row_id": 7,
+                "owner": "bai6", "ref": "ops#537",
+                "waiting_on": "#7 无未满足前置超 3 小时未动",
+                "since": NOW - 4 * 3600, "action": "认领推进"}
+
+    def test_closed_issue_row_add_exists_close(self):
+        payload = self._payload([self._closed_finding()])
+        acts = patrol.apply_closed_issue_rows(
+            self.board, self.arch, payload, NOW)
+        self.assertEqual([(a["action"], a["ref"]) for a in acts],
+                         [("added", "ops#310")])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual((r["owner"], r["kind"], r["state"], r["ref"]),
+                         ("pool", "check", "ready", "ops#310"))
+        self.assertEqual(r["src"], "patrol-closed-issue:ops#310")
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["closed_issue"], "1")
+        self.assertEqual(meta["closed_ref"], "ops#310")
+        self.assertEqual(meta["open_row_ids"], "1497,1500")
+        self.assertEqual(meta["detected_at"], str(NOW))
+        self.assertIn("[关单收尾]", r["title"])
+        self.assertIn("done/cancel", r["title"])
+        self.assertIn("回帖", r["title"])
+        self.assertIn("【点名推进义务】", r["title"])
+        # 幂等不重落
+        acts = patrol.apply_closed_issue_rows(
+            self.board, self.arch, payload, NOW + 1800)
+        self.assertEqual([a["action"] for a in acts], ["exists"])
+        self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
+        # 逐 ref 读失败轮不收尾（板行 3847 一审必改：窗外老
+        # 关单只靠逐 ref 证据，gh_unknown 时 findings 为空
+        # 不等于已消解）
+        unk = self._payload([], disclosures={"gh_unknown_refs": 1})
+        self.assertEqual(patrol.apply_closed_issue_rows(
+            self.board, self.arch, unk, NOW + 3600), [])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual(r["state"], "ready")
+        # xrepo 读失败轮不收尾（读不到不当已消解）
+        err = self._payload(
+            [], disclosures={"xrepo_error_repos": ["muse-ops"]})
+        self.assertEqual(patrol.apply_closed_issue_rows(
+            self.board, self.arch, err, NOW + 3600), [])
+        # 消解后自动收尾未认领行
+        acts = patrol.apply_closed_issue_rows(
+            self.board, self.arch, self._payload([]), NOW + 3600)
+        self.assertEqual([a["action"] for a in acts], ["closed"])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual(r["state"], "done")
+        self.assertIn("patrol_closed=closed_rows_resolved", r["meta"])
+
+    def test_stale_row_row_add_exists_close(self):
+        payload = self._payload([self._stale_finding()])
+        acts = patrol.apply_stale_row_rows(
+            self.board, self.arch, payload, NOW)
+        self.assertEqual([(a["action"], a["ref"]) for a in acts],
+                         [("added", "7")])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual((r["owner"], r["kind"], r["state"], r["ref"]),
+                         ("pool", "check", "ready", "ops#537"))
+        self.assertEqual(r["src"], "patrol-stale-row:7")
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["stale_row"], "1")
+        self.assertEqual(meta["stale_row_id"], "7")
+        self.assertEqual(meta["detected_at"], str(NOW))
+        self.assertIn("[行级久未动检查]", r["title"])
+        self.assertIn("#7", r["title"])
+        self.assertIn("【点名推进义务】", r["title"])
+        acts = patrol.apply_stale_row_rows(
+            self.board, self.arch, payload, NOW + 1800)
+        self.assertEqual([a["action"] for a in acts], ["exists"])
+        # 行级板侧判据：xrepo 读失败不挡消解收尾
+        err = self._payload(
+            [], disclosures={"xrepo_error_repos": ["muse-ops"]})
+        acts = patrol.apply_stale_row_rows(
+            self.board, self.arch, err, NOW + 3600)
+        self.assertEqual([a["action"] for a in acts], ["closed"])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertIn("patrol_closed=stale_row_resolved", r["meta"])
+
+    def test_aggregate_row_excludes_row_categories(self):
+        payload = self._payload([self._closed_finding(),
+                                 self._stale_finding()])
+        self.assertFalse(patrol.aggregate_wake(payload))
+        payload["findings"].append(FINDING)
+        self.assertTrue(patrol.aggregate_wake(payload))
+        # decide 仍唤醒（检查行已落池，退出码非空）
+        wake, reasons = patrol.decide(
+            self._payload([self._closed_finding()]))
+        self.assertTrue(wake)
+        self.assertIn("closed_issue_open_rows×1", reasons[0])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

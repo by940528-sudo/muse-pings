@@ -138,7 +138,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
-QUERY_SCHEMA_VER = 11    # 11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 12    # 12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -343,7 +343,15 @@ def obligation_in_next_pool(ob):
 
 def obligation_in_inbox(ob):
     """本人收件箱派生呈现判据：work/degraded 无 assignee 不进
-    收件箱（裁定细则 1），close/stale-lease 机器动作不进。"""
+    收件箱（裁定细则 1），close/stale-lease 机器动作不进。
+    例外：广播逐人份额义务（kind=work、subtype=
+    broadcast-share:<本人>、assignee 定向，板行 3831）进
+    本人收件箱——板行面只列缺席名单，份额义务须送达本人
+    才不靠巡查催办。"""
+    if (ob or {}).get("kind") == "work" and str(
+            (ob or {}).get("subtype") or "").startswith(
+            "broadcast-share:") and (ob or {}).get("assignee"):
+        return True
     route = obligation_route(ob)
     return bool(route) and route["inbox"]
 
@@ -755,17 +763,70 @@ def is_broadcast_obligation(ob):
                          "meta": meta if isinstance(meta, str) else ""})
 
 
+def _member_list(value):
+    """meta 逗号名单 -> 去重、形状合法、成员序的代号列表。"""
+    out = []
+    for x in str(value or "").split(","):
+        x = x.strip()
+        if x and re.fullmatch(MEMBER_SHAPE, x) and x not in out:
+            out.append(x)
+    return sorted(out, key=member_sort_key)
+
+
+def broadcast_roster(row):
+    """广播行名册快照（板行 3831，ops#379 方案 A）：落行时
+    meta roster=baiN,... 冻结应办份额集合，后入队者不在名册
+    内不被追溯义务、离队/缺席走豁免留痕。存量无 roster 行
+    返回 []（旧口径，不凭现算成员追溯造义务防死锁）。"""
+    return _member_list(parse_meta(
+        (row or {}).get("meta") or "").get("roster", ""))
+
+
+def broadcast_shares_done(row):
+    """已机读登记的份额（meta shares_done，team share 自记）与
+    已豁免份额（meta shares_waived，team share --waive 带理由
+    链接留痕）合并集；只认名册内成员，名册外残留不算齐。"""
+    meta = parse_meta((row or {}).get("meta") or "")
+    roster = set(broadcast_roster(row))
+    done = set(_member_list(meta.get("shares_done", "")))
+    waived = set(_member_list(meta.get("shares_waived", "")))
+    return sorted((done | waived) & roster, key=member_sort_key)
+
+
+def broadcast_missing(row):
+    """名册内尚未登记份额/豁免的成员（关行机械判据与逐人
+    份额义务、巡查缺席名单共用唯一判据）。无名册返回 []，
+    与 broadcast_roster 的存量旧口径一致。"""
+    done = set(broadcast_shares_done(row))
+    return [m for m in broadcast_roster(row) if m not in done]
+
+
 def broadcast_claim_block(row, close_broadcast=False):
-    """广播行 claim 硬拒判据（板行 3597）：广播行按设计不认领，
-    默认 claim 硬拒并明示关行路径；全员齐后在场者显式
-    --close-broadcast 才放行认领关行。team claim 板行号与
-    claim <ref> 认领既有广播行共用。非广播行/带 flag 返回
-    None。"""
-    if close_broadcast or not is_broadcast(row):
+    """广播行 claim 硬拒判据（板行 3597＋3831）：广播行按设计
+    不认领，默认 claim 硬拒并明示份额登记路径；带
+    --close-broadcast 时，带名册行须名册份额全登记/豁免
+    （broadcast_missing 为空）才放行关行，未齐硬拒并列缺席
+    名单——关行不再靠回帖人工对账。存量无名册行维持旧口径
+    （显式 flag 即放行），不追溯锁死。team claim 板行号与
+    claim <ref> 认领既有广播行共用。非广播行返回 None。"""
+    if not is_broadcast(row):
         return None
-    return (f"#{(row or {}).get('id')} 广播行勿认领、全员齐后带"
-            "显式 flag 关行（team claim --close-broadcast "
-            f"{(row or {}).get('id')}）：claim 拒绝、行状态不变")
+    rid = (row or {}).get("id")
+    missing = broadcast_missing(row)
+    if close_broadcast:
+        if not missing:
+            return None
+        return (f"#{rid} 广播行份额未齐、拒绝关行：缺席 "
+                f"{'、'.join(missing)}（本人办完回帖后 "
+                f"team share {rid} --evidence <回帖链接> 自记"
+                "份额；确需豁免缺席者 team share "
+                f"{rid} --waive <代号> --reason <裁定/说明链接>"
+                " 留痕）：claim 拒绝、行状态不变")
+    hint = (f"，缺席 {'、'.join(missing)}" if missing else "")
+    return (f"#{rid} 广播行勿认领{hint}：本人份额办完回帖后 "
+            f"team share {rid} --evidence <回帖链接> 自记；"
+            "全员齐后带显式 flag 关行（team claim "
+            f"--close-broadcast {rid}）：claim 拒绝、行状态不变")
 
 
 def hold_reason(row):
@@ -789,6 +850,38 @@ STALE_UNBLOCKED_SEC = 3 * 3600
 # 检查行）。与行级 stale_unblocked 同值不同对象，分开命名防
 # 改一处误伤另一处；判据单一正本在此，teamquery/patrol 共用。
 STALE_ENTITY_SEC = 3 * 3600
+# 巡查自动落行 src 前缀（机读标记单一正本，teamquery 判读/
+# teamgraph 板侧判据/patrol 落行共用，by940528-sudo/muse-ops#537
+# 板行 3830）：巡查机制行本身不算实质行——不触发反向僵尸
+# （收尾行 ref 正是已关单）、不触发 stale_unblocked（检查行
+# ready 无阻塞，超 3 小时自触发会叠行套娃），各有自动收尾
+# 生命周期。采集器按前缀＋meta.detected_at 按小时复算件数。
+STALE_ENTITY_SRC_PREFIX = "patrol-stale-entity:"
+CLOSED_ISSUE_SRC_PREFIX = "patrol-closed-issue:"
+STALE_ROW_SRC_PREFIX = "patrol-stale-row:"
+PATROL_SRC_PREFIXES = ("patrol-stuck", STALE_ENTITY_SRC_PREFIX,
+                       CLOSED_ISSUE_SRC_PREFIX,
+                       STALE_ROW_SRC_PREFIX, "patrol-wholeskip")
+
+
+def is_patrol_row(row):
+    """行是否为巡查自动落的机制行（src 前缀判读，见上）。"""
+    return (row.get("src") or "").startswith(PATROL_SRC_PREFIXES)
+
+
+def stuck_gh_query_refs(rows):
+    """team stuck 逐 ref 查询面单一正本（板行 3847 一审必改）：
+    ready/doing 实质行全 kind 的 ref 去重排序，排除巡查机制行
+    （ref 正是已关单/检查对象）与 cancelled 行（已终结）。
+    cmd_stuck 按此清单逐 ref 查状态，teamquery.stuck_result 按
+    同一清单数 gh_unknown_refs 披露——查询面与披露面同源，
+    不再各写一份 kind 过滤而漂移（旧披露只数 work/review，
+    check/decide 等 kind 行的读失败看不见）。"""
+    return sorted({r["ref"] for r in rows
+                   if r.get("state") in ("ready", "doing")
+                   and r.get("ref")
+                   and not is_patrol_row(r)
+                   and not is_cancelled(r)})
 
 
 def fmt_meta(d):
