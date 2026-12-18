@@ -28,7 +28,7 @@ from clerk_predicates import (  # noqa: E402
     event_authorized, is_review_row, TRANSFER_DIR, _pr_closed_now,
 )
 from clerk_actions import (  # noqa: E402
-    emit_rest_counts, _prev_full_scan_at, noop, needs_human, board_view_action,
+    emit_rest_counts, _prev_full_scan_at, full_scan_succeeded, noop, needs_human, board_view_action,
     status_block_action, plan_round, plan_verdict, plan_ask,
     plan_blocked, plan_hold, plan_ready, plan_close_cmd,
     plan_done_human, plan_scan, plan_xrepo_reconcile, plan_comment_escalation,
@@ -617,7 +617,9 @@ def main(argv=None):
                     if (entry or {}).get("error"):
                         degraded.append(
                             f"xrepos {repo_name}：{entry['error']}")
-                full_scan_done[0] = bool(snap)
+                # 全 error 不推进冷却时钟（ops#563 跟进）：
+                # 至少一仓拿到事实才算全量成功。
+                full_scan_done[0] = full_scan_succeeded(snap)
                 return snap
             except Exception as e:
                 log(f"跨仓对账快照构建失败（{type(e).__name__}: {e}），本轮跳过对账")
@@ -831,9 +833,11 @@ def main(argv=None):
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),
                   "w", encoding="utf-8") as f:
             json.dump(sorted(seen), f, ensure_ascii=False)
+    # 事件轮真跑全量同样推进冷却时钟（emit 写独立时钟文件，
+    # ops#563 跟进）；未构建快照的轮次 full_scan=False 不推进。
     emit_rest_counts(repo_root, ev["type"], mode, now,
-                     full_scan=locals().get("full_scan_done", [True])[0]
-                     if ev["type"] == "schedule" else True)
+                     full_scan=locals().get(
+                         "full_scan_done", [False])[0])
     # 分级退出（B 方案）：个别行失败（已重试一次）只警告退出 0，
     # 靠下一轮幂等重规划自愈；全灭/系统性错误才判红退出 1。
     code = iolive.grade_round(result)

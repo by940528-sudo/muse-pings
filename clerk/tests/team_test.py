@@ -2,10 +2,12 @@
 """team 单测（外部评审 §3）：holder 会话锁、ready SLA、claim 额度门
 （含关行豁免）、cancel 销行／retype 转类型。
 team 是无扩展名脚本，用 importlib 按路径加载；只测纯函数，不碰网络。"""
+import ast
 import contextlib
 import importlib.util
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -2738,6 +2740,284 @@ class CliGuard3848Test(unittest.TestCase):
         rc, args, _g, _o, _e = self.guard(["show", "3848", "--json"])
         self.assertIsNone(rc)
         self.assertEqual(args, ["show", "3848", "--json"])
+
+
+    # ---- ops#564 板行 4078：解析器与登记表一致性机械检查 ----
+    # 背景：add 解析器已支持 --hold（板行 3834），但 _COMMAND_FLAGS
+    # 漏登记，_cli_guard 在解析器之前拒收，落行即暂停入口不可用。
+    # 本检查用 ast 抽 bai0() 各 `cmd == "X"` 分支里解析器实际接受
+    # 的 flag 集合（含值/bool 分类），与 _COMMAND_FLAGS 逐命令逐项
+    # 对齐：任一侧新增未同步（解析器加 flag 忘登记、登记表加 flag
+    # 解析器不认、值/bool 分类漂移、新子命令只加一侧）即红。
+    # 认得的解析形态（新形态出现时检查响亮失败，逼人先更新本
+    # 检查器再落码，不许静默漏检）：
+    #   rest[i] == "--x" 分支体内 i += 2 -> 值 flag；i += 1 -> bool
+    #   a in ("--x", "--y") 元组成员：同上按分支体 i 步进分类；
+    #     分支体直接 return 拒收（如 add/gate 的 --not-before 已
+    #     删除显式拒绝）-> 值 flag（登记为值 flag 使 guard 吞掉其
+    #     值、把拒收明示留给解析器，而不是把值当标题/位置参数）
+    #   vals = {"--x": ...} 字典键 -> 值 flag（note/gate/correct-meta）；
+    #     vals["--x"] 下标取键是附属形态，须另有字典键的值证据
+    #   "--x" in args 成员探针 -> bool；args.index("--x") 取值
+    #     -> 值 flag（_derived-inbox-json 的 --at 两形态并存）
+    #   值证据优先于 bool 证据：merge 的 --exempt/--basis 缺值
+    #     回退分支 i += 1、内层 a == "--exempt" 分派无步进，都是
+    #     值 flag 的附属形态，不算分类冲突；但只有附属形态、没有
+    #     值证据的 flag 判无法分类。分支内出现任何未被上述形态
+    #     消费的 flag 字面量同样判无法分类。
+
+    @staticmethod
+    def _parser_flags():
+        """返回 ({cmd: (值flag集, boolflag集)}, [无法分类说明])。"""
+        flag_re = re.compile(r"^--[a-z][a-z0-9-]*$")
+
+        def is_flag(node):
+            return (isinstance(node, ast.Constant)
+                    and isinstance(node.value, str)
+                    and bool(flag_re.match(node.value)))
+
+        with open(os.path.join(ROOT, "team"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        bai0 = next(n for n in tree.body
+                    if isinstance(n, ast.FunctionDef) and n.name == "bai0")
+        parent = {}
+        for node in ast.walk(bai0):
+            for child in ast.iter_child_nodes(node):
+                parent[child] = node
+
+        def enclosing_if(node):
+            cur = node
+            while cur in parent:
+                cur = parent[cur]
+                if isinstance(cur, ast.If) and any(
+                        node is x for x in ast.walk(cur.test)):
+                    return cur
+            return None
+
+        def body_steps(if_node):
+            steps = set()
+            for stmt in if_node.body:
+                for n in ast.walk(stmt):
+                    if (isinstance(n, ast.AugAssign)
+                            and isinstance(n.op, ast.Add)
+                            and isinstance(n.value, ast.Constant)
+                            and isinstance(n.value.value, int)):
+                        steps.add(n.value.value)
+            return steps
+
+        def body_returns(if_node):
+            return any(isinstance(n, ast.Return)
+                       for stmt in if_node.body for n in ast.walk(stmt))
+
+        branches = {}
+        for node in ast.walk(bai0):
+            if (isinstance(node, ast.If)
+                    and isinstance(node.test, ast.Compare)
+                    and len(node.test.ops) == 1
+                    and isinstance(node.test.ops[0], ast.Eq)
+                    and isinstance(node.test.left, ast.Name)
+                    and node.test.left.id == "cmd"
+                    and isinstance(node.test.comparators[0], ast.Constant)
+                    and isinstance(node.test.comparators[0].value, str)):
+                branches[node.test.comparators[0].value] = node.body
+
+        result, problems = {}, []
+        for cmd, body in branches.items():
+            evidence = {}   # flag -> {"value"/"bool"/"aux"}
+            consumed = set()  # 已被认得形态消费的 Constant 节点 id
+
+            def note(flag, kind):
+                evidence.setdefault(flag, set()).add(kind)
+
+            for stmt in body:
+                for node in ast.walk(stmt):
+                    if isinstance(node, ast.Dict):
+                        for key in node.keys:
+                            if is_flag(key):
+                                note(key.value, "value")
+                                consumed.add(id(key))
+                    if (isinstance(node, ast.Subscript)
+                            and isinstance(node.value, ast.Name)
+                            and node.value.id == "vals"
+                            and is_flag(node.slice)):
+                        note(node.slice.value, "aux")
+                        consumed.add(id(node.slice))
+                    if (isinstance(node, ast.Call)
+                            and isinstance(node.func, ast.Attribute)
+                            and node.func.attr == "index" and node.args
+                            and is_flag(node.args[0])):
+                        note(node.args[0].value, "value")
+                        consumed.add(id(node.args[0]))
+                    if not (isinstance(node, ast.Compare)
+                            and len(node.ops) == 1):
+                        continue
+                    op, left, right = (node.ops[0], node.left,
+                                       node.comparators[0])
+                    if isinstance(op, ast.Eq) and (is_flag(left)
+                                                   or is_flag(right)):
+                        const = left if is_flag(left) else right
+                        consumed.add(id(const))
+                        enc = enclosing_if(node)
+                        steps = body_steps(enc) if enc else set()
+                        if 2 in steps:
+                            note(const.value, "value")
+                        elif 1 in steps:
+                            note(const.value, "bool")
+                        else:
+                            # 无步进的等值分派（如 merge 内层
+                            # a == "--exempt"）：附属形态，须另有
+                            # 值/bool 证据才算分类成立。
+                            note(const.value, "aux")
+                    elif isinstance(op, ast.In) and is_flag(left) \
+                            and isinstance(right, ast.Name):
+                        consumed.add(id(left))
+                        note(left.value, "bool")
+                    elif isinstance(op, ast.In) and isinstance(
+                            right, (ast.Tuple, ast.List, ast.Set)) and any(
+                            is_flag(e) for e in right.elts):
+                        enc = enclosing_if(node)
+                        steps = body_steps(enc) if enc else set()
+                        for elt in right.elts:
+                            if not is_flag(elt):
+                                problems.append(
+                                    f"{cmd}: 元组成员混入非 flag 字面量"
+                                    f"（team:{elt.lineno}），检查器不认")
+                                continue
+                            consumed.add(id(elt))
+                            if 2 in steps:
+                                note(elt.value, "value")
+                            elif enc is not None and body_returns(enc):
+                                note(elt.value, "value")  # 显式拒绝形态
+                            elif 1 in steps:
+                                note(elt.value, "bool")
+                            else:
+                                note(elt.value, "aux")
+            for stmt in body:
+                for node in ast.walk(stmt):
+                    if is_flag(node) and id(node) not in consumed:
+                        problems.append(
+                            f"{cmd}: flag 字面量 {node.value} 出现在"
+                            f"检查器不认的解析形态（team:{node.lineno}），"
+                            "先更新 CliGuard3848Test._parser_flags 再落码")
+            values, bools = set(), set()
+            for flag, kinds in evidence.items():
+                if "value" in kinds:
+                    values.add(flag)
+                elif "bool" in kinds:
+                    bools.add(flag)
+                else:
+                    problems.append(
+                        f"{cmd}: flag {flag} 只有附属形态、无值/bool "
+                        "证据，无法分类，先更新检查器")
+            result[cmd] = (values, bools)
+        return result, problems
+
+    @staticmethod
+    def _flag_mismatches(parser, registry):
+        """解析器 flag 集与登记表逐项比对，返回不一致说明列表。"""
+        out = []
+        for cmd in sorted(set(parser) | set(registry)):
+            if cmd not in parser:
+                out.append(f"{cmd}: 登记表有、bai0() 无此子命令分支")
+                continue
+            if cmd not in registry:
+                out.append(f"{cmd}: bai0() 有此子命令分支、登记表无")
+                continue
+            p_val, p_bool = parser[cmd]
+            r_val, r_bool = (set(registry[cmd][0]),
+                             set(registry[cmd][1]))
+            for flag in sorted(p_val - r_val):
+                out.append(f"{cmd}: 解析器认值 flag {flag}、登记表未登记"
+                           "（guard 会拒收，ops#564 同类）")
+            for flag in sorted(r_val - p_val):
+                out.append(f"{cmd}: 登记表登记值 flag {flag}、"
+                           "解析器不认（guard 放行后被静默吞）")
+            for flag in sorted(p_bool - r_bool):
+                out.append(f"{cmd}: 解析器认 bool flag {flag}、登记表未登记")
+            for flag in sorted(r_bool - p_bool):
+                out.append(f"{cmd}: 登记表登记 bool flag {flag}、"
+                           "解析器不认")
+        return out
+
+    def test_parser_flags_match_registry(self):
+        parser, problems = self._parser_flags()
+        self.assertEqual(problems, [])
+        self.assertEqual(
+            self._flag_mismatches(parser, team._COMMAND_FLAGS), [])
+        # usage 覆盖：非内部子命令都要有 usage 行，usage 不许有
+        # 登记表外命令（--help 打印面与 guard 拒收面同口径）。
+        self.assertEqual(
+            {c for c in team._COMMAND_FLAGS if not c.startswith("_")},
+            set(team._COMMAND_USAGE))
+
+    def test_flag_mismatch_detector_catches_drift(self):
+        # 检查器自检：故意删登记一项 / 解析器多一项都必须报出，
+        # 防检查器本身写空转（ops#564 验收的删登记变红同口径）。
+        parser, problems = self._parser_flags()
+        self.assertEqual(problems, [])
+        registry = {c: (tuple(v), tuple(b))
+                    for c, (v, b) in team._COMMAND_FLAGS.items()}
+        registry["add"] = (tuple(f for f in registry["add"][0]
+                                 if f != "--hold"), registry["add"][1])
+        mismatches = self._flag_mismatches(parser, registry)
+        self.assertTrue(any("--hold" in m for m in mismatches),
+                        mismatches)
+        parser2 = dict(parser)
+        parser2["add"] = (parser["add"][0] | {"--bogus-new"},
+                          parser["add"][1])
+        mismatches = self._flag_mismatches(parser2, team._COMMAND_FLAGS)
+        self.assertTrue(any("--bogus-new" in m for m in mismatches),
+                        mismatches)
+
+    def test_add_hold_guard_and_usage(self):
+        # ops#564：add --hold 恢复可用——guard 放行、参数原样保留
+        # 给解析器，usage 行带 --hold；缺值仍拒收。
+        rc, args, globals_, _o, _e = self.guard(
+            ["add", "触发=夜间窗到后复核", "--hold",
+             "夜间窗未到，bai1 恢复", "--ref", "ops#564",
+             "--as", "bai2"])
+        self.assertIsNone(rc)
+        self.assertEqual(args, ["add", "触发=夜间窗到后复核", "--hold",
+                                "夜间窗未到，bai1 恢复",
+                                "--ref", "ops#564"])
+        self.assertEqual(globals_["as"], "bai2")
+        self.assertIn("--hold", team._COMMAND_USAGE["add"])
+        rc, _a, _g, _o, err = self.guard(["add", "标题", "--hold"])
+        self.assertEqual(rc, 2)
+        self.assertIn("缺值", err)
+
+    def test_add_hold_lands_meta_and_suspended(self):
+        # ops#564 验收（夹具，不落真板）：cmd_add 带 hold（含恢复
+        # 责任人代号）落行成功、meta hold/hold_by 在位、行呈挂起
+        # （teamlib.is_held + fmt_row 的 hold 暂停呈现）；hold 不含
+        # 代号当场拒、未落行。
+        orig = (team.begin, team.commit)
+        team.begin = lambda me, write_stamp=False: T
+        try:
+            rows = []
+
+            def fake_commit(fn, msg):
+                result = fn(rows, {}, {})
+                return result[1], rows, {}
+
+            team.commit = fake_commit
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_add(
+                    "bai2", "pool", "触发=夜间窗到后复核", "ops#564", [],
+                    hold="夜间窗未到，bai1 恢复")
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(rows), 1)
+            meta = teamlib.parse_meta(rows[0]["meta"])
+            self.assertEqual(meta.get("hold"), "夜间窗未到，bai1 恢复")
+            self.assertEqual(meta.get("hold_by"), "bai2")
+            self.assertTrue(teamlib.is_held(rows[0]))
+            self.assertIn("hold 暂停", team.fmt_row(rows[0]))
+            with self.assertRaises(team.BusinessError):
+                team.cmd_add("bai2", "pool", "普通标题", "ops#564", [],
+                             hold="等夜间窗")
+            self.assertEqual(len(rows), 1)  # 拒收未落行
+        finally:
+            team.begin, team.commit = orig
 
 
 class ClaimRefBoardFallback3848Test(unittest.TestCase):

@@ -8,6 +8,8 @@
   （ops#563，旧整轮回退是单轮 ~270 次 REST 的放大器）；
 - 传输层 IncompleteRead 等瞬时截断对读重试、写不重试（ops#563）；
 - 全量扫描冷却时钟 last_full_scan_at 跳过轮不推进（ops#563）；
+- 跟进三件（pings#210 一审）：全 error 不推进时钟、混合回退
+  base_ref 合并后补取、事件轮全量写独立时钟文件；
 - REST 路径 check-runs 403 后同仓其余 PR 不再试；
 - xrepos 探针仅 401/403 抑制同仓其余 PR，404/5xx 等单 PR/
   瞬时错误不抑制、第二张仍实际尝试（bai3 一审打回项）；
@@ -389,6 +391,91 @@ class CooldownClockTest(unittest.TestCase):
             doc = clerk_actions.emit_rest_counts(
                 root, "schedule", "dry-run", 2000, full_scan=True)
             self.assertEqual(doc["last_full_scan_at"], 2000)
+
+    def test_all_error_snapshot_not_full_scan_success(self):
+        import clerk_actions
+        self.assertFalse(clerk_actions.full_scan_succeeded({}))
+        self.assertFalse(clerk_actions.full_scan_succeeded(
+            {"a": {"error": "x"}, "b": {"error": "y"}}))
+        self.assertTrue(clerk_actions.full_scan_succeeded(
+            {"a": {"error": "x"}, "b": {"open_prs": []}}))
+
+    def test_event_full_scan_writes_clock_file(self):
+        import clerk_actions
+        puts = []
+        orig_sha, orig_put = transport.get_sha, transport.put_contents
+        transport.get_sha = lambda repo, path: (200, "sha0")
+        transport.put_contents = (
+            lambda repo, path, text, msg, sha:
+            puts.append((path, text)) or (200, {}))
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, "metrics"))
+                with open(os.path.join(
+                        root, "metrics", "rest-clerk.json"),
+                        "w", encoding="utf-8") as f:
+                    json.dump({"generated_at": 1000,
+                               "last_full_scan_at": 900}, f)
+                doc = clerk_actions.emit_rest_counts(
+                    root, "pr-opened", "live", 2000, full_scan=True)
+                self.assertEqual(doc["last_full_scan_at"], 2000)
+                self.assertEqual([p for p, _ in puts],
+                                 ["metrics/last-full-scan.json"])
+                # 读侧取两文件较新者；rest 区间账文件未被覆盖
+                self.assertEqual(
+                    clerk_actions._prev_full_scan_at(root), 2000)
+                with open(os.path.join(
+                        root, "metrics", "rest-clerk.json"),
+                        encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["generated_at"],
+                                     1000)
+                # 未跑全量的事件轮不写时钟
+                puts.clear()
+                clerk_actions.emit_rest_counts(
+                    root, "pr-opened", "live", 3000, full_scan=False)
+                self.assertEqual(puts, [])
+                self.assertEqual(
+                    clerk_actions._prev_full_scan_at(root), 2000)
+        finally:
+            transport.get_sha, transport.put_contents = \
+                orig_sha, orig_put
+
+
+class MixedFallbackBaseRefTest(unittest.TestCase):
+    def test_rest_repo_merged_pr_base_ref_filled_after_merge(self):
+        # muse-ops 走 GraphQL（开放单 452 在位）、muse-trpg
+        # 回退 REST 且有已合入 PR 显式关联 ops#452：单仓
+        # REST 时 _ops_close_extras 见不到 ops 单，合并后
+        # 补跑才补 base_ref；ops 评论不经 REST 重取。
+        class Rest(FakeRest):
+            def __call__(self, method, repo, path):
+                if (repo.endswith("muse-trpg")
+                        and path.startswith("issues?state=closed")):
+                    self.calls.append((method, repo, path))
+                    return 200, [{
+                        "number": 20, "title": "已合入",
+                        "body": "Closes by940528-sudo/muse-ops#452",
+                        "created_at": "2026-12-13T00:00:00Z",
+                        "pull_request": {
+                            "merged_at": "2026-12-14T01:00:00Z"}}]
+                return super().__call__(method, repo, path)
+
+        rest, inner = Rest(), FakeGraphQL()
+
+        def gql(query, variables=None):
+            if (variables or {}).get("name") == "muse-trpg":
+                return 403, {"message": "no graphql"}
+            return inner(query, variables)
+
+        src = xrepos.XRepoSource(api=rest, graphql=gql)
+        snap = src.build_snapshot(repos=("muse-ops", "muse-trpg"),
+                                  now=NOW)
+        merged = snap["muse-trpg"]["merged_prs"]
+        self.assertEqual([p["number"] for p in merged], [20])
+        self.assertEqual(merged[0]["base_ref"], "main")
+        ops_rest = [p for _, repo, p in rest.calls
+                    if repo.endswith("muse-ops")]
+        self.assertFalse(any("comments" in p for p in ops_rest))
 
 
 if __name__ == "__main__":

@@ -135,13 +135,16 @@ jobs:
       - name: Sync board snapshot from bai0
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
         # board 正本在 main、stamps 正本在孤儿分支 stamps：运行时
-        # metrics/rest-clerk.json 一并同步 origin/main 版，作全量
-        # 扫描冷却时钟（ops#563，checkout 头可能早于文员上轮写回）。
+        # metrics/rest-clerk.json 与事件轮时钟 last-full-scan.json
+        # 一并同步 origin/main 版，作全量扫描冷却时钟（ops#563，
+        # checkout 头可能早于文员上轮写回；时钟文件合入前不存在，
+        # 单独 restore 容错）。
         # 数据目录换远端树，代码跑基线版。--worktree 只改工作区
         # 不暂存，shadow 提交不带真实数据。
         run: |
           git fetch -q origin main stamps
           git restore -q --source=origin/main --worktree -- board metrics/rest-clerk.json
+          git restore -q --source=origin/main --worktree -- metrics/last-full-scan.json || true
           git restore -q --source=origin/stamps --worktree -- stamps
       - name: Run clerk
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'alert-drill') }}
