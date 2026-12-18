@@ -93,6 +93,7 @@ _SUBTYPE_HINTS = {
     "second-review": "待第二审（须与作者/首审不同人），认领后先留接审、只审当前头",
     "touches-overlap": "与先到单 touches 重叠，协调合并序或改范围",
     "merge-conflict": "先合入目标分支解冲突再推新头",
+    "rework-done": "正文类返工已回执、头未变，认领后先留接审、复审当前头与原打回意见",
 }
 
 

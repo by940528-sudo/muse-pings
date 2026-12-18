@@ -182,6 +182,10 @@ def _pr_fact(repo, item):
             "author": _author(item), "title": item.get("title") or "",
             "body": item.get("body") or "",
             "url": item.get("html_url") or "", "verdicts": None,
+            # 作者返工完成信号事实（by940528-sudo/muse-ops#600）：
+            # [{by, at}]，与 verdicts 同批评论补取；None＝未补取/
+            # 取不到，derive 判信号不成立仍派 rework。
+            "rework_done": None,
             # 改动文件清单（板行 3555 大件判据：触 spec/ 即规范
             # 变更大件须双审）；None＝未补取/取不到，derive 判
             # unknown 不派 merge-ready。
@@ -211,6 +215,10 @@ def _pr_missing(pr):
         missing.append("head_pusher")
     if pr.get("verdicts") is None:
         missing.append("verdicts")
+    if pr.get("rework_done") is None:
+        # 存量快照无此键/评论补取失败同判未齐（ops#600）：
+        # 缺键时正文类返工信号永不呈现，须强制补取一次。
+        missing.append("rework_done")
     if pr.get("changed_files") is None:
         # 存量快照无此键/补取失败同判未齐（板行 3555）：大件
         # 判据靠它，缺失时 derive 不派 merge-ready 兜底。
@@ -353,7 +361,20 @@ def _supplement_pr(meter, pr, degraded):
                         f"（{type(e).__name__}: {e}），大件判 unknown")
     try:
         verdicts = []
+        rework_done = []
         for c in _comments(meter, repo, n):
+            # 返工完成信号（by940528-sudo/muse-ops#600）：与
+            # verdict 同批评论判读、零新增 REST；身份口径同
+            # verdict（署名/Agent 行/板行号反查，禁回退 login），
+            # 作者/时序核在 derive.rework_done_signal。
+            if ghread.parse_rework_done(c.get("body") or ""):
+                by, board_row = teamlib.identity_clues(
+                    c.get("body") or "")
+                entry = {"by": by,
+                         "at": c.get("created_at") or ""}
+                if board_row is not None and not by:
+                    entry["board_row"] = board_row
+                rework_done.append(entry)
             v = ghread.parse_verdict(c.get("body") or "")
             if v:
                 # 身份顺序（muse-ops#500 裁定四）：首署名 ->
@@ -374,9 +395,11 @@ def _supplement_pr(meter, pr, degraded):
                         "不排除，请补署名")
                 verdicts.append(entry)
         pr["verdicts"] = verdicts
+        pr["rework_done"] = rework_done
     except Exception as e:
         ok = False
         pr["verdicts"] = None
+        pr["rework_done"] = None
         degraded.append(f"{repo}#{n} 评论读取失败"
                         f"（{type(e).__name__}: {e}），verdict 记 unknown")
     return ok
@@ -917,6 +940,19 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                     f"{pr.get('repo')}#{pr.get('number')} verdict "
                     f"身份未知 degraded：板行 {row_id} owner "
                     f"{owner or '查不到'} 非成员代号，不计数不排除")
+        # 返工完成信号板行号线索同口径反查（ops#600）
+        for e in pr.get("rework_done") or []:
+            row_id = e.pop("board_row", None)
+            if row_id is None or e.get("by"):
+                continue
+            owner = owners.get(row_id) or ""
+            if re.fullmatch(teamlib.MEMBER_SHAPE, owner):
+                e["by"] = owner
+            else:
+                degraded.append(
+                    f"{pr.get('repo')}#{pr.get('number')} 返工回执"
+                    f"身份未知 degraded：板行 {row_id} owner "
+                    f"{owner or '查不到'} 非成员代号，信号不成立")
         # 推头者板行号线索同口径反查（板行 3462）
         row_id = pr.pop("head_pusher_board_row", None)
         if row_id is not None and not pr.get("head_pusher"):

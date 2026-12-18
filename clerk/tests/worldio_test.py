@@ -95,6 +95,12 @@ class FetchFactsTest(unittest.TestCase):
              "created_at": "2026-12-13T01:10:00Z",
              "user": {"login": "by940528-sudo"}},
             {"body": "普通评论", "created_at": "2026-12-13T01:11:00Z",
+             "user": {"login": "by940528-sudo"}},
+            {"body": "[bai2] rework 回执：正文已补齐，请复审",
+             "created_at": "2026-12-13T01:12:00Z",
+             "user": {"login": "by940528-sudo"}},
+            {"body": "> [bai2] rework 回执（引用不算）",
+             "created_at": "2026-12-13T01:13:00Z",
              "user": {"login": "by940528-sudo"}}]
 
     def fetch(self, prev=None):
@@ -113,6 +119,10 @@ class FetchFactsTest(unittest.TestCase):
         self.assertEqual(pr["verdicts"], [{
             "value": "approve", "head_sha": "abc1234",
             "at": "2026-12-13T01:10:00Z", "by": "bai6"}])
+        # 返工完成信号与 verdict 同批评论补取（ops#600）：
+        # 作者回执入事实面，引用里的标记不算。
+        self.assertEqual(pr["rework_done"], [{
+            "by": "bai2", "at": "2026-12-13T01:12:00Z"}])
         self.assertEqual(got["facts"]["issues"][0]["body"], "正文")
         self.assertEqual(got["facts"]["branches"], [{
             "repo": REPO, "branch": "work/bai2/x",
@@ -282,12 +292,14 @@ class FetchFactsTest(unittest.TestCase):
                     "head_branch": "work/bai2/x", "base_ref": "main",
                     "head_pushed_at": "2026-12-13T00:30:00Z",
                     "mergeable": "clean", "verdicts": [],
+                    "rework_done": [],
                     "changed_files": ["team"],
                     "head_pusher": "bai2"}
         self.assertFalse(worldio._pr_incomplete(complete))
         for field, empty in [("head_sha", ""), ("head_branch", ""),
                              ("base_ref", ""), ("head_pushed_at", ""),
                              ("verdicts", None),
+                             ("rework_done", None),
                              ("changed_files", None),
                              ("mergeable", "unknown")]:
             pr = dict(complete, **{field: empty})
@@ -296,6 +308,10 @@ class FetchFactsTest(unittest.TestCase):
         legacy = dict(complete); del legacy["head_pusher"]
         self.assertTrue(worldio._pr_incomplete(legacy))
         self.assertIn("head_pusher", worldio._pr_missing(legacy))
+        # 存量快照缺 rework_done 键同判未齐强制补取（ops#600）
+        legacy = dict(complete); del legacy["rework_done"]
+        self.assertTrue(worldio._pr_incomplete(legacy))
+        self.assertIn("rework_done", worldio._pr_missing(legacy))
         closed = dict(complete, state="closed", mergeable="unknown")
         self.assertFalse(worldio._pr_incomplete(closed))
 

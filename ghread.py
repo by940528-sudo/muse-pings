@@ -114,6 +114,13 @@ def parse_verdict(body):
     return _clerk().parse_verdict(body)
 
 
+def parse_rework_done(body):
+    """单条评论正文是否带返工完成标记（clerk.parse_rework_done
+    唯一实现，只转调；worldio 增量取评论时逐条判读并自带
+    时刻/署名，不另立判读口径，by940528-sudo/muse-ops#600）。"""
+    return _clerk().parse_rework_done(body)
+
+
 def verdicts_in_comments(bodies):
     """评论正文列表 -> /verdict 判读列表（clerk.parse_verdict 唯一
     实现，查询层只转调——与文员同口径，设计稿第 3 步验收判据）。"""
@@ -156,6 +163,7 @@ def pr_review_facts(api, ref, board_rows=None):
         return None
     if status == 404:
         return {"not_pr": True, "state": "", "verdicts": [],
+                "rework_done": [],
                 "author": "", "head_pusher": "", "url": ""}
     if status != 200 or not isinstance(d, dict):
         return None
@@ -179,6 +187,7 @@ def pr_review_facts(api, ref, board_rows=None):
         if page > 10:
             return None
     verdicts = []
+    rework_done = []
     for c in comments:
         if not isinstance(c, dict):
             continue
@@ -189,6 +198,16 @@ def pr_review_facts(api, ref, board_rows=None):
                 "at": c.get("created_at") or "",
                 "by": teamlib.resolve_identity(c.get("body") or "",
                                                board_rows),
+                "url": c.get("html_url") or ""})
+        # 返工完成信号事实（by940528-sudo/muse-ops#600）：与
+        # verdict 同批评论判读、零新增 REST，形状与 worldio
+        # PR 事实 rework_done 同构，claim 现查与 derive 呈现
+        # 同判据（derive.rework_done_signal 核作者/时序）。
+        if parse_rework_done(c.get("body") or ""):
+            rework_done.append({
+                "by": teamlib.resolve_identity(c.get("body") or "",
+                                               board_rows),
+                "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
     # 头提交恒读（板行 3462）：推头者身份（提交信息署名，
     # teamlib 同口径）进复核适格判读，解冲突推头者与作者
@@ -263,6 +282,7 @@ def pr_review_facts(api, ref, board_rows=None):
             "changed_files": changed_files,
             "url": d.get("html_url") or "",
             "ref": short, "verdicts": verdicts,
+            "rework_done": rework_done,
             "head_pusher": head_pusher}
 
 
