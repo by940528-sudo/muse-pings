@@ -2112,6 +2112,15 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
                     f"merge-trace approvers "
                     f"{'、'.join(trace['approvers']) or '无'} 与现查"
                     f"链 {'、'.join(chain['approvers']) or '无'} 不符")
+        # 板行 4113 追溯批：4083 机读行门落地前合入、trace 齐
+        # （头相符）且 approver 齐（与现查链一致、人数够）者，
+        # 仅机读行缺环不追溯落 decide；其余违规照判。
+        if merged_epoch < _derive.MACHINE_LINE_EPOCH and trace \
+                and head.startswith(trace["head"]) \
+                and trace["approvers"] == chain["approvers"] \
+                and len(chain["approvers"]) >= chain["need"]:
+            violations = [x for x in violations
+                          if "缺有效机读行" not in x]
         if not violations:
             continue
         parties = [x for x in [fact["author"], fact["head_pusher"]]

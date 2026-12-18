@@ -219,7 +219,7 @@ def _members(rows, stamps=None):
 # ---------- 第 2 步：机读行／斜杠命令解析（收敛稿 §5 第 2 步） ----------
 
 
-MACHINE_LINE_WINDOW = 5  # 机读行查找窗口：正文前 5 行（见 parse_machine_line）
+MACHINE_LINE_WINDOW = 15  # 机读行查找窗口：正文首部至首个标题（见 parse_machine_line）
 
 
 def parse_machine_line(body, members=None):
@@ -239,9 +239,17 @@ def parse_machine_line(body, members=None):
     在正文最上方、机读行随其后，块叙事里随口写的字段不许误认；
     首部判据与 bookkeep 共用——可解析的状态块行、及形似块（>
     开头含板行/活板行）但解析不准的行都跳过、不误认。"""
+    # 板行 4113：模板形态为多行首部（Agent:/审查者：pool/代次：…），
+    # 状态块与出处行在前会把审查者挤出旧 5 行窗（ops#522 实证：
+    # 审查者：pool 在第 6 行被判缺失）。窗口改认首部至首个标题、
+    # 上限 15 行，状态块/空行不占窗；标题后正文提及仍不认。
     lines = []
     for ln in (body or "").splitlines()[:MACHINE_LINE_WINDOW]:
         stripped = ln.strip()
+        if stripped.startswith("#"):
+            break
+        if not stripped:
+            continue
         if bookkeep.parse_block_line(stripped) is not None:
             continue
         if stripped.startswith(">") and ("板行" in stripped
@@ -255,10 +263,20 @@ def parse_machine_line(body, members=None):
         out[k] = m.group(1) if m else None
     out["is_last"] = (None if out["is_last"] is None
                       else out["is_last"] == "是")
-    # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。
-    # 审查者须在成员集合内：计划层传 derive_members 现算集合，新人自动入集。
+    # 模板形态回退：作者认 Agent: 行、代次认 gen=N（板行 4113）。
+    if not out["author"]:
+        m = re.search(r"(?m)^Agent:\s*(" + teamlib.MEMBER_SHAPE + r")\b", head)
+        out["author"] = m.group(1) if m else None
+    if not out["gen"]:
+        m = re.search(r"\bgen=(\d+)\b", head)
+        out["gen"] = m.group(1) if m else None
+    # 有效机读行（板行 4113 口径对齐）：审查者必填；「审查者：pool」
+    # 是模板/spec/BRIEF 的池审正形，明示有效（不靠 valid_owner
+    # 对 pool 的行 owner 语义偶然放行）；点名审查者须为成员代号。
+    # 审查者不许是执行人（自审无效，见规范 CR 节）。
     out["valid"] = (bool(out["reviewer"])
-                   and teamlib.valid_owner(out["reviewer"], members)
+                   and (out["reviewer"] == "pool"
+                        or teamlib.valid_owner(out["reviewer"], members))
                    and out["reviewer"] != out["author"])
     return out
 

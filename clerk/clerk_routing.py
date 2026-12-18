@@ -251,7 +251,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                 return [noop(f"PR #{ev['number']} 机读行仍缺（{reason}），补机读行行 #{fix[0]['id']} 已在，不再提醒")]
             if ml["author"]:
                 draft = (f"@{ml['author']} PR #{ev['number']} 正文开头缺有效的机读行（{reason}），审查义务无法派生呈现。\n"
-                         f"请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：pool`。")
+                         f"请按模板补首行：`代次：N｜执行人：代号｜审查者：pool｜验收人：pool`。")
                 return [{"kind": "fix-machine-line-row",
                          "text": f"建「补机读行」行给 {ml['author']}：ref={ref}，PR #{ev['number']} 缺机读行（{reason}）",
                          "writes": 1, "draft": draft,
@@ -260,7 +260,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                                  "src": f"pr-{ev['number']}:machine-line",
                                  "title": f"[补机读行] PR #{ev['number']}（{reason}）"}}]
             draft = (f"PR #{ev['number']} 正文开头缺有效的机读行（{reason}），审查义务无法派生呈现，"
-                     f"也无法确定执行人代号。\n请执行人按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：pool`。")
+                     f"也无法确定执行人代号。\n请执行人按模板补首行：`代次：N｜执行人：代号｜审查者：pool｜验收人：pool`。")
             # 作者未知 -> 补行无处落：必须在 PR 上真发提示评论（2026-12-11
             # 修 #39/#45/#46：旧版只留日志草稿、评论从未发出，作者根本
             # 不知道行没建成）。评论带 clerk 幂等标记，重放不重复发。

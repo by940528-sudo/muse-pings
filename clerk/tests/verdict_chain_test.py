@@ -134,7 +134,7 @@ class ChainTest(unittest.TestCase):
         chain = D.verdict_chain(fact, merger="bai8")
         self.assertFalse(chain["ok"])
         self.assertTrue(any("缺有效机读行" in m
-                            and "审查者：代号" in m
+                            and "审查者：pool" in m
                             and "/verdict approve" in m
                             and "team merge" in m
                             for m in chain["missing"]))
@@ -286,13 +286,37 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(self.audit(item), [])
 
     def test_missing_machine_line_audit_decide(self):
-        # 板行 4083 对账面：verdict 与 merge-trace 齐、正文无
-        # 有效机读行合入，仍判违规落 decide（缺环含机读行）。
+        # 板行 4083 对账面：4083 落地后合入、verdict 与
+        # merge-trace 齐、正文无有效机读行，仍判违规落 decide。
         item = self.compliant()
         item["body"] = "> 板况：bai7 doing ｜ 板行 4070"
+        item["merged_at"] = "2026-12-19T15:11:41Z"
         rows = [a for a in self.audit(item) if a.get("row")]
         self.assertEqual(len(rows), 1)
         self.assertIn("缺有效机读行", rows[0]["draft"])
+
+    def test_pre4083_trace_approvers_no_retroactive_decide(self):
+        # 板行 4113 追溯批（ops#522 形态）：4083 落地前合入、
+        # trace 齐＋双 approver 齐、仅机读行缺环——不追溯落行。
+        item = self.compliant()
+        item["body"] = "> 板况：bai4 doing ｜ 板行 3653"
+        self.assertEqual(
+            [a for a in self.audit(item) if a.get("row")], [])
+
+    def test_pool_template_machine_line_valid(self):
+        # 板行 4113 pool 形态：状态块＋出处行在前，模板多行首部
+        # Agent:/审查者：pool/代次 gen= 仍判有效机读行。
+        import clerk_predicates as CP
+        body = ("> 板况：bai4 doing ｜ 板行 3653\n\n"
+                "出处：https://example.invalid/x\n\n"
+                "Agent: bai12\n审查者：pool\n"
+                "代次：板行 3643 gen=2（owner=bai12）\n\n"
+                "## 背景\n审查者：bai1\n")
+        ml = CP.parse_machine_line(body, {"bai12", "bai6", "bai4"})
+        self.assertTrue(ml["valid"])
+        self.assertEqual(ml["reviewer"], "pool")
+        self.assertEqual(ml["author"], "bai12")
+        self.assertEqual(ml["gen"], "2")
 
     def test_bypass_no_trace_detected_even_if_chain_ok(self):
         comments = [{"body": "[bai2] 通过\n/verdict approve head="

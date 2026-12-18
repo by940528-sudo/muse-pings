@@ -180,7 +180,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("建「补机读行」行给 bai4：ref=pings#203，PR #203 缺机读行（缺审查者）", r.stdout)
         self.assertIn("草稿｜@bai4 PR #203 正文开头缺有效的机读行（缺审查者），审查义务无法派生呈现。", r.stdout)
-        self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：pool`。", r.stdout)
+        self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：pool｜验收人：pool`。", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         # F4. 缺机读行、补行已在 -> 不再提醒、不建行
         r2 = run("--event-name", "pull_request",
@@ -2933,9 +2933,10 @@ class MachineLineWindowTest(unittest.TestCase):
         self.assertEqual(ml["reviewer"], "bai3")
 
     def test_parse_beyond_window_not_picked_up(self):
-        # 窗口（前 5 行）之外的字段不认，防正文后文随口提及误取
-        body = "\n".join(["正文一行。"] * 6
-                         + ["代次：2｜执行人：bai5｜审查者：bai3"])
+        # 板行 4113：窗口认首部至首个标题（上限 15 行）；标题后
+        # 正文随口提及的字段不认，防误取。
+        body = ("## 背景\n"
+                "代次：2｜执行人：bai5｜审查者：bai3")
         ml = clerk_mod.parse_machine_line(body)
         self.assertFalse(ml["valid"])
         self.assertIsNone(ml["reviewer"])
@@ -2952,7 +2953,7 @@ class MachineLineWindowTest(unittest.TestCase):
         comments = [a for a in actions if a.get("comment")]
         self.assertEqual(len(comments), 1)
         self.assertEqual(comments[0]["comment"]["number"], 999)
-        self.assertIn("代次：N｜执行人：代号｜审查者：代号",
+        self.assertIn("代次：N｜执行人：代号｜审查者：pool",
                       comments[0]["comment"]["body"])
 
         class FakeTransport:
