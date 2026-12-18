@@ -266,12 +266,39 @@ def _tag_round_group(actions, ev):
     return actions
 
 
-def rounds_actions(ev, row, used, event, signer):
+def pr_decide_parties(ref, rows, archived_rows=(), extra=()):
+    """PR 派生 decide 行当事人全集（板行 4116）：extra（作者、
+    推头者、全部 verdict 作者、合入者等调用方已知的事实面）
+    ＋同 ref 全部评审行 owner（活板＋归档行，done 即归档后
+    旧审行只在归档集）。只记作者与当前头 approver 会漏旧头
+    首审/历任 verdict 作者，致当事人误认领自裁（板行 4109
+    首审 bai1 漏记、存量先例板行 2719）。pool 不是人、不记；
+    非代号形状不记。保序去重。"""
+    out = []
+    for x in extra or ():
+        if x and x != "pool" and teamlib.valid_owner(x) \
+                and x not in out:
+            out.append(x)
+    for r in list(rows or []) + list(archived_rows or []):
+        if teamlib.normalize_ref(r.get("ref") or "") != ref:
+            continue
+        if not is_review_row(r):
+            continue
+        owner = r.get("owner") or ""
+        if owner and owner != "pool" \
+                and teamlib.valid_owner(owner) and owner not in out:
+            out.append(owner)
+    return out
+
+
+def rounds_actions(ev, row, used, event, signer, parties=None):
     """M10 计轮后的落账动作组：轮次账评论（落关联单，无关联落 PR
     线程；幂等 key 带来源评论 id）＋两段升级落行（已用=2 落池
     check 行请认领者调和，已用>=上限落 decide 行进池裁，当事人
-    作者＋经手人写入 meta.parties 走当事人门）。计数本身由调用
-    方写进审查行 meta.rounds（活板正本）。"""
+    全集写入 meta.parties 走当事人门——parties 由调用方按
+    pr_decide_parties 口径传全集，缺省退作者＋经手人＋承载
+    审查行 owner）。计数本身由调用方写进审查行 meta.rounds
+    （活板正本）。"""
     body = ev.get("thread_body") or ev.get("body") or ""
     # 关联单（B4）：只认首部区（bookkeep.head_lines）行首/字段锚定
     # 的「单：<仓>#N」跨仓写法或「单：#N」同仓写法；正文深处提及、
@@ -319,8 +346,14 @@ def rounds_actions(ev, row, used, event, signer):
                     "meta": teamlib.fmt_meta({"rounds": str(used)})}})
     if used >= bookkeep.ROUND_LIMIT:
         author = parse_machine_line(body).get("author")
-        parties = [x for x in (author, signer)
-                   if x and teamlib.valid_owner(x)]
+        if parties is None:
+            parties = pr_decide_parties(
+                thread_ref(ev), [row] if row else (),
+                extra=(author, signer))
+        else:
+            parties = pr_decide_parties(
+                thread_ref(ev), [row] if row else (),
+                extra=tuple(parties) + (author, signer))
         actions.append({
             "kind": "rounds-exhausted-row",
             "text": (f"轮次预算耗尽（{used}/{bookkeep.ROUND_LIMIT}），"
@@ -380,7 +413,11 @@ def plan_round(ev, rows, now, stamps=None):
         used = seen_used or bookkeep.rounds_of(row)
         actions = [noop(f"/round 来源评论已计过轮（行 #{row['id']} "
                         f"已用 {used}），不重复计数；仅补缺失账/池行")]
-        actions += rounds_actions(ev, row, used, event, signer)
+        actions += rounds_actions(
+            ev, row, used, event, signer,
+            parties=pr_decide_parties(
+                ref, rows, ev.get("archived_rows") or (),
+                extra=(author, signer)))
         return _tag_round_group(actions, ev)
     used = bookkeep.rounds_of(row) + 1
     meta["rounds"] = str(used)
@@ -391,7 +428,11 @@ def plan_round(ev, rows, now, stamps=None):
                 "writes": 1, "draft": None,
                 "update": {"id": row["id"],
                            "set": {"meta": teamlib.fmt_meta(meta)}}}]
-    actions += rounds_actions(ev, row, used, event, signer)
+    actions += rounds_actions(
+        ev, row, used, event, signer,
+        parties=pr_decide_parties(
+            ref, rows, ev.get("archived_rows") or (),
+            extra=(author, signer)))
     sb = status_block_action(ev["repo"], n, ev.get("thread_body") or "",
                              [r for r in rows if r["ref"] == ref], used)
     if sb:
@@ -445,7 +486,11 @@ def plan_verdict(ev, rows, now, stamps):
             used = seen_used or bookkeep.rounds_of(row)
             actions = [noop(f"/verdict 来源评论已计过轮（行 #{row['id']} "
                             f"已用 {used}），不重复计数；仅补缺失账/池行")]
-            actions += rounds_actions(ev, row, used, "打回", signer)
+            actions += rounds_actions(
+                ev, row, used, "打回", signer,
+                parties=pr_decide_parties(
+                    ref, rows, ev.get("archived_rows") or (),
+                    extra=(signer,)))
             return _tag_round_group(actions, ev)
     if signer != row["owner"]:
         return [noop(f"/verdict 署名 {signer} 非当前审查者（行 #{row['id']} owner={row['owner']}），不执行")]
@@ -1699,7 +1744,7 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
 
 
 def plan_xrepo_rounds(repo, data, rows, stamps=None,
-                      archived_srcs=()):
+                      archived_srcs=(), archived_rows=()):
     """⑦ 跨仓轮次机械计数（C5 T1，板行 1729）：跨仓 PR 评论不
     进本仓事件面，/verdict changes 与 /round 此前不计轮、靠人
     工对账。对账扫描按开放 PR 评论全集重演计轮事件（打回＋
@@ -1893,8 +1938,15 @@ def plan_xrepo_rounds(repo, data, rows, stamps=None,
             syn_ev = {"repo": repo, "number": n,
                       "thread_body": pr.get("body") or "",
                       "body": "", "comment_id": e["cid"]}
-            for a in rounds_actions(syn_ev, carrier, e_used,
-                                    e["event"], e["signer"]):
+            for a in rounds_actions(
+                    syn_ev, carrier, e_used, e["event"],
+                    e["signer"],
+                    parties=pr_decide_parties(
+                        ref, rows, archived_rows,
+                        extra=tuple(
+                            [author, expected]
+                            + [v["signer"] for v in all_verdicts]
+                            + [x["signer"] for x in events]))):
                 if not new_events and a.get("comment"):
                     continue
                 if a.get("row") and a["row"].get("src") in known_srcs:
@@ -2114,11 +2166,21 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
                     f"链 {'、'.join(chain['approvers']) or '无'} 不符")
         if not violations:
             continue
-        parties = [x for x in [fact["author"], fact["head_pusher"]]
-                   + chain["approvers"]
-                   + ([trace["merger"]] if trace else [])
-                   if x and teamlib.valid_owner(x)]
-        parties = list(dict.fromkeys(parties))
+        # 当事人全集（板行 4116）：作者、推头者、合入前全部
+        # verdict 作者（不限当前头/适格——旧头打回首审同为
+        # 当事人）、当前头 approver、merge-trace approvers 与
+        # 合入者、同 ref 全部评审行 owner（活板＋归档）。只记
+        # 作者与当前头 approver 致旧头首审误认领自裁（板行
+        # 4109）。合入后 verdict 已在上方按 merged_at 截断，
+        # 不进 parties。
+        parties = pr_decide_parties(
+            ref, rows, ev.get("archived_rows") or (),
+            extra=tuple(
+                [fact["author"], fact["head_pusher"]]
+                + [v.get("by") for v in verdicts]
+                + chain["approvers"]
+                + (list(trace["approvers"]) + [trace["merger"]]
+                   if trace else [])))
         evidence = (
             f"{ref} 已于 {pr.get('merged_at')} 合入"
             f"（合入头 {head[:8]}，"
@@ -2257,7 +2319,8 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
         # 靠 rounds_src 来源键去重，不双计。
         actions += plan_xrepo_rounds(
             repo, data, rows, stamps,
-            archived_srcs=ev.get("archived_srcs") or ())
+            archived_srcs=ev.get("archived_srcs") or (),
+            archived_rows=ev.get("archived_rows") or ())
         # ⑥ CI 存量行收尾：全仓同跑，判据正本 plan_xrepo_ci_rows。
         actions += plan_xrepo_ci_rows(repo, data, rows, now)
         # ⑨ 已合入 PR verdict 链对账（板行 3555）：全仓同跑
