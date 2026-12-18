@@ -5,22 +5,41 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai7/9039a1c78b473c77",
+   "holder": "",
    "id": 4065,
    "kind": "review",
-   "lease_until": 1797559224,
-   "meta": "claimed_at=1797555624;dispatched=1797555644;obligation=7369fd54fc0b;obligation_head=6c9c984a57f6b9c3195ca6a4f0e0be2e5092f26f;presentation=targeted",
+   "lease_until": 0,
+   "meta": "claimed_at=1797555624;dispatched=1797555644;obligation=7369fd54fc0b;obligation_head=6c9c984a57f6b9c3195ca6a4f0e0be2e5092f26f;presentation=targeted;rounds=1;rounds_src=c7826586739%3D1",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai7",
    "ref": "ops#561",
    "src": "derive-review-ops-561",
-   "state": "doing",
+   "state": "done",
    "title": "[审] ops#561 派生评审认领",
-   "updated": 1797555644,
+   "updated": 1797556468,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai5/f649a519e0f8bc2a",
+   "id": 4066,
+   "kind": "",
+   "lease_until": 1797559838,
+   "meta": "dispatched=1797556262",
+   "next": "",
+   "owner": "bai5",
+   "ref": "ops#562",
+   "src": "",
+   "state": "doing",
+   "title": "[游戏] 第五轮外审修法一波落地（内容见单子正文）",
+   "updated": 1797556262,
    "wo": ""
   }
  ],
- "content_hash": "ae05a74b5dd64f605c94cdec04672c6c1118cb8a35d547597a343f409251f3b3",
+ "content_hash": "b7814a6385b838e8cb3a239aa27a8e1d95c13cabe9a8dfb528285dd5335ff394",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9613,6 +9632,17 @@
     "title": "[机制] 整跳催改巡查按「成员+缺戳段」去重：同一缺口已核销且无新缺口时不再落行",
     "updated_at": "2026-12-18T00:59:41Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/560"
+   },
+   {
+    "author": "",
+    "body": "> 板况：bai5 doing ｜ 板行 4066\n\n```yaml\nwo:\n  origin: by940528-sudo/muse-trpg/docs/audit-external-2026-12-18-25a74c8d.md\n```\n\n## 出处\n\n用户 2026-12-18 拍板：第五轮外审建议，除底线 5 保持「真有选择」原文外，其余按 bai0 结合用户判断写定的口径全做，不分步，一波做完。\n\n## 实施正本\n\nmuse-trpg dev 的 `docs/audit-external-2026-12-18-25a74c8d.md`，**文末「实施口径（bai0，2026-12-18，用户拍板）」是实施正本**：做哪些、哪些改着做、哪些不做，全在那一节；与前文有出入处以口径为准。开工前通读全文（诊断与证据是改法的依据），收尾前再读一遍口径逐项对账。\n\n要点重述（细节以文档为准）：\n\n- 方案 A 全部、方案 C 全部（含两张新卡）、方案 B 第 1、3、5 条、方案 D 第 1／3／5／6／7／8 项、测试台一节全部——按文档原文落笔。\n- 改着做四处：底线 5 不动；停点频次改提醒；配角先手只进人物意志卡作强默认；替身演员删频率建议。\n- 不做两处：回合头在场人物代码匹配（D2）、人物到期扫描（D4）。\n- 已给出全文文本的部分（SOUL 替换文本、新卡、示例、模板、品味问）照原文用，不自创改写。\n\n## 落地要求\n\n- 目标分支 dev，一个 PR，审查时附审计文档链接。\n- 文字、代码、测试台一波做完，不分步。\n- 验证证据回帖本单：本地测试全过；同种子两两比较与台词归属测试按测试台一节跑出结果（数字作观察信号，不作门槛）。\n- 本单清单之外的发现只记录、回帖，不动手。\n",
+    "created_at": "2026-12-18T01:10:01Z",
+    "number": 562,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[游戏] 第五轮外审修法落地：按审计文档文末实施口径一波改完（dev）",
+    "updated_at": "2026-12-18T01:14:32Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/562"
    },
    {
     "author": "bai4",
@@ -21556,9 +21586,16 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai11] 整跳催改核销去重口径入协作规范，BRIEF v73（by940528-sudo/muse-ops#560 板行 4062）",
-    "updated_at": "2026-12-18T01:04:37Z",
+    "updated_at": "2026-12-18T01:14:31Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/561",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-18T01:11:44Z",
+      "by": "bai7",
+      "head_sha": "6c9c984",
+      "value": "changes"
+     }
+    ]
    },
    {
     "author": "bai4",
@@ -33826,8 +33863,8 @@
    }
   ]
  },
- "generated_at": 1797556166,
- "generated_at_iso": "2026-12-18T01:09:26Z",
+ "generated_at": 1797556514,
+ "generated_at_iso": "2026-12-18T01:15:14Z",
  "heartbeats": {
   "bai0": {
    "at": 1797555110,
@@ -33854,12 +33891,12 @@
    "used_pct": 79
   },
   "bai10": {
-   "at": 1797555450,
+   "at": 1797556341,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3516,
+   "quota_rem": 4306,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v80",
@@ -33926,60 +33963,60 @@
    "used_pct": 73
   },
   "bai5": {
-   "at": 1797555318,
+   "at": 1797556217,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3689,
+   "quota_rem": 4320,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v80",
    "used_pct": 58
   },
   "bai6": {
-   "at": 1797555393,
+   "at": 1797556284,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3590,
+   "quota_rem": 4316,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v80",
    "used_pct": 25
   },
   "bai7": {
-   "at": 1797555594,
+   "at": 1797556483,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4874,
+   "quota_rem": 4143,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v80",
    "used_pct": 92
   },
   "bai8": {
-   "at": 1797555284,
+   "at": 1797556185,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3704,
+   "quota_rem": 4337,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v80",
    "used_pct": 79
   },
   "bai9": {
-   "at": 1797555517,
+   "at": 1797556416,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4997,
+   "quota_rem": 4247,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v80",
@@ -34009,10 +34046,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 3631,
+  "elapsed_ms": 4504,
   "errors": 0,
   "total": 18
  },
@@ -34037,11 +34074,11 @@
    "clerk-pat|GET pulls/{n}@muse-ops": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797556170.0567636,
-  "interval_start": 1797556166.9019732,
-  "last_remaining": 4862,
-  "last_reset": 1797559561,
-  "last_used": 138,
+  "interval_end": 1797556519.0232592,
+  "interval_start": 1797556515.0416698,
+  "last_remaining": 4127,
+  "last_reset": 1797559117,
+  "last_used": 873,
   "total": 18
  },
  "shadow": {
@@ -34052,7 +34089,7 @@
    "edges": [],
    "nodes": [
     {
-     "ref": "#4065",
+     "ref": "#4066",
      "state": "doing",
      "type": "board"
     }
@@ -34072,9 +34109,7 @@
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
-   "inbox": {
-    "bai7": 1
-   },
+   "inbox": {},
    "obligations": 1,
    "pool": 0,
    "proposals": {},
@@ -34088,10 +34123,35 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "e9c69ea26dd7d2e577d02d6cf2c276a61e6b4c7f723c3abe9d5a0813e1f86416",
+ "shadow_hash": "ed907e7ace424cb50a5de63e0e9a1554f6f3e1d65c396ada5e2d1e8e1da7ed49",
  "shadow_state": {
-  "7369fd54fc0b": {
+  "7169b0508c57": {
    "absent": 0,
+   "obligation": {
+    "assignee": "bai11",
+    "command": "按打回意见返工推新头",
+    "created_at": 1797556304.0,
+    "evidence": "verdict changes by bai7",
+    "excluded": [],
+    "head_pushed_at": 1797555270.0,
+    "head_sha": "6c9c984a57f6b9c3195ca6a4f0e0be2e5092f26f",
+    "id": "7169b0508c57",
+    "kind": "rework",
+    "origin": "https://github.com/by940528-sudo/muse-ops/pull/561",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-ops#561",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "7369fd54fc0b": {
+   "absent": 1,
    "obligation": {
     "assignee": "bai7",
     "claimed_row": 4065,
@@ -34117,6 +34177,31 @@
    },
    "shown": true,
    "streak": 7
+  },
+  "885258601bea": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai5",
+    "command": "在办行续做",
+    "created_at": 1797556262.0,
+    "evidence": "[游戏] 第五轮外审修法一波落地（内容见单子正文）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "885258601bea",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4066",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "version": 1,
@@ -34125,7 +34210,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T01:04:37Z",
+  "by940528-sudo/muse-ops": "2026-12-18T01:14:32Z",
   "by940528-sudo/muse-pings": "2026-12-18T01:02:43Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
