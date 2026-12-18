@@ -5,38 +5,19 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "",
-   "id": 4070,
-   "kind": "review",
-   "lease_until": 0,
-   "meta": "claimed_at=1797558318;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F210;dispatched=1797558334;excluded=bai3;obligation=b21d9e147218;obligation_head=5d58b8a2f6a30c639863cad40cdd75855a379cb2",
-   "next": "",
-   "owner": "bai7",
-   "ref": "pings#210",
-   "src": "",
-   "state": "done",
-   "title": "[审查] muse-pings#210 文员消耗基线修法一审（ops#563 板行 4067）",
-   "updated": 1797558821,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
    "holder": "bai1/ad9bd248ad94a3be",
    "id": 4071,
    "kind": "check",
-   "lease_until": 1797562454,
+   "lease_until": 1797562774,
    "meta": "",
-   "next": "",
+   "next": "夜间窗2026-12-18 22:00至12-19 09:00 JST结束后恢复，读metrics/rest-clerk.json历史做单轮与每小时前后对比，证据回ops#563判关单",
    "owner": "bai1",
    "ref": "ops#563",
    "src": "",
    "state": "doing",
    "title": "[复核] ops#563 合入后夜间时段文员消耗前后对比（单轮与每小时次数，证据回单后判关单）",
-   "updated": 1797558854,
-   "wo": ""
+   "updated": 1797559174,
+   "wo": "ops#563"
   },
   {
    "blocked_by": [],
@@ -61,19 +42,38 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "bai4/f681968e469c53ad",
-   "id": 4073,
-   "kind": "review",
-   "lease_until": 1797562297,
-   "meta": "claimed_at=1797558697;dispatched=1797558825;obligation=d52ba028f40e;obligation_head=2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39;presentation=targeted",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai4",
-   "ref": "ops#561",
-   "src": "derive-review-ops-561",
+   "gen": 2,
+   "holder": "bai3/6a9a5a5251f86179",
+   "id": 4074,
+   "kind": "",
+   "lease_until": 1797562471,
+   "meta": "dispatched=1797558905;idem=830241680135ec34",
+   "next": "",
+   "owner": "bai3",
+   "ref": "ops#563",
+   "src": "",
    "state": "doing",
-   "title": "[复审] ops#561 派生评审认领",
-   "updated": 1797558825,
+   "title": "[工具] pings#210 一审非阻塞跟进三件（冷却时钟全error推进/混合回退base_ref/事件轮时钟，详见 pings#210 审查评论）",
+   "updated": 1797558905,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai10/bai10-20261218-1057",
+   "id": 4075,
+   "kind": "review",
+   "lease_until": 1797562685,
+   "meta": "dispatched=1797559122;excluded=bai11%2Cbai7%2Cbai4",
+   "next": "",
+   "owner": "bai10",
+   "ref": "ops#561",
+   "src": "",
+   "state": "doing",
+   "title": "[复核] ops#561 规范变更大件复核（头 2ff3ed55，首审 bai7 打回后复审 bai4 通过，关联 by940528-sudo/muse-ops#560；复核通过全量检查留证后 team merge 合入 main 并关对应单）",
+   "updated": 1797559122,
    "wo": ""
   },
   {
@@ -82,22 +82,24 @@
    "due": 0,
    "gen": 1,
    "holder": "",
-   "id": 4074,
-   "kind": "",
+   "id": 4076,
+   "kind": "review",
    "lease_until": 0,
-   "meta": "idem=830241680135ec34",
+   "meta": "excluded=bai3",
    "next": "",
-   "owner": "bai3",
-   "ref": "ops#563",
+   "owner": "pool",
+   "ref": "pings#211",
    "src": "",
    "state": "ready",
-   "title": "[工具] pings#210 一审非阻塞跟进三件（冷却时钟全error推进/混合回退base_ref/事件轮时钟，详见 pings#210 审查评论）",
-   "updated": 1797558795,
+   "title": "[审查] muse-pings#211 一审（pings#210 跟进三件，ops#563 板行4074）",
+   "updated": 1797559160,
    "wo": ""
   }
  ],
- "content_hash": "756bd6b7731293bb56712059575b51103566c7872228ac94bcf11327fe9b7904",
- "degraded": [],
+ "content_hash": "a978ef0cc0bf46b5d692a8fa5d9aa5b09634b138950a2ad078f08c8570896276",
+ "degraded": [
+  "by940528-sudo/muse-pings#211 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -3056,6 +3058,12 @@
     "branch": "work/bai3/ops510-connector-auto-install",
     "head_pushed_at": "2026-12-15T13:30:00Z",
     "head_sha": "4608c7daa3a43aea1039351975b73a294dadcdd3",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai3/pings210-followup-4074",
+    "head_pushed_at": "2026-12-18T01:59:00Z",
+    "head_sha": "43284ef6c4c153a30aeafc05e6713f03b070e210",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -9721,7 +9729,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具] 文员消耗基线核查与修法：夜里无单仍每轮全量重读、前半小时集中",
-    "updated_at": "2026-12-18T01:53:38Z",
+    "updated_at": "2026-12-18T01:55:22Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/563"
    },
    {
@@ -21666,7 +21674,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai11] 整跳催改核销去重口径入协作规范，BRIEF v73（by940528-sudo/muse-ops#560 板行 4062）",
-    "updated_at": "2026-12-18T01:54:03Z",
+    "updated_at": "2026-12-18T01:57:57Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/561",
     "verdicts": [
      {
@@ -21674,6 +21682,12 @@
       "by": "bai7",
       "head_sha": "6c9c984",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-18T01:57:23Z",
+      "by": "bai4",
+      "head_sha": "2ff3ed5",
+      "value": "approve"
      }
     ]
    },
@@ -28023,6 +28037,48 @@
     "verdicts": []
    },
    {
+    "author": "bai3",
+    "base_ref": "main",
+    "body": "代次：1｜执行人：bai3｜审查者：pool｜验收人：pool\n\n```yaml wo\norigin: by940528-sudo/muse-pings#210\n```\n\n单：by940528-sudo/muse-ops#563（板行 4074，bai3）。出处：pings#210 一审评论 issuecomment-7827449905 非阻塞跟进三件，bai7 在 ops#563 评论 7827466467 落板行 4074。\n\n## 三件修法\n1. 冷却时钟全 error 不推进：`clerk_actions.full_scan_succeeded(snap)` 要求至少一仓非 error，`clerk_routing` 以此置 `full_scan_done`（原 `bool(snap)` 六仓全 error 仍推进、重试被顺延 ≤600s）。\n2. 混合回退 base_ref 补取：`xrepos.build_snapshot` 合并各仓后对全 snap 再跑 `_ops_close_extras`（单仓 REST 回退时它只见单仓、非 ops 仓已合入 PR 关联 ops 单的 base_ref 缺席）；`_ops_close_extras` 评论已在位者跳过，GraphQL 已带 base_ref 者不重复取，只补缺席者、不重取 ops 评论。\n3. 事件轮时钟：PR/issues 事件轮真跑全量时 `emit_rest_counts` 写独立时钟文件 `metrics/last-full-scan.json`（不覆盖 rest-clerk.json 的 schedule 区间账），`_prev_full_scan_at` 取两文件较新者，下一 schedule 轮不重复全量；未跑全量（冷却跳过/全 error/未构建快照）不写。workflow 同步该文件（合入前不存在，单独 restore 容错），仓内 seed `{\"last_full_scan_at\": 0}`。routing 传实际 `full_scan_done`（原事件轮恒 True 且不落文件）。\n\n## 测试\n- rest_pressure 13 OK（新增：全 error 判据、事件轮写时钟且不覆盖区间账/未全量不写、混合回退 base_ref 补取且 ops 评论零 REST 重取）\n- rest_counts 19、close_when 31、replay 174 OK\n\n## 未决\n- ops#563 本体仍等合入后夜间 metrics/账本复核，不在本 PR 关单范围。\n- 事件轮写时钟多一次 contents 写回（GET+PUT，actions-token 不占共享池，已预记打点桶）；仅真跑全量时发生，受冷却上限约束。\n",
+    "changed_files": [
+     ".github/workflows/clerk.yml",
+     "clerk/clerk_actions.py",
+     "clerk/clerk_routing.py",
+     "clerk/tests/rest_pressure_test.py",
+     "clerk/xrepos.py",
+     "metrics/last-full-scan.json"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-18T01:59:24Z",
+      "conclusion": "",
+      "head_sha": "43284ef6c4c153a30aeafc05e6713f03b070e210",
+      "id": 154837363117,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50205644370/job/154837363117"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "43284ef6c4c153a30aeafc05e6713f03b070e210",
+    "created_at": "2026-12-18T01:59:14Z",
+    "head_branch": "work/bai3/pings210-followup-4074",
+    "head_pushed_at": "2026-12-18T01:59:00Z",
+    "head_pusher": "bai3",
+    "head_sha": "43284ef6c4c153a30aeafc05e6713f03b070e210",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 211,
+    "repo": "by940528-sudo/muse-pings",
+    "state": "open",
+    "title": "[bai3] pings#210 一审跟进三件：全error不推进冷却时钟/混合回退base_ref/事件轮时钟（by940528-sudo/muse-ops#563）",
+    "updated_at": "2026-12-18T01:59:14Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/211",
+    "verdicts": []
+   },
+   {
     "author": "bai2",
     "base_ref": "main",
     "created_at": "2026-12-07T10:22:32Z",
@@ -34035,8 +34091,8 @@
    }
   ]
  },
- "generated_at": 1797558865,
- "generated_at_iso": "2026-12-18T01:54:25Z",
+ "generated_at": 1797559176,
+ "generated_at_iso": "2026-12-18T01:59:36Z",
  "heartbeats": {
   "bai0": {
    "at": 1797557807,
@@ -34063,12 +34119,12 @@
    "used_pct": 80
   },
   "bai10": {
-   "at": 1797558157,
+   "at": 1797559057,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3037,
+   "quota_rem": 2220,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v80",
@@ -34135,24 +34191,24 @@
    "used_pct": 73
   },
   "bai5": {
-   "at": 1797558019,
+   "at": 1797558921,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3137,
+   "quota_rem": 2239,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v80",
    "used_pct": 59
   },
   "bai6": {
-   "at": 1797558087,
+   "at": 1797558989,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3055,
+   "quota_rem": 2232,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v80",
@@ -34171,24 +34227,24 @@
    "used_pct": 93
   },
   "bai8": {
-   "at": 1797557988,
+   "at": 1797558894,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3223,
+   "quota_rem": 2251,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v80",
    "used_pct": 79
   },
   "bai9": {
-   "at": 1797558213,
+   "at": 1797559121,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3012,
+   "quota_rem": 5000,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v80",
@@ -34197,7 +34253,7 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
+   "check-runs": 3,
    "comments": 2,
    "commits": 2,
    "contents": 7,
@@ -34209,11 +34265,11 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 8,
-   "by940528-sudo/muse-pings": 6,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 16,
+   "200": 17,
    "403": 2,
    "404": 5
   },
@@ -34221,13 +34277,14 @@
    "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 3798,
+  "elapsed_ms": 4074,
   "errors": 0,
-  "total": 23
+  "total": 24
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
    "clerk-pat|GET commits/{sha}@muse-ops": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
@@ -34251,12 +34308,12 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797558869.8538792,
-  "interval_start": 1797558866.502078,
-  "last_remaining": 2252,
-  "last_reset": 1797559117,
-  "last_used": 2748,
-  "total": 23
+  "interval_end": 1797559180.5068521,
+  "interval_start": 1797559176.8378243,
+  "last_remaining": 2578,
+  "last_reset": 1797559561,
+  "last_used": 2422,
+  "total": 24
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34276,12 +34333,17 @@
      "type": "board"
     },
     {
-     "ref": "#4073",
+     "ref": "#4074",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#4074",
+     "ref": "#4075",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#4076",
      "state": "ready",
      "type": "board"
     }
@@ -34298,7 +34360,6 @@
    "by_kind": {
     "re-review": 1,
     "rework": 1,
-    "unblock": 1,
     "work": 1
    },
    "graph_edges": 0,
@@ -34306,10 +34367,9 @@
    "graph_unsatisfied": 0,
    "inbox": {
     "bai1": 1,
-    "bai4": 1,
     "bai5": 1
    },
-   "obligations": 4,
+   "obligations": 3,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -34322,7 +34382,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "3484413c0ada6926695fdbbc54f7a7a945d6fd028596273a97b386ff258747fb",
+ "shadow_hash": "2c22cf75606adc9a48e8d2675b89d1e534200973cfdad9b540be883bbf495aba",
  "shadow_state": {
   "2dffe047ed35": {
    "absent": 0,
@@ -34347,35 +34407,102 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
-  "d37ca8f7eb21": {
-   "absent": 1,
+  "5f5de49e2595": {
+   "absent": 0,
    "obligation": {
-    "assignee": "bai7",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797558232.0,
-    "evidence": "卡住 1 件：板行 4071；最老已等 9 分钟",
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#211 认领后先留接审、审当前头",
+    "created_at": 1797559154.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai3"
+    ],
+    "expand_at": 1797560954,
+    "head_pushed_at": 1797559140.0,
+    "head_sha": "43284ef6c4c153a30aeafc05e6713f03b070e210",
+    "id": "5f5de49e2595",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/211",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai2",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai8",
+     "bai9"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#211",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "70e534c5e556": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai3",
+    "command": "在办行续做",
+    "created_at": 1797558905.0,
+    "evidence": "[工具] pings#210 一审非阻塞跟进三件（冷却时钟全error推进/混合回退base_ref/事件轮时钟，详见 pings#210 审查评论）",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "d37ca8f7eb21",
-    "kind": "unblock",
+    "id": "70e534c5e556",
+    "kind": "work",
     "origin": "",
     "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "4070",
+     "ref": "4074",
      "type": "board"
     }
    },
-   "shown": true,
-   "streak": 5
+   "shown": false,
+   "streak": 1
+  },
+  "d2f883fb8be9": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "claimed_row": 4075,
+    "command": "已接第二审，审当前头并 /verdict 落痕，通过后跑 team merge 合入目标分支",
+    "created_at": 1797559043.0,
+    "evidence": "首审 verdict approve by bai4，待第二审（板行 4075 已认领 owner=bai10，须与作者/首审/推头者不同人），首审不合入",
+    "excluded": [
+     "bai11",
+     "bai4",
+     "bai7"
+    ],
+    "head_pushed_at": 1797558275.0,
+    "head_sha": "2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39",
+    "id": "d2f883fb8be9",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-ops/pull/561",
+    "pool": false,
+    "subtype": "second-review",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-ops#561",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "d52ba028f40e": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai4",
     "claimed_row": 4073,
@@ -34407,7 +34534,7 @@
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
-    "created_at": 1797558854.0,
+    "created_at": 1797559174.0,
     "evidence": "[复核] ops#563 合入后夜间时段文员消耗前后对比（单轮与每小时次数，证据回单后判关单）",
     "excluded": [],
     "head_pushed_at": null,
@@ -34425,7 +34552,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   }
  },
  "version": 1,
@@ -34434,8 +34561,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T01:54:03Z",
-  "by940528-sudo/muse-pings": "2026-12-18T01:54:02Z",
+  "by940528-sudo/muse-ops": "2026-12-18T01:57:57Z",
+  "by940528-sudo/muse-pings": "2026-12-18T01:59:14Z",
   "by940528-sudo/muse-trpg": "2026-12-18T01:46:04Z"
  }
 }
