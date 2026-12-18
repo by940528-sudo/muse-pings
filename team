@@ -61,7 +61,7 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小�
 DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v103"  # v103＝by940528-sudo/muse-ops#614 板行 4351 命令层瘦身（兼容别名/包装删除直引正本、team→doorbell 边删除收件箱判读面下沉 inbox 判据层、claimable_pool/ref_target 归位 teamlib、文件头与版号沿革清零只留当前条目；原 v102 与 main 已合入 R5 件撞号，同步 main 顺延 v103）
+TEAM_VER = "v104"  # v104＝by940528-sudo/muse-ops#615 板行 4352 R7 收口（静默阈值 1.5 小时、巡查并入文员轮、判据清单终版；沿革在 git 历史）
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退

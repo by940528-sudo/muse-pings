@@ -26,6 +26,7 @@ def _index(snap):
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=22（by940528-sudo/muse-ops#615 板行 4352 R7 收口）：静默检出阈值 2 小时改 1.5 小时（teamlib.STALE_THRESHOLD_SEC 单一正本、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。
 # QUERY_SCHEMA_VER=21（by940528-sudo/muse-ops#596 板行 4250）：新增 team ready 查询面（ready_result/fmt_ready，PR 就绪一句话判据 teamlib.pr_ready_verdict＋derive.verdict_chain，文本与 --json 同 dict）。
 # QUERY_SCHEMA_VER=20（by940528-sudo/muse-ops#594 板行 4248）：stuck 新增 progress_stalled 类（长任务进度停滞，判据 teamlib.progress_stall，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>，人工 done 后冷却同 stale_row）；row_view 增 progress 摘要字段。
 # QUERY_SCHEMA_VER=19（by940528-sudo/muse-ops#577 板行 4168）：静默检出阈值统一 3 小时改 2 小时（teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调）。
@@ -386,11 +387,11 @@ _STUCK_LABEL = {
     "dispatch_stale": "派单悬置", "lease_expired": "租约过期",
     "owner_silent": "持活者静默", "blocker_idle": "blocker 静默卡人",
     "ready_unclaimed": "ready 无人认领",
-    "stale_unblocked": "无阻塞超 2 小时未动",
+    "stale_unblocked": f"无阻塞超 {teamlib.stale_threshold_label()}未动",
     "dangling_block": "悬空门控", "cycle": "依赖成环",
     "board_gh_conflict": "板与 GitHub 打架",
     "closed_issue_open_rows": "反向僵尸（单已关行未收）",
-    "stale_entity": "久未更新（单/PR 级超 2 小时）",
+    "stale_entity": f"久未更新（单/PR 级超 {teamlib.stale_threshold_label()}）",
     "held_only_issue": "活干完只剩 held 行（单未关无人提醒）",
     "progress_stalled": "进度停滞（长任务超 30 分钟无进度）",
 }
