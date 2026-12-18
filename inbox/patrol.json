@@ -1,67 +1,27 @@
 {
  "schema": 1,
- "generated_at": 1797571658,
- "generated_jst": "2026-12-18 14:27",
- "wake": true,
- "reasons": [
-  "卡住 3 项（closed_issue_open_rows×1、held_only_issue×1、lease_expired×1）"
- ],
- "hash": "86c3443ca7e0e9a985f0a0c4ebbf5862947acb30c3af5cf4a1f0419c04fe5096",
- "count": 3,
- "findings": [
-  {
-   "category": "lease_expired",
-   "row_id": 4071,
-   "owner": "bai1",
-   "ref": "ops#563",
-   "waiting_on": "bai1",
-   "since": 1797569473,
-   "action": "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派"
-  },
-  {
-   "category": "closed_issue_open_rows",
-   "row_id": 4157,
-   "row_ids": [
-    4157
-   ],
-   "owner": "pool",
-   "ref": "ops#538",
-   "entity_title": "[游戏] 装机自动化：dev 变化自动装服务＋空间客户端（不再手动装机）",
-   "closed_at": 1797478222,
-   "waiting_on": "ops#538 已 closed 但名下仍有 1 行 open（#4157）「[游戏] 装机自动化：dev 变化自动装服务＋空间客户端（不再手动装机）」",
-   "since": 1797478222,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
-  },
-  {
-   "category": "held_only_issue",
-   "row_id": 4071,
-   "row_ids": [
-    4071
-   ],
-   "owner": "pool",
-   "ref": "ops#563",
-   "entity_title": "[工具] 文员消耗基线核查与修法：夜里无单仍每轮全量重读、前半小时集中",
-   "hold_since": 1797559517,
-   "waiting_on": "ops#563 实质行已有 3 行终结、剩余活行 #4071 全为 /hold 暂停且超 3 小时，单仍 open 无人被提醒「[工具] 文员消耗基线核查与修法：夜里无单仍每轮全量重读、前半小时集中」",
-   "since": 1797559517,
-   "action": "认领处置：核关闭条件与关联 PR 合入证据，证据齐即关单并把 held 复测行 done/取消（复测独立成行/成单、坏了走事故落单重开，关单不许挂未来时间窗，ops#526 禁等待期）；确等事件（非日历）就 gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起销账（by940528-sudo/muse-ops#571）"
-  }
- ],
+ "generated_at": 1797575181,
+ "generated_jst": "2026-12-18 15:26",
+ "wake": false,
+ "reasons": [],
+ "hash": "2720e4833e2983e425c1db9f4fc39bcd296bf58bd259300ced14ed4428af5984",
+ "count": 0,
+ "findings": [],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 14.3
+  "elapsed_sec": 23.0
  },
  "error": null,
  "rest": {
-  "delta": 8,
-  "used_before": 374,
-  "used_after": 382,
-  "remaining_after": 4618,
-  "reset": 1797573587
+  "delta": 14,
+  "used_before": 1925,
+  "used_after": 1939,
+  "remaining_after": 3061,
+  "reset": 1797577190
  },
  "whole_skip": {
   "members": {
