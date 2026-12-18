@@ -658,5 +658,131 @@ class RepoReadTest(unittest.TestCase):
             self.assertEqual(connector_gh.main(["repo-read"]), 2)
 
 
+class OneLineTest(unittest.TestCase):
+    """一行命令（ops#590）：stdout 纯 JSON 可管道解析、状态不混入；
+    署名/提及校验零请求拒绝；push blob→tree→commit→ref 读回核 sha、
+    双亲 parents 透传；失败非零且 stdout 为空。"""
+
+    def setUp(self):
+        self.calls = []
+        self.routes = {}
+        self.patch = mock.patch.object(connector_gh, "request",
+                                       self._fake)
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+
+    def _fake(self, method, path, body=None, raw=False, accept=None,
+              headers=None):
+        self.calls.append((method, path, body))
+        status, data = self.routes[(method, path)]
+        return status, {}, json.dumps(data).encode()
+
+    def run_cli(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = connector_gh.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_issue_stdout_pure_json_with_latest_comment(self):
+        self.routes[("GET", "/repos/by940528-sudo/muse-ops/issues/590")] = (
+            200, {"title": "t", "state": "open", "body": "[bai10] b",
+                  "user": {"login": "by940528-sudo"}, "comments": 1,
+                  "html_url": "u"})
+        self.routes[("GET", "/repos/by940528-sudo/muse-ops/issues/590"
+                            "/comments?per_page=100&page=1")] = (
+            200, [{"id": 1, "body": "[bai8] hi", "html_url": "cu",
+                   "user": {"login": "by940528-sudo"},
+                   "created_at": "2026-12-18T00:00:00Z"}])
+        code, out, _err = self.run_cli(["issue", "muse-ops", "590"])
+        self.assertEqual(code, 0)
+        d = json.loads(out)  # stdout 可直接管道解析、无状态行
+        self.assertEqual((d["author"], d["is_pr"]), ("bai10", False))
+        self.assertEqual(d["latest_comment"]["author"], "bai8")
+
+    def test_comment_signature_and_mention_rejected_zero_request(self):
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".md", delete=False) as f:
+            f.write("无署名正文")
+            path = f.name
+        code, out, err = self.run_cli(
+            ["comment", "muse-ops", "590", "--file", path])
+        self.assertEqual((code, out, self.calls), (1, "", []))
+        self.assertIn("署名", err)
+        with open(path, "w") as f:
+            f.write("[bai8] 请看 @bai9")
+        code, out, _err = self.run_cli(
+            ["comment", "muse-ops", "590", "--file", path])
+        self.assertEqual((code, out, self.calls), (1, "", []))
+
+    def test_comment_returns_url_only(self):
+        self.routes[("POST", "/repos/by940528-sudo/muse-ops/issues/590"
+                             "/comments")] = (
+            201, {"html_url": "https://example/c1"})
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".md", delete=False) as f:
+            f.write("[bai8] 正文")
+            path = f.name
+        code, out, _err = self.run_cli(
+            ["comment", "muse-ops", "590", "--file", path])
+        self.assertEqual((code, out), (0, "https://example/c1\n"))
+
+    def test_push_blob_tree_commit_ref_readback_and_parents(self):
+        R = "/repos/by940528-sudo/muse-pings"
+        self.routes[("POST", R + "/git/blobs")] = (201, {"sha": "blob1"})
+        self.routes[("GET", R + "/git/ref/heads/bai8/x")] = (
+            404, {"message": "Not Found"})
+        self.routes[("GET", R + "/git/ref/heads/main")] = (
+            200, {"object": {"sha": "base1"}})
+        self.routes[("GET", R + "/git/commits/base1")] = (
+            200, {"tree": {"sha": "tree0"}})
+        self.routes[("GET", R + "/git/trees/tree0?recursive=1")] = (
+            200, {"tree": [], "truncated": False})
+        self.routes[("POST", R + "/git/trees")] = (201, {"sha": "tree1"})
+        self.routes[("POST", R + "/git/commits")] = (201, {"sha": "c1"})
+        self.routes[("POST", R + "/git/refs")] = (201, {})
+        self.routes[("GET", R + "/git/ref/heads/bai8/x")] = (
+            200, {"object": {"sha": "c1"}})
+        # 404 首读与读回同键：用队列覆盖
+        seq = [(404, {"message": "Not Found"}),
+               (200, {"object": {"sha": "c1"}})]
+        orig = self._fake
+
+        def fake(method, path, body=None, **kw):
+            if (method, path) == ("GET", R + "/git/ref/heads/bai8/x"):
+                self.calls.append((method, path, body))
+                status, data = seq.pop(0)
+                return status, {}, json.dumps(data).encode()
+            return orig(method, path, body, **kw)
+        with mock.patch.object(connector_gh, "request", fake):
+            with tempfile.NamedTemporaryFile(
+                    "wb", delete=False) as f:
+                f.write(b"x" * 200000)
+                local = f.name
+            code, out, err = self.run_cli(
+                ["push", "muse-pings", "bai8/x", "--base", "main",
+                 "--message", "m", "--file", f"big.bin={local}",
+                 "--parent", "extra1"])
+        self.assertEqual(code, 0, err)
+        d = json.loads(out)
+        self.assertEqual((d["commit"], d["readback"]), ("c1", "c1"))
+        commit_body = [b for m, p, b in self.calls
+                       if p.endswith("/git/commits")][0]
+        self.assertEqual(commit_body["parents"], ["base1", "extra1"])
+        tree_body = [b for m, p, b in self.calls
+                     if p.endswith("/git/trees")][0]
+        self.assertEqual(tree_body["tree"][0]["sha"], "blob1")
+
+    def test_failure_nonzero_stdout_empty(self):
+        self.routes[("GET", "/repos/by940528-sudo/muse-ops/issues/1")] = (
+            404, {"message": "Not Found"})
+        code, out, err = self.run_cli(["issue", "muse-ops", "1"])
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("404", err)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+

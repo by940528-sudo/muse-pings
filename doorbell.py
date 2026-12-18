@@ -787,11 +787,11 @@ def main(argv=None):
         capability={"board_read": args.board_read,
                     "shell": args.shell,
                     "brief_ver_verified": args.brief_ver_verified})
-    if summary.get("locked"):
-        print(f"门铃 · {args.member} · 已有实例在跑，本轮跳过（单实例锁）")
     _fr = teamlib.format_freshness(
         "快照", summary.get("freshness") or {})
-    if summary["empty_round"] is True:
+    if summary.get("locked"):
+        print(f"门铃 · {args.member} · 已有实例在跑，本轮跳过（单实例锁）")
+    elif summary["empty_round"] is True:
         print(f"门铃 · {args.member} · 无义务（空轮，{_fr}）")
     elif summary["empty_round"] is None:
         print(f"门铃 · {args.member} · 收件箱 unknown（degraded/"
