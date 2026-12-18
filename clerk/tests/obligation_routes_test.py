@@ -213,10 +213,23 @@ class DoorbellCountTest(unittest.TestCase):
 
 class ClaimRefWorkDegradedTest(unittest.TestCase):
     def run_claim(self, me, obligation, rows=None, ref="ops#486",
-                  report=None):
+                  report=None, open_prs=None):
         rows = rows if rows is not None else []
         orig = (team.begin, team.commit, team.print_task_brief)
         orig_world = doorbell.world_inbox_full
+        # work claim 现查关联 open PR（板行 4386）：缺省全仓
+        # 无 open PR；open_prs 给 {仓全名: [PR dict]} 或
+        # "error" 模拟现查失败。
+        orig_call = team.transport.call_api
+        team._WORK_LINKED_CACHE.clear()
+
+        def fake_call_api(method, repo, path, body=None,
+                          timeout=60):
+            if open_prs == "error":
+                return 500, {"message": "boom"}
+            name = repo.split("/")[-1]
+            return 200, list((open_prs or {}).get(name) or [])
+        team.transport.call_api = fake_call_api
 
         def fake_begin(m, write_stamp=False):
             team.BEGIN_INFO["report"] = dict(report or UNDER)
@@ -235,6 +248,8 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         finally:
             doorbell.world_inbox_full = orig_world
             team.begin, team.commit, team.print_task_brief = orig
+            team.transport.call_api = orig_call
+            team._WORK_LINKED_CACHE.clear()
 
     def test_claim_work_issue_lands_lease_row(self):
         o = ob("work", "issue", "by940528-sudo/muse-ops#486",
@@ -250,6 +265,30 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         self.assertEqual(meta["obligation"], o["id"])
         self.assertEqual(meta["claimed_at"], str(T))
         self.assertEqual(meta["design"], "https://example.invalid/design")
+
+
+    def test_claim_work_linked_open_pr_refused(self):
+        # 板行 4386 裁 B 第 4 条：快照仍呈现 work、现查见
+        # 显式关联 open PR 时拒绝落行并回明 PR 号。
+        o = ob("work", "issue", "by940528-sudo/muse-ops#486")
+        linked = {"muse-pings": [{
+            "number": 237, "state": "open", "merged_at": None,
+            "title": "修法", "body": "关联：by940528-sudo/"
+                                    "muse-ops#486"}]}
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai8", o, rows=[], open_prs=linked)
+        self.assertIn("pings#237", str(cm.exception))
+        # 仅提及不挡、现查失败 fail-closed。
+        mention = {"muse-pings": [{
+            "number": 237, "state": "open", "merged_at": None,
+            "title": "修法", "body": "背景见 by940528-sudo/"
+                                    "muse-ops#486"}]}
+        rc, rows = self.run_claim("bai8", o, rows=[],
+                                  open_prs=mention)
+        self.assertEqual((rc, rows[0]["kind"]), (0, "work"))
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai8", o, rows=[], open_prs="error")
+        self.assertIn("事实现查失败", str(cm.exception))
 
     def test_claim_degraded_issue_lands_check_row_author_excluded(self):
         o = ob("degraded", "issue", "by940528-sudo/muse-ops#486",

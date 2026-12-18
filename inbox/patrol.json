@@ -1,116 +1,27 @@
 {
  "schema": 1,
- "generated_at": 1797593063,
- "generated_jst": "2026-12-18 20:24",
+ "generated_at": 1797596758,
+ "generated_jst": "2026-12-18 21:25",
  "wake": true,
  "reasons": [
-  "卡住 6 项（blocker_idle×2、progress_stalled×3、stale_entity×1）"
+  "卡住 1 项（progress_stalled×1）"
  ],
- "hash": "7c10faae8599a42f",
- "count": 6,
+ "hash": "ec3b686ea977bb59",
+ "count": 1,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 4089,
-   "owner": "bai6",
-   "ref": "ops#562",
-   "waiting_on": "#4089（owner bai6）进度停滞：最后进度 1797588739（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/4089.json",
-   "since": 1797588739,
+   "row_id": 4342,
+   "owner": "bai4",
+   "ref": "ops#608",
+   "waiting_on": "#4342（owner bai4）进度停滞：最后进度 1797592030（epoch）、尚无进度上报，指针 /home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/4342-progress.md",
+   "since": 1797592030,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4089.json",
-   "progress_at": 1797588739,
+   "progress_pointer": "/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/4342-progress.md",
+   "progress_at": 1797592030,
    "progress_stage": "",
    "progress_done": null,
    "progress_total": null
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 4324,
-   "owner": "bai3",
-   "ref": "ops#604",
-   "waiting_on": "#4324（owner bai3）进度停滞：最后进度 1797588587（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/4324.json",
-   "since": 1797588587,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4324.json",
-   "progress_at": 1797588587,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 4325,
-   "owner": "bai5",
-   "ref": "ops#605",
-   "waiting_on": "#4325（owner bai5）进度停滞：最后进度 1797588783（epoch）、阶段「读单与摸装机通道」、已完成 1/10，指针 /home/hatch/workspace/team-next/progress/4325.json",
-   "since": 1797588783,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4325.json",
-   "progress_at": 1797588783,
-   "progress_stage": "读单与摸装机通道",
-   "progress_done": 1,
-   "progress_total": 10
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 4326,
-   "owner": "bai3",
-   "waiting_on": "#4326（owner pool）等 #4324（owner bai3，doing）已 82 分钟，#4324 自 updated 起静默 74 分钟",
-   "since": 1797588104,
-   "action": "催 bai3 推进或收口 #4324（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    4326
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 4326,
-   "owner": "bai5",
-   "waiting_on": "#4326（owner pool）等 #4325（owner bai5，doing）已 82 分钟，#4325 自 updated 起静默 71 分钟",
-   "since": 1797588104,
-   "action": "催 bai5 推进或收口 #4325（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    4326
-   ]
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 4089,
-   "row_ids": [
-    4066,
-    4086,
-    4087,
-    4089,
-    4090,
-    4094,
-    4095,
-    4099,
-    4135,
-    4139,
-    4142,
-    4146,
-    4148,
-    4152,
-    4163,
-    4169,
-    4171,
-    4177,
-    4178,
-    4179,
-    4180,
-    4194,
-    4220,
-    4225,
-    4230
-   ],
-   "owner": "pool",
-   "ref": "ops#562",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797582989,
-   "entity_title": "[游戏] 第五轮外审修法落地：按审计文档文末实施口径一波改完（dev）",
-   "waiting_on": "ops#562（单）非阻塞但最后更新超 2 小时「[游戏] 第五轮外审修法落地：按审计文档文末实施口径一波改完（dev）」，活行 #4089",
-   "since": 1797582989,
-   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -119,15 +30,15 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 31.3
+  "elapsed_sec": 22.9
  },
  "error": null,
  "rest": {
-  "delta": 39,
-  "used_before": 718,
-  "used_after": 757,
-  "remaining_after": 4243,
-  "reset": 1797595210
+  "delta": 3,
+  "used_before": 546,
+  "used_after": 549,
+  "remaining_after": 4451,
+  "reset": 1797598816
  },
  "whole_skip": {
   "members": {
@@ -139,9 +50,9 @@
     "last_interval_min": 15
    },
    "bai2": {
-    "count_24h": 5,
-    "last_epoch": 1797580696,
-    "last_gap_min": 28.0,
+    "count_24h": 6,
+    "last_epoch": 1797596462,
+    "last_gap_min": 29.6,
     "last_multiple": 2,
     "last_interval_min": 15
    }

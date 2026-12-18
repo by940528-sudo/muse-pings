@@ -37,7 +37,8 @@ def row(rid, ref, state="done", **kw):
     return r
 
 
-def ev(issues_by_repo, archived=(), merged=None):
+def ev(issues_by_repo, archived=(), merged=None, open_prs=None,
+       closed_prs=None):
     repos = {}
     for repo in ("muse-ops", "muse-pings", "muse-trpg",
                  "muse-btc", "muse-exp", "muse-math"):
@@ -49,6 +50,10 @@ def ev(issues_by_repo, archived=(), merged=None):
         repos[repo]["open_issues"] = issues
     for repo, prs in (merged or {}).items():
         repos[repo]["merged_prs"] = prs
+    for repo, prs in (open_prs or {}).items():
+        repos[repo]["open_prs"] = prs
+    for repo, prs in (closed_prs or {}).items():
+        repos[repo]["closed_prs"] = prs
     return {"type": "schedule", "xrepo": repos,
             "archived_rows": list(archived),
             "archived_refs": sorted({r["ref"] for r in archived}),
@@ -199,6 +204,117 @@ class BoardDoneCloseTest(unittest.TestCase):
         e = ev({"muse-ops": [issue(40)]})
         e["xrepo"]["muse-ops"] = {"error": "boom"}
         self.assertEqual(self.plan(e, [row(1, "ops#40")]), [])
+
+    # ---- 待关判据补 PR 一维（ops#574）：三型回归 ----
+    def _pr(self, n, body, merged_at=None):
+        return {"number": n, "title": "修法", "body": body,
+                "created_at": iso(NOW - 7200),
+                "merged_at": merged_at, "base_ref": "main"}
+
+    def test_done_rows_no_pr_closed(self):
+        # 型一：行全 done、无关联 PR -> 关
+        e = ev({"muse-ops": [issue(571)]},
+               archived=[row(4144, "ops#571")])
+        self.assertEqual(closes(self.plan(e)),
+                         [("muse-ops", 571)])
+
+    def test_done_rows_open_linked_pr_not_closed_until_merged(self):
+        # 型二：行全 done、有未合显式关联 PR（跨仓）-> 不关；
+        # PR 合入后重判 -> 关；PR 关闭未合 -> 同样重新判读关
+        body = "关联：by940528-sudo/muse-ops#571\n修法说明"
+        archived = [row(4144, "ops#571")]
+        e = ev({"muse-ops": [issue(571)]}, archived=archived,
+               open_prs={"muse-pings": [self._pr(219, body)]})
+        self.assertEqual(closes(self.plan(e)), [])
+        e = ev({"muse-ops": [issue(571)]}, archived=archived,
+               merged={"muse-pings": [self._pr(
+                   219, body, merged_at=iso(NOW - 3600))]})
+        actions = self.plan(e)
+        self.assertEqual(closes(actions), [("muse-ops", 571)])
+        self.assertIn("pings#219 已合入 main",
+                      actions[0]["comment"]["body"])
+        e = ev({"muse-ops": [issue(571)]}, archived=archived,
+               closed_prs={"muse-pings": [self._pr(219, body)]})
+        self.assertEqual(closes(self.plan(e)),
+                         [("muse-ops", 571)])
+
+    def test_rows_not_all_done_open_pr_not_closed(self):
+        # 型三：行未全 done（且有未合关联 PR）-> 不关
+        body = "Closes by940528-sudo/muse-ops#571"
+        e = ev({"muse-ops": [issue(571)]},
+               open_prs={"muse-pings": [self._pr(219, body)]})
+        rows = [row(1, "ops#571"),
+                row(2, "ops#571", state="doing")]
+        self.assertEqual(closes(self.plan(e, rows)), [])
+
+    def test_unlinked_open_pr_mention_does_not_block(self):
+        # 关联口径用现行解析：正文顺带提及全称不算显式关联，
+        # 不挡关（文本关联已删 ops#305，不新 invent）
+        e = ev({"muse-ops": [issue(571)]},
+               archived=[row(4144, "ops#571")],
+               open_prs={"muse-pings": [self._pr(
+                   219, "背景见 by940528-sudo/muse-ops#571")]})
+        self.assertEqual(closes(self.plan(e)),
+                         [("muse-ops", 571)])
+
+    def test_other_repo_error_pr_dimension_unknown_no_close(self):
+        # 他仓快照 error 时未合关联 PR 可能在该仓，PR 一维
+        # 未知 -> 本轮不直关（读不到不当无 PR）
+        e = ev({"muse-ops": [issue(571)]},
+               archived=[row(4144, "ops#571")])
+        e["xrepo"]["muse-pings"] = {"error": "boom"}
+        self.assertEqual(closes(self.plan(e)), [])
+
+    def test_other_repo_degraded_open_list_no_close(self):
+        # 他仓 degraded 的 open 列表完整性条目（截断/非 list）
+        # 时 open_prs 仍是 list，但未合关联 PR 可能落在截断外
+        # 或被按空吞掉，PR 一维未知 -> 本轮不直关，与 error
+        # 同处置（首审返工 by940528-sudo/muse-pings#220 F1）
+        for deg in ("open 列表命中 per_page=100 上限，"
+                    "可能截断、对账不全",
+                    "open 列表返回非 list（dict），按空处理"):
+            e = ev({"muse-ops": [issue(571)]},
+                   archived=[row(4144, "ops#571")])
+            e["xrepo"]["muse-pings"]["degraded"] = [deg]
+            self.assertEqual(closes(self.plan(e)), [], deg)
+
+    def test_unrelated_degraded_does_not_block_close(self):
+        # degraded 其余条目（评论读取失败等）与 open PR
+        # 完整性无关，不整认，免扩大不直关面
+        e = ev({"muse-ops": [issue(571)]},
+               archived=[row(4144, "ops#571")])
+        e["xrepo"]["muse-pings"]["degraded"] = [
+            "muse-pings PR #219 评论读取失败（Timeout），"
+            "verdict 对账本轮跳过该 PR"]
+        self.assertEqual(closes(self.plan(e)),
+                         [("muse-ops", 571)])
+
+    def test_pending_close_verdicts_shared_definition(self):
+        # 面板与文员共用同一判据推导：verdict 表里被未合
+        # 关联 PR 挡住的单 pending_close=False 并列挡关 PR
+        import derive as derive_mod
+        facts = {
+            "prs": [{"repo": "by940528-sudo/muse-pings",
+                     "number": 219, "state": "open",
+                     "title": "修法",
+                     "body": "关联：by940528-sudo/muse-ops#571"}],
+            "issues": [{"repo": "by940528-sudo/muse-ops",
+                        "number": 571, "state": "open",
+                        "title": "单 571"},
+                       {"repo": "by940528-sudo/muse-ops",
+                        "number": 572, "state": "open",
+                        "title": "单 572"}],
+            "branches": []}
+        verdicts = derive_mod.pending_close_verdicts(
+            facts, [], [row(4144, "ops#571"),
+                        row(4145, "ops#572")])
+        v = verdicts["by940528-sudo/muse-ops#571"]
+        self.assertFalse(v["pending_close"])
+        self.assertEqual(v["open_linked_prs"],
+                         ["by940528-sudo/muse-pings#219"])
+        self.assertTrue(
+            verdicts["by940528-sudo/muse-ops#572"]
+            ["pending_close"])
 
     def test_plan_scan_direct_close_suppresses_b_proposal(self):
         # PR #208 一审必改：无合同旧单＋Closes 关联已合入 PR＋
