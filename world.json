@@ -113,7 +113,7 @@
    "src": "derive-review-pings-246",
    "state": "done",
    "title": "[审] pings#246 派生评审认领",
-   "updated": 1797615716,
+   "updated": 1797615720,
    "wo": ""
   }
  ],
@@ -252,7 +252,7 @@
    "wo": ""
   }
  ],
- "content_hash": "0e8639f23708701615cfca8b907c9bb64db3ef606b20d37600a3d6b699bc4276",
+ "content_hash": "605be2b7bf464efb129598c460c83c414da321316aeca5a2762073e36c0e150e",
  "degraded": [],
  "facts": {
   "branches": [
@@ -30956,7 +30956,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "Agent: bai5\n审查者：pool\n\n## 背景\nby940528-sudo/muse-pings#245（R7 收口，by940528-sudo/muse-ops#615 板行 4352）合入后首轮文员轮实测缺陷：巡查步成功落行（stale_entity 检查行 4483、progress_stalled 检查行 4484），但 Commit patrol 步失败（run 50349350496，2026-12-19 02:27 JST），两行未上 main、inbox/patrol.md 未更新——补充要求1「并入后检查行由文员轮次落出」验收不成立。\n\n## 根因\ncommit 步只暂存 inbox/board；同轮 stamps/metrics/board 同步的工作区改动未暂存残留。main 在轮内前进时 push non-fast-forward，随后 `git rebase` 因 unstaged changes 直接失败，`git rebase --abort` 又因无 rebase 在进行报错（set -e 下 exit 128），整轮巡查落行丢失。后续轮次（50349283507 等）同形态失败。\n\n## 改动\n- clerk.yml 巡查 commit 步：提交 inbox/board 后 `git restore --worktree -- .` 丢弃其余工作区残留，再 push/rebase；rebase 冲突 abort 容错（`|| true`），维持冲突时 exit 0 下一轮重试、巡查幂等重落的既有口径。\n- workflow_options_test 守卫新增断言该 restore 行在位，防回退。\n\n## 先例核对\nEXP-0011（断言钉行为：守卫钉 commit 步行为要素）、EXP-0013（标记与主体同批：巡查落行与文员轮同批，本件修同批落行的提交环）。无偏离。\n\n## 验证\nworkflow_options_test 2 tests OK；clerk.yml YAML 解析通过。合入后以文员轮 run 成功＋巡查检查行/inbox 上 main 为实测证据，回帖 by940528-sudo/muse-ops#615。\n\n## 未决/后续\n合入后：全队 doctor＋team next 广播汇总、by940528-sudo/muse-ops#608 关闭条件逐条回帖（板行 4352 继续承接）。\n",
+    "body": "> 板况：已 done ｜ 板行 4484\n\nAgent: bai5\n审查者：pool\n\n## 背景\nby940528-sudo/muse-pings#245（R7 收口，by940528-sudo/muse-ops#615 板行 4352）合入后首轮文员轮实测缺陷：巡查步成功落行（stale_entity 检查行 4483、progress_stalled 检查行 4484），但 Commit patrol 步失败（run 50349350496，2026-12-19 02:27 JST），两行未上 main、inbox/patrol.md 未更新——补充要求1「并入后检查行由文员轮次落出」验收不成立。\n\n## 根因\ncommit 步只暂存 inbox/board；同轮 stamps/metrics/board 同步的工作区改动未暂存残留。main 在轮内前进时 push non-fast-forward，随后 `git rebase` 因 unstaged changes 直接失败，`git rebase --abort` 又因无 rebase 在进行报错（set -e 下 exit 128），整轮巡查落行丢失。后续轮次（50349283507 等）同形态失败。\n\n## 改动\n- clerk.yml 巡查 commit 步：提交 inbox/board 后 `git restore --worktree -- .` 丢弃其余工作区残留，再 push/rebase；rebase 冲突 abort 容错（`|| true`），维持冲突时 exit 0 下一轮重试、巡查幂等重落的既有口径。\n- workflow_options_test 守卫新增断言该 restore 行在位，防回退。\n\n## 先例核对\nEXP-0011（断言钉行为：守卫钉 commit 步行为要素）、EXP-0013（标记与主体同批：巡查落行与文员轮同批，本件修同批落行的提交环）。无偏离。\n\n## 验证\nworkflow_options_test 2 tests OK；clerk.yml YAML 解析通过。合入后以文员轮 run 成功＋巡查检查行/inbox 上 main 为实测证据，回帖 by940528-sudo/muse-ops#615。\n\n## 未决/后续\n合入后：全队 doctor＋team next 广播汇总、by940528-sudo/muse-ops#608 关闭条件逐条回帖（板行 4352 继续承接）。\n",
     "changed_files": [
      ".github/workflows/clerk.yml",
      "clerk/tests/workflow_options_test.py"
@@ -30977,7 +30977,7 @@
     "rework_done": [],
     "state": "closed",
     "title": "[bai5] R7收口修复：文员巡查commit步丢弃工作区残留再rebase（by940528-sudo/muse-ops#615 板行4352）",
-    "updated_at": "2026-12-18T17:41:36Z",
+    "updated_at": "2026-12-18T17:42:03Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/246",
     "verdicts": [
      {
@@ -37549,12 +37549,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797615717,
+  "as_of": 1797615744,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797615717,
- "generated_at_iso": "2026-12-18T17:41:57Z",
+ "generated_at": 1797615744,
+ "generated_at_iso": "2026-12-18T17:42:24Z",
  "heartbeats": {
   "bai0": {
    "at": 1797614508,
@@ -37737,7 +37737,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 4031,
+  "elapsed_ms": 3223,
   "errors": 0,
   "total": 17
  },
@@ -37761,11 +37761,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797615721.4899352,
-  "interval_start": 1797615717.9110363,
-  "last_remaining": 4746,
+  "interval_end": 1797615748.2235146,
+  "interval_start": 1797615745.4708085,
+  "last_remaining": 4736,
   "last_reset": 1797616867,
-  "last_used": 254,
+  "last_used": 264,
   "total": 17
  },
  "shadow": {
@@ -37862,7 +37862,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "5eccc041b1cdc6a4174ef64feae603a4b034d0b27eeb4f3e80cb39c4d5278bd7",
+ "shadow_hash": "3f0d2a54952fad7f792053a14cc8a0afcab72b3a21f0b300322ac373f6a6f5ee",
  "shadow_state": {
   "07a331d4ccce": {
    "absent": 0,
@@ -37917,7 +37917,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "0f9795a467d1": {
    "absent": 0,
@@ -37972,7 +37972,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "1aeb9bcb1335": {
    "absent": 0,
@@ -37998,7 +37998,7 @@
     }
    },
    "shown": true,
-   "streak": 64
+   "streak": 65
   },
   "44bd215081c8": {
    "absent": 0,
@@ -38053,7 +38053,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -38079,7 +38079,7 @@
     }
    },
    "shown": true,
-   "streak": 187
+   "streak": 188
   },
   "688428281eeb": {
    "absent": 0,
@@ -38134,7 +38134,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "94d749c045a0": {
    "absent": 0,
@@ -38189,7 +38189,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "9f0fbce5cc48": {
    "absent": 0,
@@ -38215,7 +38215,7 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
   },
   "ae0bef0d71cf": {
    "absent": 0,
@@ -38270,7 +38270,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "b587c3837144": {
    "absent": 0,
@@ -38325,7 +38325,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "cd47158b8e30": {
    "absent": 0,
@@ -38380,7 +38380,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "da7d2265f66e": {
    "absent": 0,
@@ -38435,7 +38435,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -38461,7 +38461,7 @@
     }
    },
    "shown": true,
-   "streak": 182
+   "streak": 183
   },
   "fa1ab1bfafda": {
    "absent": 0,
@@ -38516,7 +38516,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "fb2e35602077": {
    "absent": 0,
@@ -38571,10 +38571,10 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
- "snapshot_id": "world@1797615717#0e8639f23708",
+ "snapshot_id": "world@1797615744#605be2b7bf46",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -38582,7 +38582,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T17:38:14Z",
-  "by940528-sudo/muse-pings": "2026-12-18T17:41:36Z",
+  "by940528-sudo/muse-pings": "2026-12-18T17:42:03Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
 }
