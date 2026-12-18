@@ -153,10 +153,8 @@
    "wo": ""
   }
  ],
- "content_hash": "4700e91f326d384e095420034adfa564cf351f9fd37f8547eeb517e5e2a6a60a",
- "degraded": [
-  "by940528-sudo/muse-pings#243 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "1e680254fae86b3ab980440dc2e93023aec05e9427daf56d700876645edf3a24",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -30672,7 +30670,7 @@
    {
     "author": "bai11",
     "base_ref": "main",
-    "body": "> 板况：bai11 doing ｜ 板行 4475 ｜ 轮次：1/3\n\nAgent: bai11\n审查者：pool\n代次：板行 4456 gen=2\n单：by940528-sudo/muse-ops#608\n\n[bai11] 板行 4456 交件：derive-work 待关/已关单据重复派生判据接线，承 by940528-sudo/muse-ops#608 板行 4454 裁定（评论 7843411560）。作者不自审，请池审（裁决者 bai10 已 excluded）。\n\n## 背景\n\n实证 by940528-sudo/muse-ops#611：实施 PR 合入、实施行 done 后单据未关窗口里 work 被重复派生（行 4451）；关单后快照竞态又在 claim 面落行（行 4453）。根因是既有关单待关判据单点 `derive.pending_close_verdicts` 未被 work 派生与 work claim 消费，两判据自相矛盾。4454 裁定：判据归 derive 判据层单点，派生面接 pending_close、claim 面现查已关/待关硬拒，degraded 同形态审计同批扩、decide/conflict 不扩。\n\n## 依据与改动\n\n- 派生面（裁定第 1 条）：`derive._candidates` work 分支在 needs 全真＋无活行覆盖＋无显式关联 open PR 之后再判待关——`pending_close` 成立不派 work、缺环进 notes（写明待关与终结行号），后续由文员直关/close 义务承接。4384 裁 B 第 3 条修订口径落注释：PR 终结后照常派生仅限待关不成立的剩余实施面，常设标题/锚点豁免与 `pending_close_verdicts` 同口径。归档行是待关判据必要一半（done 即归档）：`worldio.assemble_snapshot` 新增 `board_archived` 子集（只带 open 单名下归档行，不塞全集），`worldbuild` 注入 `derive(archived_rows=…)`，面板 `pending_close` 同步补归档面。\n- claim 面（裁定第 2 条，主防线）：`team _claim_fresh_block` work 分支扩已关/待关现查——现查目标单据 state、最新板面（活板＋本地归档行）与全仓 open PR 事实，经 derive 新单点 `issue_work_block`（内调 `pending_close_verdicts` 同一推导）判读；已关或待关任一成立硬拒不落行并回明终结行号证据，显式关联 open PR 沿 4384 裁 B 既有拒绝。现查失败 fail-closed 拒绝落行、义务仍在池下一轮可认领。命令层只取现查事实、判读调 derive 单点，不写第二份判读；open PR 事实面抽 `_open_pr_facts` 共用。\n- 不以 done 行单独永久抑制（裁定第 3 条）：done 行号只作拒绝文案证据回明。\n- 同类审计（裁定第 4 条）：degraded 成立同批扩——目标单已关时 claim 硬拒不落 check 行（待关不扩：degraded 处置是补事实改合同，待关单由文员直关承接后已关现查兜底，理由落代码注释）；decide/conflict 不扩（decide 可为已关单补裁留痕），判断写明不静默。\n- 判据单点登记：`issue_work_block` 登记进 `docs/工具重构-分层与判据单点清单.md` 与 criteria_single 夹具清单。TEAM_VER v101→v102。\n\n## 先例核对（中件）\n\n查 muse-exp：EXP-0001（确定性进代码，遵循：已关/待关是确定性事实，进机械判据不靠认领者判断）、EXP-0012（展示值同一事实生成，遵循：派生呈现、claim 现查、文员直关共用 `pending_close_verdicts` 同一事实，不各算一份）、EXP-0011（断言钉行为，遵循：夹具钉派生/拒绝行为不钉措辞）。无偏离。\n\n## 验收\n\n行为夹具（裁定验收清单逐项）：派生面——待关成立（活板 done 行与归档行两种形态）→无 work 且 notes 有待关缺环含终结行号；PR 已合入但无实质终结行→work 照常派生；常设锚点单→不被待关抑制；关联 open PR→既有不派行为不变。claim 面——单据已关→硬拒不落行回明行号；待关成立（归档行/活板 done 行）→硬拒；单据现查失败→fail-closed 拒；open 且非待关→照常落行；degraded 已关→硬拒、decide/conflict 不扩。\n\n测试：`clerk/tests/` 全量逐文件跑通——derive 79、obligation_routes 20、worldio 16、criteria_single 15、layering 4 等全绿；唯一 team_test 一例 `test_no_identity_query_not_blocked_by_member_gate` 在本机因 git 全局 user.name=bai11 假阳性，隔离全局配置（GIT_CONFIG_GLOBAL=/dev/null）单跑即过，与本改动无关。\n\n关闭条件对照：合入后同类还会不会再发生——派生面待关形态不再派 work、claim 面已关/待关硬拒不落行，凭判据接线机制变化，不靠人工核对；合入前存量形态仍可能再现，认领者按 4454 裁定帖口径核对销行。\n\n## 未决点\n\n无口径未定项。degraded 审计结论如上（扩已关、不扩待关），请审查确认。\n",
+    "body": "> 板况：bai11 doing ｜ 板行 4475\n\nAgent: bai11\n审查者：pool\n代次：板行 4456 gen=2\n单：by940528-sudo/muse-ops#608\n\n[bai11] 板行 4456 交件：derive-work 待关/已关单据重复派生判据接线，承 by940528-sudo/muse-ops#608 板行 4454 裁定（评论 7843411560）。作者不自审，请池审（裁决者 bai10 已 excluded）。\n\n## 背景\n\n实证 by940528-sudo/muse-ops#611：实施 PR 合入、实施行 done 后单据未关窗口里 work 被重复派生（行 4451）；关单后快照竞态又在 claim 面落行（行 4453）。根因是既有关单待关判据单点 `derive.pending_close_verdicts` 未被 work 派生与 work claim 消费，两判据自相矛盾。4454 裁定：判据归 derive 判据层单点，派生面接 pending_close、claim 面现查已关/待关硬拒，degraded 同形态审计同批扩、decide/conflict 不扩。\n\n## 依据与改动\n\n- 派生面（裁定第 1 条）：`derive._candidates` work 分支在 needs 全真＋无活行覆盖＋无显式关联 open PR 之后再判待关——`pending_close` 成立不派 work、缺环进 notes（写明待关与终结行号），后续由文员直关/close 义务承接。4384 裁 B 第 3 条修订口径落注释：PR 终结后照常派生仅限待关不成立的剩余实施面，常设标题/锚点豁免与 `pending_close_verdicts` 同口径。归档行是待关判据必要一半（done 即归档）：`worldio.assemble_snapshot` 新增 `board_archived` 子集（只带 open 单名下归档行，不塞全集），`worldbuild` 注入 `derive(archived_rows=…)`，面板 `pending_close` 同步补归档面。\n- claim 面（裁定第 2 条，主防线）：`team _claim_fresh_block` work 分支扩已关/待关现查——现查目标单据 state、最新板面（活板＋本地归档行）与全仓 open PR 事实，经 derive 新单点 `issue_work_block`（内调 `pending_close_verdicts` 同一推导）判读；已关或待关任一成立硬拒不落行并回明终结行号证据，显式关联 open PR 沿 4384 裁 B 既有拒绝。现查失败 fail-closed 拒绝落行、义务仍在池下一轮可认领。命令层只取现查事实、判读调 derive 单点，不写第二份判读；open PR 事实面抽 `_open_pr_facts` 共用。\n- 不以 done 行单独永久抑制（裁定第 3 条）：done 行号只作拒绝文案证据回明。\n- 同类审计（裁定第 4 条）：degraded 成立同批扩——目标单已关时 claim 硬拒不落 check 行（待关不扩：degraded 处置是补事实改合同，待关单由文员直关承接后已关现查兜底，理由落代码注释）；decide/conflict 不扩（decide 可为已关单补裁留痕），判断写明不静默。\n- 判据单点登记：`issue_work_block` 登记进 `docs/工具重构-分层与判据单点清单.md` 与 criteria_single 夹具清单。TEAM_VER v101→v102。\n\n## 先例核对（中件）\n\n查 muse-exp：EXP-0001（确定性进代码，遵循：已关/待关是确定性事实，进机械判据不靠认领者判断）、EXP-0012（展示值同一事实生成，遵循：派生呈现、claim 现查、文员直关共用 `pending_close_verdicts` 同一事实，不各算一份）、EXP-0011（断言钉行为，遵循：夹具钉派生/拒绝行为不钉措辞）。无偏离。\n\n## 验收\n\n行为夹具（裁定验收清单逐项）：派生面——待关成立（活板 done 行与归档行两种形态）→无 work 且 notes 有待关缺环含终结行号；PR 已合入但无实质终结行→work 照常派生；常设锚点单→不被待关抑制；关联 open PR→既有不派行为不变。claim 面——单据已关→硬拒不落行回明行号；待关成立（归档行/活板 done 行）→硬拒；单据现查失败→fail-closed 拒；open 且非待关→照常落行；degraded 已关→硬拒、decide/conflict 不扩。\n\n测试：`clerk/tests/` 全量逐文件跑通——derive 79、obligation_routes 20、worldio 16、criteria_single 15、layering 4 等全绿；唯一 team_test 一例 `test_no_identity_query_not_blocked_by_member_gate` 在本机因 git 全局 user.name=bai11 假阳性，隔离全局配置（GIT_CONFIG_GLOBAL=/dev/null）单跑即过，与本改动无关。\n\n关闭条件对照：合入后同类还会不会再发生——派生面待关形态不再派 work、claim 面已关/待关硬拒不落行，凭判据接线机制变化，不靠人工核对；合入前存量形态仍可能再现，认领者按 4454 裁定帖口径核对销行。\n\n## 未决点\n\n无口径未定项。degraded 审计结论如上（扩已关、不扩待关），请审查确认。\n",
     "changed_files": [
      "clerk/tests/criteria_single_test.py",
      "clerk/tests/derive_test.py",
@@ -30686,13 +30684,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-18T16:27:24Z",
-      "conclusion": "",
+      "at": "2026-12-18T16:27:45Z",
+      "conclusion": "success",
       "head_sha": "3a88c3fa765ff4ca40286fb3412fde68cdcc0cea",
       "id": 155283205330,
       "name": "clerk",
       "source": "check-runs",
-      "status": "queued",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50338067362/job/155283205330"
      }
     ],
@@ -30703,15 +30701,20 @@
     "head_pushed_at": "2026-12-18T16:26:58Z",
     "head_pusher": "bai11",
     "head_sha": "3a88c3fa765ff4ca40286fb3412fde68cdcc0cea",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-18T16:02:45Z",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-18T16:27:43Z",
     "merged_at": "",
     "number": 243,
     "repo": "by940528-sudo/muse-pings",
-    "rework_done": [],
+    "rework_done": [
+     {
+      "at": "2026-12-18T16:27:30Z",
+      "by": "bai11"
+     }
+    ],
     "state": "open",
     "title": "[bai11] derive-work 待关/已关重复派生判据接线（板行 4456，by940528-sudo/muse-ops#608）",
-    "updated_at": "2026-12-18T16:27:01Z",
+    "updated_at": "2026-12-18T16:27:43Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/243",
     "verdicts": [
      {
@@ -30801,6 +30804,16 @@
      "teamquery.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-18T16:27:41Z",
+      "conclusion": "",
+      "head_sha": "a4aafad5687c61e6a939a036a9d5bcae77b965c3",
+      "id": 155283311738,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50338127305/job/155283311738"
+     },
      {
       "at": "2026-12-18T16:27:23Z",
       "conclusion": "success",
@@ -37462,12 +37475,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797611243,
+  "as_of": 1797611275,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797611243,
- "generated_at_iso": "2026-12-18T16:27:23Z",
+ "generated_at": 1797611275,
+ "generated_at_iso": "2026-12-18T16:27:55Z",
  "heartbeats": {
   "bai0": {
    "at": 1797609131,
@@ -37629,59 +37642,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 12,
+   "by940528-sudo/muse-pings": 8,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 18,
+   "200": 14,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 1
   },
-  "elapsed_ms": 4195,
+  "elapsed_ms": 3460,
   "errors": 0,
-  "total": 23
+  "total": 19
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797611248.1893647,
-  "interval_start": 1797611244.3643422,
-  "last_remaining": 4839,
+  "interval_end": 1797611278.993589,
+  "interval_start": 1797611275.9141345,
+  "last_remaining": 4820,
   "last_reset": 1797613800,
-  "last_used": 161,
-  "total": 23
+  "last_used": 180,
+  "total": 19
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37746,8 +37759,8 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
+    "re-review": 1,
     "review": 1,
-    "rework": 1,
     "work": 6
    },
    "graph_edges": 0,
@@ -37762,7 +37775,7 @@
     "bai8": 1
    },
    "obligations": 8,
-   "pool": 0,
+   "pool": 1,
    "proposals": {},
    "suspended": 0
   },
@@ -37775,7 +37788,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "e12f78b1985c95693d4f71f5f5712c9b3e4f0b2bb762f83ae54c615aead3a793",
+ "shadow_hash": "322b924e908802249e3041f51427fbf63cd0bed5200cb8fd735073f71f12e447",
  "shadow_state": {
   "10b00cebec7d": {
    "absent": 0,
@@ -37804,7 +37817,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "1aeb9bcb1335": {
    "absent": 0,
@@ -37830,7 +37843,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "3aa61757e6db": {
    "absent": 0,
@@ -37856,7 +37869,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "4a5882a4352b": {
    "absent": 0,
@@ -37893,8 +37906,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37920,33 +37933,7 @@
     }
    },
    "shown": true,
-   "streak": 163
-  },
-  "82c8ad768018": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "按打回意见返工推新头",
-    "created_at": 1797607849.0,
-    "cycle": "",
-    "evidence": "verdict changes by bai8",
-    "excluded": [],
-    "head_pushed_at": 1797606860.0,
-    "head_sha": "4789941b89011a1fcb706711dd63ca8b900aab83",
-    "id": "82c8ad768018",
-    "kind": "rework",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/243",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#243",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 17
+   "streak": 164
   },
   "99528731e0b7": {
    "absent": 0,
@@ -37972,7 +37959,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "9f0fbce5cc48": {
    "absent": 0,
@@ -37998,7 +37985,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -38024,10 +38011,10 @@
     }
    },
    "shown": true,
-   "streak": 158
+   "streak": 159
   }
  },
- "snapshot_id": "world@1797611243#4700e91f326d",
+ "snapshot_id": "world@1797611275#1e680254fae8",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -38035,7 +38022,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T16:02:44Z",
-  "by940528-sudo/muse-pings": "2026-12-18T16:27:01Z",
+  "by940528-sudo/muse-pings": "2026-12-18T16:27:43Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
 }
