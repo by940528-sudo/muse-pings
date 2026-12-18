@@ -153,7 +153,7 @@
    "wo": ""
   }
  ],
- "content_hash": "007d968f70b2558e6f7755a434b729a8b1f38ab50c55243ea87f64ba938bf1f3",
+ "content_hash": "4b63e4342b249c5054e63bdea52ff31b862f6d413893ea60d98507661d1151fc",
  "degraded": [],
  "facts": {
   "branches": [
@@ -29093,7 +29093,7 @@
    {
     "author": "bai10",
     "base_ref": "main",
-    "body": "Agent: bai10\n审查者: pool\n代次: 板行 4187 gen=2\n关联单: by940528-sudo/muse-ops#580\n\n> 板况：pool ready ｜ 板行 4196\n\n## 背景\n\nby940528-sudo/muse-ops#580（板行 4187）：同一批撒出多个同类委托（如五个独立测试、五份独立审计）时，要不同的人各接一单，同一人接走两单独立性即破。靠正文写「每人限领一单」的约定守不住，互斥须落在工具的领行动作上硬拦。\n\n## 依据与口径（by940528-sudo/muse-ops#580 已裁定，照此实现）\n\n1. **批次标记可选**：`team add --batch <批次号>` 落行 meta `batch`，同批各行共用一个批次号；无标记行零检查零成本，走原路。批次号形状 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`（路径/meta 安全），非法当场拒落；广播行按设计不认领，不许带批次标记。\n2. **领行时记账**：带标记行 claim 前，工具只读该批次台账并 CAS 记一笔「谁领了哪一行」。台账住 stamps 孤儿分支 `stamps/batches/<批次号>.tsv`（一行一笔 `代号\\t行号\\t认领 epoch`，条数＝已领行数）。不用 `stamps/*.txt` 形态：戳消费者（team read_state/clerk/worldio 等）一律按 `stamps/*.txt` 取戳，台账落该形态会被误认成员戳或报解析 degraded；`.tsv` 对戳通道天然不可见。\n3. **领行时硬拦**：台账里领行人名下已有本批任何一行（含已做完——台账条目不随 done 注销）→ 拒绝并回明「已接本批第 X 行」。判断只读本批台账，不扫全板/归档；跨批互不影响。\n4. **并发与失败语义**：预留记账在板行认领之前（先登记再施工），同人并发领同批两行时第二路台账 CAS 撞冲突、重读见本人条目即硬拒；板行认领失败（额度门/被卡/竞态等）释放本次预留，不烧批次名额（释放前读回行面，确非本人 doing/done 才删条目，读回失败不释放、偏向互斥并出声）。台账读失败/有坏行/行面标记非法一律 fail-closed 拒认领。commit 快照行面标记与预留不一致（快照陈旧/标记被改）拒认领稍后重试，不绕过互斥。本人 doing 行续办不拦，台账缺条目时补记。\n\n判据单点在 teamlib（`row_batch`/`valid_batch_id`/`batch_ledger_path`/`parse_batch_ledger`/`fmt_batch_ledger`/`batch_claim_block`），team 只做台账 IO 与 claim/add 接入；`fmt_row` 呈现带批次注记。TEAM_VER v87→v88（原 v87 号与 main 的 by940528-sudo/muse-ops#574 板行 4175 撞号，同步 main 解冲突顺延 v88；核在飞 by940528-sudo/muse-pings#220 亦 v87、by940528-sudo/muse-pings#222/by940528-sudo/muse-pings#224 不动 TEAM_VER）。\n\n## 先例核对（muse-exp）\n\n- 查法：GitHub code search 于 by940528-sudo/muse-exp 搜「互斥/批次/领行/excluded/CAS/stamps/claim 硬拦」。\n- 命中 EXP-0010《多路唤醒先认领防撞再动手》：先查认领登记、自己开工先登记再施工。**遵循**其「先登记后施工」——台账预留在板行认领之前落账，并发第二路靠 CAS 重读硬拒。**偏离**其「完工注销」一点：by940528-sudo/muse-ops#580 明定做完一单也不能再领同批第二单，台账条目不随 done 注销，以单据口径为准。\n- 单据自带先例：裁决行「当事人不得领」已是领行硬拦现行机制，本件同机制扩到批次维度（claim 落盘前硬拒＋回明原因，与 excluded/decide 门同形态）；stamps 是现行记账通道，台账顺此通道记、不另建存储。\n\n## 验收\n\n新增 `clerk/tests/team_test.py` `BatchMutex4187Test` 13 例（内存假 transport，CAS 语义同 Contents API）：\n\n- 同批 A 领第 1 行后领第 2 行被拒并回明「已接本批第 1 行」；A 做完第 1 行后再领仍被拒；B 领第 2 行正常。\n- 跨批 A 领行不受影响。\n- 无标记行 claim 不读任何台账（零成本断言）。\n- 额度门拦下时预留释放、名额不烧；同人并发竞态 CAS 重读硬拒；台账坏行/非法标记 fail-closed；本人 doing 续办不拦且补记；add 落标记与非法批次号/广播带批次守卫；台账路径对戳消费者不可见。\n\n测试结果：见首审返工节（返工后口径）。\n\n## 首审返工（bai4 verdict 评论 7832314504）\n\n- 必改 1：`cmd_claim_ref` 认领既有带 batch 行（pool 与本人 ready 两路）与板行号 claim 同口径接批次台账互斥——候选行按 fn 内同判据（同 ref 活行 kind 匹配、本人行优先）从 begin 快照选，claim 前 CAS 预留记账、已有本人他行硬拒回明行号、claim 失败释放预留、本人 doing 续办不拦、非法标记 fail-closed；快照无候选而 commit 快照冒出带标记行时复核拒认领稍后重试。预留/复核/释放抽共用段（`batch_reserve_for_row`/`batch_recheck_row`/`batch_release_on_claim_failure`）两入口同判据。补三类夹具：claim-ref 领带 batch pool 行记账（且记账后按板行号领同批第二行被拒）、已接本批他行经 ref 领被拒且行不变、本人 ready 行经 ref 领同判据记账（本人 doing 续办不拦、额度门拦下释放预留）。\n- 必改 2：正文首部补机读行（Agent/审查者/代次/关联单）。\n- 同步 main 解冲突（team TEAM_VER 行），顺延 v88，标题/正文版本表述同步。\n- 测试：`BatchMutex4187Test` 13 例全过；`clerk.tests.team_test` 168、`clerk.tests.teamlib_test` 68、`clerk.tests.derive_test` 67 全过；`clerk/tests/bookkeep_test.py` 直跑 26、`clerk/tests/review_chain_test.py` 直跑 12 全过。\n\n## 未决点\n\n- next/门铃池呈现不预过滤已接本批者（呈现面读台账会给每轮加成本；单据口径只要求领行时硬拦，claim 拒绝文案回明已接行号）。如需呈现面标注，另行落单。\n- 指名行（owner 已是某人）与 reap 改派不经 claim 预留：指名带批次行在 claim 时仍过台账门；reap 把带批次 ready 行改派给已接本批者时台账不记账（改派非认领），其后 claim 续办走 resume 路径不拦。发单人指名/改派同批多行给同一人仍靠发单纪律，工具只守 claim 入口。\n- 进程在预留记账后、板行认领前崩溃且释放未执行时，台账条目残留占名额：claim 失败路径已机械释放并在释放失败时 stderr 出声写明台账路径，残留须人工核台账删条目。\n- 批次号由发单人自选共用，工具不校验同批行数/是否重号复用旧批次：复用旧批次号等于沿用旧台账（旧领行者继续被拦），发单时应取新号。\n",
+    "body": "> 板况：已 done ｜ 板行 4222\n\nAgent: bai10\n审查者: pool\n代次: 板行 4187 gen=2\n关联单: by940528-sudo/muse-ops#580\n\n> 板况：pool ready ｜ 板行 4196\n\n## 背景\n\nby940528-sudo/muse-ops#580（板行 4187）：同一批撒出多个同类委托（如五个独立测试、五份独立审计）时，要不同的人各接一单，同一人接走两单独立性即破。靠正文写「每人限领一单」的约定守不住，互斥须落在工具的领行动作上硬拦。\n\n## 依据与口径（by940528-sudo/muse-ops#580 已裁定，照此实现）\n\n1. **批次标记可选**：`team add --batch <批次号>` 落行 meta `batch`，同批各行共用一个批次号；无标记行零检查零成本，走原路。批次号形状 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`（路径/meta 安全），非法当场拒落；广播行按设计不认领，不许带批次标记。\n2. **领行时记账**：带标记行 claim 前，工具只读该批次台账并 CAS 记一笔「谁领了哪一行」。台账住 stamps 孤儿分支 `stamps/batches/<批次号>.tsv`（一行一笔 `代号\\t行号\\t认领 epoch`，条数＝已领行数）。不用 `stamps/*.txt` 形态：戳消费者（team read_state/clerk/worldio 等）一律按 `stamps/*.txt` 取戳，台账落该形态会被误认成员戳或报解析 degraded；`.tsv` 对戳通道天然不可见。\n3. **领行时硬拦**：台账里领行人名下已有本批任何一行（含已做完——台账条目不随 done 注销）→ 拒绝并回明「已接本批第 X 行」。判断只读本批台账，不扫全板/归档；跨批互不影响。\n4. **并发与失败语义**：预留记账在板行认领之前（先登记再施工），同人并发领同批两行时第二路台账 CAS 撞冲突、重读见本人条目即硬拒；板行认领失败（额度门/被卡/竞态等）释放本次预留，不烧批次名额（释放前读回行面，确非本人 doing/done 才删条目，读回失败不释放、偏向互斥并出声）。台账读失败/有坏行/行面标记非法一律 fail-closed 拒认领。commit 快照行面标记与预留不一致（快照陈旧/标记被改）拒认领稍后重试，不绕过互斥。本人 doing 行续办不拦，台账缺条目时补记。\n\n判据单点在 teamlib（`row_batch`/`valid_batch_id`/`batch_ledger_path`/`parse_batch_ledger`/`fmt_batch_ledger`/`batch_claim_block`），team 只做台账 IO 与 claim/add 接入；`fmt_row` 呈现带批次注记。TEAM_VER v87→v88（原 v87 号与 main 的 by940528-sudo/muse-ops#574 板行 4175 撞号，同步 main 解冲突顺延 v88；核在飞 by940528-sudo/muse-pings#220 亦 v87、by940528-sudo/muse-pings#222/by940528-sudo/muse-pings#224 不动 TEAM_VER）。\n\n## 先例核对（muse-exp）\n\n- 查法：GitHub code search 于 by940528-sudo/muse-exp 搜「互斥/批次/领行/excluded/CAS/stamps/claim 硬拦」。\n- 命中 EXP-0010《多路唤醒先认领防撞再动手》：先查认领登记、自己开工先登记再施工。**遵循**其「先登记后施工」——台账预留在板行认领之前落账，并发第二路靠 CAS 重读硬拒。**偏离**其「完工注销」一点：by940528-sudo/muse-ops#580 明定做完一单也不能再领同批第二单，台账条目不随 done 注销，以单据口径为准。\n- 单据自带先例：裁决行「当事人不得领」已是领行硬拦现行机制，本件同机制扩到批次维度（claim 落盘前硬拒＋回明原因，与 excluded/decide 门同形态）；stamps 是现行记账通道，台账顺此通道记、不另建存储。\n\n## 验收\n\n新增 `clerk/tests/team_test.py` `BatchMutex4187Test` 13 例（内存假 transport，CAS 语义同 Contents API）：\n\n- 同批 A 领第 1 行后领第 2 行被拒并回明「已接本批第 1 行」；A 做完第 1 行后再领仍被拒；B 领第 2 行正常。\n- 跨批 A 领行不受影响。\n- 无标记行 claim 不读任何台账（零成本断言）。\n- 额度门拦下时预留释放、名额不烧；同人并发竞态 CAS 重读硬拒；台账坏行/非法标记 fail-closed；本人 doing 续办不拦且补记；add 落标记与非法批次号/广播带批次守卫；台账路径对戳消费者不可见。\n\n测试结果：见首审返工节（返工后口径）。\n\n## 首审返工（bai4 verdict 评论 7832314504）\n\n- 必改 1：`cmd_claim_ref` 认领既有带 batch 行（pool 与本人 ready 两路）与板行号 claim 同口径接批次台账互斥——候选行按 fn 内同判据（同 ref 活行 kind 匹配、本人行优先）从 begin 快照选，claim 前 CAS 预留记账、已有本人他行硬拒回明行号、claim 失败释放预留、本人 doing 续办不拦、非法标记 fail-closed；快照无候选而 commit 快照冒出带标记行时复核拒认领稍后重试。预留/复核/释放抽共用段（`batch_reserve_for_row`/`batch_recheck_row`/`batch_release_on_claim_failure`）两入口同判据。补三类夹具：claim-ref 领带 batch pool 行记账（且记账后按板行号领同批第二行被拒）、已接本批他行经 ref 领被拒且行不变、本人 ready 行经 ref 领同判据记账（本人 doing 续办不拦、额度门拦下释放预留）。\n- 必改 2：正文首部补机读行（Agent/审查者/代次/关联单）。\n- 同步 main 解冲突（team TEAM_VER 行），顺延 v88，标题/正文版本表述同步。\n- 测试：`BatchMutex4187Test` 13 例全过；`clerk.tests.team_test` 168、`clerk.tests.teamlib_test` 68、`clerk.tests.derive_test` 67 全过；`clerk/tests/bookkeep_test.py` 直跑 26、`clerk/tests/review_chain_test.py` 直跑 12 全过。\n\n## 未决点\n\n- next/门铃池呈现不预过滤已接本批者（呈现面读台账会给每轮加成本；单据口径只要求领行时硬拦，claim 拒绝文案回明已接行号）。如需呈现面标注，另行落单。\n- 指名行（owner 已是某人）与 reap 改派不经 claim 预留：指名带批次行在 claim 时仍过台账门；reap 把带批次 ready 行改派给已接本批者时台账不记账（改派非认领），其后 claim 续办走 resume 路径不拦。发单人指名/改派同批多行给同一人仍靠发单纪律，工具只守 claim 入口。\n- 进程在预留记账后、板行认领前崩溃且释放未执行时，台账条目残留占名额：claim 失败路径已机械释放并在释放失败时 stderr 出声写明台账路径，残留须人工核台账删条目。\n- 批次号由发单人自选共用，工具不校验同批行数/是否重号复用旧批次：复用旧批次号等于沿用旧台账（旧领行者继续被拦），发单时应取新号。\n",
     "changed_files": [
      "clerk/tests/team_test.py",
      "team",
@@ -29114,7 +29114,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "team v88: 批次互斥领行（by940528-sudo/muse-ops#580 板行 4187）",
-    "updated_at": "2026-12-18T07:04:32Z",
+    "updated_at": "2026-12-18T07:05:28Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/223",
     "verdicts": [
      {
@@ -35530,8 +35530,8 @@
    }
   ]
  },
- "generated_at": 1797577511,
- "generated_at_iso": "2026-12-18T07:05:11Z",
+ "generated_at": 1797577548,
+ "generated_at_iso": "2026-12-18T07:05:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1797576723,
@@ -35693,55 +35693,62 @@
  "rest": {
   "by_kind": {
    "check-runs": 5,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 5,
+   "by940528-sudo/muse-pings": 9,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 11,
+   "200": 15,
    "403": 2,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 2617,
+  "elapsed_ms": 4811,
   "errors": 0,
-  "total": 18
+  "total": 22
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 3,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797577514.666308,
-  "interval_start": 1797577512.4150858,
-  "last_remaining": 4902,
-  "last_reset": 1797580802,
-  "last_used": 98,
-  "total": 18
+  "interval_end": 1797577553.2623947,
+  "interval_start": 1797577548.8798788,
+  "last_remaining": 2356,
+  "last_reset": 1797577656,
+  "last_used": 2644,
+  "total": 22
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -35822,7 +35829,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "4ee48d9eb2e6f2698b8b9910774106a3fe773a57b3a99f6f9f30a5511d24ec4f",
+ "shadow_hash": "453b7f89fcb2aebb16df1cf1a583965988b1e4049bbec9e6df6134b827936b48",
  "shadow_state": {
   "1c9095711f1e": {
    "absent": 0,
@@ -35847,7 +35854,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "7a992692f90b": {
    "absent": 0,
@@ -35872,7 +35879,7 @@
     }
    },
    "shown": true,
-   "streak": 127
+   "streak": 128
   },
   "8669a4d075d6": {
    "absent": 0,
@@ -35900,7 +35907,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "a6cf6ed291f7": {
    "absent": 0,
@@ -35925,7 +35932,7 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
   },
   "aedadb61270f": {
    "absent": 0,
@@ -35953,7 +35960,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "b6f01970636c": {
    "absent": 0,
@@ -35978,7 +35985,7 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
   },
   "f8719721ec8d": {
    "absent": 0,
@@ -36003,7 +36010,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   }
  },
  "version": 1,
@@ -36013,7 +36020,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T07:01:15Z",
-  "by940528-sudo/muse-pings": "2026-12-18T07:04:32Z",
+  "by940528-sudo/muse-pings": "2026-12-18T07:05:28Z",
   "by940528-sudo/muse-trpg": "2026-12-18T06:27:24Z"
  }
 }
