@@ -37,6 +37,7 @@ run_shadow 每轮检查近 BACKFILL_DAYS 天完整日页面，缺失才生成
 """
 import collections
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -467,3 +468,40 @@ def missing_pages(root, api, now, existing):
         pages[f"metrics/{date_str}.md"] = render_page(
             date_str, data, now)
     return pages
+
+
+_DAILY_PAGE_RE = re.compile(r"^metrics/\d{4}-\d{2}-\d{2}\.md$")
+
+
+def existing_daily_pages(root, branch="world"):
+    """world 分支已有每日五个数页日期集合。读失败抛错：返回空集
+    会与真首跑不可区分、按首跑重生成昨日页静默覆盖既有页，
+    违反「已有页面不重写」（pings#160 复核 bai11 评论
+    7716990971）；调用方 except 转 degraded、不生成。"""
+    r = subprocess.run(
+        ["git", "-C", root, "ls-tree", "-r", "--name-only",
+         f"origin/{branch}", "--", "metrics"],
+        capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError(
+            f"ls-tree origin/{branch} metrics 失败 rc={r.returncode}，"
+            "既有每日页不可判，不生成")
+    out = r.stdout
+    dates = set()
+    for path in out.splitlines():
+        if _DAILY_PAGE_RE.match(path.strip()):
+            dates.add(path.strip()[len("metrics/"):-len(".md")])
+    return dates
+
+
+def daily_pages_guarded(root, branch, api, now, fetch_rc):
+    """每日页生成守卫（R2 自 worldbuild 移入本模块：构建不依赖
+    指标呈现，命令层 worldrun 注入本函数）：world fetch 失败时
+    不以 stale origin/<branch> 判既有页（远端已有昨日页会被
+    重生成并保底发布覆盖），跳过生成并返回 degraded 说明；
+    影子主产出不受影响。返回 (pages, degraded_msg_or_None)。"""
+    if fetch_rc != 0:
+        return {}, (f"world 分支 fetch 失败 rc={fetch_rc}，跳过每日"
+                    "五个数生成（不以 stale ref 判既有页）")
+    return missing_pages(
+        root, api, now, existing_daily_pages(root, branch)), None

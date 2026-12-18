@@ -35,7 +35,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mech  # noqa: E402  板况派生（ops#212 之 3.1，纯函数）
-import teamlib  # noqa: E402
+import facts  # noqa: E402
 
 ROUND_LIMIT = 3
 ROUND_EVENTS = ("打回", "异议往返", "改派重开")
@@ -49,7 +49,7 @@ _BLOCK_RE = re.compile(
     r"(?P<ids>无|#?\d+(?:[\s、,，]+#?\d+)*)"
     r"(?:\s*[｜|]\s*轮次\s*[:：]\s*(?P<used>\d+)\s*/\s*(?P<limit>\d+))?"
     r"(?:\s*[｜|]\s*(?P<extra>.+?))?\s*$")
-HEAD_LINES = teamlib.HEAD_DECL_LINES  # 首部区判据单点 teamlib（ops#574）
+HEAD_LINES = facts.HEAD_DECL_LINES  # 首部区判据单点 facts（ops#574）
 
 
 class AmbiguousStatusBlock(ValueError):
@@ -57,8 +57,8 @@ class AmbiguousStatusBlock(ValueError):
 
 
 def head_lines(body, limit=HEAD_LINES):
-    """正文首部区非空行 -> [(原行号, 行文本)]（单点转调 teamlib）。"""
-    return teamlib.head_decl_lines(body, limit)
+    """正文首部区非空行 -> [(原行号, 行文本)]（单点转调 facts）。"""
+    return facts.head_decl_lines(body, limit)
 
 
 def is_header_line(line):
@@ -95,7 +95,7 @@ _LEDGER_RE = re.compile(
 def rounds_of(row):
     """审查行 meta.rounds -> int（缺失/坏值按 0，旧行无此键不误报）。"""
     try:
-        return max(0, int(teamlib.parse_meta(row.get("meta", ""))
+        return max(0, int(facts.parse_meta(row.get("meta", ""))
                           .get("rounds") or 0))
     except (TypeError, ValueError):
         return 0

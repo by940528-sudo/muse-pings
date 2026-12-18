@@ -170,11 +170,11 @@ class DailyPageReadFailureTest(unittest.TestCase):
 
     def test_existing_daily_pages_raises_on_read_failure(self):
         with self.assertRaises(RuntimeError):
-            worldbuild.existing_daily_pages(
+            md.existing_daily_pages(
                 ROOT, "no-such-branch-3296")
 
     def test_fetch_failure_skips_generation_degraded(self):
-        pages, msg = worldbuild.daily_pages_guarded(
+        pages, msg = md.daily_pages_guarded(
             "/nonexistent", "world", None, END + 3600, fetch_rc=1)
         self.assertEqual(pages, {})
         self.assertIn("fetch 失败", msg)

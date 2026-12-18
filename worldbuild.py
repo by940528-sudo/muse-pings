@@ -36,7 +36,7 @@ metrics/latency.json 的样本环（最近 500 条），P50/P95 由样本现算�
 样本变化本身不触发提交（无新义务时不为记一笔延迟而提交）。
 
 用法（Actions workflow 与本地实测同一入口）：
-  python3 worldbuild.py shadow [--root .] [--branch world]
+  python3 worldrun.py shadow [--root .] [--branch world]
       [--event-name pull_request] [--event-path $GITHUB_EVENT_PATH]
       [--seed-days 3] [--dry-run]
   打印一行 JSON 摘要：published/content_hash/obligations/rest/degraded。
@@ -54,7 +54,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import derive as derive_mod  # noqa: E402 纯函数核心（1A）
 import teamlib  # noqa: E402 fetch 显式 refspec 唯一实现
-import wakebrief  # noqa: E402 转达攒页/送达义务呈现（ops#308）
 
 SHADOW_VERSION = 1
 LATENCY_SAMPLE_CAP = 500
@@ -328,10 +327,11 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         # 呈现层据此显示冲突状态（by940528-sudo/muse-ops#297 冲突呈现核对）。
         "suspended": result.get("suspended") or []})
     _board = snapshot.get("board") or []
+    # relay.json 只带 relay 事实＋送达义务（判据 teamlib 单点）；
+    # 攒页呈现文本由 wakebrief 在呈现时现算，构建不调呈现层（R2）。
     files["inbox/relay.json"] = _json_text({
         "generated_at": now, "relay": result["relay"],
-        "page": wakebrief.render_relay_page(result["relay"], _board, now),
-        "delivery_obligations": wakebrief.relay_obligations(
+        "delivery_obligations": teamlib.relay_obligations(
             result["relay"], _board, now)})
     ci = ci_files(snapshot["facts"], now)
     files.update(ci)
@@ -509,37 +509,6 @@ def _unpublished_daily_pages(root, parent, files):
     return out
 
 
-def existing_daily_pages(root, branch="world"):
-    """world 分支已有每日五个数页日期集合。读失败抛错：返回空集
-    会与真首跑不可区分、按首跑重生成昨日页静默覆盖既有页，
-    违反「已有页面不重写」（pings#160 复核 bai11 评论
-    7716990971）；调用方 except 转 degraded、不生成。"""
-    rc, out = _git(root, ["ls-tree", "-r", "--name-only",
-                          f"origin/{branch}", "--", "metrics"])
-    if rc != 0:
-        raise RuntimeError(
-            f"ls-tree origin/{branch} metrics 失败 rc={rc}，"
-            "既有每日页不可判，不生成")
-    dates = set()
-    for path in out.decode("utf-8", "replace").splitlines():
-        if _DAILY_PAGE_RE.match(path.strip()):
-            dates.add(path.strip()[len("metrics/"):-len(".md")])
-    return dates
-
-
-def daily_pages_guarded(root, branch, api, now, fetch_rc):
-    """每日页生成守卫：world fetch 失败时不以 stale origin/<branch>
-    判既有页（远端已有昨日页会被重生成并保底发布覆盖），跳过
-    生成并返回 degraded 说明；影子主产出不受影响。返回
-    (pages, degraded_msg_or_None)。"""
-    if fetch_rc != 0:
-        return {}, (f"world 分支 fetch 失败 rc={fetch_rc}，跳过每日"
-                    "五个数生成（不以 stale ref 判既有页）")
-    import metrics_daily
-    return metrics_daily.missing_pages(
-        root, api, now, existing_daily_pages(root, branch)), None
-
-
 def publish_files(root, files, digest, branch="world", push=True):
     """文件集单提交推孤儿分支：与分支上现有 shadow 哈希相同且无陈旧
     受管文件则零提交（幂等重跑，EXP-0013）；受管命名空间全量替换
@@ -674,7 +643,8 @@ def seed_prev(now, seed_days, repos):
 
 
 def run_shadow(root=".", branch="world", event_name="", event_path="",
-               seed_days=3, dry_run=False, api=None, now=None):
+               seed_days=3, dry_run=False, api=None, now=None,
+               daily_pages_fn=None):
     """一轮影子运行：读 prev（world 分支）-> worldio 组装快照 ->
     derive -> 文件集 -> 去重发布。返回摘要 dict。"""
     import worldio  # 1B 适配层；缺失即明确报错，不冒充影子在跑
@@ -752,8 +722,11 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
     # 不阻断影子主产出。
     daily_pages = {}
     try:
-        daily_pages, daily_degraded = daily_pages_guarded(
-            root, branch, api, now, fetch_rc)
+        # 每日五个数页由命令层注入生成函数（metrics_daily，R2：
+        # 构建不依赖指标呈现）；未注入则不生成、不冒充产出。
+        daily_pages, daily_degraded = (
+            daily_pages_fn(root, branch, api, now, fetch_rc)
+            if daily_pages_fn else ({}, None))
         if daily_degraded:
             degraded.append(daily_degraded)
             snapshot["degraded"] = degraded + list(
@@ -792,28 +765,15 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
     }
 
 
+
+
+
 def main(argv=None):
-    import argparse
-    ap = argparse.ArgumentParser(description="world-builder 影子运行")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sh = sub.add_parser("shadow", help="一轮影子产出并发布 world 分支")
-    sh.add_argument("--root", default=".")
-    sh.add_argument("--branch", default="world")
-    sh.add_argument("--event-name", default="")
-    sh.add_argument("--event-path", default="")
-    sh.add_argument("--seed-days", type=int, default=3)
-    sh.add_argument("--dry-run", action="store_true")
-    args = ap.parse_args(argv)
-    if args.cmd == "shadow":
-        summary = run_shadow(
-            root=args.root, branch=args.branch,
-            event_name=args.event_name, event_path=args.event_path,
-            seed_days=args.seed_days, dry_run=args.dry_run)
-        print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
-        return 0
-    return 2
+    """兼容入口：命令层正路在 worldrun（每日页注入）；本入口只
+    转调，避免 workflow/旧调用点改名。构建本体不调呈现/指标层。"""
+    import worldrun
+    return worldrun.main(argv)
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

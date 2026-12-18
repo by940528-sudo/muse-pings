@@ -18,7 +18,7 @@ import importlib.machinery
 import importlib.util
 import os
 
-import teamlib
+import facts
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _CACHE = {}
@@ -45,12 +45,12 @@ def _ghsource():
 
 
 def ref_target(ref):
-    """ref -> (repo_full, number)；认不出返回 None（teamlib.parse_ref
+    """ref -> (repo_full, number)；认不出返回 None（facts.parse_ref
     唯一口径，与 team.ref_target 同）。"""
-    pr = teamlib.parse_ref(ref)
+    pr = facts.parse_ref(ref)
     if pr is None:
         return None
-    return "by940528-sudo/" + teamlib.REPO_FULL[pr[0]], pr[1]
+    return "by940528-sudo/" + facts.REPO_FULL[pr[0]], pr[1]
 
 
 def ref_status(api, ref):
@@ -146,7 +146,7 @@ def pr_review_facts(api, ref, board_rows=None):
     裁定三）：pulls 详情 + 评论 verdict 链，形状与 worldio PR
     事实同构（state/merged_at/head_sha/head_pushed_at/author/
     verdicts/url），供 derive.review_obligation_dissolved 同判据
-    复核。身份识别同 teamlib 口径（首署名 -> Agent 行 -> 板行号
+    复核。身份识别同 facts 口径（首署名 -> Agent 行 -> 板行号
     反查 owner -> 未知，禁回退 login）。任一步读不到返回 None
     （调用方拒绝新建认领行并明示稍后重试，不凭缺失放行）。
     REST 成本：pulls 1 + 评论分页（通常 1）+ 头提交 1（推头者
@@ -196,7 +196,7 @@ def pr_review_facts(api, ref, board_rows=None):
             verdicts.append({
                 "value": v["action"], "head_sha": v.get("sha") or "",
                 "at": c.get("created_at") or "",
-                "by": teamlib.resolve_identity(c.get("body") or "",
+                "by": facts.resolve_identity(c.get("body") or "",
                                                board_rows),
                 "url": c.get("html_url") or ""})
         # 返工完成信号事实（by940528-sudo/muse-ops#600）：与
@@ -205,12 +205,12 @@ def pr_review_facts(api, ref, board_rows=None):
         # 同判据（derive.rework_done_signal 核作者/时序）。
         if parse_rework_done(c.get("body") or ""):
             rework_done.append({
-                "by": teamlib.resolve_identity(c.get("body") or "",
+                "by": facts.resolve_identity(c.get("body") or "",
                                                board_rows),
                 "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
     # 头提交恒读（板行 3462）：推头者身份（提交信息署名，
-    # teamlib 同口径）进复核适格判读，解冲突推头者与作者
+    # facts 同口径）进复核适格判读，解冲突推头者与作者
     # 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
     # None（调用方拒绝认领稍后重试，不凭缺失放行）。
     try:
@@ -225,7 +225,7 @@ def pr_review_facts(api, ref, board_rows=None):
                       or "")
     if not head_pushed_at:
         return None
-    head_pusher = teamlib.resolve_identity(
+    head_pusher = facts.resolve_identity(
         commit.get("message") or "", board_rows)
     # 改动文件清单（板行 3555 大件判据）：取不到记 None 交
     # verdict_chain 判 unknown 拒绝合入，不拖垮 claim 现查。
@@ -249,14 +249,14 @@ def pr_review_facts(api, ref, board_rows=None):
         if page > 30:
             changed_files = None
             break
-    short = teamlib.normalize_ref(ref)
+    short = facts.normalize_ref(ref)
     # 机读行事实（板行 4083）：正文缺有效机读行时 verdict 链
     # 无法派生，team merge 正门据此硬拦并提示补行+/verdict。
     # 解析复用 clerk.parse_machine_line 唯一实现，成员集合由
     # 板行现算（形状准入兜底，valid_owner 口径）。
     ml = _clerk().parse_machine_line(
         d.get("body") or "",
-        teamlib.derive_members(board_rows or ()))
+        facts.derive_members(board_rows or ()))
     return {"repo": repo, "number": num,
             "machine_line_valid": bool(ml.get("valid")),
             "machine_line_author": ml.get("author") or "",
@@ -275,7 +275,7 @@ def pr_review_facts(api, ref, board_rows=None):
             "head_repo": (((d.get("head") or {}).get("repo")
                            or {}).get("full_name") or ""),
             "head_sha": head_sha, "head_pushed_at": head_pushed_at,
-            "author": teamlib.author_identity(d.get("title") or "",
+            "author": facts.author_identity(d.get("title") or "",
                                               d.get("body") or ""),
             "title": d.get("title") or "",
             "body": d.get("body") or "",
