@@ -1222,8 +1222,12 @@ def _escalation_covered(body, comment_id, rows, archived_ids,
 USER_MENTION_T0 = 1797239280  # 2026-12-14 18:08 JST（板行 2899 认领时刻）
 
 
+# 尾界不用 \b：Python 把中文算词字符，@bai5未决点… 代号紧贴
+# 中文时 5 与未之间无词界会漏认（by940528-sudo/muse-ops#565
+# 实证评论 7826994185）。只挡 ASCII 续写（@bai55/@bai5a/@pools
+# 不误认），中文/标点紧贴照认。
 _USER_MENTION_RE = re.compile(
-    r"(?<![\w@/.~-])@(bai\d+|pool)\b")
+    r"(?<![\w@/.~-])@(bai\d+|pool)(?![0-9A-Za-z_])")
 
 
 _AGENT_SIGNER_RE = re.compile(

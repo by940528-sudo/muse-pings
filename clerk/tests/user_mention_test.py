@@ -155,6 +155,25 @@ class UserMentionScanTest(unittest.TestCase):
         self.assertEqual(self.scan([comment(
             "@bai3 机器人", author_login="github-actions[bot]")]), [])
 
+    def test_cjk_glued_mention_pr_and_issue(self):
+        # by940528-sudo/muse-ops#565：代号紧贴中文（无空格）须认，
+        # PR 评论与 issue 评论两面同判据；重复扫描不叠行。
+        body = "@bai3未决点2修一下，修完并到这个pr"
+        acts = self.scan([comment(body)], repo="muse-trpg", num=417,
+                         surface="pr")
+        self.assertEqual([a["row"]["owner"] for a in acts], ["bai3"])
+        self.assertEqual(acts[0]["row"]["ref"], "trpg#417")
+        landed = row(9, owner="bai3", state="ready",
+                     src=acts[0]["row"]["src"])
+        self.assertEqual(self.scan(
+            [comment(body)], rows=[landed], repo="muse-trpg",
+            num=417, surface="pr"), [])
+        acts = self.scan([comment("@pool看一下这件")])
+        self.assertEqual([a["row"]["owner"] for a in acts], ["pool"])
+        # ASCII 续写不误认：不存在代号/词形延伸
+        for bad in ("@bai33 看", "@bai3a 看", "@pools 看"):
+            self.assertEqual(self.scan([comment(bad)]), [], bad)
+
     def test_pr_surface_and_other_repo_issue_not_scanned(self):
         acts = self.scan([comment("@bai3 PR 里看")],
                          repo="muse-trpg", num=7, surface="pr")
