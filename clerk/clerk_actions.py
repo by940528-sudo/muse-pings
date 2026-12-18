@@ -188,7 +188,7 @@ def double_write_action(kind, text, row, comment, draft=None):
     不产半截动作。B 的发评论命令落地后 comment 载荷与之对齐。"""
     if not (row or {}).get("owner") or not (row or {}).get("title"):
         raise ValueError("double_write_action: row 缺 owner/title")
-    for field in ("number", "body", "key"):
+    for field in ("repo", "number", "body", "key"):
         if not (comment or {}).get(field):
             raise ValueError(
                 f"double_write_action: comment 缺 {field}")

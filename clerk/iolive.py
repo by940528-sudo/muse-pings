@@ -412,7 +412,7 @@ class BoardWriter:
         # 批外幂等）：行落盘失败则帖不发（不留半截）并响亮 failed；
         # 行已存在（skipped_dup）或落盘成功才发帖，帖带幂等标记，
         # 帖失败下轮重跑同一动作行去重命中、只补帖，不双落不双发。
-        # 形态不全（row 缺 owner/title、comment 缺 number/body/key、
+        # 形态不全（row 缺 owner/title、comment 缺 repo/number/body/key、
         # 或与 close_issue 混搭）整动作拒绝进 failed，不执行任一头。
         expanded = []
         for idx, a in enumerate(actions):
@@ -421,6 +421,7 @@ class BoardWriter:
                 if (a.get("close_issue")
                         or not row_p.get("owner")
                         or not row_p.get("title")
+                        or not cm_p.get("repo")
                         or not cm_p.get("number")
                         or not cm_p.get("body")
                         or not cm_p.get("key")):
@@ -715,7 +716,11 @@ class BoardWriter:
                 # 全称短名变体同键。落盘即 done 的落痕行不参与。
                 ob_key = ""
                 if new.get("state") != "done":
-                    ob_key = teamlib.obligation_key(
+                    # 载荷自带 meta.idem 为显式区分键：只按精确键
+                    # 去重并落显式标记，不被现算自动键绕过/误命中
+                    # （ops#592 首审返工）；无自带键才现算自动键。
+                    _pre = teamlib.parse_meta(new.get("meta") or "")
+                    ob_key = _pre.get("idem") or teamlib.obligation_key(
                         new.get("owner") or "", new.get("ref") or "",
                         new.get("title") or "", new.get("kind") or "")
                     if ob_key and teamlib.same_obligation_rows(
@@ -745,6 +750,8 @@ class BoardWriter:
                         new.get("title") or "")
                     if ob_key:
                         _m = teamlib.parse_meta(new.get("meta") or "")
+                        if _m.get("idem"):
+                            _m.setdefault("idem_explicit", "1")
                         _m.setdefault("idem", ob_key)
                         new["meta"] = teamlib.fmt_meta(_m)
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)

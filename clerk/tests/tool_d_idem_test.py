@@ -65,6 +65,21 @@ class ObligationKeyTest(unittest.TestCase):
             [r["id"] for r in teamlib.same_obligation_rows(
                 [legacy], key)], [1])
 
+    def test_explicit_idem_row_only_exact_key(self):
+        # 首审返工 F2：显式区分行不被现算自动键误命中（add 合并/
+        # done 批量销账/文员去重共用 same_obligation_rows 单点），
+        # 精确显式键仍命中；存量旧哈希行维持现算兜底。
+        auto = teamlib.obligation_key("pool", "ops#592", "工具 D 施工",
+                                      "work")
+        explicit = row(id=2, meta="idem=distinct-1;idem_explicit=1")
+        legacy = row(id=3, meta="idem=oldhash00000000")
+        self.assertEqual(
+            [r["id"] for r in teamlib.same_obligation_rows(
+                [explicit, legacy], auto)], [3])
+        self.assertEqual(
+            [r["id"] for r in teamlib.same_obligation_rows(
+                [explicit, legacy], "distinct-1")], [2])
+
     def test_derive_obligation_id_normalized(self):
         a = D._ob("review", "pr", "by940528-sudo/muse-pings#220",
                   NOW, pool=True)
@@ -166,6 +181,43 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
             clerk_actions.double_write_action(
                 "x", "半截", {"owner": "pool"},
                 {"number": 1, "body": "b", "key": "k"})
+
+
+    def test_explicit_idem_payload_not_deduped_by_auto_row(self):
+        # 首审返工 F2 文员面：载荷自带显式键与同标题自动行并存，
+        # 落盘带显式标记；同显式键重跑去重。
+        existing = row(ref="ops#592", title="工具 D 施工")
+        ft = FakeTransport()
+        act = {"kind": "x", "text": "x", "writes": 1, "draft": None,
+               "row": {"owner": "pool", "state": "ready",
+                       "ref": "ops#592", "kind": "work",
+                       "src": "explicit-src", "title": "工具 D 施工",
+                       "meta": "idem=distinct-9"}}
+        res = iolive.BoardWriter(ft).apply([act], [existing], {}, NOW)
+        self.assertEqual(len(res["written"]), 1)
+        self.assertIn("idem_explicit=1", list(ft.files.values())[0])
+        landed = row(id=res["written"][0],
+                     meta="idem=distinct-9;idem_explicit=1")
+        res2 = iolive.BoardWriter(ft).apply([act], [landed], {}, NOW)
+        self.assertEqual(res2["written"], [])
+        self.assertEqual(res2["skipped_dup"], ["explicit-src"])
+
+    def test_double_write_missing_repo_fails_loud(self):
+        # 首审返工 F3：comment 缺 repo 两处同口径响亮失败，
+        # 不静默回退本仓发帖。
+        with self.assertRaises(ValueError):
+            clerk_actions.double_write_action(
+                "x", "半截", {"owner": "pool", "title": "行"},
+                {"number": 700, "body": "帖", "key": "k"})
+        act = {"kind": "x", "text": "半截", "writes": 1,
+               "row": {"owner": "pool", "title": "行"},
+               "comment": {"number": 700, "body": "帖", "key": "k"}}
+        ft = FakeTransport()
+        res = iolive.BoardWriter(ft).apply([act], [], {}, NOW)
+        self.assertEqual(ft.files, {})
+        self.assertEqual(ft.comments, [])
+        self.assertIn(("double-write", "invalid-shape-row-or-comment"),
+                      res["failed_detail"])
 
 
 class ClosePrDimensionTest(unittest.TestCase):

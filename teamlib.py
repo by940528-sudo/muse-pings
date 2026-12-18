@@ -26,6 +26,7 @@ issue 与 PR 共用编号空间，号即唯一定位线程。存量旧式（pr-N
 匹配只比规范化后的全等，不再「两式任一」。
 """
 import calendar
+import json
 import os
 import re
 import time
@@ -138,7 +139,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
-QUERY_SCHEMA_VER = 19    # 19＝by940528-sudo/muse-ops#577 板行 4168：静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝by940528-sudo/muse-ops#571 板行 4144：stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝by940528-sudo/muse-ops#559 板行 4021：stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝by940528-sudo/muse-ops#557 板行 4014：closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF ops#198 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 20    # 20＝by940528-sudo/muse-ops#594 板行 4248：stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝by940528-sudo/muse-ops#577 板行 4168：静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝by940528-sudo/muse-ops#571 板行 4144：stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝by940528-sudo/muse-ops#559 板行 4021：stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝by940528-sudo/muse-ops#557 板行 4014：closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF ops#198 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -987,12 +988,14 @@ STALE_ENTITY_SRC_PREFIX = "patrol-stale-entity:"
 CLOSED_ISSUE_SRC_PREFIX = "patrol-closed-issue:"
 STALE_ROW_SRC_PREFIX = "patrol-stale-row:"
 HELD_ONLY_SRC_PREFIX = "patrol-held-only:"  # ops#571 板行 4144
+PROGRESS_STALLED_SRC_PREFIX = "patrol-progress-stalled:"  # ops#594 板行 4248
 # 存量前缀（ops#559 已停用落行）：保留判读使存量收尾行仍认
 # 巡查机制行，patrol 清理收尾未认领存量行后自然消失。
 ZOMBIE_ISSUE_SRC_PREFIX = "patrol-zombie-issue:"
 PATROL_SRC_PREFIXES = ("patrol-stuck", STALE_ENTITY_SRC_PREFIX,
                        CLOSED_ISSUE_SRC_PREFIX,
                        STALE_ROW_SRC_PREFIX, HELD_ONLY_SRC_PREFIX,
+                       PROGRESS_STALLED_SRC_PREFIX,
                        ZOMBIE_ISSUE_SRC_PREFIX,
                        "patrol-wholeskip")
 
@@ -1297,6 +1300,14 @@ def row_idem(row):
     return parse_meta((row or {}).get("meta") or "").get("idem", "")
 
 
+def row_idem_explicit(row):
+    """显式 --idem 区分行标记（meta.idem_explicit=1）：调用方明示
+    与同标题/同 ref 的自动键义务是不同事项，只认精确键。存量行
+    无此标记（旧自动哈希与旧显式键不可区分），维持现算兜底。"""
+    return parse_meta((row or {}).get("meta") or "").get(
+        "idem_explicit", "") == "1"
+
+
 def row_obligation_key(row):
     """板行现算义务键（存量无 meta.idem/旧口径哈希时与新键比对）。"""
     row = row or {}
@@ -1305,13 +1316,23 @@ def row_obligation_key(row):
 
 
 def same_obligation_rows(rows, key, exclude_ids=()):
-    """未 done 且与 key 同义务的行：meta.idem 命中或现算键命中。"""
+    """未 done 且与 key 同义务的行。显式 --idem 区分行只认精确键
+    （meta.idem == key），不被现算自动键误命中——否则显式区分被
+    add 合并提示、done 批量销账、文员落盘去重三面绕过；无显式
+    标记的存量/自动行维持 meta.idem 或现算键命中兜底。"""
     if not key:
         return []
     excl = set(exclude_ids or ())
-    return [r for r in rows or ()
-            if r.get("state") != "done" and r.get("id") not in excl
-            and (row_idem(r) == key or row_obligation_key(r) == key)]
+    out = []
+    for r in rows or ():
+        if r.get("state") == "done" or r.get("id") in excl:
+            continue
+        if row_idem_explicit(r):
+            if row_idem(r) == key:
+                out.append(r)
+        elif row_idem(r) == key or row_obligation_key(r) == key:
+            out.append(r)
+    return out
 
 
 def _canon_fingerprint_value(v):
@@ -1812,6 +1833,162 @@ def dispatched_ts(row):
     """行 meta 派单标记时刻（dispatched=<unix>），无/坏值返回 0。"""
     v = parse_meta((row or {}).get("meta") or "").get("dispatched", "")
     return int(v) if str(v).strip().isdigit() else 0
+
+
+# ---------- 长任务进度约定（by940528-sudo/muse-ops#594 板行 4248） ----------
+# 进度文件是跨轮中间产物正本，落 owner 本机约定路径
+# ~/workspace/team-next/progress/<行号>.json（dispatch 落指针
+# meta progress=<路径>，--progress 可指定）；巡查/stuck 在别机
+# 跑、读不到本机文件，故 team progress 上报时把摘要镜像进板行
+# meta（progress_at/progress_stage/progress_done＋next 列），
+# 停滞判读只认 meta 摘要（跨机可见），不靠人读日志推断。
+# 字段契约（validate_progress 单点，缺失/坏值/未知字段响亮
+# 报错，fail-fast 不做兼容层）：row_id 整数、stage 非空串、
+# done_count 非负整数、updated_at epoch 整数、next 非空串；
+# total_count 可选（非负整数且不小于 done_count），state 可选
+# dict（长跑接续数据，原样存取不判读）。
+PROGRESS_FIELDS = ("row_id", "stage", "done_count", "total_count",
+                   "updated_at", "next", "state")
+# 进度停滞阈值（ops#594 定版）：成员轮次 15 分钟、租约 1 小时、
+# 派单保行 6 小时——心跳须在租约/派单过期前出声，30 分钟＝
+# 两个轮次无进度即报「进度停滞」。
+PROGRESS_STALL_SEC = 30 * 60
+PROGRESS_META_KEYS = ("progress", "progress_at", "progress_stage",
+                      "progress_done", "progress_total")
+
+
+def default_progress_path(row_id):
+    """进度文件约定落点（owner 本机，跨轮稳定不随会话变）。"""
+    return os.path.join(os.path.expanduser("~"), "workspace",
+                        "team-next", "progress",
+                        f"{int(row_id)}.json")
+
+
+def validate_progress(obj):
+    """进度 dict -> 错误说明列表（空＝合法）。契约见上段注。"""
+    if not isinstance(obj, dict):
+        return [f"进度不是 JSON 对象：{type(obj).__name__}"]
+    errs = []
+    for k in sorted(set(obj) - set(PROGRESS_FIELDS)):
+        errs.append(f"未知字段 {k}（契约字段："
+                    f"{'/'.join(PROGRESS_FIELDS)}）")
+    rid = obj.get("row_id")
+    if not isinstance(rid, int) or isinstance(rid, bool) or rid <= 0:
+        errs.append("row_id 缺失或非正整数")
+    for k in ("stage", "next"):
+        if not isinstance(obj.get(k), str) or not obj[k].strip():
+            errs.append(f"{k} 缺失或为空串")
+    done = obj.get("done_count")
+    if not isinstance(done, int) or isinstance(done, bool) or done < 0:
+        errs.append("done_count 缺失或非非负整数")
+    total = obj.get("total_count")
+    if total is not None:
+        if not isinstance(total, int) or isinstance(total, bool) \
+                or total < 0:
+            errs.append("total_count 非非负整数")
+        elif isinstance(done, int) and total < done:
+            errs.append("total_count 小于 done_count")
+    upd = obj.get("updated_at")
+    if not isinstance(upd, int) or isinstance(upd, bool) or upd <= 0:
+        errs.append("updated_at 缺失或非 epoch 整数")
+    if "state" in obj and not isinstance(obj["state"], dict):
+        errs.append("state 非 dict")
+    return errs
+
+
+def read_progress_file(path):
+    """读进度文件并校验；缺失/坏 JSON/字段不合契约抛 ValueError
+    明示原因（响亮报错，不当无进度静默）。"""
+    try:
+        with open(os.path.expanduser(path), encoding="utf-8") as fh:
+            obj = json.load(fh)
+    except OSError as e:
+        raise ValueError(f"进度文件读不到 {path}：{e}")
+    except ValueError as e:
+        raise ValueError(f"进度文件非合法 JSON {path}：{e}")
+    errs = validate_progress(obj)
+    if errs:
+        raise ValueError(f"进度文件不合契约 {path}：" + "；".join(errs))
+    return obj
+
+
+def write_progress_file(path, obj):
+    """校验后原子落盘（同目录 tmp＋rename，超时被杀不留半截
+    文件）；不合契约抛 ValueError 不落盘。"""
+    errs = validate_progress(obj)
+    if errs:
+        raise ValueError("进度不合契约：" + "；".join(errs))
+    path = os.path.expanduser(path)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False, indent=1, sort_keys=True)
+        fh.write("\n")
+    os.replace(tmp, path)
+    return path
+
+
+def checkpoint_progress(path, row_id, stage, done_count, next_step,
+                        total_count=None, state=None, now=None):
+    """长跑 checkpoint 一步：组进度 dict（updated_at 取 now 或
+    当前时刻）校验落盘，返回 dict。模板与 team progress 共用。"""
+    obj = {"row_id": int(row_id), "stage": stage,
+           "done_count": int(done_count),
+           "updated_at": int(now if now is not None else time.time()),
+           "next": next_step}
+    if total_count is not None:
+        obj["total_count"] = int(total_count)
+    if state is not None:
+        obj["state"] = state
+    write_progress_file(path, obj)
+    return obj
+
+
+def row_progress(row):
+    """板行 meta 进度摘要 -> {pointer, at, stage, done, total}；
+    无指针返回 None（存量已派行未接入不判停滞）。"""
+    meta = parse_meta((row or {}).get("meta") or "")
+    pointer = (meta.get("progress") or "").strip()
+    if not pointer:
+        return None
+    def _int(k):
+        v = str(meta.get(k) or "").strip()
+        return int(v) if v.isdigit() else None
+    return {"pointer": pointer, "at": _int("progress_at") or 0,
+            "stage": meta.get("progress_stage") or "",
+            "done": _int("progress_done"),
+            "total": _int("progress_total")}
+
+
+def progress_stall(row, now):
+    """进度停滞判读单点（ops#594）：doing＋派单标记＋进度指针
+    的行，基准 max(dispatched, progress_at) 距今超
+    PROGRESS_STALL_SEC 返回 {last_at, age_sec, pointer, stage,
+    done, total}，否则 None。held 行豁免（已声明暂停）；派单
+    超 DISPATCH_PROTECT_SEC 由 dispatch_stale 承接不双报。"""
+    row = row or {}
+    if row.get("state") != "doing" or is_held(row):
+        return None
+    dts = dispatched_ts(row)
+    prog = row_progress(row)
+    if not dts or prog is None:
+        return None
+    if now - dts > DISPATCH_PROTECT_SEC:
+        return None
+    last_at = max(dts, prog["at"])
+    if now - last_at <= PROGRESS_STALL_SEC:
+        return None
+    return {"last_at": last_at, "age_sec": now - last_at,
+            "pointer": prog["pointer"], "stage": prog["stage"],
+            "done": prog["done"], "total": prog["total"]}
+
+
+def clear_progress_meta(meta):
+    """原地清进度 meta 键（claim 换手：指针是旧 owner 本机
+    路径，换手即失效；done 保留作历史不走本函数）。"""
+    for k in PROGRESS_META_KEYS:
+        meta.pop(k, None)
+    return meta
 
 
 def lease_verdict(row, now, branch_pushed_at=None, branch_fact_known=False):
