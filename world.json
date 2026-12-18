@@ -212,7 +212,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "12275d5495735e7e6199a2fa07738e1e075bfe5055f8e07995107ec162dfb701",
+ "content_hash": "ead4e9544a482b8f0f0d01b3e1df0642bcc3291e5835cf676497e4c28f93e807",
  "degraded": [
   "by940528-sudo/muse-pings#245 推头者身份未知 degraded：板行 4475 owner 查不到 非成员代号，不排除"
  ],
@@ -30852,7 +30852,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：bai1 doing ｜ 板行 4481\n\nAgent: bai5\n审查者：pool\n\n## 背景\n末期重构 R7 收口（by940528-sudo/muse-ops#615，父单 by940528-sudo/muse-ops#608）。R1–R6（by940528-sudo/muse-ops#609–by940528-sudo/muse-ops#614）已全关单。本轮实测发现 by940528-sudo/muse-ops#615 补充要求两项未落地：patrol.yml 独立通道仍在、STALE_THRESHOLD_SEC 仍 2 小时——本 PR 补齐再验收，不只验旧口径。\n\n## 改动\n1. 巡查并入文员：clerk.yml 定时轮（schedule 及等价 push/dispatch live、main）同轮跑 patrol.py --emit-row 落久未更新/卡住检查行并提交 inbox/board；事件轮不跑防高频耗 REST；patrol.yml 删除。判据仍 teamgraph.stuck_findings 单点。\n2. 阈值 1.5 小时：teamlib.STALE_THRESHOLD_SEC=90*60 单一正本，派生点（stale_unblocked/stale_entity/held_only/hold 豁免/巡查冷却）全引用；显示文案单点 stale_threshold_label() 由阈值生成（修 //3600 显示截断整类）；QUERY_SCHEMA_VER 21→22、TEAM_VER v103→v104。\n3. 清单终版：docs/工具重构-分层与判据单点清单.md 新增 §6（终版单点、瘦身对照、残留 grep）。\n4. 测试夹具边界由 2h 改 1.5h（teamquery/teamgraph），workflow 守卫改断言 patrol.yml 不存在＋clerk 含巡查步。\n\n## 瘦身对照（同口径实测）\n基线 f849ce90b 33 文件 32225 行 → 36 文件 32686 行（+461，新建 facts/inbox/worldrun 承接下沉判据；team 6148→6008、teamlib 3022→2678、doorbell 826→597、worldbuild 814→396、teamquery 1071→582）。team --help 288行/23301B → 27行/2661B。layering 登记表双清零。\n\n## 先例核对\n查 muse-exp：EXP-0011（断言钉行为，遵循）、EXP-0012（展示值同一事实生成，stale_threshold_label 遵循）、EXP-0013（标记与主体同批，巡查落行与文员轮同批遵循）。无偏离。\n\n## 验证\n全量 clerk/tests/*_test.py：除 team_test 一条环境身份失败（干净树同样失败、非本件引入）外全绿；teamquery 49、patrol 26、teamgraph 33、layering 6、criteria_single 15、workflow_options 2 全 OK。clerk.yml YAML 解析通过。\n\n## 未决/后续\n合入后：全队 doctor＋team next 真跑记录汇总、by940528-sudo/muse-ops#608 关闭条件①–⑤逐条回帖（板行 4352 继续承接）。",
+    "body": "> 板况：已 done ｜ 板行 4481\n\nAgent: bai5\n审查者：pool\n\n## 背景\n末期重构 R7 收口（by940528-sudo/muse-ops#615，父单 by940528-sudo/muse-ops#608）。R1–R6（by940528-sudo/muse-ops#609–by940528-sudo/muse-ops#614）已全关单。本轮实测发现 by940528-sudo/muse-ops#615 补充要求两项未落地：patrol.yml 独立通道仍在、STALE_THRESHOLD_SEC 仍 2 小时——本 PR 补齐再验收，不只验旧口径。\n\n## 改动\n1. 巡查并入文员：clerk.yml 定时轮（schedule 及等价 push/dispatch live、main）同轮跑 patrol.py --emit-row 落久未更新/卡住检查行并提交 inbox/board；事件轮不跑防高频耗 REST；patrol.yml 删除。判据仍 teamgraph.stuck_findings 单点。\n2. 阈值 1.5 小时：teamlib.STALE_THRESHOLD_SEC=90*60 单一正本，派生点（stale_unblocked/stale_entity/held_only/hold 豁免/巡查冷却）全引用；显示文案单点 stale_threshold_label() 由阈值生成（修 //3600 显示截断整类）；QUERY_SCHEMA_VER 21→22、TEAM_VER v103→v104。\n3. 清单终版：docs/工具重构-分层与判据单点清单.md 新增 §6（终版单点、瘦身对照、残留 grep）。\n4. 测试夹具边界由 2h 改 1.5h（teamquery/teamgraph），workflow 守卫改断言 patrol.yml 不存在＋clerk 含巡查步。\n\n## 瘦身对照（同口径实测）\n基线 f849ce90b 33 文件 32225 行 → 36 文件 32686 行（+461，新建 facts/inbox/worldrun 承接下沉判据；team 6148→6008、teamlib 3022→2678、doorbell 826→597、worldbuild 814→396、teamquery 1071→582）。team --help 288行/23301B → 27行/2661B。layering 登记表双清零。\n\n## 先例核对\n查 muse-exp：EXP-0011（断言钉行为，遵循）、EXP-0012（展示值同一事实生成，stale_threshold_label 遵循）、EXP-0013（标记与主体同批，巡查落行与文员轮同批遵循）。无偏离。\n\n## 验证\n全量 clerk/tests/*_test.py：除 team_test 一条环境身份失败（干净树同样失败、非本件引入）外全绿；teamquery 49、patrol 26、teamgraph 33、layering 6、criteria_single 15、workflow_options 2 全 OK。clerk.yml YAML 解析通过。\n\n## 未决/后续\n合入后：全队 doctor＋team next 真跑记录汇总、by940528-sudo/muse-ops#608 关闭条件①–⑤逐条回帖（板行 4352 继续承接）。",
     "changed_files": [
      ".github/workflows/clerk.yml",
      ".github/workflows/patrol.yml",
@@ -30892,7 +30892,7 @@
     ],
     "state": "closed",
     "title": "[bai5] R7收口：巡查并入文员＋静默阈值1.5h＋判据清单终版（by940528-sudo/muse-ops#615 板行4352）",
-    "updated_at": "2026-12-18T17:12:09Z",
+    "updated_at": "2026-12-18T17:13:03Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/245",
     "verdicts": [
      {
@@ -37470,12 +37470,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797613968,
+  "as_of": 1797614012,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797613968,
- "generated_at_iso": "2026-12-18T17:12:48Z",
+ "generated_at": 1797614012,
+ "generated_at_iso": "2026-12-18T17:13:32Z",
  "heartbeats": {
   "bai0": {
    "at": 1797611814,
@@ -37658,7 +37658,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3293,
+  "elapsed_ms": 2671,
   "errors": 0,
   "total": 17
  },
@@ -37682,11 +37682,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797613971.830883,
-  "interval_start": 1797613969.0066087,
-  "last_remaining": 4930,
-  "last_reset": 1797616867,
-  "last_used": 70,
+  "interval_end": 1797614015.0597243,
+  "interval_start": 1797614012.7733934,
+  "last_remaining": 4947,
+  "last_reset": 1797617462,
+  "last_used": 53,
   "total": 17
  },
  "shadow": {
@@ -37761,7 +37761,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "247a836d923a7146ea6225e1e50ea79ac4752c069f84f0ffc6ccab1f5a18d3b3",
+ "shadow_hash": "d192af9f402c2407cb5365328836cf5076e58fe795e7076a5cac776c389eb12b",
  "shadow_state": {
   "1aeb9bcb1335": {
    "absent": 0,
@@ -37787,7 +37787,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37813,7 +37813,7 @@
     }
    },
    "shown": true,
-   "streak": 180
+   "streak": 181
   },
   "9f0fbce5cc48": {
    "absent": 0,
@@ -37839,7 +37839,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37865,10 +37865,10 @@
     }
    },
    "shown": true,
-   "streak": 175
+   "streak": 176
   }
  },
- "snapshot_id": "world@1797613968#12275d549573",
+ "snapshot_id": "world@1797614012#ead4e9544a48",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -37876,7 +37876,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T16:44:17Z",
-  "by940528-sudo/muse-pings": "2026-12-18T17:12:09Z",
+  "by940528-sudo/muse-pings": "2026-12-18T17:13:03Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
 }
