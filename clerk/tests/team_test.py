@@ -3077,6 +3077,223 @@ class ClaimRefBoardFallback3848Test(unittest.TestCase):
             self.run_claim("bai3", [])
         self.assertIn("无可认领派生义务", str(cm.exception))
 
+
+class BatchMutex4187Test(unittest.TestCase):
+    """by940528-sudo/muse-ops#580 板行 4187：批次互斥领行。
+    台账用内存假 transport（CAS 语义同 Contents API：sha 不符
+    409、新建撞已有文件 422），begin/commit 同 ClaimGateTest
+    夹具；rows_at_begin 与 commit 快照同一批行对象。"""
+
+    def setUp(self):
+        self.ledgers = {}  # path -> (content, sha)
+        self.ledger_reads = []
+        orig = (team.begin, team.commit, team.print_task_brief,
+                team.fetch_ref_status, team.read_state,
+                team.transport.call, team.transport.put_contents)
+        self._orig = orig
+        team.print_task_brief = lambda *a, **k: None
+        team.fetch_ref_status = lambda ref: None
+        team.transport.call = self._fake_call
+        team.transport.put_contents = self._fake_put
+
+    def tearDown(self):
+        (team.begin, team.commit, team.print_task_brief,
+         team.fetch_ref_status, team.read_state,
+         team.transport.call, team.transport.put_contents) = self._orig
+        team.BEGIN_INFO.pop("rows_at_begin", None)
+
+    def _fake_call(self, method, repo, path, body=None, ref=None,
+                   timeout=60):
+        import base64
+        self.assertEqual((method, ref), ("GET", "stamps"))
+        self.ledger_reads.append(path)
+        if path not in self.ledgers:
+            return 404, {"message": "Not Found"}
+        content, sha = self.ledgers[path]
+        return 200, {"content": base64.b64encode(
+            content.encode()).decode(), "sha": sha}
+
+    def _fake_put(self, repo, path, content, message, sha=None,
+                  branch=None):
+        self.assertEqual(branch, "stamps")
+        cur = self.ledgers.get(path)
+        if cur is None and sha:
+            return 409, {"message": "conflict"}
+        if cur is not None and sha != cur[1]:
+            return 409, {"message": "conflict"}
+        new_sha = f"sha{len(self.ledgers.get(path, ('', ''))[0])}" \
+            f"-{abs(hash(content)) % 10**8}"
+        self.ledgers[path] = (content, new_sha)
+        return 200, {}
+
+    def run_claim(self, rows, me, tid, report=None):
+        def fake_begin(m, write_stamp=False):
+            team.BEGIN_INFO["report"] = report or dict(
+                QuotaGateTest.UNDER)
+            team.BEGIN_INFO["rows_at_begin"] = rows
+            return T
+
+        def fake_commit(fn, message):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.begin, team.commit = fake_begin, fake_commit
+        team.read_state = lambda: (rows, {}, {}, {})
+        with contextlib.redirect_stdout(io.StringIO()):
+            return team.cmd_claim(me, tid)
+
+    def batch_row(self, rid, batch="audit-20261218", **kw):
+        kw.setdefault("owner", "pool")
+        kw.setdefault("meta", teamlib.fmt_meta({"batch": batch}))
+        return mkrow(id=rid, **kw)
+
+    def ledger_entries(self, batch="audit-20261218"):
+        path = teamlib.batch_ledger_path(batch)
+        if path not in self.ledgers:
+            return []
+        entries, bad = teamlib.parse_batch_ledger(
+            self.ledgers[path][0])
+        self.assertEqual(bad, [])
+        return entries
+
+    def test_same_batch_second_claim_refused_even_after_done(self):
+        # 验收：A 领第 1 行后领第 2 行被拒；做完第 1 行仍被拒；
+        # B 领第 2 行正常
+        rows = [self.batch_row(1), self.batch_row(2)]
+        self.assertEqual(self.run_claim(rows, "bai2", 1), 0)
+        self.assertEqual(self.ledger_entries(), [("bai2", 1, T)])
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim(rows, "bai2", 2)
+        self.assertIn("批次互斥", str(cm.exception))
+        self.assertIn("已接本批第 1 行", str(cm.exception))
+        self.assertEqual((rows[1]["owner"], rows[1]["state"]),
+                         ("pool", "ready"))
+        rows[0]["state"] = "done"  # 做完不注销台账
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim(rows, "bai2", 2)
+        self.assertIn("已接本批第 1 行", str(cm.exception))
+        self.assertEqual(self.run_claim(rows, "bai3", 2), 0)
+        self.assertEqual((rows[1]["owner"], rows[1]["state"]),
+                         ("bai3", "doing"))
+        self.assertEqual(self.ledger_entries(),
+                         [("bai2", 1, T), ("bai3", 2, T)])
+
+    def test_cross_batch_unaffected(self):
+        rows = [self.batch_row(1, batch="batch-a"),
+                self.batch_row(2, batch="batch-b")]
+        self.assertEqual(self.run_claim(rows, "bai2", 1), 0)
+        self.assertEqual(self.run_claim(rows, "bai2", 2), 0)
+        self.assertEqual(self.ledger_entries("batch-a"),
+                         [("bai2", 1, T)])
+        self.assertEqual(self.ledger_entries("batch-b"),
+                         [("bai2", 2, T)])
+
+    def test_unmarked_row_never_reads_ledger(self):
+        # 无标记行零检查零成本：不读任何批次台账
+        rows = [mkrow(id=1, owner="pool")]
+        self.assertEqual(self.run_claim(rows, "bai2", 1), 0)
+        self.assertEqual(self.ledger_reads, [])
+        self.assertEqual(self.ledgers, {})
+
+    def test_failed_claim_releases_reservation(self):
+        # 额度门拦下时预留释放，不烧批次名额；额度恢复可再领
+        rows = [self.batch_row(1), self.batch_row(2)]
+        with self.assertRaises(team.BusinessError):
+            self.run_claim(rows, "bai2", 1,
+                           report=dict(QuotaGateTest.OVER))
+        self.assertEqual(self.ledger_entries(), [])
+        self.assertEqual(self.run_claim(rows, "bai2", 2), 0)
+        self.assertEqual(self.ledger_entries(), [("bai2", 2, T)])
+
+    def test_resume_own_doing_not_blocked_and_backfills(self):
+        # 本人 doing 续办不拦；台账缺条目时补记
+        rows = [self.batch_row(1, owner="bai2", state="doing",
+                               holder=team.my_holder("bai2"))]
+        self.assertEqual(self.run_claim(rows, "bai2", 1), 0)
+        self.assertEqual(self.ledger_entries(), [("bai2", 1, T)])
+        # 重 claim 幂等：条目已在不重复记
+        self.assertEqual(self.run_claim(rows, "bai2", 1), 0)
+        self.assertEqual(self.ledger_entries(), [("bai2", 1, T)])
+
+    def test_concurrent_same_member_race_loses_on_cas_reread(self):
+        # 同人并发领同批两行：第二路预留 CAS 撞冲突后重读见本人
+        # 条目硬拒（模拟：首读台账为空、写时已被另一路记账）
+        path = teamlib.batch_ledger_path("audit-20261218")
+        real_put = self._fake_put
+        raced = []
+
+        def racing_put(repo, p, content, message, sha=None,
+                       branch=None):
+            if not raced:
+                raced.append(True)
+                self.ledgers[path] = (
+                    teamlib.fmt_batch_ledger(
+                        "audit-20261218", [("bai2", 1, T)]),
+                    "raced-sha")
+            return real_put(repo, p, content, message, sha=sha,
+                            branch=branch)
+
+        team.transport.put_contents = racing_put
+        rows = [self.batch_row(1), self.batch_row(2)]
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim(rows, "bai2", 2)
+        self.assertIn("已接本批第 1 行", str(cm.exception))
+        self.assertEqual((rows[1]["owner"], rows[1]["state"]),
+                         ("pool", "ready"))
+
+    def test_bad_ledger_fails_closed(self):
+        path = teamlib.batch_ledger_path("audit-20261218")
+        self.ledgers[path] = ("not-a-ledger-line\n", "sha-x")
+        rows = [self.batch_row(1)]
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim(rows, "bai2", 1)
+        self.assertIn("无法解析", str(cm.exception))
+        self.assertEqual(rows[0]["owner"], "pool")
+
+    def test_invalid_batch_marker_fails_closed(self):
+        rows = [self.batch_row(1, batch="../evil")]
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim(rows, "bai2", 1)
+        self.assertIn("非法批次号", str(cm.exception))
+        self.assertEqual(self.ledgers, {})
+
+    def test_cmd_add_batch_marker_and_guards(self):
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+
+        def fake_commit(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        team.commit = fake_commit
+        with contextlib.redirect_stdout(io.StringIO()):
+            team.cmd_add("bai9", "pool", "独立审计其一", "ops#580",
+                         [], batch="audit-20261218")
+            team.cmd_add("bai9", "pool", "普通行", "ops#580", [])
+        self.assertEqual(teamlib.row_batch(rows[0]), "audit-20261218")
+        self.assertEqual(teamlib.row_batch(rows[1]), "")
+        with self.assertRaises(team.BusinessError):
+            team.cmd_add("bai9", "pool", "坏批次号", "ops#580", [],
+                         batch="a/b")
+        with self.assertRaises(team.BusinessError):
+            team.cmd_add("bai9", "pool", "广播带批次", "ops#580",
+                         [], broadcast=True, batch="audit-20261218")
+        self.assertEqual(len(rows), 2)  # 拒绝未落行
+
+    def test_ledger_path_invisible_to_stamp_consumers(self):
+        # 台账 .tsv 形态：戳消费者按 stamps/*.txt 取戳，台账不被
+        # 误认成员戳（判据见 teamlib 批次节）
+        path = teamlib.batch_ledger_path("audit-20261218")
+        self.assertEqual(path, "stamps/batches/audit-20261218.tsv")
+        self.assertFalse(path.endswith(".txt"))
+        entries, bad = teamlib.parse_batch_ledger(
+            teamlib.fmt_batch_ledger("b1", [("bai2", 7, T)]))
+        self.assertEqual((entries, bad), ([("bai2", 7, T)], []))
+        self.assertIsNone(teamlib.batch_claim_block(
+            entries, "bai3", 8, "b1"))
+        self.assertIsNone(teamlib.batch_claim_block(
+            entries, "bai2", 7, "b1"))  # 本行续办不算冲突
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
