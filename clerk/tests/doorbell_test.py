@@ -17,6 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import doorbell  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import teamlib  # noqa: E402
 
 NOW = 1_800_000_000
@@ -60,7 +61,7 @@ class HeartbeatContentTest(unittest.TestCase):
         prev = teamlib.parse_stamp(
             f"{NOW - 900}\nused_pct: 9\nteam_ver: v50\n"
             "brief_ver: 62\nbrief_ver_verified: 62\n"
-            "doorbell_ver: doorbell-7\n")
+            "doorbell_ver: doorbell-8\n")
         content = doorbell.heartbeat_content(
             NOW, UNDER, {"board_read": "full", "shell": "ok",
                          "brief_ver_verified": "none", "quota": "ok"},
@@ -71,7 +72,7 @@ class HeartbeatContentTest(unittest.TestCase):
         self.assertIn("brief_ver: 62\n", content)
         self.assertIn("brief_ver_verified: 62\n", content)
         self.assertIn("round_gap: 900\n", content)
-        self.assertIn("doorbell_ver: doorbell-7\n", content)
+        self.assertIn("doorbell_ver: doorbell-8\n", content)
         self.assertNotIn("next_interval_min", content)
         self.assertIn("rest_delta: none\n", content)
 
@@ -82,12 +83,12 @@ class DoorbellRunTest(unittest.TestCase):
         self.state = os.path.join(self.tmp.name, "state")
         self.transport = FakeTransport()
         self.files = {}
-        self._orig_read = doorbell.read_branch_file
-        doorbell.read_branch_file = (
+        self._orig_read = inbox.read_branch_file
+        inbox.read_branch_file = (
             lambda root, branch, path: self.files.get((branch, path)))
 
     def tearDown(self):
-        doorbell.read_branch_file = self._orig_read
+        inbox.read_branch_file = self._orig_read
         self.tmp.cleanup()
 
     def set_world(self, generated, mine, pool):
@@ -300,9 +301,9 @@ class PureJudgeTest(unittest.TestCase):
     def test_claimable_pool_excluded_and_bai0(self):
         pool = [ob("p1"), ob("p2", excluded=["bai6"])]
         self.assertEqual(
-            [o["id"] for o in doorbell.claimable_pool(pool, "bai6")],
+            [o["id"] for o in teamlib.claimable_pool(pool, "bai6")],
             ["p1"])
-        self.assertEqual(doorbell.claimable_pool(pool, "bai0"), [])
+        self.assertEqual(teamlib.claimable_pool(pool, "bai0"), [])
 
     def test_claimable_pool_excludes_broadcast(self):
         # 板行 3597：广播行不进门铃 obligations/pool_claimable
@@ -315,10 +316,10 @@ class PureJudgeTest(unittest.TestCase):
         legacy["evidence"] = "[全队] 恒定间隔模板更新，勿认领"
         pool = [marked, legacy, ob("p1")]
         self.assertEqual(
-            [o["id"] for o in doorbell.claimable_pool(pool, "bai8")],
+            [o["id"] for o in teamlib.claimable_pool(pool, "bai8")],
             ["p1"])
         self.assertIs(doorbell.judge_empty(
-            [], doorbell.claimable_pool([marked, legacy], "bai8"),
+            [], teamlib.claimable_pool([marked, legacy], "bai8"),
             []), True)
 
     def test_claimable_pool_confirm_review_mislisted_hidden(self):
@@ -334,16 +335,16 @@ class PureJudgeTest(unittest.TestCase):
                   "presented_to": ["bai5", "bai9"],
                   "confirm_reviewer": "bai5",
                   "expand_at": NOW + 1800})
-        self.assertEqual(doorbell.claimable_pool([o], "bai9", NOW), [])
+        self.assertEqual(teamlib.claimable_pool([o], "bai9", NOW), [])
         self.assertEqual(
-            [x["id"] for x in doorbell.claimable_pool([o], "bai5", NOW)],
+            [x["id"] for x in teamlib.claimable_pool([o], "bai5", NOW)],
             ["c1"])
         self.assertEqual(
-            [x["id"] for x in doorbell.claimable_pool(
+            [x["id"] for x in teamlib.claimable_pool(
                 [o], "bai9", NOW + 1800)],
             ["c1"])
-        self.assertEqual(doorbell.claimable_pool([o], "bai7", NOW), [])
-        self.assertEqual(doorbell.claimable_pool([o], "bai1", NOW), [])
+        self.assertEqual(teamlib.claimable_pool([o], "bai7", NOW), [])
+        self.assertEqual(teamlib.claimable_pool([o], "bai1", NOW), [])
 
 
 class WorldRefreshDecisionTest(unittest.TestCase):

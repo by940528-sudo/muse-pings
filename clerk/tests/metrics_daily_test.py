@@ -13,6 +13,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 sys.path.insert(0, ROOT)
 import metrics_daily as md  # noqa: E402
 import worldbuild  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 
 DAY = "2026-12-14"
 START, END = md.day_bounds(DAY)
@@ -188,7 +189,7 @@ class WorldbuildDailyPageTest(unittest.TestCase):
                 "degraded": [], "rest": {},
                 "facts": {"prs": [], "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
-        files, _result, _digest = worldbuild.build_shadow(
+        files, _result, _digest = inbox.build_shadow(
             snap, END, daily_pages={f"metrics/{DAY}.md": "# 页\n"})
         self.assertEqual(files[f"metrics/{DAY}.md"], "# 页\n")
         # 非受管：次轮文件集无此页时发布保留不删

@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import doorbell  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import teamlib  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
@@ -177,10 +178,10 @@ class RefStatusCacheTest(unittest.TestCase):
 class DeriveCacheTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.orig_read = doorbell.read_branch_file
-        self.orig_derive = doorbell.local_derive
+        self.orig_read = inbox.read_branch_file
+        self.orig_derive = inbox.local_derive
         self.generated = T - 3600
-        doorbell.read_branch_file = (
+        inbox.read_branch_file = (
             lambda root, branch, path: json.dumps(
                 {"generated_at": self.generated})
             if path == "world.json" else None)
@@ -190,24 +191,24 @@ class DeriveCacheTest(unittest.TestCase):
             self.calls.append(now)
             return ([{"id": "m1"}], [{"id": "p1"}], [], [])
 
-        doorbell.local_derive = fake_derive
+        inbox.local_derive = fake_derive
 
     def tearDown(self):
-        doorbell.read_branch_file = self.orig_read
-        doorbell.local_derive = self.orig_derive
+        inbox.read_branch_file = self.orig_read
+        inbox.local_derive = self.orig_derive
         self.tmp.cleanup()
 
     def test_second_call_same_round_reuses_cache(self):
-        r1 = doorbell.world_inbox_full(self.tmp.name, "bai8", T)
-        r2 = doorbell.world_inbox_full(self.tmp.name, "bai8", T + 120)
+        r1 = inbox.world_inbox_full(self.tmp.name, "bai8", T)
+        r2 = inbox.world_inbox_full(self.tmp.name, "bai8", T + 120)
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(r1["mine"], r2["mine"])
         self.assertEqual(r2["source"], "local-derive")
 
     def test_expired_cache_rederives(self):
-        doorbell.world_inbox_full(self.tmp.name, "bai8", T)
-        doorbell.world_inbox_full(
-            self.tmp.name, "bai8", T + doorbell.DERIVE_CACHE_SEC + 1)
+        inbox.world_inbox_full(self.tmp.name, "bai8", T)
+        inbox.world_inbox_full(
+            self.tmp.name, "bai8", T + inbox.DERIVE_CACHE_SEC + 1)
         self.assertEqual(len(self.calls), 2)
 
     def test_malformed_cache_shape_rederives(self):
@@ -217,17 +218,17 @@ class DeriveCacheTest(unittest.TestCase):
                                 "generated_at": self.generated,
                                 "at": T, "mine": "x", "pool": [],
                                 "suspended": [], "degraded": []})):
-            with open(doorbell._derive_cache_path(self.tmp.name, "bai8"),
+            with open(inbox._derive_cache_path(self.tmp.name, "bai8"),
                       "w", encoding="utf-8") as f:
                 f.write(bad)
-            r = doorbell.world_inbox_full(self.tmp.name, "bai8", T)
+            r = inbox.world_inbox_full(self.tmp.name, "bai8", T)
             self.assertEqual(r["mine"], [{"id": "m1"}])
         self.assertEqual(len(self.calls), 2)
 
     def test_new_world_generation_rederives(self):
-        doorbell.world_inbox_full(self.tmp.name, "bai8", T)
+        inbox.world_inbox_full(self.tmp.name, "bai8", T)
         self.generated = T - 1800  # world 已推进（仍过期）
-        doorbell.world_inbox_full(self.tmp.name, "bai8", T + 60)
+        inbox.world_inbox_full(self.tmp.name, "bai8", T + 60)
         self.assertEqual(len(self.calls), 2)
 
 

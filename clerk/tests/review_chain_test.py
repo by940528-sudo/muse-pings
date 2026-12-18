@@ -60,7 +60,7 @@ class PoolClaimTest(unittest.TestCase):
         self.assertTrue(D.claimable_by(pool[0], "bai2"))
         self.assertFalse(D.claimable_by(pool[0], "bai1"))  # 作者
         self.assertFalse(D.claimable_by(pool[0], "bai0"))  # bai0 恒排除
-        self.assertEqual(doorbell.claimable_pool(r["pool"], "bai0"), [])
+        self.assertEqual(teamlib.claimable_pool(r["pool"], "bai0"), [])
 
     def test_claimed_row_withdraws_from_pool_to_inbox(self):
         r = run({"prs": [pr()]}, board=[row(9, "bai2")],
@@ -106,7 +106,7 @@ class ExpandPresentationTest(unittest.TestCase):
         self.assertEqual(ob["presented_to"], ["bai2", "bai3"])
         self.assertFalse(D.claimable_by(ob, "bai5"))
         self.assertEqual(
-            [o["id"] for o in doorbell.claimable_pool(r["pool"], "bai5")],
+            [o["id"] for o in teamlib.claimable_pool(r["pool"], "bai5")],
             [])
         # 30 分钟后扩呈现：全体适格可认领，bai0 仍不可
         r2 = run({"prs": [pr(created_at=NOW - 1860,
@@ -122,7 +122,7 @@ class ExpandPresentationTest(unittest.TestCase):
         # 板行 3156：world 快照生成在扩呈现前（仍标 targeted），
         # 判读带 now 核 expand_at——已过即按 expanded 放行适格
         # 成员，不等快照刷新；未过仍拒；excluded/bai0 过期仍拒。
-        # claim（derive.claimable_by）与呈现（doorbell.claimable_pool）
+        # claim（derive.claimable_by）与呈现（teamlib.claimable_pool）
         # 共用 teamlib.presentation_allows 同一判据，三面同判。
         ob = {"id": "rev1", "kind": "review", "pool": True,
               "target": {"type": "pr", "ref": "pings#158"},
@@ -133,13 +133,13 @@ class ExpandPresentationTest(unittest.TestCase):
         # expand_at 未过：名单外拒、名单内放行
         self.assertFalse(D.claimable_by(ob, "bai8", NOW - 1))
         self.assertEqual(
-            doorbell.claimable_pool([ob], "bai8", NOW - 1), [])
+            teamlib.claimable_pool([ob], "bai8", NOW - 1), [])
         self.assertTrue(D.claimable_by(ob, "bai3", NOW - 1))
         # expand_at 已过（含恰等）：名单外适格成员放行
         self.assertTrue(D.claimable_by(ob, "bai8", NOW))
         self.assertEqual(
             [o["id"] for o in
-             doorbell.claimable_pool([ob], "bai8", NOW + 60)],
+             teamlib.claimable_pool([ob], "bai8", NOW + 60)],
             ["rev1"])
         self.assertTrue(teamlib.presentation_allows(ob, "bai8", NOW))
         # excluded（作者/首审）与 bai0 过期仍拒
@@ -147,9 +147,9 @@ class ExpandPresentationTest(unittest.TestCase):
         self.assertFalse(D.claimable_by(ob, "bai2", NOW + 60))
         self.assertFalse(D.claimable_by(ob, "bai0", NOW + 60))
         self.assertEqual(
-            doorbell.claimable_pool([ob], "bai1", NOW + 60), [])
+            teamlib.claimable_pool([ob], "bai1", NOW + 60), [])
         self.assertEqual(
-            doorbell.claimable_pool([ob], "bai0", NOW + 60), [])
+            teamlib.claimable_pool([ob], "bai0", NOW + 60), [])
         # wakebrief 标签同判据现算：expand_at 已过标超时扩呈现，
         # 未过标定向呈现，不信快照旧标记
         self.assertIn("超时扩呈现", wakebrief._ob_line(ob, NOW + 60))

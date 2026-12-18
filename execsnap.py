@@ -37,11 +37,10 @@ import time
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
     "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
-    "derive.py", "doorbell.py", "execsnap.py", "facts.py", "ghclient.py",
-    "ghread.py", "metrics_daily.py", "metrics_phase0.py",
+    "derive.py", "execsnap.py", "facts.py", "ghclient.py",
+    "ghread.py", "inbox.py",
     "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
-    "wakebrief.py", "wholeskip.py", "worldbuild.py", "worldio.py",
-    "worldrun.py")
+    "wakebrief.py", "worldio.py")
 
 # 快照额外件：ghread 惰性载入的 clerk 子件，及按 __file__ 相对
 # 现读的仓内开关文件（快照缺了会静默改判读，须同行）。
@@ -98,12 +97,17 @@ def executing_copy_check(exec_dir, clone):
             f"（将被 fetch+reset 对齐 origin/main）")
 
 
-def snapshot_relpaths(origin):
+def snapshot_relpaths(origin, entry_name=None):
     """快照文件清单（相对 origin）：闭包全集＋clerk 子件全集
     （ghread 惰性载入 clerk/xrepos.py、clerk/ghsource.py）＋开关
     文件。只收存在者；缺件由子进程 import 如实失败，与原地
     执行同形态，不在此另造错误。"""
+    # 入口件本身恒入快照（doorbell 入口不在 team 导入闭包内，
+    # ops#614 team→doorbell 边删除后尤其须明示，缺了 re-exec
+    # 找不到入口件）。
     rels = list(SELFCHECK_FILES) + list(SNAPSHOT_EXTRA_FILES)
+    if entry_name and entry_name not in rels:
+        rels.append(entry_name)
     clerk_dir = os.path.join(origin, "clerk")
     try:
         rels += ["clerk/" + n for n in sorted(os.listdir(clerk_dir))
@@ -114,7 +118,7 @@ def snapshot_relpaths(origin):
             if os.path.isfile(os.path.join(origin, r))]
 
 
-def make_snapshot(origin):
+def make_snapshot(origin, entry_name=None):
     """把执行闭包快照到临时目录并复核源未在拷贝中途变化；
     返回快照目录。源持续变化（并发 reset 未停）重试上限后
     抛 RuntimeError 响亮失败。"""
@@ -122,14 +126,14 @@ def make_snapshot(origin):
     for _attempt in range(_COPY_ATTEMPTS):
         snap = tempfile.mkdtemp(prefix="team-exec-")
         try:
-            rels = snapshot_relpaths(origin)
+            rels = snapshot_relpaths(origin, entry_name)
             for rel in rels:
                 dst = os.path.join(snap, rel)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copyfile(os.path.join(origin, rel), dst)
             # 复核：拷贝期间源被 reset 换过任一文件（或文件集
             # 变化）即整份重拷，混载不从拷贝窗漏入。
-            if snapshot_relpaths(origin) == rels and all(
+            if snapshot_relpaths(origin, entry_name) == rels and all(
                     _sha256_file(os.path.join(origin, r))
                     == _sha256_file(os.path.join(snap, r))
                     for r in rels):
@@ -210,7 +214,7 @@ def reexec(entry_path, argv, clone=None):
             print(bad, file=sys.stderr)
             return 1
     try:
-        snap = make_snapshot(origin)
+        snap = make_snapshot(origin, os.path.basename(entry_path))
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

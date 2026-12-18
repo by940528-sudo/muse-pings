@@ -35,6 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import derive as D  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import teamlib  # noqa: E402
 import worldbuild  # noqa: E402
 
@@ -324,7 +325,7 @@ class ContractDecideTest(unittest.TestCase):
           "touches: [spec/**]\n```\n正文。")
 
     def test_parse_contract_decide_fields(self):
-        c = worldbuild.parse_contract(
+        c = inbox.parse_contract(
             {"repo": "by940528-sudo/muse-ops", "number": 70,
              "state": "open", "body": self.WO, "author": "bai2"})
         self.assertEqual(c["decide"]["question"], "选 A 还是 B")
@@ -446,8 +447,7 @@ class ClaimRefDecideTest(unittest.TestCase):
         _s = importlib.util.spec_from_loader("team_mod3d", _l)
         self.team = importlib.util.module_from_spec(_s)
         _l.exec_module(self.team)
-        import doorbell
-        self.doorbell = doorbell
+        self.inbox = inbox
         self.ob = {
             "id": "decideob0001", "kind": "decide", "subtype": "",
             "target": {"type": "issue",
@@ -462,7 +462,7 @@ class ClaimRefDecideTest(unittest.TestCase):
     def run_claim_ref(self, rows, me):
         team = self.team
         orig = (team.begin, team.commit, team.print_task_brief,
-                self.doorbell.world_inbox_full)
+                self.inbox.world_inbox_full)
         out = io.StringIO()
 
         def fake_begin(m, write_stamp=False):
@@ -475,7 +475,7 @@ class ClaimRefDecideTest(unittest.TestCase):
 
         team.begin, team.commit = fake_begin, fake_commit
         team.print_task_brief = lambda *a, **k: None
-        self.doorbell.world_inbox_full = lambda *a, **k: {
+        self.inbox.world_inbox_full = lambda *a, **k: {
             "pool": [self.ob], "suspended": [], "mine": [],
             "source": "test", "degraded": []}
         try:
@@ -483,7 +483,7 @@ class ClaimRefDecideTest(unittest.TestCase):
                 rc = team.cmd_claim_ref(me, "ops#70")
         finally:
             (team.begin, team.commit, team.print_task_brief,
-             self.doorbell.world_inbox_full) = orig
+             self.inbox.world_inbox_full) = orig
         return rc, out.getvalue()
 
     def test_claim_lands_decide_row_party_and_double_rejected(self):
