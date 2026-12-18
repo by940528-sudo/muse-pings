@@ -276,6 +276,68 @@ class AuditTest(unittest.TestCase):
                       if "parties" in row["meta"] else "")
         self.assertIn("无 merge-trace", rows[0]["draft"])
 
+    def test_audit_parties_cover_all_verdict_authors(self):
+        # 板行 4116（板行 4109 形态）：旧头首审打回、新头另一
+        # 人 approve 后无痕合入——decide parties 须覆盖作者、
+        # 推头者、全部 verdict 作者与评审行 owner（活板＋
+        # 归档），只记作者与当前头 approver 致首审误认领。
+        # 合入后 verdict 作者不进 parties；pool/他 ref/非评审
+        # 行 owner 不进。
+        item = merged_pr(
+            title="[bai11] x",
+            body="代次：1｜执行人：bai11｜审查者：bai7｜验收人：pool",
+            head_commit_message="[bai9] 返工推头",
+            comments=[
+                {"body": "[bai1] 首审打回\n/verdict changes "
+                         "head=oldhead123 ｜ 理由",
+                 "created_at": "2026-12-15T13:00:00Z"},
+                {"body": "[bai7] 复审通过\n/verdict approve head="
+                         + HEAD[:8] + " ｜ 理由",
+                 "created_at": "2026-12-15T14:30:00Z"},
+                {"body": "[bai3] 合入后补\n/verdict changes head="
+                         + HEAD[:8] + " ｜ 理由",
+                 "created_at": "2026-12-15T16:00:00Z"}])
+        rows = [
+            {"id": 10, "owner": "bai5", "state": "done",
+             "ref": "ops#512", "kind": "review", "title": "[审] x"},
+            {"id": 11, "owner": "pool", "state": "ready",
+             "ref": "ops#512", "kind": "review", "title": "[审] x"},
+            {"id": 12, "owner": "bai4", "state": "done",
+             "ref": "ops#512", "kind": "work", "title": "x"},
+            {"id": 13, "owner": "bai2", "state": "done",
+             "ref": "ops#999", "kind": "review", "title": "[审] x"}]
+        arch = [{"id": 9, "owner": "bai6", "state": "done",
+                 "ref": "ops#512", "kind": "review",
+                 "title": "[审] x"}]
+        acts = self.audit(item, rows=rows,
+                          ev={"archived_rows": arch})
+        dec = [a for a in acts if a.get("row")]
+        self.assertEqual(len(dec), 1)
+        meta = CA.teamlib.parse_meta(dec[0]["row"]["meta"])
+        self.assertEqual(set(meta["parties"].split(",")),
+                         {"bai11", "bai9", "bai1", "bai7",
+                          "bai5", "bai6"})
+
+    def test_rounds_exhausted_parties_full_set(self):
+        # 板行 2719 形态：轮次耗尽 decide parties 同口径全集
+        # （作者＋历任 verdict 作者＋评审行 owner），不只记
+        # 作者与当前经手人。
+        ev = {"repo": "muse-math", "number": 52,
+              "thread_body": "代次：1｜执行人：bai7｜审查者：bai10"
+                             "｜验收人：pool",
+              "body": "", "comment_id": 1}
+        row = {"id": 20, "owner": "bai10", "state": "doing",
+               "ref": "math#52", "kind": "review", "title": "[审] x"}
+        acts = CA.rounds_actions(
+            ev, row, 3, "打回", "bai10",
+            parties=["bai7", "bai2", "bai10"])
+        dec = [a for a in acts
+               if a["kind"] == "rounds-exhausted-row"]
+        self.assertEqual(len(dec), 1)
+        meta = CA.teamlib.parse_meta(dec[0]["row"]["meta"])
+        self.assertEqual(set(meta["parties"].split(",")),
+                         {"bai7", "bai2", "bai10"})
+
     def test_compliant_merge_no_row(self):
         comments = [
             {"body": "[bai8] 通过\n/verdict approve head=" + HEAD[:8],
