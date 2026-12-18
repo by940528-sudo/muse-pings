@@ -375,7 +375,7 @@ class BroadcastTest(unittest.TestCase):
         idx = teamgraph.build_index(rows)
         ages = {r["id"]: NOW - 6 * 3600 for r in rows}
         f = teamgraph.board_findings(idx, rows, {}, NOW, ages=ages)
-        # 广播四行立即报 ready_unclaimed；普通行 updated 超 3h
+        # 广播四行立即报 ready_unclaimed；普通行 updated 超 2h
         # 先触发 stale_unblocked（不与 ready_unclaimed 双报）
         self.assertEqual({(x["row_id"], x["category"]) for x in f},
                          {(1755, "ready_unclaimed"),
@@ -486,7 +486,7 @@ class BroadcastTest(unittest.TestCase):
 
 class PureWaitAndStaleTest(unittest.TestCase):
     """等待期已删（ops#526 板行 3707）：无 long_pure_wait 类、
-    残留不单列不豁免；无阻塞 ready 超 3h 未动报
+    残留不单列不豁免；无阻塞 ready 超 2h 未动报
     stale_unblocked。"""
 
     def nb(self, ts, approved=""):
@@ -506,8 +506,8 @@ class PureWaitAndStaleTest(unittest.TestCase):
         self.assertNotIn("long_pure_wait",
                          [x["category"] for x in f])
         self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
-        # 残留不豁免 stale_unblocked：无阻塞超 3h 照报
-        rows = [mkrow(1, owner="bai3", updated=NOW - 3 * 3600 - 1,
+        # 残留不豁免 stale_unblocked：无阻塞超 2h 照报
+        rows = [mkrow(1, owner="bai3", updated=NOW - 2 * 3600 - 1,
                       meta=self.nb(NOW + 86400))]
         f = teamgraph.board_findings(
             teamgraph.build_index(rows), rows, {"bai3": NOW}, NOW)
@@ -515,9 +515,9 @@ class PureWaitAndStaleTest(unittest.TestCase):
                       {(x["row_id"], x["category"]) for x in f})
 
     def test_stale_unblocked_named_and_pool_no_double(self):
-        rows = [mkrow(1, owner="bai3", updated=NOW - 3 * 3600 - 1),
+        rows = [mkrow(1, owner="bai3", updated=NOW - 2 * 3600 - 1),
                 mkrow(2, owner="pool", updated=NOW - 6 * 3600),
-                mkrow(3, owner="bai3", updated=NOW - 3 * 3600),
+                mkrow(3, owner="bai3", updated=NOW - 2 * 3600),
                 mkrow(4, owner="bai3", blocked_by=[1],
                       updated=NOW - 6 * 3600),
                 mkrow(5, owner="pool", title="[全队] 同步",
@@ -529,7 +529,7 @@ class PureWaitAndStaleTest(unittest.TestCase):
                                      ages={2: NOW - 6 * 3600})
         stale = {x["row_id"] for x in f
                  if x["category"] == "stale_unblocked"}
-        self.assertEqual(stale, {1, 2})  # 恰好 3h/有前置/doing 不报；广播走 ready_unclaimed 不双报
+        self.assertEqual(stale, {1, 2})  # 恰好 2h/有前置/doing 不报；广播走 ready_unclaimed 不双报
         # pool 行只报 stale 一条，不与 ready_unclaimed 双报
         self.assertEqual([x["category"] for x in f if x["row_id"] == 2],
                          ["stale_unblocked"])

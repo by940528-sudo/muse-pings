@@ -313,7 +313,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
             bb, by_id, index.get("archived_ids") or ())
 
     def _stale_unblocked(r):
-        # 用户 2026-12-13 23:45 亲令：无前置阻塞 3 小时未更新即
+        # 用户 2026-12-13 23:45 亲令、2026-12-18 改 2 小时：无前置阻塞超阈值未更新即
         # 异常。只判 ready：doing 已有 lease_expired（1h）/
         # dispatch_stale（6h）覆盖，不重复报。广播行落行即以
         # ready_unclaimed 出声（ops#526 板行 3780 删 24h 预期
@@ -326,7 +326,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         if teamlib.is_broadcast(r) or teamlib.is_held(r):
             return False
         # 巡查机制行不自触发（ops#537 板行 3830）：stale 检查行
-        # 本身 ready 无阻塞，超 3 小时再报会为检查行叠检查行；
+        # 本身 ready 无阻塞，超阈值再报会为检查行叠检查行；
         # 机制行有自动收尾生命周期，不算实质静默行。
         if teamlib.is_patrol_row(r):
             return False
@@ -357,7 +357,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         if stale:
             add("stale_unblocked", r,
                 f"#{r['id']}（owner {r['owner']}）无未满足前置，"
-                f"updated={r['updated']} 起超 3 小时未动",
+                f"updated={r['updated']} 起超 {teamlib.STALE_UNBLOCKED_SEC // 3600} 小时未动",
                 r["updated"],
                 "认领推进或指派接手人并落行；确在等前置就 gate 挂"
                 "blocked_by 写明等谁、到期动作（任务不许设等待期，"
