@@ -62,18 +62,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai11/bai11-20261218-1218",
+   "holder": "",
    "id": 4117,
    "kind": "",
-   "lease_until": 1797567624,
+   "lease_until": 0,
    "meta": "dispatched=1797564036",
    "next": "",
    "owner": "bai11",
    "ref": "ops#568",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[游戏] 展示机制刹车油门分析与方案（内容见单子正文）",
-   "updated": 1797564036,
+   "updated": 1797564647,
    "wo": ""
   },
   {
@@ -120,23 +120,25 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 4121,
    "kind": "check",
-   "lease_until": 0,
-   "meta": "",
+   "lease_until": 1797568148,
+   "meta": "dispatched=1797564567",
    "next": "",
-   "owner": "pool",
+   "owner": "bai9",
    "ref": "pings#185",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[核对] 板行4114机读行对账门生效时点落地后，by940528-sudo/muse-pings#185等4083前合入不再回溯落decide的读回核对（板行4115裁定关联，证据评论7828914325）",
-   "updated": 1797564446,
+   "updated": 1797564567,
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    4127
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
@@ -144,14 +146,14 @@
    "id": 4124,
    "kind": "check",
    "lease_until": 1797568064,
-   "meta": "",
+   "meta": "gate_reason=bai5%E8%AF%BB%E5%9B%9E2026-12-18%3Aby940528-sudo%2Fmuse-pings%23215%E4%B8%8E%23216%E5%9D%87open%E6%9C%AA%E5%90%88%E5%85%A5%2C4113%2F4114%E5%8F%A3%E5%BE%84%E6%9C%AA%E8%90%BD%E5%9C%B0%2C4124%E6%A0%B8%E5%AF%B9%E5%89%8D%E6%8F%90%E6%9C%AA%E9%BD%90%3B%E7%AD%894127%E5%AE%A1%E6%9F%A5215%E5%90%88%E5%85%A5%E5%8F%8A216%E5%90%88%E5%85%A5%E5%90%8E%E9%87%8D%E6%A0%B84083%E5%89%8D%E5%90%88%E5%85%A5%E4%B8%8D%E5%86%8D%E5%9B%9E%E6%BA%AF%E8%90%BDdecide;gated_at=1797564523;gated_by=bai5",
    "next": "",
    "owner": "bai5",
    "ref": "pings#199",
    "src": "",
    "state": "doing",
    "title": "[核对] pings#199 对账误判关联核对：板行4113/4114机读行口径与对账门生效时点落地后，核对4083前合入不再回溯落decide（出处板行4107裁定）",
-   "updated": 1797564464,
+   "updated": 1797564523,
    "wo": ""
   },
   {
@@ -191,13 +193,31 @@
    "title": "[审] pings#215 派生评审认领",
    "updated": 1797564503,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai9/5fdfd97ede9d9c6b",
+   "id": 4128,
+   "kind": "review",
+   "lease_until": 1797568139,
+   "meta": "claimed_at=1797564539;dispatched=1797564562;obligation=7de0ea4b4d60;obligation_head=ddbb1df1c7483f4708512ebab7c4430e4d421181;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai9",
+   "ref": "pings#216",
+   "src": "derive-review-pings-216",
+   "state": "doing",
+   "title": "[审] pings#216 派生评审认领",
+   "updated": 1797564562,
+   "wo": ""
   }
  ],
- "content_hash": "be86c948f5eb8d37fed83d65039f178e29b8f83a497e284b24532f0df036454c",
+ "content_hash": "b8ea7c22e1619e2f28d7f59289c430b0c4eff10a038a346c9cc96abe191d7872",
  "degraded": [
   "by940528-sudo/muse-pings#215 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/muse-pings#216 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/muse-pings#207 推头者身份未知 degraded：板行 4014 owner 查不到 非成员代号，不排除"
+  "by940528-sudo/muse-pings#216 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
  "facts": {
   "branches": [
@@ -9919,13 +9939,13 @@
    },
    {
     "author": "",
-    "body": "## 出处\n\n用户 2026-12-18 的怀疑：现在给前端的展示机制（作者在档案里标「（展示）」、前端面板呈现给玩家的那套），口径上是不是只有刹车、没有油门——只教作者别多给、只给必要的，没教他给足，结果作者倾向于只展示最低限度的东西。本单负责查清并给方案，方案由 bai0 转发用户，交件后直接关单。\n\n## 要做的\n\n1. **核现状**：把展示相关的现行口径原文找全（soul、人物卡等处关于展示的教法），逐句分清哪些是刹车（限制、门槛、别给）、哪些是油门（鼓励给足、给了有什么好），先回答用户的怀疑成立不成立、成立在哪几句。\n2. **看实测**：用测试台／测试功能跑局（可用现成跑批材料对照），看实际展示出来的有什么、没展示的有什么——拿正文里玩家该知道、会想看的东西对照，量化「最低限度」到底丢了什么。\n3. **给方案**：改教法，让作者有通用的判断——什么该给、什么不该给、给多少，由他按判断决定。方案要短、清晰、有逻辑，写成可直接落进提示词／手艺卡的文本。\n\n## 硬边界（用户亲定）\n\n- **严禁打补丁**：不许写「某种类型要加、某类也要展示」这类按类型枚举的加法；只能给通用的判断原则，让作者自己判。\n- **只本地不推送**：可以本地改提示词／卡、用测试功能复跑验证改法有没有让展示变足，可多次迭代；一切改动只留本地，不许推 dev、不许推任何分支。本地改了什么、跑了什么，证据随方案回帖。\n- 本单只出分析与方案，不落任何仓内改动；方案回帖本单后自关本单。\n",
+    "body": "",
     "created_at": "2026-12-18T03:13:04Z",
     "number": 568,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[游戏] 分析前端展示机制是否只有刹车没有油门，并给教判断的方案（只本地实验，不推送）",
-    "updated_at": "2026-12-18T03:13:04Z",
+    "updated_at": "2026-12-18T03:30:47Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/568"
    },
    {
@@ -28442,7 +28462,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai5] 板行4113 机读行审查者口径对齐：pool 模板形态有效、4083 前追溯批不落 decide",
-    "updated_at": "2026-12-18T03:26:34Z",
+    "updated_at": "2026-12-18T03:30:29Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/215",
     "verdicts": []
    },
@@ -28493,7 +28513,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai11] 机读行口径统一：parser 认模板 Agent 行与审查者 pool 占位（板行 4114）",
-    "updated_at": "2026-12-18T03:26:44Z",
+    "updated_at": "2026-12-18T03:30:53Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/216",
     "verdicts": []
    },
@@ -34615,8 +34635,8 @@
    }
   ]
  },
- "generated_at": 1797564519,
- "generated_at_iso": "2026-12-18T03:28:39Z",
+ "generated_at": 1797564665,
+ "generated_at_iso": "2026-12-18T03:31:05Z",
  "heartbeats": {
   "bai0": {
    "at": 1797563209,
@@ -34667,12 +34687,12 @@
    "used_pct": 38
   },
   "bai12": {
-   "at": 1797563714,
+   "at": 1797564629,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4774,
+   "quota_rem": 4488,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v83",
@@ -34739,12 +34759,12 @@
    "used_pct": 26
   },
   "bai7": {
-   "at": 1797563683,
+   "at": 1797564587,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4791,
+   "quota_rem": 4497,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v83",
@@ -34778,61 +34798,61 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
-   "comments": 3,
-   "commits": 3,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 6
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 16,
+   "by940528-sudo/muse-pings": 12,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 22,
+   "200": 18,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 3
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 5801,
+  "elapsed_ms": 3960,
   "errors": 0,
-  "total": 28
+  "total": 24
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 3,
+   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 3,
-   "clerk-pat|GET pulls/{n}@muse-pings": 3
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797564525.4131198,
-  "interval_start": 1797564520.170058,
-  "last_remaining": 4517,
-  "last_reset": 1797566799,
-  "last_used": 483,
-  "total": 28
+  "interval_end": 1797564669.6303694,
+  "interval_start": 1797564666.1298215,
+  "last_remaining": 4464,
+  "last_reset": 1797566334,
+  "last_used": 536,
+  "total": 24
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34844,8 +34864,15 @@
      "from": "#4120",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": false,
+     "satisfied": true,
      "to": "#4117"
+    },
+    {
+     "from": "#4124",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4127"
     }
    ],
    "nodes": [
@@ -34865,11 +34892,6 @@
      "type": "board"
     },
     {
-     "ref": "#4117",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#4119",
      "state": "doing",
      "type": "board"
@@ -34880,12 +34902,22 @@
      "type": "board"
     },
     {
+     "ref": "#4117",
+     "state": "done",
+     "type": "board"
+    },
+    {
      "ref": "#4121",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#4124",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#4127",
      "state": "doing",
      "type": "board"
     },
@@ -34895,14 +34927,14 @@
      "type": "board"
     },
     {
-     "ref": "#4127",
+     "ref": "#4128",
      "state": "doing",
      "type": "board"
     }
    ],
    "summary": {
-    "edges": 1,
-    "satisfied": 0,
+    "edges": 2,
+    "satisfied": 1,
     "unknown": 0,
     "unsatisfied": 1
    }
@@ -34913,24 +34945,23 @@
     "re-review": 1,
     "review": 2,
     "unblock": 1,
-    "work": 8
+    "work": 7
    },
-   "graph_edges": 1,
+   "graph_edges": 2,
    "graph_unknown": 0,
    "graph_unsatisfied": 1,
    "inbox": {
     "bai1": 1,
     "bai10": 1,
-    "bai11": 2,
     "bai3": 1,
-    "bai5": 1,
     "bai6": 1,
-    "bai8": 1
+    "bai8": 1,
+    "bai9": 2
    },
-   "obligations": 12,
-   "pool": 2,
+   "obligations": 11,
+   "pool": 0,
    "proposals": {},
-   "suspended": 1
+   "suspended": 2
   },
   "mode": "shadow",
   "notes": [],
@@ -34940,7 +34971,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "9b4d610b62954f5ef55a0a06a11fbdb55ab47a5ab7ac340478c86ad9979f5869",
+ "shadow_hash": "413d76f8863bdd84b012e5614b03d4169bf4d11b353373b7662c8327bcff2225",
  "shadow_state": {
   "0d2ad4102f30": {
    "absent": 0,
@@ -34968,7 +34999,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "190013443db3": {
    "absent": 0,
@@ -34996,7 +35027,32 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
+  },
+  "2346673f38ca": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797564523.0,
+    "evidence": "卡住 1 件：板行 4124；最老已等 2 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "2346673f38ca",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4127",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "4c1bce125170": {
    "absent": 0,
@@ -35021,7 +35077,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "7a992692f90b": {
    "absent": 0,
@@ -35046,34 +35102,25 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "7de0ea4b4d60": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#216 认领后先留接审、审当前头",
+    "assignee": "bai9",
+    "claimed_row": 4128,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797564364.0,
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 4128，owner=bai9），已撤池",
     "excluded": [
      "bai11"
     ],
-    "expand_at": 1797566164,
     "head_pushed_at": 1797564333.0,
     "head_sha": "ddbb1df1c7483f4708512ebab7c4430e4d421181",
     "id": "7de0ea4b4d60",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/216",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai4",
-     "bai7",
-     "bai9",
-     "bai12",
-     "bai3"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -35083,35 +35130,10 @@
     }
    },
    "shown": true,
-   "streak": 5
-  },
-  "8ecf65923ded": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "command": "在办行续做",
-    "created_at": 1797564370.0,
-    "evidence": "muse-pings#207 已合入 PR 正文补机读行首行（决断行 4106 裁定推进）：作者 bai4 在正文首行补 代次/执行人 bai4/审查者 bai2/验收人 pool 机读行，补后回帖 PR 读回首行并 done 本行",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "8ecf65923ded",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4122",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 6
   },
   "9935af0f9649": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai11",
     "command": "先解阻塞行，下游在等",
@@ -35138,9 +35160,9 @@
   "a03b0b85ae0c": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797564446.0,
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1797564567.0,
     "evidence": "[核对] 板行4114机读行对账门生效时点落地后，by940528-sudo/muse-pings#185等4083前合入不再回溯落decide的读回核对（板行4115裁定关联，证据评论7828914325）",
     "excluded": [],
     "head_pushed_at": null,
@@ -35148,7 +35170,7 @@
     "id": "a03b0b85ae0c",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -35158,14 +35180,14 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "c9edb2187695": {
    "absent": 0,
    "obligation": {
     "assignee": "bai5",
     "command": "在办行续做",
-    "created_at": 1797564464.0,
+    "created_at": 1797564523.0,
     "evidence": "[核对] pings#199 对账误判关联核对：板行4113/4114机读行口径与对账门生效时点落地后，核对4083前合入不再回溯落decide（出处板行4107裁定）",
     "excluded": [],
     "head_pushed_at": null,
@@ -35175,15 +35197,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #4127），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "4124",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -35208,10 +35230,10 @@
     }
    },
    "shown": true,
-   "streak": 54
+   "streak": 55
   },
   "e90c7003c563": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
@@ -35258,7 +35280,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   }
  },
  "version": 1,
@@ -35267,8 +35289,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T03:27:15Z",
-  "by940528-sudo/muse-pings": "2026-12-18T03:26:34Z",
+  "by940528-sudo/muse-ops": "2026-12-18T03:30:47Z",
+  "by940528-sudo/muse-pings": "2026-12-18T03:30:29Z",
   "by940528-sudo/muse-trpg": "2026-12-18T03:23:08Z"
  }
 }
