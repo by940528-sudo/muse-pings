@@ -145,6 +145,42 @@ def make_snapshot(origin):
         "稍后重跑")
 
 
+# 只读命令（help/show/find 等，ops#591）：不受启动版本自检
+# （野副本护栏）拦截——只读不写板，旧副本读数至多陈旧、不得
+# 连 help 都打不开。写命令护栏不变。判据单点在此，team 入口
+# 同调（team.READONLY_CMDS 引本表）。
+READONLY_CMDS = ("help", "--help", "-h", "show", "find", "chain",
+                 "load", "stuck", "quota", "doctor")
+
+
+def _command_of(argv):
+    """剥前置全局 flag 对后取子命令 token（与 team 入口同口径）。"""
+    args = list(argv)
+    i = 0
+    while i < len(args):
+        tok = args[i].split("=", 1)[0]
+        if tok in ("--as", "--used-pct", "--quota-rem", "--reset-at"):
+            i += 1 if "=" in args[i] else 2
+        else:
+            break
+    return args[i] if i < len(args) else ""
+
+
+def is_readonly_invocation(argv):
+    """本次调用是否只读：子命令在 READONLY_CMDS，或 flag 位带
+    --help/-h（值位不算：紧跟在 --flag 之后的是值）。"""
+    if _command_of(argv) in READONLY_CMDS:
+        return True
+    prev = ""
+    for tok in argv:
+        if tok == "--":
+            break
+        if tok in ("--help", "-h") and not prev.startswith("--"):
+            return True
+        prev = tok
+    return False
+
+
 def should_snapshot(argv, environ=None):
     """是否走快照：已在快照子进程内或显式关闭时不走；doctor
     是诊断入口不走（版本环须看原执行目录）。命令判定与
@@ -168,7 +204,7 @@ def reexec(entry_path, argv, clone=None):
         return None
     origin = os.path.realpath(os.path.dirname(
         os.path.abspath(entry_path)))
-    if clone:
+    if clone and not is_readonly_invocation(argv):
         bad = executing_copy_check(origin, clone)
         if bad:
             print(bad, file=sys.stderr)

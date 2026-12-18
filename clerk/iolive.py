@@ -754,6 +754,9 @@ class BoardWriter:
                             _m.setdefault("idem_explicit", "1")
                         _m.setdefault("idem", ob_key)
                         new["meta"] = teamlib.fmt_meta(_m)
+                # origin 机械带入（ops#591）：文员一切落行 ref
+                # 明确即存 meta origin，单点 teamlib。
+                teamlib.with_origin_meta(new)
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])
@@ -774,6 +777,9 @@ class BoardWriter:
                         new["meta"] = _note_meta(
                             new.get("meta"),
                             a["draft"].replace("{row_id}", str(new["id"])))
+                        # draft 重建 meta 后再带 origin（ops#591
+                        # 首审返工：防刚补的 origin 被覆盖丢弃）。
+                        teamlib.with_origin_meta(new)
                     msg = (f"{COMMIT_PREFIX} add #{new['id']} "
                            f"({new.get('kind') or 'work'})")
                     status = self._put_row(new, None, msg)
