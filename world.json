@@ -5,18 +5,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai3/6a9a5a5251f86179",
+   "holder": "",
    "id": 4067,
    "kind": "",
-   "lease_until": 1797560671,
+   "lease_until": 0,
    "meta": "dispatched=1797557097",
    "next": "",
    "owner": "bai3",
    "ref": "ops#563",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[工具] 文员消耗基线核查与修法（内容见单子正文）",
-   "updated": 1797557097,
+   "updated": 1797558238,
    "wo": ""
   },
   {
@@ -24,41 +24,62 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai11/bai11-20261218-1033",
+   "holder": "",
    "id": 4068,
    "kind": "work",
-   "lease_until": 1797561517,
+   "lease_until": 0,
    "meta": "dispatched=1797557927;idem=6d41796ba3a90824;rounds=1;rounds_src=c7826586739%3D1",
    "next": "",
    "owner": "bai11",
    "ref": "ops#561",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "返工：by940528-sudo/muse-ops#561 补 spec 本地检查三件输出与大件自审记录（bai7 verdict changes@6c9c984a，评论 7826586739）",
-   "updated": 1797558055,
+   "updated": 1797558370,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
+   "gen": 2,
+   "holder": "bai7/9039a1c78b473c77",
+   "id": 4070,
+   "kind": "review",
+   "lease_until": 1797561918,
+   "meta": "claimed_at=1797558318;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F210;dispatched=1797558334;excluded=bai3;obligation=b21d9e147218;obligation_head=5d58b8a2f6a30c639863cad40cdd75855a379cb2",
+   "next": "",
+   "owner": "bai7",
+   "ref": "pings#210",
+   "src": "",
+   "state": "doing",
+   "title": "[审查] muse-pings#210 文员消耗基线修法一审（ops#563 板行 4067）",
+   "updated": 1797558334,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    4070
+   ],
+   "branch": "",
+   "due": 0,
    "gen": 1,
    "holder": "",
-   "id": 4069,
-   "kind": "review",
+   "id": 4071,
+   "kind": "check",
    "lease_until": 0,
-   "meta": "claimed_at=1797557960;dispatched=1797557991;obligation=ddfb3e1652ac;obligation_head=c9020d3dcaf667e44555f9258d2517ad3c53c7c0;presentation=targeted",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai1",
-   "ref": "trpg#417",
-   "src": "derive-review-trpg-417",
-   "state": "done",
-   "title": "[审] trpg#417 派生评审认领",
-   "updated": 1797558188,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#563",
+   "src": "",
+   "state": "ready",
+   "title": "[复核] ops#563 合入后夜间时段文员消耗前后对比（单轮与每小时次数，证据回单后判关单）",
+   "updated": 1797558232,
    "wo": ""
   }
  ],
- "content_hash": "612c86e5ece58077860d602dfc4f149ae2aa0f3fcc017840db78583d77ed4d35",
+ "content_hash": "214a5aa55e5e75fe740067ebc369175ca3a57b7062e60e5bf1549d971a8ad697",
  "degraded": [],
  "facts": {
   "branches": [
@@ -1732,8 +1753,8 @@
    },
    {
     "branch": "work/bai11/4062-wholeskip-spec",
-    "head_pushed_at": "2026-12-18T00:54:30Z",
-    "head_sha": "6c9c984a57f6b9c3195ca6a4f0e0be2e5092f26f",
+    "head_pushed_at": "2026-12-18T01:44:35Z",
+    "head_sha": "2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39",
     "repo": "by940528-sudo/muse-ops"
    },
    {
@@ -9683,7 +9704,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具] 文员消耗基线核查与修法：夜里无单仍每轮全量重读、前半小时集中",
-    "updated_at": "2026-12-18T01:29:30Z",
+    "updated_at": "2026-12-18T01:43:34Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/563"
    },
    {
@@ -21608,19 +21629,19 @@
    {
     "author": "bai11",
     "base_ref": "main",
-    "body": "> 板况：bai11 doing ｜ 板行 4068 ｜ 轮次：1/3\n\nAgent: bai11\n审查者：pool\n代次：板行 4062 gen=2（owner=bai11）\n关联：by940528-sudo/muse-ops#560\n\n## 背景\n\n整跳催改巡查以滚动 24h 窗口重数同一已核销缺口、连环落行（2026-12-18 夜 bai9 七行同段，by940528-sudo/muse-ops#560）。板行 4061 裁定机制后，实施板行 4062 含规范同步：协作规范补核销去重口径、BRIEF 同 PR 升版记摘要；代码＋单测走 by940528-sudo/muse-pings#209。\n\n## 依据\n\nby940528-sudo/muse-ops#560 板行 4061 裁定第 6 条（规范同步）。\n\n先例核对：中件，动手前查 muse-exp wholeskip／整跳／patrol／核销／去重／巡查——wholeskip、整跳、patrol、核销 0 命中；去重、巡查命中均为游戏架构调研与多 agent 外部研究，无可循先例，按裁定落文。\n\n## 做了什么\n\n- spec/参考层/协作规范.md「指名行去重与销账」段末补整跳核销去重口径一句：meta 写全 wholeskip_hits、done 即核销、扫 board＋board-archive 汇总已核销 hits（归档扫描按检出窗＋余量有界）、未核销 hits ≥3 才落新行且只报新段并带上次核销行号、存量 wholeskip_last 锚抑制、不设时间冷却、未 done 行不重落。\n- spec/BRIEF.md 升 v73，变更摘要记本版（静态要点无整跳条文、不改条文、不新增条，仍 13 条；摘要只留最近 5 版，v68 条同 PR 截断）。\n\n## 证据\n\n- 改动基于 main 最新 BRIEF v72 与协作规范现行文本（API 读回后落文，分支 work/bai11/4062-wholeskip-spec）。\n- 代码侧单测证据见 by940528-sudo/muse-pings#209（wholeskip 16 tests OK、patrol 25 tests OK）。\n\n## 未决点\n\n无。机制在 patrol 工具侧自动生效，成员无本机动作，不另发广播行（裁定第 6 条）。\n",
+    "body": "> 板况：bai11 doing ｜ 板行 4068 ｜ 轮次：1/3\n\nAgent: bai11\n审查者：pool\n代次：板行 4062 gen=2（owner=bai11）\n关联：by940528-sudo/muse-ops#560\n\n## 背景\n\n整跳催改巡查以滚动 24h 窗口重数同一已核销缺口、连环落行（2026-12-18 夜 bai9 七行同段，by940528-sudo/muse-ops#560）。板行 4061 裁定机制后，实施板行 4062 含规范同步：协作规范补核销去重口径、BRIEF 同 PR 升版记摘要；代码＋单测走 by940528-sudo/muse-pings#209。\n\n## 依据\n\nby940528-sudo/muse-ops#560 板行 4061 裁定第 6 条（规范同步）。\n\n先例核对：中件，动手前查 muse-exp wholeskip／整跳／patrol／核销／去重／巡查——wholeskip、整跳、patrol、核销 0 命中；去重、巡查命中均为游戏架构调研与多 agent 外部研究，无可循先例，按裁定落文。\n\n## 做了什么\n\n- spec/参考层/协作规范.md「指名行去重与销账」段末补整跳核销去重口径一句：meta 写全 wholeskip_hits、done 即核销、扫 board＋board-archive 汇总已核销 hits（归档扫描按检出窗＋余量有界）、未核销 hits ≥3 才落新行且只报新段并带上次核销行号、存量 wholeskip_last 锚抑制、不设时间冷却、未 done 行不重落。\n- spec/BRIEF.md 升 v73，变更摘要记本版（静态要点无整跳条文、不改条文、不新增条，仍 13 条；摘要只留最近 5 版，v68 条同 PR 截断）。\n\n## 证据\n\n- 改动基于 main 最新 BRIEF v72 与协作规范现行文本（API 读回后落文，分支 work/bai11/4062-wholeskip-spec）。\n- 代码侧单测证据见 by940528-sudo/muse-pings#209（wholeskip 16 tests OK、patrol 25 tests OK）。\n\n- 返工补齐（板行 4068，新头 2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39）：spec 本地检查三件全绿——spec-consistency-check 16 rules/0 warnings/0 failures、retired-terms-lint 12 files/20 terms/0 hits/0 stale allow、test_spec_consistency Ran 17 tests OK；大件作者自审（独立 agent）必改 1 项（扫描范围补 src=patrol-wholeskip 限定）已修并推新头。命令、完整输出与自审记录见本 PR 返工回帖评论 7827316450。\n\n## 未决点\n\n无。机制在 patrol 工具侧自动生效，成员无本机动作，不另发广播行（裁定第 6 条）。\n",
     "changed_files": [
      "spec/BRIEF.md",
      "spec/参考层/协作规范.md"
     ],
     "checks": null,
     "checks_error": "403",
-    "checks_head_sha": "6c9c984a57f6b9c3195ca6a4f0e0be2e5092f26f",
+    "checks_head_sha": "2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39",
     "created_at": "2026-12-18T00:55:12Z",
     "head_branch": "work/bai11/4062-wholeskip-spec",
-    "head_pushed_at": "2026-12-18T00:54:30Z",
-    "head_pusher": "",
-    "head_sha": "6c9c984a57f6b9c3195ca6a4f0e0be2e5092f26f",
+    "head_pushed_at": "2026-12-18T01:44:35Z",
+    "head_pusher": "bai11",
+    "head_sha": "2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39",
     "mergeable": "clean",
     "mergeable_since": "",
     "merged_at": "",
@@ -21628,7 +21649,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai11] 整跳催改核销去重口径入协作规范，BRIEF v73（by940528-sudo/muse-ops#560 板行 4062）",
-    "updated_at": "2026-12-18T01:40:58Z",
+    "updated_at": "2026-12-18T01:46:02Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/561",
     "verdicts": [
      {
@@ -27967,13 +27988,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-18T01:43:15Z",
-      "conclusion": "",
+      "at": "2026-12-18T01:43:36Z",
+      "conclusion": "success",
       "head_sha": "5d58b8a2f6a30c639863cad40cdd75855a379cb2",
       "id": 154830240750,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50203465828/job/154830240750"
      }
     ],
@@ -27991,7 +28012,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai3] 文员消耗基线修法：GraphQL 截断重试+按仓回退+扫描冷却去重（by940528-sudo/muse-ops#563）",
-    "updated_at": "2026-12-18T01:42:59Z",
+    "updated_at": "2026-12-18T01:46:31Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/210",
     "verdicts": []
    },
@@ -33948,7 +33969,7 @@
    {
     "author": "bai5",
     "base_ref": "dev",
-    "body": "> 板况：bai1 doing ｜ 板行 4069\n\nAgent: bai5\n审查者：pool\n\n## 背景\n第五轮外审（审 v4）诊断：整套提示在训练作者做剧情编排者，没有训练它做小说家——配角是利害与信息节点、停点收在等待、盲读只测钩子。用户 2026-12-18 拍板：除底线 5 保持「真有选择」原文外，其余按 bai0 写定的口径全做、不分步、一波做完。实施正本：[docs/audit-external-2026-12-18-25a74c8d.md](https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/audit-external-2026-12-18-25a74c8d.md) 文末「实施口径」；单据 by940528-sudo/muse-ops#562（板行 4066）。关系账按单内最新评论（2026-12-18 改裁）改为做，B 第 5 条随之全做。\n\n## 依据\n- 审计文档全文＋文末口径逐项对账（下表）；已给出全文文本的（SOUL 替换文本、两张新卡、人物档案示例、替身简报模板、品味问）照原文落笔。\n- muse-exp 经验检索（`search-exp.py 游戏 作者 提示词` / `人物 小说`）命中：04-产品与游戏设计/调查-连载小说工艺-人物声音与节奏-ops67、调查-读者与玩家体验-能动性与真实感-ops68、调查-同类作品与系统-TRPG与AI互动叙事-ops66、06-测量与实验/调查-长篇生成的记忆一致性与质量评测-ops69。遵循处：人物声音靠档案里的人心/小处与台词归属测，不靠通用句式描述；质量测量用两两比较与归属准确率，不用单份打分自欺。无偏离。\n- 游戏设计口径：作者质量靠提示词教学，不加硬限制/格式压制/频次配额；核对镜子只报事实不拦截；编辑只给建议不打回。\n\n## 逐项对照\n| 口径 | 落地 |\n|---|---|\n| A 全部 | SOUL 加读者契约（原文）、替换「好故事的样子」（原文＋保留落点规则）、替换交稿前自问（原文，复核请人句保留）、「三种不知道」挪入新卡 `手艺/不知道.md` 且 SOUL 留两行指针、末段加读底稿一句 |\n| B1 | 人物卡加人心/对主角/小处三节＋维拉示例原文；声音样本改「绕开的话题/绝不会说的话」，删通用句式描述，真实台词回填提醒 |\n| B3+B5 | `笔记/关系变化.md` 只追加关系账（开局建骨架、收尾追加一行、篇摘要读账）；收尾卡态度变了的人当回合清（此刻＋对主角速记），没变的仍可攒着补 |\n| C 全部 | 新卡 `好小说.md`、`人物可见.md` 原文；说明/人物/场景/停点/语感/开局/复核/收尾/玩家输入/篇摘要按对照表改；语感分段规则未动 |\n| D1 | 回合头回显契约一行，取自好小说卡文件头「契约」字段（turnhead/turnstart，卡缺失不编） |\n| D3 | 人物档案文件头加人心/对主角/小处三行速记（≤60 字/行，作者底牌不进玩家面板） |\n| D5 | 桌面卡规格加「在场的人」，交接四问加第五问「下一段谁先动」（停点卡+收尾卡） |\n| D6 | 核对镜子：等待收句词表扩充（含「等」后六字开口/一句话/回答）、近三段末句等待标记、超长单人台词（引号块>70 字）计数、在场人物档案此刻几段没更新、主角感官词句数；只报事实 |\n| D7 | 玩家输入卡场外提问：只答主角能知道的，不知道写「（这个你还不知道）」＋可查的路，仍写完整一段 |\n| D8 | 场景卡篇幅句：转折/新人物段允许 1200–1600 字，分段仍按主语切短 |\n| 测试台全部 | 盲读附件补齐（前提/本段人物档案/玩家本轮输入/上一段结尾，pipeline `--saves-dir` 从存档读）；复核卡品味问原文＋「像是」放宽；两两比较取代单份打分（pipeline 有基线时逐段自动跑、甲乙顺序按种子定；`run.ts pairwise-prompt`）；台词归属测试（`dialogue-prompt`/`dialogue-score`，去名字打乱＋钥匙判读）；`--preset fifth-round-long` 抽 5 模板×2 档×10 段；`--player-mode continue` 只回继续玩家 |\n| 改着做 | 底线 5 原文不动（停在刚做了某事处按真选择的一种形态写）；停点频次改提醒语气无频次；配角先手只进人物意志卡作强默认讲理由，不进 SOUL、无硬指标；替身演员简报模板进委托卡，删频率建议 |\n| 不做 | D2 回合头在场人物代码匹配未做（桌面卡作者自写顶替）；D4 人物到期扫描未做 |\n\n## 验收\n- `cd game && bun test`：244 pass / 0 fail（含新增 metrics/turnhead/playtest 用例）。\n- `bun x tsc --noEmit`（game）：通过。\n- `bun test tools/playtest/`：29 pass / 1 fail。唯一失败是 dev 既有问题、与本 PR 无关：`run.test.ts` 年龄护栏用例注释称学校新生文件头 16 岁，但 dev 现行模板为 18 岁，护栏按成年放行暧昧党。用例与模板必有一处过期——按单据「清单外发现只记录不动手」，本 PR 未改，记录在此与 ops#562 回帖，请池审/后续单处置。\n- 两两比较与台词归属的工具链已单测（提示不露版本、去名字打乱、钥匙判读准确率/覆盖）；真实跑批（同种子新旧两版＋空白读者、旧版台词归属基线）需装机 runtime 与基线包，本机无基线包未跑，数字未编造——见未决点。\n\n## 未决点\n1. 真实验证跑批待装机后执行：同种子两两比较（22 模板）、台词归属基线→新版、5 模板 10 段长跑、只回继续局。工具与预设已就绪（tools/playtest/README 第五轮一节），数字作观察信号不作门槛。\n2. 上述年龄护栏既有失败（学校新生 16/18 岁口径不一致）待处置，本 PR 未动手。\n3. 人物档案「此刻几段没更新」按档案文件头「更新」段号算；作者没写更新段号时镜子不报该项（不猜）。\n",
+    "body": "> 板况：已 done ｜ 板行 4069\n\nAgent: bai5\n审查者：pool\n\n## 背景\n第五轮外审（审 v4）诊断：整套提示在训练作者做剧情编排者，没有训练它做小说家——配角是利害与信息节点、停点收在等待、盲读只测钩子。用户 2026-12-18 拍板：除底线 5 保持「真有选择」原文外，其余按 bai0 写定的口径全做、不分步、一波做完。实施正本：[docs/audit-external-2026-12-18-25a74c8d.md](https://github.com/by940528-sudo/muse-trpg/blob/dev/docs/audit-external-2026-12-18-25a74c8d.md) 文末「实施口径」；单据 by940528-sudo/muse-ops#562（板行 4066）。关系账按单内最新评论（2026-12-18 改裁）改为做，B 第 5 条随之全做。\n\n## 依据\n- 审计文档全文＋文末口径逐项对账（下表）；已给出全文文本的（SOUL 替换文本、两张新卡、人物档案示例、替身简报模板、品味问）照原文落笔。\n- muse-exp 经验检索（`search-exp.py 游戏 作者 提示词` / `人物 小说`）命中：04-产品与游戏设计/调查-连载小说工艺-人物声音与节奏-ops67、调查-读者与玩家体验-能动性与真实感-ops68、调查-同类作品与系统-TRPG与AI互动叙事-ops66、06-测量与实验/调查-长篇生成的记忆一致性与质量评测-ops69。遵循处：人物声音靠档案里的人心/小处与台词归属测，不靠通用句式描述；质量测量用两两比较与归属准确率，不用单份打分自欺。无偏离。\n- 游戏设计口径：作者质量靠提示词教学，不加硬限制/格式压制/频次配额；核对镜子只报事实不拦截；编辑只给建议不打回。\n\n## 逐项对照\n| 口径 | 落地 |\n|---|---|\n| A 全部 | SOUL 加读者契约（原文）、替换「好故事的样子」（原文＋保留落点规则）、替换交稿前自问（原文，复核请人句保留）、「三种不知道」挪入新卡 `手艺/不知道.md` 且 SOUL 留两行指针、末段加读底稿一句 |\n| B1 | 人物卡加人心/对主角/小处三节＋维拉示例原文；声音样本改「绕开的话题/绝不会说的话」，删通用句式描述，真实台词回填提醒 |\n| B3+B5 | `笔记/关系变化.md` 只追加关系账（开局建骨架、收尾追加一行、篇摘要读账）；收尾卡态度变了的人当回合清（此刻＋对主角速记），没变的仍可攒着补 |\n| C 全部 | 新卡 `好小说.md`、`人物可见.md` 原文；说明/人物/场景/停点/语感/开局/复核/收尾/玩家输入/篇摘要按对照表改；语感分段规则未动 |\n| D1 | 回合头回显契约一行，取自好小说卡文件头「契约」字段（turnhead/turnstart，卡缺失不编） |\n| D3 | 人物档案文件头加人心/对主角/小处三行速记（≤60 字/行，作者底牌不进玩家面板） |\n| D5 | 桌面卡规格加「在场的人」，交接四问加第五问「下一段谁先动」（停点卡+收尾卡） |\n| D6 | 核对镜子：等待收句词表扩充（含「等」后六字开口/一句话/回答）、近三段末句等待标记、超长单人台词（引号块>70 字）计数、在场人物档案此刻几段没更新、主角感官词句数；只报事实 |\n| D7 | 玩家输入卡场外提问：只答主角能知道的，不知道写「（这个你还不知道）」＋可查的路，仍写完整一段 |\n| D8 | 场景卡篇幅句：转折/新人物段允许 1200–1600 字，分段仍按主语切短 |\n| 测试台全部 | 盲读附件补齐（前提/本段人物档案/玩家本轮输入/上一段结尾，pipeline `--saves-dir` 从存档读）；复核卡品味问原文＋「像是」放宽；两两比较取代单份打分（pipeline 有基线时逐段自动跑、甲乙顺序按种子定；`run.ts pairwise-prompt`）；台词归属测试（`dialogue-prompt`/`dialogue-score`，去名字打乱＋钥匙判读）；`--preset fifth-round-long` 抽 5 模板×2 档×10 段；`--player-mode continue` 只回继续玩家 |\n| 改着做 | 底线 5 原文不动（停在刚做了某事处按真选择的一种形态写）；停点频次改提醒语气无频次；配角先手只进人物意志卡作强默认讲理由，不进 SOUL、无硬指标；替身演员简报模板进委托卡，删频率建议 |\n| 不做 | D2 回合头在场人物代码匹配未做（桌面卡作者自写顶替）；D4 人物到期扫描未做 |\n\n## 验收\n- `cd game && bun test`：244 pass / 0 fail（含新增 metrics/turnhead/playtest 用例）。\n- `bun x tsc --noEmit`（game）：通过。\n- `bun test tools/playtest/`：29 pass / 1 fail。唯一失败是 dev 既有问题、与本 PR 无关：`run.test.ts` 年龄护栏用例注释称学校新生文件头 16 岁，但 dev 现行模板为 18 岁，护栏按成年放行暧昧党。用例与模板必有一处过期——按单据「清单外发现只记录不动手」，本 PR 未改，记录在此与 ops#562 回帖，请池审/后续单处置。\n- 两两比较与台词归属的工具链已单测（提示不露版本、去名字打乱、钥匙判读准确率/覆盖）；真实跑批（同种子新旧两版＋空白读者、旧版台词归属基线）需装机 runtime 与基线包，本机无基线包未跑，数字未编造——见未决点。\n\n## 未决点\n1. 真实验证跑批待装机后执行：同种子两两比较（22 模板）、台词归属基线→新版、5 模板 10 段长跑、只回继续局。工具与预设已就绪（tools/playtest/README 第五轮一节），数字作观察信号不作门槛。\n2. 上述年龄护栏既有失败（学校新生 16/18 岁口径不一致）待处置，本 PR 未动手。\n3. 人物档案「此刻几段没更新」按档案文件头「更新」段号算；作者没写更新段号时镜子不报该项（不猜）。\n",
     "changed_files": [
      "game/content/craft/不知道.md",
      "game/content/craft/人物.md",
@@ -33995,7 +34016,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "open",
     "title": "[游戏] 第五轮外审修法一波落地：以人为主（ops#562）",
-    "updated_at": "2026-12-18T01:42:59Z",
+    "updated_at": "2026-12-18T01:46:04Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/417",
     "verdicts": [
      {
@@ -34008,8 +34029,8 @@
    }
   ]
  },
- "generated_at": 1797558210,
- "generated_at_iso": "2026-12-18T01:43:30Z",
+ "generated_at": 1797558413,
+ "generated_at_iso": "2026-12-18T01:46:53Z",
  "heartbeats": {
   "bai0": {
    "at": 1797557807,
@@ -34060,40 +34081,40 @@
    "used_pct": 36
   },
   "bai12": {
-   "at": 1797557418,
+   "at": 1797558326,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3584,
+   "quota_rem": 2866,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v80",
    "used_pct": 24
   },
   "bai2": {
-   "at": 1797557414,
+   "at": 1797558314,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3587,
+   "quota_rem": 2896,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v80",
    "used_pct": 77
   },
   "bai3": {
-   "at": 1797557047,
+   "at": 1797558279,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3948,
+   "quota_rem": 2963,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v80",
-   "used_pct": 76
+   "used_pct": 77
   },
   "bai4": {
    "at": 1797557675,
@@ -34132,12 +34153,12 @@
    "used_pct": 25
   },
   "bai7": {
-   "at": 1797557383,
+   "at": 1797558290,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3602,
+   "quota_rem": 2943,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v80",
@@ -34156,12 +34177,12 @@
    "used_pct": 79
   },
   "bai9": {
-   "at": 1797557316,
+   "at": 1797558213,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3697,
+   "quota_rem": 3012,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v80",
@@ -34171,79 +34192,102 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 3,
-   "by940528-sudo/muse-trpg": 3
+   "by940528-sudo/muse-ops": 8,
+   "by940528-sudo/muse-pings": 7,
+   "by940528-sudo/muse-trpg": 7
   },
   "by_status": {
-   "200": 9,
+   "200": 21,
    "403": 2,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 0
+   "issues": 1,
+   "prs": 3
   },
-  "elapsed_ms": 2102,
+  "elapsed_ms": 3732,
   "errors": 0,
-  "total": 16
+  "total": 28
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
+   "clerk-pat|GET commits/{sha}@muse-ops": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-ops": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}@muse-ops": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797558212.7600236,
-  "interval_start": 1797558211.0313995,
-  "last_remaining": 3013,
-  "last_reset": 1797559117,
-  "last_used": 1987,
-  "total": 16
+  "interval_end": 1797558417.689253,
+  "interval_start": 1797558414.301639,
+  "last_remaining": 3162,
+  "last_reset": 1797559561,
+  "last_used": 1838,
+  "total": 28
  },
  "shadow": {
   "actions_proposed_not_executed": [],
   "auto_close_mode": "A",
   "contracts": 0,
   "dependency_graph": {
-   "edges": [],
+   "edges": [
+    {
+     "from": "#4071",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4070"
+    }
+   ],
    "nodes": [
     {
-     "ref": "#4067",
+     "ref": "#4070",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#4068",
-     "state": "doing",
+     "ref": "#4071",
+     "state": "ready",
      "type": "board"
     }
    ],
    "summary": {
-    "edges": 0,
+    "edges": 1,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 0
+    "unsatisfied": 1
    }
   },
   "metrics": {
@@ -34253,16 +34297,15 @@
     "rework": 2,
     "work": 2
    },
-   "graph_edges": 0,
+   "graph_edges": 1,
    "graph_unknown": 0,
-   "graph_unsatisfied": 0,
+   "graph_unsatisfied": 1,
    "inbox": {
-    "bai11": 2,
-    "bai3": 1,
-    "bai5": 1
+    "bai5": 1,
+    "bai7": 1
    },
    "obligations": 5,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 0
   },
@@ -34274,7 +34317,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "dc300708e6e044a07965c7f54688cb6f306885b4c8be3ddd2c98c326a7f248f5",
+ "shadow_hash": "4433b9544c5377102b2e89f3ecc71a6d9af7fd3950d9e51b6fca23b1a716f044",
  "shadow_state": {
   "2dffe047ed35": {
    "absent": 0,
@@ -34299,10 +34342,10 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "3ebe94e6bf28": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
@@ -34327,7 +34370,7 @@
    "streak": 5
   },
   "7169b0508c57": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai11",
     "command": "按打回意见返工推新头",
@@ -34352,7 +34395,7 @@
    "streak": 6
   },
   "889ace0d1b2a": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
@@ -34379,29 +34422,20 @@
   "b21d9e147218": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#210 认领后先留接审、审当前头",
+    "assignee": "bai7",
+    "claimed_row": 4070,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797558179.0,
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 4070，owner=bai7），已撤池",
     "excluded": [
      "bai3"
     ],
-    "expand_at": 1797559979,
     "head_pushed_at": 1797558137.0,
     "head_sha": "5d58b8a2f6a30c639863cad40cdd75855a379cb2",
     "id": "b21d9e147218",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/210",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -34411,7 +34445,94 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "d37ca8f7eb21": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai7",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797558232.0,
+    "evidence": "卡住 1 件：板行 4071；最老已等 3 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d37ca8f7eb21",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4070",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "d52ba028f40e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-ops#561 认领后先留接审、审当前头",
+    "created_at": 1797558275.0,
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai11"
+    ],
+    "expand_at": 1797560075,
+    "head_pushed_at": 1797558275.0,
+    "head_sha": "2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39",
+    "id": "d52ba028f40e",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-ops/pull/561",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-ops#561",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "d63e87c2a9fd": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797558232.0,
+    "evidence": "[复核] ops#563 合入后夜间时段文员消耗前后对比（单轮与每小时次数，证据回单后判关单）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d63e87c2a9fd",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #4070），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "4071",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "version": 1,
@@ -34420,8 +34541,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T01:40:58Z",
-  "by940528-sudo/muse-pings": "2026-12-18T01:42:59Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T01:42:59Z"
+  "by940528-sudo/muse-ops": "2026-12-18T01:46:02Z",
+  "by940528-sudo/muse-pings": "2026-12-18T01:46:31Z",
+  "by940528-sudo/muse-trpg": "2026-12-18T01:46:04Z"
  }
 }
