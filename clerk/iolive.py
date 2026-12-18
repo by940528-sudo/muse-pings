@@ -10,7 +10,11 @@
 
 - 写板复用 team_transport 的 CAS（PUT 携带快照 blob sha，冲突不覆盖）；
 - 幂等靠板上判据：新建行带 src（来源评论 id／请求人），同 kind＋src 的
-  未完行已存在就不再建——不靠 dedup 文件；
+  未完行已存在就不再建——不靠 dedup 文件；再叠义务幂等键去重
+  （teamlib.obligation_key 单点，ops#592），src 不同但同一义务
+  （含大小写/全称短名变体）不落第二张，落盘行 meta.idem 留键；
+- 评论＋落行双写（ops#592）：同动作带 comment＋row 先落行后发帖，
+  行失败帖不发、帖失败重跑只补帖，形态不全整动作 failed；
 - 不设写入上限（2026-12-11 删熔断，用户亲示）：旧版按最近 60 分钟
   [clerk] 提交数熔断、超额动作静默丢弃，实测把待审行饿死且不留
   记录（PR #40/#41/#42/#44）；计划有几项写几项，写失败走 failed
@@ -403,6 +407,41 @@ class BoardWriter:
         written, skipped_dup, failed, failed_detail = [], [], [], []
         closed, commented, comment_skipped = [], [], []
         patched, patch_skipped = [], []
+        # 评论＋落行双写（ops#592 §3-D④）：同动作带 comment＋row
+        # 展开为「先落行、后发帖」两步同批执行（EXP-0013 标记同批、
+        # 批外幂等）：行落盘失败则帖不发（不留半截）并响亮 failed；
+        # 行已存在（skipped_dup）或落盘成功才发帖，帖带幂等标记，
+        # 帖失败下轮重跑同一动作行去重命中、只补帖，不双落不双发。
+        # 形态不全（row 缺 owner/title、comment 缺 repo/number/body/key、
+        # 或与 close_issue 混搭）整动作拒绝进 failed，不执行任一头。
+        expanded = []
+        for idx, a in enumerate(actions):
+            if a.get("comment") and a.get("row"):
+                row_p, cm_p = a["row"], a["comment"]
+                if (a.get("close_issue")
+                        or not row_p.get("owner")
+                        or not row_p.get("title")
+                        or not cm_p.get("repo")
+                        or not cm_p.get("number")
+                        or not cm_p.get("body")
+                        or not cm_p.get("key")):
+                    expanded.append({
+                        "kind": "double-write-invalid", "writes": 1,
+                        "text": a.get("text") or "double-write"})
+                    continue
+                row_act = {k: v for k, v in a.items()
+                           if k != "comment"}
+                row_act["_dw_id"] = idx
+                cm_act = {"kind": a.get("kind") or "double-write",
+                          "writes": a.get("writes", 1),
+                          "text": a.get("text") or "",
+                          "draft": None, "comment": cm_p,
+                          "_dw_requires": idx}
+                expanded.extend([row_act, cm_act])
+            else:
+                expanded.append(a)
+        actions = expanded
+        dw_failed = set()
         deleted = []
         archived = []
         # 归档批处理（板行 3268）：传输具备 batch_archive 时，本轮
@@ -417,6 +456,11 @@ class BoardWriter:
         # 整组全数执行、不拆散丢弃，失败逐项进 failed 出声；
         # transfer 删除（ops#87）同口径，不设写入上限、不做熔断记账。
         for a in actions:
+            if a.get("kind") == "double-write-invalid":
+                failed.append(a.get("text", "double-write")[:60])
+                failed_detail.append(
+                    ("double-write", "invalid-shape-row-or-comment"))
+                continue
             if a.get("patch_body"):
                 # M11 状态块维护：PATCH 前重读正文再拼（快照正文可能
                 # 已被人工改过，整帖替换不许覆盖人工叙事/新改动）；
@@ -470,6 +514,12 @@ class BoardWriter:
                 # 发前先查同 key 已发则跳过）。失败进 failed 出声，
                 # 不许再像旧版那样无载荷静默跳过。
                 if not a.get("writes"):
+                    continue
+                if a.get("_dw_requires") in dw_failed:
+                    # 双写行头失败：帖头不发，不留半截，响亮 failed
+                    failed.append(int(a["comment"]["number"]))
+                    failed_detail.append(
+                        ("double-write", "row-failed-comment-skipped"))
                     continue
                 ci, cm = a.get("close_issue"), a.get("comment")
                 tgt = ci or cm
@@ -660,6 +710,23 @@ class BoardWriter:
                         skipped_dup.append(
                             src or f"review:{new.get('ref')}")
                         continue
+                # 义务幂等键落盘去重（ops#592）：src 不同但同一义务
+                # （owner＋kind＋归一 ref＋标题摘要，teamlib 单点）
+                # 已有未 done 行不落第二张——手工行与文员行、大小写/
+                # 全称短名变体同键。落盘即 done 的落痕行不参与。
+                ob_key = ""
+                if new.get("state") != "done":
+                    # 载荷自带 meta.idem 为显式区分键：只按精确键
+                    # 去重并落显式标记，不被现算自动键绕过/误命中
+                    # （ops#592 首审返工）；无自带键才现算自动键。
+                    _pre = teamlib.parse_meta(new.get("meta") or "")
+                    ob_key = _pre.get("idem") or teamlib.obligation_key(
+                        new.get("owner") or "", new.get("ref") or "",
+                        new.get("title") or "", new.get("kind") or "")
+                    if ob_key and teamlib.same_obligation_rows(
+                            rows, ob_key):
+                        skipped_dup.append(src or f"idem:{ob_key}")
+                        continue
                 if not teamlib.valid_owner(new.get("owner", "")):
                     # owner 写入边界兜底闸：不在成员集合拒写，
                     # 明细带 src 与非法 owner 供定位。
@@ -672,6 +739,8 @@ class BoardWriter:
                     # 故此最后一道闸用 valid_owner 无上下文口径（形状
                     # 准入，ops#193）；成员判定的正本在计划层
                     # （derive_members 现算，见 clerk._members）。
+                    if a.get("_dw_id") is not None:
+                        dw_failed.add(a["_dw_id"])
                     continue
                 # 自动行点名推进义务兜底（ops#509）：文员一切
                 # 自动落行（needs_human 已带者幂等不重复、直构
@@ -679,6 +748,12 @@ class BoardWriter:
                 if new.get("state") != "done":
                     new["title"] = teamlib.with_advance_duty(
                         new.get("title") or "")
+                    if ob_key:
+                        _m = teamlib.parse_meta(new.get("meta") or "")
+                        if _m.get("idem"):
+                            _m.setdefault("idem_explicit", "1")
+                        _m.setdefault("idem", ob_key)
+                        new["meta"] = teamlib.fmt_meta(_m)
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])
@@ -697,7 +772,7 @@ class BoardWriter:
                         # draft 里的 {row_id} 以本次落盘实号填（撞 id
                         # 顺延时随实号变，不写计划阶段猜的号）。
                         new["meta"] = _note_meta(
-                            a["row"].get("meta"),
+                            new.get("meta"),
                             a["draft"].replace("{row_id}", str(new["id"])))
                     msg = (f"{COMMIT_PREFIX} add #{new['id']} "
                            f"({new.get('kind') or 'work'})")
@@ -718,6 +793,8 @@ class BoardWriter:
                     real_id = new["id"] - 1 if status == 422 else new["id"]
                     failed.append(real_id)
                     failed_detail.append((real_id, status))
+                    if a.get("_dw_id") is not None:
+                        dw_failed.add(a["_dw_id"])
             else:  # update
                 upd = a["update"]
                 row = by_id.get(upd["id"])

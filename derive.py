@@ -280,6 +280,25 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
     覆盖，防首审 done 行误挡第二审）。认领早于头推送＝审的
     是旧头，永不挡新头义务（ops#508 行 3503 形态）。"""
     pushed = parse_time(head_pushed_at)
+    # ops#592 义务 id 归一过渡：存量 done 行 meta.obligation 是
+    # 未归一 target 拼的旧 id，与新 id 同义务须认读，否则已办结
+    # 义务被重派。候选旧 id 按旧拼法对 target 的全称/短名两形态
+    # × pr/issue 两 target_type 现算（head 维度同旧拼法）。
+    legacy_ids = set()
+    if obligation_id and kind and ref:
+        full = teamlib.normalize_ref(ref)
+        parsed = teamlib.parse_ref(ref)
+        targets = {ref, full}
+        if parsed:
+            targets.add(f"{teamlib.ACCOUNT_LOGIN}/"
+                        f"{teamlib.REPO_FULL[parsed[0]]}#{parsed[1]}")
+        for tt in ("pr", "issue"):
+            for tgt in targets:
+                k = f"{kind}:{tt}:{tgt}:{subtype}"
+                # 无 head 后缀（head 维度引入前）与带 head 两旧形态
+                for cand in (k, k + f":{head}" if head else k):
+                    legacy_ids.add(hashlib.sha256(
+                        cand.encode()).hexdigest()[:12])
     for r in board or []:
         if r.get("state") not in ("done", "archived"):
             continue
@@ -289,12 +308,14 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
             continue
         ob_head = meta.get("obligation_head") or ""
         if ob_head:
-            if obligation_id and ob_id == obligation_id and \
+            if obligation_id and (ob_id == obligation_id
+                                  or ob_id in legacy_ids) and \
                     (not head or _sha_match(ob_head, head)):
                 return r
             continue
         claimed = parse_time(meta.get("claimed_at"))
-        if obligation_id and ob_id == obligation_id:
+        if obligation_id and (ob_id == obligation_id
+                              or ob_id in legacy_ids):
             if pushed is None or (claimed is not None
                                   and claimed >= pushed):
                 return r
@@ -969,8 +990,13 @@ def _ob(kind, target_type, target, created, assignee=None, pool=False,
     # PR 义务幂等键含 head 维度（板行 3566）：同一 PR 推新头
     # 即新义务，旧头 done 认领行不挡新头 review/re-review/
     # second-review/merge-ready/conflict/rework。head 未知
-    # （空）时键与旧方案一致，不凭缺失造新义务。
-    key = f"{kind}:{target_type}:{target}:{subtype}"
+    # （空）时键与旧方案一致，不凭缺失造新义务。target 归一走
+    # teamlib.normalize_ref_key 单点（ops#592）：全称/仓全名/短名/
+    # 大小写变体同义务同 id，不因写法分叉双派生；board/member
+    # 目标非 ref 形态，normalize_ref_key 对其只做 casefold。
+    key = (f"{(kind or '').casefold()}:{(target_type or '').casefold()}:"
+           f"{teamlib.normalize_ref_key(str(target))}:"
+           f"{(subtype or '').casefold()}")
     if head:
         key += f":{head}"
     return {"id": hashlib.sha256(key.encode()).hexdigest()[:12],
@@ -1443,6 +1469,14 @@ def _candidates(fx, board, contracts, heartbeats, now):
             c.get("close_when"), fx, now, ctx=ref, board=rows,
             gate_pr_evidence=True, contracts=contracts)
         if c.get("close_when") and close_ok:
+            # 关单 PR 维度（ops#592）：关联 PR 未终结不派 close
+            # 义务，缺环进 notes 呈现，PR 终结后下轮重判。
+            open_prs = open_linked_prs(fx.prs.values(), ref)
+            if open_prs:
+                notes.append(
+                    f"{ref} close_when 全真但关联 PR 未终结"
+                    f"（{'、'.join(open_prs)}），不关单，缺环待 PR 合入/关闭")
+                continue
             obs.append(_ob("close", "issue", ref, created, pool=True,
                            evidence="close_when 全真: " + "; ".join(
                                f"{d['pred']}=true" for d in close_detail),
@@ -2027,6 +2061,27 @@ def pr_linked_issues(pr):
                     pr_repo = f"{teamlib.ACCOUNT_LOGIN}/{full}"
             out.add(f"{pr_repo}#{num}")
     return out
+
+
+def open_linked_prs(prs, issue_ref):
+    """显式关联 issue_ref 且未终结（open 未合入）的 PR 短 ref 列表。
+
+    关单判据 PR 维度单点（ops#592 §3-D②）：自动关单（close_when
+    A 级、derive close 义务、B 级采纳）共用——有关联 PR 未终结
+    不直关，调用方呈现本列表为缺环；关联口径只认 pr_linked_issues
+    显式声明，顺带提及不挡。已合入/已关闭 PR 不在列表。"""
+    want = teamlib.normalize_ref_key(issue_ref)
+    out = []
+    for pr in prs or []:
+        if pr.get("state") != "open" or pr.get("merged_at"):
+            continue
+        if any(teamlib.normalize_ref_key(r) == want
+               for r in pr_linked_issues(pr)):
+            repo = str(pr.get("repo") or "").split("/")[-1]
+            out.append(teamlib.make_ref(repo, pr.get("number"))
+                       if repo and pr.get("number") is not None
+                       else f"#{pr.get('number')}")
+    return sorted(set(out))
 
 
 def b_level_proposals(facts, contracts, board, records=None):

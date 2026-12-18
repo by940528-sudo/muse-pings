@@ -178,6 +178,24 @@ def noop(text):
     return {"kind": "noop", "text": text, "writes": 0, "draft": None}
 
 
+def double_write_action(kind, text, row, comment, draft=None):
+    """评论＋落行一个动作双写入口（ops#592 §3-D④，形态定版）。
+
+    返回单个动作同时带 row 与 comment 载荷，iolive 执行先落行
+    后发帖：行失败帖不发（不留半截），帖失败重跑只补帖（行
+    义务键/src 去重、帖 key 幂等标记）。row 须含 owner/title，
+    comment 须含 repo/number/body/key，缺一头在此响亮抛错，
+    不产半截动作。B 的发评论命令落地后 comment 载荷与之对齐。"""
+    if not (row or {}).get("owner") or not (row or {}).get("title"):
+        raise ValueError("double_write_action: row 缺 owner/title")
+    for field in ("repo", "number", "body", "key"):
+        if not (comment or {}).get(field):
+            raise ValueError(
+                f"double_write_action: comment 缺 {field}")
+    return {"kind": kind, "text": text, "writes": 1,
+            "draft": draft, "row": row, "comment": comment}
+
+
 def needs_human(text, draft, owner, ref, src, kind="ask", title=None,
                 meta=""):
     """needs-human 真投递（ops#94）：带 row 载荷，live/shadow 经
@@ -2874,7 +2892,10 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     原行 meta 留痕补依据）；存量 pending 提议无行时回填一行；
     反馈扫描自收口——单已关／已 /close 或 /hold 决断／规则降 C
     取代时，文员把提议行 done 并在行 meta 留证据链接，不留僵尸行。
-    评论与落行分两个动作（iolive 同动作带 comment 时不处理 row）。"""
+    提议评论与提议行同动作双写（ops#592 double_write_action，
+    iolive 先落行后发帖、失败不留半截）。关单 PR 维度（ops#592）：
+    A 级/B 档提议/B 级采纳遇显式关联 PR 未终结一律不直关，
+    noop 呈现缺环，PR 合入/关闭后下轮重判。"""
     snap = ev.get("xrepo") or {}
     data = snap.get("muse-ops") or {}
     if not data or data.get("error"):
@@ -2929,20 +2950,21 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     ensured = set()  # 本轮已计划落行/留痕的单号（防回填与新提议叠行）
 
     def ensure_proposal_row(n, rule, evidence):
-        """同单恰一活提议行：无行落 pool 行，有行只留痕补新依据。"""
+        """同单恰一活提议行：无行返回落 pool 行动作，有行返回
+        留痕动作；本轮已计划返回 None。调用方决定单独追加或与
+        提议评论合成双写动作（ops#592）。"""
         if n in ensured:
-            return
+            return None
         ensured.add(n)
         row = prop_rows.get(n)
         if row is not None:
-            actions.append({
+            return {
                 "kind": "b-proposal-row-note", "writes": 1,
                 "text": f"B 级提议新依据留痕行 #{row['id']}（ops#{n}，"
                         f"规则 {rule}，同单不叠行）",
                 "draft": f"新提议依据（规则 {rule}）：{evidence}",
-                "update": {"id": row["id"], "set": {}}})
-            return
-        actions.append({
+                "update": {"id": row["id"], "set": {}}}
+        return {
             "kind": "b-proposal-row", "writes": 1,
             "text": f"B 级提议落 pool 行 ops#{n}（规则 {rule}）",
             "draft": (f"提议依据：{evidence}。采纳：回 `[代号] /close` "
@@ -2955,7 +2977,25 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
                     "kind": "check",
                     "src": f"{B_PROPOSAL_SRC_PREFIX}{n}",
                     "title": (f"[文员B级提议] ops#{n} 规则 {rule}："
-                              "判关单提议采纳/驳回（/close 或 /hold）")}})
+                              "判关单提议采纳/驳回（/close 或 /hold）")}}
+
+    def append_proposal(n, text, body, key, rule, evidence):
+        """提议评论＋提议行同动作双写（ops#592）：无行时合成
+        double_write_action 一动作同生；已有行只留痕，评论与
+        留痕分开（留痕是 update 不是落行）。"""
+        comment = {"repo": "muse-ops", "number": n,
+                   "key": key, "body": body}
+        row_act = ensure_proposal_row(n, rule, evidence)
+        if row_act is not None and row_act.get("row"):
+            actions.append(double_write_action(
+                "b-proposal", text, row_act["row"], comment,
+                draft=row_act.get("draft")))
+            return
+        actions.append({"kind": "b-proposal", "writes": 1,
+                        "draft": None, "text": text,
+                        "comment": comment})
+        if row_act is not None:
+            actions.append(row_act)
 
     def done_proposal_row(n, reason, evidence_url):
         row = prop_rows.pop(n, None)
@@ -2989,10 +3029,12 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             if n in prop_rows:
                 continue  # 行已在板；新依据留痕走新提议路径
             rec = pending[-1]
-            ensure_proposal_row(
+            _act = ensure_proposal_row(
                 n, rec["rule"],
                 f"存量 pending B 级提议回填，提议评论 "
                 f"{rec.get('proposal_url') or '（链接缺失）'}")
+            if _act:
+                actions.append(_act)
         elif n in prop_rows:
             decided = [r for r in recs if r["outcome"] != "pending"]
             if issue_closed:
@@ -3021,6 +3063,15 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             continue
         if teamlib.make_ref("muse-ops", n) in live_refs:
             continue  # 有活行：交 ops302 /close 行主口径，不代关
+        open_prs = _derive.open_linked_prs(
+            facts["prs"], f"{xrepos.OWNER}/muse-ops#{n}")
+        if open_prs:
+            # 关单 PR 维度（ops#592）：关联 PR 未终结不直关，
+            # 缺环呈现，PR 终结后下轮重判（采纳记录不丢）。
+            actions.append(noop(
+                f"B 级采纳关单 muse-ops#{n} 暂缓：关联 PR 未终结"
+                f"（{'、'.join(open_prs)}），缺环待 PR 合入/关闭"))
+            continue
         closing.add(n)
         body = (f"[文员] B 级提议采纳回执：{rec['signer']} 已回 "
                 f"`/close` 采纳规则 `{rec['rule']}` 提议，"
@@ -3053,6 +3104,16 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             gate_pr_evidence=True)
         if not ok:
             continue  # false/unknown 都不关；unknown 义务面另行呈现
+        open_prs = _derive.open_linked_prs(
+            facts["prs"], f"{xrepos.OWNER}/muse-ops#{n}")
+        if open_prs:
+            # 关单 PR 维度（ops#592）：close_when 全真但关联 PR
+            # 未终结不直关（A 级关单与 B 档提议同挡），缺环呈现。
+            actions.append(noop(
+                f"自动关单 muse-ops#{n} 暂缓：close_when 全真但"
+                f"关联 PR 未终结（{'、'.join(open_prs)}），"
+                "缺环待 PR 合入/关闭"))
+            continue
         receipt = _derive.close_receipt(
             f"{xrepos.OWNER}/muse-ops#{n}", contract, detail)
         if mode == "B":
@@ -3071,14 +3132,10 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             if any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
                    for c in comments):
                 continue
-            actions.append({
-                "kind": "b-proposal", "writes": 1, "draft": None,
-                "text": f"B 级提议关单 muse-ops#{n}（开关 B 档，"
-                        "close_when 全真降提议）",
-                "comment": {"repo": "muse-ops", "number": n,
-                            "key": key, "body": body}})
-            ensure_proposal_row(n, proposal["rule"],
-                                proposal["evidence"])
+            append_proposal(
+                n, f"B 级提议关单 muse-ops#{n}（开关 B 档，"
+                   "close_when 全真降提议）",
+                body, key, proposal["rule"], proposal["evidence"])
             continue
         body, key = _derive.close_receipt_body(receipt)
         actions.append({
@@ -3105,14 +3162,10 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
         if any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
                for c in comments):
             continue  # 同证据已提议过，不重复催
-        actions.append({
-            "kind": "b-proposal", "writes": 1, "draft": None,
-            "text": f"B 级提议关单 muse-ops#{n}（规则 "
-                    f"{proposal['rule']}：{proposal['evidence']}）",
-            "comment": {"repo": "muse-ops", "number": n,
-                        "key": key, "body": body}})
-        ensure_proposal_row(n, proposal["rule"],
-                            proposal["evidence"])
+        append_proposal(
+            n, f"B 级提议关单 muse-ops#{n}（规则 "
+               f"{proposal['rule']}：{proposal['evidence']}）",
+            body, key, proposal["rule"], proposal["evidence"])
     return actions
 
 

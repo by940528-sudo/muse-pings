@@ -198,7 +198,7 @@ class BoardDoneCloseTest(unittest.TestCase):
         self.assertEqual(
             [a["kind"] for a in actions
              if a.get("kind") in ("b-proposal", "b-proposal-row")],
-            ["b-proposal", "b-proposal-row"])  # ops#550 提议保留
+            ["b-proposal"])  # ops#592 双写：评论＋落行同动作  # ops#550 提议保留
 
     def test_plan_scan_integration_no_pool_row(self):
         archived = [row(3996, "ops#551")]
