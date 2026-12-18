@@ -1562,10 +1562,28 @@ def _candidates(fx, board, contracts, heartbeats, now):
                             "补齐事实后重新求值",
                     origin=origin, **_hold_susp(ref)))
         elif needs_ok and teamlib.normalize_ref(ref) not in covered:
-            obs.append(_ob("work", "issue", ref, created, pool=True,
-                           evidence="needs 全真且无板行覆盖",
-                           command=f"team claim {ref} 认领开工，先读 origin 出处",
-                           origin=origin, **_hold_susp(ref)))
+            # 审查期不重复派 work（板行 4384 裁 B，
+            # by940528-sudo/muse-ops#609）：实施行 done 后 PR
+            # 审查期审查行 ref 为 PR 号、工单不在 covered 集，
+            # needs 全真会重复派 work。已有显式关联 open PR
+            # 时实施面由 PR 链（review/rework/conflict）承接，
+            # 不派 work，缺环进 notes（与 close 分支同形态、
+            # 同 open_linked_prs 单点判据）；PR 合入/关闭后
+            # 下轮重判，剩余实施面照常派生。仅提及未显式
+            # 关联不挡（pr_linked_issues 口径）。
+            open_prs = open_linked_prs(fx.prs.values(), ref)
+            if open_prs:
+                notes.append(
+                    f"{ref} needs 全真但关联 PR 未终结"
+                    f"（{'、'.join(open_prs)}），实施面由 PR 链"
+                    "承接，不派 work，缺环待 PR 合入/关闭")
+            else:
+                obs.append(_ob("work", "issue", ref, created,
+                               pool=True,
+                               evidence="needs 全真且无板行覆盖",
+                               command=f"team claim {ref} 认领开工，"
+                                       "先读 origin 出处",
+                               origin=origin, **_hold_susp(ref)))
         decide = c.get("decide")
         if decide:
             decider = c.get("decider") or "pool"
