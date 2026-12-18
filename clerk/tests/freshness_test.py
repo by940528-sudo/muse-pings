@@ -16,6 +16,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import doorbell  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import teamlib  # noqa: E402
 import wakebrief  # noqa: E402
 
@@ -102,12 +103,12 @@ class DoorbellStaleSnapshotTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.state = os.path.join(self.tmp.name, "state")
         self.files = {}
-        self._orig = doorbell.read_branch_file
-        doorbell.read_branch_file = (
+        self._orig = inbox.read_branch_file
+        inbox.read_branch_file = (
             lambda root, branch, path: self.files.get((branch, path)))
 
     def tearDown(self):
-        doorbell.read_branch_file = self._orig
+        inbox.read_branch_file = self._orig
         self.tmp.cleanup()
 
     def test_stale_snapshot_unknown_not_empty(self):

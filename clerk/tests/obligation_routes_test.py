@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import derive as D  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import doorbell  # noqa: E402
 import teamlib  # noqa: E402
 import wakebrief  # noqa: E402
@@ -91,15 +92,15 @@ class RegistryEnumerationTest(unittest.TestCase):
         # claimable_by 是认领资格唯一判据，未登记 kind 直接
         # False（板行 3640 建议 1 纵深 fail-closed）
         self.assertFalse(D.claimable_by(fake, "bai8", T))
-        self.assertEqual(doorbell.claimable_pool([fake], "bai8", T), [])
+        self.assertEqual(teamlib.claimable_pool([fake], "bai8", T), [])
 
 
 class PresentationTest(unittest.TestCase):
     def inbox(self, me, pool, suspended=(), mine=()):
         orig_git = team.git
-        orig_world = doorbell.world_inbox_full
+        orig_world = inbox.world_inbox_full
         team.git = lambda *a, **k: None
-        doorbell.world_inbox_full = lambda root, m, t: {
+        inbox.world_inbox_full = lambda root, m, t: {
             "mine": list(mine), "pool": list(pool),
             "suspended": list(suspended), "source": "world",
             "degraded": []}
@@ -107,7 +108,7 @@ class PresentationTest(unittest.TestCase):
             return team.derived_review_inbox(me, T)
         finally:
             team.git = orig_git
-            doorbell.world_inbox_full = orig_world
+            inbox.world_inbox_full = orig_world
 
     def test_work_degraded_issue_in_pool_board_and_machine_out(self):
         pool = [ob("work", "issue", "by940528-sudo/muse-ops#486"),
@@ -197,7 +198,7 @@ class DoorbellCountTest(unittest.TestCase):
     def test_close_stale_not_counted_empty_round(self):
         pool = [ob("close", "issue", "by940528-sudo/muse-ops#514"),
                 ob("stale-lease", "board", "99")]
-        ok = doorbell.claimable_pool(pool, "bai8", T)
+        ok = teamlib.claimable_pool(pool, "bai8", T)
         self.assertEqual(ok, [])
         self.assertIs(doorbell.judge_empty([], ok, []), True)
         self.assertIs(doorbell.judge_empty(pool[:1], [], []), True)
@@ -207,8 +208,8 @@ class DoorbellCountTest(unittest.TestCase):
                 ob("degraded", "issue", "by940528-sudo/muse-ops#493"),
                 ob("work", "board", "3627")]
         self.assertEqual(
-            len(doorbell.claimable_pool(pool, "bai8", T)), 3)
-        self.assertEqual(doorbell.claimable_pool(pool, "bai0", T), [])
+            len(teamlib.claimable_pool(pool, "bai8", T)), 3)
+        self.assertEqual(teamlib.claimable_pool(pool, "bai0", T), [])
 
 
 class ClaimRefWorkDegradedTest(unittest.TestCase):
@@ -216,7 +217,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
                   report=None, open_prs=None):
         rows = rows if rows is not None else []
         orig = (team.begin, team.commit, team.print_task_brief)
-        orig_world = doorbell.world_inbox_full
+        orig_world = inbox.world_inbox_full
         # work claim 现查关联 open PR（板行 4386）：缺省全仓
         # 无 open PR；open_prs 给 {仓全名: [PR dict]} 或
         # "error" 模拟现查失败。
@@ -239,14 +240,14 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         team.begin = fake_begin
         team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
         team.print_task_brief = lambda *a, **k: None
-        doorbell.world_inbox_full = lambda root, m, t: {
+        inbox.world_inbox_full = lambda root, m, t: {
             "pool": [obligation], "mine": [], "suspended": []}
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 rc = team.cmd_claim_ref(me, ref)
             return rc, rows
         finally:
-            doorbell.world_inbox_full = orig_world
+            inbox.world_inbox_full = orig_world
             team.begin, team.commit, team.print_task_brief = orig
             team.transport.call_api = orig_call
             team._WORK_LINKED_CACHE.clear()
@@ -383,7 +384,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         self.assertNotIn("degraded",
                          [o["kind"] for o in r2["pool"]])
         self.assertEqual(
-            doorbell.claimable_pool(r2["pool"], "bai9", T), [])
+            teamlib.claimable_pool(r2["pool"], "bai9", T), [])
         # 短名/全称 check 行与 derive-degraded src 行均覆盖；
         # done check 行不覆盖（办结后事实仍 unknown 应再派生）
         for row in (mkrow(id=43, owner="bai8", state="doing",

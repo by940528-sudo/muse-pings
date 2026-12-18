@@ -27,6 +27,7 @@ LAYER = {
     "xrepos": 1,
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "clerk_predicates": 2, "wholeskip": 2,
+    "inbox": 2,
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3, "metrics_phase0": 3,
@@ -48,13 +49,12 @@ KNOWN_VIOLATIONS = set()
 # 同层/向下但语义越界的具名边：构建调呈现、巡查借呈现层判读、
 # 命令入口互调。仅登记+缩表执法（见文件头）：修掉同批删行；
 # 新增同类边本 lint 不拦红，审查时对照 docs 清单登记。
-KNOWN_SEMANTIC_EDGES = {
-    # worldbuild->wakebrief/metrics_daily 已由 R2 删除（relay 判据
-    # 下沉 teamlib、攒页呈现时现算、每日页命令层注入）。
-    # patrol->teamquery 已由 R5 删除（ops#613：stuck 判读归位
-    # teamgraph，patrol src 前缀直引 teamlib）。
-    ("team", "doorbell"),           # 命令入口互调，应走共享下层
-}
+# worldbuild->wakebrief/metrics_daily 已由 R2 删除（relay 判据
+# 下沉 teamlib、攒页呈现时现算、每日页命令层注入）；
+# patrol->teamquery 已由 R5 删除（ops#613）；team->doorbell
+# 已由 R6 删除（ops#614：收件箱判读面下沉判据层 inbox、
+# claimable_pool 归位 teamlib）。语义越界登记表清零。
+KNOWN_SEMANTIC_EDGES = set()
 
 # 按路径动态加载模块的调用：第二位置参数为路径表达式。
 _PATH_LOADERS = {"SourceFileLoader", "spec_from_file_location"}
@@ -285,6 +285,66 @@ class LayeringTest(unittest.TestCase):
         edges = local_imports()
         self.assertEqual(KNOWN_SEMANTIC_EDGES - edges, set(),
                          "语义越界边已修掉：同批从登记表删行")
+
+    def test_command_layer_no_alias_or_history(self):
+        # ops#614 R6：命令层（team/doorbell）兼容别名/纯转调包装与
+        # 版本沿革清零的机械守卫（整类覆盖，不靠人工 grep）：
+        # 1) 顶层不得有 `X = <下层模块>.X` 同名别名赋值；
+        # 2) 顶层函数体不得只剩单句转调下层同名函数（形状适配/
+        #    缺省绑定等有自身逻辑者不在此列）；
+        # 3) TEAM_VER/DOORBELL_VER 行尾变更日志只留当前版一条
+        #    （沿革在 git 历史），文件头 docstring 不含旧版条目。
+        import re as _re
+        lower = {"teamlib", "facts", "derive", "inbox", "execsnap",
+                 "teamgraph", "wakebrief", "teamquery"}
+        for rel, ver_name in (("team", "TEAM_VER"),
+                              ("doorbell.py", "DOORBELL_VER")):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                src = fh.read()
+            tree = ast.parse(src)
+            for node in tree.body:
+                if isinstance(node, ast.Assign) and isinstance(
+                        node.value, ast.Attribute) and isinstance(
+                        node.value.value, ast.Name) and \
+                        node.value.value.id in lower and any(
+                        isinstance(tg, ast.Name)
+                        and tg.id == node.value.attr
+                        for tg in node.targets):
+                    self.fail(f"{rel}:{node.lineno} 同名别名赋值 "
+                              f"{node.value.attr}：直引正本")
+                if isinstance(node, ast.FunctionDef):
+                    body = [x for x in node.body if not (
+                        isinstance(x, ast.Expr) and isinstance(
+                            x.value, ast.Constant))]
+                    if len(body) == 1 and isinstance(
+                            body[0], ast.Return) and isinstance(
+                            body[0].value, ast.Call) and isinstance(
+                            body[0].value.func, ast.Attribute) and \
+                            isinstance(body[0].value.func.value,
+                                       ast.Name) and \
+                            body[0].value.func.value.id in lower and \
+                            body[0].value.func.attr == node.name and \
+                            [ast.unparse(a) for a in
+                             body[0].value.args] == [
+                                a.arg for a in node.args.args] and \
+                            not body[0].value.keywords:
+                        self.fail(f"{rel}:{node.lineno} 纯转调包装 "
+                                  f"{node.name}：调用点直引正本")
+            m = _re.search(rf'^{ver_name} = "([^"]+)"\s*#(.*)$',
+                           src, _re.M)
+            self.assertIsNotNone(m, f"{rel} 缺 {ver_name} 定义行")
+            cur = m.group(1)
+            marks = _re.findall(r"(?:v|doorbell-)(\d+)＝", m.group(2))
+            self.assertEqual(
+                len(marks), 1,
+                f"{rel} {ver_name} 变更日志只留当前版一条，"
+                f"现 {len(marks)} 条（沿革在 git 历史）")
+            doc = ast.get_docstring(tree) or ""
+            self.assertNotIn("沿革", doc.replace("版本沿革在 git 历史", "")
+                             .replace("不进 help 与文件头", ""))
+            self.assertIsNone(
+                _re.search(r"\bv\d+ 起", doc),
+                f"{rel} 文件头含旧版说明条目：沿革清零")
 
 
 if __name__ == "__main__":

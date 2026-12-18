@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 
 import clerk as clerk_mod  # noqa: E402
 import derive as D  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import ghread  # noqa: E402
 import teamlib  # noqa: E402
 import worldbuild  # noqa: E402
@@ -280,7 +281,7 @@ class WorldShadowArchiveTest(unittest.TestCase):
             "heartbeats": {"bai6": {"at": NOW - 7200,
                                     "next_interval_min": 15}},
         }
-        files, result, _digest = worldbuild.build_shadow(
+        files, result, _digest = inbox.build_shadow(
             snap, NOW, shadow_since=NOW - 86400,
             environ={}, root="/nonexistent-2356")
         self.assertIn("metrics/stale-lease-shadow.json", files)
@@ -352,7 +353,7 @@ class StaleLeaseAutoSourceTest(unittest.TestCase):
                 "degraded": [], "rest": {},
                 "facts": {"prs": [], "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
-        files, _r, _d = worldbuild.build_shadow(
+        files, _r, _d = inbox.build_shadow(
             snap, NOW, shadow_since=NOW - 86400,
             environ={"CLERK_STALE_LEASE_AUTO": "1"},
             root="/nonexistent-2356")
@@ -371,7 +372,7 @@ class StaleLeaseAutoSourceTest(unittest.TestCase):
                 "degraded": [], "rest": {},
                 "facts": {"prs": [], "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
-        files, _r, _d = worldbuild.build_shadow(
+        files, _r, _d = inbox.build_shadow(
             snap, NOW, shadow_since=NOW - 86400, environ={},
             root=self._root_with("1"))
         doc = json.loads(files["metrics/stale-lease-shadow.json"])

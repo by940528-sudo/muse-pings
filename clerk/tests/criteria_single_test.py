@@ -35,6 +35,10 @@ SINGLE_POINTS = {
     "review_excluded": "derive.py",          # 评审涉事排除名单
     "presentation_allows": "teamlib.py",     # 定向呈现范围
     "confirm_review_block": "teamlib.py",    # 确认复核身份约束
+    "claimable_pool": "teamlib.py",          # 池可认领判据（R6 归位）
+    "world_inbox_full": "inbox.py",          # 收件箱判读面（R6 下沉）
+    "build_shadow": "inbox.py",              # world 纯判读核心（R6 下沉）
+    "parse_contract": "inbox.py",            # 合同机读头解析（R6 下沉）
     "row_excluded": "teamlib.py",            # 板行机读排除名单读法
     "lease_verdict": "teamlib.py",           # 板行租约/fencing
     "is_review_row": "teamlib.py",           # 行同种检测：审查行

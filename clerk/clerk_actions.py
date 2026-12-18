@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import facts  # noqa: E402
 import teamlib  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
     clean_body, find_command, has_command, parse_machine_line,
     parse_signer, parse_verdict,
@@ -24,7 +25,7 @@ import mech  # noqa: E402
 import iolive  # noqa: E402
 import xrepos  # noqa: E402
 import derive as _derive  # noqa: E402 仓根纯函数核心（sys.path 已含仓根）
-import worldbuild as _worldbuild  # noqa: E402 合同解析唯一实现
+import worldbuild as _worldbuild  # noqa: E402 auto_close_mode 开关现读
 from clerk_predicates import (  # noqa: E402
     PREFIX, MECH_RE, log, jst,
     _members, fmt_duration, parse_ask, parse_blocked,
@@ -2834,7 +2835,7 @@ def plan_decide_default(ev, rows, now, stamps=None):
     comments_map = data.get("issue_comments") or {}
     issues = [dict(it, repo=f"{xrepos.OWNER}/muse-ops", state="open")
               for it in data.get("open_issues") or []]
-    contracts = _worldbuild.parse_contracts(issues)
+    contracts = inbox.parse_contracts(issues)
     live, done = _derive._decide_coverage(rows)
     actions = []
     for contract in contracts:
@@ -2906,7 +2907,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     facts = _close_facts(snap)
     issues = [dict(it, repo=f"{xrepos.OWNER}/muse-ops", state="open")
               for it in data.get("open_issues") or []]
-    contracts = _worldbuild.parse_contracts(issues)
+    contracts = inbox.parse_contracts(issues)
     by_number = {c["number"]: c for c in contracts}
     records = _proposal_records(comments_map)
     stats = _derive.proposal_stats(records)
