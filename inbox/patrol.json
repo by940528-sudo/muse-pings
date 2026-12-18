@@ -1,41 +1,42 @@
 {
  "schema": 1,
- "generated_at": 1797610999,
- "generated_jst": "2026-12-19 01:23",
+ "generated_at": 1797615752,
+ "generated_jst": "2026-12-19 02:42",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×2）"
+  "卡住 2 项（ready_unclaimed×1、stale_entity×1）"
  ],
- "hash": "540b49a40a5e2764",
+ "hash": "5a6f78cba4ebefc0",
  "count": 2,
  "findings": [
   {
-   "category": "progress_stalled",
-   "row_id": 4342,
-   "owner": "bai4",
-   "ref": "ops#608",
-   "waiting_on": "#4342（owner bai4）进度停滞：最后进度 1797603063（epoch）、阶段「R0-R3已合入(pings#237/#239/#240);R4板行4349待4348关行解阻」、已完成 4/8，指针 /home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/4342-progress.md",
-   "since": 1797603063,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/4342-progress.md",
-   "progress_at": 1797603063,
-   "progress_stage": "R0-R3已合入(pings#237/#239/#240);R4板行4349待4348关行解阻",
-   "progress_done": 4,
-   "progress_total": 8
+   "category": "ready_unclaimed",
+   "row_id": 4483,
+   "owner": "pool",
+   "ref": "ops#615",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai2、bai3、bai6、bai7、bai8、bai9、bai10、bai11、bai12）",
+   "since": 1797615500,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   },
   {
-   "category": "progress_stalled",
-   "row_id": 4455,
-   "owner": "bai7",
-   "ref": "ops#619",
-   "waiting_on": "#4455（owner bai7）进度停滞：最后进度 1797607909（epoch）、阶段「等主agent处置拦停」、已完成 1/3，指针 /home/hatch/workspace/team-next/progress/4455.json",
-   "since": 1797607909,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4455.json",
-   "progress_at": 1797607909,
-   "progress_stage": "等主agent处置拦停",
-   "progress_done": 1,
-   "progress_total": 3
+   "category": "stale_entity",
+   "row_id": 4342,
+   "row_ids": [
+    4342,
+    4345,
+    4401,
+    4404,
+    4454,
+    4456
+   ],
+   "owner": "pool",
+   "ref": "ops#608",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797609070,
+   "entity_title": "[工具-末期] 工具重构：分层、判据单点与瘦身（ops#586 方案§6）",
+   "waiting_on": "ops#608（单）非阻塞但最后更新超 1.5 小时「[工具-末期] 工具重构：分层、判据单点与瘦身（ops#586 方案§6）」，活行 #4342",
+   "since": 1797609070,
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -44,15 +45,15 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 20.9
+  "elapsed_sec": 21.2
  },
  "error": null,
  "rest": {
   "delta": 2,
-  "used_before": 147,
-  "used_after": 149,
-  "remaining_after": 4851,
-  "reset": 1797613263
+  "used_before": 265,
+  "used_after": 267,
+  "remaining_after": 4733,
+  "reset": 1797616868
  },
  "whole_skip": {
   "members": {
