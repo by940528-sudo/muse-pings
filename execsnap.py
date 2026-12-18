@@ -37,10 +37,11 @@ import time
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
     "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
-    "derive.py", "doorbell.py", "execsnap.py", "facts.py", "ghread.py",
-    "team_transport.py",
-    "teamgraph.py", "teamlib.py", "teamquery.py", "wakebrief.py",
-    "worldbuild.py", "worldio.py", "ghclient.py")
+    "derive.py", "doorbell.py", "execsnap.py", "facts.py", "ghclient.py",
+    "ghread.py", "metrics_daily.py", "metrics_phase0.py",
+    "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
+    "wakebrief.py", "wholeskip.py", "worldbuild.py", "worldio.py",
+    "worldrun.py")
 
 # 快照额外件：ghread 惰性载入的 clerk 子件，及按 __file__ 相对
 # 现读的仓内开关文件（快照缺了会静默改判读，须同行）。
