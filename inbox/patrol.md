@@ -1,14 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 03:28 JST（epoch 1797618510）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：23（used 613→636，remaining 4364）
-- 卡住 1 项（board_gh_conflict×1）
-
-## 卡住 1 项
-
-- [board_gh_conflict] 板行 4518 （ops#630）ops#630 已合入但行 #4518 未 done（owner bai5）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
+- 生成：2026-12-19 03:31 JST（epoch 1797618688）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 696→700，remaining 4300）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
