@@ -134,7 +134,7 @@ class ChainTest(unittest.TestCase):
         chain = D.verdict_chain(fact, merger="bai8")
         self.assertFalse(chain["ok"])
         self.assertTrue(any("缺有效机读行" in m
-                            and "审查者：代号" in m
+                            and "审查者：pool" in m
                             and "/verdict approve" in m
                             and "team merge" in m
                             for m in chain["missing"]))
@@ -154,6 +154,12 @@ class ChainTest(unittest.TestCase):
             pr(changed_files=["team"], machine_line_valid=True,
                verdicts=[v("approve", "bai8")]),
             merger="bai8")["ok"])
+        # 板行 4114：审查者 pool 占位使机读行有效，但占位不充当
+        # approver——无真实 /verdict approve 链仍不齐。
+        chain = D.verdict_chain(
+            pr(changed_files=["team"], machine_line_valid=True))
+        self.assertFalse(chain["ok"])
+        self.assertTrue(any("缺第1审" in m for m in chain["missing"]))
 
 
 class DeriveTest(unittest.TestCase):
