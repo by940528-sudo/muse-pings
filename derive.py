@@ -338,6 +338,15 @@ _BIG_DECL_RE = re.compile(
 # 全量回溯只会刷屏）；此后合入一律对账，含本机制合入前的窗口。
 MERGE_AUDIT_EPOCH = 1797344640  # 2026-12-15T14:24:00Z
 
+# 机读行判据生效时点（板行 4119，4110 裁定，实证
+# by940528-sudo/muse-pings#181）：4083 实现
+# by940528-sudo/muse-pings#213 合入时刻 2026-12-18T02:55:46Z。
+# 此前合入、approve 与 merge-trace 齐且唯一缺环为机读行者，
+# 文员对账降知悉不落 decide——当时无机读行要求，不追溯该
+# 判据；任一其他缺环照旧落 decide。team merge 正门对开放
+# PR 不受此门影响（verdict_chain 本身不变）。
+MACHINE_LINE_AUDIT_EPOCH = 1797562546  # 2026-12-18T02:55:46Z
+
 
 def big_change(pr):
     """PR 是否大件（规范变更/钱与数据类，须双人 approve）。

@@ -2001,7 +2001,9 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
     到、merge commit message 读不到、verdict 时刻读不到）只
     noop 披露不判违规；verdict 只计合入时刻（merged_at）及
     之前者，合入后补发不补齐缺环、也不误判合规合入（板行
-    3561 返工）；裁定前合入不回溯。"""
+    3561 返工）；裁定前合入不回溯。机读行判据生效时点
+    （derive.MACHINE_LINE_AUDIT_EPOCH，板行 4119）前合入、
+    唯一缺环为机读行者降知悉不落 decide。"""
     actions = []
     known_srcs = {r.get("src") for r in rows}
     known_srcs.update(ev.get("archived_srcs") or [])
@@ -2112,6 +2114,29 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
                     f"merge-trace approvers "
                     f"{'、'.join(trace['approvers']) or '无'} 与现查"
                     f"链 {'、'.join(chain['approvers']) or '无'} 不符")
+        # 机读行判据生效时点门（板行 4119，4110 裁定，实证
+        # by940528-sudo/muse-pings#181）：4083 生效前合入、
+        # 唯一缺环为机读行者降知悉不落 decide——violations
+        # 只剩机读行一环即自动保证 approve 齐、merge-trace
+        # 齐且头/approvers 相符、合入者适格、无豁免缺环；
+        # 任一其他缺环照旧落 decide（下方路径不变）。
+        if violations and merged_epoch < \
+                _derive.MACHINE_LINE_AUDIT_EPOCH and all(
+                    m.startswith("PR 正文缺有效机读行")
+                    for m in violations):
+            actions.append(noop(
+                f"verdict 链对账知悉 {ref}："
+                f"{pr.get('merged_at')} 合入（合入头 "
+                f"{head[:8]}，当前头适格 approver："
+                f"{'、'.join(chain['approvers']) or '无'}），"
+                "approve 与 merge-trace 齐，唯一缺环为机读行；"
+                "机读行判据生效（板行 4083，实现 "
+                "by940528-sudo/muse-pings#213 于 "
+                "2026-12-18T02:55:46Z 合入）前合入，"
+                "不追溯该判据，不落 decide"
+                "（板行 4119，板行 4110 裁定，实证 "
+                "by940528-sudo/muse-pings#181）"))
+            continue
         if not violations:
             continue
         parties = [x for x in [fact["author"], fact["head_pusher"]]
