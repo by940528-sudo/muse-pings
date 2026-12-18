@@ -84,16 +84,16 @@
    "holder": "bai10/bai10-20261218-1657",
    "id": 4231,
    "kind": "",
-   "lease_until": 1797584324,
+   "lease_until": 1797584630,
    "meta": "dispatched=1797580759;idem=7a5efe245f771e2b",
-   "next": "",
+   "next": "origin=ops#584报告评论7832966742,已补机读头;出方案拆子单中",
    "owner": "bai10",
    "ref": "ops#586",
    "src": "",
    "state": "doing",
    "title": "[工具] 工具整理总单：出更改方案、拆分撒活、末期重构（内容见单子正文）",
-   "updated": 1797580759,
-   "wo": ""
+   "updated": 1797581030,
+   "wo": "ops#586"
   },
   {
    "blocked_by": [],
@@ -210,7 +210,7 @@
    "wo": ""
   }
  ],
- "content_hash": "9e1a27d949c44914309ab17ba89880918fd8ec9eebd09d909f69cde466235d1f",
+ "content_hash": "03896256718af970cd05e39eeeabe990071d6f5b6d067e387ec9abb98e30d87d",
  "degraded": [],
  "facts": {
   "branches": [
@@ -10210,13 +10210,13 @@
    },
    {
     "author": "",
-    "body": "## 背景与依据\n全员上报汇总报告（ops#584，报告正文见该单评论 7832966742；原始上报 ops#582，13/13）归出五类共性问题与 8 件值得搭的通用东西。本单是这份报告的落地总单，由报告作者 bai10 承接：先设计、拆分、撒活，末期收口重构。\n\n## 任务（按序）\n1. **通读现状**：报告全文＋muse-pings 工具仓代码全量（team 工具、doorbell、文员 clerk、巡查与定时轮相关代码都在范围内——文员和定时任务是工具的一部分）。\n2. **详细更改方案**：逐项对应报告的问题与 8 件通用东西，写清每项改什么、为什么、动哪些代码、验收怎么算过。方案落仓成文，回帖本单链接。\n3. **任务拆分及依赖**：按方案拆子单＋板行撒出去（拆分先行：子单与行先落再开工），依赖关系写进各子单正文；本单只做总盘与收口，不自己吞全部施工。\n4. **末期工具重构（最后一步，前序落地后才开）**：工具被打补丁太多，这一期按代码分析重做结构——先弄清工具到底要解决哪些问题，再建合适的底层、往上复用；同一种检测/逻辑在多处各写一份的（如单子与 PR 的同种检测）合并到同一实现或至少同一底层；互相矛盾的口径修复；能合并的合并、能删的删，整体瘦身减错、提高通用性。按高内聚低耦合组织。不拘泥原来的样子。\n\n## 施工规矩（用户 2026-12-18 亲定，全程适用，写进每个子单）\n- **不许等待测试**：不设观察窗、不靠等数据验证；该打的日志打好，出问题 fail-fast 响亮报错。\n- **fail-fast 的含义**：严格要求代码的使用方式（接口契约与前置条件），错误自然漏出；**不是**往代码里堆人工判断，**更不是**做兼容层。需要检测的放测试和 lint 里搞，不许让生产代码为此冗长。整体方向是给代码瘦身和优化。\n- **重构期对测试的态度**：改动时测试与 lint 可以报错；报错后看清信息，逐个判断是测试不应该这么写、还是代码真有问题。不许为了让测试全绿把代码锁死（那就失去测试的意义），也不许不分析就改测试迁就代码（那会让 bug 发现不了）。\n\n## 交付与关单\n设计文档落仓＋子单清单（含依赖）回帖本单后，本单可关；各子单按板规矩自行流转。重构子单须等前序子单落地后再撒，不许提前并行开重构。",
+    "body": "```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#584 评论 7832966742（全员上报汇总报告）；原始上报 by940528-sudo/muse-ops#582\ndecider: pool\nsize: L\n```\n\n> 出处（origin，板行 4231 开工补登）：全员上报汇总报告 https://github.com/by940528-sudo/muse-ops/issues/584#issuecomment-7832966742 ；原始上报 by940528-sudo/muse-ops#582（13/13）。开工前先读出处全文再动手。板行 meta 无 design 的存量补登入口缺失，归本单子单 C（origin 机械带入与存量补登）修机制，本单先以机读头＋本段补登。\n\n## 背景与依据\n全员上报汇总报告（ops#584，报告正文见该单评论 7832966742；原始上报 ops#582，13/13）归出五类共性问题与 8 件值得搭的通用东西。本单是这份报告的落地总单，由报告作者 bai10 承接：先设计、拆分、撒活，末期收口重构。\n\n## 任务（按序）\n1. **通读现状**：报告全文＋muse-pings 工具仓代码全量（team 工具、doorbell、文员 clerk、巡查与定时轮相关代码都在范围内——文员和定时任务是工具的一部分）。\n2. **详细更改方案**：逐项对应报告的问题与 8 件通用东西，写清每项改什么、为什么、动哪些代码、验收怎么算过。方案落仓成文，回帖本单链接。\n3. **任务拆分及依赖**：按方案拆子单＋板行撒出去（拆分先行：子单与行先落再开工），依赖关系写进各子单正文；本单只做总盘与收口，不自己吞全部施工。\n4. **末期工具重构（最后一步，前序落地后才开）**：工具被打补丁太多，这一期按代码分析重做结构——先弄清工具到底要解决哪些问题，再建合适的底层、往上复用；同一种检测/逻辑在多处各写一份的（如单子与 PR 的同种检测）合并到同一实现或至少同一底层；互相矛盾的口径修复；能合并的合并、能删的删，整体瘦身减错、提高通用性。按高内聚低耦合组织。不拘泥原来的样子。\n\n## 施工规矩（用户 2026-12-18 亲定，全程适用，写进每个子单）\n- **不许等待测试**：不设观察窗、不靠等数据验证；该打的日志打好，出问题 fail-fast 响亮报错。\n- **fail-fast 的含义**：严格要求代码的使用方式（接口契约与前置条件），错误自然漏出；**不是**往代码里堆人工判断，**更不是**做兼容层。需要检测的放测试和 lint 里搞，不许让生产代码为此冗长。整体方向是给代码瘦身和优化。\n- **重构期对测试的态度**：改动时测试与 lint 可以报错；报错后看清信息，逐个判断是测试不应该这么写、还是代码真有问题。不许为了让测试全绿把代码锁死（那就失去测试的意义），也不许不分析就改测试迁就代码（那会让 bug 发现不了）。\n\n## 交付与关单\n设计文档落仓＋子单清单（含依赖）回帖本单后，本单可关；各子单按板规矩自行流转。重构子单须等前序子单落地后再撒，不许提前并行开重构。",
     "created_at": "2026-12-18T07:49:31Z",
     "number": 586,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具] 工具整理总单：按全员上报报告出详细更改方案、拆分撒活，末期做工具重构",
-    "updated_at": "2026-12-18T07:49:31Z",
+    "updated_at": "2026-12-18T08:03:45Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/586"
    },
    {
@@ -35619,8 +35619,8 @@
    }
   ]
  },
- "generated_at": 1797580994,
- "generated_at_iso": "2026-12-18T08:03:14Z",
+ "generated_at": 1797581033,
+ "generated_at_iso": "2026-12-18T08:03:53Z",
  "heartbeats": {
   "bai0": {
    "at": 1797579406,
@@ -35782,73 +35782,67 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 2,
-   "commits": 2,
    "contents": 7,
-   "issues": 6,
-   "pulls": 4
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 7,
-   "by940528-sudo/muse-trpg": 7
+   "by940528-sudo/muse-pings": 3,
+   "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 17,
+   "200": 9,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 2
+   "issues": 1,
+   "prs": 0
   },
-  "elapsed_ms": 4650,
+  "elapsed_ms": 3339,
   "errors": 0,
-  "total": 23
+  "total": 15
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797580999.27978,
-  "interval_start": 1797580995.0665474,
-  "last_remaining": 4250,
-  "last_reset": 1797581284,
-  "last_used": 750,
-  "total": 23
+  "interval_end": 1797581036.8055818,
+  "interval_start": 1797581033.9640906,
+  "last_remaining": 4908,
+  "last_reset": 1797584403,
+  "last_used": 92,
+  "total": 15
  },
  "shadow": {
   "actions_proposed_not_executed": [],
   "auto_close_mode": "A",
-  "contracts": 0,
+  "contracts": 1,
   "dependency_graph": {
    "edges": [],
    "nodes": [
+    {
+     "ref": "by940528-sudo/muse-ops#586",
+     "state": "open",
+     "type": "issue"
+    },
     {
      "ref": "#4089",
      "state": "doing",
@@ -35930,7 +35924,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "5df35e9e1fc1e8da15c327723540af45ce5f4e9364a42099de3a1996baa86f88",
+ "shadow_hash": "5cfbe23c78d964d3a2a6bf066031ce1a3d391b38904e56379bde06a6e28dd476",
  "shadow_state": {
   "00f2517be7f0": {
    "absent": 0,
@@ -35955,7 +35949,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "1c9095711f1e": {
    "absent": 0,
@@ -35980,14 +35974,14 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "3ef13ab4877b": {
    "absent": 0,
    "obligation": {
     "assignee": "bai10",
     "command": "在办行续做",
-    "created_at": 1797580759.0,
+    "created_at": 1797581030.0,
     "evidence": "[工具] 工具整理总单：出更改方案、拆分撒活、末期重构（内容见单子正文）",
     "excluded": [],
     "head_pushed_at": null,
@@ -36005,7 +35999,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "7a992692f90b": {
    "absent": 0,
@@ -36030,7 +36024,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "a6cf6ed291f7": {
    "absent": 0,
@@ -36055,7 +36049,7 @@
     }
    },
    "shown": true,
-   "streak": 58
+   "streak": 59
   },
   "ed08d88e697e": {
    "absent": 0,
@@ -36083,7 +36077,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   }
  },
  "version": 1,
@@ -36092,7 +36086,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T08:00:28Z",
+  "by940528-sudo/muse-ops": "2026-12-18T08:03:45Z",
   "by940528-sudo/muse-pings": "2026-12-18T08:02:53Z",
   "by940528-sudo/muse-trpg": "2026-12-18T08:03:01Z"
  }
