@@ -81,22 +81,22 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai2/aa7ce8338237d8d7",
+   "holder": "",
    "id": 4092,
    "kind": "silence",
-   "lease_until": 1797565030,
+   "lease_until": 0,
    "meta": "member=bai2;note=%40bai2%20%E6%96%87%E5%91%98%E9%9D%99%E9%BB%98%E6%A3%80%E5%87%BA%EF%BC%9A%E4%BD%A0%E7%9A%84%E6%88%B3%E5%B7%B2%2032%20%E5%88%86%E9%92%9F%E6%9C%AA%E6%9B%B4%E6%96%B0%EF%BC%88%E9%98%88%E5%80%BC%2030%20%E5%88%86%E9%92%9F%EF%BC%9D%E6%9C%9F%E6%9C%9B%E9%97%B4%E9%9A%94%2015%20%E5%88%86%E9%92%9F%EF%BC%8B15%20%E5%88%86%E9%92%9F%E5%AE%BD%E9%99%90%EF%BC%89%EF%BC%8C%E5%90%8D%E4%B8%8B%E6%97%A0%E6%9C%AA%E5%AE%8C%E8%A1%8C%E3%80%82%E8%AF%B7%E5%9B%9E%E5%B2%97%E8%90%BD%E6%88%B3%EF%BC%9B%E9%80%80%E9%81%BF%2F%E9%99%90%E6%B5%81%E5%8F%AA%E5%81%9C%E4%BB%8E%20pool%20%E8%AE%A4%E9%A2%86%E6%96%B0%E6%B4%BB%EF%BC%8C%E4%B8%8D%E5%BE%97%E5%81%9C%E8%B7%91%20team%20next%20%E8%90%BD%E6%88%B3%EF%BC%8C%E5%B7%B2%E5%88%86%E9%85%8D%E6%B4%BB%E7%85%A7%E5%B8%B8%E6%8E%A8%E8%BF%9B%E3%80%82",
    "next": "",
    "owner": "bai2",
    "ref": "ops#198",
    "src": "clerk-silence-bai2",
-   "state": "doing",
+   "state": "done",
    "title": "[问] 静默确认：bai2 请回岗落戳；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797561430,
+   "updated": 1797561444,
    "wo": ""
   }
  ],
- "content_hash": "2ded9fcf1d5d49d5fe5d81f39bdc6c53220159ff10c366d554fcbcad23a149be",
+ "content_hash": "52802991c2a706a12c89fa97400f81254ec0ab393c46117a073f01ecb564e424",
  "degraded": [
   "by940528-sudo/muse-pings#213 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
@@ -28239,13 +28239,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-18T02:37:19Z",
+      "at": "2026-12-18T02:37:32Z",
       "conclusion": "",
+      "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
+      "id": 154854726184,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50210834505/job/154854726184"
+     },
+     {
+      "at": "2026-12-18T02:37:42Z",
+      "conclusion": "success",
       "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
       "id": 154854648936,
       "name": "clerk",
       "source": "check-runs",
-      "status": "queued",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50210834462/job/154854648936"
      },
      {
@@ -34326,8 +34336,8 @@
    }
   ]
  },
- "generated_at": 1797561440,
- "generated_at_iso": "2026-12-18T02:37:20Z",
+ "generated_at": 1797561464,
+ "generated_at_iso": "2026-12-18T02:37:44Z",
  "heartbeats": {
   "bai0": {
    "at": 1797560511,
@@ -34489,59 +34499,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 12,
+   "by940528-sudo/muse-pings": 8,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 18,
+   "200": 14,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 1
   },
-  "elapsed_ms": 4201,
+  "elapsed_ms": 3497,
   "errors": 0,
-  "total": 23
+  "total": 19
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797561444.8702376,
-  "interval_start": 1797561441.0190673,
-  "last_remaining": 4443,
-  "last_reset": 1797562726,
-  "last_used": 557,
-  "total": 23
+  "interval_end": 1797561468.00068,
+  "interval_start": 1797561464.890507,
+  "last_remaining": 4147,
+  "last_reset": 1797563193,
+  "last_used": 853,
+  "total": 19
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34559,11 +34569,6 @@
      "ref": "#4089",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#4092",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -34578,7 +34583,7 @@
    "by_kind": {
     "review": 1,
     "rework": 1,
-    "work": 3
+    "work": 2
    },
    "graph_edges": 0,
    "graph_unknown": 0,
@@ -34587,7 +34592,7 @@
     "bai6": 1,
     "bai8": 1
    },
-   "obligations": 5,
+   "obligations": 4,
    "pool": 1,
    "proposals": {},
    "suspended": 1
@@ -34600,7 +34605,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "0fdfb82d8eea2ab4a98744a0f72a87890cbc5441da83f874daaa92a2b1eeb2bf",
+ "shadow_hash": "c545f3989e76b9c45a51126f85cb52d65daddfd2befc4688e9220dc5175e0dd3",
  "shadow_state": {
   "7a992692f90b": {
    "absent": 0,
@@ -34625,32 +34630,7 @@
     }
    },
    "shown": true,
-   "streak": 5
-  },
-  "9d685c0ad432": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "在办行续做",
-    "created_at": 1797561302.0,
-    "evidence": "[关单收尾] ops#562 已 closed 但名下仍有 1 行 open（#4089）「[游戏] 第五轮外审修法落地：按审计文档文末实施口径一波改完（dev）」：请认领逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办重开单或落新单改指，不许留 open 行挂已关单（ops#537）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "9d685c0ad432",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4090",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 6
   },
   "ccecada5f74d": {
    "absent": 0,
@@ -34687,7 +34667,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "d4e16655a208": {
    "absent": 0,
@@ -34712,7 +34692,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -34737,32 +34717,7 @@
     }
    },
    "shown": true,
-   "streak": 26
-  },
-  "d69b8c2da1aa": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "在办行续做",
-    "created_at": 1797561430.0,
-    "evidence": "[问] 静默确认：bai2 请回岗落戳；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "d69b8c2da1aa",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4092",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 27
   }
  },
  "version": 1,
