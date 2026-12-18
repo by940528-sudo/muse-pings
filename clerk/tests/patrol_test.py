@@ -255,7 +255,7 @@ class StaleEntityRowTest(unittest.TestCase):
                        "entity_kind": "pr",
                        "entity_updated_at": NOW - 5 * 3600,
                        "entity_title": "久未更新的 PR",
-                       "waiting_on": f"{ref} 超 3 小时",
+                       "waiting_on": f"{ref} 超 2 小时",
                        "since": NOW - 5 * 3600,
                        "action": "定位工具问题"} for ref in refs]}
         payload.update(kw)
@@ -361,7 +361,7 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
     def _stale_finding(self):
         return {"category": "stale_unblocked", "row_id": 7,
                 "owner": "bai6", "ref": "ops#537",
-                "waiting_on": "#7 无未满足前置超 3 小时未动",
+                "waiting_on": "#7 无未满足前置超 2 小时未动",
                 "since": NOW - 4 * 3600, "action": "认领推进"}
 
     def test_closed_issue_row_add_exists_close(self):
