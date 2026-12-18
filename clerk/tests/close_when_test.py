@@ -137,7 +137,7 @@ class ALevelTest(unittest.TestCase):
         self.assertEqual(kinds(self.plan(e, ready)), ["close-issue"])
         # 开关 B 档降提议同口径：ready norow 不挡提议生成
         self.assertEqual(kinds(self.plan(e, ready, mode="B")),
-                         ["b-proposal", "b-proposal-row"])
+                         ["b-proposal"])  # ops#592 双写：评论＋落行同动作
         doing = [dict(ready[0], state="doing", owner="bai1")]
         self.assertEqual(self.plan(e, doing), [])
 
@@ -161,7 +161,7 @@ class ALevelTest(unittest.TestCase):
         e = ev([issue(706)], comments={"706": []},
                merged={"muse-trpg": [merged_pr()]})
         a = self.plan(e, mode="B")
-        self.assertEqual(kinds(a), ["b-proposal", "b-proposal-row"])
+        self.assertEqual(kinds(a), ["b-proposal"])  # ops#592 双写：评论＋落行同动作
         self.assertIn("/close", a[0]["comment"]["body"])
         self.assertIn("close-when", a[0]["comment"]["key"])
 
@@ -175,7 +175,7 @@ class BLevelTest(unittest.TestCase):
                merged={"muse-pings": [merged_pr(
                    n=50, base_ref="main", body="Closes by940528-sudo/muse-ops#710")]})
         a = self.plan(e)
-        self.assertEqual(kinds(a), ["b-proposal", "b-proposal-row"])
+        self.assertEqual(kinds(a), ["b-proposal"])  # ops#592 双写：评论＋落行同动作
         body = a[0]["comment"]["body"]
         self.assertIn("linked-merged-pr", body)
         self.assertIn("/hold", body)
@@ -239,7 +239,7 @@ class BLevelTest(unittest.TestCase):
                   "ref": "ops#715", "kind": "check",
                   "src": "ops-issue-norow-715", "blocked_by": []}]
         self.assertEqual(kinds(self.plan(e, ready)),
-                         ["b-proposal", "b-proposal-row"])
+                         ["b-proposal"])  # ops#592 双写：评论＋落行同动作
         doing = [dict(ready[0], state="doing", owner="bai1")]
         self.assertEqual(self.plan(e, doing), [])
 
@@ -337,7 +337,10 @@ class ProposalRowSyncTest(unittest.TestCase):
                merged={"muse-pings": [merged_pr(
                    n=50, base_ref="main", body="Closes by940528-sudo/muse-ops#710")]})
         a = self.plan(e)
-        row = [x for x in a if x["kind"] == "b-proposal-row"][0]["row"]
+        # ops#592 双写：提议评论与 pool 行同动作同生
+        self.assertEqual(kinds(a), ["b-proposal"])
+        self.assertIn("comment", a[0])
+        row = a[0]["row"]
         self.assertEqual(row["owner"], "pool")
         self.assertEqual(row["src"], "b-proposal-710")
         self.assertEqual(row["ref"], "ops#710")
