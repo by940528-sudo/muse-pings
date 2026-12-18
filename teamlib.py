@@ -1505,6 +1505,64 @@ def normalize_ref(ref):
     return f"{pr[0]}#{pr[1]}"
 
 
+# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ----------
+# PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
+# 锚定的「单：」声明。derive.pr_linked_issues（待关/B 级提议）、
+# clerk ghsource.linked_issue_numbers（机械关单同仓口径）、
+# clerk_actions 轮次账落点、bookkeep 首部区判据共用本节，不许各写
+# 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
+# 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删
+# （ops#305），扩认的只是锚定声明，不是顺带提及。
+HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声明所在）
+
+_HEAD_SINGLE_RE = re.compile(
+    r"(?:^|[｜|])\s*单\s*[:：]\s*"
+    r"(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)#|#)?(?P<num>\d+)\b")
+
+
+def repo_full_name(token):
+    """仓全名/短名/旧别名 -> 仓全名（muse-ops）；注册表外返回 None。"""
+    short = _REPO_TOKEN.get(str(token or "").lower())
+    return REPO_FULL[short] if short else None
+
+
+def head_decl_lines(body, limit=HEAD_DECL_LINES):
+    """正文首部区非空行 -> [(原行号, 行文本)]，至多 limit 行。"""
+    out = []
+    for i, line in enumerate((body or "").splitlines()):
+        if line.strip():
+            out.append((i, line.strip()))
+            if len(out) >= limit:
+                break
+    return out
+
+
+def parse_head_single_declaration(body):
+    """首部锚定「单：」声明 -> (repo_full_or_None, 号) 或 None。
+
+    形态：单：owner/repo#N（原样）／单：<仓全名或短名>#N（注册表
+    归一为 ACCOUNT_LOGIN/仓全名，注册表外仓名不认、继续找下一行）／
+    单：#N／单：N（repo=None，同仓写法由调用方按 PR 所在仓补）。
+    尾随括注（如「（板行 4144，…）」）不影响认读；只取首个声明；
+    状态块行（> 开头）整行跳过。"""
+    for _i, line in head_decl_lines(body):
+        if line.startswith(">"):
+            continue
+        m = _HEAD_SINGLE_RE.search(line)
+        if not m:
+            continue
+        repo, num = m.group("repo"), int(m.group("num"))
+        if not repo:
+            return None, num
+        if "/" in repo:
+            return repo, num
+        full = repo_full_name(repo)
+        if full:
+            return f"{ACCOUNT_LOGIN}/{full}", num
+        # 注册表外仓名：不是可认声明，继续扫首部其余行
+    return None
+
+
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
 
 _STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
