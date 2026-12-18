@@ -2121,6 +2121,107 @@ def pr_linked_issues(pr):
     return out
 
 
+def board_done_substantive(row):
+    """行是否计入「待关」判读的实质行集（判据单点，
+    by940528-sudo/muse-ops#574）：巡查机制行（自带自动收尾
+    生命周期）、文员静默行（ref 借挂，#557 同口径）永不计；
+    文员自建待判行（b-proposal 提议行、无板行检出行、origin
+    检查行）未认领（ready/done）不计——否则自家 check 行挡死
+    待关或冒充实质行触发；已认领（doing）说明有人接手判读，
+    计入且其未终结态挡待关，留认领者收口。src 形态与
+    clerk_predicates.is_b_proposal_row/is_norow_check_row 同形
+    内联（本模块零依赖 clerk，同 b_level_proposals 先例）。"""
+    row = row or {}
+    if teamlib.is_patrol_row(row) or teamlib.is_silence_row(row):
+        return False
+    src = row.get("src") or ""
+    if (src.startswith("b-proposal-")
+            or (row.get("kind") == "check"
+                and re.fullmatch(r"ops-issue-norow-\d+", src))
+            or src.startswith("origin-check:")):
+        return row.get("state") == "doing"
+    return True
+
+
+def pending_close_verdicts(facts, board, archived_rows=()):
+    """「待关」判据唯一正本（by940528-sudo/muse-ops#574，用户
+    2026-12-18 亲点补 PR 一维）：open 单名下实质板行（活板＋
+    归档，board_done_substantive）至少一行且全部终结
+    （teamlib.dependency_terminal），且没有未合的显式关联 PR
+    （pr_linked_issues 现行解析，不另造关联口径），才算待关。
+    行 done 只代表「活已交」，关联 PR 未合（state=open）时活
+    仍以 PR 形态在途——面板不标待关、文员不直关（实证
+    muse-ops#571 被直关时其修法 PR 尚 open）；PR 合入或关闭
+    后单子重新进入判读，满足条件即待关。常驻/总单/档案形态
+    （teamlib.is_standing_title）与正文带常设锚点标记
+    （teamlib.is_standing_anchor，by940528-sudo/muse-ops#607）
+    不算待关——文员 plan_board_done_close 同口径复核，两处
+    豁免一致，面板 pending_close 不与直关判据漂移。
+
+    面板与文员共用本推导，不许两边各写一份：文员
+    plan_board_done_close 直接消费本函数结果直关；world
+    快照经 derive() 输出 pending_close 字段供面板读同一份
+    数据推导（面板前端改读该字段前，其自算标签仍可能漂移，
+    见 ops#574 交件帖未决点）。
+
+    返回 {全称 ref: {ref, pending_close, row_ids,
+    linked_prs, open_linked_prs}}，只含实质行全终结的 open
+    单（行未全终结/无实质行不入表）；pending_close=False
+    即被未合关联 PR 挡住，open_linked_prs 列挡关的 PR 全称
+    ref。facts 形态同 derive() 输入（prs 带 repo 全称/state/
+    merged_at/title/body，issues 带 repo 全称/number/state/
+    title/body）；事实面不全（某仓快照 error）时调用方须先挡，
+    本函数只判读已给事实。"""
+    fx = Facts(facts)
+    rows_by_ref = {}
+    seen_ids = set()
+    for r in list(board or ()) + list(archived_rows or ()):
+        if r.get("id") in seen_ids:
+            continue  # 活板与归档同 id 只计一次（归档迁移竞态）
+        seen_ids.add(r.get("id"))
+        ref = teamlib.normalize_ref(r.get("ref") or "")
+        if ref and board_done_substantive(r):
+            rows_by_ref.setdefault(ref, []).append(r)
+    linked_by_issue = {}
+    for (repo, num), pr in sorted(
+            fx.prs.items(),
+            key=lambda kv: (str(kv[0][0]), kv[0][1] or 0)):
+        for ref in pr_linked_issues({**pr, "repo": repo}):
+            linked_by_issue.setdefault(ref, []).append(
+                {**pr, "repo": repo, "number": num})
+    out = {}
+    for (repo, num), issue in sorted(
+            fx.issues.items(),
+            key=lambda kv: (str(kv[0][0]), kv[0][1] or 0)):
+        if issue.get("state") != "open":
+            continue
+        if teamlib.is_standing_title(issue.get("title") or ""):
+            continue
+        if teamlib.is_standing_anchor(issue.get("body") or ""):
+            continue
+        ref = f"{repo}#{num}"
+        issue_rows = sorted(
+            rows_by_ref.get(teamlib.normalize_ref(ref)) or (),
+            key=lambda r: r.get("id") or 0)
+        if not issue_rows or any(
+                not teamlib.dependency_terminal(r)
+                for r in issue_rows):
+            continue
+        linked = linked_by_issue.get(ref) or []
+        open_linked = [f"{p['repo']}#{p['number']}" for p in linked
+                       if p.get("state") == "open"
+                       and not p.get("merged_at")]
+        out[ref] = {
+            "ref": ref,
+            "pending_close": not open_linked,
+            "row_ids": [r.get("id") for r in issue_rows],
+            "linked_prs": [f"{p['repo']}#{p['number']}"
+                           for p in linked],
+            "open_linked_prs": open_linked,
+        }
+    return out
+
+
 def open_linked_prs(prs, issue_ref):
     """显式关联 issue_ref 且未终结（open 未合入）的 PR 短 ref 列表。
 
@@ -2453,6 +2554,13 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
     return {"obligations": present, "inbox": inbox, "pool": pool,
             "suspended": [o for o in present if o["suspended"]],
             "relay": relay, "actions": actions, "proposals": proposals,
+            # 待关判据数据推导（ops#574）：与文员直关共用
+            # pending_close_verdicts 单点，面板读本字段标「待关」
+            # 不再自算。注：本面 board 只有活板行，归档行不在
+            # world 快照内——名下行全已归档的单不在本表，面板
+            # 不得据本表缺席反推「非待关」以外的结论；文员面
+            # 带归档行判读为全集。
+            "pending_close": pending_close_verdicts(facts, board),
             "dependency_graph": graph,
             "metrics": metrics,
             "notes": notes, "state": state}
