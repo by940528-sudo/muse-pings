@@ -33,7 +33,7 @@ import teamlib  # noqa: E402,F401
 import xrepos  # noqa: E402,F401
 from clerk_predicates import (  # noqa: E402,F401
     PREFIX, JST, MECH_RE, T1_SEC,
-    MACHINE_RE, SIGNER_RE, _SIGNER_PREFIX_RE, VERDICT_REST_RE,
+    MACHINE_RE, _MACHINE_TOKEN, SIGNER_RE, _SIGNER_PREFIX_RE, VERDICT_REST_RE,
     BLOCKED_OBJ_RE, DURATION_RE, clean_body, find_command,
     has_command, REPO_ALIASES, _CROSS_REF_RE, _BOARD_ROW_RE,
     _INLINE_CODE_RE, cross_ref_lint, parse_verdict, log,
@@ -62,6 +62,8 @@ from clerk_predicates import (  # noqa: E402,F401
     _escalation_hit, _escalation_covered, USER_MENTION_T0, _USER_MENTION_RE,
     _AGENT_SIGNER_RE, _MACHINE_POST_MARKS, user_mention_targets, _B_PROPOSAL_MARKER_RE,
     _close_facts, _proposal_records, parse_handoff, _pr_closed_now,
+    _ESCALATION_QUOTED_RE, _escalation_clean, _ESCALATION_CLOSURE_RE,
+    _ESCALATION_NEW_MATTER_RE, _CITED_ROW_RE, _escalation_self_closure,
     ORIGIN_CHECK_T0, ORIGIN_CHECK_GRACE_SEC, ORIGIN_DERIVED_RE, _ORIGIN_VALUE_RE, _WO_HEAD_RE, origin_missing,
 )
 from clerk_actions import (  # noqa: E402,F401
@@ -75,6 +77,8 @@ from clerk_actions import (  # noqa: E402,F401
     plan_bookkeep_scan, plan_xrepo_verdict_rows,
     plan_xrepo_rounds, plan_xrepo_ci_rows, plan_review_dedup, plan_xrepo_reconcile,
     plan_ops_issue_coverage, plan_origin_check_scan, _escalation_action, plan_comment_escalation, plan_ops_comment_escalation,
+    full_scan_succeeded, _prev_full_scan_at, double_write_action,
+    pr_decide_parties, plan_merged_verdict_audit, _board_done_substantive,
     _user_mention_action, plan_user_mention_event, plan_user_mention_scan, plan_close_when, plan_decide_default,
     plan_handoff, plan_board_done_close, emit, apply_shadow,
 )

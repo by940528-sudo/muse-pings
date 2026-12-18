@@ -6,11 +6,11 @@
 发布快照，不判读义务。输出 facts 形状与 derive.py 文件头接口一致：
 
   facts = {"prs": [...], "issues": [...], "branches": [...]}
-  board = [板行 dict]（teamlib 解析形状）
+  board = [板行 dict]（facts 解析形状）
   heartbeats = {代号: {at, used_pct, quota_rem, ...}}（戳解析形状）
 
 三条取数路（设计 §3.2）：
-1. REST 增量：协作仓清单只读 teamlib.REPO_REGISTRY 单一正本
+1. REST 增量：协作仓清单只读 facts.REPO_REGISTRY 单一正本
    （by940528-sudo/muse-ops#271 收口方向，不在本模块写死仓名，
    新仓登记注册表即自动纳入）。每仓以 updated_at 水位增量拉
    issues 列表（含 PR 条目，state=all），与上一份快照按
@@ -27,7 +27,7 @@
    不算未齐，否则水位被永久压住、每轮重补全部已合 PR。
 2. git 读板与戳：board/（main）与 stamps/（stamps 孤儿分支）
    经 git fetch + ls-tree + cat-file --batch 批量读，零 REST；
-   解析复用 teamlib.parse_board_checked / parse_stamp 唯一实现。
+   解析复用 facts.parse_board_checked / parse_stamp 唯一实现。
 3. CI 检查事实（by940528-sudo/muse-ops#312 check_green 全量）：
    开放 PR 每轮刷新 check-runs 精确读数（CI 完成不必然 bump PR
    updated_at，增量水位圈不住，故不走变更补取；REST 计量单列
@@ -72,7 +72,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ghread  # noqa: E402  verdict 判读唯一入口（转调 clerk）
-import teamlib  # noqa: E402  仓注册表/板/戳解析唯一正本
+import facts  # noqa: E402  仓注册表/板/戳解析唯一正本
 
 OWNER = "by940528-sudo"
 SNAPSHOT_VERSION = 1
@@ -131,10 +131,10 @@ class RestMeter:
 
 
 def repo_fulls(owner=OWNER):
-    """协作仓全名清单：只派生自 teamlib.REPO_REGISTRY（单一正本），
+    """协作仓全名清单：只派生自 facts.REPO_REGISTRY（单一正本），
     本模块不写死任何仓名。"""
     return [f"{owner}/{name}" for name, _short, _base
-            in teamlib.REPO_REGISTRY]
+            in facts.REPO_REGISTRY]
 
 
 # ---------------------------------------------------------------- REST 增量
@@ -146,15 +146,15 @@ def _iso(epoch):
 
 def _author_prefix(text):
     """标题/评论首 [baiX] 署名前缀 -> 作者代号；认不出返回 None。
-    身份识别正本 teamlib（muse-ops#500 裁定四），此处只转调。"""
-    return teamlib.author_prefix(text)
+    身份识别正本 facts（muse-ops#500 裁定四），此处只转调。"""
+    return facts.author_prefix(text)
 
 
 def _author(item):
     """作者代号：标题首署名 -> 正文 Agent 行 -> 未知空值。
     禁止回退共享 login（muse-ops#500 裁定四：login 分不出
     成员，回退即把身份未知冒充已知、污染 excluded）。"""
-    return teamlib.author_identity(item.get("title") or "",
+    return facts.author_identity(item.get("title") or "",
                                    item.get("body") or "")
 
 
@@ -326,7 +326,7 @@ def _supplement_pr(meter, pr, degraded):
             # verdict 同一身份口径、禁回退共享 login。解冲突
             # 推头者与作者不同人时靠此键进复核 excluded，标题
             # 自由文本不再是唯一记载。认不出留空（未知不排除）。
-            by, board_row = teamlib.identity_clues(
+            by, board_row = facts.identity_clues(
                 commit.get("message") or "")
             pr["head_pusher"] = by
             if board_row is not None and not by:
@@ -368,7 +368,7 @@ def _supplement_pr(meter, pr, degraded):
             # verdict（署名/Agent 行/板行号反查，禁回退 login），
             # 作者/时序核在 derive.rework_done_signal。
             if ghread.parse_rework_done(c.get("body") or ""):
-                by, board_row = teamlib.identity_clues(
+                by, board_row = facts.identity_clues(
                     c.get("body") or "")
                 entry = {"by": by,
                          "at": c.get("created_at") or ""}
@@ -381,7 +381,7 @@ def _supplement_pr(meter, pr, degraded):
                 # Agent 行 -> 板行号反查 owner（assemble 读板后
                 # 补齐，此处先带 board_row 线索）-> 未知空值；
                 # 禁回退共享 login。
-                by, board_row = teamlib.identity_clues(
+                by, board_row = facts.identity_clues(
                     c.get("body") or "")
                 entry = {"value": v["action"],
                          "head_sha": v.get("sha") or "",
@@ -836,13 +836,13 @@ def _read_tree_files(run, ref, prefix, degraded, label):
 
 
 def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
-    """git 读活板：fetch 后批量读 board/*.tsv，teamlib 解析。
+    """git 读活板：fetch 后批量读 board/*.tsv，facts 解析。
     返回 (rows, degraded)；坏行进 degraded 不炸全板。"""
     run = runner or _git_runner(repo_root)
     degraded = []
     if fetch:
         branch = ref.split("/", 1)[1] if "/" in ref else ref
-        rc, _ = run(teamlib.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
+        rc, _ = run(facts.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
         if rc != 0:
             degraded.append(f"活板 fetch origin {branch} 失败（rc={rc}），"
                             f"按本地 {ref} 读")
@@ -851,7 +851,7 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     for path in sorted(files):
         if not path.endswith(".tsv"):
             continue
-        parsed, bad = teamlib.parse_board_checked(files[path])
+        parsed, bad = facts.parse_board_checked(files[path])
         rows += parsed
         for line in bad:
             degraded.append(f"活板坏行 {path}: {line[:80]}")
@@ -860,14 +860,14 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
 
 
 def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
-    """git 读心跳戳：stamps 孤儿分支 stamps/*.txt，teamlib 解析。
+    """git 读心跳戳：stamps 孤儿分支 stamps/*.txt，facts 解析。
     返回 (heartbeats, degraded)，heartbeats 形状
     {代号: {at, used_pct, quota_rem, reset_at, brief_ver, ...}}。"""
     run = runner or _git_runner(repo_root)
     degraded = []
     if fetch:
         branch = ref.split("/", 1)[1] if "/" in ref else ref
-        rc, _ = run(teamlib.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
+        rc, _ = run(facts.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
         if rc != 0:
             degraded.append(f"戳 fetch origin {branch} 失败（rc={rc}），"
                             f"按本地 {ref} 读")
@@ -877,7 +877,7 @@ def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
         if not path.endswith(".txt"):
             continue
         member = os.path.basename(path)[:-len(".txt")]
-        st = teamlib.parse_stamp(files[path])
+        st = facts.parse_stamp(files[path])
         if st is None:
             degraded.append(f"戳文件 {path} 解析不出戳")
             continue
@@ -933,7 +933,7 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
             if row_id is None or v.get("by"):
                 continue
             owner = owners.get(row_id) or ""
-            if re.fullmatch(teamlib.MEMBER_SHAPE, owner):
+            if re.fullmatch(facts.MEMBER_SHAPE, owner):
                 v["by"] = owner
             else:
                 degraded.append(
@@ -946,7 +946,7 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
             if row_id is None or e.get("by"):
                 continue
             owner = owners.get(row_id) or ""
-            if re.fullmatch(teamlib.MEMBER_SHAPE, owner):
+            if re.fullmatch(facts.MEMBER_SHAPE, owner):
                 e["by"] = owner
             else:
                 degraded.append(
@@ -957,7 +957,7 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
         row_id = pr.pop("head_pusher_board_row", None)
         if row_id is not None and not pr.get("head_pusher"):
             owner = owners.get(row_id) or ""
-            if re.fullmatch(teamlib.MEMBER_SHAPE, owner):
+            if re.fullmatch(facts.MEMBER_SHAPE, owner):
                 pr["head_pusher"] = owner
             else:
                 degraded.append(
@@ -972,9 +972,9 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     snap["content_hash"] = content_hash(snap)
     # 新鲜度三元组与快照标识随快照发布（ops#589）：消费方
     # （门铃/next）以同一标识判同快照，不各拼时刻。
-    snap["freshness"] = teamlib.freshness(
-        now, "world", now, teamlib.WORLD_FRESH_SEC)
-    snap["snapshot_id"] = teamlib.snapshot_id(
+    snap["freshness"] = facts.freshness(
+        now, "world", now, facts.WORLD_FRESH_SEC)
+    snap["snapshot_id"] = facts.snapshot_id(
         "world", now, snap["content_hash"])
     return snap
 
@@ -1030,7 +1030,7 @@ def publish_world_branch(repo_root, snapshot, branch="world",
     degraded = []
     h = snapshot.get("content_hash") or content_hash(snapshot)
     if push:
-        run(teamlib.fetch_args(branch))  # 显式 refspec 防冻结；分支不存在时失败无妨
+        run(facts.fetch_args(branch))  # 显式 refspec 防冻结；分支不存在时失败无妨
     parent = ""
     for ref in (f"origin/{branch}", f"refs/heads/{branch}"):
         rc, out = run(["rev-parse", "--verify", "-q", ref])

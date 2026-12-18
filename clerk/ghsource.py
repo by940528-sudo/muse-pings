@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bookkeep  # noqa: E402  首部区/状态块判据唯一正本（PR #43 返工 B1/B4）
-import teamlib  # noqa: E402  首部「单：」声明解析单点（ops#574）
+import facts  # noqa: E402  首部「单：」声明解析单点（ops#574）
 
 
 def linked_issue_numbers(body):
@@ -33,9 +33,9 @@ def linked_issue_numbers(body):
     enrich_payload（本仓事件富化）与 xrepos 跨仓对账共用本函数。"""
     nums = [int(x) for x in re.findall(
         r"(?:closes|fixes|resolves)\s+#(\d+)", body or "", re.I)]
-    # 首部「单：」声明解析单点 teamlib（ops#574 板行 4175）：本函数
+    # 首部「单：」声明解析单点 facts（ops#574 板行 4175）：本函数
     # 只收同仓写法（repo=None），带仓写法不冒充同仓单号。
-    decl = teamlib.parse_head_single_declaration(body)
+    decl = facts.parse_head_single_declaration(body)
     if decl and decl[0] is None:
         nums.append(decl[1])
     return list(dict.fromkeys(nums))

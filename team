@@ -288,6 +288,7 @@ if __name__ == "__main__":
             os.path.expanduser("~/workspace/team-pilot/pings-work")))
     if _snap_rc is not None:
         sys.exit(_snap_rc)
+import facts
 import team_transport as transport
 import teamlib
 import wakebrief
@@ -499,89 +500,21 @@ STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自�
 
 
 def read_state():
-    """经 git fetch 拉全分片目录，本地拼表。
-    返回 (rows, stamps, shas, stamp_meta)：shas 为 {仓内路径: blob sha}，
-    CAS 写靠它；stamps 为 {代号: epoch}；stamp_meta 为
-    {代号: {used_pct, quota_rem, reset_at}}（戳内三数，未写则缺键）。零 REST。"""
-    ensure_clone()
-    del LAST_BAD_FILES[:]
-    _t0 = time.time()
-    # 显式 refspec 拉 main+stamps（单分支克隆裸 fetch 不更新
-    # origin/stamps，见 teamlib.fetch_refspec）；stamps 分支尚不存在
-    # （迁移前）时退回只拉 main，下方 ls-tree 回退照常。
-    if git(*teamlib.fetch_args("main", STAMPS_BRANCH),
-           check=False).returncode != 0:
-        git(*teamlib.fetch_args("main"))
-    _t1 = time.time()
-    tree = git("ls-tree", "-r", "origin/main").stdout.splitlines()
-    _t2 = time.time()
-    shas, paths = {}, []
-    for line in tree:
-        meta, path = line.split("\t", 1)
-        parts = meta.split()
-        if len(parts) >= 3 and parts[1] == "blob":
-            shas[path] = parts[2]
-            paths.append(path)
-    rows, stamps, stamp_meta = [], {}, {}
+    """板面只读快照（唯一读法 facts.read_board_state，R2 事实层）：
+    返回 (rows, stamps, shas, stamp_meta)；坏文件/归档 id/戳 meta
+    同步进模块全局供呈现与判读取数。零 REST。"""
+    state = facts.read_board_state(CLONE)
+    LAST_BAD_FILES[:] = state["bad_files"]
     ARCHIVED_IDS.clear()
-    # 戳读 stamps 孤儿分支（Q2）：ls-tree origin/stamps 取戳路径清单；
-    # 分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅迁移过渡，
-    # 分支建成后此回退永不触发）。
-    stamp_paths, stamp_ref = [], "origin/stamps"
-    _st = git("ls-tree", "-r", "origin/stamps", check=False)
-    if _st.returncode == 0 and _st.stdout.strip():
-        for line in _st.stdout.splitlines():
-            _meta, _p = line.split("\t", 1)
-            if _p.startswith("stamps/") and _p.endswith(".txt"):
-                stamp_paths.append(_p)
-    else:
-        stamp_ref = "origin/main"
-        stamp_paths = [p for p in paths
-                       if p.startswith("stamps/") and p.endswith(".txt")]
-    for path in paths:
-        if path.startswith("board-archive/") and path.endswith(".tsv"):
-            stem = path[len("board-archive/"):-len(".tsv")]
-            if stem.isdigit():
-                ARCHIVED_IDS.add(int(stem))
-    # 读路（评审第四节便宜事 1）：fetch 后 reset --hard 到 origin/main，
-    # 直接读盘——旧路 per-file `git show` 在本机实测约 44ms/文件、340 个
-    # 板+戳文件约 15 秒/次，是写板慢的主导项（2026-12-10 实测，见
-    # ops #27 批次 4 帖）。reset 失败才回退 git show。
-    disk_ok = git("reset", "--hard", "-q", "origin/main",
-                  check=False).returncode == 0
-
-    def _read(path):
-        if disk_ok:
-            try:
-                with open(os.path.join(CLONE, path), encoding="utf-8") as f:
-                    return f.read()
-            except OSError:
-                pass
-        return git("show", f"origin/main:{path}", check=False).stdout
-
-    for path in paths:
-        if path.startswith("board/") and path.endswith(".tsv"):
-            text = _read(path)
-            got, bad = teamlib.parse_board_checked(text)
-            rows.extend(got)
-            if bad:
-                LAST_BAD_FILES.append(path)  # 坏文件跳过并记录，不炸全板（评审 §3-1）
-    # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset --hard 只对
-    # main 工作区，戳不在 main 工作区里）。
-    for path in stamp_paths:
-        text = git("show", f"{stamp_ref}:{path}", check=False).stdout
-        ts, meta = parse_stamp(text)
-        if ts:
-            who = path[len("stamps/"):-len(".txt")]
-            stamps[who] = ts
-            stamp_meta[who] = meta
-    rows.sort(key=lambda r: r["id"])
-    log_rest(f"read_state files={len(paths)} fetch={int((_t1 - _t0) * 1000)}ms "
-             f"tree={int((_t2 - _t1) * 1000)}ms read={int((time.time() - _t2) * 1000)}ms "
-             f"mode={'disk' if disk_ok else 'show'} bad={len(LAST_BAD_FILES)}")
+    ARCHIVED_IDS.update(state["archived_ids"])
     STAMP_META.clear()
-    STAMP_META.update(stamp_meta)
-    return rows, stamps, shas, stamp_meta
+    STAMP_META.update(state["stamp_meta"])
+    _t = state["timings"]
+    log_rest(f"read_state files={len(state['shas'])} fetch={_t['fetch']}ms "
+             f"tree={_t['tree']}ms read={_t['read']}ms "
+             f"mode={_t['mode']} bad={len(LAST_BAD_FILES)}")
+    return (state["rows"], state["stamps"], state["shas"],
+            state["stamp_meta"])
 
 
 def fresh_stamps_snapshot():
@@ -5708,7 +5641,20 @@ def _cli_guard(argv):
         print(__doc__)
         return 0, [], {}
     if cmd not in _COMMAND_FLAGS:
-        return None, args, {}  # 未知命令走既有 unknown command 路
+        # 未知命令走既有 unknown command 路；但全局 flag（--as 等）
+        # 仍须抽出，否则 bai0 身份门先于命令判定打印整段 help，
+        # unknown command 永不可达（selfcheck 探针实证）。
+        globals_ = {}
+        j = 0
+        while j < len(args):
+            name, eq, val = args[j].partition("=")
+            if name in _GLOBAL_VALUE_FLAGS and (eq or j + 1 < len(args)):
+                globals_[_GLOBAL_VALUE_FLAGS[name]] = \
+                    val if eq else args[j + 1]
+                j += 1 if eq else 2
+            else:
+                j += 1
+        return None, args, globals_
     value_flags, bool_flags = _COMMAND_FLAGS[cmd]
     out, globals_ = [], {}
     j = 0

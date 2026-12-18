@@ -1,29 +1,15 @@
 #!/usr/bin/env python3
-"""teamlib — team 与 clerk 的共享库（ops #27 外部评审第五节）。
+"""teamlib — 判据层共享库（ops#610 R2 分层后定位）。
 
-为什么存在：team 与 clerk.py 各有一套板行／戳／ref／额度逻辑，返回形状
-已经分歧（blocked_by 一边是整数一边是字符串、戳一边元组一边字典），
-补丁越打越散。本库是唯一正本：Row 解析与序列化、ref、戳、额度线、
-load、审查判定、常量，两边都只 import，不许再各写一份。
+事实解析与形状（板行/meta/戳/ref/仓注册表/成员身份/新鲜度形状）
+的唯一正本在 facts.py（事实层）；本模块只装判据：义务/评审/租约/
+配额/关单/巡查等判读单点，判据内部复用 facts 形状。下层不依赖
+上层：facts 不 import 本模块，事实层模块不再为解析上行依赖判据层。
 
-板行列（向后兼容，旧行缺列视为空）：
-  id owner state blocked_by lease_until gen ref title updated
-  kind src due holder meta branch next wo
-- kind：work｜review｜ask｜veto｜silence｜check｜decide（状态机只认列，不认标题；
-  decide＝决断池行：当事人 meta.parties＋发起人 src 回避、due 到期默认 meta.default）
-- src：来源／请求人（代号或来源评论 id，幂等判据用）
-- due：到期时刻 epoch（ask、等待、否决窗统一用它）
-- holder：会话锁（代号/会话 id），空＝旧行未锁
-- meta：k=v;k=v（值百分号编码），如 default、tier、chain、head、stale
-- branch／next／wo（ops#261 Phase 0）：在办分支／下一步一句话／工单
-  ref（如 ops#261），本人用 team note 写、next 呈现；只做交接现状，
-  不进状态机判据
-标题只做展示；去重、到期、状态机全部用列。
-
-ref 统一为 <仓短名>#<号>（trpg#101、ops#27、pings#3）：GitHub 同仓内
-issue 与 PR 共用编号空间，号即唯一定位线程。存量旧式（pr-N、issue-N、
-<仓名>-pr-N 等）在读入时规范化；不带前缀的一律按 trpg（team 旧约）。
-匹配只比规范化后的全等，不再「两式任一」。
+下方 from facts import 是判据层内部复用＋存量上层调用点
+（team/derive/clerk/呈现层 teamlib.<事实符号>）的过渡面：定义只在
+facts 一处；上层调用点按 R3/R5/R6 各段迁移到 facts.<符号>，
+R7 以 grep 清零验收，本件不跨段改在飞 PR 同段文件。
 """
 import calendar
 import json
@@ -33,110 +19,22 @@ import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 
-JST = timezone(timedelta(hours=9))
-
-# 静态名单只作 presence 展示基线，不作任何身份门或成员回退：
-# 人员集合的正本是 derive_members 现算（戳持有者 ∪ 板行 owner），
-# 代号合法性看 MEMBER_SHAPE 形状——新人形状合法即准入，不靠往本
-# 名单里补名（2026-12-11 用户裁定改推导；ops#193 定形状准入）。
-MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
-           "bai7", "bai8", "bai9")  # 基线停更不挡人：bai10 起靠戳现算入集
-VALID_OWNERS = MEMBERS + ("pool",)
-# 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，
-# 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量，
-# 不许各处再写一份编号段）。
-MEMBER_SHAPE = r"bai\d+"
-ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
-
-# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队
-# 共用 GitHub 账号，login 分不出成员，禁止回退 login 冒充身份。
-# 识别顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 明示板行号
-# 反查板行 owner -> 未知（空值）。worldio/ghread/team 共用。
-_AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
-_AGENT_LINE_RE = re.compile(
-    r"^Agent:[ \t]*(" + MEMBER_SHAPE + r")[ \t]*$", re.M)
-_BOARD_ROW_RE = re.compile(r"板行\s*#?(\d+)")
-
-
-def author_prefix(text):
-    """文本首 [baiX] 署名前缀 -> 代号；认不出 None。"""
-    m = _AUTHOR_PREFIX_RE.match(text or "")
-    return m.group(1) if m else None
-
-
-def agent_line(text):
-    """文本内 Agent: baiN 机读行 -> 代号；无 None。"""
-    m = _AGENT_LINE_RE.search(text or "")
-    return m.group(1) if m else None
-
-
-def identity_clues(text):
-    """署名线索 -> (by, board_row)：by 认首署名/Agent 行，
-    board_row 为文本明示的第一个板行号（by 已认出时仍带回
-    供核对，调用方按顺序取舍）。"""
-    by = author_prefix(text) or agent_line(text) or ""
-    m = _BOARD_ROW_RE.search(text or "")
-    return by, (int(m.group(1)) if m else None)
-
-
-def resolve_identity(text, board_rows=None):
-    """按裁定顺序识别作者/审查者代号；认不出返回空（未知，
-    不回退共享 login）。board_rows 为板行 dict 列表，板行号
-    反查 owner 以活板为准（owner 非代号形状不认）。"""
-    by, row_id = identity_clues(text)
-    if by:
-        return by
-    if row_id is not None:
-        for r in board_rows or []:
-            if r.get("id") == row_id:
-                owner = r.get("owner") or ""
-                return owner if re.fullmatch(MEMBER_SHAPE, owner) else ""
-    return ""
-
-
-def author_identity(title, body=""):
-    """PR/issue 作者代号：标题首署名 -> 正文 Agent 行 -> 未知
-    空值（不回退 login，by940528-sudo/muse-ops#500 裁定四）。"""
-    return author_prefix(title) or agent_line(body) or ""
-
-def member_sort_key(name):
-    """代号排序唯一口径：按编号数值排，不按字典序——bai10/bai11
-    字典序会排到 bai2 前（2026-12-13 用户指出白十一隐患）。
-    非代号（pool 等）排在代号之后、彼此按字典序。"""
-    m = re.fullmatch(r"bai(\d+)", name or "")
-    return (0, int(m.group(1)), "") if m else (1, 0, name or "")
-
-
-_CN_DIGITS = "零一二三四五六七八九"
-
-def _cn_number(n):
-    """非负整数转中文数字：11->十一、20->二十、21->二十一、101->一百零一。
-    只供代号中文名生成，不作解析口径。"""
-    if n < 10:
-        return _CN_DIGITS[n]
-    if n < 100:
-        tens, ones = divmod(n, 10)
-        return ("" if tens == 1 else _CN_DIGITS[tens]) + "十" + \
-            (_CN_DIGITS[ones] if ones else "")
-    if n < 1000:
-        hundreds, rest = divmod(n, 100)
-        head = _CN_DIGITS[hundreds] + "百"
-        if rest == 0:
-            return head
-        if rest < 10:
-            return head + "零" + _CN_DIGITS[rest]
-        return head + _cn_number(rest)
-    return str(n)  # 千以上不造中文名，调用方回退代号本身
-
-
-def member_chinese_name(name):
-    """baiN -> 白<中文数字>（bai8->白八、bai10->白十、bai11->白十一）。
-    中文名不是单字：模板/IDENTITY name 不许按两字截断或单字替换。
-    非代号原样返回。"""
-    m = re.fullmatch(r"bai(\d+)", name or "")
-    if not m or int(m.group(1)) >= 1000:
-        return name
-    return "白" + _cn_number(int(m.group(1)))
+import facts  # noqa: F401  事实层正本（判据层向下依赖）
+from facts import (  # noqa: F401
+    ACCOUNT_LOGIN, BOARD_HDR, HEAD_DECL_LINES, JST, MEMBERS, MEMBER_SHAPE,
+    REPO_BASE, REPO_FULL, REPO_NAMES, REPO_REGISTRY, REPO_SHORT, ROW_KINDS,
+    VALID_OWNERS, WORLD_FRESH_SEC, agent_line, archived_ids_in_dir,
+    author_identity, author_prefix, checked_owner, clean_field,
+    derive_members, dump_row, fetch_args, fetch_refspec, fmt_meta,
+    freshness, head_decl_lines, identity_clues, load_board_dir,
+    load_stamps_dir, make_ref, member_chinese_name, member_sort_key,
+    next_row_id, normalize_ref, parse_board, parse_board_checked,
+    parse_head_single_declaration, parse_meta, parse_ref, parse_stamp,
+    refspec_covers, repo_full_name, repo_ref_alt, resolve_identity,
+    row_line, same_snapshot, snapshot_id, valid_owner,
+    format_rest_delta, parse_rest_delta, rest_stamp_lines,
+)
+from facts import _epoch_or_none  # noqa: E402,F401 新鲜度形状内部件
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
 QUERY_SCHEMA_VER = 21    # 21＝by940528-sudo/muse-ops#596 板行 4250：新增只读查询 team ready（PR 就绪一句话判据，teamlib.pr_ready_verdict 唯一判据＋derive.verdict_chain 复用，teamquery.ready_result/fmt_ready 同 dict 双呈现）；team quota 顶部配额一句话（teamlib.rate_limit_verdict 区分 core/二级限流）＋周用量与 core 余量分行标注。20＝by940528-sudo/muse-ops#594 板行 4248：stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝by940528-sudo/muse-ops#577 板行 4168：静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝by940528-sudo/muse-ops#571 板行 4144：stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝by940528-sudo/muse-ops#559 板行 4021：stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝by940528-sudo/muse-ops#557 板行 4014：closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF ops#198 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
@@ -241,10 +139,6 @@ def confirm_review_block(ob, member, now=None):
             f"（复核打回返工后首审复审已通过），未超时{when}，"
             f"{member} 不可认领；等原复核者认领或超时扩呈现后"
             "全体适格成员可认领")
-
-BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
-             "\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\tnext\two")
-ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
 # 派生义务 kind → 呈现/认领路径单一登记表（by940528-sudo/muse-ops#519
 # 裁定 A 板行 3627）：derive 全部义务 kind 在此一处登记，team next
@@ -514,7 +408,7 @@ _TITLE_REF_RE = None
 def _title_ref_re():
     global _TITLE_REF_RE
     if _TITLE_REF_RE is None:
-        tokens = sorted(_REPO_TOKEN, key=len, reverse=True)
+        tokens = sorted(facts.repo_token_map(), key=len, reverse=True)
         alt = "|".join(re.escape(t) for t in tokens)
         _TITLE_REF_RE = re.compile(
             r"(?<![A-Za-z0-9_-])(?:"
@@ -537,7 +431,7 @@ def review_ref_title_mismatch(kind, ref, title):
     found = []          # (仓短名或 None, 号, 原文)
     for m in _title_ref_re().finditer(title or ""):
         if m.group(1):
-            short = _REPO_TOKEN.get(m.group(1).lower())
+            short = facts.repo_token_map().get(m.group(1).lower())
             found.append((short, int(m.group(2)), m.group(0)))
         else:
             found.append((None, int(m.group(3)), m.group(0)))
@@ -791,41 +685,7 @@ def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
 
 # ---------- git fetch 显式 refspec（唯一实现） ----------
 
-def fetch_refspec(branch):
-    """把远端分支拉到 refs/remotes/origin/<branch> 的显式 refspec。
-
-    读 origin/<branch> 前的 fetch 必须带它，不许只写 `git fetch origin`
-    或 `git fetch origin <branch>`：单分支克隆（--single-branch 或接入时
-    手工窄克隆）的 remote.origin.fetch 只有 main 一条，裸 fetch 返回 0
-    却不更新 origin/stamps 之类引用，本地视图冻结在克隆时刻且不报错
-    ——2026-12-13 bai8 实测：origin/stamps 冻在接入首戳 18 小时，
-    round_gap 每轮按冻结点累计、brief_ver 恒为旧版致 brief_gap: partial
-    永不清除，全队戳龄判读同受影响。显式 refspec 与克隆配置无关，
-    任何克隆形态都真更新。"""
-    return f"+refs/heads/{branch}:refs/remotes/origin/{branch}"
-
-
-def fetch_args(*branches):
-    """git fetch 参数表：fetch -q origin <每分支显式 refspec>。"""
-    return ["fetch", "-q", "origin"] + [fetch_refspec(b) for b in branches]
-
-
 # ---------- 装机验收判据（by940528-sudo/muse-ops#595 方案 §3-G） ----------
-
-def refspec_covers(refspecs, branch):
-    """remote.origin.fetch 配置是否覆盖 branch（doctor fetch 环判据）。
-
-    显式 fetch_args 与克隆配置无关、恒真更新；但裸 `git fetch` 与
-    人工核查走配置 refspec，单分支克隆只配 main 时 stamps 视图
-    静默冻结（fetch_refspec 注释实证）。配置覆盖 stamps 才算装对：
-    通配 refs/heads/* 或精确 refs/heads/<branch> 均可，前导 + 可有可无。
-    """
-    for spec in refspecs or ():
-        src = str(spec).strip().lstrip("+").split(":", 1)[0]
-        if src in ("refs/heads/*", f"refs/heads/{branch}"):
-            return True
-    return False
-
 
 def data_flow_verdict(member, stamp_epoch, data_epoch, now):
     """存活看数据流双判（方案 §3-G②）：戳龄＋数据更新时刻。
@@ -918,24 +778,6 @@ def hooks_verdict(entries):
 
 
 # ---------- 板行 ----------
-
-def clean_field(s):
-    """写入边界清洗：列值不许含制表符与换行（会拆坏 TSV 列）。"""
-    return re.sub(r"[\t\r\n]+", " ", str(s or "")).strip()
-
-
-def parse_meta(s):
-    """meta 列 'k=v;k=v'（值百分号编码）-> dict。坏对跳过。"""
-    out = {}
-    for part in (s or "").split(";"):
-        if "=" not in part:
-            continue
-        k, v = part.split("=", 1)
-        k = k.strip()
-        if k:
-            out[k] = unquote(v.strip())
-    return out
-
 
 BROADCAST_TITLE_PREFIXES = ("[全队]", "[通知]")
 
@@ -1197,14 +1039,6 @@ def stuck_gh_query_refs(rows):
                    and not is_patrol_row(r)
                    and not is_cancelled(r)
                    and not is_silence_row(r)})
-
-
-def fmt_meta(d):
-    """dict -> meta 列文本（键字典序，确定性；空 dict -> 空串）。"""
-    if not d:
-        return ""
-    return ";".join(f"{k}={quote(str(d[k]), safe='')}"
-                    for k in sorted(d) if d[k] not in (None, ""))
 
 
 # ---------- 行取代（M5）与验收行（M8）判据（ops#82） ----------
@@ -1573,98 +1407,6 @@ def closure_section_owners(body, acceptor="验收人"):
     return "关闭条件三段：" + "；".join(parts), meta
 
 
-def _int_or(s, default=0):
-    try:
-        return int(str(s).strip())
-    except (TypeError, ValueError):
-        return default
-
-
-def _parse_row_parts(p):
-    """一行 TSV 的字段列表 -> Row dict；字段数不对或 id 非法返回 None。"""
-    if len(p) < 9:
-        p = list(p) + [""] * (9 - len(p))
-    rid = _int_or(p[0], None)
-    if rid is None:
-        return None
-    blocked = []
-    for tok in p[3].split(","):
-        tok = tok.strip()
-        if tok:
-            blocked.append(int(tok) if tok.isdigit() else tok)
-    ext = list(p[9:17]) + [""] * (17 - len(p))
-    return {
-        "id": rid, "owner": p[1], "state": p[2], "blocked_by": blocked,
-        "lease_until": _int_or(p[4]), "gen": _int_or(p[5], 1),
-        "ref": normalize_ref(p[6]), "title": p[7],
-        "updated": _int_or(p[8]),
-        # kind 非法值归一为空（ops#93 施工前声明）：全板读路径不因一行
-        # 坏 kind 让整行消失；状态机只认合法 kind，下次写入自愈。
-        "kind": ext[0] if ext[0] in ROW_KINDS else "",
-        "src": ext[1], "due": _int_or(ext[2]), "holder": ext[3],
-        "meta": ext[4],
-        # ops#261 Phase 0 三列：旧行缺列视空（ext 补齐），新行写全
-        "branch": ext[5], "next": ext[6], "wo": ext[7],
-    }
-
-
-def parse_board_checked(text):
-    """板文件文本 -> (rows, bad_lines)。表头与空行跳过；解析不了的非空行
-    进 bad_lines（调用方决定呈现方式），不许让一行坏数据炸掉全板。"""
-    rows, bad = [], []
-    for line in (text or "").splitlines():
-        if not line.strip() or line.startswith("id\t") or line.startswith("#"):
-            continue
-        r = _parse_row_parts(line.split("\t"))
-        if r is None:
-            bad.append(line)
-        else:
-            rows.append(r)
-    return rows, bad
-
-
-def parse_board(text):
-    return parse_board_checked(text)[0]
-
-
-def load_board_dir(board_dir):
-    """clerk 侧读板：目录内 *.tsv 全部解析，按 id 数值排序返回。"""
-    import os
-    rows = []
-    if board_dir and os.path.isdir(board_dir):
-        for name in sorted(os.listdir(board_dir)):
-            if not name.endswith(".tsv"):
-                continue
-            with open(os.path.join(board_dir, name), encoding="utf-8") as f:
-                rows.extend(parse_board(f.read()))
-    rows.sort(key=lambda r: r["id"])
-    return rows
-
-
-def row_line(r):
-    return "\t".join([
-        str(r["id"]), r["owner"], r["state"],
-        ",".join(str(x) for x in r["blocked_by"]),
-        str(r["lease_until"]) if r["lease_until"] else "",
-        str(r["gen"]), r["ref"], r["title"], str(r["updated"]),
-        r.get("kind", ""), r.get("src", ""),
-        str(r["due"]) if r.get("due") else "",
-        r.get("holder", ""), r.get("meta", ""),
-        # .get 兜底：clerk 等旧构造点没带三列键时视空，不炸写路
-        r.get("branch", ""), r.get("next", ""), r.get("wo", ""),
-    ])
-
-
-def dump_row(r):
-    return BOARD_HDR + "\n" + row_line(r) + "\n"
-
-
-def next_row_id(rows, archived_ids=()):
-    """新行 id：活板与归档取最大 +1，归档过的 id 永不复用。"""
-    ids = [r["id"] for r in rows] + [int(x) for x in archived_ids or ()]
-    return max(ids, default=0) + 1
-
-
 # ---------- done 行归档 ----------
 
 # done 即归档（by940528-sudo/muse-ops#526 评论 7766971768，用户
@@ -1746,17 +1488,6 @@ def blocked_resolved(blocked_by, by_id, archived_ids=()):
     return all(isinstance(b, int) and one(b) for b in blocked_by)
 
 
-def archived_ids_in_dir(archive_dir):
-    """board-archive/ 目录内 <id>.tsv 文件名 -> id 集合（不读内容）。"""
-    import os
-    out = set()
-    if archive_dir and os.path.isdir(archive_dir):
-        for name in os.listdir(archive_dir):
-            if name.endswith(".tsv") and name[:-4].isdigit():
-                out.add(int(name[:-4]))
-    return out
-
-
 # ---------- 仓注册表（单一正本，by940528-sudo/muse-ops#271） ----------
 # 全队仓清单只在此登记一处：(仓全名, ref 短名, PR 目标分支)。
 # 文员跨仓对账范围（clerk/xrepos.XREPO_REPOS）、PR/单引用正则、
@@ -1765,160 +1496,9 @@ def archived_ids_in_dir(archive_dir):
 # 一致性由测试机械校验）。此前各处硬编码清单漏登 muse-math，
 # 致数学 PR 合入不触发自动关单/催办、math ref 不可解析。
 
-REPO_REGISTRY = (
-    ("muse-ops", "ops", "main"),
-    ("muse-trpg", "trpg", "dev"),
-    ("muse-btc", "btc", "dev"),
-    ("muse-exp", "exp", "main"),
-    ("muse-math", "math", "main"),
-    ("muse-pings", "pings", "main"),
-)
-REPO_NAMES = tuple(name for name, _short, _base in REPO_REGISTRY)
-REPO_SHORT = {name: short for name, short, _base in REPO_REGISTRY}
-REPO_FULL = {short: name for name, short, _base in REPO_REGISTRY}
-REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
-
-
-def repo_ref_alt():
-    """仓全名正则交替串（长名优先），供引用识别正则拼装。"""
-    return "|".join(re.escape(n) for n in
-                    sorted(REPO_NAMES, key=len, reverse=True))
-
-
 # ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------
 
-_LEGACY_PREFIX = {**{k.lower(): v for k, v in REPO_SHORT.items()},
-                  **{short.lower(): short for short in REPO_FULL}}
-# 旧仓名别名（板行 2671 同类）：游戏仓旧名 TRPG-muse 与注册表
-# muse-trpg 同仓，板上存量行两种 ref 写法并存（trpg#N 与
-# TRPG-muse#N）；不认别名时 make_ref/normalize_ref 异判，文员
-# 对账认不出同 PR 覆盖行（重复建行/误判取代）。别名只进 ref
-# 判读，不进注册表（对账范围仍以注册表为准）。
-_REPO_ALIAS = {"trpg-muse": "trpg"}
-_REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
-               **{short.lower(): short for _n, short, _b in REPO_REGISTRY},
-               **_REPO_ALIAS}
-_CANON_RE = re.compile(r"^(?:([^/\s]+)/)?([A-Za-z0-9_-]+)#(\d+)$")
-_LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
-
-
-def make_ref(repo, number):
-    """仓（全名或短名）+ 号 -> 规范 ref，如 make_ref('muse-ops', 27)='ops#27'。"""
-    short = _REPO_TOKEN.get(str(repo).lower(), repo)
-    return f"{short}#{int(number)}"
-
-
-def parse_ref(ref):
-    """ref -> (仓短名, 号)；认不出返回 None。短名（btc#2）、仓全名
-    （muse-btc#2）与 owner/repo#N 全称（by940528-sudo/muse-btc#2）
-    都认，统一规范化为短名（ops#286 板行 1807 裁定四）；注册表外
-    仓名/owner 仍认不出（gh_unknown 如实披露，不猜）。旧式在读入时
-    规范化：pr-N / issue-N（无前缀）按 trpg；<仓名>-pr-N 按该仓。"""
-    s = (ref or "").strip()
-    m = _CANON_RE.match(s)
-    if m:
-        owner, token, num = m.group(1), m.group(2), m.group(3)
-        if owner and owner.lower() != ACCOUNT_LOGIN.lower():
-            return None
-        short = _REPO_TOKEN.get(token.lower())
-        return (short, int(num)) if short else None
-    m = _LEGACY_RE.match(s)
-    if m:
-        short = _LEGACY_PREFIX.get((m.group(1) or "").lower(), "trpg")
-        return short, int(m.group(3))
-    return None
-
-
-def normalize_ref(ref):
-    """规范化 ref；认不出的原样返回（匹配时按全等比对）。"""
-    pr = parse_ref(ref)
-    if pr is None:
-        return ref or ""
-    return f"{pr[0]}#{pr[1]}"
-
-
-# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ----------
-# PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
-# 锚定的「单：」声明。derive.pr_linked_issues（待关/B 级提议）、
-# clerk ghsource.linked_issue_numbers（机械关单同仓口径）、
-# clerk_actions 轮次账落点、bookkeep 首部区判据共用本节，不许各写
-# 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
-# 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删
-# （ops#305），扩认的只是锚定声明，不是顺带提及。
-HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声明所在）
-
-_HEAD_SINGLE_RE = re.compile(
-    r"(?:^|[｜|])\s*单\s*[:：]\s*"
-    r"(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)#|#)?(?P<num>\d+)\b")
-
-
-def repo_full_name(token):
-    """仓全名/短名/旧别名 -> 仓全名（muse-ops）；注册表外返回 None。"""
-    short = _REPO_TOKEN.get(str(token or "").lower())
-    return REPO_FULL[short] if short else None
-
-
-def head_decl_lines(body, limit=HEAD_DECL_LINES):
-    """正文首部区非空行 -> [(原行号, 行文本)]，至多 limit 行。"""
-    out = []
-    for i, line in enumerate((body or "").splitlines()):
-        if line.strip():
-            out.append((i, line.strip()))
-            if len(out) >= limit:
-                break
-    return out
-
-
-def parse_head_single_declaration(body):
-    """首部锚定「单：」声明 -> (repo_full_or_None, 号) 或 None。
-
-    形态：单：owner/repo#N（owner 大小写不敏感等于 ACCOUNT_LOGIN
-    且 repo 全名/短名/旧别名命中注册表才认，归一为规范
-    ACCOUNT_LOGIN/仓全名；owner 不符或仓未注册不认）／
-    单：<仓全名或短名>#N（同注册表归一，注册表外仓名不认、
-    继续找下一行）／单：#N／单：N（repo=None，同仓写法由
-    调用方按 PR 所在仓补）。
-    尾随括注（如「（板行 4144，…）」）不影响认读；只取首个声明；
-    状态块行（> 开头）整行跳过。"""
-    for _i, line in head_decl_lines(body):
-        if line.startswith(">"):
-            continue
-        m = _HEAD_SINGLE_RE.search(line)
-        if not m:
-            continue
-        repo, num = m.group("repo"), int(m.group("num"))
-        if not repo:
-            return None, num
-        if "/" in repo:
-            owner, _, token = repo.partition("/")
-            if owner.lower() != ACCOUNT_LOGIN.lower():
-                continue  # owner 不符：不认，防账/关联被劫持到外仓
-            full = repo_full_name(token)
-            if full:
-                return f"{ACCOUNT_LOGIN}/{full}", num
-            continue  # 仓未注册：与裸 token 注册表外同口径不认
-        full = repo_full_name(repo)
-        if full:
-            return f"{ACCOUNT_LOGIN}/{full}", num
-        # 注册表外仓名：不是可认声明，继续扫首部其余行
-    return None
-
-
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
-
-_STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
-               "team_ver", "brief_ver", "brief_gap", "round_gap",
-               "next_interval_min",
-               # 门铃心跳能力位（设计 §4.1，by940528-sudo/muse-ops#307）：
-               # board_read full|text-only、shell ok|blocked、
-               # brief_ver_verified 版号或 none、quota ok|unknown。
-               "board_read", "shell", "brief_ver_verified", "quota",
-               "doorbell_ver",
-               # REST 打点增量（by940528-sudo/muse-ops#437 行 A）：
-               # rest_delta 自上次落戳各分桶增量、rest_used/rest_rem
-               # 最近响应头 x-ratelimit-used/remaining。旧戳无此三行
-               # ＝未报（读侧 None/{}），与新戳零增量 none 区分。
-               "rest_delta", "rest_used", "rest_rem")
 
 CAPABILITY_KEYS = ("board_read", "shell", "brief_ver_verified", "quota")
 _CAPABILITY_VALUES = {
@@ -2275,149 +1855,9 @@ def degraded_verdict(member, hb, now):
     return {"degraded": False, "reason": ""}
 
 
-def format_rest_delta(delta):
-    """分桶增量 dict -> 戳行值：逗号分隔「<桶>=<数>」按桶序，
-    member| 前缀省略（成员戳默认身份）；零增量写 none，与旧戳
-    缺行（未报）区分。桶键不含逗号/等号（team_transport 归一
-    保证），可无歧义回读。"""
-    items = []
-    for k in sorted(delta or {}):
-        v = int(delta[k])
-        if v <= 0:
-            continue
-        key = k[len("member|"):] if k.startswith("member|") else k
-        items.append(f"{key}={v}")
-    return ",".join(items) if items else "none"
-
-
-def parse_rest_delta(text):
-    """戳行 rest_delta 值 -> {桶: 增量}；none/空/坏项 -> {}，
-    无身份前缀的桶补 member|（与计数文件桶键同形）。"""
-    out = {}
-    for part in str(text or "").split(","):
-        part = part.strip()
-        if not part or part == "none" or "=" not in part:
-            continue
-        k, _, v = part.rpartition("=")
-        k = k.strip()
-        if not k or not v.strip().isdigit():
-            continue
-        if "|" not in k:
-            k = "member|" + k
-        out[k] = out.get(k, 0) + int(v)
-    return out
-
-
-def rest_stamp_lines(delta, last_used, last_remaining):
-    """REST 打点戳尾三行（顺序固定）：增量＋最近 used/remaining，
-    取不到写 unknown 不省略（与三数同口径，缺行只属旧戳）。"""
-    used = last_used if isinstance(last_used, int) else "unknown"
-    rem = last_remaining if isinstance(last_remaining, int) else "unknown"
-    return [f"rest_delta: {format_rest_delta(delta)}",
-            f"rest_used: {used}",
-            f"rest_rem: {rem}"]
-
-
-def _stamp_int(v):
-    try:
-        return int(str(v).strip())
-    except (TypeError, ValueError):
-        return None
-
-
-def parse_stamp(text):
-    """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
-
-    返回 {epoch, used_pct, quota_rem, reset_at, team_ver, brief_ver,
-    round_gap, next_interval_min, board_read, shell,
-    brief_ver_verified, quota, raw}：数值字段为 int 或 None
-    （reset_at 为 epoch；next_interval_min 只解析旧戳存量字段
-    15/45，新戳不再产生、缺失为 None），
-    raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
-    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
-    if not lines or not lines[0].isdigit():
-        return None
-    out = {"epoch": int(lines[0]), "used_pct": None, "quota_rem": None,
-           "reset_at": None, "team_ver": None, "brief_ver": None,
-           "brief_gap": None,
-           "round_gap": None, "next_interval_min": None,
-           "board_read": None, "shell": None,
-           "brief_ver_verified": None, "quota": None,
-           "doorbell_ver": None,
-           "rest_delta": None, "rest_used": None, "rest_rem": None,
-           "raw": {}}
-    for line in lines[1:]:
-        if ":" not in line:
-            continue
-        k, v = line.split(":", 1)
-        k, v = k.strip(), v.strip()
-        if k not in _STAMP_KEYS or not v:
-            continue
-        out["raw"][k] = v
-        if k in ("used_pct", "quota_rem", "next_interval_min",
-                 "rest_used", "rest_rem"):
-            out[k] = _stamp_int(v)
-        elif k == "rest_delta":
-            out[k] = parse_rest_delta(v)
-        elif k == "reset_at":
-            try:
-                out[k] = int(datetime.strptime(
-                    v, "%Y-%m-%d %H:%M JST").replace(tzinfo=JST).timestamp())
-            except ValueError:
-                out[k] = None
-        else:
-            out[k] = v
-    return out
-
-
-def load_stamps_dir(stamps_dir):
-    import os
-    out = {}
-    if stamps_dir and os.path.isdir(stamps_dir):
-        for name in sorted(os.listdir(stamps_dir)):
-            if not name.endswith(".txt"):
-                continue
-            with open(os.path.join(stamps_dir, name), encoding="utf-8") as f:
-                st = parse_stamp(f.read())
-            if st is not None:
-                out[name[:-4]] = st
-    return out
-
-
 def stamp_fresh(stamps, who, now, within=T1_SEC):
     st = (stamps or {}).get(who)
     return st is not None and now - st["epoch"] <= within
-
-
-# ---------- 新鲜度三元组与同快照判定（by940528-sudo/muse-ops#589 方案 §3-A 唯一单点） ----------
-# 每个对外信号（门铃判定/next 呈现/板面快照/spec-BRIEF 版本/克隆同步/
-# 配额/world 快照）呈现时带「截至时刻/来源/是否过期」三元组，同一
-# 生成函数产出、同一格式化函数呈现，各处不手拼时刻文案（EXP-0012）。
-WORLD_FRESH_SEC = 15 * 60  # 设计 §3.4：world 快照 ≤15 分钟直接用
-
-
-def _epoch_or_none(value):
-    """epoch 归一：有限数值（bool 除外）返回 int，其余 None。"""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    if value != value or value in (float("inf"), float("-inf")):
-        return None
-    return int(value)
-
-
-def freshness(as_of, source, now, fresh_sec=None):
-    """新鲜度三元组唯一生成：{as_of, source, stale, age_sec}。
-
-    as_of 缺失/坏值 -> stale=True、age_sec=None（时刻未知不冒充新鲜）；
-    fresh_sec 给定时年龄超线判过期，未给时只判时刻可知性（现查信号
-    as_of=now 恒新鲜，过期与否由调用方以 fresh_sec 明示阈值）。"""
-    epoch = _epoch_or_none(as_of)
-    now_i = _epoch_or_none(now)
-    age = None if epoch is None or now_i is None else now_i - epoch
-    stale = epoch is None or (
-        fresh_sec is not None and age is not None and age > fresh_sec)
-    return {"as_of": epoch, "source": str(source or "unknown"),
-            "stale": bool(stale), "age_sec": age}
 
 
 def format_freshness(label, fr):
@@ -2434,23 +1874,6 @@ def format_freshness(label, fr):
         state = "新鲜" + (f"（age {age}s）" if age is not None else "")
     return (f"{label}：截至 {when}｜来源 {fr.get('source') or 'unknown'}"
             f"｜{state}")
-
-
-def snapshot_id(source, as_of, content_hash=""):
-    """快照标识：来源+截至时刻（+内容哈希前 12 位若有）。门铃与
-    team next 共用同一标识判同快照；时刻未知返回空串（不可比）。"""
-    epoch = _epoch_or_none(as_of)
-    if epoch is None:
-        return ""
-    sid = f"{source or 'unknown'}@{epoch}"
-    if content_hash:
-        sid += f"#{str(content_hash)[:12]}"
-    return sid
-
-
-def same_snapshot(a, b):
-    """同快照判定：两标识非空且相等才算同快照（空=未知不算同）。"""
-    return bool(a) and a == b
 
 
 def annotate_obligations(obligations, fr, sid=""):
@@ -2912,41 +2335,6 @@ def load_count(rows, who):
 
 # ---------- 身份与写入边界 ----------
 
-def derive_members(rows=(), stamp_names=()):
-    """人员集合现算（唯一推导）：戳持有者 ∪
-    行 owner。调用方把活板＋归档行一并放进 rows、戳名集合放
-    stamp_names。新成员落戳或落行即自动入集，不改任何名单。"""
-    names = set(stamp_names or ())
-    for r in rows or ():
-        o = (r or {}).get("owner")
-        if o:
-            names.add(o)
-    return sorted(names, key=member_sort_key)
-
-
-def valid_owner(name, members=None):
-    """name 是否合法行 owner：pool（未认领伪 owner，身份缺失回退
-    落点）与 bai0 恒合法；derive_members 现算集合内合法；形状合 MEMBER_SHAPE
-    （bai+数字）亦合法——新人落首戳/首行前不在现算集合里，形状是
-    他的准入口（ops#193），不许再靠静态名单挡人。members 是调用方
-    有板/戳上下文时传的现算集合，只加分不设限。"""
-    if name in ("pool", "bai0"):
-        return True
-    if members is not None and name in members:
-        return True
-    return bool(re.fullmatch(MEMBER_SHAPE, name or ""))
-
-
-def checked_owner(name, members=None, fallback="pool"):
-    """身份只来自机读行执行人与评论署名（外部评审 P0-3）：取到的代号不合
-    valid_owner（现算集合与形状双关）-> 落 fallback（默认 pool 异常行，
-    不落 bai0，ops#305 核销）并标身份缺失。
-    返回 (owner, missing)。members 口径同 valid_owner。"""
-    if valid_owner(name, members):
-        return name, False
-    return fallback, True
-
-
 def _age_label(sec):
     sec = max(0, int(sec))
     if sec < 3600:
@@ -3052,3 +2440,83 @@ def blocking_lines(rows, me, now):
             f"#{r['id']}（owner {r['owner']}，{r['state']}），{waited}")
     return lines
 
+
+
+# ---------- 转达判据（ops#308；R2 自 wakebrief 下沉判据层） ----------
+# decider=bai0|user 事项引擎攒页、送达义务进 pool 供认领、认领者
+# 经 bai0 送达；认领后 RELAY_TIMEOUT_SEC 内未送达自动回 pool、
+# 原认领者排除。呈现（攒页文本）在 wakebrief，只呈现不判读；
+# worldbuild 组装 relay.json 只带 relay 事实＋本判据产出的
+# delivery_obligations，不再调呈现层生成 page。
+RELAY_TIMEOUT_SEC = 2 * 3600
+RELAY_COMMAND_HINT = "认领后核对清单、经 bai0 送达、回音分发回各单"
+
+
+def _relay_ts(value):
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return 0
+
+def relay_status(item, board, now, timeout=RELAY_TIMEOUT_SEC):
+    """转达件送达状态（纯判读）：claimable / claimed / returned_to_pool。
+
+    认领痕迹＝板行 meta relay=1 且 ref 对齐转达件（ref 全称或短名
+    均认，normalize_ref 归一比对）；认领时刻取 meta
+    relay_claimed_at，缺失取行 updated。
+    同 ref 多行判读（防静默吞件）：未 done 行优先于 done 旧行——
+    旧件已送达后同 ref 又有新认领行时按新行判，done 只在无未
+    done 行时才算 delivered；同类多行取认领/更新时刻最新者。
+    取舍：新 done 与旧未 done 行并存时按未 done 判（宁可回池
+    重送、不静默吞件），旧行应由认领者 done 收口。
+    认领时刻与 updated 均缺失/为 0 的未 done 行无从证明未超时，
+    按超时回池判（排除原认领者），不许无时刻痕迹永占不回池。
+    """
+    ref = normalize_ref(item.get("ref") or "")
+    matches = []
+    for row in board or ():
+        meta = parse_meta(row.get("meta") or "")
+        if meta.get("relay") != "1":
+            continue
+        if normalize_ref(row.get("ref") or "") != ref:
+            continue
+        claimed = _relay_ts(meta.get("relay_claimed_at")) or _relay_ts(row.get("updated"))
+        matches.append((claimed, _relay_ts(row.get("updated")),
+                        row.get("id") or 0, row))
+    if not matches:
+        return {"status": "claimable", "claimant": None, "row": None}
+    active = [m for m in matches if m[3].get("state") != "done"]
+    claimed, _updated, _id, row = max(active or matches,
+                                      key=lambda m: m[:3])
+    if not active:
+        return {"status": "delivered", "claimant": row.get("owner"),
+                "row": row.get("id")}
+    if not claimed or now - claimed > timeout:
+        return {"status": "returned_to_pool",
+                "claimant": row.get("owner"), "row": row.get("id"),
+                "claimed_at": claimed, "timeout_sec": timeout}
+    return {"status": "claimed", "claimant": row.get("owner"),
+            "row": row.get("id"), "claimed_at": claimed}
+
+def relay_obligations(relay, board, now, timeout=RELAY_TIMEOUT_SEC):
+    """转达清单 -> 池内送达义务（已送达/已认领未超时者不进池）。"""
+    out = []
+    for item in relay or ():
+        st = relay_status(item, board, now, timeout)
+        if st["status"] not in ("claimable", "returned_to_pool"):
+            continue
+        excluded = [st["claimant"]] if st["status"] == "returned_to_pool" \
+            and st.get("claimant") else []
+        evidence = item.get("question") or "decider 专属事项待转达"
+        if st["status"] == "returned_to_pool":
+            evidence += (f"（转达超时回池：原认领者 {st['claimant']} "
+                         f"逾 {timeout // 60} 分钟未送达，换人认领）")
+        out.append({
+            "kind": "relay", "pool": True, "assignee": None,
+            "target": {"type": "issue", "ref": item.get("ref") or ""},
+            "evidence": evidence, "command": RELAY_COMMAND_HINT,
+            "origin": item.get("origin") or "", "excluded": excluded,
+            "decider": item.get("decider") or "",
+            "relay_status": st["status"],
+        })
+    return out
