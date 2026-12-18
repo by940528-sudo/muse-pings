@@ -18,6 +18,8 @@ sys.path.insert(0, ROOT)
 import execsnap  # noqa: E402
 import teamlib  # noqa: E402
 import wakebrief  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "clerk"))
+import iolive  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod_c", os.path.join(ROOT, "team"))
@@ -188,6 +190,63 @@ class DoneIdempotentTest(unittest.TestCase):
         with self.assertRaises(team.BusinessError) as cm:
             self._run_done([], 7)
         self.assertIn("不存在", str(cm.exception))
+
+
+class Rework228Test(unittest.TestCase):
+    """首审返工（by940528-sudo/muse-pings#228 评论 7835558628）：
+    默认身份只认全局 git 配置、origin 落行漏口补齐。"""
+
+    def test_default_identity_reads_global_config(self):
+        # 本机 git 包装器强制注入全局配置，临时 HOME 集成断言
+        # 不成立；改 mock subprocess 断言取数参数含 --global
+        # （不认 cwd 所在仓 local 配置，防认错身份）。
+        calls = []
+        class R: stdout = "bai2\n"
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            return R()
+        env = {k: v for k, v in os.environ.items()
+               if k != "TEAM_GIT_USER"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(team.subprocess, "run", fake_run):
+            self.assertEqual(team.default_identity(), "bai2")
+        self.assertEqual(calls, [["git", "config", "--global",
+                                  "--get", "user.name"]])
+
+    def test_iolive_draft_row_keeps_origin(self):
+        class Fake:
+            def __init__(self): self.files = {}
+            def put_contents(self, repo, path, content, msg, sha=None):
+                self.files[path] = content
+                return 201, {}
+            def get_contents(self, repo, path):
+                return 404, None, None
+        ft = Fake()
+        row = mkrow(id=0, owner="pool", ref="ops#591",
+                    title="[核] x", kind="check", src="test-draft-origin")
+        act = {"kind": "check", "text": "x", "writes": 1,
+               "draft": "提示 {row_id}", "row": row}
+        res = iolive.BoardWriter(ft).apply([act], [], {}, T)
+        self.assertEqual(res["failed"], [])
+        stored = teamlib.parse_board(
+            list(ft.files.values())[0])[0]
+        meta = teamlib.parse_meta(stored["meta"])
+        self.assertEqual(meta.get("origin"), "ops#591")
+        self.assertIn("提示", meta.get("note", ""))
+
+    def test_patrol_wholeskip_rows_carry_origin(self):
+        import patrol
+        import wholeskip
+        for mod, ref in ((patrol, "ops#286"), (wholeskip, wholeskip.REF)):
+            row = mkrow(ref=ref, meta="x=1")
+            teamlib.with_origin_meta(row)
+            self.assertEqual(
+                teamlib.parse_meta(row["meta"])["origin"], ref)
+        # 直落点源码同调单点（防漏口回归）
+        for name in ("patrol.py", "wholeskip.py"):
+            with open(os.path.join(ROOT, name)) as fh:
+                src = fh.read()
+            self.assertIn("teamlib.with_origin_meta(row)", src, name)
 
 
 if __name__ == "__main__":

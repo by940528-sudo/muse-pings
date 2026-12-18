@@ -700,8 +700,11 @@ class BoardWriter:
                         # draft 里的 {row_id} 以本次落盘实号填（撞 id
                         # 顺延时随实号变，不写计划阶段猜的号）。
                         new["meta"] = _note_meta(
-                            a["row"].get("meta"),
+                            new.get("meta") or a["row"].get("meta"),
                             a["draft"].replace("{row_id}", str(new["id"])))
+                        # draft 重建 meta 后再带 origin（ops#591
+                        # 首审返工：防刚补的 origin 被覆盖丢弃）。
+                        teamlib.with_origin_meta(new)
                     msg = (f"{COMMIT_PREFIX} add #{new['id']} "
                            f"({new.get('kind') or 'work'})")
                     status = self._put_row(new, None, msg)

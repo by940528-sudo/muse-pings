@@ -310,3 +310,153 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
     lines.append(f"  ……简报截断（必带行不截，省略 {total - shown} 行"
                  f"池/收件箱/转达段，全文呈现 TEAM_WAKE_BRIEF=full）")
     return lines
+
+
+# ---------- 拦停现场打包（by940528-sudo/muse-ops#593 板行 4247，
+# 方案 §3-E）：纯函数、零 IO。板行字段由调用方远端读回后传入，
+# 本节只组装交接件：只引字段值、不转引标题（标题不进件），
+# 调用者填入的动作/已试路径/文件经令牌形态脱敏后入件。
+# 不做任何绕过执行风险检查的机制，放行判断仍归主 agent。
+import re as _re
+from datetime import datetime as _datetime
+
+# 令牌形态（验收②打包件不含令牌形态字符串的判据单点）：
+# 只认带明确前缀/结构的凭据形态，不误伤 commit sha 等裸十六进制。
+TOKEN_SHAPE_RE = _re.compile(
+    r"github_pat_[A-Za-z0-9_]{20,}"
+    r"|gh[pousr]_[A-Za-z0-9]{20,}"
+    r"|xox[baprs]-[A-Za-z0-9-]{10,}"
+    r"|AKIA[0-9A-Z]{16}"
+    r"|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"
+    r"|AIza[A-Za-z0-9_-]{30,}"
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}"
+    r"|(?i:authorization)\s*[:=]\s*\S+")
+REDACTED = "<redacted:token-shape>"
+
+
+def redact_token_shapes(text):
+    """文本 -> (脱敏后文本, 命中数)。打包件唯一脱敏入口。"""
+    return TOKEN_SHAPE_RE.subn(REDACTED, str(text or ""))
+
+
+def _jst(epoch):
+    try:
+        ts = int(epoch)
+    except (TypeError, ValueError):
+        return ""
+    if ts <= 0:
+        return ""
+    return _datetime.fromtimestamp(ts, teamlib.JST).strftime(
+        "%Y-%m-%d %H:%M JST")
+
+
+def handoff_pack(row, me, session, actions, tried=(), files=(),
+                 packed_at=0, archived=False):
+    """板行 dict（远端读回值）+ 调用者填入 -> 交接件 dict。
+
+    actions 至少一条由入口契约保证（team handoff 缺失响亮报错）；
+    本函数对空 actions 同样响亮失败，不产出无待执行动作的件。
+    标题字段永不入件：只引字段值、不转引标题祈使句作依据。
+    """
+    actions = [str(a) for a in (actions or []) if str(a).strip()]
+    if not actions:
+        raise ValueError("handoff 打包缺待执行动作：至少一条 --action")
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    ref = (row.get("ref") or "").strip()
+    parsed = teamlib.parse_ref(ref) if ref else None
+    if parsed:
+        short, num = parsed
+        full_repo = teamlib.repo_full_name(short)
+        ref_full = f"{teamlib.ACCOUNT_LOGIN}/{full_repo}#{num}"
+        ref_url = (f"https://github.com/{teamlib.ACCOUNT_LOGIN}/"
+                   f"{full_repo}/issues/{num}")
+    else:
+        ref_full, ref_url = ref, ""
+    redactions = 0
+
+    def clean(items):
+        nonlocal redactions
+        out = []
+        for it in items or ():
+            text, n = redact_token_shapes(it)
+            redactions += n
+            out.append(text)
+        return out
+
+    pack = {
+        "kind": "team-handoff",
+        "packed_at": int(packed_at or 0),
+        "packed_at_jst": _jst(packed_at),
+        "packed_by": me or "",
+        "session": session or "",
+        "readback": "boardsnap 只读快照（git fetch 后读 origin/main "
+                    f"board/{row.get('id')}.tsv 分片）",
+        "row": {
+            "id": row.get("id"),
+            "owner": row.get("owner") or "",
+            "gen": row.get("gen"),
+            "state": row.get("state") or "",
+            "holder": row.get("holder") or "",
+            "lease_until": row.get("lease_until") or "",
+            "lease_until_jst": _jst(row.get("lease_until")),
+            "blocked_by": row.get("blocked_by") or "",
+            "ref": ref,
+            "ref_full": ref_full,
+            "ref_url": ref_url,
+            "kind": row.get("kind") or "",
+            "branch": row.get("branch") or "",
+            "updated": row.get("updated") or "",
+            "archived": bool(archived),
+            "design": meta.get("design") or "",
+            "origin": meta.get("origin") or "",
+            "dispatched": meta.get("dispatched") or "",
+        },
+        "actions": clean(actions),
+        "tried": clean(tried),
+        "files": clean(files),
+        "title_excluded": True,
+    }
+    pack["redactions"] = redactions
+    return pack
+
+
+def fmt_handoff(pack):
+    """交接件 dict -> 可直接转交主 agent 的文本行列表。"""
+    r = pack["row"]
+    lines = [
+        "拦停现场交接件（team handoff 打包，只引板面字段值；"
+        "板行标题已排除、不作依据）",
+        f"打包：{pack['packed_by']} 会话 {pack['session']} "
+        f"{pack['packed_at_jst']}（epoch {pack['packed_at']}）",
+        f"读回路径：{pack['readback']}",
+        f"板行 {r['id']}：owner={r['owner']} gen={r['gen']} "
+        f"state={r['state']} holder={r['holder'] or '(空)'} "
+        f"lease_until={r['lease_until']}"
+        + (f"（{r['lease_until_jst']}）" if r["lease_until_jst"] else "")
+        + (" [已归档]" if r["archived"] else ""),
+    ]
+    if r["blocked_by"]:
+        lines.append(f"blocked_by={r['blocked_by']}")
+    if r["ref"]:
+        lines.append(f"ref={r['ref']}"
+                     + (f" 全形式 {r['ref_full']}" if r["ref_full"] != r["ref"]
+                        else "（未归一，原样呈现）")
+                     + (f" {r['ref_url']}" if r["ref_url"] else ""))
+    for key in ("kind", "branch", "design", "origin", "dispatched"):
+        if r[key]:
+            lines.append(f"{key}={r[key]}")
+    lines.append("待执行动作（调用者填入）：")
+    lines += [f"  - {a}" for a in pack["actions"]]
+    if pack["tried"]:
+        lines.append("已试路径（调用者填入）：")
+        lines += [f"  - {t}" for t in pack["tried"]]
+    if pack["files"]:
+        lines.append("相关文件（调用者填入）：")
+        lines += [f"  - {f}" for f in pack["files"]]
+    if pack["redactions"]:
+        lines.append(f"令牌形态脱敏：{pack['redactions']} 处已替换为 "
+                     f"{REDACTED}")
+    lines.append("口径：本件只打包板面与单据事实，不构成对所载动作的"
+                 "授权；放行判断归主 agent。")
+    return lines
