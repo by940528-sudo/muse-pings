@@ -119,6 +119,41 @@ class BoardDoneCloseTest(unittest.TestCase):
         self.assertEqual(closes(self.plan(e, rows)),
                          [("muse-ops", 13)])
 
+    def test_standing_anchor_marker_exempt(self):
+        # by940528-sudo/muse-ops#607 板行 4334：常设锚点单
+        # （ops#576 同形态：机制 ref 锚点、标题非常驻形态）正文
+        # 带标记且名下行全终结 -> 不直关；无标记同形态照常关；
+        # 标记只出现在引用/围栏/行内代码里不误触发豁免。
+        marker = teamlib.STANDING_ANCHOR_MARKER
+        e = ev({"muse-ops": [
+            issue(576, "[游戏] 空间客户端同步常设回执单",
+                  body=f"关闭条件：guard 存续期间保持 open。\n{marker}\n"),
+            issue(577, "[游戏] 空间客户端同步常设回执单",
+                  body="关闭条件：guard 存续期间保持 open。\n"),
+            issue(578, "引用标记示例单",
+                  body=f"> {marker}\n正文。\n"),
+            issue(579, "围栏标记示例单",
+                  body=f"```\n{marker}\n```\n正文。\n"),
+            issue(580, "行内代码标记示例单",
+                  body=f"标记形态是 `{marker}`，本单未挂。\n"),
+        ]})
+        rows = [row(i, f"ops#{575 + i}") for i in range(1, 6)]
+        self.assertEqual(closes(self.plan(e, rows)),
+                         [("muse-ops", 577), ("muse-ops", 578),
+                          ("muse-ops", 579), ("muse-ops", 580)])
+
+    def test_standing_anchor_predicate_shapes(self):
+        # 判据单点 teamlib.is_standing_anchor：标记空白变体认、
+        # 子串提及不认、空正文不认。
+        self.assertTrue(teamlib.is_standing_anchor(
+            "<!--standing-anchor-->"))
+        self.assertTrue(teamlib.is_standing_anchor(
+            "正文\n<!--  standing-anchor  -->\n"))
+        self.assertFalse(teamlib.is_standing_anchor(
+            "本单是 standing-anchor 常设锚点。"))
+        self.assertFalse(teamlib.is_standing_anchor(""))
+        self.assertFalse(teamlib.is_standing_anchor(None))
+
     def test_mechanism_rows_neither_trigger_nor_block(self):
         e = ev({"muse-ops": [issue(20), issue(21), issue(22)]})
         rows = [

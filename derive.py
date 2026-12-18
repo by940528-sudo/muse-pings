@@ -2153,7 +2153,10 @@ def pending_close_verdicts(facts, board, archived_rows=()):
     仍以 PR 形态在途——面板不标待关、文员不直关（实证
     muse-ops#571 被直关时其修法 PR 尚 open）；PR 合入或关闭
     后单子重新进入判读，满足条件即待关。常驻/总单/档案形态
-    （teamlib.is_standing_title）不算待关。
+    （teamlib.is_standing_title）与正文带常设锚点标记
+    （teamlib.is_standing_anchor，by940528-sudo/muse-ops#607）
+    不算待关——文员 plan_board_done_close 同口径复核，两处
+    豁免一致，面板 pending_close 不与直关判据漂移。
 
     面板与文员共用本推导，不许两边各写一份：文员
     plan_board_done_close 直接消费本函数结果直关；world
@@ -2167,7 +2170,7 @@ def pending_close_verdicts(facts, board, archived_rows=()):
     即被未合关联 PR 挡住，open_linked_prs 列挡关的 PR 全称
     ref。facts 形态同 derive() 输入（prs 带 repo 全称/state/
     merged_at/title/body，issues 带 repo 全称/number/state/
-    title）；事实面不全（某仓快照 error）时调用方须先挡，
+    title/body）；事实面不全（某仓快照 error）时调用方须先挡，
     本函数只判读已给事实。"""
     fx = Facts(facts)
     rows_by_ref = {}
@@ -2193,6 +2196,8 @@ def pending_close_verdicts(facts, board, archived_rows=()):
         if issue.get("state") != "open":
             continue
         if teamlib.is_standing_title(issue.get("title") or ""):
+            continue
+        if teamlib.is_standing_anchor(issue.get("body") or ""):
             continue
         ref = f"{repo}#{num}"
         issue_rows = sorted(
