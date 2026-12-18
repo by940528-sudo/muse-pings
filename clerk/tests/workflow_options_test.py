@@ -48,6 +48,9 @@ class WorkflowOptionsTest(unittest.TestCase):
                 encoding="utf-8") as f:
             clerk = f.read()
         self.assertIn("python3 patrol.py --emit-row", clerk)
+        # 巡查 commit 步提交后须丢弃 stamps/metrics 等工作区残留，
+        # 否则 rebase 因 unstaged changes 失败、落行整轮丢失。
+        self.assertIn("git restore --worktree -- .", clerk)
         self.assertIn('cron: "4,19,34,49 * * * *"', clerk)
 
 

@@ -212,10 +212,15 @@ jobs:
             exit 0
           fi
           git commit -q -m "[clerk] 巡查收件箱/检查行更新 (ops#615 R7 巡查并入文员)"
+          # 同轮 stamps/metrics/board 同步只改工作区未暂存，残留会使
+          # rebase 因 unstaged changes 直接失败、巡查落行整轮丢失
+          # （2026-12-19 首轮实测 run 50349350496）；提交后丢弃
+          # inbox/board 以外的工作区改动再推/ rebase。
+          git restore --worktree -- .
           for i in 1 2 3; do
             if git push -q origin HEAD:main; then exit 0; fi
             git fetch -q origin main
-            git rebase -q origin/main || { git rebase --abort; echo "rebase conflict, retry next clerk round"; exit 0; }
+            git rebase -q origin/main || { git rebase --abort || true; echo "rebase conflict, retry next clerk round"; exit 0; }
           done
           echo "push failed after retries" >&2
           exit 1
