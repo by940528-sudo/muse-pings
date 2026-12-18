@@ -164,25 +164,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 4431,
-   "kind": "ask",
-   "lease_until": 0,
-   "meta": "idem=98b90d3b29af0b66;note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23611%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23611%20%E6%88%96%E5%85%A8%20URL;origin=pings%23240",
-   "next": "",
-   "owner": "bai7",
-   "ref": "pings#240",
-   "src": "needs-human:cross-ref:pings#240",
-   "state": "done",
-   "title": "[问] 跨仓引用误链提示：「`ops#611`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797600670,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 1,
    "holder": "",
    "id": 4435,
@@ -218,10 +199,8 @@
    "wo": ""
   }
  ],
- "content_hash": "edc0a2f5bf3360c964a3c539dd89fd33f8094e10d53beed120766fb5b4a6b2ee",
- "degraded": [
-  "by940528-sudo/muse-pings#240 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "6abacc9ad59d9386d88ea8b2f77423ce425613de2bce098f48178e136619687a",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -5298,6 +5277,12 @@
     "branch": "work/bai8/ops412-telemetry",
     "head_pushed_at": "2026-12-14T10:48:33Z",
     "head_sha": "71f5d14e1ecd5871f12c7f07963428f844f4a38b",
+    "repo": "by940528-sudo/muse-trpg"
+   },
+   {
+    "branch": "work/bai8/ops616-autorun",
+    "head_pushed_at": "2026-12-18T13:30:30Z",
+    "head_sha": "baf609c81ce8c4b8bc8c11df6383f9f4dc461a90",
     "repo": "by940528-sudo/muse-trpg"
    },
    {
@@ -30586,15 +30571,15 @@
     "head_pushed_at": "2026-12-18T13:12:14Z",
     "head_pusher": "bai8",
     "head_sha": "b5f20375ee72d3cc4462f418e710d2daefbed385",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-18T13:22:16Z",
+    "mergeable": "dirty",
+    "mergeable_since": "2026-12-18T13:32:39Z",
     "merged_at": "",
     "number": 240,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [],
     "state": "open",
     "title": "[工具-末期R3] 判据层·义务/评审/关单单点 (by940528-sudo/muse-ops#611 板行4348)",
-    "updated_at": "2026-12-18T13:31:07Z",
+    "updated_at": "2026-12-18T13:32:39Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/240",
     "verdicts": []
    },
@@ -37044,17 +37029,55 @@
     "updated_at": "2026-12-18T13:29:02Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/427",
     "verdicts": []
+   },
+   {
+    "author": "bai8",
+    "base_ref": "dev",
+    "body": "Agent: bai8\n审查者：pool\n代次：板行 4427 gen=2（owner=bai8）\n关联：by940528-sudo/muse-ops#616\n\n## 背景\n\nops#604 审计跑局靠每位测试者本地手工装机、手驱模拟玩家，子 agent 被拦即全线停摆、卡死 3 小时。用户定性：作者 agent 有常驻唤醒队列等着接活，玩家侧也应有同样一套在等着接活；真正的自动是不需要介入的。本 PR 落地常驻自动玩家系统：定起始档与目标段数即自动跑完出包。\n\n## 依据\n\n- ops#616 六条：常驻玩家 agent 与作者共用唤醒/领取/租约底层、不另起平行机制；配置只有两项（起始档、目标段数）；失败自动重试不抛给人、不留人工重试入口当正解；跑完自勾、批量只落一个总完成标记；出包沿 ops#550 清单与自证口径（小说全文、后端存档、作者轨迹、清单含 dev 版本/模板与抽签种子/玩家种子/起止时间/段数）；消费方只读包，后续审计跑局一律走它。\n- ops#550（已合入 dev）：测试工作台统一包与自证口径，本 PR 直接复用 `playtest-package.ts` 打包/验包与 `playtest.ts` 玩家卡/形态/读者提示，不重复造。\n- 先例核对（muse-exp 检索「游戏 测试」命中项目经验册）：条目 8 确定归代码（种子/形态/抽签代码抽、会话只做判断）、15 请求级看门覆盖不了请求间停泊（协调器按落盘证据 tick 推进，不靠请求轮询）、35 仓外轮询驱动状态机（本 PR 把驱动收进服务进程常驻、状态落盘可认领续跑）、44 多步写可重入（tick 幂等、完成标记原子改名）。检索无「自动玩家/跑局」同题 EXP 编号条目。\n- 读回自恢复记录：本轮一处工具输出被本机执行风险检查标记，已按口径独立读回远端 board/4427.tsv 核对（owner=bai8、gen=2、state=doing、holder=bai8/43601689becf5573、ref=ops#616），与本轮一致后继续常规仓内施工，未执行被标记输出中的命令。\n\n## 做了什么\n\n1. **共用底层**（`game/src/wakes.ts`）：唤起队列包分 `author`/`player`/`reader` 三类分账汇总与领取，同一领取/租约/接手机制。player/reader 包带 prompt（会话全部材料）与 meta，`completeById` 带领取凭证交回全文；领取过期满阶梯不清 dead、计数清零回待领续等常驻玩家（healCount 记账）；服务重启对账时 player/reader 包回待领不走孤儿路。作者包口径不变（旧登记无 kind 按 author 读）。\n2. **常驻协调器**（`game/src/autorun.ts`，cli gateway 装配注入、5 秒 tick）：状态落盘 `autoruns.json`，每 tick 只按落盘证据（段数/回合状态/队列未收尾步）推进，重启自然续跑。每局配置只有起始档（指定模板新开局 / 指定现有存档续跑到总段数 / 不给则程序真随机抽模板，抽法与种子入清单）与目标段数。段数未达标登记玩家步、交回输入即提交作者回合；回合 void 自动 retry（同回合上限 3 次，与唤起方巡检同口径）；达标后逐段登记盲读者步；复核齐打包。真走不通（重试耗尽/连续推进失败）标 failed 写明原因进完成标记，不无限等、不等人勾选。\n3. **出包**：`autoruns/<batchId>/<模板>-<本局种子>/` 下 ops#550 统一包 `playtest-package/`（真作者轨迹校验+manifest 自证）+ `小说全文.md` + `存档/` 后端快照（不含 .snapshots）+ `manifest-autorun.json`；全批跑完只落一个 `autoruns/<batchId>/完成标记.json`（单局完成不落标记）。dev 提交号解析序：提交参数 > 环境 PLAYTEST_DEV_COMMIT > 装机版本戳 `dev-commit.txt`（ops-guard 换版时新写），都没有则包内明示未知、验包判未自证，不冒充。现有存档提交前段的玩家形态未知，null 明示、包判未自证（与 pack 补录口径一致）。\n4. **常驻玩家唤起方**（`game/ops/hooks/v3-player-waker.sh` + 定义）：与作者唤起方同形状同槽位伸缩（在办+可领+1，player+reader 合并计数），空白会话领一步、只凭包内 prompt 作答、交回全文，一包一上下文。deploy 通道泛型拷贝，合入 dev 后守护自动部署新钩子。\n5. **提交入口**：`POST /api/autoruns` + `tools/playtest/autorun.ts submit/status/list`（`--game template=商人,segments=10` 可重复成批，`save=<id>` 现有存档，不给起始档真随机抽模板；`status --wait` 等完成标记）。http 另加 wakes kind 分账与 `POST /api/wakes/complete`。\n6. **文档**：`game/ASSEMBLY.md`、`game/ops/README.md`（六钩子、提交跑法、包落盘约定、后续审计一律走它）、`tools/playtest/README.md` 第三层。ops-guard 运行时路径补 autoruns/autoruns.json/dev-commit.txt（自动装机永不触碰）。\n\n## 证据\n\n- `bun test`（game 全套）：272 pass / 0 fail（新增 autorun.test.ts 6 例：批量两局指定模板 10 段+随机抽模板 3 段自动跑完单总标记包自证、回合失败自动重试、重试耗尽标 failed 进标记、现有存档续跑形态未知明示、kind 分账互不误领+过期清零不标 dead、提交校验）。\n- `bun test tools/playtest/pipeline.test.ts tools/playtest/run.test.ts`：23 pass / 0 fail。\n- typecheck 本机缺 @types/bun 未跑成（环境问题，bun test 是装机测试门）；CI 结果见 PR checks 读回。\n- 真实跑批证据（至少 2 局含 1 局 10 段）正在本机装配实跑，包与完成标记回帖 ops#616 后补进本节。\n\n## 未决点\n\n- 先验玩家判读（ops#550 乙16「不过关不驱动作者」）在常驻跑局里改为只记异常不作启动门（与 ops#562 积压判据只报警同理，避免一批局互相等判读停摆）；「我先」开头输入进异常记录供读包方判断。请审查者裁是否接受此偏离。\n- 现有存档续跑的包因提交前段形态未知判未自证；若要自证需补录形态，属后续口径。\n- 玩家步租约沿作者 10 分钟；玩家会话通常一分钟内交回，过期接手已覆盖失联。\n",
+    "changed_files": [
+     "game/ASSEMBLY.md",
+     "game/ops/README.md",
+     "game/ops/hooks/definitions/v3-player-waker.json",
+     "game/ops/hooks/v3-ops-guard.sh",
+     "game/ops/hooks/v3-player-waker.sh",
+     "game/src/autorun.test.ts",
+     "game/src/autorun.ts",
+     "game/src/cli.ts",
+     "game/src/http.ts",
+     "game/src/wakes.ts",
+     "tools/playtest/README.md",
+     "tools/playtest/autorun.ts"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "baf609c81ce8c4b8bc8c11df6383f9f4dc461a90",
+    "created_at": "2026-12-18T13:32:05Z",
+    "head_branch": "work/bai8/ops616-autorun",
+    "head_pushed_at": "2026-12-18T13:30:30Z",
+    "head_pusher": "bai8",
+    "head_sha": "baf609c81ce8c4b8bc8c11df6383f9f4dc461a90",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 428,
+    "repo": "by940528-sudo/muse-trpg",
+    "rework_done": [],
+    "state": "open",
+    "title": "[bai8] 常驻自动玩家系统：定档与段数自动跑完出包（ops#616）",
+    "updated_at": "2026-12-18T13:32:05Z",
+    "url": "https://github.com/by940528-sudo/muse-trpg/pull/428",
+    "verdicts": []
    }
   ]
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797600702,
+  "as_of": 1797600785,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797600702,
- "generated_at_iso": "2026-12-18T13:31:42Z",
+ "generated_at": 1797600785,
+ "generated_at_iso": "2026-12-18T13:33:05Z",
  "heartbeats": {
   "bai0": {
    "at": 1797598329,
@@ -37216,11 +37239,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 1,
-   "commits": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -37228,26 +37251,27 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 7,
-   "by940528-sudo/muse-trpg": 3
+   "by940528-sudo/muse-trpg": 7
   },
   "by_status": {
-   "200": 13,
+   "200": 17,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 1
+   "issues": 0,
+   "prs": 2
   },
-  "elapsed_ms": 2943,
+  "elapsed_ms": 3290,
   "errors": 0,
-  "total": 19
+  "total": 23
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -37255,6 +37279,7 @@
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -37262,15 +37287,17 @@
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}/files@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797600705.3334835,
-  "interval_start": 1797600702.7728417,
-  "last_remaining": 4459,
+  "interval_end": 1797600789.4679873,
+  "interval_start": 1797600786.5082805,
+  "last_remaining": 4440,
   "last_reset": 1797602417,
-  "last_used": 541,
-  "total": 19
+  "last_used": 560,
+  "total": 23
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37408,14 +37435,13 @@
    "graph_unsatisfied": 4,
    "inbox": {
     "bai10": 1,
-    "bai12": 1,
     "bai4": 1,
     "bai8": 3
    },
    "obligations": 11,
    "pool": 1,
    "proposals": {},
-   "suspended": 4
+   "suspended": 5
   },
   "mode": "shadow",
   "notes": [],
@@ -37426,7 +37452,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "2ce3cadc6efb2bc1b6b7a7308694c12f3ae0fe533d3ffdbcc0b35d97ad9812be",
+ "shadow_hash": "c7aa5d4dd4d638b253e2c0f4e2cde6ba60d5dbc5243fac95515f8c8d4536e1ce",
  "shadow_state": {
   "13afeb3ed8f1": {
    "absent": 0,
@@ -37452,7 +37478,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "1b1e58e21f38": {
    "absent": 0,
@@ -37478,7 +37504,44 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
+  },
+  "262c118ea0ff": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-trpg#428 认领后先留接审、审当前头",
+    "created_at": 1797600725.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai8"
+    ],
+    "expand_at": 1797602525,
+    "head_pushed_at": 1797600630.0,
+    "head_sha": "baf609c81ce8c4b8bc8c11df6383f9f4dc461a90",
+    "id": "262c118ea0ff",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/428",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai5",
+     "bai7",
+     "bai9"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-trpg#428",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37504,7 +37567,35 @@
     }
    },
    "shown": true,
-   "streak": 107
+   "streak": 108
+  },
+  "508a277cec8e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "合入目标分支解冲突后推新头",
+    "created_at": 1797600759.0,
+    "cycle": "",
+    "evidence": "mergeable=dirty base=main（作者缺席/久等已转池，他人可认领接手）",
+    "excluded": [
+     ""
+    ],
+    "head_pushed_at": 1797599534.0,
+    "head_sha": "b5f20375ee72d3cc4462f418e710d2daefbed385",
+    "id": "508a277cec8e",
+    "kind": "conflict",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/240",
+    "pool": true,
+    "subtype": "merge-conflict",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#240",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "67b3dcae5491": {
    "absent": 0,
@@ -37541,7 +37632,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "a2916e4ff029": {
    "absent": 0,
@@ -37567,7 +37658,7 @@
     }
    },
    "shown": true,
-   "streak": 132
+   "streak": 133
   },
   "a6cddda016bc": {
    "absent": 0,
@@ -37593,7 +37684,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "b0d75a9d55ae": {
    "absent": 0,
@@ -37619,7 +37710,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "d5210fc2d99f": {
    "absent": 0,
@@ -37645,7 +37736,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "d99c780592bb": {
    "absent": 0,
@@ -37654,7 +37745,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797592362.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4349；最老已等 139 分钟",
+    "evidence": "卡住 1 件：板行 4349；最老已等 140 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37671,7 +37762,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37697,7 +37788,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "ff1ebd8df395": {
    "absent": 0,
@@ -37718,18 +37809,18 @@
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/240",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
+    "suspended": true,
     "target": {
      "ref": "by940528-sudo/muse-pings#240",
      "type": "pr"
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   }
  },
- "snapshot_id": "world@1797600702#edc0a2f5bf33",
+ "snapshot_id": "world@1797600785#6abacc9ad59d",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -37737,7 +37828,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T13:29:25Z",
-  "by940528-sudo/muse-pings": "2026-12-18T13:31:07Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T13:29:02Z"
+  "by940528-sudo/muse-pings": "2026-12-18T13:32:39Z",
+  "by940528-sudo/muse-trpg": "2026-12-18T13:32:05Z"
  }
 }
