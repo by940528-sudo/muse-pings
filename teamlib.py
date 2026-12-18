@@ -69,6 +69,16 @@ def with_advance_duty(title):
     return f"{title}；{AUTO_ROW_ADVANCE_DUTY}"
 
 
+# 评审适格与排除判据分工（ops#611 R3 登记，边界以此为准）：
+# 涉事排除名单生成唯一正本 derive.review_excluded（作者/推头者/
+# 当前头 approver，第二审另含历任 verdict 作者、确认复核原复核
+# 者例外）；本模块三件只判呈现/认领面、不生成排除名单——
+# presentation_allows 判定向呈现范围与扩呈现时点、
+# confirm_review_block 判确认复核身份约束、row_excluded 读板行
+# meta 机读排除名单（落行时由 review_excluded 口径写入）。
+# 三者与 excluded 名单的组合判读在 derive.claimable_by 与 team
+# claim 两面同调，不在各面另拼排除条件。
+
 def effective_presentation(ob, now=None):
     """义务当前呈现态（板行 3156）：快照标 targeted 但 expand_at
     已过即 expanded，与 presentation_allows 同一时刻判读，供
@@ -1021,6 +1031,48 @@ def is_silence_row(row):
     （标题含「静默」的实质行不豁免）。"""
     return (row.get("kind") == "silence"
             or (row.get("src") or "").startswith("clerk-silence"))
+
+
+# 文员自建待判行同种检测单点（by940528-sudo/muse-ops#611 R3）：
+# B 级提议行与无板行检出行是文员自造的义务载体/检出标记，不是
+# 「有人在办」的实质行——derive 待关/B 级提议判据与文员动作判据
+# 共用本节两函数，不再 derive 内联 src 形态、clerk_predicates
+# 另留一份（原两处同形内联，口径漂移无人发现）。
+B_PROPOSAL_SRC_PREFIX = "b-proposal-"
+
+
+def is_b_proposal_row(row):
+    """文员 B 级提议行（ops#438）：src=b-proposal-<ops 单号>、
+    kind=check、pool 待判。提议本身的义务载体，不算活行覆盖。"""
+    return str((row or {}).get("src") or "").startswith(
+        B_PROPOSAL_SRC_PREFIX)
+
+
+NOROW_SRC_RE = re.compile(r"ops-issue-norow-(\d+)")
+
+
+def is_norow_check_row(row):
+    """文员无板行检出行（ops#84 B、ops#526 板行 3780）：
+    src=ops-issue-norow-<ops 单号>、kind=check。未认领（ready）
+    时活行覆盖判据排除它（检出行首扫即落，算覆盖则提议/直关
+    被自家 check 行挡死）；已认领（doing）有人接手，照常算。"""
+    row = row or {}
+    return (row.get("kind") == "check"
+            and NOROW_SRC_RE.fullmatch(str(row.get("src") or ""))
+            is not None)
+
+
+def human_done_entries_from_meta(meta):
+    """meta.human_done（JSON 列表，/done human: 落痕正本）-> 条目
+    列表（只留 dict 条目，坏 JSON/非列表返回空）。derive 谓词求值
+    与文员 /done 落痕去重共用单点（ops#611 R3，原 derive 与
+    clerk_predicates 各写一份解析）。meta 为已解析 dict。"""
+    try:
+        parsed = json.loads((meta or {}).get("human_done") or "[]")
+    except (ValueError, TypeError):
+        return []
+    return [e for e in parsed if isinstance(e, dict)] \
+        if isinstance(parsed, list) else []
 
 
 def stuck_gh_query_refs(rows):

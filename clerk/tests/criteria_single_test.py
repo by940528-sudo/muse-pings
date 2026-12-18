@@ -1,0 +1,210 @@
+"""判据层单点守卫与行为夹具（by940528-sudo/muse-ops#611 R3）。
+
+验收口径：①每类判据 grep 只剩登记单点一处实现——本文件以 AST
+扫生产代码的函数定义，登记单点外再出现同名定义即红（检测放
+测试，方案 §2；EXP-0011 断言钉行为、单点守卫钉定义位置）；
+②幂等/评审排除/租约行为断言；③单子与 PR 同种检测（行同种
+检测、human_done 解析）同一底层。登记表正本见
+docs/工具重构-分层与判据单点清单.md §3。
+"""
+import ast
+import os
+import sys
+import unittest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__),
+                                    "..", ".."))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "clerk"))
+
+import derive  # noqa: E402
+import teamlib  # noqa: E402
+
+# 判据类 -> 登记单点（文件相对仓根）。新增判据先登记清单 §3，
+# 再在此加一行；同名定义出现在登记文件外即红。
+SINGLE_POINTS = {
+    "obligation_key": "teamlib.py",          # 义务幂等键
+    "same_obligation_rows": "teamlib.py",    # 义务去重
+    "second_review_obligation": "derive.py",  # 第二审选义务
+    "pending_close_verdicts": "derive.py",   # 关单（待关）判据
+    "board_done_substantive": "derive.py",   # 实质行判读
+    "open_linked_prs": "derive.py",          # 关单 PR 维度
+    "review_excluded": "derive.py",          # 评审涉事排除名单
+    "presentation_allows": "teamlib.py",     # 定向呈现范围
+    "confirm_review_block": "teamlib.py",    # 确认复核身份约束
+    "row_excluded": "teamlib.py",            # 板行机读排除名单读法
+    "lease_verdict": "teamlib.py",           # 板行租约/fencing
+    "is_review_row": "teamlib.py",           # 行同种检测：审查行
+    "is_silence_row": "teamlib.py",          # 行同种检测：静默行
+    "is_b_proposal_row": "teamlib.py",       # 行同种检测：B 级提议行
+    "is_norow_check_row": "teamlib.py",      # 行同种检测：无板行检出行
+    "human_done_entries_from_meta": "teamlib.py",  # human 落痕解析
+}
+
+
+def _production_files():
+    out = []
+    for base, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs
+                   if d not in (".git", "tests", "__pycache__",
+                                "board", "board-archive", "stamps",
+                                "metrics", "world", "transfer")]
+        for name in files:
+            if name.endswith(".py") or name == "team":
+                out.append(os.path.relpath(
+                    os.path.join(base, name), ROOT))
+    return sorted(out)
+
+
+class SinglePointDefinitionTest(unittest.TestCase):
+    def test_each_criterion_defined_once_at_registered_point(self):
+        found = {name: [] for name in SINGLE_POINTS}
+        for rel in _production_files():
+            with open(os.path.join(ROOT, rel),
+                      encoding="utf-8") as f:
+                tree = ast.parse(f.read(), rel)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef) \
+                        and node.name in found:
+                    found[node.name].append(rel)
+        for name, want in SINGLE_POINTS.items():
+            self.assertEqual(
+                found[name], [want],
+                f"{name} 应只在登记单点 {want} 定义，实得 "
+                f"{found[name]}（同种判据复制一份即漂移，"
+                "ops#611 R3）")
+
+
+class IdempotencyBehaviorTest(unittest.TestCase):
+    def test_obligation_key_ref_and_title_forms_same_key(self):
+        k1 = teamlib.obligation_key(
+            "pool", "ops#611", "[工具] 判据单点", "work")
+        k2 = teamlib.obligation_key(
+            "POOL", "by940528-sudo/muse-ops#611",
+            "工具判据单点", "WORK")
+        self.assertTrue(k1)
+        self.assertEqual(k1, k2)
+
+    def test_same_obligation_rows_explicit_idem_not_bypassed(self):
+        auto = teamlib.obligation_key("pool", "ops#611", "同题", "")
+        rows = [{"id": 1, "state": "ready", "owner": "pool",
+                 "ref": "ops#611", "title": "同题", "kind": "",
+                 "meta": "idem=explicit-key;idem_explicit=1"}]
+        self.assertEqual(
+            teamlib.same_obligation_rows(rows, auto), [])
+        self.assertEqual(
+            [r["id"] for r in teamlib.same_obligation_rows(
+                rows, "explicit-key")], [1])
+
+
+class ReviewExclusionBehaviorTest(unittest.TestCase):
+    PR = {"author": "bai1", "head_pusher": "bai2",
+          "head_sha": "abc1234",
+          "verdicts": [
+              {"by": "bai3", "value": "changes",
+               "head_sha": "old9999", "at": "2026-12-18T00:00:00Z"},
+              {"by": "bai4", "value": "approve",
+               "head_sha": "abc1234", "at": "2026-12-18T01:00:00Z"}]}
+
+    def test_first_stage_excludes_author_pusher_approver(self):
+        self.assertEqual(
+            derive.review_excluded(self.PR, approvers=("bai4",)),
+            ["bai1", "bai2", "bai4"])
+
+    def test_second_stage_adds_prior_verdict_authors(self):
+        out = derive.review_excluded(
+            self.PR, approvers=("bai4",), second_stage=True)
+        self.assertIn("bai3", out)  # 旧头打回者不得再充第二审
+
+    def test_presentation_and_confirm_boundary(self):
+        ob = {"presentation": "targeted",
+              "presented_to": ["bai5"], "expand_at": 2000,
+              "confirm_reviewer": "bai5"}
+        self.assertFalse(teamlib.presentation_allows(ob, "bai6", 1000))
+        self.assertTrue(teamlib.presentation_allows(ob, "bai6", 2000))
+        self.assertIsNotNone(
+            teamlib.confirm_review_block(ob, "bai6", 1000))
+        self.assertIsNone(teamlib.confirm_review_block(ob, "bai5", 1000))
+        self.assertIsNone(
+            teamlib.confirm_review_block(ob, "bai6", 2000))
+
+
+class LeaseBehaviorTest(unittest.TestCase):
+    def test_stale_held_unknown_and_push_renew(self):
+        row = {"state": "doing", "lease_until": 1000, "meta": ""}
+        self.assertTrue(teamlib.lease_verdict(
+            row, 2000, branch_fact_known=True)["stale"])
+        held = dict(row, meta="hold=等窗")
+        v = teamlib.lease_verdict(held, 2000, branch_fact_known=True)
+        self.assertFalse(v["stale"] or v["unknown"])
+        declared = dict(row, branch="work/x")
+        v = teamlib.lease_verdict(declared, 2000)
+        self.assertTrue(v["unknown"])  # 分支事实取不到不误判 stale
+        v = teamlib.lease_verdict(
+            declared, 2000, branch_pushed_at=1900,
+            branch_fact_known=True)
+        self.assertFalse(v["stale"] or v["unknown"])  # 推送续期
+
+
+class CloseAndSameKindBehaviorTest(unittest.TestCase):
+    def test_pending_close_blocked_by_open_linked_pr(self):
+        facts = {
+            "issues": [{"repo": "by940528-sudo/muse-ops",
+                        "number": 611, "state": "open",
+                        "title": "R3", "body": ""}],
+            "prs": [{"repo": "by940528-sudo/muse-pings",
+                     "number": 240, "state": "open",
+                     "merged_at": None, "title": "R3",
+                     "body": "关联：by940528-sudo/muse-ops#611"}],
+        }
+        board = [{"id": 4348, "state": "done", "ref": "ops#611",
+                  "kind": "work", "src": "", "title": "R3"}]
+        out = derive.pending_close_verdicts(facts, board)
+        verdict = out["by940528-sudo/muse-ops#611"]
+        self.assertFalse(verdict["pending_close"])
+        self.assertEqual(verdict["open_linked_prs"],
+                         ["by940528-sudo/muse-pings#240"])
+
+    def test_second_review_obligation_selection(self):
+        obs = [
+            {"subtype": "", "target": {"ref": "pings#240"}},
+            {"subtype": "second-review",
+             "target": {"ref": "by940528-sudo/muse-pings#240"}},
+        ]
+        self.assertIs(
+            derive.second_review_obligation(obs, "PINGS#240"),
+            obs[1])
+        self.assertIsNone(
+            derive.second_review_obligation(obs, "pings#241"))
+
+    def test_row_kind_detection_single_semantics(self):
+        # 标题正文提及 [审] 不是审查行（首标记口径，旧 clerk
+        # 子串版误认）；裸「审查：」首标记是审查行（旧版漏认）
+        self.assertFalse(teamlib.is_review_row(
+            {"kind": "", "title": "[工作] 落 [审] 行请复核"}))
+        self.assertTrue(teamlib.is_review_row(
+            {"kind": "", "title": "审查：pings#240"}))
+        # 标题含「静默」的实质行不是静默行（不靠标题猜）
+        self.assertFalse(teamlib.is_silence_row(
+            {"kind": "work", "title": "静默检出修复", "src": ""}))
+        self.assertTrue(teamlib.is_silence_row(
+            {"kind": "", "title": "x", "src": "clerk-silence-bai1"}))
+        self.assertTrue(teamlib.is_b_proposal_row(
+            {"src": "b-proposal-611"}))
+        self.assertTrue(teamlib.is_norow_check_row(
+            {"kind": "check", "src": "ops-issue-norow-611"}))
+        self.assertFalse(teamlib.is_norow_check_row(
+            {"kind": "work", "src": "ops-issue-norow-611"}))
+
+    def test_human_done_parse(self):
+        meta = {"human_done": '[{"who": "user"}, 1, "x"]'}
+        self.assertEqual(
+            teamlib.human_done_entries_from_meta(meta),
+            [{"who": "user"}])
+        self.assertEqual(
+            teamlib.human_done_entries_from_meta(
+                {"human_done": "坏JSON"}), [])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
