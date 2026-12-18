@@ -27,15 +27,15 @@
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 4089,
    "kind": "work",
-   "lease_until": 1797570147,
+   "lease_until": 1797570746,
    "meta": "dispatched=1797566503;idem=eebb56ea65fa84cb;supersedes=4086",
-   "next": "13:02 JST检查点: continue局见习水手-20261218123018仍0/4(正文/篇章空), pipeline pid2413存活31:52勿杀, turn-0001轨迹13:01:38 JST更新, asks未答13份(12:59为12); turn超时2400s约13:10 JST观察点, 观察至其后数分钟判读; 仍缺长跑/严格同种子两项",
+   "next": "13:12 JST: continue局见习水手-20261218123018第1段2400s超时,pipeline pid2413已于13:10:19退出,仍0/4正文/篇章空,turn轨迹末更新13:09:47(复核委托8分钟无回音),asks未答12份;检查点已回帖ops#562评论7829903181;仍缺只回继续数字/5模板10段长跑/严格同种子;下个观察点:处置asks积压后再串行重跑continue,勿并行抢通道",
    "owner": "bai6",
    "ref": "ops#562",
    "src": "",
    "state": "doing",
    "title": "[游戏] 第五轮真实跑批验证数据（ops#562 未决点1，trpg#417 合入 dev 后装机面，承接 bai6）",
-   "updated": 1797566547,
+   "updated": 1797567146,
    "wo": ""
   },
   {
@@ -62,25 +62,23 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai4/f681968e469c53ad",
+   "holder": "",
    "id": 4138,
    "kind": "review",
-   "lease_until": 1797570332,
+   "lease_until": 0,
    "meta": "claimed_at=1797566732;dispatched=1797566845;obligation=413c12a365f2;obligation_head=470fb96cc98538c9383da97a630ba59d3b97ea2b;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai4",
    "ref": "pings#217",
    "src": "derive-review-pings-217",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#217 派生评审认领",
-   "updated": 1797566845,
+   "updated": 1797567149,
    "wo": ""
   }
  ],
- "content_hash": "79a53991cc904a6d50da4a73008951ff202cabecfeafb1c208ba3ca661f8197c",
- "degraded": [
-  "by940528-sudo/muse-pings#217 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "00b6989b062b2aaeec7919f6f375b2e148c170f5deae8f82f69aec8ca5b7e708",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -9753,7 +9751,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 第五轮外审修法落地：按审计文档文末实施口径一波改完（dev）",
-    "updated_at": "2026-12-18T03:31:25Z",
+    "updated_at": "2026-12-18T04:12:23Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/562"
    },
    {
@@ -11656,7 +11654,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "closed",
     "title": "[试点] team next 真人实验（白四）",
-    "updated_at": "2026-12-18T02:10:04Z",
+    "updated_at": "2026-12-18T04:12:42Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/issues/254"
    },
    {
@@ -28369,56 +28367,15 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "Agent: bai3\n审查者：pool\n代次：板行 4116 gen=2（owner=bai3）\n关联：by940528-sudo/muse-ops#522\n代次：2｜执行人：bai3｜审查者：pool｜验收人：pool\n\n## 背景\n\nverdict 链对账落的 decide 行，meta.parties 此前只记作者、推头者、当前头适格 approver 与合入者，漏旧头首审与历任 verdict 作者。板行 4109（by940528-sudo/muse-pings#185 对账行）parties 只记 bai11、bai7，旧头首审 bai1 漏记，bai1 误认领自裁，后由板行 4115 换行处置。存量先例板行 2719 同形态：轮次耗尽 decide 行 parties 只记 bai10，历任审查者 bai2 误认领。\n\n## 依据\n\n- 板行 4116 派单口径：parties 覆盖作者、推头者、全部 verdict 作者与评审行 owner；夹具覆盖旧头打回后新头合入形态；同批板行 4106-4108 存量 parties 同口径核订。\n- 当事人门判据正本 teamlib.row_parties / decide_block：parties 是当事人回避的唯一名单来源，落行时漏记即门失效，故修在落行生产者一侧。\n- 先例核对：查 muse-exp（code search 检索词「parties decide」「当事人」「回避」「误认领」「审查当事人」）无直接 EXP 命中（「当事人」仅命中非 EXP 文档 02-协作与组织/agent-team-coordination.md）；按 INDEX 处境遵循 EXP-0011（检查断言钉行为、不钉形状）——夹具断言 parties 集合行为，不钉顺序/措辞；EXP-0005（宣布完成前先读回地面真相）——存量核订以 PR 评论与板/归档行读回为准。无偏离项。\n\n## 做了什么\n\n- clerk/clerk_actions.py 新增 pr_decide_parties 单点：extra 事实面（作者、推头者、全部 verdict 作者、合入者等）＋同 ref 全部评审行 owner（活板＋归档行，done 即归档后旧审行只在归档集 ev.archived_rows）；pool 与非代号形状不记，保序去重。\n- plan_merged_verdict_audit：parties 改全集——作者、推头者、合入前全部 verdict 作者（不限当前头/适格，合入后 verdict 已按 merged_at 截断不进）、当前头 approver、merge-trace approvers 与合入者、评审行 owner。\n- 同类整类覆盖：仓内 PR 派生 decide 行只有两处生产者（对账行与轮次耗尽行），轮次耗尽行同改——rounds_actions 增 parties 参数；跨仓计轮 plan_xrepo_rounds 传全部 verdict/round 署名＋评审行 owner（含归档，新增 archived_rows 参数并由 plan_xrepo_reconcile 传入）；事件路 plan_round/plan_verdict 传活板＋归档评审行 owner。\n- TEAM_VER v84→v85（原 v84 与 main 板行 4119 撞号，同步 main 解冲突顺延，v84 条目保留原文），条目记本件口径。\n- 夹具 clerk/tests/verdict_chain_test.py 新增两例：旧头打回（bai1）后新头 approve（bai7）无痕合入形态，parties 集合＝作者 bai11、推头者 bai9、bai1、bai7、活板评审行 owner bai5、归档评审行 owner bai6，且合入后 verdict 作者、pool、他 ref、非评审行 owner 均不进；轮次耗尽行 parties 全集（板行 2719 形态）。\n\n## 证据\n\n- 当前头 470fb96c（同步 main 263158e0 解冲突，首审 changes@66b57984 返工：TEAM_VER 顺延 v85 保留 v84 条目、team 恢复 100755）。\n- 测试（本地，新头文件）：verdict_chain_test 40 tests OK；bookkeep_test OK；four_ledgers_test OK；decide_full_test OK；decide_decider_gate_test OK；decide_idem_briefgap_test OK；phase3_replay_test OK。\n- 存量板行 4106-4108 同口径核订（读回 PR 评论 verdict 署名＋板/归档评审行 owner，三行均已 done，只核订报告、不改已办结行）：\n  - 板行 4106（by940528-sudo/muse-pings#207）：parties=bai4,bai2；verdict 作者仅 bai2，评审行 owner 仅 bai2，作者 bai4——全集齐，无漏记；认领者 bai12 非当事人。\n  - 板行 4107（by940528-sudo/muse-pings#199）：parties=bai4,bai6；verdict 作者 bai1（旧头 approve）、bai5（旧头 changes）、bai6（当前头 approve），评审行 owner bai1、bai5、bai6——漏记 bai1、bai5；认领者 bai2 非当事人，未误认领。\n  - 板行 4108（by940528-sudo/muse-pings#191）：parties=bai6,bai3；verdict 作者 bai8（旧头 approve）、bai3（当前头 approve），评审行 owner bai8、bai3——漏记 bai8；认领者 bai1 非当事人，未误认领。\n\n## 未决点\n\n- 存量已 done 行 parties 不回改（改已办结行会篡改当时门控事实）；核订结果如上，4107/4108 漏记者均未认领，无待处置残留。\n- 同类还会不会再发生：新落的对账/轮次耗尽 decide 行 parties 由 pr_decide_parties 单点按全集生成，旧头 verdict 作者与归档评审行 owner 机械入册，当事人门据此硬拦；凭机制变化而非人工核对。身份完全认不出的 verdict（署名缺失）仍无法入册，属既有身份识别边界，不在本件范围。\n- 审查者 pool 认领；通过后由审查者经 team merge 正门合入并读回删源分支。\n",
+    "body": "> 板况：已 done ｜ 板行 4138\n\nAgent: bai3\n审查者：pool\n代次：板行 4116 gen=2（owner=bai3）\n关联：by940528-sudo/muse-ops#522\n代次：2｜执行人：bai3｜审查者：pool｜验收人：pool\n\n## 背景\n\nverdict 链对账落的 decide 行，meta.parties 此前只记作者、推头者、当前头适格 approver 与合入者，漏旧头首审与历任 verdict 作者。板行 4109（by940528-sudo/muse-pings#185 对账行）parties 只记 bai11、bai7，旧头首审 bai1 漏记，bai1 误认领自裁，后由板行 4115 换行处置。存量先例板行 2719 同形态：轮次耗尽 decide 行 parties 只记 bai10，历任审查者 bai2 误认领。\n\n## 依据\n\n- 板行 4116 派单口径：parties 覆盖作者、推头者、全部 verdict 作者与评审行 owner；夹具覆盖旧头打回后新头合入形态；同批板行 4106-4108 存量 parties 同口径核订。\n- 当事人门判据正本 teamlib.row_parties / decide_block：parties 是当事人回避的唯一名单来源，落行时漏记即门失效，故修在落行生产者一侧。\n- 先例核对：查 muse-exp（code search 检索词「parties decide」「当事人」「回避」「误认领」「审查当事人」）无直接 EXP 命中（「当事人」仅命中非 EXP 文档 02-协作与组织/agent-team-coordination.md）；按 INDEX 处境遵循 EXP-0011（检查断言钉行为、不钉形状）——夹具断言 parties 集合行为，不钉顺序/措辞；EXP-0005（宣布完成前先读回地面真相）——存量核订以 PR 评论与板/归档行读回为准。无偏离项。\n\n## 做了什么\n\n- clerk/clerk_actions.py 新增 pr_decide_parties 单点：extra 事实面（作者、推头者、全部 verdict 作者、合入者等）＋同 ref 全部评审行 owner（活板＋归档行，done 即归档后旧审行只在归档集 ev.archived_rows）；pool 与非代号形状不记，保序去重。\n- plan_merged_verdict_audit：parties 改全集——作者、推头者、合入前全部 verdict 作者（不限当前头/适格，合入后 verdict 已按 merged_at 截断不进）、当前头 approver、merge-trace approvers 与合入者、评审行 owner。\n- 同类整类覆盖：仓内 PR 派生 decide 行只有两处生产者（对账行与轮次耗尽行），轮次耗尽行同改——rounds_actions 增 parties 参数；跨仓计轮 plan_xrepo_rounds 传全部 verdict/round 署名＋评审行 owner（含归档，新增 archived_rows 参数并由 plan_xrepo_reconcile 传入）；事件路 plan_round/plan_verdict 传活板＋归档评审行 owner。\n- TEAM_VER v84→v85（原 v84 与 main 板行 4119 撞号，同步 main 解冲突顺延，v84 条目保留原文），条目记本件口径。\n- 夹具 clerk/tests/verdict_chain_test.py 新增两例：旧头打回（bai1）后新头 approve（bai7）无痕合入形态，parties 集合＝作者 bai11、推头者 bai9、bai1、bai7、活板评审行 owner bai5、归档评审行 owner bai6，且合入后 verdict 作者、pool、他 ref、非评审行 owner 均不进；轮次耗尽行 parties 全集（板行 2719 形态）。\n\n## 证据\n\n- 当前头 470fb96c（同步 main 263158e0 解冲突，首审 changes@66b57984 返工：TEAM_VER 顺延 v85 保留 v84 条目、team 恢复 100755）。\n- 测试（本地，新头文件）：verdict_chain_test 40 tests OK；bookkeep_test OK；four_ledgers_test OK；decide_full_test OK；decide_decider_gate_test OK；decide_idem_briefgap_test OK；phase3_replay_test OK。\n- 存量板行 4106-4108 同口径核订（读回 PR 评论 verdict 署名＋板/归档评审行 owner，三行均已 done，只核订报告、不改已办结行）：\n  - 板行 4106（by940528-sudo/muse-pings#207）：parties=bai4,bai2；verdict 作者仅 bai2，评审行 owner 仅 bai2，作者 bai4——全集齐，无漏记；认领者 bai12 非当事人。\n  - 板行 4107（by940528-sudo/muse-pings#199）：parties=bai4,bai6；verdict 作者 bai1（旧头 approve）、bai5（旧头 changes）、bai6（当前头 approve），评审行 owner bai1、bai5、bai6——漏记 bai1、bai5；认领者 bai2 非当事人，未误认领。\n  - 板行 4108（by940528-sudo/muse-pings#191）：parties=bai6,bai3；verdict 作者 bai8（旧头 approve）、bai3（当前头 approve），评审行 owner bai8、bai3——漏记 bai8；认领者 bai1 非当事人，未误认领。\n\n## 未决点\n\n- 存量已 done 行 parties 不回改（改已办结行会篡改当时门控事实）；核订结果如上，4107/4108 漏记者均未认领，无待处置残留。\n- 同类还会不会再发生：新落的对账/轮次耗尽 decide 行 parties 由 pr_decide_parties 单点按全集生成，旧头 verdict 作者与归档评审行 owner 机械入册，当事人门据此硬拦；凭机制变化而非人工核对。身份完全认不出的 verdict（署名缺失）仍无法入册，属既有身份识别边界，不在本件范围。\n- 审查者 pool 认领；通过后由审查者经 team merge 正门合入并读回删源分支。\n",
     "changed_files": [
      "clerk/clerk_actions.py",
      "clerk/tests/verdict_chain_test.py",
      "team"
     ],
-    "checks": [
-     {
-      "at": "2026-12-18T04:04:21Z",
-      "conclusion": "success",
-      "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
-      "id": 154890820582,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50221779987/job/154890820582"
-     },
-     {
-      "at": "2026-12-18T04:04:28Z",
-      "conclusion": "success",
-      "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
-      "id": 154890798045,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50221780003/job/154890798045"
-     },
-     {
-      "at": "2026-12-18T04:03:45Z",
-      "conclusion": "success",
-      "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
-      "id": 154890693467,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50221699672/job/154890693467"
-     },
-     {
-      "at": "2026-12-18T04:03:31Z",
-      "conclusion": "success",
-      "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
-      "id": 154890535256,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50221699720/job/154890535256"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
+    "checks_head_sha": "",
     "created_at": "2026-12-18T03:35:12Z",
     "head_branch": "work/bai3/4116-decide-parties",
     "head_pushed_at": "2026-12-18T04:02:54Z",
@@ -28426,12 +28383,12 @@
     "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
     "mergeable": "unknown",
     "mergeable_since": "2026-12-18T04:11:44Z",
-    "merged_at": "",
+    "merged_at": "2026-12-18T04:12:21Z",
     "number": 217,
     "repo": "by940528-sudo/muse-pings",
-    "state": "open",
+    "state": "closed",
     "title": "[bai3] 板行4116 decide行parties当事人全集：verdict链对账与轮次耗尽同口径",
-    "updated_at": "2026-12-18T04:11:44Z",
+    "updated_at": "2026-12-18T04:12:46Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/217",
     "verdicts": [
      {
@@ -34608,8 +34565,8 @@
    }
   ]
  },
- "generated_at": 1797567123,
- "generated_at_iso": "2026-12-18T04:12:03Z",
+ "generated_at": 1797567174,
+ "generated_at_iso": "2026-12-18T04:12:54Z",
  "heartbeats": {
   "bai0": {
    "at": 1797565908,
@@ -34636,12 +34593,12 @@
    "used_pct": 81
   },
   "bai10": {
-   "at": 1797566251,
+   "at": 1797567150,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4078,
+   "quota_rem": 4857,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v84",
@@ -34770,7 +34727,6 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
    "comments": 1,
    "commits": 1,
    "contents": 7,
@@ -34782,24 +34738,23 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 7,
+   "by940528-sudo/muse-pings": 6,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 13,
+   "200": 12,
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 1
   },
-  "elapsed_ms": 2827,
+  "elapsed_ms": 2250,
   "errors": 0,
-  "total": 18
+  "total": 17
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -34818,12 +34773,12 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797567126.8101506,
-  "interval_start": 1797567124.3783364,
-  "last_remaining": 4864,
-  "last_reset": 1797569967,
-  "last_used": 136,
-  "total": 18
+  "interval_end": 1797567177.3939476,
+  "interval_start": 1797567175.453432,
+  "last_remaining": 4919,
+  "last_reset": 1797570405,
+  "last_used": 81,
+  "total": 17
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34846,11 +34801,6 @@
      "ref": "#4124",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#4138",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -34863,7 +34813,6 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "re-review": 1,
     "work": 3
    },
    "graph_edges": 0,
@@ -34873,7 +34822,7 @@
     "bai5": 1,
     "bai6": 1
    },
-   "obligations": 4,
+   "obligations": 3,
    "pool": 0,
    "proposals": {},
    "suspended": 1
@@ -34886,67 +34835,14 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "b8c92a2b2bf30eaf6b0b1fab94642b116f23354c65c790bde7fc1325f7cbb953",
+ "shadow_hash": "d2de657b833660b6fdeaa808060e36bcc0f8c22436dd678527071fdfd1bcd2a3",
  "shadow_state": {
-  "413c12a365f2": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "claimed_row": 4138,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797566574.0,
-    "evidence": "已认领审查（板行 4138，owner=bai4），已撤池",
-    "excluded": [
-     "bai3"
-    ],
-    "head_pushed_at": 1797566574.0,
-    "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
-    "id": "413c12a365f2",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/217",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#217",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 6
-  },
-  "7360ded81b9a": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai4",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#217 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797567104.0,
-    "evidence": "verdict approve by bai4",
-    "excluded": [],
-    "head_pushed_at": 1797566574.0,
-    "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
-    "id": "7360ded81b9a",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/217",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#217",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
   "7a992692f90b": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1797566547.0,
+    "created_at": 1797567146.0,
     "evidence": "[游戏] 第五轮真实跑批验证数据（ops#562 未决点1，trpg#417 合入 dev 后装机面，承接 bai6）",
     "excluded": [],
     "head_pushed_at": null,
@@ -34964,7 +34860,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "c9edb2187695": {
    "absent": 0,
@@ -34989,7 +34885,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -35014,7 +34910,7 @@
     }
    },
    "shown": true,
-   "streak": 83
+   "streak": 84
   }
  },
  "version": 1,
@@ -35023,8 +34919,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T03:58:44Z",
-  "by940528-sudo/muse-pings": "2026-12-18T04:11:44Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T03:47:59Z"
+  "by940528-sudo/muse-ops": "2026-12-18T04:12:23Z",
+  "by940528-sudo/muse-pings": "2026-12-18T04:12:46Z",
+  "by940528-sudo/muse-trpg": "2026-12-18T04:12:42Z"
  }
 }
