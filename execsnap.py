@@ -37,7 +37,8 @@ import time
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
     "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
-    "derive.py", "doorbell.py", "execsnap.py", "ghread.py",
+    "derive.py", "doorbell.py", "execsnap.py", "ghclient.py",
+    "ghread.py",
     "metrics_daily.py", "metrics_phase0.py", "team_transport.py",
     "teamgraph.py", "teamlib.py", "teamquery.py", "wakebrief.py",
     "wholeskip.py", "worldbuild.py", "worldio.py")

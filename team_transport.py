@@ -12,7 +12,23 @@ gh_api.py，写路两度全灭（#254）。v4 起写传输收进本文件，team
   env:<变量名>        环境变量里存本人令牌（以 Bearer 发送）
 未设 TEAM_AUTH 时默认 surrogate:custom.github。
 
-接口（供 team 调用）：
+接口（登记接口，上层只调这些，不自拼 urllib/凭据/账本）：
+  request_raw(method, path, body=None, headers=None, auth=None,
+              auth_label=None, timeout=60, redirect="raise")
+                                 -> (status, headers, payload bytes)
+                                    传输层唯一 REST 实现（ops#609 R1）：
+                                    connector_gh/ghclient/patrol/CI poll
+                                    全部经此；HTTP 错误照常返回、网络层
+                                    失败抛异常（未达 GitHub 不打点），
+                                    收到响应即 record_response 入账一次。
+                                    auth 为 TEAM_AUTH 形态明示覆盖
+                                    （surrogate:/file:/env:/bearer:），
+                                    缺省走线程覆盖/TEAM_AUTH 环境。
+  download(url, timeout=300)     -> bytes（签名地址下载，无凭据、
+                                    不入 REST 账，如 zipball 重定向目标）
+  ledger_file()/ensure_ledger_file()
+                                 -> 账本落点解析单点（连接器与 team
+                                    同一 .rest-counts.json）
   call_root(method, path)        -> (status, data)（API 根路径，如 rate_limit）
   call_api(method, repo, path)   -> (status, data)（仓内任意 REST 路径）
   call_graphql(query, variables) -> (status, data)（GraphQL 池，与 REST
@@ -55,6 +71,34 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         raise RuntimeError("redirect refused, verify the endpoint")
 
 
+class _PresentRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # 3xx 以 HTTPError 呈现（连接器旧契约），不跟随
+
+
+def _opener(redirect="raise"):
+    if redirect == "raise":
+        return urllib.request.build_opener(_NoRedirect())
+    if redirect == "present":
+        return urllib.request.build_opener(_PresentRedirect())
+    if redirect == "follow":
+        return urllib.request.build_opener()
+    raise ValueError(f"redirect 只许 raise/present/follow：{redirect!r}")
+
+
+def _read_body(resp):
+    """响应体读取单点：平台替身凭据的 read_response_body 优先
+    （surrogate 响应可能需其解包），不可用/失败回退 resp.read()。
+    成功与 HTTP 错误体同走此路（connector_gh 旧 _read_body 并入）。"""
+    try:
+        if _SURROGATE_DIR not in sys.path:
+            sys.path.insert(0, _SURROGATE_DIR)
+        from dynamic_credentials import read_response_body
+        return read_response_body(resp)
+    except Exception:
+        return resp.read()
+
+
 _AUTH_LOCAL = threading.local()
 
 
@@ -67,15 +111,22 @@ def set_thread_auth(raw):
     return old
 
 
-def _auth_mode():
-    raw = getattr(_AUTH_LOCAL, "raw", None) or os.environ.get(
+def _auth_mode(raw=None):
+    raw = raw or getattr(_AUTH_LOCAL, "raw", None) or os.environ.get(
         "TEAM_AUTH", "surrogate:custom.github")
     kind, _, val = raw.partition(":")
     return kind.strip(), val.strip()
 
 
-def _apply_auth(request):
-    kind, val = _auth_mode()
+def _apply_auth(request, raw=None):
+    kind, val = _auth_mode(raw)
+    if kind == "bearer":
+        # 调用点已持有令牌值时明示传入（patrol 读 CLERK_GH_TOKEN
+        # 核心段）；令牌只进请求头，不落文件/日志。
+        if not val:
+            raise RuntimeError("bearer 凭据为空")
+        request.add_header("Authorization", f"Bearer {val}")
+        return
     if kind == "surrogate":
         if _SURROGATE_DIR not in sys.path:
             sys.path.insert(0, _SURROGATE_DIR)
@@ -100,7 +151,8 @@ def _apply_auth(request):
         request.add_header("Authorization", f"Bearer {token}")
     else:
         raise RuntimeError(
-            f"未知 TEAM_AUTH 形式：{kind!r}（只许 surrogate:/file:/env:）")
+            f"未知 TEAM_AUTH 形式：{kind!r}"
+            "（只许 surrogate:/file:/env:/bearer:）")
 
 
 # ---------- REST 打点（ops#437 行 A） ----------
@@ -173,6 +225,29 @@ def _count_file():
     return (os.environ.get("TEAM_REST_COUNT_FILE")
             or os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             ".rest-counts.json"))
+
+
+def ledger_file():
+    """账本落点解析单点（原 connector_gh._ledger_path 并入）：
+    TEAM_REST_COUNT_FILE 明示优先；其次 TEAM_CLONE 克隆旁；再次
+    本机固定克隆 ~/workspace/muse-pings 旁（装 shim 的克隆与跑
+    team 的克隆不一致时计数也不落错账）；都没有才落本文件旁。"""
+    if os.environ.get("TEAM_REST_COUNT_FILE"):
+        return os.environ["TEAM_REST_COUNT_FILE"]
+    clone = os.environ.get("TEAM_CLONE")
+    if clone:
+        return os.path.join(clone, ".rest-counts.json")
+    main_clone = os.path.expanduser("~/workspace/muse-pings")
+    if os.path.isdir(main_clone):
+        return os.path.join(main_clone, ".rest-counts.json")
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        ".rest-counts.json")
+
+
+def ensure_ledger_file():
+    """把账本落点钉进环境（连接器进程无 TEAM_CLONE 时与 team
+    写戳捎带同一账），返回落点。"""
+    return os.environ.setdefault("TEAM_REST_COUNT_FILE", ledger_file())
 
 
 def _load_count_file():
@@ -414,53 +489,78 @@ def _is_retryable_read(method, url, body):
     return False
 
 
-def _request(method, url, body=None, timeout=60):
-    """唯一请求实现：call/call_api/call_root 只差 URL 拼法（ops#93
-    三份合一），请求/异常处理只此一份。网络层失败返回 (0, 说明)，
+def request_raw(method, path, body=None, headers=None, auth=None,
+                auth_label=None, timeout=60, redirect="raise"):
+    """传输层唯一 REST 实现（ops#609 R1）：path 为 API 路径
+    （带不带前导 / 均可）或完整 URL。返回 (status, headers dict,
+    payload bytes)；HTTP 错误不抛、照常返回并打点；网络层失败
+    抛 URLError/HTTPException/OSError 且不打点（未达 GitHub）。
+    body 可为 dict（JSON 编码）/str/bytes/None。headers 为调用方
+    头（Accept 缺省 application/vnd.github+json，显式键优先）。
+    auth/auth_label 见文件头；redirect 三态见 _opener（team 面
+    raise 防误跟、连接器面 present 呈现 3xx、CI poll 面 follow
+    与旧 urlopen 同）。收到响应（含 HTTP 错误）即 record_response
+    入同一账本恰一次，打点零新增请求。"""
+    url = path if path.startswith("http") else API + (
+        path if path.startswith("/") else "/" + path)
+    if body is None:
+        data = None
+    elif isinstance(body, bytes):
+        data = body
+    elif isinstance(body, str):
+        data = body.encode()
+    else:
+        data = json.dumps(body).encode()
+    req_headers = {"Accept": "application/vnd.github+json"}
+    req_headers.update(headers or {})
+    if data is not None:
+        req_headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, method=method,
+                                     headers=req_headers)
+    _apply_auth(request, auth)
+    try:
+        with _opener(redirect).open(request, timeout=timeout) as resp:
+            payload = _read_body(resp)
+            if isinstance(payload, str):
+                payload = payload.encode()
+            record_response(method, url, getattr(resp, "headers", None),
+                            auth_label=auth_label, status=resp.status,
+                            message=response_message(payload))
+            return resp.status, dict(getattr(resp, "headers", None) or {}), payload
+    except urllib.error.HTTPError as e:
+        payload = _read_body(e)
+        if isinstance(payload, str):
+            payload = payload.encode()
+        record_response(method, url, getattr(e, "headers", None),
+                        auth_label=auth_label, status=e.code,
+                        message=response_message(payload))
+        return e.code, dict(e.headers or {}), payload
+
+
+def download(url, timeout=300, headers=None):
+    """签名地址下载（不带 Authorization，签名本身授权；不入
+    REST 账）。原 connector_gh._download 并入传输层。"""
+    req = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return _read_body(resp)
+
+
+def _request(method, url, body=None, timeout=60, auth=None,
+             auth_label=None):
+    """team 面形态：request_raw 之上加无副作用读重试与 JSON
+    解析，返回 (status, data)；网络层失败返回 (0, 说明)，
     HTTP 错误返回 (状态码, 解析后响应)，不吞错。瞬时网络失败
-    （含响应中途截断 IncompleteRead/连接重置，ops#563）对无副作用
-    读重试至多 2 次；写不重试（结果未知时由调用方读回判读）。
-    旧版只 catch URLError，IncompleteRead 直接穿透到调用方——
-    文员快照因此整轮回退 REST 全量、事件轮直接失败。"""
-    data = json.dumps(body).encode() if body is not None else None
+    （含响应中途截断 IncompleteRead/连接重置，ops#563）对无副
+    作用读重试至多 2 次；写不重试（结果未知时由调用方读回
+    判读）。每次实际收到响应在 request_raw 内入账恰一次，
+    重试的失败尝试未达 GitHub 不入账。"""
     attempts = 3 if _is_retryable_read(method, url, body) else 1
     last = None
     for attempt in range(attempts):
-        request = urllib.request.Request(url, data=data, method=method)
-        request.add_header("Accept", "application/vnd.github+json")
-        if data is not None:
-            request.add_header("Content-Type", "application/json")
-        _apply_auth(request)
         try:
-            with urllib.request.build_opener(_NoRedirect()).open(
-                    request, timeout=timeout) as resp:
-                text = resp.read().decode()
-                try:
-                    data = json.loads(text)
-                except ValueError:
-                    data = text
-                record_response(method, url,
-                                getattr(resp, "headers", None),
-                                status=resp.status,
-                                message=response_message(data))
-                return resp.status, data
-        except urllib.error.HTTPError as e:
-            try:
-                text = e.read().decode()
-            except (http.client.HTTPException, OSError) as read_err:
-                last = f"network error: {type(read_err).__name__}: {read_err}"
-                if attempt + 1 < attempts:
-                    time.sleep(0.3 * (attempt + 1))
-                    continue
-                return 0, last
-            try:
-                data = json.loads(text)
-            except ValueError:
-                data = text
-            record_response(method, url, getattr(e, "headers", None),
-                            status=e.code,
-                            message=response_message(data))
-            return e.code, data
+            status, _headers, payload = request_raw(
+                method, url, body, auth=auth, auth_label=auth_label,
+                timeout=timeout)
         except (urllib.error.URLError, http.client.HTTPException,
                 ConnectionError, TimeoutError, OSError) as e:
             last = f"network error: {type(e).__name__}: {e}"
@@ -468,6 +568,11 @@ def _request(method, url, body=None, timeout=60):
                 time.sleep(0.3 * (attempt + 1))
                 continue
             return 0, last
+        text = payload.decode()
+        try:
+            return status, json.loads(text)
+        except ValueError:
+            return status, text
     return 0, last or "network error: unknown"
 
 
@@ -480,18 +585,21 @@ def call(method, repo, path, body=None, ref=None, timeout=60):
     return _request(method, url, body, timeout=timeout)
 
 
-def call_api(method, repo, path, body=None, timeout=60):
+def call_api(method, repo, path, body=None, timeout=60, auth=None,
+             auth_label=None):
     """调用任意 REST 路径（{API}/repos/<repo>/<path>），供 team 读单据现状用。
     timeout 为单请求超时秒（缺省 60 与历史一致；有总预算的查询面
     传 min(单请求上限, 剩余预算)，by940528-sudo/muse-ops#379 板行 3832）。"""
     return _request(method, f"{API}/repos/{repo}/{path}", body,
-                    timeout=timeout)
+                    timeout=timeout, auth=auth, auth_label=auth_label)
 
 
-def call_root(method, path, body=None, timeout=60):
+def call_root(method, path, body=None, timeout=60, auth=None,
+              auth_label=None):
     """调用 API 根路径（{API}/<path>，如 rate_limit），供 team 写戳时查
     GitHub 限额用。"""
-    return _request(method, f"{API}/{path}", body, timeout=timeout)
+    return _request(method, f"{API}/{path}", body, timeout=timeout,
+                    auth=auth, auth_label=auth_label)
 
 
 def call_graphql(query, variables=None, timeout=60):

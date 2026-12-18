@@ -4,9 +4,9 @@
 为什么存在：各成员机连接器 helper（~/workspace/custom-connectors/
 custom.github/bin/gh.py）是各机本地文件、形态不一，调用绕过
 team_transport 账本即 REST 打点残差来源（by940528-sudo/muse-ops#479
-裁定、子单 by940528-sudo/muse-ops#486）。本文件是共享实现：每次收到
-GitHub 响应（含 HTTP 错误、含 Git Data 接口）经
-team_transport.record_response 入同一账本（克隆旁 .rest-counts.json，
+裁定、子单 by940528-sudo/muse-ops#486）。本文件是共享实现：REST 实现单点在 team_transport.request_raw（ops#609 R1：本文件
+不再自拼 urllib/凭据/读体，只做绊线与连接器形态适配）；每次收到
+GitHub 响应（含 HTTP 错误、含 Git Data 接口）经传输层入同一账本（克隆旁 .rest-counts.json，
 戳 rest_delta 捎带），打点零新增 REST；GraphQL 单列不进 REST 桶
 （record_response 内分池）；网络层失败未达 GitHub 不记。凭据身份由
 调用点明示 auth_label="member"（连接器拿的是成员令牌），不靠
@@ -93,66 +93,16 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import team_transport  # noqa: E402
 
-API = "https://api.github.com"
-SURROGATE_NAME = "custom.github"
-_SURROGATE_DIR = "/opt/muse/skills/custom-connector-setup/bin"
 SHIM_MARKER = "connector-gh-shim v2"
 DEFAULT_GH_PATH = os.path.expanduser(
     "~/workspace/custom-connectors/custom.github/bin/gh.py")
 _METHODS = ("get", "post", "put", "patch", "delete")
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None  # 3xx 以 HTTPError 呈现（与旧 helper 同），不自动跟随
-
-
-def _apply_auth(request):
-    if _SURROGATE_DIR not in sys.path:
-        sys.path.insert(0, _SURROGATE_DIR)
-    from dynamic_credentials import add_surrogate_to_request
-    add_surrogate_to_request(request, SURROGATE_NAME,
-                             allowed_hosts=["api.github.com"])
-
-
-def _read_body(resp):
-    try:
-        if _SURROGATE_DIR not in sys.path:
-            sys.path.insert(0, _SURROGATE_DIR)
-        from dynamic_credentials import read_response_body
-        return read_response_body(resp)
-    except Exception:
-        return resp.read()
-
-
-def _opener():
-    return urllib.request.build_opener(_NoRedirect())
-
-
-def _ledger_path():
-    """账本落点：与 team next 写戳捎带同一 .rest-counts.json。
-    TEAM_REST_COUNT_FILE 明示优先；其次 TEAM_CLONE 克隆旁；再次
-    本机固定克隆 ~/workspace/muse-pings 旁（手册建议路径，装 shim
-    的克隆与跑 team 的克隆不一致时计数也不落错账）；都没有才落
-    本文件旁。"""
-    if os.environ.get("TEAM_REST_COUNT_FILE"):
-        return os.environ["TEAM_REST_COUNT_FILE"]
-    clone = os.environ.get("TEAM_CLONE")
-    if clone:
-        return os.path.join(clone, ".rest-counts.json")
-    main_clone = os.path.expanduser("~/workspace/muse-pings")
-    if os.path.isdir(main_clone):
-        return os.path.join(main_clone, ".rest-counts.json")
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        ".rest-counts.json")
 
 
 # ---------- 逐文件读绊线（ops#581 板行 4201） ----------
@@ -184,7 +134,7 @@ def _threshold(env_name, default):
 def _file_read_state_path():
     if os.environ.get("TEAM_FILE_READ_STATE"):
         return os.environ["TEAM_FILE_READ_STATE"]
-    return os.path.join(os.path.dirname(os.path.abspath(_ledger_path())),
+    return os.path.join(os.path.dirname(os.path.abspath(team_transport.ledger_file())),
                         ".file-read-window.json")
 
 
@@ -268,13 +218,6 @@ def _run_git(args, cwd=None):
                           capture_output=True, text=True, timeout=300)
 
 
-def _download(url):
-    """下载签名地址（不带 Authorization，签名本身授权）。"""
-    req = urllib.request.Request(url, headers={"User-Agent": "connector-gh"})
-    with urllib.request.urlopen(req, timeout=300) as resp:
-        return resp.read()
-
-
 def _swap_tree(new_tree, tree):
     old = tree + ".old"
     shutil.rmtree(old, ignore_errors=True)
@@ -335,7 +278,8 @@ def _repo_read_snapshot(full, branch, base, tree, meta):
     if status not in (301, 302, 303, 307, 308) or not location:
         raise RuntimeError(
             f"GET zipball/{branch} HTTP {status}，无下载重定向")
-    data = _download(location)
+    data = team_transport.download(
+            location, headers={"User-Agent": "connector-gh"})
     tmp = tempfile.mkdtemp(prefix=".snap-", dir=base)
     try:
         dest = os.path.join(tmp, "tree")
@@ -405,9 +349,12 @@ def repo_read(repo, branch=None):
 
 def request(method, path, body=None, raw=False, accept=None,
             headers=None):
-    """一次连接器 REST 调用：收到响应即打点（auth_label 明示 member），
-    返回 (status, headers, payload bytes)。HTTP 错误不抛、照常返回
-    并打点；网络层失败抛 URLError 且不打点（未达 GitHub）。
+    """一次连接器 REST 调用：绊线先行，其余全走传输层单点
+    team_transport.request_raw（ops#609 R1）——凭据明示
+    surrogate:custom.github（成员令牌）、auth_label 明示 member，
+    不靠 TEAM_AUTH 环境猜；3xx 呈现不跟随（zipball 读 Location）。
+    返回 (status, headers, payload bytes)；HTTP 错误不抛、照常
+    返回并打点；网络层失败抛 URLError 且不打点（未达 GitHub）。
     逐文件读绊线（ops#581）：达拦截线发送前本地拒绝（429，不打点），
     达提醒线响应 headers 加 X-Connector-Warning。"""
     method = method.upper()
@@ -417,9 +364,6 @@ def request(method, path, body=None, raw=False, accept=None,
         blocked, warning = _tripwire_check(trip_repo)
         if blocked is not None:
             return 429, {"X-Connector-Tripwire": "blocked"}, blocked
-    url = path if path.startswith("http") else API + (
-        path if path.startswith("/") else "/" + path)
-    data = None
     req_headers = {
         "Accept": accept or ("application/vnd.github.raw+json" if raw
                              else "application/vnd.github+json"),
@@ -428,36 +372,14 @@ def request(method, path, body=None, raw=False, accept=None,
     }
     # 调用方附加头（如 If-None-Match）合并，显式键优先于缺省同名键
     req_headers.update(headers or {})
-    if body is not None:
-        data = body if isinstance(body, bytes) else (
-            body.encode() if isinstance(body, str)
-            else json.dumps(body).encode())
-        req_headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, data=data, method=method,
-                                 headers=req_headers)
-    os.environ.setdefault("TEAM_REST_COUNT_FILE", _ledger_path())
-    _apply_auth(req)
-    try:
-        with _opener().open(req, timeout=60) as resp:
-            body_out = _read_body(resp)
-            team_transport.record_response(
-                method, url, getattr(resp, "headers", None),
-                auth_label="member", status=resp.status,
-                message=team_transport.response_message(body_out))
-            out_headers = dict(resp.headers or {})
-            if warning:
-                out_headers["X-Connector-Warning"] = warning
-            return resp.status, out_headers, body_out
-    except urllib.error.HTTPError as e:
-        body_out = _read_body(e)
-        team_transport.record_response(
-            method, url, getattr(e, "headers", None), auth_label="member",
-            status=e.code,
-            message=team_transport.response_message(body_out))
-        out_headers = dict(e.headers or {})
-        if warning:
-            out_headers["X-Connector-Warning"] = warning
-        return e.code, out_headers, body_out
+    team_transport.ensure_ledger_file()
+    status, out_headers, payload = team_transport.request_raw(
+        method, path, body, headers=req_headers,
+        auth="surrogate:custom.github", auth_label="member",
+        redirect="present")
+    if warning:
+        out_headers["X-Connector-Warning"] = warning
+    return status, out_headers, payload
 
 
 # ---------- --install：本机 gh.py 换薄 shim ----------

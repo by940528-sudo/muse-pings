@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""ghclient — 成员日常 REST 调用的共享入口（by940528-sudo/muse-ops#487 子单 C）。
+"""ghclient — Git Data 批量提交单点（by940528-sudo/muse-ops#487 子单 C）。
 
 为什么存在：by940528-sudo/muse-ops#479 裁定 REST 打点全覆盖。
 现行打点收口在 team_transport._request（by940528-sudo/muse-ops#437
 行 A：按方法＋路由模板＋仓分桶计数，戳增量 rest_delta 捎带）；
 成员脚本若自拼 REST 绕过收口，调用就不入账（2026-12-15 01:10
-对账残差 4,167 次/小时即源于此）。本文件给成员脚本与命令行一个
-共享入口：全部转调 team_transport.call_api/call_root，计数只在
-transport 收口记一次，本文件自身不另记（同一调用只入一账，
-不与 team/文员已有通道重复计数）；打点纯本地、零新增 REST，
-随克隆分发，全队拉新即得，不靠成员记得开（EXP-0001/0004）。
+对账残差 4,167 次/小时即源于此）。REST 入口单点在 team_transport（ops#609 R1）：成员脚本调 REST
+直接用 team_transport.call_api/call_root 登记接口，本文件旧
+call_api/call_root 别名与裸 REST CLI 形态已删（无仓内活消费者，
+逐件日志见 ops#609 交件帖）；本文件只留 batch_commit 这一
+Git Data 组合实现，逐次调用经注入 api 或缺省 transport 收口
+入账恰一次，本文件自身不另记（EXP-0001/0004）。
 
 接口：
-  call_api(method, repo, path, body=None) -> (status, data)
-  call_root(method, path, body=None)      -> (status, data)
   batch_commit(repo, branch, files, message, base_branch=None,
                expect_shas=None)
       Git Data 批量提交：一棵树一次提交多文件。files 为
@@ -60,10 +59,8 @@ transport 收口记一次，本文件自身不另记（同一调用只入一账�
 
 命令行（stdout 纯 JSON 可直接管道解析，HTTP 状态出 stderr；
 日常读单/评论/发评论/推分支正路是 gh.py 一行命令
-（connector_gh issue/pr/comments/comment/push），本 CLI 只留
-batch 清单与裸 REST 兜底）：
-  python3 ghclient.py GET <owner/repo> <path> [--body-file 文件]
-  python3 ghclient.py GET - rate_limit
+（connector_gh issue/pr/comments/comment/push），裸 REST 走
+gh.py 底层形态或 team_transport 登记接口，本 CLI 只留 batch）：
   python3 ghclient.py batch <清单.json>
       清单：{"repo": "...", "branch": "...", "message": "...",
              "base_branch": "..."(可选),
@@ -83,14 +80,6 @@ class GhError(RuntimeError):
     def __init__(self, step, status, data):
         super().__init__(f"{step} 失败：HTTP {status} {data!r}")
         self.step, self.status, self.data = step, status, data
-
-
-def call_api(method, repo, path, body=None):
-    return _transport.call_api(method, repo, path, body)
-
-
-def call_root(method, path, body=None):
-    return _transport.call_root(method, path, body)
 
 
 def _expect(step, result, ok=(200, 201)):
@@ -164,7 +153,7 @@ def batch_commit(repo, branch, files, message, base_branch=None,
     parents = list(parents or ())
     if any(not isinstance(p, str) or not p for p in parents):
         raise ValueError("batch_commit: parents 须为非空 sha 文本列表")
-    api = api or call_api
+    api = api or _transport.call_api
     creating = False
     status, data = api("GET", repo, f"git/ref/heads/{branch}")
     if status == 404 and base_branch:
@@ -259,8 +248,8 @@ def batch_commit(repo, branch, files, message, base_branch=None,
 
 def _usage_error(msg):
     print(f"ghclient: {msg}", file=sys.stderr)
-    print("用法见文件头：ghclient.py <METHOD> <owner/repo|-> <path> "
-          "[--body-file 文件] ｜ ghclient.py batch <清单.json>",
+    print("用法见文件头：ghclient.py batch <清单.json>"
+          "（裸 REST 走 gh.py 底层形态/team_transport 登记接口）",
           file=sys.stderr)
     return 2
 
@@ -294,30 +283,8 @@ def main(argv):
         print("HTTP 200", file=sys.stderr)
         print(json.dumps(result, ensure_ascii=False))
         return 0
-    if len(argv) < 4:
-        return _usage_error("参数不足")
-    method, repo, path = argv[1].upper(), argv[2], argv[3].lstrip("/")
-    body = None
-    if "--body-file" in argv:
-        i = argv.index("--body-file")
-        if i + 1 >= len(argv):
-            return _usage_error("--body-file 缺文件参数")
-        try:
-            with open(argv[i + 1], encoding="utf-8") as f:
-                body = json.load(f)
-        except (OSError, ValueError) as e:
-            return _usage_error(f"--body-file 读不了：{e}")
-    if repo == "-":
-        status, data = call_root(method, path, body)
-    else:
-        status, data = call_api(method, repo, path, body)
-    print(f"HTTP {status}", file=sys.stderr)
-    if 200 <= status < 300:
-        print(data if isinstance(data, str)
-              else json.dumps(data, ensure_ascii=False))
-    else:
-        print(json.dumps(data, ensure_ascii=False), file=sys.stderr)
-    return 0 if 200 <= status < 300 else 1
+    return _usage_error(
+        "只认 batch <清单.json>（裸 REST 形态已删，见文件头）")
 
 
 if __name__ == "__main__":

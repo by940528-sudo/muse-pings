@@ -246,6 +246,28 @@ class LayeringTest(unittest.TestCase):
         self.assertEqual(KNOWN_VIOLATIONS - upward, set(),
                          "违规已修掉：同批从 KNOWN_VIOLATIONS 删行")
 
+    def test_rest_single_point(self):
+        # ops#609 R1：REST 直调（urllib.request / api.github.com）
+        # 只许传输层 team_transport 一处实现；其余登记模块上层
+        # 只调登记接口。vendored .github/scripts/cross-repo-ci-lint.py
+        # 正本在 muse-ops、跨仓运行无 team_transport，不在登记集，
+        # 例外登记见 docs 分层清单。
+        files = ["team"] + [f for f in os.listdir(ROOT)
+                            if f.endswith(".py")]
+        files += ["clerk/" + f for f in os.listdir(
+            os.path.join(ROOT, "clerk")) if f.endswith(".py")]
+        offenders = []
+        for rel in files:
+            if rel == "team_transport.py":
+                continue
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                src = fh.read()
+            if "urllib.request" in src or "api.github.com" in src:
+                offenders.append(rel)
+        self.assertEqual(offenders, [],
+                         "REST 直调只剩传输层一处：上层调 "
+                         "team_transport 登记接口")
+
     def test_semantic_edges_registered(self):
         # 仅缩表执法：登记边消失必须同批删行；新增语义边不拦红。
         edges = local_imports()
