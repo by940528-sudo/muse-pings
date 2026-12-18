@@ -244,6 +244,13 @@ def pr_review_facts(api, ref, board_rows=None):
             "machine_line_reviewer": ml.get("reviewer") or "",
             "state": d.get("state") or "",
             "merged_at": d.get("merged_at") or "",
+            # 就绪判据事实（by940528-sudo/muse-ops#596）：原始
+            # mergeable_state 不折叠（blocked/unstable 与冲突
+            # dirty 是不同卡点，derive._mergeable 的冲突口径
+            # 折叠不适用于就绪呈现）。
+            "mergeable_state": d.get("mergeable_state") or "",
+            "mergeable": d.get("mergeable"),
+            "draft": bool(d.get("draft")),
             "base_ref": (d.get("base") or {}).get("ref") or "",
             "head_branch": (d.get("head") or {}).get("ref") or "",
             "head_repo": (((d.get("head") or {}).get("repo")
@@ -257,6 +264,71 @@ def pr_review_facts(api, ref, board_rows=None):
             "url": d.get("html_url") or "",
             "ref": short, "verdicts": verdicts,
             "head_pusher": head_pusher}
+
+
+def pr_readiness_facts(api, ref, board_rows=None):
+    """PR 就绪判据事实（by940528-sudo/muse-ops#596）：评审事实
+    （pr_review_facts）＋当前头 check-runs。checks 读不到记
+    checks=None＋checks_error 原因（403 无 Checks 权限等），
+    判据层据此明示未核实不假绿；不因 checks 失败整份作废，
+    冲突/verdict 卡点照常呈现。checks 条目形状与 worldio
+    _fetch_checks 同构（name/status/conclusion/head_sha/id/
+    at/source/url），同名多跑判先后归判据层。"""
+    facts = pr_review_facts(api, ref, board_rows=board_rows)
+    if not facts or facts.get("not_pr"):
+        return facts
+    if facts.get("mergeable") is None and str(
+            facts.get("mergeable_state") or "").lower() in (
+            "", "unknown"):
+        # GitHub mergeable 异步计算：首读常为 null/unknown，
+        # 短等后重读 pulls 一次（实测 pings#226/#228/#229 首读
+        # 皆 unknown）；仍未算完交判据层明示未核实，不假绿。
+        import time as _time
+        _time.sleep(2)
+        try:
+            status, d = api("GET", facts["repo"],
+                            f"pulls/{facts['number']}")
+        except Exception:
+            status, d = None, None
+        if status == 200 and isinstance(d, dict):
+            facts["mergeable_state"] = d.get("mergeable_state") or ""
+            facts["mergeable"] = d.get("mergeable")
+            facts["draft"] = bool(d.get("draft"))
+    repo, sha = facts["repo"], facts["head_sha"]
+    runs, page = [], 1
+    while True:
+        try:
+            status, data = api(
+                "GET", repo,
+                f"commits/{sha}/check-runs?per_page=100&page={page}")
+        except Exception as e:
+            facts["checks"] = None
+            facts["checks_error"] = f"{type(e).__name__}: {e}"
+            return facts
+        if status != 200 or not isinstance(data, dict):
+            facts["checks"] = None
+            facts["checks_error"] = f"HTTP {status}"
+            return facts
+        batch = data.get("check_runs") or []
+        runs += batch
+        total = data.get("total_count")
+        if len(batch) < 100 or (isinstance(total, int)
+                                and len(runs) >= total):
+            break
+        page += 1
+        if page > 10:
+            facts["checks"] = None
+            facts["checks_error"] = "check-runs 分页超限"
+            return facts
+    facts["checks"] = [{
+        "name": c.get("name") or "", "status": c.get("status") or "",
+        "conclusion": c.get("conclusion") or "", "head_sha": sha,
+        "id": c.get("id") if isinstance(c.get("id"), int) else 0,
+        "at": c.get("completed_at") or c.get("started_at") or "",
+        "source": "check-runs", "url": c.get("html_url") or "",
+    } for c in runs if isinstance(c, dict)]
+    facts["checks_error"] = ""
+    return facts
 
 
 def linked_issue_numbers(body):

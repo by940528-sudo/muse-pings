@@ -77,7 +77,7 @@ DOORBELL_VER = "doorbell-6"  # doorbell-6＝by940528-sudo/muse-ops#524 板行 36
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"
 WORLD_BRANCH = "world"
-WORLD_FRESH_SEC = 15 * 60       # 设计 §3.4：快照 ≤15 分钟直接用
+WORLD_FRESH_SEC = teamlib.WORLD_FRESH_SEC  # 新鲜线单点在 teamlib（ops#589）
 WORLD_REFRESH_STALE_SEC = 300   # ops#498：年龄 >300 秒触发重读
 WORLD_REFRESH_RETRY_SEC = 300   # 同 generated_at 触发后抑制窗
 DERIVE_CACHE_SEC = 10 * 60      # 板行 3270：本地现算结果跨进程复用窗
@@ -179,7 +179,7 @@ def compare_inbox(prev_ids, mine, pool_claimable):
             sorted(ids - prev), sorted(prev - ids))
 
 
-def judge_empty(mine, pool_claimable, degraded):
+def judge_empty(mine, pool_claimable, degraded, snapshot_ok=True):
     """空轮判定：本人＋可认领池皆空且数据源可用才 True；
     degraded 且无任何义务数据时 None（unknown，不冒充空轮）；
     有义务恒 False（degraded 只另行标注）。机器动作义务
@@ -190,7 +190,9 @@ def judge_empty(mine, pool_claimable, degraded):
                     and not teamlib.obligation_in_inbox(o))]
     if mine or pool_claimable:
         return False
-    if degraded:
+    if degraded or not snapshot_ok:
+        # 快照过期/与上一轮不一致（ops#589 §3-A）：只报未知，
+        # 不报空轮——旧快照的空不证明现状空。
         return None
     return True
 
@@ -456,10 +458,22 @@ def world_inbox_full(root, member, now, fresh_sec=WORLD_FRESH_SEC,
         return (mine, pool_doc.get("obligations") or [],
                 pool_doc.get("suspended") or [])
 
-    def pack(mine, pool, suspended, source, deg):
+    def pack(mine, pool, suspended, source, deg, as_of=None):
+        # 新鲜度三元组与快照标识单点生成（ops#589）：world 用
+        # generated_at，本地现算用现算时刻，world-stale/degraded
+        # 恒标过期——门铃与 next 共用同一标识判同快照。
+        if as_of is None:
+            as_of = generated
+        fr = teamlib.freshness(as_of, source, now, fresh_sec)
+        if source in ("world-stale", "degraded"):
+            fr["stale"] = True
+        sid = teamlib.snapshot_id(
+            source, as_of, (world_doc or {}).get("content_hash")
+            if source.startswith("world") else "")
         return {"mine": mine, "pool": pool, "suspended": suspended,
                 "source": source, "degraded": deg,
-                "generated_at": generated}
+                "generated_at": generated, "as_of": fr["as_of"],
+                "freshness": fr, "snapshot_id": sid}
 
     if fresh:
         try:
@@ -482,7 +496,8 @@ def world_inbox_full(root, member, now, fresh_sec=WORLD_FRESH_SEC,
                         cached.get("pool") or [],
                         cached.get("suspended") or [],
                         "local-derive",
-                        degraded + list(cached.get("degraded") or []))
+                        degraded + list(cached.get("degraded") or []),
+                        as_of=cached.get("at"))
     derive_fn = derive_fn or local_derive
     try:
         got = derive_fn(root, member, world_doc, now,
@@ -493,7 +508,7 @@ def world_inbox_full(root, member, now, fresh_sec=WORLD_FRESH_SEC,
             _derive_cache_write(root, member, now, generated, mine,
                                 pool, suspended, deg)
         return pack(mine, pool, suspended, "local-derive",
-                    degraded + list(deg))
+                    degraded + list(deg), as_of=now)
     except Exception as e:
         degraded.append(f"本地现算失败：{e}")
     if world_doc is not None:
@@ -652,9 +667,13 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     degraded += (fetch_fn or fetch_branches)(
         root, [WORLD_BRANCH, STAMPS_BRANCH])
     # 3) 收件箱：新鲜用 world，过期本地现算兜底
-    mine, pool, source, deg, generated = world_inbox(
+    _inbox = world_inbox_full(
         root, member, now, fresh_sec=fresh_sec, transport=transport,
         derive_fn=derive_fn)
+    mine, pool, source = _inbox["mine"], _inbox["pool"], _inbox["source"]
+    deg, generated = _inbox["degraded"], _inbox["generated_at"]
+    freshness = _inbox["freshness"]
+    snapshot = _inbox["snapshot_id"]
     # 现算兜底本身是设计内路径，该提示不算数据源 degraded（空轮可判）；
     # 其余 degraded 一律影响空轮判定——含本地现算带回的数据源 degraded
     # （活板 fetch/REST/戳读取失败等，义务集可能不完整）：义务皆空判
@@ -662,8 +681,22 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     source_degraded = [d for d in deg if "本地现算兜底" not in d]
     degraded += deg
     pool_ok = claimable_pool(pool, member, now)
-    empty = judge_empty(mine, pool_ok, source_degraded)
     prev = load_state(state_dir, member)
+    # 同快照判定（ops#589）：本轮快照过期，或截至时刻较上一轮
+    # 倒退（不一致），空轮只报未知不报空轮。
+    prev_as_of = _epoch_or_none(prev.get("snapshot_as_of"))
+    # 倒退只在同来源间比（现算时刻恒新于 world generated_at，
+    # 来源切换不算倒退；同来源时刻变旧才是快照不一致）。
+    snapshot_ok = not freshness["stale"] and not (
+        prev.get("snapshot_source") == source
+        and prev_as_of is not None and freshness["as_of"] is not None
+        and freshness["as_of"] < prev_as_of)
+    if not snapshot_ok and not (mine or pool_ok):
+        degraded.append(
+            "快照过期/不一致，空轮判未知（"
+            + teamlib.format_freshness("本轮快照", freshness) + "）")
+    empty = judge_empty(mine, pool_ok, source_degraded,
+                        snapshot_ok=snapshot_ok)
     # 4) 陈旧触发腿（ops#498）：world 年龄 >300 秒发 dispatch 触发
     # 生成侧重读。触发失败只记 degraded 出声，不改空轮判读（收件
     # 箱数据源与触发腿是两件事）；成功才写抑制状态，失败下轮重试
@@ -694,6 +727,10 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     summary = {
         "member": member, "at": now, "locked": False,
         "source": source, "world_generated_at": generated,
+        "freshness": freshness, "snapshot_id": snapshot,
+        "quota_freshness": teamlib.freshness(
+            now, "门铃本轮取数（subscription-status＋/rate_limit）",
+            now),
         "heartbeat": heartbeat, "capability": cap,
         "quota": report,
         "quota_route": teamlib.quota_route_text(member, report, now),
@@ -711,6 +748,9 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     if not dry_run:
         save_state(state_dir, member,
                    {"digest": digest, "at": now, "source": source,
+                    "snapshot_id": snapshot,
+                    "snapshot_as_of": freshness["as_of"],
+                    "snapshot_source": source,
                     "world_refresh_last": refresh_last,
                     "ids": sorted({o.get("id") for o in mine + pool_ok
                                    if o.get("id")})})
@@ -747,18 +787,18 @@ def main(argv=None):
         capability={"board_read": args.board_read,
                     "shell": args.shell,
                     "brief_ver_verified": args.brief_ver_verified})
+    _fr = teamlib.format_freshness(
+        "快照", summary.get("freshness") or {})
     if summary.get("locked"):
         print(f"门铃 · {args.member} · 已有实例在跑，本轮跳过（单实例锁）")
     elif summary["empty_round"] is True:
-        print(f"门铃 · {args.member} · 无义务（空轮，"
-              f"source={summary['source']}）")
+        print(f"门铃 · {args.member} · 无义务（空轮，{_fr}）")
     elif summary["empty_round"] is None:
-        print(f"门铃 · {args.member} · 收件箱 unknown（degraded，"
-              "不判空轮）")
+        print(f"门铃 · {args.member} · 收件箱 unknown（degraded/"
+              f"快照过期或不一致，不判空轮，{_fr}）")
     else:
         print(f"门铃 · {args.member} · 本人义务 {summary['mine']}、"
-              f"可认领池义务 {summary['pool_claimable']}"
-              f"（source={summary['source']}）")
+              f"可认领池义务 {summary['pool_claimable']}（{_fr}）")
     empty = summary.get("empty_round")
     print("EMPTY_ROUND=" + ("unknown" if empty is None
                             else "1" if empty else "0"))
