@@ -45,7 +45,21 @@ from clerk_predicates import (  # noqa: E402
 )
 
 
-def emit_rest_counts(repo_root, ev_type, mode, now):
+def _prev_full_scan_at(repo_root):
+    """读 metrics/rest-clerk.json 既有 last_full_scan_at（无则退
+    generated_at）；读不到返回 None（冷却不成立、照常全量）。"""
+    try:
+        with open(os.path.join(repo_root, "metrics",
+                               "rest-clerk.json"),
+                  encoding="utf-8") as f:
+            d = json.load(f)
+        v = d.get("last_full_scan_at") or d.get("generated_at")
+        return int(v) if v else None
+    except Exception:
+        return None
+
+
+def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
     """REST 打点计数捎带（by940528-sudo/muse-ops#437 行 A）：计数
     在 team_transport 收口纯本地完成（零新增 REST），本函数只读
     进程内快照。每轮打结构化日志行 REST_COUNTS；schedule live 轮
@@ -71,7 +85,11 @@ def emit_rest_counts(repo_root, ev_type, mode, now):
            # 增量区间（ops#488 板行 3679）：对账按区间分摊归窗，
            # 同一 generated_at 快照重复读入由对账侧幂等去重。
            "interval_start": snap.get("interval_start"),
-           "interval_end": snap.get("interval_end")}
+           "interval_end": snap.get("interval_end"),
+           # 上次全量跨仓扫描时刻（ops#563 冷却去重时钟）：本轮
+           # 真跑了全量才推进；冷却跳过轮沿用旧值，防常驻 push
+           # 把全量扫描无限顺延。旧文件无此键时读侧退 generated_at。
+           "last_full_scan_at": now if full_scan else _prev_full_scan_at(repo_root)}
     if ev_type == "schedule" and mode == "live":
         # 预记写回自身两次调用（GET sha＋PUT，actions-token 身份）
         for key in ("actions-token|GET contents/{path}@muse-pings",

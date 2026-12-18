@@ -35,6 +35,7 @@ x-ratelimit-used/remaining/reset 最新值。计数纯本地（进程内＋
 并算残差（EXP-0004：留痕必须有消费者，本计数消费者即行 B）。
 """
 import base64
+import http.client
 import json
 import os
 import re
@@ -54,8 +55,21 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         raise RuntimeError("redirect refused, verify the endpoint")
 
 
+_AUTH_LOCAL = threading.local()
+
+
+def set_thread_auth(raw):
+    """线程级 TEAM_AUTH 覆盖（ops#563 文员按仓并行快照）：env 是
+    进程全局、并行切换会串凭据；覆盖只作用当前线程，传 None 清除。
+    返回旧值供恢复。"""
+    old = getattr(_AUTH_LOCAL, "raw", None)
+    _AUTH_LOCAL.raw = raw
+    return old
+
+
 def _auth_mode():
-    raw = os.environ.get("TEAM_AUTH", "surrogate:custom.github")
+    raw = getattr(_AUTH_LOCAL, "raw", None) or os.environ.get(
+        "TEAM_AUTH", "surrogate:custom.github")
     kind, _, val = raw.partition(":")
     return kind.strip(), val.strip()
 
@@ -345,33 +359,68 @@ def _reset_counts_for_test():
                       "last_at": None})
 
 
+def _is_retryable_read(method, url, body):
+    """只重试无副作用读：GET/HEAD，或 GraphQL query（mutation 不重试，
+    防重复写）。by940528-sudo/muse-ops#563：大 GraphQL 响应中途截断
+    （IncompleteRead）曾整轮回退 REST 全量，读重试是第一道吸收。"""
+    if method.upper() in ("GET", "HEAD"):
+        return True
+    if urllib.parse.urlparse(url).path.rstrip("/") == "/graphql" \
+            and isinstance(body, dict):
+        q = (body.get("query") or "").lstrip()
+        return q.startswith("query") or q.startswith("{")
+    return False
+
+
 def _request(method, url, body=None, timeout=60):
     """唯一请求实现：call/call_api/call_root 只差 URL 拼法（ops#93
     三份合一），请求/异常处理只此一份。网络层失败返回 (0, 说明)，
-    HTTP 错误返回 (状态码, 解析后响应)，不吞错。"""
+    HTTP 错误返回 (状态码, 解析后响应)，不吞错。瞬时网络失败
+    （含响应中途截断 IncompleteRead/连接重置，ops#563）对无副作用
+    读重试至多 2 次；写不重试（结果未知时由调用方读回判读）。
+    旧版只 catch URLError，IncompleteRead 直接穿透到调用方——
+    文员快照因此整轮回退 REST 全量、事件轮直接失败。"""
     data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(url, data=data, method=method)
-    request.add_header("Accept", "application/vnd.github+json")
-    if data is not None:
-        request.add_header("Content-Type", "application/json")
-    _apply_auth(request)
-    try:
-        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=timeout) as resp:
-            record_response(method, url, getattr(resp, "headers", None))
-            text = resp.read().decode()
-            try:
-                return resp.status, json.loads(text)
-            except ValueError:
-                return resp.status, text
-    except urllib.error.HTTPError as e:
-        record_response(method, url, getattr(e, "headers", None))
-        text = e.read().decode()
+    attempts = 3 if _is_retryable_read(method, url, body) else 1
+    last = None
+    for attempt in range(attempts):
+        request = urllib.request.Request(url, data=data, method=method)
+        request.add_header("Accept", "application/vnd.github+json")
+        if data is not None:
+            request.add_header("Content-Type", "application/json")
+        _apply_auth(request)
         try:
-            return e.code, json.loads(text)
-        except ValueError:
-            return e.code, text
-    except urllib.error.URLError as e:
-        return 0, f"network error: {e}"
+            with urllib.request.build_opener(_NoRedirect()).open(
+                    request, timeout=timeout) as resp:
+                record_response(method, url,
+                                getattr(resp, "headers", None))
+                text = resp.read().decode()
+                try:
+                    return resp.status, json.loads(text)
+                except ValueError:
+                    return resp.status, text
+        except urllib.error.HTTPError as e:
+            record_response(method, url, getattr(e, "headers", None))
+            try:
+                text = e.read().decode()
+            except (http.client.HTTPException, OSError) as read_err:
+                last = f"network error: {type(read_err).__name__}: {read_err}"
+                if attempt + 1 < attempts:
+                    time.sleep(0.3 * (attempt + 1))
+                    continue
+                return 0, last
+            try:
+                return e.code, json.loads(text)
+            except ValueError:
+                return e.code, text
+        except (urllib.error.URLError, http.client.HTTPException,
+                ConnectionError, TimeoutError, OSError) as e:
+            last = f"network error: {type(e).__name__}: {e}"
+            if attempt + 1 < attempts:
+                time.sleep(0.3 * (attempt + 1))
+                continue
+            return 0, last
+    return 0, last or "network error: unknown"
 
 
 def call(method, repo, path, body=None, ref=None, timeout=60):

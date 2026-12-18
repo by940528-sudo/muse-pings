@@ -4,7 +4,10 @@
 覆盖行为（EXP-0011 断言行为不断言形状）：
 - clerk 快照 GraphQL 路径产出与 REST 路径同形，REST 只剩开放
   PR pulls/{n}（mergeable_state）＋check-runs 每仓探一次；
-- GraphQL 失败整轮回退 REST 全量、last_fallback 留痕；
+- GraphQL 单仓失败只该仓回退 REST、其余仓保留 GraphQL
+  （ops#563，旧整轮回退是单轮 ~270 次 REST 的放大器）；
+- 传输层 IncompleteRead 等瞬时截断对读重试、写不重试（ops#563）；
+- 全量扫描冷却时钟 last_full_scan_at 跳过轮不推进（ops#563）；
 - REST 路径 check-runs 403 后同仓其余 PR 不再试；
 - xrepos 探针仅 401/403 抑制同仓其余 PR，404/5xx 等单 PR/
   瞬时错误不抑制、第二张仍实际尝试（bai3 一审打回项）；
@@ -12,8 +15,11 @@
 - team_transport GraphQL 计数单列，不进 REST 分桶、不覆盖
   REST used/remaining。
 用法：python3 clerk/tests/rest_pressure_test.py [-v]"""
+import http.client
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
@@ -273,6 +279,116 @@ class TransportGraphQLCountTest(unittest.TestCase):
         self.assertEqual(snap["total"], 1)  # REST 分桶只算 REST
         self.assertEqual(snap["last_used"], 100)
         self.assertEqual(snap["last_remaining"], 4900)
+
+
+
+class PerRepoFallbackTest(unittest.TestCase):
+    def test_one_repo_failure_only_that_repo_rest(self):
+        rest = FakeRest()
+        inner = FakeGraphQL()
+
+        def gql(query, variables=None):
+            if (variables or {}).get("name") == "muse-trpg":
+                return 403, {"message": "no graphql"}
+            return inner(query, variables)
+
+        src = xrepos.XRepoSource(api=rest, graphql=gql)
+        snap = src.build_snapshot(repos=("muse-ops", "muse-trpg"),
+                                  now=NOW)
+        self.assertIn("muse-trpg", src.last_fallback)
+        self.assertNotIn("muse-ops:", src.last_fallback)
+        # muse-ops 走 GraphQL：REST 只剩 pulls 探针面，无 issues 列表
+        ops_rest = [p for _, repo, p in rest.calls
+                    if repo.endswith("muse-ops")]
+        self.assertFalse(any(p.startswith("issues?")
+                             for p in ops_rest))
+        # muse-trpg 走 REST 全量：有 issues 列表读
+        trpg_rest = [p for _, repo, p in rest.calls
+                     if repo.endswith("muse-trpg")]
+        self.assertTrue(any(p.startswith("issues?state=open")
+                            for p in trpg_rest))
+        self.assertIn("muse-ops", snap)
+        self.assertIn("muse-trpg", snap)
+
+
+class _FakeResp:
+    status = 200
+    headers = {}
+
+    def __init__(self, text='{"ok": true}', fail_read=False):
+        self._text, self._fail = text, fail_read
+
+    def read(self):
+        if self._fail:
+            raise http.client.IncompleteRead(b"partial")
+        return self._text.encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class TransportRetryTest(unittest.TestCase):
+    def _run_with_opener(self, responses, method, url, body=None):
+        calls = []
+
+        class Opener:
+            def open(self, request, timeout=None):
+                calls.append(request)
+                return responses[len(calls) - 1]
+
+        orig = transport.urllib.request.build_opener
+        transport.urllib.request.build_opener = lambda *a: Opener()
+        os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+        os.environ["CLERK_GH_TOKEN"] = "test-only"
+        try:
+            return transport._request(method, url, body), len(calls)
+        finally:
+            transport.urllib.request.build_opener = orig
+
+    def test_incomplete_read_retried_for_get(self):
+        (status, data), n = self._run_with_opener(
+            [_FakeResp(fail_read=True), _FakeResp()],
+            "GET", "https://api.github.com/repos/o/r/issues/1")
+        self.assertEqual((status, data), (200, {"ok": True}))
+        self.assertEqual(n, 2)
+
+    def test_incomplete_read_retried_for_graphql_query(self):
+        (status, _data), n = self._run_with_opener(
+            [_FakeResp(fail_read=True), _FakeResp()],
+            "POST", "https://api.github.com/graphql",
+            {"query": "query { viewer { login } }"})
+        self.assertEqual(status, 200)
+        self.assertEqual(n, 2)
+
+    def test_write_not_retried(self):
+        (status, _data), n = self._run_with_opener(
+            [_FakeResp(fail_read=True)],
+            "POST", "https://api.github.com/repos/o/r/issues/1/comments",
+            {"body": "x"})
+        self.assertEqual(status, 0)
+        self.assertEqual(n, 1)
+
+
+class CooldownClockTest(unittest.TestCase):
+    def test_skipped_round_preserves_last_full_scan_at(self):
+        import clerk_actions
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "metrics"))
+            path = os.path.join(root, "metrics", "rest-clerk.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"generated_at": 1000,
+                           "last_full_scan_at": 900}, f)
+            self.assertEqual(
+                clerk_actions._prev_full_scan_at(root), 900)
+            doc = clerk_actions.emit_rest_counts(
+                root, "schedule", "dry-run", 1200, full_scan=False)
+            self.assertEqual(doc["last_full_scan_at"], 900)
+            doc = clerk_actions.emit_rest_counts(
+                root, "schedule", "dry-run", 2000, full_scan=True)
+            self.assertEqual(doc["last_full_scan_at"], 2000)
 
 
 if __name__ == "__main__":

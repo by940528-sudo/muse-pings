@@ -28,7 +28,7 @@ from clerk_predicates import (  # noqa: E402
     event_authorized, is_review_row, TRANSFER_DIR, _pr_closed_now,
 )
 from clerk_actions import (  # noqa: E402
-    emit_rest_counts, noop, needs_human, board_view_action,
+    emit_rest_counts, _prev_full_scan_at, noop, needs_human, board_view_action,
     status_block_action, plan_round, plan_verdict, plan_ask,
     plan_blocked, plan_hold, plan_ready, plan_close_cmd,
     plan_done_human, plan_scan, plan_xrepo_reconcile, plan_comment_escalation,
@@ -539,46 +539,62 @@ def main(argv=None):
             workflow checks:read 可精确读本仓 CI（CI 红提醒，
             2026-12-13）；其余仓 check-runs 仍 403，planner 退
             mergeable_state 持续判读。"""
-            old = os.environ.get("TEAM_AUTH")
             switched = bool(os.environ.get("CLERK_GH_TOKEN")) and not (
                 repo.endswith("/muse-pings")
                 and "check-runs" in path
                 and os.environ.get("GH_BOARD_TOKEN"))
-            if switched:
-                os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+            old = team_transport.set_thread_auth(
+                "env:CLERK_GH_TOKEN" if switched else None)
             try:
                 return team_transport.call_api(method, repo, path, body)
             finally:
-                if switched:
-                    if old is None:
-                        os.environ.pop("TEAM_AUTH", None)
-                    else:
-                        os.environ["TEAM_AUTH"] = old
+                team_transport.set_thread_auth(old)
 
         def clerk_graphql_api(query, variables=None):
             """GraphQL 批量读（by940528-sudo/muse-ops#452 挪池）：凭据切换同
             clerk_issue_api——CLERK_GH_TOKEN 在位时用之（全仓
             Issues/PR 读权限在它名下），调用后恢复。"""
-            old = os.environ.get("TEAM_AUTH")
             switched = bool(os.environ.get("CLERK_GH_TOKEN"))
-            if switched:
-                os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+            old = team_transport.set_thread_auth(
+                "env:CLERK_GH_TOKEN" if switched else None)
             try:
                 return team_transport.call_graphql(query, variables)
             finally:
-                if switched:
-                    if old is None:
-                        os.environ.pop("TEAM_AUTH", None)
-                    else:
-                        os.environ["TEAM_AUTH"] = old
+                team_transport.set_thread_auth(old)
 
         repo_info = payload.get("repository") or {}
         repo_full = (repo_info.get("full_name")
                      or f"by940528-sudo/{repo_info.get('name', 'muse-pings')}")
         gs = ghsource.GhSource()
 
+        full_scan_done = [False]
+
         def _build_xrepo(now0):
             # M7 跨仓对账快照：构建失败只跳过对账段，不拖垮本轮。
+            # 冷却去重（ops#563）：board push 与定时轮都会触发全量
+            # 扫描，夜间 push 轮次远多于定时轮（实测 22:00-09:00
+            # push 成功 65 轮 vs schedule 成功 3 轮），背靠背全量
+            # 重读同一状态纯烧池。距上次全量 < 冷却窗（默认 600s，
+            # CLERK_SCAN_COOLDOWN_SEC 可调、0 关闭）时本轮只跑板面
+            # 本地段（归档/租约/老化/静默照常），跨仓对账顺延到
+            # 冷却窗后第一轮；事件本体处理不受影响。仅 live 生效，
+            # dry-run/shadow 回放不跳。时钟正本 metrics/rest-clerk
+            # .json 的 last_full_scan_at（workflow 同步 origin/main
+            # 版），读不到不跳、照常全量。
+            if mode == "live":
+                try:
+                    cooldown = int(os.environ.get(
+                        "CLERK_SCAN_COOLDOWN_SEC", "600"))
+                except ValueError:
+                    cooldown = 600
+                root0 = os.path.dirname(os.path.abspath(args.board_dir))
+                last_full = _prev_full_scan_at(root0)
+                if (cooldown > 0 and last_full
+                        and now0 - last_full < cooldown):
+                    log(f"跨仓全量扫描冷却跳过：距上次全量 "
+                        f"{now0 - last_full}s < {cooldown}s"
+                        f"（ops#563 去重），本轮只跑板面本地段")
+                    return {}
             try:
                 import xrepos
                 # 对账范围即仓注册表全仓（xrepos.XREPO_REPOS 派生
@@ -601,6 +617,7 @@ def main(argv=None):
                     if (entry or {}).get("error"):
                         degraded.append(
                             f"xrepos {repo_name}：{entry['error']}")
+                full_scan_done[0] = bool(snap)
                 return snap
             except Exception as e:
                 log(f"跨仓对账快照构建失败（{type(e).__name__}: {e}），本轮跳过对账")
@@ -814,7 +831,9 @@ def main(argv=None):
         with open(os.path.join(repo_root, "board-shadow", ".seen.json"),
                   "w", encoding="utf-8") as f:
             json.dump(sorted(seen), f, ensure_ascii=False)
-    emit_rest_counts(repo_root, ev["type"], mode, now)
+    emit_rest_counts(repo_root, ev["type"], mode, now,
+                     full_scan=locals().get("full_scan_done", [True])[0]
+                     if ev["type"] == "schedule" else True)
     # 分级退出（B 方案）：个别行失败（已重试一次）只警告退出 0，
     # 靠下一轮幂等重规划自愈；全灭/系统性错误才判红退出 1。
     code = iolive.grade_round(result)

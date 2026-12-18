@@ -106,9 +106,13 @@ REST 压量（by940528-sudo/muse-ops#452，打点定位承接 #437）：
 查询取齐（分页续查同走 GraphQL）；REST 只留两件 GraphQL 给不了
 的——开放 PR 逐张 pulls/{n} 取 mergeable_state（CI 红判读靠它，
 GraphQL mergeable 只有冲突口径）与 check-runs（每仓只探第一张，
-403 后本轮其余不再试，权限恢复下轮探针即发现）。GraphQL 任一
-仓失败整轮回退下方 REST 全量快照（保不卡单优先于省量），回退
-原因记 last_fallback 供调用方日志披露，不进 degraded 免刷行。
+403 后本轮其余不再试，权限恢复下轮探针即发现）。GraphQL 按仓
+回退（by940528-sudo/muse-ops#563：一仓失败只该仓走 REST 全量，
+其余仓保留 GraphQL 成果；旧版任一仓失败整轮六仓重读 REST，
+单轮 ~270 次即由此放大），回退原因记 last_fallback 供调用方
+日志披露，不进 degraded 免刷行。重连接（closedPrs 带
+comments/files、openIssues 带 comments）分页缩小，防单响应过大
+中途截断（IncompleteRead）触发回退。
 未注入 graphql（单测/ghread）走 REST 路径，同享 pulls/commits
 同轮去重与 check-runs 每仓探一次。
 """
@@ -222,21 +226,43 @@ class XRepoSource:
         return self._commit_ts_cache[key]
 
     def build_snapshot(self, repos=XREPO_REPOS, now=None):
-        """快照入口：注入 graphql 时先走 GraphQL 挪池路径，任一
-        失败整轮回退 REST 全量（last_fallback 记原因）；未注入
-        直接 REST。两路产出同形，plan 侧不感知。"""
+        """快照入口：注入 graphql 时按仓走 GraphQL 挪池路径，
+        单仓失败只该仓回退 REST 全量（ops#563：旧版任一仓失败
+        整轮六仓 REST 重读，已成功的 GraphQL 成果全丢弃，单轮
+        ~270 次 REST 的放大器）；未注入直接 REST。两路产出同形，
+        plan 侧不感知。last_fallback 记各回退仓与原因。"""
         self._pull_cache = {}
         self._commit_ts_cache = {}
         self.last_fallback = ""
-        if self._graphql is not None:
+        if self._graphql is None:
+            return self._build_snapshot_rest(repos=repos, now=now)
+        # 按仓并行（ops#563）：六仓串行时小分页防截断与总时长
+        # 互相挤压（实测串行 82 查询 238s）；仓间无共享状态
+        # （pull/commit 缓存键含仓名、计数有锁、凭据线程级覆盖
+        # 见 team_transport.set_thread_auth），并行后时长约等于
+        # 最慢一仓。结果按 repos 原序合并、回退说明同序。
+        def one(repo):
             try:
-                return self._build_snapshot_graphql(repos=repos,
-                                                     now=now)
+                return repo, self._build_snapshot_graphql(
+                    repos=(repo,), now=now), ""
             except Exception as e:
-                self.last_fallback = f"{type(e).__name__}: {e}"
-                self._pull_cache = {}
-                self._commit_ts_cache = {}
-        return self._build_snapshot_rest(repos=repos, now=now)
+                return repo, self._build_snapshot_rest(
+                    repos=(repo,), now=now), \
+                    f"{repo}: {type(e).__name__}: {e}"
+
+        snap, fallbacks = {}, []
+        if len(repos) > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=len(repos)) as pool:
+                results = list(pool.map(one, repos))
+        else:
+            results = [one(r) for r in repos]
+        for _repo, part, fallback in results:
+            snap.update(part)
+            if fallback:
+                fallbacks.append(fallback)
+        self.last_fallback = "; ".join(fallbacks)
+        return snap
 
     def build_open_snapshot(self, repos=XREPO_REPOS, deadline=None,
                             progress=None):
@@ -714,10 +740,11 @@ class XRepoSource:
         return data["data"]
 
     def _gql_connection(self, repo, kind, fields, issue_comments,
-                        since_iso=""):
+                        since_iso="", page_size=100):
         """一仓一连接分页取全（updated 降序）。closed 连接遇
-        窗外条目即停分页；页数超限抛错整轮回退 REST，不拿
-        截断证据判读。"""
+        窗外条目即停分页；条目总数超上限抛错该仓回退 REST，
+        不拿截断证据判读。page_size 按字段重量分档（ops#563）：
+        带 comments/files 的重连接小页，防单响应过大中途截断。"""
         conn = {
             "openIssues": "issues(states: OPEN",
             "closedIssues": "issues(states: CLOSED",
@@ -725,7 +752,8 @@ class XRepoSource:
             "closedPrs": "pullRequests(states: [MERGED, CLOSED]",
         }[kind]
         nodes, cursor = [], None
-        for _page in range(COMMENTS_MAX_PAGES):
+        max_pages = max(1, COMMENTS_MAX_PAGES * 100 // page_size)
+        for _page in range(max_pages):
             after = ", after: $cursor" if cursor else ""
             uses_var = "$issueComments" in fields
             query = (
@@ -734,7 +762,7 @@ class XRepoSource:
                 + (", $cursor: String!" if cursor else "")
                 + ") { repository(owner: $owner, name: $name) { "
                 + kind + ": " + conn
-                + ", first: 100, orderBy: {field: UPDATED_AT, "
+                + f", first: {page_size}, orderBy: {{field: UPDATED_AT, "
                 "direction: DESC}" + after + ") { totalCount "
                 "pageInfo { hasNextPage endCursor } nodes { "
                 + fields + " } } } }")
@@ -758,7 +786,7 @@ class XRepoSource:
             if not cursor:
                 raise RuntimeError(f"{repo} {kind} 分页无 endCursor")
         raise RuntimeError(
-            f"{repo} {kind} 超 {COMMENTS_MAX_PAGES * 100} 条分页上限")
+            f"{repo} {kind} 超 {max_pages * page_size} 条分页上限")
 
     def _gql_comments_all(self, node):
         """节点评论分页取全；超限抛错由调用方记 None 跳过该单
@@ -815,16 +843,17 @@ class XRepoSource:
             issue_comments = repo in ("muse-ops", "muse-pings")
             open_issues = self._gql_connection(
                 repo, "openIssues", self._GQL_ISSUE_FIELDS,
-                issue_comments)
+                issue_comments, page_size=25 if issue_comments else 100)
             closed_issues = [n for n in self._gql_connection(
                 repo, "closedIssues", self._GQL_ISSUE_FIELDS,
-                False, since_iso=since_iso)
+                False, since_iso=since_iso, page_size=100)
                 if (n.get("updatedAt") or "") >= since_iso]
             open_prs = self._gql_connection(
-                repo, "openPrs", self._GQL_PR_FIELDS, False)
+                repo, "openPrs", self._GQL_PR_FIELDS, False,
+                page_size=25)
             closed_prs = [n for n in self._gql_connection(
                 repo, "closedPrs", self._GQL_CLOSED_PR_FIELDS,
-                False, since_iso=since_iso)
+                False, since_iso=since_iso, page_size=25)
                 if (n.get("updatedAt") or "") >= since_iso]
             entry = {"open_prs": [], "open_issues": [],
                      "merged_prs": [], "closed_prs": [],
