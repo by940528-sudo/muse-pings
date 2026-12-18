@@ -105,22 +105,20 @@
    "holder": "bai12/bai12-20261219-004507-a1",
    "id": 4474,
    "kind": "review",
-   "lease_until": 1797612395,
-   "meta": "dispatched=1797608746;excluded=bai1;idem=3d70c3df87099ae5;origin=pings%23244;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4474.json;progress_at=1797608795;progress_done=1;progress_stage=%E5%AE%A1%E6%9F%A5;progress_total=4",
-   "next": "读ops614与diff核四查",
+   "lease_until": 1797612489,
+   "meta": "dispatched=1797608746;excluded=bai1;idem=3d70c3df87099ae5;origin=pings%23244;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4474.json;progress_at=1797608889;progress_done=3;progress_stage=%E5%AE%A1%E6%9F%A5;progress_total=4",
+   "next": "发verdict并team merge合入",
    "owner": "bai12",
    "ref": "pings#244",
    "src": "",
    "state": "doing",
    "title": "[审查] pings#244 工具-末期R6 命令层瘦身（ops#614，板行4351）",
-   "updated": 1797608795,
+   "updated": 1797608889,
    "wo": ""
   }
  ],
- "content_hash": "672f250fffb024cfc8d2d33fe5de7ec45bf2794802e1590dbc566aaf496edb78",
- "degraded": [
-  "by940528-sudo/muse-pings#244 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "c951f0f681a126fdc3e8bb277ea079a2f3033f804aac96a78720e62a56d141e9",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -30723,30 +30721,9 @@
      "teamlib.py",
      "worldbuild.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-18T15:40:55Z",
-      "conclusion": "success",
-      "head_sha": "ce50abeaedce7b29df40b49ff1f0b91335aa766b",
-      "id": 155251854165,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50329105434/job/155251854165"
-     },
-     {
-      "at": "2026-12-18T15:40:51Z",
-      "conclusion": "success",
-      "head_sha": "ce50abeaedce7b29df40b49ff1f0b91335aa766b",
-      "id": 155251754911,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50329105420/job/155251754911"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "ce50abeaedce7b29df40b49ff1f0b91335aa766b",
+    "checks_head_sha": "",
     "created_at": "2026-12-18T15:40:17Z",
     "head_branch": "work/bai1/4351-r6-command-slim",
     "head_pushed_at": "2026-12-18T15:39:08Z",
@@ -30754,15 +30731,22 @@
     "head_sha": "ce50abeaedce7b29df40b49ff1f0b91335aa766b",
     "mergeable": "unknown",
     "mergeable_since": "",
-    "merged_at": "",
+    "merged_at": "2026-12-18T15:48:48Z",
     "number": 244,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [],
-    "state": "open",
+    "state": "closed",
     "title": "[bai1] 工具-末期R6 命令层瘦身：别名/沿革清零、team→doorbell边下沉inbox判据层 (by940528-sudo/muse-ops#614)",
-    "updated_at": "2026-12-18T15:46:46Z",
+    "updated_at": "2026-12-18T15:48:50Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/244",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-18T15:48:24Z",
+      "by": "bai12",
+      "head_sha": "ce50abea",
+      "value": "approve"
+     }
+    ]
    },
    {
     "author": "bai2",
@@ -37325,12 +37309,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797608843,
+  "as_of": 1797608939,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797608843,
- "generated_at_iso": "2026-12-18T15:47:23Z",
+ "generated_at": 1797608939,
+ "generated_at_iso": "2026-12-18T15:48:59Z",
  "heartbeats": {
   "bai0": {
    "at": 1797606426,
@@ -37491,7 +37475,7 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
+   "check-runs": 1,
    "comments": 1,
    "commits": 1,
    "contents": 7,
@@ -37503,24 +37487,24 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 8,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 14,
+   "200": 13,
    "404": 5
   },
   "changed": {
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3179,
+  "elapsed_ms": 2703,
   "errors": 0,
-  "total": 19
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -37539,12 +37523,12 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797608847.2050314,
-  "interval_start": 1797608844.3582287,
-  "last_remaining": 4458,
-  "last_reset": 1797610179,
-  "last_used": 542,
-  "total": 19
+  "interval_end": 1797608942.4169536,
+  "interval_start": 1797608940.0974991,
+  "last_remaining": 4425,
+  "last_reset": 1797609619,
+  "last_used": 575,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37629,7 +37613,6 @@
    "inbox": {
     "bai1": 2,
     "bai11": 2,
-    "bai12": 1,
     "bai4": 1,
     "bai7": 2
    },
@@ -37647,7 +37630,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "45c3c7bdd653ad1e3d965073d161a5e28c57fd26d3ab2857d8627ed26a885231",
+ "shadow_hash": "7c0bc628e9bb3a0dd6254971da70773c1c50dc3b68e8a9f9cd01a90127dd0dea",
  "shadow_state": {
   "1aeb9bcb1335": {
    "absent": 0,
@@ -37673,7 +37656,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "1b1e58e21f38": {
    "absent": 0,
@@ -37699,7 +37682,7 @@
     }
    },
    "shown": true,
-   "streak": 145
+   "streak": 146
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37725,7 +37708,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "521d827d1fd7": {
    "absent": 0,
@@ -37751,7 +37734,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "82c8ad768018": {
    "absent": 0,
@@ -37777,7 +37760,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "9f0fbce5cc48": {
    "absent": 0,
@@ -37803,10 +37786,10 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "a8c815213cdd": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai12",
     "claimed_row": 4474,
@@ -37841,7 +37824,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797592376.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4352；最老已等 274 分钟",
+    "evidence": "卡住 1 件：板行 4352；最老已等 276 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37858,7 +37841,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37884,10 +37867,10 @@
     }
    },
    "shown": true,
-   "streak": 145
+   "streak": 146
   }
  },
- "snapshot_id": "world@1797608843#672f250fffb0",
+ "snapshot_id": "world@1797608939#c951f0f681a1",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -37895,7 +37878,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T15:44:01Z",
-  "by940528-sudo/muse-pings": "2026-12-18T15:46:46Z",
+  "by940528-sudo/muse-pings": "2026-12-18T15:48:50Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
 }
