@@ -481,6 +481,48 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         self.assertTrue(wake)
         self.assertIn("closed_issue_open_rows×1", reasons[0])
 
+    def test_held_only_row_add_exists_close(self):
+        # ops#571 板行 4144：held_only_issue 按单落 pool 检查行，
+        # 幂等、xrepo 读失败不收尾、消解自动收尾。
+        finding = {"category": "held_only_issue", "row_id": 4071,
+                   "row_ids": [4071], "owner": "pool",
+                   "ref": "ops#563", "entity_title": "文员消耗",
+                   "hold_since": NOW - 4 * 3600,
+                   "waiting_on": "ops#563 只剩 held 行",
+                   "since": NOW - 4 * 3600, "action": "认领处置"}
+        payload = self._payload([finding])
+        acts = patrol.apply_finding_rows(
+            self.board, self.arch, payload, NOW, "held_only_issue")
+        self.assertEqual([(a["action"], a["ref"]) for a in acts],
+                         [("added", "ops#563")])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual((r["owner"], r["kind"], r["state"], r["ref"]),
+                         ("pool", "check", "ready", "ops#563"))
+        self.assertEqual(r["src"], "patrol-held-only:ops#563")
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["held_only"], "1")
+        self.assertEqual(meta["held_row_ids"], "4071")
+        self.assertIn("[held 滞留检查]", r["title"])
+        self.assertIn("不许挂未来时间窗", r["title"])
+        self.assertIn("【点名推进义务】", r["title"])
+        acts = patrol.apply_finding_rows(
+            self.board, self.arch, payload, NOW + 1800,
+            "held_only_issue")
+        self.assertEqual([a["action"] for a in acts], ["exists"])
+        err = self._payload(
+            [], disclosures={"xrepo_error_repos": ["muse-ops"]})
+        self.assertEqual(patrol.apply_finding_rows(
+            self.board, self.arch, err, NOW + 3600,
+            "held_only_issue"), [])
+        acts = patrol.apply_finding_rows(
+            self.board, self.arch, self._payload([]), NOW + 3600,
+            "held_only_issue")
+        self.assertEqual([a["action"] for a in acts], ["closed"])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertIn("patrol_closed=held_only_resolved", r["meta"])
+        # 聚合巡查行排除本类（检查行本身即提醒载体）
+        self.assertFalse(patrol.aggregate_wake(payload))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

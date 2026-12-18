@@ -83,6 +83,16 @@ doing 不抢、读不到不当已消解（GH 侧两类 xrepo 读失败轮
 看 payload error）；人工 done 后冷却在
 teamquery 判读侧（同 stale_entity 口径）。聚合巡查行排除
 四类，不重复唤醒。
+
+活干完只剩 held 行（by940528-sudo/muse-ops#571 板行 4144，
+实证 ops#563）：held_only_issue（open 单实质行已有终结、剩余
+活行全 /hold 且 hold 超 3 小时）同机制按单落 pool 检查行
+（src=patrol-held-only:<ref>、meta held_only=1/held_ref/
+held_row_ids/hold_since/detected_at），义务＝证据齐关单、
+复测独立成行/事故重开或事件依赖 gate，不许关单挂未来
+时间窗（ops#526 禁等待期）；finding 消解（关单/解除 hold/
+新活行）后自动收尾未认领行，人工 done 后冷却在 teamquery
+判读侧。聚合巡查行排除本类。
 """
 import argparse
 import hashlib
@@ -103,7 +113,7 @@ SRC = "patrol-stuck"
 # 已按对象/行自动落 pool 检查行的 finding 类别（ops#537）：
 # 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
 ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows",
-                  "stale_unblocked")
+                  "stale_unblocked", "held_only_issue")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看收件箱 "
     "inbox/patrol.md 逐项处置（处置完 done 本行；"
@@ -457,6 +467,31 @@ def _finding_row_specs():
                  "stale_owner": f.get("owner") or "",
                  "detected_at": now})
 
+    def held_only_build(f, now):
+        ref = f["ref"]
+        ids = f.get("row_ids") or []
+        title = (f.get("entity_title") or "")[:40]
+        return (ref,
+                teamlib.with_advance_duty(
+                    f"[held 滞留检查] {ref} 实质行已有终结、"
+                    f"剩余活行 {'、'.join('#' + str(i) for i in ids)} "
+                    "全为 /hold 暂停超 3 小时、单仍 open"
+                    + (f"「{title}」" if title else "")
+                    + "：请认领核关闭条件与关联 PR 合入证据，"
+                      "证据齐即关单并收尾 held 行（复测独立"
+                      "成行/成单、坏了走事故落单重开，关单"
+                      "不许挂未来时间窗）；确等事件就 gate 挂 "
+                      "blocked_by 写明等谁与到期动作并 /ready "
+                      "解除 hold；禁止续 /hold 无限挂起"
+                      "（ops#571）"),
+                "证据齐关单收尾 held 行，或事件依赖 gate"
+                "（ops#571）",
+                "ops#571",
+                {"held_only": "1", "held_ref": ref,
+                 "held_row_ids": ",".join(str(i) for i in ids),
+                 "hold_since": f.get("hold_since") or "",
+                 "detected_at": now})
+
     return {
         "stale_entity": {
             "prefix": teamquery.STALE_ENTITY_SRC_PREFIX,
@@ -480,6 +515,14 @@ def _finding_row_specs():
             # 只 payload error（无 findings 可信面）不收尾。
             "close_reason": "stale_row_resolved",
             "close_ok": lambda payload: not payload.get("error")},
+        "held_only_issue": {
+            "prefix": teamquery.HELD_ONLY_SRC_PREFIX,
+            "key": lambda f: f.get("ref"),
+            "build": held_only_build,
+            "close_reason": "held_only_resolved",
+            # 检出证据含 xrepo open 列表：读失败轮不收尾
+            # （同 stale_entity 门）。
+            "close_ok": _gh_side_close_ok},
     }
 
 
@@ -744,7 +787,8 @@ def main(argv=None):
     for cat, label in (("stale_entity", "patrol_stale_entity"),
                        ("closed_issue_open_rows",
                         "patrol_closed_issue"),
-                       ("stale_unblocked", "patrol_stale_row")):
+                       ("stale_unblocked", "patrol_stale_row"),
+                       ("held_only_issue", "patrol_held_only")):
         acts = row_actions[cat]
         print("%s added=%s exists=%s closed=%s refs=%s" % (
             label,
