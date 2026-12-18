@@ -2007,6 +2007,11 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
                 "changed_files": pr.get("changed_files"),
                 "changed_files_truncated":
                     bool(pr.get("changed_files_truncated")),
+                # 机读行事实（板行 4083）：缺有效机读行合入，
+                # 即使 /verdict 与痕迹齐也判违规落 decide。
+                "machine_line_valid": bool(parse_machine_line(
+                    pr.get("body") or "",
+                    _members(rows)).get("valid")),
                 "verdicts": verdicts}
         chain = _derive.verdict_chain(fact)
         if chain["big"] is None:
