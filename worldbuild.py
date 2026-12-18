@@ -304,6 +304,11 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         # 依赖图呈现（§9 行为回归）：needs 链＋blocked_by 边与
         # 满足态随 world 快照发布，不派生总单汇总义务
         "dependency_graph": result.get("dependency_graph") or {},
+        # 待关判据（ops#574）：derive.pending_close_verdicts
+        # 单点推导随 world 快照发布，面板读本字段标「待关」，
+        # 与文员直关同一份判据；活板面推导，归档全集以文员
+        # 面为准（见 derive.derive 返回处注）。
+        "pending_close": result.get("pending_close") or {},
         "auto_close_mode": mode,
         "proposals": result["proposals"],
         "stale_lease_shadow_since": shadow_since,
