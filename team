@@ -61,7 +61,7 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小�
 DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v104"  # v104＝by940528-sudo/muse-ops#615 板行 4352 R7 收口（静默阈值 1.5 小时、巡查并入文员轮、判据清单终版；沿革在 git 历史）
+TEAM_VER = "v105"  # v105＝by940528-sudo/muse-ops#615 板行 4352 R7 收口（静默阈值 1.5 小时、巡查并入文员轮、判据清单终版；原 v104 与 main 板行 4475 件撞号、同步 main 解冲突顺延 v105；沿革在 git 历史）
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -820,19 +820,13 @@ _CLAIM_FRESH_CACHE = {}  # ref -> (epoch, pr facts)：60 秒同 ref 复用
 _WORK_LINKED_CACHE = {}  # ref -> (epoch, open PR 短 ref 列表)
 
 
-def _work_linked_open_prs(ref):
-    """work claim 现查：显式关联 ref 的未终结 PR 短 ref 列表。
-
-    板行 4384 裁 B（by940528-sudo/muse-ops#609）第 4 条：
-    claim 与派生同判据——快照滞后时 team claim <工单 ref>
-    现查若见显式关联 open PR，拒绝落 work 行。事实面为注册
-    表全仓 open PR 列表（关联 PR 可在任意仓，如 pings PR 关
-    ops 单），逐仓分页拉全，判读走 derive.open_linked_prs
-    单点（只认 pr_linked_issues 显式声明）。返回 (列表, err)：
-    任一仓读不到/形态异常 err 非空，调用方 fail-closed 不
-    凭缺失放行。60 秒同 ref 缓存（同 _CLAIM_FRESH_CACHE）。"""
-    norm = teamlib.normalize_ref(ref or "")
-    hit = _WORK_LINKED_CACHE.get(norm)
+def _open_pr_facts():
+    """全仓 open PR 事实面（work claim 现查共用）：注册表
+    全仓逐仓分页拉全，返回 (prs, err)；任一仓读不到/形态
+    异常 err 非空，调用方 fail-closed 不凭缺失放行。60 秒
+    缓存（同 _CLAIM_FRESH_CACHE 口径，键入 _WORK_LINKED_CACHE
+    供夹具一并清）。判读不在此：关联口径走 derive 单点。"""
+    hit = _WORK_LINKED_CACHE.get("__open_pr_facts__")
     if hit and now() - hit[0] < 60:
         return hit[1], None
     prs = []
@@ -860,10 +854,126 @@ def _work_linked_open_prs(ref):
             if len(data) < 100:
                 break
             page += 1
+    _WORK_LINKED_CACHE["__open_pr_facts__"] = (now(), prs)
+    return prs, None
+
+
+def _work_linked_open_prs(ref):
+    """work claim 现查：显式关联 ref 的未终结 PR 短 ref 列表。
+
+    板行 4384 裁 B（by940528-sudo/muse-ops#609）第 4 条：
+    claim 与派生同判据——快照滞后时 team claim <工单 ref>
+    现查若见显式关联 open PR，拒绝落 work 行。判读走
+    derive.open_linked_prs 单点（只认 pr_linked_issues
+    显式声明），事实面 _open_pr_facts。返回 (列表, err)。"""
+    norm = teamlib.normalize_ref(ref or "")
+    prs, err = _open_pr_facts()
+    if err:
+        return None, err
     import derive as derive_mod
-    out = derive_mod.open_linked_prs(prs, norm)
-    _WORK_LINKED_CACHE[norm] = (now(), out)
-    return out, None
+    return derive_mod.open_linked_prs(prs, norm), None
+
+
+def _issue_fresh_fact(ref):
+    """目标单据现查事实（板行 4456）：transport 只读 REST
+    读 issues/<号>，返回 (issue_fact, err)；issue_fact 形态
+    同 derive facts issues（repo 全称/number/state/title/
+    body，常设锚点判读须正文）。读不到/形态异常 err 非空，
+    调用方 fail-closed。不缓存：claim 一次性进程，已关
+    判断不吃 60 秒旧状态。"""
+    parsed = teamlib.parse_ref(ref or "")
+    if parsed is None:
+        return None, f"{ref} ref 不可解析"
+    short, num = parsed
+    repo = f"{teamlib.ACCOUNT_LOGIN}/{teamlib.repo_full_name(short)}"
+    try:
+        status, data = transport.call_api(
+            "GET", repo, f"issues/{num}")
+    except Exception as e:
+        return None, f"{repo}#{num} 单据现查失败（{e}）"
+    if status != 200 or not isinstance(data, dict) \
+            or data.get("state") not in ("open", "closed"):
+        return None, (f"{repo}#{num} 单据现查失败"
+                      f"（status={status}）")
+    return {"repo": repo, "number": num,
+            "state": data.get("state"),
+            "title": data.get("title") or "",
+            "body": data.get("body") or ""}, None
+
+
+def _archived_rows_for_ref(ref):
+    """本地克隆归档行中 ref 名下行（板行 4456）：begin 已
+    fetch/reset 对齐 origin/main，board-archive/ 为最新
+    板面归档集；待关判读必要一半（done 即归档）。目录
+    不存在/读失败抛 OSError，调用方 fail-closed。"""
+    norm = teamlib.normalize_ref(ref or "")
+    rows = facts.load_board_dir(
+        os.path.join(CLONE, "board-archive"))
+    return [r for r in rows
+            if teamlib.normalize_ref(r.get("ref") or "") == norm]
+
+
+def _issue_claim_block(ref, rows, kind):
+    """work/degraded claim 已关/待关现查硬拦（板行 4456，
+    4454 裁定第 2、4 条）：返回拒绝理由或 None。
+
+    work：现查单据 state=closed 硬拒；open 时以现查单据
+    ＋最新板面（活板 rows＋本地归档行）＋open PR 事实经
+    derive.issue_work_block 同一单点判待关，成立硬拒；
+    显式关联 open PR 沿 4384 裁 B 既有拒绝。degraded 只扩
+    已关现查（目标单已关仍建 check 行同形态；待关不扩，
+    degraded 处置是补事实改合同，待关单由文员直关承接后
+    已关现查兜底）。decide/conflict 不进本函数（语义不同：
+    decide 可为已关单补裁留痕）。任一现查失败 fail-closed
+    拒绝落行、义务仍在池下一轮可认领，不凭缺失放行。
+    done 行号只作拒绝文案证据回明，不作永久抑制。"""
+    norm = teamlib.normalize_ref(ref or "")
+    issue, err = _issue_fresh_fact(norm)
+    if err:
+        return (f"{norm} 事实现查失败（{err}）：claim "
+                "拒绝、不落行，稍后重试（义务仍在池中，"
+                "不凭缺失放行）")
+    full_ref = f"{issue['repo']}#{issue['number']}"
+    if kind == "degraded":
+        if issue["state"] == "closed":
+            return (f"{norm} 目标单据现查已关闭（state=closed）："
+                    "claim 硬拒、不落 check 行，义务随单据"
+                    "关闭消解")
+        return None
+    # work：open PR 事实与待关判读共用同一现查面。
+    prs, err = _open_pr_facts()
+    if err:
+        return (f"{norm} 事实现查失败（{err}）：claim "
+                "拒绝、不落行，稍后重试（义务仍在池中，"
+                "不凭缺失放行）")
+    try:
+        archived = _archived_rows_for_ref(norm)
+    except Exception as e:
+        return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
+                "claim 拒绝、不落行，稍后重试（义务仍在池中，"
+                "不凭缺失放行）")
+    import derive as derive_mod
+    block = derive_mod.issue_work_block(
+        {"issues": [issue], "prs": prs}, rows, archived, full_ref)
+    if block and block["kind"] == "closed":
+        row_ev = ("，终结实质行 " + "、".join(
+            str(i) for i in block["row_ids"])) \
+            if block["row_ids"] else ""
+        return (f"{norm} 目标单据现查已关闭（state=closed"
+                f"{row_ev}）：claim 硬拒、不落 work 行，"
+                "义务随单据关闭消解")
+    open_prs = derive_mod.open_linked_prs(prs, norm)
+    if open_prs:
+        return (f"{norm} 已有显式关联 open PR 未终结"
+                f"（{'、'.join(open_prs)}），实施面由 PR 链"
+                "承接：claim 拒绝、不落 work 行，PR 合入/"
+                "关闭后下轮重判")
+    if block and block["kind"] == "pending_close":
+        row_ev = "、".join(str(i) for i in block["row_ids"])
+        return (f"{norm} 待关成立（实质行 {row_ev} 全终结且"
+                "无未合显式关联 PR，单据待文员直关/close "
+                "义务承接）：claim 硬拒、不落 work 行")
+    return None
 
 
 def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
@@ -878,29 +988,19 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
     首审/合入行传 check_dissolved=False：只判适格（作者/
     推头者/第二审阶段首审），消解不拦存量行认领收尾/合入
     承接（板行 3462）。"""
-    if (ob or {}).get("kind") == "work":
-        # work 认领现查关联 open PR（板行 4384 裁 B 第 4 条）：
-        # 与 derive 派生同判据，快照滞后不许落重复 work 行；
-        # 现查失败 fail-closed（同审查现查口径，不藏死，
-        # 义务仍在池下一轮可认领）。
+    if (ob or {}).get("kind") in ("work", "degraded"):
+        # work 认领现查（4384 裁 B 关联 open PR＋板行 4456
+        # 已关/待关）：与 derive 派生同判据，快照滞后不许
+        # 落重复 work 行；degraded 同扩已关现查（4454 裁定
+        # 第 4 条审计成立）。现查失败 fail-closed（同审查
+        # 现查口径，不藏死，义务仍在池下一轮可认领）。
         if teamlib.parse_ref(ref or "") is None:
             return None
-        norm_w = teamlib.normalize_ref(ref or "")
-        open_prs, err = _work_linked_open_prs(norm_w)
-        if err:
-            return (f"{norm_w} 事实现查失败（{err}）：claim "
-                    "拒绝、不落行，稍后重试（义务仍在池中，"
-                    "不凭缺失放行）")
-        if open_prs:
-            return (f"{norm_w} 已有显式关联 open PR 未终结"
-                    f"（{'、'.join(open_prs)}），实施面由 PR 链"
-                    "承接：claim 拒绝、不落 work 行，PR 合入/"
-                    "关闭后下轮重判")
-        return None
-    if (ob or {}).get("kind") in ("decide", "conflict", "degraded"):
-        return None  # conflict/degraded 认领不走审查消解
-        # 复核（板行 3456/3627）：degraded 目标是 issue
-        # 合同义务，作者自审判据不适用，excluded 由义务名单拦
+        return _issue_claim_block(ref, rows, ob["kind"])
+    if (ob or {}).get("kind") in ("decide", "conflict"):
+        return None  # conflict/decide 认领不走审查消解与
+        # 已关/待关现查（板行 3456/3627、4454 裁定第 4 条：
+        # decide 可为已关单补裁留痕，语义不同不扩）
     if teamlib.parse_ref(ref or "") is None:
         return None  # 空/不可解析 ref 与 not_pr 同口径不硬拒（板行 3470）
     norm = teamlib.normalize_ref(ref or "")

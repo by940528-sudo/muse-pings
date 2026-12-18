@@ -35,9 +35,10 @@ def issue(num=10, repo="by940528-sudo/muse-ops", **kw):
 
 
 def run(facts=None, board=None, contracts=None, heartbeats=None,
-        now=NOW, prev=None):
+        now=NOW, prev=None, archived_rows=None):
     return D.derive(facts or {}, board or [], contracts or [],
-                    heartbeats or {}, now, prev)
+                    heartbeats or {}, now, prev,
+                    archived_rows=archived_rows or [])
 
 
 def kinds(obs):
@@ -277,12 +278,22 @@ class CalendarWaitBanTest(unittest.TestCase):
         self.assertIn("work", kinds(r["pool"]))
 
     def test_cancelled_row_does_not_suppress_rederive(self):
-        # 裁 C 不采 B：已撤（done/cancelled）行不作抑制键——
-        # open 单 needs 全真且无活行覆盖照常派 work，问题在
-        # 上游（关单/改合同）解决，不在 derive 隐藏等待。
+        # 裁 C 不采 B：已撤行本身不作抑制键。板行 4456
+        # （4454 裁定）后判读分两形态：cancelled 实质行是
+        # 唯一实质行时待关成立（dependency_terminal 含
+        # cancelled，文员直关同口径），不派 work、notes
+        # 有待关缺环；cancelled 行非实质行（巡查机制行）
+        # 时待关不成立，needs 全真照常派 work——抑制来自
+        # 待关判据，不是 cancelled 标记本身。
         board = [{"id": 3293, "owner": "pool", "state": "done",
                   "ref": "ops#493", "title": "已撤观测核对行",
                   "updated": OLD, "meta": "cancelled_by=bai8"}]
+        r = run({"issues": [issue(493)]}, board=board,
+                contracts=self.contract())
+        self.assertNotIn("work", kinds(r["pool"]))
+        self.assertTrue(any("待关成立" in n for n in r["notes"]),
+                        r["notes"])
+        board[0]["src"] = "patrol-stale-row:3293"
         r = run({"issues": [issue(493)]}, board=board,
                 contracts=self.contract())
         self.assertIn("work", kinds(r["pool"]))
@@ -1105,9 +1116,20 @@ class CoveredRefTest(unittest.TestCase):
                 [self._row(ref="ops#99", wo=wo)]), [], wo)
 
     def test_done_or_archived_row_does_not_cover(self):
+        # done/archived 行不进 covered 集（覆盖语义不变）；
+        # 板行 4456 后普通单名下实质行全终结即待关成立，
+        # work 由待关判据抑制（非覆盖）；常设锚点单待关
+        # 豁免，done 行不覆盖、照常派生，覆盖语义在此钉。
         for state in ("done", "archived"):
             got = self._issue_work(
                 [self._row(ref="ops#10", state=state)])
+            self.assertEqual(got, [], state)
+            r = run({"issues": [issue(
+                         body="<!-- standing-anchor -->")]},
+                    board=[self._row(ref="ops#10", state=state)],
+                    contracts=self.CONTRACT)
+            got = [o for o in r["pool"] if o["kind"] == "work"
+                   and o["target"].get("type") == "issue"]
             self.assertEqual(len(got), 1, state)
 
     def test_no_covering_row_derives_work(self):
@@ -1198,6 +1220,92 @@ class WorkLinkedOpenPrTest(unittest.TestCase):
                                      "muse-ops#609")]}
         r = run(facts, board=board, contracts=self.contract())
         self.assertEqual(self.work_pool(r), [])
+
+
+class WorkPendingCloseTest(unittest.TestCase):
+    """板行 4456（4454 裁定第 1 条，实证
+    by940528-sudo/muse-ops#611 行 4451）：待关成立不派
+    work、notes 有待关缺环；无实质终结行/常设锚点照常
+    派；关联 open PR 既有不派行为不变。"""
+
+    def contract(self):
+        return [{"repo": "by940528-sudo/muse-ops", "number": 611,
+                 "needs": [],
+                 "origin": "by940528-sudo/muse-ops#611"}]
+
+    def work_pool(self, r):
+        return [o for o in r["pool"] if o["kind"] == "work"
+                and "611" in str(o["target"].get("ref"))]
+
+    def done_row(self, **kw):
+        r = {"id": 4348, "owner": "bai8", "state": "done",
+             "ref": "ops#611", "kind": "work", "title": "实施行",
+             "updated": OLD}
+        r.update(kw)
+        return r
+
+    def test_pending_close_suppresses_work_with_note(self):
+        # 活板 done 行形态（归档前窗口）与归档行形态
+        # （done 即归档后，board_archived 子集注入）同判。
+        facts = {"issues": [issue(611)],
+                 "prs": [pr(240, state="closed", merged_at=OLD,
+                            body="Closes by940528-sudo/"
+                                 "muse-ops#611")]}
+        for kw in ({"board": [self.done_row()]},
+                   {"archived_rows": [self.done_row()]}):
+            r = run(facts, contracts=self.contract(), **kw)
+            self.assertEqual(self.work_pool(r), [], kw)
+            self.assertTrue(
+                any("待关成立" in n and "4348" in n
+                    and "不派 work" in n for n in r["notes"]),
+                (kw, r["notes"]))
+            self.assertTrue(r["pending_close"][
+                "by940528-sudo/muse-ops#611"]["pending_close"])
+
+    def test_merged_pr_without_terminal_row_work_derives(self):
+        # PR 已合入但无实质终结行＝剩余实施面，照常派生
+        # （4384 裁 B 第 3 条修订后保留形态）。
+        facts = {"issues": [issue(611)],
+                 "prs": [pr(240, state="closed", merged_at=OLD,
+                            body="Closes by940528-sudo/"
+                                 "muse-ops#611")]}
+        r = run(facts, contracts=self.contract())
+        self.assertEqual(len(self.work_pool(r)), 1)
+
+    def test_standing_anchor_not_suppressed(self):
+        facts = {"issues": [issue(
+                     611, body="常设锚点\n"
+                               "<!-- standing-anchor -->")],
+                 "prs": []}
+        r = run(facts, board=[self.done_row()],
+                contracts=self.contract())
+        self.assertEqual(len(self.work_pool(r)), 1)
+
+    def test_open_linked_pr_still_suppresses(self):
+        # 待关被未合关联 PR 挡住时走既有 open PR 缺环，
+        # 不派 work 行为不变。
+        facts = {"issues": [issue(611)],
+                 "prs": [pr(240, body="关联：by940528-sudo/"
+                                     "muse-ops#611")]}
+        r = run(facts, board=[self.done_row()],
+                contracts=self.contract())
+        self.assertEqual(self.work_pool(r), [])
+        self.assertTrue(any("关联 PR 未终结" in n
+                            for n in r["notes"]), r["notes"])
+
+    def test_issue_work_block_closed_and_open(self):
+        # claim 面单点：已关回 closed＋终结行证据；open
+        # 非待关回 None（照常落行形态）。
+        closed = {"issues": [issue(611, state="closed")],
+                  "prs": []}
+        block = D.issue_work_block(
+            closed, [], [self.done_row()],
+            "by940528-sudo/muse-ops#611")
+        self.assertEqual((block["kind"], block["row_ids"]),
+                         ("closed", [4348]))
+        open_facts = {"issues": [issue(611)], "prs": []}
+        self.assertIsNone(D.issue_work_block(
+            open_facts, [], [], "by940528-sudo/muse-ops#611"))
 
 
 if __name__ == "__main__":

@@ -214,18 +214,29 @@ class DoorbellCountTest(unittest.TestCase):
 
 class ClaimRefWorkDegradedTest(unittest.TestCase):
     def run_claim(self, me, obligation, rows=None, ref="ops#486",
-                  report=None, open_prs=None):
+                  report=None, open_prs=None, issue_state="open",
+                  archived=None):
         rows = rows if rows is not None else []
         orig = (team.begin, team.commit, team.print_task_brief)
         orig_world = inbox.world_inbox_full
         # work claim 现查关联 open PR（板行 4386）：缺省全仓
-        # 无 open PR；open_prs 给 {仓全名: [PR dict]} 或
-        # "error" 模拟现查失败。
+        # 无 open PR；open_prs 给 {仓短名: [PR dict]} 或
+        # "error" 模拟现查失败。板行 4456 起另现查目标单据
+        # 状态（issue_state 给 open/closed/"error"）与本地
+        # 归档行（archived 给行列表，缺省无归档行，不读
+        # 本机真实 board-archive）。
         orig_call = team.transport.call_api
+        orig_archived = team._archived_rows_for_ref
         team._WORK_LINKED_CACHE.clear()
+        team._archived_rows_for_ref = lambda r: list(archived or [])
 
         def fake_call_api(method, repo, path, body=None,
                           timeout=60):
+            if path.startswith("issues/"):
+                if issue_state == "error":
+                    return 500, {"message": "boom"}
+                return 200, {"state": issue_state,
+                             "title": "目标单", "body": ""}
             if open_prs == "error":
                 return 500, {"message": "boom"}
             name = repo.split("/")[-1]
@@ -250,6 +261,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
             inbox.world_inbox_full = orig_world
             team.begin, team.commit, team.print_task_brief = orig
             team.transport.call_api = orig_call
+            team._archived_rows_for_ref = orig_archived
             team._WORK_LINKED_CACHE.clear()
 
     def test_claim_work_issue_lands_lease_row(self):
@@ -290,6 +302,50 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         with self.assertRaises(team.BusinessError) as cm:
             self.run_claim("bai8", o, rows=[], open_prs="error")
         self.assertIn("事实现查失败", str(cm.exception))
+
+    def test_claim_work_closed_or_pending_close_refused(self):
+        # 板行 4456（4454 裁定第 2 条，实证
+        # by940528-sudo/muse-ops#611 行 4453）：快照义务
+        # 仍在池、claim 现查单据已关或待关成立时硬拒不
+        # 落行；现查失败 fail-closed；open 非待关照常落行
+        # （test_claim_work_issue_lands_lease_row 已钉）。
+        o = ob("work", "issue", "by940528-sudo/muse-ops#486")
+        done_archived = [mkrow(id=4348, owner="bai8",
+                               state="done", kind="work")]
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai8", o, rows=[],
+                           issue_state="closed",
+                           archived=done_archived)
+        self.assertIn("已关闭", str(cm.exception))
+        self.assertIn("4348", str(cm.exception))
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai8", o, rows=[],
+                           archived=done_archived)
+        self.assertIn("待关成立", str(cm.exception))
+        self.assertIn("4348", str(cm.exception))
+        # 活板 done 行（归档前窗口）同判待关。
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai8", o, rows=list(done_archived))
+        self.assertIn("待关成立", str(cm.exception))
+        # 单据现查失败 fail-closed，不凭缺失放行。
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai8", o, rows=[],
+                           issue_state="error")
+        self.assertIn("事实现查失败", str(cm.exception))
+
+    def test_claim_degraded_closed_refused_decide_not_expanded(self):
+        # 4454 裁定第 4 条审计：degraded 目标单已关同扩
+        # closed 现查不落 check 行；decide 不扩（可为已关
+        # 单补裁留痕），_claim_fresh_block 直接放行。
+        o = ob("degraded", "issue", "by940528-sudo/muse-ops#486")
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim("bai8", o, rows=[],
+                           issue_state="closed")
+        self.assertIn("已关闭", str(cm.exception))
+        self.assertIsNone(team._claim_fresh_block(
+            "bai8", "ops#486", {"kind": "decide"}, []))
+        self.assertIsNone(team._claim_fresh_block(
+            "bai8", "ops#486", {"kind": "conflict"}, []))
 
     def test_claim_degraded_issue_lands_check_row_author_excluded(self):
         o = ob("degraded", "issue", "by940528-sudo/muse-ops#486",

@@ -30,6 +30,7 @@ SINGLE_POINTS = {
     "same_obligation_rows": "teamlib.py",    # 义务去重
     "second_review_obligation": "derive.py",  # 第二审选义务
     "pending_close_verdicts": "derive.py",   # 关单（待关）判据
+    "issue_work_block": "derive.py",         # work 已关/待关阻断
     "board_done_substantive": "derive.py",   # 实质行判读
     "open_linked_prs": "derive.py",          # 关单 PR 维度
     "review_excluded": "derive.py",          # 评审涉事排除名单
