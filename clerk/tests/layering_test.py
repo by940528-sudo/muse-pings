@@ -51,7 +51,8 @@ KNOWN_VIOLATIONS = set()
 KNOWN_SEMANTIC_EDGES = {
     # worldbuild->wakebrief/metrics_daily 已由 R2 删除（relay 判据
     # 下沉 teamlib、攒页呈现时现算、每日页命令层注入）。
-    ("patrol", "teamquery"),        # stuck 判读在呈现层被巡查复用
+    # patrol->teamquery 已由 R5 删除（ops#613：stuck 判读归位
+    # teamgraph，patrol src 前缀直引 teamlib）。
     ("team", "doorbell"),           # 命令入口互调，应走共享下层
 }
 
@@ -253,6 +254,31 @@ class LayeringTest(unittest.TestCase):
         self.assertEqual(offenders, [],
                          "REST 直调只剩传输层一处：上层调 "
                          "team_transport 登记接口")
+
+    def test_presentation_layer_no_judgment(self):
+        # R5（ops#613）：呈现层只呈现不判读——teamquery/wakebrief
+        # 不得定义 findings 判读/巡查冷却，不得自设阈值/src 前缀
+        # 常量（只调 teamgraph/teamlib 单点）；patrol 不得 import
+        # teamquery。检测放测试，生产代码不为此加判断（方案§2）。
+        for rel in ("teamquery.py", "wakebrief.py"):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), rel)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef):
+                    self.assertFalse(
+                        node.name.endswith("_findings")
+                        or node.name == "_patrol_cooled",
+                        f"{rel}:{node.name} 判读实现应归位判据层"
+                        "（teamgraph.stuck_findings）")
+                if isinstance(node, ast.Assign):
+                    for tgt in node.targets:
+                        if isinstance(tgt, ast.Name):
+                            self.assertFalse(
+                                tgt.id.endswith(
+                                    ("_SEC", "_SRC_PREFIX")),
+                                f"{rel}:{tgt.id} 阈值/前缀常量应只"
+                                "在判据单点定义")
+        self.assertNotIn(("patrol", "teamquery"), local_imports())
 
     def test_semantic_edges_registered(self):
         # 仅缩表执法：登记边消失必须同批删行；新增语义边不拦红。

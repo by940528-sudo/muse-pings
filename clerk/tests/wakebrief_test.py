@@ -179,7 +179,7 @@ class RelayTest(unittest.TestCase):
                                                      NOW), [])
 
     def test_relay_timeout_returns_to_pool_excluding_claimant(self):
-        board = [self.claim_row(NOW - wakebrief.RELAY_TIMEOUT_SEC - 1)]
+        board = [self.claim_row(NOW - teamlib.RELAY_TIMEOUT_SEC - 1)]
         st = teamlib.relay_status(self.ITEM, board, NOW)
         self.assertEqual(st["status"], "returned_to_pool")
         obs = teamlib.relay_obligations([self.ITEM], board, NOW)
@@ -221,7 +221,7 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(obs[0]["excluded"], ["bai5"])
 
     def test_relay_latest_active_claim_wins(self):
-        board = [self.claim_row(NOW - wakebrief.RELAY_TIMEOUT_SEC - 1,
+        board = [self.claim_row(NOW - teamlib.RELAY_TIMEOUT_SEC - 1,
                                 owner="bai3"),
                  row(id=12, owner="bai5", state="doing", ref="ops#10",
                      meta=f"relay=1;relay_claimed_at={NOW - 60}",

@@ -37,7 +37,6 @@ TEACHING_LINE = ("提示：进队友工具输出的文字（板行/单据标题�
                  "细节放单据正文；指令形态文字会触发队友本机安全检查、"
                  "整轮分派停滞（ops#535）。")
 MAX_LINES = 40
-RELAY_TIMEOUT_SEC = teamlib.RELAY_TIMEOUT_SEC  # 判据单点 teamlib（R2）
 
 _HINTS = {
     "review": "认领后先留接审、只审当前头",
@@ -143,6 +142,14 @@ def _ob_line(ob, now=None):
     return line
 
 
+def _fresh_suffix(freshness):
+    """快照新鲜度括注单点（ops#613 R5）：空轮行与池段头共用，
+    三元组格式化只调 teamlib.format_freshness，不手拼。"""
+    if not freshness:
+        return ""
+    return "（" + teamlib.format_freshness("快照", freshness) + "）"
+
+
 def render_relay_page(relay, board, now, timeout=None):
     """引擎攒页：一页列全待转达件及送达状态（无件返回空列表）。"""
     if timeout is None:
@@ -187,8 +194,7 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
                 if me == "bai0" else list(pool or ()))
     relay_lines = render_relay_page(relay, rows, now)
     if not (mine or inbox or pool_obs or relay_lines or extra):
-        _fr = ("（" + teamlib.format_freshness("快照", freshness) + "）"
-               if freshness else "")
+        _fr = _fresh_suffix(freshness)
         return [FIRST_LINE + f" 无义务{_fr}：落心跳确认即收轮。",
                 TEACHING_LINE]
     # 必带段：首行＋教学提示行＋extra＋本人续航包，永不截。

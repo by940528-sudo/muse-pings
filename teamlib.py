@@ -1951,6 +1951,15 @@ def format_freshness(label, fr):
             f"｜{state}")
 
 
+def freshness_line(pairs):
+    """多信号新鲜度一行拼装单点（ops#613 R5）：pairs 为
+    [(label, freshness 三元组), ...]，逐项 format_freshness 后
+    以「｜」连接；next/doctor/wakebrief 不再各自手拼连接符与
+    标签顺序（EXP-0012 同一事实同一呈现形状）。"""
+    return "｜".join(format_freshness(label, fr)
+                      for label, fr in pairs)
+
+
 def annotate_obligations(obligations, fr, sid=""):
     """给义务 dict 批量带快照三元组字段（副本，不改原 dict）：
     snapshot_as_of/source/stale/id，池呈现与 claim 拒绝共用。"""
@@ -2136,6 +2145,21 @@ def quota_route_text(member, meta, t):
         return "额度 unknown（中间路径：放行一次，先查直读接口）"
     return ("软档内" if qn[0] <= qn[2]
             else "已超软档：停接池行新活（在办／点名／已接审查照常）")
+
+
+def quota_numbers_line(member, meta, t):
+    """额度四数呈现一行单点（ops#613 R5）：四数与路由文案同由
+    quota_numbers/quota_route_text 判据生成，呈现层（team next）
+    只转述本行，不再手拼 u/t/√t/quota_rem 与 unknown 口径。"""
+    qn = quota_numbers(meta, t)
+    if qn is None:
+        return ("额度四数：unknown（中间路径：放行一次；戳数字由"
+                "脚本直读 subscription-status 接口，持续 unknown "
+                "先查接口；连续 2 小时（2×T1）仍 unknown 应停接"
+                "新活）")
+    u, tt, limit, rem = qn
+    return (f"额度四数：u={u:.2f} t={tt:.2f} √t={limit:.2f} "
+            f"quota_rem={rem}（{quota_route_text(member, meta, t)}）")
 
 
 # ---------- 配额与 PR 就绪一句话判据（by940528-sudo/muse-ops#596
