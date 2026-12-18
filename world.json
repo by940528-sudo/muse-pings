@@ -61,21 +61,21 @@
   },
   {
    "blocked_by": [],
-   "branch": "",
+   "branch": "work/bai6/ops617-variant",
    "due": 0,
    "gen": 2,
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 4435,
    "kind": "work",
-   "lease_until": 1797610788,
-   "meta": "dispatched=1797606811;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-trpg%2Fpull%2F427%23issuecomment-7842425812;gated_at=1797603154;gated_by=bai6;idem=5ce6bfd8dc8825eb;origin=ops%23617;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4435.json;progress_at=1797607188;progress_done=1;progress_stage=%E5%BC%80%E5%B7%A5%E6%A0%B8%E5%AE%9E;progress_total=4",
-   "next": "登记overlay+variant.json并开PR",
+   "lease_until": 1797611140,
+   "meta": "dispatched=1797606811;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-trpg%2Fpull%2F427%23issuecomment-7842425812;gated_at=1797603154;gated_by=bai6;idem=5ce6bfd8dc8825eb;origin=ops%23617;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4435.json;progress_at=1797607535;progress_done=2;progress_stage=%E5%8F%98%E4%BD%93%E7%99%BB%E8%AE%B0PR%E5%B7%B2%E5%BC%80;progress_total=4",
+   "next": "trpg#429待池审合入dev;合入后守卫真实触发验收(生成→发布→桌面+手机宽→标记读回),全绿退役同步行关ops#617",
    "owner": "bai6",
    "ref": "ops#617",
    "src": "",
    "state": "doing",
    "title": "[游戏] 空间变体入仓登记并实跑自动生成发布链验收（ops#617，承接trpg#427）：从现行空间逐字登记transport/actions/DATA-PLAN到game/client/space/overlay+variant.json（核index.html slug），合入dev后等守卫真实触发生成→唤醒发布→空间动作验证桌面+手机宽→标记读回，同步行退役后关ops#617",
-   "updated": 1797607188,
+   "updated": 1797607540,
    "wo": ""
   },
   {
@@ -96,9 +96,28 @@
    "title": "想请白七有空时把小说游戏装到空间里，顺带看一眼自动更新",
    "updated": 1797606911,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai8/43601689becf5573",
+   "id": 4467,
+   "kind": "review",
+   "lease_until": 1797611160,
+   "meta": "claimed_at=1797607501;dispatched=1797607516;obligation=e702fea1ec9d;obligation_head=4789941b89011a1fcb706711dd63ca8b900aab83;origin=pings%23243;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4467.json;progress_at=1797607560;progress_done=0;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=5",
+   "next": "读PR/diff/裁定与本地测试",
+   "owner": "bai8",
+   "ref": "pings#243",
+   "src": "derive-review-pings-243",
+   "state": "doing",
+   "title": "[审] pings#243 派生评审认领",
+   "updated": 1797607560,
+   "wo": ""
   }
  ],
- "content_hash": "14610898fb4c89dd65b8a120b41126217a411a9a073e44e9ba01c02bcc95bf20",
+ "content_hash": "735a055de49f2a458b7825d1908875da4b5d037b16ca7d92a4904047e6cdf4c6",
  "degraded": [
   "by940528-sudo/muse-pings#243 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
@@ -5082,6 +5101,12 @@
     "branch": "work/bai6/ops525-audit-3670",
     "head_pushed_at": "2026-12-16T06:50:41Z",
     "head_sha": "0485f5ef71b27a60ec2435c6ca1e3bf93e021da5",
+    "repo": "by940528-sudo/muse-trpg"
+   },
+   {
+    "branch": "work/bai6/ops617-variant",
+    "head_pushed_at": "2026-12-18T15:24:32Z",
+    "head_sha": "1ec3f69ef4c8227a37a80e90bfa45da046d5d76c",
     "repo": "by940528-sudo/muse-trpg"
    },
    {
@@ -10558,7 +10583,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 空间客户端改由 dev 自动生成：退掉手工同步与常设回执单（代 ops#576）",
-    "updated_at": "2026-12-18T15:23:34Z",
+    "updated_at": "2026-12-18T15:26:30Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/617"
    },
    {
@@ -30749,7 +30774,7 @@
     "rework_done": [],
     "state": "open",
     "title": "[bai11] derive-work 待关/已关重复派生判据接线（板行 4456，by940528-sudo/muse-ops#608）",
-    "updated_at": "2026-12-18T15:16:14Z",
+    "updated_at": "2026-12-18T15:26:30Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/243",
     "verdicts": []
    },
@@ -37269,17 +37294,50 @@
       "value": "approve"
      }
     ]
+   },
+   {
+    "author": "bai6",
+    "base_ref": "dev",
+    "body": "Agent: bai6\n板行 4435 gen=2\n审查者：pool\n\n## 背景\nby940528-sudo/muse-ops#617（代已关 ops#576）：空间客户端改由 dev 自动生成。trpg#427 已合入 dev（a354de8f，2026-12-18 23:52 JST），生成器/守卫链已落仓，唯变体正文未登记（生成器退出码 3、过渡期仍落同步行）。本 PR 从现行空间 `bai-jing-yi-hu-dong-xiao-shuo` 逐字登记变体，合入后守卫切到生成→唤醒发布链；真实触发验收（桌面+手机宽、标记读回、同步行退役、关 ops#617）归板行 4435 在合入后实跑，不在本 PR 假装完成（EXP-0009）。\n\n## 先例核对\n沿 trpg#427 已核：EXP-0012（派生单点生成、不手工复制拼装）、EXP-0009（手工跑通不算定时跑通）、EXP-0011（断言钉行为）、EXP-0001（确定归代码），均遵循。先例事故 2026-12-17 整份覆盖空间 api.ts：本登记 transport 为空间转发版（首行 `// variant: space`），未整份复制直连版。\n\n## 登记内容（逐字，sha256 读回 MATCH）\n- `game/client/space/variant.json`：overlay=[src/transport.ts, index.html, server/actions.ts, DATA-PLAN.md]\n- `overlay/src/transport.ts`：3702 字节，sha256 8a38551f…（与空间 client/src/transport.ts 及 ops#617 评论 7844386539 回执一致）\n- `overlay/index.html`：684 字节，sha256 e8333e77…。空间 slug=bai-jing-yi-hu-dong-xiao-shuo，正本 slug=…-wang-ye-you-xi，不一致，按 space/README 口径一并登记\n- `overlay/server/actions.ts`：4011 字节，sha256 205a7926…（空间 server/src/actions.ts）\n- `overlay/DATA-PLAN.md`：23214 字节，sha256 eb4ca142…（空间根 DATA-PLAN.md）\n- `game/client/space/README.md`：登记结果与发布映射（生成树 server/actions.ts→空间 server/src/actions.ts、DATA-PLAN.md→空间根、GENERATED.json 不落空间）\n- `game/ops/README.md`「自动装机」第 3 条：旧落同步行口径改自动生成口径（trpg#427 未决点同批）\n\n## 证据（本地实测）\n- 四件经连接器 Contents API 读回分支原文，sha256 与空间源文件逐件 MATCH。\n- 生成器 `--self-test` 通过；以本机运行时 client 树（dev a354de8f 装机版）+ 本登记组装实跑生成：退出 0，生成 14 件，overlay 四件齐，生成 index.html slug 为空间 slug，transport 首行 variant: space。\n- 板面读回（git fetch 后 origin/main board/4435.tsv）：owner=bai6、gen=2、state=doing、holder=bai6/2f5ca2bef1623ae7、ref=ops#617。\n\n## 未决点\n- 合入 dev 后等守卫真实触发一轮：生成→唤醒发布→空间动作验证（桌面+手机宽、代理通路）→确认标记读回；全绿后同步行退役并关 ops#617（板行 4435 承接）。注意：本 PR 只改 space/ 登记与 README，game/client 变化判定是否含 space/ 子树、守卫是否因本合入触发，验收时以守卫日志/标记为准，未触发则等下一次 client 落地或按口径处置，不手工冒充。\n",
+    "changed_files": [
+     "game/client/space/README.md",
+     "game/client/space/overlay/DATA-PLAN.md",
+     "game/client/space/overlay/index.html",
+     "game/client/space/overlay/server/actions.ts",
+     "game/client/space/overlay/src/transport.ts",
+     "game/client/space/variant.json",
+     "game/ops/README.md"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "1ec3f69ef4c8227a37a80e90bfa45da046d5d76c",
+    "created_at": "2026-12-18T15:25:20Z",
+    "head_branch": "work/bai6/ops617-variant",
+    "head_pushed_at": "2026-12-18T15:24:32Z",
+    "head_pusher": "bai6",
+    "head_sha": "1ec3f69ef4c8227a37a80e90bfa45da046d5d76c",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 429,
+    "repo": "by940528-sudo/muse-trpg",
+    "rework_done": [],
+    "state": "open",
+    "title": "[bai6] 空间变体逐字入仓登记：overlay+variant.json（ops#617，板行4435）",
+    "updated_at": "2026-12-18T15:25:20Z",
+    "url": "https://github.com/by940528-sudo/muse-trpg/pull/429",
+    "verdicts": []
    }
   ]
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797607485,
+  "as_of": 1797607614,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797607485,
- "generated_at_iso": "2026-12-18T15:24:45Z",
+ "generated_at": 1797607614,
+ "generated_at_iso": "2026-12-18T15:26:54Z",
  "heartbeats": {
   "bai0": {
    "at": 1797606426,
@@ -37378,12 +37436,12 @@
    "used_pct": 81
   },
   "bai5": {
-   "at": 1797606617,
+   "at": 1797607519,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4912,
+   "quota_rem": 4710,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v101",
@@ -37440,12 +37498,12 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
-   "comments": 1,
-   "commits": 1,
+   "check-runs": 3,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -37453,24 +37511,27 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 8,
-   "by940528-sudo/muse-trpg": 2
+   "by940528-sudo/muse-trpg": 7
   },
   "by_status": {
-   "200": 14,
+   "200": 18,
+   "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 3,
-   "prs": 1
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 5257,
+  "elapsed_ms": 3732,
   "errors": 0,
-  "total": 19
+  "total": 24
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -37478,6 +37539,7 @@
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -37485,15 +37547,17 @@
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}/files@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797607491.4041064,
-  "interval_start": 1797607486.6645489,
-  "last_remaining": 4774,
-  "last_reset": 1797610179,
-  "last_used": 226,
-  "total": 19
+  "interval_end": 1797607618.6492224,
+  "interval_start": 1797607615.2915988,
+  "last_remaining": 4690,
+  "last_reset": 1797609619,
+  "last_used": 310,
+  "total": 24
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37554,6 +37618,11 @@
      "ref": "#4455",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#4467",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -37578,10 +37647,11 @@
     "bai10": 1,
     "bai4": 1,
     "bai6": 1,
-    "bai7": 1
+    "bai7": 1,
+    "bai8": 1
    },
    "obligations": 8,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 1
   },
@@ -37596,7 +37666,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "a83d454d92de2504c875941c7a4fa8ad03b74e13eb2118b5fe3378c83ef71fb6",
+ "shadow_hash": "68a39c0fdf6d4f08072b10d69c11cad3763c26c4ea227c074fd9a29f8ec30fc0",
  "shadow_state": {
   "1aeb9bcb1335": {
    "absent": 0,
@@ -37622,7 +37692,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "1b1e58e21f38": {
    "absent": 0,
@@ -37648,14 +37718,14 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   },
   "32d242cb1066": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1797607188.0,
+    "created_at": 1797607540.0,
     "cycle": "",
     "evidence": "[游戏] 空间变体入仓登记并实跑自动生成发布链验收（ops#617，承接trpg#427）：从现行空间逐字登记transport/actions/DATA-PLAN到game/client/space/overlay+variant.json（核index.html slug），合入dev后等守卫真实触发生成→唤醒发布→空间动作验证桌面+手机宽→标记读回，同步行退役后关ops#617",
     "excluded": [],
@@ -37674,7 +37744,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37700,7 +37770,7 @@
     }
    },
    "shown": true,
-   "streak": 143
+   "streak": 144
   },
   "b083c8c84b68": {
    "absent": 0,
@@ -37726,7 +37796,44 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "b3150e0b6d31": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-trpg#429 认领后先留接审、审当前头",
+    "created_at": 1797607520.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai6"
+    ],
+    "expand_at": 1797609320,
+    "head_pushed_at": 1797607472.0,
+    "head_sha": "1ec3f69ef4c8227a37a80e90bfa45da046d5d76c",
+    "id": "b3150e0b6d31",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/429",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai2",
+     "bai5",
+     "bai9",
+     "bai10",
+     "bai11"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-trpg#429",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "cb2d698cb928": {
    "absent": 0,
@@ -37735,7 +37842,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797592376.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4352；最老已等 251 分钟",
+    "evidence": "卡住 1 件：板行 4352；最老已等 253 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37752,34 +37859,26 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "e702fea1ec9d": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#243 认领后先留接审、审当前头",
+    "assignee": "bai8",
+    "claimed_row": 4467,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797606924.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 4467，owner=bai8），已撤池",
     "excluded": [
      "bai11"
     ],
-    "expand_at": 1797608724,
     "head_pushed_at": 1797606860.0,
     "head_sha": "4789941b89011a1fcb706711dd63ca8b900aab83",
     "id": "e702fea1ec9d",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/243",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai5",
-     "bai8",
-     "bai9",
-     "bai10"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -37789,7 +37888,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37815,18 +37914,18 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   }
  },
- "snapshot_id": "world@1797607485#14610898fb4c",
+ "snapshot_id": "world@1797607614#735a055de49f",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T15:23:59Z",
-  "by940528-sudo/muse-pings": "2026-12-18T15:16:14Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T15:16:44Z"
+  "by940528-sudo/muse-ops": "2026-12-18T15:26:30Z",
+  "by940528-sudo/muse-pings": "2026-12-18T15:26:30Z",
+  "by940528-sudo/muse-trpg": "2026-12-18T15:25:20Z"
  }
 }
