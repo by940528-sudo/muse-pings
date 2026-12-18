@@ -93,6 +93,16 @@ held_row_ids/hold_since/detected_at），义务＝证据齐关单、
 时间窗（ops#526 禁等待期）；finding 消解（关单/解除 hold/
 新活行）后自动收尾未认领行，人工 done 后冷却在 teamquery
 判读侧。聚合巡查行排除本类。
+
+长任务进度停滞（by940528-sudo/muse-ops#594 板行 4248）：
+progress_stalled（doing＋派单标记＋进度指针行超 30 分钟无
+进度上报，判据 teamlib.progress_stall）同机制按行落 pool
+检查行（src=patrol-progress-stalled:<行号>、meta
+progress_stalled=1/progress_row_id/progress_at/detected_at），
+义务＝owner 核子 agent/长跑存活，活着 team progress 续心跳、
+已死凭进度文件接续或 claim 接管；进度更新消解后自动收尾
+未认领行，人工 done 后冷却在 teamquery 判读侧。聚合巡查行
+排除本类。
 """
 import argparse
 import hashlib
@@ -113,7 +123,8 @@ SRC = "patrol-stuck"
 # 已按对象/行自动落 pool 检查行的 finding 类别（ops#537）：
 # 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
 ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows",
-                  "stale_unblocked", "held_only_issue")
+                  "stale_unblocked", "held_only_issue",
+                  "progress_stalled")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看收件箱 "
     "inbox/patrol.md 逐项处置（处置完 done 本行；"
@@ -492,6 +503,31 @@ def _finding_row_specs():
                  "hold_since": f.get("hold_since") or "",
                  "detected_at": now})
 
+    def progress_stalled_build(f, now):
+        rid = f["row_id"]
+        ref = f.get("ref") or "ops#594"
+        return (ref,
+                teamlib.with_advance_duty(
+                    f"[进度停滞检查] 板行 #{rid}"
+                    f"（owner {f.get('owner') or '?'}"
+                    + (f"，{f['ref']}" if f.get("ref") else "")
+                    + "）长任务超 30 分钟无进度上报"
+                    + (f"（最后进度 epoch {f['progress_at']}、"
+                       f"阶段「{f['progress_stage']}」、已完成 "
+                       f"{f['progress_done']}）"
+                       if f.get("progress_at") else "")
+                    + "：请认领核子 agent/长跑存活，活着由 "
+                      "owner team progress 上报进度续心跳；"
+                      "已死或超时凭进度文件接续或 claim 接管"
+                      "收口；禁止只刷 updated 销账（ops#594）"),
+                "核长任务存活并续进度心跳或接续/接管（ops#594）",
+                "ops#594",
+                {"progress_stalled": "1",
+                 "progress_row_id": rid,
+                 "progress_owner": f.get("owner") or "",
+                 "progress_at": f.get("progress_at") or "",
+                 "detected_at": now})
+
     return {
         "stale_entity": {
             "prefix": teamquery.STALE_ENTITY_SRC_PREFIX,
@@ -523,6 +559,16 @@ def _finding_row_specs():
             # 检出证据含 xrepo open 列表：读失败轮不收尾
             # （同 stale_entity 门）。
             "close_ok": _gh_side_close_ok},
+        "progress_stalled": {
+            "prefix": teamquery.PROGRESS_STALLED_SRC_PREFIX,
+            "key": lambda f: (str(f["row_id"])
+                              if f.get("row_id") is not None
+                              else None),
+            "build": progress_stalled_build,
+            # 行级板侧判据：同 stale_unblocked，只 payload
+            # error 轮不收尾。
+            "close_reason": "progress_resumed",
+            "close_ok": lambda payload: not payload.get("error")},
     }
 
 
@@ -788,7 +834,9 @@ def main(argv=None):
                        ("closed_issue_open_rows",
                         "patrol_closed_issue"),
                        ("stale_unblocked", "patrol_stale_row"),
-                       ("held_only_issue", "patrol_held_only")):
+                       ("held_only_issue", "patrol_held_only"),
+                       ("progress_stalled",
+                        "patrol_progress_stalled")):
         acts = row_actions[cat]
         print("%s added=%s exists=%s closed=%s refs=%s" % (
             label,

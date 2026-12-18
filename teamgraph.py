@@ -295,11 +295,13 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     by_id = index["by_id"]
     out = []
 
-    def add(cat, r, waiting_on, since, action):
-        out.append({"category": cat, "row_id": r["id"],
-                    "owner": r["owner"], "ref": r.get("ref") or "",
-                    "waiting_on": waiting_on,
-                    "since": since, "action": action})
+    def add(cat, r, waiting_on, since, action, **extra):
+        f = {"category": cat, "row_id": r["id"],
+             "owner": r["owner"], "ref": r.get("ref") or "",
+             "waiting_on": waiting_on,
+             "since": since, "action": action}
+        f.update(extra)
+        out.append(f)
 
     in_cycle = {x for cyc in index["cycles"] for x in cyc}
 
@@ -347,6 +349,33 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     and not (dts and now - dts <= dispatch_cap):
                 add("lease_expired", r, r["owner"], r["lease_until"],
                     "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派")
+            stall = teamlib.progress_stall(r, now)
+            if stall:
+                # 长任务进度停滞（by940528-sudo/muse-ops#594
+                # 板行 4248）：判据单点 teamlib.progress_stall
+                # （doing＋派单＋进度指针，基准超 30 分钟）；
+                # 回明最后进度时刻/阶段/计数，不靠日志推断。
+                _cnt = (f"已完成 {stall['done']}"
+                        + (f"/{stall['total']}"
+                           if stall["total"] is not None else "")
+                        if stall["done"] is not None
+                        else "尚无进度上报")
+                add("progress_stalled", r,
+                    f"#{r['id']}（owner {r['owner']}）进度停滞："
+                    f"最后进度 {stall['last_at']}（epoch）"
+                    + (f"、阶段「{stall['stage']}」"
+                       if stall["stage"] else "")
+                    + f"、{_cnt}，指针 {stall['pointer']}",
+                    stall["last_at"],
+                    "owner 核子 agent/长跑存活：活着就 team "
+                    "progress 上报进度续心跳；已死或超时就凭"
+                    "进度文件接续或 claim 接管收口，不许只刷 "
+                    "updated 销账（by940528-sudo/muse-ops#594）",
+                    progress_pointer=stall["pointer"],
+                    progress_at=stall["last_at"],
+                    progress_stage=stall["stage"],
+                    progress_done=stall["done"],
+                    progress_total=stall["total"])
             if r["owner"] != "pool":
                 ep = (stamp_epochs or {}).get(r["owner"])
                 if ep is None or now - ep > teamlib.T1_SEC:
@@ -484,10 +513,10 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     "waiting_on": f"依赖成环：{chain}", "since": None,
                     "action": "裁决拆环：环内至少一行的 blocked_by 须改指"
                               "或销行，链长数字对环内行只作参考"})
-    order = {"dispatch_stale": 0,
-             "lease_expired": 1, "owner_silent": 2,
-             "stale_unblocked": 3, "blocker_idle": 4,
-             "ready_unclaimed": 5, "dangling_block": 6, "cycle": 7,
-             "title_gate_mismatch": 8}
-    out.sort(key=lambda f: (order.get(f["category"], 9), f["row_id"]))
+    order = {"dispatch_stale": 0, "progress_stalled": 1,
+             "lease_expired": 2, "owner_silent": 3,
+             "stale_unblocked": 4, "blocker_idle": 5,
+             "ready_unclaimed": 6, "dangling_block": 7, "cycle": 8,
+             "title_gate_mismatch": 9}
+    out.sort(key=lambda f: (order.get(f["category"], 10), f["row_id"]))
     return out
