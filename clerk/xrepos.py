@@ -262,6 +262,12 @@ class XRepoSource:
             if fallback:
                 fallbacks.append(fallback)
         self.last_fallback = "; ".join(fallbacks)
+        # 混合回退补齐（ops#563 跟进）：单仓 REST 回退时
+        # _ops_close_extras 只见单仓 snap，非 ops 仓已合入 PR
+        # 关联 ops 单的 base_ref 补取缺席；合并后对全 snap
+        # 再跑一次。评论已在位者跳过（见该函数），GraphQL
+        # 仓 base_ref 已带回不重复取，只补缺席者。
+        self._ops_close_extras(snap)
         return snap
 
     def build_open_snapshot(self, repos=XREPO_REPOS, deadline=None,
@@ -648,6 +654,8 @@ class XRepoSource:
         candidates.discard(None)
         full = f"{OWNER}/muse-ops"
         for n in sorted(open_nums):
+            if str(n) in (ops.get("issue_comments") or {}):
+                continue  # 评论已由 GraphQL/先行 REST 补齐，不重取
             try:
                 data = self._get_comments(full, n)
                 ops["issue_comments"][str(n)] = [
