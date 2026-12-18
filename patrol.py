@@ -838,7 +838,11 @@ def rate_limit_core(env=None):
     /rate_limit 本身不计 core 额度；令牌不打印不落文件。
     REST 走传输层单点 team_transport.call_root（ops#609 R1，
     原自拼 urllib 直调删除），凭据明示 bearer、账本 auth_label
-    明示 clerk-pat——调用入同一账本，增量与实际一致。"""
+    明示 clerk-pat——调用入同一账本，增量与实际一致。
+    耗时明示（首审建议）：call_root 为 GET 读重试形态，网络层
+    失败至多 3 次尝试×30s timeout（旧直调单次 30s），最坏
+    约 90s+退避；巡查前后各读一次，网络全断时本项最坏约
+    3 分钟，不静默拖长——失败回 None 记 unknown 不编造。"""
     env = os.environ if env is None else env
     token = env.get("CLERK_GH_TOKEN") or ""
     if not token:

@@ -222,9 +222,11 @@ def route_bucket(method, url, auth_label=None):
 
 
 def _count_file():
-    return (os.environ.get("TEAM_REST_COUNT_FILE")
-            or os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                            ".rest-counts.json"))
+    # 账本落点唯一解析 ledger_file()（首审必改 3）：原此处自有一套
+    # TEAM_REST_COUNT_FILE→文件旁，与 ledger_file 的 TEAM_CLONE/
+    # 固定克隆解析分叉，patrol 等不钉环境路径入账会落异账；现转调
+    # 单点，record_response/peek/commit 全部同落点。
+    return ledger_file()
 
 
 def ledger_file():
@@ -542,7 +544,12 @@ def download(url, timeout=300, headers=None):
     REST 账）。原 connector_gh._download 并入传输层。"""
     req = urllib.request.Request(url, headers=headers or {})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return _read_body(resp)
+        payload = _read_body(resp)
+        # 与 request_raw 同口径 bytes 兜底（首审建议）：surrogate
+        # 读体可能回 str，签名 zipball 消费者要 bytes。
+        if isinstance(payload, str):
+            payload = payload.encode()
+        return payload
 
 
 def _request(method, url, body=None, timeout=60, auth=None,

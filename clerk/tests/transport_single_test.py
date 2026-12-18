@@ -155,6 +155,77 @@ class TransportSingleTest(unittest.TestCase):
         delta, _u, _r, _s = transport.peek_stamp_delta()
         self.assertEqual(delta, {})
 
+    def test_ledger_lands_in_team_clone_when_pointing_elsewhere(self):
+        # 首审必改 3：TEAM_CLONE 指向异克隆（与 team_transport.py
+        # 所在克隆不同）且未钉 TEAM_REST_COUNT_FILE 时，传输层
+        # 入账（patrol 路径不钉环境）落 TEAM_CLONE 旁账本，
+        # _count_file 与 ledger_file 同一解析不分叉。
+        clone = os.path.join(self.tmp.name, "other-clone")
+        os.makedirs(clone)
+        rate = json.dumps({"resources": {"core": {
+            "used": 10, "remaining": 4990, "reset": RESET}}}).encode()
+        with mock.patch.dict(os.environ, {"TEAM_CLONE": clone}):
+            os.environ.pop("TEAM_REST_COUNT_FILE", None)
+            self.assertEqual(transport.ledger_file(),
+                             os.path.join(clone, ".rest-counts.json"))
+            self.assertEqual(transport._count_file(),
+                             transport.ledger_file())
+            core, _opener = self.run_with(
+                [FakeResp(body=rate)],
+                lambda: patrol.rate_limit_core(
+                    env={"CLERK_GH_TOKEN": "dummy"}))
+            self.assertEqual(core["used"], 10)
+            delta, _u, _r, _s = transport.peek_stamp_delta()
+            self.assertEqual(delta.get(
+                "clerk-pat|GET rate_limit@-"), 1)
+        with open(os.path.join(clone, ".rest-counts.json"),
+                  encoding="utf-8") as fh:
+            saved = json.load(fh)
+        self.assertEqual(saved["buckets"].get(
+            "clerk-pat|GET rate_limit@-"), 1)
+
+    def test_download_str_payload_encoded_to_bytes(self):
+        # 首审建议：download 与 request_raw 同口径 bytes 兜底。
+        with mock.patch.object(transport.urllib.request, "urlopen",
+                               return_value=FakeResp(body=b"zip")):
+            with mock.patch.object(transport, "_read_body",
+                                   lambda resp: "zip-text"):
+                self.assertEqual(
+                    transport.download("https://example.invalid/x"),
+                    b"zip-text")
+
+    def test_ci_poll_request_error_narrowing(self):
+        # 首审必改 4：poll _request 只把网络层异常标 ApiError(0)，
+        # 配置/编程错误原样漏出；未跟随 3xx 判失败（>=300）。
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "cross_repo_ci_poll",
+            os.path.join(ROOT, ".github", "scripts",
+                         "cross-repo-ci-poll.py"))
+        poll = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(poll)
+        with mock.patch.object(
+                transport, "request_raw",
+                side_effect=RuntimeError("token empty")):
+            with self.assertRaises(RuntimeError):
+                poll._request("GET", "/repos/a/b")
+        with mock.patch.object(
+                transport, "request_raw",
+                side_effect=urllib.error.URLError("down")):
+            with self.assertRaises(poll.ApiError) as cm:
+                poll._request("GET", "/repos/a/b")
+            self.assertEqual(cm.exception.status, 0)
+        with mock.patch.object(
+                transport, "request_raw",
+                return_value=(302, {}, b"redirect")):
+            with self.assertRaises(poll.ApiError) as cm:
+                poll._request("GET", "/repos/a/b")
+            self.assertEqual(cm.exception.status, 302)
+        with mock.patch.object(
+                transport, "request_raw",
+                return_value=(200, {}, b"ok")):
+            self.assertEqual(poll._request("GET", "/repos/a/b"), b"ok")
+
     def test_old_aliases_deleted(self):
         self.assertFalse(hasattr(ghclient, "call_api"))
         self.assertFalse(hasattr(ghclient, "call_root"))

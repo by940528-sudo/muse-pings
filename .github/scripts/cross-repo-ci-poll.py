@@ -34,7 +34,8 @@ vendored 同版），只把输入来源从事件载荷+本地 git 换成 REST AP
 - api_raw 只把 404 当「不存在」返回 None，其余错误显式抛出，
   不再吞异常冒充空文件假通过。
 """
-import hashlib, importlib.util, json, os, sys, tempfile
+import hashlib, http.client, importlib.util, json, os, sys, tempfile
+import urllib.error
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", ".."))
 import team_transport  # noqa: E402  REST 单点（ops#609 R1）
@@ -73,9 +74,14 @@ def _request(method, path, data=None, accept="application/vnd.github+json"):
             method, path, data, headers={"Accept": accept},
             auth=auth, auth_label=auth_label, timeout=30,
             redirect="follow")
-    except Exception as e:
+    except (urllib.error.URLError, http.client.HTTPException,
+            OSError) as e:
+        # 只收窄网络层（首审必改 4）：凭据配置/编程错误（如令牌
+        # 为空的 RuntimeError、未知 GH_API_TRANSPORT 的 ApiError）
+        # 原样漏出，不伪装 network error（fail-fast）。
         raise ApiError(0, f"{method} {path}: network error: {e}")
-    if status >= 400:
+    if status >= 300:
+        # follow 后成功应为 2xx；未跟随的 3xx 不作成功 payload。
         snippet = payload.decode("utf-8", "replace")[:200]
         raise ApiError(status, f"{method} {path}: {snippet}")
     return payload

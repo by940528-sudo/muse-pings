@@ -249,11 +249,15 @@ class LayeringTest(unittest.TestCase):
     def test_rest_single_point(self):
         # ops#609 R1：REST 直调（urllib.request / api.github.com）
         # 只许传输层 team_transport 一处实现；其余登记模块上层
-        # 只调登记接口。vendored .github/scripts/cross-repo-ci-lint.py
-        # 正本在 muse-ops、跨仓运行无 team_transport，不在登记集，
-        # 例外登记见 docs 分层清单。
-        files = ["team"] + [f for f in os.listdir(ROOT)
-                            if f.endswith(".py")]
+        # 只调登记接口。扫描集含本件已迁移的
+        # .github/scripts/cross-repo-ci-poll.py（首审必改 2：漏扫
+        # 则该文件加回直调不红）。例外：vendored
+        # .github/scripts/cross-repo-ci-lint.py 正本在 muse-ops、
+        # 跨仓运行无 team_transport，不在扫描集；Actions shell
+        # curl 例外（clerk-token-probe.yml/forwarder-template.yml）
+        # 登记见 docs 分层清单问题 6。
+        files = ["team", ".github/scripts/cross-repo-ci-poll.py"] + [
+            f for f in os.listdir(ROOT) if f.endswith(".py")]
         files += ["clerk/" + f for f in os.listdir(
             os.path.join(ROOT, "clerk")) if f.endswith(".py")]
         offenders = []
