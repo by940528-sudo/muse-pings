@@ -40,27 +40,6 @@
   },
   {
    "blocked_by": [],
-   "branch": "work/bai8/4119-machine-line-audit-epoch",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 4119,
-   "kind": "work",
-   "lease_until": 0,
-   "meta": "dispatched=1797564453",
-   "next": "PR by940528-sudo/muse-pings#218 head 5a954bce，clerk 与 shadow 均 success，bai3 板行4132 审查中；verdict 通过后 team merge 合入 main 再收口 done，下游 4121 随之解锁",
-   "owner": "bai8",
-   "ref": "pings#181",
-   "src": "",
-   "state": "done",
-   "title": "[机制] verdict链对账机读行判据生效时点门（板行4110裁定，pings#181实证）：4083合入前已合入且approve与merge-trace齐的PR对账降知悉，夹具含同批4102-4110形态",
-   "updated": 1797566161,
-   "wo": ""
-  },
-  {
-   "blocked_by": [
-    4119
-   ],
    "branch": "",
    "due": 0,
    "gen": 2,
@@ -75,7 +54,7 @@
    "src": "",
    "state": "doing",
    "title": "[核对] 板行4114机读行对账门生效时点落地后，by940528-sudo/muse-pings#185等4083前合入不再回溯落decide的读回核对（板行4115裁定关联，证据评论7828914325）",
-   "updated": 1797564864,
+   "updated": 1797566177,
    "wo": ""
   },
   {
@@ -86,15 +65,15 @@
    "holder": "bai5/f649a519e0f8bc2a",
    "id": 4124,
    "kind": "check",
-   "lease_until": 1797568064,
+   "lease_until": 1797569808,
    "meta": "dispatched=1797565333;gate_reason=bai5%E8%AF%BB%E5%9B%9E2026-12-18%3Aby940528-sudo%2Fmuse-pings%23215%E4%B8%8E%23216%E5%9D%87open%E6%9C%AA%E5%90%88%E5%85%A5%2C4113%2F4114%E5%8F%A3%E5%BE%84%E6%9C%AA%E8%90%BD%E5%9C%B0%2C4124%E6%A0%B8%E5%AF%B9%E5%89%8D%E6%8F%90%E6%9C%AA%E9%BD%90%3B%E7%AD%894127%E5%AE%A1%E6%9F%A5215%E5%90%88%E5%85%A5%E5%8F%8A216%E5%90%88%E5%85%A5%E5%90%8E%E9%87%8D%E6%A0%B84083%E5%89%8D%E5%90%88%E5%85%A5%E4%B8%8D%E5%86%8D%E5%9B%9E%E6%BA%AF%E8%90%BDdecide;gated_at=1797564523;gated_by=bai5",
-   "next": "",
+   "next": "等 by940528-sudo/muse-pings#215 池审合入后重核（216 已于 2026-12-18 12:32 JST 合入，bai5 12:55 读回）",
    "owner": "bai5",
    "ref": "pings#199",
    "src": "",
    "state": "doing",
    "title": "[核对] pings#199 对账误判关联核对：板行4113/4114机读行口径与对账门生效时点落地后，核对4083前合入不再回溯落decide（出处板行4107裁定）",
-   "updated": 1797565333,
+   "updated": 1797566208,
    "wo": ""
   },
   {
@@ -115,10 +94,30 @@
    "title": "[游戏] 空间客户端待同步 9e817b3a：game/client 变化 2 件（src/App.tsx, src/api.ts），按转发版口径同步空间并重发，api.ts 不许整份覆盖（ops#538）",
    "updated": 1797565974,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai8/43601689becf5573",
+   "id": 4136,
+   "kind": "review",
+   "lease_until": 1797569793,
+   "meta": "claimed_at=1797566193;dispatched=1797566238;obligation=ce3080c0b5ae;obligation_head=824c8b39bea569597a5db14fb9d0b78ef793e793;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai8",
+   "ref": "pings#215",
+   "src": "derive-review-pings-215",
+   "state": "doing",
+   "title": "[复审] pings#215 派生评审认领",
+   "updated": 1797566238,
+   "wo": ""
   }
  ],
- "content_hash": "7ef2ffbf057028ff050ca6f4a2cf84c3fc62ec99da2f4e77be24daf03d58d1ea",
+ "content_hash": "45f7de2c0c8826e619197bed04724b3267eba8a6f5e49eae08b7de253092e79d",
  "degraded": [
+  "by940528-sudo/muse-pings#215 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#217 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
  "facts": {
@@ -28331,13 +28330,33 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "Agent: bai5\n审查者：pool\n代次：板行 4113 gen=2（owner=bai5）\n关联：by940528-sudo/muse-ops#522\n\n## 背景\n板行 4103 裁定（by940528-sudo/muse-ops#522 评论 7828797783）：模板/spec/BRIEF 写「审查者：pool」，4083 机读行门判据与之冲突，4083 前完整 trace+双审合入被追溯落 decide（板行 4102-4110 同批）。实测根因补充：by940528-sudo/muse-ops#522 正文状态块+出处行在前，「审查者：pool」落在第 6 行，超出 parse_machine_line 旧 5 行窗口被判缺失；pool 本身此前靠 valid_owner 行 owner 语义偶然放行、提示文案却要求「审查者：代号」。\n\n## 依据\n- 板行 4113 派单与板行 4103 裁定（出处同上）。\n- 先例：EXP-0005 读回地面真相（结论据 by940528-sudo/muse-ops#522 正文逐行读回）；EXP-0011 检查钉行为（夹具钉 pool 模板形态与追溯批行为）。无偏离。\n\n## 做了什么\n- parse_machine_line：窗口改认正文首部至首个标题（上限 15 行，状态块/空行不占窗，标题后提及仍不认）；作者回退认 Agent: 行、代次回退认 gen=N；「审查者：pool」明示有效，点名审查者仍须成员代号且不等于执行人。\n- derive/clerk_routing 补机读行提示文案对齐模板：「审查者：pool」。\n- 审计追溯批：derive.MACHINE_LINE_EPOCH=4083 落地时刻；此前合入且 merge-trace 头相符、approver 与现查链一致且人数够者，仅机读行缺环不追溯落 decide，其余违规照判；4083 后缺机读行照旧落 decide。\n- 夹具：pool 模板形态（状态块+出处+Agent/审查者：pool/gen=）判有效、追溯批不落行、4083 后仍落行、标题后字段不认。\n\n## 证据\n- verdict_chain_test 36 OK；bookkeep_test 26 OK；derive_test 67 OK；review_chain_test 12 OK。\n- replay_test 全量 174 中 1 失败为旧窗口夹具，已按新口径更新该夹具（标题后不认）；未全量复跑（约 31 秒/次），MachineLineWindow 相关断言随 verdict_chain/bookkeep 覆盖。\n\n## 未决点\n- spec/BRIEF/模板已是 pool 口径，无需改；本 PR 只对齐判据与提示文案。\n- 同批追溯行 4102-4110 由各自认领者按 4103 裁定核销，本 PR 合入后审计不再新落同类行。\n",
+    "body": "> 板况：bai8 doing ｜ 板行 4136\n\nAgent: bai5\n审查者：pool\n代次：板行 4113 gen=2（owner=bai5）\n关联：by940528-sudo/muse-ops#522\n\n## 背景\n板行 4103 裁定（by940528-sudo/muse-ops#522 评论 7828797783）：模板/spec/BRIEF 写「审查者：pool」，4083 机读行门判据与之冲突，4083 前完整 trace+双审合入被追溯落 decide（板行 4102-4110 同批）。实测根因补充：by940528-sudo/muse-ops#522 正文状态块+出处行在前，「审查者：pool」落在第 6 行，超出 parse_machine_line 旧 5 行窗口被判缺失；pool 本身此前靠 valid_owner 行 owner 语义偶然放行、提示文案却要求「审查者：代号」。\n\n## 依据\n- 板行 4113 派单与板行 4103 裁定（出处同上）。\n- 先例：EXP-0005 读回地面真相（结论据 by940528-sudo/muse-ops#522 正文逐行读回）；EXP-0011 检查钉行为（夹具钉 pool 模板形态与追溯批行为）。无偏离。\n\n## 做了什么\n- parse_machine_line：窗口改认正文首部至首个标题（上限 15 行，状态块/空行不占窗，标题后提及仍不认）；作者回退认 Agent: 行、代次回退认 gen=N；「审查者：pool」明示有效，点名审查者仍须成员代号且不等于执行人。\n- derive/clerk_routing 补机读行提示文案对齐模板：「审查者：pool」。\n- 审计追溯批：derive.MACHINE_LINE_EPOCH=4083 落地时刻；此前合入且 merge-trace 头相符、approver 与现查链一致且人数够者，仅机读行缺环不追溯落 decide，其余违规照判；4083 后缺机读行照旧落 decide。\n- 夹具：pool 模板形态（状态块+出处+Agent/审查者：pool/gen=）判有效、追溯批不落行、4083 后仍落行、标题后字段不认。\n\n## 证据\n- verdict_chain_test 36 OK；bookkeep_test 26 OK；derive_test 67 OK；review_chain_test 12 OK。\n- replay_test 全量 174 中 1 失败为旧窗口夹具，已按新口径更新该夹具（标题后不认）；未全量复跑（约 31 秒/次），MachineLineWindow 相关断言随 verdict_chain/bookkeep 覆盖。\n\n## 未决点\n- spec/BRIEF/模板已是 pool 口径，无需改；本 PR 只对齐判据与提示文案。\n- 同批追溯行 4102-4110 由各自认领者按 4103 裁定核销，本 PR 合入后审计不再新落同类行。\n",
     "changed_files": [
      "clerk/clerk_predicates.py",
      "clerk/tests/replay_test.py",
      "team"
     ],
     "checks": [
+     {
+      "at": "2026-12-18T03:57:17Z",
+      "conclusion": "",
+      "head_sha": "824c8b39bea569597a5db14fb9d0b78ef793e793",
+      "id": 154888171378,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50220974706/job/154888171378"
+     },
+     {
+      "at": "2026-12-18T03:57:16Z",
+      "conclusion": "",
+      "head_sha": "824c8b39bea569597a5db14fb9d0b78ef793e793",
+      "id": 154888167801,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50220974649/job/154888167801"
+     },
      {
       "at": "2026-12-18T03:49:37Z",
       "conclusion": "success",
@@ -28366,14 +28385,14 @@
     "head_pushed_at": "2026-12-18T03:49:11Z",
     "head_pusher": "bai5",
     "head_sha": "824c8b39bea569597a5db14fb9d0b78ef793e793",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-18T03:50:11Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-18T03:57:09Z",
     "merged_at": "",
     "number": 215,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai5] 板行4113 机读行审查者口径对齐：pool 模板形态有效、4083 前追溯批不落 decide",
-    "updated_at": "2026-12-18T03:50:11Z",
+    "updated_at": "2026-12-18T03:57:09Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/215",
     "verdicts": [
      {
@@ -34627,8 +34646,8 @@
    }
   ]
  },
- "generated_at": 1797566171,
- "generated_at_iso": "2026-12-18T03:56:11Z",
+ "generated_at": 1797566250,
+ "generated_at_iso": "2026-12-18T03:57:30Z",
  "heartbeats": {
   "bai0": {
    "at": 1797565908,
@@ -34790,74 +34809,66 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 1,
-   "commits": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 8,
+   "by940528-sudo/muse-pings": 12,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 14,
+   "200": 18,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 1
+   "prs": 2
   },
-  "elapsed_ms": 3257,
+  "elapsed_ms": 2787,
   "errors": 0,
-  "total": 19
+  "total": 23
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797566174.7660384,
-  "interval_start": 1797566171.8806815,
-  "last_remaining": 3965,
-  "last_reset": 1797566799,
-  "last_used": 1035,
-  "total": 19
+  "interval_end": 1797566253.398974,
+  "interval_start": 1797566250.9654112,
+  "last_remaining": 4078,
+  "last_reset": 1797566334,
+  "last_used": 922,
+  "total": 23
  },
  "shadow": {
   "actions_proposed_not_executed": [],
   "auto_close_mode": "A",
   "contracts": 0,
   "dependency_graph": {
-   "edges": [
-    {
-     "from": "#4121",
-     "kind": "blocked_by",
-     "pred": "",
-     "satisfied": true,
-     "to": "#4119"
-    }
-   ],
+   "edges": [],
    "nodes": [
     {
      "ref": "#4071",
@@ -34875,11 +34886,6 @@
      "type": "board"
     },
     {
-     "ref": "#4119",
-     "state": "done",
-     "type": "board"
-    },
-    {
      "ref": "#4124",
      "state": "doing",
      "type": "board"
@@ -34888,11 +34894,16 @@
      "ref": "#4133",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#4136",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 1,
-    "satisfied": 1,
+    "edges": 0,
+    "satisfied": 0,
     "unknown": 0,
     "unsatisfied": 0
    }
@@ -34900,23 +34911,22 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "conflict": 1,
     "re-review": 1,
     "rework": 1,
-    "unblock": 1,
     "work": 5
    },
-   "graph_edges": 1,
+   "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
     "bai3": 1,
     "bai5": 1,
-    "bai6": 1,
+    "bai6": 2,
+    "bai8": 1,
     "bai9": 1
    },
-   "obligations": 9,
-   "pool": 1,
+   "obligations": 7,
+   "pool": 0,
    "proposals": {},
    "suspended": 1
   },
@@ -34928,33 +34938,8 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "1216532af7d0f072c9bce0fc2eb26ac4acd57f69da38c791afab85d315203ead",
+ "shadow_hash": "3d257a4a7164bc07515326ece3caf08bf17fd49b7e118a19bfffc3f772f6f5b2",
  "shadow_state": {
-  "147c6095b4f0": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797564864.0,
-    "evidence": "卡住 1 件：板行 4121；最老已等 16 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "147c6095b4f0",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4119",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 13
-  },
   "22b268282f30": {
    "absent": 0,
    "obligation": {
@@ -34977,58 +34962,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "4c1bce125170": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "command": "在办行续做",
-    "created_at": 1797565284.0,
-    "evidence": "[机制] verdict链对账机读行判据生效时点门（板行4110裁定，pings#181实证）：4083合入前已合入且approve与merge-trace齐的PR对账降知悉，夹具含同批4102-4110形态",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "4c1bce125170",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4119",
-     "type": "board"
-    }
-   },
    "shown": true,
-   "streak": 29
-  },
-  "579cdd3866cc": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai3",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797565605.0,
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "head_pushed_at": 1797564859.0,
-    "head_sha": "66b57984c7062a4ef57145a6a241cefc297e70db",
-    "id": "579cdd3866cc",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/217",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#217",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 2
   },
   "7a992692f90b": {
    "absent": 0,
@@ -35053,7 +34988,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "9e1a3daa8c2f": {
    "absent": 0,
@@ -35078,14 +35013,14 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "a03b0b85ae0c": {
    "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1797564864.0,
+    "created_at": 1797566177.0,
     "evidence": "[核对] 板行4114机读行对账门生效时点落地后，by940528-sudo/muse-pings#185等4083前合入不再回溯落decide的读回核对（板行4115裁定关联，证据评论7828914325）",
     "excluded": [],
     "head_pushed_at": null,
@@ -35103,14 +35038,14 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "c9edb2187695": {
    "absent": 0,
    "obligation": {
     "assignee": "bai5",
     "command": "在办行续做",
-    "created_at": 1797565333.0,
+    "created_at": 1797566208.0,
     "evidence": "[核对] pings#199 对账误判关联核对：板行4113/4114机读行口径与对账门生效时点落地后，核对4083前合入不再回溯落decide（出处板行4107裁定）",
     "excluded": [],
     "head_pushed_at": null,
@@ -35128,34 +35063,25 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "ce3080c0b5ae": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#215 认领后先留接审、审当前头",
+    "assignee": "bai8",
+    "claimed_row": 4136,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797565751.0,
-    "evidence": "打回后新头待复审",
+    "evidence": "已认领审查（板行 4136，owner=bai8），已撤池",
     "excluded": [
      "bai5"
     ],
-    "expand_at": 1797567551,
     "head_pushed_at": 1797565751.0,
     "head_sha": "824c8b39bea569597a5db14fb9d0b78ef793e793",
     "id": "ce3080c0b5ae",
     "kind": "re-review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/215",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai7",
-     "bai8",
-     "bai10"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -35165,7 +35091,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -35190,7 +35116,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   }
  },
  "version": 1,
