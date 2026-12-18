@@ -108,7 +108,7 @@ def _apply_auth(request):
 _COUNT_LOCK = threading.Lock()
 _PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
          "last_reset": None, "graphql_total": 0, "first_at": None,
-         "last_at": None}
+         "last_at": None, "last_signal": None}
 
 
 def _auth_label():
@@ -229,14 +229,56 @@ def _header_int(headers, name):
         return None
 
 
-def record_response(method, url, headers, auth_label=None):
+def response_message(data):
+    """响应体 -> message 文本（dict 的 message 字段或原文截断）；
+    只作限流信号事实捕获，判读归 teamlib.rate_limit_verdict。"""
+    if isinstance(data, (bytes, bytearray)):
+        data = bytes(data).decode("utf-8", "replace")
+    if isinstance(data, str):
+        try:
+            parsed = json.loads(data)
+        except ValueError:
+            return data[:200]
+        data = parsed
+    if isinstance(data, dict):
+        return str(data.get("message") or "")[:200]
+    return ""
+
+
+def last_rate_signal():
+    """本进程最近一次限流相关响应事实（403/429 或 remaining=0）
+    {status, retry_after_sec, remaining, reset_at, message, at}
+    或 None。只捕获事实不判读：core/二级分类唯一判据在
+    teamlib.rate_limit_verdict（by940528-sudo/muse-ops#596）。"""
+    sig = _PROC.get("last_signal")
+    return dict(sig) if isinstance(sig, dict) else None
+
+
+def record_response(method, url, headers, auth_label=None,
+                    status=None, message=""):
     """记一次已收到响应的 REST 调用（成功与 HTTP 错误都记，网络层
     失败未达 GitHub 不记）。纯本地计数＋文件落盘，零 REST；
     任何计数异常都吞掉，绝不影响请求结果。GraphQL 与 REST
     分池计额（by940528-sudo/muse-ops#452）：/graphql 只记 graphql_total，不进
     REST 分桶、不覆盖 REST 的 used/remaining/reset 最新值，
     免残差对账把 GraphQL 池读数误记进 REST 池。auth_label 见
-    route_bucket（连接器明示 member，ops#486）。"""
+    route_bucket（连接器明示 member，ops#486）。
+    status/message（by940528-sudo/muse-ops#596）：限流信号事实
+    捕获——403/429 或 x-ratelimit-remaining=0 时记 last_signal
+    （含 retry-after），供 teamlib.rate_limit_verdict 区分 core
+    耗尽与二级限流；此处不判读、不落盘。"""
+    try:
+        _rem = _header_int(headers, "x-ratelimit-remaining")
+        if status in (403, 429) or _rem == 0:
+            _PROC["last_signal"] = {
+                "status": status,
+                "retry_after_sec": _header_int(headers, "retry-after"),
+                "remaining": _rem,
+                "reset_at": _header_int(headers, "x-ratelimit-reset"),
+                "message": str(message or "")[:200],
+                "at": int(time.time())}
+    except Exception:
+        pass
     try:
         if urllib.parse.urlparse(url).path.rstrip("/") == "/graphql":
             with _COUNT_LOCK:
@@ -356,7 +398,7 @@ def _reset_counts_for_test():
                       "last_remaining": None, "last_remaining_at": None,
                       "last_reset": None,
                       "graphql_total": 0, "first_at": None,
-                      "last_at": None})
+                      "last_at": None, "last_signal": None})
 
 
 def _is_retryable_read(method, url, body):
@@ -392,15 +434,17 @@ def _request(method, url, body=None, timeout=60):
         try:
             with urllib.request.build_opener(_NoRedirect()).open(
                     request, timeout=timeout) as resp:
-                record_response(method, url,
-                                getattr(resp, "headers", None))
                 text = resp.read().decode()
                 try:
-                    return resp.status, json.loads(text)
+                    data = json.loads(text)
                 except ValueError:
-                    return resp.status, text
+                    data = text
+                record_response(method, url,
+                                getattr(resp, "headers", None),
+                                status=resp.status,
+                                message=response_message(data))
+                return resp.status, data
         except urllib.error.HTTPError as e:
-            record_response(method, url, getattr(e, "headers", None))
             try:
                 text = e.read().decode()
             except (http.client.HTTPException, OSError) as read_err:
@@ -410,9 +454,13 @@ def _request(method, url, body=None, timeout=60):
                     continue
                 return 0, last
             try:
-                return e.code, json.loads(text)
+                data = json.loads(text)
             except ValueError:
-                return e.code, text
+                data = text
+            record_response(method, url, getattr(e, "headers", None),
+                            status=e.code,
+                            message=response_message(data))
+            return e.code, data
         except (urllib.error.URLError, http.client.HTTPException,
                 ConnectionError, TimeoutError, OSError) as e:
             last = f"network error: {type(e).__name__}: {e}"
