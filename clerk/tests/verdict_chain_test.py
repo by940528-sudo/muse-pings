@@ -125,6 +125,37 @@ class ChainTest(unittest.TestCase):
             unknown, merger="bai1")["ok"])
 
 
+    def test_missing_machine_line_blocks_even_with_approve(self):
+        # 板行 4083（pings#210 形态）：机读行缺失致 verdict
+        # 无法派生时，即使已有绑头 /verdict approve，链恒不齐，
+        # 缺环明示补机读行模板+/verdict+team merge 处置。
+        fact = pr(changed_files=["team"], machine_line_valid=False,
+                  verdicts=[v("approve", "bai8")])
+        chain = D.verdict_chain(fact, merger="bai8")
+        self.assertFalse(chain["ok"])
+        self.assertTrue(any("缺有效机读行" in m
+                            and "审查者：代号" in m
+                            and "/verdict approve" in m
+                            and "team merge" in m
+                            for m in chain["missing"]))
+        # 无 approve 时机读行缺环与缺审并列呈现，不互相吞。
+        chain = D.verdict_chain(
+            pr(changed_files=["team"], machine_line_valid=False))
+        self.assertTrue(any("缺有效机读行" in m
+                            for m in chain["missing"]))
+        self.assertTrue(any("缺第1审" in m
+                            for m in chain["missing"]))
+        # 键缺失（旧事实面）不据此拦；显式 True 正常放行。
+        self.assertTrue(D.verdict_chain(
+            pr(changed_files=["team"],
+               verdicts=[v("approve", "bai8")]),
+            merger="bai8")["ok"])
+        self.assertTrue(D.verdict_chain(
+            pr(changed_files=["team"], machine_line_valid=True,
+               verdicts=[v("approve", "bai8")]),
+            merger="bai8")["ok"])
+
+
 class DeriveTest(unittest.TestCase):
     def test_big_single_approve_second_review_pool(self):
         # 大件无第二审行：不派 merge-ready，派 second-review 进
@@ -207,7 +238,8 @@ class DeriveTest(unittest.TestCase):
 
 def merged_pr(**kw):
     base = {"number": 512, "title": "[bai0] 新人手册拆分",
-            "body": "", "created_at": "2026-12-15T10:00:00Z",
+            "body": "代次：1｜执行人：bai0｜审查者：bai8｜验收人：pool",
+            "created_at": "2026-12-15T10:00:00Z",
             "merged_at": "2026-12-15T15:11:41Z",
             "base_ref": "main", "head_sha": HEAD,
             "head_pushed_at": "2026-12-15T14:00:00Z",
@@ -252,6 +284,15 @@ class AuditTest(unittest.TestCase):
                 f"head={HEAD} merger=bai1 approvers=bai8,bai1 "
                 "big=yes"))
         self.assertEqual(self.audit(item), [])
+
+    def test_missing_machine_line_audit_decide(self):
+        # 板行 4083 对账面：verdict 与 merge-trace 齐、正文无
+        # 有效机读行合入，仍判违规落 decide（缺环含机读行）。
+        item = self.compliant()
+        item["body"] = "> 板况：bai7 doing ｜ 板行 4070"
+        rows = [a for a in self.audit(item) if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("缺有效机读行", rows[0]["draft"])
 
     def test_bypass_no_trace_detected_even_if_chain_ok(self):
         comments = [{"body": "[bai2] 通过\n/verdict approve head="
@@ -421,6 +462,55 @@ class TeamMergeTest(unittest.TestCase):
         rc, calls = self.run_merge(fact, me="bai8")
         self.assertEqual(rc, 1)
         self.assertFalse(any(c[0] == "PUT" for c in calls))
+
+    def test_missing_machine_line_rejected_with_remedy(self):
+        # 板行 4083 正门面：无机读行即使 approve 齐也硬拦，
+        # merge 接口不调用，提示写明补行+/verdict+重跑顺序。
+        fact = pr(changed_files=["team"], machine_line_valid=False,
+                  verdicts=[v("approve", "bai8", at=OLD)])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = self.run_merge(fact, me="bai8")
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+        out = buf.getvalue()
+        self.assertIn("缺有效机读行", out)
+        self.assertIn("处置顺序", out)
+        self.assertIn("/verdict approve", out)
+
+    def test_ghread_facts_carry_machine_line(self):
+        # 生产者面：ghread 现查把机读行判读喂进事实，
+        # 缺审查者=False、模板齐=True。
+        def api_for(body):
+            def api(method, repo, path, body_=None):
+                if path == "pulls/210":
+                    return 200, {"state": "open", "title": "[bai3] x",
+                                 "body": body,
+                                 "base": {"ref": "main"},
+                                 "head": {"sha": HEAD,
+                                          "ref": "work/bai3/x",
+                                          "repo": {"full_name":
+                                                   repo}}}
+                if "comments" in path:
+                    return 200, []
+                if path.startswith("commits/"):
+                    return 200, {"commit": {
+                        "message": "[bai3] x",
+                        "committer": {"date":
+                                      "2026-12-18T01:00:00Z"}}}
+                if "/files" in path:
+                    return 200, [{"filename": "team"}]
+                return 404, {}
+            return api
+        fact = ghread.pr_review_facts(
+            api_for("> 板况：bai7 doing ｜ 板行 4070\n\n正文"),
+            "pings#210", [])
+        self.assertFalse(fact["machine_line_valid"])
+        fact = ghread.pr_review_facts(
+            api_for("代次：1｜执行人：bai3｜审查者：bai7｜"
+                    "验收人：pool\n\n正文"), "pings#210", [])
+        self.assertTrue(fact["machine_line_valid"])
+        self.assertEqual(fact["machine_line_reviewer"], "bai7")
 
     def test_fork_head_branch_not_deleted(self):
         # 审查建议项：fork PR 源分支不在本仓，不删同名分支。
