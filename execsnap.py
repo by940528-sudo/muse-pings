@@ -100,7 +100,7 @@ def executing_copy_check(exec_dir, clone):
 
 def snapshot_relpaths(origin):
     """快照文件清单（相对 origin）：闭包全集＋clerk 子件全集
-    （ghread 惰性载入 clerk/clerk.py 及其同目录导入）＋开关
+    （ghread 惰性载入 clerk/xrepos.py、clerk/ghsource.py）＋开关
     文件。只收存在者；缺件由子进程 import 如实失败，与原地
     执行同形态，不在此另造错误。"""
     rels = list(SELFCHECK_FILES) + list(SNAPSHOT_EXTRA_FILES)

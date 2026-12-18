@@ -38,15 +38,12 @@ LAYER = {
     "iolive": 4, "worldrun": 4,
 }
 
-# 存量上行边：R2（ops#610）已清事实层 8 条静态边（事实解析下沉
-# facts.py）与动态边 boardsnap->team（read_board_state 下沉
-# facts）、ghread->xrepos（xrepos 只读数据源归事实层）；teamgraph
-# 纯判读归判据层、iolive 文员执行器归命令层（原登记与职责不符，
-# R2 同批更正）。仅剩 ghread->clerk 一条：为 clerk.parse_verdict
-# 动态加载文员命令入口，归口 R4（verdict 判读下沉判据层后删行）。
-KNOWN_VIOLATIONS = {
-    ("ghread", "clerk"),
-}
+# 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边
+# boardsnap->team、ghread->xrepos；R4（ops#612）清最后一条
+# ghread->clerk：verdict/返工/机读行文本解析下沉事实层 facts，
+# ghread 直引 facts、不再动态加载文员命令入口。登记表清零，
+# 新增任一上行边即红。
+KNOWN_VIOLATIONS = set()
 
 # 同层/向下但语义越界的具名边：构建调呈现、巡查借呈现层判读、
 # 命令入口互调。仅登记+缩表执法（见文件头）：修掉同批删行；

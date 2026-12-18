@@ -4,7 +4,8 @@
 clerk.py 已拆三块，本文件只作入口转发、不留判读/动作定义：
 - clerk_routing：事件路由（normalize_event、plan 分发、main 入口；
   双腿触发事件+轮询兜底形态不变，见 .github/workflows/clerk.yml）
-- clerk_predicates：谓词库（机读行/命令/署名解析、行与事件谓词、常量）
+- clerk_predicates：谓词库（文员动作判据、行与事件谓词、常量）；
+  文本事实解析（机读行/命令/署名/verdict）单点在 facts（R4）
 - clerk_actions：动作执行（plan_* 动作规划、emit/apply_shadow 输出）
 
 既有调用面（workflow 跑 `python3 clerk/clerk.py`、单测 import clerk
@@ -26,6 +27,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import bookkeep  # noqa: E402,F401  旧调用面转发
+import facts  # noqa: E402,F401
+from facts import (  # noqa: E402,F401  文本事实解析单点（ops#612 R4）
+    MACHINE_RE, _MACHINE_TOKEN, SIGNER_RE, _SIGNER_PREFIX_RE,
+    VERDICT_REST_RE, clean_body, find_command, has_command,
+    REPO_ALIASES, _CROSS_REF_RE, _CROSS_BOARD_ROW_RE,
+    _INLINE_CODE_RE, cross_ref_lint, parse_verdict,
+    MACHINE_LINE_WINDOW, parse_machine_line, parse_signer,
+    REREVIEW_REQUEST_MARKS, parse_rework_done, parse_block_line,
+)
 import ghsource  # noqa: E402,F401
 import iolive  # noqa: E402,F401
 import mech  # noqa: E402,F401
@@ -33,15 +43,9 @@ import teamlib  # noqa: E402,F401
 import xrepos  # noqa: E402,F401
 from clerk_predicates import (  # noqa: E402,F401
     PREFIX, JST, MECH_RE, T1_SEC,
-    MACHINE_RE, _MACHINE_TOKEN, SIGNER_RE, _SIGNER_PREFIX_RE, VERDICT_REST_RE,
-    BLOCKED_OBJ_RE, DURATION_RE, clean_body, find_command,
-    has_command, REPO_ALIASES, _CROSS_REF_RE, _BOARD_ROW_RE,
-    _INLINE_CODE_RE, cross_ref_lint, parse_verdict, log,
-    jst, quota_allows_new_work,
-    auto_assign_eligible, _members, MACHINE_LINE_WINDOW, parse_machine_line,
-    parse_signer, parse_duration, fmt_duration, parse_ask,
-    parse_blocked, parse_stamp, load_stamps, next_row_id,
-    thread_ref, parse_board, load_board, _round_src_key,
+    BLOCKED_OBJ_RE, DURATION_RE, log, jst, _members,
+    parse_duration, fmt_duration, parse_ask, parse_blocked,
+    thread_ref, _round_src_key,
     ALLOWED_ASSOC, event_authorized,
     _needs_human_src, _src_already_built, _handoff_srcs, parse_command_signer,
     _cmd_src_key, _meta_srcs, _cmd_seen, _with_cmd_src,
@@ -52,7 +56,7 @@ from clerk_predicates import (  # noqa: E402,F401
     TRANSFER_KEEP, TRANSFER_NAME_RE, parse_transfer_name, SLASH_SCAN_WINDOW_SEC,
     _comment_epoch, BOOKKEEP_PER_RUN, XREPO_REPOS,
     _xrepo_linked, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers,
-    REREVIEW_REQUEST_MARKS, parse_rework_done, _open_rework_rows, _author_rereview_request, _rework_submitted,
+    _open_rework_rows, _author_rereview_request, _rework_submitted,
     _rounds_skip_set, _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds,
     _clerk_review_src_pr, _clerk_esc_src_pr, _is_clerk_auto_review_src,
     OPS_ISSUE_COVERAGE_T0, _iso_epoch,
@@ -64,6 +68,8 @@ from clerk_predicates import (  # noqa: E402,F401
     _ESCALATION_QUOTED_RE, _escalation_clean, _ESCALATION_CLOSURE_RE,
     _ESCALATION_NEW_MATTER_RE, _CITED_ROW_RE, _escalation_self_closure,
     ORIGIN_CHECK_T0, ORIGIN_CHECK_GRACE_SEC, ORIGIN_DERIVED_RE, _ORIGIN_VALUE_RE, _WO_HEAD_RE, origin_missing,
+    parse_done_human, done_human_authorized, user_mention_item,
+    parse_acceptor_name, src_issue_number,
 )
 from clerk_actions import (  # noqa: E402,F401
     emit_rest_counts, noop, needs_human, board_view,

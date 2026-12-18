@@ -9,23 +9,25 @@ clerk_actions 的 plan_*、main 入口（模式/来源/执行接线）。
 import argparse
 import json
 import os
-import re
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import facts  # noqa: E402
 import teamlib  # noqa: E402
+from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
+    cross_ref_lint, has_command, parse_machine_line, parse_signer,
+)
 import bookkeep  # noqa: E402
 import ghsource  # noqa: E402
 import iolive  # noqa: E402
 import xrepos  # noqa: E402
 import derive as _derive  # noqa: E402 仓根纯函数核心（sys.path 已含仓根）
 from clerk_predicates import (  # noqa: E402
-    PREFIX, MECH_RE, has_command, cross_ref_lint,
-    log, _members, parse_machine_line, parse_signer,
-    parse_stamp, load_stamps, thread_ref, load_board,
+    PREFIX, MECH_RE, log, _members, thread_ref,
     event_authorized, TRANSFER_DIR, _pr_closed_now,
+    parse_acceptor_name,
 )
 from clerk_actions import (  # noqa: E402
     emit_rest_counts, _prev_full_scan_at, full_scan_succeeded, noop, needs_human, board_view_action,
@@ -65,7 +67,7 @@ def load_stamps_branch(repo_root):
                     degraded.append(f"stamps 文件 {path} 读取失败"
                                     f"（rc={shown.returncode}）")
                     continue
-                st = parse_stamp(shown.stdout)
+                st = facts.parse_stamp(shown.stdout)
                 if st:
                     out[path[len("stamps/"):-len(".txt")]] = st
                 else:
@@ -411,10 +413,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                 # M8：关闭条件三段化呈现＋归属记 meta；验收人以单据
                 # 正文声明为准（验收人：<代号>），无声明用行 owner；
                 # 旧口径「验收人：值日/pool」归池内认领者呈现。
-                acc_name = (re.search(r"验收人\s*[:：]\s*([^\s｜|。；]+)",
-                                      body or "") or [None, acceptor])[1]
-                if acc_name in ("值日", "pool"):
-                    acc_name = "池内认领者"
+                acc_name = parse_acceptor_name(body, acceptor)
                 closure_text, closure_meta = teamlib.closure_section_owners(
                     body, acc_name)
                 if miss2:
@@ -663,7 +662,7 @@ def main(argv=None):
                 seen.update(json.load(f))
             log(f"影子去重记录已载入（{seen_file}）")
         board_dir = shadow_dir
-    rows = load_board(board_dir)
+    rows = facts.load_board_dir(board_dir)
     # 归档证据无条件载入（板行 3758）：一切对账入口同判据含
     # 归档 src/ref/id。旧门控只给 schedule/comment 载入，但
     # plan() 对 pr-opened/pr-closed/pr-merged/issue-closed
@@ -680,7 +679,7 @@ def main(argv=None):
     # board-shadow->board-shadow-archive，不读真归档）；
     # 读不到即空集，不拖垮扫描。
     _board_abs = os.path.abspath(board_dir)
-    arch_rows = load_board(os.path.join(
+    arch_rows = facts.load_board_dir(os.path.join(
         os.path.dirname(_board_abs),
         os.path.basename(_board_abs) + "-archive"))
     ev["archived_refs"] = sorted({
@@ -705,7 +704,7 @@ def main(argv=None):
     if stamps_dir is None:
         stamps_dir = os.path.join(repo_root, "stamps")
     if os.path.isdir(stamps_dir):
-        stamps = load_stamps(stamps_dir)
+        stamps = facts.load_stamps_dir(stamps_dir)
         stamps_src = stamps_dir
     else:
         # 戳已迁 stamps 孤儿分支（Q2）：工作区无 stamps/ 目录时直读分支。
@@ -807,7 +806,7 @@ def main(argv=None):
         _st, tree = team_transport.call_api(
             "GET", repo_full, "git/trees/HEAD?recursive=1")
         # CAS 配对（板行 3335）：board 行内容取开局同步的本地快照
-        # （load_board(board_dir)），其 blob sha 必须由同一快照文件
+        # （facts.load_board_dir(board_dir)），其 blob sha 必须由同一快照文件
         # 本地现算——旧路在此现取远端 HEAD 树 sha 配快照旧行，
         # 并发 done 恰落两读之间时新 sha＋旧行整行写回、已 done 行
         # 被计轮等元数据更新复活（2026-12-15 板行 3331 实发）。

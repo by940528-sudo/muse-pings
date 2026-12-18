@@ -18,7 +18,10 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 
 import derive  # noqa: E402
+import facts  # noqa: E402
 import teamlib  # noqa: E402
+import clerk_predicates  # noqa: E402
+import ghsource  # noqa: E402
 
 # 判据类 -> 登记单点（文件相对仓根）。新增判据先登记清单 §3，
 # 再在此加一行；同名定义出现在登记文件外即红。
@@ -39,6 +42,22 @@ SINGLE_POINTS = {
     "is_b_proposal_row": "teamlib.py",       # 行同种检测：B 级提议行
     "is_norow_check_row": "teamlib.py",      # 行同种检测：无板行检出行
     "human_done_entries_from_meta": "teamlib.py",  # human 落痕解析
+    # 文员动作判据（ops#612 R4）：文本事实解析单点 facts，
+    # 动作判读单点 clerk_predicates，跨仓关联提取单点 ghsource
+    "clean_body": "facts.py",
+    "find_command": "facts.py",
+    "parse_verdict": "facts.py",
+    "parse_rework_done": "facts.py",
+    "parse_machine_line": "facts.py",
+    "parse_signer": "facts.py",
+    "parse_block_line": "facts.py",
+    "cross_ref_lint": "facts.py",
+    "parse_done_human": "clerk/clerk_predicates.py",
+    "done_human_authorized": "clerk/clerk_predicates.py",
+    "parse_acceptor_name": "clerk/clerk_predicates.py",
+    "src_issue_number": "clerk/clerk_predicates.py",
+    "ops_linked_numbers": "clerk/ghsource.py",
+    "close_when_pr_refs": "clerk/ghsource.py",
 }
 
 
@@ -204,6 +223,65 @@ class CloseAndSameKindBehaviorTest(unittest.TestCase):
         self.assertEqual(
             teamlib.human_done_entries_from_meta(
                 {"human_done": "坏JSON"}), [])
+
+
+class ClerkCriteriaBehaviorTest(unittest.TestCase):
+    """R4 归位判读行为：动作层只消费结论，判读口径在此钉住。"""
+
+    def test_done_human_parse_and_authorization(self):
+        self.assertEqual(
+            clerk_predicates.parse_done_human("human:亲读 ｜ 备注", "bai7"),
+            ("bai7", "亲读"))
+        self.assertEqual(
+            clerk_predicates.parse_done_human("human:user:亲读", "bai0"),
+            ("user", "亲读"))
+        self.assertIsNone(
+            clerk_predicates.parse_done_human("亲读", "bai7"))
+        self.assertEqual(
+            clerk_predicates.parse_done_human("human:｜x", "bai7"),
+            ("bai7", ""))
+        self.assertTrue(clerk_predicates.done_human_authorized(
+            "user", "bai0"))
+        self.assertFalse(clerk_predicates.done_human_authorized(
+            "user", "bai7"))
+        self.assertTrue(clerk_predicates.user_mention_item("1001:bai3"))
+        self.assertFalse(clerk_predicates.user_mention_item("亲读"))
+
+    def test_acceptor_and_src_number(self):
+        self.assertEqual(clerk_predicates.parse_acceptor_name(
+            "验收人：bai3。池审", "bai1"), "bai3")
+        self.assertEqual(clerk_predicates.parse_acceptor_name(
+            "验收人：pool", "bai1"), "池内认领者")
+        self.assertEqual(clerk_predicates.parse_acceptor_name(
+            "无声明", "bai1"), "bai1")
+        self.assertEqual(clerk_predicates.src_issue_number(
+            "ops-issue-norow-612", "ops-issue-norow-"), 612)
+        self.assertIsNone(clerk_predicates.src_issue_number(
+            "ops-issue-norow-612x", "ops-issue-norow-"))
+        self.assertEqual(clerk_predicates.src_issue_number(
+            "origin-check:muse-ops#612", "origin-check:muse-ops#"), 612)
+
+    def test_text_parse_single_point_behavior(self):
+        self.assertEqual(
+            facts.parse_verdict("[bai1]\n/verdict changes@abc1234 ｜ 改"),
+            {"action": "changes", "sha": "abc1234", "reason": "改"})
+        self.assertIsNone(facts.parse_verdict("> /verdict approve"))
+        self.assertTrue(facts.parse_rework_done("[bai1] 返工交件"))
+        self.assertFalse(facts.parse_rework_done("> 返工交件"))
+        ml = facts.parse_machine_line(
+            "代次：板行 4349 gen=2\n审查者：pool", ["bai8"])
+        self.assertTrue(ml["valid"])
+        self.assertEqual(ml["gen"], "2")
+
+    def test_ops_linked_numbers(self):
+        self.assertEqual(ghsource.ops_linked_numbers(
+            "muse-pings", "t", "Closes by940528-sudo/muse-ops#612"),
+            [612])
+        self.assertEqual(ghsource.ops_linked_numbers(
+            "muse-pings", "ops#612 顺带提及", ""), [])
+        self.assertEqual(ghsource.close_when_pr_refs(
+            "close_when: pr_merged(by940528-sudo/muse-pings#240)"),
+            [("muse-pings", 240)])
 
 
 if __name__ == "__main__":

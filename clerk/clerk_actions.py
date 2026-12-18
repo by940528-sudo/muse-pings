@@ -2,18 +2,23 @@
 """clerk 动作执行（by940528-sudo/muse-ops#313，设计 §9 Phase 5 任务 2）。
 
 plan_* 动作规划（事件+板行快照 -> 计划动作）与 emit/apply_shadow
-执行输出。判读只调 clerk_predicates 谓词库，不在此另写解析口径；
-事件分发在 clerk_routing。
+执行输出。判读只调 clerk_predicates 谓词库与 facts 文本解析单点，
+不在此内嵌正则另写口径（ops#612 R4）；事件分发在 clerk_routing，
+跨仓事实在 xrepos/ghsource，live 写入执行在 iolive。
 """
 
 import json
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import facts  # noqa: E402
 import teamlib  # noqa: E402
+from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
+    clean_body, find_command, has_command, parse_machine_line,
+    parse_signer, parse_verdict,
+)
 import bookkeep  # noqa: E402
 import mech  # noqa: E402
 import iolive  # noqa: E402
@@ -21,10 +26,10 @@ import xrepos  # noqa: E402
 import derive as _derive  # noqa: E402 仓根纯函数核心（sys.path 已含仓根）
 import worldbuild as _worldbuild  # noqa: E402 合同解析唯一实现
 from clerk_predicates import (  # noqa: E402
-    PREFIX, MECH_RE, clean_body, find_command,
-    has_command, parse_verdict, log, jst,
-    _members, parse_machine_line,
-    parse_signer, fmt_duration, parse_ask, parse_blocked,
+    PREFIX, MECH_RE, log, jst,
+    _members, fmt_duration, parse_ask, parse_blocked,
+    parse_done_human, done_human_authorized, user_mention_item,
+    src_issue_number,
     thread_ref, _round_src_key, event_authorized,
     _needs_human_src, _src_already_built, _handoff_srcs, parse_command_signer,
     _cmd_src_key, _cmd_seen, _with_cmd_src, _signer_rows,
@@ -811,18 +816,14 @@ def plan_done_human(ev, rows, now, stamps=None):
     if not signer:
         return [noop(f"/done 未署名 [代号]/Agent: 机读行，身份缺失，"
                      f"不落痕（#{n}）")]
-    m = re.match(r"^human\s*[:：]\s*(.+)$", (rest or "").strip(), re.S)
-    if not m:
+    parsed = parse_done_human(rest, signer)
+    if parsed is None:
         return [noop(f"含 /done 但格式无法解析（须为 `/done human:<事项>`），"
                      f"不落痕（#{n}）")]
-    item_part = re.split(r"[｜|]", m.group(1))[0].strip()
-    who, item = signer, " ".join(item_part.split())
-    wm = re.match(r"^(user|bai\d+)\s*[:：]\s*(.+)$", item)
-    if wm:
-        who, item = wm.group(1), wm.group(2).strip()
+    who, item = parsed
     if not item:
         return [noop(f"/done human: 未附事项，不落痕（#{n}）")]
-    if who != signer and not (who == "user" and signer == "bai0"):
+    if not done_human_authorized(who, signer):
         return [noop(f"/done human:{who}:{item} 署名 {signer} 与事项"
                      f"当事人不符（user 事项由 bai0 转达），不落痕（#{n}）")]
     ref = thread_ref(ev)
@@ -830,7 +831,7 @@ def plan_done_human(ev, rows, now, stamps=None):
     # 用户点名义务完成判据（设计 §2.4 第 5 点）：/done human:<评论id>:<目标>
     # 直接销对应 user-mention 行（src 尾缀即义务 id）；只认本线程、
     # 未 done、owner 为署名者或 pool（pool 行认领后 owner 即认领者）。
-    if re.fullmatch(r"\d+:(?:bai\d+|pool)", item):
+    if user_mention_item(item):
         for r in rows:
             if (r["ref"] == ref and r["state"] != "done"
                     and (r.get("src") or "").startswith("user-mention:")
@@ -2462,10 +2463,9 @@ def plan_ops_issue_coverage(ev, rows, now):
     actions = []
     # 自销：只销本机制未认领行，src 与 ref 双对齐才动。
     for r in rows:
-        m = re.fullmatch(r"ops-issue-norow-(\d+)", r.get("src") or "")
-        if not m or r.get("state") != "ready" or r.get("kind") != "check":
+        n = src_issue_number(r.get("src"), "ops-issue-norow-")
+        if n is None or r.get("state") != "ready" or r.get("kind") != "check":
             continue
-        n = int(m.group(1))
         ref = teamlib.make_ref("muse-ops", n)
         if teamlib.normalize_ref(r.get("ref") or "") != \
                 teamlib.normalize_ref(ref):
@@ -2566,10 +2566,9 @@ def plan_origin_check_scan(ev, rows, now):
     # 补齐/关单销行：只销本机制未认领行，src 与 ref 双对齐才动。
     for r in rows:
         src = r.get("src") or ""
-        m = re.fullmatch(r"origin-check:muse-ops#(\d+)", src)
-        if not m or r.get("state") != "ready" or r.get("kind") != "check":
+        n = src_issue_number(src, "origin-check:muse-ops#")
+        if n is None or r.get("state") != "ready" or r.get("kind") != "check":
             continue
-        n = int(m.group(1))
         if teamlib.make_ref("muse-ops", n) != r.get("ref"):
             continue  # src 与 ref 对不上：判不准，不动
         issue = issues.get(n)
@@ -2944,9 +2943,9 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     prop_rows = {}
     for r in rows:
         if teamlib.is_b_proposal_row(r) and r.get("state") in ("ready", "doing"):
-            m = re.fullmatch(r"b-proposal-(\d+)", str(r.get("src")))
-            if m:
-                prop_rows.setdefault(int(m.group(1)), r)
+            n = src_issue_number(r.get("src"), "b-proposal-")
+            if n is not None:
+                prop_rows.setdefault(n, r)
     ensured = set()  # 本轮已计划落行/留痕的单号（防回填与新提议叠行）
 
     def ensure_proposal_row(n, rule, evidence):

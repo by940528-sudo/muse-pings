@@ -41,6 +41,32 @@ def linked_issue_numbers(body):
     return list(dict.fromkeys(nums))
 
 
+def ops_linked_numbers(repo, title, body):
+    """已合入 PR -> 显式关联的 muse-ops 单号（ops#305：文本
+    关联已删）：只认 Closes/Fixes/Resolves by940528-sudo/
+    muse-ops#N 全称与行首「关联：by940528-sudo/muse-ops#N」；
+    muse-ops 本仓 PR 另走 linked_issue_numbers（Closes／机读行
+    同仓口径）。标题/正文顺带提 ops#N 不算关联。事实提取单点
+    在此（ops#612 R4），xrepos 只消费结论。"""
+    text = f"{title or ''}\n{body or ''}"
+    nums = [int(x) for x in re.findall(
+        r"(?i)\b(?:closes|fixes|resolves)\s+"
+        r"by940528-sudo/muse-ops#(\d+)", text)]
+    nums += [int(x) for x in re.findall(
+        r"(?m)^关联\s*[:：]\s*by940528-sudo/muse-ops#(\d+)\s*$",
+        text)]
+    if repo == "muse-ops":
+        nums += linked_issue_numbers(text)
+    return list(dict.fromkeys(nums))
+
+
+def close_when_pr_refs(body):
+    """单据正文 close_when 机读头点名的 PR -> [(仓短名, 号)]。
+    事实提取单点在此（ops#612 R4），xrepos 只消费结论。"""
+    return [(repo, int(num)) for repo, num in re.findall(
+        r"pr_merged\(by940528-sudo/([\w-]+)#(\d+)", body or "")]
+
+
 class GhSource:
     """只读事件源。api 为 (method, repo_full, path) -> (status, data)。"""
 

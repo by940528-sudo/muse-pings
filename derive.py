@@ -208,7 +208,7 @@ def rework_done_signal(pr, verdict):
     当前头 changes verdict 之后、作者本人留带返工完成标记的
     评论且头未变（verdict 绑当前头由 current_verdict 保证，
     本函数只核信号面）。标记判读唯一入口
-    clerk.parse_rework_done（标记集与文员返工交件门共用），
+    facts.parse_rework_done（标记集与文员返工交件门共用），
     事实面 rework_done [{by, at}] 由 worldio/ghread 同批评论
     补取。成立返回最早一条合格信号 entry（排队时刻以它计、
     作者重复回执不刷新义务），否则 None：非作者回执、回执
