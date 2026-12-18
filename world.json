@@ -66,18 +66,18 @@
    "id": 4098,
    "kind": "review",
    "lease_until": 1797565890,
-   "meta": "claimed_at=1797562290;dispatched=1797562333;obligation=78a1ad22a8f5;obligation_head=b78e1fbe066229ad326a9552c57c228abda084b8;presentation=targeted",
+   "meta": "claimed_at=1797562290;dispatched=1797562333;done_at=1797562552;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%234098%20%2Fverdict%20approve%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;obligation=78a1ad22a8f5;obligation_head=b78e1fbe066229ad326a9552c57c228abda084b8;presentation=targeted;verdict=approve;verdict_by=bai4",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai4",
    "ref": "pings#213",
    "src": "derive-review-pings-213",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#213 派生评审认领",
-   "updated": 1797562333,
+   "updated": 1797562552,
    "wo": ""
   }
  ],
- "content_hash": "ea66c02b527c757fd8c0f33065d316b93aa31db93b0e2c1d143df4994debe950",
+ "content_hash": "6dbba9d13dc7c92b70b175f801160342760bbd126de51ec916fa39ecb629311f",
  "degraded": [],
  "facts": {
   "branches": [
@@ -4837,6 +4837,12 @@
     "branch": "work/bai6/trpg329-contract-followup",
     "head_pushed_at": "2026-12-12T10:32:25Z",
     "head_sha": "0ad198d637c03039ef8db61fbad28ca385cd6dbb",
+    "repo": "by940528-sudo/muse-trpg"
+   },
+   {
+    "branch": "work/bai7/ops-567-template-gender",
+    "head_pushed_at": "2026-12-18T02:55:20Z",
+    "head_sha": "1176917917b30d5de801ff968a04e7ea8dcf9286",
     "repo": "by940528-sudo/muse-trpg"
    },
    {
@@ -28179,63 +28185,22 @@
      "ghread.py",
      "team"
     ],
-    "checks": [
-     {
-      "at": "2026-12-18T02:47:32Z",
-      "conclusion": "success",
-      "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
-      "id": 154858798299,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50212026974/job/154858798299"
-     },
-     {
-      "at": "2026-12-18T02:47:19Z",
-      "conclusion": "success",
-      "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
-      "id": 154858758864,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50212026943/job/154858758864"
-     },
-     {
-      "at": "2026-12-18T02:47:03Z",
-      "conclusion": "success",
-      "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
-      "id": 154858609378,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50211997842/job/154858609378"
-     },
-     {
-      "at": "2026-12-18T02:46:57Z",
-      "conclusion": "success",
-      "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
-      "id": 154858543980,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50211997815/job/154858543980"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
+    "checks_head_sha": "",
     "created_at": "2026-12-18T02:17:49Z",
     "head_branch": "work/bai8/4083-merge-machine-line",
     "head_pushed_at": "2026-12-18T02:46:21Z",
     "head_pusher": "bai8",
     "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-18T02:53:54Z",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-18T02:55:48Z",
+    "merged_at": "2026-12-18T02:55:46Z",
     "number": 213,
     "repo": "by940528-sudo/muse-pings",
-    "state": "open",
+    "state": "closed",
     "title": "[bai8] 合入正门防绕：缺机读行 team merge 硬拦提示补行+/verdict（板行4083，by940528-sudo/muse-ops#563）",
-    "updated_at": "2026-12-18T02:53:54Z",
+    "updated_at": "2026-12-18T02:55:48Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/213",
     "verdicts": [
      {
@@ -28243,6 +28208,12 @@
       "by": "bai4",
       "head_sha": "138160b5",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-18T02:55:31Z",
+      "by": "bai4",
+      "head_sha": "b78e1fbe",
+      "value": "approve"
      }
     ]
    },
@@ -34322,11 +34293,70 @@
     "updated_at": "2026-12-18T02:49:22Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/418",
     "verdicts": []
+   },
+   {
+    "author": "bai7",
+    "base_ref": "dev",
+    "body": "Agent: bai7\n审查者：pool\n代次：板行 4097 gen=2（owner=bai7）\n关联：by940528-sudo/muse-ops#567\n\n## 背景\n\nby940528-sudo/muse-ops#567 三件：魔塔学徒 32 改 18 岁；全部 22 个模板删性别、模板卡随之去掉性别项；开新局区初始设定框下方加性别按钮（男/女，默认男），选中值建档时写进该存档初始设定、与玩家手填并存。目标分支 dev，一个 PR。「妓女」模板名字本单不动。\n\n## 依据\n\n- 单据正文（无评论）；动手前读回板行 4097：owner=bai7、state=doing、gen=2、holder=bai7/9039a1c78b473c77，与派工一致。\n- muse-exp 检索（无克隆，经 GitHub code search）：`gender` 无命中；`模板` 命中 17 条，含 EXP-0012（展示值由同一事实生成——模板卡筹码改由去性别后的模板事实生成，不手工拼）。另按 INDEX 路由参考 EXP-0004（字段须有消费者——性别新来源只留初始设定/主角骨架两个消费者）、EXP-0011（检查断言钉行为——新增校验钉「主角行不得以性别开头」行为）、EXP-0005（宣布前读回——PR 建后读回核对）。\n\n## 做了什么\n\n- 模板（22 个＋说明.md）：主角行删性别首项（如「女，魔族，名叫…」→「魔族，名叫…」）；魔塔学徒文件头年龄与主角行 32→18（成人身份 ≥18 仍合规）；说明.md 补口径。`validateTemplate` 新增机械校验：主角行以男/女开头即报错，防性别回潮。\n- 消费方清理：`parseTemplateFacts` 不再解析 gender（主角行格式改为「种族，名叫…，开局 N 岁」）；服务端/客户端 `TemplateInfo` 删 gender，模板卡筹码只剩种族/年龄；`convert-templates.ts` 不再把种子性别写回模板；开局提示（prompts.ts）写明性别在初始设定末尾、按玩家选择立主角。\n- 性别按钮与落盘：开新局区初始设定输入框下方加「主角性别 男/女」切换按钮（默认男，aria-pressed 标选中）；`POST /api/saves/open` 新增 `gender`（缺省男，非男/女报错且不留半成品存档）；建档时选中值写进 `初始设定.md` 正文末尾一行「主角性别：X。」，玩家手填原文在前、不覆盖，没手填则占位句＋性别行；同时落 `主角.md` 骨架文件头 `性别:`（种族/年龄仍取模板）。\n- 派生口径：开局气泡/pending 剥掉末尾性别行，只展示玩家手填原文（没手填仍为 null）；`/hero` 性别优先文件头，作者覆写丢了时回退读初始设定性别行（种族/年龄仍回退模板主角行），主角卡性别筹码保留——那是存档主角的性别，不是模板的。\n\n## 证据\n\n- 本地全量测试（game/，bun test）：245 pass / 0 fail（22 文件），含新增/更新断言：模板性别首项被拒、默认男性别行与原文并存、选女落初始设定与主角骨架、性别选值不合法报错不留档、模板列表不带 gender、/hero 性别回退初始设定、气泡不冒充手填原文。\n- 客户端 App.tsx/api.ts 经 bun build 打包通过（语法层）；服务端 typecheck 本机缺 @types/bun 未跑通（环境缺依赖，非代码报错），请审查/CI 侧确认。\n- 推送前核 dev 头仍为 d0fee5f6（与施工基线一致）。\n\n## 未决点\n\n- 空间转发版客户端（client/api.ts 文件头警告的空间侧副本）不在本仓，性别按钮与 gender 字段需空间侧同步时一并带上，否则手机端开新局不带 gender、服务端按默认男处理——请审查者确认同步归属。\n- CLI `open` 未加性别参数，走默认男；如需 CLI 可选女另开小单。\n",
+    "changed_files": [
+     "game/client/src/App.tsx",
+     "game/client/src/api.ts",
+     "game/content/templates/吟游诗人.md",
+     "game/content/templates/商人.md",
+     "game/content/templates/商会少爷.md",
+     "game/content/templates/国王.md",
+     "game/content/templates/圣女.md",
+     "game/content/templates/地下向导.md",
+     "game/content/templates/妓女.md",
+     "game/content/templates/学校新生.md",
+     "game/content/templates/归来冒险者.md",
+     "game/content/templates/暗杀者.md",
+     "game/content/templates/机关铁匠学徒.md",
+     "game/content/templates/精灵守林人.md",
+     "game/content/templates/街头盗贼.md",
+     "game/content/templates/见习水手.md",
+     "game/content/templates/说明.md",
+     "game/content/templates/转生者.md",
+     "game/content/templates/边境猎户.md",
+     "game/content/templates/退役佣兵.md",
+     "game/content/templates/部族青年.md",
+     "game/content/templates/骑士团侍从.md",
+     "game/content/templates/魔塔学徒.md",
+     "game/content/templates/魔族主和派使节.md",
+     "game/content/templates/魔族战争派将军.md",
+     "game/scripts/convert-templates.ts",
+     "game/src/api.test.ts",
+     "game/src/api.ts",
+     "game/src/http.ts",
+     "game/src/opening.test.ts",
+     "game/src/opening.ts",
+     "game/src/prompts.ts",
+     "game/src/templates.test.ts",
+     "game/src/templates.ts"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "1176917917b30d5de801ff968a04e7ea8dcf9286",
+    "created_at": "2026-12-18T02:55:48Z",
+    "head_branch": "work/bai7/ops-567-template-gender",
+    "head_pushed_at": "2026-12-18T02:55:20Z",
+    "head_pusher": "bai7",
+    "head_sha": "1176917917b30d5de801ff968a04e7ea8dcf9286",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 419,
+    "repo": "by940528-sudo/muse-trpg",
+    "state": "open",
+    "title": "[bai7] 模板去性别＋开局性别按钮（默认男）；魔塔学徒改 18 岁 (ops#567)",
+    "updated_at": "2026-12-18T02:55:48Z",
+    "url": "https://github.com/by940528-sudo/muse-trpg/pull/419",
+    "verdicts": []
    }
   ]
  },
- "generated_at": 1797562453,
- "generated_at_iso": "2026-12-18T02:54:13Z",
+ "generated_at": 1797562566,
+ "generated_at_iso": "2026-12-18T02:56:06Z",
  "heartbeats": {
   "bai0": {
    "at": 1797560511,
@@ -34425,12 +34455,12 @@
    "used_pct": 73
   },
   "bai5": {
-   "at": 1797561618,
+   "at": 1797562520,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4425,
+   "quota_rem": 4144,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v81",
@@ -34461,12 +34491,12 @@
    "used_pct": 93
   },
   "bai8": {
-   "at": 1797561581,
+   "at": 1797562483,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4432,
+   "quota_rem": 4183,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v81",
@@ -34487,7 +34517,7 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
+   "check-runs": 1,
    "comments": 2,
    "commits": 2,
    "contents": 7,
@@ -34499,25 +34529,24 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 7,
+   "by940528-sudo/muse-pings": 6,
    "by940528-sudo/muse-trpg": 7
   },
   "by_status": {
-   "200": 17,
+   "200": 16,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 3,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 3968,
+  "elapsed_ms": 3469,
   "errors": 0,
-  "total": 23
+  "total": 22
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-trpg": 1,
@@ -34541,12 +34570,12 @@
    "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797562457.3140419,
-  "interval_start": 1797562453.7619236,
-  "last_remaining": 3887,
-  "last_reset": 1797563193,
-  "last_used": 1113,
-  "total": 23
+  "interval_end": 1797562569.9383402,
+  "interval_start": 1797562566.850819,
+  "last_remaining": 4120,
+  "last_reset": 1797562726,
+  "last_used": 880,
+  "total": 22
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34569,11 +34598,6 @@
      "ref": "#4097",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#4098",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -34587,18 +34611,18 @@
    "auto_close_mode": "A",
    "by_kind": {
     "re-review": 1,
-    "work": 4
+    "review": 1,
+    "work": 3
    },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai4": 1,
     "bai6": 1,
     "bai7": 1
    },
    "obligations": 5,
-   "pool": 0,
+   "pool": 1,
    "proposals": {},
    "suspended": 1
   },
@@ -34610,35 +34634,47 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "bf9bd7dff29afc7a9659d3c5d8e588aa9e6f79988376c02c2214cc99e864c76f",
+ "shadow_hash": "0886bacbf6f15a914050d824dd6aa02f6f8f87c0047534fa28a565fc79c7a09c",
  "shadow_state": {
-  "48857c378e45": {
-   "absent": 1,
+  "0e55d21462ca": {
+   "absent": 0,
    "obligation": {
-    "assignee": "bai12",
-    "command": "在办行续做",
-    "created_at": 1797562078.0,
-    "evidence": "[游戏] 存档页回退只关页不退出空间（内容见单子正文）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "48857c378e45",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-trpg#419 认领后先留接审、审当前头",
+    "created_at": 1797562548.0,
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai7"
+    ],
+    "expand_at": 1797564348,
+    "head_pushed_at": 1797562520.0,
+    "head_sha": "1176917917b30d5de801ff968a04e7ea8dcf9286",
+    "id": "0e55d21462ca",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/419",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai8",
+     "bai9"
+    ],
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "4096",
-     "type": "board"
+     "ref": "by940528-sudo/muse-trpg#419",
+     "type": "pr"
     }
    },
-   "shown": true,
-   "streak": 3
+   "shown": false,
+   "streak": 1
   },
   "78a1ad22a8f5": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai4",
     "claimed_row": 4098,
@@ -34688,7 +34724,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "b4b208807d8c": {
    "absent": 0,
@@ -34711,10 +34747,10 @@
     "presented_to": [
      "bai2",
      "bai3",
+     "bai4",
      "bai5",
      "bai8",
-     "bai9",
-     "bai10"
+     "bai9"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -34724,8 +34760,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -34750,7 +34786,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   },
   "e377b30130e9": {
    "absent": 0,
@@ -34775,7 +34811,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   }
  },
  "version": 1,
@@ -34785,7 +34821,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T02:51:56Z",
-  "by940528-sudo/muse-pings": "2026-12-18T02:53:54Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T02:49:22Z"
+  "by940528-sudo/muse-pings": "2026-12-18T02:55:48Z",
+  "by940528-sudo/muse-trpg": "2026-12-18T02:55:48Z"
  }
 }
