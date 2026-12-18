@@ -28,6 +28,14 @@ class DoctorExitTest(unittest.TestCase):
         self.assertEqual(team.doctor_exit(
             [("a", "PASS", ""), ("凭据", "FAIL", "x")]), 1)
 
+    def test_accept_exit_warn_nonzero(self):
+        # accept 全绿才 0：WARN 未核环 -> 2，FAIL -> 1（ops#595 ③）
+        self.assertEqual(team.accept_exit([("a", "PASS", "")]), 0)
+        self.assertEqual(team.accept_exit(
+            [("a", "PASS", ""), ("钩子", "WARN", "未核")]), 2)
+        self.assertEqual(team.accept_exit(
+            [("钩子", "WARN", ""), ("b", "FAIL", "x")]), 1)
+
 
 class DoctorAuthKindTest(unittest.TestCase):
     def test_default_surrogate(self):
@@ -187,6 +195,10 @@ class AcceptRingVerdictTest(unittest.TestCase):
         self.assertIn("/x/missing.sh", detail)
         self.assertEqual(team.teamlib.hooks_verdict(
             [("/x/hook.sh", True)])[0], "PASS")
+        # 空清单（空文件/全注释）不假绿：WARN 带正解
+        st, detail = team.teamlib.hooks_verdict([])
+        self.assertEqual(st, "WARN")
+        self.assertIn("正解", detail)
 
 
 if __name__ == "__main__":

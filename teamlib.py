@@ -905,6 +905,11 @@ def hooks_verdict(entries):
                         "本机应装钩子脚本路径逐行写进文件并设 "
                         "TEAM_HOOKS_MANIFEST=<路径> 后重跑 "
                         "doctor/accept）")
+    if not entries:
+        return "WARN", ("钩子清单为空（空文件/全注释），无法核钩子在位"
+                        "（正解：把本机应装钩子脚本路径逐行写进 "
+                        "TEAM_HOOKS_MANIFEST 指向的文件后重跑 "
+                        "doctor/accept）")
     bad = [p for p, ok in entries if not ok]
     if bad:
         return "FAIL", (f"钩子缺失/不可执行：{'、'.join(bad)}"
