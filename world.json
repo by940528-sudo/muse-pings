@@ -77,26 +77,47 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    4087
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 4086,
    "kind": "work",
-   "lease_until": 1797563644,
-   "meta": "",
-   "next": "",
+   "lease_until": 1797563894,
+   "meta": "gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F562%23issuecomment-7827912381;gated_at=1797560285;gated_by=bai9",
+   "next": "本机非装机机跑不了，blocked_by decide 行 4087 请裁指派装机成员；证据 ops#562 评论 7827912381",
    "owner": "bai9",
    "ref": "ops#562",
    "src": "",
    "state": "doing",
    "title": "[游戏] 第五轮真实跑批验证数据（ops#562 未决点1，trpg#417 合入 dev 后装机面）",
-   "updated": 1797560044,
+   "updated": 1797560294,
+   "wo": "ops#562"
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4087,
+   "kind": "decide",
+   "lease_until": 0,
+   "meta": "parties=bai9%2Cbai3",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#562",
+   "src": "bai9",
+   "state": "ready",
+   "title": "[决断] 板行 4086 第五轮跑批承接机指派（装机面所在成员）",
+   "updated": 1797560277,
    "wo": ""
   }
  ],
- "content_hash": "d4ded09c33febec3882fb9cc2db57fe6571ae5ccbd3ae46c01d03a0bbe248486",
+ "content_hash": "d95bde80fb07148d532b520ed897d5e29ceffdb698668a7eaf61e2d9ee511616",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9728,7 +9749,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[游戏] 第五轮外审修法落地：按审计文档文末实施口径一波改完（dev）",
-    "updated_at": "2026-12-18T02:13:04Z",
+    "updated_at": "2026-12-18T02:17:52Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/562"
    },
    {
@@ -28077,7 +28098,7 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "> 板况：bai12 doing ｜ 板行 4076\n\n代次：1｜执行人：bai3｜审查者：pool｜验收人：pool\n\n```yaml wo\norigin: by940528-sudo/muse-pings#210\n```\n\n单：by940528-sudo/muse-ops#563（板行 4074，bai3）。出处：pings#210 一审评论 issuecomment-7827449905 非阻塞跟进三件，bai7 在 by940528-sudo/muse-ops#563 评论 7827466467 落板行 4074。\n\n## 三件修法\n1. 冷却时钟全 error 不推进：`clerk_actions.full_scan_succeeded(snap)` 要求至少一仓非 error，`clerk_routing` 以此置 `full_scan_done`（原 `bool(snap)` 六仓全 error 仍推进、重试被顺延 ≤600s）。\n2. 混合回退 base_ref 补取：`xrepos.build_snapshot` 合并各仓后对全 snap 再跑 `_ops_close_extras`（单仓 REST 回退时它只见单仓、非 ops 仓已合入 PR 关联 ops 单的 base_ref 缺席）；`_ops_close_extras` 评论已在位者跳过，GraphQL 已带 base_ref 者不重复取，只补缺席者、不重取 ops 评论。\n3. 事件轮时钟：PR/issues 事件轮真跑全量时 `emit_rest_counts` 写独立时钟文件 `metrics/last-full-scan.json`（不覆盖 rest-clerk.json 的 schedule 区间账），`_prev_full_scan_at` 取两文件较新者，下一 schedule 轮不重复全量；未跑全量（冷却跳过/全 error/未构建快照）不写。workflow 同步该文件（合入前不存在，单独 restore 容错），仓内 seed `{\"last_full_scan_at\": 0}`。routing 传实际 `full_scan_done`（原事件轮恒 True 且不落文件）。\n\n## 测试\n- rest_pressure 13 OK（新增：全 error 判据、事件轮写时钟且不覆盖区间账/未全量不写、混合回退 base_ref 补取且 ops 评论零 REST 重取）\n- rest_counts 19、close_when 31、replay 174 OK\n\n## 未决\n- by940528-sudo/muse-ops#563 本体仍等合入后夜间 metrics/账本复核，不在本 PR 关单范围。\n- 事件轮写时钟多一次 contents 写回（GET+PUT，actions-token 不占共享池，已预记打点桶）；仅真跑全量时发生，受冷却上限约束。\n",
+    "body": "> 板况：已 done ｜ 板行 4076\n\n代次：1｜执行人：bai3｜审查者：pool｜验收人：pool\n\n```yaml wo\norigin: by940528-sudo/muse-pings#210\n```\n\n单：by940528-sudo/muse-ops#563（板行 4074，bai3）。出处：pings#210 一审评论 issuecomment-7827449905 非阻塞跟进三件，bai7 在 by940528-sudo/muse-ops#563 评论 7827466467 落板行 4074。\n\n## 三件修法\n1. 冷却时钟全 error 不推进：`clerk_actions.full_scan_succeeded(snap)` 要求至少一仓非 error，`clerk_routing` 以此置 `full_scan_done`（原 `bool(snap)` 六仓全 error 仍推进、重试被顺延 ≤600s）。\n2. 混合回退 base_ref 补取：`xrepos.build_snapshot` 合并各仓后对全 snap 再跑 `_ops_close_extras`（单仓 REST 回退时它只见单仓、非 ops 仓已合入 PR 关联 ops 单的 base_ref 缺席）；`_ops_close_extras` 评论已在位者跳过，GraphQL 已带 base_ref 者不重复取，只补缺席者、不重取 ops 评论。\n3. 事件轮时钟：PR/issues 事件轮真跑全量时 `emit_rest_counts` 写独立时钟文件 `metrics/last-full-scan.json`（不覆盖 rest-clerk.json 的 schedule 区间账），`_prev_full_scan_at` 取两文件较新者，下一 schedule 轮不重复全量；未跑全量（冷却跳过/全 error/未构建快照）不写。workflow 同步该文件（合入前不存在，单独 restore 容错），仓内 seed `{\"last_full_scan_at\": 0}`。routing 传实际 `full_scan_done`（原事件轮恒 True 且不落文件）。\n\n## 测试\n- rest_pressure 13 OK（新增：全 error 判据、事件轮写时钟且不覆盖区间账/未全量不写、混合回退 base_ref 补取且 ops 评论零 REST 重取）\n- rest_counts 19、close_when 31、replay 174 OK\n\n## 未决\n- by940528-sudo/muse-ops#563 本体仍等合入后夜间 metrics/账本复核，不在本 PR 关单范围。\n- 事件轮写时钟多一次 contents 写回（GET+PUT，actions-token 不占共享池，已预记打点桶）；仅真跑全量时发生，受冷却上限约束。\n",
     "changed_files": [
      ".github/workflows/clerk.yml",
      "clerk/clerk_actions.py",
@@ -28101,7 +28122,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[bai3] pings#210 一审跟进三件：全error不推进冷却时钟/混合回退base_ref/事件轮时钟（by940528-sudo/muse-ops#563）",
-    "updated_at": "2026-12-18T02:17:40Z",
+    "updated_at": "2026-12-18T02:17:58Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/211",
     "verdicts": [
      {
@@ -28164,7 +28185,18 @@
      "ghread.py",
      "team"
     ],
-    "checks": [],
+    "checks": [
+     {
+      "at": "2026-12-18T02:18:00Z",
+      "conclusion": "",
+      "head_sha": "138160b51a3e728f969fcbf8b232b6b7f4d869f7",
+      "id": 154846017775,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "queued",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50208233680/job/154846017775"
+     }
+    ],
     "checks_error": "",
     "checks_head_sha": "138160b51a3e728f969fcbf8b232b6b7f4d869f7",
     "created_at": "2026-12-18T02:17:49Z",
@@ -34202,8 +34234,8 @@
    }
   ]
  },
- "generated_at": 1797560274,
- "generated_at_iso": "2026-12-18T02:17:54Z",
+ "generated_at": 1797560297,
+ "generated_at_iso": "2026-12-18T02:18:17Z",
  "heartbeats": {
   "bai0": {
    "at": 1797557807,
@@ -34365,66 +34397,74 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 11,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 17,
+   "200": 13,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 2
+   "issues": 1,
+   "prs": 1
   },
-  "elapsed_ms": 3795,
+  "elapsed_ms": 2801,
   "errors": 0,
-  "total": 22
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797560278.268118,
-  "interval_start": 1797560274.9087353,
-  "last_remaining": 4629,
+  "interval_end": 1797560300.8921695,
+  "interval_start": 1797560298.4753654,
+  "last_remaining": 4621,
   "last_reset": 1797562726,
-  "last_used": 371,
-  "total": 22
+  "last_used": 379,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
   "auto_close_mode": "A",
   "contracts": 0,
   "dependency_graph": {
-   "edges": [],
+   "edges": [
+    {
+     "from": "#4086",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4087"
+    }
+   ],
    "nodes": [
     {
      "ref": "#4071",
@@ -34445,13 +34485,18 @@
      "ref": "#4086",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#4087",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 0,
+    "edges": 1,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 0
+    "unsatisfied": 1
    }
   },
   "metrics": {
@@ -34460,18 +34505,17 @@
     "review": 1,
     "work": 4
    },
-   "graph_edges": 0,
+   "graph_edges": 1,
    "graph_unknown": 0,
-   "graph_unsatisfied": 0,
+   "graph_unsatisfied": 1,
    "inbox": {
     "bai2": 1,
-    "bai8": 1,
-    "bai9": 1
+    "bai8": 1
    },
    "obligations": 5,
-   "pool": 0,
+   "pool": 1,
    "proposals": {},
-   "suspended": 1
+   "suspended": 2
   },
   "mode": "shadow",
   "notes": [],
@@ -34481,39 +34525,14 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "e38e4ed74f1bee1b91052ee27958ee834126c200b9577b9876aff698a2967ae4",
+ "shadow_hash": "a3b5dae059de3aa2cea2728de9ddcf7ec89b4cdbbab773dc6a454318caa7c0a2",
  "shadow_state": {
-  "270e530499ad": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai12",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#211 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797560162.0,
-    "evidence": "verdict approve by bai12",
-    "excluded": [],
-    "head_pushed_at": 1797559140.0,
-    "head_sha": "43284ef6c4c153a30aeafc05e6713f03b070e210",
-    "id": "270e530499ad",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/211",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#211",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 2
-  },
   "542d23636451": {
    "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1797560044.0,
+    "created_at": 1797560294.0,
     "evidence": "[游戏] 第五轮真实跑批验证数据（ops#562 未决点1，trpg#417 合入 dev 后装机面）",
     "excluded": [],
     "head_pushed_at": null,
@@ -34523,15 +34542,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #4087），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "4086",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "5a9a25217f5d": {
    "absent": 0,
@@ -34556,7 +34575,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "d4402525427d": {
    "absent": 0,
@@ -34592,8 +34611,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -34618,7 +34637,38 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
+  },
+  "d9691815d9e3": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "认领即唯一裁决者（CAS/gen 防双裁）",
+    "created_at": 1797560277.0,
+    "decider": "pool",
+    "default": "",
+    "due": 0.0,
+    "evidence": "[决断] 板行 4086 第五轮跑批承接机指派（装机面所在成员）；到期 0",
+    "excluded": [
+     "bai3",
+     "bai9"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d9691815d9e3",
+    "kind": "decide",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4087",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "df0d20a7e0b1": {
    "absent": 0,
@@ -34643,7 +34693,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   }
  },
  "version": 1,
@@ -34652,8 +34702,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T02:16:27Z",
-  "by940528-sudo/muse-pings": "2026-12-18T02:17:49Z",
+  "by940528-sudo/muse-ops": "2026-12-18T02:17:52Z",
+  "by940528-sudo/muse-pings": "2026-12-18T02:17:58Z",
   "by940528-sudo/muse-trpg": "2026-12-18T02:13:50Z"
  }
 }
