@@ -377,6 +377,28 @@ class GitReadPublishTest(unittest.TestCase):
         self.assertEqual(beats["bai1"]["at"], 1797100000)
         self.assertEqual(beats["bai1"]["used_pct"], 2)
 
+    def test_read_archived_board_subset_by_open_refs(self):
+        # 板行 4456：归档子集只带 open 单名下行，供 derive
+        # 待关判读；已关/无关单归档行不进快照。
+        os.makedirs(os.path.join(self.root, "board-archive"))
+        for rid, ref in ((4348, "ops#611"), (4349, "ops#999")):
+            row = {"id": rid, "owner": "bai8", "state": "done",
+                   "blocked_by": [], "lease_until": 0, "gen": 2,
+                   "ref": ref, "title": "归档行",
+                   "updated": 1797100000, "kind": "work",
+                   "src": "", "due": 0, "holder": "", "meta": "",
+                   "branch": "", "next": "", "wo": ""}
+            with open(os.path.join(
+                    self.root, "board-archive", f"{rid}.tsv"),
+                    "w") as f:
+                f.write(teamlib.dump_row(row))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "archive")
+        rows, deg = worldio.read_archived_board_git(
+            self.root, {"ops#611"}, ref="main")
+        self.assertEqual(deg, [])
+        self.assertEqual([r["id"] for r in rows], [4348])
+
     def snapshot(self, title="IO 适配层"):
         rows, _ = worldio.read_board_git(self.root, ref="main",
                                          fetch=False)

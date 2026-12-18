@@ -859,6 +859,34 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     return rows, degraded
 
 
+def read_archived_board_git(repo_root, open_refs, ref="origin/main",
+                            runner=None):
+    """git 读归档板子集：board-archive/*.tsv 中 ref 指向
+    open_refs（规范化短称集，如 ops#611）的行。待关判据
+    （derive.pending_close_verdicts）必要一半是归档行
+    （done 即归档、活板不留 done 行，板行 4456）：派生面
+    work 待关抑制与面板 pending_close 共用本子集，不把
+    归档全集塞进快照。调用方 assemble_snapshot 已 fetch，
+    本函数不重复 fetch。返回 (rows, degraded)；坏行进
+    degraded 不炸全板。"""
+    run = runner or _git_runner(repo_root)
+    degraded = []
+    files = _read_tree_files(run, ref, "board-archive/",
+                             degraded, "归档板")
+    rows = []
+    for path in sorted(files):
+        if not path.endswith(".tsv"):
+            continue
+        parsed, bad = facts.parse_board_checked(files[path])
+        for r in parsed:
+            if facts.normalize_ref(r.get("ref") or "") in open_refs:
+                rows.append(r)
+        for line in bad:
+            degraded.append(f"归档板坏行 {path}: {line[:80]}")
+    rows.sort(key=lambda r: r["id"])
+    return rows, degraded
+
+
 def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
     """git 读心跳戳：stamps 孤儿分支 stamps/*.txt，facts 解析。
     返回 (heartbeats, degraded)，heartbeats 形状
@@ -902,8 +930,8 @@ def content_hash(snapshot):
     """快照内容哈希：只算事实面，易变字段（generated_at/rest）
     不进哈希——事实未变则哈希恒等，发布去重据此判。"""
     core = {k: snapshot.get(k) for k in
-            ("version", "facts", "board", "heartbeats",
-             "watermarks", "degraded")}
+            ("version", "facts", "board", "board_archived",
+             "heartbeats", "watermarks", "degraded")}
     return hashlib.sha256(canonical_json(core).encode()).hexdigest()
 
 
@@ -919,10 +947,21 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     if repo_root:
         board, deg = read_board_git(repo_root, fetch=git_fetch)
         degraded += deg
+        # 归档子集（板行 4456）：只带 open 单名下归档行，
+        # 供 derive 待关判读（work 派生抑制/面板标待关）；
+        # 已关单归档行不进快照，claim 面现查本地归档全集。
+        open_refs = {
+            facts.normalize_ref(
+                f"{i.get('repo')}#{i.get('number')}")
+            for i in got["facts"].get("issues") or []
+            if i.get("state") == "open"}
+        board_archived, deg = read_archived_board_git(
+            repo_root, open_refs)
+        degraded += deg
         heartbeats, deg = read_stamps_git(repo_root, fetch=git_fetch)
         degraded += deg
     else:
-        board, heartbeats = [], {}
+        board, board_archived, heartbeats = [], [], {}
         degraded.append("未给 repo_root：板/戳未读（git 面跳过）")
     # verdict 板行号线索反查 owner 补齐 by（muse-ops#500 裁定
     # 四第三顺位，owner 以活板为准）；查不到保持未知并出声。
@@ -967,7 +1006,8 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     snap = {"version": SNAPSHOT_VERSION, "generated_at": now,
             "generated_at_iso": _iso(now),
             "watermarks": got["watermarks"], "facts": got["facts"],
-            "board": board, "heartbeats": heartbeats,
+            "board": board, "board_archived": board_archived,
+            "heartbeats": heartbeats,
             "degraded": degraded, "rest": got["rest"]}
     snap["content_hash"] = content_hash(snap)
     # 新鲜度三元组与快照标识随快照发布（ops#589）：消费方

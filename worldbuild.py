@@ -256,7 +256,10 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         snapshot["facts"], snapshot.get("board") or [], contracts,
         heartbeats_for_derive(snapshot.get("heartbeats")), now,
         prev=prev_state, auto_close_mode=mode,
-        proposal_records=proposal_records)
+        proposal_records=proposal_records,
+        # 归档子集注入待关判读（板行 4456）：存量快照无此
+        # 键时退活板面，claim 面现查归档全集兜底。
+        archived_rows=snapshot.get("board_archived") or [])
     # stale-lease 影子留档（ops#309 板行 2356）：shadow_since 缺省
     # 取快照自带或本轮 now 起算；would-return 动作与 degraded
     # 义务逐轮留档。auto_enabled 必须反映执行面真实开关——与
@@ -303,10 +306,11 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         # 依赖图呈现（§9 行为回归）：needs 链＋blocked_by 边与
         # 满足态随 world 快照发布，不派生总单汇总义务
         "dependency_graph": result.get("dependency_graph") or {},
-        # 待关判据（ops#574）：derive.pending_close_verdicts
-        # 单点推导随 world 快照发布，面板读本字段标「待关」，
-        # 与文员直关同一份判据；活板面推导，归档全集以文员
-        # 面为准（见 derive.derive 返回处注）。
+        # 待关判据（ops#574，板行 4456 补归档子集）：
+        # derive.pending_close_verdicts 单点推导随 world
+        # 快照发布，面板读本字段标「待关」，与文员直关同一
+        # 份判据；归档面为 open 单子集（board_archived），
+        # 文员面带归档全集。
         "pending_close": result.get("pending_close") or {},
         "auto_close_mode": mode,
         "proposals": result["proposals"],
