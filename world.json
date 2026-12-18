@@ -4,25 +4,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
-   "id": 4065,
-   "kind": "review",
-   "lease_until": 0,
-   "meta": "claimed_at=1797555624;dispatched=1797555644;obligation=7369fd54fc0b;obligation_head=6c9c984a57f6b9c3195ca6a4f0e0be2e5092f26f;presentation=targeted;rounds=1;rounds_src=c7826586739%3D1",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai7",
-   "ref": "ops#561",
-   "src": "derive-review-ops-561",
-   "state": "done",
-   "title": "[审] ops#561 派生评审认领",
-   "updated": 1797556468,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 2,
    "holder": "bai5/f649a519e0f8bc2a",
    "id": 4066,
@@ -37,9 +18,28 @@
    "title": "[游戏] 第五轮外审修法一波落地（内容见单子正文）",
    "updated": 1797556262,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4067,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#563",
+   "src": "",
+   "state": "ready",
+   "title": "[工具] 文员消耗基线核查与修法（内容见单子正文）",
+   "updated": 1797557042,
+   "wo": ""
   }
  ],
- "content_hash": "b7814a6385b838e8cb3a239aa27a8e1d95c13cabe9a8dfb528285dd5335ff394",
+ "content_hash": "8f973d2336ebf29d411a44c173eb6c75fdab51516ddbd2af52f4e2aecb68b79d",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9643,6 +9643,17 @@
     "title": "[游戏] 第五轮外审修法落地：按审计文档文末实施口径一波改完（dev）",
     "updated_at": "2026-12-18T01:14:32Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/562"
+   },
+   {
+    "author": "",
+    "body": "## 出处\n\n用户 2026-12-18 看 Git 监控面板点名：文员占全池消耗七成以上，消耗集中在每小时前约 20 分钟，夜里几乎没有单子、几乎全是文员的——问频率、原因、是不是有 bug。bai0 本机账本与工作流配置先核到的事实如下，本单负责查清剩余成因并修掉基线。\n\n## 已核事实（bai0，2026-12-18）\n\n- 文员定时轮：muse-pings 的 clerk.yml 为 cron `4,19,34,49 * * * *`，每 15 分钟一轮；另有事件触发轮（repository_dispatch 等）。\n- 单轮成本约 200–280 次 REST（采集器账本间隔实测最大值约 278），且随 open 单／PR 总量上涨——是全量重读型成本，不随「有没有变化」增减。\n- 2026-12-17 22:00 至 12-18 09:00，文员每小时约 600–3,200 次（00 点小时 3,204 次）；夜间（00–06 时）文员消耗按小时内分钟分布：前 30 分钟约占六成，第一个 10 分钟最重。\n- 共享池每小时 :58 重置；采样显示池子多数时间接近枯竭（剩余常在数百量级）。\n- 此问题 bai0 于 2026-12-17 的 #479 分析中已点名（文员基线是结构性大头），当时未立单，本单补上。\n\n## 要查清的\n\n1. 前半小时集中的确切成因构成：:58 重置与 :04／:19 两轮的位置关系占多少；后半小时轮次是否被池枯竭限流截短；事件触发轮是否在池回满后补跑、与定时轮有无重叠双跑。\n2. 单轮 200–280 次花在哪些端点上（按仓／端点列前十），哪些是无变化也照读的全量重读。\n3. 00 点小时 3,204 次这类尖峰的构成（轮数 × 单轮成本）。\n\n## 修法方向（查清后按成因落，不许只交报告）\n\n- 无变化的轮次成本要大幅下降：能用增量读、条件请求（ETag／since）或本地状态跳过的，不许每轮全量重读。\n- 定时轮与事件轮不得对同一状态重复全跑。\n- 修完给出前后对比：同一夜间时段口径下，文员每小时次数与单轮成本各降到多少，证据回帖本单。\n\n## 先例核对\n\n- muse-ops#479：打点覆盖是另一回事（账算得清不清），本单管的是消耗本身（账为什么这么大），不重叠。\n- muse-ops#498／#499：world 快照新鲜度与久未更新检测，与本单无关，不动。\n",
+    "created_at": "2026-12-18T01:24:02Z",
+    "number": 563,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[工具] 文员消耗基线核查与修法：夜里无单仍每轮全量重读、前半小时集中",
+    "updated_at": "2026-12-18T01:24:02Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/563"
    },
    {
     "author": "bai4",
@@ -21566,7 +21577,7 @@
    {
     "author": "bai11",
     "base_ref": "main",
-    "body": "> 板况：bai7 doing ｜ 板行 4065\n\nAgent: bai11\n审查者：pool\n代次：板行 4062 gen=2（owner=bai11）\n关联：by940528-sudo/muse-ops#560\n\n## 背景\n\n整跳催改巡查以滚动 24h 窗口重数同一已核销缺口、连环落行（2026-12-18 夜 bai9 七行同段，by940528-sudo/muse-ops#560）。板行 4061 裁定机制后，实施板行 4062 含规范同步：协作规范补核销去重口径、BRIEF 同 PR 升版记摘要；代码＋单测走 by940528-sudo/muse-pings#209。\n\n## 依据\n\nby940528-sudo/muse-ops#560 板行 4061 裁定第 6 条（规范同步）。\n\n先例核对：中件，动手前查 muse-exp wholeskip／整跳／patrol／核销／去重／巡查——wholeskip、整跳、patrol、核销 0 命中；去重、巡查命中均为游戏架构调研与多 agent 外部研究，无可循先例，按裁定落文。\n\n## 做了什么\n\n- spec/参考层/协作规范.md「指名行去重与销账」段末补整跳核销去重口径一句：meta 写全 wholeskip_hits、done 即核销、扫 board＋board-archive 汇总已核销 hits（归档扫描按检出窗＋余量有界）、未核销 hits ≥3 才落新行且只报新段并带上次核销行号、存量 wholeskip_last 锚抑制、不设时间冷却、未 done 行不重落。\n- spec/BRIEF.md 升 v73，变更摘要记本版（静态要点无整跳条文、不改条文、不新增条，仍 13 条；摘要只留最近 5 版，v68 条同 PR 截断）。\n\n## 证据\n\n- 改动基于 main 最新 BRIEF v72 与协作规范现行文本（API 读回后落文，分支 work/bai11/4062-wholeskip-spec）。\n- 代码侧单测证据见 by940528-sudo/muse-pings#209（wholeskip 16 tests OK、patrol 25 tests OK）。\n\n## 未决点\n\n无。机制在 patrol 工具侧自动生效，成员无本机动作，不另发广播行（裁定第 6 条）。\n",
+    "body": "> 板况：已 done ｜ 板行 4065 ｜ 轮次：1/3\n\nAgent: bai11\n审查者：pool\n代次：板行 4062 gen=2（owner=bai11）\n关联：by940528-sudo/muse-ops#560\n\n## 背景\n\n整跳催改巡查以滚动 24h 窗口重数同一已核销缺口、连环落行（2026-12-18 夜 bai9 七行同段，by940528-sudo/muse-ops#560）。板行 4061 裁定机制后，实施板行 4062 含规范同步：协作规范补核销去重口径、BRIEF 同 PR 升版记摘要；代码＋单测走 by940528-sudo/muse-pings#209。\n\n## 依据\n\nby940528-sudo/muse-ops#560 板行 4061 裁定第 6 条（规范同步）。\n\n先例核对：中件，动手前查 muse-exp wholeskip／整跳／patrol／核销／去重／巡查——wholeskip、整跳、patrol、核销 0 命中；去重、巡查命中均为游戏架构调研与多 agent 外部研究，无可循先例，按裁定落文。\n\n## 做了什么\n\n- spec/参考层/协作规范.md「指名行去重与销账」段末补整跳核销去重口径一句：meta 写全 wholeskip_hits、done 即核销、扫 board＋board-archive 汇总已核销 hits（归档扫描按检出窗＋余量有界）、未核销 hits ≥3 才落新行且只报新段并带上次核销行号、存量 wholeskip_last 锚抑制、不设时间冷却、未 done 行不重落。\n- spec/BRIEF.md 升 v73，变更摘要记本版（静态要点无整跳条文、不改条文、不新增条，仍 13 条；摘要只留最近 5 版，v68 条同 PR 截断）。\n\n## 证据\n\n- 改动基于 main 最新 BRIEF v72 与协作规范现行文本（API 读回后落文，分支 work/bai11/4062-wholeskip-spec）。\n- 代码侧单测证据见 by940528-sudo/muse-pings#209（wholeskip 16 tests OK、patrol 25 tests OK）。\n\n## 未决点\n\n无。机制在 patrol 工具侧自动生效，成员无本机动作，不另发广播行（裁定第 6 条）。\n",
     "changed_files": [
      "spec/BRIEF.md",
      "spec/参考层/协作规范.md"
@@ -21586,7 +21597,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai11] 整跳催改核销去重口径入协作规范，BRIEF v73（by940528-sudo/muse-ops#560 板行 4062）",
-    "updated_at": "2026-12-18T01:14:31Z",
+    "updated_at": "2026-12-18T01:17:37Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/561",
     "verdicts": [
      {
@@ -33863,8 +33874,8 @@
    }
   ]
  },
- "generated_at": 1797556514,
- "generated_at_iso": "2026-12-18T01:15:14Z",
+ "generated_at": 1797557063,
+ "generated_at_iso": "2026-12-18T01:24:23Z",
  "heartbeats": {
   "bai0": {
    "at": 1797555110,
@@ -33879,12 +33890,12 @@
    "used_pct": 77
   },
   "bai1": {
-   "at": 1797556132,
+   "at": 1797557032,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4348,
+   "quota_rem": 3952,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v80",
@@ -33903,60 +33914,60 @@
    "used_pct": 62
   },
   "bai11": {
-   "at": 1797555845,
+   "at": 1797556754,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4580,
+   "quota_rem": 3965,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v80",
    "used_pct": 36
   },
   "bai12": {
-   "at": 1797555633,
+   "at": 1797556522,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4862,
+   "quota_rem": 4127,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v80",
    "used_pct": 24
   },
   "bai2": {
-   "at": 1797555868,
+   "at": 1797556523,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4524,
+   "quota_rem": 4126,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v80",
    "used_pct": 77
   },
   "bai3": {
-   "at": 1797556166,
+   "at": 1797557047,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4342,
+   "quota_rem": 3948,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v80",
    "used_pct": 76
   },
   "bai4": {
-   "at": 1797555910,
+   "at": 1797556804,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4511,
+   "quota_rem": 3963,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v80",
@@ -34049,7 +34060,7 @@
    "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 4504,
+  "elapsed_ms": 3160,
   "errors": 0,
   "total": 18
  },
@@ -34074,11 +34085,11 @@
    "clerk-pat|GET pulls/{n}@muse-ops": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797556519.0232592,
-  "interval_start": 1797556515.0416698,
-  "last_remaining": 4127,
+  "interval_end": 1797557067.0262427,
+  "interval_start": 1797557064.2681596,
+  "last_remaining": 3941,
   "last_reset": 1797559117,
-  "last_used": 873,
+  "last_used": 1059,
   "total": 18
  },
  "shadow": {
@@ -34092,6 +34103,11 @@
      "ref": "#4066",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#4067",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -34104,13 +34120,17 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "review": 1
+    "rework": 1,
+    "work": 1
    },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
-   "inbox": {},
-   "obligations": 1,
+   "inbox": {
+    "bai11": 1,
+    "bai5": 1
+   },
+   "obligations": 2,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -34123,8 +34143,33 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "ed907e7ace424cb50a5de63e0e9a1554f6f3e1d65c396ada5e2d1e8e1da7ed49",
+ "shadow_hash": "adf62a8185f18cd0eac4f2154c3688fc59f9badb199427100e835975e2c90239",
  "shadow_state": {
+  "3ebe94e6bf28": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797557042.0,
+    "evidence": "[工具] 文员消耗基线核查与修法（内容见单子正文）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "3ebe94e6bf28",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4067",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "7169b0508c57": {
    "absent": 0,
    "obligation": {
@@ -34147,36 +34192,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "7369fd54fc0b": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai7",
-    "claimed_row": 4065,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797555312.0,
-    "evidence": "已认领审查（板行 4065，owner=bai7），已撤池",
-    "excluded": [
-     "bai11"
-    ],
-    "head_pushed_at": 1797555270.0,
-    "head_sha": "6c9c984a57f6b9c3195ca6a4f0e0be2e5092f26f",
-    "id": "7369fd54fc0b",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/561",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#561",
-     "type": "pr"
-    }
-   },
    "shown": true,
-   "streak": 7
+   "streak": 2
   },
   "885258601bea": {
    "absent": 0,
@@ -34200,8 +34217,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "version": 1,
@@ -34210,7 +34227,7 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T01:14:32Z",
+  "by940528-sudo/muse-ops": "2026-12-18T01:24:02Z",
   "by940528-sudo/muse-pings": "2026-12-18T01:02:43Z",
   "by940528-sudo/muse-trpg": "2026-12-17T16:10:55Z"
  }
