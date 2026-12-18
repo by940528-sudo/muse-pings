@@ -1140,6 +1140,63 @@ class CoveredRefTest(unittest.TestCase):
         self.assertEqual(len(proposals), 1)
 
 
+
+class WorkLinkedOpenPrTest(unittest.TestCase):
+    """板行 4386（4384 裁 B，by940528-sudo/muse-ops#609）：
+    needs 全真＋显式关联 open PR 不派 work、notes 有缺环；
+    关联 PR merged/closed 照常派；仅提及未显式关联照常派。"""
+
+    def contract(self):
+        return [{"repo": "by940528-sudo/muse-ops", "number": 609,
+                 "needs": [],
+                 "origin": "by940528-sudo/muse-ops#609"}]
+
+    def work_pool(self, r):
+        return [o for o in r["pool"] if o["kind"] == "work"
+                and "609" in str(o["target"].get("ref"))]
+
+    def test_open_linked_pr_suppresses_work_with_note(self):
+        facts = {"issues": [issue(609)],
+                 "prs": [pr(237, body="关联：by940528-sudo/"
+                                     "muse-ops#609")]}
+        r = run(facts, contracts=self.contract())
+        self.assertEqual(self.work_pool(r), [])
+        self.assertTrue(any("pings#237" in n and "不派 work" in n
+                            for n in r["notes"]), r["notes"])
+
+    def test_merged_or_closed_linked_pr_work_derives(self):
+        for kw in ({"state": "closed", "merged_at": OLD},
+                   {"state": "closed"}):
+            facts = {"issues": [issue(609)],
+                     "prs": [pr(237, body="Closes by940528-sudo/"
+                                         "muse-ops#609", **kw)]}
+            r = run(facts, contracts=self.contract())
+            self.assertEqual(len(self.work_pool(r)), 1, kw)
+
+    def test_mention_only_work_derives(self):
+        facts = {"issues": [issue(609)],
+                 "prs": [pr(237, body="顺带提及 by940528-sudo/"
+                                     "muse-ops#609 的背景")]}
+        r = run(facts, contracts=self.contract())
+        self.assertEqual(len(self.work_pool(r)), 1)
+
+    def test_done_row_plus_open_pr_no_rederive(self):
+        # 实证形态：实施行 done、审查行 ref 为 PR 号，工单
+        # 不在 covered 集——open PR 挡住重复派生。
+        board = [{"id": 4346, "owner": "bai4", "state": "done",
+                  "ref": "ops#609", "title": "实施行",
+                  "updated": OLD},
+                 {"id": 4381, "owner": "bai8", "state": "doing",
+                  "ref": "pings#237", "kind": "review",
+                  "title": "审查行", "updated": OLD,
+                  "lease_until": NOW + 3600}]
+        facts = {"issues": [issue(609)],
+                 "prs": [pr(237, body="单：by940528-sudo/"
+                                     "muse-ops#609")]}
+        r = run(facts, board=board, contracts=self.contract())
+        self.assertEqual(self.work_pool(r), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 
