@@ -1130,6 +1130,38 @@ def is_standing_title(title):
         _MASTER_TITLE_RE.search(title or ""))
 
 
+# 常设锚点单机械标记（by940528-sudo/muse-ops#607 板行 4334）：
+# 机制 ref 锚点单（如 guard 落行恒指的常设回执单）标题未必是
+# 档案/总单形态，名下行办完的空窗期会被文员 board-done-close
+# 按「行全终结」直关，下一张机制行即挂已关单、周期性触发关单
+# 收尾行（by940528-sudo/muse-ops#576 实证两轮）。豁免只认正文
+# 独立标记注释 STANDING_ANCHOR_MARKER，不认标题/正文子串提及
+# 「常设」——提及不豁免，同 is_standing_title 口径。标记判读
+# 去引用行/围栏代码块/行内代码（与 clerk clean_body＋行内代码
+# 剥除同口径）：引用别人模板、贴代码示例不触发。判据单一正本
+# 在此，文员直关（clerk_actions.plan_board_done_close）消费，
+# 不在消费处另写一份标记字符串或剥除逻辑。何种单可挂标记由
+# 单据关闭条件自述＋池审把关，本判据只认标记在不在。
+STANDING_ANCHOR_MARKER = "<!-- standing-anchor -->"
+_STANDING_ANCHOR_RE = re.compile(r"<!--\s*standing-anchor\s*-->")
+_INLINE_CODE_SPAN_RE = re.compile(r"(`+)[^`]*?\1")
+
+
+def is_standing_anchor(body):
+    """正文是否带常设锚点标记（去引用/围栏/行内代码后判读）。"""
+    out, fence = [], False
+    for line in (body or "").splitlines():
+        s = line.strip()
+        if s.startswith("```") or s.startswith("~~~"):
+            fence = not fence
+            continue
+        if fence or s.startswith(">"):
+            continue
+        out.append(line)
+    text = _INLINE_CODE_SPAN_RE.sub(" ", "\n".join(out))
+    return bool(_STANDING_ANCHOR_RE.search(text))
+
+
 def is_patrol_row(row):
     """行是否为巡查自动落的机制行（src 前缀判读，见上）。"""
     return (row.get("src") or "").startswith(PATROL_SRC_PREFIXES)
