@@ -1,16 +1,16 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-18 18:30 JST（epoch 1797586232）
+- 生成：2026-12-18 19:28 JST（epoch 1797589722）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：36（used 835→871，remaining 4129）
-- 卡住 2 项（closed_issue_open_rows×1、stale_entity×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 466→473，remaining 4527）
+- 卡住 2 项（closed_issue_open_rows×1、progress_stalled×1）
 
 ## 卡住 2 项
 
-- [closed_issue_open_rows] 板行 4302 （ops#538）ops#538 已 closed 但名下仍有 1 行 open（#4302）「[游戏] 装机自动化：dev 变化自动装服务＋空间客户端（不再手动装机）」（owner pool）
+- [progress_stalled] 板行 4242 （pings#220）#4242（owner bai12）进度停滞：最后进度 1797587790（epoch）、阶段「挂起续审已发帖等bai3新头」、已完成 1/1，指针 /home/hatch/workspace/team-next/progress/4242.json（owner bai12）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [closed_issue_open_rows] 板行 4329 （ops#576）ops#576 已 closed 但名下仍有 1 行 open（#4329）「[游戏] 空间客户端同步常设回执单：guard 自动落行 ref 改指本单（不再」（owner pool）
   - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-- [stale_entity] （trpg#422）trpg#422（PR）非阻塞但最后更新超 2 小时「[bai6] guard 落行 ref 由已关 ops#538 改指常设回执单 」，无实质活板行（owner pool）
-  - 建议：认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
