@@ -9,6 +9,10 @@ team_transport.call_api：(method, repo_full, path) -> (status, data)），
 实现一律复用既有件（fetch_ref_status 的读法、xrepos.XRepoSource、
 clerk.parse_verdict、ghsource.linked_issue_numbers），不复制逻辑。
 clerk 侧改读本模块不在本期（设计稿未决点 4，已裁另开单）。
+分工（by940528-sudo/muse-ops#590）：本模块是查询面判据的只读
+事实层（verdict/评审事实/跨仓快照，供 team/clerk 程序内调用）；
+成员日常一行命令正路在 connector_gh（gh.py issue/pr/comments/
+comment/push），不在本模块另开 CLI，避免两套读法。
 """
 import importlib.machinery
 import importlib.util
