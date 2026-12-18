@@ -604,7 +604,7 @@ class StaleEntityTest(unittest.TestCase):
 
     def test_no_row_issue_and_pr_reported_fresh_and_archive_not(self):
         res = self._res([], issues=[
-            self._issue(499, 4), self._issue(500, 2),
+            self._issue(499, 4), self._issue(500, 1.5),
             self._issue(501, 30, title="【档案】长期记录"),
             {"number": 502, "title": "无时刻", "body": "",
              "created_at": "", "updated_at": ""}],
@@ -758,7 +758,8 @@ class StaleThresholdUnifiedTest(unittest.TestCase):
     防散改漂移。"""
 
     def test_threshold_single_source_two_hours(self):
-        self.assertEqual(teamlib.STALE_THRESHOLD_SEC, 2 * 3600)
+        self.assertEqual(teamlib.STALE_THRESHOLD_SEC, 90 * 60)
+        self.assertEqual(teamlib.stale_threshold_label(), "1.5 小时")
         self.assertEqual(teamlib.STALE_UNBLOCKED_SEC,
                          teamlib.STALE_THRESHOLD_SEC)
         self.assertEqual(teamlib.STALE_ENTITY_SEC,
@@ -802,10 +803,10 @@ class HeldOnlyIssueTest(StaleEntityTest):
 
     def test_fresh_hold_live_work_no_terminal_standing_not(self):
         base = [mkrow(1, state="done", ref="ops#60")]
-        # hold 恰满 2h 未超：声明暂停宽限内不报
+        # hold 恰满 1.5h 未超：声明暂停宽限内不报
         rows = base + [mkrow(2, state="doing", ref="ops#60",
                              lease_until=NOW + 3600,
-                             meta=self._hold_meta(2))]
+                             meta=self._hold_meta(1.5))]
         self.assertEqual(self._held(self._res(
             rows, issues=[self._issue(60, 1)])), [])
         # 还有未 held 活行：有人在办，不报
@@ -858,7 +859,7 @@ class HeldOnlyIssueTest(StaleEntityTest):
             rows, issues=[self._issue(62, 1)]))], ["ops#62"])
 
     def test_stale_hold_exemption_expires(self):
-        # 无终结行不属 held_only，但 hold 超 2h 后 stale 豁免
+        # 无终结行不属 held_only，但 hold 超 1.5h 后 stale 豁免
         # 失效：单静默超窗照报 stale_entity（兜底整类长 hold）
         rows = [mkrow(1, state="doing", ref="ops#63",
                       lease_until=NOW + 3600,
@@ -868,7 +869,7 @@ class HeldOnlyIssueTest(StaleEntityTest):
                          ["ops#63"])
         rows[0] = mkrow(1, state="doing", ref="ops#63",
                         lease_until=NOW + 3600,
-                        meta=self._hold_meta(2))
+                        meta=self._hold_meta(1.5))
         res = self._res(rows, issues=[self._issue(63, 5)])
         self.assertEqual(self._stale(res), [])
 

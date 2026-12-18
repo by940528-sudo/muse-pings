@@ -301,11 +301,11 @@ class ExpectedWaitingTest(unittest.TestCase):
     def phase_rows(self, nb_ts):
         # 1786 形态根 + 1480 形态根行 + 下游链，全部静默超阈
         return [mkrow(1786, owner="pool", state="ready",
-                      updated=NOW - 7200, meta=self.nb(nb_ts)),
+                      updated=NOW - 90 * 60, meta=self.nb(nb_ts)),
                 mkrow(1480, owner="pool", state="ready",
-                      blocked_by=[1786], updated=NOW - 7200),
+                      blocked_by=[1786], updated=NOW - 5 * 3600),
                 mkrow(1482, owner="pool", state="ready",
-                      blocked_by=[1480], updated=NOW - 7200)]
+                      blocked_by=[1480], updated=NOW - 5 * 3600)]
 
     def test_wait_residue_does_not_suppress_chain(self):
         rows = self.phase_rows(NOW + 86400)
@@ -515,9 +515,9 @@ class PureWaitAndStaleTest(unittest.TestCase):
                       {(x["row_id"], x["category"]) for x in f})
 
     def test_stale_unblocked_named_and_pool_no_double(self):
-        rows = [mkrow(1, owner="bai3", updated=NOW - 2 * 3600 - 1),
+        rows = [mkrow(1, owner="bai3", updated=NOW - 90 * 60 - 1),
                 mkrow(2, owner="pool", updated=NOW - 6 * 3600),
-                mkrow(3, owner="bai3", updated=NOW - 2 * 3600),
+                mkrow(3, owner="bai3", updated=NOW - 90 * 60),
                 mkrow(4, owner="bai3", blocked_by=[1],
                       updated=NOW - 6 * 3600),
                 mkrow(5, owner="pool", title="[全队] 同步",
@@ -529,7 +529,7 @@ class PureWaitAndStaleTest(unittest.TestCase):
                                      ages={2: NOW - 6 * 3600})
         stale = {x["row_id"] for x in f
                  if x["category"] == "stale_unblocked"}
-        self.assertEqual(stale, {1, 2})  # 恰好 2h/有前置/doing 不报；广播走 ready_unclaimed 不双报
+        self.assertEqual(stale, {1, 2})  # 恰好 1.5h/有前置/doing 不报；广播走 ready_unclaimed 不双报
         # pool 行只报 stale 一条，不与 ready_unclaimed 双报
         self.assertEqual([x["category"] for x in f if x["row_id"] == 2],
                          ["stale_unblocked"])

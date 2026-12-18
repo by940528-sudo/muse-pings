@@ -31,7 +31,8 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
 退出码（本地调度/预检消费）：0=空或 off，不唤醒；10=非空，
 已落池异常行；2=参数/开关非法（也应唤醒人看，不静默）。
 
-落行只在 --emit-row 时做（Actions workflow 传；本地默认不落行，
+落行只在 --emit-row 时做（文员轮 clerk.yml 传，ops#615 R7
+巡查并入文员；本地默认不落行，
 只写收件箱＋退出码，避免弄脏本机克隆工作区）。已有未 done 的
 巡查行不重落；转空时自动收尾未认领（ready）的巡查行，doing 的
 不抢（认领者已接手，由其 done）。
@@ -50,7 +51,7 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
 
 单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417）：
 stuck 的 stale_entity finding（非阻塞 open 单/PR 最后更新超
-2 小时，判据正本 teamgraph.stuck_findings）不进聚合巡查行，--emit-row 时按
+1.5 小时，判据正本 teamgraph.stuck_findings）不进聚合巡查行，--emit-row 时按
 对象各落一张 pool 检查行（kind=check、src=patrol-stale-entity:
 <ref>、meta stale_entity=1/stale_ref/stale_kind/
 entity_updated_at/detected_at 机读标记，采集器按 src 前缀＋
@@ -73,7 +74,7 @@ closed_issue_open_rows（issue 已 closed 名下仍有 open 实质行）
 按单落 pool 收尾行（src=patrol-closed-issue:<ref>、meta
 closed_issue=1/closed_ref/open_row_ids/detected_at），义务＝
 逐行判 done/cancel 并回帖关单单据；stale_unblocked（行级
-ready 无阻塞超 2 小时未动）按行落 pool 检查行（src=
+ready 无阻塞超 1.5 小时未动）按行落 pool 检查行（src=
 patrol-stale-row:<行号>、meta stale_row=1/stale_row_id/
 detected_at），不再只躺收件箱/聚合行。三类与 stale_entity
 同机制：src 幂等不重落、finding 消解后自动收尾未认领行、
@@ -86,7 +87,7 @@ teamgraph 判读侧（同 stale_entity 口径）。聚合巡查行排除
 
 活干完只剩 held 行（by940528-sudo/muse-ops#571 板行 4144，
 实证 ops#563）：held_only_issue（open 单实质行已有终结、剩余
-活行全 /hold 且 hold 超 2 小时）同机制按单落 pool 检查行
+活行全 /hold 且 hold 超 1.5 小时）同机制按单落 pool 检查行
 （src=patrol-held-only:<ref>、meta held_only=1/held_ref/
 held_row_ids/hold_since/detected_at），义务＝证据齐关单、
 复测独立成行/事故重开或事件依赖 gate，不许关单挂未来
@@ -505,7 +506,7 @@ def _finding_row_specs():
                 teamlib.with_advance_duty(
                     f"[久未更新检查] {ref}"
                     f"（{'PR' if kind == 'pr' else '单'}）"
-                    f"非阻塞但最后更新超 2 小时"
+                    f"非阻塞但最后更新超 {teamlib.stale_threshold_label()}"
                     + (f"「{title}」" if title else "")
                     + "：请认领检查，先定位是不是工具问题"
                       "（检测漏报/派生/门铃/文员判读/状态同步），"
@@ -551,7 +552,7 @@ def _finding_row_specs():
                     f"[行级久未动检查] 板行 #{rid}"
                     f"（owner {f.get('owner') or '?'}"
                     + (f"，{f['ref']}" if f.get("ref") else "")
-                    + "）ready 无未满足前置但超 2 小时未动："
+                    + f"）ready 无未满足前置但超 {teamlib.stale_threshold_label()}未动："
                       "请认领推进或指派接手人并落行；确在等"
                       "前置就 gate 挂 blocked_by 写明等谁、"
                       "到期动作；禁止自动评论/刷 updated 销账"
@@ -571,7 +572,7 @@ def _finding_row_specs():
                 teamlib.with_advance_duty(
                     f"[held 滞留检查] {ref} 实质行已有终结、"
                     f"剩余活行 {'、'.join('#' + str(i) for i in ids)} "
-                    "全为 /hold 暂停超 2 小时、单仍 open"
+                    f"全为 /hold 暂停超 {teamlib.stale_threshold_label()}、单仍 open"
                     + (f"「{title}」" if title else "")
                     + "：请认领核关闭条件与关联 PR 合入证据，"
                       "证据齐即关单并收尾 held 行（复测独立"

@@ -315,7 +315,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
             bb, by_id, index.get("archived_ids") or ())
 
     def _stale_unblocked(r):
-        # 用户 2026-12-13 23:45 亲令、2026-12-18 改 2 小时：无前置阻塞超阈值未更新即
+        # 用户 2026-12-13 23:45 亲令、2026-12-18 改 2 小时、R7 改 1.5 小时：无前置阻塞超阈值未更新即
         # 异常。只判 ready：doing 已有 lease_expired（1h）/
         # dispatch_stale（6h）覆盖，不重复报。广播行落行即以
         # ready_unclaimed 出声（ops#526 板行 3780 删 24h 预期
@@ -386,7 +386,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         if stale:
             add("stale_unblocked", r,
                 f"#{r['id']}（owner {r['owner']}）无未满足前置，"
-                f"updated={r['updated']} 起超 {teamlib.STALE_UNBLOCKED_SEC // 3600} 小时未动",
+                f"updated={r['updated']} 起超 {teamlib.stale_threshold_label()}未动",
                 r["updated"],
                 "认领推进或指派接手人并落行；确在等前置就 gate 挂"
                 "blocked_by 写明等谁、到期动作（任务不许设等待期，"
@@ -671,7 +671,7 @@ def _held_only_findings(snap, now, xrepo):
     stale_entity）：open issue 名下实质行（排除巡查机制行与
     文员静默行，同 _closed_issue_findings 口径）至少一行已终结
     （dependency_terminal，含归档 done），剩余活行至少一行且
-    全部 is_held，且最老 hold_at 距今超 STALE_ENTITY_SEC（2h，
+    全部 is_held，且最老 hold_at 距今超 STALE_ENTITY_SEC（1.5h，
     与无阻塞静默异常线同值；hold_at 缺失按起算不明计超窗，
     不让坏数据换无限豁免）。常驻/总单/档案形态豁免（同文员
     直关口径，is_standing_title）。xrepo 缺省/某仓 error 该仓
@@ -735,7 +735,7 @@ def _held_only_findings(snap, now, xrepo):
                     f"{ref} 实质行已有 {len(terminal)} 行终结、"
                     f"剩余活行 {'、'.join('#' + str(i) for i in live_ids)} "
                     f"全为 /hold 暂停且超 "
-                    f"{teamlib.STALE_ENTITY_SEC // 3600} 小时，"
+                    f"{teamlib.stale_threshold_label()}，"
                     "单仍 open 无人被提醒"
                     + (f"「{title[:40]}」" if title else "")),
                 "since": oldest or None,
@@ -755,7 +755,7 @@ def _held_only_findings(snap, now, xrepo):
 def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
     """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417，
     用户 2026-12-15 亲示）：非阻塞 open 单/PR 的 updated_at 距今
-    超 teamlib.STALE_ENTITY_SEC（2h）-> 一对象一条 stale_entity
+    超 teamlib.STALE_ENTITY_SEC（1.5h）-> 一对象一条 stale_entity
     finding，交 patrol 按对象落 pool 检查行（src 机读标记见
     teamlib.STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋
     open_prs 全仓列表（updated_at 列表响应自带，零新增 REST，
@@ -772,10 +772,10 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
     覆盖同一单时不叠第二张检查行。冷却：同对象久未更新检查行
     已 done（人工处置，非 patrol 自动收尾）且冷却基准
     max(meta.detected_at, 检查行 updated 即 done 时刻）在本轮
-    静默段内、距今未超 2 小时不再报——板上处置不更新单/PR
+    静默段内、距今未超 1.5 小时不再报——板上处置不更新单/PR
     的 updated_at，无冷却则检查行一 done 下一巡查即叠新行，
-    检查耗时超 2 小时时只按检出时刻算亦然（by940528-sudo/
-    muse-pings#166 审查必改 2）；done 后静默再满 2 小时仍未
+    检查耗时超 1.5 小时时只按检出时刻算亦然（by940528-sudo/
+    muse-pings#166 审查必改 2）；done 后静默再满 1.5 小时仍未
     更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，
     对象已更新/转阻塞）不启动冷却：对象更新后新一段静默本就
     照报，转阻塞后解除阻塞亦不该被收尾时刻压住。活的检查行
@@ -823,7 +823,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         # 活行是否处于阻塞/预期等待（非阻塞口径，见函数头注）。
         # /hold 豁免有上限（ops#571 板行 4144）：hold 无到期字段，
         # 无限豁免会把「等未来时间窗」永久掩盖成预期等待——
-        # hold_at 超 STALE_ENTITY_SEC（2h）或缺失（起算不明）后
+        # hold_at 超 STALE_ENTITY_SEC（1.5h）或缺失（起算不明）后
         # 不再抑制 stale，单静默超窗照报、落检查行提醒处置。
         if teamlib.is_held(r):
             ha = teamlib.hold_at(r)
@@ -918,7 +918,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 "waiting_on": (
                     f"{ref}（{'PR' if kind == 'pr' else '单'}）"
                     f"非阻塞但最后更新超 "
-                    f"{teamlib.STALE_ENTITY_SEC // 3600} 小时"
+                    f"{teamlib.stale_threshold_label()}"
                     + (f"「{title[:40]}」" if title else "")
                     + ("，无实质活板行" if not live_sub else
                        f"，活行 {'、'.join('#' + str(r['id']) for r in live_sub)}")),

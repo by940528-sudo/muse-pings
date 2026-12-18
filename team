@@ -61,7 +61,7 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小�
 DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v104"  # v104＝by940528-sudo/muse-ops#608 板行 4456（4454 裁定）derive-work 待关/已关重复派生判据接线：derive work 派生分支接 pending_close_verdicts 待关抑制（归档子集 board_archived 经 worldio/inbox 注入）、claim work 现查扩已关/待关硬拒（derive.issue_work_block 单点，现查单据状态＋本地归档行＋open PR 事实，失败 fail-closed）、degraded claim 同扩已关现查（decide/conflict 不扩）；原 v102 与 main 已合入件撞号、同步 main 时 main 已至 v103（板行 4351 命令层瘦身），顺延 v104，板行 4475
+TEAM_VER = "v105"  # v105＝by940528-sudo/muse-ops#615 板行 4352 R7 收口（静默阈值 1.5 小时、巡查并入文员轮、判据清单终版；原 v104 与 main 板行 4475 件撞号、同步 main 解冲突顺延 v105；沿革在 git 历史）
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退

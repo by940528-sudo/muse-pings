@@ -167,6 +167,58 @@ jobs:
             --mode "$CLERK_MODE" \
             --source gh \
             --board-dir board
+      # 巡查并入文员（by940528-sudo/muse-ops#615 板行 4352 R7
+      # 收口，用户 2026-12-18 亲定）：久未更新/卡住检测不再走
+      # 独立 patrol 定时通道（patrol.yml 已撤），随文员 15 分钟
+      # 定时轮（schedule 及等价的 push/dispatch live 轮）同轮跑
+      # patrol.py --emit-row 落检查行；判据与文员共用判据层单点
+      # （teamgraph.stuck_findings/teamlib.STALE_THRESHOLD_SEC）。
+      # 事件轮（PR/issue/评论）不跑，避免高频重复巡查耗 REST。
+      # 文员 live 写板走 API，巡查前重同步 board/inbox 到
+      # origin/main 最新，巡查落行后本地提交推回（同原 patrol
+      # 通道口径：github.token 推送不触发 workflow，无自环）。
+      - name: Run patrol (merged into clerk round)
+        if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        env:
+          TEAM_AUTH: env:CLERK_GH_TOKEN
+          CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
+          TEAM_CLONE: ${{ runner.temp }}/team-clone
+        run: |
+          git fetch -q origin main stamps
+          git restore -q --source=origin/main --worktree -- board inbox
+          git restore -q --source=origin/stamps --worktree -- stamps
+          set +e
+          python3 patrol.py --emit-row | tee patrol.out
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "patrol exit=$rc" >> "$GITHUB_STEP_SUMMARY"
+          grep '^patrol_rest ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^巡查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^patrol_wholeskip ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^patrol_stale_entity ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^久未更新检查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          case "$rc" in
+            0|10) ;;
+            *) echo "patrol failed rc=$rc" >&2; exit "$rc" ;;
+          esac
+      - name: Commit patrol inbox/board changes
+        if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add inbox board
+          if git diff --cached --quiet; then
+            echo "no patrol changes"
+            exit 0
+          fi
+          git commit -q -m "[clerk] 巡查收件箱/检查行更新 (ops#615 R7 巡查并入文员)"
+          for i in 1 2 3; do
+            if git push -q origin HEAD:main; then exit 0; fi
+            git fetch -q origin main
+            git rebase -q origin/main || { git rebase --abort; echo "rebase conflict, retry next clerk round"; exit 0; }
+          done
+          echo "push failed after retries" >&2
+          exit 1
       - name: Commit shadow outputs
         if: ${{ env.CLERK_MODE == 'shadow' }}
         env:
