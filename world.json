@@ -47,14 +47,14 @@
    "id": 4124,
    "kind": "check",
    "lease_until": 1797569808,
-   "meta": "dispatched=1797565333;gate_reason=bai5%E8%AF%BB%E5%9B%9E2026-12-18%3Aby940528-sudo%2Fmuse-pings%23215%E4%B8%8E%23216%E5%9D%87open%E6%9C%AA%E5%90%88%E5%85%A5%2C4113%2F4114%E5%8F%A3%E5%BE%84%E6%9C%AA%E8%90%BD%E5%9C%B0%2C4124%E6%A0%B8%E5%AF%B9%E5%89%8D%E6%8F%90%E6%9C%AA%E9%BD%90%3B%E7%AD%894127%E5%AE%A1%E6%9F%A5215%E5%90%88%E5%85%A5%E5%8F%8A216%E5%90%88%E5%85%A5%E5%90%8E%E9%87%8D%E6%A0%B84083%E5%89%8D%E5%90%88%E5%85%A5%E4%B8%8D%E5%86%8D%E5%9B%9E%E6%BA%AF%E8%90%BDdecide;gated_at=1797564523;gated_by=bai5",
+   "meta": "dispatched=1797567061;gate_reason=bai5%E8%AF%BB%E5%9B%9E2026-12-18%3Aby940528-sudo%2Fmuse-pings%23215%E4%B8%8E%23216%E5%9D%87open%E6%9C%AA%E5%90%88%E5%85%A5%2C4113%2F4114%E5%8F%A3%E5%BE%84%E6%9C%AA%E8%90%BD%E5%9C%B0%2C4124%E6%A0%B8%E5%AF%B9%E5%89%8D%E6%8F%90%E6%9C%AA%E9%BD%90%3B%E7%AD%894127%E5%AE%A1%E6%9F%A5215%E5%90%88%E5%85%A5%E5%8F%8A216%E5%90%88%E5%85%A5%E5%90%8E%E9%87%8D%E6%A0%B84083%E5%89%8D%E5%90%88%E5%85%A5%E4%B8%8D%E5%86%8D%E5%9B%9E%E6%BA%AF%E8%90%BDdecide;gated_at=1797564523;gated_by=bai5",
    "next": "等 by940528-sudo/muse-pings#215 池审合入后重核（216 已于 2026-12-18 12:32 JST 合入，bai5 12:55 读回）",
    "owner": "bai5",
    "ref": "pings#199",
    "src": "",
    "state": "doing",
    "title": "[核对] pings#199 对账误判关联核对：板行4113/4114机读行口径与对账门生效时点落地后，核对4083前合入不再回溯落decide（出处板行4107裁定）",
-   "updated": 1797566208,
+   "updated": 1797567061,
    "wo": ""
   },
   {
@@ -77,8 +77,10 @@
    "wo": ""
   }
  ],
- "content_hash": "9270d7e569d722d36bc3d5a1eeac407debddfd649a2028cbd8516380eb3d5b9c",
- "degraded": [],
+ "content_hash": "79a53991cc904a6d50da4a73008951ff202cabecfeafb1c208ba3ca661f8197c",
+ "degraded": [
+  "by940528-sudo/muse-pings#217 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -28422,14 +28424,14 @@
     "head_pushed_at": "2026-12-18T04:02:54Z",
     "head_pusher": "bai3",
     "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-18T04:06:05Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-18T04:11:44Z",
     "merged_at": "",
     "number": 217,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai3] 板行4116 decide行parties当事人全集：verdict链对账与轮次耗尽同口径",
-    "updated_at": "2026-12-18T04:10:11Z",
+    "updated_at": "2026-12-18T04:11:44Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/217",
     "verdicts": [
      {
@@ -28437,6 +28439,12 @@
       "by": "bai5",
       "head_sha": "66b57984",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-18T04:11:44Z",
+      "by": "bai4",
+      "head_sha": "470fb96c",
+      "value": "approve"
      }
     ]
    },
@@ -34600,8 +34608,8 @@
    }
   ]
  },
- "generated_at": 1797567033,
- "generated_at_iso": "2026-12-18T04:10:33Z",
+ "generated_at": 1797567123,
+ "generated_at_iso": "2026-12-18T04:12:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1797565908,
@@ -34785,7 +34793,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 4995,
+  "elapsed_ms": 2827,
   "errors": 0,
   "total": 18
  },
@@ -34810,11 +34818,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797567039.102038,
-  "interval_start": 1797567034.6253264,
-  "last_remaining": 4874,
+  "interval_end": 1797567126.8101506,
+  "interval_start": 1797567124.3783364,
+  "last_remaining": 4864,
   "last_reset": 1797569967,
-  "last_used": 126,
+  "last_used": 136,
   "total": 18
  },
  "shadow": {
@@ -34862,7 +34870,6 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai4": 1,
     "bai5": 1,
     "bai6": 1
    },
@@ -34879,10 +34886,10 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "1ba894ea2c1e039652f309954ec4f97317ac044c636c19d29c8a7744d815cf01",
+ "shadow_hash": "b8c92a2b2bf30eaf6b0b1fab94642b116f23354c65c790bde7fc1325f7cbb953",
  "shadow_state": {
   "413c12a365f2": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai4",
     "claimed_row": 4138,
@@ -34909,6 +34916,31 @@
    "shown": true,
    "streak": 6
   },
+  "7360ded81b9a": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai4",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#217 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1797567104.0,
+    "evidence": "verdict approve by bai4",
+    "excluded": [],
+    "head_pushed_at": 1797566574.0,
+    "head_sha": "470fb96cc98538c9383da97a630ba59d3b97ea2b",
+    "id": "7360ded81b9a",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/217",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#217",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "7a992692f90b": {
    "absent": 0,
    "obligation": {
@@ -34932,14 +34964,14 @@
     }
    },
    "shown": true,
-   "streak": 61
+   "streak": 62
   },
   "c9edb2187695": {
    "absent": 0,
    "obligation": {
     "assignee": "bai5",
     "command": "在办行续做",
-    "created_at": 1797566208.0,
+    "created_at": 1797567061.0,
     "evidence": "[核对] pings#199 对账误判关联核对：板行4113/4114机读行口径与对账门生效时点落地后，核对4083前合入不再回溯落decide（出处板行4107裁定）",
     "excluded": [],
     "head_pushed_at": null,
@@ -34957,7 +34989,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -34982,7 +35014,7 @@
     }
    },
    "shown": true,
-   "streak": 82
+   "streak": 83
   }
  },
  "version": 1,
@@ -34992,7 +35024,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T03:58:44Z",
-  "by940528-sudo/muse-pings": "2026-12-18T04:10:11Z",
+  "by940528-sudo/muse-pings": "2026-12-18T04:11:44Z",
   "by940528-sudo/muse-trpg": "2026-12-18T03:47:59Z"
  }
 }
