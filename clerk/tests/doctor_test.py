@@ -28,6 +28,14 @@ class DoctorExitTest(unittest.TestCase):
         self.assertEqual(team.doctor_exit(
             [("a", "PASS", ""), ("凭据", "FAIL", "x")]), 1)
 
+    def test_accept_exit_warn_nonzero(self):
+        # accept 全绿才 0：WARN 未核环 -> 2，FAIL -> 1（ops#595 ③）
+        self.assertEqual(team.accept_exit([("a", "PASS", "")]), 0)
+        self.assertEqual(team.accept_exit(
+            [("a", "PASS", ""), ("钩子", "WARN", "未核")]), 2)
+        self.assertEqual(team.accept_exit(
+            [("钩子", "WARN", ""), ("b", "FAIL", "x")]), 1)
+
 
 class DoctorAuthKindTest(unittest.TestCase):
     def test_default_surrogate(self):
@@ -137,6 +145,85 @@ class DoctorRunTest(unittest.TestCase):
                          lambda: (_ for _ in ()).throw(RuntimeError("boom")))
         self.assertEqual(checks[0][1], "FAIL")
         self.assertIn("boom", checks[0][2])
+
+
+class AcceptRingVerdictTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#595 §3-G①②：各环故障夹具报 FAIL
+    且正解可执行（判据单点 teamlib）。"""
+
+    def test_refspec_missing_stamps(self):
+        tl = team.teamlib
+        self.assertFalse(tl.refspec_covers(
+            ["+refs/heads/main:refs/remotes/origin/main"], "stamps"))
+        self.assertTrue(tl.refspec_covers(
+            ["+refs/heads/*:refs/remotes/origin/*"], "stamps"))
+        self.assertTrue(tl.refspec_covers(
+            ["+refs/heads/stamps:refs/remotes/origin/stamps"], "stamps"))
+
+    def test_data_flow_timer_alive_data_dead(self):
+        now = 1_800_000_000
+        st, detail = team.teamlib.data_flow_verdict(
+            "bai6", now - 60, now - 3 * 3600, now)
+        self.assertEqual(st, "FAIL")
+        self.assertIn("最后数据时刻", detail)
+        st, _ = team.teamlib.data_flow_verdict(
+            "bai6", now - 60, now - 60, now)
+        self.assertEqual(st, "PASS")
+        st, _ = team.teamlib.data_flow_verdict("bai6", None, now, now)
+        self.assertEqual(st, "FAIL")
+        st, _ = team.teamlib.data_flow_verdict(
+            "bai6", now - 60, None, now)
+        self.assertEqual(st, "WARN")
+
+    def test_template_verdict(self):
+        tpl = "模板版本: team-next-template-v1\n正文"
+        self.assertEqual(team.teamlib.template_verdict(
+            "模板版本: team-next-template-v1\nx", tpl)[0], "PASS")
+        st, detail = team.teamlib.template_verdict("旧正文无标记", tpl)
+        self.assertEqual(st, "FAIL")
+        self.assertIn("正解", detail)
+        self.assertEqual(team.teamlib.template_verdict(
+            "模板版本: team-next-template-v0", tpl)[0], "FAIL")
+        self.assertEqual(team.teamlib.template_verdict(None, tpl)[0],
+                         "WARN")
+
+    def test_hooks_verdict(self):
+        self.assertEqual(team.teamlib.hooks_verdict(None)[0], "WARN")
+        st, detail = team.teamlib.hooks_verdict(
+            [("/x/hook.sh", True), ("/x/missing.sh", False)])
+        self.assertEqual(st, "FAIL")
+        self.assertIn("/x/missing.sh", detail)
+        self.assertEqual(team.teamlib.hooks_verdict(
+            [("/x/hook.sh", True)])[0], "PASS")
+        # 空清单（空文件/全注释）不假绿：WARN 带正解
+        st, detail = team.teamlib.hooks_verdict([])
+        self.assertEqual(st, "WARN")
+        self.assertIn("正解", detail)
+class DoctorFreshnessTest(unittest.TestCase):
+    """新鲜度环真读本人戳（by940528-sudo/muse-ops#589 返工，
+    bai8 verdict 打回项 1）：新鲜戳须 PASS，不恒 WARN。"""
+
+    def _fake_git(self, *args, **kw):
+        class R:
+            returncode = 0
+            stdout = "0\t0\n" if "rev-list" in args else ""
+        return R()
+
+    def test_fresh_stamp_passes_with_brief_ver(self):
+        now = 1_800_000_000
+        text = (f"{now - 60}\nused_pct: 10\nquota_rem: 4000\n"
+                "reset_at: 2027-01-18 00:00 JST\nbrief_ver: v91\n")
+        with unittest.mock.patch.object(team, "git", self._fake_git):
+            status, line = team.doctor_freshness_check("bai3", now, text)
+        self.assertEqual(status, "PASS", line)
+        self.assertIn("brief_ver=v91", line)
+        self.assertNotIn("时刻未知", line)
+
+    def test_missing_stamp_warns(self):
+        now = 1_800_000_000
+        with unittest.mock.patch.object(team, "git", self._fake_git):
+            status, line = team.doctor_freshness_check("bai3", now, "")
+        self.assertEqual(status, "WARN", line)
 
 
 if __name__ == "__main__":

@@ -93,9 +93,18 @@ held_row_ids/hold_since/detected_at），义务＝证据齐关单、
 时间窗（ops#526 禁等待期）；finding 消解（关单/解除 hold/
 新活行）后自动收尾未认领行，人工 done 后冷却在 teamquery
 判读侧。聚合巡查行排除本类。
+
+长任务进度停滞（by940528-sudo/muse-ops#594 板行 4248）：
+progress_stalled（doing＋派单标记＋进度指针行超 30 分钟无
+进度上报，判据 teamlib.progress_stall）同机制按行落 pool
+检查行（src=patrol-progress-stalled:<行号>、meta
+progress_stalled=1/progress_row_id/progress_at/detected_at），
+义务＝owner 核子 agent/长跑存活，活着 team progress 续心跳、
+已死凭进度文件接续或 claim 接管；进度更新消解后自动收尾
+未认领行，人工 done 后冷却在 teamquery 判读侧。聚合巡查行
+排除本类。
 """
 import argparse
-import hashlib
 import json
 import os
 import subprocess
@@ -113,7 +122,8 @@ SRC = "patrol-stuck"
 # 已按对象/行自动落 pool 检查行的 finding 类别（ops#537）：
 # 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
 ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows",
-                  "stale_unblocked", "held_only_issue")
+                  "stale_unblocked", "held_only_issue",
+                  "progress_stalled")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看收件箱 "
     "inbox/patrol.md 逐项处置（处置完 done 本行；"
@@ -182,10 +192,10 @@ def aggregate_wake(payload):
                for f in payload.get("findings") or ())
 
 
-def findings_hash(payload, whole_skip=None):
-    """收件箱内容哈希：只含判读实质（findings 关键字段＋unknown
-    计数＋整跳检出逐人计数），不含 generated_at——内容没变就
-    不重写收件箱、不产生提交 churn。"""
+def findings_inputs(payload, whole_skip=None):
+    """巡查结论指纹的判据输入集（定版，ops#592 §3-D③）：findings
+    关键字段＋expected_waiting＋unknown 计数＋整跳逐人计数；
+    generated_at/rest 等每轮必变量不入集，防指纹抖动。"""
     items = sorted(
         [f.get("category") or "", f.get("row_id"), f.get("owner") or "",
          f.get("ref") or "", f.get("waiting_on") or ""]
@@ -198,13 +208,58 @@ def findings_hash(payload, whole_skip=None):
     ws_items = sorted(
         [m, v.get("count_24h")] for m, v in
         (ws.get("members") or {}).items())
-    canon = json.dumps(
-        {"findings": items, "expected_waiting": exp_items,
-         "unknown": unknown_count(payload.get("disclosures")),
-         "whole_skip": ws_items,
-         "whole_skip_error": bool(ws.get("error"))},
-        ensure_ascii=False, sort_keys=True)
-    return hashlib.sha256(canon.encode()).hexdigest()
+    return {"findings": items, "expected_waiting": exp_items,
+            "unknown": unknown_count(payload.get("disclosures")),
+            "whole_skip": ws_items,
+            "whole_skip_error": bool(ws.get("error"))}
+
+
+def findings_hash(payload, whole_skip=None):
+    """收件箱内容哈希＝巡查结论指纹（teamlib.conclusion_fingerprint
+    单点）：内容没变不重写收件箱、不产生提交 churn；同指纹已核销
+    不重落行（apply_board）。"""
+    return teamlib.conclusion_fingerprint(
+        "patrol-stuck", findings_inputs(payload, whole_skip))[0]
+
+
+def _latest_verified_done(rows, archive_dir, srcs):
+    """src 集 -> 最近一张已核销 done 行（活板＋归档有界倒扫）。
+
+    核销＝人工 done：自动收尾（meta patrol_closed）与 cancel
+    作废不算核销（同 wholeskip 口径），同指纹再现照常落行。
+    归档按 id 倒序扫、集齐即停，上限 5000 文件防无界读。"""
+    want = set(srcs or ())
+    out = {}
+    if not want:
+        return out
+
+    def consider(r):
+        src = r.get("src") or ""
+        if src not in want or src in out or r.get("state") != "done":
+            return
+        if teamlib.is_cancelled(r):
+            return
+        if teamlib.parse_meta(r.get("meta") or "").get("patrol_closed"):
+            return
+        out[src] = r
+
+    for r in sorted(rows or (), key=lambda x: -(x.get("id") or 0)):
+        consider(r)
+    if len(out) < len(want) and archive_dir and os.path.isdir(
+            archive_dir):
+        for rid in sorted(teamlib.archived_ids_in_dir(archive_dir),
+                          reverse=True)[:5000]:
+            if len(out) >= len(want):
+                break
+            try:
+                with open(os.path.join(archive_dir, f"{rid}.tsv"),
+                          encoding="utf-8") as f:
+                    parsed = teamlib.parse_board(f.read())
+            except OSError:
+                continue
+            for r in parsed:
+                consider(r)
+    return out
 
 
 def render_md(inbox):
@@ -324,11 +379,13 @@ def write_inbox(inbox_dir, payload, wake, reasons, now, rest=None,
     return True, inbox
 
 
-def apply_board(board_dir, archive_dir, wake, h, now):
+def apply_board(board_dir, archive_dir, wake, h, now, inputs=None):
     """落行/收尾巡查行（幂等）。返回动作说明 dict。
     非空且无未 done 巡查行 -> 新落 kind=check 异常行 owner=pool
     （去值日口径，不唤醒特定人）；空且有 ready 巡查行 ->
-    自动 done；doing 行一律不碰。"""
+    自动 done；doing 行一律不碰。结论指纹销账（ops#592）：
+    最近已核销巡查行指纹与本轮相同 -> 不重落（suppressed_fp）；
+    指纹变化 -> 落新行，meta 带 prev 指纹与变化项、next 回明。"""
     rows = teamlib.load_board_dir(board_dir)
     open_rows = [r for r in rows
                  if r.get("src") == SRC and r["state"] != "done"]
@@ -338,13 +395,48 @@ def apply_board(board_dir, archive_dir, wake, h, now):
                     "row_id": open_rows[0]["id"],
                     "owner": open_rows[0]["owner"]}
         arch = teamlib.archived_ids_in_dir(archive_dir)
+        prev = _latest_verified_done(rows, archive_dir, {SRC}).get(SRC)
+        prev_meta = teamlib.parse_meta(
+            (prev or {}).get("meta") or "")
+        prev_fp = prev_meta.get("patrol_fp") or \
+            prev_meta.get("patrol_hash") or ""
+        if prev is not None and prev_fp and \
+                h[:len(prev_fp)] == prev_fp:
+            return {"action": "suppressed_fp", "row_id": prev["id"],
+                    "fp": h[:12]}
+        meta = {"patrol_hash": h[:12], "patrol_fp": h[:16]}
+        nxt = "看 inbox/patrol.md 逐项处置"
+        if inputs is not None:
+            canon = teamlib.conclusion_fingerprint(
+                "patrol-stuck", inputs)[1]
+            blob = json.dumps(canon, ensure_ascii=False,
+                              sort_keys=True)
+            if len(blob) <= 1200:
+                meta["patrol_inputs"] = blob
+            if prev is not None and prev_fp:
+                meta["patrol_prev_fp"] = prev_fp
+                try:
+                    old_inputs = json.loads(
+                        prev_meta.get("patrol_inputs") or "{}")
+                except ValueError:
+                    old_inputs = {}
+                changed = teamlib.fingerprint_changed_keys(
+                    old_inputs, canon) if old_inputs else []
+                if changed:
+                    meta["patrol_changed"] = ",".join(changed)
+                    nxt += (f"；结论指纹已变（上次核销行 "
+                            f"#{prev['id']}），变化项："
+                            f"{'、'.join(changed)}")
+                else:
+                    nxt += (f"；结论指纹已变（上次核销行 "
+                            f"#{prev['id']}，变化项无存量输入可比）")
         row = {"id": teamlib.next_row_id(rows, arch),
                "owner": "pool", "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
                "ref": "ops#286", "title": ROW_TITLE, "updated": now,
                "kind": "check", "src": SRC, "due": 0, "holder": "",
-               "meta": teamlib.fmt_meta({"patrol_hash": h[:12]}),
-               "branch": "", "next": "看 inbox/patrol.md 逐项处置",
+               "meta": teamlib.fmt_meta(meta),
+               "branch": "", "next": nxt,
                "wo": "ops#286"}
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
@@ -492,6 +584,31 @@ def _finding_row_specs():
                  "hold_since": f.get("hold_since") or "",
                  "detected_at": now})
 
+    def progress_stalled_build(f, now):
+        rid = f["row_id"]
+        ref = f.get("ref") or "ops#594"
+        return (ref,
+                teamlib.with_advance_duty(
+                    f"[进度停滞检查] 板行 #{rid}"
+                    f"（owner {f.get('owner') or '?'}"
+                    + (f"，{f['ref']}" if f.get("ref") else "")
+                    + "）长任务超 30 分钟无进度上报"
+                    + (f"（最后进度 epoch {f['progress_at']}、"
+                       f"阶段「{f['progress_stage']}」、已完成 "
+                       f"{f['progress_done']}）"
+                       if f.get("progress_at") else "")
+                    + "：请认领核子 agent/长跑存活，活着由 "
+                      "owner team progress 上报进度续心跳；"
+                      "已死或超时凭进度文件接续或 claim 接管"
+                      "收口；禁止只刷 updated 销账（ops#594）"),
+                "核长任务存活并续进度心跳或接续/接管（ops#594）",
+                "ops#594",
+                {"progress_stalled": "1",
+                 "progress_row_id": rid,
+                 "progress_owner": f.get("owner") or "",
+                 "progress_at": f.get("progress_at") or "",
+                 "detected_at": now})
+
     return {
         "stale_entity": {
             "prefix": teamquery.STALE_ENTITY_SRC_PREFIX,
@@ -523,6 +640,16 @@ def _finding_row_specs():
             # 检出证据含 xrepo open 列表：读失败轮不收尾
             # （同 stale_entity 门）。
             "close_ok": _gh_side_close_ok},
+        "progress_stalled": {
+            "prefix": teamquery.PROGRESS_STALLED_SRC_PREFIX,
+            "key": lambda f: (str(f["row_id"])
+                              if f.get("row_id") is not None
+                              else None),
+            "build": progress_stalled_build,
+            # 行级板侧判据：同 stale_unblocked，只 payload
+            # error 轮不收尾。
+            "close_reason": "progress_resumed",
+            "close_ok": lambda payload: not payload.get("error")},
     }
 
 
@@ -548,6 +675,12 @@ def apply_finding_rows(board_dir, archive_dir, payload, now,
         src = r.get("src") or ""
         if src.startswith(prefix) and r["state"] != "done":
             live_checks.setdefault(src[len(prefix):], r)
+    # 结论指纹销账（ops#592）：同对象已核销行指纹未变不重落，
+    # 变了落新行并回明变化项。指纹输入定版：类别＋对象键＋
+    # ref＋关联行号集＋entity_updated_at（detected_at 不入集）。
+    verified = _latest_verified_done(
+        rows, archive_dir,
+        {prefix + spec["key"](f) for f in findings})
     actions = []
     seen_keys = set()
     for f in findings:
@@ -560,6 +693,36 @@ def apply_finding_rows(board_dir, archive_dir, payload, now,
                             "row_id": live_checks[key]["id"]})
             continue
         ref, title, nxt, wo, meta = spec["build"](f, now)
+        fp_inputs = {"category": category, "key": key,
+                     "ref": f.get("ref") or "",
+                     "row_ids": f.get("row_ids") or [],
+                     "entity_updated_at":
+                         f.get("entity_updated_at") or ""}
+        fp, canon = teamlib.conclusion_fingerprint(
+            f"patrol-{category}", fp_inputs)
+        prev = verified.get(prefix + key)
+        prev_meta = teamlib.parse_meta((prev or {}).get("meta") or "")
+        if prev is not None and prev_meta.get("fp") == fp:
+            actions.append({"action": "suppressed_fp", "ref": key,
+                            "row_id": prev["id"], "fp": fp})
+            continue
+        meta = dict(meta, fp=fp)
+        if prev is not None and prev_meta.get("fp"):
+            meta["fp_prev"] = prev_meta["fp"]
+            try:
+                old_inputs = json.loads(
+                    prev_meta.get("fp_inputs") or "{}")
+            except ValueError:
+                old_inputs = {}
+            changed = teamlib.fingerprint_changed_keys(
+                old_inputs, canon) if old_inputs else []
+            if changed:
+                meta["fp_changed"] = ",".join(changed)
+                nxt += (f"；结论指纹已变（上次核销行 #{prev['id']}），"
+                        f"变化项：{'、'.join(changed)}")
+        blob = json.dumps(canon, ensure_ascii=False, sort_keys=True)
+        if len(blob) <= 1200:
+            meta["fp_inputs"] = blob
         row = {"id": teamlib.next_row_id(rows, arch),
                "owner": "pool", "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
@@ -765,7 +928,8 @@ def main(argv=None):
     if args.emit_row:
         act = apply_board(os.path.join(args.root, "board"),
                           os.path.join(args.root, "board-archive"),
-                          aggregate_wake(payload), inbox["hash"], now)
+                          aggregate_wake(payload), inbox["hash"], now,
+                          inputs=findings_inputs(payload, ws_summary))
         print(f"巡查行动作：{act}")
         for cat in ROW_CATEGORIES:
             row_actions[cat] = apply_finding_rows(
@@ -788,7 +952,9 @@ def main(argv=None):
                        ("closed_issue_open_rows",
                         "patrol_closed_issue"),
                        ("stale_unblocked", "patrol_stale_row"),
-                       ("held_only_issue", "patrol_held_only")):
+                       ("held_only_issue", "patrol_held_only"),
+                       ("progress_stalled",
+                        "patrol_progress_stalled")):
         acts = row_actions[cat]
         print("%s added=%s exists=%s closed=%s refs=%s" % (
             label,

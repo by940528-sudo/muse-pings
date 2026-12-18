@@ -26,6 +26,12 @@ transport 收口记一次，本文件自身不另记（同一调用只入一账�
       给 mode 时拒绝执行（不猜 mode），请逐文件显式给 mode。
       流程读 ref→读 commit→读基树→POST git/trees→
       POST git/commits→更新/新建 ref，逐次调用逐次入账。
+      parents 可选额外父提交 sha 列表（双亲 merge commit）；
+      files 值也可为 {"blob_sha": 已上传 blob sha, "mode": …}
+      （大文件/二进制先经 git/blobs 上传再引用，connector_gh
+      push 一行命令即此路）；api 可注入 (method,repo,path,body)
+      ->(status,data) 传输（缺省 team_transport 收口），
+      connector_gh 注入连接器通道共用本实现、不另拼一份。
       expect_shas 可选 {路径: snapshot blob sha}（板行 3364，
       出处 muse-pings#162 bai8 复核另单）：备料时记下的基底
       快照，写入前对基树逐项核对，任一不符（备料后被并发
@@ -52,7 +58,10 @@ transport 收口记一次，本文件自身不另记（同一调用只入一账�
       因 ref 确已创建）。任一步非预期状态抛 GhError
       （带 status 与响应），不静默跳过。
 
-命令行（输出首行 HTTP <status>，其后 JSON，与成员惯用格式一致）：
+命令行（stdout 纯 JSON 可直接管道解析，HTTP 状态出 stderr；
+日常读单/评论/发评论/推分支正路是 gh.py 一行命令
+（connector_gh issue/pr/comments/comment/push），本 CLI 只留
+batch 清单与裸 REST 兜底）：
   python3 ghclient.py GET <owner/repo> <path> [--body-file 文件]
   python3 ghclient.py GET - rate_limit
   python3 ghclient.py batch <清单.json>
@@ -101,19 +110,29 @@ def _normalize_files(files):
         raise ValueError("batch_commit: files 为空或非 dict，无可提交")
     out = {}
     for path, value in files.items():
+        blob_sha = None
         if isinstance(value, dict):
-            if "content" not in value:
-                raise ValueError(f"batch_commit: {path} 缺 content 键")
-            content, mode = value["content"], value.get("mode")
+            if "blob_sha" in value:
+                blob_sha, content = value["blob_sha"], None
+                if not isinstance(blob_sha, str) or not blob_sha:
+                    raise ValueError(
+                        f"batch_commit: {path} blob_sha 须为非空文本")
+            elif "content" in value:
+                content = value["content"]
+            else:
+                raise ValueError(
+                    f"batch_commit: {path} 缺 content/blob_sha 键")
+            mode = value.get("mode")
         else:
             content, mode = value, None
-        if content is not None and not isinstance(content, str):
+        if blob_sha is None and content is not None \
+                and not isinstance(content, str):
             raise ValueError(f"batch_commit: {path} content 须为文本或 None")
         if mode is not None and mode not in _MODES:
             raise ValueError(
                 f"batch_commit: {path} mode {mode!r} 不支持"
                 f"（只许 {'/'.join(_MODES)}）")
-        out[path] = (content, mode)
+        out[path] = (content, mode, blob_sha)
     return out
 
 
@@ -137,24 +156,28 @@ def _normalize_expect_shas(expect_shas):
 
 
 def batch_commit(repo, branch, files, message, base_branch=None,
-                 expect_shas=None):
+                 expect_shas=None, parents=(), api=None):
     """Git Data 批量提交（见文件头）。files 非空 dict；
     expect_shas 可选 snapshot 核对，不符抛 GhError 409 零写入。"""
     files = _normalize_files(files)
     expect_shas = _normalize_expect_shas(expect_shas)
+    parents = list(parents or ())
+    if any(not isinstance(p, str) or not p for p in parents):
+        raise ValueError("batch_commit: parents 须为非空 sha 文本列表")
+    api = api or call_api
     creating = False
-    status, data = call_api("GET", repo, f"git/ref/heads/{branch}")
+    status, data = api("GET", repo, f"git/ref/heads/{branch}")
     if status == 404 and base_branch:
         creating = True
-        data = _expect("读基分支 ref", call_api(
+        data = _expect("读基分支 ref", api(
             "GET", repo, f"git/ref/heads/{base_branch}"))
     elif status != 200:
         raise GhError("读分支 ref", status, data)
     base_sha = data["object"]["sha"]
-    commit = _expect("读基 commit", call_api(
+    commit = _expect("读基 commit", api(
         "GET", repo, f"git/commits/{base_sha}"))
     base_tree = commit["tree"]["sha"]
-    base = _expect("读基树", call_api(
+    base = _expect("读基树", api(
         "GET", repo, f"git/trees/{base_tree}?recursive=1"))
     base_modes = {e["path"]: e["mode"] for e in base.get("tree", [])
                   if e.get("type") == "blob"}
@@ -190,40 +213,43 @@ def batch_commit(repo, branch, files, message, base_branch=None,
                 "expect_shas_mismatch": mismatched,
                 "base_tree_truncated": truncated})
     if base.get("truncated") and any(
-            mode is None for _, mode in files.values()):
+            mode is None for _, mode, _b in files.values()):
         raise ValueError(
             "batch_commit: 基树递归读回 truncated，无法确认既有 "
             "mode；请逐文件显式给 mode 再提交（不静默剥可执行位）")
     tree_entries = []
-    for path, (content, mode) in sorted(files.items()):
+    for path, (content, mode, blob_sha) in sorted(files.items()):
         # 未显式给 mode 保留基树既有 mode，新文件缺省 100644。
         mode = mode or base_modes.get(path, "100644")
-        if content is None:
+        if blob_sha is not None:
+            tree_entries.append({"path": path, "mode": mode,
+                                 "type": "blob", "sha": blob_sha})
+        elif content is None:
             tree_entries.append({"path": path, "mode": mode,
                                  "type": "blob", "sha": None})
         else:
             tree_entries.append({"path": path, "mode": mode,
                                  "type": "blob", "content": content})
-    tree = _expect("建树", call_api("POST", repo, "git/trees", {
+    tree = _expect("建树", api("POST", repo, "git/trees", {
         "base_tree": base_tree, "tree": tree_entries}))
-    if tree["sha"] == base_tree and not creating:
+    if tree["sha"] == base_tree and not creating and not parents:
         # 内容已在位：不建空提交，重跑幂等（EXP-0013）。
         return {"changed": False, "commit": base_sha,
                 "tree": base_tree, "branch": branch}
-    if tree["sha"] == base_tree and creating:
+    if tree["sha"] == base_tree and creating and not parents:
         new_sha = base_sha
     else:
-        made = _expect("建 commit", call_api("POST", repo, "git/commits", {
+        made = _expect("建 commit", api("POST", repo, "git/commits", {
             "message": message, "tree": tree["sha"],
-            "parents": [base_sha]}))
+            "parents": [base_sha] + parents}))
         new_sha = made["sha"]
     if creating:
-        _expect("建分支 ref", call_api("POST", repo, "git/refs", {
+        _expect("建分支 ref", api("POST", repo, "git/refs", {
             "ref": f"refs/heads/{branch}", "sha": new_sha}))
     else:
         # force=False 明写：核对后分支头再动必撞非快进拒绝，
         # 不带旧核对落盘（expect_shas 原子性靠此）。
-        _expect("更新分支 ref", call_api(
+        _expect("更新分支 ref", api(
             "PATCH", repo, f"git/refs/heads/{branch}",
             {"sha": new_sha, "force": False}))
     # changed 含新建 ref：新建分支即使 commit 未动也确有变化。
@@ -258,14 +284,14 @@ def main(argv):
             result = batch_commit(spec["repo"], spec["branch"],
                                   spec["files"], spec["message"],
                                   spec.get("base_branch"),
-                                  spec.get("expect_shas"))
+                                  spec.get("expect_shas"),
+                                  spec.get("parents") or ())
         except GhError as e:
-            print(f"HTTP {e.status}")
-            print(json.dumps({"error": str(e)}, ensure_ascii=False))
+            print(f"HTTP {e.status} {e}", file=sys.stderr)
             return 1
         except ValueError as e:
             return _usage_error(str(e))
-        print("HTTP 200")
+        print("HTTP 200", file=sys.stderr)
         print(json.dumps(result, ensure_ascii=False))
         return 0
     if len(argv) < 4:
@@ -285,9 +311,12 @@ def main(argv):
         status, data = call_root(method, path, body)
     else:
         status, data = call_api(method, repo, path, body)
-    print(f"HTTP {status}")
-    print(data if isinstance(data, str)
-          else json.dumps(data, ensure_ascii=False))
+    print(f"HTTP {status}", file=sys.stderr)
+    if 200 <= status < 300:
+        print(data if isinstance(data, str)
+              else json.dumps(data, ensure_ascii=False))
+    else:
+        print(json.dumps(data, ensure_ascii=False), file=sys.stderr)
     return 0 if 200 <= status < 300 else 1
 
 

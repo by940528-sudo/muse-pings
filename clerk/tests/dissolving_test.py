@@ -370,10 +370,12 @@ class HeadBoundObligationTest(unittest.TestCase):
         self.assertNotEqual(a["id"], b["id"])
         self.assertEqual(b["id"], c["id"])
         self.assertEqual(b["head_sha"], self.NEW_HEAD)
-        # head 未知时键与旧方案一致（存量义务 id 不漂移）
+        # ops#592 义务 id 归一：全称/短名/大小写同 id（旧 id
+        # 289f01bf0431 由 done_obligation_row 过渡认读，不再钉字面）
         legacy = D._ob("re-review", "pr",
                        "by940528-sudo/muse-ops#508", OLD)
-        self.assertEqual(legacy["id"], "289f01bf0431")
+        short = D._ob("re-review", "pr", "OPS#508", OLD)
+        self.assertEqual(legacy["id"], short["id"])
 
     def test_incident_derive_new_head_presented_despite_done_old(self):
         # ops#508 复刻：旧头 done 行 3503（存量无 head 标记、

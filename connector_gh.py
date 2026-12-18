@@ -19,7 +19,15 @@ TEAM_AUTH 环境变量猜——进程环境里 TEAM_AUTH 可能是文员凭据�
 克隆内本文件，账本即该克隆旁 .rest-counts.json，与同克隆 team next
 写戳捎带同一账。
 
-CLI 形态（同一 argv 只认一种契约，冲突形态显式 opt-in）：
+一行命令（by940528-sudo/muse-ops#590，日常正路，gh.py --help
+看全）：issue/pr/comments/comment/push 各一条命令，stdout 纯
+JSON（comment 纯链接），HTTP 状态只出 stderr，失败非零退出
+stdout 为空；comment 首行 [baiN] 署名必填、提及形态默认拒
+（防误派生）；push 本地文件 blob 上传后复用 ghclient
+batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
+双亲与大文件。整仓读 repo-read、逐文件绊线不变。
+
+底层 CLI 形态（兜底，同一 argv 只认一种契约，冲突形态显式 opt-in）：
   gh.py api-get /path            信封 {"status":…,"body":…}
                                 （api-post/api-put/api-patch/api-delete
                                 同理，第三参为 JSON body 或 - 读 stdin）
@@ -431,20 +439,25 @@ def request(method, path, body=None, raw=False, accept=None,
     _apply_auth(req)
     try:
         with _opener().open(req, timeout=60) as resp:
+            body_out = _read_body(resp)
             team_transport.record_response(
                 method, url, getattr(resp, "headers", None),
-                auth_label="member")
+                auth_label="member", status=resp.status,
+                message=team_transport.response_message(body_out))
             out_headers = dict(resp.headers or {})
             if warning:
                 out_headers["X-Connector-Warning"] = warning
-            return resp.status, out_headers, _read_body(resp)
+            return resp.status, out_headers, body_out
     except urllib.error.HTTPError as e:
+        body_out = _read_body(e)
         team_transport.record_response(
-            method, url, getattr(e, "headers", None), auth_label="member")
+            method, url, getattr(e, "headers", None), auth_label="member",
+            status=e.code,
+            message=team_transport.response_message(body_out))
         out_headers = dict(e.headers or {})
         if warning:
             out_headers["X-Connector-Warning"] = warning
-        return e.code, out_headers, _read_body(e)
+        return e.code, out_headers, body_out
 
 
 # ---------- --install：本机 gh.py 换薄 shim ----------
@@ -502,6 +515,284 @@ def install(target=None, source=None):
                          + (f"，旧文件备份 {backup}" if backup else ""))
 
 
+# ---------- 一行命令（by940528-sudo/muse-ops#590，方案 §3-B） ----------
+# 日常正路：读单/评论/PR、发评论、推分支各一条命令，stdout 纯
+# JSON（comment 纯链接文本）可直接管道解析，HTTP 状态与错误摘要
+# 只出 stderr，失败非零退出且 stdout 为空。裸 REST 形态保留为
+# 底层兜底，不再是日常手拼正路。
+
+import base64 as _base64
+
+_SIGNATURE_RE = re.compile(r"^\[\s*(bai\d+)\b")
+_MENTION_RE = re.compile(r"@(?:bai\d+|pool)\b")
+
+
+class GhCliError(RuntimeError):
+    """一行命令失败：带 HTTP 状态码（本地校验失败为 None）。"""
+
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+def _api(method, repo, path, body=None):
+    """ghclient.batch_commit 注入面：连接器通道一次调用，
+    返回 (status, data)；打点在 request 内同一账本。"""
+    status, _hdrs, payload = request(
+        method, f"/repos/{repo}/{path}", body)
+    return status, _payload_json(payload)
+
+
+def _must(step, result, ok=(200, 201)):
+    status, data = result
+    if status not in ok:
+        summary = data.get("message") if isinstance(data, dict) else data
+        raise GhCliError(f"{step}：HTTP {status} {summary}", status)
+    return data
+
+
+def _author_of(text, login=""):
+    m = _SIGNATURE_RE.match(text or "")
+    return m.group(1) if m else ""
+
+
+def _comment_view(c):
+    return {"id": c.get("id"), "author": _author_of(c.get("body")),
+            "login": (c.get("user") or {}).get("login") or "",
+            "created_at": c.get("created_at") or "",
+            "url": c.get("html_url") or "",
+            "body": c.get("body") or ""}
+
+
+def _latest_comment(repo, num, count):
+    if not count:
+        return None
+    page = (count + 99) // 100
+    data = _must("读最新评论", _api(
+        "GET", repo, f"issues/{num}/comments?per_page=100&page={page}"))
+    return _comment_view(data[-1]) if data else None
+
+
+def _entity_view(repo, num, d, latest):
+    return {"repo": repo, "number": num, "title": d.get("title") or "",
+            "state": d.get("state") or "",
+            "author": _author_of(d.get("body")),
+            "login": (d.get("user") or {}).get("login") or "",
+            "url": d.get("html_url") or "",
+            "comments": d.get("comments") or 0,
+            "created_at": d.get("created_at") or "",
+            "updated_at": d.get("updated_at") or "",
+            "body": d.get("body") or "",
+            "latest_comment": latest}
+
+
+def cmd_issue(repo, num):
+    repo = _repo_full(repo)
+    d = _must("读单", _api("GET", repo, f"issues/{num}"))
+    out = _entity_view(repo, num, d,
+                       _latest_comment(repo, num, d.get("comments") or 0))
+    out["is_pr"] = "pull_request" in d
+    return out
+
+
+def cmd_pr(repo, num):
+    repo = _repo_full(repo)
+    d = _must("读 PR", _api("GET", repo, f"pulls/{num}"))
+    out = _entity_view(repo, num, d,
+                       _latest_comment(repo, num, d.get("comments") or 0))
+    out.update({
+        "is_pr": True, "merged": bool(d.get("merged")),
+        "merged_at": d.get("merged_at") or "",
+        "head": (d.get("head") or {}).get("sha") or "",
+        "head_ref": (d.get("head") or {}).get("ref") or "",
+        "base_ref": (d.get("base") or {}).get("ref") or "",
+        "mergeable": d.get("mergeable"),
+        "changed_files": d.get("changed_files")})
+    return out
+
+
+def cmd_comments(repo, num, last=None):
+    repo = _repo_full(repo)
+    out, page = [], 1
+    while True:
+        data = _must("读评论", _api(
+            "GET", repo,
+            f"issues/{num}/comments?per_page=100&page={page}"))
+        out += [_comment_view(c) for c in data]
+        if len(data) < 100:
+            break
+        page += 1
+    return out[-last:] if last else out
+
+
+def cmd_comment(repo, num, text, allow_mentions=False):
+    """发评论回链接。署名（首行 [baiN]）缺失响亮报错且零请求；
+    正文含成员/池提及形态默认拒绝（防误派生义务），确要派生
+    显式 --allow-mentions 并同动作落板行。"""
+    if not _SIGNATURE_RE.match(text or ""):
+        raise GhCliError(
+            "评论缺署名：首行须为 [baiN] 署名，未发送")
+    if not allow_mentions and _MENTION_RE.search(text):
+        raise GhCliError(
+            "评论含成员/池提及形态会派生义务，默认拒绝未发送；"
+            "确要派生加 --allow-mentions 并同动作落板行")
+    repo = _repo_full(repo)
+    d = _must("发评论", _api(
+        "POST", repo, f"issues/{num}/comments", {"body": text}))
+    return d.get("html_url") or ""
+
+
+def cmd_push(repo, branch, message, files, base_branch=None,
+             parents=(), expect_shas=None):
+    """推分支一条命令：本地文件逐个上传 blob（base64，大文件
+    不撞 argv）→ ghclient.batch_commit 建 tree/commit/ref
+    （单一实现，mode 保留与 expect_shas 核对同口径）→ 读回
+    ref 核 sha 一致。files: {仓内路径: 本地路径 | None(删) |
+    {"file": 本地路径, "mode": …}}。parents 为额外父 sha
+    （双亲 merge）。返回 batch 结果加 readback 字段。"""
+    import ghclient
+    repo = _repo_full(repo)
+    spec = {}
+    for path, value in sorted(files.items()):
+        if value is None:
+            spec[path] = None
+            continue
+        local, mode = (value["file"], value.get("mode")) \
+            if isinstance(value, dict) else (value, None)
+        with open(local, "rb") as f:
+            blob = _must(f"上传 blob {path}", _api(
+                "POST", repo, "git/blobs",
+                {"content": _base64.b64encode(f.read()).decode(),
+                 "encoding": "base64"}))
+        entry = {"blob_sha": blob["sha"]}
+        if mode:
+            entry["mode"] = mode
+        spec[path] = entry
+    result = ghclient.batch_commit(
+        repo, branch, spec, message, base_branch=base_branch,
+        expect_shas=expect_shas, parents=parents, api=_api)
+    ref = _must("读回分支 ref", _api(
+        "GET", repo, f"git/ref/heads/{branch}"))
+    readback = (ref.get("object") or {}).get("sha") or ""
+    if readback != result["commit"]:
+        raise GhCliError(
+            f"推分支读回不一致：ref {readback} != commit "
+            f"{result['commit']}")
+    result = dict(result, repo=repo, readback=readback)
+    return result
+
+
+_ONELINE_USAGE = """usage: gh.py <一行命令>（日常正路，stdout 纯 JSON/纯链接，状态出 stderr）
+  gh.py issue <repo> <n>                 读单（字段+正文+最新评论）
+  gh.py pr <repo> <n>                    读 PR（另含 head/base/merged）
+  gh.py comments <repo> <n> [--last N]   读评论列表
+  gh.py comment <repo> <n> --file <md> [--allow-mentions]
+                                         发评论回链接（首行 [baiN] 署名必填）
+  gh.py push <repo> <branch> --base <branch> --message <文本>
+        --file <仓内路径>=<本地路径> [--file …] [--delete <仓内路径>]
+        [--mode <仓内路径>=100755] [--parent <sha>] [--expect <路径>=<sha|none>]
+                                         推分支：blob→tree→commit→ref 并读回核 sha
+  gh.py repo-read <repo> [branch]        整仓读到本地缓存树
+底层兜底：gh.py [--raw] GET|POST|PUT|PATCH|DELETE /path [--data-file f]
+repo 可短名（补 by940528-sudo）或 owner/name。"""
+
+
+def _oneline_main(args):
+    cmd, rest = args[0], args[1:]
+    try:
+        if cmd in ("issue", "pr") and len(rest) == 2:
+            out = (cmd_issue if cmd == "issue" else cmd_pr)(
+                rest[0], int(rest[1]))
+        elif cmd == "comments" and len(rest) in (2, 4):
+            last = None
+            if len(rest) == 4:
+                if rest[2] != "--last":
+                    raise GhCliError(f"未知参数 {rest[2]}")
+                last = int(rest[3])
+            out = cmd_comments(rest[0], int(rest[1]), last)
+        elif cmd == "comment" and len(rest) >= 2:
+            repo, num, opts = rest[0], int(rest[1]), rest[2:]
+            text, allow = None, False
+            i = 0
+            while i < len(opts):
+                if opts[i] == "--file" and i + 1 < len(opts):
+                    with open(opts[i + 1], encoding="utf-8") as f:
+                        text = f.read()
+                    i += 2
+                elif opts[i] == "--allow-mentions":
+                    allow, i = True, i + 1
+                else:
+                    raise GhCliError(f"未知参数 {opts[i]}")
+            if text is None:
+                raise GhCliError("comment 须 --file <markdown 文件>")
+            print(cmd_comment(repo, num, text, allow))
+            return 0
+        elif cmd == "push" and len(rest) >= 2:
+            repo, branch, opts = rest[0], rest[1], rest[2:]
+            base = message = None
+            files, parents, expect = {}, [], {}
+            i = 0
+            while i < len(opts):
+                flag = opts[i]
+                if flag not in ("--base", "--message", "--message-file",
+                                "--file", "--delete", "--mode",
+                                "--parent", "--expect") \
+                        or i + 1 >= len(opts):
+                    raise GhCliError(f"未知或缺值参数 {flag}")
+                value = opts[i + 1]
+                i += 2
+                if flag == "--base":
+                    base = value
+                elif flag == "--message":
+                    message = value
+                elif flag == "--message-file":
+                    with open(value, encoding="utf-8") as f:
+                        message = f.read()
+                elif flag == "--file":
+                    path, sep, local = value.partition("=")
+                    if not sep or not path or not local:
+                        raise GhCliError(
+                            f"--file 形态 <仓内路径>=<本地路径>：{value}")
+                    files[path] = local
+                elif flag == "--delete":
+                    files[value] = None
+                elif flag == "--mode":
+                    path, sep, mode = value.partition("=")
+                    if not sep or path not in files \
+                            or not isinstance(files[path], str):
+                        raise GhCliError(
+                            f"--mode 须在对应 --file 之后：{value}")
+                    files[path] = {"file": files[path], "mode": mode}
+                elif flag == "--parent":
+                    parents.append(value)
+                elif flag == "--expect":
+                    path, sep, sha = value.partition("=")
+                    if not sep or not path:
+                        raise GhCliError(
+                            f"--expect 形态 <路径>=<sha|none>：{value}")
+                    expect[path] = None if sha == "none" else sha
+            if not message or not files:
+                raise GhCliError(
+                    "push 须 --message/--message-file 与至少一个 "
+                    "--file/--delete")
+            out = cmd_push(repo, branch, message, files,
+                           base_branch=base, parents=parents,
+                           expect_shas=expect or None)
+        else:
+            print(_ONELINE_USAGE, file=sys.stderr)
+            return 2
+    except GhCliError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    except Exception as e:  # ghclient.GhError 等：状态码+摘要非零退出
+        status = getattr(e, "status", None)
+        print(f"HTTP {status} {e}" if status else str(e),
+              file=sys.stderr)
+        return 1
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
 # ---------- CLI 形态 ----------
 
 def _parse_body_arg(args):
@@ -522,6 +813,12 @@ def _payload_json(payload):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] in ("--help", "-h", "help"):
+        print(_ONELINE_USAGE)
+        return 0
+    if args and args[0] in ("issue", "pr", "comments", "comment",
+                            "push"):
+        return _oneline_main(args)
     if args and args[0] == "--install":
         _action, detail = install(args[1] if len(args) > 1 else None)
         print(detail)

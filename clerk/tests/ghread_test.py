@@ -102,6 +102,25 @@ class VerdictTest(unittest.TestCase):
         self.assertIsNone(ghread.entity_verdicts(fake_api({}), "exp#16"))
 
 
+class ReworkDoneTest(unittest.TestCase):
+    def test_parse_rework_done_same_caliber_as_clerk(self):
+        # ops#600：标记集与文员返工交件门共用，引用/代码块/
+        # 行内代码里的标记不触发，ASCII 不分大小写。
+        cases = [
+            ("[bai6] rework 回执：机读行已补齐", True),
+            ("[bai6] 返工回执，请复审", True),
+            ("[bai6] Rework回执", True),
+            ("> [bai6] rework 回执（引用）", False),
+            ("```\nrework 回执\n```", False),
+            ("`rework 回执` 行内代码", False),
+            ("普通评论", False),
+        ]
+        for body, want in cases:
+            with self.subTest(body):
+                self.assertIs(ghread.parse_rework_done(body), want)
+                self.assertIs(clerk_mod.parse_rework_done(body), want)
+
+
 class PrReviewFactsTest(unittest.TestCase):
     def test_head_pusher_from_commit_agent_line(self):
         # 板行 3462：头提交 Agent 行署名即推头者机读事实；
@@ -113,7 +132,12 @@ class PrReviewFactsTest(unittest.TestCase):
                 "html_url": "https://example.invalid/465",
                 "head": {"sha": "9db6775e6d03"}}),
             ("by940528-sudo/muse-ops", "issues/465/comments"):
-                (200, []),
+                (200, [{"body": "[bai0] rework 回执：正文已补",
+                        "created_at": "2026-12-15T08:00:00Z",
+                        "html_url": "https://example.invalid/c1"},
+                       {"body": "> rework 回执（引用不算）",
+                        "created_at": "2026-12-15T08:01:00Z",
+                        "html_url": "https://example.invalid/c2"}]),
             ("by940528-sudo/muse-ops", "commits/9db6775e6d03"):
                 (200, {"commit": {
                     "message": "merge main 解冲突\n\nAgent: bai2\n",
@@ -122,6 +146,10 @@ class PrReviewFactsTest(unittest.TestCase):
         pr = ghread.pr_review_facts(api, "ops#465", [])
         self.assertEqual(pr["author"], "bai0")
         self.assertEqual(pr["head_pusher"], "bai2")
+        # 返工完成信号事实同构带出（ops#600），引用不算
+        self.assertEqual(pr["rework_done"], [{
+            "by": "bai0", "at": "2026-12-15T08:00:00Z",
+            "url": "https://example.invalid/c1"}])
 
     def test_not_pr_distinguished_from_failure(self):
         pr = ghread.pr_review_facts(fake_api({}), "ops#116", [])

@@ -14,6 +14,8 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=21（by940528-sudo/muse-ops#596 板行 4250）：新增 team ready 查询面（ready_result/fmt_ready，PR 就绪一句话判据 teamlib.pr_ready_verdict＋derive.verdict_chain，文本与 --json 同 dict）。
+# QUERY_SCHEMA_VER=20（by940528-sudo/muse-ops#594 板行 4248）：stuck 新增 progress_stalled 类（长任务进度停滞，判据 teamlib.progress_stall，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>，人工 done 后冷却同 stale_row）；row_view 增 progress 摘要字段。
 # QUERY_SCHEMA_VER=19（by940528-sudo/muse-ops#577 板行 4168）：静默检出阈值统一 3 小时改 2 小时（teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调）。
 # QUERY_SCHEMA_VER=18（by940528-sudo/muse-ops#571 板行 4144）：stuck 新增 held_only_issue 类（open 单实质行已有终结、剩余活行全 /hold 且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>）；stale_entity 的 hold 豁免加 3 小时上限。
 # QUERY_SCHEMA_VER=17（by940528-sudo/muse-ops#559 板行 4021）：stuck 撤 zombie_issue 类——板行全终结单未关改由文员每轮直关（识别即关，不落池行不等宽限），巡查 findings 不再报本类；stale_entity 对本类让位简化为文员直关承接不重复报（常驻/总单/档案豁免形态除外，照报 stale）。
@@ -90,6 +92,7 @@ def row_view(index, row, now):
         "lease_left_sec": (max(0, row["lease_until"] - now)
                            if row.get("lease_until") else None),
         "dispatched_ts": dts or None,
+        "progress": teamlib.row_progress(row),
         "blocked": blocked,
         "due": row.get("due") or 0,
         "updated": row.get("updated") or 0,
@@ -350,6 +353,7 @@ STALE_ENTITY_SRC_PREFIX = teamlib.STALE_ENTITY_SRC_PREFIX
 CLOSED_ISSUE_SRC_PREFIX = teamlib.CLOSED_ISSUE_SRC_PREFIX
 STALE_ROW_SRC_PREFIX = teamlib.STALE_ROW_SRC_PREFIX
 HELD_ONLY_SRC_PREFIX = teamlib.HELD_ONLY_SRC_PREFIX
+PROGRESS_STALLED_SRC_PREFIX = teamlib.PROGRESS_STALLED_SRC_PREFIX
 # 巡查检查行人工 done 后冷却窗（与 stale_entity 同口径）：处置
 # 不更新对象状态，无冷却则检查行一 done 下一巡查即叠新行；
 # done 后静默再满窗仍未消解则再报（新一段）。patrol 自动收尾
@@ -791,6 +795,15 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
                     snap["all_rows"],
                     STALE_ROW_SRC_PREFIX + str(f["row_id"]), now,
                     basis_epoch=f.get("since"))]
+    # progress_stalled 检查行人工 done 后冷却（ops#594，与
+    # stale_row 同口径）：本段停滞已检查过窗内不重报；进度又
+    # 更新过（progress_at 晚于检出）是新一段不冷却。
+    findings = [f for f in findings
+                if f["category"] != "progress_stalled"
+                or not _patrol_cooled(
+                    snap["all_rows"],
+                    PROGRESS_STALLED_SRC_PREFIX + str(f["row_id"]),
+                    now, basis_epoch=f.get("progress_at"))]
     out = _base("stuck", snap, now)
     gh_unknown = 0
     if xrepo is not None:
@@ -869,6 +882,7 @@ _STUCK_LABEL = {
     "closed_issue_open_rows": "反向僵尸（单已关行未收）",
     "stale_entity": "久未更新（单/PR 级超 2 小时）",
     "held_only_issue": "活干完只剩 held 行（单未关无人提醒）",
+    "progress_stalled": "进度停滞（长任务超 30 分钟无进度）",
 }
 
 
@@ -1015,4 +1029,43 @@ def fmt_show(res):
     d = res["disclosures"]
     if d.get("bad_board_files"):
         lines.append(f"  ⚠ 坏板文件 {d['bad_board_files']} 个已跳过并计数")
+    return lines
+
+
+# ---------- ready（PR 就绪一句话，by940528-sudo/muse-ops#596） ----------
+
+def ready_result(ref, facts, chain, now):
+    """PR 就绪结果 dict：判据只调 teamlib.pr_ready_verdict，
+    chain 由调用方经 derive.verdict_chain 备好；文本与 --json
+    同一 dict 格式化（EXP-0012）。facts 为 None/not_pr 时由
+    调用方先行处置，不进本函数。"""
+    verdict = teamlib.pr_ready_verdict(facts, chain=chain, now=now)
+    return {"schema": teamlib.QUERY_SCHEMA_VER, "kind": "ready",
+            "generated_at": now, "ref": facts.get("ref") or ref,
+            "url": facts.get("url") or "",
+            "title": facts.get("title") or "",
+            "head_sha": facts.get("head_sha") or "",
+            "base_ref": facts.get("base_ref") or "",
+            "verdict": verdict,
+            "disclosures": {"bad_board_files": 0, "bad_files": []}}
+
+
+def fmt_ready(res):
+    v = res["verdict"]
+    lines = [f"== team ready · {res['ref']} ==",
+             v["summary"]]
+    for b in v["blockers"]:
+        lines.append(f"  卡点：{b}")
+    for u in v["unknowns"]:
+        lines.append(f"  未核实：{u}")
+    for n in v["notes"]:
+        lines.append(f"  已核：{n}")
+    if v.get("queue_reason"):
+        lines.append(f"  排队原因：{v['queue_reason']}")
+    lines.append(f"  当前头 {(res['head_sha'] or '')[:8]}"
+                 f"｜目标分支 {res['base_ref'] or 'unknown'}"
+                 f"｜截至 {_fmt_ts(v['as_of'])} JST"
+                 f"｜来源：{v['source']}")
+    if res.get("url"):
+        lines.append(f"  {res['url']}")
     return lines

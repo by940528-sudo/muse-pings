@@ -53,7 +53,7 @@ from clerk_predicates import (  # noqa: E402,F401
     TRANSFER_KEEP, TRANSFER_NAME_RE, parse_transfer_name, SLASH_SCAN_WINDOW_SEC,
     _comment_epoch, BOOKKEEP_PER_RUN, XREPO_REPOS,
     _xrepo_linked, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers,
-    REREVIEW_REQUEST_MARKS, _open_rework_rows, _author_rereview_request, _rework_submitted,
+    REREVIEW_REQUEST_MARKS, parse_rework_done, _open_rework_rows, _author_rereview_request, _rework_submitted,
     _rounds_skip_set, _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds,
     _clerk_review_src_pr, _clerk_esc_src_pr, _is_clerk_auto_review_src,
     OPS_ISSUE_COVERAGE_T0, _iso_epoch,

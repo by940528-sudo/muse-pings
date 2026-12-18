@@ -9,6 +9,10 @@ team_transport.call_api：(method, repo_full, path) -> (status, data)），
 实现一律复用既有件（fetch_ref_status 的读法、xrepos.XRepoSource、
 clerk.parse_verdict、ghsource.linked_issue_numbers），不复制逻辑。
 clerk 侧改读本模块不在本期（设计稿未决点 4，已裁另开单）。
+分工（by940528-sudo/muse-ops#590）：本模块是查询面判据的只读
+事实层（verdict/评审事实/跨仓快照，供 team/clerk 程序内调用）；
+成员日常一行命令正路在 connector_gh（gh.py issue/pr/comments/
+comment/push），不在本模块另开 CLI，避免两套读法。
 """
 import importlib.machinery
 import importlib.util
@@ -110,6 +114,13 @@ def parse_verdict(body):
     return _clerk().parse_verdict(body)
 
 
+def parse_rework_done(body):
+    """单条评论正文是否带返工完成标记（clerk.parse_rework_done
+    唯一实现，只转调；worldio 增量取评论时逐条判读并自带
+    时刻/署名，不另立判读口径，by940528-sudo/muse-ops#600）。"""
+    return _clerk().parse_rework_done(body)
+
+
 def verdicts_in_comments(bodies):
     """评论正文列表 -> /verdict 判读列表（clerk.parse_verdict 唯一
     实现，查询层只转调——与文员同口径，设计稿第 3 步验收判据）。"""
@@ -152,6 +163,7 @@ def pr_review_facts(api, ref, board_rows=None):
         return None
     if status == 404:
         return {"not_pr": True, "state": "", "verdicts": [],
+                "rework_done": [],
                 "author": "", "head_pusher": "", "url": ""}
     if status != 200 or not isinstance(d, dict):
         return None
@@ -175,6 +187,7 @@ def pr_review_facts(api, ref, board_rows=None):
         if page > 10:
             return None
     verdicts = []
+    rework_done = []
     for c in comments:
         if not isinstance(c, dict):
             continue
@@ -185,6 +198,16 @@ def pr_review_facts(api, ref, board_rows=None):
                 "at": c.get("created_at") or "",
                 "by": teamlib.resolve_identity(c.get("body") or "",
                                                board_rows),
+                "url": c.get("html_url") or ""})
+        # 返工完成信号事实（by940528-sudo/muse-ops#600）：与
+        # verdict 同批评论判读、零新增 REST，形状与 worldio
+        # PR 事实 rework_done 同构，claim 现查与 derive 呈现
+        # 同判据（derive.rework_done_signal 核作者/时序）。
+        if parse_rework_done(c.get("body") or ""):
+            rework_done.append({
+                "by": teamlib.resolve_identity(c.get("body") or "",
+                                               board_rows),
+                "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
     # 头提交恒读（板行 3462）：推头者身份（提交信息署名，
     # teamlib 同口径）进复核适格判读，解冲突推头者与作者
@@ -240,6 +263,13 @@ def pr_review_facts(api, ref, board_rows=None):
             "machine_line_reviewer": ml.get("reviewer") or "",
             "state": d.get("state") or "",
             "merged_at": d.get("merged_at") or "",
+            # 就绪判据事实（by940528-sudo/muse-ops#596）：原始
+            # mergeable_state 不折叠（blocked/unstable 与冲突
+            # dirty 是不同卡点，derive._mergeable 的冲突口径
+            # 折叠不适用于就绪呈现）。
+            "mergeable_state": d.get("mergeable_state") or "",
+            "mergeable": d.get("mergeable"),
+            "draft": bool(d.get("draft")),
             "base_ref": (d.get("base") or {}).get("ref") or "",
             "head_branch": (d.get("head") or {}).get("ref") or "",
             "head_repo": (((d.get("head") or {}).get("repo")
@@ -252,7 +282,73 @@ def pr_review_facts(api, ref, board_rows=None):
             "changed_files": changed_files,
             "url": d.get("html_url") or "",
             "ref": short, "verdicts": verdicts,
+            "rework_done": rework_done,
             "head_pusher": head_pusher}
+
+
+def pr_readiness_facts(api, ref, board_rows=None):
+    """PR 就绪判据事实（by940528-sudo/muse-ops#596）：评审事实
+    （pr_review_facts）＋当前头 check-runs。checks 读不到记
+    checks=None＋checks_error 原因（403 无 Checks 权限等），
+    判据层据此明示未核实不假绿；不因 checks 失败整份作废，
+    冲突/verdict 卡点照常呈现。checks 条目形状与 worldio
+    _fetch_checks 同构（name/status/conclusion/head_sha/id/
+    at/source/url），同名多跑判先后归判据层。"""
+    facts = pr_review_facts(api, ref, board_rows=board_rows)
+    if not facts or facts.get("not_pr"):
+        return facts
+    if facts.get("mergeable") is None and str(
+            facts.get("mergeable_state") or "").lower() in (
+            "", "unknown"):
+        # GitHub mergeable 异步计算：首读常为 null/unknown，
+        # 短等后重读 pulls 一次（实测 pings#226/#228/#229 首读
+        # 皆 unknown）；仍未算完交判据层明示未核实，不假绿。
+        import time as _time
+        _time.sleep(2)
+        try:
+            status, d = api("GET", facts["repo"],
+                            f"pulls/{facts['number']}")
+        except Exception:
+            status, d = None, None
+        if status == 200 and isinstance(d, dict):
+            facts["mergeable_state"] = d.get("mergeable_state") or ""
+            facts["mergeable"] = d.get("mergeable")
+            facts["draft"] = bool(d.get("draft"))
+    repo, sha = facts["repo"], facts["head_sha"]
+    runs, page = [], 1
+    while True:
+        try:
+            status, data = api(
+                "GET", repo,
+                f"commits/{sha}/check-runs?per_page=100&page={page}")
+        except Exception as e:
+            facts["checks"] = None
+            facts["checks_error"] = f"{type(e).__name__}: {e}"
+            return facts
+        if status != 200 or not isinstance(data, dict):
+            facts["checks"] = None
+            facts["checks_error"] = f"HTTP {status}"
+            return facts
+        batch = data.get("check_runs") or []
+        runs += batch
+        total = data.get("total_count")
+        if len(batch) < 100 or (isinstance(total, int)
+                                and len(runs) >= total):
+            break
+        page += 1
+        if page > 10:
+            facts["checks"] = None
+            facts["checks_error"] = "check-runs 分页超限"
+            return facts
+    facts["checks"] = [{
+        "name": c.get("name") or "", "status": c.get("status") or "",
+        "conclusion": c.get("conclusion") or "", "head_sha": sha,
+        "id": c.get("id") if isinstance(c.get("id"), int) else 0,
+        "at": c.get("completed_at") or c.get("started_at") or "",
+        "source": "check-runs", "url": c.get("html_url") or "",
+    } for c in runs if isinstance(c, dict)]
+    facts["checks_error"] = ""
+    return facts
 
 
 def linked_issue_numbers(body):
