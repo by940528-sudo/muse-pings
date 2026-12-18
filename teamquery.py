@@ -14,6 +14,7 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=18（by940528-sudo/muse-ops#571 板行 4144）：stuck 新增 held_only_issue 类（open 单实质行已有终结、剩余活行全 /hold 且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>）；stale_entity 的 hold 豁免加 3 小时上限。
 # QUERY_SCHEMA_VER=17（by940528-sudo/muse-ops#559 板行 4021）：stuck 撤 zombie_issue 类——板行全终结单未关改由文员每轮直关（识别即关，不落池行不等宽限），巡查 findings 不再报本类；stale_entity 对本类让位简化为文员直关承接不重复报（常驻/总单/档案豁免形态除外，照报 stale）。
 # QUERY_SCHEMA_VER=15（by940528-sudo/muse-ops#549 板行 3973）：zombie_issue finding 增 entity_title，patrol 按单落 pool 收尾行（src=patrol-zombie-issue:<ref>）不再只进聚合巡查行；档案豁免改标题形态判读（teamlib.is_archive_title），子串「档案」误豁免整类修复；行全终结含 cancelled 残留态。
 # QUERY_SCHEMA_VER=14（by940528-sudo/muse-ops#379 板行 3834 方案 C）：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 落行校验同调；引号段/已终结前置/decide·check 描述性弱触发/广播行豁免同落行端口径）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，顺延 14）
@@ -347,6 +348,7 @@ def fmt_load(res):
 STALE_ENTITY_SRC_PREFIX = teamlib.STALE_ENTITY_SRC_PREFIX
 CLOSED_ISSUE_SRC_PREFIX = teamlib.CLOSED_ISSUE_SRC_PREFIX
 STALE_ROW_SRC_PREFIX = teamlib.STALE_ROW_SRC_PREFIX
+HELD_ONLY_SRC_PREFIX = teamlib.HELD_ONLY_SRC_PREFIX
 # 巡查检查行人工 done 后冷却窗（与 stale_entity 同口径）：处置
 # 不更新对象状态，无冷却则检查行一 done 下一巡查即叠新行；
 # done 后静默再满窗仍未消解则再报（新一段）。patrol 自动收尾
@@ -477,6 +479,98 @@ def _closed_issue_findings(snap, now, xrepo, gh_by_ref):
     return findings
 
 
+def _held_only_findings(snap, now, xrepo):
+    """活干完只剩 held 行的 open 单（by940528-sudo/muse-ops#571
+    板行 4144，实证 ops#563：修法 PR 已合、实质行 4067/4074/4083
+    全 done，唯一活行 4071 为等未来夜间窗的复测行 doing+/hold，
+    文员直关因活行未终结不触发、stale 因 hold 豁免不触发、
+    租约未过期，单呈「正在干」无人被提醒）。
+
+    判据（全机械、零新增 REST，open 证据走 xrepo 快照同
+    stale_entity）：open issue 名下实质行（排除巡查机制行与
+    文员静默行，同 _closed_issue_findings 口径）至少一行已终结
+    （dependency_terminal，含归档 done），剩余活行至少一行且
+    全部 is_held，且最老 hold_at 距今超 STALE_ENTITY_SEC（3h，
+    与无阻塞静默异常线同值；hold_at 缺失按起算不明计超窗，
+    不让坏数据换无限豁免）。常驻/总单/档案形态豁免（同文员
+    直关口径，is_standing_title）。xrepo 缺省/某仓 error 该仓
+    不判（读不到不当 open 证据，disclosures 已报）。
+
+    处置口径（禁等待期，ops#526）：关单不许挂未来时间窗复测
+    ——证据齐（关联 PR 已合等）即关单，复测独立成行/成单、
+    复测坏了走事故落单重开；确等事件（非日历）就 gate 挂
+    blocked_by 写明等谁与到期动作并 /ready 解除 hold。finding
+    交 patrol 按单落 pool 检查行（src=patrol-held-only:<ref>），
+    人工 done 后冷却同 _patrol_cooled（basis=最老 hold_at，
+    新一轮 hold 起算晚于检出即新一段不冷却）。"""
+    if not xrepo:
+        return []
+    rows_by_ref = {}
+    for r in snap["all_rows"]:
+        if r.get("virtual"):
+            continue
+        ref = teamlib.normalize_ref(r.get("ref") or "")
+        if ref:
+            rows_by_ref.setdefault(ref, []).append(r)
+    findings = []
+    for repo_full in sorted(xrepo):
+        entry = xrepo[repo_full] or {}
+        if "error" in entry:
+            continue
+        for it in entry.get("open_issues") or ():
+            if it.get("number") is None:
+                continue
+            title = (it.get("title") or "").strip()
+            if teamlib.is_standing_title(title):
+                continue
+            ref = teamlib.make_ref(repo_full, it["number"])
+            rows = [r for r in rows_by_ref.get(ref) or ()
+                    if not teamlib.is_patrol_row(r)
+                    and not teamlib.is_silence_row(r)]
+            terminal = [r for r in rows
+                        if teamlib.dependency_terminal(r)]
+            live = [r for r in rows
+                    if not teamlib.dependency_terminal(r)]
+            if not terminal or not live:
+                continue
+            if not all(teamlib.is_held(r) for r in live):
+                continue
+            hold_ats = [teamlib.hold_at(r) for r in live]
+            oldest = min(hold_ats) if all(hold_ats) else 0
+            if oldest and now - oldest <= teamlib.STALE_ENTITY_SEC:
+                continue
+            if _patrol_cooled(snap["all_rows"],
+                              HELD_ONLY_SRC_PREFIX + ref, now,
+                              basis_epoch=oldest or None):
+                continue
+            live_ids = sorted(r["id"] for r in live)
+            findings.append({
+                "category": "held_only_issue",
+                "row_id": live_ids[0], "row_ids": live_ids,
+                "owner": "pool", "ref": ref,
+                "entity_title": title,
+                "hold_since": oldest or None,
+                "waiting_on": (
+                    f"{ref} 实质行已有 {len(terminal)} 行终结、"
+                    f"剩余活行 {'、'.join('#' + str(i) for i in live_ids)} "
+                    f"全为 /hold 暂停且超 "
+                    f"{teamlib.STALE_ENTITY_SEC // 3600} 小时，"
+                    "单仍 open 无人被提醒"
+                    + (f"「{title[:40]}」" if title else "")),
+                "since": oldest or None,
+                "action": "认领处置：核关闭条件与关联 PR 合入证据，"
+                          "证据齐即关单并把 held 复测行 done/取消"
+                          "（复测独立成行/成单、坏了走事故落单重开，"
+                          "关单不许挂未来时间窗，ops#526 禁等待期）；"
+                          "确等事件（非日历）就 gate 挂 blocked_by "
+                          "写明等谁与到期动作并 /ready 解除 hold；"
+                          "禁止续 /hold 无限挂起销账"
+                          "（by940528-sudo/muse-ops#571）"})
+    findings.sort(key=lambda f: (f["since"] or 0, f["ref"]))
+    return findings
+
+
+
 def _stale_entity_findings(snap, now, xrepo, prior_findings):
     """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417，
     用户 2026-12-15 亲示）：非阻塞 open 单/PR 的 updated_at 距今
@@ -537,7 +631,8 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     covered_refs = set()
     for f in prior_findings or ():
         if f.get("category") not in ("stale_unblocked",
-                                     "closed_issue_open_rows"):
+                                     "closed_issue_open_rows",
+                                     "held_only_issue"):
             continue
         ref = f.get("ref") or (by_id.get(f.get("row_id")) or {}).get(
             "ref")
@@ -546,8 +641,13 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
 
     def _row_blocked(r):
         # 活行是否处于阻塞/预期等待（非阻塞口径，见函数头注）。
+        # /hold 豁免有上限（ops#571 板行 4144）：hold 无到期字段，
+        # 无限豁免会把「等未来时间窗」永久掩盖成预期等待——
+        # hold_at 超 STALE_ENTITY_SEC（3h）或缺失（起算不明）后
+        # 不再抑制 stale，单静默超窗照报、落检查行提醒处置。
         if teamlib.is_held(r):
-            return True
+            ha = teamlib.hold_at(r)
+            return bool(ha) and now - ha <= teamlib.STALE_ENTITY_SEC
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return True
         bb = r.get("blocked_by") or []
@@ -742,6 +842,7 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
                     "action": "核行去向：活已完则 done 收口；改目标续做"
                               "则更新行标题与 ref"})
     findings.extend(closed_findings)
+    findings.extend(_held_only_findings(snap, now, xrepo))
     stale_entities, stale_unknown = _stale_entity_findings(
         snap, now, xrepo, findings)
     findings.extend(stale_entities)
@@ -766,6 +867,7 @@ _STUCK_LABEL = {
     "board_gh_conflict": "板与 GitHub 打架",
     "closed_issue_open_rows": "反向僵尸（单已关行未收）",
     "stale_entity": "久未更新（单/PR 级超 3 小时）",
+    "held_only_issue": "活干完只剩 held 行（单未关无人提醒）",
 }
 
 

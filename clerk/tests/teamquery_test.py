@@ -752,5 +752,111 @@ class StaleEntityTest(unittest.TestCase):
                          ["ops#40"])
 
 
+class HeldOnlyIssueTest(StaleEntityTest):
+    """活干完只剩 held 行（ops#571 板行 4144，实证 ops#563）：
+    实质行已有终结、剩余活行全 /hold 超 3h -> held_only_issue；
+    hold 豁免 stale_entity 有 3h 上限，不再无限掩盖。"""
+
+    def _held(self, res):
+        return [f for f in res["findings"]
+                if f["category"] == "held_only_issue"]
+
+    def _hold_meta(self, age_h):
+        return teamlib.fmt_meta(
+            {"hold": "等未来窗复测", "hold_by": "bai1",
+             "hold_at": NOW - int(age_h * 3600)})
+
+    def test_ops563_shape_reported_not_stale(self):
+        rows = [mkrow(4067, state="done", ref="ops#563"),
+                mkrow(4074, state="done", ref="ops#563"),
+                mkrow(4071, state="doing", ref="ops#563",
+                      kind="check", lease_until=NOW + 3600,
+                      meta=self._hold_meta(4))]
+        # 单刚更新（评论刷新 updated）也不掩盖：判据看 hold 年龄
+        res = self._res(rows, issues=[self._issue(563, 1)])
+        held = self._held(res)
+        self.assertEqual([f["ref"] for f in held], ["ops#563"])
+        self.assertEqual(held[0]["row_ids"], [4071])
+        self.assertIn("不许挂未来时间窗", held[0]["action"])
+        self.assertIn("活干完只剩 held 行", "\n".join(teamquery.fmt_stuck(res)))
+        # 单也静默超窗时只报 held_only，不与 stale_entity 双报
+        res = self._res(rows, issues=[self._issue(563, 9)])
+        self.assertEqual([f["ref"] for f in self._held(res)],
+                         ["ops#563"])
+        self.assertEqual(self._stale(res), [])
+
+    def test_fresh_hold_live_work_no_terminal_standing_not(self):
+        base = [mkrow(1, state="done", ref="ops#60")]
+        # hold 未满 3h：声明暂停宽限内不报
+        rows = base + [mkrow(2, state="doing", ref="ops#60",
+                             lease_until=NOW + 3600,
+                             meta=self._hold_meta(2))]
+        self.assertEqual(self._held(self._res(
+            rows, issues=[self._issue(60, 1)])), [])
+        # 还有未 held 活行：有人在办，不报
+        rows = base + [mkrow(2, state="doing", ref="ops#60",
+                             lease_until=NOW + 3600,
+                             meta=self._hold_meta(4)),
+                       mkrow(3, state="ready", ref="ops#60")]
+        self.assertEqual(self._held(self._res(
+            rows, issues=[self._issue(60, 1)])), [])
+        # 无终结行（活没干完）：不属本类
+        rows = [mkrow(2, state="doing", ref="ops#60",
+                      lease_until=NOW + 3600,
+                      meta=self._hold_meta(4))]
+        self.assertEqual(self._held(self._res(
+            rows, issues=[self._issue(60, 1)])), [])
+        # 常驻/档案形态豁免
+        rows = base + [mkrow(2, state="doing", ref="ops#60",
+                             lease_until=NOW + 3600,
+                             meta=self._hold_meta(4))]
+        self.assertEqual(self._held(self._res(
+            rows, issues=[self._issue(60, 1,
+                                      title="【档案】长期记录")])), [])
+
+    def test_missing_hold_at_and_cooldown(self):
+        rows = [mkrow(1, state="done", ref="ops#61"),
+                mkrow(2, state="doing", ref="ops#61",
+                      lease_until=NOW + 3600,
+                      meta=teamlib.fmt_meta({"hold": "暂停"}))]
+        res = self._res(rows, issues=[self._issue(61, 1)])
+        self.assertEqual([f["ref"] for f in self._held(res)],
+                         ["ops#61"])
+        # 检查行人工 done 后冷却内不叠行，冷却满再报
+        def check(detected):
+            return mkrow(9, owner="pool", state="done",
+                         ref="ops#62", kind="check",
+                         src="patrol-held-only:ops#62",
+                         updated=detected + 600,
+                         meta=teamlib.fmt_meta(
+                             {"held_only": "1",
+                              "detected_at": detected}))
+        rows = [mkrow(1, state="done", ref="ops#62"),
+                mkrow(2, state="doing", ref="ops#62",
+                      lease_until=NOW + 3600,
+                      meta=self._hold_meta(6)),
+                check(NOW - 3600)]
+        self.assertEqual(self._held(self._res(
+            rows, issues=[self._issue(62, 1)])), [])
+        rows[-1] = check(NOW - 4 * 3600)
+        self.assertEqual([f["ref"] for f in self._held(self._res(
+            rows, issues=[self._issue(62, 1)]))], ["ops#62"])
+
+    def test_stale_hold_exemption_expires(self):
+        # 无终结行不属 held_only，但 hold 超 3h 后 stale 豁免
+        # 失效：单静默超窗照报 stale_entity（兜底整类长 hold）
+        rows = [mkrow(1, state="doing", ref="ops#63",
+                      lease_until=NOW + 3600,
+                      meta=self._hold_meta(4))]
+        res = self._res(rows, issues=[self._issue(63, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#63"])
+        rows[0] = mkrow(1, state="doing", ref="ops#63",
+                        lease_until=NOW + 3600,
+                        meta=self._hold_meta(2))
+        res = self._res(rows, issues=[self._issue(63, 5)])
+        self.assertEqual(self._stale(res), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
