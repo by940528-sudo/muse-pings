@@ -65,15 +65,15 @@
    "holder": "bai12/bai12-20261218-114507-a1",
    "id": 4096,
    "kind": "",
-   "lease_until": 1797565533,
+   "lease_until": 1797565678,
    "meta": "dispatched=1797561941",
-   "next": "",
+   "next": "存档页登记useBackLayer回退恢复来时局,单文件PR向dev",
    "owner": "bai12",
    "ref": "ops#566",
    "src": "",
    "state": "doing",
    "title": "[游戏] 存档页回退只关页不退出空间（内容见单子正文）",
-   "updated": 1797561941,
+   "updated": 1797562078,
    "wo": ""
   },
   {
@@ -96,8 +96,10 @@
    "wo": ""
   }
  ],
- "content_hash": "fdff2fae0af32f8bf7199b172dd4309f4a58f9b9a389ab0811a27319c7bcff40",
- "degraded": [],
+ "content_hash": "a5268f5f4879f2298a007d346e6118a237c05ba065075cc89a556c5488c0a623",
+ "degraded": [
+  "by940528-sudo/muse-pings#213 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -28194,23 +28196,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-18T02:47:11Z",
-      "conclusion": "",
+      "at": "2026-12-18T02:47:32Z",
+      "conclusion": "success",
       "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
       "id": 154858798299,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50212026974/job/154858798299"
      },
      {
-      "at": "2026-12-18T02:47:00Z",
-      "conclusion": "",
+      "at": "2026-12-18T02:47:19Z",
+      "conclusion": "success",
       "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
       "id": 154858758864,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50212026943/job/154858758864"
      },
      {
@@ -28241,14 +28243,14 @@
     "head_pushed_at": "2026-12-18T02:46:21Z",
     "head_pusher": "bai8",
     "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-18T02:28:46Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-18T02:47:54Z",
     "merged_at": "",
     "number": 213,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai8] 合入正门防绕：缺机读行 team merge 硬拦提示补行+/verdict（板行4083，by940528-sudo/muse-ops#563）",
-    "updated_at": "2026-12-18T02:46:38Z",
+    "updated_at": "2026-12-18T02:47:54Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/213",
     "verdicts": [
      {
@@ -34312,8 +34314,8 @@
    }
   ]
  },
- "generated_at": 1797562033,
- "generated_at_iso": "2026-12-18T02:47:13Z",
+ "generated_at": 1797562093,
+ "generated_at_iso": "2026-12-18T02:48:13Z",
  "heartbeats": {
   "bai0": {
    "at": 1797560511,
@@ -34376,15 +34378,15 @@
    "used_pct": 25
   },
   "bai2": {
-   "at": 1797561844,
+   "at": 1797562071,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4355,
+   "quota_rem": 4302,
    "reason": "",
    "reset_at": 1797700500,
-   "team_ver": "v81",
+   "team_ver": "v82",
    "used_pct": 77
   },
   "bai3": {
@@ -34475,52 +34477,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 3,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 9,
+   "200": 13,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 0
+   "prs": 1
   },
-  "elapsed_ms": 1848,
+  "elapsed_ms": 4116,
   "errors": 0,
-  "total": 14
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797562035.313249,
-  "interval_start": 1797562033.8384528,
-  "last_remaining": 3994,
-  "last_reset": 1797563193,
-  "last_used": 1006,
-  "total": 14
+  "interval_end": 1797562097.8223953,
+  "interval_start": 1797562094.117159,
+  "last_remaining": 4282,
+  "last_reset": 1797562726,
+  "last_used": 718,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34589,14 +34598,14 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "4d9491bd902fccd5de824904ba49bb95665f31541a93f7b28d1d8323aa26aa0e",
+ "shadow_hash": "aaaef43c4f39b5df5aac16d49e52adc7e36c0cc0785eefc6bdc9f9e168a8ef5e",
  "shadow_state": {
   "48857c378e45": {
    "absent": 0,
    "obligation": {
     "assignee": "bai12",
     "command": "在办行续做",
-    "created_at": 1797561941.0,
+    "created_at": 1797562078.0,
     "evidence": "[游戏] 存档页回退只关页不退出空间（内容见单子正文）",
     "excluded": [],
     "head_pushed_at": null,
@@ -34614,7 +34623,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "78a1ad22a8f5": {
    "absent": 0,
@@ -34651,7 +34660,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "7a992692f90b": {
    "absent": 0,
@@ -34676,7 +34685,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -34701,7 +34710,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "e377b30130e9": {
    "absent": 0,
@@ -34726,7 +34735,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "version": 1,
@@ -34736,7 +34745,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T02:45:08Z",
-  "by940528-sudo/muse-pings": "2026-12-18T02:46:38Z",
+  "by940528-sudo/muse-pings": "2026-12-18T02:47:54Z",
   "by940528-sudo/muse-trpg": "2026-12-18T02:13:50Z"
  }
 }
