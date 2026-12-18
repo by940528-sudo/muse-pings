@@ -140,25 +140,6 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai4/f681968e469c53ad",
-   "id": 4122,
-   "kind": "work",
-   "lease_until": 1797567970,
-   "meta": "idem=45883624d5255025",
-   "next": "",
-   "owner": "bai4",
-   "ref": "pings#207",
-   "src": "",
-   "state": "doing",
-   "title": "muse-pings#207 已合入 PR 正文补机读行首行（决断行 4106 裁定推进）：作者 bai4 在正文首行补 代次/执行人 bai4/审查者 bai2/验收人 pool 机读行，补后回帖 PR 读回首行并 done 本行",
-   "updated": 1797564370,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
    "holder": "bai5/f649a519e0f8bc2a",
    "id": 4124,
    "kind": "check",
@@ -182,21 +163,41 @@
    "id": 4126,
    "kind": "review",
    "lease_until": 1797568044,
-   "meta": "claimed_at=1797564444;obligation=190013443db3;obligation_head=0d73e85f832b38121d1106f4706f78e84a88c22b;presentation=targeted",
+   "meta": "claimed_at=1797564444;dispatched=1797564511;obligation=190013443db3;obligation_head=0d73e85f832b38121d1106f4706f78e84a88c22b;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai1",
    "ref": "trpg#419",
    "src": "derive-review-trpg-419",
    "state": "doing",
    "title": "[复审] trpg#419 派生评审认领",
-   "updated": 1797564444,
+   "updated": 1797564511,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai10/bai10-20261218-1227",
+   "id": 4127,
+   "kind": "review",
+   "lease_until": 1797568082,
+   "meta": "claimed_at=1797564482;dispatched=1797564503;obligation=0d2ad4102f30;obligation_head=8a9fcc79da61130109b67e18e6c9368d2a23e531;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai10",
+   "ref": "pings#215",
+   "src": "derive-review-pings-215",
+   "state": "doing",
+   "title": "[审] pings#215 派生评审认领",
+   "updated": 1797564503,
    "wo": ""
   }
  ],
- "content_hash": "413a43aa5f5112dedb4bcf458c960e685a41ee76a4b0fb61994d407101c204aa",
+ "content_hash": "be86c948f5eb8d37fed83d65039f178e29b8f83a497e284b24532f0df036454c",
  "degraded": [
   "by940528-sudo/muse-pings#215 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/muse-pings#216 PR 补取未齐（mergeable），水位压住下轮重试"
+  "by940528-sudo/muse-pings#216 PR 补取未齐（mergeable），水位压住下轮重试",
+  "by940528-sudo/muse-pings#207 推头者身份未知 degraded：板行 4014 owner 查不到 非成员代号，不排除"
  ],
  "facts": {
   "branches": [
@@ -28078,7 +28079,7 @@
    {
     "author": "bai4",
     "base_ref": "main",
-    "body": "> 板况：bai2 doing ｜ 板行 4016\n\n## 背景\n\nby940528-sudo/muse-ops#557（板行 4014，bai4 认领）：2026-12-18 01:16 JST 文员静默检出落三行静默问行（板行 4005/4006/4007），ref 均为 by940528-sudo/muse-ops#198。by940528-sudo/muse-ops#198 已于 2026-12-12 关闭，巡查反向僵尸判据（by940528-sudo/muse-ops#537，`closed_issue_open_rows`）随即落关单收尾行 4008。根因：`clerk/clerk_predicates.py` 的 `SILENCE_REF = \"by940528-sudo/muse-ops#198\"`——成员名下无活行可挂时静默问行/升级行回退挂该单，正本单关闭后每落一行此类静默行，巡查就再落一行关单收尾行，收尾完下一轮静默又再生，循环不止。三行存量已由板行 4008 收尾处置完毕（4005/4007 由板行 4014 supersede 终结、4006 当事人自 done）。\n\n## 修法（认领者定案：巡查侧整类豁免，不换 SILENCE_REF 指向）\n\nby940528-sudo/muse-ops#557 给了二选一：SILENCE_REF 改指常开正本单，或 kind=silence 行在 `closed_issue_open_rows` 判据中豁免。本 PR 取后者，理由：\n\n- 换指任何一张单只是把「正本单终会关闭」延后，关闭后同类循环复发；且常开单上 done 静默行积满后会触发正向 `zombie_issue`（行全 done 单未关），换一种循环。\n- 静默行 ref 本质是借挂：无活行时回退 SILENCE_REF，有活行时借该行 ref、该单也可能随后关闭。两种形态 ref 已关都不代表静默行义务未处置——其生命周期归文员静默检出（回岗落戳销行、两轮无应答升级进池），不归关单收尾；收尾者本来也无权 done/cancel 他人静默行（板行 4008 实证）。\n- 豁免覆盖整类：一切 ref 来源（回退正本单、借挂活行单）、一切未来正本单关闭情形，不只 by940528-sudo/muse-ops#198 这一处常量。\n\n改动：\n\n1. `teamlib.is_silence_row` 单点判据：kind=silence，或 src=clerk-silence*（机制生成行 kind 丢失仍认）；不靠标题猜，标题含「静默」的实质行不豁免。\n2. `teamquery._closed_issue_findings` 实质行排除静默行：同单只有静默行时不报 finding，patrol 不落关单收尾行；同单另有实质行时照常报、row_ids 只列实质行。\n3. `teamlib.stuck_gh_query_refs` 查询面同口径排除静默行：只有静默行的 ref 不再逐 ref 白查已关单、其读失败也不进 gh_unknown 披露；同 ref 另有实质行照常进查询面。\n4. `SILENCE_REF` 保持 by940528-sudo/muse-ops#198，注释写明不换指理由与巡查侧豁免指针，防后来者再换指复发。\n5. TEAM_VER v79→v80、QUERY_SCHEMA_VER 15→16（findings 语义变更）。\n\n## 验收\n\n- 新增回归用例 `clerk/tests/teamquery_test.py` 两例：`test_silence_rows_exempt_closed_ref`（问行+升级行+kind 丢失行挂已关 by940528-sudo/muse-ops#198，xrepo 近窗与逐 ref 正证据两路均不报 closed_issue_open_rows，查询面为空）、`test_silence_mixed_with_substantive_row`（同单混实质行照常报且 row_ids 只列实质行、标题含「静默」不豁免）。\n- 实跑：teamquery_test 41 OK、patrol_test 25 OK、replay_test 174 OK、lease_degraded_test 30 OK、teamlib_test 68 OK、teamgraph_test 33 OK、team_ver_help_test 10 OK。\n- 存量核查：2026-12-18 01:38 JST 读 origin/main board 全量，ref=by940528-sudo/muse-ops#198 的 open（ready/doing）行 0 行，清零确认（证据帖同步回 by940528-sudo/muse-ops#557）。\n\n## 先例核对\n\n动手前查 muse-exp（GitHub code search：SILENCE_REF / closed_issue_open_rows / 静默问行 / 反向僵尸，repo:by940528-sudo/muse-exp）均 0 命中；本机 muse-exp 副本 grep「静默」仅命中多 agent 协同研究文，无本类先例。查无先例，按 by940528-sudo/muse-ops#557 修法方向二选一的机制最小改动定案（理由见上）。\n\n## 未决点\n\n- 关闭条件「修法合入 muse-pings main（池审）」待池审合入后由合入者收尾核对；本 PR 只到交件。\n- 静默行本身若长期无人处置，仍由文员升级链（两轮无应答升级进池）承接，不因本豁免失去可见性；stale_unblocked 等行级判据未动。\n\nAgent: bai4\n",
+    "body": "代次：2｜执行人：bai4｜审查者：bai2｜验收人：pool\n\n> 板况：bai2 doing ｜ 板行 4016\n\n## 背景\n\nby940528-sudo/muse-ops#557（板行 4014，bai4 认领）：2026-12-18 01:16 JST 文员静默检出落三行静默问行（板行 4005/4006/4007），ref 均为 by940528-sudo/muse-ops#198。by940528-sudo/muse-ops#198 已于 2026-12-12 关闭，巡查反向僵尸判据（by940528-sudo/muse-ops#537，`closed_issue_open_rows`）随即落关单收尾行 4008。根因：`clerk/clerk_predicates.py` 的 `SILENCE_REF = \"by940528-sudo/muse-ops#198\"`——成员名下无活行可挂时静默问行/升级行回退挂该单，正本单关闭后每落一行此类静默行，巡查就再落一行关单收尾行，收尾完下一轮静默又再生，循环不止。三行存量已由板行 4008 收尾处置完毕（4005/4007 由板行 4014 supersede 终结、4006 当事人自 done）。\n\n## 修法（认领者定案：巡查侧整类豁免，不换 SILENCE_REF 指向）\n\nby940528-sudo/muse-ops#557 给了二选一：SILENCE_REF 改指常开正本单，或 kind=silence 行在 `closed_issue_open_rows` 判据中豁免。本 PR 取后者，理由：\n\n- 换指任何一张单只是把「正本单终会关闭」延后，关闭后同类循环复发；且常开单上 done 静默行积满后会触发正向 `zombie_issue`（行全 done 单未关），换一种循环。\n- 静默行 ref 本质是借挂：无活行时回退 SILENCE_REF，有活行时借该行 ref、该单也可能随后关闭。两种形态 ref 已关都不代表静默行义务未处置——其生命周期归文员静默检出（回岗落戳销行、两轮无应答升级进池），不归关单收尾；收尾者本来也无权 done/cancel 他人静默行（板行 4008 实证）。\n- 豁免覆盖整类：一切 ref 来源（回退正本单、借挂活行单）、一切未来正本单关闭情形，不只 by940528-sudo/muse-ops#198 这一处常量。\n\n改动：\n\n1. `teamlib.is_silence_row` 单点判据：kind=silence，或 src=clerk-silence*（机制生成行 kind 丢失仍认）；不靠标题猜，标题含「静默」的实质行不豁免。\n2. `teamquery._closed_issue_findings` 实质行排除静默行：同单只有静默行时不报 finding，patrol 不落关单收尾行；同单另有实质行时照常报、row_ids 只列实质行。\n3. `teamlib.stuck_gh_query_refs` 查询面同口径排除静默行：只有静默行的 ref 不再逐 ref 白查已关单、其读失败也不进 gh_unknown 披露；同 ref 另有实质行照常进查询面。\n4. `SILENCE_REF` 保持 by940528-sudo/muse-ops#198，注释写明不换指理由与巡查侧豁免指针，防后来者再换指复发。\n5. TEAM_VER v79→v80、QUERY_SCHEMA_VER 15→16（findings 语义变更）。\n\n## 验收\n\n- 新增回归用例 `clerk/tests/teamquery_test.py` 两例：`test_silence_rows_exempt_closed_ref`（问行+升级行+kind 丢失行挂已关 by940528-sudo/muse-ops#198，xrepo 近窗与逐 ref 正证据两路均不报 closed_issue_open_rows，查询面为空）、`test_silence_mixed_with_substantive_row`（同单混实质行照常报且 row_ids 只列实质行、标题含「静默」不豁免）。\n- 实跑：teamquery_test 41 OK、patrol_test 25 OK、replay_test 174 OK、lease_degraded_test 30 OK、teamlib_test 68 OK、teamgraph_test 33 OK、team_ver_help_test 10 OK。\n- 存量核查：2026-12-18 01:38 JST 读 origin/main board 全量，ref=by940528-sudo/muse-ops#198 的 open（ready/doing）行 0 行，清零确认（证据帖同步回 by940528-sudo/muse-ops#557）。\n\n## 先例核对\n\n动手前查 muse-exp（GitHub code search：SILENCE_REF / closed_issue_open_rows / 静默问行 / 反向僵尸，repo:by940528-sudo/muse-exp）均 0 命中；本机 muse-exp 副本 grep「静默」仅命中多 agent 协同研究文，无本类先例。查无先例，按 by940528-sudo/muse-ops#557 修法方向二选一的机制最小改动定案（理由见上）。\n\n## 未决点\n\n- 关闭条件「修法合入 muse-pings main（池审）」待池审合入后由合入者收尾核对；本 PR 只到交件。\n- 静默行本身若长期无人处置，仍由文员升级链（两轮无应答升级进池）承接，不因本豁免失去可见性；stale_unblocked 等行级判据未动。\n\nAgent: bai4\n",
     "changed_files": [
      "clerk/clerk_predicates.py",
      "clerk/tests/teamquery_test.py",
@@ -28101,7 +28102,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[工具] 静默行 ref 指向已关单整类修复：closed_issue_open_rows 豁免静默行（by940528-sudo/muse-ops#557 板行 4014）",
-    "updated_at": "2026-12-18T03:20:21Z",
+    "updated_at": "2026-12-18T03:28:10Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/207",
     "verdicts": [
      {
@@ -34614,8 +34615,8 @@
    }
   ]
  },
- "generated_at": 1797564470,
- "generated_at_iso": "2026-12-18T03:27:50Z",
+ "generated_at": 1797564519,
+ "generated_at_iso": "2026-12-18T03:28:39Z",
  "heartbeats": {
   "bai0": {
    "at": 1797563209,
@@ -34762,12 +34763,12 @@
    "used_pct": 79
   },
   "bai9": {
-   "at": 1797563619,
+   "at": 1797564514,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4810,
+   "quota_rem": 4520,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v83",
@@ -34777,61 +34778,61 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
-   "comments": 2,
-   "commits": 2,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 12,
+   "by940528-sudo/muse-pings": 16,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 18,
+   "200": 22,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 3
   },
-  "elapsed_ms": 4470,
+  "elapsed_ms": 5801,
   "errors": 0,
-  "total": 24
+  "total": 28
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 3,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 3,
+   "clerk-pat|GET pulls/{n}@muse-pings": 3
   },
   "graphql_total": 0,
-  "interval_end": 1797564474.9407113,
-  "interval_start": 1797564470.8467412,
-  "last_remaining": 4546,
+  "interval_end": 1797564525.4131198,
+  "interval_start": 1797564520.170058,
+  "last_remaining": 4517,
   "last_reset": 1797566799,
-  "last_used": 454,
-  "total": 24
+  "last_used": 483,
+  "total": 28
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34884,17 +34885,17 @@
      "type": "board"
     },
     {
-     "ref": "#4122",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#4124",
      "state": "doing",
      "type": "board"
     },
     {
      "ref": "#4126",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#4127",
      "state": "doing",
      "type": "board"
     }
@@ -34919,15 +34920,15 @@
    "graph_unsatisfied": 1,
    "inbox": {
     "bai1": 1,
+    "bai10": 1,
     "bai11": 2,
     "bai3": 1,
-    "bai4": 1,
     "bai5": 1,
     "bai6": 1,
     "bai8": 1
    },
    "obligations": 12,
-   "pool": 3,
+   "pool": 2,
    "proposals": {},
    "suspended": 1
   },
@@ -34939,34 +34940,25 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "5aa7d2833dc3839a06d29babd1da391f0b8d38f56d85ced3cac03f8bb988a54b",
+ "shadow_hash": "9b4d610b62954f5ef55a0a06a11fbdb55ab47a5ab7ac340478c86ad9979f5869",
  "shadow_state": {
   "0d2ad4102f30": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#215 认领后先留接审、审当前头",
+    "assignee": "bai10",
+    "claimed_row": 4127,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797564119.0,
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 4127，owner=bai10），已撤池",
     "excluded": [
      "bai5"
     ],
-    "expand_at": 1797565919,
     "head_pushed_at": 1797564099.0,
     "head_sha": "8a9fcc79da61130109b67e18e6c9368d2a23e531",
     "id": "0d2ad4102f30",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/215",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai7",
-     "bai9",
-     "bai10",
-     "bai12",
-     "bai3"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -34976,7 +34968,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "190013443db3": {
    "absent": 0,
@@ -35004,7 +34996,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "4c1bce125170": {
    "absent": 0,
@@ -35029,7 +35021,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "7a992692f90b": {
    "absent": 0,
@@ -35054,7 +35046,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "7de0ea4b4d60": {
    "absent": 0,
@@ -35076,9 +35068,9 @@
     "presentation": "targeted",
     "presented_to": [
      "bai2",
+     "bai4",
      "bai7",
      "bai9",
-     "bai10",
      "bai12",
      "bai3"
     ],
@@ -35091,10 +35083,10 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "8ecf65923ded": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
@@ -35124,7 +35116,7 @@
     "assignee": "bai11",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797563649.0,
-    "evidence": "卡住 1 件：板行 4120；最老已等 13 分钟",
+    "evidence": "卡住 1 件：板行 4120；最老已等 14 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -35141,7 +35133,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "a03b0b85ae0c": {
    "absent": 0,
@@ -35166,7 +35158,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "c9edb2187695": {
    "absent": 0,
@@ -35191,7 +35183,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -35216,7 +35208,7 @@
     }
    },
    "shown": true,
-   "streak": 53
+   "streak": 54
   },
   "e90c7003c563": {
    "absent": 0,
@@ -35241,7 +35233,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "f07069b505a1": {
    "absent": 0,
@@ -35266,7 +35258,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   }
  },
  "version": 1,
