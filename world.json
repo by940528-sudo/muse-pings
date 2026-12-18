@@ -106,18 +106,18 @@
    "id": 4474,
    "kind": "review",
    "lease_until": 1797612489,
-   "meta": "dispatched=1797608746;excluded=bai1;idem=3d70c3df87099ae5;origin=pings%23244;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4474.json;progress_at=1797608889;progress_done=3;progress_stage=%E5%AE%A1%E6%9F%A5;progress_total=4",
+   "meta": "dispatched=1797608746;done_at=1797608946;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%234474%20%2Fverdict%20approve%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;excluded=bai1;idem=3d70c3df87099ae5;origin=pings%23244;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4474.json;progress_at=1797608889;progress_done=3;progress_stage=%E5%AE%A1%E6%9F%A5;progress_total=4;verdict=approve;verdict_by=bai12",
    "next": "发verdict并team merge合入",
    "owner": "bai12",
    "ref": "pings#244",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审查] pings#244 工具-末期R6 命令层瘦身（ops#614，板行4351）",
-   "updated": 1797608889,
+   "updated": 1797608946,
    "wo": ""
   }
  ],
- "content_hash": "c951f0f681a126fdc3e8bb277ea079a2f3033f804aac96a78720e62a56d141e9",
+ "content_hash": "262863a9dd2f9272a7dc9ec2353579f8055d8af43437276753574bfcae126e9d",
  "degraded": [],
  "facts": {
   "branches": [
@@ -10554,7 +10554,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具-末期R6] 命令层瘦身：team/doorbell 只解析与调度（ops#608 拆分）",
-    "updated_at": "2026-12-18T15:40:37Z",
+    "updated_at": "2026-12-18T15:49:11Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/614"
    },
    {
@@ -30691,7 +30691,7 @@
    {
     "author": "bai1",
     "base_ref": "main",
-    "body": "Agent: bai1\n> 板况：bai1 doing ｜ 板行 4351\n审查者：pool\n\n单：by940528-sudo/muse-ops#614（板行 4351，父单 by940528-sudo/muse-ops#608 R6）\n代次：gen=2\n\n## 背景\n\n末期工具重构 R6：命令层（team/doorbell/gh 入口）只解析与调度。基线（清单 §4）team 6148 行、文件头与 help 含版本沿革、team 内多处兼容别名包装、team→doorbell 命令互调语义边。依赖 pings#228（help 瘦身）与 R5 pings#242 均已合入，本件提审前已同步 main（版号撞 R5 的 v102，顺延 v103）。\n\n## 改动\n\n1. **兼容别名/纯转调包装删除，调用点直引正本**（逐件核活消费者）：team 内 BOARD_HDR、表解析别名节（parse_board/row_line/dump_row）、parse_subscription_status/quota_numbers 包装、审查行别名（REVIEW_TITLE_PREFIXES/is_review_row）、SELFCHECK_FILES/_sha256_file/_team_ver_of/dispatched_ts 转调；doorbell WORLD_FRESH_SEC 别名与 read_branch_file 副本、world_inbox 五元组兼容面（无活消费者）。ref_target 逻辑归位 teamlib 正本。保留两处解析兼容并登记理由：旧戳行解析与自报值参数解析——消费者是各机预定任务正文与存量戳文件，仓内 grep 核不清活消费者，忽略语义不变，R7 收口再核（清单问题 4 已登记）。\n2. **team→doorbell 语义边删除**：收件箱判读面（world_inbox_full/本地现算/现算缓存/分支文件读）与 build_shadow 纯判读核心（合同解析 parse_contract、ci_files、延迟样本）下沉新建判据层模块 inbox.py；claimable_pool 纯判据归位 teamlib。team/doorbell/worldbuild/clerk_actions 直调下层；doorbell 只剩门铃调度（心跳/摘要比对/空轮/陈旧触发），worldbuild 只剩发布与调度。layering 登记 inbox=2 层、同批删 team→doorbell 登记行（语义越界登记表清零）；criteria_single 登记 claimable_pool/world_inbox_full/build_shadow/parse_contract 单点。\n3. **沿革清零**：team 文件头 docstring 只留职责/真相/用法；TEAM_VER 升 v103、DOORBELL_VER 升 doorbell-8，行尾变更日志只留当前版一条（沿革在 git 历史）。新增机械守卫 layering_test.test_command_layer_no_alias_or_history：命令层同名别名赋值、纯转调包装、版号日志多条、文件头旧版条目任一再现即红（整类覆盖，不靠人工 grep）。\n4. **执行闭包随边删除收缩**：execsnap SELFCHECK_FILES 删 doorbell/worldbuild/worldrun/metrics_*/wholeskip、加 inbox（team_selfcheck AST 闭包实测相等）；快照清单恒带入口件本身（doorbell 入口不在 team 闭包内，缺了 re-exec 找不到入口，新增回归夹具）。\n5. 清单 docs 同步 R6 登记与行数对照。测试 patch 点随正本迁移（doorbell.world_inbox_full→inbox、doorbell.claimable_pool→teamlib、worldbuild.build_shadow 等→inbox），行为断言不变。\n\n不改判读口径：下沉函数逐字迁移，唯一形态变化是入口与 patch 点。\n\n## 先例核对（muse-exp）\n\n检索词：「命令层 瘦身」「工具整理」「兼容别名」均无命中。按单内登记遵循：EXP-0011（断言钉行为：新守卫钉别名/沿革行为面，存量夹具只迁 patch 点不改断言）、EXP-0012（展示值同一事实生成：收件箱判读面单点 inbox、claimable_pool 单点 teamlib）、EXP-0013（标记与主体同批：版号与改动同批、登记表删行与边删除同批）。无偏离。\n\n## 验收对照（by940528-sudo/muse-ops#614 关闭条件）\n\n①兼容别名/沿革残留 grep 清零：team/doorbell 内「兼容旧调用/只留别名/本包装」grep 0 处；TEAM_VER/DOORBELL_VER 日志各只剩当前版一条（v103＝/doorbell-8＝）；机械守卫 test_command_layer_no_alias_or_history 绿。保留项（旧戳/自报参数解析兼容）理由与去向见改动 1 与清单登记。\n②team --help 只给用法且长度上限断言：实测 27 行；tool_c_4245_test.test_top_help_short_no_history（≤40 行、无沿革）绿。\n③team→doorbell 语义边删除：team 内 import doorbell 0 处；layering 语义边登记表清零且 test_semantic_edges_registered 绿。\n④行数前后对照：team 6307→6008（基线 6148）、doorbell 826→597、worldbuild 779→396，新建判据层 inbox 581；命令层（team+doorbell+worldbuild）7912→7001。清单 §4 已登记。\n\n## 证据（本地实测，同步 main 后）\n\nlayering/criteria_single/doorbell/worldbuild/team_ver_help/tool_c_4245/decide_decider_gate/decide_full/dissolving/obligation_routes/rest_audit_3270/team_selfcheck/exec_snapshot/freshness/derive/check_green/lease_degraded/metrics_daily/rest_counts/teamlib/review_chain/teamquery/wakebrief 逐文件 discover 全 OK。team_test 1 失败（test_no_identity_query_not_blocked_by_member_gate）在 origin/main 基线同现（本机 git 身份环境），非本件引入。patrol_test 本机开关 off 未跑（未核实，靠 layering/derive 间接覆盖）。\n\n## 未决点\n\n- 旧戳/自报参数解析兼容保留，R7 收口核活消费者后定删（清单已登记）。\n- team 本体仍 6008 行：本件按关闭条件收别名/沿革/互调边与判读面下沉，未做命令段整体拆文件；R7 收口验收时按瘦身对照再判是否续拆。\n- 与在飞 pings#243（derive/team 段）同文件异段：本件已同步含 R5 的 main，#243 先合则本件再同步解冲突（版号顺延口径同前）。\n",
+    "body": "> 板况：已 done ｜ 板行 4474\n\nAgent: bai1\n> 板况：bai1 doing ｜ 板行 4351\n审查者：pool\n\n单：by940528-sudo/muse-ops#614（板行 4351，父单 by940528-sudo/muse-ops#608 R6）\n代次：gen=2\n\n## 背景\n\n末期工具重构 R6：命令层（team/doorbell/gh 入口）只解析与调度。基线（清单 §4）team 6148 行、文件头与 help 含版本沿革、team 内多处兼容别名包装、team→doorbell 命令互调语义边。依赖 pings#228（help 瘦身）与 R5 pings#242 均已合入，本件提审前已同步 main（版号撞 R5 的 v102，顺延 v103）。\n\n## 改动\n\n1. **兼容别名/纯转调包装删除，调用点直引正本**（逐件核活消费者）：team 内 BOARD_HDR、表解析别名节（parse_board/row_line/dump_row）、parse_subscription_status/quota_numbers 包装、审查行别名（REVIEW_TITLE_PREFIXES/is_review_row）、SELFCHECK_FILES/_sha256_file/_team_ver_of/dispatched_ts 转调；doorbell WORLD_FRESH_SEC 别名与 read_branch_file 副本、world_inbox 五元组兼容面（无活消费者）。ref_target 逻辑归位 teamlib 正本。保留两处解析兼容并登记理由：旧戳行解析与自报值参数解析——消费者是各机预定任务正文与存量戳文件，仓内 grep 核不清活消费者，忽略语义不变，R7 收口再核（清单问题 4 已登记）。\n2. **team→doorbell 语义边删除**：收件箱判读面（world_inbox_full/本地现算/现算缓存/分支文件读）与 build_shadow 纯判读核心（合同解析 parse_contract、ci_files、延迟样本）下沉新建判据层模块 inbox.py；claimable_pool 纯判据归位 teamlib。team/doorbell/worldbuild/clerk_actions 直调下层；doorbell 只剩门铃调度（心跳/摘要比对/空轮/陈旧触发），worldbuild 只剩发布与调度。layering 登记 inbox=2 层、同批删 team→doorbell 登记行（语义越界登记表清零）；criteria_single 登记 claimable_pool/world_inbox_full/build_shadow/parse_contract 单点。\n3. **沿革清零**：team 文件头 docstring 只留职责/真相/用法；TEAM_VER 升 v103、DOORBELL_VER 升 doorbell-8，行尾变更日志只留当前版一条（沿革在 git 历史）。新增机械守卫 layering_test.test_command_layer_no_alias_or_history：命令层同名别名赋值、纯转调包装、版号日志多条、文件头旧版条目任一再现即红（整类覆盖，不靠人工 grep）。\n4. **执行闭包随边删除收缩**：execsnap SELFCHECK_FILES 删 doorbell/worldbuild/worldrun/metrics_*/wholeskip、加 inbox（team_selfcheck AST 闭包实测相等）；快照清单恒带入口件本身（doorbell 入口不在 team 闭包内，缺了 re-exec 找不到入口，新增回归夹具）。\n5. 清单 docs 同步 R6 登记与行数对照。测试 patch 点随正本迁移（doorbell.world_inbox_full→inbox、doorbell.claimable_pool→teamlib、worldbuild.build_shadow 等→inbox），行为断言不变。\n\n不改判读口径：下沉函数逐字迁移，唯一形态变化是入口与 patch 点。\n\n## 先例核对（muse-exp）\n\n检索词：「命令层 瘦身」「工具整理」「兼容别名」均无命中。按单内登记遵循：EXP-0011（断言钉行为：新守卫钉别名/沿革行为面，存量夹具只迁 patch 点不改断言）、EXP-0012（展示值同一事实生成：收件箱判读面单点 inbox、claimable_pool 单点 teamlib）、EXP-0013（标记与主体同批：版号与改动同批、登记表删行与边删除同批）。无偏离。\n\n## 验收对照（by940528-sudo/muse-ops#614 关闭条件）\n\n①兼容别名/沿革残留 grep 清零：team/doorbell 内「兼容旧调用/只留别名/本包装」grep 0 处；TEAM_VER/DOORBELL_VER 日志各只剩当前版一条（v103＝/doorbell-8＝）；机械守卫 test_command_layer_no_alias_or_history 绿。保留项（旧戳/自报参数解析兼容）理由与去向见改动 1 与清单登记。\n②team --help 只给用法且长度上限断言：实测 27 行；tool_c_4245_test.test_top_help_short_no_history（≤40 行、无沿革）绿。\n③team→doorbell 语义边删除：team 内 import doorbell 0 处；layering 语义边登记表清零且 test_semantic_edges_registered 绿。\n④行数前后对照：team 6307→6008（基线 6148）、doorbell 826→597、worldbuild 779→396，新建判据层 inbox 581；命令层（team+doorbell+worldbuild）7912→7001。清单 §4 已登记。\n\n## 证据（本地实测，同步 main 后）\n\nlayering/criteria_single/doorbell/worldbuild/team_ver_help/tool_c_4245/decide_decider_gate/decide_full/dissolving/obligation_routes/rest_audit_3270/team_selfcheck/exec_snapshot/freshness/derive/check_green/lease_degraded/metrics_daily/rest_counts/teamlib/review_chain/teamquery/wakebrief 逐文件 discover 全 OK。team_test 1 失败（test_no_identity_query_not_blocked_by_member_gate）在 origin/main 基线同现（本机 git 身份环境），非本件引入。patrol_test 本机开关 off 未跑（未核实，靠 layering/derive 间接覆盖）。\n\n## 未决点\n\n- 旧戳/自报参数解析兼容保留，R7 收口核活消费者后定删（清单已登记）。\n- team 本体仍 6008 行：本件按关闭条件收别名/沿革/互调边与判读面下沉，未做命令段整体拆文件；R7 收口验收时按瘦身对照再判是否续拆。\n- 与在飞 pings#243（derive/team 段）同文件异段：本件已同步含 R5 的 main，#243 先合则本件再同步解冲突（版号顺延口径同前）。\n",
     "changed_files": [
      "clerk/clerk_actions.py",
      "clerk/tests/check_green_test.py",
@@ -30737,7 +30737,7 @@
     "rework_done": [],
     "state": "closed",
     "title": "[bai1] 工具-末期R6 命令层瘦身：别名/沿革清零、team→doorbell边下沉inbox判据层 (by940528-sudo/muse-ops#614)",
-    "updated_at": "2026-12-18T15:48:50Z",
+    "updated_at": "2026-12-18T15:49:38Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/244",
     "verdicts": [
      {
@@ -37309,12 +37309,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797608939,
+  "as_of": 1797608980,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797608939,
- "generated_at_iso": "2026-12-18T15:48:59Z",
+ "generated_at": 1797608980,
+ "generated_at_iso": "2026-12-18T15:49:40Z",
  "heartbeats": {
   "bai0": {
    "at": 1797606426,
@@ -37353,15 +37353,15 @@
    "used_pct": 70
   },
   "bai11": {
-   "at": 1797608045,
+   "at": 1797608943,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4595,
+   "quota_rem": 4425,
    "reason": "",
    "reset_at": 1797870180,
-   "team_ver": "v101",
+   "team_ver": "v102",
    "used_pct": 48
   },
   "bai12": {
@@ -37495,10 +37495,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 2703,
+  "elapsed_ms": 3767,
   "errors": 0,
   "total": 18
  },
@@ -37523,11 +37523,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797608942.4169536,
-  "interval_start": 1797608940.0974991,
-  "last_remaining": 4425,
-  "last_reset": 1797609619,
-  "last_used": 575,
+  "interval_end": 1797608984.1786778,
+  "interval_start": 1797608980.7905686,
+  "last_remaining": 4430,
+  "last_reset": 1797610179,
+  "last_used": 570,
   "total": 18
  },
  "shadow": {
@@ -37584,11 +37584,6 @@
      "ref": "#4471",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#4474",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -37602,7 +37597,6 @@
    "auto_close_mode": "A",
    "by_kind": {
     "conflict": 1,
-    "review": 1,
     "rework": 1,
     "unblock": 1,
     "work": 5
@@ -37616,7 +37610,7 @@
     "bai4": 1,
     "bai7": 2
    },
-   "obligations": 9,
+   "obligations": 8,
    "pool": 0,
    "proposals": {},
    "suspended": 1
@@ -37630,7 +37624,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "7c0bc628e9bb3a0dd6254971da70773c1c50dc3b68e8a9f9cd01a90127dd0dea",
+ "shadow_hash": "379485faa337c5b91c985f84268e76b8e0c8edefa46b04c1c13bce886719d976",
  "shadow_state": {
   "1aeb9bcb1335": {
    "absent": 0,
@@ -37656,7 +37650,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "1b1e58e21f38": {
    "absent": 0,
@@ -37682,7 +37676,7 @@
     }
    },
    "shown": true,
-   "streak": 146
+   "streak": 147
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37708,7 +37702,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "521d827d1fd7": {
    "absent": 0,
@@ -37734,7 +37728,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "82c8ad768018": {
    "absent": 0,
@@ -37760,7 +37754,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "9f0fbce5cc48": {
    "absent": 0,
@@ -37786,36 +37780,7 @@
     }
    },
    "shown": true,
-   "streak": 5
-  },
-  "a8c815213cdd": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai12",
-    "claimed_row": 4474,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797608417.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 4474，owner=bai12），已撤池",
-    "excluded": [
-     "bai1"
-    ],
-    "head_pushed_at": 1797608348.0,
-    "head_sha": "ce50abeaedce7b29df40b49ff1f0b91335aa766b",
-    "id": "a8c815213cdd",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/244",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#244",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 6
   },
   "cb2d698cb928": {
    "absent": 0,
@@ -37841,7 +37806,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37867,18 +37832,18 @@
     }
    },
    "shown": true,
-   "streak": 146
+   "streak": 147
   }
  },
- "snapshot_id": "world@1797608939#c951f0f681a1",
+ "snapshot_id": "world@1797608980#262863a9dd2f",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T15:44:01Z",
-  "by940528-sudo/muse-pings": "2026-12-18T15:48:50Z",
+  "by940528-sudo/muse-ops": "2026-12-18T15:49:11Z",
+  "by940528-sudo/muse-pings": "2026-12-18T15:49:38Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
 }
