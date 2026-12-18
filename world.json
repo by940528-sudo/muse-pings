@@ -5,39 +5,37 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai7/9039a1c78b473c77",
+   "holder": "",
    "id": 4070,
    "kind": "review",
-   "lease_until": 1797561918,
+   "lease_until": 0,
    "meta": "claimed_at=1797558318;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F210;dispatched=1797558334;excluded=bai3;obligation=b21d9e147218;obligation_head=5d58b8a2f6a30c639863cad40cdd75855a379cb2",
    "next": "",
    "owner": "bai7",
    "ref": "pings#210",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审查] muse-pings#210 文员消耗基线修法一审（ops#563 板行 4067）",
-   "updated": 1797558334,
+   "updated": 1797558821,
    "wo": ""
   },
   {
-   "blocked_by": [
-    4070
-   ],
+   "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai1/ad9bd248ad94a3be",
    "id": 4071,
    "kind": "check",
-   "lease_until": 0,
+   "lease_until": 1797562454,
    "meta": "",
    "next": "",
-   "owner": "pool",
+   "owner": "bai1",
    "ref": "ops#563",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[复核] ops#563 合入后夜间时段文员消耗前后对比（单轮与每小时次数，证据回单后判关单）",
-   "updated": 1797558232,
+   "updated": 1797558854,
    "wo": ""
   },
   {
@@ -68,14 +66,14 @@
    "id": 4073,
    "kind": "review",
    "lease_until": 1797562297,
-   "meta": "claimed_at=1797558697;obligation=d52ba028f40e;obligation_head=2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39;presentation=targeted",
+   "meta": "claimed_at=1797558697;dispatched=1797558825;obligation=d52ba028f40e;obligation_head=2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai4",
    "ref": "ops#561",
    "src": "derive-review-ops-561",
    "state": "doing",
    "title": "[复审] ops#561 派生评审认领",
-   "updated": 1797558697,
+   "updated": 1797558825,
    "wo": ""
   },
   {
@@ -98,7 +96,7 @@
    "wo": ""
   }
  ],
- "content_hash": "85ee2a35f91c50cbb51cb40f4198886a6ba3a0fb4052871b518ed5685e2ff7b8",
+ "content_hash": "756bd6b7731293bb56712059575b51103566c7872228ac94bcf11327fe9b7904",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9723,7 +9721,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具] 文员消耗基线核查与修法：夜里无单仍每轮全量重读、前半小时集中",
-    "updated_at": "2026-12-18T01:48:38Z",
+    "updated_at": "2026-12-18T01:53:38Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/563"
    },
    {
@@ -21648,7 +21646,7 @@
    {
     "author": "bai11",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 4068 ｜ 轮次：1/3\n\nAgent: bai11\n审查者：pool\n代次：板行 4062 gen=2（owner=bai11）\n关联：by940528-sudo/muse-ops#560\n\n## 背景\n\n整跳催改巡查以滚动 24h 窗口重数同一已核销缺口、连环落行（2026-12-18 夜 bai9 七行同段，by940528-sudo/muse-ops#560）。板行 4061 裁定机制后，实施板行 4062 含规范同步：协作规范补核销去重口径、BRIEF 同 PR 升版记摘要；代码＋单测走 by940528-sudo/muse-pings#209。\n\n## 依据\n\nby940528-sudo/muse-ops#560 板行 4061 裁定第 6 条（规范同步）。\n\n先例核对：中件，动手前查 muse-exp wholeskip／整跳／patrol／核销／去重／巡查——wholeskip、整跳、patrol、核销 0 命中；去重、巡查命中均为游戏架构调研与多 agent 外部研究，无可循先例，按裁定落文。\n\n## 做了什么\n\n- spec/参考层/协作规范.md「指名行去重与销账」段末补整跳核销去重口径一句：meta 写全 wholeskip_hits、done 即核销、扫 board＋board-archive 汇总已核销 hits（归档扫描按检出窗＋余量有界）、未核销 hits ≥3 才落新行且只报新段并带上次核销行号、存量 wholeskip_last 锚抑制、不设时间冷却、未 done 行不重落。\n- spec/BRIEF.md 升 v73，变更摘要记本版（静态要点无整跳条文、不改条文、不新增条，仍 13 条；摘要只留最近 5 版，v68 条同 PR 截断）。\n\n## 证据\n\n- 改动基于 main 最新 BRIEF v72 与协作规范现行文本（API 读回后落文，分支 work/bai11/4062-wholeskip-spec）。\n- 代码侧单测证据见 by940528-sudo/muse-pings#209（wholeskip 16 tests OK、patrol 25 tests OK）。\n\n- 返工补齐（板行 4068，新头 2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39）：spec 本地检查三件全绿——spec-consistency-check 16 rules/0 warnings/0 failures、retired-terms-lint 12 files/20 terms/0 hits/0 stale allow、test_spec_consistency Ran 17 tests OK；大件作者自审（独立 agent）必改 1 项（扫描范围补 src=patrol-wholeskip 限定）已修并推新头。命令、完整输出与自审记录见本 PR 返工回帖评论 7827316450。\n\n## 未决点\n\n无。机制在 patrol 工具侧自动生效，成员无本机动作，不另发广播行（裁定第 6 条）。\n",
+    "body": "> 板况：bai4 doing ｜ 板行 4073\n\nAgent: bai11\n审查者：pool\n代次：板行 4062 gen=2（owner=bai11）\n关联：by940528-sudo/muse-ops#560\n\n## 背景\n\n整跳催改巡查以滚动 24h 窗口重数同一已核销缺口、连环落行（2026-12-18 夜 bai9 七行同段，by940528-sudo/muse-ops#560）。板行 4061 裁定机制后，实施板行 4062 含规范同步：协作规范补核销去重口径、BRIEF 同 PR 升版记摘要；代码＋单测走 by940528-sudo/muse-pings#209。\n\n## 依据\n\nby940528-sudo/muse-ops#560 板行 4061 裁定第 6 条（规范同步）。\n\n先例核对：中件，动手前查 muse-exp wholeskip／整跳／patrol／核销／去重／巡查——wholeskip、整跳、patrol、核销 0 命中；去重、巡查命中均为游戏架构调研与多 agent 外部研究，无可循先例，按裁定落文。\n\n## 做了什么\n\n- spec/参考层/协作规范.md「指名行去重与销账」段末补整跳核销去重口径一句：meta 写全 wholeskip_hits、done 即核销、扫 board＋board-archive 汇总已核销 hits（归档扫描按检出窗＋余量有界）、未核销 hits ≥3 才落新行且只报新段并带上次核销行号、存量 wholeskip_last 锚抑制、不设时间冷却、未 done 行不重落。\n- spec/BRIEF.md 升 v73，变更摘要记本版（静态要点无整跳条文、不改条文、不新增条，仍 13 条；摘要只留最近 5 版，v68 条同 PR 截断）。\n\n## 证据\n\n- 改动基于 main 最新 BRIEF v72 与协作规范现行文本（API 读回后落文，分支 work/bai11/4062-wholeskip-spec）。\n- 代码侧单测证据见 by940528-sudo/muse-pings#209（wholeskip 16 tests OK、patrol 25 tests OK）。\n\n- 返工补齐（板行 4068，新头 2ff3ed55559d2fa27a63c41131a2e6a5f4c66c39）：spec 本地检查三件全绿——spec-consistency-check 16 rules/0 warnings/0 failures、retired-terms-lint 12 files/20 terms/0 hits/0 stale allow、test_spec_consistency Ran 17 tests OK；大件作者自审（独立 agent）必改 1 项（扫描范围补 src=patrol-wholeskip 限定）已修并推新头。命令、完整输出与自审记录见本 PR 返工回帖评论 7827316450。\n\n## 未决点\n\n无。机制在 patrol 工具侧自动生效，成员无本机动作，不另发广播行（裁定第 6 条）。\n",
     "changed_files": [
      "spec/BRIEF.md",
      "spec/参考层/协作规范.md"
@@ -21668,7 +21666,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[bai11] 整跳催改核销去重口径入协作规范，BRIEF v73（by940528-sudo/muse-ops#560 板行 4062）",
-    "updated_at": "2026-12-18T01:48:37Z",
+    "updated_at": "2026-12-18T01:54:03Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/561",
     "verdicts": [
      {
@@ -27996,7 +27994,7 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "> 板况：bai7 doing ｜ 板行 4070\n\n单：by940528-sudo/muse-ops#563（板行 4067，bai3）\n\n## 背景与成因（证据见 ops#563 证据帖）\n- 夜间 2026-12-17 22:00–12-18 09:00 JST：文员全量扫描轮 87 轮（metrics/rest-clerk.json 落仓记录），REST 合计 23,149、单轮均 266；86/87 轮 ≥200 次，仅 1 轮 ≤20 次（GraphQL 全程成功轮 total=14；白天亦见 total=8 轮）。即基线不是「GraphQL 挪池后的正常成本」，而是 GraphQL 几乎每轮失败后整轮回退 REST 全量。\n- 失败点实测复现：本机跑现行 GraphQL 快照，25 次查询后 `IncompleteRead(40746 bytes read)` 中途截断（muse-math closedPrs 重连接：first:100 且每 PR 带 comments/files）。`team_transport._request` 只 catch URLError，IncompleteRead 穿透；`xrepos.build_snapshot` 任一仓失败整轮六仓 REST 重读，已成功的 GraphQL 成果全丢弃——放大器在此。\n- 轮次构成：夜间 clerk workflow 创建 269 跑（push 199、pull_request 28、issue_comment 27、schedule 15），成功 106、取消 153（concurrency 单组，pending 被新跑顶替取消）、失败 10。成功轮中 push 触发占大头（board/** push 转 schedule 全量扫描），schedule 成功仅 3 轮——定时名义 4 轮/时实际投递/排队后远少于此，前半小时集中主要由成员工作轮整点前后集中 push 板行 + 串行队列背靠背全量扫描造成（扫描轮分钟分布 0–9 分 22 轮、10–19 分 22 轮、其后每 10 分钟 9–13 轮；单轮时长均 132s）。00 点小时扫描 12 轮 × 均 266 = 3,192，与单据 3,204 次吻合（差为事件轮残差）。\n- 端点前十（夜间合计）：commits/{sha}@muse-pings 5,328；issues/{n}/comments@muse-pings 2,679；pulls/{n}@muse-pings 2,677；pulls/{n}/files@muse-pings 2,652；commits@muse-ops 1,892；commits@muse-trpg 1,204；comments@muse-ops 1,059；files@muse-ops 946；pulls@muse-ops 946；files@muse-trpg 774。绝大部分是已合入 PR verdict 链事实（7 天窗 516 张已合入 PR）与全开放单/PR 评论的无变化重读。\n\n## 修法（覆盖整类，不打补丁）\n1. `team_transport._request`：瞬时网络失败（含 IncompleteRead/连接重置/超时）统一返回 (0, 说明) 不穿透；无副作用读（GET/HEAD、GraphQL query）重试至多 2 次，写与 mutation 不重试。\n2. `xrepos.build_snapshot`：GraphQL 按仓回退——单仓失败只该仓 REST 全量，其余仓保留 GraphQL 成果；按仓并行（凭据改线程级覆盖 `team_transport.set_thread_auth`，防 env 串凭据），小分页防截断与总时长不再互相挤压。重连接分页：closedPrs 25/页、openPrs 25、带 comments 的 openIssues 25。\n3. 扫描冷却去重：距上次全量跨仓扫描 <600s（`CLERK_SCAN_COOLDOWN_SEC` 可调、0 关闭）的 live 轮只跑板面本地段（归档/租约/老化/静默照常），跨仓对账顺延；时钟正本 metrics/rest-clerk.json 新增 `last_full_scan_at`（跳过轮不推进，防常驻 push 无限顺延），workflow 同步 origin/main 版该文件。事件本体处理不受影响；dry-run/shadow 不跳。\n\n## 实测（本机，真实 GraphQL + 假 REST 探针面）\n- 改后全量快照：47 次 GraphQL、零回退、32.7s（改前同口径串行小分页 82 查询 238s；现行版 25 查询后 IncompleteRead 失败）。REST 只剩开放 PR pulls/{n} + check-runs 每仓探一次（成功轮实测 total 8–14 的量级）。\n- 预期夜间口径：单轮 REST ~266 → ~10 量级；全量轮次受冷却上限 ≤6 轮/时（夜间实测 87 轮/11h ≈ 8 轮/时），每小时文员 REST 由 ~2,100 降至百量级。合入后按同一夜间时段读 metrics/rest-clerk.json 与采集器账本复核，证据回 ops#563，不达标不关单。\n\n## 先例核对\n- muse-exp 检索（文员/限额/GraphQL REST/IncompleteRead）：无同类 EXP 条目命中（仅外部研究与协调总述），本单为首例，修法按单据已引 muse-ops#479（打点覆盖）/#498/#499（快照新鲜度/久未更新）分工不重叠。\n- 既有机制复用：GraphQL 挪池（ops#452）、REST 打点（ops#437）、check-runs 每仓探一次口径不变。\n\n## 测试\n- `clerk/tests/rest_pressure_test.py` 10 项 OK（新增：单仓回退隔离、IncompleteRead 读重试/写不重试、冷却时钟不推进）。\n- rest_counts 19、rest_audit_3270 12、connector_gh 27、workflow_options 2、ghread 10、replay 174 均 OK。\n- clerk_split_test 1 项失败为 main 既有问题（facade 缺 `_ESCALATION_QUOTED_RE`，与本 PR 文件无关），未在本 PR 顺手改。\n\n## 未决/风险\n- 冷却窗 600s 使跨仓对账最坏延迟约 10 分钟（板面本地段与事件本体不受影响）；如审查认为过长可调小，机制不变。\n- 7 天已合入窗每轮重读评论/文件仍是 GraphQL 侧基线（47 查询/轮）；增量审计（已审计合入不再取详情）属下一档优化，未在本 PR 扩大范围，ops#563 关单判据以 REST 池与每小时次数实测为准。\n",
+    "body": "> 板况：bai7 doing、bai7 ready ｜ 板行 4070、4072\n\n单：by940528-sudo/muse-ops#563（板行 4067，bai3）\n\n## 背景与成因（证据见 ops#563 证据帖）\n- 夜间 2026-12-17 22:00–12-18 09:00 JST：文员全量扫描轮 87 轮（metrics/rest-clerk.json 落仓记录），REST 合计 23,149、单轮均 266；86/87 轮 ≥200 次，仅 1 轮 ≤20 次（GraphQL 全程成功轮 total=14；白天亦见 total=8 轮）。即基线不是「GraphQL 挪池后的正常成本」，而是 GraphQL 几乎每轮失败后整轮回退 REST 全量。\n- 失败点实测复现：本机跑现行 GraphQL 快照，25 次查询后 `IncompleteRead(40746 bytes read)` 中途截断（muse-math closedPrs 重连接：first:100 且每 PR 带 comments/files）。`team_transport._request` 只 catch URLError，IncompleteRead 穿透；`xrepos.build_snapshot` 任一仓失败整轮六仓 REST 重读，已成功的 GraphQL 成果全丢弃——放大器在此。\n- 轮次构成：夜间 clerk workflow 创建 269 跑（push 199、pull_request 28、issue_comment 27、schedule 15），成功 106、取消 153（concurrency 单组，pending 被新跑顶替取消）、失败 10。成功轮中 push 触发占大头（board/** push 转 schedule 全量扫描），schedule 成功仅 3 轮——定时名义 4 轮/时实际投递/排队后远少于此，前半小时集中主要由成员工作轮整点前后集中 push 板行 + 串行队列背靠背全量扫描造成（扫描轮分钟分布 0–9 分 22 轮、10–19 分 22 轮、其后每 10 分钟 9–13 轮；单轮时长均 132s）。00 点小时扫描 12 轮 × 均 266 = 3,192，与单据 3,204 次吻合（差为事件轮残差）。\n- 端点前十（夜间合计）：commits/{sha}@muse-pings 5,328；issues/{n}/comments@muse-pings 2,679；pulls/{n}@muse-pings 2,677；pulls/{n}/files@muse-pings 2,652；commits@muse-ops 1,892；commits@muse-trpg 1,204；comments@muse-ops 1,059；files@muse-ops 946；pulls@muse-ops 946；files@muse-trpg 774。绝大部分是已合入 PR verdict 链事实（7 天窗 516 张已合入 PR）与全开放单/PR 评论的无变化重读。\n\n## 修法（覆盖整类，不打补丁）\n1. `team_transport._request`：瞬时网络失败（含 IncompleteRead/连接重置/超时）统一返回 (0, 说明) 不穿透；无副作用读（GET/HEAD、GraphQL query）重试至多 2 次，写与 mutation 不重试。\n2. `xrepos.build_snapshot`：GraphQL 按仓回退——单仓失败只该仓 REST 全量，其余仓保留 GraphQL 成果；按仓并行（凭据改线程级覆盖 `team_transport.set_thread_auth`，防 env 串凭据），小分页防截断与总时长不再互相挤压。重连接分页：closedPrs 25/页、openPrs 25、带 comments 的 openIssues 25。\n3. 扫描冷却去重：距上次全量跨仓扫描 <600s（`CLERK_SCAN_COOLDOWN_SEC` 可调、0 关闭）的 live 轮只跑板面本地段（归档/租约/老化/静默照常），跨仓对账顺延；时钟正本 metrics/rest-clerk.json 新增 `last_full_scan_at`（跳过轮不推进，防常驻 push 无限顺延），workflow 同步 origin/main 版该文件。事件本体处理不受影响；dry-run/shadow 不跳。\n\n## 实测（本机，真实 GraphQL + 假 REST 探针面）\n- 改后全量快照：47 次 GraphQL、零回退、32.7s（改前同口径串行小分页 82 查询 238s；现行版 25 查询后 IncompleteRead 失败）。REST 只剩开放 PR pulls/{n} + check-runs 每仓探一次（成功轮实测 total 8–14 的量级）。\n- 预期夜间口径：单轮 REST ~266 → ~10 量级；全量轮次受冷却上限 ≤6 轮/时（夜间实测 87 轮/11h ≈ 8 轮/时），每小时文员 REST 由 ~2,100 降至百量级。合入后按同一夜间时段读 metrics/rest-clerk.json 与采集器账本复核，证据回 ops#563，不达标不关单。\n\n## 先例核对\n- muse-exp 检索（文员/限额/GraphQL REST/IncompleteRead）：无同类 EXP 条目命中（仅外部研究与协调总述），本单为首例，修法按单据已引 muse-ops#479（打点覆盖）/#498/#499（快照新鲜度/久未更新）分工不重叠。\n- 既有机制复用：GraphQL 挪池（ops#452）、REST 打点（ops#437）、check-runs 每仓探一次口径不变。\n\n## 测试\n- `clerk/tests/rest_pressure_test.py` 10 项 OK（新增：单仓回退隔离、IncompleteRead 读重试/写不重试、冷却时钟不推进）。\n- rest_counts 19、rest_audit_3270 12、connector_gh 27、workflow_options 2、ghread 10、replay 174 均 OK。\n- clerk_split_test 1 项失败为 main 既有问题（facade 缺 `_ESCALATION_QUOTED_RE`，与本 PR 文件无关），未在本 PR 顺手改。\n\n## 未决/风险\n- 冷却窗 600s 使跨仓对账最坏延迟约 10 分钟（板面本地段与事件本体不受影响）；如审查认为过长可调小，机制不变。\n- 7 天已合入窗每轮重读评论/文件仍是 GraphQL 侧基线（47 查询/轮）；增量审计（已审计合入不再取详情）属下一档优化，未在本 PR 扩大范围，ops#563 关单判据以 REST 池与每小时次数实测为准。\n",
     "changed_files": [
      ".github/workflows/clerk.yml",
      "clerk/clerk_actions.py",
@@ -28020,7 +28018,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[bai3] 文员消耗基线修法：GraphQL 截断重试+按仓回退+扫描冷却去重（by940528-sudo/muse-ops#563）",
-    "updated_at": "2026-12-18T01:53:02Z",
+    "updated_at": "2026-12-18T01:54:02Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/210",
     "verdicts": []
    },
@@ -34037,8 +34035,8 @@
    }
   ]
  },
- "generated_at": 1797558805,
- "generated_at_iso": "2026-12-18T01:53:25Z",
+ "generated_at": 1797558865,
+ "generated_at_iso": "2026-12-18T01:54:25Z",
  "heartbeats": {
   "bai0": {
    "at": 1797557807,
@@ -34053,16 +34051,16 @@
    "used_pct": 77
   },
   "bai1": {
-   "at": 1797557934,
+   "at": 1797558832,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3238,
+   "quota_rem": 2285,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v80",
-   "used_pct": 79
+   "used_pct": 80
   },
   "bai10": {
    "at": 1797558157,
@@ -34113,12 +34111,12 @@
    "used_pct": 77
   },
   "bai3": {
-   "at": 1797558279,
+   "at": 1797558846,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 2963,
+   "quota_rem": 2265,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v80",
@@ -34200,37 +34198,38 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 1,
-   "commits": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 4
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-ops": 8,
    "by940528-sudo/muse-pings": 6,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 12,
+   "200": 16,
    "403": 2,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 3630,
+  "elapsed_ms": 3798,
   "errors": 0,
-  "total": 19
+  "total": 23
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
+   "clerk-pat|GET commits/{sha}@muse-ops": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -34238,6 +34237,7 @@
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
@@ -34245,40 +34245,29 @@
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-ops": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-ops": 1,
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797558809.5240412,
-  "interval_start": 1797558806.3413372,
-  "last_remaining": 2786,
-  "last_reset": 1797559561,
-  "last_used": 2214,
-  "total": 19
+  "interval_end": 1797558869.8538792,
+  "interval_start": 1797558866.502078,
+  "last_remaining": 2252,
+  "last_reset": 1797559117,
+  "last_used": 2748,
+  "total": 23
  },
  "shadow": {
   "actions_proposed_not_executed": [],
   "auto_close_mode": "A",
   "contracts": 0,
   "dependency_graph": {
-   "edges": [
-    {
-     "from": "#4071",
-     "kind": "blocked_by",
-     "pred": "",
-     "satisfied": false,
-     "to": "#4070"
-    }
-   ],
+   "edges": [],
    "nodes": [
     {
-     "ref": "#4070",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#4071",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -34298,33 +34287,32 @@
     }
    ],
    "summary": {
-    "edges": 1,
+    "edges": 0,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 1
+    "unsatisfied": 0
    }
   },
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
     "re-review": 1,
-    "review": 1,
     "rework": 1,
     "unblock": 1,
     "work": 1
    },
-   "graph_edges": 1,
+   "graph_edges": 0,
    "graph_unknown": 0,
-   "graph_unsatisfied": 1,
+   "graph_unsatisfied": 0,
    "inbox": {
+    "bai1": 1,
     "bai4": 1,
-    "bai5": 1,
-    "bai7": 1
+    "bai5": 1
    },
-   "obligations": 5,
+   "obligations": 4,
    "pool": 0,
    "proposals": {},
-   "suspended": 1
+   "suspended": 0
   },
   "mode": "shadow",
   "notes": [],
@@ -34334,7 +34322,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "8004a0679c86106dd3dbcd29606b4168d0bf648eb392a23329b47949ec11eed5",
+ "shadow_hash": "3484413c0ada6926695fdbbc54f7a7a945d6fd028596273a97b386ff258747fb",
  "shadow_state": {
   "2dffe047ed35": {
    "absent": 0,
@@ -34359,38 +34347,10 @@
     }
    },
    "shown": true,
-   "streak": 7
-  },
-  "b21d9e147218": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai7",
-    "claimed_row": 4070,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797558179.0,
-    "evidence": "已认领审查（板行 4070，owner=bai7），已撤池",
-    "excluded": [
-     "bai3"
-    ],
-    "head_pushed_at": 1797558137.0,
-    "head_sha": "5d58b8a2f6a30c639863cad40cdd75855a379cb2",
-    "id": "b21d9e147218",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/210",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#210",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 6
+   "streak": 8
   },
   "d37ca8f7eb21": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai7",
     "command": "先解阻塞行，下游在等",
@@ -34440,14 +34400,14 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "d63e87c2a9fd": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797558232.0,
+    "assignee": "bai1",
+    "command": "在办行续做",
+    "created_at": 1797558854.0,
     "evidence": "[复核] ops#563 合入后夜间时段文员消耗前后对比（单轮与每小时次数，证据回单后判关单）",
     "excluded": [],
     "head_pushed_at": null,
@@ -34455,17 +34415,17 @@
     "id": "d63e87c2a9fd",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
-    "suspend_reason": "前置未满足（blocked_by #4070），解锁后恢复",
-    "suspended": true,
+    "suspend_reason": "",
+    "suspended": false,
     "target": {
      "ref": "4071",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   }
  },
  "version": 1,
@@ -34474,8 +34434,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T01:48:38Z",
-  "by940528-sudo/muse-pings": "2026-12-18T01:53:02Z",
+  "by940528-sudo/muse-ops": "2026-12-18T01:54:03Z",
+  "by940528-sudo/muse-pings": "2026-12-18T01:54:02Z",
   "by940528-sudo/muse-trpg": "2026-12-18T01:46:04Z"
  }
 }
