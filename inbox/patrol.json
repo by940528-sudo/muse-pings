@@ -1,59 +1,40 @@
 {
  "schema": 1,
- "generated_at": 1797615816,
- "generated_jst": "2026-12-19 02:43",
+ "generated_at": 1797616156,
+ "generated_jst": "2026-12-19 02:49",
  "wake": true,
  "reasons": [
-  "卡住 2 项（ready_unclaimed×1、stale_entity×1）"
+  "卡住 1 项（ready_unclaimed×1）"
  ],
- "hash": "a3bd557cd077c068",
- "count": 2,
+ "hash": "9e6f82f772bbc5ce",
+ "count": 1,
  "findings": [
   {
    "category": "ready_unclaimed",
    "row_id": 4483,
    "owner": "pool",
    "ref": "ops#615",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai2、bai3、bai7、bai8、bai9、bai11、bai12）",
-   "since": 1797615821,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai2、bai3、bai8、bai11）",
+   "since": 1797616110,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 4342,
-   "row_ids": [
-    4342,
-    4345,
-    4401,
-    4404,
-    4454,
-    4456,
-    4485
-   ],
-   "owner": "pool",
-   "ref": "ops#608",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797609070,
-   "entity_title": "[工具-末期] 工具重构：分层、判据单点与瘦身（ops#586 方案§6）",
-   "waiting_on": "ops#608（单）非阻塞但最后更新超 1.5 小时「[工具-末期] 工具重构：分层、判据单点与瘦身（ops#586 方案§6）」，活行 #4342",
-   "since": 1797609070,
-   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 20.3
+  "elapsed_sec": 34.3
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 268,
-  "used_after": 272,
-  "remaining_after": 4728,
+  "delta": 2,
+  "used_before": 341,
+  "used_after": 343,
+  "remaining_after": 4657,
   "reset": 1797616868
  },
  "whole_skip": {
