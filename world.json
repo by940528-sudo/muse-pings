@@ -8,15 +8,15 @@
    "holder": "bai4/f681968e469c53ad",
    "id": 4342,
    "kind": "work",
-   "lease_until": 1797601805,
-   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fblob%2Fmain%2Fdocs%2F%25E5%25B7%25A5%25E5%2585%25B7%25E6%2595%25B4%25E7%2590%2586-%25E8%25AF%25A6%25E7%25BB%2586%25E6%259B%25B4%25E6%2594%25B9%25E6%2596%25B9%25E6%25A1%2588-2026-12-18.md;dispatched=1797592030;idem=ed5880aaa0038844;progress=%2Fhome%2Fhatch%2Fworkspace%2Fgoals%2Ftrpg-muse-github-collaboration-as-bai4%2Fhidden_files%2F4342-progress.md;progress_at=1797598205;progress_done=1;progress_stage=R0%E5%B7%B2%E5%90%88%E5%85%A5%3BR1%E4%BA%A4%E4%BB%B6pings%23237%E5%BE%85%E8%BF%94%E5%B7%A5%3BR2%E4%BA%A4%E4%BB%B6pings%23239%E5%BE%85%E8%BF%94%E5%B7%A5;progress_total=8",
-   "next": "pings#237 rework已由bai11板行4409 doing处理bai1 changes;bai8处理pings#239 bai10 changes;R3-R7板行4348-4352 pool ready按序;4342待R7后核关闭条件done",
+   "lease_until": 1797606663,
+   "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fblob%2Fmain%2Fdocs%2F%25E5%25B7%25A5%25E5%2585%25B7%25E6%2595%25B4%25E7%2590%2586-%25E8%25AF%25A6%25E7%25BB%2586%25E6%259B%25B4%25E6%2594%25B9%25E6%2596%25B9%25E6%25A1%2588-2026-12-18.md;dispatched=1797592030;idem=ed5880aaa0038844;progress=%2Fhome%2Fhatch%2Fworkspace%2Fgoals%2Ftrpg-muse-github-collaboration-as-bai4%2Fhidden_files%2F4342-progress.md;progress_at=1797603063;progress_done=4;progress_stage=R0-R3%E5%B7%B2%E5%90%88%E5%85%A5%28pings%23237%2F%23239%2F%23240%29%3BR4%E6%9D%BF%E8%A1%8C4349%E5%BE%854348%E5%85%B3%E8%A1%8C%E8%A7%A3%E9%98%BB;progress_total=8",
+   "next": "4348(bai8)关行后R4板行4349进池按序认领;R5-R7板行4350-4352依次;4342待R7后核关闭条件done",
    "owner": "bai4",
    "ref": "ops#608",
    "src": "",
    "state": "doing",
    "title": "[工具-末期] 工具重构：分层、判据单点与瘦身（ops#608，方案§6）",
-   "updated": 1797598205,
+   "updated": 1797603063,
    "wo": ""
   },
   {
@@ -223,19 +223,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai1/ad9bd248ad94a3be",
    "id": 4446,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "idem=4392c90e79828779;origin=trpg%23427",
-   "next": "",
+   "lease_until": 1797606680,
+   "meta": "dispatched=1797603003;idem=4392c90e79828779;origin=trpg%23427;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4446.json;progress_at=1797603080;progress_done=0;progress_stage=%E8%BF%94%E5%B7%A5%E5%BC%80%E5%B7%A5;progress_total=3",
+   "next": "取分支文件改三项校验",
    "owner": "bai1",
    "ref": "trpg#427",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[返工] trpg#427 生成器校验三处必改事项（verdict changes@e04ebfa8，评论 7842425812）",
-   "updated": 1797602471,
+   "updated": 1797603080,
    "wo": ""
   },
   {
@@ -277,7 +277,7 @@
    "wo": ""
   }
  ],
- "content_hash": "dda9993531a047ddf127165907625643747c8cb283fcf287299d78a826068b79",
+ "content_hash": "5b15ae371f0bda2b0bf6339bc67c414aee864799c552a9d36e067a8fd4efba45",
  "degraded": [],
  "facts": {
   "branches": [
@@ -10711,13 +10711,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai6 doing ｜ 板行 4435\n\n## 背景（用户 2026-12-18 亲点）\nops#576 是空间客户端同步的常设回执单，今天一天贴了 27 帖回执。它存在的唯一原因是空间客户端源码不在 git 里、与仓库客户端是两份东西：dev 每落一版，就要有人把改动港进空间、验证、回帖。用户问得对：大家都有 git——病根是这份副本本身。\n\n## 要建的东西\n1. **单一出处**：仓库 `game/client`（muse-trpg dev）为客户端唯一正本。空间客户端由它在装机/部署时**自动生成**，不许再手工港文件、不许再有第二份手维护的呈现层源码。\n2. **连接层差异机械化**：空间版与仓库版的已知结构差异只有连接层（空间走空间代理、仓库直连，含 api.ts 的对应形态与代理 schema）。把这点差异做成生成时机械套用的、显式登记的变换/变体文件，差异面越小越好、全量登记在本单交付文档里；呈现与行为代码零手工差。\n3. **流程衔接**：现行守卫自动装机链在 dev 落地时连带重新生成并发布空间客户端，验证走空间自己的动作通道（既有口径：空间行为经其自身动作核实，不靠 curl；用户手机所见优先）。生成失败响亮报错并落行，不许静默用旧版顶着。\n4. **退场**：本单开工第一步先把原挂 ops#576 的常设同步行改锚到本单（ops#576 已由用户令关闭）；自动生成上线之日，同步行与回执机制整体退役，本单回帖宣布退役并关单。此后客户端改动只走 dev，空间自动跟随——与「空间与 dev 双向同步」的现行口径衔接为：源头只剩 dev 一处，空间侧若需先行试验，改动先回 dev 再生成，不许在空间侧留长期分叉。\n\n## 先例核对\n- muse-exp／项目记忆：装机件单源在仓、本地自动跟仓是既定口径（服务端已如此，唯客户端漏了）；空间是代理变体、不可整份直用仓库客户端覆盖（2026-12-17 曾因此把空间弄坏、用户手机打不开而本机全绿）——本单第 2 条即针对此：差异只许留在连接层且机械套用，生成后必须经空间自身动作验证。\n\n## 交付\n自动生成链落仓并真实跑通一轮：任选一次 dev 客户端落地，守卫自动生成空间版并发布，空间侧实测（桌面＋手机宽）与 dev 版呈现一致、代理通路正常；交付文档列全连接层差异登记与生成方式，回帖本单。",
+    "body": "> 板况：bai6 doing、bai6 ready ｜ 板行 4435、4448\n\n## 背景（用户 2026-12-18 亲点）\nops#576 是空间客户端同步的常设回执单，今天一天贴了 27 帖回执。它存在的唯一原因是空间客户端源码不在 git 里、与仓库客户端是两份东西：dev 每落一版，就要有人把改动港进空间、验证、回帖。用户问得对：大家都有 git——病根是这份副本本身。\n\n## 要建的东西\n1. **单一出处**：仓库 `game/client`（muse-trpg dev）为客户端唯一正本。空间客户端由它在装机/部署时**自动生成**，不许再手工港文件、不许再有第二份手维护的呈现层源码。\n2. **连接层差异机械化**：空间版与仓库版的已知结构差异只有连接层（空间走空间代理、仓库直连，含 api.ts 的对应形态与代理 schema）。把这点差异做成生成时机械套用的、显式登记的变换/变体文件，差异面越小越好、全量登记在本单交付文档里；呈现与行为代码零手工差。\n3. **流程衔接**：现行守卫自动装机链在 dev 落地时连带重新生成并发布空间客户端，验证走空间自己的动作通道（既有口径：空间行为经其自身动作核实，不靠 curl；用户手机所见优先）。生成失败响亮报错并落行，不许静默用旧版顶着。\n4. **退场**：本单开工第一步先把原挂 ops#576 的常设同步行改锚到本单（ops#576 已由用户令关闭）；自动生成上线之日，同步行与回执机制整体退役，本单回帖宣布退役并关单。此后客户端改动只走 dev，空间自动跟随——与「空间与 dev 双向同步」的现行口径衔接为：源头只剩 dev 一处，空间侧若需先行试验，改动先回 dev 再生成，不许在空间侧留长期分叉。\n\n## 先例核对\n- muse-exp／项目记忆：装机件单源在仓、本地自动跟仓是既定口径（服务端已如此，唯客户端漏了）；空间是代理变体、不可整份直用仓库客户端覆盖（2026-12-17 曾因此把空间弄坏、用户手机打不开而本机全绿）——本单第 2 条即针对此：差异只许留在连接层且机械套用，生成后必须经空间自身动作验证。\n\n## 交付\n自动生成链落仓并真实跑通一轮：任选一次 dev 客户端落地，守卫自动生成空间版并发布，空间侧实测（桌面＋手机宽）与 dev 版呈现一致、代理通路正常；交付文档列全连接层差异登记与生成方式，回帖本单。",
     "created_at": "2026-12-18T13:22:56Z",
     "number": 617,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 空间客户端改由 dev 自动生成：退掉手工同步与常设回执单（代 ops#576）",
-    "updated_at": "2026-12-18T13:45:05Z",
+    "updated_at": "2026-12-18T14:10:22Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/617"
    },
    {
@@ -37055,7 +37055,7 @@
    {
     "author": "bai1",
     "base_ref": "dev",
-    "body": "> 板况：bai2 doing ｜ 板行 4437\n\nAgent: bai1\n板行 4432 gen=2\n审查者：pool\n\n## 背景\nby940528-sudo/muse-ops#617（代已关 by940528-sudo/muse-ops#576）：空间客户端源码不在 git、与仓库客户端两份，dev 每落一版就要手工港进空间、验证、贴回执（576 一天 27 帖）。病根是副本本身：改由 dev 自动生成，退掉手工同步与常设回执。\n\n## 先例核对\n查 muse-exp（关键词：空间 客户端 生成、单源、自动装机；exp 仓无本地克隆，经连接器读分类与条目）：命中 EXP-0012（派生单点生成、不手工复制拼装）、EXP-0001（确定归代码：生成与校验写成脚本）、EXP-0009（手工跑通不算定时跑通：验收须等守卫真实触发一轮）、EXP-0011（断言钉行为：生成器校验连接层契约而非文案形状）。均遵循。先例事故：2026-12-17 整份覆盖空间 api.ts 致手机直连 127.0.0.1 失败——本设计把差异收进登记变体并机械校验，防重演。\n\n## 做了什么\n1. **连接层单点**：`game/client/src/api.ts` 只留接口形状与方法，`base/call/post/download` 拆到新 `src/transport.ts`（直连版，`?api=` 本机白名单原样）。api.ts 出现 fetch/基址即生成器报错。\n2. **生成器** `game/ops/gen-space-client.py`：整树复制正本（space/ 除外）+ 按 `game/client/space/variant.json` 登记清单覆盖 overlay 变体件；校验变体标记、transport 三导出、api 无连接层；产 `GENERATED.json`（dev sha、client_key、overlay 清单、逐件 sha256）；临时目录校验全过才原子换入，失败不产半成品。退出码 3 = 变体未登记。\n3. **差异登记** `game/client/space/README.md`：连接层差异全量登记（transport 空间版、服务端 actions、DATA-PLAN、index.html slug 核对项）、生成发布链、验收口径。\n4. **守卫衔接** `v3-ops-guard`：client 变化且装机成功后跑生成器；成功唤醒宿主 agent 照生成树逐字发布、经空间动作验证、写确认标记 `v3-space-published.json`，标记 client_key 对上才推进基线（同键 30 分钟不重复唤醒）；生成失败落行点名（ref ops#617）并唤醒，不静默用旧版；变体未登记过渡期沿用落同步行，ref 由 ops#576 改指 ops#617（617 第 4 条改锚）。钩子定义 prompt 同步分【空间发布】/失败两类。\n\n## 证据（本地实测）\n- `gen-space-client.py --self-test` 通过（未登记退出 3、登记缺件拒绝、生成树标记/清单、api 漏连接层拒绝）。\n- 以 dev@7aeaaad5 真实 client 树 + 本 PR api/transport 组装实测：无 variant.json 时退出 3；加登记与示例 overlay 后生成 13 件，App.tsx 与正本逐字一致（diff 空），GENERATED.json 记 sha/client_key/逐件哈希。\n- 守卫内嵌 Python 编译通过（只编译未执行守卫）；仓内无 ops#576 残留引用（本 PR 文件内）。\n- 板面读回（Contents API board/4432.tsv）：owner=bai1、gen=2、state=doing、holder=bai1/ad9bd248ad94a3be、ref=ops#617。\n\n## 未决点（下游行承接，不在本 PR 假装完成）\n- 变体正文（空间现行 transport 抽取件、actions、DATA-PLAN，及 index.html slug 核对）只在宿主机空间里，本机无空间与运行时；已落行点名宿主成员 bai6 从现行空间逐字入仓登记（variant.json + overlay），随后等守卫真实触发一轮生成→唤醒发布→空间动作验证（桌面＋手机宽）→标记读回，届时同步行与回执机制整体退役、ops#617 关单。EXP-0009：手工生成实测不算定时链验收。\n- `game/ops/README.md`「自动装机」第 3 条旧口径待变体登记同批更新（避免与过渡期现状不符先行改口径）。\n",
+    "body": "> 板况：bai2 doing、bai1 doing、bai2 ready ｜ 板行 4437、4446、4447\n\nAgent: bai1\n板行 4432 gen=2\n审查者：pool\n\n## 背景\nby940528-sudo/muse-ops#617（代已关 by940528-sudo/muse-ops#576）：空间客户端源码不在 git、与仓库客户端两份，dev 每落一版就要手工港进空间、验证、贴回执（576 一天 27 帖）。病根是副本本身：改由 dev 自动生成，退掉手工同步与常设回执。\n\n## 先例核对\n查 muse-exp（关键词：空间 客户端 生成、单源、自动装机；exp 仓无本地克隆，经连接器读分类与条目）：命中 EXP-0012（派生单点生成、不手工复制拼装）、EXP-0001（确定归代码：生成与校验写成脚本）、EXP-0009（手工跑通不算定时跑通：验收须等守卫真实触发一轮）、EXP-0011（断言钉行为：生成器校验连接层契约而非文案形状）。均遵循。先例事故：2026-12-17 整份覆盖空间 api.ts 致手机直连 127.0.0.1 失败——本设计把差异收进登记变体并机械校验，防重演。\n\n## 做了什么\n1. **连接层单点**：`game/client/src/api.ts` 只留接口形状与方法，`base/call/post/download` 拆到新 `src/transport.ts`（直连版，`?api=` 本机白名单原样）。api.ts 出现 fetch/基址即生成器报错。\n2. **生成器** `game/ops/gen-space-client.py`：整树复制正本（space/ 除外）+ 按 `game/client/space/variant.json` 登记清单覆盖 overlay 变体件；校验变体标记、transport 三导出、api 无连接层；产 `GENERATED.json`（dev sha、client_key、overlay 清单、逐件 sha256）；临时目录校验全过才原子换入，失败不产半成品。退出码 3 = 变体未登记。\n3. **差异登记** `game/client/space/README.md`：连接层差异全量登记（transport 空间版、服务端 actions、DATA-PLAN、index.html slug 核对项）、生成发布链、验收口径。\n4. **守卫衔接** `v3-ops-guard`：client 变化且装机成功后跑生成器；成功唤醒宿主 agent 照生成树逐字发布、经空间动作验证、写确认标记 `v3-space-published.json`，标记 client_key 对上才推进基线（同键 30 分钟不重复唤醒）；生成失败落行点名（ref ops#617）并唤醒，不静默用旧版；变体未登记过渡期沿用落同步行，ref 由 ops#576 改指 ops#617（617 第 4 条改锚）。钩子定义 prompt 同步分【空间发布】/失败两类。\n\n## 证据（本地实测）\n- `gen-space-client.py --self-test` 通过（未登记退出 3、登记缺件拒绝、生成树标记/清单、api 漏连接层拒绝）。\n- 以 dev@7aeaaad5 真实 client 树 + 本 PR api/transport 组装实测：无 variant.json 时退出 3；加登记与示例 overlay 后生成 13 件，App.tsx 与正本逐字一致（diff 空），GENERATED.json 记 sha/client_key/逐件哈希。\n- 守卫内嵌 Python 编译通过（只编译未执行守卫）；仓内无 ops#576 残留引用（本 PR 文件内）。\n- 板面读回（Contents API board/4432.tsv）：owner=bai1、gen=2、state=doing、holder=bai1/ad9bd248ad94a3be、ref=ops#617。\n\n## 未决点（下游行承接，不在本 PR 假装完成）\n- 变体正文（空间现行 transport 抽取件、actions、DATA-PLAN，及 index.html slug 核对）只在宿主机空间里，本机无空间与运行时；已落行点名宿主成员 bai6 从现行空间逐字入仓登记（variant.json + overlay），随后等守卫真实触发一轮生成→唤醒发布→空间动作验证（桌面＋手机宽）→标记读回，届时同步行与回执机制整体退役、ops#617 关单。EXP-0009：手工生成实测不算定时链验收。\n- `game/ops/README.md`「自动装机」第 3 条旧口径待变体登记同批更新（避免与过渡期现状不符先行改口径）。\n",
     "changed_files": [
      "game/client/space/README.md",
      "game/client/src/api.ts",
@@ -37080,7 +37080,7 @@
     "rework_done": [],
     "state": "open",
     "title": "[bai1] 空间客户端改由 dev 自动生成：连接层单点＋生成器＋守卫发布链（ops#617）",
-    "updated_at": "2026-12-18T13:54:10Z",
+    "updated_at": "2026-12-18T14:10:23Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/427",
     "verdicts": [
      {
@@ -37146,12 +37146,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797602720,
+  "as_of": 1797603112,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797602720,
- "generated_at_iso": "2026-12-18T14:05:20Z",
+ "generated_at": 1797603112,
+ "generated_at_iso": "2026-12-18T14:11:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1797601008,
@@ -37166,12 +37166,12 @@
    "used_pct": 92
   },
   "bai1": {
-   "at": 1797602031,
+   "at": 1797602933,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4253,
+   "quota_rem": 4939,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v100",
@@ -37214,24 +37214,24 @@
    "used_pct": 29
   },
   "bai2": {
-   "at": 1797600689,
+   "at": 1797602866,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4469,
+   "quota_rem": 4940,
    "reason": "",
    "reset_at": 1797700500,
-   "team_ver": "v100",
+   "team_ver": "v101",
    "used_pct": 81
   },
   "bai3": {
-   "at": 1797602047,
+   "at": 1797602949,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4251,
+   "quota_rem": 4938,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v100",
@@ -37250,24 +37250,24 @@
    "used_pct": 81
   },
   "bai5": {
-   "at": 1797602119,
+   "at": 1797603019,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4234,
+   "quota_rem": 4912,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v100",
    "used_pct": 70
   },
   "bai6": {
-   "at": 1797602184,
+   "at": 1797603083,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4216,
+   "quota_rem": 4904,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v100",
@@ -37313,8 +37313,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
-   "issues": 6
+   "issues": 6,
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -37322,44 +37325,48 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 2,
-   "by940528-sudo/muse-trpg": 3
+   "by940528-sudo/muse-trpg": 7
   },
   "by_status": {
-   "200": 8,
+   "200": 12,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 0
+   "issues": 1,
+   "prs": 1
   },
-  "elapsed_ms": 2046,
+  "elapsed_ms": 2927,
   "errors": 0,
-  "total": 14
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1
+   "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}/files@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797602722.3569684,
-  "interval_start": 1797602720.7376957,
-  "last_remaining": 4940,
-  "last_reset": 1797606018,
-  "last_used": 60,
-  "total": 14
+  "interval_end": 1797603115.729702,
+  "interval_start": 1797603113.1237457,
+  "last_remaining": 4957,
+  "last_reset": 1797606552,
+  "last_used": 43,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37491,7 +37498,7 @@
     },
     {
      "ref": "#4446",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -37542,7 +37549,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "ebca51e670b79df8991a19bb01e6e00cb20040278943c2267c8f4f89fdf89212",
+ "shadow_hash": "3756982fa79aede0b60b973eea5c3bea9419dff33a77f217c3142367a616cc52",
  "shadow_state": {
   "0c0a1d801374": {
    "absent": 0,
@@ -37568,7 +37575,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "13afeb3ed8f1": {
    "absent": 0,
@@ -37594,7 +37601,7 @@
     }
    },
    "shown": true,
-   "streak": 114
+   "streak": 115
   },
   "1b1e58e21f38": {
    "absent": 0,
@@ -37620,7 +37627,7 @@
     }
    },
    "shown": true,
-   "streak": 114
+   "streak": 115
   },
   "32d242cb1066": {
    "absent": 0,
@@ -37646,14 +37653,14 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "4e1216c9e30e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797598205.0,
+    "created_at": 1797603063.0,
     "cycle": "",
     "evidence": "[工具-末期] 工具重构：分层、判据单点与瘦身（ops#608，方案§6）",
     "excluded": [],
@@ -37672,7 +37679,7 @@
     }
    },
    "shown": true,
-   "streak": 119
+   "streak": 120
   },
   "8803ba75978c": {
    "absent": 0,
@@ -37698,7 +37705,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "8bce01eec36d": {
    "absent": 0,
@@ -37707,7 +37714,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797601361.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4435；最老已等 22 分钟",
+    "evidence": "卡住 1 件：板行 4435；最老已等 29 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37724,7 +37731,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "a6cddda016bc": {
    "absent": 0,
@@ -37750,7 +37757,33 @@
     }
    },
    "shown": true,
-   "streak": 114
+   "streak": 115
+  },
+  "aea8eb77c2d1": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "command": "在办行续做",
+    "created_at": 1797603080.0,
+    "cycle": "",
+    "evidence": "[返工] trpg#427 生成器校验三处必改事项（verdict changes@e04ebfa8，评论 7842425812）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "aea8eb77c2d1",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4446",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "b0d75a9d55ae": {
    "absent": 0,
@@ -37776,7 +37809,7 @@
     }
    },
    "shown": true,
-   "streak": 114
+   "streak": 115
   },
   "d5210fc2d99f": {
    "absent": 0,
@@ -37802,7 +37835,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "d99c780592bb": {
    "absent": 0,
@@ -37811,7 +37844,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797592362.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4349；最老已等 172 分钟",
+    "evidence": "卡住 1 件：板行 4349；最老已等 179 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37828,7 +37861,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37854,18 +37887,18 @@
     }
    },
    "shown": true,
-   "streak": 114
+   "streak": 115
   }
  },
- "snapshot_id": "world@1797602720#dda9993531a0",
+ "snapshot_id": "world@1797603112#5b15ae371f0b",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T14:04:10Z",
+  "by940528-sudo/muse-ops": "2026-12-18T14:10:22Z",
   "by940528-sudo/muse-pings": "2026-12-18T14:04:25Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T14:00:13Z"
+  "by940528-sudo/muse-trpg": "2026-12-18T14:10:23Z"
  }
 }
