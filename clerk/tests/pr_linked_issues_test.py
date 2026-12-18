@@ -104,6 +104,21 @@ class CrossConsumerSameVerdictTest(unittest.TestCase):
         ("单：ops#574\n", ("by940528-sudo/muse-ops", 574), []),
         ("代次：2｜执行人：bai7｜单：#83\n", (None, 83), [83]),
         ("单：83\n", (None, 83), [83]),
+        # slash 形态同样走注册表校验（bai5 一审必改 1）：错 owner、
+        # 未注册仓（正确 owner 与任意 owner 两型）一律不认，三消费方
+        # 同判（rounds_actions 与本单点共用同一 decl，落点随之不劫持）。
+        ("单：evil/muse-ops#574\n", None, []),
+        ("单：foo/bar#1\n", None, []),
+        ("单：by940528-sudo/foo#1\n", None, []),
+        # owner+短名、大小写变体归一到规范 ref，derive 认到规范关联。
+        ("单：by940528-sudo/ops#574\n",
+         ("by940528-sudo/muse-ops", 574), []),
+        ("单：By940528-Sudo/Muse-Ops#574\n",
+         ("by940528-sudo/muse-ops", 574), []),
+        # 不认的 slash 声明不占「首个」名额，继续扫首部其余行
+        # （与裸 token 注册表外同口径）。
+        ("单：evil/muse-ops#1\n单：ops#2\n",
+         ("by940528-sudo/muse-ops", 2), []),
         ("清单：#83\n", None, []),
         ("一\n二\n三\n四\n单：#83\n", None, []),
         ("> 在办 ｜ 板行 692\n单：#83\n", (None, 83), [83]),

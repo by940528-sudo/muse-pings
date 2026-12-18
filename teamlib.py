@@ -1540,9 +1540,12 @@ def head_decl_lines(body, limit=HEAD_DECL_LINES):
 def parse_head_single_declaration(body):
     """首部锚定「单：」声明 -> (repo_full_or_None, 号) 或 None。
 
-    形态：单：owner/repo#N（原样）／单：<仓全名或短名>#N（注册表
-    归一为 ACCOUNT_LOGIN/仓全名，注册表外仓名不认、继续找下一行）／
-    单：#N／单：N（repo=None，同仓写法由调用方按 PR 所在仓补）。
+    形态：单：owner/repo#N（owner 大小写不敏感等于 ACCOUNT_LOGIN
+    且 repo 全名/短名/旧别名命中注册表才认，归一为规范
+    ACCOUNT_LOGIN/仓全名；owner 不符或仓未注册不认）／
+    单：<仓全名或短名>#N（同注册表归一，注册表外仓名不认、
+    继续找下一行）／单：#N／单：N（repo=None，同仓写法由
+    调用方按 PR 所在仓补）。
     尾随括注（如「（板行 4144，…）」）不影响认读；只取首个声明；
     状态块行（> 开头）整行跳过。"""
     for _i, line in head_decl_lines(body):
@@ -1555,7 +1558,13 @@ def parse_head_single_declaration(body):
         if not repo:
             return None, num
         if "/" in repo:
-            return repo, num
+            owner, _, token = repo.partition("/")
+            if owner.lower() != ACCOUNT_LOGIN.lower():
+                continue  # owner 不符：不认，防账/关联被劫持到外仓
+            full = repo_full_name(token)
+            if full:
+                return f"{ACCOUNT_LOGIN}/{full}", num
+            continue  # 仓未注册：与裸 token 注册表外同口径不认
         full = repo_full_name(repo)
         if full:
             return f"{ACCOUNT_LOGIN}/{full}", num
