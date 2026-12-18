@@ -49,7 +49,7 @@ _BLOCK_RE = re.compile(
     r"(?P<ids>无|#?\d+(?:[\s、,，]+#?\d+)*)"
     r"(?:\s*[｜|]\s*轮次\s*[:：]\s*(?P<used>\d+)\s*/\s*(?P<limit>\d+))?"
     r"(?:\s*[｜|]\s*(?P<extra>.+?))?\s*$")
-HEAD_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/「单：」声明所在）
+HEAD_LINES = teamlib.HEAD_DECL_LINES  # 首部区判据单点 teamlib（ops#574）
 
 
 class AmbiguousStatusBlock(ValueError):
@@ -57,14 +57,8 @@ class AmbiguousStatusBlock(ValueError):
 
 
 def head_lines(body, limit=HEAD_LINES):
-    """正文首部区非空行 -> [(原行号, 行文本)]，至多 limit 行。"""
-    out = []
-    for i, line in enumerate((body or "").splitlines()):
-        if line.strip():
-            out.append((i, line.strip()))
-            if len(out) >= limit:
-                break
-    return out
+    """正文首部区非空行 -> [(原行号, 行文本)]（单点转调 teamlib）。"""
+    return teamlib.head_decl_lines(body, limit)
 
 
 def is_header_line(line):

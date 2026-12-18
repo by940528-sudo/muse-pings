@@ -1997,9 +1997,14 @@ _ASSOC_RE = re.compile(
     r"^关联\s*[:：]\s*([\w.-]+/[\w.-]+)#(\d+)\s*$", re.M)
 def pr_linked_issues(pr):
     """PR 显式关联的工单 ref 集（§5 关联以显式声明为准）：
-    只认 Closes/Fixes/Resolves 全称或同仓 #N、PR 模板首部
-    「关联：owner/repo#N」整行声明。正文/标题顺带提及
-    ops#N 或全称不算关联（文本关联已删，ops#305 删除清单）。"""
+    认 Closes/Fixes/Resolves 全称或同仓 #N、PR 模板「关联：
+    owner/repo#N」整行声明，及首部锚定「单：」声明（ops#574
+    板行 4175 裁定：正文前 4 行非空行、行首或 ｜/| 字段锚定、
+    跳状态块行、只取首个；形态含 owner/repo#N／仓名或短名#N／
+    #N／N，后两者按 PR 所在仓，解析单点
+    teamlib.parse_head_single_declaration，与文员侧同判）。
+    标题尾全称、正文顺带提及、「清单：」子串不算关联
+    （文本关联已删，ops#305 删除清单）。"""
     text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
     out = set()
     for repo, num, short in _CLOSES_RE.findall(text):
@@ -2009,6 +2014,18 @@ def pr_linked_issues(pr):
             out.add(f"{pr['repo']}#{short}")
     for repo, num in _ASSOC_RE.findall(text):
         out.add(f"{repo}#{num}")
+    decl = teamlib.parse_head_single_declaration(pr.get("body"))
+    if decl:
+        repo, num = decl
+        if repo:
+            out.add(f"{repo}#{num}")
+        elif pr.get("repo"):
+            pr_repo = str(pr["repo"])
+            if "/" not in pr_repo:
+                full = teamlib.repo_full_name(pr_repo)
+                if full:
+                    pr_repo = f"{teamlib.ACCOUNT_LOGIN}/{full}"
+            out.add(f"{pr_repo}#{num}")
     return out
 
 

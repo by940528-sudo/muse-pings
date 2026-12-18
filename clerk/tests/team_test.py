@@ -3280,6 +3280,98 @@ class BatchMutex4187Test(unittest.TestCase):
                          [], broadcast=True, batch="audit-20261218")
         self.assertEqual(len(rows), 2)  # 拒绝未落行
 
+    def run_claim_ref(self, rows, me, ref="pings#178",
+                      report=None):
+        # claim <ref> 夹具（首审返工）：派生 review 义务在池，
+        # begin/commit 同 run_claim，义务事实 mock 不碰网络
+        ob = {"id": "ob-4187", "kind": "review",
+              "subtype": "second-review", "pool": True,
+              "target": {"type": "pr", "ref": ref},
+              "excluded": ["bai9"], "suspended": False,
+              "presentation": "expanded", "presented_to": []}
+
+        def fake_begin(m, write_stamp=False):
+            team.BEGIN_INFO["report"] = report or dict(
+                QuotaGateTest.UNDER)
+            team.BEGIN_INFO["rows_at_begin"] = rows
+            return T
+
+        def fake_commit(fn, message):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+
+        orig = (team._claim_fresh_block,)
+        team.begin, team.commit = fake_begin, fake_commit
+        team.read_state = lambda: (rows, {}, {}, {})
+        team._claim_fresh_block = lambda *a, **k: None
+        import doorbell
+        orig_world = doorbell.world_inbox_full
+        doorbell.world_inbox_full = (
+            lambda root, m, t: {"pool": [ob], "suspended": []})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return team.cmd_claim_ref(me, ref)
+        finally:
+            doorbell.world_inbox_full = orig_world
+            (team._claim_fresh_block,) = orig
+
+    def test_claim_ref_pool_batch_row_records_ledger(self):
+        # 必改夹具 1：claim-ref 领带 batch pool 行记账；记账后
+        # 按板行号领同批第二行被拒（第一单不记账的绕开堵死）
+        rows = [self.batch_row(
+            1, ref="pings#178", kind="review",
+            title="[复核] pings#178 独立审计"),
+            self.batch_row(2)]
+        self.assertEqual(self.ledger_reads, [])
+        self.assertEqual(self.run_claim_ref(rows, "bai2"), 0)
+        self.assertEqual((rows[0]["owner"], rows[0]["state"],
+                          rows[0]["gen"]), ("bai2", "doing", 2))
+        self.assertEqual(self.ledger_entries(), [("bai2", 1, T)])
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim(rows, "bai2", 2)
+        self.assertIn("已接本批第 1 行", str(cm.exception))
+
+    def test_claim_ref_refused_when_batch_other_row_taken(self):
+        # 必改夹具 2：已接本批他行经 ref 领被拒且行不变、
+        # 台账不新增条目
+        rows = [self.batch_row(1, owner="bai2", state="done"),
+                self.batch_row(
+                    2, ref="pings#178", kind="review",
+                    title="[复核] pings#178 独立审计")]
+        path = teamlib.batch_ledger_path("audit-20261218")
+        self.ledgers[path] = (teamlib.fmt_batch_ledger(
+            "audit-20261218", [("bai2", 1, T)]), "sha-seed")
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim_ref(rows, "bai2")
+        self.assertIn("已接本批第 1 行", str(cm.exception))
+        self.assertEqual((rows[1]["owner"], rows[1]["state"],
+                          rows[1]["gen"]), ("pool", "ready", 1))
+        self.assertEqual(self.ledger_entries(), [("bai2", 1, T)])
+
+    def test_claim_ref_own_batch_row_same_criteria(self):
+        # 必改夹具 3：本人 ready 行经 ref 领同判据记账；
+        # 本人 doing 续办不拦；额度门拦下释放预留不烧名额
+        rows = [self.batch_row(
+            1, owner="bai2", ref="pings#178", kind="review",
+            title="[复核] pings#178 独立审计")]
+        self.assertEqual(self.run_claim_ref(rows, "bai2"), 0)
+        self.assertEqual((rows[0]["owner"], rows[0]["state"]),
+                         ("bai2", "doing"))
+        self.assertEqual(self.ledger_entries(), [("bai2", 1, T)])
+        # 本人 doing 经 ref 再领：续办不拦、条目不重复
+        self.assertEqual(self.run_claim_ref(rows, "bai2"), 0)
+        self.assertEqual(self.ledger_entries(), [("bai2", 1, T)])
+        # 本人 ready 行额度门拦下：预留释放
+        rows2 = [self.batch_row(
+            3, owner="bai5", ref="pings#178", kind="review",
+            title="[复核] pings#178 独立审计")]
+        with self.assertRaises(team.BusinessError):
+            self.run_claim_ref(rows2, "bai5",
+                               report=dict(QuotaGateTest.OVER))
+        self.assertEqual(self.ledger_entries(), [("bai2", 1, T)])
+        self.assertEqual((rows2[0]["owner"], rows2[0]["state"]),
+                         ("bai5", "ready"))
+
     def test_ledger_path_invisible_to_stamp_consumers(self):
         # 台账 .tsv 形态：戳消费者按 stamps/*.txt 取戳，台账不被
         # 误认成员戳（判据见 teamlib 批次节）
