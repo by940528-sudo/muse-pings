@@ -304,19 +304,13 @@ def rounds_actions(ev, row, used, event, signer, parties=None):
     # 的「单：<仓>#N」跨仓写法或「单：#N」同仓写法；正文深处提及、
     # 「清单：…」子串、示例引用一律不认，防账被劫持到无关单据。
     target_repo, target_no = ev["repo"], ev["number"]
-    for _i, line in bookkeep.head_lines(body):
-        if bookkeep.parse_block_line(line) is not None:
-            continue
-        m_link = re.search(
-            r"(?:^|[｜|])\s*单\s*[:：]\s*(?:by940528-sudo/)?"
-            r"(" + teamlib.repo_ref_alt() + r")#(\d+)", line)
-        if m_link:
-            target_repo, target_no = m_link.group(1), int(m_link.group(2))
-            break
-        m_same = re.search(r"(?:^|[｜|])\s*单\s*[:：]\s*#?(\d+)\b", line)
-        if m_same:
-            target_no = int(m_same.group(1))
-            break
+    # 解析单点 teamlib（ops#574 板行 4175）：与 derive/ghsource 同判，
+    # 仓短名写法（单：ops#N）一并认，落点仓取仓全名段。
+    decl = teamlib.parse_head_single_declaration(body)
+    if decl:
+        if decl[0]:
+            target_repo = decl[0].rsplit("/", 1)[-1]
+        target_no = decl[1]
     repo_full = teamlib.REPO_FULL.get(
         teamlib.parse_ref(thread_ref(ev))[0], ev["repo"]) \
         if teamlib.parse_ref(thread_ref(ev)) else ev["repo"]
@@ -3155,8 +3149,13 @@ def plan_board_done_close(ev, rows, now, planned=()):
     owner），均在判据单点内。任一仓快照 error/形态不全则
     PR 一维未知（未合关联 PR 可能在该仓），本轮整段不直关、
     下轮重判——读不到不当无 PR（§2.2 事实取不到不误关）；
-    open 列表截断不挡——在列即 open 的正证据，终结事实在
-    板面。planned 为本轮先行计划动作：同单已计划关单不
+    degraded 中 open 列表完整性条目（截断/非 list，xrepos
+    产出文案同以「open 列表」起头）同挡：未合关联 PR 可能
+    落在截断外或被按空吞掉，旧「截断不挡」理由（终结事实
+    在板面）对 PR 一维不成立。degraded 其余条目（评论/CI/
+    base 读取失败、closed 列表截断等）与 open PR 完整性
+    无关，不整认，免扩大不直关面。planned 为本轮先行计划
+    动作：同单已计划关单不
     重复；本轮新落实质行/更新行回活态的单本轮不关（新义务
     已产生，下轮按新板面重判），机制行落行不挡（同
     _board_done_substantive 口径）。评论 key 幂等（iolive
@@ -3166,7 +3165,13 @@ def plan_board_done_close(ev, rows, now, planned=()):
         return []
     for repo in XREPO_REPOS:
         data = snap.get(repo) or {}
-        if data.get("error") \
+        # degraded 只认 open 列表完整性条目（截断/非 list）：
+        # 其余 degraded（评论/CI/base 读取失败等）与 PR 一维
+        # 无关，整认会扩大不直关面（见 docstring 取舍）。
+        open_incomplete = any(
+            str(d).startswith("open 列表")
+            for d in data.get("degraded") or [])
+        if data.get("error") or open_incomplete \
                 or not isinstance(data.get("open_issues"), list) \
                 or not isinstance(data.get("open_prs"), list):
             return []  # PR 一维未知，本轮不直关（见 docstring）

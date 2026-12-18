@@ -1129,6 +1129,82 @@ def row_excluded(row):
     return out
 
 
+# ---------- 批次互斥领行（by940528-sudo/muse-ops#580 板行 4187） ----------
+# 同批撒出多个同类委托时同一人只能接一单：落行可选批次标记
+# （team add --batch <批次号> 落 meta batch，同批共用一号），无标记
+# 行零检查零成本；带标记行 claim 时只读该批次台账，领行人名下已有
+# 本批任何一行（含已做完，台账条目不随 done 注销）即硬拒。台账住
+# stamps 孤儿分支 stamps/batches/<批次号>.tsv（一行一笔
+# 「代号\\t行号\\t认领 epoch」）：不用 stamps/*.txt 形态——戳消费者
+# （team read_state/clerk/worldio 等）一律按 stamps/*.txt 取戳，
+# 台账若落该形态会被误认成员戳或报解析 degraded；.tsv 后缀对戳
+# 通道天然不可见。判断只读台账，禁止扫全板/归档回溯。
+
+BATCH_ID_SHAPE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+
+
+def valid_batch_id(batch):
+    """批次号形状：路径安全（进台账文件名）、meta 安全。"""
+    return bool(re.fullmatch(BATCH_ID_SHAPE, batch or ""))
+
+
+def row_batch(row):
+    """板行批次标记（meta batch，team add --batch 落行）；无标记
+    返回 ""。原样返回不做形状过滤——非法标记由 claim 路径
+    fail-closed 明示拒绝，不静默当无标记放行绕过互斥。"""
+    return parse_meta((row or {}).get("meta") or "").get(
+        "batch", "").strip()
+
+
+def batch_ledger_path(batch):
+    """批次台账在 stamps 分支内的路径（见上 .tsv 形态理由）。"""
+    return f"stamps/batches/{batch}.tsv"
+
+
+def parse_batch_ledger(text):
+    """台账文本 -> (entries, bad)：entries 为 [(代号, 行号, epoch)]
+    按文件序；bad 为无法解析的非空非注释行原文列表——调用方见
+    bad 须 fail-closed 拒认领（台账读不懂就证明不了互斥），不许
+    跳过坏行当没这笔账。"""
+    entries, bad = [], []
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        parts = s.split("\t")
+        if (len(parts) == 3
+                and re.fullmatch(MEMBER_SHAPE, parts[0].strip())
+                and parts[1].strip().isdigit()
+                and parts[2].strip().isdigit()):
+            entries.append((parts[0].strip(), int(parts[1]),
+                            int(parts[2])))
+        else:
+            bad.append(line)
+    return entries, bad
+
+
+def fmt_batch_ledger(batch, entries):
+    """台账条目 -> 文本（表头注释恒在，空台账文件亦非空）。"""
+    lines = [f"# batch ledger {batch}: member\\trow\\tclaimed_epoch"
+             "（by940528-sudo/muse-ops#580，同批每人限领一行，"
+             "条目不随 done 注销）"]
+    lines += [f"{m}\t{rid}\t{epoch}" for m, rid, epoch in entries]
+    return "\n".join(lines) + "\n"
+
+
+def batch_claim_block(entries, me, tid, batch):
+    """批次互斥判据（唯一正本）：台账里 me 已有本批其他行（含已
+    做完——台账不注销）返回拒绝理由并回明已接行号，否则 None。
+    me 本行条目（续办/重试）不算冲突。"""
+    for member, rid, _epoch in entries or []:
+        if member == me and rid != tid:
+            return (f"#{tid} 批次互斥（batch={batch}）：你（{me}）"
+                    f"已接本批第 {rid} 行，同批每人限领一行"
+                    "（含已做完的行），claim 拒绝；留池等未接过"
+                    "本批的人认领")
+    return None
+
+
 def row_decider(row):
     """decide 行专属裁决者（meta decider，by940528-sudo/muse-ops#505
     一档-A5）：合法 bai 代号才认，缺失/非法返回 ""（池裁决）。"""
@@ -1503,6 +1579,73 @@ def normalize_ref(ref):
     if pr is None:
         return ref or ""
     return f"{pr[0]}#{pr[1]}"
+
+
+# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ----------
+# PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
+# 锚定的「单：」声明。derive.pr_linked_issues（待关/B 级提议）、
+# clerk ghsource.linked_issue_numbers（机械关单同仓口径）、
+# clerk_actions 轮次账落点、bookkeep 首部区判据共用本节，不许各写
+# 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
+# 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删
+# （ops#305），扩认的只是锚定声明，不是顺带提及。
+HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声明所在）
+
+_HEAD_SINGLE_RE = re.compile(
+    r"(?:^|[｜|])\s*单\s*[:：]\s*"
+    r"(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)#|#)?(?P<num>\d+)\b")
+
+
+def repo_full_name(token):
+    """仓全名/短名/旧别名 -> 仓全名（muse-ops）；注册表外返回 None。"""
+    short = _REPO_TOKEN.get(str(token or "").lower())
+    return REPO_FULL[short] if short else None
+
+
+def head_decl_lines(body, limit=HEAD_DECL_LINES):
+    """正文首部区非空行 -> [(原行号, 行文本)]，至多 limit 行。"""
+    out = []
+    for i, line in enumerate((body or "").splitlines()):
+        if line.strip():
+            out.append((i, line.strip()))
+            if len(out) >= limit:
+                break
+    return out
+
+
+def parse_head_single_declaration(body):
+    """首部锚定「单：」声明 -> (repo_full_or_None, 号) 或 None。
+
+    形态：单：owner/repo#N（owner 大小写不敏感等于 ACCOUNT_LOGIN
+    且 repo 全名/短名/旧别名命中注册表才认，归一为规范
+    ACCOUNT_LOGIN/仓全名；owner 不符或仓未注册不认）／
+    单：<仓全名或短名>#N（同注册表归一，注册表外仓名不认、
+    继续找下一行）／单：#N／单：N（repo=None，同仓写法由
+    调用方按 PR 所在仓补）。
+    尾随括注（如「（板行 4144，…）」）不影响认读；只取首个声明；
+    状态块行（> 开头）整行跳过。"""
+    for _i, line in head_decl_lines(body):
+        if line.startswith(">"):
+            continue
+        m = _HEAD_SINGLE_RE.search(line)
+        if not m:
+            continue
+        repo, num = m.group("repo"), int(m.group("num"))
+        if not repo:
+            return None, num
+        if "/" in repo:
+            owner, _, token = repo.partition("/")
+            if owner.lower() != ACCOUNT_LOGIN.lower():
+                continue  # owner 不符：不认，防账/关联被劫持到外仓
+            full = repo_full_name(token)
+            if full:
+                return f"{ACCOUNT_LOGIN}/{full}", num
+            continue  # 仓未注册：与裸 token 注册表外同口径不认
+        full = repo_full_name(repo)
+        if full:
+            return f"{ACCOUNT_LOGIN}/{full}", num
+        # 注册表外仓名：不是可认声明，继续扫首部其余行
+    return None
 
 
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------

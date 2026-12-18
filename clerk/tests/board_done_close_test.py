@@ -230,6 +230,30 @@ class BoardDoneCloseTest(unittest.TestCase):
         e["xrepo"]["muse-pings"] = {"error": "boom"}
         self.assertEqual(closes(self.plan(e)), [])
 
+    def test_other_repo_degraded_open_list_no_close(self):
+        # 他仓 degraded 的 open 列表完整性条目（截断/非 list）
+        # 时 open_prs 仍是 list，但未合关联 PR 可能落在截断外
+        # 或被按空吞掉，PR 一维未知 -> 本轮不直关，与 error
+        # 同处置（首审返工 by940528-sudo/muse-pings#220 F1）
+        for deg in ("open 列表命中 per_page=100 上限，"
+                    "可能截断、对账不全",
+                    "open 列表返回非 list（dict），按空处理"):
+            e = ev({"muse-ops": [issue(571)]},
+                   archived=[row(4144, "ops#571")])
+            e["xrepo"]["muse-pings"]["degraded"] = [deg]
+            self.assertEqual(closes(self.plan(e)), [], deg)
+
+    def test_unrelated_degraded_does_not_block_close(self):
+        # degraded 其余条目（评论读取失败等）与 open PR
+        # 完整性无关，不整认，免扩大不直关面
+        e = ev({"muse-ops": [issue(571)]},
+               archived=[row(4144, "ops#571")])
+        e["xrepo"]["muse-pings"]["degraded"] = [
+            "muse-pings PR #219 评论读取失败（Timeout），"
+            "verdict 对账本轮跳过该 PR"]
+        self.assertEqual(closes(self.plan(e)),
+                         [("muse-ops", 571)])
+
     def test_pending_close_verdicts_shared_definition(self):
         # 面板与文员共用同一判据推导：verdict 表里被未合
         # 关联 PR 挡住的单 pending_close=False 并列挡关 PR
