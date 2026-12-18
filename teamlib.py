@@ -139,7 +139,7 @@ def member_chinese_name(name):
     return "白" + _cn_number(int(m.group(1)))
 
 T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
-QUERY_SCHEMA_VER = 20    # 20＝by940528-sudo/muse-ops#594 板行 4248：stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝by940528-sudo/muse-ops#577 板行 4168：静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝by940528-sudo/muse-ops#571 板行 4144：stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝by940528-sudo/muse-ops#559 板行 4021：stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝by940528-sudo/muse-ops#557 板行 4014：closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF ops#198 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 21    # 21＝by940528-sudo/muse-ops#596 板行 4250：新增只读查询 team ready（PR 就绪一句话判据，teamlib.pr_ready_verdict 唯一判据＋derive.verdict_chain 复用，teamquery.ready_result/fmt_ready 同 dict 双呈现）；team quota 顶部配额一句话（teamlib.rate_limit_verdict 区分 core/二级限流）＋周用量与 core 余量分行标注。20＝by940528-sudo/muse-ops#594 板行 4248：stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝by940528-sudo/muse-ops#577 板行 4168：静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝by940528-sudo/muse-ops#571 板行 4144：stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝by940528-sudo/muse-ops#559 板行 4021：stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝by940528-sudo/muse-ops#557 板行 4014：closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF ops#198 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
@@ -2278,6 +2278,229 @@ def quota_route_text(member, meta, t):
         return "额度 unknown（中间路径：放行一次，先查直读接口）"
     return ("软档内" if qn[0] <= qn[2]
             else "已超软档：停接池行新活（在办／点名／已接审查照常）")
+
+
+# ---------- 配额与 PR 就绪一句话判据（by940528-sudo/muse-ops#596
+# 板行 4250，方案 §3-H；判据只此一份，呈现层只转述） ----------
+
+# core 余量低水位：低于此数结论仍可继续，但明示接近耗尽。
+CORE_LOW_REMAINING = 100
+# 二级限流信号新鲜窗：最近响应信号超过此龄不再作二级限流证据
+# （旧信号冒充现状会把已恢复误报成仍被限）。
+RATE_SIGNAL_FRESH_SEC = 600
+
+
+def _epoch_jst(epoch):
+    """epoch -> 'MM-DD HH:MM JST'；坏值 -> 'unknown'。"""
+    v = _quota_int(epoch)
+    if v is None or v <= 0:
+        return "unknown"
+    return time.strftime("%m-%d %H:%M JST", time.gmtime(v + 9 * 3600))
+
+
+def rate_limit_verdict(signal=None, core=None, now=None):
+    """GitHub 配额一句话判据（唯一实现，纯函数）。
+
+    signal＝最近一次响应事实 {status, retry_after_sec, remaining,
+    reset_at, message, at}（team_transport 只捕获事实不判读）；
+    core＝/rate_limit 的 core 池读数 {remaining, limit, reset_at}
+    或戳内 quota_rem 归一形状。分类口径（GitHub 官方判读序）：
+    remaining=0 是 core（一级）耗尽；403/429 带 retry-after 或
+    正文 secondary rate limit 且 core 未耗尽是二级限流；读不到
+    明示未核实，绝不假绿。返回 {kind, can_continue, remaining,
+    limit, recover_at, summary, as_of, source}，kind ∈
+    core_exhausted/secondary/ok/unknown。"""
+    signal = signal or {}
+    core = core or {}
+    now = int(now if now is not None else time.time())
+    remaining = _quota_int(core.get("remaining"))
+    if remaining is None:
+        remaining = _quota_int(signal.get("remaining"))
+    limit = _quota_int(core.get("limit"))
+    reset_at = _quota_int(core.get("reset_at")) or _quota_int(
+        signal.get("reset_at"))
+    status = _quota_int(signal.get("status"))
+    retry_after = _quota_int(signal.get("retry_after_sec"))
+    sig_at = _quota_int(signal.get("at"))
+    sig_fresh = sig_at is not None and 0 <= now - sig_at <= \
+        RATE_SIGNAL_FRESH_SEC
+    message = str(signal.get("message") or "").lower()
+    secondary = bool(
+        sig_fresh and status in (403, 429) and remaining != 0
+        and ((retry_after or 0) > 0
+             or "secondary rate limit" in message))
+    base = {"remaining": remaining, "limit": limit, "as_of": now,
+            "source": core.get("source") or "最近响应信号"}
+    if remaining == 0:
+        recover = reset_at
+        return {**base, "kind": "core_exhausted",
+                "can_continue": False, "recover_at": recover,
+                "summary": (
+                    "GitHub core 配额已耗尽（核心余量 quota_rem=0 次）"
+                    f"，恢复时刻 {_epoch_jst(recover)}；继续调用会撞 "
+                    "core 限流（403），等恢复或降频，不要重试硬闯")}
+    if secondary:
+        recover = (sig_at + retry_after
+                   if sig_at and (retry_after or 0) > 0 else None)
+        rem_txt = (f"core 余量仍有 {remaining} 次"
+                   if remaining is not None else "core 余量未核实")
+        wait_txt = (f"等 retry-after {retry_after} 秒"
+                    f"（至 {_epoch_jst(recover)}）再继续"
+                    if recover else "先停一停再继续")
+        return {**base, "kind": "secondary", "can_continue": False,
+                "recover_at": recover,
+                "summary": (
+                    f"撞二级限流（HTTP {status}，{rem_txt}，不是 core "
+                    f"耗尽）；{wait_txt}，继续高频/并发调用会继续撞"
+                    "二级限流")}
+    if remaining is not None and remaining > 0:
+        low = remaining <= CORE_LOW_REMAINING
+        return {**base, "kind": "ok", "can_continue": True,
+                "recover_at": reset_at,
+                "summary": (
+                    f"GitHub core 配额可用（核心余量 quota_rem="
+                    f"{remaining} 次"
+                    + (f"/上限 {limit} 次" if limit else "")
+                    + f"，窗重置 {_epoch_jst(reset_at)}）"
+                    + ("；余量已低，省着用、批量调用先降频"
+                       if low else "；可继续调用"))}
+    if status in (403, 429) and sig_fresh:
+        why = f"最近响应 HTTP {status} 且无 core 余量读数"
+    elif core.get("error"):
+        why = f"core 读数取不到（{core['error']}）"
+    else:
+        why = "无 core 余量读数"
+    return {**base, "kind": "unknown", "can_continue": None,
+            "recover_at": reset_at,
+            "summary": (f"GitHub 配额未核实（{why}）：不能断言可继续，"
+                        "先查 /rate_limit 或 team quota --live")}
+
+
+def quota_label_lines(meta):
+    """周用量与 GitHub core 余量的标注行（唯一拼装）：两套配额
+    分行、带单位与字段名，不无标注并排（方案 §3-H 验收③）。
+    meta 为戳 raw/解析形状均可，缺值明示 unknown。"""
+    meta = meta or {}
+    used = _quota_int(meta.get("used_pct"))
+    rem = _quota_int(meta.get("quota_rem"))
+    reset = meta.get("reset_at")
+    reset_txt = (reset if isinstance(reset, str) and reset
+                 else _epoch_jst(reset))
+    return [
+        "周用量 used_pct（词元，已用百分比）："
+        + (f"{used}%" if used is not None else "unknown")
+        + f"（重置 {reset_txt}）",
+        "GitHub core 余量 quota_rem（API 核心池，次）："
+        + (f"{rem} 次" if rem is not None else "unknown"),
+    ]
+
+
+def pr_ready_verdict(facts, chain=None, now=None):
+    """PR 就绪一句话判据（唯一实现，纯函数）。
+
+    facts＝ghread.pr_readiness_facts 现查形状（state/merged_at/
+    draft/mergeable_state/mergeable/checks/checks_error/
+    head_sha/base_ref/ref）；chain＝derive.verdict_chain 结论
+    （verdict 链判据只在 derive，此处只转述 missing，不另写）。
+    返回 {kind, summary, blockers, unknowns, notes, queue_reason,
+    head_sha, as_of, source}，kind ∈ ready/blocked/unknown/
+    merged/closed。checks 读不到进 unknowns 明示原因、结论不
+    假绿：无卡点时 kind=unknown，有卡点时 blocked 并附未核实项；
+    无 checks 运行只记 notes，不作绿灯证据。"""
+    facts = facts or {}
+    now = int(now if now is not None else time.time())
+    ref = facts.get("ref") or "PR"
+    base = {"head_sha": facts.get("head_sha") or "", "as_of": now,
+            "source": "pulls 详情＋check-runs＋verdict 评论现查"}
+    if facts.get("merged_at"):
+        return {**base, "kind": "merged", "blockers": [],
+                "unknowns": [], "notes": [], "queue_reason": "",
+                "summary": f"{ref} 已合入（{facts['merged_at']}），"
+                           "无需再判就绪"}
+    if facts.get("state") != "open":
+        return {**base, "kind": "closed", "blockers": [],
+                "unknowns": [], "notes": [], "queue_reason": "",
+                "summary": f"{ref} 已关闭未合入，不可合入"}
+    blockers, unknowns, notes = [], [], []
+    queue = ""
+    if facts.get("draft"):
+        blockers.append("draft 草稿未转正式")
+        queue = queue or "draft"
+    ms = str(facts.get("mergeable_state") or "").lower()
+    if ms in ("dirty", "conflicting") or facts.get("mergeable") is False:
+        blockers.append(
+            f"与目标分支 {facts.get('base_ref') or 'main'} 冲突"
+            "（mergeable_state=dirty），作者解冲突推新头")
+        queue = queue or "冲突挂起"
+    elif ms == "blocked":
+        blockers.append("mergeable_state=blocked"
+                        "（分支保护/必需检查未满足）")
+        queue = queue or "分支保护未满足"
+    elif ms == "unstable":
+        blockers.append("mergeable_state=unstable（检查未全过）")
+        queue = queue or "检查未全过"
+    elif ms in ("clean", "has_hooks") or facts.get("mergeable") is True:
+        notes.append("无冲突")
+    else:
+        unknowns.append("mergeable 未算完/未取到（GitHub 异步计算中，"
+                        "稍后重查）")
+    checks = facts.get("checks")
+    if checks is None:
+        unknowns.append(
+            "checks 未核实（check-runs 读不到："
+            f"{facts.get('checks_error') or '原因未知'}，不假绿）")
+    elif not checks:
+        notes.append("无 checks 运行（不作绿灯证据）")
+    else:
+        latest = {}
+        for c in checks:
+            if not isinstance(c, dict):
+                continue
+            name = c.get("name") or "未命名检查"
+            key = (c.get("id") or 0, str(c.get("at") or ""))
+            if name not in latest or key >= latest[name][0]:
+                latest[name] = (key, c)
+        red, pending = [], []
+        for name, (_k, c) in sorted(latest.items()):
+            if str(c.get("status") or "") != "completed":
+                pending.append(name)
+            elif str(c.get("conclusion") or "") not in (
+                    "success", "neutral", "skipped"):
+                red.append(f"{name}={c.get('conclusion') or '无结论'}")
+        if red:
+            blockers.append("checks 红灯：" + "、".join(red))
+            queue = queue or "CI 红灯"
+        if pending:
+            blockers.append("checks 未完成：" + "、".join(pending))
+            queue = queue or "等 checks"
+        if not red and not pending:
+            notes.append(f"checks 全过（{len(latest)} 项）")
+    if chain is None:
+        unknowns.append("verdict 链未核实（事实未取到）")
+    elif chain.get("ok"):
+        notes.append("verdict 链齐（approver："
+                     + "、".join(chain.get("approvers") or [])
+                     + "），合入走 team merge 正门")
+    else:
+        for m in chain.get("missing") or ["verdict 链缺环"]:
+            blockers.append("verdict 链：" + str(m))
+        queue = queue or "等审/等复核"
+    if blockers:
+        kind = "blocked"
+        summary = f"{ref} 不可合入，卡在：" + "；".join(blockers)
+        if unknowns:
+            summary += "；另未核实：" + "；".join(unknowns)
+    elif unknowns:
+        kind = "unknown"
+        summary = (f"{ref} 就绪未核实：" + "；".join(unknowns)
+                   + "；未核实项清掉前不报可合入")
+        queue = queue or "未核实"
+    else:
+        kind = "ready"
+        summary = f"{ref} 可合入：" + "、".join(notes)
+    return {**base, "kind": kind, "summary": summary,
+            "blockers": blockers, "unknowns": unknowns,
+            "notes": notes, "queue_reason": queue}
 
 
 def parse_subscription_status(text, t):
