@@ -37,7 +37,7 @@ TEACHING_LINE = ("提示：进队友工具输出的文字（板行/单据标题�
                  "细节放单据正文；指令形态文字会触发队友本机安全检查、"
                  "整轮分派停滞（ops#535）。")
 MAX_LINES = 40
-RELAY_TIMEOUT_SEC = 2 * 3600
+RELAY_TIMEOUT_SEC = teamlib.RELAY_TIMEOUT_SEC  # 判据单点 teamlib（R2）
 
 _HINTS = {
     "review": "认领后先留接审、只审当前头",
@@ -143,87 +143,17 @@ def _ob_line(ob, now=None):
     return line
 
 
-def _ts(value):
-    try:
-        return int(float(value))
-    except (TypeError, ValueError):
-        return 0
-
-
-def relay_status(item, board, now, timeout=RELAY_TIMEOUT_SEC):
-    """转达件送达状态（纯判读）：claimable / claimed / returned_to_pool。
-
-    认领痕迹＝板行 meta relay=1 且 ref 对齐转达件（ref 全称或短名
-    均认，teamlib.normalize_ref 归一比对）；认领时刻取 meta
-    relay_claimed_at，缺失取行 updated。
-    同 ref 多行判读（防静默吞件）：未 done 行优先于 done 旧行——
-    旧件已送达后同 ref 又有新认领行时按新行判，done 只在无未
-    done 行时才算 delivered；同类多行取认领/更新时刻最新者。
-    取舍：新 done 与旧未 done 行并存时按未 done 判（宁可回池
-    重送、不静默吞件），旧行应由认领者 done 收口。
-    认领时刻与 updated 均缺失/为 0 的未 done 行无从证明未超时，
-    按超时回池判（排除原认领者），不许无时刻痕迹永占不回池。
-    """
-    ref = teamlib.normalize_ref(item.get("ref") or "")
-    matches = []
-    for row in board or ():
-        meta = teamlib.parse_meta(row.get("meta") or "")
-        if meta.get("relay") != "1":
-            continue
-        if teamlib.normalize_ref(row.get("ref") or "") != ref:
-            continue
-        claimed = _ts(meta.get("relay_claimed_at")) or _ts(row.get("updated"))
-        matches.append((claimed, _ts(row.get("updated")),
-                        row.get("id") or 0, row))
-    if not matches:
-        return {"status": "claimable", "claimant": None, "row": None}
-    active = [m for m in matches if m[3].get("state") != "done"]
-    claimed, _updated, _id, row = max(active or matches,
-                                      key=lambda m: m[:3])
-    if not active:
-        return {"status": "delivered", "claimant": row.get("owner"),
-                "row": row.get("id")}
-    if not claimed or now - claimed > timeout:
-        return {"status": "returned_to_pool",
-                "claimant": row.get("owner"), "row": row.get("id"),
-                "claimed_at": claimed, "timeout_sec": timeout}
-    return {"status": "claimed", "claimant": row.get("owner"),
-            "row": row.get("id"), "claimed_at": claimed}
-
-
-def relay_obligations(relay, board, now, timeout=RELAY_TIMEOUT_SEC):
-    """转达清单 -> 池内送达义务（已送达/已认领未超时者不进池）。"""
-    out = []
-    for item in relay or ():
-        st = relay_status(item, board, now, timeout)
-        if st["status"] not in ("claimable", "returned_to_pool"):
-            continue
-        excluded = [st["claimant"]] if st["status"] == "returned_to_pool" \
-            and st.get("claimant") else []
-        evidence = item.get("question") or "decider 专属事项待转达"
-        if st["status"] == "returned_to_pool":
-            evidence += (f"（转达超时回池：原认领者 {st['claimant']} "
-                         f"逾 {timeout // 60} 分钟未送达，换人认领）")
-        out.append({
-            "kind": "relay", "pool": True, "assignee": None,
-            "target": {"type": "issue", "ref": item.get("ref") or ""},
-            "evidence": evidence, "command": _HINTS["relay"],
-            "origin": item.get("origin") or "", "excluded": excluded,
-            "decider": item.get("decider") or "",
-            "relay_status": st["status"],
-        })
-    return out
-
-
-def render_relay_page(relay, board, now, timeout=RELAY_TIMEOUT_SEC):
+def render_relay_page(relay, board, now, timeout=None):
     """引擎攒页：一页列全待转达件及送达状态（无件返回空列表）。"""
+    if timeout is None:
+        timeout = teamlib.RELAY_TIMEOUT_SEC
     items = list(relay or ())
     if not items:
         return []
     lines = [f"-- 转达清单（引擎攒页，共 {len(items)} 件；池内认领者经 bai0 送达，"
              f"认领逾 {timeout // 60} 分钟未送达自动回池） --"]
     for item in items:
-        st = relay_status(item, board, now, timeout)
+        st = teamlib.relay_status(item, board, now, timeout)
         label = {"claimable": "待认领送达", "claimed": f"已认领（{st['claimant']}）",
                  "returned_to_pool": "超时回池待换人",
                  "delivered": "已送达"}[st["status"]]

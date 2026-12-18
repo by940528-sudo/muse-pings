@@ -14,7 +14,7 @@ import atexit
 import subprocess
 import time
 
-import teamlib
+import facts
 
 
 def _git(clone, *args, timeout=120):
@@ -104,7 +104,7 @@ def _row_at(clone, sha, rid):
     for path in (f"board/{rid}.tsv", f"board-archive/{rid}.tsv"):
         text = _read_blob(clone, f"{sha}:{path}")
         if text:
-            rows = teamlib.parse_board(text)
+            rows = facts.parse_board(text)
             if rows:
                 return rows[0]
     return None
@@ -154,7 +154,7 @@ def transitions(versions):
                             "present": False})
             prev = None
             continue
-        meta = teamlib.parse_meta(row.get("meta") or "")
+        meta = facts.parse_meta(row.get("meta") or "")
         disp = "set" if meta.get("dispatched") else None
         if prev is None:
             changed = ["created"]
@@ -162,7 +162,7 @@ def transitions(versions):
             changed = [k for k in ("state", "owner", "gen", "lease_until",
                                    "blocked_by", "kind", "ref", "title")
                        if row.get(k) != prev.get(k)]
-            pmeta = teamlib.parse_meta(prev.get("meta") or "")
+            pmeta = facts.parse_meta(prev.get("meta") or "")
             if bool(pmeta.get("dispatched")) != bool(meta.get("dispatched")):
                 disp = "set" if meta.get("dispatched") else "cleared"
                 changed.append("dispatched")
@@ -253,5 +253,5 @@ def file_row_at(clone, sha, path):
     text = _read_blob(clone, f"{sha}:{path}")
     if not text:
         return None
-    rows = teamlib.parse_board(text)
+    rows = facts.parse_board(text)
     return rows[0] if rows else None

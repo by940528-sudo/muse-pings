@@ -11,6 +11,17 @@ generated_at（epoch）、disclosures（坏行/读不到/缺省项计数披露�
 import teamgraph
 import teamlib
 
+
+def _index(snap):
+    """图索引（判据层 teamgraph）：快照自带则用之，否则现建并缓存
+    回快照 dict——boardsnap 事实层不建判读索引（R2 分层）。"""
+    idx = snap.get("index")
+    if idx is None:
+        idx = teamgraph.build_index(snap["all_rows"],
+                                    snap.get("archived_ids") or ())
+        snap["index"] = idx
+    return idx
+
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
@@ -135,7 +146,7 @@ def resolve_query(snap, query):
                             if r.get("ref") == ref]}
     if q.isdigit():
         rid = int(q)
-        if rid in snap["index"]["by_id"]:
+        if rid in _index(snap)["by_id"]:
             return {"mode": "row", "refs": [], "row_ids": [rid]}
         refs = sorted({r["ref"] for r in snap["all_rows"]
                        if r.get("ref")
@@ -146,15 +157,15 @@ def resolve_query(snap, query):
                             if r.get("ref") in refs]}
     ids = [r["id"] for r in snap["all_rows"]
            if q and (q in (r.get("title") or "") or q in (r.get("ref") or ""))]
-    refs = sorted({snap["index"]["by_id"][i].get("ref")
-                   for i in ids if snap["index"]["by_id"][i].get("ref")})
+    refs = sorted({_index(snap)["by_id"][i].get("ref")
+                   for i in ids if _index(snap)["by_id"][i].get("ref")})
     return {"mode": "keyword", "refs": refs, "row_ids": ids}
 
 
 def find_result(snap, query, now, gh_by_ref=None, plan=None):
     """gh_by_ref 为 {ref: {"status": ghread.ref_status|None,
     "verdicts": [...]|None}}，由 CLI 经 ghread 备好传入。"""
-    index = snap["index"]
+    index = _index(snap)
     plan = plan or resolve_query(snap, query)
     out = _base("find", snap, now)
     out["query"] = query
@@ -170,7 +181,7 @@ def find_result(snap, query, now, gh_by_ref=None, plan=None):
         if status is None:
             gh_unknown += 1
         review_rows = [r["id"] for r in snap["all_rows"]
-                       if r.get("ref") == ref and snap["is_review_row"](r)]
+                       if r.get("ref") == ref and teamlib.is_review_row(r)]
         entities.append({
             "ref": ref, "status": status,
             "verdicts": gh.get("verdicts"),
@@ -227,7 +238,7 @@ def fmt_find(res):
 def chain_result(snap, target, now):
     """target 为行号（int）或 ref（str，取主行：未 done 最小行号，
     全 done 取最小行号）。行不存在返回 None。"""
-    index = snap["index"]
+    index = _index(snap)
     rid = None
     if isinstance(target, int):
         rid = target
@@ -301,15 +312,15 @@ def load_result(snap, now, ages=None, who=None):
     out["median_total"] = median
     out["pool"] = {"total": len(pool_rows),
                    "review_open": sum(1 for r in pool_rows
-                                      if snap["is_review_row"](r)),
-                   "rows": [row_view(snap["index"], r, now)
+                                      if teamlib.is_review_row(r)),
+                   "rows": [row_view(_index(snap), r, now)
                             for r in pool_rows]}
     if who is not None:
         mine = [r for r in rows if r["owner"] == who
                 and r["state"] != "done"]
         out["detail"] = {
             "who": who,
-            "rows": [row_view(snap["index"], r, now)
+            "rows": [row_view(_index(snap), r, now)
                      for r in sorted(mine, key=lambda x: x["id"])]}
     return out
 
@@ -624,7 +635,7 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     """
     if not xrepo:
         return [], 0
-    index = snap["index"]
+    index = _index(snap)
     by_id = index["by_id"]
     rows_by_ref = {}
     for r in snap["all_rows"]:
@@ -771,7 +782,7 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
     review/rework/re-review 义务呈现（板行 3053 删 stuck 两型
     判据与无待审行类）。xrepo 为 ghread.xrepo_snapshot 输出，
     gh_by_ref 为 {ref: ghread.ref_status|None}（CLI 备好传入）。"""
-    index = snap["index"]
+    index = _index(snap)
     findings = teamgraph.board_findings(
         index, snap["rows"], snap["stamp_epochs"], now, ages)
     # 反向僵尸先算（ops#537）：同单 open 行的 board_gh_conflict
@@ -937,7 +948,7 @@ def fmt_stuck(res, local_only=False):
 def show_result(snap, rid, now, versions=None, with_chain=False):
     """单行全史。versions 为 boardhist.row_versions 输出（None 时
     历史段缺省并披露）。行不存在返回 None。"""
-    index = snap["index"]
+    index = _index(snap)
     row = index["by_id"].get(rid)
     if row is None or row.get("virtual"):
         return None

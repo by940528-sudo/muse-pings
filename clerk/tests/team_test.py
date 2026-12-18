@@ -17,6 +17,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
+import facts  # noqa: E402
 import teamlib  # noqa: E402
 
 import importlib.machinery  # noqa: E402
@@ -1077,15 +1078,17 @@ class WritePathTest(unittest.TestCase):
                 return R(stdout="100\nused_pct: 30\n")
             raise AssertionError(f"未预期的 git 调用：{args}")
 
-        orig_git, orig_clone = team.git, team.CLONE
-        orig_ensure = team.ensure_clone
-        team.git, team.CLONE = fake_git, tmp
-        team.ensure_clone = lambda: None
+        # read_state 读法在 facts（R2）：mock facts git 通道
+        orig_git, orig_clone = facts._git, team.CLONE
+        orig_ensure = facts.ensure_clone
+        facts._git = lambda clone, *a, **kw: fake_git(*a, **kw)
+        team.CLONE = tmp
+        facts.ensure_clone = lambda clone: None
         try:
             rows, stamps, _shas, _meta = team.read_state()
         finally:
-            team.git, team.CLONE = orig_git, orig_clone
-            team.ensure_clone = orig_ensure
+            facts._git, team.CLONE = orig_git, orig_clone
+            facts.ensure_clone = orig_ensure
         self.assertEqual([r["id"] for r in rows], [1])
         self.assertEqual(stamps.get("bai2"), 100)
 
