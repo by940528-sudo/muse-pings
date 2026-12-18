@@ -172,7 +172,7 @@
    "wo": ""
   }
  ],
- "content_hash": "48318cf214a47932794bfbfed2a0d3dc0ae4cc22dd0caeddd57075df92196b4a",
+ "content_hash": "c01c610532bc850a198ef73b8f742a981a61e516d9336d6564a5610779d818dd",
  "degraded": [],
  "facts": {
   "branches": [
@@ -28606,7 +28606,7 @@
    {
     "author": "bai2",
     "base_ref": "main",
-    "body": "> 板况：bai7 doing ｜ 板行 4151\n\n代次：2｜执行人：bai2｜审查者：pool｜验收人：pool\n\n单：by940528-sudo/muse-ops#571（板行 4144，bai2 gen=2）\n\n## 背景与根因（调查结论，证据链见 by940528-sudo/muse-ops#571 回帖）\n实证 by940528-sudo/muse-ops#563：修法 PR by940528-sudo/muse-pings#210 于 2026-12-18 10:53 JST 合入，实质板行 4067/4074/4083 全 done，唯一活行 4071（等 12-18 22:00–12-19 09:00 夜间窗复测再判关单）doing + /hold（hold_at 11:05 JST）近 3 小时无人被提醒。三个机制同时静默、且不是「忘了」：\n1. 文员直关（by940528-sudo/muse-ops#559，plan_board_done_close）触发条件是名下实质行全部终结；4071 是未终结活行，按设计挡直关——直关判据里没有「剩余活行全是暂停」这一形态。\n2. stale_entity（teamquery，3h）双重不触发：单 updated_at 距 13:45 仅约 2h17 未满 3h；且 _row_blocked 对 held 行无条件抑制——hold 没有到期字段，抑制无限期，评论刷新 updated_at 还会不断推后阈值。stale_unblocked 只判 ready；lease_verdict 对 held 不判 stale 且 4071 租约未过期。\n3. 关单安排本身违反禁等待期口径（muse-ops spec《协作规范》等待事项节，by940528-sudo/muse-ops#526）：不许观察窗/等窗数据再验收，修复验收上线即通过、发现问题再改走事故落单。把关单挂未来时间窗复测正是被禁形态，而 /hold 恰好给它提供了无到期、无提醒的载体。\n\n## 修法（覆盖整类，非只修 by940528-sudo/muse-ops#563）\n- teamquery 新增 finding 类 held_only_issue：open 单名下实质行（排除巡查机制行/文员静默行）至少一行已终结、剩余活行至少一行且全部 /hold、最老 hold_at 超 3h（与无阻塞静默异常线同值；hold_at 缺失按起算不明计超窗）→ 报 finding。常驻/总单/档案形态豁免；open 证据走既有 xrepo 快照，零新增 REST；xrepo error 仓不判。\n- patrol 同既有三类机制按单落 pool 检查行（src=patrol-held-only:<ref>，meta held_only/held_ref/held_row_ids/hold_since/detected_at）：幂等不重落、finding 消解自动收尾未认领行、doing 不抢、xrepo 读失败轮不收尾、人工 done 后冷却 3h 再报（teamquery 判读侧 _patrol_cooled，basis=最老 hold_at）。聚合巡查行排除本类。检查行标题写明合规处置形态：证据齐即关单并收尾 held 行，复测独立成行/成单、坏了走事故落单重开；确等事件（非日历）gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起。\n- stale_entity 的 hold 豁免加 3h 上限（teamlib.hold_at 单点）：hold 超窗/缺失后不再抑制，兜底无终结行的长 hold 静默单；held_only 与 stale_entity 同单去重（前者更具体）。\n- teamlib.HELD_ONLY_SRC_PREFIX 入 PATROL_SRC_PREFIXES（检查行不算实质行、不自触发、不挡文员直关）；QUERY_SCHEMA_VER 17→18；TEAM_VER v85→v86。\n\n## 验收证据\n- 新增 HeldOnlyIssueTest 4 例（by940528-sudo/muse-ops#563 同型：终结行+held 复测行超窗报 held_only 且单刚更新不掩盖、与 stale 不双报；hold 未满窗/有未 held 活行/无终结行/档案形态不报；hold_at 缺失照报、检查行 done 冷却与再触发；stale 的 hold 豁免超窗失效/窗内抑制）＋ patrol held_only 落行/幂等/读失败不收尾/消解收尾 1 例。\n- 本地回归：teamquery 48、patrol 68、board_done_close、close_when、teamgraph、teamlib、team_ver_help 全 OK（作者本机 worktree 实跑）。\n\n## 经验核对\nmuse-exp 无本地克隆，经 gh.py 代码检索「文员直关」「stale 关单」「复测 关单」「hold 暂停」均 0 命中、「等待期」2 命中为游戏/虚拟币项目文档与本类无关——无同类 EXP，按 by940528-sudo/muse-ops#559、by940528-sudo/muse-ops#526、by940528-sudo/muse-ops#499 既有判据与 patrol 落行机制实施，无偏离。\n\n## 未决点\n- 阈值取 3h 与既有静默异常线同值：by940528-sudo/muse-ops#563 型在 hold 满 3h（约合入后 3h12m）才落检查行提醒，不做即时落行，避免正常短暂停噪音；审查若认为应更短请打回改阈值单点（STALE_ENTITY_SEC 共用）。\n- 面板「正在干」显示在仓外程序（git-jian-kong），本 PR 不改面板；板面 finding+检查行落池后，单不再只呈 doing 一面。面板是否应把 held-only 单标「待关/暂停」另行跟进（见 by940528-sudo/muse-ops#571 回帖未决点）。\n- by940528-sudo/muse-ops#563 本身处置：本 PR 合入且巡查下一轮落 held-only 检查行后，按检查行口径处置（证据齐关单、复测独立），不在本 PR 内手工关单。\n",
+    "body": "> 板况：已 done ｜ 板行 4154\n\n代次：2｜执行人：bai2｜审查者：pool｜验收人：pool\n\n单：by940528-sudo/muse-ops#571（板行 4144，bai2 gen=2）\n\n## 背景与根因（调查结论，证据链见 by940528-sudo/muse-ops#571 回帖）\n实证 by940528-sudo/muse-ops#563：修法 PR by940528-sudo/muse-pings#210 于 2026-12-18 10:53 JST 合入，实质板行 4067/4074/4083 全 done，唯一活行 4071（等 12-18 22:00–12-19 09:00 夜间窗复测再判关单）doing + /hold（hold_at 11:05 JST）近 3 小时无人被提醒。三个机制同时静默、且不是「忘了」：\n1. 文员直关（by940528-sudo/muse-ops#559，plan_board_done_close）触发条件是名下实质行全部终结；4071 是未终结活行，按设计挡直关——直关判据里没有「剩余活行全是暂停」这一形态。\n2. stale_entity（teamquery，3h）双重不触发：单 updated_at 距 13:45 仅约 2h17 未满 3h；且 _row_blocked 对 held 行无条件抑制——hold 没有到期字段，抑制无限期，评论刷新 updated_at 还会不断推后阈值。stale_unblocked 只判 ready；lease_verdict 对 held 不判 stale 且 4071 租约未过期。\n3. 关单安排本身违反禁等待期口径（muse-ops spec《协作规范》等待事项节，by940528-sudo/muse-ops#526）：不许观察窗/等窗数据再验收，修复验收上线即通过、发现问题再改走事故落单。把关单挂未来时间窗复测正是被禁形态，而 /hold 恰好给它提供了无到期、无提醒的载体。\n\n## 修法（覆盖整类，非只修 by940528-sudo/muse-ops#563）\n- teamquery 新增 finding 类 held_only_issue：open 单名下实质行（排除巡查机制行/文员静默行）至少一行已终结、剩余活行至少一行且全部 /hold、最老 hold_at 超 3h（与无阻塞静默异常线同值；hold_at 缺失按起算不明计超窗）→ 报 finding。常驻/总单/档案形态豁免；open 证据走既有 xrepo 快照，零新增 REST；xrepo error 仓不判。\n- patrol 同既有三类机制按单落 pool 检查行（src=patrol-held-only:<ref>，meta held_only/held_ref/held_row_ids/hold_since/detected_at）：幂等不重落、finding 消解自动收尾未认领行、doing 不抢、xrepo 读失败轮不收尾、人工 done 后冷却 3h 再报（teamquery 判读侧 _patrol_cooled，basis=最老 hold_at）。聚合巡查行排除本类。检查行标题写明合规处置形态：证据齐即关单并收尾 held 行，复测独立成行/成单、坏了走事故落单重开；确等事件（非日历）gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起。\n- stale_entity 的 hold 豁免加 3h 上限（teamlib.hold_at 单点）：hold 超窗/缺失后不再抑制，兜底无终结行的长 hold 静默单；held_only 与 stale_entity 同单去重（前者更具体）。\n- teamlib.HELD_ONLY_SRC_PREFIX 入 PATROL_SRC_PREFIXES（检查行不算实质行、不自触发、不挡文员直关）；QUERY_SCHEMA_VER 17→18；TEAM_VER v85→v86。\n\n## 验收证据\n- 新增 HeldOnlyIssueTest 4 例（by940528-sudo/muse-ops#563 同型：终结行+held 复测行超窗报 held_only 且单刚更新不掩盖、与 stale 不双报；hold 未满窗/有未 held 活行/无终结行/档案形态不报；hold_at 缺失照报、检查行 done 冷却与再触发；stale 的 hold 豁免超窗失效/窗内抑制）＋ patrol held_only 落行/幂等/读失败不收尾/消解收尾 1 例。\n- 本地回归：teamquery 48、patrol 68、board_done_close、close_when、teamgraph、teamlib、team_ver_help 全 OK（作者本机 worktree 实跑）。\n\n## 经验核对\nmuse-exp 无本地克隆，经 gh.py 代码检索「文员直关」「stale 关单」「复测 关单」「hold 暂停」均 0 命中、「等待期」2 命中为游戏/虚拟币项目文档与本类无关——无同类 EXP，按 by940528-sudo/muse-ops#559、by940528-sudo/muse-ops#526、by940528-sudo/muse-ops#499 既有判据与 patrol 落行机制实施，无偏离。\n\n## 未决点\n- 阈值取 3h 与既有静默异常线同值：by940528-sudo/muse-ops#563 型在 hold 满 3h（约合入后 3h12m）才落检查行提醒，不做即时落行，避免正常短暂停噪音；审查若认为应更短请打回改阈值单点（STALE_ENTITY_SEC 共用）。\n- 面板「正在干」显示在仓外程序（git-jian-kong），本 PR 不改面板；板面 finding+检查行落池后，单不再只呈 doing 一面。面板是否应把 held-only 单标「待关/暂停」另行跟进（见 by940528-sudo/muse-ops#571 回帖未决点）。\n- by940528-sudo/muse-ops#563 本身处置：本 PR 合入且巡查下一轮落 held-only 检查行后，按检查行口径处置（证据齐关单、复测独立），不在本 PR 内手工关单。\n",
     "changed_files": [
      "clerk/tests/patrol_test.py",
      "clerk/tests/teamquery_test.py",
@@ -28630,7 +28630,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[bai2] held 滞留检出：活干完只剩 held 行超 3h 落池检查行，stale 的 hold 豁免加 3h 上限（by940528-sudo/muse-ops#571）",
-    "updated_at": "2026-12-18T05:20:56Z",
+    "updated_at": "2026-12-18T05:21:28Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/219",
     "verdicts": [
      {
@@ -34788,21 +34788,21 @@
      "game/src/tools.ts"
     ],
     "checks": null,
-    "checks_error": "403",
-    "checks_head_sha": "d3dd3752385ff054e81b23f43876b9996409c306",
+    "checks_error": "",
+    "checks_head_sha": "",
     "created_at": "2026-12-18T05:03:57Z",
     "head_branch": "work/bai3/ops572-archive-area",
     "head_pushed_at": "2026-12-18T05:03:18Z",
     "head_pusher": "bai3",
     "head_sha": "d3dd3752385ff054e81b23f43876b9996409c306",
-    "mergeable": "clean",
-    "mergeable_since": "",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-18T05:21:29Z",
+    "merged_at": "2026-12-18T05:21:26Z",
     "number": 420,
     "repo": "by940528-sudo/muse-trpg",
-    "state": "open",
+    "state": "closed",
     "title": "[bai3] 正文区改名档案区＋镜子报展示标记标错位置（ops#572）",
-    "updated_at": "2026-12-18T05:21:01Z",
+    "updated_at": "2026-12-18T05:21:29Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/420",
     "verdicts": [
      {
@@ -34815,8 +34815,8 @@
    }
   ]
  },
- "generated_at": 1797571278,
- "generated_at_iso": "2026-12-18T05:21:18Z",
+ "generated_at": 1797571304,
+ "generated_at_iso": "2026-12-18T05:21:44Z",
  "heartbeats": {
   "bai0": {
    "at": 1797568607,
@@ -34977,7 +34977,6 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
    "comments": 2,
    "commits": 2,
    "contents": 7,
@@ -34990,24 +34989,22 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 6,
-   "by940528-sudo/muse-trpg": 7
+   "by940528-sudo/muse-trpg": 6
   },
   "by_status": {
    "200": 16,
-   "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 5204,
+  "elapsed_ms": 3763,
   "errors": 0,
-  "total": 22
+  "total": 21
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
@@ -35030,12 +35027,12 @@
    "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797571284.0796592,
-  "interval_start": 1797571279.4082167,
-  "last_remaining": 4731,
-  "last_reset": 1797573586,
-  "last_used": 269,
-  "total": 22
+  "interval_end": 1797571308.8361144,
+  "interval_start": 1797571305.4805589,
+  "last_remaining": 4467,
+  "last_reset": 1797574006,
+  "last_used": 533,
+  "total": 21
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -35090,7 +35087,6 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "review": 1,
     "work": 3
    },
    "graph_edges": 0,
@@ -35100,7 +35096,7 @@
     "bai11": 1,
     "bai6": 1
    },
-   "obligations": 4,
+   "obligations": 3,
    "pool": 0,
    "proposals": {},
    "suspended": 1
@@ -35113,61 +35109,8 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "d3a94a3008d0fa98529ef833766702eacf38f2f248f2d782669f582cd81388a9",
+ "shadow_hash": "6be66299cf8a7c7e66e1eccd80fddb49eae3fabb5d201cedb137834e934be854",
  "shadow_state": {
-  "311243b29894": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai9",
-    "claimed_row": 4149,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797570237.0,
-    "evidence": "已认领审查（板行 4149，owner=bai9），已撤池",
-    "excluded": [
-     "bai3"
-    ],
-    "head_pushed_at": 1797570198.0,
-    "head_sha": "d3dd3752385ff054e81b23f43876b9996409c306",
-    "id": "311243b29894",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/420",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-trpg#420",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 6
-  },
-  "3349bf5bafce": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai9",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-trpg#420 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797571261.0,
-    "evidence": "verdict approve by bai9",
-    "excluded": [],
-    "head_pushed_at": 1797570198.0,
-    "head_sha": "d3dd3752385ff054e81b23f43876b9996409c306",
-    "id": "3349bf5bafce",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/420",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-trpg#420",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
   "3cad4a6e590b": {
    "absent": 0,
    "obligation": {
@@ -35191,7 +35134,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "7a992692f90b": {
    "absent": 0,
@@ -35216,7 +35159,7 @@
     }
    },
    "shown": true,
-   "streak": 79
+   "streak": 80
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -35241,7 +35184,7 @@
     }
    },
    "shown": true,
-   "streak": 100
+   "streak": 101
   }
  },
  "version": 1,
@@ -35251,7 +35194,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T05:19:17Z",
-  "by940528-sudo/muse-pings": "2026-12-18T05:20:56Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T05:21:01Z"
+  "by940528-sudo/muse-pings": "2026-12-18T05:21:28Z",
+  "by940528-sudo/muse-trpg": "2026-12-18T05:21:29Z"
  }
 }
