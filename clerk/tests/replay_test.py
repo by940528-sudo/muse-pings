@@ -180,7 +180,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("建「补机读行」行给 bai4：ref=pings#203，PR #203 缺机读行（缺审查者）", r.stdout)
         self.assertIn("草稿｜@bai4 PR #203 正文开头缺有效的机读行（缺审查者），审查义务无法派生呈现。", r.stdout)
-        self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：代号｜验收人：pool`。", r.stdout)
+        self.assertIn("草稿｜请按模板补首行：`Agent: baiN`＋`审查者：pool`", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         # F4. 缺机读行、补行已在 -> 不再提醒、不建行
         r2 = run("--event-name", "pull_request",
@@ -2940,6 +2940,33 @@ class MachineLineWindowTest(unittest.TestCase):
         self.assertFalse(ml["valid"])
         self.assertIsNone(ml["reviewer"])
 
+    def test_parse_template_pool_placeholder_ops533(self):
+        # 板行 4114（4102 裁定，by940528-sudo/muse-ops#533 实证）：
+        # 模板形态 Agent 行＋「审查者：pool，池中认领…」须判有效——
+        # 字段捕获止于中文标点、作者以 Agent 行为准、pool 为池审占位。
+        body = ("> 板况：pool ready ｜ 板行 3801\n\n"
+                "Agent: bai3\n\n"
+                "状态：待一审（审查者：pool，池中认领、不指定人）\n"
+                "任务：板行 3798\n")
+        ml = clerk_mod.parse_machine_line(body, ["bai3"])
+        self.assertTrue(ml["valid"])
+        self.assertEqual(ml["author"], "bai3")
+        self.assertEqual(ml["reviewer"], "pool")
+        # ops 模板首部原样：代次行 gen= 写法亦认
+        body2 = ("Agent: bai11\n审查者：pool\n"
+                 "代次：板行 4114 gen=2（owner=bai11）\n")
+        ml2 = clerk_mod.parse_machine_line(body2, ["bai11"])
+        self.assertTrue(ml2["valid"])
+        self.assertEqual((ml2["author"], ml2["gen"]), ("bai11", "2"))
+        # pool 占位不放宽自审：审查者写本人代号仍无效
+        ml3 = clerk_mod.parse_machine_line(
+            "Agent: bai3\n审查者：bai3\n", ["bai3"])
+        self.assertFalse(ml3["valid"])
+        # 非成员审查者仍无效（捕获止于标点不等于放行任意词）
+        ml4 = clerk_mod.parse_machine_line(
+            "Agent: bai3\n审查者：不存在的人，池审\n", ["bai3"])
+        self.assertFalse(ml4["valid"])
+
     def test_no_machine_line_posts_real_comment(self):
         # 完全无机读行：计划出真评论动作（带 comment 载荷），经
         # iolive 真投递到 PR 线程；重放同动作不重复发（幂等标记）。
@@ -2952,7 +2979,7 @@ class MachineLineWindowTest(unittest.TestCase):
         comments = [a for a in actions if a.get("comment")]
         self.assertEqual(len(comments), 1)
         self.assertEqual(comments[0]["comment"]["number"], 999)
-        self.assertIn("代次：N｜执行人：代号｜审查者：代号",
+        self.assertIn("审查者：pool",
                       comments[0]["comment"]["body"])
 
         class FakeTransport:
