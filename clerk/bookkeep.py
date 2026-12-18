@@ -41,14 +41,6 @@ ROUND_LIMIT = 3
 ROUND_EVENTS = ("打回", "异议往返", "改派重开")
 DEFAULT_NARRATIVE = "现状见活板"
 
-# 状态块行：> 叙事 ｜ 板行 692（多行以 、/空格分隔）[｜ 轮次：1/3][｜ 额外字段…]
-# 兼容旧式「活板行：#692」「板行 #692」、半角竖线、「板行 无」（render
-# 自产形态须能认回）、尾随额外字段（保留原样不吞）；维护时统一成新式。
-_BLOCK_RE = re.compile(
-    r"^>\s*(?P<narrative>.+?)\s*[｜|]\s*(?:活板行|板行)\s*[:：]?\s*"
-    r"(?P<ids>无|#?\d+(?:[\s、,，]+#?\d+)*)"
-    r"(?:\s*[｜|]\s*轮次\s*[:：]\s*(?P<used>\d+)\s*/\s*(?P<limit>\d+))?"
-    r"(?:\s*[｜|]\s*(?P<extra>.+?))?\s*$")
 HEAD_LINES = facts.HEAD_DECL_LINES  # 首部区判据单点 facts（ops#574）
 
 
@@ -66,27 +58,9 @@ def is_header_line(line):
     这些行之后；普通正文行之后出现的 > 引用不认作状态块。"""
     s = (line or "").strip()
     return bool(re.search(r"(?:^|[｜|])\s*(?:代次|执行人|审查者|验收人|单)\s*[:：]", s)
-                or parse_block_line(s) is not None)
+                or facts.parse_block_line(s) is not None)
 
 
-def parse_block_line(line):
-    """单行若为状态块 -> {narrative, ids, used, extra}，否则 None。"""
-    m = _BLOCK_RE.match((line or "").strip())
-    if not m:
-        return None
-    ids = [] if m.group("ids") == "无" else \
-        [int(x) for x in re.findall(r"\d+", m.group("ids"))]
-    used = int(m.group("used")) if m.group("used") else None
-    extra = (m.group("extra") or "").strip()
-    if used is None and extra:
-        # 轮次栏写在尾随字段之后时提取出来，避免维护后出现双轮次栏
-        m2 = re.search(r"(?:^|[｜|])\s*轮次\s*[:：]\s*(\d+)\s*/\s*\d+\s*",
-                       extra)
-        if m2:
-            used = int(m2.group(1))
-            extra = (extra[:m2.start()] + extra[m2.end():]).strip(" ｜|")
-    return {"narrative": m.group("narrative").strip(), "ids": ids,
-            "used": used, "extra": extra}
 _LEDGER_RE = re.compile(
     r"^轮次\s*[:：]\s*(\d+)\s*/\s*(\d+)\s*｜\s*事件\s*[:：]\s*"
     r"(打回|异议往返|改派重开)\s*｜\s*经手\s*[:：]\s*(\S+)\s*$")
@@ -154,7 +128,7 @@ def parse_status_block(body):
     正文深处或普通正文后的 > 引用不误认。"""
     found = None
     for pos, (i, line) in enumerate(head_lines(body)):
-        cur = parse_block_line(line)
+        cur = facts.parse_block_line(line)
         if cur is not None:
             if found is not None:
                 raise AmbiguousStatusBlock(

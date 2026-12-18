@@ -117,7 +117,6 @@ comments/files、openIssues 带 comments）分页缩小，防单响应过大
 同轮去重与 check-runs 每仓探一次。
 """
 import os
-import re
 import sys
 from datetime import datetime, timezone
 
@@ -187,22 +186,11 @@ class XRepoSource:
 
     @staticmethod
     def _ops_linked_numbers(repo, pr):
-        """已合入 PR -> 显式关联的 muse-ops 单号（ops#305：文本
-        关联已删）：只认 Closes/Fixes/Resolves by940528-sudo/
-        muse-ops#N 全称；muse-ops 本仓 PR 另走
-        ghsource.linked_issue_numbers（Closes／机读行同仓口径）。
-        标题/正文顺带提 ops#N 不算关联。"""
+        """关联单号提取单点 ghsource.ops_linked_numbers（R4），
+        本层只消费结论、不内嵌正则判读。"""
         import ghsource
-        text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
-        nums = [int(x) for x in re.findall(
-            r"(?i)\b(?:closes|fixes|resolves)\s+"
-            r"by940528-sudo/muse-ops#(\d+)", text)]
-        nums += [int(x) for x in re.findall(
-            r"(?m)^关联\s*[:：]\s*by940528-sudo/muse-ops#(\d+)\s*$",
-            text)]
-        if repo == "muse-ops":
-            nums += ghsource.linked_issue_numbers(text)
-        return list(dict.fromkeys(nums))
+        return ghsource.ops_linked_numbers(
+            repo, pr.get("title"), pr.get("body"))
 
     def _pull(self, repo, n):
         """pulls/{n} 同轮去重：verdict 头、CI 头、merged base_ref
@@ -643,9 +631,9 @@ class XRepoSource:
         candidates = {n for _r, _p, n in linked_prs}
         contract_named = []  # 机读头 close_when 点名一路，同样补 base
         for issue in ops.get("open_issues") or []:
-            for repo, num in re.findall(
-                    r"pr_merged\(by940528-sudo/([\w-]+)#(\d+)",
-                    issue.get("body") or ""):
+            import ghsource
+            for repo, num in ghsource.close_when_pr_refs(
+                    issue.get("body")):
                 pr = merged_by_key.get((repo, int(num)))
                 if pr is not None:
                     candidates.add(issue.get("number"))

@@ -2,12 +2,12 @@
 """ghread — 查询面的 GitHub 只读唯一入口。
 
 为什么存在：GitHub 状态读取过去散在三处——team 的 fetch_ref_status、
-clerk 的 xrepos 跨仓快照、clerk 的 parse_verdict 判读。查询命令若
+clerk 的 xrepos 跨仓快照、verdict 文本解析。查询命令若
 各拼一份 REST，口径必然漂移。本模块收敛为一处：单实体状态、评论
 /verdict 判读、跨仓快照，全部经注入的 api 调用（签名同
 team_transport.call_api：(method, repo_full, path) -> (status, data)），
 实现一律复用既有件（fetch_ref_status 的读法、xrepos.XRepoSource、
-clerk.parse_verdict、ghsource.linked_issue_numbers），不复制逻辑。
+facts.parse_verdict、ghsource.linked_issue_numbers），不复制逻辑。
 clerk 侧改读本模块不在本期（设计稿未决点 4，已裁另开单）。
 分工（by940528-sudo/muse-ops#590）：本模块是查询面判据的只读
 事实层（verdict/评审事实/跨仓快照，供 team/clerk 程序内调用）；
@@ -34,10 +34,6 @@ def _load(mod_name, relpath):
     spec.loader.exec_module(mod)
     _CACHE[mod_name] = mod
     return mod
-
-
-def _clerk():
-    return _load("clerk_mod_ghread", os.path.join("clerk", "clerk.py"))
 
 
 def _ghsource():
@@ -107,24 +103,18 @@ def entity_comments(api, ref):
     return [c.get("body") or "" for c in data if isinstance(c, dict)]
 
 
-def parse_verdict(body):
-    """单条评论正文 -> /verdict 判读 {action, sha, reason} 或 None
-    （clerk.parse_verdict 唯一实现，只转调；worldio 增量取 verdict
-    评论时逐条判读并自带时刻/署名，不另立判读口径）。"""
-    return _clerk().parse_verdict(body)
+# verdict/返工标记文本解析单点 facts（ops#612 R4 下沉）：
+# 查询面直引同一实现，不再经文员命令入口上行加载。
+parse_verdict = facts.parse_verdict
 
 
-def parse_rework_done(body):
-    """单条评论正文是否带返工完成标记（clerk.parse_rework_done
-    唯一实现，只转调；worldio 增量取评论时逐条判读并自带
-    时刻/署名，不另立判读口径，by940528-sudo/muse-ops#600）。"""
-    return _clerk().parse_rework_done(body)
+parse_rework_done = facts.parse_rework_done
 
 
 def verdicts_in_comments(bodies):
-    """评论正文列表 -> /verdict 判读列表（clerk.parse_verdict 唯一
+    """评论正文列表 -> /verdict 判读列表（facts.parse_verdict 唯一
     实现，查询层只转调——与文员同口径，设计稿第 3 步验收判据）。"""
-    parse = _clerk().parse_verdict
+    parse = facts.parse_verdict
     out = []
     for b in bodies or ():
         v = parse(b)
@@ -252,9 +242,9 @@ def pr_review_facts(api, ref, board_rows=None):
     short = facts.normalize_ref(ref)
     # 机读行事实（板行 4083）：正文缺有效机读行时 verdict 链
     # 无法派生，team merge 正门据此硬拦并提示补行+/verdict。
-    # 解析复用 clerk.parse_machine_line 唯一实现，成员集合由
+    # 解析复用 facts.parse_machine_line 唯一实现，成员集合由
     # 板行现算（形状准入兜底，valid_owner 口径）。
-    ml = _clerk().parse_machine_line(
+    ml = facts.parse_machine_line(
         d.get("body") or "",
         facts.derive_members(board_rows or ()))
     return {"repo": repo, "number": num,

@@ -5,7 +5,8 @@
 只统计单次运行（Actions 每次都是新进程，等于没有护栏）；去重靠
 --dedup-file 且 seen 在校验前就 add，失败事件会被去重吞掉。
 
-本模块是现行执行器：workflow 自动事件默认 live（CLERK_LIVE_ENABLE=1）
+本模块是现行执行器（只执行计划动作的写入与幂等/CAS 处置，
+动作判据在 clerk_predicates、文本解析在 facts，ops#612 R4）：workflow 自动事件默认 live（CLERK_LIVE_ENABLE=1）
 与 shadow 都经 clerk.py 调用本模块（shadow 落 board-shadow/）。
 
 - 写板复用 team_transport 的 CAS（PUT 携带快照 blob sha，冲突不覆盖）；

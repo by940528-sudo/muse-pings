@@ -24,6 +24,7 @@ import clerk as clerk_mod  # noqa: E402
 import clerk_actions  # noqa: E402
 import clerk_predicates  # noqa: E402
 import clerk_routing  # noqa: E402
+import facts  # noqa: E402
 
 BLOCKS = {
     "clerk_predicates": clerk_predicates,
@@ -73,10 +74,10 @@ class ClerkSplitTest(unittest.TestCase):
                     name, seen,
                     f"{name} 同时定义于 {seen.get(name)} 与 {mod_name}")
                 seen[name] = mod_name
-        # 三块合计覆盖拆分前 clerk.py 全部顶层定义量级（原 168；
-        # CI 下架删 CI 判读 5 定义后 163，板行 3256），防搬移时
-        # 整段丢失（精确行为由既有回归测试承重）。
-        self.assertGreaterEqual(len(seen), 163)
+        # 三块合计定义量级防搬移整段丢失：原 168，CI 下架后 163；
+        # R4 文本解析 13 定义下沉 facts、判读归位新增 5、别名删 7，
+        # 现 148（精确行为由既有回归测试承重）。
+        self.assertGreaterEqual(len(seen), 148)
 
     def test_clerk_facade_is_same_objects(self):
         for mod_name, mod in BLOCKS.items():
@@ -100,8 +101,11 @@ class ClerkSplitTest(unittest.TestCase):
         self.assertIs(clerk_mod.plan, clerk_routing.plan)
         self.assertIs(clerk_mod.normalize_event,
                       clerk_routing.normalize_event)
-        self.assertIs(clerk_mod.parse_verdict,
-                      clerk_predicates.parse_verdict)
+        # 文本解析单点 facts（R4）：转发面与 facts 同一对象，
+        # 不经 predicates 二转。
+        self.assertIs(clerk_mod.parse_verdict, facts.parse_verdict)
+        self.assertIs(clerk_mod.parse_machine_line,
+                      facts.parse_machine_line)
         self.assertIs(clerk_mod.emit, clerk_actions.emit)
 
 

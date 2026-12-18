@@ -762,3 +762,266 @@ def rest_stamp_lines(delta, last_used, last_remaining):
     return [f"rest_delta: {format_rest_delta(delta)}",
             f"rest_used: {used}",
             f"rest_rem: {rem}"]
+
+
+# ---------- 文本事实解析（ops#612 R4 下沉） ----------
+# 评论/正文的机读形态解析是事实层读法：文员判据（clerk_predicates）、
+# 查询面（ghread）与 world 增量共用同一实现，不再经文员命令入口
+# （clerk.py）上行加载。判据（是否据此落行/关单）仍在判据层。
+
+# 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板
+# （.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
+# 形态是 `Agent: baiN`＋`审查者：pool`＋`代次：板行 N gen=G`——
+# 作者识别以 Agent 行为准、审查者 pool 是池审占位（实际 approver
+# 由 verdict 链逐头核对，pool 占位本身不充当 approver）。parser
+# 须认模板形态：字段值捕获止于中文标点/括号（「审查者：pool，池中
+# 认领」不得把整句吞成审查者，by940528-sudo/muse-ops#533 实证），
+# 执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧单行
+# 形态（代次/执行人/审查者/验收人以｜分隔）继续认。
+_MACHINE_TOKEN = r"([^\s｜|，。；、：:（）()【】\[\]<>《》]+)"
+MACHINE_RE = {
+    "gen": re.compile(r"代次\s*[:：]\s*(?:板行\s*\d+\s*gen\s*=\s*)?(?<!\d)(\d+)"),
+    "author": re.compile(r"执行人\s*[:：]\s*" + _MACHINE_TOKEN),
+    "reviewer": re.compile(r"审查者\s*[:：]\s*" + _MACHINE_TOKEN),
+    "acceptor": re.compile(r"验收人\s*[:：]\s*" + _MACHINE_TOKEN),
+    "tier": re.compile(r"档位\s*[:：]\s*(小|中|大)"),
+    "issue_no": re.compile(r"(?:^|[｜|])\s*单\s*[:：]\s*#?(\d+)"),  # 锚定字段首，「清单：」子串不认（B4）
+    "is_last": re.compile(r"末件\s*[:：]\s*(是|否)"),
+}
+
+
+SIGNER_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
+
+
+_SIGNER_PREFIX_RE = re.compile(
+    r"^\[\s*(?:" + MEMBER_SHAPE + r")[^\]]*\]\s*")
+
+
+VERDICT_REST_RE = re.compile(
+    r"^(approve-final|approve|changes)(?:@([0-9a-f]{7,40}))?\s*(?:[｜|]\s*)?(.*)$")
+
+
+def clean_body(body):
+    """剥掉围栏代码块与 > 引用行（评审 P1-9）：命令与请求词只在正文里认，
+    引用别人的模板、贴代码不触发。返回清理后的正文。"""
+    out, fence = [], False
+    for line in (body or "").splitlines():
+        s = line.strip()
+        if s.startswith("```") or s.startswith("~~~"):
+            fence = not fence
+            continue
+        if fence or s.startswith(">"):
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
+def find_command(body, name):
+    """在清理后的正文里找行首命令（行首可带 [代号] 署名前缀）：
+    返回命令之后的同行文本；无此命令返回 None。docs/ask 之类路径、
+    句中提及、引用块里的命令一律不认。"""
+    for line in clean_body(body).splitlines():
+        s = _SIGNER_PREFIX_RE.sub("", line.strip())
+        if s == name:
+            return ""
+        if s.startswith(name) and s[len(name)] in " \t｜|":
+            return s[len(name):].strip()
+    return None
+
+
+def has_command(body, name):
+    return find_command(body, name) is not None
+
+
+# ---------- 跨仓引用误链 lint（用户 2026-12-10 指出 ops 单内裸 #N 误链） ----------
+# GitHub 裸 #N 只链本仓同号单：「muse-pings PR #21」写在 ops 单里会链到
+# ops 的 21 号；活板行不是 GitHub 单，「行 #492」同样误链。口径（BRIEF
+# 静态要点 8）：跨仓写 by940528-sudo/<仓>#N 或全 URL，板行写「板行 N」
+# 不带 #，同仓才裸 #N。本 lint 产 needs-human 行提示作者，不拦不改原文。
+
+# 别名表由仓注册表派生（REPO_REGISTRY 单一正本）：全名与
+# ref 短名各一份，muse-trpg 另有大写短名 TRPG（正则不分大小写，
+# 短名 trpg 已覆盖）。
+REPO_ALIASES = {}
+for _name, _short, _base in REPO_REGISTRY:
+    REPO_ALIASES[_name.lower()] = _name
+    REPO_ALIASES[_short] = _name
+
+
+_CROSS_REF_RE = re.compile(
+    r"(?<![\w/-])("
+    + "|".join(re.escape(a) for a in
+               sorted(REPO_ALIASES, key=len, reverse=True))
+    + r")\b[^\n#]{0,12}?#(\d+)", re.I)
+
+
+_CROSS_BOARD_ROW_RE = re.compile(r"(?:活板行|板行|行)\s*#(\d+)")
+
+
+_INLINE_CODE_RE = re.compile(r"(`+)[^`]*?\1")
+
+
+def cross_ref_lint(body, current_repo):
+    """扫描正文里的误链引用，返回提示字符串列表（去重、保序）。
+
+    仓名＋裸 #N 且目标仓不是本仓 -> 提示改 owner/repo#N；「行 #N」
+    -> 提示改「板行 N」。代码块/引用行不扫（clean_body），行内代码段
+    也不扫（作者引反例不误报，草稿引文进反引号防自触发）；已写
+    owner/repo#N 或 URL 的不命中（仓名前有 / 或 - 的被负向断言排除）。"""
+    text = _INLINE_CODE_RE.sub(" ", clean_body(body))
+    out = []
+    for m in _CROSS_REF_RE.finditer(text):
+        repo = REPO_ALIASES[m.group(1).lower()]
+        if repo == current_repo:
+            continue
+        tip = (f"「`{m.group(0).strip()}`」裸 # 号会误链到本仓同号单，"
+               f"请改 by940528-sudo/{repo}#{m.group(2)} 或全 URL")
+        if tip not in out:
+            out.append(tip)
+    for m in _CROSS_BOARD_ROW_RE.finditer(text):
+        tip = (f"「`{m.group(0)}`」活板行不是 GitHub 单，裸 # 号会误链，"
+               f"请改「板行 {m.group(1)}」不带 #")
+        if tip not in out:
+            out.append(tip)
+    return out
+
+
+def parse_verdict(body):
+    """`/verdict approve[@头sha7] ｜ 理由`（评审 P1-8：verdict 绑头）。
+    返回 {"action", "sha", "reason"}；格式不对返回 None。"""
+    rest = find_command(body, "/verdict")
+    if rest is None:
+        return None
+    m = VERDICT_REST_RE.match(rest)
+    if not m:
+        return None
+    return {"action": m.group(1), "sha": m.group(2),
+            "reason": " ".join(m.group(3).split())}
+
+
+# ---------- 第 2 步：机读行／斜杠命令解析（收敛稿 §5 第 2 步） ----------
+
+
+MACHINE_LINE_WINDOW = 15  # 机读行查找窗口：首部计窗行上限（见 parse_machine_line）
+
+
+def parse_machine_line(body, members=None):
+    """members 为 derive_members 现算人员集合（计划层调用点
+    必传）；None 时 valid_owner 退形状准入——只许无板/戳上下文的
+    纯解析调用点（如单测直调）用。"""
+    """PR 正文机读行：代次／执行人／审查者／验收人。
+
+    在正文首部查找（2026-12-11 放宽，板行 4113 再放宽）：实测
+    作者常把首行写成引用行（> 交件待审｜板行…）、或把机读字段分
+    两行写（首行只有代次、审查者在第二行），只认首行会把合格机读
+    行判缺、待审行漏建（PR #39/#45/#46）；模板多行首部前还有状态
+    块与出处行，会把「审查者：pool」挤出旧 5 行窗（板行 4103
+    裁定实证）。窗口改认首部至首个标题：只计非空、非状态块行，
+    上限 MACHINE_LINE_WINDOW 行，空行与状态块不占窗；标题后正文
+    提及仍不认，防后文随口提及的字段被误取（与
+    ghsource.linked_issue_numbers 的保守口径分工不同：那边是机械
+    关单的关联判据，仍只认首行）。逐行剥引用前缀后拼接查找，
+    字段可跨行分布。
+    状态块行不参与查找（B1，ops#83）：文员自己维护的 M11 状态块
+    在正文最上方、机读行随其后，块叙事里随口写的字段不许误认；
+    首部判据与 bookkeep 共用（状态块解析 parse_block_line 同在本节）——可解析的状态块行、及形似块（>
+    开头含板行/活板行）但解析不准的行都跳过、不误认。"""
+    lines = []
+    for ln in (body or "").splitlines():
+        if len(lines) >= MACHINE_LINE_WINDOW:
+            break
+        stripped = ln.strip()
+        if stripped.startswith("#"):
+            break
+        if not stripped:
+            continue
+        if parse_block_line(stripped) is not None:
+            continue
+        if stripped.startswith(">") and ("板行" in stripped
+                                         or "活板行" in stripped):
+            continue
+        lines.append(re.sub(r"^\s*>\s?", "", ln))
+    head = "\n".join(lines)
+    out = {}
+    for k, rx in MACHINE_RE.items():
+        m = rx.search(head)
+        out[k] = m.group(1) if m else None
+    out["is_last"] = (None if out["is_last"] is None
+                      else out["is_last"] == "是")
+    if not out["author"]:
+        # 模板形态作者识别以 Agent 行为准（板行 4114）：无「执行人：」
+        # 字段时取首部 `Agent: baiN`，使自审判据与身份归属有据。
+        m = re.search(r"(?m)^\s*Agent\s*[:：]\s*("
+                      + MEMBER_SHAPE + r")\b", head)
+        out["author"] = m.group(1) if m else None
+    if not out["gen"]:
+        # 代次回退认裸 gen=N（板行 4113：无「代次：」前缀的
+        # 「板行 N gen=G」写法）。
+        m = re.search(r"\bgen=(\d+)\b", head)
+        out["gen"] = m.group(1) if m else None
+    # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。
+    # 审查者须在成员集合内：计划层传 derive_members 现算集合，新人自动入集。
+    # 「审查者：pool」是池审占位、明示恒有效（板行 4113，不靠
+    # valid_owner 的行 owner 语义偶然放行）：它只声明审查义务
+    # 进池，实际 approver 身份由 verdict 链逐头核对
+    # （derive.verdict_chain），占位不替代任何人的 approve。
+    out["valid"] = (bool(out["reviewer"])
+                   and (out["reviewer"] == "pool"
+                        or valid_owner(out["reviewer"], members))
+                   and out["reviewer"] != out["author"])
+    return out
+
+
+def parse_signer(body):
+    """评论署名：团队惯例以 [代号] 开头（如 [bai2 一审·打回]）。登录名全队同一账号，不可用。"""
+    m = SIGNER_RE.search(body or "")
+    return m.group(1) if m else None
+
+
+# ---------- ops#401：返工交件门（在途新头不触发复审/不计轮） ----------
+
+REREVIEW_REQUEST_MARKS = ("请复审", "请求复审", "返工交件", "交件请复审",
+                          "rework 回执", "rework回执", "返工回执")
+
+
+def parse_rework_done(body):
+    """单条评论正文是否带返工完成标记（by940528-sudo/muse-ops#600）：
+    标记集 REREVIEW_REQUEST_MARKS 唯一正本，与文员返工交件门
+    （ops#401 _author_rereview_request）共用同一判读入口，不各
+    写一份。去引用行/围栏代码块（clean_body）与行内代码后判读，
+    引用他人回执、贴模板不触发；ASCII 标记不分大小写。本函数
+    只判标记在不在，作者身份与时序（须作者本人、晚于打回
+    verdict）由 derive.rework_done_signal 核——信号只触发
+    re-review 呈现，不产生 approve/merge-ready。"""
+    text = _INLINE_CODE_RE.sub(" ", clean_body(body)).lower()
+    return any(m in text for m in REREVIEW_REQUEST_MARKS)
+
+
+# 状态块行：> 叙事 ｜ 板行 692（多行以 、/空格分隔）[｜ 轮次：1/3][｜ 额外字段…]
+# 兼容旧式「活板行：#692」「板行 #692」、半角竖线、「板行 无」（render
+# 自产形态须能认回）、尾随额外字段（保留原样不吞）；维护时统一成新式。
+_BLOCK_RE = re.compile(
+    r"^>\s*(?P<narrative>.+?)\s*[｜|]\s*(?:活板行|板行)\s*[:：]?\s*"
+    r"(?P<ids>无|#?\d+(?:[\s、,，]+#?\d+)*)"
+    r"(?:\s*[｜|]\s*轮次\s*[:：]\s*(?P<used>\d+)\s*/\s*(?P<limit>\d+))?"
+    r"(?:\s*[｜|]\s*(?P<extra>.+?))?\s*$")
+
+
+def parse_block_line(line):
+    """单行若为状态块 -> {narrative, ids, used, extra}，否则 None。"""
+    m = _BLOCK_RE.match((line or "").strip())
+    if not m:
+        return None
+    ids = [] if m.group("ids") == "无" else \
+        [int(x) for x in re.findall(r"\d+", m.group("ids"))]
+    used = int(m.group("used")) if m.group("used") else None
+    extra = (m.group("extra") or "").strip()
+    if used is None and extra:
+        # 轮次栏写在尾随字段之后时提取出来，避免维护后出现双轮次栏
+        m2 = re.search(r"(?:^|[｜|])\s*轮次\s*[:：]\s*(\d+)\s*/\s*\d+\s*",
+                       extra)
+        if m2:
+            used = int(m2.group(1))
+            extra = (extra[:m2.start()] + extra[m2.end():]).strip(" ｜|")
+    return {"narrative": m.group("narrative").strip(), "ids": ids,
+            "used": used, "extra": extra}

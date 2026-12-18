@@ -2109,15 +2109,6 @@ def stamp_expected_interval_min(member, stamp=None):
         return v
     return wake_interval_min(member)
 
-def auto_assign_eligible(owner, author, prev_owner, stamp_fresh, quota_ok):
-    """自动指派适格（布尔版，D 组回放口径）：非作者、非上一环、戳新鲜、
-    额度未超、排除 bai0。生产无调用方；暂留只因 clerk.py 别名导入它
-    （ops#93 登记：文员单删别名与回放引用时同批删除本函数）。"""
-    if owner in AUTO_ASSIGN_EXCLUDED:
-        return False
-    return (owner != author and owner != prev_owner
-            and stamp_fresh and quota_ok)
-
 
 def claim_pool_block(member, row_owner, row=None):
     """认领硬拦（by940528-sudo/muse-ops#361）：bai0 不认领池任务。

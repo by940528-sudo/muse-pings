@@ -6,7 +6,8 @@
      （#89 正文无“关闭条件：机械”声明，故不代关，只建核查行）
   B/C. #230 只发评论请 bai0 确认（无 /ask）-> 无斜杠命令不动作
      （评论不承载义务）；重放一次（去重记录已含 comment-9001）-> 跳过，零草稿
-  D. 额度线函数（纯函数单测）：用户原例三点＋bai4 实况＋自动指派排除 bai0
+  D. 额度线函数（纯函数单测）：用户原例三点＋bai4 实况（auto_assign_eligible
+     生产无调用方，R4 随别名同批删除，ops#93 登记）
   E. #89 单据关闭 -> 只置 ref=issue-89 的行 done；板视图 note 按实际匹配
      情况措辞，不谎称「全部板行 done」（自审新发现 S1）
   F. PR 开出／更新（派生单轨）：机读行完整 -> 存量待审行刷新、无存量行
@@ -49,6 +50,9 @@ NOW_I = 1796837700
 # 落行判读生成器）；派生呈现夹具见 review_chain_test.py。
 sys.path.insert(0, os.path.join(HERE, ".."))
 import clerk as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+import facts  # noqa: E402
+import teamlib  # noqa: E402
 
 
 def run(*args):
@@ -646,7 +650,7 @@ class ReplayTest(unittest.TestCase):
         with open(os.path.join(FIX, name), encoding="utf-8") as f:
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, event_name)
-        rows = clerk_mod.load_board(os.path.join(FIX, board))
+        rows = facts.load_board_dir(os.path.join(FIX, board))
         stamps = {"bai2": NOW_I, "bai4": NOW_I}
         return clerk_mod.plan(ev, rows, NOW_I, set(), stamps)
 
@@ -1045,7 +1049,7 @@ class IoLiveTest(unittest.TestCase):
         with open(os.path.join(FIX, "comment-230.json"), encoding="utf-8") as f:
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, "issue_comment")
-        rows = clerk_mod.load_board(os.path.join(FIX, "board-b"))
+        rows = facts.load_board_dir(os.path.join(FIX, "board-b"))
         seen = set()
         a1 = clerk_mod.plan(ev, rows, NOW_I, seen)
         a2 = clerk_mod.plan(ev, rows, NOW_I, seen)
@@ -1091,34 +1095,23 @@ class QuotaTest(unittest.TestCase):
         for t, limit_pct, over_pct in ((0.01, 10, 11), (0.64, 80, 81),
                                        (1.0, 100, None)):
             reset_at = now + int((1 - t) * period)
-            allowed, u, tt, limit = clerk_mod.quota_allows_new_work(
+            allowed, u, tt, limit = teamlib.quota_allows_new_work(
                 limit_pct, reset_at, now)
             self.assertTrue(allowed, (t, limit_pct))
             self.assertAlmostEqual(tt, t, places=6)
             self.assertAlmostEqual(limit, t ** 0.5, places=6)
             if over_pct is not None:
                 self.assertFalse(
-                    clerk_mod.quota_allows_new_work(over_pct, reset_at, now)[0])
+                    teamlib.quota_allows_new_work(over_pct, reset_at, now)[0])
 
     def test_d_bai4_now(self):
         # bai4 实况：used 54%，reset 2026-12-13 20:06 JST，冻结时刻 02:35 JST
-        allowed, u, t, limit = clerk_mod.quota_allows_new_work(
+        allowed, u, t, limit = teamlib.quota_allows_new_work(
             54, 1797159960, 1796837700)
         self.assertTrue(allowed)
         self.assertAlmostEqual(t, 0.467, places=3)
         self.assertAlmostEqual(limit, 0.683, places=3)
 
-    def test_d_auto_assign_excludes_main(self):
-        ok = dict(author="bai5", prev_owner="bai2",
-                  stamp_fresh=True, quota_ok=True)
-        self.assertFalse(clerk_mod.auto_assign_eligible("bai0", **ok))
-        self.assertTrue(clerk_mod.auto_assign_eligible("bai4", **ok))
-        self.assertFalse(clerk_mod.auto_assign_eligible("bai5", **ok))  # 作者
-        self.assertFalse(clerk_mod.auto_assign_eligible("bai2", **ok))  # 上一环
-        self.assertFalse(clerk_mod.auto_assign_eligible(
-            "bai4", **{**ok, "stamp_fresh": False}))
-        self.assertFalse(clerk_mod.auto_assign_eligible(
-            "bai4", **{**ok, "quota_ok": False}))
 
 
 class ShadowModeTest(unittest.TestCase):
@@ -1422,7 +1415,7 @@ class LiveExecutionTest(unittest.TestCase):
                   encoding="utf-8") as f:
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, "pull_request")
-        rows = clerk_mod.load_board(os.path.join(FIX, "board-m1"))
+        rows = facts.load_board_dir(os.path.join(FIX, "board-m1"))
         return clerk_mod.plan(ev, rows, NOW_I, set()), rows
 
     def test_m1_close_issue_executes_to_closed_with_receipt(self):
@@ -1658,7 +1651,7 @@ class XRepoReconcileTest(unittest.TestCase):
         with open(os.path.join(FIX, "scan-xrepo.json"), encoding="utf-8") as f:
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, "schedule")
-        rows = clerk_mod.load_board(os.path.join(FIX, "board-xrepo"))
+        rows = facts.load_board_dir(os.path.join(FIX, "board-xrepo"))
         return ev, rows
 
     def test_x_dry_run_plan(self):

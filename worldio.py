@@ -71,7 +71,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import ghread  # noqa: E402  verdict 判读唯一入口（转调 clerk）
+import ghread  # noqa: E402  verdict 判读唯一入口（转调 facts）
 import facts  # noqa: E402  仓注册表/板/戳解析唯一正本
 
 OWNER = "by940528-sudo"
