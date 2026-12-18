@@ -462,5 +462,201 @@ class DoctorConnectorTest(unittest.TestCase):
                 self.assertEqual(f.read(), "# old helper\n")
 
 
+class TripwireTest(ConnectorCountTest):
+    """ops#581：逐文件读滚动窗口提醒/拦截，写与非逐文件读不计。"""
+
+    def setUp(self):
+        super().setUp()
+        self.state = os.path.join(self.tmp.name, "window.json")
+        self.env2 = mock.patch.dict(os.environ, {
+            "TEAM_FILE_READ_STATE": self.state,
+            "TEAM_FILE_READ_WARN": "3",
+            "TEAM_FILE_READ_BLOCK": "5"})
+        self.env2.start()
+
+    def tearDown(self):
+        self.env2.stop()
+        super().tearDown()
+
+    def test_warn_then_block_zero_send(self):
+        path = "/repos/by940528-sudo/muse-trpg/contents/README.md"
+        opener = FakeOpener([FakeResp()] * 5)
+        with mock.patch.object(connector_gh, "_opener",
+                               return_value=opener):
+            results = [connector_gh.request("GET", path)
+                       for _ in range(6)]
+        self.assertEqual(len(opener.opens), 5)  # 第 6 次零发送
+        self.assertNotIn("X-Connector-Warning", results[1][1])
+        self.assertIn("repo-read", results[2][1]["X-Connector-Warning"])
+        status, hdrs, payload = results[5]
+        self.assertEqual(status, 429)
+        self.assertEqual(hdrs.get("X-Connector-Tripwire"), "blocked")
+        self.assertIn("repo-read", json.loads(payload)["repo_read"])
+        # 拦截未达 GitHub：账本只记已发送的 5 次
+        self.assertEqual(transport.snapshot_counts()["total"], 5)
+
+    def test_put_and_non_file_get_not_counted(self):
+        opener = FakeOpener([FakeResp()] * 12)
+        with mock.patch.object(connector_gh, "_opener",
+                               return_value=opener):
+            for _ in range(6):
+                s, h, _p = connector_gh.request(
+                    "PUT", "/repos/by940528-sudo/muse-trpg/contents/x",
+                    {"content": "eA==", "message": "m"})
+                self.assertEqual(s, 200)
+                self.assertNotIn("X-Connector-Warning", h)
+            for _ in range(6):
+                s, h, _p = connector_gh.request(
+                    "GET", "/repos/by940528-sudo/muse-trpg/issues/1")
+                self.assertEqual(s, 200)
+                self.assertNotIn("X-Connector-Warning", h)
+        self.assertEqual(len(opener.opens), 12)
+
+    def test_stale_window_pruned(self):
+        import time as _time
+        with open(self.state, "w") as f:
+            json.dump({"by940528-sudo/muse-trpg":
+                       [int(_time.time()) - 7200] * 10}, f)
+        opener = FakeOpener([FakeResp()])
+        with mock.patch.object(connector_gh, "_opener",
+                               return_value=opener):
+            s, h, _p = connector_gh.request(
+                "GET",
+                "https://api.github.com/repos/by940528-sudo/"
+                "muse-trpg/git/blobs/abc123")
+        self.assertEqual(s, 200)
+        self.assertNotIn("X-Connector-Warning", h)
+        with open(self.state) as f:
+            self.assertEqual(
+                len(json.load(f)["by940528-sudo/muse-trpg"]), 1)
+
+    def test_cli_warning_stderr_and_envelope(self):
+        path = "/repos/by940528-sudo/muse-trpg/contents/README.md"
+        opener = FakeOpener([FakeResp()] * 4)
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(connector_gh, "_opener",
+                               return_value=opener):
+            with redirect_stdout(out), redirect_stderr(err):
+                for _ in range(3):
+                    code = connector_gh.main(["GET", path])
+                self.assertEqual(code, 0)
+                self.assertIn('"ok": true', out.getvalue())
+                self.assertIn("warning:", err.getvalue())
+                self.assertIn("repo-read", err.getvalue())
+                out.truncate(0); out.seek(0)
+                code = connector_gh.main(["api-get", path])
+                self.assertEqual(code, 0)
+                self.assertIn("repo-read",
+                              json.loads(out.getvalue())["warning"])
+
+
+class RepoReadTest(unittest.TestCase):
+    """ops#581：repo_read 快照/git 双通道行为。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {
+            "TEAM_REPO_CACHE": os.path.join(self.tmp.name, "cache")})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def _zip_bytes(self):
+        import io as _io
+        import zipfile as _zf
+        buf = _io.BytesIO()
+        with _zf.ZipFile(buf, "w") as z:
+            z.writestr("repo-main/README.md", "hello\n")
+            z.writestr("repo-main/sub/a.txt", "a\n")
+        return buf.getvalue()
+
+    def test_snapshot_then_304(self):
+        calls = []
+
+        def fake_request(method, path, body=None, raw=False,
+                         accept=None, headers=None):
+            calls.append((method, path, dict(headers or {})))
+            if "/commits/" in path:
+                if (headers or {}).get("If-None-Match") == '"e1"':
+                    return 304, {"ETag": '"e1"'}, b""
+                return 200, {"ETag": '"e1"'}, json.dumps(
+                    {"sha": "abc123"}).encode()
+            if "/zipball/" in path:
+                return 302, {"Location": "https://example.invalid/z"}, b""
+            raise AssertionError(path)
+
+        with mock.patch.object(connector_gh, "_repo_read_git",
+                               return_value=None), \
+                mock.patch.object(connector_gh, "request",
+                                  side_effect=fake_request), \
+                mock.patch.object(connector_gh, "_download",
+                                  return_value=self._zip_bytes()) as dl:
+            r1 = connector_gh.repo_read("muse-trpg")
+            self.assertEqual((r1["mode"], r1["rest_calls"],
+                              r1["head"], r1["changed"]),
+                             ("snapshot", 2, "abc123", True))
+            with open(os.path.join(r1["path"], "README.md")) as f:
+                self.assertEqual(f.read(), "hello\n")
+            self.assertTrue(os.path.isfile(
+                os.path.join(r1["path"], "sub", "a.txt")))
+            r2 = connector_gh.repo_read("by940528-sudo/muse-trpg")
+            self.assertEqual((r2["rest_calls"], r2["changed"]),
+                             (1, False))
+            self.assertEqual(dl.call_count, 1)  # 304 不下载
+        self.assertEqual(calls[-1][2].get("If-None-Match"), '"e1"')
+
+    def test_git_channel_refresh(self):
+        import subprocess as _sp
+        src = os.path.join(self.tmp.name, "src")
+        os.makedirs(src)
+        def git(*a, cwd=src):
+            _sp.run(["git"] + list(a), cwd=cwd, check=True,
+                    capture_output=True,
+                    env={**os.environ, "GIT_AUTHOR_NAME": "t",
+                         "GIT_AUTHOR_EMAIL": "t@t",
+                         "GIT_COMMITTER_NAME": "t",
+                         "GIT_COMMITTER_EMAIL": "t@t"})
+        git("init", "-b", "main")
+        with open(os.path.join(src, "f.txt"), "w") as f:
+            f.write("v1\n")
+        git("add", "."); git("commit", "-m", "v1")
+        bare = os.path.join(self.tmp.name, "bare.git")
+        _sp.run(["git", "clone", "--bare", src, bare], check=True,
+                capture_output=True)
+        base = os.path.join(self.tmp.name, "cache",
+                            "by940528-sudo__muse-trpg@main")
+        tree = os.path.join(base, "tree")
+        os.makedirs(base)
+        _sp.run(["git", "clone", bare, tree], check=True,
+                capture_output=True)
+        with open(os.path.join(src, "f.txt"), "w") as f:
+            f.write("v2\n")
+        git("commit", "-am", "v2")
+        git("push", bare, "main")
+        with mock.patch.object(connector_gh, "request",
+                               side_effect=AssertionError("REST")):
+            r = connector_gh.repo_read("muse-trpg")
+        self.assertEqual((r["mode"], r["rest_calls"]), ("git", 0))
+        with open(os.path.join(tree, "f.txt")) as f:
+            self.assertEqual(f.read(), "v2\n")
+
+    def test_cli_repo_read(self):
+        fake = {"repo": "by940528-sudo/muse-trpg", "branch": "main",
+                "path": "/x/tree", "head": "abc", "mode": "snapshot",
+                "rest_calls": 2, "changed": True}
+        out = io.StringIO()
+        with mock.patch.object(connector_gh, "repo_read",
+                               return_value=fake):
+            with redirect_stdout(out):
+                code = connector_gh.main(["repo-read", "muse-trpg"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.getvalue()), fake)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(connector_gh.main(["repo-read"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

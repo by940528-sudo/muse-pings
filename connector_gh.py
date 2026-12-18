@@ -54,14 +54,41 @@ CLI 形态（同一 argv 只认一种契约，冲突形态显式 opt-in）：
 可 import：request(method, path, body=None, raw=False, accept=None)
   -> (status, headers dict, payload bytes)；网络层失败抛 URLError
   （与旧 helper 同契约，调用方自行处置；未达 GitHub 不打点）。
+
+整仓读入口（by940528-sudo/muse-ops#581，板行 4201）：
+  gh.py repo-read <repo> [branch]   整仓读到本地缓存树并打印
+                                JSON {repo,branch,path,head,mode,
+                                rest_calls,changed}；repo 可短名
+                                （补 by940528-sudo）或 owner/name，
+                                branch 缺省 main。git 可用走
+                                clone/fetch 镜像（REST=0），不可用
+                                走 zipball 快照（≤2 次 REST，未变
+                                1 次条件请求）。缓存根 env
+                                TEAM_REPO_CACHE，缺省
+                                ~/workspace/repo-cache。
+  可 import：repo_read(repo, branch=None) -> 同上 dict。
+逐文件读绊线（同单）：GET contents/git/blobs 按仓滚动 60 分钟
+计数，窗口内达提醒线（缺省 15）响应头加 X-Connector-Warning
+指路 repo-read，达拦截线（缺省 40）发送前本地拒绝（429 +
+X-Connector-Tripwire，不达 GitHub 不入账本）；阈值 env
+TEAM_FILE_READ_WARN / TEAM_FILE_READ_BLOCK 可调（<=0 关该线），
+状态文件 env TEAM_FILE_READ_STATE 覆盖。写路径与非逐文件读不计。
 凭据只走 custom.github surrogate，令牌不进文件/日志。
 """
+import fcntl
+import io
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
+import tempfile
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import team_transport  # noqa: E402
@@ -69,7 +96,7 @@ import team_transport  # noqa: E402
 API = "https://api.github.com"
 SURROGATE_NAME = "custom.github"
 _SURROGATE_DIR = "/opt/muse/skills/custom-connector-setup/bin"
-SHIM_MARKER = "connector-gh-shim v1"
+SHIM_MARKER = "connector-gh-shim v2"
 DEFAULT_GH_PATH = os.path.expanduser(
     "~/workspace/custom-connectors/custom.github/bin/gh.py")
 _METHODS = ("get", "post", "put", "patch", "delete")
@@ -120,27 +147,286 @@ def _ledger_path():
                         ".rest-counts.json")
 
 
-def request(method, path, body=None, raw=False, accept=None):
+# ---------- 逐文件读绊线（ops#581 板行 4201） ----------
+
+_FILE_READ_RE = re.compile(
+    r"^/repos/([^/]+)/([^/]+)/(?:contents(?:/|$)|git/blobs/)")
+_FILE_READ_WINDOW = 3600
+
+
+def _file_read_repo(method, path):
+    """逐文件读识别：GET contents/git/blobs 返回 owner/name，否则 None。"""
+    if method.upper() != "GET":
+        return None
+    p = urllib.parse.urlsplit(path).path if "://" in path else path
+    p = p.split("?", 1)[0]
+    if not p.startswith("/"):
+        p = "/" + p
+    m = _FILE_READ_RE.match(p)
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def _threshold(env_name, default):
+    try:
+        return int(os.environ.get(env_name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _file_read_state_path():
+    if os.environ.get("TEAM_FILE_READ_STATE"):
+        return os.environ["TEAM_FILE_READ_STATE"]
+    return os.path.join(os.path.dirname(os.path.abspath(_ledger_path())),
+                        ".file-read-window.json")
+
+
+def _tripwire_check(repo):
+    """发送前计数并记一次。返回 (blocked_body|None, warning|None)。
+
+    计数在发送时记（含 HTTP 错误响应，已达 GitHub 占池；网络层
+    失败抛 URLError 前已记，保守侧可接受）。拦截时不记、不发送。
+    状态文件读写失败不拦正常调用（绊线是防呆不是门禁）。
+    """
+    warn = _threshold("TEAM_FILE_READ_WARN", 15)
+    block = _threshold("TEAM_FILE_READ_BLOCK", 40)
+    if warn <= 0 and block <= 0:
+        return None, None
+    now = int(time.time())
+    state_path = _file_read_state_path()
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(state_path)),
+                    exist_ok=True)
+        with open(state_path + ".lock", "a+") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                with open(state_path, encoding="utf-8") as f:
+                    state = json.load(f)
+                if not isinstance(state, dict):
+                    state = {}
+            except (OSError, ValueError):
+                state = {}
+            cutoff = now - _FILE_READ_WINDOW
+            state = {k: [t for t in v if isinstance(t, (int, float))
+                         and t > cutoff]
+                     for k, v in state.items() if isinstance(v, list)}
+            state = {k: v for k, v in state.items() if v}
+            count = len(state.get(repo, []))
+            if block > 0 and count >= block:
+                body = json.dumps({
+                    "message": (
+                        f"逐文件读绊线拦截：{repo} 滚动 60 分钟窗口内"
+                        f"已 {count} 次 GET contents/git/blobs"
+                        f"（拦截线 {block}），本次未发送。"
+                        "整仓走读改走整仓读入口，勿逐文件拉取。"),
+                    "repo_read": f"gh.py repo-read {repo} [branch] "
+                                 "整仓读入口（本地缓存树，≤2 次 REST）",
+                }, ensure_ascii=False).encode()
+                return body, None
+            state.setdefault(repo, []).append(now)
+            tmp = state_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(state, f)
+            os.replace(tmp, state_path)
+            count += 1
+    except OSError:
+        return None, None
+    if warn > 0 and count >= warn:
+        return None, (f"{repo} 滚动 60 分钟逐文件读已 {count} 次"
+                      f"（提醒线 {warn}）；整仓走读改走 "
+                      f"gh.py repo-read {repo} [branch]")
+    return None, None
+
+
+# ---------- 整仓读入口 repo_read（ops#581 板行 4201） ----------
+
+def _repo_full(repo):
+    repo = repo.strip().strip("/")
+    if "/" not in repo:
+        repo = f"by940528-sudo/{repo}"
+    owner, name = repo.split("/", 1)
+    if not owner or not name or "/" in name:
+        raise ValueError(f"repo 形态应为 <name> 或 <owner>/<name>：{repo}")
+    return f"{owner}/{name}"
+
+
+def _git_env():
+    env = dict(os.environ)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def _run_git(args, cwd=None):
+    return subprocess.run(["git"] + args, cwd=cwd, env=_git_env(),
+                          capture_output=True, text=True, timeout=300)
+
+
+def _download(url):
+    """下载签名地址（不带 Authorization，签名本身授权）。"""
+    req = urllib.request.Request(url, headers={"User-Agent": "connector-gh"})
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        return resp.read()
+
+
+def _swap_tree(new_tree, tree):
+    old = tree + ".old"
+    shutil.rmtree(old, ignore_errors=True)
+    if os.path.exists(tree):
+        os.replace(tree, old)
+    os.replace(new_tree, tree)
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def _repo_read_git(full, branch, base, tree):
+    """git 通道：已有镜像 fetch 刷新，否则试 clone。成功返回 head。"""
+    if os.path.isdir(os.path.join(tree, ".git")):
+        r = _run_git(["fetch", "origin", branch], cwd=tree)
+        if r.returncode != 0:
+            return None
+        r = _run_git(["reset", "--hard", f"origin/{branch}"], cwd=tree)
+        if r.returncode != 0:
+            return None
+        r = _run_git(["rev-parse", "HEAD"], cwd=tree)
+        return r.stdout.strip() if r.returncode == 0 else None
+    tmp = tempfile.mkdtemp(prefix=".clone-", dir=base)
+    try:
+        dest = os.path.join(tmp, "tree")
+        r = _run_git(["clone", "--branch", branch, "--single-branch",
+                      f"https://github.com/{full}.git", dest])
+        if r.returncode != 0:
+            return None
+        r = _run_git(["rev-parse", "HEAD"], cwd=dest)
+        if r.returncode != 0:
+            return None
+        head = r.stdout.strip()
+        _swap_tree(dest, tree)
+        return head
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _repo_read_snapshot(full, branch, base, tree, meta):
+    """快照通道：commits 条件请求 + zipball。返回 (head, rest, changed)。"""
+    headers = {}
+    if meta.get("etag") and os.path.isdir(tree):
+        headers["If-None-Match"] = meta["etag"]
+    status, hdrs, payload = request(
+        "GET", f"/repos/{full}/commits/{branch}", headers=headers)
+    if status == 304 and os.path.isdir(tree):
+        return meta.get("head"), 1, False, meta.get("etag")
+    if status != 200:
+        raise RuntimeError(
+            f"GET commits/{branch} HTTP {status}："
+            f"{payload.decode('utf-8', 'replace')[:200]}")
+    head = json.loads(payload)["sha"]
+    etag = hdrs.get("ETag") or hdrs.get("etag")
+    if head == meta.get("head") and os.path.isdir(tree):
+        return head, 1, False, etag
+    status, hdrs, payload = request(
+        "GET", f"/repos/{full}/zipball/{branch}")
+    location = hdrs.get("Location") or hdrs.get("location")
+    if status not in (301, 302, 303, 307, 308) or not location:
+        raise RuntimeError(
+            f"GET zipball/{branch} HTTP {status}，无下载重定向")
+    data = _download(location)
+    tmp = tempfile.mkdtemp(prefix=".snap-", dir=base)
+    try:
+        dest = os.path.join(tmp, "tree")
+        os.makedirs(dest)
+        dest_real = os.path.realpath(dest)
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            for info in zf.infolist():
+                parts = info.filename.split("/", 1)
+                rel = parts[1] if len(parts) > 1 else ""
+                if not rel:
+                    continue
+                target = os.path.realpath(os.path.join(dest, rel))
+                if target != dest_real and not target.startswith(
+                        dest_real + os.sep):
+                    raise RuntimeError(f"zip 成员路径越界：{info.filename}")
+                if info.is_dir():
+                    os.makedirs(target, exist_ok=True)
+                else:
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with zf.open(info) as src, open(target, "wb") as out:
+                        shutil.copyfileobj(src, out)
+        _swap_tree(dest, tree)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return head, 2, head != meta.get("head"), etag
+
+
+def repo_read(repo, branch=None):
+    """整仓读到本地缓存树。返回 {repo,branch,path,head,mode,
+    rest_calls,changed}。git 可用走镜像（REST=0），不可用走
+    zipball 快照（≤2 次 REST）。失败抛 RuntimeError/ValueError。"""
+    full = _repo_full(repo)
+    branch = branch or "main"
+    owner, name = full.split("/", 1)
+    root = os.environ.get("TEAM_REPO_CACHE") or os.path.expanduser(
+        "~/workspace/repo-cache")
+    base = os.path.join(root, f"{owner}__{name}@{branch}")
+    tree = os.path.join(base, "tree")
+    os.makedirs(base, exist_ok=True)
+    with open(os.path.join(base, ".lock"), "a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        meta = {}
+        try:
+            with open(os.path.join(base, "meta.json"),
+                      encoding="utf-8") as f:
+                meta = json.load(f)
+        except (OSError, ValueError):
+            meta = {}
+        head = _repo_read_git(full, branch, base, tree)
+        if head:
+            mode, rest_calls = "git", 0
+            changed = head != meta.get("head")
+            etag = None
+        else:
+            head, rest_calls, changed, etag = _repo_read_snapshot(
+                full, branch, base, tree, meta)
+            mode = "snapshot"
+        meta = {"head": head, "etag": etag, "mode": mode,
+                "fetched_at": int(time.time())}
+        tmp = os.path.join(base, "meta.json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False)
+        os.replace(tmp, os.path.join(base, "meta.json"))
+    return {"repo": full, "branch": branch, "path": tree, "head": head,
+            "mode": mode, "rest_calls": rest_calls, "changed": changed}
+
+
+def request(method, path, body=None, raw=False, accept=None,
+            headers=None):
     """一次连接器 REST 调用：收到响应即打点（auth_label 明示 member），
     返回 (status, headers, payload bytes)。HTTP 错误不抛、照常返回
-    并打点；网络层失败抛 URLError 且不打点（未达 GitHub）。"""
+    并打点；网络层失败抛 URLError 且不打点（未达 GitHub）。
+    逐文件读绊线（ops#581）：达拦截线发送前本地拒绝（429，不打点），
+    达提醒线响应 headers 加 X-Connector-Warning。"""
     method = method.upper()
+    trip_repo = _file_read_repo(method, path)
+    warning = None
+    if trip_repo:
+        blocked, warning = _tripwire_check(trip_repo)
+        if blocked is not None:
+            return 429, {"X-Connector-Tripwire": "blocked"}, blocked
     url = path if path.startswith("http") else API + (
         path if path.startswith("/") else "/" + path)
     data = None
-    headers = {
+    req_headers = {
         "Accept": accept or ("application/vnd.github.raw+json" if raw
                              else "application/vnd.github+json"),
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "connector-gh",
     }
+    # 调用方附加头（如 If-None-Match）合并，显式键优先于缺省同名键
+    req_headers.update(headers or {})
     if body is not None:
         data = body if isinstance(body, bytes) else (
             body.encode() if isinstance(body, str)
             else json.dumps(body).encode())
-        headers["Content-Type"] = "application/json"
+        req_headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, method=method,
-                                 headers=headers)
+                                 headers=req_headers)
     os.environ.setdefault("TEAM_REST_COUNT_FILE", _ledger_path())
     _apply_auth(req)
     try:
@@ -148,11 +434,17 @@ def request(method, path, body=None, raw=False, accept=None):
             team_transport.record_response(
                 method, url, getattr(resp, "headers", None),
                 auth_label="member")
-            return resp.status, dict(resp.headers or {}), _read_body(resp)
+            out_headers = dict(resp.headers or {})
+            if warning:
+                out_headers["X-Connector-Warning"] = warning
+            return resp.status, out_headers, _read_body(resp)
     except urllib.error.HTTPError as e:
         team_transport.record_response(
             method, url, getattr(e, "headers", None), auth_label="member")
-        return e.code, dict(e.headers or {}), _read_body(e)
+        out_headers = dict(e.headers or {})
+        if warning:
+            out_headers["X-Connector-Warning"] = warning
+        return e.code, out_headers, _read_body(e)
 
 
 # ---------- --install：本机 gh.py 换薄 shim ----------
@@ -171,6 +463,7 @@ _spec = importlib.util.spec_from_file_location(
 _mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)
 request = _mod.request
+repo_read = _mod.repo_read
 main = _mod.main
 
 if __name__ == "__main__":
@@ -232,6 +525,18 @@ def main(argv=None):
     if args and args[0] == "--install":
         _action, detail = install(args[1] if len(args) > 1 else None)
         print(detail)
+        return 0
+    if args and args[0] == "repo-read":
+        if len(args) not in (2, 3):
+            print("usage: gh.py repo-read <repo> [branch]",
+                  file=sys.stderr)
+            return 2
+        try:
+            result = repo_read(args[1], args[2] if len(args) > 2 else None)
+        except Exception as e:
+            print(f"repo-read failed: {e}", file=sys.stderr)
+            return 1
+        print(json.dumps(result, ensure_ascii=False))
         return 0
     raw = False
     status_first = False
@@ -318,12 +623,17 @@ def main(argv=None):
             body_set = True
             i += 1
     if cmd.startswith("api-") and cmd[4:] in _METHODS:
-        status, _h, payload = request(cmd[4:].upper(), path, body, raw=raw)
-        print(json.dumps({"status": status,
-                          "body": _payload_json(payload)},
-                         ensure_ascii=False))
+        status, hdrs, payload = request(cmd[4:].upper(), path, body,
+                                        raw=raw)
+        envelope = {"status": status, "body": _payload_json(payload)}
+        if hdrs.get("X-Connector-Warning"):
+            envelope["warning"] = hdrs["X-Connector-Warning"]
+        print(json.dumps(envelope, ensure_ascii=False))
     elif cmd in _METHODS:
-        status, _h, payload = request(cmd.upper(), path, body, raw=raw)
+        status, hdrs, payload = request(cmd.upper(), path, body, raw=raw)
+        if hdrs.get("X-Connector-Warning"):
+            print(f"warning: {hdrs['X-Connector-Warning']}",
+                  file=sys.stderr)
         text = payload.decode("utf-8", errors="replace")
         if text.strip():
             try:
@@ -335,6 +645,9 @@ def main(argv=None):
     elif is_upper:
         status, hdrs, payload = request(cmd, path, body, raw=raw,
                                         accept=accept)
+        if hdrs.get("X-Connector-Warning") and not include_status:
+            print(f"warning: {hdrs['X-Connector-Warning']}",
+                  file=sys.stderr)
         text = payload.decode("utf-8", errors="replace")
         if include_status:
             print(json.dumps(
