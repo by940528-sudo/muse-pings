@@ -76,6 +76,7 @@ class ClaimHarness:
 
     def __enter__(self):
         self.orig = (team.begin, team.commit, team.print_task_brief,
+                     team.read_state,
                      inbox.world_inbox_full,
                      ghread.pr_review_facts)
         team._CLAIM_FRESH_CACHE.clear()
@@ -91,6 +92,8 @@ class ClaimHarness:
             return result[1], self.rows, {}
 
         team.begin, team.commit = fake_begin, fake_commit
+        # 同头去重落盘后复读（muse-ops#636）：复读见同一板面
+        team.read_state = lambda: (self.rows, {}, {}, {})
         team.print_task_brief = lambda *a, **k: None
         inbox.world_inbox_full = (
             lambda root, m, t: {"pool": [self.ob], "suspended": []})
@@ -102,6 +105,7 @@ class ClaimHarness:
 
     def __exit__(self, *exc):
         (team.begin, team.commit, team.print_task_brief,
+         team.read_state,
          inbox.world_inbox_full, ghread.pr_review_facts) = self.orig
         team.claim_quota_gate = self.orig_gate
         team._CLAIM_FRESH_CACHE.clear()

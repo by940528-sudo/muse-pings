@@ -61,7 +61,7 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小�
 DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v105"  # v105＝by940528-sudo/muse-ops#615 板行 4352 R7 收口（静默阈值 1.5 小时、巡查并入文员轮、判据清单终版；原 v104 与 main 板行 4475 件撞号、同步 main 解冲突顺延 v105；沿革在 git 历史）
+TEAM_VER = "v106"  # v106＝by940528-sudo/muse-ops#636 板行 4545 派生评审同头双认领机械去重（落盘后复读让位＋派生 claim 撞号禁 bump）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -560,7 +560,15 @@ def commit(fn, message, retries=5):
             ok, status, detail = api_cas_write(
                 row_path(row["id"]), teamlib.dump_row(row), message, expect)
             if (not ok and expect is None and status in (422, 409)
-                    and len(writes) == 1):
+                    and len(writes) == 1
+                    and not (row.get("src") or "").startswith(
+                        "derive-")):
+                # 派生 claim 新建行（src=derive-*）撞号禁止 bump
+                # 跳过重读（板行 4544 裁决／muse-ops#636 判据 b）：
+                # bump 不整笔重读、contention 检查不重跑，正是同头
+                # 双认领的成因之一；此类撞号走下方整笔重读重算，
+                # fn 对新快照重跑 contention（同 ref 他人 doing
+                # 明示行号拒绝），落盘后再由同头复读兜底。
                 # 新建行号被并发 add 抢先（评审第四节便宜事 3）：只把该行
                 # id 改为当前最大值+1 重试创建，不整笔重读全表——抢号是
                 # add 最高频的冲突形态，整笔重读要再付一遍读路成本。
@@ -2875,6 +2883,63 @@ def _second_review_obligation(me, ref, t):
         return None
 
 
+def _same_head_yield_check(me, r, t):
+    """claim 落盘后同头复读让位（板行 4544 裁决／
+    by940528-sudo/muse-ops#636 判据 a）：派生评审 claim 的
+    contention 只对 commit 读入快照判、CAS 只锁所写行文件，
+    并发双 claim 各写不同 board/<id>.tsv 互不冲突。落盘后
+    复读全板（read_state 重新 fetch），同 obligation＋head
+    未 done 行有更早 claimed_at 者（teamlib.
+    same_head_earlier_review 唯一判据）即自撤让位：本行
+    done、meta 记 yield_to 正审行号，明示 ContentionError，
+    不发 verdict、不合入。无 obligation/head 的行零成本
+    跳过；复读失败 fail-closed 报错（行已落盘但去重未核，
+    不许凭未核状态发 verdict，重 claim 本行即重核）。"""
+    meta = teamlib.parse_meta((r or {}).get("meta") or "")
+    if not (meta.get("obligation") and meta.get("obligation_head")):
+        return
+    if not teamlib.is_review_row(r or {}):
+        return
+    try:
+        rows_now, _st, _sh, _mt = read_state()
+    except Exception as e:
+        raise BusinessError(
+            f"#{r['id']} 已认领落盘，但同头去重复读全板失败"
+            f"（{e}）：去重未核实，不发 verdict；稍后重 claim "
+            f"本行重核（muse-ops#636）")
+    winner = teamlib.same_head_earlier_review(rows_now, r)
+    if winner is None:
+        return
+
+    def yield_fn(rows, stamps, shas):
+        stamps[me] = t
+        by_id = {x["id"]: x for x in rows}
+        mine = by_id.get(r["id"])
+        if mine is None or mine["owner"] != me \
+                or mine["state"] == "done":
+            return [], mine
+        mine["state"] = "done"
+        mine["lease_until"] = 0
+        mine["holder"] = ""
+        mine["updated"] = t
+        _m = teamlib.parse_meta(mine.get("meta") or "")
+        _m["yield_to"] = str(winner["id"])
+        _m["yield_at"] = str(t)
+        mine["meta"] = teamlib.fmt_meta(_m)
+        mine["next"] = (f"同头双认领让位正审板行 {winner['id']}"
+                        "（先落痕者得），不发 verdict")
+        return writes_of(rows, shas, {mine["id"]}), mine
+
+    commit(yield_fn, f"team claim yield #{r['id']} to "
+                     f"#{winner['id']} by {me} (same-head dedup)")
+    raise ContentionError(
+        f"{r.get('ref') or ''} 同头评审已被 {winner['owner']} "
+        f"先认领（正审板行 {winner['id']}，同 obligation＋head）："
+        f"本行 #{r['id']} 已让位 done（meta yield_to="
+        f"{winner['id']}），未认领、不发 verdict"
+        "（先落痕者得，muse-ops#636）")
+
+
 def cmd_claim(me, tid, takeover=False, close_broadcast=False):
     t = begin(me)
     # 确认复核硬拒预判（板行 3312）：池中第二审行按板行号
@@ -2987,9 +3052,16 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
             # 2705）：重 claim 本人 doing 只确认持有/清标记，不续
             # lease_until；续期靠分支推送、team note、dispatch 标记。
             r["holder"] = my_holder(me)
+            _prev_updated = r.get("updated")
             r["updated"] = t
             _m = teamlib.parse_meta(r.get("meta") or "")
             _dirty = "dispatched" in _m
+            if _m.get("obligation") and not _m.get("claimed_at"):
+                # 存量 doing 行补 claimed_at（以原 updated 近似
+                # 原认领时刻），同头去重排序不以续办时刻冒充
+                # 后认领（muse-ops#636）。
+                _m["claimed_at"] = str(_prev_updated or t)
+                _dirty = True
             if _contract_decider and not _m.get("decider"):
                 _m["decider"] = _contract_decider  # 物化标识自愈
                 _dirty = True
@@ -3069,6 +3141,13 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
             _dirty = any(k in _m for k in
                          teamlib.PROGRESS_META_KEYS) or _dirty
             teamlib.clear_progress_meta(_m)
+        if _m.get("obligation") and (was_pool
+                                     or not _m.get("claimed_at")):
+            # 同头去重排序键落痕（muse-ops#636）：带义务 id 的
+            # 行新认领记 claimed_at（池行覆盖上一手残留），
+            # 落盘后复读按先落痕者得判正审。
+            _m["claimed_at"] = str(t)
+            _dirty = True
         if _dirty:  # 新认领起算，清上一手的残留派单标记
             _m.pop("dispatched", None)
         for _k in ("hold", "hold_by", "hold_at", "hold_ref"):
@@ -3085,6 +3164,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
         if _batch_reserved:
             batch_release_on_claim_failure(me, tid, _batch)
         raise
+    _same_head_yield_check(me, r, t)
     # lease_until=<epoch> 机读令牌保留（防消费方解析断裂），后附人读 JST
     print(f"claimed #{r['id']} gen={r['gen']} lease_until={r['lease_until']} "
           f"（租约至 {fmt_jst(r['lease_until'], '%m-%d %H:%M')} JST）"
@@ -3328,7 +3408,7 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
             _bb = teamlib.broadcast_claim_block(r, close_broadcast)
             if _bb:
                 raise BusinessError(_bb)
-        def _stamp_obligation(r):
+        def _stamp_obligation(r, claimed_fallback=None):
             # 既有行经 ref 认领同样记义务 id＋head（板行
             # 3566）：done 后只挡同头义务；decide 不记 head。
             _m = teamlib.parse_meta(r.get("meta") or "")
@@ -3336,7 +3416,8 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
                 _m["obligation"] = ob.get("id") or ""
                 if ob.get("head_sha"):
                     _m["obligation_head"] = ob.get("head_sha") or ""
-                _m.setdefault("claimed_at", str(t))
+                _m.setdefault("claimed_at",
+                              str(claimed_fallback or t))
             if ob.get("origin"):
                 # origin/design 出处随义务带入行面（裁定细则
                 # 2），开工简报 print_task_brief 端出先读；
@@ -3359,7 +3440,10 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
                 if dblock:
                     raise BusinessError(dblock)
             _materialize_decider(r)
-            _stamp_obligation(r)
+            # 本人行续办：claimed_at 缺失时以行 updated 近似原
+            # 认领时刻，不以续办时刻冒充后认领（同头去重排序，
+            # muse-ops#636）。
+            _stamp_obligation(r, claimed_fallback=r.get("updated"))
             r["state"] = "doing"
             r["lease_until"] = t + LEASE
             r["updated"] = t
@@ -3504,6 +3588,7 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
         if _batch_reserved:
             batch_release_on_claim_failure(me, _batch_tid, _batch)
         raise
+    _same_head_yield_check(me, r, t)
     print(f"claimed #{r['id']} gen={r['gen']} "
           f"lease_until={r['lease_until']} "
           f"（租约至 {fmt_jst(r['lease_until'], '%m-%d %H:%M')} JST）"

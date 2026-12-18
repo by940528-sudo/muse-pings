@@ -371,6 +371,59 @@ def is_second_review_row(row):
     return leading_mark_core(row.get("title") or "") in SECOND_REVIEW_CORES
 
 
+def _claimed_at(row):
+    """认领落痕时刻（meta claimed_at）；缺失回退行 updated，
+    都没有返回 0。先落痕者得的排序键只认此一处。"""
+    meta = parse_meta((row or {}).get("meta") or "")
+    for v in (meta.get("claimed_at"), (row or {}).get("updated")):
+        try:
+            n = int(float(v))
+        except (TypeError, ValueError):
+            continue
+        if n > 0:
+            return n
+    return 0
+
+
+def same_head_earlier_review(rows, mine):
+    """派生评审同头双认领去重判据（唯一正本，板行 4544 裁决／
+    by940528-sudo/muse-ops#636）：meta obligation＋
+    obligation_head 相同、审查类相同（二审/复核类与一审类
+    不互去重——二审 obligation id 本就不同，此处再按类隔开
+    防同 id 误伤并行二审）、未 done、已被认领（owner 非
+    pool）的他行中，claimed_at 更早者（同刻行号小者）为
+    正审；mine 是后认领者时返回正审行，否则 None。本行无
+    obligation/head（存量手工行）不判同、不去重。"""
+    meta = parse_meta((mine or {}).get("meta") or "")
+    ob_id = meta.get("obligation") or ""
+    head = meta.get("obligation_head") or ""
+    if not ob_id or not head or not is_review_row(mine or {}):
+        return None
+    my_key = (_claimed_at(mine), (mine or {}).get("id") or 0)
+    my_second = is_second_review_row(mine or {})
+    winners = []
+    for r in rows or ():
+        if r.get("id") == (mine or {}).get("id"):
+            continue
+        if r.get("state") == "done" or r.get("owner") in ("", "pool"):
+            continue
+        if not is_review_row(r):
+            continue
+        if is_second_review_row(r) != my_second:
+            continue
+        m = parse_meta(r.get("meta") or "")
+        if (m.get("obligation") or "") != ob_id:
+            continue
+        if (m.get("obligation_head") or "") != head:
+            continue
+        if (_claimed_at(r), r.get("id") or 0) < my_key:
+            winners.append(r)
+    if not winners:
+        return None
+    winners.sort(key=lambda r: (_claimed_at(r), r.get("id") or 0))
+    return winners[0]
+
+
 # add/retype 造行入口守卫（板行 3117）：kind=review（或 kind 空但标题
 # 呈审查行形态）的行标题含第二审语义、却没被 is_second_review_row
 # 认出时当场提示——这类行落板后 derive 不认第二审，首审 approve 会
