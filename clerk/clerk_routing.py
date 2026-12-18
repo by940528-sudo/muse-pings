@@ -25,7 +25,7 @@ from clerk_predicates import (  # noqa: E402
     PREFIX, MECH_RE, has_command, cross_ref_lint,
     log, _members, parse_machine_line, parse_signer,
     parse_stamp, load_stamps, thread_ref, load_board,
-    event_authorized, is_review_row, TRANSFER_DIR, _pr_closed_now,
+    event_authorized, TRANSFER_DIR, _pr_closed_now,
 )
 from clerk_actions import (  # noqa: E402
     emit_rest_counts, _prev_full_scan_at, full_scan_succeeded, noop, needs_human, board_view_action,
@@ -244,7 +244,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                     or (r.get("kind") == "check"
                         and (r.get("src") or "").endswith(":machine-line")))]
         review = [r for r in rows if r["ref"] == ref and r["state"] != "done"
-                  and is_review_row(r)]
+                  and teamlib.is_review_row(r)]
         if not ml["valid"]:
             reason = "缺审查者" if not ml["reviewer"] else "审查者与执行人相同"
             if fix:

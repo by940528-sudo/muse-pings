@@ -750,15 +750,8 @@ def human_done_entries(facts, board):
     if board is not None:
         present = True
         for r in board or []:
-            raw = _row_meta(r).get("human_done")
-            if not raw:
-                continue
-            try:
-                parsed = json.loads(raw)
-            except (ValueError, TypeError):
-                continue
-            if isinstance(parsed, list):
-                entries += [e for e in parsed if isinstance(e, dict)]
+            entries += teamlib.human_done_entries_from_meta(
+                _row_meta(r))
     return entries, present
 
 
@@ -1035,6 +1028,23 @@ def _ob(kind, target_type, target, created, assignee=None, pool=False,
             "suspended": suspended, "suspend_reason": suspend_reason,
             "head_sha": head or "",
             "head_pushed_at": parse_time(head_pushed_at)}
+
+
+def second_review_obligation(obligations, ref):
+    """派生义务集里同 ref 的第二审义务（判据单点，ops#611 R3）：
+    team 板行号 claim 的确认复核硬拒预判用——义务事实由调用方
+    取（world 快照/本地现算，命令层 IO），「哪条算同 ref 第二审
+    义务」的选义务判读归判据层，不在 team 内局部派生。ref 归一
+    走 teamlib.normalize_ref（全称/短名/大小写同 ref）。无匹配
+    返回 None（事实缺失不凭空硬拒，确认约束只在义务在位时
+    机械执行）。"""
+    norm = teamlib.normalize_ref(ref or "")
+    for ob in obligations or ():
+        if ob.get("subtype") == "second-review" and \
+                teamlib.normalize_ref(
+                    (ob.get("target") or {}).get("ref") or "") == norm:
+            return ob
+    return None
 
 
 def claimable_by(ob, member, now=None):
@@ -2131,16 +2141,15 @@ def board_done_substantive(row):
     文员自建待判行（b-proposal 提议行、无板行检出行、origin
     检查行）未认领（ready/done）不计——否则自家 check 行挡死
     待关或冒充实质行触发；已认领（doing）说明有人接手判读，
-    计入且其未终结态挡待关，留认领者收口。src 形态与
-    clerk_predicates.is_b_proposal_row/is_norow_check_row 同形
-    内联（本模块零依赖 clerk，同 b_level_proposals 先例）。"""
+    计入且其未终结态挡待关，留认领者收口。文员自建待判行
+    检测走 teamlib.is_b_proposal_row/is_norow_check_row 单点
+    （ops#611 R3，不再同形内联）。"""
     row = row or {}
     if teamlib.is_patrol_row(row) or teamlib.is_silence_row(row):
         return False
     src = row.get("src") or ""
-    if (src.startswith("b-proposal-")
-            or (row.get("kind") == "check"
-                and re.fullmatch(r"ops-issue-norow-\d+", src))
+    if (teamlib.is_b_proposal_row(row)
+            or teamlib.is_norow_check_row(row)
             or src.startswith("origin-check:")):
         return row.get("state") == "doing"
     return True
@@ -2261,16 +2270,14 @@ def b_level_proposals(facts, contracts, board, records=None):
         # 文员 B 级提议行（src=b-proposal-<单号>，ops#438）是提议
         # 本身的待判行，不算「有人在办」的活行覆盖：否则提议行一
         # 落，后续新证据提议与采纳关单都被自己挡住。
-        if str(r.get("src") or "").startswith("b-proposal-"):
+        if teamlib.is_b_proposal_row(r):
             continue
         # 文员无板行检出行未认领（ready）同理不算活行覆盖
-        # （PR #195 审查 F1，判据正本 clerk_predicates.
-        # is_norow_check_row，本模块零依赖内联同形）：检出行
-        # 首扫即落，算覆盖则 B 级提议永不生成；已认领（doing）
-        # 有人接手判读，照常挡。
-        if (r.get("state") == "ready" and r.get("kind") == "check"
-                and re.fullmatch(r"ops-issue-norow-\d+",
-                                 str(r.get("src") or ""))):
+        # （PR #195 审查 F1，判据单点 teamlib.is_norow_check_row，
+        # ops#611 R3）：检出行首扫即落，算覆盖则 B 级提议永不
+        # 生成；已认领（doing）有人接手判读，照常挡。
+        if r.get("state") == "ready" and \
+                teamlib.is_norow_check_row(r):
             continue
         if r.get("state") in ("ready", "doing", "open", "claimed"):
             for v in (r.get("ref"), r.get("wo")):

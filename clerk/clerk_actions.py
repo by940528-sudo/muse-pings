@@ -23,14 +23,13 @@ import worldbuild as _worldbuild  # noqa: E402 合同解析唯一实现
 from clerk_predicates import (  # noqa: E402
     PREFIX, MECH_RE, clean_body, find_command,
     has_command, parse_verdict, log, jst,
-    B_PROPOSAL_SRC_PREFIX, is_b_proposal_row, is_norow_check_row,
     _members, parse_machine_line,
     parse_signer, fmt_duration, parse_ask, parse_blocked,
-    thread_ref, _round_src_key, event_authorized, is_review_row,
+    thread_ref, _round_src_key, event_authorized,
     _needs_human_src, _src_already_built, _handoff_srcs, parse_command_signer,
     _cmd_src_key, _cmd_seen, _with_cmd_src, _signer_rows,
-    _cmd_rest, _human_done_entries, _epoch, parse_ask_row,
-    SCAN_CYCLE_SEC, _is_silence_row, _silence_ask_row, _silence_esc_row,
+    _cmd_rest, _epoch, parse_ask_row,
+    SCAN_CYCLE_SEC, _silence_ask_row, _silence_esc_row,
     SILENCE_REF, _silence_threshold, _branch_pushed_from_xrepo, TRANSFER_DIR,
     TRANSFER_TTL_SEC, TRANSFER_KEEP, parse_transfer_name, SLASH_SCAN_WINDOW_SEC,
     _comment_epoch, BOOKKEEP_PER_RUN, XREPO_REPOS,
@@ -300,7 +299,7 @@ def pr_decide_parties(ref, rows, archived_rows=(), extra=()):
     for r in list(rows or []) + list(archived_rows or []):
         if teamlib.normalize_ref(r.get("ref") or "") != ref:
             continue
-        if not is_review_row(r):
+        if not teamlib.is_review_row(r):
             continue
         owner = r.get("owner") or ""
         if owner and owner != "pool" \
@@ -407,7 +406,7 @@ def plan_round(ev, rows, now, stamps=None):
         return [noop(f"/round 未署名 [代号]，无法记经手，不执行（#{n}）")]
     ref = thread_ref(ev)
     row = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
-                and is_review_row(r)), None)
+                and teamlib.is_review_row(r)), None)
     if row is None:
         return [noop(f"板上无 PR #{n} 的待审行，/round 无计数器可加")]
     meta = teamlib.parse_meta(row.get("meta", ""))
@@ -480,7 +479,7 @@ def plan_verdict(ev, rows, now, stamps):
         return [noop(f"/verdict 未署名 [代号]，无法核对审查者身份，不执行（#{n}）")]
     ref = thread_ref(ev)
     row = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
-                and is_review_row(r)), None)
+                and teamlib.is_review_row(r)), None)
     if row is None:
         # 派生单轨：verdict 评论本身即事实，derive 据头绑定派生
         # rework（打回进作者收件箱）/merge-ready（通过进审查者
@@ -848,7 +847,7 @@ def plan_done_human(ev, rows, now, stamps=None):
     for r in rows:
         if r["ref"] != ref:
             continue
-        for e in _human_done_entries(teamlib.parse_meta(r.get("meta", ""))):
+        for e in teamlib.human_done_entries_from_meta(teamlib.parse_meta(r.get("meta", ""))):
             if src_key and e.get("src") == src_key:
                 return [noop(f"/done 来源评论已落痕（行 {r['id']} "
                              f"meta.human_done src={src_key}），不再落痕")]
@@ -865,7 +864,7 @@ def plan_done_human(ev, rows, now, stamps=None):
     if mine:
         row = mine[0]
         meta = teamlib.parse_meta(row.get("meta", ""))
-        entries = _human_done_entries(meta) + [entry]
+        entries = teamlib.human_done_entries_from_meta(meta) + [entry]
         meta["human_done"] = json.dumps(entries, ensure_ascii=False)
         return [{"kind": "done-human-row",
                  "text": f"行 #{row['id']} 落痕 human({who}:{item})（{signer}）",
@@ -972,7 +971,7 @@ def plan_silence(rows, now, stamps):
             continue
         mine = [r for r in live if r["owner"] == name]
         work = [r for r in mine if not r["blocked_by"]
-                and not _is_silence_row(r)]
+                and not teamlib.is_silence_row(r)]
         if work:
             row_state = ("有未阻塞行 " + "、".join(f"#{r['id']}" for r in work)
                          + " 在办")
@@ -1055,11 +1054,12 @@ def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
     branch_pushed = branch_pushed or {}
     out = []
     for r in rows:
-        if teamlib.is_held(r):
-            continue  # /hold 暂停行不回收租约（ops#302，同 team reap）
-        if r["state"] != "doing" or not r.get("lease_until") \
-                or r["lease_until"] >= now:
+        if r["state"] != "doing":
             continue
+        # /hold 暂停、租约未到期、派单保护、推送续期一律由
+        # teamlib.lease_verdict 单点判读（ops#611 R3：删动作侧
+        # held/lease 预筛复判，预筛与判据等价但两处维护必漂移；
+        # 分支事实是 dict 查表无 IO 成本，不需预筛省调用）。
         branch = r.get("branch") or ""
         pushed = branch_pushed.get(branch) if branch else None
         verdict = teamlib.lease_verdict(
@@ -1507,7 +1507,7 @@ def plan_bookkeep_scan(ev, rows, now):
                 continue
             used = None
             if is_pr:
-                live_rev = [r for r in mine if is_review_row(r)
+                live_rev = [r for r in mine if teamlib.is_review_row(r)
                             and r["state"] != "done"]
                 if live_rev:
                     used = bookkeep.rounds_of(
@@ -1613,7 +1613,7 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                 # 记来源评论）：义务已落，不另建返工行。
                 cover = next(
                     (r for r in ref_rows
-                     if r["owner"] == author and is_review_row(r)
+                     if r["owner"] == author and teamlib.is_review_row(r)
                      and f"c{cid}" in bookkeep.rounds_srcs(
                          teamlib.parse_meta(r.get("meta", "")))),
                     None)
@@ -1671,7 +1671,7 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                 cover = next(
                     (r for r in ref_rows
                      if r["owner"] == signer
-                     and r["state"] != "done" and is_review_row(r)
+                     and r["state"] != "done" and teamlib.is_review_row(r)
                      and teamlib.parse_meta(
                          r.get("meta", "")).get("head") == head7),
                     None)
@@ -1743,7 +1743,7 @@ def plan_xrepo_verdict_rows(repo, data, rows, stamps=None):
                         if a["kind"] == "row-done"}
         for r in ref_rows:
             if (r["state"] == "ready" and r["owner"] == "pool"
-                    and is_review_row(r)
+                    and teamlib.is_review_row(r)
                     and r["id"] not in already_done
                     and r["id"] not in keep_ids):
                 actions.append({
@@ -2317,7 +2317,7 @@ def plan_xrepo_reconcile(ev, rows, now, stamps=None):
                 continue
             src = r.get("src") or ""
             n = _clerk_review_src_pr(src, repo)
-            if n is not None and is_review_row(r):
+            if n is not None and teamlib.is_review_row(r):
                 if n in open_nums or n not in closed_map:
                     continue
                 if teamlib.make_ref(repo, n) != r["ref"]:
@@ -2483,7 +2483,7 @@ def plan_ops_issue_coverage(ev, rows, now):
         else:
             check_srcs = {f"ops-issue-norow-{n}",
                           f"origin-check:muse-ops#{n}",
-                          f"{B_PROPOSAL_SRC_PREFIX}{n}"}
+                          f"{teamlib.B_PROPOSAL_SRC_PREFIX}{n}"}
             archived_real = (
                 teamlib.normalize_ref(ref) in archived_refs
                 and not check_srcs & archived_srcs)
@@ -2918,9 +2918,9 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     # 收口。B 级提议生成侧 derive.b_level_proposals 同口径。
     live_refs = {r.get("ref") for r in rows
                  if r.get("state") in ("ready", "doing")
-                 and not is_b_proposal_row(r)
+                 and not teamlib.is_b_proposal_row(r)
                  and not (r.get("state") == "ready"
-                          and is_norow_check_row(r))}
+                          and teamlib.is_norow_check_row(r))}
     actions = []
     for rule, st in sorted(stats.items()):
         rate = ("无样本" if st["reject_rate"] is None
@@ -2943,7 +2943,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
                          for d in data.get("degraded") or [])
     prop_rows = {}
     for r in rows:
-        if is_b_proposal_row(r) and r.get("state") in ("ready", "doing"):
+        if teamlib.is_b_proposal_row(r) and r.get("state") in ("ready", "doing"):
             m = re.fullmatch(r"b-proposal-(\d+)", str(r.get("src")))
             if m:
                 prop_rows.setdefault(int(m.group(1)), r)
@@ -2975,7 +2975,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             "row": {"owner": "pool", "state": "ready",
                     "ref": teamlib.make_ref("muse-ops", n),
                     "kind": "check",
-                    "src": f"{B_PROPOSAL_SRC_PREFIX}{n}",
+                    "src": f"{teamlib.B_PROPOSAL_SRC_PREFIX}{n}",
                     "title": (f"[文员B级提议] ops#{n} 规则 {rule}："
                               "判关单提议采纳/驳回（/close 或 /hold）")}}
 
@@ -3180,12 +3180,6 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
 # 的直关通道；巡查 zombie_issue 落行机制已删（patrol/
 # teamquery 同步），本类不再有第二条处置通道。
 
-def _board_done_substantive(row):
-    """实质行判读转调判据单点 derive.board_done_substantive
-    （ops#574 收敛，文员侧不再自留一份）。"""
-    return _derive.board_done_substantive(row)
-
-
 def plan_board_done_close(ev, rows, now, planned=()):
     """板行全终结直关（ops#559＋ops#574）：待关判据走唯一正本
     derive.pending_close_verdicts——全仓 open issue 名下实质
@@ -3215,7 +3209,7 @@ def plan_board_done_close(ev, rows, now, planned=()):
     动作：同单已计划关单不
     重复；本轮新落实质行/更新行回活态的单本轮不关（新义务
     已产生，下轮按新板面重判），机制行落行不挡（同
-    _board_done_substantive 口径）。评论 key 幂等（iolive
+    derive.board_done_substantive 口径）。评论 key 幂等（iolive
     发前查标记），关单走 iolive close_issue 真投递。"""
     snap = ev.get("xrepo") or {}
     if not snap:
@@ -3245,7 +3239,7 @@ def plan_board_done_close(ev, rows, now, planned=()):
     planned_live_refs = set()
     for a in planned or ():
         new_row = a.get("row") or {}
-        if new_row.get("ref") and _board_done_substantive(
+        if new_row.get("ref") and _derive.board_done_substantive(
                 dict(new_row, state=new_row.get("state") or "ready")):
             planned_live_refs.add(
                 teamlib.normalize_ref(new_row["ref"]))

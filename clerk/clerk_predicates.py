@@ -182,33 +182,9 @@ def jst(ts):
 # 审催行；存量行收尾、销重与对账其余职责保留。
 
 
-B_PROPOSAL_SRC_PREFIX = "b-proposal-"
-
-
-def is_b_proposal_row(row):
-    """文员 B 级提议行（ops#438）：src=b-proposal-<ops 单号>、kind=check、
-    pool 待判。它是提议本身的义务载体，不算「有人在办」的活行覆盖——
-    活行判据（提议生成／采纳关单）一律排除它，否则
-    提议行一落就把后续提议与采纳关单挡死。"""
-    return str((row or {}).get("src") or "").startswith(
-        B_PROPOSAL_SRC_PREFIX)
-
-
-NOROW_SRC_RE = re.compile(r"ops-issue-norow-(\d+)")
-
-
-def is_norow_check_row(row):
-    """文员无板行检出行（ops#84 B，by940528-sudo/muse-ops#526
-    板行 3780）：src=ops-issue-norow-<ops 单号>、kind=check。
-    它是「尚无真行」的检出标记本身，不是真行、也不算有人在办：
-    未认领（ready）时活行覆盖判据须排除它，否则检出行首扫即落、
-    A 级证据后全真被自家 check 行挡死、且自销只在真行/关单/
-    豁免时触发而互锁（PR #195 审查 F1）；已认领（doing）说明
-    有人接手判读，照常算活行挡关单，留认领者收口。"""
-    row = row or {}
-    return (row.get("kind") == "check"
-            and NOROW_SRC_RE.fullmatch(str(row.get("src") or ""))
-            is not None)
+# B 级提议行/无板行检出行同种检测单点在 teamlib
+# （is_b_proposal_row/is_norow_check_row，ops#611 R3）：derive
+# 待关/B 级判据与文员动作判据共用，本模块不再留一份。
 
 
 # ---------- 额度线函数（收敛稿 §1 软档，用户 2026-12-10 02:45 JST 补充） ----------
@@ -415,19 +391,11 @@ def event_authorized(ev):
 
 # ---------- 动作规划（纯函数：事件 + 板行快照 -> 计划动作；不写任何东西） ----------
 
-REVIEW_TITLE_MARKS = ("[审]", "[审查]", "[审合]", "[一审]", "[二审]",
-                      "[复审]", "[合入]")
-
-
-def is_review_row(row):
-    """待审行判定：kind=review 优先（列是状态机正本，评审 P1-10）；
-    旧行无 kind 时回退标题标记（[审]/[审查]/[审合]/[一审]/[二审]/
-    [复审]/[合入]，
-    或以“审 ”开头的标题）。链位由 meta chain 决定，标题只作旧行回退。"""
-    if row.get("kind"):
-        return row["kind"] == "review"
-    title = row.get("title") or ""
-    return any(m in title for m in REVIEW_TITLE_MARKS) or title.startswith("审 ")
+# 待审行判定单点 teamlib.is_review_row（ops#611 R3）：kind=review
+# 优先、无 kind 回退标题首标记核心词（leading_mark_core）。原
+# 本模块另有一份标题子串标记版（[审] 等任意位置命中、"审 " 前缀），
+# 与 teamlib 首标记口径互相矛盾（正文提及 [审] 误认审查行、
+# "审查：" 裸标记漏认），删之以 teamlib 单点为准。
 
 
 def _needs_human_src(ev, tag, signer):
@@ -527,15 +495,6 @@ def _cmd_rest(body, name):
     return " ".join(rest.lstrip("｜| ").split())
 
 
-def _human_done_entries(meta):
-    try:
-        parsed = json.loads(meta.get("human_done") or "[]")
-    except (ValueError, TypeError):
-        return []
-    return [e for e in parsed if isinstance(e, dict)] \
-        if isinstance(parsed, list) else []
-
-
 # ---------- 第 3 步：定时扫描（老化／静默检出） ----------
 
 ASK_ROW_RE = re.compile(r"^\[问\]\s*(.+?)\s*｜\s*默认：(.+?)\s*｜\s*期限：\S+（至 (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) JST）")
@@ -591,12 +550,10 @@ def parse_ask_row(row):
 SCAN_CYCLE_SEC = teamlib.SCAN_CYCLE_SEC  # 定时扫描周期；/ask 两轮无应答 = 已问行龄 >= 2 个周期
 
 
-def _is_silence_row(r):
-    """静默类行（不算成员的「未阻塞活行」）：kind=silence 优先，
-    旧行无 kind 时回退标题含「静默」。"""
-    if r.get("kind"):
-        return r["kind"] == "silence"
-    return "静默" in r["title"]
+# 静默行判定单点 teamlib.is_silence_row（ops#611 R3）：kind=silence
+# 或 src=clerk-silence*，不靠标题含「静默」猜（原 _is_silence_row
+# 标题回退与 teamlib 口径矛盾，标题含静默的实质行会被误豁免
+# 静默检出的未阻塞活行判读，删之以单点为准）。
 
 
 def _silence_ask_row(mine):
@@ -737,7 +694,7 @@ def _xrepo_expected_reviewer(ref_rows, author):
     除外）的 /verdict 都算数，与 plan_verdict 只认行 owner 的
     本仓口径互补（池行 verdict 在本仓事件路因署名非 pool 而
     noop，ops#197）。"""
-    cands = [r for r in ref_rows if is_review_row(r)
+    cands = [r for r in ref_rows if teamlib.is_review_row(r)
              and r["owner"] not in ("pool", author)]
     if not cands:
         return None
@@ -892,7 +849,7 @@ def _pool_review_covers_head(row, head7, head_ts, verdict_ts):
     derive 档替代复审行被抑制不落板，销池行即孤儿销行、PR 无在
     审行。旧头池行（标题指旧头、更新早于新头）不算覆盖。"""
     if (row.get("owner") != "pool" or row.get("state") != "ready"
-            or not is_review_row(row)):
+            or not teamlib.is_review_row(row)):
         return False
     if teamlib.parse_meta(row.get("meta", "")).get("head") == head7:
         return True
