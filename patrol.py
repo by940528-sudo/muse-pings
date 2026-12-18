@@ -40,8 +40,9 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
 3271）：同轮读 stamps 分支近 26h 戳史，wholeskip 唯一判据检出
 同人 24h 内整跳头条 ≥3 次，--emit-row 时自动落 kind=check 行
 给本人（owner=本人、src=patrol-wholeskip）核 cron schedule 与
-恒定间隔（其余 15m/bai0 45m）一致并读回，带冷却防刷（未 done 不
-重落、done 后 24h 内不再落）。检出结果进收件箱 whole_skip 段
+恒定间隔（其余 15m/bai0 45m）一致并读回，按成员＋缺戳段身份
+去重（未 done 不重落；done 核销段不重报，未核销新段 ≥3 才落
+新行且只报新段，by940528-sudo/muse-ops#560 板行 4061 裁定）。检出结果进收件箱 whole_skip 段
 并打印机读行 `patrol_wholeskip ...`；stamps 读不到记 error
 披露、不当干净也不假报检出（不单独触发池巡查行，避免本地
 非 git 根目录误唤醒；Actions 先 fetch stamps 分支保证可读）。

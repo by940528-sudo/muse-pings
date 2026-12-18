@@ -3,8 +3,9 @@
 by940528-sudo/muse-ops#310 板行 3271）。
 
 构造样本验收：档位整数倍间隔检出为整跳、不规则间隔不误报、
-同人 24h 内 ≥3 次才落行、未 done 不重落、done 后冷却防刷、
-冷却过后仍检出再落。判定口径不变（整跳仍计头条）。
+同人 24h 内 ≥3 次才落行、未 done 不重落、done 核销后同段
+（含归档后）不重落、未核销新段 ≥3 才落且只报新段、存量
+wholeskip_last 锚抑制。判定口径不变（整跳仍计头条）。
 用法：python3 clerk/tests/wholeskip_test.py [-v]"""
 import os
 import sys
@@ -32,6 +33,37 @@ def stamps(gaps_min, interval=15, end=NOW):
                                   if i else None),
                     "next_interval_min": interval})
     return out
+
+
+def hit(epoch):
+    return {"epoch": epoch, "gap_sec": 45 * 60,
+            "prev_interval_min": 15, "delay_sec": 30 * 60,
+            "whole_skip": True, "gap_multiple": 3,
+            "headline": True}
+
+
+def write_row(directory, row):
+    with open(os.path.join(directory, f"{row['id']}.tsv"),
+              "w", encoding="utf-8") as f:
+        f.write(teamlib.dump_row(row))
+
+
+def done_row(rid, member, epochs, updated, legacy=False,
+             cancelled=False):
+    meta = {"wholeskip_count": len(epochs),
+            "wholeskip_last": epochs[-1],
+            "wholeskip_window_h": 24}
+    if not legacy:
+        meta["wholeskip_hits"] = ",".join(str(e) for e in epochs)
+    if cancelled:
+        meta["cancelled_by"] = member
+    return {"id": rid, "owner": member, "state": "done",
+            "blocked_by": [], "lease_until": 0, "gen": 2,
+            "ref": "ops#310", "title": "[整跳催改] 已核销",
+            "updated": updated, "kind": "check",
+            "src": "patrol-wholeskip", "due": 0, "holder": "",
+            "meta": teamlib.fmt_meta(meta), "branch": "",
+            "next": "", "wo": "ops#310"}
 
 
 class ClassifyTest(unittest.TestCase):
@@ -128,6 +160,15 @@ class ApplyRowsTest(unittest.TestCase):
             self.assertIn("【点名推进义务】", r["title"])
             self.assertIn("恒定间隔", r["title"])
             self.assertIn("恒定", r["next"])
+            meta = teamlib.parse_meta(r["meta"])
+            epochs = [h["epoch"] for h in self.det[r["owner"]]]
+            self.assertEqual(
+                meta["wholeskip_hits"],
+                ",".join(str(e) for e in epochs))
+            self.assertEqual(int(meta["wholeskip_count"]),
+                             len(epochs))
+            self.assertEqual(int(meta["wholeskip_last"]),
+                             epochs[-1])
             self.assertNotIn("戳档位", r["next"])
         self.assertNotEqual(rows["bai0"]["id"], rows["bai7"]["id"])
         # 未 done 不重落
@@ -137,27 +178,139 @@ class ApplyRowsTest(unittest.TestCase):
                          ["exists", "exists"])
         self.assertEqual(len(self.rows()), 2)
 
-    def test_cooldown_after_done_then_readd(self):
+    def archive_done(self, member="bai7"):
+        """落行后 done 并移入 archive（生产归档形态）。"""
+        wholeskip.apply_rows(self.board, self.arch, self.det, NOW)
+        row = [r for r in self.rows()
+               if r["owner"] == member][0]
+        row["state"] = "done"
+        row["updated"] = NOW + 3600
+        write_row(self.arch, row)
+        os.remove(os.path.join(self.board, f"{row['id']}.tsv"))
+        return row
+
+    def test_done_archived_same_hits_suppressed(self):
+        # 事故形态（by940528-sudo/muse-ops#560）：done 行归档
+        # 移出 board 后，同段再检出不得重落
+        row = self.archive_done()
+        det = {"bai7": self.det["bai7"]}
+        for i in range(3):
+            acts = wholeskip.apply_rows(
+                self.board, self.arch, det, NOW + 7200 + i * 900)
+            self.assertEqual([a["action"] for a in acts],
+                             ["suppressed"])
+            self.assertEqual(acts[0]["unverified"], 0)
+            self.assertEqual(acts[0]["last_verified_row_id"],
+                             row["id"])
+        self.assertEqual(
+            [r for r in self.rows() if r["owner"] == "bai7"], [])
+
+    def test_done_in_board_same_hits_suppressed(self):
         wholeskip.apply_rows(self.board, self.arch, self.det, NOW)
         for r in self.rows():
             r["state"] = "done"
             r["updated"] = NOW + 3600
-            with open(os.path.join(self.board, f"{r['id']}.tsv"),
-                      "w", encoding="utf-8") as f:
-                f.write(teamlib.dump_row(r))
-        # done 后 24h 内冷却，不再落
-        acts = wholeskip.apply_rows(self.board, self.arch, self.det,
-                                    NOW + 7200)
+            write_row(self.board, r)
+        acts = wholeskip.apply_rows(self.board, self.arch,
+                                    self.det, NOW + 7200)
         self.assertEqual([a["action"] for a in acts],
-                         ["cooldown", "cooldown"])
+                         ["suppressed", "suppressed"])
         self.assertEqual(len(self.rows()), 2)
-        # 冷却过后仍检出 -> 再落新行
-        acts = wholeskip.apply_rows(
-            self.board, self.arch, self.det,
-            NOW + 3600 + wholeskip.COOLDOWN_SEC + 1)
+
+    def test_new_segment_added_only_fresh(self):
+        row = self.archive_done()
+        old = [h["epoch"] for h in self.det["bai7"]]
+        fresh = [old[-1] + 3600 * (i + 1) for i in range(3)]
+        det = {"bai7": [hit(e) for e in old + fresh]}
+        acts = wholeskip.apply_rows(self.board, self.arch, det,
+                                    NOW + 4 * 3600)
+        self.assertEqual([a["action"] for a in acts], ["added"])
+        self.assertEqual(acts[0]["count"], 3)
+        self.assertEqual(acts[0]["detected"], 6)
+        self.assertEqual(acts[0]["last_verified_row_id"],
+                         row["id"])
+        new = [r for r in self.rows() if r["owner"] == "bai7"][0]
+        meta = teamlib.parse_meta(new["meta"])
+        self.assertEqual(meta["wholeskip_hits"],
+                         ",".join(str(e) for e in fresh))
+        self.assertEqual(int(meta["wholeskip_prev_row"]),
+                         row["id"])
+        self.assertIn(f"上次核销板行 {row['id']}", new["title"])
+        self.assertIn("整跳 3 次", new["title"])
+
+    def test_fresh_below_threshold_suppressed(self):
+        self.archive_done()
+        old = [h["epoch"] for h in self.det["bai7"]]
+        det = {"bai7": [hit(e) for e in
+                        old + [old[-1] + 3600, old[-1] + 7200]]}
+        acts = wholeskip.apply_rows(self.board, self.arch, det,
+                                    NOW + 3 * 3600)
         self.assertEqual([a["action"] for a in acts],
-                         ["added", "added"])
-        self.assertEqual(len(self.rows()), 4)
+                         ["suppressed"])
+        self.assertEqual(acts[0]["unverified"], 2)
+        self.assertEqual(
+            [r for r in self.rows() if r["owner"] == "bai7"], [])
+
+    def test_no_time_cooldown_for_new_segment(self):
+        # done 刚发生（旧口径 24h 冷却内）但新段已达阈值：
+        # 身份去重不误抑制真新缺口
+        row = self.archive_done()
+        fresh = [NOW + 3600 * (i + 1) for i in range(3)]
+        acts = wholeskip.apply_rows(
+            self.board, self.arch,
+            {"bai7": [hit(e) for e in fresh]}, NOW + 4 * 3600)
+        self.assertEqual([a["action"] for a in acts], ["added"])
+        self.assertEqual(acts[0]["last_verified_row_id"],
+                         row["id"])
+
+    def test_legacy_anchor_replays_bai9_night(self):
+        # 回放 2026-12-18 夜 bai9：存量行只有 last＋count，
+        # 同段后续六行应全被抑制（by940528-sudo/muse-ops#560）
+        last = 1797524015
+        epochs = [last - 3600, last - 1800, last]
+        write_row(self.arch, done_row(4013, "bai9", epochs,
+                                      last + 1017, legacy=True))
+        det = {"bai9": [hit(e) for e in epochs]}
+        for i in range(6):
+            acts = wholeskip.apply_rows(
+                self.board, self.arch, det,
+                last + 3600 * (i + 1))
+            self.assertEqual([a["action"] for a in acts],
+                             ["suppressed"])
+            self.assertEqual(acts[0]["last_verified_row_id"],
+                             4013)
+        self.assertEqual(self.rows(), [])
+        # 锚后真新段达阈值才落，且只报新段
+        fresh = [last + 3600 * (i + 1) for i in range(3)]
+        acts = wholeskip.apply_rows(
+            self.board, self.arch,
+            {"bai9": [hit(e) for e in epochs + fresh]},
+            last + 4 * 3600)
+        self.assertEqual([a["action"] for a in acts], ["added"])
+        meta = teamlib.parse_meta(self.rows()[0]["meta"])
+        self.assertEqual(meta["wholeskip_hits"],
+                         ",".join(str(e) for e in fresh))
+        self.assertEqual(int(meta["wholeskip_prev_row"]), 4013)
+
+    def test_cancelled_done_row_not_verified(self):
+        epochs = [h["epoch"] for h in self.det["bai7"]]
+        write_row(self.arch, done_row(900, "bai7", epochs,
+                                      NOW + 3600, cancelled=True))
+        acts = wholeskip.apply_rows(
+            self.board, self.arch, {"bai7": self.det["bai7"]},
+            NOW + 7200)
+        self.assertEqual([a["action"] for a in acts], ["added"])
+
+    def test_archive_scan_bounded_by_window(self):
+        cutoff = NOW - wholeskip.WINDOW_SEC - 3600
+        for rid, updated in ((50, NOW), (49, cutoff - 10),
+                             (48, cutoff - 20)):
+            row = done_row(rid, "bai7", [NOW - 3600], updated)
+            row["src"] = "other"
+            write_row(self.arch, row)
+        got = wholeskip._recent_archive_rows(self.arch, cutoff)
+        # 读到 updated≤cutoff 的 49 即停，48 不再读
+        self.assertEqual([r["id"] for r in got], [50, 49])
 
 
 class RowTitleTest(unittest.TestCase):

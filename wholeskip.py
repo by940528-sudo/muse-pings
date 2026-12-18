@@ -15,9 +15,13 @@ scheduled_for 间隔与失败轮计数，行文案不预设成因。72h 头条 1
 
   metrics_phase0 排队段逐人拆整跳 vs 不规则输出；
   patrol 检出同人 24h 内整跳头条 ≥3 次自动落行给本人核
-  cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，
-  带冷却防刷（已有未 done 行不重落；上一行 done 后 24h 内
-  不再落）。
+  cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回。
+  落行按成员＋缺戳段身份去重（by940528-sudo/muse-ops#560
+  板行 4061 裁定）：新行 meta 写全本行 hits epoch 列表，
+  done 即该组 hits 已核销；落行前扫 board＋board-archive
+  同人 done 行汇总已核销 hits，未核销 hits ≥3 才落新行且
+  只报未核销段；存量无 hits 列表的 done 行以 wholeskip_last
+  为锚、锚前 hits 视为已核销。已有未 done 行不重落。
 
 判定口径不变：头条仍为间隔 ≤2h 且 delay>5min，整跳仍计入
 头条，本模块只做形态标注与催改，不改判定值、不靠改口径达线。
@@ -34,8 +38,11 @@ TOLERANCE_SEC = 120          # 间隔与档位整数倍的容差（±2min）
 HEADLINE_MAX_GAP_SEC = 2 * 3600
 HEADLINE_MIN_DELAY_SEC = 5 * 60
 WINDOW_SEC = 24 * 3600       # patrol 检出窗
-THRESHOLD = 3                # 同人窗内整跳头条 ≥3 次落行
-COOLDOWN_SEC = 24 * 3600     # 上一行 done 后冷却，防刷
+THRESHOLD = 3                # 同人窗内未核销整跳头条 ≥3 次落行
+# 归档扫描下界余量：只须看 wholeskip_last 在检出窗内的
+# 核销行（窗外 hits 与当前检出不可能同段），下界再放宽
+# 1h 容各机时钟差，扫描按此有界、不无界全扫归档。
+ARCHIVE_SCAN_MARGIN_SEC = 3600
 MEMBER_RE = re.compile(r"^bai\d+$")
 
 
@@ -197,15 +204,19 @@ def load_stamp_history(root, now, rev="origin/stamps",
     return stamps, None
 
 
-def row_title(member, hits):
+def row_title(member, hits, prev_row_id=None):
+    """落行标题：hits 只含本行要报的（未核销）段；有上次
+    核销行时标题带其行号，成员一眼可判不是旧段重数。"""
     last = hits[-1]
+    prev = (f"，上次核销板行 {prev_row_id}、本行只报未核销段"
+            if prev_row_id else "")
     # 自动行自带点名推进义务段（ops#509）：本行直写 board、
     # 不经文员 BoardWriter 落盘兜底，生成端在此补齐。
     return teamlib.with_advance_duty(
         f"[整跳催改·{member}] 24h 内整跳 {len(hits)} 次"
         f"（最近间隔 {round(last['gap_sec'] / 60)}min≈"
         f"{last['gap_multiple']}×{last['prev_interval_min']}min 期望间隔，"
-        f"patrol 机械检出）：核对项为本机 team-next cron schedule"
+        f"patrol 机械检出{prev}）：核对项为本机 team-next cron schedule"
         f"与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并"
         f"cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后"
         f"done 本行；schedule 已一致时证据项为 cron.runs 相邻"
@@ -213,16 +224,83 @@ def row_title(member, hits):
         f"心跳未落戳按证据区分、不预设成因")
 
 
+def _meta_int(meta, key):
+    v = str(meta.get(key) or "").strip()
+    return int(v) if v.lstrip("-").isdigit() else None
+
+
+def _verified_state(done_rows):
+    """同人 done 核销行 -> (已核销 hits epoch 集合, 存量锚,
+    上次核销行号或 None)。
+
+    带 wholeskip_hits 列表的行按列表逐段核销；无列表的
+    存量行只有 wholeskip_last＋count，以 last 为锚：锚及
+    以前的 hits 视为已核销（存量行落行时检出的段止于
+    last，此后新段 epoch 必晚于锚）。cancel 的行是作废
+    不是核销，不计。"""
+    verified, anchor, prev_id, prev_key = set(), None, None, None
+    for r in done_rows:
+        if teamlib.is_cancelled(r):
+            continue
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        hits = [int(x) for x in
+                str(meta.get("wholeskip_hits") or "").split(",")
+                if x.strip().isdigit()]
+        last = _meta_int(meta, "wholeskip_last")
+        if hits:
+            verified.update(hits)
+        elif last is not None:
+            anchor = last if anchor is None else max(anchor, last)
+        key = (last if last is not None
+               else int(r.get("updated") or 0), r["id"])
+        if prev_key is None or key > prev_key:
+            prev_key, prev_id = key, r["id"]
+    return verified, anchor, prev_id
+
+
+def _recent_archive_rows(archive_dir, cutoff):
+    """归档行有界扫描：按 id 降序读，读到 updated≤cutoff
+    的行即停（该行本身仍返回供调用方按 wholeskip_last
+    过滤）。行号按创建序单调（next_row_id 取活板＋归档
+    最大＋1、归档 id 不复用），故比停点更小的行创建更早、
+    其 wholeskip_last≤创建时间≤停点行创建时间≤停点行
+    updated≤cutoff，与当前检出窗内的 hits 不可能同段，
+    不必再读。cutoff 已含时钟差余量。"""
+    out = []
+    if not archive_dir or not os.path.isdir(archive_dir):
+        return out
+    ids = sorted(teamlib.archived_ids_in_dir(archive_dir),
+                 reverse=True)
+    for rid in ids:
+        path = os.path.join(archive_dir, f"{rid}.tsv")
+        try:
+            with open(path, encoding="utf-8") as f:
+                parsed = teamlib.parse_board(f.read())
+        except OSError:
+            continue
+        out.extend(parsed)
+        if parsed and int(parsed[0].get("updated") or 0) <= cutoff:
+            break
+    return out
+
+
 def apply_rows(board_dir, archive_dir, detections, now,
-               cooldown_sec=COOLDOWN_SEC):
-    """检出 -> 逐人落行（幂等+冷却）。返回动作说明 list。
+               threshold=THRESHOLD):
+    """检出 -> 逐人落行（按缺戳段身份去重）。返回动作 list。
 
     同人已有未 done 的 patrol-wholeskip 行不重落（exists）；
-    上一行 done 且距今 <cooldown 不再落（cooldown，防刷）；
-    其余落 kind=check 行 owner=本人。id 已被占不覆盖
-    （id_taken，下一轮巡查重判）。"""
+    否则扫 board＋board-archive 同人 done 行汇总已核销
+    hits（归档扫描按检出窗＋余量有界），当前 hits 扣掉
+    已核销段（存量锚以前同扣）后未核销 ≥threshold 才落
+    kind=check 行 owner=本人，标题/meta 只报未核销段并带
+    上次核销行号；不足 threshold 记 suppressed（含上次
+    核销行号），不落行。id 已被占不覆盖（id_taken，
+    下一轮巡查重判）。"""
     rows = teamlib.load_board_dir(board_dir)
     arch = teamlib.archived_ids_in_dir(archive_dir)
+    cutoff = now - WINDOW_SEC - ARCHIVE_SCAN_MARGIN_SEC
+    arch_rows = (_recent_archive_rows(archive_dir, cutoff)
+                 if detections else [])
     actions = []
     for member in sorted(detections):
         hits = detections[member]
@@ -234,23 +312,41 @@ def apply_rows(board_dir, archive_dir, detections, now,
                             "row_id": open_rows[0]["id"],
                             "count": len(hits)})
             continue
-        last_done = max((int(r.get("updated") or 0) for r in mine),
-                        default=0)
-        if last_done and now - last_done < cooldown_sec:
-            actions.append({"member": member, "action": "cooldown",
+        done_rows = [r for r in mine if r["state"] == "done"]
+        for r in arch_rows:
+            if (r.get("src") == SRC and r.get("owner") == member
+                    and r["state"] == "done"):
+                meta = teamlib.parse_meta(r.get("meta") or "")
+                last = _meta_int(meta, "wholeskip_last")
+                # 窗外核销行与当前 hits 不可能同段，不入账
+                if last is None or last > cutoff:
+                    done_rows.append(r)
+        verified, anchor, prev_id = _verified_state(done_rows)
+        fresh = [h for h in hits
+                 if h["epoch"] not in verified
+                 and (anchor is None or h["epoch"] > anchor)]
+        if len(fresh) < threshold:
+            actions.append({"member": member,
+                            "action": "suppressed",
                             "count": len(hits),
-                            "last_done": last_done})
+                            "unverified": len(fresh),
+                            "last_verified_row_id": prev_id})
             continue
+        meta = {"wholeskip_count": len(fresh),
+                "wholeskip_last": fresh[-1]["epoch"],
+                "wholeskip_hits": ",".join(
+                    str(h["epoch"]) for h in fresh),
+                "wholeskip_window_h": WINDOW_SEC // 3600}
+        if prev_id:
+            meta["wholeskip_prev_row"] = prev_id
         row = {"id": teamlib.next_row_id(rows, arch),
                "owner": member, "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
-               "ref": REF, "title": row_title(member, hits),
+               "ref": REF,
+               "title": row_title(member, fresh, prev_id),
                "updated": now, "kind": "check", "src": SRC,
                "due": 0, "holder": "",
-               "meta": teamlib.fmt_meta({
-                   "wholeskip_count": len(hits),
-                   "wholeskip_last": hits[-1]["epoch"],
-                   "wholeskip_window_h": WINDOW_SEC // 3600}),
+               "meta": teamlib.fmt_meta(meta),
                "branch": "", "next": "核 cron schedule 与恒定间隔"
                "（其余15m/bai0 45m）一致性；已一致时附 cron.runs "
                "scheduled_for 间隔与失败轮计数区分 coalesced／"
@@ -260,13 +356,16 @@ def apply_rows(board_dir, archive_dir, detections, now,
         path = os.path.join(board_dir, f"{row['id']}.tsv")
         if os.path.exists(path):
             actions.append({"member": member, "action": "id_taken",
-                            "row_id": row["id"], "count": len(hits)})
+                            "row_id": row["id"],
+                            "count": len(fresh)})
             continue
         with open(path, "w", encoding="utf-8") as f:
             f.write(teamlib.dump_row(row))
         rows.append(row)
         actions.append({"member": member, "action": "added",
-                        "row_id": row["id"], "count": len(hits)})
+                        "row_id": row["id"], "count": len(fresh),
+                        "detected": len(hits),
+                        "last_verified_row_id": prev_id})
     return actions
 
 
