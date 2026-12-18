@@ -573,7 +573,7 @@ class StaleRowCooldownTest(unittest.TestCase):
 
 class StaleEntityTest(unittest.TestCase):
     """单/PR 级久未更新（ops#499 板行 3417）：非阻塞 open 单/PR
-    updated_at 超 3h 报 stale_entity，含无行单/doing/PR；与
+    updated_at 超 2h 报 stale_entity，含无行单/doing/PR；与
     stale_unblocked 去重、板行全终结让文员直关，阻塞与预期等待抑制；
     等待期残留不抑制（ops#526）。"""
 
@@ -634,7 +634,7 @@ class StaleEntityTest(unittest.TestCase):
                          ["ops#10", "ops#12"])
 
     def test_dedup_stale_unblocked_board_done(self):
-        # stale_unblocked：ready 行超 3h 未动，单也超 3h，只报行级
+        # stale_unblocked：ready 行超 2h 未动，单也超 2h，只报行级
         rows = [mkrow(1, owner="pool", state="ready", ref="ops#20",
                       updated=NOW - 4 * 3600)]
         res = self._res(rows, issues=[self._issue(20, 5)])
@@ -668,7 +668,7 @@ class StaleEntityTest(unittest.TestCase):
                       updated=NOW - 600)]
         res = self._res(rows, issues=[self._issue(30, 5)])
         self.assertEqual(self._stale(res), [])
-        # 检查行 done 后冷却 3h 内不重复触发，静默再满 3h 再报
+        # 检查行 done 后冷却 2h 内不重复触发，静默再满 2h 再报
         def check_row(detected):
             return mkrow(2, owner="pool", state="done", ref="ops#31",
                          kind="check",
@@ -717,8 +717,8 @@ class StaleEntityTest(unittest.TestCase):
                          ["ops#32"])
 
     def test_cooldown_from_done_time_not_detection(self):
-        # 审查必改 2（pings#166）：检查耗时超 3h，done 后仍
-        # 冷却 3h（基准 max(detected_at, 行 updated)）。
+        # 审查必改 2（pings#166）：检查耗时超阈值，done 后仍
+        # 冷却满阈值（基准 max(detected_at, 行 updated)）。
         def check_row(detected, updated, **meta):
             m = {"stale_entity": "1", "detected_at": detected}
             m.update(meta)
@@ -752,10 +752,25 @@ class StaleEntityTest(unittest.TestCase):
                          ["ops#40"])
 
 
+class StaleThresholdUnifiedTest(unittest.TestCase):
+    """静默检出阈值统一 2h（ops#577 板行 4168）：单一正本
+    teamlib.STALE_THRESHOLD_SEC，行级/单级/巡查冷却同引一处，
+    防散改漂移。"""
+
+    def test_threshold_single_source_two_hours(self):
+        self.assertEqual(teamlib.STALE_THRESHOLD_SEC, 2 * 3600)
+        self.assertEqual(teamlib.STALE_UNBLOCKED_SEC,
+                         teamlib.STALE_THRESHOLD_SEC)
+        self.assertEqual(teamlib.STALE_ENTITY_SEC,
+                         teamlib.STALE_THRESHOLD_SEC)
+        self.assertEqual(teamquery.PATROL_COOLDOWN_SEC,
+                         teamlib.STALE_ENTITY_SEC)
+
+
 class HeldOnlyIssueTest(StaleEntityTest):
     """活干完只剩 held 行（ops#571 板行 4144，实证 ops#563）：
-    实质行已有终结、剩余活行全 /hold 超 3h -> held_only_issue；
-    hold 豁免 stale_entity 有 3h 上限，不再无限掩盖。"""
+    实质行已有终结、剩余活行全 /hold 超 2h -> held_only_issue；
+    hold 豁免 stale_entity 有 2h 上限，不再无限掩盖。"""
 
     def _held(self, res):
         return [f for f in res["findings"]
@@ -787,7 +802,7 @@ class HeldOnlyIssueTest(StaleEntityTest):
 
     def test_fresh_hold_live_work_no_terminal_standing_not(self):
         base = [mkrow(1, state="done", ref="ops#60")]
-        # hold 未满 3h：声明暂停宽限内不报
+        # hold 恰满 2h 未超：声明暂停宽限内不报
         rows = base + [mkrow(2, state="doing", ref="ops#60",
                              lease_until=NOW + 3600,
                              meta=self._hold_meta(2))]
@@ -843,7 +858,7 @@ class HeldOnlyIssueTest(StaleEntityTest):
             rows, issues=[self._issue(62, 1)]))], ["ops#62"])
 
     def test_stale_hold_exemption_expires(self):
-        # 无终结行不属 held_only，但 hold 超 3h 后 stale 豁免
+        # 无终结行不属 held_only，但 hold 超 2h 后 stale 豁免
         # 失效：单静默超窗照报 stale_entity（兜底整类长 hold）
         rows = [mkrow(1, state="doing", ref="ops#63",
                       lease_until=NOW + 3600,
