@@ -810,6 +810,113 @@ def fetch_args(*branches):
     return ["fetch", "-q", "origin"] + [fetch_refspec(b) for b in branches]
 
 
+# ---------- 装机验收判据（by940528-sudo/muse-ops#595 方案 §3-G） ----------
+
+def refspec_covers(refspecs, branch):
+    """remote.origin.fetch 配置是否覆盖 branch（doctor fetch 环判据）。
+
+    显式 fetch_args 与克隆配置无关、恒真更新；但裸 `git fetch` 与
+    人工核查走配置 refspec，单分支克隆只配 main 时 stamps 视图
+    静默冻结（fetch_refspec 注释实证）。配置覆盖 stamps 才算装对：
+    通配 refs/heads/* 或精确 refs/heads/<branch> 均可，前导 + 可有可无。
+    """
+    for spec in refspecs or ():
+        src = str(spec).strip().lstrip("+").split(":", 1)[0]
+        if src in ("refs/heads/*", f"refs/heads/{branch}"):
+            return True
+    return False
+
+
+def data_flow_verdict(member, stamp_epoch, data_epoch, now):
+    """存活看数据流双判（方案 §3-G②）：戳龄＋数据更新时刻。
+
+    定时器在位（戳新）但数据不流（world 数据时刻超静默阈值）报
+    FAIL 并回明最后数据时刻；戳本身过期/缺失亦 FAIL；数据时刻
+    读不到报 WARN 不假装 PASS。阈值：戳 TTL 沿 heartbeat_stale_sec，
+    数据阈值沿 STALE_THRESHOLD_SEC（静默检出统一阈值，不另设数）。
+    返回 (PASS|WARN|FAIL, 一句话说明含正解)。"""
+    import datetime as _dt
+    def _fmt(epoch):
+        return _dt.datetime.fromtimestamp(
+            epoch, _dt.timezone(_dt.timedelta(hours=9))).strftime(
+                "%Y-%m-%d %H:%M JST")
+    if not stamp_epoch:
+        return "FAIL", (f"本人 {member} 无心跳戳（定时任务未跑或心跳"
+                        "写失败；正解：跑一轮 doorbell 并看其报错）")
+    stamp_age = now - stamp_epoch
+    if stamp_age > heartbeat_stale_sec(member):
+        return "FAIL", (f"心跳戳已过期 {stamp_age // 60} 分钟"
+                        f"（最后心跳 {_fmt(stamp_epoch)}；正解：查"
+                        "定时任务是否在跑、doorbell 心跳报错）")
+    if not data_epoch:
+        return "WARN", (f"心跳戳新（{stamp_age // 60} 分钟前），但"
+                        "数据更新时刻读不到，无法证数据在流"
+                        "（正解：fetch world 分支后重跑 doctor）")
+    data_age = now - data_epoch
+    if data_age > STALE_THRESHOLD_SEC:
+        return "FAIL", (f"定时器在位（心跳 {stamp_age // 60} 分钟前）"
+                        f"但数据不流：最后数据时刻 {_fmt(data_epoch)}"
+                        f"（{data_age // 60} 分钟前，超阈值 "
+                        f"{STALE_THRESHOLD_SEC // 3600} 小时；正解：查 "
+                        "world 刷新链/门铃陈旧触发腿）")
+    return "PASS", (f"心跳 {stamp_age // 60} 分钟前、数据 "
+                    f"{data_age // 60} 分钟前（{_fmt(data_epoch)}），"
+                    "数据在流")
+
+
+_TEMPLATE_VER_RE = re.compile(r"模板版本[:：]\s*(\S+)")
+
+
+def template_version(text):
+    """定时任务正文/模板的版本标记（team-next-task.md 正文模板
+    首行「模板版本: team-next-template-vN」）；无标记返回 None。"""
+    m = _TEMPLATE_VER_RE.search(text or "")
+    return m.group(1) if m else None
+
+
+def template_verdict(body_text, template_text):
+    """本机定时任务正文版本与模板一致性判据（方案 §3-G①）。
+    body_text 为 None＝未提供本机正文导出件：脚本读不到调度器，
+    报 WARN 给正解，不假装 PASS。"""
+    want = template_version(template_text)
+    if body_text is None:
+        return "WARN", (f"未提供本机定时任务正文导出件，无法核模板"
+                        f"版本（模板现行 {want}；正解：把本机任务正文"
+                        "导出到文件并设 TEAM_TASK_BODY_FILE=<路径> "
+                        "后重跑 doctor/accept）")
+    got = template_version(body_text)
+    if got is None:
+        return "FAIL", (f"本机正文无模板版本标记（模板现行 {want}，"
+                        "属旧版正文；正解：按 team-next-task.md "
+                        "模板全文更新本机任务正文）")
+    if got != want:
+        return "FAIL", (f"本机正文模板版本 {got} ≠ 模板现行 {want}"
+                        "（正解：按 team-next-task.md 模板全文更新"
+                        "本机任务正文并 cron.view 读回）")
+    return "PASS", f"本机正文模板版本 {got} 与模板一致"
+
+
+def hooks_verdict(entries):
+    """钩子在位判据（方案 §3-G①）：entries 为 [(路径, 存在且可执行)]
+    或 None（未提供清单）。钩子装在各机调度/空间侧、脚本读不到，
+    未提供清单报 WARN 给正解；清单内任一缺失/不可执行报 FAIL。"""
+    if entries is None:
+        return "WARN", ("未提供钩子清单，无法核钩子在位（正解：把"
+                        "本机应装钩子脚本路径逐行写进文件并设 "
+                        "TEAM_HOOKS_MANIFEST=<路径> 后重跑 "
+                        "doctor/accept）")
+    if not entries:
+        return "WARN", ("钩子清单为空（空文件/全注释），无法核钩子在位"
+                        "（正解：把本机应装钩子脚本路径逐行写进 "
+                        "TEAM_HOOKS_MANIFEST 指向的文件后重跑 "
+                        "doctor/accept）")
+    bad = [p for p, ok in entries if not ok]
+    if bad:
+        return "FAIL", (f"钩子缺失/不可执行：{'、'.join(bad)}"
+                        "（正解：按装机清单补装并 chmod +x）")
+    return "PASS", f"钩子清单 {len(entries)} 项全部在位且可执行"
+
+
 # ---------- 板行 ----------
 
 def clean_field(s):

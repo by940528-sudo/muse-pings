@@ -60,7 +60,7 @@ class HeartbeatContentTest(unittest.TestCase):
         prev = teamlib.parse_stamp(
             f"{NOW - 900}\nused_pct: 9\nteam_ver: v50\n"
             "brief_ver: 62\nbrief_ver_verified: 62\n"
-            "doorbell_ver: doorbell-2\n")
+            "doorbell_ver: doorbell-7\n")
         content = doorbell.heartbeat_content(
             NOW, UNDER, {"board_read": "full", "shell": "ok",
                          "brief_ver_verified": "none", "quota": "ok"},
@@ -71,7 +71,7 @@ class HeartbeatContentTest(unittest.TestCase):
         self.assertIn("brief_ver: 62\n", content)
         self.assertIn("brief_ver_verified: 62\n", content)
         self.assertIn("round_gap: 900\n", content)
-        self.assertIn("doorbell_ver: doorbell-6\n", content)
+        self.assertIn("doorbell_ver: doorbell-7\n", content)
         self.assertNotIn("next_interval_min", content)
         self.assertIn("rest_delta: none\n", content)
 
@@ -370,6 +370,37 @@ class WorldRefreshDecisionTest(unittest.TestCase):
         # 抑制窗内仍不重发（同值抑制语义不因坏档失效）
         bad_both = {"generated_at": "坏", "at": NOW - 60}
         self.assertFalse(d("坏", NOW, bad_both)[0])
+
+
+class HeartbeatRetryTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#595 §3-G②：心跳写失败当轮重试一次。"""
+
+    def _transport(self, statuses):
+        class T:
+            def __init__(self):
+                self.calls = 0
+            def get_sha(self, repo, path, ref=None):
+                return 200, "sha0"
+            def put_contents(self, repo, path, content, message,
+                             sha=None, branch=None):
+                st = statuses[min(self.calls, len(statuses) - 1)]
+                self.calls += 1
+                return st, {}
+        return T()
+
+    def test_non_conflict_failure_retried_once_then_ok(self):
+        t = self._transport([500, 200])
+        ok, note = doorbell.write_heartbeat("bai6", "x", transport=t)
+        self.assertTrue(ok)
+        self.assertEqual(t.calls, 2)
+        self.assertIn("attempts=2", note)
+
+    def test_failure_twice_reports_attempts(self):
+        t = self._transport([500, 500])
+        ok, note = doorbell.write_heartbeat("bai6", "x", transport=t)
+        self.assertFalse(ok)
+        self.assertEqual(t.calls, 2)
+        self.assertIn("attempts=2", note)
 
 
 if __name__ == "__main__":
