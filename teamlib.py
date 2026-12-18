@@ -2250,6 +2250,129 @@ def stamp_fresh(stamps, who, now, within=T1_SEC):
     return st is not None and now - st["epoch"] <= within
 
 
+# ---------- 新鲜度三元组与同快照判定（by940528-sudo/muse-ops#589 方案 §3-A 唯一单点） ----------
+# 每个对外信号（门铃判定/next 呈现/板面快照/spec-BRIEF 版本/克隆同步/
+# 配额/world 快照）呈现时带「截至时刻/来源/是否过期」三元组，同一
+# 生成函数产出、同一格式化函数呈现，各处不手拼时刻文案（EXP-0012）。
+WORLD_FRESH_SEC = 15 * 60  # 设计 §3.4：world 快照 ≤15 分钟直接用
+
+
+def _epoch_or_none(value):
+    """epoch 归一：有限数值（bool 除外）返回 int，其余 None。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if value != value or value in (float("inf"), float("-inf")):
+        return None
+    return int(value)
+
+
+def freshness(as_of, source, now, fresh_sec=None):
+    """新鲜度三元组唯一生成：{as_of, source, stale, age_sec}。
+
+    as_of 缺失/坏值 -> stale=True、age_sec=None（时刻未知不冒充新鲜）；
+    fresh_sec 给定时年龄超线判过期，未给时只判时刻可知性（现查信号
+    as_of=now 恒新鲜，过期与否由调用方以 fresh_sec 明示阈值）。"""
+    epoch = _epoch_or_none(as_of)
+    now_i = _epoch_or_none(now)
+    age = None if epoch is None or now_i is None else now_i - epoch
+    stale = epoch is None or (
+        fresh_sec is not None and age is not None and age > fresh_sec)
+    return {"as_of": epoch, "source": str(source or "unknown"),
+            "stale": bool(stale), "age_sec": age}
+
+
+def format_freshness(label, fr):
+    """三元组唯一呈现拼装：label：截至 MM-DD HH:MM:SS JST｜来源 X｜
+    新鲜/已过期（age Ns）/时刻未知·已过期。"""
+    fr = fr or {}
+    epoch = _epoch_or_none(fr.get("as_of"))
+    when = (datetime.fromtimestamp(epoch, JST).strftime("%m-%d %H:%M:%S")
+            + " JST") if epoch is not None else "时刻未知"
+    age = fr.get("age_sec")
+    if fr.get("stale"):
+        state = "已过期" + (f"（age {age}s）" if age is not None else "")
+    else:
+        state = "新鲜" + (f"（age {age}s）" if age is not None else "")
+    return (f"{label}：截至 {when}｜来源 {fr.get('source') or 'unknown'}"
+            f"｜{state}")
+
+
+def snapshot_id(source, as_of, content_hash=""):
+    """快照标识：来源+截至时刻（+内容哈希前 12 位若有）。门铃与
+    team next 共用同一标识判同快照；时刻未知返回空串（不可比）。"""
+    epoch = _epoch_or_none(as_of)
+    if epoch is None:
+        return ""
+    sid = f"{source or 'unknown'}@{epoch}"
+    if content_hash:
+        sid += f"#{str(content_hash)[:12]}"
+    return sid
+
+
+def same_snapshot(a, b):
+    """同快照判定：两标识非空且相等才算同快照（空=未知不算同）。"""
+    return bool(a) and a == b
+
+
+def annotate_obligations(obligations, fr, sid=""):
+    """给义务 dict 批量带快照三元组字段（副本，不改原 dict）：
+    snapshot_as_of/source/stale/id，池呈现与 claim 拒绝共用。"""
+    fr = fr or {}
+    out = []
+    for o in obligations or []:
+        item = dict(o)
+        item["snapshot_as_of"] = fr.get("as_of")
+        item["snapshot_source"] = fr.get("source")
+        item["snapshot_stale"] = bool(fr.get("stale"))
+        item["snapshot_id"] = sid or snapshot_id(
+            fr.get("source"), fr.get("as_of"))
+        out.append(item)
+    return out
+
+
+def mark_invalid_obligations(obligations, rows):
+    """同快照内可判失效的义务标 invalid（副本）：板行义务对应行
+    已办结/已被认领（owner 非 pool 且 doing/review），或义务本身
+    dissolving。失效者呈现标已失效、不进可认领，不等 claim 试错。"""
+    by_id = {r.get("id"): r for r in rows or []}
+    out = []
+    for o in obligations or []:
+        item = dict(o)
+        reason = ""
+        if item.get("dissolving"):
+            reason = "义务已消解"
+        row = by_id.get(item.get("board_id")) \
+            if item.get("board_id") else None
+        if row is not None:
+            if row.get("state") == "done":
+                reason = f"板行 {row.get('id')} 已办结"
+            elif row.get("owner") not in (None, "pool") and \
+                    row.get("state") in ("doing", "review"):
+                reason = (f"板行 {row.get('id')} 已被 "
+                          f"{row.get('owner')} 认领")
+        if reason:
+            item["invalid"] = reason
+        out.append(item)
+    return out
+
+
+def claim_rejection_note(presented, now, current):
+    """claim 拒绝文案的呈现时刻段：呈现快照截至时刻 vs 现查时刻
+    与结果。presented 为 next 落的本机呈现记录（可 None=无记录，
+    明示未知不编时刻）；current 为现查结果一句话。"""
+    now_i = _epoch_or_none(now)
+    now_text = (datetime.fromtimestamp(now_i, JST)
+                .strftime("%m-%d %H:%M:%S") + " JST"
+                if now_i is not None else "时刻未知")
+    if not presented or _epoch_or_none(presented.get("as_of")) is None:
+        return (f"呈现快照时刻未知（无本机呈现记录）vs 现查 "
+                f"{now_text}：{current}")
+    fr = freshness(presented.get("as_of"),
+                   presented.get("source") or "next 呈现", now)
+    return (f"{format_freshness('呈现快照', fr)} vs 现查 "
+            f"{now_text}：{current}")
+
+
 # ---------- 额度（唯一实现；公式口径用户 2026-12-10 13:47 裁定维持 √t） ----------
 
 def quota_allows_new_work(used_pct, reset_at, now):

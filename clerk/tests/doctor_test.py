@@ -199,6 +199,31 @@ class AcceptRingVerdictTest(unittest.TestCase):
         st, detail = team.teamlib.hooks_verdict([])
         self.assertEqual(st, "WARN")
         self.assertIn("正解", detail)
+class DoctorFreshnessTest(unittest.TestCase):
+    """新鲜度环真读本人戳（by940528-sudo/muse-ops#589 返工，
+    bai8 verdict 打回项 1）：新鲜戳须 PASS，不恒 WARN。"""
+
+    def _fake_git(self, *args, **kw):
+        class R:
+            returncode = 0
+            stdout = "0\t0\n" if "rev-list" in args else ""
+        return R()
+
+    def test_fresh_stamp_passes_with_brief_ver(self):
+        now = 1_800_000_000
+        text = (f"{now - 60}\nused_pct: 10\nquota_rem: 4000\n"
+                "reset_at: 2027-01-18 00:00 JST\nbrief_ver: v91\n")
+        with unittest.mock.patch.object(team, "git", self._fake_git):
+            status, line = team.doctor_freshness_check("bai3", now, text)
+        self.assertEqual(status, "PASS", line)
+        self.assertIn("brief_ver=v91", line)
+        self.assertNotIn("时刻未知", line)
+
+    def test_missing_stamp_warns(self):
+        now = 1_800_000_000
+        with unittest.mock.patch.object(team, "git", self._fake_git):
+            status, line = team.doctor_freshness_check("bai3", now, "")
+        self.assertEqual(status, "WARN", line)
 
 
 if __name__ == "__main__":
