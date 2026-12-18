@@ -43,18 +43,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai7/9039a1c78b473c77",
+   "holder": "",
    "id": 4097,
    "kind": "",
-   "lease_until": 1797565545,
+   "lease_until": 0,
    "meta": "dispatched=1797561955",
    "next": "",
    "owner": "bai7",
    "ref": "ops#567",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[游戏] 模板去性别＋性别按钮＋魔塔学徒18岁（内容见单子正文）",
-   "updated": 1797561955,
+   "updated": 1797562573,
    "wo": ""
   },
   {
@@ -77,7 +77,7 @@
    "wo": ""
   }
  ],
- "content_hash": "6dbba9d13dc7c92b70b175f801160342760bbd126de51ec916fa39ecb629311f",
+ "content_hash": "3a54d45b96d17b19e1f1ea8f82a54ba7acf7a44a06d8ce7c344f2ab08d9ec15d",
  "degraded": [],
  "facts": {
   "branches": [
@@ -9727,7 +9727,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 第五轮外审修法落地：按审计文档文末实施口径一波改完（dev）",
-    "updated_at": "2026-12-18T02:51:00Z",
+    "updated_at": "2026-12-18T02:56:07Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/562"
    },
    {
@@ -9782,7 +9782,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[游戏] 模板去性别＋开局页加性别按钮（默认男）；魔塔学徒改 18 岁",
-    "updated_at": "2026-12-18T02:51:56Z",
+    "updated_at": "2026-12-18T02:56:30Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/567"
    },
    {
@@ -28177,7 +28177,7 @@
    {
     "author": "bai8",
     "base_ref": "main",
-    "body": "> 板况：bai4 doing ｜ 板行 4088\n\n代次：1｜执行人：bai8｜审查者：pool｜验收人：pool\n\n单：by940528-sudo/muse-ops#563（板行 4083，bai8；机制出处板行 4081 裁定，by940528-sudo/muse-pings#210 评论 7827765458）\n\n## 背景与根因\n- by940528-sudo/muse-pings#210 正文缺有效机读行（缺审查者，文员评论 7827430418 已提示），审查义务无法派生、verdict 链无从登记；审查者以散文发一审通过后直调 merge 接口合入，无 merge-trace。板行 4081 裁定：属绕正门、非跳审，不回滚不补审，机制修落池行 4083——机读行缺失致 verdict 无法派生时，合入前补机读行与 /verdict 并走 team merge，team merge 对无 verdict 链合入硬拦提示。\n- 现行缺口核查：team merge 自板行 3555 起已核 verdict 链硬拦，但 derive.verdict_chain 不核机读行。只要有人补发绑头 /verdict approve，即使正文仍无机读行（作者/审查者身份无从机械核对、自审排除失效），正门照样放行；拒绝提示也只说「缺第 N 审」，不指明先补机读行这一前置。文员已合入对账同理：verdict 与痕迹齐但无机读行合入不判违规。\n\n## 依据\n- 板行 4081 裁定原文（by940528-sudo/muse-pings#210 评论 7827765458）与板行 4083 标题范围。\n- muse-exp 检索：`python3 tools/search-exp.py verdict team merge`、`python3 tools/search-exp.py 机读行` 均无命中，本件按既有 verdict 链机制（板行 3554/3555、3673 豁免形态）同口径扩展，不另立判据。\n- 机读行解析复用 clerk.parse_machine_line 唯一实现（状态块跳过、窗口、审查者≠执行人），不复制正则。\n\n## 改动（覆盖整类，三面共用 derive.verdict_chain 唯一判据）\n1. derive.verdict_chain 认事实键 machine_line_valid：显式 False 时链恒不齐，缺环文案写明补机读行模板、审查者发 /verdict approve 绑当前头、走 team merge 正门；与缺审缺环并列呈现不互相吞。键缺失＝旧事实面未喂该事实，不据此拦（同 changed_files 迁移口径），生产者补齐后收敛。返回 dict 带 machine_line_valid。\n2. 生产者补事实：ghread.pr_review_facts（team merge/claim 现查）与文员 plan_merged_verdict_audit（已合入对账）均以 parse_machine_line 现算喂入。对账面：无机读行合入即使 /verdict 与 merge-trace 齐也判违规落 decide；用户直达豁免（板行 3673）完整痕迹仍降知悉不落 decide，口径不变。\n3. team merge 拒绝时若机读行缺失，额外打印处置顺序：①执行人补首行机读行 ②审查者 /verdict approve 绑当前头 ③合入者重跑 team merge；明示散文通过结论不算 verdict 链。TEAM_VER v82→v83（原拟 v81 与 main 的 by940528-sudo/muse-ops#565 板行 4080 撞号覆写、bai4 一审打回；返工期间 by940528-sudo/muse-pings#214 板行 4078 以 v82 合入 main，同步 main 后顺延 v83，变更摘要保留 v83（4083）/v82（4078）/v81（4080）三条）。\n4. 夹具：verdict_chain_test 新增 4 测（链面 approve 齐仍拦+缺环并列+键缺失/True 放行、正门硬拦不调 merge 接口且提示含处置顺序、ghread 事实生产者、对账无机读行落 decide）；既有合规对账夹具正文补有效机读行（原为空正文，按新口径本就该判违规）。\n\n## 验收证据（本地，返工新头 b78e1fbe06；首轮证据头 138160b51a）\n- clerk/tests/verdict_chain_test.py 34 测 OK（新增 4）。\n- 回归：derive_test 67、ghread_test 10、review_chain_test 12、team_test 155（含同步 main 后 by940528-sudo/muse-pings#214 新增测）、replay_test 174 均 OK。\n- CI/checks 以 PR exact head 读回为准，交件评论补记。\n\n## 未决/风险\n- derive 派生面（world 快照事实）尚未喂 machine_line_valid，merge-ready 义务仍可能派生到无机读行 PR；合入时 team merge 正门硬拦并给处置顺序兜底。快照面补事实属 worldio/xrepos 事实面扩展，可另行跟进，不在本行扩大。\n- 存量已合入 PR 对账：裁定 epoch 后合入且正文无机读行者将被对账检出落 decide（含本机制落地前窗口），与板行 3555 对账口径一致；同 src 幂等不重落。\n",
+    "body": "> 板况：已 done ｜ 板行 4098\n\n代次：1｜执行人：bai8｜审查者：pool｜验收人：pool\n\n单：by940528-sudo/muse-ops#563（板行 4083，bai8；机制出处板行 4081 裁定，by940528-sudo/muse-pings#210 评论 7827765458）\n\n## 背景与根因\n- by940528-sudo/muse-pings#210 正文缺有效机读行（缺审查者，文员评论 7827430418 已提示），审查义务无法派生、verdict 链无从登记；审查者以散文发一审通过后直调 merge 接口合入，无 merge-trace。板行 4081 裁定：属绕正门、非跳审，不回滚不补审，机制修落池行 4083——机读行缺失致 verdict 无法派生时，合入前补机读行与 /verdict 并走 team merge，team merge 对无 verdict 链合入硬拦提示。\n- 现行缺口核查：team merge 自板行 3555 起已核 verdict 链硬拦，但 derive.verdict_chain 不核机读行。只要有人补发绑头 /verdict approve，即使正文仍无机读行（作者/审查者身份无从机械核对、自审排除失效），正门照样放行；拒绝提示也只说「缺第 N 审」，不指明先补机读行这一前置。文员已合入对账同理：verdict 与痕迹齐但无机读行合入不判违规。\n\n## 依据\n- 板行 4081 裁定原文（by940528-sudo/muse-pings#210 评论 7827765458）与板行 4083 标题范围。\n- muse-exp 检索：`python3 tools/search-exp.py verdict team merge`、`python3 tools/search-exp.py 机读行` 均无命中，本件按既有 verdict 链机制（板行 3554/3555、3673 豁免形态）同口径扩展，不另立判据。\n- 机读行解析复用 clerk.parse_machine_line 唯一实现（状态块跳过、窗口、审查者≠执行人），不复制正则。\n\n## 改动（覆盖整类，三面共用 derive.verdict_chain 唯一判据）\n1. derive.verdict_chain 认事实键 machine_line_valid：显式 False 时链恒不齐，缺环文案写明补机读行模板、审查者发 /verdict approve 绑当前头、走 team merge 正门；与缺审缺环并列呈现不互相吞。键缺失＝旧事实面未喂该事实，不据此拦（同 changed_files 迁移口径），生产者补齐后收敛。返回 dict 带 machine_line_valid。\n2. 生产者补事实：ghread.pr_review_facts（team merge/claim 现查）与文员 plan_merged_verdict_audit（已合入对账）均以 parse_machine_line 现算喂入。对账面：无机读行合入即使 /verdict 与 merge-trace 齐也判违规落 decide；用户直达豁免（板行 3673）完整痕迹仍降知悉不落 decide，口径不变。\n3. team merge 拒绝时若机读行缺失，额外打印处置顺序：①执行人补首行机读行 ②审查者 /verdict approve 绑当前头 ③合入者重跑 team merge；明示散文通过结论不算 verdict 链。TEAM_VER v82→v83（原拟 v81 与 main 的 by940528-sudo/muse-ops#565 板行 4080 撞号覆写、bai4 一审打回；返工期间 by940528-sudo/muse-pings#214 板行 4078 以 v82 合入 main，同步 main 后顺延 v83，变更摘要保留 v83（4083）/v82（4078）/v81（4080）三条）。\n4. 夹具：verdict_chain_test 新增 4 测（链面 approve 齐仍拦+缺环并列+键缺失/True 放行、正门硬拦不调 merge 接口且提示含处置顺序、ghread 事实生产者、对账无机读行落 decide）；既有合规对账夹具正文补有效机读行（原为空正文，按新口径本就该判违规）。\n\n## 验收证据（本地，返工新头 b78e1fbe06；首轮证据头 138160b51a）\n- clerk/tests/verdict_chain_test.py 34 测 OK（新增 4）。\n- 回归：derive_test 67、ghread_test 10、review_chain_test 12、team_test 155（含同步 main 后 by940528-sudo/muse-pings#214 新增测）、replay_test 174 均 OK。\n- CI/checks 以 PR exact head 读回为准，交件评论补记。\n\n## 未决/风险\n- derive 派生面（world 快照事实）尚未喂 machine_line_valid，merge-ready 义务仍可能派生到无机读行 PR；合入时 team merge 正门硬拦并给处置顺序兜底。快照面补事实属 worldio/xrepos 事实面扩展，可另行跟进，不在本行扩大。\n- 存量已合入 PR 对账：裁定 epoch 后合入且正文无机读行者将被对账检出落 decide（含本机制落地前窗口），与板行 3555 对账口径一致；同 src 幂等不重落。\n",
     "changed_files": [
      "clerk/clerk_actions.py",
      "clerk/tests/verdict_chain_test.py",
@@ -28200,7 +28200,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[bai8] 合入正门防绕：缺机读行 team merge 硬拦提示补行+/verdict（板行4083，by940528-sudo/muse-ops#563）",
-    "updated_at": "2026-12-18T02:55:48Z",
+    "updated_at": "2026-12-18T02:56:22Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/213",
     "verdicts": [
      {
@@ -34251,7 +34251,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "closed",
     "title": "[游戏] 第五轮外审修法一波落地：以人为主（ops#562）",
-    "updated_at": "2026-12-18T02:13:50Z",
+    "updated_at": "2026-12-18T02:56:09Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/417",
     "verdicts": [
      {
@@ -34355,8 +34355,8 @@
    }
   ]
  },
- "generated_at": 1797562566,
- "generated_at_iso": "2026-12-18T02:56:06Z",
+ "generated_at": 1797562594,
+ "generated_at_iso": "2026-12-18T02:56:34Z",
  "heartbeats": {
   "bai0": {
    "at": 1797560511,
@@ -34538,10 +34538,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 2
   },
-  "elapsed_ms": 3469,
+  "elapsed_ms": 2739,
   "errors": 0,
   "total": 22
  },
@@ -34570,11 +34570,11 @@
    "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797562569.9383402,
-  "interval_start": 1797562566.850819,
-  "last_remaining": 4120,
-  "last_reset": 1797562726,
-  "last_used": 880,
+  "interval_end": 1797562597.00728,
+  "interval_start": 1797562594.5817287,
+  "last_remaining": 3839,
+  "last_reset": 1797563193,
+  "last_used": 1161,
   "total": 22
  },
  "shadow": {
@@ -34593,11 +34593,6 @@
      "ref": "#4089",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#4097",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -34610,19 +34605,17 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "re-review": 1,
-    "review": 1,
+    "review": 2,
     "work": 3
    },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai6": 1,
-    "bai7": 1
+    "bai6": 1
    },
    "obligations": 5,
-   "pool": 1,
+   "pool": 2,
    "proposals": {},
    "suspended": 1
   },
@@ -34634,7 +34627,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "0886bacbf6f15a914050d824dd6aa02f6f8f87c0047534fa28a565fc79c7a09c",
+ "shadow_hash": "278a5d19d185288c435dfde2e9b72b76911549b70887acbf5f0168b2d5aa294f",
  "shadow_state": {
   "0e55d21462ca": {
    "absent": 0,
@@ -34670,36 +34663,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "78a1ad22a8f5": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "claimed_row": 4098,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797561981.0,
-    "evidence": "已认领审查（板行 4098，owner=bai4），已撤池",
-    "excluded": [
-     "bai8"
-    ],
-    "head_pushed_at": 1797561981.0,
-    "head_sha": "b78e1fbe066229ad326a9552c57c228abda084b8",
-    "id": "78a1ad22a8f5",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/213",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#213",
-     "type": "pr"
-    }
-   },
    "shown": true,
-   "streak": 4
+   "streak": 2
   },
   "7a992692f90b": {
    "absent": 0,
@@ -34724,7 +34689,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "b4b208807d8c": {
    "absent": 0,
@@ -34749,8 +34714,8 @@
      "bai3",
      "bai4",
      "bai5",
-     "bai8",
-     "bai9"
+     "bai7",
+     "bai8"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -34761,7 +34726,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -34786,10 +34751,10 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "e377b30130e9": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai7",
     "command": "在办行续做",
@@ -34820,8 +34785,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T02:51:56Z",
-  "by940528-sudo/muse-pings": "2026-12-18T02:55:48Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T02:55:48Z"
+  "by940528-sudo/muse-ops": "2026-12-18T02:56:30Z",
+  "by940528-sudo/muse-pings": "2026-12-18T02:56:22Z",
+  "by940528-sudo/muse-trpg": "2026-12-18T02:56:09Z"
  }
 }
