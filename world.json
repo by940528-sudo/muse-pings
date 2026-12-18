@@ -96,10 +96,8 @@
    "wo": ""
   }
  ],
- "content_hash": "137d9ac09a96e6fd453c064506f7827b1f290ca5ac13db3c4d39a84977a777b1",
- "degraded": [
-  "by940528-sudo/muse-pings#214 PR 补取未齐（mergeable），水位压住下轮重试"
- ],
+ "content_hash": "9f6f7f7df9fcca8f5c5f190e5b6c78350a924868813e17cfc4013b8145ec81ac",
+ "degraded": [],
  "facts": {
   "branches": [
    {
@@ -28232,85 +28230,14 @@
    {
     "author": "bai2",
     "base_ref": "main",
-    "body": "> 板况：bai3 doing ｜ 板行 4093\n\n审查者：pool\n\n## 背景\n\nby940528-sudo/muse-ops#564（板行 4078）：bai1 办理板行 4071 时试图用 `team add --hold ... --supersedes 4071` 落触发型暂停行，被当场拒收（`error: 未知 flag '--hold'`，exit 2，未落行）。\n\n根因：add 解析器实际处理 `--hold`（`bai0()` add 分支 `elif rest[i] == \"--hold\"`，落 meta hold 并校验恢复责任人代号，方案 C 板行 3834），帮助文本也写明该入口；但子命令 flag 登记表 `_COMMAND_FLAGS[\"add\"]`（板行 3848 的未知 flag 防呆唯一口径）漏登记 `--hold`，`_cli_guard` 在解析器之前拒收。影响：触发型标题「落行即暂停」的正门入口不可用，成员只能改走 /hold 斜杠命令（须先有行且认领），或落无门控行被反复认领空转。\n\n## 依据\n\n- 单据 by940528-sudo/muse-ops#564 修法要求三条：登记表补 `--hold` 且 add usage 同步；加机械一致性检查使解析器与登记表逐项对齐、任一侧新增未同步即测试红；验收含夹具验证落行/meta/suspended 与故意删登记变红实测。\n- 经验检索：本机无 muse-exp 克隆（`~/workspace` 下无 exp 仓目录），未新克隆大仓；按仓内既有形态实施——一致性检查落在既有 `CliGuard3848Test`（登记表与 `_cli_guard` 的既有守卫类），`cmd_add` 夹具仿 `AddTeachingNotice536Test` 的 fake begin/commit 写法，挂起判据用既有正本 `teamlib.is_held` / `hold_reason` 与 `fmt_row` 的 hold 暂停呈现，不新造判据。\n- 版本号：原拟 v81，main 已有 v81（by940528-sudo/muse-ops#565 板行 4080），顺延 v82 并在版本条目注明撞号。\n\n## 改动（2 文件）\n\n### `team`\n\n1. `_COMMAND_FLAGS[\"add\"]` 值 flag 补 `\"--hold\"`，`team add --hold <原因>` 恢复可用。\n2. `_COMMAND_USAGE[\"add\"]` 同步带上 `[--hold <原因，须含恢复责任人代号 baiN>]`。\n3. 登记表注释补一致性检查指针；`TEAM_VER` 升 v82（链首加条目）。\n\n### `clerk/tests/team_test.py`（`CliGuard3848Test` 新增 4 测试）\n\n1. `test_parser_flags_match_registry`：用 `ast` 解析 `team` 源码，定位 `bai0()` 内各 `cmd == \"X\"` 分支，抽取解析器实际接受的 flag 集合并分类值/bool，与 `_COMMAND_FLAGS` 逐命令逐项对齐（含命令集合对齐、非内部子命令 usage 覆盖对齐）。认得的解析形态：`rest[i] == \"--x\"` 按分支体 `i += 2 / i += 1` 分值/bool；`a in (\"--x\", ...)` 元组成员同口径，分支体直接 return 拒收的显式拒绝形态（add/gate 的 `--not-before`/`--not-before-approved`）算值 flag（登记为值 flag 使 guard 吞掉其值、把拒收明示留给解析器）；`vals = {\"--x\": ...}` 字典键为值 flag，`vals[\"--x\"]` 下标为附属形态；`\"--x\" in args` 为 bool，`args.index(\"--x\")` 为值 flag。值证据优先于 bool/附属证据（merge 的 `--exempt`/`--basis` 缺值回退 `i += 1` 与内层等值分派、`_derived-inbox-json` 的 `--at` 两形态并存，均属此类）。分支内出现任何未被认得形态消费的 flag 字面量、或只有附属形态无值/bool 证据的 flag，检查响亮失败并指明行号，逼人先更新检查器再落码——新解析形态不许静默漏检。\n2. `test_flag_mismatch_detector_catches_drift`：检查器自检——故意从登记表副本删 `--hold`、故意给解析器集加 `--bogus-new`，比对器都必须报出，防检查器写空转。\n3. `test_add_hold_guard_and_usage`：`_cli_guard` 放行 `add <触发型标题> --hold <含 bai1 的原因> --ref ops#564 --as bai2` 且参数原样保留给解析器；add usage 含 `--hold`；`--hold` 缺值仍 exit 2 拒收。\n4. `test_add_hold_lands_meta_and_suspended`：夹具（fake begin/commit，不落真板）验证 `cmd_add` 带 hold（含恢复责任人代号 bai1）落行成功、meta `hold`/`hold_by` 在位、`teamlib.is_held` 为真且 `fmt_row` 呈「hold 暂停」；hold 不含代号当场 `BusinessError` 拒收且未落行。\n\n## 验收对照（by940528-sudo/muse-ops#564 三条）\n\n1. 登记表补 `--hold`（值 flag）、add usage 同步：已做，`test_add_hold_guard_and_usage` 守卫。\n2. 机械一致性检查逐项对齐、任一侧新增未同步即红：`test_parser_flags_match_registry` 覆盖全部 21 个子命令（解析器 flag 集、值/bool 分类、命令集合、usage 覆盖）；检查器自检覆盖删登记与解析器多 flag 两方向。\n3. 夹具验收：`test_add_hold_lands_meta_and_suspended`（落行成功、meta hold 在位、行呈挂起；未在真板落测试行）。故意删登记变红实测（本机实测后已还原）：临时删去登记表 `\"--hold\",` 一行后跑 `python3 -m unittest clerk.tests.team_test.CliGuard3848Test.test_parser_flags_match_registry`，结果 FAILED，断言差集为 `['add: 解析器认值 flag --hold、登记表未登记（guard 会拒收，ops#564 同类）']`；还原后该类 11 测试全绿。\n\n## 测试\n\n- `python3 clerk/tests/team_test.py` 全量：Ran 155 tests，OK。\n- `python3 -m unittest clerk.tests.team_test.CliGuard3848Test`：Ran 11 tests，OK（含新增 4 个）。\n\n## 未决点\n\n- 无。本件只补登记与守卫，不改 `--hold` 解析/落 meta 既有语义；全局 flag（`--as`/`--used-pct`/`--quota-rem`/`--reset-at`）不在本次一致性检查范围（单据要求为各子命令解析器与 `_COMMAND_FLAGS` 对齐），如需扩到全局 flag 另行落单。\n- 推送说明：本机 git 直推无凭据，分支经 GitHub Git Data API（custom.github 连接器）以最新 main 为父提交推送，blob sha 与本地提交一致（team `d826099d`、team_test.py `1e3dfe03`）。\n",
+    "body": "> 板况：已 done ｜ 板行 4093\n\n审查者：pool\n\n## 背景\n\nby940528-sudo/muse-ops#564（板行 4078）：bai1 办理板行 4071 时试图用 `team add --hold ... --supersedes 4071` 落触发型暂停行，被当场拒收（`error: 未知 flag '--hold'`，exit 2，未落行）。\n\n根因：add 解析器实际处理 `--hold`（`bai0()` add 分支 `elif rest[i] == \"--hold\"`，落 meta hold 并校验恢复责任人代号，方案 C 板行 3834），帮助文本也写明该入口；但子命令 flag 登记表 `_COMMAND_FLAGS[\"add\"]`（板行 3848 的未知 flag 防呆唯一口径）漏登记 `--hold`，`_cli_guard` 在解析器之前拒收。影响：触发型标题「落行即暂停」的正门入口不可用，成员只能改走 /hold 斜杠命令（须先有行且认领），或落无门控行被反复认领空转。\n\n## 依据\n\n- 单据 by940528-sudo/muse-ops#564 修法要求三条：登记表补 `--hold` 且 add usage 同步；加机械一致性检查使解析器与登记表逐项对齐、任一侧新增未同步即测试红；验收含夹具验证落行/meta/suspended 与故意删登记变红实测。\n- 经验检索：本机无 muse-exp 克隆（`~/workspace` 下无 exp 仓目录），未新克隆大仓；按仓内既有形态实施——一致性检查落在既有 `CliGuard3848Test`（登记表与 `_cli_guard` 的既有守卫类），`cmd_add` 夹具仿 `AddTeachingNotice536Test` 的 fake begin/commit 写法，挂起判据用既有正本 `teamlib.is_held` / `hold_reason` 与 `fmt_row` 的 hold 暂停呈现，不新造判据。\n- 版本号：原拟 v81，main 已有 v81（by940528-sudo/muse-ops#565 板行 4080），顺延 v82 并在版本条目注明撞号。\n\n## 改动（2 文件）\n\n### `team`\n\n1. `_COMMAND_FLAGS[\"add\"]` 值 flag 补 `\"--hold\"`，`team add --hold <原因>` 恢复可用。\n2. `_COMMAND_USAGE[\"add\"]` 同步带上 `[--hold <原因，须含恢复责任人代号 baiN>]`。\n3. 登记表注释补一致性检查指针；`TEAM_VER` 升 v82（链首加条目）。\n\n### `clerk/tests/team_test.py`（`CliGuard3848Test` 新增 4 测试）\n\n1. `test_parser_flags_match_registry`：用 `ast` 解析 `team` 源码，定位 `bai0()` 内各 `cmd == \"X\"` 分支，抽取解析器实际接受的 flag 集合并分类值/bool，与 `_COMMAND_FLAGS` 逐命令逐项对齐（含命令集合对齐、非内部子命令 usage 覆盖对齐）。认得的解析形态：`rest[i] == \"--x\"` 按分支体 `i += 2 / i += 1` 分值/bool；`a in (\"--x\", ...)` 元组成员同口径，分支体直接 return 拒收的显式拒绝形态（add/gate 的 `--not-before`/`--not-before-approved`）算值 flag（登记为值 flag 使 guard 吞掉其值、把拒收明示留给解析器）；`vals = {\"--x\": ...}` 字典键为值 flag，`vals[\"--x\"]` 下标为附属形态；`\"--x\" in args` 为 bool，`args.index(\"--x\")` 为值 flag。值证据优先于 bool/附属证据（merge 的 `--exempt`/`--basis` 缺值回退 `i += 1` 与内层等值分派、`_derived-inbox-json` 的 `--at` 两形态并存，均属此类）。分支内出现任何未被认得形态消费的 flag 字面量、或只有附属形态无值/bool 证据的 flag，检查响亮失败并指明行号，逼人先更新检查器再落码——新解析形态不许静默漏检。\n2. `test_flag_mismatch_detector_catches_drift`：检查器自检——故意从登记表副本删 `--hold`、故意给解析器集加 `--bogus-new`，比对器都必须报出，防检查器写空转。\n3. `test_add_hold_guard_and_usage`：`_cli_guard` 放行 `add <触发型标题> --hold <含 bai1 的原因> --ref ops#564 --as bai2` 且参数原样保留给解析器；add usage 含 `--hold`；`--hold` 缺值仍 exit 2 拒收。\n4. `test_add_hold_lands_meta_and_suspended`：夹具（fake begin/commit，不落真板）验证 `cmd_add` 带 hold（含恢复责任人代号 bai1）落行成功、meta `hold`/`hold_by` 在位、`teamlib.is_held` 为真且 `fmt_row` 呈「hold 暂停」；hold 不含代号当场 `BusinessError` 拒收且未落行。\n\n## 验收对照（by940528-sudo/muse-ops#564 三条）\n\n1. 登记表补 `--hold`（值 flag）、add usage 同步：已做，`test_add_hold_guard_and_usage` 守卫。\n2. 机械一致性检查逐项对齐、任一侧新增未同步即红：`test_parser_flags_match_registry` 覆盖全部 21 个子命令（解析器 flag 集、值/bool 分类、命令集合、usage 覆盖）；检查器自检覆盖删登记与解析器多 flag 两方向。\n3. 夹具验收：`test_add_hold_lands_meta_and_suspended`（落行成功、meta hold 在位、行呈挂起；未在真板落测试行）。故意删登记变红实测（本机实测后已还原）：临时删去登记表 `\"--hold\",` 一行后跑 `python3 -m unittest clerk.tests.team_test.CliGuard3848Test.test_parser_flags_match_registry`，结果 FAILED，断言差集为 `['add: 解析器认值 flag --hold、登记表未登记（guard 会拒收，ops#564 同类）']`；还原后该类 11 测试全绿。\n\n## 测试\n\n- `python3 clerk/tests/team_test.py` 全量：Ran 155 tests，OK。\n- `python3 -m unittest clerk.tests.team_test.CliGuard3848Test`：Ran 11 tests，OK（含新增 4 个）。\n\n## 未决点\n\n- 无。本件只补登记与守卫，不改 `--hold` 解析/落 meta 既有语义；全局 flag（`--as`/`--used-pct`/`--quota-rem`/`--reset-at`）不在本次一致性检查范围（单据要求为各子命令解析器与 `_COMMAND_FLAGS` 对齐），如需扩到全局 flag 另行落单。\n- 推送说明：本机 git 直推无凭据，分支经 GitHub Git Data API（custom.github 连接器）以最新 main 为父提交推送，blob sha 与本地提交一致（team `d826099d`、team_test.py `1e3dfe03`）。\n",
     "changed_files": [
      "clerk/tests/team_test.py",
      "team"
     ],
-    "checks": [
-     {
-      "at": "2026-12-18T02:41:20Z",
-      "conclusion": "success",
-      "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-      "id": 154856092608,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50211249529/job/154856092608"
-     },
-     {
-      "at": "2026-12-18T02:37:51Z",
-      "conclusion": "success",
-      "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-      "id": 154854726184,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50210834505/job/154854726184"
-     },
-     {
-      "at": "2026-12-18T02:37:42Z",
-      "conclusion": "success",
-      "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-      "id": 154854648936,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50210834462/job/154854648936"
-     },
-     {
-      "at": "2026-12-18T02:37:18Z",
-      "conclusion": "success",
-      "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-      "id": 154854365859,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50210751234/job/154854365859"
-     },
-     {
-      "at": "2026-12-18T02:37:07Z",
-      "conclusion": "success",
-      "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-      "id": 154854365803,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50210751309/job/154854365803"
-     },
-     {
-      "at": "2026-12-18T02:33:59Z",
-      "conclusion": "success",
-      "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-      "id": 154852977512,
-      "name": "shadow",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50210334619/job/154852977512"
-     },
-     {
-      "at": "2026-12-18T02:33:52Z",
-      "conclusion": "success",
-      "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-      "id": 154852977027,
-      "name": "clerk",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50210334537/job/154852977027"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
+    "checks_head_sha": "",
     "created_at": "2026-12-18T02:33:26Z",
     "head_branch": "work/bai2/add-hold-flag-registry",
     "head_pushed_at": "2026-12-18T02:31:21Z",
@@ -28321,9 +28248,9 @@
     "merged_at": "2026-12-18T02:42:51Z",
     "number": 214,
     "repo": "by940528-sudo/muse-pings",
-    "state": "open",
+    "state": "closed",
     "title": "[bai2] team add --hold 登记表补登记＋解析器/登记表一致性 AST 检查（by940528-sudo/muse-ops#564 板行 4078）",
-    "updated_at": "2026-12-18T02:42:23Z",
+    "updated_at": "2026-12-18T02:43:11Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/214",
     "verdicts": [
      {
@@ -34353,8 +34280,8 @@
    }
   ]
  },
- "generated_at": 1797561770,
- "generated_at_iso": "2026-12-18T02:42:50Z",
+ "generated_at": 1797561796,
+ "generated_at_iso": "2026-12-18T02:43:16Z",
  "heartbeats": {
   "bai0": {
    "at": 1797560511,
@@ -34515,60 +34442,60 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
-   "comments": 2,
-   "commits": 2,
+   "check-runs": 1,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 12,
+   "by940528-sudo/muse-pings": 7,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 18,
+   "200": 13,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 1
   },
-  "elapsed_ms": 3952,
+  "elapsed_ms": 5775,
   "errors": 0,
-  "total": 23
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797561775.0024815,
-  "interval_start": 1797561771.4481423,
-  "last_remaining": 4369,
-  "last_reset": 1797562726,
-  "last_used": 631,
-  "total": 23
+  "interval_end": 1797561802.6047554,
+  "interval_start": 1797561797.3963242,
+  "last_remaining": 4057,
+  "last_reset": 1797563193,
+  "last_used": 943,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -34608,7 +34535,6 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "review": 1,
     "rework": 1,
     "work": 2
    },
@@ -34619,7 +34545,7 @@
     "bai6": 1,
     "bai8": 1
    },
-   "obligations": 4,
+   "obligations": 3,
    "pool": 0,
    "proposals": {},
    "suspended": 1
@@ -34632,7 +34558,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "2976e1b301cf59d86debecfb9269da961b444f1535c68f3a78cad567287a4385",
+ "shadow_hash": "4b11254d8c759df641827c011bc0edc435778a74fdd81af08903e71f0779eb53",
  "shadow_state": {
   "7a992692f90b": {
    "absent": 0,
@@ -34657,60 +34583,7 @@
     }
    },
    "shown": true,
-   "streak": 9
-  },
-  "c5e389ef67c7": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai3",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#214 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797561743.0,
-    "evidence": "verdict approve by bai3",
-    "excluded": [],
-    "head_pushed_at": 1797561081.0,
-    "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-    "id": "c5e389ef67c7",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/214",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#214",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
-  "ccecada5f74d": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai3",
-    "claimed_row": 4093,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797561206.0,
-    "evidence": "已认领审查（板行 4093，owner=bai3），已撤池",
-    "excluded": [
-     "bai2"
-    ],
-    "head_pushed_at": 1797561081.0,
-    "head_sha": "0d9f3ebeefdeb2aa9d7426cb4a12fc1abde95bc8",
-    "id": "ccecada5f74d",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/214",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#214",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 6
+   "streak": 10
   },
   "d4e16655a208": {
    "absent": 0,
@@ -34735,7 +34608,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -34760,7 +34633,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   }
  },
  "version": 1,
@@ -34770,7 +34643,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T02:40:38Z",
-  "by940528-sudo/muse-pings": "2026-12-18T02:42:23Z",
+  "by940528-sudo/muse-pings": "2026-12-18T02:43:11Z",
   "by940528-sudo/muse-trpg": "2026-12-18T02:13:50Z"
  }
 }
