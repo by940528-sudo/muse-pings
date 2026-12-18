@@ -176,13 +176,13 @@ class SelfcheckSubprocessTest(unittest.TestCase):
     def test_clone_copy_passes_selfcheck(self):
         r = self.run_probe(self.clone, self.clone)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("unknown command", r.stdout + r.stderr)
+        self.assertIn("未知子命令", r.stdout + r.stderr)
         self.assertNotIn("ops#511", r.stderr)
 
     def test_team_clone_pointing_at_copy_passes(self):
         r = self.run_probe(self.wild, self.wild)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("unknown command", r.stdout + r.stderr)
+        self.assertIn("未知子命令", r.stdout + r.stderr)
         self.assertNotIn("ops#511", r.stderr)
 
     def test_identical_wild_copy_passes_selfcheck(self):

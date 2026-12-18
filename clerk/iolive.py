@@ -679,6 +679,9 @@ class BoardWriter:
                 if new.get("state") != "done":
                     new["title"] = teamlib.with_advance_duty(
                         new.get("title") or "")
+                # origin 机械带入（ops#591）：文员一切落行 ref
+                # 明确即存 meta origin，单点 teamlib。
+                teamlib.with_origin_meta(new)
                 new["id"] = teamlib.next_row_id(rows, self.archived_ids)
                 new.setdefault("state", "ready")
                 new.setdefault("blocked_by", [])

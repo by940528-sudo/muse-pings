@@ -1065,6 +1065,29 @@ def fmt_meta(d):
                     for k in sorted(d) if d[k] not in (None, ""))
 
 
+def row_origin(row):
+    """行出处判据单点（by940528-sudo/muse-ops#591 板行 4245）：
+    meta origin/design 优先，否则 ref 本身（广播行 origin 即 ref
+    单）；三者皆无才真缺失返回 ''。呈现警告与落行带入共用。"""
+    row = row or {}
+    meta = parse_meta(row.get("meta") or "")
+    return (meta.get("origin") or meta.get("design")
+            or normalize_ref(row.get("ref") or "") or "")
+
+
+def with_origin_meta(row):
+    """落行 origin 机械带入单点（ops#591）：meta 无 origin 时按
+    row_origin 补存（design 优先、否则 ref）；真缺失不造假。
+    原地改 row 并返回。team add/文员物化/派生认领物化同调。"""
+    meta = parse_meta(row.get("meta") or "")
+    if not meta.get("origin"):
+        origin = row_origin(row)
+        if origin:
+            meta["origin"] = origin
+            row["meta"] = fmt_meta(meta)
+    return row
+
+
 # ---------- 行取代（M5）与验收行（M8）判据（ops#82） ----------
 # 关系只存 meta 列，不改 TSV 列结构，旧行天然兼容：
 #   新行 meta supersedes=<旧行号[,旧行号...]>
