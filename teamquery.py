@@ -14,6 +14,7 @@ import teamlib
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=19（by940528-sudo/muse-ops#577 板行 4168）：静默检出阈值统一 3 小时改 2 小时（teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调）。
 # QUERY_SCHEMA_VER=18（by940528-sudo/muse-ops#571 板行 4144）：stuck 新增 held_only_issue 类（open 单实质行已有终结、剩余活行全 /hold 且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>）；stale_entity 的 hold 豁免加 3 小时上限。
 # QUERY_SCHEMA_VER=17（by940528-sudo/muse-ops#559 板行 4021）：stuck 撤 zombie_issue 类——板行全终结单未关改由文员每轮直关（识别即关，不落池行不等宽限），巡查 findings 不再报本类；stale_entity 对本类让位简化为文员直关承接不重复报（常驻/总单/档案豁免形态除外，照报 stale）。
 # QUERY_SCHEMA_VER=15（by940528-sudo/muse-ops#549 板行 3973）：zombie_issue finding 增 entity_title，patrol 按单落 pool 收尾行（src=patrol-zombie-issue:<ref>）不再只进聚合巡查行；档案豁免改标题形态判读（teamlib.is_archive_title），子串「档案」误豁免整类修复；行全终结含 cancelled 残留态。
@@ -353,7 +354,7 @@ HELD_ONLY_SRC_PREFIX = teamlib.HELD_ONLY_SRC_PREFIX
 # 不更新对象状态，无冷却则检查行一 done 下一巡查即叠新行；
 # done 后静默再满窗仍未消解则再报（新一段）。patrol 自动收尾
 # （meta.patrol_closed）不启动冷却。
-PATROL_COOLDOWN_SEC = 3 * 3600
+PATROL_COOLDOWN_SEC = teamlib.STALE_ENTITY_SEC
 
 
 def _patrol_cooled(rows, src, now, basis_epoch=None):
@@ -490,7 +491,7 @@ def _held_only_findings(snap, now, xrepo):
     stale_entity）：open issue 名下实质行（排除巡查机制行与
     文员静默行，同 _closed_issue_findings 口径）至少一行已终结
     （dependency_terminal，含归档 done），剩余活行至少一行且
-    全部 is_held，且最老 hold_at 距今超 STALE_ENTITY_SEC（3h，
+    全部 is_held，且最老 hold_at 距今超 STALE_ENTITY_SEC（2h，
     与无阻塞静默异常线同值；hold_at 缺失按起算不明计超窗，
     不让坏数据换无限豁免）。常驻/总单/档案形态豁免（同文员
     直关口径，is_standing_title）。xrepo 缺省/某仓 error 该仓
@@ -574,7 +575,7 @@ def _held_only_findings(snap, now, xrepo):
 def _stale_entity_findings(snap, now, xrepo, prior_findings):
     """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417，
     用户 2026-12-15 亲示）：非阻塞 open 单/PR 的 updated_at 距今
-    超 teamlib.STALE_ENTITY_SEC（3h）-> 一对象一条 stale_entity
+    超 teamlib.STALE_ENTITY_SEC（2h）-> 一对象一条 stale_entity
     finding，交 patrol 按对象落 pool 检查行（src 机读标记见
     STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋
     open_prs 全仓列表（updated_at 列表响应自带，零新增 REST，
@@ -591,10 +592,10 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
     覆盖同一单时不叠第二张检查行。冷却：同对象久未更新检查行
     已 done（人工处置，非 patrol 自动收尾）且冷却基准
     max(meta.detected_at, 检查行 updated 即 done 时刻）在本轮
-    静默段内、距今未超 3 小时不再报——板上处置不更新单/PR
+    静默段内、距今未超 2 小时不再报——板上处置不更新单/PR
     的 updated_at，无冷却则检查行一 done 下一巡查即叠新行，
-    检查耗时超 3 小时时只按检出时刻算亦然（by940528-sudo/
-    muse-pings#166 审查必改 2）；done 后静默再满 3 小时仍未
+    检查耗时超 2 小时时只按检出时刻算亦然（by940528-sudo/
+    muse-pings#166 审查必改 2）；done 后静默再满 2 小时仍未
     更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，
     对象已更新/转阻塞）不启动冷却：对象更新后新一段静默本就
     照报，转阻塞后解除阻塞亦不该被收尾时刻压住。活的检查行
@@ -643,7 +644,7 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
         # 活行是否处于阻塞/预期等待（非阻塞口径，见函数头注）。
         # /hold 豁免有上限（ops#571 板行 4144）：hold 无到期字段，
         # 无限豁免会把「等未来时间窗」永久掩盖成预期等待——
-        # hold_at 超 STALE_ENTITY_SEC（3h）或缺失（起算不明）后
+        # hold_at 超 STALE_ENTITY_SEC（2h）或缺失（起算不明）后
         # 不再抑制 stale，单静默超窗照报、落检查行提醒处置。
         if teamlib.is_held(r):
             ha = teamlib.hold_at(r)
@@ -707,7 +708,7 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
                     continue  # 自动收尾不启动冷却，见头注
                 det = meta.get("detected_at", "")
                 # 冷却基准 max(检出, done 时刻)（审查必改 2）：
-                # 检查耗时超 3h 时 done 后仍冷却满 3h。
+                # 检查耗时超 2h 时 done 后仍冷却满 2h。
                 if det.isdigit() and updated <= int(det) and \
                         now - max(int(det), r.get("updated") or 0) \
                         <= teamlib.STALE_ENTITY_SEC:
@@ -722,7 +723,7 @@ def _stale_entity_findings(snap, now, xrepo, prior_findings):
                 # 检查行时 patrol 随即自动收尾该 ready 检查行。
                 # 常驻/总单/档案形态文员不直关，落到下方照报。
                 # 只有本检测检查行 done 不算此形态，冷却后
-                # 静默再满 3h 照常再触发。
+                # 静默再满 2h 照常再触发。
                 continue
             if live_sub and all(_row_blocked(r) for r in live_sub):
                 continue  # 阻塞/预期等待中，非本检测对象
@@ -862,11 +863,11 @@ _STUCK_LABEL = {
     "dispatch_stale": "派单悬置", "lease_expired": "租约过期",
     "owner_silent": "持活者静默", "blocker_idle": "blocker 静默卡人",
     "ready_unclaimed": "ready 无人认领",
-    "stale_unblocked": "无阻塞超 3 小时未动",
+    "stale_unblocked": "无阻塞超 2 小时未动",
     "dangling_block": "悬空门控", "cycle": "依赖成环",
     "board_gh_conflict": "板与 GitHub 打架",
     "closed_issue_open_rows": "反向僵尸（单已关行未收）",
-    "stale_entity": "久未更新（单/PR 级超 3 小时）",
+    "stale_entity": "久未更新（单/PR 级超 2 小时）",
     "held_only_issue": "活干完只剩 held 行（单未关无人提醒）",
 }
 
