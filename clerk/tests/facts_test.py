@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""facts 事实层行为断言（ops#610 R2）：板行/meta/戳/ref 解析与
+序列化形状、新鲜度同快照判定、板面只读快照读法。断言钉行为
+（EXP-0011），不钉实现形状。"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+import facts  # noqa: E402
+
+
+class BoardShapeTest(unittest.TestCase):
+    def test_row_roundtrip(self):
+        row = {"id": 4347, "owner": "bai8", "state": "doing",
+               "blocked_by": [4346], "lease_until": 123, "gen": 2,
+               "ref": "ops#610", "title": "事实层", "updated": 456,
+               "kind": "work", "src": "ops#608", "due": 0,
+               "holder": "bai8:s1", "meta": "a=1", "branch": "b",
+               "next": "", "wo": "ops#610"}
+        got = facts.parse_board(facts.dump_row(row))
+        self.assertEqual(got, [row])
+
+    def test_bad_line_counted_not_fatal(self):
+        rows, bad = facts.parse_board_checked(
+            facts.BOARD_HDR + "\nnot-a-row\n")
+        self.assertEqual(rows, [])
+        self.assertEqual(bad, ["not-a-row"])
+
+    def test_meta_roundtrip(self):
+        meta = {"k": "v;v", "a": "1"}
+        self.assertEqual(facts.parse_meta(facts.fmt_meta(meta)), meta)
+
+
+class RefAndIdentityTest(unittest.TestCase):
+    def test_ref_normalize_variants(self):
+        self.assertEqual(facts.normalize_ref("Muse-Ops#610"), "ops#610")
+        self.assertEqual(facts.parse_ref("pings#237"), ("pings", 237))
+        self.assertIsNone(facts.parse_ref("nope"))
+
+    def test_identity_order(self):
+        self.assertEqual(facts.resolve_identity("[bai8] 交件"), "bai8")
+        self.assertEqual(
+            facts.resolve_identity("见板行 4347",
+                                   [{"id": 4347, "owner": "bai8"}]),
+            "bai8")
+        self.assertEqual(facts.resolve_identity("无署名"), "")
+
+
+class FreshnessTest(unittest.TestCase):
+    def test_same_snapshot判定(self):
+        fr = facts.freshness(1000, "world", 1100, facts.WORLD_FRESH_SEC)
+        self.assertFalse(fr["stale"])
+        self.assertTrue(
+            facts.freshness(1000, "world", 1000 + facts.WORLD_FRESH_SEC + 1,
+                            facts.WORLD_FRESH_SEC)["stale"])
+        sid = facts.snapshot_id("world", 1000, "abc")
+        self.assertTrue(facts.same_snapshot(sid, sid))
+        self.assertFalse(facts.same_snapshot(sid, "world@1001:abc"))
+
+
+class ReadBoardStateTest(unittest.TestCase):
+    def test_reads_board_and_stamps_from_git(self):
+        tmp = tempfile.mkdtemp()
+        def git(*args):
+            subprocess.run(["git", "-C", tmp] + list(args),
+                           check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", tmp],
+                       check=True, capture_output=True)
+        git("config", "user.email", "t@t")
+        git("config", "user.name", "t")
+        os.makedirs(os.path.join(tmp, "board"))
+        row = {"id": 1, "owner": "pool", "state": "ready",
+               "blocked_by": [], "lease_until": 0, "gen": 1,
+               "ref": "ops#610", "title": "x", "updated": 1,
+               "kind": "work", "src": "", "due": 0, "holder": "",
+               "meta": "", "branch": "", "next": "", "wo": ""}
+        with open(os.path.join(tmp, "board", "1.tsv"), "w") as f:
+            f.write(facts.dump_row(row))
+        git("add", "-A")
+        git("commit", "-qm", "board")
+        git("remote", "add", "origin", tmp)
+        state = facts.read_board_state(tmp)
+        self.assertEqual([r["id"] for r in state["rows"]], [1])
+        self.assertEqual(state["bad_files"], [])
+        self.assertIn("board/1.tsv", state["shas"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

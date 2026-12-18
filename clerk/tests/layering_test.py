@@ -23,11 +23,11 @@ LAYER = {
     "team_transport": 0, "ghclient": 0, "mech": 0, "execsnap": 0,
     # 1 事实层：板面/world/GitHub 事实的唯一读法
     "ghread": 1, "connector_gh": 1, "worldio": 1, "boardhist": 1,
-    "boardsnap": 1, "teamgraph": 1, "ghsource": 1, "bookkeep": 1,
-    "iolive": 1,
+    "boardsnap": 1, "ghsource": 1, "bookkeep": 1, "facts": 1,
+    "xrepos": 1,
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "clerk_predicates": 2, "wholeskip": 2,
-    "xrepos": 2,
+    "teamgraph": 2,
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3, "metrics_phase0": 3,
     "metrics_daily": 3, "stats_extract": 3, "shadow_diff": 3,
@@ -35,40 +35,25 @@ LAYER = {
     # 4 命令层：只解析与调度
     "team": 4, "doorbell": 4, "clerk": 4, "clerk_actions": 4,
     "clerk_routing": 4, "worldbuild": 4, "longrun_template": 4,
+    "iolive": 4, "worldrun": 4,
 }
 
-# 存量上行边（2026-12-18 基线，ops#608），共 11 条：
-# 静态 import 8 条：事实层模块为解析板面/戳等事实被迫 import
-# 判据层 teamlib——teamlib 混装事实解析与判据是这 8 条的根因，
-# R2/R3 拆分后逐条删除对应行。
-# 动态加载 3 条（SourceFileLoader 按路径加载，静态 import 检不
-# 出，根因各异，逐条注归口件）：
-#   boardsnap->team：为 team.read_state 动态加载命令层入口，
-#     归口 R2（read_state 读面下沉事实层后删行）；
-#   ghread->clerk：为 clerk.parse_verdict 动态加载文员命令入口，
-#     归口 R4（verdict 判读下沉判据层后删行）；
-#   ghread->xrepos：跨仓快照构建在判据层 xrepos，归口 R2
-#     （快照构建下沉事实层后删行）。
+# 存量上行边：R2（ops#610）已清事实层 8 条静态边（事实解析下沉
+# facts.py）与动态边 boardsnap->team（read_board_state 下沉
+# facts）、ghread->xrepos（xrepos 只读数据源归事实层）；teamgraph
+# 纯判读归判据层、iolive 文员执行器归命令层（原登记与职责不符，
+# R2 同批更正）。仅剩 ghread->clerk 一条：为 clerk.parse_verdict
+# 动态加载文员命令入口，归口 R4（verdict 判读下沉判据层后删行）。
 KNOWN_VIOLATIONS = {
-    ("boardhist", "teamlib"),
-    ("boardsnap", "teamlib"),
-    ("bookkeep", "teamlib"),
-    ("ghread", "teamlib"),
-    ("ghsource", "teamlib"),
-    ("iolive", "teamlib"),
-    ("teamgraph", "teamlib"),
-    ("worldio", "teamlib"),
-    ("boardsnap", "team"),
     ("ghread", "clerk"),
-    ("ghread", "xrepos"),
 }
 
 # 同层/向下但语义越界的具名边：构建调呈现、巡查借呈现层判读、
 # 命令入口互调。仅登记+缩表执法（见文件头）：修掉同批删行；
 # 新增同类边本 lint 不拦红，审查时对照 docs 清单登记。
 KNOWN_SEMANTIC_EDGES = {
-    ("worldbuild", "wakebrief"),    # world 构建不应生成呈现文案
-    ("worldbuild", "metrics_daily"),  # 构建不应依赖指标呈现
+    # worldbuild->wakebrief/metrics_daily 已由 R2 删除（relay 判据
+    # 下沉 teamlib、攒页呈现时现算、每日页命令层注入）。
     ("patrol", "teamquery"),        # stuck 判读在呈现层被巡查复用
     ("team", "doorbell"),           # 命令入口互调，应走共享下层
 }

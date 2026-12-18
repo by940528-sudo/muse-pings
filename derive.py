@@ -42,6 +42,7 @@ from urllib.parse import unquote
 from datetime import datetime, timezone
 
 import teamlib  # noqa: E402 租约/degraded 判据唯一正本（纯函数，无 IO）
+from facts import MERGE_AUDIT_EPOCH, parse_time  # noqa: E402,F401 事实层单点（R2）
 
 
 def _member_sort_key(name):
@@ -69,21 +70,6 @@ _REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 _DUR = re.compile(r"^(\d+)(s|m|h|d)?$")
 
 
-def parse_time(v):
-    """epoch 数 / ISO8601 -> epoch 秒；不可解析 -> None。"""
-    if v is None:
-        return None
-    if isinstance(v, (int, float)):
-        return float(v)
-    if re.fullmatch(r"\d+(\.\d+)?", str(v).strip()):
-        return float(v)
-    try:
-        dt = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.timestamp()
 
 
 def pr_evidence_admissible(pr_created_at, issue_created_at):
@@ -394,7 +380,6 @@ _BIG_DECL_RE = re.compile(
 # 对账回溯门：裁定落行时刻（2026-12-15 23:24 JST 前后）之前合入
 # 的 PR 不 retroactive 落 decide（存量形态已由板行 3554 本身裁过，
 # 全量回溯只会刷屏）；此后合入一律对账，含本机制合入前的窗口。
-MERGE_AUDIT_EPOCH = 1797344640  # 2026-12-15T14:24:00Z
 
 # 机读行判据生效时点（板行 4119，4110 裁定，实证
 # by940528-sudo/muse-pings#181）：4083 实现
