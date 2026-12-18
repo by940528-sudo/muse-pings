@@ -73,7 +73,7 @@ if __name__ == "__main__":
         raise SystemExit(_snap_rc)
 import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
 
-DOORBELL_VER = "doorbell-6"  # doorbell-6＝by940528-sudo/muse-ops#524 板行 3657 执行闭包启动快照防混载（execsnap）；doorbell-5＝by940528-sudo/muse-ops#310 板行 3392 删除清单第 5 项（恒定间隔：其余恒 15、bai0 恒 45，删 next_interval_min 机算/戳行/机读行，√t 保留路由/claim 门）；doorbell-4＝by940528-sudo/muse-ops#498 陈旧触发腿（world 年龄 >300 秒发 stale-refresh dispatch）；doorbell-3＝by940528-sudo/muse-ops#310 板行 2705 脚本心跳为唯一写戳路径（round_gap/team_ver/rest 打点随心跳迁移，team next 不再写戳）；doorbell-2＝板行 3270 本地现算结果跨进程复用缓存
+DOORBELL_VER = "doorbell-7"  # doorbell-7＝by940528-sudo/muse-ops#595 板行 4249 心跳写失败当轮重试一次并响亮报错（stderr HEARTBEAT_FAIL＋退出码非零）；doorbell-6＝by940528-sudo/muse-ops#524 板行 3657 执行闭包启动快照防混载（execsnap）；doorbell-5＝by940528-sudo/muse-ops#310 板行 3392 删除清单第 5 项（恒定间隔：其余恒 15、bai0 恒 45，删 next_interval_min 机算/戳行/机读行，√t 保留路由/claim 门）；doorbell-4＝by940528-sudo/muse-ops#498 陈旧触发腿（world 年龄 >300 秒发 stale-refresh dispatch）；doorbell-3＝by940528-sudo/muse-ops#310 板行 2705 脚本心跳为唯一写戳路径（round_gap/team_ver/rest 打点随心跳迁移，team next 不再写戳）；doorbell-2＝板行 3270 本地现算结果跨进程复用缓存
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"
 WORLD_BRANCH = "world"
@@ -346,21 +346,29 @@ def quota_report(now, transport=None):
 
 def write_heartbeat(member, content, transport=None):
     """写本人戳到 stamps 分支（Contents API，CAS 带当前 sha；
-    冲突重读 sha 重试一次——本人文件只有本人写，幂等覆盖）。
-    返回 (ok, 说明)。"""
+    本人文件只有本人写，幂等覆盖）。失败当轮重试一次——含 CAS
+    冲突与非冲突失败（by940528-sudo/muse-ops#595 方案 §3-G②：
+    心跳写入失败不静默等下一轮）；两次都失败返回 False，调用方
+    响亮报错。返回 (ok, 说明，说明含 attempts 次数)。"""
     if transport is None:
         import team_transport as transport  # noqa: F811
     path = f"stamps/{member}.txt"
-    for _attempt in range(2):
-        _st, sha = transport.get_sha(REPO, path, ref=STAMPS_BRANCH)
-        status, _data = transport.put_contents(
-            REPO, path, content, f"doorbell heartbeat by {member}",
-            sha=sha, branch=STAMPS_BRANCH)
+    last = ""
+    for attempt in (1, 2):
+        try:
+            _st, sha = transport.get_sha(REPO, path, ref=STAMPS_BRANCH)
+            status, _data = transport.put_contents(
+                REPO, path, content, f"doorbell heartbeat by {member}",
+                sha=sha, branch=STAMPS_BRANCH)
+        except Exception as e:
+            last = f"{type(e).__name__}: {e}"
+            continue
         if status in (200, 201):
-            return True, f"heartbeat 已写 stamps/{member}.txt"
-        if status not in (409, 422):
-            return False, f"heartbeat 写失败 status={status}"
-    return False, "heartbeat 写冲突重试后仍失败"
+            return True, (f"heartbeat 已写 stamps/{member}.txt"
+                          f"（attempts={attempt}）")
+        last = f"status={status}"
+    return False, (f"heartbeat 写失败（attempts=2，当轮重试后仍失败，"
+                   f"{last}）")
 
 
 def local_derive(root, member, prev_world, now, transport=None):
@@ -648,6 +656,8 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
                 pass
         if not ok:
             degraded.append(note)
+            print(f"HEARTBEAT_FAIL {member}：{note}（存活戳未更新，"
+                  "本轮响亮报错不静默）", file=sys.stderr)
     # 2) fetch world（＋stamps 供现算心跳面），失败记 degraded 继续
     degraded += (fetch_fn or fetch_branches)(
         root, [WORLD_BRANCH, STAMPS_BRANCH])
@@ -765,6 +775,10 @@ def main(argv=None):
     print(f"INBOX_DIGEST={summary.get('inbox_digest', '')}")
     print("DOORBELL_JSON " + json.dumps(summary, ensure_ascii=False,
                                         sort_keys=True))
+    hb = summary.get("heartbeat") or {}
+    if not args.dry_run and not args.no_heartbeat \
+            and not summary.get("locked") and hb.get("written") is False:
+        return 1
     return 0
 
 

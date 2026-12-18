@@ -22,7 +22,7 @@ bai0 45 分钟），不再按 √t 机算自切——√t 只作引擎路由/cla
   cron.view 读回（every 与身份恒定档一致）后才算更新完；
   未更新者靠 BRIEF 与 team next 输出的同口径提示兜底，
   不等更新才生效。
-- 装入后自检：`python3 doorbell.py --as <代号> --install-plan`
+- 装入后自检：`team accept --ref <装机单> --as <代号>` 一条命令跑 doctor 全环＋整链真单实测（by940528-sudo/muse-ops#595）；本机正文导出件设 TEAM_TASK_BODY_FILE、钩子清单设 TEAM_HOOKS_MANIFEST 后 accept 才核模板版本/钩子两环。`python3 doorbell.py --as <代号> --install-plan`
   输出本身份的恒定间隔/SOUL 选件/池认领口径，与本节核对一致；
   `python3 doorbell.py --as <代号> --dry-run` 演练一轮（不写
   心跳/状态），无手工改间隔/正文即算装好。
@@ -46,6 +46,7 @@ bai0 45 分钟），不再按 √t 机算自切——√t 只作引擎路由/cla
 
 ## 正文模板（把 <代号> 换成本人代号后装入本机任务）
 
+模板版本: team-next-template-v1
 身份：我是 <代号>。这是 team next 自唤醒预定任务（job id：
 team-next-<代号>），本机唯一唤醒源。
 

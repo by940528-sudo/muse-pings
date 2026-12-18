@@ -139,5 +139,55 @@ class DoctorRunTest(unittest.TestCase):
         self.assertIn("boom", checks[0][2])
 
 
+class AcceptRingVerdictTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#595 §3-G①②：各环故障夹具报 FAIL
+    且正解可执行（判据单点 teamlib）。"""
+
+    def test_refspec_missing_stamps(self):
+        tl = team.teamlib
+        self.assertFalse(tl.refspec_covers(
+            ["+refs/heads/main:refs/remotes/origin/main"], "stamps"))
+        self.assertTrue(tl.refspec_covers(
+            ["+refs/heads/*:refs/remotes/origin/*"], "stamps"))
+        self.assertTrue(tl.refspec_covers(
+            ["+refs/heads/stamps:refs/remotes/origin/stamps"], "stamps"))
+
+    def test_data_flow_timer_alive_data_dead(self):
+        now = 1_800_000_000
+        st, detail = team.teamlib.data_flow_verdict(
+            "bai6", now - 60, now - 3 * 3600, now)
+        self.assertEqual(st, "FAIL")
+        self.assertIn("最后数据时刻", detail)
+        st, _ = team.teamlib.data_flow_verdict(
+            "bai6", now - 60, now - 60, now)
+        self.assertEqual(st, "PASS")
+        st, _ = team.teamlib.data_flow_verdict("bai6", None, now, now)
+        self.assertEqual(st, "FAIL")
+        st, _ = team.teamlib.data_flow_verdict(
+            "bai6", now - 60, None, now)
+        self.assertEqual(st, "WARN")
+
+    def test_template_verdict(self):
+        tpl = "模板版本: team-next-template-v1\n正文"
+        self.assertEqual(team.teamlib.template_verdict(
+            "模板版本: team-next-template-v1\nx", tpl)[0], "PASS")
+        st, detail = team.teamlib.template_verdict("旧正文无标记", tpl)
+        self.assertEqual(st, "FAIL")
+        self.assertIn("正解", detail)
+        self.assertEqual(team.teamlib.template_verdict(
+            "模板版本: team-next-template-v0", tpl)[0], "FAIL")
+        self.assertEqual(team.teamlib.template_verdict(None, tpl)[0],
+                         "WARN")
+
+    def test_hooks_verdict(self):
+        self.assertEqual(team.teamlib.hooks_verdict(None)[0], "WARN")
+        st, detail = team.teamlib.hooks_verdict(
+            [("/x/hook.sh", True), ("/x/missing.sh", False)])
+        self.assertEqual(st, "FAIL")
+        self.assertIn("/x/missing.sh", detail)
+        self.assertEqual(team.teamlib.hooks_verdict(
+            [("/x/hook.sh", True)])[0], "PASS")
+
+
 if __name__ == "__main__":
     unittest.main()
