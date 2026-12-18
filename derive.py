@@ -337,10 +337,15 @@ _BIG_DECL_RE = re.compile(
 # 的 PR 不 retroactive 落 decide（存量形态已由板行 3554 本身裁过，
 # 全量回溯只会刷屏）；此后合入一律对账，含本机制合入前的窗口。
 MERGE_AUDIT_EPOCH = 1797344640  # 2026-12-15T14:24:00Z
-# 机读行门落地时刻（板行 4083 合入，2026-12-18）：此前合入且
-# merge-trace 齐、approver 齐者，机读行缺环不追溯落 decide
-# （板行 4113/4103 裁定：合入时形态合当时模板，不作个人归因）。
-MACHINE_LINE_EPOCH = 1797561981  # 2026-12-18T02:46:21Z
+
+# 机读行判据生效时点（板行 4119，4110 裁定，实证
+# by940528-sudo/muse-pings#181）：4083 实现
+# by940528-sudo/muse-pings#213 合入时刻 2026-12-18T02:55:46Z。
+# 此前合入、approve 与 merge-trace 齐且唯一缺环为机读行者，
+# 文员对账降知悉不落 decide——当时无机读行要求，不追溯该
+# 判据；任一其他缺环照旧落 decide。team merge 正门对开放
+# PR 不受此门影响（verdict_chain 本身不变）。
+MACHINE_LINE_AUDIT_EPOCH = 1797562546  # 2026-12-18T02:55:46Z
 
 
 def big_change(pr):
@@ -389,7 +394,7 @@ def verdict_chain(pr, merger=None):
         missing.append(
             "PR 正文缺有效机读行（审查者缺失或与执行人相同），"
             "verdict 链无法派生：合入前先按模板补首行机读行"
-            "『代次：N｜执行人：代号｜审查者：pool｜验收人：pool』，"
+            "『Agent: baiN／审查者：pool／代次：板行 N gen=G』（模板首部形态，审查者亦可写指定代号），"
             "再由审查者发 /verdict approve 绑当前头，"
             "然后走 team merge 正门合入")
     if pr.get("verdicts") is None:

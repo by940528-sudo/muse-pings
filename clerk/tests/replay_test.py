@@ -180,7 +180,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("建「补机读行」行给 bai4：ref=pings#203，PR #203 缺机读行（缺审查者）", r.stdout)
         self.assertIn("草稿｜@bai4 PR #203 正文开头缺有效的机读行（缺审查者），审查义务无法派生呈现。", r.stdout)
-        self.assertIn("草稿｜请按模板补首行：`代次：N｜执行人：代号｜审查者：pool｜验收人：pool`。", r.stdout)
+        self.assertIn("草稿｜请按模板补首行：`Agent: baiN`＋`审查者：pool`", r.stdout)
         self.assertIn("实际写入 0 项", r.stdout)
         # F4. 缺机读行、补行已在 -> 不再提醒、不建行
         r2 = run("--event-name", "pull_request",
@@ -2911,8 +2911,9 @@ class Ops94Test(unittest.TestCase):
 
 
 class MachineLineWindowTest(unittest.TestCase):
-    """2026-12-11 修：机读行前 5 行窗口解析（容忍引用行开头、字段
-    分两行）＋实在解析不出时在 PR 上真发提示评论（不再只留草稿）。"""
+    """机读行首部窗口解析（容忍引用行开头、字段分两行；板行 4113
+    改首部至首个标题、计窗 15 行、空行/状态块不占窗）＋实在解析
+    不出时在 PR 上真发提示评论（不再只留草稿）。"""
 
     def test_parse_quote_first_line(self):
         # #39/#45 形态：首行是引用行，机读字段在第二行
@@ -2933,13 +2934,66 @@ class MachineLineWindowTest(unittest.TestCase):
         self.assertEqual(ml["reviewer"], "bai3")
 
     def test_parse_beyond_window_not_picked_up(self):
-        # 板行 4113：窗口认首部至首个标题（上限 15 行）；标题后
-        # 正文随口提及的字段不认，防误取。
-        body = ("## 背景\n"
-                "代次：2｜执行人：bai5｜审查者：bai3")
+        # 窗口（首部计窗 15 行）之外的字段不认，防正文后文随口
+        # 提及误取；首个标题之后同样不认（板行 4113）。
+        body = "\n".join(["正文一行。"] * 16
+                         + ["代次：2｜执行人：bai5｜审查者：bai3"])
         ml = clerk_mod.parse_machine_line(body)
         self.assertFalse(ml["valid"])
         self.assertIsNone(ml["reviewer"])
+        body2 = ("## 背景\n"
+                 "Agent: bai5\n审查者：pool\n代次：板行 4113 gen=2\n")
+        ml2 = clerk_mod.parse_machine_line(body2, ["bai5"])
+        self.assertFalse(ml2["valid"])
+        self.assertIsNone(ml2["reviewer"])
+
+    def test_parse_window_blank_and_block_lines_not_counted(self):
+        # 板行 4113（bai10 必改 2 形态）：状态块+14 空行后接模板
+        # 三行仍判有效——空行与状态块不占窗；状态块+出处行把
+        # 审查者挤出旧 5 行窗的形态同样有效。
+        body = ("> 板况：bai5 doing ｜ 板行 4113\n"
+                + "\n" * 14
+                + "Agent: bai5\n审查者：pool\n"
+                "代次：板行 4113 gen=2（owner=bai5）\n")
+        ml = clerk_mod.parse_machine_line(body, ["bai5"])
+        self.assertTrue(ml["valid"])
+        self.assertEqual((ml["author"], ml["reviewer"], ml["gen"]),
+                         ("bai5", "pool", "2"))
+        body2 = ("> 板况：bai5 doing ｜ 板行 4113\n\n"
+                 "出处：板行 4103 裁定\n\n关联：板行 4124\n\n"
+                 "Agent: bai5\n审查者：pool\n"
+                 "代次：板行 4113 gen=2（owner=bai5）\n\n"
+                 "## 背景\n审查者：bai1\n")
+        ml2 = clerk_mod.parse_machine_line(body2, ["bai5", "bai1"])
+        self.assertTrue(ml2["valid"])
+        self.assertEqual(ml2["reviewer"], "pool")
+
+    def test_parse_template_pool_placeholder_ops533(self):
+        # 板行 4114（4102 裁定，by940528-sudo/muse-ops#533 实证）：
+        # 模板形态 Agent 行＋「审查者：pool，池中认领…」须判有效——
+        # 字段捕获止于中文标点、作者以 Agent 行为准、pool 为池审占位。
+        body = ("> 板况：pool ready ｜ 板行 3801\n\n"
+                "Agent: bai3\n\n"
+                "状态：待一审（审查者：pool，池中认领、不指定人）\n"
+                "任务：板行 3798\n")
+        ml = clerk_mod.parse_machine_line(body, ["bai3"])
+        self.assertTrue(ml["valid"])
+        self.assertEqual(ml["author"], "bai3")
+        self.assertEqual(ml["reviewer"], "pool")
+        # ops 模板首部原样：代次行 gen= 写法亦认
+        body2 = ("Agent: bai11\n审查者：pool\n"
+                 "代次：板行 4114 gen=2（owner=bai11）\n")
+        ml2 = clerk_mod.parse_machine_line(body2, ["bai11"])
+        self.assertTrue(ml2["valid"])
+        self.assertEqual((ml2["author"], ml2["gen"]), ("bai11", "2"))
+        # pool 占位不放宽自审：审查者写本人代号仍无效
+        ml3 = clerk_mod.parse_machine_line(
+            "Agent: bai3\n审查者：bai3\n", ["bai3"])
+        self.assertFalse(ml3["valid"])
+        # 非成员审查者仍无效（捕获止于标点不等于放行任意词）
+        ml4 = clerk_mod.parse_machine_line(
+            "Agent: bai3\n审查者：不存在的人，池审\n", ["bai3"])
+        self.assertFalse(ml4["valid"])
 
     def test_no_machine_line_posts_real_comment(self):
         # 完全无机读行：计划出真评论动作（带 comment 载荷），经
@@ -2953,7 +3007,7 @@ class MachineLineWindowTest(unittest.TestCase):
         comments = [a for a in actions if a.get("comment")]
         self.assertEqual(len(comments), 1)
         self.assertEqual(comments[0]["comment"]["number"], 999)
-        self.assertIn("代次：N｜执行人：代号｜审查者：pool",
+        self.assertIn("审查者：pool",
                       comments[0]["comment"]["body"])
 
         class FakeTransport:

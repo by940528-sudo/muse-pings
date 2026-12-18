@@ -32,11 +32,21 @@ MECH_RE = re.compile(r"关闭条件\s*[:：]\s*机械|auto-close\s*:\s*yes", re.
 T1_SEC = teamlib.T1_SEC  # 戳新鲜判据（teamlib 常量，唯一正本）
 
 
+# 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板
+# （.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
+# 形态是 `Agent: baiN`＋`审查者：pool`＋`代次：板行 N gen=G`——
+# 作者识别以 Agent 行为准、审查者 pool 是池审占位（实际 approver
+# 由 verdict 链逐头核对，pool 占位本身不充当 approver）。parser
+# 须认模板形态：字段值捕获止于中文标点/括号（「审查者：pool，池中
+# 认领」不得把整句吞成审查者，by940528-sudo/muse-ops#533 实证），
+# 执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧单行
+# 形态（代次/执行人/审查者/验收人以｜分隔）继续认。
+_MACHINE_TOKEN = r"([^\s｜|，。；、：:（）()【】\[\]<>《》]+)"
 MACHINE_RE = {
-    "gen": re.compile(r"代次\s*[:：]\s*(\d+)"),
-    "author": re.compile(r"执行人\s*[:：]\s*([^\s｜|]+)"),
-    "reviewer": re.compile(r"审查者\s*[:：]\s*([^\s｜|]+)"),
-    "acceptor": re.compile(r"验收人\s*[:：]\s*([^\s｜|]+)"),
+    "gen": re.compile(r"代次\s*[:：]\s*(?:板行\s*\d+\s*gen\s*=\s*)?(?<!\d)(\d+)"),
+    "author": re.compile(r"执行人\s*[:：]\s*" + _MACHINE_TOKEN),
+    "reviewer": re.compile(r"审查者\s*[:：]\s*" + _MACHINE_TOKEN),
+    "acceptor": re.compile(r"验收人\s*[:：]\s*" + _MACHINE_TOKEN),
     "tier": re.compile(r"档位\s*[:：]\s*(小|中|大)"),
     "issue_no": re.compile(r"(?:^|[｜|])\s*单\s*[:：]\s*#?(\d+)"),  # 锚定字段首，「清单：」子串不认（B4）
     "is_last": re.compile(r"末件\s*[:：]\s*(是|否)"),
@@ -219,7 +229,7 @@ def _members(rows, stamps=None):
 # ---------- 第 2 步：机读行／斜杠命令解析（收敛稿 §5 第 2 步） ----------
 
 
-MACHINE_LINE_WINDOW = 15  # 机读行查找窗口：正文首部至首个标题（见 parse_machine_line）
+MACHINE_LINE_WINDOW = 15  # 机读行查找窗口：首部计窗行上限（见 parse_machine_line）
 
 
 def parse_machine_line(body, members=None):
@@ -228,23 +238,25 @@ def parse_machine_line(body, members=None):
     纯解析调用点（如单测直调）用。"""
     """PR 正文机读行：代次／执行人／审查者／验收人。
 
-    在正文前 MACHINE_LINE_WINDOW 行内查找（2026-12-11 放宽）：实测
+    在正文首部查找（2026-12-11 放宽，板行 4113 再放宽）：实测
     作者常把首行写成引用行（> 交件待审｜板行…）、或把机读字段分
     两行写（首行只有代次、审查者在第二行），只认首行会把合格机读
-    行判缺、待审行漏建（PR #39/#45/#46）。逐行剥引用前缀后拼接
-    查找，字段可跨行分布；窗口外不认，防正文后文随口提及的字段
-    被误取（与 ghsource.linked_issue_numbers 的保守口径分工不同：
-    那边是机械关单的关联判据，仍只认首行）。
+    行判缺、待审行漏建（PR #39/#45/#46）；模板多行首部前还有状态
+    块与出处行，会把「审查者：pool」挤出旧 5 行窗（板行 4103
+    裁定实证）。窗口改认首部至首个标题：只计非空、非状态块行，
+    上限 MACHINE_LINE_WINDOW 行，空行与状态块不占窗；标题后正文
+    提及仍不认，防后文随口提及的字段被误取（与
+    ghsource.linked_issue_numbers 的保守口径分工不同：那边是机械
+    关单的关联判据，仍只认首行）。逐行剥引用前缀后拼接查找，
+    字段可跨行分布。
     状态块行不参与查找（B1，ops#83）：文员自己维护的 M11 状态块
     在正文最上方、机读行随其后，块叙事里随口写的字段不许误认；
     首部判据与 bookkeep 共用——可解析的状态块行、及形似块（>
     开头含板行/活板行）但解析不准的行都跳过、不误认。"""
-    # 板行 4113：模板形态为多行首部（Agent:/审查者：pool/代次：…），
-    # 状态块与出处行在前会把审查者挤出旧 5 行窗（ops#522 实证：
-    # 审查者：pool 在第 6 行被判缺失）。窗口改认首部至首个标题、
-    # 上限 15 行，状态块/空行不占窗；标题后正文提及仍不认。
     lines = []
-    for ln in (body or "").splitlines()[:MACHINE_LINE_WINDOW]:
+    for ln in (body or "").splitlines():
+        if len(lines) >= MACHINE_LINE_WINDOW:
+            break
         stripped = ln.strip()
         if stripped.startswith("#"):
             break
@@ -263,17 +275,23 @@ def parse_machine_line(body, members=None):
         out[k] = m.group(1) if m else None
     out["is_last"] = (None if out["is_last"] is None
                       else out["is_last"] == "是")
-    # 模板形态回退：作者认 Agent: 行、代次认 gen=N（板行 4113）。
     if not out["author"]:
-        m = re.search(r"(?m)^Agent:\s*(" + teamlib.MEMBER_SHAPE + r")\b", head)
+        # 模板形态作者识别以 Agent 行为准（板行 4114）：无「执行人：」
+        # 字段时取首部 `Agent: baiN`，使自审判据与身份归属有据。
+        m = re.search(r"(?m)^\s*Agent\s*[:：]\s*("
+                      + teamlib.MEMBER_SHAPE + r")\b", head)
         out["author"] = m.group(1) if m else None
     if not out["gen"]:
+        # 代次回退认裸 gen=N（板行 4113：无「代次：」前缀的
+        # 「板行 N gen=G」写法）。
         m = re.search(r"\bgen=(\d+)\b", head)
         out["gen"] = m.group(1) if m else None
-    # 有效机读行（板行 4113 口径对齐）：审查者必填；「审查者：pool」
-    # 是模板/spec/BRIEF 的池审正形，明示有效（不靠 valid_owner
-    # 对 pool 的行 owner 语义偶然放行）；点名审查者须为成员代号。
-    # 审查者不许是执行人（自审无效，见规范 CR 节）。
+    # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。
+    # 审查者须在成员集合内：计划层传 derive_members 现算集合，新人自动入集。
+    # 「审查者：pool」是池审占位、明示恒有效（板行 4113，不靠
+    # valid_owner 的行 owner 语义偶然放行）：它只声明审查义务
+    # 进池，实际 approver 身份由 verdict 链逐头核对
+    # （derive.verdict_chain），占位不替代任何人的 approve。
     out["valid"] = (bool(out["reviewer"])
                    and (out["reviewer"] == "pool"
                         or teamlib.valid_owner(out["reviewer"], members))

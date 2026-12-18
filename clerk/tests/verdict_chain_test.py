@@ -154,6 +154,12 @@ class ChainTest(unittest.TestCase):
             pr(changed_files=["team"], machine_line_valid=True,
                verdicts=[v("approve", "bai8")]),
             merger="bai8")["ok"])
+        # 板行 4114：审查者 pool 占位使机读行有效，但占位不充当
+        # approver——无真实 /verdict approve 链仍不齐。
+        chain = D.verdict_chain(
+            pr(changed_files=["team"], machine_line_valid=True))
+        self.assertFalse(chain["ok"])
+        self.assertTrue(any("缺第1审" in m for m in chain["missing"]))
 
 
 class DeriveTest(unittest.TestCase):
@@ -254,9 +260,9 @@ def merged_pr(**kw):
 
 
 class AuditTest(unittest.TestCase):
-    def audit(self, item, rows=None, ev=None):
+    def audit(self, item, rows=None, ev=None, repo="muse-ops"):
         return CA.plan_merged_verdict_audit(
-            "muse-ops", {"merged_prs": [item]}, rows or [], ev or {})
+            repo, {"merged_prs": [item]}, rows or [], ev or {})
 
     def test_ops512_shape_detected_decide_pool(self):
         actions = self.audit(merged_pr())
@@ -286,37 +292,135 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(self.audit(item), [])
 
     def test_missing_machine_line_audit_decide(self):
-        # 板行 4083 对账面：4083 落地后合入、verdict 与
-        # merge-trace 齐、正文无有效机读行，仍判违规落 decide。
+        # 板行 4083 对账面：机读行判据生效时点（板行 4119，
+        # 2026-12-18T02:55:46Z）之后 verdict 与 merge-trace
+        # 齐、正文无有效机读行合入，仍判违规落 decide
+        # （缺环含机读行；评论时刻在合入前不变）。
         item = self.compliant()
         item["body"] = "> 板况：bai7 doing ｜ 板行 4070"
-        item["merged_at"] = "2026-12-19T15:11:41Z"
+        item["merged_at"] = "2026-12-18T03:00:00Z"
         rows = [a for a in self.audit(item) if a.get("row")]
         self.assertEqual(len(rows), 1)
         self.assertIn("缺有效机读行", rows[0]["draft"])
 
-    def test_pre4083_trace_approvers_no_retroactive_decide(self):
-        # 板行 4113 追溯批（ops#522 形态）：4083 落地前合入、
-        # trace 齐＋双 approver 齐、仅机读行缺环——不追溯落行。
-        item = self.compliant()
-        item["body"] = "> 板况：bai4 doing ｜ 板行 3653"
-        self.assertEqual(
-            [a for a in self.audit(item) if a.get("row")], [])
+    def machine_line_shape(self, number=181,
+                           merged_at="2026-12-15T17:58:36Z",
+                           approvers=("bai1",), big=False,
+                           body="> 板况：bai1 doing ｜ 板行 3602",
+                           trace=True, trace_approvers=None,
+                           merger=None):
+        # 板行 4119 夹具构造：正文默认无机读行（pings#181
+        # 形态），approve 评论时刻固定在各形态合入前，
+        # merge-trace 与 approvers 相符、合入者为末位
+        # approver（大件即第二审）。
+        comments = [
+            {"body": f"[{by}] 通过\n/verdict approve head="
+                     + HEAD[:8],
+             "created_at": f"2026-12-15T14:0{i + 1}:00Z"}
+            for i, by in enumerate(approvers)]
+        merger = merger or (approvers[-1] if approvers else "bai1")
+        trace_approvers = (list(approvers)
+                           if trace_approvers is None
+                           else list(trace_approvers))
+        msg = f"Merge pull request #{number}"
+        if trace:
+            msg += ("\n\nmerge-trace: "
+                    f"head={HEAD} merger={merger} approvers="
+                    + (",".join(trace_approvers) or "-")
+                    + f" big={'yes' if big else 'no'}")
+        return merged_pr(
+            number=number, title="[bai0] 形态件", body=body,
+            merged_at=merged_at,
+            head_commit_message="[bai0] 形态件",
+            changed_files=(["spec/协作规范.md"] if big
+                           else ["team"]),
+            comments=comments, merge_commit_message=msg)
 
-    def test_pool_template_machine_line_valid(self):
-        # 板行 4113 pool 形态：状态块＋出处行在前，模板多行首部
-        # Agent:/审查者：pool/代次 gen= 仍判有效机读行。
-        import clerk_predicates as CP
-        body = ("> 板况：bai4 doing ｜ 板行 3653\n\n"
-                "出处：https://example.invalid/x\n\n"
-                "Agent: bai12\n审查者：pool\n"
-                "代次：板行 3643 gen=2（owner=bai12）\n\n"
-                "## 背景\n审查者：bai1\n")
-        ml = CP.parse_machine_line(body, {"bai12", "bai6", "bai4"})
-        self.assertTrue(ml["valid"])
-        self.assertEqual(ml["reviewer"], "pool")
-        self.assertEqual(ml["author"], "bai12")
-        self.assertEqual(ml["gen"], "2")
+    def test_missing_machine_line_pre_epoch_noop(self):
+        # 板行 4119（4110 裁定，pings#181 形态）：生效时点前
+        # 合入、单 approver、trace 齐、唯一缺环为机读行
+        # ——降知悉 noop、不落 decide。
+        actions = self.audit(self.machine_line_shape(),
+                             repo="muse-pings")
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertTrue(any(
+            "知悉" in a.get("text", "")
+            and "pings#181" in a["text"]
+            and "2026-12-15T17:58:36Z" in a["text"]
+            and "bai1" in a["text"]
+            and "merge-trace 齐" in a["text"]
+            and "不追溯" in a["text"]
+            for a in actions))
+
+    def test_missing_machine_line_pre_epoch_batch_4102_4110(self):
+        # 同批板行 4102–4110 九形态（父轮核读数据）：全部
+        # 生效时点前合入、approve 与 trace 齐、仅缺机读行
+        # ——逐例不落 decide、降知悉。
+        cases = [
+            # (板行, 仓, 号, merged_at, 大件, approvers)
+            (4102, "muse-ops", 533, "2026-12-16T14:45:19Z",
+             True, ("bai1", "bai10")),
+            (4103, "muse-ops", 522, "2026-12-16T02:10:31Z",
+             True, ("bai6", "bai4")),
+            (4104, "muse-trpg", 416, "2026-12-17T12:20:20Z",
+             False, ("bai4",)),
+            (4105, "muse-trpg", 414, "2026-12-17T05:34:47Z",
+             False, ("bai1",)),
+            (4106, "muse-pings", 207, "2026-12-17T16:53:46Z",
+             False, ("bai2",)),
+            (4107, "muse-pings", 199, "2026-12-17T00:33:33Z",
+             False, ("bai6",)),
+            (4108, "muse-pings", 191, "2026-12-16T10:57:41Z",
+             False, ("bai3",)),
+            (4109, "muse-pings", 185, "2026-12-16T03:35:02Z",
+             False, ("bai7",)),
+            (4110, "muse-pings", 181, "2026-12-15T17:58:36Z",
+             False, ("bai1",)),
+        ]
+        for row_id, repo, number, merged_at, big, approvers \
+                in cases:
+            with self.subTest(row=row_id, repo=repo,
+                              number=number):
+                item = self.machine_line_shape(
+                    number=number, merged_at=merged_at,
+                    approvers=approvers, big=big)
+                actions = self.audit(item, repo=repo)
+                self.assertFalse(
+                    any(a.get("row") for a in actions))
+                self.assertTrue(any(
+                    "知悉" in a.get("text", "")
+                    for a in actions))
+
+    def test_missing_machine_line_pre_epoch_other_gaps_decide(self):
+        # 负例：生效时点前但另有缺环——无 trace／缺
+        # approve／trace approvers 不符，照旧落 decide。
+        cases = [
+            self.machine_line_shape(trace=False),
+            self.machine_line_shape(approvers=()),
+            self.machine_line_shape(
+                trace_approvers=("bai2",)),
+        ]
+        for item in cases:
+            actions = self.audit(item, repo="muse-pings")
+            rows = [a for a in actions if a.get("row")]
+            self.assertEqual(len(rows), 1, item)
+            self.assertEqual(rows[0]["row"]["kind"], "decide")
+
+    def test_missing_machine_line_epoch_boundary(self):
+        # 边界：merged_at 恰为生效时点缺机读行落 decide；
+        # 时点前 1 秒降知悉。
+        at = self.machine_line_shape(
+            merged_at="2026-12-18T02:55:46Z")
+        rows = [a for a in self.audit(at, repo="muse-pings")
+                if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("缺有效机读行", rows[0]["draft"])
+        before = self.machine_line_shape(
+            merged_at="2026-12-18T02:55:45Z")
+        actions = self.audit(before, repo="muse-pings")
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertTrue(any("知悉" in a.get("text", "")
+                            for a in actions))
 
     def test_bypass_no_trace_detected_even_if_chain_ok(self):
         comments = [{"body": "[bai2] 通过\n/verdict approve head="
