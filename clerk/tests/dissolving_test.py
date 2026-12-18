@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import derive as D  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import doorbell  # noqa: E402
 import ghread  # noqa: E402
 import teamlib  # noqa: E402
@@ -75,7 +76,7 @@ class ClaimHarness:
 
     def __enter__(self):
         self.orig = (team.begin, team.commit, team.print_task_brief,
-                     doorbell.world_inbox_full,
+                     inbox.world_inbox_full,
                      ghread.pr_review_facts)
         team._CLAIM_FRESH_CACHE.clear()
 
@@ -91,7 +92,7 @@ class ClaimHarness:
 
         team.begin, team.commit = fake_begin, fake_commit
         team.print_task_brief = lambda *a, **k: None
-        doorbell.world_inbox_full = (
+        inbox.world_inbox_full = (
             lambda root, m, t: {"pool": [self.ob], "suspended": []})
         ghread.pr_review_facts = lambda api, ref, rows=None: self.fresh
         # claim_quota_gate 读 BEGIN_INFO report；额度内放行
@@ -101,7 +102,7 @@ class ClaimHarness:
 
     def __exit__(self, *exc):
         (team.begin, team.commit, team.print_task_brief,
-         doorbell.world_inbox_full, ghread.pr_review_facts) = self.orig
+         inbox.world_inbox_full, ghread.pr_review_facts) = self.orig
         team.claim_quota_gate = self.orig_gate
         team._CLAIM_FRESH_CACHE.clear()
         return False
@@ -117,7 +118,7 @@ class DissolvingPresentationTest(unittest.TestCase):
     def test_dissolving_not_presented_not_claimable(self):
         ob = second_ob(dissolving=True)
         self.assertFalse(D.claimable_by(ob, "bai6", T))
-        self.assertEqual(doorbell.claimable_pool([ob], "bai6", T), [])
+        self.assertEqual(teamlib.claimable_pool([ob], "bai6", T), [])
 
     def test_derive_dissolving_excluded_from_pool_inbox(self):
         facts = {"prs": [pr_facts(repo="by940528-sudo/muse-pings",

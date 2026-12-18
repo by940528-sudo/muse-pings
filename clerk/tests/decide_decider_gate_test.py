@@ -23,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import derive as D  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import doorbell  # noqa: E402
 import teamlib  # noqa: E402
 import wakebrief  # noqa: E402
@@ -245,14 +246,14 @@ class ClaimRefDeciderTest(unittest.TestCase):
     非 decider 硬拒不落行；池 decide 超线照旧额度门拦。"""
 
     def run_claim_ref(self, me, ob, rows, report=None):
-        orig = doorbell.world_inbox_full
-        doorbell.world_inbox_full = lambda root, m, t: {
+        orig = inbox.world_inbox_full
+        inbox.world_inbox_full = lambda root, m, t: {
             "pool": [], "mine": [ob], "suspended": []}
         try:
             return run_cmd(team.cmd_claim_ref, rows, me, "ops#505",
                            report=report)
         finally:
-            doorbell.world_inbox_full = orig
+            inbox.world_inbox_full = orig
 
     def test_decider_claims_ref_over_quota_exempt(self):
         rows = []
@@ -312,15 +313,15 @@ class PresentationFilterTest(unittest.TestCase):
                                             "ref": "50"}}
 
     def test_claimable_pool(self):
-        self.assertEqual(doorbell.claimable_pool([self.OB], "bai8", T),
+        self.assertEqual(teamlib.claimable_pool([self.OB], "bai8", T),
                          [])
         self.assertEqual(
-            len(doorbell.claimable_pool([self.OB], "bai0", T)), 1)
+            len(teamlib.claimable_pool([self.OB], "bai0", T)), 1)
         plain = {**self.OB, "decider": "pool"}
-        self.assertEqual(doorbell.claimable_pool([plain], "bai0", T),
+        self.assertEqual(teamlib.claimable_pool([plain], "bai0", T),
                          [])
         self.assertEqual(
-            len(doorbell.claimable_pool([plain], "bai8", T)), 1)
+            len(teamlib.claimable_pool([plain], "bai8", T)), 1)
 
     def test_wakebrief_bai0_decider_segment(self):
         ob = {**self.OB, "evidence": "裁 X", "origin": ""}

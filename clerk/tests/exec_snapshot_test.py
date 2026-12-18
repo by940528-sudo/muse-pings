@@ -87,16 +87,26 @@ class MakeSnapshotTest(unittest.TestCase):
                 os.path.isfile(os.path.join(snap, rel)), rel)
 
     def test_source_swap_after_snapshot_does_not_leak(self):
-        # 模拟 reset 中途换文件：快照后源 teamlib/doorbell
+        # 模拟 reset 中途换文件：快照后源 teamlib/inbox
         # 换成新版，快照内仍是启动时刻整套旧版（不混载）。
         snap = execsnap.make_snapshot(self.origin)
         self.addCleanup(shutil.rmtree, snap, ignore_errors=True)
-        for rel in ("teamlib.py", "doorbell.py"):
+        for rel in ("teamlib.py", "inbox.py"):
             with open(os.path.join(self.origin, rel), "w") as f:
                 f.write(f"# {rel} v2 新版\n")
-        for rel in ("teamlib.py", "doorbell.py"):
+        for rel in ("teamlib.py", "inbox.py"):
             with open(os.path.join(snap, rel)) as f:
                 self.assertIn("v1", f.read(), rel)
+
+    def test_entry_file_always_in_snapshot(self):
+        # ops#614：doorbell 入口不在 team 导入闭包内，快照须
+        # 明示带入口件本身，否则 re-exec 找不到入口。
+        with open(os.path.join(self.origin, "doorbell.py"), "w") as f:
+            f.write("# doorbell v1\n")
+        snap = execsnap.make_snapshot(self.origin, "doorbell.py")
+        self.addCleanup(shutil.rmtree, snap, ignore_errors=True)
+        self.assertTrue(
+            os.path.isfile(os.path.join(snap, "doorbell.py")))
 
     def test_copy_race_recopies_whole_set(self):
         # 拷贝中途源被换：复核发现不一致整份重拷，最终快照
@@ -122,8 +132,8 @@ class MakeSnapshotTest(unittest.TestCase):
 
 class ReexecMixedLoadTest(unittest.TestCase):
     """端到端混载夹具：旧 teamlib（无新函数）＋入口惰性
-    import 的新 doorbell（引用新函数）。无快照时入口先载旧
-    teamlib、源被换后惰性载入新 doorbell 即 AttributeError
+    import 的新 inbox（引用新函数）。无快照时入口先载旧
+    teamlib、源被换后惰性载入新 inbox 即 AttributeError
     （事故形态）；有快照时整套冻结启动时刻，源换文件不
     影响在跑进程。"""
 
@@ -140,7 +150,7 @@ class ReexecMixedLoadTest(unittest.TestCase):
                         os.path.join(self.origin, "execsnap.py"))
         with open(os.path.join(self.origin, "teamlib.py"), "w") as f:
             f.write("def old_fn():\n    return 'old'\n")
-        with open(os.path.join(self.origin, "doorbell.py"), "w") as f:
+        with open(os.path.join(self.origin, "inbox.py"), "w") as f:
             f.write("import teamlib\n"
                     "def probe():\n"
                     "    return teamlib.old_fn()\n")
@@ -155,16 +165,16 @@ class ReexecMixedLoadTest(unittest.TestCase):
                 "    if rc is not None:\n"
                 "        sys.exit(rc)\n"
                 "import teamlib\n"
-                # 模拟本轮 reset：源 doorbell 换成引用新函数版
+                # 模拟本轮 reset：源 inbox 换成引用新函数版
                 "origin = os.environ.get('TEAM_EXEC_ORIGIN')\n"
                 "if origin:\n"
-                "    with open(os.path.join(origin, 'doorbell.py'),"
+                "    with open(os.path.join(origin, 'inbox.py'),"
                 " 'w') as fh:\n"
                 "        fh.write('import teamlib\\n'\n"
                 "                 'def probe():\\n'\n"
                 "                 '    return teamlib.new_fn()\\n')\n"
-                "import doorbell\n"
-                "print(doorbell.probe())\n")
+                "import inbox\n"
+                "print(inbox.probe())\n")
 
     def run_entry(self, env_extra):
         env = dict(os.environ)

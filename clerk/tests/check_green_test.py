@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 import derive as D  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import worldbuild  # noqa: E402
 import worldio  # noqa: E402
 
@@ -230,7 +231,7 @@ class WorldbuildCiTest(unittest.TestCase):
                                     check(name="a/b c")]),
                          pr(2, state="closed", checks=[check()]),
                          pr(3, checks=None)]}
-        files = worldbuild.ci_files(facts, NOW)
+        files = inbox.ci_files(facts, NOW)
         self.assertIn("ci/lint.json", files)
         doc = json.loads(files["ci/lint.json"])
         self.assertEqual(doc["check"], "lint")
@@ -251,7 +252,7 @@ class WorldbuildCiTest(unittest.TestCase):
             pr(3, checks=[check(at=OLD),
                           check(head="9999999", at=OLD + 9999,
                                 conclusion="failure")])]}
-        doc = json.loads(worldbuild.ci_files(facts, NOW)["ci/lint.json"])
+        doc = json.loads(inbox.ci_files(facts, NOW)["ci/lint.json"])
         by_pr = {}
         for e in doc["entries"]:
             by_pr.setdefault(e["pr"], []).append(e)
@@ -270,11 +271,11 @@ class WorldbuildCiTest(unittest.TestCase):
                 "facts": {"prs": [pr(checks=[check()])],
                           "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
-        files, _result, digest = worldbuild.build_shadow(snap, NOW)
+        files, _result, digest = inbox.build_shadow(snap, NOW)
         self.assertIn("ci/lint.json", files)
         snap2 = json.loads(json.dumps(snap))
         snap2["facts"]["prs"][0]["checks"][0]["conclusion"] = "failure"
-        _f2, _r2, digest2 = worldbuild.build_shadow(snap2, NOW)
+        _f2, _r2, digest2 = inbox.build_shadow(snap2, NOW)
         self.assertNotEqual(digest, digest2)  # 结论变哈希必变
 
 

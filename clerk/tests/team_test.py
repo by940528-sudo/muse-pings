@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import facts  # noqa: E402
 import teamlib  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 
 import importlib.machinery  # noqa: E402
 
@@ -401,14 +402,14 @@ class BroadcastClaimTest(unittest.TestCase):
             team.print_task_brief = lambda *a, **k: None
             team._claim_fresh_block = lambda *a, **k: None
             import doorbell
-            orig_world = doorbell.world_inbox_full
-            doorbell.world_inbox_full = (
+            orig_world = inbox.world_inbox_full
+            inbox.world_inbox_full = (
                 lambda root, m, t: {"pool": [ob], "suspended": []})
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     return team.cmd_claim_ref(me, "pings#180", **kw)
             finally:
-                doorbell.world_inbox_full = orig_world
+                inbox.world_inbox_full = orig_world
                 (team.begin, team.commit, team.print_task_brief,
                  team._claim_fresh_block) = orig
         row = mkrow(id=3596, owner="pool", ref="pings#180",
@@ -574,14 +575,14 @@ class ConfirmReviewClaimTest(unittest.TestCase):
         import doorbell
         rows = []
         orig, ob = self.harness(rows, expand_at)
-        orig_world = doorbell.world_inbox_full
-        doorbell.world_inbox_full = (
+        orig_world = inbox.world_inbox_full
+        inbox.world_inbox_full = (
             lambda root, m, t: {"pool": [ob], "suspended": []})
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 rc = team.cmd_claim_ref(me, "pings#158")
         finally:
-            doorbell.world_inbox_full = orig_world
+            inbox.world_inbox_full = orig_world
             self.restore(orig)
         return rc, rows
 
@@ -651,14 +652,14 @@ class ConflictClaimRefTest(unittest.TestCase):
         team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
         team.print_task_brief = lambda *a, **k: None
         import doorbell
-        orig_world = doorbell.world_inbox_full
-        doorbell.world_inbox_full = (
+        orig_world = inbox.world_inbox_full
+        inbox.world_inbox_full = (
             lambda root, m, t: {"pool": obs[1:], "suspended": obs[:1]})
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 rc = team.cmd_claim_ref(me, "ops#465")
         finally:
-            doorbell.world_inbox_full = orig_world
+            inbox.world_inbox_full = orig_world
             team.begin, team.commit, team.print_task_brief = orig
         return rc, rows
 
@@ -702,14 +703,14 @@ class ClaimRefRowExcludedTest(unittest.TestCase):
         team.print_task_brief = lambda *a, **k: None
         team._claim_fresh_block = lambda *a, **k: None
         import doorbell
-        orig_world = doorbell.world_inbox_full
-        doorbell.world_inbox_full = (
+        orig_world = inbox.world_inbox_full
+        inbox.world_inbox_full = (
             lambda root, m, t: {"pool": [ob], "suspended": []})
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 rc = team.cmd_claim_ref(me, "pings#178")
         finally:
-            doorbell.world_inbox_full = orig_world
+            inbox.world_inbox_full = orig_world
             (team.begin, team.commit, team.print_task_brief,
              team._claim_fresh_block) = orig
         return rc, rows[0]
@@ -1105,14 +1106,14 @@ class StampFreshnessTest(unittest.TestCase):
                 "Usage: 40% of free weekly limit.\n"
                 "Weekly limit resets Dec 14 at 8:44 PM JST\n"
                 "Additional tokens: 0% used (1B tokens left)\n")
-        pct, reset_at = team.parse_subscription_status(text, self.T)
+        pct, reset_at = teamlib.parse_subscription_status(text, self.T)
         self.assertEqual(pct, "40")
         self.assertEqual(reset_at, "2026-12-14 20:44 JST")
         # 非 JST 后缀宁可失败（原 collect.sh 口径）
-        pct, _ = team.parse_subscription_status(
+        pct, _ = teamlib.parse_subscription_status(
             text.replace("JST", "UTC"), self.T)
         self.assertIsNone(pct)
-        pct, _ = team.parse_subscription_status("garbage", self.T)
+        pct, _ = teamlib.parse_subscription_status("garbage", self.T)
         self.assertIsNone(pct)
 
     def test_rate_limit_success_and_failure(self):
@@ -1186,7 +1187,7 @@ class PoolSplitTest(unittest.TestCase):
     def test_review_prefixes_cover_actual_writings(self):
         # ops#71：[审查]/[审合] 是板上实际写法，kind 为空也须认作审查行
         for title in ("[审查] muse-exp PR#7", "[审合] x PR#9"):
-            self.assertTrue(team.is_review_row(mkrow(kind="", title=title)))
+            self.assertTrue(teamlib.is_review_row(mkrow(kind="", title=title)))
 
     def test_self_review_claim_hard_block(self):
         # 防自审硬拦截只认 meta author 机械键（板行 3053 删标题推断）：
@@ -1748,7 +1749,7 @@ class DispatchTest(unittest.TestCase):
         self.assertNotIn(11, changed)
         self.assertEqual(rows[0]["state"], "doing")
         self.assertEqual(rows[0]["gen"], 1)
-        self.assertEqual(team.dispatched_ts(rows[0]), T - 1800)
+        self.assertEqual(teamlib.dispatched_ts(rows[0]), T - 1800)
 
     def test_marker_over_cap_still_reclaimed_and_cleared(self):
         rows = [mkrow(id=12, owner="bai2", state="doing",
@@ -3040,14 +3041,14 @@ class ClaimRefBoardFallback3848Test(unittest.TestCase):
         team.cmd_claim = lambda m, tid, close_broadcast=False: (
             calls.append((m, tid, close_broadcast)) or 0)
         import doorbell
-        orig_world = doorbell.world_inbox_full
-        doorbell.world_inbox_full = (
+        orig_world = inbox.world_inbox_full
+        inbox.world_inbox_full = (
             lambda root, m, t: {"pool": [], "mine": [],
                                 "suspended": []})
         try:
             rc = team.cmd_claim_ref(me, "pings#199")
         finally:
-            doorbell.world_inbox_full = orig_world
+            inbox.world_inbox_full = orig_world
             team.begin, team.cmd_claim = orig
         return rc, calls
 
@@ -3308,14 +3309,14 @@ class BatchMutex4187Test(unittest.TestCase):
         team.read_state = lambda: (rows, {}, {}, {})
         team._claim_fresh_block = lambda *a, **k: None
         import doorbell
-        orig_world = doorbell.world_inbox_full
-        doorbell.world_inbox_full = (
+        orig_world = inbox.world_inbox_full
+        inbox.world_inbox_full = (
             lambda root, m, t: {"pool": [ob], "suspended": []})
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 return team.cmd_claim_ref(me, ref)
         finally:
-            doorbell.world_inbox_full = orig_world
+            inbox.world_inbox_full = orig_world
             (team._claim_fresh_block,) = orig
 
     def test_claim_ref_pool_batch_row_records_ledger(self):

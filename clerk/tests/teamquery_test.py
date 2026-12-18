@@ -763,7 +763,7 @@ class StaleThresholdUnifiedTest(unittest.TestCase):
                          teamlib.STALE_THRESHOLD_SEC)
         self.assertEqual(teamlib.STALE_ENTITY_SEC,
                          teamlib.STALE_THRESHOLD_SEC)
-        self.assertEqual(teamquery.PATROL_COOLDOWN_SEC,
+        self.assertEqual(teamgraph.PATROL_COOLDOWN_SEC,
                          teamlib.STALE_ENTITY_SEC)
 
 

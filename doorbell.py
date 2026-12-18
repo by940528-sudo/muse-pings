@@ -71,16 +71,14 @@ if __name__ == "__main__":
     _snap_rc = execsnap.reexec(__file__, sys.argv[1:])
     if _snap_rc is not None:
         raise SystemExit(_snap_rc)
+import inbox  # noqa: E402 收件箱判读面（判据层）
 import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
 
-DOORBELL_VER = "doorbell-7"  # doorbell-7＝by940528-sudo/muse-ops#595 板行 4249 心跳写失败当轮重试一次并响亮报错（stderr HEARTBEAT_FAIL＋退出码非零）；doorbell-6＝by940528-sudo/muse-ops#524 板行 3657 执行闭包启动快照防混载（execsnap）；doorbell-5＝by940528-sudo/muse-ops#310 板行 3392 删除清单第 5 项（恒定间隔：其余恒 15、bai0 恒 45，删 next_interval_min 机算/戳行/机读行，√t 保留路由/claim 门）；doorbell-4＝by940528-sudo/muse-ops#498 陈旧触发腿（world 年龄 >300 秒发 stale-refresh dispatch）；doorbell-3＝by940528-sudo/muse-ops#310 板行 2705 脚本心跳为唯一写戳路径（round_gap/team_ver/rest 打点随心跳迁移，team next 不再写戳）；doorbell-2＝板行 3270 本地现算结果跨进程复用缓存
+DOORBELL_VER = "doorbell-8"  # doorbell-8＝by940528-sudo/muse-ops#614 板行 4351 命令层瘦身（收件箱判读面下沉 inbox 判据层、claimable_pool 归位 teamlib，门铃只解析与调度；沿革在 git 历史）
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"
-WORLD_BRANCH = "world"
-WORLD_FRESH_SEC = teamlib.WORLD_FRESH_SEC  # 新鲜线单点在 teamlib（ops#589）
 WORLD_REFRESH_STALE_SEC = 300   # ops#498：年龄 >300 秒触发重读
 WORLD_REFRESH_RETRY_SEC = 300   # 同 generated_at 触发后抑制窗
-DERIVE_CACHE_SEC = 10 * 60      # 板行 3270：本地现算结果跨进程复用窗
 SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 _MEMBER = re.compile(r"^bai\d+$")
 
@@ -105,59 +103,6 @@ def install_plan(member):
                        "只走点名行" if bai0 else "池内认领"),
         "heartbeat_ttl_sec": teamlib.heartbeat_stale_sec(member),
     }
-
-
-def claimable_pool(obligations, member, now=None):
-    """池义务中本人可认领者：广播行恒排除（板行 3597，与 team
-    next 池呈现归接不了同判据 teamlib.is_broadcast_obligation，
-    obligations/pool_claimable 不含广播行，防 3474/3482 误认领）；
-    涉事排除不算；bai0 恒空（ops#361）；
-    评审义务超时扩呈现前只向定向名单呈现（by940528-sudo/muse-ops#297），扩呈现后
-    全体适格成员可见（bai0 恒不扩到）。呈现判读带 now 核
-    expand_at（板行 3156，与 claim 共用
-    teamlib.presentation_allows 唯一判据，快照 targeted 但
-    expand_at 已过即呈现）。确认复核阶段（义务带
-    confirm_reviewer，板行 3312）同调
-    teamlib.confirm_review_block：呈现名单误含非原复核者
-    时未超时也不可见，不只靠名单数据正确性（板行 3308
-    实证即呈现名单含非原复核者被机械放行）。被卡
-    （blocked_by 未解）/hold 的板行义务由
-    derive 挂起判据唯一口径标 suspended 不进池
-    （by940528-sudo/muse-ops#518 板行 3622，与广播行 3597
-    同类）；本函数 suspended 排除为同判据消费面，不另核
-    被卡。kind 路径先过 teamlib 登记表成员计数判据
-    （ops#519）：work-issue/degraded 进计数且 next 同步呈现，
-    close/stale-lease 机器动作不计数。存量 world 快照（旧 derive 生成、无 suspended
-    标记）靠快照刷新消解：world 新鲜线 15 分钟、过期门铃
-    本地现算走新 derive；过渡期 claim 硬拒兜底，不会误认领
-    成功，仅计数短暂误导。"""
-    out = []
-    for o in obligations or []:
-        if not teamlib.obligation_member_counted(o):
-            continue  # 登记表外/机器动作（close/stale-lease，
-            # by940528-sudo/muse-ops#519 裁定细则 4/5）：消费者是
-            # 文员/IO 机器动作，不进成员可认领计数与空轮判定；
-            # 判据与 next 呈现共用 teamlib.OBLIGATION_ROUTES
-            # 单一登记表，不在此另写 kind 名单
-        if teamlib.is_broadcast_obligation(o):
-            continue  # 广播行勿认领（板行 3597）：不进可认领清单
-        _dec = o.get("decider") or ""
-        if _dec and _dec != "pool" and member != _dec:
-            continue  # decider 专属义务不进他人池呈现（A5）
-        if member in teamlib.AUTO_ASSIGN_EXCLUDED \
-                and _dec != member:
-            continue  # bai0 不接池，decider=bai0 专属除外
-        # dissolving 已消解留痕不呈现（muse-ops#500 裁定一、二，
-        # 与 derive.claimable_by 同判据）。
-        if member in (o.get("excluded") or []) or o.get("suspended") \
-                or o.get("dissolving"):
-            continue
-        if teamlib.confirm_review_block(o, member, now):
-            continue
-        if not teamlib.presentation_allows(o, member, now):
-            continue
-        out.append(o)
-    return out
 
 
 def inbox_digest(mine, pool_claimable):
@@ -310,15 +255,6 @@ def fetch_branches(root, branches):
     return degraded
 
 
-def read_branch_file(root, branch, path):
-    """读 origin/<branch>:<path> 文本；不存在/失败返回 None。"""
-    try:
-        r = _git(root, ["show", f"origin/{branch}:{path}"])
-    except Exception:
-        return None
-    return r.stdout if r.returncode == 0 else None
-
-
 def quota_report(now, transport=None):
     """额度三数脚本自取：used_pct/reset_at 直读 subscription-status，
     quota_rem 查 /rate_limit；任一取不到写 unknown，绝不沿用旧戳。"""
@@ -371,171 +307,6 @@ def write_heartbeat(member, content, transport=None):
         last = f"status={status}"
     return False, (f"heartbeat 写失败（attempts=2，当轮重试后仍失败，"
                    f"{last}）")
-
-
-def local_derive(root, member, prev_world, now, transport=None):
-    """本地现算兜底：worldio 取事实＋worldbuild/derive 同一核心。
-    只呈现不发布、不执行派生动作。返回 (mine, pool, degraded)。"""
-    import worldbuild
-    import worldio
-    if transport is None:
-        import team_transport as transport  # noqa: F811
-    prev_state = (prev_world or {}).get("shadow_state")
-    snapshot = worldio.assemble_snapshot(
-        transport.call_api, repo_root=root, prev=prev_world, now=now)
-    _files, result, _digest = worldbuild.build_shadow(
-        snapshot, now, prev_state=prev_state)
-    return (result["inbox"].get(member) or [], result["pool"],
-            list(snapshot.get("degraded") or []),
-            result.get("suspended") or [])
-
-
-def _derive_cache_path(root, member):
-    return os.path.join(root, f".derive-cache-{member}.json")
-
-
-def _derive_cache_read(root, member, now, generated):
-    """本地现算缓存读（板行 3270）：world 过期时 doorbell 与紧随的
-    team next 原各跑一遍 worldio 全仓 REST 现算（同轮重复）；首跑
-    结果落克隆旁未跟踪缓存，同 member、同一 world generated_at、
-    10 分钟内（world 新鲜线 15 分钟之内）复用。坏档/过期/键不符
-    返回 None 走现算，绝不冒充。"""
-    try:
-        with open(_derive_cache_path(root, member),
-                  encoding="utf-8") as f:
-            doc = json.load(f)
-    except Exception:
-        return None
-    if not isinstance(doc, dict):
-        return None  # 合法 JSON 但非 dict 的坏档同样走现算，不冒泡
-    if (doc.get("member") != member
-            or doc.get("generated_at") != generated
-            or not isinstance(doc.get("at"), (int, float))
-            or now - doc["at"] > DERIVE_CACHE_SEC
-            or doc["at"] > now
-            or not all(isinstance(doc.get(k), list)
-                       for k in ("mine", "pool", "suspended", "degraded"))):
-        return None
-    return doc
-
-
-def _derive_cache_write(root, member, now, generated, mine, pool,
-                        suspended, deg):
-    try:
-        path = _derive_cache_path(root, member)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"member": member, "at": now,
-                       "generated_at": generated, "mine": mine,
-                       "pool": pool, "suspended": suspended,
-                       "degraded": list(deg)}, f, ensure_ascii=False)
-        os.replace(tmp, path)
-    except Exception:
-        pass  # 缓存写失败只失复用机会，不拖垮判读
-
-
-def world_inbox_full(root, member, now, fresh_sec=WORLD_FRESH_SEC,
-                     transport=None, derive_fn=None):
-    """收件箱判读全量：world 快照新鲜直接用；过期/缺失/坏档本地
-    现算兜底；现算失败回退陈旧 world 并 degraded 标注（不冒充
-    新鲜）。返回 dict(mine, pool, suspended, source, degraded,
-    generated_at)；suspended＝挂起义务（冲突审查等，只呈现状态
-    不进可认领池，by940528-sudo/muse-ops#297）。"""
-    degraded = []
-    world_doc = None
-    text = read_branch_file(root, WORLD_BRANCH, "world.json")
-    if text:
-        try:
-            world_doc = json.loads(text)
-        except ValueError:
-            degraded.append("world.json 解析失败，按缺失处理")
-    generated = (world_doc or {}).get("generated_at")
-    fresh = (isinstance(generated, (int, float))
-             and now - generated <= fresh_sec)
-
-    def from_world():
-        mine = []
-        mine_text = read_branch_file(
-            root, WORLD_BRANCH, f"inbox/{member}.json")
-        if mine_text:
-            mine = json.loads(mine_text).get("obligations") or []
-        pool_text = read_branch_file(root, WORLD_BRANCH, "inbox/pool.json")
-        if pool_text is None:
-            raise ValueError("inbox/pool.json 缺失")
-        pool_doc = json.loads(pool_text)
-        return (mine, pool_doc.get("obligations") or [],
-                pool_doc.get("suspended") or [])
-
-    def pack(mine, pool, suspended, source, deg, as_of=None):
-        # 新鲜度三元组与快照标识单点生成（ops#589）：world 用
-        # generated_at，本地现算用现算时刻，world-stale/degraded
-        # 恒标过期——门铃与 next 共用同一标识判同快照。
-        if as_of is None:
-            as_of = generated
-        fr = teamlib.freshness(as_of, source, now, fresh_sec)
-        if source in ("world-stale", "degraded"):
-            fr["stale"] = True
-        sid = teamlib.snapshot_id(
-            source, as_of, (world_doc or {}).get("content_hash")
-            if source.startswith("world") else "")
-        return {"mine": mine, "pool": pool, "suspended": suspended,
-                "source": source, "degraded": deg,
-                "generated_at": generated, "as_of": fr["as_of"],
-                "freshness": fr, "snapshot_id": sid}
-
-    if fresh:
-        try:
-            mine, pool, suspended = from_world()
-            return pack(mine, pool, suspended, "world", degraded)
-        except (ValueError, AttributeError) as e:
-            degraded.append(f"world 收件箱读取失败（{e}），转本地现算")
-    else:
-        degraded.append(
-            "world 快照过期/缺失"
-            f"（generated_at={generated}，新鲜线 {fresh_sec}s），"
-            "本地现算兜底")
-    # 板行 3270：生产现算（未注入 derive_fn）先查同轮缓存——
-    # doorbell 刚现算过时 team next 直接复用，零 REST；注入假件的
-    # 单测路径不读不写缓存，行为逐字不变。
-    if derive_fn is None:
-        cached = _derive_cache_read(root, member, now, generated)
-        if cached is not None:
-            return pack(cached.get("mine") or [],
-                        cached.get("pool") or [],
-                        cached.get("suspended") or [],
-                        "local-derive",
-                        degraded + list(cached.get("degraded") or []),
-                        as_of=cached.get("at"))
-    derive_fn = derive_fn or local_derive
-    try:
-        got = derive_fn(root, member, world_doc, now,
-                        transport=transport)
-        mine, pool, deg = got[0], got[1], got[2]
-        suspended = got[3] if len(got) > 3 else []
-        if derive_fn is local_derive:
-            _derive_cache_write(root, member, now, generated, mine,
-                                pool, suspended, deg)
-        return pack(mine, pool, suspended, "local-derive",
-                    degraded + list(deg), as_of=now)
-    except Exception as e:
-        degraded.append(f"本地现算失败：{e}")
-    if world_doc is not None:
-        try:
-            mine, pool, suspended = from_world()
-            degraded.append("回退陈旧 world 收件箱（标注陈旧，不冒充新鲜）")
-            return pack(mine, pool, suspended, "world-stale", degraded)
-        except (ValueError, AttributeError) as e:
-            degraded.append(f"陈旧 world 收件箱亦不可读：{e}")
-    return pack([], [], [], "degraded", degraded)
-
-
-def world_inbox(root, member, now, fresh_sec=WORLD_FRESH_SEC,
-                transport=None, derive_fn=None):
-    """world_inbox_full 的五元组兼容面（门铃主流程/旧调用方）。"""
-    r = world_inbox_full(root, member, now, fresh_sec=fresh_sec,
-                         transport=transport, derive_fn=derive_fn)
-    return (r["mine"], r["pool"], r["source"], r["degraded"],
-            r["generated_at"])
 
 
 # ---------------------------------------------------------------- 状态/日志
@@ -606,7 +377,7 @@ class SingleInstance:
 def run(member, root=".", state_dir=None, dry_run=False,
         no_heartbeat=False, capability=None, now=None,
         transport=None, derive_fn=None, report_fn=None,
-        fetch_fn=None, fresh_sec=WORLD_FRESH_SEC):
+        fetch_fn=None, fresh_sec=teamlib.WORLD_FRESH_SEC):
     """一轮门铃：锁 -> 心跳 -> fetch world -> 收件箱比对/空轮判定。
     IO 件皆可注入（夹具用）；返回摘要 dict。"""
     now = int(now if now is not None else time.time())
@@ -644,7 +415,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     }
     heartbeat = {"written": False, "note": "dry-run/--no-heartbeat 跳过"}
     if not dry_run and not no_heartbeat:
-        prev_text = read_branch_file(root, STAMPS_BRANCH,
+        prev_text = inbox.read_branch_file(root, STAMPS_BRANCH,
                                      f"stamps/{member}.txt")
         prev_stamp = teamlib.parse_stamp(prev_text) if prev_text else None
         # REST 打点增量随心跳捎带（原 team next 写戳捎带，板行 2705
@@ -675,9 +446,9 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
                   "本轮响亮报错不静默）", file=sys.stderr)
     # 2) fetch world（＋stamps 供现算心跳面），失败记 degraded 继续
     degraded += (fetch_fn or fetch_branches)(
-        root, [WORLD_BRANCH, STAMPS_BRANCH])
+        root, [inbox.WORLD_BRANCH, STAMPS_BRANCH])
     # 3) 收件箱：新鲜用 world，过期本地现算兜底
-    _inbox = world_inbox_full(
+    _inbox = inbox.world_inbox_full(
         root, member, now, fresh_sec=fresh_sec, transport=transport,
         derive_fn=derive_fn)
     mine, pool, source = _inbox["mine"], _inbox["pool"], _inbox["source"]
@@ -690,7 +461,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     # unknown 不冒充空轮，有义务仍 False 并标注（板行 2049 返工）。
     source_degraded = [d for d in deg if "本地现算兜底" not in d]
     degraded += deg
-    pool_ok = claimable_pool(pool, member, now)
+    pool_ok = teamlib.claimable_pool(pool, member, now)
     prev = load_state(state_dir, member)
     # 同快照判定（ops#589）：本轮快照过期，或截至时刻较上一轮
     # 倒退（不一致），空轮只报未知不报空轮。

@@ -68,6 +68,7 @@ class BroadcastObligationTest(unittest.TestCase):
     def test_roster_share_obligations_per_member(self):
         """板行 3831：名册广播行按缺席逐人派份额义务进本人
         收件箱，登记后消解；全齐只派关行义务不派份额。"""
+        import doorbell
         import teamlib
         board = [{"id": 3831, "owner": "pool", "state": "ready",
                   "ref": "ops#379", "title": "[全队] 同步",
@@ -1061,6 +1062,7 @@ class BlockedPoolWorkTest(unittest.TestCase):
 
     def test_only_blocked_pool_rows_empty_round(self):
         import doorbell
+        import teamlib
         board = [{"id": 40, "owner": "pool", "state": "ready",
                   "title": "下游", "blocked_by": [41],
                   "updated": OLD},
@@ -1071,7 +1073,7 @@ class BlockedPoolWorkTest(unittest.TestCase):
                   "title": "残留行", "updated": OLD,
                   "meta": f"not_before={NOW + 3600}"}]
         r = run(board=board)
-        pool_ok = doorbell.claimable_pool(r["pool"], "bai8", NOW)
+        pool_ok = teamlib.claimable_pool(r["pool"], "bai8", NOW)
         # 等待期残留行可认领：不再空轮（ops#526）
         self.assertEqual([o["target"]["ref"] for o in pool_ok],
                          ["42"])
@@ -1138,10 +1140,11 @@ class CoveredRefTest(unittest.TestCase):
 
     def test_only_covered_issue_empty_round(self):
         import doorbell
+        import teamlib
         r = run({"issues": [issue()]},
                 board=[self._row(ref="ops#10")],
                 contracts=self.CONTRACT)
-        pool_ok = doorbell.claimable_pool(r["pool"], "bai8", NOW)
+        pool_ok = teamlib.claimable_pool(r["pool"], "bai8", NOW)
         self.assertEqual(pool_ok, [])
         self.assertIs(doorbell.judge_empty([], pool_ok, []), True)
 

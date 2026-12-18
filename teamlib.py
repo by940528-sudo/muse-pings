@@ -1951,6 +1951,15 @@ def format_freshness(label, fr):
             f"｜{state}")
 
 
+def freshness_line(pairs):
+    """多信号新鲜度一行拼装单点（ops#613 R5）：pairs 为
+    [(label, freshness 三元组), ...]，逐项 format_freshness 后
+    以「｜」连接；next/doctor/wakebrief 不再各自手拼连接符与
+    标签顺序（EXP-0012 同一事实同一呈现形状）。"""
+    return "｜".join(format_freshness(label, fr)
+                      for label, fr in pairs)
+
+
 def annotate_obligations(obligations, fr, sid=""):
     """给义务 dict 批量带快照三元组字段（副本，不改原 dict）：
     snapshot_as_of/source/stale/id，池呈现与 claim 拒绝共用。"""
@@ -2067,6 +2076,67 @@ def quota_numbers(meta, t):
     return u, tt, limit, ("unknown" if qr in (None, "") else qr)
 
 
+def claimable_pool(obligations, member, now=None):
+    """池义务中本人可认领者：广播行恒排除（板行 3597，与 team next 池呈现归接不了同判据 is_broadcast_obligation，
+    obligations/pool_claimable 不含广播行，防 3474/3482 误认领）；
+    涉事排除不算；bai0 恒空（ops#361）；
+    评审义务超时扩呈现前只向定向名单呈现（by940528-sudo/muse-ops#297），扩呈现后
+    全体适格成员可见（bai0 恒不扩到）。呈现判读带 now 核
+    expand_at（板行 3156，与 claim 共用
+    presentation_allows 唯一判据，快照 targeted 但
+    expand_at 已过即呈现）。确认复核阶段（义务带
+    confirm_reviewer，板行 3312）同调
+    confirm_review_block：呈现名单误含非原复核者
+    时未超时也不可见，不只靠名单数据正确性（板行 3308
+    实证即呈现名单含非原复核者被机械放行）。被卡
+    （blocked_by 未解）/hold 的板行义务由
+    derive 挂起判据唯一口径标 suspended 不进池
+    （by940528-sudo/muse-ops#518 板行 3622，与广播行 3597
+    同类）；本函数 suspended 排除为同判据消费面，不另核
+    被卡。kind 路径先过 teamlib 登记表成员计数判据
+    （ops#519）：work-issue/degraded 进计数且 next 同步呈现，
+    close/stale-lease 机器动作不计数。存量 world 快照（旧 derive 生成、无 suspended
+    标记）靠快照刷新消解：world 新鲜线 15 分钟、过期门铃
+    本地现算走新 derive；过渡期 claim 硬拒兜底，不会误认领
+    成功，仅计数短暂误导。"""
+    out = []
+    for o in obligations or []:
+        if not obligation_member_counted(o):
+            continue  # 登记表外/机器动作（close/stale-lease，
+            # by940528-sudo/muse-ops#519 裁定细则 4/5）：消费者是
+            # 文员/IO 机器动作，不进成员可认领计数与空轮判定；
+            # 判据与 next 呈现共用 OBLIGATION_ROUTES
+            # 单一登记表，不在此另写 kind 名单
+        if is_broadcast_obligation(o):
+            continue  # 广播行勿认领（板行 3597）：不进可认领清单
+        _dec = o.get("decider") or ""
+        if _dec and _dec != "pool" and member != _dec:
+            continue  # decider 专属义务不进他人池呈现（A5）
+        if member in AUTO_ASSIGN_EXCLUDED \
+                and _dec != member:
+            continue  # bai0 不接池，decider=bai0 专属除外
+        # dissolving 已消解留痕不呈现（muse-ops#500 裁定一、二，
+        # 与 derive.claimable_by 同判据）。
+        if member in (o.get("excluded") or []) or o.get("suspended") \
+                or o.get("dissolving"):
+            continue
+        if confirm_review_block(o, member, now):
+            continue
+        if not presentation_allows(o, member, now):
+            continue
+        out.append(o)
+    return out
+
+
+def ref_target(ref):
+    """ref -> (repo, number)：统一 <仓短名>#<号>（parse_ref，
+    旧式读入时规范化）；认不出返回 None。"""
+    pr = parse_ref(ref)
+    if pr is None:
+        return None
+    return "by940528-sudo/" + REPO_FULL[pr[0]], pr[1]
+
+
 def stamp_ttl_sec(meta, t, member):
     """戳过期时限（秒，板行 3384 裁定）：只按身份常量——bai0
     恒 45 分钟一轮为 2×T1，其余恒 15 分钟一轮回到 T1=1 小时
@@ -2136,6 +2206,21 @@ def quota_route_text(member, meta, t):
         return "额度 unknown（中间路径：放行一次，先查直读接口）"
     return ("软档内" if qn[0] <= qn[2]
             else "已超软档：停接池行新活（在办／点名／已接审查照常）")
+
+
+def quota_numbers_line(member, meta, t):
+    """额度四数呈现一行单点（ops#613 R5）：四数与路由文案同由
+    quota_numbers/quota_route_text 判据生成，呈现层（team next）
+    只转述本行，不再手拼 u/t/√t/quota_rem 与 unknown 口径。"""
+    qn = quota_numbers(meta, t)
+    if qn is None:
+        return ("额度四数：unknown（中间路径：放行一次；戳数字由"
+                "脚本直读 subscription-status 接口，持续 unknown "
+                "先查接口；连续 2 小时（2×T1）仍 unknown 应停接"
+                "新活）")
+    u, tt, limit, rem = qn
+    return (f"额度四数：u={u:.2f} t={tt:.2f} √t={limit:.2f} "
+            f"quota_rem={rem}（{quota_route_text(member, meta, t)}）")
 
 
 # ---------- 配额与 PR 就绪一句话判据（by940528-sudo/muse-ops#596
@@ -2505,7 +2590,6 @@ def blocking_lines(rows, me, now):
             f"{mark}你的 #{mine['id']}（{mine['state']}）卡住 "
             f"#{r['id']}（owner {r['owner']}，{r['state']}），{waited}")
     return lines
-
 
 
 # ---------- 转达判据（ops#308；R2 自 wakebrief 下沉判据层） ----------

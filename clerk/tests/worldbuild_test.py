@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
 sys.path.insert(0, ROOT)
 
 import worldbuild  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 
 NOW = 1797110000
 
@@ -45,7 +46,7 @@ class ContractParseTest(unittest.TestCase):
                          "# due: 注释不算\n"
                          "decider: pool\n"
                          "origin: by940528-sudo/muse-ops#262 §9\n```\n正文"}
-        c = worldbuild.parse_contract(issue)
+        c = inbox.parse_contract(issue)
         self.assertEqual(c["needs"],
                          ["pr_merged(by940528-sudo/muse-pings#77)"])
         self.assertEqual(len(c["close_when"]), 2)
@@ -53,18 +54,18 @@ class ContractParseTest(unittest.TestCase):
         self.assertIn("#262", c["origin"])
 
     def test_no_fence_no_contract(self):
-        self.assertIsNone(worldbuild.parse_contract(
+        self.assertIsNone(inbox.parse_contract(
             {"repo": "r", "number": 1, "state": "open", "body": "正文"}))
 
     def test_closed_issue_skipped(self):
         issue = {"repo": "r", "number": 1, "state": "closed",
                  "body": "```yaml wo\nwo: 1\n```"}
-        self.assertEqual(worldbuild.parse_contracts([issue]), [])
+        self.assertEqual(inbox.parse_contracts([issue]), [])
 
 
 class ShadowBuildTest(unittest.TestCase):
     def test_fileset_shape(self):
-        files, result, digest = worldbuild.build_shadow(snapshot(), NOW)
+        files, result, digest = inbox.build_shadow(snapshot(), NOW)
         self.assertIn("world.json", files)
         self.assertIn("inbox/pool.json", files)
         self.assertIn("inbox/relay.json", files)
@@ -80,52 +81,52 @@ class ShadowBuildTest(unittest.TestCase):
             "blocked_by": [], "lease_until": 0, "gen": 1,
             "ref": "ops#294", "title": "影子", "updated": NOW - 3600,
             "branch": "", "wo": ""}])
-        files, result, _ = worldbuild.build_shadow(snap, NOW)
+        files, result, _ = inbox.build_shadow(snap, NOW)
         pool = json.loads(files["inbox/pool.json"])["obligations"]
         self.assertEqual(len(pool), 1)
         self.assertEqual(pool[0]["kind"], "work")
 
     def test_hash_ignores_latency_and_generated(self):
-        _, _, d1 = worldbuild.build_shadow(
+        _, _, d1 = inbox.build_shadow(
             snapshot(), NOW,
             latency_samples=[{"event": "schedule", "delay_s": 5}])
-        _, _, d2 = worldbuild.build_shadow(
+        _, _, d2 = inbox.build_shadow(
             snapshot(generated_at=NOW + 600), NOW + 600,
             latency_samples=[{"event": "schedule", "delay_s": 99}])
         self.assertEqual(d1, d2)
 
     def test_hash_changes_with_obligations(self):
-        _, _, d1 = worldbuild.build_shadow(snapshot(), NOW)
+        _, _, d1 = inbox.build_shadow(snapshot(), NOW)
         snap = snapshot(board=[{
             "id": 1, "owner": "pool", "state": "ready", "blocked_by": [],
             "lease_until": 0, "gen": 1, "ref": "", "title": "x",
             "updated": NOW - 3600, "branch": "", "wo": ""}])
-        _, _, d2 = worldbuild.build_shadow(snap, NOW)
+        _, _, d2 = inbox.build_shadow(snap, NOW)
         self.assertNotEqual(d1, d2)
 
 
 class LatencyTest(unittest.TestCase):
     def test_percentiles(self):
         vals = list(range(1, 101))
-        self.assertEqual(worldbuild.percentile(vals, 50), 50)
-        self.assertEqual(worldbuild.percentile(vals, 95), 95)
-        self.assertIsNone(worldbuild.percentile([], 50))
+        self.assertEqual(inbox.percentile(vals, 50), 50)
+        self.assertEqual(inbox.percentile(vals, 95), 95)
+        self.assertIsNone(inbox.percentile([], 50))
 
     def test_summary_by_event(self):
         samples = [{"event": "pull_request", "delay_s": d}
                    for d in (10, 20, 30, 40)]
-        s = worldbuild.latency_summary(samples)
+        s = inbox.latency_summary(samples)
         self.assertEqual(s["pull_request"]["n"], 4)
         self.assertEqual(s["all"]["p95_s"], 40)
 
     def test_event_time_payloads(self):
-        self.assertEqual(worldbuild.event_time_from_payload(
+        self.assertEqual(inbox.event_time_from_payload(
             "repository_dispatch",
             {"client_payload": {"sent_at": NOW}}), NOW)
-        self.assertIsNotNone(worldbuild.event_time_from_payload(
+        self.assertIsNotNone(inbox.event_time_from_payload(
             "issue_comment",
             {"comment": {"created_at": "2026-12-12T20:00:00Z"}}))
-        self.assertIsNone(worldbuild.event_time_from_payload(
+        self.assertIsNone(inbox.event_time_from_payload(
             "schedule", {"schedule": "*/10 * * * *"}))
 
 
@@ -141,10 +142,10 @@ class PublishTest(unittest.TestCase):
 
     def test_publish_idempotent_and_preserves_other_files(self):
         root = self._repo()
-        files, _, digest = worldbuild.build_shadow(snapshot(), NOW)
+        files, _, digest = inbox.build_shadow(snapshot(), NOW)
         doc = json.loads(files["world.json"])
         doc["shadow_hash"] = digest
-        files["world.json"] = worldbuild._json_text(doc)
+        files["world.json"] = inbox._json_text(doc)
         files["keep.txt"] = "保留\n"
         r1 = worldbuild.publish_files(root, files, digest, push=False)
         self.assertTrue(r1["published"], r1)
@@ -153,10 +154,10 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(r1["commit"], r2["commit"])
         # 义务面变化 -> 新提交，旧文件保留
         snap = snapshot(content_hash="def456")
-        files2, _, digest2 = worldbuild.build_shadow(snap, NOW + 60)
+        files2, _, digest2 = inbox.build_shadow(snap, NOW + 60)
         doc2 = json.loads(files2["world.json"])
         doc2["shadow_hash"] = digest2
-        files2["world.json"] = worldbuild._json_text(doc2)
+        files2["world.json"] = inbox._json_text(doc2)
         r3 = worldbuild.publish_files(root, files2, digest2, push=False)
         self.assertTrue(r3["published"], r3)
         out = subprocess.run(
@@ -172,10 +173,10 @@ class PublishTest(unittest.TestCase):
             return set(out.stdout.splitlines())
 
         def fileset(digest, members):
-            files, _, _ = worldbuild.build_shadow(snapshot(), NOW)
+            files, _, _ = inbox.build_shadow(snapshot(), NOW)
             doc = json.loads(files["world.json"])
             doc["shadow_hash"] = digest
-            files["world.json"] = worldbuild._json_text(doc)
+            files["world.json"] = inbox._json_text(doc)
             for m in members:
                 files[f"inbox/{m}.json"] = "{}\n"
             files["keep.txt"] = "保留\n"
@@ -215,7 +216,7 @@ class HeartbeatCapabilityTest(unittest.TestCase):
     def test_capability_degraded_and_interval_passthrough(self):
         # 门铃能力位（设计 §4.1）：shell blocked 即降级进 derive 面；
         # next_interval_min 只透传旧戳存量字段（新戳不再产生）
-        hb = worldbuild.heartbeats_for_derive({
+        hb = inbox.heartbeats_for_derive({
             "bai6": {"epoch": NOW, "shell": "blocked",
                      "board_read": "full", "next_interval_min": 15},
             "bai0": {"epoch": NOW, "shell": "ok",

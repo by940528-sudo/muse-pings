@@ -50,7 +50,7 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
 
 单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417）：
 stuck 的 stale_entity finding（非阻塞 open 单/PR 最后更新超
-2 小时，判据正本 teamquery）不进聚合巡查行，--emit-row 时按
+2 小时，判据正本 teamgraph.stuck_findings）不进聚合巡查行，--emit-row 时按
 对象各落一张 pool 检查行（kind=check、src=patrol-stale-entity:
 <ref>、meta stale_entity=1/stale_ref/stale_kind/
 entity_updated_at/detected_at 机读标记，采集器按 src 前缀＋
@@ -81,7 +81,7 @@ doing 不抢、读不到不当已消解（GH 侧两类 xrepo 读失败轮
 不收尾，closed_issue 类另加逐 ref 读失败 gh_unknown 轮不
 收尾——窗外老关单只靠逐 ref 证据，板行 3847；行级板侧只
 看 payload error）；人工 done 后冷却在
-teamquery 判读侧（同 stale_entity 口径）。聚合巡查行排除
+teamgraph 判读侧（同 stale_entity 口径）。聚合巡查行排除
 四类，不重复唤醒。
 
 活干完只剩 held 行（by940528-sudo/muse-ops#571 板行 4144，
@@ -91,7 +91,7 @@ teamquery 判读侧（同 stale_entity 口径）。聚合巡查行排除
 held_row_ids/hold_since/detected_at），义务＝证据齐关单、
 复测独立成行/事故重开或事件依赖 gate，不许关单挂未来
 时间窗（ops#526 禁等待期）；finding 消解（关单/解除 hold/
-新活行）后自动收尾未认领行，人工 done 后冷却在 teamquery
+新活行）后自动收尾未认领行，人工 done 后冷却在 teamgraph
 判读侧。聚合巡查行排除本类。
 
 长任务进度停滞（by940528-sudo/muse-ops#594 板行 4248）：
@@ -101,8 +101,12 @@ progress_stalled（doing＋派单标记＋进度指针行超 30 分钟无
 progress_stalled=1/progress_row_id/progress_at/detected_at），
 义务＝owner 核子 agent/长跑存活，活着 team progress 续心跳、
 已死凭进度文件接续或 claim 接管；进度更新消解后自动收尾
-未认领行，人工 done 后冷却在 teamquery 判读侧。聚合巡查行
+未认领行，人工 done 后冷却在 teamgraph 判读侧。聚合巡查行
 排除本类。
+
+呈现层纯呈现（ops#613 R5）：stuck 判读单点 teamgraph.
+stuck_findings，本脚本只消费 findings 落行/呈现，src 前缀直引
+teamlib 单点，不再 import 呈现层 teamquery。
 """
 import argparse
 import json
@@ -113,7 +117,6 @@ import time
 
 import team_transport
 import teamlib
-import teamquery
 import wholeskip
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
@@ -612,19 +615,19 @@ def _finding_row_specs():
 
     return {
         "stale_entity": {
-            "prefix": teamquery.STALE_ENTITY_SRC_PREFIX,
+            "prefix": teamlib.STALE_ENTITY_SRC_PREFIX,
             "key": lambda f: f.get("ref"),
             "build": stale_entity_build,
             "close_reason": "entity_updated",
             "close_ok": _gh_side_close_ok},
         "closed_issue_open_rows": {
-            "prefix": teamquery.CLOSED_ISSUE_SRC_PREFIX,
+            "prefix": teamlib.CLOSED_ISSUE_SRC_PREFIX,
             "key": lambda f: f.get("ref"),
             "build": closed_issue_build,
             "close_reason": "closed_rows_resolved",
             "close_ok": _closed_issue_close_ok},
         "stale_unblocked": {
-            "prefix": teamquery.STALE_ROW_SRC_PREFIX,
+            "prefix": teamlib.STALE_ROW_SRC_PREFIX,
             "key": lambda f: (str(f["row_id"])
                               if f.get("row_id") is not None
                               else None),
@@ -634,7 +637,7 @@ def _finding_row_specs():
             "close_reason": "stale_row_resolved",
             "close_ok": lambda payload: not payload.get("error")},
         "held_only_issue": {
-            "prefix": teamquery.HELD_ONLY_SRC_PREFIX,
+            "prefix": teamlib.HELD_ONLY_SRC_PREFIX,
             "key": lambda f: f.get("ref"),
             "build": held_only_build,
             "close_reason": "held_only_resolved",
@@ -642,7 +645,7 @@ def _finding_row_specs():
             # （同 stale_entity 门）。
             "close_ok": _gh_side_close_ok},
         "progress_stalled": {
-            "prefix": teamquery.PROGRESS_STALLED_SRC_PREFIX,
+            "prefix": teamlib.PROGRESS_STALLED_SRC_PREFIX,
             "key": lambda f: (str(f["row_id"])
                               if f.get("row_id") is not None
                               else None),
