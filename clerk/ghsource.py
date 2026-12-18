@@ -20,6 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bookkeep  # noqa: E402  首部区/状态块判据唯一正本（PR #43 返工 B1/B4）
+import teamlib  # noqa: E402  首部「单：」声明解析单点（ops#574）
 
 
 def linked_issue_numbers(body):
@@ -28,17 +29,15 @@ def linked_issue_numbers(body):
     「单：#N」声明（同仓写法）。首部区与状态块判据共用 bookkeep
     （机读行首行＋状态块次行＋「单：」第三行的形态认得全，B1）；
     「单：」须行首或字段分隔锚定，「清单：…」子串与正文深处提及
-    不认（B4）；跨仓写法「单：<仓>#N」不是同仓单号，不在此返回。
+    不认（B4）；带仓写法「单：<仓>#N」不是同仓单号，不在此返回（derive 侧认全形）。
     enrich_payload（本仓事件富化）与 xrepos 跨仓对账共用本函数。"""
     nums = [int(x) for x in re.findall(
         r"(?:closes|fixes|resolves)\s+#(\d+)", body or "", re.I)]
-    for _i, line in bookkeep.head_lines(body):
-        if bookkeep.parse_block_line(line) is not None:
-            continue
-        m1 = re.search(r"(?:^|[｜|])\s*单\s*[:：]\s*#?(\d+)\b", line)
-        if m1:
-            nums.append(int(m1.group(1)))
-            break
+    # 首部「单：」声明解析单点 teamlib（ops#574 板行 4175）：本函数
+    # 只收同仓写法（repo=None），带仓写法不冒充同仓单号。
+    decl = teamlib.parse_head_single_declaration(body)
+    if decl and decl[0] is None:
+        nums.append(decl[1])
     return list(dict.fromkeys(nums))
 
 
