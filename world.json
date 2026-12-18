@@ -233,15 +233,15 @@
    "holder": "bai1/ad9bd248ad94a3be",
    "id": 4422,
    "kind": "review",
-   "lease_until": 1797603245,
-   "meta": "claimed_at=1797599373;dispatched=1797599404;head=c484cc5;obligation=940810be2ca9;obligation_head=c484cc52a6ec85bbb3eab8d921208094ccbe5dff;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4422.json;progress_at=1797599645;progress_done=3;progress_stage=%E5%A4%8D%E5%AE%A1;progress_total=5",
-   "next": "发verdict并team-merge",
+   "lease_until": 1797603381,
+   "meta": "claimed_at=1797599373;dispatched=1797599404;done_at=1797599786;done_by=clerk;done_reason=%E8%A1%8C%20%234422%20%E7%BD%AE%20done%EF%BC%88ref%3Dpings%23228%EF%BC%8Cowner%3Dbai1%EF%BC%89;head=c484cc5;obligation=940810be2ca9;obligation_head=c484cc52a6ec85bbb3eab8d921208094ccbe5dff;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4422.json;progress_at=1797599781;progress_done=4;progress_stage=%E5%A4%8D%E5%AE%A1;progress_total=5",
+   "next": "关联单证据与done",
    "owner": "bai1",
    "ref": "pings#228",
    "src": "derive-review-pings-228",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#228 派生评审认领",
-   "updated": 1797599645,
+   "updated": 1797599786,
    "wo": ""
   },
   {
@@ -262,9 +262,66 @@
    "title": "常驻自动玩家系统：定档与段数自动跑完出包",
    "updated": 1797599721,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4428,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "idem=266fa08239d72f5a",
+   "next": "",
+   "owner": "bai3",
+   "ref": "ops#604",
+   "src": "",
+   "state": "ready",
+   "title": "604已取消：停手并关掉名下4324、4377两行",
+   "updated": 1797599769,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai7/9039a1c78b473c77",
+   "id": 4429,
+   "kind": "review",
+   "lease_until": 1797603361,
+   "meta": "claimed_at=1797599761;obligation=ff1ebd8df395;obligation_head=b5f20375ee72d3cc4462f418e710d2daefbed385;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai7",
+   "ref": "pings#240",
+   "src": "derive-review-pings-240",
+   "state": "doing",
+   "title": "[审] pings#240 派生评审认领",
+   "updated": 1797599761,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4430,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "idem=75e7c6e425964bd5;origin=ops%23591",
+   "next": "",
+   "owner": "bai5",
+   "ref": "ops#591",
+   "src": "",
+   "state": "ready",
+   "title": "工具-C 合入后补验收：主克隆无 env 前缀无 --as 跑 team next 成功并回帖 by940528-sudo/muse-ops#591（验收①⑤收尾，PR by940528-sudo/muse-pings#228 已合入 main f739601f）",
+   "updated": 1797599791,
+   "wo": ""
   }
  ],
- "content_hash": "56a0789bf09a4cbe90b1944cb8109279755c0e0457006249ec1805fc80844799",
+ "content_hash": "1687b352d65bc706f0de4c5c5628cce2bab6f9bc0d9df2c80e55a3865d4ed49b",
  "degraded": [],
  "facts": {
   "branches": [
@@ -10543,13 +10600,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai3 doing、bai3 ready、bai0 ready ｜ 板行 4324、4377、4423\n\n## 本单的局\n跑 **1 个 10 段局**。\n\n## 批次与纪律\n- 批次「小说审计-20261218」共五张同批单，**一人限领一张**：领了本批任一张，不许再领本批其他张。\n- **独立性**：不许读同批其他人的审计报告与测试包，交件前不许看，各写各的。\n- 本项目唯一目的是**写出好小说**。审计的每条判断都按这个目的校准轻重，不许脱离目的空谈。\n\n## 基线与落地\n- 拉 muse-trpg 的 dev 本地装机测试；开工时读回 dev 头 sha 记进测试包清单。\n- 测试包与审计报告都落分支 **audit-20261218**（已建，起点为开工时 dev 头）：测试包放 `audits/20261218/pkg-<代号>-<局号>/`，报告放 `audits/20261218/<代号>.md`。\n\n## 跑局（本单指定，见下）\n- 模板**用脚本真随机抽**：从全部模板里用程序抽（抽签命令与种子写进测试包清单，种子也由脚本生成），不许用嘴挑、不许挑顺手的。\n- 模拟玩家独立、真随机，与作者真并行跑；跑满指定段数，中途不许人工干预剧情。\n- 测试包必含：小说全文、后台存档文件、前端各页截图、作者轨迹、清单（dev sha、模板名与抽签种子、玩家种子、起止时间、段数）。\n\n## 审计报告（三面都要，落成文件）\n1. **小说内容**：合不合当前设计只是底线；更要找**当前设计本身不合理、妨碍写出好小说的地方**，每处给建议改法。\n2. **代码**：测试与阅读中发现的代码问题。\n3. **测试流程**：这次跑测试的流程本身有什么毛病、哪里不可信、哪里浪费。\n每条问题指到证据（哪局哪段、哪个文件哪处），没证据的判断不许写。报告通俗易懂，不许堆术语，不许胡说八道。\n\n## 交件\n报告与测试包落分支后，在本单回帖分支路径与 sha，本单可关。",
+    "body": "",
     "created_at": "2026-12-18T10:00:50Z",
     "number": 604,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[小说审计] 第4单：本地实测跑局＋审计报告（批次 小说审计-20261218，一人限领一张）",
-    "updated_at": "2026-12-18T13:13:14Z",
+    "updated_at": "2026-12-18T13:16:08Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/604"
    },
    {
@@ -10571,7 +10628,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[小说审计] 合并单：每15分钟盯五份报告，到齐后合并总报告",
-    "updated_at": "2026-12-18T11:45:23Z",
+    "updated_at": "2026-12-18T13:16:09Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/606"
    },
    {
@@ -29906,7 +29963,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：bai1 doing ｜ 板行 4422\n\nAgent: bai5\n审查者：pool\n\n单：by940528-sudo/muse-ops#591（板行 4245，方案 §3-C）\n\n## 背景\n\nteam 命令每轮手写 env 前缀（TEAM_CLONE/--as）、help 沿革淹没用法、origin 缺失警告与实际出处对不上（有 ref 仍警告、存量无补登入口）、done 已办结/已归档行报 no such task。形态定版已回帖 by940528-sudo/muse-ops#591 评论 7834652614。\n\n## 改动\n\n1. **默认身份与克隆**：`--as` > `TEAM_USER` > 本机 git 配置 `user.name`（bai+数字形状才认，`TEAM_GIT_USER` 供夹具隔离）；`TEAM_CLONE` 缺省取脚本所在克隆（快照子进程认 `TEAM_EXEC_ORIGIN`），旧硬编码默认路径（指向过期克隆）删除。推断失败响亮报错：缺什么＋两条正解，不打整段 help、不猜身份。\n2. **只读免护栏**：help/--help/-h、show/find/chain/load/stuck/quota/doctor 不受启动版本自检（野副本）拦截（判据单点 `execsnap.is_readonly_invocation`/`READONLY_CMDS`，team 入口同调；值位 --help 不误判）。写命令护栏不变。\n3. **help 瘦身**：`team --help` 只给命令清单用法＋默认身份/克隆一行（23 行）；子命令 help 给该命令用法＋一条示例；版本沿革不再进 help 输出（留在 TEAM_VER 注释与 git 历史，team_ver_help lint 仍绿）。无参/无身份/未知命令/行不存在/他人行报错说人话（缺什么/错在哪/正解），整类替换旧 `no such task`/`owned by`/`unknown command`。\n4. **origin 机械带入**：判据单点 `teamlib.row_origin`（meta origin/design 优先、否则 ref；广播行 origin 即 ref 单）、落行单点 `teamlib.with_origin_meta`，team add、文员落行物化（clerk/iolive）、派生义务认领物化（_stamp_obligation＋新建行 meta origin）三处同调。呈现（wakebrief.origin_of）只对真缺失（无 origin/design/ref）警告。\n5. **存量补登**：`team correct-meta <行号> origin|design <URL 或仓#号> --reason <链接>`，白名单扩此二键，留痕照 correct-meta 口径（corrected_*、CAS、gen 不动、no-op 硬拒、值非法硬拒）；引用型四键原口径不变。\n6. **done 幂等**：已 done（活板，不论 owner）/已归档行返回已办结证据（行号、owner、done 时刻、归档位置 board-archive/<行号>.tsv）退出码 0、不写板；行号真不存在报错说人话。\n7. TEAM_VER v99→v100（main 的 by940528-sudo/muse-ops#609 板行 4346 传输层收敛 R1 件占 v99，2026-12-18 再同步 main 解冲突顺延 v100；此前 v98→v99：main 的 by940528-sudo/muse-ops#574 件占 v97、by940528-sudo/muse-ops#609 件占 v98，同步顺延 v99；此前 v96→v97：原 v92 与 main 的 by940528-sudo/muse-ops#596 撞号顺延 v93，同步 main 时 v93 已被 by940528-sudo/muse-ops#589 占用再顺延 v94，复审时 main 的 by940528-sudo/muse-ops#592 件已占 v94 顺延 v95，其后 main 的 by940528-sudo/muse-ops#595 件占 v95，再同步 main 解冲突顺延 v96，其后 main 的 by940528-sudo/muse-ops#607 件占 v96，再同步顺延 v97；更早 v90/v91 撞号沿革见 TEAM_VER 注释）。usage 中 `--as <代号>` 改 `[--as <代号>]`。\n\n不改身份/额度判定口径，只改入口形态与出处带入。\n\n## 先例核对（muse-exp）\n\n检索词：team 默认身份 help origin（无命中）、幂等、CLI 报错、行为断言。命中并遵循：\n\n- **EXP-0013 多步写可重入**：done 幂等、with_origin_meta 幂等、correct-meta no-op 硬拒，照标记同批/重跑结果不变。遵循。\n- **EXP-0011 检查断言钉行为、不钉形状**：新夹具钉行为；help 长度上限断言是验收明文要求，例外保留。存量夹具两处钉旧口径/旧措辞（wakebrief 有 ref 仍警告、selfcheck unknown command 英文措辞）按新口径更新并在夹具注明。遵循。\n- 方案 §7 先例核对（EXP-0011/0012/0013）同口径：origin 判据单点生成、呈现只呈现不判读（EXP-0012）。无偏离。\n\n## 验收对照（by940528-sudo/muse-ops#591）\n\n①无 env 前缀无 --as 跑 help/show 成功：实测（一次性克隆）`env -i HOME PATH python3 ./team --help` rc=0；`./team show 4245` rc=0 输出板行 4245 全文。next 与 show/help 同走 bai0 身份门（夹具钉 default_identity 形状门＋无身份报错），合入后主克隆无前缀 next 实测回帖 by940528-sudo/muse-ops#591（合入前 next 会写板，不在施工克隆实跑）。\n②help 不含版本沿革且长度上限有断言：夹具 test_top_help_short_no_history（≤40 行、无 v89/版本沿革）；实测 23 行。\n③新建广播行与 ref 明确行无 origin 警告、真缺失仍警告、存量补登后警告消失且留痕：夹具 OriginSinglePointTest＋CorrectMetaOriginTest（补登后 origin_line 无缺失、corrected_by/reason 留痕、gen 不动）；落行带入三处同调单点。\n④done 已办结行返回证据退出码 0：夹具 DoneIdempotentTest（活板他人 done 行、归档行、真不存在人话报错）。\n⑤PR 合入 muse-pings main 并回帖证据：本 PR，合入后回帖。\n\n## 测试\n\n- 新增 clerk/tests/tool_c_4245_test.py 17 项全绿。\n- 存量：wakebrief_test、exec_snapshot_test、team_ver_help_test、origin_check_test、teamlib_test、doctor_test、team_selfcheck_test、iolive_race_test、derive_test、decide_idem_briefgap_test 全绿（逐脚本跑）。\n- 只读免护栏实测：TEAM_CLONE 指向过期克隆时 `team --help` rc=0（改前被版本护栏拦 rc=1）。\n\n## 未决点 / 合并序\n\n- 首审返工（评论 7835558628）三项已同批：同步 main 解冲突保留 progress/handoff 形态并补其 usage [--as <代号>] 与示例、默认身份改读 git 全局配置、origin 落行漏口补齐（iolive draft、claim_ref 各新建行与 _stamp_obligation decide 路径、patrol/wholeskip 直落行）。与在飞 by940528-sudo/muse-pings#226 同文件异段：先合者先行，后合者同步顺延。本件 TEAM_VER=v100，基于同步后的 main v99（by940528-sudo/muse-ops#609 板行 4346 R1 件占 v99，本件顺延 v100；2026-12-18 同步至 main bc23577b，含 R2 facts 下沉与 R1 传输层收敛）。\n- 身份推断认 git user.name：各机现行配置即 baiN；未配置的机器报错给正解，不猜。E 件依赖本单 CLI 约定（--as 可缺省、help 形态），已定版回帖。\n",
+    "body": "> 板况：已 done ｜ 板行 4422\n\nAgent: bai5\n审查者：pool\n\n单：by940528-sudo/muse-ops#591（板行 4245，方案 §3-C）\n\n## 背景\n\nteam 命令每轮手写 env 前缀（TEAM_CLONE/--as）、help 沿革淹没用法、origin 缺失警告与实际出处对不上（有 ref 仍警告、存量无补登入口）、done 已办结/已归档行报 no such task。形态定版已回帖 by940528-sudo/muse-ops#591 评论 7834652614。\n\n## 改动\n\n1. **默认身份与克隆**：`--as` > `TEAM_USER` > 本机 git 配置 `user.name`（bai+数字形状才认，`TEAM_GIT_USER` 供夹具隔离）；`TEAM_CLONE` 缺省取脚本所在克隆（快照子进程认 `TEAM_EXEC_ORIGIN`），旧硬编码默认路径（指向过期克隆）删除。推断失败响亮报错：缺什么＋两条正解，不打整段 help、不猜身份。\n2. **只读免护栏**：help/--help/-h、show/find/chain/load/stuck/quota/doctor 不受启动版本自检（野副本）拦截（判据单点 `execsnap.is_readonly_invocation`/`READONLY_CMDS`，team 入口同调；值位 --help 不误判）。写命令护栏不变。\n3. **help 瘦身**：`team --help` 只给命令清单用法＋默认身份/克隆一行（23 行）；子命令 help 给该命令用法＋一条示例；版本沿革不再进 help 输出（留在 TEAM_VER 注释与 git 历史，team_ver_help lint 仍绿）。无参/无身份/未知命令/行不存在/他人行报错说人话（缺什么/错在哪/正解），整类替换旧 `no such task`/`owned by`/`unknown command`。\n4. **origin 机械带入**：判据单点 `teamlib.row_origin`（meta origin/design 优先、否则 ref；广播行 origin 即 ref 单）、落行单点 `teamlib.with_origin_meta`，team add、文员落行物化（clerk/iolive）、派生义务认领物化（_stamp_obligation＋新建行 meta origin）三处同调。呈现（wakebrief.origin_of）只对真缺失（无 origin/design/ref）警告。\n5. **存量补登**：`team correct-meta <行号> origin|design <URL 或仓#号> --reason <链接>`，白名单扩此二键，留痕照 correct-meta 口径（corrected_*、CAS、gen 不动、no-op 硬拒、值非法硬拒）；引用型四键原口径不变。\n6. **done 幂等**：已 done（活板，不论 owner）/已归档行返回已办结证据（行号、owner、done 时刻、归档位置 board-archive/<行号>.tsv）退出码 0、不写板；行号真不存在报错说人话。\n7. TEAM_VER v99→v100（main 的 by940528-sudo/muse-ops#609 板行 4346 传输层收敛 R1 件占 v99，2026-12-18 再同步 main 解冲突顺延 v100；此前 v98→v99：main 的 by940528-sudo/muse-ops#574 件占 v97、by940528-sudo/muse-ops#609 件占 v98，同步顺延 v99；此前 v96→v97：原 v92 与 main 的 by940528-sudo/muse-ops#596 撞号顺延 v93，同步 main 时 v93 已被 by940528-sudo/muse-ops#589 占用再顺延 v94，复审时 main 的 by940528-sudo/muse-ops#592 件已占 v94 顺延 v95，其后 main 的 by940528-sudo/muse-ops#595 件占 v95，再同步 main 解冲突顺延 v96，其后 main 的 by940528-sudo/muse-ops#607 件占 v96，再同步顺延 v97；更早 v90/v91 撞号沿革见 TEAM_VER 注释）。usage 中 `--as <代号>` 改 `[--as <代号>]`。\n\n不改身份/额度判定口径，只改入口形态与出处带入。\n\n## 先例核对（muse-exp）\n\n检索词：team 默认身份 help origin（无命中）、幂等、CLI 报错、行为断言。命中并遵循：\n\n- **EXP-0013 多步写可重入**：done 幂等、with_origin_meta 幂等、correct-meta no-op 硬拒，照标记同批/重跑结果不变。遵循。\n- **EXP-0011 检查断言钉行为、不钉形状**：新夹具钉行为；help 长度上限断言是验收明文要求，例外保留。存量夹具两处钉旧口径/旧措辞（wakebrief 有 ref 仍警告、selfcheck unknown command 英文措辞）按新口径更新并在夹具注明。遵循。\n- 方案 §7 先例核对（EXP-0011/0012/0013）同口径：origin 判据单点生成、呈现只呈现不判读（EXP-0012）。无偏离。\n\n## 验收对照（by940528-sudo/muse-ops#591）\n\n①无 env 前缀无 --as 跑 help/show 成功：实测（一次性克隆）`env -i HOME PATH python3 ./team --help` rc=0；`./team show 4245` rc=0 输出板行 4245 全文。next 与 show/help 同走 bai0 身份门（夹具钉 default_identity 形状门＋无身份报错），合入后主克隆无前缀 next 实测回帖 by940528-sudo/muse-ops#591（合入前 next 会写板，不在施工克隆实跑）。\n②help 不含版本沿革且长度上限有断言：夹具 test_top_help_short_no_history（≤40 行、无 v89/版本沿革）；实测 23 行。\n③新建广播行与 ref 明确行无 origin 警告、真缺失仍警告、存量补登后警告消失且留痕：夹具 OriginSinglePointTest＋CorrectMetaOriginTest（补登后 origin_line 无缺失、corrected_by/reason 留痕、gen 不动）；落行带入三处同调单点。\n④done 已办结行返回证据退出码 0：夹具 DoneIdempotentTest（活板他人 done 行、归档行、真不存在人话报错）。\n⑤PR 合入 muse-pings main 并回帖证据：本 PR，合入后回帖。\n\n## 测试\n\n- 新增 clerk/tests/tool_c_4245_test.py 17 项全绿。\n- 存量：wakebrief_test、exec_snapshot_test、team_ver_help_test、origin_check_test、teamlib_test、doctor_test、team_selfcheck_test、iolive_race_test、derive_test、decide_idem_briefgap_test 全绿（逐脚本跑）。\n- 只读免护栏实测：TEAM_CLONE 指向过期克隆时 `team --help` rc=0（改前被版本护栏拦 rc=1）。\n\n## 未决点 / 合并序\n\n- 首审返工（评论 7835558628）三项已同批：同步 main 解冲突保留 progress/handoff 形态并补其 usage [--as <代号>] 与示例、默认身份改读 git 全局配置、origin 落行漏口补齐（iolive draft、claim_ref 各新建行与 _stamp_obligation decide 路径、patrol/wholeskip 直落行）。与在飞 by940528-sudo/muse-pings#226 同文件异段：先合者先行，后合者同步顺延。本件 TEAM_VER=v100，基于同步后的 main v99（by940528-sudo/muse-ops#609 板行 4346 R1 件占 v99，本件顺延 v100；2026-12-18 同步至 main bc23577b，含 R2 facts 下沉与 R1 传输层收敛）。\n- 身份推断认 git user.name：各机现行配置即 baiN；未配置的机器报错给正解，不猜。E 件依赖本单 CLI 约定（--as 可缺省、help 形态），已定版回帖。\n",
     "changed_files": [
      "clerk/iolive.py",
      "clerk/tests/team_selfcheck_test.py",
@@ -29960,7 +30017,7 @@
     ],
     "state": "closed",
     "title": "[bai5] 工具-C：team 默认身份与克隆、help 瘦身、origin 机械带入、done 幂等（by940528-sudo/muse-ops#591）",
-    "updated_at": "2026-12-18T13:16:06Z",
+    "updated_at": "2026-12-18T13:16:30Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/228",
     "verdicts": [
      {
@@ -37044,12 +37101,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797599767,
+  "as_of": 1797599797,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797599767,
- "generated_at_iso": "2026-12-18T13:16:07Z",
+ "generated_at": 1797599797,
+ "generated_at_iso": "2026-12-18T13:16:37Z",
  "heartbeats": {
   "bai0": {
    "at": 1797598329,
@@ -37112,15 +37169,15 @@
    "used_pct": 29
   },
   "bai2": {
-   "at": 1797598852,
+   "at": 1797599784,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4979,
+   "quota_rem": 4662,
    "reason": "",
    "reset_at": 1797700500,
-   "team_ver": "v98",
+   "team_ver": "v99",
    "used_pct": 81
   },
   "bai3": {
@@ -37230,10 +37287,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 1
   },
-  "elapsed_ms": 3429,
+  "elapsed_ms": 3018,
   "errors": 0,
   "total": 18
  },
@@ -37258,11 +37315,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797599771.2326794,
-  "interval_start": 1797599768.2421622,
-  "last_remaining": 4669,
+  "interval_end": 1797599800.6962245,
+  "interval_start": 1797599798.0861285,
+  "last_remaining": 4653,
   "last_reset": 1797602417,
-  "last_used": 331,
+  "last_used": 347,
   "total": 18
  },
  "shadow": {
@@ -37449,13 +37506,23 @@
      "type": "board"
     },
     {
-     "ref": "#4422",
+     "ref": "#4427",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#4427",
+     "ref": "#4428",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#4429",
      "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#4430",
+     "state": "ready",
      "type": "board"
     }
    ],
@@ -37469,7 +37536,6 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "re-review": 1,
     "review": 1,
     "unblock": 3,
     "work": 11
@@ -37481,10 +37547,11 @@
     "bai3": 2,
     "bai4": 1,
     "bai6": 2,
+    "bai7": 1,
     "bai8": 3
    },
-   "obligations": 16,
-   "pool": 1,
+   "obligations": 15,
+   "pool": 0,
    "proposals": {},
    "suspended": 6
   },
@@ -37497,7 +37564,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "3a0e5cf49656f269cc3f8b171ae989cb7f7849256052aa56df51a3d29f9e1fd6",
+ "shadow_hash": "55d30b62b8ab4e991d84987d668c2ac331eb42b3e56a906ef9861b2fd44e43c3",
  "shadow_state": {
   "035b8d0a0c39": {
    "absent": 0,
@@ -37523,7 +37590,7 @@
     }
    },
    "shown": true,
-   "streak": 126
+   "streak": 127
   },
   "13afeb3ed8f1": {
    "absent": 0,
@@ -37549,7 +37616,7 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   },
   "1b1e58e21f38": {
    "absent": 0,
@@ -37575,7 +37642,7 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   },
   "1b512f5e7a59": {
    "absent": 0,
@@ -37601,7 +37668,7 @@
     }
    },
    "shown": true,
-   "streak": 122
+   "streak": 123
   },
   "2ec081043db9": {
    "absent": 0,
@@ -37627,7 +37694,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37653,7 +37720,7 @@
     }
    },
    "shown": true,
-   "streak": 101
+   "streak": 102
   },
   "7a992692f90b": {
    "absent": 0,
@@ -37679,36 +37746,7 @@
     }
    },
    "shown": true,
-   "streak": 369
-  },
-  "940810be2ca9": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai1",
-    "claimed_row": 4422,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797599158.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 4422，owner=bai1），已撤池",
-    "excluded": [
-     "bai5"
-    ],
-    "head_pushed_at": 1797599158.0,
-    "head_sha": "c484cc52a6ec85bbb3eab8d921208094ccbe5dff",
-    "id": "940810be2ca9",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/228",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#228",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 7
+   "streak": 370
   },
   "96d689656220": {
    "absent": 0,
@@ -37734,7 +37772,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "a2916e4ff029": {
    "absent": 0,
@@ -37760,7 +37798,7 @@
     }
    },
    "shown": true,
-   "streak": 126
+   "streak": 127
   },
   "a6cddda016bc": {
    "absent": 0,
@@ -37786,7 +37824,7 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   },
   "b0d75a9d55ae": {
    "absent": 0,
@@ -37812,7 +37850,7 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   },
   "d5210fc2d99f": {
    "absent": 0,
@@ -37838,7 +37876,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "d99c780592bb": {
    "absent": 0,
@@ -37864,7 +37902,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37890,34 +37928,26 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   },
   "ff1ebd8df395": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#240 认领后先留接审、审当前头",
+    "assignee": "bai7",
+    "claimed_row": 4429,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797599583.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 4429，owner=bai7），已撤池",
     "excluded": [
      "bai8"
     ],
-    "expand_at": 1797601383,
     "head_pushed_at": 1797599534.0,
     "head_sha": "b5f20375ee72d3cc4462f418e710d2daefbed385",
     "id": "ff1ebd8df395",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/240",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai5",
-     "bai7",
-     "bai9",
-     "bai10"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -37927,18 +37957,18 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
- "snapshot_id": "world@1797599767#56a0789bf09a",
+ "snapshot_id": "world@1797599797#1687b352d65b",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T13:14:43Z",
-  "by940528-sudo/muse-pings": "2026-12-18T13:16:06Z",
+  "by940528-sudo/muse-ops": "2026-12-18T13:16:09Z",
+  "by940528-sudo/muse-pings": "2026-12-18T13:16:30Z",
   "by940528-sudo/muse-trpg": "2026-12-18T10:40:55Z"
  }
 }
