@@ -1134,9 +1134,9 @@ def is_check_row(row):
 # ---------- decide 当事人门与 C4 幂等键（by940528-sudo/muse-ops#348） ----------
 # 当事人标识来源＝落行时声明：meta.parties（逗号分隔代号）＋发起人 src
 # ＋meta.author（PR 作者）。claim 硬门与 next 池呈现共用 decide_block，
-# 一处判据不许两写。幂等键存 meta.idem：指名行自动派生（对象 owner＋
-# 规范化 ref＋事项标题摘要），显式 --idem 覆盖；同键未 done 合并提示、
-# 办结批量销账由 team add/done 机械执行。
+# 一处判据不许两写。幂等键存 meta.idem：自动派生走 obligation_key
+# 单点（owner＋kind＋归一 ref＋标题摘要，ops#592），显式 --idem
+# 覆盖；同键未 done 合并提示、办结批量销账由 team add/done 机械执行。
 
 def row_parties(row):
     meta = parse_meta((row or {}).get("meta") or "")
@@ -1280,16 +1280,123 @@ def decide_block(row, me, contract_decider=""):
     return None
 
 
-def idem_key(owner, ref, title):
-    """C4 幂等键派生：对象＋单号（规范化 ref）＋事项摘要（标题归一）。"""
+# ---------- 义务幂等键与结论指纹（by940528-sudo/muse-ops#592 §3-D） ----
+# 单一出处：义务键与结论指纹只在此派生，team add（手工落行）、
+# clerk iolive（文员落盘）、derive._ob（派生义务）、patrol/
+# wholeskip（巡查结论）共用，不许各处再拼一份归一。归一口径定版
+# （ops#592 回帖）：owner/kind 大小写不敏感；ref 走 normalize_ref
+# （全称 owner/repo#N、仓全名、短名、旧别名、大小写同键），认不出
+# 的 ref 按 casefold 全等；标题摘要 NFKC＋casefold 后只留字母数字
+# （全半角、大小写、空白与标点差异同键）。显式 --idem 仍覆盖自动
+# 键（调用方职责），存量行 meta.idem 为旧口径哈希时靠
+# row_obligation_key 现算比对兜底，不要求迁移存量。
+
+def normalize_title_key(title):
+    """标题摘要归一：NFKC＋casefold，只留字母数字字符。自动行
+    标题尾的点名推进义务段（with_advance_duty 机械追加）不计入
+    摘要——同一义务落行前/落盘后标题只差该段，键须一致。"""
+    import unicodedata
+    t = (title or "").split(ADVANCE_DUTY_MARK)[0]
+    s = unicodedata.normalize("NFKC", t).casefold()
+    return "".join(ch for ch in s if ch.isalnum())
+
+
+def normalize_ref_key(ref):
+    """ref 归一键：normalize_ref 后 casefold（认不出的亦大小写不敏感）。"""
+    return normalize_ref((ref or "").strip()).casefold()
+
+
+def obligation_key(owner, ref, title, kind=""):
+    """义务幂等键（唯一派生）：owner＋kind＋归一 ref＋标题摘要。
+    ref 与标题皆空无从判同义务，返回空串（调用方不去重）。"""
     import hashlib
-    norm = " ".join((title or "").split())
-    raw = f"{owner}|{normalize_ref(ref)}|{norm}"
+    if not normalize_ref_key(ref) and not normalize_title_key(title):
+        return ""
+    raw = "|".join(((owner or "").strip().casefold(),
+                    (kind or "").strip().casefold(),
+                    normalize_ref_key(ref),
+                    normalize_title_key(title)))
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def row_idem(row):
     return parse_meta((row or {}).get("meta") or "").get("idem", "")
+
+
+def row_idem_explicit(row):
+    """显式 --idem 区分行标记（meta.idem_explicit=1）：调用方明示
+    与同标题/同 ref 的自动键义务是不同事项，只认精确键。存量行
+    无此标记（旧自动哈希与旧显式键不可区分），维持现算兜底。"""
+    return parse_meta((row or {}).get("meta") or "").get(
+        "idem_explicit", "") == "1"
+
+
+def row_obligation_key(row):
+    """板行现算义务键（存量无 meta.idem/旧口径哈希时与新键比对）。"""
+    row = row or {}
+    return obligation_key(row.get("owner") or "", row.get("ref") or "",
+                          row.get("title") or "", row.get("kind") or "")
+
+
+def same_obligation_rows(rows, key, exclude_ids=()):
+    """未 done 且与 key 同义务的行。显式 --idem 区分行只认精确键
+    （meta.idem == key），不被现算自动键误命中——否则显式区分被
+    add 合并提示、done 批量销账、文员落盘去重三面绕过；无显式
+    标记的存量/自动行维持 meta.idem 或现算键命中兜底。"""
+    if not key:
+        return []
+    excl = set(exclude_ids or ())
+    out = []
+    for r in rows or ():
+        if r.get("state") == "done" or r.get("id") in excl:
+            continue
+        if row_idem_explicit(r):
+            if row_idem(r) == key:
+                out.append(r)
+        elif row_idem(r) == key or row_obligation_key(r) == key:
+            out.append(r)
+    return out
+
+
+def _canon_fingerprint_value(v):
+    import unicodedata
+    if isinstance(v, dict):
+        return {str(k): _canon_fingerprint_value(v[k])
+                for k in sorted(v, key=str)}
+    if isinstance(v, (list, tuple, set)):
+        items = [_canon_fingerprint_value(x) for x in v]
+        # 标量集合语义：排序后入哈希，顺序抖动不改指纹
+        if all(not isinstance(x, (dict, list)) for x in items):
+            items = sorted(items, key=lambda x: (str(type(x)), str(x)))
+        return items
+    if isinstance(v, str):
+        s = unicodedata.normalize("NFKC", v).strip()
+        return normalize_ref_key(s) if parse_ref(s) else s
+    return v
+
+
+def conclusion_fingerprint(scope, inputs):
+    """结论证据指纹（唯一派生）：scope＋判据输入规范化 JSON 哈希。
+
+    inputs 须为判据的稳定输入集（调用方定版并留夹具）：时刻、行号
+    等每轮必变的量不许进 inputs，否则指纹抖动重落行。返回
+    (指纹 hex16, 规范化 inputs)，后者供落 meta 与变化项比对。"""
+    import hashlib
+    import json
+    canon = _canon_fingerprint_value(inputs or {})
+    raw = json.dumps({"scope": (scope or "").strip().casefold(),
+                      "inputs": canon},
+                     ensure_ascii=False, sort_keys=True)
+    return (hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16],
+            canon)
+
+
+def fingerprint_changed_keys(old_inputs, new_inputs):
+    """两份规范化 inputs -> 变化的顶层键列表（排序）；同值返回 []。"""
+    old = _canon_fingerprint_value(old_inputs or {})
+    new = _canon_fingerprint_value(new_inputs or {})
+    return sorted(k for k in set(old) | set(new)
+                  if old.get(k) != new.get(k))
 
 
 # 关闭条件三段（M8）：证据／转交／判断。单据正文逐行声明，形如

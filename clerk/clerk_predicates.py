@@ -800,7 +800,21 @@ def _xrepo_row_covers(ref_rows, owner, mark, src, cid, sha7s, since_ts):
 
 # ---------- ops#401：返工交件门（在途新头不触发复审/不计轮） ----------
 
-REREVIEW_REQUEST_MARKS = ("请复审", "请求复审", "返工交件", "交件请复审")
+REREVIEW_REQUEST_MARKS = ("请复审", "请求复审", "返工交件", "交件请复审",
+                          "rework 回执", "rework回执", "返工回执")
+
+
+def parse_rework_done(body):
+    """单条评论正文是否带返工完成标记（by940528-sudo/muse-ops#600）：
+    标记集 REREVIEW_REQUEST_MARKS 唯一正本，与文员返工交件门
+    （ops#401 _author_rereview_request）共用同一判读入口，不各
+    写一份。去引用行/围栏代码块（clean_body）与行内代码后判读，
+    引用他人回执、贴模板不触发；ASCII 标记不分大小写。本函数
+    只判标记在不在，作者身份与时序（须作者本人、晚于打回
+    verdict）由 derive.rework_done_signal 核——信号只触发
+    re-review 呈现，不产生 approve/merge-ready。"""
+    text = _INLINE_CODE_RE.sub(" ", clean_body(body)).lower()
+    return any(m in text for m in REREVIEW_REQUEST_MARKS)
 
 
 def _open_rework_rows(ref_rows, author):
@@ -826,7 +840,7 @@ def _author_rereview_request(comments, author, since_ts=None,
         body = c.get("body") or ""
         if parse_signer(body) != author:
             continue
-        if not any(m in body for m in REREVIEW_REQUEST_MARKS):
+        if not parse_rework_done(body):
             continue
         ts = _iso_epoch(c.get("created_at"))
         if since_ts and ts and ts <= since_ts:

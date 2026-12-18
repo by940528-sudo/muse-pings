@@ -8,6 +8,7 @@
     "prs": [{repo, number, state, merged_at, base_ref, head_sha,
              head_pushed_at, head_pusher, created_at, author, mergeable,
              mergeable_since, verdicts: [{value, head_sha, at, by}] | None,
+             rework_done: [{by, at}] | None,
              title, url}],  # CI 已下架（by940528-sudo/muse-ops#473）：
              # checks 等 CI 事实 IO 层即使仍喂入，本模块一律忽略，
              # 不派 ci-red 义务、不作合并门
@@ -216,6 +217,38 @@ def current_verdict(pr):
     return best, ""
 
 
+def rework_done_signal(pr, verdict):
+    """作者返工完成信号判据单一正本（by940528-sudo/muse-ops#600）：
+    当前头 changes verdict 之后、作者本人留带返工完成标记的
+    评论且头未变（verdict 绑当前头由 current_verdict 保证，
+    本函数只核信号面）。标记判读唯一入口
+    clerk.parse_rework_done（标记集与文员返工交件门共用），
+    事实面 rework_done [{by, at}] 由 worldio/ghread 同批评论
+    补取。成立返回最早一条合格信号 entry（排队时刻以它计、
+    作者重复回执不刷新义务），否则 None：非作者回执、回执
+    不晚于 verdict、作者身份未知、verdict/回执时刻不可解析、
+    事实未取到（rework_done=None/缺键）一律不成立，仍派
+    rework 给作者。信号只触发 re-review 呈现进池（作者在
+    excluded），不产生 approve/merge-ready，放行仍由审查者
+    /verdict 绑当前头，防作者自证放行。"""
+    author = (pr or {}).get("author") or ""
+    if not author or not verdict:
+        return None
+    verdict_at = parse_time(verdict.get("at"))
+    if verdict_at is None:
+        return None
+    best = None
+    for e in (pr or {}).get("rework_done") or []:
+        if e.get("by") != author:
+            continue
+        at = parse_time(e.get("at"))
+        if at is None or at <= verdict_at:
+            continue
+        if best is None or at < parse_time(best.get("at")):
+            best = e
+    return best
+
+
 def review_excluded(pr, author=None, approvers=(),
                     second_stage=False):
     """复核适格排除名单唯一判据（板行 3462）：作者＋当前头
@@ -280,6 +313,29 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
     覆盖，防首审 done 行误挡第二审）。认领早于头推送＝审的
     是旧头，永不挡新头义务（ops#508 行 3503 形态）。"""
     pushed = parse_time(head_pushed_at)
+    # ops#592 义务 id 归一过渡：存量 done 行 meta.obligation 是
+    # 未归一 target 拼的旧 id，与新 id 同义务须认读，否则已办结
+    # 义务被重派。候选旧 id 按旧拼法对 target 的全称/短名两形态
+    # × pr/issue 两 target_type 现算（head 维度同旧拼法）。
+    legacy_ids = set()
+    # 正文类返工 re-review（subtype=rework-done，ops#600）义务
+    # id 带打回周期维度：同头多轮 changes->返工回执各成新义务，
+    # 只认精确 id 的 done 行；旧 id 方案/同 ref src 过渡判据会
+    # 把上一轮 done 行误认本轮办结、PR 再次静默，故不走过渡。
+    if obligation_id and kind and ref and subtype != "rework-done":
+        full = teamlib.normalize_ref(ref)
+        parsed = teamlib.parse_ref(ref)
+        targets = {ref, full}
+        if parsed:
+            targets.add(f"{teamlib.ACCOUNT_LOGIN}/"
+                        f"{teamlib.REPO_FULL[parsed[0]]}#{parsed[1]}")
+        for tt in ("pr", "issue"):
+            for tgt in targets:
+                k = f"{kind}:{tt}:{tgt}:{subtype}"
+                # 无 head 后缀（head 维度引入前）与带 head 两旧形态
+                for cand in (k, k + f":{head}" if head else k):
+                    legacy_ids.add(hashlib.sha256(
+                        cand.encode()).hexdigest()[:12])
     for r in board or []:
         if r.get("state") not in ("done", "archived"):
             continue
@@ -289,17 +345,19 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
             continue
         ob_head = meta.get("obligation_head") or ""
         if ob_head:
-            if obligation_id and ob_id == obligation_id and \
+            if obligation_id and (ob_id == obligation_id
+                                  or ob_id in legacy_ids) and \
                     (not head or _sha_match(ob_head, head)):
                 return r
             continue
         claimed = parse_time(meta.get("claimed_at"))
-        if obligation_id and ob_id == obligation_id:
+        if obligation_id and (ob_id == obligation_id
+                              or ob_id in legacy_ids):
             if pushed is None or (claimed is not None
                                   and claimed >= pushed):
                 return r
             continue
-        if subtype in ("second-review", "merge-ready"):
+        if subtype in ("second-review", "merge-ready", "rework-done"):
             continue
         if kind not in ("review", "re-review", "conflict"):
             continue
@@ -965,16 +1023,26 @@ def heartbeat_stale_sec(member, hb=None):
 def _ob(kind, target_type, target, created, assignee=None, pool=False,
         subtype="", excluded=(), evidence="", command="", origin="",
         suspended=False, suspend_reason="", head="",
-        head_pushed_at=None):
+        head_pushed_at=None, cycle=""):
     # PR 义务幂等键含 head 维度（板行 3566）：同一 PR 推新头
     # 即新义务，旧头 done 认领行不挡新头 review/re-review/
     # second-review/merge-ready/conflict/rework。head 未知
-    # （空）时键与旧方案一致，不凭缺失造新义务。
-    key = f"{kind}:{target_type}:{target}:{subtype}"
+    # （空）时键与旧方案一致，不凭缺失造新义务。target 归一走
+    # teamlib.normalize_ref_key 单点（ops#592）：全称/仓全名/短名/
+    # 大小写变体同义务同 id，不因写法分叉双派生；board/member
+    # 目标非 ref 形态，normalize_ref_key 对其只做 casefold。
+    key = (f"{(kind or '').casefold()}:{(target_type or '').casefold()}:"
+           f"{teamlib.normalize_ref_key(str(target))}:"
+           f"{(subtype or '').casefold()}")
     if head:
         key += f":{head}"
+    if cycle:
+        # 周期维度（ops#600 正文类返工 re-review）：同头多轮
+        # 打回各成新义务，上一轮 done 认领行不挡本轮；同周期
+        # 重跑 id 不变（幂等）。
+        key += f":{cycle}"
     return {"id": hashlib.sha256(key.encode()).hexdigest()[:12],
-            "kind": kind, "subtype": subtype,
+            "kind": kind, "subtype": subtype, "cycle": cycle or "",
             "target": {"type": target_type, "ref": target},
             "created_at": created, "assignee": assignee, "pool": pool,
             "excluded": sorted(set(excluded)), "evidence": evidence,
@@ -1203,9 +1271,15 @@ def _candidates(fx, board, contracts, heartbeats, now):
             notes.append(f"{ref} verdict 身份未知 degraded：有 "
                          "/verdict 但署名/Agent 行/板行号均认不出，"
                          "不计数不排除，请补署名")
+        # 正文类返工（无新头）信号（ops#600）：changes 绑当前头
+        # 且作者返工完成回执成立时不派 rework，落下方既有
+        # review/re-review 呈现段派 re-review 进池（作者
+        # excluded、已认领撤池、定向/扩呈现同口径）。
+        rework_signal = rework_done_signal(pr, v) \
+            if v and v.get("value") == "changes" else None
         if why:
             notes.append(f"{ref} verdict unknown: {why}")
-        elif v and v.get("value") == "changes":
+        elif v and v.get("value") == "changes" and not rework_signal:
             obs.append(_ob("rework", "pr", ref,
                            parse_time(v.get("at")) or created,
                            assignee=author or None, pool=not author,
@@ -1364,7 +1438,11 @@ def _candidates(fx, board, contracts, heartbeats, now):
                      if x.get("value") == "changes"]
             kind = "re-review" if stale else "review"
             at = created
-            if stale:
+            if rework_signal:
+                # 正文类返工待复审：排队时刻以信号时刻计（扩
+                # 呈现 30 分钟自回执起算，不自 PR 创建/打回起）。
+                at = parse_time(rework_signal.get("at")) or created
+            elif stale:
                 at = parse_time(pr.get("head_pushed_at")) or created
             # 已认领撤池（by940528-sudo/muse-ops#297）：同 ref 有未 done 审查租约行且
             # owner 非 pool/作者＝已有人认领，义务定向进认领者收件箱、
@@ -1392,10 +1470,16 @@ def _candidates(fx, board, contracts, heartbeats, now):
             ob = _ob(kind, "pr", ref, at,
                      assignee=claimed["owner"] if claimed else None,
                      pool=claimed is None,
+                     subtype="rework-done" if rework_signal else "",
+                     cycle=(f"changes@{int(parse_time(v.get('at')))}"
+                            if rework_signal else ""),
                      excluded=excluded,
                      evidence=(f"已认领审查（板行 {claimed['id']}，"
                                f"owner={claimed['owner']}），已撤池"
                                if claimed else
+                               f"打回后作者 {author} 返工完成回执"
+                               "（头未变）待复审"
+                               if rework_signal else
                                "open PR 待审" if kind == "review"
                                else "打回后新头待复审"),
                      command=(f"team claim {ref} 认领后先留接审、审当前头"
@@ -1443,6 +1527,14 @@ def _candidates(fx, board, contracts, heartbeats, now):
             c.get("close_when"), fx, now, ctx=ref, board=rows,
             gate_pr_evidence=True, contracts=contracts)
         if c.get("close_when") and close_ok:
+            # 关单 PR 维度（ops#592）：关联 PR 未终结不派 close
+            # 义务，缺环进 notes 呈现，PR 终结后下轮重判。
+            open_prs = open_linked_prs(fx.prs.values(), ref)
+            if open_prs:
+                notes.append(
+                    f"{ref} close_when 全真但关联 PR 未终结"
+                    f"（{'、'.join(open_prs)}），不关单，缺环待 PR 合入/关闭")
+                continue
             obs.append(_ob("close", "issue", ref, created, pool=True,
                            evidence="close_when 全真: " + "; ".join(
                                f"{d['pred']}=true" for d in close_detail),
@@ -2027,6 +2119,27 @@ def pr_linked_issues(pr):
                     pr_repo = f"{teamlib.ACCOUNT_LOGIN}/{full}"
             out.add(f"{pr_repo}#{num}")
     return out
+
+
+def open_linked_prs(prs, issue_ref):
+    """显式关联 issue_ref 且未终结（open 未合入）的 PR 短 ref 列表。
+
+    关单判据 PR 维度单点（ops#592 §3-D②）：自动关单（close_when
+    A 级、derive close 义务、B 级采纳）共用——有关联 PR 未终结
+    不直关，调用方呈现本列表为缺环；关联口径只认 pr_linked_issues
+    显式声明，顺带提及不挡。已合入/已关闭 PR 不在列表。"""
+    want = teamlib.normalize_ref_key(issue_ref)
+    out = []
+    for pr in prs or []:
+        if pr.get("state") != "open" or pr.get("merged_at"):
+            continue
+        if any(teamlib.normalize_ref_key(r) == want
+               for r in pr_linked_issues(pr)):
+            repo = str(pr.get("repo") or "").split("/")[-1]
+            out.append(teamlib.make_ref(repo, pr.get("number"))
+                       if repo and pr.get("number") is not None
+                       else f"#{pr.get('number')}")
+    return sorted(set(out))
 
 
 def b_level_proposals(facts, contracts, board, records=None):

@@ -399,6 +399,88 @@ class ReviewChainTest(unittest.TestCase):
         self.assertIn("re-review", kinds(r2["pool"]))
         self.assertFalse(D.claimable_by(r2["pool"][0], "bai1"))  # 作者除外
 
+    def test_body_rework_signal_rereview_same_head(self):
+        # ops#600 同形态（trpg#422）：changes 绑当前头＋作者
+        # rework 回执＋头未变 -> re-review 进池、作者 excluded
+        # 且不可认领、无 rework、无 merge-ready；同事实重跑
+        # 义务 id 不变只一条（幂等）。
+        v = [{"value": "changes", "by": "bai3", "head_sha": "abc1234",
+              "at": OLD}]
+        fact = pr(verdicts=v,
+                  rework_done=[{"by": "bai1", "at": OLD + 600}])
+        r = run({"prs": [fact]})
+        pool = [o for o in r["pool"] if o["kind"] == "re-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertEqual(pool[0]["subtype"], "rework-done")
+        self.assertIn("bai1", pool[0]["excluded"])
+        self.assertFalse(D.claimable_by(pool[0], "bai1", NOW))
+        self.assertTrue(D.claimable_by(pool[0], "bai3", NOW))
+        self.assertNotIn("rework", kinds(r["obligations"]))
+        self.assertFalse(any(o["subtype"] == "merge-ready"
+                             for o in r["obligations"]))
+        r2 = run({"prs": [fact]})
+        pool2 = [o for o in r2["pool"] if o["kind"] == "re-review"]
+        self.assertEqual([o["id"] for o in pool2], [pool[0]["id"]])
+
+    def test_body_rework_no_signal_stays_rework(self):
+        # 无回执/回执早于 verdict/非作者回执/作者身份未知/
+        # 事实未取到：只出 rework 给作者，不派 re-review。
+        v = [{"value": "changes", "by": "bai3", "head_sha": "abc1234",
+              "at": OLD}]
+        cases = [
+            ("无回执", pr(verdicts=v, rework_done=[])),
+            ("事实未取到", pr(verdicts=v, rework_done=None)),
+            ("缺键", pr(verdicts=v)),
+            ("早于 verdict", pr(verdicts=v, rework_done=[
+                {"by": "bai1", "at": OLD - 60}])),
+            ("同刻不算晚于", pr(verdicts=v, rework_done=[
+                {"by": "bai1", "at": OLD}])),
+            ("非作者", pr(verdicts=v, rework_done=[
+                {"by": "bai3", "at": OLD + 600}])),
+            ("回执身份未知", pr(verdicts=v, rework_done=[
+                {"by": "", "at": OLD + 600}])),
+            ("作者身份未知", pr(verdicts=v, author="",
+                                rework_done=[
+                                    {"by": "bai1",
+                                     "at": OLD + 600}])),
+        ]
+        for name, fact in cases:
+            with self.subTest(name):
+                r = run({"prs": [fact]})
+                self.assertIn("rework", kinds(r["obligations"]))
+                self.assertNotIn("re-review", kinds(r["pool"]))
+
+    def test_body_rework_second_cycle_not_blocked_by_done_row(self):
+        # 同头多轮：首轮 re-review 已认领 done 后再被 changes
+        # 打回、作者再回执——新周期义务 id 不同、照常进池，
+        # 上一轮 done 行不挡（防 PR 再次静默）；本周期 done
+        # 行则挡本周期重派（幂等）。
+        v1 = [{"value": "changes", "by": "bai3",
+               "head_sha": "abc1234", "at": OLD}]
+        fact1 = pr(verdicts=v1,
+                   rework_done=[{"by": "bai1", "at": OLD + 600}])
+        first = [o for o in run({"prs": [fact1]})["pool"]
+                 if o["kind"] == "re-review"][0]
+        done_row = {"id": 9001, "owner": "bai3", "state": "done",
+                    "ref": "pings#1", "kind": "review",
+                    "src": "derive-review-pings-1",
+                    "title": "[复审] pings#1",
+                    "meta": f"obligation={first['id']};"
+                            "obligation_head=abc1234def;"
+                            f"claimed_at={OLD + 900}",
+                    "updated": OLD + 1200}
+        r_same = run({"prs": [fact1]}, board=[done_row])
+        self.assertNotIn("re-review", kinds(r_same["pool"]))
+        v2 = v1 + [{"value": "changes", "by": "bai3",
+                    "head_sha": "abc1234", "at": OLD + 1800}]
+        fact2 = pr(verdicts=v2,
+                   rework_done=[{"by": "bai1", "at": OLD + 600},
+                                {"by": "bai1", "at": OLD + 2400}])
+        r2 = run({"prs": [fact2]}, board=[done_row])
+        pool = [o for o in r2["pool"] if o["kind"] == "re-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertNotEqual(pool[0]["id"], first["id"])
+
     def test_approve_merge_ready_to_reviewer(self):
         # 单审 approve 仍 merge-ready（正例），且义务带 origin=PR 链接
         v = [{"value": "approve", "by": "bai3", "head_sha": "abc1234",
