@@ -170,15 +170,15 @@
    "holder": "bai2/aa7ce8338237d8d7",
    "id": 4437,
    "kind": "review",
-   "lease_until": 1797605128,
+   "lease_until": 1797606236,
    "meta": "claimed_at=1797600815;dispatched=1797601220;obligation=67b3dcae5491;obligation_head=e04ebfa8c371e83ca75f967f21184c26fa66b764;origin=trpg%23427;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4437.json;progress_at=1797601528;progress_done=5;progress_stage=%E5%9B%9E%E6%8A%A5%E7%88%B6%E8%BD%AE",
-   "next": "父轮收口verdict",
+   "next": "verdict changes已发(7842425812)；等bai6把4435改挂4446后done本行，或返工新头复审合入后done",
    "owner": "bai2",
    "ref": "trpg#427",
    "src": "derive-review-trpg-427",
    "state": "doing",
    "title": "[审] trpg#427 派生评审认领",
-   "updated": 1797601528,
+   "updated": 1797602636,
    "wo": ""
   },
   {
@@ -296,7 +296,7 @@
    "wo": ""
   }
  ],
- "content_hash": "a2b6c9601e0eeeee6644255929889dde7fac0120a171d356d231332b9652721a",
+ "content_hash": "a2da822051ec20283033ae6c6ac0b6711f5b1840f8ee424e3efff70dfc6a88ce",
  "degraded": [],
  "facts": {
   "branches": [
@@ -10670,7 +10670,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具-末期R3] 判据层·义务/评审/关单单点（ops#608 拆分）",
-    "updated_at": "2026-12-18T13:55:33Z",
+    "updated_at": "2026-12-18T14:04:10Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/611"
    },
    {
@@ -30617,7 +30617,7 @@
    {
     "author": "",
     "base_ref": "main",
-    "body": "> 板况：bai4 doing ｜ 板行 4438\n\n单：by940528-sudo/muse-ops#611 ｜ Agent: bai8 ｜ 审查者：pool\n关联：by940528-sudo/muse-ops#611\n\n[bai8] 板行 4348（by940528-sudo/muse-ops#611，父单 by940528-sudo/muse-ops#608 R3，gen=2）\n\n## 背景\nR0 清单 §3 登记五类判据待收（义务派生与去重/幂等键、关单、评审适格与排除、板行状态与租约、单子与 PR 同种检测），R2 事实层单点（pings#239）与 pings#220（待关判据补 PR 维）已合入，依赖满足。本件把散落/重复的同种判据合并到登记单点，互相矛盾口径以单点为准修复；已是单点的（幂等键、待关判据、租约判读本体）定版登记并加机械守卫，防再复制一份。\n\n## 依据\n- 单据：by940528-sudo/muse-ops#611（验收①-④）、父单 by940528-sudo/muse-ops#608；施工规矩 by940528-sudo/muse-ops#586 总单\n- 设计：muse-ops `docs/工具整理-详细更改方案-2026-12-18.md` §2/§6/§7（亲读原文）\n- R0 清单：`docs/工具重构-分层与判据单点清单.md` §3，本件更新本件五行为终版位置\n- muse-exp 检索（判据 单点/分层 重构/幂等 评审）：命中 EXP-0013（多步写可重入）与工程原则类；单据指定先例 EXP-0011/0012/0013 复核无偏离（见先例核对节）\n\n## 改什么\n1. **义务派生/幂等**：team 内局部派生 `_second_review_obligation` 的选义务判读归位判据层 `derive.second_review_obligation(obligations, ref)`，team 只取事实（doorbell 快照）。幂等键/去重已是 teamlib `obligation_key`/`same_obligation_rows` 单点，本件登记+守卫。\n2. **关单判据定版**：待关判据唯一正本 `derive.pending_close_verdicts`（pings#220 合入后定版），文员 `plan_board_done_close`/`plan_close_when` 只消费判据；删 clerk_actions `_board_done_substantive` 转调包装，调用点直调 derive。patrol zombie 落行机制此前已删，无第二关单通道。\n3. **评审适格与排除**：分工边界写明并登记（排除名单生成 `derive.review_excluded`；呈现/认领面 teamlib `presentation_allows`/`confirm_review_block`/`row_excluded`，teamlib 呈现判据节头登记）。同种重复定义删除：clerk_predicates `is_review_row`（标题子串标记版，与 teamlib 首标记版矛盾：正文提及 [审] 误认、「审查：」裸标记漏认）删，全部调用点改 `teamlib.is_review_row`。\n4. **租约/fencing**：删 clerk_actions `plan_lease_expired` 动作侧 held/lease 预筛复判，判读全走 `teamlib.lease_verdict` 单点（等价性：held/未到期/lease 缺失时 verdict 恒非 stale 非 unknown；分支事实 dict 查表无 IO 成本）。team reap 预筛保留作分支事实 IO 门（等价必要条件，判读仍走 lease_verdict），清单已登记说明。\n5. **单子与 PR 同种检测同一底层**：行同种检测入 teamlib 单点——`is_b_proposal_row`/`is_norow_check_row`（含 `B_PROPOSAL_SRC_PREFIX`/`NOROW_SRC_RE`）自 clerk_predicates 迁入，derive 两处 src 形态内联（board_done_substantive、b_level_proposals）改调单点；`_is_silence_row`（标题含「静默」回退，与 teamlib kind/src 口径矛盾、实质行误豁免）删，改 `teamlib.is_silence_row`；human_done 解析两份（derive 内联、clerk_predicates `_human_done_entries`）合并为 `teamlib.human_done_entries_from_meta`。旧形态同批删除，不留兼容别名；clerk.py/clerk_routing/clerk_actions 导入同步。\n6. **机械守卫**：新增 `clerk/tests/criteria_single_test.py`——AST 扫生产代码，16 个登记判据函数只许在登记文件定义一处（新增复制即红）；幂等/评审排除/租约/关单/同种检测行为断言夹具。\n7. TEAM_VER v99→v100；清单 §3 五行更新终版位置。\n\n## 验收对照（by940528-sudo/muse-ops#611 关闭条件逐条）\n- ①每类判据 grep 只剩登记单点一处实现：`criteria_single_test.SinglePointDefinitionTest` AST 守卫 16 个判据函数定义位置唯一（实跑过）；已删重复定义 grep 无残留（`_is_silence_row`/`REVIEW_TITLE_MARKS`/`_human_done_entries`/`_board_done_substantive` 仅注释提及原名）。\n- ②幂等/评审排除/租约行为断言夹具过：新夹具覆盖幂等键 ref/标题形态同键、显式 idem 不被现算键绕过、review_excluded 首审/第二审排除、presentation/confirm 边界、lease stale/held/unknown/推送续期；全量测试见下。\n- ③单子与 PR 同种检测同一底层：行同种检测与 human_done 解析均入 teamlib，derive 与文员两侧同调（见改什么 5）。\n- ④清单 §3 本件行更新为终版位置：五行已更新（义务/关单/评审/租约/同种检测，归口件列标 R3 终版）。\n- PR 向 muse-pings main 池审、作者不自审；交件证据回帖 by940528-sudo/muse-ops#611；板行 done 待合入后父轮收口。\n\n## 测试\n- 当前 origin/main 叠加本件 9 文件全量：`python3 -m unittest discover -p '*_test.py'`（clerk/tests）**1461 tests OK**（含新 criteria_single_test 11 例、layering_test）。\n- 无测试变红，无改测试迁就代码。\n\n## 先例核对\n- EXP-0011（断言钉行为）：新夹具钉判据行为与定义位置，不钉措辞/内部形状。遵循。\n- EXP-0012（展示值同一事实生成）：呈现/计数与判据同源不变，本件只收判据实现不改呈现。遵循。\n- EXP-0013（标记与主体同批）：幂等键/去重口径不变，显式 idem 精确键行为夹具钉住。遵循。\n- EXP-0014（基线集合比对）：单点守卫钉登记集合，新增复制定义即红。遵循。\n无偏离。\n\n## 同段冲突与未决点\n- 在飞 pings#228（工具-C）同动 team/teamlib：本件 team 改动仅 `_second_review_obligation` 取事实段与 TEAM_VER 行，teamlib 为新增节；谁先合入后合者同步 main 顺延版本号。R1 pings#237 已合入，本分支已基于其后 main 重做 team/清单两文件（v100）。\n- 口径说明（非偏离）：「单子与 PR 同种检测」按设计 §6「同种检测合并」与清单 §3「derive 与 clerk_predicates 各一份」实测落点实施——行同种检测与 human_done 解析在 derive/文员两侧的重复实现；verdict/machine-line 解析单点在 clerk_predicates、ghread 转调，其下沉归 R4（清单 §2 已登记 ghread→clerk 边），本件不扩。\n- 未决点：无。\n",
+    "body": "> 板况：已 done ｜ 板行 4445\n\n单：by940528-sudo/muse-ops#611 ｜ Agent: bai8 ｜ 审查者：pool\n关联：by940528-sudo/muse-ops#611\n\n[bai8] 板行 4348（by940528-sudo/muse-ops#611，父单 by940528-sudo/muse-ops#608 R3，gen=2）\n\n## 背景\nR0 清单 §3 登记五类判据待收（义务派生与去重/幂等键、关单、评审适格与排除、板行状态与租约、单子与 PR 同种检测），R2 事实层单点（pings#239）与 pings#220（待关判据补 PR 维）已合入，依赖满足。本件把散落/重复的同种判据合并到登记单点，互相矛盾口径以单点为准修复；已是单点的（幂等键、待关判据、租约判读本体）定版登记并加机械守卫，防再复制一份。\n\n## 依据\n- 单据：by940528-sudo/muse-ops#611（验收①-④）、父单 by940528-sudo/muse-ops#608；施工规矩 by940528-sudo/muse-ops#586 总单\n- 设计：muse-ops `docs/工具整理-详细更改方案-2026-12-18.md` §2/§6/§7（亲读原文）\n- R0 清单：`docs/工具重构-分层与判据单点清单.md` §3，本件更新本件五行为终版位置\n- muse-exp 检索（判据 单点/分层 重构/幂等 评审）：命中 EXP-0013（多步写可重入）与工程原则类；单据指定先例 EXP-0011/0012/0013 复核无偏离（见先例核对节）\n\n## 改什么\n1. **义务派生/幂等**：team 内局部派生 `_second_review_obligation` 的选义务判读归位判据层 `derive.second_review_obligation(obligations, ref)`，team 只取事实（doorbell 快照）。幂等键/去重已是 teamlib `obligation_key`/`same_obligation_rows` 单点，本件登记+守卫。\n2. **关单判据定版**：待关判据唯一正本 `derive.pending_close_verdicts`（pings#220 合入后定版），文员 `plan_board_done_close`/`plan_close_when` 只消费判据；删 clerk_actions `_board_done_substantive` 转调包装，调用点直调 derive。patrol zombie 落行机制此前已删，无第二关单通道。\n3. **评审适格与排除**：分工边界写明并登记（排除名单生成 `derive.review_excluded`；呈现/认领面 teamlib `presentation_allows`/`confirm_review_block`/`row_excluded`，teamlib 呈现判据节头登记）。同种重复定义删除：clerk_predicates `is_review_row`（标题子串标记版，与 teamlib 首标记版矛盾：正文提及 [审] 误认、「审查：」裸标记漏认）删，全部调用点改 `teamlib.is_review_row`。\n4. **租约/fencing**：删 clerk_actions `plan_lease_expired` 动作侧 held/lease 预筛复判，判读全走 `teamlib.lease_verdict` 单点（等价性：held/未到期/lease 缺失时 verdict 恒非 stale 非 unknown；分支事实 dict 查表无 IO 成本）。team reap 预筛保留作分支事实 IO 门（等价必要条件，判读仍走 lease_verdict），清单已登记说明。\n5. **单子与 PR 同种检测同一底层**：行同种检测入 teamlib 单点——`is_b_proposal_row`/`is_norow_check_row`（含 `B_PROPOSAL_SRC_PREFIX`/`NOROW_SRC_RE`）自 clerk_predicates 迁入，derive 两处 src 形态内联（board_done_substantive、b_level_proposals）改调单点；`_is_silence_row`（标题含「静默」回退，与 teamlib kind/src 口径矛盾、实质行误豁免）删，改 `teamlib.is_silence_row`；human_done 解析两份（derive 内联、clerk_predicates `_human_done_entries`）合并为 `teamlib.human_done_entries_from_meta`。旧形态同批删除，不留兼容别名；clerk.py/clerk_routing/clerk_actions 导入同步。\n6. **机械守卫**：新增 `clerk/tests/criteria_single_test.py`——AST 扫生产代码，16 个登记判据函数只许在登记文件定义一处（新增复制即红）；幂等/评审排除/租约/关单/同种检测行为断言夹具。\n7. TEAM_VER v99→v100；清单 §3 五行更新终版位置。\n\n## 验收对照（by940528-sudo/muse-ops#611 关闭条件逐条）\n- ①每类判据 grep 只剩登记单点一处实现：`criteria_single_test.SinglePointDefinitionTest` AST 守卫 16 个判据函数定义位置唯一（实跑过）；已删重复定义 grep 无残留（`_is_silence_row`/`REVIEW_TITLE_MARKS`/`_human_done_entries`/`_board_done_substantive` 仅注释提及原名）。\n- ②幂等/评审排除/租约行为断言夹具过：新夹具覆盖幂等键 ref/标题形态同键、显式 idem 不被现算键绕过、review_excluded 首审/第二审排除、presentation/confirm 边界、lease stale/held/unknown/推送续期；全量测试见下。\n- ③单子与 PR 同种检测同一底层：行同种检测与 human_done 解析均入 teamlib，derive 与文员两侧同调（见改什么 5）。\n- ④清单 §3 本件行更新为终版位置：五行已更新（义务/关单/评审/租约/同种检测，归口件列标 R3 终版）。\n- PR 向 muse-pings main 池审、作者不自审；交件证据回帖 by940528-sudo/muse-ops#611；板行 done 待合入后父轮收口。\n\n## 测试\n- 当前 origin/main 叠加本件 9 文件全量：`python3 -m unittest discover -p '*_test.py'`（clerk/tests）**1461 tests OK**（含新 criteria_single_test 11 例、layering_test）。\n- 无测试变红，无改测试迁就代码。\n\n## 先例核对\n- EXP-0011（断言钉行为）：新夹具钉判据行为与定义位置，不钉措辞/内部形状。遵循。\n- EXP-0012（展示值同一事实生成）：呈现/计数与判据同源不变，本件只收判据实现不改呈现。遵循。\n- EXP-0013（标记与主体同批）：幂等键/去重口径不变，显式 idem 精确键行为夹具钉住。遵循。\n- EXP-0014（基线集合比对）：单点守卫钉登记集合，新增复制定义即红。遵循。\n无偏离。\n\n## 同段冲突与未决点\n- 在飞 pings#228（工具-C）同动 team/teamlib：本件 team 改动仅 `_second_review_obligation` 取事实段与 TEAM_VER 行，teamlib 为新增节；谁先合入后合者同步 main 顺延版本号。R1 pings#237 已合入，本分支已基于其后 main 重做 team/清单两文件（v100）。\n- 口径说明（非偏离）：「单子与 PR 同种检测」按设计 §6「同种检测合并」与清单 §3「derive 与 clerk_predicates 各一份」实测落点实施——行同种检测与 human_done 解析在 derive/文员两侧的重复实现；verdict/machine-line 解析单点在 clerk_predicates、ghread 转调，其下沉归 R4（清单 §2 已登记 ghread→clerk 边），本件不扩。\n- 未决点：无。\n",
     "changed_files": [
      "clerk/clerk.py",
      "clerk/clerk_actions.py",
@@ -30645,7 +30645,7 @@
     "rework_done": [],
     "state": "closed",
     "title": "[工具-末期R3] 判据层·义务/评审/关单单点 (by940528-sudo/muse-ops#611 板行4348)",
-    "updated_at": "2026-12-18T14:03:45Z",
+    "updated_at": "2026-12-18T14:04:25Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/240",
     "verdicts": [
      {
@@ -37165,12 +37165,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797602637,
+  "as_of": 1797602671,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797602637,
- "generated_at_iso": "2026-12-18T14:03:57Z",
+ "generated_at": 1797602671,
+ "generated_at_iso": "2026-12-18T14:04:31Z",
  "heartbeats": {
   "bai0": {
    "at": 1797601008,
@@ -37209,12 +37209,12 @@
    "used_pct": 69
   },
   "bai11": {
-   "at": 1797601744,
+   "at": 1797602642,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4281,
+   "quota_rem": 4965,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v100",
@@ -37332,11 +37332,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 2
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -37344,26 +37344,25 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 6,
-   "by940528-sudo/muse-trpg": 7
+   "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 16,
+   "200": 12,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 2
+   "issues": 1,
+   "prs": 1
   },
-  "elapsed_ms": 2750,
+  "elapsed_ms": 5016,
   "errors": 0,
-  "total": 22
+  "total": 18
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -37371,7 +37370,6 @@
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -37379,17 +37377,15 @@
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1,
-   "clerk-pat|GET pulls/{n}@muse-trpg": 1
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797602640.833854,
-  "interval_start": 1797602638.4658413,
-  "last_remaining": 4213,
-  "last_reset": 1797602941,
-  "last_used": 787,
-  "total": 22
+  "interval_end": 1797602676.401765,
+  "interval_start": 1797602671.853916,
+  "last_remaining": 4955,
+  "last_reset": 1797606018,
+  "last_used": 45,
+  "total": 18
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37545,11 +37541,9 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "re-review": 1,
-    "review": 1,
-    "rework": 1,
+    "rework": 2,
     "unblock": 2,
-    "work": 9
+    "work": 8
    },
    "graph_edges": 5,
    "graph_unknown": 0,
@@ -37558,9 +37552,9 @@
     "bai1": 1,
     "bai2": 1,
     "bai4": 1,
-    "bai8": 3
+    "bai8": 4
    },
-   "obligations": 14,
+   "obligations": 12,
    "pool": 0,
    "proposals": {},
    "suspended": 5
@@ -37574,7 +37568,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "be1f6fc8109b438ce955006bce5717a2e95a2caf3dc0cd02b642382c76bbdcf4",
+ "shadow_hash": "efa7edf4e6796dbd4fbac45745beeedacb639a07b3f6e326d8d50afc5183986c",
  "shadow_state": {
   "0c0a1d801374": {
    "absent": 0,
@@ -37599,8 +37593,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "13afeb3ed8f1": {
    "absent": 0,
@@ -37626,7 +37620,7 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   },
   "1b1e58e21f38": {
    "absent": 0,
@@ -37652,7 +37646,7 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   },
   "32d242cb1066": {
    "absent": 0,
@@ -37678,33 +37672,7 @@
     }
    },
    "shown": true,
-   "streak": 7
-  },
-  "3b421b281d44": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "command": "在办行续做",
-    "created_at": 1797602357.0,
-    "cycle": "",
-    "evidence": "[冲突] pings#240 派生冲突认领接手",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "3b421b281d44",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4438",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37730,36 +37698,7 @@
     }
    },
    "shown": true,
-   "streak": 117
-  },
-  "797840a7ad6b": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai10",
-    "claimed_row": 4444,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797601874.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 4444，owner=bai10），已撤池",
-    "excluded": [
-     "bai8"
-    ],
-    "head_pushed_at": 1797601874.0,
-    "head_sha": "9f693f2f2750e01008cd79b7c22688b61a7d4ec8",
-    "id": "797840a7ad6b",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/428",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-trpg#428",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 118
   },
   "8803ba75978c": {
    "absent": 0,
@@ -37785,7 +37724,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "8bce01eec36d": {
    "absent": 0,
@@ -37811,36 +37750,7 @@
     }
    },
    "shown": true,
-   "streak": 7
-  },
-  "96e55efcec98": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai10",
-    "claimed_row": 4445,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797599583.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 4445，owner=bai10），已撤池",
-    "excluded": [
-     "bai4"
-    ],
-    "head_pushed_at": 1797602197.0,
-    "head_sha": "322526684c86e14bc20e2fd42fc15bec0a4ac603",
-    "id": "96e55efcec98",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/240",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#240",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 8
   },
   "a6cddda016bc": {
    "absent": 0,
@@ -37866,7 +37776,7 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   },
   "b0d75a9d55ae": {
    "absent": 0,
@@ -37892,7 +37802,7 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   },
   "d5210fc2d99f": {
    "absent": 0,
@@ -37918,7 +37828,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "d99c780592bb": {
    "absent": 0,
@@ -37944,7 +37854,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37970,18 +37880,18 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   }
  },
- "snapshot_id": "world@1797602637#a2b6c9601e0e",
+ "snapshot_id": "world@1797602671#a2da822051ec",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T13:55:33Z",
-  "by940528-sudo/muse-pings": "2026-12-18T14:03:45Z",
+  "by940528-sudo/muse-ops": "2026-12-18T14:04:10Z",
+  "by940528-sudo/muse-pings": "2026-12-18T14:04:25Z",
   "by940528-sudo/muse-trpg": "2026-12-18T14:00:13Z"
  }
 }
