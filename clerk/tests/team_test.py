@@ -1711,7 +1711,7 @@ class TransportUnifiedTest(unittest.TestCase):
             def __exit__(self, *a): return False
         orig = (team.transport._apply_auth,
                 team.transport.urllib.request.build_opener)
-        team.transport._apply_auth = lambda req: seen.setdefault(
+        team.transport._apply_auth = lambda req, raw=None: seen.setdefault(
             "url", req.full_url)
         team.transport.urllib.request.build_opener = (
             lambda *a: type("O", (), {"open": lambda s, req, timeout=0: Resp()})())

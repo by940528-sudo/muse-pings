@@ -155,9 +155,13 @@ class GhclientTest(unittest.TestCase):
         self.assertIsNone(entries["b.md"]["sha"])
 
     def test_plain_call_counts_once_no_double_ledger(self):
+        # 裸 REST 正路是传输层登记接口（ops#609 R1 删 ghclient
+        # call_api/call_root 别名）：一次调用入账恰一次。
+        self.assertFalse(hasattr(ghclient, "call_api"))
+        self.assertFalse(hasattr(ghclient, "call_root"))
         fake = FakeGitHub()
         status, _ = self.run_with(
-            fake, lambda: ghclient.call_api("GET", REPO, "issues/487"))
+            fake, lambda: transport.call_api("GET", REPO, "issues/487"))
         self.assertEqual(status, 200)
         self.assertEqual(len(fake.opens), 1)
         delta, _, _, _ = transport.peek_stamp_delta()

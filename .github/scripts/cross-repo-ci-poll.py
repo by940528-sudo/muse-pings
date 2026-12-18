@@ -23,7 +23,7 @@ vendored 同版），只把输入来源从事件载荷+本地 git 换成 REST AP
 本地调试：GH_API_TRANSPORT=surrogate 时进程内经平台替身凭据直连
 （同 team_transport 口径，不依赖各成员机 gh.py 的接口形态——成员机
 连接器文件接口因机而异曾两度让写路全灭，见 team 头注 #254 教训）；
-旧值 ghpy 为兼容别名，同走 surrogate 并打印提示。--dry-run 只打印
+旧值 ghpy 兼容别名已删（ops#609 R1），未知值响亮报错。--dry-run 只打印
 将要回帖的内容、不写。
 
 可靠性（板行 2574 一审打回三处修复，返工板行 2644）：
@@ -34,8 +34,11 @@ vendored 同版），只把输入来源从事件载荷+本地 git 换成 REST AP
 - api_raw 只把 404 当「不存在」返回 None，其余错误显式抛出，
   不再吞异常冒充空文件假通过。
 """
-import hashlib, importlib.util, json, os, sys, tempfile
-import urllib.error, urllib.request
+import hashlib, http.client, importlib.util, json, os, sys, tempfile
+import urllib.error
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", ".."))
+import team_transport  # noqa: E402  REST 单点（ops#609 R1）
 
 OWNER = "by940528-sudo"
 PRIVATE_REPOS = ["muse-ops", "muse-trpg", "muse-btc", "muse-exp", "muse-math"]
@@ -51,54 +54,38 @@ class ApiError(RuntimeError):
         super().__init__(f"HTTP {status}: {message}")
         self.status = status
 
-_surrogate_notice_done = False
-
-def _transport():
+def _auth_spec():
+    """GH_API_TRANSPORT -> team_transport 凭据形态明示。"""
     t = os.environ.get("GH_API_TRANSPORT", "token")
-    if t == "ghpy":
-        global _surrogate_notice_done
-        if not _surrogate_notice_done:
-            print("提示：GH_API_TRANSPORT=ghpy 为旧名，已改走 surrogate "
-                  "进程内直连（不依赖成员机 gh.py 接口）", file=sys.stderr)
-            _surrogate_notice_done = True
-        return "surrogate"
-    return t
+    if t == "surrogate":
+        return "surrogate:custom.github", "member"
+    if t == "token":
+        return "env:CLERK_GH_TOKEN", "clerk-pat"
+    raise ApiError(0, f"未知 GH_API_TRANSPORT={t!r}（只许 token/surrogate）")
+
 
 def _request(method, path, data=None, accept="application/vnd.github+json"):
-    """唯一请求实现，返回响应 bytes；HTTP/网络失败抛 ApiError，不吞错。"""
-    body = json.dumps(data).encode() if data is not None else None
-    req = urllib.request.Request(
-        f"https://api.github.com{path}", data=body, method=method,
-        headers={"Accept": accept})
-    if body is not None:
-        req.add_header("Content-Type", "application/json")
-    transport = _transport()
-    read_body = None
-    if transport == "surrogate":
-        sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-        try:
-            from dynamic_credentials import add_surrogate_to_request
-            try:
-                from dynamic_credentials import read_response_body as read_body
-            except ImportError:
-                read_body = None
-        except ImportError as e:
-            raise ApiError(0, f"surrogate 传输不可用（平台凭据模块导入失败：{e}）；"
-                              "生产环境请用 CLERK_GH_TOKEN 默认传输")
-        add_surrogate_to_request(req, "custom.github",
-                                 allowed_hosts=["api.github.com"])
-    elif transport == "token":
-        req.add_header("Authorization", f"Bearer {os.environ['CLERK_GH_TOKEN']}")
-    else:
-        raise ApiError(0, f"未知 GH_API_TRANSPORT={transport!r}（只许 token/surrogate）")
+    """唯一请求实现（传输层单点 team_transport.request_raw，
+    ops#609 R1；原自拼 urllib 删除）：返回响应 bytes；
+    HTTP/网络失败抛 ApiError，不吞错。重定向跟随与旧 urlopen 同。"""
+    auth, auth_label = _auth_spec()
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return read_body(resp) if read_body else resp.read()
-    except urllib.error.HTTPError as e:
-        snippet = e.read().decode("utf-8", "replace")[:200]
-        raise ApiError(e.code, f"{method} {path}: {snippet}")
-    except urllib.error.URLError as e:
+        status, _headers, payload = team_transport.request_raw(
+            method, path, data, headers={"Accept": accept},
+            auth=auth, auth_label=auth_label, timeout=30,
+            redirect="follow")
+    except (urllib.error.URLError, http.client.HTTPException,
+            OSError) as e:
+        # 只收窄网络层（首审必改 4）：凭据配置/编程错误（如令牌
+        # 为空的 RuntimeError、未知 GH_API_TRANSPORT 的 ApiError）
+        # 原样漏出，不伪装 network error（fail-fast）。
         raise ApiError(0, f"{method} {path}: network error: {e}")
+    if status >= 300:
+        # follow 后成功应为 2xx；未跟随的 3xx 不作成功 payload。
+        snippet = payload.decode("utf-8", "replace")[:200]
+        raise ApiError(status, f"{method} {path}: {snippet}")
+    return payload
+
 
 def api(method, path, data=None):
     raw = _request(method, path, data)
