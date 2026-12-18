@@ -1,36 +1,30 @@
 {
  "schema": 1,
- "generated_at": 1797617336,
- "generated_jst": "2026-12-19 03:08",
+ "generated_at": 1797617878,
+ "generated_jst": "2026-12-19 03:17",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）"
+  "卡住 1 项（stale_entity×1）"
  ],
- "hash": "f03583623582d01f",
- "count": 2,
+ "hash": "21a686514aff512e",
+ "count": 1,
  "findings": [
   {
-   "category": "progress_stalled",
-   "row_id": 4352,
-   "owner": "bai5",
-   "ref": "ops#615",
-   "waiting_on": "#4352（owner bai5）进度停滞：最后进度 1797615112（epoch）、阶段「修复PR246待池审;广播4483等全队份额」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/4352.json",
-   "since": 1797615112,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4352.json",
-   "progress_at": 1797615112,
-   "progress_stage": "修复PR246待池审;广播4483等全队份额",
-   "progress_done": 4,
-   "progress_total": 5
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 4483,
+   "category": "stale_entity",
+   "row_id": 4455,
+   "row_ids": [
+    4455,
+    4468,
+    4471
+   ],
    "owner": "pool",
-   "ref": "ops#615",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0）",
-   "since": 1797616947,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+   "ref": "ops#619",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797612257,
+   "entity_title": "[游戏] 想请白七有空时把小说游戏装到空间里，顺带看一眼自动更新",
+   "waiting_on": "ops#619（单）非阻塞但最后更新超 1.5 小时「[游戏] 想请白七有空时把小说游戏装到空间里，顺带看一眼自动更新」，活行 #4455、#4471",
+   "since": 1797612257,
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -41,14 +35,14 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 31.7
+  "elapsed_sec": 34.1
  },
  "error": null,
  "rest": {
-  "delta": 5,
-  "used_before": 88,
-  "used_after": 93,
-  "remaining_after": 4907,
+  "delta": 12,
+  "used_before": 294,
+  "used_after": 306,
+  "remaining_after": 4694,
   "reset": 1797620475
  },
  "whole_skip": {
