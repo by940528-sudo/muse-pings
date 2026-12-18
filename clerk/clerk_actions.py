@@ -3122,61 +3122,59 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     return actions
 
 
-# ---- 板行全终结直关（by940528-sudo/muse-ops#559，用户裁定）----
+# ---- 板行全终结直关（by940528-sudo/muse-ops#559，用户裁定；
+# 待关判据补 PR 一维 by940528-sudo/muse-ops#574）----
 # 取代 #549 两段式中与裁定冲突部分：识别即关，不落池行、不等
-# 宽限、不要求正文可求值关闭合同。触发判读与 Git 监控面板
-# 「待关」同口径：单子名下已无活行且仍 open。文员原有关单判据
-# （close_when 合同求值、B 级提议、/close 等）不变，本段是其上
-# 以板面事实为准的直关通道；巡查 zombie_issue 落行机制已删
-# （patrol/teamquery 同步），本类不再有第二条处置通道。
+# 宽限、不要求正文可求值关闭合同。触发判读＝「待关」判据唯一
+# 正本 derive.pending_close_verdicts（实质行全终结且无未合
+# 显式关联 PR），面板经 world 快照 pending_close 字段读同一
+# 推导，不再两边各写一份。文员原有关单判据（close_when 合同
+# 求值、B 级提议、/close 等）不变，本段是其上以板面事实为准
+# 的直关通道；巡查 zombie_issue 落行机制已删（patrol/
+# teamquery 同步），本类不再有第二条处置通道。
 
 def _board_done_substantive(row):
-    """行是否计入直关判读的实质行集：巡查机制行（自带自动收尾
-    生命周期）、文员静默行（ref 借挂，#557 同口径）永不计；
-    文员自建待判行（b-proposal 提议行、无板行检出行、origin
-    检查行）未认领（ready/done）不计——否则自家 check 行挡死
-    直关或冒充实质行触发；已认领（doing）说明有人接手判读，
-    计入且其未终结态挡直关，留认领者收口（同 plan_close_when
-    活行覆盖口径）。"""
-    if teamlib.is_patrol_row(row) or teamlib.is_silence_row(row):
-        return False
-    src = row.get("src") or ""
-    if (is_b_proposal_row(row) or is_norow_check_row(row)
-            or src.startswith("origin-check:")):
-        return row.get("state") == "doing"
-    return True
+    """实质行判读转调判据单点 derive.board_done_substantive
+    （ops#574 收敛，文员侧不再自留一份）。"""
+    return _derive.board_done_substantive(row)
 
 
 def plan_board_done_close(ev, rows, now, planned=()):
-    """板行全终结直关（ops#559）：全仓 open issue 名下实质板行
-    （活板＋归档行，ev["archived_rows"] 由入口读 board-archive
-    注入——done 即归档后活板不留 done 行，归档集是判据的必要
-    一半）至少一行且全部终结（done/archived/cancelled，
-    teamlib.dependency_terminal 单点）-> 当轮直接关单＋证据
-    评论（各行行号与状态、显式关联 PR 合入状态，如有）。
-    常驻/总单/档案形态（teamlib.is_standing_title 形态判读，
-    子串提及不豁免）不自动关；无行或行未全终结照旧（无行单
-    归 ops#84 B 检出，活行归其 owner）。仓快照 error/形态不全
-    该仓不判（读不到不当已终结）；open 列表截断不挡——在列
-    即 open 的正证据，终结事实在板面。planned 为本轮先行计划
-    动作：同单已计划关单不重复；本轮新落实质行/更新行回活态
-    的单本轮不关（新义务已产生，下轮按新板面重判），机制行
-    落行不挡（同 _board_done_substantive 口径）。评论 key 幂等
-    （iolive 发前查标记），关单走 iolive close_issue 真投递。"""
+    """板行全终结直关（ops#559＋ops#574）：待关判据走唯一正本
+    derive.pending_close_verdicts——全仓 open issue 名下实质
+    板行（活板＋归档行，ev["archived_rows"] 由入口读
+    board-archive 注入——done 即归档后活板不留 done 行，归档
+    集是判据的必要一半）至少一行且全部终结，且没有未合的
+    显式关联 PR（derive.pr_linked_issues 现行解析；行 done
+    只代表 PR 已交、未合时活仍在途，实证 ops#571 误关）
+    -> 当轮直接关单＋证据评论（各行行号与状态、显式关联 PR
+    合入状态，如有）。有未合关联 PR 不关，PR 合入/关闭后
+    下轮重判即关；不叠人工确认/池行通道（用户裁定直关
+    不变，补的是判据边界）。常驻/总单/档案形态豁免、无行
+    或行未全终结照旧（无行单归 ops#84 B 检出，活行归其
+    owner），均在判据单点内。任一仓快照 error/形态不全则
+    PR 一维未知（未合关联 PR 可能在该仓），本轮整段不直关、
+    下轮重判——读不到不当无 PR（§2.2 事实取不到不误关）；
+    open 列表截断不挡——在列即 open 的正证据，终结事实在
+    板面。planned 为本轮先行计划动作：同单已计划关单不
+    重复；本轮新落实质行/更新行回活态的单本轮不关（新义务
+    已产生，下轮按新板面重判），机制行落行不挡（同
+    _board_done_substantive 口径）。评论 key 幂等（iolive
+    发前查标记），关单走 iolive close_issue 真投递。"""
     snap = ev.get("xrepo") or {}
     if not snap:
         return []
+    for repo in XREPO_REPOS:
+        data = snap.get(repo) or {}
+        if data.get("error") \
+                or not isinstance(data.get("open_issues"), list) \
+                or not isinstance(data.get("open_prs"), list):
+            return []  # PR 一维未知，本轮不直关（见 docstring）
     archived = ev.get("archived_rows") or []
     archived_ids = {r.get("id") for r in archived}
-    rows_by_ref = {}
-    seen_ids = set()
+    rows_by_id = {}
     for r in list(rows or ()) + list(archived):
-        if r.get("id") in seen_ids:
-            continue  # 活板与归档同 id 只计一次（归档迁移竞态）
-        seen_ids.add(r.get("id"))
-        ref = teamlib.normalize_ref(r.get("ref") or "")
-        if ref and _board_done_substantive(r):
-            rows_by_ref.setdefault(ref, []).append(r)
+        rows_by_id.setdefault(r.get("id"), r)
     planned_close = {((a.get("close_issue") or {}).get("repo"),
                       (a.get("close_issue") or {}).get("number"))
                      for a in planned or ()
@@ -3196,28 +3194,24 @@ def plan_board_done_close(ev, rows, now, planned=()):
             planned_live_refs.add(
                 teamlib.normalize_ref(target.get("ref") or ""))
     facts = _close_facts(snap)
+    verdicts = _derive.pending_close_verdicts(facts, rows, archived)
     actions = []
     for repo in XREPO_REPOS:
         data = snap.get(repo) or {}
-        if data.get("error") \
-                or not isinstance(data.get("open_issues"), list):
-            continue
         for issue in sorted(data["open_issues"],
                             key=lambda it: it.get("number") or 0):
             n = issue.get("number")
             if n is None or (repo, n) in planned_close:
                 continue
-            if teamlib.is_standing_title(issue.get("title") or ""):
-                continue
             ref = teamlib.make_ref(repo, n)
             if ref in planned_live_refs:
                 continue
-            issue_rows = sorted(rows_by_ref.get(ref) or (),
-                                key=lambda r: r.get("id") or 0)
-            if not issue_rows or any(
-                    not teamlib.dependency_terminal(r)
-                    for r in issue_rows):
-                continue
+            verdict = verdicts.get(f"{xrepos.OWNER}/{repo}#{n}")
+            if not verdict or not verdict["pending_close"]:
+                continue  # 非待关：行未全终结/豁免/未合关联 PR 挡关
+            issue_rows = [rows_by_id[rid]
+                          for rid in verdict["row_ids"]
+                          if rid in rows_by_id]
             row_evidence = "、".join(
                 "#%s（%s%s）" % (
                     r["id"],
@@ -3245,8 +3239,9 @@ def plan_board_done_close(ev, rows, now, planned=()):
             body = (
                 f"[文员] 板行全终结直关 {full_ref}：名下实质板行"
                 f" {len(issue_rows)} 行全部终结（{row_evidence}），"
-                "单子仍 open，按板面事实直接关单（识别即关，"
-                "by940528-sudo/muse-ops#559 用户裁定；不落池行、"
+                "单子仍 open 且无未合显式关联 PR，按板面事实"
+                "直接关单（识别即关，by940528-sudo/muse-ops#559"
+                " 用户裁定＋#574 待关判据补 PR 一维；不落池行、"
                 "不等宽限、不要求正文关闭合同）。"
                 + ("显式关联 PR：" + "、".join(pr_evidence) + "。"
                    if pr_evidence else
