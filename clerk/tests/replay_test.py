@@ -2911,8 +2911,9 @@ class Ops94Test(unittest.TestCase):
 
 
 class MachineLineWindowTest(unittest.TestCase):
-    """2026-12-11 修：机读行前 5 行窗口解析（容忍引用行开头、字段
-    分两行）＋实在解析不出时在 PR 上真发提示评论（不再只留草稿）。"""
+    """机读行首部窗口解析（容忍引用行开头、字段分两行；板行 4113
+    改首部至首个标题、计窗 15 行、空行/状态块不占窗）＋实在解析
+    不出时在 PR 上真发提示评论（不再只留草稿）。"""
 
     def test_parse_quote_first_line(self):
         # #39/#45 形态：首行是引用行，机读字段在第二行
@@ -2933,12 +2934,39 @@ class MachineLineWindowTest(unittest.TestCase):
         self.assertEqual(ml["reviewer"], "bai3")
 
     def test_parse_beyond_window_not_picked_up(self):
-        # 窗口（前 5 行）之外的字段不认，防正文后文随口提及误取
-        body = "\n".join(["正文一行。"] * 6
+        # 窗口（首部计窗 15 行）之外的字段不认，防正文后文随口
+        # 提及误取；首个标题之后同样不认（板行 4113）。
+        body = "\n".join(["正文一行。"] * 16
                          + ["代次：2｜执行人：bai5｜审查者：bai3"])
         ml = clerk_mod.parse_machine_line(body)
         self.assertFalse(ml["valid"])
         self.assertIsNone(ml["reviewer"])
+        body2 = ("## 背景\n"
+                 "Agent: bai5\n审查者：pool\n代次：板行 4113 gen=2\n")
+        ml2 = clerk_mod.parse_machine_line(body2, ["bai5"])
+        self.assertFalse(ml2["valid"])
+        self.assertIsNone(ml2["reviewer"])
+
+    def test_parse_window_blank_and_block_lines_not_counted(self):
+        # 板行 4113（bai10 必改 2 形态）：状态块+14 空行后接模板
+        # 三行仍判有效——空行与状态块不占窗；状态块+出处行把
+        # 审查者挤出旧 5 行窗的形态同样有效。
+        body = ("> 板况：bai5 doing ｜ 板行 4113\n"
+                + "\n" * 14
+                + "Agent: bai5\n审查者：pool\n"
+                "代次：板行 4113 gen=2（owner=bai5）\n")
+        ml = clerk_mod.parse_machine_line(body, ["bai5"])
+        self.assertTrue(ml["valid"])
+        self.assertEqual((ml["author"], ml["reviewer"], ml["gen"]),
+                         ("bai5", "pool", "2"))
+        body2 = ("> 板况：bai5 doing ｜ 板行 4113\n\n"
+                 "出处：板行 4103 裁定\n\n关联：板行 4124\n\n"
+                 "Agent: bai5\n审查者：pool\n"
+                 "代次：板行 4113 gen=2（owner=bai5）\n\n"
+                 "## 背景\n审查者：bai1\n")
+        ml2 = clerk_mod.parse_machine_line(body2, ["bai5", "bai1"])
+        self.assertTrue(ml2["valid"])
+        self.assertEqual(ml2["reviewer"], "pool")
 
     def test_parse_template_pool_placeholder_ops533(self):
         # 板行 4114（4102 裁定，by940528-sudo/muse-ops#533 实证）：

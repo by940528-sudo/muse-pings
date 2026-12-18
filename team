@@ -3383,9 +3383,10 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
         for m in chain["missing"]:
             print(f"  - {m}")
         if chain.get("machine_line_valid") is False:
-            print("处置顺序：①执行人补 PR 正文首行机读行"
-                  "（代次：N｜执行人：代号｜审查者：代号｜"
-                  "验收人：pool）；②审查者审当前头后发 "
+            print("处置顺序：①执行人按模板补 PR 正文首部机读行"
+                  "（Agent: baiN／审查者：pool／"
+                  "代次：板行 N gen=G，审查者亦可写指定代号）；"
+                  "②审查者审当前头后发 "
                   "/verdict approve 绑当前头；③合入者重跑 "
                   "team merge。机读行缺失时散文通过结论不算 "
                   "verdict 链。")
