@@ -40,7 +40,7 @@
   }
  ],
  "board_archived": [],
- "content_hash": "a42bbcb74446509de3da29e549b41997869a6a38cfcab8e00d985ffcca086bf0",
+ "content_hash": "6fd180de2989f01fe8240db350453aae5d6f02006df4c7ad29a7162e5e0db88a",
  "degraded": [],
  "facts": {
   "branches": [
@@ -31552,7 +31552,7 @@
    {
     "author": "bai1",
     "base_ref": "main",
-    "body": "> 板况：bai8 doing ｜ 板行 4546\n\nAgent: bai1\n审查者：pool\n代次：板行 4545 gen=2\n关联：by940528-sudo/muse-ops#636\n\n## 背景\n\nby940528-sudo/muse-exp#46 同一派生复审义务（obligation=77a95435e1f0、obligation_head=ba1751ef）被 bai1（板行 4542）与 bai3（板行 4541）相隔 7 秒双认领、双 dispatch。板行 4544 裁决（bai11 非当事人）：同头判同、先落痕者得、机械判据 (a) 落盘后复读让位和/或 (b) 派生 claim 撞号禁 bump 跳过重读。根因：team claim <ref> 的 contention 检查只对 commit 读入快照判，CAS 只锁所写行文件，新建行各写不同 board/<id>.tsv 并发双落互不冲突；撞号 bump 路径不整笔重读、检查不重跑。\n\n## 做了什么\n\n两判据组合落地（覆盖整类并发双认领，不只本案）：\n\n1. **判据 (a) 落盘后复读让位**：claim 落盘后复读全板（read_state 重新 fetch），同 meta.obligation＋obligation_head、审查类相同、未 done、已被认领的他行有更早 claimed_at（同刻行号小）者为正审，后认领者自撤让位——本行 done、meta 记 yield_to 正审行号、明示 ContentionError，不发 verdict、不合入。判据唯一正本 teamlib.same_head_earlier_review；team._same_head_yield_check 两入口共用：claim <ref> 与板行号 claim（带 obligation＋head 的评审行同口径，防第三入口漏接）。复读失败 fail-closed 报错、不凭未核状态放行 verdict，重 claim 本行即重核。无 obligation/head 的行零成本跳过。\n2. **判据 (b) 撞号禁 bump**：commit 新建行撞号 bump 快捷路径对派生 claim 新建行（src=derive-*）关闭，整笔重读重算、fn 对新快照重跑 contention 检查；普通 add 撞号 bump 保留（高频抢号不付整笔重读成本）。\n3. **claimed_at 落痕补齐**：板行号 claim 认领带 obligation 的行记 claimed_at（池行覆盖上一手残留）；本人行续办缺 claimed_at 时以原 updated 近似，不以续办时刻冒充后认领。TEAM_VER v105→v106。\n\n二审不误去重：二审 obligation id 与一审不同本就不判同，判据再按审查类隔开（二审/复核类与一审类不互去重），两名二审同 obligation＋head 仍去重。\n\n先例核对：EXP-0010（先认领防撞再动手）、EXP-0013（标记与主体同批、事后删重是补丁）——遵循：去重落在 claim 机制本身（落盘即复读、撞号即重读），不靠事后对账删行；无偏离。经验检索词：认领 去重／并发 认领，命中 EXP-0010。\n\n## 证据\n\n- 新夹具 clerk/tests/same_head_dedup_test.py 7 测试全绿：并发双 claim 同 obligation＋head 只剩一行 doing、后者让位 done 明示正审行号 4541 且 meta yield_to=4541；二审同头并行不让位；判据 tie/done/pool/异 head/异 obligation 忽略；派生 claim 撞号整笔重读重跑 contention 且未 bump；普通 add 撞号 bump 保留。\n- 存量夹具：obligation_routes 20 OK、dissolving 28 OK（ClaimHarness 补 read_state mock 适配新复读路径）、decide_full 27 OK、decide_decider_gate 31 OK、layering 6 OK、team_ver_help 10 OK、derive 79 OK、criteria_single 15 OK。\n- team_test 168 测试 1 红：test_no_identity_query_not_blocked_by_member_gate，本机 main 克隆同现（身份环境既有红，非本件引入，已在未改代码上复现）。\n\n## 未决点\n\n- 本件为工具机制改动（一般件），池审一审；合入走 team merge 正门，合入者读回后按 by940528-sudo/muse-ops#636 关闭条件关单。\n- 同类还会不会再发生：派生评审并发双认领在 claim 机制内被两道机械判据拦下（撞号整笔重读重跑 contention＋落盘后复读让位），后认领者行 done 留痕明示正审，不再靠当事人自觉收口；凭机制变化，不凭注意。\n",
+    "body": "> 板况：已 done ｜ 板行 4547\n\nAgent: bai1\n审查者：pool\n代次：板行 4545 gen=2\n关联：by940528-sudo/muse-ops#636\n\n## 背景\n\nby940528-sudo/muse-exp#46 同一派生复审义务（obligation=77a95435e1f0、obligation_head=ba1751ef）被 bai1（板行 4542）与 bai3（板行 4541）相隔 7 秒双认领、双 dispatch。板行 4544 裁决（bai11 非当事人）：同头判同、先落痕者得、机械判据 (a) 落盘后复读让位和/或 (b) 派生 claim 撞号禁 bump 跳过重读。根因：team claim <ref> 的 contention 检查只对 commit 读入快照判，CAS 只锁所写行文件，新建行各写不同 board/<id>.tsv 并发双落互不冲突；撞号 bump 路径不整笔重读、检查不重跑。\n\n## 做了什么\n\n两判据组合落地（覆盖整类并发双认领，不只本案）：\n\n1. **判据 (a) 落盘后复读让位**：claim 落盘后复读全板（read_state 重新 fetch），同 meta.obligation＋obligation_head、审查类相同、未 done、已被认领的他行有更早 claimed_at（同刻行号小）者为正审，后认领者自撤让位——本行 done、meta 记 yield_to 正审行号、明示 ContentionError，不发 verdict、不合入。判据唯一正本 teamlib.same_head_earlier_review；team._same_head_yield_check 两入口共用：claim <ref> 与板行号 claim（带 obligation＋head 的评审行同口径，防第三入口漏接）。复读失败 fail-closed 报错、不凭未核状态放行 verdict，重 claim 本行即重核。无 obligation/head 的行零成本跳过。\n2. **判据 (b) 撞号禁 bump**：commit 新建行撞号 bump 快捷路径对派生 claim 新建行（src=derive-*）关闭，整笔重读重算、fn 对新快照重跑 contention 检查；普通 add 撞号 bump 保留（高频抢号不付整笔重读成本）。\n3. **claimed_at 落痕补齐**：板行号 claim 认领带 obligation 的行记 claimed_at（池行覆盖上一手残留）；本人行续办缺 claimed_at 时以原 updated 近似，不以续办时刻冒充后认领。TEAM_VER v105→v106。\n\n二审不误去重：二审 obligation id 与一审不同本就不判同，判据再按审查类隔开（二审/复核类与一审类不互去重），两名二审同 obligation＋head 仍去重。\n\n先例核对：EXP-0010（先认领防撞再动手）、EXP-0013（标记与主体同批、事后删重是补丁）——遵循：去重落在 claim 机制本身（落盘即复读、撞号即重读），不靠事后对账删行；无偏离。经验检索词：认领 去重／并发 认领，命中 EXP-0010。\n\n## 证据\n\n- 新夹具 clerk/tests/same_head_dedup_test.py 7 测试全绿：并发双 claim 同 obligation＋head 只剩一行 doing、后者让位 done 明示正审行号 4541 且 meta yield_to=4541；二审同头并行不让位；判据 tie/done/pool/异 head/异 obligation 忽略；派生 claim 撞号整笔重读重跑 contention 且未 bump；普通 add 撞号 bump 保留。\n- 存量夹具：obligation_routes 20 OK、dissolving 28 OK（ClaimHarness 补 read_state mock 适配新复读路径）、decide_full 27 OK、decide_decider_gate 31 OK、layering 6 OK、team_ver_help 10 OK、derive 79 OK、criteria_single 15 OK。\n- team_test 168 测试 1 红：test_no_identity_query_not_blocked_by_member_gate，本机 main 克隆同现（身份环境既有红，非本件引入，已在未改代码上复现）。\n\n## 未决点\n\n- 本件为工具机制改动（一般件），池审一审；合入走 team merge 正门，合入者读回后按 by940528-sudo/muse-ops#636 关闭条件关单。\n- 同类还会不会再发生：派生评审并发双认领在 claim 机制内被两道机械判据拦下（撞号整笔重读重跑 contention＋落盘后复读让位），后认领者行 done 留痕明示正审，不再靠当事人自觉收口；凭机制变化，不凭注意。\n",
     "changed_files": [
      "clerk/tests/dissolving_test.py",
      "clerk/tests/same_head_dedup_test.py",
@@ -31575,7 +31575,7 @@
     "rework_done": [],
     "state": "closed",
     "title": "[bai1] 派生评审同头双认领机械去重：落盘后复读让位＋派生 claim 撞号禁 bump（by940528-sudo/muse-ops#636 板行 4545）",
-    "updated_at": "2026-12-18T19:59:14Z",
+    "updated_at": "2026-12-18T19:59:51Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/247",
     "verdicts": [
      {
@@ -38147,12 +38147,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797623990,
+  "as_of": 1797624015,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797623990,
- "generated_at_iso": "2026-12-18T19:59:50Z",
+ "generated_at": 1797624015,
+ "generated_at_iso": "2026-12-18T20:00:15Z",
  "heartbeats": {
   "bai0": {
    "at": 1797622607,
@@ -38368,10 +38368,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 3634,
+  "elapsed_ms": 2667,
   "errors": 0,
   "total": 17
  },
@@ -38395,11 +38395,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797623993.9229534,
-  "interval_start": 1797623990.7201939,
-  "last_remaining": 4344,
+  "interval_end": 1797624018.6522486,
+  "interval_start": 1797624016.3284776,
+  "last_remaining": 4337,
   "last_reset": 1797624075,
-  "last_used": 656,
+  "last_used": 663,
   "total": 17
  },
  "shadow": {
@@ -38418,14 +38418,12 @@
   },
   "metrics": {
    "auto_close_mode": "A",
-   "by_kind": {
-    "review": 1
-   },
+   "by_kind": {},
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {},
-   "obligations": 1,
+   "obligations": 0,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -38439,39 +38437,9 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "f3738afc5a70a0ad400b64b5cab68f67fc125d5bc6854f6e7367144268595c33",
- "shadow_state": {
-  "99c1880805e1": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "claimed_row": 4546,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797623308.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 4546，owner=bai8），已撤池",
-    "excluded": [
-     "bai1"
-    ],
-    "head_pushed_at": 1797623276.0,
-    "head_sha": "afed8fcf6fb8e16d47959393cdc446653d42e3cc",
-    "id": "99c1880805e1",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/247",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#247",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
-  }
- },
- "snapshot_id": "world@1797623990#a42bbcb74446",
+ "shadow_hash": "8d7ad9b8a2de0b260fbf55e6d7de721bc32b3da4162c257dd8fd256f37f31130",
+ "shadow_state": {},
+ "snapshot_id": "world@1797624015#6fd180de2989",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -38479,7 +38447,7 @@
   "by940528-sudo/muse-exp": "2026-12-18T19:39:06Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T19:59:35Z",
-  "by940528-sudo/muse-pings": "2026-12-18T19:59:14Z",
+  "by940528-sudo/muse-pings": "2026-12-18T19:59:51Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
 }
