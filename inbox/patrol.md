@@ -1,14 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 03:53 JST（epoch 1797620015）
+- 生成：2026-12-19 03:56 JST（epoch 1797620214）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 1125→1127，remaining 3873）
-- 卡住 1 项（closed_issue_open_rows×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：22（used 1196→1218，remaining 3782）
+- 卡住 1 项（board_gh_conflict×1）
 
 ## 卡住 1 项
 
-- [closed_issue_open_rows] 板行 4530 （ops#615）ops#615 已 closed 但名下仍有 1 行 open（#4530）「[工具-末期R7] 收口验收：判据清单终版、瘦身对照与全队验证（ops#608 」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
+- [board_gh_conflict] 板行 4532 （exp#43）exp#43 已合入但行 #4532 未 done（owner bai3）
+  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
