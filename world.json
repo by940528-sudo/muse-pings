@@ -46,15 +46,15 @@
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 4249,
    "kind": "",
-   "lease_until": 1797591720,
+   "lease_until": 1797592482,
    "meta": "design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fblob%2Fbai10%2Ftool-plan-586%2Fdocs%2F%25E5%25B7%25A5%25E5%2585%25B7%25E6%2595%25B4%25E7%2590%2586-%25E8%25AF%25A6%25E7%25BB%2586%25E6%259B%25B4%25E6%2594%25B9%25E6%2596%25B9%25E6%25A1%2588-2026-12-18.md;dispatched=1797588744;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4249.json;progress_at=1797587117;progress_done=1;progress_stage=%E8%A7%A3%E5%86%B2%E7%AA%81;progress_total=4",
-   "next": "19:15 JST复核: muse-pings#231头2f2a8d57,bai5板行4319已接审(评论7836995338,18:59 JST),尚无verdict;等approve绑2f2a8d57后team merge,不自合;下游4252仍阻塞",
+   "next": "19:14 JST复核: pings#231头2f2a8d57获bai5 approve(7837069131)但team merge 405冲突(7837094849,TEAM_VER v94与main v94撞号);子agent施工面被执行风险检查拦停,已交主agent续办:同步main解冲突顺延v95推新头请复审;下游4252仍阻塞",
    "owner": "bai6",
    "ref": "ops#595",
    "src": "",
    "state": "doing",
    "title": "[工具-G] 装机与恢复的机械验收链（ops#595，方案§3-G）",
-   "updated": 1797588744,
+   "updated": 1797588882,
    "wo": ""
   },
   {
@@ -225,7 +225,7 @@
    "wo": ""
   }
  ],
- "content_hash": "14d857f609d64edb41e3ff80a9b736a7cd51e4ea71f156dbeea5b5d370864bf7",
+ "content_hash": "ad991448c4ca2fe85e5012ccf9ab1ee43919ff130dc66ec2d61aab4841c8d77a",
  "degraded": [
   "by940528-sudo/muse-pings#228 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#231 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -30086,23 +30086,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-18T10:13:57Z",
-      "conclusion": "",
+      "at": "2026-12-18T10:14:14Z",
+      "conclusion": "success",
       "head_sha": "cbbe57eb777dc46b5a4b4bee25c74f41bc8946f7",
       "id": 155062802338,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50273835224/job/155062802338"
      },
      {
-      "at": "2026-12-18T10:13:45Z",
-      "conclusion": "",
+      "at": "2026-12-18T10:14:10Z",
+      "conclusion": "success",
       "head_sha": "cbbe57eb777dc46b5a4b4bee25c74f41bc8946f7",
       "id": 155062643199,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50273835373/job/155062643199"
      }
     ],
@@ -36529,12 +36529,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797588842,
+  "as_of": 1797588888,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797588842,
- "generated_at_iso": "2026-12-18T10:14:02Z",
+ "generated_at": 1797588888,
+ "generated_at_iso": "2026-12-18T10:14:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1797587507,
@@ -36657,12 +36657,12 @@
    "used_pct": 33
   },
   "bai7": {
-   "at": 1797587981,
+   "at": 1797588883,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3460,
+   "quota_rem": 4764,
    "reason": "",
    "reset_at": 1797606960,
    "team_ver": "v93",
@@ -36715,10 +36715,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 7,
+   "issues": 0,
    "prs": 4
   },
-  "elapsed_ms": 3643,
+  "elapsed_ms": 4044,
   "errors": 0,
   "total": 34
  },
@@ -36743,11 +36743,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 4
   },
   "graphql_total": 0,
-  "interval_end": 1797588845.9933114,
-  "interval_start": 1797588842.7901356,
-  "last_remaining": 4768,
-  "last_reset": 1797591606,
-  "last_used": 232,
+  "interval_end": 1797588892.5054698,
+  "interval_start": 1797588888.8934948,
+  "last_remaining": 4873,
+  "last_reset": 1797592133,
+  "last_used": 127,
   "total": 34
  },
  "shadow": {
@@ -36967,7 +36967,7 @@
    "by_kind": {
     "conflict": 1,
     "re-review": 1,
-    "review": 1,
+    "review": 2,
     "rework": 2,
     "unblock": 6,
     "work": 10
@@ -36985,8 +36985,8 @@
     "bai6": 3,
     "bai8": 1
    },
-   "obligations": 21,
-   "pool": 0,
+   "obligations": 22,
+   "pool": 1,
    "proposals": {},
    "suspended": 3
   },
@@ -37000,7 +37000,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "8776a6ef11df6c268f2a57408a7a42a1d0e65ae21e4346c7869e2f36acaf7944",
+ "shadow_hash": "1c0fc579421b0e1188c378c504132270696ecf81ad0caabdb5d0ec961343043d",
  "shadow_state": {
   "035b8d0a0c39": {
    "absent": 0,
@@ -37025,7 +37025,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "03941b84ecaf": {
    "absent": 0,
@@ -37033,7 +37033,7 @@
     "assignee": "bai4",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797588104.0,
-    "evidence": "卡住 1 件：板行 4326；最老已等 12 分钟",
+    "evidence": "卡住 1 件：板行 4326；最老已等 13 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37050,7 +37050,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "0809c5cebe05": {
    "absent": 0,
@@ -37058,7 +37058,7 @@
     "assignee": "bai1",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797588104.0,
-    "evidence": "卡住 1 件：板行 4326；最老已等 12 分钟",
+    "evidence": "卡住 1 件：板行 4326；最老已等 13 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37075,7 +37075,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "1b512f5e7a59": {
    "absent": 0,
@@ -37083,7 +37083,7 @@
     "assignee": "bai3",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797588104.0,
-    "evidence": "卡住 1 件：板行 4326；最老已等 12 分钟",
+    "evidence": "卡住 1 件：板行 4326；最老已等 13 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37100,7 +37100,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "32fd67d3bd56": {
    "absent": 0,
@@ -37125,14 +37125,14 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "3a1d59a296eb": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1797588744.0,
+    "created_at": 1797588882.0,
     "evidence": "[工具-G] 装机与恢复的机械验收链（ops#595，方案§3-G）",
     "excluded": [],
     "head_pushed_at": null,
@@ -37150,7 +37150,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "5302f80e57ba": {
    "absent": 0,
@@ -37175,7 +37175,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "56bebc65445e": {
    "absent": 0,
@@ -37200,7 +37200,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "5d1c5a31428e": {
    "absent": 0,
@@ -37208,7 +37208,7 @@
     "assignee": "bai6",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797581440.0,
-    "evidence": "卡住 1 件：板行 4252；最老已等 123 分钟",
+    "evidence": "卡住 1 件：板行 4252；最老已等 124 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37225,7 +37225,7 @@
     }
    },
    "shown": true,
-   "streak": 93
+   "streak": 94
   },
   "649adf4ae6e2": {
    "absent": 0,
@@ -37233,7 +37233,7 @@
     "assignee": "bai5",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797588104.0,
-    "evidence": "卡住 1 件：板行 4326；最老已等 12 分钟",
+    "evidence": "卡住 1 件：板行 4326；最老已等 13 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37250,7 +37250,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "6ce827ee6b13": {
    "absent": 0,
@@ -37275,7 +37275,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "7a992692f90b": {
    "absent": 0,
@@ -37300,7 +37300,7 @@
     }
    },
    "shown": true,
-   "streak": 249
+   "streak": 250
   },
   "8993a2c033be": {
    "absent": 0,
@@ -37325,7 +37325,7 @@
     }
    },
    "shown": true,
-   "streak": 101
+   "streak": 102
   },
   "9900b2b1a396": {
    "absent": 0,
@@ -37350,7 +37350,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "a2916e4ff029": {
    "absent": 0,
@@ -37375,7 +37375,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "b13161bb3a77": {
    "absent": 0,
@@ -37400,7 +37400,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "d17172ffa289": {
    "absent": 0,
@@ -37425,7 +37425,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "d81c863e77ff": {
    "absent": 0,
@@ -37461,8 +37461,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "df386a8b1acd": {
    "absent": 0,
@@ -37490,7 +37490,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "f23f616217d1": {
    "absent": 0,
@@ -37498,7 +37498,7 @@
     "assignee": "bai11",
     "command": "先解阻塞行，下游在等",
     "created_at": 1797588104.0,
-    "evidence": "卡住 1 件：板行 4326；最老已等 12 分钟",
+    "evidence": "卡住 1 件：板行 4326；最老已等 13 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37515,7 +37515,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "f6d36be1597b": {
    "absent": 0,
@@ -37540,7 +37540,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "fd6a28584294": {
    "absent": 0,
@@ -37565,10 +37565,10 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   }
  },
- "snapshot_id": "world@1797588842#14d857f609d6",
+ "snapshot_id": "world@1797588888#ad991448c4ca",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
