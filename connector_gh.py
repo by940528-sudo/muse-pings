@@ -439,20 +439,25 @@ def request(method, path, body=None, raw=False, accept=None,
     _apply_auth(req)
     try:
         with _opener().open(req, timeout=60) as resp:
+            body_out = _read_body(resp)
             team_transport.record_response(
                 method, url, getattr(resp, "headers", None),
-                auth_label="member")
+                auth_label="member", status=resp.status,
+                message=team_transport.response_message(body_out))
             out_headers = dict(resp.headers or {})
             if warning:
                 out_headers["X-Connector-Warning"] = warning
-            return resp.status, out_headers, _read_body(resp)
+            return resp.status, out_headers, body_out
     except urllib.error.HTTPError as e:
+        body_out = _read_body(e)
         team_transport.record_response(
-            method, url, getattr(e, "headers", None), auth_label="member")
+            method, url, getattr(e, "headers", None), auth_label="member",
+            status=e.code,
+            message=team_transport.response_message(body_out))
         out_headers = dict(e.headers or {})
         if warning:
             out_headers["X-Connector-Warning"] = warning
-        return e.code, out_headers, _read_body(e)
+        return e.code, out_headers, body_out
 
 
 # ---------- --install：本机 gh.py 换薄 shim ----------
