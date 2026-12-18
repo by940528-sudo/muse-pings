@@ -32,11 +32,21 @@ MECH_RE = re.compile(r"关闭条件\s*[:：]\s*机械|auto-close\s*:\s*yes", re.
 T1_SEC = teamlib.T1_SEC  # 戳新鲜判据（teamlib 常量，唯一正本）
 
 
+# 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板
+# （.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
+# 形态是 `Agent: baiN`＋`审查者：pool`＋`代次：板行 N gen=G`——
+# 作者识别以 Agent 行为准、审查者 pool 是池审占位（实际 approver
+# 由 verdict 链逐头核对，pool 占位本身不充当 approver）。parser
+# 须认模板形态：字段值捕获止于中文标点/括号（「审查者：pool，池中
+# 认领」不得把整句吞成审查者，by940528-sudo/muse-ops#533 实证），
+# 执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧形态
+# （代次：N｜执行人：代号｜审查者：代号/pool）继续认。
+_MACHINE_TOKEN = r"([^\s｜|，。；、：:（）()【】\[\]<>《》]+)"
 MACHINE_RE = {
-    "gen": re.compile(r"代次\s*[:：]\s*(\d+)"),
-    "author": re.compile(r"执行人\s*[:：]\s*([^\s｜|]+)"),
-    "reviewer": re.compile(r"审查者\s*[:：]\s*([^\s｜|]+)"),
-    "acceptor": re.compile(r"验收人\s*[:：]\s*([^\s｜|]+)"),
+    "gen": re.compile(r"代次\s*[:：]\s*(?:板行\s*\d+\s*gen\s*=\s*)?(?<!\d)(\d+)"),
+    "author": re.compile(r"执行人\s*[:：]\s*" + _MACHINE_TOKEN),
+    "reviewer": re.compile(r"审查者\s*[:：]\s*" + _MACHINE_TOKEN),
+    "acceptor": re.compile(r"验收人\s*[:：]\s*" + _MACHINE_TOKEN),
     "tier": re.compile(r"档位\s*[:：]\s*(小|中|大)"),
     "issue_no": re.compile(r"(?:^|[｜|])\s*单\s*[:：]\s*#?(\d+)"),  # 锚定字段首，「清单：」子串不认（B4）
     "is_last": re.compile(r"末件\s*[:：]\s*(是|否)"),
@@ -255,8 +265,17 @@ def parse_machine_line(body, members=None):
         out[k] = m.group(1) if m else None
     out["is_last"] = (None if out["is_last"] is None
                       else out["is_last"] == "是")
+    if not out["author"]:
+        # 模板形态作者识别以 Agent 行为准（板行 4114）：无「执行人：」
+        # 字段时取首部 `Agent: baiN`，使自审判据与身份归属有据。
+        m = re.search(r"(?m)^\s*Agent\s*[:：]\s*("
+                      + teamlib.MEMBER_SHAPE + r")\b", head)
+        out["author"] = m.group(1) if m else None
     # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。
     # 审查者须在成员集合内：计划层传 derive_members 现算集合，新人自动入集。
+    # 「审查者：pool」是池审占位、恒有效（valid_owner 认 pool）：它只
+    # 声明审查义务进池，实际 approver 身份由 verdict 链逐头核对
+    # （derive.verdict_chain），占位不替代任何人的 approve。
     out["valid"] = (bool(out["reviewer"])
                    and teamlib.valid_owner(out["reviewer"], members)
                    and out["reviewer"] != out["author"])
