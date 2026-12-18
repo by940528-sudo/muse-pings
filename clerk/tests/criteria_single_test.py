@@ -56,6 +56,13 @@ SINGLE_POINTS = {
     "done_human_authorized": "clerk/clerk_predicates.py",
     "parse_acceptor_name": "clerk/clerk_predicates.py",
     "src_issue_number": "clerk/clerk_predicates.py",
+    # 呈现层纯呈现（ops#613 R5）：stuck/load 判读单点 teamgraph，
+    # 新鲜度/配额呈现拼装单点 teamlib
+    "stuck_findings": "teamgraph.py",
+    "board_findings": "teamgraph.py",
+    "load_assignable": "teamgraph.py",
+    "freshness_line": "teamlib.py",
+    "quota_numbers_line": "teamlib.py",
     "ops_linked_numbers": "clerk/ghsource.py",
     "close_when_pr_refs": "clerk/ghsource.py",
 }
