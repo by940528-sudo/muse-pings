@@ -1182,7 +1182,8 @@ def _degraded_coverage(rows):
     return out
 
 
-def _candidates(fx, board, contracts, heartbeats, now):
+def _candidates(fx, board, contracts, heartbeats, now,
+                archived_rows=()):
     obs, notes, relay = [], [], []
     rows = board or []
     # 覆盖集归一 ref（by940528-sudo/muse-ops#520 板行 3629）：
@@ -1507,6 +1508,13 @@ def _candidates(fx, board, contracts, heartbeats, now):
     decide_live, decide_done = _decide_coverage(rows)
     degraded_live = _degraded_coverage(rows)
 
+    # 待关判据全集（板行 4456，4454 裁定）：work 派生与文员
+    # 直关/面板共用 pending_close_verdicts 同一推导；归档行
+    # 是判据必要一半（done 即归档，活板不留 done 行），由
+    # 快照 board_archived 子集注入，缺席时只判活板面。
+    pending_close = pending_close_verdicts(
+        fx.raw, rows, archived_rows)
+
     # --- 工单合同义务：work / close / decide / degraded(unknown 谓词)
     for c in contracts or []:
         ref = f"{c.get('repo')}#{c.get('number')}"
@@ -1567,11 +1575,28 @@ def _candidates(fx, board, contracts, heartbeats, now):
             # 下轮重判，剩余实施面照常派生。仅提及未显式
             # 关联不挡（pr_linked_issues 口径）。
             open_prs = open_linked_prs(fx.prs.values(), ref)
+            verdict = pending_close.get(ref) or {}
             if open_prs:
                 notes.append(
                     f"{ref} needs 全真但关联 PR 未终结"
                     f"（{'、'.join(open_prs)}），实施面由 PR 链"
                     "承接，不派 work，缺环待 PR 合入/关闭")
+            elif verdict.get("pending_close"):
+                # 待关形态不重复派 work（板行 4456，4454 裁定
+                # 第 1 条，实证 by940528-sudo/muse-ops#611 行
+                # 4451）：实施行全终结＋关联 PR 已终结、单据
+                # 未关的窗口里 needs 仍全真，系统不得一边判
+                # 待关一边派新活；缺环进 notes，后续由文员
+                # 直关/close 义务承接。4384 裁 B 第 3 条修订：
+                # PR 终结后照常派生仅限待关不成立的剩余实施
+                # 面（无实质终结行/未全终结/常设豁免，豁免与
+                # pending_close_verdicts 同口径）。
+                row_ids = "、".join(
+                    str(i) for i in verdict.get("row_ids") or [])
+                notes.append(
+                    f"{ref} needs 全真但待关成立（实质行 "
+                    f"{row_ids} 全终结且无未合显式关联 PR），"
+                    "不派 work，缺环待文员直关/close 义务承接")
             else:
                 obs.append(_ob("work", "issue", ref, created,
                                pool=True,
@@ -2234,6 +2259,54 @@ def pending_close_verdicts(facts, board, archived_rows=()):
     return out
 
 
+def issue_work_block(facts, board, archived_rows, ref):
+    """工单 work 派生/认领的已关/待关阻断判据单点（板行
+    4456，4454 裁定）：目标单据 state=closed，或待关成立
+    （pending_close_verdicts 同一推导：实质行活板＋归档全
+    终结、无未合显式关联 PR、常设标题/锚点豁免同口径）时
+    返回阻断 dict {kind: closed|pending_close, ref, row_ids,
+    open_linked_prs}，否则 None。派生面 _candidates 以全集
+    pending_close_verdicts 判读、claim 面以现查事实调本函数，
+    两面同一判据不各算一份（EXP-0012）。done 派生行不单独
+    作永久抑制（work 义务 id 无 cycle 维度，会吞常设/续办
+    面），row_ids 只作拒绝文案证据回明。facts 须含目标单
+    （issues）与关联 PR 面（prs，至少 open PR 全集）；单据
+    事实缺席返回 None——缺失不冒充阻断，现查失败的
+    fail-closed 由调用方（team claim）处置。"""
+    fx = Facts(facts)
+    issue = fx.issue(ref)
+    if issue is None:
+        return None
+    verdict = pending_close_verdicts(
+        facts, board, archived_rows).get(ref) or {}
+    row_ids = verdict.get("row_ids") or []
+    if issue.get("state") == "closed":
+        if not row_ids:
+            # 已关单不在 pending_close_verdicts 表内（只收
+            # open 单）：终结实质行号作证据回明，同实质行
+            # 判读 board_done_substantive，不另造口径。
+            want = teamlib.normalize_ref(ref)
+            seen = set()
+            for r in list(board or ()) + list(archived_rows or ()):
+                if r.get("id") in seen:
+                    continue
+                seen.add(r.get("id"))
+                if teamlib.normalize_ref(r.get("ref") or "") == want \
+                        and board_done_substantive(r) \
+                        and teamlib.dependency_terminal(r):
+                    row_ids.append(r.get("id"))
+            row_ids.sort(key=lambda i: i or 0)
+        return {"kind": "closed", "ref": ref, "row_ids": row_ids,
+                "open_linked_prs": verdict.get("open_linked_prs")
+                or []}
+    if verdict.get("pending_close"):
+        return {"kind": "pending_close", "ref": ref,
+                "row_ids": row_ids,
+                "open_linked_prs": verdict.get("open_linked_prs")
+                or []}
+    return None
+
+
 def open_linked_prs(prs, issue_ref):
     """显式关联 issue_ref 且未终结（open 未合入）的 PR 短 ref 列表。
 
@@ -2427,13 +2500,15 @@ def _dependency_graph(fx, board, contracts, now):
 
 
 def derive(facts, board, contracts, heartbeats, now, prev=None,
-           auto_close_mode="A", proposal_records=None):
+           auto_close_mode="A", proposal_records=None,
+           archived_rows=()):
     """纯函数核心：-> {obligations, inbox, pool, suspended, relay,
     actions, metrics, notes, state}。state 回传下一轮作 prev（防抖）；
     actions 为 A 级提议（close/stale 须稳定 ≥2 次，§5），执行归 IO 层。"""
     fx = Facts(facts)
-    candidates, notes, relay = _candidates(fx, board, contracts,
-                                           heartbeats, now)
+    candidates, notes, relay = _candidates(
+        fx, board, contracts, heartbeats, now,
+        archived_rows=archived_rows)
     prev = prev or {}
     state, present = {}, []
     cand_ids = set()
@@ -2564,13 +2639,14 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
     return {"obligations": present, "inbox": inbox, "pool": pool,
             "suspended": [o for o in present if o["suspended"]],
             "relay": relay, "actions": actions, "proposals": proposals,
-            # 待关判据数据推导（ops#574）：与文员直关共用
-            # pending_close_verdicts 单点，面板读本字段标「待关」
-            # 不再自算。注：本面 board 只有活板行，归档行不在
-            # world 快照内——名下行全已归档的单不在本表，面板
-            # 不得据本表缺席反推「非待关」以外的结论；文员面
-            # 带归档行判读为全集。
-            "pending_close": pending_close_verdicts(facts, board),
+            # 待关判据数据推导（ops#574，板行 4456 补归档面）：
+            # 与文员直关共用 pending_close_verdicts 单点，面板
+            # 读本字段标「待关」不再自算。archived_rows 为快照
+            # board_archived 子集（open 单名下归档行）；调用方
+            # 未注入时本表只含活板面判读，不得据缺席反推
+            # 「非待关」以外的结论。
+            "pending_close": pending_close_verdicts(
+                facts, board, archived_rows),
             "dependency_graph": graph,
             "metrics": metrics,
             "notes": notes, "state": state}
