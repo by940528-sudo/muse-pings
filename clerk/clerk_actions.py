@@ -3202,7 +3202,10 @@ def plan_board_done_close(ev, rows, now, planned=()):
     teamlib.dependency_terminal 单点）-> 当轮直接关单＋证据
     评论（各行行号与状态、显式关联 PR 合入状态，如有）。
     常驻/总单/档案形态（teamlib.is_standing_title 形态判读，
-    子串提及不豁免）不自动关；无行或行未全终结照旧（无行单
+    子串提及不豁免）与正文带常设锚点标记
+    （teamlib.is_standing_anchor，by940528-sudo/muse-ops#607：
+    机制 ref 锚点单行办完空窗不直关，防下一张机制行挂已关单
+    周期复发）不自动关；无行或行未全终结照旧（无行单
     归 ops#84 B 检出，活行归其 owner）。仓快照 error/形态不全
     该仓不判（读不到不当已终结）；open 列表截断不挡——在列
     即 open 的正证据，终结事实在板面。planned 为本轮先行计划
@@ -3255,6 +3258,8 @@ def plan_board_done_close(ev, rows, now, planned=()):
             if n is None or (repo, n) in planned_close:
                 continue
             if teamlib.is_standing_title(issue.get("title") or ""):
+                continue
+            if teamlib.is_standing_anchor(issue.get("body") or ""):
                 continue
             ref = teamlib.make_ref(repo, n)
             if ref in planned_live_refs:
