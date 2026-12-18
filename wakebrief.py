@@ -109,6 +109,16 @@ def _ob_line(ob, now=None):
         line += "｜定向呈现（30 分钟无人认领后扩呈现）"
     if ob.get("suspended") and ob.get("suspend_reason"):
         line += f"｜挂起：{ob['suspend_reason']}"
+    if ob.get("invalid"):
+        line += f"｜已失效：{ob['invalid']}（勿认领）"
+    if ob.get("snapshot_as_of") is not None:
+        # 池呈现义务带快照时刻（ops#589）：三元组单点格式化
+        line += "｜" + teamlib.format_freshness(
+            "快照", teamlib.freshness(
+                ob.get("snapshot_as_of"),
+                ob.get("snapshot_source") or "next 呈现",
+                now if now is not None else ob.get("snapshot_as_of"),
+                teamlib.WORLD_FRESH_SEC))
     if ob.get("kind") == "decide":
         if ob.get("decider") and ob["decider"] != "pool":
             line += f"｜decider={ob['decider']} 专属"
@@ -222,7 +232,7 @@ def render_relay_page(relay, board, now, timeout=RELAY_TIMEOUT_SEC):
 
 
 def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
-                      extra=()):
+                      extra=(), freshness=None):
     """唤醒简报（续航包＋收件箱）行列表，目标 ≤MAX_LINES 行。
 
     rows=全板行（取本人 doing/ready/review 作续航包）；inbox/pool=
@@ -244,7 +254,10 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
                 if me == "bai0" else list(pool or ()))
     relay_lines = render_relay_page(relay, rows, now)
     if not (mine or inbox or pool_obs or relay_lines or extra):
-        return [FIRST_LINE + " 无义务：落心跳确认即收轮。", TEACHING_LINE]
+        _fr = ("（" + teamlib.format_freshness("快照", freshness) + "）"
+               if freshness else "")
+        return [FIRST_LINE + f" 无义务{_fr}：落心跳确认即收轮。",
+                TEACHING_LINE]
     # 必带段：首行＋教学提示行＋extra＋本人续航包，永不截。
     lines = [FIRST_LINE, TEACHING_LINE]
     lines.extend(extra or ())
@@ -267,7 +280,11 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
         pool_seg = (["-- decider=bai0 专属行（本人认领裁决） --"],
                     [["  " + _ob_line(ob, now)] for ob in pool_obs])
     else:
-        pool_seg = (["-- 池里可认领 --"] if pool_obs else [],
+        _pool_head = "-- 池里可认领"
+        if freshness:
+            _pool_head += "（" + teamlib.format_freshness(
+                "快照", freshness) + "）"
+        pool_seg = ([_pool_head + " --"] if pool_obs else [],
                     [["  " + _ob_line(ob, now)] for ob in pool_obs])
     relay_seg = (relay_lines[:1],
                  [relay_lines[i:i + 2]
