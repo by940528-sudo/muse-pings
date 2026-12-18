@@ -934,6 +934,12 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
             "board": board, "heartbeats": heartbeats,
             "degraded": degraded, "rest": got["rest"]}
     snap["content_hash"] = content_hash(snap)
+    # 新鲜度三元组与快照标识随快照发布（ops#589）：消费方
+    # （门铃/next）以同一标识判同快照，不各拼时刻。
+    snap["freshness"] = teamlib.freshness(
+        now, "world", now, teamlib.WORLD_FRESH_SEC)
+    snap["snapshot_id"] = teamlib.snapshot_id(
+        "world", now, snap["content_hash"])
     return snap
 
 
