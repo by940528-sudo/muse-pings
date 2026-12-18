@@ -1,11 +1,12 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-18 15:26 JST（epoch 1797575181）
+- 生成：2026-12-18 16:49 JST（epoch 1797580147）
 - 结论：空，无卡住项
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：14（used 1925→1939，remaining 3061）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 484→487，remaining 4513）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
-- bai2：整跳 3 次/24h，最近间隔 28.1min≈2×15min 档；建议：核本机 team-next cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，证据回帖 by940528-sudo/muse-ops#310
+- bai11：整跳 3 次/24h，最近间隔 31.3min≈2×15min 档；建议：核本机 team-next cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，证据回帖 by940528-sudo/muse-ops#310
+- bai2：整跳 4 次/24h，最近间隔 28.9min≈2×15min 档；建议：核本机 team-next cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，证据回帖 by940528-sudo/muse-ops#310
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。开关 patrol-mode.txt（script/off）。
