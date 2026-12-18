@@ -45,18 +45,35 @@ from clerk_predicates import (  # noqa: E402
 )
 
 
+def full_scan_succeeded(snap):
+    """全量扫描是否真拿到至少一仓事实（ops#563 跟进）：六仓
+    全 error 时不算成功，冷却时钟不推进、下一轮立即重试，
+    不被冷却窗顺延；空快照（冷却跳过/构建失败）同样不算。"""
+    return any(entry and not entry.get("error")
+               for entry in (snap or {}).values())
+
+
 def _prev_full_scan_at(repo_root):
-    """读 metrics/rest-clerk.json 既有 last_full_scan_at（无则退
-    generated_at）；读不到返回 None（冷却不成立、照常全量）。"""
-    try:
-        with open(os.path.join(repo_root, "metrics",
-                               "rest-clerk.json"),
-                  encoding="utf-8") as f:
-            d = json.load(f)
-        v = d.get("last_full_scan_at") or d.get("generated_at")
-        return int(v) if v else None
-    except Exception:
-        return None
+    """读冷却时钟：metrics/rest-clerk.json 的 last_full_scan_at
+    （无则退 generated_at）与事件轮时钟文件
+    metrics/last-full-scan.json 取较新者；都读不到返回 None
+    （冷却不成立、照常全量）。"""
+    vals = []
+    for name, keys in (("rest-clerk.json",
+                        ("last_full_scan_at", "generated_at")),
+                       ("last-full-scan.json",
+                        ("last_full_scan_at",))):
+        try:
+            with open(os.path.join(repo_root, "metrics", name),
+                      encoding="utf-8") as f:
+                d = json.load(f)
+            for k in keys:
+                if d.get(k):
+                    vals.append(int(d[k]))
+                    break
+        except Exception:
+            continue
+    return max(vals) if vals else None
 
 
 def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
@@ -69,7 +86,11 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
     写回自身的 GET sha＋PUT 两次调用预记进桶（actions-token
     身份），计数不漏报。凭据身份已在桶键前缀区分（clerk-pat
     在共享池、actions-token 不在）。任何失败只记日志，不拖垮
-    文员轮次。"""
+    文员轮次。事件轮（PR/issues）真跑全量时另写独立时钟文件
+    metrics/last-full-scan.json 推进冷却时钟（ops#563 跟进）：
+    不覆盖 rest-clerk.json 的 schedule 区间账，下一 schedule
+    轮据 _prev_full_scan_at 取较新者跳过重复全量；事件轮未跑
+    全量（冷却跳过/全 error）不写。"""
     try:
         import team_transport
         snap = team_transport.snapshot_counts()
@@ -90,12 +111,17 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
            # 真跑了全量才推进；冷却跳过轮沿用旧值，防常驻 push
            # 把全量扫描无限顺延。旧文件无此键时读侧退 generated_at。
            "last_full_scan_at": now if full_scan else _prev_full_scan_at(repo_root)}
-    if ev_type == "schedule" and mode == "live":
-        # 预记写回自身两次调用（GET sha＋PUT，actions-token 身份）
+    write_counts = ev_type == "schedule" and mode == "live"
+    write_clock = (mode == "live" and full_scan
+                   and ev_type != "schedule")
+    if write_counts or write_clock:
+        # 预记写回自身调用（每文件 GET sha＋PUT，actions-token 身份）
         for key in ("actions-token|GET contents/{path}@muse-pings",
                     "actions-token|PUT contents/{path}@muse-pings"):
-            doc["buckets"][key] = doc["buckets"].get(key, 0) + 1
-        doc["total"] += 2
+            doc["buckets"][key] = doc["buckets"].get(key, 0) + \
+                int(write_counts) + int(write_clock)
+        doc["total"] += 2 * (int(write_counts) + int(write_clock))
+    if write_counts:
         text = json.dumps(doc, ensure_ascii=False, sort_keys=True) + "\n"
         try:
             path = os.path.join(repo_root, "metrics", "rest-clerk.json")
@@ -117,6 +143,32 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
         except Exception as e:
             log(f"REST 打点写回仓异常（{type(e).__name__}: {e}），"
                 "本轮只留日志行")
+    if write_clock:
+        clock_text = json.dumps(
+            {"last_full_scan_at": now}, sort_keys=True) + "\n"
+        try:
+            path = os.path.join(repo_root, "metrics",
+                                "last-full-scan.json")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(clock_text)
+        except OSError as e:
+            log(f"冷却时钟文件写入失败（{e}），本轮只留日志行")
+        try:
+            import team_transport
+            repo = os.environ.get("GITHUB_REPOSITORY",
+                                  "by940528-sudo/muse-pings")
+            _st, sha = team_transport.get_sha(
+                repo, "metrics/last-full-scan.json")
+            status, _data = team_transport.put_contents(
+                repo, "metrics/last-full-scan.json", clock_text,
+                "[clerk] full scan clock (ops#563)", sha)
+            if status not in (200, 201):
+                log(f"冷却时钟写回仓失败 status={status}，"
+                    "下一轮可能重复全量")
+        except Exception as e:
+            log(f"冷却时钟写回仓异常（{type(e).__name__}: {e}），"
+                "下一轮可能重复全量")
     log("REST_COUNTS " + json.dumps(doc, ensure_ascii=False,
                                     sort_keys=True))
     return doc
