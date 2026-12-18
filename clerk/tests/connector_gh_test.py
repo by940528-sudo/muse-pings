@@ -85,10 +85,11 @@ class ConnectorCountTest(unittest.TestCase):
             "TEAM_AUTH": "env:CLERK_GH_TOKEN"})
         self.env.start()
         transport._reset_counts_for_test()
-        self.auth = mock.patch.object(connector_gh, "_apply_auth",
-                                      lambda req: None)
+        # REST 单点在 team_transport（ops#609 R1）：mock 落传输层
+        self.auth = mock.patch.object(transport, "_apply_auth",
+                                      lambda req, raw=None: None)
         self.auth.start()
-        self.read = mock.patch.object(connector_gh, "_read_body",
+        self.read = mock.patch.object(transport, "_read_body",
                                       lambda resp: resp.read())
         self.read.start()
 
@@ -101,7 +102,7 @@ class ConnectorCountTest(unittest.TestCase):
 
     def run_with(self, outcomes, fn):
         opener = FakeOpener(outcomes)
-        with mock.patch.object(connector_gh, "_opener",
+        with mock.patch.object(transport, "_opener",
                                return_value=opener):
             result = fn()
         return result, opener
@@ -150,7 +151,7 @@ class ConnectorCountTest(unittest.TestCase):
 
     def test_network_failure_not_counted_and_raises(self):
         opener = FakeOpener([urllib.error.URLError("down")])
-        with mock.patch.object(connector_gh, "_opener",
+        with mock.patch.object(transport, "_opener",
                                return_value=opener):
             with self.assertRaises(urllib.error.URLError):
                 connector_gh.request("GET", "/rate_limit")
@@ -168,20 +169,26 @@ class ConnectorCountTest(unittest.TestCase):
 
 class AuthScopeTest(unittest.TestCase):
     def test_allowed_hosts_and_error_body_path(self):
-        # 打回点 3 钉住：allowed_hosts 只 api.github.com、错误体走 _read_body
-        with open(os.path.join(ROOT, "connector_gh.py")) as f:
+        # 打回点 3 钉住（单点迁移后落 team_transport，ops#609）：
+        # allowed_hosts 只 api.github.com、错误体走 _read_body；
+        # connector_gh 不再自拼 urllib/API 地址。
+        with open(os.path.join(ROOT, "team_transport.py")) as f:
             src = f.read()
         self.assertIn('allowed_hosts=["api.github.com"]', src)
         self.assertNotIn('"github.com"]', src)
         self.assertIn("_read_body(e)", src)
         self.assertNotIn("e.read()", src)
+        with open(os.path.join(ROOT, "connector_gh.py")) as f:
+            csrc = f.read()
+        self.assertNotIn("urllib.request", csrc)
+        self.assertNotIn("api.github.com", csrc)
 
 
 class CliFormsTest(ConnectorCountTest):
     def cli(self, outcomes, argv):
         out, err = io.StringIO(), io.StringIO()
         opener = FakeOpener(outcomes)
-        with mock.patch.object(connector_gh, "_opener",
+        with mock.patch.object(transport, "_opener",
                                return_value=opener):
             with redirect_stdout(out), redirect_stderr(err):
                 code = connector_gh.main(argv)
@@ -330,10 +337,10 @@ class LedgerPathTest(unittest.TestCase):
         with mock.patch.dict(os.environ,
                              {"TEAM_REST_COUNT_FILE": "/x/c.json",
                               "TEAM_CLONE": "/clone"}):
-            self.assertEqual(connector_gh._ledger_path(), "/x/c.json")
+            self.assertEqual(transport.ledger_file(), "/x/c.json")
         with mock.patch.dict(os.environ, {"TEAM_CLONE": "/clone"}):
             os.environ.pop("TEAM_REST_COUNT_FILE", None)
-            self.assertEqual(connector_gh._ledger_path(),
+            self.assertEqual(transport.ledger_file(),
                              "/clone/.rest-counts.json")
 
 
@@ -481,7 +488,7 @@ class TripwireTest(ConnectorCountTest):
     def test_warn_then_block_zero_send(self):
         path = "/repos/by940528-sudo/muse-trpg/contents/README.md"
         opener = FakeOpener([FakeResp()] * 5)
-        with mock.patch.object(connector_gh, "_opener",
+        with mock.patch.object(transport, "_opener",
                                return_value=opener):
             results = [connector_gh.request("GET", path)
                        for _ in range(6)]
@@ -497,7 +504,7 @@ class TripwireTest(ConnectorCountTest):
 
     def test_put_and_non_file_get_not_counted(self):
         opener = FakeOpener([FakeResp()] * 12)
-        with mock.patch.object(connector_gh, "_opener",
+        with mock.patch.object(transport, "_opener",
                                return_value=opener):
             for _ in range(6):
                 s, h, _p = connector_gh.request(
@@ -518,7 +525,7 @@ class TripwireTest(ConnectorCountTest):
             json.dump({"by940528-sudo/muse-trpg":
                        [int(_time.time()) - 7200] * 10}, f)
         opener = FakeOpener([FakeResp()])
-        with mock.patch.object(connector_gh, "_opener",
+        with mock.patch.object(transport, "_opener",
                                return_value=opener):
             s, h, _p = connector_gh.request(
                 "GET",
@@ -534,7 +541,7 @@ class TripwireTest(ConnectorCountTest):
         path = "/repos/by940528-sudo/muse-trpg/contents/README.md"
         opener = FakeOpener([FakeResp()] * 4)
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(connector_gh, "_opener",
+        with mock.patch.object(transport, "_opener",
                                return_value=opener):
             with redirect_stdout(out), redirect_stderr(err):
                 for _ in range(3):
@@ -591,7 +598,7 @@ class RepoReadTest(unittest.TestCase):
                                return_value=None), \
                 mock.patch.object(connector_gh, "request",
                                   side_effect=fake_request), \
-                mock.patch.object(connector_gh, "_download",
+                mock.patch.object(transport, "download",
                                   return_value=self._zip_bytes()) as dl:
             r1 = connector_gh.repo_read("muse-trpg")
             self.assertEqual((r1["mode"], r1["rest_calls"],
