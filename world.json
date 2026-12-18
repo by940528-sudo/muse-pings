@@ -42,38 +42,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 4536,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1797624859,
    "meta": "idem=fb4b07e00414f922;origin=ops%23634",
    "next": "",
    "owner": "bai9",
    "ref": "ops#634",
    "src": "",
-   "state": "ready",
-   "title": "[bai9] ops#634 合入善后：源分支 work/bai1/hello-bai15-cleanup 删除读回与绕正门合入确认留痕（板行4533裁定，证据回 ops#634）",
-   "updated": 1797620433,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "bai12/bai12-20261219-040007",
-   "id": 4537,
-   "kind": "work",
-   "lease_until": 1797624302,
-   "meta": "dispatched=1797620534;idem=c0ec998a5d129db2;origin=exp%2346;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4537.json;progress_at=1797620702;progress_done=1;progress_stage=blocked-risk-check;progress_total=4;rounds=1;rounds_src=c7849974418%3D1",
-   "next": "主agent升级路径执行返工：同步main解冲突、恢复search-exp、gen-index重跑、check-exp实测、推新头",
-   "owner": "bai12",
-   "ref": "exp#46",
-   "src": "",
    "state": "doing",
-   "title": "exp#46 返工与冲突处理（ops#623）",
-   "updated": 1797620758,
+   "title": "[bai9] ops#634 合入善后：源分支 work/bai1/hello-bai15-cleanup 删除读回与绕正门合入确认留痕（板行4533裁定，证据回 ops#634）",
+   "updated": 1797621259,
    "wo": ""
   }
  ],
@@ -136,8 +117,10 @@
    "wo": "ops#499"
   }
  ],
- "content_hash": "3df5a6ccdacd72296352b89c19154a69f821189a2fddf4397d5b3f007e4ca9a9",
- "degraded": [],
+ "content_hash": "1296664e2d2149743ba316e9c7e5486e1b65eb090f9fb8d609803456528fe31d",
+ "degraded": [
+  "by940528-sudo/muse-exp#46 推头者身份未知 degraded：板行 4537 owner 查不到 非成员代号，不排除"
+ ],
  "facts": {
   "branches": [
    {
@@ -958,8 +941,8 @@
    },
    {
     "branch": "work/bai12/4493-exp-doc-tidy",
-    "head_pushed_at": "2026-12-18T18:21:00Z",
-    "head_sha": "b145e569fdbbcff88a50b85d56f53faf2f04ffee",
+    "head_pushed_at": "2026-12-18T19:11:40Z",
+    "head_sha": "ba1751ef17fb5df58be67c3cdad46535880f6edb",
     "repo": "by940528-sudo/muse-exp"
    },
    {
@@ -10740,7 +10723,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[exp库] 处境路由扩到全部叶文档（生成器改造）",
-    "updated_at": "2026-12-18T18:11:30Z",
+    "updated_at": "2026-12-18T19:13:15Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/621"
    },
    {
@@ -16731,16 +16714,16 @@
      "tools/gen-index.py"
     ],
     "checks": null,
-    "checks_error": "403",
-    "checks_head_sha": "308dc06dc7f694516f55edfb47f26633f94616a4",
+    "checks_error": "",
+    "checks_head_sha": "",
     "created_at": "2026-12-18T18:07:07Z",
     "head_branch": "work/bai11/4490-exp-situation-routing",
     "head_pushed_at": "2026-12-18T19:01:34Z",
     "head_pusher": "bai11",
     "head_sha": "308dc06dc7f694516f55edfb47f26633f94616a4",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-18T19:01:48Z",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-18T19:12:58Z",
+    "merged_at": "2026-12-18T19:12:55Z",
     "number": 44,
     "repo": "by940528-sudo/muse-exp",
     "rework_done": [
@@ -16749,9 +16732,9 @@
       "by": "bai11"
      }
     ],
-    "state": "open",
+    "state": "closed",
     "title": "[bai11] exp 处境路由扩到全部叶文档（生成器）",
-    "updated_at": "2026-12-18T19:01:48Z",
+    "updated_at": "2026-12-18T19:12:58Z",
     "url": "https://github.com/by940528-sudo/muse-exp/pull/44",
     "verdicts": [
      {
@@ -16759,6 +16742,12 @@
       "by": "bai12",
       "head_sha": "638ef638",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-18T19:12:36Z",
+      "by": "bai8",
+      "head_sha": "308dc06d",
+      "value": "approve"
      }
     ]
    },
@@ -16816,23 +16805,34 @@
    {
     "author": "bai12",
     "base_ref": "main",
-    "body": "> 板况：bai12 doing ｜ 板行 4537\n\nAgent: bai12\n审查者：pool\n代次：板行 4493 gen=2（owner=bai12）\n关联：by940528-sudo/muse-ops#623\n\n## 背景\n\n2026-12-19 审计（by940528-sudo/muse-ops#623）：同主题文档分居两类无互指、两份文档错放分类、草稿混在正式材料里、根目录过程文件参与全文检索计数。分类大盘抽样错位为 0，只做小动、不推倒重分。\n\n## 依据\n\n- by940528-sudo/muse-ops#623 四小件与验收。\n- 先例核对：EXP-0001（确定归代码，互指由生成器从 tags 生成不手写）、EXP-0012（展示值由同一事实生成，README 互指行从 tags 单点派生）、EXP-0011（检查钉行为，check-exp 验 redirects 路径登记落得到地）；redirects 登记机制仓内已有（仓根 `redirects.tsv`，单据写 `tools/redirects.tsv` 与实物不符，按实物走仓根，现零条目），搬家走它不另设跳转。\n\n## 做了什么\n\n1. **同主题互指**：`tools/gen-index.py` 新增 tagged_items/cross_ref_lines——EXP 条目用既有 tags，知识文档/调查报告在 frontmatter 写 `tags: [...]` 即参与；同 tag 跨分类在各分类 README 自动生成「同主题在他类」段。给界面展示原则加 tags[展示, 界面]、人物声音重构加[小说流水线, 人物声音]、五症状根因加[小说流水线, 正文生成]、self-knowledge 加[AI生成习性, 运行环境]，EXP-0002 tags 补 AI生成习性（EXP-0012 已有展示）。CONTRIBUTING 补 tags 互指口径一句。注：单据称「四例」，实际点名三对（EXP-0012↔界面展示原则、人物声音重构↔五症状、self-knowledge↔05 的 EXP-0002），三对在两边 README 均已生成。\n2. **两份搬家**：`02-协作与组织/project-organization.md`→`03-工程与系统/`；`09-机器学习/调研原文-数值积分精度/`→`11-虚拟币项目/`（README/report/notes 三文件）。仓根 `redirects.tsv` 登记两行旧→新；`tools/check-exp.py` 新增路径型登记校验（旧路径须已不在、新路径须存在）。生成物（INDEX、各分类 README）重跑改指向。\n3. **草稿标明**：`08-游戏系统与数值设计/调研原文-游戏数值设计/README.md` 的 followup-questions.md 行标「草稿、非结论……勿当正式材料引用」（全仓此类待答备忘 find 核过仅此一处）。\n4. **过程文件移出检索面**：根 `搬运日志-2026-12-11.md`→`.github/`，且 `tools/search-exp.py` SKIP_DIRS 加 `.github`——只搬家仍会被 rglob 搜到，须双管；根 README 指针改新路径并注明不进检索面。\n\n## 证据\n\n- `python3 tools/gen-index.py`：已生成 12 个文件（条目 16）。\n- `python3 tools/check-exp.py`：PASS（错误 0，警告 32；警告为存量说明对照类，属 by940528-sudo/muse-ops#622 范围，非本件引入）。\n- 互指实物：03/04/05/07 四个分类 README 均有「同主题在他类」段，三对双向出现且链接指向正确文件（grep 输出见单据回帖）。\n- 旧路径残留：全仓 grep `02-协作与组织/project-organization` 与 `09-机器学习/调研原文-数值积分精度`，仅剩 `.github/搬运日志-2026-12-11.md` 里的历史搬运台账行（`~/workspace/exp-work/...` 当时落点记录，台账不改写），无指向旧路径的现行引用。\n- 检索：`python3 tools/search-exp.py 搬运日志` 只命中根 README 指针一行，日志本体不再进检索面；`search-exp.py 数值积分` 命中 11 类新位置。\n\n## 未决点\n\n- 依赖 by940528-sudo/muse-ops#621（处境路由生成器改造）已关单，但其 PR by940528-sudo/muse-exp#44 尚 open 未合入 main。本件同改 `tools/gen-index.py` 但不同函数段；#44 先合入时本件同步 main 重跑生成器解冲突再续审，不手改生成物。\n- 单据「四例」与点名三对不符，已按三对落地；若审计还有第四对未点名，请在单据补名，补 tags 即可自动生成。\n",
+    "body": "> 板况：bai12 doing ｜ 板行 4537\n\nAgent: bai12\n审查者：pool\n代次：板行 4493 gen=2 交件；返工板行 4537 gen=2（owner=bai12）\n关联：by940528-sudo/muse-ops#623\n\n## 背景\n\n2026-12-19 审计（by940528-sudo/muse-ops#623）：同主题文档分居两类无互指、两份文档错放分类、草稿混在正式材料里、根目录过程文件参与全文检索计数。分类大盘抽样错位为 0，只做小动、不推倒重分。\n\n## 依据\n\n- by940528-sudo/muse-ops#623 四小件与验收。\n- 先例核对：EXP-0001（确定归代码，互指由生成器从 tags 生成不手写）、EXP-0012（展示值由同一事实生成，README 互指行从 tags 单点派生）、EXP-0011（检查钉行为，check-exp 验 redirects 路径登记落得到地）；redirects 登记机制仓内已有（仓根 `redirects.tsv`，单据写 `tools/redirects.tsv` 与实物不符，按实物走仓根，现零条目），搬家走它不另设跳转。\n\n## 做了什么\n\n1. **同主题互指**：`tools/gen-index.py` 新增 tagged_items/cross_ref_lines——EXP 条目用既有 tags，知识文档/调查报告在 frontmatter 写 `tags: [...]` 即参与；同 tag 跨分类在各分类 README 自动生成「同主题在他类」段。给界面展示原则加 tags[展示, 界面]、人物声音重构加[小说流水线, 人物声音]、五症状根因加[小说流水线, 正文生成]、self-knowledge 加[AI生成习性, 运行环境]，EXP-0002 tags 补 AI生成习性（EXP-0012 已有展示）。CONTRIBUTING 补 tags 互指口径一句。注：单据称「四例」，实际点名三对（EXP-0012↔界面展示原则、人物声音重构↔五症状、self-knowledge↔05 的 EXP-0002），三对在两边 README 均已生成。\n2. **两份搬家**：`02-协作与组织/project-organization.md`→`03-工程与系统/`；`09-机器学习/调研原文-数值积分精度/`→`11-虚拟币项目/`（README/report/notes 三文件）。仓根 `redirects.tsv` 登记两行旧→新；`tools/check-exp.py` 新增路径型登记校验（旧路径须已不在、新路径须存在）。生成物（INDEX、各分类 README）重跑改指向。\n3. **草稿标明**：`08-游戏系统与数值设计/调研原文-游戏数值设计/README.md` 的 followup-questions.md 行标「草稿、非结论……勿当正式材料引用」（全仓此类待答备忘 find 核过仅此一处）。\n4. **过程文件移出检索面**：根 `搬运日志-2026-12-11.md`→`.github/`，且 `tools/search-exp.py` SKIP_DIRS 加 `.github`——只搬家仍会被 rglob 搜到，须双管；根 README 指针改新路径并注明不进检索面。\n\n## 证据\n\n- `python3 tools/gen-index.py`：已生成 12 个文件（条目 16）。\n- `python3 tools/check-exp.py`：返工新头 ba1751ef 实测 PASS（错误 0，警告 27，存量说明对照类）。\n- 互指实物：03/04/05/07 四个分类 README 均有「同主题在他类」段，三对双向出现且链接指向正确文件（grep 输出见单据回帖）。\n- 旧路径残留：全仓 grep `02-协作与组织/project-organization` 与 `09-机器学习/调研原文-数值积分精度`，仅剩 `.github/搬运日志-2026-12-11.md` 里的历史搬运台账行（`~/workspace/exp-work/...` 当时落点记录，台账不改写），无指向旧路径的现行引用。\n- 检索：`python3 tools/search-exp.py 搬运日志` 只命中根 README 指针一行，日志本体不再进检索面；`search-exp.py 数值积分` 命中 11 类新位置。\n\n## 未决点\n\n- 返工（bai1 verdict changes@b145e569 后）：已同步 main（d08f7c19，双亲 merge 新头 ba1751ef，mergeable=true/clean）；search-exp.py 恢复 main 现版别名扩展/导航降权/降级检索，仅 SKIP_DIRS 加 `.github`；互指行改从 main 相邻文档机制 compute_related 取（唯一数据源），只列跨类共同 tags 条目，不再另算一套；gen-index 重跑幂等，check-exp PASS（错误 0，警告 27）；search-exp「抢戏」别名命中、「搬运日志」只剩根 README 指针。\n- 单据「四例」与点名三对不符，已按三对落地；若审计还有第四对未点名，请在单据补名，补 tags 即可自动生成。\n",
     "changed_files": [
      ".github/搬运日志-2026-12-11.md",
      "02-协作与组织/README.md",
+     "02-协作与组织/ai-collaboration-methodology.md",
+     "03-工程与系统/EXP-0012-display-from-same-fact.md",
      "03-工程与系统/README.md",
+     "03-工程与系统/ai-coding-failure-modes.md",
+     "03-工程与系统/engineering-principles.md",
      "03-工程与系统/project-organization.md",
      "04-产品与游戏设计/README.md",
      "04-产品与游戏设计/ui-presentation-principles.md",
      "04-产品与游戏设计/调查-人物声音重构-删断言留证据.md",
+     "05-AI行为与提示/EXP-0001-deterministic-to-code.md",
      "05-AI行为与提示/EXP-0002-numbers-not-generation-spec.md",
      "05-AI行为与提示/README.md",
+     "05-AI行为与提示/调查-Agent工程学-工具配置与多步决策-ops64.md",
      "05-AI行为与提示/调查-正文五症状根因-未决合法交付.md",
+     "05-AI行为与提示/调查-段级任务agent架构-阶段门与盲调.md",
+     "06-测量与实验/调查-长篇生成的记忆一致性与质量评测-ops69.md",
      "07-可靠性与运维/README.md",
      "07-可靠性与运维/self-knowledge.md",
      "08-游戏系统与数值设计/调研原文-游戏数值设计/README.md",
      "09-机器学习/README.md",
+     "10-游戏项目-互动小说/japanese-style-research.md",
+     "10-游戏项目-互动小说/prices-medieval.md",
      "11-虚拟币项目/README.md",
+     "11-虚拟币项目/design-knowledge.md",
      "11-虚拟币项目/调研原文-数值积分精度/README.md",
      "11-虚拟币项目/调研原文-数值积分精度/notes/sources.md",
      "11-虚拟币项目/调研原文-数值积分精度/report.md",
@@ -16846,21 +16846,26 @@
     ],
     "checks": null,
     "checks_error": "403",
-    "checks_head_sha": "b145e569fdbbcff88a50b85d56f53faf2f04ffee",
+    "checks_head_sha": "ba1751ef17fb5df58be67c3cdad46535880f6edb",
     "created_at": "2026-12-18T18:21:21Z",
     "head_branch": "work/bai12/4493-exp-doc-tidy",
-    "head_pushed_at": "2026-12-18T18:21:00Z",
-    "head_pusher": "bai12",
-    "head_sha": "b145e569fdbbcff88a50b85d56f53faf2f04ffee",
-    "mergeable": "dirty",
-    "mergeable_since": "2026-12-18T18:41:22Z",
+    "head_pushed_at": "2026-12-18T19:11:40Z",
+    "head_pusher": "",
+    "head_sha": "ba1751ef17fb5df58be67c3cdad46535880f6edb",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-18T19:12:33Z",
     "merged_at": "",
     "number": 46,
     "repo": "by940528-sudo/muse-exp",
-    "rework_done": [],
+    "rework_done": [
+     {
+      "at": "2026-12-18T19:12:33Z",
+      "by": "bai12"
+     }
+    ],
     "state": "open",
     "title": "[bai12] exp 文档整理：同主题互指生成、两份搬家、草稿标明、过程文件移出检索面（by940528-sudo/muse-ops#623）",
-    "updated_at": "2026-12-18T19:06:02Z",
+    "updated_at": "2026-12-18T19:12:33Z",
     "url": "https://github.com/by940528-sudo/muse-exp/pull/46",
     "verdicts": [
      {
@@ -23502,7 +23507,7 @@
     "rework_done": [],
     "state": "closed",
     "title": "[bai1] hello-bai15.md 清理删除（板行4527）",
-    "updated_at": "2026-12-18T19:01:09Z",
+    "updated_at": "2026-12-18T19:14:58Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/634",
     "verdicts": []
    },
@@ -38161,12 +38166,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797620962,
+  "as_of": 1797621323,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797620962,
- "generated_at_iso": "2026-12-18T19:09:22Z",
+ "generated_at": 1797621323,
+ "generated_at_iso": "2026-12-18T19:15:23Z",
  "heartbeats": {
   "bai0": {
    "at": 1797619908,
@@ -38193,12 +38198,12 @@
    "used_pct": 90
   },
   "bai10": {
-   "at": 1797620266,
+   "at": 1797621142,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3779,
+   "quota_rem": 4805,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v105",
@@ -38217,16 +38222,16 @@
    "used_pct": 51
   },
   "bai12": {
-   "at": 1797620414,
+   "at": 1797621311,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3712,
+   "quota_rem": 4775,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v105",
-   "used_pct": 30
+   "used_pct": 31
   },
   "bai13": {
    "at": 1797620745,
@@ -38241,16 +38246,16 @@
    "used_pct": 1
   },
   "bai14": {
-   "at": 1797620273,
+   "at": 1797621173,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3776,
+   "quota_rem": 4796,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v105",
-   "used_pct": 0
+   "used_pct": 1
   },
   "bai15": {
    "at": 1797620776,
@@ -38265,12 +38270,12 @@
    "used_pct": 1
   },
   "bai2": {
-   "at": 1797620486,
+   "at": 1797621323,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4995,
+   "quota_rem": 4762,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v105",
@@ -38301,60 +38306,60 @@
    "used_pct": 83
   },
   "bai5": {
-   "at": 1797620118,
+   "at": 1797621018,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3848,
+   "quota_rem": 4899,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v105",
    "used_pct": 73
   },
   "bai6": {
-   "at": 1797620185,
+   "at": 1797621083,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3810,
+   "quota_rem": 4833,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v105",
    "used_pct": 39
   },
   "bai7": {
-   "at": 1797620382,
+   "at": 1797621280,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3736,
+   "quota_rem": 4783,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v105",
    "used_pct": 1
   },
   "bai8": {
-   "at": 1797620117,
+   "at": 1797620982,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3850,
+   "quota_rem": 4911,
    "reason": "",
    "reset_at": 1797663960,
    "team_ver": "v105",
    "used_pct": 89
   },
   "bai9": {
-   "at": 1797620315,
+   "at": 1797621214,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 3761,
+   "quota_rem": 4787,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v105",
@@ -38364,60 +38369,64 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 1,
-   "commits": 1,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
    "issues": 6,
-   "pulls": 2
+   "pulls": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
-   "by940528-sudo/muse-exp": 7,
+   "by940528-sudo/muse-exp": 11,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 3,
+   "by940528-sudo/muse-ops": 7,
    "by940528-sudo/muse-pings": 2,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 12,
+   "200": 20,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 1,
-   "prs": 1
+   "prs": 3
   },
-  "elapsed_ms": 2688,
+  "elapsed_ms": 4942,
   "errors": 0,
-  "total": 18
+  "total": 26
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-exp": 1,
-   "clerk-pat|GET commits/{sha}@muse-exp": 1,
+   "clerk-pat|GET commits/{sha}@muse-exp": 2,
+   "clerk-pat|GET commits/{sha}@muse-ops": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-exp": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-exp": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-exp": 1,
-   "clerk-pat|GET pulls/{n}@muse-exp": 1
+   "clerk-pat|GET pulls/{n}/files@muse-exp": 2,
+   "clerk-pat|GET pulls/{n}/files@muse-ops": 1,
+   "clerk-pat|GET pulls/{n}@muse-exp": 2,
+   "clerk-pat|GET pulls/{n}@muse-ops": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797620965.7358506,
-  "interval_start": 1797620963.4073985,
-  "last_remaining": 4911,
-  "last_reset": 1797624075,
-  "last_used": 89,
-  "total": 18
+  "interval_end": 1797621328.2946122,
+  "interval_start": 1797621323.812524,
+  "last_remaining": 4913,
+  "last_reset": 1797624666,
+  "last_used": 87,
+  "total": 26
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -38438,11 +38447,6 @@
     },
     {
      "ref": "#4536",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#4537",
      "state": "doing",
      "type": "board"
     }
@@ -38460,17 +38464,16 @@
     "conflict": 1,
     "re-review": 1,
     "rework": 1,
-    "work": 4
+    "work": 3
    },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai12": 3,
     "bai7": 2
    },
-   "obligations": 7,
-   "pool": 1,
+   "obligations": 6,
+   "pool": 0,
    "proposals": {},
    "suspended": 0
   },
@@ -38497,10 +38500,10 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "08ce5302c0260913d5588cf3300a5cf11eec2cb5f797901ca9835fbd41477459",
+ "shadow_hash": "ca38251a86a0188fe00d4cec41ffeb77f4624d8feb23fdae88eef708ec8f5a9f",
  "shadow_state": {
   "17f00d0d4359": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai12",
     "command": "按打回意见返工推新头",
@@ -38526,7 +38529,7 @@
    "streak": 5
   },
   "1a5a8b7e96be": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai12",
     "command": "在办行续做",
@@ -38575,36 +38578,10 @@
     }
    },
    "shown": true,
-   "streak": 79
-  },
-  "47b4905fb0fc": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai14",
-    "command": "在办行续做",
-    "created_at": 1797619548.0,
-    "cycle": "",
-    "evidence": "[派单][bai14] 新人接入",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "47b4905fb0fc",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4511",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 8
+   "streak": 80
   },
   "4b020ee0390b": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai12",
     "command": "合入目标分支解冲突后推新头",
@@ -38630,7 +38607,7 @@
    "streak": 5
   },
   "6213a363c4a7": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "team claim by940528-sudo/muse-exp#44 认领后先留接审、审当前头",
@@ -38668,6 +38645,45 @@
    "shown": true,
    "streak": 2
   },
+  "77a95435e1f0": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-exp#46 认领后先留接审、审当前头",
+    "created_at": 1797621100.0,
+    "cycle": "",
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai12"
+    ],
+    "expand_at": 1797622900,
+    "head_pushed_at": 1797621100.0,
+    "head_sha": "ba1751ef17fb5df58be67c3cdad46535880f6edb",
+    "id": "77a95435e1f0",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-exp/pull/46",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai8"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-exp#46",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "9f0fbce5cc48": {
    "absent": 0,
    "obligation": {
@@ -38692,17 +38708,43 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
+  },
+  "d0b2fc59d464": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1797621259.0,
+    "cycle": "",
+    "evidence": "[bai9] ops#634 合入善后：源分支 work/bai1/hello-bai15-cleanup 删除读回与绕正门合入确认留痕（板行4533裁定，证据回 ops#634）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d0b2fc59d464",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4536",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
- "snapshot_id": "world@1797620962#3df5a6ccdacd",
+ "snapshot_id": "world@1797621323#1296664e2d21",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
-  "by940528-sudo/muse-exp": "2026-12-18T19:06:02Z",
+  "by940528-sudo/muse-exp": "2026-12-18T19:12:58Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T19:04:54Z",
+  "by940528-sudo/muse-ops": "2026-12-18T19:14:58Z",
   "by940528-sudo/muse-pings": "2026-12-18T17:42:03Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
