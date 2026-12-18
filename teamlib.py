@@ -2313,17 +2313,21 @@ def rate_limit_verdict(signal=None, core=None, now=None):
     signal = signal or {}
     core = core or {}
     now = int(now if now is not None else time.time())
-    remaining = _quota_int(core.get("remaining"))
-    if remaining is None:
-        remaining = _quota_int(signal.get("remaining"))
-    limit = _quota_int(core.get("limit"))
-    reset_at = _quota_int(core.get("reset_at")) or _quota_int(
-        signal.get("reset_at"))
     status = _quota_int(signal.get("status"))
     retry_after = _quota_int(signal.get("retry_after_sec"))
     sig_at = _quota_int(signal.get("at"))
     sig_fresh = sig_at is not None and 0 <= now - sig_at <= \
         RATE_SIGNAL_FRESH_SEC
+    # signal 的 remaining/reset_at 只在新鲜窗内、且 core 无明确
+    # error 时作回退证据（板行 4283 首审返工）：旧信号回退会把
+    # 戳过期/读不到的未核实顶成 ok 假绿。
+    sig_usable = sig_fresh and not core.get("error")
+    remaining = _quota_int(core.get("remaining"))
+    if remaining is None and sig_usable:
+        remaining = _quota_int(signal.get("remaining"))
+    limit = _quota_int(core.get("limit"))
+    reset_at = _quota_int(core.get("reset_at")) or (
+        _quota_int(signal.get("reset_at")) if sig_usable else None)
     message = str(signal.get("message") or "").lower()
     secondary = bool(
         sig_fresh and status in (403, 429) and remaining != 0

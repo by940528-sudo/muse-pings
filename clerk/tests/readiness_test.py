@@ -74,6 +74,38 @@ class RateLimitVerdictTest(unittest.TestCase):
         self.assertIsNone(v["can_continue"])
         self.assertIn("未核实", v["summary"])
 
+    def test_stale_signal_no_fallback_when_core_missing(self):
+        # 首审探针形态（板行 4283）：旧信号 remaining 不得把
+        # core 缺失/戳过期顶成 ok。
+        for core in ({"remaining": None, "error": "戳过期"}, {}):
+            v = teamlib.rate_limit_verdict(
+                signal={"status": 403, "remaining": 3000,
+                        "reset_at": NOW + 1800, "at": NOW - 7200,
+                        "message": "secondary rate limit"},
+                core=core, now=NOW)
+            self.assertEqual(v["kind"], "unknown")
+            self.assertIsNone(v["can_continue"])
+            self.assertIsNone(v["remaining"])
+            self.assertIsNone(v["recover_at"])
+            self.assertIn("未核实", v["summary"])
+
+    def test_fresh_signal_no_fallback_when_core_error(self):
+        v = teamlib.rate_limit_verdict(
+            signal={"status": 200, "remaining": 3000,
+                    "reset_at": NOW + 1800, "at": NOW - 10},
+            core={"error": "戳过期"}, now=NOW)
+        self.assertEqual(v["kind"], "unknown")
+        self.assertIsNone(v["remaining"])
+
+    def test_fresh_signal_fallback_ok(self):
+        v = teamlib.rate_limit_verdict(
+            signal={"status": 200, "remaining": 3000,
+                    "reset_at": NOW + 1800, "at": NOW - 10},
+            core={}, now=NOW)
+        self.assertEqual(v["kind"], "ok")
+        self.assertEqual(v["remaining"], 3000)
+        self.assertEqual(v["recover_at"], NOW + 1800)
+
     def test_quota_labels_separate(self):
         lines = teamlib.quota_label_lines(
             {"used_pct": "76", "quota_rem": "2621",
