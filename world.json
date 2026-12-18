@@ -147,25 +147,6 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai11/bai11-20261218-1803",
-   "id": 4295,
-   "kind": "review",
-   "lease_until": 1797588770,
-   "meta": "claimed_at=1797584780;dispatched=1797584822;head=279861f;obligation=c9d49e8ace00;obligation_head=279861f4c1851ae0b7536bcb2c9ae14217a3fe40;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4295.json;progress_at=1797585170;progress_done=0;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=1",
-   "next": "审查当前头",
-   "owner": "bai11",
-   "ref": "pings#232",
-   "src": "derive-review-pings-232",
-   "state": "doing",
-   "title": "[复审] pings#232 派生评审认领",
-   "updated": 1797585170,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 1,
    "holder": "bai4/f681968e469c53ad",
    "id": 4299,
    "kind": "review",
@@ -238,7 +219,7 @@
    "wo": ""
   }
  ],
- "content_hash": "764c457762f31b03c06d3696211e5ba720acb0e8616b9ba4c5923840f9aa29c6",
+ "content_hash": "17a4cb234b5e58587bf429868a5870d72c85a0683043c72fc22a9e1ac6bd2cc6",
  "degraded": [
   "by940528-sudo/muse-pings#226 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#228 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -29906,7 +29887,7 @@
    {
     "author": "bai4",
     "base_ref": "main",
-    "body": "> 板况：bai11 doing ｜ 板行 4295\n\nAgent: bai4\n审查者：pool\n代次：板行 4250 gen=2\n\n单：by940528-sudo/muse-ops#596\n\n## 背景\n\n工具整理方案 §3-H（by940528-sudo/muse-ops#586 子单）：配额信号互相打架分不清哪套限流，PR 冲突/CI/排队靠逐项读回自己判断。形态定版见 by940528-sudo/muse-ops#596 评论 7835264014。\n\n## 改动\n\n1. 配额一句话：`teamlib.rate_limit_verdict(signal, core, now)` 唯一判据，区分 core 耗尽（remaining=0）/二级限流（403/429 带 retry-after 或正文 secondary rate limit 且 core 未耗尽）/正常/未核实，给余量、恢复时刻（JST）、能不能继续/继续会撞什么；旧二级信号超 10 分钟不作证据。`team_transport` 只捕获限流信号事实（status/retry-after/remaining/reset/message，`last_rate_signal()`，不落盘不判读），connector_gh 同路捕获。\n2. `team quota [--live]` 顶部配额一句话：缺省用本人戳 quota_rem 并标截至戳时刻（戳过期明示未核实），`--live` 现查 /rate_limit core 池；周用量 used_pct 与 GitHub core 余量 quota_rem 分行标注带单位（`teamlib.quota_label_lines`），成员表表头同步标注，不无标注并排。\n3. PR 就绪一句话：新只读命令 `team ready <仓>#<PR号> [--json]`。`ghread.pr_readiness_facts` 现查 pulls 详情（补 mergeable_state/mergeable/draft 原始事实，mergeable 异步未算完短等重读一次）＋check-runs＋verdict 评论；`teamlib.pr_ready_verdict` 唯一判据三态 ready/blocked/unknown，verdict 链复用 derive.verdict_chain 不另写；冲突/draft/checks 红或未完成/verdict 链缺环逐项列卡点与排队原因，checks 读不到明示未核实及原因不假绿（无卡点时 unknown 退出码 3，有卡点 blocked 并附未核实项），无 checks 运行明示不作绿灯证据。文本与 --json 同 dict（teamquery.ready_result/fmt_ready，QUERY_SCHEMA_VER 20→21）。\n4. TEAM_VER v90→v91。\n\n## 先例核对\n\n方案 §7 已查 muse-exp，遵循：EXP-0011（新夹具断言行为三态/四态，不钉措辞形状）；EXP-0012（展示值同一事实生成：判据各一处、文本与 --json 同 dict、quota 标注行单点拼装）；EXP-0013（多步写可重入：本件只读命令与信号捕获无写路径，不涉及）。无偏离。\n\n## 验收证据\n\n- 新增 `clerk/tests/readiness_test.py` 16 例全过：core 耗尽/二级限流/旧信号忽略/正常低水位/未核实、标注分行、ready/冲突/checks 红（同名多跑最新胜）/等审/checks 未核实不假绿/blocked 附未核实/merged/draft、ghread checks 403 保事实、transport 信号捕获、teamquery 同 dict。\n- 回归：teamlib 68、ghread 10、teamquery 49、rest_counts 19、connector_gh 44、team_ver_help 10、team 168 全 OK。\n- 真实 PR 实测（本机导入 cmd_ready 现查）：by940528-sudo/muse-pings#229 结论 blocked，卡点与人工读回一致——mergeable_state=dirty 冲突、当前头最新 verdict=changes by bai11、缺第1审 approve，checks 全过 2 项，排队原因冲突挂起；by940528-sudo/muse-pings#226/#228 结论等审（缺第1审）。`team quota --live` 实测 core 可用一句话带余量/上限/窗重置时刻。\n\n## 未决点\n\n- 依赖 A（by940528-sudo/muse-ops#589，PR by940528-sudo/muse-pings#226）新鲜度形态未合入：本件输出已带截至时刻/来源字段，未复制 A 实现；合并序在 by940528-sudo/muse-pings#226 之后，提审/合入前同步 main，若 A 形态返工变化本件对齐。C（by940528-sudo/muse-pings#228）/D（by940528-sudo/muse-pings#229）同文件异段，同步 main 解冲突、TEAM_VER 顺延。\n- checks 只读 check-runs（不读 commit statuses）；无 Checks 权限时明示未核实，不申请令牌新权限（方案 §3-H 不做项）。\n",
+    "body": "> 板况：已 done ｜ 板行 4295\n\nAgent: bai4\n审查者：pool\n代次：板行 4250 gen=2\n\n单：by940528-sudo/muse-ops#596\n\n## 背景\n\n工具整理方案 §3-H（by940528-sudo/muse-ops#586 子单）：配额信号互相打架分不清哪套限流，PR 冲突/CI/排队靠逐项读回自己判断。形态定版见 by940528-sudo/muse-ops#596 评论 7835264014。\n\n## 改动\n\n1. 配额一句话：`teamlib.rate_limit_verdict(signal, core, now)` 唯一判据，区分 core 耗尽（remaining=0）/二级限流（403/429 带 retry-after 或正文 secondary rate limit 且 core 未耗尽）/正常/未核实，给余量、恢复时刻（JST）、能不能继续/继续会撞什么；旧二级信号超 10 分钟不作证据。`team_transport` 只捕获限流信号事实（status/retry-after/remaining/reset/message，`last_rate_signal()`，不落盘不判读），connector_gh 同路捕获。\n2. `team quota [--live]` 顶部配额一句话：缺省用本人戳 quota_rem 并标截至戳时刻（戳过期明示未核实），`--live` 现查 /rate_limit core 池；周用量 used_pct 与 GitHub core 余量 quota_rem 分行标注带单位（`teamlib.quota_label_lines`），成员表表头同步标注，不无标注并排。\n3. PR 就绪一句话：新只读命令 `team ready <仓>#<PR号> [--json]`。`ghread.pr_readiness_facts` 现查 pulls 详情（补 mergeable_state/mergeable/draft 原始事实，mergeable 异步未算完短等重读一次）＋check-runs＋verdict 评论；`teamlib.pr_ready_verdict` 唯一判据三态 ready/blocked/unknown，verdict 链复用 derive.verdict_chain 不另写；冲突/draft/checks 红或未完成/verdict 链缺环逐项列卡点与排队原因，checks 读不到明示未核实及原因不假绿（无卡点时 unknown 退出码 3，有卡点 blocked 并附未核实项），无 checks 运行明示不作绿灯证据。文本与 --json 同 dict（teamquery.ready_result/fmt_ready，QUERY_SCHEMA_VER 20→21）。\n4. TEAM_VER v90→v91。\n\n## 先例核对\n\n方案 §7 已查 muse-exp，遵循：EXP-0011（新夹具断言行为三态/四态，不钉措辞形状）；EXP-0012（展示值同一事实生成：判据各一处、文本与 --json 同 dict、quota 标注行单点拼装）；EXP-0013（多步写可重入：本件只读命令与信号捕获无写路径，不涉及）。无偏离。\n\n## 验收证据\n\n- 新增 `clerk/tests/readiness_test.py` 16 例全过：core 耗尽/二级限流/旧信号忽略/正常低水位/未核实、标注分行、ready/冲突/checks 红（同名多跑最新胜）/等审/checks 未核实不假绿/blocked 附未核实/merged/draft、ghread checks 403 保事实、transport 信号捕获、teamquery 同 dict。\n- 回归：teamlib 68、ghread 10、teamquery 49、rest_counts 19、connector_gh 44、team_ver_help 10、team 168 全 OK。\n- 真实 PR 实测（本机导入 cmd_ready 现查）：by940528-sudo/muse-pings#229 结论 blocked，卡点与人工读回一致——mergeable_state=dirty 冲突、当前头最新 verdict=changes by bai11、缺第1审 approve，checks 全过 2 项，排队原因冲突挂起；by940528-sudo/muse-pings#226/#228 结论等审（缺第1审）。`team quota --live` 实测 core 可用一句话带余量/上限/窗重置时刻。\n\n## 未决点\n\n- 依赖 A（by940528-sudo/muse-ops#589，PR by940528-sudo/muse-pings#226）新鲜度形态未合入：本件输出已带截至时刻/来源字段，未复制 A 实现；合并序在 by940528-sudo/muse-pings#226 之后，提审/合入前同步 main，若 A 形态返工变化本件对齐。C（by940528-sudo/muse-pings#228）/D（by940528-sudo/muse-pings#229）同文件异段，同步 main 解冲突、TEAM_VER 顺延。\n- checks 只读 check-runs（不读 commit statuses）；无 Checks 权限时明示未核实，不申请令牌新权限（方案 §3-H 不做项）。\n",
     "changed_files": [
      "clerk/tests/readiness_test.py",
      "connector_gh.py",
@@ -29931,7 +29912,7 @@
     "repo": "by940528-sudo/muse-pings",
     "state": "closed",
     "title": "[bai4] 工具-H 配额与 PR 就绪一句话判据（by940528-sudo/muse-ops#596）",
-    "updated_at": "2026-12-18T09:19:08Z",
+    "updated_at": "2026-12-18T09:19:56Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/232",
     "verdicts": [
      {
@@ -36345,8 +36326,8 @@
    }
   ]
  },
- "generated_at": 1797585583,
- "generated_at_iso": "2026-12-18T09:19:43Z",
+ "generated_at": 1797585635,
+ "generated_at_iso": "2026-12-18T09:20:35Z",
  "heartbeats": {
   "bai0": {
    "at": 1797584807,
@@ -36508,61 +36489,61 @@
  "rest": {
   "by_kind": {
    "check-runs": 6,
-   "comments": 4,
-   "commits": 4,
+   "comments": 5,
+   "commits": 5,
    "contents": 7,
    "issues": 6,
-   "pulls": 8
+   "pulls": 10
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 23,
+   "by940528-sudo/muse-pings": 27,
    "by940528-sudo/muse-trpg": 3
   },
   "by_status": {
-   "200": 29,
+   "200": 33,
    "403": 1,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 4
+   "prs": 5
   },
-  "elapsed_ms": 5817,
+  "elapsed_ms": 3123,
   "errors": 0,
-  "total": 35
+  "total": 39
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 5,
    "clerk-pat|GET commits/{sha}/check-runs@muse-trpg": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 4,
+   "clerk-pat|GET commits/{sha}@muse-pings": 5,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 4,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 5,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 4,
-   "clerk-pat|GET pulls/{n}@muse-pings": 4
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 5,
+   "clerk-pat|GET pulls/{n}@muse-pings": 5
   },
   "graphql_total": 0,
-  "interval_end": 1797585589.2559476,
-  "interval_start": 1797585583.920912,
-  "last_remaining": 4389,
-  "last_reset": 1797588005,
-  "last_used": 611,
-  "total": 35
+  "interval_end": 1797585638.654854,
+  "interval_start": 1797585635.8605087,
+  "last_remaining": 4529,
+  "last_reset": 1797588513,
+  "last_used": 471,
+  "total": 39
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -36714,11 +36695,6 @@
      "type": "board"
     },
     {
-     "ref": "#4295",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#4299",
      "state": "doing",
      "type": "board"
@@ -36777,7 +36753,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "c6041e27a885eddd71cbf4a54cb59f85a5bae70ced785d70c4dc85860cb2a37d",
+ "shadow_hash": "0b673087af95bbe00fa76a2613b1abf5723a2105090f545416ea4e7fcebb96e1",
  "shadow_state": {
   "092c65bd4117": {
    "absent": 0,
@@ -36805,7 +36781,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "1bf268d804aa": {
    "absent": 0,
@@ -36833,7 +36809,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "1c9095711f1e": {
    "absent": 0,
@@ -36858,7 +36834,7 @@
     }
    },
    "shown": true,
-   "streak": 118
+   "streak": 119
   },
   "3a1d59a296eb": {
    "absent": 0,
@@ -36883,7 +36859,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "47f8eaf7b041": {
    "absent": 0,
@@ -36911,7 +36887,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "58a2b900ef58": {
    "absent": 0,
@@ -36947,7 +36923,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "5d1c5a31428e": {
    "absent": 0,
@@ -36972,7 +36948,7 @@
     }
    },
    "shown": true,
-   "streak": 54
+   "streak": 55
   },
   "7a992692f90b": {
    "absent": 0,
@@ -36997,7 +36973,7 @@
     }
    },
    "shown": true,
-   "streak": 210
+   "streak": 211
   },
   "846359fd14da": {
    "absent": 0,
@@ -37022,7 +36998,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "8938319812fe": {
    "absent": 0,
@@ -37050,7 +37026,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "8993a2c033be": {
    "absent": 0,
@@ -37075,7 +37051,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "a6cf6ed291f7": {
    "absent": 0,
@@ -37100,7 +37076,7 @@
     }
    },
    "shown": true,
-   "streak": 124
+   "streak": 125
   }
  },
  "version": 1,
