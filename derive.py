@@ -366,6 +366,14 @@ def verdict_chain(pr, merger=None):
     changes，合入者须为该 approver；大件：两名不同人 approve
     （均非作者/推头者、绑当前头、changes 之后），合入者须为
     第二审者。旧头 verdict 不计数；身份未知不计数。
+    机读行门（板行 4083，4081 裁定实证 by940528-sudo/muse-pings#210）：
+    事实面显式带 machine_line_valid=False（PR 正文缺有效机读行，
+    审查者缺失/与执行人相同）时链恒不齐——审查义务无法派生、
+    作者/审查者身份无从机械核对，散文式通过结论与事后 /verdict
+    都不补齐，须先补机读行、再由审查者发 /verdict、走 team
+    merge 正门。键缺失＝旧事实面未喂该事实，不据此拦（同
+    changed_files 迁移口径），生产者（ghread 现查/文员对账）
+    补齐后收敛。
     返回 dict：ok/big/big_reason/approvers/need/missing 列表
     （缺哪一环逐项写明，供合入拒绝与对账落行共用）。"""
     pr = pr or {}
@@ -373,6 +381,13 @@ def verdict_chain(pr, merger=None):
     author = pr.get("author") or ""
     pusher = pr.get("head_pusher") or ""
     missing = []
+    if pr.get("machine_line_valid") is False:
+        missing.append(
+            "PR 正文缺有效机读行（审查者缺失或与执行人相同），"
+            "verdict 链无法派生：合入前先按模板补首行机读行"
+            "『代次：N｜执行人：代号｜审查者：代号｜验收人：pool』，"
+            "再由审查者发 /verdict approve 绑当前头，"
+            "然后走 team merge 正门合入")
     if pr.get("verdicts") is None:
         missing.append("verdict 事实未取到")
     if not (pr.get("head_sha") or ""):
@@ -400,7 +415,9 @@ def verdict_chain(pr, merger=None):
             f"当前头最新 verdict=changes by "
             f"{verdicts[-1].get('by') or '未知'}，打回后无复审通过")
     need = 2 if big else 1
-    if len(approvers) < need and not missing:
+    if len(approvers) < need and not any(
+            m.startswith(("verdict 事实", "PR 当前头"))
+            or m == big_reason for m in missing):
         missing.append(
             f"缺第{len(approvers) + 1}审 approve"
             f"（{'大件须双人' if big else '一般件须一审'}，当前头"
@@ -418,7 +435,8 @@ def verdict_chain(pr, merger=None):
                 f"不是 {merger}")
     return {"ok": not missing, "big": big, "big_reason": big_reason,
             "approvers": approvers, "need": need, "missing": missing,
-            "author": author, "head_pusher": pusher}
+            "author": author, "head_pusher": pusher,
+            "machine_line_valid": pr.get("machine_line_valid")}
 
 
 # 用户直达豁免形态（板行 3673 裁定，实证 trpg#410 用户当面指派

@@ -227,7 +227,17 @@ def pr_review_facts(api, ref, board_rows=None):
             changed_files = None
             break
     short = teamlib.normalize_ref(ref)
+    # 机读行事实（板行 4083）：正文缺有效机读行时 verdict 链
+    # 无法派生，team merge 正门据此硬拦并提示补行+/verdict。
+    # 解析复用 clerk.parse_machine_line 唯一实现，成员集合由
+    # 板行现算（形状准入兜底，valid_owner 口径）。
+    ml = _clerk().parse_machine_line(
+        d.get("body") or "",
+        teamlib.derive_members(board_rows or ()))
     return {"repo": repo, "number": num,
+            "machine_line_valid": bool(ml.get("valid")),
+            "machine_line_author": ml.get("author") or "",
+            "machine_line_reviewer": ml.get("reviewer") or "",
             "state": d.get("state") or "",
             "merged_at": d.get("merged_at") or "",
             "base_ref": (d.get("base") or {}).get("ref") or "",
