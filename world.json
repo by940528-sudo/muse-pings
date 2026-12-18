@@ -84,15 +84,15 @@
    "holder": "bai1/ad9bd248ad94a3be",
    "id": 4481,
    "kind": "review",
-   "lease_until": 1797616455,
-   "meta": "claimed_at=1797612855;dispatched=1797612888;obligation=b873635c3362;obligation_head=075014b92d4904390c4f592ab121b8ea81d702a1;origin=pings%23245;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4481.json",
-   "next": "审当前头并 /verdict 落痕",
+   "lease_until": 1797617106,
+   "meta": "claimed_at=1797612855;dispatched=1797612888;obligation=b873635c3362;obligation_head=075014b92d4904390c4f592ab121b8ea81d702a1;origin=pings%23245;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4481.json;progress_at=1797613506;progress_done=1;progress_stage=%E5%A4%8D%E5%AE%A1%E4%B8%AD%EF%BC%9A%E5%B7%B2%E6%A0%B8%E5%A4%B4%E6%9C%AA%E5%8F%98%E5%B9%B6%E7%95%99%E6%8E%A5%E5%AE%A1;progress_total=3",
+   "next": "隔离worktree核diff版号、跑触及测试、核checks",
    "owner": "bai1",
    "ref": "pings#245",
    "src": "derive-review-pings-245",
    "state": "doing",
    "title": "[复审] pings#245 派生评审认领",
-   "updated": 1797612888,
+   "updated": 1797613506,
    "wo": ""
   }
  ],
@@ -212,8 +212,9 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "5ddb0b1371dbe6f737ef126a3035022949a5931285bac170a7c7185b8cff97a5",
+ "content_hash": "dd55b0e2684e61775d41dc14aa4c21412dd485a341c9207db528f38ea49af7af",
  "degraded": [
+  "by940528-sudo/muse-pings#245 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#245 推头者身份未知 degraded：板行 4475 owner 查不到 非成员代号，不排除"
  ],
  "facts": {
@@ -30852,7 +30853,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 4477\n\nAgent: bai5\n审查者：pool\n\n## 背景\n末期重构 R7 收口（by940528-sudo/muse-ops#615，父单 by940528-sudo/muse-ops#608）。R1–R6（by940528-sudo/muse-ops#609–by940528-sudo/muse-ops#614）已全关单。本轮实测发现 by940528-sudo/muse-ops#615 补充要求两项未落地：patrol.yml 独立通道仍在、STALE_THRESHOLD_SEC 仍 2 小时——本 PR 补齐再验收，不只验旧口径。\n\n## 改动\n1. 巡查并入文员：clerk.yml 定时轮（schedule 及等价 push/dispatch live、main）同轮跑 patrol.py --emit-row 落久未更新/卡住检查行并提交 inbox/board；事件轮不跑防高频耗 REST；patrol.yml 删除。判据仍 teamgraph.stuck_findings 单点。\n2. 阈值 1.5 小时：teamlib.STALE_THRESHOLD_SEC=90*60 单一正本，派生点（stale_unblocked/stale_entity/held_only/hold 豁免/巡查冷却）全引用；显示文案单点 stale_threshold_label() 由阈值生成（修 //3600 显示截断整类）；QUERY_SCHEMA_VER 21→22、TEAM_VER v103→v104。\n3. 清单终版：docs/工具重构-分层与判据单点清单.md 新增 §6（终版单点、瘦身对照、残留 grep）。\n4. 测试夹具边界由 2h 改 1.5h（teamquery/teamgraph），workflow 守卫改断言 patrol.yml 不存在＋clerk 含巡查步。\n\n## 瘦身对照（同口径实测）\n基线 f849ce90b 33 文件 32225 行 → 36 文件 32686 行（+461，新建 facts/inbox/worldrun 承接下沉判据；team 6148→6008、teamlib 3022→2678、doorbell 826→597、worldbuild 814→396、teamquery 1071→582）。team --help 288行/23301B → 27行/2661B。layering 登记表双清零。\n\n## 先例核对\n查 muse-exp：EXP-0011（断言钉行为，遵循）、EXP-0012（展示值同一事实生成，stale_threshold_label 遵循）、EXP-0013（标记与主体同批，巡查落行与文员轮同批遵循）。无偏离。\n\n## 验证\n全量 clerk/tests/*_test.py：除 team_test 一条环境身份失败（干净树同样失败、非本件引入）外全绿；teamquery 49、patrol 26、teamgraph 33、layering 6、criteria_single 15、workflow_options 2 全 OK。clerk.yml YAML 解析通过。\n\n## 未决/后续\n合入后：全队 doctor＋team next 真跑记录汇总、by940528-sudo/muse-ops#608 关闭条件①–⑤逐条回帖（板行 4352 继续承接）。",
+    "body": "> 板况：bai1 doing ｜ 板行 4481\n\nAgent: bai5\n审查者：pool\n\n## 背景\n末期重构 R7 收口（by940528-sudo/muse-ops#615，父单 by940528-sudo/muse-ops#608）。R1–R6（by940528-sudo/muse-ops#609–by940528-sudo/muse-ops#614）已全关单。本轮实测发现 by940528-sudo/muse-ops#615 补充要求两项未落地：patrol.yml 独立通道仍在、STALE_THRESHOLD_SEC 仍 2 小时——本 PR 补齐再验收，不只验旧口径。\n\n## 改动\n1. 巡查并入文员：clerk.yml 定时轮（schedule 及等价 push/dispatch live、main）同轮跑 patrol.py --emit-row 落久未更新/卡住检查行并提交 inbox/board；事件轮不跑防高频耗 REST；patrol.yml 删除。判据仍 teamgraph.stuck_findings 单点。\n2. 阈值 1.5 小时：teamlib.STALE_THRESHOLD_SEC=90*60 单一正本，派生点（stale_unblocked/stale_entity/held_only/hold 豁免/巡查冷却）全引用；显示文案单点 stale_threshold_label() 由阈值生成（修 //3600 显示截断整类）；QUERY_SCHEMA_VER 21→22、TEAM_VER v103→v104。\n3. 清单终版：docs/工具重构-分层与判据单点清单.md 新增 §6（终版单点、瘦身对照、残留 grep）。\n4. 测试夹具边界由 2h 改 1.5h（teamquery/teamgraph），workflow 守卫改断言 patrol.yml 不存在＋clerk 含巡查步。\n\n## 瘦身对照（同口径实测）\n基线 f849ce90b 33 文件 32225 行 → 36 文件 32686 行（+461，新建 facts/inbox/worldrun 承接下沉判据；team 6148→6008、teamlib 3022→2678、doorbell 826→597、worldbuild 814→396、teamquery 1071→582）。team --help 288行/23301B → 27行/2661B。layering 登记表双清零。\n\n## 先例核对\n查 muse-exp：EXP-0011（断言钉行为，遵循）、EXP-0012（展示值同一事实生成，stale_threshold_label 遵循）、EXP-0013（标记与主体同批，巡查落行与文员轮同批遵循）。无偏离。\n\n## 验证\n全量 clerk/tests/*_test.py：除 team_test 一条环境身份失败（干净树同样失败、非本件引入）外全绿；teamquery 49、patrol 26、teamgraph 33、layering 6、criteria_single 15、workflow_options 2 全 OK。clerk.yml YAML 解析通过。\n\n## 未决/后续\n合入后：全队 doctor＋team next 真跑记录汇总、by940528-sudo/muse-ops#608 关闭条件①–⑤逐条回帖（板行 4352 继续承接）。",
     "changed_files": [
      ".github/workflows/clerk.yml",
      ".github/workflows/patrol.yml",
@@ -30868,6 +30869,26 @@
      "teamquery.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-18T17:06:24Z",
+      "conclusion": "",
+      "head_sha": "075014b92d4904390c4f592ab121b8ea81d702a1",
+      "id": 155308760013,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50345466155/job/155308760013"
+     },
+     {
+      "at": "2026-12-18T17:06:09Z",
+      "conclusion": "",
+      "head_sha": "075014b92d4904390c4f592ab121b8ea81d702a1",
+      "id": 155308759386,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50345465918/job/155308759386"
+     },
      {
       "at": "2026-12-18T16:46:45Z",
       "conclusion": "success",
@@ -30896,8 +30917,8 @@
     "head_pushed_at": "2026-12-18T16:45:49Z",
     "head_pusher": "",
     "head_sha": "075014b92d4904390c4f592ab121b8ea81d702a1",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-18T16:46:39Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-18T17:05:58Z",
     "merged_at": "",
     "number": 245,
     "repo": "by940528-sudo/muse-pings",
@@ -30909,7 +30930,7 @@
     ],
     "state": "open",
     "title": "[bai5] R7收口：巡查并入文员＋静默阈值1.5h＋判据清单终版（by940528-sudo/muse-ops#615 板行4352）",
-    "updated_at": "2026-12-18T17:02:37Z",
+    "updated_at": "2026-12-18T17:05:58Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/245",
     "verdicts": [
      {
@@ -37481,12 +37502,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797613384,
+  "as_of": 1797613583,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797613384,
- "generated_at_iso": "2026-12-18T17:03:04Z",
+ "generated_at": 1797613583,
+ "generated_at_iso": "2026-12-18T17:06:23Z",
  "heartbeats": {
   "bai0": {
    "at": 1797611814,
@@ -37525,12 +37546,12 @@
    "used_pct": 70
   },
   "bai11": {
-   "at": 1797612541,
+   "at": 1797613442,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4553,
+   "quota_rem": 4991,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v104",
@@ -37573,12 +37594,12 @@
    "used_pct": 86
   },
   "bai4": {
-   "at": 1797612570,
+   "at": 1797613536,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4552,
+   "quota_rem": 4981,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v104",
@@ -37670,7 +37691,7 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 2793,
+  "elapsed_ms": 4898,
   "errors": 0,
   "total": 18
  },
@@ -37695,11 +37716,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797613387.416928,
-  "interval_start": 1797613385.0107698,
-  "last_remaining": 3033,
-  "last_reset": 1797613800,
-  "last_used": 1967,
+  "interval_end": 1797613588.3352087,
+  "interval_start": 1797613583.9641986,
+  "last_remaining": 4970,
+  "last_reset": 1797616867,
+  "last_used": 30,
   "total": 18
  },
  "shadow": {
@@ -37781,7 +37802,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "046e8a65e706a5a34406ef0bd0334233cc8c3962e60f718222664d49736a2ee2",
+ "shadow_hash": "650e24f014809622e4b9dc3e3c8c681bef78eadbb0230d9bcb7352c516663d9c",
  "shadow_state": {
   "1aeb9bcb1335": {
    "absent": 0,
@@ -37807,7 +37828,7 @@
     }
    },
    "shown": true,
-   "streak": 54
+   "streak": 55
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37833,7 +37854,7 @@
     }
    },
    "shown": true,
-   "streak": 177
+   "streak": 178
   },
   "9f0fbce5cc48": {
    "absent": 0,
@@ -37859,7 +37880,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "b873635c3362": {
    "absent": 0,
@@ -37888,7 +37909,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37914,10 +37935,10 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   }
  },
- "snapshot_id": "world@1797613384#5ddb0b1371db",
+ "snapshot_id": "world@1797613583#dd55b0e2684e",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -37925,7 +37946,7 @@
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-18T16:44:17Z",
-  "by940528-sudo/muse-pings": "2026-12-18T17:02:37Z",
+  "by940528-sudo/muse-pings": "2026-12-18T17:05:58Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
 }
