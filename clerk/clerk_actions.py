@@ -304,19 +304,13 @@ def rounds_actions(ev, row, used, event, signer, parties=None):
     # 的「单：<仓>#N」跨仓写法或「单：#N」同仓写法；正文深处提及、
     # 「清单：…」子串、示例引用一律不认，防账被劫持到无关单据。
     target_repo, target_no = ev["repo"], ev["number"]
-    for _i, line in bookkeep.head_lines(body):
-        if bookkeep.parse_block_line(line) is not None:
-            continue
-        m_link = re.search(
-            r"(?:^|[｜|])\s*单\s*[:：]\s*(?:by940528-sudo/)?"
-            r"(" + teamlib.repo_ref_alt() + r")#(\d+)", line)
-        if m_link:
-            target_repo, target_no = m_link.group(1), int(m_link.group(2))
-            break
-        m_same = re.search(r"(?:^|[｜|])\s*单\s*[:：]\s*#?(\d+)\b", line)
-        if m_same:
-            target_no = int(m_same.group(1))
-            break
+    # 解析单点 teamlib（ops#574 板行 4175）：与 derive/ghsource 同判，
+    # 仓短名写法（单：ops#N）一并认，落点仓取仓全名段。
+    decl = teamlib.parse_head_single_declaration(body)
+    if decl:
+        if decl[0]:
+            target_repo = decl[0].rsplit("/", 1)[-1]
+        target_no = decl[1]
     repo_full = teamlib.REPO_FULL.get(
         teamlib.parse_ref(thread_ref(ev))[0], ev["repo"]) \
         if teamlib.parse_ref(thread_ref(ev)) else ev["repo"]
