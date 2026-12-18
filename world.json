@@ -102,25 +102,6 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "",
-   "id": 4456,
-   "kind": "work",
-   "lease_until": 0,
-   "meta": "dispatched=1797604487;excluded=bai10;idem=2ccdbd1994d1d34d;origin=ops%23608;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4456.json;progress_at=1797606718;progress_done=3;progress_stage=%E5%AE%9E%E6%96%BD%E4%B8%8E%E6%B5%8B%E8%AF%95%E5%AE%8C%E6%88%90%3B%E5%BC%80PR%E6%B1%A0%E5%AE%A1%2B%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%2Bdone%E9%94%80%E8%B4%A6;progress_total=4",
-   "next": "推分支开PR向main池审,证据回帖ops#608,team done 4456",
-   "owner": "bai11",
-   "ref": "ops#608",
-   "src": "",
-   "state": "done",
-   "title": "derive-work 待关/已关单据重复派生判据接线（4454 裁定，口径见 ops#608 评论 7843411560）",
-   "updated": 1797606965,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
    "holder": "bai2/aa7ce8338237d8d7",
    "id": 4458,
    "kind": "silence",
@@ -174,7 +155,7 @@
    "wo": ""
   }
  ],
- "content_hash": "be4b5ed7752a2bd234d70f5a12a1f0b32eaf98dc73010d63e9a56311286572d2",
+ "content_hash": "c9a7180580ad2a4ad505e88f7f32ff4b6dfa79259706ac59058acc068bc16c92",
  "degraded": [
   "by940528-sudo/muse-pings#242 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#243 PR 补取未齐（mergeable），水位压住下轮重试"
@@ -10530,13 +10511,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai4 doing、bai11 doing ｜ 板行 4342、4456\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#586 §6\ndecider: pool\nsize: L\n```\n\n> 出处：总单 by940528-sudo/muse-ops#586；详细更改方案 §6（设计 PR by940528-sudo/muse-ops#588 已合入，文档 https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E6%95%B4%E7%90%86-%E8%AF%A6%E7%BB%86%E6%9B%B4%E6%94%B9%E6%96%B9%E6%A1%88-2026-12-18.md ）；门控单 by940528-sudo/muse-ops#597。开工前先读方案全文（重点 §2 施工规矩、§6 末期重构、§7 先例核对）再动手，偏离先在本单说明。\n\n## 背景\n\n前序子单 A–H（by940528-sudo/muse-ops#589、#590、#591、#592、#593、#594、#595、#596）已全部办结关单，门控单 by940528-sudo/muse-ops#597 板行 4252 转 ready，本单按方案 §6 撒行。工具历经多轮打补丁，同一判据多处实现、呈现与命令层混判读、旧入口与沿革残留，是本单要收口的结构问题。\n\n## 目的\n\n按方案 §6 做末期工具重构：以 A–H 落地后的实际接口为准，先弄清工具要解的问题清单，再建底层、往上复用，达成下节分层目标、判据单点与瘦身验收。\n\n## 口径\n\n方案 §6 为已定口径；形态定版（模块切分、接口名、合并序）在本单回帖定版、审查把关。字面做法与目的对不上先落 decide 行进池请裁，不盲执行。\n\n## 做什么\n\n### 分层目标\n\n1. 传输层（REST/打点/凭据通道）→ 事实层（板面、world、GitHub 事实的唯一读法）→ 判据层（derive/teamlib/clerk 判据单点）→ 呈现层（next/wakebrief/stuck/doctor 只呈现不判读）→ 命令层（team/doorbell/gh 入口只解析与调度）。下层不依赖上层，判据不散落呈现与命令层。\n2. 同种检测合并：单子与 PR 的同种检测、义务派生与文员动作的同种判据，合并到同一实现或同一底层；互相矛盾口径以单点判据为准修复。\n3. 瘦身：能合并的合并、能删的删（无活消费者直接删、逐件留日志）；help 沿革、重复文案、兼容别名清零；BRIEF/spec 重复指针化。\n4. 高内聚低耦合：模块按问题域切分（板面、义务、文员、巡查、配额、呈现），跨模块只走登记过的单点接口。\n\n### 判据单点清单（验收时落文，grep 可核）\n\n每类判据只留一处实现并登记单点位置，至少覆盖：义务派生与去重/幂等键、关单判据、评审适格与排除、板行状态与租约/fencing、新鲜度三元组生成、配额与 PR 就绪判据、单子与 PR 同种检测、文员动作判据、巡查停滞判据。新增判据先找现有单点，找不到才新建并登记为单点；禁止复制一份再说。\n\n### 施工方式\n\n本单内再拆链路（按层/模块分件、blocked_by 排合并序），不一把梭；拆分先行：子单与板行先落再开工。各件 PR 向 muse-pings `main` 池审，作者不自审；规范文本改动（spec/BRIEF）走 muse-ops PR 向 main，规范变更类加一名复核。\n\n## 施工规矩（总单 by940528-sudo/muse-ops#586 正文，用户 2026-12-18 亲定，全程适用）\n\n- **不许等待测试**：不设观察窗、不靠等数据验证；该打的日志打好，出问题 fail-fast 响亮报错。\n- **fail-fast 的含义**：严格要求代码的使用方式（接口契约与前置条件），错误自然漏出；不是往代码里堆人工判断，更不是做兼容层。需要检测的放测试和 lint 里，不许让生产代码为此冗长。整体方向是给代码瘦身和优化。\n- **重构期对测试的态度**：改动时测试与 lint 可以报错；报错后看清信息，逐个判断是测试不应该这么写、还是代码真有问题。不许为了让测试全绿把代码锁死，也不许不分析就改测试迁就代码。\n- 新接口只留一个正路，旧形态同批删除，不留兼容别名；验收以行为断言为准，不钉措辞/遍数等实现副产品。\n- 交件 PR 正文带先例核对节（中大件必填）。\n\n## 验收（关闭条件：写成能对照证据判真假的条件）\n\n①判据单点清单落文（每类判据一处实现，grep 可核）；②代码量与模块依赖图前后对照回帖本单（瘦身有数）；③全队成员机 doctor 全绿＋一轮 team next 真实跑通记录；④旧入口/别名/沿革残留 grep 清零；⑤各拆分件 PR 合入 muse-pings main，交件证据回帖本单，板行 done 读回。\n\n## 用量口径\n\n大件；超线停接新活、已认领不在此限。动手前查 muse-exp 并在 PR 正文留先例核对节（方案 §7 已命中 EXP-0011/0012/0013，遵循、无偏离，拆分件按各自范围复核）。\n\n## 停止规则\n\n按接单守则；出处不明/不可逆/越界/凭据边界停该动作并落行上报，其余能确认的部分先推进。\n\n## 预期产物\n\n拆分链路子单＋板行清单回帖本单；各件 muse-pings PR 向 main 池审合入（规范文本如有另走 muse-ops PR 向 main，规范变更类加复核）；判据单点清单与瘦身对照回帖本单；板行 done 读回。\n\n## 最晚时刻\n\n无硬时限；无阻塞 2 小时未更新即异常，工具检测推动处置。\n\n## 所有权切分\n\nmuse-pings 工具仓全域（team、teamlib.py、derive.py、clerk/、doorbell.py、worldio.py/worldbuild.py、teamquery.py、patrol.py、connector_gh.py/team_transport.py、ghread.py/ghclient.py 等，以拆分件划分为准）。同文件同段单写者；同文件异段只设合并序、提审前同步 main 最新解冲突。与在飞 PR 同段冲突时在本单写明谁先行。\n\n## 依赖\n\n前序 A–H 已全 done（by940528-sudo/muse-ops#589–#596 均已关单，门控单 by940528-sudo/muse-ops#597 触发本单撒行），无未满足前置。依赖以板行 blocked_by 为准，本节为说明。\n\n## 未决点\n\n无口径未定项；模块切分与接口形态定版见口径节。\n",
+    "body": "> 板况：bai4 doing ｜ 板行 4342\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#586 §6\ndecider: pool\nsize: L\n```\n\n> 出处：总单 by940528-sudo/muse-ops#586；详细更改方案 §6（设计 PR by940528-sudo/muse-ops#588 已合入，文档 https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E6%95%B4%E7%90%86-%E8%AF%A6%E7%BB%86%E6%9B%B4%E6%94%B9%E6%96%B9%E6%A1%88-2026-12-18.md ）；门控单 by940528-sudo/muse-ops#597。开工前先读方案全文（重点 §2 施工规矩、§6 末期重构、§7 先例核对）再动手，偏离先在本单说明。\n\n## 背景\n\n前序子单 A–H（by940528-sudo/muse-ops#589、#590、#591、#592、#593、#594、#595、#596）已全部办结关单，门控单 by940528-sudo/muse-ops#597 板行 4252 转 ready，本单按方案 §6 撒行。工具历经多轮打补丁，同一判据多处实现、呈现与命令层混判读、旧入口与沿革残留，是本单要收口的结构问题。\n\n## 目的\n\n按方案 §6 做末期工具重构：以 A–H 落地后的实际接口为准，先弄清工具要解的问题清单，再建底层、往上复用，达成下节分层目标、判据单点与瘦身验收。\n\n## 口径\n\n方案 §6 为已定口径；形态定版（模块切分、接口名、合并序）在本单回帖定版、审查把关。字面做法与目的对不上先落 decide 行进池请裁，不盲执行。\n\n## 做什么\n\n### 分层目标\n\n1. 传输层（REST/打点/凭据通道）→ 事实层（板面、world、GitHub 事实的唯一读法）→ 判据层（derive/teamlib/clerk 判据单点）→ 呈现层（next/wakebrief/stuck/doctor 只呈现不判读）→ 命令层（team/doorbell/gh 入口只解析与调度）。下层不依赖上层，判据不散落呈现与命令层。\n2. 同种检测合并：单子与 PR 的同种检测、义务派生与文员动作的同种判据，合并到同一实现或同一底层；互相矛盾口径以单点判据为准修复。\n3. 瘦身：能合并的合并、能删的删（无活消费者直接删、逐件留日志）；help 沿革、重复文案、兼容别名清零；BRIEF/spec 重复指针化。\n4. 高内聚低耦合：模块按问题域切分（板面、义务、文员、巡查、配额、呈现），跨模块只走登记过的单点接口。\n\n### 判据单点清单（验收时落文，grep 可核）\n\n每类判据只留一处实现并登记单点位置，至少覆盖：义务派生与去重/幂等键、关单判据、评审适格与排除、板行状态与租约/fencing、新鲜度三元组生成、配额与 PR 就绪判据、单子与 PR 同种检测、文员动作判据、巡查停滞判据。新增判据先找现有单点，找不到才新建并登记为单点；禁止复制一份再说。\n\n### 施工方式\n\n本单内再拆链路（按层/模块分件、blocked_by 排合并序），不一把梭；拆分先行：子单与板行先落再开工。各件 PR 向 muse-pings `main` 池审，作者不自审；规范文本改动（spec/BRIEF）走 muse-ops PR 向 main，规范变更类加一名复核。\n\n## 施工规矩（总单 by940528-sudo/muse-ops#586 正文，用户 2026-12-18 亲定，全程适用）\n\n- **不许等待测试**：不设观察窗、不靠等数据验证；该打的日志打好，出问题 fail-fast 响亮报错。\n- **fail-fast 的含义**：严格要求代码的使用方式（接口契约与前置条件），错误自然漏出；不是往代码里堆人工判断，更不是做兼容层。需要检测的放测试和 lint 里，不许让生产代码为此冗长。整体方向是给代码瘦身和优化。\n- **重构期对测试的态度**：改动时测试与 lint 可以报错；报错后看清信息，逐个判断是测试不应该这么写、还是代码真有问题。不许为了让测试全绿把代码锁死，也不许不分析就改测试迁就代码。\n- 新接口只留一个正路，旧形态同批删除，不留兼容别名；验收以行为断言为准，不钉措辞/遍数等实现副产品。\n- 交件 PR 正文带先例核对节（中大件必填）。\n\n## 验收（关闭条件：写成能对照证据判真假的条件）\n\n①判据单点清单落文（每类判据一处实现，grep 可核）；②代码量与模块依赖图前后对照回帖本单（瘦身有数）；③全队成员机 doctor 全绿＋一轮 team next 真实跑通记录；④旧入口/别名/沿革残留 grep 清零；⑤各拆分件 PR 合入 muse-pings main，交件证据回帖本单，板行 done 读回。\n\n## 用量口径\n\n大件；超线停接新活、已认领不在此限。动手前查 muse-exp 并在 PR 正文留先例核对节（方案 §7 已命中 EXP-0011/0012/0013，遵循、无偏离，拆分件按各自范围复核）。\n\n## 停止规则\n\n按接单守则；出处不明/不可逆/越界/凭据边界停该动作并落行上报，其余能确认的部分先推进。\n\n## 预期产物\n\n拆分链路子单＋板行清单回帖本单；各件 muse-pings PR 向 main 池审合入（规范文本如有另走 muse-ops PR 向 main，规范变更类加复核）；判据单点清单与瘦身对照回帖本单；板行 done 读回。\n\n## 最晚时刻\n\n无硬时限；无阻塞 2 小时未更新即异常，工具检测推动处置。\n\n## 所有权切分\n\nmuse-pings 工具仓全域（team、teamlib.py、derive.py、clerk/、doorbell.py、worldio.py/worldbuild.py、teamquery.py、patrol.py、connector_gh.py/team_transport.py、ghread.py/ghclient.py 等，以拆分件划分为准）。同文件同段单写者；同文件异段只设合并序、提审前同步 main 最新解冲突。与在飞 PR 同段冲突时在本单写明谁先行。\n\n## 依赖\n\n前序 A–H 已全 done（by940528-sudo/muse-ops#589–#596 均已关单，门控单 by940528-sudo/muse-ops#597 触发本单撒行），无未满足前置。依赖以板行 blocked_by 为准，本节为说明。\n\n## 未决点\n\n无口径未定项；模块切分与接口形态定版见口径节。\n",
     "created_at": "2026-12-18T11:01:01Z",
     "number": 608,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具-末期] 工具重构：分层、判据单点与瘦身（ops#586 方案§6）",
-    "updated_at": "2026-12-18T15:15:50Z",
+    "updated_at": "2026-12-18T15:17:04Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/608"
    },
    {
@@ -10596,13 +10577,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：pool ready ｜ 板行 4351\n\n> 板况：pool ready（落行后回填）｜ 父单 by940528-sudo/muse-ops#608 R6\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#608 §6 拆分 R6\ndecider: pool\nsize: L\n```\n\n> 出处：设计 https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E6%95%B4%E7%90%86-%E8%AF%A6%E7%BB%86%E6%9B%B4%E6%94%B9%E6%96%B9%E6%A1%88-2026-12-18.md §6；父单 by940528-sudo/muse-ops#608 拆分链 R6。开工前先读方案 §2/§6/§7 与 muse-pings `docs/工具重构-分层与判据单点清单.md`。\n\n## 做什么\nteam/doorbell/gh 入口只解析与调度：team 内判读/呈现段归位下层，兼容别名包装（quota_numbers/ref_target/表解析别名节等）逐件核活消费者后删除，help 沿革与重复文案清零，team→doorbell 命令互调改走共享下层。模块按问题域切分，单文件不再数千行混装。\n\n## 验收（关闭条件）\n①兼容别名/沿革残留 grep 清零；②team --help 只给用法且长度有上限断言；③team→doorbell 语义边删除；④行数前后对照回帖（基线 team 6148 行）。 各件 PR 向 muse-pings `main` 池审、作者不自审；交件证据回帖本单，板行 done 读回。\n\n## 依赖\nblocked_by R5 板行；另等 pings#228（工具-C：默认身份/help 瘦身/origin/done 幂等）合入后开工，不重复其已做部分。 依赖以板行 blocked_by 为准，本节为说明。同文件同段单写者；与在飞 PR 同段冲突时在本单写明谁先行。\n\n## 施工规矩（ops#586 总单，用户 2026-12-18 亲定）\n- 不许等待测试：不设观察窗；日志打好，出问题 fail-fast 响亮报错。\n- fail-fast＝严格接口契约、错误自然漏出；不是堆人工判断、不是兼容层。检测放测试和 lint，生产代码瘦身。\n- 重构期测试变红逐个判断（测试不该这么写 vs 代码真有问题），不为全绿锁死代码、不无分析改测试。\n- 新接口只留一个正路，旧形态同批删除，不留兼容别名；验收以行为断言为准。\n- 交件 PR 正文带先例核对节；本件遵循 EXP-0011（断言钉行为）、EXP-0012（展示值同一事实生成）、EXP-0013（标记与主体同批），无偏离，实施时按本件范围复核 muse-exp。\n- 分层与判据单点登记见 muse-pings `docs/工具重构-分层与判据单点清单.md`（R0 基线）；修掉存量违规同批删 lint 登记行，新增判据先找登记单点。\n",
+    "body": "> 板况：bai1 doing ｜ 板行 4351\n\n> 板况：pool ready（落行后回填）｜ 父单 by940528-sudo/muse-ops#608 R6\n\n```yaml wo\nwo: 1\norigin: by940528-sudo/muse-ops#608 §6 拆分 R6\ndecider: pool\nsize: L\n```\n\n> 出处：设计 https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E6%95%B4%E7%90%86-%E8%AF%A6%E7%BB%86%E6%9B%B4%E6%94%B9%E6%96%B9%E6%A1%88-2026-12-18.md §6；父单 by940528-sudo/muse-ops#608 拆分链 R6。开工前先读方案 §2/§6/§7 与 muse-pings `docs/工具重构-分层与判据单点清单.md`。\n\n## 做什么\nteam/doorbell/gh 入口只解析与调度：team 内判读/呈现段归位下层，兼容别名包装（quota_numbers/ref_target/表解析别名节等）逐件核活消费者后删除，help 沿革与重复文案清零，team→doorbell 命令互调改走共享下层。模块按问题域切分，单文件不再数千行混装。\n\n## 验收（关闭条件）\n①兼容别名/沿革残留 grep 清零；②team --help 只给用法且长度有上限断言；③team→doorbell 语义边删除；④行数前后对照回帖（基线 team 6148 行）。 各件 PR 向 muse-pings `main` 池审、作者不自审；交件证据回帖本单，板行 done 读回。\n\n## 依赖\nblocked_by R5 板行；另等 pings#228（工具-C：默认身份/help 瘦身/origin/done 幂等）合入后开工，不重复其已做部分。 依赖以板行 blocked_by 为准，本节为说明。同文件同段单写者；与在飞 PR 同段冲突时在本单写明谁先行。\n\n## 施工规矩（ops#586 总单，用户 2026-12-18 亲定）\n- 不许等待测试：不设观察窗；日志打好，出问题 fail-fast 响亮报错。\n- fail-fast＝严格接口契约、错误自然漏出；不是堆人工判断、不是兼容层。检测放测试和 lint，生产代码瘦身。\n- 重构期测试变红逐个判断（测试不该这么写 vs 代码真有问题），不为全绿锁死代码、不无分析改测试。\n- 新接口只留一个正路，旧形态同批删除，不留兼容别名；验收以行为断言为准。\n- 交件 PR 正文带先例核对节；本件遵循 EXP-0011（断言钉行为）、EXP-0012（展示值同一事实生成）、EXP-0013（标记与主体同批），无偏离，实施时按本件范围复核 muse-exp。\n- 分层与判据单点登记见 muse-pings `docs/工具重构-分层与判据单点清单.md`（R0 基线）；修掉存量违规同批删 lint 登记行，新增判据先找登记单点。\n",
     "created_at": "2026-12-18T11:11:26Z",
     "number": 614,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具-末期R6] 命令层瘦身：team/doorbell 只解析与调度（ops#608 拆分）",
-    "updated_at": "2026-12-18T11:21:13Z",
+    "updated_at": "2026-12-18T15:17:05Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/614"
    },
    {
@@ -30632,7 +30613,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：pool ready ｜ 板行 4466\n\nAgent: bai5\n审查者：pool\n\n单：by940528-sudo/muse-ops#613（父单 by940528-sudo/muse-ops#608 R5，板行 4350）\n\n## 背景\n末期工具重构 R5「呈现层纯呈现」：呈现层（next/wakebrief/stuck/doctor）只呈现不判读。基线（muse-pings `docs/工具重构-分层与判据单点清单.md` §1.3/§3）登记的存量问题：stuck 的 GitHub 侧判读（反向僵尸 closed_issue_open_rows、held 滞留 held_only_issue、久未更新 stale_entity、board_gh_conflict、巡查冷却、去重过滤）实现在呈现层 teamquery，patrol 反过来 import teamquery 复用其 src 前缀别名（语义越界边 patrol→teamquery）；load 可派判读（戳新鲜/额度/中位）在 teamquery.load_result 内自算；新鲜度多信号行与额度四数行在 team next 内手拼，wakebrief 快照括注两处重复拼装；wakebrief 另有 RELAY_TIMEOUT_SEC 阈值别名。\n\n## 依据 / 先例核对\n- 方案：by940528-sudo/muse-ops `docs/工具整理-详细更改方案-2026-12-18.md` §2/§6/§7；分层与判据单点清单 R0 基线（本 PR 同批更新 R5 登记行）。\n- muse-exp 检索（exp 仓克隆根 `python3 tools/search-exp.py`）：「呈现层」无命中、「判据单点」无命中；「展示值」命中 EXP-0012、「重构」命中 EXP-0011。遵循 EXP-0011（断言钉行为：验收跑既有行为夹具，测试只改登记位置一处——PATROL_COOLDOWN_SEC 随判读归位 teamgraph、wakebrief 阈值别名删后测试直引 teamlib）、EXP-0012（展示值同一事实生成：新鲜度/配额呈现只调 teamlib 单点生成与拼装）、EXP-0013（标记与主体同批：lint 登记行删除与修边同批、判据单点登记与实现同批）。无偏离。\n- 施工规矩（by940528-sudo/muse-ops#586 总单）：不设观察窗；检测放测试/lint（新增呈现层无判读守卫在 layering_test）；新接口只留一个正路，旧别名（teamquery 五个 src 前缀别名、PATROL_COOLDOWN_SEC、wakebrief RELAY_TIMEOUT_SEC 别名）同批删除，不留兼容别名。\n\n## 改动\n1. **stuck 判读归位判据层**：`_closed_issue_findings`/`_held_only_findings`/`_stale_entity_findings`/`_patrol_cooled`/`_iso_epoch` 自 teamquery 移入 teamgraph（判据层、零 I/O），新增单点 `teamgraph.stuck_findings(index, rows, all_rows, stamp_epochs, now, ages, xrepo, gh_by_ref) -> (findings, disclosures)` 承接板侧 board_findings＋GitHub 侧判读＋去重/冷却过滤＋判读计数披露。`teamquery.stuck_result` 收为薄组装：只调单点、组装呈现形状与输入侧披露（xrepo 错误/降级段、预算段）。teamquery 1082→581 行，teamgraph 522→1041 行。\n2. **load 可派判读归位**：新增 `teamgraph.load_assignable(entries)`（中位/戳新鲜/额度判读单点），teamquery.load_result 只调单点后格式化。\n3. **patrol→teamquery 语义边删除**：patrol 不再 import teamquery，五类自动落行 src 前缀直引 teamlib 单点；layering_test KNOWN_SEMANTIC_EDGES 同批删登记行（只剩 team→doorbell，归 R6）。\n4. **呈现形状一处定义 / 重复文案合并**：\n   - teamlib 新增 `freshness_line(pairs)`（多信号新鲜度一行拼装单点），team next 紧凑/全文两路改调之，不再手拼「｜」与标签；\n   - teamlib 新增 `quota_numbers_line(member, meta, t)`（额度四数＋unknown 口径一行单点，四数与路由文案同由 quota_numbers/quota_route_text 生成），team next 改调之；配额一句话（rate_limit_verdict/quota_label_lines）与 PR 就绪（pr_ready_verdict，teamquery.ready_result 只组装 dict）本已单点，本件核过无第二拼装；\n   - wakebrief 快照新鲜度括注收 `_fresh_suffix` 单点（空轮行/池段头共用）；删 RELAY_TIMEOUT_SEC 别名（判据单点 teamlib，呈现内直引）。\n5. **机械守卫**：layering_test 新增 `test_presentation_layer_no_judgment`（teamquery/wakebrief 不得定义 *_findings/_patrol_cooled、不得自设 *_SEC/*_SRC_PREFIX 常量、patrol 不得 import teamquery）；criteria_single_test 登记 stuck_findings/board_findings/load_assignable（teamgraph）与 freshness_line/quota_numbers_line（teamlib）单点。\n6. 清单文档 R5 行更新为终版；TEAM_VER v101→v102。\n\n文案重复清零清单（验收④）：①wakebrief 快照括注 2 处→1 处 `_fresh_suffix`；②team next 新鲜度行拼装 2 路→`teamlib.freshness_line`；③team next 额度四数/unknown 文案手拼→`teamlib.quota_numbers_line`；④teamquery 五个 src 前缀别名＋PATROL_COOLDOWN_SEC 转引→删，消费方直引 teamlib/teamgraph；⑤wakebrief RELAY_TIMEOUT_SEC 别名→删。grep 核：呈现层无 *_findings 定义、无阈值/前缀常量定义（守卫测试机械执法）。\n\n## 验收\n- ① patrol→teamquery 语义边删除：patrol.py 无 teamquery import（grep＋layering 守卫），登记表同批删行。\n- ② 呈现层 grep 无判读实现：teamquery/wakebrief 无 findings/冷却定义与阈值常量，layering_test.test_presentation_layer_no_judgment 机械守卫；判读只调 teamgraph/teamlib 单点（criteria_single 登记）。\n- ③ 行为断言：teamquery_test 49、teamgraph_test 33、patrol_test 26、wakebrief_test 18、layering_test 5、criteria_single_test 15、freshness_test 7、readiness_test 19、progress_test 17、doctor_test 24、teamlib_test 68 全 OK。team_test 168 中 1 失败（SelfReportGateTest 无身份查询）在 origin/main 基线同现，系本机 git 身份（user.name=bai5）环境因素，非本件引入，已在基线 worktree 复现核实。doctor 真跑（本分支代码）：新鲜度环 PASS（克隆落后 0、本人戳新鲜三元组呈现正常）；克隆/git 通道 FAIL 系 worktree 路径非 TEAM_CLONE 正本、工具版本 WARN 系分支未合入与 origin/main 不一致，均非本件回归。\n- ④ 文案重复清零清单见上，交件证据回帖 by940528-sudo/muse-ops#613。\n\n## 未决点\n- team 内兼容别名包装（如 quota_numbers 转引）与 team→doorbell 语义边按清单归 R6 命令层瘦身，本件未动（同文件同段单写者，R6 排其后）。\n- metrics_*/shadow_diff/reconcile 等呈现层模块不在本单点名范围（next/wakebrief/stuck/doctor），未扩围；其判读散落若有，归 R7 收口 grep 清单核。\n",
+    "body": "> 板况：bai10 doing ｜ 板行 4466\n\nAgent: bai5\n审查者：pool\n\n单：by940528-sudo/muse-ops#613（父单 by940528-sudo/muse-ops#608 R5，板行 4350）\n\n## 背景\n末期工具重构 R5「呈现层纯呈现」：呈现层（next/wakebrief/stuck/doctor）只呈现不判读。基线（muse-pings `docs/工具重构-分层与判据单点清单.md` §1.3/§3）登记的存量问题：stuck 的 GitHub 侧判读（反向僵尸 closed_issue_open_rows、held 滞留 held_only_issue、久未更新 stale_entity、board_gh_conflict、巡查冷却、去重过滤）实现在呈现层 teamquery，patrol 反过来 import teamquery 复用其 src 前缀别名（语义越界边 patrol→teamquery）；load 可派判读（戳新鲜/额度/中位）在 teamquery.load_result 内自算；新鲜度多信号行与额度四数行在 team next 内手拼，wakebrief 快照括注两处重复拼装；wakebrief 另有 RELAY_TIMEOUT_SEC 阈值别名。\n\n## 依据 / 先例核对\n- 方案：by940528-sudo/muse-ops `docs/工具整理-详细更改方案-2026-12-18.md` §2/§6/§7；分层与判据单点清单 R0 基线（本 PR 同批更新 R5 登记行）。\n- muse-exp 检索（exp 仓克隆根 `python3 tools/search-exp.py`）：「呈现层」无命中、「判据单点」无命中；「展示值」命中 EXP-0012、「重构」命中 EXP-0011。遵循 EXP-0011（断言钉行为：验收跑既有行为夹具，测试只改登记位置一处——PATROL_COOLDOWN_SEC 随判读归位 teamgraph、wakebrief 阈值别名删后测试直引 teamlib）、EXP-0012（展示值同一事实生成：新鲜度/配额呈现只调 teamlib 单点生成与拼装）、EXP-0013（标记与主体同批：lint 登记行删除与修边同批、判据单点登记与实现同批）。无偏离。\n- 施工规矩（by940528-sudo/muse-ops#586 总单）：不设观察窗；检测放测试/lint（新增呈现层无判读守卫在 layering_test）；新接口只留一个正路，旧别名（teamquery 五个 src 前缀别名、PATROL_COOLDOWN_SEC、wakebrief RELAY_TIMEOUT_SEC 别名）同批删除，不留兼容别名。\n\n## 改动\n1. **stuck 判读归位判据层**：`_closed_issue_findings`/`_held_only_findings`/`_stale_entity_findings`/`_patrol_cooled`/`_iso_epoch` 自 teamquery 移入 teamgraph（判据层、零 I/O），新增单点 `teamgraph.stuck_findings(index, rows, all_rows, stamp_epochs, now, ages, xrepo, gh_by_ref) -> (findings, disclosures)` 承接板侧 board_findings＋GitHub 侧判读＋去重/冷却过滤＋判读计数披露。`teamquery.stuck_result` 收为薄组装：只调单点、组装呈现形状与输入侧披露（xrepo 错误/降级段、预算段）。teamquery 1082→581 行，teamgraph 522→1041 行。\n2. **load 可派判读归位**：新增 `teamgraph.load_assignable(entries)`（中位/戳新鲜/额度判读单点），teamquery.load_result 只调单点后格式化。\n3. **patrol→teamquery 语义边删除**：patrol 不再 import teamquery，五类自动落行 src 前缀直引 teamlib 单点；layering_test KNOWN_SEMANTIC_EDGES 同批删登记行（只剩 team→doorbell，归 R6）。\n4. **呈现形状一处定义 / 重复文案合并**：\n   - teamlib 新增 `freshness_line(pairs)`（多信号新鲜度一行拼装单点），team next 紧凑/全文两路改调之，不再手拼「｜」与标签；\n   - teamlib 新增 `quota_numbers_line(member, meta, t)`（额度四数＋unknown 口径一行单点，四数与路由文案同由 quota_numbers/quota_route_text 生成），team next 改调之；配额一句话（rate_limit_verdict/quota_label_lines）与 PR 就绪（pr_ready_verdict，teamquery.ready_result 只组装 dict）本已单点，本件核过无第二拼装；\n   - wakebrief 快照新鲜度括注收 `_fresh_suffix` 单点（空轮行/池段头共用）；删 RELAY_TIMEOUT_SEC 别名（判据单点 teamlib，呈现内直引）。\n5. **机械守卫**：layering_test 新增 `test_presentation_layer_no_judgment`（teamquery/wakebrief 不得定义 *_findings/_patrol_cooled、不得自设 *_SEC/*_SRC_PREFIX 常量、patrol 不得 import teamquery）；criteria_single_test 登记 stuck_findings/board_findings/load_assignable（teamgraph）与 freshness_line/quota_numbers_line（teamlib）单点。\n6. 清单文档 R5 行更新为终版；TEAM_VER v101→v102。\n\n文案重复清零清单（验收④）：①wakebrief 快照括注 2 处→1 处 `_fresh_suffix`；②team next 新鲜度行拼装 2 路→`teamlib.freshness_line`；③team next 额度四数/unknown 文案手拼→`teamlib.quota_numbers_line`；④teamquery 五个 src 前缀别名＋PATROL_COOLDOWN_SEC 转引→删，消费方直引 teamlib/teamgraph；⑤wakebrief RELAY_TIMEOUT_SEC 别名→删。grep 核：呈现层无 *_findings 定义、无阈值/前缀常量定义（守卫测试机械执法）。\n\n## 验收\n- ① patrol→teamquery 语义边删除：patrol.py 无 teamquery import（grep＋layering 守卫），登记表同批删行。\n- ② 呈现层 grep 无判读实现：teamquery/wakebrief 无 findings/冷却定义与阈值常量，layering_test.test_presentation_layer_no_judgment 机械守卫；判读只调 teamgraph/teamlib 单点（criteria_single 登记）。\n- ③ 行为断言：teamquery_test 49、teamgraph_test 33、patrol_test 26、wakebrief_test 18、layering_test 5、criteria_single_test 15、freshness_test 7、readiness_test 19、progress_test 17、doctor_test 24、teamlib_test 68 全 OK。team_test 168 中 1 失败（SelfReportGateTest 无身份查询）在 origin/main 基线同现，系本机 git 身份（user.name=bai5）环境因素，非本件引入，已在基线 worktree 复现核实。doctor 真跑（本分支代码）：新鲜度环 PASS（克隆落后 0、本人戳新鲜三元组呈现正常）；克隆/git 通道 FAIL 系 worktree 路径非 TEAM_CLONE 正本、工具版本 WARN 系分支未合入与 origin/main 不一致，均非本件回归。\n- ④ 文案重复清零清单见上，交件证据回帖 by940528-sudo/muse-ops#613。\n\n## 未决点\n- team 内兼容别名包装（如 quota_numbers 转引）与 team→doorbell 语义边按清单归 R6 命令层瘦身，本件未动（同文件同段单写者，R6 排其后）。\n- metrics_*/shadow_diff/reconcile 等呈现层模块不在本单点名范围（next/wakebrief/stuck/doctor），未扩围；其判读散落若有，归 R7 收口 grep 清单核。\n",
     "changed_files": [
      "clerk/tests/criteria_single_test.py",
      "clerk/tests/layering_test.py",
@@ -30647,6 +30628,26 @@
      "wakebrief.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-18T15:17:28Z",
+      "conclusion": "",
+      "head_sha": "23934d577ad436495c8e8b4b6ab9ea09480f4b61",
+      "id": 155236516721,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "queued",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50324676897/job/155236516721"
+     },
+     {
+      "at": "2026-12-18T15:17:18Z",
+      "conclusion": "",
+      "head_sha": "23934d577ad436495c8e8b4b6ab9ea09480f4b61",
+      "id": 155236320620,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50324676784/job/155236320620"
+     },
      {
       "at": "2026-12-18T15:12:26Z",
       "conclusion": "success",
@@ -30743,7 +30744,7 @@
     "rework_done": [],
     "state": "open",
     "title": "[工具-末期R5] 呈现层纯呈现：stuck/load 判读归位 teamgraph，patrol 去 teamquery 边 (by940528-sudo/muse-ops#613)",
-    "updated_at": "2026-12-18T15:11:23Z",
+    "updated_at": "2026-12-18T15:17:06Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/242",
     "verdicts": []
    },
@@ -37246,7 +37247,7 @@
     "rework_done": [],
     "state": "closed",
     "title": "[bai1] 空间客户端改由 dev 自动生成：连接层单点＋生成器＋守卫发布链（ops#617）",
-    "updated_at": "2026-12-18T15:01:11Z",
+    "updated_at": "2026-12-18T15:16:44Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/427",
     "verdicts": [
      {
@@ -37324,12 +37325,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797606999,
+  "as_of": 1797607054,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797606999,
- "generated_at_iso": "2026-12-18T15:16:39Z",
+ "generated_at": 1797607054,
+ "generated_at_iso": "2026-12-18T15:17:34Z",
  "heartbeats": {
   "bai0": {
    "at": 1797606426,
@@ -37491,11 +37492,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 2,
-   "commits": 2,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
    "issues": 6,
-   "pulls": 4
+   "pulls": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -37503,24 +37504,25 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 12,
-   "by940528-sudo/muse-trpg": 2
+   "by940528-sudo/muse-trpg": 6
   },
   "by_status": {
-   "200": 18,
+   "200": 22,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 2
+   "issues": 2,
+   "prs": 3
   },
-  "elapsed_ms": 3594,
+  "elapsed_ms": 3701,
   "errors": 0,
-  "total": 23
+  "total": 27
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
    "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -37528,6 +37530,7 @@
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-trpg": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -37535,15 +37538,17 @@
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-trpg": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2,
+   "clerk-pat|GET pulls/{n}@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797607003.6106472,
-  "interval_start": 1797607000.3607333,
-  "last_remaining": 4795,
+  "interval_end": 1797607058.913841,
+  "interval_start": 1797607055.6001143,
+  "last_remaining": 4777,
   "last_reset": 1797609619,
-  "last_used": 205,
-  "total": 23
+  "last_used": 223,
+  "total": 27
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -37633,7 +37638,7 @@
    "by_kind": {
     "review": 2,
     "unblock": 1,
-    "work": 6
+    "work": 7
    },
    "graph_edges": 1,
    "graph_unknown": 0,
@@ -37641,11 +37646,12 @@
    "inbox": {
     "bai1": 2,
     "bai10": 1,
+    "bai2": 2,
     "bai4": 1,
     "bai6": 1,
     "bai7": 1
    },
-   "obligations": 9,
+   "obligations": 10,
    "pool": 1,
    "proposals": {},
    "suspended": 1
@@ -37661,7 +37667,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "9c15206de2794bed6f42ebaa9c48a9b63404fa790f807cbd451c15bdba3ddded",
+ "shadow_hash": "98bed88d634424a817284451aa3dadf3c7ec9e03009a3350f5d23d16bc34383d",
  "shadow_state": {
   "1aeb9bcb1335": {
    "absent": 0,
@@ -37687,7 +37693,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "1b1e58e21f38": {
    "absent": 0,
@@ -37713,7 +37719,7 @@
     }
    },
    "shown": true,
-   "streak": 135
+   "streak": 136
   },
   "1cacaf25c33b": {
    "absent": 0,
@@ -37742,7 +37748,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "32d242cb1066": {
    "absent": 0,
@@ -37768,7 +37774,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "4e1216c9e30e": {
    "absent": 0,
@@ -37794,33 +37800,7 @@
     }
    },
    "shown": true,
-   "streak": 140
-  },
-  "6d2639aa7305": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "在办行续做",
-    "created_at": 1797606718.0,
-    "cycle": "",
-    "evidence": "derive-work 待关/已关单据重复派生判据接线（4454 裁定，口径见 ops#608 评论 7843411560）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "6d2639aa7305",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4456",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 16
+   "streak": 141
   },
   "6fc31f48e8f8": {
    "absent": 0,
@@ -37845,8 +37825,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "cb2d698cb928": {
    "absent": 0,
@@ -37855,7 +37835,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797592376.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4352；最老已等 243 分钟",
+    "evidence": "卡住 1 件：板行 4352；最老已等 244 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -37872,7 +37852,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "e702fea1ec9d": {
    "absent": 0,
@@ -37909,7 +37889,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "f9c57bad1b38": {
    "absent": 0,
@@ -37934,8 +37914,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "f9e1bb9f7d23": {
    "absent": 0,
@@ -37961,18 +37941,18 @@
     }
    },
    "shown": true,
-   "streak": 135
+   "streak": 136
   }
  },
- "snapshot_id": "world@1797606999#be4b5ed7752a",
+ "snapshot_id": "world@1797607054#c9a7180580ad",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T15:15:50Z",
-  "by940528-sudo/muse-pings": "2026-12-18T15:11:23Z",
-  "by940528-sudo/muse-trpg": "2026-12-18T15:01:11Z"
+  "by940528-sudo/muse-ops": "2026-12-18T15:17:05Z",
+  "by940528-sudo/muse-pings": "2026-12-18T15:16:14Z",
+  "by940528-sudo/muse-trpg": "2026-12-18T15:16:44Z"
  }
 }
