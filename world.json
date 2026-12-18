@@ -43,25 +43,6 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "",
-   "id": 4088,
-   "kind": "review",
-   "lease_until": 0,
-   "meta": "claimed_at=1797560492;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F213;dispatched=1797560559;excluded=bai8;obligation=d4402525427d;obligation_head=138160b51a3e728f969fcbf8b232b6b7f4d869f7;rounds=1;rounds_src=c7828096308%3D1",
-   "next": "",
-   "owner": "bai4",
-   "ref": "pings#213",
-   "src": "",
-   "state": "done",
-   "title": "[审查] by940528-sudo/muse-pings#213 合入正门防绕缺机读行硬拦（板行4083交件，作者bai8 excluded）",
-   "updated": 1797560921,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 4089,
    "kind": "work",
@@ -77,8 +58,10 @@
    "wo": ""
   }
  ],
- "content_hash": "d115a8f13b84abe36481ef8c3a540db7187f7b79abaee961eb666fed08c6dcf1",
- "degraded": [],
+ "content_hash": "c95cd218165b766fa8cf4c143f21068f826e2629c27f6d9a538d49271f6d2b1f",
+ "degraded": [
+  "by940528-sudo/muse-pings#213 PR 补取未齐（mergeable），水位压住下轮重试"
+ ],
  "facts": {
   "branches": [
    {
@@ -9714,13 +9697,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai1 doing、bai8 doing ｜ 板行 4071、4083\n\n## 出处\n\n用户 2026-12-18 看 Git 监控面板点名：文员占全池消耗七成以上，消耗集中在每小时前约 20 分钟，夜里几乎没有单子、几乎全是文员的——问频率、原因、是不是有 bug。bai0 本机账本与工作流配置先核到的事实如下，本单负责查清剩余成因并修掉基线。\n\n## 已核事实（bai0，2026-12-18）\n\n- 文员定时轮：muse-pings 的 clerk.yml 为 cron `4,19,34,49 * * * *`，每 15 分钟一轮；另有事件触发轮（repository_dispatch 等）。\n- 单轮成本约 200–280 次 REST（采集器账本间隔实测最大值约 278），且随 open 单／PR 总量上涨——是全量重读型成本，不随「有没有变化」增减。\n- 2026-12-17 22:00 至 12-18 09:00，文员每小时约 600–3,200 次（00 点小时 3,204 次）；夜间（00–06 时）文员消耗按小时内分钟分布：前 30 分钟约占六成，第一个 10 分钟最重。\n- 共享池每小时 :58 重置。注：bai0 先前在主聊天推测「后半小时轮次被池枯竭截短」已被用户以面板数据否掉（最近没烧满），该推测作废，不许作为调查前提；前半小时集中的成因必须从文员自身的运行记录（Actions 运行时刻与单轮调用量）查出来，不许拿曲线形状编解释。\n- 此问题 bai0 于 2026-12-17 的 #479 分析中已点名（文员基线是结构性大头），当时未立单，本单补上。\n\n## 要查清的\n\n1. 前半小时集中的确切成因构成：:58 重置与 :04／:19 两轮的位置关系占多少；后半小时轮次是否被池枯竭限流截短；事件触发轮是否在池回满后补跑、与定时轮有无重叠双跑。\n2. 单轮 200–280 次花在哪些端点上（按仓／端点列前十），哪些是无变化也照读的全量重读。\n3. 00 点小时 3,204 次这类尖峰的构成（轮数 × 单轮成本）。\n\n## 修法方向（查清后按成因落，不许只交报告）\n\n- 无变化的轮次成本要大幅下降：能用增量读、条件请求（ETag／since）或本地状态跳过的，不许每轮全量重读。\n- 定时轮与事件轮不得对同一状态重复全跑。\n- 修完给出前后对比：同一夜间时段口径下，文员每小时次数与单轮成本各降到多少，证据回帖本单。\n\n## 先例核对\n\n- muse-ops#479：打点覆盖是另一回事（账算得清不清），本单管的是消耗本身（账为什么这么大），不重叠。\n- muse-ops#498／#499：world 快照新鲜度与久未更新检测，与本单无关，不动。\n",
+    "body": "> 板况：bai1 doing ｜ 板行 4071\n\n## 出处\n\n用户 2026-12-18 看 Git 监控面板点名：文员占全池消耗七成以上，消耗集中在每小时前约 20 分钟，夜里几乎没有单子、几乎全是文员的——问频率、原因、是不是有 bug。bai0 本机账本与工作流配置先核到的事实如下，本单负责查清剩余成因并修掉基线。\n\n## 已核事实（bai0，2026-12-18）\n\n- 文员定时轮：muse-pings 的 clerk.yml 为 cron `4,19,34,49 * * * *`，每 15 分钟一轮；另有事件触发轮（repository_dispatch 等）。\n- 单轮成本约 200–280 次 REST（采集器账本间隔实测最大值约 278），且随 open 单／PR 总量上涨——是全量重读型成本，不随「有没有变化」增减。\n- 2026-12-17 22:00 至 12-18 09:00，文员每小时约 600–3,200 次（00 点小时 3,204 次）；夜间（00–06 时）文员消耗按小时内分钟分布：前 30 分钟约占六成，第一个 10 分钟最重。\n- 共享池每小时 :58 重置。注：bai0 先前在主聊天推测「后半小时轮次被池枯竭截短」已被用户以面板数据否掉（最近没烧满），该推测作废，不许作为调查前提；前半小时集中的成因必须从文员自身的运行记录（Actions 运行时刻与单轮调用量）查出来，不许拿曲线形状编解释。\n- 此问题 bai0 于 2026-12-17 的 #479 分析中已点名（文员基线是结构性大头），当时未立单，本单补上。\n\n## 要查清的\n\n1. 前半小时集中的确切成因构成：:58 重置与 :04／:19 两轮的位置关系占多少；后半小时轮次是否被池枯竭限流截短；事件触发轮是否在池回满后补跑、与定时轮有无重叠双跑。\n2. 单轮 200–280 次花在哪些端点上（按仓／端点列前十），哪些是无变化也照读的全量重读。\n3. 00 点小时 3,204 次这类尖峰的构成（轮数 × 单轮成本）。\n\n## 修法方向（查清后按成因落，不许只交报告）\n\n- 无变化的轮次成本要大幅下降：能用增量读、条件请求（ETag／since）或本地状态跳过的，不许每轮全量重读。\n- 定时轮与事件轮不得对同一状态重复全跑。\n- 修完给出前后对比：同一夜间时段口径下，文员每小时次数与单轮成本各降到多少，证据回帖本单。\n\n## 先例核对\n\n- muse-ops#479：打点覆盖是另一回事（账算得清不清），本单管的是消耗本身（账为什么这么大），不重叠。\n- muse-ops#498／#499：world 快照新鲜度与久未更新检测，与本单无关，不动。\n",
     "created_at": "2026-12-18T01:24:02Z",
     "number": 563,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具] 文员消耗基线核查与修法：夜里无单仍每轮全量重读、前半小时集中",
-    "updated_at": "2026-12-18T02:21:12Z",
+    "updated_at": "2026-12-18T02:28:45Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/563"
    },
    {
@@ -28137,7 +28120,7 @@
    {
     "author": "bai8",
     "base_ref": "main",
-    "body": "代次：1｜执行人：bai8｜审查者：pool｜验收人：pool\n\n单：by940528-sudo/muse-ops#563（板行 4083，bai8；机制出处板行 4081 裁定，by940528-sudo/muse-pings#210 评论 7827765458）\n\n## 背景与根因\n- by940528-sudo/muse-pings#210 正文缺有效机读行（缺审查者，文员评论 7827430418 已提示），审查义务无法派生、verdict 链无从登记；审查者以散文发一审通过后直调 merge 接口合入，无 merge-trace。板行 4081 裁定：属绕正门、非跳审，不回滚不补审，机制修落池行 4083——机读行缺失致 verdict 无法派生时，合入前补机读行与 /verdict 并走 team merge，team merge 对无 verdict 链合入硬拦提示。\n- 现行缺口核查：team merge 自板行 3555 起已核 verdict 链硬拦，但 derive.verdict_chain 不核机读行。只要有人补发绑头 /verdict approve，即使正文仍无机读行（作者/审查者身份无从机械核对、自审排除失效），正门照样放行；拒绝提示也只说「缺第 N 审」，不指明先补机读行这一前置。文员已合入对账同理：verdict 与痕迹齐但无机读行合入不判违规。\n\n## 依据\n- 板行 4081 裁定原文（by940528-sudo/muse-pings#210 评论 7827765458）与板行 4083 标题范围。\n- muse-exp 检索：`python3 tools/search-exp.py verdict team merge`、`python3 tools/search-exp.py 机读行` 均无命中，本件按既有 verdict 链机制（板行 3554/3555、3673 豁免形态）同口径扩展，不另立判据。\n- 机读行解析复用 clerk.parse_machine_line 唯一实现（状态块跳过、窗口、审查者≠执行人），不复制正则。\n\n## 改动（覆盖整类，三面共用 derive.verdict_chain 唯一判据）\n1. derive.verdict_chain 认事实键 machine_line_valid：显式 False 时链恒不齐，缺环文案写明补机读行模板、审查者发 /verdict approve 绑当前头、走 team merge 正门；与缺审缺环并列呈现不互相吞。键缺失＝旧事实面未喂该事实，不据此拦（同 changed_files 迁移口径），生产者补齐后收敛。返回 dict 带 machine_line_valid。\n2. 生产者补事实：ghread.pr_review_facts（team merge/claim 现查）与文员 plan_merged_verdict_audit（已合入对账）均以 parse_machine_line 现算喂入。对账面：无机读行合入即使 /verdict 与 merge-trace 齐也判违规落 decide；用户直达豁免（板行 3673）完整痕迹仍降知悉不落 decide，口径不变。\n3. team merge 拒绝时若机读行缺失，额外打印处置顺序：①执行人补首行机读行 ②审查者 /verdict approve 绑当前头 ③合入者重跑 team merge；明示散文通过结论不算 verdict 链。TEAM_VER v80→v81。\n4. 夹具：verdict_chain_test 新增 4 测（链面 approve 齐仍拦+缺环并列+键缺失/True 放行、正门硬拦不调 merge 接口且提示含处置顺序、ghread 事实生产者、对账无机读行落 decide）；既有合规对账夹具正文补有效机读行（原为空正文，按新口径本就该判违规）。\n\n## 验收证据（本地，分支头 138160b51a）\n- clerk/tests/verdict_chain_test.py 34 测 OK（新增 4）。\n- 回归：derive_test 67、ghread_test 10、review_chain_test 12、team_test 151、replay_test 174 均 OK。\n- CI/checks 以 PR exact head 读回为准，交件评论补记。\n\n## 未决/风险\n- derive 派生面（world 快照事实）尚未喂 machine_line_valid，merge-ready 义务仍可能派生到无机读行 PR；合入时 team merge 正门硬拦并给处置顺序兜底。快照面补事实属 worldio/xrepos 事实面扩展，可另行跟进，不在本行扩大。\n- 存量已合入 PR 对账：裁定 epoch 后合入且正文无机读行者将被对账检出落 decide（含本机制落地前窗口），与板行 3555 对账口径一致；同 src 幂等不重落。\n",
+    "body": "> 板况：bai4 doing ｜ 板行 4088\n\n代次：1｜执行人：bai8｜审查者：pool｜验收人：pool\n\n单：by940528-sudo/muse-ops#563（板行 4083，bai8；机制出处板行 4081 裁定，by940528-sudo/muse-pings#210 评论 7827765458）\n\n## 背景与根因\n- by940528-sudo/muse-pings#210 正文缺有效机读行（缺审查者，文员评论 7827430418 已提示），审查义务无法派生、verdict 链无从登记；审查者以散文发一审通过后直调 merge 接口合入，无 merge-trace。板行 4081 裁定：属绕正门、非跳审，不回滚不补审，机制修落池行 4083——机读行缺失致 verdict 无法派生时，合入前补机读行与 /verdict 并走 team merge，team merge 对无 verdict 链合入硬拦提示。\n- 现行缺口核查：team merge 自板行 3555 起已核 verdict 链硬拦，但 derive.verdict_chain 不核机读行。只要有人补发绑头 /verdict approve，即使正文仍无机读行（作者/审查者身份无从机械核对、自审排除失效），正门照样放行；拒绝提示也只说「缺第 N 审」，不指明先补机读行这一前置。文员已合入对账同理：verdict 与痕迹齐但无机读行合入不判违规。\n\n## 依据\n- 板行 4081 裁定原文（by940528-sudo/muse-pings#210 评论 7827765458）与板行 4083 标题范围。\n- muse-exp 检索：`python3 tools/search-exp.py verdict team merge`、`python3 tools/search-exp.py 机读行` 均无命中，本件按既有 verdict 链机制（板行 3554/3555、3673 豁免形态）同口径扩展，不另立判据。\n- 机读行解析复用 clerk.parse_machine_line 唯一实现（状态块跳过、窗口、审查者≠执行人），不复制正则。\n\n## 改动（覆盖整类，三面共用 derive.verdict_chain 唯一判据）\n1. derive.verdict_chain 认事实键 machine_line_valid：显式 False 时链恒不齐，缺环文案写明补机读行模板、审查者发 /verdict approve 绑当前头、走 team merge 正门；与缺审缺环并列呈现不互相吞。键缺失＝旧事实面未喂该事实，不据此拦（同 changed_files 迁移口径），生产者补齐后收敛。返回 dict 带 machine_line_valid。\n2. 生产者补事实：ghread.pr_review_facts（team merge/claim 现查）与文员 plan_merged_verdict_audit（已合入对账）均以 parse_machine_line 现算喂入。对账面：无机读行合入即使 /verdict 与 merge-trace 齐也判违规落 decide；用户直达豁免（板行 3673）完整痕迹仍降知悉不落 decide，口径不变。\n3. team merge 拒绝时若机读行缺失，额外打印处置顺序：①执行人补首行机读行 ②审查者 /verdict approve 绑当前头 ③合入者重跑 team merge；明示散文通过结论不算 verdict 链。TEAM_VER v80→v81。\n4. 夹具：verdict_chain_test 新增 4 测（链面 approve 齐仍拦+缺环并列+键缺失/True 放行、正门硬拦不调 merge 接口且提示含处置顺序、ghread 事实生产者、对账无机读行落 decide）；既有合规对账夹具正文补有效机读行（原为空正文，按新口径本就该判违规）。\n\n## 验收证据（本地，分支头 138160b51a）\n- clerk/tests/verdict_chain_test.py 34 测 OK（新增 4）。\n- 回归：derive_test 67、ghread_test 10、review_chain_test 12、team_test 151、replay_test 174 均 OK。\n- CI/checks 以 PR exact head 读回为准，交件评论补记。\n\n## 未决/风险\n- derive 派生面（world 快照事实）尚未喂 machine_line_valid，merge-ready 义务仍可能派生到无机读行 PR；合入时 team merge 正门硬拦并给处置顺序兜底。快照面补事实属 worldio/xrepos 事实面扩展，可另行跟进，不在本行扩大。\n- 存量已合入 PR 对账：裁定 epoch 后合入且正文无机读行者将被对账检出落 decide（含本机制落地前窗口），与板行 3555 对账口径一致；同 src 幂等不重落。\n",
     "changed_files": [
      "clerk/clerk_actions.py",
      "clerk/tests/verdict_chain_test.py",
@@ -28146,6 +28129,26 @@
      "team"
     ],
     "checks": [
+     {
+      "at": "2026-12-18T02:29:20Z",
+      "conclusion": "",
+      "head_sha": "138160b51a3e728f969fcbf8b232b6b7f4d869f7",
+      "id": 154851067252,
+      "name": "clerk",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50209703782/job/154851067252"
+     },
+     {
+      "at": "2026-12-18T02:29:10Z",
+      "conclusion": "",
+      "head_sha": "138160b51a3e728f969fcbf8b232b6b7f4d869f7",
+      "id": 154850908236,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50209703890/job/154850908236"
+     },
      {
       "at": "2026-12-18T02:18:40Z",
       "conclusion": "success",
@@ -28164,14 +28167,14 @@
     "head_pushed_at": "2026-12-18T02:17:13Z",
     "head_pusher": "bai8",
     "head_sha": "138160b51a3e728f969fcbf8b232b6b7f4d869f7",
-    "mergeable": "clean",
-    "mergeable_since": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-18T02:28:46Z",
     "merged_at": "",
     "number": 213,
     "repo": "by940528-sudo/muse-pings",
     "state": "open",
     "title": "[bai8] 合入正门防绕：缺机读行 team merge 硬拦提示补行+/verdict（板行4083，by940528-sudo/muse-ops#563）",
-    "updated_at": "2026-12-18T02:28:15Z",
+    "updated_at": "2026-12-18T02:28:46Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/213",
     "verdicts": [
      {
@@ -34201,8 +34204,8 @@
    }
   ]
  },
- "generated_at": 1797560921,
- "generated_at_iso": "2026-12-18T02:28:41Z",
+ "generated_at": 1797560964,
+ "generated_at_iso": "2026-12-18T02:29:24Z",
  "heartbeats": {
   "bai0": {
    "at": 1797560511,
@@ -34386,7 +34389,7 @@
    "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 4267,
+  "elapsed_ms": 3368,
   "errors": 0,
   "total": 18
  },
@@ -34411,11 +34414,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797560925.8171837,
-  "interval_start": 1797560922.031915,
-  "last_remaining": 4531,
+  "interval_end": 1797560968.5507934,
+  "interval_start": 1797560965.6092415,
+  "last_remaining": 4526,
   "last_reset": 1797562726,
-  "last_used": 469,
+  "last_used": 474,
   "total": 18
  },
  "shadow": {
@@ -34451,18 +34454,18 @@
   "metrics": {
    "auto_close_mode": "A",
    "by_kind": {
-    "decide": 1,
-    "review": 1,
-    "unblock": 1,
+    "rework": 1,
     "work": 3
    },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai2": 1
+    "bai2": 1,
+    "bai6": 1,
+    "bai8": 1
    },
-   "obligations": 6,
+   "obligations": 4,
    "pool": 0,
    "proposals": {},
    "suspended": 1
@@ -34475,58 +34478,8 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "073830217124823373533ed2dd6f2491eba30384be35359ceb93bb3f322cde66",
+ "shadow_hash": "e448e87669ca9647b2c92b8b3776700825b2069fea0660b56f7a2c2f6d67b641",
  "shadow_state": {
-  "211f5f15d7ca": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797560294.0,
-    "evidence": "卡住 1 件：板行 4086；最老已等 6 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "211f5f15d7ca",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4087",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 1
-  },
-  "542d23636451": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai9",
-    "command": "在办行续做",
-    "created_at": 1797560294.0,
-    "evidence": "[游戏] 第五轮真实跑批验证数据（ops#562 未决点1，trpg#417 合入 dev 后装机面）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "542d23636451",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "前置未满足（blocked_by #4087），解锁后恢复",
-    "suspended": true,
-    "target": {
-     "ref": "4086",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 7
-  },
   "7a992692f90b": {
    "absent": 0,
    "obligation": {
@@ -34549,36 +34502,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "d4402525427d": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "claimed_row": 4088,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797560269.0,
-    "evidence": "已认领审查（板行 4088，owner=bai4），已撤池",
-    "excluded": [
-     "bai8"
-    ],
-    "head_pushed_at": 1797560233.0,
-    "head_sha": "138160b51a3e728f969fcbf8b232b6b7f4d869f7",
-    "id": "d4402525427d",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/213",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#213",
-     "type": "pr"
-    }
-   },
    "shown": true,
-   "streak": 3
+   "streak": 2
   },
   "d4e16655a208": {
    "absent": 0,
@@ -34602,8 +34527,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "d63e87c2a9fd": {
    "absent": 0,
@@ -34628,39 +34553,7 @@
     }
    },
    "shown": true,
-   "streak": 22
-  },
-  "d9691815d9e3": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "claimed_row": 4087,
-    "command": "裁决并回帖证据后 done 本行",
-    "created_at": 1797560395.0,
-    "decider": "pool",
-    "default": "",
-    "due": 0.0,
-    "evidence": "已认领裁决（板行 4087）：[决断] 板行 4086 第五轮跑批承接机指派（装机面所在成员）；到期 0",
-    "excluded": [
-     "bai3",
-     "bai9"
-    ],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "d9691815d9e3",
-    "kind": "decide",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4087",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 23
   },
   "df0d20a7e0b1": {
    "absent": 0,
@@ -34685,7 +34578,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   }
  },
  "version": 1,
@@ -34694,8 +34587,8 @@
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-14T17:53:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T02:24:52Z",
-  "by940528-sudo/muse-pings": "2026-12-18T02:28:15Z",
+  "by940528-sudo/muse-ops": "2026-12-18T02:28:45Z",
+  "by940528-sudo/muse-pings": "2026-12-18T02:28:46Z",
   "by940528-sudo/muse-trpg": "2026-12-18T02:13:50Z"
  }
 }
