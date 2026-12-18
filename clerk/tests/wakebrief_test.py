@@ -56,7 +56,12 @@ class WakeBriefTest(unittest.TestCase):
             "bai2", rows=[row(meta=f"design={url}")], now=NOW)
         self.assertTrue(any(f"origin: {url}" in ln and "开工先读" in ln
                             for ln in lines))
+        # ops#591：ref 明确即 origin=ref 单，不再警告；真缺失
+        # （无 ref/design/origin）仍警告。
         lines = wakebrief.render_wake_brief("bai2", rows=[row()], now=NOW)
+        self.assertFalse(any("origin 缺失" in ln for ln in lines))
+        lines = wakebrief.render_wake_brief(
+            "bai2", rows=[row(ref="")], now=NOW)
         self.assertTrue(any("origin 缺失" in ln for ln in lines))
 
     def test_continuation_pack_branch_next_dispatch(self):

@@ -55,12 +55,14 @@ _HINTS = {
 
 
 def origin_of(row=None, obligation=None):
-    """出处：义务 origin 优先，其次板行 meta.design / wo。无则 ''。"""
-    if obligation and obligation.get("origin"):
-        return str(obligation["origin"])
+    """出处：义务 origin/ref 优先，板行走 teamlib.row_origin 单点
+    （meta origin/design、否则 ref；ops#591 只对真缺失警告）。"""
+    if obligation:
+        got = obligation.get("origin") or obligation.get("ref") or ""
+        if got:
+            return str(got)
     if row:
-        meta = teamlib.parse_meta(row.get("meta") or "")
-        return meta.get("design") or meta.get("origin") or ""
+        return teamlib.row_origin(row)
     return ""
 
 
