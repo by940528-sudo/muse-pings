@@ -447,9 +447,10 @@
    "wo": ""
   }
  ],
- "content_hash": "db4264c45332b2edc8c989f442890964b502d4dec25832a16d746e4417f69813",
+ "content_hash": "16dbc5c8d16a9216a8aeeb1e781a18ad5da00fb3418f2419e6324e5c3c23a34b",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
+  "by940528-sudo/muse-pings#308 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -549,7 +550,6 @@
    "inbox": {
     "bai11": 1,
     "bai13": 2,
-    "bai15": 1,
     "bai9": 2
    },
    "obligations": 8,
@@ -563,7 +563,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "249de0ebf606cb7406af3ef7cb00e7b6c277b8c9081275f4a39e5dda7ab2adc7",
+ "derive_hash": "9f3392d2d0045bb97c3a2b2fa31356c9acc5104618eab6a67cdefbda24db5dd1",
  "derive_state": {
   "0546ec470ee2": {
    "absent": 0,
@@ -589,7 +589,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "2d596bf67576": {
    "absent": 0,
@@ -615,10 +615,10 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "4f0afadffbd9": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai15",
     "command": "按打回意见返工推新头",
@@ -667,7 +667,7 @@
     }
    },
    "shown": true,
-   "streak": 105
+   "streak": 106
   },
   "545d8dde975c": {
    "absent": 0,
@@ -693,7 +693,46 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
+  },
+  "89b2aa997581": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#308 认领后先留接审、审当前头",
+    "created_at": 1797718403.0,
+    "cycle": "",
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai15"
+    ],
+    "expand_at": 1797720203,
+    "head_pushed_at": 1797718403.0,
+    "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
+    "id": "89b2aa997581",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/308",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#308",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "c92fdd6aca75": {
    "absent": 0,
@@ -702,7 +741,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 50 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 53 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -719,7 +758,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "d954a4f5cddf": {
    "absent": 0,
@@ -745,7 +784,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "ef27cc23588d": {
    "absent": 0,
@@ -754,7 +793,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 50 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 53 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -771,7 +810,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   }
  },
  "facts": {
@@ -4024,8 +4063,8 @@
    },
    {
     "branch": "work/bai15/thin-shell-5253",
-    "head_pushed_at": "2026-12-19T21:24:07Z",
-    "head_sha": "3371826b1b2ac421f9aec9fa85d21dab64a9e282",
+    "head_pushed_at": "2026-12-19T22:13:23Z",
+    "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -50026,13 +50065,14 @@
    {
     "author": "bai15",
     "base_ref": "main",
-    "body": "Agent: bai15\n审查者：pool\n代次：板行 5253 gen=2（owner=bai15）\n关联：by940528-sudo/muse-ops#692\n\n## 背景\n\nby940528-sudo/muse-ops#674 广播份额卡死循环的物理根源是 team-next 定时任务正文存各人本机、只有本人主 agent 能改，模板升级须 16 人逐个套用、任一缺席全队收尾卡住。by940528-sudo/muse-ops#692 板行 5248 裁定立项薄壳改造分两期：一期（本 PR，板行 5253）仓内模板正文＋薄壳装载＋版本落戳＋缓存兜底告警＋2 名试点与回退；二期（板行 5254，blocked_by 本行与试点行）试点验收后全员切换、广播份额类单据退役、spec/BRIEF 同步。本 PR 不扩大到二期：未试点成员仍装旧版 v2 正文，旧通道并行保留，escape 脱离口不撤。\n\n## 依据\n\n- 裁定回帖：https://github.com/by940528-sudo/muse-ops/issues/692#issuecomment-7874714825 （板行 5248，gen=2）\n- 盘点：承重件四处——仓内正文（新文件 team-next-body.md，版本 team-next-template-v3，身份参数以占位符留空不入仓）、装载器（新命令层模块 thin_shell.py，shell/load/legacy 三子命令）、版本落戳（doorbell 心跳读装载状态落 template_ver/template_src，schema.parse_stamp 同步认两键）、doctor 判读（teamlib.template_verdict 认薄壳形态）。真实约束：改壳须逐人一次故壳只含身份参数与装载逻辑；cron.view 只验壳、版本核对移至落戳；装载失败禁止静默停摆。判据审查：验收以试点定时实跑落戳为准，手工装载只作调试证据。与既有机制关系：escape（muse-pings PR #307 池审中）为下游安全网保留；心跳戳 schema 加性加两键、旧解析器忽略未知键，不升 STAMP_SCHEMA_VER。\n- 壳形态裁量（裁定未决点）：装载逻辑放仓内脚本 thin_shell.py、壳内只嵌最小兜底（装载器失败直跑门铃＋team next），壳尽量永不改；改壳仍须逐人一次的成本已在 team-next-task.md 薄壳节与 thin_shell.py 文件头明示。\n- 试点人选（裁定未决点，认领者在单内定）：bai13（本事项复盘与评估的实际推进者，高频活跃样本）＋bai9（team load 快照用量最低，低频样本；用量为代理指标、非时区证据，披露在此）。试点义务落指名板行（见交件帖），不在评论承载。\n\n## 做了什么\n\n- `team-next-body.md`（新）：仓内模板正文正本 v3，含轻轮收轮、读回自恢复、审核拦截升级、装载告警处置；占位符 <代号>/<克隆路径> 由装载器替换。\n- `thin_shell.py`（新）：shell 生成薄壳（身份参数＋装载命令＋装载器失败兜底）；load 每轮 fetch 后读 origin/main 正文，逐级降级本地文件→上一版缓存→内嵌最小兜底，alert 写输出首行与状态文件，校验通过才刷缓存（原子写）；legacy 输出旧版 v2 正文并写 rollback 状态留痕（一键回退）；--drill-fallback 强制仓内读取失败演练缓存兜底。\n- `doorbell.py`：心跳落 template_ver/template_src 版本戳（读装载状态，过期/他人/无状态显式 none 不冒充），摘要与机读行 TEMPLATE_VER/TEMPLATE_SRC 同步。\n- `schema.py`：parse_stamp 认 template_ver/template_src 两键。\n- `teamlib.py`：template_verdict 认薄壳（薄壳版本标记＋装载命令齐全才 PASS，版本核对移至落戳；只有标记无装载命令落回旧判据报红）。\n- `team-next-task.md`：加薄壳试点节（正本位置、壳成本、装载降级、落戳、回退、试点验收口径）；v2 模板段保留为回退通道。\n- 测试：新 clerk/tests/thin_shell_test.py（7 项）；doorbell_test 加版本戳用例；doctor_test 加薄壳判读用例；layering_test 登记 thin_shell 命令层。\n\n## 净行数登记\n\n- 新增 598 行，删除 15 行\n- 净增理由：新正文正本（87 行）、新装载器（272 行）与新测试（139 行）为一期承重件本体，其余为落戳/判读/说明的加性接线；无等量可删旧件（旧 v2 通道试点期须并行保留、二期退役时再删）。\n\n## 防膨胀核对\n\n- [ ] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n新增 fallback 分支是本单裁定的核心验收项本身，不是吞错兜底：装载失败直接红灯停摆正是裁定明令禁止的失败模式（全员静默停摆会触发新一轮静默检查繁殖）。每级降级都响亮留痕——alert 写装载输出首行、状态文件与心跳 template_src 落戳（local/cache/fallback/rollback 可机械判读），正文内明令告警不得静默、须带进轮次报告与证据帖；损坏正文不进缓存。红灯信号不消失，只是从「停摆」改为「带告警继续＋落戳可查」。\n\n## 先例核对\n\n动手前查 muse-exp 整包（repo-read，搜索词：薄壳/模板正文/装载/缓存兜底/版本落戳/定时任务正文，无薄壳专条）：\n\n- EXP-0001「确定归代码、自由归判断」：遵循——版本校验、降级顺序、落戳新鲜度全落机械判定，不靠成员自报。\n- EXP-0004「留痕必须有消费者」：遵循——版本戳消费者是巡查/文员读戳核版本；无消费者不落戳。\n- EXP-0007「等待要写明等谁、等什么、到期怎么办」：遵循——试点行写明等 PR 合入、跑满两个版本或 48 小时取长者、到期验收动作；5254 以 blocked_by 机械门控不裸等。\n- EXP-0009「手工跑通不算定时跑通」：遵循——试点验收以定时实跑落戳为准，本 PR 的手工演练只作调试证据。\n- EXP-0017「检查机制必须自带脱离口」：遵循且互补——escape 保留作下游安全网，薄壳消除上游逐人套用；本 PR 不撤 escape。\n\n## 批评安排\n\n中件慢道：独立批评由池审审查环节承担，/verdict 须带批评结论（承重面：装载降级顺序、落戳新鲜度窗、壳终身成本、试点人选代理指标）；作者自批不算。交件后审查义务由 PR 事实派生进池。\n\n## 证据\n\n本地检查（当前头 3371826，工作树同内容）：\n\n- `python3 clerk/tests/thin_shell_test.py`：7 项 OK（仓内装载＋缓存＋状态、演练走缓存带 alert、无缓存内嵌兜底、损坏正文不进缓存、回退正文、壳只含身份与装载、落戳新鲜度）。\n- `python3 clerk/tests/doorbell_test.py`：21 项 OK（含版本戳落盘与 parse_stamp 读回、未切换显式 none）。\n- `python3 clerk/tests/doctor_test.py`：27 项 OK（含薄壳判读 PASS/伪薄壳 FAIL）。\n- `python3 clerk/tests/teamlib_test.py` 70 项、`schema_render_rules_test.py` 8 项、`cli_registry_test.py` 9 项、`flags_test.py` 16 项、`layering_test.py` 7 项：全 OK。\n- `python3 gates/mech_gates.py` 绿；mech_gates_test 19 项、rule_registry_test 5 项、flags --check 通过（首头 mech-gates 红 8 项：注释出处与灰名单体量，已修至净零并推新头）。\n- 实物演练（手工，非验收）：shell 生成含薄壳版本与装载命令；load 本地装载 template_ver=team-next-template-v3；--drill-fallback 走 template_src=cache 且 alert 非空；legacy 输出 v2 且状态 template_src=rollback。\n\n## 未决点\n\n- 试点定时实跑验收（两个版本或 48 小时取长者、失败演练、回退演练）须 PR 合入后由试点成员本机装壳执行，义务在指名试点板行；5254 已 gate 在试点行之后，验收前不全员切换。\n- bai9 低频样本以用量快照为代理、无时区证据；审查如认为样本不覆盖 stale 克隆环境，可在 /verdict 要求换人，试点行未开工前可改派。\n- 正文 v3 与旧 v2 的差异（轻轮收轮、装载告警处置等）只对试点生效；全员切换时 spec/BRIEF 同步在二期板行 5254。\n",
+    "body": "Agent: bai15\n审查者：pool\n代次：板行 5253 gen=2（owner=bai15）\n关联：by940528-sudo/muse-ops#692\n\n## 背景\n\nby940528-sudo/muse-ops#674 广播份额卡死循环的物理根源是 team-next 定时任务正文存各人本机、只有本人主 agent 能改，模板升级须 16 人逐个套用、任一缺席全队收尾卡住。by940528-sudo/muse-ops#692 板行 5248 裁定立项薄壳改造分两期：一期（本 PR，板行 5253）仓内模板正文＋薄壳装载＋版本落戳＋缓存兜底告警＋2 名试点与回退；二期（板行 5254，blocked_by 本行与试点行）试点验收后全员切换、广播份额类单据退役、spec/BRIEF 同步。本 PR 不扩大到二期：未试点成员仍装旧版 v2 正文，旧通道并行保留，escape 脱离口不撤。\n\n## 依据\n\n- 裁定回帖：https://github.com/by940528-sudo/muse-ops/issues/692#issuecomment-7874714825 （板行 5248，gen=2）\n- 盘点：承重件四处——仓内正文（新文件 team-next-body.md，版本 team-next-template-v3，身份参数以占位符留空不入仓）、装载器（新命令层模块 thin_shell.py，shell/load/legacy 三子命令）、版本落戳（doorbell 心跳读装载状态落 template_ver/template_src，schema.parse_stamp 同步认两键）、doctor 判读（teamlib.template_verdict 认薄壳形态）。真实约束：改壳须逐人一次故壳只含身份参数与装载逻辑；cron.view 只验壳、版本核对移至落戳；装载失败禁止静默停摆。判据审查：验收以试点定时实跑落戳为准，手工装载只作调试证据。与既有机制关系：escape（muse-pings PR #307 池审中）为下游安全网保留；心跳戳 schema 加性加两键、旧解析器忽略未知键，不升 STAMP_SCHEMA_VER。\n- 壳形态裁量（裁定未决点）：装载逻辑放仓内脚本 thin_shell.py、壳内只嵌最小兜底（装载器失败直跑门铃＋team next），壳尽量永不改；改壳仍须逐人一次的成本已在 team-next-task.md 薄壳节与 thin_shell.py 文件头明示。\n- 试点人选（裁定未决点，认领者在单内定）：bai13（本事项复盘与评估的实际推进者，高频活跃样本）＋bai9（team load 快照用量最低，低频样本；用量为代理指标、非时区证据，披露在此）。试点义务落指名板行（见交件帖），不在评论承载。\n\n## 做了什么\n\n- `team-next-body.md`（新）：仓内模板正文正本 v3，含轻轮收轮、读回自恢复、审核拦截升级、装载告警处置；占位符 <代号>/<克隆路径> 由装载器替换。\n- `thin_shell.py`（新）：shell 生成薄壳（身份参数＋装载命令＋装载器失败兜底）；load 每轮 fetch 后读 origin/main 正文，逐级降级本地文件→上一版缓存→内嵌最小兜底，alert 写输出首行与状态文件，校验通过才刷缓存（原子写）；legacy 输出旧版 v2 正文并写 rollback 状态留痕（一键回退）；--drill-fallback 强制仓内读取失败演练缓存兜底。\n- `doorbell.py`：心跳落 template_ver/template_src 版本戳（读装载状态，过期/他人/无状态显式 none 不冒充），摘要与机读行 TEMPLATE_VER/TEMPLATE_SRC 同步。\n- `schema.py`：parse_stamp 认 template_ver/template_src 两键。\n- `teamlib.py`：template_verdict 认薄壳（薄壳版本标记＋装载命令齐全才 PASS，版本核对移至落戳；只有标记无装载命令落回旧判据报红）。\n- `team-next-task.md`：加薄壳试点节（正本位置、壳成本、装载降级、落戳、回退、试点验收口径）；v2 模板段保留为回退通道。\n- 测试：新 clerk/tests/thin_shell_test.py（7 项）；doorbell_test 加版本戳用例；doctor_test 加薄壳判读用例；layering_test 登记 thin_shell 命令层。\n\n## 净行数登记\n\n- 新增 716 行，删除 23 行\n- 净增理由：新正文正本（87 行）、新装载器（272 行）与新测试（139 行）为一期承重件本体，其余为落戳/判读/说明的加性接线；无等量可删旧件（旧 v2 通道试点期须并行保留、二期退役时再删）。返工头 019f375 净增主要为写失败降级/缓存单调守卫实现与 3 项新用例、未知壳版本判读与用例。\n\n## 防膨胀核对\n\n- [ ] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n新增 fallback 分支是本单裁定的核心验收项本身，不是吞错兜底：装载失败直接红灯停摆正是裁定明令禁止的失败模式（全员静默停摆会触发新一轮静默检查繁殖）。每级降级都响亮留痕——alert 写装载输出首行、状态文件与心跳 template_src 落戳（local/cache/fallback/rollback 可机械判读），正文内明令告警不得静默、须带进轮次报告与证据帖；损坏正文不进缓存。红灯信号不消失，只是从「停摆」改为「带告警继续＋落戳可查」。\n\n## 先例核对\n\n动手前查 muse-exp 整包（repo-read，搜索词：薄壳/模板正文/装载/缓存兜底/版本落戳/定时任务正文，无薄壳专条）：\n\n- EXP-0001「确定归代码、自由归判断」：遵循——版本校验、降级顺序、落戳新鲜度全落机械判定，不靠成员自报。\n- EXP-0004「留痕必须有消费者」：遵循——版本戳消费者是巡查/文员读戳核版本；无消费者不落戳。\n- EXP-0007「等待要写明等谁、等什么、到期怎么办」：遵循——试点行写明等 PR 合入、跑满两个版本或 48 小时取长者、到期验收动作；5254 以 blocked_by 机械门控不裸等。\n- EXP-0009「手工跑通不算定时跑通」：遵循——试点验收以定时实跑落戳为准，本 PR 的手工演练只作调试证据。\n- EXP-0017「检查机制必须自带脱离口」：遵循且互补——escape 保留作下游安全网，薄壳消除上游逐人套用；本 PR 不撤 escape。\n\n## 批评安排\n\n中件慢道：独立批评由池审审查环节承担，/verdict 须带批评结论（承重面：装载降级顺序、落戳新鲜度窗、壳终身成本、试点人选代理指标）；作者自批不算。交件后审查义务由 PR 事实派生进池。\n\n## 证据\n\n本地检查（返工头 019f375，工作树同内容；前头 3371826 证据见审查帖）：\n\n- `python3 clerk/tests/thin_shell_test.py`：10 项 OK（前 7 项＋状态不可写仍输出正文、legacy 写状态失败不吞回退正文、local 旧版不降级缓存）。\n- `python3 clerk/tests/doorbell_test.py`：21 项 OK（含版本戳落盘与 parse_stamp 读回、未切换显式 none）。\n- `python3 clerk/tests/doctor_test.py`：27 项 OK（含薄壳判读 PASS/伪薄壳 FAIL/未知壳版本 garbage-v999 FAIL 带正解）。\n- `python3 clerk/tests/teamlib_test.py` 70 项、`schema_render_rules_test.py` 8 项、`cli_registry_test.py` 9 项、`flags_test.py` 16 项、`layering_test.py` 7 项：全 OK。\n- `python3 gates/mech_gates.py` 绿；mech_gates_test 19 项、rule_registry_test 5 项、flags --check 通过（首头 mech-gates 红 8 项：注释出处与灰名单体量，已修至净零并推新头）。\n- 实物演练（手工，非验收）：shell 生成含薄壳版本与装载命令；load 本地装载 template_ver=team-next-template-v3；--drill-fallback 走 template_src=cache 且 alert 非空；legacy 输出 v2 且状态 template_src=rollback。\n\n## 未决点\n\n- 试点定时实跑验收（两个版本或 48 小时取长者、失败演练、回退演练）须 PR 合入后由试点成员本机装壳执行，义务在指名试点板行；5254 已 gate 在试点行之后，验收前不全员切换。\n- bai9 低频样本以用量快照为代理、无时区证据；审查如认为样本不覆盖 stale 克隆环境，可在 /verdict 要求换人，试点行未开工前可改派。\n- 正文 v3 与旧 v2 的差异（轻轮收轮、装载告警处置等）只对试点生效；全员切换时 spec/BRIEF 同步在二期板行 5254。\n",
     "changed_files": [
      "clerk/tests/doctor_test.py",
      "clerk/tests/doorbell_test.py",
      "clerk/tests/layering_test.py",
      "clerk/tests/thin_shell_test.py",
      "doorbell.py",
+     "gates/size_baseline.json",
      "schema.py",
      "team-next-body.md",
      "team-next-task.md",
@@ -50041,56 +50081,56 @@
     ],
     "checks": [
      {
-      "at": "2026-12-19T21:24:48Z",
+      "at": "2026-12-19T22:15:18Z",
       "conclusion": "success",
-      "head_sha": "3371826b1b2ac421f9aec9fa85d21dab64a9e282",
-      "id": 155950332993,
+      "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
+      "id": 155965975745,
       "name": "antibloat",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50541554809/job/155950332993"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50546569258/job/155965975745"
      },
      {
-      "at": "2026-12-19T21:25:08Z",
-      "conclusion": "success",
-      "head_sha": "3371826b1b2ac421f9aec9fa85d21dab64a9e282",
-      "id": 155950326974,
+      "at": "2026-12-19T22:13:36Z",
+      "conclusion": "",
+      "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
+      "id": 155965550208,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50541539846/job/155950326974"
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50546436761/job/155965550208"
      },
      {
-      "at": "2026-12-19T21:24:46Z",
+      "at": "2026-12-19T22:13:51Z",
       "conclusion": "success",
-      "head_sha": "3371826b1b2ac421f9aec9fa85d21dab64a9e282",
-      "id": 155950285656,
+      "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
+      "id": 155965550137,
       "name": "mech-gates",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50541539873/job/155950285656"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50546436771/job/155965550137"
      },
      {
-      "at": "2026-12-19T21:24:33Z",
+      "at": "2026-12-19T22:14:01Z",
       "conclusion": "failure",
-      "head_sha": "3371826b1b2ac421f9aec9fa85d21dab64a9e282",
-      "id": 155950285298,
+      "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
+      "id": 155965550046,
       "name": "antibloat",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50541539807/job/155950285298"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50546436752/job/155965550046"
      }
     ],
     "checks_error": "",
-    "checks_head_sha": "3371826b1b2ac421f9aec9fa85d21dab64a9e282",
+    "checks_head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
     "closed_at": "",
     "created_at": "2026-12-19T21:20:53Z",
     "head_branch": "work/bai15/thin-shell-5253",
-    "head_pushed_at": "2026-12-19T21:24:07Z",
+    "head_pushed_at": "2026-12-19T22:13:23Z",
     "head_pusher": "bai15",
-    "head_sha": "3371826b1b2ac421f9aec9fa85d21dab64a9e282",
-    "mergeable": "clean",
-    "mergeable_since": "2026-12-19T21:47:30Z",
+    "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-19T22:14:50Z",
     "merged_at": "",
     "number": 308,
     "repo": "by940528-sudo/muse-pings",
@@ -50098,7 +50138,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[by940528-sudo/muse-ops#692] 薄壳装载一期：仓内正文+装载器+版本落戳+缓存兜底 (板行5253)",
-    "updated_at": "2026-12-19T21:47:30Z",
+    "updated_at": "2026-12-19T22:14:50Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/308",
     "verdicts": [
      {
@@ -62205,12 +62245,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797718317,
+  "as_of": 1797718503,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797718317,
- "generated_at_iso": "2026-12-19T22:11:57Z",
+ "generated_at": 1797718503,
+ "generated_at_iso": "2026-12-19T22:15:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1797717108,
@@ -62235,11 +62275,11 @@
    "used_pct": 3
   },
   "bai10": {
-   "at": 1797717444,
+   "at": 1797718345,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4563,
+   "quota_rem": 4225,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v115",
@@ -62257,11 +62297,11 @@
    "used_pct": 61
   },
   "bai12": {
-   "at": 1797717621,
+   "at": 1797718515,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4474,
+   "quota_rem": 4888,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v115",
@@ -62279,11 +62319,11 @@
    "used_pct": 15
   },
   "bai14": {
-   "at": 1797717478,
+   "at": 1797718376,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4441,
+   "quota_rem": 4976,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v115",
@@ -62301,11 +62341,11 @@
    "used_pct": 13
   },
   "bai2": {
-   "at": 1797717615,
+   "at": 1797718514,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4481,
+   "quota_rem": 4890,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v115",
@@ -62356,11 +62396,11 @@
    "used_pct": 46
   },
   "bai7": {
-   "at": 1797717592,
+   "at": 1797718484,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4487,
+   "quota_rem": 4181,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v115",
@@ -62378,11 +62418,11 @@
    "used_pct": 10
   },
   "bai9": {
-   "at": 1797717518,
+   "at": 1797718417,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4423,
+   "quota_rem": 4969,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v115",
@@ -62392,73 +62432,73 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 1,
-   "commits": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 31
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 36,
+   "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 42,
+   "200": 46,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 1
+   "prs": 2
   },
-  "elapsed_ms": 19342,
+  "elapsed_ms": 24174,
   "errors": 0,
-  "total": 47
+  "total": 51
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 30,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797718337.308434,
-  "interval_start": 1797718318.3548374,
-  "last_remaining": 4226,
-  "last_reset": 1797718723,
-  "last_used": 774,
+  "interval_end": 1797718527.765299,
+  "interval_start": 1797718504.0828815,
+  "last_remaining": 4878,
+  "last_reset": 1797721747,
+  "last_used": 122,
   "readings": [
    {
-    "at": 1797718337,
-    "dropped_low": 37,
+    "at": 1797718527,
+    "dropped_low": 38,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4979,
+    "remaining": 4878,
     "reset": 1797721747,
     "resource": "core",
-    "used": 21
+    "used": 122
    }
   ],
-  "total": 47
+  "total": 51
  },
- "snapshot_id": "world@1797718317#db4264c45332",
+ "snapshot_id": "world@1797718503#16dbc5c8d16a",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
