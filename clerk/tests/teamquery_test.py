@@ -610,8 +610,9 @@ class StaleEntityTest(unittest.TestCase):
         return datetime.fromtimestamp(
             epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    def _res(self, rows, issues=(), prs=(), repo="muse-ops"):
-        snap = snap_of(rows)
+    def _res(self, rows, issues=(), prs=(), repo="muse-ops",
+             arch=()):
+        snap = snap_of(rows, arch=arch)
         # doing 行 owner 戳新鲜，免 owner_silent 干扰断言
         snap["stamp_epochs"] = {r["owner"]: NOW for r in rows}
         xrepo = {repo: {"open_prs": list(prs),
@@ -778,6 +779,82 @@ class StaleEntityTest(unittest.TestCase):
         res = self._res(rows, prs=[self._issue(40, 6, title="PR")])
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#40"])
+
+    def test_just_unblocked_not_reported_until_threshold(self):
+        # ops#668 板行 4716（实证 4710/4711）：长 blocked 后刚
+        # 解锁＋单据旧 updated，blocked 期间不计非阻塞静默，
+        # stale_entity 与行级 stale_unblocked 均不报；解锁后
+        # 静默满阈值仍未更新照报，since=解锁时刻。
+        def rows(pred_updated, state="doing"):
+            return [mkrow(1, owner="pool" if state == "ready"
+                          else "bai1", state=state, ref="ops#70",
+                          blocked_by=[2], updated=NOW - 4 * 3600,
+                          lease_until=NOW + 3600),
+                    mkrow(2, state="done", ref="ops#99",
+                          updated=pred_updated)]
+        for state in ("ready", "doing"):
+            res = self._res(rows(NOW - 69, state),
+                            issues=[self._issue(70, 5)])
+            self.assertEqual(self._stale(res), [], state)
+            self.assertNotIn(
+                "stale_unblocked",
+                [f["category"] for f in res["findings"]], state)
+        # 解锁恰满阈值未超：不报；超 1 秒：照报且 since=解锁
+        thr = teamlib.STALE_ENTITY_SEC
+        res = self._res(rows(NOW - thr),
+                        issues=[self._issue(70, 5)])
+        self.assertEqual(self._stale(res), [])
+        res = self._res(rows(NOW - thr - 1),
+                        issues=[self._issue(70, 5)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#70"])
+        self.assertEqual(stale[0]["since"], NOW - thr - 1)
+        # 行级同型：解锁满阈值 ready 行照报 stale_unblocked
+        res = self._res(rows(NOW - 2 * 3600, "ready"),
+                        issues=[self._issue(70, 5)])
+        row_f = [f for f in res["findings"]
+                 if f["category"] == "stale_unblocked"]
+        self.assertEqual([f["since"] for f in row_f],
+                         [NOW - 2 * 3600])
+
+    def test_unblock_since_multi_pred_archive_and_no_masking(self):
+        # 多前置取最晚终结时刻起算（ops#668 夹具④）
+        def rows(latest):
+            return [mkrow(1, state="doing", ref="ops#71",
+                          blocked_by=[2, 3],
+                          updated=NOW - 6 * 3600,
+                          lease_until=NOW + 3600),
+                    mkrow(2, state="done", ref="ops#98",
+                          updated=NOW - 5 * 3600),
+                    mkrow(3, state="done", ref="ops#99",
+                          updated=latest)]
+        res = self._res(rows(NOW - 600),
+                        issues=[self._issue(71, 6)])
+        self.assertEqual(self._stale(res), [])
+        res = self._res(rows(NOW - 2 * 3600),
+                        issues=[self._issue(71, 6)])
+        self.assertEqual([f["since"] for f in self._stale(res)],
+                         [NOW - 2 * 3600])
+        # 前置已归档：归档行 updated 同为终结时刻
+        res = self._res(
+            [mkrow(1, state="doing", ref="ops#72", blocked_by=[9],
+                   updated=NOW - 6 * 3600,
+                   lease_until=NOW + 3600)],
+            issues=[self._issue(72, 6)],
+            arch=[mkrow(9, state="done", ref="ops#97",
+                        updated=NOW - 600)])
+        self.assertEqual(self._stale(res), [])
+        # 从未阻塞的旧单照报（回归③）；同单另有刚解锁行不掩盖
+        # 早已可行动行的真静默
+        rows = [mkrow(1, state="doing", ref="ops#73",
+                      lease_until=NOW + 3600),
+                mkrow(2, state="doing", ref="ops#73",
+                      blocked_by=[3], lease_until=NOW + 3600),
+                mkrow(3, state="done", ref="ops#96",
+                      updated=NOW - 600)]
+        res = self._res(rows, issues=[self._issue(73, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#73"])
 
 
 class StaleThresholdUnifiedTest(unittest.TestCase):

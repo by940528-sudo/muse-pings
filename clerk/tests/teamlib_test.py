@@ -486,6 +486,32 @@ class ArchiveTest(unittest.TestCase):
                  700: r(700)}
         self.assertTrue(teamlib.blocked_resolved([10], by_id))
 
+    def test_unblocked_since_latest_terminal_epoch(self):
+        # ops#668 板行 4716：解锁时刻＝各前置终结时刻最大值，
+        # 沿 superseded 链取 successor 终结时刻，cancel 同列；
+        # 无前置 0（无宽限），未解/文本门控 None（仍阻塞），
+        # 只有归档号无行本体时刻不明记 0（不换静默豁免）。
+        def r(rid, state="done", meta="", updated=0):
+            return {"id": rid, "state": state, "meta": meta,
+                    "blocked_by": [], "updated": updated}
+        by_id = {10: r(10, updated=1000),
+                 11: r(11, meta="superseded_by=700", updated=9000),
+                 700: r(700, updated=2000),
+                 12: r(12, state="ready", meta="cancelled_by=bai0",
+                       updated=3000),
+                 13: r(13, state="doing", updated=4000)}
+        self.assertEqual(teamlib.unblocked_since([], by_id), 0)
+        self.assertEqual(
+            teamlib.unblocked_since([10, 11], by_id), 2000)
+        self.assertEqual(
+            teamlib.unblocked_since([10, 12], by_id), 3000)
+        self.assertIsNone(teamlib.unblocked_since([10, 13], by_id))
+        self.assertIsNone(
+            teamlib.unblocked_since([10, "bai0"], by_id))
+        self.assertIsNone(teamlib.unblocked_since([99], by_id))
+        self.assertEqual(
+            teamlib.unblocked_since([99], by_id, {99}), 0)
+
 
 
 class CancelUnblocksTest(unittest.TestCase):

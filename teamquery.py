@@ -26,6 +26,7 @@ def _index(snap):
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=24（by940528-sudo/muse-ops#668 板行 4716）：stale_entity/stale_unblocked 静默起算取 max(对象 updated, blocked_by 解锁时刻 teamlib.unblocked_since)，blocked 期间不算非阻塞静默、刚解锁不误报，解锁后满阈值照报；无前置/无实质行维持原口径。
 # QUERY_SCHEMA_VER=23（by940528-sudo/muse-ops#666 板行 4643）：stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），find 同增 gh_unknown_detail；patrol 收件箱同步呈现。字段只增、判据不变。
 # QUERY_SCHEMA_VER=22（by940528-sudo/muse-ops#615 板行 4352 R7 收口）：静默检出阈值 2 小时改 1.5 小时（teamlib.STALE_THRESHOLD_SEC 单一正本、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。
 # QUERY_SCHEMA_VER=21（by940528-sudo/muse-ops#596 板行 4250）：新增 team ready 查询面（ready_result/fmt_ready，PR 就绪一句话判据 teamlib.pr_ready_verdict＋derive.verdict_chain，文本与 --json 同 dict）。
