@@ -839,6 +839,73 @@ class OneLineTest(unittest.TestCase):
                      if p.endswith("/git/trees")][0]
         self.assertEqual(tree_body["tree"][0]["sha"], "blob1")
 
+    def _push_routes(self):
+        R = "/repos/by940528-sudo/muse-pings"
+        self.routes[("GET", R + "/git/ref/heads/bai10/x")] = (
+            200, {"object": {"sha": "c1"}})
+        self.routes[("GET", R + "/git/commits/c1")] = (
+            200, {"tree": {"sha": "tree0"}})
+        self.routes[("GET", R + "/git/trees/tree0?recursive=1")] = (
+            200, {"tree": [], "truncated": False})
+        self.routes[("POST", R + "/git/trees")] = (201, {"sha": "tree1"})
+        self.routes[("POST", R + "/git/commits")] = (201, {"sha": "c1"})
+        self.routes[("PATCH", R + "/git/refs/heads/bai10/x")] = (200, {})
+        self.routes[("POST", R + "/git/blobs")] = (201, {"sha": "blob1"})
+        return R
+
+    def test_push_many_text_files_zero_blob_uploads(self):
+        # ops#672：整树文本一棵树内联，逐 blob 计数为零且显式标注
+        self._push_routes()
+        argv = ["push", "muse-pings", "bai10/x", "--message", "m"]
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(30):
+                local = os.path.join(d, f"f{i}.md")
+                with open(local, "w", encoding="utf-8") as f:
+                    f.write(f"正文{i}\n")
+                argv += ["--file", f"docs/f{i}.md={local}"]
+            code, out, err = self.run_cli(argv)
+        self.assertEqual(code, 0, err)
+        d = json.loads(out)
+        self.assertEqual((d["inline_files"], d["blob_uploads"]), (30, 0))
+        self.assertIn("逐 blob 上传 0 个", err)
+        self.assertFalse([1 for m, pth, _b in self.calls
+                          if pth.endswith("/git/blobs")])
+        tree_body = [b for _m, pth, b in self.calls
+                     if pth.endswith("/git/trees")][0]
+        self.assertEqual(len(tree_body["tree"]), 30)
+        self.assertTrue(all("content" in e for e in tree_body["tree"]))
+
+    def test_push_binary_over_blob_limit_rejected_zero_request(self):
+        # ops#672：逐 blob 超上限整批拒绝、零 REST，指路 git 协议
+        self._push_routes()
+        argv = ["push", "muse-pings", "bai10/x", "--message", "m"]
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(connector_gh._PUSH_MAX_BLOB_UPLOADS + 1):
+                local = os.path.join(d, f"b{i}.bin")
+                with open(local, "wb") as f:
+                    f.write(b"\x00\xff" + bytes([i]))
+                argv += ["--file", f"b{i}.bin={local}"]
+            code, out, err = self.run_cli(argv)
+        self.assertEqual((code, out, self.calls), (1, "", []))
+        self.assertIn("git 协议", err)
+
+    def test_push_mixed_counts_blob_uploads(self):
+        self._push_routes()
+        with tempfile.TemporaryDirectory() as d:
+            txt = os.path.join(d, "a.md")
+            with open(txt, "w", encoding="utf-8") as f:
+                f.write("hi\n")
+            binp = os.path.join(d, "b.bin")
+            with open(binp, "wb") as f:
+                f.write(b"\x00\x01")
+            code, out, err = self.run_cli(
+                ["push", "muse-pings", "bai10/x", "--message", "m",
+                 "--file", f"a.md={txt}", "--file", f"b.bin={binp}"])
+        self.assertEqual(code, 0, err)
+        d = json.loads(out)
+        self.assertEqual((d["inline_files"], d["blob_uploads"]), (1, 1))
+        self.assertIn("逐 blob 上传 1 个", err)
+
     def test_failure_nonzero_stdout_empty(self):
         self.routes[("GET", "/repos/by940528-sudo/muse-ops/issues/1")] = (
             404, {"message": "Not Found"})
