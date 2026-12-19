@@ -215,7 +215,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         archived_rows=snapshot.get("board_archived") or [])
     # stale-lease 自动送池报表（ops#309）：auto_enabled 反映执行面
     # 真实判读——与 clerk/team 同走 teamlib.stale_lease_auto_resolve
-    # （env 紧急 override > 定版默认开），auto_source 机读标明来源。
+    # （定版默认开），auto_source 机读标明来源。
     # stale_auto 可注入 (bool,源) 或 bool（夹具/调用方已判读时）。
     if stale_auto is None:
         auto_enabled, auto_source = teamlib.stale_lease_auto_resolve(

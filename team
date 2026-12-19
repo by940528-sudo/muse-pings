@@ -30,6 +30,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import execsnap  # noqa: E402 执行件快照/启动自检（ops#524/#511）
+import flags  # noqa: E402 开关统一登记入口（ops#645）
 if __name__ == "__main__":
     # 启动快照（ops#524 候选 A 根治）：import 同目录模块前把
     # 执行闭包快照到临时目录 re-exec，read_state 的 reset
@@ -37,7 +38,7 @@ if __name__ == "__main__":
     # 默认克隆＝脚本所在克隆（ops#591）；TEAM_CLONE 显式优先。
     _snap_rc = execsnap.reexec(
         __file__, sys.argv[1:],
-        clone=os.environ.get("TEAM_CLONE") or os.path.dirname(
+        clone=flags.get("TEAM_CLONE") or os.path.dirname(
             os.path.abspath(__file__)))
     if _snap_rc is not None:
         sys.exit(_snap_rc)
@@ -54,15 +55,14 @@ BRIEF_PATH = "spec/BRIEF.md"  # BRIEF 正本在 ops 仓内的路径
 # 默认克隆＝脚本所在克隆（ops#591）：快照子进程 __file__ 在临时
 # 目录，认 execsnap 带入的 TEAM_EXEC_ORIGIN 原目录；TEAM_CLONE
 # 显式优先。旧硬编码默认路径删除（指向过期克隆、help 都被拦）。
-CLONE = (os.environ.get("TEAM_CLONE")
-         or os.environ.get(execsnap.ORIGIN_ENV)
+CLONE = (flags.get("TEAM_CLONE") or flags.get("TEAM_EXEC_ORIGIN")
          or os.path.dirname(os.path.abspath(__file__)))
-T1 = int(os.environ.get("TEAM_T1_SEC", str(teamlib.T1_SEC)))  # 回收阈值 1 小时（teamlib.T1_SEC）
-LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小时：team next 周期恒 15 分钟（bai0 45）、戳过期 1 小时（bai0 2 小时），1 小时覆盖至少一轮提醒不误伤在办
-DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
+T1 = int(flags.get("TEAM_T1_SEC"))  # 回收阈值 1 小时（teamlib.T1_SEC）
+LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next 周期恒 15 分钟（bai0 45）、戳过期 1 小时（bai0 2 小时），1 小时覆盖至少一轮提醒不误伤在办
+DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v108"  # v108＝by940528-sudo/muse-ops#639 板行 4553 关单四套并 rules.close 单函数；沿革在 git 历史
+TEAM_VER = "v109"  # v109＝v108 撞号顺延：by940528-sudo/muse-ops#645 开关统一登记 flags 入口＋by940528-sudo/muse-ops#639 板行 4553 关单四套并 rules.close 单函数；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -1084,8 +1084,7 @@ _SESSION_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
 def _session_file():
-    return (os.environ.get("TEAM_SESSION_FILE")
-            or os.path.expanduser("~/.team-session"))
+    return os.path.expanduser(flags.get("TEAM_SESSION_FILE"))
 
 
 def _fallback_session(reason):
@@ -1808,8 +1807,7 @@ def pool_split(pool_rows, me, qn, t, members=None,
 def _script_root():
     # 快照子进程内 __file__ 在临时目录；数据根回退须指原执行
     # 目录（克隆），与快照前同口径（ops#524）。
-    return (os.environ.get(execsnap.ORIGIN_ENV)
-            or os.path.dirname(os.path.abspath(__file__)))
+    return flags.get("TEAM_EXEC_ORIGIN") or os.path.dirname(os.path.abspath(__file__))
 
 
 def _derived_review_inbox_once(me, t):
@@ -1913,14 +1911,14 @@ def derived_review_inbox(me, t):
     try:
         got = _derived_review_inbox_once(me, t)
     except (AttributeError, ImportError):
-        if os.environ.get("TEAM_DERIVED_RETRY") == "1":
+        if flags.get("TEAM_DERIVED_RETRY") == "1":
             raise
         retried = _derived_inbox_retry_subprocess(me, t)
         if retried is None:
             raise
         return retried
     if _mixload(got.get("degraded")) \
-            and os.environ.get("TEAM_DERIVED_RETRY") != "1":
+            and flags.get("TEAM_DERIVED_RETRY") != "1":
         retried = _derived_inbox_retry_subprocess(me, t)
         if retried is not None \
                 and not _mixload(retried.get("degraded")):
@@ -2018,7 +2016,7 @@ def cmd_next(me):
     # 空轮一行、≤40 行）；TEAM_WAKE_BRIEF=full 回滚全文。学习差集
     # 打印/brief_gap 已退役（板行 2705），不再因 BRIEF 版号落后
     # 触发全文，紧凑呈现不读 BRIEF 正本（省一次 REST/轮）。
-    if os.environ.get("TEAM_WAKE_BRIEF") != "full":
+    if flags.get("TEAM_WAKE_BRIEF") != "full":
         _qn = teamlib.quota_numbers(BEGIN_INFO.get("report") or {}, t)
         _cdec, _cerr = pool_contract_deciders(pool_ready)
         _pool_ok, _pool_no = pool_split(
@@ -4701,7 +4699,7 @@ def _doctor_run(checks, name, fn):
 
 
 def _connector_paths(gh_path=None, clone=None):
-    path = gh_path or os.environ.get("CONNECTOR_GH_PATH") or os.path.expanduser(
+    path = gh_path or flags.get("CONNECTOR_GH_PATH") or os.path.expanduser(
         "~/workspace/custom-connectors/custom.github/bin/gh.py")
     source = os.path.join(clone or CLONE, "connector_gh.py")
     return path, source
@@ -4734,7 +4732,7 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
             if os.path.exists(marker):
                 os.remove(marker)
             return "PASS", f"本机连接器 gh.py 已接共享打点（{path}）"
-        if os.environ.get("TEAM_CONNECTOR_AUTO_INSTALL") == "0":
+        if flags.get("TEAM_CONNECTOR_AUTO_INSTALL") == "0":
             return "WARN", (f"本机连接器 gh.py 未接共享打点（自动安装已"
                             f"关闭 TEAM_CONNECTOR_AUTO_INSTALL=0）；"
                             f"安装：{install_cmd}")
@@ -4953,7 +4951,7 @@ def doctor_checks(me):
 
     def c_template():
         body = None
-        path = os.environ.get("TEAM_TASK_BODY_FILE", "")
+        path = flags.get("TEAM_TASK_BODY_FILE")
         if path:
             with open(path, encoding="utf-8", errors="replace") as f:
                 body = f.read()
@@ -4964,7 +4962,7 @@ def doctor_checks(me):
     _doctor_run(checks, "定时任务模板", c_template)
 
     def c_hooks():
-        path = os.environ.get("TEAM_HOOKS_MANIFEST", "")
+        path = flags.get("TEAM_HOOKS_MANIFEST")
         if not path:
             return teamlib.hooks_verdict(None)
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -5252,7 +5250,7 @@ def cmd_stuck(me, as_json=False, strict=False):
     import teamquery
     start = _time.monotonic()
     try:
-        budget = float(os.environ.get("TEAM_STUCK_BUDGET_SEC") or 55)
+        budget = float(flags.get("TEAM_STUCK_BUDGET_SEC") or 55)
     except ValueError:
         budget = 55.0
     budget = max(0.1, budget)
@@ -5612,19 +5610,21 @@ def default_identity():
     """本机身份配置推断（ops#591）：git config --global user.name 须为
     全局配置（不认 cwd 所在仓 local 配置，防在别的仓认错身份）；须为
     bai+数字形状（各机现行配置口径）才认；读不到/形状非法返回
-    ''，调用方响亮报错、不猜身份。TEAM_GIT_USER 可覆盖取数
-    （夹具隔离）。"""
-    got = os.environ.get("TEAM_GIT_USER")
-    if got is None:
-        try:
-            got = subprocess.run(
-                ["git", "config", "--global", "--get", "user.name"],
-                capture_output=True, text=True,
-                timeout=5).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            got = ""
+    ''，调用方响亮报错、不猜身份。"""
+    try:
+        got = subprocess.run(
+            ["git", "config", "--global", "--get", "user.name"],
+            capture_output=True, text=True,
+            timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        got = ""
     got = (got or "").strip()
     return got if re.fullmatch(teamlib.MEMBER_SHAPE, got) else ""
+
+
+def _usage_env(kind):  # 用量上报 env 入口（flags 登记 ops#645）
+    return {"used_pct": flags.get("TEAM_USED_PCT"),
+            "quota_rem": flags.get("TEAM_QUOTA_REM"), "reset_at": flags.get("TEAM_RESET_AT")}[kind]
 
 
 def bai0():
@@ -5638,8 +5638,8 @@ def bai0():
                        ("--reset-at", "reset_at")):
         if kind in _globals:
             REPORT[kind] = _globals[kind].strip()
-        elif os.environ.get("TEAM_" + kind.upper()):
-            REPORT[kind] = os.environ["TEAM_" + kind.upper()].strip()
+        elif _usage_env(kind):
+            REPORT[kind] = _usage_env(kind).strip()
         if not _valid_report(kind, REPORT[kind]):
             want = ("YYYY-MM-DD HH:MM JST 或 unknown" if kind == "reset_at"
                     else "整数或 unknown")
@@ -5669,7 +5669,7 @@ def bai0():
               file=sys.stderr)
         return 2
     if (cmd not in execsnap.READONLY_CMDS and __name__ == "__main__"
-            and os.environ.get(execsnap.SNAPSHOT_ENV) != "1"):
+            and flags.get("TEAM_EXEC_SNAPSHOT") != "1"):
         # 启动自检（ops#511）：过期野副本响亮失败，不许静默跑旧代码；
         # doctor 是诊断入口，改由其版本环报版本差。只在脚本入口判：
         # 模块导入（夹具直调 bai0）不判，判据本身由夹具直测。

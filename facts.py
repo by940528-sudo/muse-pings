@@ -22,6 +22,7 @@ import subprocess
 import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
+import flags  # 开关统一登记入口（ops#645）
 
 JST = timezone(timedelta(hours=9))
 
@@ -581,9 +582,8 @@ BOARD_REPO = "by940528-sudo/muse-pings"
 
 def default_clone_dir():
     """克隆目录缺省：TEAM_CLONE 环境优先，否则本机约定路径。"""
-    return os.environ.get(
-        "TEAM_CLONE",
-        os.path.expanduser("~/workspace/team-pilot/pings-work"))
+    return flags.get("TEAM_CLONE") or os.path.expanduser(
+        "~/workspace/team-pilot/pings-work")
 
 
 def _git(clone, *args, check=True):

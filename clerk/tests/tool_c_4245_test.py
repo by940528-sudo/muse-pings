@@ -137,12 +137,16 @@ class HelpSlimTest(unittest.TestCase):
 
 class DefaultIdentityTest(unittest.TestCase):
     def test_git_identity_shape_gate(self):
-        with mock.patch.dict(os.environ, {"TEAM_GIT_USER": "bai5"}):
-            self.assertEqual(team.default_identity(), "bai5")
-        with mock.patch.dict(os.environ, {"TEAM_GIT_USER": "someone"}):
-            self.assertEqual(team.default_identity(), "")
-        with mock.patch.dict(os.environ, {"TEAM_GIT_USER": ""}):
-            self.assertEqual(team.default_identity(), "")
+        # TEAM_GIT_USER env 覆盖面 D8 无人在用已删（ops#645），
+        # 身份只认 git config --global user.name 形状门。
+        def fake(value):
+            class R: stdout = value + "\n"
+            return lambda cmd, **kw: R()
+        for value, want in (("bai5", "bai5"), ("someone", ""),
+                            ("", "")):
+            with mock.patch.object(team.subprocess, "run",
+                                   fake(value)):
+                self.assertEqual(team.default_identity(), want)
 
 
 class ReadonlyGuardTest(unittest.TestCase):
@@ -206,9 +210,7 @@ class Rework228Test(unittest.TestCase):
         def fake_run(cmd, **kw):
             calls.append(cmd)
             return R()
-        env = {k: v for k, v in os.environ.items()
-               if k != "TEAM_GIT_USER"}
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, {}, clear=True), \
                 mock.patch.object(team.subprocess, "run", fake_run):
             self.assertEqual(team.default_identity(), "bai2")
         self.assertEqual(calls, [["git", "config", "--global",
