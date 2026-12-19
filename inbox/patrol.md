@@ -1,10 +1,10 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 20:09 JST（epoch 1797678550）
+- 生成：2026-12-19 20:10 JST（epoch 1797678616）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 633→637，remaining 4363）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 655→663，remaining 4337）
 - 卡住 1 项（ready_unclaimed×1）
-- GitHub 侧 21 处读不到（unknown 不当干净）
+- GitHub 侧 19 处读不到（unknown 不当干净）
 
 ## 卡住 1 项
 
@@ -13,22 +13,20 @@
 
 ## 读不到（不当干净）
 
-- 15 个 ref 的 GitHub 状态读不到
+- 13 个 ref 的 GitHub 状态读不到
 - https://github.com/by940528-sudo/muse-ops/issues/677：ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/677
 - https://github.com/by940528-sudo/muse-ops/issues/679：ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679
-- ops#656：issues/656 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4810:2D7E52:47B180:559DEA:6B2665EC and timestamp 2026-12-19 11:09:32 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#657：issues/657 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4811:310E38:3C767F:4A6638:6B2665EC and timestamp 2026-12-19 11:09:32 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#658：issues/658 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4812:2D45A5:3D64E8:4B4B56:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#661：issues/661 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4813:2F372A:3856B0:464634:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#662：issues/662 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4815:3ED758:43D871:51C9BA:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#663：issues/663 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4809:2DD4A2:44EB73:52D8D5:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#672：issues/672 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 480E:30D7C3:380777:45F16A:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#673：issues/673 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4814:699D3:3E7237:4C672C:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Ter…（截断）
-- ops#674：issues/674 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4816:3092D8:39D669:47BAA4:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#677：issues/677 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4817:2F07AB:3D456A:4B3B30:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- ops#679：issues/679 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4818:2FF5A1:38C371:46A5DD:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- pings#256：issues/256 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 4819:2D1B80:3AE549:48DC6D:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
-- pings#272：issues/272 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 481A:1AF462:3FF690:4DD7EB:6B2665ED and timestamp 2026-12-19 11:09:33 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
+- ops#656：issues/656 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID EDA7:6A90F:47E613:72FFA8:6B26662B and timestamp 2026-12-19 11:10:35 UTC. For more on scraping GitHub and how it may affect your rights, please review our Ter…（截断）
+- ops#657：issues/657 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID C3D0:206B65:49BE65:74FB88:6B26662B and timestamp 2026-12-19 11:10:35 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
+- ops#658：issues/658 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 5F76:34403F:4709D6:724CC4:6B26662B and timestamp 2026-12-19 11:10:35 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
+- ops#661：issues/661 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 338C:5D6C:489141:7399D9:6B26662B and timestamp 2026-12-19 11:10:35 UTC. For more on scraping GitHub and how it may affect your rights, please review our Term…（截断）
+- ops#662：issues/662 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID B7A1:1A5DE2:47D4C7:732AE4:6B26662B and timestamp 2026-12-19 11:10:35 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
+- ops#663：issues/663 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID EEAF:BDDA9:502AB1:7B65FE:6B26662B and timestamp 2026-12-19 11:10:35 UTC. For more on scraping GitHub and how it may affect your rights, please review our Ter…（截断）
+- ops#672：issues/672 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID FD5E:3E9DA9:487F7F:73CA73:6B26662B and timestamp 2026-12-19 11:10:35 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
+- ops#673：issues/673 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID F7FA:33A5A6:4703CF:726843:6B26662C and timestamp 2026-12-19 11:10:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
+- ops#674：issues/674 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 531C:1A7CA7:49131E:746B35:6B26662C and timestamp 2026-12-19 11:10:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
+- pings#256：issues/256 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 28A7:1DC205:478DCA:72D079:6B26662C and timestamp 2026-12-19 11:10:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
+- pings#272：issues/272 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 9113:2FF024:47E871:73073D:6B26662C and timestamp 2026-12-19 11:10:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）
 - 跨仓快照失败的仓：['muse-ops', 'muse-trpg', 'muse-btc', 'muse-exp', 'muse-math', 'muse-pings']
 - muse-btc：RuntimeError: XRepoSource GET issues?state=open&per_page=100&sort=updated -> 403
 - muse-exp：RuntimeError: XRepoSource GET issues?state=open&per_page=100&sort=updated -> 403
