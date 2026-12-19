@@ -571,7 +571,7 @@ def _iso_epoch(s):
         return None
 
 
-def _closed_issue_findings(snap, now, xrepo, gh_by_ref):
+def _closed_issue_findings(snap, now, xrepo, gh_by_ref, ages=None):
     """反向僵尸（by940528-sudo/muse-ops#537 板行 3830，bai0
     裁定）：issue 已 closed、名下仍有 open 实质行（ready/doing
     均算，不限 kind）-> 一单一一条 closed_issue_open_rows
@@ -618,27 +618,26 @@ def _closed_issue_findings(snap, now, xrepo, gh_by_ref):
                                               "closed_at": None})
                 cur["title"] = cur["title"] or \
                     (st.get("title") or "").strip()
-                cur["closed_at"] = cur["closed_at"] or \
-                    _iso_epoch(st.get("closed_at"))
+                cur["closed_at"] = cur["closed_at"] or _iso_epoch(st.get("closed_at"))
     if not closed:
         return []
     open_by_ref = {}
     for r in snap["all_rows"]:
         if r.get("virtual") or r["state"] not in ("ready", "doing"):
             continue
-        if (teamlib.is_patrol_row(r) or teamlib.is_cancelled(r)
-                or teamlib.is_silence_row(r)):
+        if teamlib.is_patrol_row(r) or teamlib.is_cancelled(r) or teamlib.is_silence_row(r):
             continue
         ref = teamlib.normalize_ref(r.get("ref") or "")
         if ref in closed:
+            # 证据锚 follow-up 行（ops#667）不算反向僵尸实质行，停滞按龄报；同单另有实质行照常报。
+            if teamlib.is_evidence_anchor_row(r, closed[ref]["closed_at"], (ages or {}).get(r["id"])):
+                continue
             open_by_ref.setdefault(ref, []).append(r)
     findings = []
     for ref in sorted(open_by_ref):
         rows = sorted(open_by_ref[ref], key=lambda r: r["id"])
         info = closed[ref]
-        if _patrol_cooled(snap["all_rows"],
-                          teamlib.CLOSED_ISSUE_SRC_PREFIX + ref, now,
-                          basis_epoch=info["closed_at"]):
+        if _patrol_cooled(snap["all_rows"], teamlib.CLOSED_ISSUE_SRC_PREFIX + ref, now, basis_epoch=info["closed_at"]):
             continue
         ids = [r["id"] for r in rows]
         findings.append({
@@ -926,7 +925,7 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
     findings = board_findings(index, rows, stamp_epochs, now, ages)
     # 反向僵尸先算（ops#537）：同单 open 行的 board_gh_conflict 逐行报与
     # stale_unblocked/ready_unclaimed 行级报都由按单收尾行承接，不双报叠行。
-    closed_findings = _closed_issue_findings(snap, now, xrepo, gh_by_ref)
+    closed_findings = _closed_issue_findings(snap, now, xrepo, gh_by_ref, ages=ages)
     closed_refs = {f["ref"] for f in closed_findings}
     closed_row_ids = {i for f in closed_findings for i in f["row_ids"]}
     findings = [f for f in findings if not (
@@ -972,20 +971,20 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
             st = gh_by_ref.get(ref)
             if st is None:
                 continue
-            if teamlib.normalize_ref(ref) in closed_refs \
-                    and not st.get("merged"):
+            if teamlib.normalize_ref(ref) in closed_refs and not st.get("merged"):
                 continue  # 已关单 open 行归反向僵尸按单收尾
             if st.get("merged") or st.get("state") == "closed":
+                closed_epoch = _iso_epoch(st.get("closed_at"))
+                # 证据锚 follow-up 行（ops#667，实证 4682）不报打架，停滞按龄报；真忘收口照报。
+                if teamlib.is_evidence_anchor_row(r, closed_epoch, (ages or {}).get(r["id"])):
+                    continue
                 findings.append({
                     "category": "board_gh_conflict",
                     "row_id": r["id"],
                     "owner": r["owner"], "ref": ref,
-                    "waiting_on": f"{ref} 已"
-                                  f"{'合入' if st.get('merged') else '关闭'}"
-                                  f"但行 #{r['id']} 未 done",
-                    "since": None,
-                    "action": "核行去向：活已完则 done 收口；改目标"
-                              "续做则更新行标题与 ref"})
+                    "waiting_on": f"{ref} 已{'合入' if st.get('merged') else '关闭'}但行 #{r['id']} 未 done",
+                    "since": closed_epoch,
+                    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"})
     findings.extend(closed_findings)
     findings.extend(_held_only_findings(snap, now, xrepo))
     stale_entities, stale_unknown = _stale_entity_findings(

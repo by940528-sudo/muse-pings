@@ -1,27 +1,36 @@
 {
  "schema": 1,
- "generated_at": 1797669269,
- "generated_jst": "2026-12-19 17:34",
+ "generated_at": 1797670662,
+ "generated_jst": "2026-12-19 17:57",
  "wake": true,
  "reasons": [
-  "卡住 2 项（board_gh_conflict×2）"
+  "卡住 3 项（board_gh_conflict×1、ready_unclaimed×2）"
  ],
- "hash": "0ea5aa058c0c9631",
- "count": 2,
+ "hash": "10a6742aa785ed22",
+ "count": 3,
  "findings": [
   {
-   "category": "board_gh_conflict",
-   "row_id": 4682,
-   "owner": "bai9",
-   "ref": "pings#257",
-   "waiting_on": "pings#257 已合入但行 #4682 未 done",
-   "since": null,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+   "category": "ready_unclaimed",
+   "row_id": 4568,
+   "owner": "pool",
+   "ref": "ops#654",
+   "waiting_on": "池中无人认领",
+   "since": 1797655481,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 4569,
+   "owner": "pool",
+   "ref": "ops#655",
+   "waiting_on": "池中无人认领",
+   "since": 1797655490,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
   },
   {
    "category": "board_gh_conflict",
    "row_id": 4725,
-   "owner": "pool",
+   "owner": "bai9",
    "ref": "pings#209",
    "waiting_on": "pings#209 已合入但行 #4725 未 done",
    "since": null,
@@ -34,18 +43,25 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 28.4
+  "elapsed_sec": 39.8
  },
  "error": null,
  "rest": {
-  "delta": 32,
-  "used_before": 1041,
-  "used_after": 1073,
-  "remaining_after": 3927,
+  "delta": 48,
+  "used_before": 2498,
+  "used_after": 2546,
+  "remaining_after": 2454,
   "reset": 1797671199
  },
  "whole_skip": {
   "members": {
+   "bai6": {
+    "count_24h": 3,
+    "last_epoch": 1797669616,
+    "last_gap_min": 28.5,
+    "last_multiple": 2,
+    "last_interval_min": 15
+   },
    "bai8": {
     "count_24h": 3,
     "last_epoch": 1797665087,
