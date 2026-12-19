@@ -2743,9 +2743,9 @@ class AddEvidenceAnchor4688Test(unittest.TestCase):
             self.assertNotIn("ref_anchor", meta)
             self.assertIn("--evidence-anchor", out.getvalue())
             self.assertIn("--evidence-anchor",
-                          team._COMMAND_USAGE["add"])
+                          team.COMMANDS["add"].usage)
             self.assertIn("--evidence-anchor",
-                          team._COMMAND_FLAGS["add"][1])
+                          team.COMMANDS["add"].bool_flags)
         finally:
             team.begin, team.transact_rows = orig
 
@@ -2759,11 +2759,11 @@ class CliGuard3848Test(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(err):
-            rc, args, globals_ = team._cli_guard(argv)
+            rc, args, globals_ = team.COMMANDS.cli_guard(argv)
         return rc, args, globals_, out.getvalue(), err.getvalue()
 
     def test_help_every_command_zero_side_effect(self):
-        for cmd in sorted(team._COMMAND_FLAGS):
+        for cmd in team.COMMANDS.names():
             if cmd.startswith("_"):
                 continue
             for flag in ("--help", "-h"):
@@ -2784,7 +2784,7 @@ class CliGuard3848Test(unittest.TestCase):
         self.assertIn("usage: team add", out)
 
     def test_unknown_flag_refused_every_command(self):
-        for cmd in sorted(team._COMMAND_FLAGS):
+        for cmd in team.COMMANDS.names():
             rc, _a, _g, _o, err = self.guard(
                 [cmd, "--bogus-flag", "--as", "bai10"])
             self.assertEqual(rc, 2, cmd)
@@ -2858,6 +2858,12 @@ class CliGuard3848Test(unittest.TestCase):
     #     消费的 flag 字面量同样判无法分类。
 
     @staticmethod
+    def _registry_flags():
+        return {c: (team.COMMANDS[c].value_flags,
+                    team.COMMANDS[c].bool_flags)
+                for c in team.COMMANDS.names()}
+
+    @staticmethod
     def _parser_flags():
         """返回 ({cmd: (值flag集, boolflag集)}, [无法分类说明])。"""
         flag_re = re.compile(r"^--[a-z][a-z0-9-]*$")
@@ -2869,12 +2875,20 @@ class CliGuard3848Test(unittest.TestCase):
 
         with open(os.path.join(ROOT, "team"), encoding="utf-8") as fh:
             tree = ast.parse(fh.read())
-        bai0 = next(n for n in tree.body
-                    if isinstance(n, ast.FunctionDef) and n.name == "bai0")
+        # 注册表化后解析器住各命令 mutator（_run_*），命令名与
+        # mutator 的对应只认注册表声明，不按命名猜。
+        funcs = {n.name: n for n in tree.body
+                 if isinstance(n, ast.FunctionDef)}
+        branches = {}
+        for cmd in team.COMMANDS.names():
+            mut = team.COMMANDS[cmd].mutator.__name__
+            branches[cmd] = funcs[mut].body
         parent = {}
-        for node in ast.walk(bai0):
-            for child in ast.iter_child_nodes(node):
-                parent[child] = node
+        for body in branches.values():
+            for stmt in body:
+                for node in ast.walk(stmt):
+                    for child in ast.iter_child_nodes(node):
+                        parent[child] = node
 
         def enclosing_if(node):
             cur = node
@@ -2899,18 +2913,6 @@ class CliGuard3848Test(unittest.TestCase):
         def body_returns(if_node):
             return any(isinstance(n, ast.Return)
                        for stmt in if_node.body for n in ast.walk(stmt))
-
-        branches = {}
-        for node in ast.walk(bai0):
-            if (isinstance(node, ast.If)
-                    and isinstance(node.test, ast.Compare)
-                    and len(node.test.ops) == 1
-                    and isinstance(node.test.ops[0], ast.Eq)
-                    and isinstance(node.test.left, ast.Name)
-                    and node.test.left.id == "cmd"
-                    and isinstance(node.test.comparators[0], ast.Constant)
-                    and isinstance(node.test.comparators[0].value, str)):
-                branches[node.test.comparators[0].value] = node.body
 
         result, problems = {}, []
         for cmd, body in branches.items():
@@ -3009,10 +3011,10 @@ class CliGuard3848Test(unittest.TestCase):
         out = []
         for cmd in sorted(set(parser) | set(registry)):
             if cmd not in parser:
-                out.append(f"{cmd}: 登记表有、bai0() 无此子命令分支")
+                out.append(f"{cmd}: 登记表有、无此子命令 mutator")
                 continue
             if cmd not in registry:
-                out.append(f"{cmd}: bai0() 有此子命令分支、登记表无")
+                out.append(f"{cmd}: 有此子命令 mutator、登记表无")
                 continue
             p_val, p_bool = parser[cmd]
             r_val, r_bool = (set(registry[cmd][0]),
@@ -3034,20 +3036,20 @@ class CliGuard3848Test(unittest.TestCase):
         parser, problems = self._parser_flags()
         self.assertEqual(problems, [])
         self.assertEqual(
-            self._flag_mismatches(parser, team._COMMAND_FLAGS), [])
+            self._flag_mismatches(parser, self._registry_flags()), [])
         # usage 覆盖：非内部子命令都要有 usage 行，usage 不许有
         # 登记表外命令（--help 打印面与 guard 拒收面同口径）。
         self.assertEqual(
-            {c for c in team._COMMAND_FLAGS if not c.startswith("_")},
-            set(team._COMMAND_USAGE))
+            set(team.COMMANDS.public_names()),
+            {c for c in team.COMMANDS.names()
+             if team.COMMANDS[c].usage})
 
     def test_flag_mismatch_detector_catches_drift(self):
         # 检查器自检：故意删登记一项 / 解析器多一项都必须报出，
         # 防检查器本身写空转（ops#564 验收的删登记变红同口径）。
         parser, problems = self._parser_flags()
         self.assertEqual(problems, [])
-        registry = {c: (tuple(v), tuple(b))
-                    for c, (v, b) in team._COMMAND_FLAGS.items()}
+        registry = self._registry_flags()
         registry["add"] = (tuple(f for f in registry["add"][0]
                                  if f != "--hold"), registry["add"][1])
         mismatches = self._flag_mismatches(parser, registry)
@@ -3056,7 +3058,7 @@ class CliGuard3848Test(unittest.TestCase):
         parser2 = dict(parser)
         parser2["add"] = (parser["add"][0] | {"--bogus-new"},
                           parser["add"][1])
-        mismatches = self._flag_mismatches(parser2, team._COMMAND_FLAGS)
+        mismatches = self._flag_mismatches(parser2, self._registry_flags())
         self.assertTrue(any("--bogus-new" in m for m in mismatches),
                         mismatches)
 
@@ -3072,7 +3074,7 @@ class CliGuard3848Test(unittest.TestCase):
                                 "夜间窗未到，bai1 恢复",
                                 "--ref", "ops#564"])
         self.assertEqual(globals_["as"], "bai2")
-        self.assertIn("--hold", team._COMMAND_USAGE["add"])
+        self.assertIn("--hold", team.COMMANDS["add"].usage)
         rc, _a, _g, _o, err = self.guard(["add", "标题", "--hold"])
         self.assertEqual(rc, 2)
         self.assertIn("缺值", err)

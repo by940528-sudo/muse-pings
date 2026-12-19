@@ -2,7 +2,7 @@
 """rules.predicates — 判据单点（ops#653 文员拆解：判据入 rules）。
 
 纯判读层：动作判据、行与事件谓词、常量与正则。文本事实解析单点在
-facts；输入规范化事实、输出判定，不产动作、不写任何东西；动作在
+facts（查询面 gh.entity 同引）；输入规范化事实、输出判定，不产动作、不写任何东西；动作在
 reconciler 各类，关单判据在 rules.close。
 """
 
@@ -22,8 +22,7 @@ from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
     parse_rework_done, parse_signer, parse_verdict, _INLINE_CODE_RE,
 )
 import bookkeep  # noqa: E402
-import ghsource  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
 
 
 PREFIX = "[clerk]"
@@ -390,7 +389,7 @@ def _silence_threshold(st, name=None):
 
 
 def _branch_pushed_from_xrepo(ev):
-    """跨仓快照 PR 头 -> {分支名: 最新头时刻 epoch}。xrepos 快照
+    """跨仓快照 PR 头 -> {分支名: 最新头时刻 epoch}。gh.xrepo 快照
     pr_heads/pr_checks 带 head_branch＋ts（by940528-sudo/muse-ops
     #309）；无开放 PR 的分支不在面内，判读记 unknown 不送池。"""
     out = {}
@@ -467,10 +466,10 @@ BOOKKEEP_PER_RUN = 10  # 单轮状态块维护上限：存量补块分轮消化�
 
 # ---------- 第 4 步：跨仓对账（M7，2026-12-11） ----------
 
-XREPO_REPOS = xrepos.XREPO_REPOS  # 派生自仓注册表（teamlib.REPO_REGISTRY）：对账范围全仓（见 reconcile_xrepo）
+XREPO_REPOS = gh.XREPO_REPOS  # 派生自仓注册表（teamlib.REPO_REGISTRY）：对账范围全仓（见 reconcile_xrepo）
 
 
-_xrepo_linked = ghsource.linked_issue_numbers  # 唯一正本，不另立解析
+_xrepo_linked = gh.linked_issue_numbers  # 唯一正本，不另立解析
 
 
 def _xrepo_expected_reviewer(ref_rows, author):

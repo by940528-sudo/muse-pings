@@ -270,7 +270,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
 class ArchiveRemote:
     """替身远端（归档同窗）：path -> [text, sha]。batch_write
     按 expect_shas 核对现行 sha，任一不符回 409 零写入（同
-    team_transport.batch_commit 基树核对口径）；put 既有文件无
+    transport.batch_commit 基树核对口径）；put 既有文件无
     sha 回 422、sha 不符回 409，delete sha 不符回 409（同
     GitHub Contents 口径）。"""
 

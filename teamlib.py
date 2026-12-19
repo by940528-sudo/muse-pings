@@ -2174,7 +2174,7 @@ def rate_limit_verdict(signal=None, core=None, now=None):
     """GitHub 配额一句话判据（唯一实现，纯函数）。
 
     signal＝最近一次响应事实 {status, retry_after_sec, remaining,
-    reset_at, message, at}（team_transport 只捕获事实不判读）；
+    reset_at, message, at}（gh.transport 只捕获事实不判读）；
     core＝/rate_limit 的 core 池读数 {remaining, limit, reset_at}
     或戳内 quota_rem 归一形状。分类口径（GitHub 官方判读序）：
     remaining=0 是 core（一级）耗尽；403/429 带 retry-after 或
@@ -2274,7 +2274,7 @@ def quota_label_lines(meta):
 def pr_ready_verdict(facts, chain=None, now=None):
     """PR 就绪一句话判据（唯一实现，纯函数）。
 
-    facts＝ghread.pr_readiness_facts 现查形状（state/merged_at/
+    facts＝gh.pr_readiness_facts 现查形状（state/merged_at/
     draft/mergeable_state/mergeable/checks/checks_error/
     head_sha/base_ref/ref）；chain＝derive.verdict_chain 结论
     （verdict 链判据只在 derive，此处只转述 missing，不另写）。

@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import bookkeep  # noqa: E402
-import ghsource  # noqa: E402
+import gh  # noqa: E402
 import reconciler as clerk_mod  # noqa: E402
 from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
@@ -238,7 +238,7 @@ class ReworkB1StatusBlockTest(unittest.TestCase):
         self.assertTrue(out.startswith("代次：2"))
         # 机读行解析与关联单口径同认此形态（判据统一）
         self.assertEqual(clerk_mod.parse_machine_line(body)["author"], "bai6")
-        self.assertEqual(ghsource.linked_issue_numbers(body), [])
+        self.assertEqual(gh.linked_issue_numbers(body), [])
 
     def test_block_variants_recognized(self):
         for body, ids in [

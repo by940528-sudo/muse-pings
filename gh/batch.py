@@ -1,79 +1,18 @@
 #!/usr/bin/env python3
-"""ghclient — Git Data 批量提交单点（by940528-sudo/muse-ops#487 子单 C）。
+"""gh.batch — Git Data 批量提交单实现（by940528-sudo/muse-ops#649）。
 
-为什么存在：by940528-sudo/muse-ops#479 裁定 REST 打点全覆盖。
-现行打点收口在 team_transport._request（by940528-sudo/muse-ops#437
-行 A：按方法＋路由模板＋仓分桶计数，戳增量 rest_delta 捎带）；
-成员脚本若自拼 REST 绕过收口，调用就不入账（2026-12-15 01:10
-对账残差 4,167 次/小时即源于此）。REST 入口单点在 team_transport（ops#609 R1）：成员脚本调 REST
-直接用 team_transport.call_api/call_root 登记接口，本文件旧
-call_api/call_root 别名与裸 REST CLI 形态已删（无仓内活消费者，
-逐件日志见 ops#609 交件帖）；本文件只留 batch_commit 这一
-Git Data 组合实现，逐次调用经注入 api 或缺省 transport 收口
-入账恰一次，本文件自身不另记（EXP-0001/0004）。
-
-接口：
-  batch_commit(repo, branch, files, message, base_branch=None,
-               expect_shas=None)
-      Git Data 批量提交：一棵树一次提交多文件。files 为
-      {仓内路径: 文本内容}，值为 None 表示删该文件；值也可为
-      {"content": 文本或 None, "mode": "100644"|"100755"}
-      显式指定 mode。未显式给 mode 时保留基树既有 mode
-      （更新现存可执行文件不静默剥 100755；基树无此路径的
-      新文件缺省 100644）——为此多一次 GET git/trees 读基树，
-      同样逐次入账；基树递归读回 truncated 且有文件未显式
-      给 mode 时拒绝执行（不猜 mode），请逐文件显式给 mode。
-      流程读 ref→读 commit→读基树→POST git/trees→
-      POST git/commits→更新/新建 ref，逐次调用逐次入账。
-      parents 可选额外父提交 sha 列表（双亲 merge commit）；
-      files 值也可为 {"blob_sha": 已上传 blob sha, "mode": …}
-      （大文件/二进制先经 git/blobs 上传再引用，connector_gh
-      push 一行命令即此路）；api 可注入 (method,repo,path,body)
-      ->(status,data) 传输（缺省 team_transport 收口），
-      connector_gh 注入连接器通道共用本实现、不另拼一份。
-      expect_shas 可选 {路径: snapshot blob sha}（板行 3364，
-      出处 muse-pings#162 bai8 复核另单）：备料时记下的基底
-      快照，写入前对基树逐项核对，任一不符（备料后被并发
-      改过／已不在／基树 truncated 读不到）抛 GhError 409
-      且零写入，错误带每项 path 与期望/实际 sha，调用方重读
-      合并后重试——否则以旧克隆内容整批覆盖可吞并发更新，
-      调用内 ref 非 force 只护调用窗、护不住备料到调用之间。
-      期望值为 None 表示备料时该路径不存在（新建文件防撞
-      并发新建）；但基树 truncated 且期望路径未在读回列表
-      出现时，「读不到」与「确实不存在」不可区分，不论期望
-      sha 或 None 一律判不符 fail-closed（路径已读回且相符
-      才放行）；路径现为 tree/commit 等非 blob 条目同样判
-      不符，不读作不存在。核对与落盘的原子性靠 ref 更新
-      force=False：
-      核对后分支头再动，PATCH 必撞非快进拒绝抛错，不带旧
-      核对落盘。本函数本就读基树保 mode，核对零新增 REST。
-      不传 expect_shas 时行为与旧版完全一致（向后兼容）。
-      新树与基树相同（内容已在位）且分支已存在则停在 trees
-      步、不建空提交，重跑幂等（EXP-0013）。branch 不存在且
-      给了 base_branch 时以 base_branch 为基新建分支。
-      返回 {"changed": bool, "commit": sha, "tree": sha,
-      "branch": 名}；changed 指分支 ref 新建或 commit 移动
-      （新建分支即使新树同基树、commit 未动也为 True，
-      因 ref 确已创建）。任一步非预期状态抛 GhError
-      （带 status 与响应），不静默跳过。
-
-命令行（stdout 纯 JSON 可直接管道解析，HTTP 状态出 stderr；
-日常读单/评论/发评论/推分支正路是 gh.py 一行命令
-（connector_gh issue/pr/comments/comment/push），裸 REST 走
-gh.py 底层形态或 team_transport 登记接口，本 CLI 只留 batch）：
-  python3 ghclient.py batch <清单.json>
-      清单：{"repo": "...", "branch": "...", "message": "...",
-             "base_branch": "..."(可选),
-             "expect_shas": {"路径": "snapshot blob sha" 或 null}
-                            (可选，语义同上),
-             "files": {"路径": "内容" 或 null 或
-                        {"content": "内容", "mode": "100755"}}}
-认证与 team 同口径：TEAM_AUTH 环境变量（见 team_transport 文件头）。
+batch_commit(repo, branch, files, message, base_branch=None,
+expect_shas=None, parents=(), api=None)：一棵树一次提交多文件，
+files {路径: 文本|None(删)|{"content"/"blob_sha", "mode"}}；
+未显式 mode 保留基树 mode；expect_shas 基树核对不符抛
+GhError 409 零写入；新树同基树不建空提交（幂等重入）。
+逐次调用经 gh.transport 收口入账恰一次。返回
+{changed, commit, tree, branch}，任一步非预期抛 GhError。
 """
 import json
 import sys
 
-import team_transport as _transport
+from . import transport
 
 
 class GhError(RuntimeError):
@@ -153,7 +92,7 @@ def batch_commit(repo, branch, files, message, base_branch=None,
     parents = list(parents or ())
     if any(not isinstance(p, str) or not p for p in parents):
         raise ValueError("batch_commit: parents 须为非空 sha 文本列表")
-    api = api or _transport.call_api
+    api = api or transport.call_api
     creating = False
     status, data = api("GET", repo, f"git/ref/heads/{branch}")
     if status == 404 and base_branch:
@@ -247,9 +186,9 @@ def batch_commit(repo, branch, files, message, base_branch=None,
 
 
 def _usage_error(msg):
-    print(f"ghclient: {msg}", file=sys.stderr)
-    print("用法见文件头：ghclient.py batch <清单.json>"
-          "（裸 REST 走 gh.py 底层形态/team_transport 登记接口）",
+    print(f"gh.batch: {msg}", file=sys.stderr)
+    print("用法见文件头：python3 -m gh.batch batch <清单.json>"
+          "（裸 REST 走 gh.py 底层形态/gh 登记接口）",
           file=sys.stderr)
     return 2
 
