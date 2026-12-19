@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797678178,
- "generated_jst": "2026-12-19 20:02",
+ "generated_at": 1797678303,
+ "generated_jst": "2026-12-19 20:05",
  "wake": true,
  "reasons": [
   "卡住 2 项（ready_unclaimed×2）",
-  "GitHub 侧 2 处读不到（unknown 不当干净）"
+  "GitHub 侧 20 处读不到（unknown 不当干净）"
  ],
- "hash": "77cb2414c8ae1dd6",
+ "hash": "bfcf3ee99bf886b6",
  "count": 2,
  "findings": [
   {
@@ -24,8 +24,8 @@
    "row_id": 4808,
    "owner": "pool",
    "ref": "ops#674",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai4、bai5、bai6、bai8、bai11、bai12、bai13）",
-   "since": 1797678123,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai4、bai5、bai6、bai11、bai12、bai13）",
+   "since": 1797678270,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
@@ -33,21 +33,49 @@
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
+  "xrepo_error_repos": [
+   "muse-ops",
+   "muse-trpg",
+   "muse-btc",
+   "muse-exp",
+   "muse-math",
+   "muse-pings"
+  ],
+  "xrepo_errors": {
+   "muse-ops": "RuntimeError: XRepoSource GET issues?state=open&per_page=100&sort=updated -> 403",
+   "muse-trpg": "RuntimeError: XRepoSource GET issues?state=open&per_page=100&sort=updated -> 403",
+   "muse-btc": "RuntimeError: XRepoSource GET issues?state=open&per_page=100&sort=updated -> 403",
+   "muse-exp": "RuntimeError: XRepoSource GET issues?state=open&per_page=100&sort=updated -> 403",
+   "muse-math": "RuntimeError: XRepoSource GET issues?state=open&per_page=100&sort=updated -> 403",
+   "muse-pings": "RuntimeError: XRepoSource GET issues?state=open&per_page=100&sort=updated -> 403"
+  },
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 35.9,
+  "elapsed_sec": 17.9,
   "gh_unknown_detail": {
    "https://github.com/by940528-sudo/muse-ops/issues/677": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/677",
-   "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679"
+   "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679",
+   "ops#656": "issues/656 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8426:1C6F46:1785916:4375B97:6B2664F0 and timestamp 2026-12-19 11:05:20 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
+   "ops#657": "issues/657 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8427:152D90:188607C:4691009:6B2664F0 and timestamp 2026-12-19 11:05:20 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
+   "ops#658": "issues/658 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8428:75D48:174C9A0:42D64F1:6B2664F0 and timestamp 2026-12-19 11:05:20 UTC. For more on scraping GitHub and how it may affect your rights, please review our T…（截断）",
+   "ops#661": "issues/661 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8429:2C2A6D:17B44D0:43B9E6B:6B2664F0 and timestamp 2026-12-19 11:05:20 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
+   "ops#662": "issues/662 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842A:3B4782:172F6D9:42611B6:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
+   "ops#663": "issues/663 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842B:B4251:17DE7ED:4468B9D:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our T…（截断）",
+   "ops#672": "issues/672 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842C:3D9D1:18D135E:472CEFD:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our T…（截断）",
+   "ops#673": "issues/673 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842D:11B975:172F56D:425E85C:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
+   "ops#674": "issues/674 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8432:377D05:18A297B:4692CDD:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
+   "pings#256": "issues/256 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8433:3AE509:16D1385:417E583:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
+   "pings#263": "issues/263 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842E:3F62BD:1888B50:4661AB7:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
+   "pings#272": "issues/272 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842F:2C1239:163E8AF:3FB1FAB:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）"
   },
-  "gh_unknown_refs": 2
+  "gh_unknown_refs": 14
  },
  "error": null,
  "rest": {
-  "delta": 224,
-  "used_before": 2604,
-  "used_after": 2828,
-  "remaining_after": 2172,
+  "delta": 155,
+  "used_before": 3211,
+  "used_after": 3366,
+  "remaining_after": 1634,
   "reset": 1797678411
  },
  "whole_skip": {
