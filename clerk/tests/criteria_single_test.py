@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import derive  # noqa: E402
 import facts  # noqa: E402
 import teamlib  # noqa: E402
-import clerk_predicates  # noqa: E402
+from rules import predicates  # noqa: E402
 import ghsource  # noqa: E402
 
 # 判据类 -> 登记单点（文件相对仓根）。新增判据先登记 spec 清单 §3，
@@ -31,11 +31,12 @@ SINGLE_POINTS = {
     "second_review_obligation": "derive.py",  # 第二审选义务
     "close_rule": "rules/close.py",          # 关单单函数（待关判据/work 阻断/PR 维度同源，ops#639）
     "review_excluded": "derive.py",          # 评审涉事排除名单
+    "merge_row_excluded": "derive.py",       # 派生 excluded 并入行 meta 名单
     "presentation_allows": "teamlib.py",     # 定向呈现范围
     "confirm_review_block": "teamlib.py",    # 确认复核身份约束
     "claimable_pool": "teamlib.py",          # 池可认领判据（R6 归位）
     "world_inbox_full": "inbox.py",          # 收件箱判读面（R6 下沉）
-    "build_shadow": "inbox.py",              # world 纯判读核心（R6 下沉）
+    "build_world": "inbox.py",              # world 纯判读核心（R6 下沉）
     "parse_contract": "inbox.py",            # 合同机读头解析（R6 下沉）
     "row_excluded": "teamlib.py",            # 板行机读排除名单读法
     "lease_verdict": "teamlib.py",           # 板行租约/fencing
@@ -45,7 +46,7 @@ SINGLE_POINTS = {
     "is_norow_check_row": "teamlib.py",      # 行同种检测：无板行检出行
     "human_done_entries_from_meta": "teamlib.py",  # human 落痕解析
     # 文员动作判据（ops#612 R4）：文本事实解析单点 facts，
-    # 动作判读单点 clerk_predicates，跨仓关联提取单点 ghsource
+    # 动作判读单点 rules.predicates，跨仓关联提取单点 ghsource
     "clean_body": "facts.py",
     "find_command": "facts.py",
     "parse_verdict": "facts.py",
@@ -54,13 +55,14 @@ SINGLE_POINTS = {
     "parse_signer": "facts.py",
     "parse_block_line": "facts.py",
     "cross_ref_lint": "facts.py",
-    "parse_done_human": "clerk/clerk_predicates.py",
-    "done_human_authorized": "clerk/clerk_predicates.py",
-    "parse_acceptor_name": "clerk/clerk_predicates.py",
-    "src_issue_number": "clerk/clerk_predicates.py",
+    "parse_done_human": "rules/scans.py",
+    "done_human_authorized": "rules/scans.py",
+    "parse_acceptor_name": "rules/scans.py",
+    "src_issue_number": "rules/scans.py",
     # 呈现层纯呈现（ops#613 R5）：stuck/load 判读单点 teamgraph，
     # 新鲜度/配额呈现拼装单点 teamlib
     "stuck_findings": "teamgraph.py",
+    "substantive_activity_at": "boardactivity.py",  # 实质板面活动判据（ops#650）
     "board_findings": "teamgraph.py",
     "load_assignable": "teamgraph.py",
     "freshness_line": "teamlib.py",
@@ -240,35 +242,35 @@ class ClerkCriteriaBehaviorTest(unittest.TestCase):
 
     def test_done_human_parse_and_authorization(self):
         self.assertEqual(
-            clerk_predicates.parse_done_human("human:亲读 ｜ 备注", "bai7"),
+            predicates.parse_done_human("human:亲读 ｜ 备注", "bai7"),
             ("bai7", "亲读"))
         self.assertEqual(
-            clerk_predicates.parse_done_human("human:user:亲读", "bai0"),
+            predicates.parse_done_human("human:user:亲读", "bai0"),
             ("user", "亲读"))
         self.assertIsNone(
-            clerk_predicates.parse_done_human("亲读", "bai7"))
+            predicates.parse_done_human("亲读", "bai7"))
         self.assertEqual(
-            clerk_predicates.parse_done_human("human:｜x", "bai7"),
+            predicates.parse_done_human("human:｜x", "bai7"),
             ("bai7", ""))
-        self.assertTrue(clerk_predicates.done_human_authorized(
+        self.assertTrue(predicates.done_human_authorized(
             "user", "bai0"))
-        self.assertFalse(clerk_predicates.done_human_authorized(
+        self.assertFalse(predicates.done_human_authorized(
             "user", "bai7"))
-        self.assertTrue(clerk_predicates.user_mention_item("1001:bai3"))
-        self.assertFalse(clerk_predicates.user_mention_item("亲读"))
+        self.assertTrue(predicates.user_mention_item("1001:bai3"))
+        self.assertFalse(predicates.user_mention_item("亲读"))
 
     def test_acceptor_and_src_number(self):
-        self.assertEqual(clerk_predicates.parse_acceptor_name(
+        self.assertEqual(predicates.parse_acceptor_name(
             "验收人：bai3。池审", "bai1"), "bai3")
-        self.assertEqual(clerk_predicates.parse_acceptor_name(
+        self.assertEqual(predicates.parse_acceptor_name(
             "验收人：pool", "bai1"), "池内认领者")
-        self.assertEqual(clerk_predicates.parse_acceptor_name(
+        self.assertEqual(predicates.parse_acceptor_name(
             "无声明", "bai1"), "bai1")
-        self.assertEqual(clerk_predicates.src_issue_number(
+        self.assertEqual(predicates.src_issue_number(
             "ops-issue-norow-612", "ops-issue-norow-"), 612)
-        self.assertIsNone(clerk_predicates.src_issue_number(
+        self.assertIsNone(predicates.src_issue_number(
             "ops-issue-norow-612x", "ops-issue-norow-"))
-        self.assertEqual(clerk_predicates.src_issue_number(
+        self.assertEqual(predicates.src_issue_number(
             "origin-check:muse-ops#612", "origin-check:muse-ops#"), 612)
 
     def test_text_parse_single_point_behavior(self):

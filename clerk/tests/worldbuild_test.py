@@ -65,14 +65,14 @@ class ContractParseTest(unittest.TestCase):
 
 class ShadowBuildTest(unittest.TestCase):
     def test_fileset_shape(self):
-        files, result, digest = inbox.build_shadow(snapshot(), NOW)
+        files, result, digest = inbox.build_world(snapshot(), NOW)
         self.assertIn("world.json", files)
         self.assertIn("inbox/pool.json", files)
         self.assertIn("inbox/relay.json", files)
         self.assertIn("metrics/latency.json", files)
         world = json.loads(files["world.json"])
-        self.assertEqual(world["shadow"]["mode"], "shadow")
-        self.assertIn("shadow_state", world)
+        self.assertEqual(world["derive"]["mode"], "derive")
+        self.assertIn("derive_state", world)
         self.assertTrue(digest)
 
     def test_pool_row_becomes_pool_obligation(self):
@@ -81,27 +81,27 @@ class ShadowBuildTest(unittest.TestCase):
             "blocked_by": [], "lease_until": 0, "gen": 1,
             "ref": "ops#294", "title": "影子", "updated": NOW - 3600,
             "branch": "", "wo": ""}])
-        files, result, _ = inbox.build_shadow(snap, NOW)
+        files, result, _ = inbox.build_world(snap, NOW)
         pool = json.loads(files["inbox/pool.json"])["obligations"]
         self.assertEqual(len(pool), 1)
         self.assertEqual(pool[0]["kind"], "work")
 
     def test_hash_ignores_latency_and_generated(self):
-        _, _, d1 = inbox.build_shadow(
+        _, _, d1 = inbox.build_world(
             snapshot(), NOW,
             latency_samples=[{"event": "schedule", "delay_s": 5}])
-        _, _, d2 = inbox.build_shadow(
+        _, _, d2 = inbox.build_world(
             snapshot(generated_at=NOW + 600), NOW + 600,
             latency_samples=[{"event": "schedule", "delay_s": 99}])
         self.assertEqual(d1, d2)
 
     def test_hash_changes_with_obligations(self):
-        _, _, d1 = inbox.build_shadow(snapshot(), NOW)
+        _, _, d1 = inbox.build_world(snapshot(), NOW)
         snap = snapshot(board=[{
             "id": 1, "owner": "pool", "state": "ready", "blocked_by": [],
             "lease_until": 0, "gen": 1, "ref": "", "title": "x",
             "updated": NOW - 3600, "branch": "", "wo": ""}])
-        _, _, d2 = inbox.build_shadow(snap, NOW)
+        _, _, d2 = inbox.build_world(snap, NOW)
         self.assertNotEqual(d1, d2)
 
 
@@ -142,9 +142,9 @@ class PublishTest(unittest.TestCase):
 
     def test_publish_idempotent_and_preserves_other_files(self):
         root = self._repo()
-        files, _, digest = inbox.build_shadow(snapshot(), NOW)
+        files, _, digest = inbox.build_world(snapshot(), NOW)
         doc = json.loads(files["world.json"])
-        doc["shadow_hash"] = digest
+        doc["derive_hash"] = digest
         files["world.json"] = inbox._json_text(doc)
         files["keep.txt"] = "保留\n"
         r1 = worldbuild.publish_files(root, files, digest, push=False)
@@ -154,9 +154,9 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(r1["commit"], r2["commit"])
         # 义务面变化 -> 新提交，旧文件保留
         snap = snapshot(content_hash="def456")
-        files2, _, digest2 = inbox.build_shadow(snap, NOW + 60)
+        files2, _, digest2 = inbox.build_world(snap, NOW + 60)
         doc2 = json.loads(files2["world.json"])
-        doc2["shadow_hash"] = digest2
+        doc2["derive_hash"] = digest2
         files2["world.json"] = inbox._json_text(doc2)
         r3 = worldbuild.publish_files(root, files2, digest2, push=False)
         self.assertTrue(r3["published"], r3)
@@ -173,9 +173,9 @@ class PublishTest(unittest.TestCase):
             return set(out.stdout.splitlines())
 
         def fileset(digest, members):
-            files, _, _ = inbox.build_shadow(snapshot(), NOW)
+            files, _, _ = inbox.build_world(snapshot(), NOW)
             doc = json.loads(files["world.json"])
-            doc["shadow_hash"] = digest
+            doc["derive_hash"] = digest
             files["world.json"] = inbox._json_text(doc)
             for m in members:
                 files[f"inbox/{m}.json"] = "{}\n"
@@ -215,18 +215,18 @@ class PublishTest(unittest.TestCase):
         # ops#650 第 20 条：inbox/patrol.{json,md} 单写者 patrol.py，
         # world 全量替换不得删巡查产物。
         root = self._repo()
-        files, _, digest = inbox.build_shadow(snapshot(), NOW)
+        files, _, digest = inbox.build_world(snapshot(), NOW)
         doc = json.loads(files["world.json"])
-        doc["shadow_hash"] = digest
+        doc["derive_hash"] = digest
         files["world.json"] = inbox._json_text(doc)
         files["inbox/patrol.json"] = '{"hash": "p1"}\n'
         files["inbox/patrol.md"] = "# 巡查\n"
         r1 = worldbuild.publish_files(root, files, digest, push=False)
         self.assertTrue(r1["published"], r1)
         snap = snapshot(content_hash="def456")
-        files2, _, digest2 = inbox.build_shadow(snap, NOW + 60)
+        files2, _, digest2 = inbox.build_world(snap, NOW + 60)
         doc2 = json.loads(files2["world.json"])
-        doc2["shadow_hash"] = digest2
+        doc2["derive_hash"] = digest2
         files2["world.json"] = inbox._json_text(doc2)
         r2 = worldbuild.publish_files(root, files2, digest2, push=False)
         self.assertTrue(r2["published"], r2)

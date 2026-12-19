@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """patrol — 脚本巡查（by940528-sudo/muse-ops#261 Phase 0 任务 6）。
 
-旧巡查是 LLM 周期扫板：没事也唤醒、空转词元。本脚本替代它：跑 `team stuck --strict
---json`（判据含blocker_idle，by940528-sudo/muse-pings#67已落地），结果组装巡查收件箱`inbox/patrol.{json,md}`
-并发布 world 分支（ops#650 第 20条，不再提交进main）；非空才落 kind=check
-异常行进池（owner=pool、src=patrol-stuck幂等，不唤醒特定人，by940528-sudo/muse-ops#286 评论
-7657114147
-去值日口径），空则不落行——空轮零LLM（EXP-0008：评论不是通知，非空必须落板行；EXP-0007：收件箱逐项写等谁/等什么/建议动作）。
+旧巡查是 LLM 周期扫板：没事也唤醒、空转词元。本脚本替代它：跑 `team stuck --strict --json`（判据含blocker_idle，by940528-sudo/muse-pings#67已落地），结果组装巡查收件箱`inbox/patrol.{json,md}`并发布
+world 分支（ops#650 第 20条，不再提交进main）；非空才落
+kind=check异常行进池（owner=pool、src=patrol-stuck幂等，不唤醒特定人，by940528-sudo/muse-ops#286
+评论7657114147去值日口径），空则不落行——空轮零LLM（EXP-0008：评论不是通知，非空必须落板行；EXP-0007：收件箱逐项写等谁/等什么/建议动作）。
 
-非空口径：findings 非空，或 disclosures 里有读不到的 unknown（gh_unknown_refs
-/xrepo_error_repos）——读不到不当干净，宁可落池异常行让人看一眼，不静默漏报。stuck本身跑失败同理按非空处理（error进收件箱）。
+非空口径：findings 非空，或 disclosures 里有读不到的
+unknown（gh_unknown_refs/xrepo_error_repos）——读不到不当干净，宁可落池异常行让人看一眼，不静默漏报。stuck本身跑失败同理按非空处理（error进收件箱）。
 
-REST 实测：stuck 前后各读一次 CLERK_GH_TOKEN 的 /rate_limit（该接口不计 core 额度），coreused
-差值写入收件箱并打印机读行 `patrol_rest ...`；令牌缺失/读不到记unknown，不编造。令牌只读环境变量，不打印、不落文件。
+REST 实测：stuck 前后各读一次 CLERK_GH_TOKEN 的 /rate_limit（该接口不计 core 额度），core used 差值写入收件箱并打印机读行
+`patrol_rest ...`；令牌缺失/读不到记unknown，不编造。令牌只读环境变量，不打印、不落文件。
 
 脚本巡查为定版唯一路径（仓内文件开关已按
 by940528-sudo/muse-ops#638 删除，TEAM_PATROL_MODE env 面
@@ -24,51 +22,45 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
 
 退出码（本地调度/预检消费）：0=空或 off，不唤醒；10=非空，已落池异常行；2=参数/开关非法（也应唤醒人看，不静默）。
 
-落行与 world 发布只在 --emit-row 时做（文员轮 clerk.yml 传，ops#615
-R7巡查并入文员；本地默认不落行不发布、只给退出码，--out-dir 才落产物文件到指定目录，不弄脏本机克隆工作区）。已有未
-done的巡查行不重落；转空时自动收尾未认领（ready）的巡查行，doing 的不抢（认领者已接手，由其 done）。
+落行与 world 发布只在 --emit-row 时做（文员轮 clerk.yml 传，ops#615 R7巡查并入文员；本地默认不落行不发布、只给退出码，--out-dir
+才落产物文件到指定目录，不弄脏本机克隆工作区）。已有未done的巡查行不重落；转空时自动收尾未认领（ready）的巡查行，doing 的不抢（认领者已接手，由其 done）。
 
-整跳检出（板行 3294，归因 by940528-sudo/muse-ops#310 板行3271）：同轮读 stamps 分支近
-26h戳史，wholeskip 唯一判据检出同人 24h 内整跳头条 ≥3 次，--emit-row 时自动落
-kind=check行给本人（owner=本人、src=patrol-wholeskip）核 cron schedule 与恒定间隔（其余
-15m/bai045m）一致并读回，按成员＋缺戳段身份去重（未 done 不重落；done 核销段不重报，未核销新段
-≥3才落新行且只报新段，by940528-sudo/muse-ops#560 板行 4061 裁定）。检出结果进收件箱 whole_skip段并打印机读行
-`patrol_wholeskip ...`；stamps 读不到记error披露、不当干净也不假报检出（不单独触发池巡查行，避免本地非 git
-根目录误唤醒；Actions 先 fetch stamps分支保证可读）。整跳仍计头条，判定口径不变。
+整跳检出（板行 3294，归因 by940528-sudo/muse-ops#310 板行3271）：同轮读 stamps 分支近26h戳史，wholeskip 唯一判据检出同人 24h
+内整跳头条 ≥3 次，--emit-row 时自动落kind=check行给本人（owner=本人、src=patrol-wholeskip）核 cron schedule
+与恒定间隔（其余15m/bai0 45m）一致并读回，按成员＋缺戳段身份去重（未 done 不重落；done
+核销段不重报，未核销新段≥3才落新行且只报新段，by940528-sudo/muse-ops#560 板行 4061 裁定）。检出结果进收件箱
+whole_skip段并打印机读行`patrol_wholeskip ...`；stamps 读不到记error披露、不当干净也不假报检出（不单独触发池巡查行，避免本地非
+git根目录误唤醒；Actions 先 fetch stamps分支保证可读）。整跳仍计头条，判定口径不变。
 
-单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417）：stuck 的 stale_entityfinding（非阻塞
-open 单/PR 最后更新超1.5 小时，判据正本teamgraph.stuck_findings）不进聚合巡查行，--emit-row 时按对象各落一张
-pool检查行（kind=check、src=patrol-stale-entity:<ref>、metastale_entity=1/stale_ref/stale_kind/entity_updated_at/detected_at机读标记，采集器按
-src 前缀＋detected_at 按小时复算本检测丢进 pool
-的件数）；同对象已有活检查行不重落（src幂等），对象更新/转阻塞后自动收尾未认领（ready）检查行、doing
-不抢，xrepo读失败轮不收尾（读不到不当已更新）。处置口径写在行标题/next：先定位工具问题、是就同链立行修工具面向整类（工具自优化闭环），禁止刷updated
-销账。聚合巡查行只管其余 finding/unknown/error，不与检查行重复。
+单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417）：stuck 的 stale_entity finding（非阻塞open 单/PR 最后更新超1.5
+小时，判据正本teamgraph.stuck_findings）不进聚合巡查行，--emit-row
+时按对象各落一张pool检查行（kind=check、src=patrol-stale-entity:<ref>、meta stale_entity=1/stale_ref/stale_kind/entity_updated_at/detected_at机读标记，采集器按src
+前缀＋detected_at 按小时复算本检测丢进
+pool的件数）；同对象已有活检查行不重落（src幂等），对象更新/转阻塞后自动收尾未认领（ready）检查行、doing不抢，xrepo读失败轮不收尾（读不到不当已更新）。处置口径写在行标题/next：先定位工具问题、是就同链立行修工具面向整类（工具自优化闭环），禁止刷updated销账。聚合巡查行只管其余
+finding/unknown/error，不与检查行重复。
 
-板行全终结单未关（原正向僵尸，by940528-sudo/muse-ops#549两段式）已改文员直关（by940528-sudo/muse-ops#559用户裁定：识别即关，不落池行、不等宽限、不要求关闭合同）：巡查findings
-不再报本类，本脚本不再落收尾行；存量未认领（ready）的patrol-zombie-issue
-收尾行由巡查清理收尾（metapatrol_closed=zombie_direct_close），doing 不抢。
+板行全终结单未关（原正向僵尸，by940528-sudo/muse-ops#549两段式）已改文员直关（by940528-sudo/muse-ops#559用户裁定：识别即关，不落池行、不等宽限、不要求关闭合同）：巡查findings不再报本类，本脚本不再落收尾行；存量未认领（ready）的patrol-zombie-issue收尾行由巡查清理收尾（meta patrol_closed=zombie_direct_close），doing
+不抢。
 
-反向僵尸与行级久未动（by940528-sudo/muse-ops#537 板行3830）：closed_issue_open_rows（issue 已
-closed 名下仍有 open 实质行）按单落
-pool收尾行（src=patrol-closed-issue:<ref>、metaclosed_issue=1/closed_ref/open_row_ids/detected_at），义务＝逐行判done/cancel
-并回帖关单单据；stale_unblocked（行级ready 无阻塞超 1.5 小时未动）按行落
-pool检查行（src=patrol-stale-row:<行号>、metastale_row=1/stale_row_id/detected_at），不再只躺收件箱/聚合行。三类与stale_entity同机制：src
-幂等不重落、finding 消解后自动收尾未认领行、doing 不抢、读不到不当已消解（GH 侧两类xrepo 读失败轮不收尾，closed_issue
-类另加逐 ref 读失败 gh_unknown 轮不收尾——窗外老关单只靠逐 ref证据，板行 3847；行级板侧只看 payload error）；人工
-done 后冷却在teamgraph 判读侧（同stale_entity 口径）。聚合巡查行排除四类，不重复唤醒。
+反向僵尸与行级久未动（by940528-sudo/muse-ops#537 板行3830）：closed_issue_open_rows（issue 已closed 名下仍有 open
+实质行）按单落pool收尾行（src=patrol-closed-issue:<ref>、meta closed_issue=1/closed_ref/open_row_ids/detected_at），义务＝逐行判done/cancel并回帖关单单据；stale_unblocked（行级ready
+无阻塞超 1.5
+小时未动）按行落pool检查行（src=patrol-stale-row:<行号>、meta stale_row=1/stale_row_id/detected_at），不再只躺收件箱/聚合行。三类与stale_entity同机制：src幂等不重落、finding
+消解后自动收尾未认领行、doing 不抢、读不到不当已消解（GH 侧两类xrepo 读失败轮不收尾，closed_issue类另加逐 ref 读失败 gh_unknown
+轮不收尾——窗外老关单只靠逐 ref证据，板行 3847；行级板侧只看 payload error）；人工done 后冷却在teamgraph 判读侧（同stale_entity
+口径）。聚合巡查行排除四类，不重复唤醒。
 
-活干完只剩 held 行（by940528-sudo/muse-ops#571 板行 4144，实证ops#563）：held_only_issue（open
-单实质行已有终结、剩余活行全 /hold 且 hold 超 1.5小时）同机制按单落 pool
-检查行（src=patrol-held-only:<ref>、metaheld_only=1/held_ref/held_row_ids/hold_since/detected_at），义务＝证据齐关单、复测独立成行/事故重开或事件依赖gate，不许关单挂未来时间窗（ops#526
-禁等待期）；finding 消解（关单/解除 hold/新活行）后自动收尾未认领行，人工done 后冷却在 teamgraph判读侧。聚合巡查行排除本类。
+活干完只剩 held 行（by940528-sudo/muse-ops#571 板行 4144，实证ops#563）：held_only_issue（open单实质行已有终结、剩余活行全
+/hold 且 hold 超 1.5小时）同机制按单落
+pool检查行（src=patrol-held-only:<ref>、meta held_only=1/held_ref/held_row_ids/hold_since/detected_at），义务＝证据齐关单、复测独立成行/事故重开或事件依赖gate，不许关单挂未来时间窗（ops#526禁等待期）；finding
+消解（关单/解除 hold/新活行）后自动收尾未认领行，人工done 后冷却在 teamgraph判读侧。聚合巡查行排除本类。
 
-长任务进度停滞（by940528-sudo/muse-ops#594 板行4248）：progress_stalled（doing＋派单标记＋进度指针行超 30
-分钟无进度上报，判据teamlib.progress_stall）同机制按行落pool检查行（src=patrol-progress-stalled:<行号>、metaprogress_stalled=1/progress_row_id/progress_at/detected_at），义务＝owner核子
-agent/长跑存活，活着 team progress 续心跳、已死凭进度文件接续或 claim接管；进度更新消解后自动收尾未认领行，人工 done 后冷却在
-teamgraph 判读侧。聚合巡查行排除本类。
+长任务进度停滞（by940528-sudo/muse-ops#594 板行4248）：progress_stalled（doing＋派单标记＋进度指针行超
+30分钟无进度上报，判据teamlib.progress_stall）同机制按行落pool检查行（src=patrol-progress-stalled:<行号>、meta progress_stalled=1/progress_row_id/progress_at/detected_at），义务＝owner核子agent/长跑存活，活着
+team progress 续心跳、已死凭进度文件接续或 claim接管；进度更新消解后自动收尾未认领行，人工 done 后冷却在teamgraph 判读侧。聚合巡查行排除本类。
 
-呈现层纯呈现（ops#613 R5）：stuck 判读单点 teamgraph.stuck_findings，本脚本只消费 findings落行/呈现，src
-前缀直引teamlib 单点，不再 import 呈现层 teamquery。"""
+呈现层纯呈现（ops#613 R5）：stuck 判读单点 teamgraph.stuck_findings，本脚本只消费 findings落行/呈现，src前缀直引teamlib 单点，不再
+import 呈现层 teamquery。"""
 import argparse
 import json
 import os
@@ -505,7 +497,7 @@ def _finding_row_specs():
                 teamlib.with_advance_duty(
                     f"[久未更新检查] {ref}"
                     f"（{'PR' if kind == 'pr' else '单'}）"
-                    f"非阻塞但最后更新超 {teamlib.stale_threshold_label()}"
+                    f"非阻塞但单据与实质板面活动最后时刻超 {teamlib.stale_threshold_label()}"
                     + (f"「{title}」" if title else "")
                     + "：请认领检查，先定位是不是工具问题"
                       "（检测漏报/派生/门铃/文员判读/状态同步），"
@@ -518,8 +510,8 @@ def _finding_row_specs():
                 "ops#499",
                 {"stale_entity": "1", "stale_ref": ref,
                  "stale_kind": kind,
-                 "entity_updated_at":
-                     f.get("entity_updated_at") or "",
+                 "entity_updated_at": f.get("entity_updated_at") or "",
+                 "board_activity_at": f.get("board_activity_at") or "",
                  "detected_at": now})
 
     def closed_issue_build(f, now):
@@ -702,6 +694,10 @@ def apply_finding_rows(board_dir, archive_dir, payload, now,
                      "row_ids": f.get("row_ids") or [],
                      "entity_updated_at":
                          f.get("entity_updated_at") or ""}
+        # stale_entity 静默段以板面活动分段（ops#650 板行 4698）：活动后
+        # 新一段与活动前已核销段指纹须不同；无活动不入集，存量指纹不变。
+        if f.get("board_activity_at"):
+            fp_inputs["board_activity_at"] = f["board_activity_at"]
         fp, canon = teamlib.conclusion_fingerprint(
             f"patrol-{category}", fp_inputs)
         prev = verified.get(prefix + key)

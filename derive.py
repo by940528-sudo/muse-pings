@@ -267,6 +267,12 @@ def review_excluded(pr, author=None, approvers=(),
     return out
 
 
+def merge_row_excluded(excluded, rows):
+    """派生评审 excluded 并入同 ref 审查行 meta excluded（板行 4746）：meta 是 claim 两路硬门（row_excluded，板行 3576），不并入则 meta 独有名字呈现可认领、claim 拒绝，三面分叉；并入后同判据，原复核者在名单内确认定向不成立、落普通第二审池。"""
+    return list(dict.fromkeys(list(excluded or []) + [
+        x for r in rows or [] for x in teamlib.row_excluded(r)]))
+
+
 def current_approvers(pr):
     """当前头 approve/approve-final 的不同审查者（按 verdict 时刻
     升序去重）。池两审判读用：≥2 名不同人通过才算第二审已过，
@@ -435,8 +441,7 @@ def verdict_chain(pr, merger=None):
     pusher = pr.get("head_pusher") or ""
     missing = []
     if pr.get("machine_line_valid") is False:
-        missing.append(
-            "PR 正文缺有效机读行（审查者缺失或与执行人相同），"
+        missing.append( "PR 正文缺有效机读行（审查者缺失或与执行人相同），"
             "verdict 链无法派生：合入前先按模板补首行机读行"
             "『Agent: baiN／审查者：pool／代次：板行 N gen=G』（模板首部形态，审查者亦可写指定代号），"
             "再由审查者发 /verdict approve 绑当前头，"
@@ -454,15 +459,16 @@ def verdict_chain(pr, merger=None):
     for i, v in enumerate(verdicts):
         if v.get("value") == "changes":
             last_changes = i
-    approvers = []
+    approvers, unknown_approves = [], 0
     for v in verdicts[(last_changes + 1) if last_changes is not None
                       else 0:]:
         if v.get("value") not in ("approve", "approve-final"):
             continue
         by = v.get("by") or ""
-        if not by or by in (author, pusher) or by in approvers:
-            continue
-        approvers.append(by)
+        if not by:
+            unknown_approves += 1  # 身份真未知：文案单列，不冒充缺 approve（板行 4682）
+        elif by not in (author, pusher) and by not in approvers:
+            approvers.append(by)
     if verdicts and verdicts[-1].get("value") == "changes":
         missing.append(
             f"当前头最新 verdict=changes by "
@@ -471,10 +477,17 @@ def verdict_chain(pr, merger=None):
     if len(approvers) < need and not any(
             m.startswith(("verdict 事实", "PR 当前头"))
             or m == big_reason for m in missing):
-        missing.append(
-            f"缺第{len(approvers) + 1}审 approve"
-            f"（{'大件须双人' if big else '一般件须一审'}，当前头"
-            f"适格 approver：{'、'.join(approvers) or '无'}）")
+        if unknown_approves:
+            missing.append(
+                f"当前头有 {unknown_approves} 条 approve 但审查者"
+                "身份未知（无署名/Agent 行/板行号反查落空，不计数；"
+                "身份未知不等于缺 approve），当前头适格 approver："
+                f"{'、'.join(approvers) or '无'}")
+        else:
+            missing.append(
+                f"缺第{len(approvers) + 1}审 approve"
+                f"（{'大件须双人' if big else '一般件须一审'}，当前头"
+                f"适格 approver：{'、'.join(approvers) or '无'}）")
     if merger:
         if merger in (author, pusher):
             missing.append(f"合入者 {merger} 是作者/推头者，不得合入")
@@ -489,6 +502,7 @@ def verdict_chain(pr, merger=None):
     return {"ok": not missing, "big": big, "big_reason": big_reason,
             "approvers": approvers, "need": need, "missing": missing,
             "author": author, "head_pusher": pusher,
+            "unknown_approves": unknown_approves,
             "machine_line_valid": pr.get("machine_line_valid")}
 
 
@@ -1236,8 +1250,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # 转池不夺作者收件箱（3D）：作者恒为 assignee（义务在
             # 作者收件箱按紧急度呈现），转池后 pool 另开认领面供
             # 他人接手，作者在池面 excluded 防重复认领语义。
-            claimed_c = next(
-                (r for r in rows
+            claimed_c = next( (r for r in rows
                  if r.get("state") not in ("done", "archived")
                  and teamlib.normalize_ref(r.get("ref") or "")
                  == teamlib.normalize_ref(ref)
@@ -1301,8 +1314,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # approve 不进适格 approvers，落下方普通 review 池。
             chain = verdict_chain(pr)
             approvers = chain["approvers"]
-            second_rows = [
-                r for r in rows
+            second_rows = [ r for r in rows
                 if r.get("state") not in ("done", "archived")
                 and teamlib.normalize_ref(r.get("ref") or "")
                 == teamlib.normalize_ref(ref)
@@ -1318,16 +1330,14 @@ def _candidates(fx, board, contracts, heartbeats, now,
                               or second is None)))
             at = parse_time(v.get("at")) or created
             if not final:
-                excluded = review_excluded(
-                    pr, author, approvers, second_stage=True)
-                # 确认复核阶段（板行 3312）：复核打回返工后首审
-                # 复审通过，第二审须原复核者确认，未超时不进
-                # 普通池呈现——定向原复核者一人，超时（与评审
-                # 义务同一 30 分钟扩呈现口径）回收落池扩到全体
-                # 适格成员。已被非原复核者误认领的复核行不定向
-                # 误认领者，义务仍回池定向原复核者（claim 侧
-                # 同调 teamlib.confirm_review_block 硬拒他人）。
+                excluded = merge_row_excluded(review_excluded(
+                    pr, author, approvers, second_stage=True), second_rows)
+                # 确认复核（板行 3312）：未超时定向原复核者一人，超时扩全体适格；误认领者不定向、义务回池（claim 同调 confirm_review_block）。
                 confirm = confirm_reviewer(pr, author, approvers)
+                # 原复核者在 meta excluded 内（4746）：claim 拒本人，定向即死等，确认不成立落普通池。
+                confirm_meta_blocked = bool(confirm) and confirm in excluded
+                if confirm_meta_blocked:
+                    confirm = None
                 expand_at = int(at) + REVIEW_EXPAND_AFTER
                 confirm_expanded = bool(confirm) and now >= expand_at
                 claimed_ok = claimed_second and \
@@ -1360,12 +1370,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
                         ob["expand_at"] = expand_at
                     obs.append(ob)
                 else:
-                    # 复核行在池（或被作者/首审/非原复核者误认
-                    # 领）：进池待认领，claim 资格由 excluded＋
-                    # 确认复核判据机械排除。确认阶段未超时只
-                    # 定向呈现原复核者一人，不取低负载半数名单
-                    # （板行 3308 误认领实证：定向名单含非原
-                    # 复核者即被机械放行）。
+                    # 复核行在池/误认领：进池，资格由 excluded＋确认判据排除；确认未超时只定向原复核者（3308）。
                     if confirm and not confirm_expanded:
                         presentation = "targeted"
                         presented_to = [confirm]
@@ -1409,6 +1414,8 @@ def _candidates(fx, board, contracts, heartbeats, now,
                     if presentation == "expanded":
                         ob["evidence"] += \
                             "（超时扩呈现：全体适格成员可认领）"
+                    if confirm_meta_blocked:
+                        ob["evidence"] += "（原复核者在复核行 meta excluded 内，确认定向不成立，按普通第二审池呈现，三面同判据，板行 4746）"
                     obs.append(ob)
             else:
                 # merge-ready：终审成立派合入者（大件＝第二审者，
@@ -1442,17 +1449,14 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # 已认领撤池（by940528-sudo/muse-ops#297）：同 ref 有未 done 审查租约行且
             # owner 非 pool/作者＝已有人认领，义务定向进认领者收件箱、
             # 不再进池供他人认领（防双审）；pool 存量行不算已认领。
-            excluded = review_excluded(pr, author)
+            _review_rows = [r for r in rows if r.get("state") not in
+                ("done", "archived") and teamlib.normalize_ref(r.get("ref") or "")
+                == teamlib.normalize_ref(ref) and (r.get("kind") == "review"
+                or teamlib.is_review_row(r))]
+            # meta excluded 并入（4746）：呈现/claim 同判据，认领者在名单内按误认领留池。
+            excluded = merge_row_excluded(review_excluded(pr, author), _review_rows)
             claimed = None
-            for r in rows:
-                if r.get("state") in ("done", "archived"):
-                    continue
-                if teamlib.normalize_ref(r.get("ref") or "") != \
-                        teamlib.normalize_ref(ref):
-                    continue
-                if not (r.get("kind") == "review"
-                        or teamlib.is_review_row(r)):
-                    continue
+            for r in _review_rows:
                 # 作者/推头者误认领不算已认领撤池（板行 3462）：
                 # 义务留池供适格者，claim 现查同判据硬拒本人。
                 if r.get("owner") in (None, "", "pool") \
@@ -1570,8 +1574,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # 时实施面由 PR 链（review/rework/conflict）承接，
             # 不派 work，缺环进 notes（与 close 分支同形态、
             # 同 rules.close 单点判据）；PR 合入/关闭后
-            # 下轮重判，剩余实施面照常派生。仅提及未显式
-            # 关联不挡（显式关联口径）。
+            # 下轮重判，剩余实施面照常派生。仅提及未显式 关联不挡（显式关联口径）。
             open_prs = close["open_linked_by_ref"].get(ref) or []
             verdict = pending_close.get(ref) or {}
             if open_prs:
@@ -1681,8 +1684,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
         author_i = c_i.get("author") or ""
         member_author = author_i if re.fullmatch(r"bai\d+", author_i) \
             and author_i != "bai0" else ""
-        ev = "；".join(
-            f"touches 与 {ref_j} 重叠（"
+        ev = "；".join( f"touches 与 {ref_j} 重叠（"
             + "、".join(f"{a}∩{b}" for a, b in pair[:3]) + "）"
             for ref_j, pair in hits)
         obs.append(_ob(
@@ -1883,8 +1885,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
     # 板行 blocked_by、合同 needs 未满足谓词（目标单有成员板行
     # 覆盖时归该行）。池阻塞行不派 unblock（池 work 义务覆盖，
     # 无人是「卡别人」的行主）。等待者全 hold 时义务挂起
-    # （预期等待不催办）；阻塞行自身被卡时证据注明
-    # 链根方向，行主先看自己被谁卡。
+    # （预期等待不催办）；阻塞行自身被卡时证据注明 链根方向，行主先看自己被谁卡。
     waiters = {}  # blocker_id -> [{label, created, active}]
     def _waiter_active(row):
         return not _row_meta(row).get("hold")
@@ -2106,8 +2107,7 @@ def _dependency_graph(fx, board, contracts, now):
                 "from": f"#{r.get('id')}", "to": f"#{b}",
                 "kind": "blocked_by", "pred": "",
                 "satisfied": teamlib.blocked_resolved([b], by_id)})
-    summary = {
-        "edges": len(edges),
+    summary = { "edges": len(edges),
         "satisfied": sum(1 for e in edges if e["satisfied"] is True),
         "unsatisfied": sum(1 for e in edges if e["satisfied"] is False),
         "unknown": sum(1 for e in edges if e["satisfied"] is None),
@@ -2200,8 +2200,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             continue
         if ob["kind"] == "close":
             # A 级：义务去抖满（APPEAR_STREAK，照旧不删）即出
-            # 关单动作带逐项回执，无稳定期观察（ops#526 板行
-            # 3780）。
+            # 关单动作带逐项回执，无稳定期观察（ops#526 板行 3780）。
             ref = ob["target"]["ref"]
             receipt = (close["contract_close"].get(ref)
                        or {}).get("receipt")
@@ -2252,8 +2251,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             # 与文员直关共用 close_rule verdicts 单点，面板读
             # 本字段标「待关」不再自算。archived_rows 为快照
             # board_archived 子集（open 单名下归档行）；调用方
-            # 未注入时本表只含活板面判读，不得据缺席反推
-            # 「非待关」以外的结论。
+            # 未注入时本表只含活板面判读，不得据缺席反推 「非待关」以外的结论。
             "pending_close": close["verdicts"],
             "dependency_graph": graph,
             "metrics": metrics,

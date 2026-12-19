@@ -2091,6 +2091,32 @@ class GateTest(unittest.TestCase):
         # 下游引用不悬空
         self.assertEqual(rows[2]["blocked_by"], [1480])
 
+    def test_gate_unblock_stamps_unblocked_at(self):
+        # ops#650 板行 4698：gate 撤空门控落 unblocked_at 供
+        # stale_entity 静默起算；再加门控清旧值。
+        rows = self.rows()
+        r = team.apply_gate(rows, "bai9", 1482,
+                            remove_blocked=[1480],
+                            reason="ops#650", t=T)
+        self.assertEqual(r["blocked_by"], [])
+        self.assertEqual(
+            teamlib.parse_meta(r["meta"])["unblocked_at"], str(T))
+        r = team.apply_gate(rows, "bai9", 1482, add_blocked=[1786],
+                            reason="ops#650", t=T + 60)
+        self.assertNotIn("unblocked_at",
+                         teamlib.parse_meta(r["meta"]))
+
+    def test_reap_unblock_stamps_unblocked_at(self):
+        rows = [mkrow(id=20, owner="pool", state="ready",
+                      blocked_by=[21], updated=T - 10000),
+                mkrow(id=21, owner="bai2", state="done",
+                      updated=T - 60)]
+        team.reap(rows, {"bai2": T}, T)
+        self.assertEqual(rows[0]["blocked_by"], [])
+        self.assertEqual(
+            teamlib.parse_meta(rows[0]["meta"])["unblocked_at"],
+            str(T))
+
     def test_gate_clears_wait_residue(self):
         # 存量等待期 meta 残留随 gate 改行清除，不留死字段
         rows = self.rows()
@@ -2682,6 +2708,45 @@ class AddTeachingNotice536Test(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertEqual(len(rows), 1)  # 不拦截、照常落行
                 self.assertIn(wakebrief.TEACHING_LINE, out.getvalue())
+        finally:
+            team.begin, team.transact_rows = orig
+
+
+class AddEvidenceAnchor4688Test(unittest.TestCase):
+    """ops#667 板行 4688：team add 机械落 meta created_at；
+    --evidence-anchor 落 ref_anchor=evidence 并打印证据锚说明；
+    work/review 带 ref 未带标记时打印两锚区分教学提示不拦截。"""
+
+    def test_add_created_at_and_evidence_anchor_marker(self):
+        orig = (team.begin, team.transact_rows)
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_transact(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+        team.transact_rows = fake_transact
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                team.cmd_add("bai12", "pool", "follow-up 机制修",
+                             "pings#257", [], kind="work",
+                             evidence_anchor=True)
+            meta = teamlib.parse_meta(rows[-1]["meta"])
+            self.assertEqual(meta.get("created_at"), str(T))
+            self.assertEqual(meta.get("ref_anchor"), "evidence")
+            self.assertIn("evidence-anchor", out.getvalue())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                team.cmd_add("bai12", "pool", "普通交付活",
+                             "pings#300", [], kind="work")
+            meta = teamlib.parse_meta(rows[-1]["meta"])
+            self.assertEqual(meta.get("created_at"), str(T))
+            self.assertNotIn("ref_anchor", meta)
+            self.assertIn("--evidence-anchor", out.getvalue())
+            self.assertIn("--evidence-anchor",
+                          team._COMMAND_USAGE["add"])
+            self.assertIn("--evidence-anchor",
+                          team._COMMAND_FLAGS["add"][1])
         finally:
             team.begin, team.transact_rows = orig
 

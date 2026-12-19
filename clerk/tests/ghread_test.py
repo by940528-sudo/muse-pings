@@ -22,7 +22,7 @@ def _load(name, rel):
     return mod
 
 
-clerk_mod = _load("clerk_mod_test", os.path.join("clerk", "clerk.py"))
+import reconciler as clerk_mod  # noqa: E402
 ghsource_mod = _load("ghsource_mod_test", os.path.join("clerk", "ghsource.py"))
 
 
@@ -177,6 +177,50 @@ class PrReviewFactsTest(unittest.TestCase):
         self.assertEqual(pr["rework_done"], [{
             "by": "bai0", "at": "2026-12-15T08:00:00Z",
             "url": "https://example.invalid/c1"}])
+
+    def test_identity_from_archived_rows_all_faces(self):
+        # 板行 4682：verdict/返工回执/推头者三面同口径——
+        # 无署名只写板行号，行已归档时靠并集反查 owner。
+        import facts
+        head = "525cdc218f68bdc69440b9855e842b7625d3b68f"
+        api = fake_api({
+            ("by940528-sudo/muse-pings", "pulls/257"): (200, {
+                "state": "open", "title": "[bai11] flags",
+                "body": "Agent: bai11\n审查者: pool\n",
+                "html_url": "https://example.invalid/257",
+                "head": {"sha": head, "ref": "work/bai11/x",
+                         "repo": {"full_name":
+                                  "by940528-sudo/muse-pings"}},
+                "base": {"ref": "main"}}),
+            ("by940528-sudo/muse-pings", "issues/257/comments"):
+                (200, [
+                    {"body": "/verdict approve@525cdc21 ｜ "
+                             "板行 4664/gen=1，审查者 bai3",
+                     "created_at": "2026-12-19T06:57:59Z",
+                     "html_url": "https://example.invalid/c1"},
+                    {"body": "rework 回执：已补齐（板行 4615）",
+                     "created_at": "2026-12-19T05:43:16Z",
+                     "html_url": "https://example.invalid/c2"}]),
+            ("by940528-sudo/muse-pings", f"commits/{head}"):
+                (200, {"commit": {
+                    "message": "同步 main 解冲突（板行 4650）",
+                    "committer": {"date": "2026-12-19T06:50:24Z"}}}),
+            ("by940528-sudo/muse-pings", "pulls/257/files"):
+                (200, [{"filename": "flags.py"}]),
+        })
+        arch = [{"id": 4664, "owner": "bai3"},
+                {"id": 4615, "owner": "bai11"},
+                {"id": 4650, "owner": "bai11"}]
+        pr = ghread.pr_review_facts(
+            api, "pings#257", facts.identity_rows([], arch))
+        self.assertEqual(pr["verdicts"][0]["by"], "bai3")
+        self.assertEqual(pr["rework_done"][0]["by"], "bai11")
+        self.assertEqual(pr["head_pusher"], "bai11")
+        # 对照：只传活板（空）三面全落空——旧误判形态。
+        pr = ghread.pr_review_facts(api, "pings#257", [])
+        self.assertEqual(pr["verdicts"][0]["by"], "")
+        self.assertEqual(pr["rework_done"][0]["by"], "")
+        self.assertEqual(pr["head_pusher"], "")
 
     def test_not_pr_distinguished_from_failure(self):
         pr = ghread.pr_review_facts(fake_api({}), "ops#116", [])

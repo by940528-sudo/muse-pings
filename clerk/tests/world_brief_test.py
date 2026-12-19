@@ -80,17 +80,17 @@ class BriefDeriveTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             inbox.brief_file("# 无版号\n")
 
-    def test_build_shadow_carries_brief_and_hash_tracks_it(self):
+    def test_build_world_carries_brief_and_hash_tracks_it(self):
         brief = inbox.brief_file(BRIEF_TEXT)
-        files, _r, digest = inbox.build_shadow(
+        files, _r, digest = inbox.build_world(
             snapshot(), NOW, brief_file_text=brief)
         self.assertEqual(files["brief.json"], brief)
-        files2, _r2, digest2 = inbox.build_shadow(
+        files2, _r2, digest2 = inbox.build_world(
             snapshot(), NOW,
             brief_file_text=inbox.brief_file(
                 BRIEF_TEXT.replace("brief_ver: 99", "brief_ver: 100")))
         self.assertNotEqual(digest, digest2)  # brief 升版即触发发布
-        files3, _r3, _d3 = inbox.build_shadow(snapshot(), NOW)
+        files3, _r3, _d3 = inbox.build_world(snapshot(), NOW)
         self.assertNotIn("brief.json", files3)
 
 

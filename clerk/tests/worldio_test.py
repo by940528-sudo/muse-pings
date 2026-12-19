@@ -398,6 +398,64 @@ class GitReadPublishTest(unittest.TestCase):
             self.root, {"ops#611"}, ref="main")
         self.assertEqual(deg, [])
         self.assertEqual([r["id"] for r in rows], [4348])
+        # 板行 4682：extra_ids 身份线索行不论 ref 已关都带回。
+        rows, deg = worldio.read_archived_board_git(
+            self.root, {"ops#611"}, ref="main", extra_ids={4349})
+        self.assertEqual([r["id"] for r in rows], [4348, 4349])
+
+    def test_assemble_identity_from_archived_rows(self):
+        # 板行 4682（pings#257 形态）：verdict/返工/推头者
+        # 线索行全已归档且 ref 为已关单——assemble 以活板＋
+        # 归档并集反查补齐 by；真查不到者保留线索下轮重试
+        # 并 degraded 明示身份未知。
+        os.makedirs(os.path.join(self.root, "board-archive"))
+        for rid, owner in ((4664, "bai3"), (4615, "bai11"),
+                           (4650, "bai11")):
+            row = {"id": rid, "owner": owner, "state": "done",
+                   "blocked_by": [], "lease_until": 0, "gen": 1,
+                   "ref": "pings#257", "title": "归档行",
+                   "updated": 1797100000, "kind": "review",
+                   "src": "", "due": 0, "holder": "", "meta": "",
+                   "branch": "", "next": "", "wo": ""}
+            with open(os.path.join(
+                    self.root, "board-archive", f"{rid}.tsv"),
+                    "w") as f:
+                f.write(teamlib.dump_row(row))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "archive")
+        git(self.root, "update-ref", "refs/remotes/origin/main",
+            "main")
+        git(self.root, "update-ref", "refs/remotes/origin/stamps",
+            "stamps")
+        pr = {"repo": "by940528-sudo/muse-pings", "number": 257,
+              "state": "closed", "head_sha": "525cdc21",
+              "head_pusher": "", "head_pusher_board_row": 4650,
+              "verdicts": [{"value": "approve", "by": "",
+                            "head_sha": "525cdc21",
+                            "at": "2026-12-19T06:57:59Z",
+                            "board_row": 4664},
+                           {"value": "approve", "by": "",
+                            "head_sha": "525cdc21",
+                            "at": "2026-12-19T06:58:00Z",
+                            "board_row": 999999}],
+              "rework_done": [{"by": "", "board_row": 4615,
+                               "at": "2026-12-19T05:43:16Z"}]}
+        prev = {"facts": {"prs": [pr], "issues": [],
+                          "branches": []}, "watermarks": {}}
+        snap = worldio.assemble_snapshot(
+            FakeApi(), repo_root=self.root, prev=prev, repos=[],
+            now=1797100000, git_fetch=False)
+        got = snap["facts"]["prs"][0]
+        self.assertEqual(got["verdicts"][0]["by"], "bai3")
+        self.assertNotIn("board_row", got["verdicts"][0])
+        self.assertEqual(got["rework_done"][0]["by"], "bai11")
+        self.assertEqual(got["head_pusher"], "bai11")
+        self.assertEqual(got["verdicts"][1]["by"], "")
+        self.assertEqual(got["verdicts"][1]["board_row"], 999999)
+        self.assertTrue(any("身份未知" in d and "999999" in d
+                            for d in snap["degraded"]))
+        self.assertTrue({4664, 4615, 4650} <= {
+            r["id"] for r in snap["board_archived"]})
 
     def snapshot(self, title="IO 适配层"):
         rows, _ = worldio.read_board_git(self.root, ref="main",

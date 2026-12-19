@@ -58,17 +58,17 @@ CREATE_EXISTS_STATUS = 422
 # 模块先改本表、再写代码；删类别同批删行（lint 核覆盖）。
 # board 的写入者是「认领人本人＋reconciler」一个角色面：
 # 成员经 team 写自己的行，文员/巡查（reconciler 面）经
-# clerk/iolive、patrol 落派生行与收尾——同一角色声明、三个
+# reconciler/apply、patrol 落派生行与收尾——同一角色声明、三个
 # 构造模块，名单外第四个模块写 board 即红。
 SINGLE_WRITERS = (
     {"category": "board", "branch": "main",
      "paths": ("board/",),
      "writer": "认领人本人＋reconciler",
-     "modules": ("team", "clerk/iolive.py", "patrol.py")},
+     "modules": ("team", "reconciler/apply.py", "patrol.py")},
     {"category": "archive", "branch": "main",
      "paths": ("board-archive/",),
      "writer": "reconciler",
-     "modules": ("clerk/iolive.py",)},
+     "modules": ("reconciler/apply.py",)},
     {"category": "stamps", "branch": "stamps",
      "paths": ("stamps/",),
      "writer": "本人门铃",
@@ -86,7 +86,7 @@ SINGLE_WRITERS = (
      "paths": ("metrics/rest-clerk.json",
                "metrics/last-full-scan.json"),
      "writer": "文员",
-     "modules": ("clerk/clerk_actions.py",)},
+     "modules": ("reconciler/common.py",)},
     {"category": "patrol-inbox", "branch": "world",
      "paths": ("inbox/patrol.json", "inbox/patrol.md"),
      "writer": "巡查",
@@ -94,7 +94,7 @@ SINGLE_WRITERS = (
     {"category": "transfer", "branch": "main",
      "paths": ("transfer/",),
      "writer": "文员（过期清理）",
-     "modules": ("clerk/iolive.py",)},
+     "modules": ("reconciler/apply.py",)},
 )
 
 
@@ -634,9 +634,9 @@ class GitBackend:
 
 
 class FakeBackend:
-    """测试/影子后端。root=None 纯内存；
-    root 给定时落盘 root/<path>（影子模式：board-shadow/ 等，
-    issue 侧落 clerk-issues-shadow/，真实板/单据零写入）。
+    """测试假后端。root=None 纯内存；
+    root 给定时落盘 root/<path>（issue 侧落 fake-issues/，
+    真实板/单据零写入）。
     CAS 语义同 GitHub Contents：新建撞已有 422、sha 不符 409、
     删不存在 404、batch expect 不符 409 零写入。"""
 
@@ -729,7 +729,7 @@ class FakeBackend:
     def _issue_path(self, repo, number):
         short = re.sub(r"[^A-Za-z0-9_.-]", "_",
                        str(repo or "").rsplit("/", 1)[-1] or "unknown")
-        return os.path.join(self.root, "clerk-issues-shadow", short,
+        return os.path.join(self.root, "fake-issues", short,
                             f"{number}.json")
 
     def _load_issue(self, repo, number):

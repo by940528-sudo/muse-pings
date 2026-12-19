@@ -548,6 +548,121 @@ class ClosedIssueOpenRowsTest(unittest.TestCase):
         self.assertEqual(len(self._closed(res)), 1)
 
 
+class EvidenceAnchorStuckTest(unittest.TestCase):
+    """证据锚 follow-up 与交付忘收口区分（ops#667 板行 4688，
+    实证板行 4682 ref=pings#257 落行前已合入）：证据锚行不报
+    board_gh_conflict/closed_issue_open_rows，真忘收口照报。"""
+
+    def _iso(self, epoch):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(
+            epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _res(self, rows, gh, ages=None, closed_issues=()):
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {"bai1": NOW, "bai9": NOW}
+        xrepo = {"muse-pings": {"open_prs": [], "open_issues": [],
+                                "closed_issues": list(closed_issues),
+                                "merged_prs": [], "issue_bodies": {},
+                                "issue_states": {}},
+                 "muse-ops": {"open_prs": [], "open_issues": [],
+                              "closed_issues": list(closed_issues),
+                              "merged_prs": [], "issue_bodies": {},
+                              "issue_states": {}}}
+        return teamquery.stuck_result(snap, NOW, ages=ages or {},
+                                      xrepo=xrepo, gh_by_ref=gh)
+
+    def _cats(self, res, cat):
+        return [f["row_id"] for f in res["findings"]
+                if f["category"] == cat]
+
+    def _merged(self, closed_epoch):
+        return {"state": "closed", "title": "", "first_line": "",
+                "head": "", "merged": True, "is_pr": True,
+                "closed_at": self._iso(closed_epoch)}
+
+    def test_followup_created_after_merge_no_conflict(self):
+        # 4682 形态：行落行（created_at）晚于 ref 合入
+        closed = NOW - 7200
+        rows = [mkrow(4682, owner="pool", state="ready",
+                      ref="pings#257", kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"created_at": str(closed + 600)}))]
+        res = self._res(rows, {"pings#257": self._merged(closed)})
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [])
+
+    def test_forgotten_delivery_created_before_merge_conflict(self):
+        # 真忘收口：落行早于合入、合入后行仍 doing 无标记
+        closed = NOW - 7200
+        rows = [mkrow(1, owner="bai1", state="doing",
+                      lease_until=NOW + 3600, ref="pings#257",
+                      kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"created_at": str(closed - 600)}))]
+        res = self._res(rows, {"pings#257": self._merged(closed)},
+                        ages={1: closed - 600})
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [1])
+        f = [x for x in res["findings"]
+             if x["category"] == "board_gh_conflict"][0]
+        self.assertEqual(f["since"], closed)
+        self.assertIn("--evidence-anchor", f["action"])
+
+    def test_explicit_marker_no_conflict_without_closed_at(self):
+        # 显式机读标记：关闭时刻读不到也认标记（落行者明示）
+        rows = [mkrow(2, owner="pool", state="ready",
+                      ref="pings#257", kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"ref_anchor": "evidence"}))]
+        gh = {"pings#257": {"state": "closed", "title": "",
+                            "first_line": "", "head": "",
+                            "merged": True, "is_pr": True,
+                            "closed_at": ""}}
+        res = self._res(rows, gh)
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [])
+
+    def test_legacy_row_ages_fallback(self):
+        # 存量行无 created_at：进入当前组合晚于合入（关闭后
+        # 被认领的 follow-up）不报；早于合入（忘收口）照报
+        closed = NOW - 7200
+        rows = [mkrow(3, owner="bai9", state="doing",
+                      lease_until=NOW + 3600, ref="pings#257",
+                      kind="work"),
+                mkrow(4, owner="bai1", state="doing",
+                      lease_until=NOW + 3600, ref="pings#258",
+                      kind="work")]
+        gh = {"pings#257": self._merged(closed),
+              "pings#258": self._merged(closed)}
+        res = self._res(rows, gh,
+                        ages={3: closed + 600, 4: closed - 600})
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [4])
+
+    def test_closed_issue_evidence_anchor_excluded(self):
+        # 反向僵尸同口径：证据锚行不算实质行；同单另有实质行
+        # 照常报且 row_ids 只列实质行；全证据锚则不报
+        closed = NOW - 7200
+        ev = mkrow(5, owner="pool", state="ready", ref="ops#310",
+                   kind="work",
+                   meta=teamlib.fmt_meta(
+                       {"created_at": str(closed + 600)}))
+        real = mkrow(6, owner="bai1", state="doing",
+                     lease_until=NOW + 3600, ref="ops#310",
+                     kind="work",
+                     meta=teamlib.fmt_meta(
+                         {"created_at": str(closed - 600)}))
+        gh = {"ops#310": {"state": "closed", "title": "总单",
+                          "merged": False, "is_pr": False,
+                          "closed_at": self._iso(closed)}}
+        res = self._res([ev, real], gh)
+        closed_f = [f for f in res["findings"]
+                    if f["category"] == "closed_issue_open_rows"]
+        self.assertEqual(len(closed_f), 1)
+        self.assertEqual(closed_f[0]["row_ids"], [6])
+        res = self._res([ev], gh)
+        self.assertEqual(
+            self._cats(res, "closed_issue_open_rows"), [])
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [])
+
+
 class StaleRowCooldownTest(unittest.TestCase):
     """stale_unblocked 自动落行配套（ops#537）：检查行人工
     done 后冷却、巡查机制行不自触发。"""
@@ -610,8 +725,9 @@ class StaleEntityTest(unittest.TestCase):
         return datetime.fromtimestamp(
             epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    def _res(self, rows, issues=(), prs=(), repo="muse-ops"):
-        snap = snap_of(rows)
+    def _res(self, rows, issues=(), prs=(), repo="muse-ops",
+             arch=()):
+        snap = snap_of(rows, arch=arch)
         # doing 行 owner 戳新鲜，免 owner_silent 干扰断言
         snap["stamp_epochs"] = {r["owner"]: NOW for r in rows}
         xrepo = {repo: {"open_prs": list(prs),
@@ -772,12 +888,194 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#33"])
 
+    def test_board_activity_baseline_unblock_claim_dispatch(self):
+        # ops#650 板行 4698 ①：长阻塞刚解除＋已认领派工有进度、
+        # 单据 updated_at 旧 -> 不报（实证 4564/4691 形态）。
+        meta = teamlib.fmt_meta({
+            "unblocked_at": NOW - 240, "claimed_at": NOW - 180,
+            "dispatched": NOW - 120, "progress": "/tmp/p.json",
+            "progress_at": NOW - 60})
+        rows = [mkrow(1, owner="bai12", state="doing", ref="ops#650",
+                      lease_until=NOW + 3600, meta=meta,
+                      updated=NOW - 120)]
+        res = self._res(rows, issues=[self._issue(650, 3)])
+        self.assertEqual(self._stale(res), [])
+        # reap 未及清板：blocked_by 尚在、前置刚 done，
+        # 解除时刻由前置终结时刻推导，同样不报。
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#651",
+                      blocked_by=[2], updated=NOW - 3 * 3600),
+                mkrow(2, state="done", ref="ops#649",
+                      updated=NOW - 240)]
+        res = self._res(rows, issues=[self._issue(651, 3)])
+        self.assertEqual(self._stale(res), [])
+
+    def test_unblocked_pool_ready_long_unclaimed_reported_once(self):
+        # ②：解除后 pool ready 久未认领超阈值 -> 照报，且与
+        # stale_unblocked 去重只报行级一张。
+        meta = teamlib.fmt_meta({"unblocked_at": NOW - 3 * 3600})
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#652",
+                      meta=meta, updated=NOW - 3 * 3600)]
+        res = self._res(rows, issues=[self._issue(652, 5)])
+        cats = [f["category"] for f in res["findings"]
+                if f["category"] in ("stale_unblocked",
+                                     "stale_entity")]
+        self.assertEqual(cats, ["stale_unblocked"])
+        # 行 updated 被 note 类刷新（stale_unblocked 不触发）时
+        # stale_entity 仍按解除时刻照报：刷新不掩盖真静默。
+        rows[0] = mkrow(1, owner="pool", state="ready",
+                        ref="ops#652", meta=meta, updated=NOW - 60)
+        res = self._res(rows, issues=[self._issue(652, 5)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#652"])
+        self.assertEqual(stale[0]["board_activity_at"],
+                         NOW - 3 * 3600)
+        self.assertEqual(stale[0]["since"], NOW - 3 * 3600)
+
+    def test_doing_no_progress_since_claim_reported(self):
+        # ③：doing 自认领后无进度/单据更新超阈值 -> 照报；
+        # lease 续期与行 updated 刷新不作活动基准。
+        meta = teamlib.fmt_meta({"claimed_at": NOW - 3 * 3600,
+                                 "dispatched": NOW - 3 * 3600})
+        rows = [mkrow(1, owner="bai12", state="doing", ref="ops#653",
+                      lease_until=NOW + 3600, meta=meta,
+                      updated=NOW - 60)]
+        res = self._res(rows, issues=[self._issue(653, 5)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#653"])
+        self.assertEqual(stale[0]["board_activity_at"],
+                         NOW - 3 * 3600)
+        # ready 行上一手 claimed_at 残留不作基准
+        rows = [mkrow(1, owner="bai12", state="ready", ref="ops#654",
+                      meta=teamlib.fmt_meta(
+                          {"claimed_at": NOW - 60}),
+                      updated=NOW - 60)]
+        res = self._res(rows, issues=[self._issue(654, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#654"])
+
+    def test_no_row_issue_baseline_unchanged(self):
+        # ④：无行单口径不变——只看单据 updated_at。
+        res = self._res([], issues=[self._issue(655, 3),
+                                    self._issue(656, 1)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#655"])
+        self.assertIsNone(stale[0]["board_activity_at"])
+        self.assertEqual(stale[0]["since"], NOW - 3 * 3600)
+
     def test_pr_all_rows_done_still_reported(self):
         rows = [mkrow(1, state="done", ref="ops#40", kind="review",
                       updated=NOW - 4 * 3600)]
         res = self._res(rows, prs=[self._issue(40, 6, title="PR")])
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#40"])
+
+    def test_just_unblocked_not_reported_until_threshold(self):
+        # ops#668 板行 4716（实证 4710/4711）：长 blocked 后刚
+        # 解锁＋单据旧 updated，blocked 期间不计非阻塞静默，
+        # stale_entity 与行级 stale_unblocked 均不报；解锁后
+        # 静默满阈值仍未更新照报，since=解锁时刻。
+        def rows(pred_updated, state="doing"):
+            return [mkrow(1, owner="pool" if state == "ready"
+                          else "bai1", state=state, ref="ops#70",
+                          blocked_by=[2], updated=NOW - 4 * 3600,
+                          lease_until=NOW + 3600),
+                    mkrow(2, state="done", ref="ops#99",
+                          updated=pred_updated)]
+        for state in ("ready", "doing"):
+            res = self._res(rows(NOW - 69, state),
+                            issues=[self._issue(70, 5)])
+            self.assertEqual(self._stale(res), [], state)
+            self.assertNotIn(
+                "stale_unblocked",
+                [f["category"] for f in res["findings"]], state)
+        # 解锁恰满阈值未超：不报；超 1 秒：照报且 since=解锁
+        thr = teamlib.STALE_ENTITY_SEC
+        res = self._res(rows(NOW - thr),
+                        issues=[self._issue(70, 5)])
+        self.assertEqual(self._stale(res), [])
+        res = self._res(rows(NOW - thr - 1),
+                        issues=[self._issue(70, 5)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#70"])
+        self.assertEqual(stale[0]["since"], NOW - thr - 1)
+        # 行级同型：解锁满阈值 ready 行照报 stale_unblocked
+        res = self._res(rows(NOW - 2 * 3600, "ready"),
+                        issues=[self._issue(70, 5)])
+        row_f = [f for f in res["findings"]
+                 if f["category"] == "stale_unblocked"]
+        self.assertEqual([f["since"] for f in row_f],
+                         [NOW - 2 * 3600])
+
+    def test_unblock_since_multi_pred_archive_and_no_masking(self):
+        # 多前置取最晚终结时刻起算（ops#668 夹具④）
+        def rows(latest):
+            return [mkrow(1, state="doing", ref="ops#71",
+                          blocked_by=[2, 3],
+                          updated=NOW - 6 * 3600,
+                          lease_until=NOW + 3600),
+                    mkrow(2, state="done", ref="ops#98",
+                          updated=NOW - 5 * 3600),
+                    mkrow(3, state="done", ref="ops#99",
+                          updated=latest)]
+        res = self._res(rows(NOW - 600),
+                        issues=[self._issue(71, 6)])
+        self.assertEqual(self._stale(res), [])
+        res = self._res(rows(NOW - 2 * 3600),
+                        issues=[self._issue(71, 6)])
+        self.assertEqual([f["since"] for f in self._stale(res)],
+                         [NOW - 2 * 3600])
+        # 前置已归档：归档行 updated 同为终结时刻
+        res = self._res(
+            [mkrow(1, state="doing", ref="ops#72", blocked_by=[9],
+                   updated=NOW - 6 * 3600,
+                   lease_until=NOW + 3600)],
+            issues=[self._issue(72, 6)],
+            arch=[mkrow(9, state="done", ref="ops#97",
+                        updated=NOW - 600)])
+        self.assertEqual(self._stale(res), [])
+        # 从未阻塞的旧单照报（回归③）；同单另有刚解锁行不掩盖
+        # 早已可行动行的真静默
+        rows = [mkrow(1, state="doing", ref="ops#73",
+                      lease_until=NOW + 3600),
+                mkrow(2, state="doing", ref="ops#73",
+                      blocked_by=[3], lease_until=NOW + 3600),
+                mkrow(3, state="done", ref="ops#96",
+                      updated=NOW - 600)]
+        res = self._res(rows, issues=[self._issue(73, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#73"])
+
+    def test_merged_unblocked_at_and_activity_no_masking(self):
+        # 合并口径（ops#650＋ops#668，QUERY_SCHEMA_VER=25）：
+        # reap 已清 blocked_by 并落 unblocked_at、行 updated 旧
+        # （未被 reap 刷新形态）-> 行级与单级均不误报；满阈值
+        # 后照报。另一行刚派工活动不掩盖从未阻塞行的真静默。
+        meta = teamlib.fmt_meta({"unblocked_at": NOW - 69})
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#74",
+                      meta=meta, updated=NOW - 4 * 3600)]
+        res = self._res(rows, issues=[self._issue(74, 5)])
+        self.assertEqual(self._stale(res), [])
+        self.assertNotIn("stale_unblocked",
+                         [f["category"] for f in res["findings"]])
+        rows[0] = mkrow(
+            1, owner="pool", state="ready", ref="ops#74",
+            meta=teamlib.fmt_meta(
+                {"unblocked_at": NOW - 2 * 3600}),
+            updated=NOW - 4 * 3600)
+        res = self._res(rows, issues=[self._issue(74, 5)])
+        self.assertEqual(
+            [f["since"] for f in res["findings"]
+             if f["category"] == "stale_unblocked"],
+            [NOW - 2 * 3600])
+        rows = [mkrow(1, state="doing", ref="ops#75",
+                      lease_until=NOW + 3600),
+                mkrow(2, state="doing", ref="ops#75",
+                      lease_until=NOW + 3600,
+                      meta=teamlib.fmt_meta(
+                          {"dispatched": NOW - 60}))]
+        res = self._res(rows, issues=[self._issue(75, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#75"])
 
 
 class StaleThresholdUnifiedTest(unittest.TestCase):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """文员四账机械化测试（C5 T1-T4，板行 1729，by940528-sudo/muse-ops#349）。
 
-T1 跨仓轮次计数（plan_xrepo_rounds）、T3 状态块与 T4
+T1 跨仓轮次计数（reconcile_xrepo_rounds）、T3 状态块与 T4
 复盘校验已有实现，测试在 mech_test.py（StatusBlockSituationTest
 ／RecapReportTest），本文件只补 T1/T2 与计数继承。
 
@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
 import mech  # noqa: E402
 import teamlib  # noqa: E402
 
@@ -23,7 +23,7 @@ NOW = 1797200000
 
 
 # 承载行 ref 是被测 PR 本身（muse-ops#355 -> ops#355），不是 PR 正文
-# 关联单 #349：plan_xrepo_rounds 按 PR 的板行 ref 找承载行（返工
+# 关联单 #349：reconcile_xrepo_rounds 按 PR 的板行 ref 找承载行（返工
 # 板行 1763，bai1 一审打回条目 1）。关联单行在用例里显式写 ref。
 def row(id, owner="pool", state="ready", ref="ops#355", kind="review",
         meta="", src="", title="[审] muse-ops PR #355", blocked_by=None):
@@ -64,7 +64,7 @@ class XrepoRoundsTest(unittest.TestCase):
     def test_changes_counted_ledger_and_idempotent(self):
         rows = [row(10, owner="bai9"), row(11, owner="bai2",
                                            kind="work", ref="ops#349")]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data([verdict_comment(101)]), rows, {})
         kinds = [a["kind"] for a in actions]
         self.assertEqual(kinds, ["rounds-count", "rounds-ledger"])
@@ -79,7 +79,7 @@ class XrepoRoundsTest(unittest.TestCase):
         # 已计数重扫不重复 +1、不重发账
         rows2 = [row(10, owner="bai9",
                      meta=actions[0]["update"]["set"]["meta"])]
-        self.assertEqual(clerk_mod.plan_xrepo_rounds(
+        self.assertEqual(clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data([verdict_comment(101)]), rows2, {}),
             [])
 
@@ -91,7 +91,7 @@ class XrepoRoundsTest(unittest.TestCase):
                     verdict_comment(102, ts=NOW - 3600, sha="def5678",
                                     reason="理由四五六")]
         rows = [row(10, owner="bai9")]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         kinds = [a["kind"] for a in actions]
         self.assertIn("rounds-warning-row", kinds)
@@ -102,7 +102,7 @@ class XrepoRoundsTest(unittest.TestCase):
         comments += [rereview_comment(202, NOW - 1800),
                      verdict_comment(103, ts=NOW - 60, sha="fed9012",
                                      reason="理由七八九")]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         dec = next(a for a in actions
                    if a["kind"] == "rounds-exhausted-row")
@@ -119,7 +119,7 @@ class XrepoRoundsTest(unittest.TestCase):
                     rereview_comment(201, NOW - 3600),
                     verdict_comment(103, ts=NOW - 1800)]
         rows = [row(10, owner="bai9")]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         kinds = [a["kind"] for a in actions]
         self.assertNotIn("rounds-warning-row", kinds)
@@ -131,12 +131,12 @@ class XrepoRoundsTest(unittest.TestCase):
         # 重扫（meta 已落）：零新计、零新账
         rows2 = [row(10, owner="bai9",
                      meta=count["update"]["set"]["meta"])]
-        self.assertEqual(clerk_mod.plan_xrepo_rounds(
+        self.assertEqual(clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows2, {}), [])
         # 首提已计、重提后到（分两轮扫描）：重提只落 skip 不计轮
         rows3 = [row(10, owner="bai9", meta=teamlib.fmt_meta(
             {"rounds": "1", "rounds_src": "c101=1"}))]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows3, {})
         self.assertEqual([a["kind"] for a in actions
                           if a["kind"] == "rounds-count"], [])
@@ -153,7 +153,7 @@ class XrepoRoundsTest(unittest.TestCase):
                     verdict_comment(102, ts=NOW - 3600,
                                     reason="另一处须修")]
         rows = [row(10, owner="bai9")]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         count = next(a for a in actions if a["kind"] == "rounds-count")
         meta = teamlib.parse_meta(count["update"]["set"]["meta"])
@@ -173,7 +173,7 @@ class XrepoRoundsTest(unittest.TestCase):
                     verdict_comment(103, ts=NOW - 3600, sha="bbb2222"),
                     verdict_comment(104, ts=NOW - 1800, sha="bbb2222")]
         rows = [row(10, owner="bai9")]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         count = next(a for a in actions if a["kind"] == "rounds-count")
         meta = teamlib.parse_meta(count["update"]["set"]["meta"])
@@ -189,7 +189,7 @@ class XrepoRoundsTest(unittest.TestCase):
         rows2 = [row(10, owner="bai9", meta=teamlib.fmt_meta(
             {"rounds": "1", "rounds_src": "c101=1",
              "rounds_skip": "c102"}))]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments[:4]), rows2, {})
         count = next(a for a in actions if a["kind"] == "rounds-count")
         meta = teamlib.parse_meta(count["update"]["set"]["meta"])
@@ -199,7 +199,7 @@ class XrepoRoundsTest(unittest.TestCase):
         rows3 = [row(10, owner="bai9", meta=teamlib.fmt_meta(
             {"rounds": "2", "rounds_src": "c101=1,c103=2",
              "rounds_skip": "c102,c104"}))]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows3, {})
         self.assertEqual([a["kind"] for a in actions
                           if a["kind"] in ("rounds-count",
@@ -215,7 +215,7 @@ class XrepoRoundsTest(unittest.TestCase):
                     verdict_comment(103, ts=NOW - 3600, sha="aaa1111"),
                     verdict_comment(104, ts=NOW - 1800, sha="aaa1111")]
         rows = [row(10, owner="bai9")]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         count = next(a for a in actions if a["kind"] == "rounds-count")
         meta = teamlib.parse_meta(count["update"]["set"]["meta"])
@@ -227,7 +227,7 @@ class XrepoRoundsTest(unittest.TestCase):
         # 新轮，不被存量登记的去重键吞掉
         rows2 = [row(10, owner="bai9", meta=teamlib.fmt_meta(
             {"rounds": "1", "rounds_src": "c101=1"}))]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments[:3]), rows2, {})
         count = next(a for a in actions if a["kind"] == "rounds-count")
         meta = teamlib.parse_meta(count["update"]["set"]["meta"])
@@ -248,7 +248,7 @@ class XrepoRoundsTest(unittest.TestCase):
         rows = [row(10, owner="bai9"), row(11, owner="bai5",
                                            kind="work"),
                 row(12, owner="bai2", kind="work", ref="ops#349")]
-        actions = clerk_mod.plan_xrepo_rounds(
+        actions = clerk_mod.reconcile_xrepo_rounds(
             "muse-ops", self._data(comments), rows, {})
         count = next(a for a in actions if a["kind"] == "rounds-count")
         meta = teamlib.parse_meta(count["update"]["set"]["meta"])
@@ -265,7 +265,7 @@ class XrepoRoundsTest(unittest.TestCase):
         ev = {"xrepo": {"muse-pings": {"open_issues": [], "open_prs": [
             {"number": 39, "title": "t",
              "body": "> 在办〔板况：bai1 done〕 ｜ 板行 600 ｜ 轮次：1/3\n"}]}}}
-        actions = clerk_mod.plan_bookkeep_scan(ev, rows, NOW)
+        actions = clerk_mod.reconcile_bookkeep_scan(ev, rows, NOW)
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["patch_body"]["used"], 2)
 
