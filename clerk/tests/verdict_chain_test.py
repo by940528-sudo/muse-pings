@@ -715,6 +715,89 @@ class AuditTest(unittest.TestCase):
         self.assertIn("缺第1审 approve", rows[0]["draft"])
 
 
+    def pings209_item(self, comments, trace_approvers="bai6",
+                      big="no", changed=None):
+        head = "85044320d38b17602bed8fdd98551900363e6407"
+        return merged_pr(
+            number=209, title="[bai11] wholeskip 去重",
+            body="Agent: bai11\n板行: 4062\n代次: gen=2\n"
+                 "审查者: pool\n",
+            merged_at="2026-12-18T01:02:41Z", head_sha=head,
+            head_commit_message="[bai11] wholeskip 去重",
+            changed_files=changed or ["wholeskip.py"],
+            comments=comments,
+            merge_commit_message=(
+                "Merge pings#209 into main\n\nmerge-trace: "
+                f"head={head} merger=bai6 "
+                f"approvers={trace_approvers} big={big}"))
+
+    def test_audit_citation_row_not_approver_pings209(self):
+        # 板行 4725 本件形态：无署名 verdict 首引裁定行
+        # 4061（owner bai10）＋署名语境审查行 4064
+        # （owner bai6），另有 bai6 署名 verdict，trace
+        # approvers=bai6——对账零违规，不误认 bai10。
+        arch = [
+            {"id": 4061, "owner": "bai10", "state": "done",
+             "ref": "ops#560", "kind": "decide", "title": "x"},
+            {"id": 4064, "owner": "bai6", "state": "done",
+             "ref": "pings#209", "kind": "review",
+             "title": "[审] pings#209"}]
+        comments = [
+            {"body": "/verdict approve@85044320 ｜ 按 "
+                     "by940528-sudo/muse-ops#560 板行 4061 "
+                     "裁定六条逐项核对通过。\n\n审查记录"
+                     "（bai6，板行 4064，审头 85044320）："
+                     "通过。",
+             "created_at": "2026-12-18T01:01:49Z"},
+            {"body": "/verdict approve@85044320 ｜ 同前条。\n\n"
+                     "Agent: bai6",
+             "created_at": "2026-12-18T01:02:30Z"}]
+        self.assertEqual(
+            self.audit(self.pings209_item(comments),
+                       ev={"archived_rows": arch},
+                       repo="muse-pings"), [])
+
+    def test_audit_big_citation_row_no_second_review(self):
+        # 板行 4725 大件形态：真一审 bai8 署名 approve，
+        # 另一无署名 approve 只引裁定行 4061（owner
+        # bai10）——bai10 不凑第二审，对账落 decide。
+        arch = [{"id": 4061, "owner": "bai10", "state": "done",
+                 "ref": "ops#560", "kind": "decide",
+                 "title": "x"}]
+        comments = [
+            {"body": "[bai8] 通过\n/verdict approve@85044320",
+             "created_at": "2026-12-18T01:01:49Z"},
+            {"body": "/verdict approve@85044320 ｜ 按板行 "
+                     "4061 裁定通过。",
+             "created_at": "2026-12-18T01:02:30Z"}]
+        item = self.pings209_item(
+            comments, trace_approvers="bai8,bai10", big="yes",
+            changed=["team"])
+        rows = [a for a in self.audit(
+            item, ev={"archived_rows": arch},
+            repo="muse-pings") if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["row"]["kind"], "decide")
+
+    def test_audit_citation_only_true_missing_decide(self):
+        # 板行 4725：只有引用行 verdict、无真 approve——
+        # 身份未知不计数，仍落 decide（不因引用行放行）。
+        arch = [{"id": 4061, "owner": "bai10", "state": "done",
+                 "ref": "ops#560", "kind": "decide",
+                 "title": "x"}]
+        comments = [{"body": "/verdict approve@85044320 ｜ "
+                             "按板行 4061 裁定通过。",
+                     "created_at": "2026-12-18T01:01:49Z"}]
+        rows = [a for a in self.audit(
+            self.pings209_item(comments,
+                               trace_approvers="bai10"),
+            ev={"archived_rows": arch}, repo="muse-pings")
+            if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["row"]["kind"], "decide")
+        self.assertIn("身份未知", rows[0]["draft"])
+
+
 class TeamMergeTest(unittest.TestCase):
     def run_merge(self, fact, me="bai1", **kw):
         calls = []

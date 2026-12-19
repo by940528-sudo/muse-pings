@@ -274,11 +274,17 @@ def _supplement_pr(meter, pr, degraded):
             # verdict 同一身份口径、禁回退共享 login。解冲突
             # 推头者与作者不同人时靠此键进复核 excluded，标题
             # 自由文本不再是唯一记载。认不出留空（未知不排除）。
-            by, board_row = facts.identity_clues(
-                commit.get("message") or "")
+            # 板行 4725：带全部候选供 assemble 同判据反查
+            # （引用行不预筛，本 PR 审查行判定读板后才知）。
+            _msg = commit.get("message") or ""
+            by = facts.author_prefix(_msg) or \
+                facts.agent_line(_msg) or ""
             pr["head_pusher"] = by
-            if board_row is not None and not by:
-                pr["head_pusher_board_row"] = board_row
+            if not by:
+                cands = [[rid, sig] for rid, sig in
+                         facts.identity_candidates(_msg)]
+                if cands:
+                    pr["head_pusher_candidates"] = cands
             if not pr["head_pushed_at"]:
                 raise RuntimeError("头提交无时刻")
         except Exception as e:

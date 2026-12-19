@@ -23,9 +23,10 @@ TEAM_AUTH 环境变量猜——进程环境里 TEAM_AUTH 可能是文员凭据�
 看全）：issue/pr/comments/comment/push 各一条命令，stdout 纯
 JSON（comment 纯链接），HTTP 状态只出 stderr，失败非零退出
 stdout 为空；comment 首行 [baiN] 署名必填、提及形态默认拒
-（防误派生）；push 本地文件 blob 上传后复用 gh.batch
+ （防误派生）；push 整树批量单一路径（ops#672）：文本内联
+一棵树、只有二进制/大文件逐 blob 且单次限量，复用 gh.batch
 batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
-双亲与大文件。整仓读 repo-read、逐文件绊线不变。
+双亲；逐 blob 计数在结果与 stderr 显式标注。整仓读 repo-read、逐文件绊线不变。
 
 底层 CLI 形态（兜底，同一 argv 只认一种契约，冲突形态显式 opt-in）：
   gh.py api-get /path            信封 {"status":…,"body":…}
@@ -75,12 +76,16 @@ batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
                                 TEAM_REPO_CACHE，缺省
                                 ~/workspace/repo-cache。
   实现正本 gh.repo_read，本文件只做连接器形态适配。
-逐文件读绊线（同单）：GET contents/git/blobs 按仓滚动 60 分钟
-计数，窗口内达提醒线（缺省 15）响应头加 X-Connector-Warning
-指路 repo-read，达拦截线（缺省 40）发送前本地拒绝（429 +
-X-Connector-Tripwire，不达 GitHub 不入账本）；阈值 env
-TEAM_FILE_READ_WARN / TEAM_FILE_READ_BLOCK 可调（<=0 关该线），
-状态文件 env TEAM_FILE_READ_STATE 覆盖。写路径与非逐文件读不计。
+逐文件读写绊线（ops#581/ops#674）：读侧 GET contents/git/blobs
+按仓滚动 60 分钟计数，提醒线（缺省 15）响应头加
+X-Connector-Warning 指路 repo-read，拦截线（缺省 40）发送前
+本地拒绝（429 + X-Connector-Tripwire，不达 GitHub 不入账本）；
+写侧逐次提交（PUT/DELETE contents、POST git/commits）同窗计数，
+提醒 3/拦截 10，指路整树批量写（gh.py push）或 git 直推，
+POST git/blobs、git/trees 不计（整树多 blob 一提交只计 1）。
+阈值 env TEAM_FILE_READ_WARN/BLOCK、TEAM_FILE_WRITE_WARN/BLOCK
+可调（<=0 关该线），状态文件 env TEAM_FILE_READ_STATE 覆盖，
+键分 read:/write: 前缀（旧裸仓名键按读侧兼容）。
 凭据只走 custom.github surrogate，令牌不进文件/日志。
 """
 import fcntl
@@ -107,18 +112,37 @@ _METHODS = ("get", "post", "put", "patch", "delete")
 
 _FILE_READ_RE = re.compile(
     r"^/repos/([^/]+)/([^/]+)/(?:contents(?:/|$)|git/blobs/)")
+_FILE_WRITE_RE = re.compile(
+    r"^/repos/([^/]+)/([^/]+)/(?:contents(?:/|$)|git/commits/?$)")
 _FILE_READ_WINDOW = 3600
+
+
+def _clean_path(path):
+    p = urllib.parse.urlsplit(path).path if "://" in path else path
+    p = p.split("?", 1)[0]
+    return p if p.startswith("/") else "/" + p
 
 
 def _file_read_repo(method, path):
     """逐文件读识别：GET contents/git/blobs 返回 owner/name，否则 None。"""
     if method.upper() != "GET":
         return None
-    p = urllib.parse.urlsplit(path).path if "://" in path else path
-    p = p.split("?", 1)[0]
-    if not p.startswith("/"):
-        p = "/" + p
-    m = _FILE_READ_RE.match(p)
+    m = _FILE_READ_RE.match(_clean_path(path))
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def _file_write_repo(method, path):
+    """逐文件写识别（ops#674）：PUT/DELETE contents 与 POST
+    git/commits 各计一次逐次提交，返回 owner/name，否则 None。
+    POST git/blobs、git/trees 不计——整树批量写多 blob 一树
+    一提交只计 1，不误拦合法批量。"""
+    method = method.upper()
+    if method not in ("PUT", "DELETE", "POST"):
+        return None
+    p = _clean_path(path)
+    if method == "POST" and "/contents" in p:
+        return None
+    m = _FILE_WRITE_RE.match(p)
     return f"{m.group(1)}/{m.group(2)}" if m else None
 
 
@@ -136,15 +160,23 @@ def _file_read_state_path():
                         ".file-read-window.json")
 
 
-def _tripwire_check(repo):
+def _tripwire_check(repo, kind="read"):
     """发送前计数并记一次。返回 (blocked_body|None, warning|None)。
 
+    kind=read 逐文件读（提醒 15/拦截 40），kind=write 逐次
+    提交写（提醒 3/拦截 10，写侧少数判据为单文件一次故更严，
+    ops#674）。状态键 read:/write: 分开，旧裸仓名键按读侧兼容。
     计数在发送时记（含 HTTP 错误响应，已达 GitHub 占池；网络层
     失败抛 URLError 前已记，保守侧可接受）。拦截时不记、不发送。
     状态文件读写失败不拦正常调用（绊线是防呆不是门禁）。
     """
-    warn = _threshold(flags.get("TEAM_FILE_READ_WARN"), 15)
-    block = _threshold(flags.get("TEAM_FILE_READ_BLOCK"), 40)
+    if kind == "write":
+        warn = _threshold(flags.get("TEAM_FILE_WRITE_WARN"), 3)
+        block = _threshold(flags.get("TEAM_FILE_WRITE_BLOCK"), 10)
+    else:
+        warn = _threshold(flags.get("TEAM_FILE_READ_WARN"), 15)
+        block = _threshold(flags.get("TEAM_FILE_READ_BLOCK"), 40)
+    key = f"{kind}:{repo}"
     if warn <= 0 and block <= 0:
         return None, None
     now = int(time.time())
@@ -166,19 +198,34 @@ def _tripwire_check(repo):
                          and t > cutoff]
                      for k, v in state.items() if isinstance(v, list)}
             state = {k: v for k, v in state.items() if v}
-            count = len(state.get(repo, []))
+            legacy = state.pop(repo, []) if kind == "read" else []
+            count = len(state.get(key, [])) + len(legacy)
             if block > 0 and count >= block:
-                body = json.dumps({
-                    "message": (
-                        f"逐文件读绊线拦截：{repo} 滚动 60 分钟窗口内"
-                        f"已 {count} 次 GET contents/git/blobs"
-                        f"（拦截线 {block}），本次未发送。"
-                        "整仓走读改走整仓读入口，勿逐文件拉取。"),
-                    "repo_read": f"gh.py repo-read {repo} [branch] "
-                                 "整仓读入口（本地缓存树，≤2 次 REST）",
-                }, ensure_ascii=False).encode()
+                if legacy:
+                    state[key] = legacy
+                if kind == "write":
+                    msg = (f"逐文件写绊线拦截：{repo} 滚动 60 分钟"
+                           f"窗口内已 {count} 次逐次提交写（拦截线 "
+                           f"{block}），本次未发送。批量写改走整树"
+                           "一次提交（gh.py push）或 git 直推，勿逐"
+                           "文件推；确属合法单文件小写被累计误拦，"
+                           "单次 TEAM_FILE_WRITE_BLOCK=0 放行并在"
+                           "单内说明。")
+                    hint = ("gh.py push <repo> <branch> --file ... "
+                            "整树批量写入口")
+                else:
+                    msg = (f"逐文件读绊线拦截：{repo} 滚动 60 分钟"
+                           f"窗口内已 {count} 次 GET contents/"
+                           f"git/blobs（拦截线 {block}），本次未"
+                           "发送。整仓走读改走整仓读入口，勿逐"
+                           "文件拉取。")
+                    hint = (f"gh.py repo-read {repo} [branch] "
+                            "整仓读入口（本地缓存树，≤2 次 REST）")
+                body = json.dumps({"message": msg,
+                                   "repo_read": hint},
+                                  ensure_ascii=False).encode()
                 return body, None
-            state.setdefault(repo, []).append(now)
+            state[key] = state.get(key, []) + legacy + [now]
             tmp = state_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(state, f)
@@ -187,6 +234,11 @@ def _tripwire_check(repo):
     except OSError:
         return None, None
     if warn > 0 and count >= warn:
+        if kind == "write":
+            return None, (f"{repo} 滚动 60 分钟逐次提交写已 "
+                          f"{count} 次（提醒线 {warn}）；批量写"
+                          "改走整树一次提交（gh.py push）或 "
+                          "git 直推")
         return None, (f"{repo} 滚动 60 分钟逐文件读已 {count} 次"
                       f"（提醒线 {warn}）；整仓走读改走 "
                       f"gh.py repo-read {repo} [branch]")
@@ -207,9 +259,13 @@ def request(method, path, body=None, raw=False, accept=None,
     达提醒线响应 headers 加 X-Connector-Warning。"""
     method = method.upper()
     trip_repo = _file_read_repo(method, path)
+    trip_kind = "read"
+    if not trip_repo:
+        trip_repo = _file_write_repo(method, path)
+        trip_kind = "write"
     warning = None
     if trip_repo:
-        blocked, warning = _tripwire_check(trip_repo)
+        blocked, warning = _tripwire_check(trip_repo, trip_kind)
         if blocked is not None:
             return 429, {"X-Connector-Tripwire": "blocked"}, blocked
     req_headers = {
@@ -338,16 +394,49 @@ def cmd_comment(repo, num, text, allow_mentions=False):
     return d.get("html_url") or ""
 
 
+# 整树写压降（by940528-sudo/muse-ops#672，板行 4818 裁定
+# pings#277 先合、pings#263 同步适配）：文本文件内容直接内联
+# 进一棵树（POST git/trees 一次），不再逐文件 POST git/blobs
+# ——逐 blob 是内容创建突发（2026-12-19 二次限流）的主源。逐
+# blob 只留给内联不了的少数文件：二进制（非 UTF-8/含 NUL）或
+# 超内联阈值的大文件；单次 push 的 blob 上传数超上限在任何
+# REST 调用前整批拒绝（零调用），指路 git 协议直推或拆小。
+# 计数在结果字段与 CLI stderr 显式标注，突发当场可见。
+# connector_gh 只做形态适配，批量写走 gh.batch_commit 单点。
+_PUSH_INLINE_MAX_BYTES = 100_000
+_PUSH_MAX_BLOB_UPLOADS = 10
+
+
+def _push_entry(path, data, mode):
+    """本地字节 -> (batch_commit 条目 | 待上传标记, 是否逐 blob)。
+    文本且不超阈值内联 content；其余回 ("blob", data, mode)。"""
+    if len(data) <= _PUSH_INLINE_MAX_BYTES and b"\x00" not in data:
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            pass
+        else:
+            entry = {"content": text}
+            if mode:
+                entry["mode"] = mode
+            return entry, False
+    return ("blob", data, mode), True
+
+
 def cmd_push(repo, branch, message, files, base_branch=None,
              parents=(), expect_shas=None):
-    """推分支一条命令：本地文件逐个上传 blob（base64，大文件
-    不撞 argv）→ gh.batch_commit 建 tree/commit/ref
-    （单一实现，mode 保留与 expect_shas 核对同口径）→ 读回
-    ref 核 sha 一致。files: {仓内路径: 本地路径 | None(删) |
+    """推分支一条命令：全部文件一棵树一次提交（整树批量单一
+    路径，by940528-sudo/muse-ops#672）——文本内联进 tree，
+    只有二进制/大文件逐个上传 blob 且单次不超
+    _PUSH_MAX_BLOB_UPLOADS 个（超限零 REST 整批拒绝）→
+    gh.batch_commit 建 tree/commit/ref（单一实现，mode
+    保留与 expect_shas 核对同口径）→ 读回 ref 核 sha 一致。
+    files: {仓内路径: 本地路径 | None(删) |
     {"file": 本地路径, "mode": …}}。parents 为额外父 sha
-    （双亲 merge）。返回 batch 结果加 readback 字段。"""
+    （双亲 merge）。返回 batch 结果加 repo/readback 与计数
+    字段 inline_files/blob_uploads（逐文件写计数显式标注）。"""
     repo = gh.repo._repo_full(repo)
-    spec = {}
+    spec, pending_blob = {}, {}
     for path, value in sorted(files.items()):
         if value is None:
             spec[path] = None
@@ -355,10 +444,24 @@ def cmd_push(repo, branch, message, files, base_branch=None,
         local, mode = (value["file"], value.get("mode")) \
             if isinstance(value, dict) else (value, None)
         with open(local, "rb") as f:
-            blob = _must(f"上传 blob {path}", _api(
-                "POST", repo, "git/blobs",
-                {"content": _base64.b64encode(f.read()).decode(),
-                 "encoding": "base64"}))
+            data = f.read()
+        entry, needs_blob = _push_entry(path, data, mode)
+        if needs_blob:
+            pending_blob[path] = entry
+        else:
+            spec[path] = entry
+    if len(pending_blob) > _PUSH_MAX_BLOB_UPLOADS:
+        raise GhCliError(
+            f"逐 blob 上传 {len(pending_blob)} 个文件超上限 "
+            f"{_PUSH_MAX_BLOB_UPLOADS}（二进制/大文件逐个 POST "
+            "git/blobs 计内容创建，整树推送不许走此路）：本次"
+            "零 REST 未发送。改走 git 协议直推工作分支，或把"
+            "二进制/大文件拆到上限内分批推。")
+    for path, (_tag, data, mode) in sorted(pending_blob.items()):
+        blob = _must(f"上传 blob {path}", _api(
+            "POST", repo, "git/blobs",
+            {"content": _base64.b64encode(data).decode(),
+             "encoding": "base64"}))
         entry = {"blob_sha": blob["sha"]}
         if mode:
             entry["mode"] = mode
@@ -373,9 +476,12 @@ def cmd_push(repo, branch, message, files, base_branch=None,
         raise GhCliError(
             f"推分支读回不一致：ref {readback} != commit "
             f"{result['commit']}")
-    result = dict(result, repo=repo, readback=readback)
+    inline_files = sum(1 for v in spec.values()
+                       if isinstance(v, dict) and "content" in v)
+    result = dict(result, repo=repo, readback=readback,
+                  inline_files=inline_files,
+                  blob_uploads=len(pending_blob))
     return result
-
 
 _ONELINE_USAGE = """usage: gh.py <一行命令>（日常正路，stdout 纯 JSON/纯链接，状态出 stderr）
   gh.py issue <repo> <n>                 读单（字段+正文+最新评论）
@@ -386,7 +492,8 @@ _ONELINE_USAGE = """usage: gh.py <一行命令>（日常正路，stdout 纯 JSON
   gh.py push <repo> <branch> --base <branch> --message <文本>
         --file <仓内路径>=<本地路径> [--file …] [--delete <仓内路径>]
         [--mode <仓内路径>=100755] [--parent <sha>] [--expect <路径>=<sha|none>]
-                                         推分支：blob→tree→commit→ref 并读回核 sha
+                                         推分支：整树一棵树一次提交（文本内联，
+                                         二进制/大文件才逐 blob 且限量）并读回核 sha
   gh.py repo-read <repo> [branch]        整仓读到本地缓存树
 底层兜底：gh.py [--raw] GET|POST|PUT|PATCH|DELETE /path [--data-file f]
 repo 可短名（补 by940528-sudo）或 owner/name。"""
@@ -473,6 +580,10 @@ def _oneline_main(args):
             out = cmd_push(repo, branch, message, files,
                            base_branch=base, parents=parents,
                            expect_shas=expect or None)
+            print(f"push 计数：内联 {out['inline_files']} 文件、"
+                  f"逐 blob 上传 {out['blob_uploads']} 个"
+                  "（POST git/blobs 计内容创建）",
+                  file=sys.stderr)
         else:
             print(_ONELINE_USAGE, file=sys.stderr)
             return 2

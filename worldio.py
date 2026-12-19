@@ -190,6 +190,40 @@ def content_hash(snapshot):
     return hashlib.sha256(canonical_json(core).encode()).hexdigest()
 
 
+def _candidate_ids(entry, cand_key, legacy_key):
+    """条目身份候选行号集（归档 extra_ids 收集）：新 board_candidates 全带，旧裸 board_row 兼容。"""
+    ids = {c[0] for c in entry.get(cand_key) or [] if isinstance(c, (list, tuple)) and c}
+    if entry.get(legacy_key) is not None:
+        ids.add(entry[legacy_key])
+    return ids
+
+
+def _resolve_identity_entry(entry, by_key, cand_key, legacy_key, rows, pr_ref,
+                            label, tail, degraded, pr_label):
+    """assemble 板行候选反查（板行 4725）：判据单点 facts.resolve_board_candidates
+    （署名语境或本 PR 审查行，引用行跳过）。认出写 by 并清线索；合格候选查不到保留
+    线索下轮重试＋degraded；只有引用行则身份未知 degraded 后清线索（不误认 owner）。"""
+    cands = entry.get(cand_key)
+    if cands is None and entry.get(legacy_key) is not None:
+        cands = [entry[legacy_key]]
+    if entry.get(by_key) or not cands:
+        entry.pop(cand_key, None); entry.pop(legacy_key, None); return
+    owner, pending = facts.resolve_board_candidates(cands, rows, pr_ref)
+    if owner:
+        entry[by_key] = owner
+        entry.pop(cand_key, None); entry.pop(legacy_key, None)
+    elif pending:
+        entry[cand_key] = [c for c in cands
+                           if (c[0] if isinstance(c, (list, tuple)) else c) in pending]
+        entry[legacy_key] = pending[0]
+        degraded.append(f"{pr_label} {label}身份未知 degraded：板行 {pending[0]} "
+                        f"owner 查不到/非成员代号，{tail}")
+    else:
+        entry.pop(cand_key, None); entry.pop(legacy_key, None)
+        degraded.append(f"{pr_label} {label}身份未知 degraded：只有引用板行"
+                        f"（非署名语境/非本 PR 审查行），{tail}")
+
+
 def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                       repos=None, owner=OWNER, git_fetch=True):
     """组装一份完整 world 快照：gh Facts 增量 + git 板/戳。
@@ -203,20 +237,20 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     if repo_root:
         board, deg = read_board_git(repo_root, fetch=git_fetch)
         degraded += deg
-        # 归档子集（板行 4456）：open 单名下归档行供 derive
-        # 待关判读；另带身份线索行号（板行 4682）供下方反查，
-        # 已关单其余归档行不进快照，claim 面现查归档全集。
+        # 归档子集（板行 4456）：open 单名下归档行供 derive待关判读；另带身份线索行号（板行 4682）供下方反查，已关单其余归档行不进快照，claim 面现查归档全集。
         open_refs = { facts.normalize_ref(
                 f"{i.get('repo')}#{i.get('number')}")
             for i in got["facts"].get("issues") or []
             if i.get("state") == "open"}
-        id_ids = {e.get("board_row") for pr in
-                  got["facts"].get("prs") or []
-                  for e in (pr.get("verdicts") or [])
-                  + (pr.get("rework_done") or [])
-                  + (pr.get("suspended_reviews") or [])}
-        id_ids |= {pr.get("head_pusher_board_row") for pr in
-                   got["facts"].get("prs") or []}
+        id_ids = set()
+        for pr in got["facts"].get("prs") or []:
+            for e in (pr.get("verdicts") or []) + \
+                    (pr.get("rework_done") or []) + \
+                    (pr.get("suspended_reviews") or []):
+                id_ids |= _candidate_ids(
+                    e, "board_candidates", "board_row")
+            id_ids |= _candidate_ids(pr, "head_pusher_candidates",
+                                     "head_pusher_board_row")
         board_archived, deg = read_archived_board_git(
             repo_root, open_refs, extra_ids=id_ids - {None})
         degraded += deg
@@ -225,43 +259,27 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     else:
         board, board_archived, heartbeats = [], [], {}
         degraded.append("未给 repo_root：板/戳未读（git 面跳过）")
-    # verdict 板行号线索反查 owner 补齐 by（muse-ops#500 裁定
-    # 四第三顺位）：反查面活板＋归档行并集（板行 4682，审查行 合入后归档）；查不到保持未知出声且保留线索下轮重试。
-    owners = {r.get("id"): r.get("owner") for r in
-              facts.identity_rows(board, board_archived)}
+    # verdict 板行候选反查 owner 补齐 by（muse-ops#500 裁定四第三顺位）：反查面活板＋归档行并集（板行 4682，审查行合入后归档）；只认署名语境/本 PR 审查行，引用裁定/
+    # 实施行不作线索（板行 4725，实证 pings#209）；合格候选查不到保持未知出声且保留线索下轮重试。
+    id_rows = facts.identity_rows(board, board_archived)
     for pr in (got["facts"].get("prs") or []):
-        # 评论信号三面（verdict/返工回执 ops#600/挂起续审
-        # 板行 4767）板行号线索同口径反查，表驱动不各写一份。
+        pr_ref = facts.make_ref(pr.get("repo") or "",
+                                pr.get("number") or 0)
+        pr_label = f"{pr.get('repo')}#{pr.get('number')}"
+        # 评论信号三面（verdict/返工回执 ops#600/挂起续审板行 4767）板行候选同口径反查，表驱动不各写一份。
         for key, label, tail in (
                 ("verdicts", "verdict ", "不计数不排除"),
                 ("rework_done", "返工回执", "信号不成立"),
                 ("suspended_reviews", "挂起续审", "信号不成立")):
             for e in pr.get(key) or []:
-                row_id = e.get("board_row")
-                if row_id is None or e.get("by"):
-                    e.pop("board_row", None); continue
-                owner = owners.get(row_id) or ""
-                if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                    e["by"] = owner; e.pop("board_row", None)
-                else:
-                    degraded.append(
-                        f"{pr.get('repo')}#{pr.get('number')} {label}"
-                        f"身份未知 degraded：板行 {row_id} owner "
-                        f"{owner or '查不到'} 非成员代号，{tail}")
-        # 推头者板行号线索同口径反查（板行 3462）
-        row_id = pr.get("head_pusher_board_row")
-        if pr.get("head_pusher"):
-            pr.pop("head_pusher_board_row", None)
-        elif row_id is not None:
-            owner = owners.get(row_id) or ""
-            if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                pr["head_pusher"] = owner
-                pr.pop("head_pusher_board_row", None)
-            else:
-                degraded.append(
-                    f"{pr.get('repo')}#{pr.get('number')} 推头者"
-                    f"身份未知 degraded：板行 {row_id} owner "
-                    f"{owner or '查不到'} 非成员代号，不排除")
+                _resolve_identity_entry(
+                    e, "by", "board_candidates", "board_row",
+                    id_rows, pr_ref, label, tail, degraded, pr_label)
+        # 推头者板行候选同口径反查（板行 3462）
+        _resolve_identity_entry(
+            pr, "head_pusher", "head_pusher_candidates",
+            "head_pusher_board_row", id_rows, pr_ref, "推头者",
+            "不排除", degraded, pr_label)
     snap = {"version": SNAPSHOT_VERSION, "generated_at": now,
             "generated_at_iso": _iso(now),
             "watermarks": got["watermarks"], "facts": got["facts"],
