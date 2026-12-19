@@ -11,6 +11,8 @@
 不写远端。
 """
 import atexit
+import os
+import select
 import subprocess
 import time
 
@@ -38,12 +40,14 @@ class _Batch:
     def __init__(self, clone):
         self.clone = clone
         self.proc = None
+        self.buf = b""
 
     def _open(self):
         self._shut()
         self.proc = subprocess.Popen(
             ["git", "-C", self.clone, "cat-file", "--batch"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
+        self.buf = b""
 
     def _shut(self):
         if self.proc is not None:
@@ -57,40 +61,62 @@ class _Batch:
                     pass
             self.proc = None
 
-    def read(self, spec):
-        """spec＝'<sha>:<path>'；不存在/失败返回 ""。"""
+    def _fill(self, deadline):
+        """select 等 cat-file 输出（deadline 强制，ops#666 返工）：
+        到期抛 TimeoutError 不无限阻塞；EOF 抛 OSError。"""
+        if deadline is not None:
+            rem = deadline - time.monotonic()
+            if rem <= 0 or not select.select(
+                    [self.proc.stdout], [], [], rem)[0]:
+                raise TimeoutError("boardhist 预算耗尽")
+        chunk = os.read(self.proc.stdout.fileno(), 65536)
+        if not chunk:
+            raise OSError("cat-file 输出截断")
+        self.buf += chunk
+
+    def _readline(self, deadline):
+        while b"\n" not in self.buf:
+            self._fill(deadline)
+        line, self.buf = self.buf.split(b"\n", 1)
+        return line.decode("utf-8", "replace")
+
+    def _read_exact(self, size, deadline):
+        while len(self.buf) < size:
+            self._fill(deadline)
+        data, self.buf = self.buf[:size], self.buf[size:]
+        return data
+
+    def read(self, spec, deadline=None):
+        """spec＝'<sha>:<path>'；不存在/失败返回 ""。deadline 到期
+        抛 TimeoutError 并关进程防半截问答串话（不重试冒充）。"""
         for _try in range(2):
             try:
                 if self.proc is None or self.proc.poll() is not None:
                     self._open()
                 self.proc.stdin.write((spec + "\n").encode("utf-8"))
                 self.proc.stdin.flush()
-                header = self.proc.stdout.readline().decode(
-                    "utf-8", "replace").rstrip("\n")
+                header = self._readline(deadline)
                 if not header or header.endswith(" missing"):
                     return ""
                 size = int(header.split(" ")[2])
-                data = b""
-                while len(data) < size:
-                    chunk = self.proc.stdout.read(size - len(data))
-                    if not chunk:
-                        raise OSError("cat-file 输出截断")
-                    data += chunk
-                self.proc.stdout.read(1)  # 内容尾部的 LF
+                data = self._read_exact(size, deadline)
+                self._read_exact(1, deadline)  # 内容尾部的 LF
                 return data.decode("utf-8", "surrogateescape")
+            except TimeoutError:
+                self._shut()
+                raise
             except (OSError, ValueError, IndexError):
                 self._shut()
         return ""
 
-
 _batches = {}
 
 
-def _read_blob(clone, spec):
+def _read_blob(clone, spec, deadline=None):
     batch = _batches.get(clone)
     if batch is None:
         batch = _batches[clone] = _Batch(clone)
-    return batch.read(spec)
+    return batch.read(spec, deadline=deadline)
 
 
 @atexit.register
@@ -99,10 +125,10 @@ def _shut_batches():
         batch._shut()
 
 
-def _row_at(clone, sha, rid):
+def _row_at(clone, sha, rid, deadline=None):
     """某提交时该行的内容（先活板路径后归档路径）；不存在返回 None。"""
     for path in (f"board/{rid}.tsv", f"board-archive/{rid}.tsv"):
-        text = _read_blob(clone, f"{sha}:{path}")
+        text = _read_blob(clone, f"{sha}:{path}", deadline=deadline)
         if text:
             rows = facts.parse_board(text)
             if rows:
@@ -197,10 +223,88 @@ def entered_at(versions):
     return since
 
 
+FAST_TIMEOUT_SEC = 120  # 无 deadline 时单行上限（旧路 _git 120s 同口径）
+
+
+def _log_lines(proc, deadline):
+    """git log stdout 逐行（select 强制 deadline，ops#666 返工）：
+    git 阻塞无输出时到期抛 TimeoutError，不靠逐行核时。"""
+    buf = b""
+    while True:
+        if b"\n" in buf:
+            line, buf = buf.split(b"\n", 1)
+            yield line.decode("utf-8", "replace")
+            continue
+        rem = deadline - time.monotonic()
+        if rem <= 0 or not select.select(
+                [proc.stdout], [], [], rem)[0]:
+            raise TimeoutError("boardhist 预算耗尽")
+        chunk = os.read(proc.stdout.fileno(), 65536)
+        if not chunk:
+            if buf:
+                yield buf.decode("utf-8", "replace")
+            return
+        buf += chunk
+
+
+def entered_at_fast(clone, rid, deadline=None):
+    """entered_at 等价快路（ops#666）：git log 最新往回流式走，
+    (state, owner) 组合变化/删除点即停并终止 git，不再逐行
+    --reverse 全史扫描＋逐版本读 blob（实测全史路每行约
+    2.5s 与版本数无关，12 行即耗尽 ages 预算；快路只扫到
+    组合段边界，近期行近乎零成本）。结果与
+    entered_at(row_versions(...)) 逐行一致：最新版本不存在
+    （删除点）或无版本返回 None。deadline 强制：git log 与
+    cat-file 两处阻塞读均 select 等待、到期抛 TimeoutError
+    不返回半截；无 deadline 时以 FAST_TIMEOUT_SEC 为上限，
+    ages_for 不失去旧路 120s 封顶。"""
+    if deadline is None:
+        deadline = time.monotonic() + FAST_TIMEOUT_SEC
+    if time.monotonic() >= deadline:
+        raise TimeoutError("boardhist 预算耗尽")
+    proc = subprocess.Popen(
+        ["git", "-C", clone, "log", "--format=%H %ct", "--",
+         f"board/{rid}.tsv", f"board-archive/{rid}.tsv"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+    try:
+        combo = since = None
+        for line in _log_lines(proc, deadline):
+            parts = line.split()
+            if len(parts) != 2:
+                continue
+            sha, epoch = parts[0], int(parts[1])
+            row = _row_at(clone, sha, rid, deadline=deadline)
+            if combo is None:
+                if row is None:
+                    return None
+                combo = (row.get("state"), row.get("owner"))
+                since = epoch
+                continue
+            if row is None or \
+                    (row.get("state"), row.get("owner")) != combo:
+                break
+            since = epoch
+        return since
+    finally:
+        try:
+            proc.stdout.close()
+        except Exception:
+            pass
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+
 def ages_for(clone, rids):
     """批量取版本进入时刻 {rid: epoch|None}（load/stuck 的年龄源）。
-    逐行走版本——只对需要年龄的行调用（在办/池 ready），不全板走。"""
-    return {rid: entered_at(row_versions(clone, rid)) for rid in rids}
+    只对需要年龄的行调用（在办/池 ready），不全板走。逐行
+    entered_at_fast 最新往回流式走（ops#666：实测 12 行
+    全史路约 38s、快路约 5.5s；单次批量 git log --name-only
+    反更慢约 11.6s、并行撞共享 cat-file 与 CPU，均不用），
+    与全史路结果一致。"""
+    return {rid: entered_at_fast(clone, rid) for rid in rids}
 
 
 def ages_for_budget(clone, rids, deadline):
@@ -215,8 +319,8 @@ def ages_for_budget(clone, rids, deadline):
             unfinished.append(rid)
             continue
         try:
-            ages[rid] = entered_at(
-                row_versions(clone, rid, deadline=deadline))
+            ages[rid] = entered_at_fast(clone, rid,
+                                        deadline=deadline)
         except TimeoutError:
             ages[rid] = None
             unfinished.append(rid)

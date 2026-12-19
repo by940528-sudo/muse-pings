@@ -929,30 +929,23 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
     return findings, unknown
 
 
-def stuck_findings(index, rows, all_rows, stamp_epochs, now,
-                   ages=None, xrepo=None, gh_by_ref=None):
-    """stuck 全部判读单点（ops#613 R5）：板侧 board_findings＋
-    GitHub 侧反向僵尸/held 滞留/久未更新/board_gh_conflict，
-    含去重与巡查冷却过滤。snap 形状由调用方备好（rows/all_rows/
-    stamp_epochs），本函数零 I/O。返回 (findings, disclosures)
-    disclosures 只含判读计数（gh_unknown_refs/
-    stale_entity_unknown_updated），呈现披露（xrepo 错误段/预算
-    段）由呈现层按输入形状组装，不在此判读。"""
-    snap = {"rows": rows, "all_rows": all_rows,
-            "stamp_epochs": stamp_epochs}
+def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
+                   xrepo=None, gh_by_ref=None, gh_errors=None):
+    """stuck 全部判读单点（ops#613 R5）：板侧 board_findings＋GitHub 侧反向僵尸/held
+    滞留/久未更新/board_gh_conflict，含去重与巡查冷却过滤。snap 形状由调用方备好，
+    本函数零 I/O。返回 (findings, disclosures)，disclosures 只含判读计数
+    （gh_unknown_refs/gh_unknown_detail/stale_entity_unknown_updated），呈现披露
+    （xrepo 错误段/预算段）由呈现层按输入形状组装，不在此判读。"""
+    snap = {"rows": rows, "all_rows": all_rows, "stamp_epochs": stamp_epochs}
     findings = board_findings(index, rows, stamp_epochs, now, ages)
-    # 反向僵尸先算（ops#537）：同单 open 行的 board_gh_conflict
-    # 逐行报与 stale_unblocked/ready_unclaimed 行级报都由按单
-    # 收尾行一并承接，不双报叠行。
-    closed_findings = _closed_issue_findings(snap, now, xrepo,
-                                             gh_by_ref)
+    # 反向僵尸先算（ops#537）：同单 open 行的 board_gh_conflict 逐行报与
+    # stale_unblocked/ready_unclaimed 行级报都由按单收尾行承接，不双报叠行。
+    closed_findings = _closed_issue_findings(snap, now, xrepo, gh_by_ref)
     closed_refs = {f["ref"] for f in closed_findings}
-    closed_row_ids = {i for f in closed_findings
-                      for i in f["row_ids"]}
-    findings = [f for f in findings
-                if not (f["category"] in ("stale_unblocked",
-                                          "ready_unclaimed")
-                        and f["row_id"] in closed_row_ids)]
+    closed_row_ids = {i for f in closed_findings for i in f["row_ids"]}
+    findings = [f for f in findings if not (
+        f["category"] in ("stale_unblocked", "ready_unclaimed")
+        and f["row_id"] in closed_row_ids)]
     # stale_unblocked/progress_stalled 检查行人工 done 后冷却
     # （ops#537/ops#594，与 stale_entity 同口径）：本段已检查过
     # 窗内不重报，基准时刻晚于检出是新一段不冷却。
@@ -977,9 +970,13 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now,
         # 正本（ready/doing 实质行全 kind，排除巡查/cancelled，
         # 按 ref 去重）；board_gh_conflict 逐行报仍只
         # work/review，与披露计数分开。
-        gh_unknown = sum(
-            1 for ref in teamlib.stuck_gh_query_refs(rows)
-            if gh_by_ref.get(ref) is None)
+        unknown_refs = [ref for ref in teamlib.stuck_gh_query_refs(rows)
+                        if gh_by_ref.get(ref) is None]
+        gh_unknown = len(unknown_refs)
+        if unknown_refs:  # 失败原文披露（ops#666）：ref 清单＋原因（截断脱敏），无来源明示未记录
+            disclosures["gh_unknown_detail"] = {ref: teamlib.disclosure_error(
+                (gh_errors or {}).get(ref) or "原因未记录（调用方未传 gh_errors）")
+                for ref in unknown_refs}
         for r in sorted(rows, key=lambda x: x["id"]):
             ref = r.get("ref")
             if not ref or r["state"] == "done":

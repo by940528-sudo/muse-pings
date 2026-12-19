@@ -351,6 +351,34 @@ class StuckBudgetDisclosureTest(unittest.TestCase):
         self.assertEqual(len(closed), 1)
         self.assertEqual(closed[0]["row_ids"], [1, 2])
 
+    def test_unknown_error_originals_disclosed(self):
+        # ops#666：xrepo 单仓失败与 ref 读失败的错误原文进
+        # disclosures（截断脱敏），不再只有仓名/计数；文本同呈现。
+        rows = [mkrow(1, state="doing", ref="ops#310", kind="work")]
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {"bai1": NOW}
+        secret = "ghp_" + "A" * 30
+        res = teamquery.stuck_result(
+            snap, NOW, ages={},
+            xrepo={"muse-ops": {"error":
+                                f"RuntimeError: GET issues -> 403 "
+                                f"secondary rate limit {secret}"}},
+            gh_by_ref={"ops#310": None},
+            gh_errors={"ops#310": "issues/310 HTTP 503: "
+                                  "Service Unavailable"})
+        d = res["disclosures"]
+        self.assertEqual(d["xrepo_error_repos"], ["muse-ops"])
+        self.assertIn("403", d["xrepo_errors"]["muse-ops"])
+        self.assertIn("secondary rate limit",
+                      d["xrepo_errors"]["muse-ops"])
+        self.assertNotIn(secret, d["xrepo_errors"]["muse-ops"])
+        self.assertEqual(d["gh_unknown_refs"], 1)
+        self.assertIn("HTTP 503", d["gh_unknown_detail"]["ops#310"])
+        text = "\n".join(teamquery.fmt_stuck(res))
+        self.assertIn("secondary rate limit", text)
+        self.assertIn("ops#310：issues/310 HTTP 503", text)
+        self.assertNotIn(secret, text)
+
     def test_no_unknown_empty_list_and_local_segment(self):
         snap = snap_of([])
         res = teamquery.stuck_result(snap, NOW, ages={})

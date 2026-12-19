@@ -97,6 +97,92 @@ class HistRepo(unittest.TestCase):
         self.assertEqual(tr[1]["dispatched"], "set")
         self.assertEqual(tr[2]["dispatched"], "cleared")
 
+    def test_entered_at_fast_equivalent_and_early_stop(self):
+        # ops#666：快路与全史路逐行一致（含归档移动 E4 组合段、
+        # 标题变更不重置）；组合变化即停——blob 读取数远少于
+        # 全史版本数（大历史下预算内算完的机制证据）。
+        self.assertEqual(boardhist.entered_at_fast(self.dir, 5), E4)
+        self.assertEqual(boardhist.entered_at_fast(self.dir, 5),
+                         boardhist.entered_at(
+                             boardhist.row_versions(self.dir, 5)))
+        self.assertIsNone(boardhist.entered_at_fast(self.dir, 999))
+        reads = []
+        orig = boardhist._row_at
+        boardhist._row_at = lambda c, s, r, deadline=None: (
+            reads.append(s), orig(c, s, r, deadline=deadline))[1]
+        try:
+            # 深历史：同组合段之上再叠 30 个标题版本，快路仍只
+            # 读到组合段边界（E3 组合不同即停），不读 E1/E2。
+            for i in range(30):
+                self._put("board-archive/5.tsv",
+                          row(owner="bai2", state="done", gen=3,
+                              title=f"活{i}"), E5 + 100 + i)
+            self.assertEqual(
+                boardhist.entered_at_fast(self.dir, 5), E4)
+        finally:
+            boardhist._row_at = orig
+        self.assertLessEqual(len(reads), 34)  # 30 标题版+E5+E4+E3 边界
+        self.assertEqual(boardhist.ages_for(self.dir, [5]), {5: E4})
+
+    def test_fast_deadline_enforced_on_blocking_reads(self):
+        # ops#666 返工（bai5 必改 4）：git log / cat-file 阻塞无
+        # 输出时 deadline 必须强制到期，不靠逐行核时；无
+        # deadline 时 FAST_TIMEOUT_SEC 封顶（ages_for 同享）。
+        import io
+        import time
+        class FakeProc:
+            def __init__(self):
+                r, self._w = os.pipe()
+                self.stdout = os.fdopen(r, "rb", buffering=0)
+                self.stdin = io.BytesIO()
+                self.terminated = False
+            def poll(self):
+                return None
+            def terminate(self):
+                self.terminated = True
+            def wait(self, timeout=None):
+                return 0
+            def kill(self):
+                pass
+            def close(self):
+                os.close(self._w)
+                self.stdout.close()
+        # git log 阻塞：deadline 0.2s 内抛 TimeoutError 并终止 proc
+        fake = FakeProc()
+        orig_popen, orig_cap = (boardhist.subprocess.Popen,
+                                boardhist.FAST_TIMEOUT_SEC)
+        boardhist.subprocess.Popen = lambda *a, **k: fake
+        try:
+            t0 = time.monotonic()
+            with self.assertRaises(TimeoutError):
+                boardhist.entered_at_fast(
+                    self.dir, 5, deadline=t0 + 0.2)
+            self.assertLess(time.monotonic() - t0, 3)
+            self.assertTrue(fake.terminated)
+            # 无 deadline：封顶值改小后同样强制到期
+            fake2 = FakeProc()
+            boardhist.subprocess.Popen = lambda *a, **k: fake2
+            boardhist.FAST_TIMEOUT_SEC = 0.2
+            t0 = time.monotonic()
+            with self.assertRaises(TimeoutError):
+                boardhist.entered_at_fast(self.dir, 5)
+            self.assertLess(time.monotonic() - t0, 3)
+            fake2.close()
+        finally:
+            boardhist.subprocess.Popen = orig_popen
+            boardhist.FAST_TIMEOUT_SEC = orig_cap
+            fake.close()
+        # cat-file 阻塞：_Batch.read deadline 到期抛错并关进程
+        batch = boardhist._Batch(self.dir)
+        fake3 = FakeProc()
+        batch.proc = fake3
+        t0 = time.monotonic()
+        with self.assertRaises(TimeoutError):
+            batch.read("deadbeef:board/5.tsv", deadline=t0 + 0.2)
+        self.assertLess(time.monotonic() - t0, 3)
+        self.assertIsNone(batch.proc)
+        fake3.close()
+
     def test_missing_row(self):
         self.assertEqual(boardhist.row_versions(self.dir, 999), [])
         self.assertIsNone(boardhist.entered_at([]))

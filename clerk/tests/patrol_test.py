@@ -63,6 +63,36 @@ class DecideTest(unittest.TestCase):
             self.assertIn("预期等待 1 项（不计卡住数）", md)
             self.assertNotIn("broadcast_deadline", md)
 
+    def test_unknown_error_originals_rendered_and_fingerprinted(self):
+        # ops#666：patrol.md 呈现错误原文；原文变化改变结论
+        # 指纹（收件箱重写、核销抑制不吞新根因）。
+        payload = {"count": 0, "findings": [],
+                   "disclosures": {
+                       "gh_unknown_refs": 1,
+                       "gh_unknown_detail":
+                           {"ops#310": "issues/310 HTTP 503"},
+                       "xrepo_error_repos": ["muse-ops"],
+                       "xrepo_errors":
+                           {"muse-ops": "RuntimeError: -> 403 "
+                                        "secondary rate limit"}}}
+        wake, reasons = patrol.decide(payload)
+        self.assertTrue(wake)
+        with tempfile.TemporaryDirectory() as d:
+            changed, inbox = patrol.write_inbox(d, payload, wake,
+                                                reasons, NOW)
+            self.assertTrue(changed)
+            md = open(os.path.join(d, "patrol.md")).read()
+            self.assertIn("secondary rate limit", md)
+            self.assertIn("ops#310：issues/310 HTTP 503", md)
+            pj = json.load(open(os.path.join(d, "patrol.json")))
+            self.assertIn("xrepo_errors", pj["disclosures"])
+            self.assertIn("gh_unknown_detail", pj["disclosures"])
+        other = json.loads(json.dumps(payload))
+        other["disclosures"]["xrepo_errors"]["muse-ops"] = \
+            "TimeoutError: timed out"
+        self.assertNotEqual(patrol.findings_hash(payload),
+                            patrol.findings_hash(other))
+
     def test_error_wakes(self):
         wake, reasons = patrol.decide({"error": "boom"})
         self.assertTrue(wake)

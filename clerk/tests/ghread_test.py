@@ -58,6 +58,33 @@ class RefStatusTest(unittest.TestCase):
 
     def test_unknown_returns_none(self):
         self.assertIsNone(ghread.ref_status(fake_api({}), "ops#999"))
+
+    def test_ref_status_detail_error_originals(self):
+        # ops#666：失败原因原文可披露（HTTP 状态+message/异常/
+        # pulls 第二请求失败），成功 error 为空。
+        st, err = ghread.ref_status_detail(fake_api({}), "ops#999")
+        self.assertIsNone(st)
+        self.assertIn("HTTP 404", err)
+        self.assertIn("not found", err)
+        def boom(method, repo, path):
+            raise TimeoutError("timed out after 15s")
+        st, err = ghread.ref_status_detail(boom, "ops#1")
+        self.assertIsNone(st)
+        self.assertIn("TimeoutError", err)
+        api = fake_api({
+            ("by940528-sudo/muse-ops", "issues/7"): (200, {
+                "state": "open", "title": "t", "body": "",
+                "pull_request": {"url": "x"}}),
+            ("by940528-sudo/muse-ops", "pulls/7"): (503, {
+                "message": "Service Unavailable"})})
+        st, err = ghread.ref_status_detail(api, "ops#7")
+        self.assertIsNone(st)
+        self.assertIn("pulls/7 HTTP 503", err)
+        st, err = ghread.ref_status_detail(fake_api({
+            ("by940528-sudo/muse-ops", "issues/8"): (200, {
+                "state": "open", "title": "t", "body": ""})}), "ops#8")
+        self.assertEqual(err, "")
+        self.assertEqual(st["state"], "open")
         self.assertIsNone(ghread.ref_status(fake_api({}), "胡言乱语"))
 
     def test_pr_second_request_timeout_returns_none(self):
