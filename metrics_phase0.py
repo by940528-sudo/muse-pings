@@ -43,6 +43,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import flags  # noqa: E402 开关统一登记入口（ops#645）
 import teamlib  # noqa: E402
 import wholeskip  # noqa: E402
 
@@ -1784,8 +1785,7 @@ def render_md(r):
 
 def main():
     ap = argparse.ArgumentParser(description="ops#261 Phase 0 基线测量")
-    ap.add_argument("--clone", default=os.environ.get(
-        "TEAM_CLONE", os.path.expanduser("~/workspace/muse-pings")))
+    ap.add_argument("--clone", default=flags.get("TEAM_CLONE") or os.path.expanduser("~/workspace/muse-pings"))
     ap.add_argument("--board-rev", default="origin/main")
     ap.add_argument("--stamps-rev", default="origin/stamps")
     ap.add_argument("--until", type=int, default=None,

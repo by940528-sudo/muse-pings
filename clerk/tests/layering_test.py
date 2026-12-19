@@ -21,6 +21,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LAYER = {
     # 0 传输层：REST/打点/凭据通道
     "team_transport": 0, "ghclient": 0, "mech": 0, "execsnap": 0,
+    "flags": 0,  # 开关登记入口（ops#645），无上行依赖
     "store": 0,
     # 1 事实层：板面/world/GitHub 事实的唯一读法
     "ghread": 1, "connector_gh": 1, "worldio": 1, "boardhist": 1,

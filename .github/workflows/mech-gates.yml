@@ -1,4 +1,4 @@
-# 机械门禁（by940528-sudo/muse-ops#643）：board schema lint
+# 机械门禁（by940528-sudo/muse-ops#643、#645）：board schema lint
 # （列数/枚举/文件名＝id，仓根散落行文件一并红）＋体量门
 # （函数 ≤120 行、文件 ≤1000 行，存量灰名单只许缩不许增）。
 # board/** 提交与代码改动时跑；灰名单另与 base 基线比对，
@@ -8,11 +8,11 @@ name: mech-gates
 on:
   pull_request:
     paths: ["board/**", "*.py", "clerk/*.py", "gates/**", "team",
-            ".github/scripts/*.py", ".github/workflows/mech-gates.yml"]
+            ".github/scripts/*.py", ".github/workflows/*.yml"]
   push:
     branches: [main]
     paths: ["board/**", "*.py", "clerk/*.py", "gates/**", "team",
-            ".github/scripts/*.py", ".github/workflows/mech-gates.yml"]
+            ".github/scripts/*.py", ".github/workflows/*.yml"]
 
 permissions:
   contents: read
@@ -35,3 +35,5 @@ jobs:
           fi
           python3 gates/mech_gates.py $args
           python3 clerk/tests/mech_gates_test.py
+          python3 flags.py --check
+          python3 clerk/tests/flags_test.py

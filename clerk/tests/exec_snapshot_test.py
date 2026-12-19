@@ -145,6 +145,8 @@ class ReexecMixedLoadTest(unittest.TestCase):
                 f.write(f"# {rel}\n")
         shutil.copyfile(os.path.join(ROOT, "execsnap.py"),
                         os.path.join(self.origin, "execsnap.py"))
+        shutil.copyfile(os.path.join(ROOT, "flags.py"),
+                        os.path.join(self.origin, "flags.py"))
         with open(os.path.join(self.origin, "teamlib.py"), "w") as f:
             f.write("def old_fn():\n    return 'old'\n")
         with open(os.path.join(self.origin, "inbox.py"), "w") as f:

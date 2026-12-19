@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""flags — 开关统一登记入口（by940528-sudo/muse-ops#645，
+终稿第 11 条）。
+
+env／仓内文件／workflow input 三种开关形态收进本登记表：
+每开关登记默认值、负责规则、引入日与到期日，读取一律经
+flags.get(name)，散落 os.environ 直读由 --check 机械拦截
+（登记表外直读报红；凭据／身份／平台注入类在 EXEMPT 明示
+豁免理由，不进登记表）。
+
+到期规则：kind=expiring 的开关到期日距引入日 ≤14 天（参考值
+落地口径）；到期未删 --check 报红，处置只有两条——删除开关
+及旁路，或举证在用后改 kind=permanent/internal 并写明负责
+规则续登记。permanent/internal/workflow-input 无到期日，
+但负责规则必须写明谁在用、为何常设；无消费者即删
+（EXP-0004），不许以「之后可能有用」续命。
+
+存量开关引入日不可考，introduced 记登记日 2026-12-19
+（D8 查证时点，by940528-sudo/muse-ops#644）；新开关
+introduced 写真实引入日。三个已定死文件开关已由
+by940528-sudo/muse-ops#638 删除，不登记。
+"""
+import argparse
+import ast
+import datetime
+import os
+import re
+import sys
+
+# name -> (kind, default, 负责规则, introduced, expires)
+# kind: permanent=常设在用 internal=代码内部注入非人工开关
+#       expiring=到期删或举证续登记 workflow-input=workflow 入口
+REGISTRY = {
+    # ---- 常设在用（D8 查证有设置者证据） ----
+    "TEAM_CLONE": ("permanent", "",
+                   "各机 team-next 任务正文恒置克隆路径",
+                   "2026-12-19", None),
+    "CLERK_MODE": ("permanent", "dry-run",
+                   "clerk.yml 由 inputs.mode 注入、缺省 live；"
+                   "本地缺省 dry-run 防误写",
+                   "2026-12-19", None),
+    "CLERK_LIVE_ENABLE": ("permanent", "",
+                          "clerk.yml 恒置 1 放行 live 实写（转正门）",
+                          "2026-12-19", None),
+    # ---- workflow input（与 env 同表登记） ----
+    "inputs.mode (clerk.yml)": ("workflow-input", "live",
+                                "手动 dispatch 选 clerk 模式，"
+                                "注入 CLERK_MODE",
+                                "2026-12-19", None),
+    "inputs.mode (world-shadow.yml)": (
+        "workflow-input", "shadow",
+        "手动 dispatch 选 world 影子模式，注入 MODE",
+        "2026-12-19", None),
+    # ---- 内部注入（非人工开关，免到期） ----
+    "TEAM_DERIVED_RETRY": ("internal", "",
+                           "team 子进程重试时内部置 1 防环",
+                           "2026-12-19", None),
+    "TEAM_EXEC_ORIGIN": ("internal", "",
+                         "execsnap 快照子进程内部注入原目录",
+                         "2026-12-19", None),
+    "TEAM_REST_COUNT_FILE": ("internal", "",
+                             "team_transport/execsnap 内部钉账本路径",
+                             "2026-12-19", None),
+    # ---- 到期类：D8 未核清（他机任务正文不可见）或回滚面，
+    # 登记默认到期 2027-01-02（登记日+14 天）；到期未删 CI
+    # 报红，届时删开关或举证在用续登记 ----
+    "TEAM_EXEC_SNAPSHOT": ("expiring", "",
+                           "=1 内部注入标记快照子进程；=0 关闭"
+                           "快照回滚面 D8 未核清，到期删 =0 面"
+                           "或举证续登记",
+                           "2026-12-19", "2027-01-02"),
+    "TEAM_WAKE_BRIEF": ("expiring", "",
+                        "=full 回滚唤醒简报全文，D8 未核清",
+                        "2026-12-19", "2027-01-02"),
+    "TEAM_FILE_READ_WARN": ("expiring", "15",
+                            "connector_gh 文件读绊线警告阈值，"
+                            "D8 未核清",
+                            "2026-12-19", "2027-01-02"),
+    "TEAM_FILE_READ_BLOCK": ("expiring", "40",
+                             "connector_gh 文件读绊线阻断阈值，"
+                             "D8 未核清",
+                             "2026-12-19", "2027-01-02"),
+    "TEAM_FILE_READ_STATE": ("expiring", "",
+                             "connector_gh 绊线状态文件覆盖，"
+                             "D8 未核清",
+                             "2026-12-19", "2027-01-02"),
+    "TEAM_CONNECTOR_AUTO_INSTALL": (
+        "expiring", "",
+        "=0 关连接器垫片自动安装，D8 未核清",
+        "2026-12-19", "2027-01-02"),
+    "TEAM_T1_SEC": ("expiring", "3600",
+                    "租约回收阈值调参，D8 未核清",
+                    "2026-12-19", "2027-01-02"),
+    "TEAM_LEASE_SEC": ("expiring", "3600",
+                       "doing 租约调参，D8 未核清",
+                       "2026-12-19", "2027-01-02"),
+    "TEAM_DISPATCH_CAP_SEC": ("expiring", "21600",
+                              "派单标记保护上限调参，D8 未核清",
+                              "2026-12-19", "2027-01-02"),
+    "TEAM_STUCK_BUDGET_SEC": ("expiring", "55",
+                              "team stuck 预算调参，D8 未核清",
+                              "2026-12-19", "2027-01-02"),
+    "TEAM_REPO_CACHE": ("expiring", "~/workspace/repo-cache",
+                        "connector_gh 整仓缓存根覆盖，D8 未核清",
+                        "2026-12-19", "2027-01-02"),
+    "TEAM_SESSION_FILE": ("expiring", "~/.team-session",
+                          "稳定会话文件覆盖，D8 未核清",
+                          "2026-12-19", "2027-01-02"),
+    "TEAM_TASK_BODY_FILE": ("expiring", "",
+                            "doctor 模板环读各机正文导出件，"
+                            "D8 未核清（疑似多数机未置）",
+                            "2026-12-19", "2027-01-02"),
+    "TEAM_HOOKS_MANIFEST": ("expiring", "",
+                            "doctor 钩子环读清单，D8 未核清",
+                            "2026-12-19", "2027-01-02"),
+    "CONNECTOR_GH_PATH": ("expiring", "",
+                          "连接器 gh.py 路径覆盖，D8 未核清",
+                          "2026-12-19", "2027-01-02"),
+    "TEAM_USED_PCT": ("expiring", "",
+                      "用量上报 env 入口，D8 未核清",
+                      "2026-12-19", "2027-01-02"),
+    "TEAM_QUOTA_REM": ("expiring", "",
+                       "用量上报 env 入口，D8 未核清",
+                       "2026-12-19", "2027-01-02"),
+    "TEAM_RESET_AT": ("expiring", "",
+                      "用量上报 env 入口，D8 未核清",
+                      "2026-12-19", "2027-01-02"),
+    "GH_API_TRANSPORT": ("expiring", "token",
+                         "cross-repo-ci-poll 本地调试 surrogate "
+                         "面，workflow 无设置者（D8 无人在用），"
+                         "到期删或举证续登记",
+                         "2026-12-19", "2027-01-02"),
+}
+
+# 非行为开关豁免：凭据／身份／平台注入。直读只许出现在此表
+# 名下；新增豁免须写明理由，行为开关不得借豁免绕登记。
+EXEMPT = {
+    "TEAM_AUTH": "凭据形态选择（surrogate/file/env），非行为开关",
+    "TEAM_USER": "成员身份",
+    "TEAM_SESSION": "会话身份（holder 判读）",
+    "CLERK_GH_TOKEN": "凭据",
+    "GH_TOKEN": "凭据",
+    "GH_BOARD_TOKEN": "凭据",
+    "GITHUB_EVENT_PATH": "Actions 平台注入",
+    "GITHUB_REPOSITORY": "Actions 平台注入",
+    "GITHUB_EVENT_NAME": "Actions 平台注入",
+    "GIT_AUTHOR_NAME": "git 提交身份（环境已有则用）",
+    "GIT_AUTHOR_EMAIL": "git 提交身份",
+    "GIT_COMMITTER_NAME": "git 提交身份",
+    "GIT_COMMITTER_EMAIL": "git 提交身份",
+}
+
+# 动态名直读灰名单（只缩不增）：(文件, 理由)。登记表外动态
+# 拼接名一律报红，此表是唯一例外，新增须审查确认非开关。
+DYNAMIC_ALLOW = {
+    "team_transport.py": "TEAM_AUTH=env:<变量名> 按名取凭据值，"
+                         "变量名来自凭据形态串、非开关名",
+}
+
+MAX_EXPIRY_DAYS = 14
+
+
+def get(name, environ=None):
+    """统一开关读取：未登记名响亮 KeyError（fail-fast），
+    未设置或置空返回登记默认值。"""
+    if name not in REGISTRY:
+        raise KeyError(f"开关未登记 flags.REGISTRY：{name!r}；"
+                       "新开关先登记（默认值/负责规则/引入/"
+                       "到期）再读取")
+    env = os.environ if environ is None else environ
+    # 空字符串视为未设置（旧 os.environ.get(X) or 默认口径）：
+    # env 置空回登记默认值，默认值为空的开关不受影响。
+    return env.get(name) or REGISTRY[name][1]
+
+
+def _scan_files(root):
+    skip_dirs = {".git", "__pycache__", "board", "board-archive",
+                 "board-shadow", "archive", "tests"}
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+        for fn in sorted(filenames):
+            if fn.endswith(".py") or fn == "team":
+                yield os.path.join(dirpath, fn)
+
+
+def _read_sites(path):
+    """AST 扫一文件 env 直读与 flags.get 调用，产出
+    (kind, name_or_None, lineno)；kind: environ/flags。"""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        tree = ast.parse(f.read(), filename=path)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not node.args:
+            continue
+        func = node.func
+        # env 直读常见拼法全覆盖（审查 pings#257 必改 1）：
+        # os.environ.get/setdefault/pop、裸 environ 同三法
+        # （from os import environ）、os.getenv 与裸 getenv
+        # （from os import getenv）。别名赋值（env=os.environ
+        # 后 env.get）不在扫描面内，靠审查兜底。
+        is_environ = False
+        is_flags = False
+        if isinstance(func, ast.Name) and func.id == "getenv":
+            is_environ = True
+        elif isinstance(func, ast.Attribute):
+            if func.attr == "getenv" and isinstance(
+                    func.value, ast.Name) and func.value.id == "os":
+                is_environ = True
+            elif func.attr in ("get", "setdefault", "pop") and (
+                    (isinstance(func.value, ast.Attribute)
+                     and func.value.attr == "environ")
+                    or (isinstance(func.value, ast.Name)
+                        and func.value.id == "environ")):
+                is_environ = True
+            elif func.attr == "get" and isinstance(
+                    func.value, ast.Name) and func.value.id == "flags":
+                is_flags = True
+        if not (is_environ or is_flags):
+            continue
+        arg = node.args[0]
+        name = arg.value if isinstance(arg, ast.Constant) \
+            and isinstance(arg.value, str) else None
+        yield ("flags" if is_flags else "environ"), name, node.lineno
+    # os.environ["X"]／裸 environ["X"] 下标直读
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript) \
+                and ((isinstance(node.value, ast.Attribute)
+                      and node.value.attr == "environ")
+                     or (isinstance(node.value, ast.Name)
+                         and node.value.id == "environ")) \
+                and isinstance(node.ctx, ast.Load):
+            sl = node.slice
+            name = sl.value if isinstance(sl, ast.Constant) \
+                and isinstance(sl.value, str) else None
+            yield "environ", name, node.lineno
+
+
+def check(root=None, today=None, registry=None):
+    """登记表自洽＋到期＋直读扫描，返回错误字符串列表
+    （空＝通过）。today/registry 可注入供夹具断言。"""
+    root = root or os.path.dirname(os.path.abspath(__file__))
+    today = today or datetime.date.today()
+    reg = REGISTRY if registry is None else registry
+    errors = []
+    for name, (kind, _d, rule, introduced, expires) in reg.items():
+        if not rule.strip():
+            errors.append(f"{name}：负责规则为空")
+        try:
+            intro = datetime.date.fromisoformat(introduced)
+        except ValueError:
+            errors.append(f"{name}：introduced 非日期 {introduced!r}")
+            continue
+        if kind == "expiring":
+            if not expires:
+                errors.append(f"{name}：expiring 缺到期日")
+                continue
+            exp = datetime.date.fromisoformat(expires)
+            if (exp - intro).days > MAX_EXPIRY_DAYS:
+                errors.append(
+                    f"{name}：到期距引入 {(exp - intro).days} 天"
+                    f" > {MAX_EXPIRY_DAYS} 天上限")
+            if today > exp:
+                errors.append(
+                    f"{name}：已到期（{expires}）未删——删除开关"
+                    "及旁路，或举证在用改 permanent/internal "
+                    "续登记")
+        elif expires is not None:
+            errors.append(f"{name}：kind={kind} 不应带到期日"
+                          "（到期类改 kind=expiring）")
+    for path in _scan_files(root):
+        rel = os.path.relpath(path, root)
+        if rel == "flags.py":
+            continue
+        for kind, name, lineno in _read_sites(path):
+            if name is None:
+                if rel not in DYNAMIC_ALLOW:
+                    errors.append(
+                        f"{rel}:{lineno}：动态名 env 直读未登记"
+                        "（改 flags.get 字面名，或进只缩灰名单"
+                        "并写明非开关理由）")
+            elif kind == "flags":
+                if name not in reg:
+                    errors.append(
+                        f"{rel}:{lineno}：flags.get 未登记开关 "
+                        f"{name!r}")
+            elif name not in EXEMPT:
+                errors.append(
+                    f"{rel}:{lineno}：os.environ 直读 {name!r} "
+                    "未走 flags 入口（登记后改 flags.get，"
+                    "凭据/身份/平台类进 EXEMPT 写明理由）")
+    # workflow input 面：inputs.<名> 须有登记条目
+    wf_dir = os.path.join(root, ".github", "workflows")
+    if os.path.isdir(wf_dir):
+        for fn in sorted(os.listdir(wf_dir)):
+            if not fn.endswith((".yml", ".yaml")):
+                continue
+            text = open(os.path.join(wf_dir, fn),
+                        encoding="utf-8").read()
+            for m in sorted(set(re.findall(r"inputs\.(\w+)", text))):
+                key = f"inputs.{m} ({fn})"
+                if key not in reg:
+                    errors.append(
+                        f".github/workflows/{fn}：workflow input "
+                        f"{m!r} 未登记 flags（键 {key!r}）")
+    return errors
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="开关登记表检查/列示")
+    ap.add_argument("--check", action="store_true",
+                    help="到期＋直读扫描，有错退出 1（CI 报红）")
+    ap.add_argument("--today", default=None,
+                    help="注入今日日期 YYYY-MM-DD（夹具/回放）")
+    ap.add_argument("--list", action="store_true", help="列登记表")
+    args = ap.parse_args(argv)
+    if args.list:
+        for name, (kind, default, rule, intro, exp) in \
+                sorted(REGISTRY.items()):
+            print(f"{name}\t{kind}\tdefault={default!r}\t"
+                  f"introduced={intro}\texpires={exp or '-'}\t{rule}")
+    if args.check:
+        today = datetime.date.fromisoformat(args.today) \
+            if args.today else None
+        errors = check(today=today)
+        for e in errors:
+            print(f"flags-check: {e}", file=sys.stderr)
+        if errors:
+            print(f"flags-check: {len(errors)} 项不合登记规则",
+                  file=sys.stderr)
+            return 1
+        print(f"flags-check: 通过（登记 {len(REGISTRY)} 项，"
+              f"豁免 {len(EXEMPT)} 项）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

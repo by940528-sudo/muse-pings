@@ -29,7 +29,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))))  # 仓根模块（boardhist/teamlib）
+    os.path.abspath(__file__))))  # 仓根模块（flags/boardhist/teamlib）
+import flags  # noqa: E402 开关统一登记入口（ops#645）
 import boardhist  # noqa: E402
 import teamlib  # noqa: E402
 
@@ -95,9 +96,9 @@ def extract(clone, since=0):
 
 def main():
     ap = argparse.ArgumentParser(description="板转移事件导出（JSONL）")
-    ap.add_argument("--clone", default=os.environ.get(
-        "TEAM_CLONE", os.path.expanduser(
-            "~/workspace/team-pilot/pings-work")))
+    ap.add_argument("--clone", default=flags.get("TEAM_CLONE")
+                    or os.path.expanduser(
+                        "~/workspace/team-pilot/pings-work"))
     ap.add_argument("--since", type=int, default=0)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()

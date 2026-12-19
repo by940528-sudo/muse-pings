@@ -570,11 +570,15 @@ class GitBackend:
         args = ["commit-tree", tree, "-m", message]
         if parent:
             args += ["-p", parent]
-        ident = {k: os.environ.get(k) or v for k, v in (
-            ("GIT_AUTHOR_NAME", self.ident),
-            ("GIT_AUTHOR_EMAIL", f"{self.ident}@localhost"),
-            ("GIT_COMMITTER_NAME", self.ident),
-            ("GIT_COMMITTER_EMAIL", f"{self.ident}@localhost"))}
+        ident = {
+            "GIT_AUTHOR_NAME": os.environ.get("GIT_AUTHOR_NAME")
+            or self.ident,
+            "GIT_AUTHOR_EMAIL": os.environ.get("GIT_AUTHOR_EMAIL")
+            or f"{self.ident}@localhost",
+            "GIT_COMMITTER_NAME": os.environ.get("GIT_COMMITTER_NAME")
+            or self.ident,
+            "GIT_COMMITTER_EMAIL": os.environ.get("GIT_COMMITTER_EMAIL")
+            or f"{self.ident}@localhost"}
         rc, out, err = self._git(args, env_extra=ident)
         if rc != 0:
             return 500, {"message": f"commit-tree rc={rc}"}
