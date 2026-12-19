@@ -5,7 +5,7 @@
 Closes/Fixes/Resolves、「关联：owner/repo#N」整行并列为显式声明；
 标题尾全称、正文顺带提及、「清单：」子串仍不认。解析单点
 teamlib.parse_head_single_declaration，rules.close（待关/B 级提议）、
-ghsource.linked_issue_numbers（机械关单同仓口径）、clerk_actions
+ghsource.linked_issue_numbers（机械关单同仓口径）、reconciler
 轮次账落点三消费方同判——本文件以交叉夹具钉死不分叉。
 用法：python3 clerk/tests/pr_linked_issues_test.py [-v]
 """

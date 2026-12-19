@@ -18,7 +18,7 @@ import derive as D  # noqa: E402
 import doorbell  # noqa: E402
 import teamlib  # noqa: E402
 import wakebrief  # noqa: E402
-import clerk as clerk_mod  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
 
 NOW = 1_800_000_000
 OLD = NOW - 7200
@@ -187,7 +187,7 @@ class ClerkSingleTrackTest(unittest.TestCase):
             os.path.join(root, "clerk", "review-chain-mode.README.md")))
 
     def test_pr_opened_no_review_row(self):
-        acts = clerk_mod.plan(dict(self.EV), [], NOW, set(),
+        acts = clerk_mod.reconcile(dict(self.EV), [], NOW, set(),
                               stamps={"bai1": NOW, "bai2": NOW})
         kinds = [a["kind"] for a in acts]
         self.assertNotIn("review-row", kinds)
@@ -198,7 +198,7 @@ class ClerkSingleTrackTest(unittest.TestCase):
               "repo": "muse-ops", "is_pr": True,
               "body": "[bai2] /verdict changes@abc1234 ｜ 需改",
               "author_association": "OWNER", "author_login": "x"}
-        acts = clerk_mod.plan(ev, [], NOW, set(),
+        acts = clerk_mod.reconcile(ev, [], NOW, set(),
                               stamps={"bai1": NOW, "bai2": NOW})
         self.assertEqual([a["kind"] for a in acts], ["noop"])
         self.assertIn("derive 派生", acts[0]["text"])
@@ -211,7 +211,7 @@ class ClerkSingleTrackTest(unittest.TestCase):
               "author_association": "OWNER", "author_login": "x",
               "pr_head": "abc1234def"}
         rows = [row(9, "bai2", ref="ops#1")]
-        acts = clerk_mod.plan(ev, rows, NOW, set(),
+        acts = clerk_mod.reconcile(ev, rows, NOW, set(),
                               stamps={"bai1": NOW, "bai2": NOW})
         self.assertEqual([a["kind"] for a in acts], ["row-done"])
         self.assertEqual(acts[0]["done"], 9)

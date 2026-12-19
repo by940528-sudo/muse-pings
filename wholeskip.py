@@ -13,7 +13,7 @@ scheduled_for 间隔与失败轮计数，行文案不预设成因。72h 头条 1
 此前只能靠临时脚本归因、靠本人每轮自查 cron，漏改一轮即整窗
 污染指标且无人可见。本模块是整跳判据唯一实现，两个消费者同调：
 
-  metrics_phase0 排队段逐人拆整跳 vs 不规则输出；
+  历史排队段逐人拆整跳 vs 不规则输出；
   patrol 检出同人 24h 内整跳头条 ≥3 次自动落行给本人核
   cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回。
   落行按成员＋缺戳段身份去重（by940528-sudo/muse-ops#560
@@ -69,7 +69,7 @@ def classify_gap(gap_sec, interval_min):
 def stamp_records(stamps, member=None):
     """单人戳 dict 列表（时刻升序）-> 逐轮记录。
 
-    与 metrics_phase0.queue_delays 同口径：gap 取本戳
+    与历史 queue_delays 同口径：gap 取本戳
     round_gap（缺失时 epoch 差），delay=gap-上一戳期望间隔×60
     （旧戳存量字段/新戳身份常量）；另带 whole_skip/gap_multiple
     形态标注与 headline 标记（间隔≤2h 且 delay>5min，
@@ -122,7 +122,7 @@ def load_stamp_history(root, now, rev="origin/stamps",
     窗口首轮取上一戳档位。rev 读不到返回 ({}, 错误串)，
     调用方披露 unknown、不当干净、也不假报检出。戳解析走
     teamlib.parse_stamp 唯一实现；同 epoch 重复写戳留最后
-    一次（与 metrics_phase0.load_stamps 同法）。"""
+    一次（与 tools/metrics_daily.load_stamps 同法）。"""
     since = now - lookback_sec
     try:
         log = subprocess.run(
@@ -146,7 +146,7 @@ def load_stamp_history(root, now, rev="origin/stamps",
             if path.startswith("stamps/") and path.endswith(".txt"):
                 cur["paths"].append(path)
     stamps = {}
-    # cat-file --batch 常驻进程批量读戳（与 metrics_phase0 同法，
+    # cat-file --batch 常驻进程批量读戳（与 tools/metrics_daily 同法，
     # 避免逐文件 git show 的固定调用税）
     try:
         batch = subprocess.Popen(

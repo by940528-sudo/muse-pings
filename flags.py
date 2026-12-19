@@ -47,8 +47,8 @@ REGISTRY = {
                                 "手动 dispatch 选 clerk 模式，"
                                 "注入 CLERK_MODE",
                                 "2026-12-19", None),
-    "inputs.mode (world-shadow.yml)": (
-        "workflow-input", "shadow",
+    "inputs.mode (world.yml)": (
+        "workflow-input", "publish",
         "手动 dispatch 选 world 影子模式，注入 MODE",
         "2026-12-19", None),
     # ---- 内部注入（非人工开关，免到期） ----
@@ -172,7 +172,7 @@ def get(name, environ=None):
 
 def _scan_files(root):
     skip_dirs = {".git", "__pycache__", "board", "board-archive",
-                 "board-shadow", "archive", "tests"}
+                 "archive", "tests"}
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in skip_dirs]
         for fn in sorted(filenames):

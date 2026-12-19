@@ -279,7 +279,7 @@ class WorldbuildCountsTest(unittest.TestCase):
                                  "last_remaining": 4800},
                 "facts": {"prs": [], "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
-        files, _, digest = inbox.build_shadow(snap, 1797110000)
+        files, _, digest = inbox.build_world(snap, 1797110000)
         doc = json.loads(files["metrics/rest-counts.json"])
         self.assertEqual(doc["source"], "worldbuild")
         self.assertEqual(doc["total"], 4)
@@ -288,7 +288,7 @@ class WorldbuildCountsTest(unittest.TestCase):
         snap2 = dict(snap, rest_buckets={"buckets": {}, "total": 0,
                                          "last_used": 201,
                                          "last_remaining": 4799})
-        _, _, digest2 = inbox.build_shadow(snap2, 1797110060)
+        _, _, digest2 = inbox.build_world(snap2, 1797110060)
         self.assertEqual(digest, digest2)  # 计数变化不单独触发发布
 
 

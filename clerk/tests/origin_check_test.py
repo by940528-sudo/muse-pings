@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
 
 T0 = clerk_mod.ORIGIN_CHECK_T0
 NOW = T0 + 7200
@@ -74,7 +74,7 @@ class OriginMissingTest(unittest.TestCase):
 
 class PlanOriginCheckScanTest(unittest.TestCase):
     def plan(self, issues, rows=(), now=NOW, archived_srcs=()):
-        return clerk_mod.plan_origin_check_scan(
+        return clerk_mod.reconcile_origin_check_scan(
             ev(issues, archived_srcs), list(rows), now)
 
     def test_missing_origin_builds_pool_check_row(self):
@@ -125,9 +125,9 @@ class PlanOriginCheckScanTest(unittest.TestCase):
     def test_snapshot_error_no_build_no_close(self):
         bad = {"xrepo": {"muse-ops": {"error": "boom"}}}
         self.assertEqual(
-            clerk_mod.plan_origin_check_scan(bad, [check_row()], NOW), [])
+            clerk_mod.reconcile_origin_check_scan(bad, [check_row()], NOW), [])
         self.assertEqual(
-            clerk_mod.plan_origin_check_scan({}, [check_row()], NOW), [])
+            clerk_mod.reconcile_origin_check_scan({}, [check_row()], NOW), [])
 
     def test_indented_and_duplicate_origin_mirror_lint(self):
         # 缩进键 lint 不认、重复字段取末值：两例 lint 仍红，须报缺
@@ -148,16 +148,16 @@ class PlanOriginCheckScanTest(unittest.TestCase):
         # 证据才销；open_issues 形态不全整段跳过
         degraded = {"xrepo": {"muse-ops": {
             "open_issues": [], "degraded": ["open 列表截断"]}}}
-        self.assertEqual(clerk_mod.plan_origin_check_scan(
+        self.assertEqual(clerk_mod.reconcile_origin_check_scan(
             degraded, [check_row()], NOW), [])
         closed = {"xrepo": {"muse-ops": {
             "open_issues": [], "degraded": ["open 列表截断"],
             "closed_issues": [{"number": 600}]}}}
-        acts = clerk_mod.plan_origin_check_scan(closed, [check_row()], NOW)
+        acts = clerk_mod.reconcile_origin_check_scan(closed, [check_row()], NOW)
         self.assertEqual([(a["kind"], a["done"]) for a in acts],
                          [("row-done", 900)])
         malformed = {"xrepo": {"muse-ops": {"open_issues": None}}}
-        self.assertEqual(clerk_mod.plan_origin_check_scan(
+        self.assertEqual(clerk_mod.reconcile_origin_check_scan(
             malformed, [check_row()], NOW), [])
 
     def test_src_ref_mismatch_not_closed(self):

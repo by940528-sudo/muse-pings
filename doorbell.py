@@ -21,7 +21,7 @@ B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保�
 5. 陈旧触发腿（by940528-sudo/muse-ops#498）：world.json 年龄
    >300 秒（或缺失/坏档）时发 1 次 repository_dispatch
    （event_type=cross-repo-event、载荷 event=stale-refresh、不带
-   正文）触发 muse-pings 本仓 world-shadow 事件腿增量重读，跨仓
+   正文）触发 muse-pings 本仓 world 事件腿增量重读，跨仓
    新鲜度目标 ≤10 分钟。不依赖私有仓 Actions 分钟（耗尽至
    2027-01-01）与 GitHub schedule 投递（实测中位约 76 分钟），
    不新增定时任务——搭每机唯一唤醒源 team-next 的门铃段，全队
@@ -174,7 +174,7 @@ def world_refresh_decision(generated, now, last=None):
 
 
 def trigger_world_refresh(member, generated, now, transport=None):
-    """发 repository_dispatch 触发 world-shadow（ops#498）。
+    """发 repository_dispatch 触发 world（ops#498）。
     载荷只带事件型/请求者/所见 generated_at/发送时刻，不带正文
     （无级联面）；经 team_transport 收口，REST 分桶入账。
     返回 (是否成功, HTTP 状态)。"""

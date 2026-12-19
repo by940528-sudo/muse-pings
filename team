@@ -2363,7 +2363,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             kind="", due_text="", default="", parties=(), no_default=False,
             idem="", broadcast=False,
             supersedes_cross_ref_reason="",
-            excluded=(), decider="", hold="", roster=(), batch=""):
+            excluded=(), decider="", hold="", roster=(), batch="", evidence_anchor=False):
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
         # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
@@ -2583,12 +2583,12 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"idem": idem_key} if idem_key else {}),
                    **({"idem_explicit": "1"} if idem else {}),
                    **({"broadcast": "1"} if broadcast else {}),
-                   **({"roster": ",".join(roster_snap)}
-                      if roster_snap else {}),
-                   **({"excluded": ",".join(excluded)}
-                      if excluded else {}),
+                   **({"roster": ",".join(roster_snap)} if roster_snap else {}),
+                   **({"excluded": ",".join(excluded)} if excluded else {}),
                    **({"hold": hold, "hold_by": me} if hold else {}),
                    **({"batch": batch} if batch else {}),
+                   "created_at": str(t),  # 落行时刻（ops#667 证据锚判据）
+                   **({"ref_anchor": "evidence"} if evidence_anchor else {}),
                }),
                "branch": "", "next": "", "wo": ""}
         # origin 机械带入（ops#591）：design 优先、否则 ref
@@ -2632,15 +2632,9 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         print(w)
     if broadcast:
         _roster = teamlib.broadcast_roster(row)
-        print("broadcast: 广播行 meta broadcast=1＋roster 名册"
-              f"快照（{'、'.join(_roster) or '空'}；勿认领，本人"
-              "份额回帖后 team share "
-              f"{row['id']} --evidence <回帖链接> 自记，名册齐"
-              "后 --close-broadcast 关行，未齐硬拒列缺席）")
+        print("broadcast: 广播行 meta broadcast=1＋roster 名册" f"快照（{'、'.join(_roster) or '空'}；勿认领，本人份额回帖后 team share " f"{row['id']} --evidence <回帖链接> 自记，名册齐后 --close-broadcast 关行，未齐硬拒列缺席）")
     if batch:
-        print(f"batch: {batch}（批次互斥：同批每人限领一行，"
-              "claim 时按批次台账硬拦、含已做完的行，"
-              "by940528-sudo/muse-ops#580）")
+        print(f"batch: {batch}（批次互斥：同批每人限领一行，claim 时按批次台账硬拦、含已做完的行，by940528-sudo/muse-ops#580）")
     if kind == "decide":
         print(f"decide: 当事人回避 {'、'.join(teamlib.row_parties(row))}；"
               + (f"decider={decider} 专属（只 {decider} 可认领、进其"
@@ -2649,27 +2643,25 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                  "无人认领到期由工具机械生效并留痕" if default else
                  "无默认裁定（到期不翻转、升级提示，行留池）"))
     if idem_key:
-        print(f"idem: {idem_key}（同键未 done 合并提示不新建，"
-              "办结 done 同键批量销账）")
+        print(f"idem: {idem_key}（同键未 done 合并提示不新建，办结 done 同键批量销账）")
     if design:
         print(f"design: {design}（出处已存行，认领简报端出开工先读；单正文顶部同贴链接，并写进机读头 origin 字段）")
     elif re.search(r"Phase|拆分|派生|子单|子任务|续办|返工|复审|按设计|设计实施|承接|落实.*裁定", title) and "http" not in title:
-        print("notice: 标题像拆分／派生单但没带出处链接——补 add --design <出处URL>（设计稿／裁定帖／总单），"
-              "并把链接贴单正文顶部、写进机读头 origin 字段，写明开工前先阅读出处，免执行者凭标题猜口径")
+        print("notice: 标题像拆分／派生单但没带出处链接——补 add --design <出处URL>（设计稿／裁定帖／总单），并把链接贴单正文顶部、写进机读头 origin 字段，写明开工前先阅读出处，免执行者凭标题猜口径")
+    if evidence_anchor:
+        print("evidence-anchor: ref 已记 meta ref_anchor=evidence（证据锚：ref 是已合入 PR/已关单的证据出处、不是本行交付物，stuck 不报 board_gh_conflict/反向僵尸，停滞仍由 ready_unclaimed/stale 按龄报；交付锚勿带此标记，follow-up 行 ref 宜挂 open 单、证据 PR 写标题/正文）")
+    elif ref and kind in ("work", "review"):
+        # 教学提示（ops#667，口径同 ops#535/536 不硬拦、零 REST）：只教区分两锚。
+        print("notice: ref 若是已合入 PR/已关单且只是证据出处（follow-up 活尚未开工），落行应带 --evidence-anchor 明示证据锚，否则 stuck 会报 board_gh_conflict；ref 是本行交付物则勿带，合入后及时 done 收口")
     # 通用教学提示（ops#536）：无条件打印、不做形态判定、不拦截——
     # 教人干而不是拦截，与唤醒简报常驻行共用 wakebrief 常量。
     print(wakebrief.TEACHING_LINE)
     for o in olds:
-        print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，"
-              f"gen={o['gen']}，不再催办／回弹）")
+        print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，gen={o['gen']}，不再催办／回弹）")
     for r, hit in rewired:
-        print(f"rewired #{r['id']} blocked_by "
-              + "、".join(f"#{b}" for b in hit)
-              + f" -> #{row['id']}（gen={r['gen']} 不动）")
-    if any("supersede_cross_ref_reason" in teamlib.parse_meta(
-            o.get("meta") or "") for o in olds):
-        print("supersede cross-ref 豁免理由已记新旧行 meta："
-              + supersedes_cross_ref_reason.strip())
+        print(f"rewired #{r['id']} blocked_by " + "、".join(f"#{b}" for b in hit) + f" -> #{row['id']}（gen={r['gen']} 不动）")
+    if any("supersede_cross_ref_reason" in teamlib.parse_meta(o.get("meta") or "") for o in olds):
+        print("supersede cross-ref 豁免理由已记新旧行 meta：" + supersedes_cross_ref_reason.strip())
     notice = longflow_notice(title)
     if notice:
         print(notice)
@@ -5204,10 +5196,10 @@ def cmd_stuck(me, as_json=False, strict=False):
     progress("本地板面段：读板快照（零 REST）")
     snap = boardsnap.snapshot()
     t = now()
-    age_ids = [r["id"] for r in snap["rows"]
-               if r["state"] == "doing"
-               or (r["state"] == "ready" and r["owner"] == "pool"
-                   and not r["blocked_by"])]
+    # ages 判读面：板侧年龄类＋work/review 活行全量（ops#667 证据锚 ages 兜底）；预算内算、未算完降级 unknown。
+    age_ids = [r["id"] for r in snap["rows"] if r["state"] == "doing"
+               or (r["state"] == "ready" and r["owner"] == "pool" and not r["blocked_by"])
+               or (r["state"] in ("ready", "doing") and (r.get("kind") or "") in ("work", "review"))]
     if age_ids:
         progress(f"本地 ages 段：{len(age_ids)} 行版本年龄"
                  "（预算内，超时降级 unknown）")
@@ -5340,7 +5332,7 @@ _COMMAND_FLAGS = {
              "--parties", "--idem", "--blocked-by", "--roster", "--batch",
              "--hold", "--not-before",
              "--not-before-approved"),
-            ("--no-default", "--broadcast")),
+            ("--no-default", "--broadcast", "--evidence-anchor")),
     "claim": ((), ("--takeover", "--close-broadcast")),
     "done": ((), ("--takeover",)),
     "merge": (("--exempt", "--basis"), ("--dry-run",)),
@@ -5353,7 +5345,7 @@ _COMMAND_USAGE = { "next": "team next [--as <代号>]",
     "add": "team add <标题> [--owner pool|baiN] [--ref ops#N] "
            "[--kind work|review|decide|check|...] [--blocked-by 1,2] "
            "[--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] "
-           "[--batch <批次号>] "
+           "[--batch <批次号>] [--evidence-anchor] "
            "[--hold <原因，须含恢复责任人代号 baiN>] "
            "[--as <代号>]；"
            "标题以 - 开头用 team add -- <标题>",
@@ -5710,7 +5702,7 @@ def bai0():
             parties, no_default, broadcast = [], False, False
             excluded = []
             roster = []
-            batch = ""
+            batch = ""; evidence_anchor = False
             decider = ""
             hold = ""
             rest = args[1:]
@@ -5758,8 +5750,8 @@ def bai0():
                     no_default = True; i += 1
                 elif rest[i] == "--broadcast":
                     broadcast = True; i += 1
-                elif rest[i] == "--batch":
-                    batch = rest[i + 1]; i += 2
+                elif rest[i] == "--evidence-anchor": evidence_anchor = True; i += 1
+                elif rest[i] == "--batch": batch = rest[i + 1]; i += 2
                 elif rest[i] == "--roster":
                     roster = [x.strip() for x in rest[i + 1].split(",")
                               if x.strip()]; i += 2
@@ -5780,7 +5772,7 @@ def bai0():
                            supersedes_cross_ref_reason=(
                                supersedes_cross_ref_reason),
                            excluded=excluded, hold=hold, roster=roster,
-                           batch=batch)
+                           batch=batch, evidence_anchor=evidence_anchor)
         if cmd == "claim":
             rest = [a for a in args[1:] if not a.startswith("--")]
             if rest and "#" in rest[0]:

@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
 import teamlib  # noqa: E402
 import wakebrief  # noqa: E402
 
@@ -62,7 +62,7 @@ def row(rid=1, owner="bai2", state="done", src="", ref="ops#462",
 
 class UserMentionScanTest(unittest.TestCase):
     def scan(self, comments, rows=None, **kw):
-        return clerk_mod.plan_user_mention_scan(
+        return clerk_mod.reconcile_user_mention_scan(
             scan_ev(comments, **kw), rows or [row()], NOW, STAMPS)
 
     def test_bai_named_row(self):  # 验收 1
@@ -189,16 +189,16 @@ class UserMentionEventTest(unittest.TestCase):
               "body": "@bai3 看一下", "comment_id": 2002,
               "key": "comment-2002", "author_association": "OWNER",
               "author_login": "by940528-sudo"}
-        acts = clerk_mod.plan_user_mention_event(ev, [row()], STAMPS)
+        acts = clerk_mod.reconcile_user_mention_event(ev, [row()], STAMPS)
         self.assertEqual([a["row"]["owner"] for a in acts], ["bai3"])
         # 事件一路与扫描一路同判据：@bai0 同样派生（ops#469）
         ev["body"] = "@bai0 看一下"
-        acts = clerk_mod.plan_user_mention_event(ev, [row()], STAMPS)
+        acts = clerk_mod.reconcile_user_mention_event(ev, [row()], STAMPS)
         self.assertEqual([a["row"]["owner"] for a in acts], ["bai0"])
         ev["body"] = "@bai3 看一下"
         ev["author_association"] = "NONE"
         ev["author_login"] = "external-user"
-        acts = clerk_mod.plan_user_mention_event(ev, [row()], STAMPS)
+        acts = clerk_mod.reconcile_user_mention_event(ev, [row()], STAMPS)
         self.assertEqual([a["kind"] for a in acts], ["noop"])
 
     def test_done_human_closes_mention_row(self):
@@ -210,12 +210,12 @@ class UserMentionEventTest(unittest.TestCase):
               "comment_id": 3003, "key": "comment-3003",
               "author_association": "OWNER",
               "author_login": "by940528-sudo"}
-        acts = clerk_mod.plan_done_human(ev, [mention], NOW, STAMPS)
+        acts = clerk_mod.reconcile_done_human(ev, [mention], NOW, STAMPS)
         self.assertEqual([(a["kind"], a["done"]) for a in acts],
                          [("row-done", 9)])
         # 他人不能销点名行
         ev["body"] = "Agent: bai8\n/done human:1001:bai3"
-        acts = clerk_mod.plan_done_human(ev, [mention], NOW, STAMPS)
+        acts = clerk_mod.reconcile_done_human(ev, [mention], NOW, STAMPS)
         self.assertNotIn("row-done", [a["kind"] for a in acts])
         # bai0 点名行同规则：bai0 署名 /done human:<id>:bai0 销行，
         # 他人不能销（ops#469）
@@ -223,11 +223,11 @@ class UserMentionEventTest(unittest.TestCase):
                        src="user-mention:ops#462:1002:bai0")
         ev["body"] = ("Agent: bai0\n已办完。\n"
                       "/done human:1002:bai0")
-        acts = clerk_mod.plan_done_human(ev, [mention0], NOW, STAMPS)
+        acts = clerk_mod.reconcile_done_human(ev, [mention0], NOW, STAMPS)
         self.assertEqual([(a["kind"], a["done"]) for a in acts],
                          [("row-done", 10)])
         ev["body"] = "Agent: bai8\n/done human:1002:bai0"
-        acts = clerk_mod.plan_done_human(ev, [mention0], NOW, STAMPS)
+        acts = clerk_mod.reconcile_done_human(ev, [mention0], NOW, STAMPS)
         self.assertNotIn("row-done", [a["kind"] for a in acts])
 
 
