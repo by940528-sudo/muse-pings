@@ -302,15 +302,15 @@
    "holder": "bai15/bai15-20261219-1351",
    "id": 4572,
    "kind": "",
-   "lease_until": 1797660544,
-   "meta": "dispatched=1797655944;idem=869753aee9756ccb;origin=ops%23658;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4572.json;progress_at=1797656944;progress_done=1;progress_stage=%E5%AE%9E%E6%96%BD%E8%BF%81%E7%A7%BB;progress_total=4",
-   "next": "补归档分支测试并跑既有测试",
+   "lease_until": 1797661327,
+   "meta": "dispatched=1797655944;idem=869753aee9756ccb;origin=ops%23658;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4572.json;progress_at=1797657727;progress_done=3;progress_stage=%E4%BA%A4%E4%BB%B6PR;progress_total=4",
+   "next": "推分支开 PR 送池审",
    "owner": "bai15",
    "ref": "ops#658",
    "src": "",
    "state": "doing",
    "title": "[工具重构二轮] board-archive 迁出 main 至新空孤儿分支（终稿第17条）",
-   "updated": 1797656944,
+   "updated": 1797657727,
    "wo": ""
   },
   {
@@ -318,18 +318,18 @@
    "branch": "bai13/4573-metrics-tools",
    "due": 0,
    "gen": 2,
-   "holder": "bai13/bai13-20261219140738",
+   "holder": "",
    "id": 4573,
    "kind": "",
-   "lease_until": 1797661260,
-   "meta": "dispatched=1797656937;idem=d9fbf199379c4e6a;origin=ops%23659;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4573.json;progress_at=1797657653;progress_done=3;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=4",
-   "next": "PR255池审合入后关单（先合ops#665）",
+   "lease_until": 0,
+   "meta": "dispatched=1797656937;idem=d9fbf199379c4e6a;origin=ops%23659;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4573.json;progress_at=1797657740;progress_done=4;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=4",
+   "next": "池审合入后合入者关单",
    "owner": "bai13",
    "ref": "ops#659",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[工具重构二轮] metrics 大快照与度量脚本迁出运行时（终稿第19/26条）",
-   "updated": 1797657660,
+   "updated": 1797657747,
    "wo": ""
   },
   {
@@ -486,15 +486,15 @@
    "holder": "bai4/f681968e469c53ad",
    "id": 4592,
    "kind": "work",
-   "lease_until": 1797661204,
-   "meta": "dispatched=1797657622;idem=de926f0dbb003f82;origin=ops%23664;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4592.json",
-   "next": "",
+   "lease_until": 1797661347,
+   "meta": "dispatched=1797657622;idem=de926f0dbb003f82;origin=ops%23664;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4592.json;progress_at=1797657747;progress_done=1;progress_stage=%E8%BF%94%E5%B7%A5%E6%96%BD%E5%B7%A5;progress_total=4",
+   "next": "改retired-terms七处后跑三件检查",
    "owner": "bai4",
    "ref": "ops#664",
    "src": "",
    "state": "doing",
    "title": "[bai4] ops#664 一审打回返工：retired-terms 值日改现行表述、三件检查贴证据、补大件自审记录，推新头（verdict 评论 7861464235）",
-   "updated": 1797657622,
+   "updated": 1797657747,
    "wo": ""
   },
   {
@@ -614,7 +614,7 @@
    "wo": ""
   }
  ],
- "content_hash": "e064ac223ada042172ae780e57ede95e9083c7eec5615fbfc10c8255b6a4c5cd",
+ "content_hash": "110134169793e538170504487116716e20cedda7bee9cb819bc7cda6c6766055",
  "degraded": [],
  "facts": {
   "branches": [
@@ -11636,7 +11636,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具重构二轮] metrics 大快照与度量脚本迁出运行时（终稿第19/26条）",
-    "updated_at": "2026-12-19T05:16:35Z",
+    "updated_at": "2026-12-19T05:22:08Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/659"
    },
    {
@@ -32605,33 +32605,43 @@
     ],
     "checks": [
      {
-      "at": "2026-12-19T05:21:54Z",
+      "at": "2026-12-19T05:22:15Z",
       "conclusion": "",
+      "head_sha": "657dfda5ce8168c4140d8890e542f13953aa06a1",
+      "id": 155660831560,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50448409604/job/155660831560"
+     },
+     {
+      "at": "2026-12-19T05:22:13Z",
+      "conclusion": "success",
       "head_sha": "657dfda5ce8168c4140d8890e542f13953aa06a1",
       "id": 155660727032,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50448409612/job/155660727032"
      },
      {
-      "at": "2026-12-19T05:21:54Z",
-      "conclusion": "",
+      "at": "2026-12-19T05:22:13Z",
+      "conclusion": "failure",
       "head_sha": "657dfda5ce8168c4140d8890e542f13953aa06a1",
       "id": 155660726907,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50448409707/job/155660726907"
      },
      {
-      "at": "2026-12-19T05:21:47Z",
-      "conclusion": "",
+      "at": "2026-12-19T05:22:08Z",
+      "conclusion": "success",
       "head_sha": "657dfda5ce8168c4140d8890e542f13953aa06a1",
       "id": 155660697429,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50448356894/job/155660697429"
      },
      {
@@ -39744,12 +39754,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797657720,
+  "as_of": 1797657752,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797657720,
- "generated_at_iso": "2026-12-19T05:22:00Z",
+ "generated_at": 1797657752,
+ "generated_at_iso": "2026-12-19T05:22:32Z",
  "heartbeats": {
   "bai0": {
    "at": 1797657708,
@@ -39947,61 +39957,54 @@
  "rest": {
   "by_kind": {
    "check-runs": 7,
-   "comments": 2,
-   "commits": 2,
    "contents": 7,
-   "issues": 6,
-   "pulls": 4
+   "issues": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 16,
+   "by940528-sudo/muse-pings": 8,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 22,
+   "200": 14,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 2
+   "issues": 1,
+   "prs": 0
   },
-  "elapsed_ms": 3418,
+  "elapsed_ms": 2835,
   "errors": 0,
-  "total": 28
+  "total": 20
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 6,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
-   "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797657724.2208264,
-  "interval_start": 1797657721.1099315,
-  "last_remaining": 4481,
+  "interval_end": 1797657755.6108418,
+  "interval_start": 1797657753.1675978,
+  "last_remaining": 4463,
   "last_reset": 1797660363,
-  "last_used": 519,
-  "total": 28
+  "last_used": 537,
+  "total": 20
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40280,11 +40283,6 @@
      "type": "board"
     },
     {
-     "ref": "#4573",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#4574",
      "state": "doing",
      "type": "board"
@@ -40362,7 +40360,7 @@
    "inbox": {
     "bai11": 2,
     "bai12": 1,
-    "bai13": 2,
+    "bai13": 1,
     "bai15": 1,
     "bai3": 1,
     "bai4": 3,
@@ -40423,7 +40421,7 @@
   "stale_lease_auto_source": "default-on",
   "version": 1
  },
- "shadow_hash": "7fe78fe18b285153d45195e1825eb260cfbcbe6c8c276067fc4e35cc5b93ea4b",
+ "shadow_hash": "d33a94f1f0665d38fcffe7ac7600785fdcff589473ae47f956c40ea40a012115",
  "shadow_state": {
   "0d26484aad26": {
    "absent": 0,
@@ -40449,7 +40447,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "15ec8b00c627": {
    "absent": 0,
@@ -40475,7 +40473,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "20f1629f353e": {
    "absent": 0,
@@ -40484,7 +40482,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655466.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4567；最老已等 37 分钟",
+    "evidence": "卡住 1 件：板行 4567；最老已等 38 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40501,7 +40499,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "2d49e4791050": {
    "absent": 0,
@@ -40529,7 +40527,7 @@
      "bai7",
      "bai10",
      "bai12",
-     "bai5"
+     "bai13"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -40540,7 +40538,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "2e02d38534e4": {
    "absent": 0,
@@ -40566,7 +40564,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "383c7b548831": {
    "absent": 0,
@@ -40593,8 +40591,8 @@
      "bai6",
      "bai10",
      "bai12",
-     "bai14",
-     "bai5"
+     "bai13",
+     "bai14"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -40605,7 +40603,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "39ac5a83f9c0": {
    "absent": 0,
@@ -40631,7 +40629,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "402c0c788453": {
    "absent": 0,
@@ -40657,7 +40655,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "41965959b5fb": {
    "absent": 0,
@@ -40683,7 +40681,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "46be3fc27326": {
    "absent": 0,
@@ -40709,7 +40707,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "4aa35b727f61": {
    "absent": 0,
@@ -40735,7 +40733,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "4b342154f663": {
    "absent": 0,
@@ -40761,14 +40759,14 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "4bd8ce3df4b2": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797657622.0,
+    "created_at": 1797657747.0,
     "cycle": "",
     "evidence": "[bai4] ops#664 一审打回返工：retired-terms 值日改现行表述、三件检查贴证据、补大件自审记录，推新头（verdict 评论 7861464235）",
     "excluded": [],
@@ -40787,7 +40785,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "5a13a6c9ecba": {
    "absent": 0,
@@ -40813,7 +40811,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "5ce8ba71322e": {
    "absent": 0,
@@ -40852,7 +40850,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "61da2df65c13": {
    "absent": 0,
@@ -40891,7 +40889,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "65fa54f7bcf3": {
    "absent": 0,
@@ -40917,7 +40915,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "6893865a960b": {
    "absent": 0,
@@ -40926,7 +40924,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655456.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 4566、板行 4575；最老已等 37 分钟",
+    "evidence": "卡住 2 件：板行 4566、板行 4575；最老已等 38 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40943,7 +40941,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "767290f392f7": {
    "absent": 0,
@@ -40969,7 +40967,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "8ea5fcbd3ee8": {
    "absent": 0,
@@ -40995,7 +40993,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "9477408e37cd": {
    "absent": 0,
@@ -41021,7 +41019,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "96fd0365390f": {
    "absent": 0,
@@ -41047,7 +41045,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "9c740d63593c": {
    "absent": 0,
@@ -41073,7 +41071,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "a32b39ed301c": {
    "absent": 0,
@@ -41099,7 +41097,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "aa89f4c7462f": {
    "absent": 0,
@@ -41125,10 +41123,10 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "b02168b4d3a4": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai13",
     "command": "在办行续做",
@@ -41177,7 +41175,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "ce1d9ff461d1": {
    "absent": 0,
@@ -41203,7 +41201,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "da7a0431a7fa": {
    "absent": 0,
@@ -41229,7 +41227,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "db9feaec48fb": {
    "absent": 0,
@@ -41255,14 +41253,14 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "dcfc1cffdeed": {
    "absent": 0,
    "obligation": {
     "assignee": "bai15",
     "command": "在办行续做",
-    "created_at": 1797656944.0,
+    "created_at": 1797657727.0,
     "cycle": "",
     "evidence": "[工具重构二轮] board-archive 迁出 main 至新空孤儿分支（终稿第17条）",
     "excluded": [],
@@ -41281,7 +41279,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "dd8d7bf67072": {
    "absent": 0,
@@ -41307,7 +41305,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "e9a1775cb489": {
    "absent": 0,
@@ -41333,7 +41331,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "ea6406ccd87c": {
    "absent": 0,
@@ -41359,7 +41357,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "f67f498a980b": {
    "absent": 0,
@@ -41385,7 +41383,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "fd8dca7176e9": {
    "absent": 0,
@@ -41411,17 +41409,17 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   }
  },
- "snapshot_id": "world@1797657720#e064ac223ada",
+ "snapshot_id": "world@1797657752#110134169793",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-18T19:39:06Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-19T05:18:10Z",
+  "by940528-sudo/muse-ops": "2026-12-19T05:22:08Z",
   "by940528-sudo/muse-pings": "2026-12-19T05:21:43Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
