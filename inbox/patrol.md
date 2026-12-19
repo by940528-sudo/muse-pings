@@ -1,8 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 00:16 JST（epoch 1797693386）
+- 生成：2026-12-20 00:17 JST（epoch 1797693440）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 193→193，remaining 4807）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：12（used 197→209，remaining 4791）
 - 卡住 5 项（blocker_idle×2、progress_stalled×1、ready_unclaimed×1、stale_unblocked×1）
 
 ## 卡住 5 项
@@ -11,9 +11,9 @@
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [stale_unblocked] 板行 5006 （ops#679）#5006（owner bai0）无未满足前置，静默起算=1797687608（max(updated=1797687608, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
   - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [blocker_idle] 板行 4939 #4939（owner pool）等 #4902（owner bai11，doing）已 117 分钟，#4902 自 updated 起静默 99 分钟；下游共 2 行受影响（#4939、#4999）（owner bai11）
+- [blocker_idle] 板行 4939 #4939（owner pool）等 #4902（owner bai11，doing）已 117 分钟，#4902 自 updated 起静默 100 分钟；下游共 2 行受影响（#4939、#4999）（owner bai11）
   - 建议：催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 4999 #4999（owner bai11）等 #4902（owner bai11，doing）已 101 分钟，#4902 自 updated 起静默 99 分钟；下游共 2 行受影响（#4939、#4999）（owner bai11）
+- [blocker_idle] 板行 4999 #4999（owner bai11）等 #4902（owner bai11，doing）已 102 分钟，#4902 自 updated 起静默 100 分钟；下游共 2 行受影响（#4939、#4999）（owner bai11）
   - 建议：催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
 - [ready_unclaimed] 板行 4808 （ops#674）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai11）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
