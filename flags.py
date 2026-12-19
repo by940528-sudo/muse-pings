@@ -36,20 +36,18 @@ REGISTRY = {
                    "各机 team-next 任务正文恒置克隆路径",
                    "2026-12-19", None),
     "CLERK_MODE": ("permanent", "dry-run",
-                   "clerk.yml 由 inputs.mode 注入、缺省 live；"
+                   "reconcile.yml 由 inputs.mode 注入、自动轮缺省 live；"
                    "本地缺省 dry-run 防误写",
                    "2026-12-19", None),
     "CLERK_LIVE_ENABLE": ("permanent", "",
-                          "clerk.yml 恒置 1 放行 live 实写（转正门）",
+                          "reconcile.yml 恒置 1 放行 live 实写（转正门）",
                           "2026-12-19", None),
     # ---- workflow input（与 env 同表登记） ----
-    "inputs.mode (clerk.yml)": ("workflow-input", "live",
-                                "手动 dispatch 选 clerk 模式，"
-                                "注入 CLERK_MODE",
-                                "2026-12-19", None),
-    "inputs.mode (world.yml)": (
-        "workflow-input", "publish",
-        "手动 dispatch 选 world 影子模式，注入 MODE",
+    "inputs.mode (reconcile.yml)": (
+        "workflow-input", "dry-run",
+        "手动 dispatch 选 reconcile 模式：dry-run 文员只读"
+        "＋world 只算不发布，live 文员实写＋world 发布"
+        "（ops#654 两 workflow 合成单 mode）",
         "2026-12-19", None),
     # ---- 内部注入（非人工开关，免到期） ----
     "TEAM_EXEC_ORIGIN": ("internal", "",
