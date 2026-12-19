@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import clerk  # noqa: E402
 import ghsource  # noqa: E402
 import iolive  # noqa: E402
+import store  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 NOW = int(datetime(2026, 12, 11, 18, 30, tzinfo=JST).timestamp())
@@ -116,10 +117,10 @@ class FakeTransport:
         self.deleted = []
         self.delete_status = delete_status
 
-    def put_contents(self, repo, path, content, message, sha=None):
+    def put_contents(self, repo, path, content, message, sha=None, branch=None):
         return 200, {}
 
-    def delete_contents(self, repo, path, message, sha=None):
+    def delete_contents(self, repo, path, message, sha=None, branch=None):
         self.deleted.append((repo, path, message, sha))
         return self.delete_status, {}
 
@@ -133,7 +134,7 @@ class ExecuteTransferTest(unittest.TestCase):
 
     def test_expired_fixture_actually_deleted(self):
         tr = FakeTransport()
-        w = iolive.BoardWriter(tr)
+        w = iolive.ActionApplier(store.Store(tr))
         result = w.apply(self._actions(), [], {}, NOW)
         self.assertEqual(result["deleted"], [f"transfer/{EXPIRED}"])
         self.assertEqual(result["failed"], [])
@@ -142,14 +143,14 @@ class ExecuteTransferTest(unittest.TestCase):
         self.assertIn("[clerk] transfer-expired", msg)
         self.assertIn(EXPIRED, msg)
 
-    def test_local_transport_removes_real_file(self):
+    def test_fake_backend_removes_real_file(self):
         with tempfile.TemporaryDirectory() as root:
             tdir = os.path.join(root, "transfer")
             os.makedirs(tdir)
             for name in (EXPIRED, "README.md", FRESH):
                 with open(os.path.join(tdir, name), "w") as f:
                     f.write("fixture\n")
-            w = iolive.BoardWriter(iolive.LocalTransport(root))
+            w = iolive.ActionApplier(store.Store(store.FakeBackend(root)))
             result = w.apply(self._actions(), [], {}, NOW)
             self.assertEqual(result["deleted"], [f"transfer/{EXPIRED}"])
             self.assertFalse(os.path.exists(os.path.join(tdir, EXPIRED)))
@@ -163,7 +164,7 @@ class ExecuteTransferTest(unittest.TestCase):
             path = os.path.join(tdir, EXPIRED)
             with open(path, "w") as f:
                 f.write("fixture\n")
-            w = iolive.BoardWriter(iolive.LocalTransport(root))
+            w = iolive.ActionApplier(store.Store(store.FakeBackend(root)))
             w.simulate_file_deletes = True
             result = w.apply(self._actions(), [], {}, NOW)
             self.assertEqual(result["deleted"], [f"transfer/{EXPIRED}"])
@@ -175,7 +176,7 @@ class ExecuteTransferTest(unittest.TestCase):
         bad = "random.md"
         future = "bai0-to-bai1-202612120900-future.md"
         acts = clerk.plan_transfer_cleanup([bad, future], NOW)
-        w = iolive.BoardWriter(FakeTransport())
+        w = iolive.ActionApplier(store.Store(FakeTransport()))
         result = w.apply(acts, [], {}, NOW)
         rows = result["rows"]
         self.assertEqual(result["failed"], [])
@@ -196,10 +197,10 @@ class ExecuteTransferTest(unittest.TestCase):
                          sorted(by_src))
 
     def test_delete_404_idempotent_and_500_fails_loud(self):
-        w = iolive.BoardWriter(FakeTransport(delete_status=404))
+        w = iolive.ActionApplier(store.Store(FakeTransport(delete_status=404)))
         self.assertEqual(w.apply(self._actions(), [], {}, NOW)["deleted"],
                          [f"transfer/{EXPIRED}"])
-        w = iolive.BoardWriter(FakeTransport(delete_status=500))
+        w = iolive.ActionApplier(store.Store(FakeTransport(delete_status=500)))
         result = w.apply(self._actions(), [], {}, NOW)
         self.assertEqual(result["deleted"], [])
         self.assertEqual(result["failed"], [f"transfer/{EXPIRED}"])

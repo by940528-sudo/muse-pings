@@ -21,6 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
+import store  # noqa: E402
 import team_transport as transport  # noqa: E402
 import teamlib  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
@@ -291,11 +292,18 @@ class WorldbuildCountsTest(unittest.TestCase):
         self.assertEqual(digest, digest2)  # 计数变化不单独触发发布
 
 
-class BatchCommitTest(unittest.TestCase):
-    """板行 3268：batch_commit 固定 5 次 REST/批（与文件数无关），
-    ref 撞并发重读分支头只重试一次。板行 3354：带 expect_shas
-    时每轮多读 1 次基树核对 snapshot sha，不符回 409 零写入，
-    ref 撞并发重试轮重新核对（不带旧核对落盘）。"""
+class BatchPublishTest(unittest.TestCase):
+    """板行 3268：store.publish（RestBackend）固定 5 次 REST/批
+    （与文件数无关），ref 撞并发重读分支头只重试一次（重试归
+    store，ops#647）。板行 3354：带 expect_shas 时每轮多读 1 次
+    基树核对 snapshot sha，不符回 409 零写入，ref 撞并发重试
+    轮重新核对（不带旧核对落盘）。"""
+
+    def _publish(self, entries, expect_shas=None):
+        return store.Store(store.RestBackend(),
+                           sleep=lambda attempt: None).publish(
+            lambda: (entries, expect_shas, None), "msg", branch="main",
+            retries=2, on_retry=lambda *a: None)
 
     def _fake_api(self, ref_statuses):
         calls = []
@@ -321,9 +329,7 @@ class BatchCommitTest(unittest.TestCase):
         entries = [(f"board-archive/{i}.tsv", "x") for i in range(50)]
         entries += [(f"board/{i}.tsv", None) for i in range(50)]
         with mock.patch.object(transport, "call_api", fake):
-            st, _ = transport.batch_commit(
-                "by940528-sudo/muse-pings", "main", entries, "msg")
-        self.assertEqual(st, 200)
+            self._publish(entries)
         self.assertEqual(len(calls), 5)
         tree_body = [b for _m, p, b in calls if p == "git/trees"][0]
         self.assertEqual(len(tree_body["tree"]), 100)
@@ -334,11 +340,8 @@ class BatchCommitTest(unittest.TestCase):
     def test_ref_conflict_retries_once(self):
         calls, fake = self._fake_api([422, 200])
         with mock.patch.object(transport, "call_api", fake):
-            st, _ = transport.batch_commit(
-                "by940528-sudo/muse-pings", "main",
-                [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
-                "msg")
-        self.assertEqual(st, 200)
+            self._publish(
+                [("board-archive/9.tsv", "x"), ("board/9.tsv", None)])
         self.assertEqual(len(calls), 10)
     def _fake_api_tree(self, tree_entries, ref_statuses):
         calls = []
@@ -365,11 +368,9 @@ class BatchCommitTest(unittest.TestCase):
         tree = [{"path": "board/9.tsv", "type": "blob", "sha": "s9"}]
         calls, fake = self._fake_api_tree(tree, [200])
         with mock.patch.object(transport, "call_api", fake):
-            st, _ = transport.batch_commit(
-                "by940528-sudo/muse-pings", "main",
+            self._publish(
                 [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
-                "msg", expect_shas={"board/9.tsv": "s9"})
-        self.assertEqual(st, 200)
+                expect_shas={"board/9.tsv": "s9"})
         self.assertEqual(len(calls), 6)  # 5 + 基树核对 1
 
     def test_expect_shas_mismatch_409_zero_write(self):
@@ -378,12 +379,12 @@ class BatchCommitTest(unittest.TestCase):
         tree = [{"path": "board/9.tsv", "type": "blob", "sha": "s9new"}]
         calls, fake = self._fake_api_tree(tree, [200])
         with mock.patch.object(transport, "call_api", fake):
-            st, data = transport.batch_commit(
-                "by940528-sudo/muse-pings", "main",
-                [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
-                "msg", expect_shas={"board/9.tsv": "s9"})
-        self.assertEqual(st, 409)
-        self.assertEqual(data["expect_shas_mismatch"], ["board/9.tsv"])
+            with self.assertRaises(store.ConflictError) as cm:
+                self._publish(
+                    [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
+                    expect_shas={"board/9.tsv": "s9"})
+        self.assertEqual(cm.exception.status, 409)
+        self.assertIn("board/9.tsv", cm.exception.detail)
         paths = [path for _m, path, _b in calls]
         self.assertNotIn("git/trees", paths)
         self.assertNotIn("git/commits", paths)
@@ -414,11 +415,11 @@ class BatchCommitTest(unittest.TestCase):
             raise AssertionError(path)
 
         with mock.patch.object(transport, "call_api", fake):
-            st, _ = transport.batch_commit(
-                "by940528-sudo/muse-pings", "main",
-                [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
-                "msg", expect_shas={"board/9.tsv": "s9"})
-        self.assertEqual(st, 409)
+            with self.assertRaises(store.ConflictError) as cm:
+                self._publish(
+                    [("board-archive/9.tsv", "x"), ("board/9.tsv", None)],
+                    expect_shas={"board/9.tsv": "s9"})
+        self.assertEqual(cm.exception.status, 409)
         self.assertEqual(
             sum(1 for p in calls if p.startswith("git/trees/")), 2)
 
@@ -430,10 +431,9 @@ class BatchCommitTest(unittest.TestCase):
             return 403, {}
 
         with mock.patch.object(transport, "call_api", fake):
-            st, _ = transport.batch_commit(
-                "by940528-sudo/muse-pings", "main",
-                [("board-archive/9.tsv", "x")], "msg")
-        self.assertEqual(st, 403)
+            with self.assertRaises(store.WriteError) as cm:
+                self._publish([("board-archive/9.tsv", "x")])
+        self.assertEqual(cm.exception.status, 403)
         self.assertEqual(len(calls), 1)
 
 

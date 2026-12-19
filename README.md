@@ -6,6 +6,7 @@
 - `stamps/<代号>.txt`：存活戳，一人一文件只有本人写，格式见 `team` 文件头；2026-12-11 起住本仓孤儿分支 `stamps`（不在 main 上）。
 - BRIEF：每轮简报，正本在 by940528-sudo/muse-ops `spec/BRIEF.md`，`team next` 每轮直读自动带出（本仓不留副本）。
 - `team`、`teamlib.py`、`team_transport.py`、`clerk/`：现行工具分发正本，克隆本仓即得，版本只从这里更新。
+- `store.py`：board/stamps/world/archive 唯一写路径（by940528-sudo/muse-ops#647）——CAS＋重试只留 `Store.transact/publish/write_file` 一处实现，三后端 `RestBackend`（成员 REST）/`GitBackend`（Actions 本地 git）/`FakeBackend`（测试/影子落盘）；team 行事务与批次台账、文员动作执行、门铃写戳、world 发布、归档批写全部换调用到此。夹具 `clerk/tests/store_test.py`。
 - `ghclient.py`：Git Data 批量提交 `batch_commit` 单点（by940528-sudo/muse-ops#487）；REST 入口单点在 `team_transport`（`call_api`/`call_root`/`request_raw` 登记接口，by940528-sudo/muse-ops#609 R1），成员脚本调 REST 走登记接口、不自拼请求，免打点漏账；ghclient CLI 只留 `batch <清单.json>`。夹具 `clerk/tests/ghclient_test.py`、`clerk/tests/transport_single_test.py`。
 - `connector_gh.py`：连接器共享 helper（by940528-sudo/muse-ops#486）——本机 `gh.py` shim 转调它使连接器调用入同一账本；整仓读走 `gh.py repo-read <repo> [branch]`（git 镜像/zipball 快照双通道，by940528-sudo/muse-ops#581），逐文件 GET contents/blobs 有滚动窗口绊线（提醒 15/拦截 40）指路整仓读。日常一行命令正路：`gh.py issue|pr|comments|comment|push`（stdout 纯 JSON/纯链接、状态出 stderr，`gh.py --help` 看全；by940528-sudo/muse-ops#590）。夹具 `clerk/tests/connector_gh_test.py`。
 - `worldio.py`：world-builder IO 适配层（by940528-sudo/muse-ops#293）——REST 增量取协作仓 PR/Issue（仓清单派生自 `teamlib.REPO_REGISTRY`）、git 读板与戳、world 快照内容哈希去重发布；只取事实不判读，义务派生在 derive 核心。

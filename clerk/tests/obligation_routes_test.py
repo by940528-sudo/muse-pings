@@ -217,7 +217,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
                   report=None, open_prs=None, issue_state="open",
                   archived=None):
         rows = rows if rows is not None else []
-        orig = (team.begin, team.commit, team.print_task_brief)
+        orig = (team.begin, team.transact_rows, team.print_task_brief)
         orig_world = inbox.world_inbox_full
         # work claim 现查关联 open PR（板行 4386）：缺省全仓
         # 无 open PR；open_prs 给 {仓短名: [PR dict]} 或
@@ -249,7 +249,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
             return T
 
         team.begin = fake_begin
-        team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+        team.transact_rows = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
         team.print_task_brief = lambda *a, **k: None
         inbox.world_inbox_full = lambda root, m, t: {
             "pool": [obligation], "mine": [], "suspended": []}
@@ -259,7 +259,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
             return rc, rows
         finally:
             inbox.world_inbox_full = orig_world
-            team.begin, team.commit, team.print_task_brief = orig
+            team.begin, team.transact_rows, team.print_task_brief = orig
             team.transport.call_api = orig_call
             team._archived_rows_for_ref = orig_archived
             team._WORK_LINKED_CACHE.clear()

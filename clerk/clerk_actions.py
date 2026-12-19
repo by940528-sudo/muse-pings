@@ -23,6 +23,7 @@ from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
 import bookkeep  # noqa: E402
 import mech  # noqa: E402
 import iolive  # noqa: E402
+import store  # noqa: E402 写板单点（ops#647）
 import xrepos  # noqa: E402
 import derive as _derive  # noqa: E402 仓根纯函数核心（sys.path 已含仓根）
 from rules.close import close_rule  # noqa: E402 关单单函数（ops#639）
@@ -136,15 +137,12 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
         except OSError as e:
             log(f"REST 打点文件写入失败（{e}），本轮只留日志行")
         try:
-            import team_transport
             repo = os.environ.get("GITHUB_REPOSITORY",
                                   "by940528-sudo/muse-pings")
-            _st, sha = team_transport.get_sha(repo, "metrics/rest-clerk.json")
-            status, _data = team_transport.put_contents(
-                repo, "metrics/rest-clerk.json", text,
-                "[clerk] rest counts schedule (ops#437)", sha)
-            if status not in (200, 201):
-                log(f"REST 打点写回仓失败 status={status}，本轮只留日志行")
+            store.Store(store.RestBackend(), repo=repo).write_file(
+                "metrics/rest-clerk.json", text,
+                "[clerk] rest counts schedule (ops#437)", retries=1,
+                on_retry=lambda *a: None)
         except Exception as e:
             log(f"REST 打点写回仓异常（{type(e).__name__}: {e}），"
                 "本轮只留日志行")
@@ -160,17 +158,12 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
         except OSError as e:
             log(f"冷却时钟文件写入失败（{e}），本轮只留日志行")
         try:
-            import team_transport
             repo = os.environ.get("GITHUB_REPOSITORY",
                                   "by940528-sudo/muse-pings")
-            _st, sha = team_transport.get_sha(
-                repo, "metrics/last-full-scan.json")
-            status, _data = team_transport.put_contents(
-                repo, "metrics/last-full-scan.json", clock_text,
-                "[clerk] full scan clock (ops#563)", sha)
-            if status not in (200, 201):
-                log(f"冷却时钟写回仓失败 status={status}，"
-                    "下一轮可能重复全量")
+            store.Store(store.RestBackend(), repo=repo).write_file(
+                "metrics/last-full-scan.json", clock_text,
+                "[clerk] full scan clock (ops#563)", retries=1,
+                on_retry=lambda *a: None)
         except Exception as e:
             log(f"冷却时钟写回仓异常（{type(e).__name__}: {e}），"
                 "下一轮可能重复全量")
@@ -204,7 +197,7 @@ def double_write_action(kind, text, row, comment, draft=None):
 def needs_human(text, draft, owner, ref, src, kind="ask", title=None,
                 meta=""):
     """needs-human 真投递（ops#94）：带 row 载荷，live/shadow 经
-    BoardWriter 真建板行给 owner（draft 进新行 meta.note），同
+    ActionApplier 真建板行给 owner（draft 进新行 meta.note），同
     (kind, src) 未 done 行在板则 skipped_dup 不重建；写失败进
     failed/failed_detail 并参与退出码分级。不许再产 writes:0
     只打日志的草稿动作——收件人永远收不到即假执行。"""
@@ -2944,20 +2937,21 @@ def emit(actions, return_kept=False, members=None):
 
 
 def apply_shadow(actions, repo_root, rows, now):
-    """影子模式执行（评审第六节）：计划动作经 iolive.BoardWriter 落到
-    board-shadow/（LocalTransport，真实 board/ 零写入），评论草稿落
-    clerk-drafts/ 文件（不发真实评论），另写一份 run 摘要供逐日 diff。
-    返回 BoardWriter.apply 的结果 dict。"""
-    writer = iolive.BoardWriter(iolive.LocalTransport(repo_root),
-                                board_dir_name="board-shadow",
-                                archive_dir_name="board-shadow-archive")
-    writer.simulate_file_deletes = True  # 影子只模拟删 transfer，不动真文件
-    writer.archived_ids = teamlib.archived_ids_in_dir(
+    """影子模式执行（评审第六节）：计划动作经 iolive.ActionApplier
+    落到 board-shadow/（store.FakeBackend 落盘，真实 board/ 零
+    写入），评论草稿落 clerk-drafts/ 文件（不发真实评论），另写
+    一份 run 摘要供逐日 diff。返回 apply 的结果 dict。"""
+    applier = iolive.ActionApplier(
+        store.Store(store.FakeBackend(repo_root)),
+        board_dir_name="board-shadow",
+        archive_dir_name="board-shadow-archive")
+    applier.simulate_file_deletes = True  # 影子只模拟删 transfer，不动真文件
+    applier.archived_ids = teamlib.archived_ids_in_dir(
         os.path.join(repo_root, "board-shadow-archive"))
     # 归档 snapshot sha 核对（板行 3354）：影子行快照与影子板
     # 文件同源，sha 由影子板文件本地现算，与 live 同口径；
     # 不给 sha 时归档行会 fail-closed 进 failed、影子失真。
-    result = writer.apply(
+    result = applier.apply(
         actions, rows,
         iolive.snapshot_shas(os.path.join(repo_root, "board-shadow"),
                              prefix="board-shadow"),

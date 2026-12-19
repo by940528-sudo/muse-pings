@@ -39,7 +39,7 @@ SELFCHECK_FILES = (
     "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
     "derive.py", "execsnap.py", "facts.py", "ghclient.py",
     "ghread.py", "inbox.py",
-    "rules/__init__.py", "rules/close.py",
+    "rules/__init__.py", "rules/close.py", "store.py",
     "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py", "worldio.py")
 

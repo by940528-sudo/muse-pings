@@ -2122,12 +2122,10 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
     actions, metrics, notes, state}。state 回传下一轮作 prev（防抖）；
     actions 为 A 级提议（close/stale 须稳定 ≥2 次，§5），执行归 IO 层。"""
     fx = Facts(facts)
-    # 关单判读单函数（ops#639）：待关 verdicts、close_when
-    # 求值、B 级提议同轮一次算齐，_candidates 与下方 actions/
-    # proposals/pending_close 共用同一份，不各算一份。
+    # 关单判读单函数（ops#639）：verdicts/close_when/B 级提议
+    # 同轮一次算齐，_candidates 与下方共用同一份，不各算。
     close = close_rule(
-        facts, board, contracts, now=now,
-        archived_rows=archived_rows,
+        facts, board, contracts, now=now, archived_rows=archived_rows,
         proposal_records=proposal_records,
         evaluate=lambda preds, ctx: eval_all(
             preds, fx, now, ctx=ctx, board=board,
@@ -2189,8 +2187,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                                 o["created_at"], o["id"]))
     # B 级提议（无合同旧单）与反馈统计；规则降 C 时 proposals 为空、
     # stats 仍出数（§5 周摘要出声面）。
-    proposals = close["proposals"]
-    prop_stats = close["proposal_stats"]
+    proposals, prop_stats = close["proposals"], close["proposal_stats"]
     for rule, st in sorted(prop_stats.items()):
         if st["demoted"]:
             notes.append(f"B 级规则 {rule} 驳回率 "

@@ -403,10 +403,11 @@ class CooldownClockTest(unittest.TestCase):
     def test_event_full_scan_writes_clock_file(self):
         import clerk_actions
         puts = []
-        orig_sha, orig_put = transport.get_sha, transport.put_contents
-        transport.get_sha = lambda repo, path: (200, "sha0")
+        orig_call, orig_put = transport.call, transport.put_contents
+        transport.call = lambda method, repo, path, body=None, ref=None: (
+            200, {"content": "eA==", "sha": "sha0"})
         transport.put_contents = (
-            lambda repo, path, text, msg, sha:
+            lambda repo, path, text, msg, sha, branch=None:
             puts.append((path, text)) or (200, {}))
         try:
             with tempfile.TemporaryDirectory() as root:
@@ -437,8 +438,8 @@ class CooldownClockTest(unittest.TestCase):
                 self.assertEqual(
                     clerk_actions._prev_full_scan_at(root), 2000)
         finally:
-            transport.get_sha, transport.put_contents = \
-                orig_sha, orig_put
+            transport.call, transport.put_contents = \
+                orig_call, orig_put
 
 
 class MixedFallbackBaseRefTest(unittest.TestCase):
