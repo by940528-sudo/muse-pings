@@ -52,9 +52,6 @@ REGISTRY = {
         "手动 dispatch 选 world 影子模式，注入 MODE",
         "2026-12-19", None),
     # ---- 内部注入（非人工开关，免到期） ----
-    "TEAM_DERIVED_RETRY": ("internal", "",
-                           "team 子进程重试时内部置 1 防环",
-                           "2026-12-19", None),
     "TEAM_EXEC_ORIGIN": ("internal", "",
                          "execsnap 快照子进程内部注入原目录",
                          "2026-12-19", None),

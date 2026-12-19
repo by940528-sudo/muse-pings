@@ -28,7 +28,7 @@ on:
   schedule:
     # 轮询腿兜底对账（设计 §3.4 名义 */10；Actions 定时投递实测
     # 中位约 76 分钟一次，见 muse-ops archive/metrics/event-latency-2026-12-13.md，
-    # 新鲜度靠事件腿＋本地现算保底，轮询只补漏）。
+    # 新鲜度靠事件腿＋门铃陈旧触发，过期成员机报红，轮询只补漏）。
     - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
