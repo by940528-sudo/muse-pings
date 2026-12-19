@@ -175,13 +175,10 @@ def _pr_fact(repo, item):
             "author": _author(item), "title": item.get("title") or "",
             "body": item.get("body") or "",
             "url": item.get("html_url") or "", "verdicts": None,
-            # 作者返工完成信号事实（by940528-sudo/muse-ops#600）：
-            # [{by, at}]，与 verdicts 同批评论补取；None＝未补取/
+            # 作者返工完成信号事实（by940528-sudo/muse-ops#600）：[{by, at}]，与 verdicts 同批评论补取；None＝未补取/
             # 取不到，derive 判信号不成立仍派 rework。
             "rework_done": None,
-            # 改动文件清单（板行 3555 大件判据：触 spec/ 即规范
-            # 变更大件须双审）；None＝未补取/取不到，derive 判
-            # unknown 不派 merge-ready。
+            # 改动文件清单（板行 3555 大件判据：触 spec/ 即规范变更大件须双审）；None＝未补取/取不到，derive 判unknown 不派 merge-ready。
             "changed_files": None,
             "checks": None, "checks_error": "", "checks_head_sha": ""}
 
@@ -203,8 +200,7 @@ def _pr_missing(pr):
     if not pr.get("head_pushed_at"):
         missing.append("head_pushed_at")
     if "head_pusher" not in pr:
-        # 存量快照无推头者键（板行 3462 前）：判未齐补取一次；
-        # 新事实恒带键，空值＝头提交署名认不出（未知不冒充）。
+        # 存量快照无推头者键（板行 3462 前）：判未齐补取一次；新事实恒带键，空值＝头提交署名认不出（未知不冒充）。
         missing.append("head_pusher")
     if pr.get("verdicts") is None:
         missing.append("verdicts")
@@ -212,8 +208,7 @@ def _pr_missing(pr):
         # 存量快照无此键/评论补取失败同判未齐（ops#600）： 缺键时正文类返工信号永不呈现，须强制补取一次。
         missing.append("rework_done")
     if pr.get("changed_files") is None:
-        # 存量快照无此键/补取失败同判未齐（板行 3555）：大件
-        # 判据靠它，缺失时 derive 不派 merge-ready 兜底。
+        # 存量快照无此键/补取失败同判未齐（板行 3555）：大件判据靠它，缺失时 derive 不派 merge-ready 兜底。
         missing.append("changed_files")
     if pr.get("state") == "open" \
             and pr.get("mergeable") in ("", "unknown", None):
@@ -275,6 +270,16 @@ def _comments(meter, repo, number):
         page += 1
 
 
+def _identity_fields(text):
+    """无署名文本的板行身份候选（板行 4725）：by 已认出返回 (by, None)；否则带全部
+    候选 [[row_id, signature]] 供 assemble 同判据反查（引用行在 assemble 跳过，
+    不在此预筛——本 PR 审查行判定须读板后才知 kind/ref）。"""
+    by = facts.author_prefix(text) or facts.agent_line(text) or ""
+    if by:
+        return by, None
+    return by, ([[rid, sig] for rid, sig in facts.identity_candidates(text)] or None)
+
+
 def _supplement_pr(meter, pr, degraded):
     """补一张变更 PR 的 pulls 详情、头提交时刻与 verdict 评论。
     任一步失败：对应字段留空/None、degraded 出声、返回 False。
@@ -312,16 +317,13 @@ def _supplement_pr(meter, pr, degraded):
             pr["head_pushed_at"] = (
                 (commit.get("committer") or {}).get("date")
                 or (commit.get("author") or {}).get("date") or "")
-            # 推头者（板行 3462）：当前头提交信息署名（首 [baiX]
-            # -> Agent 行 -> 板行号线索 assemble 反查），与作者/
-            # verdict 同一身份口径、禁回退共享 login。解冲突
-            # 推头者与作者不同人时靠此键进复核 excluded，标题
-            # 自由文本不再是唯一记载。认不出留空（未知不排除）。
-            by, board_row = facts.identity_clues(
+            # 推头者（板行 3462）：当前头提交信息署名（首 [baiX]-> Agent 行 -> 板行号线索 assemble 反查），与作者/verdict 同一身份口径、禁回退共享 login。解冲突
+            # 推头者与作者不同人时靠此键进复核 excluded，标题自由文本不再是唯一记载。认不出留空（未知不排除）。
+            by, cands = _identity_fields(
                 commit.get("message") or "")
             pr["head_pusher"] = by
-            if board_row is not None and not by:
-                pr["head_pusher_board_row"] = board_row
+            if cands:
+                pr["head_pusher_candidates"] = cands
             if not pr["head_pushed_at"]:
                 raise RuntimeError("头提交无时刻")
         except Exception as e:
@@ -354,30 +356,27 @@ def _supplement_pr(meter, pr, degraded):
         verdicts = []
         rework_done = []
         for c in _comments(meter, repo, n):
-            # 返工完成信号（by940528-sudo/muse-ops#600）：与
-            # verdict 同批评论判读、零新增 REST；身份口径同
-            # verdict（署名/Agent 行/板行号反查，禁回退 login），
-            # 作者/时序核在 derive.rework_done_signal。
+            # 返工完成信号（by940528-sudo/muse-ops#600）：与verdict 同批评论判读、零新增 REST；身份口径同
+            # verdict（署名/Agent 行/板行号反查，禁回退 login），作者/时序核在 derive.rework_done_signal。
             if ghread.parse_rework_done(c.get("body") or ""):
-                by, board_row = facts.identity_clues(
+                by, cands = _identity_fields(
                     c.get("body") or "")
                 entry = {"by": by,
                          "at": c.get("created_at") or ""}
-                if board_row is not None and not by:
-                    entry["board_row"] = board_row
+                if cands:
+                    entry["board_candidates"] = cands
                 rework_done.append(entry)
             v = ghread.parse_verdict(c.get("body") or "")
             if v:
-                # 身份顺序（muse-ops#500 裁定四）：首署名 ->
-                # Agent 行 -> 板行号反查 owner（assemble 读板后
+                # 身份顺序（muse-ops#500 裁定四）：首署名 ->Agent 行 -> 板行号反查 owner（assemble 读板后
                 # 补齐，此处先带 board_row 线索）-> 未知空值； 禁回退共享 login。
-                by, board_row = facts.identity_clues(
+                by, cands = _identity_fields(
                     c.get("body") or "")
                 entry = {"value": v["action"],
                          "head_sha": v.get("sha") or "",
                          "at": c.get("created_at") or "", "by": by}
-                if board_row is not None and not by:
-                    entry["board_row"] = board_row
+                if cands:
+                    entry["board_candidates"] = cands
                 elif not by:
                     degraded.append(
                         f"{repo}#{n} verdict 身份未知 degraded："
@@ -434,8 +433,7 @@ def _fetch_checks(meter, pr):
     pr["checks"] = [{
         "name": c.get("name") or "", "status": c.get("status") or "",
         "conclusion": c.get("conclusion") or "", "head_sha": sha,
-        # id 单调供同名多跑判先后（cancelled 被 success 覆盖不
-        # 判红，板行 2063/2094）；缺失记 0 由时刻/优先级兜底。
+        # id 单调供同名多跑判先后（cancelled 被 success 覆盖不判红，板行 2063/2094）；缺失记 0 由时刻/优先级兜底。
         "id": c.get("id") if isinstance(c.get("id"), int) else 0,
         "at": c.get("completed_at") or c.get("started_at") or "",
         "source": "check-runs", "url": c.get("html_url") or "",
@@ -474,8 +472,7 @@ def _writeback_entries(repo, fname, doc):
         out.append({ "repo": repo,
             "check": str(e.get("check") or e.get("name") or check),
             "pr": pr_no if isinstance(pr_no, int) else None,
-            # id 保留供同名多跑判先后（板行 2128 往返同判）；
-            # 无 id 的旧写回为 None，判读退 at/结论优先级兜底。
+            # id 保留供同名多跑判先后（板行 2128 往返同判）；无 id 的旧写回为 None，判读退 at/结论优先级兜底。
             "id": rid if isinstance(rid, int)
             and not isinstance(rid, bool) else None,
             "head_sha": head,
@@ -630,17 +627,13 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
                 fact = _issue_fact(repo, item)
                 issues[(repo, number)] = fact
                 changed["issues"] += 1
-                # decide 合同单补取默认生效标记（3D）：正文带
-                # decide_default 的开放单才付一次评论读数，标记
-                # 在册 -> derive 消解 decide 义务（文员执行留痕
+                # decide 合同单补取默认生效标记（3D）：正文带decide_default 的开放单才付一次评论读数，标记在册 -> derive 消解 decide 义务（文员执行留痕
                 # 的消解面）；无 decide 字段的单零新增 REST。
                 if fact["state"] == "open" and "decide_default" \
                         in (fact.get("body") or ""):
                     decide_jobs.append((repo, fact))
 
-    # 存量快照缺键强制补取一次（板行 3470 必改 2）：prev 中
-    # _pr_incomplete 的开放 PR 即使本轮 since 列表未返回也补取，
-    # 补齐后下轮零补取；只补缺键存量、一次收敛。
+    # 存量快照缺键强制补取一次（板行 3470 必改 2）：prev 中_pr_incomplete 的开放 PR 即使本轮 since 列表未返回也补取，补齐后下轮零补取；只补缺键存量、一次收敛。
     _job_keys = {(j[0], j[1].get("number")) for j in jobs}
     for (repo, number), old in sorted(prs.items(),
                                       key=lambda kv: (str(kv[0][0]),
@@ -684,9 +677,7 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
         degraded += deg
         missing = _pr_missing(pr)
         if missing:
-            # 补取未齐一律压水位：只靠 _pr_incomplete 判重试不够，
-            # 水位越过该实体后下轮 since 根本重读不到它。失败
-            # 形态已在 _supplement_pr 逐项出声；请求成功但字段
+            # 补取未齐一律压水位：只靠 _pr_incomplete 判重试不够，水位越过该实体后下轮 since 根本重读不到它。失败形态已在 _supplement_pr 逐项出声；请求成功但字段
             # 未齐（mergeable 未算完/详情字段空）在此补出声。
             if ok:
                 degraded.append( f"{repo}#{pr['number']} PR 补取未齐"
@@ -714,16 +705,11 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
             watermarks[repo] = info["max_updated"]
         elif now is not None:
             watermarks[repo] = _iso(now)
-    # CI 事实刷新（check_green 全量）：成功列仓的开放 PR 逐张刷
-    # check-runs＋各仓 world-ci 写回合并。列仓失败的仓整段跳过，
-    # 保留旧事实（与增量降级同口径，不拿半截读数覆盖）。
+    # CI 事实刷新（check_green 全量）：成功列仓的开放 PR 逐张刷check-runs＋各仓 world-ci 写回合并。列仓失败的仓整段跳过，保留旧事实（与增量降级同口径，不拿半截读数覆盖）。
     open_prs = [pr for pr in prs.values()
                 if pr.get("state") == "open" and pr["repo"] in listed]
-    # check-runs 每仓只探第一张（by940528-sudo/muse-ops#452）：令牌无 Checks 权限
-    # 是仓级事实，逐 PR 重试 403 纯烧共享池（实测一轮 13 次全
-    # 403）。探针按仓序/号序确定性先行；探针 401/403 后本仓
-    # 其余 PR 直接记同一错误，权限恢复下轮探针即发现；探针
-    # 成功才并发刷其余。判读层对 checks=None＋error 的退路
+    # check-runs 每仓只探第一张（by940528-sudo/muse-ops#452）：令牌无 Checks 权限是仓级事实，逐 PR 重试 403 纯烧共享池（实测一轮 13 次全
+    # 403）。探针按仓序/号序确定性先行；探针 401/403 后本仓其余 PR 直接记同一错误，权限恢复下轮探针即发现；探针成功才并发刷其余。判读层对 checks=None＋error 的退路
     # （mergeable_state/writeback）不变，不卡单。
     by_repo = {}
     for pr in sorted(open_prs,
@@ -922,6 +908,40 @@ def content_hash(snapshot):
     return hashlib.sha256(canonical_json(core).encode()).hexdigest()
 
 
+def _candidate_ids(entry, cand_key, legacy_key):
+    """条目身份候选行号集（归档 extra_ids 收集）：新 board_candidates 全带，旧裸 board_row 兼容。"""
+    ids = {c[0] for c in entry.get(cand_key) or [] if isinstance(c, (list, tuple)) and c}
+    if entry.get(legacy_key) is not None:
+        ids.add(entry[legacy_key])
+    return ids
+
+
+def _resolve_identity_entry(entry, by_key, cand_key, legacy_key, rows, pr_ref,
+                            label, tail, degraded, pr_label):
+    """assemble 板行候选反查（板行 4725）：判据单点 facts.resolve_board_candidates
+    （署名语境或本 PR 审查行，引用行跳过）。认出写 by 并清线索；合格候选查不到保留
+    线索下轮重试＋degraded；只有引用行则身份未知 degraded 后清线索（不误认 owner）。"""
+    cands = entry.get(cand_key)
+    if cands is None and entry.get(legacy_key) is not None:
+        cands = [entry[legacy_key]]
+    if entry.get(by_key) or not cands:
+        entry.pop(cand_key, None); entry.pop(legacy_key, None); return
+    owner, pending = facts.resolve_board_candidates(cands, rows, pr_ref)
+    if owner:
+        entry[by_key] = owner
+        entry.pop(cand_key, None); entry.pop(legacy_key, None)
+    elif pending:
+        entry[cand_key] = [c for c in cands
+                           if (c[0] if isinstance(c, (list, tuple)) else c) in pending]
+        entry[legacy_key] = pending[0]
+        degraded.append(f"{pr_label} {label}身份未知 degraded：板行 {pending[0]} "
+                        f"owner 查不到/非成员代号，{tail}")
+    else:
+        entry.pop(cand_key, None); entry.pop(legacy_key, None)
+        degraded.append(f"{pr_label} {label}身份未知 degraded：只有引用板行"
+                        f"（非署名语境/非本 PR 审查行），{tail}")
+
+
 def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                       repos=None, owner=OWNER, git_fetch=True):
     """组装一份完整 world 快照：REST 增量事实 + git 板/戳。
@@ -934,19 +954,20 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     if repo_root:
         board, deg = read_board_git(repo_root, fetch=git_fetch)
         degraded += deg
-        # 归档子集（板行 4456）：open 单名下归档行供 derive
-        # 待关判读；另带身份线索行号（板行 4682）供下方反查，
-        # 已关单其余归档行不进快照，claim 面现查归档全集。
+        # 归档子集（板行 4456）：open 单名下归档行供 derive待关判读；另带身份线索行号（板行 4682）供下方反查，已关单其余归档行不进快照，claim 面现查归档全集。
         open_refs = { facts.normalize_ref(
                 f"{i.get('repo')}#{i.get('number')}")
             for i in got["facts"].get("issues") or []
             if i.get("state") == "open"}
-        id_ids = {e.get("board_row") for pr in
-                  got["facts"].get("prs") or []
-                  for e in (pr.get("verdicts") or [])
-                  + (pr.get("rework_done") or [])}
-        id_ids |= {pr.get("head_pusher_board_row") for pr in
-                   got["facts"].get("prs") or []}
+        id_ids = set()
+        for pr in got["facts"].get("prs") or []:
+            for e in (pr.get("verdicts") or []) + \
+                    (pr.get("rework_done") or []):
+                id_ids |= _candidate_ids(
+                    e, "board_candidates", "board_row")
+            id_ids |= _candidate_ids(
+                pr, "head_pusher_candidates",
+                "head_pusher_board_row")
         board_archived, deg = read_archived_board_git(
             repo_root, open_refs, extra_ids=id_ids - {None})
         degraded += deg
@@ -955,50 +976,29 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     else:
         board, board_archived, heartbeats = [], [], {}
         degraded.append("未给 repo_root：板/戳未读（git 面跳过）")
-    # verdict 板行号线索反查 owner 补齐 by（muse-ops#500 裁定
-    # 四第三顺位）：反查面活板＋归档行并集（板行 4682，审查行 合入后归档）；查不到保持未知出声且保留线索下轮重试。
-    owners = {r.get("id"): r.get("owner") for r in
-              facts.identity_rows(board, board_archived)}
+    # verdict 板行候选反查 owner 补齐 by（muse-ops#500 裁定四第三顺位）：反查面活板＋归档行并集（板行 4682，审查行合入后归档）；只认署名语境/本 PR 审查行，引用裁定/
+    # 实施行不作线索（板行 4725，实证 pings#209）；合格候选查不到保持未知出声且保留线索下轮重试。
+    id_rows = facts.identity_rows(board, board_archived)
     for pr in (got["facts"].get("prs") or []):
+        pr_ref = facts.make_ref(pr.get("repo") or "",
+                                pr.get("number") or 0)
+        pr_label = f"{pr.get('repo')}#{pr.get('number')}"
         for v in pr.get("verdicts") or []:
-            row_id = v.get("board_row")
-            if row_id is None or v.get("by"):
-                v.pop("board_row", None); continue
-            owner = owners.get(row_id) or ""
-            if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                v["by"] = owner; v.pop("board_row", None)
-            else:
-                degraded.append(
-                    f"{pr.get('repo')}#{pr.get('number')} verdict "
-                    f"身份未知 degraded：板行 {row_id} owner "
-                    f"{owner or '查不到'} 非成员代号，不计数不排除")
-        # 返工完成信号板行号线索同口径反查（ops#600）
+            _resolve_identity_entry(
+                v, "by", "board_candidates", "board_row",
+                id_rows, pr_ref, "verdict ", "不计数不排除",
+                degraded, pr_label)
+        # 返工完成信号板行候选同口径反查（ops#600）
         for e in pr.get("rework_done") or []:
-            row_id = e.get("board_row")
-            if row_id is None or e.get("by"):
-                e.pop("board_row", None); continue
-            owner = owners.get(row_id) or ""
-            if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                e["by"] = owner; e.pop("board_row", None)
-            else:
-                degraded.append(
-                    f"{pr.get('repo')}#{pr.get('number')} 返工回执"
-                    f"身份未知 degraded：板行 {row_id} owner "
-                    f"{owner or '查不到'} 非成员代号，信号不成立")
-        # 推头者板行号线索同口径反查（板行 3462）
-        row_id = pr.get("head_pusher_board_row")
-        if pr.get("head_pusher"):
-            pr.pop("head_pusher_board_row", None)
-        elif row_id is not None:
-            owner = owners.get(row_id) or ""
-            if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                pr["head_pusher"] = owner
-                pr.pop("head_pusher_board_row", None)
-            else:
-                degraded.append(
-                    f"{pr.get('repo')}#{pr.get('number')} 推头者"
-                    f"身份未知 degraded：板行 {row_id} owner "
-                    f"{owner or '查不到'} 非成员代号，不排除")
+            _resolve_identity_entry(
+                e, "by", "board_candidates", "board_row",
+                id_rows, pr_ref, "返工回执", "信号不成立",
+                degraded, pr_label)
+        # 推头者板行候选同口径反查（板行 3462）
+        _resolve_identity_entry(
+            pr, "head_pusher", "head_pusher_candidates",
+            "head_pusher_board_row", id_rows, pr_ref, "推头者",
+            "不排除", degraded, pr_label)
     snap = {"version": SNAPSHOT_VERSION, "generated_at": now,
             "generated_at_iso": _iso(now),
             "watermarks": got["watermarks"], "facts": got["facts"],

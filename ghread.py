@@ -200,7 +200,7 @@ def pr_review_facts(api, ref, board_rows=None):
                 "value": v["action"], "head_sha": v.get("sha") or "",
                 "at": c.get("created_at") or "",
                 "by": facts.resolve_identity(c.get("body") or "",
-                                               board_rows),
+                                               board_rows, pr_ref=ref),
                 "url": c.get("html_url") or ""})
         # 返工完成信号事实（by940528-sudo/muse-ops#600）：与
         # verdict 同批评论判读、零新增 REST，形状与 worldio
@@ -209,7 +209,7 @@ def pr_review_facts(api, ref, board_rows=None):
         if parse_rework_done(c.get("body") or ""):
             rework_done.append({
                 "by": facts.resolve_identity(c.get("body") or "",
-                                               board_rows),
+                                               board_rows, pr_ref=ref),
                 "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
     # 头提交恒读（板行 3462）：推头者身份（提交信息署名，
@@ -229,7 +229,7 @@ def pr_review_facts(api, ref, board_rows=None):
     if not head_pushed_at:
         return None
     head_pusher = facts.resolve_identity(
-        commit.get("message") or "", board_rows)
+        commit.get("message") or "", board_rows, pr_ref=ref)
     # 改动文件清单（板行 3555 大件判据）：取不到记 None 交
     # verdict_chain 判 unknown 拒绝合入，不拖垮 claim 现查。
     changed_files, page = [], 1

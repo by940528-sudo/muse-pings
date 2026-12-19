@@ -43,9 +43,14 @@ class RefAndIdentityTest(unittest.TestCase):
     def test_identity_order(self):
         self.assertEqual(facts.resolve_identity("[bai8] 交件"), "bai8")
         self.assertEqual(
-            facts.resolve_identity("见板行 4347",
+            facts.resolve_identity("交件（板行 4347）",
                                    [{"id": 4347, "owner": "bai8"}]),
             "bai8")
+        # 引用语境不作身份线索（板行 4725）：见/按…裁定
+        self.assertEqual(
+            facts.resolve_identity("见板行 4347",
+                                   [{"id": 4347, "owner": "bai8"}]),
+            "")
         self.assertEqual(facts.resolve_identity("无署名"), "")
 
     def test_identity_rows_live_plus_archived(self):
@@ -61,9 +66,66 @@ class RefAndIdentityTest(unittest.TestCase):
                 "/verdict approve@525cdc21 ｜ 板行 4664/gen=1", rows),
             "bai3")
         self.assertEqual(
-            facts.resolve_identity("见板行 4664", live), "")
+            facts.resolve_identity(
+                "/verdict approve@525cdc21 ｜ 板行 4664",
+                live), "")
         self.assertEqual(
-            facts.resolve_identity("见板行 7", rows), "bai2")
+            facts.resolve_identity("交件（板行 7）", rows),
+            "bai2")
+
+
+    def test_identity_citation_row_not_clue(self):
+        # 板行 4725（pings#209 形态）：无署名 verdict 首引
+        # 裁定行 4061（owner bai10）不误认 approver；同帖
+        # 署名语境审查行 4064 认 bai6。引用实施/他 PR 审查
+        # 行同样不认；本 PR 审查行引用认；署名候选优先于
+        # 审查行引用候选；首选署名行查不到不 fall-through。
+        rows = [
+            {"id": 4061, "owner": "bai10", "kind": "decide",
+             "ref": "ops#560"},
+            {"id": 4064, "owner": "bai6", "kind": "review",
+             "ref": "pings#209"},
+            {"id": 4062, "owner": "bai11", "kind": "work",
+             "ref": "ops#560"},
+            {"id": 4664, "owner": "bai3", "kind": "review",
+             "ref": "pings#257"}]
+        text = ("/verdict approve@85044320 ｜ 按 "
+                "by940528-sudo/muse-ops#560 板行 4061 裁定"
+                "六条逐项核对通过。\n\n审查记录（bai6，"
+                "板行 4064，审头 85044320）：通过。")
+        self.assertEqual(
+            facts.resolve_identity(text, rows, "pings#209"),
+            "bai6")
+        self.assertEqual(
+            facts.resolve_identity(
+                "/verdict approve@85044320 ｜ 按板行 4061 "
+                "裁定通过", rows, "pings#209"), "")
+        self.assertEqual(
+            facts.resolve_identity(
+                "/verdict approve@85044320 ｜ 按板行 4062 "
+                "实施口径通过", rows, "pings#209"), "")
+        self.assertEqual(
+            facts.resolve_identity(
+                "/verdict approve@85044320 ｜ 按板行 4664 "
+                "审查行要求通过", rows, "pings#209"), "")
+        self.assertEqual(
+            facts.resolve_identity(
+                "按板行 4064 审查行要求核对通过", rows,
+                "pings#209"), "bai6")
+        self.assertEqual(
+            facts.resolve_identity(
+                "板行 4064 审查行要求已核（bai3，板行 4664）",
+                rows, "pings#209"), "bai3")
+        self.assertEqual(
+            facts.resolve_identity(
+                "通过（bai6，板行 9999）另见（板行 4064）",
+                rows, "pings#209"), "")
+        owner, pending = facts.resolve_board_candidates(
+            [[9999, True]], rows, "pings#209")
+        self.assertEqual((owner, pending), ("", [9999]))
+        owner, pending = facts.resolve_board_candidates(
+            [[4061, False]], rows, "pings#209")
+        self.assertEqual((owner, pending), ("", []))
 
 
 class FreshnessTest(unittest.TestCase):
