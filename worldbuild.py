@@ -64,19 +64,8 @@ FRESH_SKIP_SEC = 240  # ops#498 新鲜守卫：年龄 <240 秒的补漏型触发
 # ---------------------------------------------------------------- 影子组装
 
 
-def auto_close_mode(root="."):
-    """自动关单开关现读（clerk/auto-close-mode，ops#303 回滚口径）：
-    内容 A/B；缺失/不可解析按 B（宁可提议不误关）。"""
-    try:
-        with open(os.path.join(root, "clerk", "auto-close-mode"),
-                  encoding="utf-8") as f:
-            mode = f.read().strip().upper()
-    except OSError:
-        return "B"
-    return mode if mode in ("A", "B") else "B"
 
-
-# ---------------------------------------------------------------- 延迟样本
+# - 延迟样本
 
 
 # ---------------------------------------------------------------- 发布
@@ -335,8 +324,6 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
         samples.append({"event": event_name, "event_at": int(event_at),
                         "published_at": now,
                         "delay_s": max(0, int(now - event_at))})
-    prev_shadow_since = ((prev or {}).get("shadow") or {}).get(
-        "stale_lease_shadow_since")
     # 每日五个数（ops#493 板行 3296）：缺页才生成（每日一次
     # 重算、回补近 14 天缺页），失败 degraded 出声不冒充产出，
     # 不阻断影子主产出。
@@ -357,7 +344,6 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
             snapshot.get("degraded") or [])
     files, result, digest = inbox.build_shadow(
         snapshot, now, prev_state=prev_state, latency_samples=samples,
-        mode=auto_close_mode(root), shadow_since=prev_shadow_since,
         root=root, daily_pages=daily_pages)
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])

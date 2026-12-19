@@ -75,8 +75,8 @@ def kinds(actions):
 
 
 class ALevelTest(unittest.TestCase):
-    def plan(self, e, rows=(), mode="A"):
-        return clerk_mod.plan_close_when(e, list(rows), NOW, mode=mode)
+    def plan(self, e, rows=()):
+        return clerk_mod.plan_close_when(e, list(rows), NOW)
 
     def test_first_true_closes_immediately_with_receipt(self):
         # 判据：证据全真当轮关闭、无观察评论（稳定期已删）
@@ -135,19 +135,14 @@ class ALevelTest(unittest.TestCase):
                   "ref": "ops#707", "kind": "check",
                   "src": "ops-issue-norow-707", "blocked_by": []}]
         self.assertEqual(kinds(self.plan(e, ready)), ["close-issue"])
-        # 开关 B 档降提议同口径：ready norow 不挡提议生成
-        self.assertEqual(kinds(self.plan(e, ready, mode="B")),
-                         ["b-proposal"])  # ops#592 双写：评论＋落行同动作
         doing = [dict(ready[0], state="doing", owner="bai1")]
         self.assertEqual(self.plan(e, doing), [])
 
-    def test_comments_unreadable_a_closes_b_skips(self):
-        # 评论面读不到不挡 A 级当轮关单（观察标记已删）；B 档
-        # 提议幂等靠评论面，读不到本轮不提议
+    def test_comments_unreadable_still_closes(self):
+        # 评论面读不到不挡 A 级当轮关单（观察标记已删）
         e = ev([issue(704)], comments={"704": None},
                merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(kinds(self.plan(e)), ["close-issue"])
-        self.assertEqual(self.plan(e, mode="B"), [])
 
     def test_contract_change_still_closes_immediately(self):
         # 无稳定期：合同变更不重置任何等待，证据全真仍当轮关
@@ -157,18 +152,11 @@ class ALevelTest(unittest.TestCase):
                merged={"muse-trpg": [merged_pr()]})
         self.assertEqual(kinds(self.plan(e)), ["close-issue"])
 
-    def test_mode_b_proposes_instead_of_close(self):
-        e = ev([issue(706)], comments={"706": []},
-               merged={"muse-trpg": [merged_pr()]})
-        a = self.plan(e, mode="B")
-        self.assertEqual(kinds(a), ["b-proposal"])  # ops#592 双写：评论＋落行同动作
-        self.assertIn("/close", a[0]["comment"]["body"])
-        self.assertIn("close-when", a[0]["comment"]["key"])
 
 
 class BLevelTest(unittest.TestCase):
     def plan(self, e, rows=()):
-        return clerk_mod.plan_close_when(e, list(rows), NOW, mode="A")
+        return clerk_mod.plan_close_when(e, list(rows), NOW)
 
     def test_old_issue_linked_merged_pr_proposed(self):
         e = ev([issue(710, body="旧单无合同。")], comments={"710": []},
@@ -318,8 +306,8 @@ def prop_row(n, rid=90, state="ready", owner="pool"):
 class ProposalRowSyncTest(unittest.TestCase):
     """ops#438：提议同步落行/去重/回填/自收口。"""
 
-    def plan(self, e, rows=(), mode="A"):
-        return clerk_mod.plan_close_when(e, list(rows), NOW, mode=mode)
+    def plan(self, e, rows=()):
+        return clerk_mod.plan_close_when(e, list(rows), NOW)
 
     def _proposed(self, n, verdict=None):
         marker = "<!-- clerk:b-proposal:linked-merged-pr:abcdef012345 -->"
@@ -435,7 +423,7 @@ class ProposalRowSyncTest(unittest.TestCase):
         self.assertNotIn("b-proposal-row", kinds(a2))
 
 class DerivePureTest(unittest.TestCase):
-    def test_receipt_and_mode_b_action(self):
+    def test_receipt_and_close_action(self):
         contract = {"repo": "by940528-sudo/muse-ops", "number": 10,
                     "close_when": ["pr_merged(by940528-sudo/muse-trpg#332)"]}
         facts = {"issues": [{"repo": "by940528-sudo/muse-ops",
@@ -451,10 +439,6 @@ class DerivePureTest(unittest.TestCase):
         receipt = r2["actions"][0]["receipt"]
         self.assertEqual(receipt["predicates"][0]["value"], True)
         self.assertIn("dev", receipt["predicates"][0]["reason"])
-        rb = D.derive(facts, [], [contract], {}, NOW, prev=r1["state"],
-                      auto_close_mode="B")
-        self.assertEqual([a["kind"] for a in rb["actions"]],
-                         ["propose-close"])
 
     def test_time_gate_helper_and_needs_exempt(self):
         # ops#467 时间门判据本体＋needs 豁免：旧 PR 作前置依赖

@@ -245,7 +245,7 @@ class ClosePrDimensionTest(unittest.TestCase):
                open_prs={"muse-pings": [{
                    "number": 220, "title": "施工",
                    "body": "关联：by940528-sudo/muse-ops#700"}]})
-        a = clerk_mod.plan_close_when(e, [], NOW, mode="A")
+        a = clerk_mod.plan_close_when(e, [], NOW)
         self.assertNotIn("close-issue", kinds(a))
         self.assertTrue(any("关联 PR 未终结" in x["text"]
                             and "pings#220" in x["text"] for x in a))
