@@ -802,17 +802,11 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     return rows, degraded
 
 
-def read_archived_board_git(repo_root, open_refs, ref="origin/main",
+def read_archived_board_git(repo_root, open_refs, ref="origin/archive",
                             runner=None, extra_ids=()):
-    """git 读归档板子集：board-archive/*.tsv 中 ref 指向
-    open_refs（规范化短称集，如 ops#611）的行，外加 extra_ids
-    身份线索行（板行 4682：verdict/返工/推头者板行号反查，
-    行 ref 可为已关单）。待关判据（derive.pending_close_
-    verdicts）必要一半是归档行（done 即归档、活板不留 done
-    行，板行 4456）：派生面 work 待关抑制与面板 pending_close
-    共用本子集，不把归档全集塞进快照。调用方 assemble_
-    snapshot 已 fetch，本函数不重复 fetch。返回 (rows,
-    degraded)；坏行进 degraded 不炸全板。"""
+    """git 读归档子集：archive 分支中 ref 指向 open_refs 的行，
+    外加 extra_ids 身份线索行（板行 4682）；待关判据必要一半
+    （板行 4456）。返回 (rows, degraded)，坏行进 degraded。"""
     run = runner or _git_runner(repo_root)
     degraded = []
     files = _read_tree_files(run, ref, "board-archive/",
@@ -926,10 +920,8 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
         board, deg = read_board_git(repo_root, fetch=git_fetch)
         degraded += deg
         # 归档子集（板行 4456）：open 单名下归档行供 derive待关判读；另带身份线索行号（板行 4682）供下方反查，已关单其余归档行不进快照，claim 面现查归档全集。
-        open_refs = { facts.normalize_ref(
-                f"{i.get('repo')}#{i.get('number')}")
-            for i in got["facts"].get("issues") or []
-            if i.get("state") == "open"}
+        open_refs = {facts.normalize_ref(f"{i.get('repo')}#{i.get('number')}")
+            for i in got["facts"].get("issues") or [] if i.get("state") == "open"}
         id_ids = set()
         for pr in got["facts"].get("prs") or []:
             for e in (pr.get("verdicts") or []) + \
@@ -939,6 +931,13 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                     e, "board_candidates", "board_row")
             id_ids |= _candidate_ids(pr, "head_pusher_candidates",
                                      "head_pusher_board_row")
+        if git_fetch:
+            rc, _ = _git_runner(repo_root)(facts.fetch_args(
+                facts.ARCHIVE_BRANCH))
+            if rc != 0:
+                degraded.append(f"归档 fetch origin "
+                    f"{facts.ARCHIVE_BRANCH} 失败（rc={rc}），"
+                    f"按本地 origin/{facts.ARCHIVE_BRANCH} 读")
         board_archived, deg = read_archived_board_git(
             repo_root, open_refs, extra_ids=id_ids - {None})
         degraded += deg

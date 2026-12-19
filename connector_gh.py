@@ -289,9 +289,7 @@ def request(method, path, body=None, raw=False, accept=None,
     req_headers = {
         "Accept": accept or ("application/vnd.github.raw+json" if raw
                              else "application/vnd.github+json"),
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "connector-gh",
-    }
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "connector-gh"}
     # 调用方附加头（如 If-None-Match）合并，显式键优先于缺省同名键
     req_headers.update(headers or {})
     team_transport.ensure_ledger_file()
@@ -419,14 +417,11 @@ def _latest_comment(repo, num, count):
 
 def _entity_view(repo, num, d, latest):
     return {"repo": repo, "number": num, "title": d.get("title") or "",
-            "state": d.get("state") or "",
-            "author": _author_of(d.get("body")),
+            "state": d.get("state") or "", "author": _author_of(d.get("body")),
             "login": (d.get("user") or {}).get("login") or "",
-            "url": d.get("html_url") or "",
-            "comments": d.get("comments") or 0,
+            "url": d.get("html_url") or "", "comments": d.get("comments") or 0,
             "created_at": d.get("created_at") or "",
-            "updated_at": d.get("updated_at") or "",
-            "body": d.get("body") or "",
+            "updated_at": d.get("updated_at") or "", "body": d.get("body") or "",
             "latest_comment": latest}
 
 
@@ -450,8 +445,7 @@ def cmd_pr(repo, num):
         "head": (d.get("head") or {}).get("sha") or "",
         "head_ref": (d.get("head") or {}).get("ref") or "",
         "base_ref": (d.get("base") or {}).get("ref") or "",
-        "mergeable": d.get("mergeable"),
-        "changed_files": d.get("changed_files")})
+        "mergeable": d.get("mergeable"), "changed_files": d.get("changed_files")})
     return out
 
 
@@ -561,8 +555,7 @@ def cmd_push(repo, branch, message, files, base_branch=None,
     result = ghclient.batch_commit(
         repo, branch, spec, message, base_branch=base_branch,
         expect_shas=expect_shas, parents=parents, api=_api)
-    ref = _must("读回分支 ref", _api(
-        "GET", repo, f"git/ref/heads/{branch}"))
+    ref = _must("读回分支 ref", _api("GET", repo, f"git/ref/heads/{branch}"))
     readback = (ref.get("object") or {}).get("sha") or ""
     if readback != result["commit"]:
         raise GhCliError(
@@ -571,8 +564,7 @@ def cmd_push(repo, branch, message, files, base_branch=None,
     inline_files = sum(1 for v in spec.values()
                        if isinstance(v, dict) and "content" in v)
     result = dict(result, repo=repo, readback=readback,
-                  inline_files=inline_files,
-                  blob_uploads=len(pending_blob))
+                  inline_files=inline_files, blob_uploads=len(pending_blob))
     return result
 
 

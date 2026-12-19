@@ -65,7 +65,7 @@ SINGLE_WRITERS = (
      "paths": ("board/",),
      "writer": "认领人本人＋reconciler",
      "modules": ("team", "reconciler/apply.py", "patrol.py")},
-    {"category": "archive", "branch": "main",
+    {"category": "archive", "branch": "archive",
      "paths": ("board-archive/",),
      "writer": "reconciler",
      "modules": ("reconciler/apply.py",)},

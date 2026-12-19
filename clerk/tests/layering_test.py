@@ -27,6 +27,7 @@ LAYER = {
     "ghread": 1, "connector_gh": 1, "connector_tripwire": 1,
     "worldio": 1, "boardhist": 1,
     "boardsnap": 1, "ghsource": 1, "bookkeep": 1, "facts": 1,
+    "archiveio": 1,
     "xrepos": 1,
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,

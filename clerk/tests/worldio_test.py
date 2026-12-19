@@ -434,6 +434,9 @@ class GitReadPublishTest(unittest.TestCase):
         git(self.root, "commit", "-q", "-m", "archive")
         git(self.root, "update-ref", "refs/remotes/origin/main",
             "main")
+        # 归档住 archive 孤儿分支（ops#658）：夹具同树指过去。
+        git(self.root, "update-ref", "refs/remotes/origin/archive",
+            "main")
         git(self.root, "update-ref", "refs/remotes/origin/stamps",
             "stamps")
         pr = {"repo": "by940528-sudo/muse-pings", "number": 257,
@@ -511,6 +514,25 @@ class GitReadPublishTest(unittest.TestCase):
         self.assertTrue(out["published"])
         self.assertEqual(json.loads(calls[0]["world.json"])
                          ["content_hash"], snap["content_hash"])
+
+class AssembleArchiveFetchDegradedTest(unittest.TestCase):
+    def test_archive_fetch_failure_enters_degraded(self):
+        # archive fetch 失败不得静默用旧 origin/archive：与活板/
+        # 戳 fetch 同口径进 degraded 出声。
+        orig = worldio.fetch_facts
+        worldio.fetch_facts = lambda api, **kw: {
+            "facts": {"issues": [], "prs": []}, "watermarks": {},
+            "degraded": [], "rest": {}}
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                snap = worldio.assemble_snapshot(
+                    None, repo_root=d, now=1797100000)
+        finally:
+            worldio.fetch_facts = orig
+        self.assertTrue(
+            any("归档 fetch origin archive 失败" in x
+                for x in snap["degraded"]),
+            snap["degraded"])
 
 
 if __name__ == "__main__":
