@@ -254,19 +254,19 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai3/6a9a5a5251f86179",
-   "id": 5235,
+   "holder": "bai10/bai10-20261220-0542",
+   "id": 5238,
    "kind": "check",
-   "lease_until": 1797716368,
-   "meta": "created_at=1797711953;idem=16fcb593c64a3c84;origin=ops%23310",
-   "next": "",
-   "owner": "bai3",
-   "ref": "ops#310",
-   "src": "",
+   "lease_until": 1797716584,
+   "meta": "detected_at=1797712893;dispatched=1797713008;fp=49e588b892100a65;fp_inputs=%7B%22category%22%3A%20%22stale_unblocked%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%225204%22%2C%20%22ref%22%3A%20%22ops%23286%22%2C%20%22row_ids%22%3A%20%5B%5D%7D;origin=ops%23286;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5238.json;stale_owner=bai11;stale_row=1;stale_row_id=5204",
+   "next": "推进或指派接手人并落行，或 gate 写明等谁（ops#537）",
+   "owner": "bai10",
+   "ref": "ops#286",
+   "src": "patrol-stale-row:5204",
    "state": "doing",
-   "title": "bai3 整跳检出状态（巡查行5234，2026-12-20 05:20 JST 巡查）：24h 内整跳 3 次、最近间隔 30.1min，待核面为本机 team-next cron schedule 与恒定间隔 15m 的一致性及读回，证据面 ops#310",
-   "updated": 1797712768,
-   "wo": ""
+   "title": "[行级久未动检查] 板行 #5204（owner bai11，ops#286）ready 无未满足前置但超 1.5 小时未动：请认领推进或指派接手人并落行；确在等前置就 gate 挂 blocked_by 写明等谁、到期动作；禁止自动评论/刷 updated 销账（ops#537）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797713008,
+   "wo": "ops#537"
   }
  ],
  "board_archived": [
@@ -879,7 +879,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "ce87a6cc0fd8108b888acafd5b1d42871b6665e57887ce32412361e98ad1b6a6",
+ "content_hash": "04b0eb60eb6d50c98457314cee67b61f4f978552e4335226ff77be0f31e1dee2",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -964,7 +964,7 @@
      "type": "board"
     },
     {
-     "ref": "#5235",
+     "ref": "#5238",
      "state": "doing",
      "type": "board"
     }
@@ -999,7 +999,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "befa8cb47d975790e22e8aa11d546a346f707e01bfdf883107c3e03cec18f12c",
+ "derive_hash": "19be1cca3f1ef94199b8eb243974c15275f8165001dd372406f94da89c72cb51",
  "derive_state": {
   "0ebee5105817": {
    "absent": 0,
@@ -1025,7 +1025,7 @@
     }
    },
    "shown": true,
-   "streak": 48
+   "streak": 49
   },
   "2f077f8efc48": {
    "absent": 0,
@@ -1051,7 +1051,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -1077,7 +1077,33 @@
     }
    },
    "shown": true,
-   "streak": 88
+   "streak": 89
+  },
+  "62f61edfba49": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "command": "在办行续做",
+    "created_at": 1797713008.0,
+    "cycle": "",
+    "evidence": "[行级久未动检查] 板行 #5204（owner bai11，ops#286）ready 无未满足前置但超 1.5 小时未动：请认领推进或指派接手人并落行；确在等前置就 gate 挂 blocked_by 写明等谁、到期动作；禁止自动评论/刷 updated 销账（ops#537）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "62f61edfba49",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5238",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "69a4d034757b": {
    "absent": 0,
@@ -1103,7 +1129,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "7b5124f7942c": {
    "absent": 0,
@@ -1129,7 +1155,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "85a42a77d0ab": {
    "absent": 0,
@@ -1155,7 +1181,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "8e792e820b0a": {
    "absent": 0,
@@ -1181,7 +1207,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "a8405e770338": {
    "absent": 0,
@@ -1229,7 +1255,7 @@
     }
    },
    "shown": true,
-   "streak": 186
+   "streak": 187
   },
   "b6b88089d8c6": {
    "absent": 0,
@@ -1255,33 +1281,7 @@
     }
    },
    "shown": true,
-   "streak": 40
-  },
-  "db77eca6d57d": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai3",
-    "command": "在办行续做",
-    "created_at": 1797712768.0,
-    "cycle": "",
-    "evidence": "bai3 整跳检出状态（巡查行5234，2026-12-20 05:20 JST 巡查）：24h 内整跳 3 次、最近间隔 30.1min，待核面为本机 team-next cron schedule 与恒定间隔 15m 的一致性及读回，证据面 ops#310",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "db77eca6d57d",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "5235",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 41
   },
   "f2e74c5da7ba": {
    "absent": 0,
@@ -1307,7 +1307,7 @@
     }
    },
    "shown": true,
-   "streak": 48
+   "streak": 49
   }
  },
  "facts": {
@@ -10005,7 +10005,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单与 Phase 4 验收收口",
-    "updated_at": "2026-12-19T19:41:42Z",
+    "updated_at": "2026-12-19T20:40:47Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/310"
    },
    {
@@ -62610,12 +62610,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797712770,
+  "as_of": 1797713175,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797712770,
- "generated_at_iso": "2026-12-19T20:39:30Z",
+ "generated_at": 1797713175,
+ "generated_at_iso": "2026-12-19T20:46:15Z",
  "heartbeats": {
   "bai0": {
    "at": 1797711710,
@@ -62640,11 +62640,11 @@
    "used_pct": 2
   },
   "bai10": {
-   "at": 1797712052,
+   "at": 1797712945,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4865,
+   "quota_rem": 4797,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v115",
@@ -62662,11 +62662,11 @@
    "used_pct": 60
   },
   "bai12": {
-   "at": 1797712215,
+   "at": 1797713124,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4854,
+   "quota_rem": 4778,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v115",
@@ -62684,11 +62684,11 @@
    "used_pct": 14
   },
   "bai14": {
-   "at": 1797712076,
+   "at": 1797712979,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4832,
+   "quota_rem": 4656,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v115",
@@ -62706,11 +62706,11 @@
    "used_pct": 12
   },
   "bai2": {
-   "at": 1797712214,
+   "at": 1797713115,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4804,
+   "quota_rem": 4783,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v115",
@@ -62739,55 +62739,55 @@
    "used_pct": 95
   },
   "bai5": {
-   "at": 1797711918,
+   "at": 1797712818,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4874,
+   "quota_rem": 4688,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v115",
    "used_pct": 85
   },
   "bai6": {
-   "at": 1797711985,
+   "at": 1797712903,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4867,
+   "quota_rem": 4657,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v115",
    "used_pct": 46
   },
   "bai7": {
-   "at": 1797712184,
+   "at": 1797713091,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4860,
+   "quota_rem": 4788,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v115",
    "used_pct": 15
   },
   "bai8": {
-   "at": 1797711907,
+   "at": 1797712830,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4862,
+   "quota_rem": 4809,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v115",
    "used_pct": 10
   },
   "bai9": {
-   "at": 1797712120,
+   "at": 1797713026,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4831,
+   "quota_rem": 4792,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v115",
@@ -62816,10 +62816,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 15366,
+  "elapsed_ms": 17094,
   "errors": 0,
   "total": 47
  },
@@ -62844,33 +62844,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797712786.0914526,
-  "interval_start": 1797712771.1866782,
-  "last_remaining": 4818,
+  "interval_end": 1797713193.2031288,
+  "interval_start": 1797713176.5560517,
+  "last_remaining": 4768,
   "last_reset": 1797714539,
-  "last_used": 182,
+  "last_used": 232,
   "readings": [
    {
-    "at": 1797712785,
-    "dropped_low": 10,
+    "at": 1797713193,
+    "dropped_low": 8,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4691,
+    "remaining": 4585,
     "reset": 1797715016,
     "resource": "core",
-    "used": 309
+    "used": 415
    }
   ],
   "total": 47
  },
- "snapshot_id": "world@1797712770#ce87a6cc0fd8",
+ "snapshot_id": "world@1797713175#04b0eb60eb6d",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-18T19:39:06Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-19T20:25:14Z",
+  "by940528-sudo/muse-ops": "2026-12-19T20:40:47Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-19T17:51:53Z"
  }
