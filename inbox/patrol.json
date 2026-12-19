@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797709193,
- "generated_jst": "2026-12-20 04:39",
+ "generated_at": 1797709404,
+ "generated_jst": "2026-12-20 04:43",
  "wake": true,
  "reasons": [
-  "卡住 4 项（progress_stalled×3、ready_unclaimed×1）"
+  "卡住 5 项（progress_stalled×3、ready_unclaimed×2）"
  ],
- "hash": "5da6ead09f022038",
- "count": 4,
+ "hash": "14ac6e01a52ddf2f",
+ "count": 5,
  "findings": [
   {
    "category": "progress_stalled",
@@ -59,6 +59,15 @@
    "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai11）",
    "since": 1797682493,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 4939,
+   "owner": "pool",
+   "ref": "ops#674",
+   "waiting_on": "池中无人认领",
+   "since": 1797686382,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
   }
  ],
  "expected_waiting": [],
@@ -67,14 +76,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 14.7
+  "elapsed_sec": 19.5
  },
  "error": null,
  "rest": {
-  "delta": 1,
-  "used_before": 386,
-  "used_after": 387,
-  "remaining_after": 4613,
+  "delta": 0,
+  "used_before": 431,
+  "used_after": 431,
+  "remaining_after": 4569,
   "reset": 1797710886
  },
  "whole_skip": {

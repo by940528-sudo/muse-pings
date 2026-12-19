@@ -1,11 +1,11 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 04:39 JST（epoch 1797709193）
+- 生成：2026-12-20 04:43 JST（epoch 1797709404）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 386→387，remaining 4613）
-- 卡住 4 项（progress_stalled×3、ready_unclaimed×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 431→431，remaining 4569）
+- 卡住 5 项（progress_stalled×3、ready_unclaimed×2）
 
-## 卡住 4 项
+## 卡住 5 项
 
 - [progress_stalled] 板行 5072 （ops#674）#5072（owner bai11）进度停滞：最后进度 1797692755（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5072.json（owner bai11）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
@@ -15,6 +15,8 @@
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [ready_unclaimed] 板行 4808 （ops#674）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai11）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+- [ready_unclaimed] 板行 4939 （ops#674）池中无人认领（owner pool）
+  - 建议：池内认领者处置：适格者 claim；无人适格则挂起并注明等谁
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
