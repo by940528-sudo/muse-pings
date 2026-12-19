@@ -27,7 +27,7 @@ LAYER = {
     # localfacts 成员零 REST 本地事实层 ops#651）
     "gh": 1, "localfacts": 1, "connector_gh": 1, "connector_tripwire": 1,
     "worldio": 1, "boardhist": 1,
-    "boardsnap": 1, "bookkeep": 1, "facts": 1,
+    "boardsnap": 1, "bookkeep": 1, "facts": 1, "archiveio": 1,
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,
     "wholeskip": 2, "boardactivity": 2,
