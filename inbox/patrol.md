@@ -1,19 +1,19 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 21:13 JST（epoch 1797682405）
+- 生成：2026-12-19 21:14 JST（epoch 1797682498）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 176→179，remaining 4821）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：11（used 194→205，remaining 4795）
 - 卡住 1 项（ready_unclaimed×1）
-- GitHub 侧 17 处读不到（unknown 不当干净）
+- GitHub 侧 18 处读不到（unknown 不当干净）
 
 ## 卡住 1 项
 
-- [ready_unclaimed] 板行 4808 （ops#674）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai6、bai11）（owner pool）
+- [ready_unclaimed] 板行 4808 （ops#674）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai11）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
 
 ## 读不到（不当干净）
 
-- 11 个 ref 的 GitHub 状态读不到
+- 12 个 ref 的 GitHub 状态读不到
 - https://github.com/by940528-sudo/muse-ops/issues/679：ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679
 - ops#310：issues/310 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
 - ops#658：issues/658 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
@@ -25,6 +25,7 @@
 - pings#282：issues/282 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
 - pings#283：issues/283 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
 - pings#285：issues/285 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
+- pings#288：issues/288 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
 - 跨仓快照失败的仓：['muse-ops', 'muse-trpg', 'muse-btc', 'muse-exp', 'muse-math', 'muse-pings']
 - muse-btc：LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
 - muse-exp：LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
