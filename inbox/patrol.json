@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797676098,
- "generated_jst": "2026-12-19 19:28",
+ "generated_at": 1797676429,
+ "generated_jst": "2026-12-19 19:33",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 2 项（board_gh_conflict×1、ready_unclaimed×1）"
  ],
- "hash": "237acb79662d205b",
- "count": 1,
+ "hash": "fee12f5b312c1667",
+ "count": 2,
  "findings": [
   {
    "category": "ready_unclaimed",
@@ -17,22 +17,33 @@
    "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0）",
    "since": 1797675771,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 4857,
+   "owner": "bai10",
+   "ref": "pings#275",
+   "waiting_on": "pings#275 已合入但行 #4857 未 done",
+   "since": 1797676454,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 34.8
+  "elapsed_sec": 35.4
  },
  "error": null,
  "rest": {
-  "delta": 37,
-  "used_before": 626,
-  "used_after": 663,
-  "remaining_after": 4337,
+  "delta": 28,
+  "used_before": 913,
+  "used_after": 941,
+  "remaining_after": 4059,
   "reset": 1797678411
  },
  "whole_skip": {
