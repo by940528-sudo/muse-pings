@@ -137,6 +137,15 @@ class MergedCloseoutTriggerTest(unittest.TestCase):
         out = run([row()], prs=[merged_pr(author="")])
         self.assertEqual(closeout_actions(out), [])
 
+    def test_bai0_or_pool_author_no_row(self):
+        # valid_owner 对 bai0/pool 恒合法（行 owner 口径），但
+        # 二者不是握收口义务的作者本人：即便名下有未终结相关
+        # 行，判读层也显式排除、不落收口行。
+        for author in ("bai0", "pool"):
+            out = run([row(owner=author)],
+                      prs=[merged_pr(author=author)])
+            self.assertEqual(closeout_actions(out), [], author)
+
     def test_multi_linked_issues_one_row_lists_others(self):
         other = dict(ISSUE, number=690)
         pr = merged_pr(body="关联：by940528-sudo/muse-ops#689\n"

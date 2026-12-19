@@ -6,8 +6,8 @@ B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保�
 是唤醒时 LLM 之前的无 LLM 脚本段，四件事：
 1. 启动即写心跳：存活 epoch＋能力位（board_read/shell/
    brief_ver_verified/quota）＋额度三数（脚本自取：used_pct/reset_at
-   直读 subscription-status、quota_rem 查 /rate_limit，取不到写
-   unknown 不沿用旧戳），落 stamps 分支本人戳文件（与 team next
+   直读 subscription-status、quota_rem 取写戳预读响应头
+   remaining，取不到写 unknown 不沿用旧戳），落 stamps 分支本人戳文件（与 team next
    同一落点同一格式，解析正本 teamlib.parse_stamp）。
 2. fetch world 分支，读 inbox/<代号>.json 与 inbox/pool.json，
    收件箱摘要比对：digest 与上一轮本地状态比对，给出新增/消解
@@ -259,7 +259,8 @@ def fetch_branches(root, branches):
 
 def quota_report(now, transport=None):
     """额度三数脚本自取：used_pct/reset_at 直读 subscription-status，
-    quota_rem 查 /rate_limit；任一取不到写 unknown，绝不沿用旧戳。"""
+    quota_rem 取本进程最近响应头 remaining（写戳预读后由
+    _heartbeat_pre_read 补填）；取不到写 unknown，绝不沿用旧戳。"""
     pct = reset = rem = None
     try:
         r = subprocess.run(
@@ -271,8 +272,10 @@ def quota_report(now, transport=None):
             pct, reset = teamlib.parse_subscription_status(r.stdout, now)
     except Exception:
         pass
-    # 成员机零 REST 读（ops#651）：quota_rem 不再查 /rate_limit，
-    # 只用本进程写响应头捎带的 remaining，无则 unknown。
+    # 成员机零 REST 读：quota_rem 不查 /rate_limit，只用响应头
+    # remaining。本函数在门铃进程首个 REST 之前调用，此时恒无
+    # 响应头，unknown 是预期中间态，写戳预读后补填（见
+    # _heartbeat_pre_read）；单独调用本函数不得据此判报额断裂。
     if transport is None:
         from gh import transport  # noqa: F811 写传输正本
     try:
@@ -286,7 +289,37 @@ def quota_report(now, transport=None):
             "reset_at": reset or "unknown"}
 
 
-def write_heartbeat(member, content, backend=None):
+def _heartbeat_pre_read(member, report, backend):
+    """写戳前预读现行戳 sha：写路本就要做的那次 GET 提前到组戳
+    之前，其响应头 remaining 填 quota_rem，sha 交 write_file 的
+    known_sha 免重复 GET，零额外 REST。预读失败返回 None，写路
+    照旧自读重试，quota_rem 保持 unknown 不冒充新鲜。"""
+    import store
+    be = backend or store.RestBackend()
+    sha = None
+    try:
+        _st, _text, sha = be.get_contents(
+            REPO, f"stamps/{member}.txt", branch=STAMPS_BRANCH)
+    except Exception:
+        sha = None
+    if report.get("quota_rem") in (None, "unknown"):
+        try:
+            got = None
+            fn = getattr(backend, "last_response_remaining", None) \
+                if backend is not None else None
+            if fn is not None:
+                got = fn()
+            if got is None:
+                from gh import transport
+                got = transport.last_response_remaining()
+            if got is not None:
+                report["quota_rem"] = str(int(got))
+        except Exception:
+            pass
+    return sha
+
+
+def write_heartbeat(member, content, backend=None, known_sha=None):
     """写本人戳到 stamps 分支（经 store 单点 write_file：读现行
     sha 带 CAS 写，本人文件只有本人写、幂等覆盖）。失败当轮
     重试一次——含 CAS 冲突与非冲突失败（by940528-sudo/muse-ops#595
@@ -298,7 +331,7 @@ def write_heartbeat(member, content, backend=None):
     try:
         store.Store(backend or store.RestBackend(), repo=REPO).write_file(
             path, content, f"doorbell heartbeat by {member}",
-            branch=STAMPS_BRANCH, retries=2,
+            branch=STAMPS_BRANCH, known_sha=known_sha, retries=2,
             on_retry=lambda *a: attempts.__setitem__(0, 2))
     except store.WriteError as e:
         return False, (f"heartbeat 写失败（attempts=2，当轮重试后仍失败，"
@@ -399,8 +432,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
                 fetch_fn, fresh_sec):
     degraded = []
     # 1) 启动即写心跳（先于 fetch/现算；dry-run/--no-heartbeat 跳过写）
-    report = (report_fn or quota_report)(now, transport=transport) \
-        if report_fn else quota_report(now, transport=transport)
+    report = (report_fn or quota_report)(now, transport=transport)
     cap = {
         "board_read": capability.get("board_read") or (
             "full" if os.path.isdir(os.path.join(root, "board"))
@@ -413,8 +445,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     }
     heartbeat = {"written": False, "note": "dry-run/--no-heartbeat 跳过"}
     if not dry_run and not no_heartbeat:
-        prev_text = inbox.read_branch_file(root, STAMPS_BRANCH,
-                                     f"stamps/{member}.txt")
+        prev_text = inbox.read_branch_file(root, STAMPS_BRANCH, f"stamps/{member}.txt")
         prev_stamp = teamlib.parse_stamp(prev_text) if prev_text else None
         # REST 打点增量随心跳捎带（原 team next 写戳捎带，板行 2705
         # 随唯一写戳路径迁移）：peek 不销账，写成后才 commit。
@@ -427,10 +458,12 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
             rest_lines = teamlib.rest_stamp_lines(_delta, _used, _rem)
         except Exception:
             rest_snap = None
+        known_sha = _heartbeat_pre_read(member, report, transport)
         content = heartbeat_content(now, report, cap, prev_stamp,
                                     team_ver=_team_ver(root),
                                     rest_lines=rest_lines)
-        ok, note = write_heartbeat(member, content, backend=transport)
+        ok, note = write_heartbeat(member, content, backend=transport,
+                                   known_sha=known_sha)
         heartbeat = {"written": ok, "note": note}
         if ok and rest_snap is not None:
             try:
@@ -507,7 +540,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         "world_generated_at": generated,
         "freshness": freshness, "snapshot_id": snapshot,
         "quota_freshness": teamlib.freshness(
-            now, "门铃本轮取数（subscription-status＋/rate_limit）",
+            now, "门铃本轮取数（subscription-status＋写戳响应头）",
             now),
         "heartbeat": heartbeat, "capability": cap,
         "quota": report,

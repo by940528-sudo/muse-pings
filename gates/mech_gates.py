@@ -73,6 +73,9 @@ BASELINE_RENAMES = {
 # base 比对上限＝各前身基线（不在灰名单的前身按登记实测行数）之和，
 # 合并后总量只许缩、此后按新条目棘轮；借合并抬高总量仍红。
 # 前身值 None＝取 base 基线值。新增合并同批在此登记。
+# 合并已落 base（新条目已在 base 基线里）时上限改取该条目
+# 本身棘轮——再按前身之和算会把已合入的存量误判抬高，
+# 使此后每个 PR 与 main 自身恒红。
 BASELINE_MERGES = {
     "files": {
         "schema.py": {"facts.py": None, "boardsnap.py": 76,
@@ -219,8 +222,9 @@ def check_sizes(measured, baseline, base_baseline=None):
             merges = BASELINE_MERGES.get(kind, {})
             for key in sorted(base):
                 if key in merges:
-                    cap = sum(old.get(src, size or 0)
-                              for src, size in merges[key].items())
+                    cap = old[key] if key in old else sum(
+                        old.get(src, size or 0)
+                        for src, size in merges[key].items())
                     if base[key] > cap:
                         errs.append(f"体量门 {key}: 基线被抬高 "
                                     f"合并上限 {cap} -> {base[key]}，不许")

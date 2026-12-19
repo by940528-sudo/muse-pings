@@ -111,7 +111,10 @@ def _merged_closeout_actions(facts, rows, archived_rows, planned):
     planned 已落同 src，不再落——同一 PR 只落一次，多关联
     单同轮只落一张（ref 取排序首单，其余关联单列入行注）。
     本轮 planned 已销作者全部相关行、或已计划关该单时不落。
-    作者代号认不出/不合法时不猜人、不落行。"""
+    作者代号认不出/不合法时不猜人、不落行；作者为 bai0/pool
+    亦不落——valid_owner 对二者恒合法（行 owner 口径），但
+    bai0 是协调者、pool 是未认领伪 owner，都不是握收口义务
+    的 PR 作者本人，落行给二者只会制造无人收口的假义务。"""
     prs, issues = _index(facts)
     seen_srcs = {r.get("src") for r in
                  list(rows or ()) + list(archived_rows or ())
@@ -167,8 +170,9 @@ def _merged_closeout_actions(facts, rows, archived_rows, planned):
                        and r.get("id") not in planned_done]
             if related:
                 qualifying.append((ref, issue_ref, related))
-        if not author or not teamlib.valid_owner(author):
-            continue  # 作者认不出不猜人、不落行
+        if (not author or author in ("bai0", "pool")
+                or not teamlib.valid_owner(author)):
+            continue  # 作者认不出不猜人；bai0/pool 非作者本人
         if not qualifying:
             continue
         seen_srcs.add(src)

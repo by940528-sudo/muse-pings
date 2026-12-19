@@ -63,8 +63,15 @@ import reconcile 实算，不再另写一套。
    完整落在范围内的窗、披露实际覆盖区间，两侧恒同界。
    幻影重置：各成员戳未同步交错时陈旧低读数会造成假回落
    （回落过半、随后爬回回落前水平），清洗时剔除该陈旧段，
-   池总量与窗边界共用同一清洗序列；浅回落按真重置保守处理
-   （校正＋误差界披露），低段带 reset_epoch 真重置证据者
+   池总量与窗边界共用同一清洗序列；浅回落（未跌破自上次
+   实质重置以来峰值之半、或其后 12 条/900 秒内爬回峰值）
+   是交错读数噪声，不切界、不记不可观测段，按普通段净额
+   计入（ops#690）；实质回落（跌破半峰且坐实）或低段带
+   reset_epoch 真重置证据者才切界。已知局限：首个重置后
+   读数已爬回半峰之上（或已爬过段首）且无 reset_epoch
+   时重置不可见；清洗层至多隔 3 读数爬回峰值者无条件
+   判噪声、与时间无关，真重置在 3 读数内爬回亦不可见。
+   低段带 reset_epoch 真重置证据者
    永不清洗（上一读数无 reset_epoch 的新旧格式混排亦认，
    同刻去重保留 reset_epoch 低读数证据，见 _clean_samples）。
    点记录（无区间）归窗 [窗首, 窗尾)、仅末窗含全程末端点，
@@ -123,7 +130,8 @@ def _clean_samples(samples):
     高读数与重置后低读数同刻并存，边界据此定界）。
     剔除幻影重置的陈旧低段——used 回落过半、随后（至多隔
     3 个读数）爬回回落前水平者，是未同步交错的陈旧戳。
-    浅回落（未过半）按真重置保守保留；低段内任一读数带
+    浅回落保留在序列中，由 _reset_segments 判噪声不切界
+    （ops#690）；低段内任一读数带
     reset_epoch 且与上一保留读数不同（上一读数无
     reset_epoch 时须 reset_epoch 不早于上一保留读数时刻，
     旧窗陈旧戳的古 reset_epoch 不算证据）者是真重置证据，
@@ -172,13 +180,41 @@ def _clean_samples(samples):
     return cleaned
 
 
+def _reset_segments(pts):
+    """实质重置段下标集（ops#690，窗边界与分段共用单点）：
+    回落段 ub<ua 为实质重置 iff reset_epoch 落段内，或
+    ub 跌破自上次实质重置以来峰值之半且坐实（其后 12 条
+    且 900 秒内无读数爬回峰值；envelope_series 坐实窗
+    1800 秒会把重置后快速爬升误杀为噪声，故取半窗）。
+    浅回落/爬回峰值者是交错噪声，不切界。"""
+    out, peak = set(), 0.0
+    for idx, ((ta, ua, _ra), (tb, ub, rb)) in enumerate(
+            zip(pts, pts[1:])):
+        peak = max(peak, ua)
+        if ub >= ua:
+            continue
+        seg_lo = pts[idx - 1][0] if idx else ta
+        exact = rb is not None and seg_lo < rb <= tb
+        if not exact:
+            if ub > peak / 2:
+                continue
+            ahead = [u for t, u, _r in pts[idx + 2:idx + 14]
+                     if t - tb <= 900]
+            if any(u >= peak for u in ahead):
+                continue
+        out.add(idx)
+        peak = ub
+    return out
+
+
 def _boundary_details(samples, t0, t1):
     """重置界明细 [(界, 不确定带左端)]：界的唯一推导处。"""
     pts = _clean_samples(samples)
+    resets = _reset_segments(pts)
     out = []
     for idx, ((ta, ua, _ra), (tb, ub, rb)) in enumerate(
             zip(pts, pts[1:])):
-        if ub >= ua:
+        if idx not in resets:
             continue
         # reset_epoch 只在落在回落段内才定界，段外值（如下次
         # 重置时刻）不得把界推迟到段外。回落段左端取 ta 的
@@ -212,17 +248,22 @@ def _segments(samples, t0, t1):
     """窗内分段：[(a, b, used_a, used_b)]，a<b 均在 [t0,t1] 内；
     窗界落在无重置段内时 used 线性插值。返回 (segments, resets,
     max_gap, head_gap, tail_gap)。"""
-    pts = [(t, u) for t, u, _r in _clean_samples(samples)]
+    cleaned = _clean_samples(samples)
+    reset_idx = _reset_segments(cleaned)
+    pts = [(t, u) for t, u, _r in cleaned]
     max_gap = 0
     for (ta, _), (tb, _) in zip(pts, pts[1:]):
         if tb > t0 and ta < t1:
             max_gap = max(max_gap, min(tb, t1) - max(ta, t0))
     segs, resets = [], 0
-    for (ta, ua), (tb, ub) in zip(pts, pts[1:]):
+    for idx, ((ta, ua), (tb, ub)) in enumerate(zip(pts, pts[1:])):
+        if tb == ta and idx in reset_idx and t0 <= tb <= t1:
+            resets += 1  # 同刻重置证据：切界与计数同口径
+            continue
         if tb <= t0 or ta >= t1 or tb == ta:
             continue
         a, b = max(ta, t0), min(tb, t1)
-        if ub < ua:  # 重置段：used 回落，段内用量不可直接观测
+        if idx in reset_idx:  # 实质重置段：用量不可直接观测
             resets += 1
             segs.append((a, b, None, None))
         else:
@@ -242,8 +283,11 @@ def _segments(samples, t0, t1):
 def pool_total(samples, t0, t1, gap_max=GAP_MAX_SEC):
     """窗 [t0,t1] 池总消耗校正值与披露。samples=[(epoch, used)]。"""
     segs, resets, max_gap, head, tail = _segments(samples, t0, t1)
-    rates = [(fb - fa) / (b - a) for a, b, fa, fb in segs
-             if fa is not None and b > a]
+    rates = [(fb - fa) / (b - a)
+             for i, (a, b, fa, fb) in enumerate(segs)
+             if fa is not None and b > a and fb >= fa
+             and not (i and segs[i - 1][2] is not None
+                      and segs[i - 1][3] < segs[i - 1][2])]
     rate_med = statistics.median(rates) if rates else 0.0
     rate_lo = min(rates) if rates else 0.0
     rate_hi = max(rates) if rates else 0.0
@@ -260,7 +304,9 @@ def pool_total(samples, t0, t1, gap_max=GAP_MAX_SEC):
     # 回退窗内速率中位数；外推量全额计入误差界。
     def _seg_rate(seg):
         a, b, fa, fb = seg
-        return (fb - fa) / (b - a) if fa is not None and b > a else rate_med
+        if fa is None or b <= a or fb < fa:
+            return rate_med
+        return (fb - fa) / (b - a)
     head_rate = _seg_rate(segs[0]) if segs else rate_med
     tail_rate = _seg_rate(segs[-1]) if segs else rate_med
     edge = head_rate * head + tail_rate * tail
@@ -270,7 +316,8 @@ def pool_total(samples, t0, t1, gap_max=GAP_MAX_SEC):
             "correction": correction, "error_bound": error,
             "resets": resets, "max_gap_sec": max_gap,
             "head_gap_sec": head, "tail_gap_sec": tail,
-            "valid": bool(segs) and max_gap <= gap_max and bool(rates)}
+            "valid": bool(segs) and max_gap <= gap_max
+            and (bool(rates) or resets == 0)}
 
 
 def _record_total(rec):
