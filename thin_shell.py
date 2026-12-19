@@ -20,7 +20,9 @@ agent 照输出正文执行。改壳仍须逐人一次，故壳只含永不变�
 每次装载写状态文件 <state>/<代号>-template.json（版本、来源、
 sha256、时刻、alert），门铃心跳同轮读它落 template_ver/
 template_src 版本戳——版本核对的消费者是巡查/文员读戳，
-不靠成员自报。校验通过的仓内/本地正文刷新缓存（原子写）。
+不靠成员自报。校验通过的仓内/本地正文刷新缓存（原子写，
+非新鲜远端正文只进不退、不把新版缓存降级）；写缓存/状态
+失败降级为 alert 记因、仍输出已装载正文，legacy 同理。
 
 回退：`legacy` 子命令输出旧版（team-next-task.md 内 v2 模板
 段）正文并写 template_src=rollback 状态留痕；试点成员主
@@ -145,17 +147,30 @@ def state_path(state_dir, member):
     return os.path.join(state_dir, f"{member}-template.json")
 
 
-def write_state(state_dir, member, version, source, text, alert, now):
-    state = {
+def _state_dict(member, version, source, text, alert, now):
+    return {
         "member": member, "template_ver": version,
         "template_src": source,
         "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
         "loaded_at": int(now), "alert": alert or "",
     }
+
+
+def write_state(state_dir, member, version, source, text, alert, now):
+    state = _state_dict(member, version, source, text, alert, now)
     _atomic_write(state_path(state_dir, member),
                   json.dumps(state, ensure_ascii=False, sort_keys=True)
                   + "\n")
     return state
+
+
+def _ver_num(version):
+    m = re.search(r"-v(\d+)$", version or "")
+    return int(m.group(1)) if m else None
+
+
+def _join_alert(alert, note):
+    return (alert + "；" if alert else "") + note
 
 
 def load_body(member, root, state_dir, fetch=True, drill=False,
@@ -165,7 +180,30 @@ def load_body(member, root, state_dir, fetch=True, drill=False,
     now = int(now if now is not None else time.time())
     text, source, alert = read_repo_body(root, fetch=fetch, drill=drill)
     if text is not None:
-        _atomic_write(cache_path(state_dir, member), text)
+        # 缓存刷新失败/单调守卫只降级记 alert，绝不丢已装载正文
+        try:
+            keep = False
+            if source != "repo":
+                # 非新鲜远端正文（local/repo-stale）不得把缓存降级：
+                # 缓存版本更新时只进不退，保留新版缓存
+                try:
+                    with open(cache_path(state_dir, member),
+                              encoding="utf-8") as f:
+                        cached_ver = body_version(f.read())
+                except OSError:
+                    cached_ver = None
+                new_num, old_num = (_ver_num(body_version(text)),
+                                    _ver_num(cached_ver))
+                if (new_num is not None and old_num is not None
+                        and old_num > new_num):
+                    keep = True
+                    alert = _join_alert(
+                        alert, f"缓存版本 {cached_ver} 新于本轮正文"
+                        f" {body_version(text)}，保留缓存不降级")
+            if not keep:
+                _atomic_write(cache_path(state_dir, member), text)
+        except OSError as e:
+            alert = _join_alert(alert, f"写缓存失败（正文照常输出）：{e}")
     else:
         try:
             with open(cache_path(state_dir, member),
@@ -179,8 +217,15 @@ def load_body(member, root, state_dir, fetch=True, drill=False,
         else:
             text, source = _FALLBACK_BODY, "fallback"
             alert += "；无可用缓存，走内嵌最小兜底正文"
-    state = write_state(state_dir, member, body_version(text),
-                        source, text, alert, now)
+    try:
+        state = write_state(state_dir, member, body_version(text),
+                            source, text, alert, now)
+    except OSError as e:
+        # 状态写失败降级为 alert 记因，正文照常输出（同上出处）；
+        # 本轮无落戳，alert 随输出首行带进报告不静默
+        alert = _join_alert(alert, f"写装载状态失败（正文照常输出）：{e}")
+        state = _state_dict(member, body_version(text), source,
+                            text, alert, now)
     return text, state
 
 
@@ -198,6 +243,22 @@ def legacy_body(root):
     if idx < 0:
         raise ValueError(f"{LEGACY_FILE} 无模板版本标记")
     return text[idx:].strip() + "\n"
+
+
+def legacy_load(member, root, state_dir, now=None):
+    """回退装载：输出旧版正文＋写 rollback 状态留痕；状态写
+    失败降级为 alert 记因，不得吞掉回退正文（出处同 load_body）。"""
+    text = legacy_body(root)
+    alert = "回退旧版正文（试点回退路径留痕）"
+    now = time.time() if now is None else now
+    try:
+        state = write_state(state_dir, member, body_version(text),
+                            "rollback", text, alert, now)
+    except OSError as e:
+        alert = _join_alert(alert, f"写 rollback 状态失败（正文照常输出）：{e}")
+        state = _state_dict(member, body_version(text), "rollback",
+                            text, alert, now)
+    return text, state
 
 
 def shell_text(member, root):
@@ -247,11 +308,7 @@ def main(argv=None):
         print(shell_text(args.member, root), end="")
         return 0
     if args.cmd == "legacy":
-        text = legacy_body(root)
-        state = write_state(state_dir, args.member, body_version(text),
-                            "rollback", text,
-                            "回退旧版正文（试点回退路径留痕）",
-                            time.time())
+        text, state = legacy_load(args.member, root, state_dir)
         print(f"[thin-shell] template_ver={state['template_ver']} "
               f"template_src=rollback alert={state['alert']}")
         print(render(text, args.member, root), end="")

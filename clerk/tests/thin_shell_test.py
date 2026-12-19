@@ -114,6 +114,52 @@ class ThinShellTest(unittest.TestCase):
         self.assertIn("doorbell.py", shell)
         self.assertIn("team next", shell)
 
+    def _unwritable_state(self):
+        # 状态路径为普通文件：缓存/状态原子写必失败
+        path = os.path.join(self.tmp.name, "state-is-file")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("x")
+        return path
+
+    def test_write_failure_still_outputs_body(self):
+        # 必改 2（ops#692 板行 5253 返工）：状态目录不可写时
+        # load_body 不抛错、仍输出已装载正文，alert 记因
+        self.write_body()
+        text, state = thin_shell.load_body(
+            "bai6", self.root, self._unwritable_state(),
+            fetch=False, now=NOW)
+        self.assertEqual(text, BODY)
+        self.assertEqual(state["template_ver"],
+                         "team-next-template-v9")
+        self.assertIn("写缓存失败", state["alert"])
+        self.assertIn("写装载状态失败", state["alert"])
+
+    def test_legacy_write_failure_still_outputs_body(self):
+        # 必改 2：legacy 写 rollback 状态失败不吞回退正文
+        with open(os.path.join(self.root, "team-next-task.md"),
+                  "w", encoding="utf-8") as f:
+            f.write("# 安装说明\n\n模板版本: team-next-template-v2\n"
+                    "身份：我是 <代号>\n")
+        text, state = thin_shell.legacy_load(
+            "bai6", self.root, self._unwritable_state(), now=NOW)
+        self.assertTrue(text.startswith("模板版本:"))
+        self.assertEqual(state["template_src"], "rollback")
+        self.assertIn("写 rollback 状态失败", state["alert"])
+
+    def test_local_older_body_does_not_downgrade_cache(self):
+        # 观察 1：local 旧版不得覆盖 cache 新版（只进不退）
+        self.write_body()
+        self.load()
+        older = BODY.replace("team-next-template-v9",
+                             "team-next-template-v3")
+        self.write_body(older)
+        text, state = self.load()
+        self.assertEqual(text, older)
+        self.assertIn("保留缓存不降级", state["alert"])
+        with open(thin_shell.cache_path(self.state, "bai6"),
+                  encoding="utf-8") as f:
+            self.assertEqual(f.read(), BODY)
+
     def test_doorbell_template_state_freshness(self):
         self.write_body()
         self.load()
