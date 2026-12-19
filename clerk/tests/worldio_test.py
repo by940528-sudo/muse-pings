@@ -20,9 +20,11 @@ import worldio  # noqa: E402
 REPO = "by940528-sudo/muse-ops"
 
 
-def issue_item(n, updated, state="open", title="[bai1] 单", body="正文"):
+def issue_item(n, updated, state="open", title="[bai1] 单", body="正文",
+               closed_at=None):
     return {"number": n, "state": state, "title": title, "body": body,
             "created_at": "2026-12-12T00:00:00Z", "updated_at": updated,
+            "closed_at": closed_at,
             "html_url": f"https://example.invalid/{n}",
             "user": {"login": "by940528-sudo"}}
 
@@ -175,6 +177,33 @@ class FetchFactsTest(unittest.TestCase):
         self.fetch(prev=prev2)
         self.assertFalse(any(c[1].startswith("pulls/")
                              for c in self.api.calls))
+
+    def test_legacy_missing_closed_at_full_list_backfill_once(self):
+        # 板行 5118：存量已关单事实无 closed_at 键、增量水位
+        # 已越过其 updated_at——本轮全量列表一次回填，下轮
+        # 回增量（since 在场）且 closed_at 保留不丢。
+        self.api.items = [
+            issue_item(499, "2026-12-15T08:11:15Z", state="closed",
+                       closed_at="2026-12-15T08:11:15Z")]
+        legacy = {"repo": REPO, "number": 499, "state": "closed",
+                  "created_at": "2026-12-15T04:17:32Z",
+                  "updated_at": "2026-12-15T08:11:15Z",
+                  "author": "", "title": "老关单", "url": "",
+                  "body": ""}
+        prev = {"facts": {"prs": [], "issues": [legacy],
+                          "branches": []},
+                "watermarks": {REPO: "2026-12-20T00:00:00Z"}}
+        got = self.fetch(prev=prev)
+        self.assertNotIn("since=", self.api.calls[0][1])
+        fact = got["facts"]["issues"][0]
+        self.assertEqual(fact["closed_at"],
+                         "2026-12-15T08:11:15Z")
+        self.api.calls.clear()
+        got2 = self.fetch(prev={"facts": got["facts"],
+                                "watermarks": got["watermarks"]})
+        self.assertIn("since=", self.api.calls[0][1])
+        self.assertEqual(got2["facts"]["issues"][0]["closed_at"],
+                         "2026-12-15T08:11:15Z")
 
     def test_incremental_boundary_dedup_zero_supplement(self):
         first = self.fetch()
