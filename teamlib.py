@@ -801,6 +801,16 @@ def template_verdict(body_text, template_text):
                         f"版本（模板现行 {want}；正解：把本机任务正文"
                         "导出到文件并设 TEAM_TASK_BODY_FILE=<路径> "
                         "后重跑 doctor/accept）")
+    # 薄壳正文（ops#692 板行 5253）：本机任务只留壳，模板正文
+    # 在仓内 team-next-body.md，版本核对移至每轮心跳版本戳
+    # （template_ver/template_src），doctor 只核壳形态齐全：
+    # 薄壳版本标记＋装载命令，缺一不算薄壳、落回旧判据报红。
+    shell_m = re.search(r"薄壳版本[:：]\s*(\S+)", body_text or "")
+    if shell_m and "thin_shell.py load" in body_text:
+        return "PASS", (f"本机正文为薄壳 {shell_m.group(1)}，"
+                        "模板正文版本以每轮心跳 template_ver/"
+                        "template_src 落戳核对（仓内 "
+                        "team-next-body.md 为正本）")
     got = template_version(body_text)
     if got is None:
         return "FAIL", (f"本机正文无模板版本标记（模板现行 {want}，"

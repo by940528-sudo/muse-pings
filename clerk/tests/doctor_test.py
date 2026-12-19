@@ -186,6 +186,17 @@ class AcceptRingVerdictTest(unittest.TestCase):
             "模板版本: team-next-template-v0", tpl)[0], "FAIL")
         self.assertEqual(team.teamlib.template_verdict(None, tpl)[0],
                          "WARN")
+        # 薄壳正文（ops#692 板行 5253）：壳标记＋装载命令齐全
+        # 即 PASS，版本核对移至心跳落戳；只有标记无装载命令
+        # 不算薄壳，落回旧判据报红
+        shell = ("薄壳版本: team-next-shell-v1\n"
+                 "python3 ./thin_shell.py load --as bai6\n")
+        st, detail = team.teamlib.template_verdict(shell, tpl)
+        self.assertEqual(st, "PASS")
+        self.assertIn("template_ver", detail)
+        self.assertEqual(team.teamlib.template_verdict(
+            "薄壳版本: team-next-shell-v1\n无装载命令", tpl)[0],
+            "FAIL")
 
     def test_hooks_verdict(self):
         self.assertEqual(team.teamlib.hooks_verdict(None)[0], "WARN")
