@@ -5,7 +5,8 @@
 限额窗重置段与窗首尾段不可观测而系统性低估；accounted 按落戳
 时刻整段归窗，增量实际所属时段可跨窗；机器消费者快照若被采集
 侧重复读入会重复入账。本模块为对账唯一口径，采集器
-（team-quota-sync，bai0 本机）导入本模块实算，不再另写一套。
+（team-quota-sync，bai0 本机）把本仓 tools/ 加入 sys.path 后
+import reconcile 实算，不再另写一套。
 
 口径：
 1. 池总量 pool_total：used 采样曲线分段积分。无重置段按两端

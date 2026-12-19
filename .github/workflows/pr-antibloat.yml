@@ -22,14 +22,20 @@ jobs:
           fetch-depth: 0
       - name: 防膨胀明门
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           # 口径取 merge-base..head：BASE...HEAD（merge commit）在
           # main 高频推进时把 main 侧变更算进 PR、误红（实测
           # 1006/396 vs 登记 423/0，pings#248 rework）。
-          MB=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          # base.sha 是 PR 分叉时的旧 merge-base、不是目标分支
+          # 现尖：分支同步 main 解冲突后用它算 merge-base 仍停在
+          # 旧分叉点，main 存量变更全算进 PR（pings#255 实测
+          # 实算 2505/9961 vs 真 merge-base 口径 36/8464）。
+          # 故现取目标分支现尖再算 merge-base。
+          git fetch --no-tags origin "$BASE_REF"
+          MB=$(git merge-base FETCH_HEAD "$HEAD_SHA")
           git diff "$MB".."$HEAD_SHA" > /tmp/pr.diff
           printf '%s' "$PR_BODY" > /tmp/pr-body.md
           if ! python3 .github/scripts/pr_antibloat_check.py \

@@ -20,7 +20,7 @@
 时刻精度：同一提交内多次变更不可分，epoch 为提交时刻（秒级近似，
 设计稿未决点 5 已裁接受）。
 
-用法：python3 stats_extract.py [--clone <仓路径>] [--since <epoch>]
+用法：python3 tools/stats_extract.py [--clone <仓路径>] [--since <epoch>]
      [--out <文件>]（缺省输出到 stdout）
 """
 import argparse
@@ -28,7 +28,8 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))  # 仓根模块（flags/boardhist/teamlib）
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 import boardhist  # noqa: E402
 import teamlib  # noqa: E402

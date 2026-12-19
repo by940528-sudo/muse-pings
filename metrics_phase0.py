@@ -21,12 +21,12 @@ GitHub API 事件（ops 单、PR/评论 created_at、clerk Actions、
 用法：
   python3 metrics_phase0.py --clone ~/workspace/muse-pings \
       --until <epoch> --fetch-api \
-      --out-json metrics/baseline-YYYY-MM-DD.json \
-      --out-md metrics/baseline-YYYY-MM-DD.md \
-      --events-out metrics/baseline-YYYY-MM-DD.events.jsonl
+      --out-json ../muse-ops/archive/metrics/baseline-YYYY-MM-DD.json \
+      --out-md ../muse-ops/archive/metrics/baseline-YYYY-MM-DD.md \
+      --events-out ../muse-ops/archive/metrics/baseline-YYYY-MM-DD.events.jsonl
   # 同窗复现（不联网）：--api-cache <events.jsonl 里的 api_cache
   # 记录另存文件，或直接传 events.jsonl 本脚本会抽 api_cache 行>
-      --api-cache metrics/baseline-YYYY-MM-DD.events.jsonl
+      --api-cache ../muse-ops/archive/metrics/baseline-YYYY-MM-DD.events.jsonl
   # bai6 live next 字符数：先把本人 live 输出存文件再传入
       --live-next bai6=/path/to/next-output.txt
 """

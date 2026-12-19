@@ -4,7 +4,7 @@
 # （by940528-sudo/muse-ops#498：全队任一成员 doorbell 见 world.json
 # 年龄 >300 秒即发 repository_dispatch stale-refresh，跨仓新鲜度
 # 目标 ≤10 分钟；生成侧新鲜守卫年龄 <240 秒跳过补漏型触发，REST
-# 入账见 metrics/world-freshness-2026-12-15.md）＋ schedule */10
+# 入账见 muse-ops archive/metrics/world-freshness-2026-12-15.md）＋ schedule */10
 # 轮询补漏腿＋ workflow_dispatch；另接 repository_dispatch 跨仓
 # 转发事件（event_type=cross-repo-event；跨仓转发端模板已按
 # by940528-sudo/muse-ops#641 删除、私有仓 Actions 分钟耗尽至
@@ -27,7 +27,7 @@ on:
     types: [cross-repo-event]
   schedule:
     # 轮询腿兜底对账（设计 §3.4 名义 */10；Actions 定时投递实测
-    # 中位约 76 分钟一次，见 metrics/event-latency-2026-12-13.md，
+    # 中位约 76 分钟一次，见 muse-ops archive/metrics/event-latency-2026-12-13.md，
     # 新鲜度靠事件腿＋本地现算保底，轮询只补漏）。
     - cron: "*/10 * * * *"
   workflow_dispatch:
