@@ -1,15 +1,29 @@
 {
  "schema": 1,
- "generated_at": 1797680686,
- "generated_jst": "2026-12-19 20:44",
+ "generated_at": 1797681064,
+ "generated_jst": "2026-12-19 20:51",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）",
+  "卡住 3 项（closed_issue_open_rows×1、progress_stalled×1、ready_unclaimed×1）",
   "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "945b169820e6b73a",
- "count": 1,
+ "hash": "6241fcb449f2d48d",
+ "count": 3,
  "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 4902,
+   "owner": "bai11",
+   "ref": "ops#674",
+   "waiting_on": "#4902（owner bai11）进度停滞：最后进度 1797679244（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/4902.json",
+   "since": 1797679244,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/4902.json",
+   "progress_at": 1797679244,
+   "progress_stage": "awaiting-main-agent-apply-v2",
+   "progress_done": 3,
+   "progress_total": 4
+  },
   {
    "category": "ready_unclaimed",
    "row_id": 4808,
@@ -18,6 +32,20 @@
    "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai6、bai11）",
    "since": 1797679616,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "closed_issue_open_rows",
+   "row_id": 4932,
+   "row_ids": [
+    4932
+   ],
+   "owner": "pool",
+   "ref": "ops#671",
+   "entity_title": "[bai12] §6 全面审核规矩书清单（增量审 ops#505 之后 spec，三档 9 项请 bai0 裁采纳）",
+   "closed_at": 1797681067,
+   "waiting_on": "ops#671 已 closed 但名下仍有 1 行 open（#4932）「[bai12] §6 全面审核规矩书清单（增量审 ops#505 之后 spec」",
+   "since": 1797681067,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "expected_waiting": [],
@@ -26,7 +54,7 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 30.2,
+  "elapsed_sec": 30.1,
   "gh_unknown_detail": {
    "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679"
   },
@@ -34,10 +62,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 31,
-  "used_before": 1498,
-  "used_after": 1529,
-  "remaining_after": 3471,
+  "delta": 12,
+  "used_before": 1728,
+  "used_after": 1740,
+  "remaining_after": 3260,
   "reset": 1797682012
  },
  "whole_skip": {
