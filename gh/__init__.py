@@ -14,7 +14,9 @@ from .batch import GhError, batch_commit
 from .client import Client, Facts
 from .entity import (branch_pushed_at, entity_comments, entity_verdicts,
                      parse_rework_done, parse_verdict, pr_readiness_facts,
-                     pr_review_facts, ref_status, ref_status_detail, ref_target,
+                     pr_readiness_facts_detail, pr_review_facts,
+                     pr_review_facts_detail, ref_status, ref_status_detail,
+                     ref_target,
                      verdicts_in_comments)
 from .repo import comments_view, issue_view, pr_view, repo_read
 from .source import (GhSource, close_when_pr_refs, linked_issue_numbers,
@@ -34,7 +36,9 @@ __all__ = [
     "xrepo", "GhError", "batch_commit", "Client", "Facts",
     "branch_pushed_at", "entity_comments", "entity_verdicts",
     "parse_rework_done", "parse_verdict", "pr_readiness_facts",
-    "pr_review_facts", "ref_status", "ref_status_detail", "ref_target", "verdicts_in_comments",
+    "pr_readiness_facts_detail", "pr_review_facts",
+    "pr_review_facts_detail", "ref_status", "ref_status_detail",
+    "ref_target", "verdicts_in_comments",
     "comments_view", "issue_view", "pr_view", "repo_read",
     "GhSource", "close_when_pr_refs", "linked_issue_numbers",
     "ops_linked_numbers", "RestMeter", "fetch_facts", "repo_fulls",

@@ -22,11 +22,21 @@ def ref_target(ref):
     return "by940528-sudo/" + facts.REPO_FULL[pr[0]], pr[1]
 
 
+def _clip(text, limit=240):
+    """可披露原因截断：单行化＋限长，原文关键字段在前段。"""
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
 def _http_error(status, data, what):
     msg = ""
     if isinstance(data, dict):
         msg = str(data.get("message") or "")
-    return f"{what} HTTP {status}" + (f": {msg}" if msg else "")
+    return _clip(f"{what} HTTP {status}" + (f": {msg}" if msg else ""))
+
+
+def _exc_error(what, e):
+    return _clip(f"{what} {type(e).__name__}: {e}")
 
 
 def ref_status_detail(api, ref):
@@ -41,7 +51,7 @@ def ref_status_detail(api, ref):
     try:
         status, data = api("GET", repo, f"issues/{num}")
     except Exception as e:
-        return None, f"issues/{num} {type(e).__name__}: {e}"
+        return None, _exc_error(f"issues/{num}", e)
     if status != 200 or not isinstance(data, dict):
         return None, _http_error(status, data, f"issues/{num}")
     body = data.get("body") or ""
@@ -54,7 +64,7 @@ def ref_status_detail(api, ref):
         try:
             ps, pdata = api("GET", repo, f"pulls/{num}")
         except Exception as e:
-            return None, f"pulls/{num} {type(e).__name__}: {e}"
+            return None, _exc_error(f"pulls/{num}", e)
         if ps != 200 or not isinstance(pdata, dict):
             return None, _http_error(ps, pdata, f"pulls/{num}")
         out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
@@ -153,23 +163,28 @@ def entity_verdicts(api, ref):
     return verdicts_in_comments(bodies)
 
 
-def _pr_verdicts_rework(api, repo, num, board_rows, ref=None):
-    """PR 评论 verdict 链 + 返工信号（同批判读）；读不到 None。"""
+
+
+def _pr_comment_signals(api, repo, num, ref, board_rows):
+    """评论分页＋verdict/返工/挂起信号判读（同批零新增
+    REST）；读不到返回 (None, None, None, error)。"""
     comments, page = [], 1
     while True:
         try:
             status, data = api( "GET", repo,
                 f"issues/{num}/comments?per_page=100&page={page}")
-        except Exception:
-            return None
+        except Exception as e:
+            return None, None, None, _exc_error(
+                f"issues/{num}/comments page={page}", e)
         if status != 200 or not isinstance(data, list):
-            return None
+            return None, None, None, _http_error(
+                status, data, f"issues/{num}/comments page={page}")
         comments += data
         if len(data) < 100:
             break
         page += 1
         if page > 10:
-            return None
+            return None, None, None, f"issues/{num}/comments 分页超限（>10 页）"
     verdicts, rework_done, suspended_reviews = [], [], []
     for c in comments:
         if not isinstance(c, dict):
@@ -197,84 +212,69 @@ def _pr_verdicts_rework(api, repo, num, board_rows, ref=None):
                                                board_rows, pr_ref=ref),
                 "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
-    return verdicts, rework_done, suspended_reviews
+    return verdicts, rework_done, suspended_reviews, ""
 
 
-def _pr_changed_files(api, repo, num):
-    """改动文件清单；取不到记 None 判 unknown。"""
-    changed_files, page = [], 1
-    while True:
-        try:
-            status, data = api(
-                "GET", repo,
-                f"pulls/{num}/files?per_page=100&page={page}")
-        except Exception:
-            changed_files = None
-            break
-        if status != 200 or not isinstance(data, list):
-            changed_files = None
-            break
-        changed_files += [f.get("filename") or "" for f in data
-                          if isinstance(f, dict)]
-        if len(data) < 100:
-            return changed_files
-        page += 1
-        if page > 30:
-            return None
-
-
-def pr_review_facts(api, ref, board_rows=None):
+def pr_review_facts_detail(api, ref, board_rows=None):
     """claim 落行前现查的 PR 评审事实（by940528-sudo/muse-ops#500
-    裁定三）：pulls 详情 + 评论 verdict 链，形状与 Facts PR
+    裁定三）：pulls 详情 + 评论 verdict 链，形状与 worldio PR
     事实同构（state/merged_at/head_sha/head_pushed_at/author/
     verdicts/url），供 derive.review_obligation_dissolved 同判据
     复核。身份识别同 facts 口径（首署名 -> Agent 行 -> 板行号
     反查 owner -> 未知，禁回退 login）；board_rows 须为
     facts.identity_rows(活板, 归档行) 并集（板行 4682：
     verdict/返工回执/推头者同口径，审查行归档后仍反查得到）。
-    任一步读不到返回 None
-    （调用方拒绝新建认领行并明示稍后重试，不凭缺失放行）。
+    任一步读不到返回 (None, error)（ops#683：error 带底层
+    原因——异常类型/原文截断、HTTP 状态与 message、缺失字段，
+    调用方拒绝文案原样带出，fail-closed 口径不变：仍拒绝、
+    不落行、不凭缺失放行；成功 error 为空串）。
     REST 成本：pulls 1 + 评论分页（通常 1）+ 头提交 1（推头者
     适格判读恒需，板行 3462），调用方 60 秒同 ref 缓存复用。
-    ref 非 PR（pulls 404）返回 {"not_pr": True} 与读失败 None
-    区分：非 PR 无推头者、不硬拒认领。"""
+    ref 非 PR（pulls 404）返回 ({"not_pr": True}, "") 与读
+    失败区分：非 PR 无推头者、不硬拒认领。例外：404 message
+    明示实体不在 world facts（localfacts 缺实体标记，含
+    generated_at）时不是「已证非 PR」而是事实缺失，返回
+    (None, error) 让 claim fail-closed 并带原因（ops#683
+    验收：PR 不在 facts 与真非 PR 可区分）。"""
     tgt = ref_target(ref)
     if tgt is None:
-        return None
+        return None, f"ref 认不出：{ref}"
     repo, num = tgt
     try:
         status, d = api("GET", repo, f"pulls/{num}")
-    except Exception:
-        return None
+    except Exception as e:
+        return None, _exc_error(f"pulls/{num}", e)
     if status == 404:
+        msg = str(d.get("message") or "") if isinstance(d, dict) else ""
+        if "不在 world facts" in msg:
+            return None, _http_error(status, d, f"pulls/{num}")
         return {"not_pr": True, "state": "", "verdicts": [],
                 "rework_done": [], "suspended_reviews": [],
-                "author": "", "head_pusher": "", "url": ""}
+                "author": "", "head_pusher": "", "url": ""}, ""
     if status != 200 or not isinstance(d, dict):
-        return None
+        return None, _http_error(status, d, f"pulls/{num}")
     head_sha = ((d.get("head") or {}).get("sha") or "")
     if not head_sha:
-        return None
-    got = _pr_verdicts_rework(api, repo, num, board_rows, ref=ref)
-    if got is None:
-        return None
-    verdicts, rework_done, suspended_reviews = got
-    # 头提交恒读（板行 3462）：推头者身份（提交信息署名，
-    # facts 同口径）进复核适格判读，解冲突推头者与作者
-    # 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
+        return None, f"pulls/{num} 响应缺 head.sha（{repo}#{num}）"
+    verdicts, rework_done, suspended_reviews, _err = \
+        _pr_comment_signals(api, repo, num, ref, board_rows)
+    if _err:
+        return None, _err
+    # 头提交恒读（板行 3462）：推头者身份（提交信息署名， facts 同口径）进复核适格判读，解冲突推头者与作者 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
     # None（调用方拒绝认领稍后重试，不凭缺失放行）。
     try:
         status, cd = api("GET", repo, f"commits/{head_sha}")
-    except Exception:
-        return None
+    except Exception as e:
+        return None, _exc_error(f"commits/{head_sha[:8]}", e)
     if status != 200 or not isinstance(cd, dict):
-        return None
+        return None, _http_error(status, cd, f"commits/{head_sha[:8]}")
     commit = cd.get("commit") or {}
     head_pushed_at = ((commit.get("committer") or {}).get("date")
                       or (commit.get("author") or {}).get("date")
                       or "")
     if not head_pushed_at:
-        return None
+        return None, (f"commits/{head_sha[:8]} 响应缺提交时刻"
+                      f"（{repo}#{num} head_pushed_at 空）")
     head_pusher = facts.resolve_identity(
         commit.get("message") or "", board_rows, pr_ref=ref)
     changed_files = _pr_changed_files(api, repo, num)
@@ -308,19 +308,53 @@ def pr_review_facts(api, ref, board_rows=None):
             "ref": short, "verdicts": verdicts,
             "rework_done": rework_done,
             "suspended_reviews": suspended_reviews,
-            "head_pusher": head_pusher}
+            "head_pusher": head_pusher}, ""
 
 
-def pr_readiness_facts(api, ref, board_rows=None):
+
+
+def _pr_changed_files(api, repo, num):
+    """改动文件清单（板行 3555 大件判据）：取不到记 None
+    交 verdict_chain 判 unknown 拒绝合入，不拖垮 claim。"""
+    changed_files, page = [], 1
+    while True:
+        try:
+            status, data = api( "GET", repo,
+                f"pulls/{num}/files?per_page=100&page={page}")
+        except Exception:
+            changed_files = None
+            break
+        if status != 200 or not isinstance(data, list):
+            changed_files = None
+            break
+        changed_files += [f.get("filename") or "" for f in data
+                          if isinstance(f, dict)]
+        if len(data) < 100:
+            break
+        page += 1
+        if page > 30:
+            changed_files = None
+            break
+    return changed_files
+
+def pr_review_facts(api, ref, board_rows=None):
+    """pr_review_facts_detail 只丢 error 的兼容面（同
+    ref_status/ref_status_detail 先例 ops#666）；拒绝文案须带
+    底层原因的调用方（claim/merge/ready）直调 detail 版。"""
+    return pr_review_facts_detail(api, ref, board_rows=board_rows)[0]
+
+
+def pr_readiness_facts_detail(api, ref, board_rows=None):
     """PR 就绪判据事实（by940528-sudo/muse-ops#596）：评审事实
     （pr_review_facts）＋当前头 check-runs。checks 读不到记
     checks=None＋checks_error 原因（403 无 Checks 权限等），
     判据层据此明示未核实不假绿；不因 checks 失败整份作废，
     冲突/verdict 卡点照常呈现。checks 条目形状与 gh.sync _fetch_checks 同构（name/status/conclusion/head_sha/id/
     at/source/url），同名多跑判先后归判据层。"""
-    facts = pr_review_facts(api, ref, board_rows=board_rows)
+    facts, err = pr_review_facts_detail(
+        api, ref, board_rows=board_rows)
     if not facts or facts.get("not_pr"):
-        return facts
+        return facts, err
     if facts.get("mergeable") is None and str(
             facts.get("mergeable_state") or "").lower() in (
             "", "unknown"):
@@ -348,11 +382,11 @@ def pr_readiness_facts(api, ref, board_rows=None):
         except Exception as e:
             facts["checks"] = None
             facts["checks_error"] = f"{type(e).__name__}: {e}"
-            return facts
+            return facts, ""
         if status != 200 or not isinstance(data, dict):
             facts["checks"] = None
             facts["checks_error"] = f"HTTP {status}"
-            return facts
+            return facts, ""
         batch = data.get("check_runs") or []
         runs += batch
         total = data.get("total_count")
@@ -363,7 +397,7 @@ def pr_readiness_facts(api, ref, board_rows=None):
         if page > 10:
             facts["checks"] = None
             facts["checks_error"] = "check-runs 分页超限"
-            return facts
+            return facts, ""
     facts["checks"] = [{
         "name": c.get("name") or "", "status": c.get("status") or "",
         "conclusion": c.get("conclusion") or "", "head_sha": sha,
@@ -372,7 +406,13 @@ def pr_readiness_facts(api, ref, board_rows=None):
         "source": "check-runs", "url": c.get("html_url") or "",
     } for c in runs if isinstance(c, dict)]
     facts["checks_error"] = ""
-    return facts
+    return facts, ""
+
+
+def pr_readiness_facts(api, ref, board_rows=None):
+    """pr_readiness_facts_detail 只丢 error 的兼容面。"""
+    return pr_readiness_facts_detail(
+        api, ref, board_rows=board_rows)[0]
 
 
 def _iso_epoch(s):

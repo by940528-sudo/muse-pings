@@ -815,8 +815,8 @@ class TeamMergeTest(unittest.TestCase):
                          "merged_at": "2026-12-15T15:00:00Z"}
 
         with mock.patch.object(team, "begin", return_value=NOW), \
-                mock.patch.object(gh.entity, "pr_review_facts",
-                                  return_value=fact), \
+                mock.patch.object(gh.entity, "pr_review_facts_detail",
+                                  return_value=(fact, "")), \
                 mock.patch.object(team.transport, "call_api",
                                   side_effect=fake_api):
             rc = team.cmd_merge(me, "ops#512", **kw)
@@ -832,11 +832,11 @@ class TeamMergeTest(unittest.TestCase):
             seen[ref] = rows if rows is not None \
                 else kw.get("board_rows")
             return pr(changed_files=["team"], author="bai11",
-                      head_pusher="bai11", verdicts=[])
+                      head_pusher="bai11", verdicts=[]), ""
 
         with mock.patch.object(team, "_identity_rows",
                                return_value=sentinel), \
-                mock.patch.object(gh.entity, "pr_review_facts",
+                mock.patch.object(gh.entity, "pr_review_facts_detail",
                                   side_effect=fake_facts):
             team._CLAIM_FRESH_CACHE.clear()
             self.assertIsNone(team._claim_fresh_block(
@@ -848,7 +848,7 @@ class TeamMergeTest(unittest.TestCase):
         with mock.patch.object(team, "begin", return_value=NOW), \
                 mock.patch.object(team, "_identity_rows",
                                   return_value=sentinel), \
-                mock.patch.object(gh.entity, "pr_review_facts",
+                mock.patch.object(gh.entity, "pr_review_facts_detail",
                                   side_effect=fake_facts):
             self.assertEqual(
                 team.cmd_merge("bai3", "pings#257", dry_run=True), 1)
@@ -857,13 +857,13 @@ class TeamMergeTest(unittest.TestCase):
 
         def fake_ready(api, ref, board_rows=None):
             seen[ref] = board_rows
-            return {"not_pr": True}
+            return {"not_pr": True}, ""
 
         with mock.patch.object(team, "read_state",
                                return_value=([], {}, {}, {})), \
                 mock.patch.object(team, "_identity_rows",
                                   return_value=sentinel), \
-                mock.patch.object(gh.entity, "pr_readiness_facts",
+                mock.patch.object(gh.entity, "pr_readiness_facts_detail",
                                   side_effect=fake_ready):
             self.assertEqual(team.cmd_ready("bai9", "pings#257"), 1)
         self.assertIs(seen["pings#257"], sentinel)
