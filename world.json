@@ -485,10 +485,9 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "6720fc65ed8c118cfb6d3741533e61f351b59f0f9f80cb31b496c29acd8748fe",
+ "content_hash": "21819ffd0d8071226f20e7f03b0daf388b83546cf772929e35ed6cb5a596a2a7",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#308 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -578,7 +577,7 @@
   },
   "metrics": {
    "by_kind": {
-    "re-review": 1,
+    "review": 1,
     "unblock": 2,
     "work": 5
    },
@@ -588,6 +587,7 @@
    "inbox": {
     "bai11": 1,
     "bai13": 2,
+    "bai4": 1,
     "bai9": 2
    },
    "obligations": 8,
@@ -601,7 +601,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "2bfc09c30ab2d407507a3804ab071ec88437d17a1a96fb0e8aa94bdebf20d6bb",
+ "derive_hash": "aac3a4ca8fade5af4b260e9a194ec0bc10f9dfc00ef79b0f393ae859719b6b6f",
  "derive_state": {
   "0546ec470ee2": {
    "absent": 0,
@@ -627,7 +627,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "2d596bf67576": {
    "absent": 0,
@@ -653,7 +653,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "3200df689f52": {
    "absent": 0,
@@ -678,8 +678,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -705,7 +705,7 @@
     }
    },
    "shown": true,
-   "streak": 110
+   "streak": 111
   },
   "545d8dde975c": {
    "absent": 0,
@@ -731,36 +731,7 @@
     }
    },
    "shown": true,
-   "streak": 10
-  },
-  "89b2aa997581": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "claimed_row": 5273,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797718403.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 5273，owner=bai4），已撤池",
-    "excluded": [
-     "bai15"
-    ],
-    "head_pushed_at": 1797718403.0,
-    "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
-    "id": "89b2aa997581",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/308",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#308",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 11
   },
   "c92fdd6aca75": {
    "absent": 0,
@@ -769,7 +740,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 63 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 64 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -786,7 +757,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "d954a4f5cddf": {
    "absent": 0,
@@ -812,7 +783,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "ef27cc23588d": {
    "absent": 0,
@@ -821,7 +792,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 63 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 64 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -838,7 +809,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   }
  },
  "facts": {
@@ -50167,8 +50138,8 @@
     "head_pushed_at": "2026-12-19T22:13:23Z",
     "head_pusher": "bai15",
     "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-19T22:24:17Z",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-19T22:25:24Z",
     "merged_at": "",
     "number": 308,
     "repo": "by940528-sudo/muse-pings",
@@ -50176,7 +50147,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[by940528-sudo/muse-ops#692] 薄壳装载一期：仓内正文+装载器+版本落戳+缓存兜底 (板行5253)",
-    "updated_at": "2026-12-19T22:24:17Z",
+    "updated_at": "2026-12-19T22:25:24Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/308",
     "verdicts": [
      {
@@ -62295,12 +62266,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797719122,
+  "as_of": 1797719170,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797719122,
- "generated_at_iso": "2026-12-19T22:25:22Z",
+ "generated_at": 1797719170,
+ "generated_at_iso": "2026-12-19T22:26:10Z",
  "heartbeats": {
   "bai0": {
    "at": 1797717108,
@@ -62504,7 +62475,7 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 17913,
+  "elapsed_ms": 14073,
   "errors": 0,
   "total": 51
  },
@@ -62529,26 +62500,26 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797719141.1858087,
-  "interval_start": 1797719123.6312177,
-  "last_remaining": 4803,
-  "last_reset": 1797721747,
-  "last_used": 197,
+  "interval_end": 1797719185.125052,
+  "interval_start": 1797719171.438518,
+  "last_remaining": 4838,
+  "last_reset": 1797722354,
+  "last_used": 162,
   "readings": [
    {
-    "at": 1797719141,
-    "dropped_low": 14,
+    "at": 1797719185,
+    "dropped_low": 9,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4886,
+    "remaining": 4838,
     "reset": 1797722354,
     "resource": "core",
-    "used": 114
+    "used": 162
    }
   ],
   "total": 51
  },
- "snapshot_id": "world@1797719122#6720fc65ed8c",
+ "snapshot_id": "world@1797719170#21819ffd0d80",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
