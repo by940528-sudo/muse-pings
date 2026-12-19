@@ -38,7 +38,7 @@ LAYER = {
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3,
     # 4 命令层：只解析与调度
-    "team": 4, "doorbell": 4, "worldbuild": 4, "longrun_template": 4,
+    "team": 4, "cli": 4, "doorbell": 4, "worldbuild": 4, "longrun_template": 4,
     "worldrun": 4, "common": 4, "review": 4, "hygiene": 4,
     "commands": 4, "misc": 4, "xrepo": 4, "apply": 4, "entry": 4,
 }
