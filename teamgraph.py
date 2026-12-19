@@ -930,13 +930,14 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
 
 
 def stuck_findings(index, rows, all_rows, stamp_epochs, now,
-                   ages=None, xrepo=None, gh_by_ref=None):
+                   ages=None, xrepo=None, gh_by_ref=None,
+                   gh_errors=None):
     """stuck 全部判读单点（ops#613 R5）：板侧 board_findings＋
     GitHub 侧反向僵尸/held 滞留/久未更新/board_gh_conflict，
     含去重与巡查冷却过滤。snap 形状由调用方备好（rows/all_rows/
     stamp_epochs），本函数零 I/O。返回 (findings, disclosures)
     disclosures 只含判读计数（gh_unknown_refs/
-    stale_entity_unknown_updated），呈现披露（xrepo 错误段/预算
+    gh_unknown_detail/stale_entity_unknown_updated），呈现披露（xrepo 错误段/预算
     段）由呈现层按输入形状组装，不在此判读。"""
     snap = {"rows": rows, "all_rows": all_rows,
             "stamp_epochs": stamp_epochs}
@@ -977,9 +978,19 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now,
         # 正本（ready/doing 实质行全 kind，排除巡查/cancelled，
         # 按 ref 去重）；board_gh_conflict 逐行报仍只
         # work/review，与披露计数分开。
-        gh_unknown = sum(
-            1 for ref in teamlib.stuck_gh_query_refs(rows)
-            if gh_by_ref.get(ref) is None)
+        unknown_refs = [ref for ref in
+                        teamlib.stuck_gh_query_refs(rows)
+                        if gh_by_ref.get(ref) is None]
+        gh_unknown = len(unknown_refs)
+        if unknown_refs:
+            # 失败原文披露（ops#666）：计数对应的 ref 清单＋
+            # 原因（截断脱敏）；无原文来源时明示未记录，
+            # 不拿空串冒充已定位。
+            disclosures["gh_unknown_detail"] = {
+                ref: teamlib.disclosure_error(
+                    (gh_errors or {}).get(ref)
+                    or "原因未记录（调用方未传 gh_errors）")
+                for ref in unknown_refs}
         for r in sorted(rows, key=lambda x: x["id"]):
             ref = r.get("ref")
             if not ref or r["state"] == "done":

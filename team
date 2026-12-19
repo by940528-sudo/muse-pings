@@ -5176,10 +5176,10 @@ def cmd_find(me, query, as_json=False):
     plan = teamquery.resolve_query(snap, query)
     gh = {}
     for ref in plan["refs"]:
-        st = ghread.ref_status(transport.call_api, ref)
+        st, err = ghread.ref_status_detail(transport.call_api, ref)
         vs = (ghread.entity_verdicts(transport.call_api, ref)
               if st and st.get("is_pr") else None)
-        gh[ref] = {"status": st, "verdicts": vs}
+        gh[ref] = {"status": st, "verdicts": vs, "error": err}
     res = teamquery.find_result(snap, query, now(), gh_by_ref=gh, plan=plan)
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
@@ -5334,14 +5334,17 @@ def cmd_stuck(me, as_json=False, strict=False):
     # 叠加其上（板行 3832 首审必改 1，不收窄查询面）。
     refs = teamlib.stuck_gh_query_refs(snap["rows"])
     gh = {}
+    gh_errors = {}
     for ref in refs:
         if remaining() <= 0:
             gh[ref] = None
+            gh_errors[ref] = ("budget-exceeded: 时延预算耗尽，"
+                              "该 ref 未读（unknown）")
             unknown.append(f"ref:{ref}")
             continue
         progress(f"ref 状态：{ref}")
         timed_out["hit"] = False
-        gh[ref] = ghread.ref_status(api, ref)
+        gh[ref], gh_errors[ref] = ghread.ref_status_detail(api, ref)
         if gh[ref] is None and (timed_out["hit"]
                                 or remaining() <= 0):
             # 在途超时（含第二请求 pulls 超时，ref_status 返回
@@ -5351,7 +5354,8 @@ def cmd_stuck(me, as_json=False, strict=False):
     res = teamquery.stuck_result(
         snap, t, ages=ages, xrepo=xrepo, gh_by_ref=gh,
         unknown_segments=unknown, budget_sec=budget,
-        elapsed_sec=_time.monotonic() - start)
+        elapsed_sec=_time.monotonic() - start,
+        gh_errors=gh_errors)
     progress(f"完成（unknown 段 {len(unknown)}）")
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))

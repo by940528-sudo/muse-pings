@@ -197,10 +197,64 @@ def entered_at(versions):
     return since
 
 
+def entered_at_fast(clone, rid, deadline=None):
+    """entered_at 等价快路（ops#666）：git log 最新往回流式走，
+    (state, owner) 组合变化/删除点即停并终止 git，不再逐行
+    --reverse 全史扫描＋逐版本读 blob（实测全史路每行约
+    2.5s 与版本数无关，12 行即耗尽 ages 预算；快路只扫到
+    组合段边界，近期行近乎零成本）。结果与
+    entered_at(row_versions(...)) 逐行一致：最新版本不存在
+    （删除点）或无版本返回 None。deadline 到期抛 TimeoutError
+    不返回半截。"""
+    if deadline is not None and time.monotonic() >= deadline:
+        raise TimeoutError("boardhist 预算耗尽")
+    proc = subprocess.Popen(
+        ["git", "-C", clone, "log", "--format=%H %ct", "--",
+         f"board/{rid}.tsv", f"board-archive/{rid}.tsv"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        combo = since = None
+        for line in proc.stdout:
+            if deadline is not None and \
+                    time.monotonic() >= deadline:
+                raise TimeoutError("boardhist 预算耗尽")
+            parts = line.split()
+            if len(parts) != 2:
+                continue
+            sha, epoch = parts[0], int(parts[1])
+            row = _row_at(clone, sha, rid)
+            if combo is None:
+                if row is None:
+                    return None
+                combo = (row.get("state"), row.get("owner"))
+                since = epoch
+                continue
+            if row is None or \
+                    (row.get("state"), row.get("owner")) != combo:
+                break
+            since = epoch
+        return since
+    finally:
+        try:
+            proc.stdout.close()
+        except Exception:
+            pass
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+
+
 def ages_for(clone, rids):
     """批量取版本进入时刻 {rid: epoch|None}（load/stuck 的年龄源）。
-    逐行走版本——只对需要年龄的行调用（在办/池 ready），不全板走。"""
-    return {rid: entered_at(row_versions(clone, rid)) for rid in rids}
+    只对需要年龄的行调用（在办/池 ready），不全板走。逐行
+    entered_at_fast 最新往回流式走（ops#666：实测 12 行
+    全史路约 38s、快路约 5.5s；单次批量 git log --name-only
+    反更慢约 11.6s、并行撞共享 cat-file 与 CPU，均不用），
+    与全史路结果一致。"""
+    return {rid: entered_at_fast(clone, rid) for rid in rids}
 
 
 def ages_for_budget(clone, rids, deadline):
@@ -215,8 +269,8 @@ def ages_for_budget(clone, rids, deadline):
             unfinished.append(rid)
             continue
         try:
-            ages[rid] = entered_at(
-                row_versions(clone, rid, deadline=deadline))
+            ages[rid] = entered_at_fast(clone, rid,
+                                        deadline=deadline)
         except TimeoutError:
             ages[rid] = None
             unfinished.append(rid)

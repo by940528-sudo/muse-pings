@@ -206,8 +206,16 @@ def findings_inputs(payload, whole_skip=None):
     ws_items = sorted(
         [m, v.get("count_24h")] for m, v in
         (ws.get("members") or {}).items())
+    disc = payload.get("disclosures") or {}
+    # 错误原文入指纹（ops#666）：原文变化即结论变化，收件箱
+    # 重写且核销后同计数不同根因不被旧指纹抑制。
+    err_items = sorted(
+        [str(k), str(v)] for k, v in
+        list((disc.get("xrepo_errors") or {}).items())
+        + list((disc.get("gh_unknown_detail") or {}).items()))
     return {"findings": items, "expected_waiting": exp_items,
             "unknown": unknown_count(payload.get("disclosures")),
+            "unknown_errors": err_items,
             "whole_skip": ws_items,
             "whole_skip_error": bool(ws.get("error"))}
 
@@ -306,12 +314,18 @@ def render_md(inbox):
     notes = []
     if d.get("gh_unknown_refs"):
         notes.append(f"{d['gh_unknown_refs']} 个 ref 的 GitHub 状态读不到")
+        for ref, err in sorted(
+                (d.get("gh_unknown_detail") or {}).items()):
+            notes.append(f"{ref}：{err}")
     if d.get("stale_entity_unknown_updated"):
         notes.append(
             f"{d['stale_entity_unknown_updated']} 个 open 单/PR 的 "
             "updated_at 读不到（久未更新检测跳过并计数）")
     if d.get("xrepo_error_repos"):
         notes.append(f"跨仓快照失败的仓：{d['xrepo_error_repos']}")
+        for repo, err in sorted(
+                (d.get("xrepo_errors") or {}).items()):
+            notes.append(f"{repo}：{err}")
     if notes:
         lines += ["", "## 读不到（不当干净）", ""]
         lines += [f"- {n}" for n in notes]

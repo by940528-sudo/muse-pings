@@ -49,25 +49,28 @@ def ref_target(ref):
     return "by940528-sudo/" + facts.REPO_FULL[pr[0]], pr[1]
 
 
-def ref_status(api, ref):
-    """单实体状态：{state, title, first_line, head, merged, is_pr,
-    closed_at}；
-    读不到返回 None（调用方标 unknown，不许渲染成无问题）。
-    PR 的第二请求（pulls）失败/超时同样返回 None：merged/head
-    未读到不许用 issues 的 state 拼半成品冒充已读（板行 3832
-    首审必改 3，pings#201 评论 7790558909）。
-    读法与 team.fetch_ref_status 原实现一致（issues 端点判 PR、
-    再补 pulls 取头与合入），team 现有调用点已改转调本函数。"""
+def _http_error(status, data, what):
+    msg = ""
+    if isinstance(data, dict):
+        msg = str(data.get("message") or "")
+    return f"{what} HTTP {status}" + (f": {msg}" if msg else "")
+
+
+def ref_status_detail(api, ref):
+    """ref_status + 失败原因（ops#666）：返回 (status|None, error)。
+    成功 error 为空串；失败 error 为可披露原文（HTTP 状态/异常
+    类型与原文/ref 认不出），调用方截断脱敏后进 disclosures，
+    不再只剩 gh_unknown 计数无法事后定位。"""
     tgt = ref_target(ref)
     if tgt is None:
-        return None
+        return None, f"ref 认不出：{ref}"
     repo, num = tgt
     try:
         status, data = api("GET", repo, f"issues/{num}")
-    except Exception:
-        return None
+    except Exception as e:
+        return None, f"issues/{num} {type(e).__name__}: {e}"
     if status != 200 or not isinstance(data, dict):
-        return None
+        return None, _http_error(status, data, f"issues/{num}")
     body = data.get("body") or ""
     first = next((l.strip() for l in body.splitlines() if l.strip()), "")
     out = {"state": data.get("state"), "title": data.get("title") or "",
@@ -77,15 +80,23 @@ def ref_status(api, ref):
     if "pull_request" in data:
         try:
             ps, pdata = api("GET", repo, f"pulls/{num}")
-        except Exception:
-            return None
+        except Exception as e:
+            return None, f"pulls/{num} {type(e).__name__}: {e}"
         if ps != 200 or not isinstance(pdata, dict):
-            return None
+            return None, _http_error(ps, pdata, f"pulls/{num}")
         out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
         out["merged"] = bool(pdata.get("merged"))
         out["state"] = pdata.get("state")
-    return out
+    return out, ""
 
+
+def ref_status(api, ref):
+    """单实体状态：{state, title, first_line, head, merged, is_pr,
+    closed_at}；读不到返回 None（调用方标 unknown，不许渲染成
+    无问题）。PR 第二请求失败同样 None，不拼半成品（板行 3832
+    首审必改 3）。实现单点 ref_status_detail，本函数只丢 error；
+    需要失败原文的调用方（stuck/find 披露）直调 detail 版。"""
+    return ref_status_detail(api, ref)[0]
 
 def entity_comments(api, ref):
     """实体评论正文列表（issues comments 端点，PR 评论同路）；
