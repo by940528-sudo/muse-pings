@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797692572,
- "generated_jst": "2026-12-20 00:02",
+ "generated_at": 1797692663,
+ "generated_jst": "2026-12-20 00:04",
  "wake": true,
  "reasons": [
-  "卡住 4 项（blocker_idle×2、progress_stalled×1、ready_unclaimed×1）"
+  "卡住 6 项（blocker_idle×2、progress_stalled×1、ready_unclaimed×1、stale_entity×2）"
  ],
- "hash": "e6a6368e2962847d",
- "count": 4,
+ "hash": "9405d8880bf0c58e",
+ "count": 6,
  "findings": [
   {
    "category": "progress_stalled",
@@ -27,7 +27,7 @@
    "category": "blocker_idle",
    "row_id": 4939,
    "owner": "bai11",
-   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 103 分钟，#4902 自 updated 起静默 86 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 104 分钟，#4902 自 updated 起静默 87 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797686380,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -39,7 +39,7 @@
    "category": "blocker_idle",
    "row_id": 4999,
    "owner": "bai11",
-   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 87 分钟，#4902 自 updated 起静默 86 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 89 分钟，#4902 自 updated 起静默 87 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797687329,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -55,6 +55,54 @@
    "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai11）",
    "since": 1797682493,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 4808,
+   "row_ids": [
+    4794,
+    4796,
+    4801,
+    4806,
+    4808,
+    4830,
+    4869,
+    4900,
+    4901,
+    4902,
+    4907,
+    4937,
+    4939,
+    4999,
+    5072
+   ],
+   "owner": "pool",
+   "ref": "ops#674",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797687204,
+   "board_activity_at": 1797687408,
+   "entity_title": "规范双边化：大批量文件读写严禁逐文件＋单边表述全扫",
+   "waiting_on": "ops#674（单）非阻塞静默超 1.5 小时（起算=1797687204，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「规范双边化：大批量文件读写严禁逐文件＋单边表述全扫」，活行 #4808、#4902、#4939、#4999、#5072",
+   "since": 1797687204,
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5006,
+   "row_ids": [
+    4889,
+    4898,
+    5006
+   ],
+   "owner": "pool",
+   "ref": "ops#679",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797687205,
+   "board_activity_at": 1797686753,
+   "entity_title": "clerk-pat 池打点补齐：读数口径定清、逐窗对账、产出空间可消费的数据面",
+   "waiting_on": "ops#679（单）非阻塞静默超 1.5 小时（起算=1797687205，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「clerk-pat 池打点补齐：读数口径定清、逐窗对账、产出空间可消费的数据面」，活行 #5006",
+   "since": 1797687205,
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -63,14 +111,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 19.8
+  "elapsed_sec": 21.7
  },
  "error": null,
  "rest": {
-  "delta": 7,
-  "used_before": 1180,
-  "used_after": 1187,
-  "remaining_after": 3813,
+  "delta": 5,
+  "used_before": 1216,
+  "used_after": 1221,
+  "remaining_after": 3779,
   "reset": 1797692820
  },
  "whole_skip": {
