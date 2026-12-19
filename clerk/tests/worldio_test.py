@@ -293,7 +293,7 @@ class FetchFactsTest(unittest.TestCase):
                     "head_branch": "work/bai2/x", "base_ref": "main",
                     "head_pushed_at": "2026-12-13T00:30:00Z",
                     "mergeable": "clean", "verdicts": [],
-                    "rework_done": [],
+                    "rework_done": [], "suspended_reviews": [],
                     "changed_files": ["team"],
                     "head_pusher": "bai2"}
         self.assertFalse(worldio._pr_incomplete(complete))
@@ -301,6 +301,7 @@ class FetchFactsTest(unittest.TestCase):
                              ("base_ref", ""), ("head_pushed_at", ""),
                              ("verdicts", None),
                              ("rework_done", None),
+                             ("suspended_reviews", None),
                              ("changed_files", None),
                              ("mergeable", "unknown")]:
             pr = dict(complete, **{field: empty})
@@ -313,6 +314,11 @@ class FetchFactsTest(unittest.TestCase):
         legacy = dict(complete); del legacy["rework_done"]
         self.assertTrue(worldio._pr_incomplete(legacy))
         self.assertIn("rework_done", worldio._pr_missing(legacy))
+        # 存量快照缺 suspended_reviews 键同判未齐（板行 4767）
+        legacy = dict(complete); del legacy["suspended_reviews"]
+        self.assertTrue(worldio._pr_incomplete(legacy))
+        self.assertIn("suspended_reviews",
+                      worldio._pr_missing(legacy))
         closed = dict(complete, state="closed", mergeable="unknown")
         self.assertFalse(worldio._pr_incomplete(closed))
 
@@ -409,12 +415,15 @@ class GitReadPublishTest(unittest.TestCase):
         # 归档并集反查补齐 by；真查不到者保留线索下轮重试
         # 并 degraded 明示身份未知。
         os.makedirs(os.path.join(self.root, "board-archive"))
-        for rid, owner in ((4664, "bai3"), (4615, "bai11"),
-                           (4650, "bai11")):
+        for rid, owner, kind, ref in (
+                (4664, "bai3", "review", "pings#257"),
+                (4615, "bai11", "review", "pings#257"),
+                (4650, "bai11", "review", "pings#257"),
+                (4061, "bai10", "decide", "ops#560")):
             row = {"id": rid, "owner": owner, "state": "done",
                    "blocked_by": [], "lease_until": 0, "gen": 1,
-                   "ref": "pings#257", "title": "归档行",
-                   "updated": 1797100000, "kind": "review",
+                   "ref": ref, "title": "归档行",
+                   "updated": 1797100000, "kind": kind,
                    "src": "", "due": 0, "holder": "", "meta": "",
                    "branch": "", "next": "", "wo": ""}
             with open(os.path.join(
@@ -437,7 +446,12 @@ class GitReadPublishTest(unittest.TestCase):
                            {"value": "approve", "by": "",
                             "head_sha": "525cdc21",
                             "at": "2026-12-19T06:58:00Z",
-                            "board_row": 999999}],
+                            "board_candidates": [[999999, True]]},
+                           {"value": "approve", "by": "",
+                            "head_sha": "525cdc21",
+                            "at": "2026-12-19T06:58:30Z",
+                            "board_candidates":
+                                [[4061, False]]}],
               "rework_done": [{"by": "", "board_row": 4615,
                                "at": "2026-12-19T05:43:16Z"}]}
         prev = {"facts": {"prs": [pr], "issues": [],
@@ -453,6 +467,13 @@ class GitReadPublishTest(unittest.TestCase):
         self.assertEqual(got["verdicts"][1]["by"], "")
         self.assertEqual(got["verdicts"][1]["board_row"], 999999)
         self.assertTrue(any("身份未知" in d and "999999" in d
+                            for d in snap["degraded"]))
+        # 板行 4725：只有引用行（裁定行 4061 owner bai10）
+        # 的 verdict 不误认，身份未知 degraded 后清线索。
+        self.assertEqual(got["verdicts"][2]["by"], "")
+        self.assertNotIn("board_candidates",
+                         got["verdicts"][2])
+        self.assertTrue(any("引用" in d
                             for d in snap["degraded"]))
         self.assertTrue({4664, 4615, 4650} <= {
             r["id"] for r in snap["board_archived"]})

@@ -51,8 +51,6 @@ import wakebrief
 
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
-OPS_REPO = "by940528-sudo/muse-ops"  # BRIEF 正本仓（Q3，2026-12-11）
-BRIEF_PATH = "spec/BRIEF.md"  # BRIEF 正本在 ops 仓内的路径
 # 默认克隆＝脚本所在克隆（ops#591）：快照子进程 __file__ 在临时
 # 目录，认 execsnap 带入的 TEAM_EXEC_ORIGIN 原目录；TEAM_CLONE
 # 显式优先。旧硬编码默认路径删除（指向过期克隆、help 都被拦）。
@@ -63,7 +61,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v110"  # v110＝板行 4682 verdict 身份反查含归档板行整类修（claim/merge/ready 现查传活板＋归档并集）；沿革在 git 历史
+TEAM_VER = "v112"  # v112＝板行 4725 verdict 身份反查引用行误认 approver 整类修（只认本 PR 审查行/署名语境板行、转引不认）；v111 同步顺延 ops#650；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -508,10 +506,8 @@ REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 def rate_limit_remaining():
     """core.remaining：本进程已有 REST 响应时直接用响应头
-    x-ratelimit-remaining（transport 打点已捕获，板行 3270——next
-    先读 BRIEF 再写戳，BRIEF 响应头即秒级新鲜值，不再单独打
-    /rate_limit 与 doorbell 重复）；无本进程响应才实时查
-    /rate_limit。任何失败 → None。"""
+    x-ratelimit-remaining（transport 打点已捕获）；无本进程响应
+    才实时查 /rate_limit。任何失败 → None。"""
     try:
         rem = transport.last_response_remaining()
         if rem is not None:
@@ -528,47 +524,32 @@ def rate_limit_remaining():
 
 
 def brief_info():
-    """直读 BRIEF 正本 -> (版号, 静态要点行, 场景提示行, 变更摘要行)。
-    正本 = muse-ops 仓 spec/BRIEF.md（Q3，2026-12-11）：每轮经 transport
-    REST 直读，不在 pings 落同步副本、不读本地缓存。ops 仓是私仓、成员机
-    无 git 凭据（写路走 Contents API 同理），故不用 git clone/fetch。
-    读不到正本 = fail-fast：抛 RuntimeError 出声，绝不静默回退旧副本
-    （拿过期规矩干活比停一轮更贵）。"""
-    import base64
+    """读 world 本地 brief 派生物 -> (版号, 静态要点行, 场景提示行,
+    变更摘要行, 变更版号)。正本 muse-ops spec/BRIEF.md 由
+    worldbuild 发布时派生进 world 分支 brief.json（ops#650 第 5
+    条），成员命令只读本地 origin/world 文件、零 REST——原每轮
+    REST 直读正本（分桶 6.13/戳）删除。world 未带 brief/坏档 =
+    fail-fast 抛 RuntimeError 出声，不回退旧副本、不现算兜底
+    （拿过期规矩干活比停一轮更贵；world 发布/门铃 fetch 后自愈）。"""
+    import inbox
+    text = inbox.read_branch_file(CLONE, inbox.WORLD_BRANCH,
+                                  inbox.BRIEF_FILE)
+    if text is None:
+        raise RuntimeError(
+            f"world 分支无 {inbox.BRIEF_FILE}（正本 {inbox.BRIEF_REPO} "
+            f"{inbox.BRIEF_PATH} 发布时派生）；fail-fast 停轮，"
+            "等 world 发布后门铃 fetch 再跑，不回退旧副本")
     try:
-        status, data = transport.call_api(
-            "GET", OPS_REPO, f"contents/{BRIEF_PATH}?ref=main")
-    except Exception as e:
+        doc = json.loads(text)
+        ver = doc["brief_ver"]
+        statics = list(doc["statics"])
+        scenes = list(doc["scenes"])
+        changes = list(doc["changes"])
+        change_vers = [int(v) for v in doc["change_vers"]]
+    except (ValueError, KeyError, TypeError) as e:
         raise RuntimeError(
-            f"BRIEF 正本读取失败（{OPS_REPO} {BRIEF_PATH}）：transport error: {e}；"
-            f"fail-fast 停轮，不回退旧副本") from e
-    if status != 200 or not isinstance(data, dict) or "content" not in data:
-        raise RuntimeError(
-            f"BRIEF 正本读取失败（{OPS_REPO} {BRIEF_PATH}）：status={status}；"
-            f"fail-fast 停轮，不回退旧副本")
-    text = base64.b64decode(data["content"]).decode("utf-8")
-    ver, statics, scenes, changes, change_vers = None, [], [], [], []
-    section = ""
-    for line in text.splitlines():
-        s = line.strip()
-        if s.startswith("brief_ver:"):
-            ver = s.split(":", 1)[1].strip()
-        if s.startswith("## "):
-            section = s
-            continue
-        if "静态要点" in section and s:
-            statics.append(s)
-        elif "按场景提示" in section and s.startswith("- "):
-            scenes.append(s[2:])
-        elif "变更摘要" in section and s.startswith("- "):
-            changes.append(s[2:])
-            _m = re.match(r"v(\d+)[：:]", s[2:])
-            if _m:
-                change_vers.append(int(_m.group(1)))
-    if ver is None:
-        raise RuntimeError(
-            f"BRIEF 正本（{OPS_REPO} {BRIEF_PATH}）缺 brief_ver 行；"
-            f"fail-fast 停轮，先修正本")
+            f"world {inbox.BRIEF_FILE} 坏档（{e}）；fail-fast 停轮，"
+            "等 world 重新发布，不回退旧副本") from e
     return ver, statics, scenes, changes, change_vers
 
 
@@ -1237,12 +1218,10 @@ def close_row_exempt(r):
 
 
 def ensure_brief():
-    """按需读 BRIEF 正本（板行 3270）：只有 next（写戳带 brief_ver＋
-    简报呈现）与 claim 成功后的开工简报（场景提示）消费 BRIEF；
-    其余写命令（add/done/dispatch/note/gate/…）原每条都付一次
-    GET contents@muse-ops（分桶实测 6.13/戳，为单项最大读路），
-    且 BRIEF 读不到时 fail-fast 会误拦与简报无关的收尾写。同进程
-    只读一次，结果存 BEGIN_INFO。"""
+    """按需读 world 本地 brief 派生物（ops#650）：只有 next（简报
+    呈现）与 claim 成功后的开工简报（场景提示）消费 BRIEF；其余
+    写命令不读，brief 缺失 fail-fast 不误拦与简报无关的收尾写。
+    同进程只读一次，结果存 BEGIN_INFO。"""
     if BEGIN_INFO.get("brief_loaded"):
         return
     bver, statics, scenes, changes, change_vers = brief_info()
@@ -2081,7 +2060,7 @@ def cmd_next(me):
     print("  " + teamlib.freshness_line(
               [("板快照", _board_fr),
                ("BRIEF", teamlib.freshness(
-                   t, f"muse-ops spec/BRIEF.md brief_ver={bver}", t))])
+                   t, f"world brief.json brief_ver={bver}（正本派生）", t))])
           + "｜" + clone_freshness_line(me, t, stamps))
     _meta = dict(BEGIN_INFO.get("stamp_meta") or {})
     _meta[me] = BEGIN_INFO.get("report") or {}

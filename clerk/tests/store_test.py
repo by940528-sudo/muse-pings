@@ -144,6 +144,64 @@ class TransactBehaviorTest(unittest.TestCase):
         self.assertNotIn("board/9.tsv", backend.files)
 
 
+class WriteFileReadFailureTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#676 板行 4813：write_file 读现行
+    sha 失败不得当新建无 sha 落写（既有文件必撞 422 sha wasn't
+    supplied，真因被掩盖）；只有读回 404 才许无 sha 新建。"""
+
+    def _backend(self, reads):
+        backend = store.FakeBackend(files={"stamps/bai3.txt": "old\n"})
+        state = {"reads": list(reads), "puts": []}
+        orig_put = backend.put_contents
+
+        def get_contents(repo, path, branch=None):
+            return state["reads"].pop(0) if len(state["reads"]) > 1 \
+                else state["reads"][0]
+
+        def put_contents(repo, path, content, message, sha=None,
+                         branch=None):
+            state["puts"].append(sha)
+            return orig_put(repo, path, content, message, sha,
+                            branch=branch)
+        backend.get_contents = get_contents
+        backend.put_contents = put_contents
+        return backend, state
+
+    def test_read_failure_then_ok_writes_once_with_sha(self):
+        sha = store.blob_sha("old\n")
+        backend, state = self._backend(
+            [(500, None, None), (200, "old\n", sha)])
+        st = make_store(backend)
+        status = st.write_file("stamps/bai3.txt", "new\n", "msg",
+                               branch="stamps", retries=2,
+                               on_retry=lambda *a: None)
+        self.assertEqual(status, 200)
+        self.assertEqual(state["puts"], [sha])  # 读失败那轮零落写
+        self.assertEqual(backend.files["stamps/bai3.txt"], "new\n")
+
+    def test_read_failure_exhausted_never_writes(self):
+        for reads in ([(500, None, None)], [(200, None, None)]):
+            backend, state = self._backend(reads)
+            st = make_store(backend)
+            with self.assertRaises(store.WriteError) as cm:
+                st.write_file("stamps/bai3.txt", "new\n", "msg",
+                              branch="stamps", retries=2,
+                              on_retry=lambda *a: None)
+            self.assertEqual(state["puts"], [])
+            self.assertIn("读现行 sha 失败", cm.exception.detail)
+            self.assertEqual(backend.files["stamps/bai3.txt"], "old\n")
+
+    def test_read_404_creates_without_sha(self):
+        backend, state = self._backend([(404, None, None)])
+        backend.files.clear()
+        st = make_store(backend)
+        status = st.write_file("stamps/bai3.txt", "new\n", "msg",
+                               branch="stamps", retries=2,
+                               on_retry=lambda *a: None)
+        self.assertEqual(status, 201)
+        self.assertEqual(state["puts"], [None])
+
+
 class FakeBackendShadowTest(unittest.TestCase):
     def test_root_persists_files_and_shadow_issues(self):
         with tempfile.TemporaryDirectory() as root:

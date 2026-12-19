@@ -75,12 +75,16 @@ batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
                                 TEAM_REPO_CACHE，缺省
                                 ~/workspace/repo-cache。
   可 import：repo_read(repo, branch=None) -> 同上 dict。
-逐文件读绊线（同单）：GET contents/git/blobs 按仓滚动 60 分钟
-计数，窗口内达提醒线（缺省 15）响应头加 X-Connector-Warning
-指路 repo-read，达拦截线（缺省 40）发送前本地拒绝（429 +
-X-Connector-Tripwire，不达 GitHub 不入账本）；阈值 env
-TEAM_FILE_READ_WARN / TEAM_FILE_READ_BLOCK 可调（<=0 关该线），
-状态文件 env TEAM_FILE_READ_STATE 覆盖。写路径与非逐文件读不计。
+逐文件读写绊线（ops#581/ops#674）：读侧 GET contents/git/blobs
+按仓滚动 60 分钟计数，提醒线（缺省 15）响应头加
+X-Connector-Warning 指路 repo-read，拦截线（缺省 40）发送前
+本地拒绝（429 + X-Connector-Tripwire，不达 GitHub 不入账本）；
+写侧逐次提交（PUT/DELETE contents、POST git/commits）同窗计数，
+提醒 3/拦截 10，指路整树批量写（gh.py push）或 git 直推，
+POST git/blobs、git/trees 不计（整树多 blob 一提交只计 1）。
+阈值 env TEAM_FILE_READ_WARN/BLOCK、TEAM_FILE_WRITE_WARN/BLOCK
+可调（<=0 关该线），状态文件 env TEAM_FILE_READ_STATE 覆盖，
+键分 read:/write: 前缀（旧裸仓名键按读侧兼容）。
 凭据只走 custom.github surrogate，令牌不进文件/日志。
 """
 import fcntl
@@ -110,18 +114,37 @@ _METHODS = ("get", "post", "put", "patch", "delete")
 
 _FILE_READ_RE = re.compile(
     r"^/repos/([^/]+)/([^/]+)/(?:contents(?:/|$)|git/blobs/)")
+_FILE_WRITE_RE = re.compile(
+    r"^/repos/([^/]+)/([^/]+)/(?:contents(?:/|$)|git/commits/?$)")
 _FILE_READ_WINDOW = 3600
+
+
+def _clean_path(path):
+    p = urllib.parse.urlsplit(path).path if "://" in path else path
+    p = p.split("?", 1)[0]
+    return p if p.startswith("/") else "/" + p
 
 
 def _file_read_repo(method, path):
     """逐文件读识别：GET contents/git/blobs 返回 owner/name，否则 None。"""
     if method.upper() != "GET":
         return None
-    p = urllib.parse.urlsplit(path).path if "://" in path else path
-    p = p.split("?", 1)[0]
-    if not p.startswith("/"):
-        p = "/" + p
-    m = _FILE_READ_RE.match(p)
+    m = _FILE_READ_RE.match(_clean_path(path))
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def _file_write_repo(method, path):
+    """逐文件写识别（ops#674）：PUT/DELETE contents 与 POST
+    git/commits 各计一次逐次提交，返回 owner/name，否则 None。
+    POST git/blobs、git/trees 不计——整树批量写多 blob 一树
+    一提交只计 1，不误拦合法批量。"""
+    method = method.upper()
+    if method not in ("PUT", "DELETE", "POST"):
+        return None
+    p = _clean_path(path)
+    if method == "POST" and "/contents" in p:
+        return None
+    m = _FILE_WRITE_RE.match(p)
     return f"{m.group(1)}/{m.group(2)}" if m else None
 
 
@@ -139,15 +162,23 @@ def _file_read_state_path():
                         ".file-read-window.json")
 
 
-def _tripwire_check(repo):
+def _tripwire_check(repo, kind="read"):
     """发送前计数并记一次。返回 (blocked_body|None, warning|None)。
 
+    kind=read 逐文件读（提醒 15/拦截 40），kind=write 逐次
+    提交写（提醒 3/拦截 10，写侧少数判据为单文件一次故更严，
+    ops#674）。状态键 read:/write: 分开，旧裸仓名键按读侧兼容。
     计数在发送时记（含 HTTP 错误响应，已达 GitHub 占池；网络层
     失败抛 URLError 前已记，保守侧可接受）。拦截时不记、不发送。
     状态文件读写失败不拦正常调用（绊线是防呆不是门禁）。
     """
-    warn = _threshold(flags.get("TEAM_FILE_READ_WARN"), 15)
-    block = _threshold(flags.get("TEAM_FILE_READ_BLOCK"), 40)
+    if kind == "write":
+        warn = _threshold(flags.get("TEAM_FILE_WRITE_WARN"), 3)
+        block = _threshold(flags.get("TEAM_FILE_WRITE_BLOCK"), 10)
+    else:
+        warn = _threshold(flags.get("TEAM_FILE_READ_WARN"), 15)
+        block = _threshold(flags.get("TEAM_FILE_READ_BLOCK"), 40)
+    key = f"{kind}:{repo}"
     if warn <= 0 and block <= 0:
         return None, None
     now = int(time.time())
@@ -169,19 +200,34 @@ def _tripwire_check(repo):
                          and t > cutoff]
                      for k, v in state.items() if isinstance(v, list)}
             state = {k: v for k, v in state.items() if v}
-            count = len(state.get(repo, []))
+            legacy = state.pop(repo, []) if kind == "read" else []
+            count = len(state.get(key, [])) + len(legacy)
             if block > 0 and count >= block:
-                body = json.dumps({
-                    "message": (
-                        f"逐文件读绊线拦截：{repo} 滚动 60 分钟窗口内"
-                        f"已 {count} 次 GET contents/git/blobs"
-                        f"（拦截线 {block}），本次未发送。"
-                        "整仓走读改走整仓读入口，勿逐文件拉取。"),
-                    "repo_read": f"gh.py repo-read {repo} [branch] "
-                                 "整仓读入口（本地缓存树，≤2 次 REST）",
-                }, ensure_ascii=False).encode()
+                if legacy:
+                    state[key] = legacy
+                if kind == "write":
+                    msg = (f"逐文件写绊线拦截：{repo} 滚动 60 分钟"
+                           f"窗口内已 {count} 次逐次提交写（拦截线 "
+                           f"{block}），本次未发送。批量写改走整树"
+                           "一次提交（gh.py push）或 git 直推，勿逐"
+                           "文件推；确属合法单文件小写被累计误拦，"
+                           "单次 TEAM_FILE_WRITE_BLOCK=0 放行并在"
+                           "单内说明。")
+                    hint = ("gh.py push <repo> <branch> --file ... "
+                            "整树批量写入口")
+                else:
+                    msg = (f"逐文件读绊线拦截：{repo} 滚动 60 分钟"
+                           f"窗口内已 {count} 次 GET contents/"
+                           f"git/blobs（拦截线 {block}），本次未"
+                           "发送。整仓走读改走整仓读入口，勿逐"
+                           "文件拉取。")
+                    hint = (f"gh.py repo-read {repo} [branch] "
+                            "整仓读入口（本地缓存树，≤2 次 REST）")
+                body = json.dumps({"message": msg,
+                                   "repo_read": hint},
+                                  ensure_ascii=False).encode()
                 return body, None
-            state.setdefault(repo, []).append(now)
+            state[key] = state.get(key, []) + legacy + [now]
             tmp = state_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(state, f)
@@ -190,6 +236,11 @@ def _tripwire_check(repo):
     except OSError:
         return None, None
     if warn > 0 and count >= warn:
+        if kind == "write":
+            return None, (f"{repo} 滚动 60 分钟逐次提交写已 "
+                          f"{count} 次（提醒线 {warn}）；批量写"
+                          "改走整树一次提交（gh.py push）或 "
+                          "git 直推")
         return None, (f"{repo} 滚动 60 分钟逐文件读已 {count} 次"
                       f"（提醒线 {warn}）；整仓走读改走 "
                       f"gh.py repo-read {repo} [branch]")
@@ -359,9 +410,13 @@ def request(method, path, body=None, raw=False, accept=None,
     达提醒线响应 headers 加 X-Connector-Warning。"""
     method = method.upper()
     trip_repo = _file_read_repo(method, path)
+    trip_kind = "read"
+    if not trip_repo:
+        trip_repo = _file_write_repo(method, path)
+        trip_kind = "write"
     warning = None
     if trip_repo:
-        blocked, warning = _tripwire_check(trip_repo)
+        blocked, warning = _tripwire_check(trip_repo, trip_kind)
         if blocked is not None:
             return 429, {"X-Connector-Tripwire": "blocked"}, blocked
     req_headers = {

@@ -81,6 +81,14 @@ REGISTRY = {
                              "connector_gh 绊线状态文件覆盖，"
                              "D8 未核清",
                              "2026-12-19", "2027-01-02"),
+    "TEAM_FILE_WRITE_WARN": ("expiring", "3",
+                             "connector_gh 文件写绊线警告阈值"
+                             "（ops#674），D8 未核清",
+                             "2026-12-19", "2027-01-02"),
+    "TEAM_FILE_WRITE_BLOCK": ("expiring", "10",
+                              "connector_gh 文件写绊线阻断阈值"
+                              "（ops#674），D8 未核清",
+                              "2026-12-19", "2027-01-02"),
     "TEAM_CONNECTOR_AUTO_INSTALL": (
         "expiring", "",
         "=0 关连接器垫片自动安装，D8 未核清",
