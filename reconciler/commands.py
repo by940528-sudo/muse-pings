@@ -9,11 +9,12 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
-from facts import (  # noqa: E402
+from schema import (  # noqa: E402
     find_command, has_command, parse_signer,
 )
+from rules import policy  # noqa: E402 阈值单点（ops#661）
 from rules.predicates import (  # noqa: E402 判据单点
-    PREFIX, jst, _members, fmt_duration, parse_ask, parse_blocked, parse_done_human, done_human_authorized, user_mention_item, thread_ref, event_authorized, _needs_human_src, _src_already_built, _handoff_srcs, parse_command_signer, _cmd_src_key, _cmd_seen, _with_cmd_src, _signer_rows, _cmd_rest, SLASH_SCAN_WINDOW_SEC, _comment_epoch, parse_handoff,
+    PREFIX, jst, _members, fmt_duration, parse_ask, parse_blocked, parse_done_human, done_human_authorized, user_mention_item, thread_ref, event_authorized, _needs_human_src, _src_already_built, _handoff_srcs, parse_command_signer, _cmd_src_key, _cmd_seen, _with_cmd_src, _signer_rows, _cmd_rest, _comment_epoch, parse_handoff,
 )
 from .close import (  # noqa: E402
     _close_command_actions,
@@ -404,7 +405,7 @@ def reconcile_slash_scan(ev, rows, now, stamps=None):
                 if not cmds:
                     continue
                 ts = _comment_epoch(c)
-                if ts is None or not (now - SLASH_SCAN_WINDOW_SEC
+                if ts is None or not (now - policy.SLASH_SCAN_WINDOW_SEC
                                       <= ts <= now + 300):
                     continue
                 if c.get("author_login") == "github-actions[bot]" \

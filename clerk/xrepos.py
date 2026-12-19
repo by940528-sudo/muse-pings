@@ -40,7 +40,7 @@ by940528-sudo/muse-ops#641 并入 team doctor 仓权限探针环）。单 PR 的
                                           # B 级提议证据，base_ref 只为显式关联
                                           # muse-ops 单的 PR 补取（关单
                                           # 文案写实际目标分支）。裁定后
-                                          # （facts.MERGE_AUDIT_EPOCH）合入
+                                          # （schema.MERGE_AUDIT_EPOCH）合入
                                           # 者另带 verdict 链对账事实：
                                           # head_sha/head_pushed_at/
                                           # head_commit_message/comments/
@@ -124,10 +124,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 OWNER = "by940528-sudo"
-import facts  # noqa: E402  仓注册表单一正本（facts.REPO_REGISTRY）
+import schema  # noqa: E402  仓注册表单一正本（schema.REPO_REGISTRY）
 # 对账范围：注册表全仓（含 muse-pings 本仓，理由见模块头注；
 # muse-math 2026-12-12 补入，by940528-sudo/muse-ops#271）。
-XREPO_REPOS = facts.REPO_NAMES
+XREPO_REPOS = schema.REPO_NAMES
 MERGED_WINDOW_SEC = 7 * 86400  # 已合入 PR 回看窗：覆盖文员长停机；关单
 # 幂等靠单据状态＋评论标记，窗口放宽不产生重复动作。
 PER_PAGE = 100
@@ -174,7 +174,7 @@ class XRepoSource:
         # created_at 供 PR 证据时间门（by940528-sudo/muse-ops#467：
         # 只认单子创建后新建的 PR 作证据）；updated_at 供单/PR 级
         # 久未更新检测（by940528-sudo/muse-ops#499 板行 3417，
-        # teamquery stale_entity）；列表响应自带，不增请求。
+        # render stale_entity）；列表响应自带，不增请求。
         return {"number": it.get("number"),
                 "title": it.get("title") or "",
                 "body": it.get("body") or "",
@@ -376,7 +376,7 @@ class XRepoSource:
     def _merged_chain_extras(self, snap):
         """已合入 PR verdict 链对账事实补齐（板行 3555，REST
         路径；GraphQL 路径同形字段随批量查询带回）：只补裁定
-        后（facts.MERGE_AUDIT_EPOCH）合入者——历史合入不回溯。
+        后（schema.MERGE_AUDIT_EPOCH）合入者——历史合入不回溯。
         逐项失败记 comments=None＋degraded，planner 本轮跳过
         不判违规（证据不全不落行）。"""
         for repo, entry in snap.items():
@@ -384,9 +384,9 @@ class XRepoSource:
                 continue
             full = f"{OWNER}/{repo}"
             for pr in entry.get("merged_prs") or []:
-                merged_epoch = facts.parse_time(
+                merged_epoch = schema.parse_time(
                     pr.get("merged_at")) or 0
-                if merged_epoch < facts.MERGE_AUDIT_EPOCH:
+                if merged_epoch < schema.MERGE_AUDIT_EPOCH:
                     continue
                 n = pr.get("number")
                 try:
@@ -932,9 +932,9 @@ class XRepoSource:
                     merged_item = dict(item)
                     # verdict 链对账事实（板行 3555）：只给裁定
                     # 后合入者填，历史合入不回溯对账。
-                    merged_epoch = facts.parse_time(
+                    merged_epoch = schema.parse_time(
                         item["merged_at"]) or 0
-                    if merged_epoch >= facts.MERGE_AUDIT_EPOCH:
+                    if merged_epoch >= schema.MERGE_AUDIT_EPOCH:
                         commits = ((n.get("commits") or {})
                                    .get("nodes") or [])
                         commit = (commits[-1].get("commit") or {}) \

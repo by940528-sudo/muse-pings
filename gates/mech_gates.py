@@ -25,7 +25,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import facts  # noqa: E402  板行形状唯一正本：BOARD_HDR/ROW_KINDS/MEMBER_SHAPE
+import schema  # noqa: E402  板行形状唯一正本：BOARD_HDR/ROW_KINDS/MEMBER_SHAPE
 
 FUNC_LIMIT = 120
 FILE_LIMIT = 1000
@@ -71,26 +71,26 @@ def lint_board_text(filename, text):
     lines = text.splitlines()
     if len(lines) != 2:
         return [f"{filename}: 须恰好 2 行（表头＋行），实测 {len(lines)} 行"]
-    if lines[0] != facts.BOARD_HDR:
-        errs.append(f"{filename}: 表头与 facts.BOARD_HDR 不符")
+    if lines[0] != schema.BOARD_HDR:
+        errs.append(f"{filename}: 表头与 schema.BOARD_HDR 不符")
     cols = lines[1].split("\t")
-    names = facts.BOARD_HDR.split("\t")
+    names = schema.BOARD_HDR.split("\t")
     if len(cols) != len(names):
         errs.append(f"{filename}: 列数须 {len(names)}，实测 {len(cols)}")
         return errs
     row = dict(zip(names, cols))
     if row["id"] != m.group(1):
         errs.append(f"{filename}: 文件名 id {m.group(1)} != 行内 id {row['id']}")
-    if row["owner"] != "pool" and not re.fullmatch(facts.MEMBER_SHAPE,
+    if row["owner"] != "pool" and not re.fullmatch(schema.MEMBER_SHAPE,
                                                   row["owner"]):
         errs.append(f"{filename}: owner 枚举非法 {row['owner']!r}"
                     "（须 pool 或 bai<数字>）")
     if row["state"] not in ROW_STATES:
         errs.append(f"{filename}: state 枚举非法 {row['state']!r}"
                     f"（须 {'/'.join(ROW_STATES)}）")
-    if row["kind"] and row["kind"] not in facts.ROW_KINDS:
+    if row["kind"] and row["kind"] not in schema.ROW_KINDS:
         errs.append(f"{filename}: kind 枚举非法 {row['kind']!r}"
-                    f"（须空或 {'/'.join(facts.ROW_KINDS)}）")
+                    f"（须空或 {'/'.join(schema.ROW_KINDS)}）")
     if not row["gen"].isdigit() or int(row["gen"]) < 1:
         errs.append(f"{filename}: gen 须正整数，实测 {row['gen']!r}")
     for col in ("lease_until", "updated", "due"):

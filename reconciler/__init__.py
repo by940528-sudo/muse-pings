@@ -10,29 +10,30 @@ _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 _sys.path.insert(0, _ROOT)
 _sys.path.insert(0, _os.path.join(_ROOT, "clerk"))
 import bookkeep  # noqa: E402,F401
-import facts  # noqa: E402,F401
+import schema  # noqa: E402,F401
 import ghsource  # noqa: E402,F401
 import mech  # noqa: E402,F401
 import teamlib  # noqa: E402,F401
 import xrepos  # noqa: E402,F401
 from . import apply  # noqa: E402,F401
-from facts import (  # noqa: E402,F401
+from schema import (  # noqa: E402,F401
     MACHINE_RE, _MACHINE_TOKEN, SIGNER_RE, _SIGNER_PREFIX_RE,
     VERDICT_REST_RE, clean_body, find_command, has_command, REPO_ALIASES,
     _CROSS_REF_RE, _CROSS_BOARD_ROW_RE, _INLINE_CODE_RE, cross_ref_lint,
     parse_verdict, MACHINE_LINE_WINDOW, parse_machine_line, parse_signer,
     REREVIEW_REQUEST_MARKS, parse_rework_done, parse_block_line,
 )
+from rules import policy  # noqa: E402 阈值单点（ops#661）
 from rules.predicates import (  # noqa: E402,F401
-    PREFIX, JST, MECH_RE, T1_SEC, BLOCKED_OBJ_RE, DURATION_RE, log, jst,
+    PREFIX, JST, MECH_RE, BLOCKED_OBJ_RE, DURATION_RE, log, jst,
     _members, parse_duration, fmt_duration, parse_ask, parse_blocked,
     thread_ref, _round_src_key, ALLOWED_ASSOC, event_authorized,
     _needs_human_src, _src_already_built, _handoff_srcs, parse_command_signer,
     _cmd_src_key, _cmd_seen, _with_cmd_src, _signer_rows, _cmd_rest,
-    ASK_ROW_RE, _epoch, parse_ask_row, SCAN_CYCLE_SEC, _silence_ask_row,
+    ASK_ROW_RE, _epoch, parse_ask_row, _silence_ask_row,
     _silence_esc_row, SILENCE_GRACE_MIN, SILENCE_REF, _silence_threshold,
-    _branch_pushed_from_xrepo, TRANSFER_DIR, TRANSFER_TTL_SEC, TRANSFER_KEEP,
-    TRANSFER_NAME_RE, parse_transfer_name, SLASH_SCAN_WINDOW_SEC,
+    _branch_pushed_from_xrepo, TRANSFER_DIR, TRANSFER_KEEP,
+    TRANSFER_NAME_RE, parse_transfer_name,
     _comment_epoch, BOOKKEEP_PER_RUN, XREPO_REPOS, _xrepo_linked,
     _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers,
     _open_rework_rows, _author_rereview_request, _rework_submitted,

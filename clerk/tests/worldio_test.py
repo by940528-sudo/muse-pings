@@ -12,7 +12,7 @@ import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
-import facts  # noqa: E402
+import schema  # noqa: E402
 import teamlib  # noqa: E402
 import worldio  # noqa: E402
 
@@ -323,13 +323,13 @@ class FetchFactsTest(unittest.TestCase):
         self.assertFalse(worldio._pr_incomplete(closed))
 
     def test_repo_list_derives_from_registry(self):
-        old = facts.REPO_REGISTRY
+        old = schema.REPO_REGISTRY
         try:
-            facts.REPO_REGISTRY = (("new-repo", "new", "main"),)
+            schema.REPO_REGISTRY = (("new-repo", "new", "main"),)
             self.assertEqual(worldio.repo_fulls(),
                              ["by940528-sudo/new-repo"])
         finally:
-            facts.REPO_REGISTRY = old
+            schema.REPO_REGISTRY = old
         # 现行注册表全仓都在清单内（含 muse-math，ops#271 教训）
         self.assertIn("by940528-sudo/muse-math", worldio.repo_fulls())
 

@@ -50,7 +50,7 @@ NOW_I = 1796837700
 # 落行判读生成器）；派生呈现夹具见 review_chain_test.py。
 sys.path.insert(0, ROOT)
 import reconciler as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
-import facts  # noqa: E402
+import schema  # noqa: E402
 import store  # noqa: E402
 import teamlib  # noqa: E402
 
@@ -652,7 +652,7 @@ class ReplayTest(unittest.TestCase):
         with open(os.path.join(FIX, name), encoding="utf-8") as f:
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, event_name)
-        rows = facts.load_board_dir(os.path.join(FIX, board))
+        rows = schema.load_board_dir(os.path.join(FIX, board))
         stamps = {"bai2": NOW_I, "bai4": NOW_I}
         return clerk_mod.reconcile(ev, rows, NOW_I, set(), stamps)
 
@@ -1051,7 +1051,7 @@ class IoLiveTest(unittest.TestCase):
         with open(os.path.join(FIX, "comment-230.json"), encoding="utf-8") as f:
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, "issue_comment")
-        rows = facts.load_board_dir(os.path.join(FIX, "board-b"))
+        rows = schema.load_board_dir(os.path.join(FIX, "board-b"))
         seen = set()
         a1 = clerk_mod.reconcile(ev, rows, NOW_I, seen)
         a2 = clerk_mod.reconcile(ev, rows, NOW_I, seen)
@@ -1393,7 +1393,7 @@ class LiveExecutionTest(unittest.TestCase):
                   encoding="utf-8") as f:
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, "pull_request")
-        rows = facts.load_board_dir(os.path.join(FIX, "board-m1"))
+        rows = schema.load_board_dir(os.path.join(FIX, "board-m1"))
         return clerk_mod.reconcile(ev, rows, NOW_I, set()), rows
 
     def test_m1_close_issue_executes_to_closed_with_receipt(self):
@@ -1629,7 +1629,7 @@ class XRepoReconcileTest(unittest.TestCase):
         with open(os.path.join(FIX, "scan-xrepo.json"), encoding="utf-8") as f:
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, "schedule")
-        rows = facts.load_board_dir(os.path.join(FIX, "board-xrepo"))
+        rows = schema.load_board_dir(os.path.join(FIX, "board-xrepo"))
         return ev, rows
 
     def test_x_dry_run_plan(self):

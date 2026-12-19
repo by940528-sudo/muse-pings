@@ -7,7 +7,7 @@ clerk 的 xrepos 跨仓快照、verdict 文本解析。查询命令若
 /verdict 判读、跨仓快照，全部经注入的 api 调用（签名同
 team_transport.call_api：(method, repo_full, path) -> (status, data)），
 实现一律复用既有件（fetch_ref_status 的读法、xrepos.XRepoSource、
-facts.parse_verdict、ghsource.linked_issue_numbers），不复制逻辑。
+schema.parse_verdict、ghsource.linked_issue_numbers），不复制逻辑。
 clerk 侧改读本模块不在本期（设计稿未决点 4，已裁另开单）。
 分工（by940528-sudo/muse-ops#590）：本模块是查询面判据的只读
 事实层（verdict/评审事实/跨仓快照，供 team/clerk 程序内调用）；
@@ -18,7 +18,7 @@ import importlib.machinery
 import importlib.util
 import os
 
-import facts
+import schema
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _CACHE = {}
@@ -41,12 +41,12 @@ def _ghsource():
 
 
 def ref_target(ref):
-    """ref -> (repo_full, number)；认不出返回 None（facts.parse_ref
+    """ref -> (repo_full, number)；认不出返回 None（schema.parse_ref
     唯一口径，与 team.ref_target 同）。"""
-    pr = facts.parse_ref(ref)
+    pr = schema.parse_ref(ref)
     if pr is None:
         return None
-    return "by940528-sudo/" + facts.REPO_FULL[pr[0]], pr[1]
+    return "by940528-sudo/" + schema.REPO_FULL[pr[0]], pr[1]
 
 
 def _http_error(status, data, what):
@@ -116,13 +116,13 @@ def entity_comments(api, ref):
 
 # verdict/返工标记文本解析单点 facts（ops#612 R4 下沉）：
 # 查询面直引同一实现，不再经文员命令入口上行加载。
-parse_verdict = facts.parse_verdict
+parse_verdict = schema.parse_verdict
 
 
-parse_rework_done = facts.parse_rework_done
+parse_rework_done = schema.parse_rework_done
 
 
-parse_suspended_review = facts.parse_suspended_review
+parse_suspended_review = schema.parse_suspended_review
 
 
 def comment_facts(comments):
@@ -137,9 +137,9 @@ def comment_facts(comments):
     for c in comments or []:
         body = c.get("body") or ""
         at = c.get("created_at") or ""
-        by = facts.author_prefix(body) or facts.agent_line(body) or ""
+        by = schema.author_prefix(body) or schema.agent_line(body) or ""
         cands = [[rid, sig] for rid, sig in
-                 facts.identity_candidates(body)] if not by else []
+                 schema.identity_candidates(body)] if not by else []
         extra = {"board_candidates": cands} if cands else {}
         if parse_rework_done(body):
             rework_done.append({"by": by, "at": at, **extra})
@@ -161,9 +161,9 @@ def comment_facts(comments):
 
 
 def verdicts_in_comments(bodies):
-    """评论正文列表 -> /verdict 判读列表（facts.parse_verdict 唯一
+    """评论正文列表 -> /verdict 判读列表（schema.parse_verdict 唯一
     实现，查询层只转调——与文员同口径，设计稿第 3 步验收判据）。"""
-    parse = facts.parse_verdict
+    parse = schema.parse_verdict
     out = []
     for b in bodies or ():
         v = parse(b)
@@ -187,7 +187,7 @@ def pr_review_facts(api, ref, board_rows=None):
     verdicts/url），供 derive.review_obligation_dissolved 同判据
     复核。身份识别同 facts 口径（首署名 -> Agent 行 -> 板行号
     反查 owner -> 未知，禁回退 login）；board_rows 须为
-    facts.identity_rows(活板, 归档行) 并集（板行 4682：
+    schema.identity_rows(活板, 归档行) 并集（板行 4682：
     verdict/返工回执/推头者同口径，审查行归档后仍反查得到）。
     任一步读不到返回 None
     （调用方拒绝新建认领行并明示稍后重试，不凭缺失放行）。
@@ -236,7 +236,7 @@ def pr_review_facts(api, ref, board_rows=None):
             verdicts.append({
                 "value": v["action"], "head_sha": v.get("sha") or "",
                 "at": c.get("created_at") or "",
-                "by": facts.resolve_identity(c.get("body") or "",
+                "by": schema.resolve_identity(c.get("body") or "",
                                                board_rows, pr_ref=ref),
                 "url": c.get("html_url") or ""})
         # 返工完成（ops#600）/挂起续审（板行 4767）信号：与 verdict 同批评论判读、零新增 REST，形状与 worldio 同构，
@@ -244,13 +244,13 @@ def pr_review_facts(api, ref, board_rows=None):
         susp = parse_suspended_review(c.get("body") or "")
         if susp:
             suspended_reviews.append({
-                "by": facts.resolve_identity(c.get("body") or "",
+                "by": schema.resolve_identity(c.get("body") or "",
                                                board_rows, pr_ref=ref),
                 "head_sha": susp["head_sha"], "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
         if parse_rework_done(c.get("body") or ""):
             rework_done.append({
-                "by": facts.resolve_identity(c.get("body") or "",
+                "by": schema.resolve_identity(c.get("body") or "",
                                                board_rows, pr_ref=ref),
                 "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
@@ -268,7 +268,7 @@ def pr_review_facts(api, ref, board_rows=None):
                       or "")
     if not head_pushed_at:
         return None
-    head_pusher = facts.resolve_identity(
+    head_pusher = schema.resolve_identity(
         commit.get("message") or "", board_rows, pr_ref=ref)
     # 改动文件清单（板行 3555 大件判据）：取不到记 None 交 verdict_chain 判 unknown 拒绝合入，不拖垮 claim 现查。
     changed_files, page = [], 1
@@ -290,11 +290,11 @@ def pr_review_facts(api, ref, board_rows=None):
         if page > 30:
             changed_files = None
             break
-    short = facts.normalize_ref(ref)
+    short = schema.normalize_ref(ref)
     # 机读行事实（板行 4083）：正文缺有效机读行时 verdict 链 无法派生，team merge 正门据此硬拦并提示补行+/verdict。
-    # 解析复用 facts.parse_machine_line 唯一实现，成员集合由 板行现算（形状准入兜底，valid_owner 口径）。
-    ml = facts.parse_machine_line( d.get("body") or "",
-        facts.derive_members(board_rows or ()))
+    # 解析复用 schema.parse_machine_line 唯一实现，成员集合由 板行现算（形状准入兜底，valid_owner 口径）。
+    ml = schema.parse_machine_line( d.get("body") or "",
+        schema.derive_members(board_rows or ()))
     return {"repo": repo, "number": num,
             "machine_line_valid": bool(ml.get("valid")),
             "machine_line_author": ml.get("author") or "",
@@ -311,7 +311,7 @@ def pr_review_facts(api, ref, board_rows=None):
             "head_repo": (((d.get("head") or {}).get("repo")
                            or {}).get("full_name") or ""),
             "head_sha": head_sha, "head_pushed_at": head_pushed_at,
-            "author": facts.author_identity(d.get("title") or "",
+            "author": schema.author_identity(d.get("title") or "",
                                               d.get("body") or ""),
             "title": d.get("title") or "",
             "body": d.get("body") or "",

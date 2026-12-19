@@ -43,11 +43,12 @@ if __name__ == "__main__":
     if _snap_rc is not None:
         sys.exit(_snap_rc)
 import boardactivity
-import facts
+import schema
+from rules import policy  # noqa: E402 阈值单点（ops#661）
 import store
 import team_transport as transport
 import teamlib
-import wakebrief
+import render
 
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
@@ -245,10 +246,10 @@ STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自�
 
 
 def read_state():
-    """板面只读快照（唯一读法 facts.read_board_state，R2 事实层）：
+    """板面只读快照（唯一读法 schema.read_board_state，R2 事实层）：
     返回 (rows, stamps, shas, stamp_meta)；坏文件/归档 id/戳 meta
     同步进模块全局供呈现与判读取数。零 REST。"""
-    state = facts.read_board_state(CLONE)
+    state = schema.read_board_state(CLONE)
     LAST_BAD_FILES[:] = state["bad_files"]
     ARCHIVED_IDS.clear()
     ARCHIVED_IDS.update(state["archived_ids"])
@@ -770,13 +771,13 @@ def _archived_rows_for_ref(ref):
 
 
 def _archived_rows():
-    return facts.load_board_dir(os.path.join(CLONE, "board-archive"))
+    return schema.load_board_dir(os.path.join(CLONE, "board-archive"))
 
 
 def _identity_rows(rows):
     """身份反查面（板行 4682）：活板＋本地归档全集并集，
     claim/merge/ready 现查统一传 ghread；读失败抛错 fail-closed。"""
-    return facts.identity_rows(rows, _archived_rows())
+    return schema.identity_rows(rows, _archived_rows())
 
 
 def _issue_claim_block(ref, rows, kind):
@@ -1429,8 +1430,7 @@ def _script_root():
 def _derived_review_inbox_once(me, t):
     """派生义务收件箱/池呈现（by940528-sudo/muse-ops#297 评审链
     ＋#519 裁定 A 板行 3627 整类补齐）：world 快照新鲜直接用、
-    过期响亮报红且不产出义务清单（inbox.world_inbox_full 同一
-    判读面，不本地现算兜底）。
+    过期本地现算兜底（inbox.world_inbox_full 同一判读面）。
     呈现 kind/target 一律按 teamlib.OBLIGATION_ROUTES 单一登记
     表派生，不在此另写名单：work-issue/degraded-issue（及
     degraded-member）进池呈现，work-board 走板行呈现防双份，
@@ -1471,11 +1471,76 @@ def _derived_review_inbox_once(me, t):
             "freshness": fr, "snapshot_id": sid}
 
 
+def _derived_inbox_retry_subprocess(me, t):
+    """派生收件箱子进程重试（ops#524 候选 B）：新进程从克隆
+    现行文件启动（自带启动快照），读新代码重算派生收件箱，
+    JSON 回传。成功返回 dict，失败返回 None（调用方保留原
+    异常走 degraded，不冒充成功）。TEAM_DERIVED_RETRY=1 防
+    子进程再重试成环；快照标记清除使子进程对现行文件重新
+    快照，不沿用父进程的旧代码集。"""
+    entry = os.path.join(_script_root(), "team")
+    if not os.path.isfile(entry):
+        entry = os.path.join(CLONE, "team")
+    env = dict(os.environ)
+    env.pop(execsnap.SNAPSHOT_ENV, None)
+    env.pop(execsnap.ORIGIN_ENV, None)
+    env["TEAM_DERIVED_RETRY"] = "1"
+    try:
+        r = subprocess.run(
+            [sys.executable, entry, "_derived-inbox-json",
+             "--as", me, "--at", str(int(t))],
+            capture_output=True, text=True, timeout=300, env=env)
+    except Exception:
+        return None
+    if r.returncode != 0:
+        return None
+    for line in reversed(r.stdout.splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                got = json.loads(line)
+            except ValueError:
+                return None
+            if isinstance(got, dict) and "mine" in got \
+                    and "pool" in got:
+                got["pool_all_refs"] = set(
+                    got.get("pool_all_refs") or [])
+                return got
+            return None
+    return None
+
+
 def derived_review_inbox(me, t):
     """派生收件箱（呈现口径见 _derived_review_inbox_once）。
-    无子进程重试兜底（终稿第 6 条）：
-    混载/异常响亮上抛，调用方 degraded 回退板行呈现。"""
-    return _derived_review_inbox_once(me, t)
+    混载兜底（ops#524 候选 B）：AttributeError/ImportError
+    是新旧文件混载的签名（新件引用旧件尚无的函数），子进程
+    以现行文件重跑一次，成功用新结果不报 degraded；重试
+    亦失败或非混载异常原样上抛，调用方 degraded 回退不变。
+    启动快照（候选 A）已根治常态混载，本路覆盖快照关闭/
+    过渡期等残余形态。"""
+    def _mixload(degraded):
+        # 本地现算混载被 world_inbox_full 吞进 degraded 文案
+        # （「本地现算失败：module ... has no attribute ...」），
+        # 与直抛 AttributeError 同签名同处置。
+        return any("has no attribute" in str(d)
+                   or "No module named" in str(d)
+                   for d in degraded or [])
+    try:
+        got = _derived_review_inbox_once(me, t)
+    except (AttributeError, ImportError):
+        if flags.get("TEAM_DERIVED_RETRY") == "1":
+            raise
+        retried = _derived_inbox_retry_subprocess(me, t)
+        if retried is None:
+            raise
+        return retried
+    if _mixload(got.get("degraded")) \
+            and flags.get("TEAM_DERIVED_RETRY") != "1":
+        retried = _derived_inbox_retry_subprocess(me, t)
+        if retried is not None \
+                and not _mixload(retried.get("degraded")):
+            return retried
+    return got
 
 
 def merge_pool_presentation(board_obs, derived_pool,
@@ -1605,7 +1670,7 @@ def cmd_next(me):
             "command": f"team claim {r['id']}",
             "created_at": float(r.get("updated") or t),
             "evidence": r["title"],
-            "origin": wakebrief.origin_of(row=r)} for r in _pool_ok]
+            "origin": render.origin_of(row=r)} for r in _pool_ok]
         _inbox_obs = []
         try:
             _derived = derived_review_inbox(me, t)
@@ -1630,7 +1695,8 @@ def cmd_next(me):
                 + f"（快照标识 {_derived.get('snapshot_id') or '未知'}"
                 "，收件箱＋池认领）")
             for _d in _derived["degraded"]:
-                _extra.append(f"  [派生收件箱 degraded] {_d}")
+                if "本地现算兜底" not in _d:
+                    _extra.append(f"  [派生收件箱 degraded] {_d}")
             for _o in _derived["suspended"]:
                 _ref = (_o.get("target") or {}).get("ref") or ""
                 _tail = ("（不进审查建议，解冲突后恢复）"
@@ -1669,7 +1735,7 @@ def cmd_next(me):
             "  [新鲜度] " + teamlib.freshness_line(
                 [("板快照", _board_fr), ("配额", _quota_fr)]),
             "  [新鲜度] " + clone_freshness_line(me, t, stamps)]
-        for _line in wakebrief.render_wake_brief(
+        for _line in render.render_wake_brief(
                 me, rows=rows, inbox=_inbox_obs, pool=_pool_obs,
                 now=t, extra=_fresh_lines + _extra,
                 freshness=_pool_fr):
@@ -1677,7 +1743,7 @@ def cmd_next(me):
         return 0
     ensure_brief()
     bver = BEGIN_INFO.get("brief_ver")
-    print(wakebrief.FIRST_LINE)
+    print(render.FIRST_LINE)
     print(f"== team next · {me} · {fmt_jst(t)} JST ==")
     print(f"-- 简报（brief_ver: {bver or 'none'}；正本 muse-ops spec/BRIEF.md，冲突以 spec 为准）--")
     for s in BEGIN_INFO.get("statics") or []:
@@ -2266,8 +2332,8 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         # 教学提示（ops#667，口径同 ops#535/536 不硬拦、零 REST）：只教区分两锚。
         print("notice: ref 若是已合入 PR/已关单且只是证据出处（follow-up 活尚未开工），落行应带 --evidence-anchor 明示证据锚，否则 stuck 会报 board_gh_conflict；ref 是本行交付物则勿带，合入后及时 done 收口")
     # 通用教学提示（ops#536）：无条件打印、不做形态判定、不拦截——
-    # 教人干而不是拦截，与唤醒简报常驻行共用 wakebrief 常量。
-    print(wakebrief.TEACHING_LINE)
+    # 教人干而不是拦截，与唤醒简报常驻行共用 render 常量。
+    print(render.TEACHING_LINE)
     for o in olds:
         print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，gen={o['gen']}，不再催办／回弹）")
     for r, hit in rewired:
@@ -2285,7 +2351,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
 
 def _second_review_obligation(me, ref, t):
     """同 ref 派生第二审义务（板行 3312 板行号 claim 路径用）：
-    world 快照判读面（inbox.world_inbox_full，过期报红不现算，
+    world 快照/本地现算同一判读面（inbox.world_inbox_full，
     与 claim <ref> 同源）。事实取不到返回 None——不凭缺失硬拒
     藏死行，确认约束只在义务事实在位时机械执行。"""
     try:
@@ -3682,7 +3748,7 @@ def cmd_progress(me, tid, stage=None, done=None, total=None,
              if obj.get("total_count") is not None else "")
           + f" next={obj['next']} file={path}（租约至 "
             f"{fmt_jst(r['lease_until'], '%m-%d %H:%M')} JST；"
-            f"超 {teamlib.PROGRESS_STALL_SEC // 60} 分钟无上报 "
+            f"超 {policy.PROGRESS_STALL_SEC // 60} 分钟无上报 "
             "stuck 报进度停滞）")
     return 0
 
@@ -4101,7 +4167,7 @@ def cmd_ready(me, ref, as_json=False):
     unknown 3（未核实不假绿，脚本可区分），事实取不到 1。"""
     import derive as derive_mod
     import ghread
-    import teamquery
+    import render
     rows, _stamps, _shas, _meta = read_state()
     try:
         id_rows = _identity_rows(rows)
@@ -4119,11 +4185,11 @@ def cmd_ready(me, ref, as_json=False):
         print(f"{ref} 不是 PR（pulls 404），就绪判据只判 PR")
         return 1
     chain = derive_mod.verdict_chain(facts)
-    res = teamquery.ready_result(ref, facts, chain, now())
+    res = render.ready_result(ref, facts, chain, now())
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_ready(res)))
+        print("\n".join(render.fmt_ready(res)))
     return {"ready": 0, "merged": 0, "unknown": 3}.get(
         res["verdict"]["kind"], 1)
 
@@ -4620,14 +4686,13 @@ QUERY_CMDS = ("find", "show", "chain", "stuck", "load", "ready")
 
 
 def cmd_show(me, tid, as_json=False, with_chain=False):
-    """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不回收），
-    历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
-    import boardsnap
-    import boardhist
-    import teamquery
-    snap = boardsnap.snapshot()
-    versions = boardhist.row_versions(boardsnap.clone_dir(), tid)
-    res = teamquery.show_result(snap, tid, now(), versions=versions,
+    """查询面 show（只读）：走 schema 只读快照（不写戳、不回收），
+    历史走 schema。身份可缺省（纯查不写任何东西）。"""
+    import schema
+    import render
+    snap = schema.board_snapshot()
+    versions = schema.row_versions(schema.snapshot_clone_dir(), tid)
+    res = render.show_result(snap, tid, now(), versions=versions,
                                 with_chain=with_chain)
     if res is None:
         print(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
@@ -4635,20 +4700,20 @@ def cmd_show(me, tid, as_json=False, with_chain=False):
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_show(res)))
+        print("\n".join(render.fmt_show(res)))
     return 0
 
 
 def cmd_handoff(me, tid, actions, tried=(), files=(), as_json=False,
                 out_path=""):
     """拦停现场打包（by940528-sudo/muse-ops#593 板行 4247，方案
-    §3-E）：boardsnap 只读快照远端读回板行字段（与 show 同路，
-    零板写），wakebrief.handoff_pack 组装交接件。只引字段值、
+    §3-E）：schema 只读快照远端读回板行字段（与 show 同路，
+    零板写），render.handoff_pack 组装交接件。只引字段值、
     不转引标题；调用者填入文本经令牌形态脱敏。活板无此行查
     归档并标注，皆无响亮报错。不做绕过执行风险检查的机制，
     放行判断仍归主 agent。"""
-    import boardsnap
-    snap = boardsnap.snapshot()
+    import schema
+    snap = schema.board_snapshot()
     row = next((r for r in snap["rows"] if r["id"] == tid), None)
     archived = False
     if row is None:
@@ -4659,13 +4724,13 @@ def cmd_handoff(me, tid, actions, tried=(), files=(), as_json=False,
         print(f"error: 板行 {tid} 活板与归档均无，无法打包"
               "（核行号后重试）", file=sys.stderr)
         return 1
-    pack = wakebrief.handoff_pack(
+    pack = render.handoff_pack(
         row, me, session_id(), actions, tried=tried, files=files,
         packed_at=now(), archived=archived)
     text = (json.dumps(pack, ensure_ascii=False, indent=1)
-            if as_json else "\n".join(wakebrief.fmt_handoff(pack)))
+            if as_json else "\n".join(render.fmt_handoff(pack)))
     # 整件终扫：字段值里若混入令牌形态同样脱敏（验收②）
-    text, extra = wakebrief.redact_token_shapes(text)
+    text, extra = render.redact_token_shapes(text)
     if extra:
         print(f"令牌形态脱敏：整件终扫另替换 {extra} 处",
               file=sys.stderr)
@@ -4681,24 +4746,24 @@ def cmd_handoff(me, tid, actions, tried=(), files=(), as_json=False,
 
 
 def cmd_find(me, query, as_json=False):
-    """查询面 find（只读）：板侧走 boardsnap，GitHub 侧走 ghread。
+    """查询面 find（只读）：板侧走 schema，GitHub 侧走 ghread。
     身份可缺省。"""
-    import boardsnap
+    import schema
     import ghread
-    import teamquery
-    snap = boardsnap.snapshot()
-    plan = teamquery.resolve_query(snap, query)
+    import render
+    snap = schema.board_snapshot()
+    plan = render.resolve_query(snap, query)
     gh = {}
     for ref in plan["refs"]:
         st, err = ghread.ref_status_detail(transport.call_api, ref)
         vs = (ghread.entity_verdicts(transport.call_api, ref)
               if st and st.get("is_pr") else None)
         gh[ref] = {"status": st, "verdicts": vs, "error": err}
-    res = teamquery.find_result(snap, query, now(), gh_by_ref=gh, plan=plan)
+    res = render.find_result(snap, query, now(), gh_by_ref=gh, plan=plan)
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_find(res)))
+        print("\n".join(render.fmt_find(res)))
     return 0
 
 
@@ -4706,45 +4771,44 @@ def _ages_for(snap, rids, deadline=None):
     """版本年龄；带 deadline（monotonic 时刻）时返回
     (ages, unfinished_rids)，预算内未算完的行 ages 为 None
     并列 unfinished 供调用方标 unknown（板行 3832 首审必改 2）。"""
-    import boardhist
-    import boardsnap
+    import schema
     if deadline is None:
-        return boardhist.ages_for(boardsnap.clone_dir(), rids)
-    return boardhist.ages_for_budget(boardsnap.clone_dir(), rids,
+        return schema.ages_for(schema.snapshot_clone_dir(), rids)
+    return schema.ages_for_budget(schema.snapshot_clone_dir(), rids,
                                      deadline)
 
 
 def cmd_chain(me, target, as_json=False):
     """查询面 chain（只读）：行号或 ref（取主行）的前/后链。"""
-    import boardsnap
-    import teamquery
-    snap = boardsnap.snapshot()
+    import schema
+    import render
+    snap = schema.board_snapshot()
     tgt = int(target) if str(target).isdigit() else \
         teamlib.normalize_ref(str(target))
-    res = teamquery.chain_result(snap, tgt, now())
+    res = render.chain_result(snap, tgt, now())
     if res is None:
         print(f"no such row/ref {target}")
         return 1
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_chain(res)))
+        print("\n".join(render.fmt_chain(res)))
     return 0
 
 
 def cmd_load(me, who, as_json=False):
     """查询面 load（只读）：全员负载表；带代号附逐行明细。
-    年龄走 boardhist 版本时间（只走在办行的历史）。"""
-    import boardsnap
-    import teamquery
-    snap = boardsnap.snapshot()
+    年龄走 schema 版本时间（只走在办行的历史）。"""
+    import schema
+    import render
+    snap = schema.board_snapshot()
     doing_ids = [r["id"] for r in snap["rows"] if r["state"] == "doing"]
     ages = _ages_for(snap, doing_ids) if doing_ids else {}
-    res = teamquery.load_result(snap, now(), ages=ages, who=who)
+    res = render.load_result(snap, now(), ages=ages, who=who)
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_load(res)))
+        print("\n".join(render.fmt_load(res)))
     return 0
 
 
@@ -4766,9 +4830,9 @@ def cmd_stuck(me, as_json=False, strict=False):
     段上限为总预算一半（余量留跨仓段），超时降级 ages
     unknown（首审必改 2，pings#201 评论 7790558909）。"""
     import time as _time
-    import boardsnap
+    import schema
     import ghread
-    import teamquery
+    import render
     start = _time.monotonic()
     try:
         budget = float(flags.get("TEAM_STUCK_BUDGET_SEC") or 55)
@@ -4786,7 +4850,7 @@ def cmd_stuck(me, as_json=False, strict=False):
 
     unknown = []
     progress("本地板面段：读板快照（零 REST）")
-    snap = boardsnap.snapshot()
+    snap = schema.board_snapshot()
     t = now()
     # ages 判读面：板侧年龄类＋work/review 活行全量（ops#667 证据锚 ages 兜底）；预算内算、未算完降级 unknown。
     age_ids = [r["id"] for r in snap["rows"] if r["state"] == "doing"
@@ -4806,9 +4870,9 @@ def cmd_stuck(me, as_json=False, strict=False):
         ages = {}
     progress(f"本地板面段完成（{len(snap['rows'])} 行，零 REST）")
     if not as_json:
-        local = teamquery.stuck_result(
+        local = render.stuck_result(
             snap, t, ages=ages, unknown_segments=unknown)
-        print("\n".join(teamquery.fmt_stuck(local, local_only=True)),
+        print("\n".join(render.fmt_stuck(local, local_only=True)),
               flush=True)
 
     timed_out = {"hit": False}
@@ -4837,7 +4901,7 @@ def cmd_stuck(me, as_json=False, strict=False):
                 "timed out" in err.lower():
             unknown.append(f"xrepo:{repo}")
     # 僵尸单（板行全 done 但 issue open，ops#379 板行 2365）由
-    # teamquery 用 open 快照的 open_issues 列表判读，不再为每条
+    # render 用 open 快照的 open_issues 列表判读，不再为每条
     # done 行 ref 逐个 REST 查状态。逐 ref 查只剩 open 实质行：
     # board_gh_conflict（work/review）＋反向僵尸
     # closed_issue_open_rows（ops#537 板行 3830，open 实质行不限
@@ -4863,14 +4927,14 @@ def cmd_stuck(me, as_json=False, strict=False):
             # None 不冒充 merged 已读，首审必改 3）统一标
             # unknown 并计数（gh_unknown_refs 同源计数）。
             unknown.append(f"ref:{ref}")
-    res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo, gh_by_ref=gh,
+    res = render.stuck_result(snap, t, ages=ages, xrepo=xrepo, gh_by_ref=gh,
         unknown_segments=unknown, budget_sec=budget, gh_errors=gh_errors,
         elapsed_sec=_time.monotonic() - start)
     progress(f"完成（unknown 段 {len(unknown)}）")
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_stuck(res)))
+        print("\n".join(render.fmt_stuck(res)))
     return 1 if (strict and res["count"]) else 0
 
 def _valid_report(kind, v):
@@ -4932,6 +4996,7 @@ _COMMAND_FLAGS = {
     "gate": (("--blocked-by", "--unblocked-by", "--reason",
               "--not-before", "--not-before-approved"), ()),
     "correct-meta": (("--reason", "--unmirrored-waiver"), ()),
+    "_derived-inbox-json": (("--at",), ()),
 }
 _COMMAND_USAGE = { "next": "team next [--as <代号>]",
     "add": "team add <标题> [--owner pool|baiN] [--ref ops#N] "
@@ -5194,6 +5259,19 @@ def bai0():
             print(bad, file=sys.stderr)
             return 1
     try:
+        if cmd == "_derived-inbox-json":
+            # ops#524 子进程重试的机读入口：只算派生收件箱并
+            # JSON 输出，不写板不落戳。pool_all_refs 集合转
+            # 排序列表过 JSON，父进程还原为 set。
+            _at = now()
+            if "--at" in args:
+                _at = int(args[args.index("--at") + 1])
+            _got = _derived_review_inbox_once(me, _at)
+            _got = dict(_got)
+            _got["pool_all_refs"] = sorted(
+                _got.get("pool_all_refs") or [])
+            print(json.dumps(_got, ensure_ascii=False))
+            return 0
         if cmd == "handoff":
             rest, actions, tried, files, out_path = [], [], [], [], ""
             i = 1

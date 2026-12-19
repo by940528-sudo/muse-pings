@@ -2,7 +2,7 @@
 """rules.reviewhold — 同头挂起续审信号判据单点（板行 4767）。
 
 纯判读层：输入 PR 事实面（suspended_reviews 由 worldio/ghread
-同批评论补取，帖式解析单点 facts.parse_suspended_review），
+同批评论补取，帖式解析单点 schema.parse_suspended_review），
 输出信号 entry 或 None；derive 呈现与 claim 现查共用，不产
 动作。独立小模块承接判据，derive 灰名单体量只许缩（同
 boardactivity 先例）。
@@ -12,7 +12,7 @@ import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
-from facts import parse_time  # noqa: E402
+from schema import parse_time  # noqa: E402
 
 
 def suspended_review_signal(pr):

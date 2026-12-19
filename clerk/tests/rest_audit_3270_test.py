@@ -7,6 +7,8 @@
 3. store.write_file 带 known_sha 跳过 GET sha；冲突重试回退 GET。
 4. 回收派单保护期内不回收（分支事实走快照 dict，零逐行 REST，ops#655）。
 5. fetch_ref_status 同进程 60 秒同 ref 复用。
+6. doorbell 本地现算缓存：同 member/同 world 生成时刻/10 分钟内
+   复用（doorbell 与 team next 同轮不重复全仓现算），过期重算。
 IO 全注入假件，不碰网络/git/真实戳。
 """
 import importlib.machinery
@@ -14,11 +16,14 @@ import importlib.util
 import json
 import os
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
+import doorbell  # noqa: E402
+import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import store  # noqa: E402
 import teamlib  # noqa: E402
 
@@ -180,6 +185,63 @@ class RefStatusCacheTest(unittest.TestCase):
         finally:
             team.transport.call_api = orig
             team._REF_STATUS_CACHE.clear()
+
+
+class DeriveCacheTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.orig_read = inbox.read_branch_file
+        self.orig_derive = inbox.local_derive
+        self.generated = T - 3600
+        inbox.read_branch_file = (
+            lambda root, branch, path: json.dumps(
+                {"generated_at": self.generated})
+            if path == "world.json" else None)
+        self.calls = []
+
+        def fake_derive(root, member, prev_world, now, transport=None):
+            self.calls.append(now)
+            return ([{"id": "m1"}], [{"id": "p1"}], [], [])
+
+        inbox.local_derive = fake_derive
+
+    def tearDown(self):
+        inbox.read_branch_file = self.orig_read
+        inbox.local_derive = self.orig_derive
+        self.tmp.cleanup()
+
+    def test_second_call_same_round_reuses_cache(self):
+        r1 = inbox.world_inbox_full(self.tmp.name, "bai8", T)
+        r2 = inbox.world_inbox_full(self.tmp.name, "bai8", T + 120)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(r1["mine"], r2["mine"])
+        self.assertEqual(r2["source"], "local-derive")
+
+    def test_expired_cache_rederives(self):
+        inbox.world_inbox_full(self.tmp.name, "bai8", T)
+        inbox.world_inbox_full(
+            self.tmp.name, "bai8", T + inbox.DERIVE_CACHE_SEC + 1)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_malformed_cache_shape_rederives(self):
+        # 合法 JSON 但非 dict / 字段非 list 的坏档：走现算不冒泡
+        for bad in ("[1, 2]",
+                    json.dumps({"member": "bai8",
+                                "generated_at": self.generated,
+                                "at": T, "mine": "x", "pool": [],
+                                "suspended": [], "degraded": []})):
+            with open(inbox._derive_cache_path(self.tmp.name, "bai8"),
+                      "w", encoding="utf-8") as f:
+                f.write(bad)
+            r = inbox.world_inbox_full(self.tmp.name, "bai8", T)
+            self.assertEqual(r["mine"], [{"id": "m1"}])
+        self.assertEqual(len(self.calls), 2)
+
+    def test_new_world_generation_rederives(self):
+        inbox.world_inbox_full(self.tmp.name, "bai8", T)
+        self.generated = T - 1800  # world 已推进（仍过期）
+        inbox.world_inbox_full(self.tmp.name, "bai8", T + 60)
+        self.assertEqual(len(self.calls), 2)
 
 
 if __name__ == "__main__":

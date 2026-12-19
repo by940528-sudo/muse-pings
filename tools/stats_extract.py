@@ -29,9 +29,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))))  # 仓根模块（flags/boardhist/teamlib）
+    os.path.abspath(__file__))))  # 仓根模块（flags/schema/teamlib）
 import flags  # noqa: E402 开关统一登记入口（ops#645）
-import boardhist  # noqa: E402
+import schema  # noqa: E402
 import teamlib  # noqa: E402
 
 
@@ -73,13 +73,13 @@ def extract(clone, since=0):
     """生成事件 dict 序列（时刻升序）。内存里跟踪每行当前态作
     前态，每变更只读一次后态文件。"""
     state = {}  # id -> (row, path)
-    for epoch, sha, changes in boardhist.board_commits(clone):
+    for epoch, sha, changes in schema.board_commits(clone):
         for _status, path in changes:
             stem = path.rsplit("/", 1)[-1][:-len(".tsv")]
             if not stem.isdigit():
                 continue
             rid = int(stem)
-            after = boardhist.file_row_at(clone, sha, path)
+            after = schema.file_row_at(clone, sha, path)
             before = state.get(rid, (None, None))[0]
             if after is None and before is None:
                 continue

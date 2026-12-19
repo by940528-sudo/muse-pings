@@ -146,10 +146,10 @@ class ExecutingCopyCheckTest(unittest.TestCase):
 
     def test_missing_sibling_fails(self):
         wild = make_copy(os.path.join(self.tmp, "wild"), ver="v56")
-        os.remove(os.path.join(wild, "wakebrief.py"))
+        os.remove(os.path.join(wild, "render.py"))
         bad = team.executing_copy_check(wild, self.clone)
         self.assertIsNotNone(bad)
-        self.assertIn("wakebrief.py", bad)
+        self.assertIn("render.py", bad)
 
 
 class SelfcheckSubprocessTest(unittest.TestCase):

@@ -19,7 +19,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 sys.path.insert(0, ROOT)
-import facts  # noqa: E402
+import schema  # noqa: E402
 import reconciler  # noqa: E402
 import store  # noqa: E402
 from reconciler import apply as apply_mod  # noqa: E402
@@ -89,9 +89,9 @@ class ReconcilerStructureTest(unittest.TestCase):
         self.assertIs(reconciler.main, entry.main)
         self.assertIs(reconciler.reconcile, entry.reconcile)
         self.assertIs(reconciler.normalize_event, entry.normalize_event)
-        self.assertIs(reconciler.parse_verdict, facts.parse_verdict)
+        self.assertIs(reconciler.parse_verdict, schema.parse_verdict)
         self.assertIs(reconciler.parse_machine_line,
-                      facts.parse_machine_line)
+                      schema.parse_machine_line)
 
     def test_no_plan_or_shadow_in_production(self):
         bad = []

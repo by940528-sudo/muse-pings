@@ -60,7 +60,7 @@ pool检查行（src=patrol-held-only:<ref>、meta held_only=1/held_ref/held_row_
 team progress 续心跳、已死凭进度文件接续或 claim接管；进度更新消解后自动收尾未认领行，人工 done 后冷却在teamgraph 判读侧。聚合巡查行排除本类。
 
 呈现层纯呈现（ops#613 R5）：stuck 判读单点 teamgraph.stuck_findings，本脚本只消费 findings落行/呈现，src前缀直引teamlib 单点，不再
-import 呈现层 teamquery。"""
+import 呈现层 render。"""
 import argparse
 import json
 import os

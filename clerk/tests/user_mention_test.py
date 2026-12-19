@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import reconciler as clerk_mod  # noqa: E402
 import teamlib  # noqa: E402
-import wakebrief  # noqa: E402
+import render  # noqa: E402
 
 NOW = clerk_mod.USER_MENTION_T0 + 3600
 STAMPS = {m: {} for m in
@@ -232,12 +232,12 @@ class UserMentionEventTest(unittest.TestCase):
 
 
 class UserMentionPresentationTest(unittest.TestCase):
-    def test_wakebrief_mention_first(self):
+    def test_render_brief_mention_first(self):
         doing = row(1, owner="bai3", state="doing", title="在办")
         mention = row(2, owner="bai3", state="ready",
                       src="user-mention:ops#462:1001:bai3",
                       title="[用户点名] @bai3 看")
-        lines = wakebrief.render_wake_brief(
+        lines = render.render_wake_brief(
             "bai3", rows=[doing, mention], now=NOW)
         text = "\n".join(lines)
         self.assertLess(text.index("[用户点名]"), text.index("在办"))

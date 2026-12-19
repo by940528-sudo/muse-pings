@@ -8,6 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 import teamlib  # noqa: E402
+from rules import policy  # noqa: E402 阈值单点（ops#661）
 
 NOW = 1796837700
 
@@ -24,7 +25,7 @@ def stamp(epoch, used=None, reset=None):
 class T1Test(unittest.TestCase):
     def test_t1_one_hour(self):
         # 白 2026-12-10 亲示：戳龄 1 小时过期（配合 45m/15m 自适应周期）
-        self.assertEqual(teamlib.T1_SEC, 60 * 60)
+        self.assertEqual(policy.T1_SEC, 60 * 60)
         self.assertTrue(teamlib.stamp_fresh({"bai5": stamp(NOW - 3599)}, "bai5", NOW))
         self.assertFalse(teamlib.stamp_fresh({"bai5": stamp(NOW - 3601)}, "bai5", NOW))
 
@@ -660,17 +661,17 @@ class StampTtlTest(unittest.TestCase):
                      {}, None):
             self.assertEqual(
                 teamlib.stamp_ttl_sec(meta, NOW, member="bai6"),
-                teamlib.T1_SEC)
+                policy.T1_SEC)
             self.assertEqual(
                 teamlib.heartbeat_stale_sec("bai6", meta),
-                teamlib.T1_SEC)
+                policy.T1_SEC)
 
     def test_bai0_ttl_2h(self):
         meta = {"used_pct": "10", "reset_at": self.RESET}
         self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW, member="bai0"),
-                         2 * teamlib.T1_SEC)
+                         2 * policy.T1_SEC)
         self.assertEqual(teamlib.heartbeat_stale_sec("bai0", meta),
-                         2 * teamlib.T1_SEC)
+                         2 * policy.T1_SEC)
 
 class Bai0TierTest(unittest.TestCase):
     """ops#361 bai0 自动档位：claim 硬拦/点名放行、额度文案、能力位。"""
@@ -820,7 +821,7 @@ class QuotaNumbersIntShapeTest(unittest.TestCase):
         self.assertEqual(teamlib.wake_interval_min("bai6"), 15)
         self.assertEqual(
             teamlib.stamp_ttl_sec(meta, NOW, member="bai6"),
-            teamlib.T1_SEC)
+            policy.T1_SEC)
 
     def test_used_pct_zero_int_not_missing(self):
         qn = teamlib.quota_numbers(

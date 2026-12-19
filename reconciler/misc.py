@@ -13,7 +13,7 @@ import bookkeep  # noqa: E402
 import mech  # noqa: E402
 import xrepos  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
-from facts import (  # noqa: E402
+from schema import (  # noqa: E402
     clean_body, parse_signer,
 )
 from rules.predicates import (  # noqa: E402 判据单点

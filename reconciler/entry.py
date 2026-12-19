@@ -20,10 +20,10 @@ import time
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
-import facts  # noqa: E402
+import schema  # noqa: E402
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 import teamlib  # noqa: E402
-from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
+from schema import (  # noqa: E402  文本事实解析单点（ops#612 R4）
     cross_ref_lint, has_command, parse_machine_line, parse_signer,
 )
 import bookkeep  # noqa: E402
@@ -81,7 +81,7 @@ def load_stamps_branch(repo_root):
                     degraded.append(f"stamps 文件 {path} 读取失败"
                                     f"（rc={shown.returncode}）")
                     continue
-                st = facts.parse_stamp(shown.stdout)
+                st = schema.parse_stamp(shown.stdout)
                 if st:
                     out[path[len("stamps/"):-len(".txt")]] = st
                 else:
@@ -660,7 +660,7 @@ def main(argv=None):
         log(f"去重记录已载入 {len(seen)} 条（只读，干跑不写）")
     board_dir = args.board_dir
     repo_root = os.path.dirname(os.path.abspath(board_dir))
-    rows = facts.load_board_dir(board_dir)
+    rows = schema.load_board_dir(board_dir)
     # 归档证据无条件载入（板行 3758）：一切对账入口同判据含
     # 归档 src/ref/id。旧门控只给 schedule/comment 载入，但
     # reconcile() 对 pr-opened/pr-closed/pr-merged/issue-closed
@@ -676,7 +676,7 @@ def main(argv=None):
     # （board->board-archive）；
     # 读不到即空集，不拖垮扫描。
     _board_abs = os.path.abspath(board_dir)
-    arch_rows = facts.load_board_dir(os.path.join(
+    arch_rows = schema.load_board_dir(os.path.join(
         os.path.dirname(_board_abs),
         os.path.basename(_board_abs) + "-archive"))
     ev["archived_refs"] = sorted({
@@ -701,7 +701,7 @@ def main(argv=None):
     if stamps_dir is None:
         stamps_dir = os.path.join(repo_root, "stamps")
     if os.path.isdir(stamps_dir):
-        stamps = facts.load_stamps_dir(stamps_dir)
+        stamps = schema.load_stamps_dir(stamps_dir)
         stamps_src = stamps_dir
     else:
         # 戳已迁 stamps 孤儿分支（Q2）：工作区无 stamps/ 目录时直读分支。
@@ -740,7 +740,7 @@ def main(argv=None):
     _st, tree = team_transport.call_api(
         "GET", repo_full, "git/trees/HEAD?recursive=1")
     # CAS 配对（板行 3335）：board 行内容取开局同步的本地快照
-    # （facts.load_board_dir(board_dir)），其 blob sha 必须由同一快照文件
+    # （schema.load_board_dir(board_dir)），其 blob sha 必须由同一快照文件
     # 本地现算——旧路在此现取远端 HEAD 树 sha 配快照旧行，
     # 并发 done 恰落两读之间时新 sha＋旧行整行写回、已 done 行
     # 被计轮等元数据更新复活（2026-12-15 板行 3331 实发）。

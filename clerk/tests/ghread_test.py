@@ -181,7 +181,7 @@ class PrReviewFactsTest(unittest.TestCase):
     def test_identity_from_archived_rows_all_faces(self):
         # 板行 4682：verdict/返工回执/推头者三面同口径——
         # 无署名只写板行号，行已归档时靠并集反查 owner。
-        import facts
+        import schema
         head = "525cdc218f68bdc69440b9855e842b7625d3b68f"
         api = fake_api({
             ("by940528-sudo/muse-pings", "pulls/257"): (200, {
@@ -212,7 +212,7 @@ class PrReviewFactsTest(unittest.TestCase):
                 {"id": 4615, "owner": "bai11"},
                 {"id": 4650, "owner": "bai11"}]
         pr = ghread.pr_review_facts(
-            api, "pings#257", facts.identity_rows([], arch))
+            api, "pings#257", schema.identity_rows([], arch))
         self.assertEqual(pr["verdicts"][0]["by"], "bai3")
         self.assertEqual(pr["rework_done"][0]["by"], "bai11")
         self.assertEqual(pr["head_pusher"], "bai11")
@@ -225,7 +225,7 @@ class PrReviewFactsTest(unittest.TestCase):
     def test_identity_citation_row_not_clue(self):
         # 板行 4725：verdict/返工/推头者三面同口径——只引
         # 裁定行 4061（owner bai10）的无署名文本不误认。
-        import facts
+        import schema
         head = "85044320d38b17602bed8fdd98551900363e6407"
         api = fake_api({
             ("by940528-sudo/muse-pings", "pulls/209"): (200, {
@@ -254,7 +254,7 @@ class PrReviewFactsTest(unittest.TestCase):
         arch = [{"id": 4061, "owner": "bai10",
                  "kind": "decide", "ref": "ops#560"}]
         pr = ghread.pr_review_facts(
-            api, "pings#209", facts.identity_rows([], arch))
+            api, "pings#209", schema.identity_rows([], arch))
         self.assertEqual(pr["verdicts"][0]["by"], "")
         self.assertEqual(pr["head_pusher"], "")
 

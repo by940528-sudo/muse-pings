@@ -8,7 +8,7 @@ import sys
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
-import facts  # noqa: E402
+import schema  # noqa: E402
 import inbox  # noqa: E402
 import xrepos  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎

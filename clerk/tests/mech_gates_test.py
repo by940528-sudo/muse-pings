@@ -9,7 +9,7 @@ import unittest
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "gates"))
-import facts  # noqa: E402
+import schema  # noqa: E402
 import mech_gates as gates  # noqa: E402
 
 
@@ -20,8 +20,8 @@ def board_text(**over):
            "kind": "work", "src": "", "due": "", "holder": "bai12/s1",
            "meta": "", "branch": "", "next": "", "wo": ""}
     row.update(over)
-    return facts.BOARD_HDR + "\n" + "\t".join(
-        row[c] for c in facts.BOARD_HDR.split("\t")) + "\n"
+    return schema.BOARD_HDR + "\n" + "\t".join(
+        row[c] for c in schema.BOARD_HDR.split("\t")) + "\n"
 
 
 class BoardLintTest(unittest.TestCase):

@@ -15,10 +15,11 @@ sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
 import xrepos  # noqa: E402
-from facts import (  # noqa: E402
+from schema import (  # noqa: E402
     _INLINE_CODE_RE, clean_body, find_command, parse_signer,
 )
 from .predicates import PREFIX, XREPO_REPOS, parse_command_signer  # noqa: E402
+from rules.policy import ORIGIN_CHECK_GRACE_SEC  # noqa: E402 阈值单点（ops#661）
 
 
 # 裁定口径（ops#84 评论 7617068550；2h 宽限已删并加自销，
@@ -50,7 +51,6 @@ OPS_ISSUE_COVERAGE_T0 = 1796984179  # 2026-12-11 19:16 JST
 ORIGIN_CHECK_T0 = 1797336600  # 2026-12-15 21:10 JST（本件实施时刻）
 
 
-ORIGIN_CHECK_GRACE_SEC = 30 * 60
 
 
 ORIGIN_DERIVED_RE = re.compile(

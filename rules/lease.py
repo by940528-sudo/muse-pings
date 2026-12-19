@@ -21,8 +21,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 import teamlib  # noqa: E402 判据层同层单点（meta/hold/派单标记读法）
+from rules import policy  # noqa: E402 阈值单点（ops#661）
+from rules.policy import LEASE_PUSH_RENEW_SEC  # noqa: E402 阈值单点（ops#661）
 
-LEASE_PUSH_RENEW_SEC = 3600
 
 
 def lease_verdict(row, now, branch_pushed_at=None,
@@ -45,7 +46,7 @@ def lease_verdict(row, now, branch_pushed_at=None,
         out["reason"] = "/hold 暂停，不判 stale"
         return out
     dts = teamlib.dispatched_ts(row)
-    if dts and now - dts < teamlib.DISPATCH_PROTECT_SEC:
+    if dts and now - dts < policy.DISPATCH_PROTECT_SEC:
         out["reason"] = "派单标记 6 小时内，子 agent 施工保行"
         return out
     if not lease or effective >= now:

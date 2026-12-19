@@ -25,8 +25,8 @@ LAYER = {
     "store": 0,
     # 1 事实层：板面/world/GitHub 事实的唯一读法
     "ghread": 1, "connector_gh": 1, "connector_tripwire": 1,
-    "worldio": 1, "boardhist": 1,
-    "boardsnap": 1, "ghsource": 1, "bookkeep": 1, "facts": 1,
+    "worldio": 1, "schema": 1,  # schema 行/meta/戳/ref 唯一解析（ops#661）
+    "ghsource": 1, "bookkeep": 1,
     "xrepos": 1,
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,
@@ -34,9 +34,9 @@ LAYER = {
     "inbox": 2, "close": 2,  # rules/close.py 关单判据包（ops#639）
     "lease": 2,  # rules/lease.py 租约判读单函数（ops#655）
     "reviewhold": 2,  # rules/reviewhold.py 挂起续审判据（板行 4767）
-    "teamgraph": 2,
+    "teamgraph": 2, "policy": 2,  # rules/policy.py 阈值单点（ops#661）
     # 3 呈现层：只呈现不判读
-    "wakebrief": 3, "teamquery": 3, "patrol": 3,
+    "render": 3, "patrol": 3,  # render 查询/简报呈现合并（ops#661）
     # 4 命令层：只解析与调度
     "team": 4, "doorbell": 4, "worldbuild": 4, "longrun_template": 4,
     "worldrun": 4, "common": 4, "review": 4, "hygiene": 4,
@@ -44,7 +44,7 @@ LAYER = {
 }
 
 # 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边
-# boardsnap->team、ghread->xrepos；R4（ops#612）清最后一条
+# schema->team、ghread->xrepos；R4（ops#612）清最后一条
 # ghread->clerk：verdict/返工/机读行文本解析下沉事实层 facts，
 # ghread 直引 facts、不再动态加载文员命令入口。登记表清零，
 # 新增任一上行边即红。
@@ -53,9 +53,9 @@ KNOWN_VIOLATIONS = set()
 # 同层/向下但语义越界的具名边：构建调呈现、巡查借呈现层判读、
 # 命令入口互调。仅登记+缩表执法（见文件头）：修掉同批删行；
 # 新增同类边本 lint 不拦红，审查时对照 docs 清单登记。
-# worldbuild->wakebrief/metrics_daily 已由 R2 删除（relay 判据
+# worldbuild->render/metrics_daily 已由 R2 删除（relay 判据
 # 下沉 teamlib、攒页呈现时现算、每日页命令层注入）；
-# patrol->teamquery 已由 R5 删除（ops#613）；team->doorbell
+# patrol->render 已由 R5 删除（ops#613）；team->doorbell
 # 已由 R6 删除（ops#614：收件箱判读面下沉判据层 inbox、
 # claimable_pool 归位 teamlib）。语义越界登记表清零。
 KNOWN_SEMANTIC_EDGES = set()
@@ -282,11 +282,11 @@ class LayeringTest(unittest.TestCase):
                              f"{rel} 正本在 muse-ops，本仓不留副本")
 
     def test_presentation_layer_no_judgment(self):
-        # R5（ops#613）：呈现层只呈现不判读——teamquery/wakebrief
+        # R5（ops#613）：呈现层只呈现不判读——render/render
         # 不得定义 findings 判读/巡查冷却，不得自设阈值/src 前缀
         # 常量（只调 teamgraph/teamlib 单点）；patrol 不得 import
-        # teamquery。检测放测试，生产代码不为此加判断（方案§2）。
-        for rel in ("teamquery.py", "wakebrief.py"):
+        # render。检测放测试，生产代码不为此加判断（方案§2）。
+        for rel in ("render.py", "render.py"):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), rel)
             for node in ast.walk(tree):
@@ -304,7 +304,7 @@ class LayeringTest(unittest.TestCase):
                                     ("_SEC", "_SRC_PREFIX")),
                                 f"{rel}:{tgt.id} 阈值/前缀常量应只"
                                 "在判据单点定义")
-        self.assertNotIn(("patrol", "teamquery"), local_imports())
+        self.assertNotIn(("patrol", "render"), local_imports())
 
     def test_semantic_edges_registered(self):
         # 仅缩表执法：登记边消失必须同批删行；新增语义边不拦红。
@@ -322,7 +322,7 @@ class LayeringTest(unittest.TestCase):
         #    （沿革在 git 历史），文件头 docstring 不含旧版条目。
         import re as _re
         lower = {"teamlib", "facts", "derive", "inbox", "execsnap",
-                 "teamgraph", "wakebrief", "teamquery"}
+                 "teamgraph", "render", "render"}
         for rel, ver_name in (("team", "TEAM_VER"),
                               ("doorbell.py", "DOORBELL_VER")):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:

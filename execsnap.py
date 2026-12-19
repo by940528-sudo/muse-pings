@@ -21,8 +21,8 @@ AttributeError 走 degraded（2026-12-16 同日两次）。
 副本。doctor 不走快照（诊断入口，版本环须看原执行目录）。
 
 环境开关：TEAM_EXEC_SNAPSHOT=1 标记快照子进程（防递归）；
-=0 关闭快照（回滚/夹具直跑；派生异常响亮上抛走 degraded，
-无子进程重试兜底）。
+=0 关闭快照（回滚/夹具直跑，派生 degraded 仍有子进程重试
+兜底，见 team.derived_review_inbox）。
 """
 import hashlib
 import os
@@ -38,16 +38,17 @@ import flags  # 开关统一登记入口（ops#645）
 # 执行闭包全集：team 本体＋同目录导入闭包（含惰性导入）。
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
-    "team", "boardactivity.py", "boardhist.py", "boardsnap.py",
+    "team", "boardactivity.py",
     "connector_gh.py", "connector_tripwire.py",
-    "derive.py", "execsnap.py", "facts.py", "flags.py",
+    "derive.py", "execsnap.py", "schema.py", "flags.py",
     "ghclient.py",
     "ghread.py", "inbox.py",
     "rules/__init__.py", "rules/close.py", "rules/predicates.py",
     "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
+    "rules/policy.py",
     "store.py",
-    "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
-    "wakebrief.py")
+    "team_transport.py", "teamgraph.py", "teamlib.py", "render.py",
+    "worldio.py")
 
 # 快照额外件：ghread 惰性载入的 clerk 子件（现无额外件）。
 SNAPSHOT_EXTRA_FILES = ()

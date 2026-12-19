@@ -51,7 +51,7 @@ bai0 45 分钟），不再按 √t 机算自切——√t 只作引擎路由/cla
 team-next-<代号>），本机唯一唤醒源。
 
 每轮到点后在本机克隆目录先跑门铃（无 LLM 脚本段：写心跳、
-fetch world、收件箱比对、空轮判定，快照过期响亮报红不现算），
+fetch world、收件箱比对、空轮判定，快照过期本地现算兜底），
 再跑 team next：
 
     TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<本机 muse-pings 克隆路径> python3 ./doorbell.py --as <代号> --root <本机 muse-pings 克隆路径>

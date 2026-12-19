@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
-"""执行件快照夹具（by940528-sudo/muse-ops#524 板行 3657）。
+"""执行件快照＋派生子进程重试夹具（by940528-sudo/muse-ops#524
+板行 3657）。
 
 验收口径（单据）：模拟 reset 中途换文件（旧 teamlib＋新
-doorbell 引用新函数），在跑进程不混载；正常轮次行为不变。
-快照：入口进程从快照 import，源目录随后被换文件（模拟
-reset）不影响在跑进程已载/惰性载入的代码集；快照拷贝
-中途源变化整份重拷，不漏混载。派生子进程重试兜底已删
-（终稿第 6 条），异常响亮上抛走 degraded。
+doorbell 引用新函数），next 不 degraded 或自动重试成功；正常
+轮次行为不变。本夹具以行为断言覆盖三面：
+A 快照：入口进程从快照 import，源目录随后被换文件（模拟
+  reset）不影响在跑进程已载/惰性载入的代码集；
+  快照拷贝中途源变化整份重拷，不漏混载。
+B 重试：派生收件箱混载签名（直抛 AttributeError 与本地现算
+  degraded 文案两形态）触发子进程以现行文件重算，成功不报
+  degraded；重试失败保留原异常/原 degraded，不冒充成功；
+  非混载异常不重试。
 开关：TEAM_EXEC_SNAPSHOT=0/1 与 doctor 不走快照。
 """
 import importlib.machinery
 import importlib.util
 import os
 import shutil
+import contextlib
+import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -185,6 +193,110 @@ class ReexecMixedLoadTest(unittest.TestCase):
         r = self.run_entry({})
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("old", r.stdout)
+
+
+class DerivedRetryTest(unittest.TestCase):
+    """B 子进程重试：混载签名触发、成功消 degraded、失败
+    不冒充、非混载不重试、防成环。"""
+
+    GOOD = {"mine": [], "pool": [], "suspended": [],
+            "pool_all_refs": set(), "source": "local-derive",
+            "degraded": []}
+
+    def run_derived(self, once, retry, env=None):
+        with mock.patch.object(team, "_derived_review_inbox_once",
+                               once), \
+                mock.patch.object(
+                    team, "_derived_inbox_retry_subprocess",
+                    retry), \
+                mock.patch.dict(os.environ, env or {},
+                                clear=False):
+            if env is None:
+                os.environ.pop("TEAM_DERIVED_RETRY", None)
+            return team.derived_review_inbox("bai10", 1000)
+
+    def test_attribute_error_retries_and_succeeds(self):
+        calls = []
+
+        def once(me, t):
+            raise AttributeError(
+                "module 'teamlib' has no attribute "
+                "'is_broadcast_obligation'")
+
+        def retry(me, t):
+            calls.append((me, t))
+            return dict(self.GOOD)
+
+        got = self.run_derived(once, retry)
+        self.assertEqual(got["degraded"], [])
+        self.assertEqual(calls, [("bai10", 1000)])
+
+    def test_local_derive_degraded_signature_retries(self):
+        bad = dict(self.GOOD, degraded=[
+            "本地现算失败：module 'teamlib' has no attribute "
+            "'obligation_member_counted'"])
+        got = self.run_derived(lambda me, t: dict(bad),
+                               lambda me, t: dict(self.GOOD))
+        self.assertEqual(got["degraded"], [])
+
+    def test_retry_failure_reraises_original(self):
+        def once(me, t):
+            raise AttributeError("has no attribute 'x'")
+
+        with self.assertRaises(AttributeError):
+            self.run_derived(once, lambda me, t: None)
+
+    def test_retry_still_degraded_keeps_original(self):
+        bad = dict(self.GOOD, degraded=[
+            "本地现算失败：module 'teamlib' has no attribute 'x'"])
+        got = self.run_derived(lambda me, t: dict(bad),
+                               lambda me, t: dict(bad))
+        self.assertEqual(got["degraded"], bad["degraded"])
+
+    def test_non_mixload_error_not_retried(self):
+        def once(me, t):
+            raise RuntimeError("network down")
+
+        def retry(me, t):
+            raise AssertionError("非混载异常不许重试")
+
+        with self.assertRaises(RuntimeError):
+            self.run_derived(once, retry)
+
+    def test_retry_child_does_not_retry_again(self):
+        def once(me, t):
+            raise AttributeError("has no attribute 'x'")
+
+        def retry(me, t):
+            raise AssertionError("重试子进程不许再重试")
+
+        with self.assertRaises(AttributeError):
+            self.run_derived(once, retry,
+                             env={"TEAM_DERIVED_RETRY": "1"})
+
+    def test_normal_result_unchanged_no_retry(self):
+        def retry(me, t):
+            raise AssertionError("正常结果不许重试")
+
+        got = self.run_derived(lambda me, t: dict(self.GOOD),
+                               retry)
+        self.assertEqual(got, self.GOOD)
+
+    def test_internal_json_command_wiring(self):
+        got = dict(self.GOOD, pool_all_refs={"ops#524"})
+        out = io.StringIO()
+        with mock.patch.object(team, "_derived_review_inbox_once",
+                               lambda me, t: got), \
+                mock.patch.object(
+                    sys, "argv",
+                    ["team", "_derived-inbox-json",
+                     "--as", "bai10", "--at", "1000"]), \
+                contextlib.redirect_stdout(out):
+            rc = team.bai0()
+        self.assertEqual(rc, 0)
+        doc = json.loads(out.getvalue().strip())
+        self.assertEqual(doc["pool_all_refs"], ["ops#524"])
+        self.assertEqual(doc["degraded"], [])
 
 
 if __name__ == "__main__":

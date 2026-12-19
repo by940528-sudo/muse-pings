@@ -3,7 +3,7 @@
 板行 4250，方案 §3-H）：行为断言（EXP-0011）——core 耗尽/二级
 限流/正常/未核实四态、冲突/红灯/等审/checks 未核实、checks
 读不到不假绿、周用量与 core 余量分行标注、transport 只捕获
-信号事实、ghread 现查形状、teamquery 文本与 dict 同源。
+信号事实、ghread 现查形状、render 文本与 dict 同源。
 用法：python3 clerk/tests/readiness_test.py [-v]"""
 import os
 import sys
@@ -13,7 +13,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
 import ghread  # noqa: E402
 import teamlib  # noqa: E402
-import teamquery  # noqa: E402
+import render  # noqa: E402
 import team_transport as transport  # noqa: E402
 
 NOW = 1797584000
@@ -228,10 +228,10 @@ class FactsAndPresentationTest(unittest.TestCase):
         self.assertIsNone(transport.last_rate_signal())
 
     def test_ready_result_fmt_same_dict(self):
-        res = teamquery.ready_result("pings#229", BASE, CHAIN_OK, NOW)
+        res = render.ready_result("pings#229", BASE, CHAIN_OK, NOW)
         self.assertEqual(res["schema"], teamlib.QUERY_SCHEMA_VER)
         self.assertEqual(res["verdict"]["kind"], "ready")
-        text = "\n".join(teamquery.fmt_ready(res))
+        text = "\n".join(render.fmt_ready(res))
         self.assertIn(res["verdict"]["summary"], text)
         self.assertIn("当前头 abc123", text)
 

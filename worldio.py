@@ -10,7 +10,7 @@
   heartbeats = {代号: {at, used_pct, quota_rem, ...}}（戳解析形状）
 
 三条取数路（设计 §3.2）：
-1. REST 增量：协作仓清单只读 facts.REPO_REGISTRY 单一正本
+1. REST 增量：协作仓清单只读 schema.REPO_REGISTRY 单一正本
    （by940528-sudo/muse-ops#271 收口方向，不在本模块写死仓名，
    新仓登记注册表即自动纳入）。每仓以 updated_at 水位增量拉
    issues 列表（含 PR 条目，state=all），与上一份快照按
@@ -27,7 +27,7 @@
    不算未齐，否则水位被永久压住、每轮重补全部已合 PR。
 2. git 读板与戳：board/（main）与 stamps/（stamps 孤儿分支）
    经 git fetch + ls-tree + cat-file --batch 批量读，零 REST；
-   解析复用 facts.parse_board_checked / parse_stamp 唯一实现。
+   解析复用 schema.parse_board_checked / parse_stamp 唯一实现。
 3. CI 检查事实（by940528-sudo/muse-ops#312 check_green 全量）：
    开放 PR 每轮刷新 check-runs 精确读数（CI 完成不必然 bump PR
    updated_at，增量水位圈不住，故不走变更补取；REST 计量单列
@@ -72,7 +72,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ghread  # noqa: E402  verdict 判读唯一入口（转调 facts）
-import facts  # noqa: E402  仓注册表/板/戳解析唯一正本
+import schema  # noqa: E402  仓注册表/板/戳解析唯一正本
 
 OWNER = "by940528-sudo"
 SNAPSHOT_VERSION = 1
@@ -131,10 +131,10 @@ class RestMeter:
 
 
 def repo_fulls(owner=OWNER):
-    """协作仓全名清单：只派生自 facts.REPO_REGISTRY（单一正本），
+    """协作仓全名清单：只派生自 schema.REPO_REGISTRY（单一正本），
     本模块不写死任何仓名。"""
     return [f"{owner}/{name}" for name, _short, _base
-            in facts.REPO_REGISTRY]
+            in schema.REPO_REGISTRY]
 
 
 # ---------------------------------------------------------------- REST 增量
@@ -148,7 +148,7 @@ def _author(item):
     """作者代号：标题首署名 -> 正文 Agent 行 -> 未知空值。
     禁止回退共享 login（muse-ops#500 裁定四：login 分不出
     成员，回退即把身份未知冒充已知、污染 excluded）。"""
-    return facts.author_identity(item.get("title") or "",
+    return schema.author_identity(item.get("title") or "",
                                    item.get("body") or "")
 
 
@@ -276,10 +276,10 @@ def _identity_fields(text):
     """无署名文本的板行身份候选（板行 4725）：by 已认出返回 (by, None)；否则带全部
     候选 [[row_id, signature]] 供 assemble 同判据反查（引用行在 assemble 跳过，
     不在此预筛——本 PR 审查行判定须读板后才知 kind/ref）。"""
-    by = facts.author_prefix(text) or facts.agent_line(text) or ""
+    by = schema.author_prefix(text) or schema.agent_line(text) or ""
     if by:
         return by, None
-    return by, ([[rid, sig] for rid, sig in facts.identity_candidates(text)] or None)
+    return by, ([[rid, sig] for rid, sig in schema.identity_candidates(text)] or None)
 
 
 def _supplement_pr(meter, pr, degraded):
@@ -785,7 +785,7 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     degraded = []
     if fetch:
         branch = ref.split("/", 1)[1] if "/" in ref else ref
-        rc, _ = run(facts.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
+        rc, _ = run(schema.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
         if rc != 0:
             degraded.append(f"活板 fetch origin {branch} 失败（rc={rc}），"
                             f"按本地 {ref} 读")
@@ -794,7 +794,7 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     for path in sorted(files):
         if not path.endswith(".tsv"):
             continue
-        parsed, bad = facts.parse_board_checked(files[path])
+        parsed, bad = schema.parse_board_checked(files[path])
         rows += parsed
         for line in bad:
             degraded.append(f"活板坏行 {path}: {line[:80]}")
@@ -821,9 +821,9 @@ def read_archived_board_git(repo_root, open_refs, ref="origin/main",
     for path in sorted(files):
         if not path.endswith(".tsv"):
             continue
-        parsed, bad = facts.parse_board_checked(files[path])
+        parsed, bad = schema.parse_board_checked(files[path])
         for r in parsed:
-            if facts.normalize_ref(r.get("ref") or "") in open_refs \
+            if schema.normalize_ref(r.get("ref") or "") in open_refs \
                     or r.get("id") in extra_ids:
                 rows.append(r)
         for line in bad:
@@ -840,7 +840,7 @@ def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
     degraded = []
     if fetch:
         branch = ref.split("/", 1)[1] if "/" in ref else ref
-        rc, _ = run(facts.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
+        rc, _ = run(schema.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
         if rc != 0:
             degraded.append(f"戳 fetch origin {branch} 失败（rc={rc}），"
                             f"按本地 {ref} 读")
@@ -850,7 +850,7 @@ def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
         if not path.endswith(".txt"):
             continue
         member = os.path.basename(path)[:-len(".txt")]
-        st = facts.parse_stamp(files[path])
+        st = schema.parse_stamp(files[path])
         if st is None:
             degraded.append(f"戳文件 {path} 解析不出戳")
             continue
@@ -890,7 +890,7 @@ def _candidate_ids(entry, cand_key, legacy_key):
 
 def _resolve_identity_entry(entry, by_key, cand_key, legacy_key, rows, pr_ref,
                             label, tail, degraded, pr_label):
-    """assemble 板行候选反查（板行 4725）：判据单点 facts.resolve_board_candidates
+    """assemble 板行候选反查（板行 4725）：判据单点 schema.resolve_board_candidates
     （署名语境或本 PR 审查行，引用行跳过）。认出写 by 并清线索；合格候选查不到保留
     线索下轮重试＋degraded；只有引用行则身份未知 degraded 后清线索（不误认 owner）。"""
     cands = entry.get(cand_key)
@@ -898,7 +898,7 @@ def _resolve_identity_entry(entry, by_key, cand_key, legacy_key, rows, pr_ref,
         cands = [entry[legacy_key]]
     if entry.get(by_key) or not cands:
         entry.pop(cand_key, None); entry.pop(legacy_key, None); return
-    owner, pending = facts.resolve_board_candidates(cands, rows, pr_ref)
+    owner, pending = schema.resolve_board_candidates(cands, rows, pr_ref)
     if owner:
         entry[by_key] = owner
         entry.pop(cand_key, None); entry.pop(legacy_key, None)
@@ -926,7 +926,7 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
         board, deg = read_board_git(repo_root, fetch=git_fetch)
         degraded += deg
         # 归档子集（板行 4456）：open 单名下归档行供 derive待关判读；另带身份线索行号（板行 4682）供下方反查，已关单其余归档行不进快照，claim 面现查归档全集。
-        open_refs = { facts.normalize_ref(
+        open_refs = { schema.normalize_ref(
                 f"{i.get('repo')}#{i.get('number')}")
             for i in got["facts"].get("issues") or []
             if i.get("state") == "open"}
@@ -949,9 +949,9 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
         degraded.append("未给 repo_root：板/戳未读（git 面跳过）")
     # verdict 板行候选反查 owner 补齐 by（muse-ops#500 裁定四第三顺位）：反查面活板＋归档行并集（板行 4682，审查行合入后归档）；只认署名语境/本 PR 审查行，引用裁定/
     # 实施行不作线索（板行 4725，实证 pings#209）；合格候选查不到保持未知出声且保留线索下轮重试。
-    id_rows = facts.identity_rows(board, board_archived)
+    id_rows = schema.identity_rows(board, board_archived)
     for pr in (got["facts"].get("prs") or []):
-        pr_ref = facts.make_ref(pr.get("repo") or "",
+        pr_ref = schema.make_ref(pr.get("repo") or "",
                                 pr.get("number") or 0)
         pr_label = f"{pr.get('repo')}#{pr.get('number')}"
         # 评论信号三面（verdict/返工回执 ops#600/挂起续审板行 4767）板行候选同口径反查，表驱动不各写一份。
@@ -976,9 +976,9 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
             "degraded": degraded, "rest": got["rest"]}
     snap["content_hash"] = content_hash(snap)
     # 新鲜度三元组与快照标识随快照发布（ops#589）：消费方 （门铃/next）以同一标识判同快照，不各拼时刻。
-    snap["freshness"] = facts.freshness(
-        now, "world", now, facts.WORLD_FRESH_SEC)
-    snap["snapshot_id"] = facts.snapshot_id(
+    snap["freshness"] = schema.freshness(
+        now, "world", now, schema.WORLD_FRESH_SEC)
+    snap["snapshot_id"] = schema.snapshot_id(
         "world", now, snap["content_hash"])
     return snap
 

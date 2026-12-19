@@ -6,7 +6,7 @@ decider 可认、当事人仍回避）、team claim 板行号路径（bai0 本�
 专属行不受池行硬拦）、pool_split 呈现分段、add --decider 校验与行
 形状、reap 专属行不走到期默认、derive 板行/合同 decide 定向 decider
 本人收件箱不进他人池、合同 decider=bai0 relay 不被无 decider 的存量
-活行抑制（3485 型）、doorbell claimable_pool 与 wakebrief bai0 段。
+活行抑制（3485 型）、doorbell claimable_pool 与 render bai0 段。
 纯函数＋mock commit，不碰网络。
 用法：python3 clerk/tests/decide_decider_gate_test.py [-v]
 """
@@ -28,7 +28,7 @@ import doorbell  # noqa: E402
 import teamlib  # noqa: E402
 sys.path.insert(0, HERE)
 from reap_helper import reap  # noqa: E402
-import wakebrief  # noqa: E402
+import render  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod_a5", os.path.join(ROOT, "team"))
@@ -325,9 +325,9 @@ class PresentationFilterTest(unittest.TestCase):
         self.assertEqual(
             len(teamlib.claimable_pool([plain], "bai8", T)), 1)
 
-    def test_wakebrief_bai0_decider_segment(self):
+    def test_render_brief_bai0_decider_segment(self):
         ob = {**self.OB, "evidence": "裁 X", "origin": ""}
-        lines = wakebrief.render_wake_brief(
+        lines = render.render_wake_brief(
             "bai0", rows=[], inbox=[], pool=[ob], now=T)
         text = "\n".join(lines)
         self.assertIn("decider=bai0 专属行", text)

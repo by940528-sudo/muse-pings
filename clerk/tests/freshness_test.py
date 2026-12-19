@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import doorbell  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import teamlib  # noqa: E402
-import wakebrief  # noqa: E402
+import render  # noqa: E402
 
 NOW = 1_800_000_000
 UNDER = {"used_pct": "10", "quota_rem": "4000",
@@ -120,9 +120,12 @@ class DoorbellStaleSnapshotTest(unittest.TestCase):
         self.files[("world", "inbox/pool.json")] = json.dumps(
             {"obligations": []})
 
+        def boom(root, member, prev, now, transport=None):
+            raise RuntimeError("REST down")
+
         s = doorbell.run(
             "bai6", root=self.tmp.name, state_dir=self.state, now=NOW,
-            transport=FakeTransport(),
+            transport=FakeTransport(), derive_fn=boom,
             report_fn=lambda now, transport=None: dict(UNDER),
             fetch_fn=lambda root, branches: [])
         self.assertIsNone(s["empty_round"])       # 未知，非空轮
@@ -157,7 +160,7 @@ class WakebriefFreshnessTest(unittest.TestCase):
             [{"kind": "work", "pool": True, "board_id": 7,
               "target": {"type": "board", "ref": "ops#1"},
               "evidence": "事项甲"}], fr, "world@x")[0]
-        lines = wakebrief.render_wake_brief(
+        lines = render.render_wake_brief(
             "bai2", rows=[], pool=[ob], now=NOW, freshness=fr)
         joined = "\n".join(lines)
         self.assertIn("池里可认领", joined)

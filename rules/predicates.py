@@ -15,15 +15,17 @@ from datetime import datetime
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
-import facts  # noqa: E402
+import schema  # noqa: E402
+from rules import policy  # noqa: E402 阈值单点（ops#661）
 import teamlib  # noqa: E402
-from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
+from schema import (  # noqa: E402  文本事实解析单点（ops#612 R4）
     clean_body, find_command, has_command, parse_machine_line,
     parse_rework_done, parse_signer, parse_verdict, _INLINE_CODE_RE,
 )
 import bookkeep  # noqa: E402
 import ghsource  # noqa: E402
 import xrepos  # noqa: E402
+from rules.policy import SCAN_CYCLE_SEC, TRANSFER_TTL_SEC, SLASH_SCAN_WINDOW_SEC  # noqa: E402 阈值单点（ops#661）
 
 
 PREFIX = "[clerk]"
@@ -35,7 +37,6 @@ JST = teamlib.JST
 MECH_RE = re.compile(r"关闭条件\s*[:：]\s*机械|auto-close\s*:\s*yes", re.I)
 
 
-T1_SEC = teamlib.T1_SEC  # 戳新鲜判据（teamlib 常量，唯一正本）
 
 
 
@@ -333,7 +334,6 @@ def parse_ask_row(row):
             "src": row.get("src") or ""}
 
 
-SCAN_CYCLE_SEC = teamlib.SCAN_CYCLE_SEC  # 定时扫描周期；/ask 两轮无应答 = 已问行龄 >= 2 个周期
 
 
 # 静默行判定单点 teamlib.is_silence_row（ops#611 R3）：kind=silence
@@ -382,7 +382,7 @@ def _silence_threshold(st, name=None):
     if name in teamlib.AUTO_ASSIGN_EXCLUDED:
         # bai0 恒 45 分钟：静默阈值放宽 ≥2 小时
         # （by940528-sudo/muse-ops#361），漏一轮不误判缺席。
-        return 2 * teamlib.T1_SEC, "阈值 120 分钟（≥2 小时）＝bai0 恒 45 分钟放宽（ops#309/#361）"
+        return 2 * policy.T1_SEC, "阈值 120 分钟（≥2 小时）＝bai0 恒 45 分钟放宽（ops#309/#361）"
     interval = teamlib.stamp_expected_interval_min(name, st)
     thr_min = interval + SILENCE_GRACE_MIN
     return thr_min * 60, (f"阈值 {thr_min} 分钟＝期望间隔 {interval} 分钟"
@@ -420,7 +420,6 @@ def _branch_pushed_from_xrepo(ev):
 TRANSFER_DIR = "transfer"
 
 
-TRANSFER_TTL_SEC = 48 * 3600  # 暂存时限：文件名时间戳 +48 小时过期
 
 
 TRANSFER_KEEP = ("README.md",)  # 永不清
@@ -448,7 +447,6 @@ def parse_transfer_name(name):
             "placed": placed, "slug": m.group(4)}
 
 
-SLASH_SCAN_WINDOW_SEC = 3 * 3600  # 斜杠命令轮询扫描回看窗（见下）
 
 
 def _comment_epoch(c):

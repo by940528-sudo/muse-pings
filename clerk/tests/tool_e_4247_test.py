@@ -11,7 +11,7 @@ import unittest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 sys.path.insert(0, ROOT)
-import wakebrief  # noqa: E402
+import render  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod_tool_e", os.path.join(ROOT, "team"))
@@ -39,7 +39,7 @@ def doing_row(**kw):
 class HandoffPackTest(unittest.TestCase):
     def pack(self, row=None, **kw):
         kw.setdefault("actions", ["推分支 work/bai12/tool-e-handoff"])
-        return wakebrief.handoff_pack(
+        return render.handoff_pack(
             row or doing_row(), "bai12", "bai12-20261218-1730",
             packed_at=NOW, **kw)
 
@@ -58,7 +58,7 @@ class HandoffPackTest(unittest.TestCase):
             "https://github.com/by940528-sudo/muse-ops/issues/593")
         self.assertEqual(p["session"], "bai12-20261218-1730")
         self.assertEqual(p["packed_by"], "bai12")
-        text = "\n".join(wakebrief.fmt_handoff(p))
+        text = "\n".join(render.fmt_handoff(p))
         for frag in ("owner=bai12", "gen=2", "state=doing",
                      "holder=bai12/bai12-20261218-1730",
                      "lease_until=1797586382",
@@ -67,9 +67,9 @@ class HandoffPackTest(unittest.TestCase):
 
     def test_title_never_in_pack(self):
         p = self.pack(tried=["已试 git fetch 读回"],
-                      files=["team", "wakebrief.py"])
+                      files=["team", "render.py"])
         self.assertNotIn(TITLE, str(p))
-        self.assertNotIn(TITLE, "\n".join(wakebrief.fmt_handoff(p)))
+        self.assertNotIn(TITLE, "\n".join(render.fmt_handoff(p)))
         self.assertTrue(p["title_excluded"])
 
     def test_no_token_shapes_in_pack(self):
@@ -83,12 +83,12 @@ class HandoffPackTest(unittest.TestCase):
                    "-----BEGIN RSA PRIVATE KEY-----"]
         p = self.pack(actions=["动作含 " + s for s in secrets],
                       tried=["已试 " + secrets[0]])
-        blob = str(p) + "\n".join(wakebrief.fmt_handoff(p))
+        blob = str(p) + "\n".join(render.fmt_handoff(p))
         for s in secrets:
             self.assertNotIn(s, blob)
-        self.assertIsNone(wakebrief.TOKEN_SHAPE_RE.search(blob))
+        self.assertIsNone(render.TOKEN_SHAPE_RE.search(blob))
         self.assertEqual(p["redactions"], len(secrets) + 1)
-        self.assertIn(wakebrief.REDACTED, blob)
+        self.assertIn(render.REDACTED, blob)
 
     def test_commit_sha_not_redacted(self):
         sha = "0170ed717ab2705a3312124056afc8e0cbad191b"
@@ -98,24 +98,24 @@ class HandoffPackTest(unittest.TestCase):
 
     def test_empty_actions_fail_fast(self):
         with self.assertRaises(ValueError):
-            wakebrief.handoff_pack(doing_row(), "bai12", "s", [],
+            render.handoff_pack(doing_row(), "bai12", "s", [],
                                    packed_at=NOW)
         with self.assertRaises(ValueError):
-            wakebrief.handoff_pack(doing_row(), "bai12", "s", ["  "],
+            render.handoff_pack(doing_row(), "bai12", "s", ["  "],
                                    packed_at=NOW)
 
     def test_unparseable_ref_presented_raw(self):
         p = self.pack(row=doing_row(ref="外仓#9"))
         self.assertEqual(p["row"]["ref_full"], "外仓#9")
         self.assertEqual(p["row"]["ref_url"], "")
-        self.assertIn("未归一", "\n".join(wakebrief.fmt_handoff(p)))
+        self.assertIn("未归一", "\n".join(render.fmt_handoff(p)))
 
     def test_archived_row_marked(self):
-        p = wakebrief.handoff_pack(doing_row(state="done"), "bai12",
+        p = render.handoff_pack(doing_row(state="done"), "bai12",
                                    "s", ["动作"], packed_at=NOW,
                                    archived=True)
         self.assertTrue(p["row"]["archived"])
-        self.assertIn("已归档", "\n".join(wakebrief.fmt_handoff(p)))
+        self.assertIn("已归档", "\n".join(render.fmt_handoff(p)))
 
 
 class HandoffCliTest(unittest.TestCase):
