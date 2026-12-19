@@ -2010,12 +2010,10 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
             f"add refused: --excluded 含非法代号 {bad_ex}"
             "（须 bai+数字），未落行")
     if kind and kind not in teamlib.ROW_KINDS:
-        raise BusinessError(
-            f"add refused: kind 非法：{kind!r}"
-            f"（须为 {'/'.join(teamlib.ROW_KINDS)}），未落行")
-    # 审查行 ref 与标题 PR 号一致性守卫（板行 3611）：不一致落行前
-    # 硬拒明示两处号码，判据走 teamlib.review_ref_title_mismatch
-    # 唯一正本；kind 空但标题呈审查行形态同受守卫。
+        raise BusinessError(f"add refused: kind 非法：{kind!r}（须为 {'/'.join(teamlib.ROW_KINDS)}），未落行")
+    if (ref or "").strip() and teamlib.parse_ref(ref) is None:  # 板行 4908 裁定二：非空 ref 认不出硬拒、垃圾不进板；认得出者下方存归一值，空 ref 仍许
+        raise BusinessError(f"add refused: --ref {ref!r} 认不出（须仓短名#号形态，如 ops#286；完整 URL/仓全名/全称可认并归一落行），未落行")
+    # 审查行 ref 与标题 PR 号一致性守卫（板行 3611）：不一致落行前硬拒明示两处号码，判据走 teamlib.review_ref_title_mismatch 唯一正本；kind 空但标题呈审查行形态同受守卫。
     _rr_err = teamlib.review_ref_title_mismatch(kind, ref, title)
     if _rr_err:
         raise BusinessError(f"add refused: {_rr_err}，未落行")
