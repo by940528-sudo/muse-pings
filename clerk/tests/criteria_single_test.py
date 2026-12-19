@@ -51,6 +51,8 @@ SINGLE_POINTS = {
     "find_command": "facts.py",
     "parse_verdict": "facts.py",
     "parse_rework_done": "facts.py",
+    "parse_suspended_review": "facts.py",
+    "suspended_review_signal": "rules/reviewhold.py",
     "parse_machine_line": "facts.py",
     "parse_signer": "facts.py",
     "parse_block_line": "facts.py",
