@@ -55,6 +55,7 @@ import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
+import archiveio  # noqa: E402 归档分支读法/分流（ops#658）
 import store  # noqa: E402 写板单点（CAS/重试/三后端）
 import teamlib  # noqa: E402
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
@@ -77,8 +78,7 @@ def grade_round(result):
     if not failed:
         return 0
     done_ok = sum(len(result.get(k) or []) for k in
-                  ("written", "closed", "commented", "comment_skipped",
-                   "patched", "deleted"))
+                  ("written", "closed", "commented", "comment_skipped", "patched", "deleted"))
     if done_ok == 0:
         return 1
     auth = sum(1 for _key, st in (result.get("failed_detail") or [])
@@ -150,8 +150,7 @@ def snapshot_shas(board_dir, prefix="board"):
             continue
         with open(os.path.join(board_dir, name), "rb") as f:
             data = f.read()
-        out[f"{prefix}/{name}"] = hashlib.sha1(
-            b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+        out[f"{prefix}/{name}"] = hashlib.sha1( b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
     return out
 
 
@@ -172,8 +171,7 @@ def _merge_meta_delta(base_meta, target_meta, fresh_meta):
     return teamlib.fmt_meta(merged)
 
 
-def _done_meta(existing_meta, action, now, base_meta=None,
-               preserve_done=False):
+def _done_meta(existing_meta, action, now, base_meta=None, preserve_done=False):
     """文员销行 meta 单点留痕（板行 2671）：一切 row-done 落盘
     必记 done_by/done_at/done_reason（理由取动作 text，缺时退
     draft/kind），不许无理由销账——此前 text 只进日志、meta 无
@@ -189,8 +187,7 @@ def _done_meta(existing_meta, action, now, base_meta=None,
         if base_meta is None:
             meta.update(teamlib.parse_meta(upd["meta"]))
         else:
-            meta = teamlib.parse_meta(_merge_meta_delta(
-                base_meta, upd["meta"], existing_meta))
+            meta = teamlib.parse_meta(_merge_meta_delta( base_meta, upd["meta"], existing_meta))
     draft = action.get("draft")
     if draft:
         note = " ".join(str(draft).split())
@@ -224,8 +221,7 @@ class ActionApplier:
     测试 FakeBackend）；issue 侧经 issues
     后端（缺省同 store 后端，live 时为 RestBackend 凭据分离）。"""
 
-    def __init__(self, store_, issues=None, repo=REPO,
-                 board_dir_name="board",
+    def __init__(self, store_, issues=None, repo=REPO, board_dir_name="board",
                  archive_dir_name="board-archive"):
         self.store = store_
         self.issues = issues if issues is not None else store_.backend
@@ -235,14 +231,19 @@ class ActionApplier:
         self.archived_ids = set()  # 调用方填：归档 id 集合，新 id 不复用
         self.simulate_file_deletes = False  # 影子模式置 True：delete_file 只记账不真删
 
-    def _read_current(self, path):
+    @property
+    def _archive_branch(self):
+        # 真归档副本落 archive 分支；夹具目录名落 main 同名目录。
+        return "archive" if self.archive_dir_name == "board-archive" else "main"
+
+    def _read_current(self, path, branch=None):
         """重读仓内当前行文件 -> (row, sha)；后端无 get_contents、
         读失败或内容解析不出恰一行时返回 (None, None)，调用方
         据此放弃重试（不拿旧 sha 硬写、不无 sha 覆盖）。"""
         if getattr(self.store.backend, "get_contents", None) is None:
             return None, None
         try:
-            status, text, sha = self.store.read(path)
+            status, text, sha = self.store.read(path, branch=branch)
         except Exception:
             return None, None
         if status != 200 or not text:
@@ -265,26 +266,36 @@ class ActionApplier:
                 state["first"] = False
                 cand = dict(row)
                 mutate(cand)
-                return [store.Write(
-                    f"{self.board_dir_name}/{row['id']}.tsv",
+                return [store.Write( f"{self.board_dir_name}/{row['id']}.tsv",
                     teamlib.dump_row(cand), expect_sha)], cand
-            fresh, fresh_sha = self._read_current(
-                f"{self.board_dir_name}/{row['id']}.tsv")
+            fresh, fresh_sha = self._read_current( f"{self.board_dir_name}/{row['id']}.tsv")
             if fresh is None or fresh.get("id") != row["id"] \
                     or not fresh_sha:
-                raise store.WriteError(CONFLICT_STATUS,
-                                       "reread-failed", str(row["id"]))
+                raise store.WriteError(CONFLICT_STATUS, "reread-failed", str(row["id"]))
             mutate(fresh)
-            return [store.Write(
-                f"{self.board_dir_name}/{row['id']}.tsv",
+            return [store.Write( f"{self.board_dir_name}/{row['id']}.tsv",
                 teamlib.dump_row(fresh), fresh_sha)], fresh
 
         try:
-            final = self.store.transact(plan, message, retries=2,
-                                        on_retry=lambda *a: None)
+            final = self.store.transact(plan, message, retries=2, on_retry=lambda *a: None)
             return 201, final
         except store.WriteError as e:
             return e.status, None
+
+    def _cleanup_archive_copies(self, copy_ids, msg, failed_detail):
+        """清先写副本，不留活行与副本并存（读不到行由调用方
+        排除：可能已被并发归档，副本是唯一件）。"""
+        copy_ids = list(dict.fromkeys(copy_ids))
+        if not copy_ids:
+            return
+        entries = [(f"{self.archive_dir_name}/{i}.tsv", None)
+                   for i in copy_ids]  # 删除条目
+        try:
+            self.store.publish(lambda: (entries, {}, []), msg, branch=self._archive_branch,
+                               retries=2, on_retry=lambda *a: None)
+        except store.WriteError:
+            failed_detail.extend((i, "archive-copy-cleanup-failed")
+                                 for i in copy_ids)
 
     def _archive_batch(self, batch_rows, shas):
         """整批归档（板行 3354）：经 store.publish 整批一次落盘，
@@ -302,32 +313,29 @@ class ActionApplier:
                 pending.append((r, sha))
         if not pending:
             return [], failed_detail
-        state = {"pending": pending, "first": True}
+        state = {"pending": pending, "first": True, "stale": [], "unreadable": []}
 
         def plan():
             if not state["first"]:
                 retry = []
                 for r, _sha in state["pending"]:
-                    fresh, fresh_sha = self._read_current(
-                        f"{self.board_dir_name}/{r['id']}.tsv")
+                    fresh, fresh_sha = self._read_current( f"{self.board_dir_name}/{r['id']}.tsv")
                     if (fresh is None or fresh.get("id") != r["id"]
                             or not fresh_sha):
-                        failed_detail.append(
-                            (r["id"], "archive-reread-failed"))
+                        state["unreadable"].append(r["id"])
+                        failed_detail.append( (r["id"], "archive-reread-failed"))
                     elif fresh.get("state") != "done":
-                        failed_detail.append(
-                            (r["id"], "archive-no-longer-done"))
+                        state["stale"].append(r["id"])
+                        failed_detail.append( (r["id"], "archive-no-longer-done"))
                     else:
                         retry.append((fresh, fresh_sha))
                 state["pending"] = retry
                 if not retry:
-                    raise store.WriteError(CONFLICT_STATUS,
-                                           "archive-none-retryable")
+                    raise store.WriteError(CONFLICT_STATUS, "archive-none-retryable")
             state["first"] = False
             entries, expect = [], {}
             for r, sha in state["pending"]:
-                entries.append((f"{self.archive_dir_name}/{r['id']}.tsv",
-                                teamlib.dump_row(r)))
+                entries.append((f"{self.archive_dir_name}/{r['id']}.tsv", teamlib.dump_row(r)))
                 board_path = f"{self.board_dir_name}/{r['id']}.tsv"
                 entries.append((board_path, None))
                 expect[board_path] = sha
@@ -337,16 +345,49 @@ class ActionApplier:
         ids = [r["id"] for r, _sha in pending]
         msg = (f"{COMMIT_PREFIX} archive batch {len(ids)} rows\n\n"
                + " ".join(f"#{i}" for i in ids))
+        # 两段落盘（ops#658）：副本先落 archive、删除再落
+        # main（expect 核对在 main 段）；plan 每段重算，main
+        # 段撞冲突重放重读行，副本同内容重写无害。
+        def split_plan(want_arch):
+            def _plan():
+                entries, expect, ok = plan()
+                arch, board = archiveio.archive_batch_split( entries, self.archive_dir_name)
+                return ((arch, {}, ok) if want_arch
+                        else (board, expect, ok))
+            return _plan
+
+        def cleanup_stale():
+            self._cleanup_archive_copies(state["stale"], msg, failed_detail)
+
+        stage = "archive"
         try:
-            ok_ids = self.store.publish(plan, msg, branch="main",
-                                        retries=2,
-                                        on_retry=lambda *a: None)
-            return ok_ids, failed_detail
+            self.store.publish(split_plan(True), msg, branch=self._archive_branch,
+                               retries=2, on_retry=lambda *a: None)
+            stage = "board"
+            state["first"] = True
+            ok_ids = self.store.publish(split_plan(False), msg, branch="main",
+                                        retries=2, on_retry=lambda *a: None)
         except store.WriteError as e:
             done_ids = {rid for rid, _st in failed_detail}
-            failed_detail.extend(
-                (i, e.status) for i in ids if i not in done_ids)
+            failed_detail.extend( (i, e.status) for i in ids if i not in done_ids)
+            if stage == "board":  # 副本已落、删除失败：全清
+                self._cleanup_archive_copies( (i for i in ids if i not in
+                     set(state["unreadable"])), msg, failed_detail)
+            else:
+                cleanup_stale()
             return [], failed_detail
+        # 删除已落地：终同步失败只出声，不报全批失败。
+        sync = [(f"{self.archive_dir_name}/{r['id']}.tsv",
+                 teamlib.dump_row(r)) for r, _s in state["pending"]]
+        try:
+            self.store.publish(lambda: (sync, {}, ok_ids), msg,
+                               branch=self._archive_branch,
+                               retries=2, on_retry=lambda *a: None)
+        except store.WriteError:
+            failed_detail.extend((i, "archive-copy-sync-failed")
+                                 for i in ok_ids)
+        cleanup_stale()
+        return ok_ids, failed_detail
 
     def _archive_one(self, row, shas):
         """逐行归档回退（后端无 batch_write 时，板行 3354 同
@@ -361,7 +402,8 @@ class ActionApplier:
             return False, "archive-no-snapshot-sha"
         if getattr(self.store.backend, "delete_contents", None) is None:
             return False, "no-delete-backend"
-        state = {"cur": row, "cur_sha": shas[board_path], "first": True}
+        state = {"cur": row, "cur_sha": shas[board_path],
+                 "first": True, "copy_present": False}
 
         def plan():
             if not state["first"]:
@@ -376,12 +418,16 @@ class ActionApplier:
                 state["cur"], state["cur_sha"] = fresh, fresh_sha
             state["first"] = False
             content = teamlib.dump_row(state["cur"])
-            old, archive_sha = self._read_current(archive_path)
+            old, archive_sha = self._read_current(
+                archive_path, branch=self._archive_branch)
             writes = []
-            if not (old is not None
-                    and teamlib.dump_row(old) == content):
-                writes.append(store.Write(archive_path, content,
-                                          archive_sha))
+            if old is not None and teamlib.dump_row(old) == content:
+                state["copy_present"] = True
+            else:
+                writes.append(store.Write(
+                    archive_path, content, archive_sha,
+                    branch=self._archive_branch, on_success=lambda:
+                    state.update(copy_present=True)))
             writes.append(store.Write(board_path, None,
                                       state["cur_sha"]))
             return writes, None
@@ -392,8 +438,19 @@ class ActionApplier:
                 retries=2, on_retry=lambda *a: None)
             return True, None
         except store.WriteError as e:
-            if e.detail in ("archive-reread-failed",
-                            "archive-no-longer-done"):
+            if e.detail == "archive-reread-failed":
+                return False, e.detail  # 可能已并发归档，副本不清
+            # 副本已先写而删原件失败/行已重开：清副本。
+            _o, copy_sha = self._read_current(
+                archive_path, branch=self._archive_branch)
+            if copy_sha and state["copy_present"]:
+                ok, _st, _detail = self.store.attempt_write(
+                    store.Write(archive_path, None, copy_sha,
+                                branch=self._archive_branch),
+                    f"{COMMIT_PREFIX} archive #{row['id']} cleanup")
+                if not ok:
+                    return False, "archive-copy-cleanup-failed"
+            if e.detail == "archive-no-longer-done":
                 return False, e.detail
             return False, e.status
 
@@ -636,7 +693,8 @@ class ActionApplier:
                         ctx.written.append(r["id"])
                         ctx.archived.append(r["id"])
                 for rid, st in batch_failed:
-                    ctx.failed.append(rid)
+                    if rid not in ok_set:
+                        ctx.failed.append(rid)
                     ctx.failed_detail.append((rid, st))
             return
         row = ctx.by_id.get(a["archive"])

@@ -18,10 +18,13 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
 
 ## 去哪找
 
-- 活板：`board/<id>.tsv`（一行一文件）；归档行在 `board-archive/`；
-  存活戳在孤儿分支 `stamps`。
-- 工具：`team`、`teamlib.py`、`team_transport.py`、`store.py`
-  （board/stamps/world/archive 唯一写路径）、`clerk/`、`doorbell.py`；克隆本仓即得，版本只从这里更新，
+- 活板：`board/<id>.tsv`（一行一文件）；归档行在孤儿分支
+  `archive` 的 `board-archive/<id>.tsv`（不在 main 上，
+  by940528-sudo/muse-ops#658）；存活戳在孤儿分支 `stamps`。
+- 工具：`team`、`teamlib.py`、`gh/`（GitHub 读单点与 Facts
+  读模型：传输/实体/增量同步/跨仓快照/整仓读，ops#649）、
+  `store.py`（board/stamps/world/archive 唯一写路径）、
+  `clerk/`、`doorbell.py`；克隆本仓即得，版本只从这里更新，
   当前版号见 `team` 的 `TEAM_VER`，沿革看 git 历史。
 - 度量：`tools/`（`metrics_daily.py`、`stats_extract.py`、
   `reconcile.py`，不进运行时分层）；大快照与一次性报告在

@@ -72,6 +72,21 @@ class ExtractTest(unittest.TestCase):
         self.assertEqual(evs[1]["to"]["owner"], "bai1")
         self.assertTrue(all(e["row_id"] == 7 for e in evs))
 
+    def test_archive_migration_no_double_count(self):
+        # main 删归档副本＋同内容归档行重现（迁移/同步形态）
+        # 都不是行转移，archived 只计最初一次。
+        os.remove(os.path.join(self.dir, "board-archive", "7.tsv"))
+        self.git("add", "-A")
+        env = {"GIT_AUTHOR_DATE": f"@{E[4]} +0000",
+               "GIT_COMMITTER_DATE": f"@{E[4]} +0000"}
+        self.git("commit", "-q", "-m", "del-archive", env_extra=env)
+        self._put("board-archive/7.tsv",
+                  row(state="done", owner="bai1", gen=2), E[4] + 500,
+                  add_path="-A")
+        evs = list(stats_extract.extract(self.dir))
+        self.assertEqual([e["category"] for e in evs],
+                         ["created", "claimed", "done", "archived"])
+
     def test_since_filter(self):
         evs = list(stats_extract.extract(self.dir, since=E[2]))
         self.assertEqual([e["category"] for e in evs], ["done", "archived"])

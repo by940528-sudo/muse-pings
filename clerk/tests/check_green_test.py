@@ -17,6 +17,7 @@ sys.path.insert(0, ROOT)
 import derive as D  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import worldbuild  # noqa: E402
+import gh
 import worldio  # noqa: E402
 
 NOW = 1_800_000_000
@@ -133,7 +134,7 @@ class WorldioChecksTest(unittest.TestCase):
                 "completed_at": "2026-12-13T01:05:00Z",
                 "html_url": "https://example.invalid/c"}]}
         p = pr()
-        worldio._fetch_checks(worldio.RestMeter(api_ok), p)
+        gh.sync._fetch_checks(gh.RestMeter(api_ok), p)
         self.assertEqual(p["checks"][0]["conclusion"], "failure")
         # id 保留供同名多跑判先后（板行 2063/2094）
         self.assertEqual(p["checks"][0]["id"], 42)
@@ -143,27 +144,27 @@ class WorldioChecksTest(unittest.TestCase):
         def api_403(method, repo, path):
             return 403, {"message": "no checks permission"}
         p = pr()
-        worldio._fetch_checks(worldio.RestMeter(api_403), p)
+        gh.sync._fetch_checks(gh.RestMeter(api_403), p)
         self.assertIsNone(p["checks"])
         self.assertEqual(p["checks_error"], "403")
 
     def test_writeback_three_forms_merge(self):
         entries = []
-        entries += worldio._writeback_entries(
+        entries += gh.sync._writeback_entries(
             REPO, "world/ci/lint.json",
             {"check": "lint", "entries": [
                 {"pr": 1, "head_sha": "abc1234def", "ok": True,
                  "at": "2026-12-13T01:00:00Z"}]})
-        entries += worldio._writeback_entries(
+        entries += gh.sync._writeback_entries(
             REPO, "world/ci/spec-consistency.json",
             {"ok": False, "checked_at": "2026-12-13T02:00:00Z",
              "source": {"sha": "abc1234def", "ref": "refs/heads/main"}})
-        entries += worldio._writeback_entries(
+        entries += gh.sync._writeback_entries(
             REPO, "world/ci/other.json",
             {"pr": 2, "head_sha": "zzz", "conclusion": "success"})
         prs = {(REPO, 1): pr(checks=None, checks_error="403"),
                (REPO, 2): pr(2, head_sha="yyy", checks=[])}
-        worldio._merge_writeback(prs, entries)
+        gh.sync._merge_writeback(prs, entries)
         names = {c["name"]: c["conclusion"]
                  for c in prs[(REPO, 1)]["checks"]}
         self.assertEqual(names, {"lint": "success",
@@ -178,7 +179,7 @@ class WorldioChecksTest(unittest.TestCase):
             {"prs": [prs[(REPO, 2)]]}, NOW)["value"], True)
         # 精确读数同名优先，写回不覆盖
         prs[(REPO, 1)]["checks"] = [check(conclusion="failure")]
-        worldio._merge_writeback(prs, entries)
+        gh.sync._merge_writeback(prs, entries)
         lint = [c for c in prs[(REPO, 1)]["checks"]
                 if c["name"] == "lint"]
         self.assertEqual(len(lint), 1)
@@ -187,14 +188,14 @@ class WorldioChecksTest(unittest.TestCase):
     def test_writeback_headless_not_current_head(self):
         # 无头写回按 pr 号挂载只作证据（事实面）；判读面 CI
         # 已下架，不再据此挂合并门。
-        entries = worldio._writeback_entries(
+        entries = gh.sync._writeback_entries(
             REPO, "world/ci/lint.json",
             {"check": "lint", "entries": [
                 {"pr": 1, "ok": True, "at": "2026-12-13T01:00:00Z"}]})
         self.assertEqual(entries[0]["head_sha"], "")
         prs = {(REPO, 1): pr(checks=None, checks_error="403",
                               mergeable="clean")}
-        worldio._merge_writeback(prs, entries)
+        gh.sync._merge_writeback(prs, entries)
         p = prs[(REPO, 1)]
         self.assertEqual(p["checks"][0]["head_sha"], "")
         self.assertIs(D.eval_predicate(
@@ -205,8 +206,8 @@ class WorldioChecksTest(unittest.TestCase):
         def api_404(method, repo, path):
             return 404, {"message": "not found"}
         deg = []
-        self.assertEqual(worldio._fetch_writeback(
-            worldio.RestMeter(api_404), REPO, deg), [])
+        self.assertEqual(gh.sync._fetch_writeback(
+            gh.RestMeter(api_404), REPO, deg), [])
         self.assertEqual(deg, [])  # 未写回不出声
 
         doc = {"check": "lint", "entries": [
@@ -218,8 +219,8 @@ class WorldioChecksTest(unittest.TestCase):
                               "path": "world/ci/lint.json"}]
             return 200, {"content": base64.b64encode(
                 json.dumps(doc).encode()).decode()}
-        got = worldio._fetch_writeback(
-            worldio.RestMeter(api_files), REPO, deg)
+        got = gh.sync._fetch_writeback(
+            gh.RestMeter(api_files), REPO, deg)
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0]["check"], "lint")
         self.assertEqual(deg, [])

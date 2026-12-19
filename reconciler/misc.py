@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
 import bookkeep  # noqa: E402
 import mech  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
 from facts import (  # noqa: E402
     clean_body, parse_signer,
@@ -54,7 +54,7 @@ def _contract_deciders(ev):
     import re as _re
     out, err_repos = {}, set()
     for repo_short, data in snap.items():
-        repo = f"{xrepos.OWNER}/{repo_short}"
+        repo = f"{gh.OWNER}/{repo_short}"
         if not data or data.get("error") \
                 or not isinstance(data.get("open_issues"), list):
             err_repos.add(repo)
@@ -112,7 +112,7 @@ def reconcile_light_sample_scan(ev, rows, now, stamps=None):
     已发而落行失败时下轮只补行、不重发评论。评论读不到（None）
     的单本轮跳过，degraded 已由快照侧披露。只扫 muse-ops：轻单
     是非 PR 记录单、单据正本在 muse-ops，其余仓无开放单评论
-    快照面（xrepos 只补 muse-ops），不新增 API 调用。"""
+    快照面（gh.xrepo 只补 muse-ops），不新增 API 调用。"""
     data = (ev.get("xrepo") or {}).get("muse-ops") or {}
     if not data or data.get("error"):
         return []
@@ -167,7 +167,7 @@ def reconcile_light_sample_scan(ev, rows, now, stamps=None):
 
 def reconcile_recap_scan(ev, rows, now, stamps=None):
     """复盘计数校验报告（by940528-sudo/muse-ops#212 之 3.5，
-    板行 1187）：轮询扫 muse-ops 已关闭单快照（xrepos 同一次
+    板行 1187）：轮询扫 muse-ops 已关闭单快照（gh.xrepo 同一次
     closed 列表带出，零新增 API 调用）里的一档复盘结构化行，
     mech.recap_report 机械校验计数算术；每轮出报告一行（noop
     日志：校验数/异常数/按归口窗内累计），异常逐单落池行请认领者
@@ -208,7 +208,7 @@ def reconcile_recap_scan(ev, rows, now, stamps=None):
 
 
 def reconcile_bookkeep_scan(ev, rows, now):
-    """M11 定时对账维护：拿跨仓快照（全仓开放单/PR 正文，xrepos 构建）
+    """M11 定时对账维护：拿跨仓快照（全仓开放单/PR 正文，gh.xrepo 构建）
     与活板对账，状态块缺失/指针与活板不一致的产 patch-body 动作。
     只维护板上有对应行的线程（指针有所指）；单轮上限分轮消化。
     出声口径（B5）：全仓 error 已由对账段出声（main 2026-12-11
@@ -284,7 +284,7 @@ def reconcile_bookkeep_scan(ev, rows, now):
 
 
 def reconcile_xrepo(ev, rows, now, stamps=None):
-    """跨仓对账（M7）：拿全仓快照（ev["xrepo"]，xrepos 构建或夹具注入）
+    """跨仓对账（M7）：拿全仓快照（ev["xrepo"]，gh.xrepo 构建或夹具注入）
     与活板对账，只补有真实消费者的缺，不新造动作类型。评审链
     派生单轨（by940528-sudo/muse-ops#300 子单 2D-A）：待审补建
     ①、审催升级 ④、verdict 建行 ⑤、CI 建行 ⑥ 已删，义务由

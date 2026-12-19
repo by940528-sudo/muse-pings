@@ -15,7 +15,7 @@ ba3c3bdc… 九度派生审查行（4713/4722/4730/4739/4742/4745/
   已消解 mergeable clean（结论变化）、挂起后作者返工回执、
   作者/推头者自挂、身份未知、事实未取到；
 - 帖式解析严格锚定：引用/围栏/句中提及/无绑头不认；
-- 事实面：worldio/ghread 同批评论补取 suspended_reviews，
+- 事实面：gh.sync/gh.entity 同批评论补取 suspended_reviews，
   存量快照缺键判未齐强制补取。
 用法：python3 clerk/tests/suspended_review_test.py [-v]
 """
@@ -28,8 +28,8 @@ ROOT = os.path.join(HERE, "..", "..")
 sys.path.insert(0, ROOT)
 import derive as D  # noqa: E402
 import facts  # noqa: E402
-import ghread  # noqa: E402
-import worldio  # noqa: E402
+import gh  # noqa: E402
+import gh.sync  # noqa: E402
 
 NOW = 1_800_000_000
 OLD = NOW - 7200
@@ -67,7 +67,7 @@ class ParseTest(unittest.TestCase):
                 "- 实质结论：除同步解冲突外无其他必改。\n")
         self.assertEqual(facts.parse_suspended_review(body),
                          {"head_sha": HEAD})
-        self.assertIs(ghread.parse_suspended_review,
+        self.assertIs(gh.entity.parse_suspended_review,
                       facts.parse_suspended_review)
 
     def test_quoted_fenced_mention_unbound_rejected(self):
@@ -148,19 +148,19 @@ class ClaimDissolvedTest(unittest.TestCase):
 
 
 class FactFaceTest(unittest.TestCase):
-    def test_worldio_missing_key_forces_supplement(self):
+    def test_sync_missing_key_forces_supplement(self):
         fact = {"head_sha": HEAD, "head_branch": "x",
                 "base_ref": "main", "head_pushed_at": OLD,
                 "head_pusher": "bai12", "verdicts": [],
                 "rework_done": [], "changed_files": [],
                 "state": "open", "mergeable": "dirty"}
         self.assertIn("suspended_reviews",
-                      worldio._pr_missing(fact))
+                      gh.sync._pr_missing(fact))
         fact["suspended_reviews"] = []
         self.assertNotIn("suspended_reviews",
-                         worldio._pr_missing(fact))
+                         gh.sync._pr_missing(fact))
 
-    def test_ghread_facts_carry_suspended_reviews(self):
+    def test_gh_facts_carry_suspended_reviews(self):
         def api(method, repo, path):
             if path.startswith("pulls/267/files"):
                 return 200, [{"filename": "derive.py"}]
@@ -189,7 +189,7 @@ class FactFaceTest(unittest.TestCase):
                     "message": "x\n\nAgent: bai12\n",
                     "committer": {"date": "2026-12-19T07:00:00Z"}}}
             return 404, {}
-        fact = ghread.pr_review_facts(api, "pings#267", [])
+        fact = gh.pr_review_facts(api, "pings#267", [])
         self.assertEqual(fact["suspended_reviews"], [{
             "by": "bai11", "head_sha": HEAD,
             "at": "2026-12-19T08:00:00Z",

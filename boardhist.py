@@ -148,18 +148,33 @@ def row_versions(clone, rid, deadline=None):
         if rem <= 0:
             raise TimeoutError("boardhist 预算耗尽")
         timeout = min(120, rem)
-    out = _git(clone, "log", "--reverse", "--format=%H %ct", "--",
-               f"board/{rid}.tsv", f"board-archive/{rid}.tsv",
-               timeout=timeout)
+    # 版本源两路：main 历史（活板期＋迁移前归档期路径）与
+    # archive 孤儿分支历史（迁移后归档期，ops#658）。两路按
+    # 时刻合并；迁移首版与迁移前末版内容相同，去连续重复版，
+    # show/chain 呈现与迁移前逐例一致。
+    seen_sha = set()
+    entries = []
+    for ref in ("HEAD", "origin/main",
+                f"origin/{facts.ARCHIVE_BRANCH}"):
+        out = _git(clone, "log", "--reverse", "--format=%H %ct",
+                   ref, "--", f"board/{rid}.tsv",
+                   f"board-archive/{rid}.tsv", timeout=timeout)
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) != 2 or parts[0] in seen_sha:
+                continue
+            seen_sha.add(parts[0])
+            entries.append((int(parts[1]), parts[0]))
+    entries.sort()
     versions = []
-    for line in out.splitlines():
+    for epoch, sha in entries:
         if deadline is not None and time.monotonic() >= deadline:
             raise TimeoutError("boardhist 预算耗尽")
-        parts = line.split()
-        if len(parts) != 2:
+        row = _row_at(clone, sha, rid)
+        if versions and row is not None \
+                and versions[-1][1] == row:
             continue
-        sha, epoch = parts[0], int(parts[1])
-        versions.append((epoch, _row_at(clone, sha, rid)))
+        versions.append((epoch, row))
     return versions
 
 
@@ -331,26 +346,38 @@ def board_commits(clone):
     """全量走一遍板历史：生成 (epoch, sha, [(status, path), ...])，
     时刻升序。status 为 git name-status 的首字母（A/M/D/R/C）。
     stats_extract 的唯一历史入口（设计稿第 5 步）。"""
-    out = _git(clone, "log", "--reverse", "--format=COMMIT %H %ct",
-               "--name-status", "--", "board", "board-archive")
-    cur = None
-    for line in out.splitlines():
-        if line.startswith("COMMIT "):
-            if cur is not None:
-                yield cur
-            _c, sha, epoch = line.split()
-            cur = (int(epoch), sha, [])
-        elif line.strip() and cur is not None:
-            parts = line.split("\t")
-            status = parts[0][:1]
-            path = parts[-1]  # rename 取新路径
-            if (path.startswith("board/") or
-                    path.startswith("board-archive/")) \
-                    and path.endswith(".tsv"):
-                cur[2].append((status, path))
-    if cur is not None:
-        yield cur
-
+    # main 历史＋archive 分支历史合并（ops#658）：归档事件迁移
+    # 后落在 archive 分支，统计口径不变。按时刻排序输出。
+    commits = []
+    seen_sha = set()
+    for ref in ("HEAD", "origin/main",
+                f"origin/{facts.ARCHIVE_BRANCH}"):
+        out = _git(clone, "log", "--reverse",
+                   "--format=COMMIT %H %ct", "--name-status",
+                   ref, "--", "board", "board-archive")
+        cur = None
+        for line in out.splitlines():
+            if line.startswith("COMMIT "):
+                if cur is not None:
+                    commits.append(cur)
+                _c, sha, epoch = line.split()
+                cur = (int(epoch), sha, [])
+            elif line.strip() and cur is not None:
+                parts = line.split("\t")
+                status = parts[0][:1]
+                path = parts[-1]
+                if (path.startswith("board/") or
+                        path.startswith("board-archive/")) \
+                        and path.endswith(".tsv"):
+                    cur[2].append((status, path))
+        if cur is not None:
+            commits.append(cur)
+    commits.sort(key=lambda c: c[0])
+    for epoch, sha, changes in commits:
+        if sha in seen_sha:
+            continue
+        seen_sha.add(sha)
+        yield epoch, sha, changes
 
 def file_row_at(clone, sha, path):
     """某提交时某路径的行内容；不存在/解析不出返回 None。"""

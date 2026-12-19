@@ -20,6 +20,7 @@ import time
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
+import archiveio  # noqa: E402 归档分支读法（ops#658）
 import facts  # noqa: E402
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 import teamlib  # noqa: E402
@@ -27,8 +28,7 @@ from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
     cross_ref_lint, has_command, parse_machine_line, parse_signer,
 )
 import bookkeep  # noqa: E402
-import ghsource  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
 from rules.predicates import (  # noqa: E402 判据单点
     PREFIX, MECH_RE, log, _members, thread_ref,
@@ -50,6 +50,9 @@ from .misc import (  # noqa: E402
     reconcile_xrepo,
 )
 from .review import reconcile_round, reconcile_verdict  # noqa: E402
+
+
+archive_batch_split = archiveio.archive_batch_split
 
 
 def load_stamps_branch(repo_root):
@@ -166,17 +169,17 @@ def normalize_event(payload, event_name):
                 "pr_head": payload.get("pr_head") or "",
                 "key": f"comment-{comment.get('id')}"}
     if event_name == "schedule":
-        # xrepo：跨仓对账快照（M7）——真实运行由文员经 xrepos 构建后
+        # xrepo：跨仓对账快照（M7）——真实运行由文员经 gh.xrepo 构建后
         # 挂入载荷，回放夹具直接在载荷里给同形 dict；缺失为空 dict，
         # reconcile 对账段整段跳过。
         return {"type": "schedule", "repo": repo, "number": None,
                 "xrepo": payload.get("xrepo") or {},
                 # transfer_files：暂存区文件清单 [{name, sha}]（ops#87）——
-                # --source gh 时 ghsource 列 contents/transfer 挂入，
+                # --source gh 时 gh.source 列 contents/transfer 挂入，
                 # 回放夹具同形注入；缺失为 None，入口回退读本地 transfer/。
                 "transfer_files": payload.get("transfer_files"),
                 # archived_refs：归档行 ref 集（ops#84 B）——回放夹具注入，
-                # live 由 main() 读 board-archive 覆盖；缺失为空。
+                # live 由 main() 读 archive 分支覆盖；缺失为空。
                 "archived_refs": payload.get("archived_refs") or [],
                 # archived_real_refs：归档非 check 行 ref 集（PR #195
                 # 审查 F2，norow 自销判真行用）；缺失为 None 表示
@@ -190,7 +193,7 @@ def normalize_event(payload, event_name):
                 "archived_done": payload.get("archived_done") or {},
                 # archived_rows：归档行全集（ops#559 板行全终结
                 # 直关判读＋证据面）；回放夹具注入，live 由
-                # main() 读 board-archive 覆盖；缺失为空。
+                # main() 读 archive 分支覆盖；缺失为空。
                 "archived_rows": payload.get("archived_rows") or [],
                 "key": "schedule"}
     return None
@@ -361,9 +364,9 @@ def _reconcile_inner(ev, rows, now, seen, stamps=None):
                         "writes": 1, "draft": None, "done": r["id"]})
     if t == "pr-merged":
         ml0 = parse_machine_line(ev["body"] or "", _members(rows, stamps))
-        # 关联单号唯一正本 ghsource.linked_issue_numbers（Closes＋
+        # 关联单号唯一正本 gh.linked_issue_numbers（Closes＋
         # 首行机读行「单：#N」，多 PR 父单 P1-12 同口径）。
-        linked = ghsource.linked_issue_numbers(ev["body"])
+        linked = gh.linked_issue_numbers(ev["body"])
         for no in dict.fromkeys(linked):
             parent_ref = teamlib.make_ref(ev["repo"], no)
             parents = [r for r in rows if r["ref"] == parent_ref
@@ -539,8 +542,8 @@ def main(argv=None):
     with open(path, encoding="utf-8") as f:
         payload = json.load(f)
     if args.source == "gh":
-        import ghsource
-        import team_transport
+        import gh
+        from gh import transport
 
         def clerk_issue_api(method, repo, path, body=None):
             """issue 侧只读 API（跨仓快照构建用）：凭据分工与 live 传输
@@ -556,29 +559,29 @@ def main(argv=None):
                 repo.endswith("/muse-pings")
                 and "check-runs" in path
                 and os.environ.get("GH_BOARD_TOKEN"))
-            old = team_transport.set_thread_auth(
+            old = transport.set_thread_auth(
                 "env:CLERK_GH_TOKEN" if switched else None)
             try:
-                return team_transport.call_api(method, repo, path, body)
+                return transport.call_api(method, repo, path, body)
             finally:
-                team_transport.set_thread_auth(old)
+                transport.set_thread_auth(old)
 
         def clerk_graphql_api(query, variables=None):
             """GraphQL 批量读（by940528-sudo/muse-ops#452 挪池）：凭据切换同
             clerk_issue_api——CLERK_GH_TOKEN 在位时用之（全仓
             Issues/PR 读权限在它名下），调用后恢复。"""
             switched = bool(os.environ.get("CLERK_GH_TOKEN"))
-            old = team_transport.set_thread_auth(
+            old = transport.set_thread_auth(
                 "env:CLERK_GH_TOKEN" if switched else None)
             try:
-                return team_transport.call_graphql(query, variables)
+                return transport.call_graphql(query, variables)
             finally:
-                team_transport.set_thread_auth(old)
+                transport.set_thread_auth(old)
 
         repo_info = payload.get("repository") or {}
         repo_full = (repo_info.get("full_name")
                      or f"by940528-sudo/{repo_info.get('name', 'muse-pings')}")
-        gs = ghsource.GhSource()
+        gs = gh.GhSource()
 
         full_scan_done = [False]
 
@@ -605,11 +608,11 @@ def main(argv=None):
                         f"（ops#563 去重），本轮只跑板面本地段")
                     return {}
             try:
-                import xrepos
-                # 对账范围即仓注册表全仓（xrepos.XREPO_REPOS 派生
+                import gh
+                # 对账范围即仓注册表全仓（gh.XREPO_REPOS 派生
                 # 自 teamlib.REPO_REGISTRY，含 muse-pings 本仓与
                 # muse-math）；状态块维护、close_when/B 级提议同吃此快照。
-                source = xrepos.XRepoSource(
+                source = gh.XRepoSource(
                     api=clerk_issue_api, graphql=clerk_graphql_api)
                 snap = source.build_snapshot(now=now0)
                 if source.last_fallback:
@@ -622,17 +625,17 @@ def main(argv=None):
                     f"{n_open} 个")
                 for repo_name, entry in snap.items():
                     for deg in (entry or {}).get("degraded") or []:
-                        degraded.append(f"xrepos {repo_name}：{deg}")
+                        degraded.append(f"gh.xrepo {repo_name}：{deg}")
                     if (entry or {}).get("error"):
                         degraded.append(
-                            f"xrepos {repo_name}：{entry['error']}")
+                            f"gh.xrepo {repo_name}：{entry['error']}")
                 # 全 error 不推进冷却时钟（ops#563 跟进）：
                 # 至少一仓拿到事实才算全量成功。
                 full_scan_done[0] = full_scan_succeeded(snap)
                 return snap
             except Exception as e:
                 log(f"跨仓对账快照构建失败（{type(e).__name__}: {e}），本轮跳过对账")
-                degraded.append(f"xrepos 快照构建失败：{type(e).__name__}: {e}")
+                degraded.append(f"gh.xrepo 快照构建失败：{type(e).__name__}: {e}")
                 return {}
 
         if args.event_name == "schedule":
@@ -672,13 +675,14 @@ def main(argv=None):
     # 幂等判据的必要一半，任何事件类型都不得缺席。
     # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档）；
     # 归档行 id 集与 done 行 id 供提议行自收口判读。
-    # 归档目录随有效 board 目录派生同级 "<board>-archive"
-    # （board->board-archive）；
-    # 读不到即空集，不拖垮扫描。
+    # 真板（名 board）归档读 archive 分支（ops#658）fail-closed；
+    # 夹具板（board-a 等）读同级 "<board>-archive" 本地目录。
     _board_abs = os.path.abspath(board_dir)
-    arch_rows = facts.load_board_dir(os.path.join(
-        os.path.dirname(_board_abs),
-        os.path.basename(_board_abs) + "-archive"))
+    if os.path.basename(_board_abs) == "board":
+        arch_rows = archiveio.load_archive_rows(repo_root, fetch=True)
+    else:
+        arch_rows = facts.load_board_dir(os.path.join(
+            os.path.dirname(_board_abs), os.path.basename(_board_abs) + "-archive"))
     ev["archived_refs"] = sorted({
         r["ref"] for r in arch_rows if r.get("ref")})
     # archived_real_refs：归档非 check 行 ref 集（PR #195 审查
@@ -727,17 +731,15 @@ def main(argv=None):
         seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
         return 0
     kept = emit(actions, return_kept=True, members=_members(rows, stamps))
-    # live（已过 CLERK_LIVE_ENABLE 门禁）
-    # 写板经 store 单点、Actions 本地 git 后端（终稿第 8 条，
-    # ops#647）：fetch main 头→CAS 核对 snapshot sha→单提交
-    # push 非强推，撞并发由 store 重放 plan。issue 侧经
-    # RestBackend（凭据与写板分离，CLERK_GH_TOKEN 口径在
-    # store.RestBackend 内）。
+    # live（已过 CLERK_LIVE_ENABLE 门禁）：写板经 store 单点、
+    # Actions 本地 git 后端（ops#647），撞并发由 store 重放 plan；
+    # 归档副本落 archive 分支、board 删除落 main（ops#658）。
+    # issue 侧经 RestBackend（凭据分离口径在 store 内）。
     import store
-    import team_transport
+    from gh import transport
     repo_full = ((payload.get("repository") or {}).get("full_name")
                  or apply_mod.REPO)
-    _st, tree = team_transport.call_api(
+    _st, tree = transport.call_api(
         "GET", repo_full, "git/trees/HEAD?recursive=1")
     # CAS 配对（板行 3335）：board 行内容取开局同步的本地快照
     # （facts.load_board_dir(board_dir)），其 blob sha 必须由同一快照文件
@@ -752,8 +754,7 @@ def main(argv=None):
         store.Store(store.GitBackend(repo_root, ident="clerk"),
                     repo=repo_full),
         issues=store.RestBackend(), repo=repo_full)
-    applier.archived_ids = teamlib.archived_ids_in_dir(
-        os.path.join(repo_root, "board-archive"))
+    applier.archived_ids = archiveio.archived_ids_branch(repo_root, fetch=True)
     result = applier.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"failed={result['failed']} "

@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """localfacts 行为断言（ops#651 成员机零 REST 读）：
-world facts 本地适配 ghread 查询面、过期 fail-closed、
+world facts 本地适配 gh 查询面、过期 fail-closed、
 成员侧散读入口 grep 门（BRIEF/doctor 探针登记豁免）。"""
+import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-import ghread  # noqa: E402
+import gh  # noqa: E402
 import localfacts  # noqa: E402
 
 NOW = 1797669000
@@ -61,8 +66,8 @@ class LocalFactsApiTest(unittest.TestCase):
     def setUp(self):
         self.lf = localfacts.LocalFacts(doc=DOC)
 
-    def test_ghread_pr_review_facts_local(self):
-        pr = ghread.pr_review_facts(self.lf.api, "pings#264", [])
+    def test_gh_pr_review_facts_local(self):
+        pr = gh.pr_review_facts(self.lf.api, "pings#264", [])
         self.assertEqual(pr["head_sha"][:7], "c8e91c9")
         self.assertEqual(pr["author"], "bai12")
         self.assertEqual(pr["head_pusher"], "bai12")
@@ -72,20 +77,20 @@ class LocalFactsApiTest(unittest.TestCase):
                          [("approve", "bai6")])
         self.assertEqual([e["by"] for e in pr["rework_done"]], ["bai12"])
 
-    def test_ghread_readiness_checks_local(self):
-        pr = ghread.pr_readiness_facts(self.lf.api, "pings#264", [])
+    def test_gh_readiness_checks_local(self):
+        pr = gh.pr_readiness_facts(self.lf.api, "pings#264", [])
         self.assertEqual(pr["checks"][0]["name"], "mech-gates")
         self.assertEqual(pr["mergeable_state"], "clean")
 
     def test_ref_status_local(self):
-        # branch_pushed_at 已随 reap 迁出 ghread（ops#655），
+        # branch_pushed_at 已随 reap 迁出 gh.entity（ops#655），
         # 本件只钉 ref_status 本地读
-        st = ghread.ref_status(self.lf.api, "ops#651")
+        st = gh.ref_status(self.lf.api, "ops#651")
         self.assertEqual(st["state"], "open")
         self.assertFalse(st["is_pr"])
 
     def test_missing_entity_404_not_pr(self):
-        pr = ghread.pr_review_facts(self.lf.api, "pings#999", [])
+        pr = gh.pr_review_facts(self.lf.api, "pings#999", [])
         self.assertTrue(pr["not_pr"])
 
     def test_write_rejected(self):
@@ -141,11 +146,11 @@ class PaginationTest(unittest.TestCase):
             self.assertLessEqual(page, 3)
         self.assertEqual(got, list(range(1, 251)))
 
-    def test_changed_files_over_100_via_ghread(self):
+    def test_changed_files_over_100_via_gh(self):
         files = [f"f{i}.py" for i in range(150)]
         lf = localfacts.LocalFacts(doc=self._doc(
             prs=[self._pr(264, changed_files=files)]))
-        pr = ghread.pr_review_facts(lf.api, "pings#264", [])
+        pr = gh.pr_review_facts(lf.api, "pings#264", [])
         self.assertEqual(pr["changed_files"], files)
 
     def test_comments_and_check_runs_paginate(self):
@@ -190,6 +195,94 @@ class LoadWorldFailClosedTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(localfacts.LocalFactsError):
                 localfacts.load_world(root=d, now=NOW, fetch=False)
+
+
+class SnapshotRootTest(unittest.TestCase):
+    """快照子进程根目录（ops#682，EXP-0011 钉行为）：
+    模块在非克隆（快照）目录时，TEAM_EXEC_ORIGIN/TEAM_CLONE
+    指向克隆即可读 world；无原目录信息或 world 过期仍
+    fail-closed，不凭缺失放行。"""
+
+    def setUp(self):
+        localfacts.clear_cache()
+        self.addCleanup(localfacts.clear_cache)
+
+    def _clone_with_world(self, doc):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull,
+               "GIT_CONFIG_SYSTEM": os.devnull}
+        def git(*args):
+            subprocess.run(["git", "-C", d, "-c", "user.name=t",
+                            "-c", "user.email=t@example"] + list(args),
+                           check=True, capture_output=True, env=env)
+        git("init", "-q")
+        with open(os.path.join(d, "world.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump(doc, f)
+        git("add", "world.json")
+        git("commit", "-qm", "world")
+        git("update-ref", "refs/remotes/origin/world", "HEAD")
+        return d
+
+    def _snapshot_env(self, **env):
+        # 模块不在克隆内（快照目录）＋克隆指向 env 显式给定；
+        # 未给的指向一律清除，隔离运行环境残留。
+        snap = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, snap, True)
+        full = {k: v for k, v in os.environ.items()
+                if k not in ("TEAM_CLONE", "TEAM_EXEC_ORIGIN")}
+        full.update(env)
+        return (mock.patch.dict(os.environ, full, clear=True),
+                mock.patch.object(
+                    localfacts, "__file__",
+                    os.path.join(snap, "localfacts.py")))
+
+    def test_exec_origin_reads_world_from_snapshot(self):
+        clone = self._clone_with_world(DOC)
+        env_patch, file_patch = self._snapshot_env(
+            TEAM_EXEC_ORIGIN=clone)
+        with env_patch, file_patch:
+            doc = localfacts.load_world(now=NOW, fetch=False)
+        self.assertEqual(doc["generated_at"], DOC["generated_at"])
+        self.assertEqual(
+            [p["number"] for p in doc["facts"]["prs"]], [264])
+
+    def test_team_clone_reads_world_from_snapshot(self):
+        clone = self._clone_with_world(DOC)
+        env_patch, file_patch = self._snapshot_env(
+            TEAM_CLONE=clone, TEAM_EXEC_ORIGIN="/nonexistent")
+        with env_patch, file_patch:
+            doc = localfacts.load_world(now=NOW, fetch=False)
+        self.assertEqual(doc["generated_at"], DOC["generated_at"])
+
+    def test_no_origin_info_fail_closed(self):
+        self._clone_with_world(DOC)  # 克隆存在但无指向信息
+        env_patch, file_patch = self._snapshot_env()
+        with env_patch, file_patch:
+            with self.assertRaisesRegex(
+                    localfacts.LocalFactsError, "根目录非 git 仓"):
+                localfacts.load_world(now=NOW, fetch=False)
+
+    def test_repo_without_world_distinguished(self):
+        # 仓是真仓但无 origin/world：与根目录非仓分开报（4980）。
+        clone = self._clone_with_world(DOC)
+        subprocess.run(["git", "-C", clone, "update-ref", "-d",
+                        "refs/remotes/origin/world"],
+                       check=True, capture_output=True)
+        with self.assertRaisesRegex(
+                localfacts.LocalFactsError, "origin/world 未 fetch"):
+            localfacts.load_world(root=clone, now=NOW, fetch=False)
+
+    def test_stale_world_via_exec_origin_rejected(self):
+        stale = {**DOC, "generated_at": NOW - 100000}
+        clone = self._clone_with_world(stale)
+        env_patch, file_patch = self._snapshot_env(
+            TEAM_EXEC_ORIGIN=clone)
+        with env_patch, file_patch:
+            with self.assertRaisesRegex(
+                    localfacts.LocalFactsError, "world 快照过期"):
+                localfacts.load_world(now=NOW, fetch=False)
 
 
 class MemberRestReadGrepGateTest(unittest.TestCase):

@@ -135,5 +135,50 @@ class FlagsCheckTest(unittest.TestCase):
             today=datetime.date(2026, 12, 19)), [])
 
 
+
+class CompatWatermarkTest(unittest.TestCase):
+    """by940528-sudo/muse-ops#662：活跃戳最低 schema_ver
+    达登记阈值时兼容可删判读报红，未达标通过；过期旧戳
+    不挡删除，无活跃戳不判达标。"""
+
+    NOW = 1797681600
+
+    def _stamps(self, *specs):
+        return {f"bai{i}": {"epoch": self.NOW - age,
+                            "schema_ver": ver}
+                for i, (age, ver) in enumerate(specs)}
+
+    def test_below_threshold_passes(self):
+        stamps = self._stamps((60, 1), (120, 0))
+        self.assertEqual(flags.compat_errors(stamps, self.NOW), [])
+        self.assertEqual(
+            flags.min_active_schema_ver(stamps, self.NOW), 0)
+
+    def test_at_threshold_red(self):
+        stamps = self._stamps((60, 1), (120, 2))
+        errors = flags.compat_errors(stamps, self.NOW)
+        self.assertEqual(len(errors), len(flags.COMPAT_REGISTRY))
+        self.assertTrue(all("已可删" in e for e in errors), errors)
+
+    def test_stale_old_stamp_does_not_block(self):
+        stamps = self._stamps(
+            (60, 1), (flags.COMPAT_ACTIVE_WITHIN_SEC + 1, 0))
+        self.assertTrue(flags.compat_errors(stamps, self.NOW))
+
+    def test_no_active_stamp_not_deletable(self):
+        self.assertEqual(flags.compat_errors({}, self.NOW), [])
+        self.assertEqual(flags.compat_errors(
+            self._stamps((flags.COMPAT_ACTIVE_WITHIN_SEC + 1, 1)),
+            self.NOW), [])
+
+    def test_check_includes_compat(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        errors = flags.check(
+            root=tmp.name, registry=REG,
+            today=datetime.date(2026, 12, 20),
+            stamps=self._stamps((60, 1)), now=self.NOW)
+        self.assertTrue(any("已可删" in e for e in errors), errors)
+
 if __name__ == "__main__":
     unittest.main()
