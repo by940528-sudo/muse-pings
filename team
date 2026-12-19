@@ -1404,6 +1404,14 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
     for r in rows:
         if teamlib.blocked_resolved(r["blocked_by"], by_id, ARCHIVED_IDS):
             r["blocked_by"] = []
+            if r["state"] != "done":
+                # 解除阻塞时刻落痕（ops#650 板行 4698）：
+                # stale_entity 静默起算认此机读时刻，不认
+                # updated（note/lease 刷新同刷 updated，
+                # 认了会掩盖真静默）。
+                _m = teamlib.parse_meta(r.get("meta") or "")
+                _m["unblocked_at"] = str(t)
+                r["meta"] = teamlib.fmt_meta(_m)
             r["updated"] = t
             changed.add(r["id"])
             changes.append(f"#{r['id']} 阻塞解除 → ready")
@@ -4209,12 +4217,21 @@ def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
         seen.add(cur)
         stack.extend(b for b in (by_id.get(cur) or {}).get(
             "blocked_by") or () if isinstance(b, int))
+    was_blocked = bool(r.get("blocked_by"))
     r["blocked_by"] = blocked
     meta = teamlib.parse_meta(r.get("meta") or "")
     # 存量等待期残留随 gate 一并清除（ops#526 板行 3707：删完后
     # 全板搜不到在用的等待期字段，改行即清残留不留死字段）
     meta.pop("not_before", None)
     meta.pop("not_before_approved", None)
+    # 解除阻塞时刻落痕（ops#650 板行 4698，同 reap 自动解除）：
+    # gate 撤空门控即解除、落 unblocked_at 供 stale_entity
+    # 静默起算；gate 后仍有门控则清旧值，防旧解除时刻在
+    # 下一段阻塞里冒充活动。
+    if was_blocked and not blocked:
+        meta["unblocked_at"] = str(t)
+    elif blocked:
+        meta.pop("unblocked_at", None)
     meta["gated_by"] = me
     meta["gated_at"] = str(t)
     meta["gate_reason"] = reason.strip()

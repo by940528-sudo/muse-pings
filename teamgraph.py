@@ -748,8 +748,12 @@ def _held_only_findings(snap, now, xrepo):
 
 def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
     """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417，
-    用户 2026-12-15 亲示）：非阻塞 open 单/PR 的 updated_at 距今
-    超 teamlib.STALE_ENTITY_SEC（1.5h）-> 一对象一条 stale_entity
+    用户 2026-12-15 亲示）：非阻塞 open 单/PR 的静默基准
+    max(updated_at, 实质活行最近实质板面活动
+    teamlib.substantive_activity_at——解除阻塞/认领/派工/进度
+    的机读落痕时刻，不认行 updated/lease/note 刷新，
+    by940528-sudo/muse-ops#650 板行 4698）距今超
+    teamlib.STALE_ENTITY_SEC（1.5h）-> 一对象一条 stale_entity
     finding，交 patrol 按对象落 pool 检查行（src 机读标记见
     teamlib.STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋
     open_prs 全仓列表（updated_at 列表响应自带，零新增 REST，
@@ -900,6 +904,21 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 continue
             if live_sub and all(_row_blocked(r) for r in live_sub):
                 continue  # 阻塞/预期等待中，非本检测对象
+            # 静默起算基准（ops#650 板行 4698）：实质活行的
+            # 解除阻塞/认领/派工/进度时刻与单据 updated_at
+            # 取晚者。长阻塞刚解除并已认领派工时单据时刻旧
+            # 不是静默；解除后久未认领、doing 认领后久无
+            # 进度/单据更新则基准照样超阈值照报。未来时刻
+            # 是坏数据，不作基准（不换无限宽限）。
+            activity = max(
+                (teamlib.substantive_activity_at(
+                    r, by_id, index.get("archived_ids") or ())
+                 for r in live_sub), default=0)
+            if activity > now:
+                activity = 0
+            baseline = max(updated, activity)
+            if now - baseline <= teamlib.STALE_ENTITY_SEC:
+                continue
             findings.append({
                 "category": "stale_entity",
                 "row_id": min((r["id"] for r in live_sub),
@@ -908,15 +927,18 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 "owner": "pool", "ref": ref,
                 "entity_kind": kind,
                 "entity_updated_at": updated,
+                "board_activity_at": activity or None,
                 "entity_title": title,
                 "waiting_on": (
                     f"{ref}（{'PR' if kind == 'pr' else '单'}）"
-                    f"非阻塞但最后更新超 "
+                    f"非阻塞但单据与实质板面活动最后时刻超 "
                     f"{teamlib.stale_threshold_label()}"
+                    + (f"（板面活动 {activity}）"
+                       if activity > updated else "")
                     + (f"「{title[:40]}」" if title else "")
                     + ("，无实质活板行" if not live_sub else
                        f"，活行 {'、'.join('#' + str(r['id']) for r in live_sub)}")),
-                "since": updated,
+                "since": baseline,
                 "action": "认领检查：先定位是不是工具问题（检测"
                           "漏报、派生/门铃/文员判读错误、状态同步"
                           "丢失）——是工具问题同链立行修工具、修法"
