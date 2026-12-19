@@ -1,14 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 15:17 JST（epoch 1797661044）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：14（used 234→248，remaining 4752）
-- 卡住 1 项（closed_issue_open_rows×1）
-
-## 卡住 1 项
-
-- [closed_issue_open_rows] 板行 4637 （ops#286）ops#286 已 closed 但名下仍有 1 行 open（#4637）「[新工具 Phase 0 子单 0A] 巡查 Actions 首跑 dispat」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
+- 生成：2026-12-19 15:28 JST（epoch 1797661718）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：13（used 696→709，remaining 4291）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
