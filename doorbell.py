@@ -208,7 +208,7 @@ def heartbeat_content(now, report, capability,
     上一戳）、brief_ver/brief_ver_verified 沿用上一戳（学习差集打印
     与 brief_gap 已退役，版号只作能力位留痕、不再逐轮更新）、
     round_gap（与上一戳间隔秒）、能力位、doorbell_ver（间隔按
-    身份恒定，戳行 next_interval_min 不再产生，旧戳解析兼容），
+    身份恒定，戳行不带间隔字段），
     schema_ver（戳格式版本，兼容逼删水位判读见 flags）、
     尾随 REST 打点三行（rest_lines 由写路 peek 捎带）。"""
     prev_raw = (prev_stamp or {}).get("raw") or {}

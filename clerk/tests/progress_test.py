@@ -189,18 +189,18 @@ class PatrolProgressTest(unittest.TestCase):
             os.makedirs(board)
             os.makedirs(arch)
             acts = patrol.apply_finding_rows(
-                board, arch, payload, NOW, "progress_stalled")
+                board, teamlib.load_board_dir(arch), payload, NOW, "progress_stalled")
             self.assertEqual([a["action"] for a in acts], ["added"])
             rows = teamlib.load_board_dir(board)
             self.assertEqual(rows[0]["src"],
                              "patrol-progress-stalled:5")
             self.assertEqual(rows[0]["owner"], "pool")
             acts = patrol.apply_finding_rows(
-                board, arch, payload, NOW + 60, "progress_stalled")
+                board, teamlib.load_board_dir(arch), payload, NOW + 60, "progress_stalled")
             self.assertEqual([a["action"] for a in acts], ["exists"])
             # 进度恢复（finding 消解）自动收尾未认领检查行
             acts = patrol.apply_finding_rows(
-                board, arch, {"count": 0, "findings": []},
+                board, teamlib.load_board_dir(arch), {"count": 0, "findings": []},
                 NOW + 120, "progress_stalled")
             self.assertEqual([a["action"] for a in acts], ["closed"])
             rows = teamlib.load_board_dir(board)

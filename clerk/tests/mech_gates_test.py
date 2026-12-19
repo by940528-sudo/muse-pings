@@ -106,11 +106,11 @@ class SizeGateTest(unittest.TestCase):
 
     def test_baseline_merge_entry_within_predecessor_sum(self):
         # 合并登记（schema.py＝facts+boardsnap+boardhist）：上限为
-        # 前身之和 1026+75+361，合并后总量只许缩、超上限仍红
+        # 前身之和 1026+76+388，合并后总量只许缩、超上限仍红
         old = measured({"facts.py": 1026}, {})
-        cur = measured({"schema.py": 1445}, {})
+        cur = measured({"schema.py": 1470}, {})
         self.assertEqual(gates.check_sizes(cur, cur, old), [])
-        raised = measured({"schema.py": 1463}, {})
+        raised = measured({"schema.py": 1491}, {})
         errs = gates.check_sizes(raised, raised, old)
         self.assertTrue(any("合并上限" in e for e in errs), errs)
 

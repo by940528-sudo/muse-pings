@@ -23,7 +23,7 @@ import schema  # noqa: F401  事实层正本（判据层向下依赖）
 from schema import (  # noqa: F401
     ACCOUNT_LOGIN, BOARD_HDR, HEAD_DECL_LINES, JST, MEMBERS, MEMBER_SHAPE,
     REPO_BASE, REPO_FULL, REPO_NAMES, REPO_REGISTRY, REPO_SHORT, ROW_KINDS,
-    VALID_OWNERS, WORLD_FRESH_SEC, agent_line, archived_ids_in_dir,
+    ARCHIVE_BRANCH, ARCHIVE_DIR, VALID_OWNERS, WORLD_FRESH_SEC, agent_line,
     author_identity, author_prefix, checked_owner, clean_field,
     derive_members, dump_row, fetch_args, fetch_refspec, fmt_meta,
     freshness, head_decl_lines, identity_candidates, identity_clues,
@@ -35,6 +35,7 @@ from schema import (  # noqa: F401
     row_line, same_snapshot, snapshot_id, valid_owner,
     format_rest_delta, parse_rest_delta, rest_stamp_lines,
 )
+from archiveio import archive_row, archived_ids_branch, load_archive_rows  # noqa: E402,F401
 from schema import _epoch_or_none  # noqa: E402,F401 新鲜度形状内部件
 from rules.policy import (  # noqa: E402,F401 阈值单点（ops#661）
     BLOCKING_WARN_SEC, DISPATCH_PROTECT_SEC, PROGRESS_STALL_SEC,
@@ -1529,12 +1530,12 @@ def closure_section_owners(body, acceptor="验收人"):
 
 # done 即归档（by940528-sudo/muse-ops#526 评论 7766971768，用户
 # 2026-12-16 19:12 亲批，板行 3720）：行一 done，文员下一轮即移
-# board-archive/，不设时限——旧口径 done 超 24h 门＋攒批（满 25 才
+# archive 分支 board-archive/，不设时限——旧口径 done 超 24h 门＋攒批（满 25 才
 # 出批、不足等攒批或最老超 72h 冲刷，板行 3268）整类删除：等待期
 # 不许以归档延迟形态残留。执行层仍整批一次 Git Data tree/commit
 # 落盘（reconciler.apply._archive_batch，5-6 次 REST/批与行数无关），
 # 归档并入文员当轮提交；无单批上限，任意行 done 后文员跑过一轮，
-# board/ 不再有它、board-archive/ 有它且内容完整（team find 对
+# board/ 不再有它、archive 分支 board-archive/ 有它且内容完整（team find 对
 # 归档行照常可达，schema all_rows 含归档行）。
 
 
@@ -2066,7 +2067,7 @@ def ref_target(ref):
 def stamp_ttl_sec(meta, t, member):
     """戳过期时限（秒，板行 3384 裁定）：只按身份常量——bai0
     恒 45 分钟一轮为 2×T1，其余恒 15 分钟一轮回到 T1=1 小时
-    （漏两轮仍在窗内）；不读 √t 用量与旧戳 next_interval_min。
+    （漏两轮仍在窗内）；不读 √t 用量。
     一切戳新鲜判读（回收改派／候选人新鲜关／视图）共用本函数，
     调用方有代号时传 member。meta/t 参数保留兼容旧调用形状。"""
     if member in AUTO_ASSIGN_EXCLUDED:
@@ -2091,19 +2092,6 @@ def wake_interval_min(member):
     return WAKE_INTERVAL_MIN
 
 
-def stamp_expected_interval_min(member, stamp=None):
-    """一枚戳的期望唤醒间隔（分钟）：旧戳带 next_interval_min
-    存量字段（15/45）沿用其值判读历史轮次；新戳无此字段，
-    按身份常量（wake_interval_min）。指标/整跳/静默阈值共用，
-    不回改基线（板行 3384 裁定第 4 点）。"""
-    v = (stamp or {}).get("next_interval_min")
-    try:
-        v = int(v)
-    except (TypeError, ValueError):
-        v = None
-    if v in (WAKE_INTERVAL_MIN, WAKE_INTERVAL_BAI0_MIN):
-        return v
-    return wake_interval_min(member)
 
 
 def claim_pool_block(member, row_owner, row=None):

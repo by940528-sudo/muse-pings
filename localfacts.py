@@ -69,6 +69,14 @@ def load_world(root=None, now=None, fetch=True,
         _git(root, schema.fetch_args(WORLD_BRANCH))
     rc, out = _git(root, ["show", f"origin/{WORLD_BRANCH}:world.json"])
     if rc != 0 or not out:
+        # 错误三分（板行 4980）：根目录非仓（快照目录误当克隆，
+        # TEAM_CLONE/TEAM_EXEC_ORIGIN 未指向克隆）与仓内
+        # origin/world 缺失处置不同，不再混报同一句。
+        if _git(root, ["rev-parse", "--git-dir"])[0] != 0:
+            raise LocalFactsError(
+                f"world.json 本地读不到（根目录非 git 仓：{root}，"
+                "TEAM_CLONE/TEAM_EXEC_ORIGIN 未指向克隆），"
+                "成员侧零 REST 读不回退")
         raise LocalFactsError(
             "world.json 本地读不到（origin/world 未 fetch 或缺失），"
             "成员侧零 REST 读不回退，稍后重试")

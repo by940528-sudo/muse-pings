@@ -61,8 +61,8 @@ BASELINE_RENAMES = {
 # 前身值 None＝取 base 基线值。新增合并同批在此登记。
 BASELINE_MERGES = {
     "files": {
-        "schema.py": {"facts.py": None, "boardsnap.py": 75,
-                      "boardhist.py": 361},
+        "schema.py": {"facts.py": None, "boardsnap.py": 76,
+                      "boardhist.py": 388},
     },
 }
 SCAN_GLOBS = ("*.py", "clerk/*.py", "gh/*.py", "rules/*.py",

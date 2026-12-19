@@ -20,6 +20,7 @@ import time
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
+import archiveio  # noqa: E402 归档分支读法（ops#658）
 import schema  # noqa: E402
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 import teamlib  # noqa: E402
@@ -49,6 +50,9 @@ from .misc import (  # noqa: E402
     reconcile_xrepo,
 )
 from .review import reconcile_round, reconcile_verdict  # noqa: E402
+
+
+archive_batch_split = archiveio.archive_batch_split
 
 
 def load_stamps_branch(repo_root):
@@ -175,7 +179,7 @@ def normalize_event(payload, event_name):
                 # 回放夹具同形注入；缺失为 None，入口回退读本地 transfer/。
                 "transfer_files": payload.get("transfer_files"),
                 # archived_refs：归档行 ref 集（ops#84 B）——回放夹具注入，
-                # live 由 main() 读 board-archive 覆盖；缺失为空。
+                # live 由 main() 读 archive 分支覆盖；缺失为空。
                 "archived_refs": payload.get("archived_refs") or [],
                 # archived_real_refs：归档非 check 行 ref 集（PR #195
                 # 审查 F2，norow 自销判真行用）；缺失为 None 表示
@@ -189,7 +193,7 @@ def normalize_event(payload, event_name):
                 "archived_done": payload.get("archived_done") or {},
                 # archived_rows：归档行全集（ops#559 板行全终结
                 # 直关判读＋证据面）；回放夹具注入，live 由
-                # main() 读 board-archive 覆盖；缺失为空。
+                # main() 读 archive 分支覆盖；缺失为空。
                 "archived_rows": payload.get("archived_rows") or [],
                 "key": "schedule"}
     return None
@@ -671,13 +675,14 @@ def main(argv=None):
     # 幂等判据的必要一半，任何事件类型都不得缺席。
     # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档）；
     # 归档行 id 集与 done 行 id 供提议行自收口判读。
-    # 归档目录随有效 board 目录派生同级 "<board>-archive"
-    # （board->board-archive）；
-    # 读不到即空集，不拖垮扫描。
+    # 真板（名 board）归档读 archive 分支（ops#658）fail-closed；
+    # 夹具板（board-a 等）读同级 "<board>-archive" 本地目录。
     _board_abs = os.path.abspath(board_dir)
-    arch_rows = schema.load_board_dir(os.path.join(
-        os.path.dirname(_board_abs),
-        os.path.basename(_board_abs) + "-archive"))
+    if os.path.basename(_board_abs) == "board":
+        arch_rows = archiveio.load_archive_rows(repo_root, fetch=True)
+    else:
+        arch_rows = schema.load_board_dir(os.path.join(
+            os.path.dirname(_board_abs), os.path.basename(_board_abs) + "-archive"))
     ev["archived_refs"] = sorted({
         r["ref"] for r in arch_rows if r.get("ref")})
     # archived_real_refs：归档非 check 行 ref 集（PR #195 审查
@@ -726,12 +731,10 @@ def main(argv=None):
         seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
         return 0
     kept = emit(actions, return_kept=True, members=_members(rows, stamps))
-    # live（已过 CLERK_LIVE_ENABLE 门禁）
-    # 写板经 store 单点、Actions 本地 git 后端（终稿第 8 条，
-    # ops#647）：fetch main 头→CAS 核对 snapshot sha→单提交
-    # push 非强推，撞并发由 store 重放 plan。issue 侧经
-    # RestBackend（凭据与写板分离，CLERK_GH_TOKEN 口径在
-    # store.RestBackend 内）。
+    # live（已过 CLERK_LIVE_ENABLE 门禁）：写板经 store 单点、
+    # Actions 本地 git 后端（ops#647），撞并发由 store 重放 plan；
+    # 归档副本落 archive 分支、board 删除落 main（ops#658）。
+    # issue 侧经 RestBackend（凭据分离口径在 store 内）。
     import store
     from gh import transport
     repo_full = ((payload.get("repository") or {}).get("full_name")
@@ -751,8 +754,7 @@ def main(argv=None):
         store.Store(store.GitBackend(repo_root, ident="clerk"),
                     repo=repo_full),
         issues=store.RestBackend(), repo=repo_full)
-    applier.archived_ids = teamlib.archived_ids_in_dir(
-        os.path.join(repo_root, "board-archive"))
+    applier.archived_ids = archiveio.archived_ids_branch(repo_root, fetch=True)
     result = applier.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"failed={result['failed']} "

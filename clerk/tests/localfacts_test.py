@@ -260,8 +260,19 @@ class SnapshotRootTest(unittest.TestCase):
         self._clone_with_world(DOC)  # 克隆存在但无指向信息
         env_patch, file_patch = self._snapshot_env()
         with env_patch, file_patch:
-            with self.assertRaises(localfacts.LocalFactsError):
+            with self.assertRaisesRegex(
+                    localfacts.LocalFactsError, "根目录非 git 仓"):
                 localfacts.load_world(now=NOW, fetch=False)
+
+    def test_repo_without_world_distinguished(self):
+        # 仓是真仓但无 origin/world：与根目录非仓分开报（4980）。
+        clone = self._clone_with_world(DOC)
+        subprocess.run(["git", "-C", clone, "update-ref", "-d",
+                        "refs/remotes/origin/world"],
+                       check=True, capture_output=True)
+        with self.assertRaisesRegex(
+                localfacts.LocalFactsError, "origin/world 未 fetch"):
+            localfacts.load_world(root=clone, now=NOW, fetch=False)
 
     def test_stale_world_via_exec_origin_rejected(self):
         stale = {**DOC, "generated_at": NOW - 100000}
@@ -269,7 +280,8 @@ class SnapshotRootTest(unittest.TestCase):
         env_patch, file_patch = self._snapshot_env(
             TEAM_EXEC_ORIGIN=clone)
         with env_patch, file_patch:
-            with self.assertRaises(localfacts.LocalFactsError):
+            with self.assertRaisesRegex(
+                    localfacts.LocalFactsError, "world 快照过期"):
                 localfacts.load_world(now=NOW, fetch=False)
 
 

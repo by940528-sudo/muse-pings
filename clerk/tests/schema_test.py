@@ -196,9 +196,18 @@ class ReadBoardStateTest(unittest.TestCase):
             f.write(schema.dump_row(row))
         git("add", "-A")
         git("commit", "-qm", "board")
+        git("checkout", "-q", "--orphan", "archive")
+        git("rm", "-q", "-rf", ".")
+        os.makedirs(os.path.join(tmp, "board-archive"))
+        with open(os.path.join(tmp, "board-archive", "2.tsv"), "w") as f:
+            f.write(schema.dump_row(dict(row, id=2, state="done")))
+        git("add", "-A")
+        git("commit", "-qm", "archive")
+        git("checkout", "-q", "main")
         git("remote", "add", "origin", tmp)
         state = schema.read_board_state(tmp)
         self.assertEqual([r["id"] for r in state["rows"]], [1])
+        self.assertEqual(state["archived_ids"], {2})
         self.assertEqual(state["bad_files"], [])
         self.assertIn("board/1.tsv", state["shas"])
 

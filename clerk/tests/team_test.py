@@ -1070,6 +1070,28 @@ class WritePathTest(unittest.TestCase):
         with open(os.path.join(tmp, "stamps", "bai2.txt"), "w",
                   encoding="utf-8") as f:
             f.write("100\nused_pct: 30\n")
+        # archived_ids 读 archive 孤儿分支（ops#658 fail-closed）
+        def rgit(*args):
+            subprocess.run(["git", "-C", tmp] + list(args),
+                           check=True, capture_output=True)
+        rgit("init", "-q", "-b", "main")
+        rgit("config", "user.email", "t@t")
+        rgit("config", "user.name", "t")
+        rgit("add", "board", "stamps")
+        rgit("commit", "-qm", "board")
+        rgit("checkout", "-q", "--orphan", "archive")
+        rgit("rm", "-q", "-rf", "board", "stamps")
+        os.makedirs(os.path.join(tmp, "board-archive"))
+        with open(os.path.join(tmp, "board-archive", "2.tsv"), "w",
+                  encoding="utf-8") as f:
+            f.write("\t".join(teamlib.BOARD_HDR) + "\n")
+            f.write("2\tbai2\tdone\t\t0\t1\ttrpg#1\t归档\t100\t\t\t\t\t\n")
+        rgit("add", "board-archive")
+        rgit("commit", "-qm", "archive")
+        rgit("checkout", "-q", "main")
+        rgit("remote", "add", "origin", tmp)
+        rgit("fetch", "-q", "origin",
+             "+refs/heads/archive:refs/remotes/origin/archive")
 
         class R:
             def __init__(self, stdout="", rc=0):
