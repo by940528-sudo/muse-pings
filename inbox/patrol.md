@@ -1,20 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 16:09 JST（epoch 1797664171）
+- 生成：2026-12-19 16:16 JST（epoch 1797664616）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 58→60，remaining 4940）
-- 卡住 1 项（owner_silent×1）
-- GitHub 侧 26 处读不到（unknown 不当干净）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：10（used 188→198，remaining 4802）
+- 卡住 1 项（closed_issue_open_rows×1）
 
 ## 卡住 1 项
 
-- [owner_silent] 板行 4563 （ops#649）bai14（owner bai14）
-  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
-
-## 读不到（不当干净）
-
-- 20 个 ref 的 GitHub 状态读不到
-- 跨仓快照失败的仓：['muse-ops', 'muse-trpg', 'muse-btc', 'muse-exp', 'muse-math', 'muse-pings']
+- [closed_issue_open_rows] 板行 4674 （ops#310）ops#310 已 closed 但名下仍有 1 行 open（#4674）「[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
