@@ -52,6 +52,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import clerk as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import facts  # noqa: E402
+import store  # noqa: E402
 import teamlib  # noqa: E402
 
 
@@ -857,16 +858,16 @@ class IoLiveTest(unittest.TestCase):
             def __init__(self):
                 self.puts = []
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append((path, content, message, sha))
                 return 201, {}
 
-            def delete_contents(self, repo, path, message, sha=None):
+            def delete_contents(self, repo, path, message, sha=None, branch=None):
                 self.puts.append(("DELETE " + path, "", message, sha))
                 return 200, {}
 
         ft = FakeTransport()
-        return iolive.BoardWriter(ft), ft
+        return iolive.ActionApplier(store.Store(ft)), ft
 
     def _ask_action(self):
         return {"kind": "ask-row", "text": "建行", "writes": 1, "draft": None,
@@ -904,7 +905,7 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(res2["written"], [10])
 
     def test_r_archive_batch_single_call_and_atomic_failure(self):
-        # 板行 3268：具备 batch_archive 的传输整批一次调用归档多行，
+        # 板行 3268：具备 batch_write 的传输整批一次调用归档多行，
         # 提交信息列全行号；整批失败无一行被移走、全部进 failed。
         import iolive
 
@@ -913,10 +914,10 @@ class IoLiveTest(unittest.TestCase):
                 self.calls = []
                 self.status = status
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 raise AssertionError("批路径不许逐行 put")
 
-            def batch_archive(self, repo, entries, message,
+            def batch_write(self, repo, branch, entries, message,
                               expect_shas=None):
                 self.calls.append((entries, message, expect_shas))
                 return self.status, {}
@@ -931,7 +932,7 @@ class IoLiveTest(unittest.TestCase):
         acts = [{"kind": "archive-row", "text": "归档", "writes": 1,
                  "draft": None, "archive": rid} for rid in (9, 10, 11)]
         ft = BatchTransport()
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         snap_shas = {f"board/{r}.tsv": f"sha{r}" for r in (9, 10, 11)}
         res = w.apply(acts, [done_row(r) for r in (9, 10, 11)],
                       snap_shas, NOW_I)
@@ -951,7 +952,7 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(res["failed"], [])
 
         ft2 = BatchTransport(status=422)
-        w2 = iolive.BoardWriter(ft2)
+        w2 = iolive.ActionApplier(store.Store(ft2))
         res2 = w2.apply(acts, [done_row(r) for r in (9, 10, 11)],
                         snap_shas, NOW_I)
         self.assertEqual(res2["archived"], [])
@@ -966,12 +967,12 @@ class IoLiveTest(unittest.TestCase):
             def __init__(self):
                 self.puts = []
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append(path)
                 return (422, {}) if path in ("board/1.tsv", "board/2.tsv") else (201, {})
 
         ft = CollidingTransport()
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         res = w.apply([self._ask_action()], [], {}, NOW_I)
         self.assertEqual(res["written"], [3])
         self.assertEqual(res["failed"], [])
@@ -985,12 +986,12 @@ class IoLiveTest(unittest.TestCase):
             def __init__(self):
                 self.puts = []
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append(path)
                 return 403, {}
 
         ft = ForbiddenTransport()
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         res = w.apply([self._ask_action()], [], {}, NOW_I)
         self.assertEqual(res["written"], [])
         self.assertEqual(res["failed"], [1])
@@ -1006,13 +1007,13 @@ class IoLiveTest(unittest.TestCase):
             def __init__(self):
                 self.puts = []
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append(path)
                 n = int(path.split("/")[1].split(".")[0])
                 return (422, {}) if n <= 30 else (201, {})
 
         ft = StaleTransport()
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         res = w.apply([self._ask_action()], [], {}, NOW_I)
         self.assertEqual(res["written"], [31])
         self.assertEqual(res["failed"], [])
@@ -1059,7 +1060,7 @@ class IoLiveTest(unittest.TestCase):
     def test_r_owner_guard_intercepts_and_delivers(self):
         # 合并口径：owner 计划层现算成员闸（main 用户裁定）先拦，
         # emit 拦下转 needs-human 真投递建行给 pool（ops#94，不产
-        # writes:0 假动作）；直达执行层的非法 owner 仍由 BoardWriter
+        # writes:0 假动作）；直达执行层的非法 owner 仍由 ActionApplier
         # 写入边界拒写进 failed 带明细、零落盘。
         import contextlib
         import io as _io
@@ -1378,11 +1379,11 @@ class LiveExecutionTest(unittest.TestCase):
                 self.patches = []
                 self.issues = {89: {"state": "open", "comments": []}}
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append((path, content, message, sha))
                 return 201, {}
 
-            def delete_contents(self, repo, path, message, sha=None):
+            def delete_contents(self, repo, path, message, sha=None, branch=None):
                 return 200, {}
 
             def get_issue(self, repo, number):
@@ -1424,7 +1425,7 @@ class LiveExecutionTest(unittest.TestCase):
         # 计划级断言保留：计划里有 close-issue（原有口径不删）
         self.assertIn("close-issue", [a["kind"] for a in actions])
         ft = self._transport()
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         res = w.apply(actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         # 执行级断言：真实 PATCH 调用 + 目标单终态 closed
         self.assertEqual(
@@ -1452,7 +1453,7 @@ class LiveExecutionTest(unittest.TestCase):
         import iolive
         actions, rows = self._mech_actions()
         ft = self._transport(patch_status=403)
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         self.assertEqual(ft.issues[89]["state"], "open")
         self.assertIn(89, res["failed"])
@@ -1470,7 +1471,7 @@ class LiveExecutionTest(unittest.TestCase):
                "row": {"owner": "bai3", "state": "ready", "ref": "pings#221",
                        "title": "[问] 请确认", "kind": "ask",
                        "src": "comment-9201", "due": 1796852100, "meta": ""}}
-        res = iolive.BoardWriter(ft).apply([act], [], {}, NOW_I)
+        res = iolive.ActionApplier(store.Store(ft)).apply([act], [], {}, NOW_I)
         self.assertEqual(res["written"], [1])
         meta = teamlib.parse_meta(res["rows"][0]["meta"])
         self.assertIn("请确认关闭条件", meta.get("note", ""))
@@ -1507,7 +1508,7 @@ class GradedWriteTest(unittest.TestCase):
                 self.puts = []
                 self.gets = 0
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append((path, sha))
                 if force_status is not None:
                     return force_status, {}
@@ -1520,14 +1521,14 @@ class GradedWriteTest(unittest.TestCase):
                 self.files[path] = [content, f"sha-w{len(self.puts)}"]
                 return 201, {}
 
-            def get_contents(self, repo, path):
+            def get_contents(self, repo, path, branch=None):
                 self.gets += 1
                 cur = self.files.get(path)
                 if cur is None:
                     return 404, None, None
                 return 200, cur[0], cur[1]
 
-            def delete_contents(self, repo, path, message, sha=None):
+            def delete_contents(self, repo, path, message, sha=None, branch=None):
                 return 200, {}
 
         return Remote()
@@ -1538,7 +1539,7 @@ class GradedWriteTest(unittest.TestCase):
         snap = self._row(5, title="快照标题")
         conc = self._row(5, title="并发改过的标题")
         ft = self._remote({5: (conc, "cur5")})
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         act = {"kind": "done-row", "text": "置 done", "writes": 1,
                "draft": None, "done": 5}
         res = w.apply([act], [snap], {"board/5.tsv": "stale5"}, NOW_I)
@@ -1562,7 +1563,7 @@ class GradedWriteTest(unittest.TestCase):
         ft = self._remote({5: (self._row(5), "cur5"),
                            6: (self._row(6), "cur6")},
                           always_conflict=(5,))
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         acts = [{"kind": "update-row", "text": "改 5", "writes": 1,
                  "draft": None, "update": {"id": 5, "set": {"state": "doing"}}},
                 {"kind": "update-row", "text": "改 6", "writes": 1,
@@ -1580,7 +1581,7 @@ class GradedWriteTest(unittest.TestCase):
         # 全部写尝试都失败（恒 403，非冲突不重试）-> grade 1
         ft = self._remote({5: (self._row(5), "cur5"),
                            6: (self._row(6), "cur6")}, force_status=403)
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         acts = [{"kind": "update-row", "text": "改 5", "writes": 1,
                  "draft": None, "update": {"id": 5, "set": {"state": "doing"}}},
                 {"kind": "update-row", "text": "改 6", "writes": 1,
@@ -1687,11 +1688,11 @@ class XRepoReconcileTest(unittest.TestCase):
                     ("by940528-sudo/muse-exp", 70):
                         {"state": "open", "comments": []}}
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append((path, content, message, sha))
                 return 201, {}
 
-            def delete_contents(self, repo, path, message, sha=None):
+            def delete_contents(self, repo, path, message, sha=None, branch=None):
                 return 200, {}
 
             def get_issue(self, repo, number):
@@ -1725,7 +1726,7 @@ class XRepoReconcileTest(unittest.TestCase):
         self.assertEqual(kinds.count("review-row"), 0)
         self.assertEqual(kinds.count("close-issue"), 2)
         ft = self._issue_transport()
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         # done 即归档（by940528-sudo/muse-ops#526 板行 3720）：
         # 夹具 done 行 701 本轮即归档，给 snapshot sha 走逐行回退
         res = w.apply(actions, rows, {"board/701.tsv": "sha701"}, NOW_I)
@@ -2723,7 +2724,7 @@ class ClerkPoolReview2671Test(unittest.TestCase):
                "update": {"id": 7, "set": {"meta": teamlib.fmt_meta(
                    {"chain": "1", "verdict": "approve",
                     "verdict_by": "bai2"})}}}
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [act], [row], {"board/7.tsv": "sha7"}, self.NOW)
         self.assertEqual(res["written"], [7])
         meta = teamlib.parse_meta(res["rows"][0]["meta"])
@@ -2744,11 +2745,11 @@ class Ops94Test(unittest.TestCase):
             def __init__(self):
                 self.puts = []
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append((path, content))
                 return (422, {}) if path in collide else (201, {})
 
-            def delete_contents(self, repo, path, message, sha=None):
+            def delete_contents(self, repo, path, message, sha=None, branch=None):
                 return 200, {}
         return FakeTransport()
 
@@ -2763,7 +2764,7 @@ class Ops94Test(unittest.TestCase):
     def _deliver(self, actions, rows=()):
         import iolive
         ft = self._transport()
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         res = w.apply(actions, list(rows), {}, NOW_I)
         return res, ft, w
 
@@ -2892,7 +2893,7 @@ class Ops94Test(unittest.TestCase):
         actions = clerk_mod.plan(ev, [self._row(id=421)], NOW_I, set(),
                                  {"bai3": {}, "bai4": {}})
         ft = self._transport(collide={"board/422.tsv"})
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             actions, [self._row(id=421)], {}, NOW_I)
         self.assertEqual(res["written"], [423])  # 撞 id 顺延到实号
         landed = [c for path, c in ft.puts if path == "board/423.tsv"][0]
@@ -3008,7 +3009,7 @@ class MachineLineWindowTest(unittest.TestCase):
                 self.comments = []
                 self.puts = []
 
-            def put_contents(self, repo, path, content, message, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.puts.append(path)
                 return 201, {}
 
@@ -3020,7 +3021,7 @@ class MachineLineWindowTest(unittest.TestCase):
                 return 201, {}
 
         ft = FakeTransport()
-        w = iolive.BoardWriter(ft)
+        w = iolive.ActionApplier(store.Store(ft))
         res = w.apply(actions, [], {}, NOW_I)
         self.assertEqual(res["commented"], [999])
         self.assertEqual(len(ft.comments), 1)

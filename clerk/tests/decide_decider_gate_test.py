@@ -55,7 +55,7 @@ def mkrow(**kw):
 
 
 def run_cmd(fn, rows, *a, report=None, **kw):
-    orig = (team.begin, team.commit, team.print_task_brief)
+    orig = (team.begin, team.transact_rows, team.print_task_brief)
     out = io.StringIO()
 
     def fake_begin(m, write_stamp=False):
@@ -63,11 +63,11 @@ def run_cmd(fn, rows, *a, report=None, **kw):
         team.BEGIN_INFO["rows_at_begin"] = rows
         return T
 
-    def fake_commit(f, message):
+    def fake_transact(f, message):
         result = f(rows, {}, {})
         return result[1], rows, {}
 
-    team.begin, team.commit = fake_begin, fake_commit
+    team.begin, team.transact_rows = fake_begin, fake_transact
     team.print_task_brief = lambda *x, **k: None
     _orig_cdec = team.contract_decider_for_ref
     team.contract_decider_for_ref = getattr(
@@ -76,7 +76,7 @@ def run_cmd(fn, rows, *a, report=None, **kw):
         with contextlib.redirect_stdout(out):
             rc = fn(*a, **kw)
     finally:
-        team.begin, team.commit, team.print_task_brief = orig
+        team.begin, team.transact_rows, team.print_task_brief = orig
         team.contract_decider_for_ref = _orig_cdec
     return rc, out.getvalue()
 

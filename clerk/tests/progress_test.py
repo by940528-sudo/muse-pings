@@ -212,20 +212,20 @@ class PatrolProgressTest(unittest.TestCase):
 
 class TeamProgressCmdTest(unittest.TestCase):
     def run_cmd(self, fn_call, rows):
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         out = io.StringIO()
         team.begin = lambda m, write_stamp=False: NOW
 
-        def fake_commit(fn, message):
+        def fake_transact(fn, message):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         try:
             with contextlib.redirect_stdout(out):
                 rc = fn_call()
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
         return rc, out.getvalue()
 
     def test_dispatch_sets_default_pointer(self):

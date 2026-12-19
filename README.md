@@ -20,8 +20,8 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
 
 - 活板：`board/<id>.tsv`（一行一文件）；归档行在 `board-archive/`；
   存活戳在孤儿分支 `stamps`。
-- 工具：`team`、`teamlib.py`、`team_transport.py`、`clerk/`、
-  `doorbell.py`；克隆本仓即得，版本只从这里更新，
+- 工具：`team`、`teamlib.py`、`team_transport.py`、`store.py`
+  （board/stamps/world/archive 唯一写路径）、`clerk/`、`doorbell.py`；克隆本仓即得，版本只从这里更新，
   当前版号见 `team` 的 `TEAM_VER`，沿革看 git 历史。
 - 规矩与设计：by940528-sudo/muse-ops `spec/`（每轮简报
   `spec/BRIEF.md`；分层与判据单点登记
