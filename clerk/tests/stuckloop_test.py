@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""stuckloop 单测（ops#692）：卡死循环判定、add 卡点去重门、
+广播份额超时豁免门、team escape 双人确认三模式，及以
+ops#674 为回归用例的验收演练（份额长期未登记，检查轮次
+有限轮内自行脱离且不产生重复行）。"""
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)
+import stuckloop  # noqa: E402
+import teamlib  # noqa: E402
+
+_loader = importlib.machinery.SourceFileLoader(
+    "team_mod_sl", os.path.join(ROOT, "team"))
+spec = importlib.util.spec_from_loader("team_mod_sl", _loader)
+team = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(team)
+
+T = 1797700000
+H = 3600
+
+
+def mkrow(**kw):
+    r = {"id": 1, "owner": "bai11", "state": "ready",
+         "blocked_by": [], "lease_until": 0, "gen": 1,
+         "ref": "ops#674", "title": "x", "updated": T,
+         "kind": "", "src": "", "due": 0, "holder": "",
+         "meta": "", "branch": "", "next": "", "wo": ""}
+    r.update(kw)
+    return r
+
+
+def broadcast_row(created=T - 9 * H, done=15, roster_n=16):
+    roster = [f"bai{i}" for i in range(roster_n)]
+    return mkrow(
+        id=4808, owner="pool", title="[全队] 模板更新",
+        meta=teamlib.fmt_meta({
+            "broadcast": "1", "roster": ",".join(roster),
+            "shares_done": ",".join(roster[:done]),
+            "created_at": str(created)}))
+
+
+class EscapeHarness:
+    def __init__(self, rows, now=T):
+        self.rows, self.now = rows, now
+
+    def escape(self, me, tid, **kw):
+        orig = (team.begin, team.transact_rows)
+        team.begin = lambda m, write_stamp=False: self.now
+        team.transact_rows = lambda fn, msg: (
+            fn(self.rows, {}, {})[1], self.rows, {})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rc = team.cmd_escape(me, tid, **kw)
+            return rc, out.getvalue()
+        finally:
+            team.begin, team.transact_rows = orig
+
+
+class DetectLoopTest(unittest.TestCase):
+    def test_loop_detected_and_progress_breaks_it(self):
+        rows = [mkrow(id=i, kind="check",
+                      meta=teamlib.fmt_meta(
+                          {"created_at": str(T - 5 * H)}))
+                for i in (4902, 4999, 5072)]
+        hit = stuckloop.detect_loop(rows, "ops#674", "bai11", T)
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit["rounds"], 3)
+        # 最近有实质行 done = 状态在变，不算卡死
+        rows.append(mkrow(id=6000, state="done", kind="work",
+                          updated=T - 60))
+        self.assertIsNone(
+            stuckloop.detect_loop(rows, "ops#674", "bai11", T))
+
+    def test_add_guard_blocks_stacking(self):
+        rows = [mkrow(id=i, owner="pool", kind="check")
+                for i in (1, 2)]
+        self.assertIn("卡点去重", stuckloop.add_loop_guard(
+            rows, "pool", "ops#674", "check"))
+        # 显式 idem 明示不同卡点放行
+        self.assertIsNone(stuckloop.add_loop_guard(
+            rows, "pool", "ops#674", "check", idem_explicit=True))
+        rows = [mkrow(id=i) for i in (1, 2, 3)]
+        self.assertIn("不再堆指名行", stuckloop.add_loop_guard(
+            rows, "bai11", "ops#674", "work"))
+
+
+class WaiveGateTest(unittest.TestCase):
+    def test_gate_conditions(self):
+        b = broadcast_row()
+        rows = [b, mkrow(id=4902, owner="bai15"), mkrow(id=4999, owner="bai15")]
+        ok, fails = stuckloop.waive_eligibility(
+            rows, b, "bai15", T)
+        self.assertTrue(ok, fails)
+        # 行龄未满 3h
+        young = broadcast_row(created=T - H)
+        ok, fails = stuckloop.waive_eligibility(
+            [young] + rows[1:], young, "bai15", T)
+        self.assertFalse(ok)
+        self.assertTrue(any("未满超时豁免门" in f for f in fails))
+        # 提醒未满 2 次
+        ok, fails = stuckloop.waive_eligibility(
+            [b, mkrow(id=4902, owner="bai15")], b, "bai15", T)
+        self.assertFalse(ok)
+        self.assertTrue(any("提醒" in f for f in fails))
+        # 前置未解锁
+        b2 = broadcast_row()
+        b2["blocked_by"] = [123]
+        ok, fails = stuckloop.waive_eligibility(
+            [b2] + rows[1:], b2, "bai15", T)
+        self.assertFalse(ok)
+
+
+class EscapeTest(unittest.TestCase):
+    def test_waive_double_confirm_closes_and_followup(self):
+        b = broadcast_row()
+        rows = [b, mkrow(id=4902, owner="bai15"), mkrow(id=4999, owner="bai15"),
+                mkrow(id=5072, owner="bai15", state="doing")]
+        h = EscapeHarness(rows)
+        # 自豁免提议拒
+        with self.assertRaises(team.BusinessError):
+            h.escape("bai15", 4808, mode="waive", member="bai15",
+                     reason="https://example.com/e")
+        h.escape("bai9", 4808, mode="waive", member="bai15",
+                 reason="https://example.com/e")
+        # 发起人自确认拒、被豁免者自确认拒
+        with self.assertRaises(team.BusinessError):
+            h.escape("bai9", 4808, confirm=True)
+        with self.assertRaises(team.BusinessError):
+            h.escape("bai15", 4808, confirm=True)
+        rc, out = h.escape("bai4", 4808, confirm=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual(b["state"], "done")  # 名册齐关行
+        follow = [r for r in rows
+                  if "escape_followup_from" in (r["meta"] or "")]
+        self.assertEqual(len(follow), 1)
+        self.assertEqual(follow[0]["owner"], "bai15")
+        # 堆积指名行销账指向补办行
+        for rid in (4902, 4999, 5072):
+            r = next(x for x in rows if x["id"] == rid)
+            self.assertEqual(r["state"], "done")
+
+    def test_decide_and_close_modes(self):
+        rows = [mkrow(id=100, owner="bai3")]
+        h = EscapeHarness(rows)
+        h.escape("bai9", 100, mode="decide",
+                 reason="https://example.com/e")
+        h.escape("bai4", 100, confirm=True)
+        dec = [r for r in rows if r.get("kind") == "decide"]
+        self.assertEqual(len(dec), 1)
+        self.assertEqual(rows[0]["state"], "ready")
+        rows2 = [mkrow(id=101, owner="bai3")]
+        h2 = EscapeHarness(rows2)
+        h2.escape("bai9", 101, mode="close",
+                  reason="https://example.com/e")
+        h2.escape("bai4", 101, confirm=True)
+        self.assertEqual(rows2[0]["state"], "done")
+        self.assertIn("escape_closed", rows2[0]["meta"])
+
+
+class Drill674Test(unittest.TestCase):
+    """验收演练（ops#692 第 5 项）：构造「一份份额长期未
+    登记」（16 人名册 15 齐、bai15 缺席、前置已解锁），逐轮
+    模拟检查者处置——先落指名行提醒（2 次），再试图落检查行
+    与同义指名行（被卡点去重门拒、不产生重复行），最终走
+    脱离动作豁免：有限轮内广播行关行、补办行承接、堆积行
+    销账。"""
+
+    def test_drill_escapes_in_finite_rounds_no_dup_rows(self):
+        b = broadcast_row(created=T - 9 * H)
+        rows = [b]
+        rounds = 0
+        # 第 1-2 轮：提醒指名行（合法处置）
+        for rid in (4902, 4999):
+            rounds += 1
+            self.assertIsNone(stuckloop.add_loop_guard(
+                rows, "bai15", "ops#674", "work"))
+            rows.append(mkrow(id=rid, owner="bai15"))
+        # 第 3 轮起：同义指名行被拒（堆积门），检查行落 2 张后被拒
+        rounds += 1
+        rows.append(mkrow(id=5072, owner="bai15"))
+        self.assertIsNotNone(stuckloop.add_loop_guard(
+            rows, "bai15", "ops#674", "work"))
+        for rid in (5100, 5101):
+            self.assertIsNone(stuckloop.add_loop_guard(
+                rows, "pool", "ops#674", "check"))
+            rows.append(mkrow(id=rid, owner="pool", kind="check"))
+        self.assertIsNotNone(stuckloop.add_loop_guard(
+            rows, "pool", "ops#674", "check"))
+        n_before = len(rows)
+        # 脱离：任一成员提议豁免、另一成员确认
+        rounds += 1
+        h = EscapeHarness(rows)
+        h.escape("bai9", 4808, mode="waive", member="bai15",
+                 reason="https://example.com/drill")
+        h.escape("bai4", 4808, confirm=True)
+        self.assertLessEqual(rounds, 4)  # 有限轮脱离
+        self.assertEqual(b["state"], "done")
+        # 只新增补办行一张，无重复检查/指名行
+        self.assertEqual(len(rows), n_before + 1)
+        open_rows = [r for r in rows if r["state"] != "done"]
+        self.assertEqual(len(open_rows), 1)
+        self.assertEqual(open_rows[0]["owner"], "bai15")
+        print(f"演练：{rounds} 轮内脱离，广播行关行，"
+              f"仅新增补办行 #{open_rows[0]['id']}，"
+              "堆积行全销账，无重复行")
+
+
+if __name__ == "__main__":
+    unittest.main()
