@@ -73,6 +73,51 @@ class RefTest(unittest.TestCase):
         self.assertEqual(teamlib.normalize_ref("unknown-repo#1"),
                          "unknown-repo#1")
 
+    def test_parse_ref_github_url(self):
+        # 板行 4908 裁定（ops#286 comment 7866182277）：完整 URL
+        # issues/pull 两形态认读归一；owner 不符/仓未注册不认。
+        self.assertEqual(teamlib.parse_ref(
+            "https://github.com/by940528-sudo/muse-ops/issues/677"),
+            ("ops", 677))
+        self.assertEqual(teamlib.parse_ref(
+            "https://github.com/by940528-sudo/muse-pings/pull/209"),
+            ("pings", 209))
+        self.assertEqual(teamlib.normalize_ref(
+            "https://github.com/by940528-sudo/muse-ops/issues/679"),
+            "ops#679")
+        for name, short, _b in teamlib.REPO_REGISTRY:
+            self.assertEqual(teamlib.parse_ref(
+                f"https://github.com/by940528-sudo/{name}/issues/1"),
+                (short, 1))
+        self.assertIsNone(teamlib.parse_ref(
+            "https://github.com/other/muse-ops/issues/677"))
+        self.assertIsNone(teamlib.parse_ref(
+            "https://github.com/by940528-sudo/unknown-repo/issues/1"))
+        self.assertIsNone(teamlib.parse_ref(
+            "https://github.com/by940528-sudo/muse-ops/commit/677"))
+        self.assertIsNone(teamlib.parse_ref(
+            "http://github.com/by940528-sudo/muse-ops/issues/677"))
+
+    def test_stuck_query_refs_url_rows(self):
+        # 存量板行 4883/4889 形态夹具：stuck 逐 ref 查询面认得出
+        # ops#677/ops#679，不再报 ref 读不到。
+        rows = [
+            {"id": 4883, "owner": "bai7", "state": "doing",
+             "ref": "https://github.com/by940528-sudo/muse-ops/issues/677",
+             "kind": "work", "src": "", "meta": ""},
+            {"id": 4889, "owner": "pool", "state": "ready",
+             "ref": "https://github.com/by940528-sudo/muse-ops/issues/679",
+             "kind": "work", "src": "", "meta": ""},
+        ]
+        self.assertEqual(teamlib.stuck_gh_query_refs(rows),
+                         ["ops#677", "ops#679"])
+        # 经 parse_board 读入同样归一（存量 tsv 物理形态不改）
+        text = (teamlib.BOARD_HDR + "\n"
+                "4883\tbai7\tdoing\t\t0\t2\t"
+                "https://github.com/by940528-sudo/muse-ops/issues/677"
+                "\t标题\t1\twork\t\t0\t\t\t\t\t\n")
+        self.assertEqual(teamlib.parse_board(text)[0]["ref"], "ops#677")
+
     def test_normalize_ref(self):
         self.assertEqual(teamlib.normalize_ref("muse-pings-issue-3"), "pings#3")
         self.assertEqual(teamlib.normalize_ref("trpg#9"), "trpg#9")

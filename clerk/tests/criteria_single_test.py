@@ -41,6 +41,9 @@ SINGLE_POINTS = {
     "parse_contract": "inbox.py",            # 合同机读头解析（R6 下沉）
     "row_excluded": "teamlib.py",            # 板行机读排除名单读法
     "lease_verdict": "rules/lease.py",      # 板行租约/fencing（ops#655）
+    "guard_command": "rules/command.py",  # 命令评论/CLI 共用 guard（ops#657）
+    "command_from_comment": "rules/command.py",
+    "command_from_cli": "rules/command.py",
     "is_review_row": "teamlib.py",           # 行同种检测：审查行
     "is_silence_row": "teamlib.py",          # 行同种检测：静默行
     "is_b_proposal_row": "teamlib.py",       # 行同种检测：B 级提议行

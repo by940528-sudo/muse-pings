@@ -26,7 +26,7 @@ from reconciler import apply as apply_mod  # noqa: E402
 from reconciler import entry  # noqa: E402
 
 BLOCK_FILES = [
-    "rules/predicates.py", "rules/scans.py",
+    "rules/predicates.py", "rules/scans.py", "rules/command.py",
     "reconciler/common.py", "reconciler/review.py", "reconciler/close.py",
     "reconciler/hygiene.py", "reconciler/commands.py",
     "reconciler/misc.py", "reconciler/xrepo.py",

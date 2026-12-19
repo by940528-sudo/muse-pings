@@ -335,6 +335,142 @@ class WindowTest(unittest.TestCase):
         self.assertTrue(out["valid"])
 
 
+
+
+class ClerkPatPoolTest(unittest.TestCase):
+    """ops#679：clerk-pat 池读数口径/包络/逐窗对账/数据面。"""
+
+    def test_pool_readings_legacy_and_ambiguous(self):
+        docs = [
+            # worldbuild 旧文档：单池，可合成 legacy 读数
+            {"source": "worldbuild", "generated_at": 100,
+             "interval_end": 110, "last_used": 500,
+             "last_remaining": 4500,
+             "buckets": {"clerk-pat|GET issues@muse-ops": 9}},
+            # clerk 旧文档：两池混存，last_used 无池别不猜
+            {"source": "clerk", "generated_at": 120,
+             "last_used": 55,
+             "buckets": {"actions-token|PUT contents/{path}@x": 4}},
+            # 新文档：readings 按池分开，只取 clerk-pat core
+            {"source": "clerk", "generated_at": 130,
+             "readings": [
+                 {"pool": "clerk-pat", "resource": "core",
+                  "used": 620, "remaining": 4380, "reset": 3600,
+                  "at": 125, "source": "clerk"},
+                 {"pool": "actions-token", "resource": "core",
+                  "used": 60, "remaining": 4940, "reset": 3600,
+                  "at": 126, "source": "clerk"},
+                 {"pool": "clerk-pat", "resource": "search",
+                  "used": 3, "remaining": 27, "reset": 3600,
+                  "at": 127, "source": "clerk"}]},
+            # patrol 独立读数（带 reset）
+            {"generated_at": 140,
+             "rest": {"used_after": 640, "remaining_after": 4360,
+                      "reset": 3600}},
+            # 事件轮计数随冷却时钟文件（rest_counts 内嵌）
+            {"last_full_scan_at": 150,
+             "rest_counts": {"source": "clerk",
+                             "readings": [
+                                 {"pool": "clerk-pat",
+                                  "resource": "core", "used": 700,
+                                  "remaining": 4300, "reset": 3600,
+                                  "at": 145, "source": "clerk"}]}},
+        ]
+        readings, disclosed = reconcile.pool_readings(docs)
+        self.assertEqual([r["used"] for r in readings],
+                         [500, 620, 640, 700])
+        self.assertEqual([r["source"] for r in readings],
+                         ["worldbuild", "clerk", "patrol", "clerk"])
+        self.assertEqual(disclosed["ambiguous_legacy_docs"], 1)
+        self.assertEqual(disclosed["legacy_readings"], 1)
+
+    def test_envelope_suppresses_alternating_low(self):
+        # 2026-12-19 实测形态：高低交错两条单调曲线，包络只跟
+        # 高线、段内单调，低读数抑制披露不冒充重置。
+        seq = [(0, 488), (60, 354), (120, 732), (180, 427),
+               (240, 1120), (300, 565), (360, 1433), (420, 727),
+               (480, 1810), (540, 882), (600, 5000), (660, 170),
+               (720, 260), (780, 488)]
+        readings = [{"at": t, "used": u, "reset": None,
+                     "source": "worldbuild", "pool": "clerk-pat"}
+                    for t, u in seq]
+        env = reconcile.envelope_series(readings)
+        used = [s["used"] for s in env["samples"]]
+        self.assertEqual(used, [488, 732, 1120, 1433, 1810, 5000,
+                                170, 260, 488])
+        self.assertEqual(env["resets"], 1)
+        self.assertEqual(env["suppressed_low"], 5)
+
+    def test_envelope_reset_field_is_authoritative(self):
+        readings = [
+            {"at": 0, "used": 4000, "reset": 3600,
+             "source": "clerk", "pool": "clerk-pat"},
+            {"at": 60, "used": 3900, "reset": 3600,
+             "source": "clerk", "pool": "clerk-pat"},
+            {"at": 3700, "used": 100, "reset": 7200,
+             "source": "clerk", "pool": "clerk-pat"},
+            {"at": 3800, "used": 4500, "reset": 3600,
+             "source": "clerk", "pool": "clerk-pat"}]
+        env = reconcile.envelope_series(readings)
+        self.assertEqual([s["used"] for s in env["samples"]],
+                         [4000, 100])
+        self.assertEqual(env["resets"], 1)
+        self.assertEqual(env["suppressed_low"], 2)
+
+    def test_pool_reconcile_residual_and_member_stray(self):
+        readings = [
+            {"at": 0, "used": 0, "reset": 3600,
+             "source": "worldbuild", "pool": "clerk-pat"},
+            {"at": 3600, "used": 1000, "reset": 3600,
+             "source": "worldbuild", "pool": "clerk-pat"}]
+        records = [
+            {"source": "worldbuild", "interval_start": 0,
+             "interval_end": 3600,
+             "buckets": {"clerk-pat|GET issues@muse-ops": 600}},
+            {"source": "clerk", "interval_start": 0,
+             "interval_end": 3600,
+             "buckets": {"clerk-pat|GET pulls@muse-pings": 100,
+                         "actions-token|PUT contents/{path}@x": 50}},
+            # 成员零星支出：单列 member_stray，不混 worldbuild
+            {"source": "bai12", "interval_start": 0,
+             "interval_end": 3600,
+             "buckets": {"clerk-pat|GET issues@muse-pings": 40,
+                         "member|GET issues@muse-ops": 10}}]
+        out = reconcile.pool_reconcile(readings, records,
+                                       [(0, 3600)])
+        row = out["windows"][0]
+        self.assertEqual(row["actual"], 1000)
+        self.assertEqual(row["attributed"], 740)
+        self.assertEqual(row["residual"], 260)
+        self.assertAlmostEqual(row["residual_ratio"], 0.26)
+        self.assertEqual(row["member_stray"], 40)
+        self.assertEqual(row["by_source"],
+                         {"worldbuild": 600, "clerk": 100,
+                          "bai12": 40})
+        self.assertEqual(
+            row["by_endpoint"]["GET issues@muse-ops"], 600)
+
+    def test_pool_dataface_shape(self):
+        readings = [
+            {"at": 0, "used": 0, "reset": 7200,
+             "source": "worldbuild", "pool": "clerk-pat"},
+            {"at": 3600, "used": 500, "reset": 7200,
+             "source": "clerk", "pool": "clerk-pat"},
+            {"at": 7200, "used": 900, "reset": 7200,
+             "source": "patrol", "pool": "clerk-pat"}]
+        face = reconcile.pool_dataface(readings, [], 0, 7200,
+                                       window_sec=3600,
+                                       generated_at=7200)
+        self.assertEqual(face["format"], "pool-dataface-v1")
+        self.assertEqual(face["pool"], "clerk-pat")
+        self.assertEqual([s["used"] for s in face["samples"]],
+                         [0, 500, 900])
+        self.assertEqual([w["actual"] for w in face["windows"]],
+                         [500, 400])
+        import json as _json
+        _json.dumps(face)  # 数据面须可 JSON 落盘
+
+
 class SeriesTest(unittest.TestCase):
     """ops#684 时间切分单点化：逐窗系列、账本行归窗、恒等式、
     边界用例与 2026-12-19 晚两个截图场景回归夹具。"""

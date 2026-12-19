@@ -13,23 +13,21 @@ import inbox  # noqa: E402
 import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
 from rules.predicates import (  # noqa: E402 判据单点
-    thread_ref, parse_command_signer, _cmd_src_key, _cmd_seen, _cmd_rest, XREPO_REPOS, _close_facts, _proposal_records,
+    XREPO_REPOS, _close_facts, _proposal_records,
 )
 from rules.close import close_rule  # noqa: E402
 
 
 
-def _close_command_actions(ev, rows, now):
-    """/close 命令事实组装＋关单单函数（ops#639）：署名/理由/
-    来源键/已执行标记在此解析（文本解析单点 rules.predicates），
-    销行/关单判读全在 rules.close.close_rule。"""
-    src_key = _cmd_src_key(ev)
-    command = {"repo": ev["repo"], "number": ev["number"],
-               "is_pr": bool(ev.get("is_pr")),
-               "signer": parse_command_signer(ev["body"]),
-               "reason": _cmd_rest(ev["body"], "/close") or "",
-               "ref": thread_ref(ev), "src_key": src_key,
-               "seen": _cmd_seen(rows, "close_src", src_key)}
+def _close_command_actions(cmd, verdict, rows, now):
+    """/close 命令事实组装＋关单单函数（by940528-sudo/muse-ops#639）：署名/理由/
+    来源键已由 rules.command 归一、入口授权与已执行标记已由
+    guard 判读，销行/关单判读全在 rules.close.close_rule。"""
+    command = {"repo": cmd["repo"], "number": cmd["number"],
+               "is_pr": cmd["is_pr"], "signer": cmd["actor"],
+               "reason": (cmd["args"] or {}).get("reason") or "",
+               "ref": cmd["ref"], "src_key": cmd["idem_key"],
+               "seen": verdict.get("seen", False)}
     return close_rule(board=rows, now=now,
                       command=command)["actions"]
 

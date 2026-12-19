@@ -77,6 +77,13 @@ import reconcile 实算，不再另写一套。
    观测分辨率而非切分不一致，不以钳制掩盖。invalid 窗
    （valid=False）数值只作披露，totals/sum_windows 以 valid
    字段传播，消费端不得把 invalid 窗当可信数值展示。
+6. clerk-pat 池（ops#679）：读数单一口径 (pool, resource,
+   used, remaining, reset, at, source)，pool_readings 从发射
+   文档提取、envelope_series 按 reset 切窗取单调包络（交错
+   低读数抑制披露、下降坐实才认重置），pool_reconcile 逐窗
+   实际 vs 归因出残差（成员零星支出单列 member_stray），
+   pool_dataface 产出与成员池镜像同构的数据面供空间消费。
+   采集器 import 本模块实算，不另写一套。
 """
 import statistics
 
@@ -292,6 +299,24 @@ def _record_total(rec):
     return total, 0.0, {}
 
 
+def _span_frac(rec, t0, t1):
+    """记录区间与窗重叠分摊比（accounted 同口径单点）。"""
+    _s, _e = rec.get("interval_start"), rec.get("interval_end")
+    if _s is None and _e is None:
+        start = end = int(t0)
+    elif _s is None:
+        start = end = int(_e)
+    elif _e is None:
+        start = end = int(_s)
+    else:
+        start, end = int(_s), int(_e)
+    if end > start:
+        frac = max(0, min(end, t1) - max(start, t0)) / (end - start)
+    else:
+        frac = 1.0 if t0 <= end < t1 or (end == t1 == t0) else 0.0
+    return start, end, frac
+
+
 def _record_categories(rec):
     """记录 -> {类别: 共享量}（by_category 口径）：有桶构成取
     member/无前缀桶的类别段（桶键 | 之后）；无桶取 category
@@ -496,6 +521,299 @@ def reconcile_window(samples, records, t0, t1, gap_max=GAP_MAX_SEC,
     ratio = residual / pool["pool_total"] if pool["pool_total"] else None
     return {**pool, **acc, "window": [t0, t1], "start": t0, "end": t1,
             "residual": residual, "residual_ratio": ratio}
+
+
+
+# ---------- clerk-pat 池读数口径与对账（ops#679） ----------
+# 摆动成因（2026-12-19 实测＋代码核读）：旧发射文档只有一个
+# last_used——record_response 全进程单值，clerk 进程里
+# clerk-pat/actions-token 两池互相覆盖（buckets 只有
+# actions-token 的文档 last_used 是 actions 池读数），core 与
+# search/graphql 两 resource 亦然；worldbuild 文档虽只有
+# clerk-pat 桶，序列仍呈两条交错单调曲线（高低交替、约 2 倍），
+# 且文档不带 reset，下降无法区分真重置与交错低读数。本节定
+# 单一口径：读数 = (pool, resource, used, remaining, reset,
+# at, source)，发射端按池分开（gh.transport readings）；
+# 序列按 reset 切窗、窗内取单调包络（交错低读数抑制并披露，
+# 下降须 reset 变新或后续读数坐实才认重置，与成员池下降
+# 坐实法同判据）。采集器 import 本节函数产出数据面，不另写。
+
+
+def pool_readings(docs, pool="clerk-pat", resource="core"):
+    """发射文档流 -> (该池读数列表, 披露 dict)。
+
+    认三种文档形态：metrics doc（readings 数组，worldbuild/
+    clerk）、冷却时钟文件（rest_counts 内嵌 metrics doc，
+    事件轮计数 ops#679）、patrol 收件箱（rest.used_after/
+    reset，独立第二双眼睛，source=patrol）。旧文档无 readings
+    时仅当 buckets 凭据池恰为该池一池才合成 legacy 读数
+    （worldbuild 形态）；混池旧文档（clerk 两池）last_used
+    无池别、不可归池，计数披露 ambiguous_legacy_docs 不猜。"""
+    docs = [d for d in (docs or []) if isinstance(d, dict)]
+    # 已知 reset 界（新 readings/patrol 带 reset）：legacy 文档
+    # 区间跨界时其 last_used 可能属界前旧窗，归窗不明不猜。
+    known_resets = set()
+    for doc in docs:
+        inner = doc.get("rest_counts") or doc
+        for r in inner.get("readings") or []:
+            if r.get("reset"):
+                known_resets.add(int(r["reset"]))
+        rest = doc.get("rest") or {}
+        if rest.get("reset"):
+            known_resets.add(int(rest["reset"]))
+    out, ambiguous, legacy = [], 0, 0
+    for doc in docs:
+        if not isinstance(doc, dict):
+            continue
+        if isinstance(doc.get("rest_counts"), dict):
+            doc = doc["rest_counts"]
+        src = doc.get("source") or "?"
+        readings = doc.get("readings")
+        if readings:
+            for r in readings:
+                if (r.get("pool") == pool
+                        and (r.get("resource") or "core") == resource
+                        and r.get("used") is not None
+                        and r.get("at") is not None):
+                    out.append({"pool": pool, "resource": resource,
+                                "used": float(r["used"]),
+                                "remaining": r.get("remaining"),
+                                "reset": r.get("reset"),
+                                "at": int(r["at"]),
+                                "source": r.get("source") or src,
+                                "legacy": False})
+            continue
+        rest = doc.get("rest") or {}
+        if rest.get("used_after") is not None and pool == "clerk-pat":
+            out.append({"pool": pool, "resource": resource,
+                        "used": float(rest["used_after"]),
+                        "remaining": rest.get("remaining_after"),
+                        "reset": rest.get("reset"),
+                        "at": int(doc.get("generated_at") or 0),
+                        "source": "patrol", "legacy": False})
+            continue
+        if doc.get("last_used") is None:
+            continue
+        pools = {_bucket_pool(k)
+                 for k in (doc.get("buckets") or {})}
+        if pools == {pool}:
+            at = doc.get("interval_end") or doc.get("generated_at")
+            if at is None:
+                continue
+            start = doc.get("interval_start") or doc.get(
+                "generated_at") or at
+            if any(start < r - 3600 < at for r in known_resets):
+                ambiguous += 1
+                continue
+            legacy += 1
+            out.append({"pool": pool, "resource": resource,
+                        "used": float(doc["last_used"]),
+                        "remaining": doc.get("last_remaining"),
+                        "reset": doc.get("last_reset"),
+                        "at": int(at), "source": src,
+                        "legacy": True})
+        else:
+            ambiguous += 1
+    out.sort(key=lambda r: (r["at"], r["used"]))
+    return out, {"ambiguous_legacy_docs": ambiguous,
+                 "legacy_readings": legacy}
+
+
+def envelope_series(readings, confirm_lookahead=12,
+                    confirm_window_sec=1800):
+    """读数 -> 单调包络样本（按 reset 切段，段内只升不降）。
+
+    下降判重置：reset 已知且变新即重置；reset 未知（legacy）
+    时下降须坐实——其后 confirm_lookahead 条（或
+    confirm_window_sec 内）读数无一回到下降前包络，才认
+    重置；交错低读数（下一条即跳回包络之上）抑制并计数
+    suppressed_low，不进样本。返回 {samples, resets,
+    suppressed_low}，samples 每条带 segment 段号，段内 used
+    单调，可直接作图/切窗。已知局限：legacy 下重置后用量在
+    坐实窗内爬回旧包络之上时重置不可见、实际消耗低估，
+    新文档带 reset 后此局限消失。"""
+    pts = sorted(readings or [], key=lambda r: (r["at"], r["used"]))
+    samples, resets, suppressed = [], 0, 0
+    seg, env, seg_reset = -1, None, None
+    for i, pt in enumerate(pts):
+        used, reset = float(pt["used"]), pt.get("reset")
+        new_seg = False
+        if seg < 0:
+            new_seg = True
+        elif seg_reset is not None and pt["at"] > seg_reset:
+            new_seg = True  # 已过已知 reset 时刻，必属新窗
+        elif reset is not None and seg_reset is not None:
+            if reset > seg_reset:
+                new_seg = True
+            elif reset < seg_reset:
+                suppressed += 1  # 旧窗迟到读数
+                continue
+            elif used < env:
+                suppressed += 1  # 同窗交错低读数
+                continue
+        elif used < env:
+            # legacy 下降坐实：后续读数回到包络即交错低读数
+            ahead = [q for q in pts[i + 1:i + 1 + confirm_lookahead]
+                     if q["at"] - pt["at"] <= confirm_window_sec]
+            if not ahead or any(float(q["used"]) >= env
+                                for q in ahead):
+                suppressed += 1
+                continue
+            new_seg = True
+        if new_seg:
+            seg += 1
+            if seg > 0:
+                resets += 1
+            env, seg_reset = used, reset
+        else:
+            env = max(env, used)
+            if seg_reset is None:
+                seg_reset = reset
+        samples.append({"at": int(pt["at"]), "used": env,
+                        "remaining": pt.get("remaining"),
+                        "reset": reset if reset is not None
+                        else seg_reset,
+                        "source": pt.get("source"),
+                        "pool": pt.get("pool"),
+                        "segment": seg})
+    return {"samples": samples, "resets": resets,
+            "suppressed_low": suppressed}
+
+
+
+
+def pool_attributed(records, t0, t1, pool="clerk-pat"):
+    """窗内该池账本归因：按 source 与端点构成，成员零星支出
+    单列 member_stray（source 为成员代号、桶属该池者），不混
+    进 worldbuild/clerk 份额（ops#679 第 4 条）。记录须为增量，
+    区间分摊与幂等去重同 accounted。无桶 total 按 source 判
+    池（worldbuild/clerk->clerk-pat、collector->collector、
+    其余->member）。"""
+    seen, dup = set(), 0
+    total = stray = 0.0
+    by_source, by_endpoint = {}, {}
+    for rec in records or []:
+        start, end, frac = _span_frac(rec, t0, t1)
+        buckets = rec.get("buckets") or {}
+        key = rec.get("key") or (rec.get("source"), start, end,
+                                 tuple(sorted(buckets.items())),
+                                 rec.get("total"))
+        if key in seen:
+            dup += 1
+            continue
+        seen.add(key)
+        if not frac:
+            continue
+        src = rec.get("source") or "?"
+        mine = {k: v for k, v in buckets.items()
+                if _bucket_pool(k) == pool}
+        if buckets:
+            amount = sum(mine.values()) * frac
+            for k, v in mine.items():
+                ep = k.split("|", 1)[1] if "|" in k else k
+                by_endpoint[ep] = by_endpoint.get(ep, 0.0) + v * frac
+        else:
+            rec_pool = ("collector" if src == "collector" else
+                        "clerk-pat" if src in ("worldbuild", "clerk")
+                        else "member")
+            amount = (float(rec.get("total") or 0) * frac
+                      if rec_pool == pool else 0.0)
+        if amount:
+            total += amount
+            by_source[src] = by_source.get(src, 0.0) + amount
+            if src not in NON_SHARED_SOURCES:
+                stray += amount
+    return {"attributed": total, "by_source": by_source,
+            "by_endpoint": by_endpoint, "member_stray": stray,
+            "duplicates_dropped": dup}
+
+
+def _envelope_actual(samples, t0, t1):
+    """包络样本在窗 [t0,t1] 的实际消耗：逐段取段内包络增量
+    （窗界值取界前最近样本，阶梯口径不插值编造）；段首样本
+    在窗内且无界前样本时该段以首样本为基线、首样本之前的
+    消耗不可观测，head_gap 披露。返回 (actual, head_gap,
+    tail_gap, n_samples_in_window)。"""
+    actual, head_gap = 0.0, None
+    segs = {}
+    for s in samples:
+        segs.setdefault(s["segment"], []).append(s)
+    for seg_samples in segs.values():
+        before = [s for s in seg_samples if s["at"] <= t0]
+        inside = [s for s in seg_samples if t0 < s["at"] <= t1]
+        if not inside and not before:
+            continue
+        if before:
+            base = before[-1]["used"]
+            if head_gap is None:
+                head_gap = 0
+        elif inside:
+            base = inside[0]["used"]
+            gap = inside[0]["at"] - t0
+            head_gap = gap if head_gap is None else min(head_gap, gap)
+        else:
+            continue
+        top = max([base] + [s["used"] for s in inside])
+        actual += top - base
+    in_win = [s for s in samples if t0 < s["at"] <= t1]
+    last_at = max([s["at"] for s in samples if s["at"] <= t1],
+                  default=None)
+    tail_gap = (t1 - last_at) if last_at is not None else (t1 - t0)
+    return actual, (head_gap if head_gap is not None else t1 - t0), \
+        tail_gap, len(in_win)
+
+
+def pool_reconcile(readings, records, windows, pool="clerk-pat"):
+    """逐窗对账（ops#679 第 2 条）：每窗实际（包络增量）/
+    已归因（账本端点计数）/未归因残差三数齐全，残差占比与
+    构成（by_source/by_endpoint/member_stray 单列）同出。
+    windows=[(t0,t1),...]。"""
+    env = envelope_series(readings)
+    rows = []
+    for t0, t1 in windows:
+        actual, head_gap, tail_gap, n = _envelope_actual(
+            env["samples"], t0, t1)
+        att = pool_attributed(records, t0, t1, pool=pool)
+        residual = actual - att["attributed"]
+        rows.append({
+            "window": [int(t0), int(t1)], "actual": actual,
+            "attributed": att["attributed"],
+            "residual": residual,
+            "residual_ratio": (residual / actual if actual else None),
+            "by_source": att["by_source"],
+            "by_endpoint": att["by_endpoint"],
+            "member_stray": att["member_stray"],
+            "samples": n, "head_gap_sec": head_gap,
+            "tail_gap_sec": tail_gap,
+            "duplicates_dropped": att["duplicates_dropped"]})
+    return {"pool": pool, "windows": rows,
+            "resets": env["resets"],
+            "suppressed_low": env["suppressed_low"]}
+
+
+def pool_dataface(readings, records, t0, t1, window_sec=3600,
+                  pool="clerk-pat", generated_at=None):
+    """供空间消费的数据面（ops#679 第 3 条）：与成员池镜像
+    同构——samples 为 (at, used) 单调包络序列（空间现行切段/
+    画图逻辑可直接复用，另带 reset/source/segment），windows
+    为逐窗消耗＋按身份/端点构成＋残差。采集器每轮以
+    pool_readings(文档流)＋账本记录调用本函数，产出落空间
+    镜像目录（建议名 clerk-pat-pool.json），空间改动不在
+    本单范围。"""
+    windows = []
+    t = int(t0)
+    while t < t1:
+        windows.append((t, min(t + window_sec, int(t1))))
+        t += window_sec
+    rec = pool_reconcile(readings, records, windows, pool=pool)
+    env = envelope_series(readings)
+    return {"format": "pool-dataface-v1", "pool": pool,
+            "resource": "core", "generated_at": generated_at,
+            "samples": [s for s in env["samples"]
+                        if t0 <= s["at"] <= t1],
+            "windows": rec["windows"],
+            "disclosed": {"resets": rec["resets"],
+                          "suppressed_low": rec["suppressed_low"]}}
 
 
 def reconcile_series(samples, records, t0, t1, gap_max=GAP_MAX_SEC):
