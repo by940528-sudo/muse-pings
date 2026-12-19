@@ -120,12 +120,9 @@ class DoorbellStaleSnapshotTest(unittest.TestCase):
         self.files[("world", "inbox/pool.json")] = json.dumps(
             {"obligations": []})
 
-        def boom(root, member, prev, now, transport=None):
-            raise RuntimeError("REST down")
-
         s = doorbell.run(
             "bai6", root=self.tmp.name, state_dir=self.state, now=NOW,
-            transport=FakeTransport(), derive_fn=boom,
+            transport=FakeTransport(),
             report_fn=lambda now, transport=None: dict(UNDER),
             fetch_fn=lambda root, branches: [])
         self.assertIsNone(s["empty_round"])       # 未知，非空轮

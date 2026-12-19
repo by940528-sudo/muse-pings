@@ -794,7 +794,7 @@ class FetchRefStatusTest(unittest.TestCase):
     （状态读不到不豁免，不误放行）。"""
 
     def test_pulls_exception_returns_none_without_crash_or_exempt(self):
-        orig = team.transport.call_api
+        orig = team.localfacts.api
 
         def fake_call_api(method, repo, path):
             if path.startswith("issues/"):
@@ -802,13 +802,13 @@ class FetchRefStatusTest(unittest.TestCase):
                              "pull_request": {}}
             raise ConnectionError("pulls down")
 
-        team.transport.call_api = fake_call_api
+        team.localfacts.api = fake_call_api
         try:
             st = team.fetch_ref_status("pings#16")
             exempt, why = team.close_row_exempt(
                 mkrow(id=1, owner="pool", ref="pings#16"))
         finally:
-            team.transport.call_api = orig
+            team.localfacts.api = orig
         self.assertIsNone(st)
         self.assertFalse(exempt)
         self.assertEqual(why, "")
@@ -1131,21 +1131,15 @@ class StampFreshnessTest(unittest.TestCase):
         self.assertIsNone(pct)
 
     def test_rate_limit_success_and_failure(self):
-        # 板行 3270：rate_limit_remaining 先复用本进程响应头 remaining，
-        # 本测验 /rate_limit 回退路径，先清进程计数防前测响应头串入。
+        # ops#651 零 REST 读：只复用本进程响应头 remaining，
+        # 无头返回 None，绝不打 /rate_limit。
         team.transport._reset_counts_for_test()
         orig = team.transport.call_root
+        calls = []
         try:
-            team.transport.call_root = lambda m, p: (
-                200, {"resources": {"core": {"remaining": 4321}}})
-            self.assertEqual(team.rate_limit_remaining(), "4321")
-            team.transport.call_root = lambda m, p: (0, "network error")
+            team.transport.call_root = lambda m, p: calls.append(p)
             self.assertIsNone(team.rate_limit_remaining())
-
-            def boom(m, p):
-                raise RuntimeError("boom")
-            team.transport.call_root = boom
-            self.assertIsNone(team.rate_limit_remaining())
+            self.assertEqual(calls, [])
         finally:
             team.transport.call_root = orig
 
@@ -2868,7 +2862,7 @@ class CliGuard3848Test(unittest.TestCase):
     #   vals = {"--x": ...} 字典键 -> 值 flag（note/gate/correct-meta）；
     #     vals["--x"] 下标取键是附属形态，须另有字典键的值证据
     #   "--x" in args 成员探针 -> bool；args.index("--x") 取值
-    #     -> 值 flag（_derived-inbox-json 的 --at 两形态并存）
+    #     -> 值 flag（args.index 取值形态）
     #   值证据优先于 bool 证据：merge 的 --exempt/--basis 缺值
     #     回退分支 i += 1、内层 a == "--exempt" 分派无步进，都是
     #     值 flag 的附属形态，不算分类冲突；但只有附属形态、没有

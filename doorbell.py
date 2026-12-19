@@ -14,10 +14,10 @@ B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保�
    义务 id（比对只报变化，不承载义务本身）。
 3. 空轮判定：本人义务与可认领池义务皆空才判空轮；数据源
    degraded 且无可用收件箱时判 unknown，绝不冒充空轮。
-4. 本地现算兜底：world 快照过期（>15 分钟，设计 §3.4）/缺失/坏档
-   时本地跑 worldio 取事实＋worldbuild/derive 同一纯函数核心现算
-   收件箱；本地只呈现不执行派生动作（自动动作 Actions 侧单一
-   执行），不发布 world 分支。
+4. world 过期响亮报红：world 快照过期（>15 分钟）/缺失/坏档时
+   不本地现算兜底、不产出义务清单冒充新鲜，空轮判 unknown 并
+   出 WORLD_STALE=1 机读行（终稿第 6 条；代价明知：Actions
+   故障时成员取不到义务，报红与告警链路为唯一对冲）。
 5. 陈旧触发腿（by940528-sudo/muse-ops#498）：world.json 年龄
    >300 秒（或缺失/坏档）时发 1 次 repository_dispatch
    （event_type=cross-repo-event、载荷 event=stale-refresh、不带
@@ -68,7 +68,6 @@ import flags  # noqa: E402 开关统一登记入口（ops#645）
 if __name__ == "__main__":
     # 启动快照（ops#524 候选 A）：import 同目录模块前快照
     # 执行闭包 re-exec，并发 reset 换文件不混载在跑门铃
-    # （本地现算惰性 import worldbuild/derive 同受保护）。
     _snap_rc = execsnap.reexec(__file__, sys.argv[1:])
     if _snap_rc is not None:
         raise SystemExit(_snap_rc)
@@ -270,12 +269,14 @@ def quota_report(now, transport=None):
             pct, reset = teamlib.parse_subscription_status(r.stdout, now)
     except Exception:
         pass
+    # 成员机零 REST 读（ops#651）：quota_rem 不再查 /rate_limit，
+    # 只用本进程写响应头捎带的 remaining，无则 unknown。
     if transport is None:
         import team_transport as transport  # noqa: F811 写传输正本
     try:
-        status, data = transport.call_root("GET", "rate_limit")
-        if status == 200 and isinstance(data, dict):
-            rem = str(int(data["resources"]["core"]["remaining"]))
+        got = transport.last_response_remaining()
+        if got is not None:
+            rem = str(int(got))
     except Exception:
         pass
     return {"used_pct": pct or "unknown",
@@ -371,7 +372,7 @@ class SingleInstance:
 
 def run(member, root=".", state_dir=None, dry_run=False,
         no_heartbeat=False, capability=None, now=None,
-        transport=None, derive_fn=None, report_fn=None,
+        transport=None, report_fn=None,
         fetch_fn=None, fresh_sec=teamlib.WORLD_FRESH_SEC):
     """一轮门铃：锁 -> 心跳 -> fetch world -> 收件箱比对/空轮判定。
     IO 件皆可注入（夹具用）；返回摘要 dict。"""
@@ -385,14 +386,14 @@ def run(member, root=".", state_dir=None, dry_run=False,
     try:
         return _run_locked(member, root, state_dir, dry_run,
                            no_heartbeat, capability or {}, now,
-                           transport, derive_fn, report_fn, fetch_fn,
+                           transport, report_fn, fetch_fn,
                            fresh_sec)
     finally:
         lock.release()
 
 
 def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
-                capability, now, transport, derive_fn, report_fn,
+                capability, now, transport, report_fn,
                 fetch_fn, fresh_sec):
     degraded = []
     # 1) 启动即写心跳（先于 fetch/现算；dry-run/--no-heartbeat 跳过写）
@@ -439,23 +440,21 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
             degraded.append(note)
             print(f"HEARTBEAT_FAIL {member}：{note}（存活戳未更新，"
                   "本轮响亮报错不静默）", file=sys.stderr)
-    # 2) fetch world（＋stamps 供现算心跳面），失败记 degraded 继续
+    # 2) fetch world＋stamps，失败记 degraded 继续
     degraded += (fetch_fn or fetch_branches)(
         root, [inbox.WORLD_BRANCH, STAMPS_BRANCH])
-    # 3) 收件箱：新鲜用 world，过期本地现算兜底
+    # 3) 收件箱：新鲜用 world，过期/缺失/坏档响亮报红（不现算）
     _inbox = inbox.world_inbox_full(
-        root, member, now, fresh_sec=fresh_sec, transport=transport,
-        derive_fn=derive_fn)
+        root, member, now, fresh_sec=fresh_sec)
     mine, pool, source = _inbox["mine"], _inbox["pool"], _inbox["source"]
     deg, generated = _inbox["degraded"], _inbox["generated_at"]
     freshness = _inbox["freshness"]
     snapshot = _inbox["snapshot_id"]
-    # 现算兜底本身是设计内路径，该提示不算数据源 degraded（空轮可判）；
-    # 其余 degraded 一律影响空轮判定——含本地现算带回的数据源 degraded
-    # （活板 fetch/REST/戳读取失败等，义务集可能不完整）：义务皆空判
-    # unknown 不冒充空轮，有义务仍 False 并标注（板行 2049 返工）。
-    source_degraded = [d for d in deg if "本地现算兜底" not in d]
+    # degraded 一律影响空轮判定：world 过期/缺失时义务清单为空
+    # 产出，判 unknown 不冒充空轮（终稿第 6 条报红口径）。
+    source_degraded = list(deg)
     degraded += deg
+    world_stale = source in ("world-stale", "degraded")
     pool_ok = teamlib.claimable_pool(pool, member, now)
     prev = load_state(state_dir, member)
     # 同快照判定（ops#589）：本轮快照过期，或截至时刻较上一轮
@@ -502,7 +501,8 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     digest, added, gone = compare_inbox(prev.get("ids"), mine, pool_ok)
     summary = {
         "member": member, "at": now, "locked": False,
-        "source": source, "world_generated_at": generated,
+        "source": source, "world_stale": world_stale,
+        "world_generated_at": generated,
         "freshness": freshness, "snapshot_id": snapshot,
         "quota_freshness": teamlib.freshness(
             now, "门铃本轮取数（subscription-status＋/rate_limit）",
@@ -575,6 +575,12 @@ def main(argv=None):
     else:
         print(f"门铃 · {args.member} · 本人义务 {summary['mine']}、"
               f"可认领池义务 {summary['pool_claimable']}（{_fr}）")
+    if summary.get("world_stale"):
+        print("WORLD_STALE=1（world 过期/缺失响亮报红："
+              "不本地现算、不产出义务清单冒充新鲜）",
+              file=sys.stderr)
+    print("WORLD_STALE=" + ("1" if summary.get("world_stale")
+                            else "0"))
     empty = summary.get("empty_round")
     print("EMPTY_ROUND=" + ("unknown" if empty is None
                             else "1" if empty else "0"))
