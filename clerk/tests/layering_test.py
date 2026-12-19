@@ -28,7 +28,7 @@ LAYER = {
     "boardsnap": 1, "ghsource": 1, "bookkeep": 1, "facts": 1,
     "xrepos": 1,
     # 2 判据层：判据单点
-    "teamlib": 2, "derive": 2, "clerk_predicates": 2, "wholeskip": 2,
+    "teamlib": 2, "derive": 2, "clerk_predicates": 2, "wholeskip": 2, "boardactivity": 2,
     "inbox": 2, "close": 2,  # rules/close.py 关单判据包（ops#639）
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读

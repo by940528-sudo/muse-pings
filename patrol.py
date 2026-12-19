@@ -514,8 +514,7 @@ def _finding_row_specs():
                 teamlib.with_advance_duty(
                     f"[久未更新检查] {ref}"
                     f"（{'PR' if kind == 'pr' else '单'}）"
-                    f"非阻塞但单据与实质板面活动最后时刻超 "
-                    f"{teamlib.stale_threshold_label()}"
+                    f"非阻塞但单据与实质板面活动最后时刻超 {teamlib.stale_threshold_label()}"
                     + (f"「{title}」" if title else "")
                     + "：请认领检查，先定位是不是工具问题"
                       "（检测漏报/派生/门铃/文员判读/状态同步），"
@@ -528,10 +527,8 @@ def _finding_row_specs():
                 "ops#499",
                 {"stale_entity": "1", "stale_ref": ref,
                  "stale_kind": kind,
-                 "entity_updated_at":
-                     f.get("entity_updated_at") or "",
-                 "board_activity_at":
-                     f.get("board_activity_at") or "",
+                 "entity_updated_at": f.get("entity_updated_at") or "",
+                 "board_activity_at": f.get("board_activity_at") or "",
                  "detected_at": now})
 
     def closed_issue_build(f, now):
@@ -714,11 +711,9 @@ def apply_finding_rows(board_dir, archive_dir, payload, now,
                      "row_ids": f.get("row_ids") or [],
                      "entity_updated_at":
                          f.get("entity_updated_at") or ""}
+        # stale_entity 静默段以板面活动分段（ops#650 板行 4698）：活动后
+        # 新一段与活动前已核销段指纹须不同；无活动不入集，存量指纹不变。
         if f.get("board_activity_at"):
-            # stale_entity 静默段以板面活动分段（ops#650 板行
-            # 4698）：活动后新一段静默与活动前已核销段指纹
-            # 须不同，否则旧核销指纹永久压住新段；无活动时
-            # 不入集，存量指纹不变。
             fp_inputs["board_activity_at"] = f["board_activity_at"]
         fp, canon = teamlib.conclusion_fingerprint(
             f"patrol-{category}", fp_inputs)

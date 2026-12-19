@@ -61,6 +61,7 @@ SINGLE_POINTS = {
     # 呈现层纯呈现（ops#613 R5）：stuck/load 判读单点 teamgraph，
     # 新鲜度/配额呈现拼装单点 teamlib
     "stuck_findings": "teamgraph.py",
+    "substantive_activity_at": "boardactivity.py",  # 实质板面活动判据（ops#650）
     "board_findings": "teamgraph.py",
     "load_assignable": "teamgraph.py",
     "freshness_line": "teamlib.py",

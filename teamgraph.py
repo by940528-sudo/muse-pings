@@ -28,6 +28,7 @@ teamquery），本模块不碰任何 I/O，夹具可全量断言。
 """
 import statistics
 
+import boardactivity
 import teamlib
 
 READY_UNCLAIMED_SEC = 4 * 3600  # stuck「ready 无人认领」阈值（2026-12-11 裁定 4h）
@@ -749,51 +750,46 @@ def _held_only_findings(snap, now, xrepo):
 def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
     """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417，
     用户 2026-12-15 亲示）：非阻塞 open 单/PR 的静默基准
-    max(updated_at, 实质活行最近实质板面活动
-    teamlib.substantive_activity_at——解除阻塞/认领/派工/进度
-    的机读落痕时刻，不认行 updated/lease/note 刷新，
-    by940528-sudo/muse-ops#650 板行 4698）距今超
-    teamlib.STALE_ENTITY_SEC（1.5h）-> 一对象一条 stale_entity
+    max(updated_at, 实质板面活动 boardactivity.stale_baseline
+    ——解除阻塞/认领/派工/进度机读落痕，不认 updated/lease/note
+    刷新，ops#650 板行 4698）超 STALE_ENTITY_SEC（1.5h）
+    -> 一对象一条 stale_entity
     finding，交 patrol 按对象落 pool 检查行（src 机读标记见
-    teamlib.STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋
-    open_prs 全仓列表（updated_at 列表响应自带，零新增 REST，
-    沿既有快照路径）；xrepo 缺省/某仓 error 时该仓
-    不判（disclosures 已报 xrepo_error_repos，读不到不当干净）。
+    teamlib.STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋open_prs
+    全仓列表（updated_at 列表响应自带，零新增 REST，沿既有快照路径）；
+    xrepo 缺省/某仓 error 时该仓不判（disclosures 已报 xrepo_error_repos，
+    读不到不当干净）。
 
-    覆盖 stale_unblocked（行级 ready）漏的形态：无行单、doing
-    态久未动、PR 久未动。去重（硬要求）：同 ref 已有
-    stale_unblocked finding 不重复报（同一对象同一时刻只许
-    一张活检查行，patrol 落行层再按 src 幂等）；板行全终结的
+    覆盖 stale_unblocked（行级 ready）漏的形态：无行单、doing 态久未动、
+    PR 久未动。去重（硬要求）：同 ref 已有 stale_unblocked finding 不重复报
+    （同一对象同一时刻只许一张活检查行，patrol 落行层再按 src 幂等）；板行全终结的
     issue 不报——文员直关承接（ops#559，无宽限无落行），
     常驻/总单/档案豁免形态除外（文员不直关，照报 stale）；
-    已有活的无板行检出行（src=ops-issue-norow-*，ops#84 B）
-    覆盖同一单时不叠第二张检查行。冷却：同对象久未更新检查行
-    已 done（人工处置，非 patrol 自动收尾）且冷却基准
+    已有活的无板行检出行（src=ops-issue-norow-*，ops#84 B）覆盖同一单时
+    不叠第二张检查行。冷却：同对象久未更新检查行已 done（人工处置，非 patrol
+    自动收尾）且冷却基准
     max(meta.detected_at, 检查行 updated 即 done 时刻）在本轮
-    静默段内、距今未超 1.5 小时不再报——板上处置不更新单/PR
-    的 updated_at，无冷却则检查行一 done 下一巡查即叠新行，
-    检查耗时超 1.5 小时时只按检出时刻算亦然（by940528-sudo/
-    muse-pings#166 审查必改 2）；done 后静默再满 1.5 小时仍未
-    更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，
-    对象已更新/转阻塞）不启动冷却：对象更新后新一段静默本就
-    照报，转阻塞后解除阻塞亦不该被收尾时刻压住。活的检查行
+    静默段内、距今未超 1.5 小时不再报——板上处置不更新单/PR 的 updated_at，
+    无冷却则检查行一 done 下一巡查即叠新行，检查耗时超 1.5 小时时只按检出
+    时刻算亦然（by940528-sudo/muse-pings#166 审查必改 2）；done 后静默再满 1.5 小时仍未
+    更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，对象已更新/
+    转阻塞）不启动冷却：对象更新后新一段静默本就照报，转阻塞后解除阻塞亦
+    不该被收尾时刻压住。活的检查行
     不抑制 finding（与其它 finding 同口径呈现，patrol 落行层
     按 src 幂等、对象更新/转阻塞后 patrol 自动收尾未认领
     检查行——转阻塞收尾靠非阻塞判定排除检查行本身，见下）。
 
-    非阻塞口径只看实质活行（排除本检测检查行，审查必改 1：
-    检查行 ready 无 blocked_by，若算进活行则实质行全转阻塞后
-    finding 仍报、ready 检查行永不自动收尾）：无实质活行即
+    非阻塞口径只看实质活行（排除本检测检查行，审查必改 1：检查行 ready
+    无 blocked_by，若算进活行则实质行全转阻塞后 finding 仍报、ready 检查行
+    永不自动收尾）：无实质活行即
     非阻塞（无行单或仅检查行照报保 patrol exists 幂等，实质
     行全终结的 issue 归文员直关除外）；有实质活行时，至少
-    一行未被未满足
-    前置（blocked_by 文本门控/未 done 行/悬空号）卡住、且不在
-    预期等待（held、decide 裁决窗未到）才算非
-    阻塞——全部活行都在阻塞/预期等待中则抑制。任务等待期
-    已删（ops#526 板行 3707）、广播行预期等待窗已删（同单
-    板行 3780），存量 meta 残留与广播行均不抑制。档案单按
-    设计常驻豁免。
-    updated_at 缺失/坏值的对象不判、计数披露（不猜时刻）。
+    一行未被未满足前置（blocked_by 文本门控/未 done 行/悬空号）卡住、且不在
+    预期等待（held、decide 裁决窗未到）才算非阻塞——全部活行都在阻塞/预期
+    等待中则抑制。任务等待期
+    已删（ops#526 板行 3707）、广播行预期等待窗已删（同单板行 3780），存量
+    meta 残留与广播行均不抑制。档案单按设计常驻豁免。updated_at 缺失/坏值
+    的对象不判、计数披露（不猜时刻）。
     返回 (findings, updated_unknown_count)。
     """
     if not xrepo:
@@ -804,16 +800,14 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         ref = r.get("ref")
         if ref and not r.get("virtual"):
             rows_by_ref.setdefault(ref, []).append(r)
-    # 已有同对象异常 finding 的 ref（去重）：行级 finding 无 ref
-    # 字段，经 row_id 回查行 ref。
+    # 已有同对象异常 finding 的 ref（去重）：行级 finding 无 ref 字段，经 row_id 回查行 ref。
     covered_refs = set()
     for f in prior_findings or ():
         if f.get("category") not in ("stale_unblocked",
                                      "closed_issue_open_rows",
                                      "held_only_issue"):
             continue
-        ref = f.get("ref") or (by_id.get(f.get("row_id")) or {}).get(
-            "ref")
+        ref = f.get("ref") or (by_id.get(f.get("row_id")) or {}).get("ref")
         if ref:
             covered_refs.add(ref)
 
@@ -831,10 +825,9 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         bb = r.get("blocked_by") or []
         if not bb:
             return False
-        # 前置全终结（done/cancel 同列，ops#534 板行 3807）＝
-        # 非阻塞；文本门控/悬空/未终结走 blocked_resolved 未解。
-        return not teamlib.blocked_resolved(
-            bb, by_id, index.get("archived_ids") or ())
+        # 前置全终结（done/cancel 同列，ops#534 板行 3807）＝非阻塞；
+        # 文本门控/悬空/未终结走 blocked_resolved 未解。
+        return not teamlib.blocked_resolved(bb, by_id, index.get("archived_ids") or ())
 
     findings = []
     unknown = 0
@@ -842,10 +835,8 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         entry = xrepo[repo_full] or {}
         if "error" in entry:
             continue
-        entities = [("issue", it)
-                    for it in entry.get("open_issues") or ()]
-        entities += [("pr", it)
-                     for it in entry.get("open_prs") or ()]
+        entities = [("issue", it) for it in entry.get("open_issues") or ()]
+        entities += [("pr", it) for it in entry.get("open_prs") or ()]
         for kind, it in entities:
             if it.get("number") is None:
                 continue
@@ -862,15 +853,12 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
             if ref in covered_refs:
                 continue
             rows = rows_by_ref.get(ref) or []
-            live = [r for r in rows
-                    if not teamlib.dependency_terminal(r)]
-            substantive = [r for r in rows
-                           if not teamlib.is_patrol_row(r)]
+            live = [r for r in rows if not teamlib.dependency_terminal(r)]
+            substantive = [r for r in rows if not teamlib.is_patrol_row(r)]
             # 非阻塞判定只看实质活行：本检测检查行本身不算
             # （审查必改 1），否则实质行全转阻塞后 finding 仍
             # 报、ready 检查行永不自动收尾。
-            live_sub = [r for r in substantive
-                        if not teamlib.dependency_terminal(r)]
+            live_sub = [r for r in substantive if not teamlib.dependency_terminal(r)]
             if any((r.get("src") or "").startswith(
                     "ops-issue-norow-") for r in live):
                 continue  # 已有无板行检查行覆盖，不叠行
@@ -904,19 +892,10 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 continue
             if live_sub and all(_row_blocked(r) for r in live_sub):
                 continue  # 阻塞/预期等待中，非本检测对象
-            # 静默起算基准（ops#650 板行 4698）：实质活行的
-            # 解除阻塞/认领/派工/进度时刻与单据 updated_at
-            # 取晚者。长阻塞刚解除并已认领派工时单据时刻旧
-            # 不是静默；解除后久未认领、doing 认领后久无
-            # 进度/单据更新则基准照样超阈值照报。未来时刻
-            # 是坏数据，不作基准（不换无限宽限）。
-            activity = max(
-                (teamlib.substantive_activity_at(
-                    r, by_id, index.get("archived_ids") or ())
-                 for r in live_sub), default=0)
-            if activity > now:
-                activity = 0
-            baseline = max(updated, activity)
+            # 静默基准（ops#650 板行 4698，判据 boardactivity）：
+            activity, baseline = boardactivity.stale_baseline(
+                updated, live_sub, by_id,
+                index.get("archived_ids") or (), now)
             if now - baseline <= teamlib.STALE_ENTITY_SEC:
                 continue
             findings.append({
@@ -926,15 +905,12 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 "row_ids": sorted(r["id"] for r in rows),
                 "owner": "pool", "ref": ref,
                 "entity_kind": kind,
-                "entity_updated_at": updated,
-                "board_activity_at": activity or None,
+                "entity_updated_at": updated, "board_activity_at": activity or None,
                 "entity_title": title,
                 "waiting_on": (
                     f"{ref}（{'PR' if kind == 'pr' else '单'}）"
-                    f"非阻塞但单据与实质板面活动最后时刻超 "
-                    f"{teamlib.stale_threshold_label()}"
-                    + (f"（板面活动 {activity}）"
-                       if activity > updated else "")
+                    f"非阻塞但单据与实质板面活动最后时刻超 {teamlib.stale_threshold_label()}"
+                    + (f"（板面活动 {activity}）" if activity > updated else "")
                     + (f"「{title[:40]}」" if title else "")
                     + ("，无实质活板行" if not live_sub else
                        f"，活行 {'、'.join('#' + str(r['id']) for r in live_sub)}")),
