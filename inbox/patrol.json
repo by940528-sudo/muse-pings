@@ -1,44 +1,22 @@
 {
  "schema": 1,
- "generated_at": 1797685878,
- "generated_jst": "2026-12-19 22:11",
+ "generated_at": 1797686655,
+ "generated_jst": "2026-12-19 22:24",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）",
-  "GitHub 侧 2 处读不到（unknown 不当干净）"
+  "stuck 运行失败：stuck --json 输出解析失败："
  ],
- "hash": "9a8049341b0a41af",
- "count": 1,
- "findings": [
-  {
-   "category": "ready_unclaimed",
-   "row_id": 4808,
-   "owner": "pool",
-   "ref": "ops#674",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai11）",
-   "since": 1797682493,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  }
- ],
+ "hash": "57047eb0de1eecad",
+ "count": 0,
+ "findings": [],
  "expected_waiting": [],
- "disclosures": {
-  "bad_board_files": 0,
-  "bad_files": [],
-  "unknown_segments": [],
-  "budget_sec": 55.0,
-  "elapsed_sec": 27.5,
-  "gh_unknown_detail": {
-   "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679",
-   "https://github.com/by940528-sudo/muse-ops/issues/684": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/684"
-  },
-  "gh_unknown_refs": 2
- },
- "error": null,
+ "disclosures": {},
+ "error": "stuck --json 输出解析失败：",
  "rest": {
-  "delta": 10,
-  "used_before": 76,
-  "used_after": 86,
-  "remaining_after": 4914,
+  "delta": 3,
+  "used_before": 356,
+  "used_after": 359,
+  "remaining_after": 4641,
   "reset": 1797689218
  },
  "whole_skip": {
