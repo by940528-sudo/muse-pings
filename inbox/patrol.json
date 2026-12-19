@@ -1,26 +1,38 @@
 {
  "schema": 1,
- "generated_at": 1797662886,
- "generated_jst": "2026-12-19 15:48",
- "wake": false,
- "reasons": [],
- "hash": "151b612189438323",
- "count": 0,
- "findings": [],
+ "generated_at": 1797663359,
+ "generated_jst": "2026-12-19 15:55",
+ "wake": true,
+ "reasons": [
+  "卡住 1 项（stale_unblocked×1）"
+ ],
+ "hash": "a68d0d40d1b38e9e",
+ "count": 1,
+ "findings": [
+  {
+   "category": "stale_unblocked",
+   "row_id": 4594,
+   "owner": "bai0",
+   "ref": "ops#659",
+   "waiting_on": "#4594（owner bai0）无未满足前置，updated=1797657803 起超 1.5 小时未动",
+   "since": 1797657803,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 31.1
+  "elapsed_sec": 31.4
  },
  "error": null,
  "rest": {
-  "delta": 51,
-  "used_before": 1665,
-  "used_after": 1716,
-  "remaining_after": 3284,
+  "delta": 26,
+  "used_before": 1938,
+  "used_after": 1964,
+  "remaining_after": 3036,
   "reset": 1797663967
  },
  "whole_skip": {
