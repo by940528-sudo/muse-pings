@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import store  # noqa: E402
 import teamlib  # noqa: E402
 from reconciler.apply import ActionApplier  # noqa: E402
-from reconciler.commands import apply_command  # noqa: E402
+from reconciler.commands import apply_command, cli_command  # noqa: E402
 from rules.command import (  # noqa: E402
     command_from_cli, command_from_comment, guard_command,
 )
@@ -202,6 +202,38 @@ class IdempotentApplyTest(unittest.TestCase):
                              idem_key="c501"),
             result["rows"], shas, NOW + 120, applier=applier)
         self.assertEqual([a["kind"] for a in acts3], ["noop"])
+
+
+class CliVerdictParseTest(unittest.TestCase):
+    def test_verdict_branch_parses_without_name_error(self):
+        # 回归（板行 5143）：cli_command verdict 分支用 re.fullmatch
+        # 解析 approve[@sha]，模块漏 import re 时整条 CLI 入口
+        # NameError。空板面下合法 verdict 走 guard noop（rc=1、
+        # 派生驱动提示），非法文本走格式提示，均不得抛异常。
+        import contextlib
+        import io
+
+        def run(text):
+            vals = {k: None for k in (
+                "--target", "--request", "--default",
+                "--deadline-sec", "--object", "--action", "--who",
+                "--reason", "--idem", "--pr-head")}
+            vals["--ref"] = "pings#299"
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = cli_command(
+                    "bai11", ["command", "verdict", text], vals, True,
+                    lambda: ([], {}, {}, {}),
+                    store.Store(store.FakeBackend(files={})),
+                    set(), NOW)
+            return rc, out.getvalue()
+
+        rc, out = run("approve@7032f086")
+        self.assertEqual(rc, 1)
+        self.assertIn("派生驱动", out)
+        rc, out = run("bogus")
+        self.assertEqual(rc, 1)
+        self.assertIn("格式无法解析", out)
 
 
 class OldGateZeroHitTest(unittest.TestCase):

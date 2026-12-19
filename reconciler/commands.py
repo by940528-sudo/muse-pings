@@ -9,6 +9,7 @@ ActionApplier 落盘）、按评论 id 幂等入队（idem_key 标记与主体
 
 import json
 import os
+import re
 import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
