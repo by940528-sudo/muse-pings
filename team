@@ -4260,6 +4260,20 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
         except FileNotFoundError:
             text = None
         if text == expected:
+            # 文本一致不等于能 import（by940528-sudo/muse-pings
+            # #294）：source 被删或模块导出面漂移时存量 shim
+            # 启动必崩，不得报 PASS 静默放过——抛错走下方
+            # WARN＋check 行，install 冒烟亦会拒绝落盘。
+            if not os.path.isfile(source):
+                raise RuntimeError(
+                    f"shim 指向的共享实现不存在：{source}")
+            missing = connector_gh._missing_shim_exports()
+            if missing:
+                raise RuntimeError(
+                    "connector_gh 缺 shim 引用的导出 "
+                    + "、".join(missing)
+                    + "，gh.py import 必崩"
+                    "（by940528-sudo/muse-pings#294）")
             if os.path.exists(marker):
                 os.remove(marker)
             return "PASS", f"本机连接器 gh.py 已接共享打点（{path}）"
