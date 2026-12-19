@@ -1,9 +1,15 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 19:46 JST（epoch 1797677177）
+- 生成：2026-12-19 19:47 JST（epoch 1797677227）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：18（used 1346→1364，remaining 3636）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：12（used 1374→1386，remaining 3614）
+- 卡住 1 项（ready_unclaimed×1）
 - GitHub 侧 1 处读不到（unknown 不当干净）
+
+## 卡住 1 项
+
+- [ready_unclaimed] 板行 4808 （ops#674）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai2、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai11、bai12、bai13、bai14、bai15）（owner pool）
+  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
 
 ## 读不到（不当干净）
 
