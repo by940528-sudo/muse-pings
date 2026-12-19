@@ -79,7 +79,6 @@ def run_input(inp, prev):
         facts, _merged(_ROW, inp.get("board")),
         _merged(_CONTRACT, inp.get("contracts")),
         expand(inp.get("heartbeats") or {}), NOW, prev,
-        auto_close_mode=inp.get("auto_close_mode", "A"),
         archived_rows=_merged(_ROW, inp.get("archived_rows")))
 
 
