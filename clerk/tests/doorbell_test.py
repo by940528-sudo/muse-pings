@@ -35,15 +35,24 @@ def ob(oid, kind="work", ref="1", excluded=()):
 class FakeTransport:
     def __init__(self, dispatch_status=204):
         self.puts = []
+        self.put_shas = []
+        self.gets = []
         self.dispatches = []
         self.dispatch_status = dispatch_status
+        self._rem = None
 
     def get_contents(self, repo, path, branch=None):
+        self.gets.append((repo, path, branch))
+        self._rem = 4936
         return 200, "x", "sha0"
+
+    def last_response_remaining(self):
+        return self._rem
 
     def put_contents(self, repo, path, content, message, sha=None,
                      branch=None):
         self.puts.append((path, content, branch))
+        self.put_shas.append(sha)
         return 200, {}
 
     def call_api(self, method, repo, path, body=None):
@@ -349,6 +358,50 @@ class WorldRefreshDecisionTest(unittest.TestCase):
         # 抑制窗内仍不重发（同值抑制语义不因坏档失效）
         bad_both = {"generated_at": "坏", "at": NOW - 60}
         self.assertFalse(d("坏", NOW, bad_both)[0])
+
+
+class QuotaRemPreReadTest(unittest.TestCase):
+    """quota_rem 由写戳预读 GET 响应头补填：组戳前预读、known_sha
+    复用免第二次 GET；预读失败保持 unknown 不崩、不冒充。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = os.path.join(self.tmp.name, "state")
+        self.transport = FakeTransport()
+        self._orig_read = inbox.read_branch_file
+        inbox.read_branch_file = lambda root, branch, path: None
+
+    def tearDown(self):
+        inbox.read_branch_file = self._orig_read
+        self.tmp.cleanup()
+
+    def _run(self, transport):
+        return doorbell.run(
+            "bai6", root=self.tmp.name, state_dir=self.state, now=NOW,
+            transport=transport,
+            report_fn=lambda now, transport=None: {
+                "used_pct": "10", "quota_rem": "unknown",
+                "reset_at": "2027-01-18 00:00 JST"},
+            fetch_fn=lambda root, branches: [])
+
+    def test_pre_read_fills_quota_rem_zero_extra_get(self):
+        s = self._run(self.transport)
+        self.assertTrue(s["heartbeat"]["written"])
+        self.assertEqual(s["quota"]["quota_rem"], "4936")
+        path, content, branch = self.transport.puts[0]
+        self.assertIn("quota_rem: 4936\n", content)
+        self.assertEqual(len(self.transport.gets), 1)
+        self.assertEqual(self.transport.put_shas, ["sha0"])
+
+    def test_pre_read_failure_keeps_unknown(self):
+        class Broken(FakeTransport):
+            def get_contents(self, repo, path, branch=None):
+                raise OSError("boom")
+        t = Broken()
+        s = self._run(t)
+        self.assertEqual(s["quota"]["quota_rem"], "unknown")
+        self.assertFalse(s["heartbeat"]["written"])
+
 
 
 class HeartbeatRetryTest(unittest.TestCase):
