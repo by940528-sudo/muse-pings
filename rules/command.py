@@ -384,7 +384,7 @@ def _guard_handoff(cmd, rows, now, stamps=None):
 
 def _guard_close(cmd, rows, now, stamps=None):
     args, n, actor = cmd["args"], cmd["number"], cmd["actor"]
-    # 销行/关单判读单点 rules.close.close_rule（ops#639）：
+    # 销行/关单判读单点 rules.close.close_rule（by940528-sudo/muse-ops#639）：
     # guard 只做入口授权与来源幂等标记判读，判据不另写一份。
     return _allow(seen=_cmd_seen(rows, "close_src",
                                  cmd["idem_key"]))

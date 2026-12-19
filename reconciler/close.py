@@ -20,7 +20,7 @@ from rules.close import close_rule  # noqa: E402
 
 
 def _close_command_actions(cmd, verdict, rows, now):
-    """/close 命令事实组装＋关单单函数（ops#639）：署名/理由/
+    """/close 命令事实组装＋关单单函数（by940528-sudo/muse-ops#639）：署名/理由/
     来源键已由 rules.command 归一、入口授权与已执行标记已由
     guard 判读，销行/关单判读全在 rules.close.close_rule。"""
     command = {"repo": cmd["repo"], "number": cmd["number"],
