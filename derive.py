@@ -9,9 +9,9 @@
              head_pushed_at, head_pusher, created_at, author, mergeable,
              mergeable_since, verdicts: [{value, head_sha, at, by}] | None,
              rework_done: [{by, at}] | None,
+             suspended_reviews: [{by, head_sha, at}] | None,
              title, url}],  # CI 已下架（by940528-sudo/muse-ops#473）：
-             # checks 等 CI 事实 IO 层即使仍喂入，本模块一律忽略，
-             # 不派 ci-red 义务、不作合并门
+             # checks 等 CI 事实 IO 层即使仍喂入，本模块一律忽略， 不派 ci-red 义务、不作合并门
     "issues": [{repo, number, state, created_at, author, title, url}],
     "branches": [{repo, branch, head_pushed_at}],
   }
@@ -45,6 +45,8 @@ import teamlib  # noqa: E402 degraded 判据唯一正本（纯函数，无 IO）
 from facts import MERGE_AUDIT_EPOCH, parse_time  # noqa: E402,F401 事实层单点（R2）
 from rules.close import close_rule, contract_version  # noqa: E402,F401 关单单函数（ops#639）
 from rules.lease import lease_verdict  # noqa: E402 租约单函数（ops#655）
+from rules.reviewhold import suspended_review_signal  # noqa: E402,F401 挂起续审判据单点（板行 4767）
+
 
 def _member_sort_key(name):
     """代号按编号数值排（bai10/bai11 不排到 bai2 前，#101）；
@@ -54,16 +56,11 @@ def _member_sort_key(name):
 
 # ---------------------------------------------------------------- 谓词库
 
-# 纯日历谓词 time() 已废止（by940528-sudo/muse-ops#526 任务不许
-# 设等待期、by940528-sudo/muse-ops#493 板行 3723 裁 C、板行
-# 3725 实施）：needs/close_when 写 time(...) 与 not_before 睡眠
-# 同形——唯一解锁条件是时钟走过某时刻，换承载层不换性质。故
-# time 不在谓词库内，eval_predicate 对其显式判 unknown（派
-# degraded 待改，不派 work/close、不静默等待）；合同改事件谓词
-# （产物/前置完成事件）或关/撤单。日期页存在、满 N 天数据等
-# 以日期流逝为实质的写法同属日历伪装，不新增此类谓词。
-# branch_pushed(within=) 保留：解锁事件是分支推送，within 只判
-# 推送新鲜度，不是等时钟到期。
+# 纯日历谓词 time() 已废止（by940528-sudo/muse-ops#526 任务不许 设等待期、by940528-sudo/muse-ops#493 板行 3723 裁 C、板行
+# 3725 实施）：needs/close_when 写 time(...) 与 not_before 睡眠 同形——唯一解锁条件是时钟走过某时刻，换承载层不换性质。故
+# time 不在谓词库内，eval_predicate 对其显式判 unknown（派 degraded 待改，不派 work/close、不静默等待）；合同改事件谓词
+# （产物/前置完成事件）或关/撤单。日期页存在、满 N 天数据等 以日期流逝为实质的写法同属日历伪装，不新增此类谓词。
+# branch_pushed(within=) 保留：解锁事件是分支推送，within 只判 推送新鲜度，不是等时钟到期。
 PREDICATES = ("pr_merged", "pr_open", "pr_closed", "issue_closed",
               "issue_opened", "wo_done", "row_done", "verdict",
               "branch_pushed", "pr_mergeable", "human", "check_green")
@@ -236,6 +233,7 @@ def rework_done_signal(pr, verdict):
     return best
 
 
+
 def review_excluded(pr, author=None, approvers=(),
                     second_stage=False):
     """复核适格排除名单唯一判据（板行 3462）：作者＋当前头
@@ -306,15 +304,11 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
     覆盖，防首审 done 行误挡第二审）。认领早于头推送＝审的
     是旧头，永不挡新头义务（ops#508 行 3503 形态）。"""
     pushed = parse_time(head_pushed_at)
-    # ops#592 义务 id 归一过渡：存量 done 行 meta.obligation 是
-    # 未归一 target 拼的旧 id，与新 id 同义务须认读，否则已办结
-    # 义务被重派。候选旧 id 按旧拼法对 target 的全称/短名两形态
-    # × pr/issue 两 target_type 现算（head 维度同旧拼法）。
+    # ops#592 义务 id 归一过渡：存量 done 行 meta.obligation 是 未归一 target 拼的旧 id，与新 id 同义务须认读，否则已办结
+    # 义务被重派。候选旧 id 按旧拼法对 target 的全称/短名两形态 × pr/issue 两 target_type 现算（head 维度同旧拼法）。
     legacy_ids = set()
-    # 正文类返工 re-review（subtype=rework-done，ops#600）义务
-    # id 带打回周期维度：同头多轮 changes->返工回执各成新义务，
-    # 只认精确 id 的 done 行；旧 id 方案/同 ref src 过渡判据会
-    # 把上一轮 done 行误认本轮办结、PR 再次静默，故不走过渡。
+    # 正文类返工 re-review（subtype=rework-done，ops#600）义务 id 带打回周期维度：同头多轮 changes->返工回执各成新义务，
+    # 只认精确 id 的 done 行；旧 id 方案/同 ref src 过渡判据会 把上一轮 done 行误认本轮办结、PR 再次静默，故不走过渡。
     if obligation_id and kind and ref and subtype != "rework-done":
         full = teamlib.normalize_ref(ref)
         parsed = teamlib.parse_ref(ref)
@@ -368,12 +362,9 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
 
 
 # ---------------------------------------------------- verdict 链机械核
-# 板行 3554 裁定（by940528-sudo/muse-ops#512 跳审合入）：合入前
-# 机械核当前头 verdict 链为正门（team merge）、derive 大件无第二
-# 审行派 second-review 兜底、文员对已合入 PR 对账为旁门，三面共用
-# 本节判据，不各写一份。大件＝规范变更/钱与数据类：改动面触
-# spec/，或派单/PR 显式声明该类/大件/双审。changed_files 键缺失
-# ＝旧事实面（worldio 补取迁移前），按未声明判、靠补取收敛；
+# 板行 3554 裁定（by940528-sudo/muse-ops#512 跳审合入）：合入前 机械核当前头 verdict 链为正门（team merge）、derive 大件无第二
+# 审行派 second-review 兜底、文员对已合入 PR 对账为旁门，三面共用 本节判据，不各写一份。大件＝规范变更/钱与数据类：改动面触
+# spec/，或派单/PR 显式声明该类/大件/双审。changed_files 键缺失 ＝旧事实面（worldio 补取迁移前），按未声明判、靠补取收敛；
 # 显式 None＝清单取不到，判 unknown 不放行（判不准不合入）。
 
 _BIG_DECL_RE = re.compile(
@@ -384,16 +375,12 @@ _BIG_DECL_RE = re.compile(
     r"|类别\s*[:：][^\n]*(?:规范变更|钱与数据)"
     r"|(?:规范变更|钱与数据)类大件", re.I)
 
-# 对账回溯门：裁定落行时刻（2026-12-15 23:24 JST 前后）之前合入
-# 的 PR 不 retroactive 落 decide（存量形态已由板行 3554 本身裁过，
+# 对账回溯门：裁定落行时刻（2026-12-15 23:24 JST 前后）之前合入 的 PR 不 retroactive 落 decide（存量形态已由板行 3554 本身裁过，
 # 全量回溯只会刷屏）；此后合入一律对账，含本机制合入前的窗口。
 
-# 机读行判据生效时点（板行 4119，4110 裁定，实证
-# by940528-sudo/muse-pings#181）：4083 实现
-# by940528-sudo/muse-pings#213 合入时刻 2026-12-18T02:55:46Z。
-# 此前合入、approve 与 merge-trace 齐且唯一缺环为机读行者，
-# 文员对账降知悉不落 decide——当时无机读行要求，不追溯该
-# 判据；任一其他缺环照旧落 decide。team merge 正门对开放
+# 机读行判据生效时点（板行 4119，4110 裁定，实证 by940528-sudo/muse-pings#181）：4083 实现
+# by940528-sudo/muse-pings#213 合入时刻 2026-12-18T02:55:46Z。 此前合入、approve 与 merge-trace 齐且唯一缺环为机读行者，
+# 文员对账降知悉不落 decide——当时无机读行要求，不追溯该 判据；任一其他缺环照旧落 decide。team merge 正门对开放
 # PR 不受此门影响（verdict_chain 本身不变）。
 MACHINE_LINE_AUDIT_EPOCH = 1797562546  # 2026-12-18T02:55:46Z
 
@@ -647,6 +634,12 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
                       + "，义务已消解"), info
     if subtype == "merge-ready":
         return False, "", info
+    suspended = suspended_review_signal(pr) \
+        if subtype != "second-review" else None
+    if suspended is not None:
+        return True, (f"同头已有挂起续审帖 by {suspended.get('by')}"
+                      f"（所审头 {(pr.get('head_sha') or '')[:8]}，非 verdict），"
+                      "等作者推新头续审，评审义务已挂起不重复认领（板行 4767）"), info
     if len(approvers) >= 2:
         return True, ("当前头已有两名不同 approver（"
                       + "、".join(approvers)
@@ -1199,12 +1192,9 @@ def _candidates(fx, board, contracts, heartbeats, now,
                 archived_rows=(), close=None):
     obs, notes, relay = [], [], []
     rows = board or []
-    # 覆盖集归一 ref（by940528-sudo/muse-ops#520 板行 3629）：
-    # 板行 ref 经解析已是短称（ops#486）、wo 列为自由文本同形态，
-    # 合同 ref 为全称（by940528-sudo/muse-ops#486）；两边同走
-    # teamlib.normalize_ref 唯一实现才对得上。裸号不进覆盖集：
-    # wo 口径为 ops#N 形态（team note --wo ops#261），裸号无仓
-    # 维度、跨仓同号会误覆盖，故判读侧亦不再比裸号。
+    # 覆盖集归一 ref（by940528-sudo/muse-ops#520 板行 3629）： 板行 ref 经解析已是短称（ops#486）、wo 列为自由文本同形态，
+    # 合同 ref 为全称（by940528-sudo/muse-ops#486）；两边同走 teamlib.normalize_ref 唯一实现才对得上。裸号不进覆盖集：
+    # wo 口径为 ops#N 形态（team note --wo ops#261），裸号无仓 维度、跨仓同号会误覆盖，故判读侧亦不再比裸号。
     covered = set()
     for r in rows:
         if r.get("state") in ("done", "archived"):
@@ -1213,8 +1203,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             if v:
                 covered.add(teamlib.normalize_ref(str(v)))
 
-    # /hold 暂停的 ref 集（meta hold_ref，clerk 落全称）：PR/合同
-    # 义务与板行义务同挂起，/ready 清除后恢复。键与判读同走
+    # /hold 暂停的 ref 集（meta hold_ref，clerk 落全称）：PR/合同 义务与板行义务同挂起，/ready 清除后恢复。键与判读同走
     # normalize_ref（ops#520 审计同类：不靠两边恰好同为全称）。
     held_refs = {}
     for r in rows:
@@ -1236,8 +1225,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             continue
         ref = f"{repo}#{num}"
         author = pr.get("author") or ""
-        # PR 义务 origin 恒为 PR 链接（板行 2976）：wakebrief 据此
-        # 呈现出处，不再对 merge-ready 等 PR 义务报 origin 缺失。
+        # PR 义务 origin 恒为 PR 链接（板行 2976）：wakebrief 据此 呈现出处，不再对 merge-ready 等 PR 义务报 origin 缺失。
         origin = pr.get("url") or _fact_link("pr", ref)
         created = parse_time(pr.get("created_at")) or now
         mergeable = _mergeable(pr)
@@ -1247,9 +1235,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             author_gone = _heartbeat_gone(heartbeats, author, now)
             to_pool = author_gone or now - since > CONFLICT_POOL_AFTER \
                 or not author
-            # 转池不夺作者收件箱（3D）：作者恒为 assignee（义务在
-            # 作者收件箱按紧急度呈现），转池后 pool 另开认领面供
-            # 他人接手，作者在池面 excluded 防重复认领语义。
+            # 转池不夺作者收件箱（3D）：作者恒为 assignee（义务在 作者收件箱按紧急度呈现），转池后 pool 另开认领面供 他人接手，作者在池面 excluded 防重复认领语义。
             claimed_c = next( (r for r in rows
                  if r.get("state") not in ("done", "archived")
                  and teamlib.normalize_ref(r.get("ref") or "")
@@ -1273,8 +1259,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
                 head_pushed_at=pr.get("head_pushed_at"),
                 **_hold_susp(ref)))
         v, why = current_verdict(pr)
-        # 有 verdict 但身份未知须 degraded 出声不静默（muse-ops#500
-        # 裁定四）：未知 approve 不计数、不进 excluded。
+        # 有 verdict 但身份未知须 degraded 出声不静默（muse-ops#500 裁定四）：未知 approve 不计数、不进 excluded。
         if any(not x.get("by") for x in pr.get("verdicts") or []):
             notes.append(f"{ref} verdict 身份未知 degraded：有 "
                          "/verdict 但署名/Agent 行/板行号均认不出，"
@@ -1436,6 +1421,14 @@ def _candidates(fx, board, contracts, heartbeats, now,
                                head_pushed_at=pr.get("head_pushed_at"),
                                **_hold_susp(ref)))
         else:
+            suspended = suspended_review_signal(pr)
+            if suspended is not None:
+                # 同头挂起去重（板行 4767，判据正本 rules.reviewhold）：
+                # 已审毕挂起等新头，不重复派生审查行；冲突义务照常。
+                notes.append(f"{ref} 同头挂起续审去重：by {suspended.get('by')} "
+                             f"已审毕当前头 {(pr.get('head_sha') or '')[:8]} 并挂起，"
+                             "不重复派生审查行，等作者推新头")
+                continue
             stale = [x for x in pr.get("verdicts") or []
                      if x.get("value") == "changes"]
             kind = "re-review" if stale else "review"
@@ -1744,8 +1737,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
         # 已认领撤池定向裁决者（双认领只一裁的派生面，落盘
         # CAS 在 team claim）；前置未满足/hold 挂起
         # 不进池建议（team claim 对 blocked 行硬拒，同口径）。
-        # 到期默认执行归 reconciler 回收动作（meta defaulted 留痕），
-        # derive 只呈现不重复出动作。
+        # 到期默认执行归 reconciler 回收动作（meta defaulted 留痕），derive 只呈现不重复出动作。
         if r.get("kind") == "decide":
             parties = teamlib.row_parties(r)
             meta_r = _row_meta(r)

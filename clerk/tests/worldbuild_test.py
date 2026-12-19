@@ -211,6 +211,32 @@ class PublishTest(unittest.TestCase):
             root, fileset("ccc333", []), "ccc333", push=False)
         self.assertFalse(r4["published"])  # 清净后同哈希零提交
 
+    def test_publish_preserves_patrol_inbox(self):
+        # ops#650 第 20 条：inbox/patrol.{json,md} 单写者 patrol.py，
+        # world 全量替换不得删巡查产物。
+        root = self._repo()
+        files, _, digest = inbox.build_world(snapshot(), NOW)
+        doc = json.loads(files["world.json"])
+        doc["derive_hash"] = digest
+        files["world.json"] = inbox._json_text(doc)
+        files["inbox/patrol.json"] = '{"hash": "p1"}\n'
+        files["inbox/patrol.md"] = "# 巡查\n"
+        r1 = worldbuild.publish_files(root, files, digest, push=False)
+        self.assertTrue(r1["published"], r1)
+        snap = snapshot(content_hash="def456")
+        files2, _, digest2 = inbox.build_world(snap, NOW + 60)
+        doc2 = json.loads(files2["world.json"])
+        doc2["derive_hash"] = digest2
+        files2["world.json"] = inbox._json_text(doc2)
+        r2 = worldbuild.publish_files(root, files2, digest2, push=False)
+        self.assertTrue(r2["published"], r2)
+        for path, want in (("inbox/patrol.json", '{"hash": "p1"}\n'),
+                           ("inbox/patrol.md", "# 巡查\n")):
+            out = subprocess.run(
+                ["git", "-C", root, "show", f"world:{path}"],
+                capture_output=True, text=True)
+            self.assertEqual(out.stdout, want)
+
 
 class HeartbeatCapabilityTest(unittest.TestCase):
     def test_capability_degraded_and_interval_passthrough(self):
@@ -227,6 +253,26 @@ class HeartbeatCapabilityTest(unittest.TestCase):
         self.assertFalse(hb["bai0"]["degraded"])
         self.assertEqual(hb["bai0"]["next_interval_min"], 45)
         self.assertNotIn("bai5", hb)
+
+
+class RunPublishEntryTest(unittest.TestCase):
+    def test_run_publish_dry_run_builds_world(self):
+        # 钉 worldbuild 入口 -> inbox.build_world 调用形状（ops#655
+        # 删 stale_auto/environ/root 参数后调用处漏改、签名漂移
+        # 无覆盖，pings#276 一审必改）：走 run_publish 全入口
+        # dry-run，签名再漂移即 TypeError 红灯。
+        import worldio
+        orig = worldio.assemble_snapshot
+        worldio.assemble_snapshot = lambda *a, **k: snapshot()
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                out = worldbuild.run_publish(
+                    root=root, dry_run=True, now=NOW,
+                    api=lambda *a, **k: None)
+        finally:
+            worldio.assemble_snapshot = orig
+        self.assertFalse(out["published"])
+        self.assertTrue(out["derive_hash"])
 
 
 class SeedTest(unittest.TestCase):

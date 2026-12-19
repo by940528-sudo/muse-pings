@@ -32,6 +32,7 @@ LAYER = {
     "wholeskip": 2, "boardactivity": 2,
     "inbox": 2, "close": 2,  # rules/close.py 关单判据包（ops#639）
     "lease": 2,  # rules/lease.py 租约判读单函数（ops#655）
+    "reviewhold": 2,  # rules/reviewhold.py 挂起续审判据（板行 4767）
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3,

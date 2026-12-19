@@ -8,14 +8,16 @@
 1. 合同解析：开放工单正文顶部 ```yaml wo 机读头 -> derive contracts
    （needs/close_when/decider/due/origin；无机读头不产合同，义务靠板行面）。
 2. 影子产出组装：world 快照 + derive 输出 -> world 孤儿分支文件集
-   （world.json、inbox/<代号>.json、inbox/pool.json、inbox/relay.json、
+   （world.json、brief.json（BRIEF 正本发布时派生，ops#650）、
+   inbox/<代号>.json、inbox/pool.json、inbox/relay.json、
    metrics/latency.json、ci/<检查名>.json 检查结果写回面，
    by940528-sudo/muse-ops#312：成员 git fetch world 分支即可读回
    每项命名检查在各开放 PR 当前头的结论，check_green 谓词同源）。影子期只产出供对比（子单 1E），不执行
    derive 的 actions、不落板行、不关单——现行文员路径照常。
 3. 发布：文件集内容哈希去重后单提交推 world 分支（标记与主体同批，
    EXP-0013：哈希写进 world.json 与提交说明，重跑同内容零提交）；
-   受管命名空间（world.json、inbox/*.json、metrics/latency.json、ci/*.json）
+   受管命名空间（world.json、brief.json、inbox/*.json（patrol 产物
+   除外，单写者 patrol.py）、metrics/latency.json、ci/*.json）
    全量替换——本轮文件集没有的受管文件从树中删除（成员义务清零后
    旧 inbox 不残留），非受管文件保留；哈希未变但有陈旧受管文件时
    仍发布清理，不被去重挡住。推送失败不强推、degraded 出声，
@@ -81,13 +83,18 @@ def _git(root, args, input_bytes=None, env_extra=None):
 
 
 def _is_managed(path):
-    """受管命名空间：影子产出自有文件，全量替换（见文件头第 3 点）。"""
-    return (path in ("world.json", "metrics/latency.json",
+    """受管命名空间：derive 产出自有文件，全量替换（见文件头
+    第 3 点）。inbox/patrol.{json,md} 是巡查产物（ops#650 第 20
+    条改发布 world），单写者为 patrol.py，不在本发布面受管删除
+    之列。"""
+    return (path in ("world.json", inbox.BRIEF_FILE,
+                     "metrics/latency.json",
                      "metrics/stale-lease.json",
                      "metrics/rest-counts.json",
                      "proposals/proposals.json")
             or (path.startswith("inbox/") and path.endswith(".json")
-                and "/" not in path[len("inbox/"):])
+                and "/" not in path[len("inbox/"):]
+                and path != "inbox/patrol.json")
             or (path.startswith("ci/") and path.endswith(".json")
                 and "/" not in path[len("ci/"):]))
 
@@ -151,6 +158,45 @@ def publish_files(root, files, digest, branch="world", push=True):
 class _DedupSkip(Exception):
     def __init__(self, parent):
         self.parent = parent
+
+
+def fetch_brief_file(api, root, branch):
+    """发布时取 BRIEF 正本派生 brief.json（ops#650 第 5 条）：
+    Actions 侧每轮 1 次 REST，成员侧零 REST。正本读不到/坏档
+    不静默删 brief——保留 world 上一轮派生物并 degraded 出声
+    （成员读到的 brief_ver 即实际版号，不冒充新鲜）；上一轮也
+    没有则本轮不带 brief、degraded 明说。返回 (文本|None,
+    degraded|None)。"""
+    import base64
+    err = None
+    try:
+        status, data = api(
+            "GET", inbox.BRIEF_REPO,
+            f"contents/{inbox.BRIEF_PATH}?ref=main")
+        if status != 200 or not isinstance(data, dict) \
+                or "content" not in data:
+            err = f"status={status}"
+        else:
+            text = base64.b64decode(data["content"]).decode("utf-8")
+            return inbox.brief_file(text), None
+    except Exception as e:  # noqa: BLE001 降级明说
+        err = f"{type(e).__name__}: {e}"
+    prev = inbox.read_branch_file(root, branch, inbox.BRIEF_FILE)
+    if prev:
+        return prev, (f"BRIEF 正本读取失败（{err}），world 保留上一轮"
+                      " brief 派生物（brief_ver 以文件内为准）")
+    return None, (f"BRIEF 正本读取失败（{err}）且 world 无上一轮"
+                  " brief，本轮发布不带 brief.json")
+
+
+def _brief_for_publish(api, root, branch, degraded, snapshot):
+    """取 brief 派生物；degraded 记入快照面（同每日页口径）。"""
+    text, deg = fetch_brief_file(api, root, branch)
+    if deg:
+        degraded.append(deg)
+        snapshot["degraded"] = degraded + list(
+            snapshot.get("degraded") or [])
+    return text
 
 
 # ---------------------------------------------------------------- 主流程
@@ -274,9 +320,10 @@ def run_publish(root=".", branch="world", event_name="", event_path="",
         degraded.append(f"每日五个数生成失败：{e}")
         snapshot["degraded"] = degraded + list(
             snapshot.get("degraded") or [])
+    brief_text = _brief_for_publish(api, root, branch, degraded, snapshot)
     files, result, digest = inbox.build_world(
         snapshot, now, prev_state=prev_state, latency_samples=samples,
-        root=root, daily_pages=daily_pages)
+        daily_pages=daily_pages, brief_file_text=brief_text)
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])
     world_doc["derive_hash"] = digest

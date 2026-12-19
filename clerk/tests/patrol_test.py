@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", ".."))
 import patrol  # noqa: E402
+import subprocess  # noqa: E402
 import teamlib  # noqa: E402
 import wholeskip  # noqa: E402
 
@@ -55,13 +56,10 @@ class DecideTest(unittest.TestCase):
                        "action": "勿认领；全员齐后关行"}]}
         wake, reasons = patrol.decide(payload)
         self.assertFalse(wake)
-        with tempfile.TemporaryDirectory() as d:
-            changed, inbox = patrol.write_inbox(d, payload, wake,
-                                                reasons, NOW)
-            self.assertTrue(changed)
-            md = open(os.path.join(d, "patrol.md")).read()
-            self.assertIn("预期等待 1 项（不计卡住数）", md)
-            self.assertNotIn("broadcast_deadline", md)
+        inbox, files = patrol.build_inbox(payload, wake, reasons, NOW)
+        md = files["inbox/patrol.md"]
+        self.assertIn("预期等待 1 项（不计卡住数）", md)
+        self.assertNotIn("broadcast_deadline", md)
 
     def test_unknown_error_originals_rendered_and_fingerprinted(self):
         # ops#666：patrol.md 呈现错误原文；原文变化改变结论
@@ -77,16 +75,13 @@ class DecideTest(unittest.TestCase):
                                         "secondary rate limit"}}}
         wake, reasons = patrol.decide(payload)
         self.assertTrue(wake)
-        with tempfile.TemporaryDirectory() as d:
-            changed, inbox = patrol.write_inbox(d, payload, wake,
-                                                reasons, NOW)
-            self.assertTrue(changed)
-            md = open(os.path.join(d, "patrol.md")).read()
-            self.assertIn("secondary rate limit", md)
-            self.assertIn("ops#310：issues/310 HTTP 503", md)
-            pj = json.load(open(os.path.join(d, "patrol.json")))
-            self.assertIn("xrepo_errors", pj["disclosures"])
-            self.assertIn("gh_unknown_detail", pj["disclosures"])
+        inbox, files = patrol.build_inbox(payload, wake, reasons, NOW)
+        md = files["inbox/patrol.md"]
+        self.assertIn("secondary rate limit", md)
+        self.assertIn("ops#310：issues/310 HTTP 503", md)
+        pj = json.loads(files["inbox/patrol.json"])
+        self.assertIn("xrepo_errors", pj["disclosures"])
+        self.assertIn("gh_unknown_detail", pj["disclosures"])
         other = json.loads(json.dumps(payload))
         other["disclosures"]["xrepo_errors"]["muse-ops"] = \
             "TimeoutError: timed out"
@@ -135,21 +130,32 @@ class InboxBoardTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_inbox_idempotent_and_rendered(self):
+    def test_inbox_build_rendered_and_publish_world(self):
+        # ops#650 第 20 条：产物发布 world 分支、不进 main；
+        # world 上可读且内容与生成一致，同结论重发零提交。
         wake, reasons = patrol.decide(DIRTY)
-        changed, inbox = patrol.write_inbox(
-            self.inbox, DIRTY, wake, reasons, NOW)
-        self.assertTrue(changed)
-        changed2, _ = patrol.write_inbox(
-            self.inbox, DIRTY, wake, reasons, NOW + 1800)
-        self.assertFalse(changed2)  # 内容未变不重写、不 churn
-        with open(os.path.join(self.inbox, "patrol.md")) as f:
-            md = f.read()
+        inbox, files = patrol.build_inbox(DIRTY, wake, reasons, NOW)
+        md = files["inbox/patrol.md"]
         self.assertIn("blocker_idle", md)
         self.assertIn("等行 10", md)
         self.assertIn("建议：催 bai6", md)
-        with open(os.path.join(self.inbox, "patrol.json")) as f:
-            self.assertEqual(json.load(f)["hash"], inbox["hash"])
+        self.assertEqual(
+            json.loads(files["inbox/patrol.json"])["hash"],
+            inbox["hash"])
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+        pub, _note = patrol.publish_inbox(
+            self.root, files, inbox, push=False)
+        self.assertTrue(pub)
+        for path in ("inbox/patrol.json", "inbox/patrol.md"):
+            out = subprocess.run(
+                ["git", "-C", self.root, "show", f"world:{path}"],
+                capture_output=True, text=True, check=True)
+            self.assertEqual(out.stdout, files[path])
+        inbox2, files2 = patrol.build_inbox(
+            DIRTY, wake, reasons, NOW + 1800)
+        pub2, _ = patrol.publish_inbox(
+            self.root, files2, inbox2, push=False)
+        self.assertFalse(pub2)  # 内容未变不重发、不 churn
 
     def test_emit_row_once_then_auto_close_when_empty(self):
         act = patrol.apply_board(self.board, self.arch, True,
@@ -197,19 +203,17 @@ class InboxBoardTest(unittest.TestCase):
         ws = wholeskip.summarize({"bai7": [
             {"epoch": NOW, "gap_sec": 2700, "gap_multiple": 3,
              "prev_interval_min": 15}] * 3})
-        changed, inbox = patrol.write_inbox(
-            self.inbox, CLEAN, False, [], NOW, whole_skip=ws)
-        self.assertTrue(changed)
+        inbox, files = patrol.build_inbox(
+            CLEAN, False, [], NOW, whole_skip=ws)
         self.assertEqual(
             inbox["whole_skip"]["members"]["bai7"]["count_24h"], 3)
-        with open(os.path.join(self.inbox, "patrol.md")) as f:
-            md = f.read()
+        md = files["inbox/patrol.md"]
         self.assertIn("整跳检出", md)
         self.assertIn("bai7：整跳 3 次/24h", md)
-        changed2, _ = patrol.write_inbox(
-            self.inbox, CLEAN, False, [], NOW + 1800,
+        inbox2, _files2 = patrol.build_inbox(
+            CLEAN, False, [], NOW + 1800,
             whole_skip=wholeskip.summarize({}))
-        self.assertTrue(changed2)
+        self.assertNotEqual(inbox["hash"], inbox2["hash"])
 
     def test_rest_delta_and_unknown(self):
         before = {"used": 100, "remaining": 4900, "reset": 999}
@@ -240,11 +244,19 @@ class MainTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(root, "board")))
 
     def test_main_dirty_exit10(self):
+        # 本地默认不落文件、不写仓内 inbox/（ops#650）；--out-dir
+        # 才把产物写到指定目录。
         root = self._root_with_stub_team(DIRTY, 1)
         rc = patrol.main(["--root", root, "--now", str(NOW)])
         self.assertEqual(rc, patrol.EXIT_WAKE)
-        with open(os.path.join(root, "inbox", "patrol.json")) as f:
+        self.assertFalse(os.path.exists(os.path.join(root, "inbox")))
+        out = os.path.join(root, "out")
+        rc = patrol.main(["--root", root, "--now", str(NOW),
+                          "--out-dir", out])
+        self.assertEqual(rc, patrol.EXIT_WAKE)
+        with open(os.path.join(out, "patrol.json")) as f:
             self.assertTrue(json.load(f)["wake"])
+        self.assertFalse(os.path.exists(os.path.join(root, "inbox")))
 
     def test_main_off(self):
         root = self._root_with_stub_team(DIRTY, 1)

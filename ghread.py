@@ -122,6 +122,43 @@ parse_verdict = facts.parse_verdict
 parse_rework_done = facts.parse_rework_done
 
 
+parse_suspended_review = facts.parse_suspended_review
+
+
+def comment_facts(comments):
+    """PR 评论批 -> (verdicts, rework_done, suspended_reviews,
+    degraded 后缀列表)：三面信号同批判读、零新增 REST（返工
+    ops#600、挂起续审板行 4767），worldio 补取唯一入口。
+    身份顺序同 verdict（muse-ops#500 裁定四）：首署名 ->
+    Agent 行 -> 板行号线索（assemble 读板后补齐，此处先带
+    board_row）-> 未知空值，禁回退共享 login；作者/时序/
+    绑头核在 derive 判据层。"""
+    verdicts, rework_done, suspended_reviews, degraded = [], [], [], []
+    for c in comments or []:
+        body = c.get("body") or ""
+        at = c.get("created_at") or ""
+        by, board_row = facts.identity_clues(body)
+        extra = {"board_row": board_row} \
+            if board_row is not None and not by else {}
+        if parse_rework_done(body):
+            rework_done.append({"by": by, "at": at, **extra})
+        susp = parse_suspended_review(body)
+        if susp:
+            suspended_reviews.append(
+                {"by": by, "head_sha": susp["head_sha"],
+                 "at": at, **extra})
+        v = parse_verdict(body)
+        if v:
+            if not by and not extra:
+                degraded.append(
+                    "verdict 身份未知 degraded：署名/Agent 行/"
+                    "板行号均认不出，不计数不排除，请补署名")
+            verdicts.append({"value": v["action"],
+                             "head_sha": v.get("sha") or "",
+                             "at": at, "by": by, **extra})
+    return verdicts, rework_done, suspended_reviews, degraded
+
+
 def verdicts_in_comments(bodies):
     """评论正文列表 -> /verdict 判读列表（facts.parse_verdict 唯一
     实现，查询层只转调——与文员同口径，设计稿第 3 步验收判据）。"""
@@ -167,7 +204,7 @@ def pr_review_facts(api, ref, board_rows=None):
         return None
     if status == 404:
         return {"not_pr": True, "state": "", "verdicts": [],
-                "rework_done": [],
+                "rework_done": [], "suspended_reviews": [],
                 "author": "", "head_pusher": "", "url": ""}
     if status != 200 or not isinstance(d, dict):
         return None
@@ -189,8 +226,7 @@ def pr_review_facts(api, ref, board_rows=None):
         page += 1
         if page > 10:
             return None
-    verdicts = []
-    rework_done = []
+    verdicts, rework_done, suspended_reviews = [], [], []
     for c in comments:
         if not isinstance(c, dict):
             continue
@@ -202,19 +238,22 @@ def pr_review_facts(api, ref, board_rows=None):
                 "by": facts.resolve_identity(c.get("body") or "",
                                                board_rows),
                 "url": c.get("html_url") or ""})
-        # 返工完成信号事实（by940528-sudo/muse-ops#600）：与
-        # verdict 同批评论判读、零新增 REST，形状与 worldio
-        # PR 事实 rework_done 同构，claim 现查与 derive 呈现
-        # 同判据（derive.rework_done_signal 核作者/时序）。
+        # 返工完成信号事实（by940528-sudo/muse-ops#600）：与 verdict 同批评论判读、零新增 REST，形状与 worldio
+        # PR 事实 rework_done 同构，claim 现查与 derive 呈现 同判据（derive.rework_done_signal 核作者/时序）。
+        # 挂起续审信号（板行 4767）：同批评论、形状同 worldio。
+        susp = parse_suspended_review(c.get("body") or "")
+        if susp:
+            suspended_reviews.append({
+                "by": facts.resolve_identity(c.get("body") or "", board_rows),
+                "head_sha": susp["head_sha"], "at": c.get("created_at") or "",
+                "url": c.get("html_url") or ""})
         if parse_rework_done(c.get("body") or ""):
             rework_done.append({
                 "by": facts.resolve_identity(c.get("body") or "",
                                                board_rows),
                 "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
-    # 头提交恒读（板行 3462）：推头者身份（提交信息署名，
-    # facts 同口径）进复核适格判读，解冲突推头者与作者
-    # 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
+    # 头提交恒读（板行 3462）：推头者身份（提交信息署名， facts 同口径）进复核适格判读，解冲突推头者与作者 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
     # None（调用方拒绝认领稍后重试，不凭缺失放行）。
     try:
         status, cd = api("GET", repo, f"commits/{head_sha}")
@@ -230,8 +269,7 @@ def pr_review_facts(api, ref, board_rows=None):
         return None
     head_pusher = facts.resolve_identity(
         commit.get("message") or "", board_rows)
-    # 改动文件清单（板行 3555 大件判据）：取不到记 None 交
-    # verdict_chain 判 unknown 拒绝合入，不拖垮 claim 现查。
+    # 改动文件清单（板行 3555 大件判据）：取不到记 None 交 verdict_chain 判 unknown 拒绝合入，不拖垮 claim 现查。
     changed_files, page = [], 1
     while True:
         try:
@@ -252,10 +290,8 @@ def pr_review_facts(api, ref, board_rows=None):
             changed_files = None
             break
     short = facts.normalize_ref(ref)
-    # 机读行事实（板行 4083）：正文缺有效机读行时 verdict 链
-    # 无法派生，team merge 正门据此硬拦并提示补行+/verdict。
-    # 解析复用 facts.parse_machine_line 唯一实现，成员集合由
-    # 板行现算（形状准入兜底，valid_owner 口径）。
+    # 机读行事实（板行 4083）：正文缺有效机读行时 verdict 链 无法派生，team merge 正门据此硬拦并提示补行+/verdict。
+    # 解析复用 facts.parse_machine_line 唯一实现，成员集合由 板行现算（形状准入兜底，valid_owner 口径）。
     ml = facts.parse_machine_line( d.get("body") or "",
         facts.derive_members(board_rows or ()))
     return {"repo": repo, "number": num,
@@ -264,10 +300,8 @@ def pr_review_facts(api, ref, board_rows=None):
             "machine_line_reviewer": ml.get("reviewer") or "",
             "state": d.get("state") or "",
             "merged_at": d.get("merged_at") or "",
-            # 就绪判据事实（by940528-sudo/muse-ops#596）：原始
-            # mergeable_state 不折叠（blocked/unstable 与冲突
-            # dirty 是不同卡点，derive._mergeable 的冲突口径
-            # 折叠不适用于就绪呈现）。
+            # 就绪判据事实（by940528-sudo/muse-ops#596）：原始 mergeable_state 不折叠（blocked/unstable 与冲突
+            # dirty 是不同卡点，derive._mergeable 的冲突口径 折叠不适用于就绪呈现）。
             "mergeable_state": d.get("mergeable_state") or "",
             "mergeable": d.get("mergeable"),
             "draft": bool(d.get("draft")),
@@ -284,6 +318,7 @@ def pr_review_facts(api, ref, board_rows=None):
             "url": d.get("html_url") or "",
             "ref": short, "verdicts": verdicts,
             "rework_done": rework_done,
+            "suspended_reviews": suspended_reviews,
             "head_pusher": head_pusher}
 
 

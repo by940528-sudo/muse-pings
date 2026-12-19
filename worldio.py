@@ -179,6 +179,8 @@ def _pr_fact(repo, item):
             # [{by, at}]，与 verdicts 同批评论补取；None＝未补取/
             # 取不到，derive 判信号不成立仍派 rework。
             "rework_done": None,
+            # 挂起续审信号（板行 4767）：同批评论补取，None＝未取到不成立。
+            "suspended_reviews": None,
             # 改动文件清单（板行 3555 大件判据：触 spec/ 即规范
             # 变更大件须双审）；None＝未补取/取不到，derive 判
             # unknown 不派 merge-ready。
@@ -211,6 +213,9 @@ def _pr_missing(pr):
     if pr.get("rework_done") is None:
         # 存量快照无此键/评论补取失败同判未齐（ops#600）： 缺键时正文类返工信号永不呈现，须强制补取一次。
         missing.append("rework_done")
+    if pr.get("suspended_reviews") is None:
+        # 存量缺键同判未齐强制补取（板行 4767，同 rework_done）。
+        missing.append("suspended_reviews")
     if pr.get("changed_files") is None:
         # 存量快照无此键/补取失败同判未齐（板行 3555）：大件
         # 判据靠它，缺失时 derive 不派 merge-ready 兜底。
@@ -351,44 +356,15 @@ def _supplement_pr(meter, pr, degraded):
         degraded.append(f"{repo}#{n} 改动文件清单读取失败"
                         f"（{type(e).__name__}: {e}），大件判 unknown")
     try:
-        verdicts = []
-        rework_done = []
-        for c in _comments(meter, repo, n):
-            # 返工完成信号（by940528-sudo/muse-ops#600）：与
-            # verdict 同批评论判读、零新增 REST；身份口径同
-            # verdict（署名/Agent 行/板行号反查，禁回退 login），
-            # 作者/时序核在 derive.rework_done_signal。
-            if ghread.parse_rework_done(c.get("body") or ""):
-                by, board_row = facts.identity_clues(
-                    c.get("body") or "")
-                entry = {"by": by,
-                         "at": c.get("created_at") or ""}
-                if board_row is not None and not by:
-                    entry["board_row"] = board_row
-                rework_done.append(entry)
-            v = ghread.parse_verdict(c.get("body") or "")
-            if v:
-                # 身份顺序（muse-ops#500 裁定四）：首署名 ->
-                # Agent 行 -> 板行号反查 owner（assemble 读板后
-                # 补齐，此处先带 board_row 线索）-> 未知空值； 禁回退共享 login。
-                by, board_row = facts.identity_clues(
-                    c.get("body") or "")
-                entry = {"value": v["action"],
-                         "head_sha": v.get("sha") or "",
-                         "at": c.get("created_at") or "", "by": by}
-                if board_row is not None and not by:
-                    entry["board_row"] = board_row
-                elif not by:
-                    degraded.append(
-                        f"{repo}#{n} verdict 身份未知 degraded："
-                        "署名/Agent 行/板行号均认不出，不计数" "不排除，请补署名")
-                verdicts.append(entry)
-        pr["verdicts"] = verdicts
-        pr["rework_done"] = rework_done
+        (pr["verdicts"], pr["rework_done"],
+         pr["suspended_reviews"], deg) = ghread.comment_facts(
+            _comments(meter, repo, n))
+        degraded += [f"{repo}#{n} {m}" for m in deg]
     except Exception as e:
         ok = False
         pr["verdicts"] = None
         pr["rework_done"] = None
+        pr["suspended_reviews"] = None
         degraded.append(f"{repo}#{n} 评论读取失败"
                         f"（{type(e).__name__}: {e}），verdict 记 unknown")
     return ok
@@ -944,7 +920,8 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
         id_ids = {e.get("board_row") for pr in
                   got["facts"].get("prs") or []
                   for e in (pr.get("verdicts") or [])
-                  + (pr.get("rework_done") or [])}
+                  + (pr.get("rework_done") or [])
+                  + (pr.get("suspended_reviews") or [])}
         id_ids |= {pr.get("head_pusher_board_row") for pr in
                    got["facts"].get("prs") or []}
         board_archived, deg = read_archived_board_git(
@@ -960,31 +937,24 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     owners = {r.get("id"): r.get("owner") for r in
               facts.identity_rows(board, board_archived)}
     for pr in (got["facts"].get("prs") or []):
-        for v in pr.get("verdicts") or []:
-            row_id = v.get("board_row")
-            if row_id is None or v.get("by"):
-                v.pop("board_row", None); continue
-            owner = owners.get(row_id) or ""
-            if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                v["by"] = owner; v.pop("board_row", None)
-            else:
-                degraded.append(
-                    f"{pr.get('repo')}#{pr.get('number')} verdict "
-                    f"身份未知 degraded：板行 {row_id} owner "
-                    f"{owner or '查不到'} 非成员代号，不计数不排除")
-        # 返工完成信号板行号线索同口径反查（ops#600）
-        for e in pr.get("rework_done") or []:
-            row_id = e.get("board_row")
-            if row_id is None or e.get("by"):
-                e.pop("board_row", None); continue
-            owner = owners.get(row_id) or ""
-            if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                e["by"] = owner; e.pop("board_row", None)
-            else:
-                degraded.append(
-                    f"{pr.get('repo')}#{pr.get('number')} 返工回执"
-                    f"身份未知 degraded：板行 {row_id} owner "
-                    f"{owner or '查不到'} 非成员代号，信号不成立")
+        # 评论信号三面（verdict/返工回执 ops#600/挂起续审
+        # 板行 4767）板行号线索同口径反查，表驱动不各写一份。
+        for key, label, tail in (
+                ("verdicts", "verdict ", "不计数不排除"),
+                ("rework_done", "返工回执", "信号不成立"),
+                ("suspended_reviews", "挂起续审", "信号不成立")):
+            for e in pr.get(key) or []:
+                row_id = e.get("board_row")
+                if row_id is None or e.get("by"):
+                    e.pop("board_row", None); continue
+                owner = owners.get(row_id) or ""
+                if re.fullmatch(facts.MEMBER_SHAPE, owner):
+                    e["by"] = owner; e.pop("board_row", None)
+                else:
+                    degraded.append(
+                        f"{pr.get('repo')}#{pr.get('number')} {label}"
+                        f"身份未知 degraded：板行 {row_id} owner "
+                        f"{owner or '查不到'} 非成员代号，{tail}")
         # 推头者板行号线索同口径反查（板行 3462）
         row_id = pr.get("head_pusher_board_row")
         if pr.get("head_pusher"):

@@ -421,6 +421,7 @@ def _reap_sla(ctx):
                  "再 2×T1 无动作退 pool",
                  meta=teamlib.fmt_meta(meta_r))
 
+
 def reconcile_reap(rows, now, stamps=None, branch_pushed=None,
                    archived_ids=(), contract_deciders=None,
                    contract_error_repos=()):
