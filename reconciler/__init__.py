@@ -54,15 +54,33 @@ from rules.predicates import (  # noqa: E402,F401
 from .common import (  # noqa: E402,F401
     emit_rest_counts, noop, needs_human, board_view, board_view_action, status_block_action, _tag_round_group, emit, full_scan_succeeded, _prev_full_scan_at, double_write_action,
 )
+from rules.command import (  # noqa: E402,F401 共用 guard 单点
+    command_from_cli, command_from_comment, guard_command,
+)
 from .review import (  # noqa: E402,F401
-    rounds_actions, pr_decide_parties, reconcile_round, reconcile_verdict, reconcile_decide_default,
+    rounds_actions, pr_decide_parties, reconcile_decide_default,
 )
 from .xrepo import (  # noqa: E402,F401
     reconcile_xrepo_verdict_rows, reconcile_xrepo_rounds, reconcile_xrepo_ci_rows, reconcile_review_dedup, reconcile_merged_verdict_audit,
 )
 from .commands import (  # noqa: E402,F401
-    reconcile_ask, reconcile_blocked, reconcile_hold, reconcile_ready, reconcile_done_human, reconcile_handoff, reconcile_slash_scan,
+    apply_command, command_actions, reconcile_ask, reconcile_blocked, reconcile_hold, reconcile_ready, reconcile_done_human, reconcile_handoff, reconcile_slash_scan,
 )
+
+
+def reconcile_verdict(ev, rows, now, stamps=None):
+    return command_actions(command_from_comment(ev, "verdict"),
+                           rows, now, stamps)
+
+
+def _close_command_actions(ev, rows, now):
+    return command_actions(command_from_comment(ev, "close"),
+                           rows, now)
+
+
+def reconcile_round(ev, rows, now, stamps=None):
+    return command_actions(command_from_comment(ev, "round"),
+                           rows, now, stamps)
 from .hygiene import (  # noqa: E402,F401
     reconcile_aging, reconcile_silence, reconcile_archive, reconcile_reap, reconcile_transfer_cleanup,
 )
@@ -70,7 +88,7 @@ from .misc import (  # noqa: E402,F401
     reconcile_scan, reconcile_light_sample_scan, reconcile_recap_scan, reconcile_bookkeep_scan, reconcile_xrepo, reconcile_ops_issue_coverage, reconcile_origin_check_scan, reconcile_comment_escalation, reconcile_ops_comment_escalation, reconcile_user_mention_event, reconcile_user_mention_scan, _escalation_action, _user_mention_action,
 )
 from .close import (  # noqa: E402,F401
-    _close_scan_inputs, _close_scan_actions, _close_command_actions,
+    _close_scan_inputs, _close_scan_actions,
 )
 from .entry import (  # noqa: E402,F401
     load_stamps_branch, normalize_event, _reconcile_inner, reconcile, main,

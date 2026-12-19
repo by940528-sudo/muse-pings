@@ -45,6 +45,13 @@ SELFCHECK_FILES = (
     "ghread.py", "inbox.py", "localfacts.py",
     "rules/__init__.py", "rules/close.py", "rules/predicates.py",
     "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
+    "rules/command.py",
+    "reconciler/__init__.py", "reconciler/__main__.py",
+    "reconciler/apply.py", "reconciler/close.py",
+    "reconciler/commands.py", "reconciler/common.py",
+    "reconciler/entry.py", "reconciler/hygiene.py",
+    "reconciler/misc.py", "reconciler/review.py",
+    "reconciler/xrepo.py",
     "store.py",
     "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py")

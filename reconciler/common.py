@@ -239,7 +239,8 @@ def _tag_round_group(actions, ev):
     熔断已删（2026-12-11，main）：不再有超额丢弃，整组动作全数
     执行，B2「不拆散」由不设写入上限直接满足；group 标记保留
     作同组识别（日志/排障）。"""
-    gid = f"rounds-{ev['repo']}-{ev['number']}-{_round_src_key(ev)}"
+    gid = (f"rounds-{ev['repo']}-{ev['number']}-"
+           f"{ev.get('idem_key') or _round_src_key(ev)}")
     for a in actions:
         if a.get("writes"):
             a["group"] = gid
