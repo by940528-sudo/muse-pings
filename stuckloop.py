@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""stuckloop — 卡死循环判定与脱离口（by940528-sudo/muse-ops#692）。
+"""stuckloop — 卡死循环判定与脱离口（出处见 rules.registry）。
 
-复盘对象 ops#674：广播份额 15/16 一小时内齐，唯一缺席者份额
+复盘对象：广播份额 15/16 一小时内齐，唯一缺席者份额
 卡住后约 9 小时、50 条评论，巡查/停滞检查/处置行一轮接一轮，
 每轮结论同为「等本人本机主 agent」，处置只有再落一行或关自己
 行指向既有行，状态零变化。根因：检查者动作集没有「脱离」档、
@@ -20,12 +20,12 @@
   四条全中 = 卡死循环，检查者禁止重复上一轮处置，必须走
   脱离动作（team escape）/点名裁定/举证状态变化三选一。
 
-广播份额超时豁免门（X/M 按 ops#674 真实时间线定）：
+广播份额超时豁免门（X/M 按复盘真实时间线定）：
   前置合入 19:41 JST，13/16 份额 20:08 前登记完、15/16
   21:14 齐（正常完成窗约 1.5 小时），缺席者 20:20 已备好
   正文只差本机套用；此后巡查 22:13 起每轮重复处置至次日
   04:44 仍未脱离。X=3 小时（正常窗 2 倍，容忍跨时区/额度
-  停顿；按 #674 时间线广播行龄满 3h 约 21:40 后、提醒满
+  停顿；按复盘时间线广播行龄满 3h 约 21:40 后、提醒满
   2 次即可脱离，省约 6 小时全队检查消耗）；
   M=2 次提醒（同 ref 指名/处置行已落 >=2 行仍未登记，说明
   提醒通道已试过两轮，再提醒不改变状态）。
@@ -53,7 +53,7 @@ OWNER_OPEN_LIMIT = 3
 
 ESCAPE_MODES = ("waive", "decide", "close")
 
-# 检查者行为规范（ops#692 第 4 项）：写进巡查收件箱、检查行
+# 检查者行为规范：写进巡查收件箱、检查行
 # next 与 team-next 模板正文——检查者真正会读到的地方，单点
 # 常量防三处文案漂移。
 CHECKER_NORM = (
@@ -126,12 +126,10 @@ def detect_loop(rows, ref, owner, now):
 
 def add_loop_guard(rows, owner, ref, kind, idem_explicit=False,
                    supersedes=()):
-    """生成检查/指名行前的卡点去重门（ops#692 第 3 项循环
-    检测）：同 ref 未结检查行已达 CHECK_OPEN_LIMIT，再落
+    """生成检查/指名行前的卡点去重门（循环检测）：同 ref 未结检查行已达 CHECK_OPEN_LIMIT，再落
     kind=check 行即拒绝（状态未变不派生新行，催原行或走
     脱离动作）；同 ref+owner 未结行已达 OWNER_OPEN_LIMIT，
-    再落指名行即拒绝（防一人名下同卡点堆行，ops#674 实证
-    10 行）。显式 --idem 明示不同卡点、或 --supersedes 取代
+    再落指名行即拒绝（防一人名下同卡点堆行，复盘实证 10 行）。显式 --idem 明示不同卡点、或 --supersedes 取代
     旧行者放行。返回拒绝文案或 None。"""
     if idem_explicit or supersedes or not teamlib.normalize_ref(ref or ""):
         return None
@@ -210,3 +208,270 @@ def waive_eligibility(rows, broadcast_row, member, now):
 
 def valid_member(name):
     return bool(re.fullmatch(teamlib.MEMBER_SHAPE, name or ""))
+
+
+# ---------- 脱离动作实现（命令层只解析调度，本处单点） ----------
+
+def _escape_validate(me, mode, member, reason, confirm, error):
+    if confirm and mode:
+        raise error("escape refused: --confirm 与 --mode 互斥"
+                    "（提议与确认分两步、双人确认）")
+    if confirm:
+        return
+    if mode not in ESCAPE_MODES:
+        raise error("escape refused: --mode 须为 "
+                    f"{'|'.join(ESCAPE_MODES)}"
+                    "（或 --confirm 确认既有提议）")
+    if not reason.startswith(("http://", "https://")):
+        raise error("escape refused: 提议须带 --reason <证据链接>"
+                    "（http(s) URL），无出处不脱离")
+    if mode == "waive":
+        if not valid_member(member):
+            raise error("escape refused: --mode waive 须 "
+                        "--member baiN 指明被豁免者")
+        if member == me:
+            raise error("escape refused: 被豁免者不得自提议豁免"
+                        "（双人确认代替中心批准，须另一成员发起）")
+    elif member:
+        raise error(f"escape refused: --mode {mode} 不带 --member"
+                    "（--member 只用于 waive）")
+
+
+def _escape_propose(rows, r, meta, me, t, mode, member, reason,
+                    error):
+    proposer = meta.get("escape_proposal_by", "")
+    if meta.get("escape_proposal_mode") and proposer != me:
+        raise error(f"#{r['id']} 已有脱离提议（mode="
+                    f"{meta['escape_proposal_mode']} by {proposer}），"
+                    "等另一成员 --confirm 生效；发起人本人可重提议"
+                    "改口径，他人不得覆盖")
+    if mode == "waive":
+        ok, fails = waive_eligibility(rows, r, member, t)
+        if not ok:
+            raise error("escape refused: 豁免门未过："
+                        + "；".join(fails))
+    meta["escape_proposal_mode"] = mode
+    meta["escape_proposal_by"] = me
+    meta["escape_proposal_at"] = str(t)
+    meta["escape_proposal_reason"] = reason
+    if member:
+        meta["escape_proposal_member"] = member
+    else:
+        meta.pop("escape_proposal_member", None)
+    r["meta"] = teamlib.fmt_meta(meta)
+    r["updated"] = t
+    return {r["id"]}, None, []
+
+
+def _escape_waive(rows, r, meta, me, t, pmember, preason, error,
+                  archived_ids):
+    # 确认时复核豁免门：提议后状态变化（份额已登记等）不许凭
+    # 旧提议硬豁免。
+    ok, fails = waive_eligibility(rows, r, pmember, t)
+    if not ok:
+        raise error("escape refused: 确认时豁免门未过："
+                    + "；".join(fails) + "（提议保留）")
+    cur = set(teamlib._member_list(meta.get("shares_waived", "")))
+    meta["shares_waived"] = ",".join(sorted(
+        cur | {pmember}, key=teamlib.member_sort_key))
+    meta["waived_by"] = me
+    meta["waived_at"] = str(t)
+    meta["waive_reason"] = preason
+    nid = teamlib.next_row_id(rows, archived_ids)
+    title = f"[补办] {pmember} 广播份额补办（#{r['id']} escape 豁免后承接）"
+    new_row = {
+        "id": nid, "owner": pmember, "state": "ready",
+        "blocked_by": [], "lease_until": 0, "gen": 1,
+        "ref": teamlib.normalize_ref(r.get("ref") or ""),
+        "title": teamlib.clean_field(title), "updated": t,
+        "kind": "work", "src": "", "due": 0, "holder": "",
+        "meta": teamlib.fmt_meta({
+            "escape_followup_from": str(r["id"]),
+            "escape_member": pmember, "created_at": str(t),
+            "idem": teamlib.obligation_key(
+                pmember, r.get("ref") or "", title, "work")}),
+        "branch": "",
+        "next": (f"办完本人份额后回帖登记；广播行 #{r['id']} "
+                 "已走 escape 豁免，本行是唯一承接行，"
+                 "不再另落指名/检查行"),
+        "wo": r.get("wo") or ""}
+    teamlib.with_origin_meta(new_row)
+    rows.append(new_row)
+    meta["escape_followup_row"] = str(nid)
+    # 同卡点堆积销账：同 ref 未结指名行（owner=被豁免者）与未
+    # 认领检查行一并 done 指向补办行；doing 检查行已被认领者
+    # 接手，不抢。
+    changed, closed = {r["id"]}, []
+    nref = teamlib.normalize_ref(r.get("ref") or "")
+    for x in rows:
+        if (x["id"] in (r["id"], nid) or x["state"] == "done"
+                or not nref
+                or teamlib.normalize_ref(x.get("ref") or "") != nref
+                or not (x.get("owner") == pmember
+                        or ((x.get("kind") or "") == "check"
+                            and x["state"] == "ready"))):
+            continue
+        x["state"] = "done"
+        x["lease_until"] = 0
+        x["holder"] = ""
+        x["gen"] = int(x.get("gen") or 1) + 1
+        x["updated"] = t
+        xm = teamlib.parse_meta(x.get("meta") or "")
+        xm["escape_superseded_by"] = str(nid)
+        xm["escape_closed_at"] = str(t)
+        x["meta"] = teamlib.fmt_meta(xm)
+        x["next"] = f"escape 豁免销账，承接补办行 #{nid}"
+        changed.add(x["id"])
+        closed.append(x["id"])
+    if closed:
+        meta["escape_closed_rows"] = ",".join(
+            str(i) for i in sorted(closed))
+    r["meta"] = teamlib.fmt_meta(meta)
+    if not teamlib.broadcast_missing(r):
+        r["state"] = "done"
+        r["lease_until"] = 0
+        r["holder"] = ""
+        r["gen"] = int(r.get("gen") or 1) + 1
+    return changed, new_row, closed
+
+
+def _escape_decide(rows, r, meta, me, t, proposer, preason,
+                   archived_ids):
+    parties = []
+    for p in (r.get("owner"), proposer):
+        if p and valid_member(p) and p not in parties:
+            parties.append(p)
+    if not parties:
+        parties = [proposer]
+    nid = teamlib.next_row_id(rows, archived_ids)
+    title = f"[裁定] #{r['id']} 卡点脱离裁定（escape decide）"
+    new_row = {
+        "id": nid, "owner": "pool", "state": "ready",
+        "blocked_by": [], "lease_until": 0, "gen": 1,
+        "ref": teamlib.normalize_ref(r.get("ref") or ""),
+        "title": teamlib.clean_field(title), "updated": t,
+        "kind": "decide", "src": me, "due": t + 24 * 3600,
+        "holder": "",
+        "meta": teamlib.fmt_meta({
+            "parties": ",".join(parties), "no_default": "1",
+            "escape_decide_from": str(r["id"]),
+            "escape_reason": preason, "created_at": str(t),
+            "idem": teamlib.obligation_key(
+                "pool", r.get("ref") or "", title, "decide")}),
+        "branch": "",
+        "next": (f"24h 内非当事人认领裁定 #{r['id']} 卡点"
+                 f"（当事人回避 {'、'.join(parties)}）；"
+                 "到期无人认领升级提示、无默认翻转；"
+                 f"证据 {preason}"),
+        "wo": r.get("wo") or ""}
+    teamlib.with_origin_meta(new_row)
+    rows.append(new_row)
+    meta["escape_decide_row"] = str(nid)
+    return {r["id"]}, new_row, []
+
+
+def _escape_confirm(rows, r, meta, me, t, error, archived_ids):
+    pmode = meta.get("escape_proposal_mode", "")
+    if pmode not in ESCAPE_MODES:
+        raise error(f"#{r['id']} 无脱离提议可确认（先 team escape "
+                    f"{r['id']} --mode waive|decide|close "
+                    "--reason <证据链接> 发起提议）")
+    proposer = meta.get("escape_proposal_by", "")
+    pmember = meta.get("escape_proposal_member", "")
+    preason = meta.get("escape_proposal_reason", "")
+    if me == proposer:
+        raise error("escape refused: 发起人不得自确认"
+                    "（双人确认，须另一成员 --confirm）")
+    if pmode == "waive" and me == pmember:
+        raise error("escape refused: 被豁免者不得自确认豁免"
+                    "（双人确认，须第三方成员 --confirm）")
+    if pmode == "waive":
+        changed, new_row, closed = _escape_waive(
+            rows, r, meta, me, t, pmember, preason, error,
+            archived_ids)
+    elif pmode == "decide":
+        changed, new_row, closed = _escape_decide(
+            rows, r, meta, me, t, proposer, preason, archived_ids)
+    else:  # close 带披露关闭
+        r["state"] = "done"
+        r["lease_until"] = 0
+        r["holder"] = ""
+        r["gen"] = int(r.get("gen") or 1) + 1
+        meta["escape_closed"] = "1"
+        meta["escape_closed_by"] = me
+        meta["escape_closed_at"] = str(t)
+        meta["escape_close_reason"] = preason
+        changed, new_row, closed = {r["id"]}, None, []
+    for k in ("escape_proposal_mode", "escape_proposal_by",
+              "escape_proposal_at", "escape_proposal_reason",
+              "escape_proposal_member"):
+        meta.pop(k, None)
+    meta["escape_mode"] = pmode
+    meta["escape_proposed_by"] = proposer
+    meta["escape_confirmed_by"] = me
+    meta["escape_confirmed_at"] = str(t)
+    meta["escape_reason"] = preason
+    if pmember:
+        meta["escape_member"] = pmember
+    r["meta"] = teamlib.fmt_meta(meta)
+    r["updated"] = t
+    return changed, new_row, closed
+
+
+def escape_command(me, tid, mode="", member="", reason="",
+                   confirm=False, *, begin, transact_rows,
+                   writes_of, error, archived_ids):
+    """脱离动作：任一成员发起提议、另一成员确认生效（双人确
+    认代替中心批准；发起人不得自确认、被豁免者不得自提议/
+    自确认）。waive 广播份额超时豁免（豁免门见
+    waive_eligibility；生效后份额记豁免、欠的动作转被豁免者
+    名下补办行、堆积行销账指向补办行、名册齐广播行关行）；
+    decide 落 pool 裁定行（当事人回避、到期 24h、无默认翻
+    转）；close 带披露关闭。提议与生效全留痕 meta，可回滚依
+    据即 meta＋reason 证据链接。写板经命令层注入的事务单点。"""
+    mode = (mode or "").strip()
+    member = (member or "").strip()
+    reason = (reason or "").strip()
+    _escape_validate(me, mode, member, reason, confirm, error)
+    t = begin(me)
+
+    def fn(rows, stamps, shas):
+        stamps[me] = t
+        r = {x["id"]: x for x in rows}.get(tid)
+        if r is None:
+            raise error(f"板行 #{tid} 不存在（活板无此行；核行号，"
+                        "或 team find <ref/关键词> 查行）")
+        if r["state"] == "done":
+            raise error(f"#{tid} 已 done，无卡点可脱离")
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        if confirm:
+            changed, new_row, closed = _escape_confirm(
+                rows, r, meta, me, t, error, archived_ids)
+            how = "confirmed"
+        else:
+            changed, new_row, closed = _escape_propose(
+                rows, r, meta, me, t, mode, member, reason, error)
+            how = "proposed"
+        writes = writes_of(rows, shas, changed)
+        if new_row is not None:
+            writes = writes + [(new_row, None)]
+        return writes, (r, how, new_row, closed)
+
+    (r, how, new_row, closed), _, _ = transact_rows(
+        fn, f"team escape #{tid} by {me}")
+    if how == "proposed":
+        print(f"escape proposed #{r['id']} mode={mode} by {me}"
+              + (f" member={member}" if member else "")
+              + f"：另一成员 team escape {tid} --confirm 生效"
+              "（双人确认，发起人/被豁免者不得自确认）")
+    else:
+        print(f"escape confirmed #{r['id']} state={r['state']} "
+              f"by {me}"
+              + (f"；新行 #{new_row['id']} owner={new_row['owner']}"
+                 f" kind={new_row['kind']}" if new_row else "")
+              + (f"；堆积行销账 "
+                 f"{'、'.join('#' + str(i) for i in closed)}"
+                 if closed else ""))
+    return 0
+
+

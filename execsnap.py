@@ -45,7 +45,8 @@ SELFCHECK_FILES = (
     "gh/__init__.py", "gh/batch.py", "gh/client.py", "gh/entity.py",
     "gh/repo.py", "gh/source.py", "gh/sync.py", "gh/transport.py",
     "gh/xrepo.py", "inbox.py", "localfacts.py",
-    "rules/__init__.py", "rules/close.py", "rules/predicates.py",
+    "rules/__init__.py", "rules/close.py", "rules/closeout.py",
+    "rules/predicates.py",
     "rules/registry.py", "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
     "rules/policy.py", "rules/command.py",
     "reconciler/__init__.py", "reconciler/__main__.py",
@@ -54,7 +55,7 @@ SELFCHECK_FILES = (
     "reconciler/entry.py", "reconciler/hygiene.py",
     "reconciler/misc.py", "reconciler/review.py",
     "reconciler/xrepo.py",
-    "store.py",
+    "store.py", "stuckloop.py",
     "teamgraph.py", "teamlib.py", "render.py")
 
 # 快照额外件：gh.entity 惰性载入的 clerk 子件（现无额外件）。

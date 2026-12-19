@@ -37,6 +37,7 @@ LAYER = {
     "registry": 2,  # rules/registry.py 规则注册表（纯数据，无依赖）
     "command": 2,  # rules/command.py 命令评论/CLI 共用 guard（ops#657）
     "teamgraph": 2, "policy": 2,  # rules/policy.py 阈值单点（ops#661）
+    "stuckloop": 2,  # 卡死判定/豁免门/检查者规范单点（ops#692）
     # 3 呈现层：只呈现不判读
     "render": 3, "patrol": 3,
     # 4 命令层：只解析与调度

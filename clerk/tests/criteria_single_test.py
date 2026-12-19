@@ -75,6 +75,9 @@ SINGLE_POINTS = {
     "quota_numbers_line": "teamlib.py",
     "ops_linked_numbers": "gh/source.py",
     "close_when_pr_refs": "gh/source.py",
+    "detect_loop": "stuckloop.py",  # 卡死循环判定
+    "add_loop_guard": "stuckloop.py",  # add 卡点去重门
+    "waive_eligibility": "stuckloop.py",  # 广播份额超时豁免门
 }
 
 
