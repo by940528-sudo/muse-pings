@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797697795,
- "generated_jst": "2026-12-20 01:29",
+ "generated_at": 1797697844,
+ "generated_jst": "2026-12-20 01:30",
  "wake": true,
  "reasons": [
-  "卡住 5 项（blocker_idle×2、board_gh_conflict×1、progress_stalled×1、ready_unclaimed×1）"
+  "卡住 6 项（blocker_idle×2、board_gh_conflict×1、closed_issue_open_rows×1、progress_stalled×1、ready_unclaimed×1）"
  ],
- "hash": "4e94897ccf0b4cfb",
- "count": 5,
+ "hash": "7f2b135c51ec9597",
+ "count": 6,
  "findings": [
   {
    "category": "progress_stalled",
@@ -27,7 +27,7 @@
    "category": "blocker_idle",
    "row_id": 4939,
    "owner": "bai11",
-   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 190 分钟，#4902 自 updated 起静默 173 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
+   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 191 分钟，#4902 自 updated 起静默 174 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
    "since": 1797686380,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -40,7 +40,7 @@
    "category": "blocker_idle",
    "row_id": 4999,
    "owner": "bai11",
-   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 174 分钟，#4902 自 updated 起静默 173 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
+   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 175 分钟，#4902 自 updated 起静默 174 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
    "since": 1797687329,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -66,6 +66,21 @@
    "waiting_on": "ops#537 已关闭但行 #5118 未 done",
    "since": null,
    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
+  },
+  {
+   "category": "closed_issue_open_rows",
+   "row_id": 5135,
+   "row_ids": [
+    5135,
+    5136
+   ],
+   "owner": "pool",
+   "ref": "ops#286",
+   "entity_title": "[新工具 Phase 0 子单 0A] 巡查 Actions 首跑 dispatch 演练与 REST 消耗评估",
+   "closed_at": null,
+   "waiting_on": "ops#286 已 closed 但名下仍有 2 行 open（#5135、#5136）「[新工具 Phase 0 子单 0A] 巡查 Actions 首跑 dispat」",
+   "since": null,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "expected_waiting": [],
@@ -74,14 +89,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 16.1
+  "elapsed_sec": 19.7
  },
  "error": null,
  "rest": {
-  "delta": 0,
-  "used_before": 266,
-  "used_after": 266,
-  "remaining_after": 4734,
+  "delta": 5,
+  "used_before": 282,
+  "used_after": 287,
+  "remaining_after": 4713,
   "reset": 1797700025
  },
  "whole_skip": {
