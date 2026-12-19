@@ -548,6 +548,121 @@ class ClosedIssueOpenRowsTest(unittest.TestCase):
         self.assertEqual(len(self._closed(res)), 1)
 
 
+class EvidenceAnchorStuckTest(unittest.TestCase):
+    """证据锚 follow-up 与交付忘收口区分（ops#667 板行 4688，
+    实证板行 4682 ref=pings#257 落行前已合入）：证据锚行不报
+    board_gh_conflict/closed_issue_open_rows，真忘收口照报。"""
+
+    def _iso(self, epoch):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(
+            epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _res(self, rows, gh, ages=None, closed_issues=()):
+        snap = snap_of(rows)
+        snap["stamp_epochs"] = {"bai1": NOW, "bai9": NOW}
+        xrepo = {"muse-pings": {"open_prs": [], "open_issues": [],
+                                "closed_issues": list(closed_issues),
+                                "merged_prs": [], "issue_bodies": {},
+                                "issue_states": {}},
+                 "muse-ops": {"open_prs": [], "open_issues": [],
+                              "closed_issues": list(closed_issues),
+                              "merged_prs": [], "issue_bodies": {},
+                              "issue_states": {}}}
+        return teamquery.stuck_result(snap, NOW, ages=ages or {},
+                                      xrepo=xrepo, gh_by_ref=gh)
+
+    def _cats(self, res, cat):
+        return [f["row_id"] for f in res["findings"]
+                if f["category"] == cat]
+
+    def _merged(self, closed_epoch):
+        return {"state": "closed", "title": "", "first_line": "",
+                "head": "", "merged": True, "is_pr": True,
+                "closed_at": self._iso(closed_epoch)}
+
+    def test_followup_created_after_merge_no_conflict(self):
+        # 4682 形态：行落行（created_at）晚于 ref 合入
+        closed = NOW - 7200
+        rows = [mkrow(4682, owner="pool", state="ready",
+                      ref="pings#257", kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"created_at": str(closed + 600)}))]
+        res = self._res(rows, {"pings#257": self._merged(closed)})
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [])
+
+    def test_forgotten_delivery_created_before_merge_conflict(self):
+        # 真忘收口：落行早于合入、合入后行仍 doing 无标记
+        closed = NOW - 7200
+        rows = [mkrow(1, owner="bai1", state="doing",
+                      lease_until=NOW + 3600, ref="pings#257",
+                      kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"created_at": str(closed - 600)}))]
+        res = self._res(rows, {"pings#257": self._merged(closed)},
+                        ages={1: closed - 600})
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [1])
+        f = [x for x in res["findings"]
+             if x["category"] == "board_gh_conflict"][0]
+        self.assertEqual(f["since"], closed)
+        self.assertIn("--evidence-anchor", f["action"])
+
+    def test_explicit_marker_no_conflict_without_closed_at(self):
+        # 显式机读标记：关闭时刻读不到也认标记（落行者明示）
+        rows = [mkrow(2, owner="pool", state="ready",
+                      ref="pings#257", kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"ref_anchor": "evidence"}))]
+        gh = {"pings#257": {"state": "closed", "title": "",
+                            "first_line": "", "head": "",
+                            "merged": True, "is_pr": True,
+                            "closed_at": ""}}
+        res = self._res(rows, gh)
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [])
+
+    def test_legacy_row_ages_fallback(self):
+        # 存量行无 created_at：进入当前组合晚于合入（关闭后
+        # 被认领的 follow-up）不报；早于合入（忘收口）照报
+        closed = NOW - 7200
+        rows = [mkrow(3, owner="bai9", state="doing",
+                      lease_until=NOW + 3600, ref="pings#257",
+                      kind="work"),
+                mkrow(4, owner="bai1", state="doing",
+                      lease_until=NOW + 3600, ref="pings#258",
+                      kind="work")]
+        gh = {"pings#257": self._merged(closed),
+              "pings#258": self._merged(closed)}
+        res = self._res(rows, gh,
+                        ages={3: closed + 600, 4: closed - 600})
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [4])
+
+    def test_closed_issue_evidence_anchor_excluded(self):
+        # 反向僵尸同口径：证据锚行不算实质行；同单另有实质行
+        # 照常报且 row_ids 只列实质行；全证据锚则不报
+        closed = NOW - 7200
+        ev = mkrow(5, owner="pool", state="ready", ref="ops#310",
+                   kind="work",
+                   meta=teamlib.fmt_meta(
+                       {"created_at": str(closed + 600)}))
+        real = mkrow(6, owner="bai1", state="doing",
+                     lease_until=NOW + 3600, ref="ops#310",
+                     kind="work",
+                     meta=teamlib.fmt_meta(
+                         {"created_at": str(closed - 600)}))
+        gh = {"ops#310": {"state": "closed", "title": "总单",
+                          "merged": False, "is_pr": False,
+                          "closed_at": self._iso(closed)}}
+        res = self._res([ev, real], gh)
+        closed_f = [f for f in res["findings"]
+                    if f["category"] == "closed_issue_open_rows"]
+        self.assertEqual(len(closed_f), 1)
+        self.assertEqual(closed_f[0]["row_ids"], [6])
+        res = self._res([ev], gh)
+        self.assertEqual(
+            self._cats(res, "closed_issue_open_rows"), [])
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [])
+
+
 class StaleRowCooldownTest(unittest.TestCase):
     """stale_unblocked 自动落行配套（ops#537）：检查行人工
     done 后冷却、巡查机制行不自触发。"""
