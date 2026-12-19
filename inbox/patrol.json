@@ -1,14 +1,14 @@
 {
  "schema": 1,
- "generated_at": 1797680554,
- "generated_jst": "2026-12-19 20:42",
+ "generated_at": 1797680627,
+ "generated_jst": "2026-12-19 20:43",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）",
+  "卡住 2 项（board_gh_conflict×1、ready_unclaimed×1）",
   "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "945b169820e6b73a",
- "count": 1,
+ "hash": "b65b5699d0ab72ec",
+ "count": 2,
  "findings": [
   {
    "category": "ready_unclaimed",
@@ -18,6 +18,15 @@
    "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai6、bai11）",
    "since": 1797679616,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 4925,
+   "owner": "bai10",
+   "ref": "pings#272",
+   "waiting_on": "pings#272 已合入但行 #4925 未 done",
+   "since": 1797680647,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   }
  ],
  "expected_waiting": [],
@@ -26,7 +35,7 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 25.1,
+  "elapsed_sec": 25.4,
   "gh_unknown_detail": {
    "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679"
   },
@@ -34,10 +43,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 7,
-  "used_before": 1459,
-  "used_after": 1466,
-  "remaining_after": 3534,
+  "delta": 18,
+  "used_before": 1473,
+  "used_after": 1491,
+  "remaining_after": 3509,
   "reset": 1797682012
  },
  "whole_skip": {
