@@ -49,6 +49,69 @@ REPO = "by940528-sudo/muse-pings"
 CONFLICT_STATUS = 409
 CREATE_EXISTS_STATUS = 422
 
+# ---- 单写者声明（工具重构二轮终稿第 12 条，ops#648）----
+# 每类仓内数据恰一个写入者（角色）；modules 是该角色在代码里
+# 允许构造写操作的模块名单（相对仓根），名单外模块写该类数据
+# 由 clerk/tests/single_writer_test.py lint 报红（与
+# layering_test/criteria_single_test 同款：声明在正本、检测放
+# 测试）。类别与名单以落地时实测为准：新增数据类别或写入
+# 模块先改本表、再写代码；删类别同批删行（lint 核覆盖）。
+# board 的写入者是「认领人本人＋reconciler」一个角色面：
+# 成员经 team 写自己的行，文员/巡查（reconciler 面）经
+# clerk/iolive、patrol 落派生行与收尾——同一角色声明、三个
+# 构造模块，名单外第四个模块写 board 即红。
+SINGLE_WRITERS = (
+    {"category": "board", "branch": "main",
+     "paths": ("board/",),
+     "writer": "认领人本人＋reconciler",
+     "modules": ("team", "clerk/iolive.py", "patrol.py")},
+    {"category": "archive", "branch": "main",
+     "paths": ("board-archive/",),
+     "writer": "reconciler",
+     "modules": ("clerk/iolive.py",)},
+    {"category": "stamps", "branch": "stamps",
+     "paths": ("stamps/",),
+     "writer": "本人门铃",
+     "modules": ("doorbell.py",)},
+    {"category": "batch-ledger", "branch": "stamps",
+     "paths": ("stamps/batches/",),
+     "writer": "认领人本人",
+     "modules": ("team",)},
+    {"category": "world", "branch": "world",
+     "paths": ("world.json", "inbox/", "ci/", "metrics/"),
+     "writer": "reconciler",
+     "modules": ("worldbuild.py",)},
+    {"category": "clerk-metrics", "branch": "main",
+     "paths": ("metrics/rest-clerk.json",
+               "metrics/last-full-scan.json"),
+     "writer": "文员",
+     "modules": ("clerk/clerk_actions.py",)},
+    {"category": "patrol-inbox", "branch": "main",
+     "paths": ("inbox/patrol.json", "inbox/patrol.md"),
+     "writer": "巡查",
+     "modules": ("patrol.py",)},
+    {"category": "transfer", "branch": "main",
+     "paths": ("transfer/",),
+     "writer": "文员（过期清理）",
+     "modules": ("clerk/iolive.py",)},
+)
+
+
+def writer_for_path(path, branch=None):
+    """路径（＋分支）-> 单写者声明行或 None。长前缀优先
+    （stamps/batches/ 先于 stamps/，metrics 具名文件先于
+    world 的 metrics/）；branch 给定时只认该分支的类别，
+    不给时跨分支同名路径取长前缀者。"""
+    best = None
+    for row in SINGLE_WRITERS:
+        if branch is not None and row["branch"] != branch:
+            continue
+        for prefix in row["paths"]:
+            if path == prefix or path.startswith(prefix):
+                if best is None or len(prefix) > best[0]:
+                    best = (len(prefix), row)
+    return best[1] if best else None
+
 
 def blob_sha(content):
     """git blob sha（与 GitHub blob sha 同算法），str/bytes 皆可。"""
@@ -507,11 +570,15 @@ class GitBackend:
         args = ["commit-tree", tree, "-m", message]
         if parent:
             args += ["-p", parent]
-        ident = {k: os.environ.get(k) or v for k, v in (
-            ("GIT_AUTHOR_NAME", self.ident),
-            ("GIT_AUTHOR_EMAIL", f"{self.ident}@localhost"),
-            ("GIT_COMMITTER_NAME", self.ident),
-            ("GIT_COMMITTER_EMAIL", f"{self.ident}@localhost"))}
+        ident = {
+            "GIT_AUTHOR_NAME": os.environ.get("GIT_AUTHOR_NAME")
+            or self.ident,
+            "GIT_AUTHOR_EMAIL": os.environ.get("GIT_AUTHOR_EMAIL")
+            or f"{self.ident}@localhost",
+            "GIT_COMMITTER_NAME": os.environ.get("GIT_COMMITTER_NAME")
+            or self.ident,
+            "GIT_COMMITTER_EMAIL": os.environ.get("GIT_COMMITTER_EMAIL")
+            or f"{self.ident}@localhost"}
         rc, out, err = self._git(args, env_extra=ident)
         if rc != 0:
             return 500, {"message": f"commit-tree rc={rc}"}

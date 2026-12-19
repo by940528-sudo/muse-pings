@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """facts — 事实层（ops#610 R2）：板面/world/GitHub 事实的唯一读法与形状。
 
-分层（docs/工具重构-分层与判据单点清单.md）：传输(0) -> 事实(1) ->
+分层（muse-ops spec/参考层/工具重构-分层与判据单点清单.md）：传输(0) -> 事实(1) ->
 判据(2) -> 呈现(3) -> 命令(4)，下层不依赖上层。本模块只装事实
 解析与形状定义：板行/meta/戳/ref 解析与序列化、仓注册表、成员与
 身份识别、首部声明解析、新鲜度三元组与快照标识形状、git fetch
@@ -22,6 +22,7 @@ import subprocess
 import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
+import flags  # 开关统一登记入口（ops#645）
 
 JST = timezone(timedelta(hours=9))
 
@@ -581,9 +582,8 @@ BOARD_REPO = "by940528-sudo/muse-pings"
 
 def default_clone_dir():
     """克隆目录缺省：TEAM_CLONE 环境优先，否则本机约定路径。"""
-    return os.environ.get(
-        "TEAM_CLONE",
-        os.path.expanduser("~/workspace/team-pilot/pings-work"))
+    return flags.get("TEAM_CLONE") or os.path.expanduser(
+        "~/workspace/team-pilot/pings-work")
 
 
 def _git(clone, *args, check=True):

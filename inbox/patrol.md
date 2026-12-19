@@ -1,8 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 15:28 JST（epoch 1797661718）
-- 结论：空，无卡住项
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：13（used 696→709，remaining 4291）
+- 生成：2026-12-19 15:55 JST（epoch 1797663359）
+- 结论：非空，已落池异常行请认领处置
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：26（used 1938→1964，remaining 3036）
+- 卡住 1 项（stale_unblocked×1）
+
+## 卡住 1 项
+
+- [stale_unblocked] 板行 4594 （ops#659）#4594（owner bai0）无未满足前置，updated=1797657803 起超 1.5 小时未动（owner bai0）
+  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 

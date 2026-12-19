@@ -39,47 +39,27 @@ from facts import _epoch_or_none  # noqa: E402,F401 新鲜度形状内部件
 T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
 QUERY_SCHEMA_VER = 23    # 23＝by940528-sudo/muse-ops#666 板行 4643：stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），patrol 收件箱同步呈现，unknown 不再只有仓名/计数；local:ages 改最新往回走组合变化即停（结果等价、只提速）。22＝by940528-sudo/muse-ops#615 板行 4352（R7 收口）：静默检出阈值 2 小时改 1.5 小时（STALE_THRESHOLD_SEC 单一正本，派生点同调、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。21＝by940528-sudo/muse-ops#596 板行 4250：新增只读查询 team ready（PR 就绪一句话判据，teamlib.pr_ready_verdict 唯一判据＋derive.verdict_chain 复用，teamquery.ready_result/fmt_ready 同 dict 双呈现）；team quota 顶部配额一句话（teamlib.rate_limit_verdict 区分 core/二级限流）＋周用量与 core 余量分行标注。20＝by940528-sudo/muse-ops#594 板行 4248：stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝by940528-sudo/muse-ops#577 板行 4168：静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝by940528-sudo/muse-ops#571 板行 4144：stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝by940528-sudo/muse-ops#559 板行 4021：stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝by940528-sudo/muse-ops#557 板行 4014：closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF ops#198 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
 _DISCLOSURE_TOKEN_RE = re.compile(
-    r"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}"
-    r"|hsurr:[A-Za-z0-9._~+/=-]+|xox[baprs]-[A-Za-z0-9-]{10,}"
-    r"|AKIA[0-9A-Z]{16}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"
-    r"|AIza[A-Za-z0-9_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
-    r"|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}"
-    r"|(?i:authorization)\s*[:=]\s*\S+")
+    r"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|hsurr:[A-Za-z0-9._~+/=-]+|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}|(?i:authorization)\s*[:=]\s*\S+")
 
 
 def disclosure_error(text, limit=300):
-    """unknown 披露用错误原文（ops#666）：折叠空白、令牌形态
-    脱敏、截断。只增披露不改判据；原文供事后区分二级限流/
-    5xx/超时/权限，凭据类内容不落披露面。"""
-    s = _DISCLOSURE_TOKEN_RE.sub("<redacted:token-shape>",
-                                  str(text or ""))
-    s = " ".join(s.split())
-    if len(s) > limit:
-        s = s[:limit] + "…（截断）"
-    return s
-
+    """unknown 披露错误原文（ops#666）：折叠空白、令牌形态脱敏、截断；只增披露不改判据，凭据类内容不落披露面。"""
+    s = " ".join(_DISCLOSURE_TOKEN_RE.sub("<redacted:token-shape>", str(text or "")).split())
+    return s[:limit] + "…（截断）" if len(s) > limit else s
 
 SCAN_CYCLE_SEC = 30 * 60
 QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
 
-# 自动行点名推进处置义务（by940528-sudo/muse-ops#509 板行 3524）：
-# 工具生成的一切自动板行（评论捕手行、巡查 stale/异常行、文员
-# needs-human 与其余自动落行）在行文模板里自带本段，由生成端
-# 机械写入、不靠落行人手写（EXP-0001 确定归代码）。被自动行叫
-# 起来的人处置终点不是核销自己这行，而是事项往前走一步：等
-# 具体成员先落指名行给该成员（消费者是其本人 team next，
-# EXP-0004；「在等谁」按板面/评论实据判，EXP-0006），等外部
-# 条件写明等什么与到期动作（EXP-0007）。生成点统一走
-# with_advance_duty 追加（幂等，已含标记不重复）；存量行不
-# 追溯改写，新规矩自合入后生成的行起生效。
+# 自动行点名推进处置义务（by940528-sudo/muse-ops#509 板行 3524）：工具生成的一切自动板行
+# （评论捕手行、巡查 stale/异常行、文员 needs-human 与其余自动落行）在行文模板里自带本段，
+# 由生成端机械写入、不靠落行人手写（EXP-0001）。被叫起来的人处置终点不是核销自己这行，
+# 而是事项往前走一步：等具体成员先落指名行给该成员（EXP-0004/0006），等外部条件写明等
+# 什么与到期动作（EXP-0007）。生成点统一走 with_advance_duty 追加（幂等）；存量行不追溯。
 ADVANCE_DUTY_MARK = "【点名推进义务】"
-AUTO_ROW_ADVANCE_DUTY = (
-    ADVANCE_DUTY_MARK
-    + "办结本行前先判本事项还在等谁：等具体成员的，先落指名行"
-      "给该成员（写清等他做什么）再关本行；等外部条件的，写明"
-      "等什么、到期动作（gate/blocked_by）；只核销本行、事项未"
-      "推进的关行不算处置（by940528-sudo/muse-ops#509）")
+AUTO_ROW_ADVANCE_DUTY = (ADVANCE_DUTY_MARK + "办结本行前先判本事项还在等谁：等具体成员的，先落指名行"
+    "给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；"
+    "只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）")
 
 
 def with_advance_duty(title):
@@ -101,9 +81,8 @@ def with_advance_duty(title):
 # claim 两面同调，不在各面另拼排除条件。
 
 def effective_presentation(ob, now=None):
-    """义务当前呈现态（板行 3156）：快照标 targeted 但 expand_at
-    已过即 expanded，与 presentation_allows 同一时刻判读，供
-    wakebrief 标签等呈现面现算，不信快照旧标记。"""
+    """义务当前呈现态（板行 3156）：快照标 targeted 但 expand_at 已过即 expanded，
+    与 presentation_allows 同一时刻判读，供 wakebrief 标签等呈现面现算。"""
     if ob.get("presentation") != "targeted":
         return ob.get("presentation")
     expand_at = ob.get("expand_at")
@@ -1892,23 +1871,18 @@ def stale_lease_auto_resolve(now, prefixes=(), environ=None,
     """stale-lease 自动送回池判读 -> (enabled, source)，三面
     （clerk 执行面/team 成员面/world 报表面）统一。定版默认开
     （by940528-sudo/muse-ops#638：仓内文件开关与影子满一周门
-    已删）；env <prefix>_STALE_LEASE_AUTO 只作单面紧急 override
-    （回滚演练/临时停面，env 开关处置另单），优先级高于默认。
-    source 机读留痕（env:<名>/default-on），报表面 auto_enabled
-    必须带 source，防误读。now/root 参数保留调用形状兼容。"""
-    import os
-    env = os.environ if environ is None else environ
-    for prefix in prefixes:
-        raw = str(env.get(prefix + "_STALE_LEASE_AUTO") or "").strip()
-        if raw in ("1", "0"):
-            return raw == "1", f"env:{prefix}_STALE_LEASE_AUTO"
+    已删；env <prefix>_STALE_LEASE_AUTO 紧急 override 面 D8
+    查证无人在用，已按 by940528-sudo/muse-ops#645 删除）。
+    source 机读留痕（default-on），报表面 auto_enabled 必须带
+    source，防误读。now/prefixes/environ/root 参数保留调用
+    形状兼容，不再读。"""
     return True, "default-on"
 
 
 def stale_lease_auto_from_env(prefix, now, environ=None, root=None):
     """单执行面判读（team 成员面 prefix=TEAM、clerk 执行面
-    prefix=CLERK）：env 紧急 override 优先，其次定版默认开。
-    判据唯一实现 stale_lease_auto_resolve。"""
+    prefix=CLERK）：定版默认开。判据唯一实现
+    stale_lease_auto_resolve。"""
     return stale_lease_auto_resolve(
         now, prefixes=(prefix,), environ=environ, root=root)[0]
 
