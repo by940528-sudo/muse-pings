@@ -26,6 +26,7 @@ def _index(snap):
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=27：closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs——closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；world facts 补齐 closed_at 传递与存量回填使窗外老关单证据锚豁免恢复。字段只增，出处见 rules.registry。
 # QUERY_SCHEMA_VER=26（by940528-sudo/muse-ops#668 板行 4716，原 24 与 by940528-sudo/muse-ops#650、25 与 by940528-sudo/muse-ops#667 先后撞号，同步 main 顺延）：stale_entity/stale_unblocked 静默起算计入 blocked 期间——逐可行动行 max(对象 updated, blocked_by 解锁时刻 teamlib.unblocked_since, 实质板面活动 boardactivity.substantive_activity_at) 取最早一段，刚解锁行不掩盖真静默、满阈值照报；无前置/无实质行维持原口径。
 # QUERY_SCHEMA_VER=25（by940528-sudo/muse-ops#667 板行 4688）：stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（meta ref_anchor=evidence／created_at 晚于 ref 关闭时刻／ages 兜底，teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸、停滞按龄报；字段只增。
 # QUERY_SCHEMA_VER=24（by940528-sudo/muse-ops#650 板行 4698）：stale_entity 静默基准计入解除阻塞/认领/派工/进度等实质板面活动（boardactivity.substantive_activity_at 单点，不认行 updated/lease/note 刷新），finding 增 board_activity_at、since 为基准时刻；回收自动解除与 gate 撤空门控落 meta unblocked_at。
@@ -446,6 +447,11 @@ def fmt_stuck(res, local_only=False):
         for ref, err in sorted(
                 (d.get("gh_unknown_detail") or {}).items()):
             lines.append(f"  {ref}：{err}")
+    if d.get("closed_at_unknown_refs"):
+        lines.append(f"⚠ {len(d['closed_at_unknown_refs'])} 个已关"
+                     "单/PR 的 closed_at unknown（关闭时刻缺失，"
+                     "证据锚豁免只认显式标记，finding 照报）："
+                     f"{d['closed_at_unknown_refs']}")
     if d.get("stale_entity_unknown_updated"):
         lines.append(f"⚠ {d['stale_entity_unknown_updated']} 个 open "
                      "单/PR 的 updated_at 读不到（久未更新检测"

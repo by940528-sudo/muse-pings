@@ -187,6 +187,7 @@ class LocalFacts:
                 "body": pr.get("body") or "",
                 "created_at": pr.get("created_at") or "",
                 "updated_at": pr.get("updated_at") or "",
+                "closed_at": pr.get("closed_at") or merged_at or "",
                 "merged_at": merged_at or None,
                 "merged": bool(merged_at),
                 "mergeable": (True if mergeable == "clean"
@@ -246,6 +247,11 @@ class LocalFacts:
                       "body": pr.get("body") or "",
                       "created_at": pr.get("created_at") or "",
                       "updated_at": pr.get("updated_at") or "",
+                      # PR 在册而 issue 不在时关闭时刻取
+                      # closed_at/merged_at，不留空
+                      # 使证据锚判读失效。
+                      "closed_at": pr.get("closed_at")
+                      or pr.get("merged_at") or "",
                       "url": pr.get("url") or "",
                       "author": pr.get("author") or ""}
             return 200, self._issue_item(it, pr)

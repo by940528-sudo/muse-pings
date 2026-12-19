@@ -572,31 +572,17 @@ def _iso_epoch(s):
 
 
 def _closed_issue_findings(snap, now, xrepo, gh_by_ref, ages=None):
-    """反向僵尸（by940528-sudo/muse-ops#537 板行 3830，bai0
-    裁定）：issue 已 closed、名下仍有 open 实质行（ready/doing
-    均算，不限 kind）-> 一单一一条 closed_issue_open_rows
-    finding，交 patrol 按单落 pool 收尾行（src 机读标记见
-    teamlib.CLOSED_ISSUE_SRC_PREFIX），收尾义务＝逐行判 done/cancel
-    并回帖关单单据。实例：muse-ops#310 关单时名下 7 行还
-    open，收口行又拖住下游验收行数日无人出声——正向
-    正向形态（行全 done 单未关，文员直关承接）结构性看不见这一形态。
-
-    已关证据只认正证据，不靠缺席推断（缺席分不清已关单/
-    已关 PR/写错的 ref）：xrepo 快照 closed_issues（近窗
-    已关单，与 open 列表同一次读，零新增 REST）＋gh_by_ref
-    逐 ref 状态（cmd_stuck 对 open 实质行 ref 全量查，不限
-    kind，覆盖窗外老关单）。xrepo 某仓 error 时该仓只靠
-    gh_by_ref（disclosures 已报 xrepo_error_repos）。
-    实质行排除巡查机制行（收尾行 ref 正是已关单，算进去
-    永不消解；其余巡查行有自动收尾生命周期）、cancelled
-    行（已终结，ops#534）与文员静默行（ref 借挂：无活行
-    回退 SILENCE_REF 正本单 ops#198 已关单、借挂活行单也
-    可能随后关闭，静默行生命周期归文员检出不归关单收尾，
-    算进去即巡查收尾行循环再生，by940528-sudo/muse-ops
-    #557 板行 4014；同单另有实质行时照常报、row_ids 只列
-    实质行）；虚拟行不算。收尾行人工 done 后
-    冷却窗内不重报（_patrol_cooled），窗满行仍 open 再报。
-    """
+    """反向僵尸：issue 已 closed、名下仍有 open 实质行
+    （ready/doing 均算，不限 kind）-> 一单一一条
+    closed_issue_open_rows finding，交 patrol 按单落 pool
+    收尾行（src 见 teamlib.CLOSED_ISSUE_SRC_PREFIX），义务
+    ＝逐行判 done/cancel 并回帖关单单据。已关证据只认正
+    证据：xrepo closed_issues（近窗）＋gh_by_ref 逐 ref
+    状态（覆盖窗外老关单）；xrepo 某仓 error 时只靠
+    gh_by_ref。实质行排除巡查机制行、cancelled 行、文员
+    静默行（ref 借挂，生命周期归文员检出）与虚拟行；证据
+    锚行不算实质行，同单另有实质行照常报。收尾行人工
+    done 后冷却窗内不重报，窗满行仍 open 再报。"""
     closed = {}  # ref -> {title, closed_at(epoch|None)}
     if xrepo is not None:
         for repo_full, entry in xrepo.items():
@@ -646,11 +632,15 @@ def _closed_issue_findings(snap, now, xrepo, gh_by_ref, ages=None):
             "owner": "pool", "ref": ref,
             "entity_title": info["title"],
             "closed_at": info["closed_at"],
+            # 关闭时刻缺失照报标 unknown（豁免只认显式标记）
+            "closed_at_unknown": info["closed_at"] is None,
             "waiting_on": f"{ref} 已 closed 但名下仍有 "
                           f"{len(rows)} 行 open"
                           f"（{'、'.join('#' + str(i) for i in ids)}）"
                           + (f"「{info['title'][:40]}」"
-                             if info["title"] else ""),
+                             if info["title"] else "")
+                          + ("（closed_at unknown，豁免只认显式标记）"
+                             if info["closed_at"] is None else ""),
             "since": info["closed_at"],
             "action": "认领收尾：逐行判 done/cancel（活已完/"
                       "已转手落新行改指/作废 cancel），并回帖"
@@ -982,7 +972,10 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
                     "category": "board_gh_conflict",
                     "row_id": r["id"],
                     "owner": r["owner"], "ref": ref,
-                    "waiting_on": f"{ref} 已{'合入' if st.get('merged') else '关闭'}但行 #{r['id']} 未 done",
+                    "closed_at_unknown": closed_epoch is None,
+                    "waiting_on": f"{ref} 已{'合入' if st.get('merged') else '关闭'}但行 #{r['id']} 未 done"
+                    + ("（closed_at unknown，豁免只认显式标记）"
+                       if closed_epoch is None else ""),
                     "since": closed_epoch,
                     "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"})
     findings.extend(closed_findings)
@@ -994,6 +987,10 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
         disclosures["stale_entity_unknown_updated"] = stale_unknown
     if gh_unknown:
         disclosures["gh_unknown_refs"] = gh_unknown
+    unknown_closed = sorted({f["ref"] for f in findings
+                             if f.get("closed_at_unknown")})
+    if unknown_closed:  # 缺失披露 unknown，不当判读已完备
+        disclosures["closed_at_unknown_refs"] = unknown_closed
     return findings, disclosures
 
 
