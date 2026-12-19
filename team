@@ -4885,6 +4885,28 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
                         f"调用未接共享打点{note}；人工安装：{install_cmd}")
 
 
+def doctor_repo_probe_check(call=None):
+    """仓权限探针环（by940528-sudo/muse-ops#641 终稿第 23 条）：
+    原 clerk-token-probe workflow 的判读并入 doctor——对注册表
+    （teamlib.REPO_NAMES，单一正本）逐仓 GET pulls?state=open&
+    per_page=1，HTTP 200 才算本机凭据对该仓 PR 读权限在位；
+    任一仓非 200 即 FAIL 并逐仓报状态码。探针走传输层登记
+    接口 call_api（打点入账），call 可注入供行为断言两态。"""
+    call = call or transport.call_api
+    bad = []
+    for name in teamlib.REPO_NAMES:
+        status, _data = call(
+            "GET", f"{teamlib.ACCOUNT_LOGIN}/{name}",
+            "pulls?state=open&per_page=1")
+        if status != 200:
+            bad.append(f"{name} HTTP {status}")
+    if bad:
+        return "FAIL", ("仓权限探针未过：" + "、".join(bad)
+                        + "（查本机凭据仓选单与 PR 读权限）")
+    return "PASS", (f"仓权限探针全过：注册表 {len(teamlib.REPO_NAMES)} 仓"
+                    " GET pulls 均 HTTP 200")
+
+
 def doctor_connector_check(gh_path=None, clone=None, me=None, add_row=None):
     """连接器打点环（ops#486 检测、ops#510 自动安装）：未装/落后
     当场自动装好并标注「已自动安装」，失败 WARN＋落本人 check 行，
@@ -4930,6 +4952,7 @@ def doctor_checks(me):
                             "（凭据不可用或网络环；查 TEAM_AUTH 配置）")
         return "PASS", f"凭据形式 {kind}，/rate_limit 探针通，quota_rem={rem}（只验读通，未真写）"
     _doctor_run(checks, "凭据", c_auth)
+    _doctor_run(checks, "仓权限探针", doctor_repo_probe_check)
     _doctor_run(checks, "连接器打点",
                 lambda: doctor_connector_check(me=me))
 

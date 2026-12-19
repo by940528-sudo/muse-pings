@@ -1,14 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 14:32 JST（epoch 1797658338）
+- 生成：2026-12-19 15:08 JST（epoch 1797660496）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：23（used 1193→1216，remaining 3784）
-- 卡住 1 项（progress_stalled×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 63→70，remaining 4930）
+- GitHub 侧 28 处读不到（unknown 不当干净）
 
-## 卡住 1 项
+## 读不到（不当干净）
 
-- [progress_stalled] 板行 4555 （ops#641）#4555（owner bai9）进度停滞：最后进度 1797656380（epoch）、阶段「交件」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/4555.json（owner bai9）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- 22 个 ref 的 GitHub 状态读不到
+- 跨仓快照失败的仓：['muse-ops', 'muse-trpg', 'muse-btc', 'muse-exp', 'muse-math', 'muse-pings']
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
