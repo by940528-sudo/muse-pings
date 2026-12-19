@@ -1,8 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 06:06 JST（epoch 1797714387）
+- 生成：2026-12-20 06:08 JST（epoch 1797714503）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 447→450，remaining 4550）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 467→471，remaining 4529）
 - 卡住 6 项（closed_issue_open_rows×1、progress_stalled×5）
 
 ## 卡住 6 项
@@ -17,7 +17,7 @@
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5186 （ops#674）#5186（owner bai11）进度停滞：最后进度 1797705826（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5186.json（owner bai11）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [closed_issue_open_rows] 板行 4808 （ops#674）ops#674 已 closed 但名下仍有 10 行 open（#4808、#4999、#5072、#5130、#5138、#5163、#5173、#5186、#5213、#5225）「规范双边化：大批量文件读写严禁逐文件＋单边表述全扫」（owner pool）
+- [closed_issue_open_rows] 板行 4999 （ops#674）ops#674 已 closed 但名下仍有 8 行 open（#4999、#5130、#5138、#5163、#5173、#5186、#5213、#5225）「规范双边化：大批量文件读写严禁逐文件＋单边表述全扫」（owner pool）
   - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
