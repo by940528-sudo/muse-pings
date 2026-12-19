@@ -930,6 +930,38 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#73"])
 
+    def test_merged_unblocked_at_and_activity_no_masking(self):
+        # 合并口径（ops#650＋ops#668，QUERY_SCHEMA_VER=25）：
+        # reap 已清 blocked_by 并落 unblocked_at、行 updated 旧
+        # （未被 reap 刷新形态）-> 行级与单级均不误报；满阈值
+        # 后照报。另一行刚派工活动不掩盖从未阻塞行的真静默。
+        meta = teamlib.fmt_meta({"unblocked_at": NOW - 69})
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#74",
+                      meta=meta, updated=NOW - 4 * 3600)]
+        res = self._res(rows, issues=[self._issue(74, 5)])
+        self.assertEqual(self._stale(res), [])
+        self.assertNotIn("stale_unblocked",
+                         [f["category"] for f in res["findings"]])
+        rows[0] = mkrow(
+            1, owner="pool", state="ready", ref="ops#74",
+            meta=teamlib.fmt_meta(
+                {"unblocked_at": NOW - 2 * 3600}),
+            updated=NOW - 4 * 3600)
+        res = self._res(rows, issues=[self._issue(74, 5)])
+        self.assertEqual(
+            [f["since"] for f in res["findings"]
+             if f["category"] == "stale_unblocked"],
+            [NOW - 2 * 3600])
+        rows = [mkrow(1, state="doing", ref="ops#75",
+                      lease_until=NOW + 3600),
+                mkrow(2, state="doing", ref="ops#75",
+                      lease_until=NOW + 3600,
+                      meta=teamlib.fmt_meta(
+                          {"dispatched": NOW - 60}))]
+        res = self._res(rows, issues=[self._issue(75, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#75"])
+
 
 class StaleThresholdUnifiedTest(unittest.TestCase):
     """静默检出阈值统一 2h（ops#577 板行 4168）：单一正本
