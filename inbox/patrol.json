@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": 1797694885,
- "generated_jst": "2026-12-20 00:41",
+ "generated_at": 1797694941,
+ "generated_jst": "2026-12-20 00:42",
  "wake": true,
  "reasons": [
-  "卡住 6 项（blocker_idle×2、progress_stalled×3、ready_unclaimed×1）"
+  "卡住 6 项（blocker_idle×2、progress_stalled×2、ready_unclaimed×1、stale_entity×1）"
  ],
- "hash": "de371e794f1c5f7c",
+ "hash": "e145d5577e9cae37",
  "count": 6,
  "findings": [
   {
@@ -38,24 +38,10 @@
    "progress_total": 5
   },
   {
-   "category": "progress_stalled",
-   "row_id": 5072,
-   "owner": "bai11",
-   "ref": "ops#674",
-   "waiting_on": "#5072（owner bai11）进度停滞：最后进度 1797692755（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5072.json",
-   "since": 1797692755,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/5072.json",
-   "progress_at": 1797692755,
-   "progress_stage": "awaiting-main-agent-apply-v2",
-   "progress_done": 3,
-   "progress_total": 4
-  },
-  {
    "category": "blocker_idle",
    "row_id": 4939,
    "owner": "bai11",
-   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 142 分钟，#4902 自 updated 起静默 124 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 142 分钟，#4902 自 updated 起静默 125 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797686380,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -67,7 +53,7 @@
    "category": "blocker_idle",
    "row_id": 4999,
    "owner": "bai11",
-   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 126 分钟，#4902 自 updated 起静默 124 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 127 分钟，#4902 自 updated 起静默 125 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797687329,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -83,6 +69,23 @@
    "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai11）",
    "since": 1797682493,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5109,
+   "row_ids": [
+    4575,
+    5109
+   ],
+   "owner": "pool",
+   "ref": "ops#661",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797681132,
+   "board_activity_at": null,
+   "entity_title": "[工具重构二轮] 八模块按功能合并收尾：schema/render/rules 分文件（终稿第7条）",
+   "waiting_on": "ops#661（单）非阻塞静默超 1.5 小时（起算=1797681132，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[工具重构二轮] 八模块按功能合并收尾：schema/render/rules 」，活行 #5109",
+   "since": 1797681132,
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -91,14 +94,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 19.4
+  "elapsed_sec": 18.8
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 531,
-  "used_after": 535,
-  "remaining_after": 4465,
+  "delta": 1,
+  "used_before": 543,
+  "used_after": 544,
+  "remaining_after": 4456,
   "reset": 1797696424
  },
  "whole_skip": {
