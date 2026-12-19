@@ -206,7 +206,7 @@ def rework_done_signal(pr, verdict):
     评论且头未变（verdict 绑当前头由 current_verdict 保证，
     本函数只核信号面）。标记判读唯一入口
     facts.parse_rework_done（标记集与文员返工交件门共用），
-    事实面 rework_done [{by, at}] 由 worldio/ghread 同批评论
+    事实面 rework_done [{by, at}] 由 worldio/gh.entity 同批评论
     补取。成立返回最早一条合格信号 entry（排队时刻以它计、
     作者重复回执不刷新义务），否则 None：非作者回执、回执
     不晚于 verdict、作者身份未知、verdict/回执时刻不可解析、
@@ -417,7 +417,7 @@ def verdict_chain(pr, merger=None):
     作者/审查者身份无从机械核对，散文式通过结论与事后 /verdict
     都不补齐，须先补机读行、再由审查者发 /verdict、走 team
     merge 正门。键缺失＝旧事实面未喂该事实，不据此拦（同
-    changed_files 迁移口径），生产者（ghread 现查/文员对账）
+    changed_files 迁移口径），生产者（gh.entity 现查/文员对账）
     补齐后收敛。
     返回 dict：ok/big/big_reason/approvers/need/missing 列表
     （缺哪一环逐项写明，供合入拒绝与对账落行共用）。"""

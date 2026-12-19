@@ -40,14 +40,15 @@ import flags  # 开关统一登记入口（ops#645）
 SELFCHECK_FILES = (
     "team", "boardactivity.py", "boardhist.py", "boardsnap.py", "connector_gh.py",
     "derive.py", "execsnap.py", "facts.py", "flags.py",
-    "ghclient.py",
-    "ghread.py", "inbox.py",
+    "gh/__init__.py", "gh/batch.py", "gh/client.py", "gh/entity.py",
+    "gh/repo.py", "gh/source.py", "gh/sync.py", "gh/transport.py",
+    "gh/xrepo.py", "inbox.py",
     "rules/__init__.py", "rules/close.py", "rules/predicates.py",
     "rules/reviewhold.py", "rules/scans.py", "store.py",
-    "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
+    "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py", "worldio.py")
 
-# 快照额外件：ghread 惰性载入的 clerk 子件（现无额外件）。
+# 快照额外件：gh.entity 惰性载入的 clerk 子件（现无额外件）。
 SNAPSHOT_EXTRA_FILES = ()
 
 SNAPSHOT_ENV = "TEAM_EXEC_SNAPSHOT"
@@ -102,7 +103,7 @@ def executing_copy_check(exec_dir, clone):
 
 def snapshot_relpaths(origin, entry_name=None):
     """快照文件清单（相对 origin）：闭包全集＋clerk 子件全集
-    （ghread 惰性载入 clerk/xrepos.py、clerk/ghsource.py）＋开关
+    （gh.entity 惰性载入 clerk/gh.py、clerk/gh.py）＋开关
     文件。只收存在者；缺件由子进程 import 如实失败，与原地
     执行同形态，不在此另造错误。"""
     # 入口件本身恒入快照（doorbell 入口不在 team 导入闭包内，
@@ -234,7 +235,7 @@ def reexec(entry_path, argv, clone=None):
     env = dict(os.environ)
     env[SNAPSHOT_ENV] = "1"
     env[ORIGIN_ENV] = origin
-    # REST 打点账本原落执行目录旁（team_transport 缺省口径）；
+    # REST 打点账本原落执行目录旁（gh.transport 缺省口径）；
     # 快照是临时目录，明示回原目录防账本随快照销毁丢失。
     env.setdefault("TEAM_REST_COUNT_FILE",
                    os.path.join(origin, ".rest-counts.json"))

@@ -8,7 +8,7 @@ attempt_write、后端原语 put_contents/delete_contents/
 batch_write、本地直写 open(...,"w"/"a")——路径可判定时按
 类别核模块在名单内，路径判不定时核模块至少在某一类名单
 内（名单外模块碰任何写入口即红）。store.py 本身是写路径
-实现、team_transport.py 是传输原语，二者不在扫描面。
+实现、gh/transport.py 是传输原语，二者不在扫描面。
 
 验收（ops#648）：①夹具名单外模块写某类数据报红、名单内
 通过；②声明表覆盖全部数据类别且每类恰一写入者；③既有
@@ -29,7 +29,7 @@ WRITE_METHODS = {"Write", "write_file", "publish", "transact",
                  "attempt_write", "put_contents",
                  "delete_contents", "batch_write"}
 # 写路径实现与传输原语本身不扫（其调用方才是写入者）
-EXEMPT = {"store.py", "team_transport.py"}
+EXEMPT = {"store.py"}
 # 路径构造函数的类别（实测：team 行路径、批次台账路径）
 PATH_HELPERS = {"row_path": "board",
                 "batch_ledger_path": "batch-ledger"}

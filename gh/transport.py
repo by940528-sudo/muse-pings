@@ -1,56 +1,25 @@
 #!/usr/bin/env python3
-"""team_transport — team 命令的单一写传输（随 team 同仓分发，v4 起）。
+"""gh.transport — GitHub 唯一传输实现（by940528-sudo/muse-ops#649）。
 
-为什么存在：v1–v3 的写路调用各成员机连接器 bin 里的 gh_put.py /
-gh_api.py，文件名与契约因机而异——白四机上先缺 gh_put.py、后缺
-gh_api.py，写路两度全灭（#254）。v4 起写传输收进本文件，team 不再
-调用任何成员机连接器 bin 的文件；本文件只依赖 Python 标准库。
+鉴权、打点账本、重定向/重试、ETag 条件请求只此一处；上层只调
+gh 包登记接口，不自拼 urllib/凭据/账本。认证来源 TEAM_AUTH：
+surrogate:<连接名>（缺省 surrogate:custom.github）/ file:<路径> /
+env:<变量名>，后两形态以 Bearer 发送。
 
-唯一的每机配置点是认证来源，环境变量 TEAM_AUTH：
-  surrogate:<连接名>  平台替身凭据（默认 surrogate:custom.github）
-  file:<路径>         文件里存本人令牌（以 Bearer 发送）
-  env:<变量名>        环境变量里存本人令牌（以 Bearer 发送）
-未设 TEAM_AUTH 时默认 surrogate:custom.github。
-
-接口（登记接口，上层只调这些，不自拼 urllib/凭据/账本）：
-  request_raw(method, path, body=None, headers=None, auth=None,
-              auth_label=None, timeout=60, redirect="raise")
-                                 -> (status, headers, payload bytes)
-                                    传输层唯一 REST 实现（ops#609 R1）：
-                                    connector_gh/ghclient/patrol/CI poll
-                                    全部经此；HTTP 错误照常返回、网络层
-                                    失败抛异常（未达 GitHub 不打点），
-                                    收到响应即 record_response 入账一次。
-                                    auth 为 TEAM_AUTH 形态明示覆盖
-                                    （surrogate:/file:/env:/bearer:），
-                                    缺省走线程覆盖/TEAM_AUTH 环境。
-  download(url, timeout=300)     -> bytes（签名地址下载，无凭据、
-                                    不入 REST 账，如 zipball 重定向目标）
-  ledger_file()/ensure_ledger_file()
-                                 -> 账本落点解析单点（连接器与 team
-                                    同一 .rest-counts.json）
-  call_root(method, path)        -> (status, data)（API 根路径，如 rate_limit）
-  call_api(method, repo, path)   -> (status, data)（仓内任意 REST 路径）
-  call_graphql(query, variables) -> (status, data)（GraphQL 池，与 REST
-                                    分开计额，by940528-sudo/muse-ops#452；
-                                    计数单列 graphql_total，不进 REST
-                                    分桶、不覆盖 REST used/remaining）
-  get_sha(repo, path, ref=None)  -> (status, sha|None)（ref 指定分支读 sha）
-  put_contents(repo, path, content, message, sha=None, branch=None)
-                                 -> (status, data)（branch 指定目标分支，
-                                 戳写 stamps 孤儿分支用；缺省仓默认分支）
-data 为解析后的 JSON（响应非 JSON 时为文本）；网络层失败返回 (0, 说明)。
-
-REST 打点（by940528-sudo/muse-ops#437 行 A）：_request 是全队
-REST 唯一收口（team/clerk/worldbuild/ghread 都经此），在此按
-「方法＋路由模板（ID 归一）＋仓＋凭据身份」分桶计数，记响应头
-x-ratelimit-used/remaining/reset 最新值。计数纯本地（进程内＋
-克隆旁未跟踪文件 .rest-counts.json 按限额窗滚动），打点本身
-零新增 REST，计数失败绝不影响请求本身。消费者：戳增量
-（team 写戳捎带）→ 采集器 team-quota-sync（行 B）累进时序账
-并算残差（EXP-0004：留痕必须有消费者，本计数消费者即行 B）。
+接口：request_raw(method, path, ...) -> (status, headers, bytes)；
+download(url) -> bytes（签名地址、无凭据不入账）；call/call_api/
+call_root/call_graphql -> (status, data)；get_sha/put_contents/
+delete_contents；ledger_file/ensure_ledger_file/snapshot_counts/
+peek_stamp_delta/commit_stamp_delta/last_rate_signal/
+last_response_remaining/route_bucket/record_response/set_thread_auth。
+HTTP 错误照常返回并入账，网络层失败抛异常（_request 形态回
+(0, 说明)）且不入账；无副作用读瞬时失败重试至多 2 次，写不重试。
+GET 带 ETag 缓存：同进程重复读发 If-None-Match，304 回缓存体
+不重拉全量；写请求清 ETag 缓存防读到写前状态。
+REST 打点按方法＋路由模板＋仓＋凭据身份分桶，GraphQL 单列。
 """
 import base64
+import hashlib
 import http.client
 import json
 import os
@@ -473,7 +442,40 @@ def commit_stamp_delta(snap):
         pass
 
 
+_ETAG_CACHE = {}  # (auth_label, 凭据摘要, Accept, url) -> 体
+_WRITE_LISTENERS = []
+
+
+def register_write_listener(fn):
+    """登记写失效回调：任一非读请求经本层发出即通知
+    （gh.Client 缓存失效单点）。"""
+    if fn not in _WRITE_LISTENERS:
+        _WRITE_LISTENERS.append(fn)
+
+
+def _notify_write():
+    for fn in list(_WRITE_LISTENERS):
+        fn()
+_ETAG_LOCK = threading.Lock()
+
+
+def _etag_get(key):
+    with _ETAG_LOCK:
+        return _ETAG_CACHE.get(key)
+
+
+def _etag_put(key, value):
+    with _ETAG_LOCK:
+        _ETAG_CACHE[key] = value
+
+
+def _etag_clear():
+    with _ETAG_LOCK:
+        _ETAG_CACHE.clear()
+
+
 def _reset_counts_for_test():
+    _etag_clear()
     with _COUNT_LOCK:
         _PROC.update({"buckets": {}, "last_used": None,
                       "last_remaining": None, "last_remaining_at": None,
@@ -497,7 +499,7 @@ def _is_retryable_read(method, url, body):
 
 def request_raw(method, path, body=None, headers=None, auth=None,
                 auth_label=None, timeout=60, redirect="raise"):
-    """传输层唯一 REST 实现（ops#609 R1）：path 为 API 路径
+    """gh 传输层唯一 REST 实现（ops#609 R1）：path 为 API 路径
     （带不带前导 / 均可）或完整 URL。返回 (status, headers dict,
     payload bytes)；HTTP 错误不抛、照常返回并打点；网络层失败
     抛 URLError/HTTPException/OSError 且不打点（未达 GitHub）。
@@ -519,6 +521,24 @@ def request_raw(method, path, body=None, headers=None, auth=None,
         data = json.dumps(body).encode()
     req_headers = {"Accept": "application/vnd.github+json"}
     req_headers.update(headers or {})
+    # ETag 条件请求（ops#649）：同进程重复 GET 带 If-None-Match，
+    # 304 回缓存体不重拉全量；调用方显式给该头时以调用方为准
+    # （repo_read 快照自带 etag 语义，不进本缓存）。
+    explicit_etag = any(k.lower() == "if-none-match"
+                        for k in req_headers)
+    # 键含实际凭据模式与 Accept：不同凭据/呈现形态不串体。
+    _kind, _val = _auth_mode(auth)
+    etag_key = (auth_label, _kind,
+                hashlib.sha256(_val.encode()).hexdigest()[:12],
+                req_headers.get("Accept"), url)
+    cached = _etag_get(etag_key) if method.upper() == "GET" \
+        and not explicit_etag else None
+    if cached:
+        req_headers["If-None-Match"] = cached[0]
+    if method.upper() not in ("GET", "HEAD") \
+            and not _is_retryable_read(method, url, body):
+        _etag_clear()  # 写后读不许吃写前缓存（GraphQL query 除外）
+        _notify_write()
     if data is not None:
         req_headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, data=data, method=method,
@@ -532,7 +552,15 @@ def request_raw(method, path, body=None, headers=None, auth=None,
             record_response(method, url, getattr(resp, "headers", None),
                             auth_label=auth_label, status=resp.status,
                             message=response_message(payload))
-            return resp.status, dict(getattr(resp, "headers", None) or {}), payload
+            out_headers = dict(getattr(resp, "headers", None) or {})
+            if resp.status == 304 and cached:
+                return cached[1], dict(cached[2]), cached[3]
+            etag = out_headers.get("ETag") or out_headers.get("etag")
+            if method.upper() == "GET" and resp.status == 200 \
+                    and etag and not explicit_etag:
+                _etag_put(etag_key,
+                          (etag, resp.status, out_headers, payload))
+            return resp.status, out_headers, payload
     except urllib.error.HTTPError as e:
         payload = _read_body(e)
         if isinstance(payload, str):
@@ -540,12 +568,14 @@ def request_raw(method, path, body=None, headers=None, auth=None,
         record_response(method, url, getattr(e, "headers", None),
                         auth_label=auth_label, status=e.code,
                         message=response_message(payload))
+        if e.code == 304 and cached:
+            return cached[1], dict(cached[2]), cached[3]
         return e.code, dict(e.headers or {}), payload
 
 
 def download(url, timeout=300, headers=None):
     """签名地址下载（不带 Authorization，签名本身授权；不入
-    REST 账）。原 connector_gh._download 并入传输层。"""
+    REST 账）。原 connector_gh._download 并入gh 传输层。"""
     req = urllib.request.Request(url, headers=headers or {})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         payload = _read_body(resp)
@@ -649,5 +679,4 @@ def delete_contents(repo, path, message, sha=None, branch=None):
     if branch:
         body["branch"] = branch
     return call("DELETE", repo, path, body)
-
 

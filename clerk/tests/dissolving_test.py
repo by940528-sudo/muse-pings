@@ -2,7 +2,7 @@
 """派生评审义务消解治根回归（by940528-sudo/muse-ops#500 裁定
 验收七项，板行 3422）：dissolving 不呈现不可认领、claim 落行前
 事实复核五类硬拒、verdict 身份识别顺序、事实失败不藏死、正常
-路径不回归；板行 3566 义务键含 head、done 只挡同头。mock begin/commit/world/ghread 现查，不碰网络。
+路径不回归；板行 3566 义务键含 head、done 只挡同头。mock begin/commit/world/gh.entity 现查，不碰网络。
 用法：python3 clerk/tests/dissolving_test.py [-v]"""
 import contextlib
 import importlib.machinery
@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 import derive as D  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import doorbell  # noqa: E402
-import ghread  # noqa: E402
+import gh  # noqa: E402
 import teamlib  # noqa: E402
 import worldio  # noqa: E402
 
@@ -78,7 +78,7 @@ class ClaimHarness:
         self.orig = (team.begin, team.transact_rows, team.print_task_brief,
                      team.read_state,
                      inbox.world_inbox_full,
-                     ghread.pr_review_facts)
+                     gh.entity.pr_review_facts)
         team._CLAIM_FRESH_CACHE.clear()
 
         def fake_begin(m, write_stamp=False):
@@ -97,7 +97,7 @@ class ClaimHarness:
         team.print_task_brief = lambda *a, **k: None
         inbox.world_inbox_full = (
             lambda root, m, t: {"pool": [self.ob], "suspended": []})
-        ghread.pr_review_facts = lambda api, ref, rows=None: self.fresh
+        gh.entity.pr_review_facts = lambda api, ref, board_rows=None: self.fresh
         # claim_quota_gate 读 BEGIN_INFO report；额度内放行
         self.orig_gate = team.claim_quota_gate
         team.claim_quota_gate = lambda me, t: ("ok", None)
@@ -106,7 +106,7 @@ class ClaimHarness:
     def __exit__(self, *exc):
         (team.begin, team.transact_rows, team.print_task_brief,
          team.read_state,
-         inbox.world_inbox_full, ghread.pr_review_facts) = self.orig
+         inbox.world_inbox_full, gh.entity.pr_review_facts) = self.orig
         team.claim_quota_gate = self.orig_gate
         team._CLAIM_FRESH_CACHE.clear()
         return False
@@ -630,7 +630,7 @@ class IdentityTest(unittest.TestCase):
                               "user": {"login": "by940528-sudo"}}]
             return 404, {}
 
-        worldio._supplement_pr(meter, pr, degraded)
+        gh.sync._supplement_pr(meter, pr, degraded)
         self.assertEqual(pr["verdicts"][0]["by"], "")
         self.assertTrue(any("身份未知" in d for d in degraded))
 

@@ -188,6 +188,7 @@ def run_publish(root=".", branch="world", event_name="", event_path="",
                daily_pages_fn=None):
     """一轮影子运行：读 prev（world 分支）-> worldio 组装快照 ->
     derive -> 文件集 -> 去重发布。返回摘要 dict。"""
+    import gh
     import worldio  # 1B 适配层；缺失即明确报错，不冒充影子在跑
     if now is None:
         now = int(time.time())
@@ -236,15 +237,15 @@ def run_publish(root=".", branch="world", event_name="", event_path="",
             "degraded": degraded,
         }
     if prev is None:
-        prev = seed_prev(now, seed_days, worldio.repo_fulls())
+        prev = seed_prev(now, seed_days, gh.repo_fulls())
         degraded.append(
             f"无 prev 快照：以 {seed_days} 天窗口水位种子首拉，"
             "窗口外未更新实体暂不在事实面（1E diff 归因项）")
     transport_mod = None
     if api is None:
-        import team_transport
-        transport_mod = team_transport
-        api = team_transport.call_api
+        from gh import transport
+        transport_mod = gh.transport
+        api = transport.call_api
     snapshot = worldio.assemble_snapshot(api, repo_root=root, prev=prev,
                                          now=now)
     if transport_mod is not None:

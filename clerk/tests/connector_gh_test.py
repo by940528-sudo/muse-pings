@@ -2,7 +2,7 @@
 """connector_gh 单测（by940528-sudo/muse-ops#486，板行 3212）。
 
 钉计数行为不钉形状（EXP-0011）：假 opener 回放响应，断言连接器
-调用经 team_transport 入同一账本——路径模板归一、HTTP 错误计数、
+调用经 gh.transport 入同一账本——路径模板归一、HTTP 错误计数、
 Git Data 接口计数、GraphQL 不进 REST 桶、网络层失败不记、打点
 零新增请求；auth_label 明示 member 不受 TEAM_AUTH 环境影响；
 CLI 形态输出契约（裸大写 JSON 出 stdout/状态码出 stderr、--status-first opt-in 首行状态码）；--install 备份不覆写且重跑幂等；doctor
@@ -25,7 +25,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
 sys.path.insert(0, ROOT)
 
 import connector_gh  # noqa: E402
-import team_transport as transport  # noqa: E402
+import gh  # noqa: E402
+from gh import transport  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod", os.path.join(ROOT, "team"))
@@ -85,7 +86,7 @@ class ConnectorCountTest(unittest.TestCase):
             "TEAM_AUTH": "env:CLERK_GH_TOKEN"})
         self.env.start()
         transport._reset_counts_for_test()
-        # REST 单点在 team_transport（ops#609 R1）：mock 落传输层
+        # REST 单点在 gh.transport（ops#609 R1）：mock 落传输层
         self.auth = mock.patch.object(transport, "_apply_auth",
                                       lambda req, raw=None: None)
         self.auth.start()
@@ -159,7 +160,7 @@ class ConnectorCountTest(unittest.TestCase):
         self.assertEqual(transport.peek_stamp_delta()[0], {})
 
     def test_auth_label_default_behavior_unchanged(self):
-        # team_transport 缺省仍按环境推断（文员池），明示才覆盖
+        # gh.transport 缺省仍按环境推断（文员池），明示才覆盖
         url = f"{API}/repos/by940528-sudo/muse-pings/contents/board/1.tsv"
         self.assertTrue(transport.route_bucket("PUT", url)
                         .startswith("clerk-pat|"))
@@ -169,10 +170,10 @@ class ConnectorCountTest(unittest.TestCase):
 
 class AuthScopeTest(unittest.TestCase):
     def test_allowed_hosts_and_error_body_path(self):
-        # 打回点 3 钉住（单点迁移后落 team_transport，ops#609）：
+        # 打回点 3 钉住（单点迁移后落 gh.transport，ops#609）：
         # allowed_hosts 只 api.github.com、错误体走 _read_body；
         # connector_gh 不再自拼 urllib/API 地址。
-        with open(os.path.join(ROOT, "team_transport.py")) as f:
+        with open(os.path.join(ROOT, "gh", "transport.py")) as f:
             src = f.read()
         self.assertIn('allowed_hosts=["api.github.com"]', src)
         self.assertNotIn('"github.com"]', src)
@@ -594,13 +595,13 @@ class RepoReadTest(unittest.TestCase):
                 return 302, {"Location": "https://example.invalid/z"}, b""
             raise AssertionError(path)
 
-        with mock.patch.object(connector_gh, "_repo_read_git",
+        with mock.patch.object(gh.repo, "_repo_read_git",
                                return_value=None), \
                 mock.patch.object(connector_gh, "request",
                                   side_effect=fake_request), \
                 mock.patch.object(transport, "download",
                                   return_value=self._zip_bytes()) as dl:
-            r1 = connector_gh.repo_read("muse-trpg")
+            r1 = gh.repo_read("muse-trpg", request=fake_request)
             self.assertEqual((r1["mode"], r1["rest_calls"],
                               r1["head"], r1["changed"]),
                              ("snapshot", 2, "abc123", True))
@@ -608,7 +609,8 @@ class RepoReadTest(unittest.TestCase):
                 self.assertEqual(f.read(), "hello\n")
             self.assertTrue(os.path.isfile(
                 os.path.join(r1["path"], "sub", "a.txt")))
-            r2 = connector_gh.repo_read("by940528-sudo/muse-trpg")
+            r2 = gh.repo_read("by940528-sudo/muse-trpg",
+                              request=fake_request)
             self.assertEqual((r2["rest_calls"], r2["changed"]),
                              (1, False))
             self.assertEqual(dl.call_count, 1)  # 304 不下载
@@ -642,9 +644,10 @@ class RepoReadTest(unittest.TestCase):
             f.write("v2\n")
         git("commit", "-am", "v2")
         git("push", bare, "main")
-        with mock.patch.object(connector_gh, "request",
-                               side_effect=AssertionError("REST")):
-            r = connector_gh.repo_read("muse-trpg")
+        r = gh.repo_read(
+            "muse-trpg",
+            request=lambda *a, **k: (_ for _ in ()).throw(
+                AssertionError("REST")))
         self.assertEqual((r["mode"], r["rest_calls"]), ("git", 0))
         with open(os.path.join(tree, "f.txt")) as f:
             self.assertEqual(f.read(), "v2\n")
@@ -654,7 +657,7 @@ class RepoReadTest(unittest.TestCase):
                 "path": "/x/tree", "head": "abc", "mode": "snapshot",
                 "rest_calls": 2, "changed": True}
         out = io.StringIO()
-        with mock.patch.object(connector_gh, "repo_read",
+        with mock.patch.object(gh, "repo_read",
                                return_value=fake):
             with redirect_stdout(out):
                 code = connector_gh.main(["repo-read", "muse-trpg"])

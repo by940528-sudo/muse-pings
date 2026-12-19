@@ -7,7 +7,7 @@
 （推送续期不派 stale、stale 进池涉事排除、degraded 进池涉事
 排除、bai0 90 分钟不 degraded）；clerk 执行面（影子回 ready
 留痕、自动送回池、unknown 不送回、bai0 静默阈值、degraded
-升级行进池涉事排除演练）；ghread 分支头事实；world 影子留档。
+升级行进池涉事排除演练）；gh.entity 分支头事实；world 影子留档。
 用法：python3 clerk/tests/lease_degraded_test.py [-v]
 """
 import json
@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import reconciler as clerk_mod  # noqa: E402
 import derive as D  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
-import ghread  # noqa: E402
+import gh  # noqa: E402
 import teamlib  # noqa: E402
 import worldbuild  # noqa: E402
 
@@ -254,14 +254,14 @@ class GhreadBranchTest(unittest.TestCase):
                 return 200, {"commit": {"commit": {
                     "committer": {"date": "2026-12-13T00:00:00Z"}}}}
             return 404, {}
-        ts, known = ghread.branch_pushed_at(
+        ts, known = gh.branch_pushed_at(
             api_ok, "work/bai4/x", ref="ops#309")
         self.assertTrue(known)
         self.assertEqual(ts, 1797120000)
-        ts, known = ghread.branch_pushed_at(
+        ts, known = gh.branch_pushed_at(
             lambda m, r, p: (404, {}), "work/bai4/x", ref="ops#309")
         self.assertEqual((ts, known), (None, True))   # 分支不存在
-        ts, known = ghread.branch_pushed_at(
+        ts, known = gh.branch_pushed_at(
             lambda m, r, p: (500, {}), "work/bai4/x", ref="ops#309")
         self.assertEqual((ts, known), (None, False))  # unknown
 

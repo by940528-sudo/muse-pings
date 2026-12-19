@@ -5,7 +5,7 @@
 Closes/Fixes/Resolves、「关联：owner/repo#N」整行并列为显式声明；
 标题尾全称、正文顺带提及、「清单：」子串仍不认。解析单点
 teamlib.parse_head_single_declaration，rules.close（待关/B 级提议）、
-ghsource.linked_issue_numbers（机械关单同仓口径）、reconciler
+gh.linked_issue_numbers（机械关单同仓口径）、reconciler
 轮次账落点三消费方同判——本文件以交叉夹具钉死不分叉。
 用法：python3 clerk/tests/pr_linked_issues_test.py [-v]
 """
@@ -16,7 +16,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import ghsource  # noqa: E402
+import gh  # noqa: E402
 from rules.close import _pr_linked_issues as linked_issues  # noqa: E402 关单关联判读单点（close_rule 内部）
 import teamlib  # noqa: E402
 
@@ -94,11 +94,11 @@ class HeadSingleDeclarationTest(unittest.TestCase):
 
 
 class CrossConsumerSameVerdictTest(unittest.TestCase):
-    """三消费方同判：同一正文，derive 全形、ghsource 同仓口径、
+    """三消费方同判：同一正文，derive 全形、gh.source 同仓口径、
     teamlib 单点三者结论一致，不许再分叉。"""
 
     CASES = [
-        # (正文, 单点期望, ghsource 同仓期望)
+        # (正文, 单点期望, gh.source 同仓期望)
         ("单：by940528-sudo/muse-ops#571（板行 4144）\n",
          ("by940528-sudo/muse-ops", 571), []),
         ("单：ops#574\n", ("by940528-sudo/muse-ops", 574), []),
@@ -128,7 +128,7 @@ class CrossConsumerSameVerdictTest(unittest.TestCase):
         for body, decl, same_repo in self.CASES:
             self.assertEqual(
                 teamlib.parse_head_single_declaration(body), decl, body)
-            self.assertEqual(ghsource.linked_issue_numbers(body),
+            self.assertEqual(gh.linked_issue_numbers(body),
                              same_repo, body)
             linked = linked_issues(pr(body))
             if decl is None:

@@ -425,7 +425,7 @@ def local_derive(root, member, prev_world, now, transport=None):
     只呈现不发布、不执行派生动作。返回 (mine, pool, degraded)。"""
     import worldio
     if transport is None:
-        import team_transport as transport  # noqa: F811
+        from gh import transport  # noqa: F811
     prev_state = (prev_world or {}).get("derive_state")
     snapshot = worldio.assemble_snapshot(
         transport.call_api, repo_root=root, prev=prev_world, now=now)

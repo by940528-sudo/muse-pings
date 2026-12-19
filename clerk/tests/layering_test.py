@@ -20,13 +20,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 LAYER = {
     # 0 传输层：REST/打点/凭据通道
-    "team_transport": 0, "ghclient": 0, "mech": 0, "execsnap": 0,
-    "flags": 0,  # 开关登记入口（ops#645），无上行依赖
-    "store": 0,
-    # 1 事实层：板面/world/GitHub 事实的唯一读法
-    "ghread": 1, "connector_gh": 1, "worldio": 1, "boardhist": 1,
-    "boardsnap": 1, "ghsource": 1, "bookkeep": 1, "facts": 1,
-    "xrepos": 1,
+    "mech": 0, "flags": 0,  # 开关登记入口（ops#645），无上行依赖
+    "execsnap": 0, "store": 0, "gh.transport": 0,
+    # 1 事实层：板面/world/GitHub 事实的唯一读法（gh 读模型
+    # 一层；gh.transport 传输子模块登记 0 层，ops#649）
+    "gh": 1, "connector_gh": 1, "worldio": 1, "boardhist": 1,
+    "boardsnap": 1, "bookkeep": 1, "facts": 1,
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,
     "wholeskip": 2, "boardactivity": 2,
@@ -42,9 +41,9 @@ LAYER = {
 }
 
 # 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边
-# boardsnap->team、ghread->xrepos；R4（ops#612）清最后一条
-# ghread->clerk：verdict/返工/机读行文本解析下沉事实层 facts，
-# ghread 直引 facts、不再动态加载文员命令入口。登记表清零，
+# boardsnap->team、gh.entity->gh.xrepo；R4（ops#612）清最后一条
+# gh.entity->clerk：verdict/返工/机读行文本解析下沉事实层 facts，
+# gh.entity 直引 facts、不再动态加载文员命令入口。登记表清零，
 # 新增任一上行边即红。
 KNOWN_VIOLATIONS = set()
 
@@ -65,7 +64,9 @@ _NAME_LOADERS = {"import_module", "__import__"}
 
 
 def _module_from_dotted(name):
-    """点分模块名归一到登记模块：clerk.xrepos -> xrepos。"""
+    """点分模块名归一到登记模块：clerk.gh.xrepo -> gh.xrepo。"""
+    if name in LAYER:
+        return name
     parts = name.split(".")
     if parts[-1] in LAYER:
         return parts[-1]
@@ -125,7 +126,7 @@ def _loader_path_arg(node):
 
 def _wrapper_path_params(tree):
     """本地包装函数：函数体把某参数透传进 loader 路径位（如
-    ghread._load(name, relpath)），则该参数位是路径位；调用点
+    gh._load(name, relpath)），则该参数位是路径位；调用点
     的对应实参按路径常量解析。包装调包装迭代到不动点。"""
     funcs = {node.name: node for node in ast.walk(tree)
              if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
@@ -184,6 +185,8 @@ def local_imports():
     files = ["team"] + [f for f in os.listdir(ROOT) if f.endswith(".py")]
     files += ["clerk/" + f for f in os.listdir(os.path.join(ROOT, "clerk"))
               if f.endswith(".py")]
+    files += ["gh/" + f for f in os.listdir(os.path.join(ROOT, "gh"))
+              if f.endswith(".py")]
     files += ["rules/" + f for f in os.listdir(os.path.join(ROOT, "rules"))
               if f.endswith(".py") and f != "__init__.py"]
     files += ["reconciler/" + f
@@ -191,7 +194,9 @@ def local_imports():
               if f.endswith(".py") and f not in ("__init__.py", "__main__.py")]
     edges = set()
     for rel in files:
-        mod = os.path.splitext(os.path.basename(rel))[0]
+        mod = "gh.transport" if rel == "gh/transport.py" else \
+            "gh" if rel.startswith("gh/") else \
+            os.path.splitext(os.path.basename(rel))[0]
         with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
             tree = ast.parse(fh.read())
         names = set()
@@ -202,6 +207,12 @@ def local_imports():
                     if target:
                         names.add(target)
             elif isinstance(node, ast.ImportFrom):
+                if node.level and mod in ("gh", "gh.transport"):
+                    # gh 包内相对导入（from . import xrepo 等）是包内
+                    # 子模块，不是同名 reconciler.xrepo（ops#653 搬家
+                    # 后同名撞车）：归一到 gh 本身，自边过滤。
+                    names.add("gh")
+                    continue
                 if node.module:
                     target = _module_from_dotted(node.module)
                     if target:
@@ -210,6 +221,12 @@ def local_imports():
                     for alias in node.names:
                         if alias.name in LAYER:
                             names.add(alias.name)
+                if node.module == "gh":
+                    for alias in node.names:
+                        dotted = f"gh.{alias.name}"
+                        if dotted in LAYER:
+                            names.discard("gh")
+                            names.add(dotted)
         names |= _dynamic_targets(tree)
         for name in names:
             if name != mod:
@@ -227,7 +244,7 @@ class LayeringTest(unittest.TestCase):
         files += [f for f in os.listdir(os.path.join(ROOT, "reconciler"))
                   if f.endswith(".py")
                   and f not in ("__init__.py", "__main__.py")]
-        mods = {os.path.splitext(f)[0] for f in files} | {"team"}
+        mods = {os.path.splitext(f)[0] for f in files} | {"team", "gh", "gh.transport"}
         self.assertEqual(set(LAYER), mods,
                          "LAYER 键集须与模块集相等：新模块先登记层级"
                          "（spec 分层清单），已删模块同批删登记行")
@@ -243,7 +260,7 @@ class LayeringTest(unittest.TestCase):
 
     def test_rest_single_point(self):
         # ops#609 R1：REST 直调（urllib.request / api.github.com）
-        # 只许传输层 team_transport 一处实现；其余登记模块上层
+        # 只许传输层 gh.transport 一处实现；其余登记模块上层
         # 只调登记接口。跨仓 CI 两脚本正本在 muse-ops、本仓副本
         # 已删（ops#660），不在扫描集；原 Actions shell curl 例外
         # clerk-token-probe/forwarder-template 已按
@@ -252,13 +269,15 @@ class LayeringTest(unittest.TestCase):
             f for f in os.listdir(ROOT) if f.endswith(".py")]
         files += ["clerk/" + f for f in os.listdir(
             os.path.join(ROOT, "clerk")) if f.endswith(".py")]
+        files += ["gh/" + f for f in os.listdir(
+            os.path.join(ROOT, "gh")) if f.endswith(".py")]
         files += ["rules/" + f for f in os.listdir(
             os.path.join(ROOT, "rules")) if f.endswith(".py")]
         files += ["reconciler/" + f for f in os.listdir(
             os.path.join(ROOT, "reconciler")) if f.endswith(".py")]
         offenders = []
         for rel in files:
-            if rel == "team_transport.py":
+            if rel == "gh/transport.py":
                 continue
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
                 src = fh.read()
@@ -266,7 +285,7 @@ class LayeringTest(unittest.TestCase):
                 offenders.append(rel)
         self.assertEqual(offenders, [],
                          "REST 直调只剩传输层一处：上层调 "
-                         "team_transport 登记接口")
+                         "gh.transport 登记接口")
 
     def test_no_vendored_ci_scripts_or_design_docs(self):
         # ops#660：跨仓 CI 两脚本与设计文档正本在 muse-ops
