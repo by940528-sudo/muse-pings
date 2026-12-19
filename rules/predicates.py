@@ -2,7 +2,7 @@
 """rules.predicates — 判据单点（ops#653 文员拆解：判据入 rules）。
 
 纯判读层：动作判据、行与事件谓词、常量与正则。文本事实解析单点在
-facts（查询面 gh.entity 同引）；输入规范化事实、输出判定，不产动作、不写任何东西；动作在
+schema（查询面 gh.entity 同引）；输入规范化事实、输出判定，不产动作、不写任何东西；动作在
 reconciler 各类，关单判据在 rules.close。
 """
 
@@ -15,14 +15,15 @@ from datetime import datetime
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
-import facts  # noqa: E402
+import schema  # noqa: E402
 import teamlib  # noqa: E402
-from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
+from schema import (  # noqa: E402  文本事实解析单点（ops#612 R4）
     clean_body, find_command, has_command, parse_machine_line,
     parse_rework_done, parse_signer, parse_verdict, _INLINE_CODE_RE,
 )
 import bookkeep  # noqa: E402
 import gh  # noqa: E402
+from rules.policy import SLASH_SCAN_WINDOW_SEC, TRANSFER_TTL_SEC  # noqa: E402 阈值单点（ops#661）
 
 
 PREFIX = "[clerk]"
@@ -418,7 +419,6 @@ def _branch_pushed_from_xrepo(ev):
 TRANSFER_DIR = "transfer"
 
 
-TRANSFER_TTL_SEC = 48 * 3600  # 暂存时限：文件名时间戳 +48 小时过期
 
 
 TRANSFER_KEEP = ("README.md",)  # 永不清
@@ -446,7 +446,6 @@ def parse_transfer_name(name):
             "placed": placed, "slug": m.group(4)}
 
 
-SLASH_SCAN_WINDOW_SEC = 3 * 3600  # 斜杠命令轮询扫描回看窗（见下）
 
 
 def _comment_epoch(c):

@@ -43,7 +43,7 @@ if __name__ == "__main__":
 import archiveio
 import boardactivity
 import cli
-import facts
+import schema
 import gh
 import localfacts
 import store
@@ -55,7 +55,7 @@ from gh import transport
 # gh.transport/store，不经此读客户端。
 _GH = gh.Client(lambda *a, **k: localfacts.api(*a, **k))
 import teamlib
-import wakebrief
+import render
 
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
@@ -68,7 +68,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v115"  # v115＝cmd_stuck 局部字典 gh 改名 gh_facts（遮蔽模块 gh 致 stuck --json UnboundLocalError、巡查解析失败，板行 5018）；v114＝同步顺延：main v113（ops#651 成员机零 REST 读 localfacts）与本件 v113（ops#649 gh 单点）撞号合流，team 读面改 localfacts 注入 gh.Client；沿革在 git 历史
+TEAM_VER = "v115"  # v115＝cmd_stuck 局部字典 gh 改名 gh_facts（遮蔽模块 gh 致 stuck --json UnboundLocalError、巡查解析失败，板行 5018）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -243,10 +243,10 @@ STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自�
 
 
 def read_state():
-    """板面只读快照（唯一读法 facts.read_board_state，R2 事实层）：
+    """板面只读快照（唯一读法 schema.read_board_state，R2 事实层）：
     返回 (rows, stamps, shas, stamp_meta)；坏文件/归档 id/戳 meta
     同步进模块全局供呈现与判读取数。零 REST。"""
-    state = facts.read_board_state(CLONE)
+    state = schema.read_board_state(CLONE)
     LAST_BAD_FILES[:] = state["bad_files"]
     ARCHIVED_IDS.clear()
     ARCHIVED_IDS.update(state["archived_ids"])
@@ -714,8 +714,9 @@ def _archived_rows():
 
 
 def _identity_rows(rows):
-    """身份反查面（板行 4682）：活板＋归档分支并集，读失败抛错。"""
-    return facts.identity_rows(rows, _archived_rows())
+    """身份反查面（板行 4682）：活板＋归档分支并集，
+    claim/merge/ready 现查统一传 gh；读失败抛错 fail-closed。"""
+    return schema.identity_rows(rows, _archived_rows())
 
 
 def _issue_claim_block(ref, rows, kind):
@@ -1536,7 +1537,7 @@ def cmd_next(me):
             "command": f"team claim {r['id']}",
             "created_at": float(r.get("updated") or t),
             "evidence": r["title"],
-            "origin": wakebrief.origin_of(row=r)} for r in _pool_ok]
+            "origin": render.origin_of(row=r)} for r in _pool_ok]
         _inbox_obs = []
         try:
             _derived = derived_review_inbox(me, t)
@@ -1600,7 +1601,7 @@ def cmd_next(me):
             "  [新鲜度] " + teamlib.freshness_line(
                 [("板快照", _board_fr), ("配额", _quota_fr)]),
             "  [新鲜度] " + clone_freshness_line(me, t, stamps)]
-        for _line in wakebrief.render_wake_brief(
+        for _line in render.render_wake_brief(
                 me, rows=rows, inbox=_inbox_obs, pool=_pool_obs,
                 now=t, extra=_fresh_lines + _extra,
                 freshness=_pool_fr):
@@ -1608,7 +1609,7 @@ def cmd_next(me):
         return 0
     ensure_brief()
     bver = BEGIN_INFO.get("brief_ver")
-    print(wakebrief.FIRST_LINE)
+    print(render.FIRST_LINE)
     print(f"== team next · {me} · {fmt_jst(t)} JST ==")
     print(f"-- 简报（brief_ver: {bver or 'none'}；正本 muse-ops spec/BRIEF.md，冲突以 spec 为准）--")
     for s in BEGIN_INFO.get("statics") or []:
@@ -2225,7 +2226,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         print("notice: ref 若是已合入 PR/已关单且只是证据出处（follow-up 活尚未开工），落行应带 --evidence-anchor 明示证据锚，否则 stuck 会报 board_gh_conflict；ref 是本行交付物则勿带，合入后及时 done 收口")
     # 通用教学提示（ops#536）：无条件打印、不做形态判定、不拦截——
     # 教人干而不是拦截，与唤醒简报常驻行共用 wakebrief 常量。
-    print(wakebrief.TEACHING_LINE)
+    print(render.TEACHING_LINE)
     for o in olds:
         print(f"superseded #{o['id']} -> done（被 #{row['id']} 取代，gen={o['gen']}，不再催办／回弹）")
     for r, hit in rewired:
@@ -4085,7 +4086,7 @@ def cmd_ready(me, ref, as_json=False):
     --json 同 dict。退出码：ready/merged 0，blocked/closed 1，
     unknown 3（未核实不假绿，脚本可区分），事实取不到 1。"""
     import derive as derive_mod
-    import teamquery
+    import render
     rows, _stamps, _shas, _meta = read_state()
     try:
         id_rows = _identity_rows(rows)
@@ -4102,11 +4103,11 @@ def cmd_ready(me, ref, as_json=False):
         print(f"{ref} 不是 PR（pulls 404），就绪判据只判 PR")
         return 1
     chain = derive_mod.verdict_chain(pr_facts)
-    res = teamquery.ready_result(ref, pr_facts, chain, now())
+    res = render.ready_result(ref, pr_facts, chain, now())
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_ready(res)))
+        print("\n".join(render.fmt_ready(res)))
     return {"ready": 0, "merged": 0, "unknown": 3}.get(
         res["verdict"]["kind"], 1)
 
@@ -4415,7 +4416,7 @@ def doctor_checks(me):
     def c_refspec():
         specs = git("config", "--get-all", "remote.origin.fetch",
                     check=False).stdout.splitlines()
-        miss = [b for b in (STAMPS_BRANCH, facts.ARCHIVE_BRANCH)
+        miss = [b for b in (STAMPS_BRANCH, schema.ARCHIVE_BRANCH)
                 if not teamlib.refspec_covers(specs, b)]
         if not miss:
             return "PASS", "remote.origin.fetch 覆盖 stamps/archive 分支"
@@ -4562,12 +4563,12 @@ def cmd_accept(me, ref):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 cmd_done(me, tid)
-            git(*teamlib.fetch_args("main", facts.ARCHIVE_BRANCH),
+            git(*teamlib.fetch_args("main", schema.ARCHIVE_BRANCH),
                 check=False)
             row_text = git("show", f"origin/main:board/{tid}.tsv",
                            check=False).stdout
             arch = git("show",
-                       f"origin/{facts.ARCHIVE_BRANCH}:"
+                       f"origin/{schema.ARCHIVE_BRANCH}:"
                        f"board-archive/{tid}.tsv",
                        check=False).stdout
             if "\tdone\t" not in row_text and "\tdone\t" not in arch:
@@ -4600,12 +4601,10 @@ def _accept_report(me, checks):
 def cmd_show(me, tid, as_json=False, with_chain=False):
     """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不回收），
     历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
-    import boardsnap
-    import boardhist
-    import teamquery
-    snap = boardsnap.snapshot()
-    versions = boardhist.row_versions(boardsnap.clone_dir(), tid)
-    res = teamquery.show_result(snap, tid, now(), versions=versions,
+    import render
+    snap = schema.board_snapshot()
+    versions = schema.row_versions(schema.snapshot_clone_dir(), tid)
+    res = render.show_result(snap, tid, now(), versions=versions,
                                 with_chain=with_chain)
     if res is None:
         print(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
@@ -4613,7 +4612,7 @@ def cmd_show(me, tid, as_json=False, with_chain=False):
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_show(res)))
+        print("\n".join(render.fmt_show(res)))
     return 0
 
 
@@ -4621,12 +4620,11 @@ def cmd_handoff(me, tid, actions, tried=(), files=(), as_json=False,
                 out_path=""):
     """拦停现场打包（by940528-sudo/muse-ops#593 板行 4247，方案
     §3-E）：boardsnap 只读快照远端读回板行字段（与 show 同路，
-    零板写），wakebrief.handoff_pack 组装交接件。只引字段值、
+    零板写），render.handoff_pack 组装交接件。只引字段值、
     不转引标题；调用者填入文本经令牌形态脱敏。活板无此行查
     归档并标注，皆无响亮报错。不做绕过执行风险检查的机制，
     放行判断仍归主 agent。"""
-    import boardsnap
-    snap = boardsnap.snapshot()
+    snap = schema.board_snapshot()
     row = next((r for r in snap["rows"] if r["id"] == tid), None)
     archived = False
     if row is None:
@@ -4637,13 +4635,13 @@ def cmd_handoff(me, tid, actions, tried=(), files=(), as_json=False,
         print(f"error: 板行 {tid} 活板与归档均无，无法打包"
               "（核行号后重试）", file=sys.stderr)
         return 1
-    pack = wakebrief.handoff_pack(
+    pack = render.handoff_pack(
         row, me, session_id(), actions, tried=tried, files=files,
         packed_at=now(), archived=archived)
     text = (json.dumps(pack, ensure_ascii=False, indent=1)
-            if as_json else "\n".join(wakebrief.fmt_handoff(pack)))
+            if as_json else "\n".join(render.fmt_handoff(pack)))
     # 整件终扫：字段值里若混入令牌形态同样脱敏（验收②）
-    text, extra = wakebrief.redact_token_shapes(text)
+    text, extra = render.redact_token_shapes(text)
     if extra:
         print(f"令牌形态脱敏：整件终扫另替换 {extra} 处",
               file=sys.stderr)
@@ -4661,21 +4659,20 @@ def cmd_handoff(me, tid, actions, tried=(), files=(), as_json=False,
 def cmd_find(me, query, as_json=False):
     """查询面 find（只读）：板侧走 boardsnap，GitHub 侧走 gh.entity。
     身份可缺省。"""
-    import boardsnap
-    import teamquery
-    snap = boardsnap.snapshot()
-    plan = teamquery.resolve_query(snap, query)
+    import render
+    snap = schema.board_snapshot()
+    plan = render.resolve_query(snap, query)
     gh_by_ref = {}
     for ref in plan["refs"]:
         st, err = _GH.entity_detail(ref)
         vs = (_GH.verdicts(ref)
               if st and st.get("is_pr") else None)
         gh_by_ref[ref] = {"status": st, "verdicts": vs, "error": err}
-    res = teamquery.find_result(snap, query, now(), gh_by_ref=gh_by_ref, plan=plan)
+    res = render.find_result(snap, query, now(), gh_by_ref=gh_by_ref, plan=plan)
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_find(res)))
+        print("\n".join(render.fmt_find(res)))
     return 0
 
 
@@ -4683,45 +4680,41 @@ def _ages_for(snap, rids, deadline=None):
     """版本年龄；带 deadline（monotonic 时刻）时返回
     (ages, unfinished_rids)，预算内未算完的行 ages 为 None
     并列 unfinished 供调用方标 unknown（板行 3832 首审必改 2）。"""
-    import boardhist
-    import boardsnap
     if deadline is None:
-        return boardhist.ages_for(boardsnap.clone_dir(), rids)
-    return boardhist.ages_for_budget(boardsnap.clone_dir(), rids,
+        return schema.ages_for(schema.snapshot_clone_dir(), rids)
+    return schema.ages_for_budget(schema.snapshot_clone_dir(), rids,
                                      deadline)
 
 
 def cmd_chain(me, target, as_json=False):
     """查询面 chain（只读）：行号或 ref（取主行）的前/后链。"""
-    import boardsnap
-    import teamquery
-    snap = boardsnap.snapshot()
+    import render
+    snap = schema.board_snapshot()
     tgt = int(target) if str(target).isdigit() else \
         teamlib.normalize_ref(str(target))
-    res = teamquery.chain_result(snap, tgt, now())
+    res = render.chain_result(snap, tgt, now())
     if res is None:
         print(f"no such row/ref {target}")
         return 1
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_chain(res)))
+        print("\n".join(render.fmt_chain(res)))
     return 0
 
 
 def cmd_load(me, who, as_json=False):
     """查询面 load（只读）：全员负载表；带代号附逐行明细。
     年龄走 boardhist 版本时间（只走在办行的历史）。"""
-    import boardsnap
-    import teamquery
-    snap = boardsnap.snapshot()
+    import render
+    snap = schema.board_snapshot()
     doing_ids = [r["id"] for r in snap["rows"] if r["state"] == "doing"]
     ages = _ages_for(snap, doing_ids) if doing_ids else {}
-    res = teamquery.load_result(snap, now(), ages=ages, who=who)
+    res = render.load_result(snap, now(), ages=ages, who=who)
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_load(res)))
+        print("\n".join(render.fmt_load(res)))
     return 0
 
 
@@ -4743,8 +4736,7 @@ def cmd_stuck(me, as_json=False, strict=False):
     段上限为总预算一半（余量留跨仓段），超时降级 ages
     unknown（首审必改 2，pings#201 评论 7790558909）。"""
     import time as _time
-    import boardsnap
-    import teamquery
+    import render
     start = _time.monotonic()
     try:
         budget = float(flags.get("TEAM_STUCK_BUDGET_SEC") or 55)
@@ -4762,7 +4754,7 @@ def cmd_stuck(me, as_json=False, strict=False):
 
     unknown = []
     progress("本地板面段：读板快照（零 REST）")
-    snap = boardsnap.snapshot()
+    snap = schema.board_snapshot()
     t = now()
     # ages 判读面：板侧年龄类＋work/review 活行全量（ops#667 证据锚 ages 兜底）；预算内算、未算完降级 unknown。
     age_ids = [r["id"] for r in snap["rows"] if r["state"] == "doing"
@@ -4782,9 +4774,9 @@ def cmd_stuck(me, as_json=False, strict=False):
         ages = {}
     progress(f"本地板面段完成（{len(snap['rows'])} 行，零 REST）")
     if not as_json:
-        local = teamquery.stuck_result(
+        local = render.stuck_result(
             snap, t, ages=ages, unknown_segments=unknown)
-        print("\n".join(teamquery.fmt_stuck(local, local_only=True)),
+        print("\n".join(render.fmt_stuck(local, local_only=True)),
               flush=True)
 
     timed_out = {"hit": False}
@@ -4837,14 +4829,14 @@ def cmd_stuck(me, as_json=False, strict=False):
             # None 不冒充 merged 已读，首审必改 3）统一标
             # unknown 并计数（gh_unknown_refs 同源计数）。
             unknown.append(f"ref:{ref}")
-    res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo, gh_by_ref=gh_facts,
+    res = render.stuck_result(snap, t, ages=ages, xrepo=xrepo, gh_by_ref=gh_facts,
         unknown_segments=unknown, budget_sec=budget, gh_errors=gh_errors,
         elapsed_sec=_time.monotonic() - start)
     progress(f"完成（unknown 段 {len(unknown)}）")
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(teamquery.fmt_stuck(res)))
+        print("\n".join(render.fmt_stuck(res)))
     return 1 if (strict and res["count"]) else 0
 
 def _valid_report(kind, v):

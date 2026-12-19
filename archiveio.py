@@ -5,7 +5,7 @@ board-archive/<id>.tsv，main 不再留归档分片。只读：git fetch
 写入在 clerk 传输层（batch_archive 分流两分支）。"""
 import subprocess
 
-import facts
+import schema
 
 
 def _git(clone, *args):
@@ -20,30 +20,30 @@ def archive_tree(clone, fetch=False):
     静默空集会让 find/show/chain 查不到归档行、next_row_id
     复用已归档 id、patrol 重落已抑制行。"""
     if fetch:
-        f = _git(clone, *facts.fetch_args(facts.ARCHIVE_BRANCH))
+        f = _git(clone, *schema.fetch_args(schema.ARCHIVE_BRANCH))
         if f.returncode != 0:
             raise RuntimeError(
-                f"fetch origin/{facts.ARCHIVE_BRANCH} 失败："
+                f"fetch origin/{schema.ARCHIVE_BRANCH} 失败："
                 f"{f.stderr.strip()[:200]}")
     r = _git(clone, "ls-tree", "-r",
-             f"origin/{facts.ARCHIVE_BRANCH}")
+             f"origin/{schema.ARCHIVE_BRANCH}")
     if r.returncode != 0:
         raise RuntimeError(
-            f"origin/{facts.ARCHIVE_BRANCH} 不可读："
+            f"origin/{schema.ARCHIVE_BRANCH} 不可读："
             f"{r.stderr.strip()[:200]}")
     out = {}
     for line in r.stdout.splitlines():
         meta, path = line.split("\t", 1)
         parts = meta.split()
         if (len(parts) >= 3 and parts[1] == "blob"
-                and path.startswith(facts.ARCHIVE_DIR + "/")
+                and path.startswith(schema.ARCHIVE_DIR + "/")
                 and path.endswith(".tsv")):
             out[path] = parts[2]
     return out
 
 
 def _stem_id(path):
-    stem = path[len(facts.ARCHIVE_DIR) + 1:-len(".tsv")]
+    stem = path[len(schema.ARCHIVE_DIR) + 1:-len(".tsv")]
     return int(stem) if stem.isdigit() else None
 
 
@@ -87,7 +87,7 @@ def load_archive_rows(clone, fetch=False, ids=None):
                     raise OSError("cat-file 输出截断")
                 data += chunk
             proc.stdout.read(1)
-            rows.extend(facts.parse_board(
+            rows.extend(schema.parse_board(
                 data.decode("utf-8", "surrogateescape")))
     finally:
         try:
@@ -109,7 +109,7 @@ def archive_row(clone, rid, fetch=False):
 def archive_batch_split(entries, archive_dir=None):
     """归档批 entries 按路径分流（ops#658）：归档副本落
     archive 分支，board 原件删除落 main。"""
-    prefix = (archive_dir or facts.ARCHIVE_DIR) + "/"
+    prefix = (archive_dir or schema.ARCHIVE_DIR) + "/"
     arch = [(p, c) for p, c in entries if p.startswith(prefix)]
     board = [(p, c) for p, c in entries if not p.startswith(prefix)]
     return arch, board

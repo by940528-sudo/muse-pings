@@ -2,7 +2,7 @@
 """board-archive 迁 archive 孤儿分支行为断言（ops#658）。
 
 断言钉行为：归档行自 archive 分支读（全集/子集/单行/id 集）、
-read_board_state archived_ids 走归档分支、boardhist 版本合并
+read_board_state archived_ids 走归档分支、schema 版本合并
 main 历史与 archive 分支且迁移版去重、worldio 归档子集默认
 读 origin/archive、clerk 归档写入按路径分流两分支。
 """
@@ -15,8 +15,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import archiveio
-import boardhist  # noqa: E402
-import facts  # noqa: E402
+import schema  # noqa: E402
 import worldio  # noqa: E402
 
 
@@ -62,7 +61,7 @@ class ArchiveBranchTest(unittest.TestCase):
 
     def _write(self, path, row):
         with open(os.path.join(self.root, path), "w") as f:
-            f.write(facts.dump_row(row))
+            f.write(schema.dump_row(row))
 
     def test_load_archive_rows_branch(self):
         rows = archiveio.load_archive_rows(self.root)
@@ -76,7 +75,7 @@ class ArchiveBranchTest(unittest.TestCase):
         self.assertEqual(archiveio.archived_ids_branch(self.root), {7, 8})
 
     def test_read_board_state_archived_ids(self):
-        state = facts.read_board_state(self.root)
+        state = schema.read_board_state(self.root)
         self.assertEqual([r["id"] for r in state["rows"]], [9])
         self.assertEqual(state["archived_ids"], {7, 8})
 
@@ -88,7 +87,7 @@ class ArchiveBranchTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             archiveio.archived_ids_branch(self.root)
         with self.assertRaises(RuntimeError):
-            facts.read_board_state(self.root)
+            schema.read_board_state(self.root)
 
     def test_worldio_archived_subset_default_ref(self):
         rows, deg = worldio.read_archived_board_git(
@@ -98,10 +97,10 @@ class ArchiveBranchTest(unittest.TestCase):
 
     def test_boardhist_versions_merge_and_dedupe(self):
         # 行 7 只在 archive 分支：版本一版
-        versions = boardhist.row_versions(self.root, 7)
+        versions = schema.row_versions(self.root, 7)
         self.assertEqual([r["id"] for _e, r in versions if r], [7])
         # 行 9 只在 main 活板
-        versions = boardhist.row_versions(self.root, 9)
+        versions = schema.row_versions(self.root, 9)
         self.assertEqual([r["state"] for _e, r in versions if r],
                          ["ready"])
 

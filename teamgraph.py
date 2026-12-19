@@ -30,10 +30,9 @@ import statistics
 
 import boardactivity
 import teamlib
+from rules.policy import (  # noqa: E402 阈值单点（ops#661）
+    BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC, READY_UNCLAIMED_SEC)
 
-READY_UNCLAIMED_SEC = 4 * 3600  # stuck「ready 无人认领」阈值（2026-12-11 裁定 4h）
-DISPATCH_CAP_SEC = 6 * 3600     # 派单悬置上限（ops#121 既定，与 team DISPATCH_CAP 同值）
-BLOCKER_IDLE_SEC = 3600         # stuck「blocker 静默卡人」阈值（ops#261 Phase 0）：被卡等待与 blocker 静默双超 1 小时才报，与 T1 同值
 
 
 def broadcast_updated(r):
@@ -523,7 +522,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     return out
 
 # ---------- stuck GitHub 侧判读（ops#613 R5：自呈现层 teamquery
-# 归位判据层；patrol 不再 import teamquery，src 前缀直引 teamlib
+# 归位判据层；patrol 不再 import render，src 前缀直引 teamlib
 # 单点。呈现层 stuck_result 只组装结果 dict 与格式化。） ----------
 
 

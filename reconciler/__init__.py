@@ -10,12 +10,12 @@ _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 _sys.path.insert(0, _ROOT)
 _sys.path.insert(0, _os.path.join(_ROOT, "clerk"))
 import bookkeep  # noqa: E402,F401
-import facts  # noqa: E402,F401
+import schema  # noqa: E402,F401
 import gh  # noqa: E402,F401
 import mech  # noqa: E402,F401
 import teamlib  # noqa: E402,F401
 from . import apply  # noqa: E402,F401
-from facts import (  # noqa: E402,F401
+from schema import (  # noqa: E402,F401
     MACHINE_RE, _MACHINE_TOKEN, SIGNER_RE, _SIGNER_PREFIX_RE,
     VERDICT_REST_RE, clean_body, find_command, has_command, REPO_ALIASES,
     _CROSS_REF_RE, _CROSS_BOARD_ROW_RE, _INLINE_CODE_RE, cross_ref_lint,

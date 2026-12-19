@@ -35,12 +35,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mech  # noqa: E402  板况派生（ops#212 之 3.1，纯函数）
-import facts  # noqa: E402
+import schema  # noqa: E402
 
 ROUND_LIMIT = 3
 DEFAULT_NARRATIVE = "现状见活板"
 
-HEAD_LINES = facts.HEAD_DECL_LINES  # 首部区判据单点 facts（ops#574）
+HEAD_LINES = schema.HEAD_DECL_LINES  # 首部区判据单点 facts（ops#574）
 
 
 class AmbiguousStatusBlock(ValueError):
@@ -49,7 +49,7 @@ class AmbiguousStatusBlock(ValueError):
 
 def head_lines(body, limit=HEAD_LINES):
     """正文首部区非空行 -> [(原行号, 行文本)]（单点转调 facts）。"""
-    return facts.head_decl_lines(body, limit)
+    return schema.head_decl_lines(body, limit)
 
 
 def is_header_line(line):
@@ -57,7 +57,7 @@ def is_header_line(line):
     这些行之后；普通正文行之后出现的 > 引用不认作状态块。"""
     s = (line or "").strip()
     return bool(re.search(r"(?:^|[｜|])\s*(?:代次|执行人|审查者|验收人|单)\s*[:：]", s)
-                or facts.parse_block_line(s) is not None)
+                or schema.parse_block_line(s) is not None)
 
 
 _LEDGER_RE = re.compile(
@@ -68,7 +68,7 @@ _LEDGER_RE = re.compile(
 def rounds_of(row):
     """审查行 meta.rounds -> int（缺失/坏值按 0，旧行无此键不误报）。"""
     try:
-        return max(0, int(facts.parse_meta(row.get("meta", ""))
+        return max(0, int(schema.parse_meta(row.get("meta", ""))
                           .get("rounds") or 0))
     except (TypeError, ValueError):
         return 0
@@ -127,7 +127,7 @@ def parse_status_block(body):
     正文深处或普通正文后的 > 引用不误认。"""
     found = None
     for pos, (i, line) in enumerate(head_lines(body)):
-        cur = facts.parse_block_line(line)
+        cur = schema.parse_block_line(line)
         if cur is not None:
             if found is not None:
                 raise AmbiguousStatusBlock(

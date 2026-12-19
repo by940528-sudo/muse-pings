@@ -42,7 +42,7 @@ from urllib.parse import unquote
 from datetime import datetime, timezone
 
 import teamlib  # noqa: E402 degraded 判据唯一正本（纯函数，无 IO）
-from facts import MERGE_AUDIT_EPOCH, parse_time  # noqa: E402,F401 事实层单点（R2）
+from schema import MERGE_AUDIT_EPOCH, parse_time  # noqa: E402,F401 事实层单点（R2）
 from rules.close import close_rule, contract_version  # noqa: E402,F401 关单单函数（ops#639）
 from rules.lease import lease_verdict  # noqa: E402 租约单函数（ops#655）
 from rules.reviewhold import suspended_review_signal  # noqa: E402,F401 挂起续审判据单点（板行 4767）
@@ -206,7 +206,7 @@ def rework_done_signal(pr, verdict):
     当前头 changes verdict 之后、作者本人留带返工完成标记的
     评论且头未变（verdict 绑当前头由 current_verdict 保证，
     本函数只核信号面）。标记判读唯一入口
-    facts.parse_rework_done（标记集与文员返工交件门共用），
+    schema.parse_rework_done（标记集与文员返工交件门共用），
     事实面 rework_done [{by, at}] 由 worldio/gh.entity 同批评论
     补取。成立返回最早一条合格信号 entry（排队时刻以它计、
     作者重复回执不刷新义务），否则 None：非作者回执、回执

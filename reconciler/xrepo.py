@@ -13,7 +13,7 @@ import inbox  # noqa: E402
 import bookkeep  # noqa: E402
 import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
-from facts import (  # noqa: E402
+from schema import (  # noqa: E402
     find_command, parse_machine_line, parse_signer, parse_verdict,
 )
 from rules.predicates import (  # noqa: E402 判据单点

@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""facts — 事实层（ops#610 R2）：板面/world/GitHub 事实的唯一读法与形状。
+"""schema — 事实层唯一模块（工具重构二轮终稿第 7 条，ops#661）。
 
-分层（muse-ops spec/参考层/工具重构-分层与判据单点清单.md）：传输(0) -> 事实(1) ->判据(2) -> 呈现(3) -> 命令(4)，下层不依赖上层。本模块只装事实解析与形状定义：板行/
-meta/戳/ref 解析与序列化、仓注册表、成员与身份识别、首部声明解析、新鲜度三元组与快照标识形状、git fetch显式 refspec、板面只读快照读法（read_board_state）。判据（义务/租约/配额/
-评审适格等）在 teamlib/derive，呈现与判据共用本层形状，不各写一份解析。事实层模块（worldio/gh.entity/boardsnap/boardhist/clerk/gh.source/clerk/bookkeep/clerk/gh.xrepo）只依赖本层与传输层，不再上行 import teamlib。
+行/meta/戳/ref/仓注册表/枚举的唯一解析与序列化，
+查询只读快照进入路径（board_snapshot），板 git
+历史只读层。旧模块同批删除、无兼容层。
+分层：传输(0) -> 事实/schema(1) -> 判据/rules(2) -> 呈现/render(3)
+-> 命令(4)，下层不依赖上层。本模块只装事实解析与形状定义，
+判据在 teamlib/derive/rules，呈现与判据共用本层形状。
 
-板行列：id owner state blocked_by lease_until gen ref title updated kind src due holder meta branch next wo（旧行缺列视
-为空）。 ref 统一为 <仓短名>#<号>，存量旧式读入时规范化。"""
+板行列：id owner state blocked_by lease_until gen ref title updated
+kind src due holder meta branch next wo（旧行缺列视为空）。
+ref 统一为 <仓短名>#<号>，存量旧式读入时规范化。
+"""
+import atexit
+import select
 import calendar
 import os
 import re
@@ -30,10 +37,12 @@ MEMBER_SHAPE = r"bai\d+"
 
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
-# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队共用 GitHub 账号，login 分不出成员，禁止回退 login 冒充身份。识别
-# 顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 明示板行号反查 板行 owner -> 未知（空值）。worldio/gh.entity/team/clerk 共用；
-# 反查面恒为活板＋归档行并集（identity_rows，板行 4682 裁定： 审查行合入后归档是必然时序，只查活板必误判无署名 verdict）。
-# 板行号反查只认两类提及（板行 4717 裁定/4725 实施，实证 pings#209）：本 PR 审查行（kind=review 且 ref=本 PR），或署名语境板行（identity_candidates 的 signature 标记）；引用裁定/实施/他行不作身份线索——无署名 verdict 首引他人裁定行曾误认其 owner 为 approver。判据只此一处，各调用面传 pr_ref 共用，不各写一份。
+# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队共用 GitHub 账号，login 分不出成员，
+# 禁止回退 login 冒充身份。顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 板行号反查 owner ->
+# 未知（空值）。worldio/gh.entity/team/clerk 共用；反查面恒为活板＋归档行并集（identity_rows，
+# 板行 4682：审查行合入后归档是必然时序）。板行号反查只认两类提及（板行 4717 裁定/4725实施，实证 pings#209）：本 PR 审查行（kind=review 且 ref=本 PR），或署名语境板行
+# （identity_candidates 的 signature 标记）；引用裁定/实施/他行（「按…板行 N 裁定」「见板行 N」）
+# 不作身份线索——无署名 verdict 首引他人裁定行曾误认其 owner 为 approver，大件下更可能误凑第二审。判据只此一处，各调用面传 pr_ref 共用，不各写一份。
 _AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
 _AGENT_LINE_RE = re.compile(r"^Agent:[ \t]*(" + MEMBER_SHAPE + r")[ \t]*$", re.M)
 _BOARD_ROW_RE = re.compile(r"板行\s*[:：#]?\s*(\d+)")
@@ -384,10 +393,10 @@ def normalize_ref(ref):
     pr = parse_ref(ref)
     return f"{pr[0]}#{pr[1]}" if pr else (ref or "")
 
-# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ---------- PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
-# 锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、 clerk gh.linked_issue_numbers（机械关单同仓口径）、
-# reconciler 轮次账落点、bookkeep 首部区判据共用本节，不许各写 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
-# 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删 （ops#305），扩认的只是锚定声明，不是顺带提及。
+# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ----------
+# PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、
+# clerk gh.source.linked_issue_numbers（机械关单同仓口径）、reconciler 轮次账落点、bookkeep 首部区判据共用本节，不许各写
+# 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删 （ops#305），扩认的只是锚定声明，不是顺带提及。
 HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声明所在）
 
 _HEAD_SINGLE_RE = re.compile( r"(?:^|[｜|])\s*单\s*[:：]\s*"
@@ -691,8 +700,7 @@ def read_board_state(clone):
 
 
 def parse_time(v):
-    """epoch 数 / ISO8601 -> epoch 秒；不可解析 -> None（时刻事实
-    解析单点，R2 自 derive 下沉：gh.xrepo 事实收集与 derive 判据共用）。"""
+    """epoch 数 / ISO8601 -> epoch 秒；不可解析 -> None（时刻事实解析单点，R2 自 derive 下沉：gh.xrepo 事实收集与 derive 判据共用）。"""
     if v is None:
         return None
     if isinstance(v, (int, float)):
@@ -708,7 +716,7 @@ def parse_time(v):
     return dt.timestamp()
 
 
-# 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才 补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
+# 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
 # （gh.xrepo）与判据（derive）共用同一时刻，定义只此一处（R2）。
 MERGE_AUDIT_EPOCH = 1797344640
 
@@ -716,10 +724,8 @@ MERGE_AUDIT_EPOCH = 1797344640
 # ---------- 戳尾 REST 打点行形状（ops#437） ----------
 
 def format_rest_delta(delta):
-    """分桶增量 dict -> 戳行值：逗号分隔「<桶>=<数>」按桶序，
-    member| 前缀省略（成员戳默认身份）；零增量写 none，与旧戳
-    缺行（未报）区分。桶键不含逗号/等号（gh.transport 归一
-    保证），可无歧义回读。"""
+    """分桶增量 dict -> 戳行值：逗号分隔「<桶>=<数>」按桶序， member| 前缀省略（成员戳默认身份）；零增量写 none，与旧戳缺行（未报）区分。桶键不含逗号/等号（gh.transport 归
+    一保证），可无歧义回读。"""
     items = []
     for k in sorted(delta or {}):
         v = int(delta[k])
@@ -889,7 +895,7 @@ def parse_machine_line(body, members=None):
     裁定实证）。窗口改认首部至首个标题：只计非空、非状态块行，
     上限 MACHINE_LINE_WINDOW 行，空行与状态块不占窗；标题后正文
     提及仍不认，防后文随口提及的字段被误取（与
-    gh.linked_issue_numbers 的保守口径分工不同：那边是机械
+    gh.source.linked_issue_numbers 的保守口径分工不同：那边是机械
     关单的关联判据，仍只认首行）。逐行剥引用前缀后拼接查找，
     字段可跨行分布。
     状态块行不参与查找（B1，ops#83）：文员自己维护的 M11 状态块
@@ -1015,3 +1021,446 @@ def parse_block_line(line):
             extra = (extra[:m2.start()] + extra[m2.end():]).strip(" ｜|")
     return {"narrative": m.group("narrative").strip(), "ids": ids,
             "used": used, "extra": extra}
+
+
+# ---- 只读快照----
+
+
+
+
+def snapshot_clone_dir():
+    return default_clone_dir()
+
+
+def _stamp_from_raw(epoch, raw):
+    """read_board_state 的 (epoch, raw 字符串 dict) -> parse_stamp
+    同形状 dict（eligible/quota_numbers 的输入口径）。"""
+    def _int(v):
+        try:
+            return int(str(v).strip())
+        except (TypeError, ValueError):
+            return None
+
+    reset_at = None
+    rv = (raw or {}).get("reset_at")
+    if rv and rv != "unknown":
+        try:
+            reset_at = int(datetime.strptime(
+                rv, "%Y-%m-%d %H:%M JST").replace(
+                    tzinfo=JST).timestamp())
+        except ValueError:
+            reset_at = None
+    return {"epoch": epoch, "used_pct": _int((raw or {}).get("used_pct")),
+            "quota_rem": _int((raw or {}).get("quota_rem")),
+            "reset_at": reset_at,
+            "team_ver": (raw or {}).get("team_ver"),
+            "brief_ver": (raw or {}).get("brief_ver"),
+            "round_gap": (raw or {}).get("round_gap"),
+            "raw": raw or {}}
+
+
+def board_snapshot():
+    """当前板只读快照 dict：
+    rows（活板行）、archived_rows（归档行，带 archived=True）、
+    all_rows、stamps（schema 形状 {代号: parsed}）、stamp_epochs、
+    stamp_meta、archived_ids、bad_files、members（现算人员集合）。"""
+    clone = snapshot_clone_dir()
+    state = read_board_state(clone)
+    rows = state["rows"]
+    stamp_epochs = state["stamps"]
+    stamp_meta = state["stamp_meta"]
+    import archiveio
+    arch = archiveio.load_archive_rows(clone)
+    for r in arch:
+        r["archived"] = True
+    archived_ids = set(state["archived_ids"]) | {r["id"] for r in arch}
+    stamps = {who: _stamp_from_raw(ep, stamp_meta.get(who, {}))
+              for who, ep in stamp_epochs.items()}
+    all_rows = list(rows) + arch
+    return {
+        "rows": rows,
+        "archived_rows": arch,
+        "all_rows": all_rows,
+        "stamps": stamps,
+        "stamp_epochs": stamp_epochs,
+        "stamp_meta": stamp_meta,
+        "archived_ids": archived_ids,
+        "bad_files": list(state["bad_files"]),
+        "members": derive_members(all_rows, stamps.keys()),
+    }
+
+
+# ---- 板 git 历史----
+
+
+
+
+def _hist_git(clone, *args, timeout=120):
+    try:
+        r = subprocess.run(["git", "-C", clone] + list(args),
+                           capture_output=True, text=True,
+                           timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise TimeoutError("schema git 超时（预算耗尽）")
+    if r.returncode != 0:
+        return ""
+    return r.stdout
+
+
+class _Batch:
+    """常驻 git cat-file --batch 读 blob：一进程问答，免去逐次
+    git show 的固定调用税（全量提取 85 秒里 96% 耗在那上面）。
+    失败语义与 _git 一致：读不到返回 ""；进程异常退出则重开
+    重试一次，再失败返回 ""。"""
+
+    def __init__(self, clone):
+        self.clone = clone
+        self.proc = None
+        self.buf = b""
+
+    def _open(self):
+        self._shut()
+        self.proc = subprocess.Popen(
+            ["git", "-C", self.clone, "cat-file", "--batch"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
+        self.buf = b""
+
+    def _shut(self):
+        if self.proc is not None:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(timeout=5)
+            except Exception:
+                try:
+                    self.proc.kill()
+                except Exception:
+                    pass
+            self.proc = None
+
+    def _fill(self, deadline):
+        """select 等 cat-file 输出（deadline 强制，ops#666 返工）：
+        到期抛 TimeoutError 不无限阻塞；EOF 抛 OSError。"""
+        if deadline is not None:
+            rem = deadline - time.monotonic()
+            if rem <= 0 or not select.select(
+                    [self.proc.stdout], [], [], rem)[0]:
+                raise TimeoutError("schema 预算耗尽")
+        chunk = os.read(self.proc.stdout.fileno(), 65536)
+        if not chunk:
+            raise OSError("cat-file 输出截断")
+        self.buf += chunk
+
+    def _readline(self, deadline):
+        while b"\n" not in self.buf:
+            self._fill(deadline)
+        line, self.buf = self.buf.split(b"\n", 1)
+        return line.decode("utf-8", "replace")
+
+    def _read_exact(self, size, deadline):
+        while len(self.buf) < size:
+            self._fill(deadline)
+        data, self.buf = self.buf[:size], self.buf[size:]
+        return data
+
+    def read(self, spec, deadline=None):
+        """spec＝'<sha>:<path>'；不存在/失败返回 ""。deadline 到期
+        抛 TimeoutError 并关进程防半截问答串话（不重试冒充）。"""
+        for _try in range(2):
+            try:
+                if self.proc is None or self.proc.poll() is not None:
+                    self._open()
+                self.proc.stdin.write((spec + "\n").encode("utf-8"))
+                self.proc.stdin.flush()
+                header = self._readline(deadline)
+                if not header or header.endswith(" missing"):
+                    return ""
+                size = int(header.split(" ")[2])
+                data = self._read_exact(size, deadline)
+                self._read_exact(1, deadline)  # 内容尾部的 LF
+                return data.decode("utf-8", "surrogateescape")
+            except TimeoutError:
+                self._shut()
+                raise
+            except (OSError, ValueError, IndexError):
+                self._shut()
+        return ""
+
+_batches = {}
+
+
+def _read_blob(clone, spec, deadline=None):
+    batch = _batches.get(clone)
+    if batch is None:
+        batch = _batches[clone] = _Batch(clone)
+    return batch.read(spec, deadline=deadline)
+
+
+@atexit.register
+def _shut_batches():
+    for batch in _batches.values():
+        batch._shut()
+
+
+def _row_at(clone, sha, rid, deadline=None):
+    """某提交时该行的内容（先活板路径后归档路径）；不存在返回 None。"""
+    for path in (f"board/{rid}.tsv", f"board-archive/{rid}.tsv"):
+        text = _read_blob(clone, f"{sha}:{path}", deadline=deadline)
+        if text:
+            rows = parse_board(text)
+            if rows:
+                return rows[0]
+    return None
+
+
+def row_versions(clone, rid, deadline=None):
+    """该行全部版本 [(epoch, row|None)]，时刻升序。None＝该提交后
+    文件不存在（删除点；归档是移动，删除点后通常紧跟归档版本）。
+    deadline 为 time.monotonic() 时刻（板行 3832 本地段预算）：
+    git log 超时按剩余预算截断，逐版本读 blob 前核到期，
+    到期抛 TimeoutError 不返回半截版本序列冒充完整。"""
+    timeout = 120
+    if deadline is not None:
+        rem = deadline - time.monotonic()
+        if rem <= 0:
+            raise TimeoutError("schema 预算耗尽")
+        timeout = min(120, rem)
+    # 版本源两路：main 历史（活板期＋迁移前归档期路径）与
+    # archive 孤儿分支历史（迁移后归档期，ops#658）。两路按
+    # 时刻合并；迁移首版与迁移前末版内容相同，去连续重复版，
+    # show/chain 呈现与迁移前逐例一致。
+    seen_sha = set()
+    entries = []
+    for ref in ("HEAD", "origin/main",
+                f"origin/{ARCHIVE_BRANCH}"):
+        out = _hist_git(clone, "log", "--reverse",
+                   "--format=%H %ct", ref, "--",
+                   f"board/{rid}.tsv",
+                   f"board-archive/{rid}.tsv", timeout=timeout)
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) != 2 or parts[0] in seen_sha:
+                continue
+            seen_sha.add(parts[0])
+            entries.append((int(parts[1]), parts[0]))
+    entries.sort()
+    versions = []
+    for epoch, sha in entries:
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError("schema 预算耗尽")
+        row = _row_at(clone, sha, rid)
+        if versions and row is not None \
+                and versions[-1][1] == row:
+            continue
+        versions.append((epoch, row))
+    return versions
+
+
+def transitions(versions):
+    """版本序列 -> 转移序列：每项 {epoch, gen, state, owner,
+    lease_until, dispatched（set/cleared/None）, changed（变化字段名）,
+    present}。首个版本 changed 记为 ["created"]（或归档首现）。"""
+    out = []
+    prev = None
+    for epoch, row in versions:
+        if row is None:
+            if prev is not None:
+                out.append({"epoch": epoch, "gen": prev.get("gen"),
+                            "state": prev.get("state"),
+                            "owner": prev.get("owner"),
+                            "lease_until": prev.get("lease_until"),
+                            "dispatched": None, "changed": ["deleted"],
+                            "present": False})
+            prev = None
+            continue
+        meta = parse_meta(row.get("meta") or "")
+        disp = "set" if meta.get("dispatched") else None
+        if prev is None:
+            changed = ["created"]
+        else:
+            changed = [k for k in ("state", "owner", "gen", "lease_until",
+                                   "blocked_by", "kind", "ref", "title")
+                       if row.get(k) != prev.get(k)]
+            pmeta = parse_meta(prev.get("meta") or "")
+            if bool(pmeta.get("dispatched")) != bool(meta.get("dispatched")):
+                disp = "set" if meta.get("dispatched") else "cleared"
+                changed.append("dispatched")
+            elif meta.get("dispatched") and \
+                    meta.get("dispatched") != pmeta.get("dispatched"):
+                disp = "set"
+                changed.append("dispatched")
+        out.append({"epoch": epoch, "gen": row.get("gen"),
+                    "state": row.get("state"), "owner": row.get("owner"),
+                    "lease_until": row.get("lease_until"),
+                    "dispatched": disp, "changed": changed,
+                    "present": True})
+        prev = row
+    return out
+
+
+def entered_at(versions):
+    """当前 (state, owner) 组合的进入时刻（版本时间）：从最新版本
+    往回走，组合不变则继续，变了即停，取该段最早版本的时刻。
+    无版本或最新版本不存在（行已删）返回 None。"""
+    if not versions:
+        return None
+    latest = versions[-1][1]
+    if latest is None:
+        return None
+    combo = (latest.get("state"), latest.get("owner"))
+    since = versions[-1][0]
+    for epoch, row in reversed(versions[:-1]):
+        if row is None or (row.get("state"), row.get("owner")) != combo:
+            break
+        since = epoch
+    return since
+
+
+FAST_TIMEOUT_SEC = 120  # 无 deadline 时单行上限（旧路 _git 120s 同口径）
+
+
+def _log_lines(proc, deadline):
+    """git log stdout 逐行（select 强制 deadline，ops#666 返工）：
+    git 阻塞无输出时到期抛 TimeoutError，不靠逐行核时。"""
+    buf = b""
+    while True:
+        if b"\n" in buf:
+            line, buf = buf.split(b"\n", 1)
+            yield line.decode("utf-8", "replace")
+            continue
+        rem = deadline - time.monotonic()
+        if rem <= 0 or not select.select(
+                [proc.stdout], [], [], rem)[0]:
+            raise TimeoutError("schema 预算耗尽")
+        chunk = os.read(proc.stdout.fileno(), 65536)
+        if not chunk:
+            if buf:
+                yield buf.decode("utf-8", "replace")
+            return
+        buf += chunk
+
+
+def entered_at_fast(clone, rid, deadline=None):
+    """entered_at 等价快路（ops#666）：git log 最新往回流式走，
+    (state, owner) 组合变化/删除点即停并终止 git，不再逐行
+    --reverse 全史扫描＋逐版本读 blob（实测全史路每行约
+    2.5s 与版本数无关，12 行即耗尽 ages 预算；快路只扫到
+    组合段边界，近期行近乎零成本）。结果与
+    entered_at(row_versions(...)) 逐行一致：最新版本不存在
+    （删除点）或无版本返回 None。deadline 强制：git log 与
+    cat-file 两处阻塞读均 select 等待、到期抛 TimeoutError
+    不返回半截；无 deadline 时以 FAST_TIMEOUT_SEC 为上限，
+    ages_for 不失去旧路 120s 封顶。"""
+    if deadline is None:
+        deadline = time.monotonic() + FAST_TIMEOUT_SEC
+    if time.monotonic() >= deadline:
+        raise TimeoutError("schema 预算耗尽")
+    proc = subprocess.Popen(
+        ["git", "-C", clone, "log", "--format=%H %ct", "--",
+         f"board/{rid}.tsv", f"board-archive/{rid}.tsv"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+    try:
+        combo = since = None
+        for line in _log_lines(proc, deadline):
+            parts = line.split()
+            if len(parts) != 2:
+                continue
+            sha, epoch = parts[0], int(parts[1])
+            row = _row_at(clone, sha, rid, deadline=deadline)
+            if combo is None:
+                if row is None:
+                    return None
+                combo = (row.get("state"), row.get("owner"))
+                since = epoch
+                continue
+            if row is None or \
+                    (row.get("state"), row.get("owner")) != combo:
+                break
+            since = epoch
+        return since
+    finally:
+        try:
+            proc.stdout.close()
+        except Exception:
+            pass
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+
+def ages_for(clone, rids):
+    """批量取版本进入时刻 {rid: epoch|None}（load/stuck 的年龄源）。
+    只对需要年龄的行调用（在办/池 ready），不全板走。逐行
+    entered_at_fast 最新往回流式走（ops#666：实测 12 行
+    全史路约 38s、快路约 5.5s；单次批量 git log --name-only
+    反更慢约 11.6s、并行撞共享 cat-file 与 CPU，均不用），
+    与全史路结果一致。"""
+    return {rid: entered_at_fast(clone, rid) for rid in rids}
+
+
+def ages_for_budget(clone, rids, deadline):
+    """带预算的 ages_for（板行 3832 首审必改 2）：deadline 为
+    time.monotonic() 时刻。返回 (ages, unfinished)：预算内算完
+    的行 ages 为进入时刻（无版本 None），未算完的行 ages 为
+    None 且列入 unfinished，调用方标 unknown 不当干净。"""
+    ages, unfinished = {}, []
+    for rid in rids:
+        if unfinished or time.monotonic() >= deadline:
+            ages[rid] = None
+            unfinished.append(rid)
+            continue
+        try:
+            ages[rid] = entered_at_fast(clone, rid,
+                                        deadline=deadline)
+        except TimeoutError:
+            ages[rid] = None
+            unfinished.append(rid)
+    return ages, unfinished
+
+
+def board_commits(clone):
+    """全量走一遍板历史：生成 (epoch, sha, [(status, path), ...])，
+    时刻升序。status 为 git name-status 的首字母（A/M/D/R/C）。
+    stats_extract 的唯一历史入口（设计稿第 5 步）。"""
+    # main 历史＋archive 分支历史合并（ops#658）：归档事件迁移
+    # 后落在 archive 分支，统计口径不变。按时刻排序输出。
+    commits = []
+    seen_sha = set()
+    for ref in ("HEAD", "origin/main",
+                f"origin/{ARCHIVE_BRANCH}"):
+        out = _hist_git(clone, "log", "--reverse",
+                   "--format=COMMIT %H %ct", "--name-status",
+                   ref, "--", "board", "board-archive")
+        cur = None
+        for line in out.splitlines():
+            if line.startswith("COMMIT "):
+                if cur is not None:
+                    commits.append(cur)
+                _c, sha, epoch = line.split()
+                cur = (int(epoch), sha, [])
+            elif line.strip() and cur is not None:
+                parts = line.split("\t")
+                status = parts[0][:1]
+                path = parts[-1]
+                if (path.startswith("board/") or
+                        path.startswith("board-archive/")) \
+                        and path.endswith(".tsv"):
+                    cur[2].append((status, path))
+        if cur is not None:
+            commits.append(cur)
+    commits.sort(key=lambda c: c[0])
+    for epoch, sha, changes in commits:
+        if sha in seen_sha:
+            continue
+        seen_sha.add(sha)
+        yield epoch, sha, changes
+
+
+def file_row_at(clone, sha, path):
+    """某提交时某路径的行内容；不存在/解析不出返回 None。"""
+    text = _read_blob(clone, f"{sha}:{path}")
+    if not text:
+        return None
+    rows = parse_board(text)
+    return rows[0] if rows else None

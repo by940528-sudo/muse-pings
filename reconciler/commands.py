@@ -15,13 +15,14 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
-from facts import has_command  # noqa: E402
+from schema import has_command  # noqa: E402
+from rules import policy  # noqa: E402 阈值单点（ops#661）
 from rules.command import (  # noqa: E402 共用 guard 单点
     command_from_comment, guard_command,
 )
 from rules.predicates import (  # noqa: E402
     PREFIX, jst, fmt_duration, _handoff_srcs, _with_cmd_src,
-    SLASH_SCAN_WINDOW_SEC, _comment_epoch,
+    _comment_epoch,
 )
 from .close import _close_command_actions  # noqa: E402
 from .common import needs_human, noop  # noqa: E402
@@ -304,7 +305,7 @@ def reconcile_slash_scan(ev, rows, now, stamps=None):
                 if not cmds:
                     continue
                 ts = _comment_epoch(c)
-                if ts is None or not (now - SLASH_SCAN_WINDOW_SEC
+                if ts is None or not (now - policy.SLASH_SCAN_WINDOW_SEC
                                       <= ts <= now + 300):
                     continue
                 if c.get("author_login") == "github-actions[bot]" \

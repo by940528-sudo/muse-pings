@@ -9,8 +9,9 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
+from rules import policy  # noqa: E402 阈值单点（ops#661）
 from rules.predicates import (  # noqa: E402 判据单点
-    jst, _members, _epoch, parse_ask_row, SCAN_CYCLE_SEC, _silence_ask_row, _silence_esc_row, SILENCE_REF, _silence_threshold, TRANSFER_DIR, TRANSFER_TTL_SEC, TRANSFER_KEEP, parse_transfer_name,
+    jst, _members, _epoch, parse_ask_row, _silence_ask_row, _silence_esc_row, SILENCE_REF, _silence_threshold, TRANSFER_DIR, TRANSFER_KEEP, parse_transfer_name,
 )
 from rules.lease import lease_verdict  # noqa: E402 租约判读单函数
 from .common import (  # noqa: E402
@@ -119,7 +120,7 @@ def reconcile_silence(rows, now, stamps):
         ask = _silence_ask_row(mine)
         if ask is not None:
             asked_at = _epoch(ask["updated"])
-            if now - asked_at >= 2 * SCAN_CYCLE_SEC:
+            if now - asked_at >= 2 * policy.SCAN_CYCLE_SEC:
                 esc = _silence_esc_row(live, name)
                 if esc is not None:
                     actions.append(noop(
@@ -147,7 +148,7 @@ def reconcile_silence(rows, now, stamps):
             actions.append(noop(
                 f"L1 静默等待：{name} 已于 {jst(asked_at)} 被 /ask（行 #{ask['id']}），"
                 f"未满两轮（已问 {(now - asked_at) // 60} 分钟 <60 分钟），"
-                f"本轮不重复 /ask；下轮判读 {jst(asked_at + 2 * SCAN_CYCLE_SEC)}"
+                f"本轮不重复 /ask；下轮判读 {jst(asked_at + 2 * policy.SCAN_CYCLE_SEC)}"
                 f"（届时仍无应答则升级）"))
             continue
         actions.append({
@@ -457,7 +458,7 @@ def reconcile_reap(rows, now, stamps=None, branch_pushed=None,
     不在面内记 unknown）。
     """
     t = now
-    T1 = teamlib.T1_SEC
+    T1 = policy.T1_SEC
     rows = [dict(r) for r in rows]
     by_id = {r["id"]: r for r in rows}
     branch_pushed = branch_pushed or {}
@@ -556,7 +557,7 @@ def reconcile_transfer_cleanup(files, now):
                 f"{'future' if info else 'badname'}:{name}",
                 title=f"[问] transfer/{name} {why}，请改名或自删"))
             continue
-        expires = info["placed"] + TRANSFER_TTL_SEC
+        expires = info["placed"] + policy.TRANSFER_TTL_SEC
         if now >= expires:
             actions.append({
                 "kind": "transfer-expired",

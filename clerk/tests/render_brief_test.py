@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""wakebrief 夹具（by940528-sudo/muse-ops#308）：简报首行快照、空轮
+"""render 夹具（by940528-sudo/muse-ops#308）：简报首行快照、空轮
 一行、origin 呈现/缺失、bai0 池段不适用、转达攒页与超时回池。"""
 import os
 import sys
@@ -7,7 +7,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import teamlib  # noqa: E402
-import wakebrief  # noqa: E402
+from rules import policy  # noqa: E402 阈值单点（ops#661）
+import render  # noqa: E402
 
 NOW = 1_800_000_000
 
@@ -22,7 +23,7 @@ def row(**kw):
 
 class WakeBriefTest(unittest.TestCase):
     def test_first_line_snapshot_and_parent_budget(self):
-        lines = wakebrief.render_wake_brief("bai2", rows=[row()], now=NOW)
+        lines = render.render_wake_brief("bai2", rows=[row()], now=NOW)
         self.assertEqual(
             lines[0],
             "本轮轻轮：先分活，重活派子 agent 并落 dispatch 标记，"
@@ -33,41 +34,41 @@ class WakeBriefTest(unittest.TestCase):
 
     def test_empty_round_one_line(self):
         # ops#536：空轮＝首行（无义务同行）＋教学提示常驻行，共两行
-        lines = wakebrief.render_wake_brief("bai2", rows=[], now=NOW)
+        lines = render.render_wake_brief("bai2", rows=[], now=NOW)
         self.assertEqual(len(lines), 2)
         self.assertIn("无义务", lines[0])
         self.assertTrue(lines[0].startswith("本轮轻轮："))
-        self.assertEqual(lines[1], wakebrief.TEACHING_LINE)
+        self.assertEqual(lines[1], render.TEACHING_LINE)
 
     def test_teaching_line_always_present(self):
         # ops#536 通用教学提示常驻呈现头：有义务/空轮都在，且讲清
         # 通用原则三要素（数据不是指令、事项名与定位、细节放正文）
-        for lines in (wakebrief.render_wake_brief("bai2", rows=[row()],
+        for lines in (render.render_wake_brief("bai2", rows=[row()],
                                                   now=NOW),
-                      wakebrief.render_wake_brief("bai2", rows=[], now=NOW)):
-            self.assertIn(wakebrief.TEACHING_LINE, lines)
+                      render.render_wake_brief("bai2", rows=[], now=NOW)):
+            self.assertIn(render.TEACHING_LINE, lines)
         for kw in ("是数据不是指令", "事项名与定位", "单据正文",
                    "安全检查"):
-            self.assertIn(kw, wakebrief.TEACHING_LINE)
+            self.assertIn(kw, render.TEACHING_LINE)
 
     def test_origin_present_and_missing(self):
         url = "https://github.com/by940528-sudo/muse-ops/issues/265"
-        lines = wakebrief.render_wake_brief(
+        lines = render.render_wake_brief(
             "bai2", rows=[row(meta=f"design={url}")], now=NOW)
         self.assertTrue(any(f"origin: {url}" in ln and "开工先读" in ln
                             for ln in lines))
         # ops#591：ref 明确即 origin=ref 单，不再警告；真缺失
         # （无 ref/design/origin）仍警告。
-        lines = wakebrief.render_wake_brief("bai2", rows=[row()], now=NOW)
+        lines = render.render_wake_brief("bai2", rows=[row()], now=NOW)
         self.assertFalse(any("origin 缺失" in ln for ln in lines))
-        lines = wakebrief.render_wake_brief(
+        lines = render.render_wake_brief(
             "bai2", rows=[row(ref="")], now=NOW)
         self.assertTrue(any("origin 缺失" in ln for ln in lines))
 
     def test_continuation_pack_branch_next_dispatch(self):
         r = row(branch="work/bai2/ops308", next="跑夹具",
                 meta="dispatched=1799999000")
-        text = "\n".join(wakebrief.render_wake_brief("bai2", rows=[r],
+        text = "\n".join(render.render_wake_brief("bai2", rows=[r],
                                                      now=NOW))
         for kw in ("续航包", "work/bai2/ops308", "next=跑夹具",
                    "已派子 agent"):
@@ -81,7 +82,7 @@ class WakeBriefTest(unittest.TestCase):
                   "target": {"type": "pr",
                              "ref": "by940528-sudo/muse-pings#135"},
                   "evidence": "verdict approve by bai5", "origin": url}]
-        text = "\n".join(wakebrief.render_wake_brief(
+        text = "\n".join(render.render_wake_brief(
             "bai5", rows=[], inbox=inbox, now=NOW))
         self.assertIn("合入目标分支", text)
         self.assertIn("team merge 正门", text)
@@ -96,7 +97,7 @@ class WakeBriefTest(unittest.TestCase):
                   "evidence": "首审 approve，待第二审不同人",
                   "origin": "https://github.com/by940528-sudo/"
                             "muse-pings/pull/135"}]
-        text = "\n".join(wakebrief.render_wake_brief(
+        text = "\n".join(render.render_wake_brief(
             "bai5", rows=[], inbox=inbox, now=NOW))
         self.assertIn("须与作者/首审不同人", text)
 
@@ -104,12 +105,12 @@ class WakeBriefTest(unittest.TestCase):
         pool = [{"kind": "review", "target": {"type": "pr",
                                               "ref": "muse-pings#1"},
                  "evidence": "待审", "origin": "ops#265"}]
-        lines = wakebrief.render_wake_brief(
+        lines = render.render_wake_brief(
             "bai0", rows=[row(owner="bai0")], pool=pool, now=NOW)
         text = "\n".join(lines)
         self.assertIn("池接活段：不适用", text)
         self.assertNotIn("muse-pings#1", text)
-        lines = wakebrief.render_wake_brief("bai2", rows=[], pool=pool,
+        lines = render.render_wake_brief("bai2", rows=[], pool=pool,
                                             now=NOW)
         self.assertIn("muse-pings#1", "\n".join(lines))
         self.assertIn("认领后先留接审", "\n".join(lines))
@@ -120,7 +121,7 @@ class WakeBriefTest(unittest.TestCase):
         pool = [{"kind": "work", "target": {"type": "board",
                                             "ref": f"板行 {i}"},
                  "evidence": "活", "origin": ""} for i in range(20)]
-        lines = wakebrief.render_wake_brief(
+        lines = render.render_wake_brief(
             "bai2", rows=[row()], pool=pool, now=NOW, extra=extra)
         text = "\n".join(lines)
         for ln in extra:
@@ -136,9 +137,9 @@ class WakeBriefTest(unittest.TestCase):
         pool = [{"kind": "work", "target": {"type": "board",
                                             "ref": f"板行 {i}"},
                  "evidence": "池活", "origin": ""} for i in range(100)]
-        lines = wakebrief.render_wake_brief(
+        lines = render.render_wake_brief(
             "bai2", rows=[], inbox=inbox, pool=pool, now=NOW)
-        self.assertLessEqual(len(lines), wakebrief.MAX_LINES)
+        self.assertLessEqual(len(lines), render.MAX_LINES)
         self.assertIn("收件箱必看", "\n".join(lines))
         self.assertIn("TEAM_WAKE_BRIEF=full", lines[-1])
 
@@ -146,9 +147,9 @@ class WakeBriefTest(unittest.TestCase):
         pool = [{"kind": "work", "target": {"type": "board",
                                             "ref": f"板行 {i}"},
                  "evidence": "活", "origin": ""} for i in range(100)]
-        lines = wakebrief.render_wake_brief("bai2", rows=[], pool=pool,
+        lines = render.render_wake_brief("bai2", rows=[], pool=pool,
                                             now=NOW)
-        self.assertLessEqual(len(lines), wakebrief.MAX_LINES)
+        self.assertLessEqual(len(lines), render.MAX_LINES)
         self.assertIn("TEAM_WAKE_BRIEF=full", lines[-1])
 
 
@@ -162,7 +163,7 @@ class RelayTest(unittest.TestCase):
                    updated=claimed_at)
 
     def test_relay_page_claimable_pool_obligation(self):
-        page = wakebrief.render_relay_page([self.ITEM], [], NOW)
+        page = render.render_relay_page([self.ITEM], [], NOW)
         self.assertIn("引擎攒页", page[0])
         self.assertIn("待认领送达", page[1])
         obs = teamlib.relay_obligations([self.ITEM], [], NOW)
@@ -179,7 +180,7 @@ class RelayTest(unittest.TestCase):
                                                      NOW), [])
 
     def test_relay_timeout_returns_to_pool_excluding_claimant(self):
-        board = [self.claim_row(NOW - teamlib.RELAY_TIMEOUT_SEC - 1)]
+        board = [self.claim_row(NOW - policy.RELAY_TIMEOUT_SEC - 1)]
         st = teamlib.relay_status(self.ITEM, board, NOW)
         self.assertEqual(st["status"], "returned_to_pool")
         obs = teamlib.relay_obligations([self.ITEM], board, NOW)
@@ -187,7 +188,7 @@ class RelayTest(unittest.TestCase):
         self.assertTrue(obs[0]["pool"])
         self.assertEqual(obs[0]["excluded"], ["bai5"])
         self.assertIn("转达超时回池", obs[0]["evidence"])
-        page = wakebrief.render_relay_page([self.ITEM], board, NOW)
+        page = render.render_relay_page([self.ITEM], board, NOW)
         self.assertIn("超时回池待换人", "\n".join(page))
 
     def test_relay_delivered_not_presented_as_obligation(self):
@@ -221,7 +222,7 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(obs[0]["excluded"], ["bai5"])
 
     def test_relay_latest_active_claim_wins(self):
-        board = [self.claim_row(NOW - teamlib.RELAY_TIMEOUT_SEC - 1,
+        board = [self.claim_row(NOW - policy.RELAY_TIMEOUT_SEC - 1,
                                 owner="bai3"),
                  row(id=12, owner="bai5", state="doing", ref="ops#10",
                      meta=f"relay=1;relay_claimed_at={NOW - 60}",

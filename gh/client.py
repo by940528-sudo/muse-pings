@@ -14,7 +14,7 @@ Facts.unknown_repos/degraded 明示读不到的仓，unknown
 """
 import threading
 
-import facts as _facts
+import schema as _facts
 
 from . import entity as _entity
 from . import source as _source

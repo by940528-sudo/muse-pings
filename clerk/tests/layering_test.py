@@ -26,8 +26,7 @@ LAYER = {
     # 一层；gh.transport 传输子模块登记 0 层，ops#649；
     # localfacts 成员零 REST 本地事实层 ops#651）
     "gh": 1, "localfacts": 1, "connector_gh": 1, "connector_tripwire": 1,
-    "worldio": 1, "boardhist": 1,
-    "boardsnap": 1, "bookkeep": 1, "facts": 1, "archiveio": 1,
+    "worldio": 1, "bookkeep": 1, "schema": 1, "archiveio": 1,
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,
     "wholeskip": 2, "boardactivity": 2,
@@ -35,9 +34,9 @@ LAYER = {
     "lease": 2,  # rules/lease.py 租约判读单函数（ops#655）
     "reviewhold": 2,  # rules/reviewhold.py 挂起续审判据（板行 4767）
     "command": 2,  # rules/command.py 命令评论/CLI 共用 guard（ops#657）
-    "teamgraph": 2,
+    "teamgraph": 2, "policy": 2,  # rules/policy.py 阈值单点（ops#661）
     # 3 呈现层：只呈现不判读
-    "wakebrief": 3, "teamquery": 3, "patrol": 3,
+    "render": 3, "patrol": 3,
     # 4 命令层：只解析与调度
     "team": 4, "cli": 4, "doorbell": 4, "worldbuild": 4, "longrun_template": 4,
     "worldrun": 4, "common": 4, "review": 4, "hygiene": 4,
@@ -45,9 +44,9 @@ LAYER = {
 }
 
 # 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边
-# boardsnap->team、gh.entity->gh.xrepo；R4（ops#612）清最后一条
-# gh.entity->clerk：verdict/返工/机读行文本解析下沉事实层 facts，
-# gh.entity 直引 facts、不再动态加载文员命令入口。登记表清零，
+# schema->team、gh.entity->gh.xrepo；R4（ops#612）清最后一条
+# gh.entity->clerk：verdict/返工/机读行文本解析下沉事实层 schema，
+# gh.entity 直引 schema、不再动态加载文员命令入口。登记表清零，
 # 新增任一上行边即红。
 KNOWN_VIOLATIONS = set()
 
@@ -303,11 +302,11 @@ class LayeringTest(unittest.TestCase):
                              f"{rel} 正本在 muse-ops，本仓不留副本")
 
     def test_presentation_layer_no_judgment(self):
-        # R5（ops#613）：呈现层只呈现不判读——teamquery/wakebrief
+        # R5（ops#613）：呈现层只呈现不判读——render
         # 不得定义 findings 判读/巡查冷却，不得自设阈值/src 前缀
         # 常量（只调 teamgraph/teamlib 单点）；patrol 不得 import
         # teamquery。检测放测试，生产代码不为此加判断（方案§2）。
-        for rel in ("teamquery.py", "wakebrief.py"):
+        for rel in ("render.py",):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), rel)
             for node in ast.walk(tree):
@@ -325,7 +324,7 @@ class LayeringTest(unittest.TestCase):
                                     ("_SEC", "_SRC_PREFIX")),
                                 f"{rel}:{tgt.id} 阈值/前缀常量应只"
                                 "在判据单点定义")
-        self.assertNotIn(("patrol", "teamquery"), local_imports())
+        self.assertNotIn(("patrol", "render"), local_imports())
 
     def test_semantic_edges_registered(self):
         # 仅缩表执法：登记边消失必须同批删行；新增语义边不拦红。
@@ -342,8 +341,8 @@ class LayeringTest(unittest.TestCase):
         # 3) TEAM_VER/DOORBELL_VER 行尾变更日志只留当前版一条
         #    （沿革在 git 历史），文件头 docstring 不含旧版条目。
         import re as _re
-        lower = {"teamlib", "facts", "derive", "inbox", "execsnap",
-                 "teamgraph", "wakebrief", "teamquery"}
+        lower = {"teamlib", "schema", "derive", "inbox", "execsnap",
+                 "teamgraph", "render"}
         for rel, ver_name in (("team", "TEAM_VER"),
                               ("doorbell.py", "DOORBELL_VER")):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:

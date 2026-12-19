@@ -9,7 +9,7 @@ import unittest
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "gates"))
-import facts  # noqa: E402
+import schema  # noqa: E402
 import mech_gates as gates  # noqa: E402
 
 
@@ -20,8 +20,8 @@ def board_text(**over):
            "kind": "work", "src": "", "due": "", "holder": "bai12/s1",
            "meta": "", "branch": "", "next": "", "wo": ""}
     row.update(over)
-    return facts.BOARD_HDR + "\n" + "\t".join(
-        row[c] for c in facts.BOARD_HDR.split("\t")) + "\n"
+    return schema.BOARD_HDR + "\n" + "\t".join(
+        row[c] for c in schema.BOARD_HDR.split("\t")) + "\n"
 
 
 class BoardLintTest(unittest.TestCase):
@@ -103,6 +103,16 @@ class SizeGateTest(unittest.TestCase):
         raised = measured({}, {"reconciler/entry.py:main": 301})
         errs = gates.check_sizes(raised, raised, old)
         self.assertTrue(any("基线被抬高" in e for e in errs), errs)
+
+    def test_baseline_merge_entry_within_predecessor_sum(self):
+        # 合并登记（schema.py＝facts+boardsnap+boardhist）：上限为
+        # 前身之和 1026+76+388，合并后总量只许缩、超上限仍红
+        old = measured({"facts.py": 1026}, {})
+        cur = measured({"schema.py": 1470}, {})
+        self.assertEqual(gates.check_sizes(cur, cur, old), [])
+        raised = measured({"schema.py": 1491}, {})
+        errs = gates.check_sizes(raised, raised, old)
+        self.assertTrue(any("合并上限" in e for e in errs), errs)
 
     def test_current_tree_green(self):
         baseline = gates.load_baseline(

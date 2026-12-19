@@ -75,7 +75,7 @@ def is_empty_round(rows, member):
 
 
 class _Batch:
-    """常驻 git cat-file --batch（与 boardhist 同法，避免逐文件
+    """常驻 git cat-file --batch（与 schema 同法，避免逐文件
     git show 的固定调用税）。"""
 
     def __init__(self, clone):

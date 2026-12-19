@@ -20,7 +20,7 @@ import longrun_template  # noqa: E402
 import patrol  # noqa: E402
 import teamgraph  # noqa: E402
 import teamlib  # noqa: E402
-import teamquery  # noqa: E402
+import render  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod", os.path.join(ROOT, "team"))
@@ -145,14 +145,14 @@ class StuckProgressTest(unittest.TestCase):
         row = dispatched_row(progress_at=NOW - 3600)
         snap = snap_of([row])
         snap["stamp_epochs"] = {"bai5": NOW}
-        res = teamquery.stuck_result(snap, NOW, ages={})
+        res = render.stuck_result(snap, NOW, ages={})
         cats = [f["category"] for f in res["findings"]]
         self.assertIn("progress_stalled", cats)
         f = next(f for f in res["findings"]
                  if f["category"] == "progress_stalled")
         self.assertEqual(f["progress_at"], NOW - 3600)
         self.assertEqual(f["since"], NOW - 3600)
-        text = "\n".join(teamquery.fmt_stuck(res))
+        text = "\n".join(render.fmt_stuck(res))
         self.assertIn("进度停滞", text)
         self.assertIn("施工", text)
 
@@ -165,13 +165,13 @@ class StuckProgressTest(unittest.TestCase):
                           {"detected_at": str(NOW - 1800)}))
         snap = snap_of([row, check])
         snap["stamp_epochs"] = {"bai5": NOW}
-        res = teamquery.stuck_result(snap, NOW, ages={})
+        res = render.stuck_result(snap, NOW, ages={})
         self.assertNotIn("progress_stalled",
                          [f["category"] for f in res["findings"]])
 
     def test_row_view_progress(self):
         row = dispatched_row(progress_at=NOW - 600)
-        view = teamquery.row_view(snap_of([row])["index"], row, NOW)
+        view = render.row_view(snap_of([row])["index"], row, NOW)
         self.assertEqual(view["progress"]["stage"], "施工")
         self.assertEqual(view["progress"]["done"], 3)
 

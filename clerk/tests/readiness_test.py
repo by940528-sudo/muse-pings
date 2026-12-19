@@ -13,7 +13,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
 import gh  # noqa: E402
 import teamlib  # noqa: E402
-import teamquery  # noqa: E402
+import render  # noqa: E402
 from gh import transport  # noqa: E402
 
 NOW = 1797584000
@@ -228,10 +228,10 @@ class FactsAndPresentationTest(unittest.TestCase):
         self.assertIsNone(transport.last_rate_signal())
 
     def test_ready_result_fmt_same_dict(self):
-        res = teamquery.ready_result("pings#229", BASE, CHAIN_OK, NOW)
+        res = render.ready_result("pings#229", BASE, CHAIN_OK, NOW)
         self.assertEqual(res["schema"], teamlib.QUERY_SCHEMA_VER)
         self.assertEqual(res["verdict"]["kind"], "ready")
-        text = "\n".join(teamquery.fmt_ready(res))
+        text = "\n".join(render.fmt_ready(res))
         self.assertIn(res["verdict"]["summary"], text)
         self.assertIn("当前头 abc123", text)
 
