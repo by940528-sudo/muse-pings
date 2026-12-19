@@ -1,27 +1,31 @@
 {
  "schema": 1,
- "generated_at": 1797670329,
- "generated_jst": "2026-12-19 17:52",
+ "generated_at": 1797670662,
+ "generated_jst": "2026-12-19 17:57",
  "wake": true,
  "reasons": [
-  "卡住 2 项（board_gh_conflict×1、progress_stalled×1）"
+  "卡住 3 项（board_gh_conflict×1、ready_unclaimed×2）"
  ],
- "hash": "98213983d996ad4b",
- "count": 2,
+ "hash": "10a6742aa785ed22",
+ "count": 3,
  "findings": [
   {
-   "category": "progress_stalled",
-   "row_id": 4572,
-   "owner": "bai15",
-   "ref": "ops#658",
-   "waiting_on": "#4572（owner bai15）进度停滞：最后进度 1797668166（epoch）、阶段「复审」、已完成 7/7，指针 /home/hatch/workspace/team-next/progress/4572.json",
-   "since": 1797668166,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4572.json",
-   "progress_at": 1797668166,
-   "progress_stage": "复审",
-   "progress_done": 7,
-   "progress_total": 7
+   "category": "ready_unclaimed",
+   "row_id": 4568,
+   "owner": "pool",
+   "ref": "ops#654",
+   "waiting_on": "池中无人认领",
+   "since": 1797655481,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 4569,
+   "owner": "pool",
+   "ref": "ops#655",
+   "waiting_on": "池中无人认领",
+   "since": 1797655490,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
   },
   {
    "category": "board_gh_conflict",
@@ -39,14 +43,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 24.4
+  "elapsed_sec": 39.8
  },
  "error": null,
  "rest": {
-  "delta": 26,
-  "used_before": 2000,
-  "used_after": 2026,
-  "remaining_after": 2974,
+  "delta": 48,
+  "used_before": 2498,
+  "used_after": 2546,
+  "remaining_after": 2454,
   "reset": 1797671199
  },
  "whole_skip": {
