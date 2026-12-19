@@ -4,7 +4,7 @@
 覆盖五处可证重复的消除，行为口径不变：
 1. 非 next 命令 begin 不读 BRIEF（GET contents@muse-ops）；next 照读。
 2. rate_limit_remaining 复用本进程响应头 remaining，不打 /rate_limit。
-3. api_write 带 known_sha 跳过 GET sha；冲突重试回退 GET。
+3. store.write_file 带 known_sha 跳过 GET sha；冲突重试回退 GET。
 4. reap 派单保护期内不查分支事实（判读不用它）。
 5. fetch_ref_status 同进程 60 秒同 ref 复用。
 6. doorbell 本地现算缓存：同 member/同 world 生成时刻/10 分钟内
@@ -24,6 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import doorbell  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
+import store  # noqa: E402
 import teamlib  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
@@ -94,33 +95,42 @@ class RateLimitHeaderTest(unittest.TestCase):
             team.transport.call_root = orig_root
 
 
-class ApiWriteKnownShaTest(unittest.TestCase):
+class WriteFileKnownShaTest(unittest.TestCase):
+    """store.write_file（ops#647 收敛）：known_sha 首轮跳过 GET，
+    冲突重试轮回退 GET 现行 sha。"""
+
     def setUp(self):
-        self.orig = (team.transport.get_sha, team.transport.put_contents)
         self.gets = []
         self.puts = []
-        team.transport.get_sha = lambda repo, path, ref=None: (
-            self.gets.append(path), (200, "fresh-sha"))[1]
+        outer = self
 
-    def tearDown(self):
-        team.transport.get_sha, team.transport.put_contents = self.orig
+        class Backend:
+            def get_contents(self, repo, path, branch=None):
+                outer.gets.append(path)
+                return 200, "x", "fresh-sha"
+
+            def put_contents(self, repo, path, content, msg, sha=None,
+                             branch=None):
+                outer.puts.append(sha)
+                return outer.seq.pop(0)
+
+        self.backend = Backend()
+        self.seq = [(200, {})]
+
+    def _write(self, known_sha):
+        store.Store(self.backend,
+                    sleep=lambda attempt: None).write_file(
+            "stamps/bai8.txt", "x", "m", branch="stamps",
+            known_sha=known_sha, on_retry=lambda *a: None)
 
     def test_known_sha_skips_get(self):
-        team.transport.put_contents = (
-            lambda repo, path, content, msg, sha, branch=None:
-            (self.puts.append(sha), (200, {}))[1])
-        team.api_write("stamps/bai8.txt", "x", "m", branch="stamps",
-                       known_sha="known-sha")
+        self._write("known-sha")
         self.assertEqual(self.gets, [])
         self.assertEqual(self.puts, ["known-sha"])
 
     def test_conflict_retry_falls_back_to_get(self):
-        seq = [(409, {"message": "conflict"}), (200, {})]
-        team.transport.put_contents = (
-            lambda repo, path, content, msg, sha, branch=None:
-            (self.puts.append(sha), seq.pop(0))[1])
-        team.api_write("stamps/bai8.txt", "x", "m", branch="stamps",
-                       known_sha="stale-sha")
+        self.seq = [(409, {"message": "conflict"}), (200, {})]
+        self._write("stale-sha")
         self.assertEqual(self.puts, ["stale-sha", "fresh-sha"])
         self.assertEqual(len(self.gets), 1)
 

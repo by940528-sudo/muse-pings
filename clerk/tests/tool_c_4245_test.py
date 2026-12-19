@@ -20,6 +20,7 @@ import teamlib  # noqa: E402
 import wakebrief  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import iolive  # noqa: E402
+import store  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod_c", os.path.join(ROOT, "team"))
@@ -160,12 +161,12 @@ class ReadonlyGuardTest(unittest.TestCase):
 
 class DoneIdempotentTest(unittest.TestCase):
     def _run_done(self, rows, tid, archived=()):
-        def fake_commit(fn, _msg):
+        def fake_transact(fn, _msg):
             writes, result = fn(rows, {}, {})
             return result, rows, {}
         buf = io.StringIO()
         with mock.patch.object(team, "begin", return_value=T), \
-                mock.patch.object(team, "commit", fake_commit), \
+                mock.patch.object(team, "transact_rows", fake_transact), \
                 mock.patch.object(team, "ARCHIVED_IDS", set(archived)), \
                 contextlib.redirect_stdout(buf):
             rc = team.cmd_done("bai5", tid)
@@ -216,17 +217,17 @@ class Rework228Test(unittest.TestCase):
     def test_iolive_draft_row_keeps_origin(self):
         class Fake:
             def __init__(self): self.files = {}
-            def put_contents(self, repo, path, content, msg, sha=None):
+            def put_contents(self, repo, path, content, message, sha=None, branch=None):
                 self.files[path] = content
                 return 201, {}
-            def get_contents(self, repo, path):
+            def get_contents(self, repo, path, branch=None):
                 return 404, None, None
         ft = Fake()
         row = mkrow(id=0, owner="pool", ref="ops#591",
                     title="[核] x", kind="check", src="test-draft-origin")
         act = {"kind": "check", "text": "x", "writes": 1,
                "draft": "提示 {row_id}", "row": row}
-        res = iolive.BoardWriter(ft).apply([act], [], {}, T)
+        res = iolive.ActionApplier(store.Store(ft)).apply([act], [], {}, T)
         self.assertEqual(res["failed"], [])
         stored = teamlib.parse_board(
             list(ft.files.values())[0])[0]

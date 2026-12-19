@@ -637,83 +637,13 @@ def put_contents(repo, path, content, message, sha=None, branch=None):
     return call("PUT", repo, path, body)
 
 
-def delete_contents(repo, path, message, sha=None):
+def delete_contents(repo, path, message, sha=None, branch=None):
     """删仓内文件（归档移行用）：Contents API DELETE 须带现行 blob sha。"""
     body = {"message": message}
     if sha:
         body["sha"] = sha
+    if branch:
+        body["branch"] = branch
     return call("DELETE", repo, path, body)
 
 
-def batch_commit(repo, branch, entries, message, expect_shas=None):
-    """Git Data 一次 tree/commit 落多文件（板行 3268，clerk 归档
-    批处理）：entries 为 [(path, content)]，content 为 None 表示
-    删除该路径。固定 5 次 REST/批（读 ref、读 commit、建 tree、
-    建 commit、更新 ref），与文件数无关；旧逐文件 Contents 路径
-    为 2 次 REST＋2 个提交/行。ref 更新撞并发（409/422）时重读
-    分支头、基于新头重建 tree/commit 只重试一次（force=False，
-    不覆盖并发提交）；其余步骤失败立即返回、不盲重试。返回
-    (status, data)，status 取末次调用状态码。
-
-    expect_shas（板行 3354）：{path: snapshot blob sha}，每轮尝试
-    先读基树递归核对这些路径的现行 blob sha 与快照一致，任一不
-    符（快照后被并发改过／已不在／基树 truncated 读不到）回 409
-    且零写入，由调用方重读合并后重试——否则基于新头重建 tree 会
-    以 stale 内容整批覆盖＋删除、吞并发更新。带 expect_shas 时
-    每轮尝试多 1 次 REST（读基树），仍与文件数无关。核对与落盘
-    的原子性靠 ref 更新：核对后分支头再动，PATCH（force=False）
-    必撞 409/422 进重试轮重新核对，不会带着旧核对落盘。"""
-    tree_entries = []
-    for path, content in entries:
-        if content is None:
-            tree_entries.append({"path": path, "mode": "100644",
-                                 "type": "blob", "sha": None})
-        else:
-            tree_entries.append({"path": path, "mode": "100644",
-                                 "type": "blob", "content": content})
-    status, data = 0, None
-    for attempt in range(2):
-        status, data = call_api("GET", repo, f"git/ref/heads/{branch}")
-        head = ((data or {}).get("object") or {}).get("sha") \
-            if isinstance(data, dict) else None
-        if status != 200 or not head:
-            return status, data
-        status, data = call_api("GET", repo, f"git/commits/{head}")
-        base_tree = ((data or {}).get("tree") or {}).get("sha") \
-            if isinstance(data, dict) else None
-        if status != 200 or not base_tree:
-            return status, data
-        if expect_shas:
-            status, data = call_api(
-                "GET", repo, f"git/trees/{base_tree}?recursive=1")
-            if status != 200 or not isinstance(data, dict):
-                return status, data
-            current = {x["path"]: x.get("sha")
-                       for x in data.get("tree", [])
-                       if x.get("type") == "blob" and x.get("path")}
-            mismatched = sorted(
-                path for path, sha in expect_shas.items()
-                if current.get(path) != sha)
-            if mismatched:
-                return 409, {"expect_shas_mismatch": mismatched}
-        status, data = call_api("POST", repo, "git/trees",
-                                {"base_tree": base_tree,
-                                 "tree": tree_entries})
-        tree_sha = (data or {}).get("sha") if isinstance(data, dict) else None
-        if status not in (200, 201) or not tree_sha:
-            return status, data
-        status, data = call_api("POST", repo, "git/commits",
-                                {"message": message, "tree": tree_sha,
-                                 "parents": [head]})
-        commit_sha = (data or {}).get("sha") \
-            if isinstance(data, dict) else None
-        if status not in (200, 201) or not commit_sha:
-            return status, data
-        status, data = call_api("PATCH", repo, f"git/refs/heads/{branch}",
-                                {"sha": commit_sha, "force": False})
-        if status in (200, 201):
-            return status, data
-        if status not in (409, 422) or attempt == 1:
-            return status, data
-        # ref 撞并发：循环重读分支头后重建，只重试一次。
-    return status, data

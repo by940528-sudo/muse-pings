@@ -42,6 +42,7 @@ if __name__ == "__main__":
     if _snap_rc is not None:
         sys.exit(_snap_rc)
 import facts
+import store
 import team_transport as transport
 import teamlib
 import wakebrief
@@ -289,74 +290,60 @@ def fresh_stamps_snapshot():
     return out
 
 
-# ---------- Contents API 写通道（经 team_transport，失败原因必须可见） ----------
+# ---------- 写通道：store 单点（终稿第 8 条，ops#647） ----------
+# CAS＋重试唯一实现在 store.Store；成员机后端 RestBackend。
+# 本层只给 plan 闭包（重读快照→算写集）与判据（bump 顺延规则）。
 
-def _summarize(data):
-    # ops#88 微修：GitHub 错误体只取 message 一句，不再把整段 JSON
-    # 截断打印（截断 JSON 既不可读又淹没真因）；无 message 才回退摘要。
-    if isinstance(data, dict):
-        msg = data.get("message")
-        if msg:
-            return " ".join(str(msg).split())[:300]
-        import json
-        return " ".join(json.dumps(data, ensure_ascii=False).split())[:300]
-    return " ".join(str(data).split())[:300] or "(无响应)"
+STORE = store.Store(store.RestBackend(), repo=REPO, log=log_rest)
 
 
-def api_write_once(path, content, message, branch=None, known_sha=None):
-    """无条件写一个文件一次（默认先 GET 现行 sha 再 PUT，known_sha
-    非空时跳过 GET——只用于本人戳文件这类无条件覆盖安全的场景）。branch 非空时 sha 与 PUT 都对该分支
-    （戳写 stamps 孤儿分支）。known_sha 非空（read_state 刚 fetch 的
-    stamps 树 blob sha，板行 3270）时跳过 GET 直接 PUT，冲突由
-    api_write 重试轮回退 GET 路径。返回 (ok, status, detail)。"""
-    try:
-        if known_sha:
-            sha = known_sha
-        else:
-            gstatus, sha = transport.get_sha(REPO, path, ref=branch)
-            log_rest(f"GET {path} status={gstatus}")
-        status, data = transport.put_contents(REPO, path, content, message, sha,
-                                              branch=branch)
-    except Exception as e:
-        log_rest(f"PUT {path} transport-error {e}")
-        return False, None, f"transport error: {e}"
-    log_rest(f"PUT {path} status={status}")
-    if status in (200, 201):
-        return True, status, ""
-    return False, status, f"status={status} 响应：{_summarize(data)}"
+def row_path(tid):
+    return f"board/{tid}.tsv"
 
 
-def api_write(path, content, message, retries=5, branch=None,
-              known_sha=None):
-    """带重试的无条件写：每轮打印真实失败原因，随机退避。
-    known_sha 只许首轮用（冲突即已过期，重试轮回退 GET 现行 sha）。"""
-    last = ""
-    for attempt in range(1, retries + 1):
-        ok, status, detail = api_write_once(
-            path, content, message, branch=branch,
-            known_sha=known_sha if attempt == 1 else None)
-        if ok:
-            return status
-        last = detail
-        print(f"write failed (attempt {attempt}/{retries}): PUT {path} -> {detail}",
+def transact_rows(fn, message, retries=5):
+    """行事务：fn(rows, stamps, shas) -> (writes, result)，
+    writes 为 [(row, expect_sha)]（expect_sha=None 表示新建）。
+    任一行 CAS 冲突整轮重读重算（fn 必须可重入）；业务/竞态
+    异常直接上抛。返回 (result, final_rows, final_stamps)。
+    单行新建撞号（非派生 claim）就地 bump 顺延不整笔重读：
+    派生 claim 新建行（src=derive-*）撞号禁止 bump 跳过重读
+    （板行 4544 裁决／muse-ops#636 判据 b），多行写集撞号
+    同样整笔重读重算（其余行已按旧号算好引用，ops#310）。"""
+    def plan():
+        rows, stamps, shas, _meta = read_state()
+        writes, result = fn(rows, stamps, shas)
+        store_writes = []
+        for row, expect in writes:
+            bump = None
+            if (expect is None and len(writes) == 1
+                    and not (row.get("src") or "").startswith("derive-")):
+                bumps = [0]
+
+                def bump(_row=row, _rows=rows, _n=bumps):
+                    if _n[0] >= 5:
+                        return None
+                    _n[0] += 1
+                    _row["id"] = teamlib.next_row_id(_rows, ARCHIVED_IDS)
+                    return store.Write(
+                        row_path(_row["id"]), teamlib.dump_row(_row), None,
+                        bump=bump,
+                        on_success=lambda: print(
+                            f"note: 新行号冲突，已改用 #{_row['id']} "
+                            f"重试创建成功（未整笔重读）",
+                            file=sys.stderr))
+            store_writes.append(store.Write(
+                row_path(row["id"]), teamlib.dump_row(row), expect,
+                bump=bump))
+        return store_writes, (result, rows, stamps)
+
+    def on_retry(attempt, retries, write, status, detail):
+        print(f"write conflict on {write.path} "
+              f"(attempt {attempt}/{retries}): {detail} — 重读全表重算",
               file=sys.stderr)
-        if attempt < retries:
-            time.sleep(random.uniform(0.3, 1.2) * attempt)
-    raise RuntimeError(f"write failed after {retries} attempts: PUT {path} -> {last}")
 
-
-def api_cas_write(path, content, message, expect_sha):
-    """CAS 写：PUT 携带快照 blob sha（expect_sha=None 表示新建、文件须不存在）。
-    文件自快照后被改过 → 409，调用方重读重算。返回 (ok, status, detail)。"""
-    try:
-        status, data = transport.put_contents(REPO, path, content, message, expect_sha)
-    except Exception as e:
-        log_rest(f"CAS-PUT {path} transport-error {e}")
-        return False, None, f"transport error: {e}"
-    log_rest(f"CAS-PUT {path} status={status}")
-    if status in (200, 201):
-        return True, status, ""
-    return False, status, f"status={status} 响应：{_summarize(data)}"
+    return STORE.transact(plan, message, retries=retries,
+                          on_retry=on_retry)
 
 
 # ---------- 批次台账（by940528-sudo/muse-ops#580 板行 4187） ----------
@@ -370,11 +357,9 @@ def api_cas_write(path, content, message, expect_sha):
 def read_batch_ledger(batch):
     """读批次台账 -> (entries, sha)：文件不存在 entries=[]、sha=None。
     读失败/台账有坏行抛 BusinessError（fail-closed）。"""
-    import base64
     path = teamlib.batch_ledger_path(batch)
     try:
-        status, data = transport.call("GET", REPO, path,
-                                      ref=STAMPS_BRANCH)
+        status, text, sha = STORE.read(path, branch=STAMPS_BRANCH)
     except Exception as e:
         raise BusinessError(
             f"批次台账 {path} 读取失败（transport error: {e}）："
@@ -382,102 +367,75 @@ def read_batch_ledger(batch):
     log_rest(f"GET {path}@{STAMPS_BRANCH} status={status}")
     if status == 404:
         return [], None
-    if status != 200 or not isinstance(data, dict) \
-            or "content" not in data:
+    if status != 200 or text is None:
         raise BusinessError(
-            f"批次台账 {path} 读取失败（status={status} "
-            f"{_summarize(data)}）：claim 拒绝、不落行，稍后重试")
-    text = base64.b64decode(data["content"]).decode("utf-8")
+            f"批次台账 {path} 读取失败（status={status}）："
+            "claim 拒绝、不落行，稍后重试")
     entries, bad = teamlib.parse_batch_ledger(text)
     if bad:
         raise BusinessError(
             f"批次台账 {path} 有无法解析的行 {bad[:3]}：claim "
             "拒绝、不落行（台账读不懂证明不了互斥，先修台账）")
-    return entries, data.get("sha")
-
-
-def _write_batch_ledger(batch, entries, expect_sha, message):
-    """CAS 写台账（expect_sha=None 表示新建、文件须不存在）。
-    返回 (ok, status, detail)，口径同 api_cas_write 但对 stamps
-    分支。"""
-    path = teamlib.batch_ledger_path(batch)
-    try:
-        status, data = transport.put_contents(
-            REPO, path, teamlib.fmt_batch_ledger(batch, entries),
-            message, expect_sha, branch=STAMPS_BRANCH)
-    except Exception as e:
-        log_rest(f"CAS-PUT {path}@{STAMPS_BRANCH} transport-error {e}")
-        return False, None, f"transport error: {e}"
-    log_rest(f"CAS-PUT {path}@{STAMPS_BRANCH} status={status}")
-    if status in (200, 201):
-        return True, status, ""
-    return False, status, f"status={status} 响应：{_summarize(data)}"
+    return entries, sha
 
 
 def reserve_batch_claim(me, tid, batch, t, resume=False):
-    """claim 前批次预留：只读本批台账核互斥并 CAS 记账。
+    """claim 前批次预留：只读本批台账核互斥并 CAS 记账（经
+    store.transact 重放：撞 CAS 重读台账重判，同人他行条目
+    此时可见即硬拒，他人条目则在其后追加重试）。
     返回 True＝本次新建条目（claim 失败须释放）；False＝条目已在
     （续办/重试）或 resume 模式下已有本人他行条目不补记。
     resume=True 只用于本人 doing 行续办：不因台账已有本人他行
     条目拦续办（存量已破互斥时不 stranded 在办工作），无本人
     条目时补记本行。互斥命中/台账不可读抛 BusinessError。"""
-    for attempt in range(1, 6):
+    path = teamlib.batch_ledger_path(batch)
+
+    def plan():
         entries, sha = read_batch_ledger(batch)
         mine = [rid for m, rid, _e in entries if m == me]
         if tid in mine:
-            return False
+            return [], False
         if mine:
             if resume:
-                return False
+                return [], False
             raise BusinessError(
                 teamlib.batch_claim_block(entries, me, tid, batch))
-        ok, status, detail = _write_batch_ledger(
-            batch, entries + [(me, tid, t)], sha,
-            f"team batch claim #{tid} by {me} (batch {batch})")
-        if ok:
-            return True
-        if status in (409, 422):
-            # 并发记账撞 CAS：重读台账重判（同人他行条目此时
-            # 可见即硬拒，他人条目则在其后追加重试）
-            if attempt < 5:
-                time.sleep(random.uniform(0.3, 1.2) * attempt)
-            continue
+        return [store.Write(
+            path, teamlib.fmt_batch_ledger(batch, entries + [(me, tid, t)]),
+            sha, branch=STAMPS_BRANCH)], True
+
+    try:
+        return STORE.transact(
+            plan, f"team batch claim #{tid} by {me} (batch {batch})")
+    except store.WriteError as e:
         raise BusinessError(
-            f"批次台账 {teamlib.batch_ledger_path(batch)} 记账失败"
-            f"（{detail}）：claim 拒绝、不落行，稍后重试")
-    raise BusinessError(
-        f"批次台账 {teamlib.batch_ledger_path(batch)} 记账冲突"
-        "重试耗尽：claim 拒绝、不落行，稍后重试")
+            f"批次台账 {path} 记账失败（{e.detail}）：claim "
+            "拒绝、不落行，稍后重试")
 
 
 def release_batch_reservation(me, tid, batch):
-    """claim 失败释放本次预留条目（只删 (me,tid) 一笔，CAS 重试）。
-    释放失败只向 stderr 出声不掩盖原失败——条目残留意味着 me 本批
-    名额被占，须人工核台账，文案写明。"""
-    for attempt in range(1, 6):
-        try:
-            entries, sha = read_batch_ledger(batch)
-        except BusinessError as e:
-            print(f"warn: 批次预留释放失败（{e}）；台账 "
-                  f"{teamlib.batch_ledger_path(batch)} 中 ({me},"
-                  f"#{tid}) 条目可能残留、占住本批名额，须人工核",
-                  file=sys.stderr)
-            return
+    """claim 失败释放本次预留条目（只删 (me,tid) 一笔，经
+    store.transact CAS 重放）。释放失败只向 stderr 出声不掩盖
+    原失败——条目残留意味着 me 本批名额被占，须人工核台账，
+    文案写明。"""
+    path = teamlib.batch_ledger_path(batch)
+
+    def plan():
+        entries, sha = read_batch_ledger(batch)
         kept = [e for e in entries if e[:2] != (me, tid)]
         if len(kept) == len(entries):
-            return
-        ok, status, detail = _write_batch_ledger(
-            batch, kept, sha,
-            f"team batch release #{tid} by {me} (batch {batch})")
-        if ok:
-            return
-        if status in (409, 422) and attempt < 5:
-            time.sleep(random.uniform(0.3, 1.2) * attempt)
-            continue
-        print(f"warn: 批次预留释放失败（{detail}）；台账 "
-              f"{teamlib.batch_ledger_path(batch)} 中 ({me},#{tid}) "
-              "条目残留、占住本批名额，须人工核", file=sys.stderr)
-        return
+            return [], None
+        return [store.Write(
+            path, teamlib.fmt_batch_ledger(batch, kept), sha,
+            branch=STAMPS_BRANCH)], None
+
+    try:
+        STORE.transact(plan, f"team batch release #{tid} by {me} "
+                             f"(batch {batch})")
+    except (BusinessError, store.WriteError) as e:
+        print(f"warn: 批次预留释放失败（{e}）；台账 {path} 中 "
+              f"({me},#{tid}) 条目可能残留、占住本批名额，须人工核",
+              file=sys.stderr)
 
 
 def batch_reserve_for_row(me, r, t):
@@ -502,7 +460,7 @@ def batch_reserve_for_row(me, r, t):
 
 
 def batch_recheck_row(me, r, batch, strict, reserved_tid=None):
-    """commit 快照行面批次复核（两入口共用）：行面标记须与
+    """事务快照行面批次复核（两入口共用）：行面标记须与
     claim 前预留一致；新认领（非本人 doing 续办）必须已经过
     台账互斥预留，快照陈旧/标记被改/预留目标行与实际认领行
     不一致一律拒认领稍后重试，不许绕过互斥直领。"""
@@ -539,66 +497,6 @@ def batch_release_on_claim_failure(me, tid, batch):
               "doing/done 或读回失败，批次台账条目保留"
               f"（batch={batch}），须人工核对认领是否已"
               "成立", file=sys.stderr)
-
-
-def row_path(tid):
-    return f"board/{tid}.tsv"
-
-
-# ---------- 事务：读快照→算变更→CAS 写；冲突重读重算 ----------
-
-def commit(fn, message, retries=5):
-    """fn(rows, stamps, shas) -> (writes, result)：
-    writes 为 [(row, expect_sha)]（expect_sha=None 表示新建该行文件）。
-    任一行 CAS 冲突 → 整轮重读重算（fn 必须可重入）；业务/竞态异常直接上抛。
-    返回 (result, final_rows, final_stamps)。"""
-    for attempt in range(1, retries + 1):
-        rows, stamps, shas, _meta = read_state()
-        writes, result = fn(rows, stamps, shas)
-        conflict = None
-        for row, expect in writes:
-            ok, status, detail = api_cas_write(
-                row_path(row["id"]), teamlib.dump_row(row), message, expect)
-            if (not ok and expect is None and status in (422, 409)
-                    and len(writes) == 1
-                    and not (row.get("src") or "").startswith(
-                        "derive-")):
-                # 派生 claim 新建行（src=derive-*）撞号禁止 bump
-                # 跳过重读（板行 4544 裁决／muse-ops#636 判据 b）：
-                # bump 不整笔重读、contention 检查不重跑，正是同头
-                # 双认领的成因之一；此类撞号走下方整笔重读重算，
-                # fn 对新快照重跑 contention（同 ref 他人 doing
-                # 明示行号拒绝），落盘后再由同头复读兜底。
-                # 新建行号被并发 add 抢先（评审第四节便宜事 3）：只把该行
-                # id 改为当前最大值+1 重试创建，不整笔重读全表——抢号是
-                # add 最高频的冲突形态，整笔重读要再付一遍读路成本。
-                # 但只许单行写集就地改号：多行写集（如 add --supersedes
-                # 同笔终结旧行＋rewiring 下游）里其余行已按旧号算好
-                # superseded_by／blocked_by／rewired_to，就地改号会让
-                # 它们仍指旧号（2026-12-14 板行 2650 被 2761 取代、
-                # 1497 却 rewired_to=2760 无关审查行，ops#310 板行
-                # 2763）。多行写集撞号一律走下方整笔重读重算，fn 以
-                # 最终行号重算全部引用，不逐字段打补丁改写。
-                for _bump in range(5):
-                    row["id"] = teamlib.next_row_id(rows, ARCHIVED_IDS)
-                    ok, status, detail = api_cas_write(
-                        row_path(row["id"]), teamlib.dump_row(row), message, None)
-                    if ok:
-                        print(f"note: 新行号冲突，已改用 #{row['id']} "
-                              f"重试创建成功（未整笔重读）", file=sys.stderr)
-                        break
-            if not ok:
-                conflict = (row["id"], status, detail)
-                break
-        if conflict is None:
-            return result, rows, stamps
-        tid, status, detail = conflict
-        # detail 已含 status=…（api_cas_write 组装），不再重复拼一遍
-        print(f"write conflict on #{tid} (attempt {attempt}/{retries}): "
-              f"{detail} — 重读全表重算", file=sys.stderr)
-        if attempt < retries:
-            time.sleep(random.uniform(0.3, 1.2) * attempt)
-    raise RuntimeError(f"write conflict after {retries} retries（末次见上）")
 
 
 # 旧自报值（bai0() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
@@ -2105,7 +2003,7 @@ def cmd_next(me):
                     changed.add(r["id"])
         return writes_of(rows, shas, changed), changes
 
-    changes, rows, stamps = commit(fn, f"team next by {me}")
+    changes, rows, stamps = transact_rows(fn, f"team next by {me}")
     if LAST_BAD_FILES:
         print(f"⚠ 板文件解析失败已跳过 {len(LAST_BAD_FILES)} 个："
               f"{', '.join(LAST_BAD_FILES)}（坏行暂不可见，请修文件）")
@@ -2790,7 +2688,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             {o["id"] for o in olds} | {r["id"] for r, _hit in rewired})
         return writes, (row, near, olds, rewired, warns)
 
-    (row, near, olds, rewired, warns), _, _ = commit(
+    (row, near, olds, rewired, warns), _, _ = transact_rows(
         fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
     if _add_warn:
@@ -2911,7 +2809,7 @@ def _same_head_yield_check(me, r, t):
                         "（先落痕者得），不发 verdict")
         return writes_of(rows, shas, {mine["id"]}), mine
 
-    commit(yield_fn, f"team claim yield #{r['id']} to "
+    transact_rows(yield_fn, f"team claim yield #{r['id']} to "
                      f"#{winner['id']} by {me} (same-head dedup)")
     raise ContentionError(
         f"{r.get('ref') or ''} 同头评审已被 {winner['owner']} "
@@ -3139,7 +3037,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
         return writes_of(rows, shas, changed), (r, was_pool, gate_msg)
 
     try:
-        (r, was_pool, gate_msg), _, _ = commit(
+        (r, was_pool, gate_msg), _, _ = transact_rows(
             fn, f"team claim #{tid} by {me}")
     except Exception:
         if _batch_reserved:
@@ -3563,7 +3461,7 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
         return [(row, None)], (row, gate_msg)
 
     try:
-        (r, gate_msg), _, _ = commit(
+        (r, gate_msg), _, _ = transact_rows(
             fn, f"team claim {norm} by {me}")
     except Exception:
         if _batch_reserved:
@@ -3667,7 +3565,7 @@ def cmd_done(me, tid, takeover=False):
                 batch.append(r2["id"])
         return writes_of(rows, shas, {tid, *batch}), (r, batch, notice)
 
-    (r, batch, notice), _, _ = commit(fn, f"team done #{tid} by {me}")
+    (r, batch, notice), _, _ = transact_rows(fn, f"team done #{tid} by {me}")
     if notice in ("already", "archived"):
         where = (f"board-archive/{tid}.tsv" if notice == "archived"
                  else "活板")
@@ -3872,7 +3770,7 @@ def cmd_dispatch(me, tid, progress=None):
         r["updated"] = t
         return writes_of(rows, shas, {tid}), r
 
-    r, _, _ = commit(fn, f"team dispatch #{tid} by {me}")
+    r, _, _ = transact_rows(fn, f"team dispatch #{tid} by {me}")
     _prog = teamlib.row_progress(r) or {}
     print(f"dispatched #{r['id']} title={r['title']}（标记 6 小时内不被租约"
           f"回收；父轮可收轮，下一轮 next 在「待收口」段端回本行，"
@@ -3956,7 +3854,7 @@ def cmd_share(me, tid, evidence="", waive=(), reason=""):
         r["updated"] = t
         return writes_of(rows, shas, {tid}), (r, "done")
 
-    (r, how), _, _ = commit(fn, f"team share #{tid} by {me}")
+    (r, how), _, _ = transact_rows(fn, f"team share #{tid} by {me}")
     missing = teamlib.broadcast_missing(r)
     print(f"share #{r['id']} {how} by {me}；名册 "
           f"{'、'.join(teamlib.broadcast_roster(r))}；"
@@ -4008,7 +3906,7 @@ def cmd_cancel(me, tid, reason=""):
         r["meta"] = teamlib.fmt_meta(meta)
         return writes_of(rows, shas, {tid}), r
 
-    r, _, _ = commit(fn, f"team cancel #{tid} by {me}")
+    r, _, _ = transact_rows(fn, f"team cancel #{tid} by {me}")
     print(f"cancelled #{r['id']} gen={r['gen']} title={r['title']}")
     return 0
 
@@ -4071,7 +3969,7 @@ def cmd_retype(me, tid, kind):
         r["updated"] = t
         return writes_of(rows, shas, {tid}), (r, old)
 
-    (r, old), _, _ = commit(fn, f"team retype #{tid} by {me}")
+    (r, old), _, _ = transact_rows(fn, f"team retype #{tid} by {me}")
     print(f"retyped #{r['id']} kind {old or '(空)'}->{kind} title={r['title']}")
     if kind == "review":
         # 同 add 守卫（板行 3117）：转 review 也是造审查行入口
@@ -4135,7 +4033,7 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None,
             r["lease_until"] = t + LEASE
         return writes_of(rows, shas, {tid}), r
 
-    r, _, _ = commit(fn, f"team note #{tid} by {me}")
+    r, _, _ = transact_rows(fn, f"team note #{tid} by {me}")
     _prog = teamlib.row_progress(r) or {}
     print(f"noted #{r['id']} branch={r.get('branch') or '-'} "
           f"next={r.get('next') or '-'} wo={r.get('wo') or '-'} "
@@ -4241,7 +4139,7 @@ def cmd_progress(me, tid, stage=None, done=None, total=None,
         r["lease_until"] = t + LEASE
         return writes_of(rows, shas, {tid}), r
 
-    r, _, _ = commit(fn, f"team progress #{tid} by {me}")
+    r, _, _ = transact_rows(fn, f"team progress #{tid} by {me}")
     print(f"progress #{r['id']} stage={obj['stage']} "
           f"done={obj['done_count']}"
           + (f"/{obj['total_count']}"
@@ -4338,7 +4236,7 @@ def cmd_gate(me, tid, add_blocked=(), remove_blocked=(),
         warns = teamlib.hard_dep_warnings(rows, r["title"], add_blocked)
         return writes_of(rows, shas, {tid}), (r, warns)
 
-    (r, warns), _, _ = commit(fn, f"team gate #{tid} by {me}")
+    (r, warns), _, _ = transact_rows(fn, f"team gate #{tid} by {me}")
     for w in warns:
         print(w)
     print(f"gated #{r['id']} blocked_by="
@@ -4585,7 +4483,7 @@ def cmd_correct_meta(me, tid, key, value, reason="",
             archived_ids=ARCHIVED_IDS)
         return writes_of(rows, shas, {tid}), (r, old, new, waived)
 
-    (r, old, new, waived), _, _ = commit(
+    (r, old, new, waived), _, _ = transact_rows(
         fn, f"team correct-meta #{tid} {key} by {me}")
     print(f"corrected #{r['id']} {key} {old or '(空)'}->{new} "
           f"gen={r['gen']}"
@@ -4604,7 +4502,7 @@ def cmd_reap(me):
                                   branch_fact=_branch_fact_lookup())
         return writes_of(rows, shas, changed), changes
 
-    changes, _, _ = commit(fn, f"team reap by {me}")
+    changes, _, _ = transact_rows(fn, f"team reap by {me}")
     if changes:
         for c in changes:
             print(c)
@@ -4918,7 +4816,6 @@ def doctor_checks(me):
     cmd_doctor 呈现、cmd_accept 复用同一组环（判据单点 teamlib，
     by940528-sudo/muse-ops#595 方案 §3-G）。"""
     checks = []
-
     def c_python():
         v = sys.version_info
         ok = v >= (3, 8)

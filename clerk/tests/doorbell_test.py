@@ -37,8 +37,8 @@ class FakeTransport:
         self.dispatches = []
         self.dispatch_status = dispatch_status
 
-    def get_sha(self, repo, path, ref=None):
-        return 200, "sha0"
+    def get_contents(self, repo, path, branch=None):
+        return 200, "x", "sha0"
 
     def put_contents(self, repo, path, content, message, sha=None,
                      branch=None):
@@ -391,14 +391,14 @@ class HeartbeatRetryTest(unittest.TestCase):
 
     def test_non_conflict_failure_retried_once_then_ok(self):
         t = self._transport([500, 200])
-        ok, note = doorbell.write_heartbeat("bai6", "x", transport=t)
+        ok, note = doorbell.write_heartbeat("bai6", "x", backend=t)
         self.assertTrue(ok)
         self.assertEqual(t.calls, 2)
         self.assertIn("attempts=2", note)
 
     def test_failure_twice_reports_attempts(self):
         t = self._transport([500, 500])
-        ok, note = doorbell.write_heartbeat("bai6", "x", transport=t)
+        ok, note = doorbell.write_heartbeat("bai6", "x", backend=t)
         self.assertFalse(ok)
         self.assertEqual(t.calls, 2)
         self.assertIn("attempts=2", note)

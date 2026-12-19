@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import inbox  # noqa: E402
+import store  # noqa: E402
 import teamlib  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
@@ -57,6 +58,17 @@ def review_row(rid, owner, claimed_at, ob="ob-1", head=HEAD,
                                "obligation_head": head,
                                "claimed_at": str(claimed_at)}))
 
+
+
+def _store_of(fake_cas):
+    """fake_cas(path, content, message, expect) -> (ok, status, detail)
+    适配为 store 后端（put_contents 形），注入 team.STORE。"""
+    class Backend:
+        def put_contents(self, repo, path, content, message, sha=None,
+                         branch=None):
+            _ok, status, detail = fake_cas(path, content, message, sha)
+            return status, {"message": detail}
+    return store.Store(Backend(), sleep=lambda attempt: None)
 
 class PredicateTest(unittest.TestCase):
     def test_earlier_claimed_wins_tie_smaller_id(self):
@@ -113,7 +125,7 @@ class ConcurrentClaimRefTest(unittest.TestCase):
     def setUp(self):
         self.board = [mkrow(id=4540, owner="bai9", state="doing",
                             kind="work", ref="ops#1", title="无关行")]
-        self.orig = (team.begin, team.commit, team.read_state,
+        self.orig = (team.begin, team.transact_rows, team.read_state,
                      team.print_task_brief, team._claim_fresh_block,
                      inbox.world_inbox_full)
         team.print_task_brief = lambda *a, **k: None
@@ -121,7 +133,7 @@ class ConcurrentClaimRefTest(unittest.TestCase):
         team.read_state = lambda: (list(self.board), {}, {}, {})
 
     def tearDown(self):
-        (team.begin, team.commit, team.read_state,
+        (team.begin, team.transact_rows, team.read_state,
          team.print_task_brief, team._claim_fresh_block,
          inbox.world_inbox_full) = self.orig
         team.BEGIN_INFO.pop("rows_at_begin", None)
@@ -132,7 +144,7 @@ class ConcurrentClaimRefTest(unittest.TestCase):
             team.BEGIN_INFO["rows_at_begin"] = snapshot
             return t
 
-        def fake_commit(fn, msg):
+        def fake_transact(fn, msg):
             writes, result = fn(snapshot, {}, {})
             for row, _expect in writes:
                 for i, old in enumerate(self.board):
@@ -143,7 +155,7 @@ class ConcurrentClaimRefTest(unittest.TestCase):
                     self.board.append(row)
             return result, snapshot, {}
 
-        team.begin, team.commit = fake_begin, fake_commit
+        team.begin, team.transact_rows = fake_begin, fake_transact
         inbox.world_inbox_full = lambda root, m, tt: {
             "pool": [ob], "mine": [], "suspended": []}
         with contextlib.redirect_stdout(io.StringIO()):
@@ -201,13 +213,13 @@ class ConcurrentClaimRefTest(unittest.TestCase):
         self.assertEqual(sorted(r["id"] for r in doing), [4541, 4543])
 
 
-class CommitBumpTest(unittest.TestCase):
+class TransactBumpTest(unittest.TestCase):
     def setUp(self):
-        self.orig = (team.read_state, team.api_cas_write)
+        self.orig = (team.read_state, team.STORE)
         self.calls = []
 
     def tearDown(self):
-        team.read_state, team.api_cas_write = self.orig
+        team.read_state, team.STORE = self.orig
 
     def test_derived_claim_collision_rereads_not_bump(self):
         winner = review_row(4541, "bai1", T)
@@ -218,7 +230,7 @@ class CommitBumpTest(unittest.TestCase):
             self.calls.append(path)
             return False, 422, "status=422 已存在"
 
-        team.api_cas_write = fake_cas
+        team.STORE = _store_of(fake_cas)
         fn_calls = []
 
         def fn(rows, stamps, shas):
@@ -232,7 +244,7 @@ class CommitBumpTest(unittest.TestCase):
 
         with contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(team.ContentionError) as cm:
-                team.commit(fn, "team claim exp#46 by bai3")
+                team.transact_rows(fn, "team claim exp#46 by bai3")
         self.assertIn("4541", str(cm.exception))
         self.assertEqual(fn_calls, [0, 1])   # 整笔重读重算
         self.assertEqual(self.calls, ["board/4541.tsv"])  # 未 bump
@@ -248,7 +260,7 @@ class CommitBumpTest(unittest.TestCase):
                 return False, 422, "status=422 已存在"
             return True, 201, ""
 
-        team.api_cas_write = fake_cas
+        team.STORE = _store_of(fake_cas)
 
         def fn(rs, stamps, shas):
             row = mkrow(id=5, kind="work", src="bai1")
@@ -256,7 +268,7 @@ class CommitBumpTest(unittest.TestCase):
             return [(row, None)], row
 
         with contextlib.redirect_stderr(io.StringIO()):
-            result, _rows, _stamps = team.commit(fn, "team add")
+            result, _rows, _stamps = team.transact_rows(fn, "team add")
         self.assertEqual(result["id"], 6)
         self.assertEqual(attempts, ["board/5.tsv", "board/6.tsv"])
 

@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import clerk_actions  # noqa: E402
 import derive as D  # noqa: E402
 import iolive  # noqa: E402
+import store  # noqa: E402
 import patrol  # noqa: E402
 import teamlib  # noqa: E402
 
@@ -94,7 +95,7 @@ class FakeTransport:
         self.put_status = put_status
         self.post_status = post_status
 
-    def put_contents(self, repo, path, content, message, sha=None):
+    def put_contents(self, repo, path, content, message, sha=None, branch=None):
         if self.put_status in (200, 201):
             self.files[path] = content
         return self.put_status, {}
@@ -129,14 +130,14 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
                        "ref": "by940528-sudo/MUSE-OPS#592",
                        "kind": "work", "src": "other-src",
                        "title": "工具-D：施工！"}}
-        res = iolive.BoardWriter(ft).apply([act], [existing], {}, NOW)
+        res = iolive.ActionApplier(store.Store(ft)).apply([act], [existing], {}, NOW)
         self.assertEqual(res["written"], [])
         self.assertEqual(res["skipped_dup"], ["other-src"])
         self.assertEqual(ft.files, {})
 
     def test_double_write_row_and_comment_together(self):
         ft = FakeTransport()
-        res = iolive.BoardWriter(ft).apply([dw_action()], [], {}, NOW)
+        res = iolive.ActionApplier(store.Store(ft)).apply([dw_action()], [], {}, NOW)
         self.assertEqual(len(res["written"]), 1)
         self.assertEqual(res["commented"], [700])
         self.assertEqual(res["failed"], [])
@@ -146,14 +147,14 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
 
     def test_double_write_row_failure_no_comment(self):
         ft = FakeTransport(put_status=500)
-        res = iolive.BoardWriter(ft).apply([dw_action()], [], {}, NOW)
+        res = iolive.ActionApplier(store.Store(ft)).apply([dw_action()], [], {}, NOW)
         self.assertEqual(ft.comments, [])
         self.assertIn(("double-write", "row-failed-comment-skipped"),
                       res["failed_detail"])
 
     def test_double_write_comment_failure_retry_only_comment(self):
         ft = FakeTransport(post_status=500)
-        res = iolive.BoardWriter(ft).apply([dw_action()], [], {}, NOW)
+        res = iolive.ActionApplier(store.Store(ft)).apply([dw_action()], [], {}, NOW)
         self.assertEqual(len(res["written"]), 1)
         self.assertEqual(ft.comments, [])
         # 重跑同一动作：行去重命中不双落，只补帖
@@ -161,7 +162,7 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
         rows = [row(id=res["written"][0], ref="ops#700",
                     kind="check", src="b-proposal-700",
                     title="[文员B级提议] ops#700 判关单提议")]
-        res2 = iolive.BoardWriter(ft).apply([dw_action()], rows, {},
+        res2 = iolive.ActionApplier(store.Store(ft)).apply([dw_action()], rows, {},
                                             NOW)
         self.assertEqual(res2["written"], [])
         self.assertEqual(res2["commented"], [700])
@@ -172,7 +173,7 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
                "row": {"owner": "pool", "title": "行"},
                "comment": {"number": 700, "body": "帖"}}  # 缺 key
         ft = FakeTransport()
-        res = iolive.BoardWriter(ft).apply([act], [], {}, NOW)
+        res = iolive.ActionApplier(store.Store(ft)).apply([act], [], {}, NOW)
         self.assertEqual(ft.files, {})
         self.assertEqual(ft.comments, [])
         self.assertIn(("double-write", "invalid-shape-row-or-comment"),
@@ -193,12 +194,12 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
                        "ref": "ops#592", "kind": "work",
                        "src": "explicit-src", "title": "工具 D 施工",
                        "meta": "idem=distinct-9"}}
-        res = iolive.BoardWriter(ft).apply([act], [existing], {}, NOW)
+        res = iolive.ActionApplier(store.Store(ft)).apply([act], [existing], {}, NOW)
         self.assertEqual(len(res["written"]), 1)
         self.assertIn("idem_explicit=1", list(ft.files.values())[0])
         landed = row(id=res["written"][0],
                      meta="idem=distinct-9;idem_explicit=1")
-        res2 = iolive.BoardWriter(ft).apply([act], [landed], {}, NOW)
+        res2 = iolive.ActionApplier(store.Store(ft)).apply([act], [landed], {}, NOW)
         self.assertEqual(res2["written"], [])
         self.assertEqual(res2["skipped_dup"], ["explicit-src"])
 
@@ -213,7 +214,7 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
                "row": {"owner": "pool", "title": "行"},
                "comment": {"number": 700, "body": "帖", "key": "k"}}
         ft = FakeTransport()
-        res = iolive.BoardWriter(ft).apply([act], [], {}, NOW)
+        res = iolive.ActionApplier(store.Store(ft)).apply([act], [], {}, NOW)
         self.assertEqual(ft.files, {})
         self.assertEqual(ft.comments, [])
         self.assertIn(("double-write", "invalid-shape-row-or-comment"),
