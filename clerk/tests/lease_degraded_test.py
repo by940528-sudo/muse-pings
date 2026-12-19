@@ -85,12 +85,6 @@ class LeaseVerdictTest(unittest.TestCase):
         self.assertTrue(teamlib.lease_verdict(
             row(owner="bai0"), NOW)["stale"])
 
-    def test_shadow_week_gate(self):
-        self.assertFalse(teamlib.stale_lease_auto(NOW - 6 * 86400, NOW))
-        self.assertTrue(teamlib.stale_lease_auto(NOW - 7 * 86400, NOW))
-        self.assertTrue(teamlib.stale_lease_auto(None, NOW, override=True))
-        self.assertFalse(teamlib.stale_lease_auto(
-            NOW - 30 * 86400, NOW, override=False))
 
 
 class DegradedVerdictTest(unittest.TestCase):
@@ -162,15 +156,17 @@ class DeriveLeaseDegradedTest(unittest.TestCase):
 
 
 class ClerkLeaseDegradedTest(unittest.TestCase):
-    def test_shadow_returns_ready_with_trace(self):
-        acts = clerk_mod.plan_lease_expired([row()], NOW, stale_auto=False)  # 影子期显式注入（仓内开关现=1，缺省已自动）
+    def test_env_off_returns_ready_without_shadow_trace(self):
+        # env 紧急 override 关闭自动送池：回 ready、owner 不变，
+        # 不再写 stale_shadow 影子留痕（ops#638）
+        acts = clerk_mod.plan_lease_expired([row()], NOW, stale_auto=False)
         self.assertEqual(len(acts), 1)
         self.assertEqual(acts[0]["kind"], "lease-expired")
         s = acts[0]["update"]["set"]
-        self.assertNotIn("owner", s)  # 影子期 owner 不变
+        self.assertNotIn("owner", s)
         self.assertEqual(s["state"], "ready")
         meta = teamlib.parse_meta(s["meta"])
-        self.assertEqual(meta["stale_shadow_from"], "bai4")
+        self.assertNotIn("stale_shadow_from", meta)
 
     def test_auto_returns_to_pool_with_trace(self):
         acts = clerk_mod.plan_lease_expired([row()], NOW, stale_auto=True)
@@ -226,12 +222,12 @@ class TeamReapLeaseTest(unittest.TestCase):
         self.assertEqual(changed, set())
         self.assertTrue(any("推送续期" in c for c in changes))
 
-    def test_shadow_then_auto_return_to_pool(self):
+    def test_env_off_then_auto_return_to_pool(self):
         r = row()
-        team.reap([r], {"bai4": NOW}, NOW, stale_auto=False)  # 影子期显式注入
+        team.reap([r], {"bai4": NOW}, NOW, stale_auto=False)
         self.assertEqual((r["owner"], r["state"]), ("bai4", "ready"))
-        self.assertEqual(
-            teamlib.parse_meta(r["meta"])["stale_shadow_from"], "bai4")
+        self.assertNotIn(
+            "stale_shadow_from", teamlib.parse_meta(r["meta"]))
         r = row()
         team.reap([r], {"bai4": NOW}, NOW, stale_auto=True)
         self.assertEqual((r["owner"], r["state"]), ("pool", "ready"))
@@ -282,115 +278,65 @@ class WorldShadowArchiveTest(unittest.TestCase):
                                     "next_interval_min": 15}},
         }
         files, result, _digest = inbox.build_shadow(
-            snap, NOW, shadow_since=NOW - 86400,
-            environ={}, root="/nonexistent-2356")
+            snap, NOW, environ={}, root="/nonexistent-2356")
         self.assertIn("metrics/stale-lease-shadow.json", files)
         doc = json.loads(files["metrics/stale-lease-shadow.json"])
-        self.assertEqual(doc["shadow_since"], NOW - 86400)
-        self.assertFalse(doc["auto_enabled"])  # 无 override/仓内文件、影子未满一周
-        self.assertEqual(doc["auto_source"], "shadow")
+        self.assertNotIn("shadow_since", doc)
+        self.assertTrue(doc["auto_enabled"])  # 定版默认开
+        self.assertEqual(doc["auto_source"], "default-on")
         self.assertEqual(len(doc["stale_lease"]), 1)
         self.assertEqual(len(doc["degraded"]), 1)
         world = json.loads(files["world.json"])
-        self.assertEqual(world["shadow"]["stale_lease_shadow_since"],
-                         NOW - 86400)
+        self.assertNotIn("stale_lease_shadow_since", world["shadow"])
 
 
 class StaleLeaseAutoSourceTest(unittest.TestCase):
-    """板行 2356：开关唯一正本仓内文件，三面同口径。"""
+    """ops#638：仓内文件开关与影子门已删，定版默认开，
+    env 紧急 override 保留（env 开关处置另单）。"""
 
-    def _root_with(self, value):
-        import tempfile
-        d = tempfile.mkdtemp()
-        os.makedirs(os.path.join(d, "clerk"))
-        if value is not None:
-            with open(os.path.join(d, "clerk", "stale-lease-auto"),
-                      "w", encoding="utf-8") as f:
-                f.write(value + "\n")
-        return d
-
-    def test_repo_file_is_member_default(self):
-        # 成员面未置 TEAM_STALE_LEASE_AUTO 也读仓内文件=1
-        root = self._root_with("1")
+    def test_default_on_without_env(self):
         self.assertTrue(teamlib.stale_lease_auto_from_env(
-            "TEAM", NOW, environ={}, root=root))
+            "TEAM", NOW, environ={}))
         self.assertEqual(
             teamlib.stale_lease_auto_resolve(
-                NOW, prefixes=("CLERK", "TEAM"), environ={}, root=root),
-            (True, "repo-file:clerk/stale-lease-auto"))
+                NOW, prefixes=("CLERK", "TEAM"), environ={}),
+            (True, "default-on"))
 
-    def test_env_override_beats_file_both_ways(self):
-        root = self._root_with("1")
+    def test_env_override_both_ways(self):
         self.assertEqual(
             teamlib.stale_lease_auto_resolve(
                 NOW, prefixes=("CLERK",),
-                environ={"CLERK_STALE_LEASE_AUTO": "0"}, root=root),
+                environ={"CLERK_STALE_LEASE_AUTO": "0"}),
             (False, "env:CLERK_STALE_LEASE_AUTO"))
-        root0 = self._root_with("0")
         self.assertTrue(teamlib.stale_lease_auto_from_env(
-            "TEAM", NOW, environ={"TEAM_STALE_LEASE_AUTO": "1"},
-            root=root0))
-
-    def test_missing_or_bad_file_falls_back_to_shadow_gate(self):
-        for value in (None, "x"):
-            root = self._root_with(value)
-            self.assertEqual(
-                teamlib.stale_lease_auto_resolve(
-                    NOW, shadow_since=NOW - 86400, environ={},
-                    root=root),
-                (False, "shadow"))
-            self.assertEqual(
-                teamlib.stale_lease_auto_resolve(
-                    NOW, shadow_since=NOW - 8 * 86400, environ={},
-                    root=root),
-                (True, "shadow-week"))
+            "TEAM", NOW, environ={"TEAM_STALE_LEASE_AUTO": "1"}))
 
     def test_world_metrics_reflect_clerk_override(self):
-        # 回归：clerk 自动已开（override=1）而影子未满一周，
-        # metrics auto_enabled 不得再报 false
         snap = {"version": 1, "generated_at": NOW,
                 "content_hash": "abc", "watermarks": {},
                 "degraded": [], "rest": {},
                 "facts": {"prs": [], "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
         files, _r, _d = inbox.build_shadow(
-            snap, NOW, shadow_since=NOW - 86400,
-            environ={"CLERK_STALE_LEASE_AUTO": "1"},
+            snap, NOW,
+            environ={"CLERK_STALE_LEASE_AUTO": "0"},
             root="/nonexistent-2356")
         doc = json.loads(files["metrics/stale-lease-shadow.json"])
-        self.assertTrue(doc["auto_enabled"])
+        self.assertFalse(doc["auto_enabled"])
         self.assertEqual(doc["auto_source"],
                          "env:CLERK_STALE_LEASE_AUTO")
         world = json.loads(files["world.json"])
-        self.assertTrue(world["shadow"]["stale_lease_auto_enabled"])
+        self.assertFalse(world["shadow"]["stale_lease_auto_enabled"])
         self.assertEqual(world["shadow"]["stale_lease_auto_source"],
                          "env:CLERK_STALE_LEASE_AUTO")
 
-    def test_world_metrics_reflect_repo_file(self):
-        snap = {"version": 1, "generated_at": NOW,
-                "content_hash": "abc", "watermarks": {},
-                "degraded": [], "rest": {},
-                "facts": {"prs": [], "issues": [], "branches": []},
-                "board": [], "heartbeats": {}}
-        files, _r, _d = inbox.build_shadow(
-            snap, NOW, shadow_since=NOW - 86400, environ={},
-            root=self._root_with("1"))
-        doc = json.loads(files["metrics/stale-lease-shadow.json"])
-        self.assertTrue(doc["auto_enabled"])
-        self.assertEqual(doc["auto_source"],
-                         "repo-file:clerk/stale-lease-auto")
-
-    def test_member_reap_default_pools_via_repo_file(self):
+    def test_member_reap_default_pools(self):
         # 成员面 reap 缺省判读（不注入 stale_auto、不置 env）：
-        # 本仓文件=1 时 stale 行直接送池，不先回 ready 清租约
-        self.assertEqual(
-            teamlib.stale_lease_auto_file_value(
-                os.path.abspath(ROOT)), True)
+        # 定版默认开，stale 行直接送池
         r = row()
         team.reap([r], {"bai4": NOW}, NOW)
         self.assertEqual((r["owner"], r["state"]), ("pool", "ready"))
         self.assertIn("returned_from=bai4", r["meta"])
-
 
 if __name__ == "__main__":
     unittest.main()

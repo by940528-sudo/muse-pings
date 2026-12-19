@@ -70,8 +70,6 @@ _REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 _DUR = re.compile(r"^(\d+)(s|m|h|d)?$")
 
 
-
-
 def pr_evidence_admissible(pr_created_at, issue_created_at):
     """PR 证据时间门（by940528-sudo/muse-ops#467，用户 2026-12-14
     定）：文员拿 PR 当某单证据时（关单证据判定／自动关单／B 级
@@ -986,8 +984,6 @@ URGENCY = {"unblock": 0, "conflict": 1, "rework": 2, "re-review": 2,
 APPEAR_STREAK = 2        # 义务出现须持续 ≥2 次 derive（§2.4 防抖）
 APPEAR_AGE = 300         # 或已持续 ≥5 分钟
 CONFLICT_POOL_AFTER = 3600   # 作者缺席/久等转 pool 阈值（§2.4 第 4 点）
-HEARTBEAT_STALE = 3600
-HEARTBEAT_STALE_SLOW = 7200   # bai0 恒 45 分钟放宽 ≥2 小时（其余恒 15 分钟为 1 小时）
 REVIEW_EXPAND_AFTER = 1800  # 评审池义务 30 分钟无人认领超时扩呈现（§4.3）
 POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 teamlib.AUTO_ASSIGN_EXCLUDED 同口径；derive 零 IO 不 import teamlib，此处镜像常量、改口径两处同改）
 
@@ -2029,11 +2025,6 @@ def _branch_fact(fx, row):
     return None, False
 
 
-def _branch_fresh(fx, row, now):
-    pushed, _known = _branch_fact(fx, row)
-    return pushed is not None and now - pushed <= 2700
-
-
 # ---------------------------------------------------------------- 自动关单
 # 设计 §5/§9 Phase 3 任务 3（by940528-sudo/muse-ops#303）：A 级自动
 # 关单（close_when 全真当轮即关＋逐项回执，无稳定期观察——
@@ -2500,7 +2491,7 @@ def _dependency_graph(fx, board, contracts, now):
 
 
 def derive(facts, board, contracts, heartbeats, now, prev=None,
-           auto_close_mode="A", proposal_records=None,
+           proposal_records=None,
            archived_rows=()):
     """纯函数核心：-> {obligations, inbox, pool, suspended, relay,
     actions, metrics, notes, state}。state 回传下一轮作 prev（防抖）；
@@ -2580,8 +2571,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
         if ob["kind"] == "close":
             # A 级：义务去抖满（APPEAR_STREAK，照旧不删）即出
             # 关单动作带逐项回执，无稳定期观察（ops#526 板行
-            # 3780）；开关降 B 时同条件只出提议动作（回滚口径，
-            # §9 Phase 3）。
+            # 3780）。
             ref = ob["target"]["ref"]
             contract = contracts_by_ref.get(ref) or {}
             _ok, _unk, detail = eval_all(
@@ -2589,15 +2579,9 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                 board=board, gate_pr_evidence=True,
                 contracts=contracts)
             receipt = close_receipt(ref, contract, detail)
-            if auto_close_mode == "B":
-                actions.append({"kind": "propose-close", "ref": ref,
-                                "rule": RULE_CLOSE_WHEN,
-                                "evidence": ob["evidence"],
-                                "receipt": receipt})
-            else:
-                actions.append({"kind": "close-issue", "ref": ref,
-                                "evidence": ob["evidence"],
-                                "receipt": receipt})
+            actions.append({"kind": "close-issue", "ref": ref,
+                            "evidence": ob["evidence"],
+                            "receipt": receipt})
         elif ob["kind"] == "stale-lease":
             actions.append({"kind": "return-to-pool",
                             "row": ob["target"]["ref"],
@@ -2634,8 +2618,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                "suspended": sum(1 for o in present if o["suspended"]),
                "by_kind": {k: sum(1 for o in present if o["kind"] == k)
                            for k in sorted({o["kind"] for o in present})},
-               "proposals": prop_stats,
-               "auto_close_mode": auto_close_mode}
+               "proposals": prop_stats}
     return {"obligations": present, "inbox": inbox, "pool": pool,
             "suspended": [o for o in present if o["suspended"]],
             "relay": relay, "actions": actions, "proposals": proposals,

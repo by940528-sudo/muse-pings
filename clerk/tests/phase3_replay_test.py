@@ -67,7 +67,7 @@ def kinds(actions):
 
 class Phase3ReplayTest(unittest.TestCase):
     def plan(self, e, rows=()):
-        return clerk_mod.plan_close_when(e, list(rows), NOW, mode="A")
+        return clerk_mod.plan_close_when(e, list(rows), NOW)
 
     def assert_no_nudge_no_close(self, actions):
         self.assertNotIn("nudge-row", kinds(actions))

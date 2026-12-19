@@ -74,15 +74,12 @@ class MakeSnapshotTest(unittest.TestCase):
         with open(os.path.join(
                 self.origin, "clerk", "clerk.py"), "w") as f:
             f.write("# clerk v1\n")
-        with open(os.path.join(
-                self.origin, "clerk", "stale-lease-auto"), "w") as f:
-            f.write("1\n")
 
     def test_snapshot_copies_closure_and_extras(self):
         snap = execsnap.make_snapshot(self.origin)
         self.addCleanup(shutil.rmtree, snap, ignore_errors=True)
         for rel in list(execsnap.SELFCHECK_FILES) + [
-                "clerk/clerk.py", "clerk/stale-lease-auto"]:
+                "clerk/clerk.py"]:
             self.assertTrue(
                 os.path.isfile(os.path.join(snap, rel)), rel)
 

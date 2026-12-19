@@ -56,9 +56,8 @@ jobs:
     env:
       CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
       CLERK_LIVE_ENABLE: "1"
-      # stale-lease 自动开关正本=仓内文件 clerk/stale-lease-auto
-      # (ops#309 板行 2356 定版,用户 2026-12-13 23:41 亲令当场开):
-      # clerk/team 成员/world 报表三面同读,不再在此置 env 分叉。
+      # stale-lease 自动送池定版默认开(by940528-sudo/muse-ops#638
+      # 删仓内文件开关):clerk/team/world 三面同判,不在此置 env 分叉。
     steps:
       - uses: actions/checkout@v4
         with:
