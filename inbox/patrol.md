@@ -1,18 +1,16 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 17:02 JST（epoch 1797667357）
+- 生成：2026-12-19 17:13 JST（epoch 1797668019）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：19（used 1571→1590，remaining 3410）
-- 卡住 3 项（board_gh_conflict×1、stale_entity×2）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 148→155，remaining 4845）
+- 卡住 2 项（board_gh_conflict×1、progress_stalled×1）
 
-## 卡住 3 项
+## 卡住 2 项
 
+- [progress_stalled] 板行 4666 （ops#659）#4666（owner bai13）进度停滞：最后进度 1797666137（epoch）、阶段「gate-wait-4697」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/4666.json（owner bai13）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [board_gh_conflict] 板行 4682 （pings#257）pings#257 已合入但行 #4682 未 done（owner bai9）
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref
-- [stale_entity] 板行 4565 （ops#651）ops#651（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] 成员机零 REST 读（终稿第4条）」，活行 #4565（owner pool）
-  - 建议：认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）
-- [stale_entity] 板行 4567 （ops#653）ops#653（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] derive 单引擎与文员拆解切换（终稿第2/3条）」，活行 #4567（owner pool）
-  - 建议：认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 

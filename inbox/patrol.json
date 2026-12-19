@@ -1,14 +1,28 @@
 {
  "schema": 1,
- "generated_at": 1797667357,
- "generated_jst": "2026-12-19 17:02",
+ "generated_at": 1797668019,
+ "generated_jst": "2026-12-19 17:13",
  "wake": true,
  "reasons": [
-  "卡住 3 项（board_gh_conflict×1、stale_entity×2）"
+  "卡住 2 项（board_gh_conflict×1、progress_stalled×1）"
  ],
- "hash": "2cd900af773d7005",
- "count": 3,
+ "hash": "a389a5f05bb89a8a",
+ "count": 2,
  "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 4666,
+   "owner": "bai13",
+   "ref": "ops#659",
+   "waiting_on": "#4666（owner bai13）进度停滞：最后进度 1797666137（epoch）、阶段「gate-wait-4697」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/4666.json",
+   "since": 1797666137,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/4666.json",
+   "progress_at": 1797666137,
+   "progress_stage": "gate-wait-4697",
+   "progress_done": 3,
+   "progress_total": 4
+  },
   {
    "category": "board_gh_conflict",
    "row_id": 4682,
@@ -17,36 +31,6 @@
    "waiting_on": "pings#257 已合入但行 #4682 未 done",
    "since": null,
    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 4565,
-   "row_ids": [
-    4565
-   ],
-   "owner": "pool",
-   "ref": "ops#651",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797656108,
-   "entity_title": "[工具重构二轮] 成员机零 REST 读（终稿第4条）",
-   "waiting_on": "ops#651（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] 成员机零 REST 读（终稿第4条）」，活行 #4565",
-   "since": 1797656108,
-   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 4567,
-   "row_ids": [
-    4567
-   ],
-   "owner": "pool",
-   "ref": "ops#653",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797656737,
-   "entity_title": "[工具重构二轮] derive 单引擎与文员拆解切换（终稿第2/3条）",
-   "waiting_on": "ops#653（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] derive 单引擎与文员拆解切换（终稿第2/3条）」，活行 #4567",
-   "since": 1797656737,
-   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -55,15 +39,15 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 25.5
+  "elapsed_sec": 20.9
  },
  "error": null,
  "rest": {
-  "delta": 19,
-  "used_before": 1571,
-  "used_after": 1590,
-  "remaining_after": 3410,
-  "reset": 1797667584
+  "delta": 7,
+  "used_before": 148,
+  "used_after": 155,
+  "remaining_after": 4845,
+  "reset": 1797671199
  },
  "whole_skip": {
   "members": {
