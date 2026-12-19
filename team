@@ -55,7 +55,7 @@ from gh import transport
 # gh.transport/store，不经此读客户端。
 _GH = gh.Client(lambda *a, **k: localfacts.api(*a, **k))
 import teamlib
-import render
+import render, stuckloop
 
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
@@ -2064,8 +2064,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    decider=decider, hold=hold, roster=roster,
                    batch=batch)
     broadcast, batch, hold = _g["broadcast"], _g["batch"], _g["hold"]
-    decider, no_default, _add_warn = (_g["decider"],
-                                      _g["no_default"], _g["warn"])
+    decider, no_default, _add_warn = _g["decider"], _g["no_default"], _g["warn"]
     t = begin(me)
     due = parse_due(due_text, t) if due_text else 0
     if due_text and not due:
@@ -2080,8 +2079,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
     def fn(rows, stamps, shas):
         stamps[me] = t
         if idem_key:
-            same = teamlib.same_obligation_rows(
-                rows, idem_key, exclude_ids=set(supersedes))
+            same = teamlib.same_obligation_rows(rows, idem_key, exclude_ids=set(supersedes))
             if same:
                 ids = "、".join(f"#{r['id']}" for r in same)
                 raise BusinessError(
@@ -2089,6 +2087,9 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                     f"（owner {same[0]['owner']}、ref {same[0]['ref']}），"
                     "不新建——先催原行；确属新事项请改标题/--idem 区分，"
                     "或 --supersedes 取代原行")
+        _loop_msg = stuckloop.add_loop_guard(rows, owner, ref, kind, idem_explicit=bool(idem), supersedes=supersedes)
+        if _loop_msg:
+            raise BusinessError("add refused: " + _loop_msg + "，未落行")
         # 一审行同 ref 去重（板行 2299）：手工带依赖门审查行与文员
         # 跨仓自动行曾 5 秒竞态双建（板行 2294/2295）、双认领双审。
         # 快照已新鲜时写时当场拒重：同 ref 已有未 done 一审行（任一
@@ -2100,8 +2101,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         if ref and teamlib.is_first_review_row(
                 {"kind": kind, "title": teamlib.clean_field(title),
                  "src": ""}):
-            same_ref = teamlib.live_first_review_rows(
-                rows, ref, exclude_ids=set(supersedes))
+            same_ref = teamlib.live_first_review_rows(rows, ref, exclude_ids=set(supersedes))
             if same_ref:
                 ids = "、".join(
                     f"#{r['id']}（owner {r['owner']}、{r['state']}"
@@ -2113,8 +2113,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                     "（防双认领双审）——依赖门用 team gate 挂原行、"
                     "先催原行，或 --supersedes 取代原行；确属复审/"
                     "复核请标题前缀带 [复审]/[复核] 标记区分")
-        exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref),
-                                    title)
+        exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref), title)
         # 显式 --idem 区分（ops#592 首审返工）：任一侧显式键与对方
         # 键不同即明示不同事项，exact 全同标题守卫不误拦；同键已由
         # 上面 same_obligation_rows 合并提示拦截。
@@ -2133,10 +2132,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         # 者本人，冻结进 meta，后入队者不被追溯义务。
         roster_snap = []
         if broadcast:
-            roster_snap = sorted( set(roster) or
-                (set(teamlib.derive_members(rows, stamps))
-                 - {"pool"} | {me}),
-                key=teamlib.member_sort_key)
+            roster_snap = sorted(set(roster) or (set(teamlib.derive_members(rows, stamps)) - {"pool"} | {me}), key=teamlib.member_sort_key)
             roster_snap = [m for m in roster_snap
                            if re.fullmatch(teamlib.MEMBER_SHAPE, m)]
         nid = teamlib.next_row_id(rows, ARCHIVED_IDS)
@@ -2190,9 +2186,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         if _sr_warn:
             warns = warns + [_sr_warn]
         rows.append(row)
-        writes = [(row, None)] + writes_of(
-            rows, shas,
-            {o["id"] for o in olds} | {r["id"] for r, _hit in rewired})
+        writes = [(row, None)] + writes_of(rows, shas, {o["id"] for o in olds} | {r["id"] for r, _hit in rewired})
         return writes, (row, near, olds, rewired, warns)
 
     (row, near, olds, rewired, warns), _, _ = transact_rows(
@@ -3437,6 +3431,10 @@ def cmd_cancel(me, tid, reason=""):
     print(f"cancelled #{r['id']} gen={r['gen']} title={r['title']}")
     return 0
 
+
+
+def cmd_escape(me, tid, mode="", member="", reason="", confirm=False):  # 实现单点 stuckloop.escape_command
+    return stuckloop.escape_command(me, tid, mode, member, reason, confirm, begin=begin, transact_rows=transact_rows, writes_of=writes_of, error=BusinessError, archived_ids=ARCHIVED_IDS)
 
 def cmd_retype(me, tid, kind):
     """行转类型（kind 列）：如 doing 的活转 review、work 转 ask。只许转
@@ -5162,41 +5160,37 @@ def _run_progress(ctx):
 
 def _run_share(ctx):
     me, args = ctx.me, ctx.args
-    rest, evidence, waive, reason = [], "", [], ""
-    i = 1
+    rest, vals, waive, i = [], {"--evidence": "", "--reason": ""}, [], 1
     while i < len(args):
-        if args[i] == "--evidence" and i + 1 < len(args):
-            evidence = args[i + 1]; i += 2
-        elif args[i] == "--waive" and i + 1 < len(args):
-            waive = [x.strip() for x in args[i + 1].split(",")
-                     if x.strip()]; i += 2
-        elif args[i] == "--reason" and i + 1 < len(args):
-            reason = args[i + 1]; i += 2
-        elif args[i].startswith("--"):
-            i += 1
-        else:
-            rest.append(args[i]); i += 1
+        if args[i] in vals and i + 1 < len(args): vals[args[i]] = args[i + 1]; i += 2
+        elif args[i] == "--waive" and i + 1 < len(args): waive = [x.strip() for x in args[i + 1].split(",") if x.strip()]; i += 2
+        elif args[i].startswith("--"): i += 1
+        else: rest.append(args[i]); i += 1
     tid = _row_id_arg(rest, "share")
-    if tid is None:
-        return 2
-    return cmd_share(me, tid, evidence=evidence,
-                     waive=waive, reason=reason)
+    return 2 if tid is None else cmd_share(me, tid, evidence=vals["--evidence"], waive=waive, reason=vals["--reason"])
 
 
 def _run_cancel(ctx):
     me, args = ctx.me, ctx.args
-    rest, reason, i = [], "", 1
+    rest, vals, i = [], {"--reason": ""}, 1
     while i < len(args):
-        if args[i] == "--reason" and i + 1 < len(args):
-            reason = args[i + 1]; i += 2
-        elif args[i].startswith("--"):
-            i += 1
-        else:
-            rest.append(args[i]); i += 1
+        if args[i] in vals and i + 1 < len(args): vals[args[i]] = args[i + 1]; i += 2
+        elif args[i].startswith("--"): i += 1
+        else: rest.append(args[i]); i += 1
     tid = _row_id_arg(rest, "cancel")
-    if tid is None:
-        return 2
-    return cmd_cancel(me, tid, reason=reason)
+    return 2 if tid is None else cmd_cancel(me, tid, reason=vals["--reason"])
+
+
+def _run_escape(ctx):
+    me, args = ctx.me, ctx.args
+    rest, vals, i = [], {"--mode": "", "--member": "", "--reason": ""}, 1
+    while i < len(args):
+        if args[i] in vals and i + 1 < len(args): vals[args[i]] = args[i + 1]; i += 2
+        elif args[i].startswith("--"): i += 1
+        else: rest.append(args[i]); i += 1
+    tid = _row_id_arg(rest, "escape")
+    return 2 if tid is None else cmd_escape(me, tid, mode=vals["--mode"], member=vals["--member"], reason=vals["--reason"], confirm="--confirm" in args)
+
 
 
 def _run_retype(ctx):
@@ -5358,6 +5352,8 @@ COMMANDS = cli.Registry([
         example='team share 4245 --evidence <回帖链接>',
         value_flags=('--evidence', '--waive', '--reason'), bool_flags=(),
         mutator=_run_share, positional='row'),
+    cli.Command('escape', usage='team escape <行号> --mode waive|decide|close [--member baiN] --reason <证据链接> | --confirm [--as <代号>]（双人确认）', example='team escape 4808 --mode waive --member bai15 --reason <证据链接>',
+        value_flags=('--mode', '--member', '--reason'), bool_flags=('--confirm',), mutator=_run_escape, positional='row'),
     cli.Command('retype', usage='team retype <行号> <kind> [--as <代号>]',
         example='team retype 4245 check',
         value_flags=(), bool_flags=(),
@@ -5410,9 +5406,8 @@ COMMANDS = cli.Registry([
         example='team gate 4245 --blocked-by 4244 --reason <出处链接>',
         value_flags=('--blocked-by', '--unblocked-by', '--reason', '--not-before', '--not-before-approved'), bool_flags=(),
         mutator=_run_gate, positional='row'),
-    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号[,行号...]|URL|仓#号> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]（key 白名单：superseded_by/rewired_to/supersedes/rewired_from 填行号；origin/design 填出处 URL 或仓#号补登）',
-        example='team correct-meta 4245 origin ops#591 --reason <帖子链接>',
-        value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
+    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号[,行号...]|URL|仓#号> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]',
+        example='team correct-meta 4245 origin ops#591 --reason <帖子链接>', value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
         mutator=_run_correct_meta, positional='row+key+value'),
     cli.Command('command', usage='team command <ask|blocked|hold|ready|close|done|handoff|verdict|round> --ref <仓#号> [--idem <键>] [--pr] [参数...]',
         example="team command hold --ref ops#657 --idem c1 '等上游'", mutator=_run_command, positional='',

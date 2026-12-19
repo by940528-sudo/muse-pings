@@ -71,6 +71,7 @@ import time
 import inbox as inbox_mod  # world 分支文件读（判据层）
 import store  # world 发布单点（ops#647）
 from gh import transport
+import stuckloop  # 检查者规范单点
 import teamlib
 import wholeskip
 
@@ -293,7 +294,8 @@ def render_md(inbox):
             lines.append(f"- 整跳检出 unknown：{ws['error']}"
                          "（不当干净）")
     lines += ["", "处置完 done 巡查行（src=patrol-stuck）；"
-              "巡查转空会自动收尾未认领行。"]
+              "巡查转空会自动收尾未认领行。",
+              "", stuckloop.CHECKER_NORM]
     return "\n".join(lines) + "\n"
 
 
@@ -418,6 +420,7 @@ def apply_board(board_dir, archive_rows, wake, h, now, inputs=None):
                 else:
                     nxt += (f"；结论指纹已变（上次核销行 "
                             f"#{prev['id']}，变化项无存量输入可比）")
+        nxt += "；" + stuckloop.CHECKER_NORM
         row = {"id": teamlib.next_row_id(rows, arch),
                "owner": "pool", "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
@@ -716,6 +719,7 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
         blob = json.dumps(canon, ensure_ascii=False, sort_keys=True)
         if len(blob) <= 1200:
             meta["fp_inputs"] = blob
+        nxt += "；" + stuckloop.CHECKER_NORM
         row = {"id": teamlib.next_row_id(rows, arch),
                "owner": "pool", "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
