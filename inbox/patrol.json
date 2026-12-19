@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797664888,
- "generated_jst": "2026-12-19 16:21",
+ "generated_at": 1797664964,
+ "generated_jst": "2026-12-19 16:22",
  "wake": true,
  "reasons": [
-  "卡住 3 项（progress_stalled×2、stale_entity×1）"
+  "卡住 4 项（board_gh_conflict×1、progress_stalled×2、stale_entity×1）"
  ],
- "hash": "c207ed770abf0490",
- "count": 3,
+ "hash": "0765a5cf84ed6151",
+ "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
@@ -38,11 +38,21 @@
    "progress_total": 2
   },
   {
+   "category": "board_gh_conflict",
+   "row_id": 4682,
+   "owner": "pool",
+   "ref": "pings#257",
+   "waiting_on": "pings#257 已合入但行 #4682 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+  },
+  {
    "category": "stale_entity",
    "row_id": 4553,
    "row_ids": [
     4553,
-    4613
+    4613,
+    4679
    ],
    "owner": "pool",
    "ref": "ops#639",
@@ -60,14 +70,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 20.6
+  "elapsed_sec": 26.1
  },
  "error": null,
  "rest": {
   "delta": 9,
-  "used_before": 300,
-  "used_after": 309,
-  "remaining_after": 4691,
+  "used_before": 336,
+  "used_after": 345,
+  "remaining_after": 4655,
   "reset": 1797667584
  },
  "whole_skip": {
