@@ -380,8 +380,10 @@ class HeartbeatRetryTest(unittest.TestCase):
         class T:
             def __init__(self):
                 self.calls = 0
-            def get_sha(self, repo, path, ref=None):
-                return 200, "sha0"
+            def get_contents(self, repo, path, branch=None):
+                # store 后端接口（by940528-sudo/muse-ops#676 板行
+                # 4813）：读不到 sha 不再当新建盲写，替身须真给 sha
+                return 200, "old\n", "sha0"
             def put_contents(self, repo, path, content, message,
                              sha=None, branch=None):
                 st = statuses[min(self.calls, len(statuses) - 1)]

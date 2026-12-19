@@ -270,18 +270,38 @@ class Store:
         """无条件写一个文件：先读现行 sha 再带 sha 写（known_sha
         只许首轮用，冲突后重读现行 sha）。任何失败都重试至
         retries 次（单写者文件无业务冲突语义），耗尽抛
-        WriteError。返回成功状态码。"""
+        WriteError。返回成功状态码。
+
+        读不到 sha 时只有读回 404（确认文件不存在）才许无 sha
+        新建；其余读失败（非 404 状态、200 无 sha、读抛异常）
+        一律不落写、按失败尝试重试重读——把读失败当新建无 sha
+        写既有文件必撞 422 sha wasn't supplied，且真因（读失败）
+        被 422 掩盖（by940528-sudo/muse-ops#676 板行 4813）。"""
         last = ""
+        status = None
         for attempt in range(1, retries + 1):
             sha = known_sha if attempt == 1 else None
             if sha is None:
                 try:
                     _st, _text, sha = self.read(path, branch=branch)
-                except Exception:
+                except Exception as e:
                     _st, sha = None, None
+                    read_detail = f"read error: {e}"
+                else:
+                    read_detail = f"read status={_st} 无 sha"
                 self._log(f"GET {path} status={_st}")
-            ok, status, detail = self.attempt_write(
-                Write(path, content, sha, branch=branch), message)
+                if sha is None and _st != 404:
+                    status, detail = _st, (
+                        f"status={_st} 读现行 sha 失败（{read_detail}），"
+                        "未确认不存在不无 sha 落写")
+                    ok = False
+                else:
+                    ok, status, detail = self.attempt_write(
+                        Write(path, content, sha, branch=branch),
+                        message)
+            else:
+                ok, status, detail = self.attempt_write(
+                    Write(path, content, sha, branch=branch), message)
             if ok:
                 return status
             last = detail
