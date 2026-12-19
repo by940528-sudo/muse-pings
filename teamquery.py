@@ -26,6 +26,7 @@ def _index(snap):
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=23（by940528-sudo/muse-ops#666 板行 4643）：stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），find 同增 gh_unknown_detail；patrol 收件箱同步呈现。字段只增、判据不变。
 # QUERY_SCHEMA_VER=22（by940528-sudo/muse-ops#615 板行 4352 R7 收口）：静默检出阈值 2 小时改 1.5 小时（teamlib.STALE_THRESHOLD_SEC 单一正本、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。
 # QUERY_SCHEMA_VER=21（by940528-sudo/muse-ops#596 板行 4250）：新增 team ready 查询面（ready_result/fmt_ready，PR 就绪一句话判据 teamlib.pr_ready_verdict＋derive.verdict_chain，文本与 --json 同 dict）。
 # QUERY_SCHEMA_VER=20（by940528-sudo/muse-ops#594 板行 4248）：stuck 新增 progress_stalled 类（长任务进度停滞，判据 teamlib.progress_stall，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>，人工 done 后冷却同 stale_row）；row_view 增 progress 摘要字段。
@@ -177,11 +178,14 @@ def find_result(snap, query, now, gh_by_ref=None, plan=None):
                    if i in index["by_id"] and not index["by_id"][i].get("virtual")]
     entities = []
     gh_unknown = 0
+    gh_unknown_detail = {}
     for ref in plan["refs"]:
         gh = (gh_by_ref or {}).get(ref) or {}
         status = gh.get("status")
         if status is None:
             gh_unknown += 1
+            gh_unknown_detail[ref] = teamlib.disclosure_error(
+                gh.get("error") or "原因未记录（调用方未传 error）")
         review_rows = [r["id"] for r in snap["all_rows"]
                        if r.get("ref") == ref and teamlib.is_review_row(r)]
         entities.append({
@@ -193,6 +197,7 @@ def find_result(snap, query, now, gh_by_ref=None, plan=None):
     out["entities"] = entities
     if gh_unknown:
         out["disclosures"]["gh_unknown_refs"] = gh_unknown
+        out["disclosures"]["gh_unknown_detail"] = gh_unknown_detail
     return out
 
 
@@ -232,6 +237,9 @@ def fmt_find(res):
     d = res["disclosures"]
     if d.get("gh_unknown_refs"):
         lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态读不到")
+        for ref, err in sorted(
+                (d.get("gh_unknown_detail") or {}).items()):
+            lines.append(f"  {ref}：{err}")
     return lines
 
 
@@ -347,7 +355,7 @@ def fmt_load(res):
 
 def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
                  unknown_segments=None, budget_sec=None,
-                 elapsed_sec=None):
+                 elapsed_sec=None, gh_errors=None):
     """stuck 结果 dict：判读只调 teamgraph.stuck_findings（板侧＋
     GitHub 侧＋去重/冷却，ops#613 R5），本函数只组装呈现形状与
     输入侧披露（xrepo 错误/降级段、时延预算段），不判读。
@@ -356,12 +364,18 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
     index = _index(snap)
     findings, judged = teamgraph.stuck_findings(
         index, snap["rows"], snap["all_rows"], snap["stamp_epochs"],
-        now, ages=ages, xrepo=xrepo, gh_by_ref=gh_by_ref)
+        now, ages=ages, xrepo=xrepo, gh_by_ref=gh_by_ref,
+        gh_errors=gh_errors)
     out = _base("stuck", snap, now)
     if xrepo is not None:
         error_repos = [k for k, v in xrepo.items() if "error" in v]
         if error_repos:
             out["disclosures"]["xrepo_error_repos"] = error_repos
+            # 错误原文披露（ops#666）：仓名清单之外带截断脱敏
+            # 原文，事后可区分二级限流/5xx/超时/权限。
+            out["disclosures"]["xrepo_errors"] = {
+                k: teamlib.disclosure_error(xrepo[k].get("error"))
+                for k in error_repos}
         degraded = [f"{k}: {d}" for k, v in xrepo.items()
                     for d in (v.get("degraded") or ())]
         if degraded:
@@ -426,6 +440,9 @@ def fmt_stuck(res, local_only=False):
     if d.get("gh_unknown_refs"):
         lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态"
                      "读不到（已计数，不当无问题）")
+        for ref, err in sorted(
+                (d.get("gh_unknown_detail") or {}).items()):
+            lines.append(f"  {ref}：{err}")
     if d.get("stale_entity_unknown_updated"):
         lines.append(f"⚠ {d['stale_entity_unknown_updated']} 个 open "
                      "单/PR 的 updated_at 读不到（久未更新检测"
@@ -433,6 +450,9 @@ def fmt_stuck(res, local_only=False):
     if d.get("xrepo_error_repos"):
         lines.append(f"⚠ 跨仓快照失败的仓：{d['xrepo_error_repos']}"
                      "（这些仓的 PR 无行检查本轮缺省）")
+        for repo, err in sorted(
+                (d.get("xrepo_errors") or {}).items()):
+            lines.append(f"  {repo}：{err}")
     if d.get("xrepo_degraded"):
         lines.append(f"⚠ 跨仓列表降级：{d['xrepo_degraded']}")
     if unknown:
