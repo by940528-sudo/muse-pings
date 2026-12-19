@@ -202,8 +202,8 @@ def _team_ver(root):
 
 
 def template_state(state_dir, member, now, fresh_sec=2 * 3600):
-    """薄壳装载状态（thin_shell.py 每轮写 <代号>-template.json，
-    by940528-sudo/muse-ops#692 板行 5253）：本轮装载的正文
+    """薄壳装载状态（thin_shell.py 每轮写 <代号>-template.json）：
+    本轮装载的正文
     版本与来源，供心跳落 template_ver/template_src 版本戳，
     巡查/文员读戳核版本。无状态文件（未切换薄壳）或状态过期
     （>2 小时，非本轮装载）返回 none/none，不冒充已装载。"""
@@ -483,10 +483,9 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         except Exception:
             rest_snap = None
         known_sha = _heartbeat_pre_read(member, report, transport)
-        content = heartbeat_content(
-            now, report, cap, prev_stamp, team_ver=_team_ver(root),
-            rest_lines=rest_lines,
-            template=template_state(state_dir, member, now))
+        content = heartbeat_content(now, report, cap, prev_stamp,
+                                    team_ver=_team_ver(root), rest_lines=rest_lines,
+                                    template=template_state(state_dir, member, now))
         ok, note = write_heartbeat(member, content, backend=transport,
                                    known_sha=known_sha)
         heartbeat = {"written": ok, "note": note}
@@ -567,8 +566,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         "quota_freshness": teamlib.freshness(
             now, "门铃本轮取数（subscription-status＋写戳响应头）",
             now),
-        "heartbeat": heartbeat, "capability": cap,
-        "template": template_state(state_dir, member, now),
+        "heartbeat": heartbeat, "capability": cap, "template": template_state(state_dir, member, now),
         "quota": report,
         "quota_route": teamlib.quota_route_text(member, report, now),
         "mine": len(mine), "pool_claimable": len(pool_ok),

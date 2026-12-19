@@ -797,29 +797,19 @@ def template_verdict(body_text, template_text):
     报 WARN 给正解，不假装 PASS。"""
     want = template_version(template_text)
     if body_text is None:
-        return "WARN", (f"未提供本机定时任务正文导出件，无法核模板"
-                        f"版本（模板现行 {want}；正解：把本机任务正文"
-                        "导出到文件并设 TEAM_TASK_BODY_FILE=<路径> "
-                        "后重跑 doctor/accept）")
-    # 薄壳正文（ops#692 板行 5253）：本机任务只留壳，模板正文
-    # 在仓内 team-next-body.md，版本核对移至每轮心跳版本戳
-    # （template_ver/template_src），doctor 只核壳形态齐全：
-    # 薄壳版本标记＋装载命令，缺一不算薄壳、落回旧判据报红。
+        return "WARN", (f"未提供本机定时任务正文导出件，无法核模板版本（模板现行 {want}；"
+                        "正解：导出正文并设 TEAM_TASK_BODY_FILE=<路径> 后重跑 doctor/accept）")
+    # 薄壳正文：只核壳形态（版本标记＋装载命令），正文版本以心跳 template_ver/template_src 落戳核对
     shell_m = re.search(r"薄壳版本[:：]\s*(\S+)", body_text or "")
     if shell_m and "thin_shell.py load" in body_text:
-        return "PASS", (f"本机正文为薄壳 {shell_m.group(1)}，"
-                        "模板正文版本以每轮心跳 template_ver/"
-                        "template_src 落戳核对（仓内 "
-                        "team-next-body.md 为正本）")
+        return "PASS", f"本机正文为薄壳 {shell_m.group(1)}，模板正文版本以每轮心跳 template_ver/template_src 落戳核对"
     got = template_version(body_text)
     if got is None:
-        return "FAIL", (f"本机正文无模板版本标记（模板现行 {want}，"
-                        "属旧版正文；正解：按 team-next-task.md "
-                        "模板全文更新本机任务正文）")
+        return "FAIL", (f"本机正文无模板版本标记（模板现行 {want}，属旧版正文；"
+                        "正解：按 team-next-task.md 模板全文更新本机任务正文）")
     if got != want:
         return "FAIL", (f"本机正文模板版本 {got} ≠ 模板现行 {want}"
-                        "（正解：按 team-next-task.md 模板全文更新"
-                        "本机任务正文并 cron.view 读回）")
+                        "（正解：按 team-next-task.md 模板全文更新本机任务正文并 cron.view 读回）")
     return "PASS", f"本机正文模板版本 {got} 与模板一致"
 
 

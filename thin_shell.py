@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""thin_shell — team-next 薄壳装载器（by940528-sudo/muse-ops#692
-板行 5253，裁定见该单板行 5248 回帖）。
+"""thin_shell — team-next 薄壳装载器。
 
 分工：本机定时任务正文只留薄壳（身份参数：代号、job id、克隆
 路径＋装载命令，`shell` 子命令生成）；模板正文正本在仓内
@@ -57,8 +56,7 @@ _FALLBACK_BODY = """模板版本: team-next-template-fallback
 按最小兜底正文运行（告警见装载器输出首行 alert，不得静默）：
 在本机克隆目录 <克隆路径> 先跑门铃、再跑 team next，照输出
 办在办与点名行；板只能用 team 命令改；本轮报告与首个证据帖
-注明装载失败与 alert 值，并落 check 行进池报装载故障（ref
-by940528-sudo/muse-ops#692），不自行改本机任务正文。
+注明装载失败与 alert 值，并落 check 行进池报装载故障，不自行改本机任务正文。
 
     cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./doorbell.py --as <代号> --root <克隆路径>
     cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./team next --as <代号>
