@@ -23,7 +23,7 @@
      （到期动作记入计划文本）；缺到期动作 -> needs-human 真建行请补，不登记；对象已在等 -> 不重复；
      本线程无署名者未 done 的行 -> 不登记
   K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（bai0 24 小时否决窗）；未到期／已翻转不动；到期无默认 -> 不翻转，只置 due_alerted 标记
-  L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值＝期望间隔＋15 分钟宽限（旧戳沿用 next_interval_min 字段、新戳按身份常量其余 15→30 分钟/bai0 120 分钟）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级落池行／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
+  L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值＝期望间隔＋15 分钟宽限（间隔按身份常量其余 15→30 分钟/bai0 120 分钟）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级落池行／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1），确认文本进 meta.note；缺交接说明 -> needs-human 真建行请补；对象即本人／本线程无署名者行 -> 不交接
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
   X. 跨仓对账（M7）：schedule 快照与活板对账——派生单轨不补建审查行，
@@ -493,16 +493,15 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("名下无未完行", r.stdout)
         self.assertNotIn("L2 ", r.stdout)
 
-    def _silence_plan(self, age_min, interval, rows=()):
-        stamps = {"bai2": {"epoch": NOW_I - age_min * 60,
-                           "next_interval_min": interval}}
+    def _silence_plan(self, age_min, rows=()):
+        stamps = {"bai2": {"epoch": NOW_I - age_min * 60}}
         return clerk_mod.reconcile_silence(list(rows), NOW_I, stamps)
 
     def test_l_silence_threshold_by_interval(self):
-        # L8（ops#198）. 阈值＝预定间隔＋15 分钟宽限：15 档 31 分钟落
-        # 问行、29 分钟不落；45 档 50 分钟不落、61 分钟落；文案写清
-        # 阈值来源。无活行同样落（行况注明、ref 挂 ops#198）
-        acts = self._silence_plan(31, 15)
+        # L8（ops#198）. 阈值＝身份间隔＋15 分钟宽限：bai2 恒 15
+        # 档，31 分钟落问行、29 分钟不落；文案写清阈值来源。
+        # 无活行同样落（行况注明、ref 挂 ops#198）
+        acts = self._silence_plan(31)
         self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
         self.assertIn("阈值 30 分钟＝期望间隔 15 分钟＋15 分钟宽限",
                       acts[0]["text"])
@@ -510,12 +509,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(acts[0]["row"]["owner"], "bai2")
         self.assertEqual(acts[0]["row"]["ref"], "ops#198")
         self.assertEqual(acts[0]["row"]["src"], "clerk-silence-bai2")
-        self.assertEqual(self._silence_plan(29, 15), [])
-        self.assertEqual(self._silence_plan(50, 45), [])
-        acts = self._silence_plan(61, 45)
-        self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
-        self.assertIn("阈值 60 分钟＝期望间隔 45 分钟＋15 分钟宽限",
-                      acts[0]["text"])
+        self.assertEqual(self._silence_plan(29), [])
 
     def test_l_silence_no_work_and_no_duplicate_ask(self):
         # L9（ops#198）. 全行合法等待超阈值照样落问行；已有问行未满
@@ -525,7 +519,7 @@ class ReplayTest(unittest.TestCase):
                    "blocked_by": ["bai0"], "ref": "ops#1",
                    "title": "[bai2] 合法等待中", "updated": NOW_I - 3600,
                    "kind": "", "meta": ""}
-        acts = self._silence_plan(31, 15, [blocked])
+        acts = self._silence_plan(31, [blocked])
         self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
         self.assertIn("名下行全在合法等待", acts[0]["text"])
         self.assertEqual(acts[0]["row"]["ref"], "ops#1")
@@ -534,12 +528,12 @@ class ReplayTest(unittest.TestCase):
                "title": "[问] 静默确认：bai2 请回岗落戳",
                "updated": NOW_I - 1800, "kind": "silence",
                "meta": "member=bai2"}
-        acts = self._silence_plan(31, 15, [ask])
+        acts = self._silence_plan(31, [ask])
         self.assertEqual(len(acts), 1)
         self.assertNotIn("row", acts[0])
         self.assertIn("本轮不重复 /ask", acts[0]["text"])
         ask_old = dict(ask, updated=NOW_I - 3700)
-        acts = self._silence_plan(120, 15, [ask_old])
+        acts = self._silence_plan(120, [ask_old])
         self.assertEqual([a["kind"] for a in acts], ["silence-escalate"])
         self.assertEqual(acts[0]["row"]["src"], "clerk-silence-esc-bai2")
         self.assertEqual(acts[0]["row"]["owner"], "pool")
