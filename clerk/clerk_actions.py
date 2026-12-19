@@ -1047,8 +1047,7 @@ def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
     teamlib.lease_verdict）：分支推送续期中不回收；双条件 stale
     送回 pool（meta returned_from/stale_lease 留痕）；分支事实
     unknown 只回 ready owner 不变、不送池。stale_auto 缺省读
-    判读 teamlib.stale_lease_auto_resolve（env 紧急 override
-    > 定版默认开）。"""
+    判读 teamlib.stale_lease_auto_resolve（定版默认开）。"""
     if stale_auto is None:
         stale_auto = teamlib.stale_lease_auto_from_env("CLERK", now)
     branch_pushed = branch_pushed or {}
@@ -1084,7 +1083,7 @@ def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
                                            "holder": "", "gen": gen,
                                            "meta": teamlib.fmt_meta(meta)}}})
         else:
-            why = ("自动送池被 env override 关闭"
+            why = ("自动送池被注入判读关闭"
                    if verdict["stale"]
                    else "分支事实 unknown 不送池")
             out.append({"kind": "lease-expired",

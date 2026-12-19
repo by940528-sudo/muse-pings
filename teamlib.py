@@ -1884,23 +1884,18 @@ def stale_lease_auto_resolve(now, prefixes=(), environ=None,
     """stale-lease 自动送回池判读 -> (enabled, source)，三面
     （clerk 执行面/team 成员面/world 报表面）统一。定版默认开
     （by940528-sudo/muse-ops#638：仓内文件开关与影子满一周门
-    已删）；env <prefix>_STALE_LEASE_AUTO 只作单面紧急 override
-    （回滚演练/临时停面，env 开关处置另单），优先级高于默认。
-    source 机读留痕（env:<名>/default-on），报表面 auto_enabled
-    必须带 source，防误读。now/root 参数保留调用形状兼容。"""
-    import os
-    env = os.environ if environ is None else environ
-    for prefix in prefixes:
-        raw = str(env.get(prefix + "_STALE_LEASE_AUTO") or "").strip()
-        if raw in ("1", "0"):
-            return raw == "1", f"env:{prefix}_STALE_LEASE_AUTO"
+    已删；env <prefix>_STALE_LEASE_AUTO 紧急 override 面 D8
+    查证无人在用，已按 by940528-sudo/muse-ops#645 删除）。
+    source 机读留痕（default-on），报表面 auto_enabled 必须带
+    source，防误读。now/prefixes/environ/root 参数保留调用
+    形状兼容，不再读。"""
     return True, "default-on"
 
 
 def stale_lease_auto_from_env(prefix, now, environ=None, root=None):
     """单执行面判读（team 成员面 prefix=TEAM、clerk 执行面
-    prefix=CLERK）：env 紧急 override 优先，其次定版默认开。
-    判据唯一实现 stale_lease_auto_resolve。"""
+    prefix=CLERK）：定版默认开。判据唯一实现
+    stale_lease_auto_resolve。"""
     return stale_lease_auto_resolve(
         now, prefixes=(prefix,), environ=environ, root=root)[0]
 

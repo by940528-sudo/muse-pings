@@ -62,6 +62,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import flags  # 开关统一登记入口（ops#645）
+
 API = "https://api.github.com"
 _SURROGATE_DIR = "/opt/muse/skills/custom-connector-setup/bin"
 
@@ -234,9 +236,9 @@ def ledger_file():
     TEAM_REST_COUNT_FILE 明示优先；其次 TEAM_CLONE 克隆旁；再次
     本机固定克隆 ~/workspace/muse-pings 旁（装 shim 的克隆与跑
     team 的克隆不一致时计数也不落错账）；都没有才落本文件旁。"""
-    if os.environ.get("TEAM_REST_COUNT_FILE"):
-        return os.environ["TEAM_REST_COUNT_FILE"]
-    clone = os.environ.get("TEAM_CLONE")
+    if flags.get("TEAM_REST_COUNT_FILE"):
+        return flags.get("TEAM_REST_COUNT_FILE")
+    clone = flags.get("TEAM_CLONE")
     if clone:
         return os.path.join(clone, ".rest-counts.json")
     main_clone = os.path.expanduser("~/workspace/muse-pings")
@@ -249,7 +251,9 @@ def ledger_file():
 def ensure_ledger_file():
     """把账本落点钉进环境（连接器进程无 TEAM_CLONE 时与 team
     写戳捎带同一账），返回落点。"""
-    return os.environ.setdefault("TEAM_REST_COUNT_FILE", ledger_file())
+    if "TEAM_REST_COUNT_FILE" not in os.environ:
+        os.environ["TEAM_REST_COUNT_FILE"] = ledger_file()
+    return flags.get("TEAM_REST_COUNT_FILE")
 
 
 def _load_count_file():

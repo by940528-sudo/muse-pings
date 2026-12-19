@@ -33,11 +33,14 @@ import sys
 import tempfile
 import time
 
+import flags  # 开关统一登记入口（ops#645）
+
 # 执行闭包全集：team 本体＋同目录导入闭包（含惰性导入）。
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
     "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
-    "derive.py", "execsnap.py", "facts.py", "ghclient.py",
+    "derive.py", "execsnap.py", "facts.py", "flags.py",
+    "ghclient.py",
     "ghread.py", "inbox.py",
     "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py", "worldio.py")
@@ -188,7 +191,7 @@ def should_snapshot(argv, environ=None):
     是诊断入口不走（版本环须看原执行目录）。命令判定与
     team.bai0 同口径剥 --as/额度自报 flag 对。"""
     env = os.environ if environ is None else environ
-    if env.get(SNAPSHOT_ENV) in ("0", "1"):
+    if flags.get("TEAM_EXEC_SNAPSHOT", env) in ("0", "1"):
         return False
     args = list(argv)
     for flag in ("--as", "--used-pct", "--quota-rem", "--reset-at"):

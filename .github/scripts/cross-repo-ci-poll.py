@@ -38,6 +38,7 @@ import hashlib, http.client, importlib.util, json, os, sys, tempfile
 import urllib.error
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", ".."))
+import flags  # noqa: E402  开关统一登记入口（ops#645）
 import team_transport  # noqa: E402  REST 单点（ops#609 R1）
 
 OWNER = "by940528-sudo"
@@ -56,7 +57,7 @@ class ApiError(RuntimeError):
 
 def _auth_spec():
     """GH_API_TRANSPORT -> team_transport 凭据形态明示。"""
-    t = os.environ.get("GH_API_TRANSPORT", "token")
+    t = flags.get("GH_API_TRANSPORT")
     if t == "surrogate":
         return "surrogate:custom.github", "member"
     if t == "token":
@@ -124,7 +125,7 @@ _spec.loader.exec_module(lint)
 
 def local_board_owner(row):
     """读本地活板行 owner；返回 (owner, error)，恰一非空（同 lint 口径）。"""
-    root = os.environ.get("BOARD_ROOT", ".")
+    root = "."  # BOARD_ROOT env 面 D8 无人在用，已删（ops#645）
     p = os.path.join(root, "board", f"{row}.tsv")
     if not os.path.exists(p):
         return None, f"板行 {row} 在 muse-pings 活板不存在：PR 首部板行号写错或行未落板"

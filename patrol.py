@@ -22,9 +22,9 @@ REST 实测：stuck 前后各读一次 CLERK_GH_TOKEN 的 /rate_limit
 不编造。令牌只读环境变量，不打印、不落文件。
 
 脚本巡查为定版唯一路径（仓内文件开关已按
-by940528-sudo/muse-ops#638 删除）；环境变量
-TEAM_PATROL_MODE 与 --mode 紧急覆盖保留（env 开关处置另单，
-优先级 --mode > 环境变量 > script）。旧 LLM 扫板（legacy）路径已按
+by940528-sudo/muse-ops#638 删除，TEAM_PATROL_MODE env 面
+已按 by940528-sudo/muse-ops#645 删除）；--mode 紧急覆盖
+保留（优先级 --mode > script）。旧 LLM 扫板（legacy）路径已按
 by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
   script  脚本巡查（默认）：如上。
   off     全停：不跑 stuck、不写任何东西，退出码 0。
@@ -137,10 +137,11 @@ EXIT_EMPTY, EXIT_WAKE, EXIT_BAD = 0, 10, 2
 
 
 def resolve_mode(cli_mode=None, env=None):
-    """开关解析：--mode > TEAM_PATROL_MODE > script（定版默认）。
-    非法值抛 ValueError（调用方退出码 2，不静默当 script）。"""
-    env = os.environ if env is None else env
-    raw = cli_mode or env.get("TEAM_PATROL_MODE")
+    """开关解析：--mode > script（定版默认；TEAM_PATROL_MODE
+    env 面 D8 查证无人在用，已按 ops#645 删除）。非法值抛
+    ValueError（调用方退出码 2，不静默当 script）。
+    env 参数保留调用形状兼容，不再读。"""
+    raw = cli_mode
     mode = (raw or "script").strip().lower()
     if mode not in MODES:
         raise ValueError(
@@ -891,7 +892,7 @@ def detect_whole_skip(root, now):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="脚本巡查（ops#261 Phase 0）")
     ap.add_argument("--mode", choices=MODES, default=None,
-                    help="覆盖开关（默认读 TEAM_PATROL_MODE，缺省 script）")
+                    help="覆盖开关（缺省 script）")
     ap.add_argument("--emit-row", action="store_true",
                     help="非空落池异常行、转空自动收尾（Actions 用）")
     ap.add_argument("--root", default=_DIR,

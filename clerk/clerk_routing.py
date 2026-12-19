@@ -15,6 +15,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import facts  # noqa: E402
+import flags  # noqa: E402 开关统一登记入口（ops#645）
 import teamlib  # noqa: E402
 from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
     cross_ref_lint, has_command, parse_machine_line, parse_signer,
@@ -509,10 +510,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     mode = args.mode or ("live" if args.live else None) \
-        or os.environ.get("CLERK_MODE") or "dry-run"
+        or flags.get("CLERK_MODE")
     if args.dry_run:
         mode = "dry-run"  # --dry-run 真生效：旗标压过一切模式来源
-    if mode == "live" and os.environ.get("CLERK_LIVE_ENABLE") != "1":
+    if mode == "live" and flags.get("CLERK_LIVE_ENABLE") != "1":
         print(f"{PREFIX} 拒绝：live 接线已备但未放行——转正切换由池内认领者"
               f"经 PR 置 CLERK_LIVE_ENABLE=1 后才可实写（转正门 #212），本次拒绝",
               file=sys.stderr)
@@ -573,19 +574,15 @@ def main(argv=None):
             # 冷却去重（ops#563）：board push 与定时轮都会触发全量
             # 扫描，夜间 push 轮次远多于定时轮（实测 22:00-09:00
             # push 成功 65 轮 vs schedule 成功 3 轮），背靠背全量
-            # 重读同一状态纯烧池。距上次全量 < 冷却窗（默认 600s，
-            # CLERK_SCAN_COOLDOWN_SEC 可调、0 关闭）时本轮只跑板面
+            # 重读同一状态纯烧池。距上次全量 < 冷却窗（600s，
+            # env 调参面 D8 无人在用已删 ops#645）时本轮只跑板面
             # 本地段（归档/租约/老化/静默照常），跨仓对账顺延到
             # 冷却窗后第一轮；事件本体处理不受影响。仅 live 生效，
             # dry-run/shadow 回放不跳。时钟正本 metrics/rest-clerk
             # .json 的 last_full_scan_at（workflow 同步 origin/main
             # 版），读不到不跳、照常全量。
             if mode == "live":
-                try:
-                    cooldown = int(os.environ.get(
-                        "CLERK_SCAN_COOLDOWN_SEC", "600"))
-                except ValueError:
-                    cooldown = 600
+                cooldown = 600
                 root0 = os.path.dirname(os.path.abspath(args.board_dir))
                 last_full = _prev_full_scan_at(root0)
                 if (cooldown > 0 and last_full

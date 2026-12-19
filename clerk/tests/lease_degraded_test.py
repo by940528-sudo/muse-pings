@@ -292,7 +292,7 @@ class WorldShadowArchiveTest(unittest.TestCase):
 
 class StaleLeaseAutoSourceTest(unittest.TestCase):
     """ops#638：仓内文件开关与影子门已删，定版默认开，
-    env 紧急 override 保留（env 开关处置另单）。"""
+    env override 面已删（ops#645）。"""
 
     def test_default_on_without_env(self):
         self.assertTrue(teamlib.stale_lease_auto_from_env(
@@ -302,16 +302,18 @@ class StaleLeaseAutoSourceTest(unittest.TestCase):
                 NOW, prefixes=("CLERK", "TEAM"), environ={}),
             (True, "default-on"))
 
-    def test_env_override_both_ways(self):
+    def test_env_override_face_deleted(self):
+        # env 紧急 override 面 D8 无人在用已删（ops#645）：
+        # 再置 *_STALE_LEASE_AUTO=0 不关自动送池。
         self.assertEqual(
             teamlib.stale_lease_auto_resolve(
                 NOW, prefixes=("CLERK",),
                 environ={"CLERK_STALE_LEASE_AUTO": "0"}),
-            (False, "env:CLERK_STALE_LEASE_AUTO"))
+            (True, "default-on"))
         self.assertTrue(teamlib.stale_lease_auto_from_env(
-            "TEAM", NOW, environ={"TEAM_STALE_LEASE_AUTO": "1"}))
+            "TEAM", NOW, environ={"TEAM_STALE_LEASE_AUTO": "0"}))
 
-    def test_world_metrics_reflect_clerk_override(self):
+    def test_world_metrics_default_on(self):
         snap = {"version": 1, "generated_at": NOW,
                 "content_hash": "abc", "watermarks": {},
                 "degraded": [], "rest": {},
@@ -322,13 +324,12 @@ class StaleLeaseAutoSourceTest(unittest.TestCase):
             environ={"CLERK_STALE_LEASE_AUTO": "0"},
             root="/nonexistent-2356")
         doc = json.loads(files["metrics/stale-lease-shadow.json"])
-        self.assertFalse(doc["auto_enabled"])
-        self.assertEqual(doc["auto_source"],
-                         "env:CLERK_STALE_LEASE_AUTO")
+        self.assertTrue(doc["auto_enabled"])
+        self.assertEqual(doc["auto_source"], "default-on")
         world = json.loads(files["world.json"])
-        self.assertFalse(world["shadow"]["stale_lease_auto_enabled"])
+        self.assertTrue(world["shadow"]["stale_lease_auto_enabled"])
         self.assertEqual(world["shadow"]["stale_lease_auto_source"],
-                         "env:CLERK_STALE_LEASE_AUTO")
+                         "default-on")
 
     def test_member_reap_default_pools(self):
         # 成员面 reap 缺省判读（不注入 stale_auto、不置 env）：

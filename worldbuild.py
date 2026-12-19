@@ -193,11 +193,10 @@ def publish_files(root, files, digest, branch="world", push=True):
             f"world shadow {digest[:12]} (by940528-sudo/muse-ops#294)"]
     if parent:
         args += ["-p", parent]
-    ident = {k: os.environ.get(k) or v for k, v in (
-        ("GIT_AUTHOR_NAME", "worldbuild"),
-        ("GIT_AUTHOR_EMAIL", "worldbuild@localhost"),
-        ("GIT_COMMITTER_NAME", "worldbuild"),
-        ("GIT_COMMITTER_EMAIL", "worldbuild@localhost"))}
+    ident = {"GIT_AUTHOR_NAME": os.environ.get("GIT_AUTHOR_NAME") or "worldbuild",
+             "GIT_AUTHOR_EMAIL": os.environ.get("GIT_AUTHOR_EMAIL") or "worldbuild@localhost",
+             "GIT_COMMITTER_NAME": os.environ.get("GIT_COMMITTER_NAME") or "worldbuild",
+             "GIT_COMMITTER_EMAIL": os.environ.get("GIT_COMMITTER_EMAIL") or "worldbuild@localhost"}
     rc, out = _git(root, args, env_extra=ident)
     if rc != 0:
         return {"published": False, "commit": "",

@@ -73,24 +73,23 @@ class ModeTest(unittest.TestCase):
     def test_default_script(self):
         self.assertEqual(patrol.resolve_mode(env={}), "script")
 
-    def test_env_and_cli_precedence(self):
+    def test_cli_mode_and_env_face_deleted(self):
+        # TEAM_PATROL_MODE env 面 D8 无人在用已删（ops#645）：
+        # env 再写 off 不生效，只有 --mode 覆盖。
         self.assertEqual(
             patrol.resolve_mode(env={"TEAM_PATROL_MODE": "off"}),
-            "off")
-        self.assertEqual(
-            patrol.resolve_mode("script",
-                                env={"TEAM_PATROL_MODE": "off"}),
             "script")
+        self.assertEqual(patrol.resolve_mode("off"), "off")
 
     def test_invalid_mode_raises(self):
         with self.assertRaises(ValueError):
-            patrol.resolve_mode(env={"TEAM_PATROL_MODE": "banana"})
+            patrol.resolve_mode("banana")
 
     def test_legacy_mode_retired(self):
         # ops#310 删除清单：旧 LLM 扫板 legacy 路径已退役，
         # 开关再写 legacy 必须报错、不静默回旧巡查。
         with self.assertRaises(ValueError):
-            patrol.resolve_mode(env={"TEAM_PATROL_MODE": "legacy"})
+            patrol.resolve_mode("legacy")
 
 
 class InboxBoardTest(unittest.TestCase):

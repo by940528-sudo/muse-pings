@@ -1126,11 +1126,10 @@ def publish_world_branch(repo_root, snapshot, branch="world",
         args += ["-p", parent]
     # 提交身份：环境已有则用环境（Actions/成员机 git 配置），
     # 缺失时给机器身份兜底，不因无 git config 发布失败。
-    ident = {k: os.environ.get(k) or v for k, v in (
-        ("GIT_AUTHOR_NAME", "worldio"),
-        ("GIT_AUTHOR_EMAIL", "worldio@localhost"),
-        ("GIT_COMMITTER_NAME", "worldio"),
-        ("GIT_COMMITTER_EMAIL", "worldio@localhost"))}
+    ident = {"GIT_AUTHOR_NAME": os.environ.get("GIT_AUTHOR_NAME") or "worldio",
+             "GIT_AUTHOR_EMAIL": os.environ.get("GIT_AUTHOR_EMAIL") or "worldio@localhost",
+             "GIT_COMMITTER_NAME": os.environ.get("GIT_COMMITTER_NAME") or "worldio",
+             "GIT_COMMITTER_EMAIL": os.environ.get("GIT_COMMITTER_EMAIL") or "worldio@localhost"}
     rc, out = run(args, env_extra=ident)
     if rc != 0:
         return {"published": False, "content_hash": h, "commit": "",

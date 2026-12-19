@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""flags 登记表行为断言（by940528-sudo/muse-ops#645）：
+过期未删报红、未过期通过、未登记直读报红、flags.get 未登记
+响亮失败。断言钉行为不钉形状（EXP-0011）。"""
+import datetime
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__),
+                                    "..", ".."))
+sys.path.insert(0, ROOT)
+import flags  # noqa: E402
+
+REG = {
+    "DEMO_FLAG": ("expiring", "0", "夹具开关", "2026-12-19",
+                  "2027-01-02"),
+}
+
+
+class FlagsCheckTest(unittest.TestCase):
+    def _root(self, files):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for rel, text in files.items():
+            path = os.path.join(tmp.name, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        return tmp.name
+
+    def test_unexpired_passes_expired_red(self):
+        root = self._root({})
+        self.assertEqual(flags.check(
+            root=root, registry=REG,
+            today=datetime.date(2027, 1, 2)), [])
+        errors = flags.check(
+            root=root, registry=REG,
+            today=datetime.date(2027, 1, 3))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("已到期", errors[0])
+
+    def test_expiry_over_14_days_red(self):
+        reg = {"DEMO_FLAG": ("expiring", "0", "夹具", "2026-12-19",
+                             "2027-02-01")}
+        errors = flags.check(root=self._root({}), registry=reg,
+                             today=datetime.date(2026, 12, 20))
+        self.assertTrue(any("上限" in e for e in errors), errors)
+
+    def test_unregistered_environ_read_red(self):
+        root = self._root({"x.py": "import os\n"
+                                   "v = os.environ.get('NEW_FLAG')\n"})
+        errors = flags.check(root=root, registry=REG,
+                             today=datetime.date(2026, 12, 20))
+        self.assertTrue(any("NEW_FLAG" in e for e in errors), errors)
+
+    def test_registered_flags_get_passes(self):
+        root = self._root({"x.py": "import flags\n"
+                                   "v = flags.get('DEMO_FLAG')\n"})
+        self.assertEqual(flags.check(
+            root=root, registry=REG,
+            today=datetime.date(2026, 12, 20)), [])
+
+    def test_unregistered_flags_get_red(self):
+        root = self._root({"x.py": "import flags\n"
+                                   "v = flags.get('NOPE')\n"})
+        errors = flags.check(root=root, registry=REG,
+                             today=datetime.date(2026, 12, 20))
+        self.assertTrue(any("NOPE" in e for e in errors), errors)
+
+    def test_dynamic_read_red(self):
+        root = self._root({"x.py": "import os\n"
+                                   "v = os.environ.get(name)\n"})
+        errors = flags.check(root=root, registry=REG,
+                             today=datetime.date(2026, 12, 20))
+        self.assertTrue(any("动态名" in e for e in errors), errors)
+
+    def test_unregistered_workflow_input_red(self):
+        root = self._root({
+            ".github/workflows/x.yml":
+                "on:\n  workflow_dispatch:\n    inputs:\n"
+                "      mode:\nsteps:\n"
+                "  - run: echo ${{ inputs.mode }}\n"})
+        errors = flags.check(root=root, registry=REG,
+                             today=datetime.date(2026, 12, 20))
+        self.assertTrue(any("workflow input" in e for e in errors),
+                        errors)
+
+    def test_get_default_and_override(self):
+        self.assertEqual(flags.get("CLERK_MODE", {}), "dry-run")
+        self.assertEqual(
+            flags.get("CLERK_MODE", {"CLERK_MODE": "live"}), "live")
+        with self.assertRaises(KeyError):
+            flags.get("UNREGISTERED_FLAG_X", {})
+
+    def test_real_registry_clean_today(self):
+        # 真登记表＋真仓扫描在登记时点通过（到期报红由
+        # test_unexpired_passes_expired_red 夹具钉住）
+        self.assertEqual(flags.check(
+            today=datetime.date(2026, 12, 19)), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

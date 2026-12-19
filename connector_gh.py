@@ -97,6 +97,7 @@ import urllib.parse
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import flags  # noqa: E402 开关统一登记入口（ops#645）
 import team_transport  # noqa: E402
 
 SHIM_MARKER = "connector-gh-shim v2"
@@ -124,16 +125,16 @@ def _file_read_repo(method, path):
     return f"{m.group(1)}/{m.group(2)}" if m else None
 
 
-def _threshold(env_name, default):
+def _threshold(raw, default):
     try:
-        return int(os.environ.get(env_name, default))
+        return int(raw)
     except (TypeError, ValueError):
         return default
 
 
 def _file_read_state_path():
-    if os.environ.get("TEAM_FILE_READ_STATE"):
-        return os.environ["TEAM_FILE_READ_STATE"]
+    if flags.get("TEAM_FILE_READ_STATE"):
+        return flags.get("TEAM_FILE_READ_STATE")
     return os.path.join(os.path.dirname(os.path.abspath(team_transport.ledger_file())),
                         ".file-read-window.json")
 
@@ -145,8 +146,8 @@ def _tripwire_check(repo):
     失败抛 URLError 前已记，保守侧可接受）。拦截时不记、不发送。
     状态文件读写失败不拦正常调用（绊线是防呆不是门禁）。
     """
-    warn = _threshold("TEAM_FILE_READ_WARN", 15)
-    block = _threshold("TEAM_FILE_READ_BLOCK", 40)
+    warn = _threshold(flags.get("TEAM_FILE_READ_WARN"), 15)
+    block = _threshold(flags.get("TEAM_FILE_READ_BLOCK"), 40)
     if warn <= 0 and block <= 0:
         return None, None
     now = int(time.time())
@@ -314,8 +315,7 @@ def repo_read(repo, branch=None):
     full = _repo_full(repo)
     branch = branch or "main"
     owner, name = full.split("/", 1)
-    root = os.environ.get("TEAM_REPO_CACHE") or os.path.expanduser(
-        "~/workspace/repo-cache")
+    root = os.path.expanduser(flags.get("TEAM_REPO_CACHE"))
     base = os.path.join(root, f"{owner}__{name}@{branch}")
     tree = os.path.join(base, "tree")
     os.makedirs(base, exist_ok=True)
