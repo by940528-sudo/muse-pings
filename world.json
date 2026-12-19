@@ -101,6 +101,25 @@
    "title": "薄壳试点(低频样本bai9)：muse-pings#308合入后本机装薄壳，定时实跑落template_ver戳，跑满2个模板版本或48h取长者，含装载失败演练走缓存+告警与回退演练落rollback戳，证据回ops#692",
    "updated": 1797718544,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 5272,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "detected_at=1797718613;fp=b013ad293f160f2c;fp_inputs=%7B%22category%22%3A%20%22progress_stalled%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%225258%22%2C%20%22ref%22%3A%20%22ops%23692%22%2C%20%22row_ids%22%3A%20%5B%5D%7D;origin=ops%23692;progress_at=1797716352;progress_owner=bai11;progress_row_id=5258;progress_stalled=1",
+   "next": "核长任务存活并续进度心跳或接续/接管（ops#594）；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
+   "owner": "pool",
+   "ref": "ops#692",
+   "src": "patrol-progress-stalled:5258",
+   "state": "ready",
+   "title": "[进度停滞检查] 板行 #5258（owner bai11，ops#692）长任务超 30 分钟无进度上报（最后进度 epoch 1797716352、阶段「awaiting-main-agent-apply-v2」、已完成 2）：请认领核子 agent/长跑存活，活着由 owner team progress 上报进度续心跳；已死或超时凭进度文件接续或 claim 接管收口；禁止只刷 updated 销账（ops#594）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797718613,
+   "wo": "ops#594"
   }
  ],
  "board_archived": [
@@ -447,7 +466,7 @@
    "wo": ""
   }
  ],
- "content_hash": "a6ed25992af857a194a3d0486ececd9cd24d5f5abe016d994940343f3754b9fd",
+ "content_hash": "e573a213d4da39891311e21606fc1f7e048ba3270a9475443339a96b2e5019a8",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -528,6 +547,11 @@
      "ref": "#5258",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#5272",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -562,7 +586,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "1cfe2caae6e2f17fc81e3e85ae3ed8c8f7077479daad758f80acff0b1ee9d4f5",
+ "derive_hash": "3075a6b720f047e8666bdc43e69807c71f4a23c4e1dee523117f4e792c118900",
  "derive_state": {
   "0546ec470ee2": {
    "absent": 0,
@@ -588,7 +612,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "2d596bf67576": {
    "absent": 0,
@@ -614,7 +638,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -640,7 +664,7 @@
     }
    },
    "shown": true,
-   "streak": 107
+   "streak": 108
   },
   "545d8dde975c": {
    "absent": 0,
@@ -666,7 +690,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "89b2aa997581": {
    "absent": 0,
@@ -705,7 +729,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "c92fdd6aca75": {
    "absent": 0,
@@ -714,7 +738,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 54 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 56 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -731,7 +755,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "d954a4f5cddf": {
    "absent": 0,
@@ -757,7 +781,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "ef27cc23588d": {
    "absent": 0,
@@ -766,7 +790,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 54 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 56 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -783,7 +807,33 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
+  },
+  "f3ecb181bc60": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797718613.0,
+    "cycle": "",
+    "evidence": "[进度停滞检查] 板行 #5258（owner bai11，ops#692）长任务超 30 分钟无进度上报（最后进度 epoch 1797716352、阶段「awaiting-main-agent-apply-v2」、已完成 2）：请认领核子 agent/长跑存活，活着由 owner team progress 上报进度续心跳；已死或超时凭进度文件接续或 claim 接管收口；禁止只刷 updated 销账（ops#594）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f3ecb181bc60",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5272",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -50054,13 +50104,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-19T22:15:41Z",
-      "conclusion": "",
+      "at": "2026-12-19T22:16:24Z",
+      "conclusion": "success",
       "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
       "id": 155966202808,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50546569332/job/155966202808"
      },
      {
@@ -50112,8 +50162,8 @@
     "head_pushed_at": "2026-12-19T22:13:23Z",
     "head_pusher": "bai15",
     "head_sha": "019f375ace7ac8ecaf7223dc8634b5923346d5fb",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-19T22:14:50Z",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-19T22:17:30Z",
     "merged_at": "",
     "number": 308,
     "repo": "by940528-sudo/muse-pings",
@@ -50121,7 +50171,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[by940528-sudo/muse-ops#692] 薄壳装载一期：仓内正文+装载器+版本落戳+缓存兜底 (板行5253)",
-    "updated_at": "2026-12-19T22:14:50Z",
+    "updated_at": "2026-12-19T22:17:30Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/308",
     "verdicts": [
      {
@@ -62228,12 +62278,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797718562,
+  "as_of": 1797718684,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797718562,
- "generated_at_iso": "2026-12-19T22:16:02Z",
+ "generated_at": 1797718684,
+ "generated_at_iso": "2026-12-19T22:18:04Z",
  "heartbeats": {
   "bai0": {
    "at": 1797717108,
@@ -62437,7 +62487,7 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 16696,
+  "elapsed_ms": 17202,
   "errors": 0,
   "total": 51
  },
@@ -62462,26 +62512,26 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797718579.0013146,
-  "interval_start": 1797718562.738631,
-  "last_remaining": 4070,
+  "interval_end": 1797718702.2008696,
+  "interval_start": 1797718685.4267647,
+  "last_remaining": 4025,
   "last_reset": 1797718723,
-  "last_used": 930,
+  "last_used": 975,
   "readings": [
    {
-    "at": 1797718578,
-    "dropped_low": 43,
+    "at": 1797718702,
+    "dropped_low": 42,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4869,
+    "remaining": 4859,
     "reset": 1797721747,
     "resource": "core",
-    "used": 131
+    "used": 141
    }
   ],
   "total": 51
  },
- "snapshot_id": "world@1797718562#a6ed25992af8",
+ "snapshot_id": "world@1797718684#e573a213d4da",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
