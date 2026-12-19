@@ -26,6 +26,7 @@ def _index(snap):
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=28（原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 实质板面活动候选增 meta created_at（boardactivity.substantive_activity_at 单点）——派生/指名 ready 行新建未满阈值不报、创建后静默满阈值照报；字段不变、判据口径变。
 # QUERY_SCHEMA_VER=27：closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs——closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；world facts 补齐 closed_at 传递与存量回填使窗外老关单证据锚豁免恢复。字段只增。
 # QUERY_SCHEMA_VER=26（原 24、25 先后撞号，同步 main 顺延）：stale_entity/stale_unblocked 静默起算计入 blocked 期间——逐可行动行 max(对象 updated, blocked_by 解锁时刻 teamlib.unblocked_since, 实质板面活动 boardactivity.substantive_activity_at) 取最早一段，刚解锁行不掩盖真静默、满阈值照报；无前置/无实质行维持原口径。
 # QUERY_SCHEMA_VER=25：stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（meta ref_anchor=evidence／created_at 晚于 ref 关闭时刻／ages 兜底，teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸、停滞按龄报；字段只增。

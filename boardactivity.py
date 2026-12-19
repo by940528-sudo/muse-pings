@@ -2,8 +2,8 @@
 """boardactivity — 实质板面活动判据单点（判据层，ops#650 板行 4698）。
 
 stale_entity/stale_unblocked 静默起算与解除阻塞落痕同住一处：判据
-substantive_activity_at 只认机读落痕时刻（unblocked_at 与 doing
-行的 claimed_at/dispatched/progress_at），落痕侧 stamp_unblocked/
+substantive_activity_at 只认机读落痕时刻（created_at、unblocked_at
+与 doing 行的 claimed_at/dispatched/progress_at），落痕侧 stamp_unblocked/
 gate_unblocked 写 unblocked_at，两侧口径不许分家。原住 teamlib，
 因 teamlib 灰名单只许缩（mech-gates）移出成小模块；teamlib 的
 行解析/终结判据仍为单点，本模块只组合不复刻。
@@ -19,21 +19,26 @@ def _meta_epoch(meta, key):
 def substantive_activity_at(row, by_id=None, archived_ids=()):
     """活行最近一次实质板面活动时刻（epoch），无可靠记录返回 0。
 
-    stale_entity 静默起算基准（by940528-sudo/muse-ops#650 板行
-    4698）：长阻塞单的静默是预期等待，解除阻塞/认领/派工/进度
-    之后单据 updated_at 仍停在阻塞前，只看单据时刻会在刚解除、
-    刚认领时误报久未更新。只认机器落痕的实质活动时刻——
-    meta unblocked_at（回收自动解除/gate 撤空门控时落）、doing
-    行的 claimed_at/dispatched/progress_at；明确不认行 updated、
-    lease_until 与 note 类刷新（任意触碰都能刷，认了会掩盖真
-    静默）。ready 行不认 claimed_at/dispatched/progress_at：
+    stale_entity 静默起算基准（出处见 rules.registry）：长阻塞
+    单的静默是预期等待，解除
+    阻塞/认领/派工/进度之后单据 updated_at 仍停在阻塞前，只看
+    单据时刻会在刚解除、刚认领时误报久未更新；同理派生/指名
+    ready 行刚落行（推进义务刚有着落）时单据 updated_at 仍停在
+    落行前，只看单据时刻会在新建数分钟后误报。只认机器落痕的
+    实质活动时刻——meta created_at（team add 落行时机械落、
+    不可被 note/lease 刷新，创建后静默满阈值照报、不掩盖真
+    静默）、meta unblocked_at（回收自动解除/gate 撤空门控时
+    落）、doing 行的 claimed_at/dispatched/progress_at；明确
+    不认行 updated、lease_until 与 note 类刷新（任意触碰都能
+    刷，认了会掩盖真静默）。ready 行不认 claimed_at/dispatched/progress_at：
     那是上一手残留，现行未认领状态下不构成活动。blocked_by
     尚在但前置已全终结（回收未及清板）时，解除时刻取最晚
     前置终结行的 updated 近似；前置被取代（链式解除）或已
     归档时时刻不可靠，不取、等回收落 unblocked_at。"""
     row = row or {}
     meta = teamlib.parse_meta(row.get("meta") or "")
-    cands = [_meta_epoch(meta, "unblocked_at")]
+    cands = [_meta_epoch(meta, "created_at"),
+             _meta_epoch(meta, "unblocked_at")]
     bb = row.get("blocked_by") or []
     if bb and by_id is not None and teamlib.blocked_resolved(
             bb, by_id, archived_ids):

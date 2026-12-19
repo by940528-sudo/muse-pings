@@ -759,7 +759,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
     检查行永不自动收尾）：无实质活行即 非阻塞（无行单或仅检查行照报保 patrol exists 幂等，实质 行全终结的 issue 归文员直关除外）；有实质活行时，至少
     一行未被未满足 前置（blocked_by 文本门控/未 done 行/悬空号）卡住、且不在 预期等待（held、decide 裁决窗未到）才算非
     阻塞——全部活行都在阻塞/预期等待中则抑制。任务等待期 已删（ops#526 板行 3707）、广播行预期等待窗已删（同单 板行 3780），存量 meta
-    残留与广播行均不抑制。档案单按 设计常驻豁免。静默起算计入 blocked 期间与实质板面活动（ops#668 板行 4716＋ops#650 板行 4698，判据 boardactivity.stale_baseline）：可行动行逐行 max(updated_at, 解锁时刻 teamlib.unblocked_since, 实质活动 substantive_activity_at——解除/认领/派工/进度机读落痕，不认 updated/lease/note 刷新）取最早一段，刚解锁/刚活动行不掩盖真静默、满阈值照报，finding 增 board_activity_at、since 为起算段时刻；stale_unblocked 同口径（解锁时刻含 unblocked_at 落痕）。 updated_at 缺失/坏值的对象不判、计数披露（不猜时刻）。 返回 (findings,
+    残留与广播行均不抑制。档案单按 设计常驻豁免。静默起算计入 blocked 期间与实质板面活动（判据 boardactivity.stale_baseline，出处见 rules.registry）：可行动行逐行 max(updated_at, 解锁时刻 teamlib.unblocked_since, 实质活动 substantive_activity_at——新建 created_at/解除/认领/派工/进度机读落痕，不认 updated/lease/note 刷新）取最早一段，刚解锁/刚活动行不掩盖真静默、满阈值照报，finding 增 board_activity_at、since 为起算段时刻；stale_unblocked 同口径（解锁时刻含 unblocked_at 落痕）。 updated_at 缺失/坏值的对象不判、计数披露（不猜时刻）。 返回 (findings,
     updated_unknown_count)。"""
     if not xrepo:
         return [], 0
