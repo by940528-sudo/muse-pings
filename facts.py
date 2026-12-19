@@ -444,7 +444,6 @@ def parse_head_single_declaration(body):
 # schema_ver 新戳恒带、缺位/坏值＝0；兼容逼删见 flags（ops#662）
 _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
-               "next_interval_min",
                # 能力位（ops#307）与 REST 打点（ops#437，旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
                "doorbell_ver",
@@ -459,15 +458,15 @@ def _stamp_int(v):
 def parse_stamp(text):
     """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
 
-    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, next_interval_min, board_read,
-    shell, brief_ver_verified, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch；next_interval_min 只解析旧戳存量字段15/45
-    ，新戳不再产生、缺失为 None）， raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
+    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, board_read,
+    shell, brief_ver_verified, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch），
+    raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
         return None
     out = {"epoch": int(lines[0]), "schema_ver": 0, "used_pct": None,
            "reset_at": None, "team_ver": None, "brief_ver": None,
-           "brief_gap": None, "round_gap": None, "next_interval_min": None,
+           "brief_gap": None, "round_gap": None,
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None,
@@ -483,7 +482,7 @@ def parse_stamp(text):
         out["raw"][k] = v
         if k == "schema_ver":
             out[k] = max(0, _stamp_int(v) or 0)
-        elif k in ("used_pct", "quota_rem", "next_interval_min",
+        elif k in ("used_pct", "quota_rem",
                    "rest_used", "rest_rem"):
             out[k] = _stamp_int(v)
         elif k == "rest_delta":

@@ -163,7 +163,6 @@ def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
             "quota_rem": st["quota_rem"], "reset_at": st["reset_at"],
             "team_ver": st["team_ver"], "brief_ver": st["brief_ver"],
             "brief_gap": st.get("brief_gap"),
-            "next_interval_min": st["next_interval_min"],
             "degraded": False, "reason": ""}
     return heartbeats, degraded
 

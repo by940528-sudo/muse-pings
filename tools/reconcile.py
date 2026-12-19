@@ -47,6 +47,36 @@ import reconcile 实算，不再另写一套。
    一次，去重数在结果中披露。
 4. residual = 池总量 - accounted，判定线 |residual|/池总量<10%
    逐窗判定（3678 裁定），本模块只出数值与披露，不判达标。
+5. 时间切分单点化（by940528-sudo/muse-ops#684）：窗边界只在
+   window_boundaries 一处定义——由（清洗后的）戳样本序列推导
+   的池子重置窗，reconcile 逐窗系列与空间消费共用同一组边界，
+   任何消费端不得再拿原始账本/戳按钟表范围另切。账本行 ts 是
+   同步时刻、只作区间右端（interval_end 缺失时），区间左端取
+   interval_start（或 prev_ts/span_start，即上次同步时刻）；
+   一行跨窗按区间与窗的重叠时长比例分摊（与第 2 条同一规则，
+   不许整行砸进 ts 所在窗），各窗分摊之和恒等于行总量。
+   reconcile_series 逐窗输出（每窗 start/end、pool_total、
+   accounted、residual、non_shared、by_member、by_category
+   及全部披露），全程 totals 定义为逐窗求和（不是另算一遍），
+   故任一窗 pool_total-accounted-residual=0 且逐窗和==全程和
+   恒成立。范围（1/6/24 小时）= 整窗并集：sum_windows 只并
+   完整落在范围内的窗、披露实际覆盖区间，两侧恒同界。
+   幻影重置：各成员戳未同步交错时陈旧低读数会造成假回落
+   （回落过半、随后爬回回落前水平），清洗时剔除该陈旧段，
+   池总量与窗边界共用同一清洗序列；浅回落按真重置保守处理
+   （校正＋误差界披露），低段带 reset_epoch 真重置证据者
+   永不清洗（上一读数无 reset_epoch 的新旧格式混排亦认，
+   同刻去重保留 reset_epoch 低读数证据，见 _clean_samples）。
+   点记录（无区间）归窗 [窗首, 窗尾)、仅末窗含全程末端点，
+   全程首尾与内部边界点各恰入账一次，入账量 point_assigned
+   披露；单窗 accounted/reconcile_window 缺省保持旧口径
+   [t0, t1)，end_inclusive=True 才含 t1 点。
+   无 reset_epoch 时重置界取首个重置后读数、真实重置在
+   (上一读数, 该读数] 内，逐窗以 boundary_uncertainty 披露
+   该不确定带——边界带内突发可使单窗 residual 为负，这是
+   观测分辨率而非切分不一致，不以钳制掩盖。invalid 窗
+   （valid=False）数值只作披露，totals/sum_windows 以 valid
+   字段传播，消费端不得把 invalid 窗当可信数值展示。
 """
 import statistics
 
@@ -78,11 +108,104 @@ def _bucket_pool(bucket):
     return head if sep else "member"
 
 
+def _clean_samples(samples):
+    """戳样本清洗（池总量与窗边界共用同一序列，ops#684）：
+    按时刻排序、同刻多读数取最大 used（同刻最新池状态）；
+    但同刻带 reset_epoch 的低读数是重置后读数证据，不随
+    去重丢弃，作为同刻第二点保留在最大读数之后（重置前
+    高读数与重置后低读数同刻并存，边界据此定界）。
+    剔除幻影重置的陈旧低段——used 回落过半、随后（至多隔
+    3 个读数）爬回回落前水平者，是未同步交错的陈旧戳。
+    浅回落（未过半）按真重置保守保留；低段内任一读数带
+    reset_epoch 且与上一保留读数不同（上一读数无
+    reset_epoch 时须 reset_epoch 不早于上一保留读数时刻，
+    旧窗陈旧戳的古 reset_epoch 不算证据）者是真重置证据，
+    整段永不清洗——旧格式戳与新格式戳混排时上一读数常无
+    reset_epoch，不得因此不认证据。
+    样本可为 (epoch, used) 或 (epoch, used, reset_epoch)，
+    reset_epoch 为造成该读数所属窗的重置时刻。"""
+    by_t = {}
+    for s in samples:
+        t, u = int(s[0]), float(s[1])
+        reset = int(s[2]) if len(s) > 2 and s[2] is not None else None
+        by_t.setdefault(t, []).append((u, reset))
+    pts = []
+    for t in sorted(by_t):
+        readings = by_t[t]
+        # 同刻取最大 used（并列取带 reset_epoch 者）
+        u, r = max(readings, key=lambda x: (x[0], x[1] is not None))
+        pts.append((t, u, r))
+        # 同刻 reset_epoch 证据保留：与最大读数所属窗不同的
+        # 最低读数作为重置后第二点（同窗低读数是陈旧重复，
+        # 不保留）
+        evidence = [(uu, rr) for uu, rr in readings
+                    if rr is not None and rr != r and uu < u]
+        if evidence:
+            eu, er = min(evidence)
+            pts.append((t, eu, er))
+    cleaned, i = [], 0
+    while i < len(pts):
+        pt = pts[i]
+        if cleaned and pt[1] < cleaned[-1][1] / 2:
+            prev_t, prev_u, prev_r = cleaned[-1]
+            # 向后找爬回点：中间读数全低于 prev 且无重置证据
+            j = i
+            while (j < len(pts) and j - i <= 3
+                   and pts[j][1] < prev_u
+                   and not (pts[j][2] is not None
+                            and pts[j][2] != prev_r
+                            and (prev_r is not None
+                                 or pts[j][2] >= prev_t))):
+                j += 1
+            if j < len(pts) and j - i <= 3 and pts[j][1] >= prev_u:
+                i = j  # 陈旧低段整段剔除，从爬回点继续
+                continue
+        cleaned.append(pt)
+        i += 1
+    return cleaned
+
+
+def _boundary_details(samples, t0, t1):
+    """重置界明细 [(界, 不确定带左端)]：界的唯一推导处。"""
+    pts = _clean_samples(samples)
+    out = []
+    for idx, ((ta, ua, _ra), (tb, ub, rb)) in enumerate(
+            zip(pts, pts[1:])):
+        if ub >= ua:
+            continue
+        # reset_epoch 只在落在回落段内才定界，段外值（如下次
+        # 重置时刻）不得把界推迟到段外。回落段左端取 ta 的
+        # 前一读数时刻：同刻重置前/后两点并存时 ta==tb，
+        # reset_epoch 可早于 ta（上一读数之后即为本段证据）。
+        seg_lo = pts[idx - 1][0] if idx else ta
+        exact = rb is not None and seg_lo < rb <= tb
+        b = rb if exact else tb
+        if not (t0 < b < t1):
+            continue
+        # 界后无采样读数的尾窗不可观测：不切，重置段留在
+        # 末窗内由 pool_total 校正并以 valid 披露。
+        if not any(b < t <= t1 for t, _u, _r in pts):
+            continue
+        if not out or out[-1][0] < b:
+            out.append((int(b), None if exact else int(ta)))
+    return out
+
+
+def window_boundaries(samples, t0, t1):
+    """池子重置窗边界的唯一定义（ops#684）：返回 [t0, ..., t1]，
+    相邻两界构成一窗。重置界取 reset_epoch（落在回落段内时）
+    或首个重置后读数时刻。消费端（空间曲线/饼图）只许消费
+    reconcile_series 的逐窗系列，不得自切。"""
+    return ([int(t0)]
+            + [b for b, _u in _boundary_details(samples, t0, t1)]
+            + [int(t1)])
+
+
 def _segments(samples, t0, t1):
     """窗内分段：[(a, b, used_a, used_b)]，a<b 均在 [t0,t1] 内；
     窗界落在无重置段内时 used 线性插值。返回 (segments, resets,
     max_gap, head_gap, tail_gap)。"""
-    pts = sorted((int(t), float(u)) for t, u in samples)
+    pts = [(t, u) for t, u, _r in _clean_samples(samples)]
     max_gap = 0
     for (ta, _), (tb, _) in zip(pts, pts[1:]):
         if tb > t0 and ta < t1:
@@ -169,20 +292,55 @@ def _record_total(rec):
     return total, 0.0, {}
 
 
-def accounted(records, t0, t1):
+def _record_categories(rec):
+    """记录 -> {类别: 共享量}（by_category 口径）：有桶构成取
+    member/无前缀桶的类别段（桶键 | 之后）；无桶取 category
+    字段（缺省 total），外池来源不进类别。"""
+    buckets = rec.get("buckets") or {}
+    if buckets:
+        cats = {}
+        for k, v in buckets.items():
+            if bucket_shared(k):
+                cat = str(k).partition("|")[2] or str(k)
+                cats[cat] = cats.get(cat, 0.0) + v
+        return cats
+    if rec.get("source") in NON_SHARED_SOURCES:
+        return {}
+    return {rec.get("category") or "total":
+            float(rec.get("total") or 0)}
+
+
+def accounted(records, t0, t1, end_inclusive=False,
+              count_untimed=True):
     """窗 [t0,t1] accounted（区间分摊＋幂等去重）与披露。
     records=[{source, interval_start, interval_end, buckets|total,
     key?}]，记录须为增量（累计快照契约见模块 docstring 第 2
-    条）。interval_start/interval_end 任一为 None 时退化为另一
+    条）。账本行形态（ops#684）：ts/sync_ts 是同步时刻、只作
+    区间右端，prev_ts/span_start 是上次同步、作区间左端；
+    跨窗按区间重叠比例分摊，禁止整行按 ts 归窗。
+    interval_start/interval_end 任一为 None 时退化为另一
     端的点记录；两者皆 None 为无时刻记录，按窗首点计（调用方
-    应避免）。"""
+    应避免）。点记录归窗约定：归 [t0, t1)（t0 点计入、t1 点
+    不计，单窗旧口径不变）；end_inclusive=True 时 t1 点亦归
+    本窗（逐窗系列仅末窗开启：内部边界点归后窗、全程 t0 点
+    归首窗、t1 点归末窗，边界点恰入账一次，不静默丢弃）。
+    点记录入账量在 point_assigned 披露。"""
     seen, dup = set(), 0
     total = non_shared = 0.0
     by_source = {}
+    by_category = {}
     non_by_bucket = {}
+    untimed = point_assigned = 0.0
     for rec in records:
-        _s, _e = rec.get("interval_start"), rec.get("interval_end")
+        _s = next((rec[k] for k in
+                   ("interval_start", "prev_ts", "span_start")
+                   if rec.get(k) is not None), None)
+        _e = next((rec[k] for k in
+                   ("interval_end", "ts", "sync_ts")
+                   if rec.get(k) is not None), None)
         if _s is None and _e is None:
+            if not count_untimed:
+                continue
             start = end = int(t0)
         elif _s is None:
             start = end = int(_e)
@@ -201,19 +359,34 @@ def accounted(records, t0, t1):
         seen.add(key)
         if end > start:
             frac = max(0, min(end, t1) - max(start, t0)) / (end - start)
+        elif _s is None and _e is None:
+            frac = 1.0  # 无时刻行按窗首计（count_untimed 已门控）
         else:
-            frac = 1.0 if t0 <= end < t1 or (end == t1 == t0) else 0.0
+            frac = 1.0 if (t0 <= end < t1
+                           or (end_inclusive and end == t1)
+                           or end == t1 == t0) else 0.0
         if frac:
             total += shared * frac
             non_shared += non * frac
             for pool, v in non_buckets.items():
                 non_by_bucket[pool] = (non_by_bucket.get(pool, 0.0)
                                        + v * frac)
+            if _s is None and _e is None:
+                untimed += shared * frac
+            elif end <= start:
+                point_assigned += shared * frac
             src = rec.get("source") or "?"
-            by_source[src] = by_source.get(src, 0.0) + shared * frac
+            if shared * frac:
+                by_source[src] = (by_source.get(src, 0.0)
+                                  + shared * frac)
+            for cat, v in _record_categories(rec).items():
+                by_category[cat] = by_category.get(cat, 0.0) + v * frac
     return {"accounted": total, "non_shared": non_shared,
             "non_shared_by_bucket": non_by_bucket,
-            "by_source": by_source, "duplicates_dropped": dup}
+            "by_source": by_source, "by_member": dict(by_source),
+            "by_category": by_category, "untimed": untimed,
+            "point_assigned": point_assigned,
+            "duplicates_dropped": dup}
 
 
 def snapshot_record(doc, prev_generated_at=None):
@@ -310,12 +483,96 @@ def stamp_record(member, prev_epoch, epoch, delta):
             "interval_end": int(epoch), "buckets": buckets}
 
 
-def reconcile_window(samples, records, t0, t1, gap_max=GAP_MAX_SEC):
+def reconcile_window(samples, records, t0, t1, gap_max=GAP_MAX_SEC,
+                     end_inclusive=False, count_untimed=True):
     """单窗对账：池总量（校正）/accounted（分摊）/residual/占比
-    与全部披露字段。valid=False 的窗不计入连续窗。"""
+    与全部披露字段。valid=False 的窗不计入连续窗。
+    end_inclusive 语义同 accounted（点记录 t1 点归本窗），
+    缺省 False 保持单窗旧口径 [t0, t1)。"""
     pool = pool_total(samples, t0, t1, gap_max=gap_max)
-    acc = accounted(records, t0, t1)
+    acc = accounted(records, t0, t1, end_inclusive=end_inclusive,
+                    count_untimed=count_untimed)
     residual = pool["pool_total"] - acc["accounted"]
     ratio = residual / pool["pool_total"] if pool["pool_total"] else None
-    return {**pool, **acc, "window": [t0, t1], "residual": residual,
-            "residual_ratio": ratio}
+    return {**pool, **acc, "window": [t0, t1], "start": t0, "end": t1,
+            "residual": residual, "residual_ratio": ratio}
+
+
+def reconcile_series(samples, records, t0, t1, gap_max=GAP_MAX_SEC):
+    """逐窗系列（ops#684 唯一消费面）：边界由 window_boundaries
+    单点推导，逐窗 reconcile_window，totals 为逐窗求和。
+    返回 {boundaries, windows, totals}；每窗含 start/end、
+    pool_total、accounted、residual、non_shared、by_member、
+    by_category 与 valid/resets 等披露。空间曲线与饼图只读
+    本系列，范围汇总走 sum_windows（整窗并集）。"""
+    details = _boundary_details(samples, t0, t1)
+    bounds = [int(t0)] + [b for b, _u in details] + [int(t1)]
+    windows = []
+    for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
+        w = reconcile_window(
+            samples, records, a, b, gap_max=gap_max,
+            # 点记录 [a,b) 归窗、仅末窗含全程 t1 点：
+            # t0/内部边界/t1 点各恰入账一次
+            end_inclusive=(i == len(bounds) - 2),
+            count_untimed=(i == 0))
+        # 本窗左界的不确定带 [上一读数, 界]；首窗/reset_epoch
+        # 精确定界为 None。
+        w["boundary_uncertainty"] = (
+            [details[i - 1][1], a]
+            if i and details[i - 1][1] is not None else None)
+        windows.append(w)
+    totals = {k: sum(w[k] for w in windows) for k in
+              ("pool_total", "accounted", "residual", "non_shared")}
+    for field in ("by_member", "by_category",
+                  "non_shared_by_bucket"):
+        agg = {}
+        for w in windows:
+            for k, v in w[field].items():
+                agg[k] = agg.get(k, 0.0) + v
+        totals[field] = agg
+    totals["window"] = [int(t0), int(t1)]
+    totals["valid"] = all(w["valid"] for w in windows)
+    totals["invalid_windows"] = sum(
+        1 for w in windows if not w["valid"])
+    totals["untimed"] = sum(w["untimed"] for w in windows)
+    totals["point_assigned"] = sum(
+        w["point_assigned"] for w in windows)
+    # 去重在逐窗各报一次，totals 取最大值不求和防虚增
+    totals["duplicates_dropped"] = max(
+        (w["duplicates_dropped"] for w in windows), default=0)
+    return {"boundaries": bounds, "windows": windows,
+            "totals": totals}
+
+
+def sum_windows(windows, t0, t1, expand=False):
+    """范围汇总=整窗并集（ops#684）：只并完整落在 [t0,t1] 内
+    的窗（不切窗、不按钟表范围重算），披露实际覆盖区间
+    covered=[首窗 start, 末窗 end]（无整窗时 None）与窗数；
+    两侧（池子/账本）恒同界，未归因不再因切分不一致为负。
+    expand=True 时先把范围扩到窗边界（并入与范围重叠的整
+    窗），供「近 N 小时」这类不对齐范围使用，covered 披露
+    扩后实际区间。valid 传播：任一入选窗 invalid 则汇总
+    valid=False 并报 invalid_windows 数。"""
+    if expand:
+        sel = [w for w in windows
+               if w["start"] < t1 and w["end"] > t0]
+    else:
+        sel = [w for w in windows
+               if w["start"] >= t0 and w["end"] <= t1]
+    sel.sort(key=lambda w: w["start"])
+    out = {k: sum(w[k] for w in sel) for k in
+           ("pool_total", "accounted", "residual", "non_shared")}
+    for field in ("by_member", "by_category",
+                  "non_shared_by_bucket"):
+        agg = {}
+        for w in sel:
+            for k, v in w[field].items():
+                agg[k] = agg.get(k, 0.0) + v
+        out[field] = agg
+    out["valid"] = bool(sel) and all(w["valid"] for w in sel)
+    out["invalid_windows"] = sum(
+        1 for w in sel if not w["valid"])
+    out["windows"] = len(sel)
+    out["covered"] = ([sel[0]["start"], sel[-1]["end"]]
+                      if sel else None)
+    return out
