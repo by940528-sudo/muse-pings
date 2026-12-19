@@ -175,13 +175,10 @@ MAX_EXPIRY_DAYS = 14
 # 按新格式，旧字段不再产生）。
 STAMP_SCHEMA_VER = 1  # 新戳格式版本；升版同批登记新兼容项
 COMPAT_ACTIVE_WITHIN_SEC = 2 * 3600
-COMPAT_REGISTRY = {
-    "stamp-next-interval-min": (
-        1,
-        "旧戳 next_interval_min 解析与沿用（facts.parse_stamp "
-        "字段、teamlib.stamp_expected_interval_min 旧戳分支及"
-        "各透传点）；新戳间隔按身份常量、不再产生该字段"),
-}
+# stamp-next-interval-min 兼容项已删（活跃戳最低 schema_ver
+# 达阈值 1 后按逼删口径删除旧戳解析/沿用/透传，板行 5022）；
+# 新兼容项随 schema 升版同批登记。
+COMPAT_REGISTRY = {}
 
 
 def min_active_schema_ver(stamps, now,

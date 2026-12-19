@@ -355,38 +355,34 @@ _REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
                **_REPO_ALIAS}
 
 _CANON_RE = re.compile(r"^(?:([^/\s]+)/)?([A-Za-z0-9_-]+)#(\d+)$")
-
 _LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
+# 完整 URL 形态（板行 4908 裁定、ops#286 comment 7866182277）：整串链接贴进 --ref 曾静默进板（存量 4883/4889）且判读面全认不出；读侧增认归一、写侧 cmd_add 硬拒认不出者，双边覆盖整类。
+_URL_RE = re.compile(r"^https://github\.com/([^/\s]+)/([^/\s]+)/(?:issues|pull)/(\d+)/?$", re.IGNORECASE)
 
 def make_ref(repo, number):
     """仓（全名或短名）+ 号 -> 规范 ref，如 make_ref('muse-ops', 27)='ops#27'。"""
-    short = _REPO_TOKEN.get(str(repo).lower(), repo)
-    return f"{short}#{int(number)}"
+    return f"{_REPO_TOKEN.get(str(repo).lower(), repo)}#{int(number)}"
 
 def parse_ref(ref):
-    """ref -> (仓短名, 号)；认不出返回 None。短名（btc#2）、仓全名（muse-btc#2）与 owner/repo#N 全称（by940528-sudo/muse-btc#2）都认，统一规范化为短
+    """ref -> (仓短名, 号)；认不出返回 None。短名（btc#2）、仓全名（muse-btc#2）、owner/repo#N 全称（by940528-sudo/muse-btc#2）与完整 URL（https://github.com/<owner>/<repo>/(issues|pull)/<号>，板行 4908 裁定）都认，统一规范化为短
     名（ops#286 板行 1807 裁定四）；注册表外仓名/owner 仍认不出（gh_unknown 如实披露，不猜）。旧式在读入时规范化：pr-N / issue-N（无前缀）按 trpg；<仓名>-pr-
     N 按该仓。"""
     s = (ref or "").strip()
+    m = _URL_RE.match(s)
+    if m:  # URL 仓段是仓全名：只认注册表内全名（大小写不敏感），注册表外/短名不猜
+        short = {n.lower(): sh for n, sh, _b in REPO_REGISTRY}.get(m.group(2).lower())
+        return (short, int(m.group(3))) if short and m.group(1).lower() == ACCOUNT_LOGIN.lower() else None
     m = _CANON_RE.match(s)
     if m:
-        owner, token, num = m.group(1), m.group(2), m.group(3)
-        if owner and owner.lower() != ACCOUNT_LOGIN.lower():
-            return None
-        short = _REPO_TOKEN.get(token.lower())
-        return (short, int(num)) if short else None
+        short = _REPO_TOKEN.get(m.group(2).lower()) if not m.group(1) or m.group(1).lower() == ACCOUNT_LOGIN.lower() else None
+        return (short, int(m.group(3))) if short else None
     m = _LEGACY_RE.match(s)
-    if m:
-        short = _LEGACY_PREFIX.get((m.group(1) or "").lower(), "trpg")
-        return short, int(m.group(3))
-    return None
+    return (_LEGACY_PREFIX.get((m.group(1) or "").lower(), "trpg"), int(m.group(3))) if m else None
 
 def normalize_ref(ref):
     """规范化 ref；认不出的原样返回（匹配时按全等比对）。"""
     pr = parse_ref(ref)
-    if pr is None:
-        return ref or ""
-    return f"{pr[0]}#{pr[1]}"
+    return f"{pr[0]}#{pr[1]}" if pr else (ref or "")
 
 # ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ---------- PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
 # 锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、 clerk gh.linked_issue_numbers（机械关单同仓口径）、
@@ -444,7 +440,6 @@ def parse_head_single_declaration(body):
 # schema_ver 新戳恒带、缺位/坏值＝0；兼容逼删见 flags（ops#662）
 _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
-               "next_interval_min",
                # 能力位（ops#307）与 REST 打点（ops#437，旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
                "doorbell_ver",
@@ -459,15 +454,15 @@ def _stamp_int(v):
 def parse_stamp(text):
     """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
 
-    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, next_interval_min, board_read,
-    shell, brief_ver_verified, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch；next_interval_min 只解析旧戳存量字段15/45
-    ，新戳不再产生、缺失为 None）， raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
+    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, board_read,
+    shell, brief_ver_verified, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch），
+    raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
         return None
     out = {"epoch": int(lines[0]), "schema_ver": 0, "used_pct": None,
            "reset_at": None, "team_ver": None, "brief_ver": None,
-           "brief_gap": None, "round_gap": None, "next_interval_min": None,
+           "brief_gap": None, "round_gap": None,
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None,
@@ -483,7 +478,7 @@ def parse_stamp(text):
         out["raw"][k] = v
         if k == "schema_ver":
             out[k] = max(0, _stamp_int(v) or 0)
-        elif k in ("used_pct", "quota_rem", "next_interval_min",
+        elif k in ("used_pct", "quota_rem",
                    "rest_used", "rest_rem"):
             out[k] = _stamp_int(v)
         elif k == "rest_delta":
