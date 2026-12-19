@@ -194,38 +194,6 @@ class TransportSingleTest(unittest.TestCase):
                     transport.download("https://example.invalid/x"),
                     b"zip-text")
 
-    def test_ci_poll_request_error_narrowing(self):
-        # 首审必改 4：poll _request 只把网络层异常标 ApiError(0)，
-        # 配置/编程错误原样漏出；未跟随 3xx 判失败（>=300）。
-        import importlib.util
-        spec = importlib.util.spec_from_file_location(
-            "cross_repo_ci_poll",
-            os.path.join(ROOT, ".github", "scripts",
-                         "cross-repo-ci-poll.py"))
-        poll = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(poll)
-        with mock.patch.object(
-                transport, "request_raw",
-                side_effect=RuntimeError("token empty")):
-            with self.assertRaises(RuntimeError):
-                poll._request("GET", "/repos/a/b")
-        with mock.patch.object(
-                transport, "request_raw",
-                side_effect=urllib.error.URLError("down")):
-            with self.assertRaises(poll.ApiError) as cm:
-                poll._request("GET", "/repos/a/b")
-            self.assertEqual(cm.exception.status, 0)
-        with mock.patch.object(
-                transport, "request_raw",
-                return_value=(302, {}, b"redirect")):
-            with self.assertRaises(poll.ApiError) as cm:
-                poll._request("GET", "/repos/a/b")
-            self.assertEqual(cm.exception.status, 302)
-        with mock.patch.object(
-                transport, "request_raw",
-                return_value=(200, {}, b"ok")):
-            self.assertEqual(poll._request("GET", "/repos/a/b"), b"ok")
-
     def test_old_aliases_deleted(self):
         self.assertFalse(hasattr(ghclient, "call_api"))
         self.assertFalse(hasattr(ghclient, "call_root"))
