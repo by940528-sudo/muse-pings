@@ -17,7 +17,8 @@ import teamlib  # noqa: E402
 import gh  # noqa: E402
 from rules.policy import ORIGIN_CHECK_GRACE_SEC # noqa: E402 阈值单点
 from schema import (  # noqa: E402
-    _INLINE_CODE_RE, clean_body, find_command, parse_signer,
+    _INLINE_CODE_RE, author_identity, clean_body, find_command,
+    parse_machine_line, parse_signer,
 )
 from .predicates import PREFIX, XREPO_REPOS, parse_command_signer  # noqa: E402
 
@@ -384,6 +385,15 @@ def _close_facts(snap):
                 prs.append({"repo": full, "number": pr.get("number"),
                             "state": state, "title": pr.get("title") or "",
                             "body": pr.get("body") or "",
+                            # 作者代号：机读行执行人优先，次标题
+                            # 署名/Agent 行（author_identity 单点）；
+                            # 认不出为空，调用方不猜、不落行。
+                            "author": (parse_machine_line(
+                                           pr.get("body") or "")
+                                       .get("author")
+                                       or author_identity(
+                                           pr.get("title") or "",
+                                           pr.get("body") or "")),
                             "created_at": pr.get("created_at"),
                             "merged_at": pr.get("merged_at"),
                             "base_ref": pr.get("base_ref")})

@@ -116,6 +116,17 @@ class SizeGateTest(unittest.TestCase):
         errs = gates.check_sizes(raised, raised, old)
         self.assertTrue(any("合并上限" in e for e in errs), errs)
 
+    def test_baseline_merge_entry_ratchets_after_landing(self):
+        # 合并已落 base（schema.py 条目已在 base 基线、前身
+        # 条目已消失）后按新条目本身棘轮：不增即绿，抬高
+        # 仍红——不许再按前身之和把存量误判为抬高。
+        old = measured({"schema.py": 1466}, {})
+        cur = measured({"schema.py": 1466}, {})
+        self.assertEqual(gates.check_sizes(cur, cur, old), [])
+        raised = measured({"schema.py": 1467}, {})
+        errs = gates.check_sizes(raised, raised, old)
+        self.assertTrue(any("合并上限" in e for e in errs), errs)
+
     def test_current_tree_green(self):
         baseline = gates.load_baseline(
             os.path.join(ROOT, gates.BASELINE_NAME))
