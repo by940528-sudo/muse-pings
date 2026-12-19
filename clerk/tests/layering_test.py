@@ -236,9 +236,9 @@ class LayeringTest(unittest.TestCase):
         # .github/scripts/cross-repo-ci-poll.py（首审必改 2：漏扫
         # 则该文件加回直调不红）。例外：vendored
         # .github/scripts/cross-repo-ci-lint.py 正本在 muse-ops、
-        # 跨仓运行无 team_transport，不在扫描集；Actions shell
-        # curl 例外（clerk-token-probe.yml/forwarder-template.yml）
-        # 登记见 docs 分层清单问题 6。
+        # 跨仓运行无 team_transport，不在扫描集（原 Actions shell
+        # curl 例外 clerk-token-probe/forwarder-template 已按
+        # by940528-sudo/muse-ops#641 删除）。
         files = ["team", ".github/scripts/cross-repo-ci-poll.py"] + [
             f for f in os.listdir(ROOT) if f.endswith(".py")]
         files += ["clerk/" + f for f in os.listdir(

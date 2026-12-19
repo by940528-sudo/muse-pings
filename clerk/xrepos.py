@@ -15,8 +15,8 @@
 （带 pull_request 字段，含 merged_at），已合入列表走 issues 列表
 可达、不必逐 PR 调 /pulls。CLERK_GH_TOKEN 现行权限＝Issues 读写
 ＋Metadata 只读＋PR 读写（PR 读写系 2026-12-11 用户亲手所加——
-此前文员改 PR 正文状态块遇 403；仓内 clerk-token-probe.yml 为
-该权限的实测探针）。单 PR 的 base_ref 补取走 pulls/{n}，供关单
+此前文员改 PR 正文状态块遇 403；该权限的实测探针已按
+by940528-sudo/muse-ops#641 并入 team doctor 仓权限探针环）。单 PR 的 base_ref 补取走 pulls/{n}，供关单
 文案写实际目标分支；补取失败时 base_ref 记 None（未知），已合入
 仍算落地证据（合入即入目标分支，2026-12-12 22:31 用户定口径），
 文案写「目标分支」，只在本仓 degraded 里披露。单仓读取失败只标
