@@ -737,6 +737,53 @@ class ReviewChainTest(unittest.TestCase):
         self.assertIn("原复核者 bai5", block)
         self.assertIsNone(D.teamlib.confirm_review_block(ob, "bai5", NOW))
 
+    def test_confirm_reviewer_in_row_meta_excluded_not_targeted(self):
+        # 板行 4746 实证形态：手工复核行 meta excluded 列全
+        # 历任含原复核者 bai5（另含 meta 独有 bai9），claim
+        # 硬门拒 bai5——呈现不得再定向 bai5 确认复核，
+        # claimable 与 claim 同判据，落普通第二审池供适格者。
+        r = run({"prs": [pr(verdicts=self.confirm_verdicts(NOW - 600))]},
+                board=[self.second_row(meta="excluded=bai5,bai9")])
+        pool = [o for o in r["pool"] if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        ob = pool[0]
+        self.assertNotIn("confirm_reviewer", ob)
+        self.assertIn("bai5", ob["excluded"])
+        self.assertIn("bai9", ob["excluded"])  # meta 独有名字并入
+        self.assertNotIn("bai5", ob["presented_to"])
+        self.assertNotIn("bai9", ob["presented_to"])
+        self.assertNotIn("待原复核者 bai5 确认", ob["evidence"])
+        self.assertIn("meta excluded", ob["evidence"])
+        self.assertFalse(D.claimable_by(ob, "bai5", NOW))
+        self.assertFalse(D.claimable_by(ob, "bai9", NOW))
+        self.assertFalse(D.claimable_by(ob, "bai7", NOW))   # 首审
+        self.assertFalse(D.claimable_by(ob, "bai1", NOW))   # 作者
+        self.assertTrue(D.claimable_by(ob, "bai8", NOW))    # 适格者
+        import teamlib
+        self.assertEqual(teamlib.claimable_pool([ob], "bai5", NOW), [])
+        self.assertEqual(
+            [o["id"] for o in teamlib.claimable_pool([ob], "bai8", NOW)],
+            [ob["id"]])
+
+    def test_first_review_row_meta_excluded_merged(self):
+        # 整类：首审池行 meta 独有名字同并入派生 excluded，
+        # 不呈现为可认领（claim 硬门同名单）；认领者本人在
+        # 名单内按误认领留池、不定向其收件箱。
+        row = {"id": 4747, "owner": "pool", "state": "ready",
+               "ref": "pings#1", "kind": "review", "updated": OLD,
+               "title": "[审] PR #1", "meta": "excluded=bai9"}
+        r = run({"prs": [pr()]}, board=[row])
+        pool = [o for o in r["pool"] if o["kind"] == "review"]
+        self.assertEqual(len(pool), 1)
+        self.assertIn("bai9", pool[0]["excluded"])
+        self.assertFalse(D.claimable_by(pool[0], "bai9", NOW))
+        self.assertTrue(D.claimable_by(pool[0], "bai8", NOW))
+        row2 = dict(row, owner="bai9", state="doing",
+                    lease_until=NOW + 3600)
+        r2 = run({"prs": [pr()]}, board=[row2])
+        self.assertNotIn("bai9", r2["inbox"])
+        self.assertIn("review", kinds(r2["pool"]))
+
     def test_confirm_review_misclaimed_row_not_directed(self):
         # 存量复核行已被非原复核者误认领：义务不定向误认领者，
         # 仍回池定向原复核者（板行 3308 形态的在途纠正）。

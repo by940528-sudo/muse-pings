@@ -17,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
 import teamlib  # noqa: E402
 
 

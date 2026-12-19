@@ -12,6 +12,10 @@ fail-closed 口径：world.json 缺失/坏档/过期（超
 facts.WORLD_FRESH_SEC）时 api 一律抛 LocalFactsError，
 调用方按既有「读不到」路径拒绝/降级，不凭缺失放行、不回退
 REST。非 GET 一律拒绝：成员写行走 store 单点，不经本层。
+列表端点分页同 GitHub 语义（page 缺省 1、per_page 缺省 30
+上限 100，统一 _paginate 切片）：消费方按 len<per_page 退出
+的分页循环（team _open_pr_facts、ghread 评论/文件/check-runs）
+靠此收敛，忽略分页会每页返全集致循环不退出（板行 4774）。
 """
 import json
 import os
@@ -76,6 +80,30 @@ def load_world(root=None, now=None, fetch=True,
 
 def clear_cache():
     _CACHE.clear()
+
+
+def _paginate(items, q):
+    """列表切片同 GitHub 分页语义：page 缺省 1、per_page 缺省
+    30 且上限 100（超限钳到 100，同 GitHub）；参数非整数或
+    <1 抛 LocalFactsError（严格契约，不静默猜）。全部列表
+    端点共用本单点，新列表端点必须经此切片。"""
+    def _int(name, default):
+        raw = (q.get(name) or [None])[0]
+        if raw is None:
+            return default
+        try:
+            value = int(raw)
+        except (TypeError, ValueError):
+            raise LocalFactsError(
+                f"localfacts 分页参数非法：{name}={raw!r}")
+        if value < 1:
+            raise LocalFactsError(
+                f"localfacts 分页参数非法：{name}={raw!r}")
+        return value
+    page = _int("page", 1)
+    per_page = min(_int("per_page", 30), 100)
+    start = (page - 1) * per_page
+    return items[start:start + per_page]
 
 
 class LocalFacts:
@@ -144,7 +172,7 @@ class LocalFacts:
                 "base": {"ref": pr.get("base_ref") or ""},
                 "user": {"login": pr.get("author") or ""}}
 
-    def _comments(self, repo, num):
+    def _comments(self, repo, num, q=None):
         """评论面合成：world facts 只发布 verdict/rework 判读事实，
         按 facts.parse_verdict/parse_rework_done 可解析形态回放
         （署名行带 by，身份判读同口径）；其余评论不发布、
@@ -168,7 +196,7 @@ class LocalFacts:
                 "created_at": e.get("at") or "",
                 "html_url": e.get("url") or ""})
         out.sort(key=lambda c: c["created_at"])
-        return 200, out
+        return 200, _paginate(out, q or {})
 
     def api(self, method, repo, path, body=None, timeout=None):
         if method != "GET":
@@ -194,7 +222,7 @@ class LocalFacts:
             return 200, self._issue_item(it, pr)
         m = re.fullmatch(r"issues/(\d+)/comments", p)
         if m:
-            return self._comments(repo, int(m.group(1)))
+            return self._comments(repo, int(m.group(1)), q)
         m = re.fullmatch(r"pulls/(\d+)", p)
         if m:
             pr = self._pr(repo, int(m.group(1)))
@@ -206,8 +234,9 @@ class LocalFacts:
             pr = self._pr(repo, int(m.group(1)))
             if pr is None or pr.get("changed_files") is None:
                 return 404, {"message": "Not Found"}
-            return 200, [{"filename": f}
-                         for f in pr.get("changed_files") or []]
+            return 200, _paginate(
+                [{"filename": f}
+                 for f in pr.get("changed_files") or []], q)
         m = re.fullmatch(r"commits/([0-9a-fA-F]{7,40})/check-runs", p)
         if m:
             sha = m.group(1)
@@ -218,7 +247,7 @@ class LocalFacts:
                         return 404, {"message": "checks 未发布"}
                     runs = pr.get("checks") or []
                     return 200, {"total_count": len(runs),
-                                 "check_runs": runs}
+                                 "check_runs": _paginate(runs, q)}
             return 404, {"message": "Not Found"}
         m = re.fullmatch(r"commits/([0-9a-fA-F]{7,40})", p)
         if m:
@@ -263,13 +292,13 @@ class LocalFacts:
                 out.append(self._issue_item(
                     it, self._pr(repo, it.get("number"))))
             out.sort(key=lambda x: x.get("updated_at") or "")
-            return 200, out
+            return 200, _paginate(out, q)
         if p == "pulls":
             state = (q.get("state") or ["open"])[0]
             out = [self._pull_item(pr) for pr in self.prs
                    if pr.get("repo") == repo
                    and (state == "all" or pr.get("state") == state)]
-            return 200, out
+            return 200, _paginate(out, q)
         raise LocalFactsError(
             f"localfacts 未发布端点：GET {repo}/{path}（成员侧零 "
             "REST 读，缺面先扩 world 发布面）")

@@ -185,14 +185,10 @@ class BriefGapTest(unittest.TestCase):
 
 class ClerkAskExclusionTest(unittest.TestCase):
     def test_clerk_does_not_flip_decide(self):
-        _l = importlib.machinery.SourceFileLoader(
-            "clerk_mod", os.path.join(ROOT, "clerk", "clerk.py"))
-        _s = importlib.util.spec_from_loader("clerk_mod", _l)
-        clerk_mod = importlib.util.module_from_spec(_s)
-        _l.exec_module(clerk_mod)
+        import reconciler as clerk_mod
         row = mkrow(due=T - 1)
         self.assertIsNone(clerk_mod.parse_ask_row(row))
-        self.assertEqual(clerk_mod.plan_aging([row], T), [])
+        self.assertEqual(clerk_mod.reconcile_aging([row], T), [])
         ask = mkrow(kind="ask", due=T - 1)
         self.assertIsNotNone(clerk_mod.parse_ask_row(ask))
 

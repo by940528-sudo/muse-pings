@@ -11,7 +11,7 @@
 
 统计口径：文件行数＝物理行数；函数行数＝def 行到末行（含空行、
 注释、嵌套函数体，嵌套函数另行单独计）。扫描范围：仓根 *.py、
-clerk/*.py、rules/*.py、.github/scripts/*.py、gates/*.py 与 team（无扩展名
+clerk/*.py、rules/*.py、reconciler/*.py、.github/scripts/*.py、gates/*.py 与 team（无扩展名
 入口）；clerk/tests 不在体量门范围（门禁对象是运行时代码），
 board-archive 不在 schema lint 范围（存量旧列数行，单据范围
 为 board/**）。
@@ -31,7 +31,31 @@ FUNC_LIMIT = 120
 FILE_LIMIT = 1000
 ROW_STATES = ("ready", "doing", "done")
 BASELINE_NAME = os.path.join("gates", "size_baseline.json")
-SCAN_GLOBS = ("*.py", "clerk/*.py", "rules/*.py",
+# 灰名单条目搬家/改名登记（ops#653）：函数身份随搬家延续，base
+# 比对时旧键翻译为新键，数值仍只许缩——搬家不算新超标、也不许
+# 借搬家抬高。新增搬家同批在此登记旧->新。
+BASELINE_RENAMES = {
+    "functions": {
+        "clerk/clerk_actions.py:plan_merged_verdict_audit":
+            "reconciler/xrepo.py:reconcile_merged_verdict_audit",
+        "clerk/clerk_actions.py:plan_ops_issue_coverage":
+            "reconciler/misc.py:reconcile_ops_issue_coverage",
+        "clerk/clerk_actions.py:plan_slash_scan":
+            "reconciler/commands.py:reconcile_slash_scan",
+        "clerk/clerk_actions.py:plan_xrepo_reconcile":
+            "reconciler/misc.py:reconcile_xrepo",
+        "clerk/clerk_actions.py:plan_xrepo_rounds":
+            "reconciler/xrepo.py:reconcile_xrepo_rounds",
+        "clerk/clerk_actions.py:plan_xrepo_verdict_rows":
+            "reconciler/xrepo.py:reconcile_xrepo_verdict_rows",
+        "clerk/clerk_routing.py:_plan_inner":
+            "reconciler/entry.py:_reconcile_inner",
+        "clerk/clerk_routing.py:main": "reconciler/entry.py:main",
+        "inbox.py:build_shadow": "inbox.py:build_world",
+    },
+    "files": {},
+}
+SCAN_GLOBS = ("*.py", "clerk/*.py", "rules/*.py", "reconciler/*.py",
               ".github/scripts/*.py", "gates/*.py")
 SCAN_FILES = ("team",)
 
@@ -164,7 +188,9 @@ def check_sizes(measured, baseline, base_baseline=None):
                             f"{cur[key]}，须同批把基线降到实测值"
                             "（--write-baseline）")
         if base_baseline is not None:
-            old = base_baseline.get(kind, {})
+            renames = BASELINE_RENAMES.get(kind, {})
+            old = {renames.get(k, k): v
+                   for k, v in base_baseline.get(kind, {}).items()}
             for key in sorted(base):
                 if key not in old:
                     errs.append(f"体量门 {key}: 灰名单新增条目不许"

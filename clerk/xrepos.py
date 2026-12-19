@@ -601,7 +601,7 @@ class XRepoSource:
     def _ops_close_extras(self, snap):
         """close_when/B 级提议的证据面补齐（仅 muse-ops，ops#305）：
         全部开放 ops 单 -> 补评论（B 级反馈、斜杠命令、评论请裁
-        捕手 plan_ops_comment_escalation 同吃一面，ops#143）；
+        捕手 reconcile_ops_comment_escalation 同吃一面，ops#143）；
         显式关联 PR -> 补 base_ref（pr_merged 按 base_ref 判落地、
         回执写实际目标分支）。关联只认显式声明：PR 的 Closes
         全称/同仓机读行，或单机读头 close_when 点名的 PR 号；

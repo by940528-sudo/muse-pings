@@ -27,8 +27,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import derive as D  # noqa: E402
 import ghread  # noqa: E402
-import clerk_actions as CA  # noqa: E402
-import clerk_routing as CR  # noqa: E402
+import reconciler as CA  # noqa: E402
+from reconciler import entry as CR  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod_vc", os.path.join(ROOT, "team"))
@@ -283,7 +283,7 @@ def merged_pr(**kw):
 
 class AuditTest(unittest.TestCase):
     def audit(self, item, rows=None, ev=None, repo="muse-ops"):
-        return CA.plan_merged_verdict_audit(
+        return CA.reconcile_merged_verdict_audit(
             repo, {"merged_prs": [item]}, rows or [], ev or {})
 
     def test_ops512_shape_detected_decide_pool(self):
@@ -893,7 +893,7 @@ class TeamMergeTest(unittest.TestCase):
 
 class ArchivedLiveEntryTest(unittest.TestCase):
     """板行 3758 回归：归档后零重落须在 live 入口层成立，
-    不只 plan_merged_verdict_audit 单元层（旧夹具手工注入
+    不只 reconcile_merged_verdict_audit 单元层（旧夹具手工注入
     archived_srcs，漏了 main() 只给 schedule/comment 载入
     归档集、事件轮对账 ev 无 archived_srcs 的整类失效，
     实证 3751-3755 与归档行同 src 重落）。

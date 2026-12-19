@@ -5,7 +5,7 @@ by940528-sudo/muse-ops#614 板行 4351 命令层瘦身）。
 team 与 doorbell 两个命令入口共用的判读只此一份，下层不依赖
 命令层：world 快照新鲜直接用、过期/缺失/坏档本地现算兜底
 （world_inbox_full）、本地现算核心（local_derive：worldio 取
-事实＋build_shadow/derive 纯函数）、合同解析（parse_contract）。
+事实＋build_world/derive 纯函数）、合同解析（parse_contract）。
 发布与调度留在命令层（worldbuild 发布、doorbell 门铃、team
 解析与调度），本模块不发布、不写板、不执行派生动作。
 """
@@ -22,7 +22,7 @@ import derive as derive_mod  # noqa: E402 纯函数核心
 import facts  # noqa: E402 ref 归一单点
 import teamlib  # noqa: E402 判据单点（新鲜度/呈现/配额）
 
-SHADOW_VERSION = 1
+DERIVE_VERSION = 1
 LATENCY_SAMPLE_CAP = 500
 WORLD_BRANCH = "world"
 DERIVE_CACHE_SEC = 10 * 60      # 本地现算结果跨进程复用窗
@@ -198,7 +198,7 @@ def ci_files(facts, now):
     return files
 
 
-def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
+def build_world(snapshot, now, prev_state=None, latency_samples=None,
                  proposal_records=None,
                  stale_auto=None, environ=None, root=None,
                  daily_pages=None):
@@ -226,7 +226,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         auto_enabled, auto_source = bool(stale_auto[0]), str(stale_auto[1])
     else:
         auto_enabled, auto_source = bool(stale_auto), "injected"
-    shadow_doc = {
+    derive_doc = {
         "generated_at": now,
         "auto_enabled": auto_enabled,
         "auto_source": auto_source,
@@ -243,9 +243,9 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
                      if o.get("kind") == "degraded"],
     }
     world_doc = dict(snapshot)
-    world_doc["shadow"] = {
-        "version": SHADOW_VERSION,
-        "mode": "shadow",
+    world_doc["derive"] = {
+        "version": DERIVE_VERSION,
+        "mode": "derive",
         "contracts": len(contracts),
         "metrics": result["metrics"],
         "notes": result["notes"],
@@ -260,10 +260,10 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         # 文员面带归档全集。
         "pending_close": result.get("pending_close") or {},
         "proposals": result["proposals"],
-        "stale_lease_auto_enabled": shadow_doc["auto_enabled"],
-        "stale_lease_auto_source": shadow_doc["auto_source"],
+        "stale_lease_auto_enabled": derive_doc["auto_enabled"],
+        "stale_lease_auto_source": derive_doc["auto_source"],
     }
-    world_doc["shadow_state"] = result["state"]
+    world_doc["derive_state"] = result["state"]
     files = {"world.json": _json_text(world_doc)}
     inbox = result["inbox"]
     for member in sorted(inbox):
@@ -293,7 +293,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
     files["metrics/latency.json"] = _json_text({
         "generated_at": now, "samples": samples,
         "summary": latency_summary(samples)})
-    files["metrics/stale-lease-shadow.json"] = _json_text(shadow_doc)
+    files["metrics/stale-lease.json"] = _json_text(derive_doc)
     # REST 打点计数随既有提交捎带（ops#437 行 A）：worldio RestMeter
     # 汇总＋transport 收口分桶（方法+模板+仓+凭据身份）与最近
     # used/remaining，同批进 world 分支提交，不进内容哈希（同
@@ -430,7 +430,7 @@ def local_derive(root, member, prev_world, now, transport=None):
     import worldio
     if not prev_world or not (prev_world.get("facts")):
         raise ValueError("prev world facts 缺失，本地现算无事实面")
-    prev_state = prev_world.get("shadow_state")
+    prev_state = prev_world.get("derive_state")
     board, deg = worldio.read_board_git(root)
     open_refs = {facts.normalize_ref(
             f"{i.get('repo')}#{i.get('number')}")
@@ -448,7 +448,7 @@ def local_derive(root, member, prev_world, now, transport=None):
                     "本地现算事实面为 prev world（零 REST 读，"
                     "ops#651），GitHub 面可能滞后"],
                 "rest": prev_world.get("rest")}
-    _files, result, _digest = build_shadow(
+    _files, result, _digest = build_world(
         snapshot, now, prev_state=prev_state)
     return (result["inbox"].get(member) or [], result["pool"],
             list(snapshot.get("degraded") or []),

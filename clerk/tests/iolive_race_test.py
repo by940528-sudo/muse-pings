@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", ".."))
-import iolive  # noqa: E402
+from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
 import teamlib  # noqa: E402
 
@@ -198,7 +198,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
                  "ce013625030ba8dba906f756967f9e9ca394464a"})
 
     def test_e_done_carrier_rounds_update_still_applies(self):
-        # 快照本就 done 的计轮载体（plan_xrepo_rounds 常态）：守卫
+        # 快照本就 done 的计轮载体（reconcile_xrepo_rounds 常态）：守卫
         # 不误伤，rounds 照常落、终态不变。
         snap = done_row()
         ft = Remote(done_row(), "sha-done")
@@ -213,7 +213,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
         self.assertEqual(meta["verdict"], "changes")
 
     def test_f_same_batch_close_then_lease_no_resurrect(self):
-        # 同轮多动作（自审必改）：plan_scan 中 slash 扫描在租约
+        # 同轮多动作（自审必改）：reconcile_scan 中 slash 扫描在租约
         # 回收之前、两者都对原始快照规划。先 close 型 update 置
         # done，后回收型 update（state=ready/owner=pool/gen+1）
         # 同批执行不得复活。
