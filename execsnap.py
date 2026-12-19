@@ -42,7 +42,7 @@ SELFCHECK_FILES = (
     "boardsnap.py", "connector_gh.py", "connector_tripwire.py",
     "derive.py", "execsnap.py", "facts.py", "flags.py",
     "ghclient.py",
-    "ghread.py", "inbox.py",
+    "ghread.py", "inbox.py", "localfacts.py",
     "rules/__init__.py", "rules/close.py", "rules/predicates.py",
     "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
     "store.py",

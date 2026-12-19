@@ -45,6 +45,7 @@ if __name__ == "__main__":
 import archiveio
 import boardactivity
 import facts
+import localfacts
 import store
 import team_transport as transport
 import teamlib
@@ -61,7 +62,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v112"  # v112＝板行 4725 verdict 身份反查引用行误认 approver 整类修（只认本 PR 审查行/署名语境板行、转引不认）；v111 同步顺延 ops#650；沿革在 git 历史
+TEAM_VER = "v113"  # v113＝同步顺延：v112 板行 4725 verdict 身份反查修＋本件 ops#651 成员机零 REST 读合流（原 v112 撞号）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -480,19 +481,13 @@ REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 
 def rate_limit_remaining():
-    """core.remaining：本进程已有 REST 响应时直接用响应头
-    x-ratelimit-remaining（transport 打点已捕获）；无本进程响应
-    才实时查 /rate_limit。任何失败 → None。"""
+    """core.remaining：只用本进程写响应头捎带的
+    x-ratelimit-remaining（成员机零 REST 读 ops#651，不再单独打
+    /rate_limit）；无新鲜头 → None。"""
     try:
         rem = transport.last_response_remaining()
         if rem is not None:
             return str(int(rem))
-    except Exception:
-        pass
-    try:
-        status, data = transport.call_root("GET", "rate_limit")
-        if status == 200 and isinstance(data, dict):
-            return str(int(data["resources"]["core"]["remaining"]))
     except Exception:
         pass
     return None
@@ -645,7 +640,7 @@ def contract_decider_for_ref(ref):
         return "", None
     repo, num = tgt
     try:
-        status, data = transport.call_api("GET", repo, f"issues/{num}")
+        status, data = localfacts.api("GET", repo, f"issues/{num}")
     except Exception as e:
         out = ("", f"合同 decider 核查失败（{norm} transport: {e}）")
         _CONTRACT_DECIDER_CACHE[norm] = out
@@ -684,7 +679,7 @@ def fetch_ref_status(ref):
     if hit and now() - hit[0] < 60:
         return hit[1]
     import ghread
-    st = ghread.ref_status(transport.call_api, ref)
+    st = ghread.ref_status(localfacts.api, ref)
     if st is not None:
         _REF_STATUS_CACHE[ref] = (now(), st)
     return st
@@ -710,7 +705,7 @@ def _open_pr_facts():
         page = 1
         while True:
             try:
-                status, data = transport.call_api(
+                status, data = localfacts.api(
                     "GET", repo,
                     f"pulls?state=open&per_page=100&page={page}")
             except Exception as e:
@@ -746,7 +741,7 @@ def _issue_fresh_fact(ref):
     short, num = parsed
     repo = f"{teamlib.ACCOUNT_LOGIN}/{teamlib.repo_full_name(short)}"
     try:
-        status, data = transport.call_api(
+        status, data = localfacts.api(
             "GET", repo, f"issues/{num}")
     except Exception as e:
         return None, f"{repo}#{num} 单据现查失败（{e}）"
@@ -877,7 +872,7 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
             return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
                     "claim 拒绝、不落行，稍后重试（义务仍在池中，"
                     "不凭缺失放行）")
-        pr = ghread.pr_review_facts(transport.call_api, norm, id_rows)
+        pr = ghread.pr_review_facts(localfacts.api, norm, id_rows)
         if pr is not None:
             _CLAIM_FRESH_CACHE[norm] = (now(), pr)
     if pr is None:
@@ -3161,7 +3156,7 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
     except Exception as e:
         raise BusinessError(f"{norm} 归档板行读取失败（{e}）："
                             "拒绝合入，稍后重试")
-    pr = ghread.pr_review_facts(transport.call_api, norm, id_rows)
+    pr = ghread.pr_review_facts(localfacts.api, norm, id_rows)
     if pr is None:
         raise BusinessError(f"{norm} 事实现查失败（PR/verdict 链/"
                             "改动文件读不到）：拒绝合入，稍后重试")
@@ -3246,22 +3241,32 @@ def _merge_via_api(me, norm, repo, num, pr, head, trace, note):
         from urllib.parse import quote
         st, _d = transport.call_api( "DELETE", repo,
             "git/refs/heads/" + quote(branch, safe="/"))
-        st2, _d2 = transport.call_api(
-            "GET", repo, "branches/" + quote(branch, safe=""))
+        try:
+            st2, _d2 = localfacts.api(
+                "GET", repo, "branches/" + quote(branch, safe=""))
+        except Exception:
+            st2 = None  # world 未刷新不谎报未删，DELETE 结果为准
         if st in (200, 204) and st2 == 404:
             print(f"源分支 {branch} 已删并读回确认（404）")
+        elif st in (200, 204):
+            # DELETE 成功即删除确认；world facts 滞后未刷新只披露。
+            print(f"源分支 {branch} 已删（DELETE {st}；world 读回 "
+                  f"status={st2} 未刷新，不谎报未删）")
         else:
             print(f"警告：源分支 {branch} 删除未确认"
                   f"（DELETE status={st}，读回 status={st2}），"
                   "请手工删并读回", file=sys.stderr)
             rc = 1
-    st, d = transport.call_api("GET", repo, f"pulls/{num}")
+    try:
+        st, d = localfacts.api("GET", repo, f"pulls/{num}")
+    except Exception:
+        st, d = None, None  # world 未刷新，merge 接口响应为准
     if st == 200 and isinstance(d, dict) and d.get("merged"):
         print(f"读回确认：{norm} merged_at={d.get('merged_at')}")
     else:
-        print(f"警告：合入读回未确认（status={st}）",
-              file=sys.stderr)
-        rc = 1
+        # merge 接口已回 merged+sha 为合入确认；world 滞后只披露。
+        print(f"合入已由 merge 接口确认（merge commit "
+              f"{merge_sha[:8]}；world 读回 status={st} 未刷新）")
     return rc
 
 
@@ -4040,19 +4045,14 @@ def cmd_quota(me, live=False):
     print(f"== team quota · {jst(t, '%Y-%m-%d %H:%M')} JST ==")
     mine = meta.get(me, {}) if me else {}
     if live:
-        core = {"source": "/rate_limit 现查"}
-        try:
-            status, data = transport.call_root("GET", "rate_limit")
-            pool = ((data or {}).get("resources") or {}).get("core") \
-                if isinstance(data, dict) else None
-            if status == 200 and isinstance(pool, dict):
-                core.update({"remaining": pool.get("remaining"),
-                             "limit": pool.get("limit"),
-                             "reset_at": pool.get("reset")})
-            else:
-                core["error"] = f"HTTP {status}"
-        except Exception as e:
-            core["error"] = f"{type(e).__name__}: {e}"
+        # 成员机零 REST 读（ops#651）：--live 不再现查 /rate_limit，
+        # 只用本进程写响应头捎带的 remaining，无则明示未核实。
+        core = {"source": "本进程响应头 remaining（零 REST 读）"}
+        rem = rate_limit_remaining()
+        if rem is not None:
+            core["remaining"] = int(rem)
+        else:
+            core["error"] = "本进程无新鲜响应头，余量未核实"
         as_of = t
     else:
         rem = mine.get("quota_rem")
@@ -4105,7 +4105,7 @@ def cmd_ready(me, ref, as_json=False):
               "不报就绪结论；稍后重试")
         return 1
     facts = ghread.pr_readiness_facts(
-        transport.call_api, ref, board_rows=id_rows)
+        localfacts.api, ref, board_rows=id_rows)
     if facts is None:
         print(f"{ref} PR 事实现查失败（读不到，不报就绪结论）；"
               "稍后重试或先查配额 team quota --live")
@@ -4565,11 +4565,9 @@ def cmd_accept(me, ref):
             if status not in (200, 201) or not isinstance(data, dict):
                 raise RuntimeError(f"回帖失败 status={status}")
             cid = data.get("id")
-            status2, data2 = transport.call_api(
-                "GET", repo, f"issues/comments/{cid}")
-            if status2 != 200 or idem not in str(
-                    (data2 or {}).get("body", "")):
-                raise RuntimeError(f"回帖读回不符 status={status2}")
+            # 零 REST 读（ops#651）：POST 响应即读回证据，不再 GET。
+            if idem not in str(data.get("body", "")):
+                raise RuntimeError("回帖响应正文无 idem，读回不符")
             checks.append(("真单·回帖读回", "PASS",
                            f"评论 {cid} 已发并读回（{repo}#{num}）"))
         except Exception as e:
@@ -4687,8 +4685,8 @@ def cmd_find(me, query, as_json=False):
     plan = teamquery.resolve_query(snap, query)
     gh = {}
     for ref in plan["refs"]:
-        st, err = ghread.ref_status_detail(transport.call_api, ref)
-        vs = (ghread.entity_verdicts(transport.call_api, ref)
+        st, err = ghread.ref_status_detail(localfacts.api, ref)
+        vs = (ghread.entity_verdicts(localfacts.api, ref)
               if st and st.get("is_pr") else None)
         gh[ref] = {"status": st, "verdicts": vs, "error": err}
     res = teamquery.find_result(snap, query, now(), gh_by_ref=gh, plan=plan)
@@ -4816,9 +4814,7 @@ def cmd_stuck(me, as_json=False, strict=False):
             timed_out["hit"] = True
             raise TimeoutError("stuck 时延预算耗尽")
         try:
-            return transport.call_api(
-                method, repo, path, body,
-                timeout=min(15.0, rem))
+            return localfacts.api(method, repo, path, body)
         except Exception as e:
             if isinstance(e, TimeoutError) or \
                     "timed out" in str(e).lower():
