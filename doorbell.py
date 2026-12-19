@@ -209,6 +209,7 @@ def heartbeat_content(now, report, capability,
     与 brief_gap 已退役，版号只作能力位留痕、不再逐轮更新）、
     round_gap（与上一戳间隔秒）、能力位、doorbell_ver（间隔按
     身份恒定，戳行 next_interval_min 不再产生，旧戳解析兼容），
+    schema_ver（戳格式版本，兼容逼删水位判读见 flags）、
     尾随 REST 打点三行（rest_lines 由写路 peek 捎带）。"""
     prev_raw = (prev_stamp or {}).get("raw") or {}
     prev_epoch = (prev_stamp or {}).get("epoch")
@@ -227,6 +228,7 @@ def heartbeat_content(now, report, capability,
                               if prev_epoch else "none")]
     lines += teamlib.capability_lines(cap)
     lines.append(f"doorbell_ver: {DOORBELL_VER}")
+    lines.append(f"schema_ver: {flags.STAMP_SCHEMA_VER}")
     lines += list(rest_lines or ())
     return "\n".join(lines) + "\n"
 

@@ -116,7 +116,7 @@ class HelpSlimTest(unittest.TestCase):
     def _guard_out(self, argv):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc, _args, _g = team._cli_guard(argv)
+            rc, _args, _g = team.COMMANDS.cli_guard(argv)
         return rc, buf.getvalue()
 
     def test_top_help_short_no_history(self):

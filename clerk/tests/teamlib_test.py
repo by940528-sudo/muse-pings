@@ -679,6 +679,7 @@ class WakeIntervalTest(unittest.TestCase):
         st = teamlib.parse_stamp(
             "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
         self.assertEqual(st["next_interval_min"], 45)
+        self.assertEqual(st["schema_ver"], 0)  # 旧戳缺位＝0
         self.assertEqual(st["raw"]["next_interval_min"], "45")
         st_new = teamlib.parse_stamp("1796837700\nused_pct: 90\n")
         self.assertIsNone(st_new["next_interval_min"])
