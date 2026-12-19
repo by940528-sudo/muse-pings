@@ -1,17 +1,17 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 16:16 JST（epoch 1797664616）
+- 生成：2026-12-19 16:21 JST（epoch 1797664888）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：10（used 188→198，remaining 4802）
-- 卡住 1 项（closed_issue_open_rows×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：9（used 300→309，remaining 4691）
+- 卡住 3 项（progress_stalled×2、stale_entity×1）
 
-## 卡住 1 项
+## 卡住 3 项
 
-- [closed_issue_open_rows] 板行 4674 （ops#310）ops#310 已 closed 但名下仍有 1 行 open（#4674）「[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-
-## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
-
-- bai2：整跳 3 次/24h，最近间隔 29.6min≈2×15min 档；建议：核本机 team-next cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，证据回帖 by940528-sudo/muse-ops#310
+- [progress_stalled] 板行 4572 （ops#658）#4572（owner bai15）进度停滞：最后进度 1797663095（epoch）、阶段「复审」、已完成 5/5，指针 /home/hatch/workspace/team-next/progress/4572.json（owner bai15）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 4657 （pings#255）#4657（owner bai1）进度停滞：最后进度 1797662914（epoch）、阶段「挂起续审」、已完成 1/2，指针 /home/hatch/workspace/team-next/progress/4657.json（owner bai1）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [stale_entity] 板行 4553 （ops#639）ops#639（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] 关单四套实现并为 rules 单函数（终稿第15条）」，活行 #4553（owner pool）
+  - 建议：认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
