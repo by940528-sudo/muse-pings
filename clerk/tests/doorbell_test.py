@@ -179,7 +179,7 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(st["brief_ver_verified"], "42")
         self.assertEqual(st["doorbell_ver"], doorbell.DOORBELL_VER)
         self.assertNotIn("next_interval_min", s)
-        self.assertIsNone(st["next_interval_min"])
+        self.assertNotIn("next_interval_min", st)
 
     def test_single_instance_lock(self):
         lock = doorbell.SingleInstance(self.state, "bai6")

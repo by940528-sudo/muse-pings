@@ -33,8 +33,8 @@ bai0 45 分钟），不再按 √t 机算自切——√t 只作引擎路由/cla
   恒 45 分钟（用户 2026-12-13 定，by940528-sudo/muse-ops#361）。
   间隔只按身份定版（teamlib.wake_interval_min，唯一实现），
   安装/广播更新时一次设入 schedule，每轮不再机算、不再
-  cron.view 核对自切；存活戳不再写 `next_interval_min` 行
-  （旧戳字段只解析兼容），team/doorbell 不再输出
+  cron.view 核对自切；存活戳不写间隔字段行，
+  team/doorbell 不再输出
   `NEXT_INTERVAL_MIN` 机读行。
 - bai0 不认领池任务（池呈现排除＋claim 硬拦），只走点名行；
   心跳/戳过期时限 bai0 放宽 2 小时、其余 1 小时，额度不对

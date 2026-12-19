@@ -362,7 +362,7 @@ def _silence_esc_row(live, name):
     return None
 
 
-SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 期望间隔（旧戳字段/身份常量）+ 宽限
+SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 期望间隔（身份常量）+ 宽限
 
 
 # 成员名下无活行可挂时，静默问行/升级行的 ref 正本单。ops#198
@@ -375,14 +375,13 @@ SILENCE_REF = "ops#198"
 
 
 def _silence_threshold(st, name=None):
-    """静默阈值（秒）与来源文案：期望间隔＋宽限——旧戳沿用其
-    next_interval_min 存量字段，新戳按身份常量（其余恒 15 ->
-    30 分钟；板行 3384 裁定）。"""
+    """静默阈值（秒）与来源文案：期望间隔＋宽限——间隔按身份
+    常量（其余恒 15 -> 30 分钟；板行 3384 裁定）。"""
     if name in teamlib.AUTO_ASSIGN_EXCLUDED:
         # bai0 恒 45 分钟：静默阈值放宽 ≥2 小时
         # （by940528-sudo/muse-ops#361），漏一轮不误判缺席。
         return 2 * teamlib.T1_SEC, "阈值 120 分钟（≥2 小时）＝bai0 恒 45 分钟放宽（ops#309/#361）"
-    interval = teamlib.stamp_expected_interval_min(name, st)
+    interval = teamlib.wake_interval_min(name)
     thr_min = interval + SILENCE_GRACE_MIN
     return thr_min * 60, (f"阈值 {thr_min} 分钟＝期望间隔 {interval} 分钟"
                           f"＋{SILENCE_GRACE_MIN} 分钟宽限")

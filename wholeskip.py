@@ -2,8 +2,8 @@
 """wholeskip — 排队整跳机械检测（板行 3294，归因见
 by940528-sudo/muse-ops#310 板行 3271 评论 7712932007）。
 
-整跳：本轮间隔 ≈ 上一戳期望间隔的整数倍（旧戳沿用
-next_interval_min 存量字段、新戳按身份常量其余 15/bai0 45，
+整跳：本轮间隔 ≈ 上一戳期望间隔的整数倍（间隔按身份常量
+其余 15/bai0 45，
 板行 3384 裁定；±2min、≥2 倍），成因至少三类且戳面不可分：
 整拍 coalesced、实际 cron schedule 与恒定间隔不符、或轮次
 已触发但心跳未落戳（门铃执行前失败／心跳写失败，板行 3988：
@@ -71,7 +71,7 @@ def stamp_records(stamps, member=None):
 
     与历史 queue_delays 同口径：gap 取本戳
     round_gap（缺失时 epoch 差），delay=gap-上一戳期望间隔×60
-    （旧戳存量字段/新戳身份常量）；另带 whole_skip/gap_multiple
+    （身份常量）；另带 whole_skip/gap_multiple
     形态标注与 headline 标记（间隔≤2h 且 delay>5min，
     判定口径不变）。"""
     out = []
@@ -79,8 +79,8 @@ def stamp_records(stamps, member=None):
         gap = cur.get("round_gap")
         if gap is None:
             gap = cur["epoch"] - prev["epoch"]
-        interval = teamlib.stamp_expected_interval_min(
-            member or prev.get("member") or cur.get("member"), prev)
+        interval = teamlib.wake_interval_min(
+            member or prev.get("member") or cur.get("member"))
         delay = gap - interval * 60 if interval is not None else None
         whole, multiple = classify_gap(gap, interval)
         out.append({
@@ -182,9 +182,7 @@ def load_stamp_history(root, now, rev="origin/stamps",
                 rg = st.get("round_gap")
                 rec = {"epoch": st["epoch"],
                        "round_gap": (int(rg) if str(rg).isdigit()
-                                     else None),
-                       "next_interval_min":
-                           st.get("next_interval_min")}
+                                     else None)}
                 stamps.setdefault(member, []).append(rec)
     finally:
         try:
