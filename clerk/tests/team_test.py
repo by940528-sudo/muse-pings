@@ -2828,7 +2828,7 @@ class CliGuard3848Test(unittest.TestCase):
     #   vals = {"--x": ...} 字典键 -> 值 flag（note/gate/correct-meta）；
     #     vals["--x"] 下标取键是附属形态，须另有字典键的值证据
     #   "--x" in args 成员探针 -> bool；args.index("--x") 取值
-    #     -> 值 flag（_derived-inbox-json 的 --at 两形态并存）
+    #     -> 值 flag（args.index 取值形态）
     #   值证据优先于 bool 证据：merge 的 --exempt/--basis 缺值
     #     回退分支 i += 1、内层 a == "--exempt" 分派无步进，都是
     #     值 flag 的附属形态，不算分类冲突；但只有附属形态、没有
