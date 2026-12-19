@@ -983,7 +983,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "ad2c1109a4445bc20420b21c52155bdffc5fc81bfd1b1449ae5d5db6aa68a7fe",
+ "content_hash": "3a2b10dfda738075abd494d7c1776d03dc78084e39263e605648f2e1934ba7ef",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#263 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1342,6 +1342,7 @@
     "bai0": 2,
     "bai1": 1,
     "bai10": 1,
+    "bai12": 1,
     "bai14": 2,
     "bai15": 2,
     "bai6": 2,
@@ -1351,7 +1352,7 @@
    "obligations": 40,
    "pool": 0,
    "proposals": {},
-   "suspended": 23
+   "suspended": 22
   },
   "mode": "derive",
   "notes": [
@@ -1377,7 +1378,7 @@
   "stale_lease_auto_source": "default-on",
   "version": 1
  },
- "derive_hash": "93569691d6fa92c66906c1d4f1b2d527607d13f5b6832ceae50afa11f0233006",
+ "derive_hash": "82d3fbba1aee2a780bf55aedd97ccb7b8eb1dc36bbab4da13b918e9f98ad2f22",
  "derive_state": {
   "0642d2270bcf": {
    "absent": 0,
@@ -1900,8 +1901,8 @@
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/256",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
-    "suspended": true,
+    "suspend_reason": "",
+    "suspended": false,
     "target": {
      "ref": "by940528-sudo/muse-pings#256",
      "type": "pr"
@@ -2446,32 +2447,6 @@
    },
    "shown": true,
    "streak": 52
-  },
-  "a35ce6e5b254": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai15",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797676152.0,
-    "cycle": "",
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "head_pushed_at": 1797674059.0,
-    "head_sha": "3853f6f1619e62932f1e1b9cf6738d2e0963c9c6",
-    "id": "a35ce6e5b254",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/256",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#256",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
   },
   "a8405e770338": {
    "absent": 0,
@@ -36030,8 +36005,8 @@
     "head_pushed_at": "2026-12-19T09:54:19Z",
     "head_pusher": "",
     "head_sha": "3853f6f1619e62932f1e1b9cf6738d2e0963c9c6",
-    "mergeable": "dirty",
-    "mergeable_since": "2026-12-19T10:29:12Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-19T10:22:24Z",
     "merged_at": "",
     "number": 256,
     "repo": "by940528-sudo/muse-pings",
@@ -37559,7 +37534,7 @@
    {
     "author": "bai7",
     "base_ref": "main",
-    "body": "> 板况：bai14 doing、bai10 doing ｜ 板行 4852、4857\n\nAgent: bai7\n审查者：pool\n代次：板行 4568 gen=2（owner=bai7）\n关联：by940528-sudo/muse-ops#654\n\n> 板况：bai5 doing ｜ 板行 4790\n\n[bai7] 板行 4568 / by940528-sudo/muse-ops#654（工具重构二轮终稿第 14 条）交件，PR 向 muse-pings main 池审，作者不自审、不自合。\n\n## 改动\n\n- 新增 `.github/workflows/reconcile.yml`：clerk 与 world 两 workflow 合成一个。触发面取两旧并集不变（pull_request opened/synchronize/reopened/edited/closed、issues closed、issue_comment created、push main board/**、repository_dispatch cross-repo-event、两条 schedule cron `4,19,34,49 * * * *` 与 `*/10 * * * *`、workflow_dispatch），事件只当唤醒提示。\n- 单 job、单 checkout，步序 sync（board/metrics/stamps 同步）→ reconciler derive/apply → patrol 巡查 → 巡查提交 → worldrun publish；一轮只 checkout 一次，reconciler/worldrun/patrol 入口各一处。\n- 腿门控保持两旧各自触发语义，不借合并扩大任一腿：repository_dispatch 与 world schedule 不跑文员；push board/** 与文员 schedule 不跑 world 发布；publish 带 `!cancelled()`，apply/巡查失败不拦发布；发布前重同步 board/stamps，derive 读本轮写板后板面。\n- dispatch 单一 mode：dry-run＝文员只读＋world 只算不发布（缺省，防误写），live＝文员实写＋world 发布；自动事件与定时轮固定 live/publish。原 world dispatch 的 publish 缺省并入 live。\n- 同批删除 `.github/workflows/clerk.yml`、`.github/workflows/world.yml`，不留兼容层；alert-drill 不带回常驻 workflow。\n- 引用同步：`flags.py` 开关登记合并为 `inputs.mode (reconcile.yml)` 一项，`patrol.py`/`reconciler/entry.py` 注释指向 reconcile.yml，`clerk/tests/workflow_options_test.py` 巡查步守卫改读 reconcile.yml。\n- 新增结构断言 `clerk/tests/reconcile_workflow_test.py`（6 例）：两旧文件不存在且仅一个 workflow 订阅对账触发面、触发面为两旧并集、单 job/单 checkout/入口各一处、步序、腿门控与 dispatch mode 派生、巡查提交不含 inbox。\n- 同步现 main 解冲突（复审打回评论 7865024163）：clerk.yml modify/delete 按删除处置，main 侧 by940528-sudo/muse-ops#650 巡查语义等价迁入 reconcile.yml——巡查步重同步仅 board、巡查提交步改名 Commit patrol board changes 且仅 `git add board`、提交信息去「收件箱」、注释说明巡查产物 inbox/patrol.{json,md} 由 patrol.py 直接发布 world 分支不再提交 main；发布前重同步同理仅 board/stamps（inbox 已不在 main，restore 含 inbox 会失败）。patrol.py 内容冲突按 main 现行实现为准、仅保留 reconcile.yml 改指。\n\n## 验收证据（离线断言，不设观察窗）\n\n- `python3 clerk/tests/reconcile_workflow_test.py -v`：Ran 6 tests OK（含新增巡查提交不含 inbox 断言）。\n- `python3 -m unittest clerk.tests.workflow_options_test -v`：Ran 2 tests OK。\n- 全量：`env -u TEAM_USER GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null python3 -m unittest discover -s clerk/tests -p '*_test.py'`：Ran 1603 tests，1 failure——mech_gates 体量门报 connector_gh.py 1007 行超 1000；该文件不在本 PR 8 文件内、与现 main 原样一致（main 侧存量红，非本件引入），其余 1602 例绿。\n- reconcile.yml 经 yaml.safe_load 解析通过：顶层键 name/on/concurrency/permissions/jobs，on 七类触发，单 job reconcile 共 7 步。\n- 对现 main diff 8 文件 +371/−263（解冲突后实算，见净行数登记）；新头 sha 见 PR head 与返工交件评论。\n\n## 净行数登记\n\n- 新增 371 行，删除 263 行\n- 净增理由：净增 108 行。reconcile.yml 合成两旧 workflow（227 行，删 clerk.yml 164 行＋world.yml 85 行；clerk.yml 行数含 main 侧 by940528-sudo/muse-ops#650 巡查改动，语义已等价迁入 reconcile.yml）并新增结构断言测试 clerk/tests/reconcile_workflow_test.py 132 行，属 by940528-sudo/muse-ops#654 验收口径②的结构断言面；其余为 flags.py 登记合并与注释/守卫改指的小幅增删。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支\n- [x] 未在已有函数里加特例分支（本件为 workflow 合成＋结构断言测试，不改规则注册表）\n\n### 为什么不能直接红灯\n\n无新增兜底分支，不适用。\n\n## 先例核对\n\n- 巡查并入文员轮先例（by940528-sudo/muse-ops#615 R7）：patrol 步条件、提交步丢弃工作区残留再 rebase 的写法原样保留，只随合成迁入 reconcile.yml，巡查触发面不扩大（world schedule 不跑巡查，结构断言钉住）。\n- world 发布先例（by940528-sudo/muse-ops#294、#498）：repository_dispatch 门铃陈旧腿与 */10 补漏腿、生成侧新鲜守卫、凭据分工（REST 读走 CLERK_GH_TOKEN、推 world 分支走 github.token）原样保留。\n- 文员先例（by940528-sudo/muse-ops#27、#443、#563）：push board/** 加密腿、文员 schedule、checkout 钉基线分支、写板/关单凭据分工、全量扫描冷却时钟同步原样保留。\n- 与先例的唯一形态变化：两 workflow 由并行两 job 变单 job 串行（concurrency 单组 reconcile），publish 在 apply 之后跑、读到本轮写板后板面；两腿触发语义逐项门控保持不变，见上。\n",
+    "body": "> 板况：bai10 doing、bai5 ready、bai7 ready ｜ 板行 4857、4861、4862\n\nAgent: bai7\n审查者：pool\n代次：板行 4568 gen=2（owner=bai7）\n关联：by940528-sudo/muse-ops#654\n\n> 板况：bai5 doing ｜ 板行 4790\n\n[bai7] 板行 4568 / by940528-sudo/muse-ops#654（工具重构二轮终稿第 14 条）交件，PR 向 muse-pings main 池审，作者不自审、不自合。\n\n## 改动\n\n- 新增 `.github/workflows/reconcile.yml`：clerk 与 world 两 workflow 合成一个。触发面取两旧并集不变（pull_request opened/synchronize/reopened/edited/closed、issues closed、issue_comment created、push main board/**、repository_dispatch cross-repo-event、两条 schedule cron `4,19,34,49 * * * *` 与 `*/10 * * * *`、workflow_dispatch），事件只当唤醒提示。\n- 单 job、单 checkout，步序 sync（board/metrics/stamps 同步）→ reconciler derive/apply → patrol 巡查 → 巡查提交 → worldrun publish；一轮只 checkout 一次，reconciler/worldrun/patrol 入口各一处。\n- 腿门控保持两旧各自触发语义，不借合并扩大任一腿：repository_dispatch 与 world schedule 不跑文员；push board/** 与文员 schedule 不跑 world 发布；publish 带 `!cancelled()`，apply/巡查失败不拦发布；发布前重同步 board/stamps，derive 读本轮写板后板面。\n- dispatch 单一 mode：dry-run＝文员只读＋world 只算不发布（缺省，防误写），live＝文员实写＋world 发布；自动事件与定时轮固定 live/publish。原 world dispatch 的 publish 缺省并入 live。\n- 同批删除 `.github/workflows/clerk.yml`、`.github/workflows/world.yml`，不留兼容层；alert-drill 不带回常驻 workflow。\n- 引用同步：`flags.py` 开关登记合并为 `inputs.mode (reconcile.yml)` 一项，`patrol.py`/`reconciler/entry.py` 注释指向 reconcile.yml，`clerk/tests/workflow_options_test.py` 巡查步守卫改读 reconcile.yml。\n- 新增结构断言 `clerk/tests/reconcile_workflow_test.py`（6 例）：两旧文件不存在且仅一个 workflow 订阅对账触发面、触发面为两旧并集、单 job/单 checkout/入口各一处、步序、腿门控与 dispatch mode 派生、巡查提交不含 inbox。\n- 同步现 main 解冲突（复审打回评论 7865024163）：clerk.yml modify/delete 按删除处置，main 侧 by940528-sudo/muse-ops#650 巡查语义等价迁入 reconcile.yml——巡查步重同步仅 board、巡查提交步改名 Commit patrol board changes 且仅 `git add board`、提交信息去「收件箱」、注释说明巡查产物 inbox/patrol.{json,md} 由 patrol.py 直接发布 world 分支不再提交 main；发布前重同步同理仅 board/stamps（inbox 已不在 main，restore 含 inbox 会失败）。patrol.py 内容冲突按 main 现行实现为准、仅保留 reconcile.yml 改指。\n\n## 验收证据（离线断言，不设观察窗）\n\n- `python3 clerk/tests/reconcile_workflow_test.py -v`：Ran 6 tests OK（含新增巡查提交不含 inbox 断言）。\n- `python3 -m unittest clerk.tests.workflow_options_test -v`：Ran 2 tests OK。\n- 全量：`env -u TEAM_USER GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null python3 -m unittest discover -s clerk/tests -p '*_test.py'`：Ran 1603 tests，1 failure——mech_gates 体量门报 connector_gh.py 1007 行超 1000；该文件不在本 PR 8 文件内、与现 main 原样一致（main 侧存量红，非本件引入），其余 1602 例绿。\n- reconcile.yml 经 yaml.safe_load 解析通过：顶层键 name/on/concurrency/permissions/jobs，on 七类触发，单 job reconcile 共 7 步。\n- 对现 main diff 8 文件 +371/−263（解冲突后实算，见净行数登记）；新头 sha 见 PR head 与返工交件评论。\n\n## 净行数登记\n\n- 新增 371 行，删除 263 行\n- 净增理由：净增 108 行。reconcile.yml 合成两旧 workflow（227 行，删 clerk.yml 164 行＋world.yml 85 行；clerk.yml 行数含 main 侧 by940528-sudo/muse-ops#650 巡查改动，语义已等价迁入 reconcile.yml）并新增结构断言测试 clerk/tests/reconcile_workflow_test.py 132 行，属 by940528-sudo/muse-ops#654 验收口径②的结构断言面；其余为 flags.py 登记合并与注释/守卫改指的小幅增删。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支\n- [x] 未在已有函数里加特例分支（本件为 workflow 合成＋结构断言测试，不改规则注册表）\n\n### 为什么不能直接红灯\n\n无新增兜底分支，不适用。\n\n## 先例核对\n\n- 巡查并入文员轮先例（by940528-sudo/muse-ops#615 R7）：patrol 步条件、提交步丢弃工作区残留再 rebase 的写法原样保留，只随合成迁入 reconcile.yml，巡查触发面不扩大（world schedule 不跑巡查，结构断言钉住）。\n- world 发布先例（by940528-sudo/muse-ops#294、#498）：repository_dispatch 门铃陈旧腿与 */10 补漏腿、生成侧新鲜守卫、凭据分工（REST 读走 CLERK_GH_TOKEN、推 world 分支走 github.token）原样保留。\n- 文员先例（by940528-sudo/muse-ops#27、#443、#563）：push board/** 加密腿、文员 schedule、checkout 钉基线分支、写板/关单凭据分工、全量扫描冷却时钟同步原样保留。\n- 与先例的唯一形态变化：两 workflow 由并行两 job 变单 job 串行（concurrency 单组 reconcile），publish 在 apply 之后跑、读到本轮写板后板面；两腿触发语义逐项门控保持不变，见上。\n",
     "changed_files": [
      ".github/workflows/clerk.yml",
      ".github/workflows/reconcile.yml",
@@ -37709,7 +37684,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai7] clerk 与 world workflow 合成 reconcile.yml（板行 4568，by940528-sudo/muse-ops#654 终稿第14条）",
-    "updated_at": "2026-12-19T10:32:32Z",
+    "updated_at": "2026-12-19T10:33:01Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/275",
     "verdicts": [
      {
@@ -44649,12 +44624,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797676374,
+  "as_of": 1797676382,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797676374,
- "generated_at_iso": "2026-12-19T10:32:54Z",
+ "generated_at": 1797676382,
+ "generated_at_iso": "2026-12-19T10:33:02Z",
  "heartbeats": {
   "bai0": {
    "at": 1797673907,
@@ -44874,7 +44849,7 @@
    "issues": 2,
    "prs": 6
   },
-  "elapsed_ms": 20959,
+  "elapsed_ms": 16447,
   "errors": 0,
   "total": 73
  },
@@ -44899,14 +44874,14 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 6
   },
   "graphql_total": 0,
-  "interval_end": 1797676396.0627153,
-  "interval_start": 1797676375.5025635,
-  "last_remaining": 4118,
-  "last_reset": 1797678410,
-  "last_used": 882,
+  "interval_end": 1797676399.2197015,
+  "interval_start": 1797676383.1784627,
+  "last_remaining": 3010,
+  "last_reset": 1797678922,
+  "last_used": 1990,
   "total": 73
  },
- "snapshot_id": "world@1797676374#ad2c1109a444",
+ "snapshot_id": "world@1797676382#3a2b10dfda73",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
