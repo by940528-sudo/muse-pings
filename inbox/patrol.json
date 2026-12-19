@@ -1,29 +1,14 @@
 {
  "schema": 1,
- "generated_at": 1797691579,
- "generated_jst": "2026-12-19 23:46",
+ "generated_at": 1797691705,
+ "generated_jst": "2026-12-19 23:48",
  "wake": true,
  "reasons": [
-  "卡住 7 项（blocker_idle×2、progress_stalled×4、ready_unclaimed×1）",
-  "GitHub 侧 1 处读不到（unknown 不当干净）"
+  "卡住 5 项（blocker_idle×2、progress_stalled×2、ready_unclaimed×1）"
  ],
- "hash": "2ca09647b6302edd",
- "count": 7,
+ "hash": "948186b689a15b3b",
+ "count": 5,
  "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 4572,
-   "owner": "bai15",
-   "ref": "ops#658",
-   "waiting_on": "#4572（owner bai15）进度停滞：最后进度 1797684807（epoch）、阶段「复审」、已完成 6/6，指针 /home/hatch/workspace/team-next/progress/4572.json",
-   "since": 1797684807,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4572.json",
-   "progress_at": 1797684807,
-   "progress_stage": "复审",
-   "progress_done": 6,
-   "progress_total": 6
-  },
   {
    "category": "progress_stalled",
    "row_id": 4902,
@@ -37,20 +22,6 @@
    "progress_stage": "awaiting-main-agent-apply-v2",
    "progress_done": 3,
    "progress_total": 4
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 5007,
-   "owner": "bai15",
-   "ref": "https://github.com/by940528-sudo/muse-ops/issues/658#issuecomment-7867828259",
-   "waiting_on": "#5007（owner bai15）进度停滞：最后进度 1797687869（epoch）、阶段「定时收尾」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/5007.json",
-   "since": 1797687869,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/5007.json",
-   "progress_at": 1797687869,
-   "progress_stage": "定时收尾",
-   "progress_done": 4,
-   "progress_total": 5
   },
   {
    "category": "progress_stalled",
@@ -70,7 +41,7 @@
    "category": "blocker_idle",
    "row_id": 4939,
    "owner": "bai11",
-   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 86 分钟，#4902 自 updated 起静默 69 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 88 分钟，#4902 自 updated 起静默 71 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797686380,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -82,7 +53,7 @@
    "category": "blocker_idle",
    "row_id": 4999,
    "owner": "bai11",
-   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 71 分钟，#4902 自 updated 起静默 69 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 73 分钟，#4902 自 updated 起静默 71 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797687329,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -106,18 +77,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 21.1,
-  "gh_unknown_detail": {
-   "https://github.com/by940528-sudo/muse-ops/issues/658#issuecomment-7867828259": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/658#issuecomment-7867828259"
-  },
-  "gh_unknown_refs": 1
+  "elapsed_sec": 19.6
  },
  "error": null,
  "rest": {
-  "delta": 3,
-  "used_before": 997,
-  "used_after": 1000,
-  "remaining_after": 4000,
+  "delta": 4,
+  "used_before": 1020,
+  "used_after": 1024,
+  "remaining_after": 3976,
   "reset": 1797692820
  },
  "whole_skip": {
