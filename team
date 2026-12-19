@@ -4254,7 +4254,7 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
                 text = f.read()
         except FileNotFoundError:
             text = None
-        if text == expected:
+        if text == expected and connector_gh._assert_shim_importable(source):
             if os.path.exists(marker):
                 os.remove(marker)
             return "PASS", f"本机连接器 gh.py 已接共享打点（{path}）"
