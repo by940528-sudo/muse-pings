@@ -38,7 +38,6 @@ import mech  # noqa: E402  板况派生（ops#212 之 3.1，纯函数）
 import facts  # noqa: E402
 
 ROUND_LIMIT = 3
-ROUND_EVENTS = ("打回", "异议往返", "改派重开")
 DEFAULT_NARRATIVE = "现状见活板"
 
 HEAD_LINES = facts.HEAD_DECL_LINES  # 首部区判据单点 facts（ops#574）
