@@ -255,6 +255,26 @@ class HeartbeatCapabilityTest(unittest.TestCase):
         self.assertNotIn("bai5", hb)
 
 
+class RunPublishEntryTest(unittest.TestCase):
+    def test_run_publish_dry_run_builds_world(self):
+        # 钉 worldbuild 入口 -> inbox.build_world 调用形状（ops#655
+        # 删 stale_auto/environ/root 参数后调用处漏改、签名漂移
+        # 无覆盖，pings#276 一审必改）：走 run_publish 全入口
+        # dry-run，签名再漂移即 TypeError 红灯。
+        import worldio
+        orig = worldio.assemble_snapshot
+        worldio.assemble_snapshot = lambda *a, **k: snapshot()
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                out = worldbuild.run_publish(
+                    root=root, dry_run=True, now=NOW,
+                    api=lambda *a, **k: None)
+        finally:
+            worldio.assemble_snapshot = orig
+        self.assertFalse(out["published"])
+        self.assertTrue(out["derive_hash"])
+
+
 class SeedTest(unittest.TestCase):
     def test_seed_watermarks_only(self):
         prev = worldbuild.seed_prev(NOW, 3, ["by940528-sudo/muse-ops"])
