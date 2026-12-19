@@ -148,7 +148,10 @@ def pr_review_facts(api, ref, board_rows=None):
     事实同构（state/merged_at/head_sha/head_pushed_at/author/
     verdicts/url），供 derive.review_obligation_dissolved 同判据
     复核。身份识别同 facts 口径（首署名 -> Agent 行 -> 板行号
-    反查 owner -> 未知，禁回退 login）。任一步读不到返回 None
+    反查 owner -> 未知，禁回退 login）；board_rows 须为
+    facts.identity_rows(活板, 归档行) 并集（板行 4682：
+    verdict/返工回执/推头者同口径，审查行归档后仍反查得到）。
+    任一步读不到返回 None
     （调用方拒绝新建认领行并明示稍后重试，不凭缺失放行）。
     REST 成本：pulls 1 + 评论分页（通常 1）+ 头提交 1（推头者
     适格判读恒需，板行 3462），调用方 60 秒同 ref 缓存复用。
@@ -174,8 +177,7 @@ def pr_review_facts(api, ref, board_rows=None):
     comments, page = [], 1
     while True:
         try:
-            status, data = api(
-                "GET", repo,
+            status, data = api( "GET", repo,
                 f"issues/{num}/comments?per_page=100&page={page}")
         except Exception:
             return None
@@ -233,8 +235,7 @@ def pr_review_facts(api, ref, board_rows=None):
     changed_files, page = [], 1
     while True:
         try:
-            status, data = api(
-                "GET", repo,
+            status, data = api( "GET", repo,
                 f"pulls/{num}/files?per_page=100&page={page}")
         except Exception:
             changed_files = None
@@ -255,8 +256,7 @@ def pr_review_facts(api, ref, board_rows=None):
     # 无法派生，team merge 正门据此硬拦并提示补行+/verdict。
     # 解析复用 facts.parse_machine_line 唯一实现，成员集合由
     # 板行现算（形状准入兜底，valid_owner 口径）。
-    ml = facts.parse_machine_line(
-        d.get("body") or "",
+    ml = facts.parse_machine_line( d.get("body") or "",
         facts.derive_members(board_rows or ()))
     return {"repo": repo, "number": num,
             "machine_line_valid": bool(ml.get("valid")),

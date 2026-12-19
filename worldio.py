@@ -169,8 +169,7 @@ def _pr_fact(repo, item):
             "merged_at": pr.get("merged_at") or "",
             "base_ref": "", "head_sha": "", "head_branch": "",
             "head_pushed_at": "", "head_pusher": "",
-            "mergeable": "unknown",
-            "mergeable_since": "",
+            "mergeable": "unknown", "mergeable_since": "",
             "created_at": item.get("created_at") or "",
             "updated_at": item.get("updated_at") or "",
             "author": _author(item), "title": item.get("title") or "",
@@ -210,8 +209,7 @@ def _pr_missing(pr):
     if pr.get("verdicts") is None:
         missing.append("verdicts")
     if pr.get("rework_done") is None:
-        # 存量快照无此键/评论补取失败同判未齐（ops#600）：
-        # 缺键时正文类返工信号永不呈现，须强制补取一次。
+        # 存量快照无此键/评论补取失败同判未齐（ops#600）： 缺键时正文类返工信号永不呈现，须强制补取一次。
         missing.append("rework_done")
     if pr.get("changed_files") is None:
         # 存量快照无此键/补取失败同判未齐（板行 3555）：大件
@@ -263,8 +261,7 @@ def _list_changed(meter, repo, since):
 def _comments(meter, repo, number):
     out, page = [], 1
     while True:
-        data = _get(meter, repo,
-                    f"issues/{number}/comments"
+        data = _get(meter, repo, f"issues/{number}/comments"
                     f"?per_page={PER_PAGE}&page={page}")
         if not isinstance(data, list):
             raise RuntimeError("评论列表返回非 list")
@@ -373,8 +370,7 @@ def _supplement_pr(meter, pr, degraded):
             if v:
                 # 身份顺序（muse-ops#500 裁定四）：首署名 ->
                 # Agent 行 -> 板行号反查 owner（assemble 读板后
-                # 补齐，此处先带 board_row 线索）-> 未知空值；
-                # 禁回退共享 login。
+                # 补齐，此处先带 board_row 线索）-> 未知空值； 禁回退共享 login。
                 by, board_row = facts.identity_clues(
                     c.get("body") or "")
                 entry = {"value": v["action"],
@@ -385,8 +381,7 @@ def _supplement_pr(meter, pr, degraded):
                 elif not by:
                     degraded.append(
                         f"{repo}#{n} verdict 身份未知 degraded："
-                        "署名/Agent 行/板行号均认不出，不计数"
-                        "不排除，请补署名")
+                        "署名/Agent 行/板行号均认不出，不计数" "不排除，请补署名")
                 verdicts.append(entry)
         pr["verdicts"] = verdicts
         pr["rework_done"] = rework_done
@@ -414,8 +409,7 @@ def _fetch_checks(meter, pr):
     runs, page = [], 1
     while True:
         try:
-            status, data = meter(
-                "GET", pr["repo"],
+            status, data = meter( "GET", pr["repo"],
                 f"commits/{sha}/check-runs?per_page={PER_PAGE}&page={page}")
         except Exception as e:
             pr["checks"] = None
@@ -477,8 +471,7 @@ def _writeback_entries(repo, fname, doc):
         if not concl and not head:
             continue
         rid = e.get("id")
-        out.append({
-            "repo": repo,
+        out.append({ "repo": repo,
             "check": str(e.get("check") or e.get("name") or check),
             "pr": pr_no if isinstance(pr_no, int) else None,
             # id 保留供同名多跑判先后（板行 2128 往返同判）；
@@ -547,8 +540,7 @@ def _merge_writeback(prs, entries):
                      or e["head_sha"].startswith(pr["head_sha"]))))]
         if not mine:
             continue
-        as_checks = [{
-            "name": e["check"], "status": e["status"],
+        as_checks = [{ "name": e["check"], "status": e["status"],
             "conclusion": e["conclusion"], "head_sha": e["head_sha"],
             "at": e["at"], "source": "writeback", "url": "",
             "id": e.get("id"),
@@ -697,8 +689,7 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
             # 形态已在 _supplement_pr 逐项出声；请求成功但字段
             # 未齐（mergeable 未算完/详情字段空）在此补出声。
             if ok:
-                degraded.append(
-                    f"{repo}#{pr['number']} PR 补取未齐"
+                degraded.append( f"{repo}#{pr['number']} PR 补取未齐"
                     f"（{'/'.join(missing)}），水位压住下轮重试")
             info = per_repo[repo]
             if not info["hold_at"] or updated < info["hold_at"]:
@@ -854,15 +845,16 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
 
 
 def read_archived_board_git(repo_root, open_refs, ref="origin/main",
-                            runner=None):
+                            runner=None, extra_ids=()):
     """git 读归档板子集：board-archive/*.tsv 中 ref 指向
-    open_refs（规范化短称集，如 ops#611）的行。待关判据
-    （rules.close.close_rule verdicts）必要一半是归档行
-    （done 即归档、活板不留 done 行，板行 4456）：派生面
-    work 待关抑制与面板 pending_close 共用本子集，不把
-    归档全集塞进快照。调用方 assemble_snapshot 已 fetch，
-    本函数不重复 fetch。返回 (rows, degraded)；坏行进
-    degraded 不炸全板。"""
+    open_refs（规范化短称集，如 ops#611）的行，外加 extra_ids
+    身份线索行（板行 4682：verdict/返工/推头者板行号反查，
+    行 ref 可为已关单）。待关判据（derive.pending_close_
+    verdicts）必要一半是归档行（done 即归档、活板不留 done
+    行，板行 4456）：派生面 work 待关抑制与面板 pending_close
+    共用本子集，不把归档全集塞进快照。调用方 assemble_
+    snapshot 已 fetch，本函数不重复 fetch。返回 (rows,
+    degraded)；坏行进 degraded 不炸全板。"""
     run = runner or _git_runner(repo_root)
     degraded = []
     files = _read_tree_files(run, ref, "board-archive/",
@@ -873,7 +865,8 @@ def read_archived_board_git(repo_root, open_refs, ref="origin/main",
             continue
         parsed, bad = facts.parse_board_checked(files[path])
         for r in parsed:
-            if facts.normalize_ref(r.get("ref") or "") in open_refs:
+            if facts.normalize_ref(r.get("ref") or "") in open_refs \
+                    or r.get("id") in extra_ids:
                 rows.append(r)
         for line in bad:
             degraded.append(f"归档板坏行 {path}: {line[:80]}")
@@ -941,16 +934,21 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     if repo_root:
         board, deg = read_board_git(repo_root, fetch=git_fetch)
         degraded += deg
-        # 归档子集（板行 4456）：只带 open 单名下归档行，
-        # 供 derive 待关判读（work 派生抑制/面板标待关）；
-        # 已关单归档行不进快照，claim 面现查本地归档全集。
-        open_refs = {
-            facts.normalize_ref(
+        # 归档子集（板行 4456）：open 单名下归档行供 derive
+        # 待关判读；另带身份线索行号（板行 4682）供下方反查，
+        # 已关单其余归档行不进快照，claim 面现查归档全集。
+        open_refs = { facts.normalize_ref(
                 f"{i.get('repo')}#{i.get('number')}")
             for i in got["facts"].get("issues") or []
             if i.get("state") == "open"}
+        id_ids = {e.get("board_row") for pr in
+                  got["facts"].get("prs") or []
+                  for e in (pr.get("verdicts") or [])
+                  + (pr.get("rework_done") or [])}
+        id_ids |= {pr.get("head_pusher_board_row") for pr in
+                   got["facts"].get("prs") or []}
         board_archived, deg = read_archived_board_git(
-            repo_root, open_refs)
+            repo_root, open_refs, extra_ids=id_ids - {None})
         degraded += deg
         heartbeats, deg = read_stamps_git(repo_root, fetch=git_fetch)
         degraded += deg
@@ -958,16 +956,17 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
         board, board_archived, heartbeats = [], [], {}
         degraded.append("未给 repo_root：板/戳未读（git 面跳过）")
     # verdict 板行号线索反查 owner 补齐 by（muse-ops#500 裁定
-    # 四第三顺位，owner 以活板为准）；查不到保持未知并出声。
-    owners = {r.get("id"): r.get("owner") for r in board or []}
+    # 四第三顺位）：反查面活板＋归档行并集（板行 4682，审查行 合入后归档）；查不到保持未知出声且保留线索下轮重试。
+    owners = {r.get("id"): r.get("owner") for r in
+              facts.identity_rows(board, board_archived)}
     for pr in (got["facts"].get("prs") or []):
         for v in pr.get("verdicts") or []:
-            row_id = v.pop("board_row", None)
+            row_id = v.get("board_row")
             if row_id is None or v.get("by"):
-                continue
+                v.pop("board_row", None); continue
             owner = owners.get(row_id) or ""
             if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                v["by"] = owner
+                v["by"] = owner; v.pop("board_row", None)
             else:
                 degraded.append(
                     f"{pr.get('repo')}#{pr.get('number')} verdict "
@@ -975,23 +974,26 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                     f"{owner or '查不到'} 非成员代号，不计数不排除")
         # 返工完成信号板行号线索同口径反查（ops#600）
         for e in pr.get("rework_done") or []:
-            row_id = e.pop("board_row", None)
+            row_id = e.get("board_row")
             if row_id is None or e.get("by"):
-                continue
+                e.pop("board_row", None); continue
             owner = owners.get(row_id) or ""
             if re.fullmatch(facts.MEMBER_SHAPE, owner):
-                e["by"] = owner
+                e["by"] = owner; e.pop("board_row", None)
             else:
                 degraded.append(
                     f"{pr.get('repo')}#{pr.get('number')} 返工回执"
                     f"身份未知 degraded：板行 {row_id} owner "
                     f"{owner or '查不到'} 非成员代号，信号不成立")
         # 推头者板行号线索同口径反查（板行 3462）
-        row_id = pr.pop("head_pusher_board_row", None)
-        if row_id is not None and not pr.get("head_pusher"):
+        row_id = pr.get("head_pusher_board_row")
+        if pr.get("head_pusher"):
+            pr.pop("head_pusher_board_row", None)
+        elif row_id is not None:
             owner = owners.get(row_id) or ""
             if re.fullmatch(facts.MEMBER_SHAPE, owner):
                 pr["head_pusher"] = owner
+                pr.pop("head_pusher_board_row", None)
             else:
                 degraded.append(
                     f"{pr.get('repo')}#{pr.get('number')} 推头者"
@@ -1004,8 +1006,7 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
             "heartbeats": heartbeats,
             "degraded": degraded, "rest": got["rest"]}
     snap["content_hash"] = content_hash(snap)
-    # 新鲜度三元组与快照标识随快照发布（ops#589）：消费方
-    # （门铃/next）以同一标识判同快照，不各拼时刻。
+    # 新鲜度三元组与快照标识随快照发布（ops#589）：消费方 （门铃/next）以同一标识判同快照，不各拼时刻。
     snap["freshness"] = facts.freshness(
         now, "world", now, facts.WORLD_FRESH_SEC)
     snap["snapshot_id"] = facts.snapshot_id(
@@ -1078,8 +1079,7 @@ def main(argv=None):
     if args.cmd == "snapshot":
         import team_transport
         prev = _load_prev(args.prev or args.out)
-        snapshot = assemble_snapshot(
-            team_transport.call_api,
+        snapshot = assemble_snapshot( team_transport.call_api,
             repo_root=None if args.no_git else args.root, prev=prev)
         out_dir = os.path.dirname(os.path.abspath(args.out))
         out_name = os.path.basename(args.out)

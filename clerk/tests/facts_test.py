@@ -48,6 +48,23 @@ class RefAndIdentityTest(unittest.TestCase):
             "bai8")
         self.assertEqual(facts.resolve_identity("无署名"), "")
 
+    def test_identity_rows_live_plus_archived(self):
+        # 板行 4682（pings#257 形态）：无署名 verdict 靠板行号
+        # 反查，审查行 4664 已归档——并集反查得 bai3，只传
+        # 活板落空；同 id 活板优先（归档迁移竞态）。
+        arch = [{"id": 4664, "owner": "bai3"},
+                {"id": 7, "owner": "bai1"}]
+        live = [{"id": 7, "owner": "bai2"}]
+        rows = facts.identity_rows(live, arch)
+        self.assertEqual(
+            facts.resolve_identity(
+                "/verdict approve@525cdc21 ｜ 板行 4664/gen=1", rows),
+            "bai3")
+        self.assertEqual(
+            facts.resolve_identity("见板行 4664", live), "")
+        self.assertEqual(
+            facts.resolve_identity("见板行 7", rows), "bai2")
+
 
 class FreshnessTest(unittest.TestCase):
     def test_same_snapshot判定(self):

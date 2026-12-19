@@ -26,7 +26,8 @@ from facts import (  # noqa: F401
     VALID_OWNERS, WORLD_FRESH_SEC, agent_line, archived_ids_in_dir,
     author_identity, author_prefix, checked_owner, clean_field,
     derive_members, dump_row, fetch_args, fetch_refspec, fmt_meta,
-    freshness, head_decl_lines, identity_clues, load_board_dir,
+    freshness, head_decl_lines, identity_clues, identity_rows,
+    load_board_dir,
     load_stamps_dir, make_ref, member_chinese_name, member_sort_key,
     next_row_id, normalize_ref, parse_board, parse_board_checked,
     parse_head_single_declaration, parse_meta, parse_ref, parse_stamp,
@@ -1471,8 +1472,7 @@ def fingerprint_changed_keys(old_inputs, new_inputs):
 
 
 # 关闭条件三段（M8）：证据／转交／判断。单据正文逐行声明，形如
-#   证据：<...>
-#   转交：<...>
+#   证据：<...> 转交：<...>
 #   判断：<...>
 # （可带「关闭条件-」前缀；后续缩进／列表行并入该段。）
 CLOSURE_SECTIONS = ("证据", "转交", "判断")

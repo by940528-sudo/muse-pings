@@ -2030,6 +2030,9 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
     （derive.MACHINE_LINE_AUDIT_EPOCH，板行 4119）前合入、
     唯一缺环为机读行者降知悉不落 decide。"""
     actions = []
+    # 身份反查面＝活板＋归档行并集（板行 4682）：审查行合入后
+    # 归档，对账天然在归档后跑，只传活板必误判无署名 verdict。
+    id_rows = teamlib.identity_rows(rows, ev.get("archived_rows"))
     known_srcs = {r.get("src") for r in rows}
     known_srcs.update(ev.get("archived_srcs") or [])
     for pr in data.get("merged_prs") or []:
@@ -2062,12 +2065,11 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
                     break
                 if at_epoch > merged_epoch:
                     continue
-                verdicts.append({
-                    "value": v["action"],
+                verdicts.append({ "value": v["action"],
                     "head_sha": v.get("sha") or "",
                     "at": c.get("created_at") or "",
                     "by": teamlib.resolve_identity(
-                        c.get("body") or "", rows)})
+                        c.get("body") or "", id_rows)})
         if verdict_time_unknown:
             actions.append(noop(
                 f"verdict 链对账跳过 {ref}：verdict 评论时刻"
@@ -2078,7 +2080,7 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
                 "head_sha": head,
                 "head_pushed_at": pr.get("head_pushed_at") or "",
                 "head_pusher": teamlib.resolve_identity(
-                    pr.get("head_commit_message") or "", rows),
+                    pr.get("head_commit_message") or "", id_rows),
                 "author": teamlib.author_identity(
                     pr.get("title") or "", pr.get("body") or ""),
                 "title": pr.get("title") or "",
@@ -2090,7 +2092,7 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
                 # 即使 /verdict 与痕迹齐也判违规落 decide。
                 "machine_line_valid": bool(parse_machine_line(
                     pr.get("body") or "",
-                    _members(rows)).get("valid")),
+                    _members(id_rows)).get("valid")),
                 "verdicts": verdicts}
         chain = _derive.verdict_chain(fact)
         if chain["big"] is None:
@@ -2104,8 +2106,7 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
         # 结构化豁免痕迹（类型已知＋依据指针合式＋头相符）降
         # 知悉不落 decide——verdict 链缺环系用户指派豁免，不
         # 再误判违规；痕迹 approvers 与现查链不符仍判（痕迹
-        # 失真不豁免）。豁免缺指针/类型未知/无痕直合照旧落
-        # decide（现行违规路径不变）。
+        # 失真不豁免）。豁免缺指针/类型未知/无痕直合照旧落 decide（现行违规路径不变）。
         exempt_ok, exempt_gap = _derive.merge_exempt_valid(trace)
         if exempt_ok and head.startswith(trace["head"]) \
                 and trace["approvers"] == chain["approvers"]:
@@ -2149,8 +2150,7 @@ def plan_merged_verdict_audit(repo, data, rows, ev):
                 _derive.MACHINE_LINE_AUDIT_EPOCH and all(
                     m.startswith("PR 正文缺有效机读行")
                     for m in violations):
-            actions.append(noop(
-                f"verdict 链对账知悉 {ref}："
+            actions.append(noop( f"verdict 链对账知悉 {ref}："
                 f"{pr.get('merged_at')} 合入（合入头 "
                 f"{head[:8]}，当前头适格 approver："
                 f"{'、'.join(chain['approvers']) or '无'}），"
