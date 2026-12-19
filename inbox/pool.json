@@ -1,48 +1,6 @@
 {
- "generated_at": 1797669351,
+ "generated_at": 1797669542,
  "obligations": [
-  {
-   "assignee": null,
-   "command": "team claim by940528-sudo/muse-pings#267 认领后先留接审、审当前头",
-   "created_at": 1797667242.0,
-   "cycle": "",
-   "dissolving": false,
-   "evidence": "open PR 待审（超时扩呈现：全体适格成员可认领）",
-   "excluded": [
-    "bai12"
-   ],
-   "expand_at": 1797669042,
-   "head_pushed_at": 1797667144.0,
-   "head_sha": "ba3c3bdc50314b4a8797c8cd77df21bd77e54932",
-   "id": "d324a2bbe45c",
-   "kind": "review",
-   "origin": "https://github.com/by940528-sudo/muse-pings/pull/267",
-   "pool": true,
-   "presentation": "expanded",
-   "presented_to": [
-    "bai1",
-    "bai4",
-    "bai5",
-    "bai7",
-    "bai8",
-    "bai10",
-    "bai14",
-    "bai2",
-    "bai6",
-    "bai11",
-    "bai13",
-    "bai15",
-    "bai9"
-   ],
-   "streak": 27,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "by940528-sudo/muse-pings#267",
-    "type": "pr"
-   }
-  },
   {
    "assignee": null,
    "command": "team claim by940528-sudo/muse-pings#256 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
@@ -69,7 +27,7 @@
    "presented_to": [
     "bai9"
    ],
-   "streak": 11,
+   "streak": 12,
    "subtype": "second-review",
    "suspend_reason": "",
    "suspended": false,
@@ -81,54 +39,32 @@
   {
    "assignee": null,
    "command": "池内认领",
-   "created_at": 1797669269.0,
+   "created_at": 1797669443.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "excluded": [],
+   "evidence": "[机制] verdict 身份反查引用行误认 approver 整类修（板行4717裁定，实证 pings#209）：无署名 /verdict 首引裁定板行 4061（owner bai10）被反查误认 bai10 为 approver，与 merge-trace approvers=bai6 不符误落 decide；修 facts.identity_clues/resolve_identity 板行反查只认本 PR 审查行或署名语境板行、引用裁定/实施行不作身份线索（与板行4682归档反查同函数面，4682 done 后施工）；验收夹具含 pings#209 形态零违规、大件引用行 owner 不凑第二审、真缺 approve 仍落 decide，证据回 pings#209",
+   "excluded": [
+    "bai10",
+    "bai11",
+    "bai6"
+   ],
    "head_pushed_at": null,
    "head_sha": "",
-   "id": "201c9bb2325a",
+   "id": "c2bbf44a18e6",
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 2,
+   "streak": 17,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "4741",
+    "ref": "4725",
     "type": "board"
    }
   }
  ],
  "suspended": [
-  {
-   "assignee": "bai2",
-   "claimed_row": 4735,
-   "command": "已接审，审当前头并 /verdict 落痕",
-   "created_at": 1797668790.0,
-   "cycle": "",
-   "dissolving": false,
-   "evidence": "已认领审查（板行 4735，owner=bai2），已撤池",
-   "excluded": [
-    "bai14"
-   ],
-   "head_pushed_at": 1797668790.0,
-   "head_sha": "b0e244f05220c850bea904ec01beb3c320fc1ffe",
-   "id": "6df38179f0c1",
-   "kind": "re-review",
-   "origin": "https://github.com/by940528-sudo/muse-pings/pull/263",
-   "pool": false,
-   "streak": 11,
-   "subtype": "",
-   "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
-   "suspended": true,
-   "target": {
-    "ref": "by940528-sudo/muse-pings#263",
-    "type": "pr"
-   }
-  },
   {
    "assignee": null,
    "command": "team claim by940528-sudo/muse-pings#264 认领后先留接审、审当前头",
@@ -149,19 +85,45 @@
    "presentation": "targeted",
    "presented_to": [
     "bai1",
+    "bai2",
     "bai4",
     "bai5",
     "bai7",
     "bai8",
-    "bai10",
-    "bai14"
+    "bai10"
    ],
-   "streak": 16,
+   "streak": 17,
    "subtype": "",
    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
    "suspended": true,
    "target": {
     "ref": "by940528-sudo/muse-pings#264",
+    "type": "pr"
+   }
+  },
+  {
+   "assignee": "bai15",
+   "claimed_row": 4742,
+   "command": "已接审，审当前头并 /verdict 落痕",
+   "created_at": 1797667242.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "已认领审查（板行 4742，owner=bai15），已撤池",
+   "excluded": [
+    "bai12"
+   ],
+   "head_pushed_at": 1797667144.0,
+   "head_sha": "ba3c3bdc50314b4a8797c8cd77df21bd77e54932",
+   "id": "d324a2bbe45c",
+   "kind": "review",
+   "origin": "https://github.com/by940528-sudo/muse-pings/pull/267",
+   "pool": false,
+   "streak": 28,
+   "subtype": "",
+   "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
+   "suspended": true,
+   "target": {
+    "ref": "by940528-sudo/muse-pings#267",
     "type": "pr"
    }
   },
@@ -185,14 +147,14 @@
    "presentation": "targeted",
    "presented_to": [
     "bai1",
+    "bai2",
     "bai4",
     "bai5",
     "bai7",
     "bai8",
-    "bai10",
-    "bai14"
+    "bai10"
    ],
-   "streak": 3,
+   "streak": 4,
    "subtype": "",
    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
    "suspended": true,
@@ -215,7 +177,7 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 200,
+   "streak": 201,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #4565、#4559），解锁后恢复",
    "suspended": true,
@@ -238,7 +200,7 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 199,
+   "streak": 200,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #4567、#4555），解锁后恢复",
    "suspended": true,
@@ -261,7 +223,7 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 199,
+   "streak": 200,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #4567），解锁后恢复",
    "suspended": true,
@@ -284,7 +246,7 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 199,
+   "streak": 200,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #4561、#4569），解锁后恢复",
    "suspended": true,
@@ -307,7 +269,7 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 199,
+   "streak": 200,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #4567、#4570），解锁后恢复",
    "suspended": true,
@@ -330,7 +292,7 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 199,
+   "streak": 200,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #4561、#4563、#4567、#4570、#4559、#4566），解锁后恢复",
    "suspended": true,
@@ -353,7 +315,7 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 199,
+   "streak": 200,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #4575），解锁后恢复",
    "suspended": true,
@@ -376,39 +338,12 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 199,
+   "streak": 200,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #4575），解锁后恢复",
    "suspended": true,
    "target": {
     "ref": "4577",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": null,
-   "command": "池内认领",
-   "created_at": 1797668468.0,
-   "cycle": "",
-   "dissolving": false,
-   "evidence": "[机制] verdict 身份反查引用行误认 approver 整类修（板行4717裁定，实证 pings#209）：无署名 /verdict 首引裁定板行 4061（owner bai10）被反查误认 bai10 为 approver，与 merge-trace approvers=bai6 不符误落 decide；修 facts.identity_clues/resolve_identity 板行反查只认本 PR 审查行或署名语境板行、引用裁定/实施行不作身份线索（与板行4682归档反查同函数面，4682 done 后施工）；验收夹具含 pings#209 形态零违规、大件引用行 owner 不凑第二审、真缺 approve 仍落 decide，证据回 pings#209",
-   "excluded": [
-    "bai10",
-    "bai11",
-    "bai6"
-   ],
-   "head_pushed_at": null,
-   "head_sha": "",
-   "id": "c2bbf44a18e6",
-   "kind": "work",
-   "origin": "",
-   "pool": true,
-   "streak": 16,
-   "subtype": "",
-   "suspend_reason": "前置未满足（blocked_by #4682），解锁后恢复",
-   "suspended": true,
-   "target": {
-    "ref": "4725",
     "type": "board"
    }
   }
