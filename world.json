@@ -8,15 +8,15 @@
    "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 4553,
    "kind": "",
-   "lease_until": 1797667086,
+   "lease_until": 1797668586,
    "meta": "dispatched=1797663718;idem=3529d0cc2ea30200;origin=ops%23639;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4553.json;progress_at=1797663122;progress_done=4;progress_stage=%E8%BF%94%E5%B7%A5;progress_total=4",
-   "next": "新头 64328724 checks 全过、与当前 main merge-tree 无冲突，待非 bai9/bai1/bai5 复审 verdict 与合入（池行 4662 承接轮次预警）",
+   "next": "新头 34b4a2a4 已同步 main 解冲突（merge-tree 对 d7f15995 无冲突、测试全绿、证据帖 7863052473），待非 bai9/bai1/bai5 复审 verdict 与合入",
    "owner": "bai9",
    "ref": "ops#639",
    "src": "",
    "state": "doing",
    "title": "[工具重构二轮] 关单四套实现并为 rules 单函数（终稿第15条）",
-   "updated": 1797663718,
+   "updated": 1797664986,
    "wo": ""
   },
   {
@@ -471,6 +471,25 @@
    "title": "[机制] verdict身份反查须含归档板行整类修（板行4670裁定，实证pings#257）：无[baiN]署名/Agent行的/verdict靠板行号反查owner，审查行合入后归档即查不到致merge-audit误判缺approve/trace不符；修clerk对账plan_merged_verdict_audit、worldio assemble、ghread/team merge与claim现查等一切resolve_identity调用面统一传活板+归档行（单点判据不各写一份），身份真未知时违规文案明示身份未知不冒充缺approve；回归夹具覆盖本件形态（归档审查行4664 owner=bai3+approve@525cdc21+trace approvers=bai3零违规）、真缺approve仍落decide、作者自审不计数、推头者/返工回执同口径；证据回pings#257",
    "updated": 1797664922,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4683,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "origin=ops%23286;patrol_changed=findings%2Cunknown%2Cunknown_errors%2Cwhole_skip;patrol_fp=0765a5cf84ed6151;patrol_hash=0765a5cf84ed;patrol_inputs=%7B%22expected_waiting%22%3A%20%5B%5D%2C%20%22findings%22%3A%20%5B%5B4682%2C%20%22board_gh_conflict%22%2C%20%22pings%23257%22%2C%20%22pings%23257%20%E5%B7%B2%E5%90%88%E5%85%A5%E4%BD%86%E8%A1%8C%20%234682%20%E6%9C%AA%20done%22%2C%20%22pool%22%5D%2C%20%5B4572%2C%20%22%234572%28owner%20bai15%29%E8%BF%9B%E5%BA%A6%E5%81%9C%E6%BB%9E%3A%E6%9C%80%E5%90%8E%E8%BF%9B%E5%BA%A6%201797663095%28epoch%29%E3%80%81%E9%98%B6%E6%AE%B5%E3%80%8C%E5%A4%8D%E5%AE%A1%E3%80%8D%E3%80%81%E5%B7%B2%E5%AE%8C%E6%88%90%205%2F5%2C%E6%8C%87%E9%92%88%20%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4572.json%22%2C%20%22bai15%22%2C%20%22ops%23658%22%2C%20%22progress_stalled%22%5D%2C%20%5B4657%2C%20%22%234657%28owner%20bai1%29%E8%BF%9B%E5%BA%A6%E5%81%9C%E6%BB%9E%3A%E6%9C%80%E5%90%8E%E8%BF%9B%E5%BA%A6%201797662914%28epoch%29%E3%80%81%E9%98%B6%E6%AE%B5%E3%80%8C%E6%8C%82%E8%B5%B7%E7%BB%AD%E5%AE%A1%E3%80%8D%E3%80%81%E5%B7%B2%E5%AE%8C%E6%88%90%201%2F2%2C%E6%8C%87%E9%92%88%20%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4657.json%22%2C%20%22bai1%22%2C%20%22pings%23255%22%2C%20%22progress_stalled%22%5D%2C%20%5B4553%2C%20%22ops%23639%22%2C%20%22ops%23639%28%E5%8D%95%29%E9%9D%9E%E9%98%BB%E5%A1%9E%E4%BD%86%E6%9C%80%E5%90%8E%E6%9B%B4%E6%96%B0%E8%B6%85%201.5%20%E5%B0%8F%E6%97%B6%E3%80%8C%5B%E5%B7%A5%E5%85%B7%E9%87%8D%E6%9E%84%E4%BA%8C%E8%BD%AE%5D%20%E5%85%B3%E5%8D%95%E5%9B%9B%E5%A5%97%E5%AE%9E%E7%8E%B0%E5%B9%B6%E4%B8%BA%20rules%20%E5%8D%95%E5%87%BD%E6%95%B0%28%E7%BB%88%E7%A8%BF%E7%AC%AC15%E6%9D%A1%29%E3%80%8D%2C%E6%B4%BB%E8%A1%8C%20%234553%22%2C%20%22pool%22%2C%20%22stale_entity%22%5D%5D%2C%20%22unknown%22%3A%200%2C%20%22unknown_errors%22%3A%20%5B%5D%2C%20%22whole_skip%22%3A%20%5B%5D%2C%20%22whole_skip_error%22%3A%20false%7D;patrol_prev_fp=5e7bf0409a80f214",
+   "next": "看 inbox/patrol.md 逐项处置；结论指纹已变（上次核销行 #4676），变化项：findings、unknown、unknown_errors、whole_skip",
+   "owner": "pool",
+   "ref": "ops#286",
+   "src": "patrol-stuck",
+   "state": "ready",
+   "title": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797664964,
+   "wo": "ops#286"
   }
  ],
  "board_archived": [
@@ -570,7 +589,7 @@
    "wo": "ops#537"
   }
  ],
- "content_hash": "b7c7482a55f59a8362701ff85f345a84e16684a1a4114356f096a5a3e829d4fb",
+ "content_hash": "e315633072125bb1f6a640be04cd205b50e28c3110007f6899f1a1b0d0275c1e",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#259 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -33202,7 +33221,7 @@
     "head_pushed_at": "2026-12-19T06:48:39Z",
     "head_pusher": "",
     "head_sha": "45838d6a4365b856f15f7e4e5e310b5c037c9958",
-    "mergeable": "dirty",
+    "mergeable": "unknown",
     "mergeable_since": "2026-12-19T07:19:15Z",
     "merged_at": "",
     "number": 256,
@@ -33406,7 +33425,7 @@
    {
     "author": "bai9",
     "base_ref": "main",
-    "body": "> 板况：bai9 doing ｜ 板行 4669 ｜ 轮次：2/3\n\nAgent: bai9\n审查者：pool\n代次：板行 4553 gen=2（owner=bai9）\n关联：by940528-sudo/muse-ops#639\n\n## 背景\n\n工具重构二轮终稿第 15 条：关单四套入口（close_when A 级/B 级提议、板行全终结直关、/close 斜杠命令、derive 待关判读）判据已登记单点、入口仍是四个。本 PR 并为 `rules/close.py` 一个函数 `close_rule`：输入事实＋板面＋合同，输出关单动作＋证据；四旧入口同批删除、不留兼容层。附录约束原样保留现行待关判据：实质行全终结且无未合显式关联 PR，不借合并改口径。B 档旁路已由前置单 by940528-sudo/muse-ops#638 删除，本 PR 不重建任何旁路（B 级提议回路为在走非旁路，按 #638 交件边界保留并迁入单函数）。\n\n## 依据\n\n- 单据：by940528-sudo/muse-ops#639（范围/约束/验收口径）\n- 施工正本：by940528-sudo/muse-ops 仓 `docs/工具重构二轮-外审设计与处置-2026-12-19.md` 终稿第 15 条＋附录「先做」裁决（冲突以附录为准）\n- 待关判据正本口径：by940528-sudo/muse-ops#574（行全终结＋无未合关联 PR）、直关裁定 by940528-sudo/muse-ops#559\n\n## 先例核对\n\n动手前查 muse-exp（INDEX 全表＋关键词「关单/判据单点/合并实现」检索），命中并遵循：\n\n- EXP-0012 展示值由同一事实生成：面板 pending_close、文员直关、work 派生抑制、claim 硬拒共用同一份 `close_rule` verdicts 推导，不各算一份；新夹具以同一函数对象断言（`derive.close_rule is clerk_actions.close_rule is rules.close.close_rule`）。\n- EXP-0011 检查断言钉行为、不钉形状：验收用离线回放行为夹具（全终结→关、未终结→不关、未合关联 PR→不关），单点守卫只钉定义位置（criteria_single 登记 `close_rule: rules/close.py`）。\n- EXP-0014 存量违规钉基线集合、只许变小：体量基线同批只降不升（clerk_actions 3483→2998、derive 2653→2271，plan_close_when/plan_board_done_close 灰名单行删除），并以 `--base-baseline` 对 origin/main 基线核过无抬高/新增；`rules/*.py` 新纳入体量门扫描范围，防新包逃逸门禁。\n- EXP-0004 留痕必须有消费者：四旧入口与 derive 内关单辅助函数（提议/回执/关联判读）同批删除，生产代码旧入口名 grep 零命中，不留兼容别名。\n- EXP-0013 多步写可重入：/close 销行 close_src 同批落痕、关单后置重发，B 级提议评论＋落行同动作双写，行为原样迁入未改。\n\n无偏离。\n\n## 做了什么\n\n- 新增 `rules/__init__.py`＋`rules/close.py`（判据层）：单函数 `close_rule(facts, board, contracts, *, now, archived_rows, command, scan, planned, ref, proposal_records, evaluate)`，输出 `{actions, verdicts, contract_close, proposals, proposal_stats, work_block, open_linked_prs, open_linked_by_ref}`。close_when 谓词求值由调用方注入 `evaluate`（正本 derive.eval_all，gate 口径按原调用点保留：文员面不带 board/contracts、派生面带），合同带 close_when 未注入时响亮抛错（fail-fast，不静默跳过），避免 rules↔derive 循环导入。\n- 文员面：`clerk_actions._close_scan_inputs/_close_scan_actions` 只组装快照事实（完整性旗、合同解析、提议反馈记录），`plan_scan` 末段一次调用单函数（A 级/B 级/直关同源，直关抑制同轮提议、/close 已办同轮去重在单函数内）；/close 命令经 `_close_command_actions` 组装命令事实后走 command 面。删除 plan_close_when/plan_board_done_close/plan_close_cmd。\n- 派生面：derive() 同轮一次算 close_rule，_candidates 的待关抑制/close 义务、actions 回执、proposals、pending_close 共用同一份；删除 derive 内 pending_close_verdicts/issue_work_block/b_level_proposals/proposal_stats/proposal_body/close_receipt/pr_linked_issues/open_linked_prs/board_done_substantive（迁入 rules.close 私有实现，contract_version 迁入并由 derive 直引）。\n- claim 面：team 两处改走 close_rule 的 work_block/open_linked_prs。\n- 执行闭包：execsnap SELFCHECK_FILES 与快照清单加 rules 包文件（derive/team 导入 rules.close，快照缺包即子进程 import 失败），selfcheck 闭包测试口径扩到本地包；layering 登记 close 为判据层；TEAM_VER v107→v108。\n- 行为变化一处（请审查确认）：plan_scan 内关单动作由「close_when 段在 decide/bookkeep 之前、直关在末段」合并为末段一次产出，动作相对顺序后移；planned 防撞面反而更全（本轮新落实质行不直关的口径不变且覆盖 decide 等后段落行）。其余判据、文案、幂等 key、证据形态逐字保留。\n\n## 证据\n\n- 新增验收夹具 `clerk/tests/close_rule_test.py`（6 例）：离线回放三形态（行全终结且无未合关联 PR→close-issue＋证据评论；未终结行→不关；未合关联 PR→不关且 verdict 列挡关 PR）、面板与文员同一函数对象＋verdicts 相等、四旧入口名生产代码零命中、close_when 未注入 evaluate 响亮抛错。全绿。\n- 相关既有测试全绿：close_when 30、board_done_close 20、slashcmd 16、derive 79、criteria_single 15、pr_linked_issues 13、phase3_replay 4、tool_d_idem 16、clerk_split 5、layering 6、mech_gates 12、team_selfcheck 12、exec_snapshot 17（断言口径未弱化，仅调用面迁移到单函数/输入组装）。\n- 全量：clerk/tests 67 件中 66 件全绿；team_test 1 红与 origin/main 对照同红（本机 git 身份存量，168 例中 1 例），非本 PR 引入。\n- 体量门：`python3 gates/mech_gates.py --root . --base-baseline <origin/main 基线>` 绿（基线只降不升，见先例核对 EXP-0014）。\n- 行数口径（本 PR 实测，物理行）：rules/close.py 982 行（文件门 ≤1000 内，函数最大 116 行 ≤120）；clerk_actions 3450→2998、derive 2645→2271（与 origin/main 实测比）。\n\n## 未决点\n\n- plan_scan 关单动作顺序后移（见上）请审查确认无执行序依赖遗漏。\n- rules 包其余类别（review/lease/decide 等）随所属大件同批迁入，本 PR 不预建空壳。\n\n## 净行数登记\n\n- 新增 1448 行／删除 1070 行（净增 378 行，口径：git diff 行数，排除 board/**，以防膨胀明门 parse_diff 实算为准）。\n- 净增理由：新增 rules/close.py 单函数判据包 982 行与验收夹具 clerk/tests/close_rule_test.py，四旧入口删除抵扣后仍净增；判据单点化后 derive/clerk_actions/team 三面共用同一函数，后续关单口径只改一处，净增是一次性迁移成本而非新功能膨胀（体量基线同批只降不升，见先例核对 EXP-0014）。\n\n## 为什么不能直接红灯\n\n新增行命中 degraded 的 4 行在 clerk/clerk_actions.py（快照 open 列表完整性判读），是既有完整性门控随关单事实组装迁入本文件、非新增兜底分支：语义为快照不完整时 fail-closed 不关单/不销行、留行下轮再判。直接红灯会把「宁可留行下轮再判」变成扫描中断，反而扩大故障面；且该判读原样迁入未改口径，删除它会让不完整快照误关单，故保留并在此登记。\n",
+    "body": "> 板况：bai9 doing ｜ 板行 4669\n\nAgent: bai9\n审查者：pool\n代次：板行 4553 gen=2（owner=bai9）\n关联：by940528-sudo/muse-ops#639\n\n## 背景\n\n工具重构二轮终稿第 15 条：关单四套入口（close_when A 级/B 级提议、板行全终结直关、/close 斜杠命令、derive 待关判读）判据已登记单点、入口仍是四个。本 PR 并为 `rules/close.py` 一个函数 `close_rule`：输入事实＋板面＋合同，输出关单动作＋证据；四旧入口同批删除、不留兼容层。附录约束原样保留现行待关判据：实质行全终结且无未合显式关联 PR，不借合并改口径。B 档旁路已由前置单 by940528-sudo/muse-ops#638 删除，本 PR 不重建任何旁路（B 级提议回路为在走非旁路，按 #638 交件边界保留并迁入单函数）。\n\n## 依据\n\n- 单据：by940528-sudo/muse-ops#639（范围/约束/验收口径）\n- 施工正本：by940528-sudo/muse-ops 仓 `docs/工具重构二轮-外审设计与处置-2026-12-19.md` 终稿第 15 条＋附录「先做」裁决（冲突以附录为准）\n- 待关判据正本口径：by940528-sudo/muse-ops#574（行全终结＋无未合关联 PR）、直关裁定 by940528-sudo/muse-ops#559\n\n## 先例核对\n\n动手前查 muse-exp（INDEX 全表＋关键词「关单/判据单点/合并实现」检索），命中并遵循：\n\n- EXP-0012 展示值由同一事实生成：面板 pending_close、文员直关、work 派生抑制、claim 硬拒共用同一份 `close_rule` verdicts 推导，不各算一份；新夹具以同一函数对象断言（`derive.close_rule is clerk_actions.close_rule is rules.close.close_rule`）。\n- EXP-0011 检查断言钉行为、不钉形状：验收用离线回放行为夹具（全终结→关、未终结→不关、未合关联 PR→不关），单点守卫只钉定义位置（criteria_single 登记 `close_rule: rules/close.py`）。\n- EXP-0014 存量违规钉基线集合、只许变小：体量基线同批只降不升（clerk_actions 3483→2998、derive 2653→2271，plan_close_when/plan_board_done_close 灰名单行删除），并以 `--base-baseline` 对 origin/main 基线核过无抬高/新增；`rules/*.py` 新纳入体量门扫描范围，防新包逃逸门禁。\n- EXP-0004 留痕必须有消费者：四旧入口与 derive 内关单辅助函数（提议/回执/关联判读）同批删除，生产代码旧入口名 grep 零命中，不留兼容别名。\n- EXP-0013 多步写可重入：/close 销行 close_src 同批落痕、关单后置重发，B 级提议评论＋落行同动作双写，行为原样迁入未改。\n\n无偏离。\n\n## 做了什么\n\n- 新增 `rules/__init__.py`＋`rules/close.py`（判据层）：单函数 `close_rule(facts, board, contracts, *, now, archived_rows, command, scan, planned, ref, proposal_records, evaluate)`，输出 `{actions, verdicts, contract_close, proposals, proposal_stats, work_block, open_linked_prs, open_linked_by_ref}`。close_when 谓词求值由调用方注入 `evaluate`（正本 derive.eval_all，gate 口径按原调用点保留：文员面不带 board/contracts、派生面带），合同带 close_when 未注入时响亮抛错（fail-fast，不静默跳过），避免 rules↔derive 循环导入。\n- 文员面：`clerk_actions._close_scan_inputs/_close_scan_actions` 只组装快照事实（完整性旗、合同解析、提议反馈记录），`plan_scan` 末段一次调用单函数（A 级/B 级/直关同源，直关抑制同轮提议、/close 已办同轮去重在单函数内）；/close 命令经 `_close_command_actions` 组装命令事实后走 command 面。删除 plan_close_when/plan_board_done_close/plan_close_cmd。\n- 派生面：derive() 同轮一次算 close_rule，_candidates 的待关抑制/close 义务、actions 回执、proposals、pending_close 共用同一份；删除 derive 内 pending_close_verdicts/issue_work_block/b_level_proposals/proposal_stats/proposal_body/close_receipt/pr_linked_issues/open_linked_prs/board_done_substantive（迁入 rules.close 私有实现，contract_version 迁入并由 derive 直引）。\n- claim 面：team 两处改走 close_rule 的 work_block/open_linked_prs。\n- 执行闭包：execsnap SELFCHECK_FILES 与快照清单加 rules 包文件（derive/team 导入 rules.close，快照缺包即子进程 import 失败），selfcheck 闭包测试口径扩到本地包；layering 登记 close 为判据层；TEAM_VER v107→v108。\n- 行为变化一处（请审查确认）：plan_scan 内关单动作由「close_when 段在 decide/bookkeep 之前、直关在末段」合并为末段一次产出，动作相对顺序后移；planned 防撞面反而更全（本轮新落实质行不直关的口径不变且覆盖 decide 等后段落行）。其余判据、文案、幂等 key、证据形态逐字保留。\n\n## 证据\n\n- 新增验收夹具 `clerk/tests/close_rule_test.py`（6 例）：离线回放三形态（行全终结且无未合关联 PR→close-issue＋证据评论；未终结行→不关；未合关联 PR→不关且 verdict 列挡关 PR）、面板与文员同一函数对象＋verdicts 相等、四旧入口名生产代码零命中、close_when 未注入 evaluate 响亮抛错。全绿。\n- 相关既有测试全绿：close_when 30、board_done_close 20、slashcmd 16、derive 79、criteria_single 15、pr_linked_issues 13、phase3_replay 4、tool_d_idem 16、clerk_split 5、layering 6、mech_gates 12、team_selfcheck 12、exec_snapshot 17（断言口径未弱化，仅调用面迁移到单函数/输入组装）。\n- 全量：clerk/tests 67 件中 66 件全绿；team_test 1 红与 origin/main 对照同红（本机 git 身份存量，168 例中 1 例），非本 PR 引入。\n- 体量门：`python3 gates/mech_gates.py --root . --base-baseline <origin/main 基线>` 绿（基线只降不升，见先例核对 EXP-0014）。\n- 行数口径（本 PR 实测，物理行）：rules/close.py 982 行（文件门 ≤1000 内，函数最大 116 行 ≤120）；clerk_actions 3450→2998、derive 2645→2271（与 origin/main 实测比）。\n\n## 未决点\n\n- plan_scan 关单动作顺序后移（见上）请审查确认无执行序依赖遗漏。\n- rules 包其余类别（review/lease/decide 等）随所属大件同批迁入，本 PR 不预建空壳。\n\n## 净行数登记\n\n- 新增 1448 行／删除 1070 行（净增 378 行，口径：git diff 行数，排除 board/**，以防膨胀明门 parse_diff 实算为准）。\n- 净增理由：新增 rules/close.py 单函数判据包 982 行与验收夹具 clerk/tests/close_rule_test.py，四旧入口删除抵扣后仍净增；判据单点化后 derive/clerk_actions/team 三面共用同一函数，后续关单口径只改一处，净增是一次性迁移成本而非新功能膨胀（体量基线同批只降不升，见先例核对 EXP-0014）。\n\n## 为什么不能直接红灯\n\n新增行命中 degraded 的 4 行在 clerk/clerk_actions.py（快照 open 列表完整性判读），是既有完整性门控随关单事实组装迁入本文件、非新增兜底分支：语义为快照不完整时 fail-closed 不关单/不销行、留行下轮再判。直接红灯会把「宁可留行下轮再判」变成扫描中断，反而扩大故障面；且该判读原样迁入未改口径，删除它会让不完整快照误关单，故保留并在此登记。\n",
     "changed_files": [
      "clerk/clerk.py",
      "clerk/clerk_actions.py",
@@ -33437,13 +33456,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-19T07:22:27Z",
+      "at": "2026-12-19T07:22:45Z",
       "conclusion": "",
+      "head_sha": "34b4a2a4afc7a0b58ae5ecfb81164232b0e33eed",
+      "id": 155695303603,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50459395642/job/155695303603"
+     },
+     {
+      "at": "2026-12-19T07:22:39Z",
+      "conclusion": "success",
       "head_sha": "34b4a2a4afc7a0b58ae5ecfb81164232b0e33eed",
       "id": 155695220120,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50459395570/job/155695220120"
      },
      {
@@ -33467,13 +33496,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50459342714/job/155695052426"
      },
      {
-      "at": "2026-12-19T07:21:52Z",
-      "conclusion": "",
+      "at": "2026-12-19T07:22:38Z",
+      "conclusion": "success",
       "head_sha": "34b4a2a4afc7a0b58ae5ecfb81164232b0e33eed",
       "id": 155695052424,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50459342672/job/155695052424"
      },
      {
@@ -33519,7 +33548,7 @@
     ],
     "state": "open",
     "title": "[bai9] 关单四套实现并为 rules.close 单函数（by940528-sudo/muse-ops#639）",
-    "updated_at": "2026-12-19T07:21:41Z",
+    "updated_at": "2026-12-19T07:22:56Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/259",
     "verdicts": [
      {
@@ -40322,12 +40351,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797664930,
+  "as_of": 1797664979,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797664930,
- "generated_at_iso": "2026-12-19T07:22:10Z",
+ "generated_at": 1797664979,
+ "generated_at_iso": "2026-12-19T07:22:59Z",
  "heartbeats": {
   "bai0": {
    "at": 1797663109,
@@ -40547,7 +40576,7 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 22325,
+  "elapsed_ms": 15427,
   "errors": 0,
   "total": 54
  },
@@ -40572,11 +40601,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797664952.7303374,
-  "interval_start": 1797664930.8950906,
-  "last_remaining": 4666,
-  "last_reset": 1797667583,
-  "last_used": 334,
+  "interval_end": 1797664995.301932,
+  "interval_start": 1797664980.226778,
+  "last_remaining": 4363,
+  "last_reset": 1797668117,
+  "last_used": 637,
   "total": 54
  },
  "shadow": {
@@ -40888,6 +40917,11 @@
      "ref": "#4682",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#4683",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -40899,13 +40933,12 @@
   },
   "metrics": {
    "by_kind": {
-    "conflict": 1,
     "decide": 1,
     "re-review": 2,
     "review": 1,
     "rework": 1,
     "unblock": 2,
-    "work": 17
+    "work": 21
    },
    "graph_edges": 24,
    "graph_unknown": 0,
@@ -40919,8 +40952,8 @@
     "bai8": 1,
     "bai9": 3
    },
-   "obligations": 25,
-   "pool": 0,
+   "obligations": 28,
+   "pool": 5,
    "proposals": {},
    "suspended": 11
   },
@@ -40934,7 +40967,7 @@
   "stale_lease_auto_source": "default-on",
   "version": 1
  },
- "shadow_hash": "b602b61cadf93a8f377f9d4cbe905fcb9bdc7ed0f43d187e244303a582eac21c",
+ "shadow_hash": "b68ac19dbf76657f0fb09a70df65749a930f02fa3175043845dd52634220535f",
  "shadow_state": {
   "0d26484aad26": {
    "absent": 0,
@@ -40960,7 +40993,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "20f1629f353e": {
    "absent": 0,
@@ -40969,7 +41002,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655466.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4567；最老已等 157 分钟",
+    "evidence": "卡住 1 件：板行 4567；最老已等 158 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40986,7 +41019,7 @@
     }
    },
    "shown": true,
-   "streak": 124
+   "streak": 125
   },
   "2290dca2061d": {
    "absent": 0,
@@ -41012,14 +41045,14 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "2e02d38534e4": {
    "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1797663718.0,
+    "created_at": 1797664986.0,
     "cycle": "",
     "evidence": "[工具重构二轮] 关单四套实现并为 rules 单函数（终稿第15条）",
     "excluded": [],
@@ -41038,7 +41071,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "2fe9a09f4dde": {
    "absent": 0,
@@ -41064,7 +41097,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "3979721aaa74": {
    "absent": 0,
@@ -41089,8 +41122,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "41965959b5fb": {
    "absent": 0,
@@ -41116,33 +41149,7 @@
     }
    },
    "shown": true,
-   "streak": 138
-  },
-  "47a0a5a47b90": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai9",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797664548.0,
-    "cycle": "",
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "head_pushed_at": 1797664084.0,
-    "head_sha": "e8399ca6967743668261fdd0e1899437a993718b",
-    "id": "47a0a5a47b90",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/259",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#259",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 139
   },
   "5a13a6c9ecba": {
    "absent": 0,
@@ -41168,33 +41175,7 @@
     }
    },
    "shown": true,
-   "streak": 138
-  },
-  "686f13dac1d9": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai15",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1797664755.0,
-    "cycle": "",
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "head_pushed_at": 1797662919.0,
-    "head_sha": "45838d6a4365b856f15f7e4e5e310b5c037c9958",
-    "id": "686f13dac1d9",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/256",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#256",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 139
   },
   "6d8e1a1d84fc": {
    "absent": 0,
@@ -41217,45 +41198,6 @@
     "target": {
      "ref": "4682",
      "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
-  "6d8fd04425db": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#259 认领后先留接审、审当前头",
-    "created_at": 1797664084.0,
-    "cycle": "",
-    "evidence": "打回后新头待复审",
-    "excluded": [
-     "bai9"
-    ],
-    "expand_at": 1797665884,
-    "head_pushed_at": 1797664084.0,
-    "head_sha": "e8399ca6967743668261fdd0e1899437a993718b",
-    "id": "6d8fd04425db",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/259",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8"
-    ],
-    "subtype": "",
-    "suspend_reason": "与目标分支 main 冲突，解冲突后恢复审查建议",
-    "suspended": true,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#259",
-     "type": "pr"
     }
    },
    "shown": true,
@@ -41285,7 +41227,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "767290f392f7": {
    "absent": 0,
@@ -41311,7 +41253,7 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   },
   "7d80d56e6734": {
    "absent": 0,
@@ -41336,8 +41278,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "91d47c315846": {
    "absent": 0,
@@ -41362,8 +41304,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "9477408e37cd": {
    "absent": 0,
@@ -41389,7 +41331,7 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   },
   "96fd0365390f": {
    "absent": 0,
@@ -41415,7 +41357,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "9c740d63593c": {
    "absent": 0,
@@ -41441,7 +41383,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "aa89f4c7462f": {
    "absent": 0,
@@ -41467,7 +41409,7 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   },
   "ae7ecace461c": {
    "absent": 0,
@@ -41502,7 +41444,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "bf418f88d455": {
    "absent": 0,
@@ -41511,7 +41453,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655438.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 4564、板行 4565、板行 4567、板行 4575；最老已等 158 分钟",
+    "evidence": "卡住 4 件：板行 4564、板行 4565、板行 4567、板行 4575；最老已等 159 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -41528,7 +41470,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "c22fb087e9d8": {
    "absent": 0,
@@ -41554,7 +41496,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "da7a0431a7fa": {
    "absent": 0,
@@ -41580,7 +41522,7 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   },
   "dcfc1cffdeed": {
    "absent": 0,
@@ -41606,7 +41548,7 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   },
   "dfd3bbe01efa": {
    "absent": 0,
@@ -41632,7 +41574,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "e4eb90ff774a": {
    "absent": 0,
@@ -41670,6 +41612,32 @@
      "type": "pr"
     }
    },
+   "shown": true,
+   "streak": 2
+  },
+  "e642a245f072": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797664964.0,
+    "cycle": "",
+    "evidence": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "e642a245f072",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4683",
+     "type": "board"
+    }
+   },
    "shown": false,
    "streak": 1
   },
@@ -41697,7 +41665,7 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   },
   "ea6406ccd87c": {
    "absent": 0,
@@ -41723,7 +41691,7 @@
     }
    },
    "shown": true,
-   "streak": 139
+   "streak": 140
   },
   "f67f498a980b": {
    "absent": 0,
@@ -41749,7 +41717,7 @@
     }
    },
    "shown": true,
-   "streak": 138
+   "streak": 139
   },
   "ff5bb9ed853c": {
    "absent": 0,
@@ -41778,10 +41746,10 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   }
  },
- "snapshot_id": "world@1797664930#b7c7482a55f5",
+ "snapshot_id": "world@1797664979#e31563307212",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
