@@ -211,7 +211,7 @@ def row_title(member, hits, prev_row_id=None):
     prev = (f"，上次核销板行 {prev_row_id}、本行只报未核销段"
             if prev_row_id else "")
     # 自动行自带点名推进义务段（ops#509）：本行直写 board、
-    # 不经文员 BoardWriter 落盘兜底，生成端在此补齐。
+    # 不经文员 ActionApplier 落盘兜底，生成端在此补齐。
     return teamlib.with_advance_duty(
         f"[整跳催改·{member}] 24h 内整跳 {len(hits)} 次"
         f"（最近间隔 {round(last['gap_sec'] / 60)}min≈"

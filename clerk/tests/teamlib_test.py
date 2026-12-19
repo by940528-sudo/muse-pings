@@ -90,18 +90,6 @@ class RepoRegistryTest(unittest.TestCase):
             self.assertEqual(teamlib.REPO_FULL[short], name)
             self.assertEqual(teamlib.parse_ref(f"{short}#1"), (short, 1))
 
-    def test_probe_matrix_matches_registry(self):
-        import os
-        import re
-        here = os.path.dirname(os.path.abspath(__file__))
-        yml = open(os.path.join(
-            here, "..", "..", ".github", "workflows",
-            "clerk-token-probe.yml"), encoding="utf-8").read()
-        m = re.search(r"repo:\s*\[([^\]]+)\]", yml)
-        self.assertIsNotNone(m)
-        matrix = [x.strip() for x in m.group(1).split(",")]
-        self.assertEqual(sorted(matrix), sorted(teamlib.REPO_NAMES))
-
 
 class BoardTest(unittest.TestCase):
     def test_legacy_row_defaults(self):

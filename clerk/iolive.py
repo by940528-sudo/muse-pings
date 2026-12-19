@@ -9,7 +9,9 @@
 动作判据在 clerk_predicates、文本解析在 facts，ops#612 R4）：workflow 自动事件默认 live（CLERK_LIVE_ENABLE=1）
 与 shadow 都经 clerk.py 调用本模块（shadow 落 board-shadow/）。
 
-- 写板复用 team_transport 的 CAS（PUT 携带快照 blob sha，冲突不覆盖）；
+- 写板经 store 单点（CAS＋重试唯一实现，ops#647）：本模块只给
+  plan 闭包与动作判据，后端由调用方注入（live=GitBackend、
+  shadow=FakeBackend 落盘）；
 - 幂等靠板上判据：新建行带 src（来源评论 id／请求人），同 kind＋src 的
   未完行已存在就不再建——不靠 dedup 文件；再叠义务幂等键去重
   （teamlib.obligation_key 单点，ops#592），src 不同但同一义务
@@ -37,7 +39,7 @@
   （整类同窗写同口径，不只计轮一条）。
 
 行文件读写：读走调用方给的快照（rows＋shas，与 team read_state 同形），
-写走 transport.put_contents(REPO, board/<id>.tsv, dump_row, msg, sha)。
+写走 store.transact/publish（board/<id>.tsv，dump_row，snapshot sha）。
 - 归档同窗（板行 3354）：归档是整批「写副本＋删原件」，同样必须
   带 snapshot sha 核对——旧路以快照行内容整批覆盖＋删除、不核 sha，
   快照与落盘之间并发的 rounds 等 meta 更新会被 stale 归档副本吞掉
@@ -48,12 +50,11 @@
   snapshot sha 的行不归档（failed 出声），不无条件覆盖。
 """
 import hashlib
-import inspect
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import store  # noqa: E402 写板单点（CAS/重试/三后端）
 import teamlib  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bookkeep  # noqa: E402  M11 状态块拼接纯函数（与 planner 同一份）
@@ -204,35 +205,38 @@ def _done_meta(existing_meta, action, now, base_meta=None,
     return teamlib.fmt_meta(meta)
 
 
-class BoardWriter:
-    """CAS 写板执行器。transport 须有 put_contents(repo, path, content,
-    message, sha) -> (status, data)（team_transport 同形）。"""
+class _ApplyCtx:
+    """apply 一轮共享状态（各动作分支方法共用，替代闭包 locals）。"""
 
-    def __init__(self, transport, repo=REPO, board_dir_name="board",
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+class ActionApplier:
+    """文员动作执行器：计划动作的写入与幂等处置。写板经注入的
+    store.Store（CAS/重试单点，后端决定落点：live 本地 git、
+    shadow FakeBackend 落盘、测试替身后端）；issue 侧经 issues
+    后端（缺省同 store 后端，live 时为 RestBackend 凭据分离）。"""
+
+    def __init__(self, store_, issues=None, repo=REPO,
+                 board_dir_name="board",
                  archive_dir_name="board-archive"):
-        self.transport = transport
+        self.store = store_
+        self.issues = issues if issues is not None else store_.backend
         self.repo = repo
         self.board_dir_name = board_dir_name
         self.archive_dir_name = archive_dir_name
         self.archived_ids = set()  # 调用方填：归档 id 集合，新 id 不复用
         self.simulate_file_deletes = False  # 影子模式置 True：delete_file 只记账不真删
 
-    def _put_row(self, row, expect_sha, message):
-        """返回 HTTP 状态码（调用方据此区分撞 id 与其他失败）。"""
-        status, _data = self.transport.put_contents(
-            self.repo, f"{self.board_dir_name}/{row['id']}.tsv",
-            teamlib.dump_row(row), message, expect_sha)
-        return status
-
     def _read_current(self, path):
-        """重读仓内当前行文件 -> (row, sha)；传输无 get_contents、
+        """重读仓内当前行文件 -> (row, sha)；后端无 get_contents、
         读失败或内容解析不出恰一行时返回 (None, None)，调用方
         据此放弃重试（不拿旧 sha 硬写、不无 sha 覆盖）。"""
-        getter = getattr(self.transport, "get_contents", None)
-        if getter is None:
+        if getattr(self.store.backend, "get_contents", None) is None:
             return None, None
         try:
-            status, text, sha = getter(self.repo, path)
+            status, text, sha = self.store.read(path)
         except Exception:
             return None, None
         if status != 200 or not text:
@@ -243,50 +247,46 @@ class BoardWriter:
         return parsed[0], sha
 
     def _write_existing(self, row, mutate, expect_sha, message):
-        """写已存在行（done／update 共用）：先按快照行＋mutate 改动
-        落写；撞 409（快照后该行被并发提交改过）时重读当前行、把
-        mutate 重放上去、用新 sha 只重试一次——不覆盖并发改动、
-        不重试非冲突错误。返回 (status, final)：成功时 final 为
-        实际落盘的行 dict，失败时为 None、status 为末次状态码。"""
-        cand = dict(row)
-        mutate(cand)
-        status = self._put_row(cand, expect_sha, message)
-        if status in (200, 201):
-            return status, cand
-        if status != CONFLICT_STATUS:
-            return status, None
-        fresh, fresh_sha = self._read_current(
-            f"{self.board_dir_name}/{row['id']}.tsv")
-        if fresh is None or fresh.get("id") != row["id"] or not fresh_sha:
-            return status, None
-        mutate(fresh)
-        status = self._put_row(fresh, fresh_sha, message)
-        if status in (200, 201):
-            return status, fresh
-        return status, None
+        """写已存在行（done／update 共用）：经 store.transact
+        落写，撞 409 时 plan 重放——重读当前行、把 mutate 重放
+        上去、用新 sha 只重试一次（retries=2）；非冲突错误不
+        重试。返回 (status, final)：成功 final 为实际落盘行
+        dict，失败 final=None、status 为末次状态码。"""
+        state = {"first": True}
 
-    def _call_batch_archive(self, batch_archive, entries, msg, expect):
-        """调传输 batch_archive 并传 expect_shas（板行 3354）。传输
-        不支持 expect_shas 形参时回 (409, 原因) 零写入——核不了
-        snapshot sha 的整批覆盖不许落盘（fail-closed），不降级成
-        旧的无条件覆盖。"""
+        def plan():
+            if state["first"]:
+                state["first"] = False
+                cand = dict(row)
+                mutate(cand)
+                return [store.Write(
+                    f"{self.board_dir_name}/{row['id']}.tsv",
+                    teamlib.dump_row(cand), expect_sha)], cand
+            fresh, fresh_sha = self._read_current(
+                f"{self.board_dir_name}/{row['id']}.tsv")
+            if fresh is None or fresh.get("id") != row["id"] \
+                    or not fresh_sha:
+                raise store.WriteError(CONFLICT_STATUS,
+                                       "reread-failed", str(row["id"]))
+            mutate(fresh)
+            return [store.Write(
+                f"{self.board_dir_name}/{row['id']}.tsv",
+                teamlib.dump_row(fresh), fresh_sha)], fresh
+
         try:
-            params = inspect.signature(batch_archive).parameters
-        except (TypeError, ValueError):
-            params = {}
-        if "expect_shas" not in params and not any(
-                v.kind == inspect.Parameter.VAR_KEYWORD
-                for v in params.values()):
-            return CONFLICT_STATUS, "batch-archive-no-expect-sha"
-        return batch_archive(self.repo, entries, msg, expect_shas=expect)
+            final = self.store.transact(plan, message, retries=2,
+                                        on_retry=lambda *a: None)
+            return 201, final
+        except store.WriteError as e:
+            return e.status, None
 
-    def _archive_batch(self, batch_archive, batch_rows, shas):
-        """整批归档（板行 3354）：entries 以快照行内容＋snapshot
-        sha 核对落盘；撞 409（快照后有行被并发改过）时逐行重读
-        现行行，仍 done 的以新内容＋新 sha 只重试一次（并发
-        rounds 等 meta 更新随副本保留、不被 stale 快照吞掉），
-        已非 done／读不到的行不归档、进 failed 出声。无 snapshot
-        sha 的行不进批。返回 (成功行 id 列表, [(行 id, 状态/原因)])。"""
+    def _archive_batch(self, batch_rows, shas):
+        """整批归档（板行 3354）：经 store.publish 整批一次落盘，
+        entries 以快照行内容＋snapshot sha 核对；撞 409 时 plan
+        重放逐行重读现行行，仍 done 的以新内容＋新 sha 只重试
+        一次（并发 rounds 等 meta 更新随副本保留），已非 done／
+        读不到的行不归档、进 failed 出声。无 snapshot sha 的行
+        不进批。返回 (成功行 id 列表, [(行 id, 状态/原因)])。"""
         pending, failed_detail = [], []
         for r in batch_rows:
             sha = shas.get(f"{self.board_dir_name}/{r['id']}.tsv")
@@ -294,94 +294,517 @@ class BoardWriter:
                 failed_detail.append((r["id"], "archive-no-snapshot-sha"))
             else:
                 pending.append((r, sha))
-        for attempt in range(2):
-            if not pending:
-                break
+        if not pending:
+            return [], failed_detail
+        state = {"pending": pending, "first": True}
+
+        def plan():
+            if not state["first"]:
+                retry = []
+                for r, _sha in state["pending"]:
+                    fresh, fresh_sha = self._read_current(
+                        f"{self.board_dir_name}/{r['id']}.tsv")
+                    if (fresh is None or fresh.get("id") != r["id"]
+                            or not fresh_sha):
+                        failed_detail.append(
+                            (r["id"], "archive-reread-failed"))
+                    elif fresh.get("state") != "done":
+                        failed_detail.append(
+                            (r["id"], "archive-no-longer-done"))
+                    else:
+                        retry.append((fresh, fresh_sha))
+                state["pending"] = retry
+                if not retry:
+                    raise store.WriteError(CONFLICT_STATUS,
+                                           "archive-none-retryable")
+            state["first"] = False
             entries, expect = [], {}
-            for r, sha in pending:
+            for r, sha in state["pending"]:
                 entries.append((f"{self.archive_dir_name}/{r['id']}.tsv",
                                 teamlib.dump_row(r)))
                 board_path = f"{self.board_dir_name}/{r['id']}.tsv"
                 entries.append((board_path, None))
                 expect[board_path] = sha
-            ids = [r["id"] for r, _sha in pending]
-            msg = (f"{COMMIT_PREFIX} archive batch {len(ids)} rows\n\n"
-                   + " ".join(f"#{i}" for i in ids))
-            st, _data = self._call_batch_archive(
-                batch_archive, entries, msg, expect)
-            if st in (200, 201):
-                return ids, failed_detail
-            if st != CONFLICT_STATUS or attempt == 1:
-                failed_detail.extend((i, st) for i in ids)
-                return [], failed_detail
-            # 409：重读合并后只重试一次。重读行仍 done 才以新内容
-            # 归档；状态已变（被重开等）或读不到的不动原件。
-            retry = []
-            for r, _sha in pending:
-                fresh, fresh_sha = self._read_current(
-                    f"{self.board_dir_name}/{r['id']}.tsv")
-                if (fresh is None or fresh.get("id") != r["id"]
-                        or not fresh_sha):
-                    failed_detail.append((r["id"], "archive-reread-failed"))
-                elif fresh.get("state") != "done":
-                    failed_detail.append(
-                        (r["id"], "archive-no-longer-done"))
-                else:
-                    retry.append((fresh, fresh_sha))
-            pending = retry
-        return [], failed_detail
+            return entries, expect, [r["id"] for r, _s
+                                     in state["pending"]]
+
+        ids = [r["id"] for r, _sha in pending]
+        msg = (f"{COMMIT_PREFIX} archive batch {len(ids)} rows\n\n"
+               + " ".join(f"#{i}" for i in ids))
+        try:
+            ok_ids = self.store.publish(plan, msg, branch="main",
+                                        retries=2,
+                                        on_retry=lambda *a: None)
+            return ok_ids, failed_detail
+        except store.WriteError as e:
+            done_ids = {rid for rid, _st in failed_detail}
+            failed_detail.extend(
+                (i, e.status) for i in ids if i not in done_ids)
+            return [], failed_detail
 
     def _archive_one(self, row, shas):
-        """逐行归档回退（无 batch_archive 的传输，板行 3354 同
-        口径）：先写归档副本再删原件；删原件 CAS（snapshot sha）
-        撞 409 时重读现行行，仍 done 才以新内容重写副本（副本已
-        存在则带其 sha 覆盖 stale 副本）后以新 sha 删，只重试
-        一次——不拿新 sha 直接删、吞并发更新。无 snapshot sha
-        不归档。返回 (成功 bool, 失败状态/原因或 None)。"""
+        """逐行归档回退（后端无 batch_write 时，板行 3354 同
+        口径）：经 store.transact 同笔写归档副本＋删原件（删带
+        snapshot sha CAS）；撞 409 plan 重放重读现行行，仍 done
+        才以新内容重写副本后删，只重试一次——不拿新 sha 直接
+        删、吞并发更新。无 snapshot sha 不归档。返回
+        (成功 bool, 失败状态/原因或 None)。"""
         board_path = f"{self.board_dir_name}/{row['id']}.tsv"
         archive_path = f"{self.archive_dir_name}/{row['id']}.tsv"
-        cur, cur_sha = row, shas.get(board_path)
-        if not cur_sha:
+        if not shas.get(board_path):
             return False, "archive-no-snapshot-sha"
-        dele = getattr(self.transport, "delete_contents", None)
-        if dele is None:
-            return False, "no-delete-transport"
-        msg = f"{COMMIT_PREFIX} archive #{row['id']}"
-        archive_sha = None
-        for attempt in range(2):
-            content = teamlib.dump_row(cur)
-            st, _ = self.transport.put_contents(
-                self.repo, archive_path, content, msg, archive_sha)
-            if st == 422 and archive_sha is None:
-                # 归档副本已存在：读回核对，内容不同（stale 副本）
-                # 带其 sha 覆盖，相同则幂等继续删原件。
-                _old, archive_sha = self._read_current(archive_path)
-                if not archive_sha:
-                    return False, st
-                if teamlib.dump_row(_old) != content:
-                    st, _ = self.transport.put_contents(
-                        self.repo, archive_path, content, msg, archive_sha)
-                    if st not in (200, 201):
-                        return False, st
-            elif st not in (200, 201):
-                return False, st
-            st2, _ = dele(self.repo, board_path, msg, cur_sha)
-            if st2 in (200, 201):
-                return True, None
-            if st2 != CONFLICT_STATUS or attempt == 1:
-                return False, st2
-            fresh, fresh_sha = self._read_current(board_path)
-            if fresh is None or fresh.get("id") != row["id"] \
-                    or not fresh_sha:
-                return False, "archive-reread-failed"
-            if fresh.get("state") != "done":
-                return False, "archive-no-longer-done"
-            cur, cur_sha = fresh, fresh_sha
-            # 下一轮重写副本须带副本现行 sha（首轮新建的副本 sha
-            # 本层拿不到，读回取；读不到则下一轮 put 无 sha 撞
-            # 422 后再读回覆盖，仍不吞更新）。
-            _old, archive_sha = self._read_current(archive_path)
-        return False, CONFLICT_STATUS
+        if getattr(self.store.backend, "delete_contents", None) is None:
+            return False, "no-delete-backend"
+        state = {"cur": row, "cur_sha": shas[board_path], "first": True}
+
+        def plan():
+            if not state["first"]:
+                fresh, fresh_sha = self._read_current(board_path)
+                if fresh is None or fresh.get("id") != row["id"] \
+                        or not fresh_sha:
+                    raise store.WriteError(
+                        CONFLICT_STATUS, "archive-reread-failed")
+                if fresh.get("state") != "done":
+                    raise store.WriteError(
+                        CONFLICT_STATUS, "archive-no-longer-done")
+                state["cur"], state["cur_sha"] = fresh, fresh_sha
+            state["first"] = False
+            content = teamlib.dump_row(state["cur"])
+            old, archive_sha = self._read_current(archive_path)
+            writes = []
+            if not (old is not None
+                    and teamlib.dump_row(old) == content):
+                writes.append(store.Write(archive_path, content,
+                                          archive_sha))
+            writes.append(store.Write(board_path, None,
+                                      state["cur_sha"]))
+            return writes, None
+
+        try:
+            self.store.transact(
+                plan, f"{COMMIT_PREFIX} archive #{row['id']}",
+                retries=2, on_retry=lambda *a: None)
+            return True, None
+        except store.WriteError as e:
+            if e.detail in ("archive-reread-failed",
+                            "archive-no-longer-done"):
+                return False, e.detail
+            return False, e.status
+
+    def _put_new_row(self, new, draft):
+        """新建行落盘：快照陈旧撞已存在 id（422）时经 store bump
+        顺延重试（板行 508，上限 100）；非撞号失败不顺延。
+        返回 (ok, status)，new["id"] 为最终尝试号。"""
+        bumps = [0]
+
+        def row_write():
+            if draft:
+                # draft 里的 {row_id} 以本次落盘实号填（撞 id 顺延
+                # 时随实号变，不写计划阶段猜的号）；重建 meta 后再
+                # 带 origin（ops#591 首审返工：防 origin 被覆盖）。
+                new["meta"] = _note_meta(
+                    new.get("meta"),
+                    draft.replace("{row_id}", str(new["id"])))
+                teamlib.with_origin_meta(new)
+            return store.Write(
+                f"{self.board_dir_name}/{new['id']}.tsv",
+                teamlib.dump_row(new), None, bump=bump,
+                message=(f"{COMMIT_PREFIX} add #{new['id']} "
+                         f"({new.get('kind') or 'work'})"))
+
+        def bump():
+            if bumps[0] >= 99:
+                return None
+            bumps[0] += 1
+            new["id"] += 1
+            return row_write()
+
+        try:
+            self.store.transact(lambda: ([row_write()], None),
+                                f"{COMMIT_PREFIX} add", retries=1,
+                                on_retry=lambda *a: None)
+            return True, 201
+        except store.WriteError as e:
+            return False, e.status
+
+    def _apply_patch_body(self, a, ctx):
+        # M11 状态块维护：PATCH 前重读正文再拼（快照正文可能
+        # 已被人工改过，整帖替换不许覆盖人工叙事/新改动）；
+        # 重拼后已一致则跳过（幂等）。读不到正文宁可失败
+        # 出声重试，不盲写。残余窗口（S6）：GET 与 PATCH 之间
+        # 无条件写（Issues API 无 If-Match），人工恰在此窗口
+        # 改帖仍可能被覆盖——窗口已缩到单次往返，彻底消除
+        # 需 API 条件写支持，现阶段接受并在此标明。
+        if not a.get("writes"):
+            return
+        pb = a["patch_body"]
+        repo = full_repo(pb.get("repo") or self.repo)
+        number = int(pb["number"])
+        getter = getattr(self.issues, "get_issue", None)
+        patcher = getattr(self.issues, "patch_issue", None)
+        if getter is None or patcher is None:
+            ctx.failed.append(number)
+            ctx.failed_detail.append((f"{repo}#{number}",
+                                  "no-patch-body-backend"))
+            return
+        st, cur = getter(repo, number)
+        if st != 200:
+            ctx.failed.append(number)
+            ctx.failed_detail.append((f"{repo}#{number}",
+                                  f"get-issue-{st}"))
+            return
+        try:
+            new_body = bookkeep.splice_status_block(
+                (cur or {}).get("body") or "",
+                pb.get("row_ids") or [], pb.get("used"),
+                rows=pb.get("rows"))
+        except bookkeep.AmbiguousStatusBlock:
+            # B1：重读后首部形似块认不准——出声失败待人工，
+            # 不盲插双块。
+            ctx.failed.append(number)
+            ctx.failed_detail.append((f"{repo}#{number}",
+                                  "ambiguous-status-block"))
+            return
+        if new_body is None:
+            ctx.patch_skipped.append(number)
+            return
+        st, _d = patcher(repo, number, {"body": new_body})
+        if st in (200, 201):
+            ctx.patched.append(number)
+        else:
+            ctx.failed.append(number)
+            ctx.failed_detail.append((f"{repo}#{number}", st))
+        return
+
+    def _apply_close_comment(self, a, ctx):
+        # M1 真投递：PATCH 关单 + POST 回执评论（评论带幂等标记，
+        # 发前先查同 key 已发则跳过）。失败进 failed 出声，
+        # 不许再像旧版那样无载荷静默跳过。
+        if not a.get("writes"):
+            return
+        if a.get("_dw_requires") in ctx.dw_failed:
+            # 双写行头失败：帖头不发，不留半截，响亮 failed
+            ctx.failed.append(int(a["comment"]["number"]))
+            ctx.failed_detail.append(
+                ("double-write", "row-failed-comment-skipped"))
+            return
+        ci, cm = a.get("close_issue"), a.get("comment")
+        tgt = ci or cm
+        repo = full_repo(tgt.get("repo") or self.repo)
+        number = int(tgt["number"])
+        ok = True
+        if ci:
+            patch = getattr(self.issues, "patch_issue", None)
+            if patch is None:
+                ctx.failed.append(number)
+                ctx.failed_detail.append((f"{repo}#{number}", "no-patch-backend"))
+                ok = False
+            else:
+                st, _d = patch(repo, number, {"state": "closed"})
+                if st in (200, 201):
+                    ctx.closed.append(number)
+                else:
+                    ctx.failed.append(number)
+                    ctx.failed_detail.append((f"{repo}#{number}", st))
+                    ok = False
+        if ok and cm:
+            lister = getattr(self.issues, "list_comments", None)
+            poster = getattr(self.issues, "post_comment", None)
+            if lister is None or poster is None:
+                ctx.failed.append(number)
+                ctx.failed_detail.append((f"{repo}#{number}", "no-comment-backend"))
+            else:
+                st, existing = lister(repo, number)
+                if st != 200:
+                    # 查不到已发评论就不发：宁可失败出声重试，
+                    # 不冒重复评论的风险（幂等优先）。
+                    ctx.failed.append(number)
+                    ctx.failed_detail.append((f"{repo}#{number}", f"list-comments-{st}"))
+                elif cm.get("key") and has_clerk_marker(existing, cm["key"]):
+                    ctx.comment_skipped.append(cm["key"])
+                else:
+                    body = (with_clerk_marker(cm.get("body"), cm["key"])
+                            if cm.get("key") else (cm.get("body") or ""))
+                    st, _d = poster(repo, number, body)
+                    if st in (200, 201):
+                        ctx.commented.append(number)
+                    else:
+                        ctx.failed.append(number)
+                        ctx.failed_detail.append((f"{repo}#{number}", st))
+        return
+
+    def _apply_delete_file(self, a, ctx):
+        # transfer 过期清理（ops#87）：Contents API DELETE 带 sha
+        # （载荷 sha 优先，缺时用快照 shas 补）；影子模式只记账。
+        # 熔断已删：不设上限，失败逐项进 failed 出声。
+        path = a["delete_file"]["path"]
+        if self.simulate_file_deletes:
+            ctx.deleted.append(path)
+            return
+        if getattr(self.store.backend, "delete_contents",
+                   None) is None:
+            ctx.failed.append(path)
+            ctx.failed_detail.append((path, "no-delete-backend"))
+            return
+        sha = a["delete_file"].get("sha") or ctx.shas.get(path)
+        name = path.rsplit("/", 1)[-1]
+        _ok, st, _detail = self.store.attempt_write(
+            store.Write(path, None, sha),
+            f"{COMMIT_PREFIX} transfer-expired {name}")
+        if st in (200, 201):
+            ctx.deleted.append(path)
+        elif st == 404:
+            ctx.deleted.append(path)  # 已不在：幂等视为已清
+        else:
+            ctx.failed.append(path)
+            ctx.failed_detail.append((path, st))
+        return
+
+    def _apply_done(self, a, ctx):
+        row = ctx.by_id.get(a["done"])
+        if row is None:
+            ctx.failed.append(a["done"])
+            return
+
+        base_state, base_meta = ctx.base_by_id.get(
+            row["id"], (row["state"], row.get("meta")))
+
+        def _mark_done(r, _a=a, _bs=base_state, _bm=base_meta):
+            # update.set 的非 meta 字段同批落（如 lease
+            # 清理）；meta 走 _done_meta 合并＋销行理由
+            # 单点留痕（板行 2671）。冲突重读行已被并发置
+            # done（快照未 done）时保留其 lease/holder 与
+            # 销账事实，只合并 meta 增量（板行 3335）。
+            already = r["state"] == "done" and _bs != "done"
+            for k, v in ((_a.get("update") or {})
+                         .get("set") or {}).items():
+                if k in ("meta", "state"):
+                    continue
+                if already and k in ("lease_until", "holder",
+                                     "owner", "gen"):
+                    continue
+                r[k] = v
+            r["state"] = "done"
+            r["meta"] = _done_meta(r.get("meta"), _a, ctx.now,
+                                   base_meta=_bm,
+                                   preserve_done=already)
+            r["updated"] = ctx.now
+
+        sha = ctx.shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
+        status, final = self._write_existing(
+            row, _mark_done, sha,
+            f"{COMMIT_PREFIX} done #{row['id']}")
+        if final is not None:
+            row.clear()
+            row.update(final)
+            ctx.written.append(row["id"])
+        else:
+            ctx.failed.append(row["id"])
+            ctx.failed_detail.append((row["id"], status))
+        return
+
+    def _apply_archive(self, a, ctx):
+        if ctx.batch_write is not None:
+            if ctx.archive_batch_done:
+                return  # 已随整批处理，不逐行重复落盘
+            ctx.archive_batch_done = True
+            batch_rows, seen_ids = [], set()
+            for rid in ctx.archive_ids:
+                if rid in seen_ids:
+                    return
+                seen_ids.add(rid)
+                r = ctx.by_id.get(rid)
+                if r is None or r["state"] != "done":
+                    ctx.failed.append(rid)
+                else:
+                    batch_rows.append(r)
+            if batch_rows:
+                ok_ids, batch_failed = self._archive_batch(
+                    batch_rows, ctx.shas)
+                ok_set = set(ok_ids)
+                for r in batch_rows:
+                    if r["id"] in ok_set:
+                        ctx.rows.remove(r)
+                        del ctx.by_id[r["id"]]
+                        self.archived_ids.add(r["id"])
+                        ctx.written.append(r["id"])
+                        ctx.archived.append(r["id"])
+                for rid, st in batch_failed:
+                    ctx.failed.append(rid)
+                    ctx.failed_detail.append((rid, st))
+            return
+        row = ctx.by_id.get(a["archive"])
+        if row is None or row["state"] != "done":
+            ctx.failed.append(a["archive"])
+            return
+        ok, fail_st = self._archive_one(row, ctx.shas)
+        if ok:
+            ctx.rows.remove(row)
+            del ctx.by_id[row["id"]]
+            self.archived_ids.add(row["id"])
+            ctx.written.append(row["id"])
+            ctx.archived.append(row["id"])
+        else:
+            ctx.failed.append(row["id"])
+            if fail_st is not None:
+                ctx.failed_detail.append((row["id"], fail_st))
+        return
+
+    def _apply_new_row(self, a, ctx):
+        new = dict(a["row"])
+        src = new.get("src")
+        if src:
+            dup = next((r for r in ctx.rows
+                        if r["state"] != "done"
+                        and r.get("src") == src
+                        and r.get("kind") == new.get("kind")), None)
+            if dup is not None:
+                ctx.skipped_dup.append(src)
+                return
+        # 一审行落盘去重（板行 2299）：计划快照之后手工行
+        # 已先落板时，文员自动一审行不落第二张（src 不同、
+        # 上面的 (kind, src) 去重挡不住手工行）。判据正本
+        # teamlib.live_first_review_rows，与 team add 写时
+        # 拒重、文员对账事后销重同口径。
+        if teamlib.is_first_review_row(new):
+            dup = teamlib.live_first_review_rows(
+                ctx.rows, new.get("ref") or "")
+            if dup:
+                ctx.skipped_dup.append(
+                    src or f"review:{new.get('ref')}")
+                return
+        # 义务幂等键落盘去重（ops#592）：src 不同但同一义务
+        # （owner＋kind＋归一 ref＋标题摘要，teamlib 单点）
+        # 已有未 done 行不落第二张——手工行与文员行、大小写/
+        # 全称短名变体同键。落盘即 done 的落痕行不参与。
+        ob_key = ""
+        if new.get("state") != "done":
+            # 载荷自带 meta.idem 为显式区分键：只按精确键
+            # 去重并落显式标记，不被现算自动键绕过/误命中
+            # （ops#592 首审返工）；无自带键才现算自动键。
+            _pre = teamlib.parse_meta(new.get("meta") or "")
+            ob_key = _pre.get("idem") or teamlib.obligation_key(
+                new.get("owner") or "", new.get("ref") or "",
+                new.get("title") or "", new.get("kind") or "")
+            if ob_key and teamlib.same_obligation_rows(
+                    ctx.rows, ob_key):
+                ctx.skipped_dup.append(src or f"idem:{ob_key}")
+                return
+        if not teamlib.valid_owner(new.get("owner", "")):
+            # owner 写入边界兜底闸：不在成员集合拒写，
+            # 明细带 src 与非法 owner 供定位。
+            ctx.failed.append(new.get("id"))
+            ctx.failed_detail.append(
+                (src or new.get("title", "")[:40],
+                 f"invalid-owner:{new.get('owner')!r}"))
+            # 本层只收 actions＋板快照、不载戳（戳在孤儿分支），
+            # 现算会误杀新人首行（owner 有戳无行时不在板推导集内），
+            # 故此最后一道闸用 valid_owner 无上下文口径（形状
+            # 准入，ops#193）；成员判定的正本在计划层
+            # （derive_members 现算，见 clerk._members）。
+            if a.get("_dw_id") is not None:
+                ctx.dw_failed.add(a["_dw_id"])
+            return
+        # 自动行点名推进义务兜底（ops#509）：文员一切
+        # 自动落行（needs_human 已带者幂等不重复、直构
+        # row 载荷者在此补齐）；落盘即 done 的落痕行不带。
+        if new.get("state") != "done":
+            new["title"] = teamlib.with_advance_duty(
+                new.get("title") or "")
+            if ob_key:
+                _m = teamlib.parse_meta(new.get("meta") or "")
+                if _m.get("idem"):
+                    _m.setdefault("idem_explicit", "1")
+                _m.setdefault("idem", ob_key)
+                new["meta"] = teamlib.fmt_meta(_m)
+        # origin 机械带入（ops#591）：文员一切落行 ref
+        # 明确即存 meta origin，单点 teamlib。
+        teamlib.with_origin_meta(new)
+        new["id"] = teamlib.next_row_id(ctx.rows, self.archived_ids)
+        new.setdefault("state", "ready")
+        new.setdefault("blocked_by", [])
+        new.setdefault("lease_until", 0)
+        new.setdefault("gen", 1)
+        new["updated"] = ctx.now
+        ok, status = self._put_new_row(new, a.get("draft"))
+        if ok:
+            ctx.rows.append(new)
+            ctx.by_id[new["id"]] = new
+            ctx.written.append(new["id"])
+        else:
+            # 报真实尝试过的 id＋状态码明细。
+            real_id = new["id"]
+            ctx.failed.append(real_id)
+            ctx.failed_detail.append((real_id, status))
+            if a.get("_dw_id") is not None:
+                ctx.dw_failed.add(a["_dw_id"])
+
+    def _apply_update(self, a, ctx):
+        upd = a["update"]
+        row = ctx.by_id.get(upd["id"])
+        if row is None:
+            ctx.failed.append(upd["id"])
+            return
+        upd_set = dict(upd.get("set") or {})
+        base_state, base_meta = ctx.base_by_id.get(
+            row["id"], (row["state"], row.get("meta")))
+
+        def _apply_upd(r, _set=upd_set, _draft=a.get("draft"),
+                       _bs=base_state, _bm=base_meta):
+            # 元数据更新不得复活已 done 行（板行 3335，整类
+            # 同窗写）：现行行已 done 而规划快照未 done
+            # （并发 done 先落，或同批前一动作刚置 done）
+            # 时，只合并 meta 增量，state/lease_until/
+            # holder/owner/gen（租约代次同属生命周期字段）
+            # 保留现行终态值；meta 一律三方增量合并，不整串
+            # 覆盖并发键（同键双改时本轮增量胜、last-writer，
+            # 计轮靠 rounds_src 下轮重计自愈）。快照本就
+            # done 的行（如计轮载体）不受此限，照常更新。
+            # 防整行覆盖靠 CAS 配对（snapshot_shas）保证
+            # 并发改动必撞 409、重读后进到这里。
+            resurrect_guard = (r["state"] == "done"
+                               and _bs != "done")
+            for k, v in _set.items():
+                if k == "meta":
+                    continue
+                if resurrect_guard and k in (
+                        "state", "lease_until", "holder",
+                        "owner", "gen"):
+                    continue
+                r[k] = v
+            if "meta" in _set:
+                r["meta"] = _merge_meta_delta(
+                    _bm, _set["meta"], r.get("meta"))
+            if _draft:
+                r["meta"] = _note_meta(r.get("meta"), _draft)
+            r["updated"] = ctx.now
+
+        sha = ctx.shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
+        status, final = self._write_existing(
+            row, _apply_upd, sha,
+            f"{COMMIT_PREFIX} update #{row['id']}")
+        if final is not None:
+            row.clear()
+            row.update(final)
+            ctx.written.append(row["id"])
+        else:
+            ctx.failed.append(row["id"])
+            ctx.failed_detail.append((row["id"], status))
+
+    def _apply_payload(self, a, ctx):
+        payload = a.get("row") or a.get("update")
+        if not payload or not a.get("writes"):
+            if a.get("kind") == "needs-human":
+                # needs-human 必须带 row 真投递（ops#94）：无载荷
+                # 即假执行回归，进 failed 出声，不许静默跳过。
+                ctx.failed.append(a.get("text", "needs-human")[:60])
+                ctx.failed_detail.append(
+                    ("needs-human", "no-row-payload"))
+            return  # noop 无载荷本就不落盘
+        if a.get("row"):
+            self._apply_new_row(a, ctx)
+        else:
+            self._apply_update(a, ctx)
 
     def apply(self, actions, rows, shas, now):
         """执行 plan 动作里带结构化载荷的部分（row=新建行，update=改行）。
@@ -445,17 +868,26 @@ class BoardWriter:
         dw_failed = set()
         deleted = []
         archived = []
-        # 归档批处理（板行 3268）：传输具备 batch_archive 时，本轮
+        # 归档批处理（板行 3268）：后端具备 batch_write 时，本轮
         # 全部 archive 动作在首个 archive 动作处整批一次落盘
         # （一次 tree/commit，提交信息列全行号供对账）；不具备时
-        # 回退旧逐行路径（单测假传输/影子外旧调用方同形兼容）。
+        # 回退逐行路径（同 CAS 口径）。
         archive_ids = [a["archive"] for a in actions
                        if a.get("archive") and a.get("writes")]
-        batch_archive = getattr(self.transport, "batch_archive", None)
-        archive_batch_done = False
+        batch_write = getattr(self.store.backend, "batch_write", None)
         # 熔断已删（2026-12-11，main）：计轮动作组（B2 group 标记）
         # 整组全数执行、不拆散丢弃，失败逐项进 failed 出声；
         # transfer 删除（ops#87）同口径，不设写入上限、不做熔断记账。
+        ctx = _ApplyCtx(
+            rows=rows, by_id=by_id, base_by_id=base_by_id,
+            written=written, skipped_dup=skipped_dup, failed=failed,
+            failed_detail=failed_detail, closed=closed,
+            commented=commented, comment_skipped=comment_skipped,
+            patched=patched, patch_skipped=patch_skipped,
+            deleted=deleted, archived=archived, dw_failed=dw_failed,
+            shas=shas, now=now, archive_ids=archive_ids,
+            batch_write=batch_write, archive_batch_done=False)
+
         for a in actions:
             if a.get("kind") == "double-write-invalid":
                 failed.append(a.get("text", "double-write")[:60])
@@ -463,396 +895,17 @@ class BoardWriter:
                     ("double-write", "invalid-shape-row-or-comment"))
                 continue
             if a.get("patch_body"):
-                # M11 状态块维护：PATCH 前重读正文再拼（快照正文可能
-                # 已被人工改过，整帖替换不许覆盖人工叙事/新改动）；
-                # 重拼后已一致则跳过（幂等）。读不到正文宁可失败
-                # 出声重试，不盲写。残余窗口（S6）：GET 与 PATCH 之间
-                # 无条件写（Issues API 无 If-Match），人工恰在此窗口
-                # 改帖仍可能被覆盖——窗口已缩到单次往返，彻底消除
-                # 需 API 条件写支持，现阶段接受并在此标明。
-                if not a.get("writes"):
-                    continue
-                pb = a["patch_body"]
-                repo = full_repo(pb.get("repo") or self.repo)
-                number = int(pb["number"])
-                getter = getattr(self.transport, "get_issue", None)
-                patcher = getattr(self.transport, "patch_issue", None)
-                if getter is None or patcher is None:
-                    failed.append(number)
-                    failed_detail.append((f"{repo}#{number}",
-                                          "no-patch-body-transport"))
-                    continue
-                st, cur = getter(repo, number)
-                if st != 200:
-                    failed.append(number)
-                    failed_detail.append((f"{repo}#{number}",
-                                          f"get-issue-{st}"))
-                    continue
-                try:
-                    new_body = bookkeep.splice_status_block(
-                        (cur or {}).get("body") or "",
-                        pb.get("row_ids") or [], pb.get("used"),
-                        rows=pb.get("rows"))
-                except bookkeep.AmbiguousStatusBlock:
-                    # B1：重读后首部形似块认不准——出声失败待人工，
-                    # 不盲插双块。
-                    failed.append(number)
-                    failed_detail.append((f"{repo}#{number}",
-                                          "ambiguous-status-block"))
-                    continue
-                if new_body is None:
-                    patch_skipped.append(number)
-                    continue
-                st, _d = patcher(repo, number, {"body": new_body})
-                if st in (200, 201):
-                    patched.append(number)
-                else:
-                    failed.append(number)
-                    failed_detail.append((f"{repo}#{number}", st))
-                continue
-            if a.get("close_issue") or a.get("comment"):
-                # M1 真投递：PATCH 关单 + POST 回执评论（评论带幂等标记，
-                # 发前先查同 key 已发则跳过）。失败进 failed 出声，
-                # 不许再像旧版那样无载荷静默跳过。
-                if not a.get("writes"):
-                    continue
-                if a.get("_dw_requires") in dw_failed:
-                    # 双写行头失败：帖头不发，不留半截，响亮 failed
-                    failed.append(int(a["comment"]["number"]))
-                    failed_detail.append(
-                        ("double-write", "row-failed-comment-skipped"))
-                    continue
-                ci, cm = a.get("close_issue"), a.get("comment")
-                tgt = ci or cm
-                repo = full_repo(tgt.get("repo") or self.repo)
-                number = int(tgt["number"])
-                ok = True
-                if ci:
-                    patch = getattr(self.transport, "patch_issue", None)
-                    if patch is None:
-                        failed.append(number)
-                        failed_detail.append((f"{repo}#{number}", "no-patch-transport"))
-                        ok = False
-                    else:
-                        st, _d = patch(repo, number, {"state": "closed"})
-                        if st in (200, 201):
-                            closed.append(number)
-                        else:
-                            failed.append(number)
-                            failed_detail.append((f"{repo}#{number}", st))
-                            ok = False
-                if ok and cm:
-                    lister = getattr(self.transport, "list_comments", None)
-                    poster = getattr(self.transport, "post_comment", None)
-                    if lister is None or poster is None:
-                        failed.append(number)
-                        failed_detail.append((f"{repo}#{number}", "no-comment-transport"))
-                    else:
-                        st, existing = lister(repo, number)
-                        if st != 200:
-                            # 查不到已发评论就不发：宁可失败出声重试，
-                            # 不冒重复评论的风险（幂等优先）。
-                            failed.append(number)
-                            failed_detail.append((f"{repo}#{number}", f"list-comments-{st}"))
-                        elif cm.get("key") and has_clerk_marker(existing, cm["key"]):
-                            comment_skipped.append(cm["key"])
-                        else:
-                            body = (with_clerk_marker(cm.get("body"), cm["key"])
-                                    if cm.get("key") else (cm.get("body") or ""))
-                            st, _d = poster(repo, number, body)
-                            if st in (200, 201):
-                                commented.append(number)
-                            else:
-                                failed.append(number)
-                                failed_detail.append((f"{repo}#{number}", st))
-                continue
-            if a.get("delete_file") and a.get("writes"):
-                # transfer 过期清理（ops#87）：Contents API DELETE 带 sha
-                # （载荷 sha 优先，缺时用快照 shas 补）；影子模式只记账。
-                # 熔断已删：不设上限，失败逐项进 failed 出声。
-                path = a["delete_file"]["path"]
-                if self.simulate_file_deletes:
-                    deleted.append(path)
-                    continue
-                dele = getattr(self.transport, "delete_contents", None)
-                if dele is None:
-                    failed.append(path)
-                    failed_detail.append((path, "no-delete-transport"))
-                    continue
-                sha = a["delete_file"].get("sha") or shas.get(path)
-                name = path.rsplit("/", 1)[-1]
-                st, _ = dele(self.repo, path,
-                             f"{COMMIT_PREFIX} transfer-expired {name}", sha)
-                if st in (200, 201):
-                    deleted.append(path)
-                elif st == 404:
-                    deleted.append(path)  # 已不在：幂等视为已清
-                else:
-                    failed.append(path)
-                    failed_detail.append((path, st))
-                continue
-            if a.get("done") and a.get("writes"):
-                row = by_id.get(a["done"])
-                if row is None:
-                    failed.append(a["done"])
-                    continue
-
-                base_state, base_meta = base_by_id.get(
-                    row["id"], (row["state"], row.get("meta")))
-
-                def _mark_done(r, _a=a, _bs=base_state, _bm=base_meta):
-                    # update.set 的非 meta 字段同批落（如 lease
-                    # 清理）；meta 走 _done_meta 合并＋销行理由
-                    # 单点留痕（板行 2671）。冲突重读行已被并发置
-                    # done（快照未 done）时保留其 lease/holder 与
-                    # 销账事实，只合并 meta 增量（板行 3335）。
-                    already = r["state"] == "done" and _bs != "done"
-                    for k, v in ((_a.get("update") or {})
-                                 .get("set") or {}).items():
-                        if k in ("meta", "state"):
-                            continue
-                        if already and k in ("lease_until", "holder",
-                                             "owner", "gen"):
-                            continue
-                        r[k] = v
-                    r["state"] = "done"
-                    r["meta"] = _done_meta(r.get("meta"), _a, now,
-                                           base_meta=_bm,
-                                           preserve_done=already)
-                    r["updated"] = now
-
-                sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
-                status, final = self._write_existing(
-                    row, _mark_done, sha,
-                    f"{COMMIT_PREFIX} done #{row['id']}")
-                if final is not None:
-                    row.clear()
-                    row.update(final)
-                    written.append(row["id"])
-                else:
-                    failed.append(row["id"])
-                    failed_detail.append((row["id"], status))
-                continue
-            if a.get("archive") and a.get("writes"):
-                if batch_archive is not None:
-                    if archive_batch_done:
-                        continue  # 已随整批处理，不逐行重复落盘
-                    archive_batch_done = True
-                    batch_rows, seen_ids = [], set()
-                    for rid in archive_ids:
-                        if rid in seen_ids:
-                            continue
-                        seen_ids.add(rid)
-                        r = by_id.get(rid)
-                        if r is None or r["state"] != "done":
-                            failed.append(rid)
-                        else:
-                            batch_rows.append(r)
-                    if batch_rows:
-                        ok_ids, batch_failed = self._archive_batch(
-                            batch_archive, batch_rows, shas)
-                        ok_set = set(ok_ids)
-                        for r in batch_rows:
-                            if r["id"] in ok_set:
-                                rows.remove(r)
-                                del by_id[r["id"]]
-                                self.archived_ids.add(r["id"])
-                                written.append(r["id"])
-                                archived.append(r["id"])
-                        for rid, st in batch_failed:
-                            failed.append(rid)
-                            failed_detail.append((rid, st))
-                    continue
-                row = by_id.get(a["archive"])
-                if row is None or row["state"] != "done":
-                    failed.append(a["archive"])
-                    continue
-                ok, fail_st = self._archive_one(row, shas)
-                if ok:
-                    rows.remove(row)
-                    del by_id[row["id"]]
-                    self.archived_ids.add(row["id"])
-                    written.append(row["id"])
-                    archived.append(row["id"])
-                else:
-                    failed.append(row["id"])
-                    if fail_st is not None:
-                        failed_detail.append((row["id"], fail_st))
-                continue
-            payload = a.get("row") or a.get("update")
-            if not payload or not a.get("writes"):
-                if a.get("kind") == "needs-human":
-                    # needs-human 必须带 row 真投递（ops#94）：无载荷
-                    # 即假执行回归，进 failed 出声，不许静默跳过。
-                    failed.append(a.get("text", "needs-human")[:60])
-                    failed_detail.append(
-                        ("needs-human", "no-row-payload"))
-                continue  # noop 无载荷本就不落盘
-            if a.get("row"):
-                new = dict(a["row"])
-                src = new.get("src")
-                if src:
-                    dup = next((r for r in rows
-                                if r["state"] != "done"
-                                and r.get("src") == src
-                                and r.get("kind") == new.get("kind")), None)
-                    if dup is not None:
-                        skipped_dup.append(src)
-                        continue
-                # 一审行落盘去重（板行 2299）：计划快照之后手工行
-                # 已先落板时，文员自动一审行不落第二张（src 不同、
-                # 上面的 (kind, src) 去重挡不住手工行）。判据正本
-                # teamlib.live_first_review_rows，与 team add 写时
-                # 拒重、文员对账事后销重同口径。
-                if teamlib.is_first_review_row(new):
-                    dup = teamlib.live_first_review_rows(
-                        rows, new.get("ref") or "")
-                    if dup:
-                        skipped_dup.append(
-                            src or f"review:{new.get('ref')}")
-                        continue
-                # 义务幂等键落盘去重（ops#592）：src 不同但同一义务
-                # （owner＋kind＋归一 ref＋标题摘要，teamlib 单点）
-                # 已有未 done 行不落第二张——手工行与文员行、大小写/
-                # 全称短名变体同键。落盘即 done 的落痕行不参与。
-                ob_key = ""
-                if new.get("state") != "done":
-                    # 载荷自带 meta.idem 为显式区分键：只按精确键
-                    # 去重并落显式标记，不被现算自动键绕过/误命中
-                    # （ops#592 首审返工）；无自带键才现算自动键。
-                    _pre = teamlib.parse_meta(new.get("meta") or "")
-                    ob_key = _pre.get("idem") or teamlib.obligation_key(
-                        new.get("owner") or "", new.get("ref") or "",
-                        new.get("title") or "", new.get("kind") or "")
-                    if ob_key and teamlib.same_obligation_rows(
-                            rows, ob_key):
-                        skipped_dup.append(src or f"idem:{ob_key}")
-                        continue
-                if not teamlib.valid_owner(new.get("owner", "")):
-                    # owner 写入边界兜底闸：不在成员集合拒写，
-                    # 明细带 src 与非法 owner 供定位。
-                    failed.append(new.get("id"))
-                    failed_detail.append(
-                        (src or new.get("title", "")[:40],
-                         f"invalid-owner:{new.get('owner')!r}"))
-                    # 本层只收 actions＋板快照、不载戳（戳在孤儿分支），
-                    # 现算会误杀新人首行（owner 有戳无行时不在板推导集内），
-                    # 故此最后一道闸用 valid_owner 无上下文口径（形状
-                    # 准入，ops#193）；成员判定的正本在计划层
-                    # （derive_members 现算，见 clerk._members）。
-                    if a.get("_dw_id") is not None:
-                        dw_failed.add(a["_dw_id"])
-                    continue
-                # 自动行点名推进义务兜底（ops#509）：文员一切
-                # 自动落行（needs_human 已带者幂等不重复、直构
-                # row 载荷者在此补齐）；落盘即 done 的落痕行不带。
-                if new.get("state") != "done":
-                    new["title"] = teamlib.with_advance_duty(
-                        new.get("title") or "")
-                    if ob_key:
-                        _m = teamlib.parse_meta(new.get("meta") or "")
-                        if _m.get("idem"):
-                            _m.setdefault("idem_explicit", "1")
-                        _m.setdefault("idem", ob_key)
-                        new["meta"] = teamlib.fmt_meta(_m)
-                # origin 机械带入（ops#591）：文员一切落行 ref
-                # 明确即存 meta origin，单点 teamlib。
-                teamlib.with_origin_meta(new)
-                new["id"] = teamlib.next_row_id(rows, self.archived_ids)
-                new.setdefault("state", "ready")
-                new.setdefault("blocked_by", [])
-                new.setdefault("lease_until", 0)
-                new.setdefault("gen", 1)
-                new["updated"] = now
-                # 快照可能陈旧（base=dev 时 board 只到旧 id）：创建撞
-                # 已存在 id（422）时顺延重试，不把整行丢成 failed
-                # （板行 508）。只对 422 顺延——403/401/500 等换 id
-                # 也不会好，盲目重试只放大限流/权限错误；上限 100
-                # 覆盖实测陈旧差 30（dev max 481 vs main 511）。
-                ok = False
-                status = None
-                for _attempt in range(100):
-                    if a.get("draft"):
-                        # draft 里的 {row_id} 以本次落盘实号填（撞 id
-                        # 顺延时随实号变，不写计划阶段猜的号）。
-                        new["meta"] = _note_meta(
-                            new.get("meta"),
-                            a["draft"].replace("{row_id}", str(new["id"])))
-                        # draft 重建 meta 后再带 origin（ops#591
-                        # 首审返工：防刚补的 origin 被覆盖丢弃）。
-                        teamlib.with_origin_meta(new)
-                    msg = (f"{COMMIT_PREFIX} add #{new['id']} "
-                           f"({new.get('kind') or 'work'})")
-                    status = self._put_row(new, None, msg)
-                    if status in (200, 201):
-                        ok = True
-                        break
-                    if status != 422:
-                        break
-                    new["id"] += 1
-                if ok:
-                    rows.append(new)
-                    by_id[new["id"]] = new
-                    written.append(new["id"])
-                else:
-                    # 报真实尝试过的 id（422 耗尽时为最后一个尝试 id，
-                    # 循环已自增过头须回退一格）＋状态码明细。
-                    real_id = new["id"] - 1 if status == 422 else new["id"]
-                    failed.append(real_id)
-                    failed_detail.append((real_id, status))
-                    if a.get("_dw_id") is not None:
-                        dw_failed.add(a["_dw_id"])
-            else:  # update
-                upd = a["update"]
-                row = by_id.get(upd["id"])
-                if row is None:
-                    failed.append(upd["id"])
-                    continue
-                upd_set = dict(upd.get("set") or {})
-                base_state, base_meta = base_by_id.get(
-                    row["id"], (row["state"], row.get("meta")))
-
-                def _apply_upd(r, _set=upd_set, _draft=a.get("draft"),
-                               _bs=base_state, _bm=base_meta):
-                    # 元数据更新不得复活已 done 行（板行 3335，整类
-                    # 同窗写）：现行行已 done 而规划快照未 done
-                    # （并发 done 先落，或同批前一动作刚置 done）
-                    # 时，只合并 meta 增量，state/lease_until/
-                    # holder/owner/gen（租约代次同属生命周期字段）
-                    # 保留现行终态值；meta 一律三方增量合并，不整串
-                    # 覆盖并发键（同键双改时本轮增量胜、last-writer，
-                    # 计轮靠 rounds_src 下轮重计自愈）。快照本就
-                    # done 的行（如计轮载体）不受此限，照常更新。
-                    # 防整行覆盖靠 CAS 配对（snapshot_shas）保证
-                    # 并发改动必撞 409、重读后进到这里。
-                    resurrect_guard = (r["state"] == "done"
-                                       and _bs != "done")
-                    for k, v in _set.items():
-                        if k == "meta":
-                            continue
-                        if resurrect_guard and k in (
-                                "state", "lease_until", "holder",
-                                "owner", "gen"):
-                            continue
-                        r[k] = v
-                    if "meta" in _set:
-                        r["meta"] = _merge_meta_delta(
-                            _bm, _set["meta"], r.get("meta"))
-                    if _draft:
-                        r["meta"] = _note_meta(r.get("meta"), _draft)
-                    r["updated"] = now
-
-                sha = shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
-                status, final = self._write_existing(
-                    row, _apply_upd, sha,
-                    f"{COMMIT_PREFIX} update #{row['id']}")
-                if final is not None:
-                    row.clear()
-                    row.update(final)
-                    written.append(row["id"])
-                else:
-                    failed.append(row["id"])
-                    failed_detail.append((row["id"], status))
+                self._apply_patch_body(a, ctx)
+            elif a.get("close_issue") or a.get("comment"):
+                self._apply_close_comment(a, ctx)
+            elif a.get("delete_file") and a.get("writes"):
+                self._apply_delete_file(a, ctx)
+            elif a.get("done") and a.get("writes"):
+                self._apply_done(a, ctx)
+            elif a.get("archive") and a.get("writes"):
+                self._apply_archive(a, ctx)
+            else:
+                self._apply_payload(a, ctx)
         return {"written": written, "skipped_dup": skipped_dup,
                 "failed": failed,
                 "failed_detail": failed_detail, "rows": rows,
@@ -861,116 +914,4 @@ class BoardWriter:
                 "patched": patched, "patch_skipped": patch_skipped,
                 "deleted": deleted, "archived": archived}
 
-
-class LocalTransport:
-    """本地文件传输（影子模式用）：put_contents 写到 root/<path>，
-    sha 忽略（本地 checkout 即 CAS 基底，workflow 统一提交）。
-    让 BoardWriter 的幂等/写入边界校验在影子模式原样生效，
-    只是落点从 board/ 换成 board-shadow/（靠 BoardWriter 的
-    board_dir_name 参数），真实板零写入。"""
-
-    def __init__(self, root):
-        self.root = root
-
-    def put_contents(self, repo, path, content, message, sha=None):
-        dest = os.path.join(self.root, path)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        data = content.encode("utf-8") if isinstance(content, str) else content
-        with open(dest, "wb") as f:
-            f.write(data)
-        return 200, {}
-
-    def delete_contents(self, repo, path, message, sha=None):
-        dest = os.path.join(self.root, path)
-        try:
-            os.remove(dest)
-        except FileNotFoundError:
-            return 404, {}
-        return 200, {}
-
-    def batch_archive(self, repo, entries, message, expect_shas=None):
-        """影子整批归档（板行 3268）：entries 同 live 口径
-        [(path, content|None)]，本地逐文件落盘、workflow 统一
-        提交，影子板与 live 归档结果同形。expect_shas（板行
-        3354）：落盘前逐一核对本地文件 blob sha，任一不符回
-        409 且零写入，与 live 基树核对同口径。"""
-        for path, expect in (expect_shas or {}).items():
-            dest = os.path.join(self.root, path)
-            try:
-                with open(dest, "rb") as f:
-                    data = f.read()
-            except FileNotFoundError:
-                return CONFLICT_STATUS, {}
-            actual = hashlib.sha1(
-                b"blob " + str(len(data)).encode() + b"\0"
-                + data).hexdigest()
-            if actual != expect:
-                return CONFLICT_STATUS, {}
-        for path, content in entries:
-            if content is None:
-                self.delete_contents(repo, path, message)
-            else:
-                self.put_contents(repo, path, content, message)
-        return 200, {}
-
-    def get_contents(self, repo, path):
-        """影子重读：本地文件即当前行，sha 由文件字节现算 blob
-        sha（板行 3354：归档 409 重读合并要拿新 sha 重试，与
-        live Contents GET 同形）。"""
-        dest = os.path.join(self.root, path)
-        try:
-            with open(dest, "rb") as f:
-                data = f.read()
-        except FileNotFoundError:
-            return 404, None, None
-        sha = hashlib.sha1(
-            b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
-        return 200, data.decode("utf-8"), sha
-
-    # 影子 issue 侧：关单/评论只落
-    # root/clerk-issues-shadow/<仓短名>/<号>.json（S1：全仓同号
-    # 不共用影子文件），真实单据零写入；影子 diff 清单从这些
-    # 文件读「将关哪张、将发哪条」。
-    def _issue_path(self, repo, number):
-        short = re.sub(r"[^A-Za-z0-9_.-]", "_",
-                       str(repo or "").rsplit("/", 1)[-1] or "unknown")
-        return os.path.join(self.root, "clerk-issues-shadow", short,
-                            f"{number}.json")
-
-    def _load_issue(self, repo, number):
-        import json
-        path = self._issue_path(repo, number)
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                return json.load(f)
-        return {"repo": repo, "number": number, "state": "open",
-                "comments": []}
-
-    def _save_issue(self, repo, data):
-        import json
-        path = self._issue_path(repo, data["number"])
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
-
-    def get_issue(self, repo, number):
-        return 200, self._load_issue(repo, number)
-
-    def patch_issue(self, repo, number, body):
-        data = self._load_issue(repo, number)
-        if (body or {}).get("state"):
-            data["state"] = body["state"]
-        if (body or {}).get("body") is not None:
-            data["body"] = body["body"]
-        self._save_issue(repo, data)
-        return 200, data
-
-    def list_comments(self, repo, number):
-        return 200, self._load_issue(repo, number)["comments"]
-
-    def post_comment(self, repo, number, body):
-        data = self._load_issue(repo, number)
-        data["comments"].append({"body": body})
-        self._save_issue(repo, data)
-        return 201, {}
 

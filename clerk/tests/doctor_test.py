@@ -226,5 +226,41 @@ class DoctorFreshnessTest(unittest.TestCase):
         self.assertEqual(status, "WARN", line)
 
 
+class DoctorRepoProbeTest(unittest.TestCase):
+    """ops#641 第 23 条：原 clerk-token-probe 判读并入 doctor，
+    成功/失败两态行为断言（注入 call，不打真 REST）。"""
+
+    def test_all_repos_200_passes_and_covers_registry(self):
+        seen = []
+
+        def call(method, repo, path):
+            seen.append((method, repo, path))
+            return 200, []
+
+        status, detail = team.doctor_repo_probe_check(call=call)
+        self.assertEqual(status, "PASS", detail)
+        self.assertEqual(
+            [repo for _m, repo, _p in seen],
+            [f"{team.teamlib.ACCOUNT_LOGIN}/{name}"
+             for name in team.teamlib.REPO_NAMES])
+        self.assertTrue(all(
+            m == "GET" and p == "pulls?state=open&per_page=1"
+            for m, _r, p in seen))
+
+    def test_any_repo_non200_fails_naming_repo_and_status(self):
+        def call(method, repo, path):
+            return (403, {}) if repo.endswith("/muse-exp") else (200, [])
+
+        status, detail = team.doctor_repo_probe_check(call=call)
+        self.assertEqual(status, "FAIL", detail)
+        self.assertIn("muse-exp HTTP 403", detail)
+
+    def test_network_failure_status0_fails(self):
+        status, detail = team.doctor_repo_probe_check(
+            call=lambda m, r, p: (0, "network error"))
+        self.assertEqual(status, "FAIL", detail)
+        self.assertIn("HTTP 0", detail)
+
+
 if __name__ == "__main__":
     unittest.main()

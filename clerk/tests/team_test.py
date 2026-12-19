@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import facts  # noqa: E402
+import store  # noqa: E402
 import teamlib  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 
@@ -40,6 +41,17 @@ def mkrow(**kw):
     r.update(kw)
     return r
 
+
+
+def _store_of(fake_cas):
+    """fake_cas(path, content, message, expect) -> (ok, status, detail)
+    适配为 store 后端（put_contents 形），注入 team.STORE。"""
+    class Backend:
+        def put_contents(self, repo, path, content, message, sha=None,
+                         branch=None):
+            _ok, status, detail = fake_cas(path, content, message, sha)
+            return status, {"message": detail}
+    return store.Store(Backend(), sleep=lambda attempt: None)
 
 class HolderTest(unittest.TestCase):
     def test_conflict_only_other_session(self):
@@ -236,7 +248,7 @@ class ClaimGateTest(unittest.TestCase):
     def run_claim(self, rows, report, me="bai2", tid=1, ref_status=None, **kw):
         import contextlib
         import io
-        orig = (team.begin, team.commit, team.print_task_brief,
+        orig = (team.begin, team.transact_rows, team.print_task_brief,
                 team.fetch_ref_status)
         out = io.StringIO()
 
@@ -244,18 +256,18 @@ class ClaimGateTest(unittest.TestCase):
             team.BEGIN_INFO["report"] = report
             return T
 
-        def fake_commit(fn, message):
+        def fake_transact(fn, message):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.begin, team.commit = fake_begin, fake_commit
+        team.begin, team.transact_rows = fake_begin, fake_transact
         team.print_task_brief = lambda *a, **k: None
         team.fetch_ref_status = lambda ref: ref_status
         try:
             with contextlib.redirect_stdout(out):
                 rc = team.cmd_claim(me, tid, **kw)
         finally:
-            (team.begin, team.commit, team.print_task_brief,
+            (team.begin, team.transact_rows, team.print_task_brief,
              team.fetch_ref_status) = orig
         return rc, out.getvalue()
 
@@ -387,7 +399,7 @@ class BroadcastClaimTest(unittest.TestCase):
     def test_ref_claim_existing_broadcast_row_refused_flag_allows(self):
         def run(me, row, **kw):
             rows = [row]
-            orig = (team.begin, team.commit, team.print_task_brief,
+            orig = (team.begin, team.transact_rows, team.print_task_brief,
                     team._claim_fresh_block)
             ob = {"id": "ob-3597", "kind": "review", "pool": True,
                   "target": {"type": "pr", "ref": "pings#180"},
@@ -398,7 +410,7 @@ class BroadcastClaimTest(unittest.TestCase):
                 team.BEGIN_INFO["rows_at_begin"] = rows
                 return T
             team.begin = fake_begin
-            team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+            team.transact_rows = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
             team.print_task_brief = lambda *a, **k: None
             team._claim_fresh_block = lambda *a, **k: None
             import doorbell
@@ -410,7 +422,7 @@ class BroadcastClaimTest(unittest.TestCase):
                     return team.cmd_claim_ref(me, "pings#180", **kw)
             finally:
                 inbox.world_inbox_full = orig_world
-                (team.begin, team.commit, team.print_task_brief,
+                (team.begin, team.transact_rows, team.print_task_brief,
                  team._claim_fresh_block) = orig
         row = mkrow(id=3596, owner="pool", ref="pings#180",
                     title="[全队] 同步，勿认领", kind="review",
@@ -431,15 +443,15 @@ class BroadcastRosterTest(unittest.TestCase):
     名册外登记拒、cancel 未齐须 reason、存量无名册旧口径。"""
 
     def _share(self, me, rows, **kw):
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         team.begin = lambda m, write_stamp=False: T
-        team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+        team.transact_rows = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
         try:
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 rc = team.cmd_share(me, 3831, **kw)
             return rc, out.getvalue()
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
 
     def test_missing_gate_share_waive_and_close(self):
         row = mkrow(id=3831, owner="pool", title="[全队] 同步",
@@ -483,9 +495,9 @@ class BroadcastRosterTest(unittest.TestCase):
                     meta=teamlib.fmt_meta(
                         {"broadcast": "1", "roster": "bai1,bai2",
                          "shares_done": "bai1"}))
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         team.begin = lambda m, write_stamp=False: T
-        team.commit = lambda fn, msg: (fn([row], {}, {})[1], [row], {})
+        team.transact_rows = lambda fn, msg: (fn([row], {}, {})[1], [row], {})
         try:
             with self.assertRaises(team.BusinessError) as cm:
                 team.cmd_cancel("bai1", 3831)
@@ -495,7 +507,7 @@ class BroadcastRosterTest(unittest.TestCase):
                     "bai1", 3831,
                     reason="https://example.com/dup"), 0)
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
         self.assertEqual(row["state"], "done")
         self.assertEqual(teamlib.parse_meta(row["meta"]).get(
             "cancelled_reason"), "https://example.com/dup")
@@ -534,7 +546,7 @@ class ConfirmReviewClaimTest(unittest.TestCase):
                      kind="review", meta="author=bai1")
 
     def harness(self, rows, expand_at):
-        orig = (team.begin, team.commit, team.print_task_brief,
+        orig = (team.begin, team.transact_rows, team.print_task_brief,
                 team._second_review_obligation,
                 team._claim_fresh_block)
         ob = self.obligation(expand_at)
@@ -544,11 +556,11 @@ class ConfirmReviewClaimTest(unittest.TestCase):
             team.BEGIN_INFO["rows_at_begin"] = rows
             return T
 
-        def fake_commit(fn, message):
+        def fake_transact(fn, message):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.begin, team.commit = fake_begin, fake_commit
+        team.begin, team.transact_rows = fake_begin, fake_transact
         team.print_task_brief = lambda *a, **k: None
         team._second_review_obligation = lambda me, ref, t: ob
         # 事实复核硬拦（muse-ops#500）本类只验确认复核判据，
@@ -557,7 +569,7 @@ class ConfirmReviewClaimTest(unittest.TestCase):
         return orig, ob
 
     def restore(self, orig):
-        (team.begin, team.commit, team.print_task_brief,
+        (team.begin, team.transact_rows, team.print_task_brief,
          team._second_review_obligation,
          team._claim_fresh_block) = orig
 
@@ -635,7 +647,7 @@ class ConflictClaimRefTest(unittest.TestCase):
 
     def run_claim(self, me):
         rows = []
-        orig = (team.begin, team.commit, team.print_task_brief)
+        orig = (team.begin, team.transact_rows, team.print_task_brief)
         obs = [
             {"id": "ob-rev", "kind": "review", "pool": True,
              "target": {"type": "pr", "ref": "ops#465"},
@@ -649,7 +661,7 @@ class ConflictClaimRefTest(unittest.TestCase):
             team.BEGIN_INFO["rows_at_begin"] = rows
             return T
         team.begin = fake_begin
-        team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+        team.transact_rows = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
         team.print_task_brief = lambda *a, **k: None
         import doorbell
         orig_world = inbox.world_inbox_full
@@ -660,7 +672,7 @@ class ConflictClaimRefTest(unittest.TestCase):
                 rc = team.cmd_claim_ref(me, "ops#465")
         finally:
             inbox.world_inbox_full = orig_world
-            team.begin, team.commit, team.print_task_brief = orig
+            team.begin, team.transact_rows, team.print_task_brief = orig
         return rc, rows
 
     def test_conflict_claimable_despite_suspended_review(self):
@@ -685,7 +697,7 @@ class ClaimRefRowExcludedTest(unittest.TestCase):
 
     def run_claim(self, me, row):
         rows = [row]
-        orig = (team.begin, team.commit, team.print_task_brief,
+        orig = (team.begin, team.transact_rows, team.print_task_brief,
                 team._claim_fresh_block)
         ob = {"id": "ob-3576", "kind": "review",
               "subtype": "second-review", "pool": True,
@@ -699,7 +711,7 @@ class ClaimRefRowExcludedTest(unittest.TestCase):
             return T
 
         team.begin = fake_begin
-        team.commit = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
+        team.transact_rows = lambda fn, msg: (fn(rows, {}, {})[1], rows, {})
         team.print_task_brief = lambda *a, **k: None
         team._claim_fresh_block = lambda *a, **k: None
         import doorbell
@@ -711,7 +723,7 @@ class ClaimRefRowExcludedTest(unittest.TestCase):
                 rc = team.cmd_claim_ref(me, "pings#178")
         finally:
             inbox.world_inbox_full = orig_world
-            (team.begin, team.commit, team.print_task_brief,
+            (team.begin, team.transact_rows, team.print_task_brief,
              team._claim_fresh_block) = orig
         return rc, rows[0]
 
@@ -806,20 +818,20 @@ class CancelRetypeTest(unittest.TestCase):
     def run_cmd(self, fn_call, rows):
         import contextlib
         import io
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         out = io.StringIO()
         team.begin = lambda m, write_stamp=False: T
 
-        def fake_commit(fn, message):
+        def fake_transact(fn, message):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         try:
             with contextlib.redirect_stdout(out):
                 rc = fn_call()
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
         return rc, out.getvalue()
 
     def test_cancel_pool_ready_row(self):
@@ -878,20 +890,20 @@ class NoteTest(unittest.TestCase):
     def run_cmd(self, fn_call, rows):
         import contextlib
         import io
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         out = io.StringIO()
         team.begin = lambda m, write_stamp=False: T
 
-        def fake_commit(fn, message):
+        def fake_transact(fn, message):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         try:
             with contextlib.redirect_stdout(out):
                 rc = fn_call()
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
         return rc, out.getvalue()
 
     def test_note_own_doing_row_renews_lease(self):
@@ -962,17 +974,17 @@ class WritePathTest(unittest.TestCase):
                 return False, 422, "already exists"
             return True, 201, ""
 
-        orig_read, orig_cas = team.read_state, team.api_cas_write
-        team.read_state, team.api_cas_write = fake_read_state, fake_cas
+        orig_read, orig_store = team.read_state, team.STORE
+        team.read_state, team.STORE = fake_read_state, _store_of(fake_cas)
         try:
             def fn(rows, stamps, shas):
                 row = mkrow(id=11, owner="pool")
                 rows.append(row)
                 return [(row, None)], row
 
-            row, _rows, _stamps = team.commit(fn, "test add")
+            row, _rows, _stamps = team.transact_rows(fn, "test add")
         finally:
-            team.read_state, team.api_cas_write = orig_read, orig_cas
+            team.read_state, team.STORE = orig_read, orig_store
         self.assertEqual(row["id"], 12)  # 11 撞号 -> 12
         self.assertEqual(calls["read"], 1)  # 没有整笔重读
         self.assertEqual(calls["put"], 2)
@@ -1017,14 +1029,14 @@ class WritePathTest(unittest.TestCase):
                 (r, "sha") for r in olds + [r for r, _hit in rewired]]
             return writes, (row, olds, rewired)
 
-        orig_read, orig_cas = team.read_state, team.api_cas_write
-        team.read_state, team.api_cas_write = fake_read_state, fake_cas
+        orig_read, orig_store = team.read_state, team.STORE
+        team.read_state, team.STORE = fake_read_state, _store_of(fake_cas)
         try:
             with mock.patch("time.sleep", lambda _s: None):
-                (row, olds, rewired), _rows, _stamps = team.commit(
+                (row, olds, rewired), _rows, _stamps = team.transact_rows(
                     fn, "test add --supersedes")
         finally:
-            team.read_state, team.api_cas_write = orig_read, orig_cas
+            team.read_state, team.STORE = orig_read, orig_store
         self.assertEqual(calls["read"], 2)  # 多行写集撞号整笔重读
         self.assertEqual(row["id"], 22)  # 最终行号（21 已被并发占用）
         self.assertEqual(
@@ -1580,10 +1592,10 @@ class SelfReportGateTest(unittest.TestCase):
             team.BEGIN_INFO.clear(); team.BEGIN_INFO.update(orig[3])
 
     def test_cmd_add_illegal_owner_rejected_no_row(self):
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         called = []
         team.begin = lambda me, write_stamp=False: T
-        team.commit = lambda fn, msg: called.append(fn)
+        team.transact_rows = lambda fn, msg: called.append(fn)
         try:
             with self.assertRaises(team.BusinessError) as cm:
                 team.cmd_add("bai1", "mallory", "标题", "ops#93", [])
@@ -1591,10 +1603,10 @@ class SelfReportGateTest(unittest.TestCase):
             self.assertEqual(called, [])  # 未进 commit，板上无新行
             # 合法 owner 正常落行（终态行存在且 owner 正确）
             rows = []
-            def fake_commit(fn, msg):
+            def fake_transact(fn, msg):
                 result = fn(rows, {}, {})
                 return result[1], rows, {}
-            team.commit = fake_commit
+            team.transact_rows = fake_transact
             import contextlib, io
             with contextlib.redirect_stdout(io.StringIO()):
                 rc = team.cmd_add("bai1", "pool", "标题", "ops#93", [])
@@ -1602,12 +1614,12 @@ class SelfReportGateTest(unittest.TestCase):
             self.assertEqual([(r["owner"], r["state"]) for r in rows],
                              [("pool", "ready")])
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
 
     def test_bai7_is_member_not_locked_out(self):
         # bai7 现役成员：--as bai7 不得被成员门拒绝，quota 表含 bai7，
         # cmd_add --owner bai7 正常落行（PR #44 一审打回项 2）
-        orig = (team.read_state, team.begin, team.commit, sys.argv)
+        orig = (team.read_state, team.begin, team.transact_rows, sys.argv)
         team.read_state = lambda: ([], {"bai7": T}, {},
                                    {"bai7": {"used_pct": "10",
                                              "quota_rem": "100",
@@ -1621,23 +1633,23 @@ class SelfReportGateTest(unittest.TestCase):
             self.assertIn("bai7", out.getvalue())
             rows = []
             team.begin = lambda me, write_stamp=False: T
-            def fake_commit(fn, msg):
+            def fake_transact(fn, msg):
                 result = fn(rows, {}, {})
                 return result[1], rows, {}
-            team.commit = fake_commit
+            team.transact_rows = fake_transact
             with contextlib.redirect_stdout(io.StringIO()):
                 rc = team.cmd_add("bai1", "bai7", "标题", "ops#93", [])
             self.assertEqual(rc, 0)
             self.assertEqual([(r["owner"], r["state"]) for r in rows],
                              [("bai7", "ready")])
         finally:
-            team.read_state, team.begin, team.commit, sys.argv = orig
+            team.read_state, team.begin, team.transact_rows, sys.argv = orig
 
     def test_newcomer_shape_not_locked_out(self):
         # 新人接入（ops#193 实测 bai8 被静态名单门 doctor/next 均
         # exit 2）：不在任何名单/戳/活板里的新代号 bai9，形状合法
         # 即过身份门，cmd_add --owner bai9 正常落行。
-        orig = (team.read_state, team.begin, team.commit, sys.argv)
+        orig = (team.read_state, team.begin, team.transact_rows, sys.argv)
         team.read_state = lambda: ([], {"bai9": T}, {},
                                    {"bai9": {"used_pct": "10",
                                              "quota_rem": "100",
@@ -1651,17 +1663,17 @@ class SelfReportGateTest(unittest.TestCase):
             self.assertIn("bai9", out.getvalue())
             rows = []
             team.begin = lambda me, write_stamp=False: T
-            def fake_commit(fn, msg):
+            def fake_transact(fn, msg):
                 result = fn(rows, {}, {})
                 return result[1], rows, {}
-            team.commit = fake_commit
+            team.transact_rows = fake_transact
             with contextlib.redirect_stdout(io.StringIO()):
                 rc = team.cmd_add("bai1", "bai9", "标题", "ops#193", [])
             self.assertEqual(rc, 0)
             self.assertEqual([(r["owner"], r["state"]) for r in rows],
                              [("bai9", "ready")])
         finally:
-            team.read_state, team.begin, team.commit, sys.argv = orig
+            team.read_state, team.begin, team.transact_rows, sys.argv = orig
 
     def test_as_non_member_rejected(self):
         orig_argv = sys.argv
@@ -1804,7 +1816,7 @@ class MicrofixOps88Test(unittest.TestCase):
         data = {"message": "board/1.tsv does not match abc",
                 "documentation_url": "https://docs.github.com/x",
                 "status": "409"}
-        out = team._summarize(data)
+        out = store.summarize(data)
         self.assertEqual(out, "board/1.tsv does not match abc")
         self.assertNotIn("{", out)
 
@@ -1963,10 +1975,10 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
         new_rows.append(mkrow(id=99, owner=me, state="ready", ref="ops#200",
                               title="新落行", updated=T - 60))
         stamps = {f"bai{i}": T for i in range(9)}
-        orig = (team.begin, team.commit, team.board_at,
+        orig = (team.begin, team.transact_rows, team.board_at,
                 dict(team.BEGIN_INFO))
         team.begin = lambda who, write_stamp=False: T
-        team.commit = lambda fn, msg: ([], new_rows, stamps)
+        team.transact_rows = lambda fn, msg: ([], new_rows, stamps)
         team.board_at = lambda epoch: old_rows
         team.BEGIN_INFO.clear()
         team.BEGIN_INFO.update({
@@ -1979,7 +1991,7 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 team.cmd_next(me)
         finally:
-            (team.begin, team.commit, team.board_at) = orig[:3]
+            (team.begin, team.transact_rows, team.board_at) = orig[:3]
             team.BEGIN_INFO.clear()
             team.BEGIN_INFO.update(orig[3])
         text = out.getvalue()
@@ -1997,13 +2009,13 @@ class AddDesignLinkTest(unittest.TestCase):
     认领简报端出开工先读；标题像拆分单未带链接时 add 当场提示。"""
 
     def _add(self, title, design=""):
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         rows = []
         team.begin = lambda me, write_stamp=False: T
-        def fake_commit(fn, msg):
+        def fake_transact(fn, msg):
             result = fn(rows, {}, {})
             return result[1], rows, {}
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         try:
             import contextlib, io
             out = io.StringIO()
@@ -2012,7 +2024,7 @@ class AddDesignLinkTest(unittest.TestCase):
                                   design=design)
             return rc, rows, out.getvalue()
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
 
     def test_design_stored_and_brief_shows_it(self):
         url = "https://github.com/by940528-sudo/muse-ops/blob/main/docs/x.md"
@@ -2120,13 +2132,13 @@ class GateTest(unittest.TestCase):
                             reason="x", t=T)
 
     def test_cmd_add_broadcast_marker_and_guard(self):
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         rows = []
         team.begin = lambda me, write_stamp=False: T
-        def fake_commit(fn, msg):
+        def fake_transact(fn, msg):
             result = fn(rows, {}, {})
             return result[1], rows, {}
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         try:
             import contextlib, io
             with contextlib.redirect_stdout(io.StringIO()):
@@ -2158,7 +2170,7 @@ class GateTest(unittest.TestCase):
                              broadcast=True)
             self.assertEqual(len(rows), 3)  # 拒绝未落行
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
 
     def test_pool_split_broadcast_not_claimable(self):
         r = mkrow(id=1755, owner="pool", state="ready",
@@ -2339,9 +2351,9 @@ class CorrectMetaTest(unittest.TestCase):
                                     "2761", reason=self.REASON, t=T)
 
     def test_cmd_correct_meta_cas_conflict_rereads(self):
-        # CAS 冲突整笔重读重算走真 commit 路径（只 mock 读路/写路
+        # CAS 冲突整笔重读重算走真 transact 路径（只 mock 读路/写路
         # 边界）：首轮写 409 后重读新快照重算，不拿旧快照结果覆盖。
-        orig = (team.begin, team.read_state, team.api_cas_write)
+        orig = (team.begin, team.read_state, team.STORE)
         team.begin = lambda me, write_stamp=False: T
         try:
             # 场景一：重读时 2650 已被他人订正到 2761，重算命中
@@ -2360,7 +2372,7 @@ class CorrectMetaTest(unittest.TestCase):
                 calls["put"] += 1
                 return False, 409, "conflict"
 
-            team.read_state, team.api_cas_write = read_state_1, cas_409
+            team.read_state, team.STORE = read_state_1, _store_of(cas_409)
             with mock.patch("time.sleep", lambda _s: None):
                 with self.assertRaises(team.BusinessError):
                     team.cmd_correct_meta(
@@ -2381,7 +2393,7 @@ class CorrectMetaTest(unittest.TestCase):
                     return False, 409, "conflict"
                 return True, 200, ""
 
-            team.read_state, team.api_cas_write = read_state_2, cas_once_409
+            team.read_state, team.STORE = read_state_2, _store_of(cas_once_409)
             with mock.patch("time.sleep", lambda _s: None):
                 with contextlib.redirect_stdout(io.StringIO()):
                     rc = team.cmd_correct_meta(
@@ -2393,7 +2405,7 @@ class CorrectMetaTest(unittest.TestCase):
                              [("board/2650.tsv", "sha-old"),
                               ("board/2650.tsv", "sha-new")])
         finally:
-            team.begin, team.read_state, team.api_cas_write = orig
+            team.begin, team.read_state, team.STORE = orig
 
     def test_existing_cycle_can_be_broken_and_reorder_noop(self):
         # 存量 2650<->2760 已成环（两侧镜像齐）：订正一侧破环须放行，
@@ -2445,34 +2457,34 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
 
     def _add(self, rows, title, ref, **kw):
         kw.setdefault("kind", "review")
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         team.begin = lambda me, write_stamp=False: T
 
-        def fake_commit(fn, msg):
+        def fake_transact(fn, msg):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 return team.cmd_add("bai2", "pool", title, ref, [], **kw)
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
 
     def _retype(self, rows, tid, kind):
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         team.begin = lambda me, write_stamp=False: T
 
-        def fake_commit(fn, msg):
+        def fake_transact(fn, msg):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 return team.cmd_retype("bai2", tid, kind)
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
 
     def test_manual_review_blocked_by_clerk_auto_row(self):
         rows = [mkrow(id=2294, owner="pool", ref="trpg#372",
@@ -2542,14 +2554,14 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
         # 板行 3117：add kind=review 标题含第二审语义但首标记未
         # 被识别时当场提示（不拒绝落行）；[复审] 前缀行不提示。
         rows = []
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         team.begin = lambda me, write_stamp=False: T
 
-        def fake_commit(fn, msg):
+        def fake_transact(fn, msg):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         try:
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
@@ -2566,7 +2578,7 @@ class ReviewDedupAdd2299Test(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertNotIn("二审标记未识别", buf.getvalue())
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
         self.assertEqual(len(rows), 2)  # 提示不拦截落行
 
     def test_retype_to_review_guarded(self):
@@ -2642,17 +2654,17 @@ class AddTeachingNotice536Test(unittest.TestCase):
 
     def test_add_always_prints_teaching_line(self):
         import wakebrief
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         team.begin = lambda me, write_stamp=False: T
         try:
             for title in ("普通事项：各成员份额",
                           "把本机配置改成指定值并回帖",
                           "Phase 拆分续办"):
                 rows = []
-                def fake_commit(fn, msg, rows=rows):
+                def fake_transact(fn, msg, rows=rows):
                     result = fn(rows, {}, {})
                     return result[1], rows, {}
-                team.commit = fake_commit
+                team.transact_rows = fake_transact
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
                     rc = team.cmd_add("bai1", "pool", title, "ops#536", [])
@@ -2660,7 +2672,7 @@ class AddTeachingNotice536Test(unittest.TestCase):
                 self.assertEqual(len(rows), 1)  # 不拦截、照常落行
                 self.assertIn(wakebrief.TEACHING_LINE, out.getvalue())
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
 
 
 class CliGuard3848Test(unittest.TestCase):
@@ -2995,16 +3007,16 @@ class CliGuard3848Test(unittest.TestCase):
         # 责任人代号）落行成功、meta hold/hold_by 在位、行呈挂起
         # （teamlib.is_held + fmt_row 的 hold 暂停呈现）；hold 不含
         # 代号当场拒、未落行。
-        orig = (team.begin, team.commit)
+        orig = (team.begin, team.transact_rows)
         team.begin = lambda me, write_stamp=False: T
         try:
             rows = []
 
-            def fake_commit(fn, msg):
+            def fake_transact(fn, msg):
                 result = fn(rows, {}, {})
                 return result[1], rows, {}
 
-            team.commit = fake_commit
+            team.transact_rows = fake_transact
             with contextlib.redirect_stdout(io.StringIO()):
                 rc = team.cmd_add(
                     "bai2", "pool", "触发=夜间窗到后复核", "ops#564", [],
@@ -3021,7 +3033,7 @@ class CliGuard3848Test(unittest.TestCase):
                              hold="等夜间窗")
             self.assertEqual(len(rows), 1)  # 拒收未落行
         finally:
-            team.begin, team.commit = orig
+            team.begin, team.transact_rows = orig
 
 
 class ClaimRefBoardFallback3848Test(unittest.TestCase):
@@ -3091,7 +3103,7 @@ class BatchMutex4187Test(unittest.TestCase):
     def setUp(self):
         self.ledgers = {}  # path -> (content, sha)
         self.ledger_reads = []
-        orig = (team.begin, team.commit, team.print_task_brief,
+        orig = (team.begin, team.transact_rows, team.print_task_brief,
                 team.fetch_ref_status, team.read_state,
                 team.transport.call, team.transport.put_contents)
         self._orig = orig
@@ -3101,7 +3113,7 @@ class BatchMutex4187Test(unittest.TestCase):
         team.transport.put_contents = self._fake_put
 
     def tearDown(self):
-        (team.begin, team.commit, team.print_task_brief,
+        (team.begin, team.transact_rows, team.print_task_brief,
          team.fetch_ref_status, team.read_state,
          team.transport.call, team.transport.put_contents) = self._orig
         team.BEGIN_INFO.pop("rows_at_begin", None)
@@ -3137,11 +3149,11 @@ class BatchMutex4187Test(unittest.TestCase):
             team.BEGIN_INFO["rows_at_begin"] = rows
             return T
 
-        def fake_commit(fn, message):
+        def fake_transact(fn, message):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.begin, team.commit = fake_begin, fake_commit
+        team.begin, team.transact_rows = fake_begin, fake_transact
         team.read_state = lambda: (rows, {}, {}, {})
         with contextlib.redirect_stdout(io.StringIO()):
             return team.cmd_claim(me, tid)
@@ -3265,11 +3277,11 @@ class BatchMutex4187Test(unittest.TestCase):
         rows = []
         team.begin = lambda me, write_stamp=False: T
 
-        def fake_commit(fn, msg):
+        def fake_transact(fn, msg):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
-        team.commit = fake_commit
+        team.transact_rows = fake_transact
         with contextlib.redirect_stdout(io.StringIO()):
             team.cmd_add("bai9", "pool", "独立审计其一", "ops#580",
                          [], batch="audit-20261218")
@@ -3300,12 +3312,12 @@ class BatchMutex4187Test(unittest.TestCase):
             team.BEGIN_INFO["rows_at_begin"] = rows
             return T
 
-        def fake_commit(fn, message):
+        def fake_transact(fn, message):
             result = fn(rows, {}, {})
             return result[1], rows, {}
 
         orig = (team._claim_fresh_block,)
-        team.begin, team.commit = fake_begin, fake_commit
+        team.begin, team.transact_rows = fake_begin, fake_transact
         team.read_state = lambda: (rows, {}, {}, {})
         team._claim_fresh_block = lambda *a, **k: None
         import doorbell

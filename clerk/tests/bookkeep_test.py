@@ -25,6 +25,7 @@ import bookkeep  # noqa: E402
 import ghsource  # noqa: E402
 import clerk as clerk_mod  # noqa: E402
 import iolive  # noqa: E402
+import store  # noqa: E402
 import teamlib  # noqa: E402
 
 NOW = 1796982500
@@ -178,7 +179,7 @@ class FakeTransport:
         self.comments.append(body)
         return 201, {}
 
-    def put_contents(self, repo, path, content, message, sha=None):
+    def put_contents(self, repo, path, content, message, sha=None, branch=None):
         return 200, {}
 
 
@@ -193,7 +194,7 @@ class IolivePatchBodyTest(unittest.TestCase):
         # 快照后人工改了叙事句：重读再拼只更新指针，不覆盖人话
         t = FakeTransport({("by940528-sudo/muse-ops", 83):
                            "> 人工新叙事 ｜ 板行 100\n\n正文\n"})
-        w = iolive.BoardWriter(t)
+        w = iolive.ActionApplier(store.Store(t))
         res = w.apply([self._action()], [], {}, NOW)
         self.assertEqual(res["patched"], [83])
         self.assertIn("> 人工新叙事 ｜ 板行 692",
@@ -202,7 +203,7 @@ class IolivePatchBodyTest(unittest.TestCase):
     def test_already_correct_skips_and_get_failure_speaks(self):
         t = FakeTransport({("by940528-sudo/muse-ops", 83):
                            "> 在办 ｜ 板行 692\n"})
-        w = iolive.BoardWriter(t)
+        w = iolive.ActionApplier(store.Store(t))
         res = w.apply([self._action()], [], {}, NOW)
         self.assertEqual(res["patch_skipped"], [83])
         t.fail_get = True
@@ -211,7 +212,7 @@ class IolivePatchBodyTest(unittest.TestCase):
 
     def test_ledger_comment_idempotent(self):
         t = FakeTransport({})
-        w = iolive.BoardWriter(t)
+        w = iolive.ActionApplier(store.Store(t))
         act = {"kind": "rounds-ledger", "text": "x", "writes": 1,
                "draft": None,
                "comment": {"repo": "muse-ops", "number": 83,
@@ -270,7 +271,7 @@ class ReworkB1StatusBlockTest(unittest.TestCase):
         self.assertIn("跳过", act["text"])
         # iolive 重读后认不准 -> failed 出声（带仓名），不 PATCH
         t = FakeTransport({("by940528-sudo/muse-ops", 83): body})
-        res = iolive.BoardWriter(t).apply(
+        res = iolive.ActionApplier(store.Store(t)).apply(
             [{"kind": "status-block", "text": "x", "writes": 1,
               "draft": None,
               "patch_body": {"repo": "muse-ops", "number": 83,
@@ -342,7 +343,7 @@ class ReworkB2IdempotentTest(unittest.TestCase):
         self.assertEqual([a["kind"] for a in kept],
                          [a["kind"] for a in actions])
         t = FakeTransport({})
-        res = iolive.BoardWriter(t).apply(kept, rows, {}, NOW)
+        res = iolive.ActionApplier(store.Store(t)).apply(kept, rows, {}, NOW)
         self.assertNotIn("dropped", res)
         self.assertEqual(res["failed"], [])
         # 整组都落了：账评论＋耗尽池行
@@ -463,10 +464,10 @@ class ReworkB5ScanTest(unittest.TestCase):
 class ReworkSuggestionsTest(unittest.TestCase):
     """S1 影子按仓分文件；S2 PR 开出不预估行号指针。"""
 
-    def test_local_transport_shadow_per_repo(self):
+    def test_fake_backend_shadow_per_repo(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
-            t = iolive.LocalTransport(d)
+            t = store.FakeBackend(d)
             t.post_comment("by940528-sudo/muse-ops", 83, "ops 账")
             t.post_comment("by940528-sudo/muse-pings", 83, "pings 账")
             self.assertEqual(
