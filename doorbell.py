@@ -269,12 +269,14 @@ def quota_report(now, transport=None):
             pct, reset = teamlib.parse_subscription_status(r.stdout, now)
     except Exception:
         pass
+    # 成员机零 REST 读（ops#651）：quota_rem 不再查 /rate_limit，
+    # 只用本进程写响应头捎带的 remaining，无则 unknown。
     if transport is None:
         import team_transport as transport  # noqa: F811 写传输正本
     try:
-        status, data = transport.call_root("GET", "rate_limit")
-        if status == 200 and isinstance(data, dict):
-            rem = str(int(data["resources"]["core"]["remaining"]))
+        got = transport.last_response_remaining()
+        if got is not None:
+            rem = str(int(got))
     except Exception:
         pass
     return {"used_pct": pct or "unknown",

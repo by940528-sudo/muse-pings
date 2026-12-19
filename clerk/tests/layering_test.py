@@ -24,8 +24,8 @@ LAYER = {
     "flags": 0,  # 开关登记入口（ops#645），无上行依赖
     "store": 0,
     # 1 事实层：板面/world/GitHub 事实的唯一读法
-    "ghread": 1, "connector_gh": 1, "connector_tripwire": 1,
-    "worldio": 1, "boardhist": 1,
+    "ghread": 1, "localfacts": 1, "connector_gh": 1,
+    "connector_tripwire": 1, "worldio": 1, "boardhist": 1,
     "boardsnap": 1, "ghsource": 1, "bookkeep": 1, "facts": 1,
     "xrepos": 1,
     # 2 判据层：判据单点
