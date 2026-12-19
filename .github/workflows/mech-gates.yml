@@ -1,19 +1,20 @@
-# 机械门禁（by940528-sudo/muse-ops#643、#645）：board schema lint
-# （列数/枚举/文件名＝id，仓根散落行文件一并红）＋体量门
-# （函数 ≤120 行、文件 ≤1000 行，存量灰名单只许缩不许增）。
+# 机械门禁：board schema lint（列数/枚举/文件名＝id，仓根散落
+# 行文件一并红）＋体量门（函数 ≤120 行、文件 ≤1000 行，存量
+# 灰名单只许缩不许增）＋注释出处门（注释/docstring 不写单号/
+# 板行号，存量灰名单只许缩）＋规则注册表覆盖断言。
 # board/** 提交与代码改动时跑；灰名单另与 base 基线比对，
 # 抬高基线/新增条目红。口径与范围见 gates/mech_gates.py 头。
 name: mech-gates
 
 on:
   pull_request:
-    paths: ["board/**", "*.py", "clerk/*.py", "gates/**", "team",
-            "rules/*.py", "reconciler/*.py",
+    paths: ["board/**", "*.py", "clerk/*.py", "rules/*.py",
+            "reconciler/*.py", "gh/*.py", "gates/**", "team",
             ".github/scripts/*.py", ".github/workflows/*.yml"]
   push:
     branches: [main]
-    paths: ["board/**", "*.py", "clerk/*.py", "gates/**", "team",
-            "rules/*.py", "reconciler/*.py",
+    paths: ["board/**", "*.py", "clerk/*.py", "rules/*.py",
+            "reconciler/*.py", "gh/*.py", "gates/**", "team",
             ".github/scripts/*.py", ".github/workflows/*.yml"]
 
 permissions:
@@ -26,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: board schema lint + 体量门
+      - name: board schema lint + 体量门 + 注释出处门
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -35,7 +36,12 @@ jobs:
             git show "$BASE_SHA:gates/size_baseline.json" > /tmp/base_baseline.json
             args="--base-baseline /tmp/base_baseline.json"
           fi
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:gates/comment_baseline.json" 2>/dev/null; then
+            git show "$BASE_SHA:gates/comment_baseline.json" > /tmp/base_comment_baseline.json
+            args="$args --base-comment-baseline /tmp/base_comment_baseline.json"
+          fi
           python3 gates/mech_gates.py $args
           python3 clerk/tests/mech_gates_test.py
+          python3 clerk/tests/rule_registry_test.py
           python3 flags.py --check
           python3 clerk/tests/flags_test.py
