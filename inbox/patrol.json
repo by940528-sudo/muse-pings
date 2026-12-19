@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797694484,
- "generated_jst": "2026-12-20 00:34",
+ "generated_at": 1797694531,
+ "generated_jst": "2026-12-20 00:35",
  "wake": true,
  "reasons": [
-  "卡住 5 项（blocker_idle×2、closed_issue_open_rows×1、progress_stalled×1、ready_unclaimed×1）"
+  "卡住 4 项（blocker_idle×2、progress_stalled×1、ready_unclaimed×1）"
  ],
- "hash": "6d60168d7bb4f0e9",
- "count": 5,
+ "hash": "792c2006f2b117f5",
+ "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
@@ -27,7 +27,7 @@
    "category": "blocker_idle",
    "row_id": 4939,
    "owner": "bai11",
-   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 135 分钟，#4902 自 updated 起静默 118 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 136 分钟，#4902 自 updated 起静默 118 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797686380,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -39,7 +39,7 @@
    "category": "blocker_idle",
    "row_id": 4999,
    "owner": "bai11",
-   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 119 分钟，#4902 自 updated 起静默 118 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 120 分钟，#4902 自 updated 起静默 118 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797687329,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -55,21 +55,6 @@
    "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai11）",
    "since": 1797682493,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "closed_issue_open_rows",
-   "row_id": 5102,
-   "row_ids": [
-    5102,
-    5103
-   ],
-   "owner": "pool",
-   "ref": "ops#310",
-   "entity_title": "[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单与 Phase 4 验收收口",
-   "closed_at": null,
-   "waiting_on": "ops#310 已 closed 但名下仍有 2 行 open（#5102、#5103）「[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单」",
-   "since": null,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "expected_waiting": [],
@@ -78,14 +63,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 15.8
+  "elapsed_sec": 13.5
  },
  "error": null,
  "rest": {
-  "delta": 5,
-  "used_before": 445,
-  "used_after": 450,
-  "remaining_after": 4550,
+  "delta": 1,
+  "used_before": 463,
+  "used_after": 464,
+  "remaining_after": 4536,
   "reset": 1797696424
  },
  "whole_skip": {
