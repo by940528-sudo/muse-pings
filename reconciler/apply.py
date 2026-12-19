@@ -86,6 +86,11 @@ def grade_round(result):
     return 1 if auth >= 2 else 0
 
 
+class _ExpectMismatch(Exception):
+    """update.expect fencing 不符（规划后行已被并发换手）：
+    跳过该动作不 clobber，下轮电平重规划自愈（ops#655）。"""
+
+
 # ---------- M1：issue 侧真动作（关单／评论）与评论幂等 ----------
 
 def full_repo(repo):
@@ -751,7 +756,16 @@ class ActionApplier:
             row["id"], (row["state"], row.get("meta")))
 
         def _apply_upd(r, _set=upd_set, _draft=a.get("draft"),
-                       _bs=base_state, _bm=base_meta):
+                       _bs=base_state, _bm=base_meta,
+                       _expect=upd.get("expect") or {},
+                       _keep_updated=bool(upd.get("keep_updated"))):
+            # fencing（ops#655）：规划快照的 gen/owner/state 与
+            # 落盘时现行行不符＝并发已换手/终结，整动作跳过，
+            # 不许绝对值 set 覆盖新一手（回收改派/送池同理）。
+            for _k, _v in _expect.items():
+                if r.get(_k) != _v:
+                    raise _ExpectMismatch(
+                        f"#{r['id']} {_k} expect={_v} 现行={r.get(_k)}")
             # 元数据更新不得复活已 done 行（板行 3335，整类
             # 同窗写）：现行行已 done 而规划快照未 done
             # （并发 done 先落，或同批前一动作刚置 done）
@@ -778,12 +792,17 @@ class ActionApplier:
                     _bm, _set["meta"], r.get("meta"))
             if _draft:
                 r["meta"] = _note_meta(r.get("meta"), _draft)
-            r["updated"] = ctx.now
+            if not _keep_updated:
+                r["updated"] = ctx.now
 
         sha = ctx.shas.get(f"{self.board_dir_name}/{row['id']}.tsv")
-        status, final = self._write_existing(
-            row, _apply_upd, sha,
-            f"{COMMIT_PREFIX} update #{row['id']}")
+        try:
+            status, final = self._write_existing(
+                row, _apply_upd, sha,
+                f"{COMMIT_PREFIX} update #{row['id']}")
+        except _ExpectMismatch as e:
+            ctx.skipped_dup.append(f"expect-mismatch:{e}")
+            return
         if final is not None:
             row.clear()
             row.update(final)

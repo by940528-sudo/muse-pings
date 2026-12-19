@@ -77,16 +77,12 @@ class LocalFactsApiTest(unittest.TestCase):
         self.assertEqual(pr["checks"][0]["name"], "mech-gates")
         self.assertEqual(pr["mergeable_state"], "clean")
 
-    def test_ref_status_and_branch_local(self):
+    def test_ref_status_local(self):
+        # branch_pushed_at 已随 reap 迁出 ghread（ops#655），
+        # 本件只钉 ref_status 本地读
         st = ghread.ref_status(self.lf.api, "ops#651")
         self.assertEqual(st["state"], "open")
         self.assertFalse(st["is_pr"])
-        epoch, known = ghread.branch_pushed_at(
-            self.lf.api, "bai12/4688-evidence-anchor", ref="pings#264")
-        self.assertTrue(known)
-        self.assertIsNotNone(epoch)
-        epoch, known = ghread.branch_pushed_at(self.lf.api, "no/such")
-        self.assertEqual((epoch, known), (None, True))
 
     def test_missing_entity_404_not_pr(self):
         pr = ghread.pr_review_facts(self.lf.api, "pings#999", [])

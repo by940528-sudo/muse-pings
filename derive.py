@@ -41,9 +41,10 @@ import re
 from urllib.parse import unquote
 from datetime import datetime, timezone
 
-import teamlib  # noqa: E402 租约/degraded 判据唯一正本（纯函数，无 IO）
+import teamlib  # noqa: E402 degraded 判据唯一正本（纯函数，无 IO）
 from facts import MERGE_AUDIT_EPOCH, parse_time  # noqa: E402,F401 事实层单点（R2）
 from rules.close import close_rule, contract_version  # noqa: E402,F401 关单单函数（ops#639）
+from rules.lease import lease_verdict  # noqa: E402 租约单函数（ops#655）
 from rules.reviewhold import suspended_review_signal  # noqa: E402,F401 挂起续审判据单点（板行 4767）
 
 
@@ -1731,13 +1732,12 @@ def _candidates(fx, board, contracts, heartbeats, now,
             _reason = ""
         susp = {"suspended": bool(_reason),
                 "suspend_reason": _reason}
-        # 板行 decide 行（3D）：派生面与 team claim/reap 同口径——
+        # 板行 decide 行（3D）：派生面与 team claim/回收同口径——
         # 池行进池当事人排除（teamlib.row_parties 唯一判据）、
         # 已认领撤池定向裁决者（双认领只一裁的派生面，落盘
         # CAS 在 team claim）；前置未满足/hold 挂起
         # 不进池建议（team claim 对 blocked 行硬拒，同口径）。
-        # 到期默认执行归 team reap（meta defaulted 留痕），
-        # derive 只呈现不重复出动作。
+        # 到期默认执行归 reconciler 回收动作（meta defaulted 留痕），derive 只呈现不重复出动作。
         if r.get("kind") == "decide":
             parties = teamlib.row_parties(r)
             meta_r = _row_meta(r)
@@ -1848,7 +1848,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
         elif state in ("doing", "claimed") and r.get("owner") \
                 and r.get("owner") != "pool":
             pushed, known = _branch_fact(fx, r)
-            verdict = teamlib.lease_verdict(
+            verdict = lease_verdict(
                 r, now, branch_pushed_at=pushed,
                 branch_fact_known=known)
             if verdict["unknown"]:
@@ -2008,7 +2008,7 @@ def _heartbeat_gone(heartbeats, member, now):
 def _branch_fact(fx, row):
     """行声明分支 -> (最新推送 epoch|None, 事实是否确知)。事实面有
     该分支条目即确知（同名跨仓取最新推送，保守续期）；无条目＝
-    unknown，交 teamlib.lease_verdict 不误判。"""
+    unknown，交 rules.lease.lease_verdict 不误判。"""
     branch = row.get("branch")
     if not branch:
         return None, True
@@ -2212,7 +2212,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
         ref = f"{c.get('repo')}#{c.get('number')}"
         issue = fx.issue(ref)
         # 板行决断行接管/已裁/已默认生效时不重复执行默认（3D）：
-        # 接管后默认归板行载体（team reap），已裁/已生效不重演。
+        # 接管后默认归板行载体（reconciler 回收动作），已裁/已生效不重演。
         if decide.get("default") and due is not None and now >= due \
                 and (c.get("decider") or "pool") == "pool" \
                 and issue is not None and issue.get("state") != "closed" \

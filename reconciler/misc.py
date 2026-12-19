@@ -30,7 +30,7 @@ from .common import (  # noqa: E402
     needs_human, noop, status_block_action,
 )
 from .hygiene import (  # noqa: E402
-    reconcile_aging, reconcile_archive, reconcile_lease_expired, reconcile_silence, reconcile_transfer_cleanup,
+    reconcile_aging, reconcile_archive, reconcile_reap, reconcile_silence, reconcile_transfer_cleanup,
 )
 from .review import reconcile_decide_default  # noqa: E402
 from .xrepo import (  # noqa: E402
@@ -38,9 +38,39 @@ from .xrepo import (  # noqa: E402
 )
 
 
+def _contract_deciders(ev):
+    """文员快照面合同 decider 表 -> ({规范 ref: decider}, 快照缺失仓集)。
+
+    decide 板行到期默认的合同回退判读（原 team reap 现查合同，
+    ops#655 迁 Actions 后改读同轮 xrepo 快照，零新增 REST）：
+    各仓 open_issues 解析合同 decider（只认合法 bai 代号，
+    pool/user 记 ""）；仓快照 error/缺失进错误集，回收动作对
+    该仓 decide 行 fail-safe 不翻转默认。快照整体缺失返回
+    (None, 空集) 表示事实面未取到。"""
+    snap = (ev or {}).get("xrepo")
+    if not snap:
+        return None, set()
+    import inbox as _inbox
+    import re as _re
+    out, err_repos = {}, set()
+    for repo_short, data in snap.items():
+        repo = f"{xrepos.OWNER}/{repo_short}"
+        if not data or data.get("error") \
+                or not isinstance(data.get("open_issues"), list):
+            err_repos.add(repo)
+            continue
+        issues = [dict(it, repo=repo, state="open")
+                  for it in data["open_issues"]]
+        for c in _inbox.parse_contracts(issues):
+            d = c.get("decider") or ""
+            out[teamlib.normalize_ref(
+                f"{repo}#{c.get('number')}")] = (
+                d if _re.fullmatch(teamlib.MEMBER_SHAPE, d) else "")
+    return out, err_repos
+
 
 def reconcile_scan(ev, rows, now, stamps):
-    """定时扫描（每 30 分钟轮询）：斜杠命令扫描 -> 归档 -> 租约回收
+    """定时扫描（每 30 分钟轮询）：斜杠命令扫描 -> 归档 -> 板行回收（reconcile_reap 唯一执行动作，ops#655）
     -> 老化 -> 静默检出 -> 跨仓对账（M7）-> 状态块维护（M11，含
     板况刷新）-> 轻单抽查判定 -> 复盘计数校验 -> transfer 过期清理
     （ops#87）-> 关单单函数（close_when A 级/B 级提议/板行全终结
@@ -49,8 +79,13 @@ def reconcile_scan(ev, rows, now, stamps):
     actions = []
     actions += reconcile_slash_scan(ev, rows, now, stamps)
     actions += reconcile_archive(rows, now)
-    actions += reconcile_lease_expired(
-        rows, now, branch_pushed=_branch_pushed_from_xrepo(ev))
+    _deciders, _decider_err_repos = _contract_deciders(ev)
+    actions += reconcile_reap(
+        rows, now, stamps=stamps,
+        branch_pushed=_branch_pushed_from_xrepo(ev),
+        archived_ids=ev.get("archived_ids") or (),
+        contract_deciders=_deciders,
+        contract_error_repos=_decider_err_repos)
     actions += reconcile_aging(rows, now, stamps)
     actions += reconcile_silence(rows, now, stamps)
     actions += reconcile_xrepo(ev, rows, now, stamps)

@@ -57,7 +57,6 @@ STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
 # 显式优先。旧硬编码默认路径删除（指向过期克隆、help 都被拦）。
 CLONE = (flags.get("TEAM_CLONE") or flags.get("TEAM_EXEC_ORIGIN")
          or os.path.dirname(os.path.abspath(__file__)))
-T1 = int(flags.get("TEAM_T1_SEC"))  # 回收阈值 1 小时（teamlib.T1_SEC）
 LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next 周期恒 15 分钟（bai0 45）、戳过期 1 小时（bai0 2 小时），1 小时覆盖至少一轮提醒不误伤在办
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
@@ -263,31 +262,6 @@ def read_state():
     return (state["rows"], state["stamps"], state["shas"],
             state["stamp_meta"])
 
-
-def fresh_stamps_snapshot():
-    """改派前二次读戳（ops#203 ①）：重新 fetch，只读 stamps 孤儿分支，
-    返回 {代号: epoch}。fetch 失败／分支读不到返回 None——reap 据此
-    判「无法断言 owner 戳仍过期」，只 nudge 不改派（fail-safe 向不误伤）。
-    read_state 的快照在 commit 起点取一次，改派决定与落盘之间不复核；
-    2026-12-12 实测事故正是快照里的戳比分支实况旧了 1 小时以上
-    （owner 戳已恢复 45 秒仍被改派 23 行），故改派前必须以本函数
-    的最新读数为准，不许只凭快照判过期。"""
-    try:
-        git(*teamlib.fetch_args(STAMPS_BRANCH))
-    except Exception:
-        return None
-    _st = git("ls-tree", "-r", "origin/stamps", check=False)
-    if _st.returncode != 0 or not _st.stdout.strip():
-        return None
-    out = {}
-    for line in _st.stdout.splitlines():
-        _meta, _p = line.split("\t", 1)
-        if _p.startswith("stamps/") and _p.endswith(".txt"):
-            ts, _m = stamp_epoch_meta(
-                git("show", f"origin/stamps:{_p}", check=False).stdout)
-            if ts:
-                out[_p[len("stamps/"):-len(".txt")]] = ts
-    return out
 
 
 # ---------- 写通道：store 单点（终稿第 8 条，ops#647） ----------
@@ -600,11 +574,24 @@ def collect_section(rows, me, t, by_id=None):
     return out
 
 
+def row_blocked(r, by_id=None):
+    """行是否真被卡（只读判读）：blocked_by 非空且未全解。
+    解阻清板写动作只在 Actions 回收扫描（ops#655），成员侧
+    呈现/认领按 teamlib.blocked_resolved 判读，已全解行不
+    因清板未到而误报被卡/拒认领。by_id 缺失时按原始面判。"""
+    if not r.get("blocked_by"):
+        return False
+    if by_id is None:
+        return True
+    return not teamlib.blocked_resolved(
+        r["blocked_by"], by_id, ARCHIVED_IDS)
+
+
 def row_note(r, by_id=None):
     """行尾注意点（机械判据，零学习成本：注意点在使用点由工具灌入）：
     无注意点返回空串；有则返回「｜注意：…」。"""
     notes = []
-    if r["blocked_by"]:
+    if row_blocked(r, by_id):
         notes.append(f"卡在 {blockers_text(r, by_id)}：先解阻塞或按登记的"
                      f"到期动作推进，不要静默等")
     if r["gen"] and r["gen"] >= 2:
@@ -643,7 +630,7 @@ _CONTRACT_DECIDER_CACHE = {}  # ref -> (decider, err)：同进程复用
 
 def contract_decider_for_ref(ref):
     """ref 单机读合同 decider（板行 3502）：无 meta decider 的
-    decide 行 claim/呈现/reap 回退判据，与 derive 呈现同源
+    decide 行 claim/呈现/回收回退判据，与 derive 呈现同源
     （inbox.parse_contract 解析机读头，只认开放单、合法
     bai 代号；pool/user 返回 ""）。返回 (decider, err)：err 非空
     ＝事实取不到，调用方按面 fail-closed/不翻转，不许当池行放行。
@@ -1262,360 +1249,6 @@ def begin(me):
                                   "reset_at": reset}})
     return t
 
-# ---------- 回收（确定性规则，设计三条） ----------
-
-def stamp_stale(stamps, who, t):
-    s = stamps.get(who)
-    return s is None or (t - s) > teamlib.stamp_ttl_sec(STAMP_META.get(who), t, member=who)
-
-
-def pick_new_owner(rows, stamps, exclude, t):
-    """存活戳新鲜者中选最闲的；并列看戳更新鲜、再按代号序。全员过期返回 None。"""
-    cands = [c for c, s in stamps.items()
-             if c not in (exclude, "pool")
-             and (t - s) <= teamlib.stamp_ttl_sec(STAMP_META.get(c), t, member=c)]
-    if not cands:
-        return None
-
-    cands.sort(key=lambda c: (teamlib.load_count(rows, c), t - stamps[c], c))
-    return cands[0]
-
-
-def _branch_fact_lookup():
-    """生产分支事实查询（ops#309）：只查已过期行声明的分支、按分支
-    缓存，经 ghread.branch_pushed_at 按 ref 仓->muse-pings->
-    muse-ops 查；读失败记 unknown 不误判。"""
-    cache = {}
-
-    def lookup(r):
-        branch = r.get("branch") or ""
-        if branch not in cache:
-            try:
-                import ghread
-                cache[branch] = ghread.branch_pushed_at(
-                    localfacts.api, branch, ref=r.get("ref") or "")
-            except Exception:
-                cache[branch] = (None, False)
-        return cache[branch]
-
-    return lookup
-
-
-def reap(rows, stamps, t, restamp=None, branch_fact=None,
-         stale_auto=None):
-    """就地执行回收，返回 (变更说明列表, 被改动的行 id 集合)。规则：
-    0) blocked_by 全为行号且全部 done → 清空 blocked_by（自动 ready）。
-       含自由文本（如 bai0）的门控永不自动解除。
-    1) ready（无阻塞）超 T1 未动且 owner 戳过期 → 改派给新鲜且最闲者，gen+1。
-       防误伤（ops#203，2026-12-12 数学链 23 行被误改派事故）：
-       ① 改派前二次读戳断言：restamp（生产传 fresh_stamps_snapshot）
-          给出最新戳视图后，只有 owner 戳在最新视图里仍过期才改派；
-          戳已恢复／二次读失败／最新视图无该 owner → 只 nudge 不改派。
-          restamp=None（旧调用／单测纯函数路径）不启用本断言。
-       ② 同 ref 自派链推进中（owner 名下同 ref 有 doing 行，或近 T1
-          内有同 ref 行 done）→ 只 nudge，不改派、不退 pool：批量自派
-          串行执行的链，后段行必然排队老化，老化不等于 owner 弃活。
-    2) doing 租约过期 → 回 ready（owner 不变，gen+1），只是重新提醒 owner，不换人。
-       例外（ops#121）：带派单标记（meta dispatched）且标记未满 DISPATCH_CAP
-       （6 小时）的 doing 行不回收——子 agent 长施工靠标记保行、父轮不阻塞
-       等待；标记超限照常回收并清标记，防行永生。
-    owner 戳新鲜的一律不碰（防 ping-pong）；pool 行不回收。
-    owner=bai0 的 ready 指名行豁免回收：bai0 不常落戳，其 dev→main
-    直审等指名行戳过期不改派、超 SLA 不 nudge 也不退 pool（板行 623）。
-    doing 租约过期回 ready（owner 不变）对 bai0 同样适用，不豁免。
-    护栏（v4）：owner 在 stamps 里根本没有条目＝从未落戳＝未迁移上新系统，
-    其行永不回收（哪怕时间条件满足），只计入跳过数并在输出里打印
-    「跳过未迁移 owner 行 N」。已迁移者的戳文件在首次 next 时即落盘，
-    故「无条目」与「戳过期」是两回事，不许混判。
-    """
-    changes, changed = [], set()
-    by_id = {r["id"]: r for r in rows}
-
-    def chain_active(owner, ref, self_id):
-        """同 ref 自派链是否在推进（ops#203 ②）：owner 名下同 ref 行
-        有 doing（正在办兄弟行），或有 done 且 updated 在近 T1 内
-        （刚办完兄弟行——板上无 claim/done 事件列，以 doing 状态与
-        done 行的 updated 近似事件流；ready 兄弟行的 updated 会被
-        nudge 刷新，不作信号，防自证）。ref 为空永假。"""
-        if not ref:
-            return False
-        for r2 in rows:
-            if (r2["id"] == self_id or r2["owner"] != owner
-                    or r2["ref"] != ref):
-                continue
-            if r2["state"] == "doing":
-                return True
-            if r2["state"] == "done" and (t - r2["updated"]) <= T1:
-                return True
-        return False
-
-    def guard_nudge(r, why):
-        """防误伤路径的只催不改派：写 meta sla_nudged 并刷新 updated
-        （与 SLA nudge 同记账），近 T1 内已 nudge 过则静默跳过、
-        不重复写。返回是否写了行。"""
-        meta_r = teamlib.parse_meta(r.get("meta", ""))
-        nudged = meta_r.get("sla_nudged", "")
-        if nudged.isdigit() and (t - int(nudged)) < T1:
-            return False
-        meta_r["sla_nudged"] = str(t)
-        r["meta"] = teamlib.fmt_meta(meta_r)
-        r["updated"] = t
-        changed.add(r["id"])
-        changes.append(f"#{r['id']} {why} → 只 nudge 不改派（ops#203）")
-        return True
-
-    _fresh_box = [False, None]  # (已取, 最新戳视图)——一轮最多二次读一次
-
-    def fresh_stamps():
-        if not _fresh_box[0]:
-            _fresh_box[0] = True
-            try:
-                _fresh_box[1] = restamp()
-            except Exception:
-                _fresh_box[1] = None
-        return _fresh_box[1]
-
-    # M5：被取代行终结兜底——正常路径 add --supersedes 同动作已置 done；
-    # 若板上出现未终结的 superseded_by 行（旧工具／手工残留），此处终结，
-    # 保证死行不被 SLA 催办、不改派、不回弹 pool。
-    for r in rows:
-        by = teamlib.superseded_by_id(r)
-        if by is not None and r["state"] != "done":
-            r["state"], r["lease_until"], r["holder"] = "done", 0, ""
-            r["gen"] += 1
-            r["updated"] = t
-            changed.add(r["id"])
-            changes.append(f"#{r['id']} 已被 #{by} 取代 → 终结（done，gen {r['gen']-1}→{r['gen']}），不再催办／回弹")
-    for r in rows:
-        if teamlib.blocked_resolved(r["blocked_by"], by_id, ARCHIVED_IDS):
-            r["blocked_by"] = []
-            boardactivity.stamp_unblocked(r, t)  # 解除落痕 ops#650
-            r["updated"] = t
-            changed.add(r["id"])
-            changes.append(f"#{r['id']} 阻塞解除 → ready")
-    skipped = 0
-    for r in rows:
-        if teamlib.is_held(r):
-            continue  # /hold 暂停（ops#302）：不改派、不回收租约，/ready 或 claim 恢复
-        if (r["state"] == "ready" and not r["blocked_by"]
-                and r["owner"] not in ("pool", "bai0")
-                and not teamlib.is_check_row(r)):  # M8：验收行不改派
-            if (t - r["updated"]) > T1:
-                if r["owner"] not in stamps:
-                    skipped += 1  # 护栏：未迁移 owner（从未落戳），永不回收
-                elif stamp_stale(stamps, r["owner"], t):
-                    if chain_active(r["owner"], r["ref"], r["id"]):
-                        # ops#203 ②：链在推进，后段行排队老化不是弃活
-                        guard_nudge(
-                            r, f"ready 超 T1 且 {r['owner']} 戳过期，"
-                            f"但同 ref（{r['ref']}）自派链在推进")
-                        continue
-                    eff_stamps = stamps
-                    if restamp is not None:
-                        # ops#203 ①：改派前二次读戳断言——快照可能旧于
-                        # stamps 分支实况（实测事故：快照戳龄 >1h、
-                        # 实况戳龄 45 秒），断言不成立绝不改派。
-                        fresh = fresh_stamps()
-                        if fresh is None or r["owner"] not in fresh:
-                            guard_nudge(
-                                r, f"ready 超 T1 且 {r['owner']} 快照戳过期，"
-                                f"但改派前二次读戳未取得该 owner 最新戳"
-                                f"（读失败或无条目），无法断言仍过期")
-                            continue
-                        if not stamp_stale(fresh, r["owner"], t):
-                            guard_nudge(
-                                r, f"ready 超 T1 且 {r['owner']} 快照戳过期，"
-                                f"但改派前二次读戳显示已恢复"
-                                f"（戳龄 {max(0, (t - fresh[r['owner']]) // 60)} 分钟）")
-                            continue
-                        eff_stamps = fresh
-                    new = pick_new_owner(rows, eff_stamps, r["owner"], t)
-                    if new:
-                        changes.append(f"#{r['id']} ready 超 T1 且 {r['owner']} 戳过期 → 改派 {new}（gen {r['gen']}→{r['gen']+1}）")
-                        r["owner"] = new
-                        r["gen"] += 1
-                        r["updated"] = t
-                        r["holder"] = ""
-                        changed.add(r["id"])
-        elif r["state"] == "doing" and r["lease_until"] and r["lease_until"] < t:
-            if r["owner"] not in stamps:
-                if r["owner"] != "pool":
-                    skipped += 1  # 护栏同上
-            else:
-                # 租约判读唯一正本 teamlib.lease_verdict（ops#309）：
-                # 分支推送续期中零写保行并出声；派单标记 6 小时内
-                # 保行；分支事实 unknown 只回 ready owner 不变；
-                # 双条件 stale 送回 pool＋returned_from 留痕
-                # （定版默认开，TEAM_STALE_LEASE_AUTO 仅紧急
-                # override，by940528-sudo/muse-ops#638）。
-                pushed, known = (None, False)
-                # 板行 3270：派单保护期内 lease_verdict 不看分支事实
-                # （子 agent 长施工保行），原每轮每成员仍打至多 3 次
-                # GET branches 查它（分桶 4.69/戳）；保护期内跳过，
-                # 判读结果逐字不变。held 行上方已 continue。
-                _dts = teamlib.dispatched_ts(r)
-                _protected = bool(_dts and t - _dts
-                                  < teamlib.DISPATCH_PROTECT_SEC)
-                if ((r.get("branch") or "") and branch_fact is not None
-                        and not _protected):
-                    pushed, known = branch_fact(r)
-                verdict = teamlib.lease_verdict(
-                    r, t, branch_pushed_at=pushed,
-                    branch_fact_known=known)
-                if not verdict["stale"] and not verdict["unknown"]:
-                    if "推送续期" in verdict["reason"]:
-                        changes.append(
-                            f"#{r['id']} doing 租约已过但分支推送续期中"
-                            f"（有效租约至 {verdict['effective_until']}），"
-                            "零写保行")
-                    continue
-                auto = (teamlib.stale_lease_auto_from_env("TEAM", t)
-                        if stale_auto is None else stale_auto)
-                _meta = teamlib.parse_meta(r.get("meta") or "")
-                _meta.pop("dispatched", None)
-                # 派单结束（回收）：进度指针属原 owner 本机，
-                # 同清防新一手误判停滞（ops#594）。
-                teamlib.clear_progress_meta(_meta)
-                if verdict["stale"] and auto:
-                    changes.append(f"#{r['id']} stale-lease（租约过期且分支无新推送）→ 送回 pool（原 owner {r['owner']}，gen {r['gen']}→{r['gen']+1}，meta returned_from 留痕）")
-                    _meta.update({"returned_from": r["owner"],
-                                  "returned_at": str(t),
-                                  "stale_lease": "returned"})
-                    r["owner"] = "pool"
-                else:
-                    why = ("自动送池被 env override 关闭"
-                           if verdict["stale"]
-                           else "分支事实 unknown 不送池")
-                    changes.append(f"#{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{r['gen']+1}；{why}）")
-                r["state"] = "ready"
-                r["lease_until"] = 0
-                r["gen"] += 1
-                r["updated"] = t
-                r["holder"] = ""
-                r["meta"] = teamlib.fmt_meta(_meta)
-                changed.add(r["id"])
-    # decide 到期默认（by940528-sudo/muse-ops#348）：pool ready decide 行
-    # due 到期无人认领、带 meta.default 且非 no_default -> 工具机械执行
-    # 默认裁定（置 done、gen+1、meta 留痕）；无默认/--no-default（bai0
-    # 专属与无先例首例）不翻转，只标 due_alerted 一次升级提示、行留池。
-    # 已认领 doing 不触发（租约过期回池后才适用，上面回收段已处理）。
-    for r in rows:
-        if (r.get("kind") != "decide" or r["state"] != "ready"
-                or r["owner"] != "pool" or not r.get("due")
-                or int(r["due"]) > t):
-            continue
-        meta_r = teamlib.parse_meta(r.get("meta") or "")
-        if meta_r.get("defaulted") == "1":
-            continue
-        default = meta_r.get("default", "")
-        _decider = teamlib.row_decider(r)
-        _contract_err = None
-        if not _decider:
-            # 无标识存量行回退合同 decider（板行 3502）：专属行
-            # 不走到期默认；核查失败同样不翻转（fail-safe，下轮
-            # reap 重核），不许凭事实缺失把专属裁定默认掉。
-            _decider, _contract_err = contract_decider_for_ref(
-                r.get("ref"))
-            if _decider:
-                meta_r["decider"] = _decider  # 物化标识自愈
-                meta_r["no_default"] = "1"
-                # 物化即持久化（板行 3513 返工）：due_alerted 已置
-                # 的行不再进下方写回分支，物化若不入 changed 就
-                # 丢盘、每轮 reap 重复现查合同（pings#173 必改 3）
-                r["meta"] = teamlib.fmt_meta(meta_r)
-                changed.add(r["id"])
-        if (default and meta_r.get("no_default") != "1" and not _decider
-                and not _contract_err):
-            r["state"], r["lease_until"], r["holder"] = "done", 0, ""
-            r["gen"] += 1
-            r["updated"] = t
-            meta_r["defaulted"] = "1"
-            meta_r["defaulted_at"] = str(t)
-            meta_r["default_actor"] = "tool"
-            r["meta"] = teamlib.fmt_meta(meta_r)
-            changed.add(r["id"])
-            changes.append(
-                f"#{r['id']} decide 到期无人认领 -> 默认裁定机械生效"
-                f"「{default}」（done，gen {r['gen']-1}→{r['gen']}，"
-                f"meta defaulted 留痕）")
-        elif meta_r.get("due_alerted") != "1":
-            meta_r["due_alerted"] = "1"
-            r["meta"] = teamlib.fmt_meta(meta_r)
-            changed.add(r["id"])
-            why = (f"decider={_decider} 专属裁定不走默认"
-                   if _decider else
-                   f"{_contract_err}，不凭缺失翻转默认"
-                   if _contract_err else
-                   "声明 --no-default（bai0 专属/无先例首例）"
-                   if meta_r.get("no_default") == "1" else "未带默认裁定")
-            changes.append(
-                f"⚠ decide 行 #{r['id']} 已到期且{why} -> 不走默认，"
-                + (f"等 decider {_decider} 本人认领裁决" if _decider
-                   else "行留池等非当事人认领裁决"))
-    # ready 行 SLA（评审 §3-3）：owner 戳新鲜但行龄 >2×T1 未接 -> 先
-    # nudge（meta 记 sla_nudged 时刻，状态单同步点名）；nudge 后再满
-    # 2×T1 仍无动作 -> 退回 pool（gen+1）。戳过期者走上面的改派规则。
-    # M8：验收类行超时升级提醒——ready 超 2×T1 未办不 nudge 退 pool
-    # （验收是专属职责，回弹是范畴错误），改 meta 记 check_escalated
-    # 并在变更／next 点名；每再满 2×T1 重升级一次。不动 updated，
-    # 行龄继续累计。owner 戳过期同样升级（更需点名），不改派。
-    for r in rows:
-        if (r["state"] != "ready" or r["blocked_by"]
-                or r["owner"] == "pool" or not teamlib.is_check_row(r)
-                or teamlib.is_held(r)):
-            continue
-        if (t - r["updated"]) <= 2 * T1:
-            continue
-        meta_r = teamlib.parse_meta(r.get("meta", ""))
-        esc = meta_r.get("check_escalated", "")
-        if esc.isdigit() and (t - int(esc)) < 2 * T1:
-            continue
-        meta_r["check_escalated"] = str(t)
-        meta_r.pop("sla_nudged", None)
-        r["meta"] = teamlib.fmt_meta(meta_r)
-        changed.add(r["id"])
-        changes.append(
-            f"⚠ 验收行 #{r['id']} 超时未办（owner {r['owner']}，已等 "
-            f"{max(0, (t - r['updated']) // 60)} 分钟）→ 升级提醒："
-            f"验收是专属职责，不退 pool，请 {r['owner']} 处置或交棒")
-    for r in rows:
-        if (r["state"] != "ready" or r["blocked_by"]
-                or r["owner"] in ("pool", "bai0") or teamlib.is_held(r)):
-            continue
-        if teamlib.is_check_row(r):
-            continue  # M8：验收行豁免 SLA nudge／退 pool，走上面升级
-        if r["owner"] not in stamps or stamp_stale(stamps, r["owner"], t):
-            continue
-        meta_r = teamlib.parse_meta(r.get("meta", ""))
-        nudged = meta_r.get("sla_nudged", "")
-        if nudged.isdigit() and (t - int(nudged)) >= 2 * T1:
-            if chain_active(r["owner"], r["ref"], r["id"]):
-                # ops#203 ②：链在推进，排队行不退 pool，只续 nudge
-                meta_r["sla_nudged"] = str(t)
-                r["meta"] = teamlib.fmt_meta(meta_r)
-                r["updated"] = t
-                changed.add(r["id"])
-                changes.append(f"#{r['id']} ready 超 SLA 且 nudge 后 2×T1 无动作，但同 ref（{r['ref']}）自派链在推进 → 只 nudge 不退 pool（ops#203）")
-                continue
-            changes.append(f"#{r['id']} ready 超 SLA 且 nudge 后 2×T1 无动作 → 退回 pool（gen {r['gen']}→{r['gen']+1}）")
-            r["owner"] = "pool"
-            r["gen"] += 1
-            r["updated"] = t
-            r["holder"] = ""
-            meta_r.pop("sla_nudged", None)
-            r["meta"] = teamlib.fmt_meta(meta_r)
-            changed.add(r["id"])
-        elif not nudged and (t - r["updated"]) > 2 * T1:
-            meta_r["sla_nudged"] = str(t)
-            r["meta"] = teamlib.fmt_meta(meta_r)
-            r["updated"] = t
-            changed.add(r["id"])
-            changes.append(f"#{r['id']} ready 超 SLA（行龄 >2×T1，owner {r['owner']} 戳新鲜未接）→ 已 nudge，再 2×T1 无动作退 pool")
-    if skipped:
-        changes.append(f"跳过未迁移 owner 行 {skipped}（原主从未落戳，回收护栏不碰）")
-    return changes, changed
-
-
 def writes_of(rows, shas, changed_ids):
     by_id = {r["id"]: r for r in rows}
     return [(by_id[tid], shas.get(row_path(tid))) for tid in sorted(changed_ids)]
@@ -1668,7 +1301,7 @@ def fmt_row(r, by_id=None):
     _batch = teamlib.row_batch(r)
     if _batch and r["state"] != "done":
         s += f"（批次 {_batch}：同批每人限领一行）"
-    if r["blocked_by"]:
+    if row_blocked(r, by_id):
         s += " ← 卡在：" + blockers_text(r, by_id)
     sup = teamlib.supersedes_ids(r)
     if sup:
@@ -1970,9 +1603,9 @@ def cmd_next(me):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        changes, changed = reap(rows, stamps, t,
-                                  restamp=fresh_stamps_snapshot,
-                            branch_fact=_branch_fact_lookup())
+        # 成员机不再跑回收（ops#655 第16条）：改派/解阻/租约回收
+        # 只在 Actions reconciler 扫描做，next 只呈现+落戳。
+        changes, changed = [], set()
         # doing 租约不因 next 自动续期（claim 续租已退役，板行
         # 2705）：续期靠分支推送/team note/dispatch 标记，自动续期
         # 会让无人续做的 doing 永不过期、永不回收。
@@ -1991,9 +1624,9 @@ def cmd_next(me):
               f"{', '.join(LAST_BAD_FILES)}（坏行暂不可见，请修文件）")
     by_id = {r["id"]: r for r in rows}
     mine_doing = [r for r in rows if r["owner"] == me and r["state"] == "doing"]
-    mine_ready = [r for r in rows if r["owner"] == me and r["state"] == "ready" and not r["blocked_by"]]
-    mine_blocked = [r for r in rows if r["owner"] == me and r["blocked_by"] and r["state"] != "done"]
-    pool_ready = [r for r in rows if r["owner"] == "pool" and r["state"] == "ready" and not r["blocked_by"]]
+    mine_ready = [r for r in rows if r["owner"] == me and r["state"] == "ready" and not row_blocked(r, by_id)]
+    mine_blocked = [r for r in rows if r["owner"] == me and row_blocked(r, by_id) and r["state"] != "done"]
+    pool_ready = [r for r in rows if r["owner"] == "pool" and r["state"] == "ready" and not row_blocked(r, by_id)]
     mine_review = [r for r in rows if r["owner"] == me and r["state"] == "review"]
     # 唤醒简报（ops#308）：默认续航包＋收件箱紧凑呈现（首行轻轮、
     # 空轮一行、≤40 行）；TEAM_WAKE_BRIEF=full 回滚全文。学习差集
@@ -2152,7 +1785,7 @@ def cmd_next(me):
             if any(diff.values()):
                 print(f"-- 离线摘要（自上次落戳 {fmt_jst(prev_epoch)} JST 以来）--")
                 # ops#203 ③：「被改派走的」置顶全量呈现、不截断——
-                # 它是事故信号（自己的活被 reap 改走），截断＋混排
+                # 它是事故信号（自己的活被回收改走），截断＋混排
                 # 会让当事人漏处置（2026-12-12 实测 23 行被改派、
                 # 摘要只露前 10 行）；其余三段维持前 10 行截断。
                 for key, label in (("out", "被改派走的"), ("new", "新落我名下"),
@@ -2857,10 +2490,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        # 先跑一轮回收：死 owner 的行可能在本轮被改派/解锁
-        _, changed = reap(rows, stamps, t,
-                            restamp=fresh_stamps_snapshot,
-                                  branch_fact=_branch_fact_lookup())
+        changed = set()  # 回收只在 Actions（ops#655），claim 不先跑回收
         by_id = {r["id"]: r for r in rows}
         r = by_id.get(tid)
         if r is None:
@@ -2925,7 +2555,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
             return writes_of(rows, shas, changed), (r, was_pool, None)
         if r["state"] != "ready":
             raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")
-        if r["blocked_by"]:
+        if row_blocked(r, by_id):
             raise BusinessError(f"#{tid} blocked by {blockers_text(r, by_id)}")
         if r["owner"] not in (me, "pool"):
             raise ContentionError(f"#{tid} 已是 {r['owner']} 的行（在岗 owner；死 owner 由回收处理），未认领")
@@ -2979,6 +2609,8 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
         r["gen"] += 1
         r["updated"] = t
         r["holder"] = my_holder(me)
+        if r["blocked_by"]:  # 已全解：同动作清板落 unblocked_at
+            r["blocked_by"], _ = [], boardactivity.stamp_unblocked(r, t)
         _m = teamlib.parse_meta(r.get("meta") or "")
         _dirty = "dispatched" in _m
         if _contract_decider and not _m.get("decider"):
@@ -3323,7 +2955,7 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
         if is_decide:
             # 合同 decide 认领落决断行（3D）：当事人/默认/到期随
             # 义务带入行面，裁决与默认执行自此归板行载体
-            # （team reap 同口径）；认领即唯一裁决者。
+            # （回收动作同口径）；认领即唯一裁决者。
             _meta = {"obligation": ob.get("id") or "",
                      "claimed_at": str(t),
                      "parties": ",".join(ob.get("excluded") or [])}
@@ -4469,25 +4101,6 @@ def cmd_correct_meta(me, tid, key, value, reason="",
     return 0
 
 
-def cmd_reap(me):
-    t = begin(me)
-
-    def fn(rows, stamps, shas):
-        stamps[me] = t
-        changes, changed = reap(rows, stamps, t,
-                                  restamp=fresh_stamps_snapshot,
-                                  branch_fact=_branch_fact_lookup())
-        return writes_of(rows, shas, changed), changes
-
-    changes, _, _ = transact_rows(fn, f"team reap by {me}")
-    if changes:
-        for c in changes:
-            print(c)
-    else:
-        print("reap: no changes")
-    return 0
-
-
 def cmd_quota(me, live=False):
     """只读余量视图：成员集合＝teamlib.derive_members 现算（stamps ∪
     board owner，新人落戳或被派单即自动入表）过 MEMBER_SHAPE 形状关，
@@ -5076,7 +4689,7 @@ QUERY_CMDS = ("find", "show", "chain", "stuck", "load", "ready")
 
 
 def cmd_show(me, tid, as_json=False, with_chain=False):
-    """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不 reap），
+    """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不回收），
     历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
     import boardsnap
     import boardhist
@@ -5360,7 +4973,7 @@ _COMMAND_FLAGS = {
     "next": ((), ()), "quota": ((), ("--live",)),
     "ready": ((), ("--json",)), "doctor": ((), ()),
     "accept": (("--ref",), ()),
-    "reap": ((), ()), "dispatch": (("--progress",), ()),
+    "dispatch": (("--progress",), ()),
     "progress": (("--stage", "--done", "--total", "--next",
                   "--file", "--from-file"), ("--check",)),
     "cancel": (("--reason",), ()),
@@ -5423,7 +5036,6 @@ _COMMAND_USAGE = { "next": "team next [--as <代号>]",
                     "（key 白名单：superseded_by/rewired_to/"
                     "supersedes/rewired_from 填行号；origin/design "
                     "填出处 URL 或仓#号补登）",
-    "reap": "team reap [--as <代号>]",
     "quota": "team quota [--live] [--as <代号>]（顶部配额一句话："
              "区分 core 耗尽/二级限流；--live 现查 /rate_limit，"
              "缺省用本人戳并标截至时刻）",
@@ -5456,7 +5068,7 @@ _COMMAND_EXAMPLES = { "next": "team next",
     "merge": "team merge pings#123 --dry-run",
     "correct-meta": "team correct-meta 4245 origin ops#591 "
                     "--reason <帖子链接>",
-    "reap": "team reap", "quota": "team quota",
+    "quota": "team quota",
     "doctor": "team doctor",
     "show": "team show 4245",
     "find": "team find ops#591",
@@ -5753,8 +5365,6 @@ def bai0():
             if "已自动安装" in _detail or "自动安装失败" in _detail:
                 print(f"[{_st}] 连接器打点：{_detail}")
             return cmd_next(me)
-        if cmd == "reap":
-            return cmd_reap(me)
         if cmd == "add":
             owner, title, ref, blocked, supersedes, design = "pool", "", "", [], [], ""
             kind = due_text = default = idem = ""

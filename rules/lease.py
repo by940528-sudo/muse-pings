@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""租约判读单函数（by940528-sudo/muse-ops#655，工具重构二轮
+终稿第 16 条）。
+
+租约回收原三处执行入口——成员机 team.reap、文员租约过期判读、
+derive stale-lease 呈现——并成一处：判读只住本文件
+lease_verdict，执行只住 reconciler.hygiene.reconcile_reap
+（Actions 扫描），derive 只呈现不执行、判读同调本函数。
+成员机不再跑回收。
+
+回收判据沿用既有单点口径（by940528-sudo/muse-ops#309）：
+有效租约 = max(lease_until, 分支头时刻 + 1 小时)；租约过期且
+分支无新推送双条件齐才 stale。行声明分支但分支事实取不到记
+unknown 不误判（沉默不可判定）；/hold 与派单标记保护期内不判
+stale；bai0 ready 点名行豁免在改派面（reconcile_reap），doing
+租约照常判。纯函数零 IO。
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
+import teamlib  # noqa: E402 判据层同层单点（meta/hold/派单标记读法）
+
+LEASE_PUSH_RENEW_SEC = 3600
+
+
+def lease_verdict(row, now, branch_pushed_at=None,
+                  branch_fact_known=False):
+    """doing 行租约判读 -> {stale, unknown, effective_until, reason}。
+
+    branch_pushed_at 为分支头时刻 epoch（None＝分支不存在或未取到，
+    由 branch_fact_known 区分：True 且 None＝确知无此分支，按租约
+    本身判；False＝事实取不到，unknown 不判 stale）。无分支声明的
+    行只看 lease_until。lease_until 为 0/缺失不判 stale。"""
+    row = row or {}
+    lease = int(row.get("lease_until") or 0)
+    effective = lease
+    if branch_pushed_at:
+        effective = max(effective, int(branch_pushed_at)
+                        + LEASE_PUSH_RENEW_SEC)
+    out = {"stale": False, "unknown": False,
+           "effective_until": effective, "reason": ""}
+    if teamlib.is_held(row):
+        out["reason"] = "/hold 暂停，不判 stale"
+        return out
+    dts = teamlib.dispatched_ts(row)
+    if dts and now - dts < teamlib.DISPATCH_PROTECT_SEC:
+        out["reason"] = "派单标记 6 小时内，子 agent 施工保行"
+        return out
+    if not lease or effective >= now:
+        if branch_pushed_at and lease < now <= effective:
+            out["reason"] = "分支推送续期中（推送+1 小时未到期）"
+        return out
+    if (row.get("branch") or "") and not branch_fact_known \
+            and not branch_pushed_at:
+        out["unknown"] = True
+        out["reason"] = "声明分支但分支推送事实取不到，unknown 不误判"
+        return out
+    out["stale"] = True
+    out["reason"] = "租约过期且分支无新推送（双条件）"
+    return out

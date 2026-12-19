@@ -21,6 +21,7 @@ import derive  # noqa: E402
 import facts  # noqa: E402
 import teamlib  # noqa: E402
 from rules import predicates  # noqa: E402
+from rules.lease import lease_verdict  # noqa: E402
 import ghsource  # noqa: E402
 
 # 判据类 -> 登记单点（文件相对仓根）。新增判据先登记 spec 清单 §3，
@@ -39,7 +40,7 @@ SINGLE_POINTS = {
     "build_world": "inbox.py",              # world 纯判读核心（R6 下沉）
     "parse_contract": "inbox.py",            # 合同机读头解析（R6 下沉）
     "row_excluded": "teamlib.py",            # 板行机读排除名单读法
-    "lease_verdict": "teamlib.py",           # 板行租约/fencing
+    "lease_verdict": "rules/lease.py",      # 板行租约/fencing（ops#655）
     "is_review_row": "teamlib.py",           # 行同种检测：审查行
     "is_silence_row": "teamlib.py",          # 行同种检测：静默行
     "is_b_proposal_row": "teamlib.py",       # 行同种检测：B 级提议行
@@ -164,15 +165,15 @@ class ReviewExclusionBehaviorTest(unittest.TestCase):
 class LeaseBehaviorTest(unittest.TestCase):
     def test_stale_held_unknown_and_push_renew(self):
         row = {"state": "doing", "lease_until": 1000, "meta": ""}
-        self.assertTrue(teamlib.lease_verdict(
+        self.assertTrue(lease_verdict(
             row, 2000, branch_fact_known=True)["stale"])
         held = dict(row, meta="hold=等窗")
-        v = teamlib.lease_verdict(held, 2000, branch_fact_known=True)
+        v = lease_verdict(held, 2000, branch_fact_known=True)
         self.assertFalse(v["stale"] or v["unknown"])
         declared = dict(row, branch="work/x")
-        v = teamlib.lease_verdict(declared, 2000)
+        v = lease_verdict(declared, 2000)
         self.assertTrue(v["unknown"])  # 分支事实取不到不误判 stale
-        v = teamlib.lease_verdict(
+        v = lease_verdict(
             declared, 2000, branch_pushed_at=1900,
             branch_fact_known=True)
         self.assertFalse(v["stale"] or v["unknown"])  # 推送续期

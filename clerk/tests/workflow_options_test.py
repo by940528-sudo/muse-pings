@@ -5,7 +5,7 @@ YAML 1.1 把裸 off/on/yes/no 解析成布尔值：options 里的裸
 off 实际选项是 False，dispatch 传 mode=off 回 422「not in
 the list of allowed values」。此守卫机械扫全部 workflow 的
 options 行，裸布尔词即红；选项一律加引号。巡查已并入文员
-（ops#615 R7）：patrol.yml 不得复活，clerk.yml 须含巡查步。
+（ops#615 R7）：patrol.yml 不得复活，reconcile.yml 须含巡查步（ops#654 合成）。
 """
 import glob
 import os
@@ -44,9 +44,9 @@ class WorkflowOptionsTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(
             ROOT, ".github", "workflows", "patrol.yml")))
         with open(os.path.join(
-                ROOT, ".github", "workflows", "clerk.yml"),
+                ROOT, ".github", "workflows", "reconcile.yml"),
                 encoding="utf-8") as f:
-            clerk = f.read()
+            clerk = f.read()  # reconcile.yml 全文
         self.assertIn("python3 patrol.py --emit-row", clerk)
         # 巡查 commit 步提交后须丢弃 stamps/metrics 等工作区残留，
         # 否则 rebase 因 unstaged changes 失败、落行整轮丢失。

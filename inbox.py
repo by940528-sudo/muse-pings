@@ -247,8 +247,8 @@ def ci_files(facts, now):
 
 
 def build_world(snapshot, now, prev_state=None, latency_samples=None,
-                 proposal_records=None, stale_auto=None, environ=None,
-                 root=None, daily_pages=None, brief_file_text=None):
+                 proposal_records=None, daily_pages=None,
+                 brief_file_text=None):
     """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。哈希只算
     事实面＋义务面＋brief 派生物，generated_at/rest/latency 不进哈希；
     brief_file_text 为 brief_file() 派生文本（或上一轮原文），None 不带。"""
@@ -261,21 +261,11 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
         # 归档子集注入待关判读（板行 4456）：存量快照无此
         # 键时退活板面，claim 面现查归档全集兜底。
         archived_rows=snapshot.get("board_archived") or [])
-    # stale-lease 自动送池报表（ops#309）：与 clerk/team 同走
-    # teamlib.stale_lease_auto_resolve（定版默认开）；stale_auto
-    # 可注入 (bool,源) 或 bool（夹具/调用方已判读时）。
-    if stale_auto is None:
-        auto_enabled, auto_source = teamlib.stale_lease_auto_resolve(
-            now, prefixes=("CLERK", "TEAM"),
-            environ=environ, root=root)
-    elif isinstance(stale_auto, tuple):
-        auto_enabled, auto_source = bool(stale_auto[0]), str(stale_auto[1])
-    else:
-        auto_enabled, auto_source = bool(stale_auto), "injected"
+    # stale-lease 报表（ops#309）：只呈现 derive stale-lease 义务面
+    # （判读 rules.lease.lease_verdict 单函数）；执行只在 Actions
+    # reconciler 回收动作（ops#655），自动送池定版默认开、无开关面。
     derive_doc = {
         "generated_at": now,
-        "auto_enabled": auto_enabled,
-        "auto_source": auto_source,
         # would-return 以义务面为准（动作面须防抖满 2 轮才出，
         # 影子留档第一轮就须记下将送回池的行）
         "stale_lease": [{"kind": "return-to-pool",
@@ -306,8 +296,6 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
         # 文员面带归档全集。
         "pending_close": result.get("pending_close") or {},
         "proposals": result["proposals"],
-        "stale_lease_auto_enabled": derive_doc["auto_enabled"],
-        "stale_lease_auto_source": derive_doc["auto_source"],
     }
     world_doc["derive_state"] = result["state"]
     files = {"world.json": _json_text(world_doc)}

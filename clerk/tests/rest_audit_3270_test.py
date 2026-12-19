@@ -5,7 +5,7 @@
 1. 非 next 命令 begin 不读 BRIEF（GET contents@muse-ops）；next 照读。
 2. rate_limit_remaining 复用本进程响应头 remaining，不打 /rate_limit。
 3. store.write_file 带 known_sha 跳过 GET sha；冲突重试回退 GET。
-4. reap 派单保护期内不查分支事实（判读不用它）。
+4. 回收派单保护期内不回收（分支事实走快照 dict，零逐行 REST，ops#655）。
 5. fetch_ref_status 同进程 60 秒同 ref 复用。
 6. doorbell 本地现算缓存：同 member/同 world 生成时刻/10 分钟内
    复用（doorbell 与 team next 同轮不重复全仓现算），过期重算。
@@ -138,6 +138,9 @@ class WriteFileKnownShaTest(unittest.TestCase):
 
 
 class ReapDispatchedSkipBranchTest(unittest.TestCase):
+    """回收只在 Actions（ops#655）：分支事实是快照 dict 查表，
+    不再逐行查分支 REST；派单保护期内零动作。"""
+
     def _row(self, dispatched_at):
         return {"id": 9, "owner": "bai4", "state": "doing",
                 "blocked_by": [], "lease_until": T - 600, "gen": 2,
@@ -147,23 +150,22 @@ class ReapDispatchedSkipBranchTest(unittest.TestCase):
                 "meta": teamlib.fmt_meta(
                     {"dispatched": str(dispatched_at)})}
 
-    def test_protected_row_skips_branch_fact(self):
-        calls = []
+    def test_protected_row_not_recycled(self):
+        from reconciler.hygiene import reconcile_reap
         r = self._row(T - 3600)  # 派单 1 小时 < 6 小时保护期
-        changes, changed = team.reap(
-            [r], {"bai4": T}, T,
-            branch_fact=lambda row_: (calls.append(1), (None, True))[1])
-        self.assertEqual(calls, [])
-        self.assertEqual(r["state"], "doing")
-        self.assertEqual(changed, set())
+        acts = reconcile_reap(
+            [r], T, stamps={"bai4": T},
+            branch_pushed={"work/bai4/x": T - 7200})
+        self.assertEqual(acts, [])
 
-    def test_unprotected_row_still_queries_branch(self):
-        calls = []
-        r = self._row(T - 7 * 3600)  # 保护期已过
-        team.reap([r], {"bai4": T}, T, stale_auto=False,
-                  branch_fact=lambda row_: (calls.append(1),
-                                            (T - 7200, True))[1])
-        self.assertEqual(calls, [1])
+    def test_unprotected_row_recycled_from_snapshot(self):
+        from reconciler.hygiene import reconcile_reap
+        r = self._row(T - 7 * 3600)  # 保护期已过，分支头陈旧
+        acts = reconcile_reap(
+            [r], T, stamps={"bai4": T},
+            branch_pushed={"work/bai4/x": T - 7200})
+        self.assertEqual([a["kind"] for a in acts],
+                         ["stale-lease-return"])
 
 
 class RefStatusCacheTest(unittest.TestCase):
