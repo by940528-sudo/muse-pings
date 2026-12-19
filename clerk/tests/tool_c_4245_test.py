@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import execsnap  # noqa: E402
 import teamlib  # noqa: E402
-import wakebrief  # noqa: E402
+import render  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
@@ -70,12 +70,12 @@ class OriginSinglePointTest(unittest.TestCase):
         self.assertEqual(r["meta"], "")
 
     def test_presentation_warns_only_true_missing(self):
-        self.assertNotIn("缺失", wakebrief.origin_line(
+        self.assertNotIn("缺失", render.origin_line(
             row=mkrow(ref="ops#591")))
-        self.assertIn("缺失", wakebrief.origin_line(row=mkrow()))
-        self.assertNotIn("缺失", wakebrief.origin_line(
+        self.assertIn("缺失", render.origin_line(row=mkrow()))
+        self.assertNotIn("缺失", render.origin_line(
             obligation={"ref": "ops#591"}))
-        self.assertIn("缺失", wakebrief.origin_line(obligation={}))
+        self.assertIn("缺失", render.origin_line(obligation={}))
 
 
 class CorrectMetaOriginTest(unittest.TestCase):
@@ -89,7 +89,7 @@ class CorrectMetaOriginTest(unittest.TestCase):
         self.assertEqual(meta["corrected_by"], "bai5")
         self.assertEqual(meta["corrected_reason"], REASON)
         self.assertEqual(r["gen"], 1)
-        self.assertNotIn("缺失", wakebrief.origin_line(row=r))
+        self.assertNotIn("缺失", render.origin_line(row=r))
 
     def test_backfill_design_url(self):
         rows = [mkrow(id=7, ref="ops#1")]

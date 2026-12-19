@@ -38,17 +38,16 @@ import flags  # 开关统一登记入口（ops#645）
 # 执行闭包全集：team 本体＋同目录导入闭包（含惰性导入）。
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
-    "team", "archiveio.py", "boardactivity.py", "boardhist.py",
-    "boardsnap.py",
+    "team", "archiveio.py", "boardactivity.py",
     "cli.py",
     "connector_gh.py", "connector_tripwire.py",
-    "derive.py", "execsnap.py", "facts.py", "flags.py",
+    "derive.py", "execsnap.py", "schema.py", "flags.py",
     "gh/__init__.py", "gh/batch.py", "gh/client.py", "gh/entity.py",
     "gh/repo.py", "gh/source.py", "gh/sync.py", "gh/transport.py",
     "gh/xrepo.py", "inbox.py", "localfacts.py",
     "rules/__init__.py", "rules/close.py", "rules/predicates.py",
     "rules/registry.py", "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
-    "rules/command.py",
+    "rules/policy.py", "rules/command.py",
     "reconciler/__init__.py", "reconciler/__main__.py",
     "reconciler/apply.py", "reconciler/close.py",
     "reconciler/commands.py", "reconciler/common.py",
@@ -56,8 +55,7 @@ SELFCHECK_FILES = (
     "reconciler/misc.py", "reconciler/review.py",
     "reconciler/xrepo.py",
     "store.py",
-    "teamgraph.py", "teamlib.py", "teamquery.py",
-    "wakebrief.py")
+    "teamgraph.py", "teamlib.py", "render.py")
 
 # 快照额外件：gh.entity 惰性载入的 clerk 子件（现无额外件）。
 SNAPSHOT_EXTRA_FILES = ()

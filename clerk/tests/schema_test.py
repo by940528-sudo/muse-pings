@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-import facts  # noqa: E402
+import schema  # noqa: E402
 
 
 class BoardShapeTest(unittest.TestCase):
@@ -20,47 +20,47 @@ class BoardShapeTest(unittest.TestCase):
                "kind": "work", "src": "ops#608", "due": 0,
                "holder": "bai8:s1", "meta": "a=1", "branch": "b",
                "next": "", "wo": "ops#610"}
-        got = facts.parse_board(facts.dump_row(row))
+        got = schema.parse_board(schema.dump_row(row))
         self.assertEqual(got, [row])
 
     def test_bad_line_counted_not_fatal(self):
-        rows, bad = facts.parse_board_checked(
-            facts.BOARD_HDR + "\nnot-a-row\n")
+        rows, bad = schema.parse_board_checked(
+            schema.BOARD_HDR + "\nnot-a-row\n")
         self.assertEqual(rows, [])
         self.assertEqual(bad, ["not-a-row"])
 
     def test_meta_roundtrip(self):
         meta = {"k": "v;v", "a": "1"}
-        self.assertEqual(facts.parse_meta(facts.fmt_meta(meta)), meta)
+        self.assertEqual(schema.parse_meta(schema.fmt_meta(meta)), meta)
 
 
 class RefAndIdentityTest(unittest.TestCase):
     def test_ref_normalize_variants(self):
-        self.assertEqual(facts.normalize_ref("Muse-Ops#610"), "ops#610")
-        self.assertEqual(facts.parse_ref("pings#237"), ("pings", 237))
-        self.assertIsNone(facts.parse_ref("nope"))
+        self.assertEqual(schema.normalize_ref("Muse-Ops#610"), "ops#610")
+        self.assertEqual(schema.parse_ref("pings#237"), ("pings", 237))
+        self.assertIsNone(schema.parse_ref("nope"))
         # 板行 4908 裁定：完整 URL 认读归一，owner 不符不认
-        self.assertEqual(facts.parse_ref(
+        self.assertEqual(schema.parse_ref(
             "https://github.com/by940528-sudo/muse-ops/issues/677"),
             ("ops", 677))
-        self.assertEqual(facts.normalize_ref(
+        self.assertEqual(schema.normalize_ref(
             "https://github.com/by940528-sudo/muse-pings/pull/209"),
             "pings#209")
-        self.assertIsNone(facts.parse_ref(
+        self.assertIsNone(schema.parse_ref(
             "https://github.com/other/muse-ops/issues/677"))
 
     def test_identity_order(self):
-        self.assertEqual(facts.resolve_identity("[bai8] 交件"), "bai8")
+        self.assertEqual(schema.resolve_identity("[bai8] 交件"), "bai8")
         self.assertEqual(
-            facts.resolve_identity("交件（板行 4347）",
+            schema.resolve_identity("交件（板行 4347）",
                                    [{"id": 4347, "owner": "bai8"}]),
             "bai8")
         # 引用语境不作身份线索（板行 4725）：见/按…裁定
         self.assertEqual(
-            facts.resolve_identity("见板行 4347",
+            schema.resolve_identity("见板行 4347",
                                    [{"id": 4347, "owner": "bai8"}]),
             "")
-        self.assertEqual(facts.resolve_identity("无署名"), "")
+        self.assertEqual(schema.resolve_identity("无署名"), "")
 
     def test_identity_rows_live_plus_archived(self):
         # 板行 4682（pings#257 形态）：无署名 verdict 靠板行号
@@ -69,17 +69,17 @@ class RefAndIdentityTest(unittest.TestCase):
         arch = [{"id": 4664, "owner": "bai3"},
                 {"id": 7, "owner": "bai1"}]
         live = [{"id": 7, "owner": "bai2"}]
-        rows = facts.identity_rows(live, arch)
+        rows = schema.identity_rows(live, arch)
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "/verdict approve@525cdc21 ｜ 板行 4664/gen=1", rows),
             "bai3")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "/verdict approve@525cdc21 ｜ 板行 4664",
                 live), "")
         self.assertEqual(
-            facts.resolve_identity("交件（板行 7）", rows),
+            schema.resolve_identity("交件（板行 7）", rows),
             "bai2")
 
 
@@ -103,36 +103,36 @@ class RefAndIdentityTest(unittest.TestCase):
                 "六条逐项核对通过。\n\n审查记录（bai6，"
                 "板行 4064，审头 85044320）：通过。")
         self.assertEqual(
-            facts.resolve_identity(text, rows, "pings#209"),
+            schema.resolve_identity(text, rows, "pings#209"),
             "bai6")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "/verdict approve@85044320 ｜ 按板行 4061 "
                 "裁定通过", rows, "pings#209"), "")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "/verdict approve@85044320 ｜ 按板行 4062 "
                 "实施口径通过", rows, "pings#209"), "")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "/verdict approve@85044320 ｜ 按板行 4664 "
                 "审查行要求通过", rows, "pings#209"), "")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "按板行 4064 审查行要求核对通过", rows,
                 "pings#209"), "bai6")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "板行 4064 审查行要求已核（bai3，板行 4664）",
                 rows, "pings#209"), "bai3")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "通过（bai6，板行 9999）另见（板行 4064）",
                 rows, "pings#209"), "")
-        owner, pending = facts.resolve_board_candidates(
+        owner, pending = schema.resolve_board_candidates(
             [[9999, True]], rows, "pings#209")
         self.assertEqual((owner, pending), ("", [9999]))
-        owner, pending = facts.resolve_board_candidates(
+        owner, pending = schema.resolve_board_candidates(
             [[4061, False]], rows, "pings#209")
         self.assertEqual((owner, pending), ("", []))
 
@@ -155,34 +155,41 @@ class RefAndIdentityTest(unittest.TestCase):
             "`Agent: bai3`\n/verdict approve"]
         for text in quoted:
             self.assertEqual(
-                facts.resolve_identity(text, rows, "pings#273"),
+                schema.resolve_identity(text, rows, "pings#273"),
                 "", text)
-            self.assertEqual(facts.identity_clues(text), ("", None))
+            self.assertEqual(schema.identity_clues(text), ("", None))
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "/verdict approve ｜ 板行 4664/gen=1",
                 rows, "pings#273"), "bai3")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "Agent: bai3\n/verdict approve",
                 rows, "pings#273"), "bai3")
         self.assertEqual(
-            facts.resolve_identity(
+            schema.resolve_identity(
                 "> /verdict approve ｜ 板行 4664/gen=1\n"
                 "/verdict approve ｜ 板行 4064/gen=1",
                 rows, "pings#273"), "bai6")
 
 
+    def test_machine_token_stops_at_chinese_comma(self):
+        # 机读行 token 止于中文逗号，不吞其后文字
+        m = schema.MACHINE_RE["author"].search("执行人：bai4，foo")
+        self.assertEqual(m.group(1), "bai4")
+        m = schema.MACHINE_RE["reviewer"].search("审查者：pool，待认领")
+        self.assertEqual(m.group(1), "pool")
+
 class FreshnessTest(unittest.TestCase):
     def test_same_snapshot判定(self):
-        fr = facts.freshness(1000, "world", 1100, facts.WORLD_FRESH_SEC)
+        fr = schema.freshness(1000, "world", 1100, schema.WORLD_FRESH_SEC)
         self.assertFalse(fr["stale"])
         self.assertTrue(
-            facts.freshness(1000, "world", 1000 + facts.WORLD_FRESH_SEC + 1,
-                            facts.WORLD_FRESH_SEC)["stale"])
-        sid = facts.snapshot_id("world", 1000, "abc")
-        self.assertTrue(facts.same_snapshot(sid, sid))
-        self.assertFalse(facts.same_snapshot(sid, "world@1001:abc"))
+            schema.freshness(1000, "world", 1000 + schema.WORLD_FRESH_SEC + 1,
+                            schema.WORLD_FRESH_SEC)["stale"])
+        sid = schema.snapshot_id("world", 1000, "abc")
+        self.assertTrue(schema.same_snapshot(sid, sid))
+        self.assertFalse(schema.same_snapshot(sid, "world@1001:abc"))
 
 
 class ReadBoardStateTest(unittest.TestCase):
@@ -202,19 +209,19 @@ class ReadBoardStateTest(unittest.TestCase):
                "kind": "work", "src": "", "due": 0, "holder": "",
                "meta": "", "branch": "", "next": "", "wo": ""}
         with open(os.path.join(tmp, "board", "1.tsv"), "w") as f:
-            f.write(facts.dump_row(row))
+            f.write(schema.dump_row(row))
         git("add", "-A")
         git("commit", "-qm", "board")
         git("checkout", "-q", "--orphan", "archive")
         git("rm", "-q", "-rf", ".")
         os.makedirs(os.path.join(tmp, "board-archive"))
         with open(os.path.join(tmp, "board-archive", "2.tsv"), "w") as f:
-            f.write(facts.dump_row(dict(row, id=2, state="done")))
+            f.write(schema.dump_row(dict(row, id=2, state="done")))
         git("add", "-A")
         git("commit", "-qm", "archive")
         git("checkout", "-q", "main")
         git("remote", "add", "origin", tmp)
-        state = facts.read_board_state(tmp)
+        state = schema.read_board_state(tmp)
         self.assertEqual([r["id"] for r in state["rows"]], [1])
         self.assertEqual(state["archived_ids"], {2})
         self.assertEqual(state["bad_files"], [])

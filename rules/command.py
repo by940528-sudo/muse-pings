@@ -33,9 +33,9 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import bookkeep  # noqa: E402
-import facts  # noqa: E402
+import schema  # noqa: E402
 import teamlib  # noqa: E402
-from facts import (  # noqa: E402
+from schema import (  # noqa: E402
     find_command, has_command, parse_machine_line, parse_signer,
     parse_verdict,
 )
@@ -120,12 +120,12 @@ def command_from_cli(name, actor, ref, args, idem_key=None,
                      is_pr=False, thread_body="", pr_head=""):
     """team CLI -> Command（与评论入口同一形状、同一 guard）。
     ref 认不出仓/号时 repo/number 为 None，guard 响亮判 noop。"""
-    parsed = facts.parse_ref(ref or "")
+    parsed = schema.parse_ref(ref or "")
     repo = number = None
     if parsed:
         short, number = parsed
-        repo = facts.REPO_ALIASES.get(short, short)
-        ref = facts.make_ref(repo, number)
+        repo = schema.REPO_ALIASES.get(short, short)
+        ref = schema.make_ref(repo, number)
     return {"name": name, "actor": actor, "ref": ref, "repo": repo,
             "number": number, "is_pr": bool(is_pr), "args": args,
             "idem_key": idem_key, "comment_id": None, "origin": "cli",

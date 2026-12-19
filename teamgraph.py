@@ -30,10 +30,9 @@ import statistics
 
 import boardactivity
 import teamlib
+from rules.policy import (  # noqa: E402 阈值单点
+    BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC, PATROL_COOLDOWN_SEC, READY_UNCLAIMED_SEC)
 
-READY_UNCLAIMED_SEC = 4 * 3600  # stuck「ready 无人认领」阈值（2026-12-11 裁定 4h）
-DISPATCH_CAP_SEC = 6 * 3600     # 派单悬置上限（ops#121 既定，与 team DISPATCH_CAP 同值）
-BLOCKER_IDLE_SEC = 3600         # stuck「blocker 静默卡人」阈值（ops#261 Phase 0）：被卡等待与 blocker 静默双超 1 小时才报，与 T1 同值
 
 
 def broadcast_updated(r):
@@ -523,7 +522,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     return out
 
 # ---------- stuck GitHub 侧判读（ops#613 R5：自呈现层 teamquery
-# 归位判据层；patrol 不再 import teamquery，src 前缀直引 teamlib
+# 归位判据层；patrol 不再 import render，src 前缀直引 teamlib
 # 单点。呈现层 stuck_result 只组装结果 dict 与格式化。） ----------
 
 
@@ -535,7 +534,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
 # 不更新对象状态，无冷却则检查行一 done 下一巡查即叠新行；
 # done 后静默再满窗仍未消解则再报（新一段）。patrol 自动收尾
 # （meta.patrol_closed）不启动冷却。
-PATROL_COOLDOWN_SEC = teamlib.STALE_ENTITY_SEC
+# PATROL_COOLDOWN_SEC 定义在 rules.policy（阈值单点），上方导入。
 
 
 def _patrol_cooled(rows, src, now, basis_epoch=None):
@@ -752,8 +751,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
     不报——文员直关承接（ops#559，无宽限无落行）， 常驻/总单/档案豁免形态除外（文员不直关，照报 stale）； 已有活的无板行检出行（src=ops-issue-
     norow-*，ops#84 B） 覆盖同一单时不叠第二张检查行。冷却：同对象久未更新检查行 已 done（人工处置，非 patrol 自动收尾）且冷却基准
     max(meta.detected_at, 检查行 updated 即 done 时刻）在本轮 静默段内、距今未超 1.5 小时不再报——板上处置不更新单/PR 的
-    updated_at，无冷却则检查行一 done 下一巡查即叠新行， 检查耗时超 1.5 小时时只按检出时刻算亦然（by940528-sudo/ muse-pings#166
-    审查必改 2）；done 后静默再满 1.5 小时仍未 更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，
+    updated_at，无冷却则检查行一 done 下一巡查即叠新行， 检查耗时超 1.5 小时时只按检出时刻算亦然（审查必改 2）；done 后静默再满 1.5 小时仍未 更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，
     对象已更新/转阻塞）不启动冷却：对象更新后新一段静默本就 照报，转阻塞后解除阻塞亦不该被收尾时刻压住。活的检查行 不抑制 finding（与其它 finding
     同口径呈现，patrol 落行层 按 src 幂等、对象更新/转阻塞后 patrol 自动收尾未认领 检查行——转阻塞收尾靠非阻塞判定排除检查行本身，见下）。
 

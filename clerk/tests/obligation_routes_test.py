@@ -32,7 +32,7 @@ import derive as D  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import doorbell  # noqa: E402
 import teamlib  # noqa: E402
-import wakebrief  # noqa: E402
+import render  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod", os.path.join(ROOT, "team"))
@@ -149,10 +149,10 @@ class PresentationTest(unittest.TestCase):
         r = self.inbox("bai8", [], mine=mine)
         self.assertEqual([o["kind"] for o in r["mine"]], ["unblock"])
 
-    def test_wakebrief_claim_hint_for_work_and_degraded(self):
+    def test_render_brief_claim_hint_for_work_and_degraded(self):
         for kind in ("work", "degraded"):
             o = ob(kind, "issue", "by940528-sudo/muse-ops#486")
-            lines = wakebrief.render_wake_brief(
+            lines = render.render_wake_brief(
                 "bai8", rows=[], inbox=[], pool=[o], now=T)
             text = "\n".join(lines)
             self.assertIn(

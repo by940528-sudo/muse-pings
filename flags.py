@@ -217,8 +217,8 @@ def compat_errors(stamps, now, registry=None):
 def _live_stamps(root):
     """读 origin/stamps 分支活跃戳原文 -> {代号: {epoch,
     schema_ver}}；分支/文件读不到返回 None（不判达标）。
-    只解析首行 epoch 与 schema_ver 行，不 import facts
-    （facts 依赖本模块，防环）。"""
+    只解析首行 epoch 与 schema_ver 行，不 import schema
+    （schema 依赖本模块，防环）。"""
     def git(*args):
         return subprocess.run(["git", "-C", root] + list(args),
                               capture_output=True, text=True,

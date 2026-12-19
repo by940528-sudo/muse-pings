@@ -13,7 +13,7 @@ import inbox  # noqa: E402
 import bookkeep  # noqa: E402
 import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
-from facts import parse_machine_line  # noqa: E402
+from schema import parse_machine_line  # noqa: E402
 from rules.predicates import (  # noqa: E402 判据单点
     thread_ref, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers, _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set, _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds, _is_clerk_auto_review_src, _iso_epoch,
 )

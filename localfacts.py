@@ -9,7 +9,7 @@ changed_files/checks/head_pusher）；成员机只 git fetch world 后
 gh.entity/gh.xrepo 等查询面判据层不改口径、只换注入源。
 
 fail-closed 口径：world.json 缺失/坏档/过期（超
-facts.WORLD_FRESH_SEC）时 api 一律抛 LocalFactsError，
+schema.WORLD_FRESH_SEC）时 api 一律抛 LocalFactsError，
 调用方按既有「读不到」路径拒绝/降级，不凭缺失放行、不回退
 REST。非 GET 一律拒绝：成员写行走 store 单点，不经本层。
 列表端点分页同 GitHub 语义（page 缺省 1、per_page 缺省 30
@@ -28,8 +28,8 @@ import subprocess
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
 
-import facts
 import flags
+import schema
 
 WORLD_BRANCH = "world"
 _CACHE = {}
@@ -58,7 +58,7 @@ def _git(root, args, timeout=60):
 
 
 def load_world(root=None, now=None, fetch=True,
-               fresh_sec=facts.WORLD_FRESH_SEC):
+               fresh_sec=schema.WORLD_FRESH_SEC):
     """读 origin/world:world.json -> doc；缺失/坏档/过期抛
     LocalFactsError（fail-closed）。同进程缓存一份（成员命令
     一次性进程，判读面同快照不漂移）。"""
@@ -66,7 +66,7 @@ def load_world(root=None, now=None, fetch=True,
     if root in _CACHE:
         return _CACHE[root]
     if fetch:
-        _git(root, facts.fetch_args(WORLD_BRANCH))
+        _git(root, schema.fetch_args(WORLD_BRANCH))
     rc, out = _git(root, ["show", f"origin/{WORLD_BRANCH}:world.json"])
     if rc != 0 or not out:
         # 错误三分（板行 4980）：根目录非仓（快照目录误当克隆，
@@ -139,7 +139,7 @@ class LocalFacts:
         self.branches = facts.get("branches") or []
 
     def _missing(self, repo, num):
-        """实体不在 world facts 的 404（ops#683）：message 带
+        """实体不在 world facts 的 404：message 带
         generated_at 与缺失 ref，与「实体存在但非 PR」的普通
         Not Found 可区分，gh.entity 据此 fail-closed 带原因。"""
         return 404, {"message":
@@ -204,7 +204,7 @@ class LocalFacts:
 
     def _comments(self, repo, num, q=None):
         """评论面合成：world facts 只发布 verdict/rework 判读事实，
-        按 facts.parse_verdict/parse_rework_done 可解析形态回放
+        按 schema.parse_verdict/parse_rework_done 可解析形态回放
         （署名行带 by，身份判读同口径）；其余评论不发布、
         成员侧判读不消费。"""
         pr = self._pr(repo, num)

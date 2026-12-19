@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
-import facts  # noqa: E402  仓注册表唯一正本
+import schema  # noqa: E402  仓注册表唯一正本
 
 OWNER = "by940528-sudo"
 PER_PAGE = 100
@@ -79,10 +79,10 @@ class RestMeter:
 
 
 def repo_fulls(owner=OWNER):
-    """协作仓全名清单：只派生自 facts.REPO_REGISTRY（单一正本），
+    """协作仓全名清单：只派生自 schema.REPO_REGISTRY（单一正本），
     本模块不写死任何仓名。"""
     return [f"{owner}/{name}" for name, _short, _base
-            in facts.REPO_REGISTRY]
+            in schema.REPO_REGISTRY]
 
 
 # ---------------------------------------------------------------- REST 增量
@@ -96,7 +96,7 @@ def _author(item):
     """作者代号：标题首署名 -> 正文 Agent 行 -> 未知空值。
     禁止回退共享 login（muse-ops#500 裁定四：login 分不出
     成员，回退即把身份未知冒充已知、污染 excluded）。"""
-    return facts.author_identity(item.get("title") or "",
+    return schema.author_identity(item.get("title") or "",
                                    item.get("body") or "")
 
 
@@ -282,12 +282,12 @@ def _supplement_pr(meter, pr, degraded):
             # 板行 4725：带全部候选供 assemble 同判据反查
             # （引用行不预筛，本 PR 审查行判定读板后才知）。
             _msg = commit.get("message") or ""
-            by = facts.author_prefix(_msg) or \
-                facts.agent_line(_msg) or ""
+            by = schema.author_prefix(_msg) or \
+                schema.agent_line(_msg) or ""
             pr["head_pusher"] = by
             if not by:
                 cands = [[rid, sig] for rid, sig in
-                         facts.identity_candidates(_msg)]
+                         schema.identity_candidates(_msg)]
                 if cands:
                     pr["head_pusher_candidates"] = cands
             if not pr["head_pushed_at"]:

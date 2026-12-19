@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import derive as D  # noqa: E402
 import doorbell  # noqa: E402
 import teamlib  # noqa: E402
-import wakebrief  # noqa: E402
+import render  # noqa: E402
 import reconciler as clerk_mod  # noqa: E402
 
 NOW = 1_800_000_000
@@ -150,10 +150,10 @@ class ExpandPresentationTest(unittest.TestCase):
             teamlib.claimable_pool([ob], "bai1", NOW + 60), [])
         self.assertEqual(
             teamlib.claimable_pool([ob], "bai0", NOW + 60), [])
-        # wakebrief 标签同判据现算：expand_at 已过标超时扩呈现，
+        # render 标签同判据现算：expand_at 已过标超时扩呈现，
         # 未过标定向呈现，不信快照旧标记
-        self.assertIn("超时扩呈现", wakebrief._ob_line(ob, NOW + 60))
-        self.assertIn("定向呈现", wakebrief._ob_line(ob, NOW - 1))
+        self.assertIn("超时扩呈现", render._ob_line(ob, NOW + 60))
+        self.assertIn("定向呈现", render._ob_line(ob, NOW - 1))
 
 
 class ConflictPresentationTest(unittest.TestCase):
@@ -167,7 +167,7 @@ class ConflictPresentationTest(unittest.TestCase):
         suspended = [o for o in r["suspended"] if o["kind"] == "review"]
         self.assertEqual(len(suspended), 1)
         self.assertIn("冲突", suspended[0]["suspend_reason"])
-        line = wakebrief._ob_line(suspended[0])
+        line = render._ob_line(suspended[0])
         self.assertIn("挂起", line)
         self.assertIn("冲突", line)
 

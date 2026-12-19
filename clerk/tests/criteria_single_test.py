@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 
 import derive  # noqa: E402
-import facts  # noqa: E402
+import schema  # noqa: E402
 import teamlib  # noqa: E402
 from rules import predicates  # noqa: E402
 import gh  # noqa: E402
@@ -49,18 +49,18 @@ SINGLE_POINTS = {
     "is_b_proposal_row": "teamlib.py",       # 行同种检测：B 级提议行
     "is_norow_check_row": "teamlib.py",      # 行同种检测：无板行检出行
     "human_done_entries_from_meta": "teamlib.py",  # human 落痕解析
-    # 文员动作判据（ops#612 R4）：文本事实解析单点 facts，
+    # 文员动作判据（ops#612 R4）：文本事实解析单点 schema，
     # 动作判读单点 rules.predicates，跨仓关联提取单点 gh.source
-    "clean_body": "facts.py",
-    "find_command": "facts.py",
-    "parse_verdict": "facts.py",
-    "parse_rework_done": "facts.py",
-    "parse_suspended_review": "facts.py",
+    "clean_body": "schema.py",
+    "find_command": "schema.py",
+    "parse_verdict": "schema.py",
+    "parse_rework_done": "schema.py",
+    "parse_suspended_review": "schema.py",
     "suspended_review_signal": "rules/reviewhold.py",
-    "parse_machine_line": "facts.py",
-    "parse_signer": "facts.py",
-    "parse_block_line": "facts.py",
-    "cross_ref_lint": "facts.py",
+    "parse_machine_line": "schema.py",
+    "parse_signer": "schema.py",
+    "parse_block_line": "schema.py",
+    "cross_ref_lint": "schema.py",
     "parse_done_human": "rules/scans.py",
     "done_human_authorized": "rules/scans.py",
     "parse_acceptor_name": "rules/scans.py",
@@ -281,12 +281,12 @@ class ClerkCriteriaBehaviorTest(unittest.TestCase):
 
     def test_text_parse_single_point_behavior(self):
         self.assertEqual(
-            facts.parse_verdict("[bai1]\n/verdict changes@abc1234 ｜ 改"),
+            schema.parse_verdict("[bai1]\n/verdict changes@abc1234 ｜ 改"),
             {"action": "changes", "sha": "abc1234", "reason": "改"})
-        self.assertIsNone(facts.parse_verdict("> /verdict approve"))
-        self.assertTrue(facts.parse_rework_done("[bai1] 返工交件"))
-        self.assertFalse(facts.parse_rework_done("> 返工交件"))
-        ml = facts.parse_machine_line(
+        self.assertIsNone(schema.parse_verdict("> /verdict approve"))
+        self.assertTrue(schema.parse_rework_done("[bai1] 返工交件"))
+        self.assertFalse(schema.parse_rework_done("> 返工交件"))
+        ml = schema.parse_machine_line(
             "代次：板行 4349 gen=2\n审查者：pool", ["bai8"])
         self.assertTrue(ml["valid"])
         self.assertEqual(ml["gen"], "2")

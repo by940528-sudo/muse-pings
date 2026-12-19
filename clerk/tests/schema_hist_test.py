@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""boardhist 单测（查询面第 2 步）：临时 git 仓夹具——按行走版本、
+"""schema 单测（查询面第 2 步）：临时 git 仓夹具——按行走版本、
 转移序列、版本时间（当前 (state, owner) 组合进入时刻）。
-用法：python3 clerk/tests/boardhist_test.py [-v]"""
+用法：python3 clerk/tests/schema_hist_test.py [-v]"""
 import os
 import subprocess
 import sys
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-import boardhist  # noqa: E402
+import schema  # noqa: E402
 import teamlib  # noqa: E402
 
 E1, E2, E3, E4, E5 = 1796800000, 1796801000, 1796802000, 1796803000, 1796804000
@@ -24,7 +24,7 @@ def row(rid=5, owner="bai1", state="ready", title="活", gen=1, meta=""):
 
 class HistRepo(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="boardhist-")
+        self.dir = tempfile.mkdtemp(prefix="schema-")
         self.git("init", "-q")
         self.git("config", "user.email", "t@t")
         self.git("config", "user.name", "t")
@@ -59,31 +59,31 @@ class HistRepo(unittest.TestCase):
         self.git("commit", "-q", "-m", f"v{epoch}", env_extra=env)
 
     def test_versions_walk_board_and_archive(self):
-        vs = boardhist.row_versions(self.dir, 5)
+        vs = schema.row_versions(self.dir, 5)
         self.assertEqual([e for e, _ in vs], [E1, E2, E3, E4, E5])
         self.assertEqual([r["state"] for _, r in vs],
                          ["ready", "doing", "doing", "done", "done"])
 
     def test_transitions_and_entered_at(self):
-        vs = boardhist.row_versions(self.dir, 5)
-        tr = boardhist.transitions(vs)
+        vs = schema.row_versions(self.dir, 5)
+        tr = schema.transitions(vs)
         self.assertEqual(tr[0]["changed"], ["created"])
         self.assertIn("state", tr[1]["changed"])
         self.assertIn("owner", tr[2]["changed"])
         # 当前组合 (done, bai2) 自 E4 进入；E5 只改标题不重置版本时间
-        self.assertEqual(boardhist.entered_at(vs), E4)
-        self.assertEqual(boardhist.ages_for(self.dir, [5]), {5: E4})
+        self.assertEqual(schema.entered_at(vs), E4)
+        self.assertEqual(schema.ages_for(self.dir, [5]), {5: E4})
 
     def test_ages_for_budget_deadline_degrades_unknown(self):
         # 板行 3832 首审必改 2：ages 受预算约束，deadline 已过
         # 不发起 git、行列 unfinished 供标 unknown；预算充足
         # 时与 ages_for 同结果且 unfinished 为空。
         import time
-        ages, unfinished = boardhist.ages_for_budget(
+        ages, unfinished = schema.ages_for_budget(
             self.dir, [5, 6], time.monotonic() - 1)
         self.assertEqual(ages, {5: None, 6: None})
         self.assertEqual(unfinished, [5, 6])
-        ages, unfinished = boardhist.ages_for_budget(
+        ages, unfinished = schema.ages_for_budget(
             self.dir, [5], time.monotonic() + 60)
         self.assertEqual(ages, {5: E4})
         self.assertEqual(unfinished, [])
@@ -93,7 +93,7 @@ class HistRepo(unittest.TestCase):
               (E2, row(state="doing",
                        meta=teamlib.fmt_meta({"dispatched": str(E2)}))),
               (E3, row(state="doing"))]
-        tr = boardhist.transitions(vs)
+        tr = schema.transitions(vs)
         self.assertEqual(tr[1]["dispatched"], "set")
         self.assertEqual(tr[2]["dispatched"], "cleared")
 
@@ -101,14 +101,14 @@ class HistRepo(unittest.TestCase):
         # ops#666：快路与全史路逐行一致（含归档移动 E4 组合段、
         # 标题变更不重置）；组合变化即停——blob 读取数远少于
         # 全史版本数（大历史下预算内算完的机制证据）。
-        self.assertEqual(boardhist.entered_at_fast(self.dir, 5), E4)
-        self.assertEqual(boardhist.entered_at_fast(self.dir, 5),
-                         boardhist.entered_at(
-                             boardhist.row_versions(self.dir, 5)))
-        self.assertIsNone(boardhist.entered_at_fast(self.dir, 999))
+        self.assertEqual(schema.entered_at_fast(self.dir, 5), E4)
+        self.assertEqual(schema.entered_at_fast(self.dir, 5),
+                         schema.entered_at(
+                             schema.row_versions(self.dir, 5)))
+        self.assertIsNone(schema.entered_at_fast(self.dir, 999))
         reads = []
-        orig = boardhist._row_at
-        boardhist._row_at = lambda c, s, r, deadline=None: (
+        orig = schema._row_at
+        schema._row_at = lambda c, s, r, deadline=None: (
             reads.append(s), orig(c, s, r, deadline=deadline))[1]
         try:
             # 深历史：同组合段之上再叠 30 个标题版本，快路仍只
@@ -118,11 +118,11 @@ class HistRepo(unittest.TestCase):
                           row(owner="bai2", state="done", gen=3,
                               title=f"活{i}"), E5 + 100 + i)
             self.assertEqual(
-                boardhist.entered_at_fast(self.dir, 5), E4)
+                schema.entered_at_fast(self.dir, 5), E4)
         finally:
-            boardhist._row_at = orig
+            schema._row_at = orig
         self.assertLessEqual(len(reads), 34)  # 30 标题版+E5+E4+E3 边界
-        self.assertEqual(boardhist.ages_for(self.dir, [5]), {5: E4})
+        self.assertEqual(schema.ages_for(self.dir, [5]), {5: E4})
 
     def test_fast_deadline_enforced_on_blocking_reads(self):
         # ops#666 返工（bai5 必改 4）：git log / cat-file 阻塞无
@@ -149,31 +149,31 @@ class HistRepo(unittest.TestCase):
                 self.stdout.close()
         # git log 阻塞：deadline 0.2s 内抛 TimeoutError 并终止 proc
         fake = FakeProc()
-        orig_popen, orig_cap = (boardhist.subprocess.Popen,
-                                boardhist.FAST_TIMEOUT_SEC)
-        boardhist.subprocess.Popen = lambda *a, **k: fake
+        orig_popen, orig_cap = (schema.subprocess.Popen,
+                                schema.FAST_TIMEOUT_SEC)
+        schema.subprocess.Popen = lambda *a, **k: fake
         try:
             t0 = time.monotonic()
             with self.assertRaises(TimeoutError):
-                boardhist.entered_at_fast(
+                schema.entered_at_fast(
                     self.dir, 5, deadline=t0 + 0.2)
             self.assertLess(time.monotonic() - t0, 3)
             self.assertTrue(fake.terminated)
             # 无 deadline：封顶值改小后同样强制到期
             fake2 = FakeProc()
-            boardhist.subprocess.Popen = lambda *a, **k: fake2
-            boardhist.FAST_TIMEOUT_SEC = 0.2
+            schema.subprocess.Popen = lambda *a, **k: fake2
+            schema.FAST_TIMEOUT_SEC = 0.2
             t0 = time.monotonic()
             with self.assertRaises(TimeoutError):
-                boardhist.entered_at_fast(self.dir, 5)
+                schema.entered_at_fast(self.dir, 5)
             self.assertLess(time.monotonic() - t0, 3)
             fake2.close()
         finally:
-            boardhist.subprocess.Popen = orig_popen
-            boardhist.FAST_TIMEOUT_SEC = orig_cap
+            schema.subprocess.Popen = orig_popen
+            schema.FAST_TIMEOUT_SEC = orig_cap
             fake.close()
         # cat-file 阻塞：_Batch.read deadline 到期抛错并关进程
-        batch = boardhist._Batch(self.dir)
+        batch = schema._Batch(self.dir)
         fake3 = FakeProc()
         batch.proc = fake3
         t0 = time.monotonic()
@@ -184,8 +184,8 @@ class HistRepo(unittest.TestCase):
         fake3.close()
 
     def test_missing_row(self):
-        self.assertEqual(boardhist.row_versions(self.dir, 999), [])
-        self.assertIsNone(boardhist.entered_at([]))
+        self.assertEqual(schema.row_versions(self.dir, 999), [])
+        self.assertIsNone(schema.entered_at([]))
 
 
 if __name__ == "__main__":

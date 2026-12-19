@@ -2,13 +2,13 @@
 """teamlib — 判据层共享库（ops#610 R2 分层后定位）。
 
 事实解析与形状（板行/meta/戳/ref/仓注册表/成员身份/新鲜度形状）
-的唯一正本在 facts.py（事实层）；本模块只装判据：义务/评审/租约/
+的唯一正本在 schema.py（事实层）；本模块只装判据：义务/评审/租约/
 配额/关单/巡查等判读单点，判据内部复用 facts 形状。下层不依赖
 上层：facts 不 import 本模块，事实层模块不再为解析上行依赖判据层。
 
-下方 from facts import 是判据层内部复用＋存量上层调用点
+下方 from schema import 是判据层内部复用＋存量上层调用点
 （team/derive/clerk/呈现层 teamlib.<事实符号>）的过渡面：定义只在
-facts 一处；上层调用点按 R3/R5/R6 各段迁移到 facts.<符号>，
+facts 一处；上层调用点按 R3/R5/R6 各段迁移到 schema.<符号>，
 R7 以 grep 清零验收，本件不跨段改在飞 PR 同段文件。
 """
 import calendar
@@ -19,8 +19,8 @@ import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 
-import facts  # noqa: F401  事实层正本（判据层向下依赖）
-from facts import (  # noqa: F401
+import schema  # noqa: F401  事实层正本（判据层向下依赖）
+from schema import (  # noqa: F401
     ACCOUNT_LOGIN, BOARD_HDR, HEAD_DECL_LINES, JST, MEMBERS, MEMBER_SHAPE,
     REPO_BASE, REPO_FULL, REPO_NAMES, REPO_REGISTRY, REPO_SHORT, ROW_KINDS,
     ARCHIVE_BRANCH, ARCHIVE_DIR, VALID_OWNERS, WORLD_FRESH_SEC, agent_line,
@@ -36,10 +36,15 @@ from facts import (  # noqa: F401
     format_rest_delta, parse_rest_delta, rest_stamp_lines,
 )
 from archiveio import archive_row, archived_ids_branch, load_archive_rows  # noqa: E402,F401
-from facts import _epoch_or_none  # noqa: E402,F401 新鲜度形状内部件
-T1_SEC = 60 * 60        # 成员存活／回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见 stamp_ttl_sec（板行 3384 裁定）
-# QUERY_SCHEMA_VER 沿革（23 及以前）：23＝by940528-sudo/muse-ops#666 板行 4643：stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），patrol 收件箱同步呈现，unknown 不再只有仓名/计数；local:ages 改最新往回走组合变化即停（结果等价、只提速）。22＝by940528-sudo/muse-ops#615 板行 4352（R7 收口）：静默检出阈值 2 小时改 1.5 小时（STALE_THRESHOLD_SEC 单一正本，派生点同调、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。21＝by940528-sudo/muse-ops#596 板行 4250：新增只读查询 team ready（PR 就绪一句话判据，teamlib.pr_ready_verdict 唯一判据＋derive.verdict_chain 复用，teamquery.ready_result/fmt_ready 同 dict 双呈现）；team quota 顶部配额一句话（teamlib.rate_limit_verdict 区分 core/二级限流）＋周用量与 core 余量分行标注。20＝by940528-sudo/muse-ops#594 板行 4248：stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝by940528-sudo/muse-ops#577 板行 4168：静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝by940528-sudo/muse-ops#571 板行 4144：stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝by940528-sudo/muse-ops#559 板行 4021：stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝by940528-sudo/muse-ops#557 板行 4014：closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF ops#198 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝by940528-sudo/muse-ops#549 板行 3973：zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 ops#547 整类修复）；14＝by940528-sudo/muse-ops#379 板行 3834 方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 的 by940528-sudo/muse-ops#537 板行 3830 撞号顺延 13，又与 main 的 by940528-sudo/muse-pings#201 板行 3832 的 13 撞号，同步 main 解冲突顺延 14）；13＝by940528-sudo/muse-ops#379 板行 3832 stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 的 ops#537 板行 3830 撞号，同步 main 顺延 13）；12＝by940528-sudo/muse-ops#537 板行 3830：stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝by940528-sudo/muse-ops#526 板行 3780：广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝by940528-sudo/muse-ops#526 板行 3707：等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝by940528-sudo/muse-ops#499 板行 3417：stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，teamquery 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝by940528-sudo/muse-ops#300 板行 3053：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝by940528-sudo/muse-ops#379 板行 2365：stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝by940528-sudo/muse-ops#379 板行 2330（用户 2026-12-13 23:41/23:45 亲令）：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝by940528-sudo/muse-ops#286 板行 1912/1924 广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝ops#286 板行 1807/1808 stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝ops#261 Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝ops#131 stuck 两型判据（findings 类别只增）
-QUERY_SCHEMA_VER = 28    # 28＝（出处见 rules.registry，原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 静默起算的实质板面活动候选增 meta created_at（新建可行动行落行即活动，未满阈值不报、创建后静默满阈值照报）；27＝closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs，closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；26＝（原 24、25 先后撞号，同步 main 解冲突顺延 26）：stale_entity/stale_unblocked 静默起算计入 blocked 期间，逐可行动行 max(对象 updated, 解锁时刻 teamlib.unblocked_since, 实质板面活动) 取最早一段，刚解锁不误报、满阈值照报。25＝stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸；24＝stale_entity 静默基准计入实质板面活动，finding 增 board_activity_at（沿革见上一行与 teamquery.py）
+from schema import _epoch_or_none  # noqa: E402,F401 新鲜度形状内部件
+from rules.policy import ( # noqa: E402,F401 阈值单点
+    BLOCKING_WARN_SEC, DISPATCH_PROTECT_SEC, PROGRESS_STALL_SEC,
+    QUOTA_PERIOD_DAYS, RATE_SIGNAL_FRESH_SEC, RELAY_TIMEOUT_SEC,
+    SCAN_CYCLE_SEC, STALE_ENTITY_SEC, STALE_THRESHOLD_SEC,
+    STALE_UNBLOCKED_SEC, T1_SEC)
+
+# QUERY_SCHEMA_VER 沿革（23 及以前）：23＝stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），patrol 收件箱同步呈现，unknown 不再只有仓名/计数；local:ages 改最新往回走组合变化即停（结果等价、只提速）。22＝R7 收口：静默检出阈值 2 小时改 1.5 小时（STALE_THRESHOLD_SEC 单一正本，派生点同调、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。21＝新增只读查询 team ready（PR 就绪一句话判据，teamlib.pr_ready_verdict 唯一判据＋derive.verdict_chain 复用，render.ready_result/fmt_ready 同 dict 双呈现）；team quota 顶部配额一句话（teamlib.rate_limit_verdict 区分 core/二级限流）＋周用量与 core 余量分行标注。20＝stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 整类修复）；14＝方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 撞号顺延 13，两次与 main 撞号，顺延 14）；13＝stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 撞号，顺延 13）；12＝stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，render 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝用户 2026-12-13 23:41/23:45 亲令：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝stuck 两型判据（findings 类别只增）
+QUERY_SCHEMA_VER = 28    # 28＝（出处见 rules.registry，原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 静默起算的实质板面活动候选增 meta created_at（新建可行动行落行即活动，未满阈值不报、创建后静默满阈值照报）；27＝closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs，closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；26＝（原 24、25 先后撞号，同步 main 解冲突顺延 26）：stale_entity/stale_unblocked 静默起算计入 blocked 期间，逐可行动行 max(对象 updated, 解锁时刻 teamlib.unblocked_since, 实质板面活动) 取最早一段，刚解锁不误报、满阈值照报。25＝stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸；24＝stale_entity 静默基准计入实质板面活动，finding 增 board_activity_at（沿革见上一行与 render.py）
 _DISCLOSURE_TOKEN_RE = re.compile(
     r"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|hsurr:[A-Za-z0-9._~+/=-]+|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}|(?i:authorization)\s*[:=]\s*\S+")
 
@@ -49,8 +54,6 @@ def disclosure_error(text, limit=300):
     s = " ".join(_DISCLOSURE_TOKEN_RE.sub("<redacted:token-shape>", str(text or "")).split())
     return s[:limit] + "…（截断）" if len(s) > limit else s
 
-SCAN_CYCLE_SEC = 30 * 60
-QUOTA_PERIOD_DAYS = 7
 AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
 
 # 自动行点名推进处置义务（by940528-sudo/muse-ops#509 板行 3524）：工具生成的一切自动板行
@@ -84,7 +87,7 @@ def with_advance_duty(title):
 
 def effective_presentation(ob, now=None):
     """义务当前呈现态（板行 3156）：快照标 targeted 但 expand_at 已过即 expanded，
-    与 presentation_allows 同一时刻判读，供 wakebrief 标签等呈现面现算。"""
+    与 presentation_allows 同一时刻判读，供 render 标签等呈现面现算。"""
     if ob.get("presentation") != "targeted":
         return ob.get("presentation")
     expand_at = ob.get("expand_at")
@@ -155,7 +158,7 @@ def confirm_review_block(ob, member, now=None):
 # 派生义务 kind → 呈现/认领路径单一登记表（by940528-sudo/muse-ops#519
 # 裁定 A 板行 3627）：derive 全部义务 kind 在此一处登记，team next
 # 池呈现/收件箱/挂起段、doorbell claimable_pool 可认领计数与空轮
-# 判定、team claim <ref> 可认领面、wakebrief 认领提示一律从本表
+# 判定、team claim <ref> 可认领面、render 认领提示一律从本表
 # 派生，不再各写一份字面名单（两处名单漂移正是 work-issue/
 # degraded-issue 有计数无呈现、close/stale-lease 有计数无成员
 # 消费者的根因，EXP-0012 展示与计数同源、EXP-0004 无成员消费者
@@ -464,7 +467,7 @@ _TITLE_REF_RE = None
 def _title_ref_re():
     global _TITLE_REF_RE
     if _TITLE_REF_RE is None:
-        tokens = sorted(facts.repo_token_map(), key=len, reverse=True)
+        tokens = sorted(schema.repo_token_map(), key=len, reverse=True)
         alt = "|".join(re.escape(t) for t in tokens)
         _TITLE_REF_RE = re.compile(
             r"(?<![A-Za-z0-9_-])(?:"
@@ -487,7 +490,7 @@ def review_ref_title_mismatch(kind, ref, title):
     found = []          # (仓短名或 None, 号, 原文)
     for m in _title_ref_re().finditer(title or ""):
         if m.group(1):
-            short = facts.repo_token_map().get(m.group(1).lower())
+            short = schema.repo_token_map().get(m.group(1).lower())
             found.append((short, int(m.group(2)), m.group(0)))
         else:
             found.append((None, int(m.group(3)), m.group(0)))
@@ -593,8 +596,7 @@ def hard_dep_warnings(rows, downstream_title, blocked_ids):
                 "硬依赖语义，暂无对应审查行——若下游开工前提是上游"
                 "成果已进目标分支（上游 PR 不合入则下游产出作废），"
                 "先挂工作行占位并在 gate_reason 注明「待 PR 开出改"
-                "挂审查行」，PR 开出同动作改挂（by940528-sudo/"
-                "muse-ops#415 裁定）；软依赖可维持")
+                "挂审查行」，PR 开出同动作改挂（裁定）；软依赖可维持")
     return warns
 
 
@@ -637,8 +639,7 @@ def review_done_block(row, downstream_ids, pr_status):
 # 在此：team add 落行前、team gate 改后终态、文员 /blocked
 # 登记后（只提示）、teamgraph 巡查存量检出（title_gate_mismatch）
 # 同调，不在各入口复制拼装判读（EXP-0012）。
-# 收敛口径（池审五项）：判读前剥引号段（同 by940528-sudo/
-# muse-ops#509 捕手剥引用口径，另剥行内代码段）；弱触发词
+# 收敛口径（池审五项）：判读前剥引号段（同捕手剥引用口径，另剥行内代码段）；弱触发词
 # （押后/触发=）只认本行自身属性形态（标题起始/顶层声明），
 # kind=decide/check 的描述性提及与广播行豁免，强声明（未触发
 # 不认领等）除引号段外一律生效；标题前置行已终结（done/cancel/
@@ -970,7 +971,6 @@ def hold_at(row):
 # R7 收口，用户 2026-12-18 亲定 2 小时改 1.5 小时）：行级
 # stale_unblocked、单/PR 级 stale_entity、held_only_issue、
 # hold 豁免上限、巡查再触发冷却全部引用本值，改阈值只改这一处；显示文案走 stale_threshold_label，不另写死小时数。
-STALE_THRESHOLD_SEC = 90 * 60
 
 
 def stale_threshold_label():
@@ -980,15 +980,13 @@ def stale_threshold_label():
 # 无前置阻塞行静默上限（用户 2026-12-13 23:45 JST 亲令定
 # 3 小时、后改 2 小时、R7 改 1.5 小时）：ready 且无未满足前置、
 # updated 超阈值未动即异常（teamgraph stale_unblocked）。
-STALE_UNBLOCKED_SEC = STALE_THRESHOLD_SEC
 # 单/PR 级久未更新上限（by940528-sudo/muse-ops#499 板行 3417，
 # 用户 2026-12-15 亲示、后改 2 小时、R7 改 1.5 小时）：非阻塞 open
-# 单/PR 的 updated_at 超阈值即异常（teamquery stale_entity，
+# 单/PR 的 updated_at 超阈值即异常（render stale_entity，
 # patrol 按对象落 pool 检查行）。与行级 stale_unblocked 同值
 # 不同对象，分开命名防改一处误伤另一处；值同引单一正本，
-# teamquery/patrol 共用。
-STALE_ENTITY_SEC = STALE_THRESHOLD_SEC
-# 巡查自动落行 src 前缀（机读标记单一正本，teamquery 判读/
+# render/patrol 共用。
+# 巡查自动落行 src 前缀（机读标记单一正本，render 判读/
 # teamgraph 板侧判据/patrol 落行共用，by940528-sudo/muse-ops#537
 # 板行 3830）：巡查机制行本身不算实质行——不触发反向僵尸
 # （收尾行 ref 正是已关单）、不触发 stale_unblocked（检查行
@@ -1015,7 +1013,7 @@ PATROL_SRC_PREFIXES = ("patrol-stuck", STALE_ENTITY_SRC_PREFIX,
 # 「档案」即豁免，把标题顺带提及档案的工作单整类误豁免
 # （ops#547「读者带档案」：zombie_issue 与 stale_entity 双双
 # 被压、行全 done 后无人收尾）；「档案沉淀」「带档案」等提及
-# 不豁免。判据单一正本在此，teamquery（zombie/stale）与 clerk
+# 不豁免。判据单一正本在此，render（zombie/stale）与 clerk
 # 无板行检出共用，不各写一份子串表漂移。
 _ARCHIVE_TITLE_RE = re.compile(r"【档案】|\[档案\]|档案单")
 _MASTER_TITLE_RE = re.compile(
@@ -1130,7 +1128,7 @@ def stuck_gh_query_refs(rows):
     （ref 正是已关单/检查对象）、cancelled 行（已终结）与静默
     行（ref 借挂、已关不触发收尾，见 is_silence_row；同 ref
     另有实质行时该 ref 照常进查询面）。
-    cmd_stuck 按此清单逐 ref 查状态，teamquery.stuck_result 按
+    cmd_stuck 按此清单逐 ref 查状态，render.stuck_result 按
     同一清单数 gh_unknown_refs 披露——查询面与披露面同源，
     不再各写一份 kind 过滤而漂移（旧披露只数 work/review，
     check/decide 等 kind 行的读失败看不见）。"""
@@ -1536,11 +1534,11 @@ def closure_section_owners(body, acceptor="验收人"):
 # 落盘（reconciler.apply._archive_batch，5-6 次 REST/批与行数无关），
 # 归档并入文员当轮提交；无单批上限，任意行 done 后文员跑过一轮，
 # board/ 不再有它、archive 分支 board-archive/ 有它且内容完整（team find 对
-# 归档行照常可达，boardsnap all_rows 含归档行）。
+# 归档行照常可达，schema all_rows 含归档行）。
 
 
 def is_cancelled(row):
-    """行是否已被 cancel（meta cancelled_by 非空，by940528-sudo/ muse-ops#534 板行 3807）。team cancel
+    """行是否已被 cancel（meta cancelled_by 非空）。team cancel
     正规路径同时置 state=done，但 cancel 语义只认 cancelled_by 这一机读标记： 存量/手工残留行 state 未同步 done
     时仍是「作废」的确定结论。"""
     return bool(parse_meta((row or {}).get("meta") or "").get(
@@ -1663,7 +1661,6 @@ def capability_degraded(capability):
 # by940528-sudo/muse-ops#309（设计 §2.3/§4.1/§5/§9 Phase 4 任务 3）：
 # 租约判读单函数在 rules.lease.lease_verdict（ops#655 第16条）；
 # 本节只留派单标记读法与保护期常量（progress_stall 共用）。
-DISPATCH_PROTECT_SEC = 6 * 3600
 
 
 def dispatched_ts(row):
@@ -1689,7 +1686,6 @@ PROGRESS_FIELDS = ("row_id", "stage", "done_count", "total_count",
 # 进度停滞阈值（ops#594 定版）：成员轮次 15 分钟、租约 1 小时、
 # 派单保行 6 小时——心跳须在租约/派单过期前出声，30 分钟＝
 # 两个轮次无进度即报「进度停滞」。
-PROGRESS_STALL_SEC = 30 * 60
 PROGRESS_META_KEYS = ("progress", "progress_at", "progress_stage",
                       "progress_done", "progress_total")
 
@@ -1830,8 +1826,7 @@ def clear_progress_meta(meta):
 
 def heartbeat_stale_sec(member, hb=None):
     """心跳过期时限（板行 3384 裁定）：只按身份常量——bai0 恒
-    45 分钟一轮放宽 2 小时（漏一轮不误派，by940528-sudo/
-    muse-ops#309/#361），其余恒 15 分钟一轮为 T1=1 小时；
+    45 分钟一轮放宽 2 小时（漏一轮不误派），其余恒 15 分钟一轮为 T1=1 小时；
     不读用量/旧戳档位字段。hb 参数保留兼容旧调用形状。"""
     if member in AUTO_ASSIGN_EXCLUDED:
         return 2 * T1_SEC
@@ -1883,7 +1878,7 @@ def format_freshness(label, fr):
 def freshness_line(pairs):
     """多信号新鲜度一行拼装单点（ops#613 R5）：pairs 为
     [(label, freshness 三元组), ...]，逐项 format_freshness 后
-    以「｜」连接；next/doctor/wakebrief 不再各自手拼连接符与
+    以「｜」连接；next/doctor/render 不再各自手拼连接符与
     标签顺序（EXP-0012 同一事实同一呈现形状）。"""
     return "｜".join(format_freshness(label, fr)
                       for label, fr in pairs)
@@ -2146,7 +2141,6 @@ def quota_numbers_line(member, meta, t):
 CORE_LOW_REMAINING = 100
 # 二级限流信号新鲜窗：最近响应信号超过此龄不再作二级限流证据
 # （旧信号冒充现状会把已恢复误报成仍被限）。
-RATE_SIGNAL_FRESH_SEC = 600
 
 
 def _epoch_jst(epoch):
@@ -2469,7 +2463,6 @@ def route_lines():
     return [route]
 
 
-BLOCKING_WARN_SEC = 3600  # 「你在卡别人」超 1 小时标【超1h】（ops#261 Phase 0，与 T1 同值）
 
 
 def blocking_lines(rows, me, now):
@@ -2508,13 +2501,12 @@ def blocking_lines(rows, me, now):
     return lines
 
 
-# ---------- 转达判据（ops#308；R2 自 wakebrief 下沉判据层） ----------
+# ---------- 转达判据（R2 自 render 下沉判据层） ----------
 # decider=bai0|user 事项引擎攒页、送达义务进 pool 供认领、认领者
 # 经 bai0 送达；认领后 RELAY_TIMEOUT_SEC 内未送达自动回 pool、
-# 原认领者排除。呈现（攒页文本）在 wakebrief，只呈现不判读；
+# 原认领者排除。呈现（攒页文本）在 render，只呈现不判读；
 # worldbuild 组装 relay.json 只带 relay 事实＋本判据产出的
 # delivery_obligations，不再调呈现层生成 page。
-RELAY_TIMEOUT_SEC = 2 * 3600
 RELAY_COMMAND_HINT = "认领后核对清单、经 bai0 送达、回音分发回各单"
 
 

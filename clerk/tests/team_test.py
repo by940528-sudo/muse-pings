@@ -17,7 +17,8 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
-import facts  # noqa: E402
+import schema  # noqa: E402
+from rules import policy  # noqa: E402 阈值单点（ops#661）
 import store  # noqa: E402
 import teamlib  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
@@ -157,7 +158,7 @@ class SlaTest(unittest.TestCase):
         self.assertTrue(any("已 nudge" in c for c in changes))
         meta = teamlib.parse_meta(rows[0]["meta"])
         self.assertEqual(meta.get("sla_nudged"), str(T))
-        t2 = T + 2 * teamlib.T1_SEC + 1
+        t2 = T + 2 * policy.T1_SEC + 1
         reap(rows, {"bai2": t2}, t2)
         self.assertEqual(rows[0]["owner"], "pool")
         self.assertEqual(rows[0]["gen"], 2)
@@ -173,10 +174,10 @@ class ReapBai0ExemptTest(unittest.TestCase):
 
     def test_bai0_ready_stale_stamp_not_reassigned(self):
         rows = [mkrow(id=9, owner="bai0", gen=3,
-                      updated=T - teamlib.T1_SEC - 1)]
+                      updated=T - policy.T1_SEC - 1)]
         # bai0 戳过期且有新鲜适格者 bai5，仍不改派、gen 不变
         changes, changed = reap(
-            rows, {"bai0": T - teamlib.T1_SEC - 1, "bai5": T}, T)
+            rows, {"bai0": T - policy.T1_SEC - 1, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai0")
         self.assertEqual(rows[0]["gen"], 3)
         self.assertNotIn(9, changed)
@@ -184,10 +185,10 @@ class ReapBai0ExemptTest(unittest.TestCase):
 
     def test_bai0_ready_over_sla_no_nudge_no_pool(self):
         rows = [mkrow(id=10, owner="bai0", gen=3,
-                      updated=T - 2 * teamlib.T1_SEC - 1),
+                      updated=T - 2 * policy.T1_SEC - 1),
                 mkrow(id=11, owner="bai0", gen=4,
-                      updated=T - 2 * teamlib.T1_SEC - 1,
-                      meta=f"sla_nudged={T - 2 * teamlib.T1_SEC}")]
+                      updated=T - 2 * policy.T1_SEC - 1,
+                      meta=f"sla_nudged={T - 2 * policy.T1_SEC}")]
         changes, changed = reap(rows, {"bai0": T}, T)
         # 戳新鲜超 SLA：未 nudge 的不 nudge，已 nudge 满期也不退 pool
         self.assertEqual([r["owner"] for r in rows], ["bai0", "bai0"])
@@ -199,9 +200,9 @@ class ReapBai0ExemptTest(unittest.TestCase):
 
     def test_non_bai0_ready_stale_stamp_still_reassigned(self):
         rows = [mkrow(id=12, owner="bai2", gen=1,
-                      updated=T - teamlib.T1_SEC - 1)]
+                      updated=T - policy.T1_SEC - 1)]
         changes, changed = reap(
-            rows, {"bai2": T - teamlib.T1_SEC - 1, "bai5": T}, T)
+            rows, {"bai2": T - policy.T1_SEC - 1, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai5")
         self.assertEqual(rows[0]["gen"], 2)
         self.assertIn(12, changed)
@@ -1116,16 +1117,16 @@ class WritePathTest(unittest.TestCase):
             raise AssertionError(f"未预期的 git 调用：{args}")
 
         # read_state 读法在 facts（R2）：mock facts git 通道
-        orig_git, orig_clone = facts._git, team.CLONE
-        orig_ensure = facts.ensure_clone
-        facts._git = lambda clone, *a, **kw: fake_git(*a, **kw)
+        orig_git, orig_clone = schema._git, team.CLONE
+        orig_ensure = schema.ensure_clone
+        schema._git = lambda clone, *a, **kw: fake_git(*a, **kw)
         team.CLONE = tmp
-        facts.ensure_clone = lambda clone: None
+        schema.ensure_clone = lambda clone: None
         try:
             rows, stamps, _shas, _meta = team.read_state()
         finally:
-            facts._git, team.CLONE = orig_git, orig_clone
-            facts.ensure_clone = orig_ensure
+            schema._git, team.CLONE = orig_git, orig_clone
+            schema.ensure_clone = orig_ensure
         self.assertEqual([r["id"] for r in rows], [1])
         self.assertEqual(stamps.get("bai2"), 100)
 
@@ -1302,7 +1303,7 @@ class StampTtlReapTest(unittest.TestCase):
 
     def test_over_line_owner_reassigned_at_90min(self):
         rows = [mkrow(id=21, owner="bai2", gen=1,
-                      updated=T - teamlib.T1_SEC - 1)]
+                      updated=T - policy.T1_SEC - 1)]
         changes, changed = reap(
             rows, {"bai2": T - 5400, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai5")
@@ -1310,7 +1311,7 @@ class StampTtlReapTest(unittest.TestCase):
 
     def test_over_line_owner_reassigned_after_2h(self):
         rows = [mkrow(id=22, owner="bai2", gen=1,
-                      updated=T - teamlib.T1_SEC - 1)]
+                      updated=T - policy.T1_SEC - 1)]
         changes, changed = reap(
             rows, {"bai2": T - 7500, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai5")
@@ -1493,8 +1494,8 @@ class CheckRowExemptTest(unittest.TestCase):
     def test_check_row_over_sla_escalates_not_pool(self):
         r = mkrow(id=20, owner="bai4", kind="check",
                   title="[核] #82 关闭条件核查",
-                  updated=T - 2 * teamlib.T1_SEC - 60,
-                  meta=f"sla_nudged={T - 2 * teamlib.T1_SEC}")
+                  updated=T - 2 * policy.T1_SEC - 60,
+                  meta=f"sla_nudged={T - 2 * policy.T1_SEC}")
         changes, changed = reap([r], {"bai4": T}, T)
         self.assertEqual(r["owner"], "bai4")  # 不退 pool
         self.assertEqual(r["state"], "ready")
@@ -1510,7 +1511,7 @@ class CheckRowExemptTest(unittest.TestCase):
 
     def test_check_row_stale_owner_not_reassigned_but_escalates(self):
         r = mkrow(id=21, owner="bai4", title="验收 ops#82",
-                  updated=T - 2 * teamlib.T1_SEC - 60)
+                  updated=T - 2 * policy.T1_SEC - 60)
         changes, _ = reap(
             [r], {"bai4": T - 100000, "bai5": T}, T)
         self.assertEqual(r["owner"], "bai4")  # 不改派
@@ -1990,7 +1991,7 @@ class ChainActiveGuardTest(unittest.TestCase):
     def test_chain_blocks_pool_return(self):
         cand = self._candidate(
             updated=T - 10000,
-            meta=f"sla_nudged={T - 2 * teamlib.T1_SEC - 10}")
+            meta=f"sla_nudged={T - 2 * policy.T1_SEC - 10}")
         sib = mkrow(id=2, owner="bai7", state="doing", ref="ops#130",
                     updated=T - 60, lease_until=T + 600)
         rows = [cand, sib]
@@ -2723,7 +2724,7 @@ class AddTeachingNotice536Test(unittest.TestCase):
     不做形态判定）；任意标题照常落行，提示与唤醒简报常驻行同源。"""
 
     def test_add_always_prints_teaching_line(self):
-        import wakebrief
+        import render
         orig = (team.begin, team.transact_rows)
         team.begin = lambda me, write_stamp=False: T
         try:
@@ -2740,7 +2741,7 @@ class AddTeachingNotice536Test(unittest.TestCase):
                     rc = team.cmd_add("bai1", "pool", title, "ops#536", [])
                 self.assertEqual(rc, 0)
                 self.assertEqual(len(rows), 1)  # 不拦截、照常落行
-                self.assertIn(wakebrief.TEACHING_LINE, out.getvalue())
+                self.assertIn(render.TEACHING_LINE, out.getvalue())
         finally:
             team.begin, team.transact_rows = orig
 

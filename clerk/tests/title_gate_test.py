@@ -75,6 +75,18 @@ class TitleGateErrorsTest(unittest.TestCase):
             self.assertEqual(len(errs), 1, title)
             self.assertIn("#1503", errs[0], title)
 
+    def test_prereq_does_not_cross_chinese_comma(self):
+        # 前置判读不跨中文逗号：逗号后的 done 后不回挂前行号
+        title = "板行 1503 的结论已同步，done 后收口"
+        self.assertFalse(any(
+            rx.search(title)
+            for rx in teamlib._TITLE_GATE_PREREQ_RES))
+        # 无逗号同形态仍认前置（正对照）
+        title = "板行 1503 的结论已同步 done 后收口"
+        self.assertTrue(any(
+            rx.search(title)
+            for rx in teamlib._TITLE_GATE_PREREQ_RES))
+
     def test_descriptive_mention_no_trigger(self):
         # 描述性「板行 N」提及（出处/对象引用）不触发
         self.assertEqual(teamlib.title_gate_errors(

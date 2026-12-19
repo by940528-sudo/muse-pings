@@ -323,7 +323,7 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
         "suspended": result.get("suspended") or []})
     _board = snapshot.get("board") or []
     # relay.json 只带 relay 事实＋送达义务（判据 teamlib 单点）；
-    # 攒页呈现文本由 wakebrief 在呈现时现算，构建不调呈现层（R2）。
+    # 攒页呈现文本由 render 在呈现时现算，构建不调呈现层（R2）。
     files["inbox/relay.json"] = _json_text({
         "generated_at": now, "relay": result["relay"],
         "delivery_obligations": teamlib.relay_obligations(

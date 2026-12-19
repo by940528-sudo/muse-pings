@@ -37,7 +37,7 @@ import sys
 import tokenize
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import facts  # noqa: E402  板行形状唯一正本：BOARD_HDR/ROW_KINDS/MEMBER_SHAPE
+import schema  # noqa: E402  板行形状唯一正本：BOARD_HDR/ROW_KINDS/MEMBER_SHAPE
 
 FUNC_LIMIT = 120
 FILE_LIMIT = 1000
@@ -69,6 +69,16 @@ BASELINE_RENAMES = {
     },
     "files": {},
 }
+# 灰名单条目合并登记：多旧文件并成一新文件时，
+# base 比对上限＝各前身基线（不在灰名单的前身按登记实测行数）之和，
+# 合并后总量只许缩、此后按新条目棘轮；借合并抬高总量仍红。
+# 前身值 None＝取 base 基线值。新增合并同批在此登记。
+BASELINE_MERGES = {
+    "files": {
+        "schema.py": {"facts.py": None, "boardsnap.py": 76,
+                      "boardhist.py": 388},
+    },
+}
 SCAN_GLOBS = ("*.py", "clerk/*.py", "gh/*.py", "rules/*.py",
               "reconciler/*.py",
               ".github/scripts/*.py", "gates/*.py")
@@ -86,26 +96,26 @@ def lint_board_text(filename, text):
     lines = text.splitlines()
     if len(lines) != 2:
         return [f"{filename}: 须恰好 2 行（表头＋行），实测 {len(lines)} 行"]
-    if lines[0] != facts.BOARD_HDR:
-        errs.append(f"{filename}: 表头与 facts.BOARD_HDR 不符")
+    if lines[0] != schema.BOARD_HDR:
+        errs.append(f"{filename}: 表头与 schema.BOARD_HDR 不符")
     cols = lines[1].split("\t")
-    names = facts.BOARD_HDR.split("\t")
+    names = schema.BOARD_HDR.split("\t")
     if len(cols) != len(names):
         errs.append(f"{filename}: 列数须 {len(names)}，实测 {len(cols)}")
         return errs
     row = dict(zip(names, cols))
     if row["id"] != m.group(1):
         errs.append(f"{filename}: 文件名 id {m.group(1)} != 行内 id {row['id']}")
-    if row["owner"] != "pool" and not re.fullmatch(facts.MEMBER_SHAPE,
+    if row["owner"] != "pool" and not re.fullmatch(schema.MEMBER_SHAPE,
                                                   row["owner"]):
         errs.append(f"{filename}: owner 枚举非法 {row['owner']!r}"
                     "（须 pool 或 bai<数字>）")
     if row["state"] not in ROW_STATES:
         errs.append(f"{filename}: state 枚举非法 {row['state']!r}"
                     f"（须 {'/'.join(ROW_STATES)}）")
-    if row["kind"] and row["kind"] not in facts.ROW_KINDS:
+    if row["kind"] and row["kind"] not in schema.ROW_KINDS:
         errs.append(f"{filename}: kind 枚举非法 {row['kind']!r}"
-                    f"（须空或 {'/'.join(facts.ROW_KINDS)}）")
+                    f"（须空或 {'/'.join(schema.ROW_KINDS)}）")
     if not row["gen"].isdigit() or int(row["gen"]) < 1:
         errs.append(f"{filename}: gen 须正整数，实测 {row['gen']!r}")
     for col in ("lease_until", "updated", "due"):
@@ -206,8 +216,15 @@ def check_sizes(measured, baseline, base_baseline=None):
             renames = BASELINE_RENAMES.get(kind, {})
             old = {renames.get(k, k): v
                    for k, v in base_baseline.get(kind, {}).items()}
+            merges = BASELINE_MERGES.get(kind, {})
             for key in sorted(base):
-                if key not in old:
+                if key in merges:
+                    cap = sum(old.get(src, size or 0)
+                              for src, size in merges[key].items())
+                    if base[key] > cap:
+                        errs.append(f"体量门 {key}: 基线被抬高 "
+                                    f"合并上限 {cap} -> {base[key]}，不许")
+                elif key not in old:
                     errs.append(f"体量门 {key}: 灰名单新增条目不许"
                                 "（存量基线只许变小）")
                 elif base[key] > old[key]:
@@ -219,6 +236,14 @@ def check_sizes(measured, baseline, base_baseline=None):
 # ---------- ③ 注释出处门 ----------
 
 COMMENT_SCAN_GLOBS = SCAN_GLOBS + ("gh/*.py",)
+# 注释灰名单合并登记：多旧文件并成一新文件时，base 比对时
+# 前身条目翻译到新文件、计数上限＝各前身之和，只许缩——
+# 搬家不算新增、借合并新增条目或抬高计数仍红（同体量门
+# BASELINE_MERGES 口径）。新增合并同批在此登记。
+COMMENT_BASELINE_MERGES = {
+    "schema.py": ("facts.py", "boardsnap.py", "boardhist.py"),
+    "render.py": ("teamquery.py", "wakebrief.py"),
+}
 # 单号/板行号形态：ops 井号数字、仓名井号数字、裸井号数字、
 # 板行加数字。井号前须非词字符，防颜色码与锚点误伤。
 COMMENT_REF_RE = re.compile(
@@ -297,7 +322,10 @@ def check_comment_refs(measured, baseline, base_baseline=None):
                     "降到实测值（--write-baseline）")
     if base_baseline is not None:
         for rel in sorted(baseline):
-            old = base_baseline.get(rel, {})
+            old = dict(base_baseline.get(rel, {}))
+            for src in COMMENT_BASELINE_MERGES.get(rel, ()):
+                for key, n in base_baseline.get(src, {}).items():
+                    old[key] = old.get(key, 0) + n
             for key in sorted(baseline[rel]):
                 if key not in old:
                     errs.append(

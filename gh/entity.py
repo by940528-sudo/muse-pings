@@ -10,16 +10,16 @@ facts 单点。读不到返回 None（unknown），不冒充空/无问题；
 from datetime import datetime as _datetime, timezone as _timezone
 from urllib.parse import quote
 
-import facts
+import schema
 
 
 def ref_target(ref):
-    """ref -> (repo_full, number)；认不出返回 None（facts.parse_ref
+    """ref -> (repo_full, number)；认不出返回 None（schema.parse_ref
     唯一口径，与 team.ref_target 同）。"""
-    pr = facts.parse_ref(ref)
+    pr = schema.parse_ref(ref)
     if pr is None:
         return None
-    return "by940528-sudo/" + facts.REPO_FULL[pr[0]], pr[1]
+    return "by940528-sudo/" + schema.REPO_FULL[pr[0]], pr[1]
 
 
 def _clip(text, limit=240):
@@ -104,13 +104,13 @@ def entity_comments(api, ref):
 
 # verdict/返工标记文本解析单点 facts（ops#612 R4 下沉）：
 # 查询面直引同一实现，不再经文员命令入口上行加载。
-parse_verdict = facts.parse_verdict
+parse_verdict = schema.parse_verdict
 
 
-parse_rework_done = facts.parse_rework_done
+parse_rework_done = schema.parse_rework_done
 
 
-parse_suspended_review = facts.parse_suspended_review
+parse_suspended_review = schema.parse_suspended_review
 
 
 def comment_facts(comments):
@@ -125,9 +125,9 @@ def comment_facts(comments):
     for c in comments or []:
         body = c.get("body") or ""
         at = c.get("created_at") or ""
-        by = facts.author_prefix(body) or facts.agent_line(body) or ""
+        by = schema.author_prefix(body) or schema.agent_line(body) or ""
         cands = [[rid, sig] for rid, sig in
-                 facts.identity_candidates(body)] if not by else []
+                 schema.identity_candidates(body)] if not by else []
         extra = {"board_candidates": cands} if cands else {}
         if parse_rework_done(body):
             rework_done.append({"by": by, "at": at, **extra})
@@ -149,9 +149,9 @@ def comment_facts(comments):
 
 
 def verdicts_in_comments(bodies):
-    """评论正文列表 -> /verdict 判读列表（facts.parse_verdict 唯一
+    """评论正文列表 -> /verdict 判读列表（schema.parse_verdict 唯一
     实现，查询层只转调——与文员同口径，设计稿第 3 步验收判据）。"""
-    parse = facts.parse_verdict
+    parse = schema.parse_verdict
     out = []
     for b in bodies or ():
         v = parse(b)
@@ -199,7 +199,7 @@ def _pr_comment_signals(api, repo, num, ref, board_rows):
             verdicts.append({
                 "value": v["action"], "head_sha": v.get("sha") or "",
                 "at": c.get("created_at") or "",
-                "by": facts.resolve_identity(c.get("body") or "",
+                "by": schema.resolve_identity(c.get("body") or "",
                                                board_rows, pr_ref=ref),
                 "url": c.get("html_url") or ""})
         # 返工完成（ops#600）/挂起续审（板行 4767）信号：与 verdict 同批评论判读、零新增 REST，形状与 worldio 同构，
@@ -207,13 +207,13 @@ def _pr_comment_signals(api, repo, num, ref, board_rows):
         susp = parse_suspended_review(c.get("body") or "")
         if susp:
             suspended_reviews.append({
-                "by": facts.resolve_identity(c.get("body") or "",
+                "by": schema.resolve_identity(c.get("body") or "",
                                                board_rows, pr_ref=ref),
                 "head_sha": susp["head_sha"], "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
         if parse_rework_done(c.get("body") or ""):
             rework_done.append({
-                "by": facts.resolve_identity(c.get("body") or "",
+                "by": schema.resolve_identity(c.get("body") or "",
                                                board_rows, pr_ref=ref),
                 "at": c.get("created_at") or "",
                 "url": c.get("html_url") or ""})
@@ -227,9 +227,9 @@ def pr_review_facts_detail(api, ref, board_rows=None):
     verdicts/url），供 derive.review_obligation_dissolved 同判据
     复核。身份识别同 facts 口径（首署名 -> Agent 行 -> 板行号
     反查 owner -> 未知，禁回退 login）；board_rows 须为
-    facts.identity_rows(活板, 归档行) 并集（板行 4682：
+    schema.identity_rows(活板, 归档行) 并集（
     verdict/返工回执/推头者同口径，审查行归档后仍反查得到）。
-    任一步读不到返回 (None, error)（ops#683：error 带底层
+    任一步读不到返回 (None, error)（error 带底层
     原因——异常类型/原文截断、HTTP 状态与 message、缺失字段，
     调用方拒绝文案原样带出，fail-closed 口径不变：仍拒绝、
     不落行、不凭缺失放行；成功 error 为空串）。
@@ -239,8 +239,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
     失败区分：非 PR 无推头者、不硬拒认领。例外：404 message
     明示实体不在 world facts（localfacts 缺实体标记，含
     generated_at）时不是「已证非 PR」而是事实缺失，返回
-    (None, error) 让 claim fail-closed 并带原因（ops#683
-    验收：PR 不在 facts 与真非 PR 可区分）。"""
+    (None, error) 让 claim fail-closed 并带原因（验收：PR 不在 facts 与真非 PR 可区分）。"""
     tgt = ref_target(ref)
     if tgt is None:
         return None, f"ref 认不出：{ref}"
@@ -265,7 +264,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
         _pr_comment_signals(api, repo, num, ref, board_rows)
     if _err:
         return None, _err
-    # 头提交恒读（板行 3462）：推头者身份（提交信息署名， facts 同口径）进复核适格判读，解冲突推头者与作者 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
+    # 头提交恒读：推头者身份（提交信息署名， facts 同口径）进复核适格判读，解冲突推头者与作者 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
     # None（调用方拒绝认领稍后重试，不凭缺失放行）。
     try:
         status, cd = api("GET", repo, f"commits/{head_sha}")
@@ -280,14 +279,14 @@ def pr_review_facts_detail(api, ref, board_rows=None):
     if not head_pushed_at:
         return None, (f"commits/{head_sha[:8]} 响应缺提交时刻"
                       f"（{repo}#{num} head_pushed_at 空）")
-    head_pusher = facts.resolve_identity(
+    head_pusher = schema.resolve_identity(
         commit.get("message") or "", board_rows, pr_ref=ref)
     changed_files = _pr_changed_files(api, repo, num)
-    short = facts.normalize_ref(ref)
+    short = schema.normalize_ref(ref)
     # 机读行事实（板行 4083）：正文缺有效机读行时 verdict 链 无法派生，team merge 正门据此硬拦并提示补行+/verdict。
-    # 解析复用 facts.parse_machine_line 唯一实现，成员集合由 板行现算（形状准入兜底，valid_owner 口径）。
-    ml = facts.parse_machine_line( d.get("body") or "",
-        facts.derive_members(board_rows or ()))
+    # 解析复用 schema.parse_machine_line 唯一实现，成员集合由 板行现算（形状准入兜底，valid_owner 口径）。
+    ml = schema.parse_machine_line( d.get("body") or "",
+        schema.derive_members(board_rows or ()))
     return {"repo": repo, "number": num,
             "machine_line_valid": bool(ml.get("valid")),
             "machine_line_author": ml.get("author") or "",
@@ -304,7 +303,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
             "head_repo": (((d.get("head") or {}).get("repo")
                            or {}).get("full_name") or ""),
             "head_sha": head_sha, "head_pushed_at": head_pushed_at,
-            "author": facts.author_identity(d.get("title") or "",
+            "author": schema.author_identity(d.get("title") or "",
                                               d.get("body") or ""),
             "title": d.get("title") or "",
             "body": d.get("body") or "",
@@ -319,7 +318,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
 
 
 def _pr_changed_files(api, repo, num):
-    """改动文件清单（板行 3555 大件判据）：取不到记 None
+    """改动文件清单（大件判据）：取不到记 None
     交 verdict_chain 判 unknown 拒绝合入，不拖垮 claim。"""
     changed_files, page = [], 1
     while True:
@@ -344,7 +343,7 @@ def _pr_changed_files(api, repo, num):
 
 def pr_review_facts(api, ref, board_rows=None):
     """pr_review_facts_detail 只丢 error 的兼容面（同
-    ref_status/ref_status_detail 先例 ops#666）；拒绝文案须带
+    ref_status/ref_status_detail 先例）；拒绝文案须带
     底层原因的调用方（claim/merge/ready）直调 detail 版。"""
     return pr_review_facts_detail(api, ref, board_rows=board_rows)[0]
 

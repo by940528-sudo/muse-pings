@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 sys.path.insert(0, ROOT)
 import derive as D  # noqa: E402
-import facts  # noqa: E402
+import schema  # noqa: E402
 import gh  # noqa: E402
 import gh.sync  # noqa: E402
 
@@ -65,10 +65,10 @@ class ParseTest(unittest.TestCase):
                 "by940528-sudo/muse-pings#267\n\n"
                 f"- 所审头：{HEAD}（板行 4764 gen=1，作者 bai12）\n"
                 "- 实质结论：除同步解冲突外无其他必改。\n")
-        self.assertEqual(facts.parse_suspended_review(body),
+        self.assertEqual(schema.parse_suspended_review(body),
                          {"head_sha": HEAD})
         self.assertIs(gh.entity.parse_suspended_review,
-                      facts.parse_suspended_review)
+                      schema.parse_suspended_review)
 
     def test_quoted_fenced_mention_unbound_rejected(self):
         cases = [
@@ -81,7 +81,7 @@ class ParseTest(unittest.TestCase):
         ]
         for body in cases:
             with self.subTest(body=body[:30]):
-                self.assertIsNone(facts.parse_suspended_review(body))
+                self.assertIsNone(schema.parse_suspended_review(body))
 
 
 class DeriveDedupTest(unittest.TestCase):

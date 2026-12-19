@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""teamquery 用例层单测：show 结果 dict 与文本同源（EXP-0012）。
+"""render 用例层单测：show 结果 dict 与文本同源（EXP-0012）。
 快照与版本由夹具注入，不碰网络与真实板。
-用法：python3 clerk/tests/teamquery_test.py [-v]"""
+用法：python3 clerk/tests/render_query_test.py [-v]"""
 import os
 import sys
 import unittest
@@ -9,7 +9,8 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 import teamgraph  # noqa: E402
 import teamlib  # noqa: E402
-import teamquery  # noqa: E402
+from rules import policy  # noqa: E402 阈值单点（ops#661）
+import render  # noqa: E402
 
 NOW = 1796900000
 
@@ -42,7 +43,7 @@ class ShowTest(unittest.TestCase):
         snap = snap_of(rows)
         versions = [(NOW - 7200, mkrow(2, state="ready")),
                     (NOW - 3600, mkrow(2, state="doing"))]
-        res = teamquery.show_result(snap, 2, NOW, versions=versions,
+        res = render.show_result(snap, 2, NOW, versions=versions,
                                     with_chain=True)
         self.assertEqual(res["schema"], teamlib.QUERY_SCHEMA_VER)
         self.assertEqual(res["row"]["blocked"][0]["status"], "resolved")
@@ -51,14 +52,14 @@ class ShowTest(unittest.TestCase):
         self.assertEqual([s["id"] for s in res["siblings"]], [1, 3])
         self.assertEqual([s["id"] for s in res["chain_rows"]["ancestors"]],
                          [1])
-        text = "\n".join(teamquery.fmt_show(res))
+        text = "\n".join(render.fmt_show(res))
         self.assertIn("前链深度 1", text)
         self.assertIn("同 ref 兄弟行", text)
 
     def test_show_missing_and_no_history(self):
         snap = snap_of([mkrow(1)])
-        self.assertIsNone(teamquery.show_result(snap, 999, NOW))
-        res = teamquery.show_result(snap, 1, NOW, versions=None)
+        self.assertIsNone(render.show_result(snap, 999, NOW))
+        res = render.show_result(snap, 1, NOW, versions=None)
         self.assertIsNone(res["history"])
         self.assertEqual(res["disclosures"]["history"], "unavailable")
 
@@ -71,19 +72,19 @@ class FindTest(unittest.TestCase):
         self.snap = snap_of(self.rows)
 
     def test_resolve_modes(self):
-        p = teamquery.resolve_query(self.snap, "exp#16")
+        p = render.resolve_query(self.snap, "exp#16")
         self.assertEqual(p["mode"], "ref")
         self.assertEqual(sorted(p["row_ids"]), [10, 11])
-        p = teamquery.resolve_query(
+        p = render.resolve_query(
             self.snap, "https://github.com/by940528-sudo/muse-exp/pull/16")
         self.assertEqual(p["mode"], "url")
         self.assertEqual(p["refs"], ["exp#16"])
-        p = teamquery.resolve_query(self.snap, "12")
+        p = render.resolve_query(self.snap, "12")
         self.assertEqual(p["mode"], "row")
-        p = teamquery.resolve_query(self.snap, "16")
+        p = render.resolve_query(self.snap, "16")
         self.assertEqual(p["mode"], "number_refs")
         self.assertEqual(p["refs"], ["exp#16"])
-        p = teamquery.resolve_query(self.snap, "行1")
+        p = render.resolve_query(self.snap, "行1")
         self.assertEqual(p["mode"], "keyword")
         self.assertTrue(p["row_ids"])
 
@@ -93,19 +94,19 @@ class FindTest(unittest.TestCase):
                                     "merged": True, "is_pr": True},
                          "verdicts": [{"action": "approve", "sha": "abc",
                                        "reason": "好"}]}}
-        res = teamquery.find_result(self.snap, "exp#16", NOW, gh_by_ref=gh)
+        res = render.find_result(self.snap, "exp#16", NOW, gh_by_ref=gh)
         e = res["entities"][0]
         self.assertTrue(e["has_verdict"])
         self.assertEqual(e["review_rows"], [11])
-        text = "\n".join(teamquery.fmt_find(res))
+        text = "\n".join(render.fmt_find(res))
         self.assertIn("审查结论（/verdict）：有", text)
 
     def test_find_gh_unknown_disclosed(self):
-        res = teamquery.find_result(self.snap, "exp#16", NOW,
+        res = render.find_result(self.snap, "exp#16", NOW,
                                     gh_by_ref={"exp#16": {"status": None,
                                                           "verdicts": None}})
         self.assertEqual(res["disclosures"]["gh_unknown_refs"], 1)
-        self.assertIn("gh unknown", "\n".join(teamquery.fmt_find(res)))
+        self.assertIn("gh unknown", "\n".join(render.fmt_find(res)))
 
 
 class ChainLoadStuckTest(unittest.TestCase):
@@ -113,10 +114,10 @@ class ChainLoadStuckTest(unittest.TestCase):
         rows = [mkrow(1, state="done", ref="ops#9"),
                 mkrow(2, state="ready", ref="ops#9", blocked_by=[1]),
                 mkrow(3, state="doing", ref="ops#9")]
-        res = teamquery.chain_result(snap_of(rows), "ops#9", NOW)
+        res = render.chain_result(snap_of(rows), "ops#9", NOW)
         self.assertEqual(res["row"]["id"], 2)  # 未 done 最小行号为主行
         self.assertEqual(res["chain"]["fwd_depth"], 1)
-        self.assertIsNone(teamquery.chain_result(snap_of(rows), "ops#404",
+        self.assertIsNone(render.chain_result(snap_of(rows), "ops#404",
                                                  NOW))
 
     def test_load_table_and_pool(self):
@@ -125,19 +126,19 @@ class ChainLoadStuckTest(unittest.TestCase):
                 mkrow(3, owner="pool", state="ready", kind="work")]
         snap = snap_of(rows)
         snap["members"] = ["bai8", "pool"]
-        res = teamquery.load_result(snap, NOW, ages={1: NOW - 120})
+        res = render.load_result(snap, NOW, ages={1: NOW - 120})
         self.assertEqual(res["people"]["bai8"]["total"], 1)
         self.assertEqual(res["pool"]["review_open"], 1)
         self.assertEqual(res["pool"]["total"], 2)
-        text = "\n".join(teamquery.fmt_load(res))
+        text = "\n".join(render.fmt_load(res))
         self.assertIn("池待审单列", text)
 
     def test_fmt_load_member_numeric_order(self):
         # bai10/bai11 数值序：字典序会排到 bai2 前（PR 一审打回补测）
         snap = snap_of([])
         snap["members"] = ["bai11", "bai2", "bai10", "bai9", "pool"]
-        res = teamquery.load_result(snap, NOW)
-        names = [ln.split("：")[0] for ln in teamquery.fmt_load(res)[1:-1]]
+        res = render.load_result(snap, NOW)
+        names = [ln.split("：")[0] for ln in render.fmt_load(res)[1:-1]]
         self.assertEqual(names, ["bai2", "bai9", "bai10", "bai11"])
 
     def test_stuck_merges_board_and_gh(self):
@@ -155,7 +156,7 @@ class ChainLoadStuckTest(unittest.TestCase):
                         "head": "", "merged": True, "is_pr": True},
               "exp#7": {"state": "open", "title": "", "first_line": "",
                         "head": "", "merged": False, "is_pr": True}}
-        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
+        res = render.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
                                      gh_by_ref=gh)
         cats = [f["category"] for f in res["findings"]]
         self.assertIn("lease_expired", cats)
@@ -164,7 +165,7 @@ class ChainLoadStuckTest(unittest.TestCase):
         self.assertIn("board_gh_conflict", cats)  # ops#9 已合入行未 done
         self.assertEqual(res["disclosures"]["xrepo_error_repos"],
                          ["muse-ops"])
-        text = "\n".join(teamquery.fmt_stuck(res))
+        text = "\n".join(render.fmt_stuck(res))
         self.assertIn("只报告不处置", text)
 
     def test_stuck_blocker_idle_counted(self):
@@ -176,13 +177,13 @@ class ChainLoadStuckTest(unittest.TestCase):
                       updated=NOW - 7200)]
         snap = snap_of(rows)
         snap["stamp_epochs"] = {"bai6": NOW, "bai2": NOW}
-        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo={},
+        res = render.stuck_result(snap, NOW, ages={}, xrepo={},
                                      gh_by_ref={})
         cats = [f["category"] for f in res["findings"]]
         self.assertIn("blocker_idle", cats)
         self.assertEqual(res["count"], len(res["findings"]))
         self.assertGreaterEqual(res["count"], 1)
-        text = "\n".join(teamquery.fmt_stuck(res))
+        text = "\n".join(render.fmt_stuck(res))
         self.assertIn("blocker 静默卡人", text)
 
     def test_stuck_wait_residue_not_hidden(self):
@@ -195,7 +196,7 @@ class ChainLoadStuckTest(unittest.TestCase):
                       blocked_by=[1786], updated=NOW - 7200)]
         snap = snap_of(rows)
         snap["stamp_epochs"] = {}
-        res = teamquery.stuck_result(
+        res = render.stuck_result(
             snap, NOW, ages={1786: NOW - 5 * 3600}, xrepo={},
             gh_by_ref={})
         self.assertGreaterEqual(res["count"], 1)
@@ -213,14 +214,14 @@ class ChainLoadStuckTest(unittest.TestCase):
                       updated=NOW - 6 * 3600)]
         snap = snap_of(rows)
         snap["stamp_epochs"] = {}
-        res = teamquery.stuck_result(
+        res = render.stuck_result(
             snap, NOW,
             ages={1755: NOW - 60, 2002: NOW - 6 * 3600},
             xrepo={}, gh_by_ref={})
         cats = {(f["row_id"], f["category"]) for f in res["findings"]}
         self.assertIn((1755, "ready_unclaimed"), cats)
         self.assertEqual(res["expected_waiting"], [])
-        text = "\n".join(teamquery.fmt_stuck(res))
+        text = "\n".join(render.fmt_stuck(res))
         self.assertIn("广播行未关", text)
         self.assertIn("无预期等待窗", text)
 
@@ -229,18 +230,18 @@ class ChainLoadStuckTest(unittest.TestCase):
         rows = [mkrow(1, state="doing", branch="work/bai1/x",
                       next="等复审", wo="ops#261")]
         snap = snap_of(rows)
-        res = teamquery.show_result(snap, 1, NOW, versions=None)
+        res = render.show_result(snap, 1, NOW, versions=None)
         self.assertEqual((res["row"]["branch"], res["row"]["next"],
                           res["row"]["wo"]),
                          ("work/bai1/x", "等复审", "ops#261"))
-        text = "\n".join(teamquery.fmt_show(res))
+        text = "\n".join(render.fmt_show(res))
         self.assertIn("分支 work/bai1/x", text)
         self.assertIn("工单 ops#261", text)
 
     def test_stuck_clean(self):
         snap = snap_of([mkrow(1, state="done")])
         snap["stamp_epochs"] = {}
-        res = teamquery.stuck_result(snap, NOW, ages={}, xrepo={},
+        res = render.stuck_result(snap, NOW, ages={}, xrepo={},
                                      gh_by_ref={})
         self.assertEqual(res["count"], 0)
 
@@ -257,7 +258,7 @@ class BoardDoneNoFindingTest(unittest.TestCase):
         xrepo = {repo: {"open_prs": [], "open_issues": open_issues,
                         "merged_prs": [], "issue_bodies": {},
                         "issue_states": {}}}
-        return teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
+        return render.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
                                       gh_by_ref={})
 
     def _issue(self, n, title):
@@ -308,7 +309,7 @@ class StuckBudgetDisclosureTest(unittest.TestCase):
 
     def test_unknown_segments_disclosed_not_clean(self):
         snap = snap_of([])
-        res = teamquery.stuck_result(
+        res = render.stuck_result(
             snap, NOW, ages={}, xrepo={}, gh_by_ref={},
             unknown_segments=["xrepo:muse-ops", "ref:ops#1"],
             budget_sec=55, elapsed_sec=55.04)
@@ -317,7 +318,7 @@ class StuckBudgetDisclosureTest(unittest.TestCase):
                          ["xrepo:muse-ops", "ref:ops#1"])
         self.assertEqual(d["budget_sec"], 55)
         self.assertEqual(d["elapsed_sec"], 55.0)
-        text = "\n".join(teamquery.fmt_stuck(res))
+        text = "\n".join(render.fmt_stuck(res))
         self.assertIn("unknown", text)
         self.assertNotIn("都干净", text)
 
@@ -330,7 +331,7 @@ class StuckBudgetDisclosureTest(unittest.TestCase):
         self.assertEqual(teamlib.stuck_gh_query_refs(rows),
                          ["ops#310"])
         snap = snap_of(rows)
-        res = teamquery.stuck_result(
+        res = render.stuck_result(
             snap, NOW, ages={}, xrepo={},
             gh_by_ref={"ops#310": None},
             unknown_segments=["local:ages", "ref:ops#310"],
@@ -340,7 +341,7 @@ class StuckBudgetDisclosureTest(unittest.TestCase):
         self.assertEqual(res["disclosures"]["gh_unknown_refs"], 1)
         self.assertNotIn("closed_issue_open_rows",
                          [f["category"] for f in res["findings"]])
-        res = teamquery.stuck_result(
+        res = render.stuck_result(
             snap, NOW, ages={}, xrepo={},
             gh_by_ref={"ops#310": {"state": "closed", "title": "总单",
                                    "merged": False, "is_pr": False,
@@ -358,7 +359,7 @@ class StuckBudgetDisclosureTest(unittest.TestCase):
         snap = snap_of(rows)
         snap["stamp_epochs"] = {"bai1": NOW}
         secret = "ghp_" + "A" * 30
-        res = teamquery.stuck_result(
+        res = render.stuck_result(
             snap, NOW, ages={},
             xrepo={"muse-ops": {"error":
                                 f"RuntimeError: GET issues -> 403 "
@@ -374,16 +375,16 @@ class StuckBudgetDisclosureTest(unittest.TestCase):
         self.assertNotIn(secret, d["xrepo_errors"]["muse-ops"])
         self.assertEqual(d["gh_unknown_refs"], 1)
         self.assertIn("HTTP 503", d["gh_unknown_detail"]["ops#310"])
-        text = "\n".join(teamquery.fmt_stuck(res))
+        text = "\n".join(render.fmt_stuck(res))
         self.assertIn("secondary rate limit", text)
         self.assertIn("ops#310：issues/310 HTTP 503", text)
         self.assertNotIn(secret, text)
 
     def test_no_unknown_empty_list_and_local_segment(self):
         snap = snap_of([])
-        res = teamquery.stuck_result(snap, NOW, ages={})
+        res = render.stuck_result(snap, NOW, ages={})
         self.assertEqual(res["disclosures"]["unknown_segments"], [])
-        local = "\n".join(teamquery.fmt_stuck(res, local_only=True))
+        local = "\n".join(render.fmt_stuck(res, local_only=True))
         self.assertIn("本地板面段", local)
         self.assertIn("跨仓段进行中", local)
 
@@ -399,7 +400,7 @@ class ClosedIssueOpenRowsTest(unittest.TestCase):
                               "closed_issues": list(closed_issues),
                               "merged_prs": [], "issue_bodies": {},
                               "issue_states": {}}}
-        return teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
+        return render.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
                                       gh_by_ref=gh or {})
 
     def _closed(self, res):
@@ -427,7 +428,7 @@ class ClosedIssueOpenRowsTest(unittest.TestCase):
         self.assertEqual(c[0]["owner"], "pool")
         self.assertIn("done/cancel", c[0]["action"])
         self.assertIn("回帖", c[0]["action"])
-        self.assertIn("反向僵尸", "\n".join(teamquery.fmt_stuck(res)))
+        self.assertIn("反向僵尸", "\n".join(render.fmt_stuck(res)))
         # 去重：同行不再报 stale_unblocked（1497 已静默 9h）
         cats = {(f["row_id"], f["category"])
                 for f in res["findings"]}
@@ -569,7 +570,7 @@ class EvidenceAnchorStuckTest(unittest.TestCase):
                               "closed_issues": list(closed_issues),
                               "merged_prs": [], "issue_bodies": {},
                               "issue_states": {}}}
-        return teamquery.stuck_result(snap, NOW, ages=ages or {},
+        return render.stuck_result(snap, NOW, ages=ages or {},
                                       xrepo=xrepo, gh_by_ref=gh)
 
     def _cats(self, res, cat):
@@ -701,7 +702,7 @@ class EvidenceAnchorStuckTest(unittest.TestCase):
             res["disclosures"]["closed_at_unknown_refs"],
             ["ops#499"])
         self.assertIn("closed_at unknown",
-                      "\n".join(teamquery.fmt_stuck(res)))
+                      "\n".join(render.fmt_stuck(res)))
 
 
 class StaleRowCooldownTest(unittest.TestCase):
@@ -711,7 +712,7 @@ class StaleRowCooldownTest(unittest.TestCase):
     def _res(self, rows, arch=()):
         snap = snap_of(rows, arch=arch)
         snap["stamp_epochs"] = {}
-        return teamquery.stuck_result(snap, NOW, ages={}, xrepo={},
+        return render.stuck_result(snap, NOW, ages={}, xrepo={},
                                       gh_by_ref={})
 
     def test_stale_row_reported_with_ref(self):
@@ -775,7 +776,7 @@ class StaleEntityTest(unittest.TestCase):
                         "open_issues": list(issues),
                         "merged_prs": [], "issue_bodies": {},
                         "issue_states": {}}}
-        return teamquery.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
+        return render.stuck_result(snap, NOW, ages={}, xrepo=xrepo,
                                       gh_by_ref={})
 
     def _stale(self, res):
@@ -800,7 +801,7 @@ class StaleEntityTest(unittest.TestCase):
         self.assertIn("工具问题", stale[0]["action"])
         self.assertEqual(
             res["disclosures"]["stale_entity_unknown_updated"], 1)
-        self.assertIn("久未更新", "\n".join(teamquery.fmt_stuck(res)))
+        self.assertIn("久未更新", "\n".join(render.fmt_stuck(res)))
 
     def test_doing_reported_blocked_and_expected_waiting_suppressed(self):
         rows = [mkrow(1, state="doing", ref="ops#10",
@@ -1030,7 +1031,7 @@ class StaleEntityTest(unittest.TestCase):
                 "stale_unblocked",
                 [f["category"] for f in res["findings"]], state)
         # 解锁恰满阈值未超：不报；超 1 秒：照报且 since=解锁
-        thr = teamlib.STALE_ENTITY_SEC
+        thr = policy.STALE_ENTITY_SEC
         res = self._res(rows(NOW - thr),
                         issues=[self._issue(70, 5)])
         self.assertEqual(self._stale(res), [])
@@ -1187,18 +1188,18 @@ class StaleEntityTest(unittest.TestCase):
 
 class StaleThresholdUnifiedTest(unittest.TestCase):
     """静默检出阈值统一 2h（ops#577 板行 4168）：单一正本
-    teamlib.STALE_THRESHOLD_SEC，行级/单级/巡查冷却同引一处，
+    policy.STALE_THRESHOLD_SEC，行级/单级/巡查冷却同引一处，
     防散改漂移。"""
 
     def test_threshold_single_source_two_hours(self):
-        self.assertEqual(teamlib.STALE_THRESHOLD_SEC, 90 * 60)
+        self.assertEqual(policy.STALE_THRESHOLD_SEC, 90 * 60)
         self.assertEqual(teamlib.stale_threshold_label(), "1.5 小时")
-        self.assertEqual(teamlib.STALE_UNBLOCKED_SEC,
-                         teamlib.STALE_THRESHOLD_SEC)
-        self.assertEqual(teamlib.STALE_ENTITY_SEC,
-                         teamlib.STALE_THRESHOLD_SEC)
-        self.assertEqual(teamgraph.PATROL_COOLDOWN_SEC,
-                         teamlib.STALE_ENTITY_SEC)
+        self.assertEqual(policy.STALE_UNBLOCKED_SEC,
+                         policy.STALE_THRESHOLD_SEC)
+        self.assertEqual(policy.STALE_ENTITY_SEC,
+                         policy.STALE_THRESHOLD_SEC)
+        self.assertEqual(policy.PATROL_COOLDOWN_SEC,
+                         policy.STALE_ENTITY_SEC)
 
 
 class HeldOnlyIssueTest(StaleEntityTest):
@@ -1227,7 +1228,7 @@ class HeldOnlyIssueTest(StaleEntityTest):
         self.assertEqual([f["ref"] for f in held], ["ops#563"])
         self.assertEqual(held[0]["row_ids"], [4071])
         self.assertIn("不许挂未来时间窗", held[0]["action"])
-        self.assertIn("活干完只剩 held 行", "\n".join(teamquery.fmt_stuck(res)))
+        self.assertIn("活干完只剩 held 行", "\n".join(render.fmt_stuck(res)))
         # 单也静默超窗时只报 held_only，不与 stale_entity 双报
         res = self._res(rows, issues=[self._issue(563, 9)])
         self.assertEqual([f["ref"] for f in self._held(res)],

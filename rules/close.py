@@ -29,7 +29,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 import teamlib  # noqa: E402 判据层同层单点（ref/meta/行形态）
-from facts import parse_time  # noqa: E402 事实层单点（时刻解析）
+from schema import parse_time  # noqa: E402 事实层单点（时刻解析）
 
 REJECT_RATE_LIMIT = 0.30     # B 级驳回率超 30% 降 C
 REJECT_MIN_SAMPLE = 10       # 样本 ≥10 才判降级
