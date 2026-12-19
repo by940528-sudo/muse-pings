@@ -31,15 +31,39 @@ DOC_SUFFIXES = (".md", ".rst", ".txt", ".tsv")
 
 def parse_diff(diff_text):
     """返回 (added, deleted, hits)：行数口径排除 board/**；
-    hits 为 [(path, line)] 新增兜底分支命中（代码文件）。"""
+    hits 为 [(path, line)] 新增兜底分支命中（代码文件）。
+
+    path 取 ---/+++ 中非 /dev/null 的一侧：整文件删除时 +++ 为
+    /dev/null、path 须取 --- a/ 侧，否则删除行不计数（或被前一
+    文件的排除口径吞掉）；整文件新增时 --- 为 /dev/null、取 +++ b/
+    侧。---/+++ 只在 hunk（@@）之前认作文件头，hunk 内的同形行是
+    内容行、照常计数。"""
     added = deleted = 0
     hits = []
     path = None
+    old_path = None
+    in_hunk = False
     for line in diff_text.splitlines():
-        if line.startswith("+++ b/"):
-            path = line[6:]
+        if line.startswith("diff --git "):
+            path = old_path = None
+            in_hunk = False
+            m = re.match(r"diff --git a/(.+) b/(.+)$", line)
+            if m:
+                old_path, path = m.group(1), m.group(2)
             continue
-        if line.startswith("--- ") or line.startswith("diff --git "):
+        if line.startswith("@@"):
+            in_hunk = True
+            continue
+        if not in_hunk and line.startswith("--- "):
+            rest = line[4:]
+            old_path = rest[2:] if rest.startswith("a/") else None
+            continue
+        if not in_hunk and line.startswith("+++ "):
+            rest = line[4:]
+            # 删除文件 +++ /dev/null：path 取旧侧；其余取新侧。
+            path = rest[2:] if rest.startswith("b/") else old_path
+            continue
+        if not in_hunk:
             continue
         if path is None or path.startswith("board/"):
             continue
@@ -56,6 +80,41 @@ def parse_diff(diff_text):
     return added, deleted, hits
 
 
+# 空答占位（净增理由与说明段共用一份判据）：剥尾随标点后精确命中
+# 才算占位，「无存量可删」这类实文不误伤。
+PLACEHOLDER_WORDS = {
+    "", "无", "暂无", "没有", "无理由", "暂无理由", "没有理由",
+    "不适用", "n/a", "na", "none", "-", "—",
+}
+
+
+def is_placeholder(text):
+    """text 是否为空答占位（<...>、HTML 注释、「无/无。/暂无」等）。"""
+    text = text.strip().strip("-*[]xX ").strip()
+    if text.startswith("<!--") or re.fullmatch(r"<[^>]*>", text):
+        return True
+    return text.rstrip("。．.；;：:、！!？? ").lower() in PLACEHOLDER_WORDS
+
+
+def extract_section(body, heading_keyword):
+    """返回标题含 heading_keyword 的段正文（不含标题行，到同级或
+    更高层级下一标题为止）；无此段返回 None。"""
+    lines = body.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r"\s*(#{1,6})\s", line)
+        if not m or heading_keyword not in line:
+            continue
+        level = len(m.group(1))
+        section = []
+        for nxt in lines[i + 1:]:
+            m2 = re.match(r"\s*(#{1,6})\s", nxt)
+            if m2 and len(m2.group(1)) <= level:
+                break
+            section.append(nxt)
+        return "\n".join(section)
+    return None
+
+
 def section_filled(body, heading_keywords):
     """正文含标题命中关键词的段且段内有非占位实文时返回 True。
     占位行（<...>、HTML 注释、模板提示行）不算填写。"""
@@ -69,11 +128,9 @@ def section_filled(body, heading_keywords):
             if nxt.lstrip().startswith("#"):
                 break
             text = nxt.strip().strip("-*[]xX ").strip()
-            if not text or text == "无" or text.startswith("<!--"):
+            if is_placeholder(text):
                 continue
-            if re.fullmatch(r"<[^>]*>", text):
-                continue
-            if "：" in text and text.split("：", 1)[1].strip() in ("", "<填写>"):
+            if "：" in text and is_placeholder(text.split("：", 1)[1]):
                 continue
             return True
         return False
@@ -81,9 +138,16 @@ def section_filled(body, heading_keywords):
 
 
 def declared_net(body):
-    """解析正文登记的新增/删除行数，返回 (新增, 删除) 或 None。"""
-    m_add = re.search(r"新增[^\d\n]*(\d+)\s*行", body)
-    m_del = re.search(r"删除[^\d\n]*(\d+)\s*行", body)
+    """解析「净行数登记」段内登记的新增/删除行数，返回 (新增, 删除)
+    或 None。只认登记段：正文前文（如「做了什么」）里的行数表述
+    不劫持登记；无登记段即未登记。段内 HTML 注释（模板口径说明）
+    先剥掉，不参与解析。"""
+    section = extract_section(body, "净行数登记")
+    if section is None:
+        return None
+    section = re.sub(r"<!--.*?-->", "", section, flags=re.DOTALL)
+    m_add = re.search(r"新增[^\d\n]*(\d+)\s*行", section)
+    m_del = re.search(r"删除[^\d\n]*(\d+)\s*行", section)
     if not m_add or not m_del:
         return None
     return int(m_add.group(1)), int(m_del.group(1))
@@ -108,9 +172,12 @@ def check(diff_text, body):
             f"删除 {declared[1]} 行，实算新增 {added} 行／删除 {deleted} 行"
             "（口径：git diff 行数，排除 board/**）")
     if added > deleted and not section_filled(body, ["净增理由"]):
-        # 净增理由也可是登记栏内同行填写
-        m = re.search(r"净增理由[：:]\s*(\S.*)", body)
-        if not m or m.group(1).strip() in ("<填写>",):
+        # 净增理由也可是登记栏内同行填写；只认登记段（无登记段时
+        # 退回全文），占位空答（无/无。/暂无等）不算填写。
+        section = extract_section(body, "净行数登记")
+        m = re.search(r"净增理由[：:]\s*(\S.*)",
+                      section if section is not None else body)
+        if not m or is_placeholder(m.group(1)):
             errors.append("净增 > 0 但未填净增理由（模板「净行数登记」栏）")
     return errors
 

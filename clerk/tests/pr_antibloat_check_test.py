@@ -90,6 +90,73 @@ class AntibloatGateTest(unittest.TestCase):
         body = BODY_NET.format(add=1, dele=0, reason="新增常量")
         self.assertEqual(gate.check(CLEAN_DIFF, body), [])
 
+    def test_deleted_whole_file_counts(self):
+        # 整文件删除：+++ /dev/null，删除行须计数（净删 PR 登记
+        # 真实删除数应通过，而不是登记 0/0 才过）。
+        diff = ("diff --git a/old.py b/old.py\n"
+                "deleted file mode 100644\n"
+                "--- a/old.py\n+++ /dev/null\n"
+                "@@ -1,2 +0,0 @@\n-a = 1\n-b = 2\n")
+        self.assertEqual(gate.parse_diff(diff)[:2], (0, 2))
+        body = BODY_NET.format(add=0, dele=2, reason="无净增")
+        self.assertEqual(gate.check(diff, body), [])
+
+    def test_deleted_file_after_board_file_counts(self):
+        # 删文件排在 board 文件之后：删除行不被 board 排除吞掉；
+        # 删 board 文件本身仍排除。
+        diff = ("diff --git a/board/1.tsv b/board/1.tsv\n"
+                "--- a/board/1.tsv\n+++ b/board/1.tsv\n"
+                "@@ -1 +1 @@\n-old\n+new\n"
+                "diff --git a/board/2.tsv b/board/2.tsv\n"
+                "deleted file mode 100644\n"
+                "--- a/board/2.tsv\n+++ /dev/null\n"
+                "@@ -1 +0,0 @@\n-gone\n"
+                "diff --git a/old.py b/old.py\n"
+                "deleted file mode 100644\n"
+                "--- a/old.py\n+++ /dev/null\n"
+                "@@ -1,2 +0,0 @@\n-a = 1\n-b = 2\n")
+        self.assertEqual(gate.parse_diff(diff)[:2], (0, 2))
+
+    def test_new_whole_file_counts(self):
+        diff = ("diff --git a/new.py b/new.py\n"
+                "new file mode 100644\n"
+                "--- /dev/null\n+++ b/new.py\n"
+                "@@ -0,0 +1,2 @@\n+a = 1\n+b = 2\n")
+        self.assertEqual(gate.parse_diff(diff)[:2], (2, 0))
+
+    def test_registration_not_hijacked_by_earlier_prose(self):
+        # 「做了什么」里的行数表述不劫持登记段的登记数。
+        body = ("## 做了什么\n\n新增 5 行配置，删除 3 行旧码。\n\n"
+                + BODY_NET.format(add=1, dele=0, reason="新增常量"))
+        self.assertEqual(gate.check(CLEAN_DIFF, body), [])
+        # 反之登记段写错、前文写对，仍按登记段报不一致。
+        body = ("## 做了什么\n\n新增 1 行，删除 0 行。\n\n"
+                + BODY_NET.format(add=5, dele=3, reason="理由"))
+        errors = gate.check(CLEAN_DIFF, body)
+        self.assertTrue(any("不一致" in e for e in errors), errors)
+        # 行数只出现在登记段之外（无登记段）算未登记。
+        body = "## 做了什么\n\n新增 1 行，删除 0 行。\n"
+        errors = gate.check(CLEAN_DIFF, body)
+        self.assertTrue(any("未登记" in e for e in errors), errors)
+
+    def test_placeholder_reason_variants_are_red(self):
+        for filler in ("无", "无。", "暂无", "暂无。", "没有理由"):
+            body = BODY_NET.format(add=1, dele=0, reason=filler)
+            errors = gate.check(CLEAN_DIFF, body)
+            self.assertTrue(any("净增理由" in e for e in errors),
+                            (filler, errors))
+        # 以「无」开头的实文理由不误伤。
+        body = BODY_NET.format(add=1, dele=0, reason="无存量可删，新门本身")
+        self.assertEqual(gate.check(CLEAN_DIFF, body), [])
+
+    def test_placeholder_explanation_variants_are_red(self):
+        for filler in ("无。", "暂无", "暂无。"):
+            body = (BODY_NET.format(add=2, dele=0, reason="新分支")
+                    + f"\n### 为什么不能直接红灯\n\n{filler}\n")
+            errors = gate.check(FALLBACK_DIFF, body)
+            self.assertTrue(any("兜底" in e for e in errors),
+                            (filler, errors))
+
 
 if __name__ == "__main__":
     unittest.main()
