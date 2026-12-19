@@ -214,6 +214,21 @@ def _missing_shim_exports():
             if not callable(globals().get(n))]
 
 
+def _assert_shim_importable(source):
+    """已装 shim 文本一致时的 import 可达核查（pings#294）：
+    文本一致不等于能 import——source 被删或导出面漂移时存量
+    shim 启动必崩，抛 RuntimeError 让调用方走 WARN＋check 行，
+    不得报 PASS 静默放过。可达返回 True（供条件式串联）。"""
+    if not os.path.isfile(source):
+        raise RuntimeError(f"shim 指向的共享实现不存在：{source}")
+    missing = _missing_shim_exports()
+    if missing:
+        raise RuntimeError(
+            "connector_gh 缺 shim 引用的导出 " + "、".join(missing)
+            + "，gh.py import 必崩（by940528-sudo/muse-pings#294）")
+    return True
+
+
 class ShimSmokeError(RuntimeError):
     """shim import 冒烟失败：install 拒绝落盘（pings#294）。"""
 
@@ -554,14 +569,9 @@ def _payload_json(payload):
         return text
 
 
-def main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] in ("--help", "-h", "help"):
-        print(_ONELINE_USAGE)
-        return 0
-    if args and args[0] in ("issue", "pr", "comments", "comment",
-                            "push"):
-        return _oneline_main(args)
+def _special_main(args):
+    """--install / repo-read 分发（main 体量门瘦身抽出，行为
+    与原内联段逐字等价）：命中返回退出码，未命中返回 None。"""
     if args and args[0] == "--install":
         try:
             _action, detail = install(
@@ -584,6 +594,20 @@ def main(argv=None):
             return 1
         print(json.dumps(result, ensure_ascii=False))
         return 0
+    return None
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] in ("--help", "-h", "help"):
+        print(_ONELINE_USAGE)
+        return 0
+    if args and args[0] in ("issue", "pr", "comments", "comment",
+                            "push"):
+        return _oneline_main(args)
+    special = _special_main(args)
+    if special is not None:
+        return special
     raw = False
     status_first = False
     while args and args[0] in ("--raw", "--status-first"):
