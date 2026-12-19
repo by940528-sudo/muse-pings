@@ -18,6 +18,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import reconcile  # noqa: E402
 import team_transport as transport  # noqa: E402
@@ -29,6 +30,19 @@ def headers(used, rem=4000, reset=9999999999):
     return {"x-ratelimit-used": str(used),
             "x-ratelimit-remaining": str(rem),
             "x-ratelimit-reset": str(reset)}
+
+
+class ExternalImportTest(unittest.TestCase):
+    def test_imported_from_tools_with_same_api(self):
+        # 外部配额同步（team-quota-sync）把 tools/ 加入 sys.path 后
+        # import reconcile：模块住 tools/、对账 API 面不变。
+        self.assertEqual(
+            os.path.relpath(reconcile.__file__, ROOT),
+            os.path.join("tools", "reconcile.py"))
+        for name in ("pool_total", "accounted", "snapshot_record",
+                     "snapshot_increment", "stamp_record",
+                     "reconcile_window"):
+            self.assertTrue(callable(getattr(reconcile, name)), name)
 
 
 class PoolTotalTest(unittest.TestCase):

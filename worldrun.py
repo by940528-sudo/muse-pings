@@ -2,7 +2,7 @@
 """worldrun — world 影子运行命令层入口（ops#610 R2）。
 
 worldbuild 只做构建与发布（不调呈现/指标层）；每日五个数页的
-生成函数由本命令层注入（metrics_daily.daily_pages_guarded），
+生成函数由本命令层注入（tools/metrics_daily.daily_pages_guarded），
 其余参数与摘要形态与原 worldbuild shadow 入口一致。
 
 用法（Actions workflow 与本地实测同一入口）：
@@ -16,6 +16,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(
+    os.path.abspath(__file__)), "tools"))  # metrics_daily 住 tools/
 
 import metrics_daily  # noqa: E402 每日五个数页生成（注入 worldbuild）
 import worldbuild  # noqa: E402 构建与发布

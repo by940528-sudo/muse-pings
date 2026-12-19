@@ -32,8 +32,6 @@ LAYER = {
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3, "metrics_phase0": 3,
-    "metrics_daily": 3, "stats_extract": 3,
-    "reconcile": 3,
     # 4 命令层：只解析与调度
     "team": 4, "doorbell": 4, "clerk": 4, "clerk_actions": 4,
     "clerk_routing": 4, "worldbuild": 4, "longrun_template": 4,
