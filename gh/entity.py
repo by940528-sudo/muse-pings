@@ -70,6 +70,11 @@ def ref_status_detail(api, ref):
         out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
         out["merged"] = bool(pdata.get("merged"))
         out["state"] = pdata.get("state")
+        # issues 面 closed_at 缺失时以 pulls 面关闭/合入时刻
+        # 补齐：证据锚判读不因单面缺字段失效。
+        out["closed_at"] = (out["closed_at"]
+                            or pdata.get("closed_at")
+                            or pdata.get("merged_at") or "")
     return out, ""
 
 
