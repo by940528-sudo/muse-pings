@@ -1679,7 +1679,6 @@ def capability_degraded(capability):
 # bai0 ready 点名行豁免在 reap 呈现面，doing 租约照常判。
 LEASE_PUSH_RENEW_SEC = 3600
 DISPATCH_PROTECT_SEC = 6 * 3600
-STALE_LEASE_SHADOW_SEC = 7 * 86400
 
 
 def dispatched_ts(row):
@@ -1880,83 +1879,30 @@ def lease_verdict(row, now, branch_pushed_at=None, branch_fact_known=False):
     return out
 
 
-def stale_lease_auto(shadow_since, now, override=None):
-    """stale-lease 自动送回池门：显式 override 优先；否则影子留档
-    满一周（shadow_since 起算）才开自动，未满/无起算只影子记录。"""
-    if override is not None:
-        return bool(override)
-    if not shadow_since:
-        return False
-    return now - int(shadow_since) >= STALE_LEASE_SHADOW_SEC
-
-
-# stale-lease 自动开关唯一正本（by940528-sudo/muse-ops#309 板行
-# 2356 定版）：仓内文件 clerk/stale-lease-auto（内容 1/0，仿
-# clerk/auto-close-mode 先例）随克隆/checkout 分发到每一面——
-# clerk 执行面、team 成员面、world 报表面同读一处，不再靠各面
-# env 分别置位（此前仅 clerk workflow 置 CLERK_STALE_LEASE_AUTO=1，
-# 成员面 TEAM_* 未置、world metrics 不读 override，三面口径分裂：
-# 自动已开报表仍报 false，成员 reap 还会先把 stale 行回 ready
-# 清租约、抢在 clerk 送池之前）。env <prefix>_STALE_LEASE_AUTO
-# 只作单面紧急 override（回滚演练/临时停面），优先级高于仓内
-# 文件；文件缺失/不可解析才回落影子满一周门。改开关走 PR 改
-# 文件一字，全队下轮拉新即同口径，不逐机分发 env。
-STALE_LEASE_AUTO_FILE = "clerk/stale-lease-auto"
-
-
-def stale_lease_auto_file_value(root=None):
-    """仓内开关文件现读：1->True、0->False、缺失/不可解析->None
-    （回落影子门，不冒充已开/已关）。root 缺省取本文件所在仓根，
-    与调用方 cwd 无关（team/clerk/worldbuild/doorbell 同一读法）。"""
-    import os
-    base = root or os.path.dirname(os.path.abspath(__file__))
-    try:
-        with open(os.path.join(base, STALE_LEASE_AUTO_FILE),
-                  encoding="utf-8") as f:
-            raw = f.read().strip()
-    except OSError:
-        return None
-    return {"1": True, "0": False}.get(raw)
-
-
-def stale_lease_auto_resolve(now, shadow_since=None, prefixes=(),
-                             environ=None, root=None):
-    """自动开关三面统一判读 -> (enabled, source)。优先级：
-    env override（按 prefixes 序）> 仓内文件 > 影子满一周门
-    （shadow_since 参数或 <prefix>_STALE_LEASE_SHADOW_SINCE）。
-    source 机读留痕（env:<名>/repo-file/shadow-week/shadow），
-    报表面 auto_enabled 必须带 source，防「已开报 false」误读。"""
+def stale_lease_auto_resolve(now, prefixes=(), environ=None,
+                             root=None):
+    """stale-lease 自动送回池判读 -> (enabled, source)，三面
+    （clerk 执行面/team 成员面/world 报表面）统一。定版默认开
+    （by940528-sudo/muse-ops#638：仓内文件开关与影子满一周门
+    已删）；env <prefix>_STALE_LEASE_AUTO 只作单面紧急 override
+    （回滚演练/临时停面，env 开关处置另单），优先级高于默认。
+    source 机读留痕（env:<名>/default-on），报表面 auto_enabled
+    必须带 source，防误读。now/root 参数保留调用形状兼容。"""
     import os
     env = os.environ if environ is None else environ
     for prefix in prefixes:
         raw = str(env.get(prefix + "_STALE_LEASE_AUTO") or "").strip()
         if raw in ("1", "0"):
             return raw == "1", f"env:{prefix}_STALE_LEASE_AUTO"
-    file_value = stale_lease_auto_file_value(root)
-    if file_value is not None:
-        return file_value, "repo-file:" + STALE_LEASE_AUTO_FILE
-    since = shadow_since
-    if since is None:
-        for prefix in prefixes:
-            raw = str(env.get(prefix + "_STALE_LEASE_SHADOW_SINCE")
-                      or "").strip()
-            if raw.isdigit():
-                since = int(raw)
-                break
-    enabled = stale_lease_auto(since, now)
-    return enabled, "shadow-week" if enabled else "shadow"
+    return True, "default-on"
 
 
-def stale_lease_auto_from_env(prefix, now, environ=None, root=None,
-                              shadow_since=None):
-    """单执行面开关判读（team 成员面 prefix=TEAM、clerk 执行面
-    prefix=CLERK）：env 紧急 override 优先，其次仓内文件正本
-    （成员面默认即此，不需逐机置 TEAM_STALE_LEASE_AUTO），
-    最后影子满一周门。判据唯一实现 stale_lease_auto_resolve。"""
+def stale_lease_auto_from_env(prefix, now, environ=None, root=None):
+    """单执行面判读（team 成员面 prefix=TEAM、clerk 执行面
+    prefix=CLERK）：env 紧急 override 优先，其次定版默认开。
+    判据唯一实现 stale_lease_auto_resolve。"""
     return stale_lease_auto_resolve(
-        now, shadow_since=shadow_since, prefixes=(prefix,),
-        environ=environ, root=root)[0]
-
+        now, prefixes=(prefix,), environ=environ, root=root)[0]
 
 def heartbeat_stale_sec(member, hb=None):
     """心跳过期时限（板行 3384 裁定）：只按身份常量——bai0 恒

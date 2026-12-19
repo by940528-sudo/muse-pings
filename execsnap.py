@@ -42,10 +42,8 @@ SELFCHECK_FILES = (
     "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py", "worldio.py")
 
-# 快照额外件：ghread 惰性载入的 clerk 子件，及按 __file__ 相对
-# 现读的仓内开关文件（快照缺了会静默改判读，须同行）。
-SNAPSHOT_EXTRA_FILES = (
-    "clerk/stale-lease-auto", "clerk/auto-close-mode")
+# 快照额外件：ghread 惰性载入的 clerk 子件（现无额外件）。
+SNAPSHOT_EXTRA_FILES = ()
 
 SNAPSHOT_ENV = "TEAM_EXEC_SNAPSHOT"
 ORIGIN_ENV = "TEAM_EXEC_ORIGIN"

@@ -61,7 +61,7 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小�
 DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v106"  # v106＝by940528-sudo/muse-ops#636 板行 4545 派生评审同头双认领机械去重（落盘后复读让位＋派生 claim 撞号禁 bump）；沿革在 git 历史
+TEAM_VER = "v107"  # v107＝by940528-sudo/muse-ops#638 板行 4552 删三定死文件开关及旁路（auto-close B 档/stale-lease 影子/patrol 文件开关）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -1577,10 +1577,9 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
                 # 租约判读唯一正本 teamlib.lease_verdict（ops#309）：
                 # 分支推送续期中零写保行并出声；派单标记 6 小时内
                 # 保行；分支事实 unknown 只回 ready owner 不变；
-                # 双条件 stale 影子期回 ready＋stale_shadow 留痕、
-                # 自动期送回 pool＋returned_from 留痕（开关正本
-                # 仓内文件 clerk/stale-lease-auto，成员面默认同读、
-                # TEAM_STALE_LEASE_AUTO 仅紧急 override，板行 2356）。
+                # 双条件 stale 送回 pool＋returned_from 留痕
+                # （定版默认开，TEAM_STALE_LEASE_AUTO 仅紧急
+                # override，by940528-sudo/muse-ops#638）。
                 pushed, known = (None, False)
                 # 板行 3270：派单保护期内 lease_verdict 不看分支事实
                 # （子 agent 长施工保行），原每轮每成员仍打至多 3 次
@@ -1616,10 +1615,8 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
                                   "stale_lease": "returned"})
                     r["owner"] = "pool"
                 else:
-                    if verdict["stale"]:
-                        _meta.update({"stale_shadow_from": r["owner"],
-                                      "stale_shadow_at": str(t)})
-                    why = ("影子期 would-return 留痕" if verdict["stale"]
+                    why = ("自动送池被 env override 关闭"
+                           if verdict["stale"]
                            else "分支事实 unknown 不送池")
                     changes.append(f"#{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{r['gen']+1}；{why}）")
                 r["state"] = "ready"

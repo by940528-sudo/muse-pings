@@ -82,14 +82,6 @@ class ModeTest(unittest.TestCase):
                                 env={"TEAM_PATROL_MODE": "off"}),
             "script")
 
-    def test_mode_file_with_comment(self):
-        with tempfile.TemporaryDirectory() as d:
-            p = os.path.join(d, "patrol-mode.txt")
-            with open(p, "w") as f:
-                f.write("# 开关\noff\n")
-            self.assertEqual(patrol.resolve_mode(env={}, mode_file=p),
-                             "off")
-
     def test_invalid_mode_raises(self):
         with self.assertRaises(ValueError):
             patrol.resolve_mode(env={"TEAM_PATROL_MODE": "banana"})
