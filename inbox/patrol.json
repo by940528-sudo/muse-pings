@@ -1,31 +1,22 @@
 {
  "schema": 1,
- "generated_at": 1797678303,
- "generated_jst": "2026-12-19 20:05",
+ "generated_at": 1797678439,
+ "generated_jst": "2026-12-19 20:07",
  "wake": true,
  "reasons": [
-  "卡住 2 项（ready_unclaimed×2）",
-  "GitHub 侧 20 处读不到（unknown 不当干净）"
+  "卡住 1 项（ready_unclaimed×1）",
+  "GitHub 侧 22 处读不到（unknown 不当干净）"
  ],
- "hash": "bfcf3ee99bf886b6",
- "count": 2,
+ "hash": "e9826cfe6f284501",
+ "count": 1,
  "findings": [
-  {
-   "category": "ready_unclaimed",
-   "row_id": 4570,
-   "owner": "pool",
-   "ref": "ops#656",
-   "waiting_on": "池中无人认领",
-   "since": 1797655499,
-   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
-  },
   {
    "category": "ready_unclaimed",
    "row_id": 4808,
    "owner": "pool",
    "ref": "ops#674",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai4、bai5、bai6、bai11、bai12、bai13）",
-   "since": 1797678270,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai5、bai6、bai11、bai13）",
+   "since": 1797678417,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
@@ -51,32 +42,34 @@
   },
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 17.9,
+  "elapsed_sec": 17.7,
   "gh_unknown_detail": {
    "https://github.com/by940528-sudo/muse-ops/issues/677": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/677",
    "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679",
-   "ops#656": "issues/656 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8426:1C6F46:1785916:4375B97:6B2664F0 and timestamp 2026-12-19 11:05:20 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
-   "ops#657": "issues/657 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8427:152D90:188607C:4691009:6B2664F0 and timestamp 2026-12-19 11:05:20 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
-   "ops#658": "issues/658 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8428:75D48:174C9A0:42D64F1:6B2664F0 and timestamp 2026-12-19 11:05:20 UTC. For more on scraping GitHub and how it may affect your rights, please review our T…（截断）",
-   "ops#661": "issues/661 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8429:2C2A6D:17B44D0:43B9E6B:6B2664F0 and timestamp 2026-12-19 11:05:20 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
-   "ops#662": "issues/662 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842A:3B4782:172F6D9:42611B6:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
-   "ops#663": "issues/663 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842B:B4251:17DE7ED:4468B9D:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our T…（截断）",
-   "ops#672": "issues/672 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842C:3D9D1:18D135E:472CEFD:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our T…（截断）",
-   "ops#673": "issues/673 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842D:11B975:172F56D:425E85C:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
-   "ops#674": "issues/674 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8432:377D05:18A297B:4692CDD:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
-   "pings#256": "issues/256 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 8433:3AE509:16D1385:417E583:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
-   "pings#263": "issues/263 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842E:3F62BD:1888B50:4661AB7:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）",
-   "pings#272": "issues/272 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID 842F:2C1239:163E8AF:3FB1FAB:6B2664F1 and timestamp 2026-12-19 11:05:21 UTC. For more on scraping GitHub and how it may affect your rights, please review our …（截断）"
+   "ops#656": "issues/656 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC16:8D61B:CFC2B1:DC578F:6B266578 and timestamp 2026-12-19 11:07:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Ter…（截断）",
+   "ops#657": "issues/657 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC17:1DB718:CD4AD7:DA15F6:6B266578 and timestamp 2026-12-19 11:07:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "ops#658": "issues/658 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC18:DA77:ED7F5F:FA2537:6B266578 and timestamp 2026-12-19 11:07:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Term…（截断）",
+   "ops#661": "issues/661 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC19:818A8:CC109F:D8B92E:6B266578 and timestamp 2026-12-19 11:07:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Ter…（截断）",
+   "ops#662": "issues/662 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC1B:A3FC6:D77072:E4188C:6B266578 and timestamp 2026-12-19 11:07:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Ter…（截断）",
+   "ops#663": "issues/663 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC1E:2D0345:D0A25D:DD52B9:6B266578 and timestamp 2026-12-19 11:07:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "ops#672": "issues/672 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC20:1B2915:D3805B:E02E9F:6B266578 and timestamp 2026-12-19 11:07:36 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "ops#673": "issues/673 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC1D:1ECA69:CFE7B9:DC9996:6B266579 and timestamp 2026-12-19 11:07:37 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "ops#674": "issues/674 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC1F:15B8D8:D04662:DCF72A:6B266579 and timestamp 2026-12-19 11:07:37 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "ops#677": "issues/677 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC1A:16C123:D60C28:E2C129:6B266579 and timestamp 2026-12-19 11:07:37 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "ops#679": "issues/679 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC22:2D3E55:E1326E:EDD18C:6B266579 and timestamp 2026-12-19 11:07:37 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "pings#256": "issues/256 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC21:167535:D7912E:E4320E:6B266579 and timestamp 2026-12-19 11:07:37 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "pings#263": "issues/263 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC23:3062AE:D68468:E34409:6B266579 and timestamp 2026-12-19 11:07:37 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）",
+   "pings#272": "issues/272 HTTP 403: API rate limit exceeded for user ID 365942014. If you reach out to GitHub Support for help, please include the request ID CC26:145F81:D0B9D5:DD64C0:6B266579 and timestamp 2026-12-19 11:07:37 UTC. For more on scraping GitHub and how it may affect your rights, please review our Te…（截断）"
   },
-  "gh_unknown_refs": 14
+  "gh_unknown_refs": 16
  },
  "error": null,
  "rest": {
-  "delta": 155,
-  "used_before": 3211,
-  "used_after": 3366,
-  "remaining_after": 1634,
-  "reset": 1797678411
+  "delta": 136,
+  "used_before": 233,
+  "used_after": 369,
+  "remaining_after": 4631,
+  "reset": 1797682012
  },
  "whole_skip": {
   "members": {
