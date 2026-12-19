@@ -31,6 +31,7 @@ LAYER = {
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,
     "wholeskip": 2, "boardactivity": 2,
     "inbox": 2, "close": 2,  # rules/close.py 关单判据包（ops#639）
+    "reviewhold": 2,  # rules/reviewhold.py 挂起续审判据（板行 4767）
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3,

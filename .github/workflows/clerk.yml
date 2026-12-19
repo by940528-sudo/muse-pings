@@ -110,9 +110,11 @@ jobs:
       # patrol.py --emit-row 落检查行；判据与文员共用判据层单点
       # （teamgraph.stuck_findings/teamlib.STALE_THRESHOLD_SEC）。
       # 事件轮（PR/issue/评论）不跑，避免高频重复巡查耗 REST。
-      # 文员 live 写板走 API，巡查前重同步 board/inbox 到
-      # origin/main 最新，巡查落行后本地提交推回（同原 patrol
-      # 通道口径：github.token 推送不触发 workflow，无自环）。
+      # 文员 live 写板走 API，巡查前重同步 board 到 origin/main
+      # 最新，巡查落行后本地提交推回（同原 patrol 通道口径：
+      # github.token 推送不触发 workflow，无自环）。巡查产物
+      # inbox/patrol.{json,md} 由 patrol.py 直接发布 world 分支
+      # （ops#650 第 20 条），不再提交进 main。
       - name: Run patrol (merged into clerk round)
         if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         env:
@@ -121,7 +123,7 @@ jobs:
           TEAM_CLONE: ${{ runner.temp }}/team-clone
         run: |
           git fetch -q origin main stamps
-          git restore -q --source=origin/main --worktree -- board inbox
+          git restore -q --source=origin/main --worktree -- board
           git restore -q --source=origin/stamps --worktree -- stamps
           set +e
           python3 patrol.py --emit-row | tee patrol.out
@@ -137,21 +139,21 @@ jobs:
             0|10) ;;
             *) echo "patrol failed rc=$rc" >&2; exit "$rc" ;;
           esac
-      - name: Commit patrol inbox/board changes
+      - name: Commit patrol board changes
         if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add inbox board
+          git add board
           if git diff --cached --quiet; then
             echo "no patrol changes"
             exit 0
           fi
-          git commit -q -m "[clerk] 巡查收件箱/检查行更新 (ops#615 R7 巡查并入文员)"
+          git commit -q -m "[clerk] 巡查检查行更新 (ops#615 R7 巡查并入文员)"
           # 同轮 stamps/metrics/board 同步只改工作区未暂存，残留会使
           # rebase 因 unstaged changes 直接失败、巡查落行整轮丢失
           # （2026-12-19 首轮实测 run 50349350496）；提交后丢弃
-          # inbox/board 以外的工作区改动再推/ rebase。
+          # board 以外的工作区改动再推/ rebase。
           git restore --worktree -- .
           for i in 1 2 3; do
             if git push -q origin HEAD:main; then exit 0; fi

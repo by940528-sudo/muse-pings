@@ -25,6 +25,13 @@ import teamlib  # noqa: E402 判据单点（新鲜度/呈现/配额）
 DERIVE_VERSION = 1
 LATENCY_SAMPLE_CAP = 500
 WORLD_BRANCH = "world"
+# BRIEF 正本（muse-ops spec/BRIEF.md）发布时派生进 world 分支
+# brief.json（ops#650 终稿第 5 条）：生成物非第二份手维护源头，
+# 成员命令读 world 本地文件、零 REST。解析单点在本模块，
+# 发布侧（worldbuild）与成员侧（team）共用同一形状。
+BRIEF_REPO = "by940528-sudo/muse-ops"
+BRIEF_PATH = "spec/BRIEF.md"
+BRIEF_FILE = "brief.json"
 DERIVE_CACHE_SEC = 10 * 60      # 本地现算结果跨进程复用窗
 _WO_FENCE = re.compile(r"```yaml wo\s*\n(.*?)```", re.S)
 
@@ -107,6 +114,47 @@ def parse_contracts(issues):
         if c:
             out.append(c)
     return out
+
+
+# ---------------------------------------------------------------- BRIEF 派生
+
+def parse_brief(text):
+    """BRIEF 正本文本 -> {brief_ver, statics, scenes, changes,
+    change_vers}。缺 brief_ver 行抛 ValueError（正本坏了响亮失败，
+    不派生半份简报）。"""
+    ver, statics, scenes, changes, change_vers = None, [], [], [], []
+    section = ""
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if s.startswith("brief_ver:"):
+            ver = s.split(":", 1)[1].strip()
+        if s.startswith("## "):
+            section = s
+            continue
+        if "静态要点" in section and s:
+            statics.append(s)
+        elif "按场景提示" in section and s.startswith("- "):
+            scenes.append(s[2:])
+        elif "变更摘要" in section and s.startswith("- "):
+            changes.append(s[2:])
+            _m = re.match(r"v(\d+)[：:]", s[2:])
+            if _m:
+                change_vers.append(int(_m.group(1)))
+    if ver is None:
+        raise ValueError(
+            f"BRIEF 正本（{BRIEF_REPO} {BRIEF_PATH}）缺 brief_ver 行")
+    return {"brief_ver": ver, "statics": statics, "scenes": scenes,
+            "changes": changes, "change_vers": change_vers}
+
+
+def brief_file(text):
+    """BRIEF 正本文本 -> world brief.json 文本。纯派生：同正本
+    逐字节同产物（不带生成时刻），sha256 钉正本原文供比对。"""
+    doc = {"schema": 1, "source": f"{BRIEF_REPO} {BRIEF_PATH}",
+           "sha256": hashlib.sha256(
+               (text or "").encode("utf-8")).hexdigest()}
+    doc.update(parse_brief(text))
+    return _json_text(doc)
 
 
 def heartbeats_for_derive(stamps):
@@ -199,12 +247,11 @@ def ci_files(facts, now):
 
 
 def build_world(snapshot, now, prev_state=None, latency_samples=None,
-                 proposal_records=None,
-                 stale_auto=None, environ=None, root=None,
-                 daily_pages=None):
-    """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。
-    哈希只算事实面（快照 content_hash）＋义务面（inbox/pool/relay），
-    generated_at/rest/latency 样本不进哈希（同 worldio 口径）。"""
+                 proposal_records=None, stale_auto=None, environ=None,
+                 root=None, daily_pages=None, brief_file_text=None):
+    """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。哈希只算
+    事实面＋义务面＋brief 派生物，generated_at/rest/latency 不进哈希；
+    brief_file_text 为 brief_file() 派生文本（或上一轮原文），None 不带。"""
     contracts = parse_contracts(snapshot["facts"].get("issues"))
     result = derive_mod.derive(
         snapshot["facts"], snapshot.get("board") or [], contracts,
@@ -214,10 +261,9 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
         # 归档子集注入待关判读（板行 4456）：存量快照无此
         # 键时退活板面，claim 面现查归档全集兜底。
         archived_rows=snapshot.get("board_archived") or [])
-    # stale-lease 自动送池报表（ops#309）：auto_enabled 反映执行面
-    # 真实判读——与 clerk/team 同走 teamlib.stale_lease_auto_resolve
-    # （定版默认开），auto_source 机读标明来源。
-    # stale_auto 可注入 (bool,源) 或 bool（夹具/调用方已判读时）。
+    # stale-lease 自动送池报表（ops#309）：与 clerk/team 同走
+    # teamlib.stale_lease_auto_resolve（定版默认开）；stale_auto
+    # 可注入 (bool,源) 或 bool（夹具/调用方已判读时）。
     if stale_auto is None:
         auto_enabled, auto_source = teamlib.stale_lease_auto_resolve(
             now, prefixes=("CLERK", "TEAM"),
@@ -311,12 +357,12 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
             "interval_start"),
         "interval_end": (snapshot.get("rest_buckets") or {}).get(
             "interval_end")})
-    # 每日五个数页（ops#493 板行 3296，设计 §3.3）：只带本轮
-    # 新生成页进文件集，已有页非受管、发布时保留不删；新页
-    # 发布由 publish_files 的未发布页检查保底，不进 digest
-    # （进 digest 会在次轮无新页时哈希翻转多发一提交）。
+    # 每日五个数页（ops#493）：只带本轮新页，已有页非受管保留；
+    # 不进 digest（否则次轮无新页哈希翻转多发一提交）。
     if daily_pages:
         files.update(daily_pages)
+    if brief_file_text is not None:
+        files[BRIEF_FILE] = brief_file_text  # ops#650 world 带 brief
     core = {
         "world": snapshot.get("content_hash"),
         "inbox": {m: [o["id"] for o in obs]
@@ -325,12 +371,14 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
         "relay": result["relay"],
         "state": {k: [v.get("streak"), v.get("shown")]
                   for k, v in sorted(result["state"].items())},
-        # ci 写回面内容进哈希（generated_at 易变不进）：检查结论
-        # 变化即使义务面未变也要发布，读回方才看得到新结论。
+        # ci 写回面进哈希（generated_at 不进）：结论变化即发布
         "ci": {path: hashlib.sha256(
             re.sub(r'"generated_at": \d+', '"generated_at": 0',
                    text).encode()).hexdigest()
                for path, text in sorted(ci.items())},
+        # brief 进哈希：正本升版即使义务面未变也要发布（ops#650）
+        "brief": (hashlib.sha256(brief_file_text.encode()).hexdigest()
+                  if brief_file_text is not None else None),
     }
     digest = hashlib.sha256(
         json.dumps(core, ensure_ascii=False, sort_keys=True).encode()

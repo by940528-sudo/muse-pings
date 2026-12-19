@@ -26,27 +26,21 @@ import flags  # 开关统一登记入口（ops#645）
 
 JST = timezone(timedelta(hours=9))
 
-# 静态名单只作 presence 展示基线，不作任何身份门或成员回退：
-# 人员集合的正本是 derive_members 现算（戳持有者 ∪ 板行 owner），
-# 代号合法性看 MEMBER_SHAPE 形状——新人形状合法即准入，不靠往本
-# 名单里补名（2026-12-11 用户裁定改推导；ops#193 定形状准入）。
+# 静态名单只作 presence 展示基线，不作任何身份门或成员回退： 人员集合的正本是 derive_members 现算（戳持有者 ∪ 板行 owner），
+# 代号合法性看 MEMBER_SHAPE 形状——新人形状合法即准入，不靠往本 名单里补名（2026-12-11 用户裁定改推导；ops#193 定形状准入）。
 MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
            "bai7", "bai8", "bai9")  # 基线停更不挡人：bai10 起靠戳现算入集
 
 VALID_OWNERS = MEMBERS + ("pool",)
 
-# 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，
-# 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量， 不许各处再写一份编号段）。
+# 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段， 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量， 不许各处再写一份编号段）。
 MEMBER_SHAPE = r"bai\d+"
 
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
-# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队共用
-# GitHub 账号，login 分不出成员，禁止回退 login 冒充身份。识别
-# 顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 明示板行号反查
-# 板行 owner -> 未知（空值）。worldio/ghread/team/clerk 共用；
-# 反查面恒为活板＋归档行并集（identity_rows，板行 4682 裁定：
-# 审查行合入后归档是必然时序，只查活板必误判无署名 verdict）。
+# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队共用 GitHub 账号，login 分不出成员，禁止回退 login 冒充身份。识别
+# 顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 明示板行号反查 板行 owner -> 未知（空值）。worldio/ghread/team/clerk 共用；
+# 反查面恒为活板＋归档行并集（identity_rows，板行 4682 裁定： 审查行合入后归档是必然时序，只查活板必误判无署名 verdict）。
 _AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
 
 _AGENT_LINE_RE = re.compile(
@@ -222,8 +216,7 @@ def _parse_row_parts(p):
         "lease_until": _int_or(p[4]), "gen": _int_or(p[5], 1),
         "ref": normalize_ref(p[6]), "title": p[7],
         "updated": _int_or(p[8]),
-        # kind 非法值归一为空（ops#93 施工前声明）：全板读路径不因一行
-        # 坏 kind 让整行消失；状态机只认合法 kind，下次写入自愈。
+        # kind 非法值归一为空（ops#93 施工前声明）：全板读路径不因一行 坏 kind 让整行消失；状态机只认合法 kind，下次写入自愈。
         "kind": ext[0] if ext[0] in ROW_KINDS else "",
         "src": ext[1], "due": _int_or(ext[2]), "holder": ext[3],
         "meta": ext[4],
@@ -321,8 +314,7 @@ def repo_ref_alt():
 _LEGACY_PREFIX = {**{k.lower(): v for k, v in REPO_SHORT.items()},
                   **{short.lower(): short for short in REPO_FULL}}
 
-# 旧仓名别名（板行 2671 同类）：游戏仓旧名 TRPG-muse 与注册表
-# muse-trpg 同仓，板上存量行两种 ref 写法并存（trpg#N 与
+# 旧仓名别名（板行 2671 同类）：游戏仓旧名 TRPG-muse 与注册表 muse-trpg 同仓，板上存量行两种 ref 写法并存（trpg#N 与
 # TRPG-muse#N）；不认别名时 make_ref/normalize_ref 异判，文员
 # 对账认不出同 PR 覆盖行（重复建行/误判取代）。别名只进 ref 判读，不进注册表（对账范围仍以注册表为准）。
 _REPO_ALIAS = {"trpg-muse": "trpg"}
@@ -367,12 +359,9 @@ def normalize_ref(ref):
         return ref or ""
     return f"{pr[0]}#{pr[1]}"
 
-# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ----------
-# PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
-# 锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、
-# clerk ghsource.linked_issue_numbers（机械关单同仓口径）、
-# reconciler 轮次账落点、bookkeep 首部区判据共用本节，不许各写
-# 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
+# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ---------- PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
+# 锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、 clerk ghsource.linked_issue_numbers（机械关单同仓口径）、
+# reconciler 轮次账落点、bookkeep 首部区判据共用本节，不许各写 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
 # 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删 （ops#305），扩认的只是锚定声明，不是顺带提及。
 HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声明所在）
 
@@ -436,10 +425,8 @@ _STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
                # brief_ver_verified 版号或 none、quota ok|unknown。
                "board_read", "shell", "brief_ver_verified", "quota",
                "doorbell_ver",
-               # REST 打点增量（by940528-sudo/muse-ops#437 行 A）：
-               # rest_delta 自上次落戳各分桶增量、rest_used/rest_rem
-               # 最近响应头 x-ratelimit-used/remaining。旧戳无此三行
-               # ＝未报（读侧 None/{}），与新戳零增量 none 区分。
+               # REST 打点增量（by940528-sudo/muse-ops#437 行 A）： rest_delta 自上次落戳各分桶增量、rest_used/rest_rem
+               # 最近响应头 x-ratelimit-used/remaining。旧戳无此三行 ＝未报（读侧 None/{}），与新戳零增量 none 区分。
                "rest_delta", "rest_used", "rest_rem")
 
 def _stamp_int(v):
@@ -505,8 +492,7 @@ def load_stamps_dir(stamps_dir):
     return out
 
 # ---------- 新鲜度三元组与同快照判定（by940528-sudo/muse-ops#589 方案 §3-A 唯一单点） ----------
-# 每个对外信号（门铃判定/next 呈现/板面快照/spec-BRIEF 版本/克隆同步/
-# 配额/world 快照）呈现时带「截至时刻/来源/是否过期」三元组，同一
+# 每个对外信号（门铃判定/next 呈现/板面快照/spec-BRIEF 版本/克隆同步/ 配额/world 快照）呈现时带「截至时刻/来源/是否过期」三元组，同一
 # 生成函数产出、同一格式化函数呈现，各处不手拼时刻文案（EXP-0012）。
 WORLD_FRESH_SEC = 15 * 60  # 设计 §3.4：world 快照 ≤15 分钟直接用
 
@@ -624,8 +610,7 @@ def read_board_state(clone):
     bad_files = []
     archived_ids = set()
     _t0 = time.time()
-    # 显式 refspec 拉 main+stamps（单分支克隆裸 fetch 不更新
-    # origin/stamps，见 fetch_refspec）；stamps 分支尚不存在
+    # 显式 refspec 拉 main+stamps（单分支克隆裸 fetch 不更新 origin/stamps，见 fetch_refspec）；stamps 分支尚不存在
     # （迁移前）时退回只拉 main，下方 ls-tree 回退照常。
     if _git(clone, *fetch_args("main", STAMPS_BRANCH),
             check=False).returncode != 0:
@@ -659,8 +644,7 @@ def read_board_state(clone):
             stem = path[len("board-archive/"):-len(".tsv")]
             if stem.isdigit():
                 archived_ids.add(int(stem))
-    # 读路：fetch 后 reset --hard 到 origin/main 直接读盘（旧路
-    # per-file git show 约 44ms/文件、340 个板+戳文件约 15 秒/次）；
+    # 读路：fetch 后 reset --hard 到 origin/main 直接读盘（旧路 per-file git show 约 44ms/文件、340 个板+戳文件约 15 秒/次）；
     # reset 失败才回退 git show。
     disk_ok = _git(clone, "reset", "--hard", "-q", "origin/main",
                    check=False).returncode == 0
@@ -682,8 +666,7 @@ def read_board_state(clone):
             rows.extend(got)
             if bad:
                 bad_files.append(path)  # 坏文件跳过并记录，不炸全板
-    # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset
-    # --hard 只对 main 工作区，戳不在 main 工作区里）。
+    # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset --hard 只对 main 工作区，戳不在 main 工作区里）。
     for path in stamp_paths:
         text = _git(clone, "show", f"{stamp_ref}:{path}",
                     check=False).stdout
@@ -720,8 +703,7 @@ def parse_time(v):
     return dt.timestamp()
 
 
-# 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才
-# 补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
+# 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才 补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
 # （xrepos）与判据（derive）共用同一时刻，定义只此一处（R2）。
 MERGE_AUDIT_EPOCH = 1797344640
 
@@ -769,16 +751,12 @@ def rest_stamp_lines(delta, last_used, last_remaining):
             f"rest_rem: {rem}"]
 
 
-# ---------- 文本事实解析（ops#612 R4 下沉） ----------
-# 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
+# ---------- 文本事实解析（ops#612 R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（ghread）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。
 
-# 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板
-# （.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
-# 形态是 `Agent: baiN`＋`审查者：pool`＋`代次：板行 N gen=G`——
-# 作者识别以 Agent 行为准、审查者 pool 是池审占位（实际 approver
-# 由 verdict 链逐头核对，pool 占位本身不充当 approver）。parser
-# 须认模板形态：字段值捕获止于中文标点/括号（「审查者：pool，池中
+# 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板 （.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
+# 形态是 `Agent: baiN`＋`审查者：pool`＋`代次：板行 N gen=G`—— 作者识别以 Agent 行为准、审查者 pool 是池审占位（实际 approver
+# 由 verdict 链逐头核对，pool 占位本身不充当 approver）。parser 须认模板形态：字段值捕获止于中文标点/括号（「审查者：pool，池中
 # 认领」不得把整句吞成审查者，by940528-sudo/muse-ops#533 实证），
 # 执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧单行 形态（代次/执行人/审查者/验收人以｜分隔）继续认。
 _MACHINE_TOKEN = r"([^\s｜|，。；、：:（）()【】\[\]<>《》]+)"
@@ -837,13 +815,10 @@ def has_command(body, name):
 
 
 # ---------- 跨仓引用误链 lint（用户 2026-12-10 指出 ops 单内裸 #N 误链） ----------
-# GitHub 裸 #N 只链本仓同号单：「muse-pings PR #21」写在 ops 单里会链到
-# ops 的 21 号；活板行不是 GitHub 单，「行 #492」同样误链。口径（BRIEF
-# 静态要点 8）：跨仓写 by940528-sudo/<仓>#N 或全 URL，板行写「板行 N」
-# 不带 #，同仓才裸 #N。本 lint 产 needs-human 行提示作者，不拦不改原文。
+# GitHub 裸 #N 只链本仓同号单：「muse-pings PR #21」写在 ops 单里会链到 ops 的 21 号；活板行不是 GitHub 单，「行 #492」同样误链。口径（BRIEF
+# 静态要点 8）：跨仓写 by940528-sudo/<仓>#N 或全 URL，板行写「板行 N」 不带 #，同仓才裸 #N。本 lint 产 needs-human 行提示作者，不拦不改原文。
 
-# 别名表由仓注册表派生（REPO_REGISTRY 单一正本）：全名与
-# ref 短名各一份，muse-trpg 另有大写短名 TRPG（正则不分大小写， 短名 trpg 已覆盖）。
+# 别名表由仓注册表派生（REPO_REGISTRY 单一正本）：全名与 ref 短名各一份，muse-trpg 另有大写短名 TRPG（正则不分大小写， 短名 trpg 已覆盖）。
 REPO_ALIASES = {}
 for _name, _short, _base in REPO_REGISTRY:
     REPO_ALIASES[_name.lower()] = _name
@@ -950,8 +925,7 @@ def parse_machine_line(body, members=None):
     out["is_last"] = (None if out["is_last"] is None
                       else out["is_last"] == "是")
     if not out["author"]:
-        # 模板形态作者识别以 Agent 行为准（板行 4114）：无「执行人：」
-        # 字段时取首部 `Agent: baiN`，使自审判据与身份归属有据。
+        # 模板形态作者识别以 Agent 行为准（板行 4114）：无「执行人：」 字段时取首部 `Agent: baiN`，使自审判据与身份归属有据。
         m = re.search(r"(?m)^\s*Agent\s*[:：]\s*("
                       + MEMBER_SHAPE + r")\b", head)
         out["author"] = m.group(1) if m else None
@@ -959,12 +933,9 @@ def parse_machine_line(body, members=None):
         # 代次回退认裸 gen=N（板行 4113：无「代次：」前缀的 「板行 N gen=G」写法）。
         m = re.search(r"\bgen=(\d+)\b", head)
         out["gen"] = m.group(1) if m else None
-    # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。
-    # 审查者须在成员集合内：计划层传 derive_members 现算集合，新人自动入集。
-    # 「审查者：pool」是池审占位、明示恒有效（板行 4113，不靠
-    # valid_owner 的行 owner 语义偶然放行）：它只声明审查义务
-    # 进池，实际 approver 身份由 verdict 链逐头核对
-    # （derive.verdict_chain），占位不替代任何人的 approve。
+    # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。 审查者须在成员集合内：计划层传 derive_members 现算集合，新人自动入集。
+    # 「审查者：pool」是池审占位、明示恒有效（板行 4113，不靠 valid_owner 的行 owner 语义偶然放行）：它只声明审查义务
+    # 进池，实际 approver 身份由 verdict 链逐头核对 （derive.verdict_chain），占位不替代任何人的 approve。
     out["valid"] = (bool(out["reviewer"])
                    and (out["reviewer"] == "pool"
                         or valid_owner(out["reviewer"], members))
@@ -995,6 +966,35 @@ def parse_rework_done(body):
     re-review 呈现，不产生 approve/merge-ready。"""
     text = _INLINE_CODE_RE.sub(" ", clean_body(body)).lower()
     return any(m in text for m in REREVIEW_REQUEST_MARKS)
+
+
+_SUSPENDED_REVIEW_TITLE_RE = re.compile(
+    r"^\[\s*(" + MEMBER_SHAPE + r")[^\]]*\]\s*"
+    r"挂起续审（非\s*verdict）")
+_SUSPENDED_REVIEW_HEAD_RE = re.compile(
+    r"所审头\s*[:：]\s*([0-9a-f]{7,40})\b")
+
+
+def parse_suspended_review(body):
+    """单条评论是否为挂起续审帖（板行 4767）：审查者审毕当前头
+    但因冲突等原因挂起、等作者推新头续审，非 verdict。形态
+    严格锚定实证帖式（by940528-sudo/muse-pings#267 九帖）：
+    首个非空行须为「[baiN] 挂起续审（非 verdict）…」且首部
+    五个非空行内带「所审头：<sha>」。引用行/围栏代码块先经
+    clean_body 剥除，引用他人挂起帖、句中提及、贴模板不触发；
+    无绑头不认（判不准不抑制派生）。返回 {"head_sha": ...}
+    或 None；署名身份由调用方同 verdict 口径解析
+    （resolve_identity/identity_clues），作者/推头者自挂与
+    时序核在 derive.suspended_review_signal。"""
+    lines = [ln.strip() for ln in clean_body(body).splitlines()
+             if ln.strip()]
+    if not lines or not _SUSPENDED_REVIEW_TITLE_RE.match(lines[0]):
+        return None
+    for ln in lines[:5]:
+        m = _SUSPENDED_REVIEW_HEAD_RE.search(ln)
+        if m:
+            return {"head_sha": m.group(1)}
+    return None
 
 
 # 状态块行：> 叙事 ｜ 板行 692（多行以 、/空格分隔）[｜ 轮次：1/3][｜ 额外字段…]

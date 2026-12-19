@@ -1,25 +1,16 @@
 #!/usr/bin/env python3
 """patrol — 脚本巡查（by940528-sudo/muse-ops#261 Phase 0 任务 6）。
 
-旧巡查是 LLM 周期扫板：没事也唤醒、空转词元。本脚本
-替代它：跑 `team stuck --strict --json`（判据含 blocker_idle，
-by940528-sudo/muse-pings#67 已落地），结果写巡查收件箱
-`inbox/patrol.{json,md}`；非空才落 kind=check 异常行进池
-（owner=pool、src=patrol-stuck 幂等，不唤醒特定人，
-by940528-sudo/muse-ops#286 评论 7657114147 去值日口径），
-空则不落行——空轮零 LLM（EXP-0008：评论
-不是通知，非空必须落板行；EXP-0007：收件箱逐项写等谁/等什么/
-建议动作）。
+旧巡查是 LLM 周期扫板：没事也唤醒、空转词元。本脚本替代它：跑 `team stuck --strict --json`（判据含blocker_idle，by940528-sudo/muse-pings#67已落地），结果组装巡查收件箱`inbox/patrol.{json,md}`并发布
+world 分支（ops#650 第 20条，不再提交进main）；非空才落
+kind=check异常行进池（owner=pool、src=patrol-stuck幂等，不唤醒特定人，by940528-sudo/muse-ops#286
+评论7657114147去值日口径），空则不落行——空轮零LLM（EXP-0008：评论不是通知，非空必须落板行；EXP-0007：收件箱逐项写等谁/等什么/建议动作）。
 
-非空口径：findings 非空，或 disclosures 里有读不到的 unknown
-（gh_unknown_refs / xrepo_error_repos）——读
-不到不当干净，宁可落池异常行让人看一眼，不静默漏报。stuck
-本身跑失败同理按非空处理（error 进收件箱）。
+非空口径：findings 非空，或 disclosures 里有读不到的
+unknown（gh_unknown_refs/xrepo_error_repos）——读不到不当干净，宁可落池异常行让人看一眼，不静默漏报。stuck本身跑失败同理按非空处理（error进收件箱）。
 
-REST 实测：stuck 前后各读一次 CLERK_GH_TOKEN 的 /rate_limit
-（该接口不计 core 额度），core used 差值写入收件箱并打印
-机读行 `patrol_rest ...`；令牌缺失/读不到记 unknown，
-不编造。令牌只读环境变量，不打印、不落文件。
+REST 实测：stuck 前后各读一次 CLERK_GH_TOKEN 的 /rate_limit（该接口不计 core 额度），core used 差值写入收件箱并打印机读行
+`patrol_rest ...`；令牌缺失/读不到记unknown，不编造。令牌只读环境变量，不打印、不落文件。
 
 脚本巡查为定版唯一路径（仓内文件开关已按
 by940528-sudo/muse-ops#638 删除，TEAM_PATROL_MODE env 面
@@ -29,87 +20,47 @@ by940528-sudo/muse-ops#310 删除清单退役：脚本巡查为唯一巡查。
   script  脚本巡查（默认）：如上。
   off     全停：不跑 stuck、不写任何东西，退出码 0。
 
-退出码（本地调度/预检消费）：0=空或 off，不唤醒；10=非空，
-已落池异常行；2=参数/开关非法（也应唤醒人看，不静默）。
+退出码（本地调度/预检消费）：0=空或 off，不唤醒；10=非空，已落池异常行；2=参数/开关非法（也应唤醒人看，不静默）。
 
-落行只在 --emit-row 时做（文员轮 clerk.yml 传，ops#615 R7
-巡查并入文员；本地默认不落行，
-只写收件箱＋退出码，避免弄脏本机克隆工作区）。已有未 done 的
-巡查行不重落；转空时自动收尾未认领（ready）的巡查行，doing 的
-不抢（认领者已接手，由其 done）。
+落行与 world 发布只在 --emit-row 时做（文员轮 clerk.yml 传，ops#615 R7巡查并入文员；本地默认不落行不发布、只给退出码，--out-dir
+才落产物文件到指定目录，不弄脏本机克隆工作区）。已有未done的巡查行不重落；转空时自动收尾未认领（ready）的巡查行，doing 的不抢（认领者已接手，由其 done）。
 
-整跳检出（板行 3294，归因 by940528-sudo/muse-ops#310 板行
-3271）：同轮读 stamps 分支近 26h 戳史，wholeskip 唯一判据检出
-同人 24h 内整跳头条 ≥3 次，--emit-row 时自动落 kind=check 行
-给本人（owner=本人、src=patrol-wholeskip）核 cron schedule 与
-恒定间隔（其余 15m/bai0 45m）一致并读回，按成员＋缺戳段身份
-去重（未 done 不重落；done 核销段不重报，未核销新段 ≥3 才落
-新行且只报新段，by940528-sudo/muse-ops#560 板行 4061 裁定）。检出结果进收件箱 whole_skip 段
-并打印机读行 `patrol_wholeskip ...`；stamps 读不到记 error
-披露、不当干净也不假报检出（不单独触发池巡查行，避免本地
-非 git 根目录误唤醒；Actions 先 fetch stamps 分支保证可读）。
-整跳仍计头条，判定口径不变。
+整跳检出（板行 3294，归因 by940528-sudo/muse-ops#310 板行3271）：同轮读 stamps 分支近26h戳史，wholeskip 唯一判据检出同人 24h
+内整跳头条 ≥3 次，--emit-row 时自动落kind=check行给本人（owner=本人、src=patrol-wholeskip）核 cron schedule
+与恒定间隔（其余15m/bai0 45m）一致并读回，按成员＋缺戳段身份去重（未 done 不重落；done
+核销段不重报，未核销新段≥3才落新行且只报新段，by940528-sudo/muse-ops#560 板行 4061 裁定）。检出结果进收件箱
+whole_skip段并打印机读行`patrol_wholeskip ...`；stamps 读不到记error披露、不当干净也不假报检出（不单独触发池巡查行，避免本地非
+git根目录误唤醒；Actions 先 fetch stamps分支保证可读）。整跳仍计头条，判定口径不变。
 
-单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417）：
-stuck 的 stale_entity finding（非阻塞 open 单/PR 最后更新超
-1.5 小时，判据正本 teamgraph.stuck_findings）不进聚合巡查行，--emit-row 时按
-对象各落一张 pool 检查行（kind=check、src=patrol-stale-entity:
-<ref>、meta stale_entity=1/stale_ref/stale_kind/
-entity_updated_at/detected_at 机读标记，采集器按 src 前缀＋
-detected_at 按小时复算本检测丢进 pool 的件数）；同对象已有活
-检查行不重落（src 幂等），对象更新/转阻塞后自动收尾未认领
-（ready）检查行、doing 不抢，xrepo 读失败轮不收尾（读不到不
-当已更新）。处置口径写在行标题/next：先定位工具问题、是就同
-链立行修工具面向整类（工具自优化闭环），禁止刷 updated 销账。
-聚合巡查行只管其余 finding/unknown/error，不与检查行重复。
+单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417）：stuck 的 stale_entity finding（非阻塞open 单/PR 最后更新超1.5
+小时，判据正本teamgraph.stuck_findings）不进聚合巡查行，--emit-row
+时按对象各落一张pool检查行（kind=check、src=patrol-stale-entity:<ref>、meta stale_entity=1/stale_ref/stale_kind/entity_updated_at/detected_at机读标记，采集器按src
+前缀＋detected_at 按小时复算本检测丢进
+pool的件数）；同对象已有活检查行不重落（src幂等），对象更新/转阻塞后自动收尾未认领（ready）检查行、doing不抢，xrepo读失败轮不收尾（读不到不当已更新）。处置口径写在行标题/next：先定位工具问题、是就同链立行修工具面向整类（工具自优化闭环），禁止刷updated销账。聚合巡查行只管其余
+finding/unknown/error，不与检查行重复。
 
-板行全终结单未关（原正向僵尸，by940528-sudo/muse-ops#549
-两段式）已改文员直关（by940528-sudo/muse-ops#559 用户裁定：
-识别即关，不落池行、不等宽限、不要求关闭合同）：巡查
-findings 不再报本类，本脚本不再落收尾行；存量未认领
-（ready）的 patrol-zombie-issue 收尾行由巡查清理收尾
-（meta patrol_closed=zombie_direct_close），doing 不抢。
+板行全终结单未关（原正向僵尸，by940528-sudo/muse-ops#549两段式）已改文员直关（by940528-sudo/muse-ops#559用户裁定：识别即关，不落池行、不等宽限、不要求关闭合同）：巡查findings不再报本类，本脚本不再落收尾行；存量未认领（ready）的patrol-zombie-issue收尾行由巡查清理收尾（meta patrol_closed=zombie_direct_close），doing
+不抢。
 
-反向僵尸与行级久未动（by940528-sudo/muse-ops#537 板行 3830）：
-closed_issue_open_rows（issue 已 closed 名下仍有 open 实质行）
-按单落 pool 收尾行（src=patrol-closed-issue:<ref>、meta
-closed_issue=1/closed_ref/open_row_ids/detected_at），义务＝
-逐行判 done/cancel 并回帖关单单据；stale_unblocked（行级
-ready 无阻塞超 1.5 小时未动）按行落 pool 检查行（src=
-patrol-stale-row:<行号>、meta stale_row=1/stale_row_id/
-detected_at），不再只躺收件箱/聚合行。三类与 stale_entity
-同机制：src 幂等不重落、finding 消解后自动收尾未认领行、
-doing 不抢、读不到不当已消解（GH 侧两类 xrepo 读失败轮
-不收尾，closed_issue 类另加逐 ref 读失败 gh_unknown 轮不
-收尾——窗外老关单只靠逐 ref 证据，板行 3847；行级板侧只
-看 payload error）；人工 done 后冷却在
-teamgraph 判读侧（同 stale_entity 口径）。聚合巡查行排除
-四类，不重复唤醒。
+反向僵尸与行级久未动（by940528-sudo/muse-ops#537 板行3830）：closed_issue_open_rows（issue 已closed 名下仍有 open
+实质行）按单落pool收尾行（src=patrol-closed-issue:<ref>、meta closed_issue=1/closed_ref/open_row_ids/detected_at），义务＝逐行判done/cancel并回帖关单单据；stale_unblocked（行级ready
+无阻塞超 1.5
+小时未动）按行落pool检查行（src=patrol-stale-row:<行号>、meta stale_row=1/stale_row_id/detected_at），不再只躺收件箱/聚合行。三类与stale_entity同机制：src幂等不重落、finding
+消解后自动收尾未认领行、doing 不抢、读不到不当已消解（GH 侧两类xrepo 读失败轮不收尾，closed_issue类另加逐 ref 读失败 gh_unknown
+轮不收尾——窗外老关单只靠逐 ref证据，板行 3847；行级板侧只看 payload error）；人工done 后冷却在teamgraph 判读侧（同stale_entity
+口径）。聚合巡查行排除四类，不重复唤醒。
 
-活干完只剩 held 行（by940528-sudo/muse-ops#571 板行 4144，
-实证 ops#563）：held_only_issue（open 单实质行已有终结、剩余
-活行全 /hold 且 hold 超 1.5 小时）同机制按单落 pool 检查行
-（src=patrol-held-only:<ref>、meta held_only=1/held_ref/
-held_row_ids/hold_since/detected_at），义务＝证据齐关单、
-复测独立成行/事故重开或事件依赖 gate，不许关单挂未来
-时间窗（ops#526 禁等待期）；finding 消解（关单/解除 hold/
-新活行）后自动收尾未认领行，人工 done 后冷却在 teamgraph
-判读侧。聚合巡查行排除本类。
+活干完只剩 held 行（by940528-sudo/muse-ops#571 板行 4144，实证ops#563）：held_only_issue（open单实质行已有终结、剩余活行全
+/hold 且 hold 超 1.5小时）同机制按单落
+pool检查行（src=patrol-held-only:<ref>、meta held_only=1/held_ref/held_row_ids/hold_since/detected_at），义务＝证据齐关单、复测独立成行/事故重开或事件依赖gate，不许关单挂未来时间窗（ops#526禁等待期）；finding
+消解（关单/解除 hold/新活行）后自动收尾未认领行，人工done 后冷却在 teamgraph判读侧。聚合巡查行排除本类。
 
-长任务进度停滞（by940528-sudo/muse-ops#594 板行 4248）：
-progress_stalled（doing＋派单标记＋进度指针行超 30 分钟无
-进度上报，判据 teamlib.progress_stall）同机制按行落 pool
-检查行（src=patrol-progress-stalled:<行号>、meta
-progress_stalled=1/progress_row_id/progress_at/detected_at），
-义务＝owner 核子 agent/长跑存活，活着 team progress 续心跳、
-已死凭进度文件接续或 claim 接管；进度更新消解后自动收尾
-未认领行，人工 done 后冷却在 teamgraph 判读侧。聚合巡查行
-排除本类。
+长任务进度停滞（by940528-sudo/muse-ops#594 板行4248）：progress_stalled（doing＋派单标记＋进度指针行超
+30分钟无进度上报，判据teamlib.progress_stall）同机制按行落pool检查行（src=patrol-progress-stalled:<行号>、meta progress_stalled=1/progress_row_id/progress_at/detected_at），义务＝owner核子agent/长跑存活，活着
+team progress 续心跳、已死凭进度文件接续或 claim接管；进度更新消解后自动收尾未认领行，人工 done 后冷却在teamgraph 判读侧。聚合巡查行排除本类。
 
-呈现层纯呈现（ops#613 R5）：stuck 判读单点 teamgraph.
-stuck_findings，本脚本只消费 findings 落行/呈现，src 前缀直引
-teamlib 单点，不再 import 呈现层 teamquery。
-"""
+呈现层纯呈现（ops#613 R5）：stuck 判读单点 teamgraph.stuck_findings，本脚本只消费 findings落行/呈现，src前缀直引teamlib 单点，不再
+import 呈现层 teamquery。"""
 import argparse
 import json
 import os
@@ -117,6 +68,8 @@ import subprocess
 import sys
 import time
 
+import inbox as inbox_mod  # world 分支文件读（判据层）
+import store  # world 发布单点（ops#647）
 import team_transport
 import teamlib
 import wholeskip
@@ -130,8 +83,9 @@ ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows",
                   "stale_unblocked", "held_only_issue",
                   "progress_stalled")
 ROW_TITLE = teamlib.with_advance_duty(
-    "[巡查异常] team stuck 有卡住项，请认领看收件箱 "
-    "inbox/patrol.md 逐项处置（处置完 done 本行；"
+    "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 "
+    "inbox/patrol.md（git show origin/world:inbox/patrol.md）"
+    "逐项处置（处置完 done 本行；"
     "巡查转空会自动收尾未认领行）")  # 点名推进义务 ops#509
 EXIT_EMPTY, EXIT_WAKE, EXIT_BAD = 0, 10, 2
 
@@ -350,45 +304,73 @@ def render_md(inbox):
     return "\n".join(lines) + "\n"
 
 
-def write_inbox(inbox_dir, payload, wake, reasons, now, rest=None,
+def build_inbox(payload, wake, reasons, now, rest=None,
                 whole_skip=None):
-    """写收件箱 json+md；内容哈希未变不重写。返回 (changed, inbox)。"""
-    h = findings_hash(payload, whole_skip)
-    json_path = os.path.join(inbox_dir, "patrol.json")
-    if os.path.isfile(json_path):
-        try:
-            with open(json_path, encoding="utf-8") as f:
-                old = json.load(f)
-            if old.get("hash") == h and old.get("wake") == wake:
-                return False, old
-        except (OSError, ValueError):
-            pass  # 坏收件箱重写，不炸巡查
+    """巡查产物组装（纯函数）：返回 (inbox dict, 文件集
+    {inbox/patrol.json, inbox/patrol.md})，发布 world 分支
+    （ops#650 第 20 条），不再提交进 main。"""
     inbox = {
-        "schema": 1,
-        "generated_at": now,
+        "schema": 1, "generated_at": now,
         "generated_jst": time.strftime(
             "%Y-%m-%d %H:%M", time.gmtime(now + 9 * 3600)),
-        "wake": wake,
-        "reasons": reasons,
-        "hash": h,
+        "wake": wake, "reasons": reasons,
+        "hash": findings_hash(payload, whole_skip),
         "count": int(payload.get("count") or 0),
         "findings": payload.get("findings") or [],
         "expected_waiting": payload.get("expected_waiting") or [],
         "disclosures": payload.get("disclosures") or {},
         "error": payload.get("error"),
         "rest": rest or {"delta": None, "unknown": "未测"},
-        "whole_skip": whole_skip or wholeskip.summarize({}),
-    }
-    os.makedirs(inbox_dir, exist_ok=True)
-    for path, text in ((json_path, json.dumps(
-            inbox, ensure_ascii=False, indent=1) + "\n"),
-                       (os.path.join(inbox_dir, "patrol.md"),
-                        render_md(inbox))):
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, path)
-    return True, inbox
+        "whole_skip": whole_skip or wholeskip.summarize({})}
+    files = {"inbox/patrol.json": json.dumps(
+                 inbox, ensure_ascii=False, indent=1) + "\n",
+             "inbox/patrol.md": render_md(inbox)}
+    return inbox, files
+
+
+def publish_inbox(root, files, inbox, push=True):
+    """巡查产物发布 world 分支（store.publish 单提交，非强推、
+    撞并发重放）。world 上已有同 hash+wake 产物则跳过（零提交、
+    不 churn generated_at）。返回 (是否发布, 说明)；发布失败抛
+    store.WriteError 由调用方响亮失败、下轮重试。"""
+    backend = store.GitBackend(root, push=push, ident="patrol")
+    _st, prev_text, _sha = backend.get_contents(
+        store.REPO, "inbox/patrol.json", branch=inbox_mod.WORLD_BRANCH)
+    if prev_text:
+        try:
+            prev = json.loads(prev_text)
+        except ValueError:
+            prev = None
+        if prev and prev.get("hash") == inbox["hash"] \
+                and prev.get("wake") == inbox["wake"]:
+            return False, "world 巡查产物未变，跳过发布"
+    entries = [(p, files[p]) for p in sorted(files)]
+    store.Store(backend).publish(
+        lambda: (entries, None, backend.head(inbox_mod.WORLD_BRANCH)),
+        f"patrol inbox {inbox['hash'][:12]} (by940528-sudo/muse-ops#650)",
+        branch=inbox_mod.WORLD_BRANCH, retries=2,
+        on_retry=lambda *a: None)
+    return True, "巡查产物已发布 world 分支 inbox/patrol.{json,md}"
+
+
+def write_out_dir(out_dir, files):
+    """本地预检落文件到指定目录（不写仓内 inbox/）。返回是否
+    与已有文件不同。"""
+    changed = False
+    os.makedirs(out_dir, exist_ok=True)
+    for path, text in sorted(files.items()):
+        dest = os.path.join(out_dir, os.path.basename(path))
+        old = None
+        if os.path.isfile(dest):
+            with open(dest, encoding="utf-8") as f:
+                old = f.read()
+        if old != text:
+            changed = True
+            tmp = dest + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(tmp, dest)
+    return changed
 
 
 def apply_board(board_dir, archive_dir, wake, h, now, inputs=None):
@@ -417,7 +399,8 @@ def apply_board(board_dir, archive_dir, wake, h, now, inputs=None):
             return {"action": "suppressed_fp", "row_id": prev["id"],
                     "fp": h[:12]}
         meta = {"patrol_hash": h[:12], "patrol_fp": h[:16]}
-        nxt = "看 inbox/patrol.md 逐项处置"
+        nxt = ("看 world 分支 inbox/patrol.md 逐项处置"
+               "（git show origin/world:inbox/patrol.md）")
         if inputs is not None:
             canon = teamlib.conclusion_fingerprint(
                 "patrol-stuck", inputs)[1]
@@ -917,6 +900,9 @@ def main(argv=None):
                     help="仓根（默认脚本所在目录；测试可指临时目录）")
     ap.add_argument("--now", type=int, default=None,
                     help="注入当前 epoch（测试用）")
+    ap.add_argument("--out-dir", default=None,
+                    help="本地预检把巡查产物写到该目录（缺省不落文件；"
+                         "生产 --emit-row 发布 world 分支）")
     args = ap.parse_args(argv)
     now = args.now or int(time.time())
     try:
@@ -932,13 +918,24 @@ def main(argv=None):
     rest = rest_delta(rest_before, rate_limit_core())
     wake, reasons = decide(payload)
     detections, ws_summary = detect_whole_skip(args.root, now)
-    changed, inbox = write_inbox(
-        os.path.join(args.root, "inbox"), payload, wake, reasons, now,
-        rest=rest, whole_skip=ws_summary)
+    inbox, files = build_inbox(
+        payload, wake, reasons, now, rest=rest,
+        whole_skip=ws_summary)
+    if args.emit_row:
+        try:
+            _pub, note = publish_inbox(args.root, files, inbox)
+        except store.WriteError as e:
+            print(f"error: 巡查产物发布 world 失败：{e}；"
+                  "本轮不落行，下轮重试", file=sys.stderr)
+            return EXIT_BAD
+    elif args.out_dir:
+        changed = write_out_dir(args.out_dir, files)
+        note = f"产物{'已更新' if changed else '未变'} {args.out_dir}/patrol.md"
+    else:
+        note = "本地未落文件（--out-dir 指定目录查看）"
     print(f"巡查 {'非空' if wake else '空'}："
           f"{'；'.join(reasons) if reasons else '无卡住项'}"
-          f"（收件箱{'已更新' if changed else '未变'} "
-          f"inbox/patrol.md）")
+          f"（{note}）")
     print("patrol_rest delta=%s used_before=%s used_after=%s "
           "remaining_after=%s unknown=%s" % (
               rest.get("delta"), rest.get("used_before"),
