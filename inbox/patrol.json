@@ -1,29 +1,15 @@
 {
  "schema": 1,
- "generated_at": 1797681608,
- "generated_jst": "2026-12-19 21:00",
+ "generated_at": 1797681895,
+ "generated_jst": "2026-12-19 21:04",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）",
-  "GitHub 侧 16 处读不到（unknown 不当干净）"
+  "卡住 1 项（ready_unclaimed×1）",
+  "GitHub 侧 17 处读不到（unknown 不当干净）"
  ],
- "hash": "bfa4e6fc550d7a44",
- "count": 2,
+ "hash": "c10cb414d1b30308",
+ "count": 1,
  "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 4902,
-   "owner": "bai11",
-   "ref": "ops#674",
-   "waiting_on": "#4902（owner bai11）进度停滞：最后进度 1797679244（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/4902.json",
-   "since": 1797679244,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4902.json",
-   "progress_at": 1797679244,
-   "progress_stage": "awaiting-main-agent-apply-v2",
-   "progress_done": 3,
-   "progress_total": 4
-  },
   {
    "category": "ready_unclaimed",
    "row_id": 4808,
@@ -56,7 +42,7 @@
   },
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 18.1,
+  "elapsed_sec": 19.4,
   "gh_unknown_detail": {
    "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679",
    "ops#657": "issues/657 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
@@ -67,16 +53,17 @@
    "ops#673": "issues/673 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
    "ops#674": "issues/674 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
    "ops#677": "issues/677 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
-   "pings#263": "issues/263 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试"
+   "pings#263": "issues/263 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
+   "pings#282": "issues/282 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试"
   },
-  "gh_unknown_refs": 10
+  "gh_unknown_refs": 11
  },
  "error": null,
  "rest": {
-  "delta": 11,
-  "used_before": 1978,
-  "used_after": 1989,
-  "remaining_after": 3011,
+  "delta": 6,
+  "used_before": 2042,
+  "used_after": 2048,
+  "remaining_after": 2952,
   "reset": 1797682012
  },
  "whole_skip": {
