@@ -61,7 +61,7 @@ LEASE = int(os.environ.get("TEAM_LEASE_SEC", str(3600)))   # doing 租约 1 小�
 DISPATCH_CAP = int(os.environ.get("TEAM_DISPATCH_CAP_SEC", str(6 * 3600)))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v107"  # v107＝by940528-sudo/muse-ops#638 板行 4552 删三定死文件开关及旁路（auto-close B 档/stale-lease 影子/patrol 文件开关）；沿革在 git 历史
+TEAM_VER = "v108"  # v108＝by940528-sudo/muse-ops#639 板行 4553 关单四套并 rules.close 单函数；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -872,14 +872,15 @@ def _work_linked_open_prs(ref):
     板行 4384 裁 B（by940528-sudo/muse-ops#609）第 4 条：
     claim 与派生同判据——快照滞后时 team claim <工单 ref>
     现查若见显式关联 open PR，拒绝落 work 行。判读走
-    derive.open_linked_prs 单点（只认 pr_linked_issues
-    显式声明），事实面 _open_pr_facts。返回 (列表, err)。"""
+    rules.close.close_rule 单函数（只认显式关联声明，
+    ops#639 关单四套并一），事实面 _open_pr_facts。
+    返回 (列表, err)。"""
     norm = teamlib.normalize_ref(ref or "")
     prs, err = _open_pr_facts()
     if err:
         return None, err
-    import derive as derive_mod
-    return derive_mod.open_linked_prs(prs, norm), None
+    from rules.close import close_rule
+    return close_rule({"prs": prs}, ref=norm)["open_linked_prs"], None
 
 
 def _issue_fresh_fact(ref):
@@ -927,7 +928,7 @@ def _issue_claim_block(ref, rows, kind):
 
     work：现查单据 state=closed 硬拒；open 时以现查单据
     ＋最新板面（活板 rows＋本地归档行）＋open PR 事实经
-    derive.issue_work_block 同一单点判待关，成立硬拒；
+    rules.close.close_rule 同一单函数判待关，成立硬拒；
     显式关联 open PR 沿 4384 裁 B 既有拒绝。degraded 只扩
     已关现查（目标单已关仍建 check 行同形态；待关不扩，
     degraded 处置是补事实改合同，待关单由文员直关承接后
@@ -960,9 +961,11 @@ def _issue_claim_block(ref, rows, kind):
         return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
                 "claim 拒绝、不落行，稍后重试（义务仍在池中，"
                 "不凭缺失放行）")
-    import derive as derive_mod
-    block = derive_mod.issue_work_block(
-        {"issues": [issue], "prs": prs}, rows, archived, full_ref)
+    from rules.close import close_rule
+    _close = close_rule(
+        {"issues": [issue], "prs": prs}, rows,
+        archived_rows=archived, ref=full_ref)
+    block = _close["work_block"]
     if block and block["kind"] == "closed":
         row_ev = ("，终结实质行 " + "、".join(
             str(i) for i in block["row_ids"])) \
@@ -970,7 +973,7 @@ def _issue_claim_block(ref, rows, kind):
         return (f"{norm} 目标单据现查已关闭（state=closed"
                 f"{row_ev}）：claim 硬拒、不落 work 行，"
                 "义务随单据关闭消解")
-    open_prs = derive_mod.open_linked_prs(prs, norm)
+    open_prs = _close["open_linked_prs"]
     if open_prs:
         return (f"{norm} 已有显式关联 open PR 未终结"
                 f"（{'、'.join(open_prs)}），实施面由 PR 链"

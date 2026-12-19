@@ -1050,7 +1050,7 @@ def is_standing_title(title):
 # 「常设」——提及不豁免，同 is_standing_title 口径。标记判读
 # 去引用行/围栏代码块/行内代码（与 clerk clean_body＋行内代码
 # 剥除同口径）：引用别人模板、贴代码示例不触发。判据单一正本
-# 在此，文员直关（clerk_actions.plan_board_done_close）消费，
+# 在此，文员直关（rules.close.close_rule）消费，
 # 不在消费处另写一份标记字符串或剥除逻辑。何种单可挂标记由
 # 单据关闭条件自述＋池审把关，本判据只认标记在不在。
 STANDING_ANCHOR_MARKER = "<!-- standing-anchor -->"

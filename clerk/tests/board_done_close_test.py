@@ -17,7 +17,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import clerk as clerk_mod  # noqa: E402
+import clerk_actions  # noqa: E402
 import teamlib  # noqa: E402
+from rules.close import close_rule  # noqa: E402
 
 NOW = 1797000000
 
@@ -74,8 +76,13 @@ def closes(actions):
 
 class BoardDoneCloseTest(unittest.TestCase):
     def plan(self, e, rows=(), planned=()):
-        return clerk_mod.plan_board_done_close(
-            e, list(rows), NOW, planned=list(planned))
+        # 关单单函数直关段隔离：ops_ok=False 只关 A/B 段，
+        # 直关完整性门由输入组装按快照事实算（ops#639）。
+        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs["scan"]["ops_ok"] = False
+        return close_rule(board=list(rows),
+                          planned=list(planned),
+                          **inputs)["actions"]
 
     def test_ops551_556_same_shape_closed_next_round(self):
         archived = [row(3996 + i, f"ops#{551 + i}")
@@ -289,10 +296,9 @@ class BoardDoneCloseTest(unittest.TestCase):
         self.assertEqual(closes(self.plan(e)),
                          [("muse-ops", 571)])
 
-    def test_pending_close_verdicts_shared_definition(self):
-        # 面板与文员共用同一判据推导：verdict 表里被未合
+    def test_close_verdicts_shared_definition(self):
+        # 面板与文员共用 close_rule 同一判据推导：verdict 表里被未合
         # 关联 PR 挡住的单 pending_close=False 并列挡关 PR
-        import derive as derive_mod
         facts = {
             "prs": [{"repo": "by940528-sudo/muse-pings",
                      "number": 219, "state": "open",
@@ -305,9 +311,10 @@ class BoardDoneCloseTest(unittest.TestCase):
                         "number": 572, "state": "open",
                         "title": "单 572"}],
             "branches": []}
-        verdicts = derive_mod.pending_close_verdicts(
-            facts, [], [row(4144, "ops#571"),
-                        row(4145, "ops#572")])
+        verdicts = close_rule(
+            facts, [], archived_rows=[row(4144, "ops#571"),
+                                      row(4145, "ops#572")]
+        )["verdicts"]
         v = verdicts["by940528-sudo/muse-ops#571"]
         self.assertFalse(v["pending_close"])
         self.assertEqual(v["open_linked_prs"],
@@ -318,8 +325,8 @@ class BoardDoneCloseTest(unittest.TestCase):
 
     def test_plan_scan_direct_close_suppresses_b_proposal(self):
         # PR #208 一审必改：无合同旧单＋Closes 关联已合入 PR＋
-        # 名下行全终结（归档 done）时，plan_close_when 先产 B 级
-        # 提议、直关后到——本轮被直关的单只许 close-issue，
+        # 名下行全终结（归档 done）时，close_when 段先产 B 级
+        # 提议、直关段后到——本轮被直关的单只许 close-issue，
         # 无 b-proposal 评论、无 b-proposal-row pool 行；未被
         # 直关的同形单（无板行）提议照旧，不误伤。
         archived = [row(3996, "ops#549")]

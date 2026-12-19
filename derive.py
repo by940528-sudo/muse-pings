@@ -43,6 +43,7 @@ from datetime import datetime, timezone
 
 import teamlib  # noqa: E402 租约/degraded 判据唯一正本（纯函数，无 IO）
 from facts import MERGE_AUDIT_EPOCH, parse_time  # noqa: E402,F401 事实层单点（R2）
+from rules.close import close_rule, contract_version  # noqa: E402,F401 关单单函数（ops#639）
 
 
 def _member_sort_key(name):
@@ -1183,7 +1184,7 @@ def _degraded_coverage(rows):
 
 
 def _candidates(fx, board, contracts, heartbeats, now,
-                archived_rows=()):
+                archived_rows=(), close=None):
     obs, notes, relay = [], [], []
     rows = board or []
     # 覆盖集归一 ref（by940528-sudo/muse-ops#520 板行 3629）：
@@ -1508,12 +1509,10 @@ def _candidates(fx, board, contracts, heartbeats, now,
     decide_live, decide_done = _decide_coverage(rows)
     degraded_live = _degraded_coverage(rows)
 
-    # 待关判据全集（板行 4456，4454 裁定）：work 派生与文员
-    # 直关/面板共用 pending_close_verdicts 同一推导；归档行
-    # 是判据必要一半（done 即归档，活板不留 done 行），由
-    # 快照 board_archived 子集注入，缺席时只判活板面。
-    pending_close = pending_close_verdicts(
-        fx.raw, rows, archived_rows)
+    # 待关判据全集：work 派生与文员直关/面板共用 close_rule
+    # 同一推导（ops#639）；归档行是判据必要一半（done 即归档），
+    # 由快照 board_archived 子集注入，缺席时只判活板面。
+    pending_close = close["verdicts"]
 
     # --- 工单合同义务：work / close / decide / degraded(unknown 谓词)
     for c in contracts or []:
@@ -1526,13 +1525,14 @@ def _candidates(fx, board, contracts, heartbeats, now,
             continue                      # 已关：义务随事实消解（陈旧回收）
         created = parse_time(issue.get("created_at")) or now
         origin = c.get("origin") or ""
-        close_ok, close_unknown, close_detail = eval_all(
-            c.get("close_when"), fx, now, ctx=ref, board=rows,
-            gate_pr_evidence=True, contracts=contracts)
+        _cc = close["contract_close"].get(ref) or {}
+        close_ok = bool(_cc.get("ok"))
+        close_unknown = bool(_cc.get("unknown"))
+        close_detail = _cc.get("detail") or []
         if c.get("close_when") and close_ok:
             # 关单 PR 维度（ops#592）：关联 PR 未终结不派 close
             # 义务，缺环进 notes 呈现，PR 终结后下轮重判。
-            open_prs = open_linked_prs(fx.prs.values(), ref)
+            open_prs = _cc.get("open_linked_prs") or []
             if open_prs:
                 notes.append(
                     f"{ref} close_when 全真但关联 PR 未终结"
@@ -1571,10 +1571,10 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # needs 全真会重复派 work。已有显式关联 open PR
             # 时实施面由 PR 链（review/rework/conflict）承接，
             # 不派 work，缺环进 notes（与 close 分支同形态、
-            # 同 open_linked_prs 单点判据）；PR 合入/关闭后
+            # 同 rules.close 单点判据）；PR 合入/关闭后
             # 下轮重判，剩余实施面照常派生。仅提及未显式
-            # 关联不挡（pr_linked_issues 口径）。
-            open_prs = open_linked_prs(fx.prs.values(), ref)
+            # 关联不挡（显式关联口径）。
+            open_prs = close["open_linked_by_ref"].get(ref) or []
             verdict = pending_close.get(ref) or {}
             if open_prs:
                 notes.append(
@@ -1590,7 +1590,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
                 # 直关/close 义务承接。4384 裁 B 第 3 条修订：
                 # PR 终结后照常派生仅限待关不成立的剩余实施
                 # 面（无实质终结行/未全终结/常设豁免，豁免与
-                # pending_close_verdicts 同口径）。
+                # close_rule verdicts 同口径）。
                 row_ids = "、".join(
                     str(i) for i in verdict.get("row_ids") or [])
                 notes.append(
@@ -2034,370 +2034,10 @@ def _branch_fresh(fx, row, now):
     return pushed is not None and now - pushed <= 2700
 
 
-# ---------------------------------------------------------------- 自动关单
-# 设计 §5/§9 Phase 3 任务 3（by940528-sudo/muse-ops#303）：A 级自动
-# 关单（close_when 全真当轮即关＋逐项回执，无稳定期观察——
-# by940528-sudo/muse-ops#526 板行 3780）、开关降 B 级提议、无合同
-# 旧单 B 级提议＋反馈回路（驳回率超阈值自动降 C）。本节纯函数，
-# 执行（关单/发提议评论）归 IO 层（文员扫描）。
-
-REJECT_RATE_LIMIT = 0.30     # §5 初值：驳回率超 30% 降 C
-REJECT_MIN_SAMPLE = 10       # §5 初值：样本 ≥10 才判
-RULE_LINKED_MERGED_PR = "linked-merged-pr"
-RULE_CLOSE_WHEN = "close-when"
-
-
-def contract_version(contract):
-    """合同版本：机读头原文哈希（worldbuild 解析时带 version）优先，
-    无原文时以 close_when/needs 规范化内容哈希——条件变更即新版本，
-    回执标记引用版本号（§2.1）。"""
-    v = (contract or {}).get("version")
-    if v:
-        return str(v)
-    core = {"close_when": list((contract or {}).get("close_when") or []),
-            "needs": list((contract or {}).get("needs") or [])}
-    return hashlib.sha256(json.dumps(
-        core, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
-
-
-def close_receipt(ref, contract, detail):
-    """A 级关单逐项回执（§5：谓词逐项取值、合同版本、事实链接）。
-    稳定期已删（by940528-sudo/muse-ops#526 板行 3780）：证据全真
-    当轮即关，回执不带扫描计数。derive 义务出现持续两次去抖
-    （APPEAR_STREAK）不在本件范围、照旧。"""
-    return {"ref": ref, "contract_version": contract_version(contract),
-            "predicates": [{"pred": d["pred"], "value": d["value"],
-                            "reason": d.get("reason", ""),
-                            "link": d.get("link", "")} for d in detail]}
-
-
-def close_receipt_body(receipt):
-    """关单回执评论正文（无观察评论：证据全真当轮关单只发本条，
-    by940528-sudo/muse-ops#526 板行 3780）。机读标记行供 IO 层
-    幂等，key 含合同版本＋证据摘要——条件/证据变即新标记。"""
-    lines = []
-    for p in receipt["predicates"]:
-        val = {True: "true", False: "false", None: "unknown"}[p["value"]]
-        line = f"- `{p['pred']}` = {val}"
-        if p.get("reason"):
-            line += f"（{p['reason']}）"
-        if p.get("link"):
-            line += f" {p['link']}"
-        lines.append(line)
-    ev = hashlib.sha256(json.dumps(
-        receipt["predicates"], ensure_ascii=False,
-        sort_keys=True).encode()).hexdigest()[:12]
-    key = f"close-when-receipt:{receipt['contract_version']}:{ev}"
-    head = "[文员] 自动关单：close_when 证据全真，当轮关单，逐项回执："
-    return (f"{head}\n" + "\n".join(lines)
-            + f"\n合同版本 `{receipt['contract_version']}`。"
-            + f"\n<!-- clerk:{key} -->"), key
-
-
-def proposal_stats(records):
-    """B 级提议反馈记录 [{rule, outcome: accept|reject|pending}]
-    -> {rule: {proposed, accepted, rejected, pending, sample,
-    reject_rate, demoted}}。驳回率＝驳回/(采纳+驳回)，样本为已决数；
-    超阈值（>30% 且样本≥10）demoted=True（自动降 C，§5）。"""
-    out = {}
-    for r in records or []:
-        rule = r.get("rule") or ""
-        st = out.setdefault(rule, {"proposed": 0, "accepted": 0,
-                                   "rejected": 0, "pending": 0})
-        st["proposed"] += 1
-        outcome = r.get("outcome")
-        if outcome in ("accept", "reject"):
-            st[outcome + "ed"] += 1
-        else:
-            st["pending"] += 1
-    for st in out.values():
-        st["sample"] = st["accepted"] + st["rejected"]
-        st["reject_rate"] = (st["rejected"] / st["sample"]
-                             if st["sample"] else None)
-        st["demoted"] = bool(st["sample"] >= REJECT_MIN_SAMPLE
-                             and st["reject_rate"] is not None
-                             and st["reject_rate"] > REJECT_RATE_LIMIT)
-    return out
-
-
-_CLOSES_RE = re.compile(
-    r"\b(?:closes|fixes|resolves)\s+"
-    r"(?:([\w.-]+/[\w.-]+)#(\d+)|#(\d+))", re.I)
-_ASSOC_RE = re.compile(
-    r"^关联\s*[:：]\s*([\w.-]+/[\w.-]+)#(\d+)\s*$", re.M)
-def pr_linked_issues(pr):
-    """PR 显式关联的工单 ref 集（§5 关联以显式声明为准）：
-    认 Closes/Fixes/Resolves 全称或同仓 #N、PR 模板「关联：
-    owner/repo#N」整行声明，及首部锚定「单：」声明（ops#574
-    板行 4175 裁定：正文前 4 行非空行、行首或 ｜/| 字段锚定、
-    跳状态块行、只取首个；形态含 owner/repo#N／仓名或短名#N／
-    #N／N，后两者按 PR 所在仓，解析单点
-    teamlib.parse_head_single_declaration，与文员侧同判）。
-    标题尾全称、正文顺带提及、「清单：」子串不算关联
-    （文本关联已删，ops#305 删除清单）。"""
-    text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
-    out = set()
-    for repo, num, short in _CLOSES_RE.findall(text):
-        if repo:
-            out.add(f"{repo}#{num}")
-        elif pr.get("repo"):
-            out.add(f"{pr['repo']}#{short}")
-    for repo, num in _ASSOC_RE.findall(text):
-        out.add(f"{repo}#{num}")
-    decl = teamlib.parse_head_single_declaration(pr.get("body"))
-    if decl:
-        repo, num = decl
-        if repo:
-            out.add(f"{repo}#{num}")
-        elif pr.get("repo"):
-            pr_repo = str(pr["repo"])
-            if "/" not in pr_repo:
-                full = teamlib.repo_full_name(pr_repo)
-                if full:
-                    pr_repo = f"{teamlib.ACCOUNT_LOGIN}/{full}"
-            out.add(f"{pr_repo}#{num}")
-    return out
-
-
-def board_done_substantive(row):
-    """行是否计入「待关」判读的实质行集（判据单点，
-    by940528-sudo/muse-ops#574）：巡查机制行（自带自动收尾
-    生命周期）、文员静默行（ref 借挂，#557 同口径）永不计；
-    文员自建待判行（b-proposal 提议行、无板行检出行、origin
-    检查行）未认领（ready/done）不计——否则自家 check 行挡死
-    待关或冒充实质行触发；已认领（doing）说明有人接手判读，
-    计入且其未终结态挡待关，留认领者收口。文员自建待判行
-    检测走 teamlib.is_b_proposal_row/is_norow_check_row 单点
-    （ops#611 R3，不再同形内联）。"""
-    row = row or {}
-    if teamlib.is_patrol_row(row) or teamlib.is_silence_row(row):
-        return False
-    src = row.get("src") or ""
-    if (teamlib.is_b_proposal_row(row)
-            or teamlib.is_norow_check_row(row)
-            or src.startswith("origin-check:")):
-        return row.get("state") == "doing"
-    return True
-
-
-def pending_close_verdicts(facts, board, archived_rows=()):
-    """「待关」判据唯一正本（by940528-sudo/muse-ops#574，用户
-    2026-12-18 亲点补 PR 一维）：open 单名下实质板行（活板＋
-    归档，board_done_substantive）至少一行且全部终结
-    （teamlib.dependency_terminal），且没有未合的显式关联 PR
-    （pr_linked_issues 现行解析，不另造关联口径），才算待关。
-    行 done 只代表「活已交」，关联 PR 未合（state=open）时活
-    仍以 PR 形态在途——面板不标待关、文员不直关（实证
-    muse-ops#571 被直关时其修法 PR 尚 open）；PR 合入或关闭
-    后单子重新进入判读，满足条件即待关。常驻/总单/档案形态
-    （teamlib.is_standing_title）与正文带常设锚点标记
-    （teamlib.is_standing_anchor，by940528-sudo/muse-ops#607）
-    不算待关——文员 plan_board_done_close 同口径复核，两处
-    豁免一致，面板 pending_close 不与直关判据漂移。
-
-    面板与文员共用本推导，不许两边各写一份：文员
-    plan_board_done_close 直接消费本函数结果直关；world
-    快照经 derive() 输出 pending_close 字段供面板读同一份
-    数据推导（面板前端改读该字段前，其自算标签仍可能漂移，
-    见 ops#574 交件帖未决点）。
-
-    返回 {全称 ref: {ref, pending_close, row_ids,
-    linked_prs, open_linked_prs}}，只含实质行全终结的 open
-    单（行未全终结/无实质行不入表）；pending_close=False
-    即被未合关联 PR 挡住，open_linked_prs 列挡关的 PR 全称
-    ref。facts 形态同 derive() 输入（prs 带 repo 全称/state/
-    merged_at/title/body，issues 带 repo 全称/number/state/
-    title/body）；事实面不全（某仓快照 error）时调用方须先挡，
-    本函数只判读已给事实。"""
-    fx = Facts(facts)
-    rows_by_ref = {}
-    seen_ids = set()
-    for r in list(board or ()) + list(archived_rows or ()):
-        if r.get("id") in seen_ids:
-            continue  # 活板与归档同 id 只计一次（归档迁移竞态）
-        seen_ids.add(r.get("id"))
-        ref = teamlib.normalize_ref(r.get("ref") or "")
-        if ref and board_done_substantive(r):
-            rows_by_ref.setdefault(ref, []).append(r)
-    linked_by_issue = {}
-    for (repo, num), pr in sorted(
-            fx.prs.items(),
-            key=lambda kv: (str(kv[0][0]), kv[0][1] or 0)):
-        for ref in pr_linked_issues({**pr, "repo": repo}):
-            linked_by_issue.setdefault(ref, []).append(
-                {**pr, "repo": repo, "number": num})
-    out = {}
-    for (repo, num), issue in sorted(
-            fx.issues.items(),
-            key=lambda kv: (str(kv[0][0]), kv[0][1] or 0)):
-        if issue.get("state") != "open":
-            continue
-        if teamlib.is_standing_title(issue.get("title") or ""):
-            continue
-        if teamlib.is_standing_anchor(issue.get("body") or ""):
-            continue
-        ref = f"{repo}#{num}"
-        issue_rows = sorted(
-            rows_by_ref.get(teamlib.normalize_ref(ref)) or (),
-            key=lambda r: r.get("id") or 0)
-        if not issue_rows or any(
-                not teamlib.dependency_terminal(r)
-                for r in issue_rows):
-            continue
-        linked = linked_by_issue.get(ref) or []
-        open_linked = [f"{p['repo']}#{p['number']}" for p in linked
-                       if p.get("state") == "open"
-                       and not p.get("merged_at")]
-        out[ref] = {
-            "ref": ref,
-            "pending_close": not open_linked,
-            "row_ids": [r.get("id") for r in issue_rows],
-            "linked_prs": [f"{p['repo']}#{p['number']}"
-                           for p in linked],
-            "open_linked_prs": open_linked,
-        }
-    return out
-
-
-def issue_work_block(facts, board, archived_rows, ref):
-    """工单 work 派生/认领的已关/待关阻断判据单点（板行
-    4456，4454 裁定）：目标单据 state=closed，或待关成立
-    （pending_close_verdicts 同一推导：实质行活板＋归档全
-    终结、无未合显式关联 PR、常设标题/锚点豁免同口径）时
-    返回阻断 dict {kind: closed|pending_close, ref, row_ids,
-    open_linked_prs}，否则 None。派生面 _candidates 以全集
-    pending_close_verdicts 判读、claim 面以现查事实调本函数，
-    两面同一判据不各算一份（EXP-0012）。done 派生行不单独
-    作永久抑制（work 义务 id 无 cycle 维度，会吞常设/续办
-    面），row_ids 只作拒绝文案证据回明。facts 须含目标单
-    （issues）与关联 PR 面（prs，至少 open PR 全集）；单据
-    事实缺席返回 None——缺失不冒充阻断，现查失败的
-    fail-closed 由调用方（team claim）处置。"""
-    fx = Facts(facts)
-    issue = fx.issue(ref)
-    if issue is None:
-        return None
-    verdict = pending_close_verdicts(
-        facts, board, archived_rows).get(ref) or {}
-    row_ids = verdict.get("row_ids") or []
-    if issue.get("state") == "closed":
-        if not row_ids:
-            # 已关单不在 pending_close_verdicts 表内（只收
-            # open 单）：终结实质行号作证据回明，同实质行
-            # 判读 board_done_substantive，不另造口径。
-            want = teamlib.normalize_ref(ref)
-            seen = set()
-            for r in list(board or ()) + list(archived_rows or ()):
-                if r.get("id") in seen:
-                    continue
-                seen.add(r.get("id"))
-                if teamlib.normalize_ref(r.get("ref") or "") == want \
-                        and board_done_substantive(r) \
-                        and teamlib.dependency_terminal(r):
-                    row_ids.append(r.get("id"))
-            row_ids.sort(key=lambda i: i or 0)
-        return {"kind": "closed", "ref": ref, "row_ids": row_ids,
-                "open_linked_prs": verdict.get("open_linked_prs")
-                or []}
-    if verdict.get("pending_close"):
-        return {"kind": "pending_close", "ref": ref,
-                "row_ids": row_ids,
-                "open_linked_prs": verdict.get("open_linked_prs")
-                or []}
-    return None
-
-
-def open_linked_prs(prs, issue_ref):
-    """显式关联 issue_ref 且未终结（open 未合入）的 PR 短 ref 列表。
-
-    关单判据 PR 维度单点（ops#592 §3-D②）：自动关单（close_when
-    A 级、derive close 义务、B 级采纳）共用——有关联 PR 未终结
-    不直关，调用方呈现本列表为缺环；关联口径只认 pr_linked_issues
-    显式声明，顺带提及不挡。已合入/已关闭 PR 不在列表。"""
-    want = teamlib.normalize_ref_key(issue_ref)
-    out = []
-    for pr in prs or []:
-        if pr.get("state") != "open" or pr.get("merged_at"):
-            continue
-        if any(teamlib.normalize_ref_key(r) == want
-               for r in pr_linked_issues(pr)):
-            repo = str(pr.get("repo") or "").split("/")[-1]
-            out.append(teamlib.make_ref(repo, pr.get("number"))
-                       if repo and pr.get("number") is not None
-                       else f"#{pr.get('number')}")
-    return sorted(set(out))
-
-
-def b_level_proposals(facts, contracts, board, records=None):
-    """无合同旧单 B 级提议（§2.1/§5）：开放单无 close_when（无机读头
-    或机读头缺 close_when）、显式关联 PR 已合入其目标分支、无活板行
-    覆盖 -> 提议关单（不自动关）。规则已降 C 时不提议、只在
-    stats 里留数。返回 (proposals, stats)。"""
-    fx = Facts(facts)
-    stats = proposal_stats(records)
-    contracted = {teamlib.normalize_ref(
-                      f"{c.get('repo')}#{c.get('number')}")
-                  for c in contracts or [] if c.get("close_when")}
-    live_refs = set()
-    for r in board or []:
-        # 文员 B 级提议行（src=b-proposal-<单号>，ops#438）是提议
-        # 本身的待判行，不算「有人在办」的活行覆盖：否则提议行一
-        # 落，后续新证据提议与采纳关单都被自己挡住。
-        if teamlib.is_b_proposal_row(r):
-            continue
-        # 文员无板行检出行未认领（ready）同理不算活行覆盖
-        # （PR #195 审查 F1，判据单点 teamlib.is_norow_check_row，
-        # ops#611 R3）：检出行首扫即落，算覆盖则 B 级提议永不
-        # 生成；已认领（doing）有人接手判读，照常挡。
-        if r.get("state") == "ready" and \
-                teamlib.is_norow_check_row(r):
-            continue
-        if r.get("state") in ("ready", "doing", "open", "claimed"):
-            for v in (r.get("ref"), r.get("wo")):
-                if v:
-                    # 归一比对（ops#520 审计同类）：旧手写展开只认
-                    # ops 短称、其余短称（trpg/btc/pings 等）展开
-                    # 成不存在的仓名永不对上；同走 normalize_ref。
-                    live_refs.add(teamlib.normalize_ref(str(v)))
-    merged_by_issue = {}
-    for (repo, num), pr in sorted(fx.prs.items(),
-                                  key=lambda kv: (str(kv[0][0]), kv[0][1])):
-        if not pr.get("merged_at"):
-            continue
-        for ref in pr_linked_issues({**pr, "repo": repo}):
-            merged_by_issue.setdefault(ref, []).append(
-                {"repo": repo, "number": num,
-                 "base_ref": pr.get("base_ref"),
-                 "created_at": pr.get("created_at"),
-                 "merged_at": pr.get("merged_at"),
-                 "link": pr.get("url") or _fact_link(
-                     "pr", f"{repo}#{num}")})
-    proposals = []
-    if (stats.get(RULE_LINKED_MERGED_PR) or {}).get("demoted"):
-        return proposals, stats
-    for (repo, num), issue in sorted(
-            fx.issues.items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
-        ref = f"{repo}#{num}"
-        if issue.get("state") != "open" \
-                or teamlib.normalize_ref(ref) in contracted:
-            continue
-        if teamlib.normalize_ref(ref) in live_refs:
-            continue
-        # 时间门（ops#467）：只认单子创建后新建的 PR 作提议证据，
-        # 旧 PR 引用（背景/先例）不生提议。
-        linked = [p for p in merged_by_issue.get(ref) or []
-                  if pr_evidence_admissible(p.get("created_at"),
-                                            issue.get("created_at"))]
-        if not linked:
-            continue
-        pr = max(linked, key=lambda p: parse_time(p["merged_at"]) or 0)
-        proposals.append({
-            "rule": RULE_LINKED_MERGED_PR, "ref": ref,
-            "evidence": (f"显式关联 PR {pr['repo']}#{pr['number']} 已合入 "
-                         f"{pr['base_ref'] or '目标分支'}"
-                         f"（{pr['merged_at']}），本单无 close_when 合同"),
-            "link": pr["link"], "command": "/close"})
-    return proposals, stats
+# 关单判读（close_when A 级/B 级提议/待关判据/直关//close 命令）
+# 已并为 rules/close.py 单函数 close_rule（by940528-sudo/muse-ops#639，
+# 终稿第 15 条），本文件只注入谓词求值并消费其 verdicts/
+# contract_close/proposals，不再留第二套关单实现。
 
 
 def decide_default_key(contract):
@@ -2424,23 +2064,6 @@ def decide_default_body(contract, now):
             f"机械生效。本记录为默认执行证据；不服默认走新 "
             f"decide 行带新证据，不并行双裁。\n"
             f"合同版本 `{contract_version(contract)}`。"
-            f"\n<!-- clerk:{key} -->")
-    return body, key
-
-
-def proposal_body(proposal):
-    """B 级提议评论正文＋幂等 key：采纳回署名 /close（或直接关单），
-    驳回回署名 /hold <原因>；反馈由 IO 层扫后续评论计入驳回率。
-    B 级单按定义无活板行，ops302 /close 销行路径无行可销，采纳
-    关单由 plan_close_when 凭提议后署名 /close 执行（无活行才关）。"""
-    key = (f"b-proposal:{proposal['rule']}:"
-           + hashlib.sha256(proposal["evidence"].encode())
-           .hexdigest()[:12])
-    body = (f"[文员] B 级提议关单（规则 `{proposal['rule']}`）："
-            f"{proposal['evidence']}。{proposal.get('link') or ''}\n"
-            "采纳：回 `[代号] /close` 或直接关单；"
-            "驳回：回 `[代号] /hold <原因>`。"
-            "采纳/驳回计入本规则驳回率，超 30%（样本≥10）自动降 C。"
             f"\n<!-- clerk:{key} -->")
     return body, key
 
@@ -2506,9 +2129,19 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
     actions, metrics, notes, state}。state 回传下一轮作 prev（防抖）；
     actions 为 A 级提议（close/stale 须稳定 ≥2 次，§5），执行归 IO 层。"""
     fx = Facts(facts)
+    # 关单判读单函数（ops#639）：待关 verdicts、close_when
+    # 求值、B 级提议同轮一次算齐，_candidates 与下方 actions/
+    # proposals/pending_close 共用同一份，不各算一份。
+    close = close_rule(
+        facts, board, contracts, now=now,
+        archived_rows=archived_rows,
+        proposal_records=proposal_records,
+        evaluate=lambda preds, ctx: eval_all(
+            preds, fx, now, ctx=ctx, board=board,
+            gate_pr_evidence=True, contracts=contracts))
     candidates, notes, relay = _candidates(
         fx, board, contracts, heartbeats, now,
-        archived_rows=archived_rows)
+        archived_rows=archived_rows, close=close)
     prev = prev or {}
     state, present = {}, []
     cand_ids = set()
@@ -2563,15 +2196,13 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                                 o["created_at"], o["id"]))
     # B 级提议（无合同旧单）与反馈统计；规则降 C 时 proposals 为空、
     # stats 仍出数（§5 周摘要出声面）。
-    proposals, prop_stats = b_level_proposals(
-        facts, contracts, board, proposal_records)
+    proposals = close["proposals"]
+    prop_stats = close["proposal_stats"]
     for rule, st in sorted(prop_stats.items()):
         if st["demoted"]:
             notes.append(f"B 级规则 {rule} 驳回率 "
                          f"{st['reject_rate']:.0%}（样本 {st['sample']}）"
                          "超阈值，已自动降 C")
-    contracts_by_ref = {f"{c.get('repo')}#{c.get('number')}": c
-                        for c in contracts or []}
     actions = []
     for ob in present:
         if (ob["dissolving"] or ob["suspended"]
@@ -2582,12 +2213,8 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             # 关单动作带逐项回执，无稳定期观察（ops#526 板行
             # 3780）。
             ref = ob["target"]["ref"]
-            contract = contracts_by_ref.get(ref) or {}
-            _ok, _unk, detail = eval_all(
-                contract.get("close_when"), fx, now, ctx=ref,
-                board=board, gate_pr_evidence=True,
-                contracts=contracts)
-            receipt = close_receipt(ref, contract, detail)
+            receipt = (close["contract_close"].get(ref)
+                       or {}).get("receipt")
             actions.append({"kind": "close-issue", "ref": ref,
                             "evidence": ob["evidence"],
                             "receipt": receipt})
@@ -2632,13 +2259,12 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             "suspended": [o for o in present if o["suspended"]],
             "relay": relay, "actions": actions, "proposals": proposals,
             # 待关判据数据推导（ops#574，板行 4456 补归档面）：
-            # 与文员直关共用 pending_close_verdicts 单点，面板
-            # 读本字段标「待关」不再自算。archived_rows 为快照
+            # 与文员直关共用 close_rule verdicts 单点，面板读
+            # 本字段标「待关」不再自算。archived_rows 为快照
             # board_archived 子集（open 单名下归档行）；调用方
             # 未注入时本表只含活板面判读，不得据缺席反推
             # 「非待关」以外的结论。
-            "pending_close": pending_close_verdicts(
-                facts, board, archived_rows),
+            "pending_close": close["verdicts"],
             "dependency_graph": graph,
             "metrics": metrics,
             "notes": notes, "state": state}

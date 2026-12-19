@@ -39,6 +39,8 @@ def make_copy(dirpath, ver="v56", tweak=None):
         body = f'TEAM_VER = "{ver}"\n' if name == "team" else f"# {name}\n"
         if tweak == name:
             body += "# 旧版差异\n"
+        os.makedirs(os.path.dirname(os.path.join(dirpath, name)),
+                    exist_ok=True)
         with open(os.path.join(dirpath, name), "w", encoding="utf-8") as f:
             f.write(body)
     return dirpath
@@ -96,6 +98,15 @@ class ExecutingCopyCheckTest(unittest.TestCase):
         # 本例变红，不让同类漏覆盖靠人记。
         local = {f[:-3]: f for f in os.listdir(ROOT)
                  if f.endswith(".py")}
+        # 本地包（rules/ 判据包，ops#639）：包内 .py 全集计入
+        # 闭包，包文件自身的导入同样传递。
+        packages = {d: sorted(
+                        f"{d}/{f}" for f in os.listdir(
+                            os.path.join(ROOT, d))
+                        if f.endswith(".py"))
+                    for d in os.listdir(ROOT)
+                    if os.path.isfile(os.path.join(
+                        ROOT, d, "__init__.py"))}
 
         def local_imports(path):
             with open(path, encoding="utf-8") as f:
@@ -106,7 +117,7 @@ class ExecutingCopyCheckTest(unittest.TestCase):
                     mods.update(a.name.split(".")[0] for a in node.names)
                 elif isinstance(node, ast.ImportFrom) and node.module:
                     mods.add(node.module.split(".")[0])
-            return {m for m in mods if m in local}
+            return {m for m in mods if m in local or m in packages}
 
         seen, stack = set(), ["team"]
         while stack:
@@ -114,10 +125,22 @@ class ExecutingCopyCheckTest(unittest.TestCase):
             if cur in seen:
                 continue
             seen.add(cur)
+            if cur in packages:
+                for rel in packages[cur]:
+                    stack.extend(
+                        local_imports(os.path.join(ROOT, rel)) - seen)
+                continue
             path = os.path.join(ROOT, "team" if cur == "team"
                                 else local[cur])
             stack.extend(local_imports(path) - seen)
-        closure = {"team" if s == "team" else s + ".py" for s in seen}
+        closure = set()
+        for s in seen:
+            if s == "team":
+                closure.add("team")
+            elif s in packages:
+                closure.update(packages[s])
+            else:
+                closure.add(s + ".py")
         self.assertEqual(set(FILES), closure)
         self.assertEqual(len(FILES), len(set(FILES)))
 
@@ -141,6 +164,8 @@ class SelfcheckSubprocessTest(unittest.TestCase):
         for d in (self.clone, self.wild):
             os.makedirs(d)
             for name in FILES:
+                os.makedirs(os.path.dirname(os.path.join(d, name)),
+                            exist_ok=True)
                 shutil.copy(os.path.join(ROOT, name), os.path.join(d, name))
 
     def run_team(self, exec_dir, clone):

@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(HERE, ".."))
 import clerk as clerk_mod  # noqa: E402
-import derive as D  # noqa: E402
+import derive as D  # noqa: E402,F401
 import teamlib  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
@@ -205,9 +205,14 @@ class HandoffPoolTest(unittest.TestCase):
         self.assertEqual(no_note[0]["kind"], "needs-human")
 
 
+def close_cmd(e, rows, now):
+    # /close 走关单单函数 command 面（ops#639）
+    return clerk_mod._close_command_actions(e, rows, now)
+
+
 class CloseCmdTest(unittest.TestCase):
     def test_close_own_row_closes_issue(self):
-        acts = clerk_mod.plan_close_cmd(
+        acts = close_cmd(
             ev("[bai7] /close 证据齐"), [row()], NOW)
         self.assertEqual([a["kind"] for a in acts],
                          ["close-row", "close-issue"])
@@ -219,10 +224,10 @@ class CloseCmdTest(unittest.TestCase):
 
     def test_close_others_live_only_own_then_last_closes(self):
         rows = [row(), row(id=11, owner="bai3", state="ready")]
-        acts = clerk_mod.plan_close_cmd(ev("[bai7] /close"), rows, NOW)
+        acts = close_cmd(ev("[bai7] /close"), rows, NOW)
         self.assertEqual([a["kind"] for a in acts], ["close-row", "noop"])
         applied = apply_update(rows, acts)
-        acts2 = clerk_mod.plan_close_cmd(
+        acts2 = close_cmd(
             ev("[bai3] /close", cid=502), applied, NOW + 60)
         self.assertEqual([a["kind"] for a in acts2],
                          ["close-row", "close-issue"])
@@ -232,16 +237,16 @@ class CloseCmdTest(unittest.TestCase):
         # 只重发关单动作不重复销行（回执评论幂等标记防重复发）
         done = row(state="done", meta=teamlib.fmt_meta(
             {"close_src": "c501", "close_by": "bai7"}))
-        acts = clerk_mod.plan_close_cmd(ev("[bai7] /close"), [done], NOW)
+        acts = close_cmd(ev("[bai7] /close"), [done], NOW)
         self.assertEqual([a["kind"] for a in acts], ["close-issue"])
 
     def test_close_guards(self):
-        pr = clerk_mod.plan_close_cmd(
+        pr = close_cmd(
             ev("[bai7] /close", is_pr=True), [row()], NOW)
         self.assertEqual(pr[0]["kind"], "noop")
-        norow = clerk_mod.plan_close_cmd(ev("[bai5] /close"), [row()], NOW)
+        norow = close_cmd(ev("[bai5] /close"), [row()], NOW)
         self.assertEqual(norow[0]["kind"], "noop")
-        unsigned = clerk_mod.plan_close_cmd(ev("/close"), [row()], NOW)
+        unsigned = close_cmd(ev("/close"), [row()], NOW)
         self.assertEqual(unsigned[0]["kind"], "noop")
 
 

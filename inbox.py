@@ -253,7 +253,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         # 满足态随 world 快照发布，不派生总单汇总义务
         "dependency_graph": result.get("dependency_graph") or {},
         # 待关判据（ops#574，板行 4456 补归档子集）：
-        # derive.pending_close_verdicts 单点推导随 world
+        # close_rule verdicts 单点推导随 world
         # 快照发布，面板读本字段标「待关」，与文员直关同一
         # 份判据；归档面为 open 单子集（board_archived），
         # 文员面带归档全集。

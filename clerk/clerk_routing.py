@@ -32,8 +32,9 @@ from clerk_predicates import (  # noqa: E402
 from clerk_actions import (  # noqa: E402
     emit_rest_counts, _prev_full_scan_at, full_scan_succeeded, noop, needs_human, board_view_action,
     status_block_action, plan_round, plan_verdict, plan_ask,
-    plan_blocked, plan_hold, plan_ready, plan_close_cmd,
+    plan_blocked, plan_hold, plan_ready,
     plan_done_human, plan_scan, plan_xrepo_reconcile, plan_comment_escalation,
+    _close_command_actions,
     plan_user_mention_event, plan_handoff, emit, apply_shadow,
 )
 
@@ -213,7 +214,7 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
         if "/ready" in cmds:
             return plan_ready(ev, rows, now, stamps)
         if "/close" in cmds:
-            return plan_close_cmd(ev, rows, now, stamps)
+            return _close_command_actions(ev, rows, now)
         if "/done" in cmds:
             return plan_done_human(ev, rows, now, stamps)
         if "/handoff" in cmds:

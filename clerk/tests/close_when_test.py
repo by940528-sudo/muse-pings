@@ -19,8 +19,10 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402
+import clerk as clerk_mod  # noqa: E402,F401
+import clerk_actions  # noqa: E402
 import derive as D  # noqa: E402
+from rules.close import close_rule  # noqa: E402
 
 NOW = 1797000000
 
@@ -76,7 +78,11 @@ def kinds(actions):
 
 class ALevelTest(unittest.TestCase):
     def plan(self, e, rows=()):
-        return clerk_mod.plan_close_when(e, list(rows), NOW)
+        # 关单单函数 close_when 段隔离：board_done_ok=False
+        # 只关直关段（ops#639）。
+        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs["scan"]["board_done_ok"] = False
+        return close_rule(board=list(rows), **inputs)["actions"]
 
     def test_first_true_closes_immediately_with_receipt(self):
         # 判据：证据全真当轮关闭、无观察评论（稳定期已删）
@@ -156,7 +162,11 @@ class ALevelTest(unittest.TestCase):
 
 class BLevelTest(unittest.TestCase):
     def plan(self, e, rows=()):
-        return clerk_mod.plan_close_when(e, list(rows), NOW)
+        # 关单单函数 close_when 段隔离：board_done_ok=False
+        # 只关直关段（ops#639）。
+        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs["scan"]["board_done_ok"] = False
+        return close_rule(board=list(rows), **inputs)["actions"]
 
     def test_old_issue_linked_merged_pr_proposed(self):
         e = ev([issue(710, body="旧单无合同。")], comments={"710": []},
@@ -307,7 +317,11 @@ class ProposalRowSyncTest(unittest.TestCase):
     """ops#438：提议同步落行/去重/回填/自收口。"""
 
     def plan(self, e, rows=()):
-        return clerk_mod.plan_close_when(e, list(rows), NOW)
+        # 关单单函数 close_when 段隔离：board_done_ok=False
+        # 只关直关段（ops#639）。
+        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs["scan"]["board_done_ok"] = False
+        return close_rule(board=list(rows), **inputs)["actions"]
 
     def _proposed(self, n, verdict=None):
         marker = "<!-- clerk:b-proposal:linked-merged-pr:abcdef012345 -->"
@@ -469,11 +483,13 @@ class DerivePureTest(unittest.TestCase):
     def test_proposal_stats_thresholds(self):
         rec = ([{"rule": "r", "outcome": "reject"}] * 3
                + [{"rule": "r", "outcome": "accept"}] * 7)
-        st = D.proposal_stats(rec)["r"]
+        st = close_rule(proposal_records=rec)["proposal_stats"]["r"]
         self.assertEqual(st["reject_rate"], 0.3)
         self.assertFalse(st["demoted"])  # 超 30% 才降，等于不降
         rec2 = [{"rule": "r", "outcome": "reject"}] * 9
-        self.assertFalse(D.proposal_stats(rec2)["r"]["demoted"])  # 样本<10
+        self.assertFalse(
+            close_rule(proposal_records=rec2)["proposal_stats"]["r"]
+            ["demoted"])  # 样本<10
 
 
 if __name__ == "__main__":

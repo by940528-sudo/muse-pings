@@ -39,6 +39,7 @@ SELFCHECK_FILES = (
     "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
     "derive.py", "execsnap.py", "facts.py", "ghclient.py",
     "ghread.py", "inbox.py",
+    "rules/__init__.py", "rules/close.py",
     "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py", "worldio.py")
 
@@ -110,6 +111,15 @@ def snapshot_relpaths(origin, entry_name=None):
     try:
         rels += ["clerk/" + n for n in sorted(os.listdir(clerk_dir))
                  if n.endswith(".py")]
+    except OSError:
+        pass
+    # rules 判据包（ops#639 关单单函数）：derive/team 导入
+    # rules.close，快照缺包文件子进程 import 即失败，整包同抄。
+    rules_dir = os.path.join(origin, "rules")
+    try:
+        rels += ["rules/" + n for n in sorted(os.listdir(rules_dir))
+                 if n.endswith(".py")
+                 and "rules/" + n not in rels]
     except OSError:
         pass
     return [r for r in rels

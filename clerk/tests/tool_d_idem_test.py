@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import clerk_actions  # noqa: E402
-import derive as D  # noqa: E402
+import derive as D  # noqa: E402,F401
+from rules.close import close_rule  # noqa: E402
 import iolive  # noqa: E402
 import patrol  # noqa: E402
 import teamlib  # noqa: E402
@@ -233,19 +234,22 @@ class ClosePrDimensionTest(unittest.TestCase):
                 "state": "open", "title": "顺带提及 ops#592",
                 "body": "正文提及 by940528-sudo/muse-ops#592 一句"}]
         self.assertEqual(
-            D.open_linked_prs(prs, "by940528-sudo/muse-ops#592"),
+            close_rule({"prs": prs},
+                       ref="by940528-sudo/muse-ops#592")
+            ["open_linked_prs"],
             ["pings#220"])
 
     def test_close_when_blocked_by_open_linked_pr(self):
         # ②close_when 全真但关联 PR 未终结：不直关，noop 呈现缺环
-        import clerk as clerk_mod
         from close_when_test import ev, issue, merged_pr, kinds
         e = ev([issue(700)], comments={"700": []},
                merged={"muse-trpg": [merged_pr()]},
                open_prs={"muse-pings": [{
                    "number": 220, "title": "施工",
                    "body": "关联：by940528-sudo/muse-ops#700"}]})
-        a = clerk_mod.plan_close_when(e, [], NOW)
+        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs["scan"]["board_done_ok"] = False
+        a = close_rule(board=[], **inputs)["actions"]
         self.assertNotIn("close-issue", kinds(a))
         self.assertTrue(any("关联 PR 未终结" in x["text"]
                             and "pings#220" in x["text"] for x in a))

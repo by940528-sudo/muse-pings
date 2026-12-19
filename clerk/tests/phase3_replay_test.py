@@ -19,8 +19,10 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402
-import derive as D  # noqa: E402
+import clerk as clerk_mod  # noqa: E402,F401
+import clerk_actions  # noqa: E402
+import derive as D  # noqa: E402,F401
+from rules.close import close_rule, _pr_linked_issues  # noqa: E402
 
 NOW = 1797000000
 
@@ -67,7 +69,9 @@ def kinds(actions):
 
 class Phase3ReplayTest(unittest.TestCase):
     def plan(self, e, rows=()):
-        return clerk_mod.plan_close_when(e, list(rows), NOW)
+        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs["scan"]["board_done_ok"] = False
+        return close_rule(board=list(rows), **inputs)["actions"]
 
     def assert_no_nudge_no_close(self, actions):
         self.assertNotIn("nudge-row", kinds(actions))
@@ -96,7 +100,7 @@ class Phase3ReplayTest(unittest.TestCase):
               "title": "文员自动关单实现",
               "body": "涉及 ops#82 ops#110 ops#122，"
                       "见 by940528-sudo/muse-ops#305"}
-        self.assertEqual(D.pr_linked_issues(pr), set())
+        self.assertEqual(_pr_linked_issues(pr), set())
         e = ev([issue(82, "旧单无合同。"), issue(110, "旧单。"),
                 issue(122, "旧单。")],
                comments={"82": [], "110": [], "122": []},

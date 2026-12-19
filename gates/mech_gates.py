@@ -11,7 +11,7 @@
 
 统计口径：文件行数＝物理行数；函数行数＝def 行到末行（含空行、
 注释、嵌套函数体，嵌套函数另行单独计）。扫描范围：仓根 *.py、
-clerk/*.py、.github/scripts/*.py、gates/*.py 与 team（无扩展名
+clerk/*.py、rules/*.py、.github/scripts/*.py、gates/*.py 与 team（无扩展名
 入口）；clerk/tests 不在体量门范围（门禁对象是运行时代码），
 board-archive 不在 schema lint 范围（存量旧列数行，单据范围
 为 board/**）。
@@ -31,7 +31,8 @@ FUNC_LIMIT = 120
 FILE_LIMIT = 1000
 ROW_STATES = ("ready", "doing", "done")
 BASELINE_NAME = os.path.join("gates", "size_baseline.json")
-SCAN_GLOBS = ("*.py", "clerk/*.py", ".github/scripts/*.py", "gates/*.py")
+SCAN_GLOBS = ("*.py", "clerk/*.py", "rules/*.py",
+              ".github/scripts/*.py", "gates/*.py")
 SCAN_FILES = ("team",)
 
 
