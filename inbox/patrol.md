@@ -1,10 +1,10 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 21:05 JST（epoch 1797681953）
+- 生成：2026-12-19 21:07 JST（epoch 1797682054）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 2072→2074，remaining 2926）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 12→15，remaining 4985）
 - 卡住 1 项（ready_unclaimed×1）
-- GitHub 侧 16 处读不到（unknown 不当干净）
+- GitHub 侧 18 处读不到（unknown 不当干净）
 
 ## 卡住 1 项
 
@@ -13,8 +13,10 @@
 
 ## 读不到（不当干净）
 
-- 10 个 ref 的 GitHub 状态读不到
+- 12 个 ref 的 GitHub 状态读不到
 - https://github.com/by940528-sudo/muse-ops/issues/679：ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679
+- ops#286：issues/286 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
+- ops#310：issues/310 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
 - ops#657：issues/657 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
 - ops#658：issues/658 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
 - ops#663：issues/663 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试
