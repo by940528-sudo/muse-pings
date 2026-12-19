@@ -53,6 +53,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import inbox  # noqa: E402 纯判读核心（判据层）
+import store  # noqa: E402 写板单点（ops#647）
 import teamlib  # noqa: E402 fetch 显式 refspec 唯一实现
 
 FRESH_SKIP_SEC = 240  # ops#498 新鲜守卫：年龄 <240 秒的补漏型触发跳过
@@ -91,133 +92,65 @@ def _is_managed(path):
                 and "/" not in path[len("ci/"):]))
 
 
-def _stale_managed(root, parent, files):
-    """父树里本轮文件集没有的受管文件（陈旧成员 inbox 等）。"""
-    if not parent:
-        return []
-    rc, out = _git(root, ["ls-tree", "-r", "--name-only", "-z", parent])
-    if rc != 0:
-        return []
-    return [p for p in out.decode("utf-8", "replace").split("\0")
-            if p and _is_managed(p) and p not in files]
-
-
 _DAILY_PAGE_RE = re.compile(r"^metrics/\d{4}-\d{2}-\d{2}\.md$")
 
 
-def _unpublished_daily_pages(root, parent, files):
-    """文件集里与父树内容不同的每日五个数页（新页保底发布，
-    不被 shadow 哈希去重挡住；ops#493 板行 3296）。"""
-    out = []
-    for path, text in sorted(files.items()):
-        if not _DAILY_PAGE_RE.match(path):
-            continue
-        rc, blob = _git(root, ["show", f"{parent}:{path}"])
-        if rc != 0 or blob.decode("utf-8", "replace") != text:
-            out.append(path)
-    return out
-
-
 def publish_files(root, files, digest, branch="world", push=True):
-    """文件集单提交推孤儿分支：与分支上现有 shadow 哈希相同且无陈旧
-    受管文件则零提交（幂等重跑，EXP-0013）；受管命名空间全量替换
-    （删陈旧成员 inbox 等），保留分支上非受管文件；推送失败不强推。
-    返回 {published, commit, degraded, reason}。"""
+    """文件集经 store.publish 单提交推孤儿分支（GitBackend 本地
+    git，ops#647）：与分支上现有 shadow 哈希相同且无陈旧受管
+    文件则零提交（幂等重跑，EXP-0013）；受管命名空间全量替换
+    （删陈旧成员 inbox 等），保留分支上非受管文件；推送失败
+    不强推、degraded 出声。返回 {published, commit, degraded,
+    reason}。"""
+    backend = store.GitBackend(root, push=push, ident="worldbuild")
     degraded = []
-    if push:
-        _git(root, teamlib.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
-    parent = ""
-    for ref in (f"origin/{branch}", f"refs/heads/{branch}"):
-        rc, out = _git(root, ["rev-parse", "--verify", "-q", ref])
-        if rc == 0 and out.strip():
-            parent = out.strip().decode()
-            break
-    if parent:
-        rc, out = _git(root, ["show", f"{parent}:world.json"])
-        if rc == 0:
-            try:
-                old = json.loads(out.decode()).get("shadow_hash")
-            except (ValueError, UnicodeDecodeError):
-                old = None
-            if old == digest and not _stale_managed(root, parent, files) \
-                    and not _unpublished_daily_pages(root, parent, files):
-                return {"published": False, "commit": parent,
-                        "degraded": degraded,
-                        "reason": "影子内容哈希未变，去重跳过"}
-    import tempfile
-    fd, index = tempfile.mkstemp(prefix="worldbuild-index-")
-    os.close(fd)
-    os.unlink(index)
-    env = {"GIT_INDEX_FILE": index}
+
+    def plan():
+        parent = backend.head(branch)
+        stale = [p for p in backend.list_paths(branch)
+                 if _is_managed(p) and p not in files] if parent else []
+        if parent:
+            _st, text, _sha = backend.get_contents(
+                store.REPO, "world.json", branch=branch)
+            old = None
+            if text:
+                try:
+                    old = json.loads(text).get("shadow_hash")
+                except (ValueError, UnicodeDecodeError):
+                    old = None
+            unpublished = []
+            for path, content in sorted(files.items()):
+                if not _DAILY_PAGE_RE.match(path):
+                    continue
+                _st, cur, _sha = backend.get_contents(
+                    store.REPO, path, branch=branch)
+                if cur != content:
+                    unpublished.append(path)
+            if old == digest and not stale and not unpublished:
+                raise _DedupSkip(parent)
+        entries = [(p, None) for p in stale]
+        entries += [(p, files[p]) for p in sorted(files)]
+        return entries, None, parent
+
     try:
-        rc, _ = _git(root, ["read-tree", parent or "--empty"],
-                     env_extra=env)
-        if rc != 0:
-            return {"published": False, "commit": "",
-                    "degraded": degraded + [f"read-tree 失败 rc={rc}"],
-                    "reason": "发布失败"}
-        for path in _stale_managed(root, parent, files):
-            rc, _ = _git(root, ["update-index", "--force-remove", "--",
-                                path], env_extra=env)
-            if rc != 0:
-                return {"published": False, "commit": "",
-                        "degraded": degraded
-                        + [f"update-index 删除陈旧受管 {path} 失败 rc={rc}"],
-                        "reason": "发布失败"}
-        for path, text in sorted(files.items()):
-            rc, out = _git(root, ["hash-object", "-w", "--stdin"],
-                           input_bytes=text.encode())
-            if rc != 0:
-                return {"published": False, "commit": "",
-                        "degraded": degraded
-                        + [f"hash-object {path} 失败 rc={rc}"],
-                        "reason": "发布失败"}
-            blob = out.strip().decode()
-            rc, _ = _git(root, ["update-index", "--add", "--cacheinfo",
-                                f"100644,{blob},{path}"], env_extra=env)
-            if rc != 0:
-                return {"published": False, "commit": "",
-                        "degraded": degraded
-                        + [f"update-index {path} 失败 rc={rc}"],
-                        "reason": "发布失败"}
-        rc, out = _git(root, ["write-tree"], env_extra=env)
-        if rc != 0:
-            return {"published": False, "commit": "",
-                    "degraded": degraded + [f"write-tree 失败 rc={rc}"],
-                    "reason": "发布失败"}
-        tree = out.strip().decode()
-    finally:
-        if os.path.exists(index):
-            os.unlink(index)
-    args = ["commit-tree", tree, "-m",
-            f"world shadow {digest[:12]} (by940528-sudo/muse-ops#294)"]
-    if parent:
-        args += ["-p", parent]
-    ident = {"GIT_AUTHOR_NAME": os.environ.get("GIT_AUTHOR_NAME") or "worldbuild",
-             "GIT_AUTHOR_EMAIL": os.environ.get("GIT_AUTHOR_EMAIL") or "worldbuild@localhost",
-             "GIT_COMMITTER_NAME": os.environ.get("GIT_COMMITTER_NAME") or "worldbuild",
-             "GIT_COMMITTER_EMAIL": os.environ.get("GIT_COMMITTER_EMAIL") or "worldbuild@localhost"}
-    rc, out = _git(root, args, env_extra=ident)
-    if rc != 0:
-        return {"published": False, "commit": "",
-                "degraded": degraded + [f"commit-tree 失败 rc={rc}"],
-                "reason": "发布失败"}
-    commit = out.strip().decode()
-    rc, _ = _git(root, ["update-ref", f"refs/heads/{branch}", commit])
-    if rc != 0:
-        return {"published": False, "commit": commit,
-                "degraded": degraded + [f"update-ref 失败 rc={rc}"],
-                "reason": "发布失败"}
-    if push:
-        rc, _ = _git(root, ["push", "-q", "origin", branch])
-        if rc != 0:
-            return {"published": False, "commit": commit,
-                    "degraded": degraded
-                    + [f"push origin {branch} 失败 rc={rc}，"
-                       f"本地提交 {commit[:12]} 未推送、不强推"],
-                    "reason": "推送失败，下轮重试"}
-    return {"published": True, "commit": commit, "degraded": degraded,
-            "reason": "影子内容已变"}
+        store.Store(backend).publish(
+            plan,
+            f"world shadow {digest[:12]} (by940528-sudo/muse-ops#294)",
+            branch=branch, retries=2, on_retry=lambda *a: None)
+    except _DedupSkip as e:
+        return {"published": False, "commit": e.parent,
+                "degraded": degraded, "reason": "影子内容哈希未变，去重跳过"}
+    except store.WriteError as e:
+        return {"published": False, "commit": backend.last_commit,
+                "degraded": degraded + [f"发布失败：{e.detail}"],
+                "reason": "推送失败，下轮重试" if push else "发布失败"}
+    return {"published": True, "commit": backend.last_commit,
+            "degraded": degraded, "reason": "影子内容已变"}
+
+
+class _DedupSkip(Exception):
+    def __init__(self, parent):
+        self.parent = parent
 
 
 # ---------------------------------------------------------------- 主流程

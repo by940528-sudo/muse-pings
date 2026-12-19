@@ -1613,8 +1613,8 @@ def blocked_resolved(blocked_by, by_id, archived_ids=()):
 # 全队仓清单只在此登记一处：(仓全名, ref 短名, PR 目标分支)。
 # 文员跨仓对账范围（clerk/xrepos.XREPO_REPOS）、PR/单引用正则、
 # ref 规范化、简报路由行全部由此派生；新仓接入只改本表（外加
-# CLERK_GH_TOKEN 仓权限与 clerk-token-probe.yml 矩阵，矩阵与本表
-# 一致性由测试机械校验）。此前各处硬编码清单漏登 muse-math，
+# CLERK_GH_TOKEN 仓权限；逐仓权限探针在 team doctor 仓权限
+# 探针环、直接派生自本表，by940528-sudo/muse-ops#641）。此前各处硬编码清单漏登 muse-math，
 # 致数学 PR 合入不触发自动关单/催办、math ref 不可解析。
 
 # ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------

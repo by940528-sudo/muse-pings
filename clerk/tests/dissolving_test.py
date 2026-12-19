@@ -75,7 +75,7 @@ class ClaimHarness:
         self.committed = False
 
     def __enter__(self):
-        self.orig = (team.begin, team.commit, team.print_task_brief,
+        self.orig = (team.begin, team.transact_rows, team.print_task_brief,
                      team.read_state,
                      inbox.world_inbox_full,
                      ghread.pr_review_facts)
@@ -86,12 +86,12 @@ class ClaimHarness:
             team.BEGIN_INFO["rows_at_begin"] = self.rows
             return T
 
-        def fake_commit(fn, message):
+        def fake_transact(fn, message):
             self.committed = True
             result = fn(self.rows, {}, {})
             return result[1], self.rows, {}
 
-        team.begin, team.commit = fake_begin, fake_commit
+        team.begin, team.transact_rows = fake_begin, fake_transact
         # 同头去重落盘后复读（muse-ops#636）：复读见同一板面
         team.read_state = lambda: (self.rows, {}, {}, {})
         team.print_task_brief = lambda *a, **k: None
@@ -104,7 +104,7 @@ class ClaimHarness:
         return self
 
     def __exit__(self, *exc):
-        (team.begin, team.commit, team.print_task_brief,
+        (team.begin, team.transact_rows, team.print_task_brief,
          team.read_state,
          inbox.world_inbox_full, ghread.pr_review_facts) = self.orig
         team.claim_quota_gate = self.orig_gate

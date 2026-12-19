@@ -283,31 +283,25 @@ def quota_report(now, transport=None):
             "reset_at": reset or "unknown"}
 
 
-def write_heartbeat(member, content, transport=None):
-    """写本人戳到 stamps 分支（Contents API，CAS 带当前 sha；
-    本人文件只有本人写，幂等覆盖）。失败当轮重试一次——含 CAS
-    冲突与非冲突失败（by940528-sudo/muse-ops#595 方案 §3-G②：
-    心跳写入失败不静默等下一轮）；两次都失败返回 False，调用方
-    响亮报错。返回 (ok, 说明，说明含 attempts 次数)。"""
-    if transport is None:
-        import team_transport as transport  # noqa: F811
+def write_heartbeat(member, content, backend=None):
+    """写本人戳到 stamps 分支（经 store 单点 write_file：读现行
+    sha 带 CAS 写，本人文件只有本人写、幂等覆盖）。失败当轮
+    重试一次——含 CAS 冲突与非冲突失败（by940528-sudo/muse-ops#595
+    方案 §3-G②：心跳写入失败不静默等下一轮）；两次都失败返回
+    False，调用方响亮报错。返回 (ok, 说明，说明含 attempts 次数)。"""
+    import store
     path = f"stamps/{member}.txt"
-    last = ""
-    for attempt in (1, 2):
-        try:
-            _st, sha = transport.get_sha(REPO, path, ref=STAMPS_BRANCH)
-            status, _data = transport.put_contents(
-                REPO, path, content, f"doorbell heartbeat by {member}",
-                sha=sha, branch=STAMPS_BRANCH)
-        except Exception as e:
-            last = f"{type(e).__name__}: {e}"
-            continue
-        if status in (200, 201):
-            return True, (f"heartbeat 已写 stamps/{member}.txt"
-                          f"（attempts={attempt}）")
-        last = f"status={status}"
-    return False, (f"heartbeat 写失败（attempts=2，当轮重试后仍失败，"
-                   f"{last}）")
+    attempts = [1]
+    try:
+        store.Store(backend or store.RestBackend(), repo=REPO).write_file(
+            path, content, f"doorbell heartbeat by {member}",
+            branch=STAMPS_BRANCH, retries=2,
+            on_retry=lambda *a: attempts.__setitem__(0, 2))
+    except store.WriteError as e:
+        return False, (f"heartbeat 写失败（attempts=2，当轮重试后仍失败，"
+                       f"{e.detail}）")
+    return True, (f"heartbeat 已写 stamps/{member}.txt"
+                  f"（attempts={attempts[0]}）")
 
 
 # ---------------------------------------------------------------- 状态/日志
@@ -433,7 +427,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         content = heartbeat_content(now, report, cap, prev_stamp,
                                     team_ver=_team_ver(root),
                                     rest_lines=rest_lines)
-        ok, note = write_heartbeat(member, content, transport=transport)
+        ok, note = write_heartbeat(member, content, backend=transport)
         heartbeat = {"written": ok, "note": note}
         if ok and rest_snap is not None:
             try:

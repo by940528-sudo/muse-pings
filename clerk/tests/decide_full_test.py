@@ -461,7 +461,7 @@ class ClaimRefDecideTest(unittest.TestCase):
 
     def run_claim_ref(self, rows, me):
         team = self.team
-        orig = (team.begin, team.commit, team.print_task_brief,
+        orig = (team.begin, team.transact_rows, team.print_task_brief,
                 self.inbox.world_inbox_full)
         out = io.StringIO()
 
@@ -469,11 +469,11 @@ class ClaimRefDecideTest(unittest.TestCase):
             team.BEGIN_INFO["report"] = dict(self.UNDER)
             return self.T
 
-        def fake_commit(f, message):
+        def fake_transact(f, message):
             result = f(rows, {}, {})
             return result[1], rows, {}
 
-        team.begin, team.commit = fake_begin, fake_commit
+        team.begin, team.transact_rows = fake_begin, fake_transact
         team.print_task_brief = lambda *a, **k: None
         self.inbox.world_inbox_full = lambda *a, **k: {
             "pool": [self.ob], "suspended": [], "mine": [],
@@ -482,7 +482,7 @@ class ClaimRefDecideTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 rc = team.cmd_claim_ref(me, "ops#70")
         finally:
-            (team.begin, team.commit, team.print_task_brief,
+            (team.begin, team.transact_rows, team.print_task_brief,
              self.inbox.world_inbox_full) = orig
         return rc, out.getvalue()
 

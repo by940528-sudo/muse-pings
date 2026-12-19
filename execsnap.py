@@ -42,7 +42,8 @@ SELFCHECK_FILES = (
     "derive.py", "execsnap.py", "facts.py", "flags.py",
     "ghclient.py",
     "ghread.py", "inbox.py",
-    "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
+    "store.py", "team_transport.py", "teamgraph.py", "teamlib.py",
+    "teamquery.py",
     "wakebrief.py", "worldio.py")
 
 # 快照额外件：ghread 惰性载入的 clerk 子件（现无额外件）。
