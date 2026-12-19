@@ -211,6 +211,32 @@ class PublishTest(unittest.TestCase):
             root, fileset("ccc333", []), "ccc333", push=False)
         self.assertFalse(r4["published"])  # 清净后同哈希零提交
 
+    def test_publish_preserves_patrol_inbox(self):
+        # ops#650 第 20 条：inbox/patrol.{json,md} 单写者 patrol.py，
+        # world 全量替换不得删巡查产物。
+        root = self._repo()
+        files, _, digest = inbox.build_shadow(snapshot(), NOW)
+        doc = json.loads(files["world.json"])
+        doc["shadow_hash"] = digest
+        files["world.json"] = inbox._json_text(doc)
+        files["inbox/patrol.json"] = '{"hash": "p1"}\n'
+        files["inbox/patrol.md"] = "# 巡查\n"
+        r1 = worldbuild.publish_files(root, files, digest, push=False)
+        self.assertTrue(r1["published"], r1)
+        snap = snapshot(content_hash="def456")
+        files2, _, digest2 = inbox.build_shadow(snap, NOW + 60)
+        doc2 = json.loads(files2["world.json"])
+        doc2["shadow_hash"] = digest2
+        files2["world.json"] = inbox._json_text(doc2)
+        r2 = worldbuild.publish_files(root, files2, digest2, push=False)
+        self.assertTrue(r2["published"], r2)
+        for path, want in (("inbox/patrol.json", '{"hash": "p1"}\n'),
+                           ("inbox/patrol.md", "# 巡查\n")):
+            out = subprocess.run(
+                ["git", "-C", root, "show", f"world:{path}"],
+                capture_output=True, text=True)
+            self.assertEqual(out.stdout, want)
+
 
 class HeartbeatCapabilityTest(unittest.TestCase):
     def test_capability_degraded_and_interval_passthrough(self):
