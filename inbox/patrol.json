@@ -1,26 +1,45 @@
 {
  "schema": 1,
- "generated_at": 1797657273,
- "generated_jst": "2026-12-19 14:14",
- "wake": false,
- "reasons": [],
- "hash": "151b612189438323",
- "count": 0,
- "findings": [],
+ "generated_at": 1797658143,
+ "generated_jst": "2026-12-19 14:29",
+ "wake": true,
+ "reasons": [
+  "卡住 1 项（progress_stalled×1）"
+ ],
+ "hash": "4f7e74aae7267df6",
+ "count": 1,
+ "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 4561,
+   "owner": "bai8",
+   "ref": "ops#647",
+   "waiting_on": "#4561（owner bai8）进度停滞：最后进度 1797656209（epoch）、尚无进度上报，指针 /home/hatch/workspace/goals/github/hidden_files/4561-progress.md",
+   "since": 1797656209,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/goals/github/hidden_files/4561-progress.md",
+   "progress_at": 1797656209,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 34.5
+  "elapsed_sec": 39.2
  },
  "error": null,
  "rest": {
-  "delta": 25,
-  "used_before": 252,
-  "used_after": 277,
-  "remaining_after": 4723,
+  "delta": 48,
+  "used_before": 967,
+  "used_after": 1015,
+  "remaining_after": 3985,
   "reset": 1797660364
  },
  "whole_skip": {
