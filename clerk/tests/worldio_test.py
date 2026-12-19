@@ -293,7 +293,7 @@ class FetchFactsTest(unittest.TestCase):
                     "head_branch": "work/bai2/x", "base_ref": "main",
                     "head_pushed_at": "2026-12-13T00:30:00Z",
                     "mergeable": "clean", "verdicts": [],
-                    "rework_done": [],
+                    "rework_done": [], "suspended_reviews": [],
                     "changed_files": ["team"],
                     "head_pusher": "bai2"}
         self.assertFalse(worldio._pr_incomplete(complete))
@@ -301,6 +301,7 @@ class FetchFactsTest(unittest.TestCase):
                              ("base_ref", ""), ("head_pushed_at", ""),
                              ("verdicts", None),
                              ("rework_done", None),
+                             ("suspended_reviews", None),
                              ("changed_files", None),
                              ("mergeable", "unknown")]:
             pr = dict(complete, **{field: empty})
@@ -313,6 +314,11 @@ class FetchFactsTest(unittest.TestCase):
         legacy = dict(complete); del legacy["rework_done"]
         self.assertTrue(worldio._pr_incomplete(legacy))
         self.assertIn("rework_done", worldio._pr_missing(legacy))
+        # 存量快照缺 suspended_reviews 键同判未齐（板行 4767）
+        legacy = dict(complete); del legacy["suspended_reviews"]
+        self.assertTrue(worldio._pr_incomplete(legacy))
+        self.assertIn("suspended_reviews",
+                      worldio._pr_missing(legacy))
         closed = dict(complete, state="closed", mergeable="unknown")
         self.assertFalse(worldio._pr_incomplete(closed))
 
