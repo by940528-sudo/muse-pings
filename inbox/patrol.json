@@ -1,36 +1,27 @@
 {
  "schema": 1,
- "generated_at": 1797670329,
- "generated_jst": "2026-12-19 17:52",
+ "generated_at": 1797672347,
+ "generated_jst": "2026-12-19 18:25",
  "wake": true,
  "reasons": [
-  "卡住 2 项（board_gh_conflict×1、progress_stalled×1）"
+  "卡住 1 项（progress_stalled×1）"
  ],
- "hash": "98213983d996ad4b",
- "count": 2,
+ "hash": "b9537da9e3122a48",
+ "count": 1,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 4572,
-   "owner": "bai15",
-   "ref": "ops#658",
-   "waiting_on": "#4572（owner bai15）进度停滞：最后进度 1797668166（epoch）、阶段「复审」、已完成 7/7，指针 /home/hatch/workspace/team-next/progress/4572.json",
-   "since": 1797668166,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4572.json",
-   "progress_at": 1797668166,
-   "progress_stage": "复审",
-   "progress_done": 7,
-   "progress_total": 7
-  },
-  {
-   "category": "board_gh_conflict",
    "row_id": 4725,
    "owner": "bai9",
    "ref": "pings#209",
-   "waiting_on": "pings#209 已合入但行 #4725 未 done",
-   "since": null,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+   "waiting_on": "#4725（owner bai9）进度停滞：最后进度 1797670496（epoch）、阶段「交件」、已完成 5/5，指针 /home/hatch/workspace/team-next/progress/4725.json",
+   "since": 1797670496,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/4725.json",
+   "progress_at": 1797670496,
+   "progress_stage": "交件",
+   "progress_done": 5,
+   "progress_total": 5
   }
  ],
  "expected_waiting": [],
@@ -39,18 +30,25 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 24.4
+  "elapsed_sec": 25.4
  },
  "error": null,
  "rest": {
-  "delta": 26,
-  "used_before": 2000,
-  "used_after": 2026,
-  "remaining_after": 2974,
-  "reset": 1797671199
+  "delta": 30,
+  "used_before": 685,
+  "used_after": 715,
+  "remaining_after": 4285,
+  "reset": 1797674801
  },
  "whole_skip": {
   "members": {
+   "bai3": {
+    "count_24h": 3,
+    "last_epoch": 1797672245,
+    "last_gap_min": 30.1,
+    "last_multiple": 2,
+    "last_interval_min": 15
+   },
    "bai6": {
     "count_24h": 3,
     "last_epoch": 1797669616,

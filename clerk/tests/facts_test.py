@@ -127,6 +127,42 @@ class RefAndIdentityTest(unittest.TestCase):
             [[4061, False]], rows, "pings#209")
         self.assertEqual((owner, pending), ("", []))
 
+    def test_identity_quoted_signature_not_clue(self):
+        # 板行 4725 返工（bai4 一审探针）：引用行/围栏/行内
+        # 代码转引他人署名板行或 Agent 行不误认 approver；
+        # 正文署名照认；转引＋本人正文署名认本人。
+        rows = [
+            {"id": 4064, "owner": "bai6", "kind": "review",
+             "ref": "pings#273"},
+            {"id": 4664, "owner": "bai3", "kind": "review",
+             "ref": "pings#257"}]
+        quoted = [
+            "> /verdict approve ｜ 板行 4664/gen=1\n"
+            "/verdict approve ｜ 同意",
+            "/verdict approve\n```\n板行 4664/gen=1\n```",
+            "/verdict approve ｜ 示例 `板行 4664/gen=1`",
+            "/verdict approve\n```\nAgent: bai3\n```",
+            "> Agent: bai3\n/verdict approve",
+            "`Agent: bai3`\n/verdict approve"]
+        for text in quoted:
+            self.assertEqual(
+                facts.resolve_identity(text, rows, "pings#273"),
+                "", text)
+            self.assertEqual(facts.identity_clues(text), ("", None))
+        self.assertEqual(
+            facts.resolve_identity(
+                "/verdict approve ｜ 板行 4664/gen=1",
+                rows, "pings#273"), "bai3")
+        self.assertEqual(
+            facts.resolve_identity(
+                "Agent: bai3\n/verdict approve",
+                rows, "pings#273"), "bai3")
+        self.assertEqual(
+            facts.resolve_identity(
+                "> /verdict approve ｜ 板行 4664/gen=1\n"
+                "/verdict approve ｜ 板行 4064/gen=1",
+                rows, "pings#273"), "bai6")
+
 
 class FreshnessTest(unittest.TestCase):
     def test_same_snapshot判定(self):

@@ -2701,6 +2701,45 @@ class AddTeachingNotice536Test(unittest.TestCase):
             team.begin, team.transact_rows = orig
 
 
+class AddEvidenceAnchor4688Test(unittest.TestCase):
+    """ops#667 板行 4688：team add 机械落 meta created_at；
+    --evidence-anchor 落 ref_anchor=evidence 并打印证据锚说明；
+    work/review 带 ref 未带标记时打印两锚区分教学提示不拦截。"""
+
+    def test_add_created_at_and_evidence_anchor_marker(self):
+        orig = (team.begin, team.transact_rows)
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_transact(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+        team.transact_rows = fake_transact
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                team.cmd_add("bai12", "pool", "follow-up 机制修",
+                             "pings#257", [], kind="work",
+                             evidence_anchor=True)
+            meta = teamlib.parse_meta(rows[-1]["meta"])
+            self.assertEqual(meta.get("created_at"), str(T))
+            self.assertEqual(meta.get("ref_anchor"), "evidence")
+            self.assertIn("evidence-anchor", out.getvalue())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                team.cmd_add("bai12", "pool", "普通交付活",
+                             "pings#300", [], kind="work")
+            meta = teamlib.parse_meta(rows[-1]["meta"])
+            self.assertEqual(meta.get("created_at"), str(T))
+            self.assertNotIn("ref_anchor", meta)
+            self.assertIn("--evidence-anchor", out.getvalue())
+            self.assertIn("--evidence-anchor",
+                          team._COMMAND_USAGE["add"])
+            self.assertIn("--evidence-anchor",
+                          team._COMMAND_FLAGS["add"][1])
+        finally:
+            team.begin, team.transact_rows = orig
+
+
 class CliGuard3848Test(unittest.TestCase):
     """板行 3848：全子命令 --help/-h 只打印用法零副作用、未知
     flag/缺值拒收。实证 add --help 曾把 --help 当标题落垃圾行

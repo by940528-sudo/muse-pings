@@ -79,20 +79,24 @@ def _signature_context(text, m):
         r"(?:审查者|复审者|评审者|作者|署名|接审|认领者)\s*[:：]?\s*(?:"
         + MEMBER_SHAPE + r"\s*[，,、]?\s*)?$", line_before))
 
+def _identity_text(text):
+    """身份线索只认正文：剥引用行/围栏代码块（clean_body）与行内代码段，转引他人署名板行/Agent 行不作线索（板行 4725 返工，与 rules/predicates parse_command_signer 同口径）。"""
+    return _INLINE_CODE_RE.sub(" ", clean_body(text or ""))
+
 def author_prefix(text):
     """文本首 [baiX] 署名前缀 -> 代号；认不出 None。"""
     m = _AUTHOR_PREFIX_RE.match(text or "")
     return m.group(1) if m else None
 
 def agent_line(text):
-    """文本内 Agent: baiN 机读行 -> 代号；无 None。"""
-    m = _AGENT_LINE_RE.search(text or "")
+    """正文内 Agent: baiN 机读行 -> 代号；引用/围栏/行内代码内不认；无 None。"""
+    m = _AGENT_LINE_RE.search(_identity_text(text))
     return m.group(1) if m else None
 
 def identity_candidates(text):
-    """文本全部板行提及 -> [(row_id, signature)]（首现序、同行合并 signature 取或）。 signature=署名语境提及；非署名提及只在该行是本 PR审查行时才作身份线索
+    """正文全部板行提及 -> [(row_id, signature)]（首现序、同行合并 signature 取或；引用行/围栏/行内代码转引不扫）。 signature=署名语境提及；非署名提及只在该行是本 PR审查行时才作身份线索
     （resolve_board_candidates 裁决，板行 4725）。"""
-    text, out, seen = text or "", [], {}
+    text, out, seen = _identity_text(text), [], {}
     for m in _BOARD_ROW_RE.finditer(text):
         rid, sig = int(m.group(1)), _signature_context(text, m)
         if rid in seen:

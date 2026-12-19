@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """boardactivity — 实质板面活动判据单点（判据层，ops#650 板行 4698）。
 
-stale_entity 静默起算与解除阻塞落痕同住一处：判据
+stale_entity/stale_unblocked 静默起算与解除阻塞落痕同住一处：判据
 substantive_activity_at 只认机读落痕时刻（unblocked_at 与 doing
 行的 claimed_at/dispatched/progress_at），落痕侧 stamp_unblocked/
 gate_unblocked 写 unblocked_at，两侧口径不许分家。原住 teamlib，
@@ -72,13 +72,28 @@ def gate_unblocked(meta, was_blocked, blocked, t):
 
 
 def stale_baseline(updated, rows, by_id, archived_ids, now):
-    """返回 (board_activity_at, 静默基准)：基准=max(单据
-    updated_at, 实质活行最近实质板面活动)。长阻塞刚解除并已
-    认领派工时单据时刻旧不是静默；解除后久未认领、doing 认领
-    后久无进度/单据更新则基准照样超阈值照报。未来时刻是坏
-    数据，不作基准（不换无限宽限）。"""
-    activity = max((substantive_activity_at(r, by_id, archived_ids)
-                    for r in rows), default=0)
-    if activity > now:
-        activity = 0
-    return activity, max(updated, activity)
+    """返回 (board_activity_at, 静默起算)：逐可行动行起算
+    max(单据 updated_at, 该行解锁时刻 teamlib.unblocked_since
+    ——含归档前置/superseded 链末端/cancel，ops#668 板行 4716，
+    与实质板面活动 substantive_activity_at 取大)，对象起算取
+    各行最早一段（ops#650 板行 4698＋ops#668 合并口径）：刚
+    解锁/刚认领派工的行不掩盖早已可行动行的真静默，全部可
+    行动行刚解锁/刚活动未满阈值不报；解除后久未认领、doing
+    认领后久无进度/单据更新则起算照样超阈值照报。无可行动
+    行（无行单/仅检查行/全终结）以 updated_at 起算、活动 0，
+    维持原口径不漏报。board_activity_at 为各行解锁/活动候选
+    最大值（披露用）。未来时刻是坏数据，不作起算/活动（不换
+    无限宽限）。"""
+    activity = 0
+    segments = []
+    for r in rows:
+        cand = max(
+            substantive_activity_at(r, by_id, archived_ids),
+            teamlib.unblocked_since(
+                r.get("blocked_by") or [], by_id,
+                archived_ids) or 0)
+        if cand > now:
+            cand = 0
+        activity = max(activity, cand)
+        segments.append(max(updated, cand))
+    return activity, min(segments, default=updated)

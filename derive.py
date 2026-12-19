@@ -267,6 +267,12 @@ def review_excluded(pr, author=None, approvers=(),
     return out
 
 
+def merge_row_excluded(excluded, rows):
+    """派生评审 excluded 并入同 ref 审查行 meta excluded（板行 4746）：meta 是 claim 两路硬门（row_excluded，板行 3576），不并入则 meta 独有名字呈现可认领、claim 拒绝，三面分叉；并入后同判据，原复核者在名单内确认定向不成立、落普通第二审池。"""
+    return list(dict.fromkeys(list(excluded or []) + [
+        x for r in rows or [] for x in teamlib.row_excluded(r)]))
+
+
 def current_approvers(pr):
     """当前头 approve/approve-final 的不同审查者（按 verdict 时刻
     升序去重）。池两审判读用：≥2 名不同人通过才算第二审已过，
@@ -1324,16 +1330,14 @@ def _candidates(fx, board, contracts, heartbeats, now,
                               or second is None)))
             at = parse_time(v.get("at")) or created
             if not final:
-                excluded = review_excluded(
-                    pr, author, approvers, second_stage=True)
-                # 确认复核阶段（板行 3312）：复核打回返工后首审
-                # 复审通过，第二审须原复核者确认，未超时不进
-                # 普通池呈现——定向原复核者一人，超时（与评审
-                # 义务同一 30 分钟扩呈现口径）回收落池扩到全体
-                # 适格成员。已被非原复核者误认领的复核行不定向
-                # 误认领者，义务仍回池定向原复核者（claim 侧
-                # 同调 teamlib.confirm_review_block 硬拒他人）。
+                excluded = merge_row_excluded(review_excluded(
+                    pr, author, approvers, second_stage=True), second_rows)
+                # 确认复核（板行 3312）：未超时定向原复核者一人，超时扩全体适格；误认领者不定向、义务回池（claim 同调 confirm_review_block）。
                 confirm = confirm_reviewer(pr, author, approvers)
+                # 原复核者在 meta excluded 内（4746）：claim 拒本人，定向即死等，确认不成立落普通池。
+                confirm_meta_blocked = bool(confirm) and confirm in excluded
+                if confirm_meta_blocked:
+                    confirm = None
                 expand_at = int(at) + REVIEW_EXPAND_AFTER
                 confirm_expanded = bool(confirm) and now >= expand_at
                 claimed_ok = claimed_second and \
@@ -1366,12 +1370,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
                         ob["expand_at"] = expand_at
                     obs.append(ob)
                 else:
-                    # 复核行在池（或被作者/首审/非原复核者误认
-                    # 领）：进池待认领，claim 资格由 excluded＋
-                    # 确认复核判据机械排除。确认阶段未超时只
-                    # 定向呈现原复核者一人，不取低负载半数名单
-                    # （板行 3308 误认领实证：定向名单含非原
-                    # 复核者即被机械放行）。
+                    # 复核行在池/误认领：进池，资格由 excluded＋确认判据排除；确认未超时只定向原复核者（3308）。
                     if confirm and not confirm_expanded:
                         presentation = "targeted"
                         presented_to = [confirm]
@@ -1415,6 +1414,8 @@ def _candidates(fx, board, contracts, heartbeats, now,
                     if presentation == "expanded":
                         ob["evidence"] += \
                             "（超时扩呈现：全体适格成员可认领）"
+                    if confirm_meta_blocked:
+                        ob["evidence"] += "（原复核者在复核行 meta excluded 内，确认定向不成立，按普通第二审池呈现，三面同判据，板行 4746）"
                     obs.append(ob)
             else:
                 # merge-ready：终审成立派合入者（大件＝第二审者，
@@ -1448,17 +1449,14 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # 已认领撤池（by940528-sudo/muse-ops#297）：同 ref 有未 done 审查租约行且
             # owner 非 pool/作者＝已有人认领，义务定向进认领者收件箱、
             # 不再进池供他人认领（防双审）；pool 存量行不算已认领。
-            excluded = review_excluded(pr, author)
+            _review_rows = [r for r in rows if r.get("state") not in
+                ("done", "archived") and teamlib.normalize_ref(r.get("ref") or "")
+                == teamlib.normalize_ref(ref) and (r.get("kind") == "review"
+                or teamlib.is_review_row(r))]
+            # meta excluded 并入（4746）：呈现/claim 同判据，认领者在名单内按误认领留池。
+            excluded = merge_row_excluded(review_excluded(pr, author), _review_rows)
             claimed = None
-            for r in rows:
-                if r.get("state") in ("done", "archived"):
-                    continue
-                if teamlib.normalize_ref(r.get("ref") or "") != \
-                        teamlib.normalize_ref(ref):
-                    continue
-                if not (r.get("kind") == "review"
-                        or teamlib.is_review_row(r)):
-                    continue
+            for r in _review_rows:
                 # 作者/推头者误认领不算已认领撤池（板行 3462）：
                 # 义务留池供适格者，claim 现查同判据硬拒本人。
                 if r.get("owner") in (None, "", "pool") \
