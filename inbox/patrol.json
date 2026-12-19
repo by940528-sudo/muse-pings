@@ -1,28 +1,14 @@
 {
  "schema": 1,
- "generated_at": 1797659019,
- "generated_jst": "2026-12-19 14:43",
+ "generated_at": 1797659508,
+ "generated_jst": "2026-12-19 14:51",
  "wake": true,
  "reasons": [
-  "卡住 3 项（closed_issue_open_rows×1、progress_stalled×2）"
+  "卡住 2 项（board_gh_conflict×1、progress_stalled×1）"
  ],
- "hash": "3acbd916db0d2ab5",
- "count": 3,
+ "hash": "1b630c7450cb43b1",
+ "count": 2,
  "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 4574,
-   "owner": "bai4",
-   "ref": "ops#660",
-   "waiting_on": "#4574（owner bai4）进度停滞：最后进度 1797656989（epoch）、阶段「两PR已开交池审，ops#660已回帖交件证据」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/4574.json",
-   "since": 1797656989,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4574.json",
-   "progress_at": 1797656989,
-   "progress_stage": "两PR已开交池审，ops#660已回帖交件证据",
-   "progress_done": 4,
-   "progress_total": 4
-  },
   {
    "category": "progress_stalled",
    "row_id": 4589,
@@ -38,34 +24,31 @@
    "progress_total": null
   },
   {
-   "category": "closed_issue_open_rows",
-   "row_id": 4616,
-   "row_ids": [
-    4616
-   ],
-   "owner": "pool",
-   "ref": "ops#643",
-   "entity_title": "[工具重构二轮] 机械门禁：board schema lint 与体量灰名单（终稿第28/32条）",
-   "closed_at": 1797656442,
-   "waiting_on": "ops#643 已 closed 但名下仍有 1 行 open（#4616）「[工具重构二轮] 机械门禁：board schema lint 与体量灰名单（终」",
-   "since": 1797656442,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+   "category": "board_gh_conflict",
+   "row_id": 4627,
+   "owner": "bai1",
+   "ref": "pings#248",
+   "waiting_on": "pings#248 已合入但行 #4627 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 33.0
+  "elapsed_sec": 37.5
  },
  "error": null,
  "rest": {
-  "delta": 26,
-  "used_before": 1968,
-  "used_after": 1994,
-  "remaining_after": 3006,
+  "delta": 10,
+  "used_before": 2323,
+  "used_after": 2333,
+  "remaining_after": 2667,
   "reset": 1797660364
  },
  "whole_skip": {
