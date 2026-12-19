@@ -1,46 +1,32 @@
 {
  "schema": 1,
- "generated_at": 1797664964,
- "generated_jst": "2026-12-19 16:22",
+ "generated_at": 1797665668,
+ "generated_jst": "2026-12-19 16:34",
  "wake": true,
  "reasons": [
-  "卡住 4 项（board_gh_conflict×1、progress_stalled×2、stale_entity×1）"
+  "卡住 3 项（board_gh_conflict×1、progress_stalled×1、stale_entity×1）"
  ],
- "hash": "0765a5cf84ed6151",
- "count": 4,
+ "hash": "631ce0dc7dc26f38",
+ "count": 3,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 4572,
-   "owner": "bai15",
-   "ref": "ops#658",
-   "waiting_on": "#4572（owner bai15）进度停滞：最后进度 1797663095（epoch）、阶段「复审」、已完成 5/5，指针 /home/hatch/workspace/team-next/progress/4572.json",
-   "since": 1797663095,
+   "row_id": 4553,
+   "owner": "bai9",
+   "ref": "ops#639",
+   "waiting_on": "#4553（owner bai9）进度停滞：最后进度 1797663718（epoch）、阶段「返工」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/4553.json",
+   "since": 1797663718,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4572.json",
-   "progress_at": 1797663095,
-   "progress_stage": "复审",
-   "progress_done": 5,
-   "progress_total": 5
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 4657,
-   "owner": "bai1",
-   "ref": "pings#255",
-   "waiting_on": "#4657（owner bai1）进度停滞：最后进度 1797662914（epoch）、阶段「挂起续审」、已完成 1/2，指针 /home/hatch/workspace/team-next/progress/4657.json",
-   "since": 1797662914,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4657.json",
-   "progress_at": 1797662914,
-   "progress_stage": "挂起续审",
-   "progress_done": 1,
-   "progress_total": 2
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/4553.json",
+   "progress_at": 1797663718,
+   "progress_stage": "返工",
+   "progress_done": 4,
+   "progress_total": 4
   },
   {
    "category": "board_gh_conflict",
    "row_id": 4682,
-   "owner": "pool",
+   "owner": "bai9",
    "ref": "pings#257",
    "waiting_on": "pings#257 已合入但行 #4682 未 done",
    "since": null,
@@ -48,19 +34,17 @@
   },
   {
    "category": "stale_entity",
-   "row_id": 4553,
+   "row_id": 4564,
    "row_ids": [
-    4553,
-    4613,
-    4679
+    4564
    ],
    "owner": "pool",
-   "ref": "ops#639",
+   "ref": "ops#650",
    "entity_kind": "issue",
-   "entity_updated_at": 1797659370,
-   "entity_title": "[工具重构二轮] 关单四套实现并为 rules 单函数（终稿第15条）",
-   "waiting_on": "ops#639（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] 关单四套实现并为 rules 单函数（终稿第15条）」，活行 #4553",
-   "since": 1797659370,
+   "entity_updated_at": 1797656107,
+   "entity_title": "[工具重构二轮] world 发布面带 brief 与 inbox/patrol 产物（终稿第5/20条）",
+   "waiting_on": "ops#650（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] world 发布面带 brief 与 inbox/patrol」，活行 #4564",
+   "since": 1797656107,
    "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
@@ -70,18 +54,26 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 26.1
+  "elapsed_sec": 18.7
  },
  "error": null,
  "rest": {
-  "delta": 9,
-  "used_before": 336,
-  "used_after": 345,
-  "remaining_after": 4655,
+  "delta": 5,
+  "used_before": 636,
+  "used_after": 641,
+  "remaining_after": 4359,
   "reset": 1797667584
  },
  "whole_skip": {
-  "members": {},
+  "members": {
+   "bai8": {
+    "count_24h": 3,
+    "last_epoch": 1797665087,
+    "last_gap_min": 30.0,
+    "last_multiple": 2,
+    "last_interval_min": 15
+   }
+  },
   "error": null,
   "threshold": 3,
   "window_h": 24
