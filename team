@@ -60,7 +60,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v111"  # v111＝同步顺延：v110 板行 4682 verdict 身份反查含归档板行整类修＋本件 ops#650 brief_info 改读 world 本地 brief.json 零 REST（原 v109 撞号）；沿革在 git 历史
+TEAM_VER = "v112"  # v112＝板行 4725 verdict 身份反查引用行误认 approver 整类修（只认本 PR 审查行/署名语境板行、转引不认）；v111 同步顺延 ops#650；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退

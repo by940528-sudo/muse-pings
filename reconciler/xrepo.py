@@ -600,7 +600,7 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
                     "head_sha": v.get("sha") or "",
                     "at": c.get("created_at") or "",
                     "by": teamlib.resolve_identity(
-                        c.get("body") or "", id_rows)})
+                        c.get("body") or "", id_rows, pr_ref=ref)})
         if verdict_time_unknown:
             actions.append(noop(
                 f"verdict 链对账跳过 {ref}：verdict 评论时刻"
@@ -611,7 +611,7 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
                 "head_sha": head,
                 "head_pushed_at": pr.get("head_pushed_at") or "",
                 "head_pusher": teamlib.resolve_identity(
-                    pr.get("head_commit_message") or "", id_rows),
+                    pr.get("head_commit_message") or "", id_rows, pr_ref=ref),
                 "author": teamlib.author_identity(
                     pr.get("title") or "", pr.get("body") or ""),
                 "title": pr.get("title") or "",

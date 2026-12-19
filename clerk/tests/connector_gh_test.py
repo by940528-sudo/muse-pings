@@ -478,7 +478,9 @@ class TripwireTest(ConnectorCountTest):
         self.env2 = mock.patch.dict(os.environ, {
             "TEAM_FILE_READ_STATE": self.state,
             "TEAM_FILE_READ_WARN": "3",
-            "TEAM_FILE_READ_BLOCK": "5"})
+            "TEAM_FILE_READ_BLOCK": "5",
+            "TEAM_FILE_WRITE_WARN": "2",
+            "TEAM_FILE_WRITE_BLOCK": "4"})
         self.env2.start()
 
     def tearDown(self):
@@ -502,22 +504,76 @@ class TripwireTest(ConnectorCountTest):
         # 拦截未达 GitHub：账本只记已发送的 5 次
         self.assertEqual(transport.snapshot_counts()["total"], 5)
 
-    def test_put_and_non_file_get_not_counted(self):
-        opener = FakeOpener([FakeResp()] * 12)
+    def test_non_file_get_not_counted(self):
+        opener = FakeOpener([FakeResp()] * 6)
         with mock.patch.object(transport, "_opener",
                                return_value=opener):
-            for _ in range(6):
-                s, h, _p = connector_gh.request(
-                    "PUT", "/repos/by940528-sudo/muse-trpg/contents/x",
-                    {"content": "eA==", "message": "m"})
-                self.assertEqual(s, 200)
-                self.assertNotIn("X-Connector-Warning", h)
             for _ in range(6):
                 s, h, _p = connector_gh.request(
                     "GET", "/repos/by940528-sudo/muse-trpg/issues/1")
                 self.assertEqual(s, 200)
                 self.assertNotIn("X-Connector-Warning", h)
-        self.assertEqual(len(opener.opens), 12)
+        self.assertEqual(len(opener.opens), 6)
+
+    def test_write_warn_then_block_zero_send(self):
+        # ops#674：PUT contents 逐次提交计数，提醒 2/拦截 4
+        path = "/repos/by940528-sudo/muse-trpg/contents/x"
+        opener = FakeOpener([FakeResp()] * 4)
+        with mock.patch.object(transport, "_opener",
+                               return_value=opener):
+            results = [connector_gh.request(
+                "PUT", path, {"content": "eA==", "message": "m"})
+                for _ in range(5)]
+        self.assertEqual(len(opener.opens), 4)  # 第 5 次零发送
+        self.assertNotIn("X-Connector-Warning", results[0][1])
+        self.assertIn("gh.py push",
+                      results[1][1]["X-Connector-Warning"])
+        status, hdrs, payload = results[4]
+        self.assertEqual(status, 429)
+        self.assertEqual(hdrs.get("X-Connector-Tripwire"), "blocked")
+        self.assertIn("整树", json.loads(payload)["message"])
+
+    def test_batch_blob_tree_not_counted_commit_counts_once(self):
+        # 整树批量：多 blob/tree 不计，一次 commit 计 1
+        opener = FakeOpener([FakeResp()] * 12)
+        with mock.patch.object(transport, "_opener",
+                               return_value=opener):
+            for _ in range(6):
+                s, h, _p = connector_gh.request(
+                    "POST",
+                    "/repos/by940528-sudo/muse-trpg/git/blobs",
+                    {"content": "eA=="})
+                self.assertEqual(s, 200)
+                self.assertNotIn("X-Connector-Warning", h)
+            for _ in range(3):
+                s, h, _p = connector_gh.request(
+                    "POST",
+                    "/repos/by940528-sudo/muse-trpg/git/trees",
+                    {"tree": []})
+                self.assertEqual(s, 200)
+                self.assertNotIn("X-Connector-Warning", h)
+            s, h, _p = connector_gh.request(
+                "POST",
+                "/repos/by940528-sudo/muse-trpg/git/commits",
+                {"message": "m", "tree": "abc"})
+            self.assertEqual(s, 200)
+            self.assertNotIn("X-Connector-Warning", h)
+        self.assertEqual(len(opener.opens), 10)
+
+    def test_read_write_windows_separate(self):
+        # 读侧打满不连累写侧，反之亦然（键分 read:/write:）
+        opener = FakeOpener([FakeResp()] * 9)
+        with mock.patch.object(transport, "_opener",
+                               return_value=opener):
+            for _ in range(5):
+                connector_gh.request(
+                    "GET",
+                    "/repos/by940528-sudo/muse-trpg/contents/x")
+            s, h, _p = connector_gh.request(
+                "PUT", "/repos/by940528-sudo/muse-trpg/contents/x",
+                {"content": "eA==", "message": "m"})
+            self.assertEqual(s, 200)
+            self.assertNotIn("X-Connector-Warning", h)
 
     def test_stale_window_pruned(self):
         import time as _time
@@ -534,8 +590,10 @@ class TripwireTest(ConnectorCountTest):
         self.assertEqual(s, 200)
         self.assertNotIn("X-Connector-Warning", h)
         with open(self.state) as f:
-            self.assertEqual(
-                len(json.load(f)["by940528-sudo/muse-trpg"]), 1)
+            state = json.load(f)
+        self.assertEqual(
+            len(state["read:by940528-sudo/muse-trpg"]), 1)
+        self.assertNotIn("by940528-sudo/muse-trpg", state)
 
     def test_cli_warning_stderr_and_envelope(self):
         path = "/repos/by940528-sudo/muse-trpg/contents/README.md"
@@ -780,6 +838,73 @@ class OneLineTest(unittest.TestCase):
         tree_body = [b for m, p, b in self.calls
                      if p.endswith("/git/trees")][0]
         self.assertEqual(tree_body["tree"][0]["sha"], "blob1")
+
+    def _push_routes(self):
+        R = "/repos/by940528-sudo/muse-pings"
+        self.routes[("GET", R + "/git/ref/heads/bai10/x")] = (
+            200, {"object": {"sha": "c1"}})
+        self.routes[("GET", R + "/git/commits/c1")] = (
+            200, {"tree": {"sha": "tree0"}})
+        self.routes[("GET", R + "/git/trees/tree0?recursive=1")] = (
+            200, {"tree": [], "truncated": False})
+        self.routes[("POST", R + "/git/trees")] = (201, {"sha": "tree1"})
+        self.routes[("POST", R + "/git/commits")] = (201, {"sha": "c1"})
+        self.routes[("PATCH", R + "/git/refs/heads/bai10/x")] = (200, {})
+        self.routes[("POST", R + "/git/blobs")] = (201, {"sha": "blob1"})
+        return R
+
+    def test_push_many_text_files_zero_blob_uploads(self):
+        # ops#672：整树文本一棵树内联，逐 blob 计数为零且显式标注
+        self._push_routes()
+        argv = ["push", "muse-pings", "bai10/x", "--message", "m"]
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(30):
+                local = os.path.join(d, f"f{i}.md")
+                with open(local, "w", encoding="utf-8") as f:
+                    f.write(f"正文{i}\n")
+                argv += ["--file", f"docs/f{i}.md={local}"]
+            code, out, err = self.run_cli(argv)
+        self.assertEqual(code, 0, err)
+        d = json.loads(out)
+        self.assertEqual((d["inline_files"], d["blob_uploads"]), (30, 0))
+        self.assertIn("逐 blob 上传 0 个", err)
+        self.assertFalse([1 for m, pth, _b in self.calls
+                          if pth.endswith("/git/blobs")])
+        tree_body = [b for _m, pth, b in self.calls
+                     if pth.endswith("/git/trees")][0]
+        self.assertEqual(len(tree_body["tree"]), 30)
+        self.assertTrue(all("content" in e for e in tree_body["tree"]))
+
+    def test_push_binary_over_blob_limit_rejected_zero_request(self):
+        # ops#672：逐 blob 超上限整批拒绝、零 REST，指路 git 协议
+        self._push_routes()
+        argv = ["push", "muse-pings", "bai10/x", "--message", "m"]
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(connector_gh._PUSH_MAX_BLOB_UPLOADS + 1):
+                local = os.path.join(d, f"b{i}.bin")
+                with open(local, "wb") as f:
+                    f.write(b"\x00\xff" + bytes([i]))
+                argv += ["--file", f"b{i}.bin={local}"]
+            code, out, err = self.run_cli(argv)
+        self.assertEqual((code, out, self.calls), (1, "", []))
+        self.assertIn("git 协议", err)
+
+    def test_push_mixed_counts_blob_uploads(self):
+        self._push_routes()
+        with tempfile.TemporaryDirectory() as d:
+            txt = os.path.join(d, "a.md")
+            with open(txt, "w", encoding="utf-8") as f:
+                f.write("hi\n")
+            binp = os.path.join(d, "b.bin")
+            with open(binp, "wb") as f:
+                f.write(b"\x00\x01")
+            code, out, err = self.run_cli(
+                ["push", "muse-pings", "bai10/x", "--message", "m",
+                 "--file", f"a.md={txt}", "--file", f"b.bin={binp}"])
+        self.assertEqual(code, 0, err)
+        d = json.loads(out)
+        self.assertEqual((d["inline_files"], d["blob_uploads"]), (1, 1))
+        self.assertIn("逐 blob 上传 1 个", err)
 
     def test_failure_nonzero_stdout_empty(self):
         self.routes[("GET", "/repos/by940528-sudo/muse-ops/issues/1")] = (
