@@ -1,29 +1,15 @@
 {
  "schema": 1,
- "generated_at": 1797684620,
- "generated_jst": "2026-12-19 21:50",
+ "generated_at": 1797684814,
+ "generated_jst": "2026-12-19 21:53",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）",
-  "GitHub 侧 19 处读不到（unknown 不当干净）"
+  "卡住 1 项（ready_unclaimed×1）",
+  "GitHub 侧 20 处读不到（unknown 不当干净）"
  ],
- "hash": "31b85065d12f6fab",
- "count": 2,
+ "hash": "3e26d533b009e680",
+ "count": 1,
  "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 4572,
-   "owner": "bai15",
-   "ref": "ops#658",
-   "waiting_on": "#4572（owner bai15）进度停滞：最后进度 1797682350（epoch）、阶段「复审」、已完成 6/6，指针 /home/hatch/workspace/team-next/progress/4572.json",
-   "since": 1797682350,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/4572.json",
-   "progress_at": 1797682350,
-   "progress_stage": "复审",
-   "progress_done": 6,
-   "progress_total": 6
-  },
   {
    "category": "ready_unclaimed",
    "row_id": 4808,
@@ -56,7 +42,7 @@
   },
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 17.7,
+  "elapsed_sec": 21.8,
   "gh_unknown_detail": {
    "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679",
    "ops#286": "issues/286 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
@@ -70,16 +56,17 @@
    "pings#263": "issues/263 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
    "pings#283": "issues/283 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
    "pings#284": "issues/284 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
+   "pings#285": "issues/285 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试",
    "pings#289": "issues/289 LocalFactsError: world.json 本地读不到（origin/world 未 fetch 或缺失），成员侧零 REST 读不回退，稍后重试"
   },
-  "gh_unknown_refs": 13
+  "gh_unknown_refs": 14
  },
  "error": null,
  "rest": {
-  "delta": 13,
-  "used_before": 932,
-  "used_after": 945,
-  "remaining_after": 4055,
+  "delta": 9,
+  "used_before": 975,
+  "used_after": 984,
+  "remaining_after": 4016,
   "reset": 1797685613
  },
  "whole_skip": {
