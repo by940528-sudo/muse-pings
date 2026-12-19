@@ -1,32 +1,60 @@
 {
  "schema": 1,
- "generated_at": 1797656181,
- "generated_jst": "2026-12-19 13:56",
- "wake": false,
- "reasons": [],
- "hash": "097686e6a4791d43",
- "count": 0,
- "findings": [],
+ "generated_at": 1797659508,
+ "generated_jst": "2026-12-19 14:51",
+ "wake": true,
+ "reasons": [
+  "卡住 2 项（board_gh_conflict×1、progress_stalled×1）"
+ ],
+ "hash": "1b630c7450cb43b1",
+ "count": 2,
+ "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 4589,
+   "owner": "bai3",
+   "ref": "pings#254",
+   "waiting_on": "#4589（owner bai3）进度停滞：最后进度 1797657096（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/4589.json",
+   "since": 1797657096,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/4589.json",
+   "progress_at": 1797657096,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 4627,
+   "owner": "bai1",
+   "ref": "pings#248",
+   "waiting_on": "pings#248 已合入但行 #4627 未 done",
+   "since": null,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref"
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 29.0
+  "elapsed_sec": 37.5
  },
  "error": null,
  "rest": {
-  "delta": 31,
-  "used_before": 484,
-  "used_after": 515,
-  "remaining_after": 4485,
-  "reset": 1797656755
+  "delta": 10,
+  "used_before": 2323,
+  "used_after": 2333,
+  "remaining_after": 2667,
+  "reset": 1797660364
  },
  "whole_skip": {
   "members": {
    "bai2": {
-    "count_24h": 4,
+    "count_24h": 3,
     "last_epoch": 1797596462,
     "last_gap_min": 29.6,
     "last_multiple": 2,

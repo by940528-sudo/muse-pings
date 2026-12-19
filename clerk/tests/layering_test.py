@@ -31,7 +31,7 @@ LAYER = {
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3, "metrics_phase0": 3,
-    "metrics_daily": 3, "stats_extract": 3, "shadow_diff": 3,
+    "metrics_daily": 3, "stats_extract": 3,
     "reconcile": 3,
     # 4 命令层：只解析与调度
     "team": 4, "doorbell": 4, "clerk": 4, "clerk_actions": 4,
@@ -233,9 +233,9 @@ class LayeringTest(unittest.TestCase):
         # ops#609 R1：REST 直调（urllib.request / api.github.com）
         # 只许传输层 team_transport 一处实现；其余登记模块上层
         # 只调登记接口。跨仓 CI 两脚本正本在 muse-ops、本仓副本
-        # 已删（ops#660），不在扫描集；Actions shell curl 例外
-        # （clerk-token-probe.yml/forwarder-template.yml）登记见
-        # muse-ops spec 分层清单问题 6。
+        # 已删（ops#660），不在扫描集；原 Actions shell curl 例外
+        # clerk-token-probe/forwarder-template 已按
+        # by940528-sudo/muse-ops#641 删除。
         files = ["team"] + [
             f for f in os.listdir(ROOT) if f.endswith(".py")]
         files += ["clerk/" + f for f in os.listdir(

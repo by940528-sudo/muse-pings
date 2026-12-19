@@ -9,7 +9,8 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
   预定任务模板见 `team-next-task.md`，门铃见 `doorbell.py`。
 - 测试：`python3 clerk/tests/<name>_test.py` 逐件跑，
   或 `python3 -m unittest discover -s clerk/tests -p '*_test.py'`；
-  机械门禁见 `gates/mech_gates.py`。
+  机械门禁见 `gates/mech_gates.py`；derive 独立正确性回放门
+  `clerk/tests/derive_replay_test.py`（用例集同目录 json）。
 - 跨仓 CI 复检：正本在 by940528-sudo/muse-ops
   `.github/scripts/cross-repo-ci-{lint,poll}.py`，本仓不留副本；
   以固定版本取正本后在本仓根干跑：

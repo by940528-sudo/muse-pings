@@ -221,7 +221,6 @@ OBLIGATION_ROUTES = {
                     "machine": True, "claim_ref_targets": (),
                     "count_targets": ()},
 }
-OBLIGATION_KINDS = tuple(OBLIGATION_ROUTES)
 
 
 def _obligation_target_type(ob):
@@ -310,14 +309,8 @@ REVIEW_MARK_CORES = frozenset({
 # 也不误合。kind 非空且非 review 时不算（kind 是状态机正本），
 # kind 为空的存量行靠首标记认，本判据须独立覆盖 is_review_row
 # 认不出的旧行，否则 derive 会把首审 approve 误派 merge-ready。
-REVIEW_TITLE_PREFIXES = tuple(f"[{c}]" for c in
-                              ("审", "审查", "审合", "一审", "首审", "二审",
-                               "第二审", "复审", "再审", "复核", "终审",
-                               "合入")) + ("审 ",)
 SECOND_REVIEW_CORES = frozenset({
     "复核", "二审", "第二审", "复审", "再审", "终审"})
-SECOND_REVIEW_MARKS = tuple(f"[{c}]" for c in
-                            ("复核", "二审", "第二审", "复审", "再审", "终审"))
 # 一审行判定正本（板行 2299）：同 ref 只许一张活一审行。复审/复核/
 # 二审/返工是审查链后继环节，与一审行同 ref 并存合法，不计入一审
 # 去重；审催行 kind=check 本就不算审查行。team add 写时拒重、team
@@ -325,8 +318,6 @@ SECOND_REVIEW_MARKS = tuple(f"[{c}]" for c in
 # 判据，不另立解析。非一审只认首标记核心词（同上归一，[复核/二审]
 # 等变体不再被误计一审挡新建）。
 NON_FIRST_REVIEW_CORES = SECOND_REVIEW_CORES | {"返工"}
-NON_FIRST_REVIEW_MARKS = tuple(f"[{c}]" for c in
-                               ("复审", "复核", "二审", "返工"))
 NON_FIRST_REVIEW_SRC_PREFIXES = ("xrepo-rereview-", "clerk-review-esc-")
 
 _LEADING_MARK_RE = re.compile(r"^\s*[\[【]\s*([^\]】]{1,24}?)\s*[\]】]")
@@ -1195,10 +1186,6 @@ def superseded_by_id(row):
     return int(v) if v.strip().isdigit() else None
 
 
-def is_superseded(row):
-    return superseded_by_id(row) is not None
-
-
 CHECK_TITLE_MARKERS = ("核关闭条件", "关闭条件核查", "验收")
 
 
@@ -1626,8 +1613,8 @@ def blocked_resolved(blocked_by, by_id, archived_ids=()):
 # 全队仓清单只在此登记一处：(仓全名, ref 短名, PR 目标分支)。
 # 文员跨仓对账范围（clerk/xrepos.XREPO_REPOS）、PR/单引用正则、
 # ref 规范化、简报路由行全部由此派生；新仓接入只改本表（外加
-# CLERK_GH_TOKEN 仓权限与 clerk-token-probe.yml 矩阵，矩阵与本表
-# 一致性由测试机械校验）。此前各处硬编码清单漏登 muse-math，
+# CLERK_GH_TOKEN 仓权限；逐仓权限探针在 team doctor 仓权限
+# 探针环、直接派生自本表，by940528-sudo/muse-ops#641）。此前各处硬编码清单漏登 muse-math，
 # 致数学 PR 合入不触发自动关单/催办、math ref 不可解析。
 
 # ---------- ref（唯一实现：make_ref / parse_ref / normalize_ref） ----------

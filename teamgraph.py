@@ -217,11 +217,6 @@ def chain_metrics(index, rid):
     }
 
 
-def all_chain_metrics(index):
-    """全图每行链指标 {id: metrics}（load/stuck 批量消费）。"""
-    return {rid: chain_metrics(index, rid) for rid in index["by_id"]}
-
-
 # ---------- 负载分解 ----------
 
 def load_breakdown(rows, who, stamp=None, now=0, ages=None):
@@ -749,7 +744,6 @@ def _held_only_findings(snap, now, xrepo):
                           "（by940528-sudo/muse-ops#571）"})
     findings.sort(key=lambda f: (f["since"] or 0, f["ref"]))
     return findings
-
 
 
 def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
