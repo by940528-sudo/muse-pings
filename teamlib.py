@@ -1193,7 +1193,7 @@ def is_check_row(row):
     review/work 等行标题引用「验收」等主题词是常态，无条件标题兜底会把
     整类审查行锁死在池里无人能认领）；旧行无 kind 时才走标题兜底——
     标题含核关闭条件／关闭条件核查／验收或以 [核] 开头。验收是专属
-    职责：此类行豁免改派与退 pool，超时改升级提醒（见 team.reap）。"""
+    职责：此类行豁免改派与退 pool，超时改升级提醒（见 reconciler 回收动作）。"""
     kind = ((row or {}).get("kind") or "").strip()
     if kind:
         return kind == "check"
@@ -1548,9 +1548,12 @@ def is_cancelled(row):
 
 
 def dependency_terminal(row):
-    """行作为 blocked_by 前置是否已终结（依赖解除判据单点， by940528-sudo/muse-ops#534 板行 3807 用户裁定：cancel 与 done
-    同列依赖解除）。done/archived/cancelled 任一即终结； 其余状态（ready/doing/review 等）未终结。所有依赖解除面
-    （blocked_resolved、呈现、claim 前 reap、巡查、派生）同走 本判据，不许各面自写 state=="done"。"""
+    """行作为 blocked_by 前置是否已终结（依赖解除判据单点，
+    by940528-sudo/muse-ops#534 板行 3807 用户裁定：cancel 与
+    done 同列依赖解除）。done/archived/cancelled 任一即终结；
+    其余状态（ready/doing/review 等）未终结。所有依赖解除面
+    （blocked_resolved、呈现、claim、巡查、派生）同走
+    本判据，不许各面自写 state=="done"。"""
     if not row:
         return False
     return row.get("state") in ("done", "archived") or is_cancelled(row)
@@ -1656,13 +1659,10 @@ def capability_degraded(capability):
     return "能力降级（" + "、".join(reasons) + "）" if reasons else ""
 
 
-# ---------- 租约推送续期 / stale-lease / degraded 判据唯一正本 ----------
+# ---------- 派单标记 / degraded 判据 ----------
 # by940528-sudo/muse-ops#309（设计 §2.3/§4.1/§5/§9 Phase 4 任务 3）：
-# 有效租约 = max(lease_until, 分支头时刻 + 1 小时)；租约过期且分支
-# 无新推送双条件齐才 stale。行声明分支但分支事实取不到记 unknown
-# 不误判（沉默不可判定）；/hold 与派单标记 6 小时内不判 stale；
-# bai0 ready 点名行豁免在 reap 呈现面，doing 租约照常判。
-LEASE_PUSH_RENEW_SEC = 3600
+# 租约判读单函数在 rules.lease.lease_verdict（ops#655 第16条）；
+# 本节只留派单标记读法与保护期常量（progress_stall 共用）。
 DISPATCH_PROTECT_SEC = 6 * 3600
 
 
@@ -1827,62 +1827,6 @@ def clear_progress_meta(meta):
         meta.pop(k, None)
     return meta
 
-
-def lease_verdict(row, now, branch_pushed_at=None, branch_fact_known=False):
-    """doing 行租约判读 -> {stale, unknown, effective_until, reason}。
-
-    branch_pushed_at 为分支头时刻 epoch（None＝分支不存在或未取到，
-    由 branch_fact_known 区分：True 且 None＝确知无此分支，按租约
-    本身判；False＝事实取不到，unknown 不判 stale）。无分支声明的
-    行只看 lease_until。lease_until 为 0/缺失不判 stale。"""
-    row = row or {}
-    lease = int(row.get("lease_until") or 0)
-    effective = lease
-    if branch_pushed_at:
-        effective = max(effective, int(branch_pushed_at)
-                        + LEASE_PUSH_RENEW_SEC)
-    out = {"stale": False, "unknown": False,
-           "effective_until": effective, "reason": ""}
-    if is_held(row):
-        out["reason"] = "/hold 暂停，不判 stale"
-        return out
-    dts = dispatched_ts(row)
-    if dts and now - dts < DISPATCH_PROTECT_SEC:
-        out["reason"] = "派单标记 6 小时内，子 agent 施工保行"
-        return out
-    if not lease or effective >= now:
-        if branch_pushed_at and lease < now <= effective:
-            out["reason"] = "分支推送续期中（推送+1 小时未到期）"
-        return out
-    if (row.get("branch") or "") and not branch_fact_known \
-            and not branch_pushed_at:
-        out["unknown"] = True
-        out["reason"] = "声明分支但分支推送事实取不到，unknown 不误判"
-        return out
-    out["stale"] = True
-    out["reason"] = "租约过期且分支无新推送（双条件）"
-    return out
-
-
-def stale_lease_auto_resolve(now, prefixes=(), environ=None,
-                             root=None):
-    """stale-lease 自动送回池判读 -> (enabled, source)，三面
-    （clerk 执行面/team 成员面/world 报表面）统一。定版默认开
-    （by940528-sudo/muse-ops#638：仓内文件开关与影子满一周门
-    已删；env <prefix>_STALE_LEASE_AUTO 紧急 override 面 D8
-    查证无人在用，已按 by940528-sudo/muse-ops#645 删除）。
-    source 机读留痕（default-on），报表面 auto_enabled 必须带
-    source，防误读。now/prefixes/environ/root 参数保留调用
-    形状兼容，不再读。"""
-    return True, "default-on"
-
-
-def stale_lease_auto_from_env(prefix, now, environ=None, root=None):
-    """单执行面判读（team 成员面 prefix=TEAM、clerk 执行面
-    prefix=CLERK）：定版默认开。判据唯一实现
-    stale_lease_auto_resolve。"""
-    return stale_lease_auto_resolve(
-        now, prefixes=(prefix,), environ=environ, root=root)[0]
 
 def heartbeat_stale_sec(member, hb=None):
     """心跳过期时限（板行 3384 裁定）：只按身份常量——bai0 恒
@@ -2126,7 +2070,7 @@ def stamp_ttl_sec(meta, t, member):
     """戳过期时限（秒，板行 3384 裁定）：只按身份常量——bai0
     恒 45 分钟一轮为 2×T1，其余恒 15 分钟一轮回到 T1=1 小时
     （漏两轮仍在窗内）；不读 √t 用量与旧戳 next_interval_min。
-    一切戳新鲜判读（reap 改派／候选人新鲜关／视图）共用本函数，
+    一切戳新鲜判读（回收改派／候选人新鲜关／视图）共用本函数，
     调用方有代号时传 member。meta/t 参数保留兼容旧调用形状。"""
     if member in AUTO_ASSIGN_EXCLUDED:
         return 2 * T1_SEC
@@ -2484,7 +2428,7 @@ def presence_line(rows, stamps, me, now):
     """team next 头部一行（ops#84 A）：全员戳龄＋他人 ready/blocked 计数。
     纯呈现、零新行：替代周期人工扫的信息面，异常行进池由认领者处置。
     stamps 为 {代号: epoch}；ready＝state ready 且无未解 blocked_by
-    （前置全终结含 cancel 算已解，ops#534 板行 3807，与 reap 清
+    （前置全终结含 cancel 算已解，ops#534 板行 3807，与回收清
     门控同口径），blocked＝有未解 blocked_by 且未 done；他人不含
     本人与 pool（池行另段呈现）。"""
     ages = "／".join(

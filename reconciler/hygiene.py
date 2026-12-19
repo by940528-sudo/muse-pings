@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""reconciler 租约/清理类（ops#653 ③）：老化/静默/归档/租约过期/转交清理，电平触发全量对账。"""
+"""reconciler 租约/清理类（ops#653 ③、ops#655 第16条）：老化/静默/归档/板行回收（reconcile_reap 唯一执行动作）/转交清理，电平触发全量对账。"""
 
 import json
 import os
@@ -12,6 +12,7 @@ import teamlib  # noqa: E402
 from rules.predicates import (  # noqa: E402 判据单点
     jst, _members, _epoch, parse_ask_row, SCAN_CYCLE_SEC, _silence_ask_row, _silence_esc_row, SILENCE_REF, _silence_threshold, TRANSFER_DIR, TRANSFER_TTL_SEC, TRANSFER_KEEP, parse_transfer_name,
 )
+from rules.lease import lease_verdict  # noqa: E402 租约判读单函数
 from .common import (  # noqa: E402
     needs_human, noop,
 )
@@ -175,59 +176,345 @@ def reconcile_archive(rows, now):
             for r in teamlib.archive_candidates(rows)]
 
 
-def reconcile_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
-    """doing 租约判读回收（by940528-sudo/muse-ops#309，判据正本
-    teamlib.lease_verdict）：分支推送续期中不回收；双条件 stale
-    送回 pool（meta returned_from/stale_lease 留痕）；分支事实
-    unknown 只回 ready owner 不变、不送池。stale_auto 缺省读
-    判读 teamlib.stale_lease_auto_resolve（定版默认开）。"""
-    if stale_auto is None:
-        stale_auto = teamlib.stale_lease_auto_from_env("CLERK", now)
-    branch_pushed = branch_pushed or {}
-    out = []
+def _stamp_epoch(stamps, who):
+    st = (stamps or {}).get(who)
+    if isinstance(st, dict):
+        return st.get("epoch")
+    return st
+
+
+def _stamp_stale(stamps, who, t):
+    epoch = _stamp_epoch(stamps, who)
+    return epoch is None or (t - epoch) > teamlib.stamp_ttl_sec(
+        None, t, member=who)
+
+
+def _pick_new_owner(rows, stamps, exclude, t):
+    """存活戳新鲜者中选最闲的；并列看戳更新鲜、再按代号序。
+    全员过期返回 None（原 team.pick_new_owner，ops#655 迁入）。"""
+    cands = [c for c in (stamps or {})
+             if c not in (exclude, "pool")
+             and _stamp_epoch(stamps, c) is not None
+             and not _stamp_stale(stamps, c, t)]
+    if not cands:
+        return None
+    cands.sort(key=lambda c: (teamlib.load_count(rows, c),
+                              t - _stamp_epoch(stamps, c), c))
+    return cands[0]
+
+
+def _reap_terminate_unblock(ctx):
+    rows, t, T1 = ctx["rows"], ctx["t"], ctx["T1"]
+    emit, chain_active = ctx["emit"], ctx["chain_active"]
+    guard_nudge, stamps = ctx["guard_nudge"], ctx["stamps"]
+    by_id, archived_ids = ctx["by_id"], ctx["archived_ids"]
     for r in rows:
-        if r["state"] != "doing":
+        by = teamlib.superseded_by_id(r)
+        if by is not None and r["state"] != "done":
+            emit("superseded-terminate", r,
+                 f"行 #{r['id']} 已被 #{by} 取代 → 终结（done，"
+                 f"gen {r['gen']}→{r['gen'] + 1}），不再催办／回弹",
+                 state="done", lease_until=0, holder="",
+                 gen=r["gen"] + 1)
+    for r in rows:
+        if teamlib.blocked_resolved(r["blocked_by"], by_id,
+                                     archived_ids):
+            meta_r = teamlib.parse_meta(r.get("meta") or "")
+            if r["state"] != "done":
+                meta_r["unblocked_at"] = str(t)
+            emit("reap-unblock", r,
+                 f"行 #{r['id']} 阻塞解除 → ready",
+                 blocked_by=[], meta=teamlib.fmt_meta(meta_r))
+
+
+def _reap_ready_doing(ctx):
+    rows, t, T1 = ctx["rows"], ctx["t"], ctx["T1"]
+    emit, chain_active = ctx["emit"], ctx["chain_active"]
+    guard_nudge, stamps = ctx["guard_nudge"], ctx["stamps"]
+    branch_pushed = ctx["branch_pushed"]
+    skipped = 0
+    for r in rows:
+        if teamlib.is_held(r):
             continue
-        # /hold 暂停、租约未到期、派单保护、推送续期一律由
-        # teamlib.lease_verdict 单点判读（ops#611 R3：删动作侧
-        # held/lease 预筛复判，预筛与判据等价但两处维护必漂移；
-        # 分支事实是 dict 查表无 IO 成本，不需预筛省调用）。
-        branch = r.get("branch") or ""
-        pushed = branch_pushed.get(branch) if branch else None
-        verdict = teamlib.lease_verdict(
-            r, now, branch_pushed_at=pushed,
-            branch_fact_known=bool(pushed))
-        if not verdict["stale"] and not verdict["unknown"]:
-            continue  # 推送续期/派单保护：零写保行
-        meta = teamlib.parse_meta(r.get("meta") or "")
-        meta.pop("dispatched", None)
-        gen = int(r["gen"] or 0) + 1
-        if verdict["stale"] and stale_auto:
-            meta.update({"returned_from": r["owner"],
-                         "returned_at": str(now),
-                         "stale_lease": "returned"})
-            out.append({"kind": "stale-lease-return",
-                        "text": f"行 #{r['id']} stale-lease（租约过期且分支无新推送）→ 送回 pool（原 owner {r['owner']}，gen {r['gen']}→{gen}，meta returned_from 留痕）",
-                        "writes": 1, "draft": None,
-                        "update": {"id": r["id"],
-                                   "set": {"owner": "pool",
-                                           "state": "ready",
-                                           "lease_until": 0,
-                                           "holder": "", "gen": gen,
-                                           "meta": teamlib.fmt_meta(meta)}}})
-        else:
-            why = ("自动送池被注入判读关闭"
-                   if verdict["stale"]
-                   else "分支事实 unknown 不送池")
-            out.append({"kind": "lease-expired",
-                        "text": f"行 #{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{gen}；{why}）",
-                        "writes": 1, "draft": None,
-                        "update": {"id": r["id"],
-                                   "set": {"state": "ready",
-                                           "lease_until": 0,
-                                           "holder": "", "gen": gen,
-                                           "meta": teamlib.fmt_meta(meta)}}})
-    return out
+        if (r["state"] == "ready" and not r["blocked_by"]
+                and r["owner"] not in ("pool", "bai0")
+                and not teamlib.is_check_row(r)):
+            if (t - r["updated"]) > T1:
+                if _stamp_epoch(stamps, r["owner"]) is None:
+                    skipped += 1
+                elif _stamp_stale(stamps, r["owner"], t):
+                    if chain_active(r["owner"], r["ref"], r["id"]):
+                        guard_nudge(
+                            r, f"ready 超 T1 且 {r['owner']} 戳过期，"
+                            f"但同 ref（{r['ref']}）自派链在推进")
+                        continue
+                    new = _pick_new_owner(rows, stamps,
+                                          r["owner"], t)
+                    if new:
+                        emit("reap-reassign", r,
+                             f"行 #{r['id']} ready 超 T1 且 "
+                             f"{r['owner']} 戳过期 → 改派 {new}"
+                             f"（gen {r['gen']}→{r['gen'] + 1}）",
+                             owner=new, gen=r["gen"] + 1,
+                             holder="")
+        elif r["state"] == "doing" and r["lease_until"] \
+                and r["lease_until"] < t:
+            if _stamp_epoch(stamps, r["owner"]) is None:
+                if r["owner"] != "pool":
+                    skipped += 1
+                continue
+            branch = r.get("branch") or ""
+            pushed = branch_pushed.get(branch) if branch else None
+            verdict = lease_verdict(
+                r, t, branch_pushed_at=pushed,
+                branch_fact_known=branch in branch_pushed)
+            if not verdict["stale"] and not verdict["unknown"]:
+                continue
+            meta = teamlib.parse_meta(r.get("meta") or "")
+            meta.pop("dispatched", None)
+            teamlib.clear_progress_meta(meta)
+            if verdict["stale"]:
+                meta.update({"returned_from": r["owner"],
+                             "returned_at": str(t),
+                             "stale_lease": "returned"})
+                emit("stale-lease-return", r,
+                     f"行 #{r['id']} stale-lease（租约过期且分支"
+                     f"无新推送）→ 送回 pool（原 owner "
+                     f"{r['owner']}，gen {r['gen']}→{r['gen'] + 1}，"
+                     "meta returned_from 留痕）",
+                     owner="pool", state="ready", lease_until=0,
+                     holder="", gen=r["gen"] + 1,
+                     meta=teamlib.fmt_meta(meta))
+            else:
+                emit("lease-expired", r,
+                     f"行 #{r['id']} doing 租约过期 → ready"
+                     f"（owner {r['owner']} 不变，gen "
+                     f"{r['gen']}→{r['gen'] + 1}；分支事实 "
+                     "unknown 不送池）",
+                     state="ready", lease_until=0, holder="",
+                     gen=r["gen"] + 1,
+                     meta=teamlib.fmt_meta(meta))
+    return skipped
+
+
+def _reap_decide(ctx):
+    rows, t, T1 = ctx["rows"], ctx["t"], ctx["T1"]
+    emit, chain_active = ctx["emit"], ctx["chain_active"]
+    guard_nudge, stamps = ctx["guard_nudge"], ctx["stamps"]
+    contract_deciders = ctx["contract_deciders"]
+    contract_error_repos = ctx["contract_error_repos"]
+    for r in rows:
+        if (r.get("kind") != "decide" or r["state"] != "ready"
+                or r["owner"] != "pool" or not r.get("due")
+                or int(r["due"]) > t):
+            continue
+        meta_r = teamlib.parse_meta(r.get("meta") or "")
+        if meta_r.get("defaulted") == "1":
+            continue
+        default = meta_r.get("default", "")
+        _decider = teamlib.row_decider(r)
+        _contract_err = None
+        _materialized = False
+        if not _decider:
+            norm = teamlib.normalize_ref(r.get("ref") or "")
+            tgt = teamlib.ref_target(r.get("ref"))
+            if tgt is not None:
+                repo = tgt[0]
+                if contract_deciders is None \
+                        or repo in contract_error_repos:
+                    _contract_err = (
+                        f"合同 decider 核查失败（{norm} "
+                        "文员快照面缺失）")
+                else:
+                    _decider = contract_deciders.get(norm, "")
+            if _decider:
+                _materialized = meta_r.get("decider") != _decider
+                meta_r["decider"] = _decider
+                meta_r["no_default"] = "1"
+        if (default and meta_r.get("no_default") != "1"
+                and not _decider and not _contract_err):
+            meta_r["defaulted"] = "1"
+            meta_r["defaulted_at"] = str(t)
+            meta_r["default_actor"] = "tool"
+            emit("decide-default-row", r,
+                 f"行 #{r['id']} decide 到期无人认领 -> 默认裁定"
+                 f"机械生效「{default}」（done，gen "
+                 f"{r['gen']}→{r['gen'] + 1}，meta defaulted 留痕）",
+                 state="done", lease_until=0, holder="",
+                 gen=r["gen"] + 1, meta=teamlib.fmt_meta(meta_r),
+                 keep_updated=True)
+        elif meta_r.get("due_alerted") != "1" or _materialized:
+            meta_r["due_alerted"] = "1"
+            why = (f"decider={_decider} 专属裁定不走默认"
+                   if _decider else
+                   f"{_contract_err}，不凭缺失翻转默认"
+                   if _contract_err else
+                   "声明 --no-default（bai0 专属/无先例首例）"
+                   if meta_r.get("no_default") == "1"
+                   else "未带默认裁定")
+            emit("decide-due-alert", r,
+                 f"⚠ decide 行 #{r['id']} 已到期且{why} -> "
+                 "不走默认，"
+                 + (f"等 decider {_decider} 本人认领裁决"
+                    if _decider else "行留池等非当事人认领裁决"),
+                 meta=teamlib.fmt_meta(meta_r),
+                 keep_updated=True)
+
+
+def _reap_sla(ctx):
+    rows, t, T1 = ctx["rows"], ctx["t"], ctx["T1"]
+    emit, chain_active = ctx["emit"], ctx["chain_active"]
+    guard_nudge, stamps = ctx["guard_nudge"], ctx["stamps"]
+    for r in rows:
+        if (r["state"] != "ready" or r["blocked_by"]
+                or r["owner"] == "pool"
+                or not teamlib.is_check_row(r)
+                or teamlib.is_held(r)):
+            continue
+        if (t - r["updated"]) <= 2 * T1:
+            continue
+        meta_r = teamlib.parse_meta(r.get("meta", ""))
+        esc = meta_r.get("check_escalated", "")
+        if esc.isdigit() and (t - int(esc)) < 2 * T1:
+            continue
+        meta_r["check_escalated"] = str(t)
+        meta_r.pop("sla_nudged", None)
+        emit("check-escalate", r,
+             f"⚠ 验收行 #{r['id']} 超时未办（owner {r['owner']}，"
+             f"已等 {max(0, (t - r['updated']) // 60)} 分钟）→ "
+             "升级提醒：验收是专属职责，不退 pool，请 "
+             f"{r['owner']} 处置或交棒",
+             meta=teamlib.fmt_meta(meta_r), keep_updated=True)
+    for r in rows:
+        if (r["state"] != "ready" or r["blocked_by"]
+                or r["owner"] in ("pool", "bai0")
+                or teamlib.is_held(r)):
+            continue
+        if teamlib.is_check_row(r):
+            continue
+        if _stamp_epoch(stamps, r["owner"]) is None \
+                or _stamp_stale(stamps, r["owner"], t):
+            continue
+        meta_r = teamlib.parse_meta(r.get("meta", ""))
+        nudged = meta_r.get("sla_nudged", "")
+        if nudged.isdigit() and (t - int(nudged)) >= 2 * T1:
+            if chain_active(r["owner"], r["ref"], r["id"]):
+                meta_r["sla_nudged"] = str(t)
+                emit("sla-nudge", r,
+                     f"行 #{r['id']} ready 超 SLA 且 nudge 后 "
+                     f"2×T1 无动作，但同 ref（{r['ref']}）自派链"
+                     "在推进 → 只 nudge 不退 pool（ops#203）",
+                     meta=teamlib.fmt_meta(meta_r))
+                continue
+            meta_r.pop("sla_nudged", None)
+            emit("sla-return-pool", r,
+                 f"行 #{r['id']} ready 超 SLA 且 nudge 后 2×T1 "
+                 f"无动作 → 退回 pool（gen {r['gen']}→"
+                 f"{r['gen'] + 1}）",
+                 owner="pool", gen=r["gen"] + 1, holder="",
+                 meta=teamlib.fmt_meta(meta_r))
+        elif not nudged and (t - r["updated"]) > 2 * T1:
+            meta_r["sla_nudged"] = str(t)
+            emit("sla-nudge", r,
+                 f"行 #{r['id']} ready 超 SLA（行龄 >2×T1，"
+                 f"owner {r['owner']} 戳新鲜未接）→ 已 nudge，"
+                 "再 2×T1 无动作退 pool",
+                 meta=teamlib.fmt_meta(meta_r))
+
+def reconcile_reap(rows, now, stamps=None, branch_pushed=None,
+                   archived_ids=(), contract_deciders=None,
+                   contract_error_repos=()):
+    """板行回收唯一执行动作（by940528-sudo/muse-ops#655 终稿
+    第 16 条）：原成员机 team.reap 全部职责迁 Actions 扫描，
+    成员机不再跑回收。判读单函数 rules.lease.lease_verdict；
+    本函数只规划 update 动作（电平触发、幂等：回收后行状态
+    已变，下轮同判读零动作），执行与 CAS fencing 在
+    reconciler.apply（update.expect 核 gen/owner/state，
+    并发已换手即跳过不 clobber）。
+
+    规则（沿用原 reap 口径逐条）：
+    0) 未终结 superseded_by 行终结兜底；blocked_by 全解清空
+       并落 unblocked_at（自由文本门控永不自动解除）。
+    1) ready 超 T1 未动且 owner 戳过期 -> 改派新鲜最闲者
+       gen+1；同 ref 自派链推进中只 nudge 不改派（ops#203
+       ②；①二次读戳护栏的事故形态是成员快照旧于 stamps
+       分支，Actions 面 stamps 与板面同轮取数、stamps 经
+       fetch 现读，不再另设二次读）。owner=bai0 ready 点名
+       行、验收行豁免改派；owner 无戳条目（未迁移）永不
+       回收、只计跳过数出声。
+    2) doing 租约判读（lease_verdict）：推送续期/派单保护
+       零写保行；双条件 stale 送回 pool＋returned_from
+       留痕（定版默认开，无开关面）；分支事实 unknown 只
+       回 ready owner 不变。/hold 行不回收。
+    3) decide 池行到期默认机械生效/专属不走默认只标
+       due_alerted（合同 decider 回退走文员快照面
+       contract_deciders，快照缺失仓 fail-safe 不翻转）。
+    4) ready SLA：验收行超时升级提醒不退 pool；普通行
+       nudge 后再满 2×T1 退 pool（链推进中只续 nudge）。
+    stamps 为 {代号: epoch} 或 {代号: {epoch,...}}；
+    branch_pushed 为 {分支: 头时刻}（值 None＝确知无此分支，
+    不在面内记 unknown）。
+    """
+    t = now
+    T1 = teamlib.T1_SEC
+    rows = [dict(r) for r in rows]
+    by_id = {r["id"]: r for r in rows}
+    branch_pushed = branch_pushed or {}
+    actions = []
+
+    def emit(kind, r, text, keep_updated=False, **changes):
+        expect = {"gen": r["gen"], "owner": r["owner"],
+                  "state": r["state"]}
+        for k, v in changes.items():
+            r[k] = v
+        if not keep_updated:
+            r["updated"] = t
+        upd = {"id": r["id"], "expect": expect,
+               "set": dict(changes)}
+        if keep_updated:
+            upd["keep_updated"] = True
+        actions.append({"kind": kind, "text": text, "writes": 1,
+                        "draft": None, "update": upd})
+
+    def chain_active(owner, ref, self_id):
+        if not ref:
+            return False
+        for r2 in rows:
+            if (r2["id"] == self_id or r2["owner"] != owner
+                    or r2["ref"] != ref):
+                continue
+            if r2["state"] == "doing":
+                return True
+            if r2["state"] == "done" and (t - r2["updated"]) <= T1:
+                return True
+        return False
+
+    def guard_nudge(r, why):
+        meta_r = teamlib.parse_meta(r.get("meta", ""))
+        nudged = meta_r.get("sla_nudged", "")
+        if nudged.isdigit() and (t - int(nudged)) < T1:
+            return
+        meta_r["sla_nudged"] = str(t)
+        emit("reap-nudge", r,
+             f"行 #{r['id']} {why} → 只 nudge 不改派（ops#203）",
+             meta=teamlib.fmt_meta(meta_r))
+
+    ctx = {"rows": rows, "by_id": by_id, "t": t, "T1": T1,
+           "emit": emit, "chain_active": chain_active,
+           "guard_nudge": guard_nudge, "stamps": stamps,
+           "branch_pushed": branch_pushed,
+           "archived_ids": archived_ids,
+           "contract_deciders": contract_deciders,
+           "contract_error_repos": contract_error_repos}
+    _reap_terminate_unblock(ctx)
+    skipped = _reap_ready_doing(ctx)
+    _reap_decide(ctx)
+    _reap_sla(ctx)
+    if skipped:
+        actions.append(noop(
+            f"跳过未迁移 owner 行 {skipped}"
+            "（原主从未落戳，回收护栏不碰）"))
+    return actions
 
 
 def reconcile_transfer_cleanup(files, now):

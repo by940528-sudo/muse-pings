@@ -23,14 +23,14 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
     4698）：长阻塞单的静默是预期等待，解除阻塞/认领/派工/进度
     之后单据 updated_at 仍停在阻塞前，只看单据时刻会在刚解除、
     刚认领时误报久未更新。只认机器落痕的实质活动时刻——
-    meta unblocked_at（reap 自动解除/gate 撤空门控时落）、doing
+    meta unblocked_at（回收自动解除/gate 撤空门控时落）、doing
     行的 claimed_at/dispatched/progress_at；明确不认行 updated、
     lease_until 与 note 类刷新（任意触碰都能刷，认了会掩盖真
     静默）。ready 行不认 claimed_at/dispatched/progress_at：
     那是上一手残留，现行未认领状态下不构成活动。blocked_by
-    尚在但前置已全终结（reap 未及清板）时，解除时刻取最晚
+    尚在但前置已全终结（回收未及清板）时，解除时刻取最晚
     前置终结行的 updated 近似；前置被取代（链式解除）或已
-    归档时时刻不可靠，不取、等 reap 落 unblocked_at。"""
+    归档时时刻不可靠，不取、等回收落 unblocked_at。"""
     row = row or {}
     meta = teamlib.parse_meta(row.get("meta") or "")
     cands = [_meta_epoch(meta, "unblocked_at")]
@@ -52,7 +52,7 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
     return max(cands)
 
 def stamp_unblocked(row, t):
-    """reap 自动解除阻塞时落 meta unblocked_at（done 行不落）。
+    """回收自动解除阻塞时落 meta unblocked_at（done 行不落）。
 
     stale_entity 静默起算认此机读时刻，不认 updated（note/lease
     刷新同刷 updated，认了会掩盖真静默）。"""
@@ -63,7 +63,7 @@ def stamp_unblocked(row, t):
 
 
 def gate_unblocked(meta, was_blocked, blocked, t):
-    """gate 撤空门控即解除、落 unblocked_at（同 reap 自动解除）；
+    """gate 撤空门控即解除、落 unblocked_at（同回收自动解除）；
     gate 后仍有门控则清旧值，防旧解除时刻在下一段阻塞里冒充活动。"""
     if was_blocked and not blocked:
         meta["unblocked_at"] = str(t)

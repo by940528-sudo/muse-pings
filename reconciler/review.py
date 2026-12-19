@@ -307,7 +307,7 @@ def reconcile_decide_default(ev, rows, now, stamps=None):
     默认生效记录评论（标记幂等，记录体正本 derive.
     decide_default_body）。decider=bai0|user 不走默认（专属
     清单/无先例首例，derive 已分流 relay）；有活决断行接管时
-    默认归板行载体（team reap meta 留痕），文员不重复执行；
+    默认归板行载体（回收动作 meta 留痕），文员不重复执行；
     已有 done 决断行＝已裁，不执行。评论面读不到不判（误执
     行防护，同关单单函数口径）。"""
     snap = ev.get("xrepo") or {}

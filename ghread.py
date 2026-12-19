@@ -357,22 +357,6 @@ def linked_issue_numbers(body):
     return _ghsource().linked_issue_numbers(body)
 
 
-# ---------- 带时刻事实的时刻解析（branch_pushed_at 用） ----------
-
-from datetime import datetime as _datetime, timezone as _timezone
-
-
-def _iso_epoch(s):
-    """GitHub ISO8601（...Z）-> epoch；坏值返回 None。"""
-    if not s:
-        return None
-    try:
-        return int(_datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
-                   .replace(tzinfo=_timezone.utc).timestamp())
-    except (ValueError, TypeError):
-        return None
-
-
 def xrepo_snapshot(api, now=None):
     """全仓跨仓快照（xrepos.XRepoSource 唯一实现，只转调；形状与
     文员对账快照完全一致：{仓名: {open_prs, merged_prs,
@@ -388,43 +372,3 @@ def xrepo_open_snapshot(api, deadline=None, progress=None):
     xrepos = _load("xrepos_mod_ghread", os.path.join("clerk", "xrepos.py"))
     return xrepos.XRepoSource(api).build_open_snapshot(
         deadline=deadline, progress=progress)
-
-
-def branch_pushed_at(api, branch, ref=""):
-    """分支头推送时刻 -> (epoch|None, known)。按 ref 仓 ->
-    muse-pings -> muse-ops 顺序查（行 branch 列不带仓名），同名
-    跨仓取最新推送（保守续期）；全仓 404＝确知无此分支
-    (None, True)，任一仓读失败且无命中＝unknown (None, False)，
-    调用方据此不误判 stale（by940528-sudo/muse-ops#309）。"""
-    from urllib.parse import quote
-    repos = []
-    tgt = ref_target(ref) if ref else None
-    if tgt:
-        repos.append(tgt[0])
-    for name in ("muse-pings", "muse-ops"):
-        full = "by940528-sudo/" + name
-        if full not in repos:
-            repos.append(full)
-    hits, saw_error = [], False
-    for repo in repos:
-        try:
-            status, data = api(
-                "GET", repo, "branches/" + quote(branch, safe=""))
-        except Exception:
-            saw_error = True
-            continue
-        if status == 200 and isinstance(data, dict):
-            commit = (data.get("commit") or {}).get("commit") or {}
-            ts = (_iso_epoch((commit.get("committer") or {}).get("date"))
-                  or _iso_epoch((commit.get("author") or {}).get("date")))
-            if ts is not None:
-                hits.append(ts)
-            else:
-                saw_error = True
-        elif status == 404:
-            continue
-        else:
-            saw_error = True
-    if hits:
-        return max(hits), True
-    return None, not saw_error
