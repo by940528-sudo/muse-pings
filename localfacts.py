@@ -139,7 +139,7 @@ class LocalFacts:
         self.branches = facts.get("branches") or []
 
     def _missing(self, repo, num):
-        """实体不在 world facts 的 404（ops#683）：message 带
+        """实体不在 world facts 的 404：message 带
         generated_at 与缺失 ref，与「实体存在但非 PR」的普通
         Not Found 可区分，gh.entity 据此 fail-closed 带原因。"""
         return 404, {"message":

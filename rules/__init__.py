@@ -2,6 +2,6 @@
 
 现行类别：close（关单）、lease（租约判读）、reviewhold（挂起
 续审）、predicates/scans（文员判据）、policy（全部阈值单点，
-ops#661）、registry（规则注册表：id/参数/来源/说明，出处只
+）、registry（规则注册表：id/参数/来源/说明，出处只
 写表里）。其余类别随所属大件同批迁入，不预建空壳。
 """

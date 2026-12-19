@@ -21,8 +21,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 import teamlib  # noqa: E402 判据层同层单点（meta/hold/派单标记读法）
-from rules import policy  # noqa: E402 阈值单点（ops#661）
-from rules.policy import LEASE_PUSH_RENEW_SEC  # noqa: E402 阈值单点（ops#661）
+from rules import policy # noqa: E402 阈值单点
+from rules.policy import LEASE_PUSH_RENEW_SEC # noqa: E402 阈值单点
 
 
 

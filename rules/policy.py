@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """rules.policy — 全部判据阈值单点（工具重构二轮终稿第 7 条，
-ops#661）。
+）。
 
 阈值只在此定义：改阈值只改本文件，判据函数（teamlib/derive/
 rules 各类别）与呈现（render）一律引用本模块常量，不另写死
@@ -9,7 +9,7 @@ rules 各类别）与呈现（render）一律引用本模块常量，不另写�
 
 # 成员存活/回收阈值：非 bai0 恒 15 分钟一轮，戳龄超 1 小时判
 # 静默（漏两轮仍在窗内）；bai0 恒 45 分钟放宽 2 小时，见
-# teamlib.stamp_ttl_sec（板行 3384 裁定）。
+# teamlib.stamp_ttl_sec（裁定）。
 T1_SEC = 60 * 60
 
 # 定时扫描周期；/ask 两轮无应答 = 已问行龄 >= 2 个周期。
@@ -18,7 +18,7 @@ SCAN_CYCLE_SEC = 30 * 60
 # 配额周期（天）。
 QUOTA_PERIOD_DAYS = 7
 
-# 静默检出阈值单一正本（ops#615 R7 收口，1.5 小时）：行级
+# 静默检出阈值单一正本（R7 收口，1.5 小时）：行级
 # stale_unblocked、单/PR 级 stale_entity、held_only_issue、
 # hold 豁免上限、巡查再触发冷却全部引用本值；显示文案走
 # teamlib.stale_threshold_label，不另写死小时数。
@@ -31,13 +31,13 @@ STALE_ENTITY_SEC = STALE_THRESHOLD_SEC
 # 派单标记保护期：子 agent 长施工靠标记保行不被租约回收。
 DISPATCH_PROTECT_SEC = 6 * 3600
 
-# 进度停滞阈值（ops#594）：两个轮次（30 分钟）无进度即报停滞。
+# 进度停滞阈值：两个轮次（30 分钟）无进度即报停滞。
 PROGRESS_STALL_SEC = 30 * 60
 
 # 二级限流信号新鲜窗：超龄信号不再作二级限流证据。
 RATE_SIGNAL_FRESH_SEC = 600
 
-# 「你在卡别人」超 1 小时标（ops#261 Phase 0，与 T1 同值）。
+# 「你在卡别人」超 1 小时标（Phase 0，与 T1 同值）。
 BLOCKING_WARN_SEC = 3600
 
 # 转达攒页送达超时：认领后 2 小时未送达自动回 pool。

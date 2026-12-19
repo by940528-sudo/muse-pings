@@ -16,7 +16,7 @@ sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
 from schema import has_command  # noqa: E402
-from rules import policy  # noqa: E402 阈值单点（ops#661）
+from rules import policy # noqa: E402 阈值单点
 from rules.command import (  # noqa: E402 共用 guard 单点
     command_from_comment, guard_command,
 )

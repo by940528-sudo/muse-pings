@@ -15,7 +15,7 @@ sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
 import gh  # noqa: E402
-from rules.policy import ORIGIN_CHECK_GRACE_SEC  # noqa: E402 阈值单点（ops#661）
+from rules.policy import ORIGIN_CHECK_GRACE_SEC # noqa: E402 阈值单点
 from schema import (  # noqa: E402
     _INLINE_CODE_RE, clean_body, find_command, parse_signer,
 )

@@ -193,7 +193,7 @@ def _candidate_ids(entry, cand_key, legacy_key):
 
 def _resolve_identity_entry(entry, by_key, cand_key, legacy_key, rows, pr_ref,
                             label, tail, degraded, pr_label):
-    """assemble 板行候选反查（板行 4725）：判据单点 schema.resolve_board_candidates
+    """assemble 板行候选反查：判据单点 schema.resolve_board_candidates
     （署名语境或本 PR 审查行，引用行跳过）。认出写 by 并清线索；合格候选查不到保留
     线索下轮重试＋degraded；只有引用行则身份未知 degraded 后清线索（不误认 owner）。"""
     cands = entry.get(cand_key)

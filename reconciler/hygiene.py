@@ -9,7 +9,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
-from rules import policy  # noqa: E402 阈值单点（ops#661）
+from rules import policy # noqa: E402 阈值单点
 from rules.predicates import (  # noqa: E402 判据单点
     jst, _members, _epoch, parse_ask_row, _silence_ask_row, _silence_esc_row, SILENCE_REF, _silence_threshold, TRANSFER_DIR, TRANSFER_KEEP, parse_transfer_name,
 )

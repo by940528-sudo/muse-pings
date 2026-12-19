@@ -222,9 +222,9 @@ def pr_review_facts_detail(api, ref, board_rows=None):
     verdicts/url），供 derive.review_obligation_dissolved 同判据
     复核。身份识别同 facts 口径（首署名 -> Agent 行 -> 板行号
     反查 owner -> 未知，禁回退 login）；board_rows 须为
-    schema.identity_rows(活板, 归档行) 并集（板行 4682：
+    schema.identity_rows(活板, 归档行) 并集（：
     verdict/返工回执/推头者同口径，审查行归档后仍反查得到）。
-    任一步读不到返回 (None, error)（ops#683：error 带底层
+    任一步读不到返回 (None, error)（：error 带底层
     原因——异常类型/原文截断、HTTP 状态与 message、缺失字段，
     调用方拒绝文案原样带出，fail-closed 口径不变：仍拒绝、
     不落行、不凭缺失放行；成功 error 为空串）。
@@ -234,7 +234,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
     失败区分：非 PR 无推头者、不硬拒认领。例外：404 message
     明示实体不在 world facts（localfacts 缺实体标记，含
     generated_at）时不是「已证非 PR」而是事实缺失，返回
-    (None, error) 让 claim fail-closed 并带原因（ops#683
+    (None, error) 让 claim fail-closed 并带原因（
     验收：PR 不在 facts 与真非 PR 可区分）。"""
     tgt = ref_target(ref)
     if tgt is None:
@@ -260,7 +260,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
         _pr_comment_signals(api, repo, num, ref, board_rows)
     if _err:
         return None, _err
-    # 头提交恒读（板行 3462）：推头者身份（提交信息署名， facts 同口径）进复核适格判读，解冲突推头者与作者 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
+    # 头提交恒读：推头者身份（提交信息署名， facts 同口径）进复核适格判读，解冲突推头者与作者 不同人时 claim 现查硬拦，不靠快照/标题。读不到返回
     # None（调用方拒绝认领稍后重试，不凭缺失放行）。
     try:
         status, cd = api("GET", repo, f"commits/{head_sha}")
@@ -314,7 +314,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
 
 
 def _pr_changed_files(api, repo, num):
-    """改动文件清单（板行 3555 大件判据）：取不到记 None
+    """改动文件清单（大件判据）：取不到记 None
     交 verdict_chain 判 unknown 拒绝合入，不拖垮 claim。"""
     changed_files, page = [], 1
     while True:
@@ -339,7 +339,7 @@ def _pr_changed_files(api, repo, num):
 
 def pr_review_facts(api, ref, board_rows=None):
     """pr_review_facts_detail 只丢 error 的兼容面（同
-    ref_status/ref_status_detail 先例 ops#666）；拒绝文案须带
+    ref_status/ref_status_detail 先例）；拒绝文案须带
     底层原因的调用方（claim/merge/ready）直调 detail 版。"""
     return pr_review_facts_detail(api, ref, board_rows=board_rows)[0]
 
