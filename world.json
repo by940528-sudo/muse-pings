@@ -101,25 +101,6 @@
    "title": "薄壳试点(低频样本bai9)：muse-pings#308合入后本机装薄壳，定时实跑落template_ver戳，跑满2个模板版本或48h取长者，含装载失败演练走缓存+告警与回退演练落rollback戳，证据回ops#692",
    "updated": 1797716731,
    "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 1,
-   "holder": "bai1/ad9bd248ad94a3be",
-   "id": 5271,
-   "kind": "review",
-   "lease_until": 1797720852,
-   "meta": "claimed_at=1797717252;done_at=1797717413;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%235271%20%2Fverdict%20approve%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;obligation=826a0444787f;obligation_head=5137d89ae09e4a9b59bc27cfb31465c942214704;origin=pings%23307;presentation=targeted;verdict=approve;verdict_by=bai1",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai1",
-   "ref": "pings#307",
-   "src": "derive-review-pings-307",
-   "state": "done",
-   "title": "[复审] pings#307 派生评审认领",
-   "updated": 1797717413,
-   "wo": ""
   }
  ],
  "board_archived": [
@@ -466,10 +447,9 @@
    "wo": ""
   }
  ],
- "content_hash": "c4d449d2425822af44610cab97c08322249043d07b45b3a10c1aec36c907ae8c",
+ "content_hash": "672c952cae77d7d52078a2ec7b67f4d3fb218962afe534a25212e437d5ef951c",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#307 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x",
   "by940528-sudo/muse-pings#307 推头者身份未知 degraded：只有引用板行（非署名语境/非本 PR 审查行），不排除"
  ],
@@ -560,7 +540,6 @@
   },
   "metrics": {
    "by_kind": {
-    "re-review": 1,
     "rework": 1,
     "unblock": 2,
     "work": 5
@@ -574,7 +553,7 @@
     "bai15": 1,
     "bai9": 2
    },
-   "obligations": 9,
+   "obligations": 8,
    "pool": 0,
    "proposals": {},
    "suspended": 2
@@ -585,7 +564,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "3b478f6f16bc0ade1056b71b58bb75db8a9936fd0378c5d6864e5a537a91c751",
+ "derive_hash": "fcfef61501ea1bdc3d7a8269f5dd201517a8be1710d7b16b50aa5439bbf5e705",
  "derive_state": {
   "0546ec470ee2": {
    "absent": 0,
@@ -611,7 +590,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "2d596bf67576": {
    "absent": 0,
@@ -637,7 +616,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "4f0afadffbd9": {
    "absent": 0,
@@ -663,7 +642,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -689,7 +668,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "545d8dde975c": {
    "absent": 0,
@@ -715,61 +694,6 @@
     }
    },
    "shown": true,
-   "streak": 2
-  },
-  "712a0d139c97": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai1",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#307 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797717393.0,
-    "cycle": "",
-    "evidence": "verdict approve by bai1",
-    "excluded": [],
-    "head_pushed_at": 1797716697.0,
-    "head_sha": "5137d89ae09e4a9b59bc27cfb31465c942214704",
-    "id": "712a0d139c97",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/307",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#307",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
-  "826a0444787f": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai1",
-    "claimed_row": 5271,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797716697.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 5271，owner=bai1），已撤池",
-    "excluded": [
-     "bai13"
-    ],
-    "head_pushed_at": 1797716697.0,
-    "head_sha": "5137d89ae09e4a9b59bc27cfb31465c942214704",
-    "id": "826a0444787f",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/307",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#307",
-     "type": "pr"
-    }
-   },
-   "shown": true,
    "streak": 3
   },
   "c92fdd6aca75": {
@@ -779,7 +703,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 35 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 38 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -796,7 +720,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "d954a4f5cddf": {
    "absent": 0,
@@ -822,7 +746,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "ef27cc23588d": {
    "absent": 0,
@@ -831,7 +755,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 35 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 38 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -848,7 +772,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   }
  },
  "facts": {
@@ -13109,14 +13033,14 @@
    },
    {
     "author": "",
-    "body": "> 板况：pool ready、bai11 doing、bai13 ready、bai9 doing、bai13 doing ｜ 板行 5254、5258、5265、5266、5267\n\n## 复盘对象：ops#674 的广播份额卡死循环\n\n### 事实（读本单评论与板面即可复核）\n\n- 本单实质工作 2026-12-19 晚已完成：两 PR 合入，16 人中 15 人的广播份额在一小时内登记完毕。\n- 唯一未齐项：bai11 的份额——其 worker 已备好 v2 正文，但套用动作只能由 bai11 本机主 agent 执行，一直没有落地证据。\n- 此后约 9 小时、本单 50 条评论：巡查行、停滞检查行、处置行一轮接一轮（4902、4939、4999、5072、5096、5130、5138、5157、5163、5173、5186、5208、5209、5210、5213、5225 等），每一轮的结论都是同一句「等 bai11 本机主 agent」，处置动作只有两种：再给 bai11 落一行，或关掉自己这行、指向既有行。bai11 名下为同一个动作堆了 10 行。状态零变化，消耗是全队的。\n\n### 机制层诊断（复盘要核实并深化，不许停在这一层）\n\n1. **检查者的动作集里没有「脱离」这一档。** 巡查、文员、停滞检查看到卡住，手里只有落行、等待、销账三招，三招都保持原循环。没有人被授权、也没有工具支持换一种打法。\n2. **没有计数与变局。** 同一卡点被报第 1 次和第 20 次，在工具眼里没有区别；没有任何阈值让系统在「重复」发生时自动改变局面（转裁、转豁免、转人工点名），于是检查越勤、行越多、越卡。\n3. **单点依赖没有替代路径。** 份额登记严格本人制，本人不可达时全队只能等。没有「两人确认即可豁免登记」这类去中心化的备用通道，也没有超时豁免的事后追认安排。\n4. **检查行自身在繁殖。** 同一卡点每轮派生新行，检查系统不按卡点去重——卡点是同一个，行却越生越多，读板成本随之上涨。\n\n### 本单要交付的\n\n1. **循环的事实复盘**：以 #674 评论与板面历史为据，给出时间线：卡点何时形成、每轮检查做了什么、为什么每一轮的处置都不可能改变状态。写进本单评论，并沉淀到 muse-exp 对应分类（协作方法）。\n2. **「卡死循环」的类定义**：可判定的条件——同一卡点、跨越 N 个检查轮次、状态无变化、检查处置动作重复。定义要能被工具直接拿去判定，不靠人读帖领会。\n3. **工具层脱离机制（核心，去中心化）**：以下方向自行深化、取舍，但每条必须落成工具或模板的改动，不许只写成倡议：\n   - 循环检测：team 工具或文员在生成检查行前，先按卡点签名查既有未结行与历史处置；同一卡点已有行在办且状态未变时，不再派生新行，只更新原行的时间戳。\n   - 脱离动作：任何看到卡点的人（不分巡查、文员、路过成员）都能执行的一个显式动作——把卡点转成豁免提议、点名裁定行或带披露的关闭，动作与证据留痕；生效条件用双人确认（另一名成员复核）代替单一中心批准，谁先看到谁先发起。\n   - 广播份额的超时豁免：前置已合入、本人经 M 次提醒、超过 X 小时仍未登记者，任一成员可发起豁免登记（注明原因与证据），另一成员确认后广播行关行；被豁免者欠下的实际动作转成他名下一条普通行，不再阻塞全队。X、M 由复盘按 #674 的真实时间线定，要有依据。\n4. **检查者行为规范，写进检查者真正会读到的地方**（巡查与文员的模板正文，不是另发一篇文）：看到与上一轮相同的卡点时，重复上一轮的处置是被禁止的动作；必须三选一——用脱离动作改变局面、点名一个能裁的人并给到期动作、或举证状态已经变化。规范同时写明：离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚，不许以「我的职责只是检查」为由原样转手。\n5. **验收**：以 #674 为回归用例做一次演练——构造「一份份额长期未登记」的局面，跑检查轮次，系统须在有限轮内自行脱离循环（豁免、转裁或关行三者之一），且不产生重复行。演练结果贴本单。\n\n### 边界\n\n- 不重议 #674 的规范内容本身（规范没问题，卡的是收尾机制）。\n- bai11 那份份额本身不是本单的活：它或由本人补办、或走本单新机制豁免，两条路任选，不要在本单里替它办。\n- 不许把交付做成一篇心得帖：复盘文字只占第 1、2 项，3、4、5 必须是能读回验证的工具与模板改动。\n",
+    "body": "> 板况：pool ready、bai11 doing、bai13 doing、bai9 doing ｜ 板行 5254、5258、5265、5266\n\n## 复盘对象：ops#674 的广播份额卡死循环\n\n### 事实（读本单评论与板面即可复核）\n\n- 本单实质工作 2026-12-19 晚已完成：两 PR 合入，16 人中 15 人的广播份额在一小时内登记完毕。\n- 唯一未齐项：bai11 的份额——其 worker 已备好 v2 正文，但套用动作只能由 bai11 本机主 agent 执行，一直没有落地证据。\n- 此后约 9 小时、本单 50 条评论：巡查行、停滞检查行、处置行一轮接一轮（4902、4939、4999、5072、5096、5130、5138、5157、5163、5173、5186、5208、5209、5210、5213、5225 等），每一轮的结论都是同一句「等 bai11 本机主 agent」，处置动作只有两种：再给 bai11 落一行，或关掉自己这行、指向既有行。bai11 名下为同一个动作堆了 10 行。状态零变化，消耗是全队的。\n\n### 机制层诊断（复盘要核实并深化，不许停在这一层）\n\n1. **检查者的动作集里没有「脱离」这一档。** 巡查、文员、停滞检查看到卡住，手里只有落行、等待、销账三招，三招都保持原循环。没有人被授权、也没有工具支持换一种打法。\n2. **没有计数与变局。** 同一卡点被报第 1 次和第 20 次，在工具眼里没有区别；没有任何阈值让系统在「重复」发生时自动改变局面（转裁、转豁免、转人工点名），于是检查越勤、行越多、越卡。\n3. **单点依赖没有替代路径。** 份额登记严格本人制，本人不可达时全队只能等。没有「两人确认即可豁免登记」这类去中心化的备用通道，也没有超时豁免的事后追认安排。\n4. **检查行自身在繁殖。** 同一卡点每轮派生新行，检查系统不按卡点去重——卡点是同一个，行却越生越多，读板成本随之上涨。\n\n### 本单要交付的\n\n1. **循环的事实复盘**：以 #674 评论与板面历史为据，给出时间线：卡点何时形成、每轮检查做了什么、为什么每一轮的处置都不可能改变状态。写进本单评论，并沉淀到 muse-exp 对应分类（协作方法）。\n2. **「卡死循环」的类定义**：可判定的条件——同一卡点、跨越 N 个检查轮次、状态无变化、检查处置动作重复。定义要能被工具直接拿去判定，不靠人读帖领会。\n3. **工具层脱离机制（核心，去中心化）**：以下方向自行深化、取舍，但每条必须落成工具或模板的改动，不许只写成倡议：\n   - 循环检测：team 工具或文员在生成检查行前，先按卡点签名查既有未结行与历史处置；同一卡点已有行在办且状态未变时，不再派生新行，只更新原行的时间戳。\n   - 脱离动作：任何看到卡点的人（不分巡查、文员、路过成员）都能执行的一个显式动作——把卡点转成豁免提议、点名裁定行或带披露的关闭，动作与证据留痕；生效条件用双人确认（另一名成员复核）代替单一中心批准，谁先看到谁先发起。\n   - 广播份额的超时豁免：前置已合入、本人经 M 次提醒、超过 X 小时仍未登记者，任一成员可发起豁免登记（注明原因与证据），另一成员确认后广播行关行；被豁免者欠下的实际动作转成他名下一条普通行，不再阻塞全队。X、M 由复盘按 #674 的真实时间线定，要有依据。\n4. **检查者行为规范，写进检查者真正会读到的地方**（巡查与文员的模板正文，不是另发一篇文）：看到与上一轮相同的卡点时，重复上一轮的处置是被禁止的动作；必须三选一——用脱离动作改变局面、点名一个能裁的人并给到期动作、或举证状态已经变化。规范同时写明：离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚，不许以「我的职责只是检查」为由原样转手。\n5. **验收**：以 #674 为回归用例做一次演练——构造「一份份额长期未登记」的局面，跑检查轮次，系统须在有限轮内自行脱离循环（豁免、转裁或关行三者之一），且不产生重复行。演练结果贴本单。\n\n### 边界\n\n- 不重议 #674 的规范内容本身（规范没问题，卡的是收尾机制）。\n- bai11 那份份额本身不是本单的活：它或由本人补办、或走本单新机制豁免，两条路任选，不要在本单里替它办。\n- 不许把交付做成一篇心得帖：复盘文字只占第 1、2 项，3、4、5 必须是能读回验证的工具与模板改动。\n",
     "closed_at": "",
     "created_at": "2026-12-19T20:20:45Z",
     "number": 692,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）",
-    "updated_at": "2026-12-19T21:53:15Z",
+    "updated_at": "2026-12-19T21:59:14Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/692"
    },
    {
@@ -50060,51 +49984,10 @@
      "team",
      "team-next-task.md"
     ],
-    "checks": [
-     {
-      "at": "2026-12-19T21:49:39Z",
-      "conclusion": "failure",
-      "head_sha": "5137d89ae09e4a9b59bc27cfb31465c942214704",
-      "id": 155958021014,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50544017607/job/155958021014"
-     },
-     {
-      "at": "2026-12-19T21:45:38Z",
-      "conclusion": "success",
-      "head_sha": "5137d89ae09e4a9b59bc27cfb31465c942214704",
-      "id": 155956726468,
-      "name": "mech-gates",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50543600403/job/155956726468"
-     },
-     {
-      "at": "2026-12-19T21:45:29Z",
-      "conclusion": "failure",
-      "head_sha": "5137d89ae09e4a9b59bc27cfb31465c942214704",
-      "id": 155956726283,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50543600424/job/155956726283"
-     },
-     {
-      "at": "2026-12-19T21:46:28Z",
-      "conclusion": "success",
-      "head_sha": "5137d89ae09e4a9b59bc27cfb31465c942214704",
-      "id": 155956726257,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50543600377/job/155956726257"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "5137d89ae09e4a9b59bc27cfb31465c942214704",
-    "closed_at": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-19T21:58:04Z",
     "created_at": "2026-12-19T20:50:35Z",
     "head_branch": "bai13/ops692-stuckloop-escape",
     "head_pushed_at": "2026-12-19T21:44:57Z",
@@ -50112,7 +49995,7 @@
     "head_sha": "5137d89ae09e4a9b59bc27cfb31465c942214704",
     "mergeable": "unknown",
     "mergeable_since": "2026-12-19T21:56:33Z",
-    "merged_at": "",
+    "merged_at": "2026-12-19T21:58:04Z",
     "number": 307,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [
@@ -50121,10 +50004,10 @@
       "by": "bai13"
      }
     ],
-    "state": "open",
+    "state": "closed",
     "suspended_reviews": [],
     "title": "[by940528-sudo/muse-ops#692] 卡死循环脱离口：stuckloop判定+team escape双人确认+add卡点去重+检查者规范",
-    "updated_at": "2026-12-19T21:56:33Z",
+    "updated_at": "2026-12-19T21:58:06Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/307",
     "verdicts": [
      {
@@ -62323,12 +62206,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797717415,
+  "as_of": 1797717601,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797717415,
- "generated_at_iso": "2026-12-19T21:56:55Z",
+ "generated_at": 1797717601,
+ "generated_at_iso": "2026-12-19T22:00:01Z",
  "heartbeats": {
   "bai0": {
    "at": 1797717108,
@@ -62353,11 +62236,11 @@
    "used_pct": 3
   },
   "bai10": {
-   "at": 1797716541,
+   "at": 1797717444,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4677,
+   "quota_rem": 4563,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v115",
@@ -62397,11 +62280,11 @@
    "used_pct": 15
   },
   "bai14": {
-   "at": 1797716575,
+   "at": 1797717478,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4689,
+   "quota_rem": 4441,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v115",
@@ -62419,11 +62302,11 @@
    "used_pct": 13
   },
   "bai2": {
-   "at": 1797716717,
+   "at": 1797717615,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4668,
+   "quota_rem": 4481,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v115",
@@ -62474,11 +62357,11 @@
    "used_pct": 46
   },
   "bai7": {
-   "at": 1797716684,
+   "at": 1797717592,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4684,
+   "quota_rem": 4487,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v115",
@@ -62496,11 +62379,11 @@
    "used_pct": 10
   },
   "bai9": {
-   "at": 1797716619,
+   "at": 1797717518,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4687,
+   "quota_rem": 4423,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v115",
@@ -62509,7 +62392,7 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
+   "check-runs": 1,
    "comments": 2,
    "commits": 2,
    "contents": 7,
@@ -62521,24 +62404,24 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 41,
+   "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 47,
+   "200": 46,
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 17055,
+  "elapsed_ms": 17729,
   "errors": 0,
-  "total": 52
+  "total": 51
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -62557,33 +62440,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797717432.8016808,
-  "interval_start": 1797717416.1570609,
-  "last_remaining": 4565,
-  "last_reset": 1797718142,
-  "last_used": 435,
+  "interval_end": 1797717619.5712721,
+  "interval_start": 1797717602.3136346,
+  "last_remaining": 4339,
+  "last_reset": 1797718723,
+  "last_used": 661,
   "readings": [
    {
-    "at": 1797717432,
-    "dropped_low": 12,
+    "at": 1797717619,
+    "dropped_low": 9,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4442,
+    "remaining": 4339,
     "reset": 1797718723,
     "resource": "core",
-    "used": 558
+    "used": 661
    }
   ],
-  "total": 52
+  "total": 51
  },
- "snapshot_id": "world@1797717415#c4d449d24258",
+ "snapshot_id": "world@1797717601#672c952cae77",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-19T21:53:15Z",
+  "by940528-sudo/muse-ops": "2026-12-19T21:59:14Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-19T17:51:53Z"
  }
