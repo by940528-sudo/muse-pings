@@ -16,6 +16,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1018,6 +1019,24 @@ class ArchivedLiveEntryTest(unittest.TestCase):
                 f.write(self.HDR)
                 f.write(f"{rid}\tbai8\tdone\t\t\t2\tops#{num}\t"
                         f"已裁\t{NOW}\tdecide\t{src}\t\t\t\t\t\t\n")
+        # 归档集读 archive 孤儿分支（ops#658 fail-closed）：
+        # 夹具建真 git 仓，board-archive 落 archive 分支。
+        def git(*args):
+            subprocess.run(["git", "-C", tmp] + list(args),
+                           check=True, capture_output=True)
+        git("init", "-q", "-b", "main")
+        git("config", "user.email", "t@t")
+        git("config", "user.name", "t")
+        git("add", "board", "stamps")
+        git("commit", "-qm", "board")
+        git("checkout", "-q", "--orphan", "archive")
+        git("rm", "-q", "-rf", "--ignore-unmatch", "board", "stamps")
+        git("add", "board-archive")
+        git("commit", "-qm", "archive")
+        git("checkout", "-q", "main")
+        git("remote", "add", "origin", tmp)
+        git("fetch", "-q", "origin",
+            "+refs/heads/archive:refs/remotes/origin/archive")
         return tmp
 
     def _events(self, xrepo):

@@ -905,9 +905,10 @@ class IoLiveTest(unittest.TestCase):
         res2 = w.apply([self._ask_action()], res["rows"], {}, NOW_I)
         self.assertEqual(res2["written"], [10])
 
-    def test_r_archive_batch_single_call_and_atomic_failure(self):
-        # 板行 3268：具备 batch_write 的传输整批一次调用归档多行，
-        # 提交信息列全行号；整批失败无一行被移走、全部进 failed。
+    def test_r_archive_batch_two_stage_and_atomic_failure(self):
+        # 板行 3268＋ops#658：整批两段落盘（副本落 archive
+        # 分支、删除落 main、副本终同步），提交信息列全行号；
+        # 首段失败无一行被移走、全部进 failed。
         from reconciler import apply as iolive
 
         class BatchTransport:
@@ -937,14 +938,19 @@ class IoLiveTest(unittest.TestCase):
         snap_shas = {f"board/{r}.tsv": f"sha{r}" for r in (9, 10, 11)}
         res = w.apply(acts, [done_row(r) for r in (9, 10, 11)],
                       snap_shas, NOW_I)
-        self.assertEqual(len(ft.calls), 1)
-        entries, msg, expect = ft.calls[0]
-        # 板行 3354：整批必须带 snapshot sha 核对，不无条件覆盖
+        self.assertEqual(len(ft.calls), 3)
+        arch_entries, msg, arch_expect = ft.calls[0]
+        board_entries, _msg2, expect = ft.calls[1]
+        self.assertEqual(arch_expect, {})
+        self.assertEqual([p for p, _c in arch_entries],
+                         ["board-archive/9.tsv", "board-archive/10.tsv",
+                          "board-archive/11.tsv"])
+        # 板行 3354：main 删除段带 snapshot sha 核对
         self.assertEqual(expect, snap_shas)
-        self.assertEqual([p for p, _c in entries],
-                         ["board-archive/9.tsv", "board/9.tsv",
-                          "board-archive/10.tsv", "board/10.tsv",
-                          "board-archive/11.tsv", "board/11.tsv"])
+        self.assertEqual([p for p, _c in board_entries],
+                         ["board/9.tsv", "board/10.tsv", "board/11.tsv"])
+        self.assertEqual([p for p, _c in ft.calls[2][0]],
+                         [p for p, _c in arch_entries])
         self.assertTrue(msg.startswith("[clerk] archive batch 3 rows"))
         for rid in (9, 10, 11):
             self.assertIn(f"#{rid}", msg)
@@ -1128,6 +1134,17 @@ class DryRunModeTest(unittest.TestCase):
                         os.path.join(root, "board"))
         shutil.copytree(os.path.join(FIX, "stamps-f"),
                         os.path.join(root, "stamps"))
+        # 归档读 archive 分支 fail-closed（ops#658）：夹具建真
+        # git 仓＋archive 分支，origin 指自身供 fetch。
+        def git(*args):
+            subprocess.run(["git", "-C", root, "-c", "user.name=t",
+                            "-c", "user.email=t@t", *args],
+                           check=True, capture_output=True)
+        git("init", "-q", "-b", "main")
+        git("add", ".")
+        git("commit", "-q", "-m", "fixture")
+        git("branch", "archive")
+        git("remote", "add", "origin", root)
         return root
 
     def _run_mode(self, root, mode, *args):
@@ -2806,6 +2823,26 @@ class Ops94Test(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             board = os.path.join(tmp, "board")
             shutil.copytree(os.path.join(FIX, "board-h"), board)
+            # 归档集读 archive 孤儿分支（ops#658 fail-closed）
+            def git(*args):
+                subprocess.run(["git", "-C", tmp] + list(args),
+                               check=True, capture_output=True)
+            git("init", "-q", "-b", "main")
+            git("config", "user.email", "t@t")
+            git("config", "user.name", "t")
+            git("add", "board")
+            git("commit", "-qm", "board")
+            git("checkout", "-q", "--orphan", "archive")
+            git("rm", "-q", "-rf", "board")
+            os.makedirs(os.path.join(tmp, "board-archive"))
+            open(os.path.join(tmp, "board-archive", ".gitkeep"),
+                 "w").close()
+            git("add", "board-archive")
+            git("commit", "-qm", "archive")
+            git("checkout", "-q", "main")
+            git("remote", "add", "origin", tmp)
+            git("fetch", "-q", "origin",
+                "+refs/heads/archive:refs/remotes/origin/archive")
             before = digest_tree(board)
             env = {**os.environ, "CLERK_MODE": "live",
                    "CLERK_LIVE_ENABLE": "1"}

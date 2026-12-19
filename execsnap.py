@@ -38,7 +38,8 @@ import flags  # 开关统一登记入口（ops#645）
 # 执行闭包全集：team 本体＋同目录导入闭包（含惰性导入）。
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
-    "team", "boardactivity.py", "boardhist.py", "boardsnap.py",
+    "team", "archiveio.py", "boardactivity.py", "boardhist.py",
+    "boardsnap.py",
     "cli.py",
     "connector_gh.py", "connector_tripwire.py",
     "derive.py", "execsnap.py", "facts.py", "flags.py",

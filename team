@@ -42,6 +42,7 @@ if __name__ == "__main__":
             os.path.abspath(__file__)))
     if _snap_rc is not None:
         sys.exit(_snap_rc)
+import archiveio
 import boardactivity
 import cli
 import facts
@@ -249,7 +250,7 @@ def stamp_epoch_meta(text):
 
 
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
-ARCHIVED_IDS = set()  # board-archive/ 行 id（read_state 填）：不复用，blocked_by 指向视为已解
+ARCHIVED_IDS = set()  # archive 分支归档行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
 
 
@@ -714,22 +715,19 @@ def _issue_fresh_fact(ref):
 
 
 def _archived_rows_for_ref(ref):
-    """本地克隆归档行中 ref 名下行（板行 4456）：begin 已
-    fetch/reset 对齐 origin/main，board-archive/ 为最新
-    板面归档集；待关判读必要一半（done 即归档）。目录
-    不存在/读失败抛 OSError，调用方 fail-closed。"""
+    """归档分支行中 ref 名下行（板行 4456）；读失败抛错。"""
     norm = teamlib.normalize_ref(ref or "")
-    return [r for r in _archived_rows()
+    rows = archiveio.load_archive_rows(CLONE)
+    return [r for r in rows
             if teamlib.normalize_ref(r.get("ref") or "") == norm]
 
 
 def _archived_rows():
-    return facts.load_board_dir(os.path.join(CLONE, "board-archive"))
+    return archiveio.load_archive_rows(CLONE)
 
 
 def _identity_rows(rows):
-    """身份反查面（板行 4682）：活板＋本地归档全集并集，
-    claim/merge/ready 现查统一传 gh；读失败抛错 fail-closed。"""
+    """身份反查面（板行 4682）：活板＋归档分支并集，读失败抛错。"""
     return facts.identity_rows(rows, _archived_rows())
 
 
@@ -3027,17 +3025,14 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
 
 
 def _archived_row(tid):
-    """读归档行 board-archive/<tid>.tsv（read_state 已 reset 对齐
-    origin/main，盘上即远端事实）；读不到返回占位行保 done 幂等
-    证据形态（行号/归档位置仍真，owner/title 标未知）。"""
-    path = os.path.join(CLONE, "board-archive", f"{tid}.tsv")
+    """读归档分支行 board-archive/<tid>.tsv（read_state 已 fetch
+    对齐 origin/archive）；读不到返回占位行保 done 幂等证据
+    形态（行号/归档位置仍真，owner/title 标未知）。"""
     try:
-        with open(path, encoding="utf-8") as f:
-            rows, _bad = teamlib.parse_board_checked(f.read())
-        for r in rows:
-            if r["id"] == tid:
-                return r
-    except OSError:
+        r = archiveio.archive_row(CLONE, tid)
+        if r is not None:
+            return r
+    except Exception:
         pass
     return {"id": tid, "owner": "unknown", "state": "done",
             "title": "(归档行内容读不到)", "updated": 0}
@@ -3111,7 +3106,7 @@ def cmd_done(me, tid, takeover=False):
 
     (r, batch, notice), _, _ = transact_rows(fn, f"team done #{tid} by {me}")
     if notice in ("already", "archived"):
-        where = (f"board-archive/{tid}.tsv" if notice == "archived"
+        where = (f"archive 分支 board-archive/{tid}.tsv" if notice == "archived"
                  else "活板")
         print(f"done #{tid} 已办结（幂等，未写板）：owner={r['owner']} "
               f"done 时刻={fmt_jst(r.get('updated') or 0, '%Y-%m-%d %H:%M')} JST "
@@ -3891,7 +3886,7 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
         archived = [x for x in missing if x in set(archived_ids or ())]
         if archived:
             raise BusinessError(
-                "correct-meta 目标行已归档（board-archive/）："
+                "correct-meta 目标行已归档（archive 分支）："
                 + "、".join(f"#{x}" for x in archived)
                 + "；本命令只订正活板行、目标须为活板行，归档行"
                 "订正不在本命令范围")
@@ -4337,9 +4332,7 @@ def doctor_connector_check(gh_path=None, clone=None, me=None, add_row=None):
 
 
 def doctor_checks(me):
-    """doctor 全环判读（只读）：返回 [(环, PASS|WARN|FAIL, 说明)]。
-    cmd_doctor 呈现、cmd_accept 复用同一组环（判据单点 teamlib，
-    by940528-sudo/muse-ops#595 方案 §3-G）。"""
+    """doctor 全环判读（只读，by940528-sudo/muse-ops#595 §3-G）。"""
     checks = []
     def c_python():
         v = sys.version_info
@@ -4444,12 +4437,13 @@ def doctor_checks(me):
     def c_refspec():
         specs = git("config", "--get-all", "remote.origin.fetch",
                     check=False).stdout.splitlines()
-        if teamlib.refspec_covers(specs, STAMPS_BRANCH):
-            return "PASS", "remote.origin.fetch 覆盖 stamps 分支"
-        return "FAIL", ("remote.origin.fetch 未覆盖 stamps 分支，裸 "
-                        "git fetch 不更新戳视图（正解：git config "
-                        "--add remote.origin.fetch "
-                        "'+refs/heads/stamps:refs/remotes/origin/stamps'）")
+        miss = [b for b in (STAMPS_BRANCH, facts.ARCHIVE_BRANCH)
+                if not teamlib.refspec_covers(specs, b)]
+        if not miss:
+            return "PASS", "remote.origin.fetch 覆盖 stamps/archive 分支"
+        fix = "；".join("git config --add remote.origin.fetch "
+                        f"'+refs/heads/{b}:refs/remotes/origin/{b}'" for b in miss)
+        return "FAIL", f"fetch 未覆盖 {'/'.join(miss)} 分支（正解：{fix}）"
     _doctor_run(checks, "fetch refspec", c_refspec)
 
     def c_freshness():
@@ -4590,11 +4584,13 @@ def cmd_accept(me, ref):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 cmd_done(me, tid)
-            git(*teamlib.fetch_args("main"), check=False)
+            git(*teamlib.fetch_args("main", facts.ARCHIVE_BRANCH),
+                check=False)
             row_text = git("show", f"origin/main:board/{tid}.tsv",
                            check=False).stdout
             arch = git("show",
-                       f"origin/main:board-archive/{tid}.tsv",
+                       f"origin/{facts.ARCHIVE_BRANCH}:"
+                       f"board-archive/{tid}.tsv",
                        check=False).stdout
             if "\tdone\t" not in row_text and "\tdone\t" not in arch:
                 raise RuntimeError(f"测试行 {tid} 销账后读回非 done")

@@ -167,11 +167,11 @@ def reconcile_silence(rows, now, stamps):
 
 def reconcile_archive(rows, now):
     """done 即归档（by940528-sudo/muse-ops#526，板行 3720）：全部
-    done 行本轮移 board-archive/，无 24h 门、无攒批等待；候选判据
+    done 行本轮移 archive 分支 board-archive/，无 24h 门、无攒批等待；候选判据
     单点 teamlib.archive_candidates，执行层整批一次 tree/commit
     并入文员当轮提交。"""
     return [{"kind": "archive-row",
-             "text": f"归档行 #{r['id']}（done 即归档，移 board-archive/）",
+             "text": f"归档行 #{r['id']}（done 即归档，移 archive 分支）",
              "writes": 1, "draft": None, "archive": r["id"]}
             for r in teamlib.archive_candidates(rows)]
 
