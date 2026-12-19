@@ -1,8 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 20:01 JST（epoch 1797678113）
+- 生成：2026-12-19 20:02 JST（epoch 1797678178）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：120（used 2270→2390，remaining 2610）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：224（used 2604→2828，remaining 2172）
 - 卡住 2 项（ready_unclaimed×2）
 - GitHub 侧 2 处读不到（unknown 不当干净）
 
@@ -10,7 +10,7 @@
 
 - [ready_unclaimed] 板行 4570 （ops#656）池中无人认领（owner pool）
   - 建议：池内认领者处置：适格者 claim；无人适格则挂起并注明等谁
-- [ready_unclaimed] 板行 4808 （ops#674）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai4、bai5、bai6、bai8、bai9、bai11、bai12、bai13）（owner pool）
+- [ready_unclaimed] 板行 4808 （ops#674）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai4、bai5、bai6、bai8、bai11、bai12、bai13）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
 
 ## 读不到（不当干净）
