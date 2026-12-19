@@ -520,6 +520,25 @@
    "title": "[审] pings#250 派生评审认领",
    "updated": 1797656444,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai12/bai12-20261219T140007JST",
+   "id": 4584,
+   "kind": "review",
+   "lease_until": 1797660087,
+   "meta": "claimed_at=1797656487;obligation=59be799e26b2;obligation_head=d85f920063ff6b97f20eb72dd3621d203ac359f0;origin=pings%23251;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai12",
+   "ref": "pings#251",
+   "src": "derive-review-pings-251",
+   "state": "doing",
+   "title": "[审] pings#251 派生评审认领",
+   "updated": 1797656487,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -581,11 +600,10 @@
    "wo": ""
   }
  ],
- "content_hash": "55da34503ac7b7f4e2ce7dd1c60a34d4eb4f467f5dd4b0cc153adb9108503cd1",
+ "content_hash": "2bcb69f7c6cbc377645b80b57540012c1a2a3f0c123ab2ca0648e8ef89907e11",
  "degraded": [
   "by940528-sudo/muse-pings#248 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/muse-pings#252 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/muse-pings#250 推头者身份未知 degraded：板行 4554 owner 查不到 非成员代号，不排除"
+  "by940528-sudo/muse-pings#252 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
  "facts": {
   "branches": [
@@ -32593,9 +32611,9 @@
     "verdicts": []
    },
    {
-    "author": "",
+    "author": "bai9",
     "base_ref": "main",
-    "body": "Agent: bai9／审查者：pool／代次：板行 4555 gen=2\n\n[bai9] 板行 4555 · by940528-sudo/muse-ops#641（工具重构二轮终稿第 18/21/23 条，附录「先做」）\n\n## 做了什么\n1. **第 18 条 影子残留**：删 `clerk-drafts/`（27 件）与 `board-shadow/.seen.json`。shadow 模式本体不在本单（随 derive 单引擎子单切换时删），clerk.yml 的 shadow 提交步与 clerk 代码的 shadow 落点保留不动。\n2. **第 21 条**：删 `.github/forwarder-template.yml`，并清 README / world-shadow.yml 头注 / 分层清单里的现行引用（metrics/ 下两份带日期历史报告保留原样，属当时记录非现行引用）。\n3. **第 23 条 一次性机制**：\n   - 删 `.github/workflows/clerk-token-probe.yml`，其判读并入 `team doctor` 新增「仓权限探针」环（`doctor_repo_probe_check`）：对注册表 `teamlib.REPO_NAMES`（单一正本）逐仓 `GET pulls?state=open&per_page=1`，全 HTTP 200 才 PASS，任一非 200 FAIL 并逐仓报状态码；走传输层登记接口 `call_api` 打点入账。原矩阵与注册表一致性测试随之删除（探针直接派生自注册表，覆盖由新行为断言钉住）。\n   - **alert-drill 二选一：整体删除**。消费者证据：引用面只有 clerk.yml 本体（dispatch mode 选项、decide/post/consume 三步、标志文件 `clerk/alert-drill.pending`），标志文件当前不在仓内，仓内无其他消费者；终稿/附录口径为一次性验证不进常驻机制、通知链已由演练验证过。删除后常驻 workflow 内无其步骤与标志文件，仓内 `alert-drill` 引用清零（grep 核）。\n\n## 先例核对节（muse-exp）\n- **EXP-0004 留痕必须有消费者**：遵循。影子产物、forwarder 模板、token-probe/alert-drill 均无现行消费者（逐项 grep 核引用面如上），按「消费者消失即退役」删除，不留兼容层。\n- **EXP-0011 检查断言钉行为、不钉形状**：遵循。探针新断言钉行为契约（全 200→PASS 且覆盖注册表全仓、任一仓 403→FAIL 并点名、网络失败 status 0→FAIL），不钉措辞/形状；被删的矩阵一致性测试钉的是已退役文件的形状，其承重面（探针仓清单＝注册表）已由新断言接替。\n- 查法：muse-exp 仓树清单＋终稿附录逐条对照点名的 EXP 编号，逐件读回正文核对（EXP-0004/0011）。\n\n## 验收对照（ops#641）\n- ① 残留路径与 forwarder 模板在仓内不存在：`clerk-drafts/`、`board-shadow/`、`.github/forwarder-template.yml`、`.github/workflows/clerk-token-probe.yml` 均已删（本 PR diff 可核）。\n- ② doctor 含原 token-probe 判读且有成功/失败两态行为断言：`clerk/tests/doctor_test.py` DoctorRepoProbeTest 三例；另实机真跑探针 PASS（注册表 6 仓 GET pulls 均 HTTP 200）。\n- ③ alert-drill 整体删除且无引用残留：clerk.yml 步骤/选项/标志消费全删，grep `alert-drill` 仓内（除 board 数据）零命中；两 workflow YAML 解析通过。\n- ④ 既有测试绿：全量 `unittest discover clerk/tests` 1504 例，1503 过；唯一失败 `team_test.test_no_identity_query_not_blocked_by_member_gate` 为本机环境产物（共享克隆 `.presented-bai9.json` 使无身份查询解析出 bai9），在未改动的 main 代码上同环境复跑同失败，与本 PR 无关。相关件 doctor/teamlib/layering 单跑全绿。\n\n净变更：40 文件，+81/−268 行（git diff --stat 口径，含 27 件草稿删除）。\n",
+    "body": "Agent: bai9\n审查者：pool\n代次：板行 4555 gen=2\n\n[bai9] 板行 4555 · by940528-sudo/muse-ops#641（工具重构二轮终稿第 18/21/23 条，附录「先做」）\n\n## 做了什么\n1. **第 18 条 影子残留**：删 `clerk-drafts/`（27 件）与 `board-shadow/.seen.json`。shadow 模式本体不在本单（随 derive 单引擎子单切换时删），clerk.yml 的 shadow 提交步与 clerk 代码的 shadow 落点保留不动。\n2. **第 21 条**：删 `.github/forwarder-template.yml`，并清 README / world-shadow.yml 头注 / 分层清单里的现行引用（metrics/ 下两份带日期历史报告保留原样，属当时记录非现行引用）。\n3. **第 23 条 一次性机制**：\n   - 删 `.github/workflows/clerk-token-probe.yml`，其判读并入 `team doctor` 新增「仓权限探针」环（`doctor_repo_probe_check`）：对注册表 `teamlib.REPO_NAMES`（单一正本）逐仓 `GET pulls?state=open&per_page=1`，全 HTTP 200 才 PASS，任一非 200 FAIL 并逐仓报状态码；走传输层登记接口 `call_api` 打点入账。原矩阵与注册表一致性测试随之删除（探针直接派生自注册表，覆盖由新行为断言钉住）。\n   - **alert-drill 二选一：整体删除**。消费者证据：引用面只有 clerk.yml 本体（dispatch mode 选项、decide/post/consume 三步、标志文件 `clerk/alert-drill.pending`），标志文件当前不在仓内，仓内无其他消费者；终稿/附录口径为一次性验证不进常驻机制、通知链已由演练验证过。删除后常驻 workflow 内无其步骤与标志文件，仓内 `alert-drill` 引用清零（grep 核）。\n\n## 先例核对节（muse-exp）\n- **EXP-0004 留痕必须有消费者**：遵循。影子产物、forwarder 模板、token-probe/alert-drill 均无现行消费者（逐项 grep 核引用面如上），按「消费者消失即退役」删除，不留兼容层。\n- **EXP-0011 检查断言钉行为、不钉形状**：遵循。探针新断言钉行为契约（全 200→PASS 且覆盖注册表全仓、任一仓 403→FAIL 并点名、网络失败 status 0→FAIL），不钉措辞/形状；被删的矩阵一致性测试钉的是已退役文件的形状，其承重面（探针仓清单＝注册表）已由新断言接替。\n- 查法：muse-exp 仓树清单＋终稿附录逐条对照点名的 EXP 编号，逐件读回正文核对（EXP-0004/0011）。\n\n## 验收对照（ops#641）\n- ① 残留路径与 forwarder 模板在仓内不存在：`clerk-drafts/`、`board-shadow/`、`.github/forwarder-template.yml`、`.github/workflows/clerk-token-probe.yml` 均已删（本 PR diff 可核）。\n- ② doctor 含原 token-probe 判读且有成功/失败两态行为断言：`clerk/tests/doctor_test.py` DoctorRepoProbeTest 三例；另实机真跑探针 PASS（注册表 6 仓 GET pulls 均 HTTP 200）。\n- ③ alert-drill 整体删除且无引用残留：clerk.yml 步骤/选项/标志消费全删，grep `alert-drill` 仓内（除 board 数据）零命中；两 workflow YAML 解析通过。\n- ④ 既有测试绿：全量 `unittest discover clerk/tests` 1504 例，1503 过；唯一失败 `team_test.test_no_identity_query_not_blocked_by_member_gate` 为本机环境产物（共享克隆 `.presented-bai9.json` 使无身份查询解析出 bai9），在未改动的 main 代码上同环境复跑同失败，与本 PR 无关。相关件 doctor/teamlib/layering 单跑全绿。\n\n净变更：40 文件，+81/−268 行（git diff --stat 口径，含 27 件草稿删除）。\n",
     "changed_files": [
      ".github/forwarder-template.yml",
      ".github/workflows/clerk-token-probe.yml",
@@ -32640,6 +32658,16 @@
     ],
     "checks": [
      {
+      "at": "2026-12-19T05:01:24Z",
+      "conclusion": "",
+      "head_sha": "d85f920063ff6b97f20eb72dd3621d203ac359f0",
+      "id": 155654531781,
+      "name": "shadow",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50446425119/job/155654531781"
+     },
+     {
       "at": "2026-12-19T04:59:48Z",
       "conclusion": "success",
       "head_sha": "d85f920063ff6b97f20eb72dd3621d203ac359f0",
@@ -32675,7 +32703,7 @@
     "rework_done": [],
     "state": "open",
     "title": "[工具重构二轮] 影子残留与一次性机制清理（终稿第18/21/23条，ops#641）",
-    "updated_at": "2026-12-19T05:00:54Z",
+    "updated_at": "2026-12-19T05:01:28Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/251",
     "verdicts": []
    },
@@ -32708,13 +32736,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-19T05:00:54Z",
-      "conclusion": "",
+      "at": "2026-12-19T05:01:18Z",
+      "conclusion": "success",
       "head_sha": "38a55db179ff845f654264082a6db0a239e32367",
       "id": 155654365631,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50446357651/job/155654365631"
      },
      {
@@ -39308,12 +39336,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797656471,
+  "as_of": 1797656495,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797656471,
- "generated_at_iso": "2026-12-19T05:01:11Z",
+ "generated_at": 1797656495,
+ "generated_at_iso": "2026-12-19T05:01:35Z",
  "heartbeats": {
   "bai0": {
    "at": 1797655007,
@@ -39511,59 +39539,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 4,
-   "comments": 4,
-   "commits": 4,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
    "issues": 6,
-   "pulls": 8
+   "pulls": 6
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 22,
+   "by940528-sudo/muse-pings": 18,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 28,
+   "200": 24,
    "404": 5
   },
   "changed": {
-   "issues": 1,
-   "prs": 4
+   "issues": 0,
+   "prs": 3
   },
-  "elapsed_ms": 3109,
+  "elapsed_ms": 4156,
   "errors": 0,
-  "total": 33
+  "total": 29
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 4,
-   "clerk-pat|GET commits/{sha}@muse-pings": 4,
+   "clerk-pat|GET commits/{sha}@muse-pings": 3,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 4,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 4,
-   "clerk-pat|GET pulls/{n}@muse-pings": 4
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 3,
+   "clerk-pat|GET pulls/{n}@muse-pings": 3
   },
   "graphql_total": 0,
-  "interval_end": 1797656474.885463,
-  "interval_start": 1797656472.145735,
-  "last_remaining": 3963,
+  "interval_end": 1797656499.499201,
+  "interval_start": 1797656495.7923284,
+  "last_remaining": 3906,
   "last_reset": 1797657312,
-  "last_used": 1037,
-  "total": 33
+  "last_used": 1094,
+  "total": 29
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -39917,6 +39945,11 @@
      "ref": "#4583",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#4584",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -39930,14 +39963,15 @@
    "auto_close_mode": "A",
    "by_kind": {
     "review": 4,
-    "unblock": 4,
-    "work": 23
+    "unblock": 3,
+    "work": 22
    },
    "graph_edges": 30,
    "graph_unknown": 0,
    "graph_unsatisfied": 30,
    "inbox": {
     "bai1": 1,
+    "bai12": 1,
     "bai13": 2,
     "bai15": 1,
     "bai2": 1,
@@ -39946,8 +39980,8 @@
     "bai8": 2,
     "bai9": 2
    },
-   "obligations": 31,
-   "pool": 2,
+   "obligations": 29,
+   "pool": 1,
    "proposals": {},
    "suspended": 16
   },
@@ -39996,7 +40030,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "b8ab8bfe17d252d657169b0a9ee9c2bd5edf6625ca70f7aaf7dc060a800e8203",
+ "shadow_hash": "48083d4b3ae16e4424316c27d5241aac8036025ee484667abed6549d32477451",
  "shadow_state": {
   "0d26484aad26": {
    "absent": 0,
@@ -40022,33 +40056,7 @@
     }
    },
    "shown": true,
-   "streak": 10
-  },
-  "1480a43fd252": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai10",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797655335.0,
-    "cycle": "",
-    "evidence": "卡住 2 件：板行 4553、板行 4559；最老已等 18 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "1480a43fd252",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4552",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 9
+   "streak": 11
   },
   "15ec8b00c627": {
    "absent": 0,
@@ -40074,7 +40082,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "2e02d38534e4": {
    "absent": 0,
@@ -40100,7 +40108,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "3106a21e1491": {
    "absent": 0,
@@ -40109,7 +40117,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655466.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 4567、板行 4573；最老已等 16 分钟",
+    "evidence": "卡住 2 件：板行 4567、板行 4573；最老已等 17 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40126,7 +40134,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "39ac5a83f9c0": {
    "absent": 0,
@@ -40152,7 +40160,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "41965959b5fb": {
    "absent": 0,
@@ -40178,7 +40186,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "41cba58477d2": {
    "absent": 0,
@@ -40207,35 +40215,26 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "59be799e26b2": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#251 认领后先留接审、审当前头",
+    "assignee": "bai12",
+    "claimed_row": 4584,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797656353.0,
     "cycle": "",
-    "evidence": "open PR 待审",
-    "excluded": [],
-    "expand_at": 1797658153,
+    "evidence": "已认领审查（板行 4584，owner=bai12），已撤池",
+    "excluded": [
+     "bai9"
+    ],
     "head_pushed_at": 1797656200.0,
     "head_sha": "d85f920063ff6b97f20eb72dd3621d203ac359f0",
     "id": "59be799e26b2",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/251",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai5",
-     "bai6",
-     "bai10",
-     "bai11",
-     "bai12",
-     "bai14",
-     "bai1",
-     "bai2"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -40245,7 +40244,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "5a13a6c9ecba": {
    "absent": 0,
@@ -40271,33 +40270,7 @@
     }
    },
    "shown": true,
-   "streak": 9
-  },
-  "5e0e6046bfec": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai10",
-    "command": "在办行续做",
-    "created_at": 1797655487.0,
-    "cycle": "",
-    "evidence": "[工具重构二轮] 三个定死文件开关及其旁路删除（终稿第24条）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "5e0e6046bfec",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4552",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "65fa54f7bcf3": {
    "absent": 0,
@@ -40323,7 +40296,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "767290f392f7": {
    "absent": 0,
@@ -40349,7 +40322,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "8ea5fcbd3ee8": {
    "absent": 0,
@@ -40375,7 +40348,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "9477408e37cd": {
    "absent": 0,
@@ -40401,7 +40374,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "96fd0365390f": {
    "absent": 0,
@@ -40427,7 +40400,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "9c740d63593c": {
    "absent": 0,
@@ -40453,7 +40426,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "aa037d87a811": {
    "absent": 0,
@@ -40479,7 +40452,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "aa89f4c7462f": {
    "absent": 0,
@@ -40505,7 +40478,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "b02168b4d3a4": {
    "absent": 0,
@@ -40531,7 +40504,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "ba6fced11ad1": {
    "absent": 0,
@@ -40557,7 +40530,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "bfa4e33cc942": {
    "absent": 0,
@@ -40582,10 +40555,10 @@
      "bai5",
      "bai6",
      "bai11",
-     "bai12",
      "bai14",
      "bai1",
-     "bai2"
+     "bai2",
+     "bai3"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -40596,7 +40569,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "c452f899fe72": {
    "absent": 0,
@@ -40622,7 +40595,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "ce1d9ff461d1": {
    "absent": 0,
@@ -40648,7 +40621,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "da7a0431a7fa": {
    "absent": 0,
@@ -40674,7 +40647,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "dcfc1cffdeed": {
    "absent": 0,
@@ -40700,7 +40673,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "e9a1775cb489": {
    "absent": 0,
@@ -40726,7 +40699,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "ea6406ccd87c": {
    "absent": 0,
@@ -40752,7 +40725,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "ee1ee1be24c5": {
    "absent": 0,
@@ -40781,7 +40754,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "f67f498a980b": {
    "absent": 0,
@@ -40807,7 +40780,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "fd8dca7176e9": {
    "absent": 0,
@@ -40833,10 +40806,10 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   }
  },
- "snapshot_id": "world@1797656471#55da34503ac7",
+ "snapshot_id": "world@1797656495#2bcb69f7c6cb",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
