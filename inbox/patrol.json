@@ -1,144 +1,45 @@
 {
  "schema": 1,
- "generated_at": 1797659928,
- "generated_jst": "2026-12-19 14:58",
+ "generated_at": 1797660232,
+ "generated_jst": "2026-12-19 15:03",
  "wake": true,
  "reasons": [
-  "卡住 5 项（blocker_idle×5）"
+  "卡住 1 项（progress_stalled×1）"
  ],
- "hash": "b526d92cb686887c",
- "count": 5,
+ "hash": "66d54db30b2f6f6f",
+ "count": 1,
  "findings": [
   {
-   "category": "blocker_idle",
-   "row_id": 4562,
-   "owner": "bai8",
-   "waiting_on": "#4562（owner pool）等 #4561（owner bai8，doing）已 75 分钟，#4561 自 updated 起静默 62 分钟；下游共 13 行受影响（#4562、#4563、#4564、#4565、#4566、#4567、#4568、#4569、#4570、#4571、#4575、#4576、#4577）",
-   "since": 1797655419,
-   "action": "催 bai8 推进或收口 #4561（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    4562,
-    4563,
-    4564,
-    4565,
-    4566,
-    4567,
-    4568,
-    4569,
-    4570,
-    4571,
-    4575,
-    4576,
-    4577
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 4563,
-   "owner": "bai8",
-   "waiting_on": "#4563（owner pool）等 #4561（owner bai8，doing）已 75 分钟，#4561 自 updated 起静默 62 分钟；下游共 13 行受影响（#4562、#4563、#4564、#4565、#4566、#4567、#4568、#4569、#4570、#4571、#4575、#4576、#4577）",
-   "since": 1797655428,
-   "action": "催 bai8 推进或收口 #4561（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    4562,
-    4563,
-    4564,
-    4565,
-    4566,
-    4567,
-    4568,
-    4569,
-    4570,
-    4571,
-    4575,
-    4576,
-    4577
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 4567,
-   "owner": "bai8",
-   "waiting_on": "#4567（owner pool）等 #4561（owner bai8，doing）已 74 分钟，#4561 自 updated 起静默 62 分钟；下游共 13 行受影响（#4562、#4563、#4564、#4565、#4566、#4567、#4568、#4569、#4570、#4571、#4575、#4576、#4577）",
-   "since": 1797655466,
-   "action": "催 bai8 推进或收口 #4561（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    4562,
-    4563,
-    4564,
-    4565,
-    4566,
-    4567,
-    4568,
-    4569,
-    4570,
-    4571,
-    4575,
-    4576,
-    4577
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 4570,
-   "owner": "bai8",
-   "waiting_on": "#4570（owner pool）等 #4561（owner bai8，doing）已 74 分钟，#4561 自 updated 起静默 62 分钟；下游共 13 行受影响（#4562、#4563、#4564、#4565、#4566、#4567、#4568、#4569、#4570、#4571、#4575、#4576、#4577）",
-   "since": 1797655494,
-   "action": "催 bai8 推进或收口 #4561（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    4562,
-    4563,
-    4564,
-    4565,
-    4566,
-    4567,
-    4568,
-    4569,
-    4570,
-    4571,
-    4575,
-    4576,
-    4577
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 4575,
-   "owner": "bai8",
-   "waiting_on": "#4575（owner pool）等 #4561（owner bai8，doing）已 73 分钟，#4561 自 updated 起静默 62 分钟；下游共 13 行受影响（#4562、#4563、#4564、#4565、#4566、#4567、#4568、#4569、#4570、#4571、#4575、#4576、#4577）",
-   "since": 1797655540,
-   "action": "催 bai8 推进或收口 #4561（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    4562,
-    4563,
-    4564,
-    4565,
-    4566,
-    4567,
-    4568,
-    4569,
-    4570,
-    4571,
-    4575,
-    4576,
-    4577
-   ]
+   "category": "progress_stalled",
+   "row_id": 4610,
+   "owner": "bai12",
+   "ref": "pings#258",
+   "waiting_on": "#4610（owner bai12）进度停滞：最后进度 1797658435（epoch）、阶段「接审读PR」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/4610.json",
+   "since": 1797658435,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/4610.json",
+   "progress_at": 1797658435,
+   "progress_stage": "接审读PR",
+   "progress_done": 1,
+   "progress_total": 4
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 35.8
+  "elapsed_sec": 35.7
  },
  "error": null,
  "rest": {
-  "delta": 24,
-  "used_before": 2596,
-  "used_after": 2620,
-  "remaining_after": 2380,
+  "delta": 8,
+  "used_before": 2783,
+  "used_after": 2791,
+  "remaining_after": 2209,
   "reset": 1797660364
  },
  "whole_skip": {
