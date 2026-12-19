@@ -74,15 +74,34 @@ def extract(clone, since=0):
     前态，每变更只读一次后态文件。"""
     state = {}  # id -> (row, path)
     for epoch, sha, changes in boardhist.board_commits(clone):
+        # 同提交归档副本出现＋活板删除只计一次 archived：
+        # 预扫本提交有归档后态的行，活板删除变更跳过。
+        arch_rids = set()
+        for _st, _p in changes:
+            _stem = _p.rsplit("/", 1)[-1][:-len(".tsv")]
+            if _stem.isdigit() and _p.startswith("board-archive/") \
+                    and boardhist.file_row_at(clone, sha, _p):
+                arch_rids.add(int(_stem))
         for _status, path in changes:
             stem = path.rsplit("/", 1)[-1][:-len(".tsv")]
             if not stem.isdigit():
                 continue
             rid = int(stem)
             after = boardhist.file_row_at(clone, sha, path)
-            before = state.get(rid, (None, None))[0]
+            before, before_path = state.get(rid, (None, None))
             if after is None and before is None:
                 continue
+            if after is None and path.startswith("board/") \
+                    and rid in arch_rids:
+                continue
+            # 归档迁移双计防线（by940528-sudo/muse-ops#658）：
+            # archive 分支迁移/同步提交重现同内容归档行、main
+            # 删除归档副本，都不是行转移，不产事件、保留前态。
+            if before_path and before_path.startswith("board-archive/"):
+                if after is None and path.startswith("board-archive/"):
+                    continue
+                if after == before and path.startswith("board-archive/"):
+                    continue
             ev = {"row_id": rid, "epoch": epoch,
                   "from": _slim(before), "to": _slim(after),
                   "category": classify(before, after, path)}

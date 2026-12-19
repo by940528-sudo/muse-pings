@@ -186,6 +186,9 @@ BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
 
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
+ARCHIVE_BRANCH = "archive"  # 归档行所在孤儿分支（ops#658）
+ARCHIVE_DIR = "board-archive"  # 归档分支内路径前缀
+
 def fetch_refspec(branch):
     """把远端分支拉到 refs/remotes/origin/<branch> 的显式 refspec。
 
@@ -314,16 +317,6 @@ def next_row_id(rows, archived_ids=()):
     ids = [r["id"] for r in rows] + [int(x) for x in archived_ids or ()]
     return max(ids, default=0) + 1
 
-def archived_ids_in_dir(archive_dir):
-    """board-archive/ 目录内 <id>.tsv 文件名 -> id 集合（不读内容）。"""
-    import os
-    out = set()
-    if archive_dir and os.path.isdir(archive_dir):
-        for name in os.listdir(archive_dir):
-            if name.endswith(".tsv") and name[:-4].isdigit():
-                out.add(int(name[:-4]))
-    return out
-
 REPO_REGISTRY = ( ("muse-ops", "ops", "main"),
     ("muse-trpg", "trpg", "dev"),
     ("muse-btc", "btc", "dev"),
@@ -447,7 +440,6 @@ def parse_head_single_declaration(body):
 # schema_ver 新戳恒带、缺位/坏值＝0；兼容逼删见 flags（ops#662）
 _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
-               "next_interval_min",
                # 能力位（ops#307）与 REST 打点（ops#437，旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
                "doorbell_ver",
@@ -462,15 +454,15 @@ def _stamp_int(v):
 def parse_stamp(text):
     """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
 
-    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, next_interval_min, board_read,
-    shell, brief_ver_verified, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch；next_interval_min 只解析旧戳存量字段15/45
-    ，新戳不再产生、缺失为 None）， raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
+    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, board_read,
+    shell, brief_ver_verified, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch），
+    raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
         return None
     out = {"epoch": int(lines[0]), "schema_ver": 0, "used_pct": None,
            "reset_at": None, "team_ver": None, "brief_ver": None,
-           "brief_gap": None, "round_gap": None, "next_interval_min": None,
+           "brief_gap": None, "round_gap": None,
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None,
@@ -486,7 +478,7 @@ def parse_stamp(text):
         out["raw"][k] = v
         if k == "schema_ver":
             out[k] = max(0, _stamp_int(v) or 0)
-        elif k in ("used_pct", "quota_rem", "next_interval_min",
+        elif k in ("used_pct", "quota_rem",
                    "rest_used", "rest_rem"):
             out[k] = _stamp_int(v)
         elif k == "rest_delta":
@@ -615,17 +607,22 @@ def ensure_clone(clone):
 def read_board_state(clone):
     """经 git fetch 拉全分片目录，本地拼表（板面唯一读法）。
 
-    返回 dict：rows（活板行）、stamps（{代号: epoch}）、shas（{仓内路径: blob sha}，CAS 写靠它）、stamp_meta（{代号: 戳 raw dict}）、
-    bad_files（跳过的坏板文件）、 archived_ids（board-archive/ 行 id）、timings（分段毫秒，调用方日志用）。零 REST。"""
+    返回 dict：rows（活板行）、stamps（{代号: epoch}）、shas
+    （{仓内路径: blob sha}，CAS 写靠它）、stamp_meta
+    （{代号: 戳 raw dict}）、bad_files（跳过的坏板文件）、
+    archived_ids（archive 分支归档行 id）、timings（分段毫秒，
+    调用方日志用）。零 REST。"""
     ensure_clone(clone)
     bad_files = []
     archived_ids = set()
     _t0 = time.time()
-    # 显式 refspec 拉 main+stamps（单分支克隆裸 fetch 不更新origin/stamps，见 fetch_refspec）；stamps 分支尚不存在
-    # （迁移前）时退回只拉 main，下方 ls-tree 回退照常。
-    if _git(clone, *fetch_args("main", STAMPS_BRANCH),
-            check=False).returncode != 0:
-        _git(clone, *fetch_args("main"))
+    # 显式 refspec 拉 main+archive，拉不到抛错 fail-closed。
+    _f = _git(clone, *fetch_args("main", ARCHIVE_BRANCH),
+              check=False)
+    if _f.returncode != 0:
+        raise RuntimeError(
+            f"fetch main/archive 失败：{_f.stderr.strip()[:200]}")
+    _git(clone, *fetch_args(STAMPS_BRANCH), check=False)
     _t1 = time.time()
     tree = _git(clone, "ls-tree", "-r", "origin/main").stdout.splitlines()
     _t2 = time.time()
@@ -649,12 +646,10 @@ def read_board_state(clone):
         stamp_ref = "origin/main"
         stamp_paths = [p for p in paths
                        if p.startswith("stamps/") and p.endswith(".txt")]
-    for path in paths:
-        if path.startswith("board-archive/") and path.endswith(".tsv"):
-            stem = path[len("board-archive/"):-len(".tsv")]
-            if stem.isdigit():
-                archived_ids.add(int(stem))
-    # 读路：fetch 后 reset --hard 到 origin/main 直接读盘（旧路per-file git show 约 44ms/文件、340 个板+戳文件约 15 秒/次）；
+    import archiveio
+    archived_ids = archiveio.archived_ids_branch(clone)
+    # 读路：fetch 后 reset --hard 到 origin/main 直接读盘（旧路
+    # per-file git show 约 44ms/文件、340 个板+戳文件约 15 秒/次）；
     # reset 失败才回退 git show。
     disk_ok = _git(clone, "reset", "--hard", "-q", "origin/main",
                    check=False).returncode == 0

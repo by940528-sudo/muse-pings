@@ -142,6 +142,8 @@ class CompatWatermarkTest(unittest.TestCase):
     不挡删除，无活跃戳不判达标。"""
 
     NOW = 1797681600
+    # 真登记表兼容项已删空（板行 5022），逼删机制用注入夹具钉住
+    COMPAT = {"compat-fixture": (1, "夹具删除面")}
 
     def _stamps(self, *specs):
         return {f"bai{i}": {"epoch": self.NOW - age,
@@ -150,30 +152,37 @@ class CompatWatermarkTest(unittest.TestCase):
 
     def test_below_threshold_passes(self):
         stamps = self._stamps((60, 1), (120, 0))
-        self.assertEqual(flags.compat_errors(stamps, self.NOW), [])
+        self.assertEqual(flags.compat_errors(
+            stamps, self.NOW, registry=self.COMPAT), [])
         self.assertEqual(
             flags.min_active_schema_ver(stamps, self.NOW), 0)
 
     def test_at_threshold_red(self):
         stamps = self._stamps((60, 1), (120, 2))
-        errors = flags.compat_errors(stamps, self.NOW)
-        self.assertEqual(len(errors), len(flags.COMPAT_REGISTRY))
+        errors = flags.compat_errors(
+            stamps, self.NOW, registry=self.COMPAT)
+        self.assertEqual(len(errors), len(self.COMPAT))
         self.assertTrue(all("已可删" in e for e in errors), errors)
 
     def test_stale_old_stamp_does_not_block(self):
         stamps = self._stamps(
             (60, 1), (flags.COMPAT_ACTIVE_WITHIN_SEC + 1, 0))
-        self.assertTrue(flags.compat_errors(stamps, self.NOW))
+        self.assertTrue(flags.compat_errors(
+            stamps, self.NOW, registry=self.COMPAT))
 
     def test_no_active_stamp_not_deletable(self):
-        self.assertEqual(flags.compat_errors({}, self.NOW), [])
+        self.assertEqual(flags.compat_errors(
+            {}, self.NOW, registry=self.COMPAT), [])
         self.assertEqual(flags.compat_errors(
             self._stamps((flags.COMPAT_ACTIVE_WITHIN_SEC + 1, 1)),
-            self.NOW), [])
+            self.NOW, registry=self.COMPAT), [])
 
     def test_check_includes_compat(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        orig = flags.COMPAT_REGISTRY
+        flags.COMPAT_REGISTRY = dict(self.COMPAT)
+        self.addCleanup(setattr, flags, "COMPAT_REGISTRY", orig)
         errors = flags.check(
             root=tmp.name, registry=REG,
             today=datetime.date(2026, 12, 20),

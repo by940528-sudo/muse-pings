@@ -80,8 +80,8 @@ def reconcile_aging(rows, now, stamps=None):
 def reconcile_silence(rows, now, stamps):
     """静默检出（收敛稿 §5 第 3 步＋外部评审 P1-1/P1-2/P1-4，ops#198）。
 
-    阈值＝期望间隔＋15 分钟宽限（旧戳沿用 next_interval_min
-    存量字段，新戳按身份常量：其余恒 15 -> 30 分钟，bai0 恒 45
+    阈值＝期望间隔＋15 分钟宽限（间隔按身份常量：其余恒 15
+    -> 30 分钟，bai0 恒 45
     放宽 120 分钟；板行 3384 裁定）。戳龄超阈值
     即落问行给当事人走 /ask 升级链（两轮无应答升级落池行，涉事成员除外），不以
     名下有未阻塞活行为前提：无未完行、全行合法等待同样落行，文案
@@ -167,11 +167,11 @@ def reconcile_silence(rows, now, stamps):
 
 def reconcile_archive(rows, now):
     """done 即归档（by940528-sudo/muse-ops#526，板行 3720）：全部
-    done 行本轮移 board-archive/，无 24h 门、无攒批等待；候选判据
+    done 行本轮移 archive 分支 board-archive/，无 24h 门、无攒批等待；候选判据
     单点 teamlib.archive_candidates，执行层整批一次 tree/commit
     并入文员当轮提交。"""
     return [{"kind": "archive-row",
-             "text": f"归档行 #{r['id']}（done 即归档，移 board-archive/）",
+             "text": f"归档行 #{r['id']}（done 即归档，移 archive 分支）",
              "writes": 1, "draft": None, "archive": r["id"]}
             for r in teamlib.archive_candidates(rows)]
 

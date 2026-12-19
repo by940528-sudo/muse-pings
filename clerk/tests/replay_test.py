@@ -23,7 +23,7 @@
      （到期动作记入计划文本）；缺到期动作 -> needs-human 真建行请补，不登记；对象已在等 -> 不重复；
      本线程无署名者未 done 的行 -> 不登记
   K. 定时扫描·老化（第 3 步-2）：/ask 行到期未复 -> 默认生效翻转（bai0 24 小时否决窗）；未到期／已翻转不动；到期无默认 -> 不翻转，只置 due_alerted 标记
-  L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值＝期望间隔＋15 分钟宽限（旧戳沿用 next_interval_min 字段、新戳按身份常量其余 15→30 分钟/bai0 120 分钟）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级落池行／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
+  L. 定时扫描·静默检出（第 3 步-3，ops#198）：阈值＝期望间隔＋15 分钟宽限（间隔按身份常量其余 15→30 分钟/bai0 120 分钟）；戳龄超阈值即 L1 文员 /ask，不以有未阻塞行为前提（无行／全行合法等待同样落行、文案注明行况）；已问两轮无应答 -> 升级落池行／改派；已问未满两轮 -> 不重复 /ask（报等待与下轮判读）；升级行已建未关闭 -> 不重复升级；戳整体缺失 -> 整轮跳过只留注记，不点名（硬约束）
   N. /handoff（第 3 步-5）：完整格式 -> 本线程署名者未 done 行交接（doing 优先、gen+1），确认文本进 meta.note；缺交接说明 -> needs-human 真建行请补；对象即本人／本线程无署名者行 -> 不交接
   P. PR 未合入关闭（旧工具审计 B 补）：不自动 done 其未完行，建「核去向」行给作者；无未完行 -> 无动作
   X. 跨仓对账（M7）：schedule 快照与活板对账——派生单轨不补建审查行，
@@ -493,16 +493,15 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("名下无未完行", r.stdout)
         self.assertNotIn("L2 ", r.stdout)
 
-    def _silence_plan(self, age_min, interval, rows=()):
-        stamps = {"bai2": {"epoch": NOW_I - age_min * 60,
-                           "next_interval_min": interval}}
+    def _silence_plan(self, age_min, rows=()):
+        stamps = {"bai2": {"epoch": NOW_I - age_min * 60}}
         return clerk_mod.reconcile_silence(list(rows), NOW_I, stamps)
 
     def test_l_silence_threshold_by_interval(self):
-        # L8（ops#198）. 阈值＝预定间隔＋15 分钟宽限：15 档 31 分钟落
-        # 问行、29 分钟不落；45 档 50 分钟不落、61 分钟落；文案写清
-        # 阈值来源。无活行同样落（行况注明、ref 挂 ops#198）
-        acts = self._silence_plan(31, 15)
+        # L8（ops#198）. 阈值＝身份间隔＋15 分钟宽限：bai2 恒 15
+        # 档，31 分钟落问行、29 分钟不落；文案写清阈值来源。
+        # 无活行同样落（行况注明、ref 挂 ops#198）
+        acts = self._silence_plan(31)
         self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
         self.assertIn("阈值 30 分钟＝期望间隔 15 分钟＋15 分钟宽限",
                       acts[0]["text"])
@@ -510,12 +509,7 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(acts[0]["row"]["owner"], "bai2")
         self.assertEqual(acts[0]["row"]["ref"], "ops#198")
         self.assertEqual(acts[0]["row"]["src"], "clerk-silence-bai2")
-        self.assertEqual(self._silence_plan(29, 15), [])
-        self.assertEqual(self._silence_plan(50, 45), [])
-        acts = self._silence_plan(61, 45)
-        self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
-        self.assertIn("阈值 60 分钟＝期望间隔 45 分钟＋15 分钟宽限",
-                      acts[0]["text"])
+        self.assertEqual(self._silence_plan(29), [])
 
     def test_l_silence_no_work_and_no_duplicate_ask(self):
         # L9（ops#198）. 全行合法等待超阈值照样落问行；已有问行未满
@@ -525,7 +519,7 @@ class ReplayTest(unittest.TestCase):
                    "blocked_by": ["bai0"], "ref": "ops#1",
                    "title": "[bai2] 合法等待中", "updated": NOW_I - 3600,
                    "kind": "", "meta": ""}
-        acts = self._silence_plan(31, 15, [blocked])
+        acts = self._silence_plan(31, [blocked])
         self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
         self.assertIn("名下行全在合法等待", acts[0]["text"])
         self.assertEqual(acts[0]["row"]["ref"], "ops#1")
@@ -534,12 +528,12 @@ class ReplayTest(unittest.TestCase):
                "title": "[问] 静默确认：bai2 请回岗落戳",
                "updated": NOW_I - 1800, "kind": "silence",
                "meta": "member=bai2"}
-        acts = self._silence_plan(31, 15, [ask])
+        acts = self._silence_plan(31, [ask])
         self.assertEqual(len(acts), 1)
         self.assertNotIn("row", acts[0])
         self.assertIn("本轮不重复 /ask", acts[0]["text"])
         ask_old = dict(ask, updated=NOW_I - 3700)
-        acts = self._silence_plan(120, 15, [ask_old])
+        acts = self._silence_plan(120, [ask_old])
         self.assertEqual([a["kind"] for a in acts], ["silence-escalate"])
         self.assertEqual(acts[0]["row"]["src"], "clerk-silence-esc-bai2")
         self.assertEqual(acts[0]["row"]["owner"], "pool")
@@ -905,9 +899,10 @@ class IoLiveTest(unittest.TestCase):
         res2 = w.apply([self._ask_action()], res["rows"], {}, NOW_I)
         self.assertEqual(res2["written"], [10])
 
-    def test_r_archive_batch_single_call_and_atomic_failure(self):
-        # 板行 3268：具备 batch_write 的传输整批一次调用归档多行，
-        # 提交信息列全行号；整批失败无一行被移走、全部进 failed。
+    def test_r_archive_batch_two_stage_and_atomic_failure(self):
+        # 板行 3268＋ops#658：整批两段落盘（副本落 archive
+        # 分支、删除落 main、副本终同步），提交信息列全行号；
+        # 首段失败无一行被移走、全部进 failed。
         from reconciler import apply as iolive
 
         class BatchTransport:
@@ -937,14 +932,19 @@ class IoLiveTest(unittest.TestCase):
         snap_shas = {f"board/{r}.tsv": f"sha{r}" for r in (9, 10, 11)}
         res = w.apply(acts, [done_row(r) for r in (9, 10, 11)],
                       snap_shas, NOW_I)
-        self.assertEqual(len(ft.calls), 1)
-        entries, msg, expect = ft.calls[0]
-        # 板行 3354：整批必须带 snapshot sha 核对，不无条件覆盖
+        self.assertEqual(len(ft.calls), 3)
+        arch_entries, msg, arch_expect = ft.calls[0]
+        board_entries, _msg2, expect = ft.calls[1]
+        self.assertEqual(arch_expect, {})
+        self.assertEqual([p for p, _c in arch_entries],
+                         ["board-archive/9.tsv", "board-archive/10.tsv",
+                          "board-archive/11.tsv"])
+        # 板行 3354：main 删除段带 snapshot sha 核对
         self.assertEqual(expect, snap_shas)
-        self.assertEqual([p for p, _c in entries],
-                         ["board-archive/9.tsv", "board/9.tsv",
-                          "board-archive/10.tsv", "board/10.tsv",
-                          "board-archive/11.tsv", "board/11.tsv"])
+        self.assertEqual([p for p, _c in board_entries],
+                         ["board/9.tsv", "board/10.tsv", "board/11.tsv"])
+        self.assertEqual([p for p, _c in ft.calls[2][0]],
+                         [p for p, _c in arch_entries])
         self.assertTrue(msg.startswith("[clerk] archive batch 3 rows"))
         for rid in (9, 10, 11):
             self.assertIn(f"#{rid}", msg)
@@ -1128,6 +1128,17 @@ class DryRunModeTest(unittest.TestCase):
                         os.path.join(root, "board"))
         shutil.copytree(os.path.join(FIX, "stamps-f"),
                         os.path.join(root, "stamps"))
+        # 归档读 archive 分支 fail-closed（ops#658）：夹具建真
+        # git 仓＋archive 分支，origin 指自身供 fetch。
+        def git(*args):
+            subprocess.run(["git", "-C", root, "-c", "user.name=t",
+                            "-c", "user.email=t@t", *args],
+                           check=True, capture_output=True)
+        git("init", "-q", "-b", "main")
+        git("add", ".")
+        git("commit", "-q", "-m", "fixture")
+        git("branch", "archive")
+        git("remote", "add", "origin", root)
         return root
 
     def _run_mode(self, root, mode, *args):
@@ -2806,6 +2817,26 @@ class Ops94Test(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             board = os.path.join(tmp, "board")
             shutil.copytree(os.path.join(FIX, "board-h"), board)
+            # 归档集读 archive 孤儿分支（ops#658 fail-closed）
+            def git(*args):
+                subprocess.run(["git", "-C", tmp] + list(args),
+                               check=True, capture_output=True)
+            git("init", "-q", "-b", "main")
+            git("config", "user.email", "t@t")
+            git("config", "user.name", "t")
+            git("add", "board")
+            git("commit", "-qm", "board")
+            git("checkout", "-q", "--orphan", "archive")
+            git("rm", "-q", "-rf", "board")
+            os.makedirs(os.path.join(tmp, "board-archive"))
+            open(os.path.join(tmp, "board-archive", ".gitkeep"),
+                 "w").close()
+            git("add", "board-archive")
+            git("commit", "-qm", "archive")
+            git("checkout", "-q", "main")
+            git("remote", "add", "origin", tmp)
+            git("fetch", "-q", "origin",
+                "+refs/heads/archive:refs/remotes/origin/archive")
             before = digest_tree(board)
             env = {**os.environ, "CLERK_MODE": "live",
                    "CLERK_LIVE_ENABLE": "1"}

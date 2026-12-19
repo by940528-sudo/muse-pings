@@ -189,8 +189,7 @@ class ClerkLeaseDegradedTest(unittest.TestCase):
         self.assertNotIn("owner", acts[0]["update"]["set"])
 
     def test_bai0_silence_threshold_two_hours(self):
-        stamps = {"bai0": {"epoch": NOW - 90 * 60,
-                           "next_interval_min": 45}}
+        stamps = {"bai0": {"epoch": NOW - 90 * 60}}
         self.assertEqual(clerk_mod.reconcile_silence([], NOW, stamps), [])
         stamps["bai0"]["epoch"] = NOW - 121 * 60
         acts = clerk_mod.reconcile_silence([], NOW, stamps)
@@ -204,7 +203,7 @@ class ClerkLeaseDegradedTest(unittest.TestCase):
                   kind="silence", ref="ops#198", updated=NOW - 3700,
                   title="[问] 静默确认：bai6 请回岗落戳",
                   meta="member=bai6")
-        stamps = {"bai6": {"epoch": NOW - 7200, "next_interval_min": 15}}
+        stamps = {"bai6": {"epoch": NOW - 7200}}
         acts = clerk_mod.reconcile_silence([ask], NOW, stamps)
         self.assertEqual([a["kind"] for a in acts], ["silence-escalate"])
         self.assertEqual(acts[0]["row"]["owner"], "pool")
@@ -268,8 +267,7 @@ class WorldShadowArchiveTest(unittest.TestCase):
             "facts": {"prs": [], "issues": [], "branches": []},
             "board": [row()],
             # worldio 戳面形状为 at（非 epoch）：透传不得丢心跳
-            "heartbeats": {"bai6": {"at": NOW - 7200,
-                                    "next_interval_min": 15}},
+            "heartbeats": {"bai6": {"at": NOW - 7200}},
         }
         files, result, _digest = inbox.build_world(snap, NOW)
         self.assertIn("metrics/stale-lease.json", files)

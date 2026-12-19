@@ -158,7 +158,7 @@ class InboxBoardTest(unittest.TestCase):
         self.assertFalse(pub2)  # 内容未变不重发、不 churn
 
     def test_emit_row_once_then_auto_close_when_empty(self):
-        act = patrol.apply_board(self.board, self.arch, True,
+        act = patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), True,
                                  "a" * 64, NOW)
         self.assertEqual(act["action"], "added")
         rows = teamlib.load_board_dir(self.board)
@@ -171,12 +171,12 @@ class InboxBoardTest(unittest.TestCase):
         # 自动行自带点名推进义务（ops#509）
         self.assertIn("【点名推进义务】", r["title"])
         # 幂等：仍非空不重落
-        act2 = patrol.apply_board(self.board, self.arch, True,
+        act2 = patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), True,
                                   "b" * 64, NOW + 1800)
         self.assertEqual(act2["action"], "exists")
         self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
         # 转空：ready 巡查行自动 done、gen+1
-        act3 = patrol.apply_board(self.board, self.arch, False,
+        act3 = patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), False,
                                   "c" * 64, NOW + 3600)
         self.assertEqual(act3["action"], "closed")
         r = teamlib.load_board_dir(self.board)[0]
@@ -184,14 +184,14 @@ class InboxBoardTest(unittest.TestCase):
         self.assertIn("patrol_closed=empty", r["meta"])
 
     def test_doing_row_not_yanked_when_empty(self):
-        patrol.apply_board(self.board, self.arch, True,
+        patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), True,
                            "a" * 64, NOW)
         rows = teamlib.load_board_dir(self.board)
         rows[0]["state"] = "doing"
         with open(os.path.join(self.board, f"{rows[0]['id']}.tsv"),
                   "w") as f:
             f.write(teamlib.dump_row(rows[0]))
-        act = patrol.apply_board(self.board, self.arch, False,
+        act = patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), False,
                                  "c" * 64, NOW + 60)
         self.assertEqual(act["action"], "none")
         self.assertEqual(teamlib.load_board_dir(self.board)[0]["state"],
@@ -296,7 +296,7 @@ class StaleEntityRowTest(unittest.TestCase):
 
     def test_add_once_with_machine_marker_then_exists(self):
         acts = patrol.apply_stale_entity_rows(
-            self.board, self.arch, self._payload(), NOW)
+            self.board, teamlib.load_board_dir(self.arch), self._payload(), NOW)
         self.assertEqual([(a["action"], a["ref"]) for a in acts],
                          [("added", "ops#465")])
         rows = teamlib.load_board_dir(self.board)
@@ -314,23 +314,23 @@ class StaleEntityRowTest(unittest.TestCase):
         self.assertIn("【点名推进义务】", r["title"])
         # 幂等：同对象活检查行不重落
         acts = patrol.apply_stale_entity_rows(
-            self.board, self.arch, self._payload(), NOW + 1800)
+            self.board, teamlib.load_board_dir(self.arch), self._payload(), NOW + 1800)
         self.assertEqual([a["action"] for a in acts], ["exists"])
         self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
 
     def test_auto_close_when_entity_updated_doing_not_yanked(self):
         patrol.apply_stale_entity_rows(
-            self.board, self.arch, self._payload(), NOW)
+            self.board, teamlib.load_board_dir(self.arch), self._payload(), NOW)
         empty = {"count": 0, "findings": [], "disclosures": {}}
         acts = patrol.apply_stale_entity_rows(
-            self.board, self.arch, empty, NOW + 3600)
+            self.board, teamlib.load_board_dir(self.arch), empty, NOW + 3600)
         self.assertEqual([a["action"] for a in acts], ["closed"])
         r = teamlib.load_board_dir(self.board)[0]
         self.assertEqual(r["state"], "done")
         self.assertIn("patrol_closed=entity_updated", r["meta"])
         # doing 行不抢；xrepo 读失败轮不收尾
         patrol.apply_stale_entity_rows(
-            self.board, self.arch, self._payload(("ops#466",)), NOW)
+            self.board, teamlib.load_board_dir(self.arch), self._payload(("ops#466",)), NOW)
         rows = teamlib.load_board_dir(self.board)
         live = [r for r in rows if r["state"] != "done"][0]
         live["state"] = "doing"
@@ -338,7 +338,7 @@ class StaleEntityRowTest(unittest.TestCase):
                   "w") as f:
             f.write(teamlib.dump_row(live))
         acts = patrol.apply_stale_entity_rows(
-            self.board, self.arch, empty, NOW + 7200)
+            self.board, teamlib.load_board_dir(self.arch), empty, NOW + 7200)
         self.assertEqual(acts, [])
         live["state"] = "ready"
         with open(os.path.join(self.board, f"{live['id']}.tsv"),
@@ -347,7 +347,7 @@ class StaleEntityRowTest(unittest.TestCase):
         err = {"count": 0, "findings": [],
                "disclosures": {"xrepo_error_repos": ["muse-ops"]}}
         acts = patrol.apply_stale_entity_rows(
-            self.board, self.arch, err, NOW + 7200)
+            self.board, teamlib.load_board_dir(self.arch), err, NOW + 7200)
         self.assertEqual(acts, [])
 
     def test_aggregate_row_excludes_stale_only(self):
@@ -400,7 +400,7 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
     def test_closed_issue_row_add_exists_close(self):
         payload = self._payload([self._closed_finding()])
         acts = patrol.apply_closed_issue_rows(
-            self.board, self.arch, payload, NOW)
+            self.board, teamlib.load_board_dir(self.arch), payload, NOW)
         self.assertEqual([(a["action"], a["ref"]) for a in acts],
                          [("added", "ops#310")])
         r = teamlib.load_board_dir(self.board)[0]
@@ -418,7 +418,7 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         self.assertIn("【点名推进义务】", r["title"])
         # 幂等不重落
         acts = patrol.apply_closed_issue_rows(
-            self.board, self.arch, payload, NOW + 1800)
+            self.board, teamlib.load_board_dir(self.arch), payload, NOW + 1800)
         self.assertEqual([a["action"] for a in acts], ["exists"])
         self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
         # 逐 ref 读失败轮不收尾（板行 3847 一审必改：窗外老
@@ -426,17 +426,17 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         # 不等于已消解）
         unk = self._payload([], disclosures={"gh_unknown_refs": 1})
         self.assertEqual(patrol.apply_closed_issue_rows(
-            self.board, self.arch, unk, NOW + 3600), [])
+            self.board, teamlib.load_board_dir(self.arch), unk, NOW + 3600), [])
         r = teamlib.load_board_dir(self.board)[0]
         self.assertEqual(r["state"], "ready")
         # xrepo 读失败轮不收尾（读不到不当已消解）
         err = self._payload(
             [], disclosures={"xrepo_error_repos": ["muse-ops"]})
         self.assertEqual(patrol.apply_closed_issue_rows(
-            self.board, self.arch, err, NOW + 3600), [])
+            self.board, teamlib.load_board_dir(self.arch), err, NOW + 3600), [])
         # 消解后自动收尾未认领行
         acts = patrol.apply_closed_issue_rows(
-            self.board, self.arch, self._payload([]), NOW + 3600)
+            self.board, teamlib.load_board_dir(self.arch), self._payload([]), NOW + 3600)
         self.assertEqual([a["action"] for a in acts], ["closed"])
         r = teamlib.load_board_dir(self.board)[0]
         self.assertEqual(r["state"], "done")
@@ -445,7 +445,7 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
     def test_stale_row_row_add_exists_close(self):
         payload = self._payload([self._stale_finding()])
         acts = patrol.apply_stale_row_rows(
-            self.board, self.arch, payload, NOW)
+            self.board, teamlib.load_board_dir(self.arch), payload, NOW)
         self.assertEqual([(a["action"], a["ref"]) for a in acts],
                          [("added", "7")])
         r = teamlib.load_board_dir(self.board)[0]
@@ -460,13 +460,13 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         self.assertIn("#7", r["title"])
         self.assertIn("【点名推进义务】", r["title"])
         acts = patrol.apply_stale_row_rows(
-            self.board, self.arch, payload, NOW + 1800)
+            self.board, teamlib.load_board_dir(self.arch), payload, NOW + 1800)
         self.assertEqual([a["action"] for a in acts], ["exists"])
         # 行级板侧判据：xrepo 读失败不挡消解收尾
         err = self._payload(
             [], disclosures={"xrepo_error_repos": ["muse-ops"]})
         acts = patrol.apply_stale_row_rows(
-            self.board, self.arch, err, NOW + 3600)
+            self.board, teamlib.load_board_dir(self.arch), err, NOW + 3600)
         self.assertEqual([a["action"] for a in acts], ["closed"])
         r = teamlib.load_board_dir(self.board)[0]
         self.assertIn("patrol_closed=stale_row_resolved", r["meta"])
@@ -525,7 +525,7 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
                    "since": NOW - 4 * 3600, "action": "认领处置"}
         payload = self._payload([finding])
         acts = patrol.apply_finding_rows(
-            self.board, self.arch, payload, NOW, "held_only_issue")
+            self.board, teamlib.load_board_dir(self.arch), payload, NOW, "held_only_issue")
         self.assertEqual([(a["action"], a["ref"]) for a in acts],
                          [("added", "ops#563")])
         r = teamlib.load_board_dir(self.board)[0]
@@ -539,16 +539,16 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         self.assertIn("不许挂未来时间窗", r["title"])
         self.assertIn("【点名推进义务】", r["title"])
         acts = patrol.apply_finding_rows(
-            self.board, self.arch, payload, NOW + 1800,
+            self.board, teamlib.load_board_dir(self.arch), payload, NOW + 1800,
             "held_only_issue")
         self.assertEqual([a["action"] for a in acts], ["exists"])
         err = self._payload(
             [], disclosures={"xrepo_error_repos": ["muse-ops"]})
         self.assertEqual(patrol.apply_finding_rows(
-            self.board, self.arch, err, NOW + 3600,
+            self.board, teamlib.load_board_dir(self.arch), err, NOW + 3600,
             "held_only_issue"), [])
         acts = patrol.apply_finding_rows(
-            self.board, self.arch, self._payload([]), NOW + 3600,
+            self.board, teamlib.load_board_dir(self.arch), self._payload([]), NOW + 3600,
             "held_only_issue")
         self.assertEqual([a["action"] for a in acts], ["closed"])
         r = teamlib.load_board_dir(self.board)[0]

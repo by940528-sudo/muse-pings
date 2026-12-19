@@ -15,7 +15,7 @@ NOW = 1796837700
 def stamp(epoch, used=None, reset=None):
     d = {"epoch": epoch, "used_pct": used, "reset_at": reset,
          "quota_rem": None, "team_ver": None, "brief_ver": None,
-         "round_gap": None, "next_interval_min": None,
+         "round_gap": None,
          "board_read": None, "shell": None, "brief_ver_verified": None,
          "quota": None, "doorbell_ver": None, "raw": {}}
     return d
@@ -675,21 +675,18 @@ class WakeIntervalTest(unittest.TestCase):
     def test_bai0_always_45(self):
         self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
 
-    def test_old_stamp_field_parse_compat_new_stamp_absent(self):
+    def test_old_stamp_interval_field_ignored(self):
+        # 兼容已删（板行 5022）：旧戳残留间隔行不再解析/沿用，
+        # 期望间隔只按身份常量
         st = teamlib.parse_stamp(
             "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
-        self.assertEqual(st["next_interval_min"], 45)
+        self.assertNotIn("next_interval_min", st)
+        self.assertNotIn("next_interval_min", st["raw"])
         self.assertEqual(st["schema_ver"], 0)  # 旧戳缺位＝0
-        self.assertEqual(st["raw"]["next_interval_min"], "45")
-        st_new = teamlib.parse_stamp("1796837700\nused_pct: 90\n")
-        self.assertIsNone(st_new["next_interval_min"])
-        # 期望间隔：旧戳沿用字段、新戳按身份常量
-        self.assertEqual(
-            teamlib.stamp_expected_interval_min("bai6", st), 45)
-        self.assertEqual(
-            teamlib.stamp_expected_interval_min("bai6", st_new), 15)
-        self.assertEqual(
-            teamlib.stamp_expected_interval_min("bai0", st_new), 45)
+        self.assertFalse(
+            hasattr(teamlib, "stamp_expected_interval_min"))
+        self.assertEqual(teamlib.wake_interval_min("bai6"), 15)
+        self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
 
 
 class StampTtlTest(unittest.TestCase):
@@ -701,7 +698,6 @@ class StampTtlTest(unittest.TestCase):
     def test_non_bai0_always_1h(self):
         for meta in ({"used_pct": "50", "reset_at": self.RESET},
                      {"used_pct": "90", "reset_at": self.RESET},
-                     {"next_interval_min": "45"},
                      {"used_pct": "unknown", "reset_at": "unknown"},
                      {}, None):
             self.assertEqual(
