@@ -21,8 +21,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
+import gh
 import store  # noqa: E402
-import team_transport as transport  # noqa: E402
+from gh import transport  # noqa: E402
 import teamlib  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import worldbuild  # noqa: E402
@@ -305,7 +306,7 @@ class BatchPublishTest(unittest.TestCase):
             lambda: (entries, expect_shas, None), "msg", branch="main",
             retries=2, on_retry=lambda *a: None)
 
-    def _fake_api(self, ref_statuses):
+    def _fake_api(self, ref_statuses, tree_entries=()):
         calls = []
 
         def fake(method, repo, path, body=None):
@@ -314,6 +315,8 @@ class BatchPublishTest(unittest.TestCase):
                 return 200, {"object": {"sha": "a" * 40}}
             if path.startswith("git/commits/"):
                 return 200, {"tree": {"sha": "b" * 40}}
+            if path.startswith("git/trees/"):
+                return 200, {"tree": list(tree_entries)}
             if path == "git/trees":
                 return 201, {"sha": "c" * 40}
             if path == "git/commits":
@@ -324,7 +327,7 @@ class BatchPublishTest(unittest.TestCase):
 
         return calls, fake
 
-    def test_five_rest_regardless_of_entries(self):
+    def test_six_rest_regardless_of_entries(self):
         calls, fake = self._fake_api([200])
         entries = [(f"board-archive/{i}.tsv", "x") for i in range(50)]
         entries += [(f"board/{i}.tsv", None) for i in range(50)]
@@ -435,8 +438,6 @@ class BatchPublishTest(unittest.TestCase):
                 self._publish([("board-archive/9.tsv", "x")])
         self.assertEqual(cm.exception.status, 403)
         self.assertEqual(len(calls), 1)
-
-
 
 
 class PoolReadingsTest(unittest.TestCase):

@@ -244,6 +244,23 @@ def ci_files(facts, now):
     return files
 
 
+def _rest_counts_doc(snapshot, now):
+    """worldbuild REST 打点发射文档（ops#437/679）：分桶＋按
+    池/resource 分开的 readings（带 reset/记录时刻、补 source
+    工作流），旧 last_used 无池别无 reset 只作兼容保留。"""
+    rb = snapshot.get("rest_buckets") or {}
+    return {"generated_at": now, "source": "worldbuild",
+            "rest": snapshot.get("rest"),
+            "buckets": rb.get("buckets"), "total": rb.get("total"),
+            "last_used": rb.get("last_used"),
+            "last_remaining": rb.get("last_remaining"),
+            "last_reset": rb.get("last_reset"),
+            "interval_start": rb.get("interval_start"),
+            "interval_end": rb.get("interval_end"),
+            "readings": [dict(r, source="worldbuild")
+                         for r in (rb.get("readings") or [])]}
+
+
 def build_world(snapshot, now, prev_state=None, latency_samples=None,
                  proposal_records=None, daily_pages=None,
                  brief_file_text=None):
@@ -331,26 +348,8 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
     # used/remaining，同批进 world 分支提交，不进内容哈希（同
     # latency 口径：只有计数变化不单独发布）。消费者为采集器
     # team-quota-sync（行 B）。
-    files["metrics/rest-counts.json"] = _json_text({
-        "generated_at": now, "source": "worldbuild",
-        "rest": snapshot.get("rest"),
-        "buckets": (snapshot.get("rest_buckets") or {}).get("buckets"),
-        "total": (snapshot.get("rest_buckets") or {}).get("total"),
-        "last_used": (snapshot.get("rest_buckets") or {}).get("last_used"),
-        "last_remaining": (snapshot.get("rest_buckets") or {}).get(
-            "last_remaining"),
-        "interval_start": (snapshot.get("rest_buckets") or {}).get(
-            "interval_start"),
-        "interval_end": (snapshot.get("rest_buckets") or {}).get(
-            "interval_end"),
-        # 单一口径读数（ops#679）：按池/resource 分开、带
-        # reset 与记录时刻、发射端补 source 工作流；旧
-        # last_used 无池别无 reset 不可切窗，只作兼容保留。
-        "last_reset": (snapshot.get("rest_buckets") or {}).get(
-            "last_reset"),
-        "readings": [dict(r, source="worldbuild") for r in
-                     ((snapshot.get("rest_buckets") or {}).get(
-                         "readings") or [])]})
+    files["metrics/rest-counts.json"] = _json_text(
+        _rest_counts_doc(snapshot, now))
     # 每日五个数页（ops#493）：只带本轮新页，已有页非受管保留；
     # 不进 digest（否则次轮无新页哈希翻转多发一提交）。
     if daily_pages:

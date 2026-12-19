@@ -342,7 +342,7 @@ def reconcile_window(samples, records, t0, t1, gap_max=GAP_MAX_SEC):
 # clerk-pat 桶，序列仍呈两条交错单调曲线（高低交替、约 2 倍），
 # 且文档不带 reset，下降无法区分真重置与交错低读数。本节定
 # 单一口径：读数 = (pool, resource, used, remaining, reset,
-# at, source)，发射端按池分开（team_transport.readings）；
+# at, source)，发射端按池分开（gh.transport readings）；
 # 序列按 reset 切窗、窗内取单调包络（交错低读数抑制并披露，
 # 下降须 reset 变新或后续读数坐实才认重置，与成员池下降
 # 坐实法同判据）。采集器 import 本节函数产出数据面，不另写。

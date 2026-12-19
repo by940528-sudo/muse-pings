@@ -49,7 +49,7 @@ def _prev_full_scan_at(repo_root):
 
 def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
     """REST 打点计数捎带（by940528-sudo/muse-ops#437 行 A）：计数
-    在 team_transport 收口纯本地完成（零新增 REST），本函数只读
+    在 gh.transport 收口纯本地完成（零新增 REST），本函数只读
     进程内快照。每轮打结构化日志行 REST_COUNTS；schedule live 轮
     另把 metrics/rest-clerk.json 随轮写回仓（Contents API，凭据
     走写板同路 github.token 不占共享池；事件轮不落文件防提交
@@ -63,8 +63,8 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
     轮据 _prev_full_scan_at 取较新者跳过重复全量；事件轮未跑
     全量（冷却跳过/全 error）不写。"""
     try:
-        import team_transport
-        snap = team_transport.snapshot_counts()
+        from gh import transport
+        snap = transport.snapshot_counts()
     except Exception as e:
         log(f"REST 打点快照读取失败（{type(e).__name__}: {e}），本轮不捎带")
         return None

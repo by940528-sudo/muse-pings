@@ -131,13 +131,16 @@ def _apply_auth(request, raw=None):
 _COUNT_LOCK = threading.Lock()
 _PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
          "last_reset": None, "graphql_total": 0, "first_at": None,
-         "last_at": None, "last_signal": None}
+         "last_at": None, "last_signal": None, "readings": {}}
 
 
-def _auth_label():
+def _auth_label(raw=None):
     """凭据身份标签：成员令牌与 Actions 的 github.token 不在同一
-    限额池，文员两把凭据必须分开计数，否则残差对账失真。"""
-    kind, val = _auth_mode()
+    限额池，文员两把凭据必须分开计数，否则残差对账失真。
+    raw 为调用点明示 auth（ops#679）：明示凭据优先于环境推断，
+    免显式 auth 的调用被环境标签错归池；bearer 明示须同时给
+    auth_label（令牌值本身判不出池），未给时回退环境推断。"""
+    kind, val = _auth_mode(raw)
     if kind == "surrogate":
         return "member"
     if kind == "env" and val == "CLERK_GH_TOKEN":
@@ -232,13 +235,15 @@ def _load_count_file():
         if isinstance(d, dict):
             for k, v in (("reset", None), ("buckets", {}),
                          ("reported", {}), ("pending", {}),
-                         ("last_used", None), ("last_remaining", None)):
+                         ("last_used", None), ("last_remaining", None),
+                         ("readings", {})):
                 d.setdefault(k, v)
             return d
     except (OSError, ValueError):
         pass
     return {"reset": None, "buckets": {}, "reported": {},
-            "pending": {}, "last_used": None, "last_remaining": None}
+            "pending": {}, "last_used": None, "last_remaining": None,
+            "readings": {}}
 
 
 class _CountFileLock:
@@ -279,6 +284,36 @@ def _header_int(headers, name):
         return None
 
 
+def _merge_reading(readings, pool, resource, used, rem, reset, limit,
+                   at):
+    """读数按 (凭据池, resource) 分开记（ops#679）：旧口径全进程
+    只有一个 last_used，clerk 进程里 clerk-pat 与 actions-token
+    两池、core 与 search/graphql 两 resource 的响应头互相覆盖，
+    序列分钟内大幅摆动、不可切窗。每条读数带池/resource/reset/
+    记录时刻；同一 reset 窗内只升不降（并行响应乱序到达、或
+    同池交错低读数不得把包络拉低，低读数计数 dropped_low 披露
+    不静默吞），reset 变新才换窗。返回是否更新了包络。"""
+    if used is None and rem is None:
+        return False
+    key = f"{pool}|{resource}"
+    prev = readings.get(key)
+    if prev is not None and reset is not None \
+            and prev.get("reset") is not None:
+        if reset < prev["reset"]:
+            prev["dropped_low"] = prev.get("dropped_low", 0) + 1
+            return False
+        if reset == prev["reset"] and used is not None \
+                and prev.get("used") is not None \
+                and used < prev["used"]:
+            prev["dropped_low"] = prev.get("dropped_low", 0) + 1
+            return False
+    readings[key] = {"pool": pool, "resource": resource,
+                     "used": used, "remaining": rem,
+                     "reset": reset, "limit": limit, "at": at,
+                     "dropped_low": (prev or {}).get("dropped_low", 0)}
+    return True
+
+
 def response_message(data):
     """响应体 -> message 文本（dict 的 message 字段或原文截断）；
     只作限流信号事实捕获，判读归 teamlib.rate_limit_verdict。"""
@@ -305,7 +340,7 @@ def last_rate_signal():
 
 
 def record_response(method, url, headers, auth_label=None,
-                    status=None, message=""):
+                    status=None, message="", auth_raw=None):
     """记一次已收到响应的 REST 调用（成功与 HTTP 错误都记，网络层
     失败未达 GitHub 不记）。纯本地计数＋文件落盘，零 REST；
     任何计数异常都吞掉，绝不影响请求结果。GraphQL 与 REST
@@ -330,43 +365,67 @@ def record_response(method, url, headers, auth_label=None,
     except Exception:
         pass
     try:
-        if urllib.parse.urlparse(url).path.rstrip("/") == "/graphql":
-            with _COUNT_LOCK:
-                _PROC["graphql_total"] = _PROC.get("graphql_total", 0) + 1
-            return
-        bucket = route_bucket(method, url, auth_label=auth_label)
+        pool = auth_label or _auth_label(auth_raw)
+        try:
+            resource = (headers.get("x-ratelimit-resource")
+                        if headers is not None else None) or "core"
+        except Exception:
+            resource = "core"
         used = _header_int(headers, "x-ratelimit-used")
         rem = _header_int(headers, "x-ratelimit-remaining")
         reset = _header_int(headers, "x-ratelimit-reset")
+        limit = _header_int(headers, "x-ratelimit-limit")
+        if urllib.parse.urlparse(url).path.rstrip("/") == "/graphql":
+            with _COUNT_LOCK:
+                _PROC["graphql_total"] = _PROC.get("graphql_total", 0) + 1
+                # GraphQL 读数单列 resource=graphql（ops#679），
+                # 不覆盖 core 的 last_used/remaining/reset。
+                _merge_reading(_PROC.setdefault("readings", {}), pool,
+                               "graphql", used, rem, reset, limit,
+                               int(time.time()))
+            return
+        bucket = route_bucket(method, url, auth_label=pool)
         with _COUNT_LOCK, _CountFileLock():
             _PROC["buckets"][bucket] = _PROC["buckets"].get(bucket, 0) + 1
             _now = time.time()
             if _PROC.get("first_at") is None:
                 _PROC["first_at"] = _now
             _PROC["last_at"] = _now
-            if used is not None:
-                _PROC["last_used"] = used
-            if rem is not None:
-                _PROC["last_remaining"] = rem
-                _PROC["last_remaining_at"] = time.time()
-            if reset is not None:
-                _PROC["last_reset"] = reset
+            _merge_reading(_PROC.setdefault("readings", {}), pool,
+                           resource, used, rem, reset, limit,
+                           int(_now))
+            # 旧字段 last_used/last_remaining/last_reset 只认
+            # core resource（ops#679）：search 等独立桶读数不再
+            # 覆盖 core 序列；多池进程里它仍是最近 core 响应，
+            # 池别以 readings 为准，消费者不得再拿它当某池读数。
+            if resource == "core":
+                if used is not None:
+                    _PROC["last_used"] = used
+                if rem is not None:
+                    _PROC["last_remaining"] = rem
+                    _PROC["last_remaining_at"] = time.time()
+                if reset is not None:
+                    _PROC["last_reset"] = reset
             d = _load_count_file()
+            _merge_reading(d.setdefault("readings", {}), pool,
+                           resource, used, rem, reset, limit,
+                           int(_now))
             # 按限额窗滚动：窗已过且见到新 reset 时，未上报增量先
             # 折进 pending 携带，累计清零，不丢窗尾计数。
-            if (reset is not None and d.get("reset") is not None
+            if (resource == "core" and reset is not None
+                    and d.get("reset") is not None
                     and reset != d["reset"] and time.time() >= d["reset"]):
                 for k, v in (d.get("buckets") or {}).items():
                     left = v - (d.get("reported") or {}).get(k, 0)
                     if left > 0:
                         d["pending"][k] = d["pending"].get(k, 0) + left
                 d["buckets"], d["reported"] = {}, {}
-            if reset is not None:
+            if resource == "core" and reset is not None:
                 d["reset"] = reset
             d["buckets"][bucket] = d["buckets"].get(bucket, 0) + 1
-            if used is not None:
+            if resource == "core" and used is not None:
                 d["last_used"] = used
-            if rem is not None:
+            if resource == "core" and rem is not None:
                 d["last_remaining"] = rem
             _save_count_file(d)
     except Exception:
@@ -400,6 +459,11 @@ def snapshot_counts():
                 "last_remaining": _PROC["last_remaining"],
                 "last_reset": _PROC["last_reset"],
                 "graphql_total": _PROC.get("graphql_total", 0),
+                # 按池/resource 分开的读数包络（ops#679），每条
+                # 带 pool/resource/used/remaining/reset/limit/at；
+                # 发射端补 source 即成单一口径读数序列。
+                "readings": [dict(v) for _k, v in sorted(
+                    (_PROC.get("readings") or {}).items())],
                 # 增量所属区间（ops#488 板行 3679）：采集侧按区间
                 # 分摊归窗，不按落戳/快照时刻整段归窗。
                 "interval_start": _PROC.get("first_at"),
@@ -419,8 +483,13 @@ def peek_stamp_delta():
                 delta[k] = delta.get(k, 0) + left
         snap = {"buckets": dict(d.get("buckets") or {}),
                 "pending": dict(d.get("pending") or {})}
-        return (dict(sorted(delta.items())), d.get("last_used"),
-                d.get("last_remaining"), snap)
+        # 戳的 rest_used 只报 member|core 包络（ops#679）：本机
+        # 零星 clerk-pat 支出不许把成员池读数顶掉；无 member
+        # 读数时回退旧字段（旧账本兼容）。
+        _m = (d.get("readings") or {}).get("member|core") or {}
+        return (dict(sorted(delta.items())),
+                _m.get("used", d.get("last_used")),
+                _m.get("remaining", d.get("last_remaining")), snap)
 
 
 def commit_stamp_delta(snap):
@@ -481,7 +550,8 @@ def _reset_counts_for_test():
                       "last_remaining": None, "last_remaining_at": None,
                       "last_reset": None,
                       "graphql_total": 0, "first_at": None,
-                      "last_at": None, "last_signal": None})
+                      "last_at": None, "last_signal": None,
+                      "readings": {}})
 
 
 def _is_retryable_read(method, url, body):
@@ -551,6 +621,7 @@ def request_raw(method, path, body=None, headers=None, auth=None,
                 payload = payload.encode()
             record_response(method, url, getattr(resp, "headers", None),
                             auth_label=auth_label, status=resp.status,
+                            auth_raw=auth,
                             message=response_message(payload))
             out_headers = dict(getattr(resp, "headers", None) or {})
             if resp.status == 304 and cached:
@@ -566,7 +637,7 @@ def request_raw(method, path, body=None, headers=None, auth=None,
         if isinstance(payload, str):
             payload = payload.encode()
         record_response(method, url, getattr(e, "headers", None),
-                        auth_label=auth_label, status=e.code,
+                        auth_label=auth_label, status=e.code, auth_raw=auth,
                         message=response_message(payload))
         if e.code == 304 and cached:
             return cached[1], dict(cached[2]), cached[3]
