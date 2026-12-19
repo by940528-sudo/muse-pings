@@ -64,6 +64,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import execsnap  # noqa: E402 执行件快照（ops#524）
+import flags  # noqa: E402 开关统一登记入口（ops#645）
 if __name__ == "__main__":
     # 启动快照（ops#524 候选 A）：import 同目录模块前快照
     # 执行闭包 re-exec，并发 reset 换文件不混载在跑门铃
@@ -537,7 +538,7 @@ def main(argv=None):
     ap.add_argument("--as", dest="member",
                     default=os.environ.get("TEAM_USER", ""))
     ap.add_argument("--root",
-                    default=os.environ.get("TEAM_CLONE", "."))
+                    default=flags.get("TEAM_CLONE") or ".")
     ap.add_argument("--state-dir", default=None)
     ap.add_argument("--dry-run", action="store_true",
                     help="不写心跳/状态，只判读（演练用）")
