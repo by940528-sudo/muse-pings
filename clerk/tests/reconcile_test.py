@@ -598,12 +598,45 @@ class SeriesTest(unittest.TestCase):
                 [(3300, 3300), (3900, 100, 3600), (4200, 400)],
                 0, 4000),
             [0, 3600, 4000])
-        # 浅回落真重置不被幻影清洗吃掉
+        # 浅回落噪声不切界（ops#690 口径变更：400->350
+        # 未跌破半峰且爬回，按普通段净额，pool 不虚增）
         shallow = [(0, 0), (300, 400), (600, 350), (900, 450),
                    (1200, 550)]
         self.assertEqual(
             reconcile.window_boundaries(shallow, 0, 1200),
+            [0, 1200])
+        pt = reconcile.pool_total(shallow, 0, 1200)
+        self.assertEqual(pt["resets"], 0)
+        self.assertAlmostEqual(pt["pool_total"], 550)
+        # 真重置恰一界：跌破半峰且坐实不爬回
+        true_reset = [(0, 0), (300, 4000), (600, 100),
+                      (900, 300), (1200, 500)]
+        self.assertEqual(
+            reconcile.window_boundaries(true_reset, 0, 1200),
             [0, 600, 1200])
+        self.assertEqual(
+            reconcile.pool_total(true_reset, 0, 1200)["resets"], 1)
+        # 跌破半峰但坐实窗内爬回峰值：交错噪声不切界
+        bounce = [(0, 0), (300, 4000), (600, 1000),
+                  (900, 4200), (1200, 4400)]
+        self.assertEqual(
+            reconcile.window_boundaries(bounce, 0, 1200),
+            [0, 1200])
+        # 累积浅回落跌破半峰（含等号）判实质重置，界落
+        # 跌破点（ops#690 取舍钉死）
+        accum = [(0, 0), (300, 4000), (600, 3000),
+                 (900, 2000), (1200, 2100)]
+        self.assertEqual(
+            reconcile.window_boundaries(accum, 0, 1200),
+            [0, 900, 1200])
+        # 同刻 reset_epoch 证据：切界与 resets 计数一致
+        same_t = [(0, 0), (300, 4000), (300, 100, 300),
+                  (600, 300)]
+        self.assertEqual(
+            reconcile.window_boundaries(same_t, 0, 600),
+            [0, 300, 600])
+        self.assertEqual(
+            reconcile.pool_total(same_t, 0, 600)["resets"], 1)
         # 多点陈旧低段整段剔除
         multi = [(0, 0), (300, 3000), (600, 1000), (900, 1200),
                  (1200, 3300)]
