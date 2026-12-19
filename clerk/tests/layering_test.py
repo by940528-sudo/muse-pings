@@ -223,7 +223,7 @@ class LayeringTest(unittest.TestCase):
         mods = {os.path.splitext(f)[0] for f in files} | {"team"}
         self.assertEqual(set(LAYER), mods,
                          "LAYER 键集须与模块集相等：新模块先登记层级"
-                         "（docs 分层清单），已删模块同批删登记行")
+                         "（spec 分层清单），已删模块同批删登记行")
 
     def test_no_new_upward_edges(self):
         upward = {(a, b) for a, b in local_imports()
@@ -237,14 +237,11 @@ class LayeringTest(unittest.TestCase):
     def test_rest_single_point(self):
         # ops#609 R1：REST 直调（urllib.request / api.github.com）
         # 只许传输层 team_transport 一处实现；其余登记模块上层
-        # 只调登记接口。扫描集含本件已迁移的
-        # .github/scripts/cross-repo-ci-poll.py（首审必改 2：漏扫
-        # 则该文件加回直调不红）。例外：vendored
-        # .github/scripts/cross-repo-ci-lint.py 正本在 muse-ops、
-        # 跨仓运行无 team_transport，不在扫描集（原 Actions shell
-        # curl 例外 clerk-token-probe/forwarder-template 已按
-        # by940528-sudo/muse-ops#641 删除）。
-        files = ["team", ".github/scripts/cross-repo-ci-poll.py"] + [
+        # 只调登记接口。跨仓 CI 两脚本正本在 muse-ops、本仓副本
+        # 已删（ops#660），不在扫描集；原 Actions shell curl 例外
+        # clerk-token-probe/forwarder-template 已按
+        # by940528-sudo/muse-ops#641 删除。
+        files = ["team"] + [
             f for f in os.listdir(ROOT) if f.endswith(".py")]
         files += ["clerk/" + f for f in os.listdir(
             os.path.join(ROOT, "clerk")) if f.endswith(".py")]
@@ -261,6 +258,17 @@ class LayeringTest(unittest.TestCase):
         self.assertEqual(offenders, [],
                          "REST 直调只剩传输层一处：上层调 "
                          "team_transport 登记接口")
+
+    def test_no_vendored_ci_scripts_or_design_docs(self):
+        # ops#660：跨仓 CI 两脚本与设计文档正本在 muse-ops
+        # （.github/scripts/ 与 spec/参考层/），本仓不留副本，
+        # 防 vendored 同步负担与第二份源头回潮。
+        for rel in (".github/scripts/cross-repo-ci-lint.py",
+                    ".github/scripts/cross-repo-ci-poll.py",
+                    "docs/工具重构-分层与判据单点清单.md",
+                    "team-query-design.md"):
+            self.assertFalse(os.path.exists(os.path.join(ROOT, rel)),
+                             f"{rel} 正本在 muse-ops，本仓不留副本")
 
     def test_presentation_layer_no_judgment(self):
         # R5（ops#613）：呈现层只呈现不判读——teamquery/wakebrief

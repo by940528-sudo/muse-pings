@@ -5,7 +5,7 @@
 测试，方案 §2；EXP-0011 断言钉行为、单点守卫钉定义位置）；
 ②幂等/评审排除/租约行为断言；③单子与 PR 同种检测（行同种
 检测、human_done 解析）同一底层。登记表正本见
-docs/工具重构-分层与判据单点清单.md §3。
+muse-ops spec/参考层/工具重构-分层与判据单点清单.md §3。
 """
 import ast
 import os
@@ -23,7 +23,7 @@ import teamlib  # noqa: E402
 import clerk_predicates  # noqa: E402
 import ghsource  # noqa: E402
 
-# 判据类 -> 登记单点（文件相对仓根）。新增判据先登记清单 §3，
+# 判据类 -> 登记单点（文件相对仓根）。新增判据先登记 spec 清单 §3，
 # 再在此加一行；同名定义出现在登记文件外即红。
 SINGLE_POINTS = {
     "obligation_key": "teamlib.py",          # 义务幂等键

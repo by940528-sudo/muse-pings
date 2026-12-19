@@ -7,7 +7,7 @@
 读板、读 GitHub、格式化全在别的模块（boardsnap / ghread /
 teamquery），本模块不碰任何 I/O，夹具可全量断言。
 
-口径正本＝查询面设计稿（team-query-design.md）第五节：
+口径正本＝muse-ops spec/参考层/team查询面设计.md 第五节：
 - 图节点＝活板行＋归档行（归档行以 archived=True 参与；只有 id、
   无行内容的归档号建成虚拟 done 节点，作链的合法终点）。
 - 唯一计入链长的边＝blocked_by 里的整数行号。自由文本门控是
