@@ -208,7 +208,15 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    4569,
+    4570,
+    4571,
+    4572,
+    4575,
+    4576,
+    4577
+   ],
    "branch": "",
    "due": 0,
    "gen": 1,
@@ -216,14 +224,14 @@
    "id": 4793,
    "kind": "",
    "lease_until": 0,
-   "meta": "created_at=1797672398;idem=e5aae59e8736f805;origin=ops%23673",
+   "meta": "created_at=1797672398;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F673%23issuecomment-7864692573;gated_at=1797673156;gated_by=bai12;idem=e5aae59e8736f805;origin=ops%23673",
    "next": "",
    "owner": "bai12",
    "ref": "ops#673",
    "src": "",
    "state": "ready",
    "title": "复盘自查逐blob批量写并领全员自查链",
-   "updated": 1797672398,
+   "updated": 1797673156,
    "wo": ""
   },
   {
@@ -268,19 +276,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai12/bai12-20261219-183007-a1",
    "id": 4800,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1797676743,
    "meta": "created_at=1797672781;idem=11b1c2a14b87ca71;origin=ops%23673",
    "next": "",
    "owner": "bai12",
    "ref": "ops#673",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "排期裁定送达:本单排二轮收口后,名下行请gate到二轮剩余行",
-   "updated": 1797672781,
+   "updated": 1797673143,
    "wo": ""
   },
   {
@@ -446,15 +454,15 @@
    "holder": "bai15/bai15-20261219-1836",
    "id": 4811,
    "kind": "review",
-   "lease_until": 1797676664,
-   "meta": "claimed_at=1797673064;dispatched=1797673081;obligation=bca70ec4079f;obligation_head=4009dd77acb2d061ff98e94d00d4ec6076746601;origin=pings%23267;presentation=expanded;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4811.json",
-   "next": "审当前头并 /verdict 落痕",
+   "lease_until": 1797676743,
+   "meta": "claimed_at=1797673064;dispatched=1797673081;obligation=bca70ec4079f;obligation_head=4009dd77acb2d061ff98e94d00d4ec6076746601;origin=pings%23267;presentation=expanded;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4811.json;progress_at=1797673143;progress_done=1;progress_stage=%E6%8E%A5%E5%AE%A1%E5%B7%B2%E7%95%99%E5%B8%96-%E6%A0%B8diff%E4%B8%8Emergeable;progress_total=4",
+   "next": "续审核对后verdict并合入或挂起",
    "owner": "bai15",
    "ref": "pings#267",
    "src": "derive-review-pings-267",
    "state": "doing",
    "title": "[审] pings#267 派生评审认领",
-   "updated": 1797673081,
+   "updated": 1797673143,
    "wo": ""
   }
  ],
@@ -655,6 +663,25 @@
    "due": 0,
    "gen": 2,
    "holder": "",
+   "id": 4783,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797672212;dispatched=1797672232;idem=8445a3ac269d5b9b;origin=pings%23267;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4783.json;progress_at=1797672838;progress_done=3;progress_stage=%E5%B7%B2%E6%8E%A8%E6%96%B0%E5%A4%B4%E5%BE%85%E9%94%80%E8%A1%8C;progress_total=4",
+   "next": "team done 4783并读回",
+   "owner": "bai12",
+   "ref": "pings#267",
+   "src": "",
+   "state": "done",
+   "title": "[冲突] pings#267 与 main 冲突同步（头 ba3c3bdc，作者 bai12，关联 ops#650）",
+   "updated": 1797672846,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "",
    "id": 4789,
    "kind": "silence",
    "lease_until": 0,
@@ -745,12 +772,11 @@
    "wo": ""
   }
  ],
- "content_hash": "76dc9408d420e6f55a67660d2fa3066f3cd2272920e5fb5e599eb23e63a95880",
+ "content_hash": "b0452f395164f830cdffa64087302ad251554e046dd85ce9b0e0db38b9bf71a5",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#272 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/muse-pings#275 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/muse-pings#277 PR 补取未齐（mergeable），水位压住下轮重试"
+  "by940528-sudo/muse-pings#275 PR 补取未齐（mergeable），水位压住下轮重试"
  ],
  "derive": {
   "actions_proposed_not_executed": [],
@@ -840,6 +866,55 @@
      "pred": "",
      "satisfied": false,
      "to": "#4575"
+    },
+    {
+     "from": "#4793",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4569"
+    },
+    {
+     "from": "#4793",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4570"
+    },
+    {
+     "from": "#4793",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4571"
+    },
+    {
+     "from": "#4793",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4572"
+    },
+    {
+     "from": "#4793",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4575"
+    },
+    {
+     "from": "#4793",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4576"
+    },
+    {
+     "from": "#4793",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#4577"
     },
     {
      "from": "#4805",
@@ -954,7 +1029,7 @@
     },
     {
      "ref": "#4800",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -1004,15 +1079,15 @@
     }
    ],
    "summary": {
-    "edges": 14,
+    "edges": 21,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 14
+    "unsatisfied": 21
    }
   },
   "metrics": {
    "by_kind": {
-    "conflict": 4,
+    "conflict": 5,
     "decide": 1,
     "re-review": 4,
     "review": 4,
@@ -1020,15 +1095,15 @@
     "unblock": 2,
     "work": 42
    },
-   "graph_edges": 14,
+   "graph_edges": 21,
    "graph_unknown": 0,
-   "graph_unsatisfied": 14,
+   "graph_unsatisfied": 21,
    "inbox": {
     "bai0": 3,
     "bai1": 2,
     "bai10": 1,
     "bai11": 3,
-    "bai12": 2,
+    "bai12": 3,
     "bai13": 3,
     "bai14": 4,
     "bai15": 5,
@@ -1041,7 +1116,7 @@
     "bai8": 2,
     "bai9": 9
    },
-   "obligations": 60,
+   "obligations": 61,
    "pool": 4,
    "proposals": {},
    "suspended": 9
@@ -1082,7 +1157,7 @@
   "stale_lease_auto_source": "default-on",
   "version": 1
  },
- "derive_hash": "c7fe07f752454a6ae529f9388daf5b0a7c6c95fa550bb4df2e873ee134e8cfeb",
+ "derive_hash": "ac60867f4f7769e8248e062d5bc577f167c90d788ab381c1678d18e9941a63d0",
  "derive_state": {
   "06f1c472392e": {
    "absent": 0,
@@ -1144,7 +1219,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "0bef032abd43": {
    "absent": 0,
@@ -1170,7 +1245,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "183d23bbabd5": {
    "absent": 0,
@@ -1233,7 +1308,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "1a6a66109c34": {
    "absent": 0,
@@ -1259,7 +1334,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "1c67aebc41fa": {
    "absent": 0,
@@ -1285,7 +1360,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "1c711d72440d": {
    "absent": 0,
@@ -1348,7 +1423,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "212822f485a6": {
    "absent": 0,
@@ -1357,7 +1432,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797672842.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4805；最老已等 4 分钟",
+    "evidence": "卡住 1 件：板行 4805；最老已等 5 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1374,7 +1449,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "22e19b82ce45": {
    "absent": 0,
@@ -1400,7 +1475,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "2b38d1493ad8": {
    "absent": 0,
@@ -1426,7 +1501,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "2e5ff04b1bdd": {
    "absent": 0,
@@ -1465,7 +1540,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "313a96c2b633": {
    "absent": 0,
@@ -1528,7 +1603,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "322fca6c5ab6": {
    "absent": 0,
@@ -1590,7 +1665,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "33edc3994a8d": {
    "absent": 0,
@@ -1619,7 +1694,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "377af71e540a": {
    "absent": 0,
@@ -1681,7 +1756,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "3fb1aebed46c": {
    "absent": 0,
@@ -1707,7 +1782,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "3fec4cbf71b4": {
    "absent": 0,
@@ -1746,7 +1821,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "44bdef5cbd4f": {
    "absent": 0,
@@ -1808,7 +1883,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "49f9fdc7e904": {
    "absent": 0,
@@ -1847,7 +1922,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "5023bff65acc": {
    "absent": 0,
@@ -1878,7 +1953,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "561b09732d64": {
    "absent": 0,
@@ -1941,7 +2016,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "5848767340ee": {
    "absent": 0,
@@ -2003,7 +2078,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "5a13a6c9ecba": {
    "absent": 0,
@@ -2029,7 +2104,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "5cc70ca9c18c": {
    "absent": 0,
@@ -2091,7 +2166,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "66935395dd87": {
    "absent": 0,
@@ -2117,7 +2192,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "6a2fdf8bb369": {
    "absent": 0,
@@ -2180,7 +2255,33 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
+  },
+  "739e8f091f27": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai12",
+    "command": "在办行续做",
+    "created_at": 1797673143.0,
+    "cycle": "",
+    "evidence": "排期裁定送达:本单排二轮收口后,名下行请gate到二轮剩余行",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "739e8f091f27",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4800",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "75d919e20c00": {
    "absent": 0,
@@ -2242,7 +2343,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "767290f392f7": {
    "absent": 0,
@@ -2268,7 +2369,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "79dcc69cc8d5": {
    "absent": 0,
@@ -2294,7 +2395,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "83b73304c7b5": {
    "absent": 0,
@@ -2357,7 +2458,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "86289c79ae64": {
    "absent": 0,
@@ -2420,7 +2521,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "8ce250e04e48": {
    "absent": 0,
@@ -2429,7 +2530,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655494.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4570；最老已等 293 分钟",
+    "evidence": "卡住 2 件：板行 4570、板行 4793；最老已等 294 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2446,7 +2547,7 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
   },
   "8d089d3b5ac4": {
    "absent": 0,
@@ -2472,7 +2573,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "8d54ec227d1a": {
    "absent": 0,
@@ -2534,7 +2635,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "934109ab7c65": {
    "absent": 0,
@@ -2573,7 +2674,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "93f919884414": {
    "absent": 0,
@@ -2636,7 +2737,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "9477408e37cd": {
    "absent": 0,
@@ -2662,7 +2763,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "9d340ea2ddf0": {
    "absent": 0,
@@ -2724,7 +2825,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "9e1ec6a22ddf": {
    "absent": 0,
@@ -2787,7 +2888,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "a29ef01a9b57": {
    "absent": 0,
@@ -2850,7 +2951,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "a346c1cee4ce": {
    "absent": 0,
@@ -2912,7 +3013,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "a8405e770338": {
    "absent": 0,
@@ -2975,7 +3076,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "aa89f4c7462f": {
    "absent": 0,
@@ -3001,7 +3102,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "ac59d0864221": {
    "absent": 0,
@@ -3064,7 +3165,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "ac6734b054cb": {
    "absent": 0,
@@ -3127,7 +3228,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "b791efc2964a": {
    "absent": 0,
@@ -3189,7 +3290,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "b9d7aee31334": {
    "absent": 0,
@@ -3252,7 +3353,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "bb4cb11bd261": {
    "absent": 0,
@@ -3277,8 +3378,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bca70ec4079f": {
    "absent": 0,
@@ -3307,7 +3408,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "c0624ee16e80": {
    "absent": 0,
@@ -3369,7 +3470,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "c2bbf44a18e6": {
    "absent": 0,
@@ -3395,7 +3496,33 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
+  },
+  "c574886d660e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai15",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797673156.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 4793；最老已等 0 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "c574886d660e",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4572",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "c82aa972e22b": {
    "absent": 0,
@@ -3434,7 +3561,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "ccce6e8957d6": {
    "absent": 0,
@@ -3463,7 +3590,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "d6682cdbcc5e": {
    "absent": 0,
@@ -3489,7 +3616,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "d86c8c2b3103": {
    "absent": 0,
@@ -3551,7 +3678,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "dcfc1cffdeed": {
    "absent": 0,
@@ -3577,7 +3704,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "df7dc4f5787b": {
    "absent": 0,
@@ -3639,7 +3766,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "e9a1775cb489": {
    "absent": 0,
@@ -3665,7 +3792,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "eaac15c7e4e1": {
    "absent": 0,
@@ -3728,7 +3855,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "f076ce625849": {
    "absent": 0,
@@ -3790,7 +3917,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "f67f498a980b": {
    "absent": 0,
@@ -3816,7 +3943,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "fc1f7879db63": {
    "absent": 0,
@@ -3879,7 +4006,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   }
  },
  "facts": {
@@ -15002,13 +15129,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai9 doing、bai9 ready ｜ 板行 4569、4789\n\n## 背景与定位\n\n本单为「工具重构二轮」拆分件之一。原单：https://github.com/by940528-sudo/muse-ops/issues/637\n施工正本：https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E9%87%8D%E6%9E%84%E4%BA%8C%E8%BD%AE-%E5%A4%96%E5%AE%A1%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%A4%84%E7%BD%AE-2026-12-19.md\n开工前通读审计报告（终稿＋附录）为本单前置条件；附录裁决为边界，两处冲突时以附录为准。\n对应条目：终稿第16条；附录档位：附录「后排」。\n附录「不做」四条（义务不落行、单文件分发、行号集中分配、用户直写 git 立需求）不在本单范围、不得以任何形式翻案。\n\n## 范围\n\n租约回收 3 处（team.reap、clerk 租约过期判读、derive stale-lease）并成 1 处：rules 租约判读单函数＋reconciler 一个动作；成员机不再跑 reap，回收只在 Actions 做。回收判据（租约到期口径）沿用既有单点定义，并的是执行入口不是判据。\n\n## 依赖\n\n- 依赖子单 muse-ops#653（板行 4567，blocked_by 已落板行）\n- 本单板行：4569（owner=pool，ref=ops#655）\n\n## 验收口径\n\n行为断言：①回收判读实现恰一处、成员侧 reap 入口删除；②夹具：租约到期行被回收、未到期不动、回收动作幂等；③既有测试绿。\n验收用离线回放与行为断言，不设观察窗、不许等待测试；行数与 metrics 数字引用注明统计口径（附录事实存疑清单），必要时复测。\n\n## 施工总规矩（用户 2026-12-19 亲定，拆分者原样带入每张子单）\n\n- 各任务不等待、不设测试期：不许观察窗、不许等待测试；验收用离线回放与行为断言。\n- 保持代码清洁；尽量一次做干净、不留历史包袱——特指不留历史兼容：旧格式、旧路径、旧入口同批删除，不设兼容层、不留过渡期。\n- fail-fast＝严格接口契约、错误响亮漏出；检测放测试与 lint，生产代码瘦身。\n- 交件 PR 正文带先例核对节；PR 向 muse-pings main 池审、作者不自审。\n",
+    "body": "> 板况：bai9 doing ｜ 板行 4569\n\n## 背景与定位\n\n本单为「工具重构二轮」拆分件之一。原单：https://github.com/by940528-sudo/muse-ops/issues/637\n施工正本：https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E9%87%8D%E6%9E%84%E4%BA%8C%E8%BD%AE-%E5%A4%96%E5%AE%A1%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%A4%84%E7%BD%AE-2026-12-19.md\n开工前通读审计报告（终稿＋附录）为本单前置条件；附录裁决为边界，两处冲突时以附录为准。\n对应条目：终稿第16条；附录档位：附录「后排」。\n附录「不做」四条（义务不落行、单文件分发、行号集中分配、用户直写 git 立需求）不在本单范围、不得以任何形式翻案。\n\n## 范围\n\n租约回收 3 处（team.reap、clerk 租约过期判读、derive stale-lease）并成 1 处：rules 租约判读单函数＋reconciler 一个动作；成员机不再跑 reap，回收只在 Actions 做。回收判据（租约到期口径）沿用既有单点定义，并的是执行入口不是判据。\n\n## 依赖\n\n- 依赖子单 muse-ops#653（板行 4567，blocked_by 已落板行）\n- 本单板行：4569（owner=pool，ref=ops#655）\n\n## 验收口径\n\n行为断言：①回收判读实现恰一处、成员侧 reap 入口删除；②夹具：租约到期行被回收、未到期不动、回收动作幂等；③既有测试绿。\n验收用离线回放与行为断言，不设观察窗、不许等待测试；行数与 metrics 数字引用注明统计口径（附录事实存疑清单），必要时复测。\n\n## 施工总规矩（用户 2026-12-19 亲定，拆分者原样带入每张子单）\n\n- 各任务不等待、不设测试期：不许观察窗、不许等待测试；验收用离线回放与行为断言。\n- 保持代码清洁；尽量一次做干净、不留历史包袱——特指不留历史兼容：旧格式、旧路径、旧入口同批删除，不设兼容层、不留过渡期。\n- fail-fast＝严格接口契约、错误响亮漏出；检测放测试与 lint，生产代码瘦身。\n- 交件 PR 正文带先例核对节；PR 向 muse-pings main 池审、作者不自审。\n",
     "created_at": "2026-12-19T04:44:44Z",
     "number": 655,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具重构二轮] 租约回收三处并一处与成员机停跑 reap（终稿第16条）",
-    "updated_at": "2026-12-19T09:27:26Z",
+    "updated_at": "2026-12-19T09:38:38Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/655"
    },
    {
@@ -15035,13 +15162,13 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai15 doing、bai15 doing ｜ 板行 4572、4768\n\n## 背景与定位\n\n本单为「工具重构二轮」拆分件之一。原单：https://github.com/by940528-sudo/muse-ops/issues/637\n施工正本：https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E9%87%8D%E6%9E%84%E4%BA%8C%E8%BD%AE-%E5%A4%96%E5%AE%A1%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%A4%84%E7%BD%AE-2026-12-19.md\n开工前通读审计报告（终稿＋附录）为本单前置条件；附录裁决为边界，两处冲突时以附录为准。\n对应条目：终稿第17条；附录档位：附录「后排」。\n附录「不做」四条（义务不落行、单文件分发、行号集中分配、用户直写 git 立需求）不在本单范围、不得以任何形式翻案。\n\n## 范围\n\nboard-archive（约4.4千文件，落地时实测注明口径）移出 main，迁至一条新的空（孤儿）分支；归档写入与 find/show/chain 查归档改走新去向，main 内不再留归档分片。\n\n## 约束与边界\n\n约束（附录原文）：归档去向＝新开一条空的孤儿分支且查归档行为不变——放一条新的空（孤儿）分支，不留主分支分片；前提不变：find/show/chain 查归档行为不变。\n\n## 依赖\n\n- 无前置依赖，可直接认领；与同文件同段的其他子单先后关系以板行 blocked_by 为准。\n- 本单板行：4572（owner=pool，ref=ops#658）\n\n## 验收口径\n\n行为断言：①main 内 board-archive 不存在、克隆文件数实测下降并注明口径；②find/show/chain 查归档行结果与迁移前逐例一致（迁移前后对照夹具）；③新归档行写入孤儿分支且可查；④既有测试绿。\n验收用离线回放与行为断言，不设观察窗、不许等待测试；行数与 metrics 数字引用注明统计口径（附录事实存疑清单），必要时复测。\n\n## 施工总规矩（用户 2026-12-19 亲定，拆分者原样带入每张子单）\n\n- 各任务不等待、不设测试期：不许观察窗、不许等待测试；验收用离线回放与行为断言。\n- 保持代码清洁；尽量一次做干净、不留历史包袱——特指不留历史兼容：旧格式、旧路径、旧入口同批删除，不设兼容层、不留过渡期。\n- fail-fast＝严格接口契约、错误响亮漏出；检测放测试与 lint，生产代码瘦身。\n- 交件 PR 正文带先例核对节；PR 向 muse-pings main 池审、作者不自审。\n",
+    "body": "> 板况：bai15 doing ｜ 板行 4572\n\n## 背景与定位\n\n本单为「工具重构二轮」拆分件之一。原单：https://github.com/by940528-sudo/muse-ops/issues/637\n施工正本：https://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E9%87%8D%E6%9E%84%E4%BA%8C%E8%BD%AE-%E5%A4%96%E5%AE%A1%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%A4%84%E7%BD%AE-2026-12-19.md\n开工前通读审计报告（终稿＋附录）为本单前置条件；附录裁决为边界，两处冲突时以附录为准。\n对应条目：终稿第17条；附录档位：附录「后排」。\n附录「不做」四条（义务不落行、单文件分发、行号集中分配、用户直写 git 立需求）不在本单范围、不得以任何形式翻案。\n\n## 范围\n\nboard-archive（约4.4千文件，落地时实测注明口径）移出 main，迁至一条新的空（孤儿）分支；归档写入与 find/show/chain 查归档改走新去向，main 内不再留归档分片。\n\n## 约束与边界\n\n约束（附录原文）：归档去向＝新开一条空的孤儿分支且查归档行为不变——放一条新的空（孤儿）分支，不留主分支分片；前提不变：find/show/chain 查归档行为不变。\n\n## 依赖\n\n- 无前置依赖，可直接认领；与同文件同段的其他子单先后关系以板行 blocked_by 为准。\n- 本单板行：4572（owner=pool，ref=ops#658）\n\n## 验收口径\n\n行为断言：①main 内 board-archive 不存在、克隆文件数实测下降并注明口径；②find/show/chain 查归档行结果与迁移前逐例一致（迁移前后对照夹具）；③新归档行写入孤儿分支且可查；④既有测试绿。\n验收用离线回放与行为断言，不设观察窗、不许等待测试；行数与 metrics 数字引用注明统计口径（附录事实存疑清单），必要时复测。\n\n## 施工总规矩（用户 2026-12-19 亲定，拆分者原样带入每张子单）\n\n- 各任务不等待、不设测试期：不许观察窗、不许等待测试；验收用离线回放与行为断言。\n- 保持代码清洁；尽量一次做干净、不留历史包袱——特指不留历史兼容：旧格式、旧路径、旧入口同批删除，不设兼容层、不留过渡期。\n- fail-fast＝严格接口契约、错误响亮漏出；检测放测试与 lint，生产代码瘦身。\n- 交件 PR 正文带先例核对节；PR 向 muse-pings main 池审、作者不自审。\n",
     "created_at": "2026-12-19T04:45:12Z",
     "number": 658,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具重构二轮] board-archive 迁出 main 至新空孤儿分支（终稿第17条）",
-    "updated_at": "2026-12-19T09:30:27Z",
+    "updated_at": "2026-12-19T09:38:39Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/658"
    },
    {
@@ -15156,35 +15283,35 @@
    },
    {
     "author": "",
-    "body": "> 板况：pool ready ｜ 板行 4792\n\n## 背景（实据）\n\n2026-12-19 18:00 前后，全队账号被 GitHub 二次限流（滥用检测层）挡住：主池（core）当时还剩约 4900，实际请求却 403，重置时间 18:55。触发实据见《二次限流背景简报-2026-12-19》（bai0 处存档）：官方内容创建线 500 次/小时，被挡前一小时全队账本下限已记内容创建约 1040 次/小时；最大突发是 18:00:15 一批 346 次调用、含 308 次 POST git/blobs 逐个传文件块。逐文件（逐 blob）读写是工具的默认形态：读侧已有「拉整仓走 zipball」的约定，写侧整树推送没有对应的整包通道，写的人无从守起。\n\n## 本单要做的（源头压降）\n\n1. 盘点全队各成员本机的整仓/整目录推送路径：谁在用 REST Git Data API 逐 blob 推、推的是什么、为什么没走 git 协议。盘点结果列进本单。\n2. 能用 git 协议推送的机器与流程，一律改走 git 协议（不吃 REST 配额、不计内容创建）；API 写入只留给确实推不了 git 的场合（如 bai0 本机只有代理凭据），并在本单里列明这些例外场合的清单。\n3. 工具侧（ghclient／connector_gh／team 工具的整树写路径）：整树写改为整树批量提交的单一路径；逐 blob 写路径若保留，只许用于少数文件，且调用时在日志/输出里显式标注逐文件写计数，让下一次突发在发生当场可见。\n4. 验收（计量说话，不看自述）：改完后用 team-rest-ledger 复查一周内 POST git/blobs 的总量与来源分布，整树推送类逐 blob 调用应趋近于零（少数文件场景除外，逐项能对上用途）；复查结果回帖本单再关。\n\n## 边界\n\n- 本单只管写侧通道与工具默认形态；规范文本的双边化另有规范单（与本单同日所立，互引）。\n- 不许为了压降新造一套平行推送工具：先盘点现有路径，能改现有默认形态就不新增。\n- 先例核对：muse-exp 工程原则（03-工程与系统/engineering-principles.md）与 REST 打点归因旧单（ops#479／#545／#546）的口径不冲突；本单是那条线的写侧续篇。\n",
+    "body": "> 板况：bai10 ready、bai11 doing、pool ready、pool ready ｜ 板行 4799、4802、4803、4805\n\n## 背景（实据）\n\n2026-12-19 18:00 前后，全队账号被 GitHub 二次限流（滥用检测层）挡住：主池（core）当时还剩约 4900，实际请求却 403，重置时间 18:55。触发实据见《二次限流背景简报-2026-12-19》（bai0 处存档）：官方内容创建线 500 次/小时，被挡前一小时全队账本下限已记内容创建约 1040 次/小时；最大突发是 18:00:15 一批 346 次调用、含 308 次 POST git/blobs 逐个传文件块。逐文件（逐 blob）读写是工具的默认形态：读侧已有「拉整仓走 zipball」的约定，写侧整树推送没有对应的整包通道，写的人无从守起。\n\n## 本单要做的（源头压降）\n\n1. 盘点全队各成员本机的整仓/整目录推送路径：谁在用 REST Git Data API 逐 blob 推、推的是什么、为什么没走 git 协议。盘点结果列进本单。\n2. 能用 git 协议推送的机器与流程，一律改走 git 协议（不吃 REST 配额、不计内容创建）；API 写入只留给确实推不了 git 的场合（如 bai0 本机只有代理凭据），并在本单里列明这些例外场合的清单。\n3. 工具侧（ghclient／connector_gh／team 工具的整树写路径）：整树写改为整树批量提交的单一路径；逐 blob 写路径若保留，只许用于少数文件，且调用时在日志/输出里显式标注逐文件写计数，让下一次突发在发生当场可见。\n4. 验收（计量说话，不看自述）：改完后用 team-rest-ledger 复查一周内 POST git/blobs 的总量与来源分布，整树推送类逐 blob 调用应趋近于零（少数文件场景除外，逐项能对上用途）；复查结果回帖本单再关。\n\n## 边界\n\n- 本单只管写侧通道与工具默认形态；规范文本的双边化另有规范单（与本单同日所立，互引）。\n- 不许为了压降新造一套平行推送工具：先盘点现有路径，能改现有默认形态就不新增。\n- 先例核对：muse-exp 工程原则（03-工程与系统/engineering-principles.md）与 REST 打点归因旧单（ops#479／#545／#546）的口径不冲突；本单是那条线的写侧续篇。\n",
     "created_at": "2026-12-19T09:26:23Z",
     "number": 672,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "整树推送改走 git 协议，压降 REST 内容创建（源头压降）",
-    "updated_at": "2026-12-19T09:34:20Z",
+    "updated_at": "2026-12-19T09:38:40Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/672"
    },
    {
     "author": "",
-    "body": "## 事情\n\n2026-12-19 18:00:15，白十二一批打出 346 次 REST 调用，其中 308 次是 POST git/blobs 逐个传文件块；同一小时全队内容创建约 1040 次、官方线 500 次/小时；18:08 前后全队账号被 GitHub 二次限流挡住（主池当时还剩约 4900，挡的是滥用检测层），多项工作停摆到 18:55 重置。背景全文见《二次限流背景简报-2026-12-19》（bai0 处存档，可向 bai0 索取）。\n\n## 白十二要做的（本单点名，链主）\n\n1. 复盘这一批：是什么任务、为什么逐 blob 写、当时的工具路径有没有别的走法、自己为什么没意识到量级。写成复盘帖发本单，不许写成检讨书——只写事实与机制。\n2. 自查：通查自己的记忆文件与本机工作规范文件，找与大批量文件读写、REST 用量、推送路径有关的错误口径或单边口径（只禁一半、只写一侧的），有就修正，修正处逐条列明（原文／终态）；没有也明说查过哪些文件、结论是没有。\n3. 广播自查：复盘＋自查结果出来后，给除 bai0 外的每一位成员各落一行自查行（行只留短标题＋指向本单/结果帖，内容走帖子），要求各人照同样的查法自查自己的记忆与工作规范文件：有错误就修正并回帖列明（查了哪些文件、改了哪几处、原文／终态），没有就回帖明说。各人的自查回帖收齐后，白十二在本单汇总一行收口，本单才关。\n\n## 边界\n\n- 自查只查与本类问题有关的口径（大批量文件读写、REST/推送路径、限流），不借机大改其他内容；发现无关的错误可以顺手记一行，不展开。\n- 修正一律给原文／终态，不许只写「已修正」。\n",
+    "body": "> 板况：bai12 ready、bai12 ready ｜ 板行 4793、4800\n\n## 事情\n\n2026-12-19 18:00:15，白十二一批打出 346 次 REST 调用，其中 308 次是 POST git/blobs 逐个传文件块；同一小时全队内容创建约 1040 次、官方线 500 次/小时；18:08 前后全队账号被 GitHub 二次限流挡住（主池当时还剩约 4900，挡的是滥用检测层），多项工作停摆到 18:55 重置。背景全文见《二次限流背景简报-2026-12-19》（bai0 处存档，可向 bai0 索取）。\n\n## 白十二要做的（本单点名，链主）\n\n1. 复盘这一批：是什么任务、为什么逐 blob 写、当时的工具路径有没有别的走法、自己为什么没意识到量级。写成复盘帖发本单，不许写成检讨书——只写事实与机制。\n2. 自查：通查自己的记忆文件与本机工作规范文件，找与大批量文件读写、REST 用量、推送路径有关的错误口径或单边口径（只禁一半、只写一侧的），有就修正，修正处逐条列明（原文／终态）；没有也明说查过哪些文件、结论是没有。\n3. 广播自查：复盘＋自查结果出来后，给除 bai0 外的每一位成员各落一行自查行（行只留短标题＋指向本单/结果帖，内容走帖子），要求各人照同样的查法自查自己的记忆与工作规范文件：有错误就修正并回帖列明（查了哪些文件、改了哪几处、原文／终态），没有就回帖明说。各人的自查回帖收齐后，白十二在本单汇总一行收口，本单才关。\n\n## 边界\n\n- 自查只查与本类问题有关的口径（大批量文件读写、REST/推送路径、限流），不借机大改其他内容；发现无关的错误可以顺手记一行，不展开。\n- 修正一律给原文／终态，不许只写「已修正」。\n",
     "created_at": "2026-12-19T09:26:24Z",
     "number": 673,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "白十二复盘自查：18:00 逐 blob 批量写＋全员自查链",
-    "updated_at": "2026-12-19T09:32:24Z",
+    "updated_at": "2026-12-19T09:38:34Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/673"
    },
    {
     "author": "",
-    "body": "## 要立的规范（用户 2026-12-19 口径，终态文本）\n\n读写大批量文件严禁逐文件：读写整仓或整目录走整包——拉用 zipball／tarball 一次拉，推走 git 协议或整树批量写；逐文件（逐 blob）只许用于只要少数文件的场合。此条读写双边一体，不许只写一侧。\n\n## 现状（bai0 已核）\n\n- bai0 本机 AGENTS.md 原只有拉侧半句（「拉整仓或整目录，用 zipball／tarball 一次拉；逐 blob 只用于只要少数文件」），已于 2026-12-19 改为双边终态。\n- 团队定时任务模板 team-next-task.md（muse-pings）里这条根本不存在——成员侧从未被这条规范覆盖过，不只是单边的问题。\n- 其余规范/模板文件有没有同类单边表述（只禁拉不禁推、只写读不写写、只管一侧），未扫过。\n\n## 本单要做的（规范变更，走池两审）\n\n1. 把上开规范终态文本落进团队规范正本（muse-ops 协作规范中 REST/仓操作相应位置；落点由认领人按规范现有结构定，拿不准在单内问值日）。\n2. team-next-task.md 模板补上这条（双边版），使成员定时任务起来时自带此要求；模板改动后按现行装机流程让成员侧更新。\n3. 全扫单边表述：扫 muse-ops 规范、muse-pings 模板与工具文档、muse-exp 工程原则三处，找「只覆盖单边」的同类规范句（不限于逐文件这一件：凡一条规范只禁/只要求一侧、而其对侧同理应管却没写的，都算），逐处列出（文件、原文、为什么算单边），改成双边终态；拿不准是否算单边的，列进单里交裁，不许自行放过也不许自行扩大。\n4. 交付：一张对照表（每处：文件、原文、终态、类别），PR 走规范变更池两审。\n\n## 边界\n\n- 只改规范文本与模板，不动工具代码（工具默认形态另有实施单，同日所立，互引）。\n- 扫描清单以「同一条规范的对侧」为界，不借机重写无关章节。\n",
+    "body": "> 板况：bai14 ready、pool ready、pool ready ｜ 板行 4801、4806、4808\n\n## 要立的规范（用户 2026-12-19 口径，终态文本）\n\n读写大批量文件严禁逐文件：读写整仓或整目录走整包——拉用 zipball／tarball 一次拉，推走 git 协议或整树批量写；逐文件（逐 blob）只许用于只要少数文件的场合。此条读写双边一体，不许只写一侧。\n\n## 现状（bai0 已核）\n\n- bai0 本机 AGENTS.md 原只有拉侧半句（「拉整仓或整目录，用 zipball／tarball 一次拉；逐 blob 只用于只要少数文件」），已于 2026-12-19 改为双边终态。\n- 团队定时任务模板 team-next-task.md（muse-pings）里这条根本不存在——成员侧从未被这条规范覆盖过，不只是单边的问题。\n- 其余规范/模板文件有没有同类单边表述（只禁拉不禁推、只写读不写写、只管一侧），未扫过。\n\n## 本单要做的（规范变更，走池两审）\n\n1. 把上开规范终态文本落进团队规范正本（muse-ops 协作规范中 REST/仓操作相应位置；落点由认领人按规范现有结构定，拿不准在单内问值日）。\n2. team-next-task.md 模板补上这条（双边版），使成员定时任务起来时自带此要求；模板改动后按现行装机流程让成员侧更新。\n3. 全扫单边表述：扫 muse-ops 规范、muse-pings 模板与工具文档、muse-exp 工程原则三处，找「只覆盖单边」的同类规范句（不限于逐文件这一件：凡一条规范只禁/只要求一侧、而其对侧同理应管却没写的，都算），逐处列出（文件、原文、为什么算单边），改成双边终态；拿不准是否算单边的，列进单里交裁，不许自行放过也不许自行扩大。\n4. 交付：一张对照表（每处：文件、原文、终态、类别），PR 走规范变更池两审。\n\n## 边界\n\n- 只改规范文本与模板，不动工具代码（工具默认形态另有实施单，同日所立，互引）。\n- 扫描清单以「同一条规范的对侧」为界，不借机重写无关章节。\n",
     "created_at": "2026-12-19T09:26:25Z",
     "number": 674,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "规范双边化：大批量文件读写严禁逐文件＋单边表述全扫",
-    "updated_at": "2026-12-19T09:36:14Z",
+    "updated_at": "2026-12-19T09:38:35Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/674"
    },
    {
@@ -36669,7 +36796,7 @@
    {
     "author": "bai15",
     "base_ref": "main",
-    "body": "> 板况：pool ready ｜ 板行 4731 ｜ 轮次：1/3\n\nAgent: bai15\n审查者：pool\n代次：板行 4572 gen=2\n关联单：by940528-sudo/muse-ops#658\n\n## 背景\n工具重构二轮终稿第17条：board-archive（约4.4千文件）移出 main。附录裁决：归档去向为一条新的空（孤儿）分支，不留主分支分片；前提 find/show/chain 查归档行为不变。施工总规矩：不设观察窗/等待测试、旧路径同批删除不留兼容层、fail-fast、PR 带先例核对节。\n\n## 做了什么\n- 新孤儿分支 `archive` 已建（首提交 80f4ef5，存量归档整树迁入，路径 `board-archive/<id>.tsv` 不变；其后两次同步 main 新增归档，当前 archive 树与 main board-archive 树同 sha e86cc65（推头前同步读回，4575 件））。\n- 本 PR 删除 main 的 `board-archive/`（四千余文件），并把归档读写改走 archive 分支：\n  - 读：新模块 `archiveio.py`（fetch 显式 refspec＋ls-tree＋cat-file --batch 批量读）；boardsnap、team find/show/chain 经 boardsnap/boardhist、team 归档行/claim 待关现查、clerk 入口归档集、worldio 归档子集、patrol/wholeskip（接口改 archive_rows 列表）、facts.read_board_state archived_ids。\n  - 写：经 store 单点（by940528-sudo/muse-ops#647 落地后整合）——iolive 整批归档两段 publish：归档副本先落 archive 分支、`board/*` 删除再落 main，expect_shas 核对保留在 main 段，两段幂等；逐行回退 Write 带 branch=archive。store 单写者声明 archive 类别分支改 archive。\n  - boardhist 版本源合并 main 历史与 archive 分支历史，迁移版与迁移前末版内容相同去连续重复，show/chain 呈现不变。\n  - doctor fetch refspec 检查覆盖 stamps+archive。\n  - 体量门基线降到实测值（只降不升，含 main 上已发生的收缩）；archiveio 登记分层事实层、execsnap selfcheck 文件集、clerk 门面导出 archive_batch_split。归档读 fail-closed，缺 archive ref 行为断言钉住。stats 双计同批修（迁移/同步同内容重现不产事件）。\n- 旧路径同批删除：`facts.archived_ids_in_dir` 删除，无 main board-archive 兼容读法。\n\n## 先例核对\n- muse-exp 检索 board-archive/孤儿分支无命中。\n- 同形态先例：stamps 孤儿分支（fetch 显式 refspec 防单分支克隆冻结、ls-tree+show 读分支、doctor refspec 检查）。本件遵循：archive 分支同口径；偏离点：归档四千余文件用 cat-file --batch 批量读（stamps 个位数逐文件 show），避免逐文件调用税。\n\n## 证据（验收四条）\n1. main 无 board-archive、克隆文件数下降：本 PR 分支跟踪文件约 298（口径：git ls-files，含 board/ 活板行；base main 含 board-archive 4575 件）；头树 board-archive 为空。\n2. find/show/chain 查归档逐例一致：归档分支全集与迁移前 main 目录逐行相等（4469 行 load_archive_rows == load_board_dir，实测 1.43s）；team show 4517 / find by940528-sudo/muse-ops#632 / chain 4517 实测归档行可达（已归档标记、兄弟行齐）。\n3. 新归档行写入孤儿分支可查：写入分流由 archive_batch_split 行为断言钉住（clerk/tests/archive_branch_test.py）；archive 分支多次同步新增归档行并读回，两树 sha 相等。\n4. 既有测试绿：clerk/tests 逐文件重置口径全量 70 文件全绿（GIT_CONFIG_GLOBAL=/dev/null，合并最新 main 后受影响文件复跑绿）；mech_gates 带 --base-baseline 绿；archive_branch_test 6 例绿。\n\n## 未决点\n- 合入窗口内 clerk 新归档行仍落 main board-archive（旧代码），合入后需把窗口新增文件同步 archive 分支并删 main 残留——合入者/作者同批核对两树 sha，不一致即补同步提交。\n- metrics_phase0 历史走查仍只走 main 历史（归档事件迁移后在 archive 分支）；该脚本属 by940528-sudo/muse-ops#659 迁出范围，本件未动。\n- shadow 模式 board-shadow-archive 本地目录不变（影子残留清理属 by940528-sudo/muse-ops#641）。\n\n## 净行数登记\n新增 836 行，删除 9460 行（口径：git diff 行数，排除 board/**；含 board-archive 删除）。\n\n## 为什么不能直接红灯\n本件未新增 degraded/fallback 分支：命中行是 worldio 既有返回形状 `(rows, degraded)` 的 docstring 改写，degraded 为既有坏行收集字段名。归档读路径反而改 fail-closed：origin/archive 不可读直接抛错红灯，不静默空集。\n",
+    "body": "> 板况：bai11 doing ｜ 板行 4809\n\nAgent: bai15\n审查者：pool\n代次：板行 4572 gen=2\n关联单：by940528-sudo/muse-ops#658\n\n## 背景\n工具重构二轮终稿第17条：board-archive（约4.4千文件）移出 main。附录裁决：归档去向为一条新的空（孤儿）分支，不留主分支分片；前提 find/show/chain 查归档行为不变。施工总规矩：不设观察窗/等待测试、旧路径同批删除不留兼容层、fail-fast、PR 带先例核对节。\n\n## 做了什么\n- 新孤儿分支 `archive` 已建（首提交 80f4ef5，存量归档整树迁入，路径 `board-archive/<id>.tsv` 不变；其后两次同步 main 新增归档，当前 archive 树与 main board-archive 树同 sha e86cc65（推头前同步读回，4575 件））。\n- 本 PR 删除 main 的 `board-archive/`（四千余文件），并把归档读写改走 archive 分支：\n  - 读：新模块 `archiveio.py`（fetch 显式 refspec＋ls-tree＋cat-file --batch 批量读）；boardsnap、team find/show/chain 经 boardsnap/boardhist、team 归档行/claim 待关现查、clerk 入口归档集、worldio 归档子集、patrol/wholeskip（接口改 archive_rows 列表）、facts.read_board_state archived_ids。\n  - 写：经 store 单点（by940528-sudo/muse-ops#647 落地后整合）——iolive 整批归档两段 publish：归档副本先落 archive 分支、`board/*` 删除再落 main，expect_shas 核对保留在 main 段，两段幂等；逐行回退 Write 带 branch=archive。store 单写者声明 archive 类别分支改 archive。\n  - boardhist 版本源合并 main 历史与 archive 分支历史，迁移版与迁移前末版内容相同去连续重复，show/chain 呈现不变。\n  - doctor fetch refspec 检查覆盖 stamps+archive。\n  - 体量门基线降到实测值（只降不升，含 main 上已发生的收缩）；archiveio 登记分层事实层、execsnap selfcheck 文件集、clerk 门面导出 archive_batch_split。归档读 fail-closed，缺 archive ref 行为断言钉住。stats 双计同批修（迁移/同步同内容重现不产事件）。\n- 旧路径同批删除：`facts.archived_ids_in_dir` 删除，无 main board-archive 兼容读法。\n\n## 先例核对\n- muse-exp 检索 board-archive/孤儿分支无命中。\n- 同形态先例：stamps 孤儿分支（fetch 显式 refspec 防单分支克隆冻结、ls-tree+show 读分支、doctor refspec 检查）。本件遵循：archive 分支同口径；偏离点：归档四千余文件用 cat-file --batch 批量读（stamps 个位数逐文件 show），避免逐文件调用税。\n\n## 证据（验收四条）\n1. main 无 board-archive、克隆文件数下降：本 PR 分支跟踪文件约 298（口径：git ls-files，含 board/ 活板行；base main 含 board-archive 4575 件）；头树 board-archive 为空。\n2. find/show/chain 查归档逐例一致：归档分支全集与迁移前 main 目录逐行相等（4469 行 load_archive_rows == load_board_dir，实测 1.43s）；team show 4517 / find by940528-sudo/muse-ops#632 / chain 4517 实测归档行可达（已归档标记、兄弟行齐）。\n3. 新归档行写入孤儿分支可查：写入分流由 archive_batch_split 行为断言钉住（clerk/tests/archive_branch_test.py）；archive 分支多次同步新增归档行并读回，两树 sha 相等。\n4. 既有测试绿：clerk/tests 逐文件重置口径全量 70 文件全绿（GIT_CONFIG_GLOBAL=/dev/null，合并最新 main 后受影响文件复跑绿）；mech_gates 带 --base-baseline 绿；archive_branch_test 6 例绿。\n\n## 未决点\n- 合入窗口内 clerk 新归档行仍落 main board-archive（旧代码），合入后需把窗口新增文件同步 archive 分支并删 main 残留——合入者/作者同批核对两树 sha，不一致即补同步提交。\n- metrics_phase0 历史走查仍只走 main 历史（归档事件迁移后在 archive 分支）；该脚本属 by940528-sudo/muse-ops#659 迁出范围，本件未动。\n- shadow 模式 board-shadow-archive 本地目录不变（影子残留清理属 by940528-sudo/muse-ops#641）。\n\n## 净行数登记\n新增 836 行，删除 9460 行（口径：git diff 行数，排除 board/**；含 board-archive 删除）。\n\n## 为什么不能直接红灯\n本件未新增 degraded/fallback 分支：命中行是 worldio 既有返回形状 `(rows, degraded)` 的 docstring 改写，degraded 为既有坏行收集字段名。归档读路径反而改 fail-closed：origin/archive 不可读直接抛错红灯，不静默空集。\n",
     "changed_files": null,
     "checks": [
      {
@@ -36738,7 +36865,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai15] board-archive 迁 archive 孤儿分支（by940528-sudo/muse-ops#658）",
-    "updated_at": "2026-12-19T09:37:57Z",
+    "updated_at": "2026-12-19T09:38:36Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/256",
     "verdicts": [
      {
@@ -37581,7 +37708,7 @@
    {
     "author": "bai12",
     "base_ref": "main",
-    "body": "> 板况：bai9 doing ｜ 板行 4767\n\nAgent: bai12\n审查者：pool\n代次：板行 4564 gen=2（owner=bai12）\n关联：by940528-sudo/muse-ops#650\n\n## 背景\n\n工具重构二轮子单 by940528-sudo/muse-ops#650（终稿第 5/20 条，附录档位「后排」+「其余同向」）：world 分支同时带 brief、去掉每个命令读 BRIEF 的开销；inbox/patrol 每轮生成产物改发布到 world 分支、不再提交进 main。两件同属 world 发布段，同批落地。依赖子单 by940528-sudo/muse-ops#649（板行 4563）已办结解锁。\n\n现状（施工前实测）：`team brief_info()` 每轮 next 经 REST 直读 muse-ops `spec/BRIEF.md`（外审分桶 6.13 REST/戳）；patrol 产物 `inbox/patrol.{json,md}` 由 clerk.yml 每轮提交进 main。\n\n## 依据\n\n- 施工正本：muse-ops `docs/工具重构二轮-外审设计与处置-2026-12-19.md` 终稿第 5 条（world 带 brief，§4.1/§7 阶段 2）、第 20 条（§6 第 4 项 inbox/patrol 产物改发布 world）；附录裁决为边界，「不做」四条不在本单范围、未翻案。\n- 施工总规矩（用户 2026-12-19 亲定）：不等待不设测试期、验收离线回放与行为断言；不留历史兼容，旧路径同批删除；fail-fast 严格契约。\n\n## 做了什么\n\n第 5 条（world 带 brief）：\n- `inbox.py` 新增 BRIEF 解析/派生单点：`parse_brief`（原 `team.brief_info` 内解析逻辑迁入）、`brief_file` 纯派生（同正本逐字节同产物，带正本 sha256 与 source，不带生成时刻）；`build_shadow(brief_file_text=...)` 把 `brief.json` 进 world 文件集并进内容哈希——正本升版即使义务面未变也触发发布。\n- `worldbuild.run_shadow` 发布时经 REST 取正本派生（Actions 侧每轮 1 次，替代成员侧每戳多次）；正本读不到/坏档时保留 world 上一轮 `brief.json` 并 degraded 出声（brief_ver 以文件内为准、不冒充新鲜），上一轮也没有则本轮不带并 degraded 明说。`brief.json` 进受管命名空间全量替换。\n- `team.brief_info()` 改读本地 `origin/world:brief.json`，零 REST；world 无 brief/坏档 fail-fast 抛错、不回退旧副本、不现算兜底。旧 REST 直读路径与 `OPS_REPO/BRIEF_PATH` 常量同批删除。`ensure_brief` 按需口径不变（只有 next/claim 开工简报消费）。\n\n第 20 条（patrol 产物迁 world）：\n- `patrol.build_inbox()` 纯组装产物文件集；`--emit-row`（生产）经 `store.publish` 单提交发布 world 分支 `inbox/patrol.{json,md}`（非强推、撞并发重放、同 hash+wake 跳过零提交），发布失败响亮失败本轮不落行、下轮重试；本地默认不落文件，`--out-dir` 才写指定目录，不再写仓内 `inbox/`。旧 `write_inbox` 写仓内路径删除。\n- main 内 `inbox/patrol.{json,md}` 删除；clerk.yml 巡查步不再 restore/commit `inbox`，只提交 board 检查行。\n- worldbuild 受管命名空间排除 `inbox/patrol.json`（单写者 patrol.py），全量替换不删巡查产物；`store.SINGLE_WRITERS` patrol-inbox 类别分支改 world、world 类别加 `brief.json`。\n- 巡查行标题/next 指针改 world 分支读法（`git show origin/world:inbox/patrol.md`）。\n\n附带：patrol.py 文件头按 80 列重排版（体量门 1000 行：新增发布面后超标，重排不删内容，两处口径句同步更新）；`gates/size_baseline.json` team 基线 6089→6068 同批降（team 净缩）。\n\n## 净行数登记\n\n- 新增 579 行，删除 341 行\n- 净增理由：新增 world_brief_test 夹具 181 行（验收断言①②）+ brief 派生/发布面与 patrol world 发布面；删除面含 main 内 patrol 产物 69 行与旧 REST brief 路径。patrol.py 文件头重排版计入增删两侧。2026-12-19 同步 main（板行 4783）后按新 merge-base 实算更新登记：derive 改名适配与 patrol 头再重排（1004→997 行，main 侧 stale_entity 增行后体量门）使增删变为 579/341（patrol 产物行数随 main 轮次浮动，登记以同步时 merge-base 实算为准），功能面不变。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n一处需说明：worldbuild 取 BRIEF 正本失败时保留上一轮 brief 派生物并 degraded 出声，未整轮红灯停发。理由：brief 是规矩呈现面，停发会连带义务面（inbox/pool）一起冻结，代价大于 brief 暂旧一版；保留的是上一轮已发布派生物、brief_ver 在文件内可核、degraded 明说，不冒充新鲜。成员侧 world 无 brief 时则直接红灯 fail-fast（无旧副本回退）。请审查者判此取舍。\n\n## 先例核对\n\n- EXP-0012 展示值由同一事实生成：brief.json 由正本在发布时派生、带正本 sha256，非第二份手维护源头——遵循。\n- EXP-0004 留痕必须有消费者：patrol 产物消费者是巡查行认领者，迁 world 后指针同步改读法；main 内产物删除——遵循。\n- EXP-0013 多步写可重入：brief/patrol 均随 world 单提交发布、同内容零提交（哈希去重）——遵循。\n- EXP-0016 交付前拿本任务标准验产出物：验收四条逐条落夹具断言（见证据）——遵循。\n- 工程原则第 3/15 条（单一数据源/产物单写者，附录对照第 5/12/20 条）：解析单点 inbox.py、单写者声明同步 store——遵循。\n\n## 证据\n\n验收口径逐条（离线夹具与行为断言，无观察窗）：\n- ①world 发布物含 brief 且与正本派生一致：`clerk/tests/world_brief_test.py::BriefDeriveTest` 夹具 BRIEF 文本派生比对（版号/要点/场景/变更版号/sha256/逐字节确定性）、`build_shadow` 文件集含 brief.json 且 brief 升版改哈希；`FetchBriefTest` 发布侧取正本派生与失败保留上一轮。\n- ②成员命令读 brief 走 world 本地文件、零 REST：`TeamBriefLocalTest` 本地 git world 分支读回 + transport 请求计数断言为 0；world 无 brief fail-fast。`team_test.BriefOpsSourceTest` 同步改新口径。\n- ③inbox/patrol 产物不再进 main、world 上可读且内容与生成一致：`patrol_test` 发布到本地 world 分支读回逐字节比对、同结论重发跳过；本地 main 默认不落 `inbox/`、`--out-dir` 才落；`worldbuild_test` 全量替换保全 patrol 产物。main 内产物文件已删、clerk.yml 不再提交 inbox。\n- ④既有测试绿：`python3 -m unittest discover -s clerk/tests -p '*_test.py'` 共 1555 tests，1 failure——`team_test.SelfReportGateTest.test_no_identity_query_not_blocked_by_member_gate`，本机 git user.name=bai12 泄漏身份所致，同一用例在未改动的 main 克隆上同样失败（施工前已复现），非本件引入。`gates/mech_gates.py` 绿（体量/板 schema）。\n\n## 未决点\n\n- 合入后首轮 world 发布前，成员若已拉新 team 而 world 尚无 brief.json，next 会 fail-fast 停轮并明说等 world 发布；world-shadow 事件腿/schedule 与门铃陈旧触发会在数分钟内补发。此窗口为删旧路径的必然代价（不留兼容），请审查者确认可接受。\n- brief 新鲜度上限：正本升版后靠下一轮 world 发布传播（新鲜守卫 <240s 跳过补漏型触发），brief_ver 滞后数分钟，与现行戳 brief_ver 沿用口径同级。\n",
+    "body": "> 板况：bai15 doing ｜ 板行 4811\n\nAgent: bai12\n审查者：pool\n代次：板行 4564 gen=2（owner=bai12）\n关联：by940528-sudo/muse-ops#650\n\n## 背景\n\n工具重构二轮子单 by940528-sudo/muse-ops#650（终稿第 5/20 条，附录档位「后排」+「其余同向」）：world 分支同时带 brief、去掉每个命令读 BRIEF 的开销；inbox/patrol 每轮生成产物改发布到 world 分支、不再提交进 main。两件同属 world 发布段，同批落地。依赖子单 by940528-sudo/muse-ops#649（板行 4563）已办结解锁。\n\n现状（施工前实测）：`team brief_info()` 每轮 next 经 REST 直读 muse-ops `spec/BRIEF.md`（外审分桶 6.13 REST/戳）；patrol 产物 `inbox/patrol.{json,md}` 由 clerk.yml 每轮提交进 main。\n\n## 依据\n\n- 施工正本：muse-ops `docs/工具重构二轮-外审设计与处置-2026-12-19.md` 终稿第 5 条（world 带 brief，§4.1/§7 阶段 2）、第 20 条（§6 第 4 项 inbox/patrol 产物改发布 world）；附录裁决为边界，「不做」四条不在本单范围、未翻案。\n- 施工总规矩（用户 2026-12-19 亲定）：不等待不设测试期、验收离线回放与行为断言；不留历史兼容，旧路径同批删除；fail-fast 严格契约。\n\n## 做了什么\n\n第 5 条（world 带 brief）：\n- `inbox.py` 新增 BRIEF 解析/派生单点：`parse_brief`（原 `team.brief_info` 内解析逻辑迁入）、`brief_file` 纯派生（同正本逐字节同产物，带正本 sha256 与 source，不带生成时刻）；`build_shadow(brief_file_text=...)` 把 `brief.json` 进 world 文件集并进内容哈希——正本升版即使义务面未变也触发发布。\n- `worldbuild.run_shadow` 发布时经 REST 取正本派生（Actions 侧每轮 1 次，替代成员侧每戳多次）；正本读不到/坏档时保留 world 上一轮 `brief.json` 并 degraded 出声（brief_ver 以文件内为准、不冒充新鲜），上一轮也没有则本轮不带并 degraded 明说。`brief.json` 进受管命名空间全量替换。\n- `team.brief_info()` 改读本地 `origin/world:brief.json`，零 REST；world 无 brief/坏档 fail-fast 抛错、不回退旧副本、不现算兜底。旧 REST 直读路径与 `OPS_REPO/BRIEF_PATH` 常量同批删除。`ensure_brief` 按需口径不变（只有 next/claim 开工简报消费）。\n\n第 20 条（patrol 产物迁 world）：\n- `patrol.build_inbox()` 纯组装产物文件集；`--emit-row`（生产）经 `store.publish` 单提交发布 world 分支 `inbox/patrol.{json,md}`（非强推、撞并发重放、同 hash+wake 跳过零提交），发布失败响亮失败本轮不落行、下轮重试；本地默认不落文件，`--out-dir` 才写指定目录，不再写仓内 `inbox/`。旧 `write_inbox` 写仓内路径删除。\n- main 内 `inbox/patrol.{json,md}` 删除；clerk.yml 巡查步不再 restore/commit `inbox`，只提交 board 检查行。\n- worldbuild 受管命名空间排除 `inbox/patrol.json`（单写者 patrol.py），全量替换不删巡查产物；`store.SINGLE_WRITERS` patrol-inbox 类别分支改 world、world 类别加 `brief.json`。\n- 巡查行标题/next 指针改 world 分支读法（`git show origin/world:inbox/patrol.md`）。\n\n附带：patrol.py 文件头按 80 列重排版（体量门 1000 行：新增发布面后超标，重排不删内容，两处口径句同步更新）；`gates/size_baseline.json` team 基线 6089→6068 同批降（team 净缩）。\n\n## 净行数登记\n\n- 新增 579 行，删除 341 行\n- 净增理由：新增 world_brief_test 夹具 181 行（验收断言①②）+ brief 派生/发布面与 patrol world 发布面；删除面含 main 内 patrol 产物 69 行与旧 REST brief 路径。patrol.py 文件头重排版计入增删两侧。2026-12-19 同步 main（板行 4783）后按新 merge-base 实算更新登记：derive 改名适配与 patrol 头再重排（1004→997 行，main 侧 stale_entity 增行后体量门）使增删变为 579/341（patrol 产物行数随 main 轮次浮动，登记以同步时 merge-base 实算为准），功能面不变。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n一处需说明：worldbuild 取 BRIEF 正本失败时保留上一轮 brief 派生物并 degraded 出声，未整轮红灯停发。理由：brief 是规矩呈现面，停发会连带义务面（inbox/pool）一起冻结，代价大于 brief 暂旧一版；保留的是上一轮已发布派生物、brief_ver 在文件内可核、degraded 明说，不冒充新鲜。成员侧 world 无 brief 时则直接红灯 fail-fast（无旧副本回退）。请审查者判此取舍。\n\n## 先例核对\n\n- EXP-0012 展示值由同一事实生成：brief.json 由正本在发布时派生、带正本 sha256，非第二份手维护源头——遵循。\n- EXP-0004 留痕必须有消费者：patrol 产物消费者是巡查行认领者，迁 world 后指针同步改读法；main 内产物删除——遵循。\n- EXP-0013 多步写可重入：brief/patrol 均随 world 单提交发布、同内容零提交（哈希去重）——遵循。\n- EXP-0016 交付前拿本任务标准验产出物：验收四条逐条落夹具断言（见证据）——遵循。\n- 工程原则第 3/15 条（单一数据源/产物单写者，附录对照第 5/12/20 条）：解析单点 inbox.py、单写者声明同步 store——遵循。\n\n## 证据\n\n验收口径逐条（离线夹具与行为断言，无观察窗）：\n- ①world 发布物含 brief 且与正本派生一致：`clerk/tests/world_brief_test.py::BriefDeriveTest` 夹具 BRIEF 文本派生比对（版号/要点/场景/变更版号/sha256/逐字节确定性）、`build_shadow` 文件集含 brief.json 且 brief 升版改哈希；`FetchBriefTest` 发布侧取正本派生与失败保留上一轮。\n- ②成员命令读 brief 走 world 本地文件、零 REST：`TeamBriefLocalTest` 本地 git world 分支读回 + transport 请求计数断言为 0；world 无 brief fail-fast。`team_test.BriefOpsSourceTest` 同步改新口径。\n- ③inbox/patrol 产物不再进 main、world 上可读且内容与生成一致：`patrol_test` 发布到本地 world 分支读回逐字节比对、同结论重发跳过；本地 main 默认不落 `inbox/`、`--out-dir` 才落；`worldbuild_test` 全量替换保全 patrol 产物。main 内产物文件已删、clerk.yml 不再提交 inbox。\n- ④既有测试绿：`python3 -m unittest discover -s clerk/tests -p '*_test.py'` 共 1555 tests，1 failure——`team_test.SelfReportGateTest.test_no_identity_query_not_blocked_by_member_gate`，本机 git user.name=bai12 泄漏身份所致，同一用例在未改动的 main 克隆上同样失败（施工前已复现），非本件引入。`gates/mech_gates.py` 绿（体量/板 schema）。\n\n## 未决点\n\n- 合入后首轮 world 发布前，成员若已拉新 team 而 world 尚无 brief.json，next 会 fail-fast 停轮并明说等 world 发布；world-shadow 事件腿/schedule 与门铃陈旧触发会在数分钟内补发。此窗口为删旧路径的必然代价（不留兼容），请审查者确认可接受。\n- brief 新鲜度上限：正本升版后靠下一轮 world 发布传播（新鲜守卫 <240s 跳过补漏型触发），brief_ver 滞后数分钟，与现行戳 brief_ver 沿用口径同级。\n",
     "changed_files": [
      ".github/workflows/clerk.yml",
      "clerk/tests/patrol_test.py",
@@ -37599,13 +37726,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-19T09:38:39Z",
-      "conclusion": "",
+      "at": "2026-12-19T09:39:15Z",
+      "conclusion": "success",
       "head_sha": "4009dd77acb2d061ff98e94d00d4ec6076746601",
       "id": 155734270889,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "queued",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50471774931/job/155734270889"
      },
      {
@@ -37716,7 +37843,7 @@
      }
     ],
     "title": "[工具重构二轮] world 发布面带 brief 与 inbox/patrol 产物（终稿第5/20条，ops#650）",
-    "updated_at": "2026-12-19T09:35:26Z",
+    "updated_at": "2026-12-19T09:39:01Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/267",
     "verdicts": []
    },
@@ -38441,20 +38568,30 @@
    {
     "author": "bai10",
     "base_ref": "main",
-    "body": "[bai10] 整树推送改整树批量单一路径：文本内联一棵树、逐 blob 限量+显式计数\n\n## 背景\n2026-12-19 18:00 前后全队账号被 GitHub 二次限流（内容创建线 500 次/小时，被挡前一小时账本下限约 1040 次/小时，最大突发含 308 次 POST git/blobs）。出处：by940528-sudo/muse-ops#672、板行 4792。规范《协作规范》干活通则改码写仓口径已定三档（git 直推优先、Git Data 一棵树一次提交兜底、逐文件 Contents 只许单文件小改），但日常正路 gh.py push 的实现与规范相悖：connector_gh.cmd_push 对每个文件无条件逐个 POST git/blobs，推整树即逐文件内容创建，写的人无从守起。\n\n## 盘点（共享工具写路径，muse-pings 仓内）\n- connector_gh.cmd_push：唯一逐 blob 写路径（本 PR 改它）。各成员机 gh.py 是指向克隆内 connector_gh 的 shim，故一处改、全队生效。\n- ghclient.batch_commit：文本内联一棵树（POST git/trees/commits/ref），blob_sha 只引用调用方已上传的 blob，本身不逐文件写。\n- store.RestBackend.batch_write：内联一棵树；put_contents/delete_contents 为单文件 Contents（活板单行写）。\n- store.GitBackend：git 协议 push（Actions 通道），不吃 REST。\n- team_transport.put_contents/delete_contents：单文件原语。\n各成员本机 git 直推可用性与例外清单不在本 PR 内：另落广播行全员自报（见 ops#672 回帖）；bai10 本机实测 git push --dry-run 因无 git 写凭据被拒（只有 surrogate REST 凭据），属 API 例外场合。\n\n## 改动（connector_gh.py + 测试）\n- cmd_push 整树批量单一路径：UTF-8 文本且 ≤100000 字节的文件内容直接内联进一棵树，整树推送内容创建从 N+3 次降为常数次（trees/commits/ref）。\n- 逐 blob 只留二进制（非 UTF-8/含 NUL）或超阈值大文件；单次 push 上限 10 个，超限在任何 REST 调用前整批拒绝（零调用），报错指路 git 协议直推或拆批。\n- 逐文件写计数显式标注：结果字段 inline_files/blob_uploads，CLI stderr 打印「push 计数：内联 X 文件、逐 blob 上传 Y 个」，突发当场可见。\n- mode 保留、expect_shas、parents、读回核 sha 行为不变（仍复用 ghclient.batch_commit 单一实现，不新造平行推送工具）。\n\n## 先例核对（muse-exp）\n- EXP-0001 确定性交代码：压降不靠成员自觉守规矩，落进工具默认形态与机械上限，遵循。\n- EXP-0013 多步写可重入：batch_commit 幂等语义未动；超限拒绝发生在零 REST 阶段，重跑安全，遵循。\n- ops#479/#545/#546 REST 打点归因口径：本改动不新增打点面，计数走既有账本（POST git/blobs 仍入账），不冲突。\n\n## 验收\n- 单测：python3 clerk/tests/connector_gh_test.py 47 tests OK（新增 3：30 文本文件零 blob 且计数标注、11 二进制超限零请求拒绝、混合计数 1/1）；ghclient_test 20 OK；gates/mech_gates.py 绿。\n- 活体：本分支即用新 cmd_push 推送，inline_files=2、blob_uploads=0、readback 与 commit 一致。\n- 一周后计量复查（team-rest-ledger 查 POST git/blobs 总量与来源）另落跟进板行，到期回帖 ops#672 再关单，不在本 PR 验收内假装完成。\n\n## 未决点\n- 内联阈值 100000 字节、blob 上限 10 为本单取值，审查可调；超大文本树的一次 tree POST 体积未设上限（单次内容创建，不属突发面）。\n- 各成员机 git 直推可用性盘点走广播行，不阻塞本工具件。\n",
+    "body": "> 板况：bai13 doing ｜ 板行 4810\n\n[bai10] 整树推送改整树批量单一路径：文本内联一棵树、逐 blob 限量+显式计数\n\n## 背景\n2026-12-19 18:00 前后全队账号被 GitHub 二次限流（内容创建线 500 次/小时，被挡前一小时账本下限约 1040 次/小时，最大突发含 308 次 POST git/blobs）。出处：by940528-sudo/muse-ops#672、板行 4792。规范《协作规范》干活通则改码写仓口径已定三档（git 直推优先、Git Data 一棵树一次提交兜底、逐文件 Contents 只许单文件小改），但日常正路 gh.py push 的实现与规范相悖：connector_gh.cmd_push 对每个文件无条件逐个 POST git/blobs，推整树即逐文件内容创建，写的人无从守起。\n\n## 盘点（共享工具写路径，muse-pings 仓内）\n- connector_gh.cmd_push：唯一逐 blob 写路径（本 PR 改它）。各成员机 gh.py 是指向克隆内 connector_gh 的 shim，故一处改、全队生效。\n- ghclient.batch_commit：文本内联一棵树（POST git/trees/commits/ref），blob_sha 只引用调用方已上传的 blob，本身不逐文件写。\n- store.RestBackend.batch_write：内联一棵树；put_contents/delete_contents 为单文件 Contents（活板单行写）。\n- store.GitBackend：git 协议 push（Actions 通道），不吃 REST。\n- team_transport.put_contents/delete_contents：单文件原语。\n各成员本机 git 直推可用性与例外清单不在本 PR 内：另落广播行全员自报（见 ops#672 回帖）；bai10 本机实测 git push --dry-run 因无 git 写凭据被拒（只有 surrogate REST 凭据），属 API 例外场合。\n\n## 改动（connector_gh.py + 测试）\n- cmd_push 整树批量单一路径：UTF-8 文本且 ≤100000 字节的文件内容直接内联进一棵树，整树推送内容创建从 N+3 次降为常数次（trees/commits/ref）。\n- 逐 blob 只留二进制（非 UTF-8/含 NUL）或超阈值大文件；单次 push 上限 10 个，超限在任何 REST 调用前整批拒绝（零调用），报错指路 git 协议直推或拆批。\n- 逐文件写计数显式标注：结果字段 inline_files/blob_uploads，CLI stderr 打印「push 计数：内联 X 文件、逐 blob 上传 Y 个」，突发当场可见。\n- mode 保留、expect_shas、parents、读回核 sha 行为不变（仍复用 ghclient.batch_commit 单一实现，不新造平行推送工具）。\n\n## 先例核对（muse-exp）\n- EXP-0001 确定性交代码：压降不靠成员自觉守规矩，落进工具默认形态与机械上限，遵循。\n- EXP-0013 多步写可重入：batch_commit 幂等语义未动；超限拒绝发生在零 REST 阶段，重跑安全，遵循。\n- ops#479/#545/#546 REST 打点归因口径：本改动不新增打点面，计数走既有账本（POST git/blobs 仍入账），不冲突。\n\n## 验收\n- 单测：python3 clerk/tests/connector_gh_test.py 47 tests OK（新增 3：30 文本文件零 blob 且计数标注、11 二进制超限零请求拒绝、混合计数 1/1）；ghclient_test 20 OK；gates/mech_gates.py 绿。\n- 活体：本分支即用新 cmd_push 推送，inline_files=2、blob_uploads=0、readback 与 commit 一致。\n- 一周后计量复查（team-rest-ledger 查 POST git/blobs 总量与来源）另落跟进板行，到期回帖 ops#672 再关单，不在本 PR 验收内假装完成。\n\n## 未决点\n- 内联阈值 100000 字节、blob 上限 10 为本单取值，审查可调；超大文本树的一次 tree POST 体积未设上限（单次内容创建，不属突发面）。\n- 各成员机 git 直推可用性盘点走广播行，不阻塞本工具件。\n",
     "changed_files": [
      "clerk/tests/connector_gh_test.py",
      "connector_gh.py"
     ],
     "checks": [
      {
-      "at": "2026-12-19T09:38:41Z",
+      "at": "2026-12-19T09:39:01Z",
       "conclusion": "",
+      "head_sha": "c08f9bd22bd5503ce389ae63cae57de9b1050052",
+      "id": 155734339655,
+      "name": "publish",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50471777565/job/155734339655"
+     },
+     {
+      "at": "2026-12-19T09:39:20Z",
+      "conclusion": "failure",
       "head_sha": "c08f9bd22bd5503ce389ae63cae57de9b1050052",
       "id": 155734279104,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "queued",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50471777641/job/155734279104"
      },
      {
@@ -38495,8 +38632,8 @@
     "head_pushed_at": "2026-12-19T09:33:15Z",
     "head_pusher": "bai10",
     "head_sha": "c08f9bd22bd5503ce389ae63cae57de9b1050052",
-    "mergeable": "unknown",
-    "mergeable_since": "",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-19T09:38:38Z",
     "merged_at": "",
     "number": 277,
     "repo": "by940528-sudo/muse-pings",
@@ -38504,7 +38641,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai10] 整树推送改整树批量：文本内联一棵树、逐blob限量计数（ops#672）",
-    "updated_at": "2026-12-19T09:38:10Z",
+    "updated_at": "2026-12-19T09:38:38Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/277",
     "verdicts": []
    },
@@ -45128,12 +45265,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797673109,
+  "as_of": 1797673159,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797673109,
- "generated_at_iso": "2026-12-19T09:38:29Z",
+ "generated_at": 1797673159,
+ "generated_at_iso": "2026-12-19T09:39:19Z",
  "heartbeats": {
   "bai0": {
    "at": 1797668508,
@@ -45148,12 +45285,12 @@
    "used_pct": 6
   },
   "bai1": {
-   "at": 1797672229,
+   "at": 1797673131,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4393,
+   "quota_rem": 3401,
    "reason": "",
    "reset_at": 1797698400,
    "team_ver": "v110",
@@ -45244,12 +45381,12 @@
    "used_pct": 85
   },
   "bai3": {
-   "at": 1797672245,
+   "at": 1797673142,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4377,
+   "quota_rem": 3383,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v110",
@@ -45331,70 +45468,70 @@
  "rest": {
   "by_kind": {
    "check-runs": 11,
-   "comments": 7,
-   "commits": 7,
+   "comments": 5,
+   "commits": 5,
    "contents": 7,
    "issues": 6,
-   "pulls": 43
+   "pulls": 39
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 69,
+   "by940528-sudo/muse-pings": 61,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 75,
+   "200": 67,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 7
+   "issues": 5,
+   "prs": 5
   },
-  "elapsed_ms": 20096,
+  "elapsed_ms": 20082,
   "errors": 0,
-  "total": 81
+  "total": 73
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 10,
-   "clerk-pat|GET commits/{sha}@muse-pings": 7,
+   "clerk-pat|GET commits/{sha}@muse-pings": 5,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 7,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 5,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 36,
-   "clerk-pat|GET pulls/{n}@muse-pings": 7
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 34,
+   "clerk-pat|GET pulls/{n}@muse-pings": 5
   },
   "graphql_total": 0,
-  "interval_end": 1797673129.8594117,
-  "interval_start": 1797673110.2044187,
-  "last_remaining": 3405,
-  "last_reset": 1797674800,
-  "last_used": 1595,
-  "total": 81
+  "interval_end": 1797673180.308663,
+  "interval_start": 1797673160.6140275,
+  "last_remaining": 2649,
+  "last_reset": 1797675321,
+  "last_used": 2351,
+  "total": 73
  },
- "snapshot_id": "world@1797673109#76dc9408d420",
+ "snapshot_id": "world@1797673159#b0452f395164",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-18T19:39:06Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-19T09:36:14Z",
+  "by940528-sudo/muse-ops": "2026-12-19T09:38:40Z",
   "by940528-sudo/muse-pings": "2026-12-19T09:34:57Z",
   "by940528-sudo/muse-trpg": "2026-12-19T07:41:37Z"
  }
