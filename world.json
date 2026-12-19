@@ -324,38 +324,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "bai1/ad9bd248ad94a3be",
-   "id": 4695,
-   "kind": "review",
-   "lease_until": 1797669561,
-   "meta": "claimed_at=1797665961;dispatched=1797666012;obligation=d3adb3b320fe;obligation_head=74be9974387765a3679c413e4ac7a67de6fa5a0e;origin=pings%23256;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4695.json",
-   "next": "审当前头并 /verdict 落痕",
-   "owner": "bai1",
-   "ref": "pings#256",
-   "src": "derive-review-pings-256",
-   "state": "doing",
-   "title": "[复审] pings#256 派生评审认领",
-   "updated": 1797666012,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 2,
    "holder": "bai14/bai14-20261219-164249",
    "id": 4696,
    "kind": "",
    "lease_until": 1797669811,
-   "meta": "idem=8bdb878def0d5f8f;origin=pings%23263",
+   "meta": "dispatched=1797666220;idem=8bdb878def0d5f8f;origin=pings%23263;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4696.json",
    "next": "",
    "owner": "bai14",
    "ref": "pings#263",
    "src": "",
    "state": "doing",
    "title": "[返工] pings#263 补为什么不能直接红灯段使 antibloat 转绿＋TEAM_VER 顺延 v109，推新头送复审（verdict 7863284319）",
-   "updated": 1797666211,
+   "updated": 1797666220,
    "wo": ""
   },
   {
@@ -395,6 +376,25 @@
    "title": "[工具修复·久未更新误报] stale_entity 须计入解除阻塞/认领时刻：长阻塞单刚解除并被认领派工时不得仅凭单据 updated_at 超1.5h 立即落检查行（板行4691判读：ops#650 updated 2026-12-19 13:55 JST，活行4564 blocked_by 前置4563至16:30 done、16:30解除阻塞、16:31 bai12认领、16:32派工、16:38进度施工1/5，16:34仍落4691；teamgraph._stale_entity_findings 只判 updated_at＋当前非阻塞，不看解除/认领/派工/进度时刻）。修法面向整类：以解除阻塞/认领等实质板面活动为静默起算/宽限基准（数据源须可靠区分，勿用任意 lease/note 刷新掩盖真静默），验收夹具至少覆盖：①长阻塞刚解除＋已认领派工、单据旧→不报；②解除后 pool ready 久未认领超阈值→照报（与 stale_unblocked 去重）；③doing 自认领后无进度/单据更新超阈值→照报；④无行单口径不变。证据回 ops#650，PR 向 muse-pings main 池审、作者不自审",
    "updated": 1797666207,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4699,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "origin=ops%23286;patrol_changed=findings;patrol_fp=f282c7f393373142;patrol_hash=f282c7f39337;patrol_inputs=%7B%22expected_waiting%22%3A%20%5B%5D%2C%20%22findings%22%3A%20%5B%5B4682%2C%20%22bai9%22%2C%20%22board_gh_conflict%22%2C%20%22pings%23257%22%2C%20%22pings%23257%20%E5%B7%B2%E5%90%88%E5%85%A5%E4%BD%86%E8%A1%8C%20%234682%20%E6%9C%AA%20done%22%5D%5D%2C%20%22unknown%22%3A%200%2C%20%22unknown_errors%22%3A%20%5B%5D%2C%20%22whole_skip%22%3A%20%5B%5B3%2C%20%22bai8%22%5D%5D%2C%20%22whole_skip_error%22%3A%20false%7D;patrol_prev_fp=631ce0dc7dc26f38",
+   "next": "看 inbox/patrol.md 逐项处置；结论指纹已变（上次核销行 #4690），变化项：findings",
+   "owner": "pool",
+   "ref": "ops#286",
+   "src": "patrol-stuck",
+   "state": "ready",
+   "title": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797666272,
+   "wo": "ops#286"
   }
  ],
  "board_archived": [
@@ -627,7 +627,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "3961efe51527b9da65cd62d82bd6b18f130ef5a296f6c96bbe6d92da560d3e33",
+ "content_hash": "a060e6a03d63840a32fe1eb14c16c75f6eb00c0277cd799986516fc22be63fbd",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#263 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -33273,7 +33273,7 @@
     ],
     "state": "open",
     "title": "[bai15] board-archive 迁 archive 孤儿分支（by940528-sudo/muse-ops#658）",
-    "updated_at": "2026-12-19T07:41:47Z",
+    "updated_at": "2026-12-19T07:44:41Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/256",
     "verdicts": [
      {
@@ -33880,13 +33880,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-19T07:43:05Z",
-      "conclusion": "",
+      "at": "2026-12-19T07:43:48Z",
+      "conclusion": "success",
       "head_sha": "f025a131d60b81b3645e1581436a54cf9a7bdc61",
       "id": 155701068646,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50461212931/job/155701068646"
      },
      {
@@ -40490,12 +40490,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797666204,
+  "as_of": 1797666313,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797666204,
- "generated_at_iso": "2026-12-19T07:43:24Z",
+ "generated_at": 1797666313,
+ "generated_at_iso": "2026-12-19T07:45:13Z",
  "heartbeats": {
   "bai0": {
    "at": 1797665807,
@@ -40594,12 +40594,12 @@
    "used_pct": 5
   },
   "bai2": {
-   "at": 1797665415,
+   "at": 1797666313,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4441,
+   "quota_rem": 4055,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v108",
@@ -40654,16 +40654,16 @@
    "used_pct": 40
   },
   "bai7": {
-   "at": 1797665380,
+   "at": 1797666279,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4457,
+   "quota_rem": 4069,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v108",
-   "used_pct": 3
+   "used_pct": 4
   },
   "bai8": {
    "at": 1797665982,
@@ -40712,10 +40712,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 3
   },
-  "elapsed_ms": 17679,
+  "elapsed_ms": 19384,
   "errors": 0,
   "total": 57
  },
@@ -40740,11 +40740,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 3
   },
   "graphql_total": 0,
-  "interval_end": 1797666222.771156,
-  "interval_start": 1797666205.5628707,
-  "last_remaining": 4079,
+  "interval_end": 1797666332.8108728,
+  "interval_start": 1797666313.8385718,
+  "last_remaining": 4042,
   "last_reset": 1797667583,
-  "last_used": 921,
+  "last_used": 958,
   "total": 57
  },
  "shadow": {
@@ -41028,11 +41028,6 @@
      "type": "board"
     },
     {
-     "ref": "#4695",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#4696",
      "state": "doing",
      "type": "board"
@@ -41040,6 +41035,11 @@
     {
      "ref": "#4698",
      "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#4699",
+     "state": "ready",
      "type": "board"
     }
    ],
@@ -41053,6 +41053,7 @@
   "metrics": {
    "by_kind": {
     "re-review": 1,
+    "review": 1,
     "rework": 1,
     "unblock": 3,
     "work": 17
@@ -41062,15 +41063,14 @@
    "graph_unsatisfied": 24,
    "inbox": {
     "bai0": 1,
-    "bai1": 1,
     "bai10": 1,
     "bai12": 2,
-    "bai14": 1,
+    "bai14": 2,
     "bai15": 1,
     "bai9": 3
    },
-   "obligations": 22,
-   "pool": 0,
+   "obligations": 23,
+   "pool": 2,
    "proposals": {},
    "suspended": 11
   },
@@ -41107,7 +41107,7 @@
   "stale_lease_auto_source": "default-on",
   "version": 1
  },
- "shadow_hash": "ac81b56825c6df0ebb08289c1302970ae216d385f1fc58870e024e10b15e143b",
+ "shadow_hash": "477e5873ed551fa9c46d17b3afd30f86dc68e6c3e46ef88ac6aeaddd45f70037",
  "shadow_state": {
   "0d26484aad26": {
    "absent": 0,
@@ -41133,33 +41133,7 @@
     }
    },
    "shown": true,
-   "streak": 157
-  },
-  "192974eda6a6": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai12",
-    "command": "在办行续做",
-    "created_at": 1797665829.0,
-    "cycle": "",
-    "evidence": "[工具] stuck board_gh_conflict 与已合入 PR 证据锚 follow-up work 行的区分（实证板行4682、巡查行4683，单据 ops#667 正文）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "192974eda6a6",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "4688",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 10
+   "streak": 158
   },
   "1ef51f649a6f": {
    "absent": 0,
@@ -41168,7 +41142,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655447.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4565；最老已等 179 分钟",
+    "evidence": "卡住 1 件：板行 4565；最老已等 181 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -41185,7 +41159,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "20f1629f353e": {
    "absent": 0,
@@ -41194,7 +41168,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655466.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4567；最老已等 178 分钟",
+    "evidence": "卡住 1 件：板行 4567；最老已等 180 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -41211,7 +41185,7 @@
     }
    },
    "shown": true,
-   "streak": 142
+   "streak": 143
   },
   "238d4c659739": {
    "absent": 0,
@@ -41237,7 +41211,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "2e02d38534e4": {
    "absent": 0,
@@ -41263,7 +41237,7 @@
     }
    },
    "shown": true,
-   "streak": 157
+   "streak": 158
   },
   "2fe9a09f4dde": {
    "absent": 0,
@@ -41289,7 +41263,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "41965959b5fb": {
    "absent": 0,
@@ -41315,7 +41289,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "5a13a6c9ecba": {
    "absent": 0,
@@ -41341,7 +41315,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "5bd31c18c2ed": {
    "absent": 0,
@@ -41363,13 +41337,13 @@
     "pool": true,
     "presentation": "targeted",
     "presented_to": [
+     "bai1",
      "bai2",
      "bai3",
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
-     "bai8"
+     "bai7"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -41379,8 +41353,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "6d8e1a1d84fc": {
    "absent": 0,
@@ -41406,7 +41380,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "7285c040c81f": {
    "absent": 0,
@@ -41415,7 +41389,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797666137.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4666；最老已等 1 分钟",
+    "evidence": "卡住 1 件：板行 4666；最老已等 2 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -41432,7 +41406,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "767290f392f7": {
    "absent": 0,
@@ -41458,7 +41432,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "9477408e37cd": {
    "absent": 0,
@@ -41484,7 +41458,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "9c740d63593c": {
    "absent": 0,
@@ -41510,7 +41484,7 @@
     }
    },
    "shown": true,
-   "streak": 157
+   "streak": 158
   },
   "aa89f4c7462f": {
    "absent": 0,
@@ -41536,14 +41510,14 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "cf9f78d328fa": {
    "absent": 0,
    "obligation": {
     "assignee": "bai14",
     "command": "在办行续做",
-    "created_at": 1797666211.0,
+    "created_at": 1797666220.0,
     "cycle": "",
     "evidence": "[返工] pings#263 补为什么不能直接红灯段使 antibloat 转绿＋TEAM_VER 顺延 v109，推新头送复审（verdict 7863284319）",
     "excluded": [],
@@ -41561,27 +41535,37 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "d3adb3b320fe": {
    "absent": 0,
    "obligation": {
-    "assignee": "bai1",
-    "claimed_row": 4695,
-    "command": "已接审，审当前头并 /verdict 落痕",
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#256 认领后先留接审、审当前头",
     "created_at": 1797665737.0,
     "cycle": "",
-    "evidence": "已认领审查（板行 4695，owner=bai1），已撤池",
+    "evidence": "打回后新头待复审",
     "excluded": [
      "bai15"
     ],
+    "expand_at": 1797667537,
     "head_pushed_at": 1797665737.0,
     "head_sha": "74be9974387765a3679c413e4ac7a67de6fa5a0e",
     "id": "d3adb3b320fe",
     "kind": "re-review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/256",
-    "pool": false,
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7"
+    ],
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -41591,7 +41575,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "da7a0431a7fa": {
    "absent": 0,
@@ -41617,7 +41601,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "dcfc1cffdeed": {
    "absent": 0,
@@ -41643,7 +41627,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "df841d95c44d": {
    "absent": 0,
@@ -41669,7 +41653,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "e9a1775cb489": {
    "absent": 0,
@@ -41695,7 +41679,7 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
   },
   "ea6406ccd87c": {
    "absent": 0,
@@ -41721,7 +41705,7 @@
     }
    },
    "shown": true,
-   "streak": 157
+   "streak": 158
   },
   "f67f498a980b": {
    "absent": 0,
@@ -41747,10 +41731,36 @@
     }
    },
    "shown": true,
-   "streak": 156
+   "streak": 157
+  },
+  "f7a52e808f5a": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797666272.0,
+    "cycle": "",
+    "evidence": "[巡查异常] team stuck 有卡住项，请认领看收件箱 inbox/patrol.md 逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f7a52e808f5a",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4699",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
- "snapshot_id": "world@1797666204#3961efe51527",
+ "snapshot_id": "world@1797666313#a060e6a03d63",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
