@@ -1,14 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 19:43 JST（epoch 1797677014）
+- 生成：2026-12-19 19:46 JST（epoch 1797677177）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 1244→1249，remaining 3751）
-- 卡住 1 项（ready_unclaimed×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：18（used 1346→1364，remaining 3636）
+- GitHub 侧 1 处读不到（unknown 不当干净）
 
-## 卡住 1 项
+## 读不到（不当干净）
 
-- [ready_unclaimed] 板行 4803 （ops#672）广播行未关（按设计不认领；无预期等待窗，落行即出声；份额已齐）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+- 1 个 ref 的 GitHub 状态读不到
+- https://github.com/by940528-sudo/muse-ops/issues/671#issuecomment-7865610336：ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/671#issuecomment-7865610336
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
