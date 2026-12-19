@@ -222,6 +222,42 @@ class PrReviewFactsTest(unittest.TestCase):
         self.assertEqual(pr["rework_done"][0]["by"], "")
         self.assertEqual(pr["head_pusher"], "")
 
+    def test_identity_citation_row_not_clue(self):
+        # 板行 4725：verdict/返工/推头者三面同口径——只引
+        # 裁定行 4061（owner bai10）的无署名文本不误认。
+        import facts
+        head = "85044320d38b17602bed8fdd98551900363e6407"
+        api = fake_api({
+            ("by940528-sudo/muse-pings", "pulls/209"): (200, {
+                "state": "open", "title": "[bai11] wholeskip",
+                "body": "Agent: bai11\n审查者: pool\n",
+                "html_url": "https://example.invalid/209",
+                "head": {"sha": head, "ref": "work/bai11/x",
+                         "repo": {"full_name":
+                                  "by940528-sudo/muse-pings"}},
+                "base": {"ref": "main"}}),
+            ("by940528-sudo/muse-pings", "issues/209/comments"):
+                (200, [
+                    {"body": "/verdict approve@85044320 ｜ 按 "
+                             "by940528-sudo/muse-ops#560 "
+                             "板行 4061 裁定六条核对通过。",
+                     "created_at": "2026-12-18T01:01:49Z",
+                     "html_url": "https://example.invalid/c1"}]),
+            ("by940528-sudo/muse-pings", f"commits/{head}"):
+                (200, {"commit": {
+                    "message": "按板行 4061 裁定同步",
+                    "committer": {
+                        "date": "2026-12-18T01:00:24Z"}}}),
+            ("by940528-sudo/muse-pings", "pulls/209/files"):
+                (200, [{"filename": "wholeskip.py"}]),
+        })
+        arch = [{"id": 4061, "owner": "bai10",
+                 "kind": "decide", "ref": "ops#560"}]
+        pr = ghread.pr_review_facts(
+            api, "pings#209", facts.identity_rows([], arch))
+        self.assertEqual(pr["verdicts"][0]["by"], "")
+        self.assertEqual(pr["head_pusher"], "")
+
     def test_not_pr_distinguished_from_failure(self):
         pr = ghread.pr_review_facts(fake_api({}), "ops#116", [])
         self.assertTrue(pr["not_pr"])
