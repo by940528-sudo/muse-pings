@@ -27,5 +27,12 @@ jobs:
         run: |
           git diff "$BASE_SHA"...HEAD > /tmp/pr.diff
           printf '%s' "$PR_BODY" > /tmp/pr-body.md
-          python3 .github/scripts/pr_antibloat_check.py \
-            --diff-file /tmp/pr.diff --body-file /tmp/pr-body.md
+          if ! python3 .github/scripts/pr_antibloat_check.py \
+              --diff-file /tmp/pr.diff --body-file /tmp/pr-body.md \
+              > /tmp/gate.out 2>&1; then
+            cat /tmp/gate.out
+            echo "::error::$(tr '\n' ' ' < /tmp/gate.out)"
+            git diff --numstat "$BASE_SHA"...HEAD
+            exit 1
+          fi
+          cat /tmp/gate.out
