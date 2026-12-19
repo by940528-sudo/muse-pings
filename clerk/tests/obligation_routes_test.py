@@ -225,7 +225,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         # 状态（issue_state 给 open/closed/"error"）与本地
         # 归档行（archived 给行列表，缺省无归档行，不读
         # 本机真实 board-archive）。
-        orig_call = team.transport.call_api
+        orig_call = team.localfacts.api
         orig_archived = team._archived_rows_for_ref
         team._WORK_LINKED_CACHE.clear()
         team._archived_rows_for_ref = lambda r: list(archived or [])
@@ -241,7 +241,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
                 return 500, {"message": "boom"}
             name = repo.split("/")[-1]
             return 200, list((open_prs or {}).get(name) or [])
-        team.transport.call_api = fake_call_api
+        team.localfacts.api = fake_call_api
 
         def fake_begin(m, write_stamp=False):
             team.BEGIN_INFO["report"] = dict(report or UNDER)
@@ -260,7 +260,7 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         finally:
             inbox.world_inbox_full = orig_world
             team.begin, team.transact_rows, team.print_task_brief = orig
-            team.transport.call_api = orig_call
+            team.localfacts.api = orig_call
             team._archived_rows_for_ref = orig_archived
             team._WORK_LINKED_CACHE.clear()
 

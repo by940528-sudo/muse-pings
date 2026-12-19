@@ -23,8 +23,9 @@ LAYER = {
      "mech": 0, "flags": 0,  # 开关登记入口（ops#645），无上行依赖
     "execsnap": 0, "store": 0, "gh.transport": 0,
     # 1 事实层：板面/world/GitHub 事实的唯一读法（gh 读模型
-    # 一层；gh.transport 传输子模块登记 0 层，ops#649）
-    "gh": 1, "connector_gh": 1, "connector_tripwire": 1,
+    # 一层；gh.transport 传输子模块登记 0 层，ops#649；
+    # localfacts 成员零 REST 本地事实层 ops#651）
+    "gh": 1, "localfacts": 1, "connector_gh": 1, "connector_tripwire": 1,
     "worldio": 1, "boardhist": 1,
     "boardsnap": 1, "bookkeep": 1, "facts": 1,
     # 2 判据层：判据单点
