@@ -3,9 +3,9 @@
 by940528-sudo/muse-ops#614 板行 4351 命令层瘦身）。
 
 team 与 doorbell 两个命令入口共用的判读只此一份，下层不依赖
-命令层：world 快照新鲜直接用、过期/缺失/坏档本地现算兜底
-（world_inbox_full）、本地现算核心（local_derive：worldio 取
-事实＋build_world/derive 纯函数）、合同解析（parse_contract）。
+命令层：world 快照新鲜直接用、过期/缺失/坏档响亮报红且不产出
+义务清单冒充新鲜（world_inbox_full，不本地现算兜底）、合同
+解析（parse_contract）。
 发布与调度留在命令层（worldbuild 发布、doorbell 门铃、team
 解析与调度），本模块不发布、不写板、不执行派生动作。
 """
@@ -31,7 +31,6 @@ WORLD_BRANCH = "world"
 BRIEF_REPO = "by940528-sudo/muse-ops"
 BRIEF_PATH = "spec/BRIEF.md"
 BRIEF_FILE = "brief.json"
-DERIVE_CACHE_SEC = 10 * 60      # 本地现算结果跨进程复用窗
 _WO_FENCE = re.compile(r"```yaml wo\s*\n(.*?)```", re.S)
 
 
@@ -456,73 +455,15 @@ def read_branch_file(root, branch, path):
     return out.decode("utf-8", "replace")
 
 
-def local_derive(root, member, prev_world, now, transport=None):
-    """本地现算兜底：worldio 取事实＋本模块 build_world/derive 同一核心。
-    只呈现不发布、不执行派生动作。返回 (mine, pool, degraded)。"""
-    import worldio
-    if transport is None:
-        import team_transport as transport  # noqa: F811
-    prev_state = (prev_world or {}).get("derive_state")
-    snapshot = worldio.assemble_snapshot(
-        transport.call_api, repo_root=root, prev=prev_world, now=now)
-    _files, result, _digest = build_world(
-        snapshot, now, prev_state=prev_state)
-    return (result["inbox"].get(member) or [], result["pool"],
-            list(snapshot.get("degraded") or []),
-            result.get("suspended") or [])
-
-
-def _derive_cache_path(root, member):
-    return os.path.join(root, f".derive-cache-{member}.json")
-
-
-def _derive_cache_read(root, member, now, generated):
-    """本地现算缓存读（板行 3270）：world 过期时 doorbell 与紧随的
-    team next 原各跑一遍 worldio 全仓 REST 现算（同轮重复）；首跑
-    结果落克隆旁未跟踪缓存，同 member、同一 world generated_at、
-    10 分钟内（world 新鲜线 15 分钟之内）复用。坏档/过期/键不符
-    返回 None 走现算，绝不冒充。"""
-    try:
-        with open(_derive_cache_path(root, member),
-                  encoding="utf-8") as f:
-            doc = json.load(f)
-    except Exception:
-        return None
-    if not isinstance(doc, dict):
-        return None  # 合法 JSON 但非 dict 的坏档同样走现算，不冒泡
-    if (doc.get("member") != member
-            or doc.get("generated_at") != generated
-            or not isinstance(doc.get("at"), (int, float))
-            or now - doc["at"] > DERIVE_CACHE_SEC
-            or doc["at"] > now
-            or not all(isinstance(doc.get(k), list)
-                       for k in ("mine", "pool", "suspended", "degraded"))):
-        return None
-    return doc
-
-
-def _derive_cache_write(root, member, now, generated, mine, pool,
-                        suspended, deg):
-    try:
-        path = _derive_cache_path(root, member)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"member": member, "at": now,
-                       "generated_at": generated, "mine": mine,
-                       "pool": pool, "suspended": suspended,
-                       "degraded": list(deg)}, f, ensure_ascii=False)
-        os.replace(tmp, path)
-    except Exception:
-        pass  # 缓存写失败只失复用机会，不拖垮判读
-
-
-def world_inbox_full(root, member, now, fresh_sec=teamlib.WORLD_FRESH_SEC,
-                     transport=None, derive_fn=None):
-    """收件箱判读全量：world 快照新鲜直接用；过期/缺失/坏档本地
-    现算兜底；现算失败回退陈旧 world 并 degraded 标注（不冒充
-    新鲜）。返回 dict(mine, pool, suspended, source, degraded,
-    generated_at)；suspended＝挂起义务（冲突审查等，只呈现状态
-    不进可认领池，by940528-sudo/muse-ops#297）。"""
+def world_inbox_full(root, member, now, fresh_sec=teamlib.WORLD_FRESH_SEC):
+    """收件箱判读全量：world 快照新鲜直接用；过期/缺失/坏档响亮
+    报红——degraded 明示、义务清单一律空产出，绝不本地现算兜底、
+    不拿陈旧义务冒充新鲜（终稿第 6 条）。代价明知：Actions 故障
+    时成员取不到义务，报红与告警链路为唯一对冲，不新增本地兜底。
+    返回 dict(mine, pool, suspended, source, degraded,
+    generated_at)；source=world（新鲜）/world-stale（有档但过期）
+    /degraded（缺失/坏档/新鲜档收件箱不可读）；suspended＝挂起
+    义务（冲突审查等，只呈现状态不进可认领池）。"""
     degraded = []
     world_doc = None
     text = read_branch_file(root, WORLD_BRANCH, "world.json")
@@ -535,30 +476,16 @@ def world_inbox_full(root, member, now, fresh_sec=teamlib.WORLD_FRESH_SEC,
     fresh = (isinstance(generated, (int, float))
              and now - generated <= fresh_sec)
 
-    def from_world():
-        mine = []
-        mine_text = read_branch_file(
-            root, WORLD_BRANCH, f"inbox/{member}.json")
-        if mine_text:
-            mine = json.loads(mine_text).get("obligations") or []
-        pool_text = read_branch_file(root, WORLD_BRANCH, "inbox/pool.json")
-        if pool_text is None:
-            raise ValueError("inbox/pool.json 缺失")
-        pool_doc = json.loads(pool_text)
-        return (mine, pool_doc.get("obligations") or [],
-                pool_doc.get("suspended") or [])
-
-    def pack(mine, pool, suspended, source, deg, as_of=None):
+    def pack(mine, pool, suspended, source, deg):
         # 新鲜度三元组与快照标识单点生成（ops#589）：world 用
-        # generated_at，本地现算用现算时刻，world-stale/degraded
-        # 恒标过期——门铃与 next 共用同一标识判同快照。
-        if as_of is None:
-            as_of = generated
-        fr = teamlib.freshness(as_of, source, now, fresh_sec)
+        # generated_at，world-stale/degraded 恒标过期——门铃与
+        # next 共用同一标识判同快照。
+        fr = teamlib.freshness(generated, source, now, fresh_sec)
         if source in ("world-stale", "degraded"):
             fr["stale"] = True
         sid = teamlib.snapshot_id(
-            source, as_of, (world_doc or {}).get("content_hash")
+            source, generated,
+            (world_doc or {}).get("content_hash")
             if source.startswith("world") else "")
         return {"mine": mine, "pool": pool, "suspended": suspended,
                 "source": source, "degraded": deg,
@@ -567,46 +494,29 @@ def world_inbox_full(root, member, now, fresh_sec=teamlib.WORLD_FRESH_SEC,
 
     if fresh:
         try:
-            mine, pool, suspended = from_world()
-            return pack(mine, pool, suspended, "world", degraded)
+            mine = []
+            mine_text = read_branch_file(
+                root, WORLD_BRANCH, f"inbox/{member}.json")
+            if mine_text:
+                mine = json.loads(mine_text).get("obligations") or []
+            pool_text = read_branch_file(
+                root, WORLD_BRANCH, "inbox/pool.json")
+            if pool_text is None:
+                raise ValueError("inbox/pool.json 缺失")
+            pool_doc = json.loads(pool_text)
+            return pack(mine, pool_doc.get("obligations") or [],
+                        pool_doc.get("suspended") or [],
+                        "world", degraded)
         except (ValueError, AttributeError) as e:
-            degraded.append(f"world 收件箱读取失败（{e}），转本地现算")
-    else:
-        degraded.append(
-            "world 快照过期/缺失"
-            f"（generated_at={generated}，新鲜线 {fresh_sec}s），"
-            "本地现算兜底")
-    # 板行 3270：生产现算（未注入 derive_fn）先查同轮缓存——
-    # doorbell 刚现算过时 team next 直接复用，零 REST；注入假件的
-    # 单测路径不读不写缓存，行为逐字不变。
-    if derive_fn is None:
-        cached = _derive_cache_read(root, member, now, generated)
-        if cached is not None:
-            return pack(cached.get("mine") or [],
-                        cached.get("pool") or [],
-                        cached.get("suspended") or [],
-                        "local-derive",
-                        degraded + list(cached.get("degraded") or []),
-                        as_of=cached.get("at"))
-    derive_fn = derive_fn or local_derive
-    try:
-        got = derive_fn(root, member, world_doc, now,
-                        transport=transport)
-        mine, pool, deg = got[0], got[1], got[2]
-        suspended = got[3] if len(got) > 3 else []
-        if derive_fn is local_derive:
-            _derive_cache_write(root, member, now, generated, mine,
-                                pool, suspended, deg)
-        return pack(mine, pool, suspended, "local-derive",
-                    degraded + list(deg), as_of=now)
-    except Exception as e:
-        degraded.append(f"本地现算失败：{e}")
-    if world_doc is not None:
-        try:
-            mine, pool, suspended = from_world()
-            degraded.append("回退陈旧 world 收件箱（标注陈旧，不冒充新鲜）")
-            return pack(mine, pool, suspended, "world-stale", degraded)
-        except (ValueError, AttributeError) as e:
-            degraded.append(f"陈旧 world 收件箱亦不可读：{e}")
-    return pack([], [], [], "degraded", degraded)
-
+            degraded.append(
+                f"world 收件箱读取失败（{e}）：响亮报红，"
+                "不产出义务清单冒充新鲜")
+            return pack([], [], [], "degraded", degraded)
+    degraded.append(
+        "world 快照过期/缺失"
+        f"（generated_at={generated}，新鲜线 {fresh_sec}s）："
+        "响亮报红，不本地现算、不产出义务清单冒充新鲜；"
+        "Actions 故障时成员取不到义务，靠报红与告警链路")
+    return pack([], [], [],
+                "world-stale" if world_doc is not None else "degraded",
+                degraded)

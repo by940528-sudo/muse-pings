@@ -55,6 +55,16 @@ BASELINE_RENAMES = {
     },
     "files": {},
 }
+# 灰名单条目合并登记（ops#661 板行 4575）：多旧文件并成一新文件时，
+# base 比对上限＝各前身基线（不在灰名单的前身按登记实测行数）之和，
+# 合并后总量只许缩、此后按新条目棘轮；借合并抬高总量仍红。
+# 前身值 None＝取 base 基线值。新增合并同批在此登记。
+BASELINE_MERGES = {
+    "files": {
+        "schema.py": {"facts.py": None, "boardsnap.py": 75,
+                      "boardhist.py": 361},
+    },
+}
 SCAN_GLOBS = ("*.py", "clerk/*.py", "rules/*.py", "reconciler/*.py",
               ".github/scripts/*.py", "gates/*.py")
 SCAN_FILES = ("team",)
@@ -191,8 +201,15 @@ def check_sizes(measured, baseline, base_baseline=None):
             renames = BASELINE_RENAMES.get(kind, {})
             old = {renames.get(k, k): v
                    for k, v in base_baseline.get(kind, {}).items()}
+            merges = BASELINE_MERGES.get(kind, {})
             for key in sorted(base):
-                if key not in old:
+                if key in merges:
+                    cap = sum(old.get(src, size or 0)
+                              for src, size in merges[key].items())
+                    if base[key] > cap:
+                        errs.append(f"体量门 {key}: 基线被抬高 "
+                                    f"合并上限 {cap} -> {base[key]}，不许")
+                elif key not in old:
                     errs.append(f"体量门 {key}: 灰名单新增条目不许"
                                 "（存量基线只许变小）")
                 elif base[key] > old[key]:

@@ -3,7 +3,7 @@
 
 用法：python3 clerk/tests/doorbell_test.py [-v]
 覆盖：空轮判定（新鲜 world 空收件箱判空、degraded 不冒充空轮）、
-本地现算兜底（快照过期转现算）、收件箱摘要比对（新增/消解）、
+world 过期响亮报红（不现算、不冒充新鲜/空轮）、收件箱摘要比对（新增/消解）、
 心跳先于 fetch 且带能力位、单实例锁、bai0 自动档位（恒 45、
 池义务不可认领、额度文案无停接、统一安装选件）。
 IO 全注入假件，不碰网络/git/真实戳。
@@ -131,51 +131,26 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(s2["gone"], ["p1"])
         self.assertNotEqual(s1["inbox_digest"], s2["inbox_digest"])
 
-    def test_stale_world_local_derive_fallback(self):
-        self.set_world(NOW - 3600, [ob("old")], [])
-        calls = []
-
-        def fake_derive(root, member, prev_world, now, transport=None):
-            calls.append((member, prev_world["generated_at"]))
-            return [], [], []
-
-        s = self.run_doorbell(derive_fn=fake_derive)
-        self.assertEqual(s["source"], "local-derive")
-        self.assertEqual(calls, [("bai6", NOW - 3600)])
-        # 现算兜底是设计内路径：现算为空可判空轮，不被陈旧义务污染
-        self.assertIs(s["empty_round"], True)
-
-    def test_local_derive_degraded_never_empty(self):
-        # 板行 2049 返工：现算返回空义务但带数据源 degraded（义务集
-        # 可能不完整）时判 unknown，不冒充空轮；有义务仍 False。
-        def fake_derive(root, member, prev_world, now, transport=None):
-            return [], [], ["活板 fetch 失败：board 分支不可达"]
-
-        s = self.run_doorbell(derive_fn=fake_derive)   # 无 world 文件
-        self.assertEqual(s["source"], "local-derive")
+    def test_stale_world_red_no_obligations(self):
+        # 终稿第 6 条：world 过期响亮报红，不本地现算、不产出
+        # 义务清单冒充新鲜（陈旧义务不呈现），空轮判 unknown。
+        self.set_world(NOW - 3600, [ob("old")], [ob("pold", ref="2")])
+        s = self.run_doorbell()
+        self.assertEqual(s["source"], "world-stale")
+        self.assertIs(s["world_stale"], True)
         self.assertEqual(s["mine"], 0)
         self.assertEqual(s["pool_claimable"], 0)
+        self.assertEqual(s["obligations"], [])
         self.assertIsNone(s["empty_round"])
-        self.assertTrue(any("活板 fetch 失败" in d
-                            for d in s["degraded"]))
+        self.assertTrue(any("响亮报红" in d for d in s["degraded"]))
 
-        def fake_derive_busy(root, member, prev_world, now,
-                             transport=None):
-            return [ob("a1")], [], ["戳读取失败：stamps 不可达"]
-
-        s2 = self.run_doorbell(derive_fn=fake_derive_busy)
-        self.assertEqual(s2["source"], "local-derive")
-        self.assertIs(s2["empty_round"], False)
-        self.assertTrue(any("戳读取失败" in d for d in s2["degraded"]))
-
-    def test_degraded_never_empty(self):
-        def boom(root, member, prev_world, now, transport=None):
-            raise RuntimeError("REST down")
-
-        s = self.run_doorbell(derive_fn=boom)   # 无 world 文件
+    def test_missing_world_red_never_empty(self):
+        s = self.run_doorbell()   # 无 world 文件
         self.assertEqual(s["source"], "degraded")
+        self.assertIs(s["world_stale"], True)
+        self.assertEqual(s["mine"], 0)
         self.assertIsNone(s["empty_round"])
-        self.assertTrue(any("本地现算失败" in d for d in s["degraded"]))
+        self.assertTrue(any("响亮报红" in d for d in s["degraded"]))
 
     def test_heartbeat_first_with_capability(self):
         self.set_world(NOW - 60, [], [])
@@ -216,8 +191,7 @@ class DoorbellRunTest(unittest.TestCase):
         # ops#498：world 年龄 >300 秒发 stale-refresh dispatch；
         # 同 generated_at 抑制窗内第二轮不重发（防环）。
         self.set_world(NOW - 3600, [], [])
-        derive = lambda root, member, prev, now, transport=None: ([], [], [])
-        s1 = self.run_doorbell(derive_fn=derive)
+        s1 = self.run_doorbell()
         self.assertTrue(s1["world_refresh"]["triggered"])
         self.assertEqual(s1["world_refresh"]["status"], 204)
         self.assertEqual(len(self.transport.dispatches), 1)
@@ -227,23 +201,22 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(body["event_type"], "cross-repo-event")
         self.assertEqual(body["client_payload"]["event"], "stale-refresh")
         self.assertEqual(body["client_payload"]["requester"], "bai6")
-        s2 = self.run_doorbell(derive_fn=derive)
+        s2 = self.run_doorbell()
         self.assertFalse(s2["world_refresh"]["triggered"])
         self.assertEqual(len(self.transport.dispatches), 1)
 
     def test_refresh_failure_degraded_not_empty_flip(self):
-        # 触发失败 degraded 出声，但不改空轮判读；失败不写抑制
-        # 状态，下轮可重试。
+        # 触发失败 degraded 出声；world 过期本身报红判 unknown；
+        # 失败不写抑制状态，下轮可重试。
         self.transport.dispatch_status = 403
         self.set_world(NOW - 3600, [], [])
-        derive = lambda root, member, prev, now, transport=None: ([], [], [])
-        s = self.run_doorbell(derive_fn=derive)
+        s = self.run_doorbell()
         self.assertFalse(s["world_refresh"]["triggered"])
         self.assertEqual(s["world_refresh"]["status"], 403)
         self.assertTrue(any("陈旧触发失败" in d for d in s["degraded"]))
-        self.assertIs(s["empty_round"], True)
+        self.assertIsNone(s["empty_round"])
         self.transport.dispatch_status = 204
-        s2 = self.run_doorbell(derive_fn=derive)
+        s2 = self.run_doorbell()
         self.assertTrue(s2["world_refresh"]["triggered"])
 
     def test_bai0_auto_tier(self):
