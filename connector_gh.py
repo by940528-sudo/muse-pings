@@ -17,7 +17,12 @@ TEAM_AUTH 环境变量猜——进程环境里 TEAM_AUTH 可能是文员凭据�
 无需人工装机；手动兜底 python3 <克隆>/connector_gh.py --install。
 把本机 gh.py 换成薄 shim（旧文件备份不覆写、重跑幂等），shim 转调
 克隆内本文件，账本即该克隆旁 .rest-counts.json，与同克隆 team next
-写戳捎带同一账。
+写戳捎带同一账。落盘前先对生成的 shim 做 import 冒烟校验
+（by940528-sudo/muse-pings#294）：子进程真跑一次 shim --help，
+模板引用的导出名与本模块导出面漂移时拒绝落盘、报错退出，
+坏 shim 进不了任何成员的 bin/；导出面口径是本模块真导出
+shim 引用的每个名字（request/repo_read/main），不在 shim 里
+做 getattr 兜底静默降级。
 
 一行命令（by940528-sudo/muse-ops#590，日常正路，gh.py --help
 看全）：issue/pr/comments/comment/push 各一条命令，stdout 纯
@@ -62,7 +67,10 @@ batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
                                 出 stderr；opt-in 出状态码＋null）
 可 import：request(method, path, body=None, raw=False, accept=None)
   -> (status, headers dict, payload bytes)；网络层失败抛 URLError
-  （与旧 helper 同契约，调用方自行处置；未达 GitHub 不打点）。
+  （与旧 helper 同契约，调用方自行处置；未达 GitHub 不打点）；
+  repo_read(repo, branch=None, request=None) 整仓读（见下）；
+  main(argv=None) CLI 入口。三者即 shim 导出面，缺一 install
+  冒烟即拒。
 
 整仓读入口（by940528-sudo/muse-ops#581，板行 4201）：
   gh.py repo-read <repo> [branch]   整仓读到本地缓存树并打印
@@ -93,7 +101,9 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 import zipfile
@@ -155,6 +165,21 @@ def request(method, path, body=None, raw=False, accept=None,
     return status, out_headers, payload
 
 
+def repo_read(repo, branch=None, request=None):
+    """整仓读导出面（by940528-sudo/muse-pings#294）：shim 引用
+    _mod.repo_read，本模块须真导出——实现正本 gh.repo_read，
+    本函数只做连接器形态适配：缺省注入本模块 request，使
+    zipball 快照通道同走绊线与账本；调用方传 request 可覆盖
+    （签名与 gh.repo_read 一致）。口径二选一取导出面修复，
+    不在 shim 做 getattr 兜底：模板与导出面再漂移时由
+    install 冒烟响亮拒绝，不静默降级。存量已装坏 shim 的
+    文本不变，拉到本修复后自动自愈、无需全队重装。"""
+    return gh.repo_read(
+        repo, branch,
+        request=request if request is not None
+        else globals()["request"])
+
+
 # ---------- --install：本机 gh.py 换薄 shim ----------
 
 def _shim_text(source=None):
@@ -179,13 +204,76 @@ if __name__ == "__main__":
 '''
 
 
+def _missing_shim_exports():
+    """shim 模板引用的 _mod.<name> 中本模块未真导出的名单
+    （by940528-sudo/muse-pings#294 单点判据）：install 冒烟、
+    doctor 已装短路与单测夹具共用同一口径，模板新增引用
+    自动纳入核对。空名单＝导出面完整。"""
+    names = re.findall(r"_mod\.(\w+)", _shim_text())
+    return [n for n in dict.fromkeys(names)
+            if not callable(globals().get(n))]
+
+
+def _assert_shim_importable(source):
+    """已装 shim 文本一致时的 import 可达核查（pings#294）：
+    文本一致不等于能 import——source 被删或导出面漂移时存量
+    shim 启动必崩，抛 RuntimeError 让调用方走 WARN＋check 行，
+    不得报 PASS 静默放过。可达返回 True（供条件式串联）。"""
+    if not os.path.isfile(source):
+        raise RuntimeError(f"shim 指向的共享实现不存在：{source}")
+    missing = _missing_shim_exports()
+    if missing:
+        raise RuntimeError(
+            "connector_gh 缺 shim 引用的导出 " + "、".join(missing)
+            + "，gh.py import 必崩（by940528-sudo/muse-pings#294）")
+    return True
+
+
+class ShimSmokeError(RuntimeError):
+    """shim import 冒烟失败：install 拒绝落盘（pings#294）。"""
+
+
+def _smoke_shim(shim):
+    """落盘前 import 冒烟（by940528-sudo/muse-pings#294）：把
+    生成的 shim 文本写临时文件，子进程真跑一次 --help——与
+    成员机 gh.py 启动同一路径，模板引用的每个 _mod.<name>
+    缺失、source 不存在或 main 入口不可达都在此响亮失败，
+    install 据此拒绝落盘。冒烟不发网络请求（--help 在
+    main 内即返回）。"""
+    fd, tmp = tempfile.mkstemp(prefix="connector-gh-shim-",
+                               suffix=".py")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(shim)
+        try:
+            r = subprocess.run(
+                [sys.executable, tmp, "--help"],
+                capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise ShimSmokeError(
+                f"shim import 冒烟无法执行，拒绝落盘：{e}") from e
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+    if r.returncode != 0:
+        tail = (r.stderr or r.stdout or "").strip().splitlines()
+        raise ShimSmokeError(
+            "shim import 冒烟失败，拒绝落盘："
+            + (tail[-1] if tail else f"exit {r.returncode}"))
+
+
 def install(target=None, source=None):
-    """把 target（默认本机连接器 gh.py）换成 shim。旧文件备份为
-    <target>.pre-connector-gh（已存在则加序号，绝不覆写）；已是
-    指向本实现的 shim 时幂等无操作。返回 (动作, 说明)。"""
+    """把 target（默认本机连接器 gh.py）换成 shim。落盘前先
+    _smoke_shim 真 import 一次（pings#294），失败抛
+    ShimSmokeError 且 target 与备份均不动；旧文件备份为
+    <target>.pre-connector-gh（已存在则加序号，绝不覆写）；
+    已是同一 shim 时冒烟通过后幂等无操作。返回 (动作, 说明)。"""
     target = target or DEFAULT_GH_PATH
     source = source or os.path.abspath(__file__)
     shim = _shim_text(source)
+    _smoke_shim(shim)
     old = None
     if os.path.isfile(target):
         with open(target, encoding="utf-8", errors="replace") as f:
@@ -481,16 +569,17 @@ def _payload_json(payload):
         return text
 
 
-def main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] in ("--help", "-h", "help"):
-        print(_ONELINE_USAGE)
-        return 0
-    if args and args[0] in ("issue", "pr", "comments", "comment",
-                            "push"):
-        return _oneline_main(args)
+def _special_main(args):
+    """--install / repo-read 分发（main 体量门瘦身抽出，行为
+    与原内联段逐字等价）：命中返回退出码，未命中返回 None。"""
     if args and args[0] == "--install":
-        _action, detail = install(args[1] if len(args) > 1 else None)
+        try:
+            _action, detail = install(
+                args[1] if len(args) > 1 else None)
+        except Exception as e:  # 冒烟拒绝等：报错退出不落盘
+            print(f"--install 失败：{type(e).__name__}: {e}",
+                  file=sys.stderr)
+            return 1
         print(detail)
         return 0
     if args and args[0] == "repo-read":
@@ -499,12 +588,26 @@ def main(argv=None):
                   file=sys.stderr)
             return 2
         try:
-            result = gh.repo_read(args[1], args[2] if len(args) > 2 else None, request=request)
+            result = repo_read(args[1], args[2] if len(args) > 2 else None)
         except Exception as e:
             print(f"repo-read failed: {e}", file=sys.stderr)
             return 1
         print(json.dumps(result, ensure_ascii=False))
         return 0
+    return None
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] in ("--help", "-h", "help"):
+        print(_ONELINE_USAGE)
+        return 0
+    if args and args[0] in ("issue", "pr", "comments", "comment",
+                            "push"):
+        return _oneline_main(args)
+    special = _special_main(args)
+    if special is not None:
+        return special
     raw = False
     status_first = False
     while args and args[0] in ("--raw", "--status-first"):
