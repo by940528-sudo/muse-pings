@@ -896,10 +896,9 @@
    "wo": ""
   }
  ],
- "content_hash": "49d5055aaa1ff9dfd64da838d53b596df4ed042b4441149b92a23f4015b65301",
+ "content_hash": "3bb662c2ccdd87282eafb9917d9e8e9c558f660bbc43c43a37761aa3de7d5eab",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#304 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#306 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
@@ -984,8 +983,9 @@
   },
   "metrics": {
    "by_kind": {
+    "re-review": 1,
     "review": 2,
-    "rework": 2,
+    "rework": 1,
     "work": 9
    },
    "graph_edges": 0,
@@ -994,11 +994,10 @@
    "inbox": {
     "bai1": 1,
     "bai11": 8,
-    "bai12": 1,
-    "bai8": 1
+    "bai12": 1
    },
    "obligations": 13,
-   "pool": 1,
+   "pool": 2,
    "proposals": {},
    "suspended": 0
   },
@@ -1031,7 +1030,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "65209e67131c450526ffc83f7845ddfb050e12b88391fe549a0417cc1fa76707",
+ "derive_hash": "e7f649d2d59bc5f76afdb02d385eb24d649e37322621edbf4a70a77b897d1db2",
  "derive_state": {
   "09224c589b69": {
    "absent": 0,
@@ -1069,8 +1068,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "0ebee5105817": {
    "absent": 0,
@@ -1096,7 +1095,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -1122,7 +1121,7 @@
     }
    },
    "shown": true,
-   "streak": 76
+   "streak": 77
   },
   "69a4d034757b": {
    "absent": 0,
@@ -1148,7 +1147,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "7b5124f7942c": {
    "absent": 0,
@@ -1174,7 +1173,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "85a42a77d0ab": {
    "absent": 0,
@@ -1200,7 +1199,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "8e792e820b0a": {
    "absent": 0,
@@ -1226,33 +1225,7 @@
     }
    },
    "shown": true,
-   "streak": 51
-  },
-  "9ef17fe325cb": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai1",
-    "command": "按打回意见返工推新头",
-    "created_at": 1797708279.0,
-    "cycle": "",
-    "evidence": "verdict changes by bai4",
-    "excluded": [],
-    "head_pushed_at": 1797706732.0,
-    "head_sha": "be4aeea3a7e4d7df65276ae5177c1a1f7e0936e9",
-    "id": "9ef17fe325cb",
-    "kind": "rework",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/301",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#301",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 52
   },
   "a8405e770338": {
    "absent": 0,
@@ -1300,7 +1273,7 @@
     }
    },
    "shown": true,
-   "streak": 174
+   "streak": 175
   },
   "b6b88089d8c6": {
    "absent": 0,
@@ -1326,10 +1299,10 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "bbe3a14c4ffd": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai8",
     "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#304 合入目标分支（正门机械核 verdict 链并删源分支读回）",
@@ -1391,7 +1364,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "e54dab4dd936": {
    "absent": 0,
@@ -1417,7 +1390,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "f2e74c5da7ba": {
    "absent": 0,
@@ -1443,7 +1416,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   }
  },
  "facts": {
@@ -50436,23 +50409,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-19T19:48:21Z",
+      "at": "2026-12-19T19:48:43Z",
       "conclusion": "",
+      "head_sha": "cca68bd334fa05dde563eab9100fd4e887315bae",
+      "id": 155920074043,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50531865526/job/155920074043"
+     },
+     {
+      "at": "2026-12-19T19:48:46Z",
+      "conclusion": "success",
       "head_sha": "cca68bd334fa05dde563eab9100fd4e887315bae",
       "id": 155919962223,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50531865182/job/155919962223"
      },
      {
-      "at": "2026-12-19T19:47:53Z",
-      "conclusion": "",
+      "at": "2026-12-19T19:48:35Z",
+      "conclusion": "success",
       "head_sha": "cca68bd334fa05dde563eab9100fd4e887315bae",
       "id": 155919814766,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50531816361/job/155919814766"
      },
      {
@@ -50603,41 +50586,10 @@
      "clerk/tests/command_guard_test.py",
      "reconciler/commands.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-19T19:32:35Z",
-      "conclusion": "success",
-      "head_sha": "a1189806848ffef391f95a3f36f45e3822677d32",
-      "id": 155914807581,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50530204738/job/155914807581"
-     },
-     {
-      "at": "2026-12-19T19:32:00Z",
-      "conclusion": "failure",
-      "head_sha": "a1189806848ffef391f95a3f36f45e3822677d32",
-      "id": 155914768475,
-      "name": "mech-gates",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50530204837/job/155914768475"
-     },
-     {
-      "at": "2026-12-19T19:32:11Z",
-      "conclusion": "success",
-      "head_sha": "a1189806848ffef391f95a3f36f45e3822677d32",
-      "id": 155914768434,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50530204809/job/155914768434"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "a1189806848ffef391f95a3f36f45e3822677d32",
-    "closed_at": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-19T19:48:49Z",
     "created_at": "2026-12-19T19:31:36Z",
     "head_branch": "bai10/5219-verdict-re-import",
     "head_pushed_at": "2026-12-19T19:31:08Z",
@@ -50645,14 +50597,14 @@
     "head_sha": "a1189806848ffef391f95a3f36f45e3822677d32",
     "mergeable": "unknown",
     "mergeable_since": "2026-12-19T19:45:59Z",
-    "merged_at": "",
+    "merged_at": "2026-12-19T19:48:49Z",
     "number": 304,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [],
-    "state": "open",
+    "state": "closed",
     "suspended_reviews": [],
     "title": "[bai10] reconciler/commands.py 补 import re 修 team command verdict CLI NameError（板行 5219）",
-    "updated_at": "2026-12-19T19:45:59Z",
+    "updated_at": "2026-12-19T19:48:52Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/304",
     "verdicts": [
      {
@@ -62815,12 +62767,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797709691,
+  "as_of": 1797709743,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797709691,
- "generated_at_iso": "2026-12-19T19:48:11Z",
+ "generated_at": 1797709743,
+ "generated_at_iso": "2026-12-19T19:49:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1797709007,
@@ -62856,7 +62808,7 @@
    "used_pct": 81
   },
   "bai11": {
-   "at": 1797708844,
+   "at": 1797709744,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
@@ -63001,74 +62953,74 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 4,
-   "comments": 4,
-   "commits": 4,
+   "check-runs": 3,
+   "comments": 3,
+   "commits": 3,
    "contents": 7,
    "issues": 6,
-   "pulls": 37
+   "pulls": 35
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 51,
+   "by940528-sudo/muse-pings": 46,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 57,
+   "200": 52,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 4
+   "prs": 3
   },
-  "elapsed_ms": 17823,
+  "elapsed_ms": 20403,
   "errors": 0,
-  "total": 62
+  "total": 57
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 4,
-   "clerk-pat|GET commits/{sha}@muse-pings": 4,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 3,
+   "clerk-pat|GET commits/{sha}@muse-pings": 3,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 4,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 33,
-   "clerk-pat|GET pulls/{n}@muse-pings": 4
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 32,
+   "clerk-pat|GET pulls/{n}@muse-pings": 3
   },
   "graphql_total": 0,
-  "interval_end": 1797709709.2798386,
-  "interval_start": 1797709691.919627,
-  "last_remaining": 4503,
+  "interval_end": 1797709764.3908062,
+  "interval_start": 1797709744.4397655,
+  "last_remaining": 4483,
   "last_reset": 1797710885,
-  "last_used": 497,
+  "last_used": 517,
   "readings": [
    {
-    "at": 1797709709,
-    "dropped_low": 17,
+    "at": 1797709763,
+    "dropped_low": 18,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4480,
+    "remaining": 4419,
     "reset": 1797711398,
     "resource": "core",
-    "used": 520
+    "used": 581
    }
   ],
-  "total": 62
+  "total": 57
  },
- "snapshot_id": "world@1797709691#49d5055aaa1f",
+ "snapshot_id": "world@1797709743#3bb662c2ccdd",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
