@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797712842,
- "generated_jst": "2026-12-20 05:40",
+ "generated_at": 1797713252,
+ "generated_jst": "2026-12-20 05:47",
  "wake": true,
  "reasons": [
-  "卡住 5 项（progress_stalled×3、ready_unclaimed×1、stale_unblocked×1）"
+  "卡住 6 项（progress_stalled×3、ready_unclaimed×1、stale_unblocked×2）"
  ],
- "hash": "63697744eb60af49",
- "count": 5,
+ "hash": "068fff043fa1d053",
+ "count": 6,
  "findings": [
   {
    "category": "progress_stalled",
@@ -61,6 +61,15 @@
    "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
   },
   {
+   "category": "stale_unblocked",
+   "row_id": 5213,
+   "owner": "bai11",
+   "ref": "ops#674",
+   "waiting_on": "#5213（owner bai11）无未满足前置，静默起算=1797707844（max(updated=1797707844, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797707844,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
    "category": "ready_unclaimed",
    "row_id": 4808,
    "owner": "pool",
@@ -76,14 +85,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 18.2
+  "elapsed_sec": 18.1
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 196,
-  "used_after": 198,
-  "remaining_after": 4802,
+  "delta": 3,
+  "used_before": 234,
+  "used_after": 237,
+  "remaining_after": 4763,
   "reset": 1797714540
  },
  "whole_skip": {
