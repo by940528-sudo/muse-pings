@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797713252,
- "generated_jst": "2026-12-20 05:47",
+ "generated_at": 1797713317,
+ "generated_jst": "2026-12-20 05:48",
  "wake": true,
  "reasons": [
-  "卡住 6 项（progress_stalled×3、ready_unclaimed×1、stale_unblocked×2）"
+  "卡住 7 项（progress_stalled×5、ready_unclaimed×1、stale_unblocked×1）"
  ],
- "hash": "068fff043fa1d053",
- "count": 6,
+ "hash": "4645f1f88b86e40a",
+ "count": 7,
  "findings": [
   {
    "category": "progress_stalled",
@@ -52,13 +52,32 @@
    "progress_total": 4
   },
   {
-   "category": "stale_unblocked",
-   "row_id": 5204,
+   "category": "progress_stalled",
+   "row_id": 5163,
    "owner": "bai11",
-   "ref": "ops#286",
-   "waiting_on": "#5204（owner bai11）无未满足前置，静默起算=1797707016（max(updated=1797707016, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797707016,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+   "ref": "ops#674",
+   "waiting_on": "#5163（owner bai11）进度停滞：最后进度 1797705812（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5163.json",
+   "since": 1797705812,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5163.json",
+   "progress_at": 1797705812,
+   "progress_stage": "awaiting-main-agent-apply-v2",
+   "progress_done": 3,
+   "progress_total": 4
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5173,
+   "owner": "bai11",
+   "ref": "ops#674",
+   "waiting_on": "#5173（owner bai11）进度停滞：最后进度 1797705819（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5173.json",
+   "since": 1797705819,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5173.json",
+   "progress_at": 1797705819,
+   "progress_stage": "awaiting-main-agent-apply-v2",
+   "progress_done": 3,
+   "progress_total": 4
   },
   {
    "category": "stale_unblocked",
@@ -85,12 +104,12 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 18.1
+  "elapsed_sec": 15.7
  },
  "error": null,
  "rest": {
-  "delta": 3,
-  "used_before": 234,
+  "delta": 0,
+  "used_before": 237,
   "used_after": 237,
   "remaining_after": 4763,
   "reset": 1797714540
