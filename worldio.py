@@ -175,9 +175,8 @@ def _pr_fact(repo, item):
             "author": _author(item), "title": item.get("title") or "",
             "body": item.get("body") or "",
             "url": item.get("html_url") or "", "verdicts": None,
-            # 作者返工完成信号事实（by940528-sudo/muse-ops#600）：[{by, at}]，与 verdicts 同批评论补取；None＝未补取/
-            # 取不到，derive 判信号不成立仍派 rework。
-            "rework_done": None,
+            # 作者返工完成信号事实（ops#600）：[{by, at}]，与 verdicts 同批补取；None＝未补取/取不到，derive 判不成立仍派 rework。
+            "rework_done": None, "suspended_reviews": None,  # 挂起续审（板行 4767）同批补取，None＝未取到不成立
             # 改动文件清单（板行 3555 大件判据：触 spec/ 即规范变更大件须双审）；None＝未补取/取不到，derive 判unknown 不派 merge-ready。
             "changed_files": None,
             "checks": None, "checks_error": "", "checks_head_sha": ""}
@@ -207,6 +206,9 @@ def _pr_missing(pr):
     if pr.get("rework_done") is None:
         # 存量快照无此键/评论补取失败同判未齐（ops#600）： 缺键时正文类返工信号永不呈现，须强制补取一次。
         missing.append("rework_done")
+    if pr.get("suspended_reviews") is None:
+        # 存量缺键同判未齐强制补取（板行 4767，同 rework_done）。
+        missing.append("suspended_reviews")
     if pr.get("changed_files") is None:
         # 存量快照无此键/补取失败同判未齐（板行 3555）：大件判据靠它，缺失时 derive 不派 merge-ready 兜底。
         missing.append("changed_files")
@@ -281,10 +283,8 @@ def _identity_fields(text):
 
 
 def _supplement_pr(meter, pr, degraded):
-    """补一张变更 PR 的 pulls 详情、头提交时刻与 verdict 评论。
-    任一步失败：对应字段留空/None、degraded 出声、返回 False。
-    请求成功但字段未齐（_pr_missing 非空）由调用方同样压住
-    水位下轮重试。"""
+    """补一张变更 PR 的 pulls 详情、头提交时刻与 verdict 评论。任一步失败：对应字段留空/None、degraded 出声、返回 False。
+    请求成功但字段未齐（_pr_missing 非空）由调用方同样压住水位下轮重试。"""
     repo, n = pr["repo"], pr["number"]
     ok = True
     try:
@@ -350,46 +350,18 @@ def _supplement_pr(meter, pr, degraded):
     except Exception as e:
         ok = False
         pr["changed_files"] = None
-        degraded.append(f"{repo}#{n} 改动文件清单读取失败"
-                        f"（{type(e).__name__}: {e}），大件判 unknown")
+        degraded.append(f"{repo}#{n} 改动文件清单读取失败（{type(e).__name__}: {e}），大件判 unknown")
     try:
-        verdicts = []
-        rework_done = []
-        for c in _comments(meter, repo, n):
-            # 返工完成信号（by940528-sudo/muse-ops#600）：与verdict 同批评论判读、零新增 REST；身份口径同
-            # verdict（署名/Agent 行/板行号反查，禁回退 login），作者/时序核在 derive.rework_done_signal。
-            if ghread.parse_rework_done(c.get("body") or ""):
-                by, cands = _identity_fields(
-                    c.get("body") or "")
-                entry = {"by": by,
-                         "at": c.get("created_at") or ""}
-                if cands:
-                    entry["board_candidates"] = cands
-                rework_done.append(entry)
-            v = ghread.parse_verdict(c.get("body") or "")
-            if v:
-                # 身份顺序（muse-ops#500 裁定四）：首署名 ->Agent 行 -> 板行号反查 owner（assemble 读板后
-                # 补齐，此处先带 board_row 线索）-> 未知空值； 禁回退共享 login。
-                by, cands = _identity_fields(
-                    c.get("body") or "")
-                entry = {"value": v["action"],
-                         "head_sha": v.get("sha") or "",
-                         "at": c.get("created_at") or "", "by": by}
-                if cands:
-                    entry["board_candidates"] = cands
-                elif not by:
-                    degraded.append(
-                        f"{repo}#{n} verdict 身份未知 degraded："
-                        "署名/Agent 行/板行号均认不出，不计数" "不排除，请补署名")
-                verdicts.append(entry)
-        pr["verdicts"] = verdicts
-        pr["rework_done"] = rework_done
+        (pr["verdicts"], pr["rework_done"],
+         pr["suspended_reviews"], deg) = ghread.comment_facts(
+            _comments(meter, repo, n))
+        degraded += [f"{repo}#{n} {m}" for m in deg]
     except Exception as e:
         ok = False
         pr["verdicts"] = None
         pr["rework_done"] = None
-        degraded.append(f"{repo}#{n} 评论读取失败"
-                        f"（{type(e).__name__}: {e}），verdict 记 unknown")
+        pr["suspended_reviews"] = None
+        degraded.append(f"{repo}#{n} 评论读取失败（{type(e).__name__}: {e}），verdict 记 unknown")
     return ok
 
 
@@ -944,8 +916,7 @@ def _resolve_identity_entry(entry, by_key, cand_key, legacy_key, rows, pr_ref,
 
 def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                       repos=None, owner=OWNER, git_fetch=True):
-    """组装一份完整 world 快照：REST 增量事实 + git 板/戳。
-    repo_root 为 None 时跳过 git 面（board/heartbeats 置空并
+    """组装一份完整 world 快照：REST 增量事实 + git 板/戳。repo_root 为 None 时跳过 git 面（board/heartbeats 置空并
     degraded 出声，不冒充读到）。"""
     if now is None:
         now = int(time.time())
@@ -962,12 +933,12 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
         id_ids = set()
         for pr in got["facts"].get("prs") or []:
             for e in (pr.get("verdicts") or []) + \
-                    (pr.get("rework_done") or []):
+                    (pr.get("rework_done") or []) + \
+                    (pr.get("suspended_reviews") or []):
                 id_ids |= _candidate_ids(
                     e, "board_candidates", "board_row")
-            id_ids |= _candidate_ids(
-                pr, "head_pusher_candidates",
-                "head_pusher_board_row")
+            id_ids |= _candidate_ids(pr, "head_pusher_candidates",
+                                     "head_pusher_board_row")
         board_archived, deg = read_archived_board_git(
             repo_root, open_refs, extra_ids=id_ids - {None})
         degraded += deg
@@ -983,17 +954,15 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
         pr_ref = facts.make_ref(pr.get("repo") or "",
                                 pr.get("number") or 0)
         pr_label = f"{pr.get('repo')}#{pr.get('number')}"
-        for v in pr.get("verdicts") or []:
-            _resolve_identity_entry(
-                v, "by", "board_candidates", "board_row",
-                id_rows, pr_ref, "verdict ", "不计数不排除",
-                degraded, pr_label)
-        # 返工完成信号板行候选同口径反查（ops#600）
-        for e in pr.get("rework_done") or []:
-            _resolve_identity_entry(
-                e, "by", "board_candidates", "board_row",
-                id_rows, pr_ref, "返工回执", "信号不成立",
-                degraded, pr_label)
+        # 评论信号三面（verdict/返工回执 ops#600/挂起续审板行 4767）板行候选同口径反查，表驱动不各写一份。
+        for key, label, tail in (
+                ("verdicts", "verdict ", "不计数不排除"),
+                ("rework_done", "返工回执", "信号不成立"),
+                ("suspended_reviews", "挂起续审", "信号不成立")):
+            for e in pr.get(key) or []:
+                _resolve_identity_entry(
+                    e, "by", "board_candidates", "board_row",
+                    id_rows, pr_ref, label, tail, degraded, pr_label)
         # 推头者板行候选同口径反查（板行 3462）
         _resolve_identity_entry(
             pr, "head_pusher", "head_pusher_candidates",

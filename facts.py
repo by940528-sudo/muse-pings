@@ -763,8 +763,7 @@ def rest_stamp_lines(delta, last_used, last_remaining):
             f"rest_rem: {rem}"]
 
 
-# ---------- 文本事实解析（ops#612 R4 下沉） ----------
-# 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
+# ---------- 文本事实解析（ops#612 R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（ghread）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。
 
 # 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板（.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
@@ -968,7 +967,37 @@ def parse_rework_done(body):
     return any(m in text for m in REREVIEW_REQUEST_MARKS)
 
 
-# 状态块行：> 叙事 ｜ 板行 692（多行以 、/空格分隔）[｜ 轮次：1/3][｜ 额外字段…]兼容旧式「活板行：#692」「板行 #692」、半角竖线、「板行 无」（render
+_SUSPENDED_REVIEW_TITLE_RE = re.compile(
+    r"^\[\s*(" + MEMBER_SHAPE + r")[^\]]*\]\s*"
+    r"挂起续审（非\s*verdict）")
+_SUSPENDED_REVIEW_HEAD_RE = re.compile(
+    r"所审头\s*[:：]\s*([0-9a-f]{7,40})\b")
+
+
+def parse_suspended_review(body):
+    """单条评论是否为挂起续审帖（板行 4767）：审查者审毕当前头
+    但因冲突等原因挂起、等作者推新头续审，非 verdict。形态
+    严格锚定实证帖式（by940528-sudo/muse-pings#267 九帖）：
+    首个非空行须为「[baiN] 挂起续审（非 verdict）…」且首部
+    五个非空行内带「所审头：<sha>」。引用行/围栏代码块先经
+    clean_body 剥除，引用他人挂起帖、句中提及、贴模板不触发；
+    无绑头不认（判不准不抑制派生）。返回 {"head_sha": ...}
+    或 None；署名身份由调用方同 verdict 口径解析
+    （resolve_identity/identity_clues），作者/推头者自挂与
+    时序核在 derive.suspended_review_signal。"""
+    lines = [ln.strip() for ln in clean_body(body).splitlines()
+             if ln.strip()]
+    if not lines or not _SUSPENDED_REVIEW_TITLE_RE.match(lines[0]):
+        return None
+    for ln in lines[:5]:
+        m = _SUSPENDED_REVIEW_HEAD_RE.search(ln)
+        if m:
+            return {"head_sha": m.group(1)}
+    return None
+
+
+# 状态块行：> 叙事 ｜ 板行 692（多行以 、/空格分隔）[｜ 轮次：1/3][｜ 额外字段…]
+# 兼容旧式「活板行：#692」「板行 #692」、半角竖线、「板行 无」（render
 # 自产形态须能认回）、尾随额外字段（保留原样不吞）；维护时统一成新式。
 _BLOCK_RE = re.compile(
     r"^>\s*(?P<narrative>.+?)\s*[｜|]\s*(?:活板行|板行)\s*[:：]?\s*"

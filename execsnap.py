@@ -43,7 +43,7 @@ SELFCHECK_FILES = (
     "ghclient.py",
     "ghread.py", "inbox.py",
     "rules/__init__.py", "rules/close.py", "rules/predicates.py",
-    "rules/scans.py", "store.py",
+    "rules/reviewhold.py", "rules/scans.py", "store.py",
     "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py", "worldio.py")
 
