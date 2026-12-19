@@ -499,6 +499,53 @@ class SeriesTest(unittest.TestCase):
         self.assertEqual(
             out["windows"][1]["boundary_uncertainty"], [3300, 3600])
 
+    def test_reset_epoch_evidence_and_point_window(self):
+        # bai6 审查必改 1：上一读数无 reset_epoch（新旧格式
+        # 混排）时 reset_epoch 真重置证据不得被幻影清洗吃掉
+        self.assertEqual(
+            reconcile.window_boundaries(
+                [(0, 3000), (300, 100, 300), (600, 400),
+                 (900, 3100)], 0, 900),
+            [0, 300, 900])
+        # 同刻去重保留 reset_epoch 低读数证据，600 定界
+        self.assertEqual(
+            reconcile.window_boundaries(
+                [(0, 0), (300, 3000), (600, 3000), (600, 100, 600),
+                 (900, 400), (1200, 3200)], 0, 1200),
+            [0, 600, 1200])
+        # 旧窗陈旧戳的古 reset_epoch 不算证据：仍按幻影清洗
+        self.assertEqual(
+            reconcile.window_boundaries(
+                [(0, 0), (300, 3000), (600, 100, 100),
+                 (900, 3200)], 0, 900),
+            [0, 900])
+        # bai6 审查必改 2：点记录归窗 [t0,t1)、末窗含 t1；
+        # 全程 t0 点恰入账一次不静默丢弃，point_assigned 披露
+        recs = [{"source": "bai1", "ts": 0, "total": 5},
+                {"source": "bai1", "ts": 7200, "total": 7}]
+        out = reconcile.reconcile_series(
+            [(0, 0), (7200, 100)], recs, 0, 7200)
+        self.assertAlmostEqual(out["totals"]["accounted"], 12)
+        self.assertAlmostEqual(out["totals"]["point_assigned"], 12)
+        # 单窗缺省旧口径 [t0,t1)：t0 计入、t1 不计；
+        # end_inclusive=True 真正接线含 t1 点
+        self.assertAlmostEqual(
+            reconcile.accounted(recs, 0, 7200)["accounted"], 5)
+        self.assertAlmostEqual(
+            reconcile.accounted(
+                recs, 0, 7200, end_inclusive=True)["accounted"], 12)
+        self.assertAlmostEqual(
+            reconcile.reconcile_window(
+                [(0, 0), (7200, 100)], recs, 0, 7200,
+                end_inclusive=True)["accounted"], 12)
+        # 内部边界点归后窗、逐窗和恰一次
+        out = reconcile.reconcile_series(
+            self.reset_samples(),
+            [{"source": "bai1", "ts": 3600, "total": 10}], 0, 7200)
+        self.assertAlmostEqual(out["windows"][0]["accounted"], 0)
+        self.assertAlmostEqual(out["windows"][1]["accounted"], 10)
+        self.assertAlmostEqual(out["totals"]["accounted"], 10)
+
 
 if __name__ == "__main__":
     unittest.main()

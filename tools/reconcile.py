@@ -64,7 +64,13 @@ import reconcile 实算，不再另写一套。
    幻影重置：各成员戳未同步交错时陈旧低读数会造成假回落
    （回落过半、随后爬回回落前水平），清洗时剔除该陈旧段，
    池总量与窗边界共用同一清洗序列；浅回落按真重置保守处理
-   （校正＋误差界披露），带 reset_epoch 变化者永不清洗。
+   （校正＋误差界披露），低段带 reset_epoch 真重置证据者
+   永不清洗（上一读数无 reset_epoch 的新旧格式混排亦认，
+   同刻去重保留 reset_epoch 低读数证据，见 _clean_samples）。
+   点记录（无区间）归窗 [窗首, 窗尾)、仅末窗含全程末端点，
+   全程首尾与内部边界点各恰入账一次，入账量 point_assigned
+   披露；单窗 accounted/reconcile_window 缺省保持旧口径
+   [t0, t1)，end_inclusive=True 才含 t1 点。
    无 reset_epoch 时重置界取首个重置后读数、真实重置在
    (上一读数, 该读数] 内，逐窗以 boundary_uncertainty 披露
    该不确定带——边界带内突发可使单窗 residual 为负，这是
@@ -105,31 +111,51 @@ def _bucket_pool(bucket):
 def _clean_samples(samples):
     """戳样本清洗（池总量与窗边界共用同一序列，ops#684）：
     按时刻排序、同刻多读数取最大 used（同刻最新池状态）；
+    但同刻带 reset_epoch 的低读数是重置后读数证据，不随
+    去重丢弃，作为同刻第二点保留在最大读数之后（重置前
+    高读数与重置后低读数同刻并存，边界据此定界）。
     剔除幻影重置的陈旧低段——used 回落过半、随后（至多隔
     3 个读数）爬回回落前水平者，是未同步交错的陈旧戳。
-    浅回落（未过半）按真重置保守保留；reset_epoch 与上一
-    读数不同者是真重置证据，永不清洗。
+    浅回落（未过半）按真重置保守保留；低段内任一读数带
+    reset_epoch 且与上一保留读数不同（上一读数无
+    reset_epoch 时须 reset_epoch 不早于上一保留读数时刻，
+    旧窗陈旧戳的古 reset_epoch 不算证据）者是真重置证据，
+    整段永不清洗——旧格式戳与新格式戳混排时上一读数常无
+    reset_epoch，不得因此不认证据。
     样本可为 (epoch, used) 或 (epoch, used, reset_epoch)，
     reset_epoch 为造成该读数所属窗的重置时刻。"""
     by_t = {}
     for s in samples:
         t, u = int(s[0]), float(s[1])
         reset = int(s[2]) if len(s) > 2 and s[2] is not None else None
-        if t not in by_t or u > by_t[t][0]:
-            by_t[t] = (u, reset)
-    pts = [(t, u, r) for t, (u, r) in sorted(by_t.items())]
+        by_t.setdefault(t, []).append((u, reset))
+    pts = []
+    for t in sorted(by_t):
+        readings = by_t[t]
+        # 同刻取最大 used（并列取带 reset_epoch 者）
+        u, r = max(readings, key=lambda x: (x[0], x[1] is not None))
+        pts.append((t, u, r))
+        # 同刻 reset_epoch 证据保留：与最大读数所属窗不同的
+        # 最低读数作为重置后第二点（同窗低读数是陈旧重复，
+        # 不保留）
+        evidence = [(uu, rr) for uu, rr in readings
+                    if rr is not None and rr != r and uu < u]
+        if evidence:
+            eu, er = min(evidence)
+            pts.append((t, eu, er))
     cleaned, i = [], 0
     while i < len(pts):
         pt = pts[i]
         if cleaned and pt[1] < cleaned[-1][1] / 2:
-            prev_u, prev_r = cleaned[-1][1], cleaned[-1][2]
+            prev_t, prev_u, prev_r = cleaned[-1]
             # 向后找爬回点：中间读数全低于 prev 且无重置证据
             j = i
             while (j < len(pts) and j - i <= 3
                    and pts[j][1] < prev_u
                    and not (pts[j][2] is not None
-                            and prev_r is not None
-                            and pts[j][2] != prev_r)):
+                            and pts[j][2] != prev_r
+                            and (prev_r is not None
+                                 or pts[j][2] >= prev_t))):
                 j += 1
             if j < len(pts) and j - i <= 3 and pts[j][1] >= prev_u:
                 i = j  # 陈旧低段整段剔除，从爬回点继续
@@ -143,12 +169,16 @@ def _boundary_details(samples, t0, t1):
     """重置界明细 [(界, 不确定带左端)]：界的唯一推导处。"""
     pts = _clean_samples(samples)
     out = []
-    for (ta, ua, _ra), (tb, ub, rb) in zip(pts, pts[1:]):
+    for idx, ((ta, ua, _ra), (tb, ub, rb)) in enumerate(
+            zip(pts, pts[1:])):
         if ub >= ua:
             continue
-        # reset_epoch 只在落在回落段 (ta, tb] 内才定界，
-        # 段外值（如下次重置时刻）不得把界推迟到段外。
-        exact = rb is not None and ta < rb <= tb
+        # reset_epoch 只在落在回落段内才定界，段外值（如下次
+        # 重置时刻）不得把界推迟到段外。回落段左端取 ta 的
+        # 前一读数时刻：同刻重置前/后两点并存时 ta==tb，
+        # reset_epoch 可早于 ta（上一读数之后即为本段证据）。
+        seg_lo = pts[idx - 1][0] if idx else ta
+        exact = rb is not None and seg_lo < rb <= tb
         b = rb if exact else tb
         if not (t0 < b < t1):
             continue
@@ -290,8 +320,11 @@ def accounted(records, t0, t1, end_inclusive=False,
     跨窗按区间重叠比例分摊，禁止整行按 ts 归窗。
     interval_start/interval_end 任一为 None 时退化为另一
     端的点记录；两者皆 None 为无时刻记录，按窗首点计（调用方
-    应避免）。end_inclusive=True 时点记录落在 t1 归本窗
-    （逐窗系列末窗用，保证边界点恰入账一次）。"""
+    应避免）。点记录归窗约定：归 [t0, t1)（t0 点计入、t1 点
+    不计，单窗旧口径不变）；end_inclusive=True 时 t1 点亦归
+    本窗（逐窗系列仅末窗开启：内部边界点归后窗、全程 t0 点
+    归首窗、t1 点归末窗，边界点恰入账一次，不静默丢弃）。
+    点记录入账量在 point_assigned 披露。"""
     seen, dup = set(), 0
     total = non_shared = 0.0
     by_source = {}
@@ -329,7 +362,9 @@ def accounted(records, t0, t1, end_inclusive=False,
         elif _s is None and _e is None:
             frac = 1.0  # 无时刻行按窗首计（count_untimed 已门控）
         else:
-            frac = 1.0 if t0 < end <= t1 or end == t1 == t0 else 0.0
+            frac = 1.0 if (t0 <= end < t1
+                           or (end_inclusive and end == t1)
+                           or end == t1 == t0) else 0.0
         if frac:
             total += shared * frac
             non_shared += non * frac
@@ -451,9 +486,11 @@ def stamp_record(member, prev_epoch, epoch, delta):
 def reconcile_window(samples, records, t0, t1, gap_max=GAP_MAX_SEC,
                      end_inclusive=False, count_untimed=True):
     """单窗对账：池总量（校正）/accounted（分摊）/residual/占比
-    与全部披露字段。valid=False 的窗不计入连续窗。"""
+    与全部披露字段。valid=False 的窗不计入连续窗。
+    end_inclusive 语义同 accounted（点记录 t1 点归本窗），
+    缺省 False 保持单窗旧口径 [t0, t1)。"""
     pool = pool_total(samples, t0, t1, gap_max=gap_max)
-    acc = accounted(records, t0, t1,
+    acc = accounted(records, t0, t1, end_inclusive=end_inclusive,
                     count_untimed=count_untimed)
     residual = pool["pool_total"] - acc["accounted"]
     ratio = residual / pool["pool_total"] if pool["pool_total"] else None
@@ -472,9 +509,12 @@ def reconcile_series(samples, records, t0, t1, gap_max=GAP_MAX_SEC):
     bounds = [int(t0)] + [b for b, _u in details] + [int(t1)]
     windows = []
     for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
-        w = reconcile_window(samples, records, a, b,
-                             gap_max=gap_max,
-                             count_untimed=(i == 0))
+        w = reconcile_window(
+            samples, records, a, b, gap_max=gap_max,
+            # 点记录 [a,b) 归窗、仅末窗含全程 t1 点：
+            # t0/内部边界/t1 点各恰入账一次
+            end_inclusive=(i == len(bounds) - 2),
+            count_untimed=(i == 0))
         # 本窗左界的不确定带 [上一读数, 界]；首窗/reset_epoch
         # 精确定界为 None。
         w["boundary_uncertainty"] = (
