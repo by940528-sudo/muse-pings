@@ -30,17 +30,13 @@ from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
 import bookkeep  # noqa: E402
 import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
+from rules.command import command_from_comment  # noqa: E402 共用 guard
 from rules.predicates import (  # noqa: E402 判据单点
     PREFIX, MECH_RE, log, _members, thread_ref,
-    event_authorized, TRANSFER_DIR, _pr_closed_now,
-    parse_acceptor_name,
+    TRANSFER_DIR, _pr_closed_now, parse_acceptor_name,
 )
 from . import apply as apply_mod  # noqa: E402
-from .close import _close_command_actions  # noqa: E402
-from .commands import (  # noqa: E402
-    reconcile_ask, reconcile_blocked, reconcile_done_human,
-    reconcile_handoff, reconcile_hold, reconcile_ready,
-)
+from .commands import command_actions  # noqa: E402 单条 apply 路径
 from .common import (  # noqa: E402
     _prev_full_scan_at, board_view_action, emit, emit_rest_counts,
     full_scan_succeeded, needs_human, noop, status_block_action,
@@ -49,7 +45,6 @@ from .misc import (  # noqa: E402
     reconcile_comment_escalation, reconcile_scan, reconcile_user_mention_event,
     reconcile_xrepo,
 )
-from .review import reconcile_round, reconcile_verdict  # noqa: E402
 
 
 archive_batch_split = archiveio.archive_batch_split
@@ -211,34 +206,11 @@ def _reconcile_inner(ev, rows, now, seen, stamps=None):
         return reconcile_scan(ev, rows, now, stamps)
 
     if t == "comment":
-        body = ev["body"]
-        cmds = [c for c in ("/verdict", "/blocked", "/hold", "/ready",
-                            "/close", "/done", "/handoff", "/ask", "/round")
-                if has_command(body, c)]
-        if cmds:
-            if not event_authorized(ev):
-                assoc = ev.get("author_association") or "未报"
-                login = ev.get("author_login") or ev.get("author") or "?"
-                return [noop(f"评论未通过授权校验（author_association={assoc}，"
-                             f"登录名 {login} 不在白名单），命令不执行（#{ev['number']}）")]
-        if "/verdict" in cmds:
-            return reconcile_verdict(ev, rows, now, stamps)
-        if "/blocked" in cmds:
-            return reconcile_blocked(ev, rows, now)
-        if "/hold" in cmds:
-            return reconcile_hold(ev, rows, now, stamps)
-        if "/ready" in cmds:
-            return reconcile_ready(ev, rows, now, stamps)
-        if "/close" in cmds:
-            return _close_command_actions(ev, rows, now)
-        if "/done" in cmds:
-            return reconcile_done_human(ev, rows, now, stamps)
-        if "/handoff" in cmds:
-            return reconcile_handoff(ev, rows, now, stamps)
-        if "/ask" in cmds:
-            return reconcile_ask(ev, rows, now, stamps)
-        if "/round" in cmds:
-            return reconcile_round(ev, rows, now, stamps)
+        # 命令评论是唯一事件形输入：归一成 Command 后与 team CLI
+        # 共用同一 guard 与同一条 apply 路径（终稿第 13 条）。
+        cmd = command_from_comment(ev)
+        if cmd is not None:
+            return command_actions(cmd, rows, now, stamps)
         mention = reconcile_user_mention_event(ev, rows, stamps)
         esc = reconcile_comment_escalation(ev, rows, stamps)
         if mention or esc:

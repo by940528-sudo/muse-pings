@@ -15,11 +15,9 @@ derive/inbox 等下层单点，by940528-sudo/muse-ops#614）。
 user.name（bai+数字形状才认，显式优先）；克隆：TEAM_CLONE
 缺省取脚本所在克隆。版本沿革在 git 历史，不进 help 与文件头。
 """
-import calendar
 import hashlib
 import json
 import os
-import random
 import secrets
 import re
 import socket
@@ -231,16 +229,6 @@ def git(*args, check=True):
     return r
 
 
-def ensure_clone():
-    if not os.path.isdir(os.path.join(CLONE, ".git")):
-        os.makedirs(os.path.dirname(CLONE), exist_ok=True)
-        r = subprocess.run(["git", "clone", "-q", f"https://github.com/{REPO}.git", CLONE],
-                           capture_output=True, text=True, timeout=180,
-                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
-        if r.returncode != 0:
-            raise RuntimeError(f"clone failed: {r.stderr.strip()[:300]}")
-
-
 def stamp_epoch_meta(text):
     """戳文件 → (epoch, raw dict) 呈现形状；解析正本 teamlib.parse_stamp。"""
     st = teamlib.parse_stamp(text)
@@ -270,7 +258,6 @@ def read_state():
              f"mode={_t['mode']} bad={len(LAST_BAD_FILES)}")
     return (state["rows"], state["stamps"], state["shas"],
             state["stamp_meta"])
-
 
 
 # ---------- 写通道：store 单点（终稿第 8 条，ops#647） ----------
@@ -1377,7 +1364,7 @@ def _script_root():
     return flags.get("TEAM_EXEC_ORIGIN") or os.path.dirname(os.path.abspath(__file__))
 
 
-def _derived_review_inbox_once(me, t):
+def derived_review_inbox(me, t):
     """派生义务收件箱/池呈现（by940528-sudo/muse-ops#297 评审链
     ＋#519 裁定 A 板行 3627 整类补齐）：world 快照新鲜直接用、
     过期响亮报红且不产出义务清单（inbox.world_inbox_full 同一
@@ -1420,13 +1407,6 @@ def _derived_review_inbox_once(me, t):
             "pool_all_refs": pool_all_refs,
             "source": r["source"], "degraded": r["degraded"],
             "freshness": fr, "snapshot_id": sid}
-
-
-def derived_review_inbox(me, t):
-    """派生收件箱（呈现口径见 _derived_review_inbox_once）。
-    无子进程重试兜底（终稿第 6 条）：
-    混载/异常响亮上抛，调用方 degraded 回退板行呈现。"""
-    return _derived_review_inbox_once(me, t)
 
 
 def merge_pool_presentation(board_obs, derived_pool,
@@ -4617,8 +4597,6 @@ def _accept_report(me, checks):
     return accept_exit(checks)
 
 
-
-
 def cmd_show(me, tid, as_json=False, with_chain=False):
     """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不回收），
     历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
@@ -5327,6 +5305,17 @@ def _run_correct_meta(ctx):
         unmirrored_waiver=vals["--unmirrored-waiver"])
 
 
+def _run_command(ctx):
+    # 命令评论九命令 CLI 入口（ops#657）：共用 guard/apply，见 cli_command。
+    me, args = ctx.me, ctx.args
+    vals = {"--ref": "", "--idem": "", "--target": "", "--request": "", "--default": "",
+            "--deadline-sec": "", "--object": "", "--action": "", "--who": "",
+            "--reason": "", "--pr-head": ""}
+    from reconciler.commands import cli_command
+    return cli_command(me, args, vals, "--pr" in args, read_state,
+                       STORE, ARCHIVED_IDS, now())
+
+
 def _run_done(ctx):
     me, args = ctx.me, ctx.args
     rest = [a for a in args[1:] if not a.startswith("--")]
@@ -5433,6 +5422,9 @@ COMMANDS = cli.Registry([
         example='team correct-meta 4245 origin ops#591 --reason <帖子链接>',
         value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
         mutator=_run_correct_meta, positional='row+key+value'),
+    cli.Command('command', usage='team command <ask|blocked|hold|ready|close|done|handoff|verdict|round> --ref <仓#号> [--idem <键>] [--pr] [参数...]',
+        example="team command hold --ref ops#657 --idem c1 '等上游'", mutator=_run_command, positional='',
+        value_flags=('--ref', '--idem', '--target', '--request', '--default', '--deadline-sec', '--object', '--action', '--who', '--reason', '--pr-head'), bool_flags=('--pr',)),
 ])
 
 def default_identity():
@@ -5456,6 +5448,24 @@ def _usage_env(kind):  # 用量上报 env 入口（flags 登记 ops#645）
             "quota_rem": flags.get("TEAM_QUOTA_REM"), "reset_at": flags.get("TEAM_RESET_AT")}[kind]
 
 
+def _apply_report(globals_):
+    """用量上报全局 flag/env 入 REPORT 并校验；非法打印并返回 True。"""
+    for flag, kind in (("--used-pct", "used_pct"),
+                       ("--quota-rem", "quota_rem"),
+                       ("--reset-at", "reset_at")):
+        if kind in globals_:
+            REPORT[kind] = globals_[kind].strip()
+        elif _usage_env(kind):
+            REPORT[kind] = _usage_env(kind).strip()
+        if not _valid_report(kind, REPORT[kind]):
+            want = ("YYYY-MM-DD HH:MM JST 或 unknown"
+                    if kind == "reset_at" else "整数或 unknown")
+            print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为{want}）",
+                  file=sys.stderr)
+            return True
+    return False
+
+
 def bai0():
     _rc, args, _globals = COMMANDS.cli_guard(sys.argv[1:])
     if _rc is not None:
@@ -5463,18 +5473,8 @@ def bai0():
     # 身份：--as > TEAM_USER > 本机 git 身份配置（ops#591）。
     me = (_globals.get("as") or os.environ.get("TEAM_USER", "")
           or default_identity())
-    for flag, kind in (("--used-pct", "used_pct"), ("--quota-rem", "quota_rem"),
-                       ("--reset-at", "reset_at")):
-        if kind in _globals:
-            REPORT[kind] = _globals[kind].strip()
-        elif _usage_env(kind):
-            REPORT[kind] = _usage_env(kind).strip()
-        if not _valid_report(kind, REPORT[kind]):
-            want = ("YYYY-MM-DD HH:MM JST 或 unknown" if kind == "reset_at"
-                    else "整数或 unknown")
-            print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为{want}）",
-                  file=sys.stderr)
-            return 2
+    if _apply_report(_globals):
+        return 2
     if not args:
         print("error: 缺子命令（正解：team next 取活、team --help "
               "看用法）", file=sys.stderr)
