@@ -19,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import derive as derive_mod  # noqa: E402 纯函数核心
+import facts  # noqa: E402 ref 归一单点
 import teamlib  # noqa: E402 判据单点（新鲜度/呈现/配额）
 
 SHADOW_VERSION = 1
@@ -421,14 +422,32 @@ def read_branch_file(root, branch, path):
 
 
 def local_derive(root, member, prev_world, now, transport=None):
-    """本地现算兜底：worldio 取事实＋本模块 build_shadow/derive 同一核心。
-    只呈现不发布、不执行派生动作。返回 (mine, pool, degraded)。"""
+    """本地现算兜底（零 REST 读，ops#651）：事实面只用 prev world
+    已发布 facts，板/戳面 git fetch 本地现读，derive 同一核心
+    现算义务。prev world 缺失即抛（调用方 degraded 披露，不回退
+    REST 现查；本地现算本体删除归 ops#652）。只呈现不发布。
+    返回 (mine, pool, degraded, suspended)。"""
     import worldio
-    if transport is None:
-        import team_transport as transport  # noqa: F811
-    prev_state = (prev_world or {}).get("shadow_state")
-    snapshot = worldio.assemble_snapshot(
-        transport.call_api, repo_root=root, prev=prev_world, now=now)
+    if not prev_world or not (prev_world.get("facts")):
+        raise ValueError("prev world facts 缺失，本地现算无事实面")
+    prev_state = prev_world.get("shadow_state")
+    board, deg = worldio.read_board_git(root)
+    open_refs = {facts.normalize_ref(
+            f"{i.get('repo')}#{i.get('number')}")
+        for i in prev_world["facts"].get("issues") or []
+        if i.get("state") == "open"}
+    board_archived, deg2 = worldio.read_archived_board_git(
+        root, open_refs)
+    heartbeats, deg3 = worldio.read_stamps_git(root)
+    snapshot = {"version": prev_world.get("version"),
+                "generated_at": now,
+                "facts": prev_world["facts"],
+                "board": board, "board_archived": board_archived,
+                "heartbeats": heartbeats,
+                "degraded": deg + deg2 + deg3 + [
+                    "本地现算事实面为 prev world（零 REST 读，"
+                    "ops#651），GitHub 面可能滞后"],
+                "rest": prev_world.get("rest")}
     _files, result, _digest = build_shadow(
         snapshot, now, prev_state=prev_state)
     return (result["inbox"].get(member) or [], result["pool"],

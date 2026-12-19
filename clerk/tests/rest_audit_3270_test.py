@@ -82,14 +82,16 @@ class RateLimitHeaderTest(unittest.TestCase):
             team.transport.last_response_remaining = orig_snap
             team.transport.call_root = orig_root
 
-    def test_falls_back_to_rate_limit_without_snapshot(self):
+    def test_no_rate_limit_fallback_zero_rest_read(self):
+        # ops#651：无响应头不打 /rate_limit，返回 None（未核实）。
         orig_snap = team.transport.last_response_remaining
         orig_root = team.transport.call_root
+        calls = []
         team.transport.last_response_remaining = lambda: None
-        team.transport.call_root = lambda m, p: (
-            200, {"resources": {"core": {"remaining": 77}}})
+        team.transport.call_root = lambda m, p: calls.append(p)
         try:
-            self.assertEqual(team.rate_limit_remaining(), "77")
+            self.assertIsNone(team.rate_limit_remaining())
+            self.assertEqual(calls, [])
         finally:
             team.transport.last_response_remaining = orig_snap
             team.transport.call_root = orig_root
@@ -166,14 +168,14 @@ class ReapDispatchedSkipBranchTest(unittest.TestCase):
 
 class RefStatusCacheTest(unittest.TestCase):
     def test_same_ref_reused_within_60s(self):
-        orig = team.transport.call_api
+        orig = team.localfacts.api
         calls = []
 
         def fake_api(method, repo, path):
             calls.append(path)
             return 200, {"state": "open", "title": "t", "body": "b"}
 
-        team.transport.call_api = fake_api
+        team.localfacts.api = fake_api
         team._REF_STATUS_CACHE.clear()
         try:
             a = team.fetch_ref_status("ops#310")
@@ -181,7 +183,7 @@ class RefStatusCacheTest(unittest.TestCase):
             self.assertEqual(a, b)
             self.assertEqual(len(calls), 1)
         finally:
-            team.transport.call_api = orig
+            team.localfacts.api = orig
             team._REF_STATUS_CACHE.clear()
 
 
