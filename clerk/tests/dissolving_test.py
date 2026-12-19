@@ -78,7 +78,7 @@ class ClaimHarness:
         self.orig = (team.begin, team.transact_rows, team.print_task_brief,
                      team.read_state,
                      inbox.world_inbox_full,
-                     ghread.pr_review_facts)
+                     ghread.pr_review_facts_detail)
         team._CLAIM_FRESH_CACHE.clear()
 
         def fake_begin(m, write_stamp=False):
@@ -97,7 +97,10 @@ class ClaimHarness:
         team.print_task_brief = lambda *a, **k: None
         inbox.world_inbox_full = (
             lambda root, m, t: {"pool": [self.ob], "suspended": []})
-        ghread.pr_review_facts = lambda api, ref, rows=None: self.fresh
+        ghread.pr_review_facts_detail = (
+            lambda api, ref, rows=None: (self.fresh, "" if self.fresh
+            else "pulls/78 LocalFactsError: world 快照过期"
+                 "（generated_at=1，年龄 9999s）"))
         # claim_quota_gate 读 BEGIN_INFO report；额度内放行
         self.orig_gate = team.claim_quota_gate
         team.claim_quota_gate = lambda me, t: ("ok", None)
@@ -106,7 +109,7 @@ class ClaimHarness:
     def __exit__(self, *exc):
         (team.begin, team.transact_rows, team.print_task_brief,
          team.read_state,
-         inbox.world_inbox_full, ghread.pr_review_facts) = self.orig
+         inbox.world_inbox_full, ghread.pr_review_facts_detail) = self.orig
         team.claim_quota_gate = self.orig_gate
         team._CLAIM_FRESH_CACHE.clear()
         return False
@@ -249,6 +252,9 @@ class ClaimFreshBlockTest(unittest.TestCase):
             with self.assertRaises(team.BusinessError) as cm:
                 h.claim("bai6")
             self.assertIn("事实现查失败", str(cm.exception))
+            # ops#683：拒绝文案带底层原因，不只统一文案
+            self.assertIn("generated_at=1", str(cm.exception))
+            self.assertIn("年龄 9999s", str(cm.exception))
             self.assertFalse(h.committed)
         # 事实恢复后可正常认领（不藏死）：单 approver＋第二审
         # 行在池，适格者 bai6 认领存量复核行。

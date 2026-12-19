@@ -90,8 +90,18 @@ class LocalFactsApiTest(unittest.TestCase):
         self.assertFalse(st["is_pr"])
 
     def test_missing_entity_404_not_pr(self):
-        pr = ghread.pr_review_facts(self.lf.api, "pings#999", [])
+        # ops#683：实体两面皆不在 facts 不是「已证非 PR」，是
+        # 事实缺失——detail 版 (None, 带 generated_at 的原因)，
+        # claim 据此 fail-closed；issue 在册的普通单仍 not_pr。
+        pr, err = ghread.pr_review_facts_detail(
+            self.lf.api, "pings#999", [])
+        self.assertIsNone(pr)
+        self.assertIn("不在 world facts", err)
+        self.assertIn(f"generated_at={NOW - 60}", err)
+        pr, err = ghread.pr_review_facts_detail(
+            self.lf.api, "ops#651", [])
         self.assertTrue(pr["not_pr"])
+        self.assertEqual(err, "")
 
     def test_write_rejected(self):
         with self.assertRaises(localfacts.LocalFactsError):
@@ -187,6 +197,91 @@ class PaginationTest(unittest.TestCase):
         with self.assertRaises(localfacts.LocalFactsError):
             lf.api("GET", "by940528-sudo/muse-ops",
                    "issues?state=open&per_page=abc")
+
+
+class ClaimFactsErrorReasonTest(unittest.TestCase):
+    """ops#683 验收：world 过期 / PR 不在 facts / 端点未发布
+    三类夹具，claim 拒绝文案分别可区分且含关键字段，
+    fail-closed 不变（拒绝不落行由 dissolving 既有夹具钉）。"""
+
+    def _claim_block(self, api):
+        import importlib.machinery
+        import importlib.util
+        loader = importlib.machinery.SourceFileLoader(
+            "team_mod_localfacts", os.path.join(ROOT, "team"))
+        spec = importlib.util.spec_from_loader(
+            "team_mod_localfacts", loader)
+        team = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(team)
+        orig_api, orig_rows = team.localfacts.api, team._identity_rows
+        team.localfacts.api = api
+        team._identity_rows = lambda rows: []
+        team._CLAIM_FRESH_CACHE.clear()
+        try:
+            return team._claim_fresh_block(
+                "bai11", "pings#287",
+                {"kind": "review", "id": "x", "subtype": "review"},
+                [])
+        finally:
+            team.localfacts.api, team._identity_rows = \
+                orig_api, orig_rows
+            team._CLAIM_FRESH_CACHE.clear()
+
+    def test_stale_world_reason(self):
+        import json
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            def git(*args):
+                subprocess.run(["git", "-C", d] + list(args),
+                               check=True, capture_output=True,
+                               env={**os.environ,
+                                    "GIT_AUTHOR_NAME": "t",
+                                    "GIT_AUTHOR_EMAIL": "t@t",
+                                    "GIT_COMMITTER_NAME": "t",
+                                    "GIT_COMMITTER_EMAIL": "t@t"})
+            git("init", "-q")
+            with open(os.path.join(d, "world.json"), "w") as f:
+                json.dump({"generated_at": NOW - 9999,
+                           "facts": {}}, f)
+            git("add", "world.json")
+            git("commit", "-qm", "world")
+            git("update-ref", "refs/remotes/origin/world", "HEAD")
+            localfacts.clear_cache()
+            real_api = localfacts.api  # patch 前捕获，防自递归
+            try:
+                msg = self._claim_block(
+                    lambda m, r, p, **k: real_api(
+                        m, r, p, root=d))
+            finally:
+                localfacts.clear_cache()
+        self.assertIn("事实现查失败", msg)
+        self.assertIn("world 快照过期", msg)
+        self.assertIn(f"generated_at={NOW - 9999}", msg)
+        self.assertIn("年龄", msg)
+        self.assertIn("不凭缺失放行", msg)
+
+    def test_pr_not_in_facts_reason(self):
+        lf = localfacts.LocalFacts(doc={
+            "generated_at": NOW - 60,
+            "facts": {"issues": [], "prs": [], "branches": []}})
+        msg = self._claim_block(lf.api)
+        self.assertIn("不在 world facts", msg)
+        self.assertIn(f"generated_at={NOW - 60}", msg)
+        self.assertIn("pings#287", msg)
+        self.assertNotIn("快照过期", msg)
+
+    def test_unpublished_endpoint_reason(self):
+        lf = localfacts.LocalFacts(doc=DOC)
+        def api(method, repo, path, **kw):
+            # 真实未发布端点错误（localfacts 原文），经 pulls
+            # 现查面抛出，验 claim 文案原样带出可区分。
+            return lf.api("GET", repo,
+                          "contents/spec/BRIEF.md?ref=main")
+        msg = self._claim_block(api)
+        self.assertIn("未发布端点", msg)
+        self.assertIn("contents/spec/BRIEF.md", msg)
+        self.assertNotIn("不在 world facts", msg)
 
 
 class LoadWorldFailClosedTest(unittest.TestCase):

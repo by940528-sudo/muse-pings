@@ -711,8 +711,7 @@ def _open_pr_facts():
             except Exception as e:
                 return None, f"{repo} open PR 现查失败（{e}）"
             if status != 200 or not isinstance(data, list):
-                return None, (f"{repo} open PR 现查失败"
-                              f"（status={status}）")
+                return None, f"{repo} open PR 现查失败（status={status}：{data.get('message') if isinstance(data, dict) else ''}）"
             for pr in data:
                 if isinstance(pr, dict):
                     prs.append({"repo": repo,
@@ -747,8 +746,7 @@ def _issue_fresh_fact(ref):
         return None, f"{repo}#{num} 单据现查失败（{e}）"
     if status != 200 or not isinstance(data, dict) \
             or data.get("state") not in ("open", "closed"):
-        return None, (f"{repo}#{num} 单据现查失败"
-                      f"（status={status}）")
+        return None, f"{repo}#{num} 单据现查失败（status={status}：{data.get('message') if isinstance(data, dict) else ''}）"
     return {"repo": repo, "number": num,
             "state": data.get("state"),
             "title": data.get("title") or "",
@@ -865,6 +863,7 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
         return None  # 空/不可解析 ref 与 not_pr 同口径不硬拒（板行 3470）
     norm = teamlib.normalize_ref(ref or "")
     hit = _CLAIM_FRESH_CACHE.get(norm)
+    _ferr = ""
     if hit and now() - hit[0] < 60:
         pr = hit[1]
     else:
@@ -875,12 +874,13 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
             return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
                     "claim 拒绝、不落行，稍后重试（义务仍在池中，"
                     "不凭缺失放行）")
-        pr = ghread.pr_review_facts(localfacts.api, norm, id_rows)
+        pr, _ferr = ghread.pr_review_facts_detail(localfacts.api, norm, id_rows)
         if pr is not None:
             _CLAIM_FRESH_CACHE[norm] = (now(), pr)
     if pr is None:
-        return (f"{norm} 事实现查失败（PR/verdict 链读不到）："
-                "claim 拒绝、不落行，稍后重试（义务仍在池中，" "不凭缺失放行）")
+        # ops#683：带底层原因，fail-closed 不变。
+        return (f"{norm} 事实现查失败（PR/verdict 链读不到：{_ferr or '原因未记录'}）："
+                "claim 拒绝、不落行，稍后重试（义务仍在池中，不凭缺失放行）")
     if pr.get("not_pr"):
         return None  # ref 非 PR：无推头者适格判读，不硬拒
     import derive as derive_mod
@@ -3217,10 +3217,9 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
     except Exception as e:
         raise BusinessError(f"{norm} 归档板行读取失败（{e}）："
                             "拒绝合入，稍后重试")
-    pr = ghread.pr_review_facts(localfacts.api, norm, id_rows)
+    pr, _ferr = ghread.pr_review_facts_detail(localfacts.api, norm, id_rows)
     if pr is None:
-        raise BusinessError(f"{norm} 事实现查失败（PR/verdict 链/"
-                            "改动文件读不到）：拒绝合入，稍后重试")
+        raise BusinessError(f"{norm} 事实现查失败（PR/verdict 链/改动文件读不到：{_ferr or '原因未记录'}）：拒绝合入，稍后重试")
     if pr.get("not_pr"):
         raise BusinessError(f"{norm} 不是 PR，拒绝合入")
     if pr.get("state") != "open":
@@ -4165,11 +4164,11 @@ def cmd_ready(me, ref, as_json=False):
         print(f"{ref} PR 事实现查失败（归档板行读取失败：{e}），"
               "不报就绪结论；稍后重试")
         return 1
-    facts = ghread.pr_readiness_facts(
+    facts, _ferr = ghread.pr_readiness_facts_detail(
         localfacts.api, ref, board_rows=id_rows)
     if facts is None:
-        print(f"{ref} PR 事实现查失败（读不到，不报就绪结论）；"
-              "稍后重试或先查配额 team quota --live")
+        print(f"{ref} PR 事实现查失败（读不到："
+              f"{_ferr or '原因未记录'}，不报就绪结论）；稍后重试")
         return 1
     if facts.get("not_pr"):
         print(f"{ref} 不是 PR（pulls 404），就绪判据只判 PR")
