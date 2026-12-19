@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797701428,
- "generated_jst": "2026-12-20 02:30",
+ "generated_at": 1797701795,
+ "generated_jst": "2026-12-20 02:36",
  "wake": true,
  "reasons": [
-  "卡住 5 项（blocker_idle×2、progress_stalled×2、ready_unclaimed×1）"
+  "卡住 6 项（blocker_idle×2、progress_stalled×3、ready_unclaimed×1）"
  ],
- "hash": "fac7d624c20bb5fa",
- "count": 5,
+ "hash": "ab637e1153491455",
+ "count": 6,
  "findings": [
   {
    "category": "progress_stalled",
@@ -22,6 +22,20 @@
    "progress_stage": "awaiting-main-agent-apply-v2",
    "progress_done": 3,
    "progress_total": 4
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5020,
+   "owner": "bai12",
+   "ref": "ops#685",
+   "waiting_on": "#5020（owner bai12）进度停滞：最后进度 1797699815（epoch）、阶段「等前置收口-已重新门控」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/5020.json",
+   "since": 1797699815,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5020.json",
+   "progress_at": 1797699815,
+   "progress_stage": "等前置收口-已重新门控",
+   "progress_done": 4,
+   "progress_total": 5
   },
   {
    "category": "progress_stalled",
@@ -41,7 +55,7 @@
    "category": "blocker_idle",
    "row_id": 4939,
    "owner": "bai11",
-   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 251 分钟，#4902 自 updated 起静默 233 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
+   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 257 分钟，#4902 自 updated 起静默 240 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
    "since": 1797686380,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -54,7 +68,7 @@
    "category": "blocker_idle",
    "row_id": 4999,
    "owner": "bai11",
-   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 235 分钟，#4902 自 updated 起静默 233 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
+   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 241 分钟，#4902 自 updated 起静默 240 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
    "since": 1797687329,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -79,14 +93,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 17.4
+  "elapsed_sec": 14.7
  },
  "error": null,
  "rest": {
-  "delta": 1,
-  "used_before": 260,
-  "used_after": 261,
-  "remaining_after": 4739,
+  "delta": 0,
+  "used_before": 290,
+  "used_after": 290,
+  "remaining_after": 4710,
   "reset": 1797703669
  },
  "whole_skip": {
