@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", ".."))
 import iolive  # noqa: E402
+import store  # noqa: E402
 import teamlib  # noqa: E402
 
 NOW = 1797288555
@@ -86,7 +87,7 @@ class Remote:
                       [teamlib.dump_row(row), sha]}
         self.puts = []
 
-    def put_contents(self, repo, path, content, message, sha=None):
+    def put_contents(self, repo, path, content, message, sha=None, branch=None):
         self.puts.append((path, sha))
         cur = self.files.get(path)
         if cur is not None and sha != cur[1]:
@@ -94,7 +95,7 @@ class Remote:
         self.files[path] = [content, f"sha-w{len(self.puts)}"]
         return 201, {}
 
-    def get_contents(self, repo, path):
+    def get_contents(self, repo, path, branch=None):
         cur = self.files.get(path)
         if cur is None:
             return 404, None, None
@@ -109,7 +110,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
         # 文员快照=doing（sha-snap），并发 done 先落远端（sha-done）
         snap = review_row()
         ft = Remote(done_row(), "sha-done")
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [rounds_action(snap)], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["written"], [3331])
@@ -135,7 +136,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
                "draft": None, "done": 3331,
                "update": {"id": 3331, "set": {"lease_until": 0,
                                               "holder": ""}}}
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [act], [snap], {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["written"], [3331])
         self.assertEqual(res["failed"], [])
@@ -159,7 +160,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
         act["update"]["set"].update(
             {"state": "ready", "lease_until": 1797299999,
              "holder": "bai2/xyz", "owner": "pool", "gen": 2})
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [act], [snap], {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["written"], [3331])
         stored = ft.stored()
@@ -201,7 +202,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
         # 不误伤，rounds 照常落、终态不变。
         snap = done_row()
         ft = Remote(done_row(), "sha-done")
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [rounds_action(snap)], [snap],
             {"board/3331.tsv": "sha-done"}, NOW)
         self.assertEqual(res["written"], [3331])
@@ -227,7 +228,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
                  "update": {"id": 3331, "set": {
                      "state": "ready", "owner": "pool", "gen": 2,
                      "lease_until": 0, "holder": ""}}}
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [close, lease], [snap], {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["failed"], [])
         stored = ft.stored()
@@ -249,7 +250,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
                      "state": "ready", "owner": "pool", "gen": 2,
                      "lease_until": 0, "holder": "",
                      "meta": teamlib.fmt_meta(lease_meta)}}}
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [rounds_action(snap), lease], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["failed"], [])
@@ -262,7 +263,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
 
 
 class ArchiveRemote:
-    """替身远端（归档同窗）：path -> [text, sha]。batch_archive
+    """替身远端（归档同窗）：path -> [text, sha]。batch_write
     按 expect_shas 核对现行 sha，任一不符回 409 零写入（同
     team_transport.batch_commit 基树核对口径）；put 既有文件无
     sha 回 422、sha 不符回 409，delete sha 不符回 409（同
@@ -273,7 +274,7 @@ class ArchiveRemote:
                       in files.items()}
         self.batch_calls = []
 
-    def batch_archive(self, repo, entries, message, expect_shas=None):
+    def batch_write(self, repo, branch, entries, message, expect_shas=None):
         self.batch_calls.append((entries, dict(expect_shas or {})))
         for path, sha in (expect_shas or {}).items():
             cur = self.files.get(path)
@@ -286,7 +287,7 @@ class ArchiveRemote:
                 self.files[path] = [content, f"sha-a{len(self.batch_calls)}"]
         return 200, {}
 
-    def put_contents(self, repo, path, content, message, sha=None):
+    def put_contents(self, repo, path, content, message, sha=None, branch=None):
         cur = self.files.get(path)
         if cur is not None and sha is None:
             return 422, {}
@@ -295,7 +296,7 @@ class ArchiveRemote:
         self.files[path] = [content, f"sha-p{len(content)}"]
         return 201, {}
 
-    def delete_contents(self, repo, path, message, sha=None):
+    def delete_contents(self, repo, path, message, sha=None, branch=None):
         cur = self.files.get(path)
         if cur is None:
             return 404, {}
@@ -304,7 +305,7 @@ class ArchiveRemote:
         del self.files[path]
         return 200, {}
 
-    def get_contents(self, repo, path):
+    def get_contents(self, repo, path, branch=None):
         cur = self.files.get(path)
         if cur is None:
             return 404, None, None
@@ -321,7 +322,7 @@ def archive_action(rid=3331):
 
 
 class ArchiveRaceTest(unittest.TestCase):
-    def test_h_batch_archive_keeps_concurrent_rounds(self):
+    def test_h_batch_write_keeps_concurrent_rounds(self):
         # 快照=done（无 rounds，sha-snap）；落盘前并发 rounds 更新
         # 先落远端（sha-rounds）。旧路整批覆盖＋删除会把 rounds
         # 吞掉；现行 expect 核对撞 409 后重读合并重试。
@@ -330,7 +331,7 @@ class ArchiveRaceTest(unittest.TestCase):
                          + ";rounds=1;rounds_src=c7716516523%3D1")
         ft = ArchiveRemote(
             {"board/3331.tsv": (teamlib.dump_row(fresh), "sha-rounds")})
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [3331])
@@ -345,13 +346,13 @@ class ArchiveRaceTest(unittest.TestCase):
         self.assertEqual(meta["rounds"], "1")  # 并发更新不被吞
         self.assertEqual(ft.archived()["state"], "done")
 
-    def test_i_batch_archive_no_longer_done_and_no_sha(self):
+    def test_i_batch_write_no_longer_done_and_no_sha(self):
         # 现行行已被重开（非 done）：不归档、原件不动、进 failed。
         snap = done_row()
         reopened = review_row()
         ft = ArchiveRemote(
             {"board/3331.tsv": (teamlib.dump_row(reopened), "sha-re")})
-        res = iolive.BoardWriter(ft).apply(
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [])
@@ -363,7 +364,7 @@ class ArchiveRaceTest(unittest.TestCase):
         # 无 snapshot sha：fail-closed，batch 一次都不调。
         ft2 = ArchiveRemote(
             {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
-        res2 = iolive.BoardWriter(ft2).apply(
+        res2 = iolive.ActionApplier(store.Store(ft2)).apply(
             [archive_action()], [done_row()], {}, NOW)
         self.assertEqual(res2["archived"], [])
         self.assertEqual(res2["failed"], [3331])
@@ -371,19 +372,19 @@ class ArchiveRaceTest(unittest.TestCase):
         self.assertIn("board/3331.tsv", ft2.files)
 
     def test_j_single_archive_keeps_concurrent_rounds(self):
-        # 无 batch_archive 的传输走逐行回退：删原件 CAS 撞 409
+        # 无 batch_write 的传输走逐行回退：删原件 CAS 撞 409
         # 后重读合并重写副本，不拿新 sha 直接删吞 rounds。
         snap = done_row()
         fresh = done_row(meta=snap["meta"]
                          + ";rounds=1;rounds_src=c7716516523%3D1")
 
         class SingleRemote(ArchiveRemote):
-            batch_archive = None
+            batch_write = None
 
         ft = SingleRemote(
             {"board/3331.tsv": (teamlib.dump_row(fresh), "sha-rounds")})
-        # BoardWriter 以 getattr 判 batch 能力：None 视为不具备
-        res = iolive.BoardWriter(ft).apply(
+        # ActionApplier 以 getattr 判 batch 能力：None 视为不具备
+        res = iolive.ActionApplier(store.Store(ft)).apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [3331])

@@ -734,73 +734,13 @@ def main(argv=None):
     if mode == "shadow":
         result = apply_shadow(kept, repo_root, rows, now)
     else:  # live（已过 CLERK_LIVE_ENABLE 门禁；切换日动作，见 #212 回帖）
+        # 写板经 store 单点、Actions 本地 git 后端（终稿第 8 条，
+        # ops#647）：fetch main 头→CAS 核对 snapshot sha→单提交
+        # push 非强推，撞并发由 store 重放 plan。issue 侧经
+        # RestBackend（凭据与写板分离，CLERK_GH_TOKEN 口径在
+        # store.RestBackend 内）。
+        import store
         import team_transport
-
-        class _RestTransport:
-            def put_contents(self, repo, path, content, message, sha=None):
-                return team_transport.put_contents(repo, path, content, message, sha)
-
-            def delete_contents(self, repo, path, message, sha=None):
-                return team_transport.delete_contents(repo, path, message, sha)
-
-            def batch_archive(self, repo, entries, message,
-                              expect_shas=None):
-                # 整批归档一次 tree/commit 落 main（板行 3268）：
-                # 板正本在 main、写板凭据同 put_contents 口径；
-                # expect_shas 为 snapshot sha 核对（板行 3354），
-                # 带核对时 6 次 REST/批，rest_delta 打点经
-                # _request 自动分桶。
-                return team_transport.batch_commit(
-                    repo, "main", entries, message,
-                    expect_shas=expect_shas)
-
-            def get_contents(self, repo, path):
-                """重读现行文件（iolive 冲突重试用）：Contents GET ->
-                (status, text, sha)，非 200 或形状不对原样回状态码。"""
-                import base64
-                st, data = team_transport.call_api(
-                    "GET", repo, f"contents/{path}")
-                if st != 200 or not isinstance(data, dict):
-                    return st, None, None
-                try:
-                    text = base64.b64decode(
-                        data.get("content") or "").decode("utf-8")
-                except Exception:
-                    return st, None, None
-                return 200, text, data.get("sha")
-
-            # M1 issue 侧真投递：凭据与写板分开——写板走 TEAM_AUTH
-            # （workflow 的 github.token，有 contents:write）；issue 侧走
-            # CLERK_GH_TOKEN（全仓 Issues 读写、无 contents 权限，写板会
-            # 403）。CLERK_GH_TOKEN 环境变量在位时临时切换 TEAM_AUTH
-            # 调用 call_api，调用后恢复；不在位则沿用 TEAM_AUTH。
-            def _issue_api(self, method, repo, path, body=None):
-                old = os.environ.get("TEAM_AUTH")
-                if os.environ.get("CLERK_GH_TOKEN"):
-                    os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
-                try:
-                    return team_transport.call_api(method, repo, path, body)
-                finally:
-                    if os.environ.get("CLERK_GH_TOKEN"):
-                        if old is None:
-                            os.environ.pop("TEAM_AUTH", None)
-                        else:
-                            os.environ["TEAM_AUTH"] = old
-
-            def get_issue(self, repo, number):
-                return self._issue_api("GET", repo, f"issues/{number}")
-
-            def patch_issue(self, repo, number, body):
-                return self._issue_api("PATCH", repo, f"issues/{number}", body)
-
-            def list_comments(self, repo, number):
-                return self._issue_api(
-                    "GET", repo, f"issues/{number}/comments?per_page=100")
-
-            def post_comment(self, repo, number, body):
-                return self._issue_api(
-                    "POST", repo, f"issues/{number}/comments", {"body": body})
-
         repo_full = ((payload.get("repository") or {}).get("full_name")
                      or iolive.REPO)
         _st, tree = team_transport.call_api(
@@ -814,10 +754,13 @@ def main(argv=None):
         shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
                 if x.get("path", "").startswith("transfer/")}
         shas.update(iolive.snapshot_shas(board_dir))
-        writer = iolive.BoardWriter(_RestTransport())
-        writer.archived_ids = teamlib.archived_ids_in_dir(
+        applier = iolive.ActionApplier(
+            store.Store(store.GitBackend(repo_root, ident="clerk"),
+                        repo=repo_full),
+            issues=store.RestBackend(), repo=repo_full)
+        applier.archived_ids = teamlib.archived_ids_in_dir(
             os.path.join(repo_root, "board-archive"))
-        result = writer.apply(kept, rows, shas, now)
+        result = applier.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"failed={result['failed']} "
         f"failed_detail={result.get('failed_detail')} "
