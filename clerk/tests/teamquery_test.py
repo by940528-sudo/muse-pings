@@ -1119,6 +1119,72 @@ class StaleEntityTest(unittest.TestCase):
                          ["ops#75"])
 
 
+    def test_new_row_created_at_baseline_both_directions(self):
+        # ops#499 板行 5112（实证 ops#661 板行 5111）：返工指名
+        # ready 行新建 1 分钟、单据 updated_at 停在落行前数小时，
+        # 不报 stale_entity/stale_unblocked；行 updated 故意设旧
+        # 以隔离 created_at 候选（只靠它抑制）。创建后静默满
+        # 阈值照报，since/board_activity_at=created_at，行
+        # updated 被 note 类刷新不掩盖。新建行不掩盖同单早已
+        # 可行动行的真静默；未来 created_at 是坏数据不宽限。
+        thr = teamlib.STALE_ENTITY_SEC
+        rows = [mkrow(1, owner="bai13", state="ready",
+                      ref="ops#661", updated=NOW - 4 * 3600,
+                      meta=teamlib.fmt_meta(
+                          {"created_at": NOW - 60}))]
+        res = self._res(rows, issues=[self._issue(661, 4)])
+        self.assertEqual(self._stale(res), [])
+        self.assertNotIn("stale_unblocked",
+                         [f["category"] for f in res["findings"]])
+        # 创建恰满阈值未超：不报；超 1 秒：照报
+        for created, expect in ((NOW - thr, []),
+                                (NOW - thr - 1, ["ops#661"])):
+            rows[0] = mkrow(
+                1, owner="bai13", state="ready", ref="ops#661",
+                updated=NOW - 60,
+                meta=teamlib.fmt_meta({"created_at": created}))
+            stale = self._stale(
+                self._res(rows, issues=[self._issue(661, 4)]))
+            self.assertEqual([f["ref"] for f in stale], expect)
+            if expect:
+                self.assertEqual(stale[0]["since"], created)
+                self.assertEqual(stale[0]["board_activity_at"],
+                                 created)
+        # 行级同口径：created_at 旧于行 updated 时 since 取
+        # created_at（stale_unblocked 照报且只报行级一张）
+        rows[0] = mkrow(
+            1, owner="pool", state="ready", ref="ops#662",
+            updated=NOW - 4 * 3600,
+            meta=teamlib.fmt_meta({"created_at": NOW - 2 * 3600}))
+        res = self._res(rows, issues=[self._issue(662, 5)])
+        self.assertEqual(
+            [f["since"] for f in res["findings"]
+             if f["category"] == "stale_unblocked"],
+            [NOW - 2 * 3600])
+        self.assertEqual(self._stale(res), [])
+        # 不掩盖：同单另有早已可行动行，新建行不压住真静默
+        rows = [mkrow(1, state="doing", ref="ops#663",
+                      lease_until=NOW + 3600,
+                      updated=NOW - 4 * 3600),
+                mkrow(2, owner="bai13", state="ready",
+                      ref="ops#663", updated=NOW - 60,
+                      meta=teamlib.fmt_meta(
+                          {"created_at": NOW - 60}))]
+        res = self._res(rows, issues=[self._issue(663, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#663"])
+        # 未来 created_at 不作起算（坏数据不换无限宽限）
+        rows = [mkrow(1, state="doing", ref="ops#664",
+                      lease_until=NOW + 3600,
+                      updated=NOW - 4 * 3600,
+                      meta=teamlib.fmt_meta(
+                          {"created_at": NOW + 3600}))]
+        stale = self._stale(
+            self._res(rows, issues=[self._issue(664, 5)]))
+        self.assertEqual([f["ref"] for f in stale], ["ops#664"])
+        self.assertIsNone(stale[0]["board_activity_at"])
+
+
 class StaleThresholdUnifiedTest(unittest.TestCase):
     """静默检出阈值统一 2h（ops#577 板行 4168）：单一正本
     teamlib.STALE_THRESHOLD_SEC，行级/单级/巡查冷却同引一处，
