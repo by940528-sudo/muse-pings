@@ -6,7 +6,7 @@
 派单标记保行、影子一周门、bai0 心跳 ≥2 小时）；derive 义务面
 （推送续期不派 stale、stale 进池涉事排除、degraded 进池涉事
 排除、bai0 90 分钟不 degraded）；reconciler 执行面（自动送回池、unknown 不送回、bai0 静默阈值、
-degraded 升级行进池涉事排除演练）；world 留档。
+degraded 升级行进池涉事排除演练）；gh.entity 分支头事实；world 留档。
 用法：python3 clerk/tests/lease_degraded_test.py [-v]
 """
 import json
@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import reconciler as clerk_mod  # noqa: E402
 import derive as D  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
+import gh  # noqa: E402
 import teamlib  # noqa: E402
 from rules.lease import lease_verdict  # noqa: E402
 sys.path.insert(0, HERE)
@@ -240,6 +241,24 @@ class ReapLeaseTest(unittest.TestCase):
         reap([doing], {"bai0": NOW}, NOW)
         self.assertEqual(doing["owner"], "pool")
 
+
+class GhreadBranchTest(unittest.TestCase):
+    def test_branch_pushed_at_hit_and_404_and_error(self):
+        def api_ok(method, repo, path):
+            if "muse-pings" in repo:
+                return 200, {"commit": {"commit": {
+                    "committer": {"date": "2026-12-13T00:00:00Z"}}}}
+            return 404, {}
+        ts, known = gh.branch_pushed_at(
+            api_ok, "work/bai4/x", ref="ops#309")
+        self.assertTrue(known)
+        self.assertEqual(ts, 1797120000)
+        ts, known = gh.branch_pushed_at(
+            lambda m, r, p: (404, {}), "work/bai4/x", ref="ops#309")
+        self.assertEqual((ts, known), (None, True))   # 分支不存在
+        ts, known = gh.branch_pushed_at(
+            lambda m, r, p: (500, {}), "work/bai4/x", ref="ops#309")
+        self.assertEqual((ts, known), (None, False))  # unknown
 
 class WorldShadowArchiveTest(unittest.TestCase):
     def test_shadow_archive_and_heartbeat_passthrough(self):

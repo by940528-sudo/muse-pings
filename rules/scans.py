@@ -14,7 +14,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
 from facts import (  # noqa: E402
     _INLINE_CODE_RE, clean_body, find_command, parse_signer,
 )
@@ -373,7 +373,7 @@ def _close_facts(snap):
         data = snap.get(repo) or {}
         if data.get("error"):
             continue
-        full = f"{xrepos.OWNER}/{repo}"
+        full = f"{gh.OWNER}/{repo}"
         seen_pr = set()
         for state, key in (("open", "open_prs"), ("closed", "merged_prs"),
                            ("closed", "closed_prs")):

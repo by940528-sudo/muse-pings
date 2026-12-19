@@ -3,8 +3,7 @@
 
 分层（muse-ops spec/参考层/工具重构-分层与判据单点清单.md）：传输(0) -> 事实(1) ->判据(2) -> 呈现(3) -> 命令(4)，下层不依赖上层。本模块只装事实解析与形状定义：板行/
 meta/戳/ref 解析与序列化、仓注册表、成员与身份识别、首部声明解析、新鲜度三元组与快照标识形状、git fetch显式 refspec、板面只读快照读法（read_board_state）。判据（义务/租约/配额/
-评审适格等）在 teamlib/derive，呈现与判据共用本层形状，不各写一份解析。事实层模块（worldio/ghread/boardsnap/boardhist/
-clerk/ghsource/clerk/bookkeep/clerk/xrepos）只依赖本层与传输层，不再上行 import teamlib。
+评审适格等）在 teamlib/derive，呈现与判据共用本层形状，不各写一份解析。事实层模块（worldio/gh.entity/boardsnap/boardhist/clerk/gh.source/clerk/bookkeep/clerk/gh.xrepo）只依赖本层与传输层，不再上行 import teamlib。
 
 板行列：id owner state blocked_by lease_until gen ref title updated kind src due holder meta branch next wo（旧行缺列视
 为空）。 ref 统一为 <仓短名>#<号>，存量旧式读入时规范化。"""
@@ -31,12 +30,10 @@ MEMBER_SHAPE = r"bai\d+"
 
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
-# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队共用 GitHub 账号，login 分不出成员，
-# 禁止回退 login 冒充身份。顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 板行号反查 owner ->
-# 未知（空值）。worldio/ghread/team/clerk 共用；反查面恒为活板＋归档行并集（identity_rows，
-# 板行 4682：审查行合入后归档是必然时序）。板行号反查只认两类提及（板行 4717 裁定/4725实施，实证 pings#209）：本 PR 审查行（kind=review 且 ref=本 PR），或署名语境板行
-# （identity_candidates 的 signature 标记）；引用裁定/实施/他行（「按…板行 N 裁定」「见板行 N」）
-# 不作身份线索——无署名 verdict 首引他人裁定行曾误认其 owner 为 approver，大件下更可能误凑第二审。判据只此一处，各调用面传 pr_ref 共用，不各写一份。
+# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队共用 GitHub 账号，login 分不出成员，禁止回退 login 冒充身份。识别
+# 顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 明示板行号反查 板行 owner -> 未知（空值）。worldio/gh.entity/team/clerk 共用；
+# 反查面恒为活板＋归档行并集（identity_rows，板行 4682 裁定： 审查行合入后归档是必然时序，只查活板必误判无署名 verdict）。
+# 板行号反查只认两类提及（板行 4717 裁定/4725 实施，实证 pings#209）：本 PR 审查行（kind=review 且 ref=本 PR），或署名语境板行（identity_candidates 的 signature 标记）；引用裁定/实施/他行不作身份线索——无署名 verdict 首引他人裁定行曾误认其 owner 为 approver。判据只此一处，各调用面传 pr_ref 共用，不各写一份。
 _AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
 _AGENT_LINE_RE = re.compile(r"^Agent:[ \t]*(" + MEMBER_SHAPE + r")[ \t]*$", re.M)
 _BOARD_ROW_RE = re.compile(r"板行\s*[:：#]?\s*(\d+)")
@@ -398,10 +395,10 @@ def normalize_ref(ref):
         return ref or ""
     return f"{pr[0]}#{pr[1]}"
 
-# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ----------
-# PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、
-# clerk ghsource.linked_issue_numbers（机械关单同仓口径）、reconciler 轮次账落点、bookkeep 首部区判据共用本节，不许各写
-# 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删 （ops#305），扩认的只是锚定声明，不是顺带提及。
+# ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ---------- PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
+# 锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、 clerk gh.linked_issue_numbers（机械关单同仓口径）、
+# reconciler 轮次账落点、bookkeep 首部区判据共用本节，不许各写 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
+# 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删 （ops#305），扩认的只是锚定声明，不是顺带提及。
 HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声明所在）
 
 _HEAD_SINGLE_RE = re.compile( r"(?:^|[｜|])\s*单\s*[:：]\s*"
@@ -703,7 +700,8 @@ def read_board_state(clone):
 
 
 def parse_time(v):
-    """epoch 数 / ISO8601 -> epoch 秒；不可解析 -> None（时刻事实解析单点，R2 自 derive 下沉：xrepos 事实收集与 derive 判据共用）。"""
+    """epoch 数 / ISO8601 -> epoch 秒；不可解析 -> None（时刻事实
+    解析单点，R2 自 derive 下沉：gh.xrepo 事实收集与 derive 判据共用）。"""
     if v is None:
         return None
     if isinstance(v, (int, float)):
@@ -719,16 +717,18 @@ def parse_time(v):
     return dt.timestamp()
 
 
-# 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
-# （xrepos）与判据（derive）共用同一时刻，定义只此一处（R2）。
+# 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才 补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
+# （gh.xrepo）与判据（derive）共用同一时刻，定义只此一处（R2）。
 MERGE_AUDIT_EPOCH = 1797344640
 
 
 # ---------- 戳尾 REST 打点行形状（ops#437） ----------
 
 def format_rest_delta(delta):
-    """分桶增量 dict -> 戳行值：逗号分隔「<桶>=<数>」按桶序， member| 前缀省略（成员戳默认身份）；零增量写 none，与旧戳缺行（未报）区分。桶键不含逗号/等号（team_transport 归
-    一保证），可无歧义回读。"""
+    """分桶增量 dict -> 戳行值：逗号分隔「<桶>=<数>」按桶序，
+    member| 前缀省略（成员戳默认身份）；零增量写 none，与旧戳
+    缺行（未报）区分。桶键不含逗号/等号（gh.transport 归一
+    保证），可无歧义回读。"""
     items = []
     for k in sorted(delta or {}):
         v = int(delta[k])
@@ -764,7 +764,7 @@ def rest_stamp_lines(delta, last_used, last_remaining):
 
 
 # ---------- 文本事实解析（ops#612 R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
-# 查询面（ghread）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。
+# 查询面（gh.entity）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。
 
 # 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板（.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
 # 形态是 `Agent: baiN`＋`审查者：pool`＋`代次：板行 N gen=G`——作者识别以 Agent 行为准、审查者 pool 是池审占位（实际 approver
@@ -898,7 +898,7 @@ def parse_machine_line(body, members=None):
     裁定实证）。窗口改认首部至首个标题：只计非空、非状态块行，
     上限 MACHINE_LINE_WINDOW 行，空行与状态块不占窗；标题后正文
     提及仍不认，防后文随口提及的字段被误取（与
-    ghsource.linked_issue_numbers 的保守口径分工不同：那边是机械
+    gh.linked_issue_numbers 的保守口径分工不同：那边是机械
     关单的关联判据，仍只认首行）。逐行剥引用前缀后拼接查找，
     字段可跨行分布。
     状态块行不参与查找（B1，ops#83）：文员自己维护的 M11 状态块

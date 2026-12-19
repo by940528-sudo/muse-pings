@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """localfacts 行为断言（ops#651 成员机零 REST 读）：
-world facts 本地适配 ghread 查询面、过期 fail-closed、
+world facts 本地适配 gh 查询面、过期 fail-closed、
 成员侧散读入口 grep 门（BRIEF/doctor 探针登记豁免）。"""
 import json
 import os
@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-import ghread  # noqa: E402
+import gh  # noqa: E402
 import localfacts  # noqa: E402
 
 NOW = 1797669000
@@ -66,8 +66,8 @@ class LocalFactsApiTest(unittest.TestCase):
     def setUp(self):
         self.lf = localfacts.LocalFacts(doc=DOC)
 
-    def test_ghread_pr_review_facts_local(self):
-        pr = ghread.pr_review_facts(self.lf.api, "pings#264", [])
+    def test_gh_pr_review_facts_local(self):
+        pr = gh.pr_review_facts(self.lf.api, "pings#264", [])
         self.assertEqual(pr["head_sha"][:7], "c8e91c9")
         self.assertEqual(pr["author"], "bai12")
         self.assertEqual(pr["head_pusher"], "bai12")
@@ -77,15 +77,15 @@ class LocalFactsApiTest(unittest.TestCase):
                          [("approve", "bai6")])
         self.assertEqual([e["by"] for e in pr["rework_done"]], ["bai12"])
 
-    def test_ghread_readiness_checks_local(self):
-        pr = ghread.pr_readiness_facts(self.lf.api, "pings#264", [])
+    def test_gh_readiness_checks_local(self):
+        pr = gh.pr_readiness_facts(self.lf.api, "pings#264", [])
         self.assertEqual(pr["checks"][0]["name"], "mech-gates")
         self.assertEqual(pr["mergeable_state"], "clean")
 
     def test_ref_status_local(self):
-        # branch_pushed_at 已随 reap 迁出 ghread（ops#655），
+        # branch_pushed_at 已随 reap 迁出 gh.entity（ops#655），
         # 本件只钉 ref_status 本地读
-        st = ghread.ref_status(self.lf.api, "ops#651")
+        st = gh.ref_status(self.lf.api, "ops#651")
         self.assertEqual(st["state"], "open")
         self.assertFalse(st["is_pr"])
 
@@ -93,12 +93,12 @@ class LocalFactsApiTest(unittest.TestCase):
         # ops#683：实体两面皆不在 facts 不是「已证非 PR」，是
         # 事实缺失——detail 版 (None, 带 generated_at 的原因)，
         # claim 据此 fail-closed；issue 在册的普通单仍 not_pr。
-        pr, err = ghread.pr_review_facts_detail(
+        pr, err = gh.pr_review_facts_detail(
             self.lf.api, "pings#999", [])
         self.assertIsNone(pr)
         self.assertIn("不在 world facts", err)
         self.assertIn(f"generated_at={NOW - 60}", err)
-        pr, err = ghread.pr_review_facts_detail(
+        pr, err = gh.pr_review_facts_detail(
             self.lf.api, "ops#651", [])
         self.assertTrue(pr["not_pr"])
         self.assertEqual(err, "")
@@ -156,11 +156,11 @@ class PaginationTest(unittest.TestCase):
             self.assertLessEqual(page, 3)
         self.assertEqual(got, list(range(1, 251)))
 
-    def test_changed_files_over_100_via_ghread(self):
+    def test_changed_files_over_100_via_gh(self):
         files = [f"f{i}.py" for i in range(150)]
         lf = localfacts.LocalFacts(doc=self._doc(
             prs=[self._pr(264, changed_files=files)]))
-        pr = ghread.pr_review_facts(lf.api, "pings#264", [])
+        pr = gh.pr_review_facts(lf.api, "pings#264", [])
         self.assertEqual(pr["changed_files"], files)
 
     def test_comments_and_check_runs_paginate(self):

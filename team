@@ -45,9 +45,16 @@ if __name__ == "__main__":
 import boardactivity
 import cli
 import facts
+import gh
 import localfacts
 import store
-import team_transport as transport
+from gh import transport
+
+# GitHub 读单点客户端（ops#649）：同进程缓存；成员侧读源
+# 为 localfacts.api（ops#651 零 REST、world facts 本地适配），
+# 迟绑定使夹具替换 team.localfacts.api 生效。写面仍走
+# gh.transport/store，不经此读客户端。
+_GH = gh.Client(lambda *a, **k: localfacts.api(*a, **k))
 import teamlib
 import wakebrief
 
@@ -62,7 +69,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v113"  # v113＝同步顺延：v112 板行 4725 verdict 身份反查修＋本件 ops#651 成员机零 REST 读合流（原 v112 撞号）；沿革在 git 历史
+TEAM_VER = "v114"  # v114＝同步顺延：main v113（ops#651 成员机零 REST 读 localfacts）与本件 v113（ops#649 gh 单点）撞号合流，team 读面改 localfacts 注入 gh.Client；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -639,16 +646,13 @@ def contract_decider_for_ref(ref):
     if tgt is None:
         return "", None
     repo, num = tgt
+    # 经 gh Client 读单点；unknown 不缓存（下个调用点可重试）。
     try:
-        status, data = localfacts.api("GET", repo, f"issues/{num}")
+        status, data = _GH.get(repo, f"issues/{num}")
     except Exception as e:
-        out = ("", f"合同 decider 核查失败（{norm} transport: {e}）")
-        _CONTRACT_DECIDER_CACHE[norm] = out
-        return out
+        return "", f"合同 decider 核查失败（{norm} transport: {e}）"
     if status != 200 or not isinstance(data, dict):
-        out = ("", f"合同 decider 核查失败（{norm} status={status}）")
-        _CONTRACT_DECIDER_CACHE[norm] = out
-        return out
+        return "", f"合同 decider 核查失败（{norm} status={status}）"
     decider = ""
     if data.get("state") == "open" and "pull_request" not in data:
         import inbox
@@ -668,9 +672,9 @@ _REF_STATUS_CACHE = {}  # ref -> (epoch, status)：同进程 60 秒内复用
 
 
 def fetch_ref_status(ref):
-    """经 transport 只读 REST 读 ref 单据当前状态：成功返回
+    """经 localfacts 本地事实读 ref 单据当前状态（零 REST）：成功返回
     {state, title, first_line, head, merged, is_pr}；读不到返回 None
-    （调用方降级提示）。实现正本已抽到 ghread.ref_status（查询面
+    （调用方降级提示）。实现正本已抽到 gh.ref_status（查询面
     第 3 步：GitHub 只读唯一入口），本函数只转调。板行 3270：同进程
     60 秒内同 ref 复用（claim 关行豁免判读与开工简报读回同 ref
     原打两遍 issues[/pulls]）；读不到（None）不缓存，下个调用点
@@ -678,8 +682,7 @@ def fetch_ref_status(ref):
     hit = _REF_STATUS_CACHE.get(ref)
     if hit and now() - hit[0] < 60:
         return hit[1]
-    import ghread
-    st = ghread.ref_status(localfacts.api, ref)
+    st = gh.ref_status(localfacts.api, ref)
     if st is not None:
         _REF_STATUS_CACHE[ref] = (now(), st)
     return st
@@ -691,66 +694,23 @@ _WORK_LINKED_CACHE = {}  # ref -> (epoch, open PR 短 ref 列表)
 
 
 def _open_pr_facts():
-    """全仓 open PR 事实面（work claim 现查共用）：注册表
-    全仓逐仓分页拉全，返回 (prs, err)；任一仓读不到/形态
-    异常 err 非空，调用方 fail-closed 不凭缺失放行。60 秒
-    缓存（同 _CLAIM_FRESH_CACHE 口径，键入 _WORK_LINKED_CACHE
-    供夹具一并清）。判读不在此：关联口径走 derive 单点。"""
+    """全仓 open PR 事实面（work claim 现查共用）：实现正本
+    gh.Client.open_pr_facts（注册表全仓分页、任一仓读不到
+    err 非空 fail-closed、同进程缓存）。60 秒缓存键入
+    _WORK_LINKED_CACHE 供夹具一并清。"""
     hit = _WORK_LINKED_CACHE.get("__open_pr_facts__")
     if hit and now() - hit[0] < 60:
         return hit[1], None
-    prs = []
-    for name in teamlib.REPO_NAMES:
-        repo = f"{teamlib.ACCOUNT_LOGIN}/{name}"
-        page = 1
-        while True:
-            try:
-                status, data = localfacts.api(
-                    "GET", repo,
-                    f"pulls?state=open&per_page=100&page={page}")
-            except Exception as e:
-                return None, f"{repo} open PR 现查失败（{e}）"
-            if status != 200 or not isinstance(data, list):
-                return None, f"{repo} open PR 现查失败（status={status}：{data.get('message') if isinstance(data, dict) else ''}）"
-            for pr in data:
-                if isinstance(pr, dict):
-                    prs.append({"repo": repo,
-                                "number": pr.get("number"),
-                                "state": pr.get("state"),
-                                "merged_at": pr.get("merged_at"),
-                                "title": pr.get("title") or "",
-                                "body": pr.get("body") or ""})
-            if len(data) < 100:
-                break
-            page += 1
-    _WORK_LINKED_CACHE["__open_pr_facts__"] = (now(), prs)
-    return prs, None
+    prs, err = _GH.open_pr_facts()
+    if err is None:
+        _WORK_LINKED_CACHE["__open_pr_facts__"] = (now(), prs)
+    return prs, err
 
 
 def _issue_fresh_fact(ref):
-    """目标单据现查事实（板行 4456）：transport 只读 REST
-    读 issues/<号>，返回 (issue_fact, err)；issue_fact 形态
-    同 derive facts issues（repo 全称/number/state/title/
-    body，常设锚点判读须正文）。读不到/形态异常 err 非空，
-    调用方 fail-closed。不缓存：claim 一次性进程，已关
-    判断不吃 60 秒旧状态。"""
-    parsed = teamlib.parse_ref(ref or "")
-    if parsed is None:
-        return None, f"{ref} ref 不可解析"
-    short, num = parsed
-    repo = f"{teamlib.ACCOUNT_LOGIN}/{teamlib.repo_full_name(short)}"
-    try:
-        status, data = localfacts.api(
-            "GET", repo, f"issues/{num}")
-    except Exception as e:
-        return None, f"{repo}#{num} 单据现查失败（{e}）"
-    if status != 200 or not isinstance(data, dict) \
-            or data.get("state") not in ("open", "closed"):
-        return None, f"{repo}#{num} 单据现查失败（status={status}：{data.get('message') if isinstance(data, dict) else ''}）"
-    return {"repo": repo, "number": num,
-            "state": data.get("state"),
-            "title": data.get("title") or "",
-            "body": data.get("body") or ""}, None
+    """目标单据现查事实（板行 4456）：实现正本
+    gh.Client.issue_fact，不缓存、读不到 err 非空 fail-closed。"""
+    return _GH.issue_fact(ref)
 
 
 def _archived_rows_for_ref(ref):
@@ -769,7 +729,7 @@ def _archived_rows():
 
 def _identity_rows(rows):
     """身份反查面（板行 4682）：活板＋本地归档全集并集，
-    claim/merge/ready 现查统一传 ghread；读失败抛错 fail-closed。"""
+    claim/merge/ready 现查统一传 gh；读失败抛错 fail-closed。"""
     return facts.identity_rows(rows, _archived_rows())
 
 
@@ -836,7 +796,7 @@ def _issue_claim_block(ref, rows, kind):
 
 def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
     """claim 落行前事实复核硬拦（by940528-sudo/muse-ops#500
-    裁定三，核心防线）：现查 PR+verdict 链（ghread 只读入口，
+    裁定三，核心防线）：现查 PR+verdict 链（gh.entity 只读入口，
     60 秒同 ref 缓存），与 derive.review_obligation_dissolved
     同判据重算。返回拒绝理由或 None（可认领）。五类硬拒不落
     行、不占额度门：PR merged/closed、终审成立、认领者∈
@@ -867,18 +827,16 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
     if hit and now() - hit[0] < 60:
         pr = hit[1]
     else:
-        import ghread
         try:
             id_rows = _identity_rows(rows)
         except Exception as e:
             return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
                     "claim 拒绝、不落行，稍后重试（义务仍在池中，"
                     "不凭缺失放行）")
-        pr, _ferr = ghread.pr_review_facts_detail(localfacts.api, norm, id_rows)
+        pr, _ferr = _GH.pr_review_detail(norm, id_rows)
         if pr is not None:
             _CLAIM_FRESH_CACHE[norm] = (now(), pr)
     if pr is None:
-        # ops#683：带底层原因，fail-closed 不变。
         return (f"{norm} 事实现查失败（PR/verdict 链读不到：{_ferr or '原因未记录'}）："
                 "claim 拒绝、不落行，稍后重试（义务仍在池中，不凭缺失放行）")
     if pr.get("not_pr"):
@@ -3171,7 +3129,7 @@ def cmd_done(me, tid, takeover=False):
 def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
     """合入正门（板行 3554 裁定/by940528-sudo/muse-ops#512）：
     team merge <仓>#<PR号> 是唯一合规合入路径。调 merge 接口前
-    现查 PR 事实（ghread）机械核当前头 verdict 链
+    现查 PR 事实（gh.entity）机械核当前头 verdict 链
     （derive.verdict_chain 唯一判据）：一般件一审 approve、大件
     （规范/钱/数据）双人 approve 不同人且合入者为第二审，不齐
     拒绝合入并打印缺哪一环。合规合入的 merge commit message 带
@@ -3211,13 +3169,12 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
                   "补留痕后重跑 team merge")
             return 1
     begin(me)
-    import ghread
     try:
         id_rows = _identity_rows(BEGIN_INFO.get("rows_at_begin") or [])
     except Exception as e:
         raise BusinessError(f"{norm} 归档板行读取失败（{e}）："
                             "拒绝合入，稍后重试")
-    pr, _ferr = ghread.pr_review_facts_detail(localfacts.api, norm, id_rows)
+    pr, _ferr = _GH.pr_review_detail(norm, id_rows)
     if pr is None:
         raise BusinessError(f"{norm} 事实现查失败（PR/verdict 链/改动文件读不到：{_ferr or '原因未记录'}）：拒绝合入，稍后重试")
     if pr.get("not_pr"):
@@ -4155,7 +4112,6 @@ def cmd_ready(me, ref, as_json=False):
     --json 同 dict。退出码：ready/merged 0，blocked/closed 1，
     unknown 3（未核实不假绿，脚本可区分），事实取不到 1。"""
     import derive as derive_mod
-    import ghread
     import teamquery
     rows, _stamps, _shas, _meta = read_state()
     try:
@@ -4164,11 +4120,10 @@ def cmd_ready(me, ref, as_json=False):
         print(f"{ref} PR 事实现查失败（归档板行读取失败：{e}），"
               "不报就绪结论；稍后重试")
         return 1
-    facts, _ferr = ghread.pr_readiness_facts_detail(
-        localfacts.api, ref, board_rows=id_rows)
+    facts, _ferr = _GH.pr_readiness_detail(ref, board_rows=id_rows)
     if facts is None:
-        print(f"{ref} PR 事实现查失败（读不到："
-              f"{_ferr or '原因未记录'}，不报就绪结论）；稍后重试")
+        print(f"{ref} PR 事实现查失败（读不到：{_ferr or '原因未记录'}，"
+              "不报就绪结论）；稍后重试或先查配额 team quota --live")
         return 1
     if facts.get("not_pr"):
         print(f"{ref} 不是 PR（pulls 404），就绪判据只判 PR")
@@ -4433,7 +4388,7 @@ def doctor_checks(me):
                             f"不一致，属过期野副本；正解：改从正本调用，"
                             f"或设 TEAM_CLONE={exec_dir} 使本副本成为正本")
         diffs = []
-        for name in ("team", "teamlib.py", "team_transport.py"):
+        for name in ("team", "teamlib.py", "gh/transport.py"):
             local = git("hash-object", os.path.join(os.path.dirname(os.path.abspath(__file__)), name),
                         check=False).stdout.strip()
             remote = git("rev-parse", f"origin/main:{name}",
@@ -4441,9 +4396,8 @@ def doctor_checks(me):
             if local and remote and local != remote:
                 diffs.append(name)
         if diffs:
-            return "WARN", (f"team {TEAM_VER}，本地与 origin/main 不一致："
-                            f"{'、'.join(diffs)}（git pull 后再跑）")
-        return "PASS", f"team {TEAM_VER}，team/teamlib/team_transport 与 origin/main 一致"
+            return "WARN", f"team {TEAM_VER}，本地与 origin/main 不一致：{'、'.join(diffs)}（git pull 后再跑）"
+        return "PASS", f"team {TEAM_VER}，team/teamlib/gh.transport 与 origin/main 一致"
     _doctor_run(checks, "工具版本", c_version)
 
     def c_brief():
@@ -4615,7 +4569,7 @@ def cmd_accept(me, ref):
         checks.append(("真单·落行读回", "FAIL", f"{type(e).__name__}: {e}"))
     if tid is not None:
         try:
-            import team_transport as transport
+            from gh import transport
             body = (f"Agent: {me}\n\n装机验收真单实测回帖"
                     f"（by940528-sudo/muse-ops#595，测试行 {tid}，"
                     f"idem={idem}）：本帖由 team accept 自动发出并"
@@ -4733,20 +4687,19 @@ def cmd_handoff(me, tid, actions, tried=(), files=(), as_json=False,
 
 
 def cmd_find(me, query, as_json=False):
-    """查询面 find（只读）：板侧走 boardsnap，GitHub 侧走 ghread。
+    """查询面 find（只读）：板侧走 boardsnap，GitHub 侧走 gh.entity。
     身份可缺省。"""
     import boardsnap
-    import ghread
     import teamquery
     snap = boardsnap.snapshot()
     plan = teamquery.resolve_query(snap, query)
-    gh = {}
+    gh_by_ref = {}
     for ref in plan["refs"]:
-        st, err = ghread.ref_status_detail(localfacts.api, ref)
-        vs = (ghread.entity_verdicts(localfacts.api, ref)
+        st, err = _GH.entity_detail(ref)
+        vs = (_GH.verdicts(ref)
               if st and st.get("is_pr") else None)
-        gh[ref] = {"status": st, "verdicts": vs, "error": err}
-    res = teamquery.find_result(snap, query, now(), gh_by_ref=gh, plan=plan)
+        gh_by_ref[ref] = {"status": st, "verdicts": vs, "error": err}
+    res = teamquery.find_result(snap, query, now(), gh_by_ref=gh_by_ref, plan=plan)
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
@@ -4819,7 +4772,6 @@ def cmd_stuck(me, as_json=False, strict=False):
     unknown（首审必改 2，pings#201 评论 7790558909）。"""
     import time as _time
     import boardsnap
-    import ghread
     import teamquery
     start = _time.monotonic()
     try:
@@ -4878,8 +4830,8 @@ def cmd_stuck(me, as_json=False, strict=False):
                 timed_out["hit"] = True
             raise
 
-    xrepo = ghread.xrepo_open_snapshot(
-        api, deadline=deadline,
+    xrepo = gh.Client(api).xrepo_open_snapshot(
+        deadline=deadline,
         progress=lambda repo: progress(f"跨仓 open 列表：{repo}"))
     for repo, entry in xrepo.items():
         err = str(entry.get("error") or "")
@@ -4906,7 +4858,7 @@ def cmd_stuck(me, as_json=False, strict=False):
             continue
         progress(f"ref 状态：{ref}")
         timed_out["hit"] = False
-        gh[ref], gh_errors[ref] = ghread.ref_status_detail(api, ref)
+        gh[ref], gh_errors[ref] = gh.Client(api).entity_detail(ref)
         if gh[ref] is None and (timed_out["hit"]
                                 or remaining() <= 0):
             # 在途超时（含第二请求 pulls 超时，ref_status 返回

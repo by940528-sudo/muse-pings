@@ -14,6 +14,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
 import facts  # noqa: E402
 import teamlib  # noqa: E402
+import gh
 import worldio  # noqa: E402
 
 REPO = "by940528-sudo/muse-ops"
@@ -105,7 +106,7 @@ class FetchFactsTest(unittest.TestCase):
              "user": {"login": "by940528-sudo"}}]
 
     def fetch(self, prev=None):
-        return worldio.fetch_facts(self.api, prev=prev, repos=[REPO],
+        return gh.fetch_facts(self.api, prev=prev, repos=[REPO],
                                    now=1797100000)
 
     def test_first_pull_normalizes_and_meters(self):
@@ -296,7 +297,7 @@ class FetchFactsTest(unittest.TestCase):
                     "rework_done": [], "suspended_reviews": [],
                     "changed_files": ["team"],
                     "head_pusher": "bai2"}
-        self.assertFalse(worldio._pr_incomplete(complete))
+        self.assertFalse(gh.sync._pr_incomplete(complete))
         for field, empty in [("head_sha", ""), ("head_branch", ""),
                              ("base_ref", ""), ("head_pushed_at", ""),
                              ("verdicts", None),
@@ -305,33 +306,33 @@ class FetchFactsTest(unittest.TestCase):
                              ("changed_files", None),
                              ("mergeable", "unknown")]:
             pr = dict(complete, **{field: empty})
-            self.assertTrue(worldio._pr_incomplete(pr), field)
-            self.assertIn(field, worldio._pr_missing(pr))
+            self.assertTrue(gh.sync._pr_incomplete(pr), field)
+            self.assertIn(field, gh.sync._pr_missing(pr))
         legacy = dict(complete); del legacy["head_pusher"]
-        self.assertTrue(worldio._pr_incomplete(legacy))
-        self.assertIn("head_pusher", worldio._pr_missing(legacy))
+        self.assertTrue(gh.sync._pr_incomplete(legacy))
+        self.assertIn("head_pusher", gh.sync._pr_missing(legacy))
         # 存量快照缺 rework_done 键同判未齐强制补取（ops#600）
         legacy = dict(complete); del legacy["rework_done"]
-        self.assertTrue(worldio._pr_incomplete(legacy))
-        self.assertIn("rework_done", worldio._pr_missing(legacy))
+        self.assertTrue(gh.sync._pr_incomplete(legacy))
+        self.assertIn("rework_done", gh.sync._pr_missing(legacy))
         # 存量快照缺 suspended_reviews 键同判未齐（板行 4767）
         legacy = dict(complete); del legacy["suspended_reviews"]
-        self.assertTrue(worldio._pr_incomplete(legacy))
+        self.assertTrue(gh.sync._pr_incomplete(legacy))
         self.assertIn("suspended_reviews",
-                      worldio._pr_missing(legacy))
+                      gh.sync._pr_missing(legacy))
         closed = dict(complete, state="closed", mergeable="unknown")
-        self.assertFalse(worldio._pr_incomplete(closed))
+        self.assertFalse(gh.sync._pr_incomplete(closed))
 
     def test_repo_list_derives_from_registry(self):
         old = facts.REPO_REGISTRY
         try:
             facts.REPO_REGISTRY = (("new-repo", "new", "main"),)
-            self.assertEqual(worldio.repo_fulls(),
+            self.assertEqual(gh.repo_fulls(),
                              ["by940528-sudo/new-repo"])
         finally:
             facts.REPO_REGISTRY = old
         # 现行注册表全仓都在清单内（含 muse-math，ops#271 教训）
-        self.assertIn("by940528-sudo/muse-math", worldio.repo_fulls())
+        self.assertIn("by940528-sudo/muse-math", gh.repo_fulls())
 
 
 def git(root, *args):

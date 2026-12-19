@@ -25,7 +25,7 @@ import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import flags  # noqa: E402 开关统一登记入口（ops#645）
-import team_transport  # noqa: E402
+from gh import transport  # noqa: E402 账本路径单点（ops#649）
 
 
 _FILE_READ_RE = re.compile(
@@ -74,7 +74,7 @@ def _threshold(raw, default):
 def _file_read_state_path():
     if flags.get("TEAM_FILE_READ_STATE"):
         return flags.get("TEAM_FILE_READ_STATE")
-    return os.path.join(os.path.dirname(os.path.abspath(team_transport.ledger_file())),
+    return os.path.join(os.path.dirname(os.path.abspath(transport.ledger_file())),
                         ".file-read-window.json")
 
 

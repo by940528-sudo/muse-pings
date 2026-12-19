@@ -3,7 +3,7 @@
 
 判据：文件名内嵌 JST 时间戳 +48 小时过期。覆盖：过期夹具被清（计划级
 + iolive 执行级真删）、未过期保留、README 保留、命名不合规／未来
-时间戳不删且出声、清单未取到出声跳过、影子模拟不真删、ghsource
+时间戳不删且出声、清单未取到出声跳过、影子模拟不真删、gh.source
 清单形状。冻结时刻 NOW = 2026-12-11 18:30 JST。
 
 用法：python3 clerk/tests/transfer_test.py [-v]
@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import reconciler as clerk  # noqa: E402
-import ghsource  # noqa: E402
+import gh  # noqa: E402
 from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
 
@@ -214,14 +214,14 @@ class GhSourceTransferTest(unittest.TestCase):
             self.assertEqual((method, path), ("GET", "contents/transfer"))
             return 200, [{"name": "README.md", "sha": "a", "type": "file"},
                          {"name": "sub", "sha": "b", "type": "dir"}]
-        gs = ghsource.GhSource(api=api)
+        gs = gh.GhSource(api=api)
         self.assertEqual(gs.transfer_files("by940528-sudo/muse-pings"),
                          [{"name": "README.md", "sha": "a"}])
 
     def test_404_empty_other_failure_none(self):
-        gs = ghsource.GhSource(api=lambda m, r, p: (404, {}))
+        gs = gh.GhSource(api=lambda m, r, p: (404, {}))
         self.assertEqual(gs.transfer_files("x/y"), [])
-        gs = ghsource.GhSource(api=lambda m, r, p: (500, {}))
+        gs = gh.GhSource(api=lambda m, r, p: (500, {}))
         self.assertIsNone(gs.transfer_files("x/y"))
 
 

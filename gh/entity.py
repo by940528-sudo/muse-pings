@@ -1,43 +1,16 @@
 #!/usr/bin/env python3
-"""ghread — 查询面的 GitHub 只读唯一入口。
+"""gh.entity — 单实体 GitHub 读模型（by940528-sudo/muse-ops#649）。
 
-为什么存在：GitHub 状态读取过去散在三处——team 的 fetch_ref_status、
-clerk 的 xrepos 跨仓快照、verdict 文本解析。查询命令若
-各拼一份 REST，口径必然漂移。本模块收敛为一处：单实体状态、评论
-/verdict 判读、跨仓快照，全部经注入的 api 调用（签名同
-team_transport.call_api：(method, repo_full, path) -> (status, data)），
-实现一律复用既有件（fetch_ref_status 的读法、xrepos.XRepoSource、
-facts.parse_verdict、ghsource.linked_issue_numbers），不复制逻辑。
-clerk 侧改读本模块不在本期（设计稿未决点 4，已裁另开单）。
-分工（by940528-sudo/muse-ops#590）：本模块是查询面判据的只读
-事实层（verdict/评审事实/跨仓快照，供 team/clerk 程序内调用）；
-成员日常一行命令正路在 connector_gh（gh.py issue/pr/comments/
-comment/push），不在本模块另开 CLI，避免两套读法。
+ref_status/entity_comments/entity_verdicts/pr_review_facts/
+pr_readiness_facts/branch_pushed_at：全部经注入 api
+(method, repo_full, path) -> (status, data) 读取，判读复用
+facts 单点。读不到返回 None（unknown），不冒充空/无问题；
+非 PR 与读失败以 {"not_pr": True} 与 None 区分（三值）。
 """
-import importlib.machinery
-import importlib.util
-import os
+from datetime import datetime as _datetime, timezone as _timezone
+from urllib.parse import quote
 
 import facts
-
-_DIR = os.path.dirname(os.path.abspath(__file__))
-_CACHE = {}
-
-
-def _load(mod_name, relpath):
-    if mod_name in _CACHE:
-        return _CACHE[mod_name]
-    loader = importlib.machinery.SourceFileLoader(
-        mod_name, os.path.join(_DIR, relpath))
-    spec = importlib.util.spec_from_loader(mod_name, loader)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    _CACHE[mod_name] = mod
-    return mod
-
-
-def _ghsource():
-    return _load("ghsource_mod_ghread", os.path.join("clerk", "ghsource.py"))
 
 
 def ref_target(ref):
@@ -376,8 +349,7 @@ def pr_readiness_facts_detail(api, ref, board_rows=None):
     （pr_review_facts）＋当前头 check-runs。checks 读不到记
     checks=None＋checks_error 原因（403 无 Checks 权限等），
     判据层据此明示未核实不假绿；不因 checks 失败整份作废，
-    冲突/verdict 卡点照常呈现。checks 条目形状与 worldio
-    _fetch_checks 同构（name/status/conclusion/head_sha/id/
+    冲突/verdict 卡点照常呈现。checks 条目形状与 gh.sync _fetch_checks 同构（name/status/conclusion/head_sha/id/
     at/source/url），同名多跑判先后归判据层。"""
     facts, err = pr_review_facts_detail(
         api, ref, board_rows=board_rows)
@@ -443,23 +415,51 @@ def pr_readiness_facts(api, ref, board_rows=None):
         api, ref, board_rows=board_rows)[0]
 
 
-def linked_issue_numbers(body):
-    """PR 正文关联单号（ghsource 唯一实现，只转调）。"""
-    return _ghsource().linked_issue_numbers(body)
+def _iso_epoch(s):
+    """GitHub ISO8601（...Z）-> epoch；坏值返回 None。"""
+    if not s:
+        return None
+    try:
+        return int(_datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
+                   .replace(tzinfo=_timezone.utc).timestamp())
+    except (ValueError, TypeError):
+        return None
 
 
-def xrepo_snapshot(api, now=None):
-    """全仓跨仓快照（xrepos.XRepoSource 唯一实现，只转调；形状与
-    文员对账快照完全一致：{仓名: {open_prs, merged_prs,
-    issue_bodies, issue_states, error?, degraded[]}}）。"""
-    xrepos = _load("xrepos_mod_ghread", os.path.join("clerk", "xrepos.py"))
-    return xrepos.XRepoSource(api).build_snapshot(now=now)
-
-
-def xrepo_open_snapshot(api, deadline=None, progress=None):
-    """open 列表轻快照（xrepos.XRepoSource.build_open_snapshot
-    唯一实现，只转调；by940528-sudo/muse-ops#379 板行 3832）。
-    供只消费 open 面的查询面用，deadline/progress 语义同实现。"""
-    xrepos = _load("xrepos_mod_ghread", os.path.join("clerk", "xrepos.py"))
-    return xrepos.XRepoSource(api).build_open_snapshot(
-        deadline=deadline, progress=progress)
+def branch_pushed_at(api, branch, ref=""):
+    """分支头推送时刻 -> (epoch|None, known)。按 ref 仓 ->
+    muse-pings -> muse-ops 顺序查（行 branch 列不带仓名），同名
+    跨仓取最新推送（保守续期）；全仓 404＝确知无此分支
+    (None, True)，任一仓读失败且无命中＝unknown (None, False)，
+    调用方据此不误判 stale（by940528-sudo/muse-ops#309）。"""
+    repos = []
+    tgt = ref_target(ref) if ref else None
+    if tgt:
+        repos.append(tgt[0])
+    for name in ("muse-pings", "muse-ops"):
+        full = "by940528-sudo/" + name
+        if full not in repos:
+            repos.append(full)
+    hits, saw_error = [], False
+    for repo in repos:
+        try:
+            status, data = api(
+                "GET", repo, "branches/" + quote(branch, safe=""))
+        except Exception:
+            saw_error = True
+            continue
+        if status == 200 and isinstance(data, dict):
+            commit = (data.get("commit") or {}).get("commit") or {}
+            ts = (_iso_epoch((commit.get("committer") or {}).get("date"))
+                  or _iso_epoch((commit.get("author") or {}).get("date")))
+            if ts is not None:
+                hits.append(ts)
+            else:
+                saw_error = True
+        elif status == 404:
+            continue
+        else:
+            saw_error = True
+    if hits:
+        return max(hits), True
+    return None, not saw_error
