@@ -1037,13 +1037,7 @@ def is_standing_title(title):
 # 档案/总单形态，名下行办完的空窗期会被文员 board-done-close
 # 按「行全终结」直关，下一张机制行即挂已关单、周期性触发关单
 # 收尾行（by940528-sudo/muse-ops#576 实证两轮）。豁免只认正文
-# 独立标记注释 STANDING_ANCHOR_MARKER，不认标题/正文子串提及
-# 「常设」——提及不豁免，同 is_standing_title 口径。标记判读
-# 去引用行/围栏代码块/行内代码（与 clerk clean_body＋行内代码
-# 剥除同口径）：引用别人模板、贴代码示例不触发。判据单一正本
-# 在此，文员直关（rules.close.close_rule）消费，
-# 不在消费处另写一份标记字符串或剥除逻辑。何种单可挂标记由
-# 单据关闭条件自述＋池审把关，本判据只认标记在不在。
+# 独立标记注释 STANDING_ANCHOR_MARKER，不认标题/正文子串提及「常设」。判读去引用行/围栏/行内代码（与 clerk clean_body 同口径）：引用模板、贴代码示例不触发。判据单一正本在此，文员直关消费，不另写标记字符串或剥除逻辑。何种单可挂标记由单据关闭条件自述＋池审把关，本判据只认标记在不在。
 STANDING_ANCHOR_MARKER = "<!-- standing-anchor -->"
 _STANDING_ANCHOR_RE = re.compile(r"<!--\s*standing-anchor\s*-->")
 _INLINE_CODE_SPAN_RE = re.compile(r"(`+)[^`]*?\1")
@@ -1069,52 +1063,20 @@ def is_patrol_row(row):
     return (row.get("src") or "").startswith(PATROL_SRC_PREFIXES)
 
 
-def row_created_at(row):
-    """行落行时刻（meta created_at epoch，team add 机械落，
-    by940528-sudo/muse-ops#667 板行 4688）；缺失/坏值返回 0
-    （存量行无此字段，调用方走 ages 兜底，不猜）。"""
-    v = parse_meta((row or {}).get("meta") or "").get("created_at", "")
-    return int(v) if str(v).isdigit() else 0
-
-
 def is_evidence_anchor_row(row, closed_epoch=None, entered_epoch=None):
-    """行 ref 是证据锚而非交付锚（by940528-sudo/muse-ops#667
-    板行 4688，实证板行 4682 ref=pings#257 落行前已合入）：
-    follow-up work 行借已合入 PR/已关单作证据锚、活尚未开工，
-    ref 已终结不代表行忘收口。判据单点，stuck 的
-    board_gh_conflict 与 closed_issue_open_rows 同调，任一成立：
-    1. meta ref_anchor=evidence（team add --evidence-anchor
-       显式机读标记，落行者明示）；
-    2. meta created_at 晚于 ref 关闭/合入时刻（行落行时 ref
-       已终结，机械可判、不靠标题猜）；
-    3. 存量行无 created_at 时，ages 进入当前 (state,owner)
-       组合时刻晚于关闭时刻（关闭后才被认领/回池的行有人
-       接手或归 ready_unclaimed/stale 按龄报，不算忘收口；
-       真忘收口形态是关闭前已 doing/ready 且组合未变）。
-    closed_epoch 缺失（关闭时刻读不到）时只认显式标记，
-    不凭缺失豁免。证据锚行的停滞不豁免：ready_unclaimed/
-    stale_unblocked/lease 等板侧类照常按龄报。"""
+    """ref 是证据锚而非交付锚（ops#667 板行 4688，实证 4682 ref=pings#257 落行前已合入）：follow-up 行借已合入 PR/已关单作证据锚，ref 终结不代表忘收口。判据单点（stuck 两类同调），任一成立：①meta ref_anchor=evidence 显式标记；②meta created_at 晚于 ref 关闭/合入时刻；③存量行无 created_at 时 ages 进入当前组合时刻晚于关闭时刻。closed_epoch 缺失只认显式标记。证据锚停滞不豁免，板侧类照常按龄报。"""
     meta = parse_meta((row or {}).get("meta") or "")
     if meta.get("ref_anchor") == "evidence":
         return True
     if not closed_epoch:
         return False
-    created = row_created_at(row)
-    if created:
-        return created > closed_epoch
-    return bool(entered_epoch) and entered_epoch > closed_epoch
+    v = meta.get("created_at", "")  # team add 机械落（ops#667）；缺失/坏值走 ages 兜底
+    created = int(v) if str(v).isdigit() else 0
+    return created > closed_epoch if created else bool(entered_epoch) and entered_epoch > closed_epoch
 
 
 def is_silence_row(row):
-    """行是否为文员静默问行/升级行（by940528-sudo/muse-ops#557
-    板行 4014）：kind=silence 优先，src=clerk-silence* 兜底
-    （机制生成行 kind 丢失仍认）。静默行 ref 是借挂的：成员名下
-    无活行时回退 SILENCE_REF（正本单 ops#198 已关单），有活行
-    时借该行 ref、该单也可能随后关闭——ref 已关不代表静默行
-    义务未处置，其生命周期归文员静默检出（回岗落戳销行/两轮
-    无应答升级），不归反向僵尸收尾。故 closed_issue_open_rows
-    与 stuck 逐 ref 查询面整类豁免本判据命中的行；不靠标题猜
-    （标题含「静默」的实质行不豁免）。"""
+    """行是否为文员静默问行/升级行（ops#557 板行 4014）：kind=silence 优先，src=clerk-silence* 兜底。静默行 ref 是借挂的（回退 SILENCE_REF ops#198 已关单，或借活行 ref 随后关闭），ref 已关不代表义务未处置，生命周期归文员静默检出，不归反向僵尸收尾；closed_issue_open_rows 与 stuck 逐 ref 查询面整类豁免本判据命中的行；不靠标题猜。"""
     return (row.get("kind") == "silence"
             or (row.get("src") or "").startswith("clerk-silence"))
 

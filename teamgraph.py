@@ -612,35 +612,26 @@ def _closed_issue_findings(snap, now, xrepo, gh_by_ref, ages=None):
                                               "closed_at": None})
                 cur["title"] = cur["title"] or \
                     (st.get("title") or "").strip()
-                cur["closed_at"] = cur["closed_at"] or \
-                    _iso_epoch(st.get("closed_at"))
+                cur["closed_at"] = cur["closed_at"] or _iso_epoch(st.get("closed_at"))
     if not closed:
         return []
     open_by_ref = {}
     for r in snap["all_rows"]:
         if r.get("virtual") or r["state"] not in ("ready", "doing"):
             continue
-        if (teamlib.is_patrol_row(r) or teamlib.is_cancelled(r)
-                or teamlib.is_silence_row(r)):
+        if teamlib.is_patrol_row(r) or teamlib.is_cancelled(r) or teamlib.is_silence_row(r):
             continue
         ref = teamlib.normalize_ref(r.get("ref") or "")
         if ref in closed:
-            # 证据锚 follow-up 行（ops#667 板行 4688）不算反向
-            # 僵尸实质行：ref 已关单是其证据出处、活在行本身，
-            # 停滞由 ready_unclaimed/stale 按龄报；同单另有实质
-            # 行照常报、row_ids 只列实质行。
-            if teamlib.is_evidence_anchor_row(
-                    r, closed[ref]["closed_at"],
-                    (ages or {}).get(r["id"])):
+            # 证据锚 follow-up 行（ops#667）不算反向僵尸实质行，停滞按龄报；同单另有实质行照常报。
+            if teamlib.is_evidence_anchor_row(r, closed[ref]["closed_at"], (ages or {}).get(r["id"])):
                 continue
             open_by_ref.setdefault(ref, []).append(r)
     findings = []
     for ref in sorted(open_by_ref):
         rows = sorted(open_by_ref[ref], key=lambda r: r["id"])
         info = closed[ref]
-        if _patrol_cooled(snap["all_rows"],
-                          teamlib.CLOSED_ISSUE_SRC_PREFIX + ref, now,
-                          basis_epoch=info["closed_at"]):
+        if _patrol_cooled(snap["all_rows"], teamlib.CLOSED_ISSUE_SRC_PREFIX + ref, now, basis_epoch=info["closed_at"]):
             continue
         ids = [r["id"] for r in rows]
         findings.append({
@@ -994,31 +985,20 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
             st = gh_by_ref.get(ref)
             if st is None:
                 continue
-            if teamlib.normalize_ref(ref) in closed_refs \
-                    and not st.get("merged"):
+            if teamlib.normalize_ref(ref) in closed_refs and not st.get("merged"):
                 continue  # 已关单 open 行归反向僵尸按单收尾
             if st.get("merged") or st.get("state") == "closed":
                 closed_epoch = _iso_epoch(st.get("closed_at"))
-                # 证据锚 follow-up 行（ops#667 板行 4688，实证
-                # 4682）：ref 落行前已合入/关闭、行是后续活，
-                # 不报打架（巡查指纹不再反复再生异常行），
-                # 停滞由 ready_unclaimed/stale 按龄报。真忘收口
-                # （落行/进入当前组合早于关闭、无显式标记）照报。
-                if teamlib.is_evidence_anchor_row(
-                        r, closed_epoch, (ages or {}).get(r["id"])):
+                # 证据锚 follow-up 行（ops#667，实证 4682）不报打架，停滞按龄报；真忘收口照报。
+                if teamlib.is_evidence_anchor_row(r, closed_epoch, (ages or {}).get(r["id"])):
                     continue
                 findings.append({
                     "category": "board_gh_conflict",
                     "row_id": r["id"],
                     "owner": r["owner"], "ref": ref,
-                    "waiting_on": f"{ref} 已"
-                                  f"{'合入' if st.get('merged') else '关闭'}"
-                                  f"但行 #{r['id']} 未 done",
+                    "waiting_on": f"{ref} 已{'合入' if st.get('merged') else '关闭'}但行 #{r['id']} 未 done",
                     "since": closed_epoch,
-                    "action": "核行去向：活已完则 done 收口；改目标"
-                              "续做则更新行标题与 ref；确为借已终结 "
-                              "ref 作证据锚的 follow-up 行，落行带 "
-                              "team add --evidence-anchor 明示"})
+                    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"})
     findings.extend(closed_findings)
     findings.extend(_held_only_findings(snap, now, xrepo))
     stale_entities, stale_unknown = _stale_entity_findings(
