@@ -1533,38 +1533,49 @@ class StampsBranchWriteTest(unittest.TestCase):
 
 
 class BriefOpsSourceTest(unittest.TestCase):
-    """Q3+M2：BRIEF 直读 muse-ops spec/BRIEF.md（含变更摘要段解析）；
-    读不到 fail-fast 抛错，不回退旧副本。"""
+    """ops#650：BRIEF 正本 muse-ops spec/BRIEF.md 发布时派生进
+    world brief.json，成员读 world 本地文件、零 REST；world 无
+    brief fail-fast 抛错，不回退旧副本。"""
 
     BRIEF = ("# 轮次简报（BRIEF）\n\nbrief_ver: 13\n\n## 静态要点\n\n"
              "1. 甲。\n\n## 按场景提示\n\n- 审查时：乙。\n\n"
              "## 变更摘要\n\n- v13：丙改动。\n- v13：丁改动。\n")
 
-    def _mock(self, status, data):
-        orig = team.transport.call_api
-        team.transport.call_api = lambda m, repo, path: (status, data)
-        return orig
+    def _patch(self, brief_text):
+        import inbox
+        orig = (inbox.read_branch_file, team.transport.call_api)
+        calls = []
+        inbox.read_branch_file = (
+            lambda root, branch, path: brief_text
+            if (branch, path) == ("world", "brief.json") else None)
+        team.transport.call_api = (
+            lambda *a, **k: calls.append(a) or (200, {}))
+        return inbox, orig, calls
 
-    def test_reads_ops_brief_and_changes(self):
-        import base64
-        orig = self._mock(200, {"content": base64.b64encode(
-            self.BRIEF.encode()).decode()})
+    def test_reads_world_brief_and_changes_zero_rest(self):
+        import inbox
+        inbox_mod, orig, calls = self._patch(
+            inbox.brief_file(self.BRIEF))
         try:
             ver, statics, scenes, changes, cvers = team.brief_info()
         finally:
-            team.transport.call_api = orig
+            (inbox_mod.read_branch_file,
+             team.transport.call_api) = orig
+        self.assertEqual(calls, [])
         self.assertEqual(ver, "13")
         self.assertTrue(any("甲" in s for s in statics))
         self.assertEqual(changes, ["v13：丙改动。", "v13：丁改动。"])
         self.assertEqual(cvers, [13, 13])
 
     def test_unreadable_brief_fails_fast(self):
-        orig = self._mock(404, {"message": "Not Found"})
+        inbox_mod, orig, calls = self._patch(None)
         try:
             with self.assertRaises(RuntimeError):
                 team.brief_info()
         finally:
-            team.transport.call_api = orig
+            (inbox_mod.read_branch_file,
+             team.transport.call_api) = orig
+        self.assertEqual(calls, [])
 
 
 class SelfReportGateTest(unittest.TestCase):
