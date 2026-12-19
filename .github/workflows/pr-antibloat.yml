@@ -23,16 +23,21 @@ jobs:
       - name: 防膨胀明门
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          git diff "$BASE_SHA"...HEAD > /tmp/pr.diff
+          # 口径取 merge-base..head：BASE...HEAD（merge commit）在
+          # main 高频推进时把 main 侧变更算进 PR、误红（实测
+          # 1006/396 vs 登记 423/0，pings#248 rework）。
+          MB=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          git diff "$MB".."$HEAD_SHA" > /tmp/pr.diff
           printf '%s' "$PR_BODY" > /tmp/pr-body.md
           if ! python3 .github/scripts/pr_antibloat_check.py \
               --diff-file /tmp/pr.diff --body-file /tmp/pr-body.md \
               > /tmp/gate.out 2>&1; then
             cat /tmp/gate.out
             echo "::error::$(tr '\n' ' ' < /tmp/gate.out)"
-            git diff --numstat "$BASE_SHA"...HEAD
+            git diff --numstat "$MB".."$HEAD_SHA"
             exit 1
           fi
           cat /tmp/gate.out
