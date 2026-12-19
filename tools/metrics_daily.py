@@ -42,7 +42,8 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))  # 仓根模块（metrics_phase0/teamlib）
 import metrics_phase0 as phase0  # noqa: E402 板/戳历史与空轮判据
 import teamlib  # noqa: E402 仓注册表单一正本
 

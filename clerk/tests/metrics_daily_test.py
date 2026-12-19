@@ -11,6 +11,7 @@ import unittest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "..", "..")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
 import metrics_daily as md  # noqa: E402
 import worldbuild  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
