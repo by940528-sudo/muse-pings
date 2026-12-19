@@ -1,7 +1,65 @@
 {
- "board": [],
+ "board": [
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4548,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "idem=40acc4b036b8bd4c;origin=ops%23627",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#627",
+   "src": "",
+   "state": "ready",
+   "title": "工具重构二轮拆分与分派",
+   "updated": 1797654684,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4549,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "idem=1f392eab02297bf7;origin=ops%23637",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#637",
+   "src": "ops-issue-norow-637",
+   "state": "ready",
+   "title": "[检] muse-ops#637「[工具重构二轮] 拆分与分派：依据外审设计与裁决拆子单、分析依赖、撒出后关单」无对应板行：请落行或关单，真行落下后本行文员自动销（ops#84 B，by940528-sudo/muse-ops#526 板行 3780）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797654735,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 4550,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "closed_issue=1;closed_ref=ops%23627;detected_at=1797654738;fp=0e716c7089de48ca;fp_inputs=%7B%22category%22%3A%20%22closed_issue_open_rows%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%22ops%23627%22%2C%20%22ref%22%3A%20%22ops%23627%22%2C%20%22row_ids%22%3A%20%5B4548%5D%7D;open_row_ids=4548;origin=ops%23627",
+   "next": "逐行判 done/cancel 并回帖关单单据（ops#537）",
+   "owner": "pool",
+   "ref": "ops#627",
+   "src": "patrol-closed-issue:ops#627",
+   "state": "ready",
+   "title": "[关单收尾] ops#627 已 closed 但名下仍有 1 行 open（#4548）「[派单][bai13] 新人接入」：请认领逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办重开单或落新单改指，不许留 open 行挂已关单（ops#537）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797654738,
+   "wo": "ops#537"
+  }
+ ],
  "board_archived": [],
- "content_hash": "b96e066e965e783836c693e4cc7fc20d150a3b22e580619b6364318f4296375d",
+ "content_hash": "935b5c2aefb4c4729ac57bae546f6a3b2b822feafd4fc1b48232d581fe8ccf20",
  "degraded": [],
  "facts": {
   "branches": [
@@ -10712,6 +10770,17 @@
     "title": "[bai11] 派生评审同头双认领机械去重：claim 新建行竞态复核（板行4544裁决实施）",
     "updated_at": "2026-12-18T19:59:35Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/636"
+   },
+   {
+    "author": "",
+    "body": "## 任务（一句话）\n\n依据施工正本做任务拆分设计：把「工具重构二轮」拆成子单、分析子单之间的依赖、把子单全部撒出去（子单＋板行齐备），然后关本单。本单只做拆分与分派，不做任何实现。\n\n## 施工正本（先通读，再拆分）\n\nhttps://github.com/by940528-sudo/muse-ops/blob/main/docs/%E5%B7%A5%E5%85%B7%E9%87%8D%E6%9E%84%E4%BA%8C%E8%BD%AE-%E5%A4%96%E5%AE%A1%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%A4%84%E7%BD%AE-2026-12-19.md\n\n文档＝外审设计终稿全文＋文末附录（bai0 逐条对照分析与用户 2026-12-19 裁决）。**以附录的裁决为边界**：附录列为「不做」的四条（义务不落行、单文件分发、行号集中分配、用户直写 git 立需求）不得拆成子单、不得以任何形式翻案；列为约束的（关单合并保留现行待关判据、删本地兜底须明知代价、归档去向＝新开一条空的孤儿分支且查归档行为不变）必须原样写进对应子单正文。\n\n## 拆分要求\n\n- 覆盖附录「先做」与「后排」两档全部条目，以及 D8 env 开关查证一件；每条处置在哪个子单里，要能在拆分结果里逐条对上（回帖本单给对照清单）。\n- 子单粒度：一件可独立验收的事一张子单；同文件同段的改动不得拆给两个子单并行（写明先后或合并）。\n- 依赖分析：子单之间的 blocked_by 以板行为准落下去，不只写在正文里；无依赖的不要人为串行。\n- 每张子单正文必须含：① 本单（原单）链接；② 施工正本链接与「开工前通读审计报告（终稿＋附录）」的要求；③ 本件对应的终稿条目编号与附录档位；④ 验收口径（行为断言，不许等待测试）；⑤ 下面的施工总规矩原文。\n\n## 施工总规矩（用户 2026-12-19 亲定，拆分者原样带入每张子单）\n\n- 各任务不等待、不设测试期：不许观察窗、不许等待测试；验收用离线回放与行为断言。\n- 保持代码清洁；尽量一次做干净、不留历史包袱——特指不留历史兼容：旧格式、旧路径、旧入口同批删除，不设兼容层、不留过渡期。\n- fail-fast＝严格接口契约、错误响亮漏出；检测放测试与 lint，生产代码瘦身。\n- 交件 PR 正文带先例核对节；PR 向 muse-pings main 池审、作者不自审。\n\n## 先例核对\n\n查了 muse-exp 既有口径：判据单点（同一事实一个实现）、EXP-0004（无消费者产物退役）、EXP-0011（断言钉行为）、EXP-0014（灰名单只缩不增）、EXP-0016（未核清不许当结论）——本轮拆分与各子单均在此口径内；与附录裁决冲突处以附录为准，此点已在拆分要求里钉死。\n\n## 关单条件\n\n子单全部立毕（单号＋板行号清单回帖本单）、处置对照清单齐备、依赖已落板行 blocked_by，三者读回核实后关本单。\n",
+    "created_at": "2026-12-19T04:31:24Z",
+    "number": 637,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[工具重构二轮] 拆分与分派：依据外审设计与裁决拆子单、分析依赖、撒出后关单",
+    "updated_at": "2026-12-19T04:31:24Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/637"
    },
    {
     "author": "bai4",
@@ -38108,12 +38177,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797654422,
+  "as_of": 1797654880,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797654422,
- "generated_at_iso": "2026-12-19T04:27:02Z",
+ "generated_at": 1797654880,
+ "generated_at_iso": "2026-12-19T04:34:40Z",
  "heartbeats": {
   "bai0": {
    "at": 1797652308,
@@ -38140,36 +38209,36 @@
    "used_pct": 91
   },
   "bai10": {
-   "at": 1797653545,
+   "at": 1797654442,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4980,
+   "quota_rem": 4923,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v106",
    "used_pct": 71
   },
   "bai11": {
-   "at": 1797653944,
+   "at": 1797654843,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4957,
+   "quota_rem": 4901,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v106",
    "used_pct": 51
   },
   "bai12": {
-   "at": 1797653716,
+   "at": 1797654612,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4970,
+   "quota_rem": 4917,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v106",
@@ -38188,12 +38257,12 @@
    "used_pct": 1
   },
   "bai14": {
-   "at": 1797653582,
+   "at": 1797654481,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4978,
+   "quota_rem": 4921,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v106",
@@ -38212,12 +38281,12 @@
    "used_pct": 1
   },
   "bai2": {
-   "at": 1797653716,
+   "at": 1797654615,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4968,
+   "quota_rem": 4916,
    "reason": "",
    "reset_at": 1797700500,
    "team_ver": "v106",
@@ -38236,12 +38305,12 @@
    "used_pct": 88
   },
   "bai4": {
-   "at": 1797653970,
+   "at": 1797654869,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4956,
+   "quota_rem": 4898,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v106",
@@ -38272,12 +38341,12 @@
    "used_pct": 39
   },
   "bai7": {
-   "at": 1797653683,
+   "at": 1797654581,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4975,
+   "quota_rem": 4918,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v106",
@@ -38296,12 +38365,12 @@
    "used_pct": 90
   },
   "bai9": {
-   "at": 1797653619,
+   "at": 1797654514,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
    "next_interval_min": null,
-   "quota_rem": 4976,
+   "quota_rem": 4919,
    "reason": "",
    "reset_at": 1797696540,
    "team_ver": "v106",
@@ -38326,10 +38395,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 0
   },
-  "elapsed_ms": 1812,
+  "elapsed_ms": 2198,
   "errors": 0,
   "total": 13
  },
@@ -38349,11 +38418,11 @@
    "clerk-pat|GET issues@muse-trpg": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797654425.067085,
-  "interval_start": 1797654423.6179874,
-  "last_remaining": 4940,
+  "interval_end": 1797654883.2271392,
+  "interval_start": 1797654881.5333576,
+  "last_remaining": 4909,
   "last_reset": 1797657312,
-  "last_used": 60,
+  "last_used": 91,
   "total": 13
  },
  "shadow": {
@@ -38362,7 +38431,23 @@
   "contracts": 0,
   "dependency_graph": {
    "edges": [],
-   "nodes": [],
+   "nodes": [
+    {
+     "ref": "#4548",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#4549",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#4550",
+     "state": "ready",
+     "type": "board"
+    }
+   ],
    "summary": {
     "edges": 0,
     "satisfied": 0,
@@ -38391,16 +38476,95 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "f2ca05d4d8918446a40341cced3d2ba925d24e99bf051dd4f57c6d7f2c0665e7",
- "shadow_state": {},
- "snapshot_id": "world@1797654422#b96e066e965e",
+ "shadow_hash": "91c5d821a074fbd2911e7fae10a44c8262a9a29af3d03cfd68ad98b7e348b029",
+ "shadow_state": {
+  "0cbc339e4e7f": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797654735.0,
+    "cycle": "",
+    "evidence": "[检] muse-ops#637「[工具重构二轮] 拆分与分派：依据外审设计与裁决拆子单、分析依赖、撒出后关单」无对应板行：请落行或关单，真行落下后本行文员自动销（ops#84 B，by940528-sudo/muse-ops#526 板行 3780）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "0cbc339e4e7f",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4549",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "217efa135c32": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797654684.0,
+    "cycle": "",
+    "evidence": "工具重构二轮拆分与分派",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "217efa135c32",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4548",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "9321e6772e49": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797654738.0,
+    "cycle": "",
+    "evidence": "[关单收尾] ops#627 已 closed 但名下仍有 1 行 open（#4548）「[派单][bai13] 新人接入」：请认领逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办重开单或落新单改指，不许留 open 行挂已关单（ops#537）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "9321e6772e49",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4550",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  }
+ },
+ "snapshot_id": "world@1797654880#935b5c2aefb4",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-18T19:39:06Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-18T19:59:35Z",
+  "by940528-sudo/muse-ops": "2026-12-19T04:31:24Z",
   "by940528-sudo/muse-pings": "2026-12-18T19:59:51Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
