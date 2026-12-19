@@ -276,7 +276,7 @@ class PatrolFingerprintTest(unittest.TestCase):
     def test_same_fp_suppressed_changed_redrops_with_diff(self):
         p1 = self.payload()
         h1 = patrol.findings_hash(p1)
-        act = patrol.apply_board(self.board, self.arch, True, h1, NOW,
+        act = patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), True, h1, NOW,
                                  inputs=patrol.findings_inputs(p1))
         self.assertEqual(act["action"], "added")
         # 人工核销 done 后同指纹不重落
@@ -285,14 +285,14 @@ class PatrolFingerprintTest(unittest.TestCase):
         with open(os.path.join(self.board, f"{rows[0]['id']}.tsv"),
                   "w", encoding="utf-8") as f:
             f.write(teamlib.dump_row(rows[0]))
-        act2 = patrol.apply_board(self.board, self.arch, True, h1,
+        act2 = patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), True, h1,
                                   NOW + 60,
                                   inputs=patrol.findings_inputs(p1))
         self.assertEqual(act2["action"], "suppressed_fp")
         # 指纹变化落新行并回明变化项
         p2 = self.payload(ref="ops#2")
         h2 = patrol.findings_hash(p2)
-        act3 = patrol.apply_board(self.board, self.arch, True, h2,
+        act3 = patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), True, h2,
                                   NOW + 120,
                                   inputs=patrol.findings_inputs(p2))
         self.assertEqual(act3["action"], "added")
@@ -308,7 +308,7 @@ class PatrolFingerprintTest(unittest.TestCase):
                            "entity_title": "久未更新单",
                            "entity_updated_at": NOW - 9000}],
              "disclosures": {}}
-        acts = patrol.apply_finding_rows(self.board, self.arch, p,
+        acts = patrol.apply_finding_rows(self.board, teamlib.load_board_dir(self.arch), p,
                                          NOW, "stale_entity")
         self.assertEqual([a["action"] for a in acts], ["added"])
         rows = teamlib.load_board_dir(self.board)
@@ -316,7 +316,7 @@ class PatrolFingerprintTest(unittest.TestCase):
         with open(os.path.join(self.board, f"{rows[0]['id']}.tsv"),
                   "w", encoding="utf-8") as f:
             f.write(teamlib.dump_row(rows[0]))
-        acts2 = patrol.apply_finding_rows(self.board, self.arch, p,
+        acts2 = patrol.apply_finding_rows(self.board, teamlib.load_board_dir(self.arch), p,
                                           NOW + 60, "stale_entity")
         self.assertEqual([a["action"] for a in acts2],
                          ["suppressed_fp"])
