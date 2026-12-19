@@ -1429,7 +1429,8 @@ def _script_root():
 def _derived_review_inbox_once(me, t):
     """派生义务收件箱/池呈现（by940528-sudo/muse-ops#297 评审链
     ＋#519 裁定 A 板行 3627 整类补齐）：world 快照新鲜直接用、
-    过期本地现算兜底（inbox.world_inbox_full 同一判读面）。
+    过期响亮报红且不产出义务清单（inbox.world_inbox_full 同一
+    判读面，不本地现算兜底）。
     呈现 kind/target 一律按 teamlib.OBLIGATION_ROUTES 单一登记
     表派生，不在此另写名单：work-issue/degraded-issue（及
     degraded-member）进池呈现，work-board 走板行呈现防双份，
@@ -1470,76 +1471,11 @@ def _derived_review_inbox_once(me, t):
             "freshness": fr, "snapshot_id": sid}
 
 
-def _derived_inbox_retry_subprocess(me, t):
-    """派生收件箱子进程重试（ops#524 候选 B）：新进程从克隆
-    现行文件启动（自带启动快照），读新代码重算派生收件箱，
-    JSON 回传。成功返回 dict，失败返回 None（调用方保留原
-    异常走 degraded，不冒充成功）。TEAM_DERIVED_RETRY=1 防
-    子进程再重试成环；快照标记清除使子进程对现行文件重新
-    快照，不沿用父进程的旧代码集。"""
-    entry = os.path.join(_script_root(), "team")
-    if not os.path.isfile(entry):
-        entry = os.path.join(CLONE, "team")
-    env = dict(os.environ)
-    env.pop(execsnap.SNAPSHOT_ENV, None)
-    env.pop(execsnap.ORIGIN_ENV, None)
-    env["TEAM_DERIVED_RETRY"] = "1"
-    try:
-        r = subprocess.run(
-            [sys.executable, entry, "_derived-inbox-json",
-             "--as", me, "--at", str(int(t))],
-            capture_output=True, text=True, timeout=300, env=env)
-    except Exception:
-        return None
-    if r.returncode != 0:
-        return None
-    for line in reversed(r.stdout.splitlines()):
-        line = line.strip()
-        if line.startswith("{"):
-            try:
-                got = json.loads(line)
-            except ValueError:
-                return None
-            if isinstance(got, dict) and "mine" in got \
-                    and "pool" in got:
-                got["pool_all_refs"] = set(
-                    got.get("pool_all_refs") or [])
-                return got
-            return None
-    return None
-
-
 def derived_review_inbox(me, t):
     """派生收件箱（呈现口径见 _derived_review_inbox_once）。
-    混载兜底（ops#524 候选 B）：AttributeError/ImportError
-    是新旧文件混载的签名（新件引用旧件尚无的函数），子进程
-    以现行文件重跑一次，成功用新结果不报 degraded；重试
-    亦失败或非混载异常原样上抛，调用方 degraded 回退不变。
-    启动快照（候选 A）已根治常态混载，本路覆盖快照关闭/
-    过渡期等残余形态。"""
-    def _mixload(degraded):
-        # 本地现算混载被 world_inbox_full 吞进 degraded 文案
-        # （「本地现算失败：module ... has no attribute ...」），
-        # 与直抛 AttributeError 同签名同处置。
-        return any("has no attribute" in str(d)
-                   or "No module named" in str(d)
-                   for d in degraded or [])
-    try:
-        got = _derived_review_inbox_once(me, t)
-    except (AttributeError, ImportError):
-        if flags.get("TEAM_DERIVED_RETRY") == "1":
-            raise
-        retried = _derived_inbox_retry_subprocess(me, t)
-        if retried is None:
-            raise
-        return retried
-    if _mixload(got.get("degraded")) \
-            and flags.get("TEAM_DERIVED_RETRY") != "1":
-        retried = _derived_inbox_retry_subprocess(me, t)
-        if retried is not None \
-                and not _mixload(retried.get("degraded")):
-            return retried
-    return got
+    无子进程重试兜底（终稿第 6 条）：
+    混载/异常响亮上抛，调用方 degraded 回退板行呈现。"""
+    return _derived_review_inbox_once(me, t)
 
 
 def merge_pool_presentation(board_obs, derived_pool,
@@ -1694,8 +1630,7 @@ def cmd_next(me):
                 + f"（快照标识 {_derived.get('snapshot_id') or '未知'}"
                 "，收件箱＋池认领）")
             for _d in _derived["degraded"]:
-                if "本地现算兜底" not in _d:
-                    _extra.append(f"  [派生收件箱 degraded] {_d}")
+                _extra.append(f"  [派生收件箱 degraded] {_d}")
             for _o in _derived["suspended"]:
                 _ref = (_o.get("target") or {}).get("ref") or ""
                 _tail = ("（不进审查建议，解冲突后恢复）"
@@ -2350,7 +2285,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
 
 def _second_review_obligation(me, ref, t):
     """同 ref 派生第二审义务（板行 3312 板行号 claim 路径用）：
-    world 快照/本地现算同一判读面（inbox.world_inbox_full，
+    world 快照判读面（inbox.world_inbox_full，过期报红不现算，
     与 claim <ref> 同源）。事实取不到返回 None——不凭缺失硬拒
     藏死行，确认约束只在义务事实在位时机械执行。"""
     try:
@@ -4997,7 +4932,6 @@ _COMMAND_FLAGS = {
     "gate": (("--blocked-by", "--unblocked-by", "--reason",
               "--not-before", "--not-before-approved"), ()),
     "correct-meta": (("--reason", "--unmirrored-waiver"), ()),
-    "_derived-inbox-json": (("--at",), ()),
 }
 _COMMAND_USAGE = { "next": "team next [--as <代号>]",
     "add": "team add <标题> [--owner pool|baiN] [--ref ops#N] "
@@ -5260,19 +5194,6 @@ def bai0():
             print(bad, file=sys.stderr)
             return 1
     try:
-        if cmd == "_derived-inbox-json":
-            # ops#524 子进程重试的机读入口：只算派生收件箱并
-            # JSON 输出，不写板不落戳。pool_all_refs 集合转
-            # 排序列表过 JSON，父进程还原为 set。
-            _at = now()
-            if "--at" in args:
-                _at = int(args[args.index("--at") + 1])
-            _got = _derived_review_inbox_once(me, _at)
-            _got = dict(_got)
-            _got["pool_all_refs"] = sorted(
-                _got.get("pool_all_refs") or [])
-            print(json.dumps(_got, ensure_ascii=False))
-            return 0
         if cmd == "handoff":
             rest, actions, tried, files, out_path = [], [], [], [], ""
             i = 1
