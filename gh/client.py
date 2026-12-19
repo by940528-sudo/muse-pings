@@ -124,12 +124,24 @@ class Client:
             lambda: _entity.entity_verdicts(self._api, ref))
 
     def pr_review(self, ref, board_rows=None):
-        return _entity.pr_review_facts(self._api, ref,
-                                       board_rows=board_rows)
+        return self.pr_review_detail(ref, board_rows=board_rows)[0]
+
+    def pr_review_detail(self, ref, board_rows=None):
+        """(PR 评审事实|None, 底层原因)：拒绝文案须带原因的
+        调用方（claim/merge）直调，fail-closed 口径不变
+        （by940528-sudo/muse-ops#683）。"""
+        return _entity.pr_review_facts_detail(
+            self._api, ref, board_rows=board_rows)
 
     def pr_readiness(self, ref, board_rows=None):
-        return _entity.pr_readiness_facts(self._api, ref,
-                                          board_rows=board_rows)
+        return self.pr_readiness_detail(
+            ref, board_rows=board_rows)[0]
+
+    def pr_readiness_detail(self, ref, board_rows=None):
+        """(PR 就绪事实|None, 底层原因)：ready 拒绝文案带
+        原因（by940528-sudo/muse-ops#683）。"""
+        return _entity.pr_readiness_facts_detail(
+            self._api, ref, board_rows=board_rows)
 
     def branch_pushed_at(self, branch, ref=""):
         return _entity.branch_pushed_at(self._api, branch, ref=ref)
@@ -151,8 +163,12 @@ class Client:
                     except Exception as e:
                         return None, f"{repo} open PR 现查失败（{e}）"
                     if status != 200 or not isinstance(data, list):
+                        msg = (data.get("message")
+                               if isinstance(data, dict) else "")
                         return None, (f"{repo} open PR 现查失败"
-                                      f"（status={status}）")
+                                      f"（status={status}"
+                                      + (f"：{msg}" if msg else "")
+                                      + "）")
                     for pr in data:
                         if isinstance(pr, dict):
                             prs.append({
@@ -184,8 +200,11 @@ class Client:
             return None, f"{repo}#{num} 单据现查失败（{e}）"
         if status != 200 or not isinstance(data, dict) \
                 or data.get("state") not in ("open", "closed"):
+            msg = (data.get("message")
+                   if isinstance(data, dict) else "")
             return None, (f"{repo}#{num} 单据现查失败"
-                          f"（status={status}）")
+                          f"（status={status}"
+                          + (f"：{msg}" if msg else "") + "）")
         return {"repo": repo, "number": num,
                 "state": data.get("state"),
                 "title": data.get("title") or "",

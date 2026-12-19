@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mech_gates — 两道机械门禁（by940528-sudo/muse-ops#643）。
+"""mech_gates — 三道机械门禁（出处见 rules.registry）。
 
 ① board schema lint：board/*.tsv 列数/枚举/文件名＝id，仓根散落
    *.tsv（行文件放错位置）一并报红。
@@ -8,21 +8,33 @@
    不比总数（EXP-0014）：名单外新超标红，名单内变长红，变短
    须同批把基线降到实测值（棘轮），已达标/已消失条目未删红；
    CI 另传 base 分支基线，抬高基线或新增条目红。
+③ 注释出处门：生产代码注释与 docstring 不再写单号/板行号
+   （出处写 rules.registry 的 since 字段，事故复盘写
+   docs/incidents/）；存量进灰名单
+   （gates/comment_baseline.json）只许缩不许增——条目身份＝
+   文件＋命中行内容哈希（不带行号防漂移，EXP-0014）：名单外
+   新增命中红，已清理未删基线红，CI 另传 base 基线、相对
+   它新增条目或抬高计数红。触碰灰名单行即须同批清掉出处，
+   改字保留出处等于新增条目。字符串字面量（用户可见文案、
+   模板）不在本门范围，只查注释与 docstring。
 
 统计口径：文件行数＝物理行数；函数行数＝def 行到末行（含空行、
 注释、嵌套函数体，嵌套函数另行单独计）。扫描范围：仓根 *.py、
 clerk/*.py、rules/*.py、reconciler/*.py、.github/scripts/*.py、gates/*.py 与 team（无扩展名
-入口）；clerk/tests 不在体量门范围（门禁对象是运行时代码），
-board-archive 不在 schema lint 范围（存量旧列数行，单据范围
+入口），注释出处门另加 gh/*.py；clerk/tests 不在门禁范围
+（门禁对象是运行时代码）；board-archive 不在 schema lint 范围（存量旧列数行，单据范围
 为 board/**）。
 检测放本工具与测试，生产代码不为此加判断。
 """
 import ast
 import glob
+import hashlib
+import io
 import json
 import os
 import re
 import sys
+import tokenize
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import schema  # noqa: E402  板行形状唯一正本：BOARD_HDR/ROW_KINDS/MEMBER_SHAPE
@@ -31,7 +43,9 @@ FUNC_LIMIT = 120
 FILE_LIMIT = 1000
 ROW_STATES = ("ready", "doing", "done")
 BASELINE_NAME = os.path.join("gates", "size_baseline.json")
-# 灰名单条目搬家/改名登记（ops#653）：函数身份随搬家延续，base
+COMMENT_BASELINE_NAME = os.path.join(
+    "gates", "comment_baseline.json")
+# 灰名单条目搬家/改名登记：函数身份随搬家延续，base
 # 比对时旧键翻译为新键，数值仍只许缩——搬家不算新超标、也不许
 # 借搬家抬高。新增搬家同批在此登记旧->新。
 BASELINE_RENAMES = {
@@ -219,6 +233,113 @@ def check_sizes(measured, baseline, base_baseline=None):
     return errs
 
 
+# ---------- ③ 注释出处门 ----------
+
+COMMENT_SCAN_GLOBS = SCAN_GLOBS + ("gh/*.py",)
+# 单号/板行号形态：ops 井号数字、仓名井号数字、裸井号数字、
+# 板行加数字。井号前须非词字符，防颜色码与锚点误伤。
+COMMENT_REF_RE = re.compile(
+    r"(?<![\w#])(?:ops#\d+|muse-ops#\d+|muse-pings#\d+|#\d+)"
+    r"|板行\s*\d+")
+
+
+def comment_ref_lines(src):
+    """源码 -> 含单号/板行号的注释与 docstring 行（归一空白）。"""
+    out = []
+    for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+        if tok.type == tokenize.COMMENT:
+            out.append(tok.string)
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, (ast.Module, ast.FunctionDef,
+                             ast.AsyncFunctionDef, ast.ClassDef)) \
+                and node.body and isinstance(node.body[0], ast.Expr) \
+                and isinstance(node.body[0].value, ast.Constant) \
+                and isinstance(node.body[0].value.value, str):
+            seg = ast.get_source_segment(src, node.body[0])
+            if seg:
+                out.extend(seg.splitlines())
+    return [" ".join(line.split()) for line in out
+            if COMMENT_REF_RE.search(line)]
+
+
+def measure_comment_refs(root):
+    """仓根 -> {相对路径: {命中行哈希: 计数}}，只含命中文件。"""
+    rels = set(SCAN_FILES)
+    for pat in COMMENT_SCAN_GLOBS:
+        for path in glob.glob(os.path.join(root, pat)):
+            rels.add(os.path.relpath(path, root))
+    out = {}
+    for rel in sorted(rels):
+        if not os.path.isfile(os.path.join(root, rel)):
+            continue
+        with open(os.path.join(root, rel), encoding="utf-8") as fh:
+            lines = comment_ref_lines(fh.read())
+        if not lines:
+            continue
+        counts = {}
+        for line in lines:
+            key = hashlib.sha1(line.encode("utf-8")).hexdigest()[:12]
+            counts[key] = counts.get(key, 0) + 1
+        out[rel] = counts
+    return out
+
+
+def check_comment_refs(measured, baseline, base_baseline=None):
+    """实测命中集 vs 灰名单基线 -> 错误列表，空＝通过。
+
+    基线集合比对、不比总数：名单外新增红，已清理未删基线红；
+    base_baseline 为 base 分支基线，相对它新增条目或抬高计数
+    红（防同批改基线放行新增出处）。"""
+    errs = []
+    for rel in sorted(set(measured) | set(baseline)):
+        cur, base = measured.get(rel, {}), baseline.get(rel, {})
+        for key in sorted(set(cur) | set(base)):
+            if key not in base:
+                errs.append(
+                    f"注释出处门 {rel}: 新增单号/板行号注释"
+                    f"（条目 {key}），出处写 rules.registry，"
+                    "不许进灰名单")
+            elif key not in cur:
+                errs.append(
+                    f"注释出处门 {rel}: 条目 {key} 已清理，"
+                    "须同批从灰名单删行")
+            elif cur[key] > base[key]:
+                errs.append(
+                    f"注释出处门 {rel}: 条目 {key} 计数变多 "
+                    f"{base[key]} -> {cur[key]}，只许缩")
+            elif cur[key] < base[key]:
+                errs.append(
+                    f"注释出处门 {rel}: 条目 {key} 已缩 "
+                    f"{base[key]} -> {cur[key]}，须同批把基线"
+                    "降到实测值（--write-baseline）")
+    if base_baseline is not None:
+        for rel in sorted(baseline):
+            old = base_baseline.get(rel, {})
+            for key in sorted(baseline[rel]):
+                if key not in old:
+                    errs.append(
+                        f"注释出处门 {rel}: 灰名单新增条目 {key} "
+                        "不许（存量基线只许变小）")
+                elif baseline[rel][key] > old[key]:
+                    errs.append(
+                        f"注释出处门 {rel}: 条目 {key} 基线被抬高 "
+                        f"{old[key]} -> {baseline[rel][key]}，不许")
+    return errs
+
+
+def dump_comment_baseline(data):
+    """灰名单 -> JSON 文本，一文件一行（diff 按文件看增减）。"""
+    lines = ["{"]
+    items = sorted(data.items())
+    for i, (rel, counts) in enumerate(items):
+        comma = "," if i < len(items) - 1 else ""
+        lines.append(" " + json.dumps(rel, ensure_ascii=False)
+                     + ": " + json.dumps(counts, sort_keys=True)
+                     + comma)
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 def load_baseline(path):
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
@@ -227,6 +348,7 @@ def load_baseline(path):
 def main(argv):
     root = "."
     base_baseline = None
+    base_comment_baseline = None
     write = False
     it = iter(argv)
     for arg in it:
@@ -234,6 +356,8 @@ def main(argv):
             root = next(it)
         elif arg == "--base-baseline":
             base_baseline = load_baseline(next(it))
+        elif arg == "--base-comment-baseline":
+            base_comment_baseline = load_baseline(next(it))
         elif arg == "--write-baseline":
             write = True
         else:
@@ -246,11 +370,20 @@ def main(argv):
                       indent=1, sort_keys=True)
             fh.write("\n")
         print(f"基线已写 {path}")
+        path = os.path.join(root, COMMENT_BASELINE_NAME)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(dump_comment_baseline(
+                measure_comment_refs(root)))
+        print(f"基线已写 {path}")
         return 0
     errs = lint_board(root)
     errs += check_sizes(measure_sizes(root),
                         load_baseline(os.path.join(root, BASELINE_NAME)),
                         base_baseline)
+    errs += check_comment_refs(
+        measure_comment_refs(root),
+        load_baseline(os.path.join(root, COMMENT_BASELINE_NAME)),
+        base_comment_baseline)
     for e in errs:
         print(e)
     print(f"mech_gates: {'红 ' + str(len(errs)) + ' 项' if errs else '绿'}")

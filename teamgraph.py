@@ -30,8 +30,8 @@ import statistics
 
 import boardactivity
 import teamlib
-from rules.policy import (  # noqa: E402 阈值单点（ops#661）
-    BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC, READY_UNCLAIMED_SEC)
+from rules.policy import (  # noqa: E402 阈值单点
+    BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC, PATROL_COOLDOWN_SEC, READY_UNCLAIMED_SEC)
 
 
 
@@ -534,7 +534,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
 # 不更新对象状态，无冷却则检查行一 done 下一巡查即叠新行；
 # done 后静默再满窗仍未消解则再报（新一段）。patrol 自动收尾
 # （meta.patrol_closed）不启动冷却。
-PATROL_COOLDOWN_SEC = teamlib.STALE_ENTITY_SEC
+# PATROL_COOLDOWN_SEC 定义在 rules.policy（阈值单点），上方导入。
 
 
 def _patrol_cooled(rows, src, now, basis_epoch=None):

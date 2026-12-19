@@ -33,6 +33,7 @@ LAYER = {
     "inbox": 2, "close": 2,  # rules/close.py 关单判据包（by940528-sudo/muse-ops#639）
     "lease": 2,  # rules/lease.py 租约判读单函数（ops#655）
     "reviewhold": 2,  # rules/reviewhold.py 挂起续审判据（板行 4767）
+    "registry": 2,  # rules/registry.py 规则注册表（纯数据，无依赖）
     "command": 2,  # rules/command.py 命令评论/CLI 共用 guard（ops#657）
     "teamgraph": 2, "policy": 2,  # rules/policy.py 阈值单点（ops#661）
     # 3 呈现层：只呈现不判读

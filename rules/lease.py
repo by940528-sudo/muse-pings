@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""租约判读单函数（by940528-sudo/muse-ops#655，工具重构二轮
-终稿第 16 条）。
+"""租约判读单函数（工具重构二轮终稿第 16 条；出处见
+rules.registry）。
 
 租约回收原三处执行入口——成员机 team.reap、文员租约过期判读、
 derive stale-lease 呈现——并成一处：判读只住本文件
@@ -8,7 +8,7 @@ lease_verdict，执行只住 reconciler.hygiene.reconcile_reap
 （Actions 扫描），derive 只呈现不执行、判读同调本函数。
 成员机不再跑回收。
 
-回收判据沿用既有单点口径（by940528-sudo/muse-ops#309）：
+回收判据沿用既有单点口径：
 有效租约 = max(lease_until, 分支头时刻 + 1 小时)；租约过期且
 分支无新推送双条件齐才 stale。行声明分支但分支事实取不到记
 unknown 不误判（沉默不可判定）；/hold 与派单标记保护期内不判

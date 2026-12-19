@@ -23,7 +23,8 @@ from schema import (  # noqa: E402  文本事实解析单点（ops#612 R4）
 )
 import bookkeep  # noqa: E402
 import gh  # noqa: E402
-from rules.policy import SLASH_SCAN_WINDOW_SEC, TRANSFER_TTL_SEC  # noqa: E402 阈值单点（ops#661）
+from rules.policy import (  # noqa: E402 阈值单点
+    SCAN_CYCLE_SEC, SLASH_SCAN_WINDOW_SEC, T1_SEC, TRANSFER_TTL_SEC)
 
 
 PREFIX = "[clerk]"
@@ -35,7 +36,7 @@ JST = teamlib.JST
 MECH_RE = re.compile(r"关闭条件\s*[:：]\s*机械|auto-close\s*:\s*yes", re.I)
 
 
-T1_SEC = teamlib.T1_SEC  # 戳新鲜判据（teamlib 常量，唯一正本）
+# T1_SEC 戳新鲜判据：定义在 rules.policy（阈值单点），上方导入。
 
 
 
@@ -333,7 +334,7 @@ def parse_ask_row(row):
             "src": row.get("src") or ""}
 
 
-SCAN_CYCLE_SEC = teamlib.SCAN_CYCLE_SEC  # 定时扫描周期；/ask 两轮无应答 = 已问行龄 >= 2 个周期
+# SCAN_CYCLE_SEC 定时扫描周期：定义在 rules.policy（阈值单点），上方导入；/ask 两轮无应答 = 已问行龄 >= 2 个周期。
 
 
 # 静默行判定单点 teamlib.is_silence_row（ops#611 R3）：kind=silence

@@ -88,9 +88,12 @@ def load_world(root=None, now=None, fetch=True,
     now = int(time.time()) if now is None else now
     if not isinstance(generated, (int, float)) \
             or now - generated > fresh_sec:
+        age = (now - generated) if isinstance(
+            generated, (int, float)) else "unknown"
         raise LocalFactsError(
             f"world 快照过期/缺失（generated_at={generated}，"
-            f"新鲜线 {fresh_sec}s），成员侧零 REST 读不回退，稍后重试")
+            f"年龄 {age}s，新鲜线 {fresh_sec}s），成员侧零 REST "
+            "读不回退，稍后重试")
     _CACHE[root] = doc
     return doc
 
@@ -129,10 +132,19 @@ class LocalFacts:
 
     def __init__(self, doc=None, root=None, now=None):
         self.doc = doc if doc is not None else load_world(root, now=now)
+        self.generated_at = self.doc.get("generated_at")
         facts = self.doc.get("facts") or {}
         self.issues = facts.get("issues") or []
         self.prs = facts.get("prs") or []
         self.branches = facts.get("branches") or []
+
+    def _missing(self, repo, num):
+        """实体不在 world facts 的 404（ops#683）：message 带
+        generated_at 与缺失 ref，与「实体存在但非 PR」的普通
+        Not Found 可区分，gh.entity 据此 fail-closed 带原因。"""
+        return 404, {"message":
+                     f"{repo}#{num} 不在 world facts"
+                     f"（generated_at={self.generated_at}）"}
 
     # -- 实体查找 --
     def _issue(self, repo, num):
@@ -226,7 +238,7 @@ class LocalFacts:
             num = int(m.group(1))
             it, pr = self._issue(repo, num), self._pr(repo, num)
             if it is None and pr is None:
-                return 404, {"message": "Not Found"}
+                return self._missing(repo, num)
             if it is None:
                 it = {"repo": repo, "number": num,
                       "state": pr.get("state"),
@@ -242,9 +254,14 @@ class LocalFacts:
             return self._comments(repo, int(m.group(1)), q)
         m = re.fullmatch(r"pulls/(\d+)", p)
         if m:
-            pr = self._pr(repo, int(m.group(1)))
+            num = int(m.group(1))
+            pr = self._pr(repo, num)
             if pr is None:
-                return 404, {"message": "Not Found"}
+                # issue 在册而 pr 不在＝已证普通 issue（非 PR）；
+                # 两面皆无＝事实缺失，带标记让上层 fail-closed。
+                if self._issue(repo, num) is not None:
+                    return 404, {"message": "Not Found"}
+                return self._missing(repo, num)
             return 200, self._pull_item(pr)
         m = re.fullmatch(r"pulls/(\d+)/files", p)
         if m:
