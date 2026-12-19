@@ -23,9 +23,10 @@ TEAM_AUTH 环境变量猜——进程环境里 TEAM_AUTH 可能是文员凭据�
 看全）：issue/pr/comments/comment/push 各一条命令，stdout 纯
 JSON（comment 纯链接），HTTP 状态只出 stderr，失败非零退出
 stdout 为空；comment 首行 [baiN] 署名必填、提及形态默认拒
-（防误派生）；push 本地文件 blob 上传后复用 ghclient
+（防误派生）；push 整树批量单一路径（ops#672）：文本内联
+一棵树、只有二进制/大文件逐 blob 且单次限量，复用 ghclient
 batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
-双亲与大文件。整仓读 repo-read、逐文件绊线不变。
+双亲；逐 blob 计数在结果与 stderr 显式标注。整仓读 repo-read、逐文件绊线不变。
 
 底层 CLI 形态（兜底，同一 argv 只认一种契约，冲突形态显式 opt-in）：
   gh.py api-get /path            信封 {"status":…,"body":…}
@@ -564,17 +565,49 @@ def cmd_comment(repo, num, text, allow_mentions=False):
     return d.get("html_url") or ""
 
 
+# 整树写压降（by940528-sudo/muse-ops#672）：文本文件内容直接
+# 内联进一棵树（POST git/trees 一次），不再逐文件 POST git/blobs
+# ——逐 blob 是内容创建突发（2026-12-19 二次限流）的主源。逐
+# blob 只留给内联不了的少数文件：二进制（非 UTF-8/含 NUL）或
+# 超内联阈值的大文件；单次 push 的 blob 上传数超上限在任何
+# REST 调用前整批拒绝（零调用），指路 git 协议直推（规范改码
+# 写仓口径第一档）或拆小。计数在结果字段与 CLI stderr 显式
+# 标注，突发当场可见。
+_PUSH_INLINE_MAX_BYTES = 100_000
+_PUSH_MAX_BLOB_UPLOADS = 10
+
+
+def _push_entry(path, data, mode):
+    """本地字节 -> (batch_commit 条目 | 待上传标记, 是否逐 blob)。
+    文本且不超阈值内联 content；其余回 ("blob", data, mode)。"""
+    if len(data) <= _PUSH_INLINE_MAX_BYTES and b"\x00" not in data:
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            pass
+        else:
+            entry = {"content": text}
+            if mode:
+                entry["mode"] = mode
+            return entry, False
+    return ("blob", data, mode), True
+
+
 def cmd_push(repo, branch, message, files, base_branch=None,
              parents=(), expect_shas=None):
-    """推分支一条命令：本地文件逐个上传 blob（base64，大文件
-    不撞 argv）→ ghclient.batch_commit 建 tree/commit/ref
-    （单一实现，mode 保留与 expect_shas 核对同口径）→ 读回
-    ref 核 sha 一致。files: {仓内路径: 本地路径 | None(删) |
+    """推分支一条命令：全部文件一棵树一次提交（整树批量单一
+    路径，by940528-sudo/muse-ops#672）——文本内联进 tree，
+    只有二进制/大文件逐个上传 blob 且单次不超
+    _PUSH_MAX_BLOB_UPLOADS 个（超限零 REST 整批拒绝）→
+    ghclient.batch_commit 建 tree/commit/ref（单一实现，mode
+    保留与 expect_shas 核对同口径）→ 读回 ref 核 sha 一致。
+    files: {仓内路径: 本地路径 | None(删) |
     {"file": 本地路径, "mode": …}}。parents 为额外父 sha
-    （双亲 merge）。返回 batch 结果加 readback 字段。"""
+    （双亲 merge）。返回 batch 结果加 repo/readback 与计数
+    字段 inline_files/blob_uploads（逐文件写计数显式标注）。"""
     import ghclient
     repo = _repo_full(repo)
-    spec = {}
+    spec, pending_blob = {}, {}
     for path, value in sorted(files.items()):
         if value is None:
             spec[path] = None
@@ -582,10 +615,24 @@ def cmd_push(repo, branch, message, files, base_branch=None,
         local, mode = (value["file"], value.get("mode")) \
             if isinstance(value, dict) else (value, None)
         with open(local, "rb") as f:
-            blob = _must(f"上传 blob {path}", _api(
-                "POST", repo, "git/blobs",
-                {"content": _base64.b64encode(f.read()).decode(),
-                 "encoding": "base64"}))
+            data = f.read()
+        entry, needs_blob = _push_entry(path, data, mode)
+        if needs_blob:
+            pending_blob[path] = entry
+        else:
+            spec[path] = entry
+    if len(pending_blob) > _PUSH_MAX_BLOB_UPLOADS:
+        raise GhCliError(
+            f"逐 blob 上传 {len(pending_blob)} 个文件超上限 "
+            f"{_PUSH_MAX_BLOB_UPLOADS}（二进制/大文件逐个 POST "
+            "git/blobs 计内容创建，整树推送不许走此路）：本次"
+            "零 REST 未发送。改走 git 协议直推工作分支，或把"
+            "二进制/大文件拆到上限内分批推。")
+    for path, (_tag, data, mode) in sorted(pending_blob.items()):
+        blob = _must(f"上传 blob {path}", _api(
+            "POST", repo, "git/blobs",
+            {"content": _base64.b64encode(data).decode(),
+             "encoding": "base64"}))
         entry = {"blob_sha": blob["sha"]}
         if mode:
             entry["mode"] = mode
@@ -600,7 +647,11 @@ def cmd_push(repo, branch, message, files, base_branch=None,
         raise GhCliError(
             f"推分支读回不一致：ref {readback} != commit "
             f"{result['commit']}")
-    result = dict(result, repo=repo, readback=readback)
+    inline_files = sum(1 for v in spec.values()
+                       if isinstance(v, dict) and "content" in v)
+    result = dict(result, repo=repo, readback=readback,
+                  inline_files=inline_files,
+                  blob_uploads=len(pending_blob))
     return result
 
 
@@ -613,7 +664,8 @@ _ONELINE_USAGE = """usage: gh.py <一行命令>（日常正路，stdout 纯 JSON
   gh.py push <repo> <branch> --base <branch> --message <文本>
         --file <仓内路径>=<本地路径> [--file …] [--delete <仓内路径>]
         [--mode <仓内路径>=100755] [--parent <sha>] [--expect <路径>=<sha|none>]
-                                         推分支：blob→tree→commit→ref 并读回核 sha
+                                         推分支：整树一棵树一次提交（文本内联，
+                                         二进制/大文件才逐 blob 且限量）并读回核 sha
   gh.py repo-read <repo> [branch]        整仓读到本地缓存树
 底层兜底：gh.py [--raw] GET|POST|PUT|PATCH|DELETE /path [--data-file f]
 repo 可短名（补 by940528-sudo）或 owner/name。"""
@@ -700,6 +752,10 @@ def _oneline_main(args):
             out = cmd_push(repo, branch, message, files,
                            base_branch=base, parents=parents,
                            expect_shas=expect or None)
+            print(f"push 计数：内联 {out['inline_files']} 文件、"
+                  f"逐 blob 上传 {out['blob_uploads']} 个"
+                  "（POST git/blobs 计内容创建）",
+                  file=sys.stderr)
         else:
             print(_ONELINE_USAGE, file=sys.stderr)
             return 2
