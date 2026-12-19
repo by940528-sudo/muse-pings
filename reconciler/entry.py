@@ -5,7 +5,7 @@
 对账；命令评论是唯一事件形输入。normalize_event 归一化、reconcile
 按类分发到 reconciler 各类（review/close/hygiene/commands/misc），
 判据单点在 rules，审查义务只由 derive 派生，落行去重在 apply 侧。
-双腿触发（事件+轮询兜底）形态不变，见 .github/workflows/clerk.yml。
+双腿触发（事件+轮询兜底）形态不变，见 .github/workflows/reconcile.yml。
 
 用法：python3 -m reconciler --event-name pull_request \
     --event-file "$GITHUB_EVENT_PATH" --board-dir board
