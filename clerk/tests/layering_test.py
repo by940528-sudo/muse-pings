@@ -34,6 +34,7 @@ LAYER = {
     "inbox": 2, "close": 2,  # rules/close.py 关单判据包（ops#639）
     "lease": 2,  # rules/lease.py 租约判读单函数（ops#655）
     "reviewhold": 2,  # rules/reviewhold.py 挂起续审判据（板行 4767）
+    "registry": 2,  # rules/registry.py 规则注册表（纯数据，无依赖）
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3,

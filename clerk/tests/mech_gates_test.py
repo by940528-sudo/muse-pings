@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""机械门禁行为断言（by940528-sudo/muse-ops#643）：board schema
-lint 三种坏文件报红、合规通过；体量灰名单变长红/变短过/名单外
-新超标红。断言钉行为（EXP-0011），基线集合比对（EXP-0014）。"""
+"""机械门禁行为断言：board schema lint 三种坏文件报红、合规
+通过；体量灰名单变长红/变短过/名单外新超标红；注释出处门
+新增单号注释红、灰名单只缩不增。断言钉行为（EXP-0011），
+基线集合比对（EXP-0014）。"""
+import hashlib
 import os
 import sys
 import unittest
@@ -109,6 +111,46 @@ class SizeGateTest(unittest.TestCase):
             os.path.join(ROOT, gates.BASELINE_NAME))
         self.assertEqual(
             gates.check_sizes(gates.measure_sizes(ROOT), baseline), [])
+
+
+class CommentRefGateTest(unittest.TestCase):
+    def test_new_ref_comment_red(self):
+        # 夹具：新增注释单号/板行号使 lint 报红（终稿第 30 条）
+        measured = {"a.py": {}}
+        for line in gates.comment_ref_lines("# 见 ops#999 裁定\nX = 1\n"):
+            key = hashlib.sha1(line.encode()).hexdigest()[:12]
+            measured["a.py"][key] = 1
+        errs = gates.check_comment_refs(measured, {})
+        self.assertTrue(any("新增单号" in e for e in errs), errs)
+        self.assertTrue(gates.comment_ref_lines(
+            '"""板行 999 裁定。"""\nX = 1\n'))
+        # 字符串字面量（用户可见文案）不在门内
+        self.assertEqual(gates.comment_ref_lines('X = "ops#999"\n'), [])
+        self.assertEqual(
+            gates.comment_ref_lines("# 无出处注释\nX = 1\n"), [])
+
+    def test_graylist_only_shrinks(self):
+        base = {"a.py": {"k1": 2, "k2": 1}}
+        self.assertEqual(gates.check_comment_refs(base, base), [])
+        shrunk = {"a.py": {"k1": 1}}
+        self.assertEqual(
+            gates.check_comment_refs(shrunk, shrunk, base), [])
+        # 已清理未删基线：棘轮红
+        self.assertTrue(gates.check_comment_refs(shrunk, base))
+        # 相对 base 新增条目/抬高计数红（同批改基线放行不成立）
+        grown = {"a.py": {"k1": 2, "k2": 1, "k3": 1}}
+        errs = gates.check_comment_refs(grown, grown, base)
+        self.assertTrue(any("新增条目" in e for e in errs), errs)
+        raised = {"a.py": {"k1": 3, "k2": 1}}
+        errs = gates.check_comment_refs(raised, raised, base)
+        self.assertTrue(any("基线被抬高" in e for e in errs), errs)
+
+    def test_current_tree_green(self):
+        baseline = gates.load_baseline(
+            os.path.join(ROOT, gates.COMMENT_BASELINE_NAME))
+        self.assertEqual(
+            gates.check_comment_refs(
+                gates.measure_comment_refs(ROOT), baseline), [])
 
 
 if __name__ == "__main__":
