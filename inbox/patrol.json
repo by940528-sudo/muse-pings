@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797718827,
- "generated_jst": "2026-12-20 07:20",
+ "generated_at": 1797720923,
+ "generated_jst": "2026-12-20 07:55",
  "wake": true,
  "reasons": [
-  "卡住 1 项（progress_stalled×1）"
+  "卡住 2 项（progress_stalled×2）"
  ],
- "hash": "36df7e3a8cc24db9",
- "count": 1,
+ "hash": "ab08b860d3f03a31",
+ "count": 2,
  "findings": [
   {
    "category": "progress_stalled",
@@ -22,6 +22,20 @@
    "progress_stage": "等前置收口-ops692链尾5254与PR307返工5267未终结保持门控",
    "progress_done": 4,
    "progress_total": 5
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5258,
+   "owner": "bai11",
+   "ref": "ops#692",
+   "waiting_on": "#5258（owner bai11）进度停滞：最后进度 1797718825（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 2，指针 /home/hatch/workspace/team-next/progress/5258.json",
+   "since": 1797718825,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5258.json",
+   "progress_at": 1797718825,
+   "progress_stage": "awaiting-main-agent-apply-v2",
+   "progress_done": 2,
+   "progress_total": null
   }
  ],
  "expected_waiting": [],
@@ -30,14 +44,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 22.2
+  "elapsed_sec": 18.5
  },
  "error": null,
  "rest": {
-  "delta": 6,
-  "used_before": 152,
-  "used_after": 158,
-  "remaining_after": 4842,
+  "delta": 1,
+  "used_before": 340,
+  "used_after": 341,
+  "remaining_after": 4659,
   "reset": 1797721748
  },
  "whole_skip": {
