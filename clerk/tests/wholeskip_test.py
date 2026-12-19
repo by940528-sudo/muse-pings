@@ -20,8 +20,8 @@ import wholeskip  # noqa: E402
 NOW = 1797288000
 
 
-def stamps(gaps_min, interval=15, end=NOW):
-    """按间隔分钟列表构造戳序列（末戳=end，档位恒 interval）。"""
+def stamps(gaps_min, end=NOW):
+    """按间隔分钟列表构造戳序列（末戳=end；档位按身份常量）。"""
     epochs = [end]
     for g in reversed(gaps_min):
         epochs.append(epochs[-1] - int(g * 60))
@@ -30,8 +30,7 @@ def stamps(gaps_min, interval=15, end=NOW):
     for i, e in enumerate(epochs):
         out.append({"epoch": e,
                     "round_gap": (int(gaps_min[i - 1] * 60)
-                                  if i else None),
-                    "next_interval_min": interval})
+                                  if i else None)})
     return out
 
 
@@ -102,13 +101,12 @@ class DetectTest(unittest.TestCase):
             wholeskip.detect({"bai7": stamps([45, 15, 45])}, NOW),
             {})
 
-    def test_new_stamps_without_field_use_identity(self):
-        # 新戳无 next_interval_min：bai7 按恒 15 检整跳，
-        # bai0 按恒 45（90min=2 倍）
-        seq7 = stamps([45, 45, 45], interval=None)
+    def test_stamps_use_identity_interval(self):
+        # 间隔按身份常量：bai7 恒 15 检整跳，bai0 恒 45（90min=2 倍）
+        seq7 = stamps([45, 45, 45])
         self.assertEqual(len(wholeskip.detect(
             {"bai7": seq7}, NOW)["bai7"]), 3)
-        seq0 = stamps([90, 90, 90], interval=None)
+        seq0 = stamps([90, 90, 90])
         self.assertEqual(len(wholeskip.detect(
             {"bai0": seq0}, NOW)["bai0"]), 3)
 
@@ -120,7 +118,7 @@ class DetectTest(unittest.TestCase):
     def test_window_and_headline_bounds(self):
         # 整跳但间隔 >2h 归停跳、不计头条、不检出
         det = wholeskip.detect(
-            {"bai8": stamps([150, 150, 150], interval=15)}, NOW)
+            {"bai8": stamps([150, 150, 150])}, NOW)
         self.assertEqual(det, {})
         # 24h 窗外整跳不计：三次整跳都在窗外
         old = stamps([45, 45, 45], end=NOW - 25 * 3600)
@@ -137,7 +135,7 @@ class ApplyRowsTest(unittest.TestCase):
         os.makedirs(self.arch)
         self.det = wholeskip.detect(
             {"bai7": stamps([45, 45, 45]),
-             "bai0": stamps([90, 90, 90], interval=45)}, NOW)
+             "bai0": stamps([90, 90, 90])}, NOW)
 
     def rows(self):
         return teamlib.load_board_dir(self.board)

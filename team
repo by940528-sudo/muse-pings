@@ -15,11 +15,9 @@ derive/inbox 等下层单点，by940528-sudo/muse-ops#614）。
 user.name（bai+数字形状才认，显式优先）；克隆：TEAM_CLONE
 缺省取脚本所在克隆。版本沿革在 git 历史，不进 help 与文件头。
 """
-import calendar
 import hashlib
 import json
 import os
-import random
 import secrets
 import re
 import socket
@@ -70,7 +68,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v114"  # v114＝同步顺延：main v113（ops#651 成员机零 REST 读 localfacts）与本件 v113（ops#649 gh 单点）撞号合流，team 读面改 localfacts 注入 gh.Client；沿革在 git 历史
+TEAM_VER = "v115"  # v115＝cmd_stuck 局部字典 gh 改名 gh_facts（遮蔽模块 gh 致 stuck --json UnboundLocalError、巡查解析失败，板行 5018）；v114＝同步顺延：main v113（ops#651 成员机零 REST 读 localfacts）与本件 v113（ops#649 gh 单点）撞号合流，team 读面改 localfacts 注入 gh.Client；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -231,16 +229,6 @@ def git(*args, check=True):
     return r
 
 
-def ensure_clone():
-    if not os.path.isdir(os.path.join(CLONE, ".git")):
-        os.makedirs(os.path.dirname(CLONE), exist_ok=True)
-        r = subprocess.run(["git", "clone", "-q", f"https://github.com/{REPO}.git", CLONE],
-                           capture_output=True, text=True, timeout=180,
-                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
-        if r.returncode != 0:
-            raise RuntimeError(f"clone failed: {r.stderr.strip()[:300]}")
-
-
 def stamp_epoch_meta(text):
     """戳文件 → (epoch, raw dict) 呈现形状；解析正本 teamlib.parse_stamp。"""
     st = teamlib.parse_stamp(text)
@@ -270,7 +258,6 @@ def read_state():
              f"mode={_t['mode']} bad={len(LAST_BAD_FILES)}")
     return (state["rows"], state["stamps"], state["shas"],
             state["stamp_meta"])
-
 
 
 # ---------- 写通道：store 单点（终稿第 8 条，ops#647） ----------
@@ -1377,7 +1364,7 @@ def _script_root():
     return flags.get("TEAM_EXEC_ORIGIN") or os.path.dirname(os.path.abspath(__file__))
 
 
-def _derived_review_inbox_once(me, t):
+def derived_review_inbox(me, t):
     """派生义务收件箱/池呈现（by940528-sudo/muse-ops#297 评审链
     ＋#519 裁定 A 板行 3627 整类补齐）：world 快照新鲜直接用、
     过期响亮报红且不产出义务清单（inbox.world_inbox_full 同一
@@ -1420,13 +1407,6 @@ def _derived_review_inbox_once(me, t):
             "pool_all_refs": pool_all_refs,
             "source": r["source"], "degraded": r["degraded"],
             "freshness": fr, "snapshot_id": sid}
-
-
-def derived_review_inbox(me, t):
-    """派生收件箱（呈现口径见 _derived_review_inbox_once）。
-    无子进程重试兜底（终稿第 6 条）：
-    混载/异常响亮上抛，调用方 degraded 回退板行呈现。"""
-    return _derived_review_inbox_once(me, t)
 
 
 def merge_pool_presentation(board_obs, derived_pool,
@@ -2010,12 +1990,10 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
             f"add refused: --excluded 含非法代号 {bad_ex}"
             "（须 bai+数字），未落行")
     if kind and kind not in teamlib.ROW_KINDS:
-        raise BusinessError(
-            f"add refused: kind 非法：{kind!r}"
-            f"（须为 {'/'.join(teamlib.ROW_KINDS)}），未落行")
-    # 审查行 ref 与标题 PR 号一致性守卫（板行 3611）：不一致落行前
-    # 硬拒明示两处号码，判据走 teamlib.review_ref_title_mismatch
-    # 唯一正本；kind 空但标题呈审查行形态同受守卫。
+        raise BusinessError(f"add refused: kind 非法：{kind!r}（须为 {'/'.join(teamlib.ROW_KINDS)}），未落行")
+    if (ref or "").strip() and teamlib.parse_ref(ref) is None:  # 板行 4908 裁定二：非空 ref 认不出硬拒、垃圾不进板；认得出者下方存归一值，空 ref 仍许
+        raise BusinessError(f"add refused: --ref {ref!r} 认不出（须仓短名#号形态，如 ops#286；完整 URL/仓全名/全称可认并归一落行），未落行")
+    # 审查行 ref 与标题 PR 号一致性守卫（板行 3611）：不一致落行前硬拒明示两处号码，判据走 teamlib.review_ref_title_mismatch 唯一正本；kind 空但标题呈审查行形态同受守卫。
     _rr_err = teamlib.review_ref_title_mismatch(kind, ref, title)
     if _rr_err:
         raise BusinessError(f"add refused: {_rr_err}，未落行")
@@ -4115,16 +4093,16 @@ def cmd_ready(me, ref, as_json=False):
         print(f"{ref} PR 事实现查失败（归档板行读取失败：{e}），"
               "不报就绪结论；稍后重试")
         return 1
-    facts = _GH.pr_readiness(ref, board_rows=id_rows)
-    if facts is None:
+    pr_facts = _GH.pr_readiness(ref, board_rows=id_rows)
+    if pr_facts is None:
         print(f"{ref} PR 事实现查失败（读不到，不报就绪结论）；"
               "稍后重试或先查配额 team quota --live")
         return 1
-    if facts.get("not_pr"):
+    if pr_facts.get("not_pr"):
         print(f"{ref} 不是 PR（pulls 404），就绪判据只判 PR")
         return 1
-    chain = derive_mod.verdict_chain(facts)
-    res = teamquery.ready_result(ref, facts, chain, now())
+    chain = derive_mod.verdict_chain(pr_facts)
+    res = teamquery.ready_result(ref, pr_facts, chain, now())
     if as_json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
@@ -4254,7 +4232,7 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
                 text = f.read()
         except FileNotFoundError:
             text = None
-        if text == expected:
+        if text == expected and connector_gh._assert_shim_importable(source):
             if os.path.exists(marker):
                 os.remove(marker)
             return "PASS", f"本机连接器 gh.py 已接共享打点（{path}）"
@@ -4619,8 +4597,6 @@ def _accept_report(me, checks):
     return accept_exit(checks)
 
 
-
-
 def cmd_show(me, tid, as_json=False, with_chain=False):
     """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不回收），
     历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
@@ -4845,23 +4821,23 @@ def cmd_stuck(me, as_json=False, strict=False):
     # gh_unknown 披露按同一清单计数；预算门控与 unknown_segments
     # 叠加其上（板行 3832 首审必改 1，不收窄查询面）。
     refs = teamlib.stuck_gh_query_refs(snap["rows"])
-    gh, gh_errors = {}, {}
+    gh_facts, gh_errors = {}, {}
     for ref in refs:
         if remaining() <= 0:
-            gh[ref] = None
+            gh_facts[ref] = None
             gh_errors[ref] = "budget-exceeded: 时延预算耗尽，该 ref 未读（unknown）"
             unknown.append(f"ref:{ref}")
             continue
         progress(f"ref 状态：{ref}")
         timed_out["hit"] = False
-        gh[ref], gh_errors[ref] = gh.Client(api).entity_detail(ref)
-        if gh[ref] is None and (timed_out["hit"]
+        gh_facts[ref], gh_errors[ref] = gh.Client(api).entity_detail(ref)
+        if gh_facts[ref] is None and (timed_out["hit"]
                                 or remaining() <= 0):
             # 在途超时（含第二请求 pulls 超时，ref_status 返回
             # None 不冒充 merged 已读，首审必改 3）统一标
             # unknown 并计数（gh_unknown_refs 同源计数）。
             unknown.append(f"ref:{ref}")
-    res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo, gh_by_ref=gh,
+    res = teamquery.stuck_result(snap, t, ages=ages, xrepo=xrepo, gh_by_ref=gh_facts,
         unknown_segments=unknown, budget_sec=budget, gh_errors=gh_errors,
         elapsed_sec=_time.monotonic() - start)
     progress(f"完成（unknown 段 {len(unknown)}）")
@@ -5329,6 +5305,17 @@ def _run_correct_meta(ctx):
         unmirrored_waiver=vals["--unmirrored-waiver"])
 
 
+def _run_command(ctx):
+    # 命令评论九命令 CLI 入口（ops#657）：共用 guard/apply，见 cli_command。
+    me, args = ctx.me, ctx.args
+    vals = {"--ref": "", "--idem": "", "--target": "", "--request": "", "--default": "",
+            "--deadline-sec": "", "--object": "", "--action": "", "--who": "",
+            "--reason": "", "--pr-head": ""}
+    from reconciler.commands import cli_command
+    return cli_command(me, args, vals, "--pr" in args, read_state,
+                       STORE, ARCHIVED_IDS, now())
+
+
 def _run_done(ctx):
     me, args = ctx.me, ctx.args
     rest = [a for a in args[1:] if not a.startswith("--")]
@@ -5435,6 +5422,9 @@ COMMANDS = cli.Registry([
         example='team correct-meta 4245 origin ops#591 --reason <帖子链接>',
         value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
         mutator=_run_correct_meta, positional='row+key+value'),
+    cli.Command('command', usage='team command <ask|blocked|hold|ready|close|done|handoff|verdict|round> --ref <仓#号> [--idem <键>] [--pr] [参数...]',
+        example="team command hold --ref ops#657 --idem c1 '等上游'", mutator=_run_command, positional='',
+        value_flags=('--ref', '--idem', '--target', '--request', '--default', '--deadline-sec', '--object', '--action', '--who', '--reason', '--pr-head'), bool_flags=('--pr',)),
 ])
 
 def default_identity():
@@ -5458,6 +5448,24 @@ def _usage_env(kind):  # 用量上报 env 入口（flags 登记 ops#645）
             "quota_rem": flags.get("TEAM_QUOTA_REM"), "reset_at": flags.get("TEAM_RESET_AT")}[kind]
 
 
+def _apply_report(globals_):
+    """用量上报全局 flag/env 入 REPORT 并校验；非法打印并返回 True。"""
+    for flag, kind in (("--used-pct", "used_pct"),
+                       ("--quota-rem", "quota_rem"),
+                       ("--reset-at", "reset_at")):
+        if kind in globals_:
+            REPORT[kind] = globals_[kind].strip()
+        elif _usage_env(kind):
+            REPORT[kind] = _usage_env(kind).strip()
+        if not _valid_report(kind, REPORT[kind]):
+            want = ("YYYY-MM-DD HH:MM JST 或 unknown"
+                    if kind == "reset_at" else "整数或 unknown")
+            print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为{want}）",
+                  file=sys.stderr)
+            return True
+    return False
+
+
 def bai0():
     _rc, args, _globals = COMMANDS.cli_guard(sys.argv[1:])
     if _rc is not None:
@@ -5465,18 +5473,8 @@ def bai0():
     # 身份：--as > TEAM_USER > 本机 git 身份配置（ops#591）。
     me = (_globals.get("as") or os.environ.get("TEAM_USER", "")
           or default_identity())
-    for flag, kind in (("--used-pct", "used_pct"), ("--quota-rem", "quota_rem"),
-                       ("--reset-at", "reset_at")):
-        if kind in _globals:
-            REPORT[kind] = _globals[kind].strip()
-        elif _usage_env(kind):
-            REPORT[kind] = _usage_env(kind).strip()
-        if not _valid_report(kind, REPORT[kind]):
-            want = ("YYYY-MM-DD HH:MM JST 或 unknown" if kind == "reset_at"
-                    else "整数或 unknown")
-            print(f"error: {flag} 值非法：{REPORT[kind]!r}（须为{want}）",
-                  file=sys.stderr)
-            return 2
+    if _apply_report(_globals):
+        return 2
     if not args:
         print("error: 缺子命令（正解：team next 取活、team --help "
               "看用法）", file=sys.stderr)

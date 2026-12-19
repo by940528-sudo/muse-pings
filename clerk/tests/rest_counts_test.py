@@ -439,5 +439,85 @@ class BatchPublishTest(unittest.TestCase):
         self.assertEqual(cm.exception.status, 403)
         self.assertEqual(len(calls), 1)
 
+
+class PoolReadingsTest(unittest.TestCase):
+    """ops#679：读数按凭据池/resource 分开，窗内包络单调。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {
+            "TEAM_REST_COUNT_FILE": os.path.join(self.tmp.name, "c.json")})
+        self.env.start()
+        os.environ.pop("TEAM_AUTH", None)
+        transport._reset_counts_for_test()
+        self.reset = int(time.time()) + 3600
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+        transport._reset_counts_for_test()
+
+    def _h(self, used, resource="core", reset=None):
+        h = headers(used, 5000 - used, reset or self.reset)
+        h["x-ratelimit-resource"] = resource
+        h["x-ratelimit-limit"] = "5000"
+        return h
+
+    def test_readings_split_by_pool_and_resource(self):
+        transport.record_response(
+            "GET", f"{API}/repos/o/r/issues/1", self._h(1000),
+            auth_label="clerk-pat")
+        transport.record_response(
+            "PUT", f"{API}/repos/o/r/contents/x", self._h(55),
+            auth_label="actions-token")
+        transport.record_response(
+            "GET", f"{API}/search/code", self._h(3, "search"),
+            auth_label="clerk-pat")
+        transport.record_response(
+            "POST", f"{API}/graphql", self._h(200, "graphql"),
+            auth_label="clerk-pat")
+        snap = transport.snapshot_counts()
+        by_key = {(r["pool"], r["resource"]): r["used"]
+                  for r in snap["readings"]}
+        self.assertEqual(by_key, {("clerk-pat", "core"): 1000,
+                                  ("actions-token", "core"): 55,
+                                  ("clerk-pat", "search"): 3,
+                                  ("clerk-pat", "graphql"): 200})
+        for r in snap["readings"]:
+            self.assertEqual(r["reset"], self.reset)
+            self.assertIn("at", r)
+        # search/graphql 不覆盖 core 旧字段
+        self.assertEqual(snap["last_used"], 55)  # 最近 core 响应
+
+    def test_same_window_low_reading_suppressed(self):
+        transport.record_response(
+            "GET", f"{API}/repos/o/r/issues/1", self._h(1433),
+            auth_label="clerk-pat")
+        transport.record_response(
+            "GET", f"{API}/repos/o/r/issues/2", self._h(727),
+            auth_label="clerk-pat")
+        snap = transport.snapshot_counts()
+        (r,) = snap["readings"]
+        self.assertEqual(r["used"], 1433)
+        self.assertEqual(r["dropped_low"], 1)
+        # reset 变新换窗，低读数正常入账
+        transport.record_response(
+            "GET", f"{API}/repos/o/r/issues/3",
+            self._h(170, reset=self.reset + 3600),
+            auth_label="clerk-pat")
+        (r,) = transport.snapshot_counts()["readings"]
+        self.assertEqual(r["used"], 170)
+        self.assertEqual(r["reset"], self.reset + 3600)
+
+    def test_stamp_used_is_member_core_envelope(self):
+        transport.record_response(
+            "GET", f"{API}/repos/o/r/issues/1", self._h(300),
+            auth_label="member")
+        transport.record_response(
+            "GET", f"{API}/repos/o/r/issues/2", self._h(4000),
+            auth_label="clerk-pat")
+        _delta, used, rem, _snap = transport.peek_stamp_delta()
+        self.assertEqual((used, rem), (300, 4700))
+
 if __name__ == "__main__":
     unittest.main()

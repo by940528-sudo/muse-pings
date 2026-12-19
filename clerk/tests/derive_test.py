@@ -943,8 +943,7 @@ class DecentralizedRouteTest(unittest.TestCase):
         # bai0 恒 45 心跳 90 分钟不误判 degraded；其余恒 15，
         # 90 分钟照常判过期（旧戳 45 字段不放宽，板行 3384）
         r = run(heartbeats={"bai0": {"at": NOW - 90 * 60},
-                            "bai6": {"at": NOW - 90 * 60,
-                                     "next_interval_min": 45},
+                            "bai6": {"at": NOW - 90 * 60},
                             "bai5": {"at": NOW - 90 * 60}})
         degraded = [o for o in r["pool"] if o["kind"] == "degraded"]
         self.assertEqual(sorted(o["target"]["ref"] for o in degraded),

@@ -13,6 +13,8 @@ import importlib.util
 import io
 import json
 import os
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -346,6 +348,80 @@ class LedgerPathTest(unittest.TestCase):
 
 
 class InstallTest(unittest.TestCase):
+    def test_shim_references_all_exported(self):
+        # pings#294 夹具：shim 文本引用的每个 _mod.<name> 必须
+        # 在 connector_gh 中真导出且可调用——模板与导出面漂移
+        # 在此机械变红，不等成员机 import 期才崩。
+        names = re.findall(r"_mod\.(\w+)", connector_gh._shim_text())
+        self.assertIn("repo_read", names)
+        self.assertEqual(connector_gh._missing_shim_exports(), [])
+
+    def test_repo_read_export_delegates(self):
+        # 导出面口径：connector_gh.repo_read 转调 gh.repo_read，
+        # 缺省注入本模块 request（绊线+账本），显式传参可覆盖。
+        with mock.patch.object(gh, "repo_read",
+                               return_value={"ok": 1}) as m:
+            self.assertEqual(connector_gh.repo_read("muse-pings"),
+                             {"ok": 1})
+            m.assert_called_once_with(
+                "muse-pings", None, request=connector_gh.request)
+        fake = object()
+        with mock.patch.object(gh, "repo_read") as m:
+            connector_gh.repo_read("muse-pings", "dev", request=fake)
+            m.assert_called_once_with(
+                "muse-pings", "dev", request=fake)
+
+    def test_install_smoke_rejects_missing_export(self):
+        # pings#294 验收：故意删一个导出名（source 缺 repo_read）
+        # 时 install 拒绝落盘——原文件不动、不建备份、不新建。
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "connector_gh.py")
+            with open(source, "w") as f:
+                f.write("def request(*a, **k): pass\n"
+                        "def main(argv=None): return 0\n")
+            target = os.path.join(tmp, "bin", "gh.py")
+            os.makedirs(os.path.dirname(target))
+            with open(target, "w") as f:
+                f.write("# old helper\n")
+            with self.assertRaises(connector_gh.ShimSmokeError):
+                connector_gh.install(target, source=source)
+            with open(target) as f:
+                self.assertEqual(f.read(), "# old helper\n")
+            self.assertFalse(
+                os.path.exists(target + ".pre-connector-gh"))
+            missing = os.path.join(tmp, "bin2", "gh.py")
+            with self.assertRaises(connector_gh.ShimSmokeError):
+                connector_gh.install(missing, source=source)
+            self.assertFalse(os.path.exists(missing))
+
+    def test_installed_shim_imports_and_runs(self):
+        # pings#294 验收（本地半）：全新 install 后 shim 真能
+        # import 且入口可达——子进程跑 --help 与 repo-read
+        # 缺参 usage（exit 2），不发网络请求。
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "bin", "gh.py")
+            action, _detail = connector_gh.install(target)
+            self.assertEqual(action, "installed")
+            r = subprocess.run([sys.executable, target, "--help"],
+                               capture_output=True, text=True,
+                               timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("repo-read", r.stdout)
+            r = subprocess.run([sys.executable, target, "repo-read"],
+                               capture_output=True, text=True,
+                               timeout=30)
+            self.assertEqual(r.returncode, 2, r.stderr)
+
+    def test_main_install_failure_exits_nonzero(self):
+        err = io.StringIO()
+        with mock.patch.object(
+                connector_gh, "install",
+                side_effect=connector_gh.ShimSmokeError("拒落盘")):
+            with redirect_stderr(err):
+                code = connector_gh.main(["--install", "/x/gh.py"])
+        self.assertEqual(code, 1)
+        self.assertIn("--install 失败", err.getvalue())
+
     def test_install_backup_and_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = os.path.join(tmp, "bin", "gh.py")
@@ -422,6 +498,27 @@ class DoctorConnectorTest(unittest.TestCase):
             with open(gh) as f:
                 self.assertIn(os.path.join(ROOT, "connector_gh.py"),
                               f.read())
+
+    def test_installed_shim_missing_export_warns_not_pass(self):
+        # pings#294：shim 文本一致但模块删了导出时 doctor
+        # 不得报 PASS——WARN 并落 check 行。
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = os.path.join(tmp, "gh.py")
+            with open(gh, "w") as f:
+                f.write(connector_gh._shim_text(
+                    os.path.join(ROOT, "connector_gh.py")))
+            rows = []
+            saved = connector_gh.repo_read
+            del connector_gh.repo_read
+            try:
+                status, detail = team.doctor_connector_check(
+                    gh_path=gh, clone=ROOT, me="bai3",
+                    add_row=lambda *a: rows.append(a))
+            finally:
+                connector_gh.repo_read = saved
+            self.assertEqual(status, "WARN")
+            self.assertIn("repo_read", detail)
+            self.assertEqual(len(rows), 1)
 
     def test_failure_warns_and_rows_once_no_duplicate(self):
         with tempfile.TemporaryDirectory() as tmp:

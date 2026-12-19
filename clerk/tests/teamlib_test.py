@@ -15,7 +15,7 @@ NOW = 1796837700
 def stamp(epoch, used=None, reset=None):
     d = {"epoch": epoch, "used_pct": used, "reset_at": reset,
          "quota_rem": None, "team_ver": None, "brief_ver": None,
-         "round_gap": None, "next_interval_min": None,
+         "round_gap": None,
          "board_read": None, "shell": None, "brief_ver_verified": None,
          "quota": None, "doorbell_ver": None, "raw": {}}
     return d
@@ -71,6 +71,51 @@ class RefTest(unittest.TestCase):
         self.assertIsNone(teamlib.parse_ref("other/muse-btc#2"))
         self.assertEqual(teamlib.normalize_ref("unknown-repo#1"),
                          "unknown-repo#1")
+
+    def test_parse_ref_github_url(self):
+        # 板行 4908 裁定（ops#286 comment 7866182277）：完整 URL
+        # issues/pull 两形态认读归一；owner 不符/仓未注册不认。
+        self.assertEqual(teamlib.parse_ref(
+            "https://github.com/by940528-sudo/muse-ops/issues/677"),
+            ("ops", 677))
+        self.assertEqual(teamlib.parse_ref(
+            "https://github.com/by940528-sudo/muse-pings/pull/209"),
+            ("pings", 209))
+        self.assertEqual(teamlib.normalize_ref(
+            "https://github.com/by940528-sudo/muse-ops/issues/679"),
+            "ops#679")
+        for name, short, _b in teamlib.REPO_REGISTRY:
+            self.assertEqual(teamlib.parse_ref(
+                f"https://github.com/by940528-sudo/{name}/issues/1"),
+                (short, 1))
+        self.assertIsNone(teamlib.parse_ref(
+            "https://github.com/other/muse-ops/issues/677"))
+        self.assertIsNone(teamlib.parse_ref(
+            "https://github.com/by940528-sudo/unknown-repo/issues/1"))
+        self.assertIsNone(teamlib.parse_ref(
+            "https://github.com/by940528-sudo/muse-ops/commit/677"))
+        self.assertIsNone(teamlib.parse_ref(
+            "http://github.com/by940528-sudo/muse-ops/issues/677"))
+
+    def test_stuck_query_refs_url_rows(self):
+        # 存量板行 4883/4889 形态夹具：stuck 逐 ref 查询面认得出
+        # ops#677/ops#679，不再报 ref 读不到。
+        rows = [
+            {"id": 4883, "owner": "bai7", "state": "doing",
+             "ref": "https://github.com/by940528-sudo/muse-ops/issues/677",
+             "kind": "work", "src": "", "meta": ""},
+            {"id": 4889, "owner": "pool", "state": "ready",
+             "ref": "https://github.com/by940528-sudo/muse-ops/issues/679",
+             "kind": "work", "src": "", "meta": ""},
+        ]
+        self.assertEqual(teamlib.stuck_gh_query_refs(rows),
+                         ["ops#677", "ops#679"])
+        # 经 parse_board 读入同样归一（存量 tsv 物理形态不改）
+        text = (teamlib.BOARD_HDR + "\n"
+                "4883\tbai7\tdoing\t\t0\t2\t"
+                "https://github.com/by940528-sudo/muse-ops/issues/677"
+                "\t标题\t1\twork\t\t0\t\t\t\t\t\n")
+        self.assertEqual(teamlib.parse_board(text)[0]["ref"], "ops#677")
 
     def test_normalize_ref(self):
         self.assertEqual(teamlib.normalize_ref("muse-pings-issue-3"), "pings#3")
@@ -630,21 +675,18 @@ class WakeIntervalTest(unittest.TestCase):
     def test_bai0_always_45(self):
         self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
 
-    def test_old_stamp_field_parse_compat_new_stamp_absent(self):
+    def test_old_stamp_interval_field_ignored(self):
+        # 兼容已删（板行 5022）：旧戳残留间隔行不再解析/沿用，
+        # 期望间隔只按身份常量
         st = teamlib.parse_stamp(
             "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
-        self.assertEqual(st["next_interval_min"], 45)
+        self.assertNotIn("next_interval_min", st)
+        self.assertNotIn("next_interval_min", st["raw"])
         self.assertEqual(st["schema_ver"], 0)  # 旧戳缺位＝0
-        self.assertEqual(st["raw"]["next_interval_min"], "45")
-        st_new = teamlib.parse_stamp("1796837700\nused_pct: 90\n")
-        self.assertIsNone(st_new["next_interval_min"])
-        # 期望间隔：旧戳沿用字段、新戳按身份常量
-        self.assertEqual(
-            teamlib.stamp_expected_interval_min("bai6", st), 45)
-        self.assertEqual(
-            teamlib.stamp_expected_interval_min("bai6", st_new), 15)
-        self.assertEqual(
-            teamlib.stamp_expected_interval_min("bai0", st_new), 45)
+        self.assertFalse(
+            hasattr(teamlib, "stamp_expected_interval_min"))
+        self.assertEqual(teamlib.wake_interval_min("bai6"), 15)
+        self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
 
 
 class StampTtlTest(unittest.TestCase):
@@ -656,7 +698,6 @@ class StampTtlTest(unittest.TestCase):
     def test_non_bai0_always_1h(self):
         for meta in ({"used_pct": "50", "reset_at": self.RESET},
                      {"used_pct": "90", "reset_at": self.RESET},
-                     {"next_interval_min": "45"},
                      {"used_pct": "unknown", "reset_at": "unknown"},
                      {}, None):
             self.assertEqual(

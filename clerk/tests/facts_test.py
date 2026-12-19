@@ -39,6 +39,15 @@ class RefAndIdentityTest(unittest.TestCase):
         self.assertEqual(facts.normalize_ref("Muse-Ops#610"), "ops#610")
         self.assertEqual(facts.parse_ref("pings#237"), ("pings", 237))
         self.assertIsNone(facts.parse_ref("nope"))
+        # 板行 4908 裁定：完整 URL 认读归一，owner 不符不认
+        self.assertEqual(facts.parse_ref(
+            "https://github.com/by940528-sudo/muse-ops/issues/677"),
+            ("ops", 677))
+        self.assertEqual(facts.normalize_ref(
+            "https://github.com/by940528-sudo/muse-pings/pull/209"),
+            "pings#209")
+        self.assertIsNone(facts.parse_ref(
+            "https://github.com/other/muse-ops/issues/677"))
 
     def test_identity_order(self):
         self.assertEqual(facts.resolve_identity("[bai8] 交件"), "bai8")

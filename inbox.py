@@ -166,7 +166,6 @@ def heartbeats_for_derive(stamps):
             continue
         # 门铃心跳能力位（设计 §4.1）：shell blocked／board_read
         # text-only 即能力降级，derive 据此派生 degraded 进池；
-        # next_interval_min 只透传旧戳存量字段（新戳不再产生）；
         # derive 心跳过期按身份常量（bai0 2 小时、其余 1 小时）。
         reason = teamlib.capability_degraded(stamp)
         if stamp.get("degraded") and not reason:
@@ -174,9 +173,7 @@ def heartbeats_for_derive(stamps):
         out[member] = {"at": stamp.get("epoch") or stamp.get("at"),
                        "degraded": bool(reason), "reason": reason,
                        "used_pct": stamp.get("used_pct"),
-                       "reset_at": stamp.get("reset_at"),
-                       "next_interval_min":
-                           stamp.get("next_interval_min")}
+                       "reset_at": stamp.get("reset_at")}
     return out
 
 
@@ -242,6 +239,23 @@ def ci_files(facts, now):
         files[f"ci/{slug}.json"] = _json_text({
             "check": name, "generated_at": now, "entries": entries})
     return files
+
+
+def _rest_counts_doc(snapshot, now):
+    """worldbuild REST 打点发射文档（ops#437/679）：分桶＋按
+    池/resource 分开的 readings（带 reset/记录时刻、补 source
+    工作流），旧 last_used 无池别无 reset 只作兼容保留。"""
+    rb = snapshot.get("rest_buckets") or {}
+    return {"generated_at": now, "source": "worldbuild",
+            "rest": snapshot.get("rest"),
+            "buckets": rb.get("buckets"), "total": rb.get("total"),
+            "last_used": rb.get("last_used"),
+            "last_remaining": rb.get("last_remaining"),
+            "last_reset": rb.get("last_reset"),
+            "interval_start": rb.get("interval_start"),
+            "interval_end": rb.get("interval_end"),
+            "readings": [dict(r, source="worldbuild")
+                         for r in (rb.get("readings") or [])]}
 
 
 def build_world(snapshot, now, prev_state=None, latency_samples=None,
@@ -331,18 +345,8 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
     # used/remaining，同批进 world 分支提交，不进内容哈希（同
     # latency 口径：只有计数变化不单独发布）。消费者为采集器
     # team-quota-sync（行 B）。
-    files["metrics/rest-counts.json"] = _json_text({
-        "generated_at": now, "source": "worldbuild",
-        "rest": snapshot.get("rest"),
-        "buckets": (snapshot.get("rest_buckets") or {}).get("buckets"),
-        "total": (snapshot.get("rest_buckets") or {}).get("total"),
-        "last_used": (snapshot.get("rest_buckets") or {}).get("last_used"),
-        "last_remaining": (snapshot.get("rest_buckets") or {}).get(
-            "last_remaining"),
-        "interval_start": (snapshot.get("rest_buckets") or {}).get(
-            "interval_start"),
-        "interval_end": (snapshot.get("rest_buckets") or {}).get(
-            "interval_end")})
+    files["metrics/rest-counts.json"] = _json_text(
+        _rest_counts_doc(snapshot, now))
     # 每日五个数页（ops#493）：只带本轮新页，已有页非受管保留；
     # 不进 digest（否则次轮无新页哈希翻转多发一提交）。
     if daily_pages:

@@ -13,15 +13,13 @@ import inbox  # noqa: E402
 import bookkeep  # noqa: E402
 import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
-from facts import (  # noqa: E402
-    find_command, parse_machine_line, parse_signer, parse_verdict,
-)
+from facts import parse_machine_line  # noqa: E402
 from rules.predicates import (  # noqa: E402 判据单点
-    _members, thread_ref, _round_src_key, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers, _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set, _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds, _is_clerk_auto_review_src, _iso_epoch,
+    thread_ref, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers, _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set, _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds, _is_clerk_auto_review_src, _iso_epoch,
 )
 from rules.close import close_rule  # noqa: E402
 from .common import (  # noqa: E402
-    _tag_round_group, needs_human, noop, status_block_action,
+    _tag_round_group, noop, status_block_action,
 )
 
 
@@ -125,56 +123,26 @@ def pr_decide_parties(ref, rows, archived_rows=(), extra=()):
     return out
 
 
-def reconcile_round(ev, rows, now, stamps=None):
-    """`/round 异议往返|改派重开 [｜理由]`（M10）：两类非机械可观测
-    计轮事件由经手人声明，计数（meta.rounds+1）与轮次账由工具做。
-    打回不走这里（/verdict changes 自动计，防双计）。
-    校验（B3）：署名须为当事人（审查行 owner 或机读行作者），
-    stage=merge（终审已通过）拒绝；无关署名不得灌轮次。
-    幂等（B2）：来源评论已记 meta.rounds_src 时不再 +1，只重产
-    账/耗尽池行动作组供补缺失（账 key 与池行 src 去重，已落的
-    自动跳过）。"""
-    rest = find_command(ev["body"], "/round") or ""
-    event = next((e for e in ("异议往返", "改派重开")
-                  if rest.startswith(e)), None)
-    n = ev["number"]
-    if event is None:
-        return [noop(f"/round 格式无法解析（须为 `/round 异议往返|改派重开`；"
-                     f"打回由 /verdict 自动计、不走 /round），不执行（#{n}）")]
-    if not ev.get("is_pr"):
-        return [noop(f"/round 只在 PR 线程有效（#{n} 不是 PR），不执行")]
-    signer = parse_signer(ev["body"])
-    if not signer:
-        return [noop(f"/round 未署名 [代号]，无法记经手，不执行（#{n}）")]
-    ref = thread_ref(ev)
-    row = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
-                and teamlib.is_review_row(r)), None)
-    if row is None:
-        return [noop(f"板上无 PR #{n} 的待审行，/round 无计数器可加")]
-    meta = teamlib.parse_meta(row.get("meta", ""))
-    if "[合入]" in row["title"] or meta.get("stage") == "merge":
-        return [noop(f"PR #{n} 已终审通过、待合入（行 #{row['id']}），"
-                     f"/round 不再受理")]
-    author = parse_machine_line(ev.get("thread_body") or "",
-                                _members(rows, stamps)).get("author")
-    if signer not in (row["owner"], author):
-        return [noop(f"/round 署名 {signer} 非当事人（审查行 #{row['id']} "
-                     f"owner={row['owner']}、作者={author or '未知'}），不执行")]
-    src_key = _round_src_key(ev)
-    seen_used = bookkeep.rounds_srcs(meta).get(src_key)
-    if seen_used is not None:
-        used = seen_used or bookkeep.rounds_of(row)
-        actions = [noop(f"/round 来源评论已计过轮（行 #{row['id']} "
-                        f"已用 {used}），不重复计数；仅补缺失账/池行")]
+def reconcile_round(cmd, verdict, rows, now, stamps=None):
+    """`/round 异议往返|改派重开 [｜理由]`（M10）动作组装：门禁
+    （格式/PR 线程/署名/当事人/终审阶段/来源幂等）全在
+    rules.command.guard_command，本函数只在 guard 放行或 replay
+    （已计过轮、只补缺失账组）时组装计数与轮次账动作。"""
+    row, signer, event = verdict["row"], cmd["actor"], \
+        cmd["args"]["event"]
+    if verdict["decision"] == "replay":
+        used = verdict["seen_used"] or bookkeep.rounds_of(row)
+        actions = [noop(verdict["reason"])]
         actions += rounds_actions(
-            ev, row, used, event, signer,
+            cmd, row, used, event, signer,
             parties=pr_decide_parties(
-                ref, rows, ev.get("archived_rows") or (),
-                extra=(author, signer)))
-        return _tag_round_group(actions, ev)
+                cmd["ref"], rows, cmd.get("archived_rows") or (),
+                extra=(verdict.get("author"), signer)))
+        return _tag_round_group(actions, cmd)
+    meta = teamlib.parse_meta(row.get("meta", ""))
     used = bookkeep.rounds_of(row) + 1
     meta["rounds"] = str(used)
-    bookkeep.with_round_src(meta, src_key, used)
+    bookkeep.with_round_src(meta, cmd["idem_key"], used)
     actions = [{"kind": "rounds-count",
                 "text": (f"行 #{row['id']} 轮次计数 {used - 1}->{used}"
                          f"（{event}，经手 {signer}）"),
@@ -182,122 +150,48 @@ def reconcile_round(ev, rows, now, stamps=None):
                 "update": {"id": row["id"],
                            "set": {"meta": teamlib.fmt_meta(meta)}}}]
     actions += rounds_actions(
-        ev, row, used, event, signer,
+        cmd, row, used, event, signer,
         parties=pr_decide_parties(
-            ref, rows, ev.get("archived_rows") or (),
-            extra=(author, signer)))
-    sb = status_block_action(ev["repo"], n, ev.get("thread_body") or "",
-                             [r for r in rows if r["ref"] == ref], used)
+            cmd["ref"], rows, cmd.get("archived_rows") or (),
+            extra=(verdict.get("author"), signer)))
+    sb = status_block_action(cmd["repo"], cmd["number"],
+                             cmd["thread_body"],
+                             [r for r in rows
+                              if r["ref"] == cmd["ref"]], used)
     if sb:
         actions.append(sb)
-    return _tag_round_group(actions, ev)
+    return _tag_round_group(actions, cmd)
 
 
-def reconcile_verdict(ev, rows, now, stamps):
-    """`/verdict approve[@头sha]｜理由`（收敛稿 §4＋外部评审 P1-7/P1-8；
-    2026-12-11 用户新规改一审制）。
-
-    一审制：审查链恒一环，approve 与 approve-final 同义，通过即终审
-    （审查者本人合入目标分支：目标分支以仓注册表 base 为准），不再自动指派二审、不再有链位推进。
-    派生单轨（by940528-sudo/muse-ops#300 子单 2D-A）：verdict 只作
-    事实，认领行收口 done，rework/merge-ready 由 derive 派生，
-    文员不转返工/合入行。
-    verdict 可绑头：approve@abc1234，与 PR 当前头（GhSource 补的
-    pr_head）不一致即拒绝（新头一出旧审作废，机械执行）；审查行被
-    synchronize 标 stale 后只由审查者绑头 verdict 自证清除（板行
-    3099 裁定）：绑头与现查当前头一致且署名即行 owner 才受理并清
-    stale，未绑头／绑旧头／当前头未读到一律拒绝并明示绑头正法；
-    作者编辑 PR、接审评论与 team claim 都不清 stale。
-    理由对 approve 与 changes 都有（v2 §4 格式）。"""
-    v = parse_verdict(ev["body"])
-    n = ev["number"]
-    if v is None:
-        return [noop("含 /verdict 但格式无法解析（须为 `/verdict approve|approve-final|changes[@头sha] ｜ 理由`），不执行")]
-    action, reason = v["action"], v["reason"]
-    signer = parse_signer(ev["body"])
-    if not ev.get("is_pr"):
-        return [noop(f"/verdict 只在 PR 线程有效（#{n} 不是 PR），不执行")]
-    if not signer:
-        return [noop(f"/verdict 未署名 [代号]，无法核对审查者身份，不执行（#{n}）")]
-    ref = thread_ref(ev)
-    row = next((r for r in rows if r["ref"] == ref and r["state"] != "done"
-                and teamlib.is_review_row(r)), None)
-    if row is None:
-        # 派生单轨：verdict 评论本身即事实，derive 据头绑定派生
-        # rework（打回进作者收件箱）/merge-ready（通过进审查者
-        # 收件箱），文员不落返工/复审行（by940528-sudo/muse-ops#297）。
-        return [noop(f"派生驱动：PR #{n} /verdict 已记为事实，"
-                     "rework/re-review 由 derive 派生呈现，文员不落行")]
-    # B2 重放补账：本评论的打回已计过轮（meta.rounds_src 有来源键）
-    # 时 owner 已转作者、正常路径会 noop，账/耗尽池行若上次部分
-    # 失败便永远补不上——此处只重产账组（key/src 去重），不重复
-    # 计数、不再转行。仅 changes 计轮，approve 无此路径。
-    if action == "changes":
-        seen_used = bookkeep.rounds_srcs(
-            teamlib.parse_meta(row.get("meta", ""))).get(_round_src_key(ev))
-        if seen_used is not None:
-            used = seen_used or bookkeep.rounds_of(row)
-            actions = [noop(f"/verdict 来源评论已计过轮（行 #{row['id']} "
-                            f"已用 {used}），不重复计数；仅补缺失账/池行")]
-            actions += rounds_actions(
-                ev, row, used, "打回", signer,
-                parties=pr_decide_parties(
-                    ref, rows, ev.get("archived_rows") or (),
-                    extra=(signer,)))
-            return _tag_round_group(actions, ev)
-    if signer != row["owner"]:
-        return [noop(f"/verdict 署名 {signer} 非当前审查者（行 #{row['id']} owner={row['owner']}），不执行")]
-    meta = teamlib.parse_meta(row.get("meta", ""))
-    if "[合入]" in row["title"] or meta.get("stage") == "merge":
-        return [noop(f"PR #{n} 已终审通过、待合入（行 #{row['id']}），/verdict 不再受理")]
-    stale = meta.get("stale") == "1"
-    if stale:
-        # 板行 3099 裁定：stale 只由绑头 verdict 自证清除。署名=
-        # 行 owner 已在上方核过；此处再核绑头 == 现查当前头，
-        # 三者齐才受理（收口 meta 清 stale），否则拒绝并明示正法。
-        head = ev.get("pr_head") or ""
-        if not v["sha"] or not head or not head.startswith(v["sha"]):
-            if not v["sha"]:
-                why = "verdict 未绑头"
-            elif not head:
-                why = f"文员未读到 PR #{n} 当前头（需 --source gh 补齐）"
-            else:
-                why = (f"verdict 绑头 {v['sha']} 与 PR #{n} 当前头 "
-                       f"{head[:7]} 不一致，旧审作废")
-            return [noop(
-                f"审查行 #{row['id']} 已因 PR 新头标 stale，{why}，"
-                f"/verdict 不受理；请按当前头重审后发绑头 verdict"
-                f"（`/verdict {action}@<当前头> ｜ 理由`），绑头即清 "
-                f"stale，无需作者编辑 PR")]
-    elif v["sha"]:
-        head = ev.get("pr_head") or ""
-        if not head:
-            return [noop(f"/verdict 标注头 {v['sha']}，但文员未读到 PR #{n} 当前头"
-                         f"（需 --source gh 补齐），不执行")]
-        if not head.startswith(v["sha"]):
-            return [noop(f"/verdict 标注头 {v['sha']} 与 PR #{n} 当前头 {head[:7]} "
-                         f"不一致，旧审作废，不执行；请按新头重审")]
-    if not reason:
-        verb = "打回" if action == "changes" else "通过"
-        draft = (f"@{signer} {verb}请附一句理由：`/verdict {action} ｜ 理由`，"
-                 f"文员才能把行 #{row['id']} 落到下一步。")
-        return [needs_human(
-            f"/verdict {action} 未附理由，行 #{row['id']} 不动，建行请 {signer} 补理由",
-            draft, signer, ref, f"needs-human:verdict-no-reason:{ref}:{row['id']}")]
-    # 认领租约行收口：verdict 已成事实，行 done 撤下；下一步
-    # 义务（rework 进作者收件箱 / merge-ready 进审查者收件箱）
-    # 由 derive 派生，不转行给作者、不标 merge 阶段。
+def reconcile_verdict(cmd, verdict, rows, now, stamps=None):
+    """`/verdict approve[@头sha]｜理由` 动作组装：一审制、派生
+    单轨（verdict 只作事实，认领行收口 done，下一步义务由 derive
+    派生）。门禁（格式/PR 线程/署名=审查者/终审阶段/stale 绑头/
+    理由必填/打回计轮幂等）全在 rules.command.guard_command。"""
+    row, signer = verdict["row"], cmd["actor"]
+    action = cmd["args"]["action"]
+    if verdict["decision"] == "replay":
+        used = verdict["seen_used"] or bookkeep.rounds_of(row)
+        actions = [noop(verdict["reason"])]
+        actions += rounds_actions(
+            cmd, row, used, "打回", signer,
+            parties=pr_decide_parties(
+                cmd["ref"], rows, cmd.get("archived_rows") or (),
+                extra=(signer,)))
+        return _tag_round_group(actions, cmd)
     meta = dict(teamlib.parse_meta(row.get("meta", "")))
     meta.pop("stale", None)  # 绑头自证受理即清 stale（板行 3099）
     meta["verdict"] = action
     meta["verdict_by"] = signer
-    cleared = "（绑头自证清 stale）" if stale else ""
+    cleared = "（绑头自证清 stale）" if verdict.get("stale") else ""
     return [{"kind": "row-done",
              "text": (f"派生驱动：认领行 #{row['id']} /verdict "
-                      f"{action} 收口 done{cleared}，下一步义务由 derive 派生"),
+                      f"{action} 收口 done{cleared}，下一步义务由 "
+                      f"derive 派生"),
              "writes": 1, "draft": None, "done": row["id"],
              "update": {"id": row["id"],
                         "set": {"meta": teamlib.fmt_meta(meta)}}}]
+
 
 
 def reconcile_decide_default(ev, rows, now, stamps=None):

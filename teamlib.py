@@ -1134,7 +1134,7 @@ def stuck_gh_query_refs(rows):
     同一清单数 gh_unknown_refs 披露——查询面与披露面同源，
     不再各写一份 kind 过滤而漂移（旧披露只数 work/review，
     check/decide 等 kind 行的读失败看不见）。"""
-    return sorted({r["ref"] for r in rows
+    return sorted({normalize_ref(r["ref"]) for r in rows  # 归一兜存量 URL 行（4883/4889，板行 4908 裁定）
                    if r.get("state") in ("ready", "doing")
                    and r.get("ref")
                    and not is_patrol_row(r)
@@ -2069,7 +2069,7 @@ def ref_target(ref):
 def stamp_ttl_sec(meta, t, member):
     """戳过期时限（秒，板行 3384 裁定）：只按身份常量——bai0
     恒 45 分钟一轮为 2×T1，其余恒 15 分钟一轮回到 T1=1 小时
-    （漏两轮仍在窗内）；不读 √t 用量与旧戳 next_interval_min。
+    （漏两轮仍在窗内）；不读 √t 用量。
     一切戳新鲜判读（回收改派／候选人新鲜关／视图）共用本函数，
     调用方有代号时传 member。meta/t 参数保留兼容旧调用形状。"""
     if member in AUTO_ASSIGN_EXCLUDED:
@@ -2094,19 +2094,6 @@ def wake_interval_min(member):
     return WAKE_INTERVAL_MIN
 
 
-def stamp_expected_interval_min(member, stamp=None):
-    """一枚戳的期望唤醒间隔（分钟）：旧戳带 next_interval_min
-    存量字段（15/45）沿用其值判读历史轮次；新戳无此字段，
-    按身份常量（wake_interval_min）。指标/整跳/静默阈值共用，
-    不回改基线（板行 3384 裁定第 4 点）。"""
-    v = (stamp or {}).get("next_interval_min")
-    try:
-        v = int(v)
-    except (TypeError, ValueError):
-        v = None
-    if v in (WAKE_INTERVAL_MIN, WAKE_INTERVAL_BAI0_MIN):
-        return v
-    return wake_interval_min(member)
 
 
 def claim_pool_block(member, row_owner, row=None):
