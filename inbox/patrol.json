@@ -1,14 +1,28 @@
 {
  "schema": 1,
- "generated_at": 1797713317,
- "generated_jst": "2026-12-20 05:48",
+ "generated_at": 1797713429,
+ "generated_jst": "2026-12-20 05:50",
  "wake": true,
  "reasons": [
-  "卡住 7 项（progress_stalled×5、ready_unclaimed×1、stale_unblocked×1）"
+  "卡住 9 项（progress_stalled×7、ready_unclaimed×1、stale_unblocked×1）"
  ],
- "hash": "4645f1f88b86e40a",
- "count": 7,
+ "hash": "81c5becd84e532f9",
+ "count": 9,
  "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 5020,
+   "owner": "bai12",
+   "ref": "ops#685",
+   "waiting_on": "#5020（owner bai12）进度停滞：最后进度 1797711602（epoch）、阶段「等前置收口-PR300/PR306未收口保持门控」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/5020.json",
+   "since": 1797711602,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5020.json",
+   "progress_at": 1797711602,
+   "progress_stage": "等前置收口-PR300/PR306未收口保持门控",
+   "progress_done": 4,
+   "progress_total": 5
+  },
   {
    "category": "progress_stalled",
    "row_id": 5072,
@@ -80,6 +94,20 @@
    "progress_total": 4
   },
   {
+   "category": "progress_stalled",
+   "row_id": 5186,
+   "owner": "bai11",
+   "ref": "ops#674",
+   "waiting_on": "#5186（owner bai11）进度停滞：最后进度 1797705826（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5186.json",
+   "since": 1797705826,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5186.json",
+   "progress_at": 1797705826,
+   "progress_stage": "awaiting-main-agent-apply-v2",
+   "progress_done": 3,
+   "progress_total": 4
+  },
+  {
    "category": "stale_unblocked",
    "row_id": 5213,
    "owner": "bai11",
@@ -104,14 +132,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 15.7
+  "elapsed_sec": 16.4
  },
  "error": null,
  "rest": {
-  "delta": 0,
-  "used_before": 237,
-  "used_after": 237,
-  "remaining_after": 4763,
+  "delta": 6,
+  "used_before": 249,
+  "used_after": 255,
+  "remaining_after": 4745,
   "reset": 1797714540
  },
  "whole_skip": {
