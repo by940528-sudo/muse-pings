@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import store  # noqa: E402
 import teamlib  # noqa: E402
 from reconciler.apply import ActionApplier  # noqa: E402
-from reconciler.commands import apply_command  # noqa: E402
+from reconciler.commands import apply_command, cli_command  # noqa: E402
 from rules.command import (  # noqa: E402
     command_from_cli, command_from_comment, guard_command,
 )
@@ -220,6 +220,27 @@ class OldGateZeroHitTest(unittest.TestCase):
                 text = f.read()
             for token in banned:
                 self.assertNotIn(token, text, f"{rel} 残留旧门禁 {token}")
+
+
+class CliVerdictParseTest(unittest.TestCase):
+    def test_cli_verdict_parses_head_sha(self):
+        # CLI verdict 参数解析（changes@<sha>）不抛 NameError：
+        # 未补 PR 当前头时 guard 判 noop 返回 1，解析段须先跑通。
+        vals = {"--ref": "pings#99", "--reason": "门禁红", "--idem": "",
+                "--pr-head": "", "--target": "", "--request": "",
+                "--default": "", "--deadline-sec": "", "--object": "",
+                "--action": "", "--who": ""}
+        rows = board()
+        files = {f"board/{r['id']}.tsv": teamlib.dump_row(r)
+                 for r in rows}
+        backend = store.FakeBackend(files=files)
+        shas = {p_: store.blob_sha(t) for p_, t in files.items()}
+        rc = cli_command("bai7",
+                         ["command", "verdict", "changes@be4aeea3"],
+                         dict(vals), True,
+                         lambda: (rows, {}, shas, {}),
+                         store.Store(backend), [], NOW)
+        self.assertEqual(rc, 1)
 
 
 if __name__ == "__main__":
