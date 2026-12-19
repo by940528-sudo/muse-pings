@@ -28,7 +28,7 @@ def _index(snap):
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
 # QUERY_SCHEMA_VER=26（by940528-sudo/muse-ops#668 板行 4716，原 24 与 by940528-sudo/muse-ops#650、25 与 by940528-sudo/muse-ops#667 先后撞号，同步 main 顺延）：stale_entity/stale_unblocked 静默起算计入 blocked 期间——逐可行动行 max(对象 updated, blocked_by 解锁时刻 teamlib.unblocked_since, 实质板面活动 boardactivity.substantive_activity_at) 取最早一段，刚解锁行不掩盖真静默、满阈值照报；无前置/无实质行维持原口径。
 # QUERY_SCHEMA_VER=25（by940528-sudo/muse-ops#667 板行 4688）：stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（meta ref_anchor=evidence／created_at 晚于 ref 关闭时刻／ages 兜底，teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸、停滞按龄报；字段只增。
-# QUERY_SCHEMA_VER=24（by940528-sudo/muse-ops#650 板行 4698）：stale_entity 静默基准计入解除阻塞/认领/派工/进度等实质板面活动（boardactivity.substantive_activity_at 单点，不认行 updated/lease/note 刷新），finding 增 board_activity_at、since 为基准时刻；reap 自动解除与 gate 撤空门控落 meta unblocked_at。
+# QUERY_SCHEMA_VER=24（by940528-sudo/muse-ops#650 板行 4698）：stale_entity 静默基准计入解除阻塞/认领/派工/进度等实质板面活动（boardactivity.substantive_activity_at 单点，不认行 updated/lease/note 刷新），finding 增 board_activity_at、since 为基准时刻；回收自动解除与 gate 撤空门控落 meta unblocked_at。
 # QUERY_SCHEMA_VER=23（by940528-sudo/muse-ops#666 板行 4643）：stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），find 同增 gh_unknown_detail；patrol 收件箱同步呈现。字段只增、判据不变。
 # QUERY_SCHEMA_VER=22（by940528-sudo/muse-ops#615 板行 4352 R7 收口）：静默检出阈值 2 小时改 1.5 小时（teamlib.STALE_THRESHOLD_SEC 单一正本、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。
 # QUERY_SCHEMA_VER=21（by940528-sudo/muse-ops#596 板行 4250）：新增 team ready 查询面（ready_result/fmt_ready，PR 就绪一句话判据 teamlib.pr_ready_verdict＋derive.verdict_chain，文本与 --json 同 dict）。

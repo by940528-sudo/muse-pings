@@ -63,7 +63,7 @@ from .commands import (  # noqa: E402,F401
     reconcile_ask, reconcile_blocked, reconcile_hold, reconcile_ready, reconcile_done_human, reconcile_handoff, reconcile_slash_scan,
 )
 from .hygiene import (  # noqa: E402,F401
-    reconcile_aging, reconcile_silence, reconcile_archive, reconcile_lease_expired, reconcile_transfer_cleanup,
+    reconcile_aging, reconcile_silence, reconcile_archive, reconcile_reap, reconcile_transfer_cleanup,
 )
 from .misc import (  # noqa: E402,F401
     reconcile_scan, reconcile_light_sample_scan, reconcile_recap_scan, reconcile_bookkeep_scan, reconcile_xrepo, reconcile_ops_issue_coverage, reconcile_origin_check_scan, reconcile_comment_escalation, reconcile_ops_comment_escalation, reconcile_user_mention_event, reconcile_user_mention_scan, _escalation_action, _user_mention_action,

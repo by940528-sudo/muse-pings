@@ -322,8 +322,7 @@ def run_publish(root=".", branch="world", event_name="", event_path="",
     brief_text = _brief_for_publish(api, root, branch, degraded, snapshot)
     files, result, digest = inbox.build_world(
         snapshot, now, prev_state=prev_state, latency_samples=samples,
-        root=root, daily_pages=daily_pages,
-        brief_file_text=brief_text)
+        daily_pages=daily_pages, brief_file_text=brief_text)
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])
     world_doc["derive_hash"] = digest

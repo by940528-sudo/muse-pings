@@ -375,7 +375,6 @@ def pr_readiness_facts(api, ref, board_rows=None):
     return facts
 
 
-
 def _iso_epoch(s):
     """GitHub ISO8601（...Z）-> epoch；坏值返回 None。"""
     if not s:

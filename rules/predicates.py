@@ -207,7 +207,7 @@ def _handoff_srcs(meta):
 # 命令与义务变更对应关系（留档，验收口径）：
 #   /hold <原因>      本线程署名者行 meta hold 落痕 -> derive 该行
 #                     work/stale-lease/unblock 义务 suspended，不进
-#                     池建议/收件箱催办；team reap 改派/租约回收/SLA
+#                     池建议/收件箱催办；回收动作改派/租约回收/SLA
 #                     跳过 held 行。原因必填，缺了建行请补。
 #   /ready            清除 hold -> 义务恢复呈现（claim 同样清 hold）。
 #   /close [理由]     署名者本线程行置 done；无他人未 done 行时关本单
@@ -300,7 +300,7 @@ def parse_ask_row(row):
     默认「无」一律归一为 None（无默认到期不翻转，走告警，评审 P1-6）。"""
     meta = teamlib.parse_meta(row.get("meta", ""))
     # 只认 kind=ask 或无 kind 旧行：decide 等带 due 的行到期默认归 team
-    # reap（by940528-sudo/muse-ops#348），文员不误翻、不建否决行。
+    # 回收动作（by940528-sudo/muse-ops#348），文员不误翻、不建否决行。
     if row.get("kind") == "ask" or (not row.get("kind") and row.get("due")):
         title = row["title"] or ""
         req = title[3:].strip() if title.startswith("[问]") else title

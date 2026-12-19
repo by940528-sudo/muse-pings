@@ -1291,7 +1291,8 @@ class SuccessorRowTest(unittest.TestCase):
     def test_lease_expired_plan(self):
         rows = [self._row(lease_until=NOW_I - 1),
                 self._row(id=3, lease_until=NOW_I + 3600)]
-        actions = clerk_mod.reconcile_lease_expired(rows, NOW_I)
+        actions = clerk_mod.reconcile_reap(
+            rows, NOW_I, stamps={"bai5": NOW_I})
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["update"]["set"]["state"], "ready")
         self.assertEqual(actions[0]["update"]["set"]["gen"], 4)

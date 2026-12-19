@@ -44,7 +44,8 @@ SELFCHECK_FILES = (
     "gh/repo.py", "gh/source.py", "gh/sync.py", "gh/transport.py",
     "gh/xrepo.py", "inbox.py",
     "rules/__init__.py", "rules/close.py", "rules/predicates.py",
-    "rules/reviewhold.py", "rules/scans.py", "store.py",
+    "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
+    "store.py",
     "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py", "worldio.py")
 
