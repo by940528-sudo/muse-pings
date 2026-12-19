@@ -1,0 +1,31 @@
+# PR 防膨胀明门（ops#642，工具重构二轮终稿第 33/31 条）：
+# 新增 degraded/fallback/retry-by-subprocess 分支须在正文说明
+# 为什么不能直接红灯；正文须登记新增/删除行数且与 diff 实算
+# 一致（排除 board/**），净增须说明理由。判据在
+# .github/scripts/pr_antibloat_check.py，行为断言见
+# clerk/tests/pr_antibloat_check_test.py。
+name: pr-antibloat
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  antibloat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 防膨胀明门
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git diff "$BASE_SHA"...HEAD > /tmp/pr.diff
+          printf '%s' "$PR_BODY" > /tmp/pr-body.md
+          python3 .github/scripts/pr_antibloat_check.py \
+            --diff-file /tmp/pr.diff --body-file /tmp/pr-body.md
