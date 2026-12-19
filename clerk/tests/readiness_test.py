@@ -3,7 +3,7 @@
 板行 4250，方案 §3-H）：行为断言（EXP-0011）——core 耗尽/二级
 限流/正常/未核实四态、冲突/红灯/等审/checks 未核实、checks
 读不到不假绿、周用量与 core 余量分行标注、transport 只捕获
-信号事实、ghread 现查形状、teamquery 文本与 dict 同源。
+信号事实、gh.entity 现查形状、teamquery 文本与 dict 同源。
 用法：python3 clerk/tests/readiness_test.py [-v]"""
 import os
 import sys
@@ -11,10 +11,10 @@ import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
-import ghread  # noqa: E402
+import gh  # noqa: E402
 import teamlib  # noqa: E402
 import teamquery  # noqa: E402
-import team_transport as transport  # noqa: E402
+from gh import transport  # noqa: E402
 
 NOW = 1797584000
 CHAIN_OK = {"ok": True, "approvers": ["bai11"], "missing": []}
@@ -184,7 +184,7 @@ class PrReadyVerdictTest(unittest.TestCase):
 
 
 class FactsAndPresentationTest(unittest.TestCase):
-    def test_ghread_checks_403_keeps_facts(self):
+    def test_gh_entity_checks_403_keeps_facts(self):
         def api(method, repo, path):
             key = path.split("?")[0]
             if key == "pulls/229":
@@ -207,7 +207,7 @@ class FactsAndPresentationTest(unittest.TestCase):
             if key == "commits/abc123/check-runs":
                 return 403, {"message": "Resource not accessible"}
             return 404, {"message": "not found"}
-        facts = ghread.pr_readiness_facts(api, "pings#229")
+        facts = gh.pr_readiness_facts(api, "pings#229")
         self.assertEqual(facts["mergeable_state"], "clean")
         self.assertIsNone(facts["checks"])
         self.assertEqual(facts["checks_error"], "HTTP 403")

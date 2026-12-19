@@ -2,11 +2,11 @@
 """传输层单点行为测试（by940528-sudo/muse-ops#609 R1）。
 
 钉行为（EXP-0011）：四入口（connector_gh.request /
-team_transport.call_api / patrol.rate_limit_core /
-ghclient.batch_commit 缺省通道）全部经 team_transport.request_raw
+transport.call_api / patrol.rate_limit_core /
+gh.batch_commit 缺省通道）全部经 transport.request_raw
 一处实现，账本增量与实际请求数逐次一致（恰一次入账、不漏不重）；
 HTTP 错误返回并入账、网络层失败抛/回 0 且不入账；旧别名
-ghclient.call_api/call_root 与裸 REST CLI 形态已删。
+gh.call_api/call_root 与裸 REST CLI 形态已删。
 用法：python3 clerk/tests/transport_single_test.py [-v]"""
 import json
 import os
@@ -21,9 +21,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
 sys.path.insert(0, ROOT)
 
 import connector_gh  # noqa: E402
-import ghclient  # noqa: E402
+import gh  # noqa: E402
 import patrol  # noqa: E402
-import team_transport as transport  # noqa: E402
+from gh import transport  # noqa: E402
 
 RESET = 9999999999
 
@@ -156,7 +156,7 @@ class TransportSingleTest(unittest.TestCase):
         self.assertEqual(delta, {})
 
     def test_ledger_lands_in_team_clone_when_pointing_elsewhere(self):
-        # 首审必改 3：TEAM_CLONE 指向异克隆（与 team_transport.py
+        # 首审必改 3：TEAM_CLONE 指向异克隆（与 transport.py
         # 所在克隆不同）且未钉 TEAM_REST_COUNT_FILE 时，传输层
         # 入账（patrol 路径不钉环境）落 TEAM_CLONE 旁账本，
         # _count_file 与 ledger_file 同一解析不分叉。
@@ -195,13 +195,13 @@ class TransportSingleTest(unittest.TestCase):
                     b"zip-text")
 
     def test_old_aliases_deleted(self):
-        self.assertFalse(hasattr(ghclient, "call_api"))
-        self.assertFalse(hasattr(ghclient, "call_root"))
+        self.assertFalse(hasattr(gh.batch, "call_api"))
+        self.assertFalse(hasattr(gh.batch, "call_root"))
         self.assertFalse(hasattr(connector_gh, "_apply_auth"))
         self.assertFalse(hasattr(connector_gh, "_ledger_path"))
         # 裸 REST CLI 形态已删：用法错误零请求
         self.assertEqual(
-            ghclient.main(["ghclient.py", "GET", "a/b", "issues/1"]), 2)
+            gh.batch.main(["gh.py", "GET", "a/b", "issues/1"]), 2)
 
 
 if __name__ == "__main__":

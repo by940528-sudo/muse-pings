@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import bookkeep  # noqa: E402
 import reconciler as clerk_mod  # noqa: E402
 import mech  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
 
 NOW = mech.LIGHT_T0 + 3600
 AFTER_T0 = "2026-12-12T11:00:00Z"  # 20:00 JST，LIGHT_T0 后
@@ -265,7 +265,7 @@ class ClosedIssuesSnapshotTest(unittest.TestCase):
                      "pull_request": {"merged_at": AFTER_T0}},
                 ]
             return 200, []
-        snap = xrepos.XRepoSource(api=fake_api).build_snapshot(
+        snap = gh.XRepoSource(api=fake_api).build_snapshot(
             repos=("muse-ops",), now=NOW)
         closed = snap["muse-ops"]["closed_issues"]
         self.assertEqual([c["number"] for c in closed], [10])
