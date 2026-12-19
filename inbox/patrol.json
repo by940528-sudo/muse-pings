@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797714503,
- "generated_jst": "2026-12-20 06:08",
+ "generated_at": 1797714551,
+ "generated_jst": "2026-12-20 06:09",
  "wake": true,
  "reasons": [
-  "卡住 6 项（closed_issue_open_rows×1、progress_stalled×5）"
+  "卡住 7 项（board_gh_conflict×1、progress_stalled×5、stale_unblocked×1）"
  ],
- "hash": "85fb967956323519",
- "count": 6,
+ "hash": "d09245d548a6d838",
+ "count": 7,
  "findings": [
   {
    "category": "progress_stalled",
@@ -80,26 +80,23 @@
    "progress_total": 4
   },
   {
-   "category": "closed_issue_open_rows",
-   "row_id": 4999,
-   "row_ids": [
-    4999,
-    5130,
-    5138,
-    5163,
-    5173,
-    5186,
-    5213,
-    5225
-   ],
-   "owner": "pool",
+   "category": "stale_unblocked",
+   "row_id": 5225,
+   "owner": "bai11",
    "ref": "ops#674",
-   "entity_title": "规范双边化：大批量文件读写严禁逐文件＋单边表述全扫",
-   "closed_at": 1797713968,
+   "waiting_on": "#5225（owner bai11）无未满足前置，静默起算=1797709046（max(updated=1797709046, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797709046,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 5138,
+   "owner": "bai11",
+   "ref": "ops#674",
    "closed_at_unknown": false,
-   "waiting_on": "ops#674 已 closed 但名下仍有 8 行 open（#4999、#5130、#5138、#5163、#5173、#5186、#5213、#5225）「规范双边化：大批量文件读写严禁逐文件＋单边表述全扫」",
+   "waiting_on": "ops#674 已关闭但行 #5138 未 done",
    "since": 1797713968,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   }
  ],
  "expected_waiting": [],
@@ -108,15 +105,15 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 14.9
+  "elapsed_sec": 16.0
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 467,
-  "used_after": 471,
-  "remaining_after": 4529,
-  "reset": 1797714540
+  "delta": 3,
+  "used_before": 1,
+  "used_after": 4,
+  "remaining_after": 4996,
+  "reset": 1797718143
  },
  "whole_skip": {
   "members": {
