@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""thin_shell — team-next 薄壳装载器。
+
+分工：本机定时任务正文只留薄壳（身份参数：代号、job id、克隆
+路径＋装载命令，`shell` 子命令生成）；模板正文正本在仓内
+team-next-body.md（带模板版本），每轮由本装载器读取并输出，
+agent 照输出正文执行。改壳仍须逐人一次，故壳只含永不变的
+装载逻辑与身份参数；正文升级只改仓内一处、PR 池审合入后
+下一轮自动生效。
+
+装载顺序（失败逐级降级、绝不静默停摆）：
+1. git fetch origin main 后读 origin/main:team-next-body.md
+   （source=repo）；
+2. fetch/读远端失败：读克隆工作区 team-next-body.md
+   （source=local，alert 记因）；
+3. 仓内正文缺失/损坏/无版本标记：用上一版缓存正文
+   （source=cache，alert 记因）；
+4. 无缓存：用装载器内嵌最小兜底正文（source=fallback，
+   alert 记因），只够跑门铃＋team next 并响亮报告。
+每次装载写状态文件 <state>/<代号>-template.json（版本、来源、
+sha256、时刻、alert），门铃心跳同轮读它落 template_ver/
+template_src 版本戳——版本核对的消费者是巡查/文员读戳，
+不靠成员自报。校验通过的仓内/本地正文刷新缓存（原子写，
+非新鲜远端正文只进不退、不把新版缓存降级）；写缓存/状态
+失败降级为 alert 记因、仍输出已装载正文，legacy 同理。
+
+回退：`legacy` 子命令输出旧版（team-next-task.md 内 v2 模板
+段）正文并写 template_src=rollback 状态留痕；试点成员主
+agent 把它装回本机任务即一键回退，旧正文通道试点期并行保留。
+演练：`load --drill-fallback` 强制仓内读取失败，走缓存兜底
+并落 alert（验收用，不动缓存内容）。
+
+用法：
+  python3 thin_shell.py shell  --as baiN --root <克隆路径>
+  python3 thin_shell.py load   --as baiN --root <克隆路径>
+      [--state-dir <目录>] [--no-fetch] [--drill-fallback]
+  python3 thin_shell.py legacy --as baiN --root <克隆路径>
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+SHELL_VER = "team-next-shell-v1"
+BODY_FILE = "team-next-body.md"
+LEGACY_FILE = "team-next-task.md"
+_MEMBER = re.compile(r"^bai\d+$")
+_VER_RE = re.compile(r"模板版本[:：]\s*(\S+)")
+
+# 内嵌最小兜底：只在仓内正文与缓存双双不可用时启用。内容故意
+# 极简且永不变——它不是第二份模板正文，只保证不停摆＋告警。
+_FALLBACK_BODY = """模板版本: team-next-template-fallback
+身份：我是 <代号>。仓内模板正文与本地缓存均装载失败，本轮
+按最小兜底正文运行（告警见装载器输出首行 alert，不得静默）：
+在本机克隆目录 <克隆路径> 先跑门铃、再跑 team next，照输出
+办在办与点名行；板只能用 team 命令改；本轮报告与首个证据帖
+注明装载失败与 alert 值，并落 check 行进池报装载故障，不自行改本机任务正文。
+
+    cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./doorbell.py --as <代号> --root <克隆路径>
+    cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./team next --as <代号>
+"""
+
+
+def default_state_dir():
+    # 与门铃同一状态目录，门铃心跳从这里读装载状态落版本戳。
+    return os.path.expanduser("~/.local/state/team-doorbell")
+
+
+def body_version(text):
+    m = _VER_RE.search(text or "")
+    return m.group(1) if m else None
+
+
+def validate_body(text):
+    """正文可用性机械判定：有版本标记、长度足够、含门铃与
+    team next 两条承重命令。返回 (ok, 原因)。"""
+    if not text or len(text) < 500:
+        return False, "正文缺失或过短"
+    if not body_version(text):
+        return False, "正文无模板版本标记"
+    if "doorbell.py" not in text or "team next" not in text:
+        return False, "正文缺门铃/team next 承重命令"
+    return True, ""
+
+
+def _git(root, args, timeout=30):
+    return subprocess.run(
+        ["git", "-C", root] + list(args), capture_output=True,
+        text=True, timeout=timeout,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+
+
+def read_repo_body(root, fetch=True, drill=False):
+    """读仓内正文：fetch 后读 origin/main（不扰动工作区），
+    失败降级读工作区文件。返回 (text, source, alert)。"""
+    if drill:
+        return None, None, "drill: 强制仓内读取失败（演练）"
+    alert = ""
+    if fetch:
+        try:
+            r = _git(root, ["fetch", "--quiet", "origin", "main"])
+            if r.returncode != 0:
+                alert = f"fetch origin main 失败：{r.stderr.strip()[:160]}"
+        except Exception as e:  # 超时/无 git
+            alert = f"fetch origin main 异常：{e}"
+    try:
+        r = _git(root, ["show", f"origin/main:{BODY_FILE}"])
+        if r.returncode == 0 and r.stdout:
+            ok, why = validate_body(r.stdout)
+            if ok:
+                return r.stdout, ("repo" if not alert else "repo-stale"), alert
+            alert = (alert + "；" if alert else "") + f"远端正文不可用：{why}"
+        else:
+            alert = (alert + "；" if alert else "") + \
+                f"读 origin/main:{BODY_FILE} 失败"
+    except Exception as e:
+        alert = (alert + "；" if alert else "") + f"读远端正文异常：{e}"
+    try:
+        with open(os.path.join(root, BODY_FILE), encoding="utf-8") as f:
+            text = f.read()
+        ok, why = validate_body(text)
+        if ok:
+            return text, "local", alert
+        alert += f"；本地正文不可用：{why}"
+    except OSError as e:
+        alert += f"；本地正文读不到：{e}"
+    return None, None, alert
+
+
+def _atomic_write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def cache_path(state_dir, member):
+    return os.path.join(state_dir, f"{member}-body-cache.md")
+
+
+def state_path(state_dir, member):
+    return os.path.join(state_dir, f"{member}-template.json")
+
+
+def _state_dict(member, version, source, text, alert, now):
+    return {
+        "member": member, "template_ver": version,
+        "template_src": source,
+        "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "loaded_at": int(now), "alert": alert or "",
+    }
+
+
+def write_state(state_dir, member, version, source, text, alert, now):
+    state = _state_dict(member, version, source, text, alert, now)
+    _atomic_write(state_path(state_dir, member),
+                  json.dumps(state, ensure_ascii=False, sort_keys=True)
+                  + "\n")
+    return state
+
+
+def _ver_num(version):
+    m = re.search(r"-v(\d+)$", version or "")
+    return int(m.group(1)) if m else None
+
+
+def _join_alert(alert, note):
+    return (alert + "；" if alert else "") + note
+
+
+def load_body(member, root, state_dir, fetch=True, drill=False,
+              now=None):
+    """装载一轮正文。返回 (text, state dict)；text 为未替换
+    占位符的正本，替换在 render。永不抛错、永不返回空。"""
+    now = int(now if now is not None else time.time())
+    text, source, alert = read_repo_body(root, fetch=fetch, drill=drill)
+    if text is not None:
+        # 缓存刷新失败/单调守卫只降级记 alert，绝不丢已装载正文
+        try:
+            keep = False
+            if source != "repo":
+                # 非新鲜远端正文（local/repo-stale）不得把缓存降级：
+                # 缓存版本更新时只进不退，保留新版缓存
+                try:
+                    with open(cache_path(state_dir, member),
+                              encoding="utf-8") as f:
+                        cached_ver = body_version(f.read())
+                except OSError:
+                    cached_ver = None
+                new_num, old_num = (_ver_num(body_version(text)),
+                                    _ver_num(cached_ver))
+                if (new_num is not None and old_num is not None
+                        and old_num > new_num):
+                    keep = True
+                    alert = _join_alert(
+                        alert, f"缓存版本 {cached_ver} 新于本轮正文"
+                        f" {body_version(text)}，保留缓存不降级")
+            if not keep:
+                _atomic_write(cache_path(state_dir, member), text)
+        except OSError as e:
+            alert = _join_alert(alert, f"写缓存失败（正文照常输出）：{e}")
+    else:
+        try:
+            with open(cache_path(state_dir, member),
+                      encoding="utf-8") as f:
+                cached = f.read()
+        except OSError:
+            cached = ""
+        ok, _why = validate_body(cached)
+        if ok:
+            text, source = cached, "cache"
+        else:
+            text, source = _FALLBACK_BODY, "fallback"
+            alert += "；无可用缓存，走内嵌最小兜底正文"
+    try:
+        state = write_state(state_dir, member, body_version(text),
+                            source, text, alert, now)
+    except OSError as e:
+        # 状态写失败降级为 alert 记因，正文照常输出（同上出处）；
+        # 本轮无落戳，alert 随输出首行带进报告不静默
+        alert = _join_alert(alert, f"写装载状态失败（正文照常输出）：{e}")
+        state = _state_dict(member, body_version(text), source,
+                            text, alert, now)
+    return text, state
+
+
+def render(text, member, root):
+    return (text.replace("<代号>", member)
+            .replace("<克隆路径>", root)
+            .replace("<本机 muse-pings 克隆路径>", root))
+
+
+def legacy_body(root):
+    """旧版正文：team-next-task.md 内 v2 模板段（回退通道）。"""
+    with open(os.path.join(root, LEGACY_FILE), encoding="utf-8") as f:
+        text = f.read()
+    idx = text.find("模板版本:")
+    if idx < 0:
+        raise ValueError(f"{LEGACY_FILE} 无模板版本标记")
+    return text[idx:].strip() + "\n"
+
+
+def legacy_load(member, root, state_dir, now=None):
+    """回退装载：输出旧版正文＋写 rollback 状态留痕；状态写
+    失败降级为 alert 记因，不得吞掉回退正文（出处同 load_body）。"""
+    text = legacy_body(root)
+    alert = "回退旧版正文（试点回退路径留痕）"
+    now = time.time() if now is None else now
+    try:
+        state = write_state(state_dir, member, body_version(text),
+                            "rollback", text, alert, now)
+    except OSError as e:
+        alert = _join_alert(alert, f"写 rollback 状态失败（正文照常输出）：{e}")
+        state = _state_dict(member, body_version(text), "rollback",
+                            text, alert, now)
+    return text, state
+
+
+def shell_text(member, root):
+    """薄壳正文（装入本机定时任务的全部内容）：只有身份参数
+    与装载逻辑。改壳须逐人一次，故此文本应力求永不变。"""
+    return f"""薄壳版本: {SHELL_VER}
+身份：我是 {member}。这是 team next 自唤醒预定任务（job id：
+team-next-{member}），本机唯一唤醒源。本任务正文为薄壳：
+模板正文正本在仓内 team-next-body.md，每轮装载执行，
+正文升级不改本壳。
+
+每轮到点后先运行装载器，照其输出的正文全文执行本轮
+（输出首行 template_ver/template_src/alert 须带进本轮
+报告；alert 非 none 不得静默，继续按输出正文办活）：
+
+    cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./thin_shell.py load --as {member} --root {root}
+
+装载器本身运行失败（脚本缺失/报错无正文输出）时不得停摆：
+直接在本机克隆目录跑门铃与 team next 照输出办活，并在本轮
+报告注明装载器失败：
+
+    cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./doorbell.py --as {member} --root {root}
+    cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./team next --as {member}
+
+间隔按身份恒定（其余 15 分钟、bai0 45 分钟，安装时一次设入
+schedule 并 cron.view 读回），每轮不机算自切。
+"""
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="team-next 薄壳装载器")
+    ap.add_argument("cmd", choices=("shell", "load", "legacy"))
+    ap.add_argument("--as", dest="member", required=True)
+    ap.add_argument("--root", required=True)
+    ap.add_argument("--state-dir", default=None)
+    ap.add_argument("--no-fetch", action="store_true",
+                    help="不 fetch，只读已有 origin/main/本地（演练）")
+    ap.add_argument("--drill-fallback", action="store_true",
+                    help="强制仓内读取失败，演练缓存兜底＋告警")
+    args = ap.parse_args(argv)
+    if not _MEMBER.match(args.member or ""):
+        print("thin_shell: --as 须为 bai+数字代号", file=sys.stderr)
+        return 2
+    root = os.path.abspath(args.root)
+    state_dir = args.state_dir or default_state_dir()
+    if args.cmd == "shell":
+        print(shell_text(args.member, root), end="")
+        return 0
+    if args.cmd == "legacy":
+        text, state = legacy_load(args.member, root, state_dir)
+        print(f"[thin-shell] template_ver={state['template_ver']} "
+              f"template_src=rollback alert={state['alert']}")
+        print(render(text, args.member, root), end="")
+        return 0
+    text, state = load_body(args.member, root, state_dir,
+                            fetch=not args.no_fetch,
+                            drill=args.drill_fallback)
+    print(f"[thin-shell] template_ver={state['template_ver']} "
+          f"template_src={state['template_src']} "
+          f"alert={state['alert'] or 'none'}")
+    print("--- 以下为装载正文，照此执行本轮 ---")
+    print(render(text, args.member, root), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

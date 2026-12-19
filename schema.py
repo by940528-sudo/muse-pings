@@ -451,7 +451,7 @@ _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
                # 能力位与 REST 打点（旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
-               "doorbell_ver",
+               "doorbell_ver", "template_ver", "template_src",
                "rest_delta", "rest_used", "rest_rem")
 
 def _stamp_int(v):
@@ -474,7 +474,7 @@ def parse_stamp(text):
            "brief_gap": None, "round_gap": None,
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
-           "doorbell_ver": None,
+           "doorbell_ver": None, "template_ver": None, "template_src": None,
            "rest_delta": None, "rest_used": None, "rest_rem": None,
            "raw": {}}
     for line in lines[1:]:

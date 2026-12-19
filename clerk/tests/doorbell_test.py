@@ -89,6 +89,24 @@ class HeartbeatContentTest(unittest.TestCase):
                          flags.STAMP_SCHEMA_VER)
         self.assertNotIn("next_interval_min", content)
         self.assertIn("rest_delta: none\n", content)
+        # 未切换薄壳：版本戳显式 none，不冒充已装载（ops#692）
+        self.assertIn("template_ver: none\n", content)
+        self.assertIn("template_src: none\n", content)
+
+    def test_template_version_stamp(self):
+        # 薄壳装载版本随心跳落戳，parse_stamp 可读回（ops#692
+        # 板行 5253：版本核对消费者为巡查/文员读戳）
+        content = doorbell.heartbeat_content(
+            NOW, UNDER, {}, None, team_ver="v51",
+            template={"template_ver": "team-next-template-v3",
+                      "template_src": "cache"})
+        self.assertIn("template_ver: team-next-template-v3\n",
+                      content)
+        self.assertIn("template_src: cache\n", content)
+        st = teamlib.parse_stamp(content)
+        self.assertEqual(st["template_ver"],
+                         "team-next-template-v3")
+        self.assertEqual(st["template_src"], "cache")
 
 
 class DoorbellRunTest(unittest.TestCase):

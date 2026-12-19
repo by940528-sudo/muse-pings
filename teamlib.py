@@ -785,31 +785,30 @@ _TEMPLATE_VER_RE = re.compile(r"模板版本[:：]\s*(\S+)")
 
 
 def template_version(text):
-    """定时任务正文/模板的版本标记（team-next-task.md 正文模板
-    首行「模板版本: team-next-template-vN」）；无标记返回 None。"""
+    """定时任务正文/模板版本标记（首行「模板版本: …-vN」）；无标记 None。"""
     m = _TEMPLATE_VER_RE.search(text or "")
     return m.group(1) if m else None
 
 
+KNOWN_SHELL_VER = "team-next-shell-v1"  # 已知薄壳版本，与 thin_shell.SHELL_VER 同值、升版同改
+
+
 def template_verdict(body_text, template_text):
-    """本机定时任务正文版本与模板一致性判据（方案 §3-G①）。
-    body_text 为 None＝未提供本机正文导出件：脚本读不到调度器，
-    报 WARN 给正解，不假装 PASS。"""
+    """本机正文版本与模板一致性判据（方案 §3-G①）；body_text 为 None 报 WARN 给正解。"""
     want = template_version(template_text)
     if body_text is None:
-        return "WARN", (f"未提供本机定时任务正文导出件，无法核模板"
-                        f"版本（模板现行 {want}；正解：把本机任务正文"
-                        "导出到文件并设 TEAM_TASK_BODY_FILE=<路径> "
-                        "后重跑 doctor/accept）")
+        return "WARN", f"未提供本机定时任务正文导出件，无法核模板版本（模板现行 {want}；正解：导出正文并设 TEAM_TASK_BODY_FILE=<路径> 后重跑 doctor/accept）"
+    # 薄壳：已知壳版本＋装载命令才 PASS（未知版报红），正文版本以心跳 template_ver/template_src 落戳核对
+    shell_m = re.search(r"薄壳版本[:：]\s*(\S+)", body_text or "")
+    if shell_m and "thin_shell.py load" in body_text:
+        if shell_m.group(1) != KNOWN_SHELL_VER:
+            return "FAIL", (f"本机正文薄壳版本 {shell_m.group(1)} 非已知版（现行 {KNOWN_SHELL_VER}；"
+                            "正解：按 thin_shell.py shell 重新生成薄壳装回本机任务正文并 cron.view 读回）")
+        return "PASS", f"本机正文为薄壳 {shell_m.group(1)}，模板正文版本以每轮心跳 template_ver/template_src 落戳核对"
     got = template_version(body_text)
-    if got is None:
-        return "FAIL", (f"本机正文无模板版本标记（模板现行 {want}，"
-                        "属旧版正文；正解：按 team-next-task.md "
-                        "模板全文更新本机任务正文）")
     if got != want:
-        return "FAIL", (f"本机正文模板版本 {got} ≠ 模板现行 {want}"
-                        "（正解：按 team-next-task.md 模板全文更新"
-                        "本机任务正文并 cron.view 读回）")
+        why = "无模板版本标记，属旧版正文" if got is None else f"模板版本 {got} ≠ 模板现行 {want}"
+        return "FAIL", f"本机正文{why}（模板现行 {want}；正解：按 team-next-task.md 模板全文更新本机任务正文并 cron.view 读回）"
     return "PASS", f"本机正文模板版本 {got} 与模板一致"
 
 

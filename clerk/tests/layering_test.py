@@ -42,6 +42,7 @@ LAYER = {
     "render": 3, "patrol": 3,
     # 4 命令层：只解析与调度
     "team": 4, "cli": 4, "doorbell": 4, "worldbuild": 4, "longrun_template": 4,
+    "thin_shell": 4,  # 薄壳装载命令（ops#692 板行 5253，无仓内模块依赖）
     "worldrun": 4, "common": 4, "review": 4, "hygiene": 4,
     "commands": 4, "misc": 4, "xrepo": 4, "apply": 4, "entry": 4,
 }
