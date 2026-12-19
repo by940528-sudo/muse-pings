@@ -155,6 +155,20 @@ class CommentRefGateTest(unittest.TestCase):
         errs = gates.check_comment_refs(raised, raised, base)
         self.assertTrue(any("基线被抬高" in e for e in errs), errs)
 
+    def test_merged_file_entries_translate_from_predecessors(self):
+        # 合并新文件承接前身存量条目不算新增（计数只许缩）；
+        # 前身没有的条目、或计数超前身之和，仍红。
+        base = {"facts.py": {"k1": 1}, "boardhist.py": {"k2": 2}}
+        moved = {"schema.py": {"k1": 1, "k2": 1}}
+        self.assertEqual(
+            gates.check_comment_refs(moved, moved, base), [])
+        grown = {"schema.py": {"k1": 1, "k3": 1}}
+        errs = gates.check_comment_refs(grown, grown, base)
+        self.assertTrue(any("新增条目" in e for e in errs), errs)
+        raised = {"schema.py": {"k2": 3}}
+        errs = gates.check_comment_refs(raised, raised, base)
+        self.assertTrue(any("基线被抬高" in e for e in errs), errs)
+
     def test_current_tree_green(self):
         baseline = gates.load_baseline(
             os.path.join(ROOT, gates.COMMENT_BASELINE_NAME))

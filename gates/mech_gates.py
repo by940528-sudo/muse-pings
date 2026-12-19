@@ -236,6 +236,14 @@ def check_sizes(measured, baseline, base_baseline=None):
 # ---------- ③ 注释出处门 ----------
 
 COMMENT_SCAN_GLOBS = SCAN_GLOBS + ("gh/*.py",)
+# 注释灰名单合并登记：多旧文件并成一新文件时，base 比对时
+# 前身条目翻译到新文件、计数上限＝各前身之和，只许缩——
+# 搬家不算新增、借合并新增条目或抬高计数仍红（同体量门
+# BASELINE_MERGES 口径）。新增合并同批在此登记。
+COMMENT_BASELINE_MERGES = {
+    "schema.py": ("facts.py", "boardsnap.py", "boardhist.py"),
+    "render.py": ("teamquery.py", "wakebrief.py"),
+}
 # 单号/板行号形态：ops 井号数字、仓名井号数字、裸井号数字、
 # 板行加数字。井号前须非词字符，防颜色码与锚点误伤。
 COMMENT_REF_RE = re.compile(
@@ -314,7 +322,10 @@ def check_comment_refs(measured, baseline, base_baseline=None):
                     "降到实测值（--write-baseline）")
     if base_baseline is not None:
         for rel in sorted(baseline):
-            old = base_baseline.get(rel, {})
+            old = dict(base_baseline.get(rel, {}))
+            for src in COMMENT_BASELINE_MERGES.get(rel, ()):
+                for key, n in base_baseline.get(src, {}).items():
+                    old[key] = old.get(key, 0) + n
             for key in sorted(baseline[rel]):
                 if key not in old:
                     errs.append(

@@ -70,6 +70,11 @@ def ref_status_detail(api, ref):
         out["head"] = ((pdata.get("head") or {}).get("sha") or "")[:8]
         out["merged"] = bool(pdata.get("merged"))
         out["state"] = pdata.get("state")
+        # issues 面 closed_at 缺失时以 pulls 面关闭/合入时刻
+        # 补齐：证据锚判读不因单面缺字段失效。
+        out["closed_at"] = (out["closed_at"]
+                            or pdata.get("closed_at")
+                            or pdata.get("merged_at") or "")
     return out, ""
 
 
@@ -222,9 +227,9 @@ def pr_review_facts_detail(api, ref, board_rows=None):
     verdicts/url），供 derive.review_obligation_dissolved 同判据
     复核。身份识别同 facts 口径（首署名 -> Agent 行 -> 板行号
     反查 owner -> 未知，禁回退 login）；board_rows 须为
-    schema.identity_rows(活板, 归档行) 并集（：
+    schema.identity_rows(活板, 归档行) 并集（
     verdict/返工回执/推头者同口径，审查行归档后仍反查得到）。
-    任一步读不到返回 (None, error)（：error 带底层
+    任一步读不到返回 (None, error)（error 带底层
     原因——异常类型/原文截断、HTTP 状态与 message、缺失字段，
     调用方拒绝文案原样带出，fail-closed 口径不变：仍拒绝、
     不落行、不凭缺失放行；成功 error 为空串）。
@@ -234,8 +239,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
     失败区分：非 PR 无推头者、不硬拒认领。例外：404 message
     明示实体不在 world facts（localfacts 缺实体标记，含
     generated_at）时不是「已证非 PR」而是事实缺失，返回
-    (None, error) 让 claim fail-closed 并带原因（
-    验收：PR 不在 facts 与真非 PR 可区分）。"""
+    (None, error) 让 claim fail-closed 并带原因（验收：PR 不在 facts 与真非 PR 可区分）。"""
     tgt = ref_target(ref)
     if tgt is None:
         return None, f"ref 认不出：{ref}"

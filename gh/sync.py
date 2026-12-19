@@ -105,6 +105,10 @@ def _issue_fact(repo, item):
     return {"repo": repo, "number": item.get("number"), "state": state,
             "created_at": item.get("created_at") or "",
             "updated_at": item.get("updated_at") or "",
+            # closed_at 必须入事实面：证据锚判读
+            # （teamlib.is_evidence_anchor_row）靠它区分关单后
+            # 新建行与关单前存量行；缺失时豁免整类失效。
+            "closed_at": item.get("closed_at") or "",
             "author": _author(item), "title": item.get("title") or "",
             "url": item.get("html_url") or "",
             "body": (item.get("body") or "") if state == "open" else ""}
@@ -115,6 +119,7 @@ def _pr_fact(repo, item):
     return {"repo": repo, "number": item.get("number"),
             "state": item.get("state") or "",
             "merged_at": pr.get("merged_at") or "",
+            "closed_at": item.get("closed_at") or "",
             "base_ref": "", "head_sha": "", "head_branch": "",
             "head_pushed_at": "", "head_pusher": "",
             "mergeable": "unknown",
@@ -595,6 +600,50 @@ def _run_supplements(meter, jobs, decide_jobs, prs, branches,
                 "head_pushed_at": pr["head_pushed_at"]}
 
 
+def _closed_at_backfill_repos(issues, prs, repo_list):
+    """存量事实缺 closed_at 键的仓：增量水位永不重读窗外
+    老关单，只补新事实修不好存量，该仓本轮改全量列表一次
+    （state=all 分页，零逐实体补取），回填后键齐、下轮回
+    增量。"""
+    return {repo for repo in repo_list
+            if any("closed_at" not in e
+                   for e in list(issues.values())
+                   + list(prs.values())
+                   if e.get("repo") == repo)}
+
+
+def _converge_closed_at(issues, prs, repos):
+    """全量列表仍查不到的存量实体置空键收敛，不每轮重复
+    全量（空＝关闭时刻 unknown，判读侧披露）。"""
+    for e in list(issues.values()) + list(prs.values()):
+        if e.get("repo") in repos and "closed_at" not in e:
+            e["closed_at"] = ""
+
+
+def _list_repos(meter, repo_list, watermarks, backfill_repos,
+                degraded, max_workers):
+    """并发拉各仓增量列表（回填仓全量）；单仓失败保留旧
+    事实、水位不推进并 degraded 出声。"""
+    def list_repo(repo):
+        try:
+            since = "" if repo in backfill_repos else (
+                watermarks.get(repo) or "")
+            return repo, _list_changed(meter, repo, since), None
+        except Exception as e:
+            return repo, None, e
+
+    listed = {}
+    with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
+        for repo, items, err in pool.map(list_repo, repo_list):
+            if err is not None:
+                degraded.append(f"{repo} 增量列表读取失败"
+                                f"（{type(err).__name__}: {err}），"
+                                f"保留旧事实、水位不推进")
+            else:
+                listed[repo] = items
+    return listed
+
+
 def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
                 max_workers=8):
     """REST 增量取全仓 PR/Issue 事实：prev 为上一份快照
@@ -616,22 +665,10 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
     changed = {"prs": 0, "issues": 0}
     repo_list = repos if repos is not None else repo_fulls(owner)
 
-    def list_repo(repo):
-        try:
-            return repo, _list_changed(meter, repo,
-                                       watermarks.get(repo) or ""), None
-        except Exception as e:
-            return repo, None, e
-
-    with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-        listed = dict()
-        for repo, items, err in pool.map(list_repo, repo_list):
-            if err is not None:
-                degraded.append(f"{repo} 增量列表读取失败"
-                                f"（{type(err).__name__}: {err}），"
-                                f"保留旧事实、水位不推进")
-            else:
-                listed[repo] = items
+    backfill_repos = _closed_at_backfill_repos(
+        issues, prs, repo_list)
+    listed = _list_repos(meter, repo_list, watermarks,
+                         backfill_repos, degraded, max_workers)
 
     # 先判变更、攒补取任务；补取并发跑，合并按仓序确定性收口。
     jobs = []       # (repo, pr dict, old dict|None, updated)
@@ -654,6 +691,8 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
                 old = prs.get((repo, number))
                 if (old and old.get("updated_at") == updated
                         and not _pr_incomplete(old)):
+                    if "closed_at" not in old:  # 存量回填
+                        old["closed_at"] = item.get("closed_at") or ""
                     continue  # 水位边界重读且补取已齐：去重零补取
                 pr = _pr_fact(repo, item)
                 if old and old.get("mergeable_since"):
@@ -662,6 +701,8 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
             else:
                 old = issues.get((repo, number))
                 if old and old.get("updated_at") == updated:
+                    if "closed_at" not in old:  # 存量回填
+                        old["closed_at"] = item.get("closed_at") or ""
                     continue
                 fact = _issue_fact(repo, item)
                 issues[(repo, number)] = fact
@@ -687,6 +728,7 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
             pr = dict(old)
             jobs.append((repo, pr, old, old.get("updated_at") or ""))
 
+    _converge_closed_at(issues, prs, backfill_repos & set(listed))
     _run_supplements(meter, jobs, decide_jobs, prs, branches,
                      per_repo, degraded, changed, max_workers)
     for repo, info in per_repo.items():

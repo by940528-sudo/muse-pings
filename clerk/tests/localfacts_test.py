@@ -89,6 +89,42 @@ class LocalFactsApiTest(unittest.TestCase):
         self.assertEqual(st["state"], "open")
         self.assertFalse(st["is_pr"])
 
+    def test_closed_at_transmitted_issue_and_pr_only(self):
+        # 板行 5118：world facts closed_at 经 localfacts 到
+        # ref_status 不丢失；PR 在册而 issue 不在时以
+        # merged_at 补关闭时刻。
+        doc = {"generated_at": NOW - 60, "facts": {
+            "issues": [{"repo": "by940528-sudo/muse-ops",
+                        "number": 499, "state": "closed",
+                        "title": "老关单", "body": "",
+                        "author": "",
+                        "created_at": "2026-12-15T04:17:32Z",
+                        "updated_at": "2026-12-15T08:11:15Z",
+                        "closed_at": "2026-12-15T08:11:15Z",
+                        "url": "https://example/499"}],
+            "prs": [{"repo": "by940528-sudo/muse-pings",
+                     "number": 257, "state": "closed",
+                     "title": "已合入", "body": "", "author": "",
+                     "base_ref": "main", "head_branch": "work/x",
+                     "head_sha": "a" * 40, "head_pushed_at": "",
+                     "head_pusher": "", "mergeable": "unknown",
+                     "merged_at": "2026-12-19T06:58:14Z",
+                     "created_at": "2026-12-19T00:00:00Z",
+                     "updated_at": "2026-12-19T06:58:14Z",
+                     "url": "https://example/257",
+                     "verdicts": [], "rework_done": [],
+                     "changed_files": [], "checks": [],
+                     "checks_error": ""}],
+            "branches": []}}
+        lf = localfacts.LocalFacts(doc=doc)
+        st = gh.ref_status(lf.api, "ops#499")
+        self.assertEqual(st["closed_at"],
+                         "2026-12-15T08:11:15Z")
+        st = gh.ref_status(lf.api, "pings#257")
+        self.assertTrue(st["merged"])
+        self.assertEqual(st["closed_at"],
+                         "2026-12-19T06:58:14Z")
+
     def test_missing_entity_404_not_pr(self):
         # ops#683：实体两面皆不在 facts 不是「已证非 PR」，是
         # 事实缺失——detail 版 (None, 带 generated_at 的原因)，

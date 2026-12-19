@@ -173,6 +173,13 @@ class RefAndIdentityTest(unittest.TestCase):
                 rows, "pings#273"), "bai6")
 
 
+    def test_machine_token_stops_at_chinese_comma(self):
+        # 机读行 token 止于中文逗号，不吞其后文字
+        m = schema.MACHINE_RE["author"].search("执行人：bai4，foo")
+        self.assertEqual(m.group(1), "bai4")
+        m = schema.MACHINE_RE["reviewer"].search("审查者：pool，待认领")
+        self.assertEqual(m.group(1), "pool")
+
 class FreshnessTest(unittest.TestCase):
     def test_same_snapshot判定(self):
         fr = schema.freshness(1000, "world", 1100, schema.WORLD_FRESH_SEC)

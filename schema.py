@@ -26,7 +26,7 @@ import flags # 开关统一登记入口
 JST = timezone(timedelta(hours=9))
 
 # 静态名单只作 presence 展示基线，不作任何身份门或成员回退：人员集合的正本是 derive_members 现算（戳持有者 ∪ 板行 owner），
-# 代号合法性看 MEMBER_SHAPE 形状——新人形状合法即准入，不靠往本名单里补名（2026-12-11 用户裁定改推导； 定形状准入）。
+# 代号合法性看 MEMBER_SHAPE 形状——新人形状合法即准入，不靠往本名单里补名（2026-12-11 用户裁定改推导、定形状准入）。
 MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
            "bai7", "bai8", "bai9")  # 基线停更不挡人：bai10 起靠戳现算入集
 
@@ -37,10 +37,10 @@ MEMBER_SHAPE = r"bai\d+"
 
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
-# 身份识别唯一正本（by940528-sudo/ 裁定四）：全队共用 GitHub 账号，login 分不出成员，
+# 身份识别唯一正本（裁定四）：全队共用 GitHub 账号，login 分不出成员，
 # 禁止回退 login 冒充身份。顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 板行号反查 owner ->
 # 未知（空值）。worldio/gh.entity/team/clerk 共用；反查面恒为活板＋归档行并集（identity_rows，
-#：审查行合入后归档是必然时序）。板行号反查只认两类提及（裁定/4725实施，实证 pings#209）：本 PR 审查行（kind=review 且 ref=本 PR），或署名语境板行
+# 审查行合入后归档是必然时序）。板行号反查只认两类提及（裁定与实施，实证 pings#209）：本 PR 审查行（kind=review 且 ref=本 PR），或署名语境板行
 # （identity_candidates 的 signature 标记）；引用裁定/实施/他行（「按…板行 N 裁定」「见板行 N」）
 # 不作身份线索——无署名 verdict 首引他人裁定行曾误认其 owner 为 approver，大件下更可能误凑第二审。判据只此一处，各调用面传 pr_ref 共用，不各写一份。
 _AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
@@ -113,13 +113,13 @@ def identity_candidates(text):
     return out
 
 def identity_clues(text):
-    """署名线索 -> (by, board_row)：by 认首署名/Agent 行，board_row 为第一个署名语境板行号（引用行不带回，；全候选走 identity_candidates）。"""
+    """署名线索 -> (by, board_row)：by 认首署名/Agent 行，board_row 为第一个署名语境板行号（引用行不带回；全候选走 identity_candidates）。"""
     by = author_prefix(text) or agent_line(text) or ""
     return by, next((rid for rid, sig in identity_candidates(text) if sig), None)
 
 def identity_rows(live_rows, archived_rows):
     """身份反查板行面单点：活板＋归档行并集，同 id 活板优先（归档迁移竞态/行复活时以活板 owner 为准）。一切 resolve_identity/identity_candidates 反查调用面统一传本并集
-    ，不许只传活板（实证 pings#257）。"""
+    ，不许只传活板。"""
     seen, out = set(), []
     for r in list(live_rows or ()) + list(archived_rows or ()):
         if r.get("id") not in seen:
@@ -155,7 +155,7 @@ def resolve_identity(text, board_rows=None, pr_ref=None):
     return resolve_board_candidates(identity_candidates(text), board_rows, pr_ref)[0]
 
 def author_identity(title, body=""):
-    """PR/issue 作者代号：标题首署名 -> 正文 Agent 行 -> 未知空值（不回退 login，by940528-sudo/ 裁定四）。"""
+    """PR/issue 作者代号：标题首署名 -> 正文 Agent 行 -> 未知空值（不回退 login，裁定四）。"""
     return author_prefix(title) or agent_line(body) or ""
 
 def member_sort_key(name):
@@ -365,11 +365,11 @@ _REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
 
 _CANON_RE = re.compile(r"^(?:([^/\s]+)/)?([A-Za-z0-9_-]+)#(\d+)$")
 _LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
-# 完整 URL 形态（裁定、 comment 7866182277）：整串链接贴进 --ref 曾静默进板（存量 4883/4889）且判读面全认不出；读侧增认归一、写侧 cmd_add 硬拒认不出者，双边覆盖整类。
+# 完整 URL 形态（裁定）：整串链接贴进 --ref 曾静默进板（存量 4883/4889）且判读面全认不出；读侧增认归一、写侧 cmd_add 硬拒认不出者，双边覆盖整类。
 _URL_RE = re.compile(r"^https://github\.com/([^/\s]+)/([^/\s]+)/(?:issues|pull)/(\d+)/?$", re.IGNORECASE)
 
 def make_ref(repo, number):
-    """仓（全名或短名）+ 号 -> 规范 ref，如 make_ref('muse-ops', 27)=''。"""
+    """仓（全名或短名）+ 号 -> 规范 ref，如 make_ref('muse-ops', 27)='ops#27'。"""
     return f"{_REPO_TOKEN.get(str(repo).lower(), repo)}#{int(number)}"
 
 def parse_ref(ref):
@@ -515,7 +515,7 @@ def load_stamps_dir(stamps_dir):
                 out[name[:-4]] = st
     return out
 
-# ---------- 新鲜度三元组与同快照判定（by940528-sudo/ 方案 §3-A 唯一单点） ----------
+# ---------- 新鲜度三元组与同快照判定（方案 §3-A 唯一单点） ----------
 # 每个对外信号（门铃判定/next 呈现/板面快照/spec-BRIEF 版本/克隆同步/配额/world 快照）呈现时带「截至时刻/来源/是否过期」三元组，同一
 # 生成函数产出、同一格式化函数呈现，各处不手拼时刻文案（EXP-0012）。
 WORLD_FRESH_SEC = 15 * 60  # 设计 §3.4：world 快照 ≤15 分钟直接用
@@ -766,8 +766,8 @@ def rest_stamp_lines(delta, last_used, last_remaining):
 # 机读行口径正本（4102 裁定）：ops PR 模板（.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
 # 形态是 `Agent: baiN`＋`审查者：pool`＋`代次：板行 N gen=G`——作者识别以 Agent 行为准、审查者 pool 是池审占位（实际 approver
 # 由 verdict 链逐头核对，pool 占位本身不充当 approver）。parser须认模板形态：字段值捕获止于中文标点/括号（「审查者：pool，池中
-# 认领」不得把整句吞成审查者，by940528-sudo/ 实证），执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧单行 形态（代次/执行人/审查者/验收人以｜分隔）继续认。
-_MACHINE_TOKEN = r"([^\s｜|。；、：:（）()【】\[\]<>《》]+)"
+# 认领」不得把整句吞成审查者，实证），执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧单行 形态（代次/执行人/审查者/验收人以｜分隔）继续认。
+_MACHINE_TOKEN = r"([^\s｜|，。；、：:（）()【】\[\]<>《》]+)"
 MACHINE_RE = {
     "gen": re.compile(r"代次\s*[:：]\s*(?:板行\s*\d+\s*gen\s*=\s*)?(?<!\d)(\d+)"),
     "author": re.compile(r"执行人\s*[:：]\s*" + _MACHINE_TOKEN),
@@ -930,7 +930,7 @@ def parse_machine_line(body, members=None):
                       + MEMBER_SHAPE + r")\b", head)
         out["author"] = m.group(1) if m else None
     if not out["gen"]:
-        # 代次回退认裸 gen=N（：无「代次：」前缀的 「板行 N gen=G」写法）。
+        # 代次回退认裸 gen=N（无「代次：」前缀的「板行 N gen=G」写法）。
         m = re.search(r"\bgen=(\d+)\b", head)
         out["gen"] = m.group(1) if m else None
     # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。审查者须在成员集合内：计划层传 derive_members 现算集合，新人自动入集。
@@ -956,7 +956,7 @@ REREVIEW_REQUEST_MARKS = ("请复审", "请求复审", "返工交件", "交件�
 
 
 def parse_rework_done(body):
-    """单条评论正文是否带返工完成标记（by940528-sudo/）：标记集 REREVIEW_REQUEST_MARKS 唯一正本，与文员返工交件门
+    """单条评论正文是否带返工完成标记：标记集 REREVIEW_REQUEST_MARKS 唯一正本，与文员返工交件门
     （_author_rereview_request）共用同一判读入口，不各写一份。去引用行/围栏代码块（clean_body）与行内代码后判读，引用他人回执、贴模板不触发；ASCII 标记不分大
     小写。本函数只判标记在不在，作者身份与时序（须作者本人、晚于打回verdict）由 derive.rework_done_signal 核——信号只触发re-review 呈现，不产生
     approve/merge-ready。"""
@@ -974,7 +974,7 @@ _SUSPENDED_REVIEW_HEAD_RE = re.compile(
 def parse_suspended_review(body):
     """单条评论是否为挂起续审帖：审查者审毕当前头
     但因冲突等原因挂起、等作者推新头续审，非 verdict。形态
-    严格锚定实证帖式（by940528-sudo/ 九帖）：
+    严格锚定实证帖式（九帖）：
     首个非空行须为「[baiN] 挂起续审（非 verdict）…」且首部
     五个非空行内带「所审头：<sha>」。引用行/围栏代码块先经
     clean_body 剥除，引用他人挂起帖、句中提及、贴模板不触发；
@@ -1392,7 +1392,7 @@ def entered_at_fast(clone, rid, deadline=None):
 def ages_for(clone, rids):
     """批量取版本进入时刻 {rid: epoch|None}（load/stuck 的年龄源）。
     只对需要年龄的行调用（在办/池 ready），不全板走。逐行
-    entered_at_fast 最新往回流式走（：实测 12 行
+    entered_at_fast 最新往回流式走（实测 12 行
     全史路约 38s、快路约 5.5s；单次批量 git log --name-only
     反更慢约 11.6s、并行撞共享 cat-file 与 CPU，均不用），
     与全史路结果一致。"""

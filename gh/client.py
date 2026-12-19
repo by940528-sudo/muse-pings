@@ -129,7 +129,7 @@ class Client:
     def pr_review_detail(self, ref, board_rows=None):
         """(PR 评审事实|None, 底层原因)：拒绝文案须带原因的
         调用方（claim/merge）直调，fail-closed 口径不变
-        （by940528-sudo/）。"""
+        。"""
         return _entity.pr_review_facts_detail(
             self._api, ref, board_rows=board_rows)
 
@@ -139,7 +139,7 @@ class Client:
 
     def pr_readiness_detail(self, ref, board_rows=None):
         """(PR 就绪事实|None, 底层原因)：ready 拒绝文案带
-        原因（by940528-sudo/）。"""
+        原因。"""
         return _entity.pr_readiness_facts_detail(
             self._api, ref, board_rows=board_rows)
 

@@ -664,6 +664,47 @@ class EvidenceAnchorStuckTest(unittest.TestCase):
         self.assertEqual(self._cats(res, "board_gh_conflict"), [])
 
 
+    def test_old_closed_issue_followup_vs_stock_and_unknown(self):
+        # 板行 5118 验收三形态（实证 5112/5113）：窗外老关单
+        # closed_at 在场时关单后新建行不报、关单前存量行照报；
+        # closed_at 缺失时照报并披露 unknown（豁免只认显式标记）。
+        closed = NOW - 5 * 86400
+        ev = mkrow(5112, owner="bai4", state="doing",
+                   lease_until=NOW + 3600, ref="ops#499",
+                   kind="work",
+                   meta=teamlib.fmt_meta(
+                       {"created_at": str(NOW - 600)}))
+        stock = mkrow(7, owner="bai1", state="doing",
+                      lease_until=NOW + 3600, ref="ops#499",
+                      kind="work",
+                      meta=teamlib.fmt_meta(
+                          {"created_at": str(closed - 600)}))
+        gh = {"ops#499": {"state": "closed", "title": "老关单",
+                          "merged": False, "is_pr": False,
+                          "closed_at": self._iso(closed)}}
+        res = self._res([ev], gh)
+        self.assertEqual(
+            self._cats(res, "closed_issue_open_rows"), [])
+        self.assertEqual(self._cats(res, "board_gh_conflict"), [])
+        res = self._res([ev, stock], gh)
+        f = [x for x in res["findings"]
+             if x["category"] == "closed_issue_open_rows"]
+        self.assertEqual([x["row_ids"] for x in f], [[7]])
+        self.assertFalse(f[0]["closed_at_unknown"])
+        gh_unknown = {"ops#499": dict(gh["ops#499"],
+                                      closed_at="")}
+        res = self._res([ev], gh_unknown)
+        f = [x for x in res["findings"]
+             if x["category"] == "closed_issue_open_rows"]
+        self.assertEqual([x["row_ids"] for x in f], [[5112]])
+        self.assertTrue(f[0]["closed_at_unknown"])
+        self.assertEqual(
+            res["disclosures"]["closed_at_unknown_refs"],
+            ["ops#499"])
+        self.assertIn("closed_at unknown",
+                      "\n".join(render.fmt_stuck(res)))
+
+
 class StaleRowCooldownTest(unittest.TestCase):
     """stale_unblocked 自动落行配套（ops#537）：检查行人工
     done 后冷却、巡查机制行不自触发。"""
