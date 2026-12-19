@@ -121,16 +121,16 @@ class HandoffPackTest(unittest.TestCase):
 class HandoffCliTest(unittest.TestCase):
     def test_registered_and_help_synced(self):
         # 验收③：help 与登记表同步（子命令清单含 handoff 用法）
-        self.assertIn("handoff", team._COMMAND_FLAGS)
-        self.assertIn("handoff", team._COMMAND_USAGE)
+        self.assertIn("handoff", team.COMMANDS)
+        self.assertTrue(team.COMMANDS["handoff"].usage)
         self.assertTrue(
-            team._COMMAND_USAGE["handoff"].startswith("team handoff "))
-        rc, args, _g = team._cli_guard(["handoff", "--help"])
+            team.COMMANDS["handoff"].usage.startswith("team handoff "))
+        rc, args, _g = team.COMMANDS.cli_guard(["handoff", "--help"])
         self.assertEqual(rc, 0)
-        rc, _a, _g = team._cli_guard(["handoff", "--bogus", "--as",
+        rc, _a, _g = team.COMMANDS.cli_guard(["handoff", "--bogus", "--as",
                                       "bai12"])
         self.assertEqual(rc, 2)
-        rc, args, globals_ = team._cli_guard(
+        rc, args, globals_ = team.COMMANDS.cli_guard(
             ["handoff", "4247", "--action", "推分支",
              "--tried", "fetch", "--json", "--as", "bai12"])
         self.assertIsNone(rc)

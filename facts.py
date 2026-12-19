@@ -451,15 +451,13 @@ def parse_head_single_declaration(body):
         # 注册表外仓名：不是可认声明，继续扫首部其余行
     return None
 
-_STAMP_KEYS = ("used_pct", "quota_rem", "reset_at",
+# schema_ver 新戳恒带、缺位/坏值＝0；兼容逼删见 flags（ops#662）
+_STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
                "next_interval_min",
-               # 门铃心跳能力位（设计 §4.1，by940528-sudo/muse-ops#307）：board_read full|text-only、shell ok|blocked、
-               # brief_ver_verified 版号或 none、quota ok|unknown。
+               # 能力位（ops#307）与 REST 打点（ops#437，旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
                "doorbell_ver",
-               # REST 打点增量（by940528-sudo/muse-ops#437 行 A）：rest_delta 自上次落戳各分桶增量、rest_used/rest_rem
-               # 最近响应头 x-ratelimit-used/remaining。旧戳无此三行＝未报（读侧 None/{}），与新戳零增量 none 区分。
                "rest_delta", "rest_used", "rest_rem")
 
 def _stamp_int(v):
@@ -471,13 +469,13 @@ def _stamp_int(v):
 def parse_stamp(text):
     """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
 
-    返回 {epoch, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, next_interval_min, board_read,
+    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, next_interval_min, board_read,
     shell, brief_ver_verified, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch；next_interval_min 只解析旧戳存量字段15/45
     ，新戳不再产生、缺失为 None）， raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
         return None
-    out = {"epoch": int(lines[0]), "used_pct": None, "quota_rem": None,
+    out = {"epoch": int(lines[0]), "schema_ver": 0, "used_pct": None,
            "reset_at": None, "team_ver": None, "brief_ver": None,
            "brief_gap": None, "round_gap": None, "next_interval_min": None,
            "board_read": None, "shell": None,
@@ -493,8 +491,10 @@ def parse_stamp(text):
         if k not in _STAMP_KEYS or not v:
             continue
         out["raw"][k] = v
-        if k in ("used_pct", "quota_rem", "next_interval_min",
-                 "rest_used", "rest_rem"):
+        if k == "schema_ver":
+            out[k] = max(0, _stamp_int(v) or 0)
+        elif k in ("used_pct", "quota_rem", "next_interval_min",
+                   "rest_used", "rest_rem"):
             out[k] = _stamp_int(v)
         elif k == "rest_delta":
             out[k] = parse_rest_delta(v)

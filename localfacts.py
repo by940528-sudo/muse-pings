@@ -16,6 +16,10 @@ REST。非 GET 一律拒绝：成员写行走 store 单点，不经本层。
 上限 100，统一 _paginate 切片）：消费方按 len<per_page 退出
 的分页循环（team _open_pr_facts、ghread 评论/文件/check-runs）
 靠此收敛，忽略分页会每页返全集致循环不退出（板行 4774）。
+根目录解析与 team 本体 CLONE 同口径（ops#682）：显式 root
+优先，其次 TEAM_CLONE、execsnap 注入的 TEAM_EXEC_ORIGIN
+（快照子进程 __file__ 在临时目录，模块目录不是克隆），
+最后模块所在目录；三者皆无/指错仍按上 fail-closed。
 """
 import json
 import os
@@ -25,6 +29,7 @@ import time
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import facts
+import flags
 
 WORLD_BRANCH = "world"
 _CACHE = {}
@@ -35,7 +40,11 @@ class LocalFactsError(RuntimeError):
 
 
 def _root(root=None):
-    return root or os.path.dirname(os.path.abspath(__file__))
+    # 与 team CLONE 同序：TEAM_CLONE 显式优先，快照子进程认
+    # TEAM_EXEC_ORIGIN 原目录（ops#682），模块目录兜底。
+    return (root or flags.get("TEAM_CLONE")
+            or flags.get("TEAM_EXEC_ORIGIN")
+            or os.path.dirname(os.path.abspath(__file__)))
 
 
 def _git(root, args, timeout=60):

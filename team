@@ -41,6 +41,7 @@ if __name__ == "__main__":
     if _snap_rc is not None:
         sys.exit(_snap_rc)
 import boardactivity
+import cli
 import facts
 import localfacts
 import store
@@ -1946,11 +1947,54 @@ def parse_due(text, t):
         return None
 
 
-def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
-            kind="", due_text="", default="", parties=(), no_default=False,
-            idem="", broadcast=False,
-            supersedes_cross_ref_reason="",
-            excluded=(), decider="", hold="", roster=(), batch="", evidence_anchor=False):
+def _guard_add_decide_contract(me, ref, title, kind, parties,
+                               default, decider, no_default):
+    """decide 行合同 decider 物化校验（guard_add 子 guard）。"""
+    _add_warn = ""
+    if kind == "decide":
+        # 防新无标识专属行（板行 3502）：合同 decider 为 baiN 时
+        # 自动物化 meta decider（与 derive 呈现同判据），不靠落行
+        # 人记 --decider；显式 --decider 与合同不一致当场拒（呈现
+        # 定向合同、认领门认 meta，两面不许分叉）。核查失败不挡
+        # 落行（claim 回退门兜底），但标题自称专属而无标识来源
+        # 时拒落，须显式 --decider 声明。
+        _cdec, _cerr = contract_decider_for_ref(ref)
+        if _cerr:
+            _add_warn = (f"notice: {_cerr}，decide 行先落无标识；"
+                         "claim 路径回退合同 decider 硬拦兜底")
+        elif _cdec and decider and decider != _cdec:
+            raise BusinessError(
+                f"add refused: --decider {decider} 与合同 decider "
+                f"{_cdec} 不一致（derive 呈现定向合同 decider），"
+                "未落行；确属池裁决请改合同 decider 后再落")
+        elif _cdec and not decider:
+            if _cdec in parties or _cdec == me:
+                raise BusinessError(
+                    f"add refused: 合同 decider {_cdec} 在当事人/"
+                    "发起人内，专属裁决者不得同时是当事人，未落行")
+            if default:
+                raise BusinessError(
+                    f"add refused: 合同 decider={_cdec} 专属行不走"
+                    "到期默认，--default 与专属裁决互斥，未落行")
+            decider = _cdec
+            no_default = True
+            _add_warn = (f"notice: 合同 decider={_cdec} 已自动落 "
+                         "meta decider（专属行标识物化，板行 3502）")
+        if not decider and "专属" in title:
+            raise BusinessError(
+                "add refused: 标题自称专属 decide 行但无 decider "
+                "标识（未带 --decider、合同亦无 decider），未落行；"
+                "专属裁决须 --decider baiN 声明，池裁决请改标题")
+    return decider, no_default, _add_warn
+
+
+def guard_add(me, owner, title, ref, supersedes=(), design="",
+              kind="", due_text="", default="", parties=(),
+              no_default=False, broadcast=False, excluded=(),
+              decider="", hold="", roster=(), batch=""):
+    """add 落盘前 guard：参数合法性全量校验、归一广播/batch/
+    hold/decider 标识；非法抛 BusinessError 未落行。返回归一
+    字段 dict，mutator（cmd_add）只做落行。"""
     if not teamlib.valid_owner(owner):
         # 落行前当场拒绝（ops#93）：任意字符串 owner 的行无人能认领，
         # 不许先落板再靠回收兜底。合法＝pool 或 bai+数字形状代号
@@ -2046,41 +2090,27 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                 "add refused: decider 专属行不走到期默认，"
                 "--decider 与 --default 互斥，未落行")
         no_default = True
-    _add_warn = ""
-    if kind == "decide":
-        # 防新无标识专属行（板行 3502）：合同 decider 为 baiN 时
-        # 自动物化 meta decider（与 derive 呈现同判据），不靠落行
-        # 人记 --decider；显式 --decider 与合同不一致当场拒（呈现
-        # 定向合同、认领门认 meta，两面不许分叉）。核查失败不挡
-        # 落行（claim 回退门兜底），但标题自称专属而无标识来源
-        # 时拒落，须显式 --decider 声明。
-        _cdec, _cerr = contract_decider_for_ref(ref)
-        if _cerr:
-            _add_warn = (f"notice: {_cerr}，decide 行先落无标识；"
-                         "claim 路径回退合同 decider 硬拦兜底")
-        elif _cdec and decider and decider != _cdec:
-            raise BusinessError(
-                f"add refused: --decider {decider} 与合同 decider "
-                f"{_cdec} 不一致（derive 呈现定向合同 decider），"
-                "未落行；确属池裁决请改合同 decider 后再落")
-        elif _cdec and not decider:
-            if _cdec in parties or _cdec == me:
-                raise BusinessError(
-                    f"add refused: 合同 decider {_cdec} 在当事人/"
-                    "发起人内，专属裁决者不得同时是当事人，未落行")
-            if default:
-                raise BusinessError(
-                    f"add refused: 合同 decider={_cdec} 专属行不走"
-                    "到期默认，--default 与专属裁决互斥，未落行")
-            decider = _cdec
-            no_default = True
-            _add_warn = (f"notice: 合同 decider={_cdec} 已自动落 "
-                         "meta decider（专属行标识物化，板行 3502）")
-        if not decider and "专属" in title:
-            raise BusinessError(
-                "add refused: 标题自称专属 decide 行但无 decider "
-                "标识（未带 --decider、合同亦无 decider），未落行；"
-                "专属裁决须 --decider baiN 声明，池裁决请改标题")
+    decider, no_default, _add_warn = _guard_add_decide_contract(
+        me, ref, title, kind, parties, default, decider, no_default)
+    return {"broadcast": broadcast, "batch": batch, "hold": hold,
+            "decider": decider, "no_default": no_default,
+            "warn": _add_warn}
+
+
+def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
+            kind="", due_text="", default="", parties=(), no_default=False,
+            idem="", broadcast=False,
+            supersedes_cross_ref_reason="",
+            excluded=(), decider="", hold="", roster=(), batch="", evidence_anchor=False):
+    _g = guard_add(me, owner, title, ref, kind=kind,
+                   due_text=due_text, default=default,
+                   parties=parties, no_default=no_default,
+                   broadcast=broadcast, excluded=excluded,
+                   decider=decider, hold=hold, roster=roster,
+                   batch=batch)
+    broadcast, batch, hold = _g["broadcast"], _g["batch"], _g["hold"]
+    decider, no_default, _add_warn = (_g["decider"],
+                                      _g["no_default"], _g["warn"])
     t = begin(me)
     due = parse_due(due_text, t) if due_text else 0
     if due_text and not due:
@@ -2503,7 +2533,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 raise BusinessError(_pool_block)
             # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
             # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
-            verdict, gate_msg = claim_quota_gate(me, t)
+            verdict, gate_msg = COMMANDS.quota_check("claim", me, t)
             if verdict == "block" and teamlib.effective_decider(
                     r, _contract_decider) == me:
                 verdict, gate_msg = "ok", None  # 专属行等同点名行
@@ -2569,75 +2599,10 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
     return 0
 
 
-def cmd_claim_ref(me, ref, close_broadcast=False):
-    """池认领派生义务（by940528-sudo/muse-ops#297 评审/决断＋
-    #519 裁定 A 板行 3627 work/degraded）：team claim <仓>#<号>，
-    可认领 kind/target 按 teamlib.OBLIGATION_ROUTES 登记表派生，
-    不在此另写名单。decide 落决断行（当事人/默认/到期随行，
-    裁决与默认执行归板行载体）；work-issue 落 doing 租约行
-    （kind=work、src 带 derive-work 来源、meta 记 obligation id
-    与 claimed_at、origin/design 出处随义务带入行面供开工简报
-    端出），认领后下一轮 derive 见活行覆盖即撤池；degraded-issue
-    落 check 行处置谓词 unknown/补齐事实，作者 excluded 硬拦。
-    竞态：同 ref 已有活板行（快照陈旧/他人刚落行）pool 行则
-    认领该行（核 meta excluded/广播同现有口径），他人 doing
-    行则 contention 拒绝明示行号，不双接、不另落新行。
-    认领资格以 derive 义务为准（作者/bai0 恒排除、定向呈现期内
-    只向定向名单开放、30 分钟超时扩呈现后全体适格可认领、冲突
-    挂起不认领）；认领落审查租约行（存量 pool 行则认领该行），
-    下一轮 derive 见租约行即撤池定向认领者，防双审。额度门与
-    池行 claim 同口径。认领既有 pool/本人行时落盘前另核目标行
-    meta excluded（teamlib.row_excluded，与板行号 claim 同判据，
-    板行 3576）：派生义务 excluded 只含作者/推头者/当前头
-    approver，手工复核行名单（如历任审查者）只在行 meta 里，
-    两面须都拦，任一命中拒绝且行状态不变。"""
-    parsed = teamlib.parse_ref(ref)
-    if parsed is None:
-        raise BusinessError(f"claim ref 不可解析：{ref!r}（须如 ops#297）")
-    norm = teamlib.normalize_ref(ref)
-    t = begin(me)
-    # claimable 过滤会藏掉定向期外/冲突义务，须看全量池判拒绝理由。
-    import inbox
+def _guard_claim_ref_eligibility(me, norm, ob, t):
+    """派生义务认领资格校验（guard_claim_ref 子 guard）：
+    decider/挂起/事实复核/excluded/确认复核/定向呈现期。"""
     import derive as derive_mod
-    root = CLONE if os.path.isdir(os.path.join(CLONE, "board")) \
-        else _script_root()
-    full = inbox.world_inbox_full(root, me, t)
-    obs = [o for o in full["pool"] + full.get("mine", [])
-           + full.get("suspended", [])
-           if teamlib.obligation_claim_ref(o)
-           and teamlib.normalize_ref(
-               (o.get("target") or {}).get("ref") or "") == norm]
-    if not obs:
-        # 呈现/认领同口径（板行 3848）：next 池呈现含新鲜板行
-        # （pool_split），派生义务却可能因 world 快照滞后缺席
-        # （实证 pings#199 二审板行已呈现、claim ref 报无义务）。
-        # 同 ref 有 pool/本人活板行时回退板行号 claim 全部门控
-        # （excluded/广播/decider/确认复核/额度同判据），呈现了
-        # 就认领得到；他人在办则明示行号不冒充无义务。
-        _live = [r for r in BEGIN_INFO.get("rows_at_begin") or []
-                 if r.get("state") != "done"
-                 and teamlib.normalize_ref(r.get("ref") or "") == norm]
-        _mine_pool = [r for r in _live
-                      if r.get("owner") in ("pool", me)
-                      and r.get("state") in ("ready", "doing")]
-        if _mine_pool:
-            _mine_pool.sort(key=lambda r: (
-                r.get("owner") != me, bool(r.get("blocked_by")),
-                r["id"]))
-            return cmd_claim(me, _mine_pool[0]["id"],
-                             close_broadcast=close_broadcast)
-        if _live:
-            _r0 = sorted(_live, key=lambda r: r["id"])[0]
-            raise ContentionError(
-                f"{norm} 已有活板行 {_r0['id']}（owner "
-                f"{_r0['owner']}、{_r0['state']}）在办，未认领")
-        raise BusinessError(
-            f"{norm} 无可认领派生义务（已认领撤池/已办结/"
-            "挂起/事实未到）；先 team next 看收件箱与池呈现")
-    obs.sort(key=lambda o: (not derive_mod.claimable_by(o, me, t),
-                            bool(o.get("suspended")),
-                            teamlib.obligation_rank(o)))
-    ob = obs[0]
     _ob_decider = ob.get("decider") or ""
     if _ob_decider and _ob_decider != "pool" and me != _ob_decider:
         raise BusinessError(
@@ -2679,6 +2644,62 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
             f"{norm} 定向呈现期（至 {fmt_jst(ob.get('expand_at') or t, '%m-%d %H:%M')} "
             f"JST 超时扩呈现）：当前呈现给 {presented or '适格成员'}，"
             "扩呈现后全体适格成员可认领（bai0/作者恒排除）")
+    return _ob_decider
+
+
+def guard_claim_ref(me, ref, close_broadcast=False):
+    """claim <ref> 落盘前 guard：ref 解析、义务选取与认领资格
+    全量校验（decider/挂起/事实复核/excluded/确认复核/定向期/
+    批次预留）；非法抛 BusinessError/ContentionError 未落行。
+    返回 ("fallback", 行号) 表示回退板行号 claim 全部门控，
+    否则返回 (norm, t, ob, batch 三元组) 供 mutator 落行。"""
+    parsed = teamlib.parse_ref(ref)
+    if parsed is None:
+        raise BusinessError(f"claim ref 不可解析：{ref!r}（须如 ops#297）")
+    norm = teamlib.normalize_ref(ref)
+    t = begin(me)
+    # claimable 过滤会藏掉定向期外/冲突义务，须看全量池判拒绝理由。
+    import inbox
+    import derive as derive_mod
+    root = CLONE if os.path.isdir(os.path.join(CLONE, "board")) \
+        else _script_root()
+    full = inbox.world_inbox_full(root, me, t)
+    obs = [o for o in full["pool"] + full.get("mine", [])
+           + full.get("suspended", [])
+           if teamlib.obligation_claim_ref(o)
+           and teamlib.normalize_ref(
+               (o.get("target") or {}).get("ref") or "") == norm]
+    if not obs:
+        # 呈现/认领同口径（板行 3848）：next 池呈现含新鲜板行
+        # （pool_split），派生义务却可能因 world 快照滞后缺席
+        # （实证 pings#199 二审板行已呈现、claim ref 报无义务）。
+        # 同 ref 有 pool/本人活板行时回退板行号 claim 全部门控
+        # （excluded/广播/decider/确认复核/额度同判据），呈现了
+        # 就认领得到；他人在办则明示行号不冒充无义务。
+        _live = [r for r in BEGIN_INFO.get("rows_at_begin") or []
+                 if r.get("state") != "done"
+                 and teamlib.normalize_ref(r.get("ref") or "") == norm]
+        _mine_pool = [r for r in _live
+                      if r.get("owner") in ("pool", me)
+                      and r.get("state") in ("ready", "doing")]
+        if _mine_pool:
+            _mine_pool.sort(key=lambda r: (
+                r.get("owner") != me, bool(r.get("blocked_by")),
+                r["id"]))
+            return ("fallback", _mine_pool[0]["id"])
+        if _live:
+            _r0 = sorted(_live, key=lambda r: r["id"])[0]
+            raise ContentionError(
+                f"{norm} 已有活板行 {_r0['id']}（owner "
+                f"{_r0['owner']}、{_r0['state']}）在办，未认领")
+        raise BusinessError(
+            f"{norm} 无可认领派生义务（已认领撤池/已办结/"
+            "挂起/事实未到）；先 team next 看收件箱与池呈现")
+    obs.sort(key=lambda o: (not derive_mod.claimable_by(o, me, t),
+                            bool(o.get("suspended")),
+                            teamlib.obligation_rank(o)))
+    ob = obs[0]
+    _ob_decider = _guard_claim_ref_eligibility(me, norm, ob, t)
     # 批次互斥预留（板行 4187 首审返工）：claim <ref> 认领既有
     # 带 batch 行（pool 与本人 ready 两路）与板行号 claim 同
     # 口径——先读台账 CAS 预留、已有本人他行硬拒回明行号、
@@ -2720,9 +2741,44 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
         _batch, _batch_reserved, _batch_strict = \
             batch_reserve_for_row(me, _cand, t)
 
+    return (norm, t, ob, _ob_decider,
+            (_batch, _batch_reserved, _batch_strict, _batch_tid))
+
+
+def cmd_claim_ref(me, ref, close_broadcast=False):
+    """池认领派生义务（by940528-sudo/muse-ops#297 评审/决断＋
+    #519 裁定 A 板行 3627 work/degraded）：team claim <仓>#<号>，
+    可认领 kind/target 按 teamlib.OBLIGATION_ROUTES 登记表派生，
+    不在此另写名单。decide 落决断行（当事人/默认/到期随行，
+    裁决与默认执行归板行载体）；work-issue 落 doing 租约行
+    （kind=work、src 带 derive-work 来源、meta 记 obligation id
+    与 claimed_at、origin/design 出处随义务带入行面供开工简报
+    端出），认领后下一轮 derive 见活行覆盖即撤池；degraded-issue
+    落 check 行处置谓词 unknown/补齐事实，作者 excluded 硬拦。
+    竞态：同 ref 已有活板行（快照陈旧/他人刚落行）pool 行则
+    认领该行（核 meta excluded/广播同现有口径），他人 doing
+    行则 contention 拒绝明示行号，不双接、不另落新行。
+    认领资格以 derive 义务为准（作者/bai0 恒排除、定向呈现期内
+    只向定向名单开放、30 分钟超时扩呈现后全体适格可认领、冲突
+    挂起不认领）；认领落审查租约行（存量 pool 行则认领该行），
+    下一轮 derive 见租约行即撤池定向认领者，防双审。额度门与
+    池行 claim 同口径。认领既有 pool/本人行时落盘前另核目标行
+    meta excluded（teamlib.row_excluded，与板行号 claim 同判据，
+    板行 3576）：派生义务 excluded 只含作者/推头者/当前头
+    approver，手工复核行名单（如历任审查者）只在行 meta 里，
+    两面须都拦，任一命中拒绝且行状态不变。"""
+    _guarded = guard_claim_ref(me, ref,
+                               close_broadcast=close_broadcast)
+    if _guarded[0] == "fallback":
+        return cmd_claim(me, _guarded[1],
+                         close_broadcast=close_broadcast)
+    norm, t, ob, _ob_decider, _batch_state = _guarded
+    parsed = teamlib.parse_ref(ref)
+    (_batch, _batch_reserved, _batch_strict,
+     _batch_tid) = _batch_state
     def fn(rows, stamps, shas):
         stamps[me] = t
-        verdict, gate_msg = claim_quota_gate(me, t)
+        verdict, gate_msg = COMMANDS.quota_check("claim", me, t)
         if verdict == "block" and _ob_decider == me:
             # decider 本人定向义务等同点名行，额度门豁免
             # （与板行 claim/pool_split 同口径，pings#171 复审）
@@ -4594,9 +4650,6 @@ def _accept_report(me, checks):
     return accept_exit(checks)
 
 
-QUERY_CMDS = ("find", "show", "chain", "stuck", "load", "ready")
-
-
 def cmd_show(me, tid, as_json=False, with_chain=False):
     """查询面 show（只读）：走 boardsnap 只读快照（不写戳、不回收），
     历史走 boardhist。身份可缺省（纯查不写任何东西）。"""
@@ -4868,238 +4921,566 @@ def _row_id_arg(rest, cmd):
     return int(rest[0])
 
 
-# 子命令 flag 登记表（板行 3848）：--help/-h 与未知 flag 防呆的
-# 唯一口径。值 flag 的下一 token 是值（哪怕字面 --help/--as），
-# 不当 flag 判；bool flag 不吃值。新增子命令/flag 必须登记，
-# 未登记 flag 一律拒收——防 add --help 把 --help 当标题落垃圾行
-# （3845）、未知 flag 被各子命令静默吞掉改语义。解析器与本表
-# 一致性由 clerk/tests/team_test.py CliGuard3848Test 的 AST
-# 检查机械守卫（ops#564 板行 4078）：任一侧新增未同步即红。
-_GLOBAL_VALUE_FLAGS = {"--as": "as", "--used-pct": "used_pct",
-                       "--quota-rem": "quota_rem",
-                       "--reset-at": "reset_at"}
-_COMMAND_FLAGS = {
-    "next": ((), ()), "quota": ((), ("--live",)),
-    "ready": ((), ("--json",)), "doctor": ((), ()),
-    "accept": (("--ref",), ()),
-    "dispatch": (("--progress",), ()),
-    "progress": (("--stage", "--done", "--total", "--next",
-                  "--file", "--from-file"), ("--check",)),
-    "cancel": (("--reason",), ()),
-    "share": (("--evidence", "--waive", "--reason"), ()),
-    "retype": ((), ()),
-    "show": ((), ("--json", "--chain")),
-    "find": ((), ("--json",)), "chain": ((), ("--json",)),
-    "load": ((), ("--json",)),
-    "stuck": ((), ("--json", "--strict")),
-    "handoff": (("--action", "--tried", "--file", "--out"),
-                ("--json",)),
-    "add": (("--owner", "--ref", "--supersedes",
-             "--supersedes-cross-ref-reason", "--design", "--kind",
-             "--due", "--default", "--excluded", "--decider",
-             "--parties", "--idem", "--blocked-by", "--roster", "--batch",
-             "--hold", "--not-before",
-             "--not-before-approved"),
-            ("--no-default", "--broadcast", "--evidence-anchor")),
-    "claim": ((), ("--takeover", "--close-broadcast")),
-    "done": ((), ("--takeover",)),
-    "merge": (("--exempt", "--basis"), ("--dry-run",)),
-    "note": (("--branch", "--next", "--wo", "--progress"), ()),
-    "gate": (("--blocked-by", "--unblocked-by", "--reason",
-              "--not-before", "--not-before-approved"), ()),
-    "correct-meta": (("--reason", "--unmirrored-waiver"), ()),
-    "command": (("--ref", "--idem", "--target", "--request", "--default",
-                 "--deadline-sec", "--object", "--action", "--who",
-                 "--reason", "--pr-head"), ("--pr",)),
-}
-_COMMAND_USAGE = { "next": "team next [--as <代号>]",
-    "add": "team add <标题> [--owner pool|baiN] [--ref ops#N] "
-           "[--kind work|review|decide|check|...] [--blocked-by 1,2] "
-           "[--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] "
-           "[--batch <批次号>] [--evidence-anchor] "
-           "[--hold <原因，须含恢复责任人代号 baiN>] "
-           "[--as <代号>]；"
-           "标题以 - 开头用 team add -- <标题>",
-    "claim": "team claim <行号|仓#号> [--takeover] "
-             "[--close-broadcast] [--as <代号>]",
-    "done": "team done <行号> [--takeover] [--as <代号>]",
-    "dispatch": "team dispatch <行号> [--progress <进度文件路径>] "
-                "[--as <代号>]",
-    "progress": 'team progress <行号> --stage <阶段> --done <计数> '
-                '[--total <总数>] --next <下一步> [--file <路径>] | '
-                '--from-file <进度文件> | --check [--file <路径>] '
-                '[--as <代号>]',
-    "cancel": "team cancel <行号> [--reason <出处>] [--as <代号>]"
-              "（只销 pool 行；广播行名册未齐须带 --reason）",
-    "share": "team share <行号> --evidence <回帖链接> | "
-             "--waive baiN[,baiM] --reason <裁定/说明链接> "
-             "[--as <代号>]",
-    "retype": "team retype <行号> <kind> [--as <代号>]",
-    "note": 'team note <行号> [--branch X] [--next "一句话"] '
-            "[--wo ops#N] [--progress <进度文件路径>] [--as <代号>]",
-    "gate": "team gate <行号> [--blocked-by 1,2] "
-            "[--unblocked-by 1,2] --reason <出处> [--as <代号>]",
-    "merge": "team merge <仓>#<PR号> [--dry-run] "
-             "[--exempt user-direct --basis <依据指针>] [--as <代号>]",
-    "correct-meta": "team correct-meta <行号> <key> <行号[,行号...]|"
-                    "URL|仓#号> --reason <链接出处> "
-                    "[--unmirrored-waiver <说明>] [--as <代号>]"
-                    "（key 白名单：superseded_by/rewired_to/"
-                    "supersedes/rewired_from 填行号；origin/design "
-                    "填出处 URL 或仓#号补登）",
-    "quota": "team quota [--live] [--as <代号>]（顶部配额一句话："
-             "区分 core 耗尽/二级限流；--live 现查 /rate_limit，"
-             "缺省用本人戳并标截至时刻）",
-    "ready": "team ready <仓>#<PR号> [--json] [--as <代号>]"
-             "（PR 就绪一句话：可合入/卡在哪/未核实）",
-    "doctor": "team doctor [--as <代号>]",
-    "accept": "team accept --ref <仓短名#号> [--as <代号>]（装机验收：doctor 全环＋真单实测）",
-    "show": "team show <行号> [--json] [--chain]",
-    "find": "team find <单号|PR|ref|关键词> [--json]",
-    "chain": "team chain <行号|ref> [--json]",
-    "load": "team load [代号] [--json]",
-    "stuck": "team stuck [--json] [--strict] [--as <代号>]",
-    "handoff": "team handoff <行号> --action <待执行动作> "
-               "[--tried <已试路径>] [--file <相关文件>] "
-               "[--json] [--out <文件>] [--as <代号>]（拦停现场打包，"
-               "只引远端读回字段值）",
-    "command": "team command <ask|blocked|hold|ready|close|done|handoff|verdict|round> --ref <仓#号> [--idem <键>] [--pr] [参数...]（命令评论同 guard/apply 的 CLI 入口）",
-}
+# ---------- 命令层：注册表调度（cli.py） ----------
+# mutator 只解析参数并调 cmd_*；业务 guard 在 cmd_* 落盘前
+# （guard_add/guard_claim_ref 等），写板一律经 store 单点。
 
-
-_COMMAND_EXAMPLES = { "next": "team next",
-    "add": "team add '[工具] 标题' --owner pool --ref ops#591",
-    "claim": "team claim 4245",
-    "done": "team done 4245",
-    "dispatch": "team dispatch 4245",
-    "cancel": "team cancel 4245 --reason <出处链接>",
-    "share": "team share 4245 --evidence <回帖链接>",
-    "retype": "team retype 4245 check",
-    "note": "team note 4245 --branch work/bai5/x --next '跑夹具'",
-    "gate": "team gate 4245 --blocked-by 4244 --reason <出处链接>",
-    "merge": "team merge pings#123 --dry-run",
-    "correct-meta": "team correct-meta 4245 origin ops#591 "
-                    "--reason <帖子链接>",
-    "quota": "team quota",
-    "doctor": "team doctor",
-    "show": "team show 4245",
-    "find": "team find ops#591",
-    "chain": "team chain 4245", "load": "team load",
-    "stuck": "team stuck --json",
-    "progress": "team progress 4245 --stage 施工 --done 1 --total 3 --next '跑夹具'",
-    "handoff": "team handoff 4245 --action '推新头'",
-    "command": "team command hold --ref ops#657 --idem c1 '等上游'",
-}
-
-
-def _print_help(cmd=None):
-    """help 只给用法（ops#591）：命令清单/单命令用法+示例+
-    默认身份克隆一行；版本沿革不进 help（在仓内代码注释与
-    git 历史）。长度上限由夹具断言。"""
-    if cmd and cmd in _COMMAND_USAGE:
-        print("usage: " + _COMMAND_USAGE[cmd])
-        if cmd in _COMMAND_EXAMPLES:
-            print("示例: " + _COMMAND_EXAMPLES[cmd])
-        return
-    print("team — 单表协作命令（活板在 muse-pings 仓 board/）")
-    print("身份缺省取本机 git 配置 user.name（baiN），克隆缺省取"
-          "脚本所在克隆；显式 --as/TEAM_CLONE 优先。")
-    print("子命令用法（team help <子命令> 看示例）：")
-    for _c in sorted(_COMMAND_USAGE):
-        print("  " + _COMMAND_USAGE[_c])
-
-
-def _cli_guard(argv):
-    """入口防呆（板行 3848）：返回 (rc, args, globals)。
-    rc 非 None＝已打印用法/错误、零副作用直接返回该码；
-    rc None＝args 为清洗后参数（全局 flag 已抽出、--flag=值
-    已展开、-- 分隔已消费），globals 含 as/used_pct 等。
-    --help/-h 只在 flag 位触发，值位（如 --next --help）是值。"""
-    args = list(argv)
-    if args and args[0] in ("help", "--help", "-h"):
-        _print_help(args[1] if len(args) > 1 else None)
-        return 0, [], {}
-    # 子命令＝跳过前置全局 flag 对后的第一个 token
-    i = 0
+def _run_handoff(ctx):
+    me, args = ctx.me, ctx.args
+    rest, actions, tried, files, out_path = [], [], [], [], ""
+    i = 1
     while i < len(args):
-        tok = args[i].split("=", 1)[0]
-        if tok in _GLOBAL_VALUE_FLAGS:
-            i += 1 if "=" in args[i] else 2
+        if args[i] == "--action" and i + 1 < len(args):
+            actions.append(args[i + 1]); i += 2
+        elif args[i] == "--tried" and i + 1 < len(args):
+            tried.append(args[i + 1]); i += 2
+        elif args[i] == "--file" and i + 1 < len(args):
+            files.append(args[i + 1]); i += 2
+        elif args[i] == "--out" and i + 1 < len(args):
+            out_path = args[i + 1]; i += 2
+        elif args[i].startswith("--"):
+            i += 1
         else:
-            break
-    if i >= len(args):
-        return None, args, {}
-    cmd = args[i]
-    if cmd in ("help", "--help", "-h"):
-        _print_help()
-        return 0, [], {}
-    if cmd not in _COMMAND_FLAGS:
-        # 未知命令走既有 unknown command 路；但全局 flag（--as 等）
-        # 仍须抽出，否则 bai0 身份门先于命令判定打印整段 help，
-        # unknown command 永不可达（selfcheck 探针实证）。
-        globals_ = {}
-        j = 0
-        while j < len(args):
-            name, eq, val = args[j].partition("=")
-            if name in _GLOBAL_VALUE_FLAGS and (eq or j + 1 < len(args)):
-                globals_[_GLOBAL_VALUE_FLAGS[name]] = \
-                    val if eq else args[j + 1]
-                j += 1 if eq else 2
-            else:
-                j += 1
-        return None, args, globals_
-    value_flags, bool_flags = _COMMAND_FLAGS[cmd]
-    out, globals_ = [], {}
-    j = 0
-    while j < len(args):
-        tok = args[j]
-        if j == i:
-            out.append(tok)
-            j += 1
-            continue
-        if tok == "--":
-            out.extend(args[j + 1:])
-            break
-        name, eq, val = tok.partition("=")
-        if tok in ("--help", "-h"):
-            _print_help(cmd)
-            return 0, [], {}
-        if name in _GLOBAL_VALUE_FLAGS or name in value_flags:
-            if eq:
-                value = val
-                j += 1
-            elif j + 1 < len(args):
-                value = args[j + 1]
-                j += 2
-            else:
-                print(f"error: {name} 缺值\nusage: "
-                      + _COMMAND_USAGE.get(cmd, f"team {cmd}"),
-                      file=sys.stderr)
-                return 2, [], {}
-            if name in _GLOBAL_VALUE_FLAGS:
-                globals_[_GLOBAL_VALUE_FLAGS[name]] = value
-            else:
-                out.extend([name, value])
-            continue
-        if name in bool_flags:
-            if eq:
-                print(f"error: {name} 不带值（收到 {tok!r}）\nusage: "
-                      + _COMMAND_USAGE.get(cmd, f"team {cmd}"),
-                      file=sys.stderr)
-                return 2, [], {}
-            out.append(tok)
-            j += 1
-            continue
-        if tok.startswith("-") and tok != "-":
-            print(f"error: 未知 flag {tok!r}（team {cmd} 不认，"
-                  "拒收不执行；标题/查询词以 - 开头用 -- 分隔）\n"
-                  "usage: " + _COMMAND_USAGE.get(cmd, f"team {cmd}"),
-                  file=sys.stderr)
-            return 2, [], {}
-        out.append(tok)
-        j += 1
-    return None, out, globals_
+            rest.append(args[i]); i += 1
+    tid = _row_id_arg(rest, "handoff")
+    if tid is None:
+        return 2
+    if not actions:
+        print("error: handoff 缺待执行动作（至少一条，"
+              "调用者填入被拦的命令/文件）\nusage: "
+              + COMMANDS["handoff"].usage, file=sys.stderr)
+        return 2
+    return cmd_handoff(me, tid, actions, tried=tried,
+                       files=files,
+                       as_json="--json" in args,
+                       out_path=out_path)
 
+
+def _run_show(ctx):
+    me, args = ctx.me, ctx.args
+    rest = [a for a in args[1:] if not a.startswith("--")]
+    tid = _row_id_arg(rest, "show")
+    if tid is None:
+        return 2
+    return cmd_show(me, tid, as_json="--json" in args,
+                    with_chain="--chain" in args)
+
+
+def _run_find(ctx):
+    me, args = ctx.me, ctx.args
+    rest = [a for a in args[1:] if not a.startswith("--")]
+    if not rest:
+        print("usage: team find <单号|PR|ref|关键词> [--json]",
+              file=sys.stderr)
+        return 2
+    return cmd_find(me, " ".join(rest),
+                    as_json="--json" in args)
+
+
+def _run_chain(ctx):
+    me, args = ctx.me, ctx.args
+    rest = [a for a in args[1:] if not a.startswith("--")]
+    if not rest:
+        print("usage: team chain <行号|ref> [--json]",
+              file=sys.stderr)
+        return 2
+    return cmd_chain(me, rest[0], as_json="--json" in args)
+
+
+def _run_load(ctx):
+    me, args = ctx.me, ctx.args
+    rest = [a for a in args[1:] if not a.startswith("--")]
+    return cmd_load(me, rest[0] if rest else None,
+                    as_json="--json" in args)
+
+
+def _run_stuck(ctx):
+    me, args = ctx.me, ctx.args
+    return cmd_stuck(me, as_json="--json" in args,
+                     strict="--strict" in args)
+
+
+def _run_quota(ctx):
+    me, args = ctx.me, ctx.args
+    return cmd_quota(me, live="--live" in args)
+
+
+def _run_ready(ctx):
+    me, args = ctx.me, ctx.args
+    rest = [a for a in args[1:] if not a.startswith("--")]
+    if not rest or "#" not in rest[0]:
+        print("usage: team ready <仓>#<PR号> [--json]",
+              file=sys.stderr)
+        return 2
+    return cmd_ready(me, rest[0], as_json="--json" in args)
+
+
+def _run_doctor(ctx):
+    me, args = ctx.me, ctx.args
+    return cmd_doctor(me)
+
+
+def _run_accept(ctx):
+    me, args = ctx.me, ctx.args
+    ref = ""
+    rest = args[1:]
+    i = 0
+    while i < len(rest):
+        if rest[i] == "--ref":
+            ref = rest[i + 1] if i + 1 < len(rest) else ""
+            i += 2
+        else:
+            i += 1
+    if not ref:
+        print("usage: " + COMMANDS["accept"].usage,
+              file=sys.stderr)
+        return 2
+    return cmd_accept(me, ref)
+
+
+def _run_next(ctx):
+    me, args = ctx.me, ctx.args
+    _st, _detail = ensure_connector_shim(me=me)
+    if "已自动安装" in _detail or "自动安装失败" in _detail:
+        print(f"[{_st}] 连接器打点：{_detail}")
+    return cmd_next(me)
+
+
+def _run_add(ctx):
+    me, args = ctx.me, ctx.args
+    owner, title, ref, blocked, supersedes, design = "pool", "", "", [], [], ""
+    kind = due_text = default = idem = ""
+    supersedes_cross_ref_reason = ""
+    parties, no_default, broadcast = [], False, False
+    excluded = []
+    roster = []
+    batch = ""; evidence_anchor = False
+    decider = ""
+    hold = ""
+    rest = args[1:]
+    i = 0
+    while i < len(rest):
+        if rest[i] == "--owner":
+            owner = rest[i + 1]; i += 2
+        elif rest[i] == "--ref":
+            ref = rest[i + 1]; i += 2
+        elif rest[i] == "--supersedes":
+            supersedes = [int(x) for x in rest[i + 1].split(",")
+                          if x.strip().isdigit()]
+            i += 2
+        elif rest[i] == "--supersedes-cross-ref-reason":
+            supersedes_cross_ref_reason = rest[i + 1]; i += 2
+        elif rest[i] == "--design":
+            design = rest[i + 1]; i += 2
+        elif rest[i] == "--kind":
+            kind = rest[i + 1]; i += 2
+        elif rest[i] == "--due":
+            due_text = rest[i + 1]; i += 2
+        elif rest[i] == "--default":
+            default = rest[i + 1]; i += 2
+        elif rest[i] == "--excluded":
+            excluded = [x.strip() for x in rest[i + 1].split(",")
+                        if x.strip()]; i += 2
+        elif rest[i] == "--decider":
+            decider = rest[i + 1]; i += 2
+        elif rest[i] == "--hold":
+            hold = rest[i + 1]; i += 2
+        elif rest[i] == "--parties":
+            parties = [x.strip() for x in rest[i + 1].split(",")
+                       if x.strip()]; i += 2
+        elif rest[i] in ("--not-before",
+                         "--not-before-approved"):
+            print(f"add refused: {rest[i]} 已删除——任务不许"
+                  "设等待期（by940528-sudo/muse-ops#526 "
+                  "板行 3707）；没到办的时候先别落行，前置"
+                  "没完成用 --blocked-by 挂事件依赖",
+                  file=sys.stderr)
+            return 2
+        elif rest[i] == "--idem":
+            idem = rest[i + 1]; i += 2
+        elif rest[i] == "--no-default":
+            no_default = True; i += 1
+        elif rest[i] == "--broadcast":
+            broadcast = True; i += 1
+        elif rest[i] == "--evidence-anchor": evidence_anchor = True; i += 1
+        elif rest[i] == "--batch": batch = rest[i + 1]; i += 2
+        elif rest[i] == "--roster":
+            roster = [x.strip() for x in rest[i + 1].split(",")
+                      if x.strip()]; i += 2
+        elif rest[i] == "--blocked-by":
+            blocked = [(int(x) if x.strip().isdigit() else x.strip())
+                       for x in rest[i + 1].split(",") if x.strip()]
+            i += 2
+        else:
+            title = rest[i]; i += 1
+    if not title:
+        print("add needs a title"); return 2
+    return cmd_add(me, owner, title.replace("\t", " "), ref, blocked,
+                   supersedes=supersedes, design=design, kind=kind,
+                   due_text=due_text, default=default,
+                   parties=parties, no_default=no_default, idem=idem,
+                   decider=decider,
+                   broadcast=broadcast,
+                   supersedes_cross_ref_reason=(
+                       supersedes_cross_ref_reason),
+                   excluded=excluded, hold=hold, roster=roster,
+                   batch=batch, evidence_anchor=evidence_anchor)
+
+
+def _run_claim(ctx):
+    me, args = ctx.me, ctx.args
+    rest = [a for a in args[1:] if not a.startswith("--")]
+    if rest and "#" in rest[0]:
+        return claim_with_freshness_note(me, lambda: cmd_claim_ref(
+            me, rest[0],
+            close_broadcast="--close-broadcast" in args))
+    tid = _row_id_arg(rest, "claim")
+    if tid is None:
+        return 2
+    return claim_with_freshness_note(me, lambda: cmd_claim(
+        me, tid, takeover="--takeover" in args,
+        close_broadcast=("--close-broadcast" in args)))
+
+
+def _run_merge(ctx):
+    me, args = ctx.me, ctx.args
+    rest, exempt, basis, i = [], None, None, 1
+    while i < len(args):
+        a = args[i]
+        if a in ("--exempt", "--basis") and i + 1 < len(args):
+            if a == "--exempt":
+                exempt = args[i + 1]
+            else:
+                basis = args[i + 1]
+            i += 2
+        elif a in ("--exempt", "--basis"):
+            # flag 在而值缺位：以空串传入，cmd_merge
+            # 正门拒绝明示（缺指针夹具走此路亦可）。
+            if a == "--exempt":
+                exempt = ""
+            else:
+                basis = ""
+            i += 1
+        elif a.startswith("--"):
+            i += 1
+        else:
+            rest.append(a)
+            i += 1
+    if not rest:
+        print("usage: team merge <仓>#<PR号> [--dry-run] "
+              "[--exempt user-direct --basis <依据指针>] "
+              "--as <代号>", file=sys.stderr)
+        return 2
+    return cmd_merge(me, rest[0],
+                     dry_run="--dry-run" in args,
+                     exempt=exempt, basis=basis)
+
+
+def _run_dispatch(ctx):
+    me, args = ctx.me, ctx.args
+    rest = args[1:]
+    tid = _row_id_arg(rest, "dispatch")
+    if tid is None:
+        return 2
+    vals = {"--progress": None}
+    i = 1
+    while i < len(rest):
+        if rest[i] in vals and i + 1 < len(rest):
+            vals[rest[i]] = rest[i + 1]
+            i += 2
+        else:
+            print("usage: team dispatch <行号> "
+                  "[--progress <进度文件路径>] --as <代号>",
+                  file=sys.stderr)
+            return 2
+    return cmd_dispatch(me, tid, progress=vals["--progress"])
+
+
+def _run_progress(ctx):
+    me, args = ctx.me, ctx.args
+    rest = args[1:]
+    tid = _row_id_arg(rest, "progress")
+    if tid is None:
+        return 2
+    vals = {"--stage": None, "--done": None,
+            "--total": None, "--next": None,
+            "--file": None, "--from-file": None}
+    i = 1
+    while i < len(rest):
+        if rest[i] in vals and i + 1 < len(rest):
+            vals[rest[i]] = rest[i + 1]
+            i += 2
+        elif rest[i] == "--check":
+            i += 1
+        else:
+            print("usage: " + COMMANDS["progress"].usage,
+                  file=sys.stderr)
+            return 2
+    return cmd_progress(
+        me, tid, stage=vals["--stage"], done=vals["--done"],
+        total=vals["--total"], next_step=vals["--next"],
+        file=vals["--file"], from_file=vals["--from-file"],
+        check="--check" in args)
+
+
+def _run_share(ctx):
+    me, args = ctx.me, ctx.args
+    rest, evidence, waive, reason = [], "", [], ""
+    i = 1
+    while i < len(args):
+        if args[i] == "--evidence" and i + 1 < len(args):
+            evidence = args[i + 1]; i += 2
+        elif args[i] == "--waive" and i + 1 < len(args):
+            waive = [x.strip() for x in args[i + 1].split(",")
+                     if x.strip()]; i += 2
+        elif args[i] == "--reason" and i + 1 < len(args):
+            reason = args[i + 1]; i += 2
+        elif args[i].startswith("--"):
+            i += 1
+        else:
+            rest.append(args[i]); i += 1
+    tid = _row_id_arg(rest, "share")
+    if tid is None:
+        return 2
+    return cmd_share(me, tid, evidence=evidence,
+                     waive=waive, reason=reason)
+
+
+def _run_cancel(ctx):
+    me, args = ctx.me, ctx.args
+    rest, reason, i = [], "", 1
+    while i < len(args):
+        if args[i] == "--reason" and i + 1 < len(args):
+            reason = args[i + 1]; i += 2
+        elif args[i].startswith("--"):
+            i += 1
+        else:
+            rest.append(args[i]); i += 1
+    tid = _row_id_arg(rest, "cancel")
+    if tid is None:
+        return 2
+    return cmd_cancel(me, tid, reason=reason)
+
+
+def _run_retype(ctx):
+    me, args = ctx.me, ctx.args
+    rest = [a for a in args[1:] if not a.startswith("--")]
+    tid = _row_id_arg(rest, "retype")
+    if tid is None or len(rest) < 2:
+        if tid is not None:
+            print("retype needs <id> <kind>", file=sys.stderr)
+        return 2
+    return cmd_retype(me, tid, rest[1])
+
+
+def _run_note(ctx):
+    me, args = ctx.me, ctx.args
+    rest = args[1:]
+    tid = _row_id_arg(rest, "note")
+    if tid is None:
+        return 2
+    vals = {"--branch": None, "--next": None, "--wo": None,
+            "--progress": None}
+    i = 1
+    while i < len(rest):
+        if rest[i] in vals and i + 1 < len(rest):
+            vals[rest[i]] = rest[i + 1]
+            i += 2
+        else:
+            print('usage: team note <行号> [--branch X] '
+                  '[--next "一句话"] [--wo ops#261] '
+                  '[--progress <进度文件路径>] --as <代号>',
+                  file=sys.stderr)
+            return 2
+    return cmd_note(me, tid, branch=vals["--branch"],
+                    next_step=vals["--next"], wo=vals["--wo"],
+                    progress=vals["--progress"])
+
+
+def _run_gate(ctx):
+    me, args = ctx.me, ctx.args
+    rest = args[1:]
+    tid = _row_id_arg(rest, "gate")
+    if tid is None:
+        return 2
+    if any(a in ("--not-before", "--not-before-approved")
+           for a in rest):
+        print("gate refused: --not-before 已删除——任务不许"
+              "设等待期（by940528-sudo/muse-ops#526 板行 "
+              "3707）；前置没完成用 --blocked-by 挂事件依赖，"
+              "存量残留随 gate 改行自动清除",
+              file=sys.stderr)
+        return 2
+    vals = {"--blocked-by": None, "--unblocked-by": None,
+            "--reason": ""}
+    i = 1
+    while i < len(rest):
+        if rest[i] in vals and i + 1 < len(rest):
+            vals[rest[i]] = rest[i + 1]
+            i += 2
+        else:
+            print('usage: team gate <行号> [--blocked-by 1,2] '
+                  '[--unblocked-by 1,2] '
+                  '--reason <出处> --as <代号>',
+                  file=sys.stderr)
+            return 2
+    def _ids(v):
+        return [int(x) for x in (v or "").split(",")
+                if x.strip().isdigit()]
+    return cmd_gate(me, tid, _ids(vals["--blocked-by"]),
+                    _ids(vals["--unblocked-by"]),
+                    vals["--reason"])
+
+
+def _run_correct_meta(ctx):
+    me, args = ctx.me, ctx.args
+    rest = args[1:]
+    tid = _row_id_arg(rest, "correct-meta")
+    if tid is None or len(rest) < 3:
+        if tid is not None:
+            print("usage: team correct-meta <行号> <key> "
+                  "<行号[,行号...]> --reason <链接出处> "
+                  "[--unmirrored-waiver <说明>] --as <代号>",
+                  file=sys.stderr)
+        return 2
+    vals = {"--reason": "", "--unmirrored-waiver": ""}
+    i = 3
+    while i < len(rest):
+        if rest[i] in vals and i + 1 < len(rest):
+            vals[rest[i]] = rest[i + 1]
+            i += 2
+        else:
+            print("usage: team correct-meta <行号> <key> "
+                  "<行号[,行号...]> --reason <链接出处> "
+                  "[--unmirrored-waiver <说明>] --as <代号>",
+                  file=sys.stderr)
+            return 2
+    return cmd_correct_meta(
+        me, tid, rest[1], rest[2], vals["--reason"],
+        unmirrored_waiver=vals["--unmirrored-waiver"])
+
+
+def _run_command(ctx):
+    # 命令评论九命令 CLI 入口（ops#657）：共用 guard/apply，见 cli_command。
+    me, args = ctx.me, ctx.args
+    vals = {"--ref": "", "--idem": "", "--target": "", "--request": "", "--default": "",
+            "--deadline-sec": "", "--object": "", "--action": "", "--who": "",
+            "--reason": "", "--pr-head": ""}
+    from reconciler.commands import cli_command
+    return cli_command(me, args, vals, "--pr" in args, read_state,
+                       STORE, ARCHIVED_IDS, now())
+
+
+def _run_done(ctx):
+    me, args = ctx.me, ctx.args
+    rest = [a for a in args[1:] if not a.startswith("--")]
+    tid = _row_id_arg(rest, "done")
+    if tid is None:
+        return 2
+    return cmd_done(me, tid, takeover="--takeover" in args)
+
+
+# 命令注册表（终稿第 10 条）：每命令一次声明 usage/example/
+# flags/位置参数 guard/mutator/身份与额度门属性；帮助、入口
+# flag 防呆、身份门、额度门与调度由 cli.Registry 统一生成。
+# 新增命令＝本表加一行＋写 mutator（落盘前业务校验写 guard_*）。
+COMMANDS = cli.Registry([
+    cli.Command('next', usage='team next [--as <代号>]',
+        example='team next',
+        value_flags=(), bool_flags=(),
+        mutator=_run_next, positional=''),
+    cli.Command('quota', usage='team quota [--live] [--as <代号>]（顶部配额一句话：区分 core 耗尽/二级限流；--live 现查 /rate_limit，缺省用本人戳并标截至时刻）',
+        example='team quota',
+        value_flags=(), bool_flags=('--live',),
+        mutator=_run_quota, positional=''),
+    cli.Command('ready', usage='team ready <仓>#<PR号> [--json] [--as <代号>]（PR 就绪一句话：可合入/卡在哪/未核实）',
+        example='',
+        value_flags=(), bool_flags=('--json',),
+        mutator=_run_ready, positional='ref', identity="optional"),
+    cli.Command('doctor', usage='team doctor [--as <代号>]',
+        example='team doctor',
+        value_flags=(), bool_flags=(),
+        mutator=_run_doctor, positional=''),
+    cli.Command('accept', usage='team accept --ref <仓短名#号> [--as <代号>]（装机验收：doctor 全环＋真单实测）',
+        example='',
+        value_flags=('--ref',), bool_flags=(),
+        mutator=_run_accept, positional='accept-ref'),
+    cli.Command('dispatch', usage='team dispatch <行号> [--progress <进度文件路径>] [--as <代号>]',
+        example='team dispatch 4245',
+        value_flags=('--progress',), bool_flags=(),
+        mutator=_run_dispatch, positional='row'),
+    cli.Command('progress', usage='team progress <行号> --stage <阶段> --done <计数> [--total <总数>] --next <下一步> [--file <路径>] | --from-file <进度文件> | --check [--file <路径>] [--as <代号>]',
+        example="team progress 4245 --stage 施工 --done 1 --total 3 --next '跑夹具'",
+        value_flags=('--stage', '--done', '--total', '--next', '--file', '--from-file'), bool_flags=('--check',),
+        mutator=_run_progress, positional='row'),
+    cli.Command('cancel', usage='team cancel <行号> [--reason <出处>] [--as <代号>]（只销 pool 行；广播行名册未齐须带 --reason）',
+        example='team cancel 4245 --reason <出处链接>',
+        value_flags=('--reason',), bool_flags=(),
+        mutator=_run_cancel, positional='row'),
+    cli.Command('share', usage='team share <行号> --evidence <回帖链接> | --waive baiN[,baiM] --reason <裁定/说明链接> [--as <代号>]',
+        example='team share 4245 --evidence <回帖链接>',
+        value_flags=('--evidence', '--waive', '--reason'), bool_flags=(),
+        mutator=_run_share, positional='row'),
+    cli.Command('retype', usage='team retype <行号> <kind> [--as <代号>]',
+        example='team retype 4245 check',
+        value_flags=(), bool_flags=(),
+        mutator=_run_retype, positional='row+kind'),
+    cli.Command('show', usage='team show <行号> [--json] [--chain]',
+        example='team show 4245',
+        value_flags=(), bool_flags=('--json', '--chain'),
+        mutator=_run_show, positional='row', identity="optional"),
+    cli.Command('find', usage='team find <单号|PR|ref|关键词> [--json]',
+        example='team find ops#591',
+        value_flags=(), bool_flags=('--json',),
+        mutator=_run_find, positional='query', identity="optional"),
+    cli.Command('chain', usage='team chain <行号|ref> [--json]',
+        example='team chain 4245',
+        value_flags=(), bool_flags=('--json',),
+        mutator=_run_chain, positional='query', identity="optional"),
+    cli.Command('load', usage='team load [代号] [--json]',
+        example='team load',
+        value_flags=(), bool_flags=('--json',),
+        mutator=_run_load, positional='', identity="optional"),
+    cli.Command('stuck', usage='team stuck [--json] [--strict] [--as <代号>]',
+        example='team stuck --json',
+        value_flags=(), bool_flags=('--json', '--strict'),
+        mutator=_run_stuck, positional='', identity="optional"),
+    cli.Command('handoff', usage='team handoff <行号> --action <待执行动作> [--tried <已试路径>] [--file <相关文件>] [--json] [--out <文件>] [--as <代号>]（拦停现场打包，只引远端读回字段值）',
+        example="team handoff 4245 --action '推新头'",
+        value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
+        mutator=_run_handoff, positional='row'),
+    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--hold <原因，须含恢复责任人代号 baiN>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
+        example="team add '[工具] 标题' --owner pool --ref ops#591",
+        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor'),
+        mutator=_run_add, positional='title'),
+    cli.Command('claim', usage='team claim <行号|仓#号> [--takeover] [--close-broadcast] [--as <代号>]',
+        example='team claim 4245',
+        value_flags=(), bool_flags=('--takeover', '--close-broadcast'),
+        mutator=_run_claim, positional='row-or-ref', quota_guard=claim_quota_gate),
+    cli.Command('done', usage='team done <行号> [--takeover] [--as <代号>]',
+        example='team done 4245',
+        value_flags=(), bool_flags=('--takeover',),
+        mutator=_run_done, positional='row'),
+    cli.Command('merge', usage='team merge <仓>#<PR号> [--dry-run] [--exempt user-direct --basis <依据指针>] [--as <代号>]',
+        example='team merge pings#123 --dry-run',
+        value_flags=('--exempt', '--basis'), bool_flags=('--dry-run',),
+        mutator=_run_merge, positional='ref'),
+    cli.Command('note', usage='team note <行号> [--branch X] [--next "一句话"] [--wo ops#N] [--progress <进度文件路径>] [--as <代号>]',
+        example="team note 4245 --branch work/bai5/x --next '跑夹具'",
+        value_flags=('--branch', '--next', '--wo', '--progress'), bool_flags=(),
+        mutator=_run_note, positional='row'),
+    cli.Command('gate', usage='team gate <行号> [--blocked-by 1,2] [--unblocked-by 1,2] --reason <出处> [--as <代号>]',
+        example='team gate 4245 --blocked-by 4244 --reason <出处链接>',
+        value_flags=('--blocked-by', '--unblocked-by', '--reason', '--not-before', '--not-before-approved'), bool_flags=(),
+        mutator=_run_gate, positional='row'),
+    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号[,行号...]|URL|仓#号> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]（key 白名单：superseded_by/rewired_to/supersedes/rewired_from 填行号；origin/design 填出处 URL 或仓#号补登）',
+        example='team correct-meta 4245 origin ops#591 --reason <帖子链接>',
+        value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
+        mutator=_run_correct_meta, positional='row+key+value'),
+    cli.Command('command', usage='team command <ask|blocked|hold|ready|close|done|handoff|verdict|round> --ref <仓#号> [--idem <键>] [--pr] [参数...]',
+        example="team command hold --ref ops#657 --idem c1 '等上游'", mutator=_run_command, positional='',
+        value_flags=('--ref', '--idem', '--target', '--request', '--default', '--deadline-sec', '--object', '--action', '--who', '--reason', '--pr-head'), bool_flags=('--pr',)),
+])
 
 def default_identity():
     """本机身份配置推断（ops#591）：git config --global user.name 须为
@@ -5141,7 +5522,7 @@ def _apply_report(globals_):
 
 
 def bai0():
-    _rc, args, _globals = _cli_guard(sys.argv[1:])
+    _rc, args, _globals = COMMANDS.cli_guard(sys.argv[1:])
     if _rc is not None:
         return _rc
     # 身份：--as > TEAM_USER > 本机 git 身份配置（ops#591）。
@@ -5152,25 +5533,14 @@ def bai0():
     if not args:
         print("error: 缺子命令（正解：team next 取活、team --help "
               "看用法）", file=sys.stderr)
-        _print_help()
+        COMMANDS.print_help()
         return 2
     cmd = args[0]
-    if me and not re.fullmatch(teamlib.MEMBER_SHAPE, me):
-        # 身份门排在命令判定之后：身份可缺省的只读查询（QUERY_CMDS）
-        # 无 --as/TEAM_USER 时放行；me 非空但代号形状非法一律拒（查询
-        # 也不例外），写命令无身份由下一道门拒。合法＝MEMBER_SHAPE
-        # 形状（bai+数字）：新人未落首戳前不在任何名单/现算集合里，
-        # 形状是唯一不鸡生蛋的准入口（ops#193）。
-        print(f"error: 身份 {me!r} 不是合法代号（须为 bai+数字；"
-              f"正解：--as baiN，或 git config --global user.name "
-              f"baiN 设本机身份）", file=sys.stderr)
-        return 2
-    if not me and cmd not in QUERY_CMDS:
-        print("error: 缺身份：--as/TEAM_USER 未给，本机 git 配置 "
-              "user.name 也不是 bai+数字代号（正解：加 --as baiN，"
-              "或 git config --global user.name baiN 后免带）",
-              file=sys.stderr)
-        return 2
+    # 身份门由注册表 identity 声明统一生成（只读查询可无身份，
+    # 形状非法一律拒；未知命令不经本门、调度层报 unknown）。
+    _gate_rc = COMMANDS.identity_gate(me, cmd, teamlib.MEMBER_SHAPE)
+    if _gate_rc is not None:
+        return _gate_rc
     if (cmd not in execsnap.READONLY_CMDS and __name__ == "__main__"
             and flags.get("TEAM_EXEC_SNAPSHOT") != "1"):
         # 启动自检（ops#511）：过期野副本响亮失败，不许静默跑旧代码；
@@ -5183,393 +5553,7 @@ def bai0():
             print(bad, file=sys.stderr)
             return 1
     try:
-        if cmd == "handoff":
-            rest, actions, tried, files, out_path = [], [], [], [], ""
-            i = 1
-            while i < len(args):
-                if args[i] == "--action" and i + 1 < len(args):
-                    actions.append(args[i + 1]); i += 2
-                elif args[i] == "--tried" and i + 1 < len(args):
-                    tried.append(args[i + 1]); i += 2
-                elif args[i] == "--file" and i + 1 < len(args):
-                    files.append(args[i + 1]); i += 2
-                elif args[i] == "--out" and i + 1 < len(args):
-                    out_path = args[i + 1]; i += 2
-                elif args[i].startswith("--"):
-                    i += 1
-                else:
-                    rest.append(args[i]); i += 1
-            tid = _row_id_arg(rest, "handoff")
-            if tid is None:
-                return 2
-            if not actions:
-                print("error: handoff 缺待执行动作（至少一条，"
-                      "调用者填入被拦的命令/文件）\nusage: "
-                      + _COMMAND_USAGE["handoff"], file=sys.stderr)
-                return 2
-            return cmd_handoff(me, tid, actions, tried=tried,
-                               files=files,
-                               as_json="--json" in args,
-                               out_path=out_path)
-        if cmd == "show":
-            rest = [a for a in args[1:] if not a.startswith("--")]
-            tid = _row_id_arg(rest, "show")
-            if tid is None:
-                return 2
-            return cmd_show(me, tid, as_json="--json" in args,
-                            with_chain="--chain" in args)
-        if cmd == "find":
-            rest = [a for a in args[1:] if not a.startswith("--")]
-            if not rest:
-                print("usage: team find <单号|PR|ref|关键词> [--json]",
-                      file=sys.stderr)
-                return 2
-            return cmd_find(me, " ".join(rest),
-                            as_json="--json" in args)
-        if cmd == "chain":
-            rest = [a for a in args[1:] if not a.startswith("--")]
-            if not rest:
-                print("usage: team chain <行号|ref> [--json]",
-                      file=sys.stderr)
-                return 2
-            return cmd_chain(me, rest[0], as_json="--json" in args)
-        if cmd == "load":
-            rest = [a for a in args[1:] if not a.startswith("--")]
-            return cmd_load(me, rest[0] if rest else None,
-                            as_json="--json" in args)
-        if cmd == "stuck":
-            return cmd_stuck(me, as_json="--json" in args,
-                             strict="--strict" in args)
-        if cmd == "quota":
-            return cmd_quota(me, live="--live" in args)
-        if cmd == "ready":
-            rest = [a for a in args[1:] if not a.startswith("--")]
-            if not rest or "#" not in rest[0]:
-                print("usage: team ready <仓>#<PR号> [--json]",
-                      file=sys.stderr)
-                return 2
-            return cmd_ready(me, rest[0], as_json="--json" in args)
-        if cmd == "doctor":
-            return cmd_doctor(me)
-        if cmd == "accept":
-            ref = ""
-            rest = args[1:]
-            i = 0
-            while i < len(rest):
-                if rest[i] == "--ref":
-                    ref = rest[i + 1] if i + 1 < len(rest) else ""
-                    i += 2
-                else:
-                    i += 1
-            if not ref:
-                print("usage: " + _COMMAND_USAGE["accept"],
-                      file=sys.stderr)
-                return 2
-            return cmd_accept(me, ref)
-        if cmd == "next":
-            # ops#510：正常跑 team 即自动维持连接器垫片在位，
-            # 已装零动作零输出，装好/失败才一行提示，不阻塞 next。
-            _st, _detail = ensure_connector_shim(me=me)
-            if "已自动安装" in _detail or "自动安装失败" in _detail:
-                print(f"[{_st}] 连接器打点：{_detail}")
-            return cmd_next(me)
-        if cmd == "add":
-            owner, title, ref, blocked, supersedes, design = "pool", "", "", [], [], ""
-            kind = due_text = default = idem = ""
-            supersedes_cross_ref_reason = ""
-            parties, no_default, broadcast = [], False, False
-            excluded = []
-            roster = []
-            batch = ""; evidence_anchor = False
-            decider = ""
-            hold = ""
-            rest = args[1:]
-            i = 0
-            while i < len(rest):
-                if rest[i] == "--owner":
-                    owner = rest[i + 1]; i += 2
-                elif rest[i] == "--ref":
-                    ref = rest[i + 1]; i += 2
-                elif rest[i] == "--supersedes":
-                    supersedes = [int(x) for x in rest[i + 1].split(",")
-                                  if x.strip().isdigit()]
-                    i += 2
-                elif rest[i] == "--supersedes-cross-ref-reason":
-                    supersedes_cross_ref_reason = rest[i + 1]; i += 2
-                elif rest[i] == "--design":
-                    design = rest[i + 1]; i += 2
-                elif rest[i] == "--kind":
-                    kind = rest[i + 1]; i += 2
-                elif rest[i] == "--due":
-                    due_text = rest[i + 1]; i += 2
-                elif rest[i] == "--default":
-                    default = rest[i + 1]; i += 2
-                elif rest[i] == "--excluded":
-                    excluded = [x.strip() for x in rest[i + 1].split(",")
-                                if x.strip()]; i += 2
-                elif rest[i] == "--decider":
-                    decider = rest[i + 1]; i += 2
-                elif rest[i] == "--hold":
-                    hold = rest[i + 1]; i += 2
-                elif rest[i] == "--parties":
-                    parties = [x.strip() for x in rest[i + 1].split(",")
-                               if x.strip()]; i += 2
-                elif rest[i] in ("--not-before",
-                                 "--not-before-approved"):
-                    print(f"add refused: {rest[i]} 已删除——任务不许"
-                          "设等待期（by940528-sudo/muse-ops#526 "
-                          "板行 3707）；没到办的时候先别落行，前置"
-                          "没完成用 --blocked-by 挂事件依赖",
-                          file=sys.stderr)
-                    return 2
-                elif rest[i] == "--idem":
-                    idem = rest[i + 1]; i += 2
-                elif rest[i] == "--no-default":
-                    no_default = True; i += 1
-                elif rest[i] == "--broadcast":
-                    broadcast = True; i += 1
-                elif rest[i] == "--evidence-anchor": evidence_anchor = True; i += 1
-                elif rest[i] == "--batch": batch = rest[i + 1]; i += 2
-                elif rest[i] == "--roster":
-                    roster = [x.strip() for x in rest[i + 1].split(",")
-                              if x.strip()]; i += 2
-                elif rest[i] == "--blocked-by":
-                    blocked = [(int(x) if x.strip().isdigit() else x.strip())
-                               for x in rest[i + 1].split(",") if x.strip()]
-                    i += 2
-                else:
-                    title = rest[i]; i += 1
-            if not title:
-                print("add needs a title"); return 2
-            return cmd_add(me, owner, title.replace("\t", " "), ref, blocked,
-                           supersedes=supersedes, design=design, kind=kind,
-                           due_text=due_text, default=default,
-                           parties=parties, no_default=no_default, idem=idem,
-                           decider=decider,
-                           broadcast=broadcast,
-                           supersedes_cross_ref_reason=(
-                               supersedes_cross_ref_reason),
-                           excluded=excluded, hold=hold, roster=roster,
-                           batch=batch, evidence_anchor=evidence_anchor)
-        if cmd == "claim":
-            rest = [a for a in args[1:] if not a.startswith("--")]
-            if rest and "#" in rest[0]:
-                return claim_with_freshness_note(me, lambda: cmd_claim_ref(
-                    me, rest[0],
-                    close_broadcast="--close-broadcast" in args))
-            tid = _row_id_arg(rest, "claim")
-            if tid is None:
-                return 2
-            return claim_with_freshness_note(me, lambda: cmd_claim(
-                me, tid, takeover="--takeover" in args,
-                close_broadcast=("--close-broadcast" in args)))
-        if cmd == "merge":
-            rest, exempt, basis, i = [], None, None, 1
-            while i < len(args):
-                a = args[i]
-                if a in ("--exempt", "--basis") and i + 1 < len(args):
-                    if a == "--exempt":
-                        exempt = args[i + 1]
-                    else:
-                        basis = args[i + 1]
-                    i += 2
-                elif a in ("--exempt", "--basis"):
-                    # flag 在而值缺位：以空串传入，cmd_merge
-                    # 正门拒绝明示（缺指针夹具走此路亦可）。
-                    if a == "--exempt":
-                        exempt = ""
-                    else:
-                        basis = ""
-                    i += 1
-                elif a.startswith("--"):
-                    i += 1
-                else:
-                    rest.append(a)
-                    i += 1
-            if not rest:
-                print("usage: team merge <仓>#<PR号> [--dry-run] "
-                      "[--exempt user-direct --basis <依据指针>] "
-                      "--as <代号>", file=sys.stderr)
-                return 2
-            return cmd_merge(me, rest[0],
-                             dry_run="--dry-run" in args,
-                             exempt=exempt, basis=basis)
-        if cmd == "dispatch":
-            rest = args[1:]
-            tid = _row_id_arg(rest, "dispatch")
-            if tid is None:
-                return 2
-            vals = {"--progress": None}
-            i = 1
-            while i < len(rest):
-                if rest[i] in vals and i + 1 < len(rest):
-                    vals[rest[i]] = rest[i + 1]
-                    i += 2
-                else:
-                    print("usage: team dispatch <行号> "
-                          "[--progress <进度文件路径>] --as <代号>",
-                          file=sys.stderr)
-                    return 2
-            return cmd_dispatch(me, tid, progress=vals["--progress"])
-        if cmd == "progress":
-            rest = args[1:]
-            tid = _row_id_arg(rest, "progress")
-            if tid is None:
-                return 2
-            vals = {"--stage": None, "--done": None,
-                    "--total": None, "--next": None,
-                    "--file": None, "--from-file": None}
-            i = 1
-            while i < len(rest):
-                if rest[i] in vals and i + 1 < len(rest):
-                    vals[rest[i]] = rest[i + 1]
-                    i += 2
-                elif rest[i] == "--check":
-                    i += 1
-                else:
-                    print("usage: " + _COMMAND_USAGE["progress"],
-                          file=sys.stderr)
-                    return 2
-            return cmd_progress(
-                me, tid, stage=vals["--stage"], done=vals["--done"],
-                total=vals["--total"], next_step=vals["--next"],
-                file=vals["--file"], from_file=vals["--from-file"],
-                check="--check" in args)
-        if cmd == "share":
-            rest, evidence, waive, reason = [], "", [], ""
-            i = 1
-            while i < len(args):
-                if args[i] == "--evidence" and i + 1 < len(args):
-                    evidence = args[i + 1]; i += 2
-                elif args[i] == "--waive" and i + 1 < len(args):
-                    waive = [x.strip() for x in args[i + 1].split(",")
-                             if x.strip()]; i += 2
-                elif args[i] == "--reason" and i + 1 < len(args):
-                    reason = args[i + 1]; i += 2
-                elif args[i].startswith("--"):
-                    i += 1
-                else:
-                    rest.append(args[i]); i += 1
-            tid = _row_id_arg(rest, "share")
-            if tid is None:
-                return 2
-            return cmd_share(me, tid, evidence=evidence,
-                             waive=waive, reason=reason)
-        if cmd == "cancel":
-            rest, reason, i = [], "", 1
-            while i < len(args):
-                if args[i] == "--reason" and i + 1 < len(args):
-                    reason = args[i + 1]; i += 2
-                elif args[i].startswith("--"):
-                    i += 1
-                else:
-                    rest.append(args[i]); i += 1
-            tid = _row_id_arg(rest, "cancel")
-            if tid is None:
-                return 2
-            return cmd_cancel(me, tid, reason=reason)
-        if cmd == "retype":
-            rest = [a for a in args[1:] if not a.startswith("--")]
-            tid = _row_id_arg(rest, "retype")
-            if tid is None or len(rest) < 2:
-                if tid is not None:
-                    print("retype needs <id> <kind>", file=sys.stderr)
-                return 2
-            return cmd_retype(me, tid, rest[1])
-        if cmd == "command":
-            vals = {"--ref": "", "--idem": "", "--target": "", "--request": "",
-                    "--default": "", "--deadline-sec": "", "--object": "",
-                    "--action": "", "--who": "", "--reason": "", "--pr-head": ""}
-            from reconciler.commands import cli_command
-            return cli_command(me, args, vals, "--pr" in args, read_state,
-                               STORE, ARCHIVED_IDS, now())
-        if cmd == "note":
-            rest = args[1:]
-            tid = _row_id_arg(rest, "note")
-            if tid is None:
-                return 2
-            vals = {"--branch": None, "--next": None, "--wo": None,
-                    "--progress": None}
-            i = 1
-            while i < len(rest):
-                if rest[i] in vals and i + 1 < len(rest):
-                    vals[rest[i]] = rest[i + 1]
-                    i += 2
-                else:
-                    print('usage: team note <行号> [--branch X] '
-                          '[--next "一句话"] [--wo ops#261] '
-                          '[--progress <进度文件路径>] --as <代号>',
-                          file=sys.stderr)
-                    return 2
-            return cmd_note(me, tid, branch=vals["--branch"],
-                            next_step=vals["--next"], wo=vals["--wo"],
-                            progress=vals["--progress"])
-        if cmd == "gate":
-            rest = args[1:]
-            tid = _row_id_arg(rest, "gate")
-            if tid is None:
-                return 2
-            if any(a in ("--not-before", "--not-before-approved")
-                   for a in rest):
-                print("gate refused: --not-before 已删除——任务不许"
-                      "设等待期（by940528-sudo/muse-ops#526 板行 "
-                      "3707）；前置没完成用 --blocked-by 挂事件依赖，"
-                      "存量残留随 gate 改行自动清除",
-                      file=sys.stderr)
-                return 2
-            vals = {"--blocked-by": None, "--unblocked-by": None,
-                    "--reason": ""}
-            i = 1
-            while i < len(rest):
-                if rest[i] in vals and i + 1 < len(rest):
-                    vals[rest[i]] = rest[i + 1]
-                    i += 2
-                else:
-                    print('usage: team gate <行号> [--blocked-by 1,2] '
-                          '[--unblocked-by 1,2] '
-                          '--reason <出处> --as <代号>',
-                          file=sys.stderr)
-                    return 2
-            def _ids(v):
-                return [int(x) for x in (v or "").split(",")
-                        if x.strip().isdigit()]
-            return cmd_gate(me, tid, _ids(vals["--blocked-by"]),
-                            _ids(vals["--unblocked-by"]),
-                            vals["--reason"])
-        if cmd == "correct-meta":
-            rest = args[1:]
-            tid = _row_id_arg(rest, "correct-meta")
-            if tid is None or len(rest) < 3:
-                if tid is not None:
-                    print("usage: team correct-meta <行号> <key> "
-                          "<行号[,行号...]> --reason <链接出处> "
-                          "[--unmirrored-waiver <说明>] --as <代号>",
-                          file=sys.stderr)
-                return 2
-            vals = {"--reason": "", "--unmirrored-waiver": ""}
-            i = 3
-            while i < len(rest):
-                if rest[i] in vals and i + 1 < len(rest):
-                    vals[rest[i]] = rest[i + 1]
-                    i += 2
-                else:
-                    print("usage: team correct-meta <行号> <key> "
-                          "<行号[,行号...]> --reason <链接出处> "
-                          "[--unmirrored-waiver <说明>] --as <代号>",
-                          file=sys.stderr)
-                    return 2
-            return cmd_correct_meta(
-                me, tid, rest[1], rest[2], vals["--reason"],
-                unmirrored_waiver=vals["--unmirrored-waiver"])
-        if cmd == "done":
-            rest = [a for a in args[1:] if not a.startswith("--")]
-            tid = _row_id_arg(rest, "done")
-            if tid is None:
-                return 2
-            return cmd_done(me, tid, takeover="--takeover" in args)
-        print(f"error: 未知子命令 {cmd!r}（正解：team --help "
-              f"看子命令清单）", file=sys.stderr)
-        return 2
+        return COMMANDS.dispatch(me, args)
     except ContentionError as e:
         print(f"not claimed: {e}")
         return 0
