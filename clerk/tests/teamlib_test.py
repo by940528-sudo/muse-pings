@@ -770,7 +770,7 @@ class FetchRefspecTest(unittest.TestCase):
     def test_no_bare_fetch_outside_teamlib(self):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "..", "..")
-        for rel in ("team", "clerk/clerk.py", "worldio.py",
+        for rel in ("team", "reconciler/entry.py", "worldio.py",
                     "worldbuild.py"):
             with open(os.path.join(root, rel), encoding="utf-8") as f:
                 src = f.read()

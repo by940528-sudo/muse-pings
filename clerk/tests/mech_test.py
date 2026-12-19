@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import bookkeep  # noqa: E402
-import clerk as clerk_mod  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
 import mech  # noqa: E402
 import xrepos  # noqa: E402
 
@@ -54,7 +54,7 @@ class LightSampleTest(unittest.TestCase):
     def test_sampled_posts_verdict_and_pool_row(self):
         ev = self._ev(203, [{"id": 1, "body": "[bai8] 轻单交件",
                              "created_at": AFTER_T0}])
-        actions = clerk_mod.plan_light_sample_scan(
+        actions = clerk_mod.reconcile_light_sample_scan(
             ev, [row(1), row(2, owner="bai1", state="ready")], NOW, {})
         kinds = [a["kind"] for a in actions]
         self.assertEqual(kinds, ["light-sample-verdict", "light-sample-row"])
@@ -67,7 +67,7 @@ class LightSampleTest(unittest.TestCase):
     def test_unsampled_verdict_only(self):
         ev = self._ev(211, [{"id": 1, "body": "[bai8] 轻单交件",
                              "created_at": AFTER_T0}])
-        actions = clerk_mod.plan_light_sample_scan(ev, [row(1)], NOW, {})
+        actions = clerk_mod.reconcile_light_sample_scan(ev, [row(1)], NOW, {})
         self.assertEqual([a["kind"] for a in actions],
                          ["light-sample-verdict"])
         self.assertIn("未抽中", actions[0]["comment"]["body"])
@@ -78,11 +78,11 @@ class LightSampleTest(unittest.TestCase):
             {"id": 2, "body": "判定\n\n<!-- clerk:light-sample:muse-ops#203 -->",
              "created_at": AFTER_T0}])
         # 判定评论已发不重发；抽中落行缺失时下轮只补行（部分失败自愈）
-        acts = clerk_mod.plan_light_sample_scan(judged, [row(1)], NOW, {})
+        acts = clerk_mod.reconcile_light_sample_scan(judged, [row(1)], NOW, {})
         self.assertEqual([a["kind"] for a in acts], ["light-sample-row"])
         old = self._ev(203, [{"id": 1, "body": "[bai8] 轻单交件",
                               "created_at": BEFORE_T0}])
-        self.assertEqual(clerk_mod.plan_light_sample_scan(
+        self.assertEqual(clerk_mod.reconcile_light_sample_scan(
             old, [row(1)], NOW, {}), [])
 
 
@@ -238,7 +238,7 @@ class RecapReportTest(unittest.TestCase):
             self._item(10, "归口：停跳复盘｜计数增量：+1｜证据指针：run-1"),
             self._item(11, "归口：停跳复盘｜计数增量：x｜证据指针：run-2"),
         ]}}, "archived_srcs": []}
-        actions = clerk_mod.plan_recap_scan(
+        actions = clerk_mod.reconcile_recap_scan(
             ev, [row(1), row(2, owner="bai1", state="ready")], NOW, {})
         self.assertEqual(actions[0]["kind"], "noop")
         self.assertIn("校验 2 单，异常 1 单", actions[0]["text"])
@@ -248,7 +248,7 @@ class RecapReportTest(unittest.TestCase):
         # 已落行（src 在板）不重复建，报告仍出
         existing = row(3)
         existing["src"] = "recap-check:muse-ops#11"
-        actions2 = clerk_mod.plan_recap_scan(ev, [existing], NOW, {})
+        actions2 = clerk_mod.reconcile_recap_scan(ev, [existing], NOW, {})
         self.assertEqual([a["kind"] for a in actions2], ["noop"])
 
 

@@ -41,24 +41,25 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CLERK = os.path.join(HERE, "..", "clerk.py")
+ROOT = os.path.join(HERE, "..", "..")
 FIX = os.path.join(HERE, "fixtures")
 NOW = "1796837700"  # 2026-12-10 02:35 JST
 NOW_I = 1796837700
 
 # 派生单轨（by940528-sudo/muse-ops#300 子单 2D-A 删回滚开关与文员
 # 落行判读生成器）；派生呈现夹具见 review_chain_test.py。
-sys.path.insert(0, os.path.join(HERE, ".."))
-import clerk as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
-sys.path.insert(0, os.path.join(HERE, "..", ".."))
+sys.path.insert(0, ROOT)
+import reconciler as clerk_mod  # noqa: E402  （纯函数单测用；回放仍走子进程）
 import facts  # noqa: E402
 import store  # noqa: E402
 import teamlib  # noqa: E402
 
 
 def run(*args):
-    cmd = [sys.executable, CLERK, "--dry-run", "--now", NOW, *args]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    cmd = [sys.executable, "-m", "reconciler", "--dry-run",
+           "--now", NOW, *args]
+    return subprocess.run(cmd, capture_output=True, text=True,
+                          timeout=60, cwd=ROOT)
 
 
 def run_stamps(*args):
@@ -380,11 +381,11 @@ class ReplayTest(unittest.TestCase):
                if k not in ("CLERK_LIVE_ENABLE", "CLERK_MODE")}
         for extra in (["--live"], ["--mode", "live"]):
             r = subprocess.run(
-                [sys.executable, CLERK, "--now", NOW, *extra,
+                [sys.executable, "-m", "reconciler", "--now", NOW, *extra,
                  "--event-name", "schedule",
                  "--event-file", os.path.join(FIX, "comment-230.json"),
                  "--board-dir", os.path.join(FIX, "board-b")],
-                capture_output=True, text=True, timeout=60, env=env)
+                capture_output=True, text=True, timeout=60, env=env, cwd=ROOT)
             self.assertEqual(r.returncode, 2)
             self.assertIn("CLERK_LIVE_ENABLE=1", r.stderr)
 
@@ -495,7 +496,7 @@ class ReplayTest(unittest.TestCase):
     def _silence_plan(self, age_min, interval, rows=()):
         stamps = {"bai2": {"epoch": NOW_I - age_min * 60,
                            "next_interval_min": interval}}
-        return clerk_mod.plan_silence(list(rows), NOW_I, stamps)
+        return clerk_mod.reconcile_silence(list(rows), NOW_I, stamps)
 
     def test_l_silence_threshold_by_interval(self):
         # L8（ops#198）. 阈值＝预定间隔＋15 分钟宽限：15 档 31 分钟落
@@ -653,7 +654,7 @@ class ReplayTest(unittest.TestCase):
         ev = clerk_mod.normalize_event(payload, event_name)
         rows = facts.load_board_dir(os.path.join(FIX, board))
         stamps = {"bai2": NOW_I, "bai4": NOW_I}
-        return clerk_mod.plan(ev, rows, NOW_I, set(), stamps)
+        return clerk_mod.reconcile(ev, rows, NOW_I, set(), stamps)
 
     def test_s_verdict_stale_row_refused(self):
         # P1-8＋板行 3099：stale 行未绑头 verdict 仍拒，文案明示
@@ -852,7 +853,7 @@ class IoLiveTest(unittest.TestCase):
     干跑硬约束不变：iolive 只单测，不接 clerk bai0。"""
 
     def _writer(self):
-        import iolive
+        from reconciler import apply as iolive
 
         class FakeTransport:
             def __init__(self):
@@ -876,7 +877,7 @@ class IoLiveTest(unittest.TestCase):
                         "src": "comment-9201", "due": 1796852100, "meta": ""}}
 
     def test_r_create_idempotent_by_src(self):
-        import iolive
+        from reconciler import apply as iolive
         w, ft = self._writer()
         res1 = w.apply([self._ask_action()], [], {}, NOW_I)
         self.assertEqual(res1["written"], [1])
@@ -907,7 +908,7 @@ class IoLiveTest(unittest.TestCase):
     def test_r_archive_batch_single_call_and_atomic_failure(self):
         # 板行 3268：具备 batch_write 的传输整批一次调用归档多行，
         # 提交信息列全行号；整批失败无一行被移走、全部进 failed。
-        import iolive
+        from reconciler import apply as iolive
 
         class BatchTransport:
             def __init__(self, status=200):
@@ -961,7 +962,7 @@ class IoLiveTest(unittest.TestCase):
 
     def test_r_create_collision_retries_next_id(self):
         # 板行 508：快照陈旧分配到已存在 id，创建失败顺延重试不丢行
-        import iolive
+        from reconciler import apply as iolive
 
         class CollidingTransport:
             def __init__(self):
@@ -980,7 +981,7 @@ class IoLiveTest(unittest.TestCase):
 
     def test_r_create_non_collision_failure_no_retry(self):
         # 板行 515：403 等非撞 id 失败不顺延，failed 报真实 id＋状态码
-        import iolive
+        from reconciler import apply as iolive
 
         class ForbiddenTransport:
             def __init__(self):
@@ -1001,7 +1002,7 @@ class IoLiveTest(unittest.TestCase):
     def test_r_create_collision_stale_gap_30(self):
         # 板行 515：实测陈旧差 30（dev max 481 vs main 511），
         # 顺延上限须覆盖，30 次 422 后仍能落行
-        import iolive
+        from reconciler import apply as iolive
 
         class StaleTransport:
             def __init__(self):
@@ -1052,8 +1053,8 @@ class IoLiveTest(unittest.TestCase):
         ev = clerk_mod.normalize_event(payload, "issue_comment")
         rows = facts.load_board_dir(os.path.join(FIX, "board-b"))
         seen = set()
-        a1 = clerk_mod.plan(ev, rows, NOW_I, seen)
-        a2 = clerk_mod.plan(ev, rows, NOW_I, seen)
+        a1 = clerk_mod.reconcile(ev, rows, NOW_I, seen)
+        a2 = clerk_mod.reconcile(ev, rows, NOW_I, seen)
         self.assertEqual([x["kind"] for x in a1], [x["kind"] for x in a2])
         self.assertEqual(seen, set())
 
@@ -1115,70 +1116,45 @@ class QuotaTest(unittest.TestCase):
 
 
 
-class ShadowModeTest(unittest.TestCase):
-    """T 组：影子模式（评审第六节／转正门 #212 第④项）。计划落
-    board-shadow/、草稿落 clerk-drafts/，真实 board/ 逐字节不变；
-    同事件重放不重建行（src 幂等＋影子 seen 落盘）。"""
+class DryRunModeTest(unittest.TestCase):
+    """T 组：shadow 模式已删（ops#653 第 18 条剩余部分）。--mode
+    shadow 被入口拒绝；dry-run 零写入、真实 board/ 逐字节不变。"""
 
     def _root_with_board(self, board_fixture):
         import shutil
         import tempfile
-        root = tempfile.mkdtemp(prefix="clerk-shadow-")
+        root = tempfile.mkdtemp(prefix="reconciler-dryrun-")
         shutil.copytree(os.path.join(FIX, board_fixture),
                         os.path.join(root, "board"))
         shutil.copytree(os.path.join(FIX, "stamps-f"),
                         os.path.join(root, "stamps"))
         return root
 
-    def _shadow(self, root, *args):
-        cmd = [sys.executable, CLERK, "--mode", "shadow", "--now", NOW,
-               "--board-dir", os.path.join(root, "board"), *args]
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    def _run_mode(self, root, mode, *args):
+        cmd = [sys.executable, "-m", "reconciler", "--mode", mode,
+               "--now", NOW, "--board-dir", os.path.join(root, "board"),
+               *args]
+        return subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=60, cwd=ROOT)
 
-    def test_t_shadow_verdict_writes_only_shadow(self):
+    def test_t_shadow_mode_rejected(self):
+        root = self._root_with_board("board-g")
+        r = self._run_mode(root, "shadow", "--event-name", "issue_comment",
+                           "--event-file",
+                           os.path.join(FIX, "gh-comment-verdict.json"))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(root, "board-shadow")))
+
+    def test_t_dry_run_writes_nothing(self):
         root = self._root_with_board("board-g")
         before = digest_tree(os.path.join(root, "board"))
-        r = self._shadow(root, "--event-name", "issue_comment",
-                         "--event-file", os.path.join(FIX, "gh-comment-verdict.json"))
+        r = self._run_mode(root, "dry-run", "--event-name", "issue_comment",
+                           "--event-file",
+                           os.path.join(FIX, "gh-comment-verdict.json"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("模式 shadow", r.stdout)
-        self.assertIn("影子执行", r.stdout)
-        # 真实板逐字节不变；影子板被播种且有写入（411 收口 done）
+        self.assertIn("模式 dry-run", r.stdout)
         self.assertEqual(before, digest_tree(os.path.join(root, "board")))
-        shadow = os.path.join(root, "board-shadow")
-        self.assertTrue(os.path.isdir(shadow))
-        # 收口是改行（411 置 done、meta 记 verdict）：只影子板变
-        with open(os.path.join(root, "board", "411.tsv"), encoding="utf-8") as f:
-            real_411 = f.read()
-        with open(os.path.join(shadow, "411.tsv"), encoding="utf-8") as f:
-            shadow_411 = f.read()
-        self.assertNotEqual(real_411, shadow_411)
-        self.assertIn("verdict=approve", shadow_411)
-        self.assertNotIn("verdict=approve", real_411)
-        self.assertTrue(os.path.exists(os.path.join(shadow, ".seen.json")))
-        # 草稿与 run 摘要落 clerk-drafts/
-        drafts = os.listdir(os.path.join(root, "clerk-drafts"))
-        self.assertTrue(any(n.endswith("-run.txt") for n in drafts))
-
-    def test_t_shadow_replay_no_duplicate(self):
-        root = self._root_with_board("board-h2")
-        args = ("--event-name", "issue_comment",
-                "--event-file", os.path.join(FIX, "ask-221.json"))
-        r1 = self._shadow(root, *args)
-        self.assertEqual(r1.returncode, 0, r1.stderr)
-        shadow = os.path.join(root, "board-shadow")
-        count1 = len([n for n in os.listdir(shadow) if n.endswith(".tsv")])
-        r2 = self._shadow(root, *args)
-        self.assertEqual(r2.returncode, 0, r2.stderr)
-        count2 = len([n for n in os.listdir(shadow) if n.endswith(".tsv")])
-        self.assertEqual(count1, count2)  # 同事件重放不重建行
-
-    def test_t_shadow_board_seed_matches_real(self):
-        root = self._root_with_board("board-g")
-        r = self._shadow(root, "--event-name", "issue_comment",
-                         "--event-file", os.path.join(FIX, "gh-comment-verdict.json"))
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("影子板首次播种", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(root, "board-shadow")))
 
 
 class CrossRefLintTest(unittest.TestCase):
@@ -1213,10 +1189,10 @@ class CrossRefLintTest(unittest.TestCase):
         # seen 命中（重复事件）只回 noop，不追加 needs-human 提醒
         ev = {"key": "k1", "type": "comment", "repo": "muse-ops",
               "number": 52, "body": "见 muse-pings PR #21 与行 #492"}
-        actions = clerk_mod.plan(ev, [], NOW_I, {"k1"})
+        actions = clerk_mod.reconcile(ev, [], NOW_I, {"k1"})
         self.assertEqual([a["kind"] for a in actions], ["noop"])
         # 未去重时同一事件仍出提醒（对照）
-        actions = clerk_mod.plan(ev, [], NOW_I, set())
+        actions = clerk_mod.reconcile(ev, [], NOW_I, set())
         self.assertIn("needs-human", [a["kind"] for a in actions])
 
     def test_same_thread_tips_share_dedupe_src(self):
@@ -1227,7 +1203,7 @@ class CrossRefLintTest(unittest.TestCase):
                      "只剩 muse-pings PR #21"):
             ev = {"key": body, "type": "comment", "repo": "muse-ops",
                   "number": 52, "body": body}
-            actions = clerk_mod.plan(ev, [], NOW_I, set())
+            actions = clerk_mod.reconcile(ev, [], NOW_I, set())
             srcs += [a["row"]["src"] for a in actions
                      if a["kind"] == "needs-human"]
         self.assertEqual(srcs, ["needs-human:cross-ref:ops#52"] * 2)
@@ -1262,7 +1238,7 @@ class SuccessorRowTest(unittest.TestCase):
         ev = {"key": "pr-296:merged", "type": "pr-merged",
               "repo": "muse-trpg", "number": 296,
               "body": "单：#80｜末件：否", "issue_bodies": {}}
-        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        actions = clerk_mod.reconcile(ev, [self._row()], NOW_I, set())
         succ = [a for a in actions if a["kind"] == "successor-row"]
         self.assertEqual(len(succ), 1)
         self.assertEqual(succ[0]["row"]["owner"], "bai5")
@@ -1274,15 +1250,15 @@ class SuccessorRowTest(unittest.TestCase):
               "repo": "muse-trpg", "number": 296,
               "body": "单：#80｜末件：否", "issue_bodies": {}}
         rows = [self._row(), self._row(id=9, state="ready")]
-        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        actions = clerk_mod.reconcile(ev, rows, NOW_I, set())
         self.assertNotIn("successor-row", [a["kind"] for a in actions])
         # review/check ready 行不算已有后继，不抑制后继行
         rows = [self._row(), self._row(id=9, state="ready", kind="review")]
-        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        actions = clerk_mod.reconcile(ev, rows, NOW_I, set())
         self.assertIn("successor-row", [a["kind"] for a in actions])
         # 末件：是 不放后继行
         ev = dict(ev, body="单：#80｜末件：是")
-        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        actions = clerk_mod.reconcile(ev, [self._row()], NOW_I, set())
         self.assertNotIn("successor-row", [a["kind"] for a in actions])
 
     def test_no_last_marker_no_successor_close_still_planned(self):
@@ -1293,7 +1269,7 @@ class SuccessorRowTest(unittest.TestCase):
               "pr_created_at": "2026-12-11T02:00:00Z",
               "issue_bodies": {"80": "关闭条件：机械"},
               "issue_created_ats": {"80": "2026-12-11T01:00:00Z"}}
-        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        actions = clerk_mod.reconcile(ev, [self._row()], NOW_I, set())
         kinds = [a["kind"] for a in actions]
         self.assertNotIn("successor-row", kinds)
         self.assertIn("close-issue", kinds)
@@ -1307,7 +1283,7 @@ class SuccessorRowTest(unittest.TestCase):
               "pr_created_at": "2026-12-10T02:00:00Z",
               "issue_bodies": {"80": "关闭条件：机械"},
               "issue_created_ats": {"80": "2026-12-11T01:00:00Z"}}
-        actions = clerk_mod.plan(ev, [self._row()], NOW_I, set())
+        actions = clerk_mod.reconcile(ev, [self._row()], NOW_I, set())
         kinds = [a["kind"] for a in actions]
         self.assertNotIn("close-issue", kinds)
         self.assertIn("check-closure-row", kinds)
@@ -1315,7 +1291,7 @@ class SuccessorRowTest(unittest.TestCase):
     def test_lease_expired_plan(self):
         rows = [self._row(lease_until=NOW_I - 1),
                 self._row(id=3, lease_until=NOW_I + 3600)]
-        actions = clerk_mod.plan_lease_expired(rows, NOW_I)
+        actions = clerk_mod.reconcile_lease_expired(rows, NOW_I)
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["update"]["set"]["state"], "ready")
         self.assertEqual(actions[0]["update"]["set"]["gen"], 4)
@@ -1334,7 +1310,7 @@ class ClosureSectionsTest(unittest.TestCase):
                  "ref": "ops#82", "title": "T1", "updated": NOW_I,
                  "kind": "work", "src": "", "due": "", "holder": "",
                  "meta": ""}]
-        return clerk_mod.plan(ev, rows, NOW_I, set())
+        return clerk_mod.reconcile(ev, rows, NOW_I, set())
 
     def test_structured_three_sections_owners(self):
         acts = self._merged(
@@ -1417,10 +1393,10 @@ class LiveExecutionTest(unittest.TestCase):
             payload = json.load(f)
         ev = clerk_mod.normalize_event(payload, "pull_request")
         rows = facts.load_board_dir(os.path.join(FIX, "board-m1"))
-        return clerk_mod.plan(ev, rows, NOW_I, set()), rows
+        return clerk_mod.reconcile(ev, rows, NOW_I, set()), rows
 
     def test_m1_close_issue_executes_to_closed_with_receipt(self):
-        import iolive
+        from reconciler import apply as iolive
         actions, rows = self._mech_actions()
         # 计划级断言保留：计划里有 close-issue（原有口径不删）
         self.assertIn("close-issue", [a["kind"] for a in actions])
@@ -1450,7 +1426,7 @@ class LiveExecutionTest(unittest.TestCase):
         self.assertIn("close-89-pr-981", res2["comment_skipped"])
 
     def test_m1_close_failure_is_loud_no_comment(self):
-        import iolive
+        from reconciler import apply as iolive
         actions, rows = self._mech_actions()
         ft = self._transport(patch_status=403)
         res = iolive.ActionApplier(store.Store(ft)).apply(
@@ -1463,7 +1439,7 @@ class LiveExecutionTest(unittest.TestCase):
                              for c in ft.issues[89]["comments"]))
 
     def test_m1_prompt_goes_to_row_meta_note_not_comment(self):
-        import iolive
+        from reconciler import apply as iolive
         import teamlib
         ft = self._transport()
         act = {"kind": "ask-row", "text": "建行", "writes": 1,
@@ -1534,7 +1510,7 @@ class GradedWriteTest(unittest.TestCase):
         return Remote()
 
     def test_b_conflict_retry_succeeds_preserving_concurrent_edit(self):
-        import iolive
+        from reconciler import apply as iolive
         import teamlib
         snap = self._row(5, title="快照标题")
         conc = self._row(5, title="并发改过的标题")
@@ -1558,7 +1534,7 @@ class GradedWriteTest(unittest.TestCase):
         self.assertEqual(res["rows"][0]["title"], "并发改过的标题")
 
     def test_b_persistent_conflict_one_row_warns_grade0(self):
-        import iolive
+        from reconciler import apply as iolive
         rows = [self._row(5), self._row(6)]
         ft = self._remote({5: (self._row(5), "cur5"),
                            6: (self._row(6), "cur6")},
@@ -1577,7 +1553,7 @@ class GradedWriteTest(unittest.TestCase):
         self.assertEqual(iolive.grade_round(res), 0)
 
     def test_b_all_fail_and_systemic_auth_grade1(self):
-        import iolive
+        from reconciler import apply as iolive
         # 全部写尝试都失败（恒 403，非冲突不重试）-> grade 1
         ft = self._remote({5: (self._row(5), "cur5"),
                            6: (self._row(6), "cur6")}, force_status=403)
@@ -1719,9 +1695,9 @@ class XRepoReconcileTest(unittest.TestCase):
         return FakeTransport()
 
     def test_x_reconcile_executes_and_idempotent(self):
-        import iolive
+        from reconciler import apply as iolive
         ev, rows = self._fixture_ev_rows()
-        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        actions = clerk_mod.reconcile(ev, rows, NOW_I, set())
         kinds = [a["kind"] for a in actions]
         self.assertEqual(kinds.count("review-row"), 0)
         self.assertEqual(kinds.count("close-issue"), 2)
@@ -1753,7 +1729,7 @@ class XRepoReconcileTest(unittest.TestCase):
         payload2["xrepo"]["muse-ops"]["issue_states"]["78"] = "closed"
         payload2["xrepo"]["muse-exp"]["issue_states"]["70"] = "closed"
         ev2 = clerk_mod.normalize_event(payload2, "schedule")
-        actions2 = clerk_mod.plan(ev2, res["rows"], NOW_I, set())
+        actions2 = clerk_mod.reconcile(ev2, res["rows"], NOW_I, set())
         self.assertEqual(
             [a for a in actions2
              if a["kind"] in ("review-row", "close-issue")], [])
@@ -1789,7 +1765,7 @@ class XRepoReconcileTest(unittest.TestCase):
                  "ref": "pings#41", "title": "[审] PR #41",
                  "updated": NOW_I, "kind": "review", "src": "pr-41",
                  "due": 0, "holder": "", "meta": ""}]
-        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        actions = clerk_mod.reconcile_xrepo(ev, rows, NOW_I)
         self.assertEqual(
             [a for a in actions if a["kind"] == "review-row"], [])
         self.assertEqual([a for a in actions if a.get("close_issue")], [])
@@ -1818,7 +1794,7 @@ class MathXrepoTest(unittest.TestCase):
             "merged_prs": [], "closed_prs": [],
             "issue_bodies": {}, "issue_states": {}}}
         ev = {"type": "schedule", "xrepo": snap}
-        actions = clerk_mod.plan_xrepo_reconcile(ev, [], NOW_I)
+        actions = clerk_mod.reconcile_xrepo(ev, [], NOW_I)
         self.assertEqual(
             [a for a in actions if a["kind"] == "review-row"], [])
 
@@ -1879,7 +1855,7 @@ class Ops195ReviewGuardTest(unittest.TestCase):
               "title": "本仓 PR", "action": "opened", "head": "",
               "body": "代次：1｜执行人：bai1｜审查者：bai2｜验收人：bai0",
               "xrepo": snap}
-        actions = clerk_mod.plan(ev, [], NOW_I, set())
+        actions = clerk_mod.reconcile(ev, [], NOW_I, set())
         self.assertEqual(
             [a for a in actions if a["kind"] == "review-row"], [])
         self.assertTrue(any("派生驱动：PR #900" in a["text"]
@@ -1906,11 +1882,11 @@ class Ops195ReviewGuardTest(unittest.TestCase):
                         {"number": 403, "merged_at": ""},
                         {"number": 404, "merged_at": ""}])
         ev = {"type": "schedule", "xrepo": snap}
-        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        actions = clerk_mod.reconcile_xrepo(ev, rows, NOW_I)
         dones = [a["done"] for a in actions if a["kind"] == "row-done"]
         self.assertEqual(dones, [11])
         rows[0]["state"] = "done"
-        actions2 = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        actions2 = clerk_mod.reconcile_xrepo(ev, rows, NOW_I)
         self.assertEqual(
             [a for a in actions2 if a["kind"] == "row-done"], [])
 
@@ -1927,7 +1903,7 @@ class Ops195ReviewGuardTest(unittest.TestCase):
             {"number": 405, "title": "t", "body": ""},
             {"number": 406, "title": "t", "body": ""}])
         ev = {"type": "schedule", "xrepo": snap}
-        actions = clerk_mod.plan_xrepo_reconcile(ev, [stale, fresh], NOW_I)
+        actions = clerk_mod.reconcile_xrepo(ev, [stale, fresh], NOW_I)
         self.assertEqual(
             [a for a in actions if a["kind"] == "review-esc-row"], [])
 
@@ -1967,7 +1943,7 @@ class ReviewDedup2299Test(unittest.TestCase):
         ev = {"type": "schedule",
               "xrepo": self._snap([{"number": 372, "title": "t",
                                     "body": ""}])}
-        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        actions = clerk_mod.reconcile_xrepo(ev, rows, NOW_I)
         self.assertEqual([a for a in actions
                           if a["kind"] == "review-row"], [])
         self.assertEqual([a["done"] for a in actions
@@ -1984,7 +1960,7 @@ class ReviewDedup2299Test(unittest.TestCase):
                       ref="ops#411", kind="", blocked_by=[2295],
                       title="[设计拆分·M2] 段循环换面"),
         ]
-        actions = clerk_mod.plan_review_dedup(rows)
+        actions = clerk_mod.reconcile_review_dedup(rows)
         self.assertEqual([a for a in actions if a.get("done")], [])
         self.assertTrue(any("待让路" in a["text"]
                             and "#2295" in a["text"]
@@ -1998,7 +1974,7 @@ class ReviewDedup2299Test(unittest.TestCase):
         ev = {"type": "schedule",
               "xrepo": self._snap([{"number": 372, "title": "t",
                                     "body": ""}])}
-        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        actions = clerk_mod.reconcile_xrepo(ev, rows, NOW_I)
         self.assertEqual([a for a in actions
                           if a["kind"] == "review-row"], [])
 
@@ -2013,7 +1989,7 @@ class ReviewDedup2299Test(unittest.TestCase):
             self._row(id=2301, ref="ops#372",
                       src="xrepo-pr-muse-ops-372"),
         ]
-        self.assertEqual(clerk_mod.plan_review_dedup(rows), [])
+        self.assertEqual(clerk_mod.reconcile_review_dedup(rows), [])
 
     def test_done_row_not_counted(self):
         # 已 done 一审行不参与销重（活行只剩一张即无重复）。
@@ -2022,7 +1998,7 @@ class ReviewDedup2299Test(unittest.TestCase):
                       src="xrepo-pr-muse-trpg-372"),
             self._row(id=2295, owner="bai9", state="doing"),
         ]
-        self.assertEqual(clerk_mod.plan_review_dedup(rows), [])
+        self.assertEqual(clerk_mod.reconcile_review_dedup(rows), [])
 
 
 class StaleReviewGuard1713Test(unittest.TestCase):
@@ -2063,7 +2039,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
         rows = [self._row(id=1616, owner="bai9", state="done")]
         snap = self._snap("muse-pings", closed_prs=[
             {"number": 80, "merged_at": "2026-12-12T20:17:10Z"}])
-        actions = clerk_mod.plan(self._opened_ev(xrepo=snap), rows,
+        actions = clerk_mod.reconcile(self._opened_ev(xrepo=snap), rows,
                                  NOW_I, set())
         self.assertEqual(
             [a for a in actions if a["kind"] == "review-row"], [])
@@ -2073,7 +2049,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
         for kw in ({"pr_state": "closed"},
                    {"pr_state": "closed", "pr_merged": True,
                     "action": "edited", "key": "pr-80:edited"}):
-            actions = clerk_mod.plan(self._opened_ev(**kw), rows,
+            actions = clerk_mod.reconcile(self._opened_ev(**kw), rows,
                                      NOW_I, set())
             self.assertEqual(
                 [a for a in actions if a["kind"] == "review-row"], [], kw)
@@ -2090,7 +2066,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
             closed_prs=[{"number": 80, "merged_at": ""}])
         ev = self._opened_ev(action="reopened", key="pr-80:reopened",
                              xrepo=snap)
-        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        actions = clerk_mod.reconcile(ev, rows, NOW_I, set())
         self.assertEqual(
             [a for a in actions if a["kind"] == "review-row"], [])
         self.assertTrue(any("派生驱动：PR #80" in a["text"]
@@ -2118,7 +2094,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
         self.assertEqual(ev["type"], "pr-opened")
         self.assertEqual(ev["pr_state"], "closed")
         self.assertTrue(ev["pr_merged"])
-        actions = clerk_mod.plan(
+        actions = clerk_mod.reconcile(
             ev, [self._row(id=1616, owner="bai9", state="done")],
             NOW_I, set())
         self.assertEqual(
@@ -2181,7 +2157,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
                 {"number": 402, "merged_at": ""},
                 {"number": 405, "merged_at": "2026-12-12T01:00:00Z"}]))
         ev = {"type": "schedule", "xrepo": snap}
-        actions = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        actions = clerk_mod.reconcile_xrepo(ev, rows, NOW_I)
         dones = sorted(a["done"] for a in actions
                        if a["kind"] == "row-done")
         self.assertEqual(dones, [41, 42, 43, 1627, 1671])
@@ -2189,7 +2165,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
         for r in rows:
             if r["id"] in dones:
                 r["state"] = "done"
-        actions2 = clerk_mod.plan_xrepo_reconcile(ev, rows, NOW_I)
+        actions2 = clerk_mod.reconcile_xrepo(ev, rows, NOW_I)
         self.assertEqual(
             [a for a in actions2 if a["kind"] == "row-done"], [])
 
@@ -2202,7 +2178,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
         ev = {"key": "pr-80:merged", "type": "pr-merged",
               "repo": "muse-pings", "number": 80, "body": self.BODY,
               "issue_bodies": {}, "xrepo": snap}
-        actions = clerk_mod.plan(ev, rows, NOW_I, set())
+        actions = clerk_mod.reconcile(ev, rows, NOW_I, set())
         self.assertEqual(
             [a["done"] for a in actions if a["kind"] == "row-done"],
             [1627])
@@ -2245,7 +2221,7 @@ class Ops197VerdictRowsTest(unittest.TestCase):
 
     def _plan(self, snap, rows):
         ev = {"type": "schedule", "xrepo": snap}
-        return clerk_mod.plan_xrepo_reconcile(
+        return clerk_mod.reconcile_xrepo(
             ev, rows, NOW_I, self.STAMPS)
 
     def test_changes_no_rework_row_rescan_idempotent(self):
@@ -2438,7 +2414,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
     def test_in_transit_head_no_rereview_row(self):
         # 活例回放：返工行 doing 时推在途头 9401829，不落复审行
         data = self._data([self._verdict()])
-        acts = clerk_mod.plan_xrepo_verdict_rows(
+        acts = clerk_mod.reconcile_xrepo_verdict_rows(
             "TRPG-muse", data, [self._row(), self._rework()],
             self.STAMPS)
         self.assertEqual(
@@ -2452,7 +2428,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
             id=3, owner="bai1", state="ready",
             src="xrepo-rereview-TRPG-muse-364-c101-9401829",
             title="[复审] TRPG-muse PR #364 返工新头 9401829")
-        acts = clerk_mod.plan_xrepo_verdict_rows(
+        acts = clerk_mod.reconcile_xrepo_verdict_rows(
             "TRPG-muse", self._data([self._verdict()]),
             [self._row(), self._rework(), auto], self.STAMPS)
         self.assertIn(3, [a["done"] for a in acts
@@ -2462,7 +2438,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
 
     def test_rework_done_no_rereview_row(self):
         # 交件后 re-review 由 derive 派生，文员不落复审行
-        acts = clerk_mod.plan_xrepo_verdict_rows(
+        acts = clerk_mod.reconcile_xrepo_verdict_rows(
             "TRPG-muse", self._data([self._verdict()]),
             [self._row(), self._rework(state="done")], self.STAMPS)
         self.assertEqual(
@@ -2472,7 +2448,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
         comments = [self._verdict(), self._comment(
             "[bai8] 返工交件，请复审新头 9401829", 102,
             "2026-12-13T03:00:00Z")]
-        acts = clerk_mod.plan_xrepo_verdict_rows(
+        acts = clerk_mod.reconcile_xrepo_verdict_rows(
             "TRPG-muse", self._data(comments),
             [self._row(), self._rework()], self.STAMPS)
         self.assertEqual(
@@ -2484,7 +2460,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
                          title="[复审] TRPG-muse PR #364 头 9401829")
         manual = self._row(id=4, owner="bai1", state="ready", src="",
                            title="[复审] PR #364 新头 9401829 手工")
-        acts = clerk_mod.plan_xrepo_verdict_rows(
+        acts = clerk_mod.reconcile_xrepo_verdict_rows(
             "TRPG-muse", self._data([self._verdict()]),
             [self._row(), self._rework(state="done"), pool, manual],
             self.STAMPS)
@@ -2503,7 +2479,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
         pool = self._row(id=3, owner="pool", state="ready", src="",
                          title="[复审] TRPG-muse PR #364 头 9401829")
         rows = [self._row(), self._rework(state="done"), pool]
-        acts = clerk_mod.plan_xrepo_verdict_rows(
+        acts = clerk_mod.reconcile_xrepo_verdict_rows(
             "TRPG-muse", self._data([self._verdict()]), rows,
             self.STAMPS)
         dones = {a["done"] for a in acts if a["kind"] == "row-done"}
@@ -2530,7 +2506,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
                             src="",
                             title="[复审] PR #364 头 9401829")], 0)):
             rows = [self._row(), self._rework(state="done")] + extra
-            acts = clerk_mod.plan_xrepo_verdict_rows(
+            acts = clerk_mod.reconcile_xrepo_verdict_rows(
                 "TRPG-muse", self._data([self._verdict()]), rows,
                 self.STAMPS)
             dones = {a["done"] for a in acts
@@ -2547,7 +2523,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
         # 交件门明示不销的手工池复审行，不得被池收尾段同轮销掉
         pool = self._row(id=3, owner="pool", state="ready", src="",
                          title="[复审] TRPG-muse PR #364 头 9401829")
-        acts = clerk_mod.plan_xrepo_verdict_rows(
+        acts = clerk_mod.reconcile_xrepo_verdict_rows(
             "TRPG-muse", self._data([self._verdict()]),
             [self._row(), self._rework(), pool], self.STAMPS)
         self.assertNotIn(3, [a["done"] for a in acts
@@ -2556,7 +2532,7 @@ class Ops401RereviewGateTest(unittest.TestCase):
             [a for a in acts if a["kind"] == "rereview-row"], [])
 
     def _rounds(self, comments, rows):
-        return clerk_mod.plan_xrepo_rounds(
+        return clerk_mod.reconcile_xrepo_rounds(
             "TRPG-muse", self._data(comments), rows, self.STAMPS)
 
     def test_live_example_two_in_transit_heads_not_counted(self):
@@ -2664,7 +2640,7 @@ class ClerkPoolReview2671Test(unittest.TestCase):
               "xrepo": self._snap()}
         stamps = {m: {"epoch": self.NOW}
                   for m in ("bai1", "bai3", "bai10")}
-        return clerk_mod.plan(ev, rows, self.NOW, set(),
+        return clerk_mod.reconcile(ev, rows, self.NOW, set(),
                               stamps=stamps)
 
     def test_accident_fixture_pool_rereview_not_cancelled(self):
@@ -2698,7 +2674,7 @@ class ClerkPoolReview2671Test(unittest.TestCase):
         # 销行 meta 必记理由：iolive 单点落 done_by/done_at/
         # done_reason，动作自带 update meta（verdict 收口）同批
         # 合并、不被吞
-        import iolive
+        from reconciler import apply as iolive
         import teamlib
 
         class FakeTransport:
@@ -2762,7 +2738,7 @@ class Ops94Test(unittest.TestCase):
         return r
 
     def _deliver(self, actions, rows=()):
-        import iolive
+        from reconciler import apply as iolive
         ft = self._transport()
         w = iolive.ActionApplier(store.Store(ft))
         res = w.apply(actions, list(rows), {}, NOW_I)
@@ -2775,16 +2751,16 @@ class Ops94Test(unittest.TestCase):
               "number": 213, "body": "[bai2] /verdict changes",
               "signer": "bai2", "is_pr": True, "thread_body": "",
               "author_association": "OWNER", "author_login": "by940528-sudo"}
-        cases.append((clerk_mod.plan(ev, [self._row()], NOW_I, set()),
+        cases.append((clerk_mod.reconcile(ev, [self._row()], NOW_I, set()),
                       [self._row()], "bai2", "ask"))
         # blocked 无到期动作 -> 行给署名者 bai4
         ev = {**ev, "key": "c2", "number": 229,
               "body": "[bai4] /blocked bai0", "signer": "bai4"}
-        cases.append((clerk_mod.plan(ev, [], NOW_I, set()), [], "bai4", "ask"))
+        cases.append((clerk_mod.reconcile(ev, [], NOW_I, set()), [], "bai4", "ask"))
         # handoff 无说明 -> 行给署名者 bai4
         ev = {**ev, "key": "c3", "body": "[bai4] /handoff @bai5"}
-        # 现算成员（main）：bai5 须有戳入集，否则 plan_handoff 先 noop
-        cases.append((clerk_mod.plan(ev, [], NOW_I, set(),
+        # 现算成员（main）：bai5 须有戳入集，否则 reconcile_handoff 先 noop
+        cases.append((clerk_mod.reconcile(ev, [], NOW_I, set(),
                                       {"bai4": {}, "bai5": {}}),
                       [], "bai4", "ask"))
         # PR 缺机读行且执行人未知：main 已改在 PR 上真发提示评论
@@ -2794,7 +2770,7 @@ class Ops94Test(unittest.TestCase):
               "number": 52, "body": "[bai4] 见 muse-pings PR #21",
               "signer": "bai4", "is_pr": False, "thread_body": "",
               "author_association": "OWNER", "author_login": "by940528-sudo"}
-        acts = [a for a in clerk_mod.plan(ev, [], NOW_I, set())
+        acts = [a for a in clerk_mod.reconcile(ev, [], NOW_I, set())
                 if a["kind"] == "needs-human"]
         cases.append((acts, [], "bai4", "ask"))
         for actions, rows, owner, kind in cases:
@@ -2833,11 +2809,11 @@ class Ops94Test(unittest.TestCase):
             env = {**os.environ, "CLERK_MODE": "live",
                    "CLERK_LIVE_ENABLE": "1"}
             r = subprocess.run(
-                [sys.executable, CLERK, "--dry-run", "--mode", "live",
+                [sys.executable, "-m", "reconciler", "--dry-run", "--mode", "live",
                  "--now", NOW, "--event-name", "issue_comment",
                  "--event-file", os.path.join(FIX, "ask-221.json"),
                  "--board-dir", board],
-                capture_output=True, text=True, timeout=60, env=env)
+                capture_output=True, text=True, timeout=60, env=env, cwd=ROOT)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("模式 dry-run", r.stdout)
             self.assertIn("实际写入 0 项", r.stdout)
@@ -2847,7 +2823,7 @@ class Ops94Test(unittest.TestCase):
 
     def test_degradations_counted_and_disclosed(self):
         import ghsource
-        import iolive
+        from reconciler import apply as iolive
         import xrepos
         # enrich：单项失败保留已取正文，降级计数可见
         def api(method, repo, path):
@@ -2878,19 +2854,19 @@ class Ops94Test(unittest.TestCase):
         self.assertEqual(len(snap["muse-ops"]["degraded"]), 2)
         ev = {"key": "schedule", "type": "schedule", "repo": "muse-pings",
               "number": None, "xrepo": snap}
-        actions = clerk_mod.plan(ev, [], NOW_I, set(), {})
+        actions = clerk_mod.reconcile(ev, [], NOW_I, set(), {})
         disclosed = [a for a in actions if "降级披露" in a["text"]]
         self.assertEqual(len(disclosed), 2)
 
     def test_ask_draft_row_id_is_real_landed_id(self):
-        import iolive
+        from reconciler import apply as iolive
         ev = {"key": "c9", "type": "comment", "repo": "muse-pings",
               "number": 221, "comment_id": 9201,
               "body": "[bai4] /ask @bai3 请确认", "signer": "bai4",
               "is_pr": False, "thread_body": "",
               "author_association": "OWNER", "author_login": "by940528-sudo"}
-        # 现算成员（main）：bai3 须有戳入集，否则 plan_ask 先 noop
-        actions = clerk_mod.plan(ev, [self._row(id=421)], NOW_I, set(),
+        # 现算成员（main）：bai3 须有戳入集，否则 reconcile_ask 先 noop
+        actions = clerk_mod.reconcile(ev, [self._row(id=421)], NOW_I, set(),
                                  {"bai3": {}, "bai4": {}})
         ft = self._transport(collide={"board/422.tsv"})
         res = iolive.ActionApplier(store.Store(ft)).apply(
@@ -2992,12 +2968,12 @@ class MachineLineWindowTest(unittest.TestCase):
     def test_no_machine_line_posts_real_comment(self):
         # 完全无机读行：计划出真评论动作（带 comment 载荷），经
         # iolive 真投递到 PR 线程；重放同动作不重复发（幂等标记）。
-        import iolive
+        from reconciler import apply as iolive
         ev = {"key": "pr-999:opened", "type": "pr-opened",
               "repo": "muse-pings", "number": 999,
               "body": "只有正文，无机读行。", "title": "无机读行 PR",
               "action": "opened", "head": ""}
-        actions = clerk_mod.plan(ev, [], NOW_I, set())
+        actions = clerk_mod.reconcile(ev, [], NOW_I, set())
         comments = [a for a in actions if a.get("comment")]
         self.assertEqual(len(comments), 1)
         self.assertEqual(comments[0]["comment"]["number"], 999)
@@ -3077,7 +3053,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
         # 判据：新单无行检查行即时出现（建单 1 分钟后检出即落，
         # 无 2h 宽限）
         ev = self._ev([self._issue(500)])
-        actions = clerk_mod.plan_ops_issue_coverage(
+        actions = clerk_mod.reconcile_ops_issue_coverage(
             ev, [], self.T0 + 120)
         self.assertEqual(len(actions), 1)
         row = actions[0]["row"]
@@ -3087,7 +3063,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
                           "ops-issue-norow-500"))
         # 幂等：check 行本身即覆盖，第二轮零动作（不自销：真行
         # 未出现、单未关）
-        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+        self.assertEqual(clerk_mod.reconcile_ops_issue_coverage(
             ev, [self._check_row(500)], self.T0 + 180), [])
 
     def test_pre_t0_exempt_and_no_created(self):
@@ -3098,10 +3074,10 @@ class OpsIssueCoverageTest(unittest.TestCase):
             self._issue(504, title="某档案单"),              # 档案豁免
             {"number": 505, "title": "无时刻", "created_at": ""},
         ]
-        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+        self.assertEqual(clerk_mod.reconcile_ops_issue_coverage(
             self._ev(cases), [], now), [])
         # 旧宽限窗内（建单未满 2h）照样即时落行
-        actions = clerk_mod.plan_ops_issue_coverage(
+        actions = clerk_mod.reconcile_ops_issue_coverage(
             self._ev([self._issue(501, created=self.T0 + 2 * 3600)]),
             [], now)
         self.assertEqual([a["kind"] for a in actions], ["check-row"])
@@ -3113,7 +3089,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
         rows = [{"id": 1, "ref": "ops#506", "state": "done",
                  "kind": "work", "src": ""}]
         self.assertEqual(
-            clerk_mod.plan_ops_issue_coverage(ev, rows, now), [])
+            clerk_mod.reconcile_ops_issue_coverage(ev, rows, now), [])
 
     def test_self_cancel_when_real_row_appears(self):
         # 判据：真行落下后检查行自动 done
@@ -3122,13 +3098,13 @@ class OpsIssueCoverageTest(unittest.TestCase):
         rows = [self._check_row(510),
                 {"id": 901, "ref": "ops#510", "state": "doing",
                  "kind": "work", "src": "", "owner": "bai1"}]
-        actions = clerk_mod.plan_ops_issue_coverage(ev, rows, now)
+        actions = clerk_mod.reconcile_ops_issue_coverage(ev, rows, now)
         self.assertEqual([(a["kind"], a["done"]) for a in actions],
                          [("row-done", 900)])
         # 真行已 done 归档（archived_refs 在册）同样自销
         ev2 = self._ev([self._issue(511)],
                        archived_refs=["ops#511"])
-        actions = clerk_mod.plan_ops_issue_coverage(
+        actions = clerk_mod.reconcile_ops_issue_coverage(
             ev2, [self._check_row(511)], now)
         self.assertEqual([(a["kind"], a["done"]) for a in actions],
                          [("row-done", 900)])
@@ -3142,13 +3118,13 @@ class OpsIssueCoverageTest(unittest.TestCase):
         twin = [self._check_row(517, rid=900),
                 self._check_row(517, rid=901)]
         self.assertEqual(
-            clerk_mod.plan_ops_issue_coverage(ev, twin, now), [])
+            clerk_mod.reconcile_ops_issue_coverage(ev, twin, now), [])
         for src in ("origin-check:muse-ops#517", "b-proposal-517"):
             rows = [self._check_row(517),
                     {"id": 902, "ref": "ops#517", "state": "ready",
                      "kind": "check", "src": src, "owner": "pool"}]
             self.assertEqual(
-                clerk_mod.plan_ops_issue_coverage(ev, rows, now), [],
+                clerk_mod.reconcile_ops_issue_coverage(ev, rows, now), [],
                 src)
         # 归档侧同口径：归档 ref 只有 check 行（archived_real_refs
         # 空集，live 按 kind 现算）不自销；夹具缺该字段时退
@@ -3156,12 +3132,12 @@ class OpsIssueCoverageTest(unittest.TestCase):
         ev2 = self._ev([self._issue(518)],
                        archived_refs=["ops#518"],
                        archived_real_refs=[])
-        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+        self.assertEqual(clerk_mod.reconcile_ops_issue_coverage(
             ev2, [self._check_row(518)], now), [])
         ev3 = self._ev([self._issue(519)],
                        archived_refs=["ops#519"],
                        archived_srcs=["origin-check:muse-ops#519"])
-        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+        self.assertEqual(clerk_mod.reconcile_ops_issue_coverage(
             ev3, [self._check_row(519)], now), [])
         # 归档确有非 check 真行（kind 现算集在册）仍自销，
         # 即使同单 check src 也已归档不误挡。
@@ -3169,7 +3145,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
                        archived_refs=["ops#520"],
                        archived_srcs=["ops-issue-norow-520"],
                        archived_real_refs=["ops#520"])
-        actions = clerk_mod.plan_ops_issue_coverage(
+        actions = clerk_mod.reconcile_ops_issue_coverage(
             ev4, [self._check_row(520)], now)
         self.assertEqual([(a["kind"], a["done"]) for a in actions],
                          [("row-done", 900)])
@@ -3178,16 +3154,16 @@ class OpsIssueCoverageTest(unittest.TestCase):
         now = self.T0 + 3 * 3600
         rows = [self._check_row(512)]
         # 单已关闭（不在开放快照、快照完整）-> 自销
-        actions = clerk_mod.plan_ops_issue_coverage(
+        actions = clerk_mod.reconcile_ops_issue_coverage(
             self._ev([]), rows, now)
         self.assertEqual([(a["kind"], a["done"]) for a in actions],
                          [("row-done", 900)])
         # 降级/截断快照缺席不证明已关闭 -> 不误销
-        actions = clerk_mod.plan_ops_issue_coverage(
+        actions = clerk_mod.reconcile_ops_issue_coverage(
             self._ev([], degraded=["open_issues 截断"]), rows, now)
         self.assertEqual(actions, [])
         # closed_issues 正证据在降级快照下仍自销
-        actions = clerk_mod.plan_ops_issue_coverage(
+        actions = clerk_mod.reconcile_ops_issue_coverage(
             self._ev([], closed_issues=[{"number": 512}],
                      degraded=["open_issues 截断"]), rows, now)
         self.assertEqual([(a["kind"], a["done"]) for a in actions],
@@ -3196,7 +3172,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
     def test_self_cancel_exempt_title_and_claimed_kept(self):
         now = self.T0 + 3 * 3600
         # 标题改总单豁免 -> 自销
-        actions = clerk_mod.plan_ops_issue_coverage(
+        actions = clerk_mod.reconcile_ops_issue_coverage(
             self._ev([self._issue(513, title="[总单] 改名")]),
             [self._check_row(513)], now)
         self.assertEqual([(a["kind"], a["done"]) for a in actions],
@@ -3205,11 +3181,11 @@ class OpsIssueCoverageTest(unittest.TestCase):
         rows = [self._check_row(514, state="doing"),
                 {"id": 902, "ref": "ops#514", "state": "ready",
                  "kind": "work", "src": "", "owner": "pool"}]
-        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+        self.assertEqual(clerk_mod.reconcile_ops_issue_coverage(
             self._ev([self._issue(514)]), rows, now), [])
         # src/ref 对不上判不准，不动
         bad = dict(self._check_row(515), ref="ops#999")
-        self.assertEqual(clerk_mod.plan_ops_issue_coverage(
+        self.assertEqual(clerk_mod.reconcile_ops_issue_coverage(
             self._ev([]), [bad], now), [])
 
     def test_done_check_row_not_revived(self):
@@ -3218,7 +3194,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
         ev = self._ev([self._issue(516)],
                       archived_srcs=["ops-issue-norow-516"])
         self.assertEqual(
-            clerk_mod.plan_ops_issue_coverage(ev, [], now), [])
+            clerk_mod.reconcile_ops_issue_coverage(ev, [], now), [])
 
     def test_snapshot_open_issues_all_repos_with_created_at(self):
         # main 的 M11 已把 open_issues 扩到全仓（状态块维护消费 body）；
@@ -3439,7 +3415,7 @@ class CommentEscalationTest(unittest.TestCase):
     def test_uncovered_escalation_builds_check_row_for_signer(self):
         # 头引自己的工作行 953 不算覆盖
         ev = self._ev([self._comment(self.BAD)])
-        actions = clerk_mod.plan_ops_comment_escalation(
+        actions = clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW)
         self.assertEqual(len(actions), 1)
         row = actions[0]["row"]
@@ -3453,14 +3429,14 @@ class CommentEscalationTest(unittest.TestCase):
     def test_covered_by_row_citing_comment_id(self):
         ev = self._ev([self._comment(self.BAD)])
         rows = [self._row(970, "改装（结论见 comment 7646446043）")]
-        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
             ev, rows, self.NOW), [])
 
     def test_covered_by_landed_row_statement(self):
         body = "[bai2] 请裁事项已落行：板行 971 给值日 bai5。"
         ev = self._ev([self._comment(body)])
         rows = [self._row(971, "请值日裁疑似三项")]
-        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
             ev, rows, self.NOW), [])
 
     def test_closure_repost_variants_do_not_retrigger(self):
@@ -3484,16 +3460,16 @@ class CommentEscalationTest(unittest.TestCase):
         )
         for i, (body, rid) in enumerate(cases):
             ev = self._ev([self._comment(body, cid=30 + i)])
-            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
                 ev, [self._row(rid)], self.NOW), [], body)
         # 负控：描述性剥除不吞同行真请裁；声明的行号不在板不算覆盖
         genuine = "[bai2] 有卡点、请裁或需处理的事，另有一事需落行请 bai0 裁。"
         ev = self._ev([self._comment(genuine, cid=40)])
-        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW)), 1)
         unknown = "[bai2] 请裁事项已落板行 9999 给 bai0。"
         ev = self._ev([self._comment(unknown, cid=41)])
-        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW)), 1)
         # 负控（审查打回 PR #111 评论 7672118241）：否定/未完成
         # 形态即使行号在板也不算覆盖，真请裁仍建行——未落板行、
@@ -3503,7 +3479,7 @@ class CommentEscalationTest(unittest.TestCase):
                 "[bai2] 请落板行 971 处理此事，请裁。",
                 "[bai2] 板行 971 覆盖不了此事，请裁。")):
             ev = self._ev([self._comment(body, cid=42 + j)])
-            self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
                 ev, [self._row(971)], self.NOW)), 1, body)
         # 负控（复审打回评论 7672840396＋轮次耗尽裁决 7672941953
         # 冻结范围）：复合否定前导与已覆盖否定后接，行号在板仍建行。
@@ -3514,7 +3490,7 @@ class CommentEscalationTest(unittest.TestCase):
                 "[bai2] 不是已派：板行 971，请裁。",
                 "[bai2] 尚未已派：板行 971，请裁。")):
             ev = self._ev([self._comment(body, cid=45 + j)])
-            self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
                 ev, [self._row(971)], self.NOW)), 1, body)
 
     def test_ruling_post_and_quoted_text_do_not_trigger(self):
@@ -3522,22 +3498,22 @@ class CommentEscalationTest(unittest.TestCase):
         quoted = "> 需落行事项请父轮落行\n[bai2] 上为引用原文，分析见正文。"
         ev = self._ev([self._comment(ruling, cid=1),
                        self._comment(quoted, cid=2)])
-        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW), [])
 
     def test_pre_t0_and_idempotent_and_unsigned_pool(self):
         old = self._comment(self.BAD, cid=3, ago=7200)
         ev = self._ev([old])
-        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW), [])
         unsigned = self._comment("需落行事项：请值日裁。", cid=4)
         ev = self._ev([unsigned])
-        actions = clerk_mod.plan_ops_comment_escalation(
+        actions = clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW)
         self.assertEqual(actions[0]["row"]["owner"], "pool")
         ev2 = self._ev([unsigned], archived_srcs=[
             "comment-escalation:ops#143:4"])
-        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
             ev2, [self._row()], self.NOW), [])
 
     def test_comment_event_path(self):
@@ -3546,12 +3522,12 @@ class CommentEscalationTest(unittest.TestCase):
               "comment_id": 9208, "key": "comment-9208",
               "author_association": "OWNER",
               "author_login": "by940528-sudo"}
-        actions = clerk_mod.plan_comment_escalation(
+        actions = clerk_mod.reconcile_comment_escalation(
             ev, [self._row()], {"bai3": {}})
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["row"]["owner"], "bai3")
         ev["body"] = "[bai3] 普通进展，无待办。"
-        self.assertEqual(clerk_mod.plan_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_comment_escalation(
             ev, [self._row()], {"bai3": {}}), [])
 
     def test_comment_event_requires_authorization(self):
@@ -3563,16 +3539,16 @@ class CommentEscalationTest(unittest.TestCase):
                   "comment_id": 9209, "key": "comment-9209",
                   "author_association": assoc,
                   "author_login": "external-user"}
-            actions = clerk_mod.plan_comment_escalation(
+            actions = clerk_mod.reconcile_comment_escalation(
                 ev, [self._row()], {"bai2": {}})
             self.assertEqual([a["kind"] for a in actions], ["noop"], assoc)
             self.assertEqual(sum(a.get("writes", 0) for a in actions), 0)
-            inner = clerk_mod._plan_inner(
+            inner = clerk_mod._reconcile_inner(
                 ev, [self._row()], self.NOW, set(), {"bai2": {}})
             self.assertEqual(sum(a.get("writes", 0) for a in inner), 0, assoc)
         ev["author_association"] = "OWNER"
         ev["author_login"] = "by940528-sudo"
-        actions = clerk_mod.plan_comment_escalation(
+        actions = clerk_mod.reconcile_comment_escalation(
             ev, [self._row()], {"bai2": {}})
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["row"]["owner"], "bai2")
@@ -3580,19 +3556,19 @@ class CommentEscalationTest(unittest.TestCase):
         c = self._comment("[bai2] 需落行事项：请值日裁。", cid=9210)
         c["author_association"] = "NONE"
         c["author_login"] = "external-user"
-        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
             self._ev([c]), [self._row()], self.NOW), [])
 
     def test_multiline_ruling_post_does_not_trigger(self):
         # 裁决按整帖判：标题行裁决标记覆盖后续逐项行
         ruling = "[bai5] 值日裁定如下：\n请裁事项维持原判。"
         ev = self._ev([self._comment(ruling, cid=11)])
-        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW), [])
         # 同帖另起的新请裁（强形态）不被裁决段吞掉
         ruling_new = ruling + "\n另有一事需落行：请值日裁。"
         ev = self._ev([self._comment(ruling_new, cid=12)])
-        actions = clerk_mod.plan_ops_comment_escalation(
+        actions = clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW, {"bai5": {}})
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["row"]["owner"], "bai5")
@@ -3603,7 +3579,7 @@ class CommentEscalationTest(unittest.TestCase):
                 "[bai2] 本件不需落行，也不必请裁。",
                 "[bai2] 本件不用请值日裁。")):
             ev = self._ev([self._comment(body, cid=20 + i)])
-            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
                 ev, [self._row()], self.NOW), [], body)
 
     def test_ops486_false_positive_chain_no_new_rows(self):
@@ -3635,13 +3611,13 @@ class CommentEscalationTest(unittest.TestCase):
         catcher["owner"] = "bai7"
         for i, body in enumerate(chain):
             ev = self._ev([self._comment(body, cid=7731335266 + i)])
-            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
                 ev, [catcher], self.NOW), [], body)
         # 正例不误杀：新事项、无对应行的正常请裁仍落行，且新行
         # 自带点名推进义务段（ops#509 自动行模板）。
         genuine = "[bai2] 新事项：两方案冲突，请裁定走哪条。"
         ev = self._ev([self._comment(genuine, cid=60)])
-        actions = clerk_mod.plan_ops_comment_escalation(
+        actions = clerk_mod.reconcile_ops_comment_escalation(
             ev, [self._row()], self.NOW)
         self.assertEqual(len(actions), 1)
         self.assertIn("【点名推进义务】", actions[0]["row"]["title"])
@@ -3659,7 +3635,7 @@ class CommentEscalationTest(unittest.TestCase):
                 "[bai2] 未见覆盖行请裁定走哪条。",
                 "[bai2] 不存在对应板行请裁定走哪条。")):
             ev = self._ev([self._comment(body, cid=61 + j)])
-            self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+            self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
                 ev, [self._row()], self.NOW)), 1, body)
         # 名词性否定结论仍不触发
         for k, body in enumerate((
@@ -3668,7 +3644,7 @@ class CommentEscalationTest(unittest.TestCase):
                 "[bai2] 没有请裁事项。",
                 "[bai2] 未见待裁事宜。")):
             ev = self._ev([self._comment(body, cid=80 + k)])
-            self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+            self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
                 ev, [self._row()], self.NOW), [], body)
 
     def test_catcher_row_closure_post_structural_no_retrigger(self):
@@ -3681,27 +3657,27 @@ class CommentEscalationTest(unittest.TestCase):
         closure = ("[bai7] 板行 3476 核销收口：原帖请裁字面系回指，"
                    "事项本身无待办。")
         ev = self._ev([self._comment(closure, cid=70)])
-        self.assertEqual(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(clerk_mod.reconcile_ops_comment_escalation(
             ev, [catcher], self.NOW), [])
         reopened = closure + "另有一新事需落行请 bai5 裁。"
         ev = self._ev([self._comment(reopened, cid=71)])
-        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
             ev, [catcher], self.NOW)), 1)
         # 同帖另起裸请裁定（另/新事项语境）不被核销判定吞掉
         # （pings#174 一审打回第 3 条）
         bare = ("[bai7] 板行 3476 核销：条件未触发。"
                 "另有一新事项请裁定走哪条。")
         ev = self._ev([self._comment(bare, cid=73)])
-        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
             ev, [catcher], self.NOW)), 1)
         bare2 = ("[bai7] 板行 3476 核销收口。"
                  "请裁定另一新事项走哪条。")
         ev = self._ev([self._comment(bare2, cid=74)])
-        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
             ev, [catcher], self.NOW)), 1)
         other = closure.replace("[bai7]", "[bai2]")
         ev = self._ev([self._comment(other, cid=72)])
-        self.assertEqual(len(clerk_mod.plan_ops_comment_escalation(
+        self.assertEqual(len(clerk_mod.reconcile_ops_comment_escalation(
             ev, [catcher], self.NOW)), 1)
 
     def test_comment_event_archived_coverage(self):
@@ -3713,13 +3689,13 @@ class CommentEscalationTest(unittest.TestCase):
                 "author_login": "by940528-sudo"}
         ev = {**base, "body": "[bai2] 请裁事项已落行：板行 971 给值日。",
               "archived_ids": [971], "archived_srcs": []}
-        actions = clerk_mod.plan_comment_escalation(
+        actions = clerk_mod.reconcile_comment_escalation(
             ev, [self._row()], {"bai2": {}})
         self.assertEqual([a["kind"] for a in actions], ["noop"])
         ev = {**base, "body": "[bai2] 需落行事项：请值日裁。",
               "archived_ids": [],
               "archived_srcs": ["comment-escalation:pings#50:9211"]}
-        actions = clerk_mod.plan_comment_escalation(
+        actions = clerk_mod.reconcile_comment_escalation(
             ev, [self._row()], {"bai2": {}})
         self.assertEqual(sum(a.get("writes", 0) for a in actions), 0)
 
@@ -3763,7 +3739,7 @@ class SlashScanTest(unittest.TestCase):
             self._comment(102, "[bai5] /ask @bai3 请确认口径"),
         ]})
         stamps = {"bai3": {}, "bai5": {}}
-        acts = clerk_mod.plan_slash_scan(ev, [self._row()], NOW_I, stamps)
+        acts = clerk_mod.reconcile_slash_scan(ev, [self._row()], NOW_I, stamps)
         kinds = [a["kind"] for a in acts]
         self.assertEqual(kinds, ["blocked-row", "ask-row"])
         self.assertEqual(acts[0]["update"]["set"]["blocked_by"], ["#123"])
@@ -3772,7 +3748,7 @@ class SlashScanTest(unittest.TestCase):
         rows = [self._row(blocked_by=["#123"]),
                 self._row(id=9, owner="bai3", state="done", kind="ask",
                           src="comment-102", title="[问] 请确认口径")]
-        acts2 = clerk_mod.plan_slash_scan(ev, rows, NOW_I, stamps)
+        acts2 = clerk_mod.reconcile_slash_scan(ev, rows, NOW_I, stamps)
         self.assertEqual(acts2, [])
 
     def test_handoff_from_issue_comments_and_window(self):
@@ -3781,7 +3757,7 @@ class SlashScanTest(unittest.TestCase):
             self._comment(202, "[bai3] /blocked #9 ｜ 等回帖",
                           age_sec=4 * 3600),  # 窗外旧命令不重放
         ]})
-        acts = clerk_mod.plan_slash_scan(
+        acts = clerk_mod.reconcile_slash_scan(
             ev, [self._row()], NOW_I, {"bai3": {}, "bai5": {}})
         self.assertEqual([a["kind"] for a in acts], ["handoff-row"])
         self.assertEqual(acts[0]["update"]["set"]["owner"], "bai3")
@@ -3794,7 +3770,7 @@ class SlashScanTest(unittest.TestCase):
             self._comment(201, "[bai5] /handoff @bai3 断点在测算表")]})
         stamps = {"bai3": {}, "bai5": {}}
         rows = [self._row(), self._row(id=3, state="ready")]
-        acts = clerk_mod.plan_slash_scan(ev, rows, NOW_I, stamps)
+        acts = clerk_mod.reconcile_slash_scan(ev, rows, NOW_I, stamps)
         self.assertEqual([a["kind"] for a in acts], ["handoff-row"])
         self.assertEqual(acts[0]["update"]["id"], 2)
         meta = acts[0]["update"]["set"]["meta"]
@@ -3803,12 +3779,12 @@ class SlashScanTest(unittest.TestCase):
                    self._row(id=3, state="ready")]
         for _ in range(3):
             self.assertEqual(
-                clerk_mod.plan_slash_scan(ev, applied, NOW_I, stamps),
+                clerk_mod.reconcile_slash_scan(ev, applied, NOW_I, stamps),
                 [])
         # 交接行 done 后标记仍在，重扫同样短路
         applied[0]["state"] = "done"
         self.assertEqual(
-            clerk_mod.plan_slash_scan(ev, applied, NOW_I, stamps), [])
+            clerk_mod.reconcile_slash_scan(ev, applied, NOW_I, stamps), [])
 
     def test_needs_human_rescan_after_done_idempotent(self):
         # /blocked 缺到期动作、/handoff 缺说明：needs-human 的
@@ -3818,7 +3794,7 @@ class SlashScanTest(unittest.TestCase):
             self._comment(212, "[bai5] /handoff @bai3"),
         ]})
         stamps = {"bai3": {}, "bai5": {}}
-        acts = clerk_mod.plan_slash_scan(ev, [self._row()], NOW_I, stamps)
+        acts = clerk_mod.reconcile_slash_scan(ev, [self._row()], NOW_I, stamps)
         self.assertEqual([a["kind"] for a in acts],
                          ["needs-human", "needs-human"])
         srcs = [a["row"]["src"] for a in acts]
@@ -3830,7 +3806,7 @@ class SlashScanTest(unittest.TestCase):
                       kind="ask", src=s)
             for i, s in enumerate(srcs)]
         self.assertEqual(
-            clerk_mod.plan_slash_scan(ev, rows, NOW_I, stamps), [])
+            clerk_mod.reconcile_slash_scan(ev, rows, NOW_I, stamps), [])
 
     def test_verdict_and_unauthorized_not_executed(self):
         ev = self._ev(pr_comments={"59": [
@@ -3838,7 +3814,7 @@ class SlashScanTest(unittest.TestCase):
             self._comment(302, "[bai5] /blocked #1 ｜ 等",
                           assoc="NONE"),
         ]})
-        acts = clerk_mod.plan_slash_scan(
+        acts = clerk_mod.reconcile_slash_scan(
             ev, [self._row()], NOW_I, {"bai3": {}, "bai5": {}})
         self.assertEqual(acts, [])
 
@@ -3850,7 +3826,7 @@ class SlashScanTest(unittest.TestCase):
                        "title": "PR"}],
             pr_comments={"59": [
                 self._comment(401, "[bai5] /round 异议往返 ｜ 口径分歧")]})
-        acts = clerk_mod.plan_slash_scan(
+        acts = clerk_mod.reconcile_slash_scan(
             ev, [row], NOW_I, {"bai3": {}, "bai5": {}})
         self.assertIn("rounds-count", [a["kind"] for a in acts])
 
@@ -3879,7 +3855,7 @@ class CiRedReminderTest(unittest.TestCase):
         return r
 
     def _plan(self, info=None, rows=(), closed=()):
-        return clerk_mod.plan_xrepo_ci_rows(
+        return clerk_mod.reconcile_xrepo_ci_rows(
             "muse-trpg", self._data(info, closed), list(rows), NOW_I)
 
     def test_stock_row_done_regardless_ci_state(self):

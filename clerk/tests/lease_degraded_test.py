@@ -20,7 +20,7 @@ ROOT = os.path.join(HERE, "..", "..")
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(HERE, ".."))
 
-import clerk as clerk_mod  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
 import derive as D  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import ghread  # noqa: E402
@@ -159,7 +159,7 @@ class ClerkLeaseDegradedTest(unittest.TestCase):
     def test_env_off_returns_ready_without_shadow_trace(self):
         # env 紧急 override 关闭自动送池：回 ready、owner 不变，
         # 不再写 stale_shadow 影子留痕（ops#638）
-        acts = clerk_mod.plan_lease_expired([row()], NOW, stale_auto=False)
+        acts = clerk_mod.reconcile_lease_expired([row()], NOW, stale_auto=False)
         self.assertEqual(len(acts), 1)
         self.assertEqual(acts[0]["kind"], "lease-expired")
         s = acts[0]["update"]["set"]
@@ -169,7 +169,7 @@ class ClerkLeaseDegradedTest(unittest.TestCase):
         self.assertNotIn("stale_shadow_from", meta)
 
     def test_auto_returns_to_pool_with_trace(self):
-        acts = clerk_mod.plan_lease_expired([row()], NOW, stale_auto=True)
+        acts = clerk_mod.reconcile_lease_expired([row()], NOW, stale_auto=True)
         self.assertEqual(acts[0]["kind"], "stale-lease-return")
         s = acts[0]["update"]["set"]
         self.assertEqual(s["owner"], "pool")
@@ -180,20 +180,20 @@ class ClerkLeaseDegradedTest(unittest.TestCase):
 
     def test_push_renewal_and_unknown_not_returned(self):
         r = row(branch="work/bai4/x")
-        acts = clerk_mod.plan_lease_expired(
+        acts = clerk_mod.reconcile_lease_expired(
             [r], NOW, branch_pushed={"work/bai4/x": NOW - 1200},
             stale_auto=True)
         self.assertEqual(acts, [])  # 推送续期中不回收
-        acts = clerk_mod.plan_lease_expired([r], NOW, stale_auto=True)
+        acts = clerk_mod.reconcile_lease_expired([r], NOW, stale_auto=True)
         self.assertEqual(acts[0]["kind"], "lease-expired")  # unknown 不送池
         self.assertNotIn("owner", acts[0]["update"]["set"])
 
     def test_bai0_silence_threshold_two_hours(self):
         stamps = {"bai0": {"epoch": NOW - 90 * 60,
                            "next_interval_min": 45}}
-        self.assertEqual(clerk_mod.plan_silence([], NOW, stamps), [])
+        self.assertEqual(clerk_mod.reconcile_silence([], NOW, stamps), [])
         stamps["bai0"]["epoch"] = NOW - 121 * 60
-        acts = clerk_mod.plan_silence([], NOW, stamps)
+        acts = clerk_mod.reconcile_silence([], NOW, stamps)
         self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
         self.assertIn("≥2 小时", acts[0]["text"])
 
@@ -205,7 +205,7 @@ class ClerkLeaseDegradedTest(unittest.TestCase):
                   title="[问] 静默确认：bai6 请回岗落戳",
                   meta="member=bai6")
         stamps = {"bai6": {"epoch": NOW - 7200, "next_interval_min": 15}}
-        acts = clerk_mod.plan_silence([ask], NOW, stamps)
+        acts = clerk_mod.reconcile_silence([ask], NOW, stamps)
         self.assertEqual([a["kind"] for a in acts], ["silence-escalate"])
         self.assertEqual(acts[0]["row"]["owner"], "pool")
         meta = teamlib.parse_meta(acts[0]["row"]["meta"])
@@ -277,17 +277,17 @@ class WorldShadowArchiveTest(unittest.TestCase):
             "heartbeats": {"bai6": {"at": NOW - 7200,
                                     "next_interval_min": 15}},
         }
-        files, result, _digest = inbox.build_shadow(
+        files, result, _digest = inbox.build_world(
             snap, NOW, environ={}, root="/nonexistent-2356")
-        self.assertIn("metrics/stale-lease-shadow.json", files)
-        doc = json.loads(files["metrics/stale-lease-shadow.json"])
+        self.assertIn("metrics/stale-lease.json", files)
+        doc = json.loads(files["metrics/stale-lease.json"])
         self.assertNotIn("shadow_since", doc)
         self.assertTrue(doc["auto_enabled"])  # 定版默认开
         self.assertEqual(doc["auto_source"], "default-on")
         self.assertEqual(len(doc["stale_lease"]), 1)
         self.assertEqual(len(doc["degraded"]), 1)
         world = json.loads(files["world.json"])
-        self.assertNotIn("stale_lease_shadow_since", world["shadow"])
+        self.assertNotIn("stale_lease_shadow_since", world["derive"])
 
 
 class StaleLeaseAutoSourceTest(unittest.TestCase):
@@ -319,16 +319,16 @@ class StaleLeaseAutoSourceTest(unittest.TestCase):
                 "degraded": [], "rest": {},
                 "facts": {"prs": [], "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
-        files, _r, _d = inbox.build_shadow(
+        files, _r, _d = inbox.build_world(
             snap, NOW,
             environ={"CLERK_STALE_LEASE_AUTO": "0"},
             root="/nonexistent-2356")
-        doc = json.loads(files["metrics/stale-lease-shadow.json"])
+        doc = json.loads(files["metrics/stale-lease.json"])
         self.assertTrue(doc["auto_enabled"])
         self.assertEqual(doc["auto_source"], "default-on")
         world = json.loads(files["world.json"])
-        self.assertTrue(world["shadow"]["stale_lease_auto_enabled"])
-        self.assertEqual(world["shadow"]["stale_lease_auto_source"],
+        self.assertTrue(world["derive"]["stale_lease_auto_enabled"])
+        self.assertEqual(world["derive"]["stale_lease_auto_source"],
                          "default-on")
 
     def test_member_reap_default_pools(self):

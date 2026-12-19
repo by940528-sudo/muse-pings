@@ -95,6 +95,15 @@ class SizeGateTest(unittest.TestCase):
         errs = gates.check_sizes(added, added, self.BASE)
         self.assertTrue(any("新增条目" in e for e in errs), errs)
 
+    def test_baseline_rename_move_not_new_entry(self):
+        # 搬家/改名登记后 base 比对不误报新增，数值抬高仍红（ops#653）
+        old = measured({}, {"clerk/clerk_routing.py:main": 300})
+        cur = measured({}, {"reconciler/entry.py:main": 279})
+        self.assertEqual(gates.check_sizes(cur, cur, old), [])
+        raised = measured({}, {"reconciler/entry.py:main": 301})
+        errs = gates.check_sizes(raised, raised, old)
+        self.assertTrue(any("基线被抬高" in e for e in errs), errs)
+
     def test_current_tree_green(self):
         baseline = gates.load_baseline(
             os.path.join(ROOT, gates.BASELINE_NAME))

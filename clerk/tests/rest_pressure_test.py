@@ -376,7 +376,7 @@ class TransportRetryTest(unittest.TestCase):
 
 class CooldownClockTest(unittest.TestCase):
     def test_skipped_round_preserves_last_full_scan_at(self):
-        import clerk_actions
+        import reconciler
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "metrics"))
             path = os.path.join(root, "metrics", "rest-clerk.json")
@@ -384,24 +384,24 @@ class CooldownClockTest(unittest.TestCase):
                 json.dump({"generated_at": 1000,
                            "last_full_scan_at": 900}, f)
             self.assertEqual(
-                clerk_actions._prev_full_scan_at(root), 900)
-            doc = clerk_actions.emit_rest_counts(
+                reconciler._prev_full_scan_at(root), 900)
+            doc = reconciler.emit_rest_counts(
                 root, "schedule", "dry-run", 1200, full_scan=False)
             self.assertEqual(doc["last_full_scan_at"], 900)
-            doc = clerk_actions.emit_rest_counts(
+            doc = reconciler.emit_rest_counts(
                 root, "schedule", "dry-run", 2000, full_scan=True)
             self.assertEqual(doc["last_full_scan_at"], 2000)
 
     def test_all_error_snapshot_not_full_scan_success(self):
-        import clerk_actions
-        self.assertFalse(clerk_actions.full_scan_succeeded({}))
-        self.assertFalse(clerk_actions.full_scan_succeeded(
+        import reconciler
+        self.assertFalse(reconciler.full_scan_succeeded({}))
+        self.assertFalse(reconciler.full_scan_succeeded(
             {"a": {"error": "x"}, "b": {"error": "y"}}))
-        self.assertTrue(clerk_actions.full_scan_succeeded(
+        self.assertTrue(reconciler.full_scan_succeeded(
             {"a": {"error": "x"}, "b": {"open_prs": []}}))
 
     def test_event_full_scan_writes_clock_file(self):
-        import clerk_actions
+        import reconciler
         puts = []
         orig_call, orig_put = transport.call, transport.put_contents
         transport.call = lambda method, repo, path, body=None, ref=None: (
@@ -417,14 +417,14 @@ class CooldownClockTest(unittest.TestCase):
                         "w", encoding="utf-8") as f:
                     json.dump({"generated_at": 1000,
                                "last_full_scan_at": 900}, f)
-                doc = clerk_actions.emit_rest_counts(
+                doc = reconciler.emit_rest_counts(
                     root, "pr-opened", "live", 2000, full_scan=True)
                 self.assertEqual(doc["last_full_scan_at"], 2000)
                 self.assertEqual([p for p, _ in puts],
                                  ["metrics/last-full-scan.json"])
                 # 读侧取两文件较新者；rest 区间账文件未被覆盖
                 self.assertEqual(
-                    clerk_actions._prev_full_scan_at(root), 2000)
+                    reconciler._prev_full_scan_at(root), 2000)
                 with open(os.path.join(
                         root, "metrics", "rest-clerk.json"),
                         encoding="utf-8") as f:
@@ -432,11 +432,11 @@ class CooldownClockTest(unittest.TestCase):
                                      1000)
                 # 未跑全量的事件轮不写时钟
                 puts.clear()
-                clerk_actions.emit_rest_counts(
+                reconciler.emit_rest_counts(
                     root, "pr-opened", "live", 3000, full_scan=False)
                 self.assertEqual(puts, [])
                 self.assertEqual(
-                    clerk_actions._prev_full_scan_at(root), 2000)
+                    reconciler._prev_full_scan_at(root), 2000)
         finally:
             transport.call, transport.put_contents = \
                 orig_call, orig_put

@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""clerk 事件路由（by940528-sudo/muse-ops#313，设计 §9 Phase 5 任务 2）。
+"""reconciler 入口（ops#653 derive 单引擎与文员拆解切换）。
 
-normalize_event 归一化、plan/_plan_inner 按事件类型分发到
-clerk_actions 的 plan_*、main 入口（模式/来源/执行接线）。
+事件只作唤醒提示（电平触发）：schedule 全量对账、事件轮顺带跨仓
+对账；命令评论是唯一事件形输入。normalize_event 归一化、reconcile
+按类分发到 reconciler 各类（review/close/hygiene/commands/misc），
+判据单点在 rules，审查义务只由 derive 派生，落行去重在 apply 侧。
 双腿触发（事件+轮询兜底）形态不变，见 .github/workflows/clerk.yml。
+
+用法：python3 -m reconciler --event-name pull_request \
+    --event-file "$GITHUB_EVENT_PATH" --board-dir board
 """
 
 import argparse
@@ -12,8 +17,9 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _ROOT)
+sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import facts  # noqa: E402
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 import teamlib  # noqa: E402
@@ -22,22 +28,28 @@ from facts import (  # noqa: E402  文本事实解析单点（ops#612 R4）
 )
 import bookkeep  # noqa: E402
 import ghsource  # noqa: E402
-import iolive  # noqa: E402
 import xrepos  # noqa: E402
-import derive as _derive  # noqa: E402 仓根纯函数核心（sys.path 已含仓根）
-from clerk_predicates import (  # noqa: E402
+import derive as _derive  # noqa: E402 唯一派生引擎
+from rules.predicates import (  # noqa: E402 判据单点
     PREFIX, MECH_RE, log, _members, thread_ref,
     event_authorized, TRANSFER_DIR, _pr_closed_now,
     parse_acceptor_name,
 )
-from clerk_actions import (  # noqa: E402
-    emit_rest_counts, _prev_full_scan_at, full_scan_succeeded, noop, needs_human, board_view_action,
-    status_block_action, plan_round, plan_verdict, plan_ask,
-    plan_blocked, plan_hold, plan_ready,
-    plan_done_human, plan_scan, plan_xrepo_reconcile, plan_comment_escalation,
-    _close_command_actions,
-    plan_user_mention_event, plan_handoff, emit, apply_shadow,
+from . import apply as apply_mod  # noqa: E402
+from .close import _close_command_actions  # noqa: E402
+from .commands import (  # noqa: E402
+    reconcile_ask, reconcile_blocked, reconcile_done_human,
+    reconcile_handoff, reconcile_hold, reconcile_ready,
 )
+from .common import (  # noqa: E402
+    _prev_full_scan_at, board_view_action, emit, emit_rest_counts,
+    full_scan_succeeded, needs_human, noop, status_block_action,
+)
+from .misc import (  # noqa: E402
+    reconcile_comment_escalation, reconcile_scan, reconcile_user_mention_event,
+    reconcile_xrepo,
+)
+from .review import reconcile_round, reconcile_verdict  # noqa: E402
 
 
 def load_stamps_branch(repo_root):
@@ -89,7 +101,7 @@ def normalize_event(payload, event_name):
     「执行人」与评论署名 [代号]（ev["signer"]）。评论事件另带
     author_association（GitHub 原生字段）供入口授权校验。
     手写夹具里的 issue_bodies 仅为回放兼容，真实载荷没有这个字段，
-    缺失时 plan 走「读不到」分支（--source gh 时由 GhSource 补齐）。"""
+    缺失时 reconcile 走「读不到」分支（--source gh 时由 GhSource 补齐）。"""
     repo = (payload.get("repository") or {}).get("name", "muse-pings")
     if event_name == "pull_request":
         pr = payload.get("pull_request") or {}
@@ -102,7 +114,7 @@ def normalize_event(payload, event_name):
                 # PR 状态（板行 1713 防滞后审查行）：载荷 state 是事件
                 # 时刻快照，迟到/排队的 pr-opened 事件处理时 PR 可能
                 # 已合入；--source gh 时 enrich_payload 现查当前状态
-                # 挂 pr_current 覆盖之，plan 再以对账快照复核。
+                # 挂 pr_current 覆盖之，reconcile 再以对账快照复核。
                 "pr_state": ((payload.get("pr_current") or {}).get("state")
                              or pr.get("state") or ""),
                 "pr_merged": bool(
@@ -156,7 +168,7 @@ def normalize_event(payload, event_name):
     if event_name == "schedule":
         # xrepo：跨仓对账快照（M7）——真实运行由文员经 xrepos 构建后
         # 挂入载荷，回放夹具直接在载荷里给同形 dict；缺失为空 dict，
-        # plan 对账段整段跳过。
+        # reconcile 对账段整段跳过。
         return {"type": "schedule", "repo": repo, "number": None,
                 "xrepo": payload.get("xrepo") or {},
                 # transfer_files：暂存区文件清单 [{name, sha}]（ops#87）——
@@ -184,16 +196,16 @@ def normalize_event(payload, event_name):
     return None
 
 
-def _plan_inner(ev, rows, now, seen, stamps=None):
+def _reconcile_inner(ev, rows, now, seen, stamps=None):
     """返回动作列表，每项 {"kind", "text", "writes", "draft"}。"""
     if ev["key"] in seen:
         return [noop(f"重复事件，已去重（key={ev['key']}）")]
-    # seen 只查不记：去重记录在写成功后才记（评审 P0-6），plan 是纯函数，
+    # seen 只查不记：去重记录在写成功后才记（评审 P0-6），reconcile 是纯函数，
     # 在这里 add 会把失败/未执行的事件也吞掉。记 seen 的责任在执行侧。
     t = ev["type"]
 
     if t == "schedule":
-        return plan_scan(ev, rows, now, stamps)
+        return reconcile_scan(ev, rows, now, stamps)
 
     if t == "comment":
         body = ev["body"]
@@ -207,25 +219,25 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
                 return [noop(f"评论未通过授权校验（author_association={assoc}，"
                              f"登录名 {login} 不在白名单），命令不执行（#{ev['number']}）")]
         if "/verdict" in cmds:
-            return plan_verdict(ev, rows, now, stamps)
+            return reconcile_verdict(ev, rows, now, stamps)
         if "/blocked" in cmds:
-            return plan_blocked(ev, rows, now)
+            return reconcile_blocked(ev, rows, now)
         if "/hold" in cmds:
-            return plan_hold(ev, rows, now, stamps)
+            return reconcile_hold(ev, rows, now, stamps)
         if "/ready" in cmds:
-            return plan_ready(ev, rows, now, stamps)
+            return reconcile_ready(ev, rows, now, stamps)
         if "/close" in cmds:
             return _close_command_actions(ev, rows, now)
         if "/done" in cmds:
-            return plan_done_human(ev, rows, now, stamps)
+            return reconcile_done_human(ev, rows, now, stamps)
         if "/handoff" in cmds:
-            return plan_handoff(ev, rows, now, stamps)
+            return reconcile_handoff(ev, rows, now, stamps)
         if "/ask" in cmds:
-            return plan_ask(ev, rows, now, stamps)
+            return reconcile_ask(ev, rows, now, stamps)
         if "/round" in cmds:
-            return plan_round(ev, rows, now, stamps)
-        mention = plan_user_mention_event(ev, rows, stamps)
-        esc = plan_comment_escalation(ev, rows, stamps)
+            return reconcile_round(ev, rows, now, stamps)
+        mention = reconcile_user_mention_event(ev, rows, stamps)
+        esc = reconcile_comment_escalation(ev, rows, stamps)
         if mention or esc:
             return mention + esc
         return [noop("评论无斜杠命令，文员不动作（请求须落板行，评论不承载义务）")]
@@ -456,10 +468,10 @@ def _plan_inner(ev, rows, now, seen, stamps=None):
     return actions
 
 
-def plan(ev, rows, now, seen, stamps=None):
-    """plan 入口：内层规划 + 跨仓引用误链 lint（评论/PR 正文事件）。
+def reconcile(ev, rows, now, seen, stamps=None):
+    """reconcile 入口：内层规划 + 跨仓引用误链 lint（评论/PR 正文事件）。
     lint 追加 needs-human 行提示作者，不改变内层动作。"""
-    actions = _plan_inner(ev, rows, now, seen, stamps)
+    actions = _reconcile_inner(ev, rows, now, seen, stamps)
     if ev.get("key") in seen:
         return actions  # 去重命中不跑 lint，重放不反复产提醒草稿（P0-6）
     if (ev.get("type") in ("pr-opened", "pr-closed", "pr-merged",
@@ -469,7 +481,7 @@ def plan(ev, rows, now, seen, stamps=None):
         # （pr-merged 销行＋对账收尾③扩围后同行可两路命中，
         # 板行 1713）。
         done_already = {a["done"] for a in actions if a.get("done")}
-        actions += [a for a in plan_xrepo_reconcile(
+        actions += [a for a in reconcile_xrepo(
             ev, rows, now, stamps)
             if not (a.get("done") and a["done"] in done_already)]
     if ev.get("type") in ("comment", "pr-opened") and not (
@@ -506,7 +518,7 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true",
                     help="强制 dry-run 零写入，覆盖 $CLERK_MODE/--mode/--live")
     ap.add_argument("--live", action="store_true", help="等同 --mode live（仍须 CLERK_LIVE_ENABLE=1）")
-    ap.add_argument("--mode", default=None, choices=["dry-run", "shadow", "live"],
+    ap.add_argument("--mode", default=None, choices=["dry-run", "live"],
                     help="运行模式（默认取 $CLERK_MODE，再默认 dry-run）")
     args = ap.parse_args(argv)
 
@@ -538,7 +550,7 @@ def main(argv=None):
             例外：muse-pings 本仓 check-runs 路径不切换——CLERK 令牌
             无 Checks 读权限，github.token（GH_BOARD_TOKEN）带
             workflow checks:read 可精确读本仓 CI（CI 红提醒，
-            2026-12-13）；其余仓 check-runs 仍 403，planner 退
+            2026-12-13）；其余仓 check-runs 仍 403，reconciler 退
             mergeable_state 持续判读。"""
             switched = bool(os.environ.get("CLERK_GH_TOKEN")) and not (
                 repo.endswith("/muse-pings")
@@ -579,7 +591,7 @@ def main(argv=None):
             # env 调参面 D8 无人在用已删 ops#645）时本轮只跑板面
             # 本地段（归档/租约/老化/静默照常），跨仓对账顺延到
             # 冷却窗后第一轮；事件本体处理不受影响。仅 live 生效，
-            # dry-run/shadow 回放不跳。时钟正本 metrics/rest-clerk
+            # dry-run 回放不跳。时钟正本 metrics/rest-clerk
             # .json 的 last_full_scan_at（workflow 同步 origin/main
             # 版），读不到不跳、照常全量。
             if mode == "live":
@@ -632,7 +644,7 @@ def main(argv=None):
             degraded += [f"enrich_payload：{d}" for d in gs.degraded]
             if args.event_name in ("pull_request", "issues"):
                 # 事件轮对账（ops#195）：对账不再只挂 schedule——
-                # 定时任务延迟/丢失时事件轮是对账的第二条腿（plan
+                # 定时任务延迟/丢失时事件轮是对账的第二条腿（reconcile
                 # 侧按 ev["xrepo"] 在位与否决定是否顺带对账）。
                 now0 = args.now if args.now is not None else int(time.time())
                 payload["xrepo"] = _build_xrepo(now0)
@@ -648,23 +660,11 @@ def main(argv=None):
         log(f"去重记录已载入 {len(seen)} 条（只读，干跑不写）")
     board_dir = args.board_dir
     repo_root = os.path.dirname(os.path.abspath(board_dir))
-    if mode == "shadow":
-        shadow_dir = os.path.join(repo_root, "board-shadow")
-        if not os.path.isdir(shadow_dir):
-            import shutil
-            shutil.copytree(board_dir, shadow_dir)
-            log(f"影子板首次播种：{board_dir} -> {shadow_dir}")
-        seen_file = os.path.join(shadow_dir, ".seen.json")
-        if os.path.exists(seen_file):
-            with open(seen_file, encoding="utf-8") as f:
-                seen.update(json.load(f))
-            log(f"影子去重记录已载入（{seen_file}）")
-        board_dir = shadow_dir
     rows = facts.load_board_dir(board_dir)
     # 归档证据无条件载入（板行 3758）：一切对账入口同判据含
     # 归档 src/ref/id。旧门控只给 schedule/comment 载入，但
-    # plan() 对 pr-opened/pr-closed/pr-merged/issue-closed
-    # 事件轮同样跑 plan_xrepo_reconcile（含 merge-audit、
+    # reconcile() 对 pr-opened/pr-closed/pr-merged/issue-closed
+    # 事件轮同样跑 reconcile_xrepo（含 merge-audit、
     # rounds 等一切 archived_srcs 消费者），事件轮 ev 无
     # archived_srcs -> 已裁 decide 行归档后同 src 重复落行
     # （实证 3751-3755 与归档 3604/3598/3569/3568/3673
@@ -673,8 +673,7 @@ def main(argv=None):
     # ops#84 B：归档行 ref 也算已覆盖（任一状态含归档）；
     # 归档行 id 集与 done 行 id 供提议行自收口判读。
     # 归档目录随有效 board 目录派生同级 "<board>-archive"
-    # （live board->board-archive，shadow
-    # board-shadow->board-shadow-archive，不读真归档）；
+    # （board->board-archive）；
     # 读不到即空集，不拖垮扫描。
     _board_abs = os.path.abspath(board_dir)
     arch_rows = facts.load_board_dir(os.path.join(
@@ -720,45 +719,42 @@ def main(argv=None):
              if os.path.isfile(os.path.join(tdir, n))]
             if os.path.isdir(tdir) else [])
     log(f"事件 {ev['type']}（#{ev['number']}，key={ev['key']}），板行 {len(rows)} 行，模式 {mode}")
-    actions = plan(ev, rows, now, seen, stamps)
+    actions = reconcile(ev, rows, now, seen, stamps)
     if degraded:
         log(f"降级披露：本轮 {len(degraded)} 项降级——" + "；".join(degraded))
     if mode == "dry-run":
         emit(actions, members=_members(rows, stamps))
         seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
         return 0
-    import iolive
     kept = emit(actions, return_kept=True, members=_members(rows, stamps))
-    if mode == "shadow":
-        result = apply_shadow(kept, repo_root, rows, now)
-    else:  # live（已过 CLERK_LIVE_ENABLE 门禁；切换日动作，见 #212 回帖）
-        # 写板经 store 单点、Actions 本地 git 后端（终稿第 8 条，
-        # ops#647）：fetch main 头→CAS 核对 snapshot sha→单提交
-        # push 非强推，撞并发由 store 重放 plan。issue 侧经
-        # RestBackend（凭据与写板分离，CLERK_GH_TOKEN 口径在
-        # store.RestBackend 内）。
-        import store
-        import team_transport
-        repo_full = ((payload.get("repository") or {}).get("full_name")
-                     or iolive.REPO)
-        _st, tree = team_transport.call_api(
-            "GET", repo_full, "git/trees/HEAD?recursive=1")
-        # CAS 配对（板行 3335）：board 行内容取开局同步的本地快照
-        # （facts.load_board_dir(board_dir)），其 blob sha 必须由同一快照文件
-        # 本地现算——旧路在此现取远端 HEAD 树 sha 配快照旧行，
-        # 并发 done 恰落两读之间时新 sha＋旧行整行写回、已 done 行
-        # 被计轮等元数据更新复活（2026-12-15 板行 3331 实发）。
-        # transfer/ 删除无本地快照行内容、只删文件，仍用远端树 sha。
-        shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
-                if x.get("path", "").startswith("transfer/")}
-        shas.update(iolive.snapshot_shas(board_dir))
-        applier = iolive.ActionApplier(
-            store.Store(store.GitBackend(repo_root, ident="clerk"),
-                        repo=repo_full),
-            issues=store.RestBackend(), repo=repo_full)
-        applier.archived_ids = teamlib.archived_ids_in_dir(
-            os.path.join(repo_root, "board-archive"))
-        result = applier.apply(kept, rows, shas, now)
+    # live（已过 CLERK_LIVE_ENABLE 门禁）
+    # 写板经 store 单点、Actions 本地 git 后端（终稿第 8 条，
+    # ops#647）：fetch main 头→CAS 核对 snapshot sha→单提交
+    # push 非强推，撞并发由 store 重放 plan。issue 侧经
+    # RestBackend（凭据与写板分离，CLERK_GH_TOKEN 口径在
+    # store.RestBackend 内）。
+    import store
+    import team_transport
+    repo_full = ((payload.get("repository") or {}).get("full_name")
+                 or apply_mod.REPO)
+    _st, tree = team_transport.call_api(
+        "GET", repo_full, "git/trees/HEAD?recursive=1")
+    # CAS 配对（板行 3335）：board 行内容取开局同步的本地快照
+    # （facts.load_board_dir(board_dir)），其 blob sha 必须由同一快照文件
+    # 本地现算——旧路在此现取远端 HEAD 树 sha 配快照旧行，
+    # 并发 done 恰落两读之间时新 sha＋旧行整行写回、已 done 行
+    # 被计轮等元数据更新复活（2026-12-15 板行 3331 实发）。
+    # transfer/ 删除无本地快照行内容、只删文件，仍用远端树 sha。
+    shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
+            if x.get("path", "").startswith("transfer/")}
+    shas.update(apply_mod.snapshot_shas(board_dir))
+    applier = apply_mod.ActionApplier(
+        store.Store(store.GitBackend(repo_root, ident="clerk"),
+                    repo=repo_full),
+        issues=store.RestBackend(), repo=repo_full)
+    applier.archived_ids = teamlib.archived_ids_in_dir(
+        os.path.join(repo_root, "board-archive"))
+    result = applier.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"failed={result['failed']} "
         f"failed_detail={result.get('failed_detail')} "
@@ -768,11 +764,6 @@ def main(argv=None):
         f"patch_skipped={result.get('patch_skipped')} "
         f"deleted={result.get('deleted')} "
         f"archived={result.get('archived')}")
-    if mode == "shadow" and not result["failed"]:
-        seen.add(ev["key"])  # 写成功后才记 seen（P0-6），影子 seen 随影子板提交
-        with open(os.path.join(repo_root, "board-shadow", ".seen.json"),
-                  "w", encoding="utf-8") as f:
-            json.dump(sorted(seen), f, ensure_ascii=False)
     # 事件轮真跑全量同样推进冷却时钟（emit 写独立时钟文件，
     # ops#563 跟进）；未构建快照的轮次 full_scan=False 不推进。
     emit_rest_counts(repo_root, ev["type"], mode, now,
@@ -780,7 +771,7 @@ def main(argv=None):
                          "full_scan_done", [False])[0])
     # 分级退出（B 方案）：个别行失败（已重试一次）只警告退出 0，
     # 靠下一轮幂等重规划自愈；全灭/系统性错误才判红退出 1。
-    code = iolive.grade_round(result)
+    code = apply_mod.grade_round(result)
     if result["failed"]:
         if code:
             log(f"整轮判红：failed={result['failed']} "

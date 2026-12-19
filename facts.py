@@ -371,7 +371,7 @@ def normalize_ref(ref):
 # PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
 # 锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、
 # clerk ghsource.linked_issue_numbers（机械关单同仓口径）、
-# clerk_actions 轮次账落点、bookkeep 首部区判据共用本节，不许各写
+# reconciler 轮次账落点、bookkeep 首部区判据共用本节，不许各写
 # 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
 # 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删 （ops#305），扩认的只是锚定声明，不是顺带提及。
 HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声明所在）
@@ -770,8 +770,8 @@ def rest_stamp_lines(delta, last_used, last_remaining):
 
 
 # ---------- 文本事实解析（ops#612 R4 下沉） ----------
-# 评论/正文的机读形态解析是事实层读法：文员判据（clerk_predicates）、
-# 查询面（ghread）与 world 增量共用同一实现，不再经文员命令入口 （clerk.py）上行加载。判据（是否据此落行/关单）仍在判据层。
+# 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
+# 查询面（ghread）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。
 
 # 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板
 # （.github/pull_request_template.md）与《仓库工作流》PR 节定的首部

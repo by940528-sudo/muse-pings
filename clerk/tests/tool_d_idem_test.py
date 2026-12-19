@@ -16,10 +16,10 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk_actions  # noqa: E402
+import reconciler  # noqa: E402
 import derive as D  # noqa: E402,F401
 from rules.close import close_rule  # noqa: E402
-import iolive  # noqa: E402
+from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
 import patrol  # noqa: E402
 import teamlib  # noqa: E402
@@ -111,7 +111,7 @@ class FakeTransport:
 
 
 def dw_action():
-    return clerk_actions.double_write_action(
+    return reconciler.double_write_action(
         "b-proposal", "提议双写",
         {"owner": "pool", "state": "ready", "ref": "ops#700",
          "kind": "check", "src": "b-proposal-700",
@@ -180,7 +180,7 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
         self.assertIn(("double-write", "invalid-shape-row-or-comment"),
                       res["failed_detail"])
         with self.assertRaises(ValueError):
-            clerk_actions.double_write_action(
+            reconciler.double_write_action(
                 "x", "半截", {"owner": "pool"},
                 {"number": 1, "body": "b", "key": "k"})
 
@@ -208,7 +208,7 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
         # 首审返工 F3：comment 缺 repo 两处同口径响亮失败，
         # 不静默回退本仓发帖。
         with self.assertRaises(ValueError):
-            clerk_actions.double_write_action(
+            reconciler.double_write_action(
                 "x", "半截", {"owner": "pool", "title": "行"},
                 {"number": 700, "body": "帖", "key": "k"})
         act = {"kind": "x", "text": "半截", "writes": 1,
@@ -248,7 +248,7 @@ class ClosePrDimensionTest(unittest.TestCase):
                open_prs={"muse-pings": [{
                    "number": 220, "title": "施工",
                    "body": "关联：by940528-sudo/muse-ops#700"}]})
-        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs = reconciler._close_scan_inputs(e, NOW)
         inputs["scan"]["board_done_ok"] = False
         a = close_rule(board=[], **inputs)["actions"]
         self.assertNotIn("close-issue", kinds(a))

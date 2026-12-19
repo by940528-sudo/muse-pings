@@ -217,7 +217,7 @@ class LintFixtureTest(unittest.TestCase):
         src = ('import store\n'
                'store.Store(b).write_file("board/1.tsv", "x", "m")\n')
         self.assertEqual(violations("team", src), [])
-        self.assertEqual(violations("clerk/iolive.py", src), [])
+        self.assertEqual(violations("reconciler/apply.py", src), [])
 
     def test_doorbell_stamps_passes_board_red(self):
         ok = 's.write_file(f"stamps/{me}.txt", c, m, branch="stamps")\n'
