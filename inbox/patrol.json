@@ -1,14 +1,14 @@
 {
  "schema": 1,
- "generated_at": 1797681064,
- "generated_jst": "2026-12-19 20:51",
+ "generated_at": 1797681198,
+ "generated_jst": "2026-12-19 20:53",
  "wake": true,
  "reasons": [
-  "卡住 3 项（closed_issue_open_rows×1、progress_stalled×1、ready_unclaimed×1）",
+  "卡住 5 项（closed_issue_open_rows×1、progress_stalled×1、ready_unclaimed×3）",
   "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "6241fcb449f2d48d",
- "count": 3,
+ "hash": "731e3f2689ef2b76",
+ "count": 5,
  "findings": [
   {
    "category": "progress_stalled",
@@ -23,6 +23,24 @@
    "progress_stage": "awaiting-main-agent-apply-v2",
    "progress_done": 3,
    "progress_total": 4
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 4576,
+   "owner": "pool",
+   "ref": "ops#662",
+   "waiting_on": "池中无人认领",
+   "since": 1797655555,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 4577,
+   "owner": "pool",
+   "ref": "ops#663",
+   "waiting_on": "池中无人认领",
+   "since": 1797655565,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
   },
   {
    "category": "ready_unclaimed",
@@ -54,7 +72,7 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 30.1,
+  "elapsed_sec": 33.6,
   "gh_unknown_detail": {
    "https://github.com/by940528-sudo/muse-ops/issues/679": "ref 认不出：https://github.com/by940528-sudo/muse-ops/issues/679"
   },
@@ -62,10 +80,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 12,
-  "used_before": 1728,
-  "used_after": 1740,
-  "remaining_after": 3260,
+  "delta": 14,
+  "used_before": 1773,
+  "used_after": 1787,
+  "remaining_after": 3213,
   "reset": 1797682012
  },
  "whole_skip": {
