@@ -1,39 +1,45 @@
 {
  "schema": 1,
- "generated_at": 1797663359,
- "generated_jst": "2026-12-19 15:55",
+ "generated_at": 1797663990,
+ "generated_jst": "2026-12-19 16:06",
  "wake": true,
  "reasons": [
-  "卡住 1 项（stale_unblocked×1）"
+  "卡住 1 项（owner_silent×1）",
+  "GitHub 侧 21 处读不到（unknown 不当干净）"
  ],
- "hash": "a68d0d40d1b38e9e",
+ "hash": "9772690ce0f3db4d",
  "count": 1,
  "findings": [
   {
-   "category": "stale_unblocked",
-   "row_id": 4594,
-   "owner": "bai0",
-   "ref": "ops#659",
-   "waiting_on": "#4594（owner bai0）无未满足前置，updated=1797657803 起超 1.5 小时未动",
-   "since": 1797657803,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+   "category": "owner_silent",
+   "row_id": 4563,
+   "owner": "bai14",
+   "ref": "ops#649",
+   "waiting_on": "bai14",
+   "since": 1797659880,
+   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
+  "xrepo_error_repos": [
+   "muse-math",
+   "muse-pings"
+  ],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 31.4
+  "elapsed_sec": 27.4,
+  "gh_unknown_refs": 19
  },
  "error": null,
  "rest": {
-  "delta": 26,
-  "used_before": 1938,
-  "used_after": 1964,
-  "remaining_after": 3036,
-  "reset": 1797663967
+  "delta": 6,
+  "used_before": 4,
+  "used_after": 10,
+  "remaining_after": 4990,
+  "reset": 1797667584
  },
  "whole_skip": {
   "members": {
