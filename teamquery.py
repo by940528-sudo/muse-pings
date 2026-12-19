@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """teamquery — 查询面用例层：把 boardsnap 快照＋boardhist 历史＋
-ghread 状态拼成结构化结果 dict，文本与 --json 由同一 dict 格式化
+gh.entity 状态拼成结构化结果 dict，文本与 --json 由同一 dict 格式化
 （EXP-0012，禁止两条拼装路径）。本层不做 I/O：快照、版本、GitHub
 状态都由调用方（team CLI）备好传入，判读口径全在判据层（teamgraph/teamlib 单点），
 本层只组装呈现形状与格式化（ops#613 R5）。
@@ -169,8 +169,8 @@ def resolve_query(snap, query):
 
 
 def find_result(snap, query, now, gh_by_ref=None, plan=None):
-    """gh_by_ref 为 {ref: {"status": ghread.ref_status|None,
-    "verdicts": [...]|None}}，由 CLI 经 ghread 备好传入。"""
+    """gh_by_ref 为 {ref: {"status": gh.ref_status|None,
+    "verdicts": [...]|None}}，由 CLI 经 gh.entity 备好传入。"""
     index = _index(snap)
     plan = plan or resolve_query(snap, query)
     out = _base("find", snap, now)
@@ -362,8 +362,8 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
     """stuck 结果 dict：判读只调 teamgraph.stuck_findings（板侧＋
     GitHub 侧＋去重/冷却，ops#613 R5），本函数只组装呈现形状与
     输入侧披露（xrepo 错误/降级段、时延预算段），不判读。
-    xrepo 为 ghread.xrepo_snapshot 输出，gh_by_ref 为
-    {ref: ghread.ref_status|None}（CLI 备好传入）。"""
+    xrepo 为 gh.xrepo_snapshot 输出，gh_by_ref 为
+    {ref: gh.ref_status|None}（CLI 备好传入）。"""
     index = _index(snap)
     findings, judged = teamgraph.stuck_findings(
         index, snap["rows"], snap["all_rows"], snap["stamp_epochs"],

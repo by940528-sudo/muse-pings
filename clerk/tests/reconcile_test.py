@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import reconcile  # noqa: E402
-import team_transport as transport  # noqa: E402
+from gh import transport  # noqa: E402
 
 API = "https://api.github.com"
 

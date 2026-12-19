@@ -3,8 +3,8 @@
 
 为什么存在：各成员机连接器 helper（~/workspace/custom-connectors/
 custom.github/bin/gh.py）是各机本地文件、形态不一，调用绕过
-team_transport 账本即 REST 打点残差来源（by940528-sudo/muse-ops#479
-裁定、子单 by940528-sudo/muse-ops#486）。本文件是共享实现：REST 实现单点在 team_transport.request_raw（ops#609 R1：本文件
+gh.transport 账本即 REST 打点残差来源（by940528-sudo/muse-ops#479
+裁定、子单 by940528-sudo/muse-ops#486）。本文件是共享实现：REST 实现单点在 transport.request_raw（ops#609 R1：本文件
 不再自拼 urllib/凭据/读体，只做绊线与连接器形态适配）；每次收到
 GitHub 响应（含 HTTP 错误、含 Git Data 接口）经传输层入同一账本（克隆旁 .rest-counts.json，
 戳 rest_delta 捎带），打点零新增 REST；GraphQL 单列不进 REST 桶
@@ -23,8 +23,8 @@ TEAM_AUTH 环境变量猜——进程环境里 TEAM_AUTH 可能是文员凭据�
 看全）：issue/pr/comments/comment/push 各一条命令，stdout 纯
 JSON（comment 纯链接），HTTP 状态只出 stderr，失败非零退出
 stdout 为空；comment 首行 [baiN] 署名必填、提及形态默认拒
-（防误派生）；push 整树批量单一路径（ops#672）：文本内联
-一棵树、只有二进制/大文件逐 blob 且单次限量，复用 ghclient
+ （防误派生）；push 整树批量单一路径（ops#672）：文本内联
+一棵树、只有二进制/大文件逐 blob 且单次限量，复用 gh.batch
 batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
 双亲；逐 blob 计数在结果与 stderr 显式标注。整仓读 repo-read、逐文件绊线不变。
 
@@ -75,7 +75,7 @@ batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
                                 1 次条件请求）。缓存根 env
                                 TEAM_REPO_CACHE，缺省
                                 ~/workspace/repo-cache。
-  可 import：repo_read(repo, branch=None) -> 同上 dict。
+  实现正本 gh.repo_read，本文件只做连接器形态适配。
 逐文件读写绊线（ops#581/ops#674）：读侧 GET contents/git/blobs
 按仓滚动 60 分钟计数，提醒线（缺省 15）响应头加
 X-Connector-Warning 指路 repo-read，拦截线（缺省 40）发送前
@@ -89,24 +89,24 @@ POST git/blobs、git/trees 不计（整树多 blob 一提交只计 1）。
 凭据只走 custom.github surrogate，令牌不进文件/日志。
 """
 import fcntl
-import io
 import json
 import os
 import re
 import shutil
-import subprocess
 import sys
-import tempfile
 import time
+import urllib.parse
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gh  # noqa: E402  GitHub 读单点
+from gh import transport  # noqa: E402
 import connector_tripwire  # noqa: E402 逐文件读写绊线（板行 4869 拆出）
 import flags  # noqa: E402 开关统一登记入口（ops#645）
-import team_transport  # noqa: E402
 from connector_tripwire import (  # noqa: E402,F401 re-export 兼容旧引用
     _clean_path, _file_read_repo, _file_read_state_path,
     _file_write_repo, _threshold, _tripwire_check)
+
 
 SHIM_MARKER = "connector-gh-shim v2"
 DEFAULT_GH_PATH = os.path.expanduser(
@@ -116,159 +116,10 @@ _METHODS = ("get", "post", "put", "patch", "delete")
 
 # ---------- 整仓读入口 repo_read（ops#581 板行 4201） ----------
 
-def _repo_full(repo):
-    repo = repo.strip().strip("/")
-    if "/" not in repo:
-        repo = f"by940528-sudo/{repo}"
-    owner, name = repo.split("/", 1)
-    if not owner or not name or "/" in name:
-        raise ValueError(f"repo 形态应为 <name> 或 <owner>/<name>：{repo}")
-    return f"{owner}/{name}"
-
-
-def _git_env():
-    env = dict(os.environ)
-    env["GIT_TERMINAL_PROMPT"] = "0"
-    return env
-
-
-def _run_git(args, cwd=None):
-    return subprocess.run(["git"] + args, cwd=cwd, env=_git_env(),
-                          capture_output=True, text=True, timeout=300)
-
-
-def _swap_tree(new_tree, tree):
-    old = tree + ".old"
-    shutil.rmtree(old, ignore_errors=True)
-    if os.path.exists(tree):
-        os.replace(tree, old)
-    os.replace(new_tree, tree)
-    shutil.rmtree(old, ignore_errors=True)
-
-
-def _repo_read_git(full, branch, base, tree):
-    """git 通道：已有镜像 fetch 刷新，否则试 clone。成功返回 head。"""
-    if os.path.isdir(os.path.join(tree, ".git")):
-        r = _run_git(["fetch", "origin", branch], cwd=tree)
-        if r.returncode != 0:
-            return None
-        r = _run_git(["reset", "--hard", f"origin/{branch}"], cwd=tree)
-        if r.returncode != 0:
-            return None
-        r = _run_git(["rev-parse", "HEAD"], cwd=tree)
-        return r.stdout.strip() if r.returncode == 0 else None
-    tmp = tempfile.mkdtemp(prefix=".clone-", dir=base)
-    try:
-        dest = os.path.join(tmp, "tree")
-        r = _run_git(["clone", "--branch", branch, "--single-branch",
-                      f"https://github.com/{full}.git", dest])
-        if r.returncode != 0:
-            return None
-        r = _run_git(["rev-parse", "HEAD"], cwd=dest)
-        if r.returncode != 0:
-            return None
-        head = r.stdout.strip()
-        _swap_tree(dest, tree)
-        return head
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-
-def _repo_read_snapshot(full, branch, base, tree, meta):
-    """快照通道：commits 条件请求 + zipball。返回 (head, rest, changed)。"""
-    headers = {}
-    if meta.get("etag") and os.path.isdir(tree):
-        headers["If-None-Match"] = meta["etag"]
-    status, hdrs, payload = request(
-        "GET", f"/repos/{full}/commits/{branch}", headers=headers)
-    if status == 304 and os.path.isdir(tree):
-        return meta.get("head"), 1, False, meta.get("etag")
-    if status != 200:
-        raise RuntimeError(
-            f"GET commits/{branch} HTTP {status}："
-            f"{payload.decode('utf-8', 'replace')[:200]}")
-    head = json.loads(payload)["sha"]
-    etag = hdrs.get("ETag") or hdrs.get("etag")
-    if head == meta.get("head") and os.path.isdir(tree):
-        return head, 1, False, etag
-    status, hdrs, payload = request(
-        "GET", f"/repos/{full}/zipball/{branch}")
-    location = hdrs.get("Location") or hdrs.get("location")
-    if status not in (301, 302, 303, 307, 308) or not location:
-        raise RuntimeError(
-            f"GET zipball/{branch} HTTP {status}，无下载重定向")
-    data = team_transport.download(
-            location, headers={"User-Agent": "connector-gh"})
-    tmp = tempfile.mkdtemp(prefix=".snap-", dir=base)
-    try:
-        dest = os.path.join(tmp, "tree")
-        os.makedirs(dest)
-        dest_real = os.path.realpath(dest)
-        with zipfile.ZipFile(io.BytesIO(data)) as zf:
-            for info in zf.infolist():
-                parts = info.filename.split("/", 1)
-                rel = parts[1] if len(parts) > 1 else ""
-                if not rel:
-                    continue
-                target = os.path.realpath(os.path.join(dest, rel))
-                if target != dest_real and not target.startswith(
-                        dest_real + os.sep):
-                    raise RuntimeError(f"zip 成员路径越界：{info.filename}")
-                if info.is_dir():
-                    os.makedirs(target, exist_ok=True)
-                else:
-                    os.makedirs(os.path.dirname(target), exist_ok=True)
-                    with zf.open(info) as src, open(target, "wb") as out:
-                        shutil.copyfileobj(src, out)
-        _swap_tree(dest, tree)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    return head, 2, head != meta.get("head"), etag
-
-
-def repo_read(repo, branch=None):
-    """整仓读到本地缓存树。返回 {repo,branch,path,head,mode,
-    rest_calls,changed}。git 可用走镜像（REST=0），不可用走
-    zipball 快照（≤2 次 REST）。失败抛 RuntimeError/ValueError。"""
-    full = _repo_full(repo)
-    branch = branch or "main"
-    owner, name = full.split("/", 1)
-    root = os.path.expanduser(flags.get("TEAM_REPO_CACHE"))
-    base = os.path.join(root, f"{owner}__{name}@{branch}")
-    tree = os.path.join(base, "tree")
-    os.makedirs(base, exist_ok=True)
-    with open(os.path.join(base, ".lock"), "a+") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        meta = {}
-        try:
-            with open(os.path.join(base, "meta.json"),
-                      encoding="utf-8") as f:
-                meta = json.load(f)
-        except (OSError, ValueError):
-            meta = {}
-        head = _repo_read_git(full, branch, base, tree)
-        if head:
-            mode, rest_calls = "git", 0
-            changed = head != meta.get("head")
-            etag = None
-        else:
-            head, rest_calls, changed, etag = _repo_read_snapshot(
-                full, branch, base, tree, meta)
-            mode = "snapshot"
-        meta = {"head": head, "etag": etag, "mode": mode,
-                "fetched_at": int(time.time())}
-        tmp = os.path.join(base, "meta.json.tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(meta, f, ensure_ascii=False)
-        os.replace(tmp, os.path.join(base, "meta.json"))
-    return {"repo": full, "branch": branch, "path": tree, "head": head,
-            "mode": mode, "rest_calls": rest_calls, "changed": changed}
-
-
 def request(method, path, body=None, raw=False, accept=None,
             headers=None):
     """一次连接器 REST 调用：绊线先行，其余全走传输层单点
-    team_transport.request_raw（ops#609 R1）——凭据明示
+    transport.request_raw（ops#609 R1）——凭据明示
     surrogate:custom.github（成员令牌）、auth_label 明示 member，
     不靠 TEAM_AUTH 环境猜；3xx 呈现不跟随（zipball 读 Location）。
     返回 (status, headers, payload bytes)；HTTP 错误不抛、照常
@@ -294,8 +145,8 @@ def request(method, path, body=None, raw=False, accept=None,
     }
     # 调用方附加头（如 If-None-Match）合并，显式键优先于缺省同名键
     req_headers.update(headers or {})
-    team_transport.ensure_ledger_file()
-    status, out_headers, payload = team_transport.request_raw(
+    transport.ensure_ledger_file()
+    status, out_headers, payload = transport.request_raw(
         method, path, body, headers=req_headers,
         auth="surrogate:custom.github", auth_label="member",
         redirect="present")
@@ -310,7 +161,7 @@ def _shim_text(source=None):
     source = source or os.path.abspath(__file__)
     return f'''#!/usr/bin/env python3
 # {SHIM_MARKER}：转调克隆内共享实现 connector_gh.py（REST 打点入
-# team_transport 同一账本，by940528-sudo/muse-ops#486）。
+# gh.transport 同一账本，by940528-sudo/muse-ops#486）。
 # 勿手改本文件；重装：python3 {source} --install
 import importlib.util
 import sys
@@ -380,7 +231,7 @@ class GhCliError(RuntimeError):
 
 
 def _api(method, repo, path, body=None):
-    """ghclient.batch_commit 注入面：连接器通道一次调用，
+    """gh.batch_commit 注入面：连接器通道一次调用，
     返回 (status, data)；打点在 request 内同一账本。"""
     status, _hdrs, payload = request(
         method, f"/repos/{repo}/{path}", body)
@@ -395,80 +246,6 @@ def _must(step, result, ok=(200, 201)):
     return data
 
 
-def _author_of(text, login=""):
-    m = _SIGNATURE_RE.match(text or "")
-    return m.group(1) if m else ""
-
-
-def _comment_view(c):
-    return {"id": c.get("id"), "author": _author_of(c.get("body")),
-            "login": (c.get("user") or {}).get("login") or "",
-            "created_at": c.get("created_at") or "",
-            "url": c.get("html_url") or "",
-            "body": c.get("body") or ""}
-
-
-def _latest_comment(repo, num, count):
-    if not count:
-        return None
-    page = (count + 99) // 100
-    data = _must("读最新评论", _api(
-        "GET", repo, f"issues/{num}/comments?per_page=100&page={page}"))
-    return _comment_view(data[-1]) if data else None
-
-
-def _entity_view(repo, num, d, latest):
-    return {"repo": repo, "number": num, "title": d.get("title") or "",
-            "state": d.get("state") or "",
-            "author": _author_of(d.get("body")),
-            "login": (d.get("user") or {}).get("login") or "",
-            "url": d.get("html_url") or "",
-            "comments": d.get("comments") or 0,
-            "created_at": d.get("created_at") or "",
-            "updated_at": d.get("updated_at") or "",
-            "body": d.get("body") or "",
-            "latest_comment": latest}
-
-
-def cmd_issue(repo, num):
-    repo = _repo_full(repo)
-    d = _must("读单", _api("GET", repo, f"issues/{num}"))
-    out = _entity_view(repo, num, d,
-                       _latest_comment(repo, num, d.get("comments") or 0))
-    out["is_pr"] = "pull_request" in d
-    return out
-
-
-def cmd_pr(repo, num):
-    repo = _repo_full(repo)
-    d = _must("读 PR", _api("GET", repo, f"pulls/{num}"))
-    out = _entity_view(repo, num, d,
-                       _latest_comment(repo, num, d.get("comments") or 0))
-    out.update({
-        "is_pr": True, "merged": bool(d.get("merged")),
-        "merged_at": d.get("merged_at") or "",
-        "head": (d.get("head") or {}).get("sha") or "",
-        "head_ref": (d.get("head") or {}).get("ref") or "",
-        "base_ref": (d.get("base") or {}).get("ref") or "",
-        "mergeable": d.get("mergeable"),
-        "changed_files": d.get("changed_files")})
-    return out
-
-
-def cmd_comments(repo, num, last=None):
-    repo = _repo_full(repo)
-    out, page = [], 1
-    while True:
-        data = _must("读评论", _api(
-            "GET", repo,
-            f"issues/{num}/comments?per_page=100&page={page}"))
-        out += [_comment_view(c) for c in data]
-        if len(data) < 100:
-            break
-        page += 1
-    return out[-last:] if last else out
-
-
 def cmd_comment(repo, num, text, allow_mentions=False):
     """发评论回链接。署名（首行 [baiN]）缺失响亮报错且零请求；
     正文含成员/池提及形态默认拒绝（防误派生义务），确要派生
@@ -480,20 +257,21 @@ def cmd_comment(repo, num, text, allow_mentions=False):
         raise GhCliError(
             "评论含成员/池提及形态会派生义务，默认拒绝未发送；"
             "确要派生加 --allow-mentions 并同动作落板行")
-    repo = _repo_full(repo)
+    repo = gh.repo._repo_full(repo)
     d = _must("发评论", _api(
         "POST", repo, f"issues/{num}/comments", {"body": text}))
     return d.get("html_url") or ""
 
 
-# 整树写压降（by940528-sudo/muse-ops#672）：文本文件内容直接
-# 内联进一棵树（POST git/trees 一次），不再逐文件 POST git/blobs
+# 整树写压降（by940528-sudo/muse-ops#672，板行 4818 裁定
+# pings#277 先合、pings#263 同步适配）：文本文件内容直接内联
+# 进一棵树（POST git/trees 一次），不再逐文件 POST git/blobs
 # ——逐 blob 是内容创建突发（2026-12-19 二次限流）的主源。逐
 # blob 只留给内联不了的少数文件：二进制（非 UTF-8/含 NUL）或
 # 超内联阈值的大文件；单次 push 的 blob 上传数超上限在任何
-# REST 调用前整批拒绝（零调用），指路 git 协议直推（规范改码
-# 写仓口径第一档）或拆小。计数在结果字段与 CLI stderr 显式
-# 标注，突发当场可见。
+# REST 调用前整批拒绝（零调用），指路 git 协议直推或拆小。
+# 计数在结果字段与 CLI stderr 显式标注，突发当场可见。
+# connector_gh 只做形态适配，批量写走 gh.batch_commit 单点。
 _PUSH_INLINE_MAX_BYTES = 100_000
 _PUSH_MAX_BLOB_UPLOADS = 10
 
@@ -520,14 +298,13 @@ def cmd_push(repo, branch, message, files, base_branch=None,
     路径，by940528-sudo/muse-ops#672）——文本内联进 tree，
     只有二进制/大文件逐个上传 blob 且单次不超
     _PUSH_MAX_BLOB_UPLOADS 个（超限零 REST 整批拒绝）→
-    ghclient.batch_commit 建 tree/commit/ref（单一实现，mode
+    gh.batch_commit 建 tree/commit/ref（单一实现，mode
     保留与 expect_shas 核对同口径）→ 读回 ref 核 sha 一致。
     files: {仓内路径: 本地路径 | None(删) |
     {"file": 本地路径, "mode": …}}。parents 为额外父 sha
     （双亲 merge）。返回 batch 结果加 repo/readback 与计数
     字段 inline_files/blob_uploads（逐文件写计数显式标注）。"""
-    import ghclient
-    repo = _repo_full(repo)
+    repo = gh.repo._repo_full(repo)
     spec, pending_blob = {}, {}
     for path, value in sorted(files.items()):
         if value is None:
@@ -558,7 +335,7 @@ def cmd_push(repo, branch, message, files, base_branch=None,
         if mode:
             entry["mode"] = mode
         spec[path] = entry
-    result = ghclient.batch_commit(
+    result = gh.batch_commit(
         repo, branch, spec, message, base_branch=base_branch,
         expect_shas=expect_shas, parents=parents, api=_api)
     ref = _must("读回分支 ref", _api(
@@ -574,7 +351,6 @@ def cmd_push(repo, branch, message, files, base_branch=None,
                   inline_files=inline_files,
                   blob_uploads=len(pending_blob))
     return result
-
 
 _ONELINE_USAGE = """usage: gh.py <一行命令>（日常正路，stdout 纯 JSON/纯链接，状态出 stderr）
   gh.py issue <repo> <n>                 读单（字段+正文+最新评论）
@@ -596,15 +372,15 @@ def _oneline_main(args):
     cmd, rest = args[0], args[1:]
     try:
         if cmd in ("issue", "pr") and len(rest) == 2:
-            out = (cmd_issue if cmd == "issue" else cmd_pr)(
-                rest[0], int(rest[1]))
+            view = gh.issue_view if cmd == "issue" else gh.pr_view
+            out = view(_api, rest[0], int(rest[1]))
         elif cmd == "comments" and len(rest) in (2, 4):
             last = None
             if len(rest) == 4:
                 if rest[2] != "--last":
                     raise GhCliError(f"未知参数 {rest[2]}")
                 last = int(rest[3])
-            out = cmd_comments(rest[0], int(rest[1]), last)
+            out = gh.comments_view(_api, rest[0], int(rest[1]), last)
         elif cmd == "comment" and len(rest) >= 2:
             repo, num, opts = rest[0], int(rest[1]), rest[2:]
             text, allow = None, False
@@ -683,7 +459,7 @@ def _oneline_main(args):
     except GhCliError as e:
         print(str(e), file=sys.stderr)
         return 1
-    except Exception as e:  # ghclient.GhError 等：状态码+摘要非零退出
+    except Exception as e:  # gh.GhError 等：状态码+摘要非零退出
         status = getattr(e, "status", None)
         print(f"HTTP {status} {e}" if status else str(e),
               file=sys.stderr)
@@ -723,7 +499,7 @@ def main(argv=None):
                   file=sys.stderr)
             return 2
         try:
-            result = repo_read(args[1], args[2] if len(args) > 2 else None)
+            result = gh.repo_read(args[1], args[2] if len(args) > 2 else None, request=request)
         except Exception as e:
             print(f"repo-read failed: {e}", file=sys.stderr)
             return 1

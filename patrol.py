@@ -70,7 +70,7 @@ import time
 
 import inbox as inbox_mod  # world 分支文件读（判据层）
 import store  # world 发布单点（ops#647）
-import team_transport
+from gh import transport
 import teamlib
 import wholeskip
 
@@ -837,7 +837,7 @@ def rate_limit_core(env=None):
     """读 CLERK_GH_TOKEN 的 /rate_limit core 段，返回
     {used, remaining, reset} 或 None（令牌缺失/读失败）。
     /rate_limit 本身不计 core 额度；令牌不打印不落文件。
-    REST 走传输层单点 team_transport.call_root（ops#609 R1，
+    REST 走传输层单点 transport.call_root（ops#609 R1，
     原自拼 urllib 直调删除），凭据明示 bearer、账本 auth_label
     明示 clerk-pat——调用入同一账本，增量与实际一致。
     耗时明示（首审建议）：call_root 为 GET 读重试形态，网络层
@@ -849,7 +849,7 @@ def rate_limit_core(env=None):
     if not token:
         return None
     try:
-        status, data = team_transport.call_root(
+        status, data = transport.call_root(
             "GET", "rate_limit", timeout=30,
             auth=f"bearer:{token}", auth_label="clerk-pat")
         if status != 200 or not isinstance(data, dict):

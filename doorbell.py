@@ -28,7 +28,7 @@ B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保�
    任一成员门铃都可触发。防环三重：载荷无正文无级联；本地状态
    记上次触发的 generated_at、同值 300 秒内不重发；生成侧
    worldbuild 新鲜守卫（年龄 <240 秒跳过）使多成员同窗触发只
-   真正跑一轮。dispatch 经 team_transport 收口计数，分桶
+   真正跑一轮。dispatch 经 gh.transport 收口计数，分桶
    POST dispatches@muse-pings 随下轮心跳 rest_delta 入账。
 
 唤醒间隔按身份恒定（板行 3384 裁定，同一安装包按身份选件）：
@@ -176,10 +176,10 @@ def world_refresh_decision(generated, now, last=None):
 def trigger_world_refresh(member, generated, now, transport=None):
     """发 repository_dispatch 触发 world（ops#498）。
     载荷只带事件型/请求者/所见 generated_at/发送时刻，不带正文
-    （无级联面）；经 team_transport 收口，REST 分桶入账。
+    （无级联面）；经 gh.transport 收口，REST 分桶入账。
     返回 (是否成功, HTTP 状态)。"""
     if transport is None:
-        import team_transport as transport  # noqa: F811 写传输正本
+        from gh import transport  # noqa: F811 写传输正本
     status, _data = transport.call_api(
         "POST", REPO, "dispatches",
         {"event_type": "cross-repo-event",
@@ -274,7 +274,7 @@ def quota_report(now, transport=None):
     # 成员机零 REST 读（ops#651）：quota_rem 不再查 /rate_limit，
     # 只用本进程写响应头捎带的 remaining，无则 unknown。
     if transport is None:
-        import team_transport as transport  # noqa: F811 写传输正本
+        from gh import transport  # noqa: F811 写传输正本
     try:
         got = transport.last_response_remaining()
         if got is not None:
@@ -421,7 +421,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         rest_snap = None
         rest_lines = []
         try:
-            import team_transport as _transport
+            from gh import transport as _transport
             _delta, _used, _rem, rest_snap = \
                 _transport.peek_stamp_delta()
             rest_lines = teamlib.rest_stamp_lines(_delta, _used, _rem)
@@ -434,7 +434,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         heartbeat = {"written": ok, "note": note}
         if ok and rest_snap is not None:
             try:
-                import team_transport as _transport
+                from gh import transport as _transport
                 _transport.commit_stamp_delta(rest_snap)
             except Exception:
                 pass
