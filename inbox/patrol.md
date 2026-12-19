@@ -1,14 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 15:43 JST（epoch 1797662590）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：20（used 1307→1327，remaining 3673）
-- 卡住 1 项（closed_issue_open_rows×1）
-
-## 卡住 1 项
-
-- [closed_issue_open_rows] 板行 4650 （ops#645）ops#645 已 closed 但名下仍有 1 行 open（#4650）「[工具重构二轮] 开关统一登记 flags 入口与到期规则（终稿第11条）」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
+- 生成：2026-12-19 15:44 JST（epoch 1797662651）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：44（used 1377→1421，remaining 3579）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
