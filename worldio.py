@@ -857,7 +857,7 @@ def read_archived_board_git(repo_root, open_refs, ref="origin/main",
                             runner=None):
     """git 读归档板子集：board-archive/*.tsv 中 ref 指向
     open_refs（规范化短称集，如 ops#611）的行。待关判据
-    （derive.pending_close_verdicts）必要一半是归档行
+    （rules.close.close_rule verdicts）必要一半是归档行
     （done 即归档、活板不留 done 行，板行 4456）：派生面
     work 待关抑制与面板 pending_close 共用本子集，不把
     归档全集塞进快照。调用方 assemble_snapshot 已 fetch，

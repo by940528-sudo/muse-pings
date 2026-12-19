@@ -13,6 +13,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import derive as D  # noqa: E402
+from rules.close import close_rule  # noqa: E402
 
 NOW = 1_800_000_000
 OLD = NOW - 7200          # 足够老，越过 5 分钟防抖
@@ -1159,9 +1160,9 @@ class CoveredRefTest(unittest.TestCase):
                             base_ref="dev",
                             body="Closes by940528-sudo/muse-trpg#10")]}
         board = [self._row(ref="trpg#10")]
-        proposals, _ = D.b_level_proposals(facts, [], board)
+        proposals = close_rule(facts, board)["proposals"]
         self.assertEqual(proposals, [])
-        proposals, _ = D.b_level_proposals(facts, [], [])
+        proposals = close_rule(facts, [])["proposals"]
         self.assertEqual(len(proposals), 1)
 
 
@@ -1293,19 +1294,20 @@ class WorkPendingCloseTest(unittest.TestCase):
         self.assertTrue(any("关联 PR 未终结" in n
                             for n in r["notes"]), r["notes"])
 
-    def test_issue_work_block_closed_and_open(self):
+    def test_close_work_block_closed_and_open(self):
         # claim 面单点：已关回 closed＋终结行证据；open
         # 非待关回 None（照常落行形态）。
         closed = {"issues": [issue(611, state="closed")],
                   "prs": []}
-        block = D.issue_work_block(
-            closed, [], [self.done_row()],
-            "by940528-sudo/muse-ops#611")
+        block = close_rule(
+            closed, [], archived_rows=[self.done_row()],
+            ref="by940528-sudo/muse-ops#611")["work_block"]
         self.assertEqual((block["kind"], block["row_ids"]),
                          ("closed", [4348]))
         open_facts = {"issues": [issue(611)], "prs": []}
-        self.assertIsNone(D.issue_work_block(
-            open_facts, [], [], "by940528-sudo/muse-ops#611"))
+        self.assertIsNone(close_rule(
+            open_facts, [],
+            ref="by940528-sudo/muse-ops#611")["work_block"])
 
 
 if __name__ == "__main__":

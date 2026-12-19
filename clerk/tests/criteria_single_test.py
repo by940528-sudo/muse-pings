@@ -29,10 +29,7 @@ SINGLE_POINTS = {
     "obligation_key": "teamlib.py",          # 义务幂等键
     "same_obligation_rows": "teamlib.py",    # 义务去重
     "second_review_obligation": "derive.py",  # 第二审选义务
-    "pending_close_verdicts": "derive.py",   # 关单（待关）判据
-    "issue_work_block": "derive.py",         # work 已关/待关阻断
-    "board_done_substantive": "derive.py",   # 实质行判读
-    "open_linked_prs": "derive.py",          # 关单 PR 维度
+    "close_rule": "rules/close.py",          # 关单单函数（待关判据/work 阻断/PR 维度同源，ops#639）
     "review_excluded": "derive.py",          # 评审涉事排除名单
     "presentation_allows": "teamlib.py",     # 定向呈现范围
     "confirm_review_block": "teamlib.py",    # 确认复核身份约束
@@ -178,7 +175,7 @@ class LeaseBehaviorTest(unittest.TestCase):
 
 
 class CloseAndSameKindBehaviorTest(unittest.TestCase):
-    def test_pending_close_blocked_by_open_linked_pr(self):
+    def test_close_verdict_blocked_by_open_linked_pr(self):
         facts = {
             "issues": [{"repo": "by940528-sudo/muse-ops",
                         "number": 611, "state": "open",
@@ -190,7 +187,8 @@ class CloseAndSameKindBehaviorTest(unittest.TestCase):
         }
         board = [{"id": 4348, "state": "done", "ref": "ops#611",
                   "kind": "work", "src": "", "title": "R3"}]
-        out = derive.pending_close_verdicts(facts, board)
+        from rules.close import close_rule
+        out = close_rule(facts, board)["verdicts"]
         verdict = out["by940528-sudo/muse-ops#611"]
         self.assertFalse(verdict["pending_close"])
         self.assertEqual(verdict["open_linked_prs"],

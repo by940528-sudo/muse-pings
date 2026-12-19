@@ -69,6 +69,8 @@ class MakeSnapshotTest(unittest.TestCase):
         self.origin = os.path.join(self.tmp, "origin")
         os.makedirs(os.path.join(self.origin, "clerk"))
         for rel in execsnap.SELFCHECK_FILES:
+            os.makedirs(os.path.dirname(
+                os.path.join(self.origin, rel)), exist_ok=True)
             with open(os.path.join(self.origin, rel), "w") as f:
                 f.write(f"# {rel} v1\n")
         with open(os.path.join(
@@ -141,6 +143,8 @@ class ReexecMixedLoadTest(unittest.TestCase):
         os.makedirs(os.path.join(self.origin, "clerk"))
         # 执行闭包占位件（快照清单要求存在者才拷，缺件不造）
         for rel in execsnap.SELFCHECK_FILES:
+            os.makedirs(os.path.dirname(
+                os.path.join(self.origin, rel)), exist_ok=True)
             with open(os.path.join(self.origin, rel), "w") as f:
                 f.write(f"# {rel}\n")
         shutil.copyfile(os.path.join(ROOT, "execsnap.py"),

@@ -75,7 +75,7 @@ from clerk_actions import (  # noqa: E402,F401
     emit_rest_counts, noop, needs_human, board_view,
     board_view_action, status_block_action, _tag_round_group, rounds_actions,
     plan_round, plan_verdict, plan_ask, plan_blocked,
-    plan_hold, plan_ready, plan_close_cmd, plan_done_human,
+    plan_hold, plan_ready, plan_done_human,
     plan_aging, plan_silence, plan_archive, plan_lease_expired,
     plan_transfer_cleanup, plan_slash_scan, plan_scan, plan_light_sample_scan,
     plan_recap_scan,
@@ -84,8 +84,9 @@ from clerk_actions import (  # noqa: E402,F401
     plan_ops_issue_coverage, plan_origin_check_scan, _escalation_action, plan_comment_escalation, plan_ops_comment_escalation,
     full_scan_succeeded, _prev_full_scan_at, double_write_action,
     pr_decide_parties, plan_merged_verdict_audit,
-    _user_mention_action, plan_user_mention_event, plan_user_mention_scan, plan_close_when, plan_decide_default,
-    plan_handoff, plan_board_done_close, emit, apply_shadow,
+    _user_mention_action, plan_user_mention_event, plan_user_mention_scan, plan_decide_default,
+    plan_handoff, emit, apply_shadow,
+    _close_scan_inputs, _close_scan_actions, _close_command_actions,
 )
 from clerk_routing import (  # noqa: E402,F401
     load_stamps_branch, normalize_event, _plan_inner, plan,

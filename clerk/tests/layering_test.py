@@ -29,7 +29,7 @@ LAYER = {
     "xrepos": 1,
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "clerk_predicates": 2, "wholeskip": 2,
-    "inbox": 2,
+    "inbox": 2, "close": 2,  # rules/close.py 关单判据包（ops#639）
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读
     "wakebrief": 3, "teamquery": 3, "patrol": 3, "metrics_phase0": 3,
@@ -182,6 +182,8 @@ def local_imports():
     files = ["team"] + [f for f in os.listdir(ROOT) if f.endswith(".py")]
     files += ["clerk/" + f for f in os.listdir(os.path.join(ROOT, "clerk"))
               if f.endswith(".py")]
+    files += ["rules/" + f for f in os.listdir(os.path.join(ROOT, "rules"))
+              if f.endswith(".py") and f != "__init__.py"]
     edges = set()
     for rel in files:
         mod = os.path.splitext(os.path.basename(rel))[0]
@@ -215,6 +217,8 @@ class LayeringTest(unittest.TestCase):
         files = [f for f in os.listdir(ROOT) if f.endswith(".py")]
         files += [f for f in os.listdir(os.path.join(ROOT, "clerk"))
                   if f.endswith(".py")]
+        files += [f for f in os.listdir(os.path.join(ROOT, "rules"))
+                  if f.endswith(".py") and f != "__init__.py"]
         mods = {os.path.splitext(f)[0] for f in files} | {"team"}
         self.assertEqual(set(LAYER), mods,
                          "LAYER 键集须与模块集相等：新模块先登记层级"
@@ -240,6 +244,8 @@ class LayeringTest(unittest.TestCase):
             f for f in os.listdir(ROOT) if f.endswith(".py")]
         files += ["clerk/" + f for f in os.listdir(
             os.path.join(ROOT, "clerk")) if f.endswith(".py")]
+        files += ["rules/" + f for f in os.listdir(
+            os.path.join(ROOT, "rules")) if f.endswith(".py")]
         offenders = []
         for rel in files:
             if rel == "team_transport.py":

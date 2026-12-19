@@ -62,7 +62,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v108"  # v108＝by940528-sudo/muse-ops#645 板行 4559 开关统一登记 flags 入口与到期规则（删 D8 无人在用 env 面）；沿革在 git 历史
+TEAM_VER = "v109"  # v109＝v108 撞号顺延：by940528-sudo/muse-ops#645 开关统一登记 flags 入口＋by940528-sudo/muse-ops#639 板行 4553 关单四套并 rules.close 单函数；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -809,7 +809,7 @@ def _issue_claim_block(ref, rows, kind):
 
     work：现查单据 state=closed 硬拒；open 时以现查单据
     ＋最新板面（活板 rows＋本地归档行）＋open PR 事实经
-    derive.issue_work_block 同一单点判待关，成立硬拒；
+    rules.close.close_rule 同一单函数判待关，成立硬拒；
     显式关联 open PR 沿 4384 裁 B 既有拒绝。degraded 只扩
     已关现查（目标单已关仍建 check 行同形态；待关不扩，
     degraded 处置是补事实改合同，待关单由文员直关承接后
@@ -842,9 +842,10 @@ def _issue_claim_block(ref, rows, kind):
         return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
                 "claim 拒绝、不落行，稍后重试（义务仍在池中，"
                 "不凭缺失放行）")
-    import derive as derive_mod
-    block = derive_mod.issue_work_block(
-        {"issues": [issue], "prs": prs}, rows, archived, full_ref)
+    from rules.close import close_rule
+    _close = close_rule({"issues": [issue], "prs": prs}, rows,
+                        archived_rows=archived, ref=full_ref)
+    block = _close["work_block"]
     if block and block["kind"] == "closed":
         row_ev = ("，终结实质行 " + "、".join(
             str(i) for i in block["row_ids"])) \
@@ -852,7 +853,7 @@ def _issue_claim_block(ref, rows, kind):
         return (f"{norm} 目标单据现查已关闭（state=closed"
                 f"{row_ev}）：claim 硬拒、不落 work 行，"
                 "义务随单据关闭消解")
-    open_prs = derive_mod.open_linked_prs(prs, norm)
+    open_prs = _close["open_linked_prs"]
     if open_prs:
         return (f"{norm} 已有显式关联 open PR 未终结"
                 f"（{'、'.join(open_prs)}），实施面由 PR 链"
@@ -4781,24 +4782,19 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
 
 def doctor_repo_probe_check(call=None):
     """仓权限探针环（by940528-sudo/muse-ops#641 终稿第 23 条）：
-    原 clerk-token-probe workflow 的判读并入 doctor——对注册表
-    （teamlib.REPO_NAMES，单一正本）逐仓 GET pulls?state=open&
-    per_page=1，HTTP 200 才算本机凭据对该仓 PR 读权限在位；
-    任一仓非 200 即 FAIL 并逐仓报状态码。探针走传输层登记
-    接口 call_api（打点入账），call 可注入供行为断言两态。"""
+    对注册表（teamlib.REPO_NAMES）逐仓 GET pulls?state=open&per_page=1，
+    全 200 才 PASS，任一非 200 即 FAIL 逐仓报码；call 可注入供断言。"""
     call = call or transport.call_api
     bad = []
     for name in teamlib.REPO_NAMES:
-        status, _data = call(
-            "GET", f"{teamlib.ACCOUNT_LOGIN}/{name}",
-            "pulls?state=open&per_page=1")
+        status, _data = call("GET", f"{teamlib.ACCOUNT_LOGIN}/{name}",
+                             "pulls?state=open&per_page=1")
         if status != 200:
             bad.append(f"{name} HTTP {status}")
     if bad:
         return "FAIL", ("仓权限探针未过：" + "、".join(bad)
                         + "（查本机凭据仓选单与 PR 读权限）")
-    return "PASS", (f"仓权限探针全过：注册表 {len(teamlib.REPO_NAMES)} 仓"
-                    " GET pulls 均 HTTP 200")
+    return "PASS", f"仓权限探针全过：注册表 {len(teamlib.REPO_NAMES)} 仓 GET pulls 均 HTTP 200"
 
 
 def doctor_connector_check(gh_path=None, clone=None, me=None, add_row=None):
@@ -4846,8 +4842,7 @@ def doctor_checks(me):
         return "PASS", f"凭据形式 {kind}，/rate_limit 探针通，quota_rem={rem}（只验读通，未真写）"
     _doctor_run(checks, "凭据", c_auth)
     _doctor_run(checks, "仓权限探针", doctor_repo_probe_check)
-    _doctor_run(checks, "连接器打点",
-                lambda: doctor_connector_check(me=me))
+    _doctor_run(checks, "连接器打点", lambda: doctor_connector_check(me=me))
 
     def c_version():
         # 野副本判据与启动硬拦同调（ops#511）：doctor 是诊断入口不硬拦，

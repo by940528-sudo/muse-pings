@@ -360,7 +360,7 @@ def normalize_ref(ref):
 
 # ---------- 首部锚定「单：」声明（唯一实现，ops#574 板行 4175 裁定） ----------
 # PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
-# 锚定的「单：」声明。derive.pr_linked_issues（待关/B 级提议）、
+# 锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、
 # clerk ghsource.linked_issue_numbers（机械关单同仓口径）、
 # clerk_actions 轮次账落点、bookkeep 首部区判据共用本节，不许各写
 # 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
