@@ -244,8 +244,24 @@ class AccountedTest(unittest.TestCase):
         self.assertTrue(reconcile.bucket_shared("GET issues@muse-ops"))
         for b in ("clerk-pat|GET rate_limit@-",
                   "actions-token|PUT contents/{path}@muse-pings",
-                  "collector|GET rate_limit@-"):
+                  "collector|GET rate_limit@-",
+                  # 白名单：未登记的未知凭据前缀同样 non_shared，
+                  # 不静默混入成员共享池（bai2 首审必改）。
+                  "future-pool|GET x"):
             self.assertFalse(reconcile.bucket_shared(b), b)
+
+    def test_unknown_prefix_disclosed_non_shared(self):
+        # 未知外池标签进 non_shared 并按池名披露，可见而非
+        # 静默污染 accounted/residual。
+        rec = {"source": "x", "interval_start": 0,
+               "interval_end": 3600,
+               "buckets": {"member|GET a": 10,
+                           "future-pool|GET x": 7}}
+        out = reconcile.accounted([rec], 0, 3600)
+        self.assertAlmostEqual(out["accounted"], 10)
+        self.assertAlmostEqual(out["non_shared"], 7)
+        self.assertEqual(out["non_shared_by_bucket"],
+                         {"future-pool": 7.0})
 
     def test_non_shared_sources_and_stamp_mixed_bucket(self):
         # worldbuild/clerk 无桶 total 整份 clerk-pat、collector

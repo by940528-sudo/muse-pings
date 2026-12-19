@@ -29,7 +29,10 @@ import reconcile 实算，不再另写一套。
    clerk-pat 自成一池（worldbuild/clerk 计数归此桶）、
    actions-token、collector 自身轮询桶均单列 non_shared，
    不进 accounted/residual，构成按桶前缀在
-   non_shared_by_bucket 披露。无桶构成、只有 total 的记录
+   non_shared_by_bucket 披露。判读为白名单：除 member 桶
+   与无凭据前缀旧式桶键外，任何带凭据前缀的桶（含未登记
+   的未知标签）一律 non_shared 并按池名披露，未知外池
+   由此可见、不静默混入成员池。无桶构成、只有 total 的记录
    按 source 判：worldbuild/clerk/collector 整份 non_shared。
    采集器分桶判读一律 import 本模块 bucket_shared，不再
    自写一套；账本镜像落账须保留桶键凭据前缀（clerk-pat|
@@ -48,21 +51,25 @@ import reconcile 实算，不再另写一套。
 import statistics
 
 GAP_MAX_SEC = 900  # 采样间隔超 15 分钟的窗不可观测，不计入连续窗
-# 不占成员共享池的凭据桶前缀（ops#677）：clerk-pat 自成一池，
-# 与 actions-token、collector 自身桶同列 non_shared。
-NON_SHARED_PREFIXES = ("actions-token|", "clerk-pat|", "collector|")
-NON_SHARED_PREFIX = NON_SHARED_PREFIXES[0]  # 旧名兼容，勿再单独判读
+# 占成员共享池的凭据桶前缀白名单（ops#677）：只有 member
+# 桶占共享池；clerk-pat（自成一池）、actions-token、
+# collector 及任何未登记的未知凭据前缀一律 non_shared。
+SHARED_PREFIXES = ("member|",)
+NON_SHARED_PREFIX = "actions-token|"  # 旧名兼容，勿再单独判读
 # 无桶构成时整份属外池的来源（worldbuild/clerk 计数归
 # clerk-pat 桶，collector 归其自身桶）。
 NON_SHARED_SOURCES = frozenset({"worldbuild", "clerk", "collector"})
 
 
 def bucket_shared(bucket):
-    """桶键是否占成员共享池：仅 member 桶（及无凭据前缀的
-    旧式桶键，成员戳默认身份）为共享；clerk-pat/actions-
-    token/collector 桶为 non_shared。采集器与消费端共用
-    此单点判读（ops#677）。"""
-    return not str(bucket).startswith(NON_SHARED_PREFIXES)
+    """桶键是否占成员共享池（白名单）：仅 member 桶（及无
+    凭据前缀的旧式桶键，成员戳默认身份）为共享；其余带
+    凭据前缀者——clerk-pat/actions-token/collector 及未
+    登记的未知标签——一律 non_shared，由调用方按池名在
+    non_shared_by_bucket 披露。采集器与消费端共用此单点
+    判读（ops#677）。"""
+    key = str(bucket)
+    return "|" not in key or key.startswith(SHARED_PREFIXES)
 
 
 def _bucket_pool(bucket):
