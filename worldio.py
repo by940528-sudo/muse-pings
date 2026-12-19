@@ -144,12 +144,6 @@ def _iso(epoch):
         "%Y-%m-%dT%H:%M:%SZ")
 
 
-def _author_prefix(text):
-    """标题/评论首 [baiX] 署名前缀 -> 作者代号；认不出返回 None。
-    身份识别正本 facts（muse-ops#500 裁定四），此处只转调。"""
-    return facts.author_prefix(text)
-
-
 def _author(item):
     """作者代号：标题首署名 -> 正文 Agent 行 -> 未知空值。
     禁止回退共享 login（muse-ops#500 裁定四：login 分不出
@@ -1056,99 +1050,6 @@ def write_world_dir(directory):
                     os.unlink(tmp)
                 raise
     return writer
-
-
-def publish_world_branch(repo_root, snapshot, branch="world",
-                         push=True, runner=None):
-    """把快照提交到 world 孤儿分支（设计 §3.3），哈希去重：
-    分支上现有 world.json 的 content_hash 与本份相同则不提交。
-    以 origin/<branch>（无则本地同名分支，再无则孤儿首提交）为
-    父提交，保留分支上其它文件（inbox/ 等由后续子单维护）；
-    推送失败不强推，返回 degraded 说明。
-    返回 {published, content_hash, commit, degraded}。"""
-    run = runner or _git_runner(repo_root)
-    degraded = []
-    h = snapshot.get("content_hash") or content_hash(snapshot)
-    if push:
-        run(facts.fetch_args(branch))  # 显式 refspec 防冻结；分支不存在时失败无妨
-    parent = ""
-    for ref in (f"origin/{branch}", f"refs/heads/{branch}"):
-        rc, out = run(["rev-parse", "--verify", "-q", ref])
-        if rc == 0 and out.strip():
-            parent = out.strip().decode()
-            break
-    if parent:
-        rc, out = run(["show", f"{parent}:world.json"])
-        if rc == 0:
-            try:
-                old_hash = json.loads(out.decode()).get("content_hash")
-            except (ValueError, UnicodeDecodeError):
-                old_hash = None
-            if old_hash == h:
-                return {"published": False, "content_hash": h,
-                        "commit": parent, "degraded": degraded,
-                        "reason": "world 分支内容哈希未变，去重跳过"}
-    rc, out = run(["hash-object", "-w", "--stdin"],
-                  input_bytes=snapshot_text(snapshot).encode())
-    if rc != 0:
-        return {"published": False, "content_hash": h, "commit": "",
-                "degraded": degraded + [f"hash-object 失败（rc={rc}）"]}
-    blob = out.strip().decode()
-    fd, index = tempfile.mkstemp(prefix="worldio-index-")
-    os.close(fd)
-    os.unlink(index)
-    env = {"GIT_INDEX_FILE": index}
-    try:
-        if parent:
-            rc, _ = run(["read-tree", parent], env_extra=env)
-        else:
-            rc, _ = run(["read-tree", "--empty"], env_extra=env)
-        if rc != 0:
-            return {"published": False, "content_hash": h, "commit": "",
-                    "degraded": degraded + [f"read-tree 失败（rc={rc}）"]}
-        rc, _ = run(["update-index", "--add", "--cacheinfo",
-                     f"100644,{blob},world.json"], env_extra=env)
-        if rc != 0:
-            return {"published": False, "content_hash": h, "commit": "",
-                    "degraded": degraded
-                    + [f"update-index 失败（rc={rc}）"]}
-        rc, out = run(["write-tree"], env_extra=env)
-        if rc != 0:
-            return {"published": False, "content_hash": h, "commit": "",
-                    "degraded": degraded + [f"write-tree 失败（rc={rc}）"]}
-        tree = out.strip().decode()
-    finally:
-        if os.path.exists(index):
-            os.unlink(index)
-    args = ["commit-tree", tree, "-m",
-            f"world snapshot {h[:12]}"]
-    if parent:
-        args += ["-p", parent]
-    # 提交身份：环境已有则用环境（Actions/成员机 git 配置），
-    # 缺失时给机器身份兜底，不因无 git config 发布失败。
-    ident = {"GIT_AUTHOR_NAME": os.environ.get("GIT_AUTHOR_NAME") or "worldio",
-             "GIT_AUTHOR_EMAIL": os.environ.get("GIT_AUTHOR_EMAIL") or "worldio@localhost",
-             "GIT_COMMITTER_NAME": os.environ.get("GIT_COMMITTER_NAME") or "worldio",
-             "GIT_COMMITTER_EMAIL": os.environ.get("GIT_COMMITTER_EMAIL") or "worldio@localhost"}
-    rc, out = run(args, env_extra=ident)
-    if rc != 0:
-        return {"published": False, "content_hash": h, "commit": "",
-                "degraded": degraded + [f"commit-tree 失败（rc={rc}）"]}
-    commit = out.strip().decode()
-    rc, _ = run(["update-ref", f"refs/heads/{branch}", commit])
-    if rc != 0:
-        return {"published": False, "content_hash": h, "commit": commit,
-                "degraded": degraded + [f"update-ref 失败（rc={rc}）"]}
-    if push:
-        rc, _ = run(["push", "-q", "origin", branch])
-        if rc != 0:
-            return {"published": False, "content_hash": h,
-                    "commit": commit,
-                    "degraded": degraded
-                    + [f"push origin {branch} 失败（rc={rc}），"
-                       f"本地提交 {commit[:12]} 未推送、不强推"]}
-    return {"published": True, "content_hash": h, "commit": commit,
-            "degraded": degraded, "reason": "内容已变"}
 
 
 # ---------------------------------------------------------------- CLI

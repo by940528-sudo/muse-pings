@@ -55,6 +55,34 @@ class FlagsCheckTest(unittest.TestCase):
                              today=datetime.date(2026, 12, 20))
         self.assertTrue(any("NEW_FLAG" in e for e in errors), errors)
 
+    def test_unregistered_read_spellings_red(self):
+        # 审查 pings#257 必改 1：常见直读拼法不得绕过登记
+        spellings = [
+            "import os\nv = os.getenv('NEW_FLAG')\n",
+            "from os import getenv\nv = getenv('NEW_FLAG')\n",
+            "from os import environ\nv = environ.get('NEW_FLAG')\n",
+            "from os import environ\n"
+            "v = environ.setdefault('NEW_FLAG', 'x')\n",
+            "from os import environ\nv = environ['NEW_FLAG']\n",
+            "import os\nv = os.environ.pop('NEW_FLAG', None)\n",
+            "from os import environ\n"
+            "v = environ.pop('NEW_FLAG', None)\n",
+        ]
+        for src in spellings:
+            root = self._root({"x.py": src})
+            errors = flags.check(root=root, registry=REG,
+                                 today=datetime.date(2026, 12, 20))
+            self.assertTrue(any("NEW_FLAG" in e for e in errors),
+                            (src, errors))
+
+    def test_exempt_spellings_pass(self):
+        root = self._root({"x.py": "import os\n"
+                                   "os.environ.pop('TEAM_AUTH', None)\n"
+                                   "v = os.getenv('GH_TOKEN')\n"})
+        self.assertEqual(flags.check(
+            root=root, registry=REG,
+            today=datetime.date(2026, 12, 20)), [])
+
     def test_registered_flags_get_passes(self):
         root = self._root({"x.py": "import flags\n"
                                    "v = flags.get('DEMO_FLAG')\n"})
@@ -91,6 +119,12 @@ class FlagsCheckTest(unittest.TestCase):
         self.assertEqual(flags.get("CLERK_MODE", {}), "dry-run")
         self.assertEqual(
             flags.get("CLERK_MODE", {"CLERK_MODE": "live"}), "live")
+        # 空字符串视为未设置，回登记默认值（必改 2）；
+        # 默认值为空的开关置空仍为空，不受影响
+        self.assertEqual(
+            flags.get("CLERK_MODE", {"CLERK_MODE": ""}), "dry-run")
+        self.assertEqual(
+            flags.get("TEAM_CLONE", {"TEAM_CLONE": ""}), "")
         with self.assertRaises(KeyError):
             flags.get("UNREGISTERED_FLAG_X", {})
 

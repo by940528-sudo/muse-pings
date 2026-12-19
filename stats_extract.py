@@ -30,8 +30,6 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import flags  # noqa: E402 开关统一登记入口（ops#645）
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import boardhist  # noqa: E402
 import teamlib  # noqa: E402
 

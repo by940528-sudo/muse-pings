@@ -867,22 +867,6 @@ def _open_pr_facts():
     return prs, None
 
 
-def _work_linked_open_prs(ref):
-    """work claim 现查：显式关联 ref 的未终结 PR 短 ref 列表。
-
-    板行 4384 裁 B（by940528-sudo/muse-ops#609）第 4 条：
-    claim 与派生同判据——快照滞后时 team claim <工单 ref>
-    现查若见显式关联 open PR，拒绝落 work 行。判读走
-    derive.open_linked_prs 单点（只认 pr_linked_issues
-    显式声明），事实面 _open_pr_facts。返回 (列表, err)。"""
-    norm = teamlib.normalize_ref(ref or "")
-    prs, err = _open_pr_facts()
-    if err:
-        return None, err
-    import derive as derive_mod
-    return derive_mod.open_linked_prs(prs, norm), None
-
-
 def _issue_fresh_fact(ref):
     """目标单据现查事实（板行 4456）：transport 只读 REST
     读 issues/<号>，返回 (issue_fact, err)；issue_fact 形态

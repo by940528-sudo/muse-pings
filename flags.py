@@ -162,13 +162,15 @@ MAX_EXPIRY_DAYS = 14
 
 def get(name, environ=None):
     """统一开关读取：未登记名响亮 KeyError（fail-fast），
-    未设置返回登记默认值。"""
+    未设置或置空返回登记默认值。"""
     if name not in REGISTRY:
         raise KeyError(f"开关未登记 flags.REGISTRY：{name!r}；"
                        "新开关先登记（默认值/负责规则/引入/"
                        "到期）再读取")
     env = os.environ if environ is None else environ
-    return env.get(name, REGISTRY[name][1])
+    # 空字符串视为未设置（旧 os.environ.get(X) or 默认口径）：
+    # env 置空回登记默认值，默认值为空的开关不受影响。
+    return env.get(name) or REGISTRY[name][1]
 
 
 def _scan_files(root):
@@ -187,28 +189,44 @@ def _read_sites(path):
     with open(path, encoding="utf-8", errors="replace") as f:
         tree = ast.parse(f.read(), filename=path)
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
+        if not isinstance(node, ast.Call) or not node.args:
             continue
         func = node.func
-        if not isinstance(func, ast.Attribute):
-            continue
-        is_environ = (func.attr in ("get", "setdefault")
-                      and isinstance(func.value, ast.Attribute)
-                      and func.value.attr == "environ")
-        is_flags = (func.attr == "get"
-                    and isinstance(func.value, ast.Name)
-                    and func.value.id == "flags")
-        if not (is_environ or is_flags) or not node.args:
+        # env 直读常见拼法全覆盖（审查 pings#257 必改 1）：
+        # os.environ.get/setdefault/pop、裸 environ 同三法
+        # （from os import environ）、os.getenv 与裸 getenv
+        # （from os import getenv）。别名赋值（env=os.environ
+        # 后 env.get）不在扫描面内，靠审查兜底。
+        is_environ = False
+        is_flags = False
+        if isinstance(func, ast.Name) and func.id == "getenv":
+            is_environ = True
+        elif isinstance(func, ast.Attribute):
+            if func.attr == "getenv" and isinstance(
+                    func.value, ast.Name) and func.value.id == "os":
+                is_environ = True
+            elif func.attr in ("get", "setdefault", "pop") and (
+                    (isinstance(func.value, ast.Attribute)
+                     and func.value.attr == "environ")
+                    or (isinstance(func.value, ast.Name)
+                        and func.value.id == "environ")):
+                is_environ = True
+            elif func.attr == "get" and isinstance(
+                    func.value, ast.Name) and func.value.id == "flags":
+                is_flags = True
+        if not (is_environ or is_flags):
             continue
         arg = node.args[0]
         name = arg.value if isinstance(arg, ast.Constant) \
             and isinstance(arg.value, str) else None
         yield ("flags" if is_flags else "environ"), name, node.lineno
-    # os.environ["X"] 下标直读
+    # os.environ["X"]／裸 environ["X"] 下标直读
     for node in ast.walk(tree):
         if isinstance(node, ast.Subscript) \
-                and isinstance(node.value, ast.Attribute) \
-                and node.value.attr == "environ" \
+                and ((isinstance(node.value, ast.Attribute)
+                      and node.value.attr == "environ")
+                     or (isinstance(node.value, ast.Name)
+                         and node.value.id == "environ")) \
                 and isinstance(node.ctx, ast.Load):
             sl = node.slice
             name = sl.value if isinstance(sl, ast.Constant) \
