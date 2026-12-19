@@ -435,8 +435,7 @@ def verdict_chain(pr, merger=None):
     pusher = pr.get("head_pusher") or ""
     missing = []
     if pr.get("machine_line_valid") is False:
-        missing.append(
-            "PR 正文缺有效机读行（审查者缺失或与执行人相同），"
+        missing.append( "PR 正文缺有效机读行（审查者缺失或与执行人相同），"
             "verdict 链无法派生：合入前先按模板补首行机读行"
             "『Agent: baiN／审查者：pool／代次：板行 N gen=G』（模板首部形态，审查者亦可写指定代号），"
             "再由审查者发 /verdict approve 绑当前头，"
@@ -454,15 +453,16 @@ def verdict_chain(pr, merger=None):
     for i, v in enumerate(verdicts):
         if v.get("value") == "changes":
             last_changes = i
-    approvers = []
+    approvers, unknown_approves = [], 0
     for v in verdicts[(last_changes + 1) if last_changes is not None
                       else 0:]:
         if v.get("value") not in ("approve", "approve-final"):
             continue
         by = v.get("by") or ""
-        if not by or by in (author, pusher) or by in approvers:
-            continue
-        approvers.append(by)
+        if not by:
+            unknown_approves += 1  # 身份真未知：文案单列，不冒充缺 approve（板行 4682）
+        elif by not in (author, pusher) and by not in approvers:
+            approvers.append(by)
     if verdicts and verdicts[-1].get("value") == "changes":
         missing.append(
             f"当前头最新 verdict=changes by "
@@ -471,10 +471,17 @@ def verdict_chain(pr, merger=None):
     if len(approvers) < need and not any(
             m.startswith(("verdict 事实", "PR 当前头"))
             or m == big_reason for m in missing):
-        missing.append(
-            f"缺第{len(approvers) + 1}审 approve"
-            f"（{'大件须双人' if big else '一般件须一审'}，当前头"
-            f"适格 approver：{'、'.join(approvers) or '无'}）")
+        if unknown_approves:
+            missing.append(
+                f"当前头有 {unknown_approves} 条 approve 但审查者"
+                "身份未知（无署名/Agent 行/板行号反查落空，不计数；"
+                "身份未知不等于缺 approve），当前头适格 approver："
+                f"{'、'.join(approvers) or '无'}")
+        else:
+            missing.append(
+                f"缺第{len(approvers) + 1}审 approve"
+                f"（{'大件须双人' if big else '一般件须一审'}，当前头"
+                f"适格 approver：{'、'.join(approvers) or '无'}）")
     if merger:
         if merger in (author, pusher):
             missing.append(f"合入者 {merger} 是作者/推头者，不得合入")
@@ -489,6 +496,7 @@ def verdict_chain(pr, merger=None):
     return {"ok": not missing, "big": big, "big_reason": big_reason,
             "approvers": approvers, "need": need, "missing": missing,
             "author": author, "head_pusher": pusher,
+            "unknown_approves": unknown_approves,
             "machine_line_valid": pr.get("machine_line_valid")}
 
 
@@ -1236,8 +1244,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # 转池不夺作者收件箱（3D）：作者恒为 assignee（义务在
             # 作者收件箱按紧急度呈现），转池后 pool 另开认领面供
             # 他人接手，作者在池面 excluded 防重复认领语义。
-            claimed_c = next(
-                (r for r in rows
+            claimed_c = next( (r for r in rows
                  if r.get("state") not in ("done", "archived")
                  and teamlib.normalize_ref(r.get("ref") or "")
                  == teamlib.normalize_ref(ref)
@@ -1301,8 +1308,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # approve 不进适格 approvers，落下方普通 review 池。
             chain = verdict_chain(pr)
             approvers = chain["approvers"]
-            second_rows = [
-                r for r in rows
+            second_rows = [ r for r in rows
                 if r.get("state") not in ("done", "archived")
                 and teamlib.normalize_ref(r.get("ref") or "")
                 == teamlib.normalize_ref(ref)
@@ -1570,8 +1576,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # 时实施面由 PR 链（review/rework/conflict）承接，
             # 不派 work，缺环进 notes（与 close 分支同形态、
             # 同 rules.close 单点判据）；PR 合入/关闭后
-            # 下轮重判，剩余实施面照常派生。仅提及未显式
-            # 关联不挡（显式关联口径）。
+            # 下轮重判，剩余实施面照常派生。仅提及未显式 关联不挡（显式关联口径）。
             open_prs = close["open_linked_by_ref"].get(ref) or []
             verdict = pending_close.get(ref) or {}
             if open_prs:
@@ -1681,8 +1686,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
         author_i = c_i.get("author") or ""
         member_author = author_i if re.fullmatch(r"bai\d+", author_i) \
             and author_i != "bai0" else ""
-        ev = "；".join(
-            f"touches 与 {ref_j} 重叠（"
+        ev = "；".join( f"touches 与 {ref_j} 重叠（"
             + "、".join(f"{a}∩{b}" for a, b in pair[:3]) + "）"
             for ref_j, pair in hits)
         obs.append(_ob(
@@ -1883,8 +1887,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
     # 板行 blocked_by、合同 needs 未满足谓词（目标单有成员板行
     # 覆盖时归该行）。池阻塞行不派 unblock（池 work 义务覆盖，
     # 无人是「卡别人」的行主）。等待者全 hold 时义务挂起
-    # （预期等待不催办）；阻塞行自身被卡时证据注明
-    # 链根方向，行主先看自己被谁卡。
+    # （预期等待不催办）；阻塞行自身被卡时证据注明 链根方向，行主先看自己被谁卡。
     waiters = {}  # blocker_id -> [{label, created, active}]
     def _waiter_active(row):
         return not _row_meta(row).get("hold")
@@ -2106,8 +2109,7 @@ def _dependency_graph(fx, board, contracts, now):
                 "from": f"#{r.get('id')}", "to": f"#{b}",
                 "kind": "blocked_by", "pred": "",
                 "satisfied": teamlib.blocked_resolved([b], by_id)})
-    summary = {
-        "edges": len(edges),
+    summary = { "edges": len(edges),
         "satisfied": sum(1 for e in edges if e["satisfied"] is True),
         "unsatisfied": sum(1 for e in edges if e["satisfied"] is False),
         "unknown": sum(1 for e in edges if e["satisfied"] is None),
@@ -2200,8 +2202,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             continue
         if ob["kind"] == "close":
             # A 级：义务去抖满（APPEAR_STREAK，照旧不删）即出
-            # 关单动作带逐项回执，无稳定期观察（ops#526 板行
-            # 3780）。
+            # 关单动作带逐项回执，无稳定期观察（ops#526 板行 3780）。
             ref = ob["target"]["ref"]
             receipt = (close["contract_close"].get(ref)
                        or {}).get("receipt")
@@ -2252,8 +2253,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             # 与文员直关共用 close_rule verdicts 单点，面板读
             # 本字段标「待关」不再自算。archived_rows 为快照
             # board_archived 子集（open 单名下归档行）；调用方
-            # 未注入时本表只含活板面判读，不得据缺席反推
-            # 「非待关」以外的结论。
+            # 未注入时本表只含活板面判读，不得据缺席反推 「非待关」以外的结论。
             "pending_close": close["verdicts"],
             "dependency_graph": graph,
             "metrics": metrics,
