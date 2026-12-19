@@ -4,19 +4,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 4553,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1797660282,
    "meta": "idem=3529d0cc2ea30200;origin=ops%23639",
    "next": "",
-   "owner": "pool",
+   "owner": "bai9",
    "ref": "ops#639",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[工具重构二轮] 关单四套实现并为 rules 单函数（终稿第15条）",
-   "updated": 1797656533,
+   "updated": 1797656682,
    "wo": ""
   },
   {
@@ -595,7 +595,7 @@
    "wo": ""
   }
  ],
- "content_hash": "02dae31653fa447d079047a370f527e24bf57ecfb4c5b0fdf0c237c8f3a2c50f",
+ "content_hash": "ee3fa2a66e348651339bc7511fa14c116099ad4c6b955d216377b90caa3bc818",
  "degraded": [
   "by940528-sudo/muse-pings#248 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#250 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -32521,7 +32521,7 @@
     "rework_done": [],
     "state": "open",
     "title": "[bai7] PR 防膨胀明门：禁新增兜底分支＋净行数登记 (ops#642)",
-    "updated_at": "2026-12-19T04:51:49Z",
+    "updated_at": "2026-12-19T05:04:36Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/248",
     "verdicts": []
    },
@@ -39341,12 +39341,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797656660,
+  "as_of": 1797656688,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797656660,
- "generated_at_iso": "2026-12-19T05:04:20Z",
+ "generated_at": 1797656688,
+ "generated_at_iso": "2026-12-19T05:04:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1797655007,
@@ -39566,7 +39566,7 @@
    "issues": 0,
    "prs": 4
   },
-  "elapsed_ms": 2960,
+  "elapsed_ms": 2913,
   "errors": 0,
   "total": 33
  },
@@ -39591,11 +39591,11 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 4
   },
   "graphql_total": 0,
-  "interval_end": 1797656663.722617,
-  "interval_start": 1797656661.0757518,
-  "last_remaining": 4216,
+  "interval_end": 1797656691.6367264,
+  "interval_start": 1797656689.0580218,
+  "last_remaining": 4193,
   "last_reset": 1797656754,
-  "last_used": 784,
+  "last_used": 807,
   "total": 33
  },
  "shadow": {
@@ -39797,7 +39797,7 @@
    "nodes": [
     {
      "ref": "#4553",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -39933,7 +39933,7 @@
    "by_kind": {
     "review": 3,
     "rework": 1,
-    "unblock": 3,
+    "unblock": 4,
     "work": 21
    },
    "graph_edges": 27,
@@ -39948,10 +39948,10 @@
     "bai2": 1,
     "bai4": 1,
     "bai8": 2,
-    "bai9": 2
+    "bai9": 4
    },
-   "obligations": 28,
-   "pool": 2,
+   "obligations": 29,
+   "pool": 1,
    "proposals": {},
    "suspended": 14
   },
@@ -40000,7 +40000,7 @@
   "stale_lease_shadow_since": 1797153559,
   "version": 1
  },
- "shadow_hash": "ff52cfdcecce5a13ea1c53c8afb74a47616a535b6abc193773aa701530b5f051",
+ "shadow_hash": "693725ca020bf399b05c1d643c5a686044b74d7ac783c202d28e8f42547c694e",
  "shadow_state": {
   "0d26484aad26": {
    "absent": 0,
@@ -40026,7 +40026,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "15ec8b00c627": {
    "absent": 0,
@@ -40052,23 +40052,23 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
-  "2e02d38534e4": {
+  "20f1629f353e": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797656533.0,
+    "assignee": "bai9",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797655466.0,
     "cycle": "",
-    "evidence": "[工具重构二轮] 关单四套实现并为 rules 单函数（终稿第15条）",
+    "evidence": "卡住 1 件：板行 4567；最老已等 20 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "2e02d38534e4",
-    "kind": "work",
+    "id": "20f1629f353e",
+    "kind": "unblock",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -40078,7 +40078,33 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 1
+  },
+  "2e02d38534e4": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1797656682.0,
+    "cycle": "",
+    "evidence": "[工具重构二轮] 关单四套实现并为 rules 单函数（终稿第15条）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "2e02d38534e4",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "4553",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 16
   },
   "3106a21e1491": {
    "absent": 0,
@@ -40087,7 +40113,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655466.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 4567、板行 4573；最老已等 19 分钟",
+    "evidence": "卡住 2 件：板行 4567、板行 4573；最老已等 20 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40104,7 +40130,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "39ac5a83f9c0": {
    "absent": 0,
@@ -40130,7 +40156,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "41965959b5fb": {
    "absent": 0,
@@ -40156,7 +40182,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "59be799e26b2": {
    "absent": 0,
@@ -40185,7 +40211,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "5a13a6c9ecba": {
    "absent": 0,
@@ -40211,7 +40237,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "65fa54f7bcf3": {
    "absent": 0,
@@ -40237,7 +40263,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "767290f392f7": {
    "absent": 0,
@@ -40263,7 +40289,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "8ea5fcbd3ee8": {
    "absent": 0,
@@ -40272,7 +40298,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655419.0,
     "cycle": "",
-    "evidence": "卡住 5 件：板行 4562、板行 4563、板行 4567、板行 4570、板行 4575；最老已等 20 分钟",
+    "evidence": "卡住 5 件：板行 4562、板行 4563、板行 4567、板行 4570、板行 4575；最老已等 21 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40289,7 +40315,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "9477408e37cd": {
    "absent": 0,
@@ -40315,7 +40341,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "96fd0365390f": {
    "absent": 0,
@@ -40341,7 +40367,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "9c740d63593c": {
    "absent": 0,
@@ -40367,7 +40393,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "aa037d87a811": {
    "absent": 0,
@@ -40393,7 +40419,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "aa89f4c7462f": {
    "absent": 0,
@@ -40419,7 +40445,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "b02168b4d3a4": {
    "absent": 0,
@@ -40445,7 +40471,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "bfa4e33cc942": {
    "absent": 0,
@@ -40474,7 +40500,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "c452f899fe72": {
    "absent": 0,
@@ -40500,7 +40526,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "ce1d9ff461d1": {
    "absent": 0,
@@ -40526,7 +40552,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "da7a0431a7fa": {
    "absent": 0,
@@ -40552,7 +40578,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "dcfc1cffdeed": {
    "absent": 0,
@@ -40578,7 +40604,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "e9a1775cb489": {
    "absent": 0,
@@ -40604,7 +40630,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "ea6406ccd87c": {
    "absent": 0,
@@ -40630,7 +40656,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "ee1ee1be24c5": {
    "absent": 0,
@@ -40659,7 +40685,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "ef7487f96692": {
    "absent": 0,
@@ -40685,7 +40711,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "f67f498a980b": {
    "absent": 0,
@@ -40711,7 +40737,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "fd8dca7176e9": {
    "absent": 0,
@@ -40720,7 +40746,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655476.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4568；最老已等 19 分钟",
+    "evidence": "卡住 1 件：板行 4568；最老已等 20 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -40737,10 +40763,10 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   }
  },
- "snapshot_id": "world@1797656660#02dae31653fa",
+ "snapshot_id": "world@1797656688#ee3fa2a66e34",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -40748,7 +40774,7 @@
   "by940528-sudo/muse-exp": "2026-12-18T19:39:06Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-19T05:00:42Z",
-  "by940528-sudo/muse-pings": "2026-12-19T04:51:49Z",
+  "by940528-sudo/muse-pings": "2026-12-19T05:02:41Z",
   "by940528-sudo/muse-trpg": "2026-12-18T15:36:21Z"
  }
 }
