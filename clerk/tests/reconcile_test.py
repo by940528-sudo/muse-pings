@@ -41,7 +41,9 @@ class ExternalImportTest(unittest.TestCase):
             os.path.join("tools", "reconcile.py"))
         for name in ("pool_total", "accounted", "snapshot_record",
                      "snapshot_increment", "stamp_record",
-                     "reconcile_window", "bucket_shared"):
+                     "reconcile_window", "bucket_shared",
+                     "window_boundaries", "reconcile_series",
+                     "sum_windows"):
             self.assertTrue(callable(getattr(reconcile, name)), name)
 
 
@@ -331,6 +333,171 @@ class WindowTest(unittest.TestCase):
         self.assertAlmostEqual(out["residual"], 180)
         self.assertAlmostEqual(out["residual_ratio"], 0.05)
         self.assertTrue(out["valid"])
+
+
+class SeriesTest(unittest.TestCase):
+    """ops#684 时间切分单点化：逐窗系列、账本行归窗、恒等式、
+    边界用例与 2026-12-19 晚两个截图场景回归夹具。"""
+
+    def reset_samples(self):
+        # 速率 1/秒，重置在 (3300,3600] 段：3600 首个重置后读数。
+        return [(t, t if t < 3600 else t - 3600)
+                for t in range(0, 7201, 300)]
+
+    def test_cross_reset_ledger_row_prorated_not_dumped(self):
+        # 账本行 ts=同步时刻（重置后），调用区间跨重置点：
+        # 按区间重叠分摊两窗，不整行砸进 ts 所在窗。
+        rec = {"source": "bai1", "prev_ts": 0, "ts": 7200,
+               "buckets": {"member|GET issues@muse-ops": 7200}}
+        out = reconcile.reconcile_series(
+            self.reset_samples(), [rec], 0, 7200)
+        self.assertEqual(out["boundaries"], [0, 3600, 7200])
+        a, b = out["windows"]
+        self.assertAlmostEqual(a["accounted"], 3600)
+        self.assertAlmostEqual(b["accounted"], 3600)
+        self.assertAlmostEqual(a["by_member"]["bai1"], 3600)
+        self.assertAlmostEqual(
+            a["by_category"]["GET issues@muse-ops"], 3600)
+
+    def test_boundary_rows_head_and_tail_counted_once(self):
+        # 窗头/窗尾各一行：恰在边界结束归前窗、恰在边界开始
+        # 归后窗、全程末端点归末窗；逐窗和恒等于行总量。
+        recs = [
+            {"source": "bai1", "interval_start": 3300,
+             "interval_end": 3600, "total": 300},
+            {"source": "bai2", "interval_start": 3600,
+             "interval_end": 3900, "total": 300},
+            {"source": "bai3", "interval_start": 7200,
+             "interval_end": 7200, "total": 7},
+        ]
+        out = reconcile.reconcile_series(
+            self.reset_samples(), recs, 0, 7200)
+        a, b = out["windows"]
+        self.assertAlmostEqual(a["accounted"], 300)
+        self.assertAlmostEqual(b["accounted"], 307)
+        self.assertAlmostEqual(out["totals"]["accounted"], 607)
+
+    def test_identity_and_window_sum_equals_total(self):
+        recs = [
+            {"source": "bai1", "prev_ts": 0, "ts": 5400,
+             "buckets": {"member|GET a": 4000,
+                         "clerk-pat|GET b": 100}},
+            {"source": "bai2", "interval_start": 1800,
+             "interval_end": 7200, "total": 2000},
+        ]
+        out = reconcile.reconcile_series(
+            self.reset_samples(), recs, 0, 7200)
+        for w in out["windows"]:
+            self.assertAlmostEqual(
+                w["pool_total"] - w["accounted"] - w["residual"], 0)
+            # 合成一致数据下 accounted 不得超过同窗 pool_total
+            self.assertLessEqual(w["accounted"],
+                                 w["pool_total"] + 1e-9)
+        for k in ("pool_total", "accounted", "residual",
+                  "non_shared"):
+            self.assertAlmostEqual(
+                sum(w[k] for w in out["windows"]),
+                out["totals"][k])
+        # 范围=整窗并集：只取第二窗时两侧同界、覆盖如实披露
+        agg = reconcile.sum_windows(out["windows"], 3600, 7200)
+        self.assertEqual(agg["covered"], [3600, 7200])
+        self.assertAlmostEqual(agg["accounted"],
+                               out["windows"][1]["accounted"])
+        self.assertAlmostEqual(
+            agg["pool_total"] - agg["accounted"] - agg["residual"], 0)
+
+    def test_phantom_reset_not_a_boundary(self):
+        # 未同步交错的陈旧低点（下一读数爬回）不是重置：
+        # 不切窗、resets 不虚增（旧口径 resets_in_window=23 形态）。
+        samples = [(0, 0), (300, 300), (600, 100), (900, 900),
+                   (1200, 1200)]
+        self.assertEqual(
+            reconcile.window_boundaries(samples, 0, 1200), [0, 1200])
+        out = reconcile.pool_total(samples, 0, 1200)
+        self.assertEqual(out["resets"], 0)
+        self.assertAlmostEqual(out["pool_total"], 1200)
+
+    def test_screenshot_regression_1h_and_6h(self):
+        # 2026-12-19 晚截图形态：账本行同步在范围内、调用区间
+        # 大半在范围外，旧口径整行按 ts 归窗得未归因大额负数
+        # （1 小时 99-1133=-1034；6 小时 14015-16372=-2357）。
+        # 逐窗系列按区间分摊后 accounted 不超过同界 pool_total，
+        # 未归因不再为负（不靠展示层钳制）。
+        samples1 = [(t, 99 * t / 3600) for t in range(0, 3601, 300)]
+        rec1 = {"source": "bai1", "prev_ts": -39600, "ts": 3600,
+                "total": 1133}
+        self.assertEqual(99 - 1133, -1034)  # 旧口径复现
+        out1 = reconcile.reconcile_series(samples1, [rec1], 0, 3600)
+        self.assertAlmostEqual(out1["totals"]["pool_total"], 99)
+        self.assertLessEqual(out1["totals"]["accounted"], 99)
+        self.assertGreaterEqual(out1["totals"]["residual"], 0)
+
+        rate = 14015 / 21600
+        samples6 = [(t, rate * t if t < 10800
+                     else rate * (t - 10800))
+                    for t in range(0, 21601, 900)]
+        rec6 = {"source": "bai1", "prev_ts": -21600, "ts": 21600,
+                "total": 16372}
+        self.assertEqual(14015 - 16372, -2357)  # 旧口径复现
+        out6 = reconcile.reconcile_series(samples6, [rec6], 0, 21600)
+        self.assertAlmostEqual(
+            out6["totals"]["pool_total"], 14015, places=4)
+        self.assertLessEqual(out6["totals"]["accounted"], 14015)
+        self.assertGreaterEqual(out6["totals"]["residual"], 0)
+        for w in out6["windows"]:
+            self.assertLessEqual(w["accounted"],
+                                 w["pool_total"] + 1e-6)
+
+
+    def test_critic_regressions(self):
+        # reset_epoch 段外值不得推迟边界、不得吞第二重置
+        samples = [(0, 3000), (300, 100, 5000), (600, 400),
+                   (900, 50), (1200, 350)]
+        self.assertEqual(
+            reconcile.window_boundaries(samples, 0, 7200),
+            [0, 300, 900, 7200])
+        # reset_epoch 在范围内、tb 在范围外：界不丢
+        self.assertEqual(
+            reconcile.window_boundaries(
+                [(3300, 3300), (3900, 100, 3600), (4200, 400)],
+                0, 4000),
+            [0, 3600, 4000])
+        # 浅回落真重置不被幻影清洗吃掉
+        shallow = [(0, 0), (300, 400), (600, 350), (900, 450),
+                   (1200, 550)]
+        self.assertEqual(
+            reconcile.window_boundaries(shallow, 0, 1200),
+            [0, 600, 1200])
+        # 多点陈旧低段整段剔除
+        multi = [(0, 0), (300, 3000), (600, 1000), (900, 1200),
+                 (1200, 3300)]
+        self.assertEqual(
+            reconcile.window_boundaries(multi, 0, 1200), [0, 1200])
+        self.assertAlmostEqual(
+            reconcile.pool_total(multi, 0, 1200)["pool_total"], 3300)
+        # 无时刻行逐窗只计一次；ts-only 行点归窗有披露；
+        # 显式 None 不遮蔽回退字段
+        recs = [{"source": "x", "total": 100},
+                {"source": "y", "ts": 4000, "total": 7200},
+                {"source": "z", "prev_ts": None, "span_start": 0,
+                 "ts": None, "sync_ts": 7200, "total": 7200}]
+        out = reconcile.reconcile_series(
+            self.reset_samples(), recs, 0, 7200)
+        self.assertAlmostEqual(out["totals"]["untimed"], 100)
+        self.assertAlmostEqual(out["totals"]["point_assigned"], 7200)
+        self.assertAlmostEqual(out["windows"][0]["accounted"],
+                               100 + 3600)
+        # invalid 窗 valid 传播到 totals 与 sum_windows；
+        # expand 把不对齐范围扩到整窗
+        agg = reconcile.sum_windows(out["windows"], 1800, 5400)
+        self.assertEqual(agg["windows"], 0)
+        agg = reconcile.sum_windows(
+            out["windows"], 1800, 5400, expand=True)
+        self.assertEqual(agg["covered"], [0, 7200])
+        self.assertTrue(agg["valid"])
+        # 边界不确定带披露（无 reset_epoch 时）
+        self.assertEqual(
+            out["windows"][1]["boundary_uncertainty"], [3300, 3600])
 
 
 if __name__ == "__main__":
