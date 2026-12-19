@@ -24,8 +24,9 @@ LAYER = {
     "flags": 0,  # 开关登记入口（ops#645），无上行依赖
     "store": 0,
     # 1 事实层：板面/world/GitHub 事实的唯一读法
-    "ghread": 1, "connector_gh": 1, "connector_tripwire": 1,
-    "worldio": 1, "schema": 1,  # schema 行/meta/戳/ref 唯一解析（ops#661）
+    "ghread": 1, "localfacts": 1, "connector_gh": 1,
+    "connector_tripwire": 1, "worldio": 1,
+    "schema": 1,  # schema 行/meta/戳/ref 唯一解析（ops#661）
     "ghsource": 1, "bookkeep": 1,
     "xrepos": 1,
     # 2 判据层：判据单点
@@ -38,7 +39,7 @@ LAYER = {
     # 3 呈现层：只呈现不判读
     "render": 3, "patrol": 3,  # render 查询/简报呈现合并（ops#661）
     # 4 命令层：只解析与调度
-    "team": 4, "doorbell": 4, "worldbuild": 4, "longrun_template": 4,
+    "team": 4, "cli": 4, "doorbell": 4, "worldbuild": 4, "longrun_template": 4,
     "worldrun": 4, "common": 4, "review": 4, "hygiene": 4,
     "commands": 4, "misc": 4, "xrepo": 4, "apply": 4, "entry": 4,
 }

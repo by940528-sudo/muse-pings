@@ -19,13 +19,22 @@ flags.get(name)，散落 os.environ 直读由 --check 机械拦截
 （D8 查证时点，by940528-sudo/muse-ops#644）；新开关
 introduced 写真实引入日。三个已定死文件开关已由
 by940528-sudo/muse-ops#638 删除，不登记。
+
+兼容登记（by940528-sudo/muse-ops#662，终稿第 35 条）：
+为旧戳格式保留的兼容解析逐项登记 COMPAT_REGISTRY，
+每项写明可删阈值（活跃戳最低 schema_ver 达此值即
+可删）与删除面。--check 读 origin/stamps 活跃戳水位，
+达标未删报红逼删；无活跃戳/读不到 stamps 分支不判
+达标（未知不冒充达标），夹具注入 stamps 同口径断言。
 """
 import argparse
 import ast
 import datetime
 import os
 import re
+import subprocess
 import sys
+import time
 
 # name -> (kind, default, 负责规则, introduced, expires)
 # kind: permanent=常设在用 internal=代码内部注入非人工开关
@@ -159,6 +168,93 @@ DYNAMIC_ALLOW = {
 
 MAX_EXPIRY_DAYS = 14
 
+# 兼容登记：name -> (可删阈值 schema_ver, 删除面说明)。
+# 活跃戳＝戳龄 ≤ COMPAT_ACTIVE_WITHIN_SEC（成员心跳过期
+# 上限：bai0 恒 45 分钟一轮放宽 2 小时，其余 1 小时；
+# 取上限 2 小时，过期戳不挡删除——其主人回来写新戳即
+# 按新格式，旧字段不再产生）。
+STAMP_SCHEMA_VER = 1  # 新戳格式版本；升版同批登记新兼容项
+COMPAT_ACTIVE_WITHIN_SEC = 2 * 3600
+COMPAT_REGISTRY = {
+    "stamp-next-interval-min": (
+        1,
+        "旧戳 next_interval_min 解析与沿用（schema.parse_stamp "
+        "字段、teamlib.stamp_expected_interval_min 旧戳分支及"
+        "各透传点）；新戳间隔按身份常量、不再产生该字段"),
+}
+
+
+def min_active_schema_ver(stamps, now,
+                          active_within=COMPAT_ACTIVE_WITHIN_SEC):
+    """活跃戳最低 schema_ver；无活跃戳返回 None。
+    stamps 为 {代号: parse_stamp dict}，缺 schema_ver＝0。"""
+    vers = []
+    for st in (stamps or {}).values():
+        if not isinstance(st, dict):
+            continue
+        epoch = st.get("epoch")
+        if not isinstance(epoch, int) or isinstance(epoch, bool):
+            continue
+        if now - epoch > active_within:
+            continue
+        ver = st.get("schema_ver")
+        vers.append(ver if isinstance(ver, int)
+                    and not isinstance(ver, bool) and ver > 0 else 0)
+    return min(vers) if vers else None
+
+
+def compat_errors(stamps, now, registry=None):
+    """兼容逼删判读：活跃戳最低版本达登记阈值而兼容项
+    仍登记，逐项报红（删除兼容代码并删登记行后消红）。"""
+    reg = COMPAT_REGISTRY if registry is None else registry
+    low = min_active_schema_ver(stamps, now)
+    if low is None:
+        return []
+    return [f"兼容 {name} 已可删（活跃戳最低 schema_ver={low} "
+            f"≥ 阈值 {threshold}）未删——删除：{surface}；"
+            "同批删 COMPAT_REGISTRY 登记行"
+            for name, (threshold, surface) in sorted(reg.items())
+            if low >= threshold]
+
+
+def _live_stamps(root):
+    """读 origin/stamps 分支活跃戳原文 -> {代号: {epoch,
+    schema_ver}}；分支/文件读不到返回 None（不判达标）。
+    只解析首行 epoch 与 schema_ver 行，不 import schema
+    （schema 依赖本模块，防环）。"""
+    def git(*args):
+        return subprocess.run(["git", "-C", root] + list(args),
+                              capture_output=True, text=True,
+                              timeout=60)
+    try:
+        r = git("ls-tree", "--name-only", "origin/stamps",
+                "stamps/")
+        if r.returncode != 0:
+            return None
+        out = {}
+        for path in r.stdout.splitlines():
+            path = path.strip()
+            if not (path.startswith("stamps/")
+                    and path.endswith(".txt")):
+                continue
+            show = git("show", f"origin/stamps:{path}")
+            if show.returncode != 0:
+                continue
+            lines = [l.strip() for l in show.stdout.splitlines()
+                     if l.strip()]
+            if not lines or not lines[0].isdigit():
+                continue
+            ver = 0
+            for line in lines[1:]:
+                if line.startswith("schema_ver:"):
+                    v = line.split(":", 1)[1].strip()
+                    ver = int(v) if v.isdigit() else 0
+            out[path[len("stamps/"):-len(".txt")]] = {
+                "epoch": int(lines[0]), "schema_ver": ver}
+        return out
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
 
 def get(name, environ=None):
     """统一开关读取：未登记名响亮 KeyError（fail-fast），
@@ -234,11 +330,17 @@ def _read_sites(path):
             yield "environ", name, node.lineno
 
 
-def check(root=None, today=None, registry=None):
+def check(root=None, today=None, registry=None,
+          stamps=None, now=None):
     """登记表自洽＋到期＋直读扫描，返回错误字符串列表
     （空＝通过）。today/registry 可注入供夹具断言。"""
     root = root or os.path.dirname(os.path.abspath(__file__))
     today = today or datetime.date.today()
+    if stamps is not None:
+        errors_compat = compat_errors(
+            stamps, int(now if now is not None else time.time()))
+    else:
+        errors_compat = []
     reg = REGISTRY if registry is None else registry
     errors = []
     for name, (kind, _d, rule, introduced, expires) in reg.items():
@@ -301,7 +403,7 @@ def check(root=None, today=None, registry=None):
                     errors.append(
                         f".github/workflows/{fn}：workflow input "
                         f"{m!r} 未登记 flags（键 {key!r}）")
-    return errors
+    return errors + errors_compat
 
 
 def main(argv=None):
@@ -320,7 +422,8 @@ def main(argv=None):
     if args.check:
         today = datetime.date.fromisoformat(args.today) \
             if args.today else None
-        errors = check(today=today)
+        root = os.path.dirname(os.path.abspath(__file__))
+        errors = check(today=today, stamps=_live_stamps(root))
         for e in errors:
             print(f"flags-check: {e}", file=sys.stderr)
         if errors:
