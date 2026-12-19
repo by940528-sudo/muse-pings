@@ -1,13 +1,13 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 14:29 JST（epoch 1797658143）
+- 生成：2026-12-19 14:32 JST（epoch 1797658338）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：48（used 967→1015，remaining 3985）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：23（used 1193→1216，remaining 3784）
 - 卡住 1 项（progress_stalled×1）
 
 ## 卡住 1 项
 
-- [progress_stalled] 板行 4561 （ops#647）#4561（owner bai8）进度停滞：最后进度 1797656209（epoch）、尚无进度上报，指针 /home/hatch/workspace/goals/github/hidden_files/4561-progress.md（owner bai8）
+- [progress_stalled] 板行 4555 （ops#641）#4555（owner bai9）进度停滞：最后进度 1797656380（epoch）、阶段「交件」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/4555.json（owner bai9）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
