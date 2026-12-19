@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, ROOT)
-import clerk_actions  # noqa: E402
+import reconciler  # noqa: E402
 import derive as D  # noqa: E402
 from rules.close import close_rule  # noqa: E402
 
@@ -98,10 +98,10 @@ class CloseRuleReplayTest(unittest.TestCase):
 
 class CloseRuleSinglePointTest(unittest.TestCase):
     def test_panel_and_clerk_share_same_function_object(self):
-        # 面板面 derive 与文员面 clerk_actions 引用同一函数对象，
+        # 面板面 derive 与文员面 reconciler 引用同一函数对象，
         # 不是两份同名实现。
         self.assertIs(D.close_rule, close_rule)
-        self.assertIs(clerk_actions.close_rule, close_rule)
+        self.assertIs(reconciler.close.close_rule, close_rule)
         panel = D.derive(facts(), [], [], {}, NOW,
                          archived_rows=[row()])["pending_close"]
         clerk = close_rule(facts(), [],

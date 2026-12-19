@@ -316,7 +316,7 @@ SECOND_REVIEW_CORES = frozenset({
 # 一审行判定正本（板行 2299）：同 ref 只许一张活一审行。复审/复核/
 # 二审/返工是审查链后继环节，与一审行同 ref 并存合法，不计入一审
 # 去重；审催行 kind=check 本就不算审查行。team add 写时拒重、team
-# retype 转 review 守卫、文员对账事后销重、iolive 落盘去重共用本
+# retype 转 review 守卫、文员对账事后销重、reconciler.apply 落盘去重共用本
 # 判据，不另立解析。非一审只认首标记核心词（同上归一，[复核/二审]
 # 等变体不再被误计一审挡新建）。
 NON_FIRST_REVIEW_CORES = SECOND_REVIEW_CORES | {"返工"}
@@ -959,7 +959,7 @@ def is_held(row):
 
 
 def hold_at(row):
-    """行 meta hold_at（/hold 登记时刻 epoch，clerk plan_hold 落）；
+    """行 meta hold_at（/hold 登记时刻 epoch，clerk reconcile_hold 落）；
     缺失/坏值返回 0。hold 本身无到期字段，静默豁免时长以此起算
     （by940528-sudo/muse-ops#571 板行 4144：豁免不许无限）。"""
     v = parse_meta((row or {}).get("meta") or "").get("hold_at", "")
@@ -1087,7 +1087,7 @@ def is_silence_row(row):
 # 文员自建待判行同种检测单点（by940528-sudo/muse-ops#611 R3）：
 # B 级提议行与无板行检出行是文员自造的义务载体/检出标记，不是
 # 「有人在办」的实质行——derive 待关/B 级提议判据与文员动作判据
-# 共用本节两函数，不再 derive 内联 src 形态、clerk_predicates
+# 共用本节两函数，不再 derive 内联 src 形态、rules.predicates
 # 另留一份（原两处同形内联，口径漂移无人发现）。
 B_PROPOSAL_SRC_PREFIX = "b-proposal-"
 
@@ -1117,7 +1117,7 @@ def human_done_entries_from_meta(meta):
     """meta.human_done（JSON 列表，/done human: 落痕正本）-> 条目
     列表（只留 dict 条目，坏 JSON/非列表返回空）。derive 谓词求值
     与文员 /done 落痕去重共用单点（ops#611 R3，原 derive 与
-    clerk_predicates 各写一份解析）。meta 为已解析 dict。"""
+    rules.predicates 各写一份解析）。meta 为已解析 dict。"""
     try:
         parsed = json.loads((meta or {}).get("human_done") or "[]")
     except (ValueError, TypeError):
@@ -1354,7 +1354,7 @@ def decide_block(row, me, contract_decider=""):
 
 # ---------- 义务幂等键与结论指纹（by940528-sudo/muse-ops#592 §3-D） ----
 # 单一出处：义务键与结论指纹只在此派生，team add（手工落行）、
-# clerk iolive（文员落盘）、derive._ob（派生义务）、patrol/
+# reconciler.apply（落盘）、derive._ob（派生义务）、patrol/
 # wholeskip（巡查结论）共用，不许各处再拼一份归一。归一口径定版
 # （ops#592 回帖）：owner/kind 大小写不敏感；ref 走 normalize_ref
 # （全称 owner/repo#N、仓全名、短名、旧别名、大小写同键），认不出
@@ -1535,7 +1535,7 @@ def closure_section_owners(body, acceptor="验收人"):
 # board-archive/，不设时限——旧口径 done 超 24h 门＋攒批（满 25 才
 # 出批、不足等攒批或最老超 72h 冲刷，板行 3268）整类删除：等待期
 # 不许以归档延迟形态残留。执行层仍整批一次 Git Data tree/commit
-# 落盘（clerk/iolive._archive_batch，5-6 次 REST/批与行数无关），
+# 落盘（reconciler.apply._archive_batch，5-6 次 REST/批与行数无关），
 # 归档并入文员当轮提交；无单批上限，任意行 done 后文员跑过一轮，
 # board/ 不再有它、board-archive/ 有它且内容完整（team find 对
 # 归档行照常可达，boardsnap all_rows 含归档行）。
@@ -1564,7 +1564,7 @@ def dependency_terminal(row):
 
 def archive_candidates(rows):
     """全部 done 行（不设时限、不攒批），按 id 序。判据单点：
-    plan_archive 只走这里，等待/攒批条件不得在此之外另加。
+    reconcile_archive 只走这里，等待/攒批条件不得在此之外另加。
     cancelled 行同 done 归档（ops#534 板行 3807）：cancel 是
     终结结论，残留 state 非 done 的 cancelled 行不许永留板面。"""
     return sorted((r for r in rows or ()

@@ -5,11 +5,11 @@
 by940528-sudo/muse-ops#212 之 3.1（状态块首行按板行自动刷新，板况
 派生在此、拼接在 bookkeep）与 3.5（复盘计数校验报告）。
 
-三件全挂 clerk 定时轮询扫描（plan_scan），不依赖事件触发——与
+三件全挂 clerk 定时轮询扫描（reconcile_scan），不依赖事件触发——与
 clerk 只留轮询（by940528-sudo/muse-ops#209，PR #59 已合入）同向：
 输入只吃 xrepos 快照已有面（muse-ops 开放单评论、已关闭单列表），
 不新增 API 调用。本模块只做纯判定/拼装，落行与评论动作在 clerk
-planner，写入在 iolive（既有 row/comment 载荷，幂等键同口径）。
+reconciler，写入在 apply（既有 row/comment 载荷，幂等键同口径）。
 """
 import hashlib
 import re

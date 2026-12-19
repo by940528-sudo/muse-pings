@@ -159,7 +159,7 @@ class FakeBackendShadowTest(unittest.TestCase):
                 "by940528-sudo/muse-ops", 647)
             self.assertEqual(comments, [{"body": "hi"}])
             self.assertTrue(os.path.exists(os.path.join(
-                root, "clerk-issues-shadow", "muse-ops", "647.json")))
+                root, "fake-issues", "muse-ops", "647.json")))
 
 
 class GitBackendTest(unittest.TestCase):

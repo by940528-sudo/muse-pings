@@ -22,7 +22,7 @@ def _load(name, rel):
     return mod
 
 
-clerk_mod = _load("clerk_mod_test", os.path.join("clerk", "clerk.py"))
+import reconciler as clerk_mod  # noqa: E402
 ghsource_mod = _load("ghsource_mod_test", os.path.join("clerk", "ghsource.py"))
 
 

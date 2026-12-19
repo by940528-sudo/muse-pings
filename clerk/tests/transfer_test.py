@@ -17,9 +17,9 @@ from datetime import datetime, timezone, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk  # noqa: E402
+import reconciler as clerk  # noqa: E402
 import ghsource  # noqa: E402
-import iolive  # noqa: E402
+from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
@@ -36,7 +36,7 @@ def kinds(actions):
 
 class PlanTransferTest(unittest.TestCase):
     def test_expired_fixture_planned_for_delete(self):
-        acts = clerk.plan_transfer_cleanup(
+        acts = clerk.reconcile_transfer_cleanup(
             [{"name": EXPIRED, "sha": "abc123"}], NOW)
         self.assertEqual(kinds(acts), ["transfer-expired"])
         self.assertEqual(acts[0]["delete_file"],
@@ -44,16 +44,16 @@ class PlanTransferTest(unittest.TestCase):
         self.assertEqual(acts[0]["writes"], 1)
 
     def test_boundary_exactly_48h_expired(self):
-        acts = clerk.plan_transfer_cleanup([BOUNDARY], NOW)
+        acts = clerk.reconcile_transfer_cleanup([BOUNDARY], NOW)
         self.assertEqual(kinds(acts), ["transfer-expired"])
 
     def test_fresh_and_almost_kept(self):
-        acts = clerk.plan_transfer_cleanup([FRESH, ALMOST], NOW)
+        acts = clerk.reconcile_transfer_cleanup([FRESH, ALMOST], NOW)
         self.assertEqual(acts, [])
 
     def test_readme_kept(self):
         self.assertEqual(
-            clerk.plan_transfer_cleanup(
+            clerk.reconcile_transfer_cleanup(
                 [{"name": "README.md", "sha": "x"}], NOW), [])
 
     def test_noncompliant_not_deleted_but_loud(self):
@@ -62,7 +62,7 @@ class PlanTransferTest(unittest.TestCase):
                "bai0-to-bai1-202613010900-baddate.md",   # 非真实日期
                "bai0-to-bai1-20261209-duizhaogao.md",    # 缺时分
                "bai0-to-baiX-202612010900-nope.md"]      # 非成员代号形状
-        acts = clerk.plan_transfer_cleanup(bad, NOW)
+        acts = clerk.reconcile_transfer_cleanup(bad, NOW)
         self.assertEqual(kinds(acts), ["needs-human"] * len(bad))
         for name, a in zip(bad, acts):
             # ops#94：真投递带 row 载荷，放置者解析不出落 pool，
@@ -78,13 +78,13 @@ class PlanTransferTest(unittest.TestCase):
 
     def test_new_member_shape_compliant(self):
         # 成员代号形状已放宽 baiN（main 现算口径）：bai7 合规、过期照清
-        acts = clerk.plan_transfer_cleanup(
+        acts = clerk.reconcile_transfer_cleanup(
             ["bai7-to-bai1-202612091800-hello.md"], NOW)
         self.assertEqual(kinds(acts), ["transfer-expired"])
 
     def test_future_timestamp_not_deleted_but_loud(self):
         name = "bai0-to-bai1-202612120900-future.md"
-        acts = clerk.plan_transfer_cleanup([name], NOW)
+        acts = clerk.reconcile_transfer_cleanup([name], NOW)
         self.assertEqual(kinds(acts), ["needs-human"])
         self.assertIn("未来", acts[0]["text"])
         # 放置者可解析：行落放置者 bai0，真投递 writes=1
@@ -94,10 +94,10 @@ class PlanTransferTest(unittest.TestCase):
                          f"needs-human:transfer:future:{name}")
 
     def test_missing_listing_skips_loudly(self):
-        acts = clerk.plan_transfer_cleanup(None, NOW)
+        acts = clerk.reconcile_transfer_cleanup(None, NOW)
         self.assertEqual(kinds(acts), ["noop"])
         self.assertIn("跳过", acts[0]["text"])
-        self.assertEqual(clerk.plan_transfer_cleanup([], NOW), [])
+        self.assertEqual(clerk.reconcile_transfer_cleanup([], NOW), [])
 
     def test_plan_scan_includes_transfer(self):
         payload = {"repository": {"name": "muse-pings"},
@@ -105,7 +105,7 @@ class PlanTransferTest(unittest.TestCase):
                                       {"name": "README.md", "sha": "s2"},
                                       {"name": FRESH, "sha": "s3"}]}
         ev = clerk.normalize_event(payload, "schedule")
-        acts = clerk.plan(ev, [], NOW, set(), stamps={})
+        acts = clerk.reconcile(ev, [], NOW, set(), stamps={})
         dels = [a for a in acts if a["kind"] == "transfer-expired"]
         self.assertEqual(len(dels), 1)
         self.assertEqual(dels[0]["delete_file"]["path"],
@@ -127,7 +127,7 @@ class FakeTransport:
 
 class ExecuteTransferTest(unittest.TestCase):
     def _actions(self):
-        return clerk.plan_transfer_cleanup(
+        return clerk.reconcile_transfer_cleanup(
             [{"name": EXPIRED, "sha": "abc123"},
              {"name": "README.md", "sha": "r"},
              {"name": FRESH, "sha": "f"}], NOW)
@@ -175,7 +175,7 @@ class ExecuteTransferTest(unittest.TestCase):
         # 无载荷进 failed），同文件重放 skipped_dup 不重建
         bad = "random.md"
         future = "bai0-to-bai1-202612120900-future.md"
-        acts = clerk.plan_transfer_cleanup([bad, future], NOW)
+        acts = clerk.reconcile_transfer_cleanup([bad, future], NOW)
         w = iolive.ActionApplier(store.Store(FakeTransport()))
         result = w.apply(acts, [], {}, NOW)
         rows = result["rows"]

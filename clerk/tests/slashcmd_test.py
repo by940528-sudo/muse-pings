@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(HERE, ".."))
-import clerk as clerk_mod  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
 import derive as D  # noqa: E402,F401
 import teamlib  # noqa: E402
 
@@ -72,43 +72,43 @@ def apply_update(rows, acts):
 
 class HoldReadyTest(unittest.TestCase):
     def test_hold_sets_meta_and_rescan_idempotent(self):
-        acts = clerk_mod.plan_hold(ev("[bai7] /hold 等上游接口"), [row()], NOW)
+        acts = clerk_mod.reconcile_hold(ev("[bai7] /hold 等上游接口"), [row()], NOW)
         self.assertEqual([a["kind"] for a in acts], ["hold-row"])
         meta = teamlib.parse_meta(acts[0]["update"]["set"]["meta"])
         self.assertEqual(meta["hold"], "等上游接口")
         self.assertEqual(meta["hold_by"], "bai7")
         self.assertEqual(meta["hold_src"], "c501")
         applied = apply_update([row()], acts)
-        again = clerk_mod.plan_hold(ev("[bai7] /hold 等上游接口"),
+        again = clerk_mod.reconcile_hold(ev("[bai7] /hold 等上游接口"),
                                     applied, NOW + 60)
         self.assertEqual([a["kind"] for a in again], ["noop"])
 
     def test_hold_agent_signer_and_no_reason_needs_human(self):
-        acts = clerk_mod.plan_hold(
+        acts = clerk_mod.reconcile_hold(
             ev("Agent: bai7\n/hold 暂停原因"), [row()], NOW)
         self.assertEqual(acts[0]["kind"], "hold-row")
-        acts = clerk_mod.plan_hold(ev("[bai7] /hold"), [row()], NOW)
+        acts = clerk_mod.reconcile_hold(ev("[bai7] /hold"), [row()], NOW)
         self.assertEqual(acts[0]["kind"], "needs-human")
         self.assertEqual(acts[0]["row"]["owner"], "bai7")
-        acts = clerk_mod.plan_hold(ev("/hold 无署名"), [row()], NOW)
+        acts = clerk_mod.reconcile_hold(ev("/hold 无署名"), [row()], NOW)
         self.assertEqual(acts[0]["kind"], "noop")
 
     def test_hold_no_row_noop_and_ready_clears(self):
-        acts = clerk_mod.plan_hold(ev("[bai5] /hold 原因"), [row()], NOW)
+        acts = clerk_mod.reconcile_hold(ev("[bai5] /hold 原因"), [row()], NOW)
         self.assertEqual(acts[0]["kind"], "noop")
         held = row(meta=teamlib.fmt_meta(
             {"hold": "等接口", "hold_by": "bai7", "hold_src": "c400"}))
-        acts = clerk_mod.plan_ready(ev("[bai7] /ready", cid=502),
+        acts = clerk_mod.reconcile_ready(ev("[bai7] /ready", cid=502),
                                     [held], NOW)
         self.assertEqual(acts[0]["kind"], "ready-row")
         meta = teamlib.parse_meta(acts[0]["update"]["set"]["meta"])
         self.assertNotIn("hold", meta)
         self.assertEqual(meta["ready_src"], "c502")
         applied = apply_update([held], acts)
-        again = clerk_mod.plan_ready(ev("[bai7] /ready", cid=502),
+        again = clerk_mod.reconcile_ready(ev("[bai7] /ready", cid=502),
                                      applied, NOW + 60)
         self.assertEqual(again[0]["kind"], "noop")
-        none = clerk_mod.plan_ready(ev("[bai7] /ready", cid=503),
+        none = clerk_mod.reconcile_ready(ev("[bai7] /ready", cid=503),
                                     [row()], NOW)
         self.assertEqual(none[0]["kind"], "noop")
 
@@ -134,7 +134,7 @@ class HoldReadyTest(unittest.TestCase):
             rows, {"bai7": OLD - 100000, "bai5": NOW}, NOW)
         self.assertEqual(changed, set(), changes)
         # clerk 租约回收同样跳过
-        self.assertEqual(clerk_mod.plan_lease_expired(rows, NOW), [])
+        self.assertEqual(clerk_mod.reconcile_lease_expired(rows, NOW), [])
 
 
     def test_held_ref_suspends_pr_and_contract_obligations(self):
@@ -172,7 +172,7 @@ class HoldReadyTest(unittest.TestCase):
 class HandoffPoolTest(unittest.TestCase):
     def test_handoff_bare_returns_to_pool(self):
         held = row(meta=teamlib.fmt_meta({"hold": "等接口"}))
-        acts = clerk_mod.plan_handoff(
+        acts = clerk_mod.reconcile_handoff(
             ev("[bai7] /handoff 断点在第 3 段"), [held], NOW,
             {"bai7": {}})
         self.assertEqual(acts[0]["kind"], "handoff-row")
@@ -186,20 +186,20 @@ class HandoffPoolTest(unittest.TestCase):
         self.assertNotIn("hold", meta)
         self.assertEqual(meta["handoff_note"], "断点在第 3 段")
         applied = apply_update([held], acts)
-        again = clerk_mod.plan_handoff(
+        again = clerk_mod.reconcile_handoff(
             ev("[bai7] /handoff 断点在第 3 段"), applied, NOW + 60,
             {"bai7": {}})
         self.assertEqual(again[0]["kind"], "noop")
 
     def test_handoff_at_person_kept(self):
-        acts = clerk_mod.plan_handoff(
+        acts = clerk_mod.reconcile_handoff(
             ev("[bai7] /handoff @bai3 断点在测算表"), [row()], NOW,
             {"bai3": {}, "bai7": {}})
         upd = acts[0]["update"]["set"]
         self.assertEqual(upd["owner"], "bai3")
         self.assertEqual(upd["state"], "ready")
         self.assertEqual(upd["holder"], "")
-        no_note = clerk_mod.plan_handoff(
+        no_note = clerk_mod.reconcile_handoff(
             ev("[bai7] /handoff @bai3"), [row()], NOW,
             {"bai3": {}, "bai7": {}})
         self.assertEqual(no_note[0]["kind"], "needs-human")
@@ -252,7 +252,7 @@ class CloseCmdTest(unittest.TestCase):
 
 class DoneHumanTest(unittest.TestCase):
     def test_done_human_records_and_predicate(self):
-        acts = clerk_mod.plan_done_human(
+        acts = clerk_mod.reconcile_done_human(
             ev("[bai7] /done human:亲读"), [row()], NOW)
         self.assertEqual(acts[0]["kind"], "done-human-row")
         meta = teamlib.parse_meta(acts[0]["update"]["set"]["meta"])
@@ -262,7 +262,7 @@ class DoneHumanTest(unittest.TestCase):
         self.assertEqual(entries[0]["ref"],
                          "by940528-sudo/muse-ops#302")
         applied = apply_update([row()], acts)
-        again = clerk_mod.plan_done_human(
+        again = clerk_mod.reconcile_done_human(
             ev("[bai7] /done human:亲读"), applied, NOW + 60)
         self.assertEqual(again[0]["kind"], "noop")
         # derive 谓词：同 ref 真、异 ref 假、无事实面 unknown
@@ -282,18 +282,18 @@ class DoneHumanTest(unittest.TestCase):
             "human(bai7:未做)", {}, NOW, board=board)["value"], False)
 
     def test_done_human_user_relay_and_forgery_guard(self):
-        acts = clerk_mod.plan_done_human(
+        acts = clerk_mod.reconcile_done_human(
             ev("[bai0] /done human:user:亲读"), [], NOW)
         self.assertEqual(acts[0]["kind"], "done-human-row")
         self.assertEqual(acts[0]["row"]["state"], "done")
         self.assertEqual(acts[0]["row"]["owner"], "bai0")
-        forged = clerk_mod.plan_done_human(
+        forged = clerk_mod.reconcile_done_human(
             ev("[bai7] /done human:user:亲读"), [row()], NOW)
         self.assertEqual(forged[0]["kind"], "noop")
-        forged2 = clerk_mod.plan_done_human(
+        forged2 = clerk_mod.reconcile_done_human(
             ev("[bai7] /done human:bai3:亲读"), [row()], NOW)
         self.assertEqual(forged2[0]["kind"], "noop")
-        bad = clerk_mod.plan_done_human(ev("[bai7] /done 亲读"),
+        bad = clerk_mod.reconcile_done_human(ev("[bai7] /done 亲读"),
                                         [row()], NOW)
         self.assertEqual(bad[0]["kind"], "noop")
 
@@ -343,7 +343,7 @@ class SlashScanSurfaceTest(unittest.TestCase):
                            "open_prs": [], "open_issues": [],
                            "issue_comments": {}, "pr_comments": {}}}}
         rows = [row(), row(id=11, owner="bai3", ref="trpg#77")]
-        acts = clerk_mod.plan_slash_scan(ev_scan, rows, NOW,
+        acts = clerk_mod.reconcile_slash_scan(ev_scan, rows, NOW,
                                          {"bai3": {}, "bai7": {}})
         self.assertEqual([a["kind"] for a in acts],
                          ["hold-row", "handoff-row"])
@@ -358,7 +358,7 @@ class SlashScanSurfaceTest(unittest.TestCase):
                            self._comment(603,
                                          "[bai7] /blocked #9 ｜ 等回帖")]},
                        "pr_comments": {}}}}
-        acts = clerk_mod.plan_slash_scan(ev_scan, [row()], NOW,
+        acts = clerk_mod.reconcile_slash_scan(ev_scan, [row()], NOW,
                                          {"bai7": {}})
         self.assertEqual(acts, [])
 
