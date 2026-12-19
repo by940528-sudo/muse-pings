@@ -33,7 +33,7 @@ decide/stale-lease/conflict/degraded。斜杠命令（by940528-sudo/muse-ops#302
 合同 ref 对齐）。呈现两路（去值日口径 ops#323/#324）：
 已认领/定向义务进本人 inbox，待认领进 pool（decide/degraded 同样进池、
 涉事排除）；decider=bai0|user 不产 decide duty，进 relay 转达清单（引擎攒页、
-送达义务进池认领、超时回池，呈现与判读在 render，ops#308）。
+送达义务进池认领、超时回池，呈现与判读在 wakebrief，ops#308）。
 """
 import hashlib
 import json
@@ -207,7 +207,7 @@ def rework_done_signal(pr, verdict):
     评论且头未变（verdict 绑当前头由 current_verdict 保证，
     本函数只核信号面）。标记判读唯一入口
     schema.parse_rework_done（标记集与文员返工交件门共用），
-    事实面 rework_done [{by, at}] 由 worldio/ghread 同批评论
+    事实面 rework_done [{by, at}] 由 worldio/gh.entity 同批评论
     补取。成立返回最早一条合格信号 entry（排队时刻以它计、
     作者重复回执不刷新义务），否则 None：非作者回执、回执
     不晚于 verdict、作者身份未知、verdict/回执时刻不可解析、
@@ -418,7 +418,7 @@ def verdict_chain(pr, merger=None):
     作者/审查者身份无从机械核对，散文式通过结论与事后 /verdict
     都不补齐，须先补机读行、再由审查者发 /verdict、走 team
     merge 正门。键缺失＝旧事实面未喂该事实，不据此拦（同
-    changed_files 迁移口径），生产者（ghread 现查/文员对账）
+    changed_files 迁移口径），生产者（gh.entity 现查/文员对账）
     补齐后收敛。
     返回 dict：ok/big/big_reason/approvers/need/missing 列表
     （缺哪一环逐项写明，供合入拒绝与对账落行共用）。"""
@@ -1225,7 +1225,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
             continue
         ref = f"{repo}#{num}"
         author = pr.get("author") or ""
-        # PR 义务 origin 恒为 PR 链接（板行 2976）：render 据此 呈现出处，不再对 merge-ready 等 PR 义务报 origin 缺失。
+        # PR 义务 origin 恒为 PR 链接（板行 2976）：wakebrief 据此 呈现出处，不再对 merge-ready 等 PR 义务报 origin 缺失。
         origin = pr.get("url") or _fact_link("pr", ref)
         created = parse_time(pr.get("created_at")) or now
         mergeable = _mergeable(pr)

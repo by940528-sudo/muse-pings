@@ -21,8 +21,8 @@ import derive  # noqa: E402
 import schema  # noqa: E402
 import teamlib  # noqa: E402
 from rules import predicates  # noqa: E402
+import gh  # noqa: E402
 from rules.lease import lease_verdict  # noqa: E402
-import ghsource  # noqa: E402
 
 # 判据类 -> 登记单点（文件相对仓根）。新增判据先登记 spec 清单 §3，
 # 再在此加一行；同名定义出现在登记文件外即红。
@@ -47,7 +47,7 @@ SINGLE_POINTS = {
     "is_norow_check_row": "teamlib.py",      # 行同种检测：无板行检出行
     "human_done_entries_from_meta": "teamlib.py",  # human 落痕解析
     # 文员动作判据（ops#612 R4）：文本事实解析单点 schema，
-    # 动作判读单点 rules.predicates，跨仓关联提取单点 ghsource
+    # 动作判读单点 rules.predicates，跨仓关联提取单点 gh.source
     "clean_body": "schema.py",
     "find_command": "schema.py",
     "parse_verdict": "schema.py",
@@ -70,8 +70,8 @@ SINGLE_POINTS = {
     "load_assignable": "teamgraph.py",
     "freshness_line": "teamlib.py",
     "quota_numbers_line": "teamlib.py",
-    "ops_linked_numbers": "clerk/ghsource.py",
-    "close_when_pr_refs": "clerk/ghsource.py",
+    "ops_linked_numbers": "gh/source.py",
+    "close_when_pr_refs": "gh/source.py",
 }
 
 
@@ -289,12 +289,12 @@ class ClerkCriteriaBehaviorTest(unittest.TestCase):
         self.assertEqual(ml["gen"], "2")
 
     def test_ops_linked_numbers(self):
-        self.assertEqual(ghsource.ops_linked_numbers(
+        self.assertEqual(gh.ops_linked_numbers(
             "muse-pings", "t", "Closes by940528-sudo/muse-ops#612"),
             [612])
-        self.assertEqual(ghsource.ops_linked_numbers(
+        self.assertEqual(gh.ops_linked_numbers(
             "muse-pings", "ops#612 顺带提及", ""), [])
-        self.assertEqual(ghsource.close_when_pr_refs(
+        self.assertEqual(gh.close_when_pr_refs(
             "close_when: pr_merged(by940528-sudo/muse-pings#240)"),
             [("muse-pings", 240)])
 

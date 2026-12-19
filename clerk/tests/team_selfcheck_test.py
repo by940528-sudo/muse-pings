@@ -2,7 +2,7 @@
 """team 启动自检夹具（by940528-sudo/muse-ops#511 板行 3527）。
 
 判据正本在 execsnap.executing_copy_check（team 只绑缺省目录）：执行副本的 team 本体＋同
-目录导入闭包全集（SELFCHECK_FILES，含惰性导入的 derive/ghread
+目录导入闭包全集（SELFCHECK_FILES，含惰性导入的 derive/gh.entity
 等）与 TEAM_CLONE 正本逐字节一致才放行，过期野副本响亮失败
 （两处路径/版本/正解）。三形态：野副本旧版调用失败、正本调用
 正常、TEAM_CLONE 指向副本调用正常；同版野副本与正本未建克隆

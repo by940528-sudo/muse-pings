@@ -775,8 +775,8 @@ class GhSourceShapeTest(unittest.TestCase):
             self.assertNotIn("comments", payload)
             self.assertNotIn("issue_bodies", payload)
 
-    def test_q_ghsource_output_shape(self):
-        import ghsource
+    def test_q_gh_source_output_shape(self):
+        import gh
 
         def fake_api(method, repo, path):
             self.assertEqual(method, "GET")
@@ -789,7 +789,7 @@ class GhSourceShapeTest(unittest.TestCase):
                               "type": "file"}]
             raise AssertionError(path)
 
-        gs = ghsource.GhSource(api=fake_api)
+        gs = gh.GhSource(api=fake_api)
         self.assertEqual(gs.issue_body("by940528-sudo/muse-pings", 77), "正文")
         self.assertEqual(gs.pr_head("by940528-sudo/muse-pings", 77), "deadbeef")
         payload = gs.build_schedule_payload("by940528-sudo/muse-pings")
@@ -1608,8 +1608,8 @@ class XRepoSourceTest(unittest.TestCase):
         return api
 
     def test_x_snapshot_shape_and_error_isolation(self):
-        import xrepos
-        snap = xrepos.XRepoSource(api=self._api()).build_snapshot(
+        import gh
+        snap = gh.XRepoSource(api=self._api()).build_snapshot(
             repos=("muse-exp", "muse-btc"), now=NOW_I)
         exp = snap["muse-exp"]
         self.assertEqual([p["number"] for p in exp["open_prs"]], [15])
@@ -1746,9 +1746,9 @@ class XRepoReconcileTest(unittest.TestCase):
         # muse-pings 本仓入对账：派生单轨开放 PR 缺审查行不补建；
         # 本仓已合入 PR 纵有机械关闭声明也不由对账代关（走事件链
         # 第 1 步）。
-        import xrepos
-        self.assertIn("muse-pings", xrepos.XREPO_REPOS)
-        self.assertEqual(tuple(xrepos.XREPO_REPOS),
+        import gh
+        self.assertIn("muse-pings", gh.XREPO_REPOS)
+        self.assertEqual(tuple(gh.XREPO_REPOS),
                          tuple(clerk_mod.XREPO_REPOS))
         snap = {"muse-pings": {
             "open_prs": [
@@ -1779,10 +1779,10 @@ class MathXrepoTest(unittest.TestCase):
 
     def test_registry_derivations_cover_all_repos(self):
         import teamlib
-        import xrepos
-        self.assertEqual(tuple(xrepos.XREPO_REPOS),
+        import gh
+        self.assertEqual(tuple(gh.XREPO_REPOS),
                          tuple(teamlib.REPO_NAMES))
-        self.assertIn("muse-math", xrepos.XREPO_REPOS)
+        self.assertIn("muse-math", gh.XREPO_REPOS)
         for name in teamlib.REPO_NAMES:
             self.assertEqual(clerk_mod.REPO_ALIASES[name.lower()], name)
         self.assertEqual(clerk_mod.REPO_ALIASES["math"], "muse-math")
@@ -1822,8 +1822,8 @@ class Ops195ReviewGuardTest(unittest.TestCase):
                        "issue_states": {}}}
 
     def test_x_snapshot_closed_prs(self):
-        # xrepos 快照带已关闭 PR 全集（含未合入关闭），供对账收尾判读
-        import xrepos
+        # gh.xrepo 快照带已关闭 PR 全集（含未合入关闭），供对账收尾判读
+        import gh
 
         def api(method, repo, path):
             if "issues?state=open" in path:
@@ -1837,7 +1837,7 @@ class Ops195ReviewGuardTest(unittest.TestCase):
                     {"number": 72, "title": "普通关单", "body": ""}]
             return 404, {}
 
-        snap = xrepos.XRepoSource(api=api).build_snapshot(
+        snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-exp",), now=NOW_I)
         closed = {p["number"]: p["merged_at"]
                   for p in snap["muse-exp"]["closed_prs"]}
@@ -2076,7 +2076,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
     def test_enrich_current_state_overrides_stale_payload(self):
         # --source gh：enrich 现查当前状态覆盖载荷快照（板行 1713
         # ①的 live 证据面）；现查失败记降级、不挂 pr_current。
-        import ghsource
+        import gh
         payload = {"action": "synchronize",
                    "repository": {"name": "muse-pings"},
                    "pull_request": {"number": 80, "state": "open",
@@ -2085,7 +2085,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
                                     "head": {"sha": "9bec9410"},
                                     "base": {"ref": "main"},
                                     "user": {"login": "by940528-sudo"}}}
-        gs = ghsource.GhSource(api=lambda m, r, p: (
+        gs = gh.GhSource(api=lambda m, r, p: (
             200, {"state": "closed", "merged": True}))
         out = gs.enrich_payload(dict(payload), "pull_request",
                                 "by940528-sudo/muse-pings")
@@ -2100,7 +2100,7 @@ class StaleReviewGuard1713Test(unittest.TestCase):
             NOW_I, set())
         self.assertEqual(
             [a for a in actions if a["kind"] == "review-row"], [])
-        gs2 = ghsource.GhSource(api=lambda m, r, p: (500, {}))
+        gs2 = gh.GhSource(api=lambda m, r, p: (500, {}))
         out2 = gs2.enrich_payload(dict(payload), "pull_request",
                                   "by940528-sudo/muse-pings")
         self.assertNotIn("pr_current", out2)
@@ -2317,11 +2317,11 @@ class Ops197VerdictRowsTest(unittest.TestCase):
                 [], comments)
 
     def test_snapshot_fetches_pr_comments_and_head(self):
-        # xrepos 快照补开放 PR 评论；verdict 头（pr_heads）只在评论
+        # gh.xrepo 快照补开放 PR 评论；verdict 头（pr_heads）只在评论
         # 含 /verdict 时补；CI 面（pr_checks，2026-12-13 先行件）
         # 则全开放 PR 补 pulls 状态，401 亦在内、其 pulls 读取
         # 失败记 None＋降级，不拖垮快照。
-        import xrepos
+        import gh
         calls = []
 
         def api(method, repo, path):
@@ -2353,7 +2353,7 @@ class Ops197VerdictRowsTest(unittest.TestCase):
                     "date": "2026-12-12T00:30:00Z"}}}
             return 404, {}
 
-        snap = xrepos.XRepoSource(api=api).build_snapshot(
+        snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-trpg",), now=NOW_I)
         entry = snap["muse-trpg"]
         self.assertEqual(entry["pr_comments"]["400"][0]["id"], 9001)
@@ -2823,15 +2823,15 @@ class Ops94Test(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(tmp, "clerk-drafts")))
 
     def test_degradations_counted_and_disclosed(self):
-        import ghsource
+        import gh
         from reconciler import apply as iolive
-        import xrepos
+        import gh
         # enrich：单项失败保留已取正文，降级计数可见
         def api(method, repo, path):
             if path == "issues/1":
                 return 200, {"body": "正文一"}
             return 500, {}
-        gs = ghsource.GhSource(api=api)
+        gs = gh.GhSource(api=api)
         payload = {"action": "closed",
                    "pull_request": {"merged": True,
                                     "body": "Closes #1 Closes #2"}}
@@ -2845,12 +2845,12 @@ class Ops94Test(unittest.TestCase):
         self.assertEqual(len(degraded), 1)
         # （熔断计数源 recent_clerk_commits 已随 main 删熔断移除，
         # 其降级披露随之退役，不再断言。）
-        # xrepos 非 list + truncated：逐项进 degraded，planner 出声
+        # gh.xrepo 非 list + truncated：逐项进 degraded，planner 出声
         def xapi(method, repo, path):
             if "state=open" in path:
                 return 200, {"not": "a list"}
-            return 200, [{"number": i} for i in range(xrepos.PER_PAGE)]
-        snap = xrepos.XRepoSource(api=xapi).build_snapshot(
+            return 200, [{"number": i} for i in range(gh.PER_PAGE)]
+        snap = gh.XRepoSource(api=xapi).build_snapshot(
             repos=("muse-ops",), now=NOW_I)
         self.assertEqual(len(snap["muse-ops"]["degraded"]), 2)
         ev = {"key": "schedule", "type": "schedule", "repo": "muse-pings",
@@ -3200,7 +3200,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
     def test_snapshot_open_issues_all_repos_with_created_at(self):
         # main 的 M11 已把 open_issues 扩到全仓（状态块维护消费 body）；
         # ops#84 B 只读 muse-ops 并靠 created_at 判 T0，两口径并存。
-        import xrepos
+        import gh
         def api(method, repo, path):
             if "issues?state=open" in path:
                 return 200, [
@@ -3210,7 +3210,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
                      "created_at": "2026-12-11T10:00:00Z",
                      "updated_at": "2026-12-11T11:00:00Z"}]
             return 200, []
-        snap = xrepos.XRepoSource(api=api).build_snapshot(
+        snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-ops", "muse-exp"), now=NOW_I)
         # updated_at 一并入快照（ops#499 久未更新检测，零新增请求）
         want = [{"number": 71, "title": "普通单", "body": "",
@@ -3222,7 +3222,7 @@ class OpsIssueCoverageTest(unittest.TestCase):
 
 
 class OpsCloseExtrasTest(unittest.TestCase):
-    """xrepos 证据面补齐（ops#305）：显式关联/合同点名 PR 补
+    """gh.xrepo 证据面补齐（ops#305）：显式关联/合同点名 PR 补
     base_ref、开放单评论分页取全、超上限按读取失败。旧文员
     关键词自动关单/催办已删，关单只走 close_when/B 级提议。"""
     NOW = 1797000000
@@ -3233,7 +3233,7 @@ class OpsCloseExtrasTest(unittest.TestCase):
             epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def test_snapshot_extras_comments_base_and_merged_at(self):
-        import xrepos
+        import gh
 
         def api(method, repo, path):
             if repo.endswith("muse-pings"):
@@ -3262,7 +3262,7 @@ class OpsCloseExtrasTest(unittest.TestCase):
                 return 404, {}
             return 404, {}
 
-        snap = xrepos.XRepoSource(api=api).build_snapshot(
+        snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-ops", "muse-pings"), now=self.NOW)
         pr = snap["muse-pings"]["merged_prs"][0]
         self.assertEqual(pr["merged_at"], "2026-12-11T09:00:00Z")
@@ -3274,7 +3274,7 @@ class OpsCloseExtrasTest(unittest.TestCase):
     def test_contract_named_pr_base_enriched(self):
         # ops#305：单机读头 close_when 点名的 PR 补 base_ref
         # （pr_merged 按 base_ref 判落地）；正文顺带提及不补。
-        import xrepos
+        import gh
 
         def api(method, repo, path):
             if repo.endswith("muse-trpg"):
@@ -3305,7 +3305,7 @@ class OpsCloseExtrasTest(unittest.TestCase):
                 return 404, {}
             return 404, {}
 
-        snap = xrepos.XRepoSource(api=api).build_snapshot(
+        snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-ops", "muse-trpg"), now=self.NOW)
         pr = snap["muse-trpg"]["merged_prs"][0]
         self.assertEqual(pr["base_ref"], "main")
@@ -3345,7 +3345,7 @@ class OpsCloseExtrasTest(unittest.TestCase):
     def test_comments_paginated_beyond_first_page(self):
         # 评论超 100 条必须分页取全，最旧第一页之外的最新
         # 评论（B 级反馈/斜杠命令都在尾部）要读得到。
-        import xrepos
+        import gh
         filler = [{"body": f"旧评论 {i}",
                    "created_at": "2026-12-11T08:00:00Z",
                    "html_url": f"https://example/old{i}"}
@@ -3357,7 +3357,7 @@ class OpsCloseExtrasTest(unittest.TestCase):
                  "created_at": "2026-12-11T11:00:00Z",
                  "html_url": "https://example/last"}]
         api = self._comments_api(702, {1: filler, 2: tail})
-        snap = xrepos.XRepoSource(api=api).build_snapshot(
+        snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-ops", "muse-pings"), now=self.NOW)
         comments = snap["muse-ops"]["issue_comments"]["702"]
         self.assertEqual(len(comments), 102)
@@ -3367,12 +3367,12 @@ class OpsCloseExtrasTest(unittest.TestCase):
     def test_comments_over_cap_unreadable(self):
         # 评论页数超上限：按读取失败处理（记 None＋degraded
         # 披露），planner 本轮跳过该单，不拿截断证据面判读。
-        import xrepos
+        import gh
         full_page = [{"body": "评论", "created_at": "2026-12-11T08:00:00Z",
                       "html_url": "https://example/x"}] * 100
         api = self._comments_api(703, {p: full_page
                                        for p in range(1, 30)})
-        snap = xrepos.XRepoSource(api=api).build_snapshot(
+        snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-ops", "muse-pings"), now=self.NOW)
         self.assertIsNone(snap["muse-ops"]["issue_comments"]["703"])
         self.assertTrue(any("评论" in d
@@ -3887,7 +3887,7 @@ class CiRedReminderTest(unittest.TestCase):
     def test_snapshot_checks_carry_run_order_fields(self):
         # 快照须带 id/started_at/completed_at，同名多跑才判得了
         # 先后（板行 2063）；缺字段时 planner 只能优先级兜底。
-        import xrepos
+        import gh
         def api(method, repo, path):
             if "issues?state=open" in path:
                 return 200, [{"number": 400, "title": "[bai6] 某件",
@@ -3910,7 +3910,7 @@ class CiRedReminderTest(unittest.TestCase):
                     "started_at": "2026-12-13T01:00:00Z",
                     "completed_at": "2026-12-13T01:01:00Z"}]}
             return 404, {}
-        snap = xrepos.XRepoSource(api=api).build_snapshot(
+        snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-trpg",), now=NOW_I)
         checks = snap["muse-trpg"]["pr_checks"]["400"]["checks"]
         self.assertEqual(checks, [{

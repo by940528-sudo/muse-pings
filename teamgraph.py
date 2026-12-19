@@ -4,8 +4,8 @@
 为什么存在：链长、负载分解、卡住判据这类口径，过去每次巡查都靠人
 手拼板数据，拼两次可能得两个结论。本模块把全部口径收敛到一处：
 输入只有 teamlib 的 Row dict、戳与时刻，输出只有结构化 dict；
-读板、读 GitHub、格式化全在别的模块（schema / ghread /
-render），本模块不碰任何 I/O，夹具可全量断言。
+读板、读 GitHub、格式化全在别的模块（boardsnap / gh.entity /
+teamquery），本模块不碰任何 I/O，夹具可全量断言。
 
 口径正本＝muse-ops spec/参考层/team查询面设计.md 第五节：
 - 图节点＝活板行＋归档行（归档行以 archived=True 参与；只有 id、
@@ -20,7 +20,7 @@ render），本模块不碰任何 I/O，夹具可全量断言。
   深度只答「链有多长」，与完成无关：done 节点照常计深度。
 - 成环：环内深度按 SCC 压缩后一步计，环本身作异常单列
   （in_cycle／cycles），不许遍历爆栈或给环编造深度。
-- 年龄一律以版本时间计（schema 给出 {行号: 当前 (state, owner)
+- 年龄一律以版本时间计（boardhist 给出 {行号: 当前 (state, owner)
   组合的进入时刻}）；无版本时间时年龄项为 None 并标 age_known
   为 False，不许拿 updated 冒充（updated 混着 nudge 等元数据写）。
 - 负载标量不另立口径：total 直接用 teamlib.load_count
@@ -30,7 +30,8 @@ import statistics
 
 import boardactivity
 import teamlib
-from rules import policy  # noqa: E402 阈值单点（ops#661）
+from rules.policy import (  # noqa: E402 阈值单点（ops#661）
+    BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC, READY_UNCLAIMED_SEC)
 
 
 
@@ -48,7 +49,7 @@ def expected_waiting(index, rows, now):
     任务等待期已删（by940528-sudo/muse-ops#526 板行 3707），
     广播行 24h 预期等待窗亦删（同单板行 3780，裁定评论
     7770904485）：广播行落行后下一轮即以 ready_unclaimed 出声，
-    不再单列。字段保留为空表，兼容 patrol/render 消费面与
+    不再单列。字段保留为空表，兼容 patrol/teamquery 消费面与
     查询 schema（QUERY_SCHEMA_VER=11）。"""
     return []
 
@@ -309,16 +310,16 @@ def _stale_unblocked(r, now, by_id, arch):
         r.get("blocked_by") or [], by_id, arch) or 0,
         boardactivity.substantive_activity_at(r, by_id, arch))
     since = max(updated, cand if cand <= now else 0)
-    return since if now - since > policy.STALE_UNBLOCKED_SEC \
+    return since if now - since > teamlib.STALE_UNBLOCKED_SEC \
         else False
 
 
 def board_findings(index, rows, stamp_epochs, now, ages=None,
-                   ready_unclaimed_sec=policy.READY_UNCLAIMED_SEC,
-                   dispatch_cap=policy.DISPATCH_CAP_SEC,
-                   blocker_idle_sec=policy.BLOCKER_IDLE_SEC):
+                   ready_unclaimed_sec=READY_UNCLAIMED_SEC,
+                   dispatch_cap=DISPATCH_CAP_SEC,
+                   blocker_idle_sec=BLOCKER_IDLE_SEC):
     """板侧卡住扫描。stamp_epochs 为 {代号: 戳 epoch}。每条 finding： {category, row_id, owner, waiting_on,
-    since, action}（EXP-0007 四件套）。GitHub 侧类别不在本函数，由同层 stuck_findings 拼 ghread 结果补入（ops#613
+    since, action}（EXP-0007 四件套）。GitHub 侧类别不在本函数，由同层 stuck_findings 拼 gh.entity 结果补入（ops#613
     R5）。"""
     by_id = index["by_id"]
     out = []
@@ -374,7 +375,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     progress_total=stall["total"])
             if r["owner"] != "pool":
                 ep = (stamp_epochs or {}).get(r["owner"])
-                if ep is None or now - ep > policy.T1_SEC:
+                if ep is None or now - ep > teamlib.T1_SEC:
                     add("owner_silent", r, r["owner"], ep,
                         "owner 戳已过期：先敲 owner 确认存活；确认掉线按"
                         "改派流程接手（活的恢复与人解耦）")
@@ -520,7 +521,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     out.sort(key=lambda f: (order.get(f["category"], 10), f["row_id"]))
     return out
 
-# ---------- stuck GitHub 侧判读（ops#613 R5：自呈现层 render
+# ---------- stuck GitHub 侧判读（ops#613 R5：自呈现层 teamquery
 # 归位判据层；patrol 不再 import render，src 前缀直引 teamlib
 # 单点。呈现层 stuck_result 只组装结果 dict 与格式化。） ----------
 
@@ -533,6 +534,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
 # 不更新对象状态，无冷却则检查行一 done 下一巡查即叠新行；
 # done 后静默再满窗仍未消解则再报（新一段）。patrol 自动收尾
 # （meta.patrol_closed）不启动冷却。
+PATROL_COOLDOWN_SEC = teamlib.STALE_ENTITY_SEC
 
 
 def _patrol_cooled(rows, src, now, basis_epoch=None):
@@ -551,7 +553,7 @@ def _patrol_cooled(rows, src, now, basis_epoch=None):
         if basis_epoch and basis_epoch > int(det):
             continue
         if now - max(int(det), r.get("updated") or 0) \
-                <= policy.PATROL_COOLDOWN_SEC:
+                <= PATROL_COOLDOWN_SEC:
             return True
     return False
 
@@ -715,7 +717,7 @@ def _held_only_findings(snap, now, xrepo):
                 continue
             hold_ats = [teamlib.hold_at(r) for r in live]
             oldest = min(hold_ats) if all(hold_ats) else 0
-            if oldest and now - oldest <= policy.STALE_ENTITY_SEC:
+            if oldest and now - oldest <= teamlib.STALE_ENTITY_SEC:
                 continue
             if _patrol_cooled(snap["all_rows"],
                               teamlib.HELD_ONLY_SRC_PREFIX + ref, now,
@@ -749,7 +751,7 @@ def _held_only_findings(snap, now, xrepo):
 
 
 def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
-    """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417， 用户 2026-12-15 亲示）：非阻塞 open 单/PR 的静默起算距今超 policy.STALE_ENTITY_SEC（1.5h）-> 一对象一条 stale_entity finding，交 patrol
+    """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417， 用户 2026-12-15 亲示）：非阻塞 open 单/PR 的静默起算距今超 teamlib.STALE_ENTITY_SEC（1.5h）-> 一对象一条 stale_entity finding，交 patrol
     按对象落 pool 检查行（src 机读标记见 teamlib.STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋
     open_prs 全仓列表（updated_at 列表响应自带，零新增 REST， 沿既有快照路径）；xrepo 缺省/某仓 error 时该仓 不判（disclosures
     已报 xrepo_error_repos，读不到不当干净）。
@@ -797,7 +799,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         # 不再抑制 stale，单静默超窗照报、落检查行提醒处置。
         if teamlib.is_held(r):
             ha = teamlib.hold_at(r)
-            return bool(ha) and now - ha <= policy.STALE_ENTITY_SEC
+            return bool(ha) and now - ha <= teamlib.STALE_ENTITY_SEC
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return True
         bb = r.get("blocked_by") or []
@@ -826,7 +828,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
             if updated is None:
                 unknown += 1
                 continue
-            if now - updated <= policy.STALE_ENTITY_SEC:
+            if now - updated <= teamlib.STALE_ENTITY_SEC:
                 continue
             if ref in covered_refs:
                 continue
@@ -854,7 +856,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 # 检查耗时超 2h 时 done 后仍冷却满 2h。
                 if det.isdigit() and updated <= int(det) and \
                         now - max(int(det), r.get("updated") or 0) \
-                        <= policy.STALE_ENTITY_SEC:
+                        <= teamlib.STALE_ENTITY_SEC:
                     cooled = True
                     break
             if cooled:
@@ -878,7 +880,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
             activity, since = boardactivity.stale_baseline(
                 updated, actionable, by_id,
                 index.get("archived_ids") or (), now)
-            if now - since <= policy.STALE_ENTITY_SEC:
+            if now - since <= teamlib.STALE_ENTITY_SEC:
                 continue  # 刚解锁/活动未满阈值，不计静默
             findings.append({
                 "category": "stale_entity",

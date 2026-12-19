@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """rules.reviewhold — 同头挂起续审信号判据单点（板行 4767）。
 
-纯判读层：输入 PR 事实面（suspended_reviews 由 worldio/ghread
+纯判读层：输入 PR 事实面（suspended_reviews 由 gh.sync/gh.entity
 同批评论补取，帖式解析单点 schema.parse_suspended_review），
 输出信号 entry 或 None；derive 呈现与 claim 现查共用，不产
 动作。独立小模块承接判据，derive 灰名单体量只许缩（同

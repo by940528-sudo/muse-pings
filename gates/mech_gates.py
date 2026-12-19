@@ -65,7 +65,8 @@ BASELINE_MERGES = {
                       "boardhist.py": 361},
     },
 }
-SCAN_GLOBS = ("*.py", "clerk/*.py", "rules/*.py", "reconciler/*.py",
+SCAN_GLOBS = ("*.py", "clerk/*.py", "gh/*.py", "rules/*.py",
+              "reconciler/*.py",
               ".github/scripts/*.py", "gates/*.py")
 SCAN_FILES = ("team",)
 

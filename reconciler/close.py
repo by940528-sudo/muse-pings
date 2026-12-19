@@ -10,7 +10,7 @@ sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import schema  # noqa: E402
 import inbox  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
 from rules.predicates import (  # noqa: E402 判据单点
     thread_ref, parse_command_signer, _cmd_src_key, _cmd_seen, _cmd_rest, XREPO_REPOS, _close_facts, _proposal_records,
@@ -76,7 +76,7 @@ def _close_scan_inputs(ev, now):
                     "title": issue.get("title") or "",
                     "body": issue.get("body") or ""})
     scan = {
-        "owner": xrepos.OWNER, "ops_repo": "muse-ops",
+        "owner": gh.OWNER, "ops_repo": "muse-ops",
         "ops_ok": ops_ok, "board_done_ok": board_done_ok,
         "ops_open_numbers": [it.get("number") for it in
                              ops_data.get("open_issues") or []],
@@ -91,7 +91,7 @@ def _close_scan_inputs(ev, now):
     facts = _close_facts(snap)
     contracts = []
     if ops_ok:
-        issues = [dict(it, repo=f"{xrepos.OWNER}/muse-ops",
+        issues = [dict(it, repo=f"{gh.OWNER}/muse-ops",
                        state="open")
                   for it in ops_data.get("open_issues") or []]
         contracts = inbox.parse_contracts(issues)

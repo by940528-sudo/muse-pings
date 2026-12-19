@@ -14,12 +14,12 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
+from rules.policy import ORIGIN_CHECK_GRACE_SEC  # noqa: E402 阈值单点（ops#661）
 from schema import (  # noqa: E402
     _INLINE_CODE_RE, clean_body, find_command, parse_signer,
 )
 from .predicates import PREFIX, XREPO_REPOS, parse_command_signer  # noqa: E402
-from rules.policy import ORIGIN_CHECK_GRACE_SEC  # noqa: E402 阈值单点（ops#661）
 
 
 # 裁定口径（ops#84 评论 7617068550；2h 宽限已删并加自销，
@@ -373,7 +373,7 @@ def _close_facts(snap):
         data = snap.get(repo) or {}
         if data.get("error"):
             continue
-        full = f"{xrepos.OWNER}/{repo}"
+        full = f"{gh.OWNER}/{repo}"
         seen_pr = set()
         for state, key in (("open", "open_prs"), ("closed", "merged_prs"),
                            ("closed", "closed_prs")):

@@ -63,7 +63,7 @@ REGISTRY = {
                          "execsnap 快照子进程内部注入原目录",
                          "2026-12-19", None),
     "TEAM_REST_COUNT_FILE": ("internal", "",
-                             "team_transport/execsnap 内部钉账本路径",
+                             "gh.transport/execsnap 内部钉账本路径",
                              "2026-12-19", None),
     # ---- 到期类：D8 未核清（他机任务正文不可见）或回滚面，
     # 登记默认到期 2027-01-02（登记日+14 天）；到期未删 CI
@@ -162,7 +162,7 @@ EXEMPT = {
 # 动态名直读灰名单（只缩不增）：(文件, 理由)。登记表外动态
 # 拼接名一律报红，此表是唯一例外，新增须审查确认非开关。
 DYNAMIC_ALLOW = {
-    "team_transport.py": "TEAM_AUTH=env:<变量名> 按名取凭据值，"
+    "gh/transport.py": "TEAM_AUTH=env:<变量名> 按名取凭据值，"
                          "变量名来自凭据形态串、非开关名",
 }
 
