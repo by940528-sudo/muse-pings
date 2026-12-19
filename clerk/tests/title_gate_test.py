@@ -168,7 +168,7 @@ class PatrolFindingTest(unittest.TestCase):
 
 class ClerkBlockedPromptTest(unittest.TestCase):
     def test_blocked_registration_prompts_not_rollback(self):
-        import clerk_actions
+        import reconciler
         rows = [row(id=1503, owner="bai1", state="doing",
                     ref="ops#379"),
                 row(id=1600, owner="bai10", state="doing",
@@ -177,7 +177,7 @@ class ClerkBlockedPromptTest(unittest.TestCase):
                     blocked_by=[])]
         ev = {"body": "[bai10] /blocked #1503 ｜ 到期推进",
               "number": 379, "repo": "muse-ops"}
-        plans = clerk_actions.plan_blocked(ev, rows, T)
+        plans = reconciler.reconcile_blocked(ev, rows, T)
         self.assertEqual(plans[0]["kind"], "blocked-row")
         # 登记照常落（不回滚），确认帖附一致性提示明示仍缺 1504
         self.assertEqual(plans[0]["update"]["set"]["blocked_by"],

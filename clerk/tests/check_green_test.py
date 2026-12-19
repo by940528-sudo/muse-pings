@@ -271,11 +271,11 @@ class WorldbuildCiTest(unittest.TestCase):
                 "facts": {"prs": [pr(checks=[check()])],
                           "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
-        files, _result, digest = inbox.build_shadow(snap, NOW)
+        files, _result, digest = inbox.build_world(snap, NOW)
         self.assertIn("ci/lint.json", files)
         snap2 = json.loads(json.dumps(snap))
         snap2["facts"]["prs"][0]["checks"][0]["conclusion"] = "failure"
-        _f2, _r2, digest2 = inbox.build_shadow(snap2, NOW)
+        _f2, _r2, digest2 = inbox.build_world(snap2, NOW)
         self.assertNotEqual(digest, digest2)  # 结论变哈希必变
 
 

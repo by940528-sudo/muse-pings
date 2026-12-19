@@ -16,8 +16,8 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402
-import clerk_actions  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
+import reconciler  # noqa: E402
 import teamlib  # noqa: E402
 from rules.close import close_rule  # noqa: E402
 
@@ -78,7 +78,7 @@ class BoardDoneCloseTest(unittest.TestCase):
     def plan(self, e, rows=(), planned=()):
         # 关单单函数直关段隔离：ops_ok=False 只关 A/B 段，
         # 直关完整性门由输入组装按快照事实算（ops#639）。
-        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs = reconciler._close_scan_inputs(e, NOW)
         inputs["scan"]["ops_ok"] = False
         return close_rule(board=list(rows),
                           planned=list(planned),
@@ -344,7 +344,7 @@ class BoardDoneCloseTest(unittest.TestCase):
                archived=archived, merged=merged)
         e["xrepo"]["muse-ops"]["issue_comments"] = {"549": [],
                                                     "550": []}
-        actions = clerk_mod.plan_scan(e, [], NOW, {})
+        actions = clerk_mod.reconcile_scan(e, [], NOW, {})
         self.assertEqual(closes(actions), [("muse-ops", 549)])
         self.assertEqual(
             [a for a in actions if a.get("kind") in
@@ -361,7 +361,7 @@ class BoardDoneCloseTest(unittest.TestCase):
     def test_plan_scan_integration_no_pool_row(self):
         archived = [row(3996, "ops#551")]
         e = ev({"muse-ops": [issue(551)]}, archived=archived)
-        actions = clerk_mod.plan_scan(e, [], NOW, {})
+        actions = clerk_mod.reconcile_scan(e, [], NOW, {})
         self.assertIn(("muse-ops", 551), closes(actions))
         self.assertEqual(
             [a for a in actions

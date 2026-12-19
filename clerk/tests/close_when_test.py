@@ -19,8 +19,8 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402,F401
-import clerk_actions  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402,F401
+import reconciler  # noqa: E402
 import derive as D  # noqa: E402
 from rules.close import close_rule  # noqa: E402
 
@@ -80,7 +80,7 @@ class ALevelTest(unittest.TestCase):
     def plan(self, e, rows=()):
         # 关单单函数 close_when 段隔离：board_done_ok=False
         # 只关直关段（ops#639）。
-        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs = reconciler._close_scan_inputs(e, NOW)
         inputs["scan"]["board_done_ok"] = False
         return close_rule(board=list(rows), **inputs)["actions"]
 
@@ -164,7 +164,7 @@ class BLevelTest(unittest.TestCase):
     def plan(self, e, rows=()):
         # 关单单函数 close_when 段隔离：board_done_ok=False
         # 只关直关段（ops#639）。
-        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs = reconciler._close_scan_inputs(e, NOW)
         inputs["scan"]["board_done_ok"] = False
         return close_rule(board=list(rows), **inputs)["actions"]
 
@@ -319,7 +319,7 @@ class ProposalRowSyncTest(unittest.TestCase):
     def plan(self, e, rows=()):
         # 关单单函数 close_when 段隔离：board_done_ok=False
         # 只关直关段（ops#639）。
-        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs = reconciler._close_scan_inputs(e, NOW)
         inputs["scan"]["board_done_ok"] = False
         return close_rule(board=list(rows), **inputs)["actions"]
 

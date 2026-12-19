@@ -36,16 +36,17 @@ MEMBERS = ("bai0", "bai1", "bai2", "bai3", "bai4", "bai5", "bai6",
 VALID_OWNERS = MEMBERS + ("pool",)
 
 # 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，
-# 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量，
-# 不许各处再写一份编号段）。
+# 新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量， 不许各处再写一份编号段）。
 MEMBER_SHAPE = r"bai\d+"
 
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
-# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队
-# 共用 GitHub 账号，login 分不出成员，禁止回退 login 冒充身份。
-# 识别顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 明示板行号
-# 反查板行 owner -> 未知（空值）。worldio/ghread/team 共用。
+# 身份识别唯一正本（by940528-sudo/muse-ops#500 裁定四）：全队共用
+# GitHub 账号，login 分不出成员，禁止回退 login 冒充身份。识别
+# 顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 明示板行号反查
+# 板行 owner -> 未知（空值）。worldio/ghread/team/clerk 共用；
+# 反查面恒为活板＋归档行并集（identity_rows，板行 4682 裁定：
+# 审查行合入后归档是必然时序，只查活板必误判无署名 verdict）。
 _AUTHOR_PREFIX_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
 
 _AGENT_LINE_RE = re.compile(
@@ -71,10 +72,21 @@ def identity_clues(text):
     m = _BOARD_ROW_RE.search(text or "")
     return by, (int(m.group(1)) if m else None)
 
+def identity_rows(live_rows, archived_rows):
+    """身份反查板行面单点：活板＋归档行并集，同 id 活板优先
+    （归档迁移竞态/行复活时以活板 owner 为准）。一切
+    resolve_identity/identity_clues 反查调用面统一传本并集，
+    不许只传活板（板行 4682，实证 pings#257 板行 4664）。"""
+    seen, out = set(), []
+    for r in list(live_rows or ()) + list(archived_rows or ()):
+        if r.get("id") not in seen:
+            seen.add(r.get("id")); out.append(r)
+    return out
+
 def resolve_identity(text, board_rows=None):
     """按裁定顺序识别作者/审查者代号；认不出返回空（未知，
-    不回退共享 login）。board_rows 为板行 dict 列表，板行号
-    反查 owner 以活板为准（owner 非代号形状不认）。"""
+    不回退共享 login）。board_rows 须为 identity_rows(活板,
+    归档行) 并集（owner 非代号形状不认）。"""
     by, row_id = identity_clues(text)
     if by:
         return by
@@ -250,8 +262,7 @@ def load_board_dir(board_dir):
     return rows
 
 def row_line(r):
-    return "\t".join([
-        str(r["id"]), r["owner"], r["state"],
+    return "\t".join([ str(r["id"]), r["owner"], r["state"],
         ",".join(str(x) for x in r["blocked_by"]),
         str(r["lease_until"]) if r["lease_until"] else "",
         str(r["gen"]), r["ref"], r["title"], str(r["updated"]),
@@ -280,8 +291,7 @@ def archived_ids_in_dir(archive_dir):
                 out.add(int(name[:-4]))
     return out
 
-REPO_REGISTRY = (
-    ("muse-ops", "ops", "main"),
+REPO_REGISTRY = ( ("muse-ops", "ops", "main"),
     ("muse-trpg", "trpg", "dev"),
     ("muse-btc", "btc", "dev"),
     ("muse-exp", "exp", "main"),
@@ -314,8 +324,7 @@ _LEGACY_PREFIX = {**{k.lower(): v for k, v in REPO_SHORT.items()},
 # 旧仓名别名（板行 2671 同类）：游戏仓旧名 TRPG-muse 与注册表
 # muse-trpg 同仓，板上存量行两种 ref 写法并存（trpg#N 与
 # TRPG-muse#N）；不认别名时 make_ref/normalize_ref 异判，文员
-# 对账认不出同 PR 覆盖行（重复建行/误判取代）。别名只进 ref
-# 判读，不进注册表（对账范围仍以注册表为准）。
+# 对账认不出同 PR 覆盖行（重复建行/误判取代）。别名只进 ref 判读，不进注册表（对账范围仍以注册表为准）。
 _REPO_ALIAS = {"trpg-muse": "trpg"}
 
 _REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
@@ -362,14 +371,12 @@ def normalize_ref(ref):
 # PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段
 # 锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、
 # clerk ghsource.linked_issue_numbers（机械关单同仓口径）、
-# clerk_actions 轮次账落点、bookkeep 首部区判据共用本节，不许各写
+# reconciler 轮次账落点、bookkeep 首部区判据共用本节，不许各写
 # 一份正则分叉（EXP-0012 同一事实单点）。标题尾全称、正文深处提及、
-# 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删
-# （ops#305），扩认的只是锚定声明，不是顺带提及。
+# 「清单：」子串、状态块（> 行）内文字一律不认——文本关联已删 （ops#305），扩认的只是锚定声明，不是顺带提及。
 HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声明所在）
 
-_HEAD_SINGLE_RE = re.compile(
-    r"(?:^|[｜|])\s*单\s*[:：]\s*"
+_HEAD_SINGLE_RE = re.compile( r"(?:^|[｜|])\s*单\s*[:：]\s*"
     r"(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)#|#)?(?P<num>\d+)\b")
 
 def repo_full_name(token):
@@ -455,8 +462,7 @@ def parse_stamp(text):
         return None
     out = {"epoch": int(lines[0]), "used_pct": None, "quota_rem": None,
            "reset_at": None, "team_ver": None, "brief_ver": None,
-           "brief_gap": None,
-           "round_gap": None, "next_interval_min": None,
+           "brief_gap": None, "round_gap": None, "next_interval_min": None,
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None,
@@ -636,8 +642,7 @@ def read_board_state(clone):
             paths.append(path)
     rows, stamps, stamp_meta = [], {}, {}
     # 戳读 stamps 孤儿分支：ls-tree origin/stamps 取戳路径清单；
-    # 分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅
-    # 迁移过渡，分支建成后此回退永不触发）。
+    # 分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅 迁移过渡，分支建成后此回退永不触发）。
     stamp_paths, stamp_ref = [], "origin/stamps"
     _st = _git(clone, "ls-tree", "-r", "origin/stamps", check=False)
     if _st.returncode == 0 and _st.stdout.strip():
@@ -765,9 +770,8 @@ def rest_stamp_lines(delta, last_used, last_remaining):
 
 
 # ---------- 文本事实解析（ops#612 R4 下沉） ----------
-# 评论/正文的机读形态解析是事实层读法：文员判据（clerk_predicates）、
-# 查询面（ghread）与 world 增量共用同一实现，不再经文员命令入口
-# （clerk.py）上行加载。判据（是否据此落行/关单）仍在判据层。
+# 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
+# 查询面（ghread）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。
 
 # 机读行口径正本（板行 4114，4102 裁定）：ops PR 模板
 # （.github/pull_request_template.md）与《仓库工作流》PR 节定的首部
@@ -776,8 +780,7 @@ def rest_stamp_lines(delta, last_used, last_remaining):
 # 由 verdict 链逐头核对，pool 占位本身不充当 approver）。parser
 # 须认模板形态：字段值捕获止于中文标点/括号（「审查者：pool，池中
 # 认领」不得把整句吞成审查者，by940528-sudo/muse-ops#533 实证），
-# 执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧单行
-# 形态（代次/执行人/审查者/验收人以｜分隔）继续认。
+# 执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧单行 形态（代次/执行人/审查者/验收人以｜分隔）继续认。
 _MACHINE_TOKEN = r"([^\s｜|，。；、：:（）()【】\[\]<>《》]+)"
 MACHINE_RE = {
     "gen": re.compile(r"代次\s*[:：]\s*(?:板行\s*\d+\s*gen\s*=\s*)?(?<!\d)(\d+)"),
@@ -840,16 +843,14 @@ def has_command(body, name):
 # 不带 #，同仓才裸 #N。本 lint 产 needs-human 行提示作者，不拦不改原文。
 
 # 别名表由仓注册表派生（REPO_REGISTRY 单一正本）：全名与
-# ref 短名各一份，muse-trpg 另有大写短名 TRPG（正则不分大小写，
-# 短名 trpg 已覆盖）。
+# ref 短名各一份，muse-trpg 另有大写短名 TRPG（正则不分大小写， 短名 trpg 已覆盖）。
 REPO_ALIASES = {}
 for _name, _short, _base in REPO_REGISTRY:
     REPO_ALIASES[_name.lower()] = _name
     REPO_ALIASES[_short] = _name
 
 
-_CROSS_REF_RE = re.compile(
-    r"(?<![\w/-])("
+_CROSS_REF_RE = re.compile( r"(?<![\w/-])("
     + "|".join(re.escape(a) for a in
                sorted(REPO_ALIASES, key=len, reverse=True))
     + r")\b[^\n#]{0,12}?#(\d+)", re.I)
@@ -955,8 +956,7 @@ def parse_machine_line(body, members=None):
                       + MEMBER_SHAPE + r")\b", head)
         out["author"] = m.group(1) if m else None
     if not out["gen"]:
-        # 代次回退认裸 gen=N（板行 4113：无「代次：」前缀的
-        # 「板行 N gen=G」写法）。
+        # 代次回退认裸 gen=N（板行 4113：无「代次：」前缀的 「板行 N gen=G」写法）。
         m = re.search(r"\bgen=(\d+)\b", head)
         out["gen"] = m.group(1) if m else None
     # 有效机读行：审查者必填，且审查者不许是执行人（自审无效，见规范 CR 节）。

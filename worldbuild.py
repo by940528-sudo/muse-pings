@@ -21,7 +21,7 @@
    仍发布清理，不被去重挡住。推送失败不强推、degraded 出声，
    下轮事件/轮询自然重试。
 
-防抖 state（derive prev）随 world.json 的 shadow_state 字段同批落盘，
+防抖 state（derive prev）随 world.json 的 derive_state 字段同批落盘，
 下轮读回作 prev——义务出现/消解防抖跨运行连续，不靠进程内存。
 
 首拉种子：world 分支无 prev 时不全量首拉（历史 PR 补取约 3 请求/张，
@@ -36,7 +36,7 @@ metrics/latency.json 的样本环（最近 500 条），P50/P95 由样本现算�
 样本变化本身不触发提交（无新义务时不为记一笔延迟而提交）。
 
 用法（Actions workflow 与本地实测同一入口）：
-  python3 worldrun.py shadow [--root .] [--branch world]
+  python3 worldrun.py publish [--root .] [--branch world]
       [--event-name pull_request] [--event-path $GITHUB_EVENT_PATH]
       [--seed-days 3] [--dry-run]
   打印一行 JSON 摘要：published/content_hash/obligations/rest/degraded。
@@ -83,7 +83,7 @@ def _git(root, args, input_bytes=None, env_extra=None):
 def _is_managed(path):
     """受管命名空间：影子产出自有文件，全量替换（见文件头第 3 点）。"""
     return (path in ("world.json", "metrics/latency.json",
-                     "metrics/stale-lease-shadow.json",
+                     "metrics/stale-lease.json",
                      "metrics/rest-counts.json",
                      "proposals/proposals.json")
             or (path.startswith("inbox/") and path.endswith(".json")
@@ -97,7 +97,7 @@ _DAILY_PAGE_RE = re.compile(r"^metrics/\d{4}-\d{2}-\d{2}\.md$")
 
 def publish_files(root, files, digest, branch="world", push=True):
     """文件集经 store.publish 单提交推孤儿分支（GitBackend 本地
-    git，ops#647）：与分支上现有 shadow 哈希相同且无陈旧受管
+    git，ops#647）：与分支上现有 derive 哈希相同且无陈旧受管
     文件则零提交（幂等重跑，EXP-0013）；受管命名空间全量替换
     （删陈旧成员 inbox 等），保留分支上非受管文件；推送失败
     不强推、degraded 出声。返回 {published, commit, degraded,
@@ -115,7 +115,7 @@ def publish_files(root, files, digest, branch="world", push=True):
             old = None
             if text:
                 try:
-                    old = json.loads(text).get("shadow_hash")
+                    old = json.loads(text).get("derive_hash")
                 except (ValueError, UnicodeDecodeError):
                     old = None
             unpublished = []
@@ -135,7 +135,7 @@ def publish_files(root, files, digest, branch="world", push=True):
     try:
         store.Store(backend).publish(
             plan,
-            f"world shadow {digest[:12]} (by940528-sudo/muse-ops#294)",
+            f"world derive {digest[:12]} (by940528-sudo/muse-ops#294)",
             branch=branch, retries=2, on_retry=lambda *a: None)
     except _DedupSkip as e:
         return {"published": False, "commit": e.parent,
@@ -183,7 +183,7 @@ def seed_prev(now, seed_days, repos):
             "facts": {"prs": [], "issues": [], "branches": []}}
 
 
-def run_shadow(root=".", branch="world", event_name="", event_path="",
+def run_publish(root=".", branch="world", event_name="", event_path="",
                seed_days=3, dry_run=False, api=None, now=None,
                daily_pages_fn=None):
     """一轮影子运行：读 prev（world 分支）-> worldio 组装快照 ->
@@ -203,7 +203,7 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
     if prev_text:
         try:
             prev = json.loads(prev_text)
-            prev_state = prev.get("shadow_state")
+            prev_state = prev.get("derive_state")
         except ValueError:
             degraded.append("world 分支 prev world.json 解析失败，"
                             "按种子重起（事实面重建）")
@@ -227,7 +227,7 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
             "published": False, "skipped": True, "reason": skip,
             "commit": "", "content_hash": (prev or {}).get(
                 "content_hash"),
-            "shadow_hash": (prev or {}).get("shadow_hash"),
+            "derive_hash": (prev or {}).get("derive_hash"),
             "obligations": None, "pool": None, "inbox_members": [],
             "daily_pages": [], "contracts": None,
             "rest": {"total": 0, "errors": 0, "by_repo": {},
@@ -274,12 +274,12 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
         degraded.append(f"每日五个数生成失败：{e}")
         snapshot["degraded"] = degraded + list(
             snapshot.get("degraded") or [])
-    files, result, digest = inbox.build_shadow(
+    files, result, digest = inbox.build_world(
         snapshot, now, prev_state=prev_state, latency_samples=samples,
         root=root, daily_pages=daily_pages)
     # 哈希标记与主体同批：写进 world.json 后再发布（EXP-0013）
     world_doc = json.loads(files["world.json"])
-    world_doc["shadow_hash"] = digest
+    world_doc["derive_hash"] = digest
     files["world.json"] = inbox._json_text(world_doc)
     if dry_run:
         pub = {"published": False, "commit": "", "degraded": [],
@@ -290,7 +290,7 @@ def run_shadow(root=".", branch="world", event_name="", event_path="",
         "published": pub["published"], "reason": pub["reason"],
         "commit": pub.get("commit", ""),
         "content_hash": snapshot.get("content_hash"),
-        "shadow_hash": digest,
+        "derive_hash": digest,
         "obligations": result["metrics"]["obligations"],
         "pool": result["metrics"]["pool"],
         "inbox_members": sorted(result["inbox"],

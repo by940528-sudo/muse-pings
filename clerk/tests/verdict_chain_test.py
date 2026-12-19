@@ -27,8 +27,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import derive as D  # noqa: E402
 import ghread  # noqa: E402
-import clerk_actions as CA  # noqa: E402
-import clerk_routing as CR  # noqa: E402
+import reconciler as CA  # noqa: E402
+from reconciler import entry as CR  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod_vc", os.path.join(ROOT, "team"))
@@ -162,6 +162,28 @@ class ChainTest(unittest.TestCase):
         self.assertTrue(any("缺第1审" in m for m in chain["missing"]))
 
 
+    def test_unknown_identity_approve_wording(self):
+        # 板行 4682：当前头有 approve 但身份真未知——缺环文案
+        # 明示身份未知，不冒充缺 approve；作者自审则照旧缺审。
+        fact = pr(changed_files=["team"], author="bai11",
+                  head_pusher="bai11",
+                  verdicts=[v("approve", "")])
+        chain = D.verdict_chain(fact, merger="bai3")
+        self.assertFalse(chain["ok"])
+        self.assertEqual(chain["unknown_approves"], 1)
+        self.assertTrue(any("身份未知" in m
+                            and "不等于缺 approve" in m
+                            for m in chain["missing"]))
+        self.assertFalse(any("缺第1审" in m
+                             for m in chain["missing"]))
+        self_fact = pr(changed_files=["team"], author="bai11",
+                       head_pusher="bai11",
+                       verdicts=[v("approve", "bai11")])
+        chain = D.verdict_chain(self_fact, merger="bai11")
+        self.assertTrue(any("缺第1审" in m
+                            for m in chain["missing"]))
+
+
 class DeriveTest(unittest.TestCase):
     def test_big_single_approve_second_review_pool(self):
         # 大件无第二审行：不派 merge-ready，派 second-review 进
@@ -261,7 +283,7 @@ def merged_pr(**kw):
 
 class AuditTest(unittest.TestCase):
     def audit(self, item, rows=None, ev=None, repo="muse-ops"):
-        return CA.plan_merged_verdict_audit(
+        return CA.reconcile_merged_verdict_audit(
             repo, {"merged_prs": [item]}, rows or [], ev or {})
 
     def test_ops512_shape_detected_decide_pool(self):
@@ -623,6 +645,76 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(self.audit(pre), [])
 
 
+    def pings257_item(self, comments, trace_approvers="bai3",
+                      head_commit="[bai11] 返工推头"):
+        head = "525cdc218f68bdc69440b9855e842b7625d3b68f"
+        return merged_pr(
+            number=257, title="[bai11] flags 登记",
+            body="Agent: bai11\n板行: 4559\n代次: gen=2\n审查者: pool\n",
+            merged_at="2026-12-19T06:58:14Z", head_sha=head,
+            head_commit_message=head_commit,
+            changed_files=["flags.py"], comments=comments,
+            merge_commit_message=(
+                "Merge pings#257 into main\n\nmerge-trace: "
+                f"head={head} merger=bai3 "
+                f"approvers={trace_approvers} big=no"))
+
+    def test_audit_archived_review_row_zero_violation(self):
+        # 板行 4682 本件形态：归档审查行 4664 owner=bai3 +
+        # 无署名 approve@525cdc21（只写板行号）+ trace
+        # approvers=bai3——对账零违规，不落 decide。
+        item = self.pings257_item([{
+            "body": "/verdict approve@525cdc21 ｜ 板行 4664/gen=1，"
+                    "审查者 bai3。复审通过，合入 main。",
+            "created_at": "2026-12-19T06:57:59Z"}])
+        arch = [{"id": 4664, "owner": "bai3", "state": "done",
+                 "ref": "pings#257", "kind": "review",
+                 "title": "[复审] pings#257"}]
+        self.assertEqual(
+            self.audit(item, ev={"archived_rows": arch},
+                       repo="muse-pings"), [])
+        # 对照：不给归档行则身份落空（旧误判形态），文案明示
+        # 身份未知、不冒充缺 approve，仍落 decide 请裁。
+        rows = [a for a in self.audit(item, repo="muse-pings")
+                if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("身份未知", rows[0]["draft"])
+        self.assertNotIn("缺第1审 approve", rows[0]["draft"])
+
+    def test_audit_true_missing_and_self_approve_decide(self):
+        # 真缺 approve（无任何 verdict）仍落 decide 且文案
+        # 明示缺审；作者自审（归档行 owner=作者）不计数。
+        arch = [{"id": 4664, "owner": "bai11", "state": "done",
+                 "ref": "pings#257", "kind": "review", "title": "x"}]
+        for comments in (
+                [],
+                [{"body": "/verdict approve@525cdc21 ｜ 板行 4664",
+                  "created_at": "2026-12-19T06:57:59Z"}]):
+            item = self.pings257_item(comments)
+            rows = [a for a in self.audit(
+                item, ev={"archived_rows": arch}, repo="muse-pings")
+                if a.get("row")]
+            self.assertEqual(len(rows), 1, comments)
+            self.assertEqual(rows[0]["row"]["kind"], "decide")
+            self.assertIn("缺第1审 approve", rows[0]["draft"])
+
+    def test_audit_head_pusher_archived_row(self):
+        # 推头者同口径：头提交无署名只写板行 4650，归档行
+        # owner=bai3——推头者=bai3，其 approve 不计数（推头者
+        # 自审），对账落 decide；只查活板则推头者未知误放行。
+        item = self.pings257_item(
+            [{"body": "[bai3] 通过\n/verdict approve@525cdc21",
+              "created_at": "2026-12-19T06:57:59Z"}],
+            head_commit="同步 main 解冲突（板行 4650）")
+        arch = [{"id": 4650, "owner": "bai3", "state": "done",
+                 "ref": "pings#257", "kind": "work", "title": "x"}]
+        rows = [a for a in self.audit(
+            item, ev={"archived_rows": arch}, repo="muse-pings")
+            if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("缺第1审 approve", rows[0]["draft"])
+
+
 class TeamMergeTest(unittest.TestCase):
     def run_merge(self, fact, me="bai1", **kw):
         calls = []
@@ -645,6 +737,52 @@ class TeamMergeTest(unittest.TestCase):
                                   side_effect=fake_api):
             rc = team.cmd_merge(me, "ops#512", **kw)
         return rc, calls
+
+    def test_claim_merge_ready_pass_identity_rows(self):
+        # 板行 4682：claim/merge/ready 三现查面统一传
+        # _identity_rows（活板＋归档并集），不只传活板。
+        sentinel = [{"id": 4664, "owner": "bai3"}]
+        seen = {}
+
+        def fake_facts(api, ref, rows=None, **kw):
+            seen[ref] = rows if rows is not None \
+                else kw.get("board_rows")
+            return pr(changed_files=["team"], author="bai11",
+                      head_pusher="bai11", verdicts=[])
+
+        with mock.patch.object(team, "_identity_rows",
+                               return_value=sentinel), \
+                mock.patch.object(ghread, "pr_review_facts",
+                                  side_effect=fake_facts):
+            team._CLAIM_FRESH_CACHE.clear()
+            self.assertIsNone(team._claim_fresh_block(
+                "bai9", "pings#257",
+                {"kind": "review", "id": "x", "subtype": "review",
+                 "head_sha": HEAD}, []))
+        self.assertIs(seen["pings#257"], sentinel)
+        seen.clear()
+        with mock.patch.object(team, "begin", return_value=NOW), \
+                mock.patch.object(team, "_identity_rows",
+                                  return_value=sentinel), \
+                mock.patch.object(ghread, "pr_review_facts",
+                                  side_effect=fake_facts):
+            self.assertEqual(
+                team.cmd_merge("bai3", "pings#257", dry_run=True), 1)
+        self.assertIs(seen["pings#257"], sentinel)
+        seen.clear()
+
+        def fake_ready(api, ref, board_rows=None):
+            seen[ref] = board_rows
+            return {"not_pr": True}
+
+        with mock.patch.object(team, "read_state",
+                               return_value=([], {}, {}, {})), \
+                mock.patch.object(team, "_identity_rows",
+                                  return_value=sentinel), \
+                mock.patch.object(ghread, "pr_readiness_facts",
+                                  side_effect=fake_ready):
+            self.assertEqual(team.cmd_ready("bai9", "pings#257"), 1)
+        self.assertIs(seen["pings#257"], sentinel)
 
     def test_reject_before_merge_api(self):
         # ops#512 形态：正门拒绝，merge 接口根本不调用。
@@ -755,7 +893,7 @@ class TeamMergeTest(unittest.TestCase):
 
 class ArchivedLiveEntryTest(unittest.TestCase):
     """板行 3758 回归：归档后零重落须在 live 入口层成立，
-    不只 plan_merged_verdict_audit 单元层（旧夹具手工注入
+    不只 reconcile_merged_verdict_audit 单元层（旧夹具手工注入
     archived_srcs，漏了 main() 只给 schedule/comment 载入
     归档集、事件轮对账 ev 无 archived_srcs 的整类失效，
     实证 3751-3755 与归档行同 src 重落）。

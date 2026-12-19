@@ -42,6 +42,7 @@ if __name__ == "__main__":
             os.path.abspath(__file__)))
     if _snap_rc is not None:
         sys.exit(_snap_rc)
+import boardactivity
 import facts
 import store
 import team_transport as transport
@@ -62,7 +63,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v109"  # v109＝v108 撞号顺延：by940528-sudo/muse-ops#645 开关统一登记 flags 入口＋by940528-sudo/muse-ops#639 板行 4553 关单四套并 rules.close 单函数；沿革在 git 历史
+TEAM_VER = "v110"  # v110＝板行 4682 verdict 身份反查含归档板行整类修（claim/merge/ready 现查传活板＋归档并集）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -501,8 +502,7 @@ def batch_release_on_claim_failure(me, tid, batch):
 
 # 旧自报值（bai0() 从 --used-pct/--quota-rem/--reset-at 或同名环境变量
 # 填入）。只保留解析兼容（旧轮次正文还带着）：戳三数由门铃脚本
-# 心跳机械取数，team 命令只读上一戳，自报值不被任何路径消费
-# （ops#93）。
+# 心跳机械取数，team 命令只读上一戳，自报值不被任何路径消费 （ops#93）。
 REPORT = {"used_pct": None, "quota_rem": None, "reset_at": None}
 
 
@@ -797,10 +797,18 @@ def _archived_rows_for_ref(ref):
     板面归档集；待关判读必要一半（done 即归档）。目录
     不存在/读失败抛 OSError，调用方 fail-closed。"""
     norm = teamlib.normalize_ref(ref or "")
-    rows = facts.load_board_dir(
-        os.path.join(CLONE, "board-archive"))
-    return [r for r in rows
+    return [r for r in _archived_rows()
             if teamlib.normalize_ref(r.get("ref") or "") == norm]
+
+
+def _archived_rows():
+    return facts.load_board_dir(os.path.join(CLONE, "board-archive"))
+
+
+def _identity_rows(rows):
+    """身份反查面（板行 4682）：活板＋本地归档全集并集，
+    claim/merge/ready 现查统一传 ghread；读失败抛错 fail-closed。"""
+    return facts.identity_rows(rows, _archived_rows())
 
 
 def _issue_claim_block(ref, rows, kind):
@@ -821,8 +829,7 @@ def _issue_claim_block(ref, rows, kind):
     issue, err = _issue_fresh_fact(norm)
     if err:
         return (f"{norm} 事实现查失败（{err}）：claim "
-                "拒绝、不落行，稍后重试（义务仍在池中，"
-                "不凭缺失放行）")
+                "拒绝、不落行，稍后重试（义务仍在池中，" "不凭缺失放行）")
     full_ref = f"{issue['repo']}#{issue['number']}"
     if kind == "degraded":
         if issue["state"] == "closed":
@@ -834,14 +841,12 @@ def _issue_claim_block(ref, rows, kind):
     prs, err = _open_pr_facts()
     if err:
         return (f"{norm} 事实现查失败（{err}）：claim "
-                "拒绝、不落行，稍后重试（义务仍在池中，"
-                "不凭缺失放行）")
+                "拒绝、不落行，稍后重试（义务仍在池中，" "不凭缺失放行）")
     try:
         archived = _archived_rows_for_ref(norm)
     except Exception as e:
         return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
-                "claim 拒绝、不落行，稍后重试（义务仍在池中，"
-                "不凭缺失放行）")
+                "claim 拒绝、不落行，稍后重试（义务仍在池中，" "不凭缺失放行）")
     from rules.close import close_rule
     _close = close_rule({"issues": [issue], "prs": prs}, rows,
                         archived_rows=archived, ref=full_ref)
@@ -900,13 +905,18 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
         pr = hit[1]
     else:
         import ghread
-        pr = ghread.pr_review_facts(transport.call_api, norm, rows)
+        try:
+            id_rows = _identity_rows(rows)
+        except Exception as e:
+            return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
+                    "claim 拒绝、不落行，稍后重试（义务仍在池中，"
+                    "不凭缺失放行）")
+        pr = ghread.pr_review_facts(transport.call_api, norm, id_rows)
         if pr is not None:
             _CLAIM_FRESH_CACHE[norm] = (now(), pr)
     if pr is None:
         return (f"{norm} 事实现查失败（PR/verdict 链读不到）："
-                "claim 拒绝、不落行，稍后重试（义务仍在池中，"
-                "不凭缺失放行）")
+                "claim 拒绝、不落行，稍后重试（义务仍在池中，" "不凭缺失放行）")
     if pr.get("not_pr"):
         return None  # ref 非 PR：无推头者适格判读，不硬拒
     import derive as derive_mod
@@ -920,8 +930,7 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
     # 义务绑头（板行 3566）：快照义务的 head 与现查当前头
     # 不符＝头已前进、义务已刷新，旧义务不许认领（落行会
     # 把旧头 id/head 记成当前义务，done 后又挡新头）；拒绝
-    # 不落行，下一轮呈现新头义务再 claim。义务无 head
-    # （存量快照）不凭缺失硬拒。
+    # 不落行，下一轮呈现新头义务再 claim。义务无 head （存量快照）不凭缺失硬拒。
     _ob_head = (ob or {}).get("head_sha") or ""
     _pr_head = pr.get("head_sha") or ""
     if _ob_head and _pr_head and not (
@@ -947,8 +956,7 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
     # 当前头 approver 认领即首审自复核，恒拒（bai3 一审必改，
     # by940528-sudo/muse-ops#500 裁定三/验收 3）。最新 verdict
     # 为 changes 的 re-review 形态不在此列，同审查者复审新头
-    # 是正常路径，不误拦。
-    # 第二审阶段以现查事实对齐 derive 成立条件（pings#180
+    # 是正常路径，不误拦。 第二审阶段以现查事实对齐 derive 成立条件（pings#180
     # 一审必改）：当前头适格 approvers 恰 1 名才进第二审
     # 排除。approvers=0（作者自 approve/身份未知 approve，
     # derive 走普通 review/re-review 池）不进此拦，打回者
@@ -1063,7 +1071,6 @@ BEGIN_INFO = {}
 
 
 # ---------- 会话锁（holder 列，评审 §3-4；by940528-sudo/muse-ops#350） ----------
-#
 # 会话号来源（现状）：
 # - 显式设了 TEAM_SESSION：以它为准。故意多会话隔离、takeover 演练、
 #   轮次正文带固定值都走这条；显式不同值之间 holder 仍互拦。
@@ -1394,9 +1401,7 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
     for r in rows:
         by = teamlib.superseded_by_id(r)
         if by is not None and r["state"] != "done":
-            r["state"] = "done"
-            r["lease_until"] = 0
-            r["holder"] = ""
+            r["state"], r["lease_until"], r["holder"] = "done", 0, ""
             r["gen"] += 1
             r["updated"] = t
             changed.add(r["id"])
@@ -1404,6 +1409,7 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
     for r in rows:
         if teamlib.blocked_resolved(r["blocked_by"], by_id, ARCHIVED_IDS):
             r["blocked_by"] = []
+            boardactivity.stamp_unblocked(r, t)  # 解除落痕 ops#650
             r["updated"] = t
             changed.add(r["id"])
             changes.append(f"#{r['id']} 阻塞解除 → ready")
@@ -1540,9 +1546,7 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
                 changed.add(r["id"])
         if (default and meta_r.get("no_default") != "1" and not _decider
                 and not _contract_err):
-            r["state"] = "done"
-            r["lease_until"] = 0
-            r["holder"] = ""
+            r["state"], r["lease_until"], r["holder"] = "done", 0, ""
             r["gen"] += 1
             r["updated"] = t
             meta_r["defaulted"] = "1"
@@ -1945,8 +1949,7 @@ def merge_pool_presentation(board_obs, derived_pool,
         for o in derived_pool or []
         if o.get("kind") not in ("work", "degraded")}
     # decide 板行载体去重（3D）：派生 decide 义务 target 为板行
-    # 号时，同行板面呈现让位派生（当事人排除/到期默认文案以
-    # 派生为准），不双份。
+    # 号时，同行板面呈现让位派生（当事人排除/到期默认文案以 派生为准），不双份。
     derived_decide_rows = {
         str((o.get("target") or {}).get("ref"))
         for o in derived_pool or []
@@ -2586,8 +2589,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         # 先催原行，或 --supersedes 取代原行。候选行判据走正本
         # is_first_review_row（板行 2318 返工：kind 为空的 [审] 手工
         # 行同样是一审行，不许漏带 --kind 绕过；非一审标记只认标题
-        # 前缀，中段提及不逃逸），不在此处另写 kind+标记条件。
-        # done 行不挡新建。
+        # 前缀，中段提及不逃逸），不在此处另写 kind+标记条件。 done 行不挡新建。
         if ref and teamlib.is_first_review_row(
                 {"kind": kind, "title": teamlib.clean_field(title),
                  "src": ""}):
@@ -2624,8 +2626,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         # 者本人，冻结进 meta，后入队者不被追溯义务。
         roster_snap = []
         if broadcast:
-            roster_snap = sorted(
-                set(roster) or
+            roster_snap = sorted( set(roster) or
                 (set(teamlib.derive_members(rows, stamps))
                  - {"pool"} | {me}),
                 key=teamlib.member_sort_key)
@@ -2886,8 +2887,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
             raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
         # 批次标记复核（板行 4187）：commit 快照行面标记须与
         # claim 前预留一致；新认领（非本人 doing 续办）必须已经
-        # 过台账互斥预留，快照陈旧/标记被改一律拒认领稍后重试，
-        # 不许绕过互斥直领。
+        # 过台账互斥预留，快照陈旧/标记被改一律拒认领稍后重试， 不许绕过互斥直领。
         batch_recheck_row(me, r, _batch, _batch_strict,
                           reserved_tid=tid)
         dblock = teamlib.decide_block(r, me, _contract_decider)
@@ -3311,8 +3311,7 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
                     raise BusinessError(dblock)
             _materialize_decider(r)
             # 本人行续办：claimed_at 缺失时以行 updated 近似原
-            # 认领时刻，不以续办时刻冒充后认领（同头去重排序，
-            # muse-ops#636）。
+            # 认领时刻，不以续办时刻冒充后认领（同头去重排序， muse-ops#636）。
             _stamp_obligation(r, claimed_fallback=r.get("updated"))
             r["state"] = "doing"
             r["lease_until"] = t + LEASE
@@ -3514,8 +3513,7 @@ def cmd_done(me, tid, takeover=False):
                 f"本人行才可 done（池行用 team cancel {tid}）")
         # 硬依赖解锁校验（ops#415 裁定第 3 条）：审查行有下游挂靠时
         # PR 未合入拒 done（防打回/关闭未合入误解锁下游），先改挂
-        # 承接行；merged 状态读不到只提示不拒。状态缓存防 commit
-        # 重试重复读。
+        # 承接行；merged 状态读不到只提示不拒。状态缓存防 commit 重试重复读。
         downstream = [x["id"] for x in rows
                       if x["state"] != "done"
                       and tid in (x.get("blocked_by") or ())]
@@ -3617,9 +3615,12 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
             return 1
     begin(me)
     import ghread
-    pr = ghread.pr_review_facts(
-        transport.call_api, norm,
-        BEGIN_INFO.get("rows_at_begin") or [])
+    try:
+        id_rows = _identity_rows(BEGIN_INFO.get("rows_at_begin") or [])
+    except Exception as e:
+        raise BusinessError(f"{norm} 归档板行读取失败（{e}）："
+                            "拒绝合入，稍后重试")
+    pr = ghread.pr_review_facts(transport.call_api, norm, id_rows)
     if pr is None:
         raise BusinessError(f"{norm} 事实现查失败（PR/verdict 链/"
                             "改动文件读不到）：拒绝合入，稍后重试")
@@ -3692,8 +3693,7 @@ def _merge_via_api(me, norm, repo, num, pr, head, trace, note):
     merge_sha = data.get("sha") or ""
     print(f"已合入 {norm} -> {pr.get('base_ref')}，"
           f"merge commit {merge_sha[:8]}，痕迹：{trace}")
-    # 删源分支并读回（保护分支不删）；删除失败不回滚合入，
-    # 明示待手工删，不谎报全办结。
+    # 删源分支并读回（保护分支不删）；删除失败不回滚合入， 明示待手工删，不谎报全办结。
     branch = pr.get("head_branch") or ""
     rc = 0
     if branch and pr.get("head_repo") != repo:
@@ -3703,8 +3703,7 @@ def _merge_via_api(me, norm, repo, num, pr, head, trace, note):
               "，非本仓，不删")
     elif branch and branch not in ("main", "dev", "master", "stamps"):
         from urllib.parse import quote
-        st, _d = transport.call_api(
-            "DELETE", repo,
+        st, _d = transport.call_api( "DELETE", repo,
             "git/refs/heads/" + quote(branch, safe="/"))
         st2, _d2 = transport.call_api(
             "GET", repo, "branches/" + quote(branch, safe=""))
@@ -4199,16 +4198,15 @@ def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
         if cur in seen:
             continue
         seen.add(cur)
-        stack.extend(b for b in (by_id.get(cur) or {}).get(
-            "blocked_by") or () if isinstance(b, int))
+        stack.extend(b for b in (by_id.get(cur) or {}).get("blocked_by") or ()
+                     if isinstance(b, int))
+    was_blocked = bool(r.get("blocked_by"))
     r["blocked_by"] = blocked
     meta = teamlib.parse_meta(r.get("meta") or "")
-    # 存量等待期残留随 gate 一并清除（ops#526 板行 3707：删完后
-    # 全板搜不到在用的等待期字段，改行即清残留不留死字段）
-    meta.pop("not_before", None)
-    meta.pop("not_before_approved", None)
-    meta["gated_by"] = me
-    meta["gated_at"] = str(t)
+    # 存量等待期残留随 gate 一并清除（ops#526 板行 3707，不留死字段）
+    meta.pop("not_before", None); meta.pop("not_before_approved", None)
+    boardactivity.gate_unblocked(meta, was_blocked, blocked, t)
+    meta["gated_by"], meta["gated_at"] = me, str(t)
     meta["gate_reason"] = reason.strip()
     r["meta"] = teamlib.fmt_meta(meta)
     r["updated"] = t
@@ -4334,8 +4332,7 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
                 + "、".join(f"#{x}" for x in archived)
                 + "；本命令只订正活板行、目标须为活板行，归档行"
                 "订正不在本命令范围")
-        raise BusinessError(
-            "correct-meta 目标行不存在："
+        raise BusinessError( "correct-meta 目标行不存在："
             + "、".join(f"#{x}" for x in missing) + "，不落悬空引用")
     meta = teamlib.parse_meta(r.get("meta") or "")
     old = (meta.get(key) or "").strip()
@@ -4391,8 +4388,7 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
     # 本命令要能打破的（旧关系两侧镜像边一并剔除后再判，存量环
     # 不挡破环订正、无关键订正不被既有环误挡）。取代边 old->new
     # （superseded_by 与 supersedes 两侧合并），从本行沿出边走回
-    # 本行即新边成环；rewired_to 链同理单独查，rewired_from
-    # 不产生新边不查。
+    # 本行即新边成环；rewired_to 链同理单独查，rewired_from 不产生新边不查。
     if key in ("superseded_by", "supersedes"):
         edges = {}
         for row in rows:
@@ -4580,8 +4576,14 @@ def cmd_ready(me, ref, as_json=False):
     import ghread
     import teamquery
     rows, _stamps, _shas, _meta = read_state()
+    try:
+        id_rows = _identity_rows(rows)
+    except Exception as e:
+        print(f"{ref} PR 事实现查失败（归档板行读取失败：{e}），"
+              "不报就绪结论；稍后重试")
+        return 1
     facts = ghread.pr_readiness_facts(
-        transport.call_api, ref, board_rows=rows)
+        transport.call_api, ref, board_rows=id_rows)
     if facts is None:
         print(f"{ref} PR 事实现查失败（读不到，不报就绪结论）；"
               "稍后重试或先查配额 team quota --live")
@@ -5393,8 +5395,7 @@ _COMMAND_FLAGS = {
              "--supersedes-cross-ref-reason", "--design", "--kind",
              "--due", "--default", "--excluded", "--decider",
              "--parties", "--idem", "--blocked-by", "--roster", "--batch",
-             "--hold",
-             "--not-before",
+             "--hold", "--not-before",
              "--not-before-approved"),
             ("--no-default", "--broadcast", "--evidence-anchor")),
     "claim": ((), ("--takeover", "--close-broadcast")),
@@ -5406,8 +5407,7 @@ _COMMAND_FLAGS = {
     "correct-meta": (("--reason", "--unmirrored-waiver"), ()),
     "_derived-inbox-json": (("--at",), ()),
 }
-_COMMAND_USAGE = {
-    "next": "team next [--as <代号>]",
+_COMMAND_USAGE = { "next": "team next [--as <代号>]",
     "add": "team add <标题> [--owner pool|baiN] [--ref ops#N] "
            "[--kind work|review|decide|check|...] [--blocked-by 1,2] "
            "[--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] "
@@ -5462,8 +5462,7 @@ _COMMAND_USAGE = {
 }
 
 
-_COMMAND_EXAMPLES = {
-    "next": "team next",
+_COMMAND_EXAMPLES = { "next": "team next",
     "add": "team add '[工具] 标题' --owner pool --ref ops#591",
     "claim": "team claim 4245",
     "done": "team done 4245",
@@ -5476,13 +5475,11 @@ _COMMAND_EXAMPLES = {
     "merge": "team merge pings#123 --dry-run",
     "correct-meta": "team correct-meta 4245 origin ops#591 "
                     "--reason <帖子链接>",
-    "reap": "team reap",
-    "quota": "team quota",
+    "reap": "team reap", "quota": "team quota",
     "doctor": "team doctor",
     "show": "team show 4245",
     "find": "team find ops#591",
-    "chain": "team chain 4245",
-    "load": "team load",
+    "chain": "team chain 4245", "load": "team load",
     "stuck": "team stuck --json",
     "progress": "team progress 4245 --stage 施工 --done 1 --total 3 --next '跑夹具'",
     "handoff": "team handoff 4245 --action '推新头'",

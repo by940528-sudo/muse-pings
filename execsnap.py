@@ -38,11 +38,12 @@ import flags  # 开关统一登记入口（ops#645）
 # 执行闭包全集：team 本体＋同目录导入闭包（含惰性导入）。
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
-    "team", "boardhist.py", "boardsnap.py", "connector_gh.py",
+    "team", "boardactivity.py", "boardhist.py", "boardsnap.py", "connector_gh.py",
     "derive.py", "execsnap.py", "facts.py", "flags.py",
     "ghclient.py",
     "ghread.py", "inbox.py",
-    "rules/__init__.py", "rules/close.py", "store.py",
+    "rules/__init__.py", "rules/close.py", "rules/predicates.py",
+    "rules/scans.py", "store.py",
     "team_transport.py", "teamgraph.py", "teamlib.py", "teamquery.py",
     "wakebrief.py", "worldio.py")
 
@@ -118,13 +119,14 @@ def snapshot_relpaths(origin, entry_name=None):
         pass
     # rules 判据包（ops#639 关单单函数）：derive/team 导入
     # rules.close，快照缺包文件子进程 import 即失败，整包同抄。
-    rules_dir = os.path.join(origin, "rules")
-    try:
-        rels += ["rules/" + n for n in sorted(os.listdir(rules_dir))
-                 if n.endswith(".py")
-                 and "rules/" + n not in rels]
-    except OSError:
-        pass
+    for pkg in ("rules", "reconciler"):
+        pkg_dir = os.path.join(origin, pkg)
+        try:
+            rels += [pkg + "/" + n for n in sorted(os.listdir(pkg_dir))
+                     if n.endswith(".py")
+                     and pkg + "/" + n not in rels]
+        except OSError:
+            pass
     return [r for r in rels
             if os.path.isfile(os.path.join(origin, r))]
 
