@@ -4,14 +4,14 @@
 
 world-builder 附带生成 metrics/<日期>.md（JST 完整日）落 world
 孤儿分支。本模块只做计算与渲染，发布仍走 worldbuild 文件集；
-run_shadow 每轮检查近 BACKFILL_DAYS 天完整日页面，缺失才生成
+run_publish 每轮检查近 BACKFILL_DAYS 天完整日页面，缺失才生成
 （每日一次重算、产出中断后缺页回补并在页内标生成时刻），
 已有页面不重写——序列连续性与产出时刻由 world 分支提交史核。
 
 五项口径（取不到写 unknown，不估算）：
 1. 空轮占比与空轮词元（分人）：戳史（stamps 分支）逐戳重建
-   戳时刻板面，沿 Phase 0 状态判据（metrics_phase0.is_empty_
-   round：名下无 ready 未堵行且无 doing 行）。空轮词元
+   戳时刻板面，沿空轮状态判据（is_empty_round：名下无 ready
+   未堵行且无 doing 行）。空轮词元
    unknown——used_pct 为周百分比整数无法归因到轮（Phase 0
    基线同口径）。
 2. bai0 词元构成：unknown——无分项（唤醒/裁决/实装/规范
@@ -36,6 +36,7 @@ run_shadow 每轮检查近 BACKFILL_DAYS 天完整日页面，缺失才生成
    3272 原数字未净化（含测试/搬运）只作出处引用。
 """
 import collections
+import math
 import os
 import re
 import subprocess
@@ -43,11 +44,196 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))))  # 仓根模块（metrics_phase0/teamlib）
-import metrics_phase0 as phase0  # noqa: E402 板/戳历史与空轮判据
+    os.path.abspath(__file__))))  # 仓根模块（teamlib）
 import teamlib  # noqa: E402 仓注册表单一正本
 
 JST = timezone(timedelta(hours=9))
+
+
+# ---------- 板/戳历史与空轮判据（ops#653 迁入本模块） ----------
+
+def pct_rank(values, p):
+    """nearest-rank 分位数：排序后取 ceil(p/100*n) 名（1 起）。"""
+    if not values:
+        return None
+    s = sorted(values)
+    k = max(1, math.ceil(p / 100.0 * len(s)))
+    return s[k - 1]
+
+
+def is_empty_round(rows, member):
+    """空轮状态判据：名下无 ready 未堵行且无 doing 行。
+    返回 (是否空轮, 池可认领行数)。rows 为板面行 dict 序列。"""
+    mine_ready = any(r["owner"] == member and r["state"] == "ready"
+                     and not r["blocked_by"] for r in rows)
+    mine_doing = any(r["owner"] == member and r["state"] == "doing"
+                     for r in rows)
+    pool_claimable = sum(1 for r in rows if r["owner"] == "pool"
+                         and r["state"] == "ready"
+                         and not r["blocked_by"])
+    return (not mine_ready and not mine_doing), pool_claimable
+
+
+class _Batch:
+    """常驻 git cat-file --batch（与 boardhist 同法，避免逐文件
+    git show 的固定调用税）。"""
+
+    def __init__(self, clone):
+        self.clone = clone
+        self.proc = subprocess.Popen(
+            ["git", "-C", clone, "cat-file", "--batch"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def read(self, spec):
+        try:
+            self.proc.stdin.write((spec + "\n").encode())
+            self.proc.stdin.flush()
+            header = self.proc.stdout.readline().decode(
+                "utf-8", "replace").rstrip("\n")
+            if not header or header.endswith(" missing"):
+                return ""
+            size = int(header.split(" ")[2])
+            data = b""
+            while len(data) < size:
+                chunk = self.proc.stdout.read(size - len(data))
+                if not chunk:
+                    raise OSError("cat-file 输出截断")
+                data += chunk
+            self.proc.stdout.read(1)
+            return data.decode("utf-8", "surrogateescape")
+        except (OSError, ValueError, IndexError):
+            return ""
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+            self.proc.wait(timeout=5)
+        except Exception:
+            self.proc.kill()
+
+
+def _git(clone, *args):
+    r = subprocess.run(["git", "-C", clone] + list(args),
+                       capture_output=True, text=True, timeout=300)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def load_board_versions(clone, rev, until):
+    """全行版本重建：{rid: [version,...]} + 提交清单。
+    version={epoch,sha,subject,path,row,migration}；同提交同行
+    board 删除+board-archive 新增（归档移动）只记归档版。"""
+    out = _git(clone, "log", "--reverse",
+               "--format=COMMIT\t%H\t%ct\t%s", "--name-status",
+               rev, "--", "board", "board-archive")
+    commits, cur = [], None
+    for line in out.splitlines():
+        if line.startswith("COMMIT\t"):
+            _c, sha, epoch, subject = line.split("\t", 3)
+            cur = {"sha": sha, "epoch": int(epoch),
+                   "subject": subject, "changes": []}
+            commits.append(cur)
+        elif line.strip() and cur is not None:
+            parts = line.split("\t")
+            path = parts[-1]
+            if (path.startswith(("board/", "board-archive/"))
+                    and path.endswith(".tsv")):
+                cur["changes"].append(path)
+    batch = _Batch(clone)
+    versions = collections.defaultdict(list)
+    try:
+        for c in commits:
+            if c["epoch"] > until:
+                continue
+            by_rid = {}
+            for path in c["changes"]:
+                stem = path.rsplit("/", 1)[-1][:-len(".tsv")]
+                if not stem.isdigit():
+                    continue
+                rid = int(stem)
+                # 归档版优先于活板删除版
+                if rid not in by_rid or path.startswith(
+                        "board-archive/"):
+                    by_rid[rid] = path
+            migration = "migrate board.tsv" in c["subject"]
+            for rid, path in sorted(by_rid.items()):
+                text = batch.read(f"{c['sha']}:{path}")
+                rows = teamlib.parse_board(text) if text else []
+                versions[rid].append({
+                    "epoch": c["epoch"], "sha": c["sha"],
+                    "subject": c["subject"], "path": path,
+                    "row": rows[0] if rows else None,
+                    "migration": migration and not versions[rid],
+                })
+    finally:
+        batch.close()
+    return dict(versions), commits
+
+
+def load_stamps(clone, rev, until):
+    """stamps 分支戳史：{member: [stamp dict,...]} 时刻升序。
+    戳 epoch 以文件首行为准（轮次开始），提交时刻另记。"""
+    out = _git(clone, "log", "--reverse",
+               "--format=COMMIT\t%H\t%ct\t%s", "--name-status",
+               rev, "--", "stamps")
+    commits, cur = [], None
+    for line in out.splitlines():
+        if line.startswith("COMMIT\t"):
+            _c, sha, epoch, subject = line.split("\t", 3)
+            cur = {"sha": sha, "epoch": int(epoch),
+                   "subject": subject, "changes": []}
+            commits.append(cur)
+        elif line.strip() and cur is not None:
+            path = line.split("\t")[-1]
+            if path.startswith("stamps/") and path.endswith(".txt"):
+                cur["changes"].append(path)
+    batch = _Batch(clone)
+    stamps = collections.defaultdict(list)
+    try:
+        for c in commits:
+            for path in c["changes"]:
+                member = path[len("stamps/"):-len(".txt")]
+                text = batch.read(f"{c['sha']}:{path}")
+                st = teamlib.parse_stamp(text) if text else None
+                if st is None or st["epoch"] > until:
+                    continue
+                rec = {k: st.get(k) for k in
+                       ("epoch", "used_pct", "quota_rem", "reset_at",
+                        "team_ver", "brief_ver", "round_gap",
+                        "next_interval_min")}
+                # teamlib.parse_stamp 的 round_gap 为原文串
+                # （数字或 none），归一为 int/None
+                rg = rec.get("round_gap")
+                rec["round_gap"] = int(rg) if str(rg).isdigit() \
+                    else None
+                rec["member"] = member
+                rec["commit_epoch"] = c["epoch"]
+                rec["commit_sha"] = c["sha"]
+                stamps[member].append(rec)
+    finally:
+        batch.close()
+    for member in stamps:
+        stamps[member].sort(key=lambda s: s["epoch"])
+        # 同 epoch 重复写戳只留最后提交
+        dedup = []
+        for s in stamps[member]:
+            if dedup and dedup[-1]["epoch"] == s["epoch"]:
+                dedup[-1] = s
+            else:
+                dedup.append(s)
+        stamps[member] = dedup
+    return dict(stamps)
+
+
+def flat_versions_sorted(versions, until):
+    """全行版本拍平按 (epoch, rid) 升序：[(epoch, rid, version)]。
+    排序键只取 epoch/rid——同行同 epoch 多个版本（同秒多次写板）
+    时元组第三元 dict 会被比较而 TypeError 崩溃（板行 3084，
+    2026-12-14 验收实跑）；同键版本保持 versions 内原序（git log
+    顺序，stable sort），板面重建以最后写入者为准。"""
+    return sorted(
+        ((v["epoch"], rid, v) for rid, vs in versions.items()
+         for v in vs if v["epoch"] <= until),
+        key=lambda t: (t[0], t[1]))
 BACKFILL_DAYS = 14
 BUSINESS_REPOS = ("muse-trpg", "muse-btc", "muse-math")
 BRIEF_REPO = "muse-ops"
@@ -102,7 +288,7 @@ def _fmt_jst(epoch):
 def empty_rounds(versions, stamps, start, end):
     """当日逐戳空轮判定。返回 {member: {stamps, empty,
     empty_pool_nonempty}}，只含当日有戳成员。"""
-    flat = phase0.flat_versions_sorted(versions, end - 1)
+    flat = flat_versions_sorted(versions, end - 1)
     day_stamps = sorted(
         (s["epoch"], m) for m, ss in stamps.items() for s in ss
         if start <= s["epoch"] < end)
@@ -117,7 +303,7 @@ def empty_rounds(versions, stamps, start, end):
             else:
                 board_now.pop(rid, None)
             vi += 1
-        empty, pool_n = phase0.is_empty_round(
+        empty, pool_n = is_empty_round(
             board_now.values(), member)
         rec = out[member]
         rec["stamps"] += 1
@@ -185,8 +371,8 @@ def latency_summary(values):
         return "n=%d 原始值 %s" % (
             len(vals), "/".join(_fmt_age(v) for v in vals))
     return "n=%d P50 %s P90 %s" % (
-        len(vals), _fmt_age(phase0.pct_rank(vals, 50)),
-        _fmt_age(phase0.pct_rank(vals, 90)))
+        len(vals), _fmt_age(pct_rank(vals, 50)),
+        _fmt_age(pct_rank(vals, 90)))
 
 
 # ---------- 4. 最老未处理义务 ----------
@@ -451,9 +637,9 @@ def missing_pages(root, api, now, existing):
     want = want_days(now, existing)
     if not want:
         return {}
-    versions, _commits = phase0.load_board_versions(
+    versions, _commits = load_board_versions(
         root, "origin/main", now)
-    stamps = phase0.load_stamps(root, "origin/stamps", now)
+    stamps = load_stamps(root, "origin/stamps", now)
     if not versions:
         raise RuntimeError("板历史为空，五个数不生成")
     pages = {}

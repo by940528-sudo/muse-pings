@@ -3,10 +3,10 @@
 
 worldbuild 只做构建与发布（不调呈现/指标层）；每日五个数页的
 生成函数由本命令层注入（tools/metrics_daily.daily_pages_guarded），
-其余参数与摘要形态与原 worldbuild shadow 入口一致。
+其余参数与摘要形态与原 worldbuild 入口一致。
 
 用法（Actions workflow 与本地实测同一入口）：
-  python3 worldrun.py shadow [--root .] [--branch world]
+  python3 worldrun.py publish [--root .] [--branch world]
       [--event-name pull_request] [--event-path $GITHUB_EVENT_PATH]
       [--seed-days 3] [--dry-run]
   打印一行 JSON 摘要：published/content_hash/obligations/rest/degraded。
@@ -27,7 +27,7 @@ def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="world-builder 影子运行")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sh = sub.add_parser("shadow", help="一轮影子产出并发布 world 分支")
+    sh = sub.add_parser("publish", help="一轮 derive 产出并发布 world 分支")
     sh.add_argument("--root", default=".")
     sh.add_argument("--branch", default="world")
     sh.add_argument("--event-name", default="")
@@ -35,8 +35,8 @@ def main(argv=None):
     sh.add_argument("--seed-days", type=int, default=3)
     sh.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
-    if args.cmd == "shadow":
-        summary = worldbuild.run_shadow(
+    if args.cmd == "publish":
+        summary = worldbuild.run_publish(
             root=args.root, branch=args.branch,
             event_name=args.event_name, event_path=args.event_path,
             seed_days=args.seed_days, dry_run=args.dry_run,

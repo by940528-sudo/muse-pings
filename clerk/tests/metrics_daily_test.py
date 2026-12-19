@@ -190,7 +190,7 @@ class WorldbuildDailyPageTest(unittest.TestCase):
                 "degraded": [], "rest": {},
                 "facts": {"prs": [], "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
-        files, _result, _digest = inbox.build_shadow(
+        files, _result, _digest = inbox.build_world(
             snap, END, daily_pages={f"metrics/{DAY}.md": "# 页\n"})
         self.assertEqual(files[f"metrics/{DAY}.md"], "# 页\n")
         # 非受管：次轮文件集无此页时发布保留不删

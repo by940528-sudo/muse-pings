@@ -6,7 +6,7 @@
 /close 斜杠命令、derive 待关判读——并为本文件一个函数
 close_rule：输入事实＋板面＋合同，输出关单动作＋证据。旧入口
 同批删除、不留兼容层；调用方只做输入组装（快照->事实面、命令
-文本解析、合同解析）与执行（iolive 投递、义务去抖、claim 硬拒
+文本解析、合同解析）与执行（reconciler.apply 投递、义务去抖、claim 硬拒
 文案），判读不在调用方另写一份。
 
 待关判据原样保留现行口径（by940528-sudo/muse-ops#574）：实质
@@ -394,7 +394,7 @@ def _command_actions(command, board, now):
     """/close [理由]：销署名者本线程行；无他人未 done 行时关单。
     command 为调用方解析好的命令事实 {repo, number, is_pr,
     signer, reason, ref, src_key, seen}（文本解析在 facts/
-    clerk_predicates 单点）。关单动作与行销账分两写：行先 done
+    rules.predicates 单点）。关单动作与行销账分两写：行先 done
     （close_src 同批落痕），关单 PATCH 后置；关单失败时下轮重扫
     见 close_src 且无未 done 行，只重发关单动作（回执评论带幂等
     标记不重复发），不重复销行。"""
@@ -814,7 +814,7 @@ def _board_done_actions(scan, facts, rows, verdicts, planned,
     不等宽限、不要求正文关闭合同。planned 为本轮先行计划：同
     单已计划关单不重复；本轮新落实质行/更新行回活态的单本轮
     不关（新义务已产生，下轮按新板面重判），机制行落行不挡。
-    评论 key 幂等，关单走 iolive close_issue 真投递。"""
+    评论 key 幂等，关单走 reconciler.apply close_issue 真投递。"""
     owner = scan["owner"]
     archived = list(archived_rows or ())
     archived_ids = {r.get("id") for r in archived}

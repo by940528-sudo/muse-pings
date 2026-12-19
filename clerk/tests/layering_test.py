@@ -28,15 +28,16 @@ LAYER = {
     "boardsnap": 1, "ghsource": 1, "bookkeep": 1, "facts": 1,
     "xrepos": 1,
     # 2 判据层：判据单点
-    "teamlib": 2, "derive": 2, "clerk_predicates": 2, "wholeskip": 2,
+    "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,
+    "wholeskip": 2,
     "inbox": 2, "close": 2,  # rules/close.py 关单判据包（ops#639）
     "teamgraph": 2,
     # 3 呈现层：只呈现不判读
-    "wakebrief": 3, "teamquery": 3, "patrol": 3, "metrics_phase0": 3,
+    "wakebrief": 3, "teamquery": 3, "patrol": 3,
     # 4 命令层：只解析与调度
-    "team": 4, "doorbell": 4, "clerk": 4, "clerk_actions": 4,
-    "clerk_routing": 4, "worldbuild": 4, "longrun_template": 4,
-    "iolive": 4, "worldrun": 4,
+    "team": 4, "doorbell": 4, "worldbuild": 4, "longrun_template": 4,
+    "worldrun": 4, "common": 4, "review": 4, "hygiene": 4,
+    "commands": 4, "misc": 4, "xrepo": 4, "apply": 4, "entry": 4,
 }
 
 # 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边
@@ -184,6 +185,9 @@ def local_imports():
               if f.endswith(".py")]
     files += ["rules/" + f for f in os.listdir(os.path.join(ROOT, "rules"))
               if f.endswith(".py") and f != "__init__.py"]
+    files += ["reconciler/" + f
+              for f in os.listdir(os.path.join(ROOT, "reconciler"))
+              if f.endswith(".py") and f not in ("__init__.py", "__main__.py")]
     edges = set()
     for rel in files:
         mod = os.path.splitext(os.path.basename(rel))[0]
@@ -219,6 +223,9 @@ class LayeringTest(unittest.TestCase):
                   if f.endswith(".py")]
         files += [f for f in os.listdir(os.path.join(ROOT, "rules"))
                   if f.endswith(".py") and f != "__init__.py"]
+        files += [f for f in os.listdir(os.path.join(ROOT, "reconciler"))
+                  if f.endswith(".py")
+                  and f not in ("__init__.py", "__main__.py")]
         mods = {os.path.splitext(f)[0] for f in files} | {"team"}
         self.assertEqual(set(LAYER), mods,
                          "LAYER 键集须与模块集相等：新模块先登记层级"
@@ -246,6 +253,8 @@ class LayeringTest(unittest.TestCase):
             os.path.join(ROOT, "clerk")) if f.endswith(".py")]
         files += ["rules/" + f for f in os.listdir(
             os.path.join(ROOT, "rules")) if f.endswith(".py")]
+        files += ["reconciler/" + f for f in os.listdir(
+            os.path.join(ROOT, "reconciler")) if f.endswith(".py")]
         offenders = []
         for rel in files:
             if rel == "team_transport.py":

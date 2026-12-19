@@ -15,10 +15,10 @@
   派生面）、前置未满足挂起、到期默认呈现文案；
 - 合同 decide：机读头 decide_* 解析、板行决断行接管/已裁抑制、
   decide_defaulted 抑制、到期默认动作与记录体、bai0 专属不走默认；
-- 文员 plan_decide_default：到期执行留痕、标记幂等、板行接管不
+- 文员 reconcile_decide_default：到期执行留痕、标记幂等、板行接管不
   执行、专属 decider 不执行；
 - team claim <ref> 认领合同 decide：落决断行、当事人拒、双认领拒；
-- /ask 到期默认后 bai0 24 小时否决窗载体（plan_aging veto-row）；
+- /ask 到期默认后 bai0 24 小时否决窗载体（reconcile_aging veto-row）；
 - 依赖图：needs/blocked_by 边与满足态、汇总计数。
 """
 import contextlib
@@ -390,11 +390,8 @@ class ClerkDecideDefaultTest(unittest.TestCase):
           "decide_default: A\n```\n正文。")
 
     def setUp(self):
-        _l = importlib.machinery.SourceFileLoader(
-            "clerk_mod3d", os.path.join(ROOT, "clerk", "clerk.py"))
-        _s = importlib.util.spec_from_loader("clerk_mod3d", _l)
-        self.clerk = importlib.util.module_from_spec(_s)
-        _l.exec_module(self.clerk)
+        import reconciler
+        self.clerk = reconciler
 
     def ev(self, comments=None, body=None):
         repos = {}
@@ -411,28 +408,28 @@ class ClerkDecideDefaultTest(unittest.TestCase):
         return {"type": "schedule", "xrepo": repos}
 
     def test_overdue_posts_record_once(self):
-        acts = self.clerk.plan_decide_default(self.ev(), [], NOW)
+        acts = self.clerk.reconcile_decide_default(self.ev(), [], NOW)
         self.assertEqual([a["kind"] for a in acts], ["decide-default"])
         body = acts[0]["comment"]["body"]
         self.assertIn("默认裁定生效", body)
         e2 = self.ev(comments={"70": [{"body": body,
                                        "created_at": iso(NOW)}]})
         self.assertEqual(
-            self.clerk.plan_decide_default(e2, [], NOW), [])
+            self.clerk.reconcile_decide_default(e2, [], NOW), [])
 
     def test_board_row_takeover_and_bai0_skip(self):
         row = decide_row(id=71, ref="ops#70")
         self.assertEqual(
-            self.clerk.plan_decide_default(self.ev(), [row], NOW), [])
+            self.clerk.reconcile_decide_default(self.ev(), [row], NOW), [])
         bai0_wo = self.WO.replace("decider: pool", "decider: bai0")
         self.assertEqual(
-            self.clerk.plan_decide_default(
+            self.clerk.reconcile_decide_default(
                 self.ev(body=bai0_wo), [], NOW), [])
 
     def test_not_due_no_action(self):
         wo = self.WO.replace(iso(NOW - 3600), iso(NOW + 3600))
         self.assertEqual(
-            self.clerk.plan_decide_default(self.ev(body=wo), [], NOW),
+            self.clerk.reconcile_decide_default(self.ev(body=wo), [], NOW),
             [])
 
 
@@ -508,14 +505,10 @@ class ClaimRefDecideTest(unittest.TestCase):
 
 class AskVetoCarrierTest(unittest.TestCase):
     def test_ask_default_flip_lands_bai0_veto_row(self):
-        _l = importlib.machinery.SourceFileLoader(
-            "clerk_mod3d2", os.path.join(ROOT, "clerk", "clerk.py"))
-        _s = importlib.util.spec_from_loader("clerk_mod3d2", _l)
-        clerk = importlib.util.module_from_spec(_s)
-        _l.exec_module(clerk)
+        import reconciler as clerk
         row = decide_row(kind="ask", due=NOW - 1, owner="bai3",
                          src="bai1")
-        acts = clerk.plan_aging([row], NOW)
+        acts = clerk.reconcile_aging([row], NOW)
         veto = [a for a in acts if a["kind"] == "veto-row"]
         self.assertEqual(len(veto), 1)
         self.assertEqual(veto[0]["row"]["owner"], "bai0")

@@ -19,7 +19,7 @@ import execsnap  # noqa: E402
 import teamlib  # noqa: E402
 import wakebrief  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
-import iolive  # noqa: E402
+from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(

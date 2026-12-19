@@ -5,7 +5,7 @@
   A. bookkeep 纯函数：状态块插入/指针更新/叙事保留/轮次栏/幂等/
      旧式写法归一；轮次账首行格式与解析往返、预警/耗尽标记。
   B. plan 层：/verdict 派生单轨只收口认领行（计轮归对账 ⑦
-     plan_xrepo_rounds，见 four_ledgers_test）、已计轮 verdict
+     reconcile_xrepo_rounds，见 four_ledgers_test）、已计轮 verdict
      重放补账＋第 3 轮耗尽落池行；/round 异议往返计数、打回不走
      /round 防双计；
      schedule 状态块对账（缺块补、已正确跳过、无行跳过、单轮上限）。
@@ -23,8 +23,8 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import bookkeep  # noqa: E402
 import ghsource  # noqa: E402
-import clerk as clerk_mod  # noqa: E402
-import iolive  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402
+from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
 import teamlib  # noqa: E402
 
@@ -100,7 +100,7 @@ class PlanRoundsTest(unittest.TestCase):
         rows = [row(700, owner="bai1", ref="pings#39",
                     meta=teamlib.fmt_meta({"chain": "1", "rounds": "1"}))]
         ev = verdict_ev("[bai1] /verdict changes ｜ 证据不足")
-        actions = clerk_mod.plan(ev, rows, NOW, set())
+        actions = clerk_mod.reconcile(ev, rows, NOW, set())
         self.assertEqual([a["kind"] for a in actions], ["row-done"])
         meta = teamlib.parse_meta(actions[0]["update"]["set"]["meta"])
         self.assertEqual(meta["rounds"], "1")
@@ -112,7 +112,7 @@ class PlanRoundsTest(unittest.TestCase):
         rows = [row(700, owner="bai6", ref="pings#39",
                     meta=teamlib.fmt_meta(
                         {"rounds": "3", "rounds_src": "c555=3"}))]
-        actions = clerk_mod.plan(
+        actions = clerk_mod.reconcile(
             verdict_ev("[bai1] /verdict changes ｜ 仍不行"), rows, NOW, set())
         pool = next(a for a in actions
                     if a["kind"] == "rounds-exhausted-row")
@@ -124,7 +124,7 @@ class PlanRoundsTest(unittest.TestCase):
                     meta=teamlib.fmt_meta({"rounds": "1"}))]
         ev = verdict_ev("[bai6] /round 异议往返 ｜ 异议成立重审")
         ev["signer"] = "bai6"
-        actions = clerk_mod.plan(ev, rows, NOW, set())
+        actions = clerk_mod.reconcile(ev, rows, NOW, set())
         cnt = next(a for a in actions if a["kind"] == "rounds-count")
         self.assertEqual(
             teamlib.parse_meta(cnt["update"]["set"]["meta"])["rounds"], "2")
@@ -133,7 +133,7 @@ class PlanRoundsTest(unittest.TestCase):
             "轮次：2/3｜事件：异议往返｜经手：bai6"))
         # 打回不走 /round（防与 /verdict 双计）
         ev2 = verdict_ev("[bai1] /round 打回")
-        out = clerk_mod.plan(ev2, rows, NOW, set())
+        out = clerk_mod.reconcile(ev2, rows, NOW, set())
         self.assertEqual(out[0]["kind"], "noop")
 
 
@@ -150,7 +150,7 @@ class PlanStatusBlockScanTest(unittest.TestCase):
                        "body": "> 在办〔板况：bai1 ready〕 ｜ 板行 693\n\n正文\n"},
                       {"number": 85, "title": "t", "body": "无行单\n"}],
                   "open_prs": []}}}
-        actions = clerk_mod.plan_bookkeep_scan(ev, rows, NOW)
+        actions = clerk_mod.reconcile_bookkeep_scan(ev, rows, NOW)
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]["patch_body"]["number"], 83)
         self.assertEqual(actions[0]["patch_body"]["row_ids"], [692])
@@ -296,11 +296,11 @@ class ReworkB2IdempotentTest(unittest.TestCase):
         rows = [row(700, owner="bai1", ref="pings#39",
                     meta=teamlib.fmt_meta({"rounds": "1"}))]
         ev = verdict_ev("[bai6] /round 异议往返 ｜ 异议")
-        first = clerk_mod.plan(ev, rows, NOW, set())
+        first = clerk_mod.reconcile(ev, rows, NOW, set())
         self.assertIn("rounds-count", [a["kind"] for a in first])
         rows = self._apply_meta(rows, first)
         # 同一评论事件重放：不再 +1，只重产账组供补缺失
-        again = clerk_mod.plan(ev, rows, NOW, set())
+        again = clerk_mod.reconcile(ev, rows, NOW, set())
         kinds = [a["kind"] for a in again]
         self.assertNotIn("rounds-count", kinds)
         ledger = next(a for a in again if a["kind"] == "rounds-ledger")
@@ -315,7 +315,7 @@ class ReworkB2IdempotentTest(unittest.TestCase):
                     meta=teamlib.fmt_meta(
                         {"rounds": "3", "rounds_src": "c555=3"}))]
         ev = verdict_ev("[bai1] /verdict changes ｜ 不行")
-        again = clerk_mod.plan(ev, rows, NOW, set())
+        again = clerk_mod.reconcile(ev, rows, NOW, set())
         kinds = [a["kind"] for a in again]
         self.assertIn("rounds-ledger", kinds)
         self.assertIn("rounds-exhausted-row", kinds)
@@ -335,7 +335,7 @@ class ReworkB2IdempotentTest(unittest.TestCase):
         rows = [row(700, owner="bai6", ref="pings#39",
                     meta=teamlib.fmt_meta(
                         {"rounds": "3", "rounds_src": "c555=3"}))]
-        actions = clerk_mod.plan(
+        actions = clerk_mod.reconcile(
             verdict_ev("[bai1] /verdict changes ｜ 不行"), rows, NOW, set())
         self.assertTrue(all(a.get("group") for a in actions
                             if a["writes"]))
@@ -358,14 +358,14 @@ class ReworkB3RoundGuardTest(unittest.TestCase):
     def test_outsider_and_merge_stage_rejected(self):
         rows = [row(700, owner="bai1", ref="pings#39",
                     meta=teamlib.fmt_meta({"rounds": "1"}))]
-        out = clerk_mod.plan(
+        out = clerk_mod.reconcile(
             verdict_ev("[bai4] /round 异议往返 ｜ 无关人灌轮次"),
             rows, NOW, set())
         self.assertEqual(out[0]["kind"], "noop")
         self.assertIn("非当事人", out[0]["text"])
         # 审查者本人可以、作者可以（当事人）
         for signer in ("bai1", "bai6"):
-            acts = clerk_mod.plan(
+            acts = clerk_mod.reconcile(
                 verdict_ev(f"[{signer}] /round 改派重开 ｜ 重开"),
                 [dict(rows[0])], NOW, set())
             self.assertIn("rounds-count", [a["kind"] for a in acts], signer)
@@ -373,7 +373,7 @@ class ReworkB3RoundGuardTest(unittest.TestCase):
         merged = [row(700, owner="bai1", ref="pings#39",
                       meta=teamlib.fmt_meta({"rounds": "1",
                                              "stage": "merge"}))]
-        out = clerk_mod.plan(
+        out = clerk_mod.reconcile(
             verdict_ev("[bai1] /round 异议往返 ｜ 已通过还灌"),
             merged, NOW, set())
         self.assertEqual(out[0]["kind"], "noop")
@@ -426,7 +426,7 @@ class ReworkB5ScanTest(unittest.TestCase):
              "body": "> 在办〔板况：bai2 ready〕 ｜ 板行 700 ｜ 轮次：1/3\n"}]}}
         # done 旧链 rounds=3 在前：正确块不被改成 3/3（无动作）
         self.assertEqual(
-            clerk_mod.plan_bookkeep_scan(self._ev(snap), rows, NOW), [])
+            clerk_mod.reconcile_bookkeep_scan(self._ev(snap), rows, NOW), [])
 
     def test_home_error_and_truncated_speak(self):
         # main 2026-12-11 起 muse-pings 本仓亦入对账：本仓 error 由
@@ -436,8 +436,8 @@ class ReworkB5ScanTest(unittest.TestCase):
                 "muse-ops": {"open_issues": [], "open_prs": [],
                              "truncated": True}}
         ev = self._ev(snap)
-        acts = (clerk_mod.plan_xrepo_reconcile(ev, [], NOW)
-                + clerk_mod.plan_bookkeep_scan(ev, [], NOW))
+        acts = (clerk_mod.reconcile_xrepo(ev, [], NOW)
+                + clerk_mod.reconcile_bookkeep_scan(ev, [], NOW))
         texts = "；".join(a["text"] for a in acts)
         self.assertIn("muse-pings 快照读取失败", texts)
         self.assertEqual(texts.count("muse-pings 快照读取失败"), 1)
@@ -449,12 +449,12 @@ class ReworkB5ScanTest(unittest.TestCase):
         snap = {"muse-ops": {"open_prs": [], "open_issues": [
             {"number": 100 + i, "title": "t", "body": "正文\n"}
             for i in range(12)]}}
-        acts = clerk_mod.plan_bookkeep_scan(self._ev(snap), rows, NOW)
+        acts = clerk_mod.reconcile_bookkeep_scan(self._ev(snap), rows, NOW)
         patches = [a for a in acts if a["kind"] == "status-block"]
         self.assertEqual(len(patches), clerk_mod.BOOKKEEP_PER_RUN)
         self.assertTrue(any("上限" in a["text"] for a in acts))
         # 轮转：换一个轮次时刻，首项不同（后排能轮到）
-        acts2 = clerk_mod.plan_bookkeep_scan(
+        acts2 = clerk_mod.reconcile_bookkeep_scan(
             self._ev(snap), rows, NOW + 1800 * 5)
         first2 = next(a for a in acts2 if a["kind"] == "status-block")
         self.assertNotEqual(patches[0]["patch_body"]["number"],
@@ -482,7 +482,7 @@ class ReworkSuggestionsTest(unittest.TestCase):
               "action": "opened", "title": "t", "head": "abc1234",
               "key": "pr-43:opened",
               "body": "代次：2｜执行人：bai6｜审查者：pool\n正文\n"}
-        acts = clerk_mod.plan(ev, [], NOW, set())
+        acts = clerk_mod.reconcile(ev, [], NOW, set())
         kinds = [a["kind"] for a in acts]
         # 派生单轨：不预落待审行，无已有行不预估 id 写状态块
         self.assertNotIn("review-row", kinds)

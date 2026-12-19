@@ -19,8 +19,8 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import clerk as clerk_mod  # noqa: E402,F401
-import clerk_actions  # noqa: E402
+import reconciler as clerk_mod  # noqa: E402,F401
+import reconciler  # noqa: E402
 import derive as D  # noqa: E402,F401
 from rules.close import close_rule, _pr_linked_issues  # noqa: E402
 
@@ -69,7 +69,7 @@ def kinds(actions):
 
 class Phase3ReplayTest(unittest.TestCase):
     def plan(self, e, rows=()):
-        inputs = clerk_actions._close_scan_inputs(e, NOW)
+        inputs = reconciler._close_scan_inputs(e, NOW)
         inputs["scan"]["board_done_ok"] = False
         return close_rule(board=list(rows), **inputs)["actions"]
 

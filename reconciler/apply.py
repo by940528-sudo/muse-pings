@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""iolive — 文员 live 写路径（ops #27 外部评审 P0-6）。
+"""reconciler.apply — live 写路径（ops #27 外部评审 P0-6）。
 
 为什么存在：旧版 clerk 没有任何写板代码，emit() 的「每小时 20 项熔断」
 只统计单次运行（Actions 每次都是新进程，等于没有护栏）；去重靠
 --dedup-file 且 seen 在校验前就 add，失败事件会被去重吞掉。
 
 本模块是现行执行器（只执行计划动作的写入与幂等/CAS 处置，
-动作判据在 clerk_predicates、文本解析在 facts，ops#612 R4）：workflow 自动事件默认 live（CLERK_LIVE_ENABLE=1）
-与 shadow 都经 clerk.py 调用本模块（shadow 落 board-shadow/）。
+动作判据在 rules.predicates、文本解析在 facts，ops#612 R4）：workflow 自动事件默认 live（CLERK_LIVE_ENABLE=1），
+经 reconciler 入口调用本模块。
 
 - 写板经 store 单点（CAS＋重试唯一实现，ops#647）：本模块只给
-  plan 闭包与动作判据，后端由调用方注入（live=GitBackend、
-  shadow=FakeBackend 落盘）；
+  transact 闭包与动作判据，后端由调用方注入（live=GitBackend、
+  测试=FakeBackend）；
 - 幂等靠板上判据：新建行带 src（来源评论 id／请求人），同 kind＋src 的
   未完行已存在就不再建——不靠 dedup 文件；再叠义务幂等键去重
   （teamlib.obligation_key 单点，ops#592），src 不同但同一义务
@@ -53,10 +53,11 @@ import hashlib
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _ROOT)
 import store  # noqa: E402 写板单点（CAS/重试/三后端）
 import teamlib  # noqa: E402
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import bookkeep  # noqa: E402  M11 状态块拼接纯函数（与 planner 同一份）
 
 REPO = "by940528-sudo/muse-pings"
@@ -215,7 +216,7 @@ class _ApplyCtx:
 class ActionApplier:
     """文员动作执行器：计划动作的写入与幂等处置。写板经注入的
     store.Store（CAS/重试单点，后端决定落点：live 本地 git、
-    shadow FakeBackend 落盘、测试替身后端）；issue 侧经 issues
+    测试 FakeBackend）；issue 侧经 issues
     后端（缺省同 store 后端，live 时为 RestBackend 凭据分离）。"""
 
     def __init__(self, store_, issues=None, repo=REPO,
