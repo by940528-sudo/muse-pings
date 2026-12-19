@@ -39,22 +39,24 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    5231
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai12/bai12-20261220-0500-1689-1797710413",
    "id": 5020,
    "kind": "",
-   "lease_until": 1797714129,
-   "meta": "created_at=1797687385;dispatched=1797710474;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F685%23issuecomment-7873648499;gated_at=1797709892;gated_by=bai12;idem=35cfe174be3b072f;origin=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F685;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5020.json;progress_at=1797710529;progress_done=4;progress_stage=%E5%A4%8D%E6%A0%B8%E9%97%A8%E6%A7%9B-5229%E5%B7%B2%E7%BB%88%E7%BB%93%E7%8E%B0%E6%9F%A5ops%2FPR;progress_total=5;unblocked_at=1797710147",
-   "next": "现查ops open单与PR300/301/306再判门槛",
+   "lease_until": 1797714275,
+   "meta": "created_at=1797687385;dispatched=1797710474;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F685%23issuecomment-7873834710;gated_at=1797710664;gated_by=bai12;idem=35cfe174be3b072f;origin=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F685;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5020.json;progress_at=1797710670;progress_done=4;progress_stage=%E7%AD%89%E5%89%8D%E7%BD%AE%E6%94%B6%E5%8F%A3-ops689%2FPR300%2FPR306%E6%9C%AA%E6%94%B6%E5%8F%A3%E4%BF%9D%E6%8C%81%E9%97%A8%E6%8E%A7;progress_total=5",
+   "next": "05:00轮复核:PR301已合入,ops689未关(5231/5232在办),PR300/306仍open,5020已gate blocked_by=5231 progress4/5;5231终结解锁后现查ops open单与PR300/301/306再判门槛,证据ops685 comment-7873834710",
    "owner": "bai12",
    "ref": "ops#685",
    "src": "",
    "state": "doing",
    "title": "活板迁孤儿分支：设计与实施（ops#685）",
-   "updated": 1797710529,
+   "updated": 1797710675,
    "wo": ""
   },
   {
@@ -896,7 +898,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "7c2c74703c51af30f3608efdeae15c0b4a492934afb1a0915ce1f9e61d5a0588",
+ "content_hash": "ff5ad36b41ea14185f3142cb5b8df784948dcc0ab72d6d472f0e33dbe6df58d2",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -905,7 +907,15 @@
   "actions_proposed_not_executed": [],
   "contracts": 0,
   "dependency_graph": {
-   "edges": [],
+   "edges": [
+    {
+     "from": "#5020",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#5231"
+    }
+   ],
    "nodes": [
     {
      "ref": "#4808",
@@ -920,6 +930,11 @@
     {
      "ref": "#5020",
      "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#5231",
+     "state": "ready",
      "type": "board"
     },
     {
@@ -968,39 +983,36 @@
      "type": "board"
     },
     {
-     "ref": "#5231",
-     "state": "ready",
-     "type": "board"
-    },
-    {
      "ref": "#5232",
      "state": "ready",
      "type": "board"
     }
    ],
    "summary": {
-    "edges": 0,
+    "edges": 1,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 0
+    "unsatisfied": 1
    }
   },
   "metrics": {
    "by_kind": {
-    "rework": 1,
+    "rework": 2,
+    "unblock": 1,
     "work": 8
    },
-   "graph_edges": 0,
+   "graph_edges": 1,
    "graph_unknown": 0,
-   "graph_unsatisfied": 0,
+   "graph_unsatisfied": 1,
    "inbox": {
+    "bai1": 1,
     "bai11": 8,
-    "bai12": 1
+    "bai15": 1
    },
-   "obligations": 9,
+   "obligations": 11,
    "pool": 0,
    "proposals": {},
-   "suspended": 0
+   "suspended": 1
   },
   "mode": "derive",
   "notes": [],
@@ -1008,7 +1020,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "c8ca7d4bd8be3cdf56eb28e131495d3126b4850800919e6a0fd28340b3558a19",
+ "derive_hash": "feba3c7b6ef6d5dc69f24fdbead8a586d84f53cb9e63225662789ece7c828dff",
  "derive_state": {
   "0ebee5105817": {
    "absent": 0,
@@ -1034,14 +1046,14 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "4f73154ad6cc": {
    "absent": 0,
    "obligation": {
     "assignee": "bai12",
     "command": "在办行续做",
-    "created_at": 1797710529.0,
+    "created_at": 1797710675.0,
     "cycle": "",
     "evidence": "活板迁孤儿分支：设计与实施（ops#685）",
     "excluded": [],
@@ -1052,15 +1064,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #5231），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "5020",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 82
+   "streak": 83
   },
   "69a4d034757b": {
    "absent": 0,
@@ -1086,7 +1098,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "7b5124f7942c": {
    "absent": 0,
@@ -1112,7 +1124,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "85a42a77d0ab": {
    "absent": 0,
@@ -1138,7 +1150,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "8e792e820b0a": {
    "absent": 0,
@@ -1164,7 +1176,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "a8405e770338": {
    "absent": 0,
@@ -1212,7 +1224,7 @@
     }
    },
    "shown": true,
-   "streak": 180
+   "streak": 181
   },
   "b6b88089d8c6": {
    "absent": 0,
@@ -1238,7 +1250,33 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
+  },
+  "ce88b978a161": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797710675.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 5020；最老已等 5 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "ce88b978a161",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5231",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "d7346317f154": {
    "absent": 0,
@@ -1263,8 +1301,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "f2e74c5da7ba": {
    "absent": 0,
@@ -1290,7 +1328,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   }
  },
  "facts": {
@@ -13456,7 +13494,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "活板迁独立孤儿分支：工具全线收口后开工，平滑切换、切后不留残余",
-    "updated_at": "2026-12-19T19:52:17Z",
+    "updated_at": "2026-12-19T20:04:17Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/685"
    },
    {
@@ -62598,12 +62636,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797710592,
+  "as_of": 1797710982,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797710592,
- "generated_at_iso": "2026-12-19T20:03:12Z",
+ "generated_at": 1797710982,
+ "generated_at_iso": "2026-12-19T20:09:42Z",
  "heartbeats": {
   "bai0": {
    "at": 1797709007,
@@ -62617,11 +62655,11 @@
    "used_pct": 22
   },
   "bai1": {
-   "at": 1797710037,
+   "at": 1797710937,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4330,
+   "quota_rem": 4999,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v115",
@@ -62639,11 +62677,11 @@
    "used_pct": 81
   },
   "bai11": {
-   "at": 1797709744,
+   "at": 1797710643,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": null,
+   "quota_rem": 4129,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v115",
@@ -62661,11 +62699,11 @@
    "used_pct": 41
   },
   "bai13": {
-   "at": 1797709844,
+   "at": 1797710742,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": null,
+   "quota_rem": 4122,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v115",
@@ -62683,11 +62721,11 @@
    "used_pct": 13
   },
   "bai15": {
-   "at": 1797709881,
+   "at": 1797710777,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4439,
+   "quota_rem": 4121,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v115",
@@ -62705,22 +62743,22 @@
    "used_pct": 0
   },
   "bai3": {
-   "at": 1797710049,
+   "at": 1797710945,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4303,
+   "quota_rem": 4119,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v115",
    "used_pct": 97
   },
   "bai4": {
-   "at": 1797709769,
+   "at": 1797710668,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4414,
+   "quota_rem": 4320,
    "reason": "",
    "reset_at": 1797765180,
    "team_ver": "v115",
@@ -62760,11 +62798,11 @@
    "used_pct": 15
   },
   "bai8": {
-   "at": 1797710083,
+   "at": 1797710984,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4301,
+   "quota_rem": 4101,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v115",
@@ -62785,80 +62823,80 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 6,
-   "pulls": 33
+   "pulls": 31
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 41,
+   "by940528-sudo/muse-pings": 37,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 47,
+   "200": 43,
    "404": 5
   },
   "changed": {
-   "issues": 3,
-   "prs": 2
+   "issues": 1,
+   "prs": 1
   },
-  "elapsed_ms": 14537,
+  "elapsed_ms": 17777,
   "errors": 0,
-  "total": 52
+  "total": 48
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
-   "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 30,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797710606.8553562,
-  "interval_start": 1797710592.637474,
-  "last_remaining": 4325,
-  "last_reset": 1797710885,
-  "last_used": 675,
+  "interval_end": 1797711000.30345,
+  "interval_start": 1797710982.9044476,
+  "last_remaining": 4987,
+  "last_reset": 1797714539,
+  "last_used": 13,
   "readings": [
    {
-    "at": 1797710606,
-    "dropped_low": 12,
+    "at": 1797711000,
+    "dropped_low": 40,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4132,
-    "reset": 1797711398,
+    "remaining": 4987,
+    "reset": 1797714539,
     "resource": "core",
-    "used": 868
+    "used": 13
    }
   ],
-  "total": 52
+  "total": 48
  },
- "snapshot_id": "world@1797710592#7c2c74703c51",
+ "snapshot_id": "world@1797710982#ff5ad36b41ea",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-18T19:39:06Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-19T20:02:15Z",
+  "by940528-sudo/muse-ops": "2026-12-19T20:04:17Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-19T17:51:53Z"
  }
