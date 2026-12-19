@@ -2500,7 +2500,7 @@ def _dependency_graph(fx, board, contracts, now):
 
 
 def derive(facts, board, contracts, heartbeats, now, prev=None,
-           auto_close_mode="A", proposal_records=None,
+           proposal_records=None,
            archived_rows=()):
     """纯函数核心：-> {obligations, inbox, pool, suspended, relay,
     actions, metrics, notes, state}。state 回传下一轮作 prev（防抖）；
@@ -2580,8 +2580,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
         if ob["kind"] == "close":
             # A 级：义务去抖满（APPEAR_STREAK，照旧不删）即出
             # 关单动作带逐项回执，无稳定期观察（ops#526 板行
-            # 3780）；开关降 B 时同条件只出提议动作（回滚口径，
-            # §9 Phase 3）。
+            # 3780）。
             ref = ob["target"]["ref"]
             contract = contracts_by_ref.get(ref) or {}
             _ok, _unk, detail = eval_all(
@@ -2589,15 +2588,9 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                 board=board, gate_pr_evidence=True,
                 contracts=contracts)
             receipt = close_receipt(ref, contract, detail)
-            if auto_close_mode == "B":
-                actions.append({"kind": "propose-close", "ref": ref,
-                                "rule": RULE_CLOSE_WHEN,
-                                "evidence": ob["evidence"],
-                                "receipt": receipt})
-            else:
-                actions.append({"kind": "close-issue", "ref": ref,
-                                "evidence": ob["evidence"],
-                                "receipt": receipt})
+            actions.append({"kind": "close-issue", "ref": ref,
+                            "evidence": ob["evidence"],
+                            "receipt": receipt})
         elif ob["kind"] == "stale-lease":
             actions.append({"kind": "return-to-pool",
                             "row": ob["target"]["ref"],
@@ -2634,8 +2627,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                "suspended": sum(1 for o in present if o["suspended"]),
                "by_kind": {k: sum(1 for o in present if o["kind"] == k)
                            for k in sorted({o["kind"] for o in present})},
-               "proposals": prop_stats,
-               "auto_close_mode": auto_close_mode}
+               "proposals": prop_stats}
     return {"obligations": present, "inbox": inbox, "pool": pool,
             "suspended": [o for o in present if o["suspended"]],
             "relay": relay, "actions": actions, "proposals": proposals,

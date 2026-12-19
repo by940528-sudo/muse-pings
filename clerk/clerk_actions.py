@@ -25,7 +25,6 @@ import mech  # noqa: E402
 import iolive  # noqa: E402
 import xrepos  # noqa: E402
 import derive as _derive  # noqa: E402 仓根纯函数核心（sys.path 已含仓根）
-import worldbuild as _worldbuild  # noqa: E402 auto_close_mode 开关现读
 from clerk_predicates import (  # noqa: E402
     PREFIX, MECH_RE, log, jst,
     _members, fmt_duration, parse_ask, parse_blocked,
@@ -1046,11 +1045,10 @@ def plan_archive(rows, now):
 def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
     """doing 租约判读回收（by940528-sudo/muse-ops#309，判据正本
     teamlib.lease_verdict）：分支推送续期中不回收；双条件 stale
-    时影子期回 ready（owner 不变、meta stale_shadow 留痕），自动
-    期送回 pool（meta returned_from/stale_lease 留痕）；分支事实
+    送回 pool（meta returned_from/stale_lease 留痕）；分支事实
     unknown 只回 ready owner 不变、不送池。stale_auto 缺省读
-    开关判读 teamlib.stale_lease_auto_resolve（env 紧急 override
-    > 仓内文件 clerk/stale-lease-auto 正本 > 影子满一周门）。"""
+    判读 teamlib.stale_lease_auto_resolve（env 紧急 override
+    > 定版默认开）。"""
     if stale_auto is None:
         stale_auto = teamlib.stale_lease_auto_from_env("CLERK", now)
     branch_pushed = branch_pushed or {}
@@ -1086,10 +1084,8 @@ def plan_lease_expired(rows, now, branch_pushed=None, stale_auto=None):
                                            "holder": "", "gen": gen,
                                            "meta": teamlib.fmt_meta(meta)}}})
         else:
-            if verdict["stale"]:
-                meta.update({"stale_shadow_from": r["owner"],
-                             "stale_shadow_at": str(now)})
-            why = ("影子期 would-return 留痕" if verdict["stale"]
+            why = ("自动送池被 env override 关闭"
+                   if verdict["stale"]
                    else "分支事实 unknown 不送池")
             out.append({"kind": "lease-expired",
                         "text": f"行 #{r['id']} doing 租约过期 → ready（owner {r['owner']} 不变，gen {r['gen']}→{gen}；{why}）",
@@ -1304,7 +1300,7 @@ def plan_scan(ev, rows, now, stamps):
     actions += plan_board_done_close(ev, rows, now, planned=actions)
     # 直关抑制提议（PR #208 一审必改）：plan_close_when 先于直关
     # 判读，无合同旧单＋关联 PR 已合入＋名下行全终结时同轮既产
-    # B 级提议评论/pool 行又直关（A 级 mode=B 降提议同形）——提议
+    # B 级提议评论/pool 行又直关——提议
     # 邀人对已关单回 /close//hold、pool 行可被认领白耗人力，与
     # ops#559「识别即关、不落池行」冲突。本轮被直关的单，其
     # b-proposal/b-proposal-row/b-proposal-row-note 一律抑制；
@@ -2868,7 +2864,7 @@ def plan_decide_default(ev, rows, now, stamps=None):
     return actions
 
 
-def plan_close_when(ev, rows, now, stamps=None, mode=None):
+def plan_close_when(ev, rows, now, stamps=None):
     """close_when A 级自动关单＋无合同旧单 B 级提议（ops#303）。
 
     A 级：合同 close_when 全真＋无活板行覆盖 -> 当轮关单＋逐项
@@ -2878,9 +2874,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     （误关防护）；活行覆盖不含文员自建待判行——b-proposal
     提议行与未认领 norow 检出行（PR #195 审查 F1），norow
     已认领照常挡。评论面读不到不挡 A 级关单（观察标记已删，
-    评论面只供 B 级提议幂等）；B 档提议仍须评论面可读。
-    开关 mode=B（clerk/auto-close-mode，回滚口径）：全真只发 B 级
-    提议不关单。B 级：无 close_when 旧单显式关联 PR 已合入目标
+    评论面只供 B 级提议幂等）。B 级：无 close_when 旧单显式关联 PR 已合入目标
     分支＋无活行 -> 提议评论（同证据只提一次，标记幂等）；反馈
     驳回率超 30% 且样本≥10 的规则自动降 C、不再提议，统计每轮
     noop 出数。采纳执行（与 ops302 斜杠命令兼容）：B 级单无活板行，
@@ -2894,15 +2888,12 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
     取代时，文员把提议行 done 并在行 meta 留证据链接，不留僵尸行。
     提议评论与提议行同动作双写（ops#592 double_write_action，
     iolive 先落行后发帖、失败不留半截）。关单 PR 维度（ops#592）：
-    A 级/B 档提议/B 级采纳遇显式关联 PR 未终结一律不直关，
+    A 级/B 级采纳遇显式关联 PR 未终结一律不直关，
     noop 呈现缺环，PR 合入/关闭后下轮重判。"""
     snap = ev.get("xrepo") or {}
     data = snap.get("muse-ops") or {}
     if not data or data.get("error"):
         return []
-    if mode is None:
-        mode = _worldbuild.auto_close_mode(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     comments_map = data.get("issue_comments") or {}
     facts = _close_facts(snap)
     issues = [dict(it, repo=f"{xrepos.OWNER}/muse-ops", state="open")
@@ -3084,7 +3075,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             "comment": {"repo": "muse-ops", "number": n,
                         "key": f"b-proposal-accept-{n}",
                         "body": body}})
-    # --- A 级 / 开关降 B：有 close_when 合同的单
+    # --- A 级：有 close_when 合同的单
     for issue in issues:
         n = issue.get("number")
         contract = by_number.get(n)
@@ -3092,9 +3083,6 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             continue
         if n in closing:
             continue
-        comments = comments_map.get(str(n))
-        if comments is None and mode == "B":
-            continue  # B 档提议幂等靠评论面，读不到本轮不提议
         ref = teamlib.make_ref("muse-ops", n)
         if ref in live_refs:
             continue  # 活行覆盖：有人在办，不自动关（误关防护）
@@ -3108,7 +3096,7 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             facts["prs"], f"{xrepos.OWNER}/muse-ops#{n}")
         if open_prs:
             # 关单 PR 维度（ops#592）：close_when 全真但关联 PR
-            # 未终结不直关（A 级关单与 B 档提议同挡），缺环呈现。
+            # 未终结不直关，缺环呈现。
             actions.append(noop(
                 f"自动关单 muse-ops#{n} 暂缓：close_when 全真但"
                 f"关联 PR 未终结（{'、'.join(open_prs)}），"
@@ -3116,27 +3104,6 @@ def plan_close_when(ev, rows, now, stamps=None, mode=None):
             continue
         receipt = _derive.close_receipt(
             f"{xrepos.OWNER}/muse-ops#{n}", contract, detail)
-        if mode == "B":
-            proposal = {"rule": _derive.RULE_CLOSE_WHEN,
-                        "ref": f"{xrepos.OWNER}/muse-ops#{n}",
-                        "evidence": ("close_when 全真（自动关单开关 B 档，"
-                                     "降为提议）："
-                                     + "；".join(
-                                         f"{d['pred']}=true"
-                                         for d in detail)),
-                        "link": detail[0].get("link") if detail else "",
-                        "command": "/close"}
-            if (stats.get(_derive.RULE_CLOSE_WHEN) or {}).get("demoted"):
-                continue
-            body, key = _derive.proposal_body(proposal)
-            if any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
-                   for c in comments):
-                continue
-            append_proposal(
-                n, f"B 级提议关单 muse-ops#{n}（开关 B 档，"
-                   "close_when 全真降提议）",
-                body, key, proposal["rule"], proposal["evidence"])
-            continue
         body, key = _derive.close_receipt_body(receipt)
         actions.append({
             "kind": "close-issue", "writes": 1, "draft": None,

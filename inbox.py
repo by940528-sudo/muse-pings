@@ -198,7 +198,7 @@ def ci_files(facts, now):
 
 
 def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
-                 mode="A", proposal_records=None, shadow_since=None,
+                 proposal_records=None,
                  stale_auto=None, environ=None, root=None,
                  daily_pages=None):
     """快照 -> (文件集 {path: text}, derive 输出, 内容哈希)。
@@ -208,24 +208,18 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
     result = derive_mod.derive(
         snapshot["facts"], snapshot.get("board") or [], contracts,
         heartbeats_for_derive(snapshot.get("heartbeats")), now,
-        prev=prev_state, auto_close_mode=mode,
+        prev=prev_state,
         proposal_records=proposal_records,
         # 归档子集注入待关判读（板行 4456）：存量快照无此
         # 键时退活板面，claim 面现查归档全集兜底。
         archived_rows=snapshot.get("board_archived") or [])
-    # stale-lease 影子留档（ops#309 板行 2356）：shadow_since 缺省
-    # 取快照自带或本轮 now 起算；would-return 动作与 degraded
-    # 义务逐轮留档。auto_enabled 必须反映执行面真实开关——与
-    # clerk/team 同走 teamlib.stale_lease_auto_resolve（env
-    # override > 仓内文件 clerk/stale-lease-auto > 影子满一周），
-    # 不再只按影子一周单算（自动已开报表仍报 false 的误读根源）；
-    # auto_source 机读标明判据来源。stale_auto 可注入 (bool,源)
-    # 或 bool（夹具/调用方已判读时）。
-    if shadow_since is None:
-        shadow_since = snapshot.get("stale_lease_shadow_since") or now
+    # stale-lease 自动送池报表（ops#309）：auto_enabled 反映执行面
+    # 真实判读——与 clerk/team 同走 teamlib.stale_lease_auto_resolve
+    # （env 紧急 override > 定版默认开），auto_source 机读标明来源。
+    # stale_auto 可注入 (bool,源) 或 bool（夹具/调用方已判读时）。
     if stale_auto is None:
         auto_enabled, auto_source = teamlib.stale_lease_auto_resolve(
-            now, shadow_since=shadow_since, prefixes=("CLERK", "TEAM"),
+            now, prefixes=("CLERK", "TEAM"),
             environ=environ, root=root)
     elif isinstance(stale_auto, tuple):
         auto_enabled, auto_source = bool(stale_auto[0]), str(stale_auto[1])
@@ -233,7 +227,6 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         auto_enabled, auto_source = bool(stale_auto), "injected"
     shadow_doc = {
         "generated_at": now,
-        "shadow_since": shadow_since,
         "auto_enabled": auto_enabled,
         "auto_source": auto_source,
         # would-return 以义务面为准（动作面须防抖满 2 轮才出，
@@ -265,9 +258,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
         # 份判据；归档面为 open 单子集（board_archived），
         # 文员面带归档全集。
         "pending_close": result.get("pending_close") or {},
-        "auto_close_mode": mode,
         "proposals": result["proposals"],
-        "stale_lease_shadow_since": shadow_since,
         "stale_lease_auto_enabled": shadow_doc["auto_enabled"],
         "stale_lease_auto_source": shadow_doc["auto_source"],
     }
@@ -294,7 +285,7 @@ def build_shadow(snapshot, now, prev_state=None, latency_samples=None,
     files.update(ci)
     # §3.3 proposals/：B 级提议与采纳/驳回统计（驳回率有数可查）
     files["proposals/proposals.json"] = _json_text({
-        "generated_at": now, "auto_close_mode": mode,
+        "generated_at": now,
         "proposals": result["proposals"],
         "stats": result["metrics"]["proposals"]})
     samples = list(latency_samples or [])[-LATENCY_SAMPLE_CAP:]
