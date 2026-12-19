@@ -49,7 +49,7 @@ def _prev_full_scan_at(repo_root):
 
 def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
     """REST 打点计数捎带（by940528-sudo/muse-ops#437 行 A）：计数
-    在 gh.transport 收口纯本地完成（零新增 REST），本函数只读
+    在 team_transport 收口纯本地完成（零新增 REST），本函数只读
     进程内快照。每轮打结构化日志行 REST_COUNTS；schedule live 轮
     另把 metrics/rest-clerk.json 随轮写回仓（Contents API，凭据
     走写板同路 github.token 不占共享池；事件轮不落文件防提交
@@ -63,8 +63,8 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
     轮据 _prev_full_scan_at 取较新者跳过重复全量；事件轮未跑
     全量（冷却跳过/全 error）不写。"""
     try:
-        from gh import transport
-        snap = transport.snapshot_counts()
+        import team_transport
+        snap = team_transport.snapshot_counts()
     except Exception as e:
         log(f"REST 打点快照读取失败（{type(e).__name__}: {e}），本轮不捎带")
         return None
@@ -78,6 +78,12 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
            # 同一 generated_at 快照重复读入由对账侧幂等去重。
            "interval_start": snap.get("interval_start"),
            "interval_end": snap.get("interval_end"),
+           # 单一口径读数（ops#679）：clerk 进程两池并存，
+           # readings 按池/resource 分开并带 reset/时刻，
+           # source 补工作流；last_used 无池别只作兼容。
+           "last_reset": snap.get("last_reset"),
+           "readings": [dict(r, source="clerk") for r in
+                        (snap.get("readings") or [])],
            # 上次全量跨仓扫描时刻（ops#563 冷却去重时钟）：本轮
            # 真跑了全量才推进；冷却跳过轮沿用旧值，防常驻 push
            # 把全量扫描无限顺延。旧文件无此键时读侧退 generated_at。
@@ -112,8 +118,14 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
             log(f"REST 打点写回仓异常（{type(e).__name__}: {e}），"
                 "本轮只留日志行")
     if write_clock:
+        # 事件轮计数随冷却时钟文件同批落仓（ops#679）：此前
+        # 事件轮只进 Actions 日志、采集侧读不到，是 clerk-pat
+        # 残差未归因大头之一；时钟文件本就要写，不新增提交。
+        # 采集侧读 last-full-scan.json 的 rest_counts 入账，
+        # 与 rest-clerk.json 同形、幂等键去重防重复读入。
         clock_text = json.dumps(
-            {"last_full_scan_at": now}, sort_keys=True) + "\n"
+            {"last_full_scan_at": now, "rest_counts": doc},
+            sort_keys=True) + "\n"
         try:
             path = os.path.join(repo_root, "metrics",
                                 "last-full-scan.json")

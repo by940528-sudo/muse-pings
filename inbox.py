@@ -342,7 +342,15 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
         "interval_start": (snapshot.get("rest_buckets") or {}).get(
             "interval_start"),
         "interval_end": (snapshot.get("rest_buckets") or {}).get(
-            "interval_end")})
+            "interval_end"),
+        # 单一口径读数（ops#679）：按池/resource 分开、带
+        # reset 与记录时刻、发射端补 source 工作流；旧
+        # last_used 无池别无 reset 不可切窗，只作兼容保留。
+        "last_reset": (snapshot.get("rest_buckets") or {}).get(
+            "last_reset"),
+        "readings": [dict(r, source="worldbuild") for r in
+                     ((snapshot.get("rest_buckets") or {}).get(
+                         "readings") or [])]})
     # 每日五个数页（ops#493）：只带本轮新页，已有页非受管保留；
     # 不进 digest（否则次轮无新页哈希翻转多发一提交）。
     if daily_pages:
