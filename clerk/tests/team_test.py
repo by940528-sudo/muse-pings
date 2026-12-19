@@ -2080,6 +2080,32 @@ class GateTest(unittest.TestCase):
         # 下游引用不悬空
         self.assertEqual(rows[2]["blocked_by"], [1480])
 
+    def test_gate_unblock_stamps_unblocked_at(self):
+        # ops#650 板行 4698：gate 撤空门控落 unblocked_at 供
+        # stale_entity 静默起算；再加门控清旧值。
+        rows = self.rows()
+        r = team.apply_gate(rows, "bai9", 1482,
+                            remove_blocked=[1480],
+                            reason="ops#650", t=T)
+        self.assertEqual(r["blocked_by"], [])
+        self.assertEqual(
+            teamlib.parse_meta(r["meta"])["unblocked_at"], str(T))
+        r = team.apply_gate(rows, "bai9", 1482, add_blocked=[1786],
+                            reason="ops#650", t=T + 60)
+        self.assertNotIn("unblocked_at",
+                         teamlib.parse_meta(r["meta"]))
+
+    def test_reap_unblock_stamps_unblocked_at(self):
+        rows = [mkrow(id=20, owner="pool", state="ready",
+                      blocked_by=[21], updated=T - 10000),
+                mkrow(id=21, owner="bai2", state="done",
+                      updated=T - 60)]
+        team.reap(rows, {"bai2": T}, T)
+        self.assertEqual(rows[0]["blocked_by"], [])
+        self.assertEqual(
+            teamlib.parse_meta(rows[0]["meta"])["unblocked_at"],
+            str(T))
+
     def test_gate_clears_wait_residue(self):
         # 存量等待期 meta 残留随 gate 改行清除，不留死字段
         rows = self.rows()

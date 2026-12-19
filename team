@@ -42,6 +42,7 @@ if __name__ == "__main__":
             os.path.abspath(__file__)))
     if _snap_rc is not None:
         sys.exit(_snap_rc)
+import boardactivity
 import facts
 import store
 import team_transport as transport
@@ -1400,9 +1401,7 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
     for r in rows:
         by = teamlib.superseded_by_id(r)
         if by is not None and r["state"] != "done":
-            r["state"] = "done"
-            r["lease_until"] = 0
-            r["holder"] = ""
+            r["state"], r["lease_until"], r["holder"] = "done", 0, ""
             r["gen"] += 1
             r["updated"] = t
             changed.add(r["id"])
@@ -1410,6 +1409,7 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
     for r in rows:
         if teamlib.blocked_resolved(r["blocked_by"], by_id, ARCHIVED_IDS):
             r["blocked_by"] = []
+            boardactivity.stamp_unblocked(r, t)  # 解除落痕 ops#650
             r["updated"] = t
             changed.add(r["id"])
             changes.append(f"#{r['id']} 阻塞解除 → ready")
@@ -1546,9 +1546,7 @@ def reap(rows, stamps, t, restamp=None, branch_fact=None,
                 changed.add(r["id"])
         if (default and meta_r.get("no_default") != "1" and not _decider
                 and not _contract_err):
-            r["state"] = "done"
-            r["lease_until"] = 0
-            r["holder"] = ""
+            r["state"], r["lease_until"], r["holder"] = "done", 0, ""
             r["gen"] += 1
             r["updated"] = t
             meta_r["defaulted"] = "1"
@@ -4208,16 +4206,15 @@ def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
         if cur in seen:
             continue
         seen.add(cur)
-        stack.extend(b for b in (by_id.get(cur) or {}).get(
-            "blocked_by") or () if isinstance(b, int))
+        stack.extend(b for b in (by_id.get(cur) or {}).get("blocked_by") or ()
+                     if isinstance(b, int))
+    was_blocked = bool(r.get("blocked_by"))
     r["blocked_by"] = blocked
     meta = teamlib.parse_meta(r.get("meta") or "")
-    # 存量等待期残留随 gate 一并清除（ops#526 板行 3707：删完后
-    # 全板搜不到在用的等待期字段，改行即清残留不留死字段）
-    meta.pop("not_before", None)
-    meta.pop("not_before_approved", None)
-    meta["gated_by"] = me
-    meta["gated_at"] = str(t)
+    # 存量等待期残留随 gate 一并清除（ops#526 板行 3707，不留死字段）
+    meta.pop("not_before", None); meta.pop("not_before_approved", None)
+    boardactivity.gate_unblocked(meta, was_blocked, blocked, t)
+    meta["gated_by"], meta["gated_at"] = me, str(t)
     meta["gate_reason"] = reason.strip()
     r["meta"] = teamlib.fmt_meta(meta)
     r["updated"] = t

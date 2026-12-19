@@ -772,6 +772,80 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#33"])
 
+    def test_board_activity_baseline_unblock_claim_dispatch(self):
+        # ops#650 板行 4698 ①：长阻塞刚解除＋已认领派工有进度、
+        # 单据 updated_at 旧 -> 不报（实证 4564/4691 形态）。
+        meta = teamlib.fmt_meta({
+            "unblocked_at": NOW - 240, "claimed_at": NOW - 180,
+            "dispatched": NOW - 120, "progress": "/tmp/p.json",
+            "progress_at": NOW - 60})
+        rows = [mkrow(1, owner="bai12", state="doing", ref="ops#650",
+                      lease_until=NOW + 3600, meta=meta,
+                      updated=NOW - 120)]
+        res = self._res(rows, issues=[self._issue(650, 3)])
+        self.assertEqual(self._stale(res), [])
+        # reap 未及清板：blocked_by 尚在、前置刚 done，
+        # 解除时刻由前置终结时刻推导，同样不报。
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#651",
+                      blocked_by=[2], updated=NOW - 3 * 3600),
+                mkrow(2, state="done", ref="ops#649",
+                      updated=NOW - 240)]
+        res = self._res(rows, issues=[self._issue(651, 3)])
+        self.assertEqual(self._stale(res), [])
+
+    def test_unblocked_pool_ready_long_unclaimed_reported_once(self):
+        # ②：解除后 pool ready 久未认领超阈值 -> 照报，且与
+        # stale_unblocked 去重只报行级一张。
+        meta = teamlib.fmt_meta({"unblocked_at": NOW - 3 * 3600})
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#652",
+                      meta=meta, updated=NOW - 3 * 3600)]
+        res = self._res(rows, issues=[self._issue(652, 5)])
+        cats = [f["category"] for f in res["findings"]
+                if f["category"] in ("stale_unblocked",
+                                     "stale_entity")]
+        self.assertEqual(cats, ["stale_unblocked"])
+        # 行 updated 被 note 类刷新（stale_unblocked 不触发）时
+        # stale_entity 仍按解除时刻照报：刷新不掩盖真静默。
+        rows[0] = mkrow(1, owner="pool", state="ready",
+                        ref="ops#652", meta=meta, updated=NOW - 60)
+        res = self._res(rows, issues=[self._issue(652, 5)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#652"])
+        self.assertEqual(stale[0]["board_activity_at"],
+                         NOW - 3 * 3600)
+        self.assertEqual(stale[0]["since"], NOW - 3 * 3600)
+
+    def test_doing_no_progress_since_claim_reported(self):
+        # ③：doing 自认领后无进度/单据更新超阈值 -> 照报；
+        # lease 续期与行 updated 刷新不作活动基准。
+        meta = teamlib.fmt_meta({"claimed_at": NOW - 3 * 3600,
+                                 "dispatched": NOW - 3 * 3600})
+        rows = [mkrow(1, owner="bai12", state="doing", ref="ops#653",
+                      lease_until=NOW + 3600, meta=meta,
+                      updated=NOW - 60)]
+        res = self._res(rows, issues=[self._issue(653, 5)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#653"])
+        self.assertEqual(stale[0]["board_activity_at"],
+                         NOW - 3 * 3600)
+        # ready 行上一手 claimed_at 残留不作基准
+        rows = [mkrow(1, owner="bai12", state="ready", ref="ops#654",
+                      meta=teamlib.fmt_meta(
+                          {"claimed_at": NOW - 60}),
+                      updated=NOW - 60)]
+        res = self._res(rows, issues=[self._issue(654, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#654"])
+
+    def test_no_row_issue_baseline_unchanged(self):
+        # ④：无行单口径不变——只看单据 updated_at。
+        res = self._res([], issues=[self._issue(655, 3),
+                                    self._issue(656, 1)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#655"])
+        self.assertIsNone(stale[0]["board_activity_at"])
+        self.assertEqual(stale[0]["since"], NOW - 3 * 3600)
+
     def test_pr_all_rows_done_still_reported(self):
         rows = [mkrow(1, state="done", ref="ops#40", kind="review",
                       updated=NOW - 4 * 3600)]
