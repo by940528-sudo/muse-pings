@@ -23,93 +23,24 @@ derive.eval_all，gate_pr_evidence 由注入方按原调用口径带上）；
 import hashlib
 import json
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 import teamlib  # noqa: E402 判据层同层单点（ref/meta/行形态）
 from schema import parse_time  # noqa: E402 事实层单点（时刻解析）
+from rules.closeout import (  # noqa: E402 关联判读/合入收口子模块（体量拆分，判读单点不变）
+    MERGED_CLOSEOUT_SRC_PREFIX,  # noqa: F401 复出供判读面引用
+    _REF, _index, _issue_of,
+    _merged_closeout_actions, _pr_linked_issues, _substantive,
+)
 
 REJECT_RATE_LIMIT = 0.30     # B 级驳回率超 30% 降 C
 REJECT_MIN_SAMPLE = 10       # 样本 ≥10 才判降级
 RULE_LINKED_MERGED_PR = "linked-merged-pr"
 
-_REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
-_CLOSES_RE = re.compile(
-    r"\b(?:closes|fixes|resolves)\s+"
-    r"(?:([\w.-]+/[\w.-]+)#(\d+)|#(\d+))", re.I)
-_ASSOC_RE = re.compile(
-    r"^关联\s*[:：]\s*([\w.-]+/[\w.-]+)#(\d+)\s*$", re.M)
-
-
 def _noop(text):
     return {"kind": "noop", "text": text, "writes": 0, "draft": None}
-
-
-def _index(facts):
-    """事实面索引：prs/issues 按 (repo 全称, number) 建表。"""
-    facts = facts or {}
-    prs = {(p.get("repo"), p.get("number")): p
-           for p in facts.get("prs") or []}
-    issues = {(i.get("repo"), i.get("number")): i
-              for i in facts.get("issues") or []}
-    return prs, issues
-
-
-def _issue_of(issues, ref):
-    m = _REF.match(str(ref or ""))
-    return issues.get((m.group(1), int(m.group(2)))) if m else None
-
-
-def _pr_linked_issues(pr):
-    """PR 显式关联的工单 ref 集：认 Closes/Fixes/Resolves 全称或
-    同仓 #N、PR 模板「关联：owner/repo#N」整行声明，及首部锚定
-    「单：」声明（正文前 4 行非空行、行首或 ｜/| 字段锚定、跳
-    状态块行、只取首个；解析单点
-    teamlib.parse_head_single_declaration）。标题尾全称、正文
-    顺带提及、「清单：」子串不算关联。"""
-    text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
-    out = set()
-    for repo, num, short in _CLOSES_RE.findall(text):
-        if repo:
-            out.add(f"{repo}#{num}")
-        elif pr.get("repo"):
-            out.add(f"{pr['repo']}#{short}")
-    for repo, num in _ASSOC_RE.findall(text):
-        out.add(f"{repo}#{num}")
-    decl = teamlib.parse_head_single_declaration(pr.get("body"))
-    if decl:
-        repo, num = decl
-        if repo:
-            out.add(f"{repo}#{num}")
-        elif pr.get("repo"):
-            pr_repo = str(pr["repo"])
-            if "/" not in pr_repo:
-                full = teamlib.repo_full_name(pr_repo)
-                if full:
-                    pr_repo = f"{teamlib.ACCOUNT_LOGIN}/{full}"
-            out.add(f"{pr_repo}#{num}")
-    return out
-
-
-def _substantive(row):
-    """行是否计入待关判读的实质行集：巡查机制行、文员静默行永不
-    计；文员自建待判行（b-proposal 提议行、无板行检出行、origin
-    检查行）未认领（ready/done）不计——否则自家 check 行挡死
-    待关或冒充实质行触发；已认领（doing）计入且其未终结态挡
-    待关，留认领者收口。"""
-    row = row or {}
-    if teamlib.is_patrol_row(row) or teamlib.is_silence_row(row):
-        return False
-    src = row.get("src") or ""
-    if (teamlib.is_b_proposal_row(row)
-            or teamlib.is_norow_check_row(row)
-            or src.startswith("origin-check:")):
-        return row.get("state") == "doing"
-    return True
-
-
 def _open_linked_prs(prs, issue_ref):
     """显式关联 issue_ref 且未终结（open 未合入）的 PR 短 ref
     列表。关单 PR 维度单点：有关联 PR 未终结不直关，调用方呈现
@@ -475,7 +406,7 @@ def _scan_actions(scan, facts, board, contracts, contract_close,
                   proposals, stats, verdicts, planned,
                   archived_rows):
     """文员定时扫描的关单动作：close_when A 级自动关单＋无合同
-    旧单 B 级提议回路＋板行全终结直关，三段同函数内按原序产出，
+    旧单 B 级提议回路＋合入收口落行＋板行全终结直关，同函数内按原序产出，
     直关抑制同轮 B 级提议、斜杠 /close 已办的同轮去重。
 
     scan 为调用方组装的快照事实 {owner, ops_repo, ops_ok,
@@ -495,6 +426,11 @@ def _scan_actions(scan, facts, board, contracts, contract_close,
         actions += _close_when_actions(
             scan, facts, rows, contracts, contract_close,
             proposals, stats)
+    # 合入收口落行：只认事实面明示的已合入 PR＋open 关联单＋
+    # 作者未终结相关行，事实缺席不触发，不另设完整性门。
+    actions += _merged_closeout_actions(
+        facts, rows, archived_rows,
+        list(planned or ()) + actions)
     if scan.get("board_done_ok"):
         actions += _board_done_actions(
             scan, facts, rows, verdicts,
@@ -918,7 +854,7 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
 
     可选输入决定动作面（判读同源，不另设入口）：
     - command：/close 命令事实 -> actions 为销行/关单动作；
-    - scan：文员扫描快照事实 -> actions 为 A 级/B 级/直关动作；
+    - scan：文员扫描快照事实 -> actions 为 A 级/B 级/合入收口落行/直关动作；
     - ref：单目标 ref -> work_block 与 open_linked_prs（短称）。
     两者皆无时 actions 为空，只出判读面（面板/派生/claim 用）。
 

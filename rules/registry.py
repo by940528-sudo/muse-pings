@@ -28,7 +28,7 @@ REGISTRY = [
     {'id': 'criterion:obligation_key', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '义务幂等键', 'impl': 'teamlib.py:obligation_key'},
     {'id': 'criterion:same_obligation_rows', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '义务去重', 'impl': 'teamlib.py:same_obligation_rows'},
     {'id': 'criterion:second_review_obligation', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '第二审选义务', 'impl': 'derive.py:second_review_obligation'},
-    {'id': 'criterion:close_rule', 'kind': 'criterion', 'params': {}, 'since': 'ops#639', 'note': '关单单函数（待关判据/work 阻断/PR 维度同源）', 'impl': 'rules/close.py:close_rule'},
+    {'id': 'criterion:close_rule', 'kind': 'criterion', 'params': {}, 'since': 'ops#639', 'note': '关单单函数（待关判据/work 阻断/PR 维度/合入收口落行同源，合入收口 since ops#689）', 'impl': 'rules/close.py:close_rule'},
     {'id': 'criterion:review_excluded', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '评审涉事排除名单', 'impl': 'derive.py:review_excluded'},
     {'id': 'criterion:merge_row_excluded', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '派生 excluded 并入行 meta 名单', 'impl': 'derive.py:merge_row_excluded'},
     {'id': 'criterion:presentation_allows', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '定向呈现范围', 'impl': 'teamlib.py:presentation_allows'},
