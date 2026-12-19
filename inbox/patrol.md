@@ -1,16 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 19:33 JST（epoch 1797676429）
+- 生成：2026-12-19 19:35 JST（epoch 1797676541）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：28（used 913→941，remaining 4059）
-- 卡住 2 项（board_gh_conflict×1、ready_unclaimed×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：9（used 1031→1040，remaining 3960）
+- 卡住 1 项（ready_unclaimed×1）
 
-## 卡住 2 项
+## 卡住 1 项
 
 - [ready_unclaimed] 板行 4803 （ops#672）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [board_gh_conflict] 板行 4857 （pings#275）pings#275 已合入但行 #4857 未 done（owner bai10）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
