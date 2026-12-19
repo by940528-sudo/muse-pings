@@ -1134,7 +1134,7 @@ def stuck_gh_query_refs(rows):
     同一清单数 gh_unknown_refs 披露——查询面与披露面同源，
     不再各写一份 kind 过滤而漂移（旧披露只数 work/review，
     check/decide 等 kind 行的读失败看不见）。"""
-    return sorted({r["ref"] for r in rows
+    return sorted({normalize_ref(r["ref"]) for r in rows  # 归一兜存量 URL 行（4883/4889，板行 4908 裁定）
                    if r.get("state") in ("ready", "doing")
                    and r.get("ref")
                    and not is_patrol_row(r)

@@ -1627,6 +1627,40 @@ class SelfReportGateTest(unittest.TestCase):
         finally:
             team.begin, team.transact_rows = orig
 
+    def test_cmd_add_ref_url_normalized_garbage_rejected(self):
+        # 板行 4908 裁定二（ops#286 comment 7866182277）：add 传
+        # 完整 URL 落归一值；垃圾 ref 硬拒且板上无新行；空 ref 仍许。
+        orig = (team.begin, team.transact_rows)
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_transact(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+        team.transact_rows = fake_transact
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_add(
+                    "bai1", "pool", "URL ref 件",
+                    "https://github.com/by940528-sudo/muse-ops/issues/677",
+                    [])
+            self.assertEqual(rc, 0)
+            self.assertEqual(rows[-1]["ref"], "ops#677")
+            n = len(rows)
+            for bad in ("随便写写",
+                        "https://github.com/other/muse-ops/issues/677",
+                        "https://github.com/by940528-sudo/nope/issues/1",
+                        "unknown-repo#1"):
+                with self.assertRaises(team.BusinessError) as cm:
+                    team.cmd_add("bai1", "pool", "垃圾 ref 件", bad, [])
+                self.assertIn("认不出", str(cm.exception))
+            self.assertEqual(len(rows), n)  # 硬拒未落行
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = team.cmd_add("bai1", "pool", "无 ref 件", "", [])
+            self.assertEqual(rc, 0)
+            self.assertEqual(rows[-1]["ref"], "")
+        finally:
+            team.begin, team.transact_rows = orig
+
     def test_bai7_is_member_not_locked_out(self):
         # bai7 现役成员：--as bai7 不得被成员门拒绝，quota 表含 bai7，
         # cmd_add --owner bai7 正常落行（PR #44 一审打回项 2）
