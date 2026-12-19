@@ -19,3 +19,4 @@
 
 
 - `doorbell.py`：门铃脚本（by940528-sudo/muse-ops#307，设计 §4.1/§3.4）——唤醒时 LLM 前的无 LLM 脚本段：启动即写心跳（存活＋能力位＋额度，落 stamps 分支）、fetch world 分支、收件箱摘要比对与空轮判定、快照过期（>15 分钟）本地现算兜底（worldio＋derive 同一核心，只呈现不执行派生动作）；单实例锁、幂等、失败留日志。bai0 自动档位（by940528-sudo/muse-ops#361）：恒 45 分钟、不认领池任务（claim 硬拦）、心跳 TTL 放宽 2 小时，统一安装见 `team-next-task.md`，夹具 `clerk/tests/doorbell_test.py`。
+- `gates/mech_gates.py`＋`.github/workflows/mech-gates.yml`：机械门禁（by940528-sudo/muse-ops#643）——board schema lint（列数/枚举/文件名＝id，仓根散落行文件一并红）＋体量门（函数 ≤120 行、文件 ≤1000 行，存量灰名单 `gates/size_baseline.json` 只许缩不许增，口径见模块头）；board/** 与代码改动时 CI 跑，夹具 `clerk/tests/mech_gates_test.py`。
