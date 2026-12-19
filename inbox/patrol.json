@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797699923,
- "generated_jst": "2026-12-20 02:05",
+ "generated_at": 1797700023,
+ "generated_jst": "2026-12-20 02:07",
  "wake": true,
  "reasons": [
-  "卡住 4 项（blocker_idle×2、progress_stalled×1、ready_unclaimed×1）"
+  "卡住 6 项（blocker_idle×2、progress_stalled×3、ready_unclaimed×1）"
  ],
- "hash": "a5bb84c45f5487fc",
- "count": 4,
+ "hash": "91c235a14d40a2f8",
+ "count": 6,
  "findings": [
   {
    "category": "progress_stalled",
@@ -24,10 +24,38 @@
    "progress_total": 4
   },
   {
+   "category": "progress_stalled",
+   "row_id": 5130,
+   "owner": "bai11",
+   "ref": "ops#674",
+   "waiting_on": "#5130（owner bai11）进度停滞：最后进度 1797698182（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5130.json",
+   "since": 1797698182,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5130.json",
+   "progress_at": 1797698182,
+   "progress_stage": "awaiting-main-agent-apply-v2",
+   "progress_done": 3,
+   "progress_total": 4
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5138,
+   "owner": "bai11",
+   "ref": "ops#674",
+   "waiting_on": "#5138（owner bai11）进度停滞：最后进度 1797698188（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5138.json",
+   "since": 1797698188,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5138.json",
+   "progress_at": 1797698188,
+   "progress_stage": "awaiting-main-agent-apply-v2",
+   "progress_done": 3,
+   "progress_total": 4
+  },
+  {
    "category": "blocker_idle",
    "row_id": 4939,
    "owner": "bai11",
-   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 225 分钟，#4902 自 updated 起静默 208 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
+   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 227 分钟，#4902 自 updated 起静默 210 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
    "since": 1797686380,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -40,7 +68,7 @@
    "category": "blocker_idle",
    "row_id": 4999,
    "owner": "bai11",
-   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 210 分钟，#4902 自 updated 起静默 208 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
+   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 211 分钟，#4902 自 updated 起静默 210 分钟；下游共 3 行受影响（#4939、#4999、#5020）",
    "since": 1797687329,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -65,15 +93,15 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 13.7
+  "elapsed_sec": 13.6
  },
  "error": null,
  "rest": {
-  "delta": 3,
-  "used_before": 2377,
-  "used_after": 2380,
-  "remaining_after": 2620,
-  "reset": 1797700025
+  "delta": null,
+  "unknown": "跨 rate_limit reset 窗口",
+  "used_before": 2396,
+  "used_after": 0,
+  "remaining_after": 5000
  },
  "whole_skip": {
   "members": {
