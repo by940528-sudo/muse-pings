@@ -1,10 +1,10 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-19 16:06 JST（epoch 1797663990）
+- 生成：2026-12-19 16:08 JST（epoch 1797664116）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 4→10，remaining 4990）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 50→53，remaining 4947）
 - 卡住 1 项（owner_silent×1）
-- GitHub 侧 21 处读不到（unknown 不当干净）
+- GitHub 侧 25 处读不到（unknown 不当干净）
 
 ## 卡住 1 项
 
@@ -14,7 +14,7 @@
 ## 读不到（不当干净）
 
 - 19 个 ref 的 GitHub 状态读不到
-- 跨仓快照失败的仓：['muse-math', 'muse-pings']
+- 跨仓快照失败的仓：['muse-ops', 'muse-trpg', 'muse-btc', 'muse-exp', 'muse-math', 'muse-pings']
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
