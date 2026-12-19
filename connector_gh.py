@@ -717,11 +717,6 @@ def _oneline_main(args):
 
 # ---------- CLI 形态 ----------
 
-def _parse_body_arg(args):
-    if not args:
-        return None
-    return sys.stdin.read() if args[0] == "-" else args[0]
-
 
 def _payload_json(payload):
     text = payload.decode("utf-8", errors="replace")

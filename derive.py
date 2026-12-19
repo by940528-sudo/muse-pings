@@ -70,8 +70,6 @@ _REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 _DUR = re.compile(r"^(\d+)(s|m|h|d)?$")
 
 
-
-
 def pr_evidence_admissible(pr_created_at, issue_created_at):
     """PR 证据时间门（by940528-sudo/muse-ops#467，用户 2026-12-14
     定）：文员拿 PR 当某单证据时（关单证据判定／自动关单／B 级
@@ -986,8 +984,6 @@ URGENCY = {"unblock": 0, "conflict": 1, "rework": 2, "re-review": 2,
 APPEAR_STREAK = 2        # 义务出现须持续 ≥2 次 derive（§2.4 防抖）
 APPEAR_AGE = 300         # 或已持续 ≥5 分钟
 CONFLICT_POOL_AFTER = 3600   # 作者缺席/久等转 pool 阈值（§2.4 第 4 点）
-HEARTBEAT_STALE = 3600
-HEARTBEAT_STALE_SLOW = 7200   # bai0 恒 45 分钟放宽 ≥2 小时（其余恒 15 分钟为 1 小时）
 REVIEW_EXPAND_AFTER = 1800  # 评审池义务 30 分钟无人认领超时扩呈现（§4.3）
 POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 teamlib.AUTO_ASSIGN_EXCLUDED 同口径；derive 零 IO 不 import teamlib，此处镜像常量、改口径两处同改）
 
@@ -2027,11 +2023,6 @@ def _branch_fact(fx, row):
     if hits:
         return int(max(hits)), True
     return None, False
-
-
-def _branch_fresh(fx, row, now):
-    pushed, _known = _branch_fact(fx, row)
-    return pushed is not None and now - pushed <= 2700
 
 
 # ---------------------------------------------------------------- 自动关单
