@@ -21,6 +21,8 @@ import facts  # noqa: E402
 import store  # noqa: E402
 import teamlib  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
+sys.path.insert(0, HERE)
+from reap_helper import reap  # noqa: E402
 
 import importlib.machinery  # noqa: E402
 
@@ -150,19 +152,19 @@ class StableSessionTest(unittest.TestCase):
 class SlaTest(unittest.TestCase):
     def test_ready_sla_nudge_then_return_to_pool(self):
         rows = [mkrow(id=7, owner="bai2", updated=T - 10000)]
-        changes, changed = team.reap(rows, {"bai2": T}, T)
+        changes, changed = reap(rows, {"bai2": T}, T)
         self.assertIn(7, changed)
         self.assertTrue(any("已 nudge" in c for c in changes))
         meta = teamlib.parse_meta(rows[0]["meta"])
         self.assertEqual(meta.get("sla_nudged"), str(T))
-        t2 = T + 2 * team.T1 + 1
-        team.reap(rows, {"bai2": t2}, t2)
+        t2 = T + 2 * teamlib.T1_SEC + 1
+        reap(rows, {"bai2": t2}, t2)
         self.assertEqual(rows[0]["owner"], "pool")
         self.assertEqual(rows[0]["gen"], 2)
 
     def test_ready_sla_skips_stale_owner(self):
         rows = [mkrow(id=8, owner="bai2", updated=T - 10000)]
-        changes, _ = team.reap(rows, {"bai2": T - 100000}, T)
+        changes, _ = reap(rows, {"bai2": T - 100000}, T)
         self.assertFalse(any("SLA" in c for c in changes))
 
 
@@ -171,10 +173,10 @@ class ReapBai0ExemptTest(unittest.TestCase):
 
     def test_bai0_ready_stale_stamp_not_reassigned(self):
         rows = [mkrow(id=9, owner="bai0", gen=3,
-                      updated=T - team.T1 - 1)]
+                      updated=T - teamlib.T1_SEC - 1)]
         # bai0 戳过期且有新鲜适格者 bai5，仍不改派、gen 不变
-        changes, changed = team.reap(
-            rows, {"bai0": T - team.T1 - 1, "bai5": T}, T)
+        changes, changed = reap(
+            rows, {"bai0": T - teamlib.T1_SEC - 1, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai0")
         self.assertEqual(rows[0]["gen"], 3)
         self.assertNotIn(9, changed)
@@ -182,11 +184,11 @@ class ReapBai0ExemptTest(unittest.TestCase):
 
     def test_bai0_ready_over_sla_no_nudge_no_pool(self):
         rows = [mkrow(id=10, owner="bai0", gen=3,
-                      updated=T - 2 * team.T1 - 1),
+                      updated=T - 2 * teamlib.T1_SEC - 1),
                 mkrow(id=11, owner="bai0", gen=4,
-                      updated=T - 2 * team.T1 - 1,
-                      meta=f"sla_nudged={T - 2 * team.T1}")]
-        changes, changed = team.reap(rows, {"bai0": T}, T)
+                      updated=T - 2 * teamlib.T1_SEC - 1,
+                      meta=f"sla_nudged={T - 2 * teamlib.T1_SEC}")]
+        changes, changed = reap(rows, {"bai0": T}, T)
         # 戳新鲜超 SLA：未 nudge 的不 nudge，已 nudge 满期也不退 pool
         self.assertEqual([r["owner"] for r in rows], ["bai0", "bai0"])
         self.assertEqual([r["gen"] for r in rows], [3, 4])
@@ -197,9 +199,9 @@ class ReapBai0ExemptTest(unittest.TestCase):
 
     def test_non_bai0_ready_stale_stamp_still_reassigned(self):
         rows = [mkrow(id=12, owner="bai2", gen=1,
-                      updated=T - team.T1 - 1)]
-        changes, changed = team.reap(
-            rows, {"bai2": T - team.T1 - 1, "bai5": T}, T)
+                      updated=T - teamlib.T1_SEC - 1)]
+        changes, changed = reap(
+            rows, {"bai2": T - teamlib.T1_SEC - 1, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai5")
         self.assertEqual(rows[0]["gen"], 2)
         self.assertIn(12, changed)
@@ -1239,13 +1241,11 @@ class PoolSplitTest(unittest.TestCase):
 
 class LeaseExpiredTest(unittest.TestCase):
     def test_expired_doing_returns_ready_owner_kept(self):
-        # ops#309 板行 2356：仓内开关=1，成员面 reap 缺省即自动——
-        # stale（租约过期+无分支推送）直接送 pool 并留 returned_from，
-        # 不再回 ready 保 owner（影子期口径见 lease_degraded_test
-        # stale_auto=False 注入例）
+        # ops#309/#655：stale（租约过期+无分支推送）由 Actions
+        # 回收动作直接送 pool 并留 returned_from，不回 ready 保 owner
         rows = [mkrow(id=5, owner="bai2", state="doing",
                       lease_until=T - 1, holder="bai2/x")]
-        changes, changed = team.reap(rows, {"bai2": T}, T)  # 戳新鲜也回收
+        changes, changed = reap(rows, {"bai2": T}, T)  # 戳新鲜也回收
         self.assertIn(5, changed)
         self.assertEqual(rows[0]["state"], "ready")
         self.assertEqual(rows[0]["owner"], "pool")
@@ -1258,7 +1258,7 @@ class LeaseExpiredTest(unittest.TestCase):
         rows = [mkrow(id=5, owner="bai2", state="doing",
                       lease_until=T - 1, holder="bai2/x")]
         # owner 戳过期：stale 自动送 pool（不改派给特定人，进池认领）
-        changes, changed = team.reap(rows, {"bai2": T - 7200, "bai5": T}, T)
+        changes, changed = reap(rows, {"bai2": T - 7200, "bai5": T}, T)
         self.assertIn(5, changed)
         self.assertEqual(rows[0]["state"], "ready")
         self.assertEqual(rows[0]["owner"], "pool")
@@ -1286,16 +1286,16 @@ class StampTtlReapTest(unittest.TestCase):
 
     def test_over_line_owner_reassigned_at_90min(self):
         rows = [mkrow(id=21, owner="bai2", gen=1,
-                      updated=T - team.T1 - 1)]
-        changes, changed = team.reap(
+                      updated=T - teamlib.T1_SEC - 1)]
+        changes, changed = reap(
             rows, {"bai2": T - 5400, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai5")
         self.assertIn(21, changed)
 
     def test_over_line_owner_reassigned_after_2h(self):
         rows = [mkrow(id=22, owner="bai2", gen=1,
-                      updated=T - team.T1 - 1)]
-        changes, changed = team.reap(
+                      updated=T - teamlib.T1_SEC - 1)]
+        changes, changed = reap(
             rows, {"bai2": T - 7500, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai5")
         self.assertIn(22, changed)
@@ -1324,18 +1324,18 @@ class SupersedesTest(unittest.TestCase):
         self.assertIn("已被 #700 取代", team.fmt_row(old))
 
     def test_superseded_dead_row_no_sla_no_pool_no_reassign(self):
-        # 已终结的被取代行：超龄＋owner 戳过期，reap 零动作
+        # 已终结的被取代行：超龄＋owner 戳过期，回收零动作
         old = mkrow(id=660, owner="bai3", state="done", gen=3,
                     updated=T - 100000, meta="superseded_by=700")
-        changes, changed = team.reap([old], {"bai3": T - 100000, "bai5": T}, T)
+        changes, changed = reap([old], {"bai3": T - 100000, "bai5": T}, T)
         self.assertEqual((changes, changed), ([], set()))
         self.assertEqual(old["owner"], "bai3")
 
     def test_reap_terminates_unfinished_superseded_row(self):
-        # 残留未终结的 superseded_by 行：reap 兜底终结，不退 pool
+        # 残留未终结的 superseded_by 行：回收兜底终结，不退 pool
         old = mkrow(id=661, owner="bai3", state="ready", gen=1,
                     updated=T - 100000, meta="superseded_by=700")
-        changes, changed = team.reap([old], {"bai3": T}, T)
+        changes, changed = reap([old], {"bai3": T}, T)
         self.assertEqual(old["state"], "done")
         self.assertEqual(old["owner"], "bai3")
         self.assertIn(661, changed)
@@ -1459,15 +1459,15 @@ class SupersedesTest(unittest.TestCase):
 
     def test_residual_downstream_not_unlocked_early(self):
         # 裁 A 条 4 存量残留：下游仍指被取代旧号，successor 未 done
-        # 时 reap 不解除阻塞；successor done 后才解除
+        # 时回收不解除阻塞；successor done 后才解除
         old = mkrow(id=10, state="done", meta="superseded_by=700")
         succ = mkrow(id=700, state="doing")
         down = mkrow(id=20, blocked_by=[10])
         rows = [old, succ, down]
-        team.reap(rows, {"bai2": T}, T)
+        reap(rows, {"bai2": T}, T)
         self.assertEqual(down["blocked_by"], [10])
         succ["state"] = "done"
-        team.reap(rows, {"bai2": T}, T)
+        reap(rows, {"bai2": T}, T)
         self.assertEqual(down["blocked_by"], [])
 
 
@@ -1477,9 +1477,9 @@ class CheckRowExemptTest(unittest.TestCase):
     def test_check_row_over_sla_escalates_not_pool(self):
         r = mkrow(id=20, owner="bai4", kind="check",
                   title="[核] #82 关闭条件核查",
-                  updated=T - 2 * team.T1 - 60,
-                  meta=f"sla_nudged={T - 2 * team.T1}")
-        changes, changed = team.reap([r], {"bai4": T}, T)
+                  updated=T - 2 * teamlib.T1_SEC - 60,
+                  meta=f"sla_nudged={T - 2 * teamlib.T1_SEC}")
+        changes, changed = reap([r], {"bai4": T}, T)
         self.assertEqual(r["owner"], "bai4")  # 不退 pool
         self.assertEqual(r["state"], "ready")
         m = teamlib.parse_meta(r["meta"])
@@ -1489,13 +1489,13 @@ class CheckRowExemptTest(unittest.TestCase):
         self.assertTrue(any("验收行 #20 超时" in c and "升级提醒" in c
                             for c in changes))
         # 升级后 2×T1 内不重复升级
-        changes2, changed2 = team.reap([r], {"bai4": T + 60}, T + 60)
+        changes2, changed2 = reap([r], {"bai4": T + 60}, T + 60)
         self.assertEqual((changes2, changed2), ([], set()))
 
     def test_check_row_stale_owner_not_reassigned_but_escalates(self):
         r = mkrow(id=21, owner="bai4", title="验收 ops#82",
-                  updated=T - 2 * team.T1 - 60)
-        changes, _ = team.reap(
+                  updated=T - 2 * teamlib.T1_SEC - 60)
+        changes, _ = reap(
             [r], {"bai4": T - 100000, "bai5": T}, T)
         self.assertEqual(r["owner"], "bai4")  # 不改派
         self.assertTrue(any("升级提醒" in c for c in changes))
@@ -1768,7 +1768,7 @@ class DispatchTest(unittest.TestCase):
         rows = [mkrow(id=11, owner="bai2", state="doing",
                       lease_until=T - 1, holder="bai2/x",
                       meta=f"dispatched={T - 1800}")]
-        changes, changed = team.reap(rows, {"bai2": T}, T)
+        changes, changed = reap(rows, {"bai2": T}, T)
         self.assertNotIn(11, changed)
         self.assertEqual(rows[0]["state"], "doing")
         self.assertEqual(rows[0]["gen"], 1)
@@ -1778,7 +1778,7 @@ class DispatchTest(unittest.TestCase):
         rows = [mkrow(id=12, owner="bai2", state="doing",
                       lease_until=T - 1, holder="bai2/x",
                       meta=f"dispatched={T - team.DISPATCH_CAP - 1}")]
-        changes, changed = team.reap(rows, {"bai2": T}, T)
+        changes, changed = reap(rows, {"bai2": T}, T)
         self.assertIn(12, changed)
         self.assertEqual(rows[0]["state"], "ready")
         self.assertEqual(rows[0]["gen"], 2)
@@ -1861,10 +1861,11 @@ class ConstantIntervalBeginTest(unittest.TestCase):
         self.assertEqual(teamlib.wake_interval_min("bai2"), 15)
         self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
 
-class RestampGuardTest(unittest.TestCase):
-    """ops#203 ①：reap 改派前二次读戳断言。复刻 2026-12-12 实测
-    事故形状：快照里 owner 戳龄 >1h（过期），stamps 分支实况戳龄
-    45 秒（已恢复）——旧代码照快照改派 23 行，新代码只 nudge。"""
+class ReassignStampGuardTest(unittest.TestCase):
+    """ops#203 ① 改派防误伤在 Actions 面的形态（ops#655）：
+    stamps 与板面同轮取数（stamps 经 fetch 现读），不再有成员
+    快照旧于 stamps 分支的二次读戳问题；护栏保留为：owner 戳
+    新鲜不改派、戳过期才改派、无戳条目（未迁移）永不回收。"""
 
     def _candidate(self, **kw):
         base = dict(id=1, owner="bai7", state="ready", ref="ops#130",
@@ -1872,42 +1873,24 @@ class RestampGuardTest(unittest.TestCase):
         base.update(kw)
         return mkrow(**base)
 
-    def test_stamp_recovered_at_restamp_no_reassign(self):
+    def test_fresh_stamp_no_reassign(self):
         rows = [self._candidate()]
-        snapshot = {"bai7": T - 10000, "bai5": T}  # 快照：bai7 戳过期
-        fresh = {"bai7": T - 45, "bai5": T}        # 实况：已恢复 45 秒
-        changes, changed = team.reap(rows, snapshot, T,
-                                     restamp=lambda: dict(fresh))
-        self.assertEqual(rows[0]["owner"], "bai7")  # 不改派
-        self.assertEqual(rows[0]["gen"], 1)
-        self.assertIn(1, changed)  # nudge 有写行
-        self.assertTrue(any("二次读戳显示已恢复" in c and "只 nudge 不改派" in c
-                            for c in changes))
-        self.assertFalse(any("改派 bai5" in c for c in changes))
-        meta = teamlib.parse_meta(rows[0]["meta"])
-        self.assertEqual(meta.get("sla_nudged"), str(T))
-
-    def test_restamp_unavailable_no_reassign(self):
-        rows = [self._candidate()]
-        snapshot = {"bai7": T - 10000, "bai5": T}
-        changes, _ = team.reap(rows, snapshot, T, restamp=lambda: None)
+        changes, changed = reap(
+            rows, {"bai7": T - 45, "bai5": T}, T)
         self.assertEqual(rows[0]["owner"], "bai7")
-        self.assertTrue(any("无法断言仍过期" in c for c in changes))
+        self.assertEqual(rows[0]["gen"], 1)
 
-    def test_restamp_confirms_stale_still_reassigns(self):
+    def test_stale_stamp_reassigns(self):
         rows = [self._candidate()]
-        snapshot = {"bai7": T - 10000, "bai5": T}
-        fresh = {"bai7": T - 10000, "bai5": T}  # 二次读仍过期
-        changes, _ = team.reap(rows, snapshot, T,
-                               restamp=lambda: dict(fresh))
-        self.assertEqual(rows[0]["owner"], "bai5")  # 照常改派
+        changes, _ = reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        self.assertEqual(rows[0]["owner"], "bai5")
         self.assertTrue(any("改派 bai5" in c for c in changes))
 
-    def test_no_restamp_keeps_legacy_behavior(self):
+    def test_no_stamp_entry_never_recycled(self):
         rows = [self._candidate()]
-        snapshot = {"bai7": T - 10000, "bai5": T}
-        team.reap(rows, snapshot, T)  # 不传 restamp：旧口径（单测纯函数）
-        self.assertEqual(rows[0]["owner"], "bai5")
+        changes, changed = reap(rows, {"bai5": T}, T)
+        self.assertEqual(rows[0]["owner"], "bai7")
+        self.assertTrue(any("跳过未迁移" in c for c in changes))
 
 
 class ChainActiveGuardTest(unittest.TestCase):
@@ -1925,7 +1908,7 @@ class ChainActiveGuardTest(unittest.TestCase):
         sib = mkrow(id=2, owner="bai7", state="doing", ref="ops#130",
                     updated=T - 60, lease_until=T + 600)
         rows = [cand, sib]
-        changes, _ = team.reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        changes, _ = reap(rows, {"bai7": T - 10000, "bai5": T}, T)
         self.assertEqual(cand["owner"], "bai7")
         self.assertTrue(any("自派链在推进" in c and "只 nudge 不改派" in c
                             for c in changes))
@@ -1935,7 +1918,7 @@ class ChainActiveGuardTest(unittest.TestCase):
         sib = mkrow(id=2, owner="bai7", state="done", ref="ops#130",
                     updated=T - 1800)  # 半小时前刚办完兄弟行
         rows = [cand, sib]
-        team.reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        reap(rows, {"bai7": T - 10000, "bai5": T}, T)
         self.assertEqual(cand["owner"], "bai7")
 
     def test_stale_done_sibling_does_not_block(self):
@@ -1943,7 +1926,7 @@ class ChainActiveGuardTest(unittest.TestCase):
         sib = mkrow(id=2, owner="bai7", state="done", ref="ops#130",
                     updated=T - 10000)  # done 已超 T1，链不在推进
         rows = [cand, sib]
-        team.reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        reap(rows, {"bai7": T - 10000, "bai5": T}, T)
         self.assertEqual(cand["owner"], "bai5")  # 照常改派
 
     def test_other_ref_doing_sibling_does_not_block(self):
@@ -1951,18 +1934,18 @@ class ChainActiveGuardTest(unittest.TestCase):
         sib = mkrow(id=2, owner="bai7", state="doing", ref="ops#999",
                     updated=T - 60, lease_until=T + 600)
         rows = [cand, sib]
-        team.reap(rows, {"bai7": T - 10000, "bai5": T}, T)
+        reap(rows, {"bai7": T - 10000, "bai5": T}, T)
         self.assertEqual(cand["owner"], "bai5")
 
     def test_chain_blocks_pool_return(self):
         cand = self._candidate(
             updated=T - 10000,
-            meta=f"sla_nudged={T - 2 * team.T1 - 10}")
+            meta=f"sla_nudged={T - 2 * teamlib.T1_SEC - 10}")
         sib = mkrow(id=2, owner="bai7", state="doing", ref="ops#130",
                     updated=T - 60, lease_until=T + 600)
         rows = [cand, sib]
         # owner 戳新鲜（走 SLA 退 pool 路径），链在推进 -> 只 nudge
-        changes, _ = team.reap(rows, {"bai7": T}, T)
+        changes, _ = reap(rows, {"bai7": T}, T)
         self.assertEqual(cand["owner"], "bai7")
         self.assertTrue(any("只 nudge 不退 pool" in c for c in changes))
         meta = teamlib.parse_meta(cand["meta"])
@@ -2111,7 +2094,7 @@ class GateTest(unittest.TestCase):
                       blocked_by=[21], updated=T - 10000),
                 mkrow(id=21, owner="bai2", state="done",
                       updated=T - 60)]
-        team.reap(rows, {"bai2": T}, T)
+        reap(rows, {"bai2": T}, T)
         self.assertEqual(rows[0]["blocked_by"], [])
         self.assertEqual(
             teamlib.parse_meta(rows[0]["meta"])["unblocked_at"],

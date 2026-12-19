@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """boardsnap — 查询命令的只读进入路径（全程零写，事实层）。
 
-为什么单开一层：现行 team 的 begin() 会写戳、cmd_next 会跑 reap，
+为什么单开一层：现行 team 的 begin() 会写戳（回收只在 Actions，ops#655），
 巡查/查询若走那条路会污染状态（戳被刷新、行被回收，查着查着把
 现场改了）。本模块只调 facts.read_board_state()（git fetch＋本地
 读盘，零 REST 写、零远端写），再补归档行内容与 facts 形状的戳，

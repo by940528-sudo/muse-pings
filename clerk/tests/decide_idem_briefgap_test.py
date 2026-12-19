@@ -15,6 +15,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import teamlib  # noqa: E402
+sys.path.insert(0, HERE)
+from reap_helper import reap  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod2", os.path.join(ROOT, "team"))
@@ -98,7 +100,7 @@ class DecideGateTest(unittest.TestCase):
 class DecideExpiryTest(unittest.TestCase):
     def test_due_default_executes_with_trace(self):
         row = mkrow(due=T - 1)
-        changes, changed = team.reap([row], {}, T)
+        changes, changed = reap([row], {}, T)
         self.assertEqual(row["state"], "done")
         self.assertEqual(row["gen"], 2)
         meta = teamlib.parse_meta(row["meta"])
@@ -110,16 +112,16 @@ class DecideExpiryTest(unittest.TestCase):
     def test_no_default_never_flips(self):
         row = mkrow(due=T - 1, meta=teamlib.fmt_meta(
             {"parties": "bai2", "no_default": "1"}))
-        changes, _ = team.reap([row], {}, T)
+        changes, _ = reap([row], {}, T)
         self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
         self.assertEqual(teamlib.parse_meta(row["meta"])["due_alerted"], "1")
-        changes2, changed2 = team.reap([row], {}, T + 60)
+        changes2, changed2 = reap([row], {}, T + 60)
         self.assertEqual(changed2, set())  # 只提示一次
 
     def test_claimed_decide_not_defaulted(self):
         row = mkrow(due=T - 1, owner="bai4", state="doing",
                     lease_until=T + 3600)
-        team.reap([row], {"bai4": T}, T)
+        reap([row], {"bai4": T}, T)
         self.assertEqual(row["state"], "doing")
 
 

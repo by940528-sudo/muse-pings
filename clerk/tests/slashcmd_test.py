@@ -2,7 +2,7 @@
 """Phase 3 斜杠命令夹具（by940528-sudo/muse-ops#302，设计 §5/§9）。
 
 覆盖五命令与义务变更对应关系：/hold 暂停（meta hold＋derive
-suspended＋team reap 跳过）、/ready 恢复、/close 销行关单（他人行
+suspended＋回收跳过）、/ready 恢复、/close 销行关单（他人行
 在办只销自己、最后一手关单、关单失败重扫只重发关单、PR 不受理）、
 /handoff 回池与 @对象 交接保留、/done human: 落痕与 derive
 human(谁:事项) 谓词真/假/unknown；署名 [baiN]/Agent: 机读行；
@@ -26,6 +26,8 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import reconciler as clerk_mod  # noqa: E402
 import derive as D  # noqa: E402,F401
 import teamlib  # noqa: E402
+sys.path.insert(0, HERE)
+from reap_helper import reap  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
     "team_mod_slash", os.path.join(ROOT, "team"))
@@ -125,16 +127,15 @@ class HoldReadyTest(unittest.TestCase):
         self.assertTrue(all(o["suspended"] for o in obs))
         self.assertNotIn("bai7", out["inbox"])
         self.assertEqual(out["pool"], [])
-        # team reap：held doing 租约过期不回收、held ready 戳过期不改派
+        # 回收唯一动作：held doing 租约过期不回收、held ready
+        # 戳过期不改派（ops#655）
         rows = [row(state="doing", lease_until=OLD, updated=OLD,
                     meta=held["meta"]),
                 row(id=11, state="ready", lease_until=0, updated=OLD,
                     meta=held["meta"])]
-        changes, changed = team.reap(
+        changes, changed = reap(
             rows, {"bai7": OLD - 100000, "bai5": NOW}, NOW)
         self.assertEqual(changed, set(), changes)
-        # clerk 租约回收同样跳过
-        self.assertEqual(clerk_mod.reconcile_lease_expired(rows, NOW), [])
 
 
     def test_held_ref_suspends_pr_and_contract_obligations(self):

@@ -26,6 +26,8 @@ import derive as D  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import doorbell  # noqa: E402
 import teamlib  # noqa: E402
+sys.path.insert(0, HERE)
+from reap_helper import reap  # noqa: E402
 import wakebrief  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader(
@@ -165,7 +167,7 @@ class ReapTest(unittest.TestCase):
         row = mkrow(due=T - 1, meta=teamlib.fmt_meta(
             {"parties": "bai10", "decider": "bai0",
              "default": "按方案甲"}))
-        changes, _ = team.reap([row], {}, T)
+        changes, _ = reap([row], {}, T)
         self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
         self.assertTrue(any("decider=bai0 专属裁定不走默认" in c
                             for c in changes))
@@ -334,7 +336,7 @@ class PresentationFilterTest(unittest.TestCase):
 
 class LegacyContractFallbackTest(unittest.TestCase):
     """板行 3502：无 meta decider 存量行回退合同 decider——claim
-    硬拦/本人物化、add 自动落标识、池呈现与 reap 同判据。"""
+    硬拦/本人物化、add 自动落标识、池呈现与回收同判据。"""
 
     def legacy(self, **kw):
         kw.setdefault("meta", teamlib.fmt_meta(
@@ -394,10 +396,11 @@ class LegacyContractFallbackTest(unittest.TestCase):
         self.assertIn("核查失败", no2[0][1])
 
     def test_reap_legacy_contract_decider_never_defaults(self):
-        self.stub(("bai0", None))
+        # 回收面合同 decider 走文员快照表（ops#655）
         row = self.legacy(due=T - 1, meta=teamlib.fmt_meta(
             {"parties": "bai10", "default": "按方案甲"}))
-        changes, _ = team.reap([row], {}, T)
+        changes, _ = reap([row], {}, T,
+                          contract_deciders={"ops#505": "bai0"})
         self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
         meta = teamlib.parse_meta(row["meta"])
         self.assertEqual(meta["decider"], "bai0")  # 物化自愈
@@ -433,12 +436,12 @@ class LegacyContractFallbackTest(unittest.TestCase):
 
     def test_reap_materializes_even_when_due_alerted(self):
         # 板行 3513 返工（pings#173 必改 3）：due_alerted=1 时
-        # 物化仍须落盘（入 changed），否则每轮 reap 重复现查
-        self.stub(("bai0", None))
+        # 物化仍须落盘（入 changed），否则每轮回收重复判读
         row = self.legacy(due=T - 1, meta=teamlib.fmt_meta(
             {"parties": "bai10", "default": "按方案甲",
              "due_alerted": "1"}))
-        _changes, changed = team.reap([row], {}, T)
+        _changes, changed = reap(
+            [row], {}, T, contract_deciders={"ops#505": "bai0"})
         self.assertIn(50, changed)
         meta = teamlib.parse_meta(row["meta"])
         self.assertEqual(meta["decider"], "bai0")
@@ -448,10 +451,11 @@ class LegacyContractFallbackTest(unittest.TestCase):
                          ("pool", "ready"))
 
     def test_reap_contract_check_failure_no_default(self):
-        self.stub(("", "合同 decider 核查失败（ops#505 status=0）"))
+        # 快照面缺失仓 fail-safe 不翻转（ops#655）
         row = self.legacy(due=T - 1, meta=teamlib.fmt_meta(
             {"parties": "bai10", "default": "按方案甲"}))
-        team.reap([row], {}, T)
+        reap([row], {}, T, contract_deciders={},
+             contract_error_repos={"by940528-sudo/muse-ops"})
         self.assertEqual(row["state"], "ready")
         self.assertNotIn("defaulted", teamlib.parse_meta(row["meta"]))
 
