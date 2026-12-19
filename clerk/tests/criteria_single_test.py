@@ -46,7 +46,7 @@ SINGLE_POINTS = {
     "is_b_proposal_row": "teamlib.py",       # 行同种检测：B 级提议行
     "is_norow_check_row": "teamlib.py",      # 行同种检测：无板行检出行
     "human_done_entries_from_meta": "teamlib.py",  # human 落痕解析
-    # 文员动作判据（ops#612 R4）：文本事实解析单点 facts，
+    # 文员动作判据（ops#612 R4）：文本事实解析单点 schema，
     # 动作判读单点 rules.predicates，跨仓关联提取单点 ghsource
     "clean_body": "schema.py",
     "find_command": "schema.py",

@@ -47,8 +47,7 @@ SELFCHECK_FILES = (
     "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
     "rules/policy.py",
     "store.py",
-    "team_transport.py", "teamgraph.py", "teamlib.py", "render.py",
-    "worldio.py")
+    "team_transport.py", "teamgraph.py", "teamlib.py", "render.py")
 
 # 快照额外件：ghread 惰性载入的 clerk 子件（现无额外件）。
 SNAPSHOT_EXTRA_FILES = ()

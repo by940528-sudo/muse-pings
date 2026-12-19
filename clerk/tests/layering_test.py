@@ -45,8 +45,8 @@ LAYER = {
 
 # 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边
 # schema->team、ghread->xrepos；R4（ops#612）清最后一条
-# ghread->clerk：verdict/返工/机读行文本解析下沉事实层 facts，
-# ghread 直引 facts、不再动态加载文员命令入口。登记表清零，
+# ghread->clerk：verdict/返工/机读行文本解析下沉事实层 schema，
+# ghread 直引 schema、不再动态加载文员命令入口。登记表清零，
 # 新增任一上行边即红。
 KNOWN_VIOLATIONS = set()
 
@@ -282,11 +282,11 @@ class LayeringTest(unittest.TestCase):
                              f"{rel} 正本在 muse-ops，本仓不留副本")
 
     def test_presentation_layer_no_judgment(self):
-        # R5（ops#613）：呈现层只呈现不判读——render/render
+        # R5（ops#613）：呈现层只呈现不判读——render
         # 不得定义 findings 判读/巡查冷却，不得自设阈值/src 前缀
         # 常量（只调 teamgraph/teamlib 单点）；patrol 不得 import
         # render。检测放测试，生产代码不为此加判断（方案§2）。
-        for rel in ("render.py", "render.py"):
+        for rel in ("render.py",):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), rel)
             for node in ast.walk(tree):
@@ -321,8 +321,8 @@ class LayeringTest(unittest.TestCase):
         # 3) TEAM_VER/DOORBELL_VER 行尾变更日志只留当前版一条
         #    （沿革在 git 历史），文件头 docstring 不含旧版条目。
         import re as _re
-        lower = {"teamlib", "facts", "derive", "inbox", "execsnap",
-                 "teamgraph", "render", "render"}
+        lower = {"teamlib", "schema", "derive", "inbox", "execsnap",
+                 "teamgraph", "render"}
         for rel, ver_name in (("team", "TEAM_VER"),
                               ("doorbell.py", "DOORBELL_VER")):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
