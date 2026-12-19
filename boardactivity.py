@@ -19,9 +19,8 @@ def _meta_epoch(meta, key):
 def substantive_activity_at(row, by_id=None, archived_ids=()):
     """活行最近一次实质板面活动时刻（epoch），无可靠记录返回 0。
 
-    stale_entity 静默起算基准（by940528-sudo/muse-ops#650 板行
-    4698；created_at 入候选 by940528-sudo/muse-ops#499 板行 5112，
-    实证 ops#661 板行 5111）：长阻塞单的静默是预期等待，解除
+    stale_entity 静默起算基准（出处见 rules.registry）：长阻塞
+    单的静默是预期等待，解除
     阻塞/认领/派工/进度之后单据 updated_at 仍停在阻塞前，只看
     单据时刻会在刚解除、刚认领时误报久未更新；同理派生/指名
     ready 行刚落行（推进义务刚有着落）时单据 updated_at 仍停在
