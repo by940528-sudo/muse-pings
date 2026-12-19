@@ -27,15 +27,15 @@
    "holder": "bai12/bai12-20261219-163007-1748-1797665431",
    "id": 4564,
    "kind": "",
-   "lease_until": 1797669101,
-   "meta": "dispatched=1797665516;idem=bf1893ca42b0e20f;origin=ops%23650;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4564.json",
-   "next": "",
+   "lease_until": 1797669490,
+   "meta": "dispatched=1797665516;idem=bf1893ca42b0e20f;origin=ops%23650;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4564.json;progress_at=1797665890;progress_done=1;progress_stage=%E6%96%BD%E5%B7%A5;progress_total=5",
+   "next": "world带brief+patrol产物迁world：实现与夹具",
    "owner": "bai12",
    "ref": "ops#650",
    "src": "",
    "state": "doing",
    "title": "[工具重构二轮] world 发布面带 brief 与 inbox/patrol 产物（终稿第5/20条）",
-   "updated": 1797665516,
+   "updated": 1797665890,
    "wo": ""
   },
   {
@@ -379,19 +379,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai13/bai13-20261219163538",
    "id": 4691,
    "kind": "check",
-   "lease_until": 0,
-   "meta": "detected_at=1797665668;entity_updated_at=1797656107;fp=f3f6decfa855ad77;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797656107%2C%20%22key%22%3A%20%22ops%23650%22%2C%20%22ref%22%3A%20%22ops%23650%22%2C%20%22row_ids%22%3A%20%5B4564%5D%7D;origin=ops%23650;stale_entity=1;stale_kind=issue;stale_ref=ops%23650",
+   "lease_until": 1797669466,
+   "meta": "detected_at=1797665668;dispatched=1797665883;entity_updated_at=1797656107;fp=f3f6decfa855ad77;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797656107%2C%20%22key%22%3A%20%22ops%23650%22%2C%20%22ref%22%3A%20%22ops%23650%22%2C%20%22row_ids%22%3A%20%5B4564%5D%7D;origin=ops%23650;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F4691.json;stale_entity=1;stale_kind=issue;stale_ref=ops%23650",
    "next": "检查久未更新原因并同步定位工具问题（ops#499 工具自优化处置口径）",
-   "owner": "pool",
+   "owner": "bai13",
    "ref": "ops#650",
    "src": "patrol-stale-entity:ops#650",
-   "state": "ready",
+   "state": "doing",
    "title": "[久未更新检查] ops#650（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] world 发布面带 brief 与 inbox/patrol」：请认领检查，先定位是不是工具问题（检测漏报/派生/门铃/文员判读/状态同步），是工具问题同链立行修工具面向整类；是人的等待/裁决按常例落行或 gate 写明等谁、到期动作；禁止自动评论/刷 updated 销账（ops#499）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797665668,
+   "updated": 1797665883,
    "wo": "ops#499"
   },
   {
@@ -606,9 +606,10 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "ae774e6bac1126241b553ae9239bc9b4f00480103839dcc36c59cb7d306314fb",
+ "content_hash": "0ceb9b814c59cb4c41b4a2a335378ad58eead06e36aad05f916bd1123d454c61",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
+  "by940528-sudo/muse-pings#263 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#256 verdict 身份未知 degraded：板行 4605 owner 查不到 非成员代号，不计数不排除",
   "by940528-sudo/muse-pings#256 verdict 身份未知 degraded：板行 4635 owner 查不到 非成员代号，不计数不排除",
   "by940528-sudo/muse-pings#256 返工回执身份未知 degraded：板行 4605 owner 查不到 非成员代号，信号不成立"
@@ -33152,23 +33153,23 @@
     "changed_files": null,
     "checks": [
      {
-      "at": "2026-12-19T07:37:22Z",
-      "conclusion": "",
+      "at": "2026-12-19T07:37:55Z",
+      "conclusion": "success",
       "head_sha": "74be9974387765a3679c413e4ac7a67de6fa5a0e",
       "id": 155699498011,
       "name": "shadow",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50460712975/job/155699498011"
      },
      {
-      "at": "2026-12-19T07:37:11Z",
-      "conclusion": "",
+      "at": "2026-12-19T07:37:52Z",
+      "conclusion": "success",
       "head_sha": "74be9974387765a3679c413e4ac7a67de6fa5a0e",
       "id": 155699444801,
       "name": "clerk",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50460712956/job/155699444801"
      },
      {
@@ -33219,8 +33220,8 @@
     "head_pushed_at": "2026-12-19T07:35:37Z",
     "head_pusher": "",
     "head_sha": "74be9974387765a3679c413e4ac7a67de6fa5a0e",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-19T07:35:40Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-19T07:37:22Z",
     "merged_at": "",
     "number": 256,
     "repo": "by940528-sudo/muse-pings",
@@ -33884,15 +33885,15 @@
     "head_pushed_at": "2026-12-19T07:28:43Z",
     "head_pusher": "bai14",
     "head_sha": "17716184c5a9a2a951efb31107cc738bf10ce7a6",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-19T07:29:36Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-19T07:37:38Z",
     "merged_at": "",
     "number": 263,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [],
     "state": "open",
     "title": "[bai14] 读 GitHub 收敛 gh 单点与 Facts 读模型（by940528-sudo/muse-ops#649 板行 4563）",
-    "updated_at": "2026-12-19T07:29:36Z",
+    "updated_at": "2026-12-19T07:37:38Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/263",
     "verdicts": []
    },
@@ -40457,12 +40458,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797665856,
+  "as_of": 1797665899,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797665856,
- "generated_at_iso": "2026-12-19T07:37:36Z",
+ "generated_at": 1797665899,
+ "generated_at_iso": "2026-12-19T07:38:19Z",
  "heartbeats": {
   "bai0": {
    "at": 1797665807,
@@ -40660,59 +40661,59 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
-   "comments": 1,
-   "commits": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 6,
-   "pulls": 31
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 38,
+   "by940528-sudo/muse-pings": 42,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 44,
+   "200": 48,
    "404": 5
   },
   "changed": {
    "issues": 0,
-   "prs": 1
+   "prs": 2
   },
-  "elapsed_ms": 14149,
+  "elapsed_ms": 14236,
   "errors": 0,
-  "total": 49
+  "total": 53
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 3,
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 30,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797665871.173367,
-  "interval_start": 1797665857.3334248,
-  "last_remaining": 3354,
-  "last_reset": 1797668117,
-  "last_used": 1646,
-  "total": 49
+  "interval_end": 1797665914.100057,
+  "interval_start": 1797665900.2303956,
+  "last_remaining": 4271,
+  "last_reset": 1797667583,
+  "last_used": 729,
+  "total": 53
  },
  "shadow": {
   "actions_proposed_not_executed": [],
@@ -40999,7 +41000,7 @@
     },
     {
      "ref": "#4691",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -41037,14 +41038,14 @@
    "graph_unsatisfied": 23,
    "inbox": {
     "bai12": 3,
-    "bai13": 1,
+    "bai13": 2,
     "bai15": 1,
     "bai4": 1,
     "bai5": 1,
     "bai9": 3
    },
    "obligations": 24,
-   "pool": 4,
+   "pool": 3,
    "proposals": {},
    "suspended": 10
   },
@@ -41068,7 +41069,7 @@
   "stale_lease_auto_source": "default-on",
   "version": 1
  },
- "shadow_hash": "baf92c98a519f6cf1143b12892f3747e2ad16452670c0e01d368da6bf99865a2",
+ "shadow_hash": "2582771da2a508aeb78c25265d7eaa0418a6d06df3a260fcbd0eb93140d7da04",
  "shadow_state": {
   "0d26484aad26": {
    "absent": 0,
@@ -41094,7 +41095,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "192974eda6a6": {
    "absent": 0,
@@ -41120,7 +41121,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "1d4de9f30cc0": {
    "absent": 0,
@@ -41146,7 +41147,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "1ef51f649a6f": {
    "absent": 0,
@@ -41155,7 +41156,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797655447.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 4565；最老已等 173 分钟",
+    "evidence": "卡住 1 件：板行 4565；最老已等 174 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -41172,7 +41173,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "20f1629f353e": {
    "absent": 0,
@@ -41198,7 +41199,7 @@
     }
    },
    "shown": true,
-   "streak": 136
+   "streak": 137
   },
   "2e02d38534e4": {
    "absent": 0,
@@ -41224,7 +41225,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "2fe9a09f4dde": {
    "absent": 0,
@@ -41250,7 +41251,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "41965959b5fb": {
    "absent": 0,
@@ -41276,7 +41277,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "5a13a6c9ecba": {
    "absent": 0,
@@ -41302,14 +41303,14 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "5ade9b4a7232": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797665668.0,
+    "assignee": "bai13",
+    "command": "在办行续做",
+    "created_at": 1797665883.0,
     "cycle": "",
     "evidence": "[久未更新检查] ops#650（单）非阻塞但最后更新超 1.5 小时「[工具重构二轮] world 发布面带 brief 与 inbox/patrol」：请认领检查，先定位是不是工具问题（检测漏报/派生/门铃/文员判读/状态同步），是工具问题同链立行修工具面向整类；是人的等待/裁决按常例落行或 gate 写明等谁、到期动作；禁止自动评论/刷 updated 销账（ops#499）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -41318,7 +41319,7 @@
     "id": "5ade9b4a7232",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -41328,7 +41329,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "6cf3d633d5ee": {
    "absent": 0,
@@ -41354,7 +41355,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "6d8e1a1d84fc": {
    "absent": 0,
@@ -41380,7 +41381,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "767290f392f7": {
    "absent": 0,
@@ -41406,7 +41407,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "9361abcb8c6a": {
    "absent": 0,
@@ -41432,7 +41433,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "9477408e37cd": {
    "absent": 0,
@@ -41458,7 +41459,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "9c740d63593c": {
    "absent": 0,
@@ -41484,7 +41485,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "aa89f4c7462f": {
    "absent": 0,
@@ -41510,7 +41511,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "b3c21900e885": {
    "absent": 0,
@@ -41539,7 +41540,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "d3adb3b320fe": {
    "absent": 0,
@@ -41578,7 +41579,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "da7a0431a7fa": {
    "absent": 0,
@@ -41604,7 +41605,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "dcfc1cffdeed": {
    "absent": 0,
@@ -41630,7 +41631,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "e9a1775cb489": {
    "absent": 0,
@@ -41656,14 +41657,14 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "ea6406ccd87c": {
    "absent": 0,
    "obligation": {
     "assignee": "bai12",
     "command": "在办行续做",
-    "created_at": 1797665516.0,
+    "created_at": 1797665890.0,
     "cycle": "",
     "evidence": "[工具重构二轮] world 发布面带 brief 与 inbox/patrol 产物（终稿第5/20条）",
     "excluded": [],
@@ -41682,7 +41683,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "f67f498a980b": {
    "absent": 0,
@@ -41708,10 +41709,10 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   }
  },
- "snapshot_id": "world@1797665856#ae774e6bac11",
+ "snapshot_id": "world@1797665899#0ceb9b814c59",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
