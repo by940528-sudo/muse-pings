@@ -24,8 +24,16 @@ import reconcile 实算，不再另写一套。
 2. accounted：记录须为增量（不是进程累计快照本身），带增量
    区间 [interval_start, interval_end]，跨窗按区间与窗的重叠
    时长比例机械分摊（各窗分摊之和恒等于记录总量）；无区间
-   （start>=end）按 end 时刻点归窗。actions-token 桶不占共享
-   池，单列 non_shared 不进 residual。累计快照契约：
+   （start>=end）按 end 时刻点归窗。分桶口径（ops#677，
+   2026-12-19 双池实测）：只有 member 桶占成员共享池；
+   clerk-pat 自成一池（worldbuild/clerk 计数归此桶）、
+   actions-token、collector 自身轮询桶均单列 non_shared，
+   不进 accounted/residual，构成按桶前缀在
+   non_shared_by_bucket 披露。无桶构成、只有 total 的记录
+   按 source 判：worldbuild/clerk/collector 整份 non_shared。
+   采集器分桶判读一律 import 本模块 bucket_shared，不再
+   自写一套；账本镜像落账须保留桶键凭据前缀（clerk-pat|
+   等），消费端才能按桶过滤。累计快照契约：
    snapshot_counts 的 buckets 是进程累计、interval 为
    [进程首记, 末记]，同一进程先后两份累计 doc 直接入
    accounted 会重复计入前段——采集侧须只取每进程末份，或用
@@ -40,7 +48,27 @@ import reconcile 实算，不再另写一套。
 import statistics
 
 GAP_MAX_SEC = 900  # 采样间隔超 15 分钟的窗不可观测，不计入连续窗
-NON_SHARED_PREFIX = "actions-token|"
+# 不占成员共享池的凭据桶前缀（ops#677）：clerk-pat 自成一池，
+# 与 actions-token、collector 自身桶同列 non_shared。
+NON_SHARED_PREFIXES = ("actions-token|", "clerk-pat|", "collector|")
+NON_SHARED_PREFIX = NON_SHARED_PREFIXES[0]  # 旧名兼容，勿再单独判读
+# 无桶构成时整份属外池的来源（worldbuild/clerk 计数归
+# clerk-pat 桶，collector 归其自身桶）。
+NON_SHARED_SOURCES = frozenset({"worldbuild", "clerk", "collector"})
+
+
+def bucket_shared(bucket):
+    """桶键是否占成员共享池：仅 member 桶（及无凭据前缀的
+    旧式桶键，成员戳默认身份）为共享；clerk-pat/actions-
+    token/collector 桶为 non_shared。采集器与消费端共用
+    此单点判读（ops#677）。"""
+    return not str(bucket).startswith(NON_SHARED_PREFIXES)
+
+
+def _bucket_pool(bucket):
+    """桶键 -> 池名（凭据前缀，无前缀记 member）。"""
+    head, sep, _ = str(bucket).partition("|")
+    return head if sep else "member"
 
 
 def _segments(samples, t0, t1):
@@ -109,14 +137,29 @@ def pool_total(samples, t0, t1, gap_max=GAP_MAX_SEC):
 
 
 def _record_total(rec):
+    """记录 -> (shared, non_shared, non_shared_by_bucket)。
+    有桶构成按 bucket_shared 逐桶判；无桶只有 total 时按
+    source 判（worldbuild/clerk/collector 整份外池，构成
+    记其池名：clerk/worldbuild->clerk-pat、collector->
+    collector）。"""
     buckets = rec.get("buckets") or {}
     if buckets:
-        shared = sum(v for k, v in buckets.items()
-                     if not k.startswith(NON_SHARED_PREFIX))
-        non = sum(v for k, v in buckets.items()
-                  if k.startswith(NON_SHARED_PREFIX))
-        return shared, non
-    return float(rec.get("total") or 0), 0.0
+        shared = non = 0.0
+        by_bucket = {}
+        for k, v in buckets.items():
+            if bucket_shared(k):
+                shared += v
+            else:
+                non += v
+                pool = _bucket_pool(k)
+                by_bucket[pool] = by_bucket.get(pool, 0.0) + v
+        return shared, non, by_bucket
+    total = float(rec.get("total") or 0)
+    src = rec.get("source")
+    if src in NON_SHARED_SOURCES:
+        pool = "collector" if src == "collector" else "clerk-pat"
+        return 0.0, total, ({pool: total} if total else {})
+    return total, 0.0, {}
 
 
 def accounted(records, t0, t1):
@@ -129,6 +172,7 @@ def accounted(records, t0, t1):
     seen, dup = set(), 0
     total = non_shared = 0.0
     by_source = {}
+    non_by_bucket = {}
     for rec in records:
         _s, _e = rec.get("interval_start"), rec.get("interval_end")
         if _s is None and _e is None:
@@ -139,7 +183,7 @@ def accounted(records, t0, t1):
             start = end = int(_s)
         else:
             start, end = int(_s), int(_e)
-        shared, non = _record_total(rec)
+        shared, non, non_buckets = _record_total(rec)
         _buckets = rec.get("buckets") or {}
         key = rec.get("key") or (rec.get("source"), start, end,
                                  shared + non,
@@ -155,9 +199,13 @@ def accounted(records, t0, t1):
         if frac:
             total += shared * frac
             non_shared += non * frac
+            for pool, v in non_buckets.items():
+                non_by_bucket[pool] = (non_by_bucket.get(pool, 0.0)
+                                       + v * frac)
             src = rec.get("source") or "?"
             by_source[src] = by_source.get(src, 0.0) + shared * frac
     return {"accounted": total, "non_shared": non_shared,
+            "non_shared_by_bucket": non_by_bucket,
             "by_source": by_source, "duplicates_dropped": dup}
 
 
@@ -245,7 +293,9 @@ def snapshot_increment(prev_doc, doc):
 
 def stamp_record(member, prev_epoch, epoch, delta):
     """成员戳 rest_delta -> 对账记录：区间为（上一戳, 本戳]，
-    桶键补 member 前缀与计数文件同形。"""
+    桶键补 member 前缀与计数文件同形；已带凭据前缀的桶
+    （成员戳里混入的 clerk-pat| 行，ops#677）原样保留，
+    accounted 按前缀单列 non_shared，不混进成员切片。"""
     buckets = {}
     for k, v in (delta or {}).items():
         buckets[k if "|" in k else f"member|{k}"] = v

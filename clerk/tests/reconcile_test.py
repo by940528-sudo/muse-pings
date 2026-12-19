@@ -41,7 +41,7 @@ class ExternalImportTest(unittest.TestCase):
             os.path.join("tools", "reconcile.py"))
         for name in ("pool_total", "accounted", "snapshot_record",
                      "snapshot_increment", "stamp_record",
-                     "reconcile_window"):
+                     "reconcile_window", "bucket_shared"):
             self.assertTrue(callable(getattr(reconcile, name)), name)
 
 
@@ -128,8 +128,12 @@ class AccountedTest(unittest.TestCase):
         recs = [reconcile.snapshot_record(doc) for _ in range(3)]
         out = reconcile.accounted(recs, 0, 3600)
         self.assertEqual(out["duplicates_dropped"], 2)
-        self.assertAlmostEqual(out["accounted"], 124)
-        self.assertAlmostEqual(out["non_shared"], 2)
+        # ops#677：clerk-pat 自成一池，与 actions-token 同列
+        # non_shared，不进成员共享池 accounted。
+        self.assertAlmostEqual(out["accounted"], 0)
+        self.assertAlmostEqual(out["non_shared"], 126)
+        self.assertEqual(out["non_shared_by_bucket"],
+                         {"clerk-pat": 124.0, "actions-token": 2.0})
 
     def test_successive_cumulative_snapshots_diffed(self):
         # bai9 必改 4 复现：同一进程两份累计 doc 直接入账得
@@ -146,7 +150,9 @@ class AccountedTest(unittest.TestCase):
         recs = [reconcile.snapshot_increment(None, doc1),
                 reconcile.snapshot_increment(doc1, doc2)]
         out = reconcile.accounted(recs, 0, 3600)
-        self.assertAlmostEqual(out["accounted"], 224)
+        # 差分总量仍恰 224，但全属 clerk-pat 桶（ops#677）。
+        self.assertAlmostEqual(out["accounted"], 0)
+        self.assertAlmostEqual(out["non_shared"], 224)
         self.assertEqual(out["duplicates_dropped"], 0)
 
     def test_bucket_disappearance_is_new_process(self):
@@ -231,6 +237,37 @@ class AccountedTest(unittest.TestCase):
         self.assertAlmostEqual(out["accounted"], 5)
         self.assertAlmostEqual(out["by_source"]["bai2"], 5)
 
+    def test_bucket_shared_single_point(self):
+        # ops#677 分桶单点：只有 member/无前缀占共享池。
+        self.assertTrue(reconcile.bucket_shared(
+            "member|GET issues@muse-ops"))
+        self.assertTrue(reconcile.bucket_shared("GET issues@muse-ops"))
+        for b in ("clerk-pat|GET rate_limit@-",
+                  "actions-token|PUT contents/{path}@muse-pings",
+                  "collector|GET rate_limit@-"):
+            self.assertFalse(reconcile.bucket_shared(b), b)
+
+    def test_non_shared_sources_and_stamp_mixed_bucket(self):
+        # worldbuild/clerk 无桶 total 整份 clerk-pat、collector
+        # 整份自身桶；成员戳混入的 clerk-pat 行保留前缀单列，
+        # 不混进成员切片（ops#677 第 1/2 条）。
+        recs = [
+            {"source": "worldbuild", "interval_start": 0,
+             "interval_end": 3600, "total": 12},
+            {"source": "collector", "interval_start": 0,
+             "interval_end": 3600, "total": 12},
+            reconcile.stamp_record(
+                "bai7", 0, 3600,
+                {"GET issues@muse-ops": 100,
+                 "clerk-pat|GET issues@muse-ops": 14}),
+        ]
+        out = reconcile.accounted(recs, 0, 3600)
+        self.assertAlmostEqual(out["accounted"], 100)
+        self.assertAlmostEqual(out["non_shared"], 38)
+        self.assertEqual(out["non_shared_by_bucket"],
+                         {"clerk-pat": 26.0, "collector": 12.0})
+        self.assertAlmostEqual(out["by_source"]["bai7"], 100)
+
 
 class KnownCallsTest(unittest.TestCase):
     def test_known_calls_booked_exactly_once(self):
@@ -272,7 +309,7 @@ class KnownCallsTest(unittest.TestCase):
 class WindowTest(unittest.TestCase):
     def test_residual_ratio(self):
         samples = [(t, t) for t in range(0, 3601, 300)]
-        rec = {"source": "clerk", "interval_start": 0,
+        rec = {"source": "bai1", "interval_start": 0,
                "interval_end": 3600, "total": 3420}
         out = reconcile.reconcile_window(samples, [rec], 0, 3600)
         self.assertAlmostEqual(out["residual"], 180)
