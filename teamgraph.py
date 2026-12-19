@@ -280,14 +280,48 @@ def load_breakdown(rows, who, stamp=None, now=0, ages=None):
 
 # ---------- 卡住判据（板侧，纯函数） ----------
 
+def _unblocked(r, by_id, arch):
+    # 无未满足前置（done/cancel 同列，ops#534；判据单点
+    # teamlib.blocked_resolved）；文本/悬空/未终结算阻塞。
+    bb = r.get("blocked_by") or []
+    return not bb or teamlib.blocked_resolved(
+        bb, by_id, arch)
+
+def _stale_unblocked(r, now, by_id, arch):
+    # 无阻塞超阈值未更新即异常（用户亲令，阈值现 1.5h）。只判
+    # ready（doing 有 lease/dispatch 覆盖）；广播行 ready_unclaimed
+    # 出声不双报，held/decide 裁决窗不算静默，meta 残留不豁免。
+    if r["state"] != "ready" or not _unblocked(r, by_id, arch):
+        return False
+    if teamlib.is_broadcast(r) or teamlib.is_held(r):
+        return False
+    # 巡查机制行不自触发（ops#537），不算实质静默行。
+    if teamlib.is_patrol_row(r):
+        return False
+    if r.get("kind") == "decide" and (r.get("due") or 0) > now:
+        return False
+    updated = r.get("updated") or 0
+    if not updated:
+        return False
+    # 起算计入 blocked 期间（ops#668＋ops#650 unblocked_at
+    # 落痕）：max(updated, 解锁时刻)，刚解锁不误报、满阈值
+    # 照报；未来时刻是坏数据不作起算。返回 epoch 供 since/
+    # 冷却同源。
+    cand = max(teamlib.unblocked_since(
+        r.get("blocked_by") or [], by_id, arch) or 0,
+        boardactivity.substantive_activity_at(r, by_id, arch))
+    since = max(updated, cand if cand <= now else 0)
+    return since if now - since > teamlib.STALE_UNBLOCKED_SEC \
+        else False
+
+
 def board_findings(index, rows, stamp_epochs, now, ages=None,
                    ready_unclaimed_sec=READY_UNCLAIMED_SEC,
                    dispatch_cap=DISPATCH_CAP_SEC,
                    blocker_idle_sec=BLOCKER_IDLE_SEC):
-    """板侧卡住扫描。stamp_epochs 为 {代号: 戳 epoch}。每条 finding：
-    {category, row_id, owner, waiting_on, since, action}（EXP-0007
-    四件套）。GitHub 侧类别不在本函数，由同层 stuck_findings 拼
-    ghread 结果补入（ops#613 R5）。"""
+    """板侧卡住扫描。stamp_epochs 为 {代号: 戳 epoch}。每条 finding： {category, row_id, owner, waiting_on,
+    since, action}（EXP-0007 四件套）。GitHub 侧类别不在本函数，由同层 stuck_findings 拼 ghread 结果补入（ops#613
+    R5）。"""
     by_id = index["by_id"]
     out = []
 
@@ -301,38 +335,6 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
 
     in_cycle = {x for cyc in index["cycles"] for x in cyc}
 
-    def _unblocked(r):
-        # 无未满足前置：blocked_by 为空，或每项前置已终结
-        # （done/cancel 同列解除，ops#534 板行 3807，判据单点
-        # teamlib.blocked_resolved 沿 superseded 链/归档判解）。
-        # 文本门控/悬空行号/未终结前置都算有阻塞（不猜已解）。
-        bb = r.get("blocked_by") or []
-        return not bb or teamlib.blocked_resolved(
-            bb, by_id, index.get("archived_ids") or ())
-
-    def _stale_unblocked(r):
-        # 用户 2026-12-13 23:45 亲令、2026-12-18 改 2 小时、R7 改 1.5 小时：无前置阻塞超阈值未更新即
-        # 异常。只判 ready：doing 已有 lease_expired（1h）/
-        # dispatch_stale（6h）覆盖，不重复报。广播行落行即以
-        # ready_unclaimed 出声（ops#526 板行 3780 删 24h 预期
-        # 等待窗），不与 stale_unblocked 双报；held 行已声明
-        # 暂停、decide 带未来 due 是裁决窗——不算「无阻塞
-        # 静默」，各有单列/到期机制。任务等待期已删（同单
-        # 板行 3707），存量 meta 残留不豁免。
-        if r["state"] != "ready" or not _unblocked(r):
-            return False
-        if teamlib.is_broadcast(r) or teamlib.is_held(r):
-            return False
-        # 巡查机制行不自触发（ops#537 板行 3830）：stale 检查行
-        # 本身 ready 无阻塞，超阈值再报会为检查行叠检查行；
-        # 机制行有自动收尾生命周期，不算实质静默行。
-        if teamlib.is_patrol_row(r):
-            return False
-        if r.get("kind") == "decide" and (r.get("due") or 0) > now:
-            return False
-        updated = r.get("updated") or 0
-        return bool(updated) and now - updated > \
-            teamlib.STALE_UNBLOCKED_SEC
     idle_candidates = []
     for r in sorted(rows or (), key=lambda x: x["id"]):
         dts = dispatched_ts(r)
@@ -378,12 +380,15 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     add("owner_silent", r, r["owner"], ep,
                         "owner 戳已过期：先敲 owner 确认存活；确认掉线按"
                         "改派流程接手（活的恢复与人解耦）")
-        stale = _stale_unblocked(r)
+        stale = _stale_unblocked(
+            r, now, by_id, index.get("archived_ids") or ())
         if stale:
             add("stale_unblocked", r,
                 f"#{r['id']}（owner {r['owner']}）无未满足前置，"
-                f"updated={r['updated']} 起超 {teamlib.stale_threshold_label()}未动",
-                r["updated"],
+                f"静默起算={stale}（max(updated={r['updated']}, "
+                f"解锁时刻)，ops#668）起超 "
+                f"{teamlib.stale_threshold_label()}未动",
+                stale,
                 "认领推进或指派接手人并落行；确在等前置就 gate 挂"
                 "blocked_by 写明等谁、到期动作（任务不许设等待期，"
                 "by940528-sudo/muse-ops#526）；结论"
@@ -747,50 +752,27 @@ def _held_only_findings(snap, now, xrepo):
 
 
 def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
-    """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417，
-    用户 2026-12-15 亲示）：非阻塞 open 单/PR 的静默基准
-    max(updated_at, 实质板面活动 boardactivity.stale_baseline
-    ——解除阻塞/认领/派工/进度机读落痕，不认 updated/lease/note
-    刷新，ops#650 板行 4698）超 STALE_ENTITY_SEC（1.5h）
-    -> 一对象一条 stale_entity
-    finding，交 patrol 按对象落 pool 检查行（src 机读标记见
-    teamlib.STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋open_prs
-    全仓列表（updated_at 列表响应自带，零新增 REST，沿既有快照路径）；
-    xrepo 缺省/某仓 error 时该仓不判（disclosures 已报 xrepo_error_repos，
-    读不到不当干净）。
+    """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417， 用户 2026-12-15 亲示）：非阻塞 open 单/PR 的静默起算距今超 teamlib.STALE_ENTITY_SEC（1.5h）-> 一对象一条 stale_entity finding，交 patrol
+    按对象落 pool 检查行（src 机读标记见 teamlib.STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋
+    open_prs 全仓列表（updated_at 列表响应自带，零新增 REST， 沿既有快照路径）；xrepo 缺省/某仓 error 时该仓 不判（disclosures
+    已报 xrepo_error_repos，读不到不当干净）。
 
-    覆盖 stale_unblocked（行级 ready）漏的形态：无行单、doing 态久未动、
-    PR 久未动。去重（硬要求）：同 ref 已有 stale_unblocked finding 不重复报
-    （同一对象同一时刻只许一张活检查行，patrol 落行层再按 src 幂等）；板行全终结的
-    issue 不报——文员直关承接（ops#559，无宽限无落行），
-    常驻/总单/档案豁免形态除外（文员不直关，照报 stale）；
-    已有活的无板行检出行（src=ops-issue-norow-*，ops#84 B）覆盖同一单时
-    不叠第二张检查行。冷却：同对象久未更新检查行已 done（人工处置，非 patrol
-    自动收尾）且冷却基准
-    max(meta.detected_at, 检查行 updated 即 done 时刻）在本轮
-    静默段内、距今未超 1.5 小时不再报——板上处置不更新单/PR 的 updated_at，
-    无冷却则检查行一 done 下一巡查即叠新行，检查耗时超 1.5 小时时只按检出
-    时刻算亦然（by940528-sudo/muse-pings#166 审查必改 2）；done 后静默再满 1.5 小时仍未
-    更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，对象已更新/
-    转阻塞）不启动冷却：对象更新后新一段静默本就照报，转阻塞后解除阻塞亦
-    不该被收尾时刻压住。活的检查行
-    不抑制 finding（与其它 finding 同口径呈现，patrol 落行层
-    按 src 幂等、对象更新/转阻塞后 patrol 自动收尾未认领
-    检查行——转阻塞收尾靠非阻塞判定排除检查行本身，见下）。
+    覆盖 stale_unblocked（行级 ready）漏的形态：无行单、doing 态久未动、PR 久未动。去重（硬要求）：同 ref 已有 stale_unblocked
+    finding 不重复报（同一对象同一时刻只许 一张活检查行，patrol 落行层再按 src 幂等）；板行全终结的 issue
+    不报——文员直关承接（ops#559，无宽限无落行）， 常驻/总单/档案豁免形态除外（文员不直关，照报 stale）； 已有活的无板行检出行（src=ops-issue-
+    norow-*，ops#84 B） 覆盖同一单时不叠第二张检查行。冷却：同对象久未更新检查行 已 done（人工处置，非 patrol 自动收尾）且冷却基准
+    max(meta.detected_at, 检查行 updated 即 done 时刻）在本轮 静默段内、距今未超 1.5 小时不再报——板上处置不更新单/PR 的
+    updated_at，无冷却则检查行一 done 下一巡查即叠新行， 检查耗时超 1.5 小时时只按检出时刻算亦然（by940528-sudo/ muse-pings#166
+    审查必改 2）；done 后静默再满 1.5 小时仍未 更新则再报（新一段）。patrol 自动收尾（meta.patrol_closed，
+    对象已更新/转阻塞）不启动冷却：对象更新后新一段静默本就 照报，转阻塞后解除阻塞亦不该被收尾时刻压住。活的检查行 不抑制 finding（与其它 finding
+    同口径呈现，patrol 落行层 按 src 幂等、对象更新/转阻塞后 patrol 自动收尾未认领 检查行——转阻塞收尾靠非阻塞判定排除检查行本身，见下）。
 
-    非阻塞口径只看实质活行（排除本检测检查行，审查必改 1：检查行 ready
-    无 blocked_by，若算进活行则实质行全转阻塞后 finding 仍报、ready 检查行
-    永不自动收尾）：无实质活行即
-    非阻塞（无行单或仅检查行照报保 patrol exists 幂等，实质
-    行全终结的 issue 归文员直关除外）；有实质活行时，至少
-    一行未被未满足前置（blocked_by 文本门控/未 done 行/悬空号）卡住、且不在
-    预期等待（held、decide 裁决窗未到）才算非阻塞——全部活行都在阻塞/预期
-    等待中则抑制。任务等待期
-    已删（ops#526 板行 3707）、广播行预期等待窗已删（同单板行 3780），存量
-    meta 残留与广播行均不抑制。档案单按设计常驻豁免。updated_at 缺失/坏值
-    的对象不判、计数披露（不猜时刻）。
-    返回 (findings, updated_unknown_count)。
-    """
+    非阻塞口径只看实质活行（排除本检测检查行，审查必改 1： 检查行 ready 无 blocked_by，若算进活行则实质行全转阻塞后 finding 仍报、ready
+    检查行永不自动收尾）：无实质活行即 非阻塞（无行单或仅检查行照报保 patrol exists 幂等，实质 行全终结的 issue 归文员直关除外）；有实质活行时，至少
+    一行未被未满足 前置（blocked_by 文本门控/未 done 行/悬空号）卡住、且不在 预期等待（held、decide 裁决窗未到）才算非
+    阻塞——全部活行都在阻塞/预期等待中则抑制。任务等待期 已删（ops#526 板行 3707）、广播行预期等待窗已删（同单 板行 3780），存量 meta
+    残留与广播行均不抑制。档案单按 设计常驻豁免。静默起算计入 blocked 期间与实质板面活动（ops#668 板行 4716＋ops#650 板行 4698，判据 boardactivity.stale_baseline）：可行动行逐行 max(updated_at, 解锁时刻 teamlib.unblocked_since, 实质活动 substantive_activity_at——解除/认领/派工/进度机读落痕，不认 updated/lease/note 刷新）取最早一段，刚解锁/刚活动行不掩盖真静默、满阈值照报，finding 增 board_activity_at、since 为起算段时刻；stale_unblocked 同口径（解锁时刻含 unblocked_at 落痕）。 updated_at 缺失/坏值的对象不判、计数披露（不猜时刻）。 返回 (findings,
+    updated_unknown_count)。"""
     if not xrepo:
         return [], 0
     by_id = index["by_id"]
@@ -889,14 +871,18 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 # 只有本检测检查行 done 不算此形态，冷却后
                 # 静默再满 2h 照常再触发。
                 continue
-            if live_sub and all(_row_blocked(r) for r in live_sub):
+            actionable = [r for r in live_sub
+                          if not _row_blocked(r)]
+            if live_sub and not actionable:
                 continue  # 阻塞/预期等待中，非本检测对象
-            # 静默基准（ops#650 板行 4698，判据 boardactivity）：
-            activity, baseline = boardactivity.stale_baseline(
-                updated, live_sub, by_id,
+            # 静默起算（ops#668＋ops#650，判据 boardactivity.
+            # stale_baseline）：逐可行动行段取最早，刚解锁/刚
+            # 活动不掩盖真静默；无可行动行以 updated 起算。
+            activity, since = boardactivity.stale_baseline(
+                updated, actionable, by_id,
                 index.get("archived_ids") or (), now)
-            if now - baseline <= teamlib.STALE_ENTITY_SEC:
-                continue
+            if now - since <= teamlib.STALE_ENTITY_SEC:
+                continue  # 刚解锁/活动未满阈值，不计静默
             findings.append({
                 "category": "stale_entity",
                 "row_id": min((r["id"] for r in live_sub),
@@ -908,12 +894,14 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 "entity_title": title,
                 "waiting_on": (
                     f"{ref}（{'PR' if kind == 'pr' else '单'}）"
-                    f"非阻塞但单据与实质板面活动最后时刻超 {teamlib.stale_threshold_label()}"
-                    + (f"（板面活动 {activity}）" if activity > updated else "")
+                    f"非阻塞静默超 "
+                    f"{teamlib.stale_threshold_label()}"
+                    f"（起算={since}，逐可行动行 max(最后更新, "
+                    f"解锁/实质板面活动) 取最早段，ops#650/#668）"
                     + (f"「{title[:40]}」" if title else "")
                     + ("，无实质活板行" if not live_sub else
                        f"，活行 {'、'.join('#' + str(r['id']) for r in live_sub)}")),
-                "since": baseline,
+                "since": since,
                 "action": "认领检查：先定位是不是工具问题（检测"
                           "漏报、派生/门铃/文员判读错误、状态同步"
                           "丢失）——是工具问题同链立行修工具、修法"
