@@ -16,7 +16,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import doorbell  # noqa: E402
+import doorbell
+import flags  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
 import teamlib  # noqa: E402
 
@@ -73,6 +74,10 @@ class HeartbeatContentTest(unittest.TestCase):
         self.assertIn("brief_ver_verified: 62\n", content)
         self.assertIn("round_gap: 900\n", content)
         self.assertIn("doorbell_ver: doorbell-8\n", content)
+        self.assertIn(
+            f"schema_ver: {flags.STAMP_SCHEMA_VER}\n", content)
+        self.assertEqual(teamlib.parse_stamp(content)["schema_ver"],
+                         flags.STAMP_SCHEMA_VER)
         self.assertNotIn("next_interval_min", content)
         self.assertIn("rest_delta: none\n", content)
 
