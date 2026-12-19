@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797695841,
- "generated_jst": "2026-12-20 00:57",
+ "generated_at": 1797695902,
+ "generated_jst": "2026-12-20 00:58",
  "wake": true,
  "reasons": [
-  "卡住 7 项（blocker_idle×2、closed_issue_open_rows×2、progress_stalled×2、ready_unclaimed×1）",
-  "GitHub 侧 1 处读不到（unknown 不当干净）"
+  "卡住 7 项（blocker_idle×2、board_gh_conflict×1、closed_issue_open_rows×1、progress_stalled×2、ready_unclaimed×1）",
+  "GitHub 侧 2 处读不到（unknown 不当干净）"
  ],
- "hash": "f4f110b9d32ac52f",
+ "hash": "e343987785ce2250",
  "count": 7,
  "findings": [
   {
@@ -42,7 +42,7 @@
    "category": "blocker_idle",
    "row_id": 4939,
    "owner": "bai11",
-   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 157 分钟，#4902 自 updated 起静默 140 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4939（owner pool）等 #4902（owner bai11，doing）已 159 分钟，#4902 自 updated 起静默 141 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797686380,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -54,7 +54,7 @@
    "category": "blocker_idle",
    "row_id": 4999,
    "owner": "bai11",
-   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 142 分钟，#4902 自 updated 起静默 140 分钟；下游共 2 行受影响（#4939、#4999）",
+   "waiting_on": "#4999（owner bai11）等 #4902（owner bai11，doing）已 143 分钟，#4902 自 updated 起静默 141 分钟；下游共 2 行受影响（#4939、#4999）",
    "since": 1797687329,
    "action": "催 bai11 推进或收口 #4902（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -72,18 +72,13 @@
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   },
   {
-   "category": "closed_issue_open_rows",
+   "category": "board_gh_conflict",
    "row_id": 5112,
-   "row_ids": [
-    5112
-   ],
-   "owner": "pool",
+   "owner": "bai4",
    "ref": "ops#499",
-   "entity_title": "[pool] 新检测：非阻塞单/PR 最后更新超 3 小时自动落 pool 检查行（单级，含无行单）＋处置时定位并修工具问题",
-   "closed_at": null,
-   "waiting_on": "ops#499 已 closed 但名下仍有 1 行 open（#5112）「[pool] 新检测：非阻塞单/PR 最后更新超 3 小时自动落 pool 检查」",
+   "waiting_on": "ops#499 已关闭但行 #5112 未 done",
    "since": null,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   },
   {
    "category": "closed_issue_open_rows",
@@ -106,18 +101,19 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 17.9,
+  "elapsed_sec": 26.8,
   "gh_unknown_detail": {
-   "ops#686": "issues/686 HTTP 404: by940528-sudo/muse-ops#686 不在 world facts（generated_at=1797695504）"
+   "ops#686": "issues/686 HTTP 404: by940528-sudo/muse-ops#686 不在 world facts（generated_at=1797695504）",
+   "pings#298": "issues/298 HTTP 404: by940528-sudo/muse-pings#298 不在 world facts（generated_at=1797695504）"
   },
-  "gh_unknown_refs": 1
+  "gh_unknown_refs": 2
  },
  "error": null,
  "rest": {
-  "delta": 7,
-  "used_before": 641,
-  "used_after": 648,
-  "remaining_after": 4352,
+  "delta": 8,
+  "used_before": 656,
+  "used_after": 664,
+  "remaining_after": 4336,
   "reset": 1797696424
  },
  "whole_skip": {
