@@ -6,10 +6,10 @@
 # 目标 ≤10 分钟；生成侧新鲜守卫年龄 <240 秒跳过补漏型触发，REST
 # 入账见 muse-ops archive/metrics/world-freshness-2026-12-15.md）＋ schedule */10
 # 轮询补漏腿＋ workflow_dispatch；另接 repository_dispatch 跨仓
-# 转发事件（event_type=cross-repo-event，转发端模板见
-# .github/forwarder-template.yml；私有仓 Actions 分钟耗尽至
-# 2027-01-01 且 ops#443 分钟账下常态停转，转发未成立期间跨仓
-# 新鲜度靠门铃陈旧触发腿，转发重启用后自动退为补漏）。
+# 转发事件（event_type=cross-repo-event；跨仓转发端模板已按
+# by940528-sudo/muse-ops#641 删除、私有仓 Actions 分钟耗尽至
+# 2027-01-01 且 ops#443 分钟账下常态停转，跨仓新鲜度靠门铃
+# 陈旧触发腿）。
 # 影子模式只产出 world 孤儿分支（world.json＋inbox/＋metrics/）供
 # 子单 1E 对比，不执行 derive actions、不落板行、不关单；现行文员
 # 路径照常。代码只跑基线分支版（同 clerk 口径，不跑 PR 头代码）。

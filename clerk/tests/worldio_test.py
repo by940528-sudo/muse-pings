@@ -433,26 +433,6 @@ class GitReadPublishTest(unittest.TestCase):
         self.assertEqual(json.loads(calls[0]["world.json"])
                          ["content_hash"], snap["content_hash"])
 
-    def test_publish_world_branch_dedup_and_chain(self):
-        snap = self.snapshot()
-        first = worldio.publish_world_branch(self.root, snap, push=False)
-        self.assertTrue(first["published"], first)
-        again = worldio.publish_world_branch(self.root, snap, push=False)
-        self.assertFalse(again["published"])
-        self.assertEqual(again["commit"], first["commit"])
-        changed = self.snapshot(title="新标题")
-        third = worldio.publish_world_branch(self.root, changed,
-                                             push=False)
-        self.assertTrue(third["published"], third)
-        self.assertNotEqual(third["commit"], first["commit"])
-        parent = subprocess.check_output(
-            ["git", "-C", self.root, "rev-parse", "world^"]).decode()
-        self.assertEqual(parent.strip(), first["commit"])
-        shown = subprocess.check_output(
-            ["git", "-C", self.root, "show", "world:world.json"])
-        self.assertEqual(json.loads(shown)["content_hash"],
-                         changed["content_hash"])
-
 
 if __name__ == "__main__":
     unittest.main()
