@@ -16,6 +16,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import derive as D  # noqa: E402
-import ghread  # noqa: E402
+import gh  # noqa: E402
 import reconciler as CA  # noqa: E402
 from reconciler import entry as CR  # noqa: E402
 
@@ -814,7 +815,7 @@ class TeamMergeTest(unittest.TestCase):
                          "merged_at": "2026-12-15T15:00:00Z"}
 
         with mock.patch.object(team, "begin", return_value=NOW), \
-                mock.patch.object(ghread, "pr_review_facts",
+                mock.patch.object(gh.entity, "pr_review_facts",
                                   return_value=fact), \
                 mock.patch.object(team.transport, "call_api",
                                   side_effect=fake_api):
@@ -835,7 +836,7 @@ class TeamMergeTest(unittest.TestCase):
 
         with mock.patch.object(team, "_identity_rows",
                                return_value=sentinel), \
-                mock.patch.object(ghread, "pr_review_facts",
+                mock.patch.object(gh.entity, "pr_review_facts",
                                   side_effect=fake_facts):
             team._CLAIM_FRESH_CACHE.clear()
             self.assertIsNone(team._claim_fresh_block(
@@ -847,7 +848,7 @@ class TeamMergeTest(unittest.TestCase):
         with mock.patch.object(team, "begin", return_value=NOW), \
                 mock.patch.object(team, "_identity_rows",
                                   return_value=sentinel), \
-                mock.patch.object(ghread, "pr_review_facts",
+                mock.patch.object(gh.entity, "pr_review_facts",
                                   side_effect=fake_facts):
             self.assertEqual(
                 team.cmd_merge("bai3", "pings#257", dry_run=True), 1)
@@ -862,7 +863,7 @@ class TeamMergeTest(unittest.TestCase):
                                return_value=([], {}, {}, {})), \
                 mock.patch.object(team, "_identity_rows",
                                   return_value=sentinel), \
-                mock.patch.object(ghread, "pr_readiness_facts",
+                mock.patch.object(gh.entity, "pr_readiness_facts",
                                   side_effect=fake_ready):
             self.assertEqual(team.cmd_ready("bai9", "pings#257"), 1)
         self.assertIs(seen["pings#257"], sentinel)
@@ -889,8 +890,8 @@ class TeamMergeTest(unittest.TestCase):
         self.assertIn("处置顺序", out)
         self.assertIn("/verdict approve", out)
 
-    def test_ghread_facts_carry_machine_line(self):
-        # 生产者面：ghread 现查把机读行判读喂进事实，
+    def test_gh_entity_facts_carry_machine_line(self):
+        # 生产者面：gh.entity 现查把机读行判读喂进事实，
         # 缺审查者=False、模板齐=True。
         def api_for(body):
             def api(method, repo, path, body_=None):
@@ -913,11 +914,11 @@ class TeamMergeTest(unittest.TestCase):
                     return 200, [{"filename": "team"}]
                 return 404, {}
             return api
-        fact = ghread.pr_review_facts(
+        fact = gh.pr_review_facts(
             api_for("> 板况：bai7 doing ｜ 板行 4070\n\n正文"),
             "pings#210", [])
         self.assertFalse(fact["machine_line_valid"])
-        fact = ghread.pr_review_facts(
+        fact = gh.pr_review_facts(
             api_for("代次：1｜执行人：bai3｜审查者：bai7｜"
                     "验收人：pool\n\n正文"), "pings#210", [])
         self.assertTrue(fact["machine_line_valid"])
@@ -1018,6 +1019,24 @@ class ArchivedLiveEntryTest(unittest.TestCase):
                 f.write(self.HDR)
                 f.write(f"{rid}\tbai8\tdone\t\t\t2\tops#{num}\t"
                         f"已裁\t{NOW}\tdecide\t{src}\t\t\t\t\t\t\n")
+        # 归档集读 archive 孤儿分支（ops#658 fail-closed）：
+        # 夹具建真 git 仓，board-archive 落 archive 分支。
+        def git(*args):
+            subprocess.run(["git", "-C", tmp] + list(args),
+                           check=True, capture_output=True)
+        git("init", "-q", "-b", "main")
+        git("config", "user.email", "t@t")
+        git("config", "user.name", "t")
+        git("add", "board", "stamps")
+        git("commit", "-qm", "board")
+        git("checkout", "-q", "--orphan", "archive")
+        git("rm", "-q", "-rf", "--ignore-unmatch", "board", "stamps")
+        git("add", "board-archive")
+        git("commit", "-qm", "archive")
+        git("checkout", "-q", "main")
+        git("remote", "add", "origin", tmp)
+        git("fetch", "-q", "origin",
+            "+refs/heads/archive:refs/remotes/origin/archive")
         return tmp
 
     def _events(self, xrepo):

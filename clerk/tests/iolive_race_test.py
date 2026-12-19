@@ -27,6 +27,11 @@ workflow 开局同步的本地快照，blob sha 却在落盘时现取远端 HEAD
      原件不动（fail-closed，不无条件覆盖）
   J. 逐行归档回退同窗：删原件 CAS 撞 409 后重读合并重写副本，
      不拿新 sha 直接删
+  K. 两段落盘副本段成、main 段败：pending 副本清掉，不留活行
+     与归档副本并存
+  L. 终同步段败（board 删除已落地）：报 archived 不报全批失败，
+     failed_detail 出声 archive-copy-sync-failed
+  M. 逐行回退副本写成、删原件败：副本清掉（K 同类）
 
 用法：python3 clerk/tests/iolive_race_test.py [-v]
 """
@@ -265,7 +270,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
 class ArchiveRemote:
     """替身远端（归档同窗）：path -> [text, sha]。batch_write
     按 expect_shas 核对现行 sha，任一不符回 409 零写入（同
-    team_transport.batch_commit 基树核对口径）；put 既有文件无
+    transport.batch_commit 基树核对口径）；put 既有文件无
     sha 回 422、sha 不符回 409，delete sha 不符回 409（同
     GitHub Contents 口径）。"""
 
@@ -336,10 +341,12 @@ class ArchiveRaceTest(unittest.TestCase):
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [3331])
         self.assertEqual(res["failed"], [])
-        self.assertEqual(len(ft.batch_calls), 2)  # 409 后只重试一次
-        self.assertEqual(ft.batch_calls[0][1],
-                         {"board/3331.tsv": "sha-snap"})
+        # 两段落盘（ops#658）：副本段＋main 删除段 409 重试＋
+        # 副本终同步，共 4 次 batch；expect 核对只在 main 段。
+        self.assertEqual(len(ft.batch_calls), 4)
         self.assertEqual(ft.batch_calls[1][1],
+                         {"board/3331.tsv": "sha-snap"})
+        self.assertEqual(ft.batch_calls[2][1],
                          {"board/3331.tsv": "sha-rounds"})
         self.assertNotIn("board/3331.tsv", ft.files)
         meta = teamlib.parse_meta(ft.archived()["meta"])
@@ -392,6 +399,90 @@ class ArchiveRaceTest(unittest.TestCase):
         self.assertNotIn("board/3331.tsv", ft.files)
         meta = teamlib.parse_meta(ft.archived()["meta"])
         self.assertEqual(meta["rounds"], "1")
+
+    def test_k_batch_board_stage_failure_cleans_copies(self):
+        # 副本段落 archive 分支成功、main 删除段 500：原件仍活，
+        # 先写副本必须清掉，否则 archived_ids 含活行 id。
+        snap = done_row()
+
+        class BoardFailRemote(ArchiveRemote):
+            def batch_write(self, repo, branch, entries, message,
+                            expect_shas=None):
+                if branch == "main":
+                    self.batch_calls.append(
+                        (entries, dict(expect_shas or {})))
+                    return 500, {}
+                return super().batch_write(
+                    repo, branch, entries, message,
+                    expect_shas=expect_shas)
+
+        ft = BoardFailRemote(
+            {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
+        res = iolive.ActionApplier(store.Store(ft)).apply(
+            [archive_action()], [snap],
+            {"board/3331.tsv": "sha-snap"}, NOW)
+        self.assertEqual(res["archived"], [])
+        self.assertEqual(res["failed"], [3331])
+        self.assertIn("board/3331.tsv", ft.files)
+        self.assertNotIn("board-archive/3331.tsv", ft.files)
+
+    def test_l_batch_final_sync_failure_not_full_failure(self):
+        # board 删除已落地、副本终同步 500：行已归档，不得报
+        # 全批失败误导重试；failed_detail 出声同步失败。
+        snap = done_row()
+
+        class SyncFailRemote(ArchiveRemote):
+            def __init__(self, files):
+                super().__init__(files)
+                self.archive_calls = 0
+
+            def batch_write(self, repo, branch, entries, message,
+                            expect_shas=None):
+                if branch == "archive":
+                    self.archive_calls += 1
+                    if self.archive_calls == 2:
+                        self.batch_calls.append(
+                            (entries, dict(expect_shas or {})))
+                        return 500, {}
+                return super().batch_write(
+                    repo, branch, entries, message,
+                    expect_shas=expect_shas)
+
+        ft = SyncFailRemote(
+            {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
+        res = iolive.ActionApplier(store.Store(ft)).apply(
+            [archive_action()], [snap],
+            {"board/3331.tsv": "sha-snap"}, NOW)
+        self.assertEqual(res["archived"], [3331])
+        self.assertEqual(res["failed"], [])
+        self.assertIn((3331, "archive-copy-sync-failed"),
+                      res["failed_detail"])
+        self.assertNotIn("board/3331.tsv", ft.files)
+        self.assertIn("board-archive/3331.tsv", ft.files)
+
+    def test_m_single_delete_failure_cleans_copy(self):
+        # 逐行回退：副本写成、删原件 500，副本清掉原件保留。
+        snap = done_row()
+
+        class DeleteFailRemote(ArchiveRemote):
+            batch_write = None
+
+            def delete_contents(self, repo, path, message, sha=None,
+                                branch=None):
+                if path.startswith("board/"):
+                    return 500, {}
+                return super().delete_contents(
+                    repo, path, message, sha=sha, branch=branch)
+
+        ft = DeleteFailRemote(
+            {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
+        res = iolive.ActionApplier(store.Store(ft)).apply(
+            [archive_action()], [snap],
+            {"board/3331.tsv": "sha-snap"}, NOW)
+        self.assertEqual(res["archived"], [])
+        self.assertEqual(res["failed"], [3331])
+        self.assertIn("board/3331.tsv", ft.files)
+        self.assertNotIn("board-archive/3331.tsv", ft.files)
 
 
 if __name__ == "__main__":

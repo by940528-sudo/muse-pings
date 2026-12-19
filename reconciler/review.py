@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
 import inbox  # noqa: E402
 import bookkeep  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
 from facts import parse_machine_line  # noqa: E402
 from rules.predicates import (  # noqa: E402 判据单点
@@ -36,7 +36,7 @@ def rounds_actions(ev, row, used, event, signer, parties=None):
     # 的「单：<仓>#N」跨仓写法或「单：#N」同仓写法；正文深处提及、
     # 「清单：…」子串、示例引用一律不认，防账被劫持到无关单据。
     target_repo, target_no = ev["repo"], ev["number"]
-    # 解析单点 teamlib（ops#574 板行 4175）：与 derive/ghsource 同判，
+    # 解析单点 teamlib（ops#574 板行 4175）：与 derive/gh.source 同判，
     # 仓短名写法（单：ops#N）一并认，落点仓取仓全名段。
     decl = teamlib.parse_head_single_declaration(body)
     if decl:
@@ -209,7 +209,7 @@ def reconcile_decide_default(ev, rows, now, stamps=None):
     if not data or data.get("error"):
         return []
     comments_map = data.get("issue_comments") or {}
-    issues = [dict(it, repo=f"{xrepos.OWNER}/muse-ops", state="open")
+    issues = [dict(it, repo=f"{gh.OWNER}/muse-ops", state="open")
               for it in data.get("open_issues") or []]
     contracts = inbox.parse_contracts(issues)
     live, done = _derive._decide_coverage(rows)
@@ -224,7 +224,7 @@ def reconcile_decide_default(ev, rows, now, stamps=None):
         if due is None or now < due:
             continue
         n = contract.get("number")
-        ref = f"{xrepos.OWNER}/muse-ops#{n}"
+        ref = f"{gh.OWNER}/muse-ops#{n}"
         nref = teamlib.normalize_ref(ref)
         if nref in live or nref in done:
             continue

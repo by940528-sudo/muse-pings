@@ -18,7 +18,7 @@ scheduled_for 间隔与失败轮计数，行文案不预设成因。72h 头条 1
   cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回。
   落行按成员＋缺戳段身份去重（by940528-sudo/muse-ops#560
   板行 4061 裁定）：新行 meta 写全本行 hits epoch 列表，
-  done 即该组 hits 已核销；落行前扫 board＋board-archive
+  done 即该组 hits 已核销；落行前扫 board＋archive 分支归档
   同人 done 行汇总已核销 hits，未核销 hits ≥3 才落新行且
   只报未核销段；存量无 hits 列表的 done 行以 wholeskip_last
   为锚、锚前 hits 视为已核销。已有未 done 行不重落。
@@ -258,7 +258,7 @@ def _verified_state(done_rows):
     return verified, anchor, prev_id
 
 
-def _recent_archive_rows(archive_dir, cutoff):
+def _recent_archive_rows(archive_rows, cutoff):
     """归档行有界扫描：按 id 降序读，读到 updated≤cutoff
     的行即停（该行本身仍返回供调用方按 wholeskip_last
     过滤）。行号按创建序单调（next_row_id 取活板＋归档
@@ -267,29 +267,20 @@ def _recent_archive_rows(archive_dir, cutoff):
     updated≤cutoff，与当前检出窗内的 hits 不可能同段，
     不必再读。cutoff 已含时钟差余量。"""
     out = []
-    if not archive_dir or not os.path.isdir(archive_dir):
-        return out
-    ids = sorted(teamlib.archived_ids_in_dir(archive_dir),
-                 reverse=True)
-    for rid in ids:
-        path = os.path.join(archive_dir, f"{rid}.tsv")
-        try:
-            with open(path, encoding="utf-8") as f:
-                parsed = teamlib.parse_board(f.read())
-        except OSError:
-            continue
-        out.extend(parsed)
-        if parsed and int(parsed[0].get("updated") or 0) <= cutoff:
+    for r in sorted(archive_rows or (),
+                    key=lambda x: -(x.get("id") or 0)):
+        out.append(r)
+        if int(r.get("updated") or 0) <= cutoff:
             break
     return out
 
 
-def apply_rows(board_dir, archive_dir, detections, now,
+def apply_rows(board_dir, archive_rows, detections, now,
                threshold=THRESHOLD):
     """检出 -> 逐人落行（按缺戳段身份去重）。返回动作 list。
 
     同人已有未 done 的 patrol-wholeskip 行不重落（exists）；
-    否则扫 board＋board-archive 同人 done 行汇总已核销
+    否则扫 board＋archive 分支同人 done 行汇总已核销
     hits（归档扫描按检出窗＋余量有界），当前 hits 扣掉
     已核销段（存量锚以前同扣）后未核销 ≥threshold 才落
     kind=check 行 owner=本人，标题/meta 只报未核销段并带
@@ -297,9 +288,9 @@ def apply_rows(board_dir, archive_dir, detections, now,
     核销行号），不落行。id 已被占不覆盖（id_taken，
     下一轮巡查重判）。"""
     rows = teamlib.load_board_dir(board_dir)
-    arch = teamlib.archived_ids_in_dir(archive_dir)
+    arch = {r["id"] for r in archive_rows or ()}
     cutoff = now - WINDOW_SEC - ARCHIVE_SCAN_MARGIN_SEC
-    arch_rows = (_recent_archive_rows(archive_dir, cutoff)
+    arch_rows = (_recent_archive_rows(archive_rows, cutoff)
                  if detections else [])
     actions = []
     for member in sorted(detections):

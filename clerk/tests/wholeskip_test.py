@@ -143,7 +143,7 @@ class ApplyRowsTest(unittest.TestCase):
         return teamlib.load_board_dir(self.board)
 
     def test_add_per_person_then_exists(self):
-        acts = wholeskip.apply_rows(self.board, self.arch,
+        acts = wholeskip.apply_rows(self.board, teamlib.load_board_dir(self.arch),
                                     self.det, NOW)
         self.assertEqual([a["action"] for a in acts],
                          ["added", "added"])
@@ -172,7 +172,7 @@ class ApplyRowsTest(unittest.TestCase):
             self.assertNotIn("戳档位", r["next"])
         self.assertNotEqual(rows["bai0"]["id"], rows["bai7"]["id"])
         # 未 done 不重落
-        acts2 = wholeskip.apply_rows(self.board, self.arch,
+        acts2 = wholeskip.apply_rows(self.board, teamlib.load_board_dir(self.arch),
                                      self.det, NOW + 1800)
         self.assertEqual([a["action"] for a in acts2],
                          ["exists", "exists"])
@@ -180,7 +180,7 @@ class ApplyRowsTest(unittest.TestCase):
 
     def archive_done(self, member="bai7"):
         """落行后 done 并移入 archive（生产归档形态）。"""
-        wholeskip.apply_rows(self.board, self.arch, self.det, NOW)
+        wholeskip.apply_rows(self.board, teamlib.load_board_dir(self.arch), self.det, NOW)
         row = [r for r in self.rows()
                if r["owner"] == member][0]
         row["state"] = "done"
@@ -196,7 +196,7 @@ class ApplyRowsTest(unittest.TestCase):
         det = {"bai7": self.det["bai7"]}
         for i in range(3):
             acts = wholeskip.apply_rows(
-                self.board, self.arch, det, NOW + 7200 + i * 900)
+                self.board, teamlib.load_board_dir(self.arch), det, NOW + 7200 + i * 900)
             self.assertEqual([a["action"] for a in acts],
                              ["suppressed"])
             self.assertEqual(acts[0]["unverified"], 0)
@@ -206,12 +206,12 @@ class ApplyRowsTest(unittest.TestCase):
             [r for r in self.rows() if r["owner"] == "bai7"], [])
 
     def test_done_in_board_same_hits_suppressed(self):
-        wholeskip.apply_rows(self.board, self.arch, self.det, NOW)
+        wholeskip.apply_rows(self.board, teamlib.load_board_dir(self.arch), self.det, NOW)
         for r in self.rows():
             r["state"] = "done"
             r["updated"] = NOW + 3600
             write_row(self.board, r)
-        acts = wholeskip.apply_rows(self.board, self.arch,
+        acts = wholeskip.apply_rows(self.board, teamlib.load_board_dir(self.arch),
                                     self.det, NOW + 7200)
         self.assertEqual([a["action"] for a in acts],
                          ["suppressed", "suppressed"])
@@ -222,7 +222,7 @@ class ApplyRowsTest(unittest.TestCase):
         old = [h["epoch"] for h in self.det["bai7"]]
         fresh = [old[-1] + 3600 * (i + 1) for i in range(3)]
         det = {"bai7": [hit(e) for e in old + fresh]}
-        acts = wholeskip.apply_rows(self.board, self.arch, det,
+        acts = wholeskip.apply_rows(self.board, teamlib.load_board_dir(self.arch), det,
                                     NOW + 4 * 3600)
         self.assertEqual([a["action"] for a in acts], ["added"])
         self.assertEqual(acts[0]["count"], 3)
@@ -243,7 +243,7 @@ class ApplyRowsTest(unittest.TestCase):
         old = [h["epoch"] for h in self.det["bai7"]]
         det = {"bai7": [hit(e) for e in
                         old + [old[-1] + 3600, old[-1] + 7200]]}
-        acts = wholeskip.apply_rows(self.board, self.arch, det,
+        acts = wholeskip.apply_rows(self.board, teamlib.load_board_dir(self.arch), det,
                                     NOW + 3 * 3600)
         self.assertEqual([a["action"] for a in acts],
                          ["suppressed"])
@@ -257,7 +257,7 @@ class ApplyRowsTest(unittest.TestCase):
         row = self.archive_done()
         fresh = [NOW + 3600 * (i + 1) for i in range(3)]
         acts = wholeskip.apply_rows(
-            self.board, self.arch,
+            self.board, teamlib.load_board_dir(self.arch),
             {"bai7": [hit(e) for e in fresh]}, NOW + 4 * 3600)
         self.assertEqual([a["action"] for a in acts], ["added"])
         self.assertEqual(acts[0]["last_verified_row_id"],
@@ -273,7 +273,7 @@ class ApplyRowsTest(unittest.TestCase):
         det = {"bai9": [hit(e) for e in epochs]}
         for i in range(6):
             acts = wholeskip.apply_rows(
-                self.board, self.arch, det,
+                self.board, teamlib.load_board_dir(self.arch), det,
                 last + 3600 * (i + 1))
             self.assertEqual([a["action"] for a in acts],
                              ["suppressed"])
@@ -283,7 +283,7 @@ class ApplyRowsTest(unittest.TestCase):
         # 锚后真新段达阈值才落，且只报新段
         fresh = [last + 3600 * (i + 1) for i in range(3)]
         acts = wholeskip.apply_rows(
-            self.board, self.arch,
+            self.board, teamlib.load_board_dir(self.arch),
             {"bai9": [hit(e) for e in epochs + fresh]},
             last + 4 * 3600)
         self.assertEqual([a["action"] for a in acts], ["added"])
@@ -297,7 +297,7 @@ class ApplyRowsTest(unittest.TestCase):
         write_row(self.arch, done_row(900, "bai7", epochs,
                                       NOW + 3600, cancelled=True))
         acts = wholeskip.apply_rows(
-            self.board, self.arch, {"bai7": self.det["bai7"]},
+            self.board, teamlib.load_board_dir(self.arch), {"bai7": self.det["bai7"]},
             NOW + 7200)
         self.assertEqual([a["action"] for a in acts], ["added"])
 
@@ -308,7 +308,7 @@ class ApplyRowsTest(unittest.TestCase):
             row = done_row(rid, "bai7", [NOW - 3600], updated)
             row["src"] = "other"
             write_row(self.arch, row)
-        got = wholeskip._recent_archive_rows(self.arch, cutoff)
+        got = wholeskip._recent_archive_rows(teamlib.load_board_dir(self.arch), cutoff)
         # 读到 updated≤cutoff 的 49 即停，48 不再读
         self.assertEqual([r["id"] for r in got], [50, 49])
 

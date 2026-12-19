@@ -11,10 +11,10 @@
 - 跟进三件（pings#210 一审）：全 error 不推进时钟、混合回退
   base_ref 合并后补取、事件轮全量写独立时钟文件；
 - REST 路径 check-runs 403 后同仓其余 PR 不再试；
-- xrepos 探针仅 401/403 抑制同仓其余 PR，404/5xx 等单 PR/
+- gh.xrepo 探针仅 401/403 抑制同仓其余 PR，404/5xx 等单 PR/
   瞬时错误不抑制、第二张仍实际尝试（bai3 一审打回项）；
 - worldio check-runs 每仓探一次（403 后其余记同一错误）；
-- team_transport GraphQL 计数单列，不进 REST 分桶、不覆盖
+- gh.transport GraphQL 计数单列，不进 REST 分桶、不覆盖
   REST used/remaining。
 用法：python3 clerk/tests/rest_pressure_test.py [-v]"""
 import http.client
@@ -29,9 +29,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 
-import team_transport as transport  # noqa: E402
+from gh import transport  # noqa: E402
 import worldio  # noqa: E402
-import xrepos  # noqa: E402
+import gh  # noqa: E402
 
 NOW = 1797218400  # 2026-12-14 12:20 JST
 
@@ -150,7 +150,7 @@ class FakeRest:
 class GraphQLSnapshotTest(unittest.TestCase):
     def test_graphql_snapshot_rest_only_pulls_and_probe(self):
         rest, gql = FakeRest(), FakeGraphQL()
-        src = xrepos.XRepoSource(api=rest, graphql=gql)
+        src = gh.XRepoSource(api=rest, graphql=gql)
         snap = src.build_snapshot(repos=("muse-ops",), now=NOW)
         self.assertEqual(src.last_fallback, "")
         e = snap["muse-ops"]
@@ -191,7 +191,7 @@ class GraphQLSnapshotTest(unittest.TestCase):
                                    (404, 2), (500, 2)):
             with self.subTest(status=status):
                 rest = FakeRest(check_status=status)
-                src = xrepos.XRepoSource(api=rest,
+                src = gh.XRepoSource(api=rest,
                                          graphql=FakeGraphQL())
                 snap = src.build_snapshot(repos=("muse-ops",),
                                           now=NOW)
@@ -208,7 +208,7 @@ class GraphQLSnapshotTest(unittest.TestCase):
 
     def test_graphql_failure_falls_back_to_rest(self):
         rest, gql = FakeRest(), FakeGraphQL(fail=True)
-        src = xrepos.XRepoSource(api=rest, graphql=gql)
+        src = gh.XRepoSource(api=rest, graphql=gql)
         snap = src.build_snapshot(repos=("muse-ops",), now=NOW)
         self.assertIn("403", src.last_fallback)
         # REST 全量路径照常产出，不卡单
@@ -256,7 +256,7 @@ class WorldProbeTest(unittest.TestCase):
                 return 404, {}
             return 404, {}
 
-        out = worldio.fetch_facts(
+        out = gh.fetch_facts(
             api, repos=["by940528-sudo/muse-ops"], now=NOW)
         check_calls = [p for _, p in calls if "check-runs" in p]
         self.assertEqual(len(check_calls), 1)  # 三张 PR 只探一次
@@ -294,7 +294,7 @@ class PerRepoFallbackTest(unittest.TestCase):
                 return 403, {"message": "no graphql"}
             return inner(query, variables)
 
-        src = xrepos.XRepoSource(api=rest, graphql=gql)
+        src = gh.XRepoSource(api=rest, graphql=gql)
         snap = src.build_snapshot(repos=("muse-ops", "muse-trpg"),
                                   now=NOW)
         self.assertIn("muse-trpg", src.last_fallback)
@@ -468,7 +468,7 @@ class MixedFallbackBaseRefTest(unittest.TestCase):
                 return 403, {"message": "no graphql"}
             return inner(query, variables)
 
-        src = xrepos.XRepoSource(api=rest, graphql=gql)
+        src = gh.XRepoSource(api=rest, graphql=gql)
         snap = src.build_snapshot(repos=("muse-ops", "muse-trpg"),
                                   now=NOW)
         merged = snap["muse-trpg"]["merged_prs"]

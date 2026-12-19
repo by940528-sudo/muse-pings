@@ -4,9 +4,9 @@
 只有 Actions 读 GitHub 并把派生事实发布到 world 分支
 （world.json facts: issues/prs/branches，含 verdicts/rework_done/
 changed_files/checks/head_pusher）；成员机只 git fetch world 后
-本地读。本模块把 world facts 适配成与 team_transport.call_api
+本地读。本模块把 world facts 适配成与 gh.transport.call_api
 同签名的只读 api（(method, repo_full, path) -> (status, data)），
-ghread/xrepos 等查询面判据层不改口径、只换注入源。
+gh.entity/gh.xrepo 等查询面判据层不改口径、只换注入源。
 
 fail-closed 口径：world.json 缺失/坏档/过期（超
 facts.WORLD_FRESH_SEC）时 api 一律抛 LocalFactsError，
@@ -14,7 +14,7 @@ facts.WORLD_FRESH_SEC）时 api 一律抛 LocalFactsError，
 REST。非 GET 一律拒绝：成员写行走 store 单点，不经本层。
 列表端点分页同 GitHub 语义（page 缺省 1、per_page 缺省 30
 上限 100，统一 _paginate 切片）：消费方按 len<per_page 退出
-的分页循环（team _open_pr_facts、ghread 评论/文件/check-runs）
+的分页循环（team _open_pr_facts、gh.entity 评论/文件/check-runs）
 靠此收敛，忽略分页会每页返全集致循环不退出（板行 4774）。
 根目录解析与 team 本体 CLONE 同口径（ops#682）：显式 root
 优先，其次 TEAM_CLONE、execsnap 注入的 TEAM_EXEC_ORIGIN
@@ -69,6 +69,14 @@ def load_world(root=None, now=None, fetch=True,
         _git(root, facts.fetch_args(WORLD_BRANCH))
     rc, out = _git(root, ["show", f"origin/{WORLD_BRANCH}:world.json"])
     if rc != 0 or not out:
+        # 错误三分（板行 4980）：根目录非仓（快照目录误当克隆，
+        # TEAM_CLONE/TEAM_EXEC_ORIGIN 未指向克隆）与仓内
+        # origin/world 缺失处置不同，不再混报同一句。
+        if _git(root, ["rev-parse", "--git-dir"])[0] != 0:
+            raise LocalFactsError(
+                f"world.json 本地读不到（根目录非 git 仓：{root}，"
+                "TEAM_CLONE/TEAM_EXEC_ORIGIN 未指向克隆），"
+                "成员侧零 REST 读不回退")
         raise LocalFactsError(
             "world.json 本地读不到（origin/world 未 fetch 或缺失），"
             "成员侧零 REST 读不回退，稍后重试")

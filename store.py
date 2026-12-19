@@ -11,7 +11,7 @@ expect sha 落写，撞冲突（409，或新建撞已有文件的 422）整轮
 
 三种后端（单次尝试、无重试，重试归 Store）：
 - RestBackend：成员机 REST（Contents/Git Data API，经
-  team_transport 打点单点）；
+  gh.transport 打点单点）；
 - GitBackend：Actions 本地 git 管道（fetch 分支头→临时 index
   建 tree→commit-tree→push 非强推，push 撞并发回 409）；
 - FakeBackend：测试/影子（内存，或 root 落盘影子文件；CAS
@@ -43,7 +43,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import team_transport  # noqa: E402 REST 打点单点（传输层）
+from gh import transport  # noqa: E402
 
 REPO = "by940528-sudo/muse-pings"
 CONFLICT_STATUS = 409
@@ -65,7 +65,7 @@ SINGLE_WRITERS = (
      "paths": ("board/",),
      "writer": "认领人本人＋reconciler",
      "modules": ("team", "reconciler/apply.py", "patrol.py")},
-    {"category": "archive", "branch": "main",
+    {"category": "archive", "branch": "archive",
      "paths": ("board-archive/",),
      "writer": "reconciler",
      "modules": ("reconciler/apply.py",)},
@@ -369,15 +369,15 @@ class RestBackend:
 
     def put_contents(self, repo, path, content, message, sha=None,
                      branch=None):
-        return team_transport.put_contents(repo, path, content, message,
+        return transport.put_contents(repo, path, content, message,
                                            sha, branch=branch)
 
     def delete_contents(self, repo, path, message, sha=None, branch=None):
-        return team_transport.delete_contents(repo, path, message, sha,
+        return transport.delete_contents(repo, path, message, sha,
                                               branch=branch)
 
     def get_contents(self, repo, path, branch=None):
-        st, data = team_transport.call("GET", repo, path, ref=branch)
+        st, data = transport.call("GET", repo, path, ref=branch)
         if st != 200 or not isinstance(data, dict):
             return st, None, None
         try:
@@ -399,20 +399,20 @@ class RestBackend:
             {"path": path, "mode": "100644", "type": "blob",
              "content": content}
             for path, content in entries]
-        status, data = team_transport.call_api(
+        status, data = transport.call_api(
             "GET", repo, f"git/ref/heads/{branch}")
         head = ((data or {}).get("object") or {}).get("sha") \
             if isinstance(data, dict) else None
         if status != 200 or not head:
             return status, data
-        status, data = team_transport.call_api(
+        status, data = transport.call_api(
             "GET", repo, f"git/commits/{head}")
         base_tree = ((data or {}).get("tree") or {}).get("sha") \
             if isinstance(data, dict) else None
         if status != 200 or not base_tree:
             return status, data
         if expect_shas:
-            status, data = team_transport.call_api(
+            status, data = transport.call_api(
                 "GET", repo, f"git/trees/{base_tree}?recursive=1")
             if status != 200 or not isinstance(data, dict):
                 return status, data
@@ -425,21 +425,21 @@ class RestBackend:
             if mismatched:
                 return CONFLICT_STATUS, {
                     "expect_shas_mismatch": mismatched}
-        status, data = team_transport.call_api(
+        status, data = transport.call_api(
             "POST", repo, "git/trees",
             {"base_tree": base_tree, "tree": tree_entries})
         tree_sha = (data or {}).get("sha") if isinstance(data, dict) \
             else None
         if status not in (200, 201) or not tree_sha:
             return status, data
-        status, data = team_transport.call_api(
+        status, data = transport.call_api(
             "POST", repo, "git/commits",
             {"message": message, "tree": tree_sha, "parents": [head]})
         commit_sha = (data or {}).get("sha") if isinstance(data, dict) \
             else None
         if status not in (200, 201) or not commit_sha:
             return status, data
-        return team_transport.call_api(
+        return transport.call_api(
             "PATCH", repo, f"git/refs/heads/{branch}",
             {"sha": commit_sha, "force": False})
 
@@ -448,7 +448,7 @@ class RestBackend:
         if os.environ.get("CLERK_GH_TOKEN"):
             os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
         try:
-            return team_transport.call_api(method, repo, path, body)
+            return transport.call_api(method, repo, path, body)
         finally:
             if os.environ.get("CLERK_GH_TOKEN"):
                 if old is None:

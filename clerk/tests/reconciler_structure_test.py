@@ -135,6 +135,37 @@ class ReconcilerStructureTest(unittest.TestCase):
         self.assertEqual(res["skipped_dup"], ["auto-653"])
         self.assertEqual(backend.files, {})
 
+    def test_gh_source_branch_imports_team_transport(self):
+        # gh 来源分支的闭包引用 team_transport：该分支内必须
+        # 先 import，否则运行时 NameError（live 分支的 import
+        # 在另一条件分支、救不了 gh 路径；行为测试未覆盖此
+        # 路径，静态钉住导入面。原 clerk_split_test 例随旧
+        # clerk_routing 迁 reconciler/entry.py，ops#658 解冲突）。
+        with open(os.path.join(ROOT, "reconciler/entry.py"),
+                  encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        gh_blocks = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.If)
+            and isinstance(node.test, ast.Compare)
+            and any(isinstance(c, ast.Constant) and c.value == "gh"
+                    for c in node.test.comparators)]
+        self.assertTrue(gh_blocks, "找不到 --source gh 分支")
+        for block in gh_blocks:
+            used = {n.id for n in ast.walk(block)
+                    if isinstance(n, ast.Name)
+                    and isinstance(n.ctx, ast.Load)}
+            if "team_transport" not in used:
+                continue
+            imported = {
+                a.name.split(".")[0]
+                for stmt in block.body
+                if isinstance(stmt, ast.Import)
+                for a in stmt.names}
+            self.assertIn(
+                "team_transport", imported,
+                "gh 分支引用 team_transport 但分支内未 import")
+
 
 if __name__ == "__main__":
     unittest.main()

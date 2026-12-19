@@ -11,6 +11,7 @@
 import os
 from datetime import datetime
 
+import archiveio
 import facts
 
 
@@ -55,7 +56,7 @@ def snapshot():
     rows = state["rows"]
     stamp_epochs = state["stamps"]
     stamp_meta = state["stamp_meta"]
-    arch = facts.load_board_dir(os.path.join(clone, "board-archive"))
+    arch = archiveio.load_archive_rows(clone)
     for r in arch:
         r["archived"] = True
     archived_ids = set(state["archived_ids"]) | {r["id"] for r in arch}

@@ -4,7 +4,7 @@
 为什么存在：链长、负载分解、卡住判据这类口径，过去每次巡查都靠人
 手拼板数据，拼两次可能得两个结论。本模块把全部口径收敛到一处：
 输入只有 teamlib 的 Row dict、戳与时刻，输出只有结构化 dict；
-读板、读 GitHub、格式化全在别的模块（boardsnap / ghread /
+读板、读 GitHub、格式化全在别的模块（boardsnap / gh.entity /
 teamquery），本模块不碰任何 I/O，夹具可全量断言。
 
 口径正本＝muse-ops spec/参考层/team查询面设计.md 第五节：
@@ -320,7 +320,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                    dispatch_cap=DISPATCH_CAP_SEC,
                    blocker_idle_sec=BLOCKER_IDLE_SEC):
     """板侧卡住扫描。stamp_epochs 为 {代号: 戳 epoch}。每条 finding： {category, row_id, owner, waiting_on,
-    since, action}（EXP-0007 四件套）。GitHub 侧类别不在本函数，由同层 stuck_findings 拼 ghread 结果补入（ops#613
+    since, action}（EXP-0007 四件套）。GitHub 侧类别不在本函数，由同层 stuck_findings 拼 gh.entity 结果补入（ops#613
     R5）。"""
     by_id = index["by_id"]
     out = []

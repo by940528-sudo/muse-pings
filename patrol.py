@@ -70,7 +70,7 @@ import time
 
 import inbox as inbox_mod  # world 分支文件读（判据层）
 import store  # world 发布单点（ops#647）
-import team_transport
+from gh import transport
 import teamlib
 import wholeskip
 
@@ -183,12 +183,13 @@ def findings_hash(payload, whole_skip=None):
         "patrol-stuck", findings_inputs(payload, whole_skip))[0]
 
 
-def _latest_verified_done(rows, archive_dir, srcs):
-    """src 集 -> 最近一张已核销 done 行（活板＋归档有界倒扫）。
+def _latest_verified_done(rows, archive_rows, srcs):
+    """src 集 -> 最近一张已核销 done 行（活板＋归档倒扫）。
 
     核销＝人工 done：自动收尾（meta patrol_closed）与 cancel
     作废不算核销（同 wholeskip 口径），同指纹再现照常落行。
-    归档按 id 倒序扫、集齐即停，上限 5000 文件防无界读。"""
+    归档行由调用方自 archive 分支载入（ops#658），按 id
+    倒序扫、集齐即停。"""
     want = set(srcs or ())
     out = {}
     if not want:
@@ -206,20 +207,12 @@ def _latest_verified_done(rows, archive_dir, srcs):
 
     for r in sorted(rows or (), key=lambda x: -(x.get("id") or 0)):
         consider(r)
-    if len(out) < len(want) and archive_dir and os.path.isdir(
-            archive_dir):
-        for rid in sorted(teamlib.archived_ids_in_dir(archive_dir),
-                          reverse=True)[:5000]:
+    if len(out) < len(want):
+        for r in sorted(archive_rows or (),
+                        key=lambda x: -(x.get("id") or 0)):
             if len(out) >= len(want):
                 break
-            try:
-                with open(os.path.join(archive_dir, f"{rid}.tsv"),
-                          encoding="utf-8") as f:
-                    parsed = teamlib.parse_board(f.read())
-            except OSError:
-                continue
-            for r in parsed:
-                consider(r)
+            consider(r)
     return out
 
 
@@ -373,7 +366,7 @@ def write_out_dir(out_dir, files):
     return changed
 
 
-def apply_board(board_dir, archive_dir, wake, h, now, inputs=None):
+def apply_board(board_dir, archive_rows, wake, h, now, inputs=None):
     """落行/收尾巡查行（幂等）。返回动作说明 dict。
     非空且无未 done 巡查行 -> 新落 kind=check 异常行 owner=pool
     （去值日口径，不唤醒特定人）；空且有 ready 巡查行 ->
@@ -388,8 +381,8 @@ def apply_board(board_dir, archive_dir, wake, h, now, inputs=None):
             return {"action": "exists",
                     "row_id": open_rows[0]["id"],
                     "owner": open_rows[0]["owner"]}
-        arch = teamlib.archived_ids_in_dir(archive_dir)
-        prev = _latest_verified_done(rows, archive_dir, {SRC}).get(SRC)
+        arch = {r["id"] for r in archive_rows or ()}
+        prev = _latest_verified_done(rows, archive_rows, {SRC}).get(SRC)
         prev_meta = teamlib.parse_meta(
             (prev or {}).get("meta") or "")
         prev_fp = prev_meta.get("patrol_fp") or \
@@ -649,7 +642,7 @@ def _finding_row_specs():
     }
 
 
-def apply_finding_rows(board_dir, archive_dir, payload, now,
+def apply_finding_rows(board_dir, archive_rows, payload, now,
                        category):
     """一类 finding 按对象/行落 pool 检查行（幂等，ops#499/
     ops#537 同机制）。返回动作 dict 列表 [{action:
@@ -665,7 +658,7 @@ def apply_finding_rows(board_dir, archive_dir, payload, now,
                 if f.get("category") == category
                 and spec["key"](f)]
     rows = teamlib.load_board_dir(board_dir)
-    arch = teamlib.archived_ids_in_dir(archive_dir)
+    arch = {r["id"] for r in archive_rows or ()}
     live_checks = {}
     for r in rows:
         src = r.get("src") or ""
@@ -675,7 +668,7 @@ def apply_finding_rows(board_dir, archive_dir, payload, now,
     # 变了落新行并回明变化项。指纹输入定版：类别＋对象键＋
     # ref＋关联行号集＋entity_updated_at（detected_at 不入集）。
     verified = _latest_verified_done(
-        rows, archive_dir,
+        rows, archive_rows,
         {prefix + spec["key"](f) for f in findings})
     actions = []
     seen_keys = set()
@@ -763,16 +756,16 @@ def apply_finding_rows(board_dir, archive_dir, payload, now,
     return actions
 
 
-def apply_stale_entity_rows(board_dir, archive_dir, payload, now):
+def apply_stale_entity_rows(board_dir, archive_rows, payload, now):
     """stale_entity 按对象落 pool 检查行（ops#499，机制见
     apply_finding_rows）。"""
-    return apply_finding_rows(board_dir, archive_dir, payload, now,
+    return apply_finding_rows(board_dir, archive_rows, payload, now,
                               "stale_entity")
 
 
-def apply_closed_issue_rows(board_dir, archive_dir, payload, now):
+def apply_closed_issue_rows(board_dir, archive_rows, payload, now):
     """closed_issue_open_rows 按单落 pool 收尾行（ops#537）。"""
-    return apply_finding_rows(board_dir, archive_dir, payload, now,
+    return apply_finding_rows(board_dir, archive_rows, payload, now,
                               "closed_issue_open_rows")
 
 
@@ -804,9 +797,9 @@ def cleanup_zombie_issue_rows(board_dir, now):
     return actions
 
 
-def apply_stale_row_rows(board_dir, archive_dir, payload, now):
+def apply_stale_row_rows(board_dir, archive_rows, payload, now):
     """stale_unblocked 按行落 pool 检查行（ops#537）。"""
-    return apply_finding_rows(board_dir, archive_dir, payload, now,
+    return apply_finding_rows(board_dir, archive_rows, payload, now,
                               "stale_unblocked")
 
 
@@ -837,7 +830,7 @@ def rate_limit_core(env=None):
     """读 CLERK_GH_TOKEN 的 /rate_limit core 段，返回
     {used, remaining, reset} 或 None（令牌缺失/读失败）。
     /rate_limit 本身不计 core 额度；令牌不打印不落文件。
-    REST 走传输层单点 team_transport.call_root（ops#609 R1，
+    REST 走传输层单点 transport.call_root（ops#609 R1，
     原自拼 urllib 直调删除），凭据明示 bearer、账本 auth_label
     明示 clerk-pat——调用入同一账本，增量与实际一致。
     耗时明示（首审建议）：call_root 为 GET 读重试形态，网络层
@@ -849,7 +842,7 @@ def rate_limit_core(env=None):
     if not token:
         return None
     try:
-        status, data = team_transport.call_root(
+        status, data = transport.call_root(
             "GET", "rate_limit", timeout=30,
             auth=f"bearer:{token}", auth_label="clerk-pat")
         if status != 200 or not isinstance(data, dict):
@@ -944,15 +937,17 @@ def main(argv=None):
     ws_actions = []
     row_actions = {cat: [] for cat in ROW_CATEGORIES}
     if args.emit_row:
+        archive_rows = teamlib.load_archive_rows(
+            args.root, fetch=True)
         act = apply_board(os.path.join(args.root, "board"),
-                          os.path.join(args.root, "board-archive"),
+                          archive_rows,
                           aggregate_wake(payload), inbox["hash"], now,
                           inputs=findings_inputs(payload, ws_summary))
         print(f"巡查行动作：{act}")
         for cat in ROW_CATEGORIES:
             row_actions[cat] = apply_finding_rows(
                 os.path.join(args.root, "board"),
-                os.path.join(args.root, "board-archive"),
+                archive_rows,
                 payload, now, cat)
             if row_actions[cat]:
                 print(f"{cat} 检查行动作：{row_actions[cat]}")
@@ -963,7 +958,7 @@ def main(argv=None):
         if detections:
             ws_actions = wholeskip.apply_rows(
                 os.path.join(args.root, "board"),
-                os.path.join(args.root, "board-archive"),
+                archive_rows,
                 detections, now)
             print(f"整跳行动作：{ws_actions}")
     for cat, label in (("stale_entity", "patrol_stale_entity"),
