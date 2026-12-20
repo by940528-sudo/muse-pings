@@ -22,7 +22,7 @@ from urllib.parse import quote, unquote
 import schema  # noqa: F401  事实层正本（判据层向下依赖）
 from schema import (  # noqa: F401
     ACCOUNT_LOGIN, BOARD_HDR, HEAD_DECL_LINES, JST, MEMBERS, MEMBER_SHAPE,
-    REPO_BASE, REPO_FULL, REPO_NAMES, REPO_REGISTRY, REPO_SHORT, ROW_KINDS,
+    REPO_BASE, REPO_FULL, REPO_LANG, REPO_NAMES, REPO_REGISTRY, REPO_SHORT, ROW_KINDS,
     ARCHIVE_BRANCH, ARCHIVE_DIR, VALID_OWNERS, WORLD_FRESH_SEC, agent_line,
     author_identity, author_prefix, checked_owner, clean_field,
     derive_members, dump_row, fetch_args, fetch_refspec, fmt_meta,
@@ -31,7 +31,7 @@ from schema import (  # noqa: F401
     load_stamps_dir, make_ref, member_chinese_name, member_sort_key,
     next_row_id, normalize_ref, parse_board, parse_board_checked,
     parse_head_single_declaration, parse_meta, parse_ref, parse_stamp,
-    refspec_covers, repo_full_name, repo_ref_alt, resolve_board_candidates, resolve_identity,
+    merge_commit_text, refspec_covers, repo_full_name, repo_lang, repo_ref_alt, resolve_board_candidates, resolve_identity,
     row_line, same_snapshot, snapshot_id, valid_owner,
     format_rest_delta, parse_rest_delta, rest_stamp_lines,
 )
