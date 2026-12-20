@@ -1,14 +1,23 @@
 {
  "schema": 1,
- "generated_at": 1797765889,
- "generated_jst": "2026-12-20 20:24",
+ "generated_at": 1797765950,
+ "generated_jst": "2026-12-20 20:25",
  "wake": true,
  "reasons": [
-  "卡住 3 项（blocker_idle×1、ready_unclaimed×1、stale_unblocked×1）"
+  "卡住 4 项（blocker_idle×1、owner_silent×1、ready_unclaimed×1、stale_unblocked×1）"
  ],
- "hash": "fa439af9561bdd09",
- "count": 3,
+ "hash": "c3076cbd049b3b5a",
+ "count": 4,
  "findings": [
+  {
+   "category": "owner_silent",
+   "row_id": 5020,
+   "owner": "bai12",
+   "ref": "ops#685",
+   "waiting_on": "bai12",
+   "since": 1797762350,
+   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
+  },
   {
    "category": "stale_unblocked",
    "row_id": 5360,
@@ -22,7 +31,7 @@
    "category": "blocker_idle",
    "row_id": 5020,
    "owner": "pool",
-   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 199 分钟，#5326 自 updated 起静默 76 分钟",
+   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 200 分钟，#5326 自 updated 起静默 77 分钟",
    "since": 1797753927,
    "action": "催 pool 推进或收口 #5326（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -51,10 +60,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 10,
-  "used_before": 55,
-  "used_after": 65,
-  "remaining_after": 4935,
+  "delta": 0,
+  "used_before": 68,
+  "used_after": 68,
+  "remaining_after": 4932,
   "reset": 1797768749
  },
  "whole_skip": {
