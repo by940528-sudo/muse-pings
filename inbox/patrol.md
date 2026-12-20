@@ -1,11 +1,11 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 21:45 JST（epoch 1797770701）
+- 生成：2026-12-20 21:52 JST（epoch 1797771156）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 355→363，remaining 4637）
-- 卡住 4 项（board_gh_conflict×1、owner_silent×1、progress_stalled×1、stale_entity×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 445→447，remaining 4553）
+- 卡住 3 项（board_gh_conflict×1、owner_silent×1、progress_stalled×1）
 
-## 卡住 4 项
+## 卡住 3 项
 
 - [progress_stalled] 板行 5020 （ops#685）#5020（owner bai12）进度停滞：最后进度 1797766515（epoch）、阶段「等5326终结解锁-门槛复核未满足」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/5020.json（owner bai12）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
@@ -13,8 +13,6 @@
   - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
 - [board_gh_conflict] 板行 5368 （ops#692）ops#692 已关闭但行 #5368 未 done（owner bai5）
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
-- [stale_entity] 板行 5441 （ops#701）ops#701（单）非阻塞静默超 1.5 小时（起算=1797764974，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[bai6] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖并」，静默可行动行 #5487（owner pool）
-  - 建议：认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
