@@ -56,7 +56,7 @@ pool检查行（src=patrol-held-only:<ref>、meta held_only=1/held_ref/held_row_
 消解（关单/解除 hold/新活行）后自动收尾未认领行，人工done 后冷却在 teamgraph判读侧。聚合巡查行排除本类。
 
 长任务进度停滞（by940528-sudo/muse-ops#594 板行4248）：progress_stalled（doing＋派单标记＋进度指针行超
-30分钟无进度上报，判据teamlib.progress_stall）同机制按行落pool检查行（src=patrol-progress-stalled:<行号>、meta progress_stalled=1/progress_row_id/progress_at/detected_at），义务＝owner核子agent/长跑存活，活着
+30分钟无进度上报，判据teamlib.progress_stall；blocked_by 未解的门控等待行活动钟暂停不检出、解锁后自解锁时刻恢复，ops#685 板行5288裁定）同机制按行落pool检查行（src=patrol-progress-stalled:<行号>、meta progress_stalled=1/progress_row_id/progress_at/detected_at），义务＝owner核子agent/长跑存活，活着
 team progress 续心跳、已死凭进度文件接续或 claim接管；进度更新消解后自动收尾未认领行，人工 done 后冷却在teamgraph 判读侧。聚合巡查行排除本类。
 
 呈现层纯呈现（ops#613 R5）：stuck 判读单点 teamgraph.stuck_findings，本脚本只消费 findings落行/呈现，src前缀直引teamlib 单点，不再

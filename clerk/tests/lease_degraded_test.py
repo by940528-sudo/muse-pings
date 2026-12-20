@@ -82,6 +82,25 @@ class LeaseVerdictTest(unittest.TestCase):
         r = row(meta=f"dispatched={NOW - 7 * 3600}")
         self.assertTrue(lease_verdict(r, NOW)["stale"])
 
+    def test_gated_waiting_lease_paused_then_grace(self):
+        # ops#685 板行 5288 裁定：blocked_by 未解期间租约
+        # 不判 stale 不回收；解锁后 T1 宽限续租/续办，
+        # 满宽限照判 stale，真停滞不被门控掩盖。
+        blocker = row(id=10, owner="pool", state="ready",
+                      lease_until=0, updated=NOW - 7200)
+        gated = row(blocked_by=[10], lease_until=NOW - 7200)
+        by_id = {9: gated, 10: blocker}
+        v = lease_verdict(gated, NOW, by_id=by_id)
+        self.assertFalse(v["stale"])
+        blocker["state"] = "done"
+        blocker["updated"] = NOW - 600
+        v = lease_verdict(gated, NOW, by_id=by_id)
+        self.assertFalse(v["stale"])
+        self.assertEqual(v["effective_until"], NOW - 600 + 3600)
+        blocker["updated"] = NOW - 7200
+        self.assertTrue(
+            lease_verdict(gated, NOW, by_id=by_id)["stale"])
+
     def test_bai0_doing_lease_still_stale(self):
         # bai0 ready 点名行豁免回收，但 doing 租约照常（ops#309）
         self.assertTrue(lease_verdict(

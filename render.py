@@ -26,6 +26,7 @@ def _index(snap):
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
 # 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。
+# QUERY_SCHEMA_VER=30：门控等待活动钟暂停（ops#685 板行 5288 裁定）——doing 行 blocked_by 未解期间 progress_stalled/dispatch_stale/lease_expired 不检出，解锁后自解锁时刻恢复（租约宽限 T1）；字段不变、判据口径变。
 # QUERY_SCHEMA_VER=29：stale_entity finding 增 stale_row_ids（静默可行动行号），patrol 检查行标题/meta 披露 since 起算与静默行、board_activity_at 仅为活动最大值披露；字段只增、判据不变。
 # QUERY_SCHEMA_VER=28（原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 实质板面活动候选增 meta created_at（boardactivity.substantive_activity_at 单点）——派生/指名 ready 行新建未满阈值不报、创建后静默满阈值照报；字段不变、判据口径变。
 # QUERY_SCHEMA_VER=27：closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs——closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；world facts 补齐 closed_at 传递与存量回填使窗外老关单证据锚豁免恢复。字段只增。
