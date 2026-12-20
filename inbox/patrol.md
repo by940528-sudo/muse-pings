@@ -1,12 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 03:45 JST（epoch 1797792325）
+- 生成：2026-12-21 03:46 JST（epoch 1797792390）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 506→506，remaining 4494）
-- 卡住 1 项（progress_stalled×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 507→508，remaining 4492）
+- 卡住 2 项（progress_stalled×2）
 
-## 卡住 1 项
+## 卡住 2 项
 
+- [progress_stalled] 板行 5597 （ops#720）#5597（owner bai6）进度停滞：最后进度 1797790558（epoch）、阶段「checkpoint-受阻上报」、已完成 1/5，指针 /home/hatch/workspace/team-next/progress/5597.json（owner bai6）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5599 （ops#722）#5599（owner bai14）进度停滞：最后进度 1797790484（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5599.json（owner bai14）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 
