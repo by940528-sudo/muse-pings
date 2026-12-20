@@ -1,8 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 11:07 JST（epoch 1797732476）
+- 生成：2026-12-20 11:09 JST（epoch 1797732550）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 349→352，remaining 4648）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 357→358，remaining 4642）
 - 卡住 3 项（blocker_idle×1、progress_stalled×2）
 
 ## 卡住 3 项
@@ -11,7 +11,7 @@
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5258 （ops#692）#5258（owner bai11）进度停滞：最后进度 1797718825（epoch）、阶段「awaiting-main-agent-apply-v2」、已完成 2，指针 /home/hatch/workspace/team-next/progress/5258.json（owner bai11）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [blocker_idle] 板行 5286 #5286（owner bai9）等 #5274（owner bai0，ready）已 63 分钟，#5274 自 updated 起静默 85 分钟（owner bai0）
+- [blocker_idle] 板行 5286 #5286（owner bai9）等 #5274（owner bai0，ready）已 64 分钟，#5274 自 updated 起静默 87 分钟（owner bai0）
   - 建议：催 bai0 推进或收口 #5274（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
