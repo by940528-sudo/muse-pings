@@ -100,7 +100,7 @@ class MakeSnapshotTest(unittest.TestCase):
             os.path.isfile(os.path.join(snap, "doorbell.py")))
 
     def test_unregistered_local_imports_join_snapshot(self):
-        # ops#792 整类：登记件导入未登记的同目录模块（langrules
+        # 整类：登记件导入未登记的同目录模块（langrules
         # 事故形态）时，快照须以 AST 导入闭包自动并入，含传递
         # 导入与包内相对导入，不靠人记 SELFCHECK_FILES。
         with open(os.path.join(self.origin, "schema.py"), "w") as f:

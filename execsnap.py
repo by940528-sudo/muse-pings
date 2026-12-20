@@ -172,7 +172,7 @@ def _imports_of(origin, rel):
 
 def _ast_import_closure(origin, seeds):
     """seeds 出发的 AST 导入闭包（传递、确定序）：登记名单
-    漏登的新增同目录模块自动并入（ops#792，langrules 事故
+    漏登的新增同目录模块自动并入（langrules 事故
     整类），不再靠人记 SELFCHECK_FILES。"""
     seen = []
     seen_set = set()
@@ -217,7 +217,7 @@ def snapshot_relpaths(origin, entry_name=None):
                      and pkg + "/" + n not in rels]
         except OSError:
             pass
-    # 登记名单 ∪ AST 导入闭包（ops#792）：名单漏登的新增本地
+    # 登记名单 ∪ AST 导入闭包：名单漏登的新增本地
     # 模块（schema→langrules 形态）运行期自动并入快照；名单
     # 本身仍由 team_selfcheck_test 钉死供野副本判据用。
     for rel in _ast_import_closure(origin, rels):
