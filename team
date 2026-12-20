@@ -67,13 +67,12 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v116" # v116＝预期等待机读呈现与 escape-decide 去重（出处见 boardactivity.expected_wait）；沿革在 git 历史
+TEAM_VER = "v117" # v117＝活板迁孤儿分支第二步成员面（写目标随 board 分支在/缺席，建分支门控全队戳过线）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
 # 查 GitHub /rate_limit。直读失败写 unknown，不回退读文件。
 SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
-
 
 # ---------- 启动自检＋执行快照（ops#511/#524） ----------
 # 判据与快照机制正本在 execsnap.py：父进程快照前以原执行目录
@@ -81,7 +80,6 @@ SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 # 不再判（快照与正本差异＝reset 已推进的正常形态）；doctor
 # 不走快照，其版本环用同一判据对原执行目录报差。名单与导入
 # 闭包相等由 team_selfcheck_test 以 AST 实测钉死。
-
 
 def executing_copy_check(exec_dir=None, clone=None):
     """野副本判据（正本 execsnap.executing_copy_check）：缺省
@@ -91,17 +89,14 @@ def executing_copy_check(exec_dir=None, clone=None):
         exec_dir or os.path.dirname(os.path.abspath(__file__)),
         clone or CLONE)
 
-
 def now():
     return int(time.time())
-
 
 def fmt_jst(ts, fmt="%H:%M"):
     """epoch -> JST 时刻串（ops#88 微修：next 输出原用本机 localtime
     且不标时区，UTC 机器上与 JST 差 9 小时易误读；全队口径统一 JST，
     与 quota／戳 reset_at 一致，不依赖本机 TZ）。"""
     return time.strftime(fmt, time.gmtime(int(ts) + 9 * 3600))
-
 
 def _presented_path(me):
     return os.path.join(CLONE, f".presented-{me}.json")
@@ -239,6 +234,7 @@ def stamp_epoch_meta(text):
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # archive 分支归档行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
+BOARD_WRITE_BRANCH = ["main"]  # read_state 填：板写目标分支（board 分支在→board，缺席→main）
 
 
 def read_state():
@@ -251,6 +247,7 @@ def read_state():
     ARCHIVED_IDS.update(state["archived_ids"])
     STAMP_META.clear()
     STAMP_META.update(state["stamp_meta"])
+    BOARD_WRITE_BRANCH[0] = state.get("board_write_branch") or "main"
     _t = state["timings"]
     log_rest(f"read_state files={len(state['shas'])} fetch={_t['fetch']}ms "
              f"tree={_t['tree']}ms read={_t['read']}ms "
@@ -290,6 +287,9 @@ def transact_rows(fn, message, retries=5):
     同样整笔重读重算（其余行已按旧号算好引用，ops#310）。"""
     def plan():
         rows, stamps, shas, _meta = read_state()
+        write_branch = BOARD_WRITE_BRANCH[0]
+        if write_branch == "unknown":
+            raise BusinessError("活板孤儿分支在/缺席未明（fetch 非缺席失败），拒绝写板防双写；稍后重试")
         writes, result = fn(rows, stamps, shas)
         store_writes = []
         for row, expect in writes:
@@ -298,21 +298,21 @@ def transact_rows(fn, message, retries=5):
                     and not (row.get("src") or "").startswith("derive-")):
                 bumps = [0]
 
-                def bump(_row=row, _rows=rows, _n=bumps):
+                def bump(_row=row, _rows=rows, _n=bumps, _branch=write_branch):
                     if _n[0] >= 5:
                         return None
                     _n[0] += 1
                     _row["id"] = teamlib.next_row_id(_rows, ARCHIVED_IDS)
                     return store.Write(
                         row_path(_row["id"]), teamlib.dump_row(_row), None,
-                        bump=bump,
+                        branch=_branch, bump=bump,
                         on_success=lambda: print(
                             f"note: 新行号冲突，已改用 #{_row['id']} "
                             f"重试创建成功（未整笔重读）",
                             file=sys.stderr))
             store_writes.append(store.Write(
                 row_path(row["id"]), teamlib.dump_row(row), expect,
-                bump=bump))
+                branch=write_branch, bump=bump))
         return store_writes, (result, rows, stamps)
 
     def on_retry(attempt, retries, write, status, detail):

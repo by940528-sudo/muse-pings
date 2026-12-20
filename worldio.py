@@ -3,7 +3,7 @@
 
 GitHub 事实读只走 gh.Client.sync（Facts 增量读模型，since
 水位/缓存/unknown 口径在 gh 包）；本模块只剩 git 读板与戳
-（board/ 孤儿分支优先＋main 兜底双读迁移第一步、
+（board/ 孤儿分支优先＋main 兜底双读迁移第二步、
 stamps/ 孤儿分支，fetch+ls-tree+cat-file
 批量读零 REST，解析复用 facts 单点）、快照组装（verdict
 身份线索反查补齐、内容哈希去重）与发布。输出快照形状与
@@ -45,7 +45,10 @@ def _git_runner(repo_root):
         r = subprocess.run(["git", "-C", repo_root] + list(args),
                            input=input_bytes, capture_output=True,
                            timeout=300, env=env)
-        return r.returncode, r.stdout
+        # 失败时 stderr 并入 out：fetch 缺席判据（couldn't find
+        # remote ref）与 schema 同口径，成功路 out 不变。
+        return r.returncode, (r.stdout if r.returncode == 0
+                              else r.stdout + r.stderr)
     return run
 
 
@@ -106,10 +109,11 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     """git 读活板：fetch 后批量读 board/*.tsv，facts 解析。
     返回 (rows, degraded)；坏行进 degraded 不炸全板。
 
-    双读（迁移第一步）：ref 为 main 面时再读活板孤儿分支
-    board/ 并 boardio.merge_board_rows 合并（孤儿优先、main 兜底、
-    同一行以新者为准）；孤儿分支未建（第二步前）静默只读
-    main，不进 degraded——缺席是第一步的预期态不是降级。
+    双读（迁移第二步）：ref 为 main 面时再读活板孤儿分支
+    board/ 并 boardio.merge_board_rows 合并（孤儿优先、main
+    兜底、gen 优先再 updated、归档墓碑剔除）；孤儿分支
+    未建（远端明确无 ref，与 schema 缺席判据收敛）静默只
+    读 main、不进 degraded，其余 fetch 失败 degraded 出声。
     ref 已是孤儿分支本身时不重复双读。"""
     run = runner or _git_runner(repo_root)
     degraded = []
@@ -124,25 +128,54 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     if branch != schema.BOARD_BRANCH:
         orphan_ref = (f"origin/{schema.BOARD_BRANCH}"
                       if "/" in ref else schema.BOARD_BRANCH)
+        absent = False
         fetch_failed = False
         if fetch:
-            rc, _ = run(schema.fetch_args(schema.BOARD_BRANCH))
-            fetch_failed = rc != 0
-        # 分支未建时本地无 origin/board 引用、ls-tree 失败，静默
-        # 只读 main（预期态）；fetch 失败但本地引用在（离线等）
-        # 仍读本地并 degraded 出声，不冒充新鲜。
-        rc, _ = run(["ls-tree", "-r", "-z", orphan_ref,
-                     "--", "board/"])
-        if rc == 0:
-            if fetch_failed:
-                degraded.append(
-                    f"活板孤儿分支 fetch 失败，按本地 {orphan_ref} 读")
-            ofiles = _read_tree_files(run, orphan_ref, "board/",
-                                      degraded, "活板孤儿分支")
-            orows = _rows_from_files(ofiles, degraded,
-                                     "活板孤儿分支")
-            if orows:
-                rows = boardio.merge_board_rows(rows, orows)
+            rc, out = run(schema.fetch_args(schema.BOARD_BRANCH))
+            absent = (rc != 0 and b"couldn't find remote ref"
+                      in (out or b""))
+            fetch_failed = rc != 0 and not absent
+        if not absent:
+            rc, _ = run(["ls-tree", "-r", "-z", orphan_ref,
+                         "--", "board/"])
+            if rc == 0:
+                if fetch_failed:
+                    degraded.append(
+                        f"活板孤儿分支 fetch 失败，按本地 {orphan_ref} 读")
+                ofiles = _read_tree_files(run, orphan_ref, "board/",
+                                          degraded, "活板孤儿分支")
+                orows = _rows_from_files(ofiles, degraded,
+                                         "活板孤儿分支")
+                # 归档墓碑集：archive 分支文件名即 id（与
+                # archiveio.archived_ids_branch 同口径，ref
+                # 形态随 orphan_ref）；读不到 degraded 出声，
+                # 不冒充已剔除。
+                arch_ref = ("origin/archive" if "/" in ref
+                            else "archive")
+                arc, aout = run(["ls-tree", "-r", "--name-only",
+                                 arch_ref, "--", "board-archive/"])
+                if arc == 0:
+                    archived = {
+                        int(os.path.basename(x)[:-4])
+                        for x in aout.decode(
+                            "utf-8", "replace").splitlines()
+                        if os.path.basename(x)[:-4].isdigit()}
+                else:
+                    archived = ()
+                    if fetch:
+                        degraded.append(
+                            "归档墓碑集不可读，合并未剔除已归档行")
+                rows = boardio.merge_board_rows(
+                    rows, orows, archived, conflicts=degraded)
+            elif fetch_failed or not fetch:
+                # fetch 非缺席失败且本地无引用、或未 fetch 且
+                # 本地无引用：孤儿面状态未知，出声不冒充只有
+                # main（fetch=False 的本地夹具无 board 分支
+                # 时由调用方 ref 形态决定，见测试口径）。
+                if fetch_failed:
+                    degraded.append(
+                        "活板孤儿分支 fetch 失败且本地无引用，"
+                        "按 main 读")
     rows.sort(key=lambda r: r["id"])
     return rows, degraded
 
