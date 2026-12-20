@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797773972,
- "generated_jst": "2026-12-20 22:39",
+ "generated_at": 1797774257,
+ "generated_jst": "2026-12-20 22:44",
  "wake": true,
  "reasons": [
-  "卡住 3 项（owner_silent×1、progress_stalled×2）"
+  "卡住 4 项（owner_silent×1、progress_stalled×3）"
  ],
- "hash": "1d93c4ccb249e9a8",
- "count": 3,
+ "hash": "740eea271fbca26f",
+ "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
@@ -38,6 +38,20 @@
    "progress_total": 4
   },
   {
+   "category": "progress_stalled",
+   "row_id": 5493,
+   "owner": "bai5",
+   "ref": "ops#700",
+   "waiting_on": "#5493（owner bai5）进度停滞：最后进度 1797772445（epoch）、阶段「等主agent装壳」、已完成 2/3，指针 /home/hatch/workspace/team-next/progress/5493.json",
+   "since": 1797772445,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5493.json",
+   "progress_at": 1797772445,
+   "progress_stage": "等主agent装壳",
+   "progress_done": 2,
+   "progress_total": 3
+  },
+  {
    "category": "owner_silent",
    "row_id": 5020,
    "owner": "bai12",
@@ -53,14 +67,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 26.1
+  "elapsed_sec": 14.4
  },
  "error": null,
  "rest": {
-  "delta": 1,
-  "used_before": 184,
-  "used_after": 185,
-  "remaining_after": 4815,
+  "delta": 2,
+  "used_before": 231,
+  "used_after": 233,
+  "remaining_after": 4767,
   "reset": 1797775980
  },
  "whole_skip": {
