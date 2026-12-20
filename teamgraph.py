@@ -828,14 +828,11 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
             # （审查必改 1），否则实质行全转阻塞后 finding 仍
             # 报、ready 检查行永不自动收尾。
             live_sub = [r for r in substantive if not teamlib.dependency_terminal(r)]
-            if any((r.get("src") or "").startswith(
-                    "ops-issue-norow-") for r in live):
+            if any((r.get("src") or "").startswith("ops-issue-norow-") for r in live):
                 continue  # 已有无板行检查行覆盖，不叠行
             cooled = False
             for r in rows:
-                if r["state"] != "done" or not (
-                        r.get("src") or "").startswith(
-                        teamlib.STALE_ENTITY_SRC_PREFIX):
+                if r["state"] != "done" or not (r.get("src") or "").startswith(teamlib.STALE_ENTITY_SRC_PREFIX):
                     continue
                 meta = teamlib.parse_meta(r.get("meta") or "")
                 if meta.get("patrol_closed"):
@@ -859,16 +856,19 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 # 只有本检测检查行 done 不算此形态，冷却后
                 # 静默再满 2h 照常再触发。
                 continue
-            actionable = [r for r in live_sub
-                          if not _row_blocked(r)]
+            actionable = [r for r in live_sub if not _row_blocked(r)]
             if live_sub and not actionable:
                 continue  # 阻塞/预期等待中，非本检测对象
             # 静默起算（ops#668＋ops#650，判据 boardactivity.
             # stale_baseline）：逐可行动行段取最早，刚解锁/刚
             # 活动不掩盖真静默；无可行动行以 updated 起算。
-            activity, since = boardactivity.stale_baseline(
+            activity, segments = boardactivity.stale_segments(
                 updated, actionable, by_id,
                 index.get("archived_ids") or (), now)
+            since = min((seg for _, seg in segments),
+                        default=updated)
+            stale_ids = [rid for rid, seg in segments
+                         if now - seg > teamlib.STALE_ENTITY_SEC]
             if now - since <= teamlib.STALE_ENTITY_SEC:
                 continue  # 刚解锁/活动未满阈值，不计静默
             findings.append({
@@ -888,8 +888,8 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                     f"解锁/实质板面活动) 取最早段，ops#650/#668）"
                     + (f"「{title[:40]}」" if title else "")
                     + ("，无实质活板行" if not live_sub else
-                       f"，活行 {'、'.join('#' + str(r['id']) for r in live_sub)}")),
-                "since": since,
+                       f"，静默可行动行 {'、'.join('#' + str(i) for i in stale_ids) or '无'}")),
+                "since": since, "stale_row_ids": stale_ids,
                 "action": "认领检查：先定位是不是工具问题（检测"
                           "漏报、派生/门铃/文员判读错误、状态同步"
                           "丢失）——是工具问题同链立行修工具、修法"

@@ -288,6 +288,8 @@ class StaleEntityRowTest(unittest.TestCase):
                        "entity_kind": "pr",
                        "entity_updated_at": NOW - 5 * 3600,
                        "entity_title": "久未更新的 PR",
+                       "board_activity_at": NOW - 1800,
+                       "stale_row_ids": [5258, 5274],
                        "waiting_on": f"{ref} 超 2 小时",
                        "since": NOW - 5 * 3600,
                        "action": "定位工具问题"} for ref in refs]}
@@ -310,6 +312,15 @@ class StaleEntityRowTest(unittest.TestCase):
         self.assertEqual(meta["stale_ref"], "ops#465")
         self.assertEqual(meta["detected_at"], str(NOW))
         self.assertIn("[久未更新检查]", r["title"])
+        # 标题披露最早段判据/since/静默行，不称活动最后时刻超阈值
+        self.assertIn("取最早段静默超", r["title"])
+        self.assertIn(f"起算 epoch {NOW - 5 * 3600}", r["title"])
+        self.assertIn("静默可行动行 #5258、#5274", r["title"])
+        self.assertIn(f"board_activity_at={NOW - 1800} 为各行活动最大值、仅披露不作判据", r["title"])
+        self.assertNotIn("最后时刻超", r["title"])
+        self.assertEqual(meta["since"], str(NOW - 5 * 3600))
+        self.assertEqual(meta["stale_row_ids"], "5258,5274")
+        self.assertEqual(meta["board_activity_at"], str(NOW - 1800))
         self.assertIn("工具问题", r["title"])
         self.assertIn("【点名推进义务】", r["title"])
         # 幂等：同对象活检查行不重落
