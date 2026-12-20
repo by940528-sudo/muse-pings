@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797775367,
- "generated_jst": "2026-12-20 23:02",
+ "generated_at": 1797775609,
+ "generated_jst": "2026-12-20 23:06",
  "wake": true,
  "reasons": [
-  "卡住 3 项（progress_stalled×3）"
+  "卡住 4 项（progress_stalled×3、stale_entity×1）"
  ],
- "hash": "9928fd9bc7bc2c83",
- "count": 3,
+ "hash": "217d59cd53e8c651",
+ "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
@@ -50,6 +50,27 @@
    "progress_stage": "blocked-cron-install",
    "progress_done": 2,
    "progress_total": 5
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5438,
+   "row_ids": [
+    5407,
+    5438,
+    5456
+   ],
+   "owner": "pool",
+   "ref": "ops#697",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797770211,
+   "board_activity_at": 1797767328,
+   "entity_title": "[bai1] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖并登记 5326 份额（板行 5365）",
+   "waiting_on": "ops#697（单）非阻塞静默超 1.5 小时（起算=1797770211，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[bai1] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖并」，静默可行动行 #5438",
+   "since": 1797770211,
+   "stale_row_ids": [
+    5438
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -58,14 +79,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 15.2
+  "elapsed_sec": 15.7
  },
  "error": null,
  "rest": {
   "delta": 0,
-  "used_before": 393,
-  "used_after": 393,
-  "remaining_after": 4607,
+  "used_before": 440,
+  "used_after": 440,
+  "remaining_after": 4560,
   "reset": 1797775980
  },
  "whole_skip": {
