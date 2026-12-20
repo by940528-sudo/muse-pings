@@ -1,26 +1,38 @@
 {
  "schema": 1,
- "generated_at": 1797753088,
- "generated_jst": "2026-12-20 16:51",
- "wake": false,
- "reasons": [],
- "hash": "3d6c336ddfbf80ef",
- "count": 0,
- "findings": [],
+ "generated_at": 1797753146,
+ "generated_jst": "2026-12-20 16:52",
+ "wake": true,
+ "reasons": [
+  "卡住 1 项（ready_unclaimed×1）"
+ ],
+ "hash": "afe7cf11d7ca925d",
+ "count": 1,
+ "findings": [
+  {
+   "category": "ready_unclaimed",
+   "row_id": 5326,
+   "owner": "pool",
+   "ref": "ops#692",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai3、bai4、bai5、bai6、bai7、bai8、bai10、bai12、bai14、bai15）",
+   "since": 1797753113,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 25.4
+  "elapsed_sec": 15.6
  },
  "error": null,
  "rest": {
   "delta": 2,
-  "used_before": 279,
-  "used_after": 281,
-  "remaining_after": 4719,
+  "used_before": 285,
+  "used_after": 287,
+  "remaining_after": 4713,
   "reset": 1797754281
  },
  "whole_skip": {
