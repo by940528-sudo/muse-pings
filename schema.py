@@ -344,20 +344,90 @@ REPO_FULL = {short: name for name, short, _base in REPO_REGISTRY}
 
 REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
 
-# 仓内产出语言规矩：平行字典，不动注册表元组结构；不在表内
-# ＝不设语言规矩。读取走 repo_lang 单点，不直查本字典分叉。
-REPO_LANG = {"sw-2.5.1": "ja"}
+# 仓内产出语言规矩（ops#719 列表化）：条目列表，语言挂在条目上；
+# 条目按项目圈选（kind=project，repos 为项目成员仓登记，整项目
+# 一律生效）或按单个仓圈选（kind=repo，repo 为单仓登记）。成员仓
+# 登记以 GitHub 仓库 ID 为主键（id 不随改名/转移变化），full_name/
+# name/owner_aliases 只作显示与回退匹配（owner_aliases 含组织改名
+# 前后的已知 owner，如 TSSL-ISI -> TSSR-ISI）。不在列表内＝不设
+# 语言规矩。读取走 repo_lang 单点，不直查本列表分叉。
+# 组织仓不进 REPO_REGISTRY：注册表三元组与派生面（repo_fulls/
+# ref 解析/对账）全仓假定 owner=ACCOUNT_LOGIN，硬塞外组织仓会把
+# 全名拼错并污染对账面；语言条目独立登记，组织仓暂不进 world
+# 快照/巡查面（团队令牌读不到组织仓，属已知缺口，见 ops#719
+# 交件评论）。快照构建遇不可读仓走 gh.sync 既有单仓降级：
+# degraded 留痕＋unknown_repos，不拖垮全量。
+REPO_LANG = (
+    {"kind": "project", "project": "SW2.5", "lang": "ja",
+     "repos": (
+         {"id": 1504564110,
+          "full_name": "TSSL-ISI/sword-world-2-5-1",
+          "name": "sword-world-2-5-1",
+          "owner_aliases": ("TSSL-ISI", "TSSR-ISI")},
+     )},
+)
+
+def _lang_entry_repos(entry):
+    """语言条目 -> 成员仓登记元组（项目条目 repos / 单仓条目 repo）。"""
+    if entry.get("kind") == "project":
+        return tuple(entry.get("repos") or ())
+    repo = entry.get("repo")
+    return (repo,) if repo else ()
 
 def repo_lang(repo):
-    """仓（全名/短名/owner/全名）-> 语言规矩代码或 None；
-    REPO_LANG 唯一读取点，后续语言规矩共用。"""
-    token = str(repo or "").strip().lower()
-    if "/" in token:
-        owner, token = token.rsplit("/", 1)
-        if owner != ACCOUNT_LOGIN.lower():
-            return None
-    full = {n.lower(): n for n in REPO_NAMES}.get(token)
-    return REPO_LANG.get(full or REPO_FULL.get(token))
+    """仓 -> 语言规矩代码或 None；REPO_LANG 唯一读取点。
+
+    入参形态：仓库 ID（int 或纯数字串，主键，改名/转移不变）、
+    owner/仓名全名、仓名（短名）；或带 id/full_name/name 键的
+    mapping（GitHub 仓对象形态）。匹配 ID 优先：带 ID 时只认 ID
+    （ID 未登记即 None，不回退名字，防同名异仓误认）；无 ID 时
+    全名须 owner 命中登记 owner_aliases（改名兼容），裸仓名按
+    登记 name 回退。"""
+    repo_id, full_name, name = None, "", ""
+    if isinstance(repo, bool):
+        return None
+    if isinstance(repo, int):
+        repo_id = repo
+    elif isinstance(repo, dict):
+        raw_id = repo.get("id")
+        if isinstance(raw_id, int) and not isinstance(raw_id, bool):
+            repo_id = raw_id
+        elif str(raw_id or "").strip().isdigit():
+            repo_id = int(str(raw_id).strip())
+        full_name = str(repo.get("full_name") or "").strip().lower()
+        name = str(repo.get("name") or "").strip().lower()
+    else:
+        token = str(repo or "").strip().lower()
+        if token.isdigit():
+            repo_id = int(token)
+        elif "/" in token:
+            full_name = token
+        else:
+            name = token
+    if repo_id is not None:
+        for entry in REPO_LANG:
+            for rec in _lang_entry_repos(entry):
+                if rec.get("id") == repo_id:
+                    return entry.get("lang")
+        return None
+    if full_name:
+        owner, _, bare = full_name.rpartition("/")
+        for entry in REPO_LANG:
+            for rec in _lang_entry_repos(entry):
+                owners = {str(o).lower()
+                          for o in rec.get("owner_aliases") or ()}
+                if not owners and "/" in str(rec.get("full_name") or ""):
+                    owners = {str(rec["full_name"]).split("/", 1)[0].lower()}
+                if (bare == str(rec.get("name") or "").lower()
+                        and owner in owners):
+                    return entry.get("lang")
+        return None
+    if name:
+        for entry in REPO_LANG:
+            for rec in _lang_entry_repos(entry):
+                if name == str(rec.get("name") or "").lower():
+                    return entry.get("lang")
+    return None
 
 def merge_commit_text(repo, norm, base_ref, me, exempt=False):
     """team merge 合并提交 (标题, 注记) 模板单点：ja 仓日语，
