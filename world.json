@@ -62,18 +62,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai2/bai2-20261221-0245",
+   "holder": "",
    "id": 5585,
    "kind": "",
-   "lease_until": 1797792580,
-   "meta": "created_at=1797788712;dispatched=1797788801;idem=9f9330e2bed6053e;origin=ops%23719;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5585.json;progress_at=1797788980;progress_done=1;progress_stage=%E6%96%BD%E5%B7%A5;progress_total=4",
-   "next": "改 schema.py 语言条目列表+更新测试",
+   "lease_until": 0,
+   "meta": "created_at=1797788712;dispatched=1797788801;idem=9f9330e2bed6053e;origin=ops%23719;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5585.json;progress_at=1797789178;progress_done=3;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=4",
+   "next": "PR pings#325 已开池审、ops#719 已留证据，销行读回",
    "owner": "bai2",
    "ref": "ops#719",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "语言规矩列表化＋目标改组织仓",
-   "updated": 1797788980,
+   "updated": 1797789189,
    "wo": ""
   },
   {
@@ -706,7 +706,7 @@
    "wo": ""
   }
  ],
- "content_hash": "3c4d114b21f41d2fb1f4f5e177f45e437da266604c7faa2fcb68bd0b15ab88d2",
+ "content_hash": "c93de875d065b4eceeb689fcbdf5af8bc6044b75464a54114039ae2e028df116",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/sw-2.5.1 增量列表读取失败（RuntimeError: redirect refused, verify the endpoint），保留旧事实、水位不推进",
@@ -730,11 +730,6 @@
     },
     {
      "ref": "#5583",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#5585",
      "state": "doing",
      "type": "board"
     },
@@ -770,38 +765,26 @@
   },
   "mode": "derive",
   "notes": [],
-  "pending_close": {},
+  "pending_close": {
+   "by940528-sudo/muse-ops#719": {
+    "linked_prs": [
+     "by940528-sudo/muse-pings#325"
+    ],
+    "open_linked_prs": [
+     "by940528-sudo/muse-pings#325"
+    ],
+    "pending_close": false,
+    "ref": "by940528-sudo/muse-ops#719",
+    "row_ids": [
+     5585
+    ]
+   }
+  },
   "proposals": [],
   "version": 1
  },
- "derive_hash": "765353f15b1ff1faa2b536d6346d058bda08e83eb07f9cedf78226b88a7051ab",
+ "derive_hash": "c0d798d8927b62b1ed642cc76f5ecdafcb759887dea604298fb2ff94ecd48226",
  "derive_state": {
-  "173ea6d21e90": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "在办行续做",
-    "created_at": 1797788980.0,
-    "cycle": "",
-    "evidence": "语言规矩列表化＋目标改组织仓",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "173ea6d21e90",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "5585",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
   "24ac951dfcbe": {
    "absent": 0,
    "obligation": {
@@ -826,7 +809,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -852,7 +835,7 @@
     }
    },
    "shown": true,
-   "streak": 318
+   "streak": 319
   },
   "764a157279b4": {
    "absent": 0,
@@ -878,7 +861,46 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
+  },
+  "874f37b42033": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#325 认领后先留接审、审当前头",
+    "created_at": 1797789151.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai2"
+    ],
+    "expand_at": 1797790951,
+    "head_pushed_at": 1797789114.0,
+    "head_sha": "33129e670df7c0c1d0705414972ced40e425f3ce",
+    "id": "874f37b42033",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/325",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#325",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -4283,6 +4305,12 @@
     "branch": "work/bai2/held-only-merged-reminder",
     "head_pushed_at": "2026-12-18T05:06:53Z",
     "head_sha": "a1e1c902cc52ddf35ed813f83230ad349d08d3fe",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai2/lang-rules-list",
+    "head_pushed_at": "2026-12-20T17:51:54Z",
+    "head_sha": "33129e670df7c0c1d0705414972ced40e425f3ce",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -13548,7 +13576,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[工具] 语言规矩列表化：目标改组织仓、按项目/仓库圈选、按仓库 ID 兼容改名",
-    "updated_at": "2026-12-20T17:49:29Z",
+    "updated_at": "2026-12-20T17:52:49Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/719"
    },
    {
@@ -51529,6 +51557,67 @@
    {
     "author": "bai2",
     "base_ref": "main",
+    "body": "Agent: bai2\n审查者：pool\n代次：板行 5585 gen=2\n单：by940528-sudo/muse-ops#719\n\n## 背景\n\n按仓语言规矩已落地（`REPO_LANG = {\"sw-2.5.1\": \"ja\"}`＋`repo_lang()` 单点）。用户 2026-12-21 新裁定三条（by940528-sudo/muse-ops#719）：目标换组织仓 `TSSL-ISI/sword-world-2-5-1`、规矩列表化（按项目/单仓圈选）、按 GitHub 仓库 ID 兼容组织改名（TSSL-ISI → TSSR-ISI）。本 PR 落地该修订，改动 2 文件：`schema.py`、`clerk/tests/repo_lang_test.py`。\n\n## 改动\n\n1. `schema.py`：`REPO_LANG` 由字典改为条目列表。条目形态：项目条目 `{kind: project, project, lang, repos: (成员仓登记...)}`（整项目生效，成员仓登记方式已留出，加仓即往 repos 追加登记）与单仓条目 `{kind: repo, lang, repo: 登记}`；语言挂在条目上。首个条目为 SW2.5 项目（ja），成员仓为组织仓，登记含仓库 ID 1504564110、现名全名、仓名与 owner 别名（TSSL-ISI、TSSR-ISI）。原 sw-2.5.1 的 ja 条目已删除。\n2. `repo_lang(repo)` 单点入口、签名不变，内部改为 ID 优先：入参认仓库 ID（int/纯数字串）、owner/仓名全名、裸仓名（短名），及带 id/full_name/name 键的 mapping（GitHub 仓对象形态）。带 ID 只认 ID（未登记即 None，不回退名字，防同名异仓误认）；无 ID 时全名须 owner 命中登记 owner 别名（改名兼容），裸仓名按登记 name 回退。\n3. 组织仓登记处置：**不进 `REPO_REGISTRY`**，语言条目独立登记。理由：注册表三元组与全部派生面（`gh.repo_fulls`、`XREPO_REPOS`、ref 解析/归一、对账 `by940528-sudo/`＋全名拼接等）全仓假定 owner=ACCOUNT_LOGIN，硬塞外组织仓会把全名拼成 `by940528-sudo/sword-world-2-5-1` 并污染 ref/对账面；为登记大改注册表结构超出本单范围。`sw-2.5.1` 注册项保留（本单迁移只删其 ja 条目，旧仓 ref 解析/快照面不变）。\n4. 快照面：组织仓不进注册表即不进 world 快照仓清单；快照构建遇不可读仓走 `gh.sync.fetch_facts` 既有单仓降级（单仓失败保留旧事实、水位不推进、`degraded` 留痕、`unknown_repos` 出声，不拖垮全量），本 PR 新增回归测试以组织仓全名钉住该行为。\n\n## 已知缺口（不假装覆盖）\n\n- 团队现有令牌（个人账号所有者）读不到组织仓，组织仓暂不进 world 快照与巡查面，巡查对该仓暂缺；待令牌可读组织仓、且注册表支持外 owner 登记时再接入（届时语言条目已备 ID 主键，不需再改规矩面）。\n- team next 的 lang 标注、连接器语言门、巡查检出在本仓内无 `repo_lang`/`REPO_LANG` 引用（见下消费点核对），若在仓外消费，须同样走 `repo_lang` 单点；本 PR 只保证单点语义与签名不变。\n\n## 消费点逐点核对（grep repo_lang/REPO_LANG 全仓，排除 board/__pycache__）\n\n- `schema.py` 定义处＋`merge_commit_text`（team merge 标题）：走 `repo_lang` 单点，未改调用。\n- `teamlib.py` 转出 `REPO_LANG`/`repo_lang`/`merge_commit_text`（同一对象，测试断言 `teamlib.repo_lang is schema.repo_lang`）。\n- `team` 仅 docstring 提及 REPO_LANG（merge 命令说明），无直查。\n- 其余无引用；无任何消费点直查字典（旧字典形态已无残留引用）。\n\n## 验收逐条\n\n- 组织仓现名全名 `TSSL-ISI/sword-world-2-5-1`、短名 `sword-world-2-5-1`、ID `1504564110`（int 与数字串）`repo_lang` 均返回 ja ✔（test_org_repo_all_input_forms_ja）\n- 模拟改名全名 `TSSR-ISI/sword-world-2-5-1` 仍返回 ja ✔（test_org_rename_compatible）；未登记 owner 同名仓、未登记 ID＋现名全名均返回 None（ID 优先防误认）\n- 其他仓返回 None 零变化 ✔（test_other_repos_none_unchanged＋test_existing_repos_unchanged）；旧 sw-2.5.1/sw/by940528-sudo/sw-2.5.1 均 None（ja 条目已迁移删除）\n- 快照构建组织仓不可读不失败、留痕可查 ✔（test_unreadable_org_repo_skipped_with_trace：unknown_repos=[组织仓全名]、degraded 含该仓、同批可读仓水位照常推进）\n- 单仓条目形态与项目条目同一匹配单点 ✔（test_single_repo_entry_form）\n\n## 测试\n\n- `python3 clerk/tests/repo_lang_test.py -v`：12 tests OK（新增条目列表/三入参/改名/回归/单仓条目/快照跳过用例，merge 模板 ja 用例改指组织仓）\n- `python3 clerk/tests/teamlib_test.py`：70 tests OK\n- `python3 clerk/tests/worldio_test.py`：19 tests OK\n\n## 经验检索依据\n\n动手前在 muse-exp 仓根（本机 repo-cache 快照 tree）跑 `python3 tools/search-exp.py`：「语言规矩」无命中；「快照 跳过」「仓库 ID」命中均为泛主题文档、无直接适用条目；「单点 唯一」命中 EXP-0012（展示值由同一事实生成）。遵循 EXP-0012 的单点口径：语言规矩只保留 `repo_lang` 一个读取点、条目列表只作事实登记，消费点不各查一份；无偏离。\n",
+    "changed_files": [
+     "clerk/tests/repo_lang_test.py",
+     "schema.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-20T17:52:41Z",
+      "conclusion": "",
+      "head_sha": "33129e670df7c0c1d0705414972ced40e425f3ce",
+      "id": 156318508681,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50659381714/job/156318508681"
+     },
+     {
+      "at": "2026-12-20T17:52:56Z",
+      "conclusion": "failure",
+      "head_sha": "33129e670df7c0c1d0705414972ced40e425f3ce",
+      "id": 156318508227,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50659381640/job/156318508227"
+     },
+     {
+      "at": "2026-12-20T17:53:06Z",
+      "conclusion": "failure",
+      "head_sha": "33129e670df7c0c1d0705414972ced40e425f3ce",
+      "id": 156318508180,
+      "name": "mech-gates",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50659381674/job/156318508180"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "33129e670df7c0c1d0705414972ced40e425f3ce",
+    "closed_at": "",
+    "created_at": "2026-12-20T17:52:31Z",
+    "head_branch": "work/bai2/lang-rules-list",
+    "head_pushed_at": "2026-12-20T17:51:54Z",
+    "head_pusher": "bai2",
+    "head_sha": "33129e670df7c0c1d0705414972ced40e425f3ce",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 325,
+    "repo": "by940528-sudo/muse-pings",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai2] 语言规矩列表化：SW2.5 项目条目（ja）按仓库 ID 匹配、组织改名兼容（ops#719）",
+    "updated_at": "2026-12-20T17:52:31Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/325",
+    "verdicts": []
+   },
+   {
+    "author": "bai2",
+    "base_ref": "main",
     "body": "任务链接：通道迁移（主聊天派单，邮件补充 2026-12-07 19:20 JST：重试本分支 PR）\n\n做了什么：\n- 新建 presence/bai2.md（在岗文件，四行：最后更新时间、当前任务、周用量、下一步）\n- 更新一次：在岗状态改为通道试点 Issue #1 进行中\n- 开 PR 前把分支同步到最新 main（main 前进 2 提交，均只改 spec/通道与信号.md，无冲突，合并提交 20ec7d0）\n\n证据：\n- 分支 work/bai2/presence，提交 ad63eeb（在岗文件更新）；读回核对 sha 0b9f98a 与写入一致，内容四行齐全\n- 令牌权限已补齐（Pull requests 读写），本次重试即为验证\n\n当前周用量：28%（本周重置：2026-12-13 02:12 JST）\n\n未决点：无。等主聊天审查合并。\n",
     "changed_files": [
      "presence/bai2.md"
@@ -63622,12 +63711,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797789127,
+  "as_of": 1797789177,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797789127,
- "generated_at_iso": "2026-12-20T17:52:07Z",
+ "generated_at": 1797789177,
+ "generated_at_iso": "2026-12-20T17:52:57Z",
  "heartbeats": {
   "bai0": {
    "at": 1797787315,
@@ -63808,80 +63897,82 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
+   "check-runs": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 7,
    "issues": 7,
-   "pulls": 31
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 35,
+   "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sw-2.5.1": 1
   },
   "by_status": {
-   "200": 41,
+   "200": 46,
    "404": 5
   },
   "changed": {
-   "issues": 3,
-   "prs": 1
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 15498,
+  "elapsed_ms": 28864,
   "errors": 1,
-  "total": 47
+  "total": 52
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 30,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797789143.5742333,
-  "interval_start": 1797789128.494315,
-  "last_remaining": 4722,
-  "last_reset": 1797790460,
-  "last_used": 278,
+  "interval_end": 1797789206.450634,
+  "interval_start": 1797789178.1336539,
+  "last_remaining": 4526,
+  "last_reset": 1797791194,
+  "last_used": 474,
   "readings": [
    {
-    "at": 1797789143,
-    "dropped_low": 8,
+    "at": 1797789206,
+    "dropped_low": 11,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4571,
+    "remaining": 4526,
     "reset": 1797791194,
     "resource": "core",
-    "used": 429
+    "used": 474
    }
   ],
-  "total": 46
+  "total": 51
  },
- "snapshot_id": "world@1797789127#3c4d114b21f4",
+ "snapshot_id": "world@1797789177#c93de875d065",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-20T17:49:29Z",
+  "by940528-sudo/muse-ops": "2026-12-20T17:52:49Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-20T17:50:58Z"
  }
