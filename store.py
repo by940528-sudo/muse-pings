@@ -61,7 +61,7 @@ CREATE_EXISTS_STATUS = 422
 # reconciler/apply、patrol 落派生行与收尾——同一角色声明、三个
 # 构造模块，名单外第四个模块写 board 即红。
 SINGLE_WRITERS = (
-    {"category": "board", "branch": "main",
+    {"category": "board", "branch": "board",
      "paths": ("board/",),
      "writer": "认领人本人＋reconciler",
      "modules": ("team", "reconciler/apply.py", "patrol.py")},

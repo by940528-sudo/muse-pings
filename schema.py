@@ -196,7 +196,7 @@ BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
 ARCHIVE_BRANCH = "archive" # 归档行所在孤儿分支
-BOARD_BRANCH = "board"  # 活板孤儿分支（迁移第一步：读优先、main 兜底，写仍写 main；分支第二步才建）
+BOARD_BRANCH = "board"  # 活板孤儿分支（迁移第二步：分支在则写改投此分支，缺席写 main）
 ARCHIVE_DIR = "board-archive"  # 归档分支内路径前缀
 
 def fetch_refspec(branch):
@@ -712,15 +712,15 @@ def read_board_state(clone):
             rows.extend(got)
             if bad:
                 bad_files.append(path)  # 坏文件跳过并记录，不炸全板
-    # 双读合并：孤儿优先、main 兜底、新者为准；shas 只给
-    # main 树（写仍写 main，CAS 配 main blob sha）。
-    board_src = "main"
+    # 双读合并＋写目标（迁移第二步）：孤儿分支在则写改投 board、
+    # 缺席写 main（缺席时与迁移前逐字一致，建分支即自动切换）；
+    # shas 的 board 路径配写目标树，main 独有行删 sha＝孤儿新建。
+    board_src = board_write_branch = "main"
     if not board_branch_absent:
         import boardio
-        orphan_rows = boardio.orphan_board_rows(clone, bad_files)
-        if orphan_rows:
-            rows = boardio.merge_board_rows(rows, orphan_rows)
-            board_src = "board+main"
+        rows, shas, board_write_branch, board_src = \
+            boardio.apply_orphan_snapshot(
+                clone, rows, shas, archived_ids, bad_files)
     # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset--hard 只对 main 工作区，戳不在 main 工作区里）。
     for path in stamp_paths:
         text = _git(clone, "show", f"{stamp_ref}:{path}",
@@ -732,7 +732,7 @@ def read_board_state(clone):
             stamp_meta[who] = st["raw"]
     rows.sort(key=lambda r: r["id"])
     return {"rows": rows, "stamps": stamps, "shas": shas,
-            "board_src": board_src,
+            "board_src": board_src, "board_write_branch": board_write_branch,
             "stamp_meta": stamp_meta, "bad_files": bad_files,
             "archived_ids": archived_ids,
             "timings": {"fetch": int((_t1 - _t0) * 1000),

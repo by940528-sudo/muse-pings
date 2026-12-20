@@ -227,10 +227,13 @@ class ReadBoardStateTest(unittest.TestCase):
         self.assertEqual(state["archived_ids"], {2})
         self.assertEqual(state["bad_files"], [])
         self.assertIn("board/1.tsv", state["shas"])
+        # 孤儿分支未建：写目标 main，与迁移前逐字一致
+        self.assertEqual(state["board_write_branch"], "main")
+        self.assertEqual(state["board_src"], "main")
 
 
 class MergeBoardRowsTest(unittest.TestCase):
-    """ops#685 第一步双读合并：孤儿优先、main 兜底、新者为准。"""
+    """ops#685 双读合并：孤儿优先、main 兜底、gen 优先再 updated。"""
 
     def _row(self, rid, updated, gen=1, title="x"):
         return {"id": rid, "updated": updated, "gen": gen,
@@ -257,6 +260,27 @@ class MergeBoardRowsTest(unittest.TestCase):
             [self._row(1, 10, gen=3, title="main高gen")],
             [self._row(1, 10, gen=2, title="孤儿低gen")])
         self.assertEqual(got[0]["title"], "main高gen")
+
+    def test_gen_fence_beats_later_updated(self):
+        # 第二步：旧 gen 晚写（note 类）不得覆盖新 claim
+        got = boardio.merge_board_rows(
+            [self._row(1, 99, gen=2, title="main旧gen晚写")],
+            [self._row(1, 10, gen=3, title="孤儿新claim")])
+        self.assertEqual(got[0]["title"], "孤儿新claim")
+        got = boardio.merge_board_rows(
+            [self._row(1, 10, gen=3, title="main新claim")],
+            [self._row(1, 99, gen=2, title="孤儿旧gen晚写")])
+        self.assertEqual(got[0]["title"], "main新claim")
+
+    def test_archived_tombstone_not_resurrected(self):
+        # 归档删原件后另一面旧 done 副本不复活；重开行保留
+        done = dict(self._row(1, 10), state="done", meta="")
+        reopened = dict(self._row(2, 10), state="doing", meta="")
+        cancelled = dict(self._row(3, 10), state="ready",
+                         meta="cancelled_by=bai1")
+        got = boardio.merge_board_rows(
+            [done, reopened, cancelled], [], archived_ids={1, 2, 3})
+        self.assertEqual([r["id"] for r in got], [2])
 
     def test_empty_orphan_is_main(self):
         main = [self._row(1, 10)]
@@ -310,9 +334,16 @@ class ReadBoardStateOrphanTest(unittest.TestCase):
         self.assertEqual(got, {1: "孤儿新版", 2: "main独有",
                                3: "孤儿独有"})
         self.assertEqual(state["board_src"], "board+main")
-        # 第一步写仍写 main：CAS sha 只认 main 树，孤儿独有行无 sha
-        self.assertIn("board/1.tsv", state["shas"])
-        self.assertNotIn("board/3.tsv", state["shas"])
+        # 第二步写改投孤儿：写目标 board，CAS sha 配孤儿树
+        # （board/1 为孤儿版 blob，main 独有 board/2 无 sha
+        # ＝在孤儿新建，孤儿独有 board/3 有 sha）
+        self.assertEqual(state["board_write_branch"], "board")
+        orphan_sha = subprocess.run(
+            ["git", "-C", tmp, "rev-parse", "origin/board:board/1.tsv"],
+            capture_output=True, text=True).stdout.strip()
+        self.assertEqual(state["shas"]["board/1.tsv"], orphan_sha)
+        self.assertNotIn("board/2.tsv", state["shas"])
+        self.assertIn("board/3.tsv", state["shas"])
 
 
 if __name__ == "__main__":
