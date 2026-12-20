@@ -1,14 +1,28 @@
 {
  "schema": 1,
- "generated_at": 1797755247,
- "generated_jst": "2026-12-20 17:27",
+ "generated_at": 1797755848,
+ "generated_jst": "2026-12-20 17:37",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）"
  ],
- "hash": "bc21eb266cc8a121",
- "count": 1,
+ "hash": "1043b32974ae3367",
+ "count": 2,
  "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 5295,
+   "owner": "bai11",
+   "ref": "ops#692",
+   "waiting_on": "#5295（owner bai11）进度停滞：最后进度 1797754055（epoch）、阶段「装载被拦已升级主agent」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/5295.json",
+   "since": 1797754055,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5295.json",
+   "progress_at": 1797754055,
+   "progress_stage": "装载被拦已升级主agent",
+   "progress_done": 1,
+   "progress_total": 4
+  },
   {
    "category": "ready_unclaimed",
    "row_id": 5326,
@@ -25,14 +39,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 15.6
+  "elapsed_sec": 14.4
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 145,
-  "used_after": 147,
-  "remaining_after": 4853,
+  "delta": 0,
+  "used_before": 277,
+  "used_after": 277,
+  "remaining_after": 4723,
   "reset": 1797757888
  },
  "whole_skip": {
