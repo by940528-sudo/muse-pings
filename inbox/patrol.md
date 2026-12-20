@@ -1,8 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 04:01 JST（epoch 1797793277）
+- 生成：2026-12-21 04:02 JST（epoch 1797793347）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 648→651，remaining 4349）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 654→655，remaining 4345）
 - 卡住 10 项（progress_stalled×10）
 
 ## 卡住 10 项
@@ -15,8 +15,6 @@
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5602 （ops#725）#5602（owner bai2）进度停滞：最后进度 1797791211（epoch）、阶段「拆页与OCR」、已完成 1/6，指针 /home/hatch/workspace/team-next/progress/5602.json（owner bai2）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 5603 （ops#726）#5603（owner bai15）进度停滞：最后进度 1797791134（epoch）、阶段「取原典与管线准备」、已完成 1/5，指针 /home/hatch/workspace/team-next/progress/5603.json（owner bai15）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5604 （ops#727）#5604（owner bai1）进度停滞：最后进度 1797791131（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5604.json（owner bai1）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5605 （ops#728）#5605（owner bai3）进度停滞：最后进度 1797791136（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5605.json（owner bai3）
@@ -26,6 +24,8 @@
 - [progress_stalled] 板行 5617 （ops#738）#5617（owner bai8）进度停滞：最后进度 1797791164（epoch）、尚无进度上报，指针 /home/hatch/workspace/goals/github/hidden_files/checkpoint-5617.md（owner bai8）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5618 （ops#739）#5618（owner bai5）进度停滞：最后进度 1797791447（epoch）、阶段「开工核单」、已完成 1/5，指针 /home/hatch/workspace/team-next/progress/5618.json（owner bai5）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 5619 （ops#740）#5619（owner bai14）进度停滞：最后进度 1797791516（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5619.json（owner bai14）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
