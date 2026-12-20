@@ -1,14 +1,25 @@
 {
  "schema": 1,
- "generated_at": 1797764554,
- "generated_jst": "2026-12-20 20:02",
+ "generated_at": 1797764909,
+ "generated_jst": "2026-12-20 20:08",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 2 项（blocker_idle×1、ready_unclaimed×1）"
  ],
- "hash": "2e516f6a53a9aef1",
- "count": 1,
+ "hash": "37df42b3e34265d1",
+ "count": 2,
  "findings": [
+  {
+   "category": "blocker_idle",
+   "row_id": 5020,
+   "owner": "pool",
+   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 183 分钟，#5326 自 updated 起静默 60 分钟",
+   "since": 1797753927,
+   "action": "催 pool 推进或收口 #5326（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    5020
+   ]
+  },
   {
    "category": "ready_unclaimed",
    "row_id": 5326,
@@ -31,10 +42,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 3,
-  "used_before": 429,
-  "used_after": 432,
-  "remaining_after": 4568,
+  "delta": 1,
+  "used_before": 475,
+  "used_after": 476,
+  "remaining_after": 4524,
   "reset": 1797765117
  },
  "whole_skip": {
