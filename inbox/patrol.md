@@ -1,13 +1,15 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 21:52 JST（epoch 1797771156）
+- 生成：2026-12-20 21:59 JST（epoch 1797771583）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 445→447，remaining 4553）
-- 卡住 3 项（board_gh_conflict×1、owner_silent×1、progress_stalled×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 502→508，remaining 4492）
+- 卡住 4 项（board_gh_conflict×1、owner_silent×1、progress_stalled×2）
 
-## 卡住 3 项
+## 卡住 4 项
 
 - [progress_stalled] 板行 5020 （ops#685）#5020（owner bai12）进度停滞：最后进度 1797766515（epoch）、阶段「等5326终结解锁-门槛复核未满足」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/5020.json（owner bai12）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 5368 （ops#692）#5368（owner bai5）进度停滞：最后进度 1797769758（epoch）、阶段「等主agent装壳」、已完成 2/3，指针 /home/hatch/workspace/team-next/progress/5368.json（owner bai5）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [owner_silent] 板行 5020 （ops#685）bai12（owner bai12）
   - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
