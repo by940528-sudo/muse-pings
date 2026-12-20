@@ -1,14 +1,16 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 19:52 JST（epoch 1797763924）
+- 生成：2026-12-20 19:57 JST（epoch 1797764229）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 369→373，remaining 4627）
-- 卡住 1 项（ready_unclaimed×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 393→398，remaining 4602）
+- 卡住 2 项（ready_unclaimed×1、stale_entity×1）
 
-## 卡住 1 项
+## 卡住 2 项
 
 - [ready_unclaimed] 板行 5326 （ops#692）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai8、bai10、bai12、bai14、bai15）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+- [stale_entity] 板行 5020 （ops#685）ops#685（单）非阻塞静默超 1.5 小时（起算=1797753917，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「活板迁独立孤儿分支：工具全线收口后开工，平滑切换、切后不留残余」，静默可行动行 #5398（owner pool）
+  - 建议：认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
