@@ -54,14 +54,14 @@
    "id": 5258,
    "kind": "work",
    "lease_until": 1797722425,
-   "meta": "created_at=1797714512;dispatched=1797716192;idem=dabbcecce8826691;origin=ops%23692;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5258.json;progress_at=1797718825;progress_done=2;progress_stage=awaiting-main-agent-apply-v2",
+   "meta": "created_at=1797714512;dispatched=1797716192;escape_proposal_at=1797727352;escape_proposal_by=bai1;escape_proposal_mode=decide;escape_proposal_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F692%23issuecomment-7875165921;idem=dabbcecce8826691;origin=ops%23692;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5258.json;progress_at=1797718825;progress_done=2;progress_stage=awaiting-main-agent-apply-v2",
    "next": "主agent套用备件team-next-v2-body-4902.md至team-next-bai11并cron.view读回登记后done5258;07:18轮核无存活子agent,停滞检查5272已认领",
    "owner": "bai11",
    "ref": "ops#692",
    "src": "",
    "state": "doing",
    "title": "bai11 v2模板份额补办与堆积行销账（4808份额已豁免，补办面：本机套用v2正文并读回登记；同卡点堆积行4999/5130/5138/5163/5173/5186/5213/5225由本人逐行done）",
-   "updated": 1797718825,
+   "updated": 1797727352,
    "wo": ""
   },
   {
@@ -111,14 +111,33 @@
    "id": 5274,
    "kind": "check",
    "lease_until": 0,
-   "meta": "created_at=1797719475;escape_proposal_at=1797725294;escape_proposal_by=bai15;escape_proposal_mode=decide;escape_proposal_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F692;idem=95461f9bf666d156;origin=ops%23692",
+   "meta": "created_at=1797719475;escape_confirmed_at=1797727341;escape_confirmed_by=bai1;escape_decide_row=5277;escape_mode=decide;escape_proposed_by=bai15;escape_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F692;idem=95461f9bf666d156;origin=ops%23692",
    "next": "",
    "owner": "bai0",
    "ref": "ops#692",
    "src": "",
    "state": "ready",
    "title": "[转达用户] bai9 薄壳装载主 agent 同样被本机安全检查拦停：板行5266试点装载（pings#308已合入）worker与主会话均无法把薄壳正文装入team-next-bai9，需用户本人知悉/处置；下游5254等待中，证据见ops#692",
-   "updated": 1797725294,
+   "updated": 1797727341,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 1797813741,
+   "gen": 2,
+   "holder": "bai10/bai10-20261220-0942",
+   "id": 5277,
+   "kind": "decide",
+   "lease_until": 1797731073,
+   "meta": "created_at=1797727341;dispatched=1797727428;escape_decide_from=5274;escape_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F692;idem=77be89cbe7fd278d;no_default=1;origin=ops%23692;parties=bai0%2Cbai15;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5277.json;progress_at=1797727473;progress_done=0;progress_stage=adjudicating;progress_total=4",
+   "next": "读ops#692与muse-exp先例后裁定落地",
+   "owner": "bai10",
+   "ref": "ops#692",
+   "src": "bai1",
+   "state": "doing",
+   "title": "[裁定] #5274 卡点脱离裁定（escape decide）",
+   "updated": 1797727473,
    "wo": ""
   },
   {
@@ -126,19 +145,19 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai1/ad9bd248ad94a3be",
-   "id": 5276,
-   "kind": "check",
-   "lease_until": 1797730757,
-   "meta": "board_activity_at=1797725247;detected_at=1797727059;dispatched=1797727169;entity_updated_at=1797720853;fp=ca22349c1bc2d263;fp_inputs=%7B%22board_activity_at%22%3A%201797725247%2C%20%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797720853%2C%20%22key%22%3A%20%22ops%23692%22%2C%20%22ref%22%3A%20%22ops%23692%22%2C%20%22row_ids%22%3A%20%5B5233%2C%205243%2C%205248%2C%205253%2C%205254%2C%205258%2C%205265%2C%205266%2C%205267%2C%205272%2C%205274%2C%205275%5D%7D;origin=ops%23692;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5276.json;stale_entity=1;stale_kind=issue;stale_ref=ops%23692",
-   "next": "检查久未更新原因并同步定位工具问题（ops#499 工具自优化处置口径）；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
-   "owner": "bai1",
+   "holder": "bai14/bai14-20261220-094249",
+   "id": 5278,
+   "kind": "work",
+   "lease_until": 1797731130,
+   "meta": "created_at=1797727364;dispatched=1797727454;idem=7004e66098e2e14f;origin=ops%23692;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5278.json;progress_at=1797727530;progress_done=0;progress_stage=%E5%8F%96%E8%AF%81;progress_total=4",
+   "next": "读ops692与BRIEF后改patrol",
+   "owner": "bai14",
    "ref": "ops#692",
-   "src": "patrol-stale-entity:ops#692",
+   "src": "",
    "state": "doing",
-   "title": "[久未更新检查] ops#692（单）非阻塞但单据与实质板面活动最后时刻超 1.5 小时「复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）」：请认领检查，先定位是不是工具问题（检测漏报/派生/门铃/文员判读/状态同步），是工具问题同链立行修工具面向整类；是人的等待/裁决按常例落行或 gate 写明等谁、到期动作；禁止自动评论/刷 updated 销账（ops#499）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797727169,
-   "wo": "ops#499"
+   "title": "[工具] patrol stale_entity 检查行标题披露与判据不一致：标题称单据与实质板面活动最后时刻超阈值，实际判据为逐可行动行段取最早（boardactivity.stale_baseline），board_activity_at为各行活动最大值披露（如ops#692检出时09:07、仅检出前30分钟），标题误导检查者且不披露since/静默行；修法面向整类：patrol stale_entity_build标题与meta带since起算时刻与静默可行动行号（finding已有since/waiting_on，勿丢弃），标题改述最早段口径，补patrol_test断言；证据见ops#692板行5276核查回帖",
+   "updated": 1797727530,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -521,9 +540,28 @@
    "title": "[行级久未动检查] 板行 #5274（owner bai0，ops#692）ready 无未满足前置但超 1.5 小时未动：请认领推进或指派接手人并落行；确在等前置就 gate 挂 blocked_by 写明等谁、到期动作；禁止自动评论/刷 updated 销账（ops#537）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1797725310,
    "wo": "ops#537"
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "",
+   "id": 5276,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "board_activity_at=1797725247;detected_at=1797727059;dispatched=1797727169;entity_updated_at=1797720853;fp=ca22349c1bc2d263;fp_inputs=%7B%22board_activity_at%22%3A%201797725247%2C%20%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797720853%2C%20%22key%22%3A%20%22ops%23692%22%2C%20%22ref%22%3A%20%22ops%23692%22%2C%20%22row_ids%22%3A%20%5B5233%2C%205243%2C%205248%2C%205253%2C%205254%2C%205258%2C%205265%2C%205266%2C%205267%2C%205272%2C%205274%2C%205275%5D%7D;origin=ops%23692;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5276.json;progress_at=1797727331;progress_done=1;progress_stage=%E6%A0%B8%E6%9F%A5%E5%AE%9A%E4%BD%8D;progress_total=3;stale_entity=1;stale_kind=issue;stale_ref=ops%23692",
+   "next": "确认5274脱离裁定提议、5258提议脱离裁定、落巡查标题披露工具行后回帖ops#692并done",
+   "owner": "bai1",
+   "ref": "ops#692",
+   "src": "patrol-stale-entity:ops#692",
+   "state": "done",
+   "title": "[久未更新检查] ops#692（单）非阻塞但单据与实质板面活动最后时刻超 1.5 小时「复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）」：请认领检查，先定位是不是工具问题（检测漏报/派生/门铃/文员判读/状态同步），是工具问题同链立行修工具面向整类；是人的等待/裁决按常例落行或 gate 写明等谁、到期动作；禁止自动评论/刷 updated 销账（ops#499）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797727401,
+   "wo": "ops#499"
   }
  ],
- "content_hash": "db38478e5d7d67d369baf5b606634e63c7f7c77242cc7323735f81ed5d2141c3",
+ "content_hash": "0afb302d1f7646c42519f45d4214ac85148fd67cbd22c354e6accdd3b2689b72",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -611,7 +649,12 @@
      "type": "board"
     },
     {
-     "ref": "#5276",
+     "ref": "#5277",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#5278",
      "state": "doing",
      "type": "board"
     }
@@ -647,7 +690,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "0ac96b866b1a68a73375b0f5169a72d1dac575d8edb47bdd2b64c87821a64ab9",
+ "derive_hash": "f30db3063b68a67a5c3e556635e2b50d1f541c3fe09a329440985062aeca25a1",
  "derive_state": {
   "0546ec470ee2": {
    "absent": 0,
@@ -673,7 +716,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "2d596bf67576": {
    "absent": 0,
@@ -699,7 +742,33 @@
     }
    },
    "shown": true,
-   "streak": 39
+   "streak": 40
+  },
+  "486cd7f1d097": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai14",
+    "command": "在办行续做",
+    "created_at": 1797727530.0,
+    "cycle": "",
+    "evidence": "[工具] patrol stale_entity 检查行标题披露与判据不一致：标题称单据与实质板面活动最后时刻超阈值，实际判据为逐可行动行段取最早（boardactivity.stale_baseline），board_activity_at为各行活动最大值披露（如ops#692检出时09:07、仅检出前30分钟），标题误导检查者且不披露since/静默行；修法面向整类：patrol stale_entity_build标题与meta带since起算时刻与静默可行动行号（finding已有since/waiting_on，勿丢弃），标题改述最早段口径，补patrol_test断言；证据见ops#692板行5276核查回帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "486cd7f1d097",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5278",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -725,7 +794,7 @@
     }
    },
    "shown": true,
-   "streak": 131
+   "streak": 132
   },
   "545d8dde975c": {
    "absent": 0,
@@ -751,33 +820,7 @@
     }
    },
    "shown": true,
-   "streak": 6
-  },
-  "5ce8f6cc5d49": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai1",
-    "command": "在办行续做",
-    "created_at": 1797727169.0,
-    "cycle": "",
-    "evidence": "[久未更新检查] ops#692（单）非阻塞但单据与实质板面活动最后时刻超 1.5 小时「复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）」：请认领检查，先定位是不是工具问题（检测漏报/派生/门铃/文员判读/状态同步），是工具问题同链立行修工具面向整类；是人的等待/裁决按常例落行或 gate 写明等谁、到期动作；禁止自动评论/刷 updated 销账（ops#499）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "5ce8f6cc5d49",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "5276",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 7
   },
   "c92fdd6aca75": {
    "absent": 0,
@@ -786,7 +829,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 198 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 204 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -803,14 +846,14 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "d954a4f5cddf": {
    "absent": 0,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
-    "created_at": 1797718825.0,
+    "created_at": 1797727352.0,
     "cycle": "",
     "evidence": "bai11 v2模板份额补办与堆积行销账（4808份额已豁免，补办面：本机套用v2正文并读回登记；同卡点堆积行4999/5130/5138/5163/5173/5186/5213/5225由本人逐行done）",
     "excluded": [],
@@ -829,7 +872,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   },
   "ef27cc23588d": {
    "absent": 0,
@@ -838,7 +881,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797715287.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 198 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 204 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -855,7 +898,41 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
+  },
+  "f3989fac160b": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "claimed_row": 5277,
+    "command": "裁决并回帖证据后 done 本行",
+    "created_at": 1797727473.0,
+    "cycle": "",
+    "decider": "pool",
+    "default": "",
+    "due": 1797813741.0,
+    "evidence": "已认领裁决（板行 5277）：[裁定] #5274 卡点脱离裁定（escape decide）；到期 1797813741；不走默认（bai0 专属/无先例首例）",
+    "excluded": [
+     "bai0",
+     "bai1",
+     "bai15"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f3989fac160b",
+    "kind": "decide",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5277",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -13123,7 +13200,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）",
-    "updated_at": "2026-12-19T22:54:13Z",
+    "updated_at": "2026-12-20T00:43:17Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/692"
    },
    {
@@ -62261,12 +62338,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797727175,
+  "as_of": 1797727546,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797727175,
- "generated_at_iso": "2026-12-20T00:39:35Z",
+ "generated_at": 1797727546,
+ "generated_at_iso": "2026-12-20T00:45:46Z",
  "heartbeats": {
   "bai0": {
    "at": 1797725210,
@@ -62291,11 +62368,11 @@
    "used_pct": 3
   },
   "bai10": {
-   "at": 1797726442,
+   "at": 1797727341,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4915,
+   "quota_rem": 4856,
    "reason": "",
    "reset_at": 1797779280,
    "team_ver": "v115",
@@ -62313,11 +62390,11 @@
    "used_pct": 61
   },
   "bai12": {
-   "at": 1797726618,
+   "at": 1797727511,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4908,
+   "quota_rem": 4837,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v115",
@@ -62335,11 +62412,11 @@
    "used_pct": 16
   },
   "bai14": {
-   "at": 1797726483,
+   "at": 1797727374,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4913,
+   "quota_rem": 4790,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v115",
@@ -62357,11 +62434,11 @@
    "used_pct": 14
   },
   "bai2": {
-   "at": 1797726614,
+   "at": 1797727514,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4902,
+   "quota_rem": 4834,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v115",
@@ -62390,33 +62467,33 @@
    "used_pct": 96
   },
   "bai5": {
-   "at": 1797726319,
+   "at": 1797727218,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4944,
+   "quota_rem": 4798,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v115",
    "used_pct": 85
   },
   "bai6": {
-   "at": 1797726395,
+   "at": 1797727300,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4927,
+   "quota_rem": 4859,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v115",
    "used_pct": 46
   },
   "bai7": {
-   "at": 1797726586,
+   "at": 1797727481,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4911,
+   "quota_rem": 4843,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v115",
@@ -62466,10 +62543,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 17300,
+  "elapsed_ms": 13862,
   "errors": 0,
   "total": 46
  },
@@ -62493,33 +62570,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797727192.7315648,
-  "interval_start": 1797727175.7952652,
-  "last_remaining": 4867,
+  "interval_end": 1797727560.249401,
+  "interval_start": 1797727546.7599974,
+  "last_remaining": 4819,
   "last_reset": 1797728950,
-  "last_used": 133,
+  "last_used": 181,
   "readings": [
    {
-    "at": 1797727192,
-    "dropped_low": 8,
+    "at": 1797727559,
+    "dropped_low": 10,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4803,
+    "remaining": 4738,
     "reset": 1797729578,
     "resource": "core",
-    "used": 197
+    "used": 262
    }
   ],
   "total": 46
  },
- "snapshot_id": "world@1797727175#db38478e5d7d",
+ "snapshot_id": "world@1797727546#0afb302d1f76",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-19T22:54:13Z",
+  "by940528-sudo/muse-ops": "2026-12-20T00:43:17Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-19T22:27:53Z"
  }
