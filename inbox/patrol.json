@@ -1,12 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797802850,
- "generated_jst": "2026-12-21 06:40",
+ "generated_at": 1797802907,
+ "generated_jst": "2026-12-21 06:41",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）"
+  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）",
+  "GitHub 侧 22 处读不到（unknown 不当干净）"
  ],
- "hash": "9c8b896476405066",
+ "hash": "0fa55f6b064bf9d2",
  "count": 2,
  "findings": [
   {
@@ -28,8 +29,8 @@
    "row_id": 5854,
    "owner": "pool",
    "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai3、bai5、bai6、bai7、bai10、bai12、bai14）",
-   "since": 1797802796,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai5、bai6、bai7、bai10、bai12、bai14）",
+   "since": 1797802906,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
@@ -37,16 +38,52 @@
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
+  "xrepo_error_repos": [
+   "muse-ops",
+   "muse-trpg",
+   "muse-btc",
+   "muse-exp",
+   "muse-math",
+   "muse-pings",
+   "sw-2.5.1"
+  ],
+  "xrepo_errors": {
+   "muse-ops": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "muse-trpg": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "muse-btc": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "muse-exp": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "muse-math": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "muse-pings": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "sw-2.5.1": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试"
+  },
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 25.8
+  "elapsed_sec": 28.2,
+  "gh_unknown_detail": {
+   "ops#685": "issues/685 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#717": "issues/717 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#745": "issues/745 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#755": "issues/755 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#759": "issues/759 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#770": "issues/770 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#782": "issues/782 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#783": "issues/783 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#784": "issues/784 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#786": "issues/786 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#787": "issues/787 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#788": "issues/788 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "ops#791": "issues/791 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "pings#329": "issues/329 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 906s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
+   "pings#332": "issues/332 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 906s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试"
+  },
+  "gh_unknown_refs": 15
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 718,
-  "used_after": 722,
-  "remaining_after": 4278,
+  "delta": 7,
+  "used_before": 726,
+  "used_after": 733,
+  "remaining_after": 4267,
   "reset": 1797804874
  },
  "whole_skip": {
