@@ -1,22 +1,59 @@
 {
  "schema": 1,
- "generated_at": 1797749580,
- "generated_jst": "2026-12-20 15:53",
+ "generated_at": 1797752643,
+ "generated_jst": "2026-12-20 16:44",
  "wake": true,
  "reasons": [
-  "卡住 1 项（stale_unblocked×1）"
+  "卡住 1 项（stale_entity×1）"
  ],
- "hash": "1f57ff589ade0245",
+ "hash": "35638b8ebea43a8a",
  "count": 1,
  "findings": [
   {
-   "category": "stale_unblocked",
-   "row_id": 5274,
-   "owner": "bai0",
+   "category": "stale_entity",
+   "row_id": 5254,
+   "row_ids": [
+    5233,
+    5243,
+    5248,
+    5253,
+    5254,
+    5258,
+    5265,
+    5266,
+    5267,
+    5272,
+    5274,
+    5275,
+    5276,
+    5277,
+    5278,
+    5279,
+    5280,
+    5281,
+    5283,
+    5285,
+    5286,
+    5291,
+    5292,
+    5294,
+    5295,
+    5306,
+    5308,
+    5318
+   ],
+   "owner": "pool",
    "ref": "ops#692",
-   "waiting_on": "#5274（owner bai0）无未满足前置，静默起算=1797733584（max(updated=1797733584, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797733584,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+   "entity_kind": "issue",
+   "entity_updated_at": 1797740125,
+   "board_activity_at": 1797752591,
+   "entity_title": "复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）",
+   "waiting_on": "ops#692（单）非阻塞静默超 1.5 小时（起算=1797740125，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）」，静默可行动行 #5265",
+   "since": 1797740125,
+   "stale_row_ids": [
+    5265
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -25,15 +62,15 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 24.4
+  "elapsed_sec": 16.3
  },
  "error": null,
  "rest": {
   "delta": 0,
-  "used_before": 163,
-  "used_after": 163,
-  "remaining_after": 4837,
-  "reset": 1797750628
+  "used_before": 202,
+  "used_after": 202,
+  "remaining_after": 4798,
+  "reset": 1797754281
  },
  "whole_skip": {
   "members": {},
