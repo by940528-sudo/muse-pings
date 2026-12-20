@@ -130,7 +130,7 @@ class ReconcilerStructureTest(unittest.TestCase):
                        "kind": "work", "src": "auto-653",
                        "title": "derive 单引擎切换！"}}
         res = apply_mod.ActionApplier(
-            store.Store(backend)).apply([act], [manual], {}, now)
+            store.Store(backend), board_branch="main").apply([act], [manual], {}, now)
         self.assertEqual(res["written"], [])
         self.assertEqual(res["skipped_dup"], ["auto-653"])
         self.assertEqual(backend.files, {})

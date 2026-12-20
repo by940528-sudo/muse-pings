@@ -229,7 +229,7 @@ class Rework228Test(unittest.TestCase):
                     title="[核] x", kind="check", src="test-draft-origin")
         act = {"kind": "check", "text": "x", "writes": 1,
                "draft": "提示 {row_id}", "row": row}
-        res = iolive.ActionApplier(store.Store(ft)).apply([act], [], {}, T)
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply([act], [], {}, T)
         self.assertEqual(res["failed"], [])
         stored = teamlib.parse_board(
             list(ft.files.values())[0])[0]

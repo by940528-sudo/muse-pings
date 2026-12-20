@@ -58,13 +58,19 @@ CREATE_EXISTS_STATUS = 422
 # 模块先改本表、再写代码；删类别同批删行（lint 核覆盖）。
 # board 的写入者是「认领人本人＋reconciler」一个角色面：
 # 成员经 team 写自己的行，文员/巡查（reconciler 面）经
-# reconciler/apply、patrol 落派生行与收尾——同一角色声明、三个
-# 构造模块，名单外第四个模块写 board 即红。
+# reconciler/apply、patrol、wholeskip 落派生行与收尾——同一
+# 角色声明、五个构造模块（boardio 承巡查物化/提交构造），
+# 名单外第六个模块写 board 即红。
+# branch=board 为迁移第二步目标分支：孤儿分支建成前写目标
+# 随分支缺席回退 main（boardio.machine_snapshot 与成员面
+# 三态同口径），建成后一切 board 写只落 board 分支；声明
+# 与机器面改投同批生效，过渡期不另设 main 声明冒充双写者。
 SINGLE_WRITERS = (
-    {"category": "board", "branch": "main",
+    {"category": "board", "branch": ("board", "main"),
      "paths": ("board/",),
      "writer": "认领人本人＋reconciler",
-     "modules": ("team", "reconciler/apply.py", "patrol.py")},
+     "modules": ("team", "reconciler/apply.py", "patrol.py",
+                 "wholeskip.py", "boardio.py")},
     {"category": "archive", "branch": "archive",
      "paths": ("board-archive/",),
      "writer": "reconciler",
@@ -105,7 +111,8 @@ def writer_for_path(path, branch=None):
     不给时跨分支同名路径取长前缀者。"""
     best = None
     for row in SINGLE_WRITERS:
-        if branch is not None and row["branch"] != branch:
+        branches = row["branch"] if isinstance(row["branch"], tuple) else (row["branch"],)
+        if branch is not None and branch not in branches:
             continue
         for prefix in row["paths"]:
             if path == prefix or path.startswith(prefix):
@@ -328,6 +335,8 @@ class Store:
         last = None
         for attempt in range(1, retries + 1):
             entries, expect_shas, result = plan()
+            if not entries:
+                return result  # 空批不落空提交（如归档 main 独有行无删除段）
             if expect_shas and not _accepts_expect_shas(batch):
                 raise ConflictError(
                     CONFLICT_STATUS, "batch-no-expect-sha", branch)
@@ -658,53 +667,64 @@ class FakeBackend:
     root 给定时落盘 root/<path>（issue 侧落 fake-issues/，
     真实板/单据零写入）。
     CAS 语义同 GitHub Contents：新建撞已有 422、sha 不符 409、
-    删不存在 404、batch expect 不符 409 零写入。"""
+    删不存在 404、batch expect 不符 409 零写入。
+    分支维度：同 path 在不同 branch 是不同文件（board 孤儿
+    分支与 main 同名 board/<id>.tsv 不得串面）；main/缺省沿
+    旧键（内存 files 的 path 键、落盘 root/<path>），其余
+    分支内存键 "<branch>:<path>"、落盘 root@<branch>/<path>。"""
 
     def __init__(self, root=None, files=None):
         self.root = root
         self.files = dict(files or {})  # path -> text（内存模式）
         self.issues = {}  # (repo, number) -> dict（内存模式）
         self.writes = []  # [(path, sha)] 落写记录（测试断言用）
+        self.write_branches = []  # 与 writes 同序的 branch 记录
 
-    def _dest(self, path):
-        return os.path.join(self.root, path)
+    @staticmethod
+    def _key(path, branch=None):
+        return path if branch in (None, "main") else f"{branch}:{path}"
 
-    def _read_file(self, path):
+    def _dest(self, path, branch=None):
+        if branch in (None, "main"):
+            return os.path.join(self.root, path)
+        return os.path.join(self.root + "@" + branch, path)
+
+    def _read_file(self, path, branch=None):
         if self.root:
             try:
-                with open(self._dest(path), "rb") as f:
+                with open(self._dest(path, branch), "rb") as f:
                     return f.read().decode("utf-8")
             except FileNotFoundError:
                 return None
-        return self.files.get(path)
+        return self.files.get(self._key(path, branch))
 
-    def _write_file(self, path, content):
+    def _write_file(self, path, content, branch=None):
         if self.root:
-            dest = self._dest(path)
+            dest = self._dest(path, branch)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "wb") as f:
                 f.write(content.encode("utf-8"))
         else:
-            self.files[path] = content
+            self.files[self._key(path, branch)] = content
 
-    def _remove_file(self, path):
+    def _remove_file(self, path, branch=None):
         if self.root:
             try:
-                os.remove(self._dest(path))
+                os.remove(self._dest(path, branch))
             except FileNotFoundError:
                 pass
         else:
-            self.files.pop(path, None)
+            self.files.pop(self._key(path, branch), None)
 
     def get_contents(self, repo, path, branch=None):
-        text = self._read_file(path)
+        text = self._read_file(path, branch)
         if text is None:
             return 404, None, None
         return 200, text, blob_sha(text)
 
     def put_contents(self, repo, path, content, message, sha=None,
                      branch=None):
-        cur = self._read_file(path)
+        cur = self._read_file(path, branch)
         if cur is not None and sha is None and not self.root:
             # 影子落盘模式旧口径：本地文件即基底、无条件覆盖
             # （workflow 统一提交）；内存模式守 Contents 语义。
@@ -712,12 +732,13 @@ class FakeBackend:
         if cur is not None and sha is not None \
                 and blob_sha(cur) != sha:
             return CONFLICT_STATUS, {"message": f"{path} sha 不符"}
-        self._write_file(path, content)
+        self._write_file(path, content, branch)
         self.writes.append((path, sha))
+        self.write_branches.append(branch or "main")
         return (200 if cur is not None else 201), {}
 
     def delete_contents(self, repo, path, message, sha=None, branch=None):
-        cur = self._read_file(path)
+        cur = self._read_file(path, branch)
         if cur is None:
             return 404, {}
         if sha is not None and not self.root \
@@ -726,23 +747,25 @@ class FakeBackend:
             # （transfer 清理载荷 sha 为远端树 sha，与影子文件
             # 字节无关）；内存模式守 Contents CAS 语义。
             return CONFLICT_STATUS, {"message": f"{path} sha 不符"}
-        self._remove_file(path)
+        self._remove_file(path, branch)
         self.writes.append((path, sha))
+        self.write_branches.append(branch or "main")
         return 200, {}
 
     def batch_write(self, repo, branch, entries, message,
                     expect_shas=None):
         for path, expect in (expect_shas or {}).items():
-            cur = self._read_file(path)
+            cur = self._read_file(path, branch)
             if cur is None or blob_sha(cur) != expect:
                 return CONFLICT_STATUS, {
                     "expect_shas_mismatch": [path]}
         for path, content in entries:
             if content is None:
-                self._remove_file(path)
+                self._remove_file(path, branch)
             else:
-                self._write_file(path, content)
+                self._write_file(path, content, branch)
             self.writes.append((path, None))
+            self.write_branches.append(branch or "main")
         return 200, {}
 
     # ---- issue 侧（影子落文件/内存，真实单据零写入） ----

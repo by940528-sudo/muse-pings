@@ -68,6 +68,7 @@ import subprocess
 import sys
 import time
 
+import boardio  # 活板孤儿分支机器面双读（迁移第二步 2b）
 import inbox as inbox_mod  # world 分支文件读（判据层）
 import store  # world 发布单点（ops#647）
 from gh import transport
@@ -877,21 +878,23 @@ def detect_whole_skip(root, now, fetch_archive=False):
     读不到时 detections 为空、summary.error 披露——不当干净、
     不假报检出（板行 3294）。"""
     return wholeskip.detect_summary(root, now, fetch_archive)
+materialize_board, commit_board = boardio.materialize_board, boardio.commit_board
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="脚本巡查（ops#261 Phase 0）")
-    ap.add_argument("--mode", choices=MODES, default=None,
-                    help="覆盖开关（缺省 script）")
+    ap.add_argument("--mode", choices=MODES, default=None, help="覆盖开关（缺省 script）")
+    ap.add_argument("--commit-board", action="store_true",
+                    help="只提交 board/ 触碰路径到写目标分支（workflow 提交步）")
     ap.add_argument("--emit-row", action="store_true",
                     help="非空落池异常行、转空自动收尾（Actions 用）")
-    ap.add_argument("--root", default=_DIR,
-                    help="仓根（默认脚本所在目录；测试可指临时目录）")
-    ap.add_argument("--now", type=int, default=None,
-                    help="注入当前 epoch（测试用）")
+    ap.add_argument("--root", default=_DIR, help="仓根（默认脚本所在目录）")
+    ap.add_argument("--now", type=int, default=None, help="注入当前 epoch（测试用）")
     ap.add_argument("--out-dir", default=None,
                     help="本地预检把巡查产物写到该目录（缺省不落文件；"
                          "生产 --emit-row 发布 world 分支）")
     args = ap.parse_args(argv)
+    if args.commit_board:
+        return commit_board(args.root)
     now = args.now or int(time.time())
     try:
         mode = resolve_mode(args.mode)
@@ -935,6 +938,11 @@ def main(argv=None):
     if args.emit_row:
         archive_rows = teamlib.load_archive_rows(
             args.root, fetch=True)
+        try:
+            materialize_board(args.root, archive_rows)
+        except RuntimeError as e:  # unknown fail-closed 不落行
+            print(f"error: {e}，本轮不落行下轮重试", file=sys.stderr)
+            return EXIT_BAD
         act = apply_board(os.path.join(args.root, "board"),
                           archive_rows,
                           aggregate_wake(payload), inbox["hash"], now,

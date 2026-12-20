@@ -99,7 +99,10 @@ class ReconcileWorkflowTest(unittest.TestCase):
         # 或把产物带回 main）。
         t = self.text
         self.assertIn("Commit patrol board changes", t)
-        self.assertIn("git add board\n", t)
+        # 迁移第二步 2b：提交步只提交触碰路径到写目标分支，
+        # 不再整目录 git add board 后在 main commit/rebase。
+        self.assertIn("python3 patrol.py --commit-board", t)
+        self.assertNotIn("git add board", t)
         self.assertNotIn("git add inbox", t)
         self.assertNotIn("-- board inbox", t)
         self.assertIn(

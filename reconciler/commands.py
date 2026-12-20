@@ -363,7 +363,7 @@ def reconcile_slash_scan(ev, rows, now, stamps=None):
 
 
 def cli_command(me, argv, vals, is_pr, read_state, store_obj,
-                archived_ids, now_ts):
+                archived_ids, now_ts, board_target=None):
     """team command CLI 入口：命令评论九命令的 CLI 入口（终稿第 13 条）。
     与评论入口共用 rules.command.guard_command 同一套 guard、
     reconciler.commands.apply_command 同一条 apply 路径；--idem
@@ -426,8 +426,16 @@ def cli_command(me, argv, vals, is_pr, read_state, store_obj,
                            idem_key=vals["--idem"] or None,
                            is_pr=is_pr, pr_head=vals["--pr-head"])
     rows, stamps, shas, _meta = read_state()
-    applier = ActionApplier(store_obj)
+    branch, main_shas, main_won = board_target() if board_target else ("unknown", {}, set())
+    if branch not in ("main", "board"):
+        print("error: 活板孤儿分支在/缺席未明，拒绝写板防双写；稍后重试",
+              file=sys.stderr)
+        return 1
+    applier = ActionApplier(store_obj, board_branch=branch)
     applier.archived_ids = set(archived_ids)
+    applier.main_only_ids = {r["id"] for r in rows if branch == "board"
+                             and f"board/{r['id']}.tsv" not in shas}
+    applier.main_won_ids, applier.main_shas = set(main_won), dict(main_shas)
     actions, result = apply_command(cmd, rows, shas, now_ts, stamps,
                                     applier=applier)
     for a in actions:

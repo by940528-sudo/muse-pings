@@ -108,7 +108,7 @@ def archive_row(clone, rid, fetch=False):
 
 def archive_batch_split(entries, archive_dir=None):
     """归档批 entries 按路径分流（ops#658）：归档副本落
-    archive 分支，board 原件删除落 main。"""
+    archive 分支，board 原件删除落写目标分支（board/main）。"""
     prefix = (archive_dir or schema.ARCHIVE_DIR) + "/"
     arch = [(p, c) for p, c in entries if p.startswith(prefix)]
     board = [(p, c) for p, c in entries if not p.startswith(prefix)]

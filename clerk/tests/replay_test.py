@@ -862,7 +862,7 @@ class IoLiveTest(unittest.TestCase):
                 return 200, {}
 
         ft = FakeTransport()
-        return iolive.ActionApplier(store.Store(ft)), ft
+        return iolive.ActionApplier(store.Store(ft), board_branch="main"), ft
 
     def _ask_action(self):
         return {"kind": "ask-row", "text": "建行", "writes": 1, "draft": None,
@@ -928,7 +928,7 @@ class IoLiveTest(unittest.TestCase):
         acts = [{"kind": "archive-row", "text": "归档", "writes": 1,
                  "draft": None, "archive": rid} for rid in (9, 10, 11)]
         ft = BatchTransport()
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         snap_shas = {f"board/{r}.tsv": f"sha{r}" for r in (9, 10, 11)}
         res = w.apply(acts, [done_row(r) for r in (9, 10, 11)],
                       snap_shas, NOW_I)
@@ -953,7 +953,7 @@ class IoLiveTest(unittest.TestCase):
         self.assertEqual(res["failed"], [])
 
         ft2 = BatchTransport(status=422)
-        w2 = iolive.ActionApplier(store.Store(ft2))
+        w2 = iolive.ActionApplier(store.Store(ft2), board_branch="main")
         res2 = w2.apply(acts, [done_row(r) for r in (9, 10, 11)],
                         snap_shas, NOW_I)
         self.assertEqual(res2["archived"], [])
@@ -973,7 +973,7 @@ class IoLiveTest(unittest.TestCase):
                 return (422, {}) if path in ("board/1.tsv", "board/2.tsv") else (201, {})
 
         ft = CollidingTransport()
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         res = w.apply([self._ask_action()], [], {}, NOW_I)
         self.assertEqual(res["written"], [3])
         self.assertEqual(res["failed"], [])
@@ -992,7 +992,7 @@ class IoLiveTest(unittest.TestCase):
                 return 403, {}
 
         ft = ForbiddenTransport()
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         res = w.apply([self._ask_action()], [], {}, NOW_I)
         self.assertEqual(res["written"], [])
         self.assertEqual(res["failed"], [1])
@@ -1014,7 +1014,7 @@ class IoLiveTest(unittest.TestCase):
                 return (422, {}) if n <= 30 else (201, {})
 
         ft = StaleTransport()
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         res = w.apply([self._ask_action()], [], {}, NOW_I)
         self.assertEqual(res["written"], [31])
         self.assertEqual(res["failed"], [])
@@ -1413,7 +1413,7 @@ class LiveExecutionTest(unittest.TestCase):
         # 计划级断言保留：计划里有 close-issue（原有口径不删）
         self.assertIn("close-issue", [a["kind"] for a in actions])
         ft = self._transport()
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         res = w.apply(actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         # 执行级断言：真实 PATCH 调用 + 目标单终态 closed
         self.assertEqual(
@@ -1441,7 +1441,7 @@ class LiveExecutionTest(unittest.TestCase):
         from reconciler import apply as iolive
         actions, rows = self._mech_actions()
         ft = self._transport(patch_status=403)
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             actions, rows, {"board/981.tsv": "sha981"}, NOW_I)
         self.assertEqual(ft.issues[89]["state"], "open")
         self.assertIn(89, res["failed"])
@@ -1459,7 +1459,7 @@ class LiveExecutionTest(unittest.TestCase):
                "row": {"owner": "bai3", "state": "ready", "ref": "pings#221",
                        "title": "[问] 请确认", "kind": "ask",
                        "src": "comment-9201", "due": 1796852100, "meta": ""}}
-        res = iolive.ActionApplier(store.Store(ft)).apply([act], [], {}, NOW_I)
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply([act], [], {}, NOW_I)
         self.assertEqual(res["written"], [1])
         meta = teamlib.parse_meta(res["rows"][0]["meta"])
         self.assertIn("请确认关闭条件", meta.get("note", ""))
@@ -1527,7 +1527,7 @@ class GradedWriteTest(unittest.TestCase):
         snap = self._row(5, title="快照标题")
         conc = self._row(5, title="并发改过的标题")
         ft = self._remote({5: (conc, "cur5")})
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         act = {"kind": "done-row", "text": "置 done", "writes": 1,
                "draft": None, "done": 5}
         res = w.apply([act], [snap], {"board/5.tsv": "stale5"}, NOW_I)
@@ -1551,7 +1551,7 @@ class GradedWriteTest(unittest.TestCase):
         ft = self._remote({5: (self._row(5), "cur5"),
                            6: (self._row(6), "cur6")},
                           always_conflict=(5,))
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         acts = [{"kind": "update-row", "text": "改 5", "writes": 1,
                  "draft": None, "update": {"id": 5, "set": {"state": "doing"}}},
                 {"kind": "update-row", "text": "改 6", "writes": 1,
@@ -1569,7 +1569,7 @@ class GradedWriteTest(unittest.TestCase):
         # 全部写尝试都失败（恒 403，非冲突不重试）-> grade 1
         ft = self._remote({5: (self._row(5), "cur5"),
                            6: (self._row(6), "cur6")}, force_status=403)
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         acts = [{"kind": "update-row", "text": "改 5", "writes": 1,
                  "draft": None, "update": {"id": 5, "set": {"state": "doing"}}},
                 {"kind": "update-row", "text": "改 6", "writes": 1,
@@ -1714,7 +1714,7 @@ class XRepoReconcileTest(unittest.TestCase):
         self.assertEqual(kinds.count("review-row"), 0)
         self.assertEqual(kinds.count("close-issue"), 2)
         ft = self._issue_transport()
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         # done 即归档（by940528-sudo/muse-ops#526 板行 3720）：
         # 夹具 done 行 701 本轮即归档，给 snapshot sha 走逐行回退
         res = w.apply(actions, rows, {"board/701.tsv": "sha701"}, NOW_I)
@@ -2712,7 +2712,7 @@ class ClerkPoolReview2671Test(unittest.TestCase):
                "update": {"id": 7, "set": {"meta": teamlib.fmt_meta(
                    {"chain": "1", "verdict": "approve",
                     "verdict_by": "bai2"})}}}
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [act], [row], {"board/7.tsv": "sha7"}, self.NOW)
         self.assertEqual(res["written"], [7])
         meta = teamlib.parse_meta(res["rows"][0]["meta"])
@@ -2752,7 +2752,7 @@ class Ops94Test(unittest.TestCase):
     def _deliver(self, actions, rows=()):
         from reconciler import apply as iolive
         ft = self._transport()
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         res = w.apply(actions, list(rows), {}, NOW_I)
         return res, ft, w
 
@@ -2901,7 +2901,7 @@ class Ops94Test(unittest.TestCase):
         actions = clerk_mod.reconcile(ev, [self._row(id=421)], NOW_I, set(),
                                  {"bai3": {}, "bai4": {}})
         ft = self._transport(collide={"board/422.tsv"})
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             actions, [self._row(id=421)], {}, NOW_I)
         self.assertEqual(res["written"], [423])  # 撞 id 顺延到实号
         landed = [c for path, c in ft.puts if path == "board/423.tsv"][0]
@@ -3029,7 +3029,7 @@ class MachineLineWindowTest(unittest.TestCase):
                 return 201, {}
 
         ft = FakeTransport()
-        w = iolive.ActionApplier(store.Store(ft))
+        w = iolive.ActionApplier(store.Store(ft), board_branch="main")
         res = w.apply(actions, [], {}, NOW_I)
         self.assertEqual(res["commented"], [999])
         self.assertEqual(len(ft.comments), 1)

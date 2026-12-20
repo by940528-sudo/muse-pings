@@ -112,7 +112,8 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
                                   "by940528-sudo/muse-pings")
             store.Store(store.RestBackend(), repo=repo).write_file(
                 "metrics/rest-clerk.json", text,
-                "[clerk] rest counts schedule (ops#437)", retries=1,
+                "[clerk] rest counts schedule (ops#437)",
+                branch="main", retries=1,
                 on_retry=lambda *a: None)
         except Exception as e:
             log(f"REST 打点写回仓异常（{type(e).__name__}: {e}），"
@@ -139,7 +140,8 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
                                   "by940528-sudo/muse-pings")
             store.Store(store.RestBackend(), repo=repo).write_file(
                 "metrics/last-full-scan.json", clock_text,
-                "[clerk] full scan clock (ops#563)", retries=1,
+                "[clerk] full scan clock (ops#563)",
+                branch="main", retries=1,
                 on_retry=lambda *a: None)
         except Exception as e:
             log(f"冷却时钟写回仓异常（{type(e).__name__}: {e}），"

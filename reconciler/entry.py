@@ -21,6 +21,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import archiveio  # noqa: E402 归档分支读法（ops#658）
+import boardio  # noqa: E402 活板孤儿分支机器面双读
 import schema  # noqa: E402
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 import teamlib  # noqa: E402
@@ -48,6 +49,41 @@ from .misc import (  # noqa: E402
 
 
 archive_batch_split = archiveio.archive_batch_split
+
+
+
+def _machine_board_snapshot(repo_root, board_dir, rows, arch_rows,
+                            degraded):
+    """机器面双读（迁移第二步 2b）：真板且在 git 克隆内时
+    main 快照行与孤儿分支合并（gen 围栏＋归档墓碑同成员
+    面），规划与落写同吃合并行、shas 配写目标树；分支缺席
+    原样 main，unknown 由调用方 live fail-closed。"""
+    snap = {"rows": rows, "shas": {}, "write_branch": "main",
+            "main_only_ids": set(), "main_won_ids": set(), "main_shas": {}}
+    if os.path.basename(os.path.abspath(board_dir)) != "board" \
+            or not os.path.exists(os.path.join(repo_root, ".git")):
+        return snap
+    main_shas = apply_mod.snapshot_shas(board_dir)
+    if len(main_shas) != len(rows):  # main 坏文件：fail-closed
+        snap["write_branch"] = "unknown"
+        degraded.append("main 板面有坏文件，写目标 unknown")
+        return snap
+    bad = []
+    snap = boardio.machine_snapshot(
+        repo_root, rows, main_shas, {r["id"] for r in arch_rows}, bad)
+    if bad:
+        degraded.append(f"board 双读合并：{'、'.join(bad)}")
+    if snap["write_branch"] == "unknown":
+        degraded.append("board 分支在/缺席未明，写目标 unknown")
+    return snap
+
+
+def _board_state_stable(repo_root, board_dir, snap):
+    """落写前复核分支状态未翻转（规划期间建/删分支则放弃）。"""
+    if os.path.basename(os.path.abspath(board_dir)) != "board" or not os.path.exists(os.path.join(repo_root, ".git")):
+        return True
+    want = "present" if snap["write_branch"] == "board" else "absent"
+    return boardio.fetch_board_branch(repo_root) == want
 
 
 def load_stamps_branch(repo_root):
@@ -633,8 +669,7 @@ def main(argv=None):
         with open(args.dedup_file, encoding="utf-8") as f:
             seen.update(json.load(f))
         log(f"去重记录已载入 {len(seen)} 条（只读，干跑不写）")
-    board_dir = args.board_dir
-    repo_root = os.path.dirname(os.path.abspath(board_dir))
+    board_dir, repo_root = args.board_dir, os.path.dirname(os.path.abspath(args.board_dir))
     rows = schema.load_board_dir(board_dir)
     # 归档证据无条件载入（板行 3758）：一切对账入口同判据含
     # 归档 src/ref/id。旧门控只给 schedule/comment 载入，但
@@ -667,6 +702,10 @@ def main(argv=None):
     ev["archived_srcs"] = sorted({r["src"] for r in arch_rows
                                   if r.get("src")})
     ev["archived_rows"] = arch_rows
+    board_snap = _machine_board_snapshot(repo_root, board_dir, rows, arch_rows, degraded)
+    rows = board_snap["rows"]
+    if board_snap["write_branch"] == "unknown" and mode != "dry-run":
+        log("board 分支在/缺席未明：live 整轮拒绝写板（fail-closed 防双写），下轮重试"); return 1
     ev["archived_done"] = {}
     for r in arch_rows:
         if (r.get("state") == "done" and r.get("ref")
@@ -703,30 +742,27 @@ def main(argv=None):
         seen.add(ev["key"])  # 干跑不落盘；语义对齐 P0-6：处理成功后才记 seen
         return 0
     kept = emit(actions, return_kept=True, members=_members(rows, stamps))
-    # live（已过 CLERK_LIVE_ENABLE 门禁）：写板经 store 单点、
-    # Actions 本地 git 后端（ops#647），撞并发由 store 重放 plan；
-    # 归档副本落 archive 分支、board 删除落 main（ops#658）。
-    # issue 侧经 RestBackend（凭据分离口径在 store 内）。
+    # live：写板经 store 单点 GitBackend，归档副本落 archive
+    # 分支、board 删除落写目标分支；issue 侧 RestBackend。
     import store
     from gh import transport
-    repo_full = ((payload.get("repository") or {}).get("full_name")
-                 or apply_mod.REPO)
-    _st, tree = transport.call_api(
-        "GET", repo_full, "git/trees/HEAD?recursive=1")
-    # CAS 配对（板行 3335）：board 行内容取开局同步的本地快照
-    # （schema.load_board_dir(board_dir)），其 blob sha 必须由同一快照文件
-    # 本地现算——旧路在此现取远端 HEAD 树 sha 配快照旧行，
-    # 并发 done 恰落两读之间时新 sha＋旧行整行写回、已 done 行
-    # 被计轮等元数据更新复活（2026-12-15 板行 3331 实发）。
-    # transfer/ 删除无本地快照行内容、只删文件，仍用远端树 sha。
+    repo_full = (payload.get("repository") or {}).get("full_name") or apply_mod.REPO
+    _st, tree = transport.call_api("GET", repo_full, "git/trees/HEAD?recursive=1")
+    # CAS 配对：board sha 必须与规划行同源快照（main 本地现算
+    # 或孤儿树 sha），不得现取远端 HEAD 树配旧行（done 复活
+    # 实发）；transfer/ 只删文件，仍用远端树 sha。
     shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
             if x.get("path", "").startswith("transfer/")}
-    shas.update(apply_mod.snapshot_shas(board_dir))
+    # shas 配写目标树；main 独有行缺席＝写时在孤儿新建物化
+    shas.update(board_snap["shas"] if board_snap["write_branch"] == "board" else apply_mod.snapshot_shas(board_dir))
+    if not _board_state_stable(repo_root, board_dir, board_snap):
+        log("board 分支状态已翻转：整轮放弃下轮重做"); return 1
     applier = apply_mod.ActionApplier(
-        store.Store(store.GitBackend(repo_root, ident="clerk"),
-                    repo=repo_full),
-        issues=store.RestBackend(), repo=repo_full)
-    applier.archived_ids = archiveio.archived_ids_branch(repo_root, fetch=True)
+        store.Store(store.GitBackend(repo_root, ident="clerk"), repo=repo_full),
+        issues=store.RestBackend(), repo=repo_full,
+        board_branch=board_snap["write_branch"])
+    applier.archived_ids = archiveio.archived_ids_branch(repo_root, fetch=True); applier.main_only_ids = board_snap["main_only_ids"]
+    applier.main_won_ids, applier.main_shas = board_snap.get("main_won_ids") or set(), board_snap.get("main_shas") or {}
     result = applier.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"failed={result['failed']} "

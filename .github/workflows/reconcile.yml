@@ -39,10 +39,16 @@ on:
     # 轮询底线补强（by940528-sudo/muse-ops#443 实测）：schedule
     # 投递实测中位间隔 83 分钟（名义 30 分钟，近 30 次运行
     # 样本，ops#443 证据帖），单靠定时扫描的跨仓感知延迟过
-    # 长。成员 team 落行/销行必推 board/ 到 main（成员令牌
-    # 推送会触发 workflow），以此事件驱动一轮对账扫描，忙
-    # 时自动加密、闲时不空转。文员/patrol 写板走
-    # github.token（GITHUB_TOKEN 推送不触发 workflow），无自环。
+    # 长。成员 team 落行/销行推 board/（成员令牌推送会触发
+    # workflow），以此事件驱动一轮对账扫描，忙时自动加密、
+    # 闲时不空转。文员/patrol 写板走 github.token
+    # （GITHUB_TOKEN 推送不触发 workflow），无自环。
+    # 活板迁孤儿分支后成员写改投 board 分支：该分支树只含
+    # board/、无 workflow 定义，push 不触发本 workflow（既定
+    # 事实），对账靠 clerk schedule＋issue/PR 事件腿补触发；
+    # board-only 事件（claim/progress）本就不需文员即时动作，
+    # done 归档/verdict 派生由 schedule 与评论事件覆盖。main
+    # 的 board/** push 触发保留给过渡期旧写者与回滚面。
     branches: [main]
     paths: ["board/**"]
   repository_dispatch:
@@ -100,7 +106,10 @@ jobs:
           path: ${{ github.event_path }}
           retention-days: 14
       - name: Sync board snapshot (sync)
-        # board 正本在 main、stamps 正本在孤儿分支 stamps：运行时
+        # board 双读面：main 快照同步到工作区，孤儿分支 board
+        # 在时由 reconciler/patrol/worldio 各自显式 fetch 后
+        # 双读合并（写目标随分支在/缺席、unknown fail-closed）；
+        # stamps 正本在孤儿分支 stamps：运行时
         # metrics/rest-clerk.json 与事件轮时钟 last-full-scan.json
         # 一并同步 origin/main 版，作全量扫描冷却时钟（ops#563，
         # checkout 头可能早于文员上轮写回；时钟文件合入前不存在，
@@ -142,9 +151,11 @@ jobs:
       # 判据层单点（teamgraph.stuck_findings/
       # teamlib.STALE_THRESHOLD_SEC）。事件轮与 world schedule
       # 不跑，避免高频重复巡查耗 REST。
-      # 文员 live 写板走 API，巡查前重同步 board 到 origin/main
-      # 最新，巡查落行后本地提交推回（github.token 推送不触发
-      # workflow，无自环）。巡查产物 inbox/patrol.{json,md} 由
+      # 文员 live 写板走 store GitBackend，巡查前重同步 board
+      # 到 origin/main 最新（patrol 内再双读合并孤儿面并物化），
+      # 巡查落行后提交步只提交触碰路径到写目标分支
+      # （github.token 推送不触发 workflow，无自环）。巡查产物
+      # inbox/patrol.{json,md} 由
       # patrol.py 直接发布 world 分支
       # （by940528-sudo/muse-ops#650 第 20 条），不再提交进 main。
       - name: Run patrol (merged into reconciler round)
@@ -172,28 +183,18 @@ jobs:
             *) echo "patrol failed rc=$rc" >&2; exit "$rc" ;;
           esac
       - name: Commit patrol board changes
+        # 只提交 board/*.tsv 触碰路径到写目标分支（board 孤儿
+        # 分支在→board、缺席→main、unknown 拒绝）：patrol
+        # --commit-board 经 store GitBackend 临时 index 以目标
+        # 分支头为父、触碰路径带 expect sha，冲突整轮放弃下轮
+        # 重做；不整目录 add、不在 main 上 commit 后 rebase。
         if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *')) }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add board
-          if git diff --cached --quiet; then
-            echo "no patrol changes"
-            exit 0
-          fi
-          git commit -q -m "[reconcile] 巡查检查行更新 (ops#615 R7 巡查并入文员)"
-          # 同轮 stamps/metrics/board 同步只改工作区未暂存，残留会使
-          # rebase 因 unstaged changes 直接失败、巡查落行整轮丢失
-          # （2026-12-19 首轮实测 run 50349350496）；提交后丢弃
-          # board 以外的工作区改动再推/ rebase。
-          git restore --worktree -- .
-          for i in 1 2 3; do
-            if git push -q origin HEAD:main; then exit 0; fi
-            git fetch -q origin main
-            git rebase -q origin/main || { git rebase --abort || true; echo "rebase conflict, retry next reconcile round"; exit 0; }
-          done
-          echo "push failed after retries" >&2
-          exit 1
+        env:
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+        run: python3 patrol.py --commit-board
       - name: Run world publish (derive + publish)
         # publish 腿门控：push 与 clerk schedule 不发布（见文件
         # 头）；apply/巡查失败不拦发布（!cancelled()）。
