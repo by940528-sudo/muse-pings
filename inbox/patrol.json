@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": 1797769946,
- "generated_jst": "2026-12-20 21:32",
+ "generated_at": 1797770012,
+ "generated_jst": "2026-12-20 21:33",
  "wake": true,
  "reasons": [
-  "卡住 8 项（board_gh_conflict×6、progress_stalled×2）"
+  "卡住 8 项（board_gh_conflict×6、owner_silent×1、progress_stalled×1）"
  ],
- "hash": "1f0ec1287dc2715d",
+ "hash": "228eca281b3f4726",
  "count": 8,
  "findings": [
   {
@@ -24,18 +24,13 @@
    "progress_total": 5
   },
   {
-   "category": "progress_stalled",
-   "row_id": 5443,
-   "owner": "bai15",
-   "ref": "ops#705",
-   "waiting_on": "#5443（owner bai15）进度停滞：最后进度 1797767626（epoch）、阶段「blocked-cron-install」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/5443.json",
-   "since": 1797767626,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/5443.json",
-   "progress_at": 1797767626,
-   "progress_stage": "blocked-cron-install",
-   "progress_done": 2,
-   "progress_total": 5
+   "category": "owner_silent",
+   "row_id": 5020,
+   "owner": "bai12",
+   "ref": "ops#685",
+   "waiting_on": "bai12",
+   "since": 1797766361,
+   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
   },
   {
    "category": "board_gh_conflict",
@@ -110,8 +105,8 @@
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 221,
+  "delta": 0,
+  "used_before": 223,
   "used_after": 223,
   "remaining_after": 4777,
   "reset": 1797772352
