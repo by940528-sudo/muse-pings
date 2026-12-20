@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": 1797770012,
- "generated_jst": "2026-12-20 21:33",
+ "generated_at": 1797770237,
+ "generated_jst": "2026-12-20 21:37",
  "wake": true,
  "reasons": [
-  "卡住 8 项（board_gh_conflict×6、owner_silent×1、progress_stalled×1）"
+  "卡住 8 项（board_gh_conflict×5、owner_silent×1、progress_stalled×2）"
  ],
- "hash": "228eca281b3f4726",
+ "hash": "471ee55d3567d14f",
  "count": 8,
  "findings": [
   {
@@ -24,6 +24,20 @@
    "progress_total": 5
   },
   {
+   "category": "progress_stalled",
+   "row_id": 5460,
+   "owner": "bai15",
+   "ref": "ops#692",
+   "waiting_on": "#5460（owner bai15）进度停滞：最后进度 1797768440（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5460.json",
+   "since": 1797768440,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5460.json",
+   "progress_at": 1797768440,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  },
+  {
    "category": "owner_silent",
    "row_id": 5020,
    "owner": "bai12",
@@ -31,16 +45,6 @@
    "waiting_on": "bai12",
    "since": 1797766361,
    "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
-  },
-  {
-   "category": "board_gh_conflict",
-   "row_id": 5365,
-   "owner": "bai9",
-   "ref": "ops#692",
-   "closed_at_unknown": false,
-   "waiting_on": "ops#692 已关闭但行 #5365 未 done",
-   "since": 1797766652,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   },
   {
    "category": "board_gh_conflict",
@@ -105,10 +109,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 0,
-  "used_before": 223,
-  "used_after": 223,
-  "remaining_after": 4777,
+  "delta": 5,
+  "used_before": 265,
+  "used_after": 270,
+  "remaining_after": 4730,
   "reset": 1797772352
  },
  "whole_skip": {
