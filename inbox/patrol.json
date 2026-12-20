@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797725073,
- "generated_jst": "2026-12-20 09:04",
+ "generated_at": 1797725333,
+ "generated_jst": "2026-12-20 09:08",
  "wake": true,
  "reasons": [
-  "卡住 3 项（progress_stalled×2、stale_unblocked×1）"
+  "卡住 2 项（progress_stalled×2）"
  ],
- "hash": "ce7963286b950dea",
- "count": 3,
+ "hash": "ab08b860d3f03a31",
+ "count": 2,
  "findings": [
   {
    "category": "progress_stalled",
@@ -36,15 +36,6 @@
    "progress_stage": "awaiting-main-agent-apply-v2",
    "progress_done": 2,
    "progress_total": null
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 5274,
-   "owner": "bai0",
-   "ref": "ops#692",
-   "waiting_on": "#5274（owner bai0）无未满足前置，静默起算=1797719475（max(updated=1797719475, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797719475,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
   }
  ],
  "expected_waiting": [],
@@ -53,15 +44,15 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 18.4
+  "elapsed_sec": 21.2
  },
  "error": null,
  "rest": {
-  "delta": 0,
-  "used_before": 209,
-  "used_after": 209,
-  "remaining_after": 4791,
-  "reset": 1797725349
+  "delta": null,
+  "unknown": "跨 rate_limit reset 窗口",
+  "used_before": 227,
+  "used_after": 2,
+  "remaining_after": 4998
  },
  "whole_skip": {
   "members": {
