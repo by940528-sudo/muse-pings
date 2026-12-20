@@ -24,23 +24,57 @@ def merge_board_rows(main_rows, orphan_rows):
 
 def orphan_board_rows(clone, bad_files):
     """孤儿分支 board/*.tsv 全行；分支不存在/为空返回 []。
-    坏文件记 bad_files（带 ref 前缀与 main 面区分）。"""
+    ls-tree 取 blob sha＋cat-file --batch 一进程批量读（同
+    archiveio 形，免逐文件 git show 固定调用税）；坏文件记
+    bad_files（带 ref 前缀与 main 面区分）。"""
+    ref = f"origin/{schema.BOARD_BRANCH}"
     r = subprocess.run(
-        ["git", "-C", clone, "ls-tree", "-r",
-         f"origin/{schema.BOARD_BRANCH}"],
+        ["git", "-C", clone, "ls-tree", "-r", ref],
         capture_output=True, text=True, timeout=120)
     if r.returncode != 0 or not r.stdout.strip():
         return []
-    rows = []
+    entries = []
     for line in r.stdout.splitlines():
-        _m, path = line.split("\t", 1)
-        if path.startswith("board/") and path.endswith(".tsv"):
-            text = subprocess.run(
-                ["git", "-C", clone, "show",
-                 f"origin/{schema.BOARD_BRANCH}:{path}"],
-                capture_output=True, text=True, timeout=120).stdout
-            got, bad = schema.parse_board_checked(text)
+        meta, path = line.split("\t", 1)
+        parts = meta.split()
+        if (len(parts) >= 3 and parts[1] == "blob"
+                and path.startswith("board/")
+                and path.endswith(".tsv")):
+            entries.append((path, parts[2]))
+    if not entries:
+        return []
+    proc = subprocess.Popen(
+        ["git", "-C", clone, "cat-file", "--batch"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    rows = []
+    try:
+        for path, sha in entries:
+            proc.stdin.write((sha + "\n").encode())
+            proc.stdin.flush()
+            header = proc.stdout.readline().decode(
+                "utf-8", "replace").rstrip("\n")
+            parts = header.split(" ")
+            if len(parts) < 3 or parts[1] != "blob":
+                bad_files.append(f"{ref}:{path}")
+                continue
+            size = int(parts[2])
+            data = b""
+            while len(data) < size:
+                chunk = proc.stdout.read(size - len(data))
+                if not chunk:
+                    raise OSError("cat-file 输出截断")
+                data += chunk
+            proc.stdout.read(1)
+            got, bad = schema.parse_board_checked(
+                data.decode("utf-8", "surrogateescape"))
             rows.extend(got)
             if bad:
-                bad_files.append(f"origin/{schema.BOARD_BRANCH}:{path}")
+                bad_files.append(f"{ref}:{path}")
+    finally:
+        try:
+            proc.stdin.close()
+            proc.stdout.close()
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
     return rows
