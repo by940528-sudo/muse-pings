@@ -80,9 +80,7 @@ MODES = ("script", "off")
 SRC = "patrol-stuck"
 # 已按对象/行自动落 pool 检查行的 finding 类别（ops#537）：
 # 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
-ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows",
-                  "stale_unblocked", "held_only_issue",
-                  "progress_stalled", "expected_wait_expired")
+ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows", "stale_unblocked", "held_only_issue", "progress_stalled", "expected_wait_expired")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 "
     "inbox/patrol.md（git show origin/world:inbox/patrol.md）"
@@ -685,8 +683,9 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
                          f.get("entity_updated_at") or ""}
         # stale_entity 静默段以板面活动分段（ops#650 板行 4698）：活动后
         # 新一段与活动前已核销段指纹须不同；无活动不入集，存量指纹不变。
-        if f.get("board_activity_at"):
-            fp_inputs["board_activity_at"] = f["board_activity_at"]
+        if f.get("board_activity_at"): fp_inputs["board_activity_at"] = f["board_activity_at"]
+        # 预期等待以 until 分段：续期再到期指纹须不同，防二次到期被 suppressed_fp 吞（5362 返工）
+        if f.get("expected_wait_until"): fp_inputs["expected_wait_until"] = f["expected_wait_until"]
         fp, canon = teamlib.conclusion_fingerprint(
             f"patrol-{category}", fp_inputs)
         prev = verified.get(prefix + key)
@@ -963,8 +962,7 @@ def main(argv=None):
                         "patrol_closed_issue"),
                        ("stale_unblocked", "patrol_stale_row"),
                        ("held_only_issue", "patrol_held_only"),
-                       ("progress_stalled", "patrol_progress_stalled"),
-                       ("expected_wait_expired", "patrol_expected_wait")):
+                       ("progress_stalled", "patrol_progress_stalled"), ("expected_wait_expired", "patrol_expected_wait")):
         acts = row_actions[cat]
         print("%s added=%s exists=%s closed=%s refs=%s" % (
             label,

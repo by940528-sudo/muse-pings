@@ -522,8 +522,12 @@ def note_expected_wait(meta, wait_until, wait_evidence, error):
                     '（预期等待机读呈现双件；同给空串清除）')
     if wait_until is None:
         return meta
-    if wait_until and not str(wait_until).isdigit():
-        raise error('note --wait-until 须为到期 epoch 整数')
+    if bool(wait_until) != bool(wait_evidence):
+        raise error('note --wait-until 与 --wait-evidence 须同为空串'
+                    '（清除）或同为非空合法值，一空一非空不登记')
+    if wait_until and (not str(wait_until).isdigit()
+                       or int(wait_until) <= 0):
+        raise error('note --wait-until 须为到期 epoch 正整数')
     if wait_evidence and not wait_evidence.startswith(
             ("http://", "https://")):
         raise error('note --wait-evidence 须为裁定证据 http(s) 链接')

@@ -255,5 +255,25 @@ class EscapeDecideDedupeTest(unittest.TestCase):
         self.assertEqual(rows[-1]["kind"], "decide")
 
 
+class NoteExpectedWaitTest(unittest.TestCase):
+    # 5362 返工：双值同空（清除）或同非空合法，一空一非空
+    # raise 防静默失效；until=0 非正 epoch 拒绝
+    def test_half_empty_rejected_both_ways(self):
+        for until, ev in ((str(T), ""), ("", "https://e.com/x")):
+            with self.assertRaises(ValueError):
+                stuckloop.note_expected_wait({}, until, ev, ValueError)
+
+    def test_zero_until_rejected_and_pair_ok(self):
+        with self.assertRaises(ValueError):
+            stuckloop.note_expected_wait(
+                {}, "0", "https://e.com/x", ValueError)
+        meta = stuckloop.note_expected_wait(
+            {}, str(T), "https://e.com/x", ValueError)
+        self.assertEqual(meta["expected_wait_until"], str(T))
+        meta = stuckloop.note_expected_wait(meta, "", "", ValueError)
+        self.assertNotIn("expected_wait_until", meta)
+        self.assertNotIn("expected_wait_evidence", meta)
+
+
 if __name__ == "__main__":
     unittest.main()

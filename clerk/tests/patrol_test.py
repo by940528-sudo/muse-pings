@@ -566,6 +566,26 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
             payload, NOW + 1800, "expected_wait_expired")
         self.assertEqual([a["action"] for a in acts], ["exists"])
         self.assertFalse(patrol.aggregate_wake(payload))
+        # 二次到期（5362 返工）：decide 核销 done 后同 until
+        # 再报走 suppressed_fp；裁定续期 until 更新后再到期
+        # 指纹不同，须重新落 decide 行（机制不只活一轮）
+        r["state"] = "done"
+        with open(os.path.join(self.board, f"{r['id']}.tsv"),
+                  "w", encoding="utf-8") as fh:
+            fh.write(teamlib.dump_row(r))
+        acts = patrol.apply_finding_rows(
+            self.board, teamlib.load_board_dir(self.arch),
+            payload, NOW + 3600, "expected_wait_expired")
+        self.assertEqual([a["action"] for a in acts],
+                         ["suppressed_fp"])
+        finding2 = dict(finding, expected_wait_until=NOW + 7200,
+                        since=NOW + 7200)
+        acts = patrol.apply_finding_rows(
+            self.board, teamlib.load_board_dir(self.arch),
+            self._payload([finding2]), NOW + 7260,
+            "expected_wait_expired")
+        self.assertEqual([(a["action"], a["ref"]) for a in acts],
+                         [("added", "5341")])
 
     def test_aggregate_row_excludes_row_categories(self):
         payload = self._payload([self._closed_finding(),
