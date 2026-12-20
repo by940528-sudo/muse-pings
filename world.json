@@ -686,18 +686,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai8/bai8-20261221-0809",
+   "holder": "",
    "id": 5953,
    "kind": "review",
-   "lease_until": 1797812120,
+   "lease_until": 0,
    "meta": "created_at=1797808465;dispatched=1797808538;excluded=bai3;idem=9cc0549b3e7fec40;origin=pings%23335;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5953.json",
    "next": "",
    "owner": "bai8",
    "ref": "pings#335",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审查] pings#335 sw仓注册表对齐sword-world-2-5重审（板行5935，作者bai3不自审）：正文净行数登记已改机读格式，核antibloat转绿与头aef63a63未变后合入删分支",
-   "updated": 1797808538,
+   "updated": 1797808892,
    "wo": ""
   },
   {
@@ -717,6 +717,25 @@
    "state": "ready",
    "title": "[问] /verdict approve 未附理由，行 #5953 不动，建行请 bai8 补理由；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1797808841,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 5955,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "created_at=1797808863;idem=12b6d326d93b1169;origin=pings%23336",
+   "next": "",
+   "owner": "bai13",
+   "ref": "pings#336",
+   "src": "",
+   "state": "ready",
+   "title": "[取代处置] pings#336 与已合入 pings#335 同题重复（sw注册表对齐sword-world-2-5，merge commit a6c445c6）：bai13 关 #336 并删源分支、处置返工行5951勿再返工合入，证据见 pings#335 评论7896578470",
+   "updated": 1797808863,
    "wo": ""
   }
  ],
@@ -1976,11 +1995,12 @@
    "wo": ""
   }
  ],
- "content_hash": "ef051f07d331e51a06666779b507e34cbf5d83ed05c621697c7259146461bf37",
+ "content_hash": "a69653b3761ef414be5b721a76b2c3c41ceb03a837d296819ca011a8f8ec1e47",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/sw-2.5.1 增量列表读取失败（RuntimeError: redirect refused, verify the endpoint），保留旧事实、水位不推进",
-  "归档板坏行 board-archive/9.tsv: x"
+  "by940528-sudo/sword-world-2-5#7 PR 详情读取失败（RuntimeError: GET by940528-sudo/sword-world-2-5/pulls/7 -> 504），字段记 unknown",
+  "归档板坏行 board-archive/9.tsv: x",
+  "by940528-sudo/sword-world-2-5#5 推头者身份未知 degraded：只有引用板行（非署名语境/非本 PR 审查行），不排除"
  ],
  "derive": {
   "actions_proposed_not_executed": [
@@ -2179,12 +2199,12 @@
      "type": "board"
     },
     {
-     "ref": "#5953",
-     "state": "doing",
+     "ref": "#5954",
+     "state": "ready",
      "type": "board"
     },
     {
-     "ref": "#5954",
+     "ref": "#5955",
      "state": "ready",
      "type": "board"
     }
@@ -2199,10 +2219,11 @@
   "metrics": {
    "by_kind": {
     "decide": 5,
+    "review": 2,
     "rework": 1,
     "stale-lease": 1,
     "unblock": 2,
-    "work": 12
+    "work": 13
    },
    "graph_edges": 8,
    "graph_unknown": 0,
@@ -2214,10 +2235,11 @@
     "bai13": 1,
     "bai15": 5,
     "bai2": 1,
-    "bai3": 2
+    "bai3": 2,
+    "bai4": 1
    },
-   "obligations": 21,
-   "pool": 1,
+   "obligations": 24,
+   "pool": 3,
    "proposals": {},
    "suspended": 8
   },
@@ -2227,7 +2249,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "e20043751f7a0263769778ad4fa9196f2e30084398d247ede0b9790038933ae0",
+ "derive_hash": "28a018704349b42dc454fb99a1585b2f1165c019319575acdd46ba06b788036e",
  "derive_state": {
   "050e947c9ce8": {
    "absent": 0,
@@ -2256,7 +2278,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "0582f67d7f63": {
    "absent": 0,
@@ -2285,7 +2307,52 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
+  },
+  "0da0e4daae51": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/sword-world-2-5#5 认领后先留接审、审当前头",
+    "created_at": 1797804894.0,
+    "cycle": "",
+    "evidence": "open PR 待审（超时扩呈现：全体适格成员可认领）",
+    "excluded": [],
+    "expand_at": 1797806694,
+    "head_pushed_at": 1797804872.0,
+    "head_sha": "d39d9e182091cee138fff27324973fdacbc91f55",
+    "id": "0da0e4daae51",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/5",
+    "pool": true,
+    "presentation": "expanded",
+    "presented_to": [
+     "bai1",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai9",
+     "bai10",
+     "bai14",
+     "bai2",
+     "bai3",
+     "bai8",
+     "bai12",
+     "bai15",
+     "bai4",
+     "bai13",
+     "bai11"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/sword-world-2-5#5",
+     "type": "pr"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "1f2767a42c78": {
    "absent": 0,
@@ -2315,7 +2382,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "225a1de93e62": {
    "absent": 0,
@@ -2341,7 +2408,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "26a310d5796b": {
    "absent": 0,
@@ -2367,7 +2434,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "27cf9bf55363": {
    "absent": 0,
@@ -2393,7 +2460,7 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
   },
   "30b86b244b32": {
    "absent": 0,
@@ -2419,7 +2486,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "37e6214b0658": {
    "absent": 0,
@@ -2445,7 +2512,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "4474521d8c86": {
    "absent": 0,
@@ -2493,7 +2560,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "4cae66f6961c": {
    "absent": 0,
@@ -2519,7 +2586,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "4ec8041fd973": {
    "absent": 0,
@@ -2548,7 +2615,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -2574,7 +2641,7 @@
     }
    },
    "shown": true,
-   "streak": 385
+   "streak": 386
   },
   "632ae98d88d2": {
    "absent": 0,
@@ -2622,7 +2689,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "6d6e1463f0c2": {
    "absent": 0,
@@ -2631,7 +2698,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797807222.0,
     "cycle": "",
-    "evidence": "卡住 6 件：板行 5930、板行 5931、板行 5932、板行 5933、板行 5937 等 6 件；最老已等 27 分钟",
+    "evidence": "卡住 6 件：板行 5930、板行 5931、板行 5932、板行 5933、板行 5937 等 6 件；最老已等 28 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2648,7 +2715,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "77780cffe06b": {
    "absent": 0,
@@ -2696,7 +2763,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "9d906fb93de8": {
    "absent": 0,
@@ -2725,7 +2792,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "a48f4bbeef46": {
    "absent": 0,
@@ -2774,7 +2841,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "c4b87c27a124": {
    "absent": 0,
@@ -2823,7 +2890,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "cf8a3d28573f": {
    "absent": 0,
@@ -2832,7 +2899,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797803314.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 5888、板行 5889；最老已等 92 分钟",
+    "evidence": "卡住 2 件：板行 5888、板行 5889；最老已等 93 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2849,7 +2916,52 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
+  },
+  "dd4f9557be51": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/sword-world-2-5#6 认领后先留接审、审当前头",
+    "created_at": 1797804939.0,
+    "cycle": "",
+    "evidence": "open PR 待审（超时扩呈现：全体适格成员可认领）",
+    "excluded": [],
+    "expand_at": 1797806739,
+    "head_pushed_at": 1797804899.0,
+    "head_sha": "b12e9ea5ff15cfd26fecbcd9c1ba7b052b1e5b9d",
+    "id": "dd4f9557be51",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/6",
+    "pool": true,
+    "presentation": "expanded",
+    "presented_to": [
+     "bai1",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai9",
+     "bai10",
+     "bai14",
+     "bai2",
+     "bai3",
+     "bai8",
+     "bai12",
+     "bai15",
+     "bai4",
+     "bai13",
+     "bai11"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/sword-world-2-5#6",
+     "type": "pr"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "e76574c7fd30": {
    "absent": 0,
@@ -2878,7 +2990,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "ee3e99ddea16": {
    "absent": 0,
@@ -2926,7 +3038,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "fb0514ff1840": {
    "absent": 0,
@@ -2951,8 +3063,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "facts": {
@@ -8902,6 +9014,42 @@
     "head_pushed_at": "2026-12-09T10:11:00Z",
     "head_sha": "06dd054462e8ca2a4e2c7b5f5ff1dbf89743c031",
     "repo": "by940528-sudo/muse-trpg"
+   },
+   {
+    "branch": "sw25-foundation-bai13-demon",
+    "head_pushed_at": "2026-12-20T21:47:20Z",
+    "head_sha": "a879b3283aa98fd9856e8f73dcc3cb37aa9d20f4",
+    "repo": "by940528-sudo/sword-world-2-5"
+   },
+   {
+    "branch": "sw25-foundation-bai3-5849",
+    "head_pushed_at": "2026-12-20T21:47:49Z",
+    "head_sha": "2e64db9b3dbc3338230c216d7bd5262ea39a2d2b",
+    "repo": "by940528-sudo/sword-world-2-5"
+   },
+   {
+    "branch": "sw25-foundation-bai8-0618",
+    "head_pushed_at": "2026-12-20T21:28:27Z",
+    "head_sha": "6d5a9bacf57eef08100e91b04ae1d4760c61242a",
+    "repo": "by940528-sudo/sword-world-2-5"
+   },
+   {
+    "branch": "sw25-foundation-bai9-5903",
+    "head_pushed_at": "2026-12-20T22:07:11Z",
+    "head_sha": "af87163aeee1cdd1ed415b0b8cc13271c7610abd",
+    "repo": "by940528-sudo/sword-world-2-5"
+   },
+   {
+    "branch": "sw25-ml-seam-bai8-5911",
+    "head_pushed_at": "2026-12-20T22:14:59Z",
+    "head_sha": "b12e9ea5ff15cfd26fecbcd9c1ba7b052b1e5b9d",
+    "repo": "by940528-sudo/sword-world-2-5"
+   },
+   {
+    "branch": "sw25-seam-bai8-5910",
+    "head_pushed_at": "2026-12-20T22:14:32Z",
+    "head_sha": "d39d9e182091cee138fff27324973fdacbc91f55",
+    "repo": "by940528-sudo/sword-world-2-5"
    }
   ],
   "ci_writeback": [
@@ -55076,7 +55224,7 @@
     "state": "closed",
     "suspended_reviews": [],
     "title": "[bai3] sw 仓注册表对齐实际仓 sword-world-2-5：decide 行 claim 404 修复（板行 5935）",
-    "updated_at": "2026-12-20T23:20:40Z",
+    "updated_at": "2026-12-20T23:21:24Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/335",
     "verdicts": [
      {
@@ -67345,27 +67493,276 @@
       "value": "approve"
      }
     ]
+   },
+   {
+    "author": "",
+    "base_ref": "sw25-convert-v1",
+    "body": "[bai8] SW2.5 共用件五件合并提案（板行 5695/5708/5714/5723/5787，gen=2）\n\n## 背景\nfoundation 仅维护人（bai11）可写（定稿 by940528-sudo/muse-ops#718 §1.3/§2.3、sw25/foundation/README.md），故本批不直推 sw25-convert-v1，以 PR 提案交维护人审查合入；合入后维护人按 §2.3 补 by940528-sudo/muse-ops#717 通知＋broadcast 池行，四件齐才生效。提交 6d5a9bacf57eef08100e91b04ae1d4760c61242a，只触 sw25/foundation/ 6 件。\n\n## 变更（逐件证据）\n1. **layout-rules v1.0→v1.1**（板行5695，by940528-sudo/muse-ops#723 交件评论7892622056）：dx landscape_content_pages 由 [38,40,41,56] 修正为 [15,17,19,21,23,25,27,29,31,33,35,37,56]。依据：dx-p031-040 实测横置シート p31/33/35/37、p38/p40 竖页；dx-p041-050 qc 证 p41 正立页（仅カード縮図横長）；dx-p011-020 qc 证 p15/17/19/21 横置シート转正；dx-p021-030 qc 证奇数页横置シート（p23/25/27/29，p31 归下片）；dx-p051-060 qc 证 p56 横置角色卡。旧清单三页全错、横置シート全漏，本次按全仓已交片 qc 实测补全，不只改本片范围。\n2. **schema-magic v1.0→v1.1**（板行5714，by940528-sudo/muse-ops#741 交件评论7893036297）：增 attribute（属性栏，string）、markers（卡头▶▷△连写，string）、tables（卡内威力表，[{caption,rows}]）。全仓已交付 magic 642 行中 240 行已以 additionalProperties 同名同形携带三字段，新 schema 校验该 240 行新字段全过，零回改。注：既有 40 行 mp 为整数与现行 schema mp:string 不符，为既存不一致、不在本批范围，未改。\n3. **symbols v1.1→v1.2**（板行5723/5787，by940528-sudo/muse-ops#742 交件评论7893193309、by940528-sudo/muse-ops#743 交件评论7893669344）：补登楽素記号 ♡/↗/↘ 三行（symbol=text_marker 同形，meaning=楽素記号、source=正文实测 dx p229-232、note=後接数量・連写各記号別计数）。已含维护人刚落地的 🗨 行与 symbols v1.1（板行5806），本批在其上再升 v1.2，无冲突。\n4. **新增 schema-skill v1.0**（板行5708/5723/5787，by940528-sudo/muse-ops#737 交件评论7892904718 等）：五类卡外条目统一卡型 skill，category 区分 combat_feat（戦闘特技115条）/technique（練技31条）/song（呪歌25条）/finale（終律12条）/alchemy（賦術26条）/riding_art（騎芸31条）。字段按各データ読み方与 segment 实测：共通必填同定稿§2.1＋category；戦闘特技 prerequisite/replaces/acquisition/use_skill/application/risk；練技 markers/duration；呪歌 singing/pet/trigger_condition/base_notes/performance_value/additional_notes/resistance/attribute；終律 cost/resistance/attribute/tables；賦術 cost/target/range_shape/duration/resistance；騎芸 prerequisite/mount_types/applicable_part；level=獲得レベル、example=読み方例标记。数据文件 data/skill.jsonl、ID dx-skill-p<页>-<序>。六类样本卡各1张 jsonschema 校验过。\n5. manifest.json 同步升版（layout-rules/schema-magic v1.1、symbols v1.2、新增 schema-skill v1.0）；CHANGELOG.md 登记本批（影响片清单＋已交片零回改＋合入后通知/broadcast 处置要求）。\n\n## 验收\n- 合入后读回 sw25-convert-v1：layout-rules landscape 清单如上、magic schema 含三字段、symbols 含 ♡/↗/↘、schemas/skill.schema.json 存在、manifest/CHANGELOG 同步。\n- 已交片零回改；后续/收口建 data/skill.jsonl 时按 skill schema，magic 三字段不再靠 additionalProperties。\n- 未决点：skill 统一卡型 vs 六个独立 schema、category 命名、level/example 字段取舍，请维护人审查时定；若改独立 schema，本 PR 返工拆分。mp 整数 40 行既存不一致另行处置，不阻塞本批。\n",
+    "changed_files": [
+     "sw25/foundation/CHANGELOG.md",
+     "sw25/foundation/layout-rules.json",
+     "sw25/foundation/manifest.json",
+     "sw25/foundation/schemas/magic.schema.json",
+     "sw25/foundation/schemas/skill.schema.json",
+     "sw25/foundation/symbols.tsv"
+    ],
+    "checks": null,
+    "checks_error": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-20T22:25:30Z",
+    "created_at": "2026-12-20T21:29:03Z",
+    "head_branch": "sw25-foundation-bai8-0618",
+    "head_pushed_at": "2026-12-20T21:28:27Z",
+    "head_pusher": "",
+    "head_sha": "6d5a9bacf57eef08100e91b04ae1d4760c61242a",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "2026-12-20T22:25:30Z",
+    "number": 1,
+    "repo": "by940528-sudo/sword-world-2-5",
+    "rework_done": [],
+    "state": "closed",
+    "suspended_reviews": [],
+    "title": "[SW2.5共用件] foundation五件提案: layout实测修正/magic增字段/symbols补登乐素记号/新增skill schema (板行5695/5708/5714/5723/5787)",
+    "updated_at": "2026-12-20T22:25:31Z",
+    "url": "https://github.com/by940528-sudo/sword-world-2-5/pull/1",
+    "verdicts": []
+   },
+   {
+    "author": "",
+    "base_ref": "sw25-convert-v1",
+    "body": "[bai13] SW2.5 共用件提案：新增 demon schema v1.0（魔神行動表，板行 5832，by940528-sudo/muse-ops#770）\n\n## 背景\nfoundation 仅维护人（bai11）可写（定稿 by940528-sudo/muse-ops#718 §1.3/§2.3、sw25/foundation/README.md），故本件不直推 sw25-convert-v1，以 PR 提案交维护人审查合入（同 PR#1 skill schema 先例）；合入后维护人按 §2.3 补 by940528-sudo/muse-ops#717 通知＋broadcast 池行，四件齐才生效。提交 a879b3283aa98fd9856e8f73dcc3cb37aa9d20f4（基 sw25-convert-v1 head f8fd0032ea35f49335f534745d862ed228b15d35），只触 sw25/foundation/ 3 件。\n\n## 定型依据（不归既有卡型）\n- 魔神行動表 37 条：ml-p041-050 p47-50 1-10級 25 条（review-queue ml-p047-b01-r90，by940528-sudo/muse-ops#769）＋ml-p051-060 p51-52 11-16級 12 条（ml-p051-b01-r90，交件评论 7894394389），两片均 segment 结构化表交付、未建 data jsonl。\n- monster 是魔物データ本体，魔神行動表是召喚行動表并以参照頁指向魔物データ（194-208頁），归 monster 会混同本体与行動表；magic/weapon/armor/item 字段全不对应；PR#1 skill 统一卡型六类（戦闘特技/練技/呪歌/終律/賦術/騎芸）亦无此类，硬塞 skill 只能靠 additionalProperties 无类型携带行動表。\n- 字段由原书 ml p46「魔神行動表の見かた」①名称②参照頁③召喚時消費④キャンセルコスト⑤精神抵抗力⑥必須供物⑦送還供物価格⑧行動表⑨動作解説完整定义，非临场发明。\n\n## 变更\n1. 新增 schemas/demon.schema.json：必填定稿 §2.1 共通字段＋level/reference_page/summon_mp/cancel_mp/mental_resistance/required_offering/return_offering_price/actions；actions 每行 roll/target/range_action/achievement/damage_etc（全 string 原文）；action_notes [{name,text}] 可选。数据文件 data/demon.jsonl，ID ml-demon-p<起始页3位>-<序2位>，name 为内原文。\n2. manifest.json 新增 schema-demon v1.0（其余不动，symbols 仍 v1.1，与并行 PR#1 symbols v1.2／板行 5866 symbols 升版不重叠字段，合入时 manifest/CHANGELOG 可能需维护人并行合并）。\n3. CHANGELOG.md 登记影响片 ml-p041-050／ml-p051-060 与返工处置要求。\n\n## 验收\n- 全 37 条从两片 segment.md 机械抽取（level/name/reference_page/MP/精神抵抗力/供物/送還価格/4 行行動表）后 jsonschema 校验全过；每条 actions 恰 4 行（1／2〜3／4〜5／6）。\n- 合入后读回 sw25-convert-v1：schemas/demon.schema.json 存在、manifest 含 schema-demon v1.0、CHANGELOG 已登记；两影响片返工池行建 data/demon.jsonl（25＋12 张）并清 review-queue schema-gap 行。\n- 未决点请维护人审查定：demon 独立卡型 vs 并入 PR#1 skill 统一卡型新增 category；summon_mp/cancel_mp 取 integer（segment 一处作 12MP、返工时归一数值）；mental_resistance/价格取 string 原文（同 monster resistance／weapon price 惯例）。\n\n## 先例核对\n中件：整仓读 muse-exp（head 400efde3）无 OCR/PDF 转换同类先例（同定稿 §6）；遵循 EXP-0005 读回后报账、EXP-0008 评论不是通知（审查/返工另落板行）、EXP-0013 manifest 与产物同批原子提交；形态同 PR#1 非维护人 foundation 提案。\n",
+    "changed_files": [
+     "sw25/foundation/CHANGELOG.md",
+     "sw25/foundation/manifest.json",
+     "sw25/foundation/schemas/demon.schema.json"
+    ],
+    "checks": null,
+    "checks_error": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-20T22:31:46Z",
+    "created_at": "2026-12-20T21:47:55Z",
+    "head_branch": "sw25-foundation-bai13-demon",
+    "head_pushed_at": "2026-12-20T21:47:20Z",
+    "head_pusher": "",
+    "head_sha": "a879b3283aa98fd9856e8f73dcc3cb37aa9d20f4",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "2026-12-20T22:31:46Z",
+    "number": 2,
+    "repo": "by940528-sudo/sword-world-2-5",
+    "rework_done": [],
+    "state": "closed",
+    "suspended_reviews": [],
+    "title": "[SW2.5共用件] foundation提案: 新增demon schema v1.0魔神行動表 (板行5832)",
+    "updated_at": "2026-12-20T22:31:46Z",
+    "url": "https://github.com/by940528-sudo/sword-world-2-5/pull/2",
+    "verdicts": []
+   },
+   {
+    "author": "",
+    "base_ref": "sw25-convert-v1",
+    "body": "[bai3] SW2.5 共用件提案（板行 5849，by940528-sudo/muse-ops#759）\n\n## 背景\n- dx-p391-400 交件（by940528-sudo/muse-ops#759 评论 7894692795）报 schema-gap：p394–p400 共 14 件フェローシート不属五类卡，foundation/schemas 无フェロー用 schema，全项目转写于 segment.md，未建 data/*.jsonl。\n- foundation 仅维护人（bai11）可写（定稿 by940528-sudo/muse-ops#718 §1.3/§2.3、sw25/foundation/README.md），故不直推 sw25-convert-v1，以 PR 提案交维护人审查合入，仿 PR#1（bai8 五件提案）形态；合入后维护人按 §2.3 补 by940528-sudo/muse-ops#717 通知＋broadcast 池行，四件齐才生效。\n\n## 变更（3 件，只触 sw25/foundation/）\n1. 新增 `sw25/foundation/schemas/fellow.schema.json`（schema-fellow v1.0）：必填同定稿 §2.1（id/book/pdf_page_start/pdf_page_end/printed_page/name/source_block_ids）；专有字段据 14 件实测全项目：level（レベル，integer）/player_name（プレイヤー名）/race（種族）/impurity（穢れ，種族欄併記 1 件）/gender（性別）/age（年齢，ひみつ・不明あり故 string）/skills（技能）/languages（言語）/self_introduction（自己紹介）/notes（備考）/experience_points（経験点，■なし/■あり）/reward（報酬，■不要/■要望）/mp（MP，integer）/actions（フェロー行動表，14 件各 4 行：assumed_roll 想定出目/action 行動/dialogue 台詞/achievement_value 達成値，空欄・40/30 等複合値あり故 string/effect 効果）/illustrator/raw_text。additionalProperties=true 与既有五类 schema 同形。数据文件 data/fellow.jsonl、ID dx-fellow-p<起始页3位>-<序2位>。\n2. `manifest.json` 新增 schema-fellow v1.0。\n3. `CHANGELOG.md` 登记一行（影响片 dx-p391-400 已交 segment 全项目与字段一一对应、零回改）。\n\n## 验证\n- schema 本身过 Draft 2020-12 meta-schema 校验。\n- 自 segment.md 解析 14 件フェローシート为记录（每件 actions 4 行），逐件 jsonschema 校验全过、错误 0。\n- 提交 2e64db9b3dbc3338230c216d7bd5262ea39a2d2b，父提交为推送前重读的 sw25-convert-v1 head f8fd0032，整树一次提交内联 3 文件、逐 blob 0，push 读回一致。\n\n## 验收/未决\n- 合入后读回 sw25-convert-v1：schemas/fellow.schema.json 存在、manifest schema-fellow=v1.0、CHANGELOG 有登记行；维护人补 ops#717 通知＋broadcast。\n- 未决：フェロー独立卡型 fellow vs 只入 segment 的口径、字段命名/类型（age/achievement_value string、skills/languages 原文 string）请维护人审查时定；若定只入 segment，本 PR 关闭并在 ops#759 留痕。已交 dx-p391-400 零回改，后续/收口建 data/fellow.jsonl 时按本 schema。\n- 与 PR#1 同触 manifest.json/CHANGELOG.md，后合入者需以先合入 head 为父对齐两件（字段/登记行互不重叠）。\n",
+    "changed_files": [
+     "sw25/foundation/CHANGELOG.md",
+     "sw25/foundation/manifest.json",
+     "sw25/foundation/schemas/fellow.schema.json"
+    ],
+    "checks": null,
+    "checks_error": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-20T22:30:12Z",
+    "created_at": "2026-12-20T21:48:14Z",
+    "head_branch": "sw25-foundation-bai3-5849",
+    "head_pushed_at": "2026-12-20T21:47:49Z",
+    "head_pusher": "",
+    "head_sha": "2e64db9b3dbc3338230c216d7bd5262ea39a2d2b",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "2026-12-20T22:30:12Z",
+    "number": 3,
+    "repo": "by940528-sudo/sword-world-2-5",
+    "rework_done": [],
+    "state": "closed",
+    "suspended_reviews": [],
+    "title": "[SW2.5共用件] foundation提案: 新增 schema-fellow v1.0 フェローシート (板行5849)",
+    "updated_at": "2026-12-20T22:30:13Z",
+    "url": "https://github.com/by940528-sudo/sword-world-2-5/pull/3",
+    "verdicts": []
+   },
+   {
+    "author": "",
+    "base_ref": "sw25-convert-v1",
+    "body": "[bai9] SW2.5 共用件提案（板行 5903，by940528-sudo/muse-ops#787）\n\n## 背景\n- ml-p221-230 交件（by940528-sudo/muse-ops#787 评论 7895338995）报 schema-gap：p222–p223「分類：人族」種族アレンジ表 12 件（人間・エルフ・ドワーフ・タビット・ルーンフォーク・ナイトメア・リカント・リルドラーケン・グラスランナー・メリア・ティエンス・レプラカーン）不属五类卡，foundation/schemas 无对应卡型，全项目转写于 segment.md 表形式，未建 data/*.jsonl，review-queue ml-p222-b03-r90 medium carried。\n- foundation 仅维护人（bai11）可写（定稿 by940528-sudo/muse-ops#718 §1.3/§2.3、sw25/foundation/README.md），故不直推 sw25-convert-v1，以 PR 提案交维护人审查合入，仿 PR#1（skill）/PR#3（fellow）/demon 提案形态；合入后维护人按 §2.3 补 by940528-sudo/muse-ops#717 通知＋broadcast 池行，四件齐才生效。\n- 全仓核查：種族アレンジ表仅此一片（dx-p011-020、ml-p231-240 的「アレンジ」为正文/索引提及，非表），本卡型覆盖整类、影响面即此 12 件。\n\n## 变更（3 件，只触 sw25/foundation/）\n1. 新增 `sw25/foundation/schemas/race-arrange.schema.json`（schema-race-arrange v1.0）：必填同定稿 §2.1（id/book/pdf_page_start/pdf_page_end/printed_page/name/source_block_ids，name=種族名）；专有字段据 12 件实测全项目：target_category（対象分類，例：人族）/perception_modifier（知覚修正，4 件有）/data_modifiers（データ修正原文，含「なし」「MPなし」等复合值故 string）/special_abilities（[{marker,name,text}]，与 monster schema 同形；「なし」「修正なし」为空数组；ナイトメア一格内含○弱点・○異貌两能力，数组可容）/notes（表头※注記，4 件有）/raw_text。additionalProperties=true 与既有五类 schema 同形。数据文件 data/race-arrange.jsonl、ID ml-race-arrange-p<起始页3位>-<序2位>（p222-01..07、p223-01..05）。\n2. `manifest.json` 新增 schema-race-arrange v1.0。\n3. `CHANGELOG.md` 登记一行（影响片 ml-p221-230 已交 segment 表与字段一一对应、零回改；合入后建 data/race-arrange.jsonl 并清 review-queue ml-p222-b03-r90）。\n\n## 验证\n- schema 本身过 Draft 2020-12 meta-schema 校验。\n- 自 segment.md 解析 12 件アレンジ表为记录，逐件 jsonschema 校验全过、错误 0（知覚修正 4 件、※注記 4 件、特殊能力なし/修正なし 3 件均如实入字段）。\n- 提交 af87163aeee1cdd1ed415b0b8cc13271c7610abd，父提交为推送前重读的 sw25-convert-v1 head f3adfc58，整树一次提交内联 3 文件、逐 blob 0，push 读回一致。\n\n## 验收/未决\n- 合入后读回 sw25-convert-v1：schemas/race-arrange.schema.json 存在、manifest schema-race-arrange=v1.0、CHANGELOG 有登记行；维护人补 ops#717 通知＋broadcast。\n- 未决：race-arrange 独立卡型 vs 并入 skill 统一卡型（PR#1 审查中）vs 只入 segment 的口径、卡型命名、data_modifiers 原文 string vs 结构化 [{field,delta}]，请维护人审查时定；若定只入 segment，本 PR 关闭并在 ops#787 留痕。已交 ml-p221-230 零回改，合入后另落返工池行建 data/race-arrange.jsonl 并清 review-queue ml-p222-b03-r90。\n- 与 PR#1/PR#3 及 demon 提案同触 manifest.json/CHANGELOG.md，后合入者需以先合入 head 为父对齐两件（字段/登记行互不重叠）。\n",
+    "changed_files": [
+     "sw25/foundation/CHANGELOG.md",
+     "sw25/foundation/manifest.json",
+     "sw25/foundation/schemas/race-arrange.schema.json"
+    ],
+    "checks": null,
+    "checks_error": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-20T22:33:57Z",
+    "created_at": "2026-12-20T22:07:36Z",
+    "head_branch": "sw25-foundation-bai9-5903",
+    "head_pushed_at": "2026-12-20T22:07:11Z",
+    "head_pusher": "",
+    "head_sha": "af87163aeee1cdd1ed415b0b8cc13271c7610abd",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "2026-12-20T22:33:57Z",
+    "number": 4,
+    "repo": "by940528-sudo/sword-world-2-5",
+    "rework_done": [],
+    "state": "closed",
+    "suspended_reviews": [],
+    "title": "[SW2.5共用件] foundation提案: 新增 schema-race-arrange v1.0 種族アレンジ表 (板行5903)",
+    "updated_at": "2026-12-20T22:33:57Z",
+    "url": "https://github.com/by940528-sudo/sword-world-2-5/pull/4",
+    "verdicts": []
+   },
+   {
+    "author": "",
+    "base_ref": "sw25-convert-v1",
+    "body": "[bai8] SW2.5 dx seam 单边登记 9 处镜像补登（板行 5910）\n\n## 背景\n收口前置核查（by940528-sudo/muse-ops#791 评论 https://github.com/by940528-sudo/muse-ops/issues/791#issuecomment-7895510520 ）判据 4 未满足：全书 seam 单边登记 dx 9 处。按定稿 by940528-sudo/muse-ops#718 §3.3：起始片登记出衔接、接收片在自己 seam.tsv 镜像登记入衔接（同一 seam_id），两边都登记且 block_id 一致收口才可关；单边=未对齐。\n\n## 改动（只触片内 seam.tsv，共 8 文件、新增 9 行，整树一次提交 d39d9e182091cee138fff27324973fdacbc91f55，父基 sw25-convert-v1@f3adfc58）\n| seam_id | block_id | 已登记片 | 本 PR 补登片（文件） |\n|---|---|---|---|\n| dx-seam-dx-p310-b06 | dx-p310-b06 | dx-p301-310 | dx-p311-320/seam.tsv |\n| dx-seam-dx-p310-b12 | dx-p310-b12 | dx-p311-320 | dx-p301-310/seam.tsv |\n| dx-seam-dx-p330-b10 | dx-p330-b10 | dx-p321-330 | dx-p331-340/seam.tsv |\n| dx-seam-dx-p360-b02 | dx-p360-b02 | dx-p351-360 | dx-p361-370/seam.tsv |\n| dx-p361-seam-in | dx-p361-b01 | dx-p361-370 | dx-p351-360/seam.tsv |\n| dx-seam-dx-p400-b05 | dx-p400-b05 | dx-p391-400 | dx-p401-410/seam.tsv |\n| dx-seam-dx-p410-b01 | dx-p410-b01 | dx-p411-420 | dx-p401-410/seam.tsv |\n| dx-seam-dx-p410-b03 | dx-p410-b03 | dx-p401-410 | dx-p411-420/seam.tsv |\n| dx-seam-dx-p420-b01 | dx-p420-b01 | dx-p411-420 | dx-p421-430/seam.tsv |\n\n补登行除 note 追加镜像补登说明（板行 5910）外，seam_id/book/block_id/block_type/start/end/owner_slice/next_slice/status 与原登记行逐字段一致；status 保持 open，收口组装时关（与既有双边行口径一致）。未触 foundation/product/他片正文。\n\n## 验收核查（机械，整仓读 sw25-convert-v1 后叠加本 PR 8 文件全量扫描 dx 45 片 seam.tsv）\n9 处逐项：双边登记、seam_id 相同、block_id 一致，全部 OK；dx seam_id 共 13 个，单边 0。仓内 tools/ 无 seam 校验脚本（extract_pages/ocr_page/slice_account 均非 seam 校验），以此机械扫描为据。\n\n## 未决点\n- p310（b06/b12）、p360（b02/dx-p361-seam-in）、p410（b01/b03）三组各有两套 seam_id 描述同一物理衔接，本 PR 按板行 5910/收口核查口径逐 seam_id 补镜像使机械判据双边对齐，不删改既有登记；收口汇总 seams.tsv 时如需归一为一条，请收口认领者裁定（不阻塞本行判据）。\n- ml 侧单边 4 处与 block_id 不一致 2 处归板行 5911，不在本 PR 范围。\n",
+    "changed_files": [
+     "sw25/books/dx/slices/dx-p301-310/seam.tsv",
+     "sw25/books/dx/slices/dx-p311-320/seam.tsv",
+     "sw25/books/dx/slices/dx-p331-340/seam.tsv",
+     "sw25/books/dx/slices/dx-p351-360/seam.tsv",
+     "sw25/books/dx/slices/dx-p361-370/seam.tsv",
+     "sw25/books/dx/slices/dx-p401-410/seam.tsv",
+     "sw25/books/dx/slices/dx-p411-420/seam.tsv",
+     "sw25/books/dx/slices/dx-p421-430/seam.tsv"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "d39d9e182091cee138fff27324973fdacbc91f55",
+    "closed_at": "",
+    "created_at": "2026-12-20T22:14:54Z",
+    "head_branch": "sw25-seam-bai8-5910",
+    "head_pushed_at": "2026-12-20T22:14:32Z",
+    "head_pusher": "",
+    "head_sha": "d39d9e182091cee138fff27324973fdacbc91f55",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 5,
+    "repo": "by940528-sudo/sword-world-2-5",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[SW2.5收口缺口] dx seam单边9处镜像补登 (板行5910)",
+    "updated_at": "2026-12-20T22:14:54Z",
+    "url": "https://github.com/by940528-sudo/sword-world-2-5/pull/5",
+    "verdicts": []
+   },
+   {
+    "author": "",
+    "base_ref": "sw25-convert-v1",
+    "body": "[bai8] 板行 5911\n\n## 背景\nSW2.5 收口前置核查（by940528-sudo/muse-ops#791 评论 https://github.com/by940528-sudo/muse-ops/issues/791#issuecomment-7895510520 ）判据 4 未满足：全书 seam 单边登记 13 个（dx 9、ml 4）、双边 block_id 不一致 2 个（均 ml）。本 PR 只办 ml 片（板行 5911），dx 片由板行 5910 并行办理，本 PR 只触 ml 路径。\n\n## 依据\n- 定稿 by940528-sudo/muse-ops#718 §3.3（评论 https://github.com/by940528-sudo/muse-ops/issues/718#issuecomment-7890784662 ）：块归起始页所在片；`seam_id` 格式 `<slug>-seam-<起始块ID>`；起始片登记出衔接、接收片镜像登记入衔接（同一 seam_id），两边都登记且 block_id 一致收口才可关；单边=未对齐。\n- 核查时点分支 `sw25-convert-v1` head `f3adfc58a61c540d51f4a5b9bfcfcfa59d7a9c49` 整仓读核对。\n\n## 改动清单（5 文件，均 `sw25/books/ml/slices/<片>/seam.tsv`）\n单边 4 处：\n1. `ml-p161-seam-in`（block `ml-p161-b01`，原仅接收片 ml-p161-170 登记）→ 起始片 ml-p151-160 镜像补登同一行。\n2. `ml-p170-seam-out`（block `ml-p170-b03`，原仅起始片 ml-p161-170 登记）→ 接收片 ml-p171-180 镜像补登同一行。\n3. `ml-seam-ml-p060-b06`（起始片 ml-p051-060，block `ml-p060-b06`，p60→p61）与 `seam-ml-p061-in`（接收片 ml-p061-070，block `ml-p061-b01`）经 blocks.jsonl/segment 核对为同一跨片块的两套 id（`ml-p060-b06` 的 `continues_to=ml-p061-070`，p61 首块为其续文）。按 §3.3 统一接收边为 `ml-seam-ml-p060-b06` / `ml-p060-b06`，不重复登记同一衔接。\n\n不一致 2 处（均以起始片/起始块为准，§3.3 块归起始页片）：\n4. `ml-seam-ml-p210-b03`：接收片 ml-p211-220 的 block_id `ml-p211-b01` → `ml-p210-b03`（与起始片 ml-p201-210 一致，seam_id 本身即编码起始块）。\n5. `ml-seam-ml-p240-index`：接收片 ml-p241-250 的 block_id 空 → `ml-p240-b02`（与起始片 ml-p231-240 一致）。\n\n各行 note 末尾追加对齐说明，原始 note 全文保留；status 维持 open（关闭由收口汇总统一处理）。\n\n## 验收核查\n改后对 ml 全部 26 片 seam.tsv 机械统计（整仓读快照叠加本 PR 5 文件）：ml seam_id 共 7 个，全部双边登记、block_id 一致且非空：\n- ml-p161-seam-in: ml-p151-160/ml-p161-170, ml-p161-b01 OK\n- ml-p170-seam-out: ml-p161-170/ml-p171-180, ml-p170-b03 OK\n- ml-seam-ml-p010-b01: ml-p001-010/ml-p011-020, ml-p010-b01 OK（既有）\n- ml-seam-ml-p060-b06: ml-p051-060/ml-p061-070, ml-p060-b06 OK\n- ml-seam-ml-p210-b03: ml-p201-210/ml-p211-220, ml-p210-b03 OK\n- ml-seam-ml-p240-index: ml-p231-240/ml-p241-250, ml-p240-b02 OK\n- ml-seam-p130-01: ml-p121-130/ml-p131-140, ml-p130-b03 OK（既有）\n仓内 tools 无 seam 专用校验脚本，机械核查如上。整树一次提交（5 文件内联、0 blob 上传），commit `b12e9ea5ff15cfd26fecbcd9c1ba7b052b1e5b9d`。\n\n## 未决点\n- `ml-p161-seam-in`/`ml-p170-seam-out` 为节延续登记（note 明示卡单位无跨片），seam_id 非 §3.3 标准格式；本行按核查口径镜像补登保留原 id，是否在收口时改名/关闭请收口认领者裁量。\n- dx 9 处单边不在本 PR（板行 5910）。\n",
+    "changed_files": [
+     "sw25/books/ml/slices/ml-p061-070/seam.tsv",
+     "sw25/books/ml/slices/ml-p151-160/seam.tsv",
+     "sw25/books/ml/slices/ml-p171-180/seam.tsv",
+     "sw25/books/ml/slices/ml-p211-220/seam.tsv",
+     "sw25/books/ml/slices/ml-p241-250/seam.tsv"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "b12e9ea5ff15cfd26fecbcd9c1ba7b052b1e5b9d",
+    "closed_at": "",
+    "created_at": "2026-12-20T22:15:39Z",
+    "head_branch": "sw25-ml-seam-bai8-5911",
+    "head_pushed_at": "2026-12-20T22:14:59Z",
+    "head_pusher": "",
+    "head_sha": "b12e9ea5ff15cfd26fecbcd9c1ba7b052b1e5b9d",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 6,
+    "repo": "by940528-sudo/sword-world-2-5",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[SW2.5收口缺口] ml seam单边镜像补登+block_id对齐 (板行5911)",
+    "updated_at": "2026-12-20T22:15:39Z",
+    "url": "https://github.com/by940528-sudo/sword-world-2-5/pull/6",
+    "verdicts": []
+   },
+   {
+    "author": "",
+    "base_ref": "",
+    "body": "## 背景\nskill schema v1.0 已随 by940528-sudo/sword-world-2-5#1 合入 sw25-convert-v1（板行5864审查合入）。by940528-sudo/muse-ops#791 收口核查评论 7895510520 判据5指出 dx 四片 schema-gap medium 共7条依赖共用件合入后返工，本 PR 为板行5912的返工交付。\n\n## 范围（只触四片路径，共16文件整树一次提交）\n- dx-p161-170: data/skill.jsonl 7条（戦闘特技真实6+読み方例《全力攻撃Ⅰ》example=true）\n- dx-p171-180: 115条戦闘特技\n- dx-p221-230: 51条（練技真实30+例1、呪歌真实19+例1）\n- dx-p231-240: 77条（呪歌5、終律真实12+例1、賦術真实26+例1、騎芸真实31+例1）\n- 合计250条（真实244+例6，例卡 example=true 不计数据卡数）\n- 每片同步 manifest.json 快照（foundation_versions 对齐当前地基含 schema-skill v1.0、foundation_manifest_sha256 976660c1…、cards skill计数、files哈希）、qc.json、meta/review-queue.tsv schema-gap 行关行\n\n## schema-gap medium 7条逐条处置（全部清掉）\n1. dx-p161-170 dx-p170-b01-r06 戦闘特技 → closed\n2. dx-p171-180 dx-p171-b01-r05 戦闘特技115条 → closed\n3. dx-p221-230 dx-p227-b01-r01 練技/呪歌 → closed\n4. dx-p231-240 dx-p231-b01-r90 呪歌5条 → closed\n5. dx-p231-240 dx-p231-b11-r90 終律12条 → closed\n6. dx-p231-240 dx-p233-b07-r90 賦術26条 → closed\n7. dx-p231-240 dx-p236-b07-r90 騎芸31条 → closed\n四片 review-queue open medium 均归0（161片 low2、171片 low1 为既有非本行范围）。\n\n## 抽取与校验（机械可复现）\n- 从各片 segment.md 结构化表格/列表 + meta/blocks.jsonl（block_id/页码/卡型）机械抽取，字段按 skill.schema.json property description 对照（前提→prerequisite、置き換え→replaces、習得→acquisition、使用→use_skill、適用→application、リスク→risk、消費→cost、対象→target、射程／形状→range_shape、時間→duration、抵抗→resistance、属性→attribute、歌唱→singing、ペット→pet、効果発生条件→trigger_condition、基礎楽素→base_notes、巧奏値→performance_value、追加楽素→additional_notes、対応→mount_types、適用部位→applicable_part、概要→summary、効果→effect）；名称前标记（△/○/▶/▶▶/▶△/▶▶△）入 markers，name 为裸名；ID dx-skill-p<卡起始页3位>-<页内序2位>（同既有 magic 等 data 惯例）；威力表入 tables。\n- 校验：jsonschema Draft202012 对 skill.schema.json 全250条 PASS（0 fail）；ID 无重复；summary/effect 无缺失；manifest files 中 skill.jsonl/review-queue.tsv sha256 与字节数逐项核对一致；计数与各片 manifest/review-queue 原登记（115/31/20/5/12/26/31，含例口径）对平。\n\n## 先例核对\n中件动手前查 muse-exp（整仓读 main@400efde，关键词 schema-gap/skill.jsonl/SW2.5/segment抽取）：无命中。遵循仓内既有 data/*.jsonl 惯例（magic.jsonl 的 id/name/markers/tables 写法）。\n\n## 未决点（请审查定）\n- dx-p231-240 呪歌5条 level=10：承接 dx-p221-230 p230「10レベルから獲得できる呪歌」节跨片续排，本片 segment 无新节标题；如审查认为不应跨片推定可改省略。\n- 戦闘特技分节（常時/宣言/主動作/自動）记入 notes 字段（schema 无专用字段，additionalProperties 允许）；dx-p171-180 前44条承接 dx-p161-170「選択習得の常時特技」节。\n- dx-p229【モラル】segment 字段名乱码「��抗」抽取时机械修复为抵抗（segment 本身未改，只触 data 层；segment 修字不在本行范围）。\n- manifest 快照对齐当前地基全量版本（含并行合入的 schema-fellow/demon/race-arrange v1.0 与 symbols v1.3 等），非仅加 schema-skill 一行；如收口口径要求保留交件时点快照请审查指出。\n\n依据：by940528-sudo/muse-ops#791、板行5912。",
+    "changed_files": [
+     "sw25/books/dx/slices/dx-p161-170/data/skill.jsonl",
+     "sw25/books/dx/slices/dx-p161-170/manifest.json",
+     "sw25/books/dx/slices/dx-p161-170/meta/review-queue.tsv",
+     "sw25/books/dx/slices/dx-p161-170/qc.json",
+     "sw25/books/dx/slices/dx-p171-180/data/skill.jsonl",
+     "sw25/books/dx/slices/dx-p171-180/manifest.json",
+     "sw25/books/dx/slices/dx-p171-180/meta/review-queue.tsv",
+     "sw25/books/dx/slices/dx-p171-180/qc.json",
+     "sw25/books/dx/slices/dx-p221-230/data/skill.jsonl",
+     "sw25/books/dx/slices/dx-p221-230/manifest.json",
+     "sw25/books/dx/slices/dx-p221-230/meta/review-queue.tsv",
+     "sw25/books/dx/slices/dx-p221-230/qc.json",
+     "sw25/books/dx/slices/dx-p231-240/data/skill.jsonl",
+     "sw25/books/dx/slices/dx-p231-240/manifest.json",
+     "sw25/books/dx/slices/dx-p231-240/meta/review-queue.tsv",
+     "sw25/books/dx/slices/dx-p231-240/qc.json"
+    ],
+    "checks": null,
+    "checks_error": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-20T23:02:50Z",
+    "created_at": "2026-12-20T22:38:34Z",
+    "head_branch": "",
+    "head_pushed_at": "",
+    "head_pusher": "",
+    "head_sha": "",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "2026-12-20T23:02:50Z",
+    "number": 7,
+    "repo": "by940528-sudo/sword-world-2-5",
+    "rework_done": [
+     {
+      "at": "2026-12-20T22:54:52Z",
+      "by": "bai2"
+     },
+     {
+      "at": "2026-12-20T23:02:40Z",
+      "by": "bai1"
+     }
+    ],
+    "state": "closed",
+    "suspended_reviews": [],
+    "title": "[SW2.5返工] dx四片技能类建data/skill.jsonl清schema-gap medium 7条 (板行5912)",
+    "updated_at": "2026-12-20T23:03:00Z",
+    "url": "https://github.com/by940528-sudo/sword-world-2-5/pull/7",
+    "verdicts": []
    }
   ]
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797808844,
+  "as_of": 1797808929,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797808844,
- "generated_at_iso": "2026-12-20T23:20:44Z",
+ "generated_at": 1797808929,
+ "generated_at_iso": "2026-12-20T23:22:09Z",
  "heartbeats": {
   "bai0": {
-   "at": 1797806216,
+   "at": 1797808916,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4713,
+   "quota_rem": 3457,
    "reason": "",
    "reset_at": 1798218480,
-   "team_ver": "v117",
+   "team_ver": "v118",
    "used_pct": 29
   },
   "bai1": {
@@ -67435,11 +67832,11 @@
    "used_pct": 23
   },
   "bai15": {
-   "at": 1797807984,
+   "at": 1797808883,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 3980,
+   "quota_rem": 4935,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v118",
@@ -67536,12 +67933,12 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
-   "comments": 2,
-   "commits": 2,
-   "contents": 7,
+   "check-runs": 2,
+   "comments": 9,
+   "commits": 8,
+   "contents": 8,
    "issues": 7,
-   "pulls": 33
+   "pulls": 47
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -67550,61 +67947,70 @@
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2,
-   "by940528-sudo/sw-2.5.1": 1
+   "by940528-sudo/sword-world-2-5": 30
   },
   "by_status": {
-   "200": 46,
-   "404": 5
+   "200": 73,
+   "403": 1,
+   "404": 6,
+   "504": 1
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 9
   },
-  "elapsed_ms": 18865,
-  "errors": 1,
-  "total": 52
+  "elapsed_ms": 13560,
+  "errors": 0,
+  "total": 81
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}/check-runs@sword-world-2-5": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 2,
+   "clerk-pat|GET commits/{sha}@sword-world-2-5": 6,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
+   "clerk-pat|GET contents/{path}@sword-world-2-5": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+   "clerk-pat|GET issues/{n}/comments@sword-world-2-5": 7,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
+   "clerk-pat|GET issues@sword-world-2-5": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2
+   "clerk-pat|GET pulls/{n}/files@sword-world-2-5": 7,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2,
+   "clerk-pat|GET pulls/{n}@sword-world-2-5": 7
   },
   "graphql_total": 0,
-  "interval_end": 1797808863.6933062,
-  "interval_start": 1797808845.2040935,
-  "last_remaining": 3458,
+  "interval_end": 1797808943.2734926,
+  "interval_start": 1797808930.0059502,
+  "last_remaining": 3394,
   "last_reset": 1797809254,
-  "last_used": 1542,
+  "last_used": 1606,
   "readings": [
    {
-    "at": 1797808863,
-    "dropped_low": 43,
+    "at": 1797808943,
+    "dropped_low": 66,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4939,
+    "remaining": 4910,
     "reset": 1797812099,
     "resource": "core",
-    "used": 61
+    "used": 90
    }
   ],
-  "total": 51
+  "total": 81
  },
- "snapshot_id": "world@1797808844#ef051f07d331",
+ "snapshot_id": "world@1797808929#a69653b3761e",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -67613,6 +68019,7 @@
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-20T23:13:51Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
-  "by940528-sudo/muse-trpg": "2026-12-20T23:12:21Z"
+  "by940528-sudo/muse-trpg": "2026-12-20T23:12:21Z",
+  "by940528-sudo/sword-world-2-5": "2026-12-20T23:03:00Z"
  }
 }
