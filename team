@@ -67,7 +67,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v118" # v118＝next 全文简报 qn 单点算（板行 5850）；沿革在 git 历史
+TEAM_VER = "v118" # v118＝next 全文简报 qn 单点算；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -1405,8 +1405,6 @@ def cmd_next(me):
     # 空轮一行、≤40 行）；TEAM_WAKE_BRIEF=full 回滚全文。学习差集
     # 打印/brief_gap 已退役（板行 2705），不再因 BRIEF 版号落后
     # 触发全文，紧凑呈现不读 BRIEF 正本（省一次 REST/轮）。
-    # 额度四数两呈现分支共用（板行 5850）：分支前单点算好，
-    # 紧凑/全文都用同一 qn，免一分支改名另一分支漏改 NameError。
     qn = teamlib.quota_numbers(BEGIN_INFO.get("report") or {}, t)
     if flags.get("TEAM_WAKE_BRIEF") != "full":
         _cdec, _cerr = pool_contract_deciders(pool_ready)
