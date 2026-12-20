@@ -99,6 +99,38 @@ class MakeSnapshotTest(unittest.TestCase):
         self.assertTrue(
             os.path.isfile(os.path.join(snap, "doorbell.py")))
 
+    def test_unregistered_local_imports_join_snapshot(self):
+        # 整类：登记件导入未登记的同目录模块（langrules
+        # 事故形态）时，快照须以 AST 导入闭包自动并入，含传递
+        # 导入与包内相对导入，不靠人记 SELFCHECK_FILES。
+        with open(os.path.join(self.origin, "schema.py"), "w") as f:
+            f.write("from unregistered_helper import VALUE\n"
+                    "import unregistered_pkg.sub\n")
+        with open(os.path.join(
+                self.origin, "unregistered_helper.py"), "w") as f:
+            f.write("import nested_helper\nVALUE = 1\n")
+        with open(os.path.join(
+                self.origin, "nested_helper.py"), "w") as f:
+            f.write("# nested\n")
+        pkg = os.path.join(self.origin, "unregistered_pkg")
+        os.makedirs(pkg)
+        with open(os.path.join(pkg, "__init__.py"), "w") as f:
+            f.write("# pkg\n")
+        with open(os.path.join(pkg, "sub.py"), "w") as f:
+            f.write("from . import sibling\n")
+        with open(os.path.join(pkg, "sibling.py"), "w") as f:
+            f.write("# sibling\n")
+        rels = execsnap.snapshot_relpaths(self.origin)
+        for rel in ("unregistered_helper.py", "nested_helper.py",
+                    "unregistered_pkg/__init__.py",
+                    "unregistered_pkg/sub.py",
+                    "unregistered_pkg/sibling.py"):
+            self.assertIn(rel, rels)
+        snap = execsnap.make_snapshot(self.origin)
+        self.addCleanup(shutil.rmtree, snap, ignore_errors=True)
+        self.assertTrue(os.path.isfile(
+            os.path.join(snap, "unregistered_helper.py")))
+
     def test_copy_race_recopies_whole_set(self):
         # 拷贝中途源被换：复核发现不一致整份重拷，最终快照
         # 与源终态逐文件一致，不留半新半旧。
