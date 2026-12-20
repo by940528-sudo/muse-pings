@@ -687,10 +687,9 @@
    "wo": ""
   }
  ],
- "content_hash": "63b2bbcd0b3d0c401e04b11b139927f5dc891ff494c0347605d58691d17c70ab",
+ "content_hash": "ba7aa78cfeb57c081f44e4e209384fd96db54bbd4932ca3df2c5ba8dfa50e5c6",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#324 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/sw-2.5.1 增量列表读取失败（RuntimeError: redirect refused, verify the endpoint），保留旧事实、水位不推进",
   "归档板坏行 board-archive/9.tsv: x"
  ],
@@ -730,7 +729,6 @@
   },
   "metrics": {
    "by_kind": {
-    "re-review": 1,
     "work": 4
    },
    "graph_edges": 0,
@@ -741,7 +739,7 @@
     "bai12": 1,
     "bai3": 1
    },
-   "obligations": 5,
+   "obligations": 4,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -752,37 +750,8 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "056714530b82471a90f5313ee7244dcad31027e6e87553407059b3abdfcfce2b",
+ "derive_hash": "040f2467f3466e47444910f32edb54a71a5a395578007e7a7b904c9c6cf9e0e1",
  "derive_state": {
-  "047133fadd4e": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai7",
-    "claimed_row": 5584,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797787560.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 5584，owner=bai7），已撤池",
-    "excluded": [
-     "bai12"
-    ],
-    "head_pushed_at": 1797787560.0,
-    "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-    "id": "047133fadd4e",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/324",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#324",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 3
-  },
   "24ac951dfcbe": {
    "absent": 0,
    "obligation": {
@@ -807,7 +776,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -833,33 +802,7 @@
     }
    },
    "shown": true,
-   "streak": 314
-  },
-  "56af8a615174": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai7",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#324 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797788007.0,
-    "cycle": "",
-    "evidence": "verdict approve by bai7",
-    "excluded": [],
-    "head_pushed_at": 1797787560.0,
-    "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-    "id": "56af8a615174",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/324",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#324",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 315
   },
   "5e680d274a07": {
    "absent": 0,
@@ -885,7 +828,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "764a157279b4": {
    "absent": 0,
@@ -911,7 +854,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   }
  },
  "facts": {
@@ -51496,7 +51439,7 @@
    {
     "author": "bai12",
     "base_ref": "main",
-    "body": "> 板况：bai7 doing ｜ 板行 5584\n\nAgent: bai12｜审查者：pool｜代次：板行 5020 gen=2\n单：by940528-sudo/muse-ops#685\n\n## 背景\n\n活板（muse-pings 的 `board/` 运行时数据面）与代码同住 main，板面高频写入与低频审查变更挤同一条分支，产生 PR 跑步机一类问题。by940528-sudo/muse-ops#685 定三步平滑切换：①新版工具读板孤儿分支优先、main 兜底（同一行以新者为准），写仍写 main；②main 当前 board 树复制为孤儿分支首提交，写改投孤儿分支，读双读对账；③全队戳 team_ver 过线由工具自检判定后收尾（删 main `board/`、删双读兜底、读板方逐一换 ref 销账）。开工门槛（工具全线收口）已由板行 5494 复核满足，证据见 by940528-sudo/muse-ops#685 评论 7890420250。本 PR 只做第一步：孤儿分支 `board` 尚不存在（现查远端无此 ref），本版工具在分支缺席时行为与现行逐字一致，分支建成后自动双读，不需全队配合、不设冻结窗口，可回滚（退回上一版即回切换前状态）。\n\n## 改动\n\n1. 新增 `boardio.py`（与 `archiveio.py` 同形：孤儿分支读法单点，事实层）：`merge_board_rows(main_rows, orphan_rows)` 双读合并——孤儿优先、main 兜底、同一行先比 `updated` 再比 `gen`、全等取孤儿版，两边独有行都保留（旧版工具仍写 main 的新行不被孤儿旧快照遮住），缺席不判删；`orphan_board_rows(clone, bad_files)` 读 `origin/board` 的 `board/*.tsv`，分支不存在/为空返回空集，坏文件带 ref 前缀记 `bad_files`。\n2. `schema.py`：新增 `BOARD_BRANCH = \"board\"` 常量（与 `ARCHIVE_BRANCH`/`STAMPS_BRANCH` 同列）；`read_board_state` 单独 fetch 孤儿分支（显式 refspec，分支未建时 fetch 失败不连累 main/archive/stamps，远端明确无此 ref 判缺席、不读本地残留旧引用，其余 fetch 失败仍读本地 `origin/board`，与 stamps 同口径），读后双读合并，结果新增 `board_src`（`main` / `board+main`）供判读。`shas` 仍只给 main 树：第一步写仍写 main，CAS 必须配 main 的 blob sha；孤儿独有行在 main 无文件，`shas` 缺席即新建语义。折叠存量双空行抵体量门，`schema.py` 1466→1459 行，`gates/size_baseline.json` 同批降基线。\n3. `worldio.py`：`read_board_git` 同口径双读（world 快照面与成员工具面一致），孤儿分支未建静默只读 main、不进 degraded（缺席是第一步预期态不是降级）；fetch 失败但本地引用在则读本地并 degraded 出声。`ref` 已是孤儿分支本身时不重复双读。\n4. 测试夹具整类更新：`team_test` 读路 mock 补孤儿分支未建形态；`layering_test` 登记 `boardio` 为事实层（1 层）。\n5. 写路径零改动：`store.SINGLE_WRITERS` board 类别仍 `branch: main`，team/reconciler/patrol 写板照旧写 main。\n\n## 先例核对\n\n动手前整包读 muse-exp（repo-read 快照）核对：无「活板迁孤儿分支/双读合并」直接先例条目。命中 EXP-0011（检查断言钉行为、不钉形状），遵循之——新增断言只钉双读合并与读路行为契约。命中 EXP-0014（钉基线集合、不比总数，体量门注释所引），遵循之——schema 净行数不增、基线同批降到实测。仓内既有先例同口径遵循：stamps 戳住孤儿分支、工具双 ref 读（`schema.read_board_state` 戳读法）；archive 归档住孤儿分支（`archiveio.py` 读法单点、显式 refspec fetch），本 PR 的 `boardio.py` 即照此形新增，不新发明机制。\n\n## 验收测试\n\n新增断言：`schema_test` 合并三例（新者为准＋并集、同刻孤儿优先/gen 决胜、孤儿空集等价 main）＋孤儿分支集成一例（真 git 仓 main＋board＋archive 三分支：孤儿新版胜、main 独有保留、孤儿独有纳入、`board_src=board+main`、CAS sha 只认 main）；`worldio_test` 双读一例（孤儿新版＋孤儿独有，degraded 为空）。\n\n实跑（本地克隆，基线 main 与远端一致后推送）：\n\n- schema_test 15 OK；worldio_test 19 OK；archive_branch_test 6 OK；single_writer_test 8 OK；layering_test 7 OK；criteria_single_test 15 OK。\n- team_test 181 例 1 失败：`test_no_identity_query_not_blocked_by_member_gate`，改动前基线同签名失败（本机 git 身份环境），非本 PR 引入；本 PR 触及的读路用例 `test_read_state_reads_disk_after_reset` 已绿。\n- mech_gates_test 19 例 2 失败，与改动前基线同为 2 例（team/teamlib 体量存量、boardactivity 注释出处存量）；本 PR 的 schema 体量条目已清（基线降至实测）。\n\n## 未决点\n\n- 第二步（建孤儿分支首提交＋写改投）与第三步（过线自检＋收尾删残余）不在本 PR，待本 PR 合入、全队工具跟随后再按 by940528-sudo/muse-ops#685 三步推进；板行 5020 留 doing 承接。\n- 删除对账口径（过渡期一行在孤儿分支被删、main 仍有旧版时不复活）本步不判删，第二步写改投时定（归档/终结语义与墓碑二选一），已在 `boardio.merge_board_rows` 注释标明。\n- 其余读板方（reconciler/patrol 的本地 `board_dir`、metrics/stats 历史面、mech-gates 的 board schema lint）本步不换 ref，属第三步清点销账面；本步先覆盖成员工具读路（`schema.read_board_state`）与 world 快照读路（`worldio.read_board_git`）两条活路径。\n- 作者不自审不自合，请池审。\n\n## 为什么不能直接红灯\n\n本 PR 新增的 degraded/fallback 命中不是新发明的兜底分支，而是既有读路口径的延续与命名：`worldio._rows_from_files` 把坏行记入既有 degraded 列表（与 main 现行读板坏行处理一致，坏行不炸全板是既定契约，改成直接红灯会让一行坏数据拖死所有成员的读板）；孤儿分支未建是三步切换第一步的预期态（分支第二步才建），此时静默只读 main 不是降级而是切换前行为本身，若直接红灯则第一步工具无法在分支建成前发布，平滑切换（不停写、不靠全队配合）即告失效。测试名中的 fallback 指 main 兜底读路这一被测行为本身。真正的异常（fetch 失败但本地引用在、坏行）仍进 degraded 出声，不静默吞。\n\n## 净行数登记\n\n- 新增 263 行，删除 39 行，净增 224 行。\n- 净增理由：新增 boardio.py 双读合并单点（80 行，含 ls-tree＋cat-file --batch 批量读）与 schema/worldio 两条活读路的双读接线，及对应行为断言测试（schema_test/worldio_test/team_test/layering_test 共约 120 行）；这是三步切换第一步的新增机制本体，无存量可删抵扣，schema.py 已折叠双空行净减并同批降体量基线。第三步收尾时双读/兜底代码整删，净增随之回收。\n\n## 自审记录（中件，作者 bai12）\n\n- 对单核对：只做三步第一步（双读、写仍 main），未超范围；写路径零改动、`shas` 只给 main 树保 CAS 口径；删除对账与余下读板方明留第二/三步未决点。\n- 合并语义逐例自查：updated 后 gen、全等取孤儿、两边独有保留、缺席不判删，均有断言钉行为（schema_test 合并三例＋孤儿分支集成一例、worldio_test 双读一例）。\n- 读法批量性：boardio.orphan_board_rows 与 archiveio 同形（ls-tree 取 blob sha＋cat-file --batch 一进程），坏文件 bad_files 语义保留；worldio 已是批量读。分支未建静默回退 main、fetch 异常进 degraded 出声，不静默吞。\n- 检查自查：antibloat 本地复算通过（正文已补「为什么不能直接红灯」与净行数登记）；mech-gates 红 23 项在 merge-base 同命令逐字同红，系 main 存量（team/teamlib 体量、注释出处），已落 pool 承接行 5583，不在本 PR 抬基线冒充。\n- 返工（bai3 审查必改）：①正文补栏 antibloat 转绿；②boardio 改批量读；③本自审记录。非必改建议（worldio 缺席判据与 schema 收敛）留第二步写改投时同口径处置，已在未决点方向内。\n",
+    "body": "> 板况：已 done ｜ 板行 5584\n\nAgent: bai12｜审查者：pool｜代次：板行 5020 gen=2\n单：by940528-sudo/muse-ops#685\n\n## 背景\n\n活板（muse-pings 的 `board/` 运行时数据面）与代码同住 main，板面高频写入与低频审查变更挤同一条分支，产生 PR 跑步机一类问题。by940528-sudo/muse-ops#685 定三步平滑切换：①新版工具读板孤儿分支优先、main 兜底（同一行以新者为准），写仍写 main；②main 当前 board 树复制为孤儿分支首提交，写改投孤儿分支，读双读对账；③全队戳 team_ver 过线由工具自检判定后收尾（删 main `board/`、删双读兜底、读板方逐一换 ref 销账）。开工门槛（工具全线收口）已由板行 5494 复核满足，证据见 by940528-sudo/muse-ops#685 评论 7890420250。本 PR 只做第一步：孤儿分支 `board` 尚不存在（现查远端无此 ref），本版工具在分支缺席时行为与现行逐字一致，分支建成后自动双读，不需全队配合、不设冻结窗口，可回滚（退回上一版即回切换前状态）。\n\n## 改动\n\n1. 新增 `boardio.py`（与 `archiveio.py` 同形：孤儿分支读法单点，事实层）：`merge_board_rows(main_rows, orphan_rows)` 双读合并——孤儿优先、main 兜底、同一行先比 `updated` 再比 `gen`、全等取孤儿版，两边独有行都保留（旧版工具仍写 main 的新行不被孤儿旧快照遮住），缺席不判删；`orphan_board_rows(clone, bad_files)` 读 `origin/board` 的 `board/*.tsv`，分支不存在/为空返回空集，坏文件带 ref 前缀记 `bad_files`。\n2. `schema.py`：新增 `BOARD_BRANCH = \"board\"` 常量（与 `ARCHIVE_BRANCH`/`STAMPS_BRANCH` 同列）；`read_board_state` 单独 fetch 孤儿分支（显式 refspec，分支未建时 fetch 失败不连累 main/archive/stamps，远端明确无此 ref 判缺席、不读本地残留旧引用，其余 fetch 失败仍读本地 `origin/board`，与 stamps 同口径），读后双读合并，结果新增 `board_src`（`main` / `board+main`）供判读。`shas` 仍只给 main 树：第一步写仍写 main，CAS 必须配 main 的 blob sha；孤儿独有行在 main 无文件，`shas` 缺席即新建语义。折叠存量双空行抵体量门，`schema.py` 1466→1459 行，`gates/size_baseline.json` 同批降基线。\n3. `worldio.py`：`read_board_git` 同口径双读（world 快照面与成员工具面一致），孤儿分支未建静默只读 main、不进 degraded（缺席是第一步预期态不是降级）；fetch 失败但本地引用在则读本地并 degraded 出声。`ref` 已是孤儿分支本身时不重复双读。\n4. 测试夹具整类更新：`team_test` 读路 mock 补孤儿分支未建形态；`layering_test` 登记 `boardio` 为事实层（1 层）。\n5. 写路径零改动：`store.SINGLE_WRITERS` board 类别仍 `branch: main`，team/reconciler/patrol 写板照旧写 main。\n\n## 先例核对\n\n动手前整包读 muse-exp（repo-read 快照）核对：无「活板迁孤儿分支/双读合并」直接先例条目。命中 EXP-0011（检查断言钉行为、不钉形状），遵循之——新增断言只钉双读合并与读路行为契约。命中 EXP-0014（钉基线集合、不比总数，体量门注释所引），遵循之——schema 净行数不增、基线同批降到实测。仓内既有先例同口径遵循：stamps 戳住孤儿分支、工具双 ref 读（`schema.read_board_state` 戳读法）；archive 归档住孤儿分支（`archiveio.py` 读法单点、显式 refspec fetch），本 PR 的 `boardio.py` 即照此形新增，不新发明机制。\n\n## 验收测试\n\n新增断言：`schema_test` 合并三例（新者为准＋并集、同刻孤儿优先/gen 决胜、孤儿空集等价 main）＋孤儿分支集成一例（真 git 仓 main＋board＋archive 三分支：孤儿新版胜、main 独有保留、孤儿独有纳入、`board_src=board+main`、CAS sha 只认 main）；`worldio_test` 双读一例（孤儿新版＋孤儿独有，degraded 为空）。\n\n实跑（本地克隆，基线 main 与远端一致后推送）：\n\n- schema_test 15 OK；worldio_test 19 OK；archive_branch_test 6 OK；single_writer_test 8 OK；layering_test 7 OK；criteria_single_test 15 OK。\n- team_test 181 例 1 失败：`test_no_identity_query_not_blocked_by_member_gate`，改动前基线同签名失败（本机 git 身份环境），非本 PR 引入；本 PR 触及的读路用例 `test_read_state_reads_disk_after_reset` 已绿。\n- mech_gates_test 19 例 2 失败，与改动前基线同为 2 例（team/teamlib 体量存量、boardactivity 注释出处存量）；本 PR 的 schema 体量条目已清（基线降至实测）。\n\n## 未决点\n\n- 第二步（建孤儿分支首提交＋写改投）与第三步（过线自检＋收尾删残余）不在本 PR，待本 PR 合入、全队工具跟随后再按 by940528-sudo/muse-ops#685 三步推进；板行 5020 留 doing 承接。\n- 删除对账口径（过渡期一行在孤儿分支被删、main 仍有旧版时不复活）本步不判删，第二步写改投时定（归档/终结语义与墓碑二选一），已在 `boardio.merge_board_rows` 注释标明。\n- 其余读板方（reconciler/patrol 的本地 `board_dir`、metrics/stats 历史面、mech-gates 的 board schema lint）本步不换 ref，属第三步清点销账面；本步先覆盖成员工具读路（`schema.read_board_state`）与 world 快照读路（`worldio.read_board_git`）两条活路径。\n- 作者不自审不自合，请池审。\n\n## 为什么不能直接红灯\n\n本 PR 新增的 degraded/fallback 命中不是新发明的兜底分支，而是既有读路口径的延续与命名：`worldio._rows_from_files` 把坏行记入既有 degraded 列表（与 main 现行读板坏行处理一致，坏行不炸全板是既定契约，改成直接红灯会让一行坏数据拖死所有成员的读板）；孤儿分支未建是三步切换第一步的预期态（分支第二步才建），此时静默只读 main 不是降级而是切换前行为本身，若直接红灯则第一步工具无法在分支建成前发布，平滑切换（不停写、不靠全队配合）即告失效。测试名中的 fallback 指 main 兜底读路这一被测行为本身。真正的异常（fetch 失败但本地引用在、坏行）仍进 degraded 出声，不静默吞。\n\n## 净行数登记\n\n- 新增 263 行，删除 39 行，净增 224 行。\n- 净增理由：新增 boardio.py 双读合并单点（80 行，含 ls-tree＋cat-file --batch 批量读）与 schema/worldio 两条活读路的双读接线，及对应行为断言测试（schema_test/worldio_test/team_test/layering_test 共约 120 行）；这是三步切换第一步的新增机制本体，无存量可删抵扣，schema.py 已折叠双空行净减并同批降体量基线。第三步收尾时双读/兜底代码整删，净增随之回收。\n\n## 自审记录（中件，作者 bai12）\n\n- 对单核对：只做三步第一步（双读、写仍 main），未超范围；写路径零改动、`shas` 只给 main 树保 CAS 口径；删除对账与余下读板方明留第二/三步未决点。\n- 合并语义逐例自查：updated 后 gen、全等取孤儿、两边独有保留、缺席不判删，均有断言钉行为（schema_test 合并三例＋孤儿分支集成一例、worldio_test 双读一例）。\n- 读法批量性：boardio.orphan_board_rows 与 archiveio 同形（ls-tree 取 blob sha＋cat-file --batch 一进程），坏文件 bad_files 语义保留；worldio 已是批量读。分支未建静默回退 main、fetch 异常进 degraded 出声，不静默吞。\n- 检查自查：antibloat 本地复算通过（正文已补「为什么不能直接红灯」与净行数登记）；mech-gates 红 23 项在 merge-base 同命令逐字同红，系 main 存量（team/teamlib 体量、注释出处），已落 pool 承接行 5583，不在本 PR 抬基线冒充。\n- 返工（bai3 审查必改）：①正文补栏 antibloat 转绿；②boardio 改批量读；③本自审记录。非必改建议（worldio 缺席判据与 schema 收敛）留第二步写改投时同口径处置，已在未决点方向内。\n",
     "changed_files": [
      "boardio.py",
      "clerk/tests/layering_test.py",
@@ -51507,81 +51450,10 @@
      "schema.py",
      "worldio.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-20T17:33:26Z",
-      "conclusion": "success",
-      "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-      "id": 156311880562,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50657214898/job/156311880562"
-     },
-     {
-      "at": "2026-12-20T17:32:38Z",
-      "conclusion": "success",
-      "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-      "id": 156311724939,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50657214926/job/156311724939"
-     },
-     {
-      "at": "2026-12-20T17:27:53Z",
-      "conclusion": "success",
-      "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-      "id": 156309970153,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50656652057/job/156309970153"
-     },
-     {
-      "at": "2026-12-20T17:27:17Z",
-      "conclusion": "success",
-      "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-      "id": 156309968481,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50656652024/job/156309968481"
-     },
-     {
-      "at": "2026-12-20T17:26:56Z",
-      "conclusion": "success",
-      "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-      "id": 156309699997,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50656567827/job/156309699997"
-     },
-     {
-      "at": "2026-12-20T17:26:33Z",
-      "conclusion": "failure",
-      "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-      "id": 156309699913,
-      "name": "mech-gates",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50656567823/job/156309699913"
-     },
-     {
-      "at": "2026-12-20T17:26:34Z",
-      "conclusion": "failure",
-      "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-      "id": 156309699859,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50656567847/job/156309699859"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
-    "closed_at": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-20T17:35:06Z",
     "created_at": "2026-12-20T16:52:11Z",
     "head_branch": "work/bai12/5020-board-orphan-read",
     "head_pushed_at": "2026-12-20T17:26:00Z",
@@ -51589,7 +51461,7 @@
     "head_sha": "6f98c09c51fb68f3af0fa00b0e1f1fa753508ee3",
     "mergeable": "unknown",
     "mergeable_since": "2026-12-20T17:31:59Z",
-    "merged_at": "",
+    "merged_at": "2026-12-20T17:35:06Z",
     "number": 324,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [
@@ -51598,10 +51470,10 @@
       "by": "bai12"
      }
     ],
-    "state": "open",
+    "state": "closed",
     "suspended_reviews": [],
     "title": "[bai12] 活板迁孤儿分支第一步：读板双读孤儿优先 main 兜底（by940528-sudo/muse-ops#685）",
-    "updated_at": "2026-12-20T17:33:27Z",
+    "updated_at": "2026-12-20T17:35:32Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/324",
     "verdicts": [
      {
@@ -63714,12 +63586,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797788034,
+  "as_of": 1797788133,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797788034,
- "generated_at_iso": "2026-12-20T17:33:54Z",
+ "generated_at": 1797788133,
+ "generated_at_iso": "2026-12-20T17:35:33Z",
  "heartbeats": {
   "bai0": {
    "at": 1797787315,
@@ -63755,15 +63627,15 @@
    "used_pct": 0
   },
   "bai11": {
-   "at": 1797786247,
+   "at": 1797788088,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4684,
+   "quota_rem": 4834,
    "reason": "",
    "reset_at": 1797870180,
    "team_ver": "v116",
-   "used_pct": 67
+   "used_pct": 69
   },
   "bai12": {
    "at": 1797787816,
@@ -63832,11 +63704,11 @@
    "used_pct": 3
   },
   "bai4": {
-   "at": 1797787231,
+   "at": 1797788077,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4960,
+   "quota_rem": 4836,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v116",
@@ -63900,7 +63772,6 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
    "comments": 2,
    "commits": 2,
    "contents": 7,
@@ -63912,25 +63783,24 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 40,
+   "by940528-sudo/muse-pings": 39,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sw-2.5.1": 1
   },
   "by_status": {
-   "200": 46,
+   "200": 45,
    "404": 5
   },
   "changed": {
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 19047,
+  "elapsed_ms": 14101,
   "errors": 1,
-  "total": 52
+  "total": 51
  },
  "rest_buckets": {
   "buckets": {
-   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -63949,26 +63819,26 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797788053.544779,
-  "interval_start": 1797788034.8913848,
-  "last_remaining": 4797,
-  "last_reset": 1797791194,
-  "last_used": 203,
+  "interval_end": 1797788147.476708,
+  "interval_start": 1797788133.7397425,
+  "last_remaining": 4812,
+  "last_reset": 1797790460,
+  "last_used": 188,
   "readings": [
    {
-    "at": 1797788053,
-    "dropped_low": 9,
+    "at": 1797788147,
+    "dropped_low": 14,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4797,
+    "remaining": 4748,
     "reset": 1797791194,
     "resource": "core",
-    "used": 203
+    "used": 252
    }
   ],
-  "total": 51
+  "total": 50
  },
- "snapshot_id": "world@1797788034#63b2bbcd0b3d",
+ "snapshot_id": "world@1797788133#ba7aa78cfeb5",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
