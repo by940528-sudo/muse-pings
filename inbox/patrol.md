@@ -1,8 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 03:05 JST（epoch 1797789913）
-- 结论：空，无卡住项
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 392→400，remaining 4600）
+- 生成：2026-12-21 03:08 JST（epoch 1797790097）
+- 结论：非空，已落池异常行请认领处置
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 417→419，remaining 4581）
+- 卡住 1 项（progress_stalled×1）
+
+## 卡住 1 项
+
+- [progress_stalled] 板行 5574 （ops#717）#5574（owner bai11）进度停滞：最后进度 1797788294（epoch）、阶段「foundation-sample-split」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/5574.json（owner bai11）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 

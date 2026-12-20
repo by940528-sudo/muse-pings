@@ -1,26 +1,43 @@
 {
  "schema": 1,
- "generated_at": 1797789913,
- "generated_jst": "2026-12-21 03:05",
- "wake": false,
- "reasons": [],
- "hash": "d9d05e5b6354740d",
- "count": 0,
- "findings": [],
+ "generated_at": 1797790097,
+ "generated_jst": "2026-12-21 03:08",
+ "wake": true,
+ "reasons": [
+  "卡住 1 项（progress_stalled×1）"
+ ],
+ "hash": "5acab6d9d400b920",
+ "count": 1,
+ "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 5574,
+   "owner": "bai11",
+   "ref": "ops#717",
+   "waiting_on": "#5574（owner bai11）进度停滞：最后进度 1797788294（epoch）、阶段「foundation-sample-split」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/5574.json",
+   "since": 1797788294,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5574.json",
+   "progress_at": 1797788294,
+   "progress_stage": "foundation-sample-split",
+   "progress_done": 1,
+   "progress_total": 4
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 20.7
+  "elapsed_sec": 19.6
  },
  "error": null,
  "rest": {
-  "delta": 8,
-  "used_before": 392,
-  "used_after": 400,
-  "remaining_after": 4600,
+  "delta": 2,
+  "used_before": 417,
+  "used_after": 419,
+  "remaining_after": 4581,
   "reset": 1797790461
  },
  "whole_skip": {
@@ -34,7 +51,7 @@
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": null,
-    "open_row_id": null
+    "open_row_id": 5593
    }
   },
   "error": null,
