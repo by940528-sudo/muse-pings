@@ -139,6 +139,37 @@ class ProgressStallTest(unittest.TestCase):
         ready = dispatched_row(progress_at=NOW - 3600, state="ready")
         self.assertIsNone(teamlib.progress_stall(ready, NOW))
 
+    def test_gated_waiting_pauses_and_resume_clock(self):
+        # 门控等待裁定：blocked_by 未解的 doing 行
+        # 不是施工，进度钟暂停不判停滞（5020 型：门控等待
+        # 试点验收被反复检出）；解锁后基准并入解锁时刻，
+        # 满阈值仍无进度照报真停滞，门控时长不计入。
+        blocker = mkrow(rid=6, owner="pool", state="ready",
+                        updated=NOW - 7200)
+        gated = dispatched_row(progress_at=NOW - 7200,
+                               dispatched_ago=7200, blocked_by=[6])
+        by_id = {5: gated, 6: blocker}
+        self.assertIsNone(
+            teamlib.progress_stall(gated, NOW, by_id))
+        text_gated = dispatched_row(progress_at=NOW - 7200,
+                                    dispatched_ago=7200,
+                                    blocked_by=["bai0"])
+        self.assertIsNone(
+            teamlib.progress_stall(text_gated, NOW, by_id))
+        blocker["state"] = "done"
+        blocker["updated"] = NOW - 600
+        self.assertIsNone(
+            teamlib.progress_stall(gated, NOW, by_id))
+        blocker["updated"] = NOW - 1860
+        stall = teamlib.progress_stall(gated, NOW, by_id)
+        self.assertEqual(stall["last_at"], NOW - 1860)
+        cleared = dispatched_row(progress_at=NOW - 7200,
+                                 dispatched_ago=7200)
+        meta = teamlib.parse_meta(cleared["meta"])
+        meta["unblocked_at"] = str(NOW - 600)
+        cleared["meta"] = teamlib.fmt_meta(meta)
+        self.assertIsNone(teamlib.progress_stall(cleared, NOW, {}))
+
 
 class StuckProgressTest(unittest.TestCase):
     def test_stuck_reports_stall_with_moment(self):

@@ -223,6 +223,50 @@ class FindingsTest(unittest.TestCase):
                                      {"bai1": NOW}, NOW)
         self.assertEqual([x["category"] for x in f], ["dispatch_stale"])
 
+    def test_gated_doing_activity_clock_paused(self):
+        # 门控等待裁定：blocked_by 未解的 doing 行
+        # progress/dispatch/lease 三类施工检出全停；成员
+        # 存活（owner_silent）与催 blocker（blocker_idle）
+        # 不豁免——豁免的是施工钟，不是存活与等待对象催办。
+        blocker = mkrow(10, owner="bai6", state="doing",
+                        updated=NOW - 7200)
+        gated = mkrow(20, owner="bai2", state="doing",
+                      blocked_by=[10], lease_until=NOW - 7200,
+                      updated=NOW - 7200,
+                      meta=teamlib.fmt_meta(
+                          {"dispatched": str(NOW - 7 * 3600),
+                           "progress": "/tmp/progress/20.json",
+                           "progress_at": str(NOW - 7200)}))
+        rows = [blocker, gated]
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows,
+            {"bai2": NOW - 7200, "bai6": NOW}, NOW)
+        cats20 = {x["category"] for x in f if x["row_id"] == 20}
+        self.assertNotIn("progress_stalled", cats20)
+        self.assertNotIn("dispatch_stale", cats20)
+        self.assertNotIn("lease_expired", cats20)
+        self.assertIn("owner_silent", cats20)
+        self.assertIn("blocker_idle",
+                      {x["category"] for x in f})
+        blocker["state"] = "done"
+        blocker["updated"] = NOW - 600
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows,
+            {"bai2": NOW, "bai6": NOW}, NOW)
+        cats20 = {x["category"] for x in f if x["row_id"] == 20}
+        self.assertNotIn("lease_expired", cats20)
+        self.assertNotIn("progress_stalled", cats20)
+        blocker["updated"] = NOW - 7200
+        gated["meta"] = teamlib.fmt_meta(
+            {"dispatched": str(NOW - 7200),
+             "progress": "/tmp/progress/20.json",
+             "progress_at": str(NOW - 7200)})
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows,
+            {"bai2": NOW, "bai6": NOW}, NOW)
+        cats20 = {x["category"] for x in f if x["row_id"] == 20}
+        self.assertIn("progress_stalled", cats20)
+
     def test_owner_silent(self):
         rows = [mkrow(1, owner="bai2", state="doing")]
         f = teamgraph.board_findings(teamgraph.build_index(rows), rows,

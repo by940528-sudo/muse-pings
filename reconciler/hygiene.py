@@ -268,7 +268,9 @@ def _reap_ready_doing(ctx):
             pushed = branch_pushed.get(branch) if branch else None
             verdict = lease_verdict(
                 r, t, branch_pushed_at=pushed,
-                branch_fact_known=branch in branch_pushed)
+                branch_fact_known=branch in branch_pushed,
+                by_id=ctx["by_id"],
+                archived_ids=ctx["archived_ids"])
             if not verdict["stale"] and not verdict["unknown"]:
                 continue
             meta = teamlib.parse_meta(r.get("meta") or "")

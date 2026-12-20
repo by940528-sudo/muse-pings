@@ -338,15 +338,15 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
     for r in sorted(rows or (), key=lambda x: x["id"]):
         dts = dispatched_ts(r)
         if r["state"] == "doing":
-            if dts and now - dts > dispatch_cap:
+            af = boardactivity.activity_finding(r, now, by_id, index.get("archived_ids") or (), dispatch_cap)
+            if af and af[0] == "dispatch_stale":
                 add("dispatch_stale", r, f"{r['owner']} 的子 agent 派单",
-                    dts, "派工者收口：判读子 agent 交件后续办或 done；"
-                         "子 agent 已死则 claim 接管")
-            elif r.get("lease_until") and r["lease_until"] < now \
-                    and not (dts and now - dts <= dispatch_cap):
-                add("lease_expired", r, r["owner"], r["lease_until"],
+                    af[1], "派工者收口：判读子 agent 交件后续办或 done；"
+                           "子 agent 已死则 claim 接管")
+            elif af:
+                add("lease_expired", r, r["owner"], af[1],
                     "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派")
-            stall = teamlib.progress_stall(r, now)
+            stall = teamlib.progress_stall(r, now, by_id, index.get("archived_ids") or ())
             if stall:
                 # 长任务进度停滞（by940528-sudo/muse-ops#594
                 # 板行 4248）：判据单点 teamlib.progress_stall

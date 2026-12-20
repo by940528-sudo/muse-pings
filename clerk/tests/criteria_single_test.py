@@ -69,6 +69,7 @@ SINGLE_POINTS = {
     # 新鲜度/配额呈现拼装单点 teamlib
     "stuck_findings": "teamgraph.py",
     "substantive_activity_at": "boardactivity.py",  # 实质板面活动判据（ops#650）
+    "gate_resume_at": "boardactivity.py",  # 门控等待活动钟恢复时刻
     "board_findings": "teamgraph.py",
     "load_assignable": "teamgraph.py",
     "freshness_line": "teamlib.py",

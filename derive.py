@@ -1849,8 +1849,8 @@ def _candidates(fx, board, contracts, heartbeats, now,
                 and r.get("owner") != "pool":
             pushed, known = _branch_fact(fx, r)
             verdict = lease_verdict(
-                r, now, branch_pushed_at=pushed,
-                branch_fact_known=known)
+                r, now, branch_pushed_at=pushed, branch_fact_known=known,
+                by_id=live_by_id, archived_ids=archived_ids)
             if verdict["unknown"]:
                 notes.append(
                     f"板行 {r.get('id')} 分支 {r.get('branch')} 推送"
