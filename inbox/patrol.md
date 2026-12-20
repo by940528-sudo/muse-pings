@@ -1,14 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 16:47 JST（epoch 1797752854）
+- 生成：2026-12-20 16:48 JST（epoch 1797752911）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 234→239，remaining 4761）
-- 卡住 1 项（stale_entity×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 244→246，remaining 4754）
+- GitHub 侧 1 处读不到（unknown 不当干净）
 
-## 卡住 1 项
+## 读不到（不当干净）
 
-- [stale_entity] 板行 5254 （ops#692）ops#692（单）非阻塞静默超 1.5 小时（起算=1797740125，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）」，静默可行动行 #5265（owner pool）
-  - 建议：认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）
+- 1 个 ref 的 GitHub 状态读不到
+- ops#693：issues/693 HTTP 404: by940528-sudo/muse-ops#693 不在 world facts（generated_at=1797752457）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
