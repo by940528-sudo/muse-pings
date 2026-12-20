@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797777935,
- "generated_jst": "2026-12-20 23:45",
+ "generated_at": 1797778398,
+ "generated_jst": "2026-12-20 23:53",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×2）"
+  "卡住 4 项（owner_silent×2、progress_stalled×2）"
  ],
- "hash": "bbc6980297588a7f",
- "count": 2,
+ "hash": "bb967bc479cd6175",
+ "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
@@ -36,6 +36,24 @@
    "progress_stage": "复盘已交-等主agent再试装载",
    "progress_done": 3,
    "progress_total": 4
+  },
+  {
+   "category": "owner_silent",
+   "row_id": 5020,
+   "owner": "bai12",
+   "ref": "ops#685",
+   "waiting_on": "bai12",
+   "since": 1797774710,
+   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
+  },
+  {
+   "category": "owner_silent",
+   "row_id": 5512,
+   "owner": "bai12",
+   "ref": "ops#704",
+   "waiting_on": "bai12",
+   "since": 1797774710,
+   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
   }
  ],
  "expected_waiting": [],
@@ -44,14 +62,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 19.5
+  "elapsed_sec": 20.6
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 243,
-  "used_after": 247,
-  "remaining_after": 4753,
+  "delta": 0,
+  "used_before": 303,
+  "used_after": 303,
+  "remaining_after": 4697,
   "reset": 1797779582
  },
  "whole_skip": {
