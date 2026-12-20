@@ -166,7 +166,7 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
                         degraded.append(
                             "归档墓碑集不可读，合并未剔除已归档行")
                 rows = boardio.merge_board_rows(
-                    rows, orows, archived)
+                    rows, orows, archived, conflicts=degraded)
             elif fetch_failed or not fetch:
                 # fetch 非缺席失败且本地无引用、或未 fetch 且
                 # 本地无引用：孤儿面状态未知，出声不冒充只有

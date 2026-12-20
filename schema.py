@@ -712,15 +712,15 @@ def read_board_state(clone):
             rows.extend(got)
             if bad:
                 bad_files.append(path)  # 坏文件跳过并记录，不炸全板
-    # 双读合并＋写目标（迁移第二步）：孤儿分支在则写改投 board、
-    # 缺席写 main（缺席时与迁移前逐字一致，建分支即自动切换）；
-    # shas 的 board 路径配写目标树，main 独有行删 sha＝孤儿新建。
-    board_src = board_write_branch = "main"
+    # 双读合并＋写目标（第二步）：孤儿在则写 board、明确缺席写
+    # main、在/缺席未明 unknown 写 fail-closed；shas 配写目标树。
+    board_src = "main"
+    board_write_branch = "unknown" if _bf.returncode != 0 and not board_branch_absent else "main"
     if not board_branch_absent:
         import boardio
-        rows, shas, board_write_branch, board_src = \
-            boardio.apply_orphan_snapshot(
-                clone, rows, shas, archived_ids, bad_files)
+        rows, shas, _wb, board_src = boardio.apply_orphan_snapshot(
+            clone, rows, shas, archived_ids, bad_files)
+        board_write_branch = _wb if _wb == BOARD_BRANCH else board_write_branch
     # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset--hard 只对 main 工作区，戳不在 main 工作区里）。
     for path in stamp_paths:
         text = _git(clone, "show", f"{stamp_ref}:{path}",

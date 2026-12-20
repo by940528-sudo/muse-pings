@@ -282,6 +282,15 @@ class MergeBoardRowsTest(unittest.TestCase):
             [done, reopened, cancelled], [], archived_ids={1, 2, 3})
         self.assertEqual([r["id"] for r in got], [2])
 
+    def test_same_gen_same_updated_conflict_recorded(self):
+        conflicts = []
+        got = boardio.merge_board_rows(
+            [self._row(1, 10, gen=2, title="main")],
+            [self._row(1, 10, gen=2, title="孤儿")],
+            conflicts=conflicts)
+        self.assertEqual(got[0]["title"], "孤儿")
+        self.assertEqual(conflicts, ["board-merge-conflict:1"])
+
     def test_empty_orphan_is_main(self):
         main = [self._row(1, 10)]
         self.assertEqual(boardio.merge_board_rows(main, []), main)

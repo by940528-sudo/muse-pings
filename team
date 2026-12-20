@@ -93,13 +93,11 @@ def executing_copy_check(exec_dir=None, clone=None):
 def now():
     return int(time.time())
 
-
 def fmt_jst(ts, fmt="%H:%M"):
     """epoch -> JST 时刻串（ops#88 微修：next 输出原用本机 localtime
     且不标时区，UTC 机器上与 JST 差 9 小时易误读；全队口径统一 JST，
     与 quota／戳 reset_at 一致，不依赖本机 TZ）。"""
     return time.strftime(fmt, time.gmtime(int(ts) + 9 * 3600))
-
 
 def _presented_path(me):
     return os.path.join(CLONE, f".presented-{me}.json")
@@ -282,6 +280,8 @@ def transact_rows(fn, message, retries=5):
     def plan():
         rows, stamps, shas, _meta = read_state()
         write_branch = BOARD_WRITE_BRANCH[0]
+        if write_branch == "unknown":
+            raise BusinessError("活板孤儿分支在/缺席未明（fetch 非缺席失败），拒绝写板防双写；稍后重试")
         writes, result = fn(rows, stamps, shas)
         store_writes = []
         for row, expect in writes:

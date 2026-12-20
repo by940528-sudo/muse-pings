@@ -20,7 +20,7 @@ def _is_tombstoned(row, archived_ids):
         row.get("meta") or "").get("cancelled_by"))
 
 
-def merge_board_rows(main_rows, orphan_rows, archived_ids=()):
+def merge_board_rows(main_rows, orphan_rows, archived_ids=(), conflicts=None):
     """双读合并：孤儿优先、main 兜底。同一行先比 gen（owner/
     state 转移围栏，旧 gen 晚写不得覆盖新 claim）再比
     updated，全等取孤儿版；两边独有行都保留（旧版仍写
@@ -30,6 +30,11 @@ def merge_board_rows(main_rows, orphan_rows, archived_ids=()):
     by_id = {r["id"]: r for r in main_rows or ()}
     for r in orphan_rows or ():
         cur = by_id.get(r["id"])
+        if cur is not None and conflicts is not None and \
+                (r.get("gen") or 0, r.get("updated") or 0) == \
+                (cur.get("gen") or 0, cur.get("updated") or 0) \
+                and r != cur:
+            conflicts.append(f"board-merge-conflict:{r['id']}")  # 同 gen 同刻异内容：不静默选边
         if cur is None or (r.get("gen") or 0, r.get("updated") or 0) >= \
                 (cur.get("gen") or 0, cur.get("updated") or 0):
             by_id[r["id"]] = r
@@ -111,7 +116,8 @@ def apply_orphan_snapshot(clone, rows, shas, archived_ids, bad_files):
         clone, bad_files)
     if not present:
         return rows, shas, "main", "main"
-    rows = merge_board_rows(rows, orphan_rows, archived_ids)
+    rows = merge_board_rows(rows, orphan_rows, archived_ids,
+                            conflicts=bad_files)
     shas = {k: v for k, v in shas.items() if not (
         k.startswith("board/") and k.endswith(".tsv"))}
     shas.update(orphan_shas)
