@@ -140,7 +140,7 @@ class ProgressStallTest(unittest.TestCase):
         self.assertIsNone(teamlib.progress_stall(ready, NOW))
 
     def test_gated_waiting_pauses_and_resume_clock(self):
-        # ops#685 板行 5288 裁定：blocked_by 未解的 doing 行
+        # 门控等待裁定：blocked_by 未解的 doing 行
         # 不是施工，进度钟暂停不判停滞（5020 型：门控等待
         # 试点验收被反复检出）；解锁后基准并入解锁时刻，
         # 满阈值仍无进度照报真停滞，门控时长不计入。

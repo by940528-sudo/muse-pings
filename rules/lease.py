@@ -13,17 +13,17 @@ lease_verdict，执行只住 reconciler.hygiene.reconcile_reap
 分支无新推送双条件齐才 stale。行声明分支但分支事实取不到记
 unknown 不误判（沉默不可判定）；/hold 与派单标记保护期内不判
 stale；bai0 ready 点名行豁免在改派面（reconcile_reap），doing
-租约照常判。门控等待（ops#685 板行 5288 裁定）：blocked_by
-未解期间活动钟暂停、不判 stale 不回收（等待对象机读在案，
-与 /hold 同列暂停、但对象更明确）；解锁后有效租约并入
-解锁时刻 + T1 宽限给 owner 续租/续办，满宽限照判。调用方
-有板面上下文必须传 by_id/archived_ids。纯函数零 IO。
+租约照常判。门控等待（出处见 rules.registry）：blocked_by
+未解期间活动钟暂停、不判 stale 不回收；解锁后有效租约
+并入解锁时刻 + T1 宽限，满宽限照判。调用方有板面上下
+文必须传 by_id/archived_ids。纯函数零 IO。
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
+import boardactivity  # noqa: E402 门控恢复时刻单点
 import teamlib  # noqa: E402 判据层同层单点（meta/hold/派单标记读法）
 from rules import policy # noqa: E402 阈值单点
 from rules.policy import LEASE_PUSH_RENEW_SEC # noqa: E402 阈值单点
@@ -50,7 +50,7 @@ def lease_verdict(row, now, branch_pushed_at=None,
     if teamlib.is_held(row):
         out["reason"] = "/hold 暂停，不判 stale"
         return out
-    resume = teamlib.gate_resume_at(row, by_id, archived_ids,
+    resume = boardactivity.gate_resume_at(row, by_id, archived_ids,
                                     now=now)
     if resume is None:
         out["reason"] = "门控等待（blocked_by 未解），活动钟暂停不判 stale"

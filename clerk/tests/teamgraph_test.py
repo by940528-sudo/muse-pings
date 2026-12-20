@@ -224,7 +224,7 @@ class FindingsTest(unittest.TestCase):
         self.assertEqual([x["category"] for x in f], ["dispatch_stale"])
 
     def test_gated_doing_activity_clock_paused(self):
-        # ops#685 板行 5288 裁定：blocked_by 未解的 doing 行
+        # 门控等待裁定：blocked_by 未解的 doing 行
         # progress/dispatch/lease 三类施工检出全停；成员
         # 存活（owner_silent）与催 blocker（blocker_idle）
         # 不豁免——豁免的是施工钟，不是存活与等待对象催办。

@@ -83,7 +83,7 @@ class LeaseVerdictTest(unittest.TestCase):
         self.assertTrue(lease_verdict(r, NOW)["stale"])
 
     def test_gated_waiting_lease_paused_then_grace(self):
-        # ops#685 板行 5288 裁定：blocked_by 未解期间租约
+        # 门控等待裁定：blocked_by 未解期间租约
         # 不判 stale 不回收；解锁后 T1 宽限续租/续办，
         # 满宽限照判 stale，真停滞不被门控掩盖。
         blocker = row(id=10, owner="pool", state="ready",

@@ -109,3 +109,77 @@ def stale_segments(updated, rows, by_id, archived_ids, now):
         activity = max(activity, cand)
         segments.append((r.get("id"), max(updated, cand)))
     return activity, segments
+
+
+def gate_waiting(row, by_id=None, archived_ids=()):
+    """行是否在门控等待：blocked_by 非空且未全解（判解单点
+    teamlib.blocked_resolved，含 superseded 链/cancel/归档；
+    文本门控与悬空号永不自动解、照算等待，悬空另有检出不
+    掩盖）。by_id 缺省时整数前置无从核终结、按未解计——
+    调用方有板面上下文必须传 by_id/archived_ids。"""
+    bb = (row or {}).get("blocked_by") or []
+    return bool(bb) and not teamlib.blocked_resolved(
+        bb, by_id or {}, archived_ids)
+
+
+def gate_resume_at(row, by_id=None, archived_ids=(), now=None):
+    """门控等待的活动钟恢复时刻：仍在等待返回 None；已解锁
+    返回 max(前置终结时刻, meta unblocked_at 落痕)——回收
+    清 blocked_by 后靠落痕、未清时靠终结时刻。无门控历史
+    返回 0（无宽限）。未来时刻是坏数据、不换豁免：传 now
+    时超 now 的候选剔除。"""
+    row = row or {}
+    if gate_waiting(row, by_id, archived_ids):
+        return None
+    cand = [teamlib.unblocked_since(
+        row.get("blocked_by") or [], by_id or {},
+        archived_ids) or 0,
+        _meta_epoch(teamlib.parse_meta(row.get("meta") or ""),
+                    "unblocked_at")]
+    if now is not None:
+        cand = [c for c in cand if c <= now]
+    return max(cand) if cand else 0
+
+
+def activity_finding(row, now, by_id, archived_ids, dispatch_cap):
+    """doing 行施工活动检出类别（出处见 rules.registry）：
+    门控等待期间 dispatch_stale/lease_expired 全停；解锁后
+    派单上限自 max(dispatched, 解锁) 计、租约检出须满解锁
+    +T1 宽限。返回 (类别, since) 或 None。"""
+    resume = gate_resume_at(row, by_id, archived_ids, now=now)
+    if resume is None:
+        return None
+    dts = teamlib.dispatched_ts(row)
+    if dts and now - max(dts, resume) > dispatch_cap:
+        return "dispatch_stale", dts
+    if row.get("lease_until") and row["lease_until"] < now \
+            and now - resume > teamlib.T1_SEC and not (
+                dts and now - max(dts, resume) <= dispatch_cap):
+        return "lease_expired", row["lease_until"]
+    return None
+
+
+def progress_stall(row, now, by_id=None, archived_ids=()):
+    """进度停滞判读（teamlib.progress_stall 转调本单点）：
+    doing＋派单标记＋进度指针，基准 max(dispatched,
+    progress_at, 解锁时刻) 超阈值返回停滞 dict，否则 None。
+    held 与门控等待豁免；派单超保护期由 dispatch_stale
+    承接不双报。"""
+    row = row or {}
+    if row.get("state") != "doing" or teamlib.is_held(row):
+        return None
+    resume = gate_resume_at(row, by_id, archived_ids, now=now)
+    if resume is None:
+        return None
+    dts = teamlib.dispatched_ts(row)
+    prog = teamlib.row_progress(row)
+    if not dts or prog is None:
+        return None
+    if now - max(dts, resume) > teamlib.DISPATCH_PROTECT_SEC:
+        return None
+    last_at = max(dts, prog["at"], resume)
+    if now - last_at <= teamlib.PROGRESS_STALL_SEC:
+        return None
+    return {"last_at": last_at, "age_sec": now - last_at,
+            "pointer": prog["pointer"], "stage": prog["stage"],
+            "done": prog["done"], "total": prog["total"]}
