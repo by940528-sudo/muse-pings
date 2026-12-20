@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797766240,
- "generated_jst": "2026-12-20 20:30",
+ "generated_at": 1797766309,
+ "generated_jst": "2026-12-20 20:31",
  "wake": true,
  "reasons": [
-  "卡住 5 项（blocker_idle×1、owner_silent×1、ready_unclaimed×1、stale_unblocked×2）"
+  "卡住 10 项（blocker_idle×1、owner_silent×1、ready_unclaimed×1、stale_unblocked×7）"
  ],
- "hash": "f45dde5da5fcde23",
- "count": 5,
+ "hash": "9401997671bd8c33",
+ "count": 10,
  "findings": [
   {
    "category": "owner_silent",
@@ -37,10 +37,55 @@
    "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
   },
   {
+   "category": "stale_unblocked",
+   "row_id": 5366,
+   "owner": "bai3",
+   "ref": "ops#692",
+   "waiting_on": "#5366（owner bai3）无未满足前置，静默起算=1797760861（max(updated=1797760861, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797760861,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 5367,
+   "owner": "bai4",
+   "ref": "ops#692",
+   "waiting_on": "#5367（owner bai4）无未满足前置，静默起算=1797760868（max(updated=1797760868, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797760868,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 5368,
+   "owner": "bai5",
+   "ref": "ops#692",
+   "waiting_on": "#5368（owner bai5）无未满足前置，静默起算=1797760874（max(updated=1797760874, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797760874,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 5370,
+   "owner": "bai6",
+   "ref": "ops#692",
+   "waiting_on": "#5370（owner bai6）无未满足前置，静默起算=1797760881（max(updated=1797760881, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797760881,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 5373,
+   "owner": "bai15",
+   "ref": "ops#692",
+   "waiting_on": "#5373（owner bai15）无未满足前置，静默起算=1797760903（max(updated=1797760903, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797760903,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
    "category": "blocker_idle",
    "row_id": 5020,
    "owner": "pool",
-   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 205 分钟，#5326 自 updated 起静默 82 分钟",
+   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 206 分钟，#5326 自 updated 起静默 83 分钟",
    "since": 1797753927,
    "action": "催 pool 推进或收口 #5326（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -65,14 +110,14 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
   "delta": 2,
-  "used_before": 100,
-  "used_after": 102,
-  "remaining_after": 4898,
+  "used_before": 103,
+  "used_after": 105,
+  "remaining_after": 4895,
   "reset": 1797768749
  },
  "whole_skip": {
