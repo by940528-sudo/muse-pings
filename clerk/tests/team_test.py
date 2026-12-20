@@ -2177,6 +2177,50 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
                         text.index("[新落我名下]"))
 
 
+class NextFullBriefTest(unittest.TestCase):
+    """板行 5850：TEAM_WAKE_BRIEF=full 全文分支曾用未定义 qn 崩
+    NameError（紧凑分支算 _qn 后 return、全文分支漏算）。两分支
+    共用分支前单点算好的 qn；本测走全文分支带池行过 pool_split，
+    并以超软线额度断言 qn 真传入（池行进接不了段）。"""
+
+    def test_full_brief_pool_split_uses_quota(self):
+        me = "bai7"
+        rows = [mkrow(id=7, owner="pool", state="ready", ref="ops#5850",
+                      title="池行", updated=T - 600)]
+        stamps = {f"bai{i}": T for i in range(9)}
+        orig = (team.begin, team.transact_rows, team.board_at,
+                team.ensure_brief, team.flags.get, dict(team.BEGIN_INFO))
+        team.begin = lambda who, write_stamp=False: T
+        team.transact_rows = lambda fn, msg: ([], rows, stamps)
+        team.board_at = lambda epoch: None
+        team.ensure_brief = lambda: None
+        _get = orig[4]
+        team.flags.get = lambda k: "full" if k == "TEAM_WAKE_BRIEF" \
+            else _get(k)
+        team.BEGIN_INFO.clear()
+        # used 99%、重置在未来：u 远超 √t，池行应进接不了段
+        team.BEGIN_INFO.update({
+            "prev_epoch": None, "rows_at_begin": rows,
+            "brief_ver": "20", "statics": [],
+            "report": {"used_pct": 99, "reset_at": T + 6 * 86400,
+                       "quota_rem": 10},
+            "report_source": "", "prev_brief_ver": None,
+            "stamp_meta": {}})
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = team.cmd_next(me)
+        finally:
+            (team.begin, team.transact_rows, team.board_at,
+             team.ensure_brief) = orig[:4]
+            team.flags.get = orig[4]
+            team.BEGIN_INFO.clear()
+            team.BEGIN_INFO.update(orig[5])
+        self.assertEqual(rc, 0)
+        text = out.getvalue()
+        self.assertIn("-- 池里可认领", text)
+        self.assertIn("你接不了的", text)
+
 class AddDesignLinkTest(unittest.TestCase):
     """拆分开单带原设计（2026-12-12 用户指示）：--design 存 meta、
     认领简报端出开工先读；标题像拆分单未带链接时 add 当场提示。"""
