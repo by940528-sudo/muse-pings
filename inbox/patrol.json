@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797799342,
- "generated_jst": "2026-12-21 05:42",
+ "generated_at": 1797799416,
+ "generated_jst": "2026-12-21 05:43",
  "wake": true,
  "reasons": [
-  "卡住 33 项（blocker_idle×14、progress_stalled×2、stale_entity×2、stale_unblocked×15）"
+  "卡住 28 项（blocker_idle×9、progress_stalled×2、stale_entity×7、stale_unblocked×10）"
  ],
- "hash": "276362f76442e01f",
- "count": 33,
+ "hash": "eaff35cb450f830b",
+ "count": 28,
  "findings": [
   {
    "category": "progress_stalled",
@@ -36,51 +36,6 @@
    "progress_stage": "转写",
    "progress_done": 0,
    "progress_total": 10
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 5659,
-   "owner": "pool",
-   "ref": "ops#776",
-   "waiting_on": "#5659（owner pool）无未满足前置，静默起算=1797790995（max(updated=1797790995, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797790995,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 5660,
-   "owner": "pool",
-   "ref": "ops#777",
-   "waiting_on": "#5660（owner pool）无未满足前置，静默起算=1797791005（max(updated=1797791005, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797791005,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 5661,
-   "owner": "pool",
-   "ref": "ops#778",
-   "waiting_on": "#5661（owner pool）无未满足前置，静默起算=1797791022（max(updated=1797791022, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797791022,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 5662,
-   "owner": "pool",
-   "ref": "ops#779",
-   "waiting_on": "#5662（owner pool）无未满足前置，静默起算=1797791033（max(updated=1797791033, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797791033,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 5663,
-   "owner": "pool",
-   "ref": "ops#780",
-   "waiting_on": "#5663（owner pool）无未满足前置，静默起算=1797791044（max(updated=1797791044, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797791044,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
   },
   {
    "category": "stale_unblocked",
@@ -176,62 +131,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5659（owner pool，ready）已 136 分钟，#5659 自 updated 起静默 139 分钟",
-   "since": 1797791175,
-   "action": "催 pool 推进或收口 #5659（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    5674
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 5674,
-   "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5660（owner pool，ready）已 136 分钟，#5660 自 updated 起静默 139 分钟",
-   "since": 1797791175,
-   "action": "催 pool 推进或收口 #5660（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    5674
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 5674,
-   "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5661（owner pool，ready）已 136 分钟，#5661 自 updated 起静默 138 分钟",
-   "since": 1797791175,
-   "action": "催 pool 推进或收口 #5661（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    5674
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 5674,
-   "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5662（owner pool，ready）已 136 分钟，#5662 自 updated 起静默 138 分钟",
-   "since": 1797791175,
-   "action": "催 pool 推进或收口 #5662（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    5674
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 5674,
-   "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5663（owner pool，ready）已 136 分钟，#5663 自 updated 起静默 138 分钟",
-   "since": 1797791175,
-   "action": "催 pool 推进或收口 #5663（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    5674
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 5674,
-   "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5664（owner pool，ready）已 136 分钟，#5664 自 updated 起静默 138 分钟",
+   "waiting_on": "#5674（owner pool）等 #5664（owner pool，ready）已 137 分钟，#5664 自 updated 起静默 139 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5664（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -242,7 +142,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5665（owner pool，ready）已 136 分钟，#5665 自 updated 起静默 138 分钟",
+   "waiting_on": "#5674（owner pool）等 #5665（owner pool，ready）已 137 分钟，#5665 自 updated 起静默 139 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5665（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -253,7 +153,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5666（owner pool，ready）已 136 分钟，#5666 自 updated 起静默 137 分钟",
+   "waiting_on": "#5674（owner pool）等 #5666（owner pool，ready）已 137 分钟，#5666 自 updated 起静默 139 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5666（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -264,7 +164,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5667（owner pool，ready）已 136 分钟，#5667 自 updated 起静默 137 分钟",
+   "waiting_on": "#5674（owner pool）等 #5667（owner pool，ready）已 137 分钟，#5667 自 updated 起静默 139 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5667（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -275,7 +175,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5668（owner pool，ready）已 136 分钟，#5668 自 updated 起静默 137 分钟",
+   "waiting_on": "#5674（owner pool）等 #5668（owner pool，ready）已 137 分钟，#5668 自 updated 起静默 138 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5668（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -286,7 +186,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5669（owner pool，ready）已 136 分钟，#5669 自 updated 起静默 137 分钟",
+   "waiting_on": "#5674（owner pool）等 #5669（owner pool，ready）已 137 分钟，#5669 自 updated 起静默 138 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5669（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -297,7 +197,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5670（owner pool，ready）已 136 分钟，#5670 自 updated 起静默 137 分钟",
+   "waiting_on": "#5674（owner pool）等 #5670（owner pool，ready）已 137 分钟，#5670 自 updated 起静默 138 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5670（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -308,7 +208,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5671（owner pool，ready）已 136 分钟，#5671 自 updated 起静默 136 分钟",
+   "waiting_on": "#5674（owner pool）等 #5671（owner pool，ready）已 137 分钟，#5671 自 updated 起静默 138 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5671（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -319,7 +219,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5672（owner pool，ready）已 136 分钟，#5672 自 updated 起静默 136 分钟",
+   "waiting_on": "#5674（owner pool）等 #5672（owner pool，ready）已 137 分钟，#5672 自 updated 起静默 138 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5672（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -331,7 +231,8 @@
    "row_id": 5657,
    "row_ids": [
     5657,
-    5758
+    5758,
+    5817
    ],
    "owner": "pool",
    "ref": "ops#774",
@@ -351,7 +252,8 @@
    "row_id": 5658,
    "row_ids": [
     5658,
-    5759
+    5759,
+    5818
    ],
    "owner": "pool",
    "ref": "ops#775",
@@ -365,6 +267,106 @@
     5658
    ],
    "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5659,
+   "row_ids": [
+    5659,
+    5760
+   ],
+   "owner": "pool",
+   "ref": "ops#776",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797792252,
+   "board_activity_at": 1797790995,
+   "entity_title": "[SW2.5转换] ml-p111-120（PDF p111–p120）",
+   "waiting_on": "ops#776（单）非阻塞静默超 1.5 小时（起算=1797792252，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5转换] ml-p111-120（PDF p111–p120）」，静默可行动行 #5659",
+   "since": 1797792252,
+   "stale_row_ids": [
+    5659
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5660,
+   "row_ids": [
+    5660,
+    5761
+   ],
+   "owner": "pool",
+   "ref": "ops#777",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797792253,
+   "board_activity_at": 1797791005,
+   "entity_title": "[SW2.5转换] ml-p121-130（PDF p121–p130）",
+   "waiting_on": "ops#777（单）非阻塞静默超 1.5 小时（起算=1797792253，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5转换] ml-p121-130（PDF p121–p130）」，静默可行动行 #5660",
+   "since": 1797792253,
+   "stale_row_ids": [
+    5660
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5661,
+   "row_ids": [
+    5661,
+    5762
+   ],
+   "owner": "pool",
+   "ref": "ops#778",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797792254,
+   "board_activity_at": 1797791022,
+   "entity_title": "[SW2.5转换] ml-p131-140（PDF p131–p140）",
+   "waiting_on": "ops#778（单）非阻塞静默超 1.5 小时（起算=1797792254，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5转换] ml-p131-140（PDF p131–p140）」，静默可行动行 #5661",
+   "since": 1797792254,
+   "stale_row_ids": [
+    5661
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5662,
+   "row_ids": [
+    5662,
+    5763
+   ],
+   "owner": "pool",
+   "ref": "ops#779",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797792255,
+   "board_activity_at": 1797791033,
+   "entity_title": "[SW2.5转换] ml-p141-150（PDF p141–p150）",
+   "waiting_on": "ops#779（单）非阻塞静默超 1.5 小时（起算=1797792255，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5转换] ml-p141-150（PDF p141–p150）」，静默可行动行 #5662",
+   "since": 1797792255,
+   "stale_row_ids": [
+    5662
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5663,
+   "row_ids": [
+    5663,
+    5764
+   ],
+   "owner": "pool",
+   "ref": "ops#780",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797792256,
+   "board_activity_at": 1797791044,
+   "entity_title": "[SW2.5转换] ml-p151-160（PDF p151–p160）",
+   "waiting_on": "ops#780（单）非阻塞静默超 1.5 小时（起算=1797792256，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5转换] ml-p151-160（PDF p151–p160）」，静默可行动行 #5663",
+   "since": 1797792256,
+   "stale_row_ids": [
+    5663
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -375,14 +377,14 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
-  "delta": 9,
-  "used_before": 639,
-  "used_after": 648,
-  "remaining_after": 4352,
+  "delta": 6,
+  "used_before": 662,
+  "used_after": 668,
+  "remaining_after": 4332,
   "reset": 1797801271
  },
  "whole_skip": {
