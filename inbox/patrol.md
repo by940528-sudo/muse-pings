@@ -1,35 +1,32 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 07:59 JST（epoch 1797807546）
+- 生成：2026-12-21 08:37 JST（epoch 1797809821）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 821→827，remaining 4173）
-- 卡住 7 项（lease_expired×1、progress_stalled×1、ready_unclaimed×5）
-- GitHub 侧 4 处读不到（unknown 不当干净）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 246→250，remaining 4750）
+- 卡住 10 项（closed_issue_open_rows×3、ready_unclaimed×5、stale_unblocked×2）
 
-## 卡住 7 项
+## 卡住 10 项
 
-- [progress_stalled] 板行 5879 （ops#772）#5879（owner bai2）进度停滞：最后进度 1797804153（epoch）、阶段「清行准备」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/5879.json（owner bai2）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [lease_expired] 板行 5850 bai4（owner bai4）
-  - 建议：催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派
-- [ready_unclaimed] 板行 5919 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai15）（owner pool）
+- [stale_unblocked] 板行 5891 （ops#717）#5891（owner bai11）无未满足前置，静默起算=1797803495（max(updated=1797803495, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai11）
+  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
+- [stale_unblocked] 板行 5895 （ops#717）#5895（owner bai0）无未满足前置，静默起算=1797803685（max(updated=1797803685, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
+  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
+- [ready_unclaimed] 板行 5919 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 5922 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai15）（owner pool）
+- [ready_unclaimed] 板行 5922 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 5924 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai15）（owner pool）
+- [ready_unclaimed] 板行 5924 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 5925 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai15）（owner pool）
+- [ready_unclaimed] 板行 5925 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 5928 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai4、bai6、bai15）（owner pool）
+- [ready_unclaimed] 板行 5928 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-
-## 读不到（不当干净）
-
-- 4 个 ref 的 GitHub 状态读不到
-- sw#1：issues/1 HTTP 404: by940528-sudo/sw-2.5.1#1 不在 world facts（generated_at=1797807323）
-- sw#2：issues/2 HTTP 404: by940528-sudo/sw-2.5.1#2 不在 world facts（generated_at=1797807323）
-- sw#3：issues/3 HTTP 404: by940528-sudo/sw-2.5.1#3 不在 world facts（generated_at=1797807323）
-- sw#4：issues/4 HTTP 404: by940528-sudo/sw-2.5.1#4 不在 world facts（generated_at=1797807323）
+- [closed_issue_open_rows] 板行 5866 （ops#745）ops#745 已 closed 但名下仍有 1 行 open（#5866）「[SW2.5转换] dx-p251-260（PDF p251–p260）」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
+- [closed_issue_open_rows] 板行 5887 （ops#759）ops#759 已 closed 但名下仍有 1 行 open（#5887）「[SW2.5转换] dx-p391-400（PDF p391–p400）」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
+- [closed_issue_open_rows] 板行 5884 （ops#770）ops#770 已 closed 但名下仍有 2 行 open（#5884、#5888）「[SW2.5转换] ml-p051-060（PDF p51–p60）」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
