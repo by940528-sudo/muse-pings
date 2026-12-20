@@ -1,21 +1,35 @@
 {
  "schema": 1,
- "generated_at": 1797802709,
- "generated_jst": "2026-12-21 06:38",
+ "generated_at": 1797802784,
+ "generated_jst": "2026-12-21 06:39",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）"
  ],
- "hash": "56f073109d93a68a",
- "count": 1,
+ "hash": "efc7ae5bac4f0ca1",
+ "count": 2,
  "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 5667,
+   "owner": "bai1",
+   "ref": "ops#784",
+   "waiting_on": "#5667（owner bai1）进度停滞：最后进度 1797800972（epoch）、阶段「转写」、已完成 1/10，指针 /home/hatch/workspace/team-next/progress/5667.json",
+   "since": 1797800972,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5667.json",
+   "progress_at": 1797800972,
+   "progress_stage": "转写",
+   "progress_done": 1,
+   "progress_total": 10
+  },
   {
    "category": "ready_unclaimed",
    "row_id": 5854,
    "owner": "pool",
    "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai2、bai3、bai4、bai5、bai6、bai7、bai10、bai12、bai14）",
-   "since": 1797802701,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai2、bai3、bai5、bai6、bai7、bai10、bai12、bai14）",
+   "since": 1797802738,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
@@ -23,18 +37,16 @@
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [
-   "local:ages"
-  ],
+  "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 24.0
  },
  "error": null,
  "rest": {
-  "delta": 8,
-  "used_before": 669,
-  "used_after": 677,
-  "remaining_after": 4323,
+  "delta": 6,
+  "used_before": 689,
+  "used_after": 695,
+  "remaining_after": 4305,
   "reset": 1797804874
  },
  "whole_skip": {
