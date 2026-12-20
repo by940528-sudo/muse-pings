@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797772077,
- "generated_jst": "2026-12-20 22:07",
+ "generated_at": 1797772350,
+ "generated_jst": "2026-12-20 22:12",
  "wake": true,
  "reasons": [
-  "卡住 3 项（owner_silent×1、progress_stalled×2）"
+  "卡住 4 项（owner_silent×1、progress_stalled×3）"
  ],
- "hash": "1d93c4ccb249e9a8",
- "count": 3,
+ "hash": "dd9bc06e68fadd69",
+ "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
@@ -22,6 +22,20 @@
    "progress_stage": "等5326终结解锁-门槛复核未满足",
    "progress_done": 4,
    "progress_total": 5
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5434,
+   "owner": "bai3",
+   "ref": "ops#698",
+   "waiting_on": "#5434（owner bai3）进度停滞：最后进度 1797770524（epoch）、阶段「核对完成：薄壳未装（戳template_ver=none，cron正文仍v2全文），5366已done销账；卡本机主agent装壳」、已完成 1/3，指针 /home/hatch/workspace/team-next/progress/5434.json",
+   "since": 1797770524,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5434.json",
+   "progress_at": 1797770524,
+   "progress_stage": "核对完成：薄壳未装（戳template_ver=none，cron正文仍v2全文），5366已done销账；卡本机主agent装壳",
+   "progress_done": 1,
+   "progress_total": 3
   },
   {
    "category": "progress_stalled",
@@ -51,19 +65,17 @@
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [
-   "local:ages"
-  ],
+  "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 22.2
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 565,
-  "used_after": 569,
-  "remaining_after": 4431,
-  "reset": 1797772352
+  "delta": null,
+  "unknown": "跨 rate_limit reset 窗口",
+  "used_before": 607,
+  "used_after": 0,
+  "remaining_after": 5000
  },
  "whole_skip": {
   "members": {},
