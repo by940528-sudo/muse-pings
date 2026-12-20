@@ -1,8 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 21:05 JST（epoch 1797768346）
+- 生成：2026-12-20 21:06 JST（epoch 1797768407）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 446→447，remaining 4553）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：22（used 472→494，remaining 4506）
 - 卡住 9 项（board_gh_conflict×8、progress_stalled×1）
 
 ## 卡住 9 项
@@ -17,7 +17,7 @@
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
 - [board_gh_conflict] 板行 5370 （ops#692）ops#692 已关闭但行 #5370 未 done（owner bai6）
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
-- [board_gh_conflict] 板行 5371 （ops#692）ops#692 已关闭但行 #5371 未 done（owner bai8）
+- [board_gh_conflict] 板行 5371 （ops#692）ops#692 已关闭但行 #5371 未 done（owner bai13）
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
 - [board_gh_conflict] 板行 5373 （ops#692）ops#692 已关闭但行 #5373 未 done（owner bai15）
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
