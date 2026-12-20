@@ -1218,8 +1218,9 @@ class WritePathTest(unittest.TestCase):
              "+refs/heads/archive:refs/remotes/origin/archive")
 
         class R:
-            def __init__(self, stdout="", rc=0):
+            def __init__(self, stdout="", rc=0, stderr=""):
                 self.stdout, self.returncode = stdout, rc
+                self.stderr = stderr
 
         tree_main = "100644 blob abc\tboard/1.tsv\n"
         tree_stamps = "100644 blob def\tstamps/bai2.txt\n"
@@ -1228,7 +1229,10 @@ class WritePathTest(unittest.TestCase):
             if args[0] == "fetch":
                 return R()
             if args[0] == "ls-tree":
-                # 戳清单走 stamps 孤儿分支（Q2），板走 main
+                # 戳清单走 stamps 孤儿分支（Q2），板走 main；
+                # 活板孤儿分支未建（ops#685 第一步）ls-tree 失败
+                if args[-1] == "origin/board":
+                    return R(rc=1, stderr="not a tree object")
                 return R(stdout=tree_stamps if args[-1] == "origin/stamps"
                          else tree_main)
             if args[0] == "reset":
