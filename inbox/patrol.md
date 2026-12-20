@@ -1,8 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 00:41 JST（epoch 1797781300）
-- 结论：空，无卡住项
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 399→406，remaining 4594）
+- 生成：2026-12-21 01:47 JST（epoch 1797785245）
+- 结论：非空，已落池异常行请认领处置
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 186→186，remaining 4814）
+- GitHub 侧 1 处读不到（unknown 不当干净）
+
+## 读不到（不当干净）
+
+- 1 个 ref 的 GitHub 状态读不到
+- ops#717：issues/717 HTTP 404: by940528-sudo/muse-ops#717 不在 world facts（generated_at=1797785156）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
