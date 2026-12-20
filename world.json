@@ -670,7 +670,7 @@
    "wo": ""
   }
  ],
- "content_hash": "b3623e55466c837ae5e97a6633e0d40cf16a700d81601efda7bfb3f7aeaba50d",
+ "content_hash": "d5675f458b9426fb2637581545490ab9205f24b1de0da9d5410d5425cdfc9600",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/sw-2.5.1 增量列表读取失败（RuntimeError: redirect refused, verify the endpoint），保留旧事实、水位不推进",
@@ -725,6 +725,7 @@
   },
   "metrics": {
    "by_kind": {
+    "review": 1,
     "unblock": 1,
     "work": 5
    },
@@ -736,8 +737,8 @@
     "bai7": 2,
     "bai8": 1
    },
-   "obligations": 6,
-   "pool": 0,
+   "obligations": 7,
+   "pool": 2,
    "proposals": {},
    "suspended": 1
   },
@@ -766,7 +767,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "9d3ea019183e69373e66725b1faab03c7f07cf489216c42c6991c5c82efa9069",
+ "derive_hash": "4ceb089c4ae1f476081a8a55a0d7df2e1bf8bcdbad3e3baeb2636b1bf2be9eb5",
  "derive_state": {
   "4f73154ad6cc": {
    "absent": 0,
@@ -792,7 +793,7 @@
     }
    },
    "shown": true,
-   "streak": 296
+   "streak": 297
   },
   "60f305d89371": {
    "absent": 0,
@@ -818,7 +819,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "6ac3eeaea228": {
    "absent": 0,
@@ -844,7 +845,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "79482346f0ea": {
    "absent": 0,
@@ -869,34 +870,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "bbe8aedd84b6": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "在办行续做",
-    "created_at": 1797781762.0,
-    "cycle": "",
-    "evidence": "[工具] expected_wait 登记抑制面修复验收与关单（by940528-sudo/muse-ops#715；待审查行 5553 合入 pings#319 后实测）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "bbe8aedd84b6",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "5555",
-     "type": "board"
-    }
-   },
    "shown": true,
-   "streak": 6
+   "streak": 2
   },
   "c4cb1cc25d53": {
    "absent": 0,
@@ -934,8 +909,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "e9324f5b7baf": {
    "absent": 0,
@@ -944,7 +919,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797779217.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5020；最老已等 49 分钟",
+    "evidence": "卡住 1 件：板行 5020；最老已等 50 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -961,7 +936,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "ec422cc14552": {
    "absent": 0,
@@ -987,7 +962,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   }
  },
  "facts": {
@@ -51512,13 +51487,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-20T15:56:38Z",
-      "conclusion": "",
+      "at": "2026-12-20T15:57:21Z",
+      "conclusion": "success",
       "head_sha": "6d70c5f884e8a5cdeab1151a41f7719e6c54e828",
       "id": 156279566457,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50646939552/job/156279566457"
      },
      {
@@ -63669,12 +63644,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797782216,
+  "as_of": 1797782271,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797782216,
- "generated_at_iso": "2026-12-20T15:56:56Z",
+ "generated_at": 1797782271,
+ "generated_at_iso": "2026-12-20T15:57:51Z",
  "heartbeats": {
   "bai0": {
    "at": 1797781912,
@@ -63699,11 +63674,11 @@
    "used_pct": 6
   },
   "bai10": {
-   "at": 1797781347,
+   "at": 1797782245,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4687,
+   "quota_rem": 4431,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v116",
@@ -63856,74 +63831,74 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 3,
-   "commits": 3,
+   "comments": 1,
+   "commits": 1,
    "contents": 7,
    "issues": 7,
-   "pulls": 35
+   "pulls": 31
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 44,
+   "by940528-sudo/muse-pings": 36,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sw-2.5.1": 1
   },
   "by_status": {
-   "200": 50,
+   "200": 42,
    "404": 5
   },
   "changed": {
-   "issues": 2,
-   "prs": 3
+   "issues": 0,
+   "prs": 1
   },
-  "elapsed_ms": 19073,
+  "elapsed_ms": 14180,
   "errors": 1,
-  "total": 56
+  "total": 48
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 3,
+   "clerk-pat|GET commits/{sha}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
    "clerk-pat|GET contents/{path}@muse-ops": 2,
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
    "clerk-pat|GET issues@muse-ops": 1,
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 32,
-   "clerk-pat|GET pulls/{n}@muse-pings": 3
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 30,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797782235.51379,
-  "interval_start": 1797782216.779601,
-  "last_remaining": 4382,
+  "interval_end": 1797782285.630163,
+  "interval_start": 1797782271.783305,
+  "last_remaining": 4334,
   "last_reset": 1797783964,
-  "last_used": 618,
+  "last_used": 666,
   "readings": [
    {
-    "at": 1797782235,
-    "dropped_low": 9,
+    "at": 1797782285,
+    "dropped_low": 8,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4382,
+    "remaining": 4334,
     "reset": 1797783964,
     "resource": "core",
-    "used": 618
+    "used": 666
    }
   ],
-  "total": 55
+  "total": 47
  },
- "snapshot_id": "world@1797782216#b3623e55466c",
+ "snapshot_id": "world@1797782271#d5675f458b94",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
