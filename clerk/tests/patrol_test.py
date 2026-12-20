@@ -537,6 +537,56 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         self.assertEqual(
             patrol.cleanup_zombie_issue_rows(self.board, NOW + 60), [])
 
+    def test_expected_wait_expired_decide_row(self):
+        # 5357 裁定 ops#692 板行 5362：到期落 pool decide
+        # 再裁（当事人回避、24h due），幂等不重落
+        finding = {"category": "expected_wait_expired",
+                   "row_id": 5341, "owner": "bai2",
+                   "ref": "ops#692",
+                   "expected_wait_until": NOW - 60,
+                   "expected_wait_evidence":
+                       "https://example.com/ruling",
+                   "waiting_on": "预期等待到期",
+                   "since": NOW - 60, "action": "再裁"}
+        payload = self._payload([finding])
+        acts = patrol.apply_finding_rows(
+            self.board, teamlib.load_board_dir(self.arch),
+            payload, NOW, "expected_wait_expired")
+        self.assertEqual([(a["action"], a["ref"]) for a in acts],
+                         [("added", "5341")])
+        r = teamlib.load_board_dir(self.board)[0]
+        self.assertEqual((r["owner"], r["kind"], r["state"]),
+                         ("pool", "decide", "ready"))
+        self.assertEqual(r["due"], NOW + 24 * 3600)
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["parties"], "bai2")
+        self.assertEqual(meta["no_default"], "1")
+        acts = patrol.apply_finding_rows(
+            self.board, teamlib.load_board_dir(self.arch),
+            payload, NOW + 1800, "expected_wait_expired")
+        self.assertEqual([a["action"] for a in acts], ["exists"])
+        self.assertFalse(patrol.aggregate_wake(payload))
+        # 二次到期（5362 返工）：decide 核销 done 后同 until
+        # 再报走 suppressed_fp；裁定续期 until 更新后再到期
+        # 指纹不同，须重新落 decide 行（机制不只活一轮）
+        r["state"] = "done"
+        with open(os.path.join(self.board, f"{r['id']}.tsv"),
+                  "w", encoding="utf-8") as fh:
+            fh.write(teamlib.dump_row(r))
+        acts = patrol.apply_finding_rows(
+            self.board, teamlib.load_board_dir(self.arch),
+            payload, NOW + 3600, "expected_wait_expired")
+        self.assertEqual([a["action"] for a in acts],
+                         ["suppressed_fp"])
+        finding2 = dict(finding, expected_wait_until=NOW + 7200,
+                        since=NOW + 7200)
+        acts = patrol.apply_finding_rows(
+            self.board, teamlib.load_board_dir(self.arch),
+            self._payload([finding2]), NOW + 7260,
+            "expected_wait_expired")
+        self.assertEqual([(a["action"], a["ref"]) for a in acts],
+                         [("added", "5341")])
+
     def test_aggregate_row_excludes_row_categories(self):
         payload = self._payload([self._closed_finding(),
                                  self._stale_finding()])

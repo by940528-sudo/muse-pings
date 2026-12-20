@@ -143,9 +143,11 @@ def gate_resume_at(row, by_id=None, archived_ids=(), now=None):
 
 def activity_finding(row, now, by_id, archived_ids, dispatch_cap):
     """doing 行施工活动检出类别（出处见 rules.registry）：
-    门控等待期间 dispatch_stale/lease_expired 全停；解锁后
+    门控等待与裁定背书预期等待（expected_wait 未到期，含 hold 的 dispatch_stale 缺口）期间 dispatch_stale/lease_expired 全停；解锁后
     派单上限自 max(dispatched, 解锁) 计、租约检出须满解锁
     +T1 宽限。返回 (类别, since) 或 None。"""
+    if expected_wait_active(row, now):
+        return None
     resume = gate_resume_at(row, by_id, archived_ids, now=now)
     if resume is None:
         return None
@@ -183,3 +185,38 @@ def progress_stall(row, now, by_id=None, archived_ids=()):
     return {"last_at": last_at, "age_sec": now - last_at,
             "pointer": prog["pointer"], "stage": prog["stage"],
             "done": prog["done"], "total": prog["total"]}
+
+
+def expected_wait(row):
+    """裁定背书预期等待机读呈现（出处见 PR 正文）：held 行 meta
+    expected_wait_until（到期 epoch）＋
+    expected_wait_evidence（裁定证据 http(s) 链接）双齐
+    才成立，返回 (until, evidence)；缺一/坏值/未 hold
+    返回 None（不抑制、照常检出，防无出处等待掩盖停滞）。
+    登记入口 team note --wait-until/--wait-evidence。"""
+    if not teamlib.is_held(row):
+        return None
+    meta = teamlib.parse_meta((row or {}).get("meta") or "")
+    until = str(meta.get("expected_wait_until") or "").strip()
+    ev = str(meta.get("expected_wait_evidence") or "").strip()
+    if not until.isdigit() or int(until) <= 0:
+        return None
+    if not ev.startswith(("http://", "https://")):
+        return None
+    return int(until), ev
+
+
+def expected_wait_active(row, now):
+    """预期等待未到期（now < until）：三类活动检出抑制。"""
+    ew = expected_wait(row)
+    return bool(ew and now < ew[0])
+
+
+def expected_wait_expired(row, now):
+    """到期未终结返回 (until, evidence)，否则 None；
+    teamgraph 据此报 expected_wait_expired、patrol 落
+    pool decide 再裁（不逐轮派生停滞检查行催 owner）。"""
+    if (row or {}).get("state") == "done":
+        return None
+    ew = expected_wait(row)
+    return ew if ew and now >= ew[0] else None

@@ -406,7 +406,7 @@ _STUCK_LABEL = {
     "closed_issue_open_rows": "反向僵尸（单已关行未收）",
     "stale_entity": f"久未更新（单/PR 级超 {teamlib.stale_threshold_label()}）",
     "held_only_issue": "活干完只剩 held 行（单未关无人提醒）",
-    "progress_stalled": "进度停滞（长任务超 30 分钟无进度）",
+    "progress_stalled": "进度停滞（长任务超 30 分钟无进度）", "expected_wait_expired": "预期等待到期未终结（落 pool decide 再裁）",
 }
 
 

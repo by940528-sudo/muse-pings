@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import longrun_template  # noqa: E402
+import boardactivity  # noqa: E402
 import patrol  # noqa: E402
 import teamgraph  # noqa: E402
 import teamlib  # noqa: E402
@@ -361,6 +362,48 @@ class LongrunTemplateTest(unittest.TestCase):
             self.assertEqual(rc, longrun_template.EXIT_DONE)
             self.assertEqual(obj["state"]["processed"],
                              list(range(1, 11)))
+
+
+class ExpectedWaitTest(unittest.TestCase):
+    # 5357 裁定 ops#692 板行 5362：hold＋机读到期/证据
+    def _row(self, until, evidence="https://example.com/ruling",
+             hold="等 bai5 本机放行"):
+        row = dispatched_row(progress_at=NOW - 8 * 3600,
+                             dispatched_ago=8 * 3600,
+                             lease_until=NOW - 3600)
+        meta = teamlib.parse_meta(row["meta"])
+        if hold:
+            meta["hold"] = hold
+        meta["expected_wait_until"] = str(until)
+        meta["expected_wait_evidence"] = evidence
+        row["meta"] = teamlib.fmt_meta(meta)
+        return row
+
+    def test_active_suppresses_dispatch_lease_progress(self):
+        row = self._row(NOW + 7 * 86400)
+        self.assertTrue(boardactivity.expected_wait_active(row, NOW))
+        self.assertIsNone(boardactivity.activity_finding(
+            row, NOW, {5: row}, (), 6 * 3600))
+        self.assertIsNone(teamlib.progress_stall(row, NOW))
+
+    def test_expired_finding_and_no_suppress(self):
+        row = self._row(NOW - 60)
+        self.assertFalse(boardactivity.expected_wait_active(row, NOW))
+        idx = teamgraph.build_index([row], set())
+        cats = [f["category"] for f in teamgraph.board_findings(
+            idx, [row], {"bai5": NOW}, NOW)]
+        self.assertIn("expected_wait_expired", cats)
+        self.assertNotIn("expected_wait_expired", [
+            f["category"] for f in teamgraph.board_findings(
+                idx, [self._row(NOW + 3600)], {"bai5": NOW}, NOW)])
+
+    def test_presentation_requires_hold_and_evidence(self):
+        self.assertIsNone(boardactivity.expected_wait(
+            self._row(NOW + 3600, hold="")))
+        self.assertIsNone(boardactivity.expected_wait(
+            self._row(NOW + 3600, evidence="无链接")))
+        self.assertIsNone(boardactivity.expected_wait(
+            self._row("soon")))
 
 
 if __name__ == "__main__":

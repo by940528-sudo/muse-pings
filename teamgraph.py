@@ -340,12 +340,9 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         if r["state"] == "doing":
             af = boardactivity.activity_finding(r, now, by_id, index.get("archived_ids") or (), dispatch_cap)
             if af and af[0] == "dispatch_stale":
-                add("dispatch_stale", r, f"{r['owner']} 的子 agent 派单",
-                    af[1], "派工者收口：判读子 agent 交件后续办或 done；"
-                           "子 agent 已死则 claim 接管")
+                add("dispatch_stale", r, f"{r['owner']} 的子 agent 派单", af[1], "派工者收口：判读子 agent 交件后续办或 done；子 agent 已死则 claim 接管")
             elif af:
-                add("lease_expired", r, r["owner"], af[1],
-                    "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派")
+                add("lease_expired", r, r["owner"], af[1], "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派")
             stall = teamlib.progress_stall(r, now, by_id, index.get("archived_ids") or ())
             if stall:
                 # 长任务进度停滞（by940528-sudo/muse-ops#594
@@ -394,6 +391,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 "登记 by940528-sudo/muse-ops#379。禁止为销账"
                 "自动评论/刷 updated（用户 2026-12-13 23:45 "
                 "亲令：治阻塞不治形式）")
+        ew = boardactivity.expected_wait_expired(r, now)
+        if ew: add("expected_wait_expired", r, f"#{r['id']}（owner {r['owner']}）预期等待到期（until={ew[0]}）未终结，证据 {ew[1]}", ew[0], "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避", expected_wait_until=ew[0], expected_wait_evidence=ew[1])
         if r["state"] == "ready" and r["owner"] == "pool" \
                 and not r.get("blocked_by") and not stale:
             if teamlib.is_broadcast(r):

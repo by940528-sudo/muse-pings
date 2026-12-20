@@ -110,6 +110,8 @@ def _build_ready(cmd, verdict, rows, now):
     meta.pop("hold_by", None)
     meta.pop("hold_at", None)
     meta.pop("hold_ref", None)
+    meta.pop("expected_wait_until", None)
+    meta.pop("expected_wait_evidence", None)
     meta["ready_by"] = signer
     meta["ready_at"] = str(now)
     _with_cmd_src(meta, "ready_src", cmd["idem_key"])
@@ -176,7 +178,9 @@ def _build_handoff(cmd, verdict, rows, now):
     upd = {"owner": target, "state": "ready", "lease_until": 0,
            "holder": "", "gen": int(row["gen"] or 0) + 1}
     meta = teamlib.parse_meta(row.get("meta", ""))
-    for k in ("hold", "hold_by", "hold_at", "hold_ref"):
+    for k in ("hold", "hold_by", "hold_at", "hold_ref",
+                  "expected_wait_until",
+                  "expected_wait_evidence"):
         meta.pop(k, None)
     meta["handoff_note"] = note
     meta["handoff_by"] = signer
