@@ -1333,6 +1333,10 @@ def pool_split(pool_rows, me, qn, t, members=None,
             reason = f"decider={_dec} 专属 decide 行（只 {_dec} 可认领）"
         elif me in teamlib.AUTO_ASSIGN_EXCLUDED:
             reason = "bai0 不接池行（只走点名行）"
+        elif teamlib.personal_owner(r) and \
+                teamlib.personal_owner(r) != me:
+            reason = (f"个人机绑定行（personal_owner="
+                      f"{teamlib.personal_owner(r)}，只本人可认领）")
         elif me in teamlib.row_excluded(r):
             reason = "涉事排除（meta excluded 点名本人，不可认领）"
         elif teamlib.is_review_row(r) and row_author(r, members) == me:
@@ -1948,7 +1952,8 @@ def _guard_add_decide_contract(me, ref, title, kind, parties,
 def guard_add(me, owner, title, ref, supersedes=(), design="",
               kind="", due_text="", default="", parties=(),
               no_default=False, broadcast=False, excluded=(),
-              decider="", hold="", roster=(), batch=""):
+              decider="", hold="", roster=(), batch="",
+              personal_owner=""):
     """add 落盘前 guard：参数合法性全量校验、归一广播/batch/
     hold/decider 标识；非法抛 BusinessError 未落行。返回归一
     字段 dict，mutator（cmd_add）只做落行。"""
@@ -1999,6 +2004,25 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
     _rr_err = teamlib.review_ref_title_mismatch(kind, ref, title)
     if _rr_err:
         raise BusinessError(f"add refused: {_rr_err}，未落行")
+    personal_owner = (personal_owner or "").strip()
+    if personal_owner:
+        # 个人机绑定行（ops#704 板行 5511）：落行即带机读标记
+        # meta personal_owner，回收/改派/SLA 退池/他人 claim
+        # 全按标记豁免或硬拦，不靠标题。绑定人必须就是 owner，
+        # 不许落一张出生即误改派的行；pool/broadcast/decide
+        # 与个人绑定互斥（那三类按设计可被他人接）。
+        if not re.fullmatch(teamlib.MEMBER_SHAPE, personal_owner):
+            raise BusinessError(
+                f"add refused: --personal-owner {personal_owner!r} "
+                "非法代号（须 bai+数字），未落行")
+        if owner != personal_owner:
+            raise BusinessError(
+                f"add refused: 个人绑定行 owner 须等于绑定人 "
+                f"{personal_owner}（现 owner={owner}），未落行；"
+                f"正解 --owner {personal_owner} --personal")
+        if broadcast or kind == "decide":
+            raise BusinessError(
+                "add refused: 个人绑定行与广播/decide 互斥，未落行")
     hold = (hold or "").strip()
     if hold and not re.search(teamlib.MEMBER_SHAPE, hold):
         # --hold 是触发型标题的兜底机读门控（方案 C 板行 3834）：
@@ -2048,6 +2072,7 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
     decider, no_default, _add_warn = _guard_add_decide_contract(
         me, ref, title, kind, parties, default, decider, no_default)
     return {"broadcast": broadcast, "batch": batch, "hold": hold,
+            "personal_owner": personal_owner,
             "decider": decider, "no_default": no_default,
             "warn": _add_warn}
 
@@ -2056,14 +2081,16 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             kind="", due_text="", default="", parties=(), no_default=False,
             idem="", broadcast=False,
             supersedes_cross_ref_reason="",
-            excluded=(), decider="", hold="", roster=(), batch="", evidence_anchor=False):
+            excluded=(), decider="", hold="", roster=(), batch="", evidence_anchor=False,
+            personal_owner=""):
     _g = guard_add(me, owner, title, ref, kind=kind,
                    due_text=due_text, default=default,
                    parties=parties, no_default=no_default,
                    broadcast=broadcast, excluded=excluded,
                    decider=decider, hold=hold, roster=roster,
-                   batch=batch)
+                   batch=batch, personal_owner=personal_owner)
     broadcast, batch, hold = _g["broadcast"], _g["batch"], _g["hold"]
+    personal_owner = _g["personal_owner"]
     decider, no_default, _add_warn = _g["decider"], _g["no_default"], _g["warn"]
     t = begin(me)
     due = parse_due(due_text, t) if due_text else 0
@@ -2157,6 +2184,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"batch": batch} if batch else {}),
                    "created_at": str(t),  # 落行时刻（ops#667 证据锚判据）
                    **({"ref_anchor": "evidence"} if evidence_anchor else {}),
+                   **({"personal_owner": personal_owner} if personal_owner else {}),
                }),
                "branch": "", "next": "", "wo": ""}
         # origin 机械带入（ops#591）：design 优先、否则 ref
@@ -2456,6 +2484,15 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 f"#{tid} 涉事排除（meta excluded 含 {me}："
                 f"{'、'.join(teamlib.row_excluded(r))}），不可认领；"
                 "留池等非涉事者认领")
+        _po = teamlib.personal_owner(r)
+        if _po and me != _po:
+            # 个人机绑定行只许绑定人本人认领（ops#704 板行
+            # 5511）：存量误改派/误入池时他人 claim 硬拦，行由
+            # 文员 personal-restore 回绑定人，不靠标题判断。
+            raise BusinessError(
+                f"#{tid} 个人机绑定行（meta personal_owner={_po}），"
+                f"只许 {_po} 本人本机认领，你（{me}）不可认领；"
+                "文员回收会把行回绑定人")
         gate_msg = None
         if r["owner"] == "pool":
             # 确认复核硬拒（板行 3312）：池中第二审行未超时只许
@@ -3772,6 +3809,11 @@ CORRECT_META_KEYS = ("superseded_by", "rewired_to", "supersedes",
 # 出处补登键（ops#591）：存量行 origin/design 缺失经 correct-meta
 # 补登，白名单与留痕照 correct-meta 口径；值须 URL 或仓#号。
 CORRECT_META_ORIGIN_KEYS = ("origin", "design")
+# 个人绑定补登键（ops#704 板行 5511）：存量个人行无标记时经
+# correct-meta personal_owner baiN 补登（reason 链接出处同
+# 口径），补登后文员 personal-restore 把误改派 ready 行回
+# 绑定人——存量恢复路径，不靠标题匹配、不手工改板。
+CORRECT_META_PERSONAL_KEYS = ("personal_owner",)
 _CORRECT_META_SINGLE = ("superseded_by", "rewired_to")
 
 
@@ -3800,17 +3842,50 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
     no-op（新值等于旧值）硬拒；互指不满足默认硬拒，显式
     unmirrored_waiver 非空才放行且豁免记 meta。返回
     (被改行, 旧值文本, 新值文本, 是否走了互指豁免)。"""
-    if key not in CORRECT_META_KEYS + CORRECT_META_ORIGIN_KEYS:
+    if key not in (CORRECT_META_KEYS + CORRECT_META_ORIGIN_KEYS
+                   + CORRECT_META_PERSONAL_KEYS):
         raise BusinessError(
             f"correct-meta 只许订正白名单键 "
-            f"{'/'.join(CORRECT_META_KEYS + CORRECT_META_ORIGIN_KEYS)}"
+            f"{'/'.join(CORRECT_META_KEYS + CORRECT_META_ORIGIN_KEYS + CORRECT_META_PERSONAL_KEYS)}"
             f"，{key!r} 硬拒（正解：引用型四键填行号，"
-            f"origin/design 填 URL 或仓#号）")
+            f"origin/design 填 URL 或仓#号，"
+            f"personal_owner 填绑定人代号 baiN）")
     reason = (reason or "").strip()
     if not re.fullmatch(r"https?://\S+", reason):
         raise BusinessError(
             "correct-meta 须 --reason <单据/帖子链接出处>（http(s) "
             "链接），无出处不落")
+    if key in CORRECT_META_PERSONAL_KEYS:
+        value = (value or "").strip()
+        if not re.fullmatch(teamlib.MEMBER_SHAPE, value):
+            raise BusinessError(
+                f"correct-meta personal_owner 新值非法：{value!r}"
+                "（须绑定人代号 bai+数字）")
+        by_id = {r["id"]: r for r in rows}
+        r = by_id.get(tid)
+        if r is None:
+            raise BusinessError(
+                f"板行 #{tid} 不存在（活板无此行）；核行号，"
+                f"或 team find <ref/关键词> 查行")
+        if r["state"] == "done":
+            raise BusinessError(
+                f"#{tid} 已 done，个人绑定补登无意义，硬拒")
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        old = (meta.get(key) or "").strip()
+        if old == value:
+            raise BusinessError(
+                f"#{tid} {key} 已是 {value}（no-op），"
+                f"correct-meta 硬拒")
+        meta[key] = value
+        meta["corrected_key"] = key
+        meta["corrected_from"] = old or "(空)"
+        meta["corrected_by"] = me
+        meta["corrected_at"] = str(t)
+        meta["corrected_reason"] = reason
+        meta.pop("corrected_unmirrored", None)
+        r["meta"] = teamlib.fmt_meta(meta)
+        r["updated"] = t
+        return r, old, value, False
     if key in CORRECT_META_ORIGIN_KEYS:
         # 出处补登（ops#591）：值须 http(s) URL 或可解析 ref；
         # 无互指/成环概念，其余护栏（reason/no-op/留痕）同口径。
@@ -4990,6 +5065,8 @@ def _run_add(ctx):
     batch = ""; evidence_anchor = False
     decider = ""
     hold = ""
+    personal = False
+    personal_owner = ""
     rest = args[1:]
     i = 0
     while i < len(rest):
@@ -5018,6 +5095,10 @@ def _run_add(ctx):
             decider = rest[i + 1]; i += 2
         elif rest[i] == "--hold":
             hold = rest[i + 1]; i += 2
+        elif rest[i] == "--personal":
+            personal = True; i += 1
+        elif rest[i] == "--personal-owner":
+            personal_owner = rest[i + 1]; i += 2
         elif rest[i] == "--parties":
             parties = [x.strip() for x in rest[i + 1].split(",")
                        if x.strip()]; i += 2
@@ -5057,7 +5138,9 @@ def _run_add(ctx):
                    supersedes_cross_ref_reason=(
                        supersedes_cross_ref_reason),
                    excluded=excluded, hold=hold, roster=roster,
-                   batch=batch, evidence_anchor=evidence_anchor)
+                   batch=batch, evidence_anchor=evidence_anchor,
+                   personal_owner=(personal_owner
+                                   or (owner if personal else "")))
 
 
 def _run_claim(ctx):
@@ -5381,9 +5464,9 @@ COMMANDS = cli.Registry([
         example="team handoff 4245 --action '推新头'",
         value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
         mutator=_run_handoff, positional='row'),
-    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--hold <原因，须含恢复责任人代号 baiN>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
+    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
         example="team add '[工具] 标题' --owner pool --ref ops#591",
-        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor'),
+        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
         mutator=_run_add, positional='title'),
     cli.Command('claim', usage='team claim <行号|仓#号> [--takeover] [--close-broadcast] [--as <代号>]',
         example='team claim 4245',
@@ -5404,7 +5487,7 @@ COMMANDS = cli.Registry([
         example='team gate 4245 --blocked-by 4244 --reason <出处链接>',
         value_flags=('--blocked-by', '--unblocked-by', '--reason', '--not-before', '--not-before-approved'), bool_flags=(),
         mutator=_run_gate, positional='row'),
-    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号[,行号...]|URL|仓#号> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]',
+    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号[,行号...]|URL|仓#号|baiN(personal_owner)> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]',
         example='team correct-meta 4245 origin ops#591 --reason <帖子链接>', value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
         mutator=_run_correct_meta, positional='row+key+value'),
     cli.Command('command', usage='team command <ask|blocked|hold|ready|close|done|handoff|verdict|round> --ref <仓#号> [--idem <键>] [--pr] [参数...]',

@@ -209,6 +209,130 @@ class ReapBai0ExemptTest(unittest.TestCase):
         self.assertTrue(any("改派 bai5" in c for c in changes))
 
 
+class ReapPersonalRow5511Test(unittest.TestCase):
+    """ops#704 板行 5511：改派候选不含 bai0；个人机绑定行
+    （meta personal_owner 机读标记，不靠标题）不改派/不退池；
+    存量误改派行补登标记后机械回绑定人。"""
+
+    def test_bai0_never_reassign_candidate(self):
+        # 只有 bai0 戳新鲜：不改派（落 bai0 即死行），原 owner 不变
+        rows = [mkrow(id=20, owner="bai12", gen=1,
+                      updated=T - policy.T1_SEC - 1)]
+        changes, changed = reap(
+            rows, {"bai12": T - policy.T1_SEC - 1, "bai0": T}, T)
+        self.assertEqual((rows[0]["owner"], rows[0]["gen"]),
+                         ("bai12", 1))
+        self.assertNotIn(20, changed)
+        # bai0 与 bai5 都新鲜且 bai0 更闲：选 bai5 不选 bai0
+        rows = [mkrow(id=21, owner="bai12", gen=1,
+                      updated=T - policy.T1_SEC - 1),
+                mkrow(id=22, owner="bai5", gen=1, updated=T)]
+        reap(rows, {"bai12": T - policy.T1_SEC - 1,
+                    "bai0": T, "bai5": T - 10}, T)
+        self.assertEqual(rows[0]["owner"], "bai5")
+
+    def test_personal_row_not_reassigned_nor_pooled(self):
+        meta = teamlib.fmt_meta({"personal_owner": "bai12"})
+        rows = [mkrow(id=23, owner="bai12", gen=1, meta=meta,
+                      updated=T - policy.T1_SEC - 1)]
+        changes, changed = reap(
+            rows, {"bai12": T - policy.T1_SEC - 1, "bai5": T}, T)
+        self.assertEqual((rows[0]["owner"], rows[0]["gen"]),
+                         ("bai12", 1))
+        self.assertNotIn(23, changed)
+        # SLA 面：戳新鲜超 SLA 也不 nudge 退池
+        rows = [mkrow(id=24, owner="bai12", gen=1, meta=meta,
+                      updated=T - 2 * policy.T1_SEC - 1)]
+        changes, changed = reap(rows, {"bai12": T}, T)
+        self.assertEqual(rows[0]["owner"], "bai12")
+        self.assertEqual(changes, [])
+
+    def test_misassigned_personal_row_restored(self):
+        # 存量三例形态：5455 owner=bai0、5441/5453 owner=他人，
+        # 补登标记后 ready 行回绑定人 gen+1（bai0 豁免不挡恢复）
+        for owner in ("bai0", "bai9", "pool"):
+            rows = [mkrow(id=25, owner=owner, gen=2,
+                          meta=teamlib.fmt_meta(
+                              {"personal_owner": "bai12"}),
+                          updated=T)]
+            changes, changed = reap(rows, {"bai5": T}, T)
+            self.assertEqual((rows[0]["owner"], rows[0]["gen"]),
+                             ("bai12", 3), owner)
+            self.assertIn(25, changed)
+            self.assertTrue(any("回绑定人" in c for c in changes))
+
+    def test_title_alone_is_not_personal(self):
+        # 禁标题匹配：标题写个人收口但无 meta 标记，照常改派
+        rows = [mkrow(id=26, owner="bai12", gen=1,
+                      title="[个人收口] bai12 薄壳",
+                      updated=T - policy.T1_SEC - 1)]
+        reap(rows, {"bai12": T - policy.T1_SEC - 1, "bai5": T}, T)
+        self.assertEqual(rows[0]["owner"], "bai5")
+        self.assertFalse(teamlib.is_personal_row(rows[0]))
+        # 坏标记值不锁行
+        bad = mkrow(meta=teamlib.fmt_meta(
+            {"personal_owner": "nobody"}))
+        self.assertEqual(teamlib.personal_owner(bad), "")
+
+    def test_add_personal_marker_and_guards(self):
+        orig = (team.begin, team.transact_rows)
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_transact(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+        team.transact_rows = fake_transact
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                team.cmd_add("bai2", "bai12", "bai12 薄壳个人收口",
+                             "ops#704", [], kind="work",
+                             personal_owner="bai12")
+            self.assertEqual(
+                teamlib.personal_owner(rows[-1]), "bai12")
+            self.assertIn("--personal",
+                          team.COMMANDS["add"].bool_flags)
+            self.assertIn("--personal-owner",
+                          team.COMMANDS["add"].value_flags)
+            self.assertIn("--personal",
+                          team.COMMANDS["add"].usage)
+            # owner != 绑定人 / pool 落个人行：当场拒不落行
+            for owner in ("bai5", "pool"):
+                with self.assertRaises(team.BusinessError):
+                    team.cmd_add("bai2", owner, "x", "ops#704", [],
+                                 personal_owner="bai12")
+            self.assertEqual(len(rows), 1)
+        finally:
+            team.begin, team.transact_rows = orig
+
+    def test_correct_meta_backfills_personal_owner(self):
+        rows = [mkrow(id=5455, owner="bai0", gen=2, ref="ops#704")]
+        r, old, new, _w = team.apply_correct_meta(
+            rows, "bai2", 5455, "personal_owner", "bai12",
+            reason="https://github.com/by940528-sudo/muse-ops/"
+                   "issues/704", t=T)
+        self.assertEqual((old, new), ("", "bai12"))
+        self.assertEqual(teamlib.personal_owner(r), "bai12")
+        self.assertEqual((r["owner"], r["gen"]), ("bai0", 2))
+        # 补登后文员恢复面接手（与上一测同链）
+        reap(rows, {"bai5": T}, T)
+        self.assertEqual((rows[0]["owner"], rows[0]["gen"]),
+                         ("bai12", 3))
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(
+                rows, "bai2", 5455, "personal_owner", "nobody",
+                reason="https://example.com/x", t=T)
+
+    def test_personal_claim_blocked_for_others(self):
+        row = mkrow(id=27, owner="pool",
+                    meta=teamlib.fmt_meta(
+                        {"personal_owner": "bai12"}))
+        ok, no = team.pool_split([row], "bai5", None, T)
+        self.assertEqual(ok, [])
+        self.assertIn("个人机绑定", no[0][1])
+        ok, no = team.pool_split([row], "bai12", None, T)
+        self.assertEqual([r["id"] for r in ok], [27])
+
+
 class QuotaGateTest(unittest.TestCase):
     """额度门硬拦（2026-12-10，#349 撤销后工具实测）：超线 block、
     unknown 中间路径放行一次＋提醒、线下 pass。"""
