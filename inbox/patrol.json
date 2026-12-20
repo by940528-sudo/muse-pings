@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797770237,
- "generated_jst": "2026-12-20 21:37",
+ "generated_at": 1797770307,
+ "generated_jst": "2026-12-20 21:38",
  "wake": true,
  "reasons": [
-  "卡住 8 项（board_gh_conflict×5、owner_silent×1、progress_stalled×2）"
+  "卡住 5 项（board_gh_conflict×1、owner_silent×1、progress_stalled×3）"
  ],
- "hash": "471ee55d3567d14f",
- "count": 8,
+ "hash": "f49ef5a52ceffadd",
+ "count": 5,
  "findings": [
   {
    "category": "progress_stalled",
@@ -22,6 +22,20 @@
    "progress_stage": "等5326终结解锁-门槛复核未满足",
    "progress_done": 4,
    "progress_total": 5
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5435,
+   "owner": "bai11",
+   "ref": "ops#706",
+   "waiting_on": "#5435（owner bai11）进度停滞：最后进度 1797768451（epoch）、阶段「准备面完成待主agent装壳」、已完成 2/4，指针 /home/hatch/workspace/team-next/progress/5435.json",
+   "since": 1797768451,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5435.json",
+   "progress_at": 1797768451,
+   "progress_stage": "准备面完成待主agent装壳",
+   "progress_done": 2,
+   "progress_total": 4
   },
   {
    "category": "progress_stalled",
@@ -55,46 +69,6 @@
    "waiting_on": "ops#692 已关闭但行 #5368 未 done",
    "since": 1797766652,
    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
-  },
-  {
-   "category": "board_gh_conflict",
-   "row_id": 5370,
-   "owner": "bai6",
-   "ref": "ops#692",
-   "closed_at_unknown": false,
-   "waiting_on": "ops#692 已关闭但行 #5370 未 done",
-   "since": 1797766652,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
-  },
-  {
-   "category": "board_gh_conflict",
-   "row_id": 5373,
-   "owner": "bai15",
-   "ref": "ops#692",
-   "closed_at_unknown": false,
-   "waiting_on": "ops#692 已关闭但行 #5373 未 done",
-   "since": 1797766652,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
-  },
-  {
-   "category": "board_gh_conflict",
-   "row_id": 5381,
-   "owner": "bai15",
-   "ref": "ops#692",
-   "closed_at_unknown": false,
-   "waiting_on": "ops#692 已关闭但行 #5381 未 done",
-   "since": 1797766652,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
-  },
-  {
-   "category": "board_gh_conflict",
-   "row_id": 5429,
-   "owner": "bai10",
-   "ref": "ops#692",
-   "closed_at_unknown": false,
-   "waiting_on": "ops#692 已关闭但行 #5429 未 done",
-   "since": 1797766652,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   }
  ],
  "expected_waiting": [],
@@ -109,10 +83,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 5,
-  "used_before": 265,
-  "used_after": 270,
-  "remaining_after": 4730,
+  "delta": 3,
+  "used_before": 275,
+  "used_after": 278,
+  "remaining_after": 4722,
   "reset": 1797772352
  },
  "whole_skip": {
