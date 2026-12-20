@@ -2202,6 +2202,52 @@ class GateTest(unittest.TestCase):
             team.apply_gate(rows, "bai9", 1480, add_blocked=[1786],
                             reason="x", t=T)
 
+    def test_gate_unblock_archived_residue(self):
+        # 板行 5309（ops#685）：5020 blocked_by=[5254,5267]，
+        # 5267 已终结归档不在活板，撤残留须放行；有效门控
+        # 5254 保留。悬空残留（不在活板亦不在归档集）同放行。
+        rows = [mkrow(id=5254, owner="bai3", state="doing"),
+                mkrow(id=5020, owner="bai12", state="doing",
+                      blocked_by=[5254, 5267])]
+        r = team.apply_gate(rows, "bai12", 5020,
+                            remove_blocked=[5267],
+                            reason="ops#685", t=T,
+                            archived_ids={5267})
+        self.assertEqual(r["blocked_by"], [5254])
+        rows[1]["blocked_by"] = [5254, 9999]
+        r = team.apply_gate(rows, "bai12", 5020,
+                            remove_blocked=[9999],
+                            reason="ops#685", t=T, archived_ids=set())
+        self.assertEqual(r["blocked_by"], [5254])
+        # 字符串形态残留（文员 /blocked 登记）同样撤得掉
+        rows[1]["blocked_by"] = [5254, "5267"]
+        r = team.apply_gate(rows, "bai12", 5020,
+                            remove_blocked=[5267],
+                            reason="ops#685", t=T,
+                            archived_ids={5267})
+        self.assertEqual(r["blocked_by"], [5254])
+
+    def test_gate_unblock_not_in_blocked_by_refused(self):
+        # 撤不在 blocked_by 中的行明确拒绝，不静默误报成功；
+        # 在板行与不在板行同口径，拒绝时 rows 不动。
+        rows = self.rows()
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai9", 1482,
+                            remove_blocked=[1786],
+                            reason="x", t=T)
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai9", 1482,
+                            remove_blocked=[9999],
+                            reason="x", t=T, archived_ids={9999})
+        self.assertEqual(rows[2]["blocked_by"], [1480])
+
+    def test_gate_add_archived_refused(self):
+        # 新增门控不放宽：已终结归档目标同已 done，拒补
+        rows = self.rows()
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai9", 1480, add_blocked=[5267],
+                            reason="x", t=T, archived_ids={5267})
+
     def test_cmd_add_broadcast_marker_and_guard(self):
         orig = (team.begin, team.transact_rows)
         rows = []
