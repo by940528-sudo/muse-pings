@@ -31,7 +31,7 @@ from schema import (  # noqa: F401
     load_stamps_dir, make_ref, member_chinese_name, member_sort_key,
     next_row_id, normalize_ref, parse_board, parse_board_checked,
     parse_head_single_declaration, parse_meta, parse_ref, parse_stamp,
-    merge_commit_text, refspec_covers, repo_full_name, repo_lang, repo_ref_alt, resolve_board_candidates, resolve_identity,
+    merge_commit_text, parse_signer, refspec_covers, repo_full_name, repo_lang, repo_ref_alt, resolve_board_candidates, resolve_identity, text_lang_verdict,
     row_line, same_snapshot, snapshot_id, valid_owner,
     format_rest_delta, parse_rest_delta, rest_stamp_lines,
 )
@@ -1011,7 +1011,7 @@ STALE_ENTITY_SRC_PREFIX = "patrol-stale-entity:"; CLOSED_ISSUE_SRC_PREFIX = "pat
 STALE_ROW_SRC_PREFIX = "patrol-stale-row:"
 HELD_ONLY_SRC_PREFIX = "patrol-held-only:"  # ops#571 板行 4144
 PROGRESS_STALLED_SRC_PREFIX = "patrol-progress-stalled:"  # ops#594 板行 4248
-EXPECTED_WAIT_SRC_PREFIX = "patrol-expected-wait:"
+EXPECTED_WAIT_SRC_PREFIX = "patrol-expected-wait:"; NONJA_SRC_PREFIX = "patrol-nonja:"
 # 存量前缀（ops#559 已停用落行）：保留判读使存量收尾行仍认
 # 巡查机制行，patrol 清理收尾未认领存量行后自然消失。
 ZOMBIE_ISSUE_SRC_PREFIX = "patrol-zombie-issue:"
@@ -1019,7 +1019,7 @@ PATROL_SRC_PREFIXES = ("patrol-stuck", STALE_ENTITY_SRC_PREFIX,
                        CLOSED_ISSUE_SRC_PREFIX,
                        STALE_ROW_SRC_PREFIX, HELD_ONLY_SRC_PREFIX,
                        PROGRESS_STALLED_SRC_PREFIX, EXPECTED_WAIT_SRC_PREFIX,
-                       ZOMBIE_ISSUE_SRC_PREFIX,
+                       NONJA_SRC_PREFIX, ZOMBIE_ISSUE_SRC_PREFIX,
                        "patrol-wholeskip")
 
 # 档案单/总单标题形态（by940528-sudo/muse-ops#549 板行 3973）：

@@ -3243,9 +3243,11 @@ class OpsIssueCoverageTest(unittest.TestCase):
             return 200, []
         snap = gh.XRepoSource(api=api).build_snapshot(
             repos=("muse-ops", "muse-exp"), now=NOW_I)
-        # updated_at 一并入快照（ops#499 久未更新检测，零新增请求）
+        # updated_at 一并入快照（ops#499 久未更新检测，零新增请求）；
+        # author_login 同理（ops#714 语言检出点名披露兜底）
         want = [{"number": 71, "title": "普通单", "body": "",
                  "merged_at": "", "base_ref": "",
+                 "author_login": None,
                  "created_at": "2026-12-11T10:00:00Z",
                  "updated_at": "2026-12-11T11:00:00Z"}]
         self.assertEqual(snap["muse-ops"]["open_issues"], want)

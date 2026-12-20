@@ -59,6 +59,7 @@ REGISTRY = [
     {'id': 'criterion:parse_acceptor_name', 'kind': 'criterion', 'params': {}, 'since': 'ops#612', 'note': 'parse_acceptor_name', 'impl': 'rules/scans.py:parse_acceptor_name'},
     {'id': 'criterion:src_issue_number', 'kind': 'criterion', 'params': {}, 'since': 'ops#612', 'note': 'src_issue_number', 'impl': 'rules/scans.py:src_issue_number'},
     {'id': 'criterion:stuck_findings', 'kind': 'criterion', 'params': {}, 'since': 'ops#613', 'note': 'stuck_findings', 'impl': 'teamgraph.py:stuck_findings'},
+    {'id': 'criterion:nonja_findings', 'kind': 'criterion', 'params': {}, 'since': 'ops#714', 'note': '语言规矩仓 open 单/PR 标题正文与评论非日语检出点名（判据与连接器语言门共用 schema.text_lang_verdict）', 'impl': 'langcheck.py:nonja_findings'},
     {'id': 'criterion:substantive_activity_at', 'kind': 'criterion', 'params': {}, 'since': 'ops#650', 'note': '实质板面活动判据；created_at 入候选 ops#499 板行 5112（实证 ops#661 板行 5111）', 'impl': 'boardactivity.py:substantive_activity_at'},
     {'id': 'criterion:gate_resume_at', 'kind': 'criterion', 'params': {}, 'since': 'ops#685', 'note': '门控等待活动钟暂停与解锁恢复时刻（板行 5288 裁定）：blocked_by 未解期 progress/dispatch/lease 检出与租约回收暂停，解锁自 gate_resume_at 恢复', 'impl': 'boardactivity.py:gate_resume_at'},
     {'id': 'criterion:board_findings', 'kind': 'criterion', 'params': {}, 'since': 'ops#613', 'note': 'board_findings', 'impl': 'teamgraph.py:board_findings'},

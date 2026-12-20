@@ -59,6 +59,8 @@ pool检查行（src=patrol-held-only:<ref>、meta held_only=1/held_ref/held_row_
 30分钟无进度上报，判据teamlib.progress_stall；blocked_by 未解的门控等待行活动钟暂停不检出、解锁后自解锁时刻恢复）同机制按行落pool检查行（src=patrol-progress-stalled:<行号>、meta progress_stalled=1/progress_row_id/progress_at/detected_at），义务＝owner核子agent/长跑存活，活着
 team progress 续心跳、已死凭进度文件接续或 claim接管；进度更新消解后自动收尾未认领行，人工 done 后冷却在teamgraph 判读侧。聚合巡查行排除本类。
 
+语言仓非日语内容 nonja_content（判据/落行规格正本 langcheck）同机制按对象落 pool 点名行，聚合巡查行排除本类。
+
 呈现层纯呈现（ops#613 R5）：stuck 判读单点 teamgraph.stuck_findings，本脚本只消费 findings落行/呈现，src前缀直引teamlib 单点，不再
 import 呈现层 render。"""
 import argparse
@@ -69,6 +71,7 @@ import sys
 import time
 
 import inbox as inbox_mod  # world 分支文件读（判据层）
+import langcheck  # 语言仓非日语检出落行规格
 import store  # world 发布单点（ops#647）
 from gh import transport
 import stuckloop  # 检查者规范单点
@@ -80,7 +83,7 @@ MODES = ("script", "off")
 SRC = "patrol-stuck"
 # 已按对象/行自动落 pool 检查行的 finding 类别（ops#537）：
 # 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
-ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows", "stale_unblocked", "held_only_issue", "progress_stalled", "expected_wait_expired")
+ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows", "stale_unblocked", "held_only_issue", "progress_stalled", "expected_wait_expired", "nonja_content")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 "
     "inbox/patrol.md（git show origin/world:inbox/patrol.md）"
@@ -632,8 +635,7 @@ def _finding_row_specs():
             # 行级板侧判据：同 stale_unblocked，只 payload
             # error 轮不收尾。
             "close_reason": "progress_resumed", "close_ok": lambda payload: not payload.get("error")},
-        "expected_wait_expired": {"prefix": teamlib.EXPECTED_WAIT_SRC_PREFIX, "key": lambda f: str(f["row_id"]) if f.get("row_id") is not None else None, "build": stuckloop.expected_wait_decide_build, "kind": "decide", "due_sec": 24 * 3600, "close_reason": "expected_wait_resolved", "close_ok": lambda payload: not payload.get("error")},
-    }
+        "expected_wait_expired": {"prefix": teamlib.EXPECTED_WAIT_SRC_PREFIX, "key": lambda f: str(f["row_id"]) if f.get("row_id") is not None else None, "build": stuckloop.expected_wait_decide_build, "kind": "decide", "due_sec": 24 * 3600, "close_reason": "expected_wait_resolved", "close_ok": lambda payload: not payload.get("error")}, "nonja_content": langcheck.row_spec(_gh_side_close_ok)}
 
 
 def apply_finding_rows(board_dir, archive_rows, payload, now,
@@ -793,6 +795,10 @@ def cleanup_zombie_issue_rows(board_dir, now):
                         "ref": src[len(teamlib.ZOMBIE_ISSUE_SRC_PREFIX):],
                         "row_id": r["id"]})
     return actions
+
+
+def apply_nonja_rows(board_dir, archive_rows, payload, now):
+    return apply_finding_rows(board_dir, archive_rows, payload, now, "nonja_content")
 
 
 def apply_stale_row_rows(board_dir, archive_rows, payload, now):
@@ -962,7 +968,7 @@ def main(argv=None):
                         "patrol_closed_issue"),
                        ("stale_unblocked", "patrol_stale_row"),
                        ("held_only_issue", "patrol_held_only"),
-                       ("progress_stalled", "patrol_progress_stalled"), ("expected_wait_expired", "patrol_expected_wait")):
+                       ("progress_stalled", "patrol_progress_stalled"), ("expected_wait_expired", "patrol_expected_wait"), ("nonja_content", "patrol_nonja")):
         acts = row_actions[cat]
         print("%s added=%s exists=%s closed=%s refs=%s" % (
             label,

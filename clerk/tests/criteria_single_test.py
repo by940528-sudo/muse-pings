@@ -68,6 +68,7 @@ SINGLE_POINTS = {
     # 呈现层纯呈现（ops#613 R5）：stuck/load 判读单点 teamgraph，
     # 新鲜度/配额呈现拼装单点 teamlib
     "stuck_findings": "teamgraph.py",
+    "nonja_findings": "langcheck.py",  # 语言仓非日语检出（ops#714）
     "substantive_activity_at": "boardactivity.py",  # 实质板面活动判据（ops#650）
     "gate_resume_at": "boardactivity.py",  # 门控等待活动钟恢复时刻
     "board_findings": "teamgraph.py",
