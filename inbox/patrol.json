@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797776051,
- "generated_jst": "2026-12-20 23:14",
+ "generated_at": 1797776259,
+ "generated_jst": "2026-12-20 23:17",
  "wake": true,
  "reasons": [
-  "卡住 4 项（progress_stalled×4）"
+  "卡住 5 项（progress_stalled×4、stale_entity×1）"
  ],
- "hash": "8ea90321ffbe6d2f",
- "count": 4,
+ "hash": "f39184ea34254efd",
+ "count": 5,
  "findings": [
   {
    "category": "progress_stalled",
@@ -64,6 +64,28 @@
    "progress_stage": "blocked-cron-install",
    "progress_done": 2,
    "progress_total": 5
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5444,
+   "row_ids": [
+    5417,
+    5444,
+    5452,
+    5461
+   ],
+   "owner": "pool",
+   "ref": "ops#707",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797769032,
+   "board_activity_at": 1797767381,
+   "entity_title": "[bai2] 薄壳个人补办收口：装薄壳、定时实跑落戳与演练证据回 ops#692（板行 5341）",
+   "waiting_on": "ops#707（单）非阻塞静默超 1.5 小时（起算=1797769032，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[bai2] 薄壳个人补办收口：装薄壳、定时实跑落戳与演练证据回 ops#692」，静默可行动行 #5444",
+   "since": 1797769032,
+   "stale_row_ids": [
+    5444
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -72,14 +94,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 17.4
+  "elapsed_sec": 22.6
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 13,
-  "used_after": 15,
-  "remaining_after": 4985,
+  "delta": 6,
+  "used_before": 47,
+  "used_after": 53,
+  "remaining_after": 4947,
   "reset": 1797779582
  },
  "whole_skip": {
