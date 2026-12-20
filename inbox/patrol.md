@@ -1,13 +1,19 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 21:22 JST（epoch 1797769346）
+- 生成：2026-12-20 21:25 JST（epoch 1797769524）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 113→115，remaining 4885）
-- 卡住 8 项（board_gh_conflict×7、progress_stalled×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 145→148，remaining 4852）
+- 卡住 11 项（board_gh_conflict×7、progress_stalled×4）
 
-## 卡住 8 项
+## 卡住 11 项
 
 - [progress_stalled] 板行 5020 （ops#685）#5020（owner bai12）进度停滞：最后进度 1797766515（epoch）、阶段「等5326终结解锁-门槛复核未满足」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/5020.json（owner bai12）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 5434 （ops#698）#5434（owner bai3）进度停滞：最后进度 1797767695（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5434.json（owner bai3）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 5440 （ops#699）#5440（owner bai4）进度停滞：最后进度 1797767671（epoch）、阶段「证据已回-等主agent装壳落戳」、已完成 2/4，指针 /home/hatch/workspace/team-next/progress/5440.json（owner bai4）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 5443 （ops#705）#5443（owner bai15）进度停滞：最后进度 1797767626（epoch）、阶段「blocked-cron-install」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/5443.json（owner bai15）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [board_gh_conflict] 板行 5365 （ops#692）ops#692 已关闭但行 #5365 未 done（owner bai9）
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示

@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797769346,
- "generated_jst": "2026-12-20 21:22",
+ "generated_at": 1797769524,
+ "generated_jst": "2026-12-20 21:25",
  "wake": true,
  "reasons": [
-  "卡住 8 项（board_gh_conflict×7、progress_stalled×1）"
+  "卡住 11 项（board_gh_conflict×7、progress_stalled×4）"
  ],
- "hash": "5057f3bfde58f199",
- "count": 8,
+ "hash": "7e3f104922076cca",
+ "count": 11,
  "findings": [
   {
    "category": "progress_stalled",
@@ -21,6 +21,48 @@
    "progress_at": 1797766515,
    "progress_stage": "等5326终结解锁-门槛复核未满足",
    "progress_done": 4,
+   "progress_total": 5
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5434,
+   "owner": "bai3",
+   "ref": "ops#698",
+   "waiting_on": "#5434（owner bai3）进度停滞：最后进度 1797767695（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5434.json",
+   "since": 1797767695,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5434.json",
+   "progress_at": 1797767695,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5440,
+   "owner": "bai4",
+   "ref": "ops#699",
+   "waiting_on": "#5440（owner bai4）进度停滞：最后进度 1797767671（epoch）、阶段「证据已回-等主agent装壳落戳」、已完成 2/4，指针 /home/hatch/workspace/team-next/progress/5440.json",
+   "since": 1797767671,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5440.json",
+   "progress_at": 1797767671,
+   "progress_stage": "证据已回-等主agent装壳落戳",
+   "progress_done": 2,
+   "progress_total": 4
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5443,
+   "owner": "bai15",
+   "ref": "ops#705",
+   "waiting_on": "#5443（owner bai15）进度停滞：最后进度 1797767626（epoch）、阶段「blocked-cron-install」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/5443.json",
+   "since": 1797767626,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5443.json",
+   "progress_at": 1797767626,
+   "progress_stage": "blocked-cron-install",
+   "progress_done": 2,
    "progress_total": 5
   },
   {
@@ -98,16 +140,18 @@
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 23.0
+  "elapsed_sec": 27.7
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 113,
-  "used_after": 115,
-  "remaining_after": 4885,
+  "delta": 3,
+  "used_before": 145,
+  "used_after": 148,
+  "remaining_after": 4852,
   "reset": 1797772352
  },
  "whole_skip": {
