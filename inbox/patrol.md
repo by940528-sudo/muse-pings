@@ -1,14 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 00:23 JST（epoch 1797780234）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 102→107，remaining 4893）
-- GitHub 侧 1 处读不到（unknown 不当干净）
-
-## 读不到（不当干净）
-
-- 1 个 ref 的 GitHub 状态读不到
-- pings#319：issues/319 HTTP 404: by940528-sudo/muse-pings#319 不在 world facts（generated_at=1797779998）
+- 生成：2026-12-21 00:28 JST（epoch 1797780482）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 145→152，remaining 4848）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
