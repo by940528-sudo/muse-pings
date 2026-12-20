@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797766164,
- "generated_jst": "2026-12-20 20:29",
+ "generated_at": 1797766240,
+ "generated_jst": "2026-12-20 20:30",
  "wake": true,
  "reasons": [
-  "卡住 4 项（blocker_idle×1、owner_silent×1、ready_unclaimed×1、stale_unblocked×1）"
+  "卡住 5 项（blocker_idle×1、owner_silent×1、ready_unclaimed×1、stale_unblocked×2）"
  ],
- "hash": "d6d93f9f349482dc",
- "count": 4,
+ "hash": "f45dde5da5fcde23",
+ "count": 5,
  "findings": [
   {
    "category": "owner_silent",
@@ -28,10 +28,19 @@
    "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
   },
   {
+   "category": "stale_unblocked",
+   "row_id": 5365,
+   "owner": "bai1",
+   "ref": "ops#692",
+   "waiting_on": "#5365（owner bai1）无未满足前置，静默起算=1797760850（max(updated=1797760850, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797760850,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
    "category": "blocker_idle",
    "row_id": 5020,
    "owner": "pool",
-   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 204 分钟，#5326 自 updated 起静默 81 分钟",
+   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 205 分钟，#5326 自 updated 起静默 82 分钟",
    "since": 1797753927,
    "action": "催 pool 推进或收口 #5326（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -56,14 +65,14 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.7
  },
  "error": null,
  "rest": {
-  "delta": 6,
-  "used_before": 81,
-  "used_after": 87,
-  "remaining_after": 4913,
+  "delta": 2,
+  "used_before": 100,
+  "used_after": 102,
+  "remaining_after": 4898,
   "reset": 1797768749
  },
  "whole_skip": {
