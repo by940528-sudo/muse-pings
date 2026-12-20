@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797772018,
- "generated_jst": "2026-12-20 22:06",
+ "generated_at": 1797772077,
+ "generated_jst": "2026-12-20 22:07",
  "wake": true,
  "reasons": [
-  "卡住 5 项（board_gh_conflict×1、owner_silent×1、progress_stalled×3）"
+  "卡住 3 项（owner_silent×1、progress_stalled×2）"
  ],
- "hash": "6b760ba21cf819e1",
- "count": 5,
+ "hash": "1d93c4ccb249e9a8",
+ "count": 3,
  "findings": [
   {
    "category": "progress_stalled",
@@ -22,20 +22,6 @@
    "progress_stage": "等5326终结解锁-门槛复核未满足",
    "progress_done": 4,
    "progress_total": 5
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 5368,
-   "owner": "bai5",
-   "ref": "ops#692",
-   "waiting_on": "#5368（owner bai5）进度停滞：最后进度 1797769758（epoch）、阶段「等主agent装壳」、已完成 2/3，指针 /home/hatch/workspace/team-next/progress/5368.json",
-   "since": 1797769758,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/5368.json",
-   "progress_at": 1797769758,
-   "progress_stage": "等主agent装壳",
-   "progress_done": 2,
-   "progress_total": 3
   },
   {
    "category": "progress_stalled",
@@ -59,32 +45,24 @@
    "waiting_on": "bai12",
    "since": 1797766361,
    "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
-  },
-  {
-   "category": "board_gh_conflict",
-   "row_id": 5368,
-   "owner": "bai5",
-   "ref": "ops#692",
-   "closed_at_unknown": false,
-   "waiting_on": "ops#692 已关闭但行 #5368 未 done",
-   "since": 1797766652,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 21.2
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 562,
-  "used_after": 564,
-  "remaining_after": 4436,
+  "delta": 4,
+  "used_before": 565,
+  "used_after": 569,
+  "remaining_after": 4431,
   "reset": 1797772352
  },
  "whole_skip": {
