@@ -22,6 +22,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 import flags # 开关统一登记入口
+from langrules import REPO_LANG, repo_lang  # 语言规矩单点转出
 
 JST = timezone(timedelta(hours=9))
 
@@ -343,21 +344,6 @@ REPO_SHORT = {name: short for name, short, _base in REPO_REGISTRY}
 REPO_FULL = {short: name for name, short, _base in REPO_REGISTRY}
 
 REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
-
-# 仓内产出语言规矩：平行字典，不动注册表元组结构；不在表内
-# ＝不设语言规矩。读取走 repo_lang 单点，不直查本字典分叉。
-REPO_LANG = {"sw-2.5.1": "ja"}
-
-def repo_lang(repo):
-    """仓（全名/短名/owner/全名）-> 语言规矩代码或 None；
-    REPO_LANG 唯一读取点，后续语言规矩共用。"""
-    token = str(repo or "").strip().lower()
-    if "/" in token:
-        owner, token = token.rsplit("/", 1)
-        if owner != ACCOUNT_LOGIN.lower():
-            return None
-    full = {n.lower(): n for n in REPO_NAMES}.get(token)
-    return REPO_LANG.get(full or REPO_FULL.get(token))
 
 def merge_commit_text(repo, norm, base_ref, me, exempt=False):
     """team merge 合并提交 (标题, 注记) 模板单点：ja 仓日语，
