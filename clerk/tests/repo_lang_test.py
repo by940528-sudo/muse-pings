@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sw-2.5.1 注册接入＋语言规矩列表化：
+"""sword-world-2-5（短名 sw）注册接入＋语言规矩列表化：
 注册项/派生面（world 快照仓清单）、sw#N ref 解析、REPO_LANG
 条目列表（三层圈选并集：所有者整圈/项目/单仓，仓库 ID 与
 所有者 ID 主键、改名兼容）、repo_lang 单点读取、merge 模板
@@ -19,34 +19,57 @@ import gh  # noqa: E402
 
 class SwRegistryTest(unittest.TestCase):
     def test_sw_registered(self):
-        self.assertIn(("sw-2.5.1", "sw", "main"), schema.REPO_REGISTRY)
-        self.assertEqual(schema.REPO_SHORT["sw-2.5.1"], "sw")
-        self.assertEqual(schema.REPO_FULL["sw"], "sw-2.5.1")
-        self.assertEqual(schema.REPO_BASE["sw-2.5.1"], "main")
+        # 板行 5935：注册表仓名/base 与实际仓对齐（旧名 sw-2.5.1
+        # 已改名 sword-world-2-5，同仓；无 main 分支，PR 目标
+        # sw25-convert-v1）。旧名只作别名判读，不进注册表。
+        self.assertIn(("sword-world-2-5", "sw", "sw25-convert-v1"),
+                      schema.REPO_REGISTRY)
+        self.assertEqual(schema.REPO_SHORT["sword-world-2-5"], "sw")
+        self.assertEqual(schema.REPO_FULL["sw"], "sword-world-2-5")
+        self.assertEqual(schema.REPO_BASE["sword-world-2-5"],
+                         "sw25-convert-v1")
+        self.assertNotIn("sw-2.5.1", schema.REPO_NAMES)
 
     def test_world_snapshot_repo_list_includes_sw(self):
         # world 快照仓清单派生自注册表（gh.repo_fulls /
         # XREPO_REPOS），注册即含 sw，不必等 world 实际刷新。
-        self.assertIn("by940528-sudo/sw-2.5.1", gh.repo_fulls())
-        self.assertIn("sw-2.5.1", gh.XREPO_REPOS)
+        self.assertIn("by940528-sudo/sword-world-2-5", gh.repo_fulls())
+        self.assertIn("sword-world-2-5", gh.XREPO_REPOS)
+        self.assertNotIn("by940528-sudo/sw-2.5.1", gh.repo_fulls())
 
-    def test_sw_ref_short_form_only(self):
+    def test_sw_ref_forms(self):
+        # 板行 5935 钉死：sw#N 解析落实际仓 sword-world-2-5
+        # （decider 核查按此查仓，不再 404）；全名/owner 全称/
+        # URL 新旧仓名均归一短名，旧名别名判读不误伤存量写法。
         self.assertEqual(schema.parse_ref("sw#1"), ("sw", 1))
         self.assertEqual(schema.normalize_ref("sw#1"), "sw#1")
+        self.assertEqual(schema.parse_ref("sword-world-2-5#1"),
+                         ("sw", 1))
+        self.assertEqual(
+            schema.parse_ref("by940528-sudo/sword-world-2-5#1"),
+            ("sw", 1))
+        self.assertEqual(schema.make_ref("sword-world-2-5", 1), "sw#1")
         self.assertEqual(schema.make_ref("sw-2.5.1", 1), "sw#1")
         self.assertEqual(schema.make_ref("sw", 1), "sw#1")
+        self.assertEqual(schema.repo_full_name("sw-2.5.1"),
+                         "sword-world-2-5")
         self.assertEqual(teamlib.ref_target("sw#1"),
-                         ("by940528-sudo/sw-2.5.1", 1))
-        # 全名带点号不认（不改 _CANON_RE，短名绕开）
+                         ("by940528-sudo/sword-world-2-5", 1))
+        # 旧全名带点号 ref 形态仍不认（不改 _CANON_RE，短名绕开）
         self.assertIsNone(schema.parse_ref("sw-2.5.1#1"))
-        # URL 形态仓段认全名，归一短名
+        # URL 形态仓段认现名与旧名别名，归一短名；短名不猜
+        self.assertEqual(schema.parse_ref(
+            "https://github.com/by940528-sudo/sword-world-2-5/pull/1"),
+            ("sw", 1))
         self.assertEqual(schema.parse_ref(
             "https://github.com/by940528-sudo/sw-2.5.1/pull/1"),
             ("sw", 1))
+        self.assertIsNone(schema.parse_ref(
+            "https://github.com/by940528-sudo/sw/pull/1"))
 
     def test_existing_repos_unchanged(self):
         for name, short, _base in schema.REPO_REGISTRY:
-            if name == "sw-2.5.1":
+            if name == "sword-world-2-5":
                 continue
             self.assertEqual(schema.parse_ref(f"{name}#7"), (short, 7))
             self.assertEqual(schema.parse_ref(f"{short}#7"), (short, 7))
