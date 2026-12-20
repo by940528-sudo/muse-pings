@@ -1,19 +1,33 @@
 {
  "schema": 1,
- "generated_at": 1797761123,
- "generated_jst": "2026-12-20 19:05",
+ "generated_at": 1797761186,
+ "generated_jst": "2026-12-20 19:06",
  "wake": true,
  "reasons": [
-  "卡住 2 项（blocker_idle×1、ready_unclaimed×1）"
+  "卡住 3 项（blocker_idle×1、progress_stalled×1、ready_unclaimed×1）"
  ],
- "hash": "3dd623f0a591eba7",
- "count": 2,
+ "hash": "faa67bd629e0ce34",
+ "count": 3,
  "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 5295,
+   "owner": "bai11",
+   "ref": "ops#692",
+   "waiting_on": "#5295（owner bai11）进度停滞：最后进度 1797759355（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5295.json",
+   "since": 1797759355,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5295.json",
+   "progress_at": 1797759355,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  },
   {
    "category": "blocker_idle",
    "row_id": 5020,
    "owner": "pool",
-   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 120 分钟，#5326 自 updated 起静默 79 分钟",
+   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 121 分钟，#5326 自 updated 起静默 81 分钟",
    "since": 1797753927,
    "action": "催 pool 推进或收口 #5326（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -42,10 +56,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 344,
-  "used_after": 348,
-  "remaining_after": 4652,
+  "delta": 3,
+  "used_before": 351,
+  "used_after": 354,
+  "remaining_after": 4646,
   "reset": 1797761504
  },
  "whole_skip": {
