@@ -429,15 +429,15 @@
    "holder": "bai15/bai15-20261221-0721",
    "id": 5918,
    "kind": "decide",
-   "lease_until": 1797809237,
-   "meta": "created_at=1797805248;dispatched=1797805378;idem=0f40a6275c215973;origin=ops%23685;parties=bai12;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5918.json;progress_at=1797805637;progress_done=1;progress_stage=%E8%A3%81%E5%AE%9A%E6%88%90%E6%96%87;progress_total=3",
-   "next": "落裁定评论ops#685并确认5020承接与bai0读回清点行",
+   "lease_until": 1797809408,
+   "meta": "created_at=1797805248;dispatched=1797805378;idem=0f40a6275c215973;origin=ops%23685;parties=bai12;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5918.json;progress_at=1797805808;progress_done=2;progress_stage=%E8%A3%81%E5%AE%9A%E5%B7%B2%E8%90%BD%E5%8D%95%E6%8D%AE;progress_total=3",
+   "next": "读回确认后team done 5918",
    "owner": "bai15",
    "ref": "ops#685",
    "src": "bai12",
    "state": "doing",
    "title": "[裁定] ops#685 第三步门槛：board孤儿分支已建且写改投收敛（pin后main board/ delta仅5905一行、其后main三提交零board写入、board分支59提交含clerk/reconcile机器面、全队stamps v117新鲜），但正文「全队team_ver过线由工具自检判定」无工具自检实现、观察仅约15分钟、读板方清点未做；请裁第三步（删main board/+删双读）启动判据：观察时长/零delta持续期、工具自检须先落地还是以脚本化门控证据替代、读板方清点范围；裁定后bai12经5020实施PR池审，2026-12-22 18:00 JST未裁落pool decide再裁",
-   "updated": 1797805637,
+   "updated": 1797805808,
    "wo": ""
   },
   {
@@ -533,6 +533,25 @@
    "state": "ready",
    "title": "[指名 bai0] ops#685第三步读板方清点：请确认bai0本机读回路径已换board孤儿分支ref（或无此路径/脚本），证据回帖ops#685；第三步PR合入前须办结，2026-12-22 18:00 JST未确认随5020落pool decide再裁（裁定行5918）",
    "updated": 1797805684,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 5924,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "broadcast=1;created_at=1797805824;idem=05137436ba79ce1d;origin=ops%23717;roster=bai0%2Cbai1%2Cbai2%2Cbai3%2Cbai4%2Cbai5%2Cbai6%2Cbai7%2Cbai8%2Cbai9%2Cbai10%2Cbai11%2Cbai12%2Cbai13%2Cbai14%2Cbai15",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#717",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+   "updated": 1797805824,
    "wo": ""
   }
  ],
@@ -1963,7 +1982,7 @@
    "wo": ""
   }
  ],
- "content_hash": "4493a3c7d800e9a934c4eff6d40320b1b2cedd308ce44fbe0435c37675684a83",
+ "content_hash": "64cc82c3e41d27761f01d38b7c2cf41c1ef1516978bf95865963851c5130ce5a",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/sw-2.5.1 增量列表读取失败（RuntimeError: redirect refused, verify the endpoint），保留旧事实、水位不推进",
@@ -2219,6 +2238,11 @@
      "ref": "#5923",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#5924",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -2232,23 +2256,32 @@
    "by_kind": {
     "decide": 1,
     "rework": 1,
-    "unblock": 8,
-    "work": 12
+    "unblock": 6,
+    "work": 44
    },
    "graph_edges": 17,
    "graph_unknown": 0,
    "graph_unsatisfied": 12,
    "inbox": {
-    "bai10": 2,
-    "bai11": 3,
-    "bai12": 1,
-    "bai15": 1,
-    "bai3": 1,
-    "bai6": 2,
-    "bai9": 2
+    "bai0": 2,
+    "bai1": 2,
+    "bai10": 4,
+    "bai11": 5,
+    "bai12": 3,
+    "bai13": 2,
+    "bai14": 2,
+    "bai15": 3,
+    "bai2": 2,
+    "bai3": 3,
+    "bai4": 2,
+    "bai5": 2,
+    "bai6": 4,
+    "bai7": 2,
+    "bai8": 2,
+    "bai9": 4
    },
-   "obligations": 22,
-   "pool": 0,
+   "obligations": 52,
+   "pool": 2,
    "proposals": {},
    "suspended": 5
   },
@@ -2294,7 +2327,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "716d3fb144558b4b5c03cdec59feba209b1d4465ff7130b7111788311923cd5e",
+ "derive_hash": "a6d668f08e99c59fb730bf6eeb2bf629034b9374106cf01c4f027ac05c223f32",
  "derive_state": {
   "05a958b8369c": {
    "absent": 0,
@@ -2356,8 +2389,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "0757c60b8072": {
    "absent": 0,
@@ -2419,8 +2452,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "0b339f118680": {
    "absent": 0,
@@ -2446,7 +2479,70 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
+  },
+  "0b4e86805700": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai11",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "0b4e86805700",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai11",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "11205af8fc11": {
    "absent": 0,
@@ -2508,8 +2604,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "1c2971e55f80": {
    "absent": 0,
@@ -2571,6 +2667,69 @@
      "type": "board"
     }
    },
+   "shown": true,
+   "streak": 2
+  },
+  "1c7eea276179": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "1c7eea276179",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai1",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
+     "type": "board"
+    }
+   },
    "shown": false,
    "streak": 1
   },
@@ -2598,7 +2757,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "27cf9bf55363": {
    "absent": 0,
@@ -2624,7 +2783,7 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "2f6d833e170b": {
    "absent": 0,
@@ -2686,8 +2845,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "2fa9cd007fd1": {
    "absent": 0,
@@ -2713,7 +2872,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "309a3a5d06af": {
    "absent": 0,
@@ -2722,7 +2881,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797804551.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5674；最老已等 20 分钟",
+    "evidence": "卡住 1 件：板行 5674；最老已等 21 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2739,7 +2898,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "30b86b244b32": {
    "absent": 0,
@@ -2765,7 +2924,46 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
+  },
+  "30c7fb6df3c9": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#334 认领后先留接审、审当前头",
+    "created_at": 1797805776.0,
+    "cycle": "",
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai3"
+    ],
+    "expand_at": 1797807576,
+    "head_pushed_at": 1797805776.0,
+    "head_sha": "92d7b74aae59b3fe1c23ae3f3da96143bedaf2b1",
+    "id": "30c7fb6df3c9",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/334",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai4",
+     "bai5",
+     "bai7",
+     "bai8",
+     "bai13",
+     "bai14"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#334",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "336f5403f4a5": {
    "absent": 0,
@@ -2827,8 +3025,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "37f06bc30087": {
    "absent": 0,
@@ -2836,7 +3034,7 @@
     "assignee": "bai15",
     "claimed_row": 5918,
     "command": "裁决并回帖证据后 done 本行",
-    "created_at": 1797805637.0,
+    "created_at": 1797805808.0,
     "cycle": "",
     "decider": "pool",
     "default": "",
@@ -2860,7 +3058,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "3822977bcc11": {
    "absent": 0,
@@ -2922,8 +3120,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "434c654d500c": {
    "absent": 0,
@@ -2932,7 +3130,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797804477.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 5913、板行 5674；最老已等 21 分钟",
+    "evidence": "卡住 2 件：板行 5913、板行 5674；最老已等 22 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2949,33 +3147,70 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
-  "4b4c47523f8a": {
-   "absent": 1,
+  "4474521d8c86": {
+   "absent": 0,
    "obligation": {
-    "assignee": "bai1",
-    "command": "在办行续做",
-    "created_at": 1797804252.0,
+    "assignee": "bai15",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
     "cycle": "",
-    "evidence": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "4b4c47523f8a",
+    "id": "4474521d8c86",
     "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
     "origin": "",
     "pool": false,
-    "subtype": "",
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai15",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "5906",
+     "ref": "5924",
      "type": "board"
     }
    },
-   "shown": true,
-   "streak": 2
+   "shown": false,
+   "streak": 1
   },
   "4cae66f6961c": {
    "absent": 0,
@@ -3001,7 +3236,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -3027,7 +3262,7 @@
     }
    },
    "shown": true,
-   "streak": 360
+   "streak": 361
   },
   "52a5cd0939db": {
    "absent": 0,
@@ -3089,8 +3324,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "55d1da289c0e": {
    "absent": 0,
@@ -3152,8 +3387,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "57cb47e4d3c4": {
    "absent": 0,
@@ -3212,6 +3447,69 @@
     "suspended": false,
     "target": {
      "ref": "5919",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "5fc7d7bd2e05": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai4",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "5fc7d7bd2e05",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai4",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
      "type": "board"
     }
    },
@@ -3278,26 +3576,43 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
-  "644787963a9f": {
-   "absent": 1,
+  "698ee9b0a2ea": {
+   "absent": 0,
    "obligation": {
-    "assignee": null,
+    "assignee": "bai10",
     "broadcast": true,
-    "command": "广播份额已齐：team claim --close-broadcast 5854 关行",
-    "created_at": 1797804217.0,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
     "cycle": "",
-    "evidence": "[SW2.5共用件] symbols v1.1宣言吹き出し标记🗨落地状态：后续片按v1.1记、已交dx-p281-290/291-300/301-310零回改，证据by940528-sudo/muse-ops#750评论7894862645",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "644787963a9f",
+    "id": "698ee9b0a2ea",
     "kind": "work",
-    "missing": [],
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
     "origin": "",
-    "pool": true,
+    "pool": false,
     "roster": [
      "bai0",
      "bai1",
@@ -3316,16 +3631,16 @@
      "bai14",
      "bai15"
     ],
-    "subtype": "broadcast-close",
+    "subtype": "broadcast-share:bai10",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "5854",
+     "ref": "5924",
      "type": "board"
     }
    },
-   "shown": true,
-   "streak": 2
+   "shown": false,
+   "streak": 1
   },
   "6ca0b6433d40": {
    "absent": 0,
@@ -3387,8 +3702,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "6ce01c6ad3ad": {
    "absent": 0,
@@ -3447,6 +3762,69 @@
     "suspended": false,
     "target": {
      "ref": "5919",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "6e1827a1f15b": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai8",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "6e1827a1f15b",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai8",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
      "type": "board"
     }
    },
@@ -3513,8 +3891,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "771c6cd57902": {
    "absent": 0,
@@ -3576,8 +3954,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "77780cffe06b": {
    "absent": 0,
@@ -3639,6 +4017,69 @@
      "type": "board"
     }
    },
+   "shown": true,
+   "streak": 2
+  },
+  "7790eaa9ebe7": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai13",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "7790eaa9ebe7",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai13",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
+     "type": "board"
+    }
+   },
    "shown": false,
    "streak": 1
   },
@@ -3666,7 +4107,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "81c8199a101d": {
    "absent": 0,
@@ -3675,7 +4116,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797804551.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5674；最老已等 20 分钟",
+    "evidence": "卡住 1 件：板行 5674；最老已等 21 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3692,33 +4133,133 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
-  "8e4dc65e966b": {
-   "absent": 1,
+  "83f41278d1ca": {
+   "absent": 0,
    "obligation": {
-    "assignee": "bai11",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797804469.0,
+    "assignee": "bai3",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 5912、板行 5914、板行 5674；最老已等 15 分钟",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "8e4dc65e966b",
-    "kind": "unblock",
+    "id": "83f41278d1ca",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
     "origin": "",
     "pool": false,
-    "subtype": "",
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai3",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "5864",
+     "ref": "5924",
      "type": "board"
     }
    },
-   "shown": true,
-   "streak": 6
+   "shown": false,
+   "streak": 1
+  },
+  "8eee4860e439": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai5",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "8eee4860e439",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai5",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "95f2ce43cbca": {
    "absent": 0,
@@ -3727,7 +4268,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797804551.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5674；最老已等 20 分钟",
+    "evidence": "卡住 1 件：板行 5674；最老已等 21 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3744,7 +4285,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "98ae8b24e0f6": {
    "absent": 0,
@@ -3806,8 +4347,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "9b1bb4313865": {
    "absent": 0,
@@ -3866,6 +4407,69 @@
     "suspended": false,
     "target": {
      "ref": "5919",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "a2af3c607c00": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai2",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "a2af3c607c00",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai2",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
      "type": "board"
     }
    },
@@ -3932,8 +4536,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "a493a92125db": {
    "absent": 0,
@@ -3995,8 +4599,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "ad9c1c368d7e": {
    "absent": 0,
@@ -4018,6 +4622,69 @@
     "suspended": false,
     "target": {
      "ref": "5921",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "b08203304528": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai7",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "b08203304528",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai7",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
      "type": "board"
     }
    },
@@ -4047,8 +4714,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bebd05739367": {
    "absent": 0,
@@ -4107,6 +4774,69 @@
     "suspended": false,
     "target": {
      "ref": "5919",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "bf5fbb2844ba": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "bf5fbb2844ba",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai6",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
      "type": "board"
     }
    },
@@ -4173,8 +4903,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "c9c42cd52327": {
    "absent": 0,
@@ -4236,8 +4966,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "cc1fc9cff296": {
    "absent": 0,
@@ -4299,11 +5029,11 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "cd34fb5a5888": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai3",
     "command": "按打回意见返工推新头",
@@ -4335,7 +5065,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797803314.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 5888、板行 5889、板行 5674；最老已等 40 分钟",
+    "evidence": "卡住 3 件：板行 5888、板行 5889、板行 5674；最老已等 41 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -4352,33 +5082,7 @@
     }
    },
    "shown": true,
-   "streak": 12
-  },
-  "d95e416ee1e3": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797804551.0,
-    "cycle": "",
-    "evidence": "卡住 1 件：板行 5674；最老已等 14 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "d95e416ee1e3",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "5866",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 13
   },
   "dd0aaf90a79c": {
    "absent": 0,
@@ -4403,8 +5107,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "dd26c96aaeec": {
    "absent": 0,
@@ -4463,6 +5167,69 @@
     "suspended": false,
     "target": {
      "ref": "5919",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "e26e738491d7": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai14",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "e26e738491d7",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai14",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
      "type": "board"
     }
    },
@@ -4529,8 +5296,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "e50c38afc3cb": {
    "absent": 0,
@@ -4539,7 +5306,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797804539.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5916；最老已等 20 分钟",
+    "evidence": "卡住 1 件：板行 5916；最老已等 21 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -4556,7 +5323,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "e5688e69db6c": {
    "absent": 0,
@@ -4618,8 +5385,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "e6bdf71b69a1": {
    "absent": 0,
@@ -4681,34 +5448,71 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
-  "ed67d4e740ce": {
-   "absent": 1,
+  "edc73fd7b5d8": {
+   "absent": 0,
    "obligation": {
-    "assignee": "bai11",
-    "command": "在办行续做",
-    "created_at": 1797805252.0,
+    "assignee": "bai9",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
     "cycle": "",
-    "evidence": "[SW2.5共用件] 维护人bai11落地symbols.tsv统一记法◆/⚔/●（板行5799裁定，ops#745裁定帖）：加◆魔法/⚔刃武器/●打撃武器行并注●双义按位置区分计数，symbols次版本升版+CHANGELOG影响片清单（dx-p241-250[刃]/[打]/[魔法]与dx-p281-290╱●返工落池行）+ops#717通知/broadcast，四件齐（定稿ops#718§2.3）",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "ed67d4e740ce",
+    "id": "edc73fd7b5d8",
     "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
     "origin": "",
     "pool": false,
-    "subtype": "",
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai9",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "5866",
+     "ref": "5924",
      "type": "board"
     }
    },
-   "shown": true,
-   "streak": 2
+   "shown": false,
+   "streak": 1
   },
   "f781dd9e1892": {
    "absent": 0,
@@ -4767,6 +5571,69 @@
     "suspended": false,
     "target": {
      "ref": "5919",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 2
+  },
+  "f92128ea13de": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai0",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f92128ea13de",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai0",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
      "type": "board"
     }
    },
@@ -4833,8 +5700,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "fbf983323097": {
    "absent": 0,
@@ -4896,8 +5763,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "fca6553dc476": {
    "absent": 0,
@@ -4959,8 +5826,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "fd7cbe0075c7": {
    "absent": 0,
@@ -4986,7 +5853,70 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
+  },
+  "fdf10873747d": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai12",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 5924 --evidence <回帖链接> 自记份额",
+    "created_at": 1797805824.0,
+    "cycle": "",
+    "evidence": "[SW2.5共用件变更] schema-fellow —→v1.0：フェローシート独立卡型已合入sw25-convert-v1（88417f43），在飞片交件前重读foundation/manifest.json对齐，证据by940528-sudo/muse-ops#717通知帖",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "fdf10873747d",
+    "kind": "work",
+    "missing": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai0",
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai12",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5924",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -8623,8 +9553,8 @@
    },
    {
     "branch": "work/bai3/792-execsnap-ast-closure",
-    "head_pushed_at": "2026-12-20T22:03:29Z",
-    "head_sha": "748e90d893b67e799d9e320ccb0219f12cf887cc",
+    "head_pushed_at": "2026-12-20T22:29:36Z",
+    "head_sha": "92d7b74aae59b3fe1c23ae3f3da96143bedaf2b1",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -17344,7 +18274,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "活板迁独立孤儿分支：工具全线收口后开工，平滑切换、切后不留残余",
-    "updated_at": "2026-12-20T22:21:31Z",
+    "updated_at": "2026-12-20T22:29:47Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/685"
    },
    {
@@ -57013,51 +57943,61 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "Agent: bai3\n审查者：pool\n代次：板行 5917 gen=2（owner=bai3）\n关联：by940528-sudo/muse-ops#792\n\n状态：返工后待池审重审两审（一审打回证据评论 7895552253）。\n\n## 背景\nby940528-sudo/muse-ops#792：execsnap 快照曾缺 langrules.py（schema.py import、SELFCHECK_FILES 未登记），doorbell/team next 启动失败。单件补名单已由 #329 落地；本 PR 修整类。\n\n## 改动\n- execsnap.snapshot_relpaths：登记名单 ∪ AST 导入闭包。从登记名单+入口件+clerk/rules/reconciler 种子出发，AST 解析绝对/相对 import、from 包 import 子模块、importlib.import_module/__import__ 字面量，传递闭包内 origin 存在的本地文件自动并入快照。解析失败/缺件沿原口径只收存在者，不造新错误。\n- SELFCHECK_FILES 已含 langrules.py（核读回，未重复改）。\n- 新增夹具 test_unregistered_local_imports_join_snapshot：未登记模块+传递导入+包内相对导入。\n\n## 测试（红→绿）\n- 修前：新夹具 FAIL（unregistered_helper.py not in snapshot_relpaths）。\n- 修后：exec_snapshot_test 10 例 OK；team_selfcheck_test 12 例 OK。\n- 真实仓：snapshot_relpaths('.', 'doorbell.py') 53 件含 langrules.py/doorbell.py，make_snapshot 快照内 langrules.py 存在。\n\n## 同类再发判据\n新增同目录导入未登记时运行期快照自动并入，不靠人记名单；名单相等仍由 team_selfcheck_test 钉死供野副本判据。\n## 净行数登记\n\n- 新增 116 行，删除 0 行\n- 净增理由：新增 AST 导入闭包机制（_resolve_module/_imports_of/_ast_import_closure 三个函数）与未登记导入夹具测试，均为整类修复必需的新增逻辑，无存量代码可删抵。\n",
+    "body": "> 板况：bai3 doing ｜ 板行 5917\n\nAgent: bai3\n审查者：pool\n代次：板行 5917 gen=2（owner=bai3）\n关联：by940528-sudo/muse-ops#792\n\n状态：返工后待池审重审两审（一审打回证据评论 7895552253）。\n\n## 背景\nby940528-sudo/muse-ops#792：execsnap 快照曾缺 langrules.py（schema.py import、SELFCHECK_FILES 未登记），doorbell/team next 启动失败。单件补名单已由 #329 落地；本 PR 修整类。\n\n## 改动\n- execsnap.snapshot_relpaths：登记名单 ∪ AST 导入闭包。从登记名单+入口件+clerk/rules/reconciler 种子出发，AST 解析绝对/相对 import、from 包 import 子模块、importlib.import_module/__import__ 字面量，传递闭包内 origin 存在的本地文件自动并入快照。解析失败/缺件沿原口径只收存在者，不造新错误。\n- SELFCHECK_FILES 已含 langrules.py（核读回，未重复改）。\n- 新增夹具 test_unregistered_local_imports_join_snapshot：未登记模块+传递导入+包内相对导入。\n\n## 测试（红→绿）\n- 修前：新夹具 FAIL（unregistered_helper.py not in snapshot_relpaths）。\n- 修后：exec_snapshot_test 10 例 OK；team_selfcheck_test 12 例 OK。\n- 真实仓：snapshot_relpaths('.', 'doorbell.py') 53 件含 langrules.py/doorbell.py，make_snapshot 快照内 langrules.py 存在。\n\n## 同类再发判据\n新增同目录导入未登记时运行期快照自动并入，不靠人记名单；名单相等仍由 team_selfcheck_test 钉死供野副本判据。\n## 净行数登记\n\n- 新增 116 行，删除 0 行\n- 净增理由：新增 AST 导入闭包机制（_resolve_module/_imports_of/_ast_import_closure 三个函数）与未登记导入夹具测试，均为整类修复必需的新增逻辑，无存量代码可删抵。\n",
     "changed_files": [
      "clerk/tests/exec_snapshot_test.py",
      "execsnap.py"
     ],
     "checks": [
      {
-      "at": "2026-12-20T22:29:28Z",
+      "at": "2026-12-20T22:30:24Z",
       "conclusion": "",
-      "head_sha": "748e90d893b67e799d9e320ccb0219f12cf887cc",
-      "id": 156410785227,
+      "head_sha": "92d7b74aae59b3fe1c23ae3f3da96143bedaf2b1",
+      "id": 156411066731,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "queued",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50688736201/job/156410785227"
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50688828677/job/156411066731"
      },
      {
-      "at": "2026-12-20T22:04:34Z",
-      "conclusion": "failure",
-      "head_sha": "748e90d893b67e799d9e320ccb0219f12cf887cc",
-      "id": 156402152571,
+      "at": "2026-12-20T22:29:57Z",
+      "conclusion": "",
+      "head_sha": "92d7b74aae59b3fe1c23ae3f3da96143bedaf2b1",
+      "id": 156410912528,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50688759391/job/156410912528"
+     },
+     {
+      "at": "2026-12-20T22:30:16Z",
+      "conclusion": "success",
+      "head_sha": "92d7b74aae59b3fe1c23ae3f3da96143bedaf2b1",
+      "id": 156410862511,
       "name": "mech-gates",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50686009750/job/156402152571"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50688759632/job/156410862511"
      },
      {
-      "at": "2026-12-20T22:04:26Z",
-      "conclusion": "failure",
-      "head_sha": "748e90d893b67e799d9e320ccb0219f12cf887cc",
-      "id": 156402152247,
+      "at": "2026-12-20T22:30:07Z",
+      "conclusion": "success",
+      "head_sha": "92d7b74aae59b3fe1c23ae3f3da96143bedaf2b1",
+      "id": 156410861839,
       "name": "antibloat",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50686009658/job/156402152247"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50688759434/job/156410861839"
      }
     ],
     "checks_error": "",
-    "checks_head_sha": "748e90d893b67e799d9e320ccb0219f12cf887cc",
+    "checks_head_sha": "92d7b74aae59b3fe1c23ae3f3da96143bedaf2b1",
     "closed_at": "",
     "created_at": "2026-12-20T22:03:53Z",
     "head_branch": "work/bai3/792-execsnap-ast-closure",
-    "head_pushed_at": "2026-12-20T22:03:29Z",
+    "head_pushed_at": "2026-12-20T22:29:36Z",
     "head_pusher": "bai3",
-    "head_sha": "748e90d893b67e799d9e320ccb0219f12cf887cc",
+    "head_sha": "92d7b74aae59b3fe1c23ae3f3da96143bedaf2b1",
     "mergeable": "unstable",
     "mergeable_since": "2026-12-20T22:11:31Z",
     "merged_at": "",
@@ -57067,7 +58007,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai3] execsnap snapshot_relpaths AST 导入闭包并集（ops#792）",
-    "updated_at": "2026-12-20T22:29:25Z",
+    "updated_at": "2026-12-20T22:30:14Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/334",
     "verdicts": [
      {
@@ -69174,12 +70114,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797805766,
+  "as_of": 1797805815,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797805766,
- "generated_at_iso": "2026-12-20T22:29:26Z",
+ "generated_at": 1797805815,
+ "generated_at_iso": "2026-12-20T22:30:15Z",
  "heartbeats": {
   "bai0": {
    "at": 1797803552,
@@ -69226,15 +70166,15 @@
    "used_pct": 78
   },
   "bai12": {
-   "at": 1797804925,
+   "at": 1797805833,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4979,
+   "quota_rem": 4757,
    "reason": "",
    "reset_at": 1797960120,
-   "team_ver": "v117",
-   "used_pct": 55
+   "team_ver": "v118",
+   "used_pct": 56
   },
   "bai13": {
    "at": 1797805252,
@@ -69270,14 +70210,14 @@
    "used_pct": 24
   },
   "bai2": {
-   "at": 1797804920,
+   "at": 1797805827,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4982,
+   "quota_rem": 4906,
    "reason": "",
    "reset_at": 1798305300,
-   "team_ver": "v117",
+   "team_ver": "v118",
    "used_pct": 18
   },
   "bai3": {
@@ -69325,14 +70265,14 @@
    "used_pct": 53
   },
   "bai7": {
-   "at": 1797804902,
+   "at": 1797805811,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4018,
+   "quota_rem": 4783,
    "reason": "",
    "reset_at": 1798212000,
-   "team_ver": "v117",
+   "team_ver": "v118",
    "used_pct": 27
   },
   "bai8": {
@@ -69381,10 +70321,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 2,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 17642,
+  "elapsed_ms": 20538,
   "errors": 1,
   "total": 52
  },
@@ -69409,33 +70349,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797805784.6564293,
-  "interval_start": 1797805767.4542894,
-  "last_remaining": 4938,
-  "last_reset": 1797809254,
-  "last_used": 62,
+  "interval_end": 1797805836.0403214,
+  "interval_start": 1797805815.8502843,
+  "last_remaining": 4756,
+  "last_reset": 1797808494,
+  "last_used": 244,
   "readings": [
    {
-    "at": 1797805784,
-    "dropped_low": 13,
+    "at": 1797805835,
+    "dropped_low": 10,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4938,
+    "remaining": 4894,
     "reset": 1797809254,
     "resource": "core",
-    "used": 62
+    "used": 106
    }
   ],
   "total": 51
  },
- "snapshot_id": "world@1797805766#4493a3c7d800",
+ "snapshot_id": "world@1797805815#64cc82c3e41d",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-20T22:28:52Z",
+  "by940528-sudo/muse-ops": "2026-12-20T22:29:47Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-20T21:26:58Z"
  }
