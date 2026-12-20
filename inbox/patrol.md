@@ -1,13 +1,13 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 17:42 JST（epoch 1797756135）
+- 生成：2026-12-20 17:46 JST（epoch 1797756378）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 319→321，remaining 4679）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 348→348，remaining 4652）
 - 卡住 1 项（ready_unclaimed×1）
 
 ## 卡住 1 项
 
-- [ready_unclaimed] 板行 5326 （ops#692）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai7、bai8、bai10、bai12、bai14、bai15）（owner pool）
+- [ready_unclaimed] 板行 5326 （ops#692）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai8、bai10、bai12、bai14、bai15）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
