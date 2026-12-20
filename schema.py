@@ -332,6 +332,7 @@ REPO_REGISTRY = ( ("muse-ops", "ops", "main"),
     ("muse-exp", "exp", "main"),
     ("muse-math", "math", "main"),
     ("muse-pings", "pings", "main"),
+    ("sw-2.5.1", "sw", "main"),
 )
 
 REPO_NAMES = tuple(name for name, _short, _base in REPO_REGISTRY)
@@ -342,10 +343,38 @@ REPO_FULL = {short: name for name, short, _base in REPO_REGISTRY}
 
 REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
 
+# 仓内产出语言规矩：平行字典，不动注册表元组结构；不在表内
+# ＝不设语言规矩。读取走 repo_lang 单点，不直查本字典分叉。
+REPO_LANG = {"sw-2.5.1": "ja"}
+
+def repo_lang(repo):
+    """仓（全名/短名/owner/全名）-> 语言规矩代码或 None；
+    REPO_LANG 唯一读取点，后续语言规矩共用。"""
+    token = str(repo or "").strip().lower()
+    if "/" in token:
+        owner, token = token.rsplit("/", 1)
+        if owner != ACCOUNT_LOGIN.lower():
+            return None
+    full = {n.lower(): n for n in REPO_NAMES}.get(token)
+    return REPO_LANG.get(full or REPO_FULL.get(token))
+
+def merge_commit_text(repo, norm, base_ref, me, exempt=False):
+    """team merge 合并提交 (标题, 注记) 模板单点：ja 仓日语，
+    其余仓既有英文标题与中文注记逐字不变。"""
+    base = base_ref or "main"
+    if repo_lang(repo) == "ja":
+        return (f"{norm} を {base} にマージ",
+                f"[{me}] team merge による正規マージ" + (
+                    "（ユーザー直接指定による免除、板行 3673）" if exempt
+                    else "（verdict チェーン機械確認済み、板行 3555）"))
+    return (f"Merge {norm} into {base}",
+            f"[{me}] team merge 正门合入" + (
+                "（用户直达豁免，板行 3673）" if exempt
+                else "（verdict 链机械核通过，板行 3555）"))
+
 def repo_token_map():
     """仓 token（全名/短名/旧别名，小写）-> 短名映射副本，供标题引用识别等判据拼正则（注册表派生，单点）。"""
     return dict(_REPO_TOKEN)
-
 
 def repo_ref_alt():
     """仓全名正则交替串（长名优先），供引用识别正则拼装。"""
@@ -580,18 +609,15 @@ def checked_owner(name, members=None, fallback="pool"):
         return name, False
     return fallback, True
 
-
 # ---------- 板面只读快照（git 通道，零 REST） ----------
 
 STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支
 BOARD_REPO = "by940528-sudo/muse-pings"
 
-
 def default_clone_dir():
     """克隆目录缺省：TEAM_CLONE 环境优先，否则本机约定路径。"""
     return flags.get("TEAM_CLONE") or os.path.expanduser(
         "~/workspace/team-pilot/pings-work")
-
 
 def _git(clone, *args, check=True):
     r = subprocess.run(["git", "-C", clone] + list(args),
@@ -600,7 +626,6 @@ def _git(clone, *args, check=True):
         raise RuntimeError(
             f"git {' '.join(args)} failed: {r.stderr.strip()[:300]}")
     return r
-
 
 def ensure_clone(clone):
     if not os.path.isdir(os.path.join(clone, ".git")):
@@ -611,7 +636,6 @@ def ensure_clone(clone):
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
         if r.returncode != 0:
             raise RuntimeError(f"clone failed: {r.stderr.strip()[:300]}")
-
 
 def read_board_state(clone):
     """经 git fetch 拉全分片目录，本地拼表（板面唯一读法）。
@@ -698,7 +722,6 @@ def read_board_state(clone):
                         "read": int((time.time() - _t2) * 1000),
                         "mode": "disk" if disk_ok else "show"}}
 
-
 def parse_time(v):
     """epoch 数 / ISO8601 -> epoch 秒；不可解析 -> None（时刻事实解析单点，R2 自 derive 下沉：gh.xrepo 事实收集与 derive 判据共用）。"""
     if v is None:
@@ -715,11 +738,9 @@ def parse_time(v):
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.timestamp()
 
-
 # 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
 # （gh.xrepo）与判据（derive）共用同一时刻，定义只此一处（R2）。
 MERGE_AUDIT_EPOCH = 1797344640
-
 
 # ---------- 戳尾 REST 打点行形状 ----------
 
@@ -759,7 +780,6 @@ def rest_stamp_lines(delta, last_used, last_remaining):
             f"rest_used: {used}",
             f"rest_rem: {rem}"]
 
-
 # ---------- 文本事实解析（R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（gh.entity）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。
 
@@ -778,17 +798,13 @@ MACHINE_RE = {
     "is_last": re.compile(r"末件\s*[:：]\s*(是|否)"),
 }
 
-
 SIGNER_RE = re.compile(r"^\[\s*(" + MEMBER_SHAPE + r")\b")
-
 
 _SIGNER_PREFIX_RE = re.compile(
     r"^\[\s*(?:" + MEMBER_SHAPE + r")[^\]]*\]\s*")
 
-
 VERDICT_REST_RE = re.compile(
     r"^(approve-final|approve|changes)(?:@([0-9a-f]{7,40}))?\s*(?:[｜|]\s*)?(.*)$")
-
 
 def clean_body(body):
     """剥掉围栏代码块与 > 引用行（评审 P1-9）：命令与请求词只在正文里认，引用别人的模板、贴代码不触发。返回清理后的正文。"""
@@ -803,7 +819,6 @@ def clean_body(body):
         out.append(line)
     return "\n".join(out)
 
-
 def find_command(body, name):
     """在清理后的正文里找行首命令（行首可带 [代号] 署名前缀）：返回命令之后的同行文本；无此命令返回 None。docs/ask 之类路径、句中提及、引用块里的命令一律不认。"""
     for line in clean_body(body).splitlines():
@@ -814,10 +829,8 @@ def find_command(body, name):
             return s[len(name):].strip()
     return None
 
-
 def has_command(body, name):
     return find_command(body, name) is not None
-
 
 # ---------- 跨仓引用误链 lint（用户 2026-12-10 指出 ops 单内裸 #N 误链） ----------
 # GitHub 裸 #N 只链本仓同号单：「muse-pings PR 」写在 ops 单里会链到ops 的 21 号；活板行不是 GitHub 单，「行 」同样误链。口径（BRIEF
@@ -829,18 +842,14 @@ for _name, _short, _base in REPO_REGISTRY:
     REPO_ALIASES[_name.lower()] = _name
     REPO_ALIASES[_short] = _name
 
-
 _CROSS_REF_RE = re.compile( r"(?<![\w/-])("
     + "|".join(re.escape(a) for a in
                sorted(REPO_ALIASES, key=len, reverse=True))
     + r")\b[^\n#]{0,12}?#(\d+)", re.I)
 
-
 _CROSS_BOARD_ROW_RE = re.compile(r"(?:活板行|板行|行)\s*#(\d+)")
 
-
 _INLINE_CODE_RE = re.compile(r"(`+)[^`]*?\1")
-
 
 def cross_ref_lint(body, current_repo):
     """扫描正文里的误链引用，返回提示字符串列表（去重、保序）。
@@ -864,7 +873,6 @@ def cross_ref_lint(body, current_repo):
             out.append(tip)
     return out
 
-
 def parse_verdict(body):
     """`/verdict approve[@头sha7] ｜ 理由`（评审 P1-8：verdict 绑头）。返回 {"action", "sha", "reason"}；格式不对返回 None。"""
     rest = find_command(body, "/verdict")
@@ -876,12 +884,9 @@ def parse_verdict(body):
     return {"action": m.group(1), "sha": m.group(2),
             "reason": " ".join(m.group(3).split())}
 
-
 # ---------- 第 2 步：机读行／斜杠命令解析（收敛稿 §5 第 2 步） ----------
 
-
 MACHINE_LINE_WINDOW = 15  # 机读行查找窗口：首部计窗行上限（见 parse_machine_line）
-
 
 def parse_machine_line(body, members=None):
     """members 为 derive_members 现算人员集合（计划层调用点必传）；None 时 valid_owner 退形状准入——只许无板/戳上下文的纯解析调用点（如单测直调）用。"""
@@ -942,18 +947,15 @@ def parse_machine_line(body, members=None):
                    and out["reviewer"] != out["author"])
     return out
 
-
 def parse_signer(body):
     """评论署名：团队惯例以 [代号] 开头（如 [bai2 一审·打回]）。登录名全队同一账号，不可用。"""
     m = SIGNER_RE.search(body or "")
     return m.group(1) if m else None
 
-
 # ----------：返工交件门（在途新头不触发复审/不计轮） ----------
 
 REREVIEW_REQUEST_MARKS = ("请复审", "请求复审", "返工交件", "交件请复审",
                           "rework 回执", "rework回执", "返工回执")
-
 
 def parse_rework_done(body):
     """单条评论正文是否带返工完成标记：标记集 REREVIEW_REQUEST_MARKS 唯一正本，与文员返工交件门
@@ -963,13 +965,11 @@ def parse_rework_done(body):
     text = _INLINE_CODE_RE.sub(" ", clean_body(body)).lower()
     return any(m in text for m in REREVIEW_REQUEST_MARKS)
 
-
 _SUSPENDED_REVIEW_TITLE_RE = re.compile(
     r"^\[\s*(" + MEMBER_SHAPE + r")[^\]]*\]\s*"
     r"挂起续审（非\s*verdict）")
 _SUSPENDED_REVIEW_HEAD_RE = re.compile(
     r"所审头\s*[:：]\s*([0-9a-f]{7,40})\b")
-
 
 def parse_suspended_review(body):
     """单条评论是否为挂起续审帖：审查者审毕当前头

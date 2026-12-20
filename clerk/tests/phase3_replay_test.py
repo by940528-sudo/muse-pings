@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import reconciler as clerk_mod  # noqa: E402,F401
 import reconciler  # noqa: E402
+import schema  # noqa: E402 仓注册表单一正本
 import derive as D  # noqa: E402,F401
 from rules.close import close_rule, _pr_linked_issues  # noqa: E402
 
@@ -34,8 +35,8 @@ def iso(epoch):
 
 def ev(issues, comments=None, merged=None):
     repos = {}
-    for repo in ("muse-ops", "muse-pings", "muse-trpg",
-                 "muse-btc", "muse-exp", "muse-math"):
+    # 仓清单注册表派生（ops#711：硬编码漏新仓致完整性门误判）
+    for repo in schema.REPO_NAMES:
         repos[repo] = {"open_prs": [], "open_issues": [],
                        "merged_prs": [], "closed_prs": [],
                        "closed_issues": [], "issue_bodies": {},

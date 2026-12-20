@@ -395,8 +395,8 @@ class ClerkDecideDefaultTest(unittest.TestCase):
 
     def ev(self, comments=None, body=None):
         repos = {}
-        for repo in ("muse-ops", "muse-pings", "muse-trpg",
-                     "muse-btc", "muse-exp", "muse-math"):
+        # 仓清单注册表派生（ops#711：硬编码漏新仓致完整性门误判）
+        for repo in teamlib.REPO_NAMES:
             repos[repo] = {"open_prs": [], "open_issues": [],
                            "merged_prs": [], "closed_prs": [],
                            "closed_issues": [], "issue_bodies": {},

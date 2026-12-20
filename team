@@ -3203,8 +3203,7 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
             print(f"dry-run：未合入。{trace}")
             return 0
         return _merge_via_api(me, norm, repo, num, pr, head, trace,
-                              f"[{me}] team merge 正门合入"
-                              "（用户直达豁免，板行 3673）")
+                              exempt=True)
     if not chain["ok"]:
         print(f"拒绝合入 {norm}（当前头 {head[:8]}，"
               f"{'大件' if chain['big'] else '一般件'}"
@@ -3229,19 +3228,20 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
     if dry_run:
         print(f"dry-run：未合入。{trace}")
         return 0
-    return _merge_via_api(me, norm, repo, num, pr, head, trace,
-                          f"[{me}] team merge 正门合入"
-                          "（verdict 链机械核通过，板行 3555）")
+    return _merge_via_api(me, norm, repo, num, pr, head, trace)
 
 
-def _merge_via_api(me, norm, repo, num, pr, head, trace, note):
+def _merge_via_api(me, norm, repo, num, pr, head, trace, exempt=False):
     """team merge 合入执行段（常规/豁免两形态共用）：调 merge
-    接口带 merge-trace 痕迹、删源分支读回、合入读回确认。"""
+    接口带 merge-trace 痕迹、删源分支读回、合入读回确认。
+    合并提交标题/注记走 schema.merge_commit_text 单点（按
+    PR 所在仓 REPO_LANG，ja 仓日语模板）。"""
+    title, note = schema.merge_commit_text(
+        repo, norm, pr.get("base_ref"), me, exempt=exempt)
     status, data = transport.call_api(
         "PUT", repo, f"pulls/{num}/merge",
         {"sha": head, "merge_method": "merge",
-         "commit_title": f"Merge {norm} into "
-                         f"{pr.get('base_ref') or 'main'}",
+         "commit_title": title,
          "commit_message": trace + "\n\n" + note})
     if status != 200 or not isinstance(data, dict) \
             or not data.get("merged"):

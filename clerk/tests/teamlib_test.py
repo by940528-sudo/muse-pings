@@ -66,6 +66,13 @@ class RefTest(unittest.TestCase):
             "by940528-sudo/muse-btc#2"), ("btc", 2))
         self.assertEqual(teamlib.normalize_ref("muse-btc#2"), "btc#2")
         for name, short, _b in teamlib.REPO_REGISTRY:
+            if "." in name:
+                # ops#711：全名带点号仓（sw-2.5.1）ref 只用短名，
+                # 不改 _CANON_RE，全名形态认不出是已知口径。
+                self.assertIsNone(teamlib.parse_ref(f"{name}#1"))
+                self.assertEqual(teamlib.parse_ref(f"{short}#1"),
+                                 (short, 1))
+                continue
             self.assertEqual(teamlib.parse_ref(f"{name}#1"), (short, 1))
         # 注册表外不猜
         self.assertIsNone(teamlib.parse_ref("unknown-repo#1"))
@@ -341,7 +348,7 @@ class RouteLinesTest(unittest.TestCase):
                    "仅 muse-trpg 与 muse-btc 有 dev→main", "由用户或 bai0 触发",
                    "池审一审通过后 bai0 实装", "不直审自合", "更新游戏空间", "合入目标分支",
                    "muse-trpg 与 muse-btc 走 dev",
-                   "muse-ops、muse-exp、muse-math、muse-pings 无 dev、PR 一审直合 main",
+                   "muse-ops、muse-exp、muse-math、muse-pings、sw-2.5.1 无 dev、PR 一审直合 main",
                    "origin/main"):
             self.assertIn(kw, route)
         self.assertNotIn("值日", route)
