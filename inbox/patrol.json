@@ -1,29 +1,14 @@
 {
  "schema": 1,
- "generated_at": 1797803304,
- "generated_jst": "2026-12-21 06:48",
+ "generated_at": 1797803436,
+ "generated_jst": "2026-12-21 06:50",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）",
-  "GitHub 侧 24 处读不到（unknown 不当干净）"
+  "卡住 1 项（ready_unclaimed×1）"
  ],
- "hash": "3c5b46211127f80a",
- "count": 2,
+ "hash": "50d23888d980ad2d",
+ "count": 1,
  "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 5670,
-   "owner": "bai3",
-   "ref": "ops#787",
-   "waiting_on": "#5670（owner bai3）进度停滞：最后进度 1797801322（epoch）、阶段「reading-spec-precedent」、已完成 1/10，指针 /home/hatch/workspace/team-next/progress/5670.json",
-   "since": 1797801322,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/5670.json",
-   "progress_at": 1797801322,
-   "progress_stage": "reading-spec-precedent",
-   "progress_done": 1,
-   "progress_total": 10
-  },
   {
    "category": "ready_unclaimed",
    "row_id": 5854,
@@ -38,56 +23,18 @@
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "xrepo_error_repos": [
-   "muse-ops",
-   "muse-trpg",
-   "muse-btc",
-   "muse-exp",
-   "muse-math",
-   "muse-pings",
-   "sw-2.5.1"
-  ],
-  "xrepo_errors": {
-   "muse-ops": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1302s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "muse-trpg": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1302s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "muse-btc": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1303s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "muse-exp": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1303s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "muse-math": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1303s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "muse-pings": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1303s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "sw-2.5.1": "LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1303s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试"
-  },
   "unknown_segments": [
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 31.3,
-  "gh_unknown_detail": {
-   "ops#685": "issues/685 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1303s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#717": "issues/717 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1304s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#745": "issues/745 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1304s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#759": "issues/759 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1304s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#770": "issues/770 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1304s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#771": "issues/771 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1304s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#772": "issues/772 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1304s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#783": "issues/783 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1304s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#784": "issues/784 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1305s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#785": "issues/785 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1305s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#786": "issues/786 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1305s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#787": "issues/787 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1305s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#788": "issues/788 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1305s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "ops#791": "issues/791 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1305s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "pings#329": "issues/329 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1306s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "pings#332": "issues/332 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1306s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试",
-   "pings#333": "issues/333 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 1306s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试"
-  },
-  "gh_unknown_refs": 17
+  "elapsed_sec": 27.7
  },
  "error": null,
  "rest": {
-  "delta": 27,
-  "used_before": 893,
-  "used_after": 920,
-  "remaining_after": 4080,
+  "delta": 16,
+  "used_before": 971,
+  "used_after": 987,
+  "remaining_after": 4013,
   "reset": 1797804874
  },
  "whole_skip": {
@@ -105,8 +52,8 @@
    },
    "bai13": {
     "count_24h": 2,
-    "detected_24h": 5,
-    "verified_24h": 3,
+    "detected_24h": 4,
+    "verified_24h": 2,
     "last_epoch": 1797801753,
     "last_gap_min": 46.6,
     "last_multiple": 3,
