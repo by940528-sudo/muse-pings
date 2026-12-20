@@ -1,12 +1,29 @@
 {
  "schema": 1,
- "generated_at": 1797791823,
- "generated_jst": "2026-12-21 03:37",
- "wake": false,
- "reasons": [],
- "hash": "98046abeb92b94b4",
- "count": 0,
- "findings": [],
+ "generated_at": 1797792325,
+ "generated_jst": "2026-12-21 03:45",
+ "wake": true,
+ "reasons": [
+  "卡住 1 项（progress_stalled×1）"
+ ],
+ "hash": "62df65c83f141ff0",
+ "count": 1,
+ "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 5599,
+   "owner": "bai14",
+   "ref": "ops#722",
+   "waiting_on": "#5599（owner bai14）进度停滞：最后进度 1797790484（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5599.json",
+   "since": 1797790484,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5599.json",
+   "progress_at": 1797790484,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
@@ -15,14 +32,14 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.7
  },
  "error": null,
  "rest": {
-  "delta": 1,
-  "used_before": 442,
-  "used_after": 443,
-  "remaining_after": 4557,
+  "delta": 0,
+  "used_before": 506,
+  "used_after": 506,
+  "remaining_after": 4494,
   "reset": 1797794064
  },
  "whole_skip": {
