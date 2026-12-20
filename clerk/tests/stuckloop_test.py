@@ -213,5 +213,47 @@ class Drill674Test(unittest.TestCase):
               "堆积行全销账，无重复行")
 
 
+class EscapeDecideDedupeTest(unittest.TestCase):
+    # 5357 裁定 ops#692 板行 5362：同 ref 同 parties 已有
+    # 未结 decide 行时 confirm 不新建并行双裁行
+    def test_confirm_points_at_existing_decide(self):
+        target = mkrow(id=5341, owner="bai2", state="doing",
+                       ref="ops#692", meta=teamlib.fmt_meta({
+                           "escape_proposal_mode": "decide",
+                           "escape_proposal_by": "bai11",
+                           "escape_proposal_at": str(T),
+                           "escape_proposal_reason":
+                               "https://example.com/x"}))
+        existing = mkrow(id=5357, owner="pool", kind="decide",
+                         ref="ops#692", meta=teamlib.fmt_meta({
+                             "parties": "bai2,bai11"}))
+        rows = [target, existing]
+        h = EscapeHarness(rows)
+        rc, _ = h.escape("bai14", 5341, confirm=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(rows), 2)
+        meta = teamlib.parse_meta(target["meta"])
+        self.assertEqual(meta["escape_decide_row"], "5357")
+        self.assertNotIn("escape_proposal_mode", meta)
+
+    def test_confirm_new_decide_when_parties_differ(self):
+        target = mkrow(id=5341, owner="bai2", state="doing",
+                       ref="ops#692", meta=teamlib.fmt_meta({
+                           "escape_proposal_mode": "decide",
+                           "escape_proposal_by": "bai11",
+                           "escape_proposal_at": str(T),
+                           "escape_proposal_reason":
+                               "https://example.com/x"}))
+        other = mkrow(id=5357, owner="pool", kind="decide",
+                      ref="ops#692", meta=teamlib.fmt_meta({
+                          "parties": "bai2,bai3"}))
+        rows = [target, other]
+        h = EscapeHarness(rows)
+        rc, _ = h.escape("bai14", 5341, confirm=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[-1]["kind"], "decide")
+
+
 if __name__ == "__main__":
     unittest.main()

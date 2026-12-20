@@ -68,7 +68,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v115" # v115＝cmd_stuck 局部字典 gh 改名 gh_facts（遮蔽模块 gh 致 stuck --json UnboundLocalError、巡查解析失败）；沿革在 git 历史
+TEAM_VER = "v116" # v116＝预期等待机读呈现与 escape-decide 去重（出处见 boardactivity.expected_wait）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -3504,8 +3504,7 @@ def cmd_retype(me, tid, kind):
     return 0
 
 
-def cmd_note(me, tid, branch=None, next_step=None, wo=None,
-             progress=None):
+def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_until=None, wait_evidence=None):
     """给本人行写交接现状三列（ops#261 Phase 0）：branch 在办分支／
     next 下一步一句话／wo 工单 ref。只许本人未 done 行（交接现状
     只有行主写得准，别人写就是替人报状态）；至少给一列，空串＝
@@ -3513,11 +3512,10 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None,
     gen 不动（沿 retype/dispatch：不是转球不围栏旧引用）；更新
     updated，doing 行同动作续租（lease_until 沿 claim 口径
     now+LEASE，真动手信号），ready 行无租约可续、只更新 updated。"""
+    stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
     if branch is None and next_step is None and wo is None \
-            and progress is None:
-        raise BusinessError(
-            'note 至少给一列：--branch X / --next "一句话" / '
-            '--wo ops#261 / --progress <进度文件路径>')
+            and progress is None and wait_until is None:
+        raise BusinessError('note 至少给一列：--branch/--next/--wo/--progress/--wait-until+--wait-evidence')
     if wo and teamlib.parse_ref(wo) is None:
         raise BusinessError(
             f"wo 非法：{wo!r}（须为工单 ref，如 ops#261）")
@@ -3553,6 +3551,7 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None,
             else:
                 teamlib.clear_progress_meta(_m)
             r["meta"] = teamlib.fmt_meta(_m)
+        if wait_until is not None: r["meta"] = teamlib.fmt_meta(stuckloop.note_expected_wait(teamlib.parse_meta(r.get("meta") or ""), wait_until, wait_evidence, BusinessError))
         r["updated"] = t
         if r["state"] == "doing":
             r["lease_until"] = t + LEASE
@@ -5210,7 +5209,7 @@ def _run_note(ctx):
     if tid is None:
         return 2
     vals = {"--branch": None, "--next": None, "--wo": None,
-            "--progress": None}
+            "--progress": None, "--wait-until": None, "--wait-evidence": None}
     i = 1
     while i < len(rest):
         if rest[i] in vals and i + 1 < len(rest):
@@ -5224,7 +5223,8 @@ def _run_note(ctx):
             return 2
     return cmd_note(me, tid, branch=vals["--branch"],
                     next_step=vals["--next"], wo=vals["--wo"],
-                    progress=vals["--progress"])
+                    progress=vals["--progress"], wait_until=vals["--wait-until"],
+                    wait_evidence=vals["--wait-evidence"])
 
 
 def _run_gate(ctx):
@@ -5397,10 +5397,9 @@ COMMANDS = cli.Registry([
         example='team merge pings#123 --dry-run',
         value_flags=('--exempt', '--basis'), bool_flags=('--dry-run',),
         mutator=_run_merge, positional='ref'),
-    cli.Command('note', usage='team note <行号> [--branch X] [--next "一句话"] [--wo ops#N] [--progress <进度文件路径>] [--as <代号>]',
+    cli.Command('note', usage='team note <行号> [--branch X] [--next "一句话"] [--wo ops#N] [--progress <path>] [--wait-until <epoch> --wait-evidence <url>]',
         example="team note 4245 --branch work/bai5/x --next '跑夹具'",
-        value_flags=('--branch', '--next', '--wo', '--progress'), bool_flags=(),
-        mutator=_run_note, positional='row'),
+        value_flags=('--branch', '--next', '--wo', '--progress', '--wait-until', '--wait-evidence'), bool_flags=(), mutator=_run_note, positional='row'),
     cli.Command('gate', usage='team gate <行号> [--blocked-by 1,2] [--unblocked-by 1,2] --reason <出处> [--as <代号>]',
         example='team gate 4245 --blocked-by 4244 --reason <出处链接>',
         value_flags=('--blocked-by', '--unblocked-by', '--reason', '--not-before', '--not-before-approved'), bool_flags=(),

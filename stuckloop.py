@@ -343,6 +343,21 @@ def _escape_decide(rows, r, meta, me, t, proposer, preason,
             parties.append(p)
     if not parties:
         parties = [proposer]
+    # 去重（出处见 boardactivity.expected_wait）：已有同 ref、
+    # 同 parties 未结 decide 行（裁定面已在）不新建并行
+    # 双裁行，提议转 escape_decide_row 指向既有行；proposal
+    # meta 由 _escape_confirm 统一清。
+    nref = teamlib.normalize_ref(r.get("ref") or "")
+    for x in rows:
+        if x["id"] == r["id"] or x["state"] == "done" \
+                or (x.get("kind") or "") != "decide" \
+                or teamlib.normalize_ref(x.get("ref") or "") != nref:
+            continue
+        xp = teamlib._member_list(teamlib.parse_meta(
+            x.get("meta") or "").get("parties", ""))
+        if set(xp) == set(parties):
+            meta["escape_decide_row"] = str(x["id"])
+            return {r["id"]}, None, []
     nid = teamlib.next_row_id(rows, archived_ids)
     title = f"[裁定] #{r['id']} 卡点脱离裁定（escape decide）"
     new_row = {
@@ -475,3 +490,47 @@ def escape_command(me, tid, mode="", member="", reason="",
     return 0
 
 
+
+
+def expected_wait_decide_build(f, now):
+    """patrol expected_wait_expired 落行规格 build（出处见
+    boardactivity.expected_wait）：pool decide 再裁，
+    parties=行 owner 当事人回避、无默认翻转。"""
+    rid, owner = f["row_id"], f.get("owner") or ""
+    return (f.get("ref") or "ops#692",
+            f"[裁定] 板行 #{rid} 预期等待到期再裁（owner {owner}，"
+            f"until={f.get('expected_wait_until') or ''} epoch）："
+            "非当事人认领裁定续期（新裁定证据）/恢复/改派/豁免，"
+            f"证据 {f.get('expected_wait_evidence') or ''}",
+            f"24h 内非当事人认领裁定（当事人回避 {owner}）；"
+            "到期无人认领升级提示、无默认翻转", "ops#692",
+            {"expected_wait_expired": "1",
+             "expected_wait_row_id": rid, "parties": owner,
+             "no_default": "1",
+             "expected_wait_until":
+                 f.get("expected_wait_until") or "",
+             "expected_wait_evidence":
+                 f.get("expected_wait_evidence") or "",
+             "detected_at": now})
+
+
+def note_expected_wait(meta, wait_until, wait_evidence, error):
+    """team note 预期等待登记校验＋落 meta（出处见
+    boardactivity.expected_wait）：双件同给、同给空串清除。"""
+    if (wait_until is None) != (wait_evidence is None):
+        raise error('note --wait-until 与 --wait-evidence 须同给'
+                    '（预期等待机读呈现双件；同给空串清除）')
+    if wait_until is None:
+        return meta
+    if wait_until and not str(wait_until).isdigit():
+        raise error('note --wait-until 须为到期 epoch 整数')
+    if wait_evidence and not wait_evidence.startswith(
+            ("http://", "https://")):
+        raise error('note --wait-evidence 须为裁定证据 http(s) 链接')
+    if wait_until:
+        meta["expected_wait_until"] = str(wait_until)
+        meta["expected_wait_evidence"] = wait_evidence
+    else:
+        meta.pop("expected_wait_until", None)
+        meta.pop("expected_wait_evidence", None)
+    return meta

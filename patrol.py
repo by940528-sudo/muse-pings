@@ -82,7 +82,7 @@ SRC = "patrol-stuck"
 # 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
 ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows",
                   "stale_unblocked", "held_only_issue",
-                  "progress_stalled")
+                  "progress_stalled", "expected_wait_expired")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 "
     "inbox/patrol.md（git show origin/world:inbox/patrol.md）"
@@ -633,8 +633,8 @@ def _finding_row_specs():
             "build": progress_stalled_build,
             # 行级板侧判据：同 stale_unblocked，只 payload
             # error 轮不收尾。
-            "close_reason": "progress_resumed",
-            "close_ok": lambda payload: not payload.get("error")},
+            "close_reason": "progress_resumed", "close_ok": lambda payload: not payload.get("error")},
+        "expected_wait_expired": {"prefix": teamlib.EXPECTED_WAIT_SRC_PREFIX, "key": lambda f: str(f["row_id"]) if f.get("row_id") is not None else None, "build": stuckloop.expected_wait_decide_build, "kind": "decide", "due_sec": 24 * 3600, "close_reason": "expected_wait_resolved", "close_ok": lambda payload: not payload.get("error")},
     }
 
 
@@ -712,13 +712,15 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
         blob = json.dumps(canon, ensure_ascii=False, sort_keys=True)
         if len(blob) <= 1200:
             meta["fp_inputs"] = blob
-        nxt += "；" + stuckloop.CHECKER_NORM
+        if spec.get("kind", "check") == "check":
+            nxt += "；" + stuckloop.CHECKER_NORM
         row = {"id": teamlib.next_row_id(rows, arch),
                "owner": "pool", "state": "ready",
                "blocked_by": [], "lease_until": 0, "gen": 1,
                "ref": ref, "title": title,
-               "updated": now, "kind": "check",
-               "src": prefix + key, "due": 0, "holder": "",
+               "updated": now, "kind": spec.get("kind", "check"),
+               "src": prefix + key, "holder": "",
+               "due": now + spec["due_sec"] if spec.get("due_sec") else 0,
                "meta": teamlib.fmt_meta(meta),
                "branch": "", "next": nxt, "wo": wo}
         teamlib.with_origin_meta(row)  # ops#591 落行带入
@@ -961,8 +963,8 @@ def main(argv=None):
                         "patrol_closed_issue"),
                        ("stale_unblocked", "patrol_stale_row"),
                        ("held_only_issue", "patrol_held_only"),
-                       ("progress_stalled",
-                        "patrol_progress_stalled")):
+                       ("progress_stalled", "patrol_progress_stalled"),
+                       ("expected_wait_expired", "patrol_expected_wait")):
         acts = row_actions[cat]
         print("%s added=%s exists=%s closed=%s refs=%s" % (
             label,
