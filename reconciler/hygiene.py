@@ -193,8 +193,11 @@ def _stamp_stale(stamps, who, t):
 def _pick_new_owner(rows, stamps, exclude, t):
     """存活戳新鲜者中选最闲的；并列看戳更新鲜、再按代号序。
     全员过期返回 None（原 team.pick_new_owner，ops#655 迁入）。"""
+    # bai0 永不入改派候选（ops#704 板行 5511）：bai0 名下 ready
+    # 行豁免回收，改派落 bai0 即成无回收路径的死行（5455 实证）；
+    # 与下方 owner=bai0 豁免同口径，候选面与豁免面成对。
     cands = [c for c in (stamps or {})
-             if c not in (exclude, "pool")
+             if c not in (exclude, "pool", "bai0")
              and _stamp_epoch(stamps, c) is not None
              and not _stamp_stale(stamps, c, t)]
     if not cands:
@@ -237,8 +240,22 @@ def _reap_ready_doing(ctx):
     for r in rows:
         if teamlib.is_held(r):
             continue
+        # 个人机绑定行存量恢复（ops#704 板行 5511）：带
+        # personal_owner 标记的 ready 行若 owner 已被误改派给
+        # 他人（含 bai0 死行面），机械回原绑定人 gen+1，不看
+        # T1/戳——标记即机读事实，恢复不依赖标题。doing 行不
+        #  yank（在办者可能正收口，租约过期走下方回绑定人路）。
+        _po = teamlib.personal_owner(r)
+        if _po and r["state"] == "ready" and r["owner"] != _po:
+            emit("personal-restore", r,
+                 f"行 #{r['id']} 个人机绑定行 owner {r['owner']} "
+                 f"≠ personal_owner {_po} → 回绑定人 "
+                 f"（gen {r['gen']}→{r['gen'] + 1}）",
+                 owner=_po, gen=r["gen"] + 1, holder="")
+            continue
         if (r["state"] == "ready" and not r["blocked_by"]
                 and r["owner"] not in ("pool", "bai0")
+                and not _po
                 and not teamlib.is_check_row(r)):
             if (t - r["updated"]) > T1:
                 if _stamp_epoch(stamps, r["owner"]) is None:
@@ -280,12 +297,15 @@ def _reap_ready_doing(ctx):
                 meta.update({"returned_from": r["owner"],
                              "returned_at": str(t),
                              "stale_lease": "returned"})
+                # 个人绑定行租约回收回绑定人、不进 pool（进池
+                # 会被他人认领，claim 门另有硬拦兜底）。
+                _back = _po or "pool"
                 emit("stale-lease-return", r,
                      f"行 #{r['id']} stale-lease（租约过期且分支"
-                     f"无新推送）→ 送回 pool（原 owner "
+                     f"无新推送）→ 送回 {_back}（原 owner "
                      f"{r['owner']}，gen {r['gen']}→{r['gen'] + 1}，"
                      "meta returned_from 留痕）",
-                     owner="pool", state="ready", lease_until=0,
+                     owner=_back, state="ready", lease_until=0,
                      holder="", gen=r["gen"] + 1,
                      meta=teamlib.fmt_meta(meta))
             else:
@@ -391,6 +411,7 @@ def _reap_sla(ctx):
     for r in rows:
         if (r["state"] != "ready" or r["blocked_by"]
                 or r["owner"] in ("pool", "bai0")
+                or teamlib.is_personal_row(r)
                 or teamlib.is_held(r)):
             continue
         if teamlib.is_check_row(r):
@@ -440,7 +461,9 @@ def reconcile_reap(rows, now, stamps=None, branch_pushed=None,
     0) 未终结 superseded_by 行终结兜底；blocked_by 全解清空
        并落 unblocked_at（自由文本门控永不自动解除）。
     1) ready 超 T1 未动且 owner 戳过期 -> 改派新鲜最闲者
-       gen+1；同 ref 自派链推进中只 nudge 不改派（ops#203
+       gen+1（候选永不含 bai0，ops#704 板行 5511）；个人机
+       绑定行（meta personal_owner）不改派、误改派 ready 行
+       机械回绑定人；同 ref 自派链推进中只 nudge 不改派（ops#203
        ②；①二次读戳护栏的事故形态是成员快照旧于 stamps
        分支，Actions 面 stamps 与板面同轮取数、stamps 经
        fetch 现读，不再另设二次读）。owner=bai0 ready 点名

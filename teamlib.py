@@ -958,6 +958,22 @@ def is_held(row):
     return bool(hold_reason(row))
 
 
+def personal_owner(row):
+    """个人机绑定行判据单点（ops#704 板行 5511）：meta
+    personal_owner=baiN 非空且形状合法即个人绑定行，值即只能由
+    本人本机办的人。只认机读 meta，不靠标题文字匹配（标题写
+    「个人收口」但无标记不算，存量行经 team correct-meta
+    personal_owner 补登标记后才进本判据）。坏值返回 ''（不猜人，
+    按普通行处理，避免坏标记把行锁死给不存在的人）。"""
+    v = parse_meta((row or {}).get("meta") or "").get(
+        "personal_owner", "").strip()
+    return v if re.fullmatch(MEMBER_SHAPE, v) else ""
+
+
+def is_personal_row(row):
+    return bool(personal_owner(row))
+
+
 def hold_at(row):
     """行 meta hold_at（/hold 登记时刻 epoch，clerk reconcile_hold 落）；
     缺失/坏值返回 0。hold 本身无到期字段，静默豁免时长以此起算
