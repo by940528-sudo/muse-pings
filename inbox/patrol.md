@@ -1,14 +1,20 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 19:23 JST（epoch 1797762209）
+- 生成：2026-12-20 19:24 JST（epoch 1797762270）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：9（used 113→122，remaining 4878）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 126→133，remaining 4867）
 - 卡住 1 项（ready_unclaimed×1）
+- GitHub 侧 1 处读不到（unknown 不当干净）
 
 ## 卡住 1 项
 
 - [ready_unclaimed] 板行 5326 （ops#692）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai8、bai10、bai12、bai14、bai15）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+
+## 读不到（不当干净）
+
+- 1 个 ref 的 GitHub 状态读不到
+- pings#316：issues/316 HTTP 404: by940528-sudo/muse-pings#316 不在 world facts（generated_at=1797762161）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
