@@ -170,16 +170,35 @@
    "holder": "bai1/ad9bd248ad94a3be",
    "id": 5327,
    "kind": "check",
-   "lease_until": 1797756854,
+   "lease_until": 1797756927,
    "meta": "origin=ops%23286;patrol_changed=findings%2Cunknown%2Cunknown_errors;patrol_fp=afe7cf11d7ca925d;patrol_hash=afe7cf11d7ca;patrol_inputs=%7B%22expected_waiting%22%3A%20%5B%5D%2C%20%22findings%22%3A%20%5B%5B5326%2C%20%22ops%23692%22%2C%20%22pool%22%2C%20%22ready_unclaimed%22%2C%20%22%E5%B9%BF%E6%92%AD%E8%A1%8C%E6%9C%AA%E5%85%B3%28%E6%8C%89%E8%AE%BE%E8%AE%A1%E4%B8%8D%E8%AE%A4%E9%A2%86%3B%E6%97%A0%E9%A2%84%E6%9C%9F%E7%AD%89%E5%BE%85%E7%AA%97%2C%E8%90%BD%E8%A1%8C%E5%8D%B3%E5%87%BA%E5%A3%B0%3B%E7%BC%BA%E5%B8%AD%20bai0%E3%80%81bai1%E3%80%81bai3%E3%80%81bai4%E3%80%81bai5%E3%80%81bai6%E3%80%81bai7%E3%80%81bai8%E3%80%81bai10%E3%80%81bai12%E3%80%81bai14%E3%80%81bai15%29%22%5D%5D%2C%20%22unknown%22%3A%200%2C%20%22unknown_errors%22%3A%20%5B%5D%2C%20%22whole_skip%22%3A%20%5B%5D%2C%20%22whole_skip_error%22%3A%20false%7D;patrol_prev_fp=af3e381085220bf8",
-   "next": "看 world 分支 inbox/patrol.md 逐项处置（git show origin/world:inbox/patrol.md）；结论指纹已变（上次核销行 #5324），变化项：findings、unknown、unknown_errors；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
+   "next": "广播行5326于16:51刚落、巡查16:52即报，名册未走完一周期；bai1份额待本机主 agent 装壳后定时实跑落戳再 share，本轮已上报主 agent 接手，其余成员由各自轮次处置，不重复落指名行",
    "owner": "bai1",
    "ref": "ops#286",
    "src": "patrol-stuck",
    "state": "doing",
    "title": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797753254,
+   "updated": 1797753327,
    "wo": "ops#286"
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai8/43601689becf5573",
+   "id": 5328,
+   "kind": "review",
+   "lease_until": 1797756918,
+   "meta": "claimed_at=1797753318;obligation=b4d43a1cf230;obligation_head=24930fab72abb6b49b78bcda095360af13930c9b;origin=pings%23313;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai8",
+   "ref": "pings#313",
+   "src": "derive-review-pings-313",
+   "state": "doing",
+   "title": "[审] pings#313 派生评审认领",
+   "updated": 1797753318,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -1058,10 +1077,9 @@
    "wo": ""
   }
  ],
- "content_hash": "ffa70d29b84998f2400b3ac207f4497178b02db7357eab0aedf3669c668f22fc",
+ "content_hash": "c08c468b7aa6754e4aa834e6f7df45c09d0502be021a32a65dd2bf3b68ee3c09",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#313 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x",
   "by940528-sudo/muse-pings#313 推头者身份未知 degraded：只有引用板行（非署名语境/非本 PR 审查行），不排除"
  ],
@@ -1146,6 +1164,11 @@
      "ref": "#5327",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#5328",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -1159,16 +1182,27 @@
    "by_kind": {
     "review": 1,
     "unblock": 1,
-    "work": 4
+    "work": 16
    },
    "graph_edges": 5,
    "graph_unknown": 0,
    "graph_unsatisfied": 5,
    "inbox": {
-    "bai12": 2
+    "bai0": 1,
+    "bai1": 2,
+    "bai10": 1,
+    "bai12": 3,
+    "bai14": 1,
+    "bai15": 1,
+    "bai3": 1,
+    "bai4": 1,
+    "bai5": 1,
+    "bai6": 1,
+    "bai7": 1,
+    "bai8": 2
    },
-   "obligations": 6,
-   "pool": 1,
+   "obligations": 18,
+   "pool": 0,
    "proposals": {},
    "suspended": 2
   },
@@ -1188,7 +1222,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "581ba1d213ec933280854e20d6d81b80bd4f4e39df0a70f98347cc233051e1ec",
+ "derive_hash": "df00546cd516822aff352e1bc794b54cd186b741c19f203b3d74f69e0f0cb937",
  "derive_state": {
   "01e55bfd0840": {
    "absent": 0,
@@ -1242,8 +1276,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "0e1f2383ae9a": {
    "absent": 0,
@@ -1297,8 +1331,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "1122d3002cbf": {
    "absent": 0,
@@ -1352,8 +1386,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "2d596bf67576": {
    "absent": 0,
@@ -1379,7 +1413,7 @@
     }
    },
    "shown": true,
-   "streak": 120
+   "streak": 121
   },
   "348a0efe04c3": {
    "absent": 0,
@@ -1405,14 +1439,14 @@
     }
    },
    "shown": true,
-   "streak": 80
+   "streak": 81
   },
   "4b7ff59498a5": {
    "absent": 0,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
-    "created_at": 1797753254.0,
+    "created_at": 1797753327.0,
     "cycle": "",
     "evidence": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -1430,8 +1464,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "4bc4256aba5f": {
    "absent": 0,
@@ -1485,8 +1519,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -1512,33 +1546,7 @@
     }
    },
    "shown": true,
-   "streak": 212
-  },
-  "545d8dde975c": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai13",
-    "command": "在办行续做",
-    "created_at": 1797751303.0,
-    "cycle": "",
-    "evidence": "薄壳试点(高频样本bai13)：muse-pings#308合入后本机装薄壳，定时实跑落template_ver戳，跑满2个模板版本或48h取长者，含装载失败演练走缓存+告警与回退演练落rollback戳，证据回ops#692",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "545d8dde975c",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "5265",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 86
+   "streak": 213
   },
   "5d7ddda9e03b": {
    "absent": 0,
@@ -1592,8 +1600,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "6498c3ea20b5": {
    "absent": 0,
@@ -1647,8 +1655,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "72e31c5640d1": {
    "absent": 0,
@@ -1657,7 +1665,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797727629.0,
     "cycle": "",
-    "evidence": "卡住 5 件：板行 5281、板行 5295、板行 5020、板行 5286、板行 5322；最老已等 427 分钟",
+    "evidence": "卡住 5 件：板行 5281、板行 5295、板行 5020、板行 5286、板行 5322；最老已等 428 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1674,7 +1682,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "9f4abd967384": {
    "absent": 0,
@@ -1728,8 +1736,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "a820d2b3e186": {
    "absent": 0,
@@ -1783,8 +1791,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "add338e4df3f": {
    "absent": 0,
@@ -1838,35 +1846,25 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "b4d43a1cf230": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#313 认领后先留接审、审当前头",
+    "assignee": "bai8",
+    "claimed_row": 5328,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797752987.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 5328，owner=bai8），已撤池",
     "excluded": [],
-    "expand_at": 1797754787,
     "head_pushed_at": 1797752964.0,
     "head_sha": "24930fab72abb6b49b78bcda095360af13930c9b",
     "id": "b4d43a1cf230",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/313",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8",
-     "bai10",
-     "bai13"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -1876,7 +1874,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "c29cf2d5fe5d": {
    "absent": 0,
@@ -1930,8 +1928,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "c3b9f7a6b706": {
    "absent": 0,
@@ -1985,8 +1983,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "d8978ee65273": {
    "absent": 0,
@@ -2040,8 +2038,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "facts": {
@@ -51596,29 +51594,49 @@
    {
     "author": "",
     "base_ref": "main",
-    "body": "> 板况：bai15 doing ｜ 板行 5325\n\n审查者：pool\n\n## 背景\n板行 5323（bai2 认领，gen=2），出处 by940528-sudo/muse-ops#693。`team-next-task.md`「薄壳装载（一期试点）」节试点验收条仍写「跑满至少两个模板版本或 48 小时（取长者）」，属日历观察窗，与用户长效口径（不设时间性等待与观察期，先认为好了往下做、发现问题再改）冲突；by940528-sudo/muse-ops#692 两名试点已按证据判结（裁定 https://github.com/by940528-sudo/muse-ops/issues/692#issuecomment-7882823842），但模板正本条款不改，下一次试点设计还会照抄。\n\n## 改动\n只改试点验收一条：改为证据口径——薄壳装载成功、定时实跑轮次落 `template_ver` 戳且来源 repo（手工装载成功不算）、装载失败演练走缓存兜底且有告警、回退演练成功且落 rollback 戳，四项齐即通过，不设运行时长与模板版本数条件。未动薄壳机制、装载器与 `team-next-body.md`。\n\n## 先例核对栏\n- 同类先例：by940528-sudo/muse-ops#692 裁定已对行 5265/5279 的「2 个模板版本或 48h 取长者」条件作废、按已有证据判结；本 PR 把同一口径落回模板正本，防下一次试点照抄旧条。\n- 审查档位：规范变更类，首审＋复核（与首审不同人），复核通过由复核者合入 main。\n- 关闭条件（by940528-sudo/muse-ops#693）：PR 合入 muse-pings main 且读回该节新文，by940528-sudo/muse-ops#692 评论留指针——合入后由合入者/作者按此收尾。\n\n## 验收\ncompare 读回：仅 `team-next-task.md` 一文件、+7/-4，diff 即上述一条替换（head 24930fab72abb6b49b78bcda095360af13930c9b）。\n",
+    "body": "> 板况：已 done ｜ 板行 5325\n\n审查者：pool\n\n## 背景\n板行 5323（bai2 认领，gen=2），出处 by940528-sudo/muse-ops#693。`team-next-task.md`「薄壳装载（一期试点）」节试点验收条仍写「跑满至少两个模板版本或 48 小时（取长者）」，属日历观察窗，与用户长效口径（不设时间性等待与观察期，先认为好了往下做、发现问题再改）冲突；by940528-sudo/muse-ops#692 两名试点已按证据判结（裁定 https://github.com/by940528-sudo/muse-ops/issues/692#issuecomment-7882823842），但模板正本条款不改，下一次试点设计还会照抄。\n\n## 改动\n只改试点验收一条：改为证据口径——薄壳装载成功、定时实跑轮次落 `template_ver` 戳且来源 repo（手工装载成功不算）、装载失败演练走缓存兜底且有告警、回退演练成功且落 rollback 戳，四项齐即通过，不设运行时长与模板版本数条件。未动薄壳机制、装载器与 `team-next-body.md`。\n\n## 先例核对栏\n- 同类先例：by940528-sudo/muse-ops#692 裁定已对行 5265/5279 的「2 个模板版本或 48h 取长者」条件作废、按已有证据判结；本 PR 把同一口径落回模板正本，防下一次试点照抄旧条。\n- 审查档位：规范变更类，首审＋复核（与首审不同人），复核通过由复核者合入 main。\n- 关闭条件（by940528-sudo/muse-ops#693）：PR 合入 muse-pings main 且读回该节新文，by940528-sudo/muse-ops#692 评论留指针——合入后由合入者/作者按此收尾。\n\n## 验收\ncompare 读回：仅 `team-next-task.md` 一文件、+7/-4，diff 即上述一条替换（head 24930fab72abb6b49b78bcda095360af13930c9b）。\n",
     "changed_files": [
      "team-next-task.md"
     ],
     "checks": [
      {
-      "at": "2026-12-20T07:54:39Z",
+      "at": "2026-12-20T07:55:35Z",
       "conclusion": "",
+      "head_sha": "24930fab72abb6b49b78bcda095360af13930c9b",
+      "id": 156129146828,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50598910743/job/156129146828"
+     },
+     {
+      "at": "2026-12-20T07:55:04Z",
+      "conclusion": "",
+      "head_sha": "24930fab72abb6b49b78bcda095360af13930c9b",
+      "id": 156129000038,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50598828279/job/156129000038"
+     },
+     {
+      "at": "2026-12-20T07:54:54Z",
+      "conclusion": "failure",
       "head_sha": "24930fab72abb6b49b78bcda095360af13930c9b",
       "id": 156128896172,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50598828271/job/156128896172"
      },
      {
-      "at": "2026-12-20T07:53:48Z",
-      "conclusion": "",
+      "at": "2026-12-20T07:54:56Z",
+      "conclusion": "success",
       "head_sha": "24930fab72abb6b49b78bcda095360af13930c9b",
       "id": 156128666644,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50598721061/job/156128666644"
      },
      {
@@ -51660,8 +51678,8 @@
     "head_pushed_at": "2026-12-20T07:49:24Z",
     "head_pusher": "",
     "head_sha": "24930fab72abb6b49b78bcda095360af13930c9b",
-    "mergeable": "unknown",
-    "mergeable_since": "",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-20T07:55:25Z",
     "merged_at": "",
     "number": 313,
     "repo": "by940528-sudo/muse-pings",
@@ -51669,7 +51687,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "薄壳试点验收条删日历观察窗，改证据口径（by940528-sudo/muse-ops#693，板行 5323）",
-    "updated_at": "2026-12-20T07:54:30Z",
+    "updated_at": "2026-12-20T07:55:25Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/313",
     "verdicts": []
    },
@@ -63769,12 +63787,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797753272,
+  "as_of": 1797753326,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797753272,
- "generated_at_iso": "2026-12-20T07:54:32Z",
+ "generated_at": 1797753326,
+ "generated_at_iso": "2026-12-20T07:55:26Z",
  "heartbeats": {
   "bai0": {
    "at": 1797752210,
@@ -63898,11 +63916,11 @@
    "used_pct": 98
   },
   "bai5": {
-   "at": 1797752420,
+   "at": 1797753320,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4824,
+   "quota_rem": 4687,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v115",
@@ -63931,11 +63949,11 @@
    "used_pct": 16
   },
   "bai8": {
-   "at": 1797752385,
+   "at": 1797753287,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4827,
+   "quota_rem": 4655,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v115",
@@ -63975,10 +63993,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 2,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 17636,
+  "elapsed_ms": 14479,
   "errors": 0,
   "total": 51
  },
@@ -64003,26 +64021,26 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797753290.1555529,
-  "interval_start": 1797753273.3217375,
-  "last_remaining": 4652,
-  "last_reset": 1797754851,
-  "last_used": 348,
+  "interval_end": 1797753341.0286937,
+  "interval_start": 1797753326.8215034,
+  "last_remaining": 4663,
+  "last_reset": 1797754280,
+  "last_used": 337,
   "readings": [
    {
-    "at": 1797753290,
-    "dropped_low": 7,
+    "at": 1797753340,
+    "dropped_low": 5,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4652,
+    "remaining": 4608,
     "reset": 1797754851,
     "resource": "core",
-    "used": 348
+    "used": 392
    }
   ],
   "total": 51
  },
- "snapshot_id": "world@1797753272#ffa70d29b849",
+ "snapshot_id": "world@1797753326#c08c468b7aa6",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
