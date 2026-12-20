@@ -1292,6 +1292,36 @@ class HeldOnlyIssueTest(StaleEntityTest):
         self.assertNotIn("expected_wait_expired",
                          [f["category"] for f in res["findings"]])
 
+    def test_expected_wait_no_hold_no_stale_no_stale_unblocked(self):
+        # ops#715 板行 5542：双件齐全未 hold、未到期 ready 行，
+        # stale_entity 与 stale_unblocked 均不报；到期只报
+        # expected_wait_expired，不叠 stale 双报。
+        meta = teamlib.fmt_meta({
+            "expected_wait_until": NOW + 7 * 86400,
+            "expected_wait_evidence":
+                "https://github.com/by940528-sudo/muse-ops/"
+                "issues/715"})
+        rows = [mkrow(1, state="done", ref="ops#715"),
+                mkrow(2, state="ready", ref="ops#715",
+                      updated=NOW - 9 * 3600, meta=meta)]
+        res = self._res(rows, issues=[self._issue(715, 9)])
+        cats = [f["category"] for f in res["findings"]]
+        self.assertEqual(self._held(res), [])
+        self.assertEqual(self._stale(res), [])
+        self.assertNotIn("stale_unblocked", cats)
+        self.assertNotIn("expected_wait_expired", cats)
+        meta = teamlib.fmt_meta({
+            "expected_wait_until": NOW - 60,
+            "expected_wait_evidence":
+                "https://github.com/by940528-sudo/muse-ops/"
+                "issues/715"})
+        rows[1] = mkrow(2, state="ready", ref="ops#715",
+                        updated=NOW - 9 * 3600, meta=meta)
+        res = self._res(rows, issues=[self._issue(715, 9)])
+        cats = [f["category"] for f in res["findings"]]
+        self.assertEqual(self._stale(res), [])
+        self.assertIn("expected_wait_expired", cats)
+
     def test_expected_wait_missing_piece_still_held_only(self):
         # 双件缺一（只有 until / 只有 evidence）不抑制，
         # 无证据 hold 照常检出（ops#571 检出面不放宽）

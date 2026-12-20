@@ -50,6 +50,9 @@ def lease_verdict(row, now, branch_pushed_at=None,
     if teamlib.is_held(row):
         out["reason"] = "/hold 暂停，不判 stale"
         return out
+    if boardactivity.expected_wait_active(row, now):
+        out["reason"] = "预期等待未到期（双件登记），不判 stale"
+        return out
     resume = boardactivity.gate_resume_at(row, by_id, archived_ids,
                                     now=now)
     if resume is None:

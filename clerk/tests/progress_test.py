@@ -397,13 +397,52 @@ class ExpectedWaitTest(unittest.TestCase):
             f["category"] for f in teamgraph.board_findings(
                 idx, [self._row(NOW + 3600)], {"bai5": NOW}, NOW)])
 
-    def test_presentation_requires_hold_and_evidence(self):
-        self.assertIsNone(boardactivity.expected_wait(
-            self._row(NOW + 3600, hold="")))
+    def test_presentation_requires_double_piece_not_hold(self):
+        # ops#715 板行 5542：双件齐全未 hold 同样成立（note
+        # 登记不写 hold，存量行 5443 形态）；缺一/坏值不成立。
+        self.assertEqual(boardactivity.expected_wait(
+            self._row(NOW + 3600, hold="")),
+            (NOW + 3600, "https://example.com/ruling"))
         self.assertIsNone(boardactivity.expected_wait(
             self._row(NOW + 3600, evidence="无链接")))
         self.assertIsNone(boardactivity.expected_wait(
             self._row("soon")))
+
+    def test_no_hold_active_suppresses_progress_owner(self):
+        # 未 hold＋双件未到期：progress_stalled/owner_silent/
+        # dispatch_stale/lease_expired 全抑制（5443 实证形态：
+        # 派单 8h、进度停滞、租约过期、owner 戳过期）。
+        row = dispatched_row(progress_at=NOW - 2 * 3600,
+                             dispatched_ago=2 * 3600,
+                             lease_until=NOW - 3600)
+        meta = teamlib.parse_meta(row["meta"])
+        meta["expected_wait_until"] = str(NOW + 86400)
+        meta["expected_wait_evidence"] = \
+            "https://example.com/ruling"
+        row["meta"] = teamlib.fmt_meta(meta)
+        # 对照：无双件同形态必报 progress_stalled
+        bare = dispatched_row(progress_at=NOW - 2 * 3600,
+                              dispatched_ago=2 * 3600,
+                              lease_until=NOW - 3600)
+        self.assertIsNotNone(teamlib.progress_stall(bare, NOW))
+        self.assertIsNone(teamlib.progress_stall(row, NOW))
+        idx = teamgraph.build_index([row], set())
+        cats = [f["category"] for f in teamgraph.board_findings(
+            idx, [row], {}, NOW)]
+        for cat in ("progress_stalled", "owner_silent",
+                    "dispatch_stale", "lease_expired",
+                    "expected_wait_expired"):
+            self.assertNotIn(cat, cats)
+
+    def test_no_hold_expired_decide_and_detection_resumes(self):
+        # 到期：expected_wait_expired 照报（patrol 落 pool
+        # decide），行级检出恢复常态（owner_silent 照报）。
+        row = self._row(NOW - 60, hold="")
+        idx = teamgraph.build_index([row], set())
+        cats = [f["category"] for f in teamgraph.board_findings(
+            idx, [row], {}, NOW)]
+        self.assertIn("expected_wait_expired", cats)
+        self.assertIn("owner_silent", cats)
 
 
 if __name__ == "__main__":

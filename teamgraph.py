@@ -292,7 +292,7 @@ def _stale_unblocked(r, now, by_id, arch):
     # 出声不双报，held/decide 裁决窗不算静默，meta 残留不豁免。
     if r["state"] != "ready" or not _unblocked(r, by_id, arch):
         return False
-    if teamlib.is_broadcast(r) or teamlib.is_held(r):
+    if teamlib.is_broadcast(r) or teamlib.is_held(r) or boardactivity.expected_wait_active(r, now):  # 预期等待未到期不报（ops#715）
         return False
     # 巡查机制行不自触发（ops#537），不算实质静默行。
     if teamlib.is_patrol_row(r):
@@ -370,7 +370,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     progress_stage=stall["stage"],
                     progress_done=stall["done"],
                     progress_total=stall["total"])
-            if r["owner"] != "pool":
+            if r["owner"] != "pool" and not boardactivity.expected_wait_active(r, now):  # 预期等待未到期不报 owner_silent（ops#715 板行 5542），到期恢复
                 ep = (stamp_epochs or {}).get(r["owner"])
                 if ep is None or now - ep > teamlib.T1_SEC:
                     add("owner_silent", r, r["owner"], ep,
@@ -785,9 +785,9 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         # 无限豁免会把「等未来时间窗」永久掩盖成预期等待——
         # hold_at 超 STALE_ENTITY_SEC（1.5h）或缺失（起算不明）后
         # 不再抑制 stale，单静默超窗照报、落检查行提醒处置。
+        # 双件齐全不算静默，不依赖 hold（ops#715 板行 5542）
+        if boardactivity.expected_wait(r): return True  # 到期 decide 承接，不双报
         if teamlib.is_held(r):
-            # 同类面：预期等待双件齐全不算静默（到期 decide 承接，不双报）；缺一走下方上限口径。
-            if boardactivity.expected_wait(r): return True
             ha = teamlib.hold_at(r)
             return bool(ha) and now - ha <= teamlib.STALE_ENTITY_SEC
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
