@@ -3678,54 +3678,57 @@ def cmd_progress(me, tid, stage=None, done=None, total=None,
 
 def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
                reason="", t=0, archived_ids=()):
-    """gate 纯判据+改行（ops#286 裁定一）：原地补/撤 blocked_by，
-    返回被改行。护栏：reason 必填；只许 pool ready 或
-    本人未 done 行；目标行存在且未 done；禁自指/成环。gen 不动、
-    id/owner/state/ref/title 不变，meta 留痕。任务不许设等待期
-    （ops#526 板行 3707），gate 不再接受时间型等待。"""
+    """gate 纯判据+改行：原地补/撤 blocked_by，返回被改行。护栏：
+    reason 必填；只许 pool ready 或本人未 done 行；补门控目标须在
+    活板且未 done（悬空/已归档/已 done 均拒）；撤门控目标须确实
+    挂在本行 blocked_by 上，不在活板（已终结归档/悬空残留）放行
+    清理，不在 blocked_by 中明确拒绝；禁自指/成环。gen/id/owner/
+    state/ref/title 不变，meta 留痕；不接受时间型等待。"""
     if not (reason or "").strip():
         raise BusinessError("gate 须 --reason <单据链接/出处>，无出处不落")
     if not add_blocked and not remove_blocked:
-        raise BusinessError(
-            "gate 至少给一项：--blocked-by / --unblocked-by")
+        raise BusinessError("gate 至少给一项：--blocked-by / --unblocked-by")
     by_id = {r["id"]: r for r in rows}
     r = by_id.get(tid)
     if r is None:
         raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
     if r["state"] == "done":
         raise BusinessError(f"#{tid} 已 done，不补门控（历史数据原样保留）")
-    if not ((r["owner"] == "pool" and r["state"] == "ready")
-            or r["owner"] == me):
-        raise BusinessError(
-            f"#{tid} owner={r['owner']} state={r['state']}：gate 只许 "
-            "pool ready 行或本人行")
-    for b in list(add_blocked) + list(remove_blocked):
+    if not ((r["owner"] == "pool" and r["state"] == "ready") or r["owner"] == me):
+        raise BusinessError(f"#{tid} owner={r['owner']} state={r['state']}：gate 只许 pool ready 行或本人行")
+    def _norm(b):  # 数字字符串门控归一 int 比对，自由文本原样保留
+        s = b.strip().lstrip("#") if isinstance(b, str) else ""
+        return int(s) if s.isdigit() else b
+    cur_ids = {_norm(b) for b in (r.get("blocked_by") or ())}
+    for b in add_blocked:
         if b == tid:
             raise BusinessError(f"#{tid} 门控禁自指")
         tgt = by_id.get(b)
         if tgt is None:
-            raise BusinessError(f"门控目标行 #{b} 不存在，不落悬空门控")
-        if b in add_blocked and tgt["state"] == "done":
+            raise BusinessError(
+                f"门控目标行 #{b} 已终结归档，不补已满足门控"
+                if b in set(archived_ids or ())
+                else f"门控目标行 #{b} 不存在，不落悬空门控")
+        if tgt["state"] == "done":
             raise BusinessError(f"门控目标行 #{b} 已 done，不补已满足门控")
+    for b in remove_blocked:  # 挂在 blocked_by 上即放行，含不在活板的残留清理
+        if b == tid:
+            raise BusinessError(f"#{tid} 门控禁自指")
+        if b not in cur_ids:
+            cur = ",".join(str(x) for x in (r.get("blocked_by") or ()))
+            raise BusinessError(f"#{b} 不在 #{tid} 的 blocked_by 中，无可撤门控（当前 blocked_by={cur or '-'}；核行号）")
     blocked = list(r.get("blocked_by") or ())
     for b in add_blocked:
-        if b not in blocked:
-            blocked.append(b)
-    blocked = [b for b in blocked if b not in set(remove_blocked)]
-    # 标题门控一致性终态校验（by940528-sudo/muse-ops#379 方案 C
-    # 板行 3834）：gate 不只校验本次增删，校验改后终态——撤门控
-    # 致标题声明落空同样硬拒并明示缺行，判据单点
-    # teamlib.title_gate_errors 与 add 同调。校验在改行前完成，
-    # 拒绝时 rows 不动。
-    _tg_errs = teamlib.title_gate_errors(
-        rows, r["title"], blocked, kind=r.get("kind") or "",
-        meta=r.get("meta") or "", archived_ids=archived_ids)
+        if b not in cur_ids:
+            blocked.append(b); cur_ids.add(b)
+    blocked = [b for b in blocked if _norm(b) not in set(remove_blocked)]
+    # 标题门控一致性终态校验：校验改后终态，拒绝时 rows 不动，
+    # 判据单点 teamlib.title_gate_errors 与 add 同调。
+    _tg_errs = teamlib.title_gate_errors(rows, r["title"], blocked,
+        kind=r.get("kind") or "", meta=r.get("meta") or "", archived_ids=archived_ids)
     if _tg_errs:
-        raise BusinessError(
-            f"gate refused: #{tid} " + "；".join(_tg_errs)
-            + "，门控未改")
-    # 成环校验：从任一新门控出发沿 blocked_by 能走回 tid 即成环
-    stack, seen = list(add_blocked), set()
+        raise BusinessError(f"gate refused: #{tid} " + "；".join(_tg_errs) + "，门控未改")
+    stack, seen = list(add_blocked), set()  # 成环校验：沿 blocked_by 走回 tid 即成环
     while stack:
         cur = stack.pop()
         if cur == tid:
@@ -3733,18 +3736,14 @@ def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
         if cur in seen:
             continue
         seen.add(cur)
-        stack.extend(b for b in (by_id.get(cur) or {}).get("blocked_by") or ()
-                     if isinstance(b, int))
+        stack.extend(b for b in (by_id.get(cur) or {}).get("blocked_by") or () if isinstance(b, int))
     was_blocked = bool(r.get("blocked_by"))
     r["blocked_by"] = blocked
     meta = teamlib.parse_meta(r.get("meta") or "")
-    # 存量等待期残留随 gate 一并清除（ops#526 板行 3707，不留死字段）
-    meta.pop("not_before", None); meta.pop("not_before_approved", None)
+    meta.pop("not_before", None); meta.pop("not_before_approved", None)  # 存量等待期残留一并清除
     boardactivity.gate_unblocked(meta, was_blocked, blocked, t)
-    meta["gated_by"], meta["gated_at"] = me, str(t)
-    meta["gate_reason"] = reason.strip()
-    r["meta"] = teamlib.fmt_meta(meta)
-    r["updated"] = t
+    meta["gated_by"], meta["gated_at"], meta["gate_reason"] = me, str(t), reason.strip()
+    r["meta"], r["updated"] = teamlib.fmt_meta(meta), t
     return r
 
 
