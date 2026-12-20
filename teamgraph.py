@@ -661,7 +661,14 @@ def _held_only_findings(snap, now, xrepo):
     （dependency_terminal，含归档 done），剩余活行至少一行且
     全部 is_held，且最老 hold_at 距今超 STALE_ENTITY_SEC（1.5h，
     与无阻塞静默异常线同值；hold_at 缺失按起算不明计超窗，
-    不让坏数据换无限豁免）。常驻/总单/档案形态豁免（同文员
+    不让坏数据换无限豁免）。例外（by940528-sudo/muse-ops#709，
+    实证板行 5452）：剩余活行全部带裁定背书预期等待双件
+    （boardactivity.expected_wait）时不报本类——未到期是
+    5357 裁定背书的预期等待、到期未终结由
+    expected_wait_expired 落 pool decide 再裁，两面都不再
+    叠 held 检查行（不双报）；任一行双件缺一/坏值照常报
+    （by940528-sudo/muse-ops#571 无证据 hold 检出面不放宽）。
+    常驻/总单/档案形态豁免（同文员
     直关口径，is_standing_title）。xrepo 缺省/某仓 error 该仓
     不判（读不到不当 open 证据，disclosures 已报）。
 
@@ -704,6 +711,9 @@ def _held_only_findings(snap, now, xrepo):
                 continue
             if not all(teamlib.is_held(r) for r in live):
                 continue
+            if all(boardactivity.expected_wait(r) for r in live):
+                continue  # ops#709：双件齐全，未到期预期等待/
+                # 已到期 expected_wait_expired decide 承接
             hold_ats = [teamlib.hold_at(r) for r in live]
             oldest = min(hold_ats) if all(hold_ats) else 0
             if oldest and now - oldest <= teamlib.STALE_ENTITY_SEC:
@@ -786,6 +796,12 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         # hold_at 超 STALE_ENTITY_SEC（1.5h）或缺失（起算不明）后
         # 不再抑制 stale，单静默超窗照报、落检查行提醒处置。
         if teamlib.is_held(r):
+            # ops#709 同类面：裁定背书预期等待双件齐全的行，
+            # 未到期不算静默、已到期由 expected_wait_expired
+            # 落 pool decide，均不叠 stale_entity 检查行；
+            # 双件缺一仍走下方 hold 豁免上限口径。
+            if boardactivity.expected_wait(r):
+                return True
             ha = teamlib.hold_at(r)
             return bool(ha) and now - ha <= teamlib.STALE_ENTITY_SEC
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:

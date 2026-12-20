@@ -2153,7 +2153,8 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"broadcast": "1"} if broadcast else {}),
                    **({"roster": ",".join(roster_snap)} if roster_snap else {}),
                    **({"excluded": ",".join(excluded)} if excluded else {}),
-                   **({"hold": hold, "hold_by": me} if hold else {}),
+                   **({"hold": hold, "hold_by": me,
+                        "hold_at": str(t)} if hold else {}),  # hold_at=创建时刻，与 team command hold 同口径（ops#709：缺失会被 held_only 按起算不明计超窗、新建即触发检查）
                    **({"batch": batch} if batch else {}),
                    "created_at": str(t),  # 落行时刻（ops#667 证据锚判据）
                    **({"ref_anchor": "evidence"} if evidence_anchor else {}),

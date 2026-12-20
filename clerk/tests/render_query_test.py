@@ -1269,6 +1269,64 @@ class HeldOnlyIssueTest(StaleEntityTest):
             rows, issues=[self._issue(60, 1,
                                       title="【档案】长期记录")])), [])
 
+    def _ew_meta(self, until, evidence=True, with_until=True):
+        meta = {"hold": "预期等待", "hold_by": "bai1",
+                "hold_at": NOW - 4 * 3600}
+        if with_until:
+            meta["expected_wait_until"] = until
+        if evidence:
+            meta["expected_wait_evidence"] = (
+                "https://github.com/by940528-sudo/muse-ops/"
+                "issues/692#issuecomment-7884472382")
+        return teamlib.fmt_meta(meta)
+
+    def test_expected_wait_active_no_held_only_no_stale(self):
+        # ops#709（板行 5452 实证）：双件齐全未到期，hold 已
+        # 超窗、单已静默超窗也不派生 held_only/stale 检查行
+        rows = [mkrow(1, state="done", ref="ops#709"),
+                mkrow(2, state="ready", ref="ops#709",
+                      meta=self._ew_meta(NOW + 7 * 86400))]
+        res = self._res(rows, issues=[self._issue(709, 9)])
+        self.assertEqual(self._held(res), [])
+        self.assertEqual(self._stale(res), [])
+        self.assertNotIn("expected_wait_expired",
+                         [f["category"] for f in res["findings"]])
+
+    def test_expected_wait_missing_piece_still_held_only(self):
+        # 双件缺一（只有 until / 只有 evidence）不抑制，
+        # 无证据 hold 照常检出（ops#571 检出面不放宽）
+        for meta in (self._ew_meta(NOW + 7 * 86400,
+                                   evidence=False),
+                     self._ew_meta(NOW + 7 * 86400,
+                                   with_until=False)):
+            rows = [mkrow(1, state="done", ref="ops#709"),
+                    mkrow(2, state="ready", ref="ops#709",
+                          meta=meta)]
+            res = self._res(rows, issues=[self._issue(709, 1)])
+            self.assertEqual(
+                [f["ref"] for f in self._held(res)], ["ops#709"])
+        # 混合：一条双件未到期 + 一条无双件 hold，照常报
+        rows = [mkrow(1, state="done", ref="ops#709"),
+                mkrow(2, state="ready", ref="ops#709",
+                      meta=self._ew_meta(NOW + 7 * 86400)),
+                mkrow(3, state="ready", ref="ops#709",
+                      meta=self._hold_meta(4))]
+        res = self._res(rows, issues=[self._issue(709, 1)])
+        self.assertEqual([f["ref"] for f in self._held(res)],
+                         ["ops#709"])
+
+    def test_expected_wait_expired_decide_not_held_only(self):
+        # 双件齐全已到期：只报 expected_wait_expired（patrol
+        # 落 pool decide 再裁），不叠 held_only/stale 双报
+        rows = [mkrow(1, state="done", ref="ops#709"),
+                mkrow(2, state="ready", ref="ops#709",
+                      meta=self._ew_meta(NOW - 60))]
+        res = self._res(rows, issues=[self._issue(709, 9)])
+        self.assertEqual(self._held(res), [])
+        self.assertEqual(self._stale(res), [])
+        self.assertIn("expected_wait_expired",
+                      [f["category"] for f in res["findings"]])
+
     def test_missing_hold_at_and_cooldown(self):
         rows = [mkrow(1, state="done", ref="ops#61"),
                 mkrow(2, state="doing", ref="ops#61",

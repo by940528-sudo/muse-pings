@@ -3184,6 +3184,11 @@ class CliGuard3848Test(unittest.TestCase):
             meta = teamlib.parse_meta(rows[0]["meta"])
             self.assertEqual(meta.get("hold"), "夜间窗未到，bai1 恢复")
             self.assertEqual(meta.get("hold_by"), "bai2")
+            # ops#709：add --hold 同写 hold_at=创建时刻（与
+            # team command hold 同口径），新建 hold 行不因
+            # hold_at 缺失被 held_only 立即触发检查
+            self.assertEqual(meta.get("hold_at"), str(T))
+            self.assertEqual(meta.get("created_at"), str(T))
             self.assertTrue(teamlib.is_held(rows[0]))
             self.assertIn("hold 暂停", team.fmt_row(rows[0]))
             with self.assertRaises(team.BusinessError):
