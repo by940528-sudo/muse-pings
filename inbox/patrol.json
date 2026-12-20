@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797772350,
- "generated_jst": "2026-12-20 22:12",
+ "generated_at": 1797772831,
+ "generated_jst": "2026-12-20 22:20",
  "wake": true,
  "reasons": [
-  "卡住 4 项（owner_silent×1、progress_stalled×3）"
+  "卡住 6 项（owner_silent×1、progress_stalled×3、stale_entity×1、stale_unblocked×1）"
  ],
- "hash": "dd9bc06e68fadd69",
- "count": 4,
+ "hash": "3d5b528192617dd6",
+ "count": 6,
  "findings": [
   {
    "category": "progress_stalled",
@@ -59,6 +59,35 @@
    "waiting_on": "bai12",
    "since": 1797766361,
    "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 5439,
+   "owner": "bai3",
+   "ref": "ops#698",
+   "waiting_on": "#5439（owner bai3）无未满足前置，静默起算=1797767334（max(updated=1797767334, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797767334,
+   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 5442,
+   "row_ids": [
+    5412,
+    5442
+   ],
+   "owner": "pool",
+   "ref": "ops#702",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797764975,
+   "board_activity_at": 1797767363,
+   "entity_title": "[bai8] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖并登记 5326 份额（板行 5371）",
+   "waiting_on": "ops#702（单）非阻塞静默超 1.5 小时（起算=1797767363，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[bai8] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖并」，静默可行动行 #5442",
+   "since": 1797767363,
+   "stale_row_ids": [
+    5442
+   ],
+   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
@@ -67,15 +96,15 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 22.2
+  "elapsed_sec": 22.1
  },
  "error": null,
  "rest": {
-  "delta": null,
-  "unknown": "跨 rate_limit reset 窗口",
-  "used_before": 607,
-  "used_after": 0,
-  "remaining_after": 5000
+  "delta": 5,
+  "used_before": 44,
+  "used_after": 49,
+  "remaining_after": 4951,
+  "reset": 1797775980
  },
  "whole_skip": {
   "members": {},
