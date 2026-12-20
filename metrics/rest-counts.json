@@ -2,6 +2,7 @@
  "buckets": {
   "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
+  "clerk-pat|GET commits/{sha}@muse-ops": 2,
   "clerk-pat|GET commits/{sha}@muse-pings": 2,
   "clerk-pat|GET contents/{path}@muse-btc": 1,
   "clerk-pat|GET contents/{path}@muse-exp": 1,
@@ -9,6 +10,7 @@
   "clerk-pat|GET contents/{path}@muse-ops": 2,
   "clerk-pat|GET contents/{path}@muse-pings": 1,
   "clerk-pat|GET contents/{path}@muse-trpg": 1,
+  "clerk-pat|GET issues/{n}/comments@muse-ops": 2,
   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
   "clerk-pat|GET issues@muse-btc": 1,
   "clerk-pat|GET issues@muse-exp": 1,
@@ -16,58 +18,60 @@
   "clerk-pat|GET issues@muse-ops": 1,
   "clerk-pat|GET issues@muse-pings": 1,
   "clerk-pat|GET issues@muse-trpg": 1,
+  "clerk-pat|GET pulls/{n}/files@muse-ops": 2,
   "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
+  "clerk-pat|GET pulls/{n}@muse-ops": 2,
   "clerk-pat|GET pulls/{n}@muse-pings": 2
  },
- "generated_at": 1797755109,
- "interval_end": 1797755128.8755505,
- "interval_start": 1797755110.229992,
- "last_remaining": 4870,
+ "generated_at": 1797755378,
+ "interval_end": 1797755397.1281013,
+ "interval_start": 1797755379.5217452,
+ "last_remaining": 4814,
  "last_reset": 1797757887,
- "last_used": 130,
+ "last_used": 186,
  "readings": [
   {
-   "at": 1797755128,
-   "dropped_low": 12,
+   "at": 1797755396,
+   "dropped_low": 15,
    "limit": 5000,
    "pool": "clerk-pat",
-   "remaining": 4942,
+   "remaining": 4870,
    "reset": 1797758525,
    "resource": "core",
    "source": "worldbuild",
-   "used": 58
+   "used": 130
   }
  ],
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 2,
-   "commits": 2,
+   "comments": 4,
+   "commits": 4,
    "contents": 7,
    "issues": 6,
-   "pulls": 33
+   "pulls": 37
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-ops": 12,
    "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2
   },
   "by_status": {
-   "200": 46,
+   "200": 54,
    "403": 1,
    "404": 5
   },
   "changed": {
-   "issues": 0,
-   "prs": 2
+   "issues": 1,
+   "prs": 4
   },
-  "elapsed_ms": 19091,
+  "elapsed_ms": 18044,
   "errors": 0,
-  "total": 52
+  "total": 60
  },
  "source": "worldbuild",
- "total": 52
+ "total": 60
 }
