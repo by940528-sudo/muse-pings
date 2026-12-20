@@ -28,7 +28,10 @@ shim 引用的每个名字（request/repo_read/main），不在 shim 里
 看全）：issue/pr/comments/comment/push 各一条命令，stdout 纯
 JSON（comment 纯链接），HTTP 状态只出 stderr，失败非零退出
 stdout 为空；comment 首行 [baiN] 署名必填、提及形态默认拒
- （防误派生）；push 整树批量单一路径（ops#672）：文本内联
+ （防误派生）；目标仓带 REPO_LANG 语言规矩（schema.repo_lang
+单点）时 comment 文本与 push 提交信息过语言门（ops#713）：
+达可判长度且判为非规矩语言发送前本地拒绝、零 REST，短文本
+不可判不拒，不判文件内容；push 整树批量单一路径（ops#672）：文本内联
 一棵树、只有二进制/大文件逐 blob 且单次限量，复用 gh.batch
 batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
 双亲；逐 blob 计数在结果与 stderr 显式标注。整仓读 repo-read、逐文件绊线不变。
@@ -113,6 +116,7 @@ import gh  # noqa: E402  GitHub 读单点
 from gh import transport  # noqa: E402
 import connector_tripwire  # noqa: E402 逐文件读写绊线（板行 4869 拆出）
 import flags  # noqa: E402 开关统一登记入口（ops#645）
+import schema  # noqa: E402 REPO_LANG/语言判据单点（ops#711/#713）
 from connector_tripwire import (  # noqa: E402,F401 re-export 兼容旧引用
     _clean_path, _file_read_repo, _file_read_state_path,
     _file_write_repo, _threshold, _tripwire_check)
@@ -334,6 +338,21 @@ def _must(step, result, ok=(200, 201)):
     return data
 
 
+def _lang_gate(repo, text, what):
+    """语言门（ops#713）：目标仓在 REPO_LANG 中时，对将落在
+    该仓内的文本（评论/提交信息）跑 schema.text_lang_verdict
+    单点判据（与巡查检出共用）；达可判长度且判为非规矩语言
+    发送前本地拒绝、零 REST，报错给改法。无语言规矩的仓、
+    短文本不可判一律放行，行为零变化。不判文件内容。"""
+    lang = schema.repo_lang(repo)
+    if lang and schema.text_lang_verdict(text, lang) == "non-ja":
+        raise GhCliError(
+            f"{what}判为非{'日语' if lang == 'ja' else lang}："
+            f"目标仓 {repo} 仓内产出须用"
+            f"{'日语' if lang == 'ja' else lang}，本次零 REST 未发送；"
+            "改法：全文改写为该语言后重试（短文本不可判不拒，"
+            "文件内容不在判据范围）")
+
 def cmd_comment(repo, num, text, allow_mentions=False):
     """发评论回链接。署名（首行 [baiN]）缺失响亮报错且零请求；
     正文含成员/池提及形态默认拒绝（防误派生义务），确要派生
@@ -345,6 +364,7 @@ def cmd_comment(repo, num, text, allow_mentions=False):
         raise GhCliError(
             "评论含成员/池提及形态会派生义务，默认拒绝未发送；"
             "确要派生加 --allow-mentions 并同动作落板行")
+    _lang_gate(repo, text, "评论")
     repo = gh.repo._repo_full(repo)
     d = _must("发评论", _api(
         "POST", repo, f"issues/{num}/comments", {"body": text}))
@@ -392,6 +412,7 @@ def cmd_push(repo, branch, message, files, base_branch=None,
     {"file": 本地路径, "mode": …}}。parents 为额外父 sha
     （双亲 merge）。返回 batch 结果加 repo/readback 与计数
     字段 inline_files/blob_uploads（逐文件写计数显式标注）。"""
+    _lang_gate(repo, message, "提交信息")
     repo = gh.repo._repo_full(repo)
     spec, pending_blob = {}, {}
     for path, value in sorted(files.items()):

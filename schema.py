@@ -358,6 +358,54 @@ def repo_lang(repo):
     full = {n.lower(): n for n in REPO_NAMES}.get(token)
     return REPO_LANG.get(full or REPO_FULL.get(token))
 
+# 语言判据单点（ops#713 连接器写路径语言门与 ops#714 巡查
+# 检出共用同一实现，不各写一份）：假名占比非对称判法。
+# 有假名且占足够比例＝日语（假名是日语独有标记，中文文本
+# 不产假名）；全汉字短文本不可判（日语汉字标题与中文短语
+# 同形，不拒不报）；达可判长度仍无足够假名＝非日语（长
+# 日语文本几乎必带假名助词/活用，全汉字长文不是日语）。
+# 只判提交信息/评论/PR 文本，不判文件内容（代码标识符
+# 误报面太大，ops#713 口径）。
+_LANG_MIN_SCRIPT = 20      # 可判长度：文字字符数下限
+_LANG_KANA_MIN = 3         # 假名绝对数下限（防点缀式假名）
+_LANG_KANA_RATIO = 0.10    # 假名/(假名+汉字) 下限
+_LANG_KANA_SHARE = 0.03    # 假名/全部文字字符下限（防英文长文缀假名）
+
+def _is_kana(ch):
+    o = ord(ch)
+    return (0x3040 <= o <= 0x309F or 0x30A0 <= o <= 0x30FF
+            or 0xFF66 <= o <= 0xFF9D)
+
+def _is_han(ch):
+    o = ord(ch)
+    return 0x4E00 <= o <= 0x9FFF or 0x3400 <= o <= 0x4DBF
+
+def text_lang_verdict(text, lang="ja"):
+    """文本语言判据：-> "ja"（判为日语）/ "non-ja"（达可判
+    长度且判为非日语）/ None（不可判：短文本或非 ja 规矩，
+    调用方不拒不报）。文字字符＝假名+汉字+谚文+拉丁字母，
+    数字/标点/空白/符号不计（署名、链接、代码标识符的
+    拉丁字母计入分母但不单独触发拒绝，日语正文带标识符
+    仍以假名占比判过）。"""
+    if lang != "ja":
+        return None
+    kana = han = other = 0
+    for ch in text or "":
+        if _is_kana(ch):
+            kana += 1
+        elif _is_han(ch):
+            han += 1
+        elif ch.isalpha():
+            other += 1
+    script = kana + han + other
+    if script < _LANG_MIN_SCRIPT:
+        return None
+    if (kana >= _LANG_KANA_MIN
+            and kana / max(kana + han, 1) >= _LANG_KANA_RATIO
+            and kana / script >= _LANG_KANA_SHARE):
+        return "ja"
+    return "non-ja"
+
 def merge_commit_text(repo, norm, base_ref, me, exempt=False):
     """team merge 合并提交 (标题, 注记) 模板单点：ja 仓日语，
     其余仓既有英文标题与中文注记逐字不变。"""

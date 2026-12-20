@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """sw-2.5.1 注册接入＋REPO_LANG 语言映射（ops#711）：
 注册项/派生面（world 快照仓清单）、sw#N ref 解析、repo_lang
-单点读取、merge 模板 ja 日语/非 ja 不变。
+单点读取、merge 模板 ja 日语/非 ja 不变；语言判据单点
+text_lang_verdict（ops#713，与巡查检出共用）。
 用法：python3 clerk/tests/repo_lang_test.py [-v]"""
 import os
 import sys
@@ -91,6 +92,47 @@ class MergeTemplateTest(unittest.TestCase):
         self.assertEqual(
             note, "[bai12] team merge 正门合入"
                   "（用户直达豁免，板行 3673）")
+
+
+class TextLangVerdictTest(unittest.TestCase):
+    """ops#713 判据：假名占比非对称——有假名且占比足够＝ja；
+    全汉字短文本不可判（None）；达可判长度无足够假名＝non-ja。"""
+
+    def test_long_chinese_is_non_ja(self):
+        self.assertEqual(schema.text_lang_verdict(
+            "这是一条足够长的中文评论，用来验证语言门会不会在"
+            "发送之前把非日语文本拒绝掉。"), "non-ja")
+
+    def test_long_japanese_is_ja(self):
+        self.assertEqual(schema.text_lang_verdict(
+            "これは十分に長い日本語のコメントです。送信前に"
+            "言語ゲートで判定されます。"), "ja")
+        # 日语正文带代码标识符（拉丁字母）仍判过
+        self.assertEqual(schema.text_lang_verdict(
+            "[bai12] connector_gh.py の言語ゲートを追加し、"
+            "送信前に判定するようにした。"), "ja")
+
+    def test_short_text_undecidable(self):
+        for t in ("修复问题", "言語ゲート", "ok", "", None,
+                  "[bai12] 完了"):
+            self.assertIsNone(schema.text_lang_verdict(t), t)
+
+    def test_long_english_and_kana_sprinkle_non_ja(self):
+        self.assertEqual(schema.text_lang_verdict(
+            "This is a long English comment that should be "
+            "rejected for this repository."), "non-ja")
+        # 中文长文点缀少量假名绕不过（占比/绝对数门槛）
+        self.assertEqual(schema.text_lang_verdict(
+            "这是一条中文评论，混入一点假名ですね用来测试点缀式"
+            "假名不能绕过语言门判定。"), "non-ja")
+
+    def test_non_ja_lang_undecidable(self):
+        self.assertIsNone(schema.text_lang_verdict(
+            "这是一条足够长的中文评论，用来验证非日语规矩时"
+            "判据不表态。", lang="zh"))
+        self.assertIsNone(schema.text_lang_verdict(
+            "这是一条足够长的中文评论，用来验证无规矩时判据"
+            "不表态。", lang=None))
 
 
 if __name__ == "__main__":

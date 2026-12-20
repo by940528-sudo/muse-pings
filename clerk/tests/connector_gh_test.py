@@ -1006,6 +1006,83 @@ class OneLineTest(unittest.TestCase):
         self.assertEqual((d["inline_files"], d["blob_uploads"]), (1, 1))
         self.assertIn("逐 blob 上传 1 个", err)
 
+    # ops#713 语言门：sw 仓（REPO_LANG=ja）中文长评论/长
+    # 提交信息本地拒绝零 REST；日语通过；短文本不拒；
+    # 其他仓行为零变化。
+    _ZH_LONG = ("[bai12] 这是一条足够长的中文评论，用来验证"
+                "语言门会不会在发送之前拒绝非日语文本。")
+    _JA_LONG = ("[bai12] これは十分に長い日本語のコメントです。"
+                "送信前に言語ゲートで判定されます。")
+
+    def _comment_file(self, text):
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".md", delete=False) as f:
+            f.write(text)
+            return f.name
+
+    def test_lang_gate_comment_sw_rejects_chinese_zero_request(self):
+        code, out, err = self.run_cli(
+            ["comment", "sw", "1", "--file",
+             self._comment_file(self._ZH_LONG)])
+        self.assertEqual((code, out, self.calls), (1, "", []))
+        self.assertIn("日语", err)
+        self.assertIn("零 REST", err)
+
+    def test_lang_gate_comment_sw_japanese_and_short_pass(self):
+        self.routes[("POST", "/repos/by940528-sudo/sw-2.5.1"
+                             "/issues/1/comments")] = (
+            201, {"html_url": "https://example/sw1"})
+        for text in (self._JA_LONG, "[bai12] 修复问题"):
+            code, out, err = self.run_cli(
+                ["comment", "sw-2.5.1", "1", "--file",
+                 self._comment_file(text)])
+            self.assertEqual((code, out), (0, "https://example/sw1\n"),
+                             err)
+
+    def test_lang_gate_comment_other_repo_chinese_unchanged(self):
+        self.routes[("POST", "/repos/by940528-sudo/muse-ops"
+                             "/issues/713/comments")] = (
+            201, {"html_url": "https://example/ops1"})
+        code, out, err = self.run_cli(
+            ["comment", "muse-ops", "713", "--file",
+             self._comment_file(self._ZH_LONG)])
+        self.assertEqual((code, out), (0, "https://example/ops1\n"), err)
+
+    def test_lang_gate_push_sw_rejects_chinese_message_zero(self):
+        with tempfile.TemporaryDirectory() as d:
+            local = os.path.join(d, "a.md")
+            with open(local, "w", encoding="utf-8") as f:
+                f.write("hi\n")
+            code, out, err = self.run_cli(
+                ["push", "sw-2.5.1", "bai12/x", "--message",
+                 "这是一条足够长的中文提交信息，用来验证语言门"
+                 "在发送之前拒绝非日语文本",
+                 "--file", f"a.md={local}"])
+        self.assertEqual((code, out, self.calls), (1, "", []))
+        self.assertIn("提交信息", err)
+
+    def test_lang_gate_push_sw_japanese_message_passes(self):
+        R = "/repos/by940528-sudo/sw-2.5.1"
+        self.routes[("GET", R + "/git/ref/heads/bai12/x")] = (
+            200, {"object": {"sha": "c1"}})
+        self.routes[("GET", R + "/git/commits/c1")] = (
+            200, {"tree": {"sha": "tree0"}})
+        self.routes[("GET", R + "/git/trees/tree0?recursive=1")] = (
+            200, {"tree": [], "truncated": False})
+        self.routes[("POST", R + "/git/trees")] = (201, {"sha": "tree1"})
+        self.routes[("POST", R + "/git/commits")] = (201, {"sha": "c1"})
+        self.routes[("PATCH", R + "/git/refs/heads/bai12/x")] = (200, {})
+        with tempfile.TemporaryDirectory() as d:
+            local = os.path.join(d, "a.md")
+            with open(local, "w", encoding="utf-8") as f:
+                f.write("これはファイル内容です。言語門は判定しません。\n")
+            code, out, err = self.run_cli(
+                ["push", "sw-2.5.1", "bai12/x", "--message",
+                 "[bai12] 言語ゲートのテスト用ファイルを追加する",
+                 "--file", f"a.md={local}"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["readback"], "c1")
+
     def test_failure_nonzero_stdout_empty(self):
         self.routes[("GET", "/repos/by940528-sudo/muse-ops/issues/1")] = (
             404, {"message": "Not Found"})
