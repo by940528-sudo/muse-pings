@@ -125,19 +125,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai2/aa7ce8338237d8d7",
    "id": 5279,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1797727571;idem=feeef8876ef80d6d;origin=ops%23692",
-   "next": "",
+   "lease_until": 1797732088,
+   "meta": "created_at=1797727571;idem=feeef8876ef80d6d;origin=ops%23692;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5279.json;progress_at=1797728488;progress_done=1;progress_stage=awaiting-main-agent-install-shell;progress_total=4",
+   "next": "本机主 agent 将薄壳备件装入 team-next-bai2 正文（只改正文、不动15m间隔）并 cron.view 读回；其后定时轮落 template_ver 戳、两演练、跑满2版本或48h取长者",
    "owner": "bai2",
    "ref": "ops#692",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "薄壳试点（低频替代样本 bai2，5277 裁定换样本）：本机装薄壳、定时实跑 template_ver 落戳、跑满 2 个模板版本或 48h 取长者、装载失败与回退两演练，证据回 ops#692；装载期限 2026-12-21 09:45 JST，到期未装成或装载被本机安全检查拦停证据成立时落 pool decide 行裁低频面豁免（不再换第三样本）",
-   "updated": 1797727571,
+   "updated": 1797728488,
    "wo": ""
   },
   {
@@ -234,7 +234,7 @@
    "src": "derive-review-pings-309",
    "state": "doing",
    "title": "[审] pings#309 派生评审认领",
-   "updated": 1797728442,
+   "updated": 1797728501,
    "wo": ""
   }
  ],
@@ -677,7 +677,7 @@
    "wo": ""
   }
  ],
- "content_hash": "7d504033b4ed357cdca7dfcc0dc5310f8dfdb25df11bf11c4bf68ec1bdfe34b8",
+ "content_hash": "2a55ee45791abf49a2bafd854be515c9fc90ac320e092f2092a46cbb375a213c",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#309 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -759,7 +759,7 @@
     },
     {
      "ref": "#5279",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -832,7 +832,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "11ae696db2402aa9aa76c45488ebdf3648f5559853324c4ad2a0e662d31e467c",
+ "derive_hash": "de34cb771f5cee1595435cf11f73f1c8444f649f1b08382dc5546ea2f5853458",
  "derive_state": {
   "0546ec470ee2": {
    "absent": 0,
@@ -858,7 +858,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "11999c808de9": {
    "absent": 0,
@@ -867,7 +867,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797727601.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 14 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 15 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -884,7 +884,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "1b84bc35b8df": {
    "absent": 0,
@@ -913,7 +913,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "2d596bf67576": {
    "absent": 0,
@@ -939,7 +939,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "348a0efe04c3": {
    "absent": 0,
@@ -965,7 +965,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -991,7 +991,7 @@
     }
    },
    "shown": true,
-   "streak": 136
+   "streak": 137
   },
   "545d8dde975c": {
    "absent": 0,
@@ -1017,7 +1017,33 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
+  },
+  "ca20392591c1": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai2",
+    "command": "在办行续做",
+    "created_at": 1797728488.0,
+    "cycle": "",
+    "evidence": "薄壳试点（低频替代样本 bai2，5277 裁定换样本）：本机装薄壳、定时实跑 template_ver 落戳、跑满 2 个模板版本或 48h 取长者、装载失败与回退两演练，证据回 ops#692；装载期限 2026-12-21 09:45 JST，到期未装成或装载被本机安全检查拦停证据成立时落 pool decide 行裁低频面豁免（不再换第三样本）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "ca20392591c1",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5279",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "d954a4f5cddf": {
    "absent": 0,
@@ -1043,7 +1069,7 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
   },
   "ef27cc23588d": {
    "absent": 0,
@@ -1052,7 +1078,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797727601.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 14 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 15 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1069,7 +1095,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   }
  },
  "facts": {
@@ -50388,7 +50414,7 @@
    {
     "author": "bai14",
     "base_ref": "main",
-    "body": "> 板况：bai14 doing、bai7 doing ｜ 板行 5282、5284\n\nAgent: bai14\n审查者：pool\n代次：板行 5278 gen=2（owner=bai14）\n关联：by940528-sudo/muse-ops#692\n\n板行 5278（gen=2）/ by940528-sudo/muse-ops#692\n\n## 背景\npatrol stale_entity 检查行标题称「单据与实质板面活动最后时刻超阈值」，但实际判据是逐可行动行 max(单据最后更新, 解锁/实质板面活动) 取最早段（boardactivity.stale_baseline）；board_activity_at 是各行活动最大值、仅披露。实证 by940528-sudo/muse-ops#692 板行 5276 核查回帖（评论 7877677954）：检出时 board_activity_at 为检出前 30 分钟，标题字面与判据矛盾，finding 的 since/waiting_on 落行时被丢弃，检查者须自行反推静默行。\n\n## 做了什么\n- boardactivity：抽 stale_segments 返回逐可行动行 (行号, 起算时刻) 与活动最大值，stale_baseline 改为其包装，判据不变。\n- teamgraph stale_entity finding：增 stale_row_ids（段静默超阈值的可行动行号；刚活动/刚解锁行不入列），waiting_on 改列静默可行动行而非全部活行；QUERY_SCHEMA_VER 28→29（字段只增，render.py 注明）。\n- patrol stale_entity_build：标题改述最早段口径，带起算 epoch（since）、静默可行动行号，并明示 board_activity_at 为各行活动最大值、仅披露不作判据；meta 增 since、stale_row_ids（逗号分隔），与既有 board_activity_at/entity_updated_at/detected_at 并列机读。\n- 无静默可行动行（无行单/全终结）时标题列「无」、meta stale_row_ids 为空，不编造行号。\n\n## 先例核对\n小件工具披露修复（判据不变、单仓 7 文件），按分档免查 muse-exp；本地 exp 缓存检索 stale_entity/标题披露无命中。\n\n## 证据（本地检查）\n- python3 clerk/tests/patrol_test.py：Ran 26 tests OK（新增断言：标题最早段/since/静默行/board_activity_at 披露口径、不含「最后时刻超」、meta since/stale_row_ids/board_activity_at）\n- python3 clerk/tests/render_query_test.py：Ran 72 tests OK（新增断言：同单新建行不入 stale_row_ids、since/board_activity_at/waiting_on 静默行）\n- criteria_single_test 15 OK、tool_d_idem_test 16 OK、teamgraph_test 33 OK、mech_gates_test 19 OK\n- python3 gates/mech_gates.py --root .：绿（patrol/teamgraph 体量灰名单净行数不增）\n\n## 审查者\npool\n\n## 未决点\n无。存量已落检查行标题不回改，新检出起按新口径披露；finding 无 stale_row_ids 的旧 payload 落行时静默行列「无」、since 照带。\n",
+    "body": "> 板况：bai7 doing ｜ 板行 5284\n\nAgent: bai14\n审查者：pool\n代次：板行 5278 gen=2（owner=bai14）\n关联：by940528-sudo/muse-ops#692\n\n板行 5278（gen=2）/ by940528-sudo/muse-ops#692\n\n## 背景\npatrol stale_entity 检查行标题称「单据与实质板面活动最后时刻超阈值」，但实际判据是逐可行动行 max(单据最后更新, 解锁/实质板面活动) 取最早段（boardactivity.stale_baseline）；board_activity_at 是各行活动最大值、仅披露。实证 by940528-sudo/muse-ops#692 板行 5276 核查回帖（评论 7877677954）：检出时 board_activity_at 为检出前 30 分钟，标题字面与判据矛盾，finding 的 since/waiting_on 落行时被丢弃，检查者须自行反推静默行。\n\n## 做了什么\n- boardactivity：抽 stale_segments 返回逐可行动行 (行号, 起算时刻) 与活动最大值，stale_baseline 改为其包装，判据不变。\n- teamgraph stale_entity finding：增 stale_row_ids（段静默超阈值的可行动行号；刚活动/刚解锁行不入列），waiting_on 改列静默可行动行而非全部活行；QUERY_SCHEMA_VER 28→29（字段只增，render.py 注明）。\n- patrol stale_entity_build：标题改述最早段口径，带起算 epoch（since）、静默可行动行号，并明示 board_activity_at 为各行活动最大值、仅披露不作判据；meta 增 since、stale_row_ids（逗号分隔），与既有 board_activity_at/entity_updated_at/detected_at 并列机读。\n- 无静默可行动行（无行单/全终结）时标题列「无」、meta stale_row_ids 为空，不编造行号。\n\n## 先例核对\n小件工具披露修复（判据不变、单仓 7 文件），按分档免查 muse-exp；本地 exp 缓存检索 stale_entity/标题披露无命中。\n\n## 证据（本地检查）\n- python3 clerk/tests/patrol_test.py：Ran 26 tests OK（新增断言：标题最早段/since/静默行/board_activity_at 披露口径、不含「最后时刻超」、meta since/stale_row_ids/board_activity_at）\n- python3 clerk/tests/render_query_test.py：Ran 72 tests OK（新增断言：同单新建行不入 stale_row_ids、since/board_activity_at/waiting_on 静默行）\n- criteria_single_test 15 OK、tool_d_idem_test 16 OK、teamgraph_test 33 OK、mech_gates_test 19 OK\n- python3 gates/mech_gates.py --root .：绿（patrol/teamgraph 体量灰名单净行数不增）\n\n## 审查者\npool\n\n## 未决点\n无。存量已落检查行标题不回改，新检出起按新口径披露；finding 无 stale_row_ids 的旧 payload 落行时静默行列「无」、since 照带。\n",
     "changed_files": [
      "boardactivity.py",
      "clerk/tests/patrol_test.py",
@@ -50400,23 +50426,43 @@
     ],
     "checks": [
      {
-      "at": "2026-12-20T01:00:58Z",
+      "at": "2026-12-20T01:01:54Z",
       "conclusion": "",
+      "head_sha": "78af1da7347aaa4d305b4cb8e4af209c49a3025a",
+      "id": 156016243640,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50562576419/job/156016243640"
+     },
+     {
+      "at": "2026-12-20T01:01:21Z",
+      "conclusion": "",
+      "head_sha": "78af1da7347aaa4d305b4cb8e4af209c49a3025a",
+      "id": 156016064906,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50562478474/job/156016064906"
+     },
+     {
+      "at": "2026-12-20T01:01:19Z",
+      "conclusion": "failure",
       "head_sha": "78af1da7347aaa4d305b4cb8e4af209c49a3025a",
       "id": 156015948336,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50562478565/job/156015948336"
      },
      {
-      "at": "2026-12-20T01:00:29Z",
-      "conclusion": "",
+      "at": "2026-12-20T01:01:13Z",
+      "conclusion": "success",
       "head_sha": "78af1da7347aaa4d305b4cb8e4af209c49a3025a",
       "id": 156015802862,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50562414866/job/156015802862"
      },
      {
@@ -50487,7 +50533,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "patrol stale_entity 检查行披露 since 与静默可行动行（板行 5278）",
-    "updated_at": "2026-12-20T01:00:46Z",
+    "updated_at": "2026-12-20T01:01:45Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/309",
     "verdicts": []
    },
@@ -62587,12 +62633,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797728447,
+  "as_of": 1797728506,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797728447,
- "generated_at_iso": "2026-12-20T01:00:47Z",
+ "generated_at": 1797728506,
+ "generated_at_iso": "2026-12-20T01:01:46Z",
  "heartbeats": {
   "bai0": {
    "at": 1797727926,
@@ -62760,11 +62806,11 @@
    "used_pct": 10
   },
   "bai9": {
-   "at": 1797726107,
+   "at": 1797728503,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4952,
+   "quota_rem": 4529,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v115",
@@ -62793,10 +62839,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 19702,
+  "elapsed_ms": 22337,
   "errors": 0,
   "total": 51
  },
@@ -62821,26 +62867,26 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797728467.3804429,
-  "interval_start": 1797728448.028231,
-  "last_remaining": 4702,
+  "interval_end": 1797728528.9294097,
+  "interval_start": 1797728506.9808266,
+  "last_remaining": 4674,
   "last_reset": 1797728950,
-  "last_used": 298,
+  "last_used": 326,
   "readings": [
    {
-    "at": 1797728466,
+    "at": 1797728528,
     "dropped_low": 8,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4533,
+    "remaining": 4495,
     "reset": 1797729578,
     "resource": "core",
-    "used": 467
+    "used": 505
    }
   ],
   "total": 51
  },
- "snapshot_id": "world@1797728447#7d504033b4ed",
+ "snapshot_id": "world@1797728506#2a55ee45791a",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
