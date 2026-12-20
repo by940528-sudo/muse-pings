@@ -282,14 +282,7 @@ def render_md(inbox):
     if ws.get("members") or ws.get("error"):
         lines += ["", "## 整跳检出（24h 内 ≥3 次落行给本人，"
                   "板行 3294）", ""]
-        for m, v in sorted((ws.get("members") or {}).items()):
-            lines.append(
-                f"- {m}：整跳 {v['count_24h']} 次/24h，最近间隔 "
-                f"{v['last_gap_min']}min≈{v['last_multiple']}×"
-                f"{v['last_interval_min']}min 档；建议：核本机 "
-                f"team-next cron schedule 与恒定间隔（其余 15m/"
-                f"bai0 45m）一致并读回，证据回帖 "
-                f"by940528-sudo/muse-ops#310")
+        lines += wholeskip.summary_lines(ws)
         if ws.get("error"):
             lines.append(f"- 整跳检出 unknown：{ws['error']}"
                          "（不当干净）")
@@ -877,15 +870,12 @@ def rest_delta(before, after):
             "reset": after["reset"]}
 
 
-def detect_whole_skip(root, now):
+def detect_whole_skip(root, now, fetch_archive=False):
     """读 stamps 历史并检出整跳。返回 (detections, summary)。
 
     读不到时 detections 为空、summary.error 披露——不当干净、
     不假报检出（板行 3294）。"""
-    stamps, error = wholeskip.load_stamp_history(root, now)
-    detections = wholeskip.detect(stamps, now) if not error else {}
-    return detections, wholeskip.summarize(detections, error)
-
+    return wholeskip.detect_summary(root, now, fetch_archive)
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="脚本巡查（ops#261 Phase 0）")
@@ -914,7 +904,8 @@ def main(argv=None):
     payload = run_stuck(os.path.join(args.root, "team"))
     rest = rest_delta(rest_before, rate_limit_core())
     wake, reasons = decide(payload)
-    detections, ws_summary = detect_whole_skip(args.root, now)
+    detections, ws_summary = detect_whole_skip(
+        args.root, now, args.emit_row)
     inbox, files = build_inbox(
         payload, wake, reasons, now, rest=rest,
         whole_skip=ws_summary)
@@ -980,15 +971,21 @@ def main(argv=None):
             sum(1 for a in acts if a["action"] == "closed"),
             ",".join(a["ref"] for a in acts
                      if a["action"] == "added") or "-"))
+    ws_members = ws_summary.get("members") or {}
     print("patrol_wholeskip members=%s counts=%s rows=%s error=%s" % (
         ",".join(sorted(detections)) or "-",
-        ",".join(f"{m}:{len(h)}" for m, h in
+        ",".join(f"{m}:{ws_members.get(m, {}).get('count_24h', len(h))}"
+                 f"/{len(h)}" for m, h in
                  sorted(detections.items())) or "-",
         ",".join(f"{a['member']}:{a['action']}"
                  + (f"#{a['row_id']}" if a.get("row_id") else "")
                  for a in ws_actions) or "-",
         ws_summary.get("error") or ""))
-    return EXIT_WAKE if (wake or detections) else EXIT_EMPTY
+    # 已核销组不再唤醒：未核销达阈值才算整跳头条。
+    ws_wake = any(v.get("count_24h", 0) >=
+                  (ws_summary.get("threshold") or 3)
+                  for v in ws_members.values())
+    return EXIT_WAKE if (wake or ws_wake) else EXIT_EMPTY
 
 
 if __name__ == "__main__":
