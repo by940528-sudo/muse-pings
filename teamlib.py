@@ -44,7 +44,7 @@ from rules.policy import ( # noqa: E402,F401 阈值单点
     STALE_UNBLOCKED_SEC, T1_SEC)
 
 # QUERY_SCHEMA_VER 沿革（23 及以前）：23＝stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），patrol 收件箱同步呈现，unknown 不再只有仓名/计数；local:ages 改最新往回走组合变化即停（结果等价、只提速）。22＝R7 收口：静默检出阈值 2 小时改 1.5 小时（STALE_THRESHOLD_SEC 单一正本，派生点同调、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。21＝新增只读查询 team ready（PR 就绪一句话判据，teamlib.pr_ready_verdict 唯一判据＋derive.verdict_chain 复用，render.ready_result/fmt_ready 同 dict 双呈现）；team quota 顶部配额一句话（teamlib.rate_limit_verdict 区分 core/二级限流）＋周用量与 core 余量分行标注。20＝stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 整类修复）；14＝方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 撞号顺延 13，两次与 main 撞号，顺延 14）；13＝stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 撞号，顺延 13）；12＝stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，render 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝用户 2026-12-13 23:41/23:45 亲令：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝stuck 两型判据（findings 类别只增）
-QUERY_SCHEMA_VER = 33    # 33＝expected_wait 双件判据去 held 前置（ops#715 板行 5542）：note 登记双件未 hold 行未到期同样抑制 progress_stalled/owner_silent/dispatch_stale/lease_expired/stale_unblocked/stale_entity 与租约回收/SLA，到期 expected_wait_expired 落 pool decide、行级检出恢复常态，双件缺一/坏值照常检出。32＝held_only/stale_entity 认预期等待双件：剩余活行双件齐全不报 held_only、stale 非阻塞判定认双件，未到期预期等待/到期 expected_wait_expired decide 承接不双报，双件缺一照常检出；team add --hold 同写 hold_at=创建时刻。31＝预期等待机读呈现（meta expected_wait_until/evidence＋hold，出处见 boardactivity.expected_wait）：到期前三类活动检出抑制，到期未终结 stuck 新增 expected_wait_expired 类、patrol 落 pool decide 再裁。30＝门控等待活动钟暂停（出处见 rules.registry）：doing 行 blocked_by 未解期间 progress_stalled/dispatch_stale/lease_expired 不检出、租约不回收，解锁后活动钟自解锁时刻恢复（progress 基准/派单上限/租约宽限同取 gate_resume_at）；owner_silent/blocker_idle/dangling/cycle 照报。29＝stale_entity finding 增 stale_row_ids（见 render.py）；28＝（出处见 rules.registry，原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 静默起算的实质板面活动候选增 meta created_at（新建可行动行落行即活动，未满阈值不报、创建后静默满阈值照报）；27＝closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs，closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；26＝（原 24、25 先后撞号，同步 main 解冲突顺延 26）：stale_entity/stale_unblocked 静默起算计入 blocked 期间，逐可行动行 max(对象 updated, 解锁时刻 teamlib.unblocked_since, 实质板面活动) 取最早一段，刚解锁不误报、满阈值照报。25＝stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸；24＝stale_entity 静默基准计入实质板面活动，finding 增 board_activity_at（沿革见上一行与 render.py）
+QUERY_SCHEMA_VER = 33    # 33＝expected_wait 双件判据去 held 前置（出处见 rules.registry）：note 登记双件未 hold 行未到期同样抑制 progress_stalled/owner_silent/dispatch_stale/lease_expired/stale_unblocked/stale_entity 与租约回收/SLA，到期 expected_wait_expired 落 pool decide、行级检出恢复常态，双件缺一/坏值照常检出。32＝held_only/stale_entity 认预期等待双件：剩余活行双件齐全不报 held_only、stale 非阻塞判定认双件，未到期预期等待/到期 expected_wait_expired decide 承接不双报，双件缺一照常检出；team add --hold 同写 hold_at=创建时刻。31＝预期等待机读呈现（meta expected_wait_until/evidence＋hold，出处见 boardactivity.expected_wait）：到期前三类活动检出抑制，到期未终结 stuck 新增 expected_wait_expired 类、patrol 落 pool decide 再裁。30＝门控等待活动钟暂停（出处见 rules.registry）：doing 行 blocked_by 未解期间 progress_stalled/dispatch_stale/lease_expired 不检出、租约不回收，解锁后活动钟自解锁时刻恢复（progress 基准/派单上限/租约宽限同取 gate_resume_at）；owner_silent/blocker_idle/dangling/cycle 照报。29＝stale_entity finding 增 stale_row_ids（见 render.py）；28＝（出处见 rules.registry，原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 静默起算的实质板面活动候选增 meta created_at（新建可行动行落行即活动，未满阈值不报、创建后静默满阈值照报）；27＝closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs，closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；26＝（原 24、25 先后撞号，同步 main 解冲突顺延 26）：stale_entity/stale_unblocked 静默起算计入 blocked 期间，逐可行动行 max(对象 updated, 解锁时刻 teamlib.unblocked_since, 实质板面活动) 取最早一段，刚解锁不误报、满阈值照报。25＝stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸；24＝stale_entity 静默基准计入实质板面活动，finding 增 board_activity_at（沿革见上一行与 render.py）
 _DISCLOSURE_TOKEN_RE = re.compile(
     r"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|hsurr:[A-Za-z0-9._~+/=-]+|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}|(?i:authorization)\s*[:=]\s*\S+")
 
@@ -959,7 +959,7 @@ def is_held(row):
 
 
 def personal_owner(row):
-    """个人机绑定行判据单点（ops#704 板行 5511）：meta
+    """个人机绑定行判据单点（出处见 rules.registry）：meta
     personal_owner=baiN 非空且形状合法即个人绑定行，值即只能由
     本人本机办的人。只认机读 meta，不靠标题文字匹配（标题写
     「个人收口」但无标记不算，存量行经 team correct-meta
@@ -2500,82 +2500,3 @@ def blocking_lines(rows, me, now):
             f"{mark}你的 #{mine['id']}（{mine['state']}）卡住 "
             f"#{r['id']}（owner {r['owner']}，{r['state']}），{waited}")
     return lines
-
-
-# ---------- 转达判据（R2 自 render 下沉判据层） ----------
-# decider=bai0|user 事项引擎攒页、送达义务进 pool 供认领、认领者
-# 经 bai0 送达；认领后 RELAY_TIMEOUT_SEC 内未送达自动回 pool、
-# 原认领者排除。呈现（攒页文本）在 render，只呈现不判读；
-# worldbuild 组装 relay.json 只带 relay 事实＋本判据产出的
-# delivery_obligations，不再调呈现层生成 page。
-RELAY_COMMAND_HINT = "认领后核对清单、经 bai0 送达、回音分发回各单"
-
-
-def _relay_ts(value):
-    try:
-        return int(float(value))
-    except (TypeError, ValueError):
-        return 0
-
-def relay_status(item, board, now, timeout=RELAY_TIMEOUT_SEC):
-    """转达件送达状态（纯判读）：claimable / claimed / returned_to_pool。
-
-    认领痕迹＝板行 meta relay=1 且 ref 对齐转达件（ref 全称或短名
-    均认，normalize_ref 归一比对）；认领时刻取 meta
-    relay_claimed_at，缺失取行 updated。
-    同 ref 多行判读（防静默吞件）：未 done 行优先于 done 旧行——
-    旧件已送达后同 ref 又有新认领行时按新行判，done 只在无未
-    done 行时才算 delivered；同类多行取认领/更新时刻最新者。
-    取舍：新 done 与旧未 done 行并存时按未 done 判（宁可回池
-    重送、不静默吞件），旧行应由认领者 done 收口。
-    认领时刻与 updated 均缺失/为 0 的未 done 行无从证明未超时，
-    按超时回池判（排除原认领者），不许无时刻痕迹永占不回池。
-    """
-    ref = normalize_ref(item.get("ref") or "")
-    matches = []
-    for row in board or ():
-        meta = parse_meta(row.get("meta") or "")
-        if meta.get("relay") != "1":
-            continue
-        if normalize_ref(row.get("ref") or "") != ref:
-            continue
-        claimed = _relay_ts(meta.get("relay_claimed_at")) or _relay_ts(row.get("updated"))
-        matches.append((claimed, _relay_ts(row.get("updated")),
-                        row.get("id") or 0, row))
-    if not matches:
-        return {"status": "claimable", "claimant": None, "row": None}
-    active = [m for m in matches if m[3].get("state") != "done"]
-    claimed, _updated, _id, row = max(active or matches,
-                                      key=lambda m: m[:3])
-    if not active:
-        return {"status": "delivered", "claimant": row.get("owner"),
-                "row": row.get("id")}
-    if not claimed or now - claimed > timeout:
-        return {"status": "returned_to_pool",
-                "claimant": row.get("owner"), "row": row.get("id"),
-                "claimed_at": claimed, "timeout_sec": timeout}
-    return {"status": "claimed", "claimant": row.get("owner"),
-            "row": row.get("id"), "claimed_at": claimed}
-
-def relay_obligations(relay, board, now, timeout=RELAY_TIMEOUT_SEC):
-    """转达清单 -> 池内送达义务（已送达/已认领未超时者不进池）。"""
-    out = []
-    for item in relay or ():
-        st = relay_status(item, board, now, timeout)
-        if st["status"] not in ("claimable", "returned_to_pool"):
-            continue
-        excluded = [st["claimant"]] if st["status"] == "returned_to_pool" \
-            and st.get("claimant") else []
-        evidence = item.get("question") or "decider 专属事项待转达"
-        if st["status"] == "returned_to_pool":
-            evidence += (f"（转达超时回池：原认领者 {st['claimant']} "
-                         f"逾 {timeout // 60} 分钟未送达，换人认领）")
-        out.append({
-            "kind": "relay", "pool": True, "assignee": None,
-            "target": {"type": "issue", "ref": item.get("ref") or ""},
-            "evidence": evidence, "command": RELAY_COMMAND_HINT,
-            "origin": item.get("origin") or "", "excluded": excluded,
-            "decider": item.get("decider") or "",
-            "relay_status": st["status"],
-        })
-    return out

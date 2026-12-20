@@ -70,6 +70,9 @@ SINGLE_POINTS = {
     "stuck_findings": "teamgraph.py",
     "substantive_activity_at": "boardactivity.py",  # 实质板面活动判据（ops#650）
     "gate_resume_at": "boardactivity.py",  # 门控等待活动钟恢复时刻
+    "expected_wait": "boardactivity.py",  # 预期等待双件判据
+    "personal_owner": "teamlib.py",  # 个人机绑定行判据
+    "chain_active": "reconciler/hygiene.py",  # 自派链推进判据
     "board_findings": "teamgraph.py",
     "load_assignable": "teamgraph.py",
     "freshness_line": "teamlib.py",

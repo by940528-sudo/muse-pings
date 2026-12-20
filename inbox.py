@@ -322,11 +322,11 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
         # 呈现层据此显示冲突状态（by940528-sudo/muse-ops#297 冲突呈现核对）。
         "suspended": result.get("suspended") or []})
     _board = snapshot.get("board") or []
-    # relay.json 只带 relay 事实＋送达义务（判据 teamlib 单点）；
+    # relay.json 只带 relay 事实＋送达义务（判据本模块单点）；
     # 攒页呈现文本由 render 在呈现时现算，构建不调呈现层（R2）。
     files["inbox/relay.json"] = _json_text({
         "generated_at": now, "relay": result["relay"],
-        "delivery_obligations": teamlib.relay_obligations(
+        "delivery_obligations": relay_obligations(
             result["relay"], _board, now)})
     ci = ci_files(snapshot["facts"], now)
     files.update(ci)
@@ -524,3 +524,82 @@ def world_inbox_full(root, member, now, fresh_sec=teamlib.WORLD_FRESH_SEC):
     return pack([], [], [],
                 "world-stale" if world_doc is not None else "degraded",
                 degraded)
+
+
+# ---------- 转达判据（收件箱判读面单点） ----------
+# decider=bai0|user 事项引擎攒页、送达义务进 pool 供认领、认领者
+# 经 bai0 送达；认领后超时窗内未送达自动回 pool、
+# 原认领者排除。呈现（攒页文本）在 render，只呈现不判读；
+# worldbuild 组装 relay.json 只带 relay 事实＋本判据产出的
+# delivery_obligations，不再调呈现层生成 page。
+RELAY_COMMAND_HINT = "认领后核对清单、经 bai0 送达、回音分发回各单"
+
+
+def _relay_ts(value):
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return 0
+
+def relay_status(item, board, now, timeout=teamlib.RELAY_TIMEOUT_SEC):
+    """转达件送达状态（纯判读）：claimable / claimed / returned_to_pool。
+
+    认领痕迹＝板行 meta relay=1 且 ref 对齐转达件（ref 全称或短名
+    均认，normalize_ref 归一比对）；认领时刻取 meta
+    relay_claimed_at，缺失取行 updated。
+    同 ref 多行判读（防静默吞件）：未 done 行优先于 done 旧行——
+    旧件已送达后同 ref 又有新认领行时按新行判，done 只在无未
+    done 行时才算 delivered；同类多行取认领/更新时刻最新者。
+    取舍：新 done 与旧未 done 行并存时按未 done 判（宁可回池
+    重送、不静默吞件），旧行应由认领者 done 收口。
+    认领时刻与 updated 均缺失/为 0 的未 done 行无从证明未超时，
+    按超时回池判（排除原认领者），不许无时刻痕迹永占不回池。
+    """
+    ref = teamlib.normalize_ref(item.get("ref") or "")
+    matches = []
+    for row in board or ():
+        meta = teamlib.parse_meta(row.get("meta") or "")
+        if meta.get("relay") != "1":
+            continue
+        if teamlib.normalize_ref(row.get("ref") or "") != ref:
+            continue
+        claimed = _relay_ts(meta.get("relay_claimed_at")) or _relay_ts(row.get("updated"))
+        matches.append((claimed, _relay_ts(row.get("updated")),
+                        row.get("id") or 0, row))
+    if not matches:
+        return {"status": "claimable", "claimant": None, "row": None}
+    active = [m for m in matches if m[3].get("state") != "done"]
+    claimed, _updated, _id, row = max(active or matches,
+                                      key=lambda m: m[:3])
+    if not active:
+        return {"status": "delivered", "claimant": row.get("owner"),
+                "row": row.get("id")}
+    if not claimed or now - claimed > timeout:
+        return {"status": "returned_to_pool",
+                "claimant": row.get("owner"), "row": row.get("id"),
+                "claimed_at": claimed, "timeout_sec": timeout}
+    return {"status": "claimed", "claimant": row.get("owner"),
+            "row": row.get("id"), "claimed_at": claimed}
+
+def relay_obligations(relay, board, now, timeout=teamlib.RELAY_TIMEOUT_SEC):
+    """转达清单 -> 池内送达义务（已送达/已认领未超时者不进池）。"""
+    out = []
+    for item in relay or ():
+        st = relay_status(item, board, now, timeout)
+        if st["status"] not in ("claimable", "returned_to_pool"):
+            continue
+        excluded = [st["claimant"]] if st["status"] == "returned_to_pool" \
+            and st.get("claimant") else []
+        evidence = item.get("question") or "decider 专属事项待转达"
+        if st["status"] == "returned_to_pool":
+            evidence += (f"（转达超时回池：原认领者 {st['claimant']} "
+                         f"逾 {timeout // 60} 分钟未送达，换人认领）")
+        out.append({
+            "kind": "relay", "pool": True, "assignee": None,
+            "target": {"type": "issue", "ref": item.get("ref") or ""},
+            "evidence": evidence, "command": RELAY_COMMAND_HINT,
+            "origin": item.get("origin") or "", "excluded": excluded,
+            "decider": item.get("decider") or "",
+            "relay_status": st["status"],
+        })
+    return out

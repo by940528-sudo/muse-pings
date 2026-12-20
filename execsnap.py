@@ -38,7 +38,7 @@ import flags  # 开关统一登记入口（ops#645）
 # 执行闭包全集：team 本体＋同目录导入闭包（含惰性导入）。
 # 名单与 AST 实测闭包的相等由 team_selfcheck_test 钉死。
 SELFCHECK_FILES = (
-    "team", "archiveio.py", "boardactivity.py",
+    "team", "archiveio.py", "boardactivity.py", "boardio.py",
     "cli.py",
     "connector_gh.py", "connector_tripwire.py",
     "derive.py", "execsnap.py", "schema.py", "flags.py",
@@ -56,7 +56,7 @@ SELFCHECK_FILES = (
     "reconciler/misc.py", "reconciler/review.py",
     "reconciler/xrepo.py",
     "store.py", "stuckloop.py",
-    "teamgraph.py", "teamlib.py", "render.py")
+    "teamgraph.py", "teamlib.py", "render.py", "teamsession.py")
 
 # 快照额外件：gh.entity 惰性载入的 clerk 子件（现无额外件）。
 SNAPSHOT_EXTRA_FILES = ()

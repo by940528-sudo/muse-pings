@@ -296,3 +296,21 @@ class Registry:
                 return refuse("add needs a title", err=False)
             return None
         raise ValueError(f"未知 positional 形态：{kind}")
+
+
+def parse_value_opts(rest, defaults, start=1, bool_flags=()):
+    """严格值旗标解析单点：rest[start:] 须全为 defaults 键的
+    --flag value 对（bool_flags 为无值旗标，跳过）；未知 token
+    或缺值返回 None，调用方打印用法并 exit 2。返回填好的
+    defaults 副本（不改入参）。"""
+    vals = dict(defaults)
+    i = start
+    while i < len(rest):
+        if rest[i] in vals and i + 1 < len(rest):
+            vals[rest[i]] = rest[i + 1]
+            i += 2
+        elif rest[i] in bool_flags:
+            i += 1
+        else:
+            return None
+    return vals

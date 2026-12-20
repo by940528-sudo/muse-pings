@@ -166,7 +166,7 @@ def progress_stall(row, now, by_id=None, archived_ids=()):
     doing＋派单标记＋进度指针，基准 max(dispatched,
     progress_at, 解锁时刻) 超阈值返回停滞 dict，否则 None。
     held、门控等待与预期等待未到期（expected_wait_active，
-    双件登记不依赖 hold，ops#715 板行 5542）豁免；派单超
+    双件登记不依赖 hold）豁免；派单超
     保护期由 dispatch_stale 承接不双报。"""
     row = row or {}
     if row.get("state") != "doing" or teamlib.is_held(row) \
@@ -195,7 +195,7 @@ def expected_wait(row):
     expected_wait_evidence（裁定证据 http(s) 链接）双齐
     才成立，返回 (until, evidence)；缺一/坏值返回 None
     （不抑制、照常检出，防无出处等待掩盖停滞）。不要求
-    hold（ops#715 板行 5542）：双件本身含到期与裁定证据，
+    hold（出处见 rules.registry）：双件本身含到期与裁定证据，
     note 登记不写 hold，旧 held 前置使已登记行仍被巡查
     逐轮报停滞；hold+双件存量行行为不变。登记入口
     team note --wait-until/--wait-evidence。"""
