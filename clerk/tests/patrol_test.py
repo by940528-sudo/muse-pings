@@ -209,11 +209,35 @@ class InboxBoardTest(unittest.TestCase):
             inbox["whole_skip"]["members"]["bai7"]["count_24h"], 3)
         md = files["inbox/patrol.md"]
         self.assertIn("整跳检出", md)
-        self.assertIn("bai7：整跳 3 次/24h", md)
+        self.assertIn("bai7：未核销整跳 3 次/24h", md)
         inbox2, _files2 = patrol.build_inbox(
             CLEAN, False, [], NOW + 1800,
             whole_skip=wholeskip.summarize({}))
         self.assertNotEqual(inbox["hash"], inbox2["hash"])
+
+    def test_whole_skip_verified_group_no_headline(self):
+        # 板行 5290 裁定/5293：已核销组只分列披露、不报
+        # 头条建议，指纹按未核销计数（同组再现不 churn）
+        hits = [{"epoch": NOW - 3600 * i, "gap_sec": 2700,
+                 "gap_multiple": 3, "prev_interval_min": 15}
+                for i in range(3)]
+        arch = [{"id": 4787, "owner": "bai3", "state": "done",
+                 "src": "patrol-wholeskip", "updated": NOW,
+                 "meta": teamlib.fmt_meta({
+                     "wholeskip_hits": ",".join(
+                         str(h["epoch"]) for h in hits),
+                     "wholeskip_last": hits[0]["epoch"]})}]
+        ws = wholeskip.summarize({"bai3": hits}, board_rows=[],
+                                 archive_rows=arch, now=NOW)
+        inbox, files = patrol.build_inbox(
+            CLEAN, False, [], NOW, whole_skip=ws)
+        md = files["inbox/patrol.md"]
+        self.assertIn("bai3：未核销整跳 0 次/24h，已核销 3 次"
+                      "（核销行 #4787）", md)
+        self.assertNotIn("建议：核本机", md)
+        self.assertEqual(
+            patrol.findings_inputs(CLEAN, ws)["whole_skip"],
+            [["bai3", 0]])
 
     def test_rest_delta_and_unknown(self):
         before = {"used": 100, "remaining": 4900, "reset": 999}

@@ -311,6 +311,35 @@ class ApplyRowsTest(unittest.TestCase):
         self.assertEqual([r["id"] for r in got], [50, 49])
 
 
+class SummarizeTest(unittest.TestCase):
+    def test_verified_group_counts_unverified_only(self):
+        # 板行 5290 裁定/5293：已核销组摘要未核销=0 并分列，
+        # 不再以窗内总计数报头条；新段未核销达阈值照常计数
+        epochs = [NOW - 7200, NOW - 3600, NOW]
+        arch = [done_row(4787, "bai3", epochs, NOW + 600)]
+        det = {"bai3": [hit(e) for e in epochs]}
+        ws = wholeskip.summarize(det, board_rows=[],
+                                 archive_rows=arch, now=NOW + 900)
+        v = ws["members"]["bai3"]
+        self.assertEqual((v["count_24h"], v["detected_24h"],
+                          v["verified_24h"]), (0, 3, 3))
+        self.assertEqual(v["last_verified_row_id"], 4787)
+        fresh = [NOW + 3600 * (i + 1) for i in range(3)]
+        det2 = {"bai3": [hit(e) for e in epochs + fresh]}
+        v2 = wholeskip.summarize(
+            det2, board_rows=[], archive_rows=arch,
+            now=NOW + 4 * 3600)["members"]["bai3"]
+        self.assertEqual((v2["count_24h"], v2["verified_24h"]),
+                         (3, 3))
+        self.assertEqual(v2["last_epoch"], fresh[-1])
+
+    def test_summarize_without_board_legacy_counts_all(self):
+        det = {"bai7": [hit(NOW - 3600 * i) for i in range(3)]}
+        v = wholeskip.summarize(det)["members"]["bai7"]
+        self.assertEqual((v["count_24h"], v["verified_24h"]),
+                         (3, 0))
+
+
 class RowTitleTest(unittest.TestCase):
     def test_title_covers_heartbeat_not_landed(self):
         # 板行 3988：schedule 已一致且 cron.runs 全 900s 时，

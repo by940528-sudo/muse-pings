@@ -25,6 +25,9 @@ scheduled_for 间隔与失败轮计数，行文案不预设成因。72h 头条 1
 
 判定口径不变：头条仍为间隔 ≤2h 且 delay>5min，整跳仍计入
 头条，本模块只做形态标注与催改，不改判定值、不靠改口径达线。
+摘要面同扣已核销：summarize 按
+未核销 hits 计数并分列已核销，未核销 <3 不报头条建议，防
+patrol 收件箱对已核销组反复报整跳、处置者手动重复落核查行。
 """
 import os
 import re
@@ -273,6 +276,33 @@ def _recent_archive_rows(archive_rows, cutoff):
     return out
 
 
+def fresh_hits(member, hits, board_rows, archive_rows, now):
+    """同人检出 hits -> (未核销 hits, 上次核销行号, 未 done 行)。
+
+    核销口径唯一实现：board＋archive 同人
+    done 行汇总已核销 hits（归档扫描按检出窗＋余量有界），
+    当前 hits 扣掉已核销段（存量锚以前同扣）。apply_rows
+    落行与 summarize 摘要共用，防两面口径漂移。"""
+    cutoff = now - WINDOW_SEC - ARCHIVE_SCAN_MARGIN_SEC
+    mine = [r for r in board_rows or ()
+            if r.get("src") == SRC and r.get("owner") == member]
+    open_rows = [r for r in mine if r["state"] != "done"]
+    done_rows = [r for r in mine if r["state"] == "done"]
+    for r in _recent_archive_rows(archive_rows, cutoff):
+        if (r.get("src") == SRC and r.get("owner") == member
+                and r["state"] == "done"):
+            meta = teamlib.parse_meta(r.get("meta") or "")
+            last = _meta_int(meta, "wholeskip_last")
+            # 窗外核销行与当前 hits 不可能同段，不入账
+            if last is None or last > cutoff:
+                done_rows.append(r)
+    verified, anchor, prev_id = _verified_state(done_rows)
+    fresh = [h for h in hits
+             if h["epoch"] not in verified
+             and (anchor is None or h["epoch"] > anchor)]
+    return fresh, prev_id, open_rows
+
+
 def apply_rows(board_dir, archive_rows, detections, now,
                threshold=THRESHOLD):
     """检出 -> 逐人落行（按缺戳段身份去重）。返回动作 list。
@@ -287,33 +317,16 @@ def apply_rows(board_dir, archive_rows, detections, now,
     下一轮巡查重判）。"""
     rows = teamlib.load_board_dir(board_dir)
     arch = {r["id"] for r in archive_rows or ()}
-    cutoff = now - WINDOW_SEC - ARCHIVE_SCAN_MARGIN_SEC
-    arch_rows = (_recent_archive_rows(archive_rows, cutoff)
-                 if detections else [])
     actions = []
     for member in sorted(detections):
         hits = detections[member]
-        mine = [r for r in rows if r.get("src") == SRC
-                and r.get("owner") == member]
-        open_rows = [r for r in mine if r["state"] != "done"]
+        fresh, prev_id, open_rows = fresh_hits(
+            member, hits, rows, archive_rows, now)
         if open_rows:
             actions.append({"member": member, "action": "exists",
                             "row_id": open_rows[0]["id"],
                             "count": len(hits)})
             continue
-        done_rows = [r for r in mine if r["state"] == "done"]
-        for r in arch_rows:
-            if (r.get("src") == SRC and r.get("owner") == member
-                    and r["state"] == "done"):
-                meta = teamlib.parse_meta(r.get("meta") or "")
-                last = _meta_int(meta, "wholeskip_last")
-                # 窗外核销行与当前 hits 不可能同段，不入账
-                if last is None or last > cutoff:
-                    done_rows.append(r)
-        verified, anchor, prev_id = _verified_state(done_rows)
-        fresh = [h for h in hits
-                 if h["epoch"] not in verified
-                 and (anchor is None or h["epoch"] > anchor)]
         if len(fresh) < threshold:
             actions.append({"member": member,
                             "action": "suppressed",
@@ -359,17 +372,89 @@ def apply_rows(board_dir, archive_rows, detections, now,
     return actions
 
 
-def summarize(detections, error=None):
-    """检出结果 -> 收件箱/机读摘要（逐人计数+最近一次形态）。"""
+def summarize(detections, error=None, board_rows=None,
+              archive_rows=None, now=None):
+    """检出结果 -> 收件箱/机读摘要（逐人未核销计数+分列）。
+
+    给 board/archive 行时按 fresh_hits 扣已核销：
+    count_24h 为未核销数（指纹与头条建议以此为准），
+    detected_24h/verified_24h 分列总量与已核销，带上次核销
+    行号与未 done 行号；未核销 <threshold 的成员仍入摘要供
+    分列披露，但呈现面不得报头条建议。未给板行时无从核销
+    判读，全部按未核销计（旧调用面兼容）。"""
     members = {}
     for member, hits in sorted((detections or {}).items()):
-        last = hits[-1]
+        if board_rows is None:
+            fresh, prev_id, open_rows = hits, None, []
+        else:
+            fresh, prev_id, open_rows = fresh_hits(
+                member, hits, board_rows, archive_rows,
+                now if now is not None else hits[-1]["epoch"])
+        last = fresh[-1] if fresh else hits[-1]
         members[member] = {
-            "count_24h": len(hits),
+            "count_24h": len(fresh),
+            "detected_24h": len(hits),
+            "verified_24h": len(hits) - len(fresh),
             "last_epoch": last["epoch"],
             "last_gap_min": round(last["gap_sec"] / 60, 1),
             "last_multiple": last["gap_multiple"],
             "last_interval_min": last["prev_interval_min"],
+            "last_verified_row_id": prev_id,
+            "open_row_id": open_rows[0]["id"] if open_rows else None,
         }
     return {"members": members, "error": error,
             "threshold": THRESHOLD, "window_h": WINDOW_SEC // 3600}
+
+
+def summary_lines(summary):
+    """摘要 -> 收件箱整跳段逐人行（呈现与计数同源）。
+
+    未核销达阈值才报头条建议；已核销组只分列披露、无新
+    义务，防处置者据总计数手动重复落核查行。"""
+    ws = summary or {}
+    out = []
+    for m, v in sorted((ws.get("members") or {}).items()):
+        verified = v.get("verified_24h") or 0
+        vnote = (f"，已核销 {verified} 次"
+                 + (f"（核销行 #{v['last_verified_row_id']}）"
+                    if v.get("last_verified_row_id") else "")
+                 if verified else "")
+        if v["count_24h"] >= (ws.get("threshold") or THRESHOLD):
+            out.append(
+                f"- {m}：未核销整跳 {v['count_24h']} 次/24h"
+                f"{vnote}，最近间隔 {v['last_gap_min']}min≈"
+                f"{v['last_multiple']}×{v['last_interval_min']}"
+                f"min 档；建议：核本机 team-next cron schedule "
+                f"与恒定间隔（其余 15m/bai0 45m）一致并读回，"
+                f"证据回帖 by940528-sudo/muse-ops#310")
+        else:
+            out.append(
+                f"- {m}：未核销整跳 {v['count_24h']} 次/24h"
+                f"{vnote}，未达落行阈值、无新义务，"
+                f"不落核查行、不指名当事人")
+    return out
+
+
+def detect_summary(root, now, fetch_archive=False):
+    """读 stamps 检出并组摘要。返回 (detections, summary)。
+
+    有检出时读 board＋archive 行供摘要扣已核销；归档读不到
+    时摘要 error 披露且不扣减（不当已核销），生产面归档
+    本就 fail-closed、此处同抛。"""
+    stamps, error = load_stamp_history(root, now)
+    detections = detect(stamps, now) if not error else {}
+    if not detections:
+        return detections, summarize(detections, error)
+    board_rows = teamlib.load_board_dir(os.path.join(root, "board"))
+    try:
+        archive_rows = teamlib.load_archive_rows(
+            root, fetch=fetch_archive)
+    except Exception as e:
+        if fetch_archive:
+            raise
+        error = "; ".join(x for x in (error,
+            f"归档行读不到、整跳摘要未扣已核销：{e}") if x)
+        archive_rows = []
+    return detections, summarize(
+        detections, error, board_rows=board_rows,
+        archive_rows=archive_rows, now=now)
