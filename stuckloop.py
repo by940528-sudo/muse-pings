@@ -337,7 +337,7 @@ def _escape_waive(rows, r, meta, me, t, pmember, preason, error,
 
 def _escape_decide(rows, r, meta, me, t, proposer, preason,
                    archived_ids):
-    # 当事人面（板行 5384）：行 owner＋提议人＋广播缺席名册。
+    # 当事人面：行 owner＋提议人＋广播缺席名册。
     # 广播行 owner=pool 时，整行去留裁定直接改变缺席成员的
     # 份额状态，缺席者即事项当事人（《裁决授权》池裁当事人
     # 不可认领）；parties 并入 broadcast_missing 后，claim 门
