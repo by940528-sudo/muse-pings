@@ -337,8 +337,15 @@ def _escape_waive(rows, r, meta, me, t, pmember, preason, error,
 
 def _escape_decide(rows, r, meta, me, t, proposer, preason,
                    archived_ids):
+    # 当事人面：行 owner＋提议人＋广播缺席名册。
+    # 广播行 owner=pool 时，整行去留裁定直接改变缺席成员的
+    # 份额状态，缺席者即事项当事人（《裁决授权》池裁当事人
+    # 不可认领）；parties 并入 broadcast_missing 后，claim 门
+    # decide_block 读同一 parties 名单机械拦截，不另写判据。
+    # 非广播行 broadcast_missing 为 []，口径不变。
     parties = []
-    for p in (r.get("owner"), proposer):
+    for p in (r.get("owner"), proposer,
+              *teamlib.broadcast_missing(r)):
         if p and valid_member(p) and p not in parties:
             parties.append(p)
     if not parties:
