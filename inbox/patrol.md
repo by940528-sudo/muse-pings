@@ -1,24 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 20:38 JST（epoch 1797766738）
+- 生成：2026-12-20 20:41 JST（epoch 1797766903）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 178→180，remaining 4820）
-- 卡住 6 项（stale_unblocked×6）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 199→204，remaining 4796）
+- 卡住 1 项（closed_issue_open_rows×1）
 
-## 卡住 6 项
+## 卡住 1 项
 
-- [stale_unblocked] 板行 5365 （ops#692）#5365（owner bai1）无未满足前置，静默起算=1797760850（max(updated=1797760850, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai1）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5366 （ops#692）#5366（owner bai3）无未满足前置，静默起算=1797760861（max(updated=1797760861, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai3）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5367 （ops#692）#5367（owner bai4）无未满足前置，静默起算=1797760868（max(updated=1797760868, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai4）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5368 （ops#692）#5368（owner bai5）无未满足前置，静默起算=1797760874（max(updated=1797760874, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai5）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5370 （ops#692）#5370（owner bai6）无未满足前置，静默起算=1797760881（max(updated=1797760881, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai6）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5373 （ops#692）#5373（owner bai15）无未满足前置，静默起算=1797760903（max(updated=1797760903, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai15）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
+- [closed_issue_open_rows] 板行 5295 （ops#692）ops#692 已 closed 但名下仍有 12 行 open（#5295、#5341、#5360、#5365、#5366、#5367、#5368、#5370、#5371、#5373、#5381、#5429）「复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
