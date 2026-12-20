@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797774887,
- "generated_jst": "2026-12-20 22:54",
+ "generated_at": 1797775172,
+ "generated_jst": "2026-12-20 22:59",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×2）"
+  "卡住 3 项（lease_expired×1、progress_stalled×2）"
  ],
- "hash": "1d23512f0fab3d47",
- "count": 2,
+ "hash": "6d88d464b44fe709",
+ "count": 3,
  "findings": [
   {
    "category": "progress_stalled",
@@ -36,6 +36,15 @@
    "progress_stage": "证据已回-等主agent装壳落戳",
    "progress_done": 2,
    "progress_total": 4
+  },
+  {
+   "category": "lease_expired",
+   "row_id": 5494,
+   "owner": "bai13",
+   "ref": "ops#685",
+   "waiting_on": "bai13",
+   "since": 1797775176,
+   "action": "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派"
   }
  ],
  "expected_waiting": [],
@@ -44,14 +53,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 23.1
+  "elapsed_sec": 25.9
  },
  "error": null,
  "rest": {
-  "delta": 6,
-  "used_before": 322,
-  "used_after": 328,
-  "remaining_after": 4672,
+  "delta": 2,
+  "used_before": 359,
+  "used_after": 361,
+  "remaining_after": 4639,
   "reset": 1797775980
  },
  "whole_skip": {
