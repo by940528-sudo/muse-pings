@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797772831,
- "generated_jst": "2026-12-20 22:20",
+ "generated_at": 1797772975,
+ "generated_jst": "2026-12-20 22:22",
  "wake": true,
  "reasons": [
-  "卡住 6 项（owner_silent×1、progress_stalled×3、stale_entity×1、stale_unblocked×1）"
+  "卡住 5 项（owner_silent×1、progress_stalled×3、stale_entity×1）"
  ],
- "hash": "3d5b528192617dd6",
- "count": 6,
+ "hash": "dfd56aed7532f5f0",
+ "count": 5,
  "findings": [
   {
    "category": "progress_stalled",
@@ -61,20 +61,12 @@
    "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
   },
   {
-   "category": "stale_unblocked",
-   "row_id": 5439,
-   "owner": "bai3",
-   "ref": "ops#698",
-   "waiting_on": "#5439（owner bai3）无未满足前置，静默起算=1797767334（max(updated=1797767334, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797767334,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
-  {
    "category": "stale_entity",
    "row_id": 5442,
    "row_ids": [
     5412,
-    5442
+    5442,
+    5502
    ],
    "owner": "pool",
    "ref": "ops#702",
@@ -96,14 +88,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 22.1
+  "elapsed_sec": 20.6
  },
  "error": null,
  "rest": {
-  "delta": 5,
-  "used_before": 44,
-  "used_after": 49,
-  "remaining_after": 4951,
+  "delta": 3,
+  "used_before": 57,
+  "used_after": 60,
+  "remaining_after": 4940,
   "reset": 1797775980
  },
  "whole_skip": {
