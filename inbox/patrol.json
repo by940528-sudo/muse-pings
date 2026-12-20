@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797778398,
- "generated_jst": "2026-12-20 23:53",
+ "generated_at": 1797778450,
+ "generated_jst": "2026-12-20 23:54",
  "wake": true,
  "reasons": [
-  "卡住 4 项（owner_silent×2、progress_stalled×2）"
+  "卡住 5 项（owner_silent×2、progress_stalled×3）"
  ],
- "hash": "bb967bc479cd6175",
- "count": 4,
+ "hash": "4360419ea2d5597f",
+ "count": 5,
  "findings": [
   {
    "category": "progress_stalled",
@@ -38,6 +38,20 @@
    "progress_total": 4
   },
   {
+   "category": "progress_stalled",
+   "row_id": 5443,
+   "owner": "bai15",
+   "ref": "ops#705",
+   "waiting_on": "#5443（owner bai15）进度停滞：最后进度 1797776621（epoch）、阶段「expected-waiting-main-agent-install」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/5443.json",
+   "since": 1797776621,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5443.json",
+   "progress_at": 1797776621,
+   "progress_stage": "expected-waiting-main-agent-install",
+   "progress_done": 2,
+   "progress_total": 5
+  },
+  {
    "category": "owner_silent",
    "row_id": 5020,
    "owner": "bai12",
@@ -62,14 +76,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 20.6
+  "elapsed_sec": 13.5
  },
  "error": null,
  "rest": {
-  "delta": 0,
-  "used_before": 303,
-  "used_after": 303,
-  "remaining_after": 4697,
+  "delta": 2,
+  "used_before": 304,
+  "used_after": 306,
+  "remaining_after": 4694,
   "reset": 1797779582
  },
  "whole_skip": {
