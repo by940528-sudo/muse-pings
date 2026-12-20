@@ -1,14 +1,20 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 06:58 JST（epoch 1797803892）
+- 生成：2026-12-21 07:00 JST（epoch 1797804026）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 1141→1147，remaining 3853）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：10（used 1200→1210，remaining 3790）
 - 卡住 1 项（ready_unclaimed×1）
+- GitHub 侧 1 处读不到（unknown 不当干净）
 
 ## 卡住 1 项
 
-- [ready_unclaimed] 板行 5854 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai7、bai10、bai12、bai14）（owner pool）
+- [ready_unclaimed] 板行 5854 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai7、bai10）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+
+## 读不到（不当干净）
+
+- 1 个 ref 的 GitHub 状态读不到
+- ops#792：issues/792 HTTP 404: by940528-sudo/muse-ops#792 不在 world facts（generated_at=1797803966）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 

@@ -1,12 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797803892,
- "generated_jst": "2026-12-21 06:58",
+ "generated_at": 1797804026,
+ "generated_jst": "2026-12-21 07:00",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 1 项（ready_unclaimed×1）",
+  "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "22bb8c97105eb622",
+ "hash": "148ce935910b463c",
  "count": 1,
  "findings": [
   {
@@ -14,8 +15,8 @@
    "row_id": 5854,
    "owner": "pool",
    "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai7、bai10、bai12、bai14）",
-   "since": 1797803857,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai7、bai10）",
+   "since": 1797804022,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
@@ -27,14 +28,18 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.8,
+  "gh_unknown_detail": {
+   "ops#792": "issues/792 HTTP 404: by940528-sudo/muse-ops#792 不在 world facts（generated_at=1797803966）"
+  },
+  "gh_unknown_refs": 1
  },
  "error": null,
  "rest": {
-  "delta": 6,
-  "used_before": 1141,
-  "used_after": 1147,
-  "remaining_after": 3853,
+  "delta": 10,
+  "used_before": 1200,
+  "used_after": 1210,
+  "remaining_after": 3790,
   "reset": 1797804874
  },
  "whole_skip": {
