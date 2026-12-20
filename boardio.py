@@ -9,28 +9,64 @@ import os
 import subprocess
 import sys
 
+import archiveio
 import schema
 import store
 
 
-def _is_tombstoned(row, archived_ids):
-    """归档墓碑：done/cancelled 且已归档的行不进活板。板面
-    唯一删除是归档（副本落 archive＋删原件），任一面删后
-    另一面旧副本靠此不复活；非 done 重开行保留。"""
+def _is_tombstoned(row, archived_ids, archived_rows=None):
+    """归档墓碑：已归档行不进活板，唯重开行保留。
+
+    板面唯一删除是归档（副本落 archive＋删原件）。删除只落
+    写目标面时，另一面留下的旧副本可能是归档前的任意快照
+    （ready/gen1、doing/旧 updated 皆然，实证板行
+    main 旧 ready 副本），
+    只剔 done/cancelled 副本会让旧快照复活为活行。故判据
+    改为与归档版比新旧（与合并序同口径：先 gen 后
+    updated）：活行非终结态（非 done 且无 cancelled_by）
+    且 (gen, updated) 严格高于归档版，才是归档后重开
+    （claim/回收/交接均 gen+1，同 gen 重开 updated 亦晚于
+    归档版 done 时刻），保留；其余一律墓碑剔除——含终结
+    态副本（原行为）、同 gen 同刻异状态（墓碑赢平局）、
+    以及无归档版行证据时（archived_rows 缺该 id，
+    fail-closed 不放行复活，重开须有证据）。"""
     if row["id"] not in archived_ids:
         return False
-    if row.get("state") == "done":
+    arch = (archived_rows or {}).get(row["id"])
+    if arch is None:
         return True
-    return bool(schema.parse_meta(
-        row.get("meta") or "").get("cancelled_by"))
+    if row.get("state") == "done" or schema.parse_meta(
+            row.get("meta") or "").get("cancelled_by"):
+        return True
+    return (row.get("gen") or 0, row.get("updated") or 0) <= \
+        (arch.get("gen") or 0, arch.get("updated") or 0)
 
 
-def merge_board_rows(main_rows, orphan_rows, archived_ids=(), conflicts=None):
+def _archived_candidate_rows(clone, main_rows, orphan_rows,
+                             archived_ids):
+    """合并候选中已归档 id 的归档版行 {id: row}：只按 ids
+    子集批量读（archiveio.load_archive_rows 一进程
+    cat-file --batch），不逐轮加载归档全集；候选为空零
+    读。archive 不可读抛 RuntimeError，调用方按各自
+    fail-closed 口径处置（成员面抛错、机器面 unknown），
+    不得静默按无归档合并放行复活。"""
+    cand = {r["id"] for r in list(main_rows or ())
+            + list(orphan_rows or ())} & set(archived_ids or ())
+    if not cand:
+        return {}
+    return {r["id"]: r for r in archiveio.load_archive_rows(
+        clone, ids=cand)}
+
+
+def merge_board_rows(main_rows, orphan_rows, archived_ids=(),
+                     conflicts=None, archived_rows=None):
     """双读合并：孤儿优先、main 兜底。同一行先比 gen（owner/
     state 转移围栏，旧 gen 晚写不得覆盖新 claim）再比
     updated，全等取孤儿版；两边独有行都保留（旧版仍写
-    main 的新行不被孤儿旧快照遮住）；归档墓碑行剔除。
-    按 id 排序。"""
+    main 的新行不被孤儿旧快照遮住）；归档墓碑行剔除
+    （_is_tombstoned：旧副本不复活、重开行保留，调用方
+    须传候选归档版 archived_rows 供重开判据，缺证据
+    fail-closed 剔除）。按 id 排序。"""
     archived = set(archived_ids or ())
     by_id = {r["id"]: r for r in main_rows or ()}
     for r in orphan_rows or ():
@@ -44,7 +80,8 @@ def merge_board_rows(main_rows, orphan_rows, archived_ids=(), conflicts=None):
                 (cur.get("gen") or 0, cur.get("updated") or 0):
             by_id[r["id"]] = r
     return [by_id[k] for k in sorted(by_id)
-            if not _is_tombstoned(by_id[k], archived)]
+            if not _is_tombstoned(by_id[k], archived,
+                                  archived_rows)]
 
 
 def orphan_board_snapshot(clone, bad_files):
@@ -121,8 +158,14 @@ def apply_orphan_snapshot(clone, rows, shas, archived_ids, bad_files):
         clone, bad_files)
     if not present:
         return rows, shas, "main", "main"
+    # 归档版候选子集读失败抛 RuntimeError（成员面
+    # fail-closed，与 schema.read_board_state 读
+    # archived_ids 同口径）：不静默放行旧副本复活。
+    arch_rows = _archived_candidate_rows(
+        clone, rows, orphan_rows, archived_ids)
     rows = merge_board_rows(rows, orphan_rows, archived_ids,
-                            conflicts=bad_files)
+                            conflicts=bad_files,
+                            archived_rows=arch_rows)
     shas = {k: v for k, v in shas.items() if not (
         k.startswith("board/") and k.endswith(".tsv"))}
     shas.update(orphan_shas)
@@ -155,14 +198,17 @@ def fetch_board_branch(clone):
 
 
 def machine_snapshot(clone, main_rows, main_shas, archived_ids,
-                     bad_files):
+                     bad_files, archived_rows=None):
     """机器面（reconciler/patrol）双读快照 -> dict(rows, shas,
     write_branch, main_only_ids)。main_rows/main_shas 为调用方
     同源 main 快照（rows 与 sha 同一快照，CAS 配对不破）；
     分支在则合并行＋shas 配孤儿树、main 独有行 id 单列
     （写时在孤儿新建物化、归档只落副本不删孤儿原件）；
     缺席原样 main；unknown 原样返回 main 面行但 write_branch
-    ="unknown"，调用方必须拒绝写板防双写。"""
+    ="unknown"，调用方必须拒绝写板防双写。archived_rows
+    为调用方已载归档行 {id: row}（复用免重读）；未给则按
+    合并候选 id 子集读归档分支，读失败 unknown
+    fail-closed。"""
     state = fetch_board_branch(clone)
     if state == "absent":
         return {"rows": main_rows, "shas": main_shas,
@@ -181,8 +227,20 @@ def machine_snapshot(clone, main_rows, main_shas, archived_ids,
         return {"rows": main_rows, "shas": main_shas,
                 "write_branch": "unknown", "main_only_ids": set(),
                 "main_won_ids": set(), "main_shas": {}}
+    try:
+        arch_rows = archived_rows if archived_rows is not None \
+            else _archived_candidate_rows(
+                clone, main_rows, orphan_rows, archived_ids)
+    except RuntimeError:
+        # 归档版不可读：重开/旧副本无从区分，整轮
+        # fail-closed（unknown 口径），不放行复活也不误删
+        # 重开行。
+        return {"rows": main_rows, "shas": main_shas,
+                "write_branch": "unknown", "main_only_ids": set(),
+                "main_won_ids": set(), "main_shas": {}}
     rows = merge_board_rows(main_rows, orphan_rows, archived_ids,
-                            conflicts=bad_files)
+                            conflicts=bad_files,
+                            archived_rows=arch_rows)
     shas = {k: v for k, v in main_shas.items() if not (
         k.startswith("board/") and k.endswith(".tsv"))}
     shas.update(orphan_shas)
@@ -231,7 +289,9 @@ def materialize_board(root, archive_rows):
     bad = []
     snap = machine_snapshot(
         root, main_rows, main_shas,
-        {r["id"] for r in archive_rows or ()}, bad)
+        {r["id"] for r in archive_rows or ()}, bad,
+        archived_rows={r["id"]: r
+                       for r in archive_rows or ()})
     if snap["write_branch"] == "unknown":
         raise RuntimeError("board 分支在/缺席未明或孤儿面坏文件，拒绝落行")
     if bad:

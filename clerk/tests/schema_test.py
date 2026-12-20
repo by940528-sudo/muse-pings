@@ -273,14 +273,53 @@ class MergeBoardRowsTest(unittest.TestCase):
         self.assertEqual(got[0]["title"], "main新claim")
 
     def test_archived_tombstone_not_resurrected(self):
-        # 归档删原件后另一面旧 done 副本不复活；重开行保留
+        # 归档删原件后另一面旧 done/cancelled 副本不复活
+        # （原行为）；重开行（gen 高于归档版）保留。
         done = dict(self._row(1, 10), state="done", meta="")
-        reopened = dict(self._row(2, 10), state="doing", meta="")
+        reopened = dict(self._row(2, 30, gen=3), state="doing",
+                        meta="")
         cancelled = dict(self._row(3, 10), state="ready",
                          meta="cancelled_by=bai1")
+        arch = {i: dict(self._row(i, 20, gen=2), state="done",
+                        meta="") for i in (1, 2, 3)}
         got = boardio.merge_board_rows(
-            [done, reopened, cancelled], [], archived_ids={1, 2, 3})
+            [done, reopened, cancelled], [], archived_ids={1, 2, 3},
+            archived_rows=arch)
         self.assertEqual([r["id"] for r in got], [2])
+
+    def test_archived_stale_ready_doing_copies_not_resurrected(self):
+        # 实证形态：main 旧 ready gen1 副本、旧
+        # doing 同 gen 早 updated 副本，归档版 gen2 done；
+        # 孤儿面无此行。旧副本不得复活为活行。
+        stale_ready = dict(self._row(5864, 100, gen=1),
+                           state="ready", meta="")
+        stale_doing = dict(self._row(5866, 150, gen=2),
+                           state="doing", meta="")
+        arch = {i: dict(self._row(i, 200, gen=2), state="done",
+                        meta="") for i in (5864, 5866)}
+        got = boardio.merge_board_rows(
+            [stale_ready, stale_doing], [],
+            archived_ids={5864, 5866}, archived_rows=arch)
+        self.assertEqual(got, [])
+        # 无归档版证据 fail-closed：只给 id 集也剔除，
+        # 不放行复活（重开须有归档版比对证据）。
+        got = boardio.merge_board_rows(
+            [stale_ready], [], archived_ids={5864})
+        self.assertEqual(got, [])
+
+    def test_archived_reopened_same_gen_later_updated_kept(self):
+        # 同 gen 重开（updated 晚于归档版 done 时刻、非
+        # 终结态）保留；同 gen 同刻异状态墓碑赢平局剔除。
+        reopened = dict(self._row(1, 30, gen=2), state="ready",
+                        meta="")
+        tie = dict(self._row(2, 20, gen=2), state="doing",
+                   meta="")
+        arch = {i: dict(self._row(i, 20, gen=2), state="done",
+                        meta="") for i in (1, 2)}
+        got = boardio.merge_board_rows(
+            [reopened, tie], [], archived_ids={1, 2},
+            archived_rows=arch)
+        self.assertEqual([r["id"] for r in got], [1])
 
     def test_same_gen_same_updated_conflict_recorded(self):
         conflicts = []
@@ -313,7 +352,8 @@ class ReadBoardStateOrphanTest(unittest.TestCase):
                 "kind": "work", "src": "", "due": 0, "holder": "",
                 "meta": "", "branch": "", "next": "", "wo": ""}
         os.makedirs(os.path.join(tmp, "board"))
-        for rid, title, upd in ((1, "main版", 10), (2, "main独有", 10)):
+        for rid, title, upd in ((1, "main版", 10), (2, "main独有", 10),
+                                (4, "main旧ready副本", 10)):
             with open(os.path.join(tmp, "board", f"{rid}.tsv"),
                       "w") as f:
                 f.write(schema.dump_row(
@@ -328,6 +368,11 @@ class ReadBoardStateOrphanTest(unittest.TestCase):
                       "w") as f:
                 f.write(schema.dump_row(
                     dict(base, id=rid, title=title, updated=upd)))
+        # 重开行 5：孤儿面 gen3 doing，归档版 gen2 done
+        with open(os.path.join(tmp, "board", "5.tsv"), "w") as f:
+            f.write(schema.dump_row(dict(
+                base, id=5, title="重开行", updated=30, gen=3,
+                state="doing")))
         git("add", "-A"); git("commit", "-qm", "orphan board")
         git("checkout", "-q", "--orphan", "archive")
         git("rm", "-q", "-rf", ".")
@@ -335,13 +380,21 @@ class ReadBoardStateOrphanTest(unittest.TestCase):
         with open(os.path.join(tmp, "board-archive", "9.tsv"),
                   "w") as f:
             f.write(schema.dump_row(dict(base, id=9, state="done")))
+        # 墓碑回归：4 已归档（gen2 done），main 旧 ready
+        # gen1 副本不得复活；5 归档版 gen2 done 供重开比对
+        for rid in (4, 5):
+            with open(os.path.join(
+                    tmp, "board-archive", f"{rid}.tsv"), "w") as f:
+                f.write(schema.dump_row(dict(
+                    base, id=rid, state="done", gen=2,
+                    updated=20)))
         git("add", "-A"); git("commit", "-qm", "archive")
         git("checkout", "-q", "main")
         git("remote", "add", "origin", tmp)
         state = schema.read_board_state(tmp)
         got = {r["id"]: r["title"] for r in state["rows"]}
         self.assertEqual(got, {1: "孤儿新版", 2: "main独有",
-                               3: "孤儿独有"})
+                               3: "孤儿独有", 5: "重开行"})
         self.assertEqual(state["board_src"], "board+main")
         # 第二步写改投孤儿：写目标 board，CAS sha 配孤儿树
         # （board/1 为孤儿版 blob，main 独有 board/2 无 sha

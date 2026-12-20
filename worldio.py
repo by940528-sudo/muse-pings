@@ -105,6 +105,84 @@ def _rows_from_files(files, degraded, label):
     return rows
 
 
+def _archived_tombstone(run, arch_ref, rows, orows, fetch,
+                        degraded):
+    """归档墓碑集＋候选归档版行 -> (archived_ids, {id: row})。"""
+    # 归档墓碑集：archive 分支文件名即 id（与
+    # archiveio.archived_ids_branch 同口径，ref
+    # 形态随 orphan_ref）；读不到 degraded 出声，
+    # 不冒充已剔除。重开判据须归档版行：只按合并候选 id 子集 cat-file
+    # 批量读 blob，不读归档全集；候选 blob 读
+    # 失败 degraded 出声且该 id 无归档版证据，
+    # 合并 fail-closed 剔除不放行复活。
+    arc, aout = run(["ls-tree", "-r",
+                     arch_ref, "--", "board-archive/"])
+    arch_rows = {}
+    if arc == 0:
+        arch_shas = {}
+        for line in aout.decode(
+                "utf-8", "replace").splitlines():
+            if "\t" not in line:
+                continue
+            meta, path = line.split("\t", 1)
+            parts = meta.split()
+            stem = os.path.basename(path)[:-4]
+            if (len(parts) >= 3
+                    and parts[1] == "blob"
+                    and stem.isdigit()):
+                arch_shas[int(stem)] = parts[2]
+        archived = set(arch_shas)
+        cand = sorted(
+            {r["id"] for r in rows + orows}
+            & archived)
+        if cand:
+            crc, cout = run(
+                ["cat-file", "--batch"],
+                input_bytes=("\n".join(
+                    arch_shas[i] for i in cand)
+                    + "\n").encode())
+            if crc != 0:
+                degraded.append(
+                    "归档版候选行不可读，相关行"
+                    "按墓碑剔除")
+            else:
+                pos = 0
+                for rid in cand:
+                    nl = cout.find(b"\n", pos)
+                    if nl < 0:
+                        degraded.append(
+                            "归档版候选行读取截断，"
+                            "相关行按墓碑剔除")
+                        break
+                    header = cout[pos:nl].decode(
+                        errors="replace").split()
+                    pos = nl + 1
+                    if len(header) < 3 or \
+                            header[1] != "blob":
+                        degraded.append(
+                            f"归档版行 {rid} 读取"
+                            "失败，按墓碑剔除")
+                        continue
+                    size = int(header[2])
+                    text = cout[pos:pos + size].decode(
+                        "utf-8", "surrogateescape")
+                    pos += size + 1
+                    parsed, bad = \
+                        schema.parse_board_checked(text)
+                    for r in parsed:
+                        arch_rows[r["id"]] = r
+                    if bad:
+                        degraded.append(
+                            f"归档版行 {rid} 坏行，"
+                            "按墓碑剔除")
+    else:
+        archived = ()
+        if fetch:
+            degraded.append(
+                "归档墓碑集不可读，合并未剔除已归档行")
+    return archived, arch_rows
+
+
 def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
     """git 读活板：fetch 后批量读 board/*.tsv，facts 解析。
     返回 (rows, degraded)；坏行进 degraded 不炸全板。
@@ -146,27 +224,13 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
                                           degraded, "活板孤儿分支")
                 orows = _rows_from_files(ofiles, degraded,
                                          "活板孤儿分支")
-                # 归档墓碑集：archive 分支文件名即 id（与
-                # archiveio.archived_ids_branch 同口径，ref
-                # 形态随 orphan_ref）；读不到 degraded 出声，
-                # 不冒充已剔除。
                 arch_ref = ("origin/archive" if "/" in ref
                             else "archive")
-                arc, aout = run(["ls-tree", "-r", "--name-only",
-                                 arch_ref, "--", "board-archive/"])
-                if arc == 0:
-                    archived = {
-                        int(os.path.basename(x)[:-4])
-                        for x in aout.decode(
-                            "utf-8", "replace").splitlines()
-                        if os.path.basename(x)[:-4].isdigit()}
-                else:
-                    archived = ()
-                    if fetch:
-                        degraded.append(
-                            "归档墓碑集不可读，合并未剔除已归档行")
+                archived, arch_rows = _archived_tombstone(
+                    run, arch_ref, rows, orows, fetch, degraded)
                 rows = boardio.merge_board_rows(
-                    rows, orows, archived, conflicts=degraded)
+                    rows, orows, archived, conflicts=degraded,
+                    archived_rows=arch_rows)
             elif fetch_failed or not fetch:
                 # fetch 非缺席失败且本地无引用、或未 fetch 且
                 # 本地无引用：孤儿面状态未知，出声不冒充只有

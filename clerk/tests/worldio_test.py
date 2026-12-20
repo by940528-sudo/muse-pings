@@ -437,6 +437,51 @@ class GitReadPublishTest(unittest.TestCase):
         got = {r["id"]: r["title"] for r in rows}
         self.assertEqual(got, {7: "孤儿新版", 8: "孤儿独有"})
 
+    def test_read_board_archived_stale_copy_not_resurrected(self):
+        # 墓碑回归：main 旧 ready gen1 副本已归档（gen2
+        # done）不得进 world 活板；重开行（gen 高于归档
+        # 版）保留。归档版只读合并候选子集。
+        base = {"id": 9, "owner": "bai11", "state": "ready",
+                "blocked_by": [], "lease_until": 0, "gen": 1,
+                "ref": "ops#685", "title": "main旧ready副本",
+                "updated": 1797100000, "kind": "work", "src": "",
+                "due": 0, "holder": "", "meta": "", "branch": "",
+                "next": "", "wo": ""}
+        with open(os.path.join(self.root, "board", "9.tsv"),
+                  "w") as f:
+            f.write(teamlib.dump_row(base))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "stale main copy")
+        git(self.root, "checkout", "-q", "--orphan", "board")
+        git(self.root, "rm", "-q", "-rf", ".")
+        os.makedirs(os.path.join(self.root, "board"))
+        with open(os.path.join(self.root, "board", "10.tsv"),
+                  "w") as f:
+            f.write(teamlib.dump_row(dict(
+                base, id=10, title="重开行", state="doing",
+                gen=3, updated=1797100300)))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "orphan board")
+        git(self.root, "checkout", "-q", "--orphan", "archive")
+        git(self.root, "rm", "-q", "-rf", ".")
+        os.makedirs(os.path.join(self.root, "board-archive"))
+        for rid in (9, 10):
+            with open(os.path.join(
+                    self.root, "board-archive", f"{rid}.tsv"),
+                    "w") as f:
+                f.write(teamlib.dump_row(dict(
+                    base, id=rid, state="done", gen=2,
+                    updated=1797100200)))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "archive")
+        git(self.root, "checkout", "-q", "main")
+        rows, deg = worldio.read_board_git(self.root, ref="main",
+                                           fetch=False)
+        self.assertEqual(deg, [])
+        got = {r["id"]: r["title"] for r in rows}
+        self.assertNotIn(9, got)
+        self.assertEqual(got[10], "重开行")
+
     def test_read_archived_board_subset_by_open_refs(self):
         # 板行 4456：归档子集只带 open 单名下行，供 derive
         # 待关判读；已关/无关单归档行不进快照。
