@@ -1,9 +1,10 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 05:52 JST（epoch 1797799933）
+- 生成：2026-12-21 05:53 JST（epoch 1797800000）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：18（used 830→848，remaining 4152）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 867→871，remaining 4129）
 - 卡住 21 项（blocker_idle×8、progress_stalled×3、stale_unblocked×10）
+- GitHub 侧 51 处读不到（unknown 不当干净）
 
 ## 卡住 21 项
 
@@ -33,22 +34,78 @@
   - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
 - [stale_unblocked] 板行 5708 （ops#737）#5708（owner pool）无未满足前置，静默起算=1797794208（max(updated=1797794208, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5665（owner pool，ready）已 146 分钟，#5665 自 updated 起静默 147 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5665（owner pool，ready）已 147 分钟，#5665 自 updated 起静默 149 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5665（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5666（owner pool，ready）已 146 分钟，#5666 自 updated 起静默 147 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5666（owner pool，ready）已 147 分钟，#5666 自 updated 起静默 149 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5666（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5667（owner pool，ready）已 146 分钟，#5667 自 updated 起静默 147 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5667（owner pool，ready）已 147 分钟，#5667 自 updated 起静默 148 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5667（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5668（owner pool，ready）已 146 分钟，#5668 自 updated 起静默 147 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5668（owner pool，ready）已 147 分钟，#5668 自 updated 起静默 148 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5668（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5669（owner pool，ready）已 146 分钟，#5669 自 updated 起静默 147 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5669（owner pool，ready）已 147 分钟，#5669 自 updated 起静默 148 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5669（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5670（owner pool，ready）已 146 分钟，#5670 自 updated 起静默 146 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5670（owner pool，ready）已 147 分钟，#5670 自 updated 起静默 148 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5670（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5671（owner pool，ready）已 146 分钟，#5671 自 updated 起静默 146 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5671（owner pool，ready）已 147 分钟，#5671 自 updated 起静默 147 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5671（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5672（owner pool，ready）已 146 分钟，#5672 自 updated 起静默 146 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5672（owner pool，ready）已 147 分钟，#5672 自 updated 起静默 147 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5672（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+
+## 读不到（不当干净）
+
+- 44 个 ref 的 GitHub 状态读不到
+- ops#685：issues/685 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 948s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#723：issues/723 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 948s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#737：issues/737 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 948s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#741：issues/741 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 948s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#742：issues/742 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 948s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#743：issues/743 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 949s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#744：issues/744 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 949s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#745：issues/745 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 949s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#750：issues/750 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 949s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#754：issues/754 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 949s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#755：issues/755 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 949s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#757：issues/757 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 949s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#758：issues/758 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 950s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#759：issues/759 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 950s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#761：issues/761 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 950s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#762：issues/762 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 950s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#763：issues/763 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 950s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#765：issues/765 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 950s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#766：issues/766 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 951s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#767：issues/767 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 951s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#768：issues/768 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 951s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#769：issues/769 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 951s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#770：issues/770 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 951s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#771：issues/771 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 951s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#772：issues/772 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 951s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#773：issues/773 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 952s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#774：issues/774 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 952s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#775：issues/775 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 952s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#776：issues/776 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 952s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#777：issues/777 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 952s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#778：issues/778 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 953s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#779：issues/779 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 953s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#780：issues/780 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 953s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#781：issues/781 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 953s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#782：issues/782 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 953s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#783：issues/783 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 953s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#784：issues/784 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 954s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#785：issues/785 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 954s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#786：issues/786 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 954s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#787：issues/787 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 954s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#788：issues/788 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 954s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#789：issues/789 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 954s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#791：issues/791 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 955s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- pings#325：issues/325 LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 955s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- 跨仓快照失败的仓：['muse-ops', 'muse-trpg', 'muse-btc', 'muse-exp', 'muse-math', 'muse-pings', 'sw-2.5.1']
+- muse-btc：LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 947s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-exp：LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 947s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-math：LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 947s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-ops：LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 947s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-pings：LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 947s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-trpg：LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 947s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- sw-2.5.1：LocalFactsError: world 快照过期/缺失（generated_at=1797799082，年龄 948s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
