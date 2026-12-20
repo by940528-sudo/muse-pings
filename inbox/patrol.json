@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "generated_at": 1797773245,
- "generated_jst": "2026-12-20 22:27",
+ "generated_at": 1797773501,
+ "generated_jst": "2026-12-20 22:31",
  "wake": true,
  "reasons": [
-  "卡住 4 项（owner_silent×1、progress_stalled×2、stale_entity×1）"
+  "卡住 4 项（owner_silent×1、progress_stalled×3）"
  ],
- "hash": "4f342d01a4cf8df2",
+ "hash": "0dd461b7dc240545",
  "count": 4,
  "findings": [
   {
@@ -22,6 +22,20 @@
    "progress_stage": "等5326终结解锁-门槛复核未满足",
    "progress_done": 4,
    "progress_total": 5
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5437,
+   "owner": "bai14",
+   "ref": "ops#708",
+   "waiting_on": "#5437（owner bai14）进度停滞：最后进度 1797771695（epoch）、阶段「复盘已交-等主agent再试装载」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5437.json",
+   "since": 1797771695,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5437.json",
+   "progress_at": 1797771695,
+   "progress_stage": "复盘已交-等主agent再试装载",
+   "progress_done": 3,
+   "progress_total": 4
   },
   {
    "category": "progress_stalled",
@@ -45,43 +59,24 @@
    "waiting_on": "bai12",
    "since": 1797766361,
    "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 5455,
-   "row_ids": [
-    5414,
-    5455,
-    5507
-   ],
-   "owner": "pool",
-   "ref": "ops#704",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797764977,
-   "board_activity_at": 1797767640,
-   "entity_title": "[bai12] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖并登记 5326 份额（板行 5396）",
-   "waiting_on": "ops#704（单）非阻塞静默超 1.5 小时（起算=1797767640，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[bai12] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖」，静默可行动行 #5455",
-   "since": 1797767640,
-   "stale_row_ids": [
-    5455
-   ],
-   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 24.7
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
   "delta": 1,
-  "used_before": 104,
-  "used_after": 105,
-  "remaining_after": 4895,
+  "used_before": 132,
+  "used_after": 133,
+  "remaining_after": 4867,
   "reset": 1797775980
  },
  "whole_skip": {
