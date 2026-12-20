@@ -28,7 +28,7 @@ teamquery），本模块不碰任何 I/O，夹具可全量断言。
 """
 import statistics
 
-import boardactivity
+import boardactivity, langcheck
 import teamlib
 from rules.policy import (  # noqa: E402 阈值单点
     BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC, PATROL_COOLDOWN_SEC, READY_UNCLAIMED_SEC)
@@ -979,7 +979,7 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
     findings.extend(_held_only_findings(snap, now, xrepo))
     stale_entities, stale_unknown = _stale_entity_findings(
         snap, index, now, xrepo, findings)
-    findings.extend(stale_entities)
+    findings.extend(stale_entities + langcheck.nonja_findings(all_rows, now, xrepo, _patrol_cooled))
     if stale_unknown:
         disclosures["stale_entity_unknown_updated"] = stale_unknown
     if gh_unknown:

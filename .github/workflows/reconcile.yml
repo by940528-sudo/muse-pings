@@ -166,6 +166,7 @@ jobs:
           grep '^巡查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           grep '^patrol_wholeskip ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           grep '^patrol_stale_entity ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
+          grep '^patrol_nonja ' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           grep '^久未更新检查行动作' patrol.out >> "$GITHUB_STEP_SUMMARY" || true
           case "$rc" in
             0|10) ;;

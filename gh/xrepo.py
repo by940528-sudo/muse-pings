@@ -77,6 +77,9 @@ class XRepoSource:
                 "updated_at": it.get("updated_at") or "",
                 "merged_at": (it.get("pull_request") or {}).get(
                     "merged_at") or "",
+                # 作者 login 供语言检出点名披露：
+                # 身份认署名，login 只作认不出时的披露兜底。
+                "author_login": (it.get("user") or {}).get("login"),
                 "base_ref": ""}
 
     @staticmethod
@@ -160,7 +163,11 @@ class XRepoSource:
         open_issues, degraded}} 或 {仓: {error}}，形状为全量快照
         的子集，供只消费 open 面（number/title/updated_at）的
         查询面（team stuck zombie/stale_entity）用，不付 closed
-        列表与逐 PR extras 的串行 REST 税。列表读法与条目形状
+        列表与逐 PR extras 的串行 REST 税。例外：REPO_LANG
+        语言规矩仓补 open 单/PR 评论面（issue_comments/
+        pr_comments，巡查语言检出吃评论；语言仓少、
+        open 面小，逐对象 1 请求，deadline 到期/读失败记
+        None＋degraded 不假报干净）。列表读法与条目形状
         复用 _list_issues/_pr_item 单点，不另拼口径。deadline 为
         time.monotonic() 时刻：到期后未读的仓标 error（预算
         unknown），不发起新请求；progress(repo) 每仓读前回调
@@ -192,8 +199,45 @@ class XRepoSource:
                     for it in opened if "pull_request" not in it]
             except Exception as e:
                 entry = {"error": f"{type(e).__name__}: {e}"}
+            if "error" not in entry and schema.repo_lang(repo):
+                self._lang_comments_into(repo, entry, deadline)
             snap[repo] = entry
         return snap
+
+    def _lang_comments_into(self, repo, entry, deadline=None):
+        """语言规矩仓 open 单/PR 评论面补齐：巡查
+        轻量快照默认无评论，语言检出须吃评论，故只对
+        REPO_LANG 仓逐 open 对象补取。deadline 到期或读
+        失败记 None＋degraded（证据面不全披露，不当无
+        评论）；已在位者跳过。"""
+        import time as _time
+        full = f"{OWNER}/{repo}"
+        for key, items in (("issue_comments",
+                            entry.get("open_issues") or []),
+                           ("pr_comments",
+                            entry.get("open_prs") or [])):
+            comments = entry.setdefault(key, {})
+            for it in items:
+                n = it.get("number")
+                if n is None or str(n) in comments:
+                    continue
+                if deadline is not None \
+                        and _time.monotonic() >= deadline:
+                    comments[str(n)] = None
+                    entry["degraded"].append(
+                        f"{repo}#{n} 评论未读（时延预算耗尽，"
+                        "语言检出本轮跳过该对象评论面）")
+                    continue
+                try:
+                    comments[str(n)] = [
+                        self._comment_item(c)
+                        for c in self._get_comments(full, n)]
+                except Exception as e:
+                    comments[str(n)] = None
+                    entry["degraded"].append(
+                        f"{repo}#{n} 评论读取失败"
+                        f"（{type(e).__name__}: {e}），"
+                        "语言检出本轮跳过该对象评论面")
 
     def _build_snapshot_rest(self, repos=XREPO_REPOS, now=None):
         """各仓现状快照。now 为 epoch 秒（已合入 PR 的回看窗起点由此算）。
@@ -567,29 +611,33 @@ class XRepoSource:
 
 
     def _pings_issue_comments_extras(self, snap):
-        """斜杠命令轮询扫描的证据面补齐（仅 muse-pings，ops#209）：
-        全部开放 Issue（非 PR）补评论，planner 扫近期 /blocked、
-        /handoff、/ask、/round。开放 PR 评论已由 _pr_verdict_extras
-        全取，不重复。逐项失败只降级披露：评论读不到记 None，
-        planner 本轮跳过该单。"""
-        pings = snap.get("muse-pings")
-        if not pings or pings.get("error"):
-            return
-        full = f"{OWNER}/muse-pings"
-        for issue in pings.get("open_issues") or []:
-            n = issue.get("number")
-            if n is None:
+        """开放 Issue 评论面补齐：muse-pings 斜杠命令轮询扫描
+        （planner 扫近期 /blocked、/handoff、/ask、/round）
+        ＋ REPO_LANG 语言规矩仓语言检出（文员全量快照吃
+        sw 单评论）。开放 PR 评论已由
+        _pr_verdict_extras 全取，不重复。逐项失败只降级
+        披露：评论读不到记 None，本轮跳过该单。"""
+        for repo, entry in snap.items():
+            if repo != "muse-pings" and not schema.repo_lang(repo):
                 continue
-            try:
-                data = self._get_comments(full, n)
-                pings["issue_comments"][str(n)] = [
-                    self._comment_item(c) for c in data]
-            except Exception as e:
-                pings["issue_comments"][str(n)] = None
-                pings["degraded"].append(
-                    f"muse-pings#{n} 评论读取失败"
-                    f"（{type(e).__name__}: {e}），斜杠命令扫描"
-                    f"本轮跳过该单")
+            if not entry or entry.get("error"):
+                continue
+            full = f"{OWNER}/{repo}"
+            for issue in entry.get("open_issues") or []:
+                n = issue.get("number")
+                if n is None or str(n) in (
+                        entry.get("issue_comments") or {}):
+                    continue
+                try:
+                    data = self._get_comments(full, n)
+                    entry["issue_comments"][str(n)] = [
+                        self._comment_item(c) for c in data]
+                except Exception as e:
+                    entry["issue_comments"][str(n)] = None
+                    entry["degraded"].append(
+                        f"{repo}#{n} 评论读取失败"
+                        f"（{type(e).__name__}: {e}），"
+                        "本轮跳过该单评论面")
 
 
     # ---------- GraphQL 挪池路径（by940528-sudo/muse-ops#452） ----------
@@ -598,11 +646,13 @@ class XRepoSource:
         "author { login }")
     _GQL_ISSUE_FIELDS = (
         "id number title body createdAt updatedAt closedAt "
+        "author { login } "
         "comments(first: 100) @include(if: $issueComments) "
         "{ totalCount pageInfo { hasNextPage endCursor } "
         "nodes { %s } }" % _GQL_COMMENT_FIELDS)
     _GQL_PR_FIELDS = (
         "id number title body createdAt updatedAt mergedAt closedAt "
+        "author { login } "
         "headRefOid headRefName baseRefName "
         "commits(last: 1) { nodes { commit { committedDate } } } "
         "comments(first: 100) { totalCount "
@@ -610,6 +660,7 @@ class XRepoSource:
         % _GQL_COMMENT_FIELDS)
     _GQL_CLOSED_PR_FIELDS = (
         "id number title body createdAt updatedAt mergedAt closedAt "
+        "author { login } "
         "baseRefName headRefOid "
         "commits(last: 1) { nodes { commit { committedDate message } } } "
         "mergeCommit { oid message } "
@@ -719,7 +770,8 @@ class XRepoSource:
     def _gql_repo_entry(self, repo, since_iso, known_heads):
         """单仓 GraphQL 快照条目（形状与 REST 路径逐键同形）。"""
         from . import source
-        issue_comments = repo in ("muse-ops", "muse-pings")
+        issue_comments = repo in ("muse-ops", "muse-pings") \
+            or bool(schema.repo_lang(repo))  # 语言仓单评论面
         open_issues = self._gql_connection(
             repo, "openIssues", self._GQL_ISSUE_FIELDS,
             issue_comments, page_size=25 if issue_comments else 100)
@@ -749,6 +801,7 @@ class XRepoSource:
                 "created_at": n.get("createdAt") or "",
                 "updated_at": n.get("updatedAt") or "",
                 "merged_at": "",
+                "author_login": (n.get("author") or {}).get("login"),
                 "base_ref": n.get("baseRefName") or ""})
             commits = ((n.get("commits") or {}).get("nodes")
                        or [])
@@ -789,6 +842,7 @@ class XRepoSource:
                 "title": n.get("title") or "",
                 "body": n.get("body") or "",
                 "merged_at": "", "base_ref": "",
+                "author_login": (n.get("author") or {}).get("login"),
                 "created_at": n.get("createdAt") or "",
                 "updated_at": n.get("updatedAt") or ""})
             if issue_comments:
@@ -818,6 +872,8 @@ class XRepoSource:
                     "created_at": n.get("createdAt") or "",
                     "updated_at": n.get("updatedAt") or "",
                     "merged_at": n.get("mergedAt") or "",
+                    "author_login":
+                        (n.get("author") or {}).get("login"),
                     "base_ref": n.get("baseRefName") or ""}
             entry["closed_prs"].append(item)
             if item["merged_at"]:
@@ -865,6 +921,7 @@ class XRepoSource:
                 "created_at": n.get("createdAt") or "",
                 "updated_at": n.get("updatedAt") or "",
                 "merged_at": "", "base_ref": "",
+                "author_login": (n.get("author") or {}).get("login"),
                 "closed_at": n.get("closedAt") or ""})
         # merged PR 关联单正文/状态：先吃本仓列表已有事实，
         # 缺的（窗外关闭等）才 REST 逐个补读。
