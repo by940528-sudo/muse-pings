@@ -334,7 +334,7 @@ REPO_REGISTRY = ( ("muse-ops", "ops", "main"),
     ("muse-exp", "exp", "main"),
     ("muse-math", "math", "main"),
     ("muse-pings", "pings", "main"),
-    ("sw-2.5.1", "sw", "main"),
+    ("sword-world-2-5", "sw", "sw25-convert-v1"),
 )
 
 REPO_NAMES = tuple(name for name, _short, _base in REPO_REGISTRY)
@@ -371,9 +371,9 @@ def repo_ref_alt():
 _LEGACY_PREFIX = {**{k.lower(): v for k, v in REPO_SHORT.items()},
                   **{short.lower(): short for short in REPO_FULL}}
 
-# 旧仓名别名（同类）：游戏仓旧名 TRPG-muse 与注册表muse-trpg 同仓，板上存量行两种 ref 写法并存（trpg#N 与
-# TRPG-muse#N）；不认别名时 make_ref/normalize_ref 异判，文员对账认不出同 PR 覆盖行（重复建行/误判取代）。别名只进 ref 判读，不进注册表（对账范围仍以注册表为准）。
-_REPO_ALIAS = {"trpg-muse": "trpg"}
+# 旧仓名别名（同类）：TRPG-muse 与 muse-trpg、sw-2.5.1 与 sword-world-2-5 均仓改名同仓，存量新旧 ref 并存；不认别名时 make_ref/normalize_ref 异判、文员对账认不出同 PR 覆盖行。别名只进 ref 判读（含 URL 仓段 _URL_REPO，短名不进表不猜），不进注册表。
+_REPO_ALIAS = {"trpg-muse": "trpg", "sw-2.5.1": "sw"}
+_URL_REPO = {**{n.lower(): sh for n, sh, _b in REPO_REGISTRY}, **_REPO_ALIAS}
 
 _REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
                **{short.lower(): short for _n, short, _b in REPO_REGISTRY},
@@ -394,8 +394,8 @@ def parse_ref(ref):
     N 按该仓。"""
     s = (ref or "").strip()
     m = _URL_RE.match(s)
-    if m:  # URL 仓段是仓全名：只认注册表内全名（大小写不敏感），注册表外/短名不猜
-        short = {n.lower(): sh for n, sh, _b in REPO_REGISTRY}.get(m.group(2).lower())
+    if m:  # URL 仓段是仓全名：认注册表全名＋旧名别名（大小写不敏感），注册表外/短名不猜
+        short = _URL_REPO.get(m.group(2).lower())
         return (short, int(m.group(3))) if short and m.group(1).lower() == ACCOUNT_LOGIN.lower() else None
     m = _CANON_RE.match(s)
     if m:

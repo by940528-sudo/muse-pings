@@ -2446,14 +2446,16 @@ def presence_line(rows, stamps, me, now):
 def route_lines():
     """team next 头部路由行：决断/异常一律进池认领，不指固定岗位。"""
     dev_repos = [n for n in REPO_NAMES if REPO_BASE[n] == "dev"]
-    main_repos = [n for n in REPO_NAMES if REPO_BASE[n] != "dev"]
+    # 非 dev 仓按注册表实际 base 分组派生文案（sw 仓 base 非 main，硬写误导定向）。
+    direct = "；".join(f"{'、'.join(n for n in REPO_NAMES if REPO_BASE[n] == b)} 无 dev、PR 一审直合 {b}"
+                        for b in dict.fromkeys(REPO_BASE[n] for n in REPO_NAMES if REPO_BASE[n] != "dev"))
     route = ("路由：决断落 decide 行进池、非当事人认领者裁（team add --kind decide "
              "--parties <当事人> [--due <时刻> --default <默认裁定>]，涉事者不可认领，"
              "bai0 专属清单与无先例首例才找 bai0）；请审/改派/验收/异常处置"
              "一律落 pool 行不指人，标题写清上下文。CR 直接丢活板池子不指人，"
              "一审制、作者不自审，一审通过由审查者合入目标分支"
              f"（PR 按仓定向：{' 与 '.join(dev_repos)} 走 dev，"
-             f"{'、'.join(main_repos)} 无 dev、PR 一审直合 main）；"
+             f"{direct}）；"
              "开工从目标分支最新状态拉新分支再改，提审前把目标分支最新状态"
              "合进自己分支、冲突解完，确认无冲突才提审；"
              f"仅 {' 与 '.join(dev_repos)} 有 dev→main，由用户或 bai0 触发、"
@@ -2462,8 +2464,6 @@ def route_lines():
              "合 dev 后须等发版才生效，工具/spec 在无 dev 的仓合入 main "
              "即生效，自动更新读 origin/main）。")
     return [route]
-
-
 
 
 def blocking_lines(rows, me, now):
