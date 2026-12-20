@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797794275,
- "generated_jst": "2026-12-21 04:17",
+ "generated_at": 1797794461,
+ "generated_jst": "2026-12-21 04:21",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×2）"
+  "卡住 3 项（owner_silent×1、progress_stalled×2）"
  ],
- "hash": "dde03eae461d2ddc",
- "count": 2,
+ "hash": "c05e2ec12b97a156",
+ "count": 3,
  "findings": [
   {
    "category": "progress_stalled",
@@ -36,6 +36,15 @@
    "progress_stage": "",
    "progress_done": null,
    "progress_total": null
+  },
+  {
+   "category": "owner_silent",
+   "row_id": 5615,
+   "owner": "bai13",
+   "ref": "ops#736",
+   "waiting_on": "bai13",
+   "since": 1797790852,
+   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
   }
  ],
  "expected_waiting": [],
@@ -46,14 +55,14 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.6
  },
  "error": null,
  "rest": {
-  "delta": 18,
-  "used_before": 99,
-  "used_after": 117,
-  "remaining_after": 4883,
+  "delta": 7,
+  "used_before": 181,
+  "used_after": 188,
+  "remaining_after": 4812,
   "reset": 1797797665
  },
  "whole_skip": {
