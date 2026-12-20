@@ -1,21 +1,81 @@
 {
  "schema": 1,
- "generated_at": 1797804943,
- "generated_jst": "2026-12-21 07:15",
+ "generated_at": 1797807546,
+ "generated_jst": "2026-12-21 07:59",
  "wake": true,
  "reasons": [
-  "卡住 1 项（ready_unclaimed×1）"
+  "卡住 7 项（lease_expired×1、progress_stalled×1、ready_unclaimed×5）",
+  "GitHub 侧 4 处读不到（unknown 不当干净）"
  ],
- "hash": "fb3f1f0cc7a32c37",
- "count": 1,
+ "hash": "39d5e7838b5b5e13",
+ "count": 7,
  "findings": [
   {
+   "category": "progress_stalled",
+   "row_id": 5879,
+   "owner": "bai2",
+   "ref": "ops#772",
+   "waiting_on": "#5879（owner bai2）进度停滞：最后进度 1797804153（epoch）、阶段「清行准备」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/5879.json",
+   "since": 1797804153,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5879.json",
+   "progress_at": 1797804153,
+   "progress_stage": "清行准备",
+   "progress_done": 1,
+   "progress_total": 4
+  },
+  {
+   "category": "lease_expired",
+   "row_id": 5850,
+   "owner": "bai4",
+   "ref": "",
+   "waiting_on": "bai4",
+   "since": 1797806466,
+   "action": "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派"
+  },
+  {
    "category": "ready_unclaimed",
-   "row_id": 5854,
+   "row_id": 5919,
    "owner": "pool",
    "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；份额已齐）",
-   "since": 1797804217,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai15）",
+   "since": 1797807316,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 5922,
+   "owner": "pool",
+   "ref": "ops#717",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai15）",
+   "since": 1797807325,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 5924,
+   "owner": "pool",
+   "ref": "ops#717",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai15）",
+   "since": 1797807334,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 5925,
+   "owner": "pool",
+   "ref": "ops#717",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai15）",
+   "since": 1797807343,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 5928,
+   "owner": "pool",
+   "ref": "ops#717",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai4、bai6、bai15）",
+   "since": 1797807351,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
@@ -27,24 +87,31 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.8,
+  "gh_unknown_detail": {
+   "sw#1": "issues/1 HTTP 404: by940528-sudo/sw-2.5.1#1 不在 world facts（generated_at=1797807323）",
+   "sw#2": "issues/2 HTTP 404: by940528-sudo/sw-2.5.1#2 不在 world facts（generated_at=1797807323）",
+   "sw#3": "issues/3 HTTP 404: by940528-sudo/sw-2.5.1#3 不在 world facts（generated_at=1797807323）",
+   "sw#4": "issues/4 HTTP 404: by940528-sudo/sw-2.5.1#4 不在 world facts（generated_at=1797807323）"
+  },
+  "gh_unknown_refs": 4
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 25,
-  "used_after": 29,
-  "remaining_after": 4971,
+  "delta": 6,
+  "used_before": 821,
+  "used_after": 827,
+  "remaining_after": 4173,
   "reset": 1797808495
  },
  "whole_skip": {
   "members": {
    "bai11": {
-    "count_24h": 1,
-    "detected_24h": 7,
+    "count_24h": 2,
+    "detected_24h": 8,
     "verified_24h": 6,
-    "last_epoch": 1797798441,
-    "last_gap_min": 30.1,
+    "last_epoch": 1797806950,
+    "last_gap_min": 31.7,
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 5783,
