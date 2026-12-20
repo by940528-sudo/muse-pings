@@ -8,6 +8,7 @@ import sys
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
+import boardactivity  # noqa: E402 预期等待判据单点
 import teamlib  # noqa: E402
 from rules import policy # noqa: E402 阈值单点
 from rules.predicates import (  # noqa: E402 判据单点
@@ -238,7 +239,8 @@ def _reap_ready_doing(ctx):
     branch_pushed = ctx["branch_pushed"]
     skipped = 0
     for r in rows:
-        if teamlib.is_held(r):
+        if teamlib.is_held(r) or \
+                boardactivity.expected_wait_active(r, t):
             continue
         # 个人机绑定行存量恢复（ops#704 板行 5511）：带
         # personal_owner 标记的 ready 行若 owner 已被误改派给
@@ -392,7 +394,8 @@ def _reap_sla(ctx):
         if (r["state"] != "ready" or r["blocked_by"]
                 or r["owner"] == "pool"
                 or not teamlib.is_check_row(r)
-                or teamlib.is_held(r)):
+                or teamlib.is_held(r)
+                or boardactivity.expected_wait_active(r, t)):
             continue
         if (t - r["updated"]) <= 2 * T1:
             continue
@@ -412,7 +415,8 @@ def _reap_sla(ctx):
         if (r["state"] != "ready" or r["blocked_by"]
                 or r["owner"] in ("pool", "bai0")
                 or teamlib.is_personal_row(r)
-                or teamlib.is_held(r)):
+                or teamlib.is_held(r)
+                or boardactivity.expected_wait_active(r, t)):
             continue
         if teamlib.is_check_row(r):
             continue

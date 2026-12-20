@@ -165,10 +165,12 @@ def progress_stall(row, now, by_id=None, archived_ids=()):
     """进度停滞判读（teamlib.progress_stall 转调本单点）：
     doing＋派单标记＋进度指针，基准 max(dispatched,
     progress_at, 解锁时刻) 超阈值返回停滞 dict，否则 None。
-    held 与门控等待豁免；派单超保护期由 dispatch_stale
-    承接不双报。"""
+    held、门控等待与预期等待未到期（expected_wait_active，
+    双件登记不依赖 hold，ops#715 板行 5542）豁免；派单超
+    保护期由 dispatch_stale 承接不双报。"""
     row = row or {}
-    if row.get("state") != "doing" or teamlib.is_held(row):
+    if row.get("state") != "doing" or teamlib.is_held(row) \
+            or expected_wait_active(row, now):
         return None
     resume = gate_resume_at(row, by_id, archived_ids, now=now)
     if resume is None:
@@ -188,14 +190,15 @@ def progress_stall(row, now, by_id=None, archived_ids=()):
 
 
 def expected_wait(row):
-    """裁定背书预期等待机读呈现（出处见 PR 正文）：held 行 meta
+    """裁定背书预期等待机读呈现（出处见 PR 正文）：行 meta
     expected_wait_until（到期 epoch）＋
     expected_wait_evidence（裁定证据 http(s) 链接）双齐
-    才成立，返回 (until, evidence)；缺一/坏值/未 hold
-    返回 None（不抑制、照常检出，防无出处等待掩盖停滞）。
-    登记入口 team note --wait-until/--wait-evidence。"""
-    if not teamlib.is_held(row):
-        return None
+    才成立，返回 (until, evidence)；缺一/坏值返回 None
+    （不抑制、照常检出，防无出处等待掩盖停滞）。不要求
+    hold（ops#715 板行 5542）：双件本身含到期与裁定证据，
+    note 登记不写 hold，旧 held 前置使已登记行仍被巡查
+    逐轮报停滞；hold+双件存量行行为不变。登记入口
+    team note --wait-until/--wait-evidence。"""
     meta = teamlib.parse_meta((row or {}).get("meta") or "")
     until = str(meta.get("expected_wait_until") or "").strip()
     ev = str(meta.get("expected_wait_evidence") or "").strip()
@@ -207,7 +210,9 @@ def expected_wait(row):
 
 
 def expected_wait_active(row, now):
-    """预期等待未到期（now < until）：三类活动检出抑制。"""
+    """预期等待未到期（now < until）：活动检出/回收抑制
+    （progress_stalled/owner_silent/dispatch_stale/
+    lease_expired/stale_unblocked/租约回收/SLA）。"""
     ew = expected_wait(row)
     return bool(ew and now < ew[0])
 
