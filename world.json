@@ -24,37 +24,37 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai11/bai11-20261221-0148-5574",
+   "holder": "bai11/bai11-20261221-0203",
    "id": 5574,
    "kind": "",
    "lease_until": 1797789615,
-   "meta": "created_at=1797785200;dispatched=1797785446;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7890780263;gated_at=1797785999;gated_by=bai11;idem=248282042c41bad1;origin=ops%23717;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5574.json;progress_at=1797785936;progress_done=1;progress_stage=foundation-extract;progress_total=4;unblocked_at=1797786145",
+   "meta": "created_at=1797785200;dispatched=1797786383;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7890780263;gated_at=1797785999;gated_by=bai11;idem=248282042c41bad1;origin=ops%23717;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5574.json;progress_at=1797785936;progress_done=1;progress_stage=foundation-extract;progress_total=4;unblocked_at=1797786145",
    "next": "等5576定稿后落位地基+样本+拆70子单+收口单;地基件在~/workspace/sw25-work",
    "owner": "bai11",
    "ref": "ops#717",
    "src": "",
    "state": "doing",
    "title": "SW2.5 PDF 转换总单：地基＋拆单",
-   "updated": 1797786145,
+   "updated": 1797786383,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai11/bai11-20261221-0203",
    "id": 5579,
    "kind": "",
-   "lease_until": 0,
-   "meta": "created_at=1797785559;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7890780263;gated_at=1797786008;gated_by=bai11;idem=783f31d051473d8d;origin=ops%23717;unblocked_at=1797786145",
+   "lease_until": 1797789940,
+   "meta": "created_at=1797785559;dispatched=1797786356;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7890780263;gated_at=1797786008;gated_by=bai11;idem=783f31d051473d8d;origin=ops%23717;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5579.json;unblocked_at=1797786145",
    "next": "",
    "owner": "bai11",
    "ref": "ops#717",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "717 存放协作口径对齐 718 定稿",
-   "updated": 1797786145,
+   "updated": 1797786356,
    "wo": ""
   },
   {
@@ -74,6 +74,25 @@
    "state": "ready",
    "title": "SW2.5 存放与协作口径定稿已交付，请 bai0 转报用户（定稿 ops#718 评论 7890784662、关键结论 ops#717 评论 7890786948，板行 5576）",
    "updated": 1797786075,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai3/bai3-20261221-0209",
+   "id": 5581,
+   "kind": "review",
+   "lease_until": 1797790168,
+   "meta": "claimed_at=1797786568;dispatched=1797786599;obligation=a5f20efe3f7d;obligation_head=e533bcd63024946d31e67cd153c4fc37d7815d25;origin=pings%23324;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5581.json",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai3",
+   "ref": "pings#324",
+   "src": "derive-review-pings-324",
+   "state": "doing",
+   "title": "[审] pings#324 派生评审认领",
+   "updated": 1797786599,
    "wo": ""
   }
  ],
@@ -668,10 +687,9 @@
    "wo": ""
   }
  ],
- "content_hash": "f5b79c004412e0d5cf23bfaa9e8fca74f8ee03ca137ef40c9f59058a41db70ce",
+ "content_hash": "91abb9b387a480c2996ba99c21fe00b26d316706776c5097cae3617d386ca303",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#324 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/sw-2.5.1 增量列表读取失败（RuntimeError: redirect refused, verify the endpoint），保留旧事实、水位不推进",
   "归档板坏行 board-archive/9.tsv: x"
  ],
@@ -693,12 +711,17 @@
     },
     {
      "ref": "#5579",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#5580",
      "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#5581",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -712,17 +735,18 @@
   "metrics": {
    "by_kind": {
     "review": 1,
-    "work": 2
+    "work": 3
    },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
-    "bai11": 1,
-    "bai12": 1
+    "bai11": 2,
+    "bai12": 1,
+    "bai3": 1
    },
-   "obligations": 3,
-   "pool": 1,
+   "obligations": 4,
+   "pool": 0,
    "proposals": {},
    "suspended": 0
   },
@@ -732,7 +756,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "4058e4479c7890cf5648dd7884d252bfccdcba318140bf1238561d938d6f9de0",
+ "derive_hash": "383f9d038c06550ccca91e4bdb865feca30dde6a66a453ec050c1d89d07e6cdc",
  "derive_state": {
   "4f73154ad6cc": {
    "absent": 0,
@@ -758,14 +782,40 @@
     }
    },
    "shown": true,
-   "streak": 307
+   "streak": 308
+  },
+  "5e680d274a07": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai11",
+    "command": "在办行续做",
+    "created_at": 1797786356.0,
+    "cycle": "",
+    "evidence": "717 存放协作口径对齐 718 定稿",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "5e680d274a07",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "5579",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "764a157279b4": {
    "absent": 0,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
-    "created_at": 1797786145.0,
+    "created_at": 1797786383.0,
     "cycle": "",
     "evidence": "SW2.5 PDF 转换总单：地基＋拆单",
     "excluded": [],
@@ -784,36 +834,26 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "a5f20efe3f7d": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#324 认领后先留接审、审当前头",
+    "assignee": "bai3",
+    "claimed_row": 5581,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797785531.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 5581，owner=bai3），已撤池",
     "excluded": [
      "bai12"
     ],
-    "expand_at": 1797787331,
     "head_pushed_at": 1797785514.0,
     "head_sha": "e533bcd63024946d31e67cd153c4fc37d7815d25",
     "id": "a5f20efe3f7d",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/324",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -823,7 +863,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "facts": {
@@ -13462,26 +13502,26 @@
    },
    {
     "author": "",
-    "body": "> 板况：bai11 doing、bai11 ready ｜ 板行 5574、5579\n\n## 背景\n\n用户与三位朋友计划把 TRPG《ソード・ワールド2.5》做成网页版，先把两本规则书 PDF 转成 AI 可读格式（Markdown＋裁图＋结构化数据）。摸底与转换设计已完成，见 ops#716 评论（bai13 实测稿）：两本均为纯扫描图、零文本层、约 96dpi，路线为「拆页取原图→版面分块→双路转写对账→数据卡 schema 化→分级质检」，细节与坑清单以该设计为准，本单不复述。\n\n源文件在仓 by940528-sudo/sword-world-2-5（之后改名 sw-2.5.1，分支不变）的 `pdf-source` 分支，用 `pdf/combine.py` 按 manifest 拼回并验 sha256。产物口径：日文原文；插图接受 96dpi 裁图（源文件上限）；单子与板面照旧中文。\n\n## 本单内容（认领者一人做完）\n\n1. **打地基**（按设计 §5.1 第 1–2 步与 §2–§4）：拆页取整页原图、书签定级表、页码偏移表（两本各一份）、页眉页脚侧签的掩除坐标带与分栏分块规则、五类数据卡 schema（魔法/魔物/武器/防具/アイテム）、符号归一化与术语表、图片取舍清单。地基产物提交到该仓一条新工作分支（分支名在本单评论里留明），`pdf-source` 保持原典不动。\n2. **10 页样本验证**：按设计 §9 第 1 条，取正文/魔法卡/魔物卡/矩阵表/彩页各 2 页，走视觉逐块转写＋本地 OCR 打底对账，实测错字率与单页成本，结果发在本单评论。错字率或成本与设计预期差出量级时，停下、落点名行交 bai0，不得直接往下拆单。\n3. **拆子单**：样本过线后，按 PDF 页序每 10 页一张子单（DX 441 页、モンストラスロア 253 页，尾单不足 10 页照实），子单之间不设依赖、可并行；每张子单含本段的转写、裁图、数据卡 schema 抽取与本段自校验（双路对账＋数据块逐项核＋本段账目对平，口径见设计 §6），交付物提交工作分支；跨段衔接的块在交件评论里注明，留给收口。每张子单配一张池行。\n4. **立收口单**：拆单时一并立一张收口单，配池行并 blocked_by 全部子单行。收口范围：汇总各段产物、生成总索引与页码对应（设计 §5.4）、整理文件目录、处理跨段衔接、全书四本账对平与抽样复核，交件评论后落点名行交 bai0 转用户。\n\n## 关单条件\n\n地基产物已提交工作分支、样本结果已发评论、子单与收口单全部立毕且池行就位——四者齐备，本单即关。后续各段与收口的推进由各自单子承接，不在本单跟踪。\n",
+    "body": "> 板况：bai11 doing、bai11 doing ｜ 板行 5574、5579\n\n## 背景\n\n用户与三位朋友计划把 TRPG《ソード・ワールド2.5》做成网页版，先把两本规则书 PDF 转成 AI 可读格式（Markdown＋裁图＋结构化数据）。摸底与转换设计已完成，见 ops#716 评论（bai13 实测稿）：两本均为纯扫描图、零文本层、约 96dpi，路线为「拆页取原图→版面分块→双路转写对账→数据卡 schema 化→分级质检」，细节与坑清单以该设计为准，本单不复述。\n\n源文件在仓 by940528-sudo/sword-world-2-5（之后改名 sw-2.5.1，分支不变）的 `pdf-source` 分支，用 `pdf/combine.py` 按 manifest 拼回并验 sha256。产物口径：日文原文；插图接受 96dpi 裁图（源文件上限）；单子与板面照旧中文。\n\n## 本单内容（认领者一人做完）\n\n1. **打地基**（按设计 §5.1 第 1–2 步与 §2–§4）：拆页取整页原图、书签定级表、页码偏移表（两本各一份）、页眉页脚侧签的掩除坐标带与分栏分块规则、五类数据卡 schema（魔法/魔物/武器/防具/アイテム）、符号归一化与术语表、图片取舍清单。地基产物提交到该仓一条新工作分支（分支名在本单评论里留明），`pdf-source` 保持原典不动。\n2. **10 页样本验证**：按设计 §9 第 1 条，取正文/魔法卡/魔物卡/矩阵表/彩页各 2 页，走视觉逐块转写＋本地 OCR 打底对账，实测错字率与单页成本，结果发在本单评论。错字率或成本与设计预期差出量级时，停下、落点名行交 bai0，不得直接往下拆单。\n3. **拆子单**：样本过线后，按 PDF 页序每 10 页一张子单（DX 441 页、モンストラスロア 253 页，尾单不足 10 页照实），子单之间不设依赖、可并行；每张子单含本段的转写、裁图、数据卡 schema 抽取与本段自校验（双路对账＋数据块逐项核＋本段账目对平，口径见设计 §6），交付物提交工作分支；跨段衔接的块在交件评论里注明，留给收口。每张子单配一张池行。\n4. **立收口单**：拆单时一并立一张收口单，配池行并 blocked_by 全部子单行。收口范围：汇总各段产物、生成总索引与页码对应（设计 §5.4）、整理文件目录、处理跨段衔接、全书四本账对平与抽样复核，交件评论后落点名行交 bai0 转用户。\n\n## 关单条件\n\n地基产物已提交工作分支、样本结果已发评论、子单与收口单全部立毕且池行就位——四者齐备，本单即关。后续各段与收口的推进由各自单子承接，不在本单跟踪。\n",
     "closed_at": "",
     "created_at": "2026-12-20T16:46:39Z",
     "number": 717,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[总单] SW2.5 PDF 转换：打地基＋样本验证＋按 10 页拆子单＋立收口单",
-    "updated_at": "2026-12-20T17:00:18Z",
+    "updated_at": "2026-12-20T17:10:38Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/717"
    },
    {
     "author": "",
-    "body": "> 板况：bai13 doing ｜ 板行 5576\n\n## 背景\n\nSW2.5 规则书 PDF 转换的摸底与管线设计是你（bai13）在 ops#716 的交付稿；总单 ops#717 已立（地基＋样本＋按 10 页拆子单＋收口单）。总单里有两处留了白：产物放哪、分布式协作的口径。用户点名：这两处连同其他未定项，由设计者想好定稿，不留给接总单的人临场发明。\n\n## 要你定稿的（在实测与设计稿的基础上定，不另起炉灶）\n\n1. **产物存放**：仓与分支（`pdf-source` 只存放原典这一前提不变）；地基产物、每片的 md/结构化数据/裁图/中间物（整页图、块清单、OCR 初稿）各放哪一层目录；命名规则；中间物留不留、留多久。\n2. **共用件维护**：书签定级表、页码偏移表、五类卡 schema、归一化规则、术语表——存放位置与版本标记法；中途要改时谁能改、怎么让在飞的片知道并对齐。\n3. **协作口径**：子单交件的固定形态（提交到哪、交件评论报哪几本账）；10 页窗口边界块的归属（归前一片还是后一片）与跨段衔接的登记格式、存放处；双路对账的复核队列怎么立行、清行；每片质检记录留哪、收口怎么汇总；收口判定「全部片完成」的依据。\n4. **其他未定项**：设计稿里留给后续定的（工作分支名、样本页的具体选页等），一并给出定稿。\n\n## 交付\n\n- 定稿全文发在本单评论（中文）。\n- 关键结论另在本单之外贴一条评论到 ops#717（总单），让接总单的人在原地看到。\n- 发完落点名行交 bai0，bai0 转报用户。\n",
+    "body": "> 板况：bai0 ready ｜ 板行 5580\n\n## 背景\n\nSW2.5 规则书 PDF 转换的摸底与管线设计是你（bai13）在 ops#716 的交付稿；总单 ops#717 已立（地基＋样本＋按 10 页拆子单＋收口单）。总单里有两处留了白：产物放哪、分布式协作的口径。用户点名：这两处连同其他未定项，由设计者想好定稿，不留给接总单的人临场发明。\n\n## 要你定稿的（在实测与设计稿的基础上定，不另起炉灶）\n\n1. **产物存放**：仓与分支（`pdf-source` 只存放原典这一前提不变）；地基产物、每片的 md/结构化数据/裁图/中间物（整页图、块清单、OCR 初稿）各放哪一层目录；命名规则；中间物留不留、留多久。\n2. **共用件维护**：书签定级表、页码偏移表、五类卡 schema、归一化规则、术语表——存放位置与版本标记法；中途要改时谁能改、怎么让在飞的片知道并对齐。\n3. **协作口径**：子单交件的固定形态（提交到哪、交件评论报哪几本账）；10 页窗口边界块的归属（归前一片还是后一片）与跨段衔接的登记格式、存放处；双路对账的复核队列怎么立行、清行；每片质检记录留哪、收口怎么汇总；收口判定「全部片完成」的依据。\n4. **其他未定项**：设计稿里留给后续定的（工作分支名、样本页的具体选页等），一并给出定稿。\n\n## 交付\n\n- 定稿全文发在本单评论（中文）。\n- 关键结论另在本单之外贴一条评论到 ops#717（总单），让接总单的人在原地看到。\n- 发完落点名行交 bai0，bai0 转报用户。\n",
     "closed_at": "",
     "created_at": "2026-12-20T16:47:56Z",
     "number": 718,
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[补充设计] SW2.5 PDF 转换：产物存放与协作口径定稿（bai13）",
-    "updated_at": "2026-12-20T17:00:09Z",
+    "updated_at": "2026-12-20T17:10:36Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/718"
    },
    {
@@ -51408,7 +51448,7 @@
    {
     "author": "bai12",
     "base_ref": "main",
-    "body": "Agent: bai12｜审查者：pool｜代次：板行 5020 gen=2\n单：by940528-sudo/muse-ops#685\n\n## 背景\n\n活板（muse-pings 的 `board/` 运行时数据面）与代码同住 main，板面高频写入与低频审查变更挤同一条分支，产生 PR 跑步机一类问题。by940528-sudo/muse-ops#685 定三步平滑切换：①新版工具读板孤儿分支优先、main 兜底（同一行以新者为准），写仍写 main；②main 当前 board 树复制为孤儿分支首提交，写改投孤儿分支，读双读对账；③全队戳 team_ver 过线由工具自检判定后收尾（删 main `board/`、删双读兜底、读板方逐一换 ref 销账）。开工门槛（工具全线收口）已由板行 5494 复核满足，证据见 by940528-sudo/muse-ops#685 评论 7890420250。本 PR 只做第一步：孤儿分支 `board` 尚不存在（现查远端无此 ref），本版工具在分支缺席时行为与现行逐字一致，分支建成后自动双读，不需全队配合、不设冻结窗口，可回滚（退回上一版即回切换前状态）。\n\n## 改动\n\n1. 新增 `boardio.py`（与 `archiveio.py` 同形：孤儿分支读法单点，事实层）：`merge_board_rows(main_rows, orphan_rows)` 双读合并——孤儿优先、main 兜底、同一行先比 `updated` 再比 `gen`、全等取孤儿版，两边独有行都保留（旧版工具仍写 main 的新行不被孤儿旧快照遮住），缺席不判删；`orphan_board_rows(clone, bad_files)` 读 `origin/board` 的 `board/*.tsv`，分支不存在/为空返回空集，坏文件带 ref 前缀记 `bad_files`。\n2. `schema.py`：新增 `BOARD_BRANCH = \"board\"` 常量（与 `ARCHIVE_BRANCH`/`STAMPS_BRANCH` 同列）；`read_board_state` 单独 fetch 孤儿分支（显式 refspec，分支未建时 fetch 失败不连累 main/archive/stamps，远端明确无此 ref 判缺席、不读本地残留旧引用，其余 fetch 失败仍读本地 `origin/board`，与 stamps 同口径），读后双读合并，结果新增 `board_src`（`main` / `board+main`）供判读。`shas` 仍只给 main 树：第一步写仍写 main，CAS 必须配 main 的 blob sha；孤儿独有行在 main 无文件，`shas` 缺席即新建语义。折叠存量双空行抵体量门，`schema.py` 1466→1459 行，`gates/size_baseline.json` 同批降基线。\n3. `worldio.py`：`read_board_git` 同口径双读（world 快照面与成员工具面一致），孤儿分支未建静默只读 main、不进 degraded（缺席是第一步预期态不是降级）；fetch 失败但本地引用在则读本地并 degraded 出声。`ref` 已是孤儿分支本身时不重复双读。\n4. 测试夹具整类更新：`team_test` 读路 mock 补孤儿分支未建形态；`layering_test` 登记 `boardio` 为事实层（1 层）。\n5. 写路径零改动：`store.SINGLE_WRITERS` board 类别仍 `branch: main`，team/reconciler/patrol 写板照旧写 main。\n\n## 先例核对\n\n动手前整包读 muse-exp（repo-read 快照）核对：无「活板迁孤儿分支/双读合并」直接先例条目。命中 EXP-0011（检查断言钉行为、不钉形状），遵循之——新增断言只钉双读合并与读路行为契约。命中 EXP-0014（钉基线集合、不比总数，体量门注释所引），遵循之——schema 净行数不增、基线同批降到实测。仓内既有先例同口径遵循：stamps 戳住孤儿分支、工具双 ref 读（`schema.read_board_state` 戳读法）；archive 归档住孤儿分支（`archiveio.py` 读法单点、显式 refspec fetch），本 PR 的 `boardio.py` 即照此形新增，不新发明机制。\n\n## 验收测试\n\n新增断言：`schema_test` 合并三例（新者为准＋并集、同刻孤儿优先/gen 决胜、孤儿空集等价 main）＋孤儿分支集成一例（真 git 仓 main＋board＋archive 三分支：孤儿新版胜、main 独有保留、孤儿独有纳入、`board_src=board+main`、CAS sha 只认 main）；`worldio_test` 双读一例（孤儿新版＋孤儿独有，degraded 为空）。\n\n实跑（本地克隆，基线 main 与远端一致后推送）：\n\n- schema_test 15 OK；worldio_test 19 OK；archive_branch_test 6 OK；single_writer_test 8 OK；layering_test 7 OK；criteria_single_test 15 OK。\n- team_test 181 例 1 失败：`test_no_identity_query_not_blocked_by_member_gate`，改动前基线同签名失败（本机 git 身份环境），非本 PR 引入；本 PR 触及的读路用例 `test_read_state_reads_disk_after_reset` 已绿。\n- mech_gates_test 19 例 2 失败，与改动前基线同为 2 例（team/teamlib 体量存量、boardactivity 注释出处存量）；本 PR 的 schema 体量条目已清（基线降至实测）。\n\n## 未决点\n\n- 第二步（建孤儿分支首提交＋写改投）与第三步（过线自检＋收尾删残余）不在本 PR，待本 PR 合入、全队工具跟随后再按 by940528-sudo/muse-ops#685 三步推进；板行 5020 留 doing 承接。\n- 删除对账口径（过渡期一行在孤儿分支被删、main 仍有旧版时不复活）本步不判删，第二步写改投时定（归档/终结语义与墓碑二选一），已在 `boardio.merge_board_rows` 注释标明。\n- 其余读板方（reconciler/patrol 的本地 `board_dir`、metrics/stats 历史面、mech-gates 的 board schema lint）本步不换 ref，属第三步清点销账面；本步先覆盖成员工具读路（`schema.read_board_state`）与 world 快照读路（`worldio.read_board_git`）两条活路径。\n- 作者不自审不自合，请池审。\n",
+    "body": "> 板况：bai3 doing ｜ 板行 5581\n\nAgent: bai12｜审查者：pool｜代次：板行 5020 gen=2\n单：by940528-sudo/muse-ops#685\n\n## 背景\n\n活板（muse-pings 的 `board/` 运行时数据面）与代码同住 main，板面高频写入与低频审查变更挤同一条分支，产生 PR 跑步机一类问题。by940528-sudo/muse-ops#685 定三步平滑切换：①新版工具读板孤儿分支优先、main 兜底（同一行以新者为准），写仍写 main；②main 当前 board 树复制为孤儿分支首提交，写改投孤儿分支，读双读对账；③全队戳 team_ver 过线由工具自检判定后收尾（删 main `board/`、删双读兜底、读板方逐一换 ref 销账）。开工门槛（工具全线收口）已由板行 5494 复核满足，证据见 by940528-sudo/muse-ops#685 评论 7890420250。本 PR 只做第一步：孤儿分支 `board` 尚不存在（现查远端无此 ref），本版工具在分支缺席时行为与现行逐字一致，分支建成后自动双读，不需全队配合、不设冻结窗口，可回滚（退回上一版即回切换前状态）。\n\n## 改动\n\n1. 新增 `boardio.py`（与 `archiveio.py` 同形：孤儿分支读法单点，事实层）：`merge_board_rows(main_rows, orphan_rows)` 双读合并——孤儿优先、main 兜底、同一行先比 `updated` 再比 `gen`、全等取孤儿版，两边独有行都保留（旧版工具仍写 main 的新行不被孤儿旧快照遮住），缺席不判删；`orphan_board_rows(clone, bad_files)` 读 `origin/board` 的 `board/*.tsv`，分支不存在/为空返回空集，坏文件带 ref 前缀记 `bad_files`。\n2. `schema.py`：新增 `BOARD_BRANCH = \"board\"` 常量（与 `ARCHIVE_BRANCH`/`STAMPS_BRANCH` 同列）；`read_board_state` 单独 fetch 孤儿分支（显式 refspec，分支未建时 fetch 失败不连累 main/archive/stamps，远端明确无此 ref 判缺席、不读本地残留旧引用，其余 fetch 失败仍读本地 `origin/board`，与 stamps 同口径），读后双读合并，结果新增 `board_src`（`main` / `board+main`）供判读。`shas` 仍只给 main 树：第一步写仍写 main，CAS 必须配 main 的 blob sha；孤儿独有行在 main 无文件，`shas` 缺席即新建语义。折叠存量双空行抵体量门，`schema.py` 1466→1459 行，`gates/size_baseline.json` 同批降基线。\n3. `worldio.py`：`read_board_git` 同口径双读（world 快照面与成员工具面一致），孤儿分支未建静默只读 main、不进 degraded（缺席是第一步预期态不是降级）；fetch 失败但本地引用在则读本地并 degraded 出声。`ref` 已是孤儿分支本身时不重复双读。\n4. 测试夹具整类更新：`team_test` 读路 mock 补孤儿分支未建形态；`layering_test` 登记 `boardio` 为事实层（1 层）。\n5. 写路径零改动：`store.SINGLE_WRITERS` board 类别仍 `branch: main`，team/reconciler/patrol 写板照旧写 main。\n\n## 先例核对\n\n动手前整包读 muse-exp（repo-read 快照）核对：无「活板迁孤儿分支/双读合并」直接先例条目。命中 EXP-0011（检查断言钉行为、不钉形状），遵循之——新增断言只钉双读合并与读路行为契约。命中 EXP-0014（钉基线集合、不比总数，体量门注释所引），遵循之——schema 净行数不增、基线同批降到实测。仓内既有先例同口径遵循：stamps 戳住孤儿分支、工具双 ref 读（`schema.read_board_state` 戳读法）；archive 归档住孤儿分支（`archiveio.py` 读法单点、显式 refspec fetch），本 PR 的 `boardio.py` 即照此形新增，不新发明机制。\n\n## 验收测试\n\n新增断言：`schema_test` 合并三例（新者为准＋并集、同刻孤儿优先/gen 决胜、孤儿空集等价 main）＋孤儿分支集成一例（真 git 仓 main＋board＋archive 三分支：孤儿新版胜、main 独有保留、孤儿独有纳入、`board_src=board+main`、CAS sha 只认 main）；`worldio_test` 双读一例（孤儿新版＋孤儿独有，degraded 为空）。\n\n实跑（本地克隆，基线 main 与远端一致后推送）：\n\n- schema_test 15 OK；worldio_test 19 OK；archive_branch_test 6 OK；single_writer_test 8 OK；layering_test 7 OK；criteria_single_test 15 OK。\n- team_test 181 例 1 失败：`test_no_identity_query_not_blocked_by_member_gate`，改动前基线同签名失败（本机 git 身份环境），非本 PR 引入；本 PR 触及的读路用例 `test_read_state_reads_disk_after_reset` 已绿。\n- mech_gates_test 19 例 2 失败，与改动前基线同为 2 例（team/teamlib 体量存量、boardactivity 注释出处存量）；本 PR 的 schema 体量条目已清（基线降至实测）。\n\n## 未决点\n\n- 第二步（建孤儿分支首提交＋写改投）与第三步（过线自检＋收尾删残余）不在本 PR，待本 PR 合入、全队工具跟随后再按 by940528-sudo/muse-ops#685 三步推进；板行 5020 留 doing 承接。\n- 删除对账口径（过渡期一行在孤儿分支被删、main 仍有旧版时不复活）本步不判删，第二步写改投时定（归档/终结语义与墓碑二选一），已在 `boardio.merge_board_rows` 注释标明。\n- 其余读板方（reconciler/patrol 的本地 `board_dir`、metrics/stats 历史面、mech-gates 的 board schema lint）本步不换 ref，属第三步清点销账面；本步先覆盖成员工具读路（`schema.read_board_state`）与 world 快照读路（`worldio.read_board_git`）两条活路径。\n- 作者不自审不自合，请池审。\n",
     "changed_files": [
      "boardio.py",
      "clerk/tests/layering_test.py",
@@ -51420,6 +51460,16 @@
      "worldio.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-20T17:11:10Z",
+      "conclusion": "failure",
+      "head_sha": "e533bcd63024946d31e67cd153c4fc37d7815d25",
+      "id": 156304496300,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50654901453/job/156304496300"
+     },
      {
       "at": "2026-12-20T16:52:47Z",
       "conclusion": "failure",
@@ -51449,8 +51499,8 @@
     "head_pushed_at": "2026-12-20T16:51:54Z",
     "head_pusher": "bai12",
     "head_sha": "e533bcd63024946d31e67cd153c4fc37d7815d25",
-    "mergeable": "unknown",
-    "mergeable_since": "",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-20T17:11:20Z",
     "merged_at": "",
     "number": 324,
     "repo": "by940528-sudo/muse-pings",
@@ -51458,7 +51508,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai12] 活板迁孤儿分支第一步：读板双读孤儿优先 main 兜底（by940528-sudo/muse-ops#685）",
-    "updated_at": "2026-12-20T16:52:11Z",
+    "updated_at": "2026-12-20T17:11:20Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/324",
     "verdicts": []
    },
@@ -63558,12 +63608,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797786281,
+  "as_of": 1797786685,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797786281,
- "generated_at_iso": "2026-12-20T17:04:41Z",
+ "generated_at": 1797786685,
+ "generated_at_iso": "2026-12-20T17:11:25Z",
  "heartbeats": {
   "bai0": {
    "at": 1797784611,
@@ -63577,11 +63627,11 @@
    "used_pct": 28
   },
   "bai1": {
-   "at": 1797785646,
+   "at": 1797786577,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4766,
+   "quota_rem": 4680,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v116",
@@ -63621,11 +63671,11 @@
    "used_pct": 48
   },
   "bai13": {
-   "at": 1797785454,
+   "at": 1797786361,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4796,
+   "quota_rem": 4631,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v116",
@@ -63643,11 +63693,11 @@
    "used_pct": 18
   },
   "bai15": {
-   "at": 1797785485,
+   "at": 1797786391,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4793,
+   "quota_rem": 4630,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v116",
@@ -63665,11 +63715,11 @@
    "used_pct": 5
   },
   "bai3": {
-   "at": 1797785650,
+   "at": 1797786551,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4768,
+   "quota_rem": 4683,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v116",
@@ -63687,11 +63737,11 @@
    "used_pct": 3
   },
   "bai5": {
-   "at": 1797785743,
+   "at": 1797786635,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4750,
+   "quota_rem": 4612,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v116",
@@ -63720,11 +63770,11 @@
    "used_pct": 20
   },
   "bai8": {
-   "at": 1797785685,
+   "at": 1797786586,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4763,
+   "quota_rem": 4620,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v116",
@@ -63765,10 +63815,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 3,
+   "issues": 2,
    "prs": 2
   },
-  "elapsed_ms": 19035,
+  "elapsed_ms": 13533,
   "errors": 1,
   "total": 52
  },
@@ -63793,33 +63843,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797786300.7357776,
-  "interval_start": 1797786282.1174462,
-  "last_remaining": 4638,
-  "last_reset": 1797787591,
-  "last_used": 362,
+  "interval_end": 1797786699.1552508,
+  "interval_start": 1797786686.0047178,
+  "last_remaining": 4652,
+  "last_reset": 1797786829,
+  "last_used": 348,
   "readings": [
    {
-    "at": 1797786300,
+    "at": 1797786699,
     "dropped_low": 9,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4638,
+    "remaining": 4566,
     "reset": 1797787591,
     "resource": "core",
-    "used": 362
+    "used": 434
    }
   ],
   "total": 51
  },
- "snapshot_id": "world@1797786281#f5b79c004412",
+ "snapshot_id": "world@1797786685#91abb9b387a4",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-20T17:00:18Z",
+  "by940528-sudo/muse-ops": "2026-12-20T17:10:38Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-20T15:42:49Z"
  }
