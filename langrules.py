@@ -104,12 +104,14 @@ def repo_lang(repo):
     """仓 -> 语言规矩代码或 None；REPO_LANG 唯一读取点。
 
     三层并集：仓 ID（单仓/项目成员）或所有者 ID（整圈）任一命中
-    即生效。带仓 ID 时只认 ID 层——仓 ID 与所有者 ID 均未命中即
-    None，不回退名字/login（防同名异仓误认）；所有者 ID 命中则
-    即使仓 ID 未登记也生效（整圈含未登记新仓）。无仓 ID 时回退
-    名字层：所有者 login 别名命中整圈、全名 owner 命中登记别名、
-    无所有者信息时裸仓名按登记 name 命中；带未登记所有者信息的
-    同名仓不靠裸仓名误认。
+    即生效。带任一 ID（仓 ID 或所有者 ID）时只认 ID 层——两者
+    均未命中即 None，不回退名字/login（防同名异仓、及所有者改名
+    后旧 login 被他人注册时误圈）；所有者 ID 命中则即使仓 ID
+    未登记也生效（整圈含未登记新仓），仓 ID 命中则即使所有者
+    ID 不符也生效（转移后 ID 主键）。无任何 ID 时才回退名字层：
+    所有者 login 别名命中整圈、全名 owner 命中登记别名、无所有者
+    信息时裸仓名按登记 name 命中；带未登记所有者信息的同名仓
+    不靠裸仓名误认。
     """
     repo_id, owner_id, owner_login, full_name, name = _parse(repo)
     # ID 层（并集）：仓 ID / 所有者 ID
@@ -123,8 +125,7 @@ def repo_lang(repo):
                 for rec in _entry_repos(entry):
                     if rec.get("id") == repo_id:
                         return entry.get("lang")
-        if repo_id is not None:
-            return None
+        return None
     # 名字层：所有者 login 别名整圈（改名兼容）
     if owner_login:
         for entry in REPO_LANG:

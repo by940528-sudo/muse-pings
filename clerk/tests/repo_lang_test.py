@@ -124,6 +124,17 @@ class RepoLangTest(unittest.TestCase):
              "name": ORG_NAME}))
         self.assertIsNone(schema.repo_lang(
             {"owner": {"id": 123456789}, "name": ORG_NAME}))
+        # 带未登记 owner_id（无仓 ID）不得回退 login/全名命中：
+        # 改名后旧 login 若被他人注册，他人仓带真实 owner_id
+        # 不得被误圈（ID 主键口径）
+        self.assertIsNone(schema.repo_lang(
+            {"owner": {"id": 123456789, "login": "TSSL-ISI"},
+             "name": "brand-new"}))
+        self.assertIsNone(schema.repo_lang(
+            {"owner_id": 123456789, "full_name": ORG_FULL}))
+        # 仓 ID 命中时 owner_id 不符仍 ja（转移后 ID 主键，勿误伤）
+        self.assertEqual(schema.repo_lang(
+            {"id": ORG_REPO_ID, "owner_id": 123456789}), "ja")
 
     def test_org_repo_all_input_forms_ja(self):
         # 验收：现名全名、短名（裸仓名）、ID 三种入参均 ja
