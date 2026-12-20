@@ -54,7 +54,7 @@ _GH = gh.Client(lambda *a, **k: localfacts.api(*a, **k))
 import teamlib
 from teamsession import (  # noqa: E402,F401 会话号单点转出
     _stable_session, my_holder, resolve_session, session_id)
-import render, stuckloop
+import mergegate, render, stuckloop
 
 REPO = "by940528-sudo/muse-pings"
 STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
@@ -3053,24 +3053,24 @@ def cmd_done(me, tid, takeover=False):
     return 0
 
 
+def _merge_live_facts(norm, id_rows):
+    """world 快照无法证明可合入时的 API 现读（有界例外）：只读
+    单 PR 的 pulls/评论 verdict/头提交/改动文件/check-runs，
+    判据仍走 verdict_chain 与 pr_ready_verdict 单点。快照已能
+    证明链齐时不调用，成员侧零 REST 读常态不变。"""
+    return gh.entity.pr_readiness_facts_detail(
+        transport.call_api, norm, board_rows=id_rows)
+
+
 def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
-    """合入正门（板行 3554 裁定/by940528-sudo/muse-ops#512）：
-    team merge <仓>#<PR号> 是唯一合规合入路径。调 merge 接口前
-    现查 PR 事实（gh.entity）机械核当前头 verdict 链
-    （derive.verdict_chain 唯一判据）：一般件一审 approve、大件
-    （规范/钱/数据）双人 approve 不同人且合入者为第二审，不齐
-    拒绝合入并打印缺哪一环。合规合入的 merge commit message 带
-    merge-trace 机读痕迹供文员对账区分正门/绕过；合入后删源
-    分支（main/dev 等保护分支不删）并读回确认。--dry-run 只核
-    链不合入。直调 GitHub merge 接口绕过本命令者，文员对账
-    检出无痕迹/链不齐自动落 decide 行进池。
-    用户直达豁免形态（板行 3673 裁定，实证 trpg#410）：用户
-    当面指派直接合入时仍走本正门，--exempt user-direct
-    --basis <指派留痕指针>（GitHub 评论/单据 URL 或仓#号），
-    verdict 链缺环不拦、merge-trace 结构化标注豁免类型与
-    依据指针，文员对账认完整痕迹降知悉不落 decide；缺指针/
-    指针不合式/类型未知正门当场拒绝（merge 接口不调用），
-    无痕直合仍由对账落 decide。"""
+    """合入正门：唯一合规合入路径。先以 world 快照事实机械核
+    当前头 verdict 链（derive.verdict_chain 唯一判据）；快照未
+    收录/滞后无法证明链齐时，有界改走 API 现读同一判据加就绪
+    判读（checks/冲突/draft），证据齐才放行、不齐 fail-closed
+    并明示缺环。合入带 merge-trace 痕迹供对账，合入后删源分支
+    读回。--dry-run 只核不合。用户直达豁免仍走正门：
+    --exempt user-direct --basis <指派留痕指针>，链缺环不拦、
+    痕迹标注豁免与依据；缺指针/类型未知当场拒绝。"""
     if teamlib.parse_ref(ref or "") is None:
         raise BusinessError(f"merge ref 不可解析：{ref!r}"
                             "（须如 ops#512）")
@@ -3102,8 +3102,29 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
         raise BusinessError(f"{norm} 归档板行读取失败（{e}）："
                             "拒绝合入，稍后重试")
     pr, _ferr = _GH.pr_review_detail(norm, id_rows)
-    if pr is None:
-        raise BusinessError(f"{norm} 事实现查失败（PR/verdict 链/改动文件读不到：{_ferr or '原因未记录'}）：拒绝合入，稍后重试")
+    chain = (derive_mod.verdict_chain(pr, merger=me)
+             if pr and not pr.get("not_pr") else None)
+    live = False
+    if (pr is None or pr.get("not_pr")
+            or pr.get("state") != "open"
+            or (not exempt and chain and not chain["ok"])):
+        live_pr, live_err = _merge_live_facts(norm, id_rows)
+        if live_pr is not None:
+            print(f"world 快照未收录/滞后（{_ferr or '快照判读未齐'}），"
+                  f"已改走 API 现读 {norm} verdict 链与 checks")
+            pr, live = live_pr, True
+            chain = (derive_mod.verdict_chain(pr, merger=me)
+                     if not pr.get("not_pr") else None)
+        elif pr is None:
+            raise BusinessError(
+                f"{norm} world 快照事实现查失败"
+                f"（{_ferr or '原因未记录'}），API 现读亦失败"
+                f"（{live_err or '原因未记录'}）：拒绝合入；处置："
+                "等 world 刷新或 API 恢复后重跑 team merge，"
+                "紧急件先在 PR 留痕堵点，不得无痕直合")
+        else:
+            print("world 快照判读未齐且 API 现读失败"
+                  f"（{live_err or '原因未记录'}），按快照判读处置")
     if pr.get("not_pr"):
         raise BusinessError(f"{norm} 不是 PR，拒绝合入")
     if pr.get("state") != "open":
@@ -3112,7 +3133,6 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
             + (f" merged_at={pr['merged_at']}"
                if pr.get("merged_at") else "")
             + "，拒绝合入")
-    chain = derive_mod.verdict_chain(pr, merger=me)
     head = pr.get("head_sha") or ""
     if exempt:
         trace = derive_mod.merge_trace_line(
@@ -3124,8 +3144,9 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
         if dry_run:
             print(f"dry-run：未合入。{trace}")
             return 0
-        return _merge_via_api(me, norm, repo, num, pr, head, trace,
-                              exempt=True)
+        return mergegate.merge_via_api(
+            me, norm, repo, num, pr, head, trace, BusinessError,
+            exempt=True)
     if not chain["ok"]:
         print(f"拒绝合入 {norm}（当前头 {head[:8]}，"
               f"{'大件' if chain['big'] else '一般件'}"
@@ -3143,6 +3164,13 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
         print("补齐 verdict 链后由合入者重跑 team merge；"
               "不许直调 merge 接口绕过。")
         return 1
+    if live:
+        ready = teamlib.pr_ready_verdict(pr, chain)
+        print(f"API 现读就绪判读：{ready['summary']}")
+        if ready["kind"] != "ready":
+            print("处置：清掉上述卡点/未核实项后重跑 team merge；"
+                  "不许直调 merge 接口绕过。")
+            return 1
     trace = derive_mod.merge_trace_line(pr, me, chain)
     print(f"verdict 链齐：{norm} 当前头 {head[:8]}，"
           f"{'大件' if chain['big'] else '一般件'}，approver "
@@ -3150,68 +3178,10 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
     if dry_run:
         print(f"dry-run：未合入。{trace}")
         return 0
-    return _merge_via_api(me, norm, repo, num, pr, head, trace)
+    return mergegate.merge_via_api(
+        me, norm, repo, num, pr, head, trace, BusinessError)
 
 
-def _merge_via_api(me, norm, repo, num, pr, head, trace, exempt=False):
-    """team merge 合入执行段（常规/豁免两形态共用）：调 merge
-    接口带 merge-trace 痕迹、删源分支读回、合入读回确认。
-    合并提交标题/注记走 schema.merge_commit_text 单点（按
-    PR 所在仓 REPO_LANG，ja 仓日语模板）。"""
-    title, note = schema.merge_commit_text(
-        repo, norm, pr.get("base_ref"), me, exempt=exempt)
-    status, data = transport.call_api(
-        "PUT", repo, f"pulls/{num}/merge",
-        {"sha": head, "merge_method": "merge",
-         "commit_title": title,
-         "commit_message": trace + "\n\n" + note})
-    if status != 200 or not isinstance(data, dict) \
-            or not data.get("merged"):
-        raise BusinessError(
-            f"{norm} merge 接口失败 status={status}："
-            f"{str(data)[:300]}（未合入，核对后重试）")
-    merge_sha = data.get("sha") or ""
-    print(f"已合入 {norm} -> {pr.get('base_ref')}，"
-          f"merge commit {merge_sha[:8]}，痕迹：{trace}")
-    # 删源分支并读回（保护分支不删）；删除失败不回滚合入， 明示待手工删，不谎报全办结。
-    branch = pr.get("head_branch") or ""
-    rc = 0
-    if branch and pr.get("head_repo") != repo:
-        # fork PR（或 head 仓读不到）：源分支不在本仓，不删，
-        # 防误删本仓同名分支（板行 3561 审查建议项）。
-        print(f"源分支 {branch} 属 {pr.get('head_repo') or '未知仓'}"
-              "，非本仓，不删")
-    elif branch and branch not in ("main", "dev", "master", "stamps"):
-        from urllib.parse import quote
-        st, _d = transport.call_api( "DELETE", repo,
-            "git/refs/heads/" + quote(branch, safe="/"))
-        try:
-            st2, _d2 = localfacts.api(
-                "GET", repo, "branches/" + quote(branch, safe=""))
-        except Exception:
-            st2 = None  # world 未刷新不谎报未删，DELETE 结果为准
-        if st in (200, 204) and st2 == 404:
-            print(f"源分支 {branch} 已删并读回确认（404）")
-        elif st in (200, 204):
-            # DELETE 成功即删除确认；world facts 滞后未刷新只披露。
-            print(f"源分支 {branch} 已删（DELETE {st}；world 读回 "
-                  f"status={st2} 未刷新，不谎报未删）")
-        else:
-            print(f"警告：源分支 {branch} 删除未确认"
-                  f"（DELETE status={st}，读回 status={st2}），"
-                  "请手工删并读回", file=sys.stderr)
-            rc = 1
-    try:
-        st, d = localfacts.api("GET", repo, f"pulls/{num}")
-    except Exception:
-        st, d = None, None  # world 未刷新，merge 接口响应为准
-    if st == 200 and isinstance(d, dict) and d.get("merged"):
-        print(f"读回确认：{norm} merged_at={d.get('merged_at')}")
-    else:
-        # merge 接口已回 merged+sha 为合入确认；world 滞后只披露。
-        print(f"合入已由 merge 接口确认（merge commit "
-              f"{merge_sha[:8]}；world 读回 status={st} 未刷新）")
-    return rc
 
 
 def cmd_dispatch(me, tid, progress=None):
