@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797801450,
- "generated_jst": "2026-12-21 06:17",
+ "generated_at": 1797801520,
+ "generated_jst": "2026-12-21 06:18",
  "wake": true,
  "reasons": [
-  "卡住 10 项（blocker_idle×2、progress_stalled×2、stale_unblocked×6）"
+  "卡住 7 项（blocker_idle×1、progress_stalled×1、stale_unblocked×5）"
  ],
- "hash": "e2361d37ba3036f9",
- "count": 10,
+ "hash": "61d6eab860b6451f",
+ "count": 7,
  "findings": [
   {
    "category": "progress_stalled",
@@ -22,29 +22,6 @@
    "progress_stage": "第二步2b PR328池审-批评已处置",
    "progress_done": 3,
    "progress_total": 4
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 5651,
-   "owner": "bai13",
-   "ref": "ops#768",
-   "waiting_on": "#5651（owner bai13）进度停滞：最后进度 1797799116（epoch）、阶段「开工」、已完成 0/10，指针 /home/hatch/workspace/team-next/progress/5651.json",
-   "since": 1797799116,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/5651.json",
-   "progress_at": 1797799116,
-   "progress_stage": "开工",
-   "progress_done": 0,
-   "progress_total": 10
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 5671,
-   "owner": "pool",
-   "ref": "ops#788",
-   "waiting_on": "#5671（owner pool）无未满足前置，静默起算=1797791141（max(updated=1797791141, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797791141,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
   },
   {
    "category": "stale_unblocked",
@@ -95,18 +72,7 @@
    "category": "blocker_idle",
    "row_id": 5674,
    "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5671（owner pool，ready）已 171 分钟，#5671 自 updated 起静默 172 分钟",
-   "since": 1797791175,
-   "action": "催 pool 推进或收口 #5671（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    5674
-   ]
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 5674,
-   "owner": "pool",
-   "waiting_on": "#5674（owner pool）等 #5672（owner pool，ready）已 171 分钟，#5672 自 updated 起静默 171 分钟",
+   "waiting_on": "#5674（owner pool）等 #5672（owner pool，ready）已 172 分钟，#5672 自 updated 起静默 173 分钟",
    "since": 1797791175,
    "action": "催 pool 推进或收口 #5672（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -122,14 +88,14 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.7
  },
  "error": null,
  "rest": {
-  "delta": 10,
-  "used_before": 98,
-  "used_after": 108,
-  "remaining_after": 4892,
+  "delta": 4,
+  "used_before": 113,
+  "used_after": 117,
+  "remaining_after": 4883,
   "reset": 1797804874
  },
  "whole_skip": {
