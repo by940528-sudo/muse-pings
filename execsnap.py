@@ -44,7 +44,7 @@ SELFCHECK_FILES = (
     "derive.py", "execsnap.py", "schema.py", "flags.py",
     "gh/__init__.py", "gh/batch.py", "gh/client.py", "gh/entity.py",
     "gh/repo.py", "gh/source.py", "gh/sync.py", "gh/transport.py",
-    "gh/xrepo.py", "inbox.py", "localfacts.py",
+    "gh/xrepo.py", "inbox.py", "langrules.py", "localfacts.py",
     "rules/__init__.py", "rules/close.py", "rules/closeout.py",
     "rules/predicates.py",
     "rules/registry.py", "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
