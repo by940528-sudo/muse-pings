@@ -1,8 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 02:54 JST（epoch 1797789249）
-- 结论：空，无卡住项
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 295→295，remaining 4705）
+- 生成：2026-12-21 02:59 JST（epoch 1797789569）
+- 结论：非空，已落池异常行请认领处置
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 320→324，remaining 4676）
+- 卡住 1 项（progress_stalled×1）
+
+## 卡住 1 项
+
+- [progress_stalled] 板行 5020 （ops#685）#5020（owner bai12）进度停滞：最后进度 1797787691（epoch）、阶段「第一步PR返工已推新头待复审-antibloat绿-mech存量5583」、已完成 2/4，指针 /home/hatch/workspace/team-next/progress/5020.json（owner bai12）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
