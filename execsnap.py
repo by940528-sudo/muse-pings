@@ -41,7 +41,7 @@ SELFCHECK_FILES = (
     "team", "archiveio.py", "boardactivity.py", "boardio.py",
     "cli.py",
     "connector_gh.py", "connector_tripwire.py",
-    "derive.py", "execsnap.py", "schema.py", "flags.py",
+    "derive.py", "execsnap.py", "schema.py", "langrules.py", "flags.py",
     "gh/__init__.py", "gh/batch.py", "gh/client.py", "gh/entity.py",
     "gh/repo.py", "gh/source.py", "gh/sync.py", "gh/transport.py",
     "gh/xrepo.py", "inbox.py", "localfacts.py",

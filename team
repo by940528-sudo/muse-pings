@@ -67,7 +67,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v117" # v117＝活板迁孤儿分支第二步成员面（写目标随 board 分支在/缺席，建分支门控全队戳过线）；沿革在 git 历史
+TEAM_VER = "v118" # v118＝execsnap 快照清单补 langrules.py（schema.py 导入件漏列致 team/doorbell 快照启动 ModuleNotFoundError）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
