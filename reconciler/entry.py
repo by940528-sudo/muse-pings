@@ -70,7 +70,8 @@ def _machine_board_snapshot(repo_root, board_dir, rows, arch_rows,
         return snap
     bad = []
     snap = boardio.machine_snapshot(
-        repo_root, rows, main_shas, {r["id"] for r in arch_rows}, bad)
+        repo_root, rows, main_shas, {r["id"] for r in arch_rows}, bad,
+        archived_rows={r["id"]: r for r in arch_rows})
     if bad:
         degraded.append(f"board 双读合并：{'、'.join(bad)}")
     if snap["write_branch"] == "unknown":

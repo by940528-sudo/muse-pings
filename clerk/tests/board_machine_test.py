@@ -172,6 +172,18 @@ class PatrolBoardTest(unittest.TestCase):
         self.assertIn("main独有", git_out(
             tmp, "show", "origin/board:board/2.tsv"))
 
+    def test_materialize_drops_archived_stale_main_copy(self):
+        # 墓碑回归：main 独有行 2 为归档前旧 ready 副本
+        # （归档版 gen2 done），物化不得把它写进孤儿面
+        # 复活；合并行只剩 1/3。
+        tmp = make_repo()
+        arch = [row(2, "归档版", updated=20, state="done",
+                    gen=2)]
+        self.assertEqual(patrol.materialize_board(tmp, arch),
+                         "board")
+        names = sorted(os.listdir(os.path.join(tmp, "board")))
+        self.assertEqual(names, ["1.tsv", "3.tsv"])
+
     def test_commit_conflict_abandons_not_overwrite(self):
         tmp = make_repo()
         self.assertEqual(patrol.materialize_board(tmp, []), "board")
