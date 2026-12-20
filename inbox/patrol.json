@@ -1,12 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797768760,
- "generated_jst": "2026-12-20 21:12",
+ "generated_at": 1797768883,
+ "generated_jst": "2026-12-20 21:14",
  "wake": true,
  "reasons": [
-  "卡住 10 项（board_gh_conflict×8、progress_stalled×2）"
+  "卡住 10 项（board_gh_conflict×8、progress_stalled×2）",
+  "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "ad0cd17ea8c578c4",
+ "hash": "07c2ef6eb84bd9c1",
  "count": 10,
  "findings": [
   {
@@ -122,16 +123,22 @@
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 26.6
+  "elapsed_sec": 27.7,
+  "gh_unknown_detail": {
+   "pings#317": "issues/317 HTTP 404: by940528-sudo/muse-pings#317 不在 world facts（generated_at=1797768288）"
+  },
+  "gh_unknown_refs": 1
  },
  "error": null,
  "rest": {
   "delta": 8,
-  "used_before": 2,
-  "used_after": 10,
-  "remaining_after": 4990,
+  "used_before": 25,
+  "used_after": 33,
+  "remaining_after": 4967,
   "reset": 1797772352
  },
  "whole_skip": {
