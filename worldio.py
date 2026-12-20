@@ -3,7 +3,8 @@
 
 GitHub 事实读只走 gh.Client.sync（Facts 增量读模型，since
 水位/缓存/unknown 口径在 gh 包）；本模块只剩 git 读板与戳
-（board/ main、stamps/ 孤儿分支，fetch+ls-tree+cat-file
+（board/ 孤儿分支优先＋main 兜底双读迁移第一步、
+stamps/ 孤儿分支，fetch+ls-tree+cat-file
 批量读零 REST，解析复用 facts 单点）、快照组装（verdict
 身份线索反查补齐、内容哈希去重）与发布。输出快照形状与
 derive.py 文件头接口一致。
@@ -23,6 +24,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import boardio  # noqa: E402  活板孤儿分支双读合并
 import schema  # noqa: E402  板/戳解析唯一正本
 import gh  # noqa: E402  GitHub 读单点
 
@@ -88,18 +90,7 @@ def _read_tree_files(run, ref, prefix, degraded, label):
     return files
 
 
-def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
-    """git 读活板：fetch 后批量读 board/*.tsv，facts 解析。
-    返回 (rows, degraded)；坏行进 degraded 不炸全板。"""
-    run = runner or _git_runner(repo_root)
-    degraded = []
-    if fetch:
-        branch = ref.split("/", 1)[1] if "/" in ref else ref
-        rc, _ = run(schema.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
-        if rc != 0:
-            degraded.append(f"活板 fetch origin {branch} 失败（rc={rc}），"
-                            f"按本地 {ref} 读")
-    files = _read_tree_files(run, ref, "board/", degraded, "活板")
+def _rows_from_files(files, degraded, label):
     rows = []
     for path in sorted(files):
         if not path.endswith(".tsv"):
@@ -107,7 +98,51 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
         parsed, bad = schema.parse_board_checked(files[path])
         rows += parsed
         for line in bad:
-            degraded.append(f"活板坏行 {path}: {line[:80]}")
+            degraded.append(f"{label}坏行 {path}: {line[:80]}")
+    return rows
+
+
+def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
+    """git 读活板：fetch 后批量读 board/*.tsv，facts 解析。
+    返回 (rows, degraded)；坏行进 degraded 不炸全板。
+
+    双读（迁移第一步）：ref 为 main 面时再读活板孤儿分支
+    board/ 并 boardio.merge_board_rows 合并（孤儿优先、main 兜底、
+    同一行以新者为准）；孤儿分支未建（第二步前）静默只读
+    main，不进 degraded——缺席是第一步的预期态不是降级。
+    ref 已是孤儿分支本身时不重复双读。"""
+    run = runner or _git_runner(repo_root)
+    degraded = []
+    branch = ref.split("/", 1)[1] if "/" in ref else ref
+    if fetch:
+        rc, _ = run(schema.fetch_args(branch))  # 显式 refspec，防单分支克隆冻结 origin/<branch>
+        if rc != 0:
+            degraded.append(f"活板 fetch origin {branch} 失败（rc={rc}），"
+                            f"按本地 {ref} 读")
+    files = _read_tree_files(run, ref, "board/", degraded, "活板")
+    rows = _rows_from_files(files, degraded, "活板")
+    if branch != schema.BOARD_BRANCH:
+        orphan_ref = (f"origin/{schema.BOARD_BRANCH}"
+                      if "/" in ref else schema.BOARD_BRANCH)
+        fetch_failed = False
+        if fetch:
+            rc, _ = run(schema.fetch_args(schema.BOARD_BRANCH))
+            fetch_failed = rc != 0
+        # 分支未建时本地无 origin/board 引用、ls-tree 失败，静默
+        # 只读 main（预期态）；fetch 失败但本地引用在（离线等）
+        # 仍读本地并 degraded 出声，不冒充新鲜。
+        rc, _ = run(["ls-tree", "-r", "-z", orphan_ref,
+                     "--", "board/"])
+        if rc == 0:
+            if fetch_failed:
+                degraded.append(
+                    f"活板孤儿分支 fetch 失败，按本地 {orphan_ref} 读")
+            ofiles = _read_tree_files(run, orphan_ref, "board/",
+                                      degraded, "活板孤儿分支")
+            orows = _rows_from_files(ofiles, degraded,
+                                     "活板孤儿分支")
+            if orows:
+                rows = boardio.merge_board_rows(rows, orows)
     rows.sort(key=lambda r: r["id"])
     return rows, degraded
 

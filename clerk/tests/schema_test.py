@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+import boardio  # noqa: E402
 import schema  # noqa: E402
 
 
@@ -226,6 +227,92 @@ class ReadBoardStateTest(unittest.TestCase):
         self.assertEqual(state["archived_ids"], {2})
         self.assertEqual(state["bad_files"], [])
         self.assertIn("board/1.tsv", state["shas"])
+
+
+class MergeBoardRowsTest(unittest.TestCase):
+    """ops#685 第一步双读合并：孤儿优先、main 兜底、新者为准。"""
+
+    def _row(self, rid, updated, gen=1, title="x"):
+        return {"id": rid, "updated": updated, "gen": gen,
+                "title": title}
+
+    def test_newer_wins_and_union(self):
+        main = [self._row(1, 10, title="main旧"),
+                self._row(2, 10, title="main独有"),
+                self._row(3, 30, title="main新")]
+        orphan = [self._row(1, 20, title="孤儿新"),
+                  self._row(3, 20, title="孤儿旧"),
+                  self._row(4, 10, title="孤儿独有")]
+        got = {r["id"]: r["title"]
+               for r in boardio.merge_board_rows(main, orphan)}
+        self.assertEqual(got, {1: "孤儿新", 2: "main独有",
+                               3: "main新", 4: "孤儿独有"})
+
+    def test_tie_prefers_orphan_then_gen(self):
+        got = boardio.merge_board_rows(
+            [self._row(1, 10, gen=2, title="main")],
+            [self._row(1, 10, gen=2, title="孤儿")])
+        self.assertEqual(got[0]["title"], "孤儿")
+        got = boardio.merge_board_rows(
+            [self._row(1, 10, gen=3, title="main高gen")],
+            [self._row(1, 10, gen=2, title="孤儿低gen")])
+        self.assertEqual(got[0]["title"], "main高gen")
+
+    def test_empty_orphan_is_main(self):
+        main = [self._row(1, 10)]
+        self.assertEqual(boardio.merge_board_rows(main, []), main)
+        self.assertEqual(boardio.merge_board_rows([], []), [])
+
+
+class ReadBoardStateOrphanTest(unittest.TestCase):
+    def test_orphan_branch_priority_main_fallback(self):
+        tmp = tempfile.mkdtemp()
+        def git(*args):
+            subprocess.run(["git", "-C", tmp] + list(args),
+                           check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", tmp],
+                       check=True, capture_output=True)
+        git("config", "user.email", "t@t")
+        git("config", "user.name", "t")
+        base = {"id": 1, "owner": "pool", "state": "ready",
+                "blocked_by": [], "lease_until": 0, "gen": 1,
+                "ref": "ops#685", "title": "main版", "updated": 10,
+                "kind": "work", "src": "", "due": 0, "holder": "",
+                "meta": "", "branch": "", "next": "", "wo": ""}
+        os.makedirs(os.path.join(tmp, "board"))
+        for rid, title, upd in ((1, "main版", 10), (2, "main独有", 10)):
+            with open(os.path.join(tmp, "board", f"{rid}.tsv"),
+                      "w") as f:
+                f.write(schema.dump_row(
+                    dict(base, id=rid, title=title, updated=upd)))
+        git("add", "-A"); git("commit", "-qm", "main board")
+        git("checkout", "-q", "--orphan", "board")
+        git("rm", "-q", "-rf", ".")
+        os.makedirs(os.path.join(tmp, "board"))
+        for rid, title, upd in ((1, "孤儿新版", 20),
+                                (3, "孤儿独有", 10)):
+            with open(os.path.join(tmp, "board", f"{rid}.tsv"),
+                      "w") as f:
+                f.write(schema.dump_row(
+                    dict(base, id=rid, title=title, updated=upd)))
+        git("add", "-A"); git("commit", "-qm", "orphan board")
+        git("checkout", "-q", "--orphan", "archive")
+        git("rm", "-q", "-rf", ".")
+        os.makedirs(os.path.join(tmp, "board-archive"))
+        with open(os.path.join(tmp, "board-archive", "9.tsv"),
+                  "w") as f:
+            f.write(schema.dump_row(dict(base, id=9, state="done")))
+        git("add", "-A"); git("commit", "-qm", "archive")
+        git("checkout", "-q", "main")
+        git("remote", "add", "origin", tmp)
+        state = schema.read_board_state(tmp)
+        got = {r["id"]: r["title"] for r in state["rows"]}
+        self.assertEqual(got, {1: "孤儿新版", 2: "main独有",
+                               3: "孤儿独有"})
+        self.assertEqual(state["board_src"], "board+main")
+        # 第一步写仍写 main：CAS sha 只认 main 树，孤儿独有行无 sha
+        self.assertIn("board/1.tsv", state["shas"])
+        self.assertNotIn("board/3.tsv", state["shas"])
 
 
 if __name__ == "__main__":

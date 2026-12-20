@@ -196,6 +196,7 @@ BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
 ARCHIVE_BRANCH = "archive" # 归档行所在孤儿分支
+BOARD_BRANCH = "board"  # 活板孤儿分支（迁移第一步：读优先、main 兜底，写仍写 main；分支第二步才建）
 ARCHIVE_DIR = "board-archive"  # 归档分支内路径前缀
 
 def fetch_refspec(branch):
@@ -656,6 +657,13 @@ def read_board_state(clone):
         raise RuntimeError(
             f"fetch main/archive 失败：{_f.stderr.strip()[:200]}")
     _git(clone, *fetch_args(STAMPS_BRANCH), check=False)
+    # 活板孤儿分支单独 fetch：未建时失败不连累其余 fetch，
+    # 远端明确无此 ref 判缺席（不读本地残留旧引用）；其余
+    # 失败（离线等）仍读本地 origin/board，与 stamps 同口径。
+    _bf = _git(clone, *fetch_args(BOARD_BRANCH), check=False)
+    board_branch_absent = (_bf.returncode != 0
+                           and "couldn't find remote ref"
+                           in (_bf.stderr or ""))
     _t1 = time.time()
     tree = _git(clone, "ls-tree", "-r", "origin/main").stdout.splitlines()
     _t2 = time.time()
@@ -704,6 +712,15 @@ def read_board_state(clone):
             rows.extend(got)
             if bad:
                 bad_files.append(path)  # 坏文件跳过并记录，不炸全板
+    # 双读合并：孤儿优先、main 兜底、新者为准；shas 只给
+    # main 树（写仍写 main，CAS 配 main blob sha）。
+    board_src = "main"
+    if not board_branch_absent:
+        import boardio
+        orphan_rows = boardio.orphan_board_rows(clone, bad_files)
+        if orphan_rows:
+            rows = boardio.merge_board_rows(rows, orphan_rows)
+            board_src = "board+main"
     # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset--hard 只对 main 工作区，戳不在 main 工作区里）。
     for path in stamp_paths:
         text = _git(clone, "show", f"{stamp_ref}:{path}",
@@ -715,6 +732,7 @@ def read_board_state(clone):
             stamp_meta[who] = st["raw"]
     rows.sort(key=lambda r: r["id"])
     return {"rows": rows, "stamps": stamps, "shas": shas,
+            "board_src": board_src,
             "stamp_meta": stamp_meta, "bad_files": bad_files,
             "archived_ids": archived_ids,
             "timings": {"fetch": int((_t1 - _t0) * 1000),
@@ -992,7 +1010,6 @@ def parse_suspended_review(body):
             return {"head_sha": m.group(1)}
     return None
 
-
 # 状态块行：> 叙事 ｜ （多行以、/空格分隔）[｜ 轮次：1/3][｜ 额外字段…]
 # 兼容旧式「活板行：」「板行 」、半角竖线、「板行 无」（render
 # 自产形态须能认回）、尾随额外字段（保留原样不吞）；维护时统一成新式。
@@ -1001,7 +1018,6 @@ _BLOCK_RE = re.compile(
     r"(?P<ids>无|#?\d+(?:[\s、,，]+#?\d+)*)"
     r"(?:\s*[｜|]\s*轮次\s*[:：]\s*(?P<used>\d+)\s*/\s*(?P<limit>\d+))?"
     r"(?:\s*[｜|]\s*(?P<extra>.+?))?\s*$")
-
 
 def parse_block_line(line):
     """单行若为状态块 -> {narrative, ids, used, extra}，否则 None。"""
@@ -1022,15 +1038,10 @@ def parse_block_line(line):
     return {"narrative": m.group("narrative").strip(), "ids": ids,
             "used": used, "extra": extra}
 
-
 # ---- 只读快照----
-
-
-
 
 def snapshot_clone_dir():
     return default_clone_dir()
-
 
 def _stamp_from_raw(epoch, raw):
     """read_board_state 的 (epoch, raw 字符串 dict) -> parse_stamp
@@ -1057,7 +1068,6 @@ def _stamp_from_raw(epoch, raw):
             "brief_ver": (raw or {}).get("brief_ver"),
             "round_gap": (raw or {}).get("round_gap"),
             "raw": raw or {}}
-
 
 def board_snapshot():
     """当前板只读快照 dict：
@@ -1089,11 +1099,7 @@ def board_snapshot():
         "members": derive_members(all_rows, stamps.keys()),
     }
 
-
 # ---- 板 git 历史----
-
-
-
 
 def _hist_git(clone, *args, timeout=120):
     try:
@@ -1105,7 +1111,6 @@ def _hist_git(clone, *args, timeout=120):
     if r.returncode != 0:
         return ""
     return r.stdout
-
 
 class _Batch:
     """常驻 git cat-file --batch 读 blob：一进程问答，免去逐次
@@ -1187,19 +1192,16 @@ class _Batch:
 
 _batches = {}
 
-
 def _read_blob(clone, spec, deadline=None):
     batch = _batches.get(clone)
     if batch is None:
         batch = _batches[clone] = _Batch(clone)
     return batch.read(spec, deadline=deadline)
 
-
 @atexit.register
 def _shut_batches():
     for batch in _batches.values():
         batch._shut()
-
 
 def _row_at(clone, sha, rid, deadline=None):
     """某提交时该行的内容（先活板路径后归档路径）；不存在返回 None。"""
@@ -1210,7 +1212,6 @@ def _row_at(clone, sha, rid, deadline=None):
             if rows:
                 return rows[0]
     return None
-
 
 def row_versions(clone, rid, deadline=None):
     """该行全部版本 [(epoch, row|None)]，时刻升序。None＝该提交后
@@ -1254,7 +1255,6 @@ def row_versions(clone, rid, deadline=None):
         versions.append((epoch, row))
     return versions
 
-
 def transitions(versions):
     """版本序列 -> 转移序列：每项 {epoch, gen, state, owner,
     lease_until, dispatched（set/cleared/None）, changed（变化字段名）,
@@ -1296,7 +1296,6 @@ def transitions(versions):
         prev = row
     return out
 
-
 def entered_at(versions):
     """当前 (state, owner) 组合的进入时刻（版本时间）：从最新版本
     往回走，组合不变则继续，变了即停，取该段最早版本的时刻。
@@ -1314,9 +1313,7 @@ def entered_at(versions):
         since = epoch
     return since
 
-
 FAST_TIMEOUT_SEC = 120  # 无 deadline 时单行上限（旧路 _git 120s 同口径）
-
 
 def _log_lines(proc, deadline):
     """git log stdout 逐行（select 强制 deadline， 返工）：
@@ -1337,7 +1334,6 @@ def _log_lines(proc, deadline):
                 yield buf.decode("utf-8", "replace")
             return
         buf += chunk
-
 
 def entered_at_fast(clone, rid, deadline=None):
     """entered_at 等价快路：git log 最新往回流式走，
@@ -1398,7 +1394,6 @@ def ages_for(clone, rids):
     与全史路结果一致。"""
     return {rid: entered_at_fast(clone, rid) for rid in rids}
 
-
 def ages_for_budget(clone, rids, deadline):
     """带预算的 ages_for（首审必改 2）：deadline 为
     time.monotonic() 时刻。返回 (ages, unfinished)：预算内算完
@@ -1417,7 +1412,6 @@ def ages_for_budget(clone, rids, deadline):
             ages[rid] = None
             unfinished.append(rid)
     return ages, unfinished
-
 
 def board_commits(clone):
     """全量走一遍板历史：生成 (epoch, sha, [(status, path), ...])，
@@ -1455,7 +1449,6 @@ def board_commits(clone):
             continue
         seen_sha.add(sha)
         yield epoch, sha, changes
-
 
 def file_row_at(clone, sha, path):
     """某提交时某路径的行内容；不存在/解析不出返回 None。"""

@@ -413,6 +413,30 @@ class GitReadPublishTest(unittest.TestCase):
         self.assertEqual(beats["bai1"]["at"], 1797100000)
         self.assertEqual(beats["bai1"]["used_pct"], 2)
 
+    def test_read_board_orphan_priority_main_fallback(self):
+        # ops#685 第一步：孤儿分支 board/ 优先、main 兜底、新者为准
+        git(self.root, "checkout", "-q", "--orphan", "board")
+        git(self.root, "rm", "-q", "-rf", ".")
+        os.makedirs(os.path.join(self.root, "board"))
+        row = {"id": 7, "owner": "bai1", "state": "doing",
+               "blocked_by": [], "lease_until": 1797103600, "gen": 3,
+               "ref": "ops#685", "title": "孤儿新版",
+               "updated": 1797100100, "kind": "", "src": "", "due": 0,
+               "holder": "", "meta": "", "branch": "", "next": "",
+               "wo": ""}
+        with open(os.path.join(self.root, "board", "7.tsv"), "w") as f:
+            f.write(teamlib.dump_row(row))
+        with open(os.path.join(self.root, "board", "8.tsv"), "w") as f:
+            f.write(teamlib.dump_row(dict(row, id=8, title="孤儿独有")))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "orphan board")
+        git(self.root, "checkout", "-q", "main")
+        rows, deg = worldio.read_board_git(self.root, ref="main",
+                                           fetch=False)
+        self.assertEqual(deg, [])
+        got = {r["id"]: r["title"] for r in rows}
+        self.assertEqual(got, {7: "孤儿新版", 8: "孤儿独有"})
+
     def test_read_archived_board_subset_by_open_refs(self):
         # 板行 4456：归档子集只带 open 单名下行，供 derive
         # 待关判读；已关/无关单归档行不进快照。
