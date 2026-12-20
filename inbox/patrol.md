@@ -1,8 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 06:41 JST（epoch 1797802907）
+- 生成：2026-12-21 06:42 JST（epoch 1797802979）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 726→733，remaining 4267）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 746→754，remaining 4246）
 - 卡住 2 项（progress_stalled×1、ready_unclaimed×1）
 - GitHub 侧 22 处读不到（unknown 不当干净）
 
@@ -16,29 +16,29 @@
 ## 读不到（不当干净）
 
 - 15 个 ref 的 GitHub 状态读不到
-- ops#685：issues/685 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#717：issues/717 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#745：issues/745 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#755：issues/755 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#759：issues/759 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#770：issues/770 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#782：issues/782 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#783：issues/783 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#784：issues/784 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#786：issues/786 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#787：issues/787 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#788：issues/788 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- ops#791：issues/791 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 905s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- pings#329：issues/329 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 906s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- pings#332：issues/332 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 906s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#685：issues/685 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 979s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#717：issues/717 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 979s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#745：issues/745 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 980s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#755：issues/755 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 980s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#759：issues/759 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 980s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#770：issues/770 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 980s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#782：issues/782 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 981s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#783：issues/783 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 981s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#784：issues/784 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 981s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#786：issues/786 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 982s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#787：issues/787 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 982s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#788：issues/788 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 982s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- ops#791：issues/791 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 982s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- pings#329：issues/329 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 983s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- pings#332：issues/332 LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 983s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
 - 跨仓快照失败的仓：['muse-ops', 'muse-trpg', 'muse-btc', 'muse-exp', 'muse-math', 'muse-pings', 'sw-2.5.1']
-- muse-btc：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- muse-exp：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- muse-math：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- muse-ops：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- muse-pings：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- muse-trpg：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 903s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
-- sw-2.5.1：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 904s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-btc：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 978s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-exp：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 978s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-math：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 978s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-ops：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 977s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-pings：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 978s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- muse-trpg：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 977s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
+- sw-2.5.1：LocalFactsError: world 快照过期/缺失（generated_at=1797802030，年龄 979s，新鲜线 900s），成员侧零 REST 读不回退，稍后重试
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
