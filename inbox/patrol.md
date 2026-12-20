@@ -1,11 +1,11 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 04:10 JST（epoch 1797793817）
+- 生成：2026-12-21 04:11 JST（epoch 1797793887）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：22（used 711→733，remaining 4267）
-- 卡住 8 项（progress_stalled×8）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 736→739，remaining 4261）
+- 卡住 7 项（progress_stalled×7）
 
-## 卡住 8 项
+## 卡住 7 项
 
 - [progress_stalled] 板行 5020 （ops#685）#5020（owner bai12）进度停滞：最后进度 1797790898（epoch）、阶段「第二步2a PR327新头806c9bd7池审-批评已处置」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5020.json（owner bai12）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
@@ -18,8 +18,6 @@
 - [progress_stalled] 板行 5617 （ops#738）#5617（owner bai8）进度停滞：最后进度 1797791164（epoch）、尚无进度上报，指针 /home/hatch/workspace/goals/github/hidden_files/checkpoint-5617.md（owner bai8）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5618 （ops#739）#5618（owner bai5）进度停滞：最后进度 1797791447（epoch）、阶段「开工核单」、已完成 1/5，指针 /home/hatch/workspace/team-next/progress/5618.json（owner bai5）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 5619 （ops#740）#5619（owner bai14）进度停滞：最后进度 1797791516（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5619.json（owner bai14）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 - [progress_stalled] 板行 5620 （ops#741）#5620（owner bai4）进度停滞：最后进度 1797791726（epoch）、尚无进度上报，指针 /home/hatch/workspace/goals/trpg-muse-github-collaboration-as-bai4/hidden_files/team-next-20261221-0334/row5620-progress.md（owner bai4）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
