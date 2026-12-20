@@ -800,8 +800,20 @@ class AuditTest(unittest.TestCase):
 
 
 class TeamMergeTest(unittest.TestCase):
-    def run_merge(self, fact, me="bai1", **kw):
+    def run_merge(self, fact, me="bai1", snapshot="fact",
+                  live="fact", live_calls=None, **kw):
         calls = []
+        snap = (fact, "") if snapshot == "fact" else snapshot
+
+        def fake_live(norm, rows):
+            if live_calls is not None:
+                live_calls.append(norm)
+            if live == "fact":
+                return dict(fact, checks=[], checks_error="",
+                            mergeable=True,
+                            mergeable_state="clean",
+                            draft=False), ""
+            return live
 
         def fake_api(method, repo, path, body=None):
             calls.append((method, path, body))
@@ -816,7 +828,9 @@ class TeamMergeTest(unittest.TestCase):
 
         with mock.patch.object(team, "begin", return_value=NOW), \
                 mock.patch.object(gh.entity, "pr_review_facts_detail",
-                                  return_value=(fact, "")), \
+                                  return_value=snap), \
+                mock.patch.object(team, "_merge_live_facts",
+                                  side_effect=fake_live), \
                 mock.patch.object(team.transport, "call_api",
                                   side_effect=fake_api):
             rc = team.cmd_merge(me, "ops#512", **kw)
@@ -845,9 +859,18 @@ class TeamMergeTest(unittest.TestCase):
                  "head_sha": HEAD}, []))
         self.assertIs(seen["pings#257"], sentinel)
         seen.clear()
+        def fake_live(norm, rows):
+            seen[norm] = rows
+            return pr(changed_files=["team"], author="bai11",
+                      head_pusher="bai11", verdicts=[],
+                      checks=[], mergeable=True,
+                      mergeable_state="clean", draft=False), ""
+
         with mock.patch.object(team, "begin", return_value=NOW), \
                 mock.patch.object(team, "_identity_rows",
                                   return_value=sentinel), \
+                mock.patch.object(team, "_merge_live_facts",
+                                  side_effect=fake_live), \
                 mock.patch.object(gh.entity, "pr_review_facts_detail",
                                   side_effect=fake_facts):
             self.assertEqual(
@@ -943,6 +966,96 @@ class TeamMergeTest(unittest.TestCase):
         self.assertIn("merger=bai1", put[2]["commit_message"])
         self.assertTrue(any(c[0] == "DELETE" for c in calls))
 
+
+    # world 快照未收录/滞后时 API 现读兜底（板行 5865，
+    # 实证 pings#329 正门被快照滞后堵住逼出无痕直合）。
+    _MISSING = (None, "pulls/512 HTTP 404: "
+                "by940528-sudo/muse-ops#512 不在 world facts"
+                "（generated_at=1）")
+
+    def _general(self, **kw):
+        base = dict(changed_files=["team"], author="bai4",
+                    head_pusher="bai4",
+                    verdicts=[v("approve", "bai1")])
+        base.update(kw)
+        return pr(**base)
+
+    def test_snapshot_missing_live_chain_ok_merges(self):
+        fact = self._general()
+        live = (dict(fact, mergeable=True,
+                     mergeable_state="clean", draft=False,
+                     checks=[{"name": "mech-gates", "id": 1,
+                              "status": "completed",
+                              "conclusion": "success",
+                              "at": "2026-12-20T21:00:00Z"}]), "")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = self.run_merge(
+                fact, me="bai1", snapshot=self._MISSING, live=live)
+        self.assertEqual(rc, 0)
+        put = [c for c in calls if c[0] == "PUT"][0]
+        self.assertIn("merge-trace:", put[2]["commit_message"])
+        self.assertIn("approvers=bai1", put[2]["commit_message"])
+        self.assertIn("API 现读", buf.getvalue())
+        self.assertIn("checks 全过", buf.getvalue())
+
+    def test_snapshot_missing_live_chain_incomplete_rejected(self):
+        fact = self._general(verdicts=[])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = self.run_merge(
+                fact, me="bai1", snapshot=self._MISSING)
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+        self.assertIn("缺第1审", buf.getvalue())
+
+    def test_snapshot_missing_live_old_head_approve_rejected(self):
+        fact = self._general(
+            verdicts=[v("approve", "bai1", sha="oldhead123")])
+        rc, calls = self.run_merge(
+            fact, me="bai1", snapshot=self._MISSING)
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+
+    def test_snapshot_missing_live_checks_red_rejected(self):
+        fact = self._general()
+        live = (dict(fact, mergeable=True,
+                     mergeable_state="clean", draft=False,
+                     checks=[{"name": "mech-gates", "id": 1,
+                              "status": "completed",
+                              "conclusion": "failure",
+                              "at": "2026-12-20T21:00:00Z"}]), "")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = self.run_merge(
+                fact, me="bai1", snapshot=self._MISSING, live=live)
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+        self.assertIn("checks 红灯", buf.getvalue())
+
+    def test_snapshot_missing_live_read_fails_closed(self):
+        fact = self._general()
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_merge(fact, me="bai1",
+                           snapshot=self._MISSING,
+                           live=(None, "pulls/512 HTTP 403"))
+        self.assertIn("不得无痕直合", str(cm.exception))
+        self.assertIn("HTTP 403", str(cm.exception))
+
+    def test_snapshot_verdict_lag_live_ok_merges(self):
+        fact = self._general()
+        stale = (self._general(verdicts=[]), "")
+        rc, calls = self.run_merge(fact, me="bai1", snapshot=stale)
+        self.assertEqual(rc, 0)
+        self.assertTrue(any(c[0] == "PUT" for c in calls))
+
+    def test_snapshot_chain_ok_no_live_read(self):
+        fact = self._general()
+        live_calls = []
+        rc, calls = self.run_merge(fact, me="bai1",
+                                   live_calls=live_calls)
+        self.assertEqual(rc, 0)
+        self.assertEqual(live_calls, [])
 
     def test_exempt_missing_basis_rejected_at_gate(self):
         # 夹具③（板行 3674）：豁免缺依据指针正门拒绝，merge
