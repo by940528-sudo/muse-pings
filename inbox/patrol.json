@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797794074,
- "generated_jst": "2026-12-21 04:14",
+ "generated_at": 1797794143,
+ "generated_jst": "2026-12-21 04:15",
  "wake": true,
  "reasons": [
-  "卡住 5 项（progress_stalled×5）"
+  "卡住 7 项（owner_silent×1、progress_stalled×6）"
  ],
- "hash": "36eaa89128ae9577",
- "count": 5,
+ "hash": "224758cea47a71a4",
+ "count": 7,
  "findings": [
   {
    "category": "progress_stalled",
@@ -78,6 +78,29 @@
    "progress_stage": "",
    "progress_done": null,
    "progress_total": null
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 5621,
+   "owner": "bai10",
+   "ref": "ops#742",
+   "waiting_on": "#5621（owner bai10）进度停滞：最后进度 1797792287（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5621.json",
+   "since": 1797792287,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5621.json",
+   "progress_at": 1797792287,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  },
+  {
+   "category": "owner_silent",
+   "row_id": 5602,
+   "owner": "bai2",
+   "ref": "ops#725",
+   "waiting_on": "bai2",
+   "since": 1797790522,
+   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
   }
  ],
  "expected_waiting": [],
@@ -92,10 +115,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 6,
-  "used_before": 11,
-  "used_after": 17,
-  "remaining_after": 4983,
+  "delta": 12,
+  "used_before": 43,
+  "used_after": 55,
+  "remaining_after": 4945,
   "reset": 1797797665
  },
  "whole_skip": {
