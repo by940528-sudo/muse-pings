@@ -156,6 +156,13 @@ class EscapeTest(unittest.TestCase):
         dec = [r for r in rows if r.get("kind") == "decide"]
         self.assertEqual(len(dec), 1)
         self.assertEqual(rows[0]["state"], "ready")
+        # 非广播行不回归：parties 只含行 owner＋提议人，
+        # 非当事人可认领（确认人 bai4 为 src，同属当事人面）
+        parties = teamlib.parse_meta(
+            dec[0]["meta"])["parties"].split(",")
+        self.assertEqual(parties, ["bai3", "bai9"])
+        self.assertIsNotNone(teamlib.decide_block(dec[0], "bai3"))
+        self.assertIsNone(teamlib.decide_block(dec[0], "bai5"))
         rows2 = [mkrow(id=101, owner="bai3")]
         h2 = EscapeHarness(rows2)
         h2.escape("bai9", 101, mode="close",
@@ -163,6 +170,34 @@ class EscapeTest(unittest.TestCase):
         h2.escape("bai4", 101, confirm=True)
         self.assertEqual(rows2[0]["state"], "done")
         self.assertIn("escape_closed", rows2[0]["meta"])
+
+
+    def test_decide_parties_include_broadcast_missing(self):
+        # 板行 5384：广播行 owner=pool，escape decide 裁定整行
+        # 去留直接改变缺席成员份额状态，缺席名册须并入
+        # parties，claim 门（decide_block 读同一名单）机械拦截
+        # 缺席成员认领；已登记份额者与名册外非当事人可认领。
+        b = broadcast_row(done=2, roster_n=6)
+        rows = [b]
+        h = EscapeHarness(rows)
+        h.escape("bai9", 4808, mode="decide",
+                 reason="https://example.com/e")
+        h.escape("bai7", 4808, confirm=True)
+        dec = [r for r in rows if r.get("kind") == "decide"]
+        self.assertEqual(len(dec), 1)
+        parties = teamlib.parse_meta(
+            dec[0]["meta"])["parties"].split(",")
+        # 提议人 bai9＋缺席 bai2..bai5；owner=pool 不入名单，
+        # 已登记 bai0/bai1 不入名单
+        self.assertEqual(parties,
+                         ["bai9", "bai2", "bai3", "bai4", "bai5"])
+        for missing in ("bai2", "bai3", "bai4", "bai5"):
+            self.assertIsNotNone(
+                teamlib.decide_block(dec[0], missing), missing)
+        self.assertIsNotNone(teamlib.decide_block(dec[0], "bai9"))
+        # 已登记份额成员与名册外非当事人可认领
+        self.assertIsNone(teamlib.decide_block(dec[0], "bai0"))
+        self.assertIsNone(teamlib.decide_block(dec[0], "bai8"))
 
 
 class Drill674Test(unittest.TestCase):
