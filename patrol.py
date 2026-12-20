@@ -489,11 +489,16 @@ def _finding_row_specs():
         ref = f["ref"]
         kind = f.get("entity_kind") or "issue"
         title = (f.get("entity_title") or "")[:40]
+        ids = f.get("stale_row_ids") or []
+        since = f.get("since") or ""
         return (ref,
                 teamlib.with_advance_duty(
                     f"[久未更新检查] {ref}"
-                    f"（{'PR' if kind == 'pr' else '单'}）"
-                    f"非阻塞但单据与实质板面活动最后时刻超 {teamlib.stale_threshold_label()}"
+                    f"（{'PR' if kind == 'pr' else '单'}）非阻塞，"
+                    f"逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 {teamlib.stale_threshold_label()}"
+                    f"（起算 epoch {since}，静默可行动行 "
+                    f"{'、'.join('#' + str(i) for i in ids) or '无'}；"
+                    f"board_activity_at={f.get('board_activity_at') or '无'} 为各行活动最大值、仅披露不作判据）"
                     + (f"「{title}」" if title else "")
                     + "：请认领检查，先定位是不是工具问题"
                       "（检测漏报/派生/门铃/文员判读/状态同步），"
@@ -505,7 +510,8 @@ def _finding_row_specs():
                 "（ops#499 工具自优化处置口径）",
                 "ops#499",
                 {"stale_entity": "1", "stale_ref": ref,
-                 "stale_kind": kind,
+                 "stale_kind": kind, "since": since,
+                 "stale_row_ids": ",".join(str(i) for i in ids),
                  "entity_updated_at": f.get("entity_updated_at") or "",
                  "board_activity_at": f.get("board_activity_at") or "",
                  "detected_at": now})
@@ -525,8 +531,7 @@ def _finding_row_specs():
                       "关单单据写明每行去向；确需续办重开单或"
                       "落新单改指，不许留 open 行挂已关单"
                       "（ops#537）"),
-                "逐行判 done/cancel 并回帖关单单据（ops#537）",
-                "ops#537",
+                "逐行判 done/cancel 并回帖关单单据（ops#537）", "ops#537",
                 {"closed_issue": "1", "closed_ref": ref,
                  "open_row_ids": ",".join(str(i) for i in ids),
                  "detected_at": now})
@@ -544,9 +549,7 @@ def _finding_row_specs():
                       "前置就 gate 挂 blocked_by 写明等谁、"
                       "到期动作；禁止自动评论/刷 updated 销账"
                       "（ops#537）"),
-                "推进或指派接手人并落行，或 gate 写明等谁"
-                "（ops#537）",
-                "ops#537",
+                "推进或指派接手人并落行，或 gate 写明等谁（ops#537）", "ops#537",
                 {"stale_row": "1", "stale_row_id": rid,
                  "stale_owner": f.get("owner") or "",
                  "detected_at": now})
@@ -568,9 +571,7 @@ def _finding_row_specs():
                       "blocked_by 写明等谁与到期动作并 /ready "
                       "解除 hold；禁止续 /hold 无限挂起"
                       "（ops#571）"),
-                "证据齐关单收尾 held 行，或事件依赖 gate"
-                "（ops#571）",
-                "ops#571",
+                "证据齐关单收尾 held 行，或事件依赖 gate（ops#571）", "ops#571",
                 {"held_only": "1", "held_ref": ref,
                  "held_row_ids": ",".join(str(i) for i in ids),
                  "hold_since": f.get("hold_since") or "",
@@ -593,8 +594,7 @@ def _finding_row_specs():
                       "owner team progress 上报进度续心跳；"
                       "已死或超时凭进度文件接续或 claim 接管"
                       "收口；禁止只刷 updated 销账（ops#594）"),
-                "核长任务存活并续进度心跳或接续/接管（ops#594）",
-                "ops#594",
+                "核长任务存活并续进度心跳或接续/接管（ops#594）", "ops#594",
                 {"progress_stalled": "1",
                  "progress_row_id": rid,
                  "progress_owner": f.get("owner") or "",

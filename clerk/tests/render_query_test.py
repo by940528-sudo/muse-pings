@@ -1172,8 +1172,13 @@ class StaleEntityTest(unittest.TestCase):
                       meta=teamlib.fmt_meta(
                           {"created_at": NOW - 60}))]
         res = self._res(rows, issues=[self._issue(663, 5)])
-        self.assertEqual([f["ref"] for f in self._stale(res)],
-                         ["ops#663"])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#663"])
+        # 静默行只列超阈值段的行，新建行不入列；活动最大值另披露
+        self.assertEqual(stale[0]["stale_row_ids"], [1])
+        self.assertEqual(stale[0]["since"], NOW - 5 * 3600)
+        self.assertEqual(stale[0]["board_activity_at"], NOW - 60)
+        self.assertIn("静默可行动行 #1", stale[0]["waiting_on"])
         # 未来 created_at 不作起算（坏数据不换无限宽限）
         rows = [mkrow(1, state="doing", ref="ops#664",
                       lease_until=NOW + 3600,

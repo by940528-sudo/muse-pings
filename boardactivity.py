@@ -89,8 +89,15 @@ def stale_baseline(updated, rows, by_id, archived_ids, now):
     维持原口径不漏报。board_activity_at 为各行解锁/活动候选
     最大值（披露用）。未来时刻是坏数据，不作起算/活动（不换
     无限宽限）。"""
-    activity = 0
-    segments = []
+    activity, segments = stale_segments(
+        updated, rows, by_id, archived_ids, now)
+    return activity, min((seg for _, seg in segments),
+                         default=updated)
+
+
+def stale_segments(updated, rows, by_id, archived_ids, now):
+    """逐可行动行静默段 [(行号, 起算时刻)] 与活动最大值。"""
+    activity, segments = 0, []
     for r in rows:
         cand = max(
             substantive_activity_at(r, by_id, archived_ids),
@@ -100,5 +107,5 @@ def stale_baseline(updated, rows, by_id, archived_ids, now):
         if cand > now:
             cand = 0
         activity = max(activity, cand)
-        segments.append(max(updated, cand))
-    return activity, min(segments, default=updated)
+        segments.append((r.get("id"), max(updated, cand)))
+    return activity, segments
