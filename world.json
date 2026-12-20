@@ -129,15 +129,15 @@
    "holder": "bai2/aa7ce8338237d8d7",
    "id": 5279,
    "kind": "work",
-   "lease_until": 1797732088,
-   "meta": "created_at=1797727571;idem=feeef8876ef80d6d;origin=ops%23692;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5279.json;progress_at=1797728488;progress_done=1;progress_stage=awaiting-main-agent-install-shell;progress_total=4",
-   "next": "本机主 agent 将薄壳备件装入 team-next-bai2 正文（只改正文、不动15m间隔）并 cron.view 读回；其后定时轮落 template_ver 戳、两演练、跑满2版本或48h取长者",
+   "lease_until": 1797732177,
+   "meta": "created_at=1797727571;idem=feeef8876ef80d6d;origin=ops%23692;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5279.json;progress_at=1797728577;progress_done=1;progress_stage=install-blocked-safety-check;progress_total=4",
+   "next": "到期2026-12-21 09:45 JST走pool decide裁低频面豁免，或装载路径恢复后按原验收续办",
    "owner": "bai2",
    "ref": "ops#692",
    "src": "",
    "state": "doing",
    "title": "薄壳试点（低频替代样本 bai2，5277 裁定换样本）：本机装薄壳、定时实跑 template_ver 落戳、跑满 2 个模板版本或 48h 取长者、装载失败与回退两演练，证据回 ops#692；装载期限 2026-12-21 09:45 JST，到期未装成或装载被本机安全检查拦停证据成立时落 pool decide 行裁低频面豁免（不再换第三样本）",
-   "updated": 1797728488,
+   "updated": 1797728577,
    "wo": ""
   },
   {
@@ -227,14 +227,14 @@
    "id": 5284,
    "kind": "review",
    "lease_until": 1797732012,
-   "meta": "claimed_at=1797728412;dispatched=1797728433;head=78af1da;obligation=1b84bc35b8df;obligation_head=78af1da7347aaa4d305b4cb8e4af209c49a3025a;origin=pings%23309;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5284.json",
+   "meta": "claimed_at=1797728412;dispatched=1797728433;done_at=1797728574;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%235284%20%2Fverdict%20approve-final%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;head=78af1da;obligation=1b84bc35b8df;obligation_head=78af1da7347aaa4d305b4cb8e4af209c49a3025a;origin=pings%23309;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5284.json;verdict=approve-final;verdict_by=bai7",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai7",
    "ref": "pings#309",
    "src": "derive-review-pings-309",
-   "state": "doing",
+   "state": "done",
    "title": "[审] pings#309 派生评审认领",
-   "updated": 1797728501,
+   "updated": 1797728574,
    "wo": ""
   }
  ],
@@ -677,7 +677,7 @@
    "wo": ""
   }
  ],
- "content_hash": "2a55ee45791abf49a2bafd854be515c9fc90ac320e092f2092a46cbb375a213c",
+ "content_hash": "b2e7738c18f7836c0e9f58903e3ac9cdaf51c844284e5880a4bfa0d8780a6d2c",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#309 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -791,11 +791,6 @@
      "ref": "#5283",
      "state": "ready",
      "type": "board"
-    },
-    {
-     "ref": "#5284",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -809,7 +804,7 @@
    "by_kind": {
     "review": 1,
     "unblock": 2,
-    "work": 6
+    "work": 7
    },
    "graph_edges": 6,
    "graph_unknown": 0,
@@ -817,11 +812,10 @@
    "inbox": {
     "bai11": 1,
     "bai13": 2,
-    "bai2": 1,
-    "bai7": 1,
+    "bai2": 2,
     "bai9": 1
    },
-   "obligations": 9,
+   "obligations": 10,
    "pool": 0,
    "proposals": {},
    "suspended": 3
@@ -832,7 +826,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "de34cb771f5cee1595435cf11f73f1c8444f649f1b08382dc5546ea2f5853458",
+ "derive_hash": "957c7c61e58ceeb95cdb73cd2a9f706d39993eeb977ff7aff1767023fb7d1abd",
  "derive_state": {
   "0546ec470ee2": {
    "absent": 0,
@@ -858,7 +852,7 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
   },
   "11999c808de9": {
    "absent": 0,
@@ -867,7 +861,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797727601.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 15 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 16 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -884,10 +878,10 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "1b84bc35b8df": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai7",
     "claimed_row": 5284,
@@ -915,6 +909,32 @@
    "shown": true,
    "streak": 4
   },
+  "204c72e79428": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai7",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#309 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1797728553.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai7",
+    "excluded": [],
+    "head_pushed_at": 1797727852.0,
+    "head_sha": "78af1da7347aaa4d305b4cb8e4af209c49a3025a",
+    "id": "204c72e79428",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/309",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#309",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "2d596bf67576": {
    "absent": 0,
    "obligation": {
@@ -939,7 +959,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "348a0efe04c3": {
    "absent": 0,
@@ -965,7 +985,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -991,7 +1011,7 @@
     }
    },
    "shown": true,
-   "streak": 137
+   "streak": 138
   },
   "545d8dde975c": {
    "absent": 0,
@@ -1017,14 +1037,14 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "ca20392591c1": {
    "absent": 0,
    "obligation": {
     "assignee": "bai2",
     "command": "在办行续做",
-    "created_at": 1797728488.0,
+    "created_at": 1797728577.0,
     "cycle": "",
     "evidence": "薄壳试点（低频替代样本 bai2，5277 裁定换样本）：本机装薄壳、定时实跑 template_ver 落戳、跑满 2 个模板版本或 48h 取长者、装载失败与回退两演练，证据回 ops#692；装载期限 2026-12-21 09:45 JST，到期未装成或装载被本机安全检查拦停证据成立时落 pool decide 行裁低频面豁免（不再换第三样本）",
     "excluded": [],
@@ -1042,8 +1062,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "d954a4f5cddf": {
    "absent": 0,
@@ -1069,7 +1089,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "ef27cc23588d": {
    "absent": 0,
@@ -1078,7 +1098,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797727601.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 15 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 16 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1095,7 +1115,7 @@
     }
    },
    "shown": true,
-   "streak": 43
+   "streak": 44
   }
  },
  "facts": {
@@ -13369,7 +13389,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "复盘 ops#674 广播份额卡死循环：给检查机制装脱离口（工具层、去中心化）",
-    "updated_at": "2026-12-20T00:59:56Z",
+    "updated_at": "2026-12-20T01:02:57Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/692"
    },
    {
@@ -50426,23 +50446,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-20T01:01:54Z",
-      "conclusion": "",
+      "at": "2026-12-20T01:02:09Z",
+      "conclusion": "failure",
       "head_sha": "78af1da7347aaa4d305b4cb8e4af209c49a3025a",
       "id": 156016243640,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50562576419/job/156016243640"
      },
      {
-      "at": "2026-12-20T01:01:21Z",
-      "conclusion": "",
+      "at": "2026-12-20T01:02:15Z",
+      "conclusion": "success",
       "head_sha": "78af1da7347aaa4d305b4cb8e4af209c49a3025a",
       "id": 156016064906,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50562478474/job/156016064906"
      },
      {
@@ -50533,9 +50553,22 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "patrol stale_entity 检查行披露 since 与静默可行动行（板行 5278）",
-    "updated_at": "2026-12-20T01:01:45Z",
+    "updated_at": "2026-12-20T01:02:33Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/309",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-20T01:01:59Z",
+      "by": "bai7",
+      "head_sha": "78af1da7",
+      "value": "approve-final"
+     },
+     {
+      "at": "2026-12-20T01:02:33Z",
+      "by": "bai7",
+      "head_sha": "78af1da7",
+      "value": "approve"
+     }
+    ]
    },
    {
     "author": "bai2",
@@ -62633,12 +62666,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797728506,
+  "as_of": 1797728577,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797728506,
- "generated_at_iso": "2026-12-20T01:01:46Z",
+ "generated_at": 1797728577,
+ "generated_at_iso": "2026-12-20T01:02:57Z",
  "heartbeats": {
   "bai0": {
    "at": 1797727926,
@@ -62839,10 +62872,10 @@
    "404": 5
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 22337,
+  "elapsed_ms": 18444,
   "errors": 0,
   "total": 51
  },
@@ -62867,33 +62900,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797728528.9294097,
-  "interval_start": 1797728506.9808266,
-  "last_remaining": 4674,
-  "last_reset": 1797728950,
-  "last_used": 326,
+  "interval_end": 1797728595.9370658,
+  "interval_start": 1797728577.9482577,
+  "last_remaining": 4450,
+  "last_reset": 1797729578,
+  "last_used": 550,
   "readings": [
    {
-    "at": 1797728528,
-    "dropped_low": 8,
+    "at": 1797728595,
+    "dropped_low": 11,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4495,
+    "remaining": 4450,
     "reset": 1797729578,
     "resource": "core",
-    "used": 505
+    "used": 550
    }
   ],
   "total": 51
  },
- "snapshot_id": "world@1797728506#2a55ee45791a",
+ "snapshot_id": "world@1797728577#b2e7738c18f7",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-20T00:59:56Z",
+  "by940528-sudo/muse-ops": "2026-12-20T01:02:57Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-19T22:27:53Z"
  }
