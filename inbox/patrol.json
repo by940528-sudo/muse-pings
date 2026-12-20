@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797773033,
- "generated_jst": "2026-12-20 22:23",
+ "generated_at": 1797773245,
+ "generated_jst": "2026-12-20 22:27",
  "wake": true,
  "reasons": [
-  "卡住 6 项（owner_silent×1、progress_stalled×3、stale_entity×2）"
+  "卡住 4 项（owner_silent×1、progress_stalled×2、stale_entity×1）"
  ],
- "hash": "6f674a51f796c627",
- "count": 6,
+ "hash": "4f342d01a4cf8df2",
+ "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
@@ -22,20 +22,6 @@
    "progress_stage": "等5326终结解锁-门槛复核未满足",
    "progress_done": 4,
    "progress_total": 5
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 5434,
-   "owner": "bai3",
-   "ref": "ops#698",
-   "waiting_on": "#5434（owner bai3）进度停滞：最后进度 1797770524（epoch）、阶段「核对完成：薄壳未装（戳template_ver=none，cron正文仍v2全文），5366已done销账；卡本机主agent装壳」、已完成 1/3，指针 /home/hatch/workspace/team-next/progress/5434.json",
-   "since": 1797770524,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/5434.json",
-   "progress_at": 1797770524,
-   "progress_stage": "核对完成：薄壳未装（戳template_ver=none，cron正文仍v2全文），5366已done销账；卡本机主agent装壳",
-   "progress_done": 1,
-   "progress_total": 3
   },
   {
    "category": "progress_stalled",
@@ -62,31 +48,11 @@
   },
   {
    "category": "stale_entity",
-   "row_id": 5442,
-   "row_ids": [
-    5412,
-    5442,
-    5502
-   ],
-   "owner": "pool",
-   "ref": "ops#702",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797764975,
-   "board_activity_at": 1797767363,
-   "entity_title": "[bai8] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖并登记 5326 份额（板行 5371）",
-   "waiting_on": "ops#702（单）非阻塞静默超 1.5 小时（起算=1797767363，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[bai8] 薄壳全员切换个人收口：装薄壳、定时实跑落戳、ops#692 回帖并」，静默可行动行 #5442",
-   "since": 1797767363,
-   "stale_row_ids": [
-    5442
-   ],
-   "action": "认领检查：先定位是不是工具问题（检测漏报、派生/门铃/文员判读错误、状态同步丢失）——是工具问题同链立行修工具、修法面向该类问题不许只修这一件；是人的等待/裁决按常例处置（落行给责任人或 gate 写明等谁、到期动作，评论不承载义务）。禁止自动评论/刷 updated 销账（ops#499 工具自优化处置口径）"
-  },
-  {
-   "category": "stale_entity",
    "row_id": 5455,
    "row_ids": [
     5414,
-    5455
+    5455,
+    5507
    ],
    "owner": "pool",
    "ref": "ops#704",
@@ -108,14 +74,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 22.7
+  "elapsed_sec": 24.7
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 64,
-  "used_after": 68,
-  "remaining_after": 4932,
+  "delta": 1,
+  "used_before": 104,
+  "used_after": 105,
+  "remaining_after": 4895,
   "reset": 1797775980
  },
  "whole_skip": {
