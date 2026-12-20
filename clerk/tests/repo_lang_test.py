@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""sw-2.5.1 注册接入（ops#711）＋语言规矩列表化（ops#719）：
+"""sw-2.5.1 注册接入＋语言规矩列表化：
 注册项/派生面（world 快照仓清单）、sw#N ref 解析、REPO_LANG
-条目列表（项目/单仓圈选、仓库 ID 主键、组织改名兼容）、
-repo_lang 单点读取、merge 模板 ja 日语/非 ja 不变、快照构建
-遇不可读仓优雅跳过留痕。
+条目列表（三层圈选并集：所有者整圈/项目/单仓，仓库 ID 与
+所有者 ID 主键、改名兼容）、repo_lang 单点读取、merge 模板
+ja 日语/非 ja 不变、快照构建遇不可读仓优雅跳过留痕。
 用法：python3 clerk/tests/repo_lang_test.py [-v]"""
 import os
 import sys
@@ -11,6 +11,7 @@ import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
+import langrules  # noqa: E402
 import schema  # noqa: E402
 import teamlib  # noqa: E402
 import gh  # noqa: E402
@@ -55,24 +56,74 @@ class SwRegistryTest(unittest.TestCase):
 ORG_REPO_ID = 1504564110
 ORG_FULL = "TSSL-ISI/sword-world-2-5-1"
 ORG_NAME = "sword-world-2-5-1"
+PERSONAL_REPO_ID = 1504342118
+PERSONAL_FULL = "by940528-sudo/sword-world-2-5"
+OWNER_ID = 371498927
 
 
 class RepoLangTest(unittest.TestCase):
     def test_lang_rules_are_entry_list(self):
-        # 条目列表：首条为 SW2.5 项目条目（ja），成员仓含组织仓 ID
+        # 条目列表三层：所有者整圈条目＋SW2.5 项目条目（两仓）
         self.assertIsInstance(schema.REPO_LANG, (list, tuple))
-        self.assertEqual(len(schema.REPO_LANG), 1)
-        entry = schema.REPO_LANG[0]
-        self.assertEqual(entry["kind"], "project")
-        self.assertEqual(entry["project"], "SW2.5")
-        self.assertEqual(entry["lang"], "ja")
-        self.assertEqual([r["id"] for r in entry["repos"]],
-                         [ORG_REPO_ID])
-        self.assertEqual(entry["repos"][0]["full_name"], ORG_FULL)
+        self.assertIs(schema.REPO_LANG, langrules.REPO_LANG)
+        self.assertIs(schema.repo_lang, langrules.repo_lang)
+        self.assertEqual([e["kind"] for e in schema.REPO_LANG],
+                         ["owner", "project"])
+        owner_entry, project = schema.REPO_LANG
+        self.assertEqual(owner_entry["lang"], "ja")
+        self.assertEqual(owner_entry["owner"]["id"], OWNER_ID)
+        self.assertEqual(owner_entry["owner"]["login"], "TSSL-ISI")
+        self.assertEqual(project["project"], "SW2.5")
+        self.assertEqual(project["lang"], "ja")
+        self.assertEqual([r["id"] for r in project["repos"]],
+                         [ORG_REPO_ID, PERSONAL_REPO_ID])
         # 原 sw-2.5.1 的 ja 条目已删除：旧仓各种入参均无规矩
         for token in ("sw-2.5.1", "sw", "SW",
                       "by940528-sudo/sw-2.5.1"):
             self.assertIsNone(schema.repo_lang(token), token)
+
+    def test_personal_repo_all_input_forms_ja(self):
+        # 项目第二仓：ID/全名/短名均 ja
+        for token in (PERSONAL_REPO_ID, str(PERSONAL_REPO_ID),
+                      PERSONAL_FULL, "sword-world-2-5",
+                      {"id": PERSONAL_REPO_ID,
+                       "full_name": PERSONAL_FULL},
+                      {"full_name": PERSONAL_FULL},
+                      {"name": "sword-world-2-5"}):
+            self.assertEqual(schema.repo_lang(token), "ja", token)
+        # 未登记 owner 的同名仓不靠名字误认
+        self.assertIsNone(
+            schema.repo_lang("someone-else/sword-world-2-5"))
+
+    def test_owner_entry_whole_circle(self):
+        # 所有者层整圈：所有者 ID 命中未登记新仓；改名 login 命中
+        for token in (
+                {"owner": {"id": OWNER_ID, "login": "TSSL-ISI"},
+                 "name": "brand-new-repo"},
+                {"owner_id": OWNER_ID, "name": "brand-new-repo"},
+                {"owner": {"id": OWNER_ID},
+                 "full_name": "TSSL-ISI/brand-new-repo"},
+                "TSSL-ISI/brand-new-repo",
+                "TSSR-ISI/brand-new-repo",
+                {"owner": {"login": "TSSR-ISI"},
+                 "name": "brand-new-repo"}):
+            self.assertEqual(schema.repo_lang(token), "ja", token)
+        # 并集交互：带未登记仓 ID 但所有者 ID 命中 -> ja；
+        # 带仓 ID 时不回退 login（只有 login、无所有者 ID -> None）
+        self.assertEqual(schema.repo_lang(
+            {"id": 999999999,
+             "owner": {"id": OWNER_ID, "login": "TSSL-ISI"},
+             "name": "brand-new-repo"}), "ja")
+        self.assertIsNone(schema.repo_lang(
+            {"id": 999999999,
+             "owner": {"login": "TSSL-ISI"},
+             "name": "brand-new-repo"}))
+        # 未登记所有者同名仓仍 None（ID/login 两形态）
+        self.assertIsNone(schema.repo_lang(
+            {"owner": {"id": 123456789, "login": "someone-else"},
+             "name": ORG_NAME}))
+        self.assertIsNone(schema.repo_lang(
+            {"owner": {"id": 123456789}, "name": ORG_NAME}))
 
     def test_org_repo_all_input_forms_ja(self):
         # 验收：现名全名、短名（裸仓名）、ID 三种入参均 ja
@@ -111,9 +162,9 @@ class RepoLangTest(unittest.TestCase):
 
     def test_single_repo_entry_form(self):
         # 单仓条目形态（kind=repo）与项目条目同一匹配单点
-        old = schema.REPO_LANG
+        old = langrules.REPO_LANG
         try:
-            schema.REPO_LANG = (
+            langrules.REPO_LANG = (
                 {"kind": "repo", "lang": "ja",
                  "repo": {"id": 424242, "full_name": "acme/solo",
                           "name": "solo",
@@ -125,7 +176,7 @@ class RepoLangTest(unittest.TestCase):
             self.assertEqual(schema.repo_lang("solo"), "ja")
             self.assertIsNone(schema.repo_lang(ORG_REPO_ID))
         finally:
-            schema.REPO_LANG = old
+            langrules.REPO_LANG = old
 
 
 class SnapshotUnreadableRepoTest(unittest.TestCase):

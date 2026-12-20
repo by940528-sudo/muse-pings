@@ -22,6 +22,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 import flags # 开关统一登记入口
+from langrules import REPO_LANG, repo_lang  # 语言规矩单点转出
 
 JST = timezone(timedelta(hours=9))
 
@@ -196,7 +197,7 @@ BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
 ARCHIVE_BRANCH = "archive" # 归档行所在孤儿分支
-BOARD_BRANCH = "board"  # 活板孤儿分支（迁移第一步：读优先、main 兜底，写仍写 main；分支第二步才建）
+BOARD_BRANCH = "board"  # 活板孤儿分支（迁移第二步：分支在则写改投此分支，缺席写 main）
 ARCHIVE_DIR = "board-archive"  # 归档分支内路径前缀
 
 def fetch_refspec(branch):
@@ -343,91 +344,6 @@ REPO_SHORT = {name: short for name, short, _base in REPO_REGISTRY}
 REPO_FULL = {short: name for name, short, _base in REPO_REGISTRY}
 
 REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
-
-# 仓内产出语言规矩（ops#719 列表化）：条目列表，语言挂在条目上；
-# 条目按项目圈选（kind=project，repos 为项目成员仓登记，整项目
-# 一律生效）或按单个仓圈选（kind=repo，repo 为单仓登记）。成员仓
-# 登记以 GitHub 仓库 ID 为主键（id 不随改名/转移变化），full_name/
-# name/owner_aliases 只作显示与回退匹配（owner_aliases 含组织改名
-# 前后的已知 owner，如 TSSL-ISI -> TSSR-ISI）。不在列表内＝不设
-# 语言规矩。读取走 repo_lang 单点，不直查本列表分叉。
-# 组织仓不进 REPO_REGISTRY：注册表三元组与派生面（repo_fulls/
-# ref 解析/对账）全仓假定 owner=ACCOUNT_LOGIN，硬塞外组织仓会把
-# 全名拼错并污染对账面；语言条目独立登记，组织仓暂不进 world
-# 快照/巡查面（团队令牌读不到组织仓，属已知缺口，见 ops#719
-# 交件评论）。快照构建遇不可读仓走 gh.sync 既有单仓降级：
-# degraded 留痕＋unknown_repos，不拖垮全量。
-REPO_LANG = (
-    {"kind": "project", "project": "SW2.5", "lang": "ja",
-     "repos": (
-         {"id": 1504564110,
-          "full_name": "TSSL-ISI/sword-world-2-5-1",
-          "name": "sword-world-2-5-1",
-          "owner_aliases": ("TSSL-ISI", "TSSR-ISI")},
-     )},
-)
-
-def _lang_entry_repos(entry):
-    """语言条目 -> 成员仓登记元组（项目条目 repos / 单仓条目 repo）。"""
-    if entry.get("kind") == "project":
-        return tuple(entry.get("repos") or ())
-    repo = entry.get("repo")
-    return (repo,) if repo else ()
-
-def repo_lang(repo):
-    """仓 -> 语言规矩代码或 None；REPO_LANG 唯一读取点。
-
-    入参形态：仓库 ID（int 或纯数字串，主键，改名/转移不变）、
-    owner/仓名全名、仓名（短名）；或带 id/full_name/name 键的
-    mapping（GitHub 仓对象形态）。匹配 ID 优先：带 ID 时只认 ID
-    （ID 未登记即 None，不回退名字，防同名异仓误认）；无 ID 时
-    全名须 owner 命中登记 owner_aliases（改名兼容），裸仓名按
-    登记 name 回退。"""
-    repo_id, full_name, name = None, "", ""
-    if isinstance(repo, bool):
-        return None
-    if isinstance(repo, int):
-        repo_id = repo
-    elif isinstance(repo, dict):
-        raw_id = repo.get("id")
-        if isinstance(raw_id, int) and not isinstance(raw_id, bool):
-            repo_id = raw_id
-        elif str(raw_id or "").strip().isdigit():
-            repo_id = int(str(raw_id).strip())
-        full_name = str(repo.get("full_name") or "").strip().lower()
-        name = str(repo.get("name") or "").strip().lower()
-    else:
-        token = str(repo or "").strip().lower()
-        if token.isdigit():
-            repo_id = int(token)
-        elif "/" in token:
-            full_name = token
-        else:
-            name = token
-    if repo_id is not None:
-        for entry in REPO_LANG:
-            for rec in _lang_entry_repos(entry):
-                if rec.get("id") == repo_id:
-                    return entry.get("lang")
-        return None
-    if full_name:
-        owner, _, bare = full_name.rpartition("/")
-        for entry in REPO_LANG:
-            for rec in _lang_entry_repos(entry):
-                owners = {str(o).lower()
-                          for o in rec.get("owner_aliases") or ()}
-                if not owners and "/" in str(rec.get("full_name") or ""):
-                    owners = {str(rec["full_name"]).split("/", 1)[0].lower()}
-                if (bare == str(rec.get("name") or "").lower()
-                        and owner in owners):
-                    return entry.get("lang")
-        return None
-    if name:
-        for entry in REPO_LANG:
-            for rec in _lang_entry_repos(entry):
-                if name == str(rec.get("name") or "").lower():
-                    return entry.get("lang")
-    return None
 
 def merge_commit_text(repo, norm, base_ref, me, exempt=False):
     """team merge 合并提交 (标题, 注记) 模板单点：ja 仓日语，
@@ -782,15 +698,15 @@ def read_board_state(clone):
             rows.extend(got)
             if bad:
                 bad_files.append(path)  # 坏文件跳过并记录，不炸全板
-    # 双读合并：孤儿优先、main 兜底、新者为准；shas 只给
-    # main 树（写仍写 main，CAS 配 main blob sha）。
+    # 双读合并＋写目标（第二步）：孤儿在则写 board、明确缺席写
+    # main、在/缺席未明 unknown 写 fail-closed；shas 配写目标树。
     board_src = "main"
+    board_write_branch = "unknown" if _bf.returncode != 0 and not board_branch_absent else "main"
     if not board_branch_absent:
         import boardio
-        orphan_rows = boardio.orphan_board_rows(clone, bad_files)
-        if orphan_rows:
-            rows = boardio.merge_board_rows(rows, orphan_rows)
-            board_src = "board+main"
+        rows, shas, _wb, board_src = boardio.apply_orphan_snapshot(
+            clone, rows, shas, archived_ids, bad_files)
+        board_write_branch = _wb if _wb == BOARD_BRANCH else board_write_branch
     # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset--hard 只对 main 工作区，戳不在 main 工作区里）。
     for path in stamp_paths:
         text = _git(clone, "show", f"{stamp_ref}:{path}",
@@ -802,7 +718,7 @@ def read_board_state(clone):
             stamp_meta[who] = st["raw"]
     rows.sort(key=lambda r: r["id"])
     return {"rows": rows, "stamps": stamps, "shas": shas,
-            "board_src": board_src,
+            "board_src": board_src, "board_write_branch": board_write_branch,
             "stamp_meta": stamp_meta, "bad_files": bad_files,
             "archived_ids": archived_ids,
             "timings": {"fetch": int((_t1 - _t0) * 1000),
