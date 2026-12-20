@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797731145,
- "generated_jst": "2026-12-20 10:45",
+ "generated_at": 1797731480,
+ "generated_jst": "2026-12-20 10:51",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×2）"
+  "卡住 4 项（blocker_idle×1、lease_expired×1、progress_stalled×2）"
  ],
- "hash": "ab08b860d3f03a31",
- "count": 2,
+ "hash": "114ff76c5407c4db",
+ "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
@@ -36,6 +36,28 @@
    "progress_stage": "awaiting-main-agent-apply-v2",
    "progress_done": 2,
    "progress_total": null
+  },
+  {
+   "category": "lease_expired",
+   "row_id": 5265,
+   "owner": "bai13",
+   "ref": "ops#692",
+   "waiting_on": "bai13",
+   "since": 1797731491,
+   "action": "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派"
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 5254,
+   "owner": "bai13",
+   "waiting_on": "#5254（owner pool）等 #5265（owner bai13，doing）已 64 分钟，#5265 自 updated 起静默 60 分钟；下游共 3 行受影响（#5020、#5254、#5281）",
+   "since": 1797727601,
+   "action": "催 bai13 推进或收口 #5265（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    5020,
+    5254,
+    5281
+   ]
   }
  ],
  "expected_waiting": [],
@@ -44,14 +66,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 24.0
+  "elapsed_sec": 20.4
  },
  "error": null,
  "rest": {
   "delta": 1,
-  "used_before": 176,
-  "used_after": 177,
-  "remaining_after": 4823,
+  "used_before": 210,
+  "used_after": 211,
+  "remaining_after": 4789,
   "reset": 1797732593
  },
  "whole_skip": {
