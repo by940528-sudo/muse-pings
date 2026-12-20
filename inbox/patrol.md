@@ -1,13 +1,13 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 03:26 JST（epoch 1797791161）
+- 生成：2026-12-21 03:27 JST（epoch 1797791229）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 321→329，remaining 4671）
-- GitHub 侧 53 处读不到（unknown 不当干净）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 337→340，remaining 4660）
+- GitHub 侧 55 处读不到（unknown 不当干净）
 
 ## 读不到（不当干净）
 
-- 53 个 ref 的 GitHub 状态读不到
+- 55 个 ref 的 GitHub 状态读不到
 - ops#737：issues/737 HTTP 404: by940528-sudo/muse-ops#737 不在 world facts（generated_at=1797790542）
 - ops#738：issues/738 HTTP 404: by940528-sudo/muse-ops#738 不在 world facts（generated_at=1797790542）
 - ops#739：issues/739 HTTP 404: by940528-sudo/muse-ops#739 不在 world facts（generated_at=1797790542）
@@ -61,6 +61,8 @@
 - ops#787：issues/787 HTTP 404: by940528-sudo/muse-ops#787 不在 world facts（generated_at=1797790542）
 - ops#788：issues/788 HTTP 404: by940528-sudo/muse-ops#788 不在 world facts（generated_at=1797790542）
 - ops#789：issues/789 HTTP 404: by940528-sudo/muse-ops#789 不在 world facts（generated_at=1797790542）
+- ops#790：issues/790 HTTP 404: by940528-sudo/muse-ops#790 不在 world facts（generated_at=1797790542）
+- ops#791：issues/791 HTTP 404: by940528-sudo/muse-ops#791 不在 world facts（generated_at=1797790542）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
