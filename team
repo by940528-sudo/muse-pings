@@ -15,12 +15,9 @@ derive/inbox 等下层单点，by940528-sudo/muse-ops#614）。
 user.name（bai+数字形状才认，显式优先）；克隆：TEAM_CLONE
 缺省取脚本所在克隆。版本沿革在 git 历史，不进 help 与文件头。
 """
-import hashlib
 import json
 import os
-import secrets
 import re
-import socket
 import subprocess
 import sys
 import time
@@ -55,6 +52,8 @@ from gh import transport
 # gh.transport/store，不经此读客户端。
 _GH = gh.Client(lambda *a, **k: localfacts.api(*a, **k))
 import teamlib
+from teamsession import (  # noqa: E402,F401 会话号单点转出
+    _stable_session, my_holder, resolve_session, session_id)
 import render, stuckloop
 
 REPO = "by940528-sudo/muse-pings"
@@ -68,13 +67,12 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v116" # v116＝预期等待机读呈现与 escape-decide 去重（出处见 boardactivity.expected_wait）；沿革在 git 历史
+TEAM_VER = "v117" # v117＝活板迁孤儿分支第二步成员面（写目标随 board 分支在/缺席，建分支门控全队戳过线）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
 # 查 GitHub /rate_limit。直读失败写 unknown，不回退读文件。
 SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
-
 
 # ---------- 启动自检＋执行快照（ops#511/#524） ----------
 # 判据与快照机制正本在 execsnap.py：父进程快照前以原执行目录
@@ -82,7 +80,6 @@ SUBSCRIPTION_STATUS_BIN = "/opt/hatch/bin/subscription-status"
 # 不再判（快照与正本差异＝reset 已推进的正常形态）；doctor
 # 不走快照，其版本环用同一判据对原执行目录报差。名单与导入
 # 闭包相等由 team_selfcheck_test 以 AST 实测钉死。
-
 
 def executing_copy_check(exec_dir=None, clone=None):
     """野副本判据（正本 execsnap.executing_copy_check）：缺省
@@ -92,17 +89,14 @@ def executing_copy_check(exec_dir=None, clone=None):
         exec_dir or os.path.dirname(os.path.abspath(__file__)),
         clone or CLONE)
 
-
 def now():
     return int(time.time())
-
 
 def fmt_jst(ts, fmt="%H:%M"):
     """epoch -> JST 时刻串（ops#88 微修：next 输出原用本机 localtime
     且不标时区，UTC 机器上与 JST 差 9 小时易误读；全队口径统一 JST，
     与 quota／戳 reset_at 一致，不依赖本机 TZ）。"""
     return time.strftime(fmt, time.gmtime(int(ts) + 9 * 3600))
-
 
 def _presented_path(me):
     return os.path.join(CLONE, f".presented-{me}.json")
@@ -240,6 +234,7 @@ def stamp_epoch_meta(text):
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # archive 分支归档行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
+BOARD_WRITE_BRANCH = ["main"]  # read_state 填：板写目标分支（board 分支在→board，缺席→main）
 
 
 def read_state():
@@ -252,6 +247,7 @@ def read_state():
     ARCHIVED_IDS.update(state["archived_ids"])
     STAMP_META.clear()
     STAMP_META.update(state["stamp_meta"])
+    BOARD_WRITE_BRANCH[0] = state.get("board_write_branch") or "main"
     _t = state["timings"]
     log_rest(f"read_state files={len(state['shas'])} fetch={_t['fetch']}ms "
              f"tree={_t['tree']}ms read={_t['read']}ms "
@@ -271,6 +267,15 @@ def row_path(tid):
     return f"board/{tid}.tsv"
 
 
+def _row_or_raise(rows, tid):
+    """活板行按号取行单点：无此行抛 BusinessError 明示查行
+    路径；重复 id 取最后一行（同原 by_id dict 语义）。"""
+    match = [r for r in rows if r["id"] == tid]
+    if match:
+        return match[-1]
+    raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+
+
 def transact_rows(fn, message, retries=5):
     """行事务：fn(rows, stamps, shas) -> (writes, result)，
     writes 为 [(row, expect_sha)]（expect_sha=None 表示新建）。
@@ -282,6 +287,9 @@ def transact_rows(fn, message, retries=5):
     同样整笔重读重算（其余行已按旧号算好引用，ops#310）。"""
     def plan():
         rows, stamps, shas, _meta = read_state()
+        write_branch = BOARD_WRITE_BRANCH[0]
+        if write_branch == "unknown":
+            raise BusinessError("活板孤儿分支在/缺席未明（fetch 非缺席失败），拒绝写板防双写；稍后重试")
         writes, result = fn(rows, stamps, shas)
         store_writes = []
         for row, expect in writes:
@@ -290,21 +298,21 @@ def transact_rows(fn, message, retries=5):
                     and not (row.get("src") or "").startswith("derive-")):
                 bumps = [0]
 
-                def bump(_row=row, _rows=rows, _n=bumps):
+                def bump(_row=row, _rows=rows, _n=bumps, _branch=write_branch):
                     if _n[0] >= 5:
                         return None
                     _n[0] += 1
                     _row["id"] = teamlib.next_row_id(_rows, ARCHIVED_IDS)
                     return store.Write(
                         row_path(_row["id"]), teamlib.dump_row(_row), None,
-                        bump=bump,
+                        branch=_branch, bump=bump,
                         on_success=lambda: print(
                             f"note: 新行号冲突，已改用 #{_row['id']} "
                             f"重试创建成功（未整笔重读）",
                             file=sys.stderr))
             store_writes.append(store.Write(
                 row_path(row["id"]), teamlib.dump_row(row), expect,
-                bump=bump))
+                branch=write_branch, bump=bump))
         return store_writes, (result, rows, stamps)
 
     def on_retry(attempt, retries, write, status, detail):
@@ -976,113 +984,6 @@ def offline_diff(old_rows, new_rows, me):
 
 
 BEGIN_INFO = {}
-
-
-# ---------- 会话锁（holder 列，评审 §3-4；by940528-sudo/muse-ops#350） ----------
-# 会话号来源（现状）：
-# - 显式设了 TEAM_SESSION：以它为准。故意多会话隔离、takeover 演练、
-#   轮次正文带固定值都走这条；显式不同值之间 holder 仍互拦。
-# - 未设：取本机稳定会话文件 ~/.team-session（clone 之外、不进 git、
-#   不被 clone 同步覆盖；TEAM_SESSION_FILE 可改路径，供测试隔离）。
-#   文件不存在时生成一次并以 O_EXCL 原子落盘，此后同机同代号的
-#   父轮、子 agent 与后续轮次跨进程取到同一值，claim→dispatch/done
-#   不靠每轮带 TEAM_SESSION。不同机器各自生成、取值不同，跨机双开
-#   仍被 holder 拦下。
-# - 取舍：稳定源使同机同代号的 holder 成为「本机逻辑身份」，同机
-#   双开不再被 holder 区分；并发保护靠 gen/owner 核对、CAS 写、
-#   租约与 next 呈现。需要真隔离时显式设 TEAM_SESSION。
-# - 稳定文件读/写失败或内容不合法：回退确定性派生
-#   （hostname＋machine-id＋home 的 sha256 前缀）并向 stderr 提示，
-#   永不回退每进程随机——随机正是跨进程 holder 必拦的根因。
-
-_SESSION_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
-
-
-def _session_file():
-    return os.path.expanduser(flags.get("TEAM_SESSION_FILE"))
-
-
-def _fallback_session(reason):
-    parts = [socket.gethostname(), os.path.expanduser("~")]
-    try:
-        with open("/etc/machine-id", encoding="utf-8") as f:
-            parts.append(f.read().strip())
-    except OSError:
-        pass
-    digest = hashlib.sha256("\0".join(parts).encode()).hexdigest()[:16]
-    print(f"warning: 本机稳定会话文件不可用（{reason}），会话号回退"
-          f"确定性派生 host-{digest}（不随机）；修好会话文件或显式设 "
-          f"TEAM_SESSION 可恢复本机逻辑身份", file=sys.stderr)
-    return f"host-{digest}"
-
-
-def _read_session_file(path):
-    """读稳定会话文件：合法返回会话号，内容不合法返回 None，
-    文件不存在抛 FileNotFoundError，其余读错抛 OSError。"""
-    with open(path, encoding="utf-8") as f:
-        value = f.read().strip()
-    return value if _SESSION_RE.fullmatch(value) else None
-
-
-def _stable_session(path=None):
-    path = path or _session_file()
-    try:
-        value = _read_session_file(path)
-    except FileNotFoundError:
-        value = None
-        missing = True
-    except OSError as e:
-        return _fallback_session(f"读 {path} 失败：{e}")
-    else:
-        missing = False
-        if value:
-            return value
-    if not missing:
-        return _fallback_session(f"{path} 内容不合法")
-    value = secrets.token_hex(8)
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        # 并发首创：另一进程刚建文件，等它写完再读同一值
-        for _ in range(50):
-            try:
-                got = _read_session_file(path)
-            except OSError:
-                got = None
-            if got:
-                return got
-            time.sleep(0.02)
-        return _fallback_session(f"并发创建 {path} 后读不到合法会话号")
-    except OSError as e:
-        return _fallback_session(f"写 {path} 失败：{e}")
-    try:
-        os.write(fd, (value + "\n").encode())
-    except OSError as e:
-        return _fallback_session(f"写 {path} 失败：{e}")
-    finally:
-        os.close(fd)
-    return value
-
-
-def resolve_session():
-    explicit = os.environ.get("TEAM_SESSION")
-    if explicit:
-        return explicit
-    return _stable_session()
-
-
-_SESSION = None
-
-
-def session_id():
-    global _SESSION
-    if _SESSION is None:
-        _SESSION = resolve_session()
-    return _SESSION
-
-
-def my_holder(me):
-    return f"{me}/{session_id()}"
 
 
 def holder_conflict(r, me):
@@ -1949,6 +1850,31 @@ def _guard_add_decide_contract(me, ref, title, kind, parties,
     return decider, no_default, _add_warn
 
 
+def _guard_add_personal(owner, broadcast, kind, personal_owner):
+    """个人机绑定校验（guard_add 子 guard，出处见
+    rules.registry）：落行即带机读标记 meta personal_owner，
+    回收/改派/SLA 退池/他人 claim 全按标记豁免或硬拦，不靠
+    标题。绑定人必须就是 owner，不许落一张出生即误改派的
+    行；pool/broadcast/decide 与个人绑定互斥（那三类按设计
+    可被他人接）。返回归一后的绑定人（空串＝非个人行）。"""
+    personal_owner = (personal_owner or "").strip()
+    if not personal_owner:
+        return ""
+    if not re.fullmatch(teamlib.MEMBER_SHAPE, personal_owner):
+        raise BusinessError(
+            f"add refused: --personal-owner {personal_owner!r} "
+            "非法代号（须 bai+数字），未落行")
+    if owner != personal_owner:
+        raise BusinessError(
+            f"add refused: 个人绑定行 owner 须等于绑定人 "
+            f"{personal_owner}（现 owner={owner}），未落行；"
+            f"正解 --owner {personal_owner} --personal")
+    if broadcast or kind == "decide":
+        raise BusinessError(
+            "add refused: 个人绑定行与广播/decide 互斥，未落行")
+    return personal_owner
+
+
 def guard_add(me, owner, title, ref, supersedes=(), design="",
               kind="", due_text="", default="", parties=(),
               no_default=False, broadcast=False, excluded=(),
@@ -2004,25 +1930,8 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
     _rr_err = teamlib.review_ref_title_mismatch(kind, ref, title)
     if _rr_err:
         raise BusinessError(f"add refused: {_rr_err}，未落行")
-    personal_owner = (personal_owner or "").strip()
-    if personal_owner:
-        # 个人机绑定行（ops#704 板行 5511）：落行即带机读标记
-        # meta personal_owner，回收/改派/SLA 退池/他人 claim
-        # 全按标记豁免或硬拦，不靠标题。绑定人必须就是 owner，
-        # 不许落一张出生即误改派的行；pool/broadcast/decide
-        # 与个人绑定互斥（那三类按设计可被他人接）。
-        if not re.fullmatch(teamlib.MEMBER_SHAPE, personal_owner):
-            raise BusinessError(
-                f"add refused: --personal-owner {personal_owner!r} "
-                "非法代号（须 bai+数字），未落行")
-        if owner != personal_owner:
-            raise BusinessError(
-                f"add refused: 个人绑定行 owner 须等于绑定人 "
-                f"{personal_owner}（现 owner={owner}），未落行；"
-                f"正解 --owner {personal_owner} --personal")
-        if broadcast or kind == "decide":
-            raise BusinessError(
-                "add refused: 个人绑定行与广播/decide 互斥，未落行")
+    personal_owner = _guard_add_personal(
+        owner, broadcast, kind, personal_owner)
     hold = (hold or "").strip()
     if hold and not re.search(teamlib.MEMBER_SHAPE, hold):
         # --hold 是触发型标题的兜底机读门控（方案 C 板行 3834）：
@@ -2077,6 +1986,64 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
             "warn": _add_warn}
 
 
+def _add_dup_guard(rows, owner, title, ref, kind, idem, idem_key,
+                   supersedes):
+    """cmd_add 写时重复守卫单点：同幂等键合并提示、卡点去重
+    门、一审行同 ref 去重、全同 ref+owner+title 硬拒。返回
+    near（同 ref+owner 近重行号，供落行后提示）；硬拒抛
+    BusinessError 不新建。"""
+    if idem_key:
+        same = teamlib.same_obligation_rows(rows, idem_key, exclude_ids=set(supersedes))
+        if same:
+            ids = "、".join(f"#{r['id']}" for r in same)
+            raise BusinessError(
+                f"add 合并提示：同幂等键已有未 done 行 {ids}"
+                f"（owner {same[0]['owner']}、ref {same[0]['ref']}），"
+                "不新建——先催原行；确属新事项请改标题/--idem 区分，"
+                "或 --supersedes 取代原行")
+    _loop_msg = stuckloop.add_loop_guard(rows, owner, ref, kind, idem_explicit=bool(idem), supersedes=supersedes)
+    if _loop_msg:
+        raise BusinessError("add refused: " + _loop_msg + "，未落行")
+    # 一审行同 ref 去重（板行 2299）：手工带依赖门审查行与文员
+    # 跨仓自动行曾 5 秒竞态双建（板行 2294/2295）、双认领双审。
+    # 快照已新鲜时写时当场拒重：同 ref 已有未 done 一审行（任一
+    # owner，含文员自动行）不新建——依赖门挂原行（team gate）、
+    # 先催原行，或 --supersedes 取代原行。候选行判据走正本
+    # is_first_review_row（板行 2318 返工：kind 为空的 [审] 手工
+    # 行同样是一审行，不许漏带 --kind 绕过；非一审标记只认标题
+    # 前缀，中段提及不逃逸），不在此处另写 kind+标记条件。 done 行不挡新建。
+    if ref and teamlib.is_first_review_row(
+            {"kind": kind, "title": teamlib.clean_field(title),
+             "src": ""}):
+        same_ref = teamlib.live_first_review_rows(rows, ref, exclude_ids=set(supersedes))
+        if same_ref:
+            ids = "、".join(
+                f"#{r['id']}（owner {r['owner']}、{r['state']}"
+                f"{'、src=' + r['src'] if r.get('src') else '、手工行'}）"
+                for r in same_ref)
+            raise BusinessError(
+                f"add 合并提示：ref {teamlib.normalize_ref(ref)} "
+                f"已有未 done 一审行 {ids}，不新建第二张一审行"
+                "（防双认领双审）——依赖门用 team gate 挂原行、"
+                "先催原行，或 --supersedes 取代原行；确属复审/"
+                "复核请标题前缀带 [复审]/[复核] 标记区分")
+    exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref), title)
+    # 显式 --idem 区分（ops#592 首审返工）：任一侧显式键与对方
+    # 键不同即明示不同事项，exact 全同标题守卫不误拦；同键已由
+    # 上面 same_obligation_rows 合并提示拦截。
+    if exact is not None and (
+            (idem and teamlib.row_idem(exact) != idem_key)
+            or (teamlib.row_idem_explicit(exact)
+                and teamlib.row_idem(exact) != idem_key)):
+        exact = None
+    if exact is not None and exact["id"] not in supersedes:
+        raise BusinessError(
+            f"add refused: open row #{exact['id']} already has identical "
+            f"ref+owner+title (duplicate-row guard: differentiate the "
+            f"title, or close the old row first)")
+    return near
+
+
 def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             kind="", due_text="", default="", parties=(), no_default=False,
             idem="", broadcast=False,
@@ -2105,55 +2072,8 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        if idem_key:
-            same = teamlib.same_obligation_rows(rows, idem_key, exclude_ids=set(supersedes))
-            if same:
-                ids = "、".join(f"#{r['id']}" for r in same)
-                raise BusinessError(
-                    f"add 合并提示：同幂等键已有未 done 行 {ids}"
-                    f"（owner {same[0]['owner']}、ref {same[0]['ref']}），"
-                    "不新建——先催原行；确属新事项请改标题/--idem 区分，"
-                    "或 --supersedes 取代原行")
-        _loop_msg = stuckloop.add_loop_guard(rows, owner, ref, kind, idem_explicit=bool(idem), supersedes=supersedes)
-        if _loop_msg:
-            raise BusinessError("add refused: " + _loop_msg + "，未落行")
-        # 一审行同 ref 去重（板行 2299）：手工带依赖门审查行与文员
-        # 跨仓自动行曾 5 秒竞态双建（板行 2294/2295）、双认领双审。
-        # 快照已新鲜时写时当场拒重：同 ref 已有未 done 一审行（任一
-        # owner，含文员自动行）不新建——依赖门挂原行（team gate）、
-        # 先催原行，或 --supersedes 取代原行。候选行判据走正本
-        # is_first_review_row（板行 2318 返工：kind 为空的 [审] 手工
-        # 行同样是一审行，不许漏带 --kind 绕过；非一审标记只认标题
-        # 前缀，中段提及不逃逸），不在此处另写 kind+标记条件。 done 行不挡新建。
-        if ref and teamlib.is_first_review_row(
-                {"kind": kind, "title": teamlib.clean_field(title),
-                 "src": ""}):
-            same_ref = teamlib.live_first_review_rows(rows, ref, exclude_ids=set(supersedes))
-            if same_ref:
-                ids = "、".join(
-                    f"#{r['id']}（owner {r['owner']}、{r['state']}"
-                    f"{'、src=' + r['src'] if r.get('src') else '、手工行'}）"
-                    for r in same_ref)
-                raise BusinessError(
-                    f"add 合并提示：ref {teamlib.normalize_ref(ref)} "
-                    f"已有未 done 一审行 {ids}，不新建第二张一审行"
-                    "（防双认领双审）——依赖门用 team gate 挂原行、"
-                    "先催原行，或 --supersedes 取代原行；确属复审/"
-                    "复核请标题前缀带 [复审]/[复核] 标记区分")
-        exact, near = find_dup_rows(rows, owner, teamlib.normalize_ref(ref), title)
-        # 显式 --idem 区分（ops#592 首审返工）：任一侧显式键与对方
-        # 键不同即明示不同事项，exact 全同标题守卫不误拦；同键已由
-        # 上面 same_obligation_rows 合并提示拦截。
-        if exact is not None and (
-                (idem and teamlib.row_idem(exact) != idem_key)
-                or (teamlib.row_idem_explicit(exact)
-                    and teamlib.row_idem(exact) != idem_key)):
-            exact = None
-        if exact is not None and exact["id"] not in supersedes:
-            raise BusinessError(
-                f"add refused: open row #{exact['id']} already has identical "
-                f"ref+owner+title (duplicate-row guard: differentiate the "
-                f"title, or close the old row first)")
+        near = _add_dup_guard(rows, owner, title, ref, kind, idem,
+                              idem_key, supersedes)
         # 名册快照（板行 3831）：显式 --roster 优先；缺省
         # derive_members 现算（戳∪行 owner）去 pool 并含落行
         # 者本人，冻结进 meta，后入队者不被追溯义务。
@@ -2340,8 +2260,11 @@ def _same_head_yield_check(me, r, t):
         "（先落痕者得，muse-ops#636）")
 
 
-def cmd_claim(me, tid, takeover=False, close_broadcast=False):
-    t = begin(me)
+def _claim_precheck(me, tid, t):
+    """cmd_claim 落盘前预检单点：合同 decider 回退硬拦、池审查
+    行事实复核、批次互斥预留。返回 (确认复核义务, 合同
+    decider, 批次, 是否已预留, 是否严格批次)；硬拒抛
+    BusinessError 不落行。"""
     # 确认复核硬拒预判（板行 3312）：池中第二审行按板行号
     # claim 与 claim <ref> 同调判据，不许绕过派生义务直认领
     # 存量复核行（板行 3308 误认领即存量池行被认领）。义务
@@ -2404,13 +2327,60 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 batch_reserve_for_row(me, _r, t)
             break
 
+    return (_confirm_ob, _contract_decider, _batch,
+            _batch_reserved, _batch_strict)
+
+
+def _claim_pool_gate(me, tid, r, t, confirm_ob, contract_decider):
+    """池行认领门单点（cmd_claim fn 子 guard）：确认复核硬拒、
+    bai0 不认领池任务、额度门。返回 gate_msg（额度豁免说明
+    或 None）；硬拒抛 BusinessError，commit 不写任何行。"""
+    gate_msg = None
+    # 确认复核硬拒（板行 3312）：池中第二审行未超时只许
+    # 原复核者认领，与 claim <ref>/derive 呈现同调
+    # teamlib.confirm_review_block 唯一判据。
+    if confirm_ob is not None and \
+            teamlib.is_second_review_row(r):
+        if me in (confirm_ob.get("excluded") or []):
+            raise BusinessError(
+                f"#{tid} 涉事排除（作者/首审/推头者不可复核，"
+                "池两审须不同人；确认复核须原复核者 "
+                f"{confirm_ob.get('confirm_reviewer')}）"
+                "：claim 拒绝")
+        _cblock = teamlib.confirm_review_block(
+            confirm_ob, me, t)
+        if _cblock:
+            raise BusinessError(
+                f"#{tid} {_cblock}：claim 拒绝")
+    # bai0 不认领池任务硬拦（ops#361）：呈现排除之外 claim
+    # 动作本身拒绝；点名行 owner 已是本人不进本分支照常办。
+    _pool_block = None if contract_decider == me else \
+        teamlib.claim_pool_block(me, r["owner"], r)
+    if _pool_block:
+        raise BusinessError(_pool_block)
+    # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
+    # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
+    verdict, gate_msg = COMMANDS.quota_check("claim", me, t)
+    if verdict == "block" and teamlib.effective_decider(
+            r, contract_decider) == me:
+        verdict, gate_msg = "ok", None  # 专属行等同点名行
+    if verdict == "block":
+        exempt, why = close_row_exempt(r)
+        if not exempt:
+            raise BusinessError(gate_msg)
+        gate_msg = why
+    return gate_msg
+
+
+def cmd_claim(me, tid, takeover=False, close_broadcast=False):
+    t = begin(me)
+    (_confirm_ob, _contract_decider, _batch,
+     _batch_reserved, _batch_strict) = _claim_precheck(me, tid, t)
+
     def fn(rows, stamps, shas):
         stamps[me] = t
         changed = set()  # 回收只在 Actions（ops#655），claim 不先跑回收
-        by_id = {r["id"]: r for r in rows}
-        r = by_id.get(tid)
-        if r is None:
-            raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+        r = _row_or_raise(rows, tid)
         # 批次标记复核（板行 4187）：commit 快照行面标记须与
         # claim 前预留一致；新认领（非本人 doing 续办）必须已经
         # 过台账互斥预留，快照陈旧/标记被改一律拒认领稍后重试， 不许绕过互斥直领。
@@ -2471,8 +2441,8 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
             return writes_of(rows, shas, changed), (r, was_pool, None)
         if r["state"] != "ready":
             raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")
-        if row_blocked(r, by_id):
-            raise BusinessError(f"#{tid} blocked by {blockers_text(r, by_id)}")
+        if row_blocked(r, {x["id"]: x for x in rows}):
+            raise BusinessError(f"#{tid} blocked by {blockers_text(r, {x['id']: x for x in rows})}")
         if r["owner"] not in (me, "pool"):
             raise ContentionError(f"#{tid} 已是 {r['owner']} 的行（在岗 owner；死 owner 由回收处理），未认领")
         if conflict and not takeover:
@@ -2486,8 +2456,8 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 "留池等非涉事者认领")
         _po = teamlib.personal_owner(r)
         if _po and me != _po:
-            # 个人机绑定行只许绑定人本人认领（ops#704 板行
-            # 5511）：存量误改派/误入池时他人 claim 硬拦，行由
+            # 个人机绑定行只许绑定人本人认领（出处见
+            # rules.registry）：存量误改派/误入池时他人 claim 硬拦，行由
             # 文员 personal-restore 回绑定人，不靠标题判断。
             raise BusinessError(
                 f"#{tid} 个人机绑定行（meta personal_owner={_po}），"
@@ -2495,39 +2465,8 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 "文员回收会把行回绑定人")
         gate_msg = None
         if r["owner"] == "pool":
-            # 确认复核硬拒（板行 3312）：池中第二审行未超时只许
-            # 原复核者认领，与 claim <ref>/derive 呈现同调
-            # teamlib.confirm_review_block 唯一判据。
-            if _confirm_ob is not None and \
-                    teamlib.is_second_review_row(r):
-                if me in (_confirm_ob.get("excluded") or []):
-                    raise BusinessError(
-                        f"#{tid} 涉事排除（作者/首审/推头者不可复核，"
-                        "池两审须不同人；确认复核须原复核者 "
-                        f"{_confirm_ob.get('confirm_reviewer')}）"
-                        "：claim 拒绝")
-                _cblock = teamlib.confirm_review_block(
-                    _confirm_ob, me, t)
-                if _cblock:
-                    raise BusinessError(
-                        f"#{tid} {_cblock}：claim 拒绝")
-            # bai0 不认领池任务硬拦（ops#361）：呈现排除之外 claim
-            # 动作本身拒绝；点名行 owner 已是本人不进本分支照常办。
-            _pool_block = None if _contract_decider == me else \
-                teamlib.claim_pool_block(me, r["owner"], r)
-            if _pool_block:
-                raise BusinessError(_pool_block)
-            # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
-            # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
-            verdict, gate_msg = COMMANDS.quota_check("claim", me, t)
-            if verdict == "block" and teamlib.effective_decider(
-                    r, _contract_decider) == me:
-                verdict, gate_msg = "ok", None  # 专属行等同点名行
-            if verdict == "block":
-                exempt, why = close_row_exempt(r)
-                if not exempt:
-                    raise BusinessError(gate_msg)
-                gate_msg = why
+            gate_msg = _claim_pool_gate(
+                me, tid, r, t, _confirm_ob, _contract_decider)
         r["owner"] = me
         r["state"] = "doing"
         r["lease_until"] = t + LEASE
@@ -2731,6 +2670,21 @@ def guard_claim_ref(me, ref, close_broadcast=False):
             (_batch, _batch_reserved, _batch_strict, _batch_tid))
 
 
+def _derived_row(nid, me, t, norm, title, kind, src, meta,
+                 next_step, due=0):
+    """派生义务认领新建行构造单点（decide/conflict/work/
+    degraded/review 五形态共用）：doing 租约行、gen=1、holder
+    本会话，origin 机械带入（teamlib.with_origin_meta）。"""
+    row = {"id": nid, "owner": me, "state": "doing",
+           "blocked_by": [], "lease_until": t + LEASE, "gen": 1,
+           "ref": norm, "title": title, "updated": t, "kind": kind,
+           "src": src, "due": due, "holder": my_holder(me),
+           "meta": teamlib.fmt_meta(meta), "branch": "",
+           "next": next_step, "wo": ""}
+    teamlib.with_origin_meta(row)
+    return row
+
+
 def cmd_claim_ref(me, ref, close_broadcast=False):
     """池认领派生义务（by940528-sudo/muse-ops#297 评审/决断＋
     #519 裁定 A 板行 3627 work/degraded）：team claim <仓>#<号>，
@@ -2915,36 +2869,23 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
                 _meta["no_default"] = "1"
             if ob.get("default"):
                 _meta["default"] = ob["default"]
-            row = {"id": nid, "owner": me, "state": "doing",
-                   "blocked_by": [], "lease_until": t + LEASE,
-                   "gen": 1, "ref": norm,
-                   "title": f"[决断] {norm} "
-                            f"{(ob.get('question') or ob.get('evidence') or '')[:60]}",
-                   "updated": t, "kind": "decide",
-                   "src": f"derive-decide-{parsed[0]}-{parsed[1]}",
-                   "due": int(ob["due"]) if ob.get("due") else 0,
-                   "holder": my_holder(me),
-                   "meta": teamlib.fmt_meta(_meta),
-                   "branch": "", "next": "裁决并回帖证据后 done 本行",
-                   "wo": ""}
-            teamlib.with_origin_meta(row)
+            row = _derived_row(
+                nid, me, t, norm,
+                f"[决断] {norm} "
+                f"{(ob.get('question') or ob.get('evidence') or '')[:60]}",
+                "decide", f"derive-decide-{parsed[0]}-{parsed[1]}",
+                _meta, "裁决并回帖证据后 done 本行",
+                due=int(ob["due"]) if ob.get("due") else 0)
             rows.append(row)
             return [(row, None)], (row, gate_msg)
         if is_conflict:
-            row = {"id": nid, "owner": me, "state": "doing",
-                   "blocked_by": [], "lease_until": t + LEASE,
-                   "gen": 1, "ref": norm,
-                   "title": f"[冲突] {norm} 派生冲突认领接手",
-                   "updated": t, "kind": "conflict",
-                   "src": f"derive-conflict-{parsed[0]}-{parsed[1]}",
-                   "due": 0, "holder": my_holder(me),
-                   "meta": teamlib.fmt_meta({
-                       "obligation": ob.get("id") or "",
-                       "obligation_head": ob.get("head_sha") or "",
-                       "claimed_at": str(t)}),
-                   "branch": "", "next": "合入目标分支解冲突后推新头",
-                   "wo": ""}
-            teamlib.with_origin_meta(row)
+            row = _derived_row(
+                nid, me, t, norm, f"[冲突] {norm} 派生冲突认领接手",
+                "conflict", f"derive-conflict-{parsed[0]}-{parsed[1]}",
+                {"obligation": ob.get("id") or "",
+                 "obligation_head": ob.get("head_sha") or "",
+                 "claimed_at": str(t)},
+                "合入目标分支解冲突后推新头")
             rows.append(row)
             return [(row, None)], (row, gate_msg)
         if is_work or is_degraded:
@@ -2960,34 +2901,21 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
                 _meta["design"] = ob["origin"]
                 _meta["origin"] = ob["origin"]
             if is_work:
-                row = {"id": nid, "owner": me, "state": "doing",
-                       "blocked_by": [], "lease_until": t + LEASE,
-                       "gen": 1, "ref": norm,
-                       "title": f"{norm} 派生 work 认领："
-                                f"{(ob.get('evidence') or 'needs 全真开工')[:60]}",
-                       "updated": t, "kind": "work",
-                       "src": f"derive-work-{parsed[0]}-{parsed[1]}",
-                       "due": 0, "holder": my_holder(me),
-                       "meta": teamlib.fmt_meta(_meta),
-                       "branch": "",
-                       "next": "读 origin 出处与单据最新正文后开工，"
-                               "交件证据回帖后 done 本行",
-                       "wo": ""}
+                row = _derived_row(
+                    nid, me, t, norm,
+                    f"{norm} 派生 work 认领："
+                    f"{(ob.get('evidence') or 'needs 全真开工')[:60]}",
+                    "work", f"derive-work-{parsed[0]}-{parsed[1]}",
+                    _meta, "读 origin 出处与单据最新正文后开工，"
+                    "交件证据回帖后 done 本行")
             else:
-                row = {"id": nid, "owner": me, "state": "doing",
-                       "blocked_by": [], "lease_until": t + LEASE,
-                       "gen": 1, "ref": norm,
-                       "title": f"[核] {norm} 派生 degraded 处置："
-                                f"{(ob.get('evidence') or '谓词 unknown')[:60]}",
-                       "updated": t, "kind": "check",
-                       "src": f"derive-degraded-{parsed[0]}-{parsed[1]}",
-                       "due": 0, "holder": my_holder(me),
-                       "meta": teamlib.fmt_meta(_meta),
-                       "branch": "",
-                       "next": "补齐 unknown 谓词事实后重新求值，"
-                               "证据回帖后 done 本行",
-                       "wo": ""}
-            teamlib.with_origin_meta(row)
+                row = _derived_row(
+                    nid, me, t, norm,
+                    f"[核] {norm} 派生 degraded 处置："
+                    f"{(ob.get('evidence') or '谓词 unknown')[:60]}",
+                    "check", f"derive-degraded-{parsed[0]}-{parsed[1]}",
+                    _meta, "补齐 unknown 谓词事实后重新求值，"
+                    "证据回帖后 done 本行")
             rows.append(row)
             return [(row, None)], (row, gate_msg)
         # 第二审义务认领落 [二审] 行（板行 3555）：derive 靠
@@ -2996,20 +2924,14 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
         mark = ("[二审]" if ob.get("subtype") == "second-review"
                 else "[复审]" if ob.get("kind") == "re-review"
                 else "[审]")
-        row = {"id": nid, "owner": me, "state": "doing",
-               "blocked_by": [], "lease_until": t + LEASE, "gen": 1,
-               "ref": norm,
-               "title": f"{mark} {norm} 派生评审认领",
-               "updated": t, "kind": "review",
-               "src": f"derive-review-{parsed[0]}-{parsed[1]}",
-               "due": 0, "holder": my_holder(me),
-               "meta": teamlib.fmt_meta({
-                   "obligation": ob.get("id") or "",
-                   "obligation_head": ob.get("head_sha") or "",
-                   "presentation": ob.get("presentation") or "",
-                   "claimed_at": str(t)}),
-               "branch": "", "next": "审当前头并 /verdict 落痕", "wo": ""}
-        teamlib.with_origin_meta(row)
+        row = _derived_row(
+            nid, me, t, norm, f"{mark} {norm} 派生评审认领",
+            "review", f"derive-review-{parsed[0]}-{parsed[1]}",
+            {"obligation": ob.get("id") or "",
+             "obligation_head": ob.get("head_sha") or "",
+             "presentation": ob.get("presentation") or "",
+             "claimed_at": str(t)},
+            "审当前头并 /verdict 落痕")
         rows.append(row)
         return [(row, None)], (row, gate_msg)
 
@@ -3303,10 +3225,7 @@ def cmd_dispatch(me, tid, progress=None):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        by_id = {r["id"]: r for r in rows}
-        r = by_id.get(tid)
-        if r is None:
-            raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+        r = _row_or_raise(rows, tid)
         if r["owner"] != me:
             raise BusinessError(f"#{tid} 是 {r['owner']} 的行、不是 {me} 的（正解：本人行才可办，或落行请 {r['owner']} 办）")
         if r["state"] != "doing":
@@ -3365,10 +3284,7 @@ def cmd_share(me, tid, evidence="", waive=(), reason=""):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        by_id = {r["id"]: r for r in rows}
-        r = by_id.get(tid)
-        if r is None:
-            raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+        r = _row_or_raise(rows, tid)
         if r["state"] == "done":
             raise BusinessError(f"#{tid} 已 done，不登记份额")
         if not teamlib.is_broadcast(r):
@@ -3431,10 +3347,7 @@ def cmd_cancel(me, tid, reason=""):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        by_id = {r["id"]: r for r in rows}
-        r = by_id.get(tid)
-        if r is None:
-            raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+        r = _row_or_raise(rows, tid)
         if r["state"] == "done":
             return [], r
         if r["owner"] != "pool" or r["state"] != "ready":
@@ -3484,10 +3397,7 @@ def cmd_retype(me, tid, kind):
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        by_id = {r["id"]: r for r in rows}
-        r = by_id.get(tid)
-        if r is None:
-            raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+        r = _row_or_raise(rows, tid)
         if r["state"] == "done":
             raise BusinessError(f"#{tid} 已 done，不转类型")
         if r["owner"] not in (me, "pool"):
@@ -3560,10 +3470,7 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
 
     def fn(rows, stamps, shas):
         stamps[me] = t
-        by_id = {r["id"]: r for r in rows}
-        r = by_id.get(tid)
-        if r is None:
-            raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+        r = _row_or_raise(rows, tid)
         if r["owner"] != me:
             raise BusinessError(
                 f"#{tid} 是 {r['owner']} 的行：note 只许写本人行")
@@ -3725,9 +3632,7 @@ def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
     if not add_blocked and not remove_blocked:
         raise BusinessError("gate 至少给一项：--blocked-by / --unblocked-by")
     by_id = {r["id"]: r for r in rows}
-    r = by_id.get(tid)
-    if r is None:
-        raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+    r = _row_or_raise(rows, tid)
     if r["state"] == "done":
         raise BusinessError(f"#{tid} 已 done，不补门控（历史数据原样保留）")
     if not ((r["owner"] == "pool" and r["state"] == "ready") or r["owner"] == me):
@@ -3809,7 +3714,7 @@ CORRECT_META_KEYS = ("superseded_by", "rewired_to", "supersedes",
 # 出处补登键（ops#591）：存量行 origin/design 缺失经 correct-meta
 # 补登，白名单与留痕照 correct-meta 口径；值须 URL 或仓#号。
 CORRECT_META_ORIGIN_KEYS = ("origin", "design")
-# 个人绑定补登键（ops#704 板行 5511）：存量个人行无标记时经
+# 个人绑定补登键（出处见 rules.registry）：存量个人行无标记时经
 # correct-meta personal_owner baiN 补登（reason 链接出处同
 # 口径），补登后文员 personal-restore 把误改派 ready 行回
 # 绑定人——存量恢复路径，不靠标题匹配、不手工改板。
@@ -3827,6 +3732,56 @@ def _meta_id_list(value):
             re.fullmatch(r"[1-9][0-9]*", x) for x in parts):
         return None
     return [int(x) for x in parts]
+
+
+def _correct_meta_stamp(r, meta, key, old, new, me, t, reason,
+                        waiver=""):
+    """correct-meta 改行＋corrected_* 留痕单点：只改该 meta
+    键与留痕字段、updated，不动其余列；waiver 非空记
+    corrected_unmirrored，空则清旧豁免痕。"""
+    meta[key] = new
+    meta["corrected_key"] = key
+    meta["corrected_from"] = old or "(空)"
+    meta["corrected_by"] = me
+    meta["corrected_at"] = str(t)
+    meta["corrected_reason"] = reason
+    if waiver:
+        meta["corrected_unmirrored"] = waiver
+    else:
+        meta.pop("corrected_unmirrored", None)
+    r["meta"] = teamlib.fmt_meta(meta)
+    r["updated"] = t
+
+
+def _apply_correct_meta_simple(rows, me, tid, key, value, reason, t):
+    """correct-meta 简单键（personal_owner/origin/design）订正：
+    无互指/成环概念，护栏为值形态、目标行存在、no-op 硬拒；
+    personal_owner 另拒 done 行（补登无意义）。返回同
+    apply_correct_meta 四元组（豁免恒 False）。"""
+    value = (value or "").strip()
+    if key in CORRECT_META_PERSONAL_KEYS:
+        if not re.fullmatch(teamlib.MEMBER_SHAPE, value):
+            raise BusinessError(
+                f"correct-meta personal_owner 新值非法：{value!r}"
+                "（须绑定人代号 bai+数字）")
+    elif not (re.fullmatch(r"https?://\S+", value)
+              or teamlib.parse_ref(value)):
+        # 出处补登：值须 http(s) URL 或可解析 ref
+        raise BusinessError(
+            f"correct-meta {key} 新值非法：{value!r}（须为 "
+            f"http(s) URL 或仓#号，如 ops#591）")
+    r = _row_or_raise(rows, tid)
+    if key in CORRECT_META_PERSONAL_KEYS and r["state"] == "done":
+        raise BusinessError(
+            f"#{tid} 已 done，个人绑定补登无意义，硬拒")
+    meta = teamlib.parse_meta(r.get("meta") or "")
+    old = (meta.get(key) or "").strip()
+    if old == value:
+        raise BusinessError(
+            f"#{tid} {key} 已是 {value}（no-op），"
+            f"correct-meta 硬拒")
+    _correct_meta_stamp(r, meta, key, old, value, me, t, reason)
+    return r, old, value, False
 
 
 def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
@@ -3855,68 +3810,10 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
         raise BusinessError(
             "correct-meta 须 --reason <单据/帖子链接出处>（http(s) "
             "链接），无出处不落")
-    if key in CORRECT_META_PERSONAL_KEYS:
-        value = (value or "").strip()
-        if not re.fullmatch(teamlib.MEMBER_SHAPE, value):
-            raise BusinessError(
-                f"correct-meta personal_owner 新值非法：{value!r}"
-                "（须绑定人代号 bai+数字）")
-        by_id = {r["id"]: r for r in rows}
-        r = by_id.get(tid)
-        if r is None:
-            raise BusinessError(
-                f"板行 #{tid} 不存在（活板无此行）；核行号，"
-                f"或 team find <ref/关键词> 查行")
-        if r["state"] == "done":
-            raise BusinessError(
-                f"#{tid} 已 done，个人绑定补登无意义，硬拒")
-        meta = teamlib.parse_meta(r.get("meta") or "")
-        old = (meta.get(key) or "").strip()
-        if old == value:
-            raise BusinessError(
-                f"#{tid} {key} 已是 {value}（no-op），"
-                f"correct-meta 硬拒")
-        meta[key] = value
-        meta["corrected_key"] = key
-        meta["corrected_from"] = old or "(空)"
-        meta["corrected_by"] = me
-        meta["corrected_at"] = str(t)
-        meta["corrected_reason"] = reason
-        meta.pop("corrected_unmirrored", None)
-        r["meta"] = teamlib.fmt_meta(meta)
-        r["updated"] = t
-        return r, old, value, False
-    if key in CORRECT_META_ORIGIN_KEYS:
-        # 出处补登（ops#591）：值须 http(s) URL 或可解析 ref；
-        # 无互指/成环概念，其余护栏（reason/no-op/留痕）同口径。
-        value = (value or "").strip()
-        if not (re.fullmatch(r"https?://\S+", value)
-                or teamlib.parse_ref(value)):
-            raise BusinessError(
-                f"correct-meta {key} 新值非法：{value!r}（须为 "
-                f"http(s) URL 或仓#号，如 ops#591）")
-        by_id = {r["id"]: r for r in rows}
-        r = by_id.get(tid)
-        if r is None:
-            raise BusinessError(
-                f"板行 #{tid} 不存在（活板无此行）；核行号，"
-                f"或 team find <ref/关键词> 查行")
-        meta = teamlib.parse_meta(r.get("meta") or "")
-        old = (meta.get(key) or "").strip()
-        if old == value:
-            raise BusinessError(
-                f"#{tid} {key} 已是 {value}（no-op），"
-                f"correct-meta 硬拒")
-        meta[key] = value
-        meta["corrected_key"] = key
-        meta["corrected_from"] = old or "(空)"
-        meta["corrected_by"] = me
-        meta["corrected_at"] = str(t)
-        meta["corrected_reason"] = reason
-        meta.pop("corrected_unmirrored", None)
-        r["meta"] = teamlib.fmt_meta(meta)
-        r["updated"] = t
-        return r, old, value, False
+    if key in (CORRECT_META_PERSONAL_KEYS
+               + CORRECT_META_ORIGIN_KEYS):
+        return _apply_correct_meta_simple(
+            rows, me, tid, key, value, reason, t)
     new_ids = _meta_id_list(value)
     if new_ids is None:
         raise BusinessError(
@@ -3926,9 +3823,7 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
     if key in _CORRECT_META_SINGLE and len(new_ids) != 1:
         raise BusinessError(f"correct-meta {key} 只许单行号：{value!r}")
     by_id = {r["id"]: r for r in rows}
-    r = by_id.get(tid)
-    if r is None:
-        raise BusinessError(f"板行 #{tid} 不存在（活板无此行；核行号，或 team find <ref/关键词> 查行）")
+    r = _row_or_raise(rows, tid)
     if tid in new_ids:
         raise BusinessError(f"#{tid} correct-meta {key} 禁自指")
     missing = [x for x in new_ids if x not in by_id]
@@ -4049,18 +3944,8 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
             seen.add(cur)
             stack.extend(rewired_edges.get(cur) or ())
     # ---- 校验全过，同动作改行（单行写集，CAS 见 cmd_correct_meta）----
-    meta[key] = new
-    meta["corrected_key"] = key
-    meta["corrected_from"] = old or "(空)"
-    meta["corrected_by"] = me
-    meta["corrected_at"] = str(t)
-    meta["corrected_reason"] = reason
-    if unmirrored:
-        meta["corrected_unmirrored"] = waiver
-    else:
-        meta.pop("corrected_unmirrored", None)
-    r["meta"] = teamlib.fmt_meta(meta)
-    r["updated"] = t
+    _correct_meta_stamp(r, meta, key, old, new, me, t, reason,
+                        waiver if unmirrored else "")
     return r, old, new, bool(unmirrored)
 
 
@@ -5198,17 +5083,12 @@ def _run_dispatch(ctx):
     tid = _row_id_arg(rest, "dispatch")
     if tid is None:
         return 2
-    vals = {"--progress": None}
-    i = 1
-    while i < len(rest):
-        if rest[i] in vals and i + 1 < len(rest):
-            vals[rest[i]] = rest[i + 1]
-            i += 2
-        else:
-            print("usage: team dispatch <行号> "
-                  "[--progress <进度文件路径>] --as <代号>",
-                  file=sys.stderr)
-            return 2
+    vals = cli.parse_value_opts(rest, {"--progress": None})
+    if vals is None:
+        print("usage: team dispatch <行号> "
+              "[--progress <进度文件路径>] --as <代号>",
+              file=sys.stderr)
+        return 2
     return cmd_dispatch(me, tid, progress=vals["--progress"])
 
 
@@ -5218,20 +5098,14 @@ def _run_progress(ctx):
     tid = _row_id_arg(rest, "progress")
     if tid is None:
         return 2
-    vals = {"--stage": None, "--done": None,
-            "--total": None, "--next": None,
-            "--file": None, "--from-file": None}
-    i = 1
-    while i < len(rest):
-        if rest[i] in vals and i + 1 < len(rest):
-            vals[rest[i]] = rest[i + 1]
-            i += 2
-        elif rest[i] == "--check":
-            i += 1
-        else:
-            print("usage: " + COMMANDS["progress"].usage,
-                  file=sys.stderr)
-            return 2
+    vals = cli.parse_value_opts(
+        rest, {"--stage": None, "--done": None, "--total": None,
+               "--next": None, "--file": None, "--from-file": None},
+        bool_flags=("--check",))
+    if vals is None:
+        print("usage: " + COMMANDS["progress"].usage,
+              file=sys.stderr)
+        return 2
     return cmd_progress(
         me, tid, stage=vals["--stage"], done=vals["--done"],
         total=vals["--total"], next_step=vals["--next"],
@@ -5291,19 +5165,16 @@ def _run_note(ctx):
     tid = _row_id_arg(rest, "note")
     if tid is None:
         return 2
-    vals = {"--branch": None, "--next": None, "--wo": None,
-            "--progress": None, "--wait-until": None, "--wait-evidence": None}
-    i = 1
-    while i < len(rest):
-        if rest[i] in vals and i + 1 < len(rest):
-            vals[rest[i]] = rest[i + 1]
-            i += 2
-        else:
-            print('usage: team note <行号> [--branch X] '
-                  '[--next "一句话"] [--wo ops#261] '
-                  '[--progress <进度文件路径>] --as <代号>',
-                  file=sys.stderr)
-            return 2
+    vals = cli.parse_value_opts(
+        rest, {"--branch": None, "--next": None, "--wo": None,
+               "--progress": None, "--wait-until": None,
+               "--wait-evidence": None})
+    if vals is None:
+        print('usage: team note <行号> [--branch X] '
+              '[--next "一句话"] [--wo ops#261] '
+              '[--progress <进度文件路径>] --as <代号>',
+              file=sys.stderr)
+        return 2
     return cmd_note(me, tid, branch=vals["--branch"],
                     next_step=vals["--next"], wo=vals["--wo"],
                     progress=vals["--progress"], wait_until=vals["--wait-until"],
@@ -5324,19 +5195,15 @@ def _run_gate(ctx):
               "存量残留随 gate 改行自动清除",
               file=sys.stderr)
         return 2
-    vals = {"--blocked-by": None, "--unblocked-by": None,
-            "--reason": ""}
-    i = 1
-    while i < len(rest):
-        if rest[i] in vals and i + 1 < len(rest):
-            vals[rest[i]] = rest[i + 1]
-            i += 2
-        else:
-            print('usage: team gate <行号> [--blocked-by 1,2] '
-                  '[--unblocked-by 1,2] '
-                  '--reason <出处> --as <代号>',
-                  file=sys.stderr)
-            return 2
+    vals = cli.parse_value_opts(
+        rest, {"--blocked-by": None, "--unblocked-by": None,
+               "--reason": ""})
+    if vals is None:
+        print('usage: team gate <行号> [--blocked-by 1,2] '
+              '[--unblocked-by 1,2] '
+              '--reason <出处> --as <代号>',
+              file=sys.stderr)
+        return 2
     def _ids(v):
         return [int(x) for x in (v or "").split(",")
                 if x.strip().isdigit()]
@@ -5356,18 +5223,14 @@ def _run_correct_meta(ctx):
                   "[--unmirrored-waiver <说明>] --as <代号>",
                   file=sys.stderr)
         return 2
-    vals = {"--reason": "", "--unmirrored-waiver": ""}
-    i = 3
-    while i < len(rest):
-        if rest[i] in vals and i + 1 < len(rest):
-            vals[rest[i]] = rest[i + 1]
-            i += 2
-        else:
-            print("usage: team correct-meta <行号> <key> "
-                  "<行号[,行号...]> --reason <链接出处> "
-                  "[--unmirrored-waiver <说明>] --as <代号>",
-                  file=sys.stderr)
-            return 2
+    vals = cli.parse_value_opts(
+        rest, {"--reason": "", "--unmirrored-waiver": ""}, start=3)
+    if vals is None:
+        print("usage: team correct-meta <行号> <key> "
+              "<行号[,行号...]> --reason <链接出处> "
+              "[--unmirrored-waiver <说明>] --as <代号>",
+              file=sys.stderr)
+        return 2
     return cmd_correct_meta(
         me, tid, rest[1], rest[2], vals["--reason"],
         unmirrored_waiver=vals["--unmirrored-waiver"])

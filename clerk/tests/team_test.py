@@ -3150,6 +3150,21 @@ class CliGuard3848Test(unittest.TestCase):
                             and is_flag(node.args[0])):
                         note(node.args[0].value, "value")
                         consumed.add(id(node.args[0]))
+                    if (isinstance(node, ast.Call)
+                            and isinstance(node.func, ast.Attribute)
+                            and node.func.attr == "parse_value_opts"
+                            and isinstance(node.func.value, ast.Name)
+                            and node.func.value.id == "cli"):
+                        # cli.parse_value_opts 严格解析单点：defaults
+                        # dict 键为值 flag（上方 Dict 形态已认），
+                        # bool_flags 元组为 bool flag。
+                        for kw in node.keywords:
+                            if kw.arg == "bool_flags" and isinstance(
+                                    kw.value, (ast.Tuple, ast.List)):
+                                for elt in kw.value.elts:
+                                    if is_flag(elt):
+                                        note(elt.value, "bool")
+                                        consumed.add(id(elt))
                     if not (isinstance(node, ast.Compare)
                             and len(node.ops) == 1):
                         continue

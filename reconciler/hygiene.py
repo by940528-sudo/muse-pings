@@ -194,7 +194,7 @@ def _stamp_stale(stamps, who, t):
 def _pick_new_owner(rows, stamps, exclude, t):
     """存活戳新鲜者中选最闲的；并列看戳更新鲜、再按代号序。
     全员过期返回 None（原 team.pick_new_owner，ops#655 迁入）。"""
-    # bai0 永不入改派候选（ops#704 板行 5511）：bai0 名下 ready
+    # bai0 永不入改派候选（出处见 rules.registry）：bai0 名下 ready
     # 行豁免回收，改派落 bai0 即成无回收路径的死行（5455 实证）；
     # 与下方 owner=bai0 豁免同口径，候选面与豁免面成对。
     cands = [c for c in (stamps or {})
@@ -242,7 +242,7 @@ def _reap_ready_doing(ctx):
         if teamlib.is_held(r) or \
                 boardactivity.expected_wait_active(r, t):
             continue
-        # 个人机绑定行存量恢复（ops#704 板行 5511）：带
+        # 个人机绑定行存量恢复（出处见 rules.registry）：带
         # personal_owner 标记的 ready 行若 owner 已被误改派给
         # 他人（含 bai0 死行面），机械回原绑定人 gen+1，不看
         # T1/戳——标记即机读事实，恢复不依赖标题。doing 行不
@@ -465,10 +465,11 @@ def reconcile_reap(rows, now, stamps=None, branch_pushed=None,
     0) 未终结 superseded_by 行终结兜底；blocked_by 全解清空
        并落 unblocked_at（自由文本门控永不自动解除）。
     1) ready 超 T1 未动且 owner 戳过期 -> 改派新鲜最闲者
-       gen+1（候选永不含 bai0，ops#704 板行 5511）；个人机
+       gen+1（候选永不含 bai0，出处见 rules.registry）；个人机
        绑定行（meta personal_owner）不改派、误改派 ready 行
-       机械回绑定人；同 ref 自派链推进中只 nudge 不改派（ops#203
-       ②；①二次读戳护栏的事故形态是成员快照旧于 stamps
+       机械回绑定人；同 ref 自派链推进中只 nudge 不改派
+       （chain_active 判据，出处见 rules.registry）；二次读戳
+       护栏的事故形态是成员快照旧于 stamps
        分支，Actions 面 stamps 与板面同轮取数、stamps 经
        fetch 现读，不再另设二次读）。owner=bai0 ready 点名
        行、验收行豁免改派；owner 无戳条目（未迁移）永不
