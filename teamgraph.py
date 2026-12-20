@@ -661,7 +661,9 @@ def _held_only_findings(snap, now, xrepo):
     （dependency_terminal，含归档 done），剩余活行至少一行且
     全部 is_held，且最老 hold_at 距今超 STALE_ENTITY_SEC（1.5h，
     与无阻塞静默异常线同值；hold_at 缺失按起算不明计超窗，
-    不让坏数据换无限豁免）。常驻/总单/档案形态豁免（同文员
+    不让坏数据换无限豁免）。例外：剩余活行全部带预期等待双件
+    （boardactivity.expected_wait）时不报——未到期为裁定背书预期等待、到期由 expected_wait_expired 落 pool decide，不叠 held 检查行（不双报）；任一行双件缺一/坏值照常报（无证据 hold 不放宽）。
+    常驻/总单/档案形态豁免（同文员
     直关口径，is_standing_title）。xrepo 缺省/某仓 error 该仓
     不判（读不到不当 open 证据，disclosures 已报）。
 
@@ -696,14 +698,13 @@ def _held_only_findings(snap, now, xrepo):
             rows = [r for r in rows_by_ref.get(ref) or ()
                     if not teamlib.is_patrol_row(r)
                     and not teamlib.is_silence_row(r)]
-            terminal = [r for r in rows
-                        if teamlib.dependency_terminal(r)]
-            live = [r for r in rows
-                    if not teamlib.dependency_terminal(r)]
-            if not terminal or not live:
-                continue
+            terminal = [r for r in rows if teamlib.dependency_terminal(r)]
+            live = [r for r in rows if not teamlib.dependency_terminal(r)]
+            if not terminal or not live: continue
             if not all(teamlib.is_held(r) for r in live):
                 continue
+            if all(boardactivity.expected_wait(r) for r in live):
+                continue  # 双件齐全：预期等待/decide 承接，不双报
             hold_ats = [teamlib.hold_at(r) for r in live]
             oldest = min(hold_ats) if all(hold_ats) else 0
             if oldest and now - oldest <= teamlib.STALE_ENTITY_SEC:
@@ -771,8 +772,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
     # 已有同对象异常 finding 的 ref（去重）：行级 finding 无 ref 字段，经 row_id 回查行 ref。
     covered_refs = set()
     for f in prior_findings or ():
-        if f.get("category") not in ("stale_unblocked",
-                                     "closed_issue_open_rows",
+        if f.get("category") not in ("stale_unblocked", "closed_issue_open_rows",
                                      "held_only_issue"):
             continue
         ref = f.get("ref") or (by_id.get(f.get("row_id")) or {}).get("ref")
@@ -786,13 +786,14 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         # hold_at 超 STALE_ENTITY_SEC（1.5h）或缺失（起算不明）后
         # 不再抑制 stale，单静默超窗照报、落检查行提醒处置。
         if teamlib.is_held(r):
+            # 同类面：预期等待双件齐全不算静默（到期 decide 承接，不双报）；缺一走下方上限口径。
+            if boardactivity.expected_wait(r): return True
             ha = teamlib.hold_at(r)
             return bool(ha) and now - ha <= teamlib.STALE_ENTITY_SEC
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return True
         bb = r.get("blocked_by") or []
-        if not bb:
-            return False
+        if not bb: return False
         # 前置全终结（done/cancel 同列，ops#534 板行 3807）＝非阻塞；
         # 文本门控/悬空/未终结走 blocked_resolved 未解。
         return not teamlib.blocked_resolved(bb, by_id, index.get("archived_ids") or ())
@@ -803,8 +804,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
         entry = xrepo[repo_full] or {}
         if "error" in entry:
             continue
-        entities = [("issue", it) for it in entry.get("open_issues") or ()]
-        entities += [("pr", it) for it in entry.get("open_prs") or ()]
+        entities = [("issue", it) for it in entry.get("open_issues") or ()] + [("pr", it) for it in entry.get("open_prs") or ()]
         for kind, it in entities:
             if it.get("number") is None:
                 continue
